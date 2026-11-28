@@ -8,6 +8,7 @@ _superseded/
 
 # Local-only machine paths, accounts and private notes (public repo)
 AGENTS.local.md
+spike-results/
 
 # Never commit secrets, .env files or personal data (public repo)
 .env
