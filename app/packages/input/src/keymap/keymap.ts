@@ -1,0 +1,68 @@
+import type { AppActionId } from '@3da/core';
+import type { RawKeySample } from '../pointer/types';
+
+export type KeyBinding = {
+  readonly key: string;
+  readonly ctrlOrMeta?: boolean | undefined;
+  readonly shift?: boolean | undefined;
+  readonly alt?: boolean | undefined;
+  readonly action: AppActionId;
+};
+
+/** Starter keyboard shortcut map from design/DESIGN.md §14. */
+export const DEFAULT_KEYMAP: readonly KeyBinding[] = [
+  { key: 'Escape', action: 'tool.leave' },
+  { key: 'Enter', action: 'session.apply' },
+  { key: 'z', ctrlOrMeta: true, shift: false, action: 'edit.undo' },
+  { key: 'z', ctrlOrMeta: true, shift: true, action: 'edit.redo' },
+  { key: 'y', ctrlOrMeta: true, shift: false, action: 'edit.redo' },
+  { key: 'Delete', action: 'edit.delete' },
+  { key: 'Backspace', action: 'edit.delete' },
+  { key: 'l', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.line' },
+  { key: 'r', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.rect' },
+  { key: 'c', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.circle' },
+  { key: 'a', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.arc' },
+  { key: 'n', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.node' },
+  { key: 'd', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.dimension' },
+  { key: 'e', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.extrude' },
+  { key: '/', ctrlOrMeta: false, alt: false, action: 'command.search' },
+  { key: 'k', ctrlOrMeta: true, action: 'command.search' },
+  { key: 's', ctrlOrMeta: true, action: 'project.export' },
+];
+
+function matchesKey(bindingKey: string, sampleKey: string): boolean {
+  if (bindingKey.length === 1) {
+    return sampleKey.toLowerCase() === bindingKey.toLowerCase();
+  }
+  return sampleKey === bindingKey;
+}
+
+function matchesModifiers(binding: KeyBinding, sample: RawKeySample): boolean {
+  const hasCtrlOrMeta = sample.modifiers.ctrl || sample.modifiers.meta;
+  if (binding.ctrlOrMeta !== undefined && binding.ctrlOrMeta !== hasCtrlOrMeta) {
+    return false;
+  }
+  if (binding.shift !== undefined && binding.shift !== sample.modifiers.shift) {
+    return false;
+  }
+  if (binding.alt !== undefined && binding.alt !== sample.modifiers.alt) {
+    return false;
+  }
+  return true;
+}
+
+/** Resolves a keyboard event into a semantic AppActionId or null if unbound/suppressed. */
+export function resolveKeyAction(
+  sample: RawKeySample,
+  bindings: readonly KeyBinding[] = DEFAULT_KEYMAP,
+): AppActionId | null {
+  if (sample.isEditableTarget && sample.key !== 'Escape') {
+    return null;
+  }
+  for (const binding of bindings) {
+    if (matchesKey(binding.key, sample.key) && matchesModifiers(binding, sample)) {
+      return binding.action;
+    }
+  }
+  return null;
+}

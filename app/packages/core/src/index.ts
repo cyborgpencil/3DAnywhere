@@ -128,3 +128,46 @@ export {
   type Transaction,
   type UndoResult,
 } from './store/documentStore';
+
+export {
+  applyViewGestureToCamera,
+  type AppActionId,
+  type InputModifiers,
+  type NormalizedIntent,
+  type Point2D,
+  type ToolEvent,
+  type ViewGestureEvent,
+} from './tools/events';
+
+export type {
+  AppMode,
+  IconId,
+  ParamFieldSchema,
+  ParamSchema,
+  PickResult,
+  PreviewGeometry,
+  PreviewPoint,
+  PreviewSegment,
+  RailGroup,
+  SnapResult,
+  Tool,
+  ToolContext,
+  ToolLeaveState,
+  ToolSession,
+  ToolSolverFacade,
+} from './tools/types';
+
+export { createToolRegistry, type ToolRegistry } from './tools/registry';
+
+export {
+  createToolManager,
+  type ActivateToolOptions,
+  type ActivateToolResult,
+  type DeactivateToolResult,
+  type LeaveToolForce,
+  type ToolManager,
+  type ToolManagerOptions,
+  type ToolManagerSnapshot,
+} from './tools/manager';
+
+export { createDummyPointTool, DUMMY_POINT_TOOL_ID } from './tools/dummyPointTool';

@@ -157,4 +157,60 @@ describe('App shell and update prompt', () => {
     expect(errorEl?.getAttribute('role')).toBe('alert');
     expect(h.reload).not.toHaveBeenCalled();
   });
+
+  it('omits the test harness hook by default and exposes it when enableTestHarness is true', () => {
+    const prod = mountApp();
+    expect(findByTestId(prod.rootEl, 'test-document-state')).toBeNull();
+    window.dispatchEvent(new CustomEvent('3da:test-command', { detail: { type: 'reset' } }));
+    expect(findByTestId(prod.rootEl, 'test-document-state')).toBeNull();
+
+    act(() => {
+      root?.unmount();
+    });
+    container?.remove();
+    root = null;
+    container = null;
+
+    const registerSW = vi.fn<RegisterSwFn>(() =>
+      vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+    );
+    const controller = createPwaUpdateController({
+      registerSW,
+      saveBeforeReload: vi.fn<() => Promise<void>>(() => Promise.resolve()),
+      reload: vi.fn<() => void>(),
+    });
+
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => {
+      root?.render(<App controller={controller} enableTestHarness />);
+    });
+
+    const docEl = findByTestId(container, 'test-document-state');
+    expect(docEl).not.toBeNull();
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('3da:test-command', {
+          detail: { type: 'reset', deterministicIds: true, withActiveSketch: true },
+        }),
+      );
+      window.dispatchEvent(
+        new CustomEvent('3da:test-command', {
+          detail: { type: 'activateTool', toolId: 'test.point-placer' },
+        }),
+      );
+    });
+
+    const parsedDoc = JSON.parse(docEl?.textContent ?? '{}') as {
+      activeSketchId?: string | null;
+    };
+    expect(parsedDoc.activeSketchId).toBe('id-7');
+    const harnessEl = findByTestId(container, 'test-harness-state');
+    const parsedHarness = JSON.parse(harnessEl?.textContent ?? '{}') as {
+      tool?: { activeToolId?: string | null };
+    };
+    expect(parsedHarness.tool?.activeToolId).toBe('test.point-placer');
+  });
 });

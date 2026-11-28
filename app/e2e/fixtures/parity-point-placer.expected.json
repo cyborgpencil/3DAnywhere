@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "id": "id-1",
+  "name": "Untitled",
+  "units": {
+    "displayUnit": "mm",
+    "precision": 0.01
+  },
+  "rootAssemblyId": "id-2",
+  "activeComponentId": "id-3",
+  "activeSketchId": "id-7",
+  "nodes": {
+    "id-2": {
+      "id": "id-2",
+      "kind": "assembly",
+      "name": "Assembly 1",
+      "parentId": null,
+      "visible": true,
+      "locked": false,
+      "childIds": ["id-3"]
+    },
+    "id-3": {
+      "id": "id-3",
+      "kind": "component",
+      "name": "Component 1",
+      "parentId": "id-2",
+      "visible": true,
+      "locked": false,
+      "childIds": ["id-4", "id-5", "id-6", "id-7"],
+      "features": [],
+      "rollback": {
+        "mode": "end"
+      }
+    },
+    "id-4": {
+      "id": "id-4",
+      "kind": "plane",
+      "name": "XY Plane",
+      "parentId": "id-3",
+      "visible": true,
+      "locked": true,
+      "originMm": { "x": 0, "y": 0, "z": 0 },
+      "normal": { "x": 0, "y": 0, "z": 1 },
+      "xAxis": { "x": 1, "y": 0, "z": 0 },
+      "source": { "kind": "base", "plane": "XY" }
+    },
+    "id-5": {
+      "id": "id-5",
+      "kind": "plane",
+      "name": "XZ Plane",
+      "parentId": "id-3",
+      "visible": true,
+      "locked": true,
+      "originMm": { "x": 0, "y": 0, "z": 0 },
+      "normal": { "x": 0, "y": 1, "z": 0 },
+      "xAxis": { "x": 1, "y": 0, "z": 0 },
+      "source": { "kind": "base", "plane": "XZ" }
+    },
+    "id-6": {
+      "id": "id-6",
+      "kind": "plane",
+      "name": "YZ Plane",
+      "parentId": "id-3",
+      "visible": true,
+      "locked": true,
+      "originMm": { "x": 0, "y": 0, "z": 0 },
+      "normal": { "x": 1, "y": 0, "z": 0 },
+      "xAxis": { "x": 0, "y": 1, "z": 0 },
+      "source": { "kind": "base", "plane": "YZ" }
+    },
+    "id-7": {
+      "id": "id-7",
+      "kind": "sketch",
+      "name": "Sketch 1",
+      "parentId": "id-3",
+      "visible": true,
+      "locked": false,
+      "planeId": "id-4",
+      "entities": {
+        "id-8": {
+          "id": "id-8",
+          "kind": "point",
+          "xMm": 10,
+          "yMm": 10,
+          "construction": false
+        },
+        "id-9": {
+          "id": "id-9",
+          "kind": "point",
+          "xMm": -20,
+          "yMm": -10,
+          "construction": false
+        },
+        "id-10": {
+          "id": "id-10",
+          "kind": "point",
+          "xMm": 25,
+          "yMm": 15,
+          "construction": false
+        }
+      },
+      "dimensions": {},
+      "constraints": {}
+    }
+  }
+}

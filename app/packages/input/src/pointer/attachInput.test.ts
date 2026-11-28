@@ -1,0 +1,113 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest';
+import type { NormalizedIntent } from '@3da/core';
+import { attachCanvasInput, createInputNormalizer } from '../index';
+
+function dispatchPointer(
+  el: HTMLElement,
+  type: string,
+  init: {
+    pointerId?: number;
+    pointerType?: string;
+    clientX?: number;
+    clientY?: number;
+    button?: number;
+    buttons?: number;
+  },
+): void {
+  const EventCtor =
+    typeof window.PointerEvent === 'function' ? window.PointerEvent : window.MouseEvent;
+  const event = new EventCtor(type, {
+    bubbles: true,
+    cancelable: true,
+    clientX: init.clientX ?? 0,
+    clientY: init.clientY ?? 0,
+    button: init.button ?? 0,
+    buttons: init.buttons ?? 0,
+  });
+  Object.defineProperty(event, 'pointerId', { value: init.pointerId ?? 1 });
+  Object.defineProperty(event, 'pointerType', { value: init.pointerType ?? 'mouse' });
+  el.dispatchEvent(event);
+}
+
+describe('attachCanvasInput', () => {
+  it('translates DOM PointerEvents, WheelEvents, and KeyboardEvents into NormalizedIntents and cleans up', () => {
+    const canvas = document.createElement('div');
+    canvas.getBoundingClientRect = () => ({
+      left: 10,
+      top: 20,
+      width: 400,
+      height: 400,
+      right: 410,
+      bottom: 420,
+      x: 10,
+      y: 20,
+      toJSON: () => ({}),
+    });
+    document.body.appendChild(canvas);
+
+    const intents: NormalizedIntent[] = [];
+    const onPointerFrame = vi.fn();
+    const detach = attachCanvasInput({
+      element: canvas,
+      normalizer: createInputNormalizer(),
+      onIntent: (intent) => intents.push(intent),
+      keyTarget: window,
+      onPointerFrame,
+    });
+
+    dispatchPointer(canvas, 'pointermove', {
+      pointerType: 'pen',
+      clientX: 110,
+      clientY: 120,
+      buttons: 0,
+    });
+    dispatchPointer(canvas, 'pointerdown', {
+      pointerType: 'pen',
+      clientX: 110,
+      clientY: 120,
+      button: 0,
+      buttons: 1,
+    });
+    dispatchPointer(canvas, 'pointerup', {
+      pointerType: 'pen',
+      clientX: 110,
+      clientY: 120,
+      button: 0,
+      buttons: 0,
+    });
+
+    canvas.dispatchEvent(
+      new WheelEvent('wheel', { clientX: 50, clientY: 60, deltaY: -100, cancelable: true }),
+    );
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, cancelable: true }),
+    );
+
+    expect(onPointerFrame).toHaveBeenCalled();
+    expect(intents.map((i) => i.channel)).toEqual(['tool', 'tool', 'view', 'action']);
+    expect(intents[0]).toMatchObject({
+      channel: 'tool',
+      event: { kind: 'hover', position: { x: 100, y: 100 } },
+    });
+    expect(intents[1]).toMatchObject({
+      channel: 'tool',
+      event: { kind: 'tap', position: { x: 100, y: 100 } },
+    });
+    expect(intents[3]).toMatchObject({
+      channel: 'action',
+      action: 'edit.undo',
+    });
+
+    detach();
+    const countBefore = intents.length;
+    dispatchPointer(canvas, 'pointermove', {
+      pointerType: 'mouse',
+      clientX: 50,
+      clientY: 50,
+      buttons: 0,
+    });
+    expect(intents).toHaveLength(countBefore);
+    canvas.remove();
+  });
+});

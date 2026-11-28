@@ -1,0 +1,331 @@
+import type { NormalizedIntent } from '@3da/core';
+import { resolveKeyAction, type KeyBinding } from '../keymap/keymap';
+import type {
+  RawKeySample,
+  RawPointerDevice,
+  RawPointerSample,
+  RawWheelSample,
+} from '../pointer/types';
+import {
+  DEFAULT_DOUBLE_TAP_DISTANCE_PX,
+  DEFAULT_DOUBLE_TAP_INTERVAL_MS,
+  DEFAULT_PALM_REJECTION_COOLDOWN_MS,
+  getInputProfile,
+  type InputProfile,
+} from '../profiles/profiles';
+import {
+  clampNumber,
+  distanceBetween,
+  isPenHoverMove,
+  makeDragCancelIntent,
+  makeDragIntent,
+  makeViewMoveIntent,
+  type ActiveSinglePointer,
+} from './helpers';
+import { handleTouchMultitouch, updatePenState, type NormalizerState } from './touchHandler';
+
+export type InputNormalizerOptions = {
+  readonly hasActiveTool?: (() => boolean) | undefined;
+  readonly profiles?: Partial<Record<RawPointerDevice, Partial<InputProfile>>> | undefined;
+  readonly palmRejectionCooldownMs?: number | undefined;
+  readonly keymap?: readonly KeyBinding[] | undefined;
+};
+
+export type InputNormalizer = {
+  readonly handlePointer: (sample: RawPointerSample) => readonly NormalizedIntent[];
+  readonly handleWheel: (sample: RawWheelSample) => readonly NormalizedIntent[];
+  readonly handleKey: (sample: RawKeySample) => readonly NormalizedIntent[];
+  readonly reset: () => void;
+};
+
+function resolvePointerDownRole(
+  sample: RawPointerSample,
+  profile: InputProfile,
+): 'tool' | 'orbit' | 'pan' | null {
+  if (sample.device === 'mouse') {
+    if (sample.button === 1) {
+      if (sample.modifiers.shift) {
+        return profile.shiftMiddleDragAction === 'pan' ? 'pan' : null;
+      }
+      return profile.middleDragAction === 'orbit' ? 'orbit' : null;
+    }
+    return sample.button === 0 ? 'tool' : null;
+  }
+  if (sample.device === 'pen') {
+    return sample.button === 0 ? 'tool' : null;
+  }
+  return 'tool';
+}
+
+function handleActiveDragMove(
+  rt: NormalizerState,
+  active: ActiveSinglePointer,
+  sample: RawPointerSample,
+  profile: InputProfile,
+): readonly NormalizedIntent[] {
+  if (!active.dragging) {
+    if (distanceBetween(active.start, sample.position) < profile.dragThresholdPx) {
+      return [];
+    }
+    const nextRole =
+      active.device === 'touch' &&
+      active.role === 'tool' &&
+      !rt.hasActiveTool() &&
+      profile.primaryDragWithoutTool === 'orbit'
+        ? 'orbit'
+        : active.role;
+    rt.activePointer = { ...active, role: nextRole, dragging: true, last: sample.position };
+    const delta = { x: sample.position.x - active.start.x, y: sample.position.y - active.start.y };
+    return nextRole === 'tool'
+      ? [
+          makeDragIntent(
+            'dragStart',
+            sample.position,
+            active.start,
+            delta,
+            sample.modifiers,
+            sample.timestampMs,
+          ),
+        ]
+      : [
+          makeViewMoveIntent(
+            nextRole,
+            delta,
+            sample.position,
+            sample.modifiers,
+            sample.timestampMs,
+          ),
+        ];
+  }
+  const delta = { x: sample.position.x - active.last.x, y: sample.position.y - active.last.y };
+  if (delta.x === 0 && delta.y === 0) {
+    return [];
+  }
+  active.last = sample.position;
+  return active.role === 'tool'
+    ? [
+        makeDragIntent(
+          'dragMove',
+          sample.position,
+          active.start,
+          delta,
+          sample.modifiers,
+          sample.timestampMs,
+        ),
+      ]
+    : [
+        makeViewMoveIntent(
+          active.role,
+          delta,
+          sample.position,
+          sample.modifiers,
+          sample.timestampMs,
+        ),
+      ];
+}
+
+function handleSinglePointerMove(
+  rt: NormalizerState,
+  sample: RawPointerSample,
+  profile: InputProfile,
+): readonly NormalizedIntent[] {
+  const active = rt.activePointer;
+  if (!active || active.pointerId !== sample.pointerId) {
+    if (profile.supportsHover && isPenHoverMove(sample, active !== null)) {
+      return [
+        {
+          channel: 'tool',
+          event: {
+            kind: 'hover',
+            position: sample.position,
+            modifiers: sample.modifiers,
+            timestampMs: sample.timestampMs,
+          },
+        },
+      ];
+    }
+    return [];
+  }
+  return handleActiveDragMove(rt, active, sample, profile);
+}
+
+function handleSinglePointerUp(
+  rt: NormalizerState,
+  sample: RawPointerSample,
+): readonly NormalizedIntent[] {
+  const active = rt.activePointer;
+  if (!active || active.pointerId !== sample.pointerId) {
+    return [];
+  }
+  rt.activePointer = null;
+  if (active.dragging) {
+    if (active.role !== 'tool') {
+      return [];
+    }
+    const delta = { x: sample.position.x - active.last.x, y: sample.position.y - active.last.y };
+    return [
+      makeDragIntent(
+        'dragEnd',
+        sample.position,
+        active.start,
+        delta,
+        sample.modifiers,
+        sample.timestampMs,
+      ),
+    ];
+  }
+  if (active.role !== 'tool') {
+    return [];
+  }
+  const intents: NormalizedIntent[] = [
+    {
+      channel: 'tool',
+      event: {
+        kind: 'tap',
+        position: sample.position,
+        modifiers: sample.modifiers,
+        timestampMs: sample.timestampMs,
+      },
+    },
+  ];
+  const prevTap = rt.lastTap;
+  if (
+    prevTap &&
+    sample.timestampMs - prevTap.timestampMs <= DEFAULT_DOUBLE_TAP_INTERVAL_MS &&
+    distanceBetween(prevTap.position, sample.position) <= DEFAULT_DOUBLE_TAP_DISTANCE_PX
+  ) {
+    rt.lastTap = null;
+    intents.push({
+      channel: 'tool',
+      event: {
+        kind: 'doubleTap',
+        position: sample.position,
+        modifiers: sample.modifiers,
+        timestampMs: sample.timestampMs,
+      },
+    });
+  } else {
+    rt.lastTap = {
+      position: sample.position,
+      timestampMs: sample.timestampMs,
+      device: sample.device,
+    };
+  }
+  return intents;
+}
+
+function handleSinglePointer(
+  rt: NormalizerState,
+  sample: RawPointerSample,
+  profile: InputProfile,
+): readonly NormalizedIntent[] {
+  if (sample.phase === 'down') {
+    const role = resolvePointerDownRole(sample, profile);
+    if (role === null) {
+      return [];
+    }
+    rt.activePointer = {
+      pointerId: sample.pointerId,
+      device: sample.device,
+      role,
+      start: sample.position,
+      last: sample.position,
+      dragging: false,
+      downTimestampMs: sample.timestampMs,
+    };
+    return [];
+  }
+  if (sample.phase === 'move') {
+    return handleSinglePointerMove(rt, sample, profile);
+  }
+  if (sample.phase === 'up') {
+    return handleSinglePointerUp(rt, sample);
+  }
+  if (sample.phase === 'cancel') {
+    const active = rt.activePointer;
+    if (!active || active.pointerId !== sample.pointerId) {
+      return [];
+    }
+    rt.activePointer = null;
+    return active.dragging && active.role === 'tool'
+      ? [makeDragCancelIntent(sample.position, active.start, sample.modifiers, sample.timestampMs)]
+      : [];
+  }
+  if (!rt.activePointer && profile.supportsHover) {
+    return [{ channel: 'tool', event: { kind: 'hoverEnd', timestampMs: sample.timestampMs } }];
+  }
+  return [];
+}
+
+/** Creates the stateful gesture normalizer converting mouse, touch, and pen streams into intents. */
+export function createInputNormalizer(options?: InputNormalizerOptions): InputNormalizer {
+  const keymap = options?.keymap;
+  const rt: NormalizerState = {
+    hasActiveTool: options?.hasActiveTool ?? (() => true),
+    profiles: {
+      mouse: getInputProfile('mouse', options?.profiles),
+      touch: getInputProfile('touch', options?.profiles),
+      pen: getInputProfile('pen', options?.profiles),
+    },
+    palmCooldownMs: options?.palmRejectionCooldownMs ?? DEFAULT_PALM_REJECTION_COOLDOWN_MS,
+    activePointer: null,
+    touchContacts: new Map(),
+    rejectedTouchIds: new Set(),
+    twoFinger: null,
+    suppressTouchUntilAllUp: false,
+    penDown: false,
+    penHovering: false,
+    lastPenActivityMs: Number.NEGATIVE_INFINITY,
+    lastTap: null,
+  };
+
+  return {
+    handlePointer: (sample) => {
+      const prefixIntents: NormalizedIntent[] = [];
+      if (sample.device === 'pen' && !updatePenState(rt, sample, prefixIntents)) {
+        return prefixIntents;
+      }
+      const profile = rt.profiles[sample.device];
+      if (sample.device === 'touch') {
+        const touchResult = handleTouchMultitouch(rt, sample, profile);
+        if (touchResult.handled) {
+          return [...prefixIntents, ...touchResult.intents];
+        }
+      }
+      return [...prefixIntents, ...handleSinglePointer(rt, sample, profile)];
+    },
+    handleWheel: (sample) => {
+      if (!rt.profiles.mouse.wheelZooms || sample.deltaY === 0) {
+        return [];
+      }
+      return [
+        {
+          channel: 'view',
+          event: {
+            kind: 'zoom',
+            scaleFactor: clampNumber(Math.exp(-sample.deltaY * 0.0015), 0.25, 4),
+            center: sample.position,
+            deltaY: sample.deltaY,
+            modifiers: sample.modifiers,
+            timestampMs: sample.timestampMs,
+          },
+        },
+      ];
+    },
+    handleKey: (sample) => {
+      const action = resolveKeyAction(sample, keymap);
+      return action ? [{ channel: 'action', action, timestampMs: sample.timestampMs }] : [];
+    },
+    reset: () => {
+      rt.activePointer = null;
+      rt.touchContacts.clear();
+      rt.rejectedTouchIds.clear();
+      rt.twoFinger = null;
+      rt.suppressTouchUntilAllUp = false;
+      rt.penDown = false;
+      rt.penHovering = false;
+      rt.lastPenActivityMs = Number.NEGATIVE_INFINITY;
+      rt.lastTap = null;
+    },
+  };
+}

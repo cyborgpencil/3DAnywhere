@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import { App } from './App';
 import { createPwaUpdateController, defaultSaveBeforeReload } from './pwaUpdate';
+import { createAppRuntime } from './runtime';
 
 function resolveMountContainer(doc: Document): HTMLElement {
   for (const child of Array.from(doc.body.children)) {
@@ -16,6 +17,8 @@ function resolveMountContainer(doc: Document): HTMLElement {
   return created;
 }
 
+const enableTestHarness = import.meta.env.DEV || import.meta.env.MODE === 'test';
+const runtime = createAppRuntime({ enableTestHarness });
 const controller = createPwaUpdateController({
   registerSW,
   saveBeforeReload: defaultSaveBeforeReload,
@@ -26,6 +29,6 @@ const controller = createPwaUpdateController({
 
 createRoot(resolveMountContainer(document)).render(
   <StrictMode>
-    <App controller={controller} />
+    <App controller={controller} runtime={runtime} enableTestHarness={enableTestHarness} />
   </StrictMode>,
 );

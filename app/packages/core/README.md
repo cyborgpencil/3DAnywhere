@@ -5,4 +5,4 @@ The document model, ids, units, commands, transactions, undo, the Tool interface
 - **Public entry:** `src\index.ts` (created at step 0).
 - **Subfolders:** `document\`, `commands\`, `tools\`, `store\`, `units\`, `events\`.
 
-_Document model, commands, transactions, undo/redo (including session undo hook), typed event emitter, store, and mm/in unit helpers are implemented. `tools\` stays placeholder until the Tool interface PR. See `ARCHITECTURE.md` in the project / repo root._
+_Document model, commands, transactions, undo/redo (including session undo), tool plugin interface (`Tool`, `ToolSession`, `ToolRegistry`, `ToolManager`, test-only `DummyPointTool`), typed event emitter, store, and mm/in unit helpers are implemented. See `ARCHITECTURE.md` in the project / repo root._

@@ -154,12 +154,12 @@ Project root the repo root (the PC is master):
 ```
 AGENTS.md  CHANGELOG.md  ARCHITECTURE.md  DEV-WORKFLOW.md  TESTING.md  LICENSE  .gitignore
 design\    (feature folders with mockups; DESIGN.md; README.md)   <- unchanged, design only
-app\       (code and configs, part of the repo but not its root; PWA app shell and core document model/store running, other packages placeholder)
+app\       (code and configs, part of the repo but not its root; PWA app shell, core document model/store/tools, input layer, and parity E2E running; other packages placeholder)
 _superseded\<YYYY-MM-DD>\   (only while a change is in progress)
 ```
 The project root also holds `.git\`, a root `.gitignore` and `LICENSE` (MIT (copyright as in LICENSE)), alongside the nested `app\.gitignore`. Design PNG frames stay out of git; the generators and docs are committed. Never commit secrets, `.env` files, or personal data. Outside the project, next to it, is the history folder (outside the repo) with `superseded\superseded-<YYYY-MM-DD>.zip` (one zip per day), `archive\` (older material, for reference only) and a `README.md`.
 
-`app\` (installed; PWA app shell, `packages\core` document model/store, `index.html`, `public\icons\icon.svg`, boundary fixtures, and smoke E2E running; other packages placeholder):
+`app\` (installed; PWA app shell, `packages\core` document model/store/tools, `packages\input` normalizer/profiles/keymap, `index.html`, `public\icons\icon.svg`, boundary fixtures, and smoke + input parity E2E running; other packages placeholder):
 ```
 app\
   package.json  tsconfig.json  tsconfig.worker.json  tsconfig.node.json
@@ -271,7 +271,7 @@ Design-side questions (back gesture, S Pen side button, shortcut map, timeline p
 - TypeScript pinned to 6.0.3 until typescript-eslint supports 7.
 - Own store + immer patches, no extra state library; plain CSS with design tokens, no UI component library.
 - PWA `background_color`/`theme_color` `#141619` (graphite, from the mockup kit) and `display: standalone` (immersive mode is a design guess).
-- Playwright pen input via the Chrome DevTools Protocol (needs proving at step 0).
+- Playwright pen input via the Chrome DevTools Protocol (proved at step 0 with `Input.dispatchMouseEvent` `pointerType: 'pen'` and `Input.dispatchTouchEvent` for multi-touch).
 - All `app\` configs (`tsconfig*.json`, `eslint.config.js`, `vite.config.ts`, `vitest.config.ts`, `playwright.config.ts`, Prettier) are verified.
 - Update-available banner sits lower-left (`16 px` inset, max `320 px` wide, left of the `x = 376` fold crease) with `"Save & reload"` and `"Later"` actions.
 - Step 0 uses a single SVG PWA icon (`app\public\icons\icon.svg`); sized PNG icons can be added when packaging/install polish runs.
@@ -287,3 +287,7 @@ Design-side questions (back gesture, S Pen side button, shortcut map, timeline p
 - Default initial document seeds root `Assembly 1`, active `Component 1`, and base planes `XY`, `XZ`, `YZ`.
 - `RollbackTarget` represented as `{ mode: 'end' | 'start' } | { mode: 'after'; featureId }` instead of an array index.
 - `SessionUndoStack` returns `'cancelled'` on exhausted undo when an `onExhausted` cancel hook is provided, or `'pass-through'` to fall back directly to the document undo stack.
+- Palm rejection uses a `350 ms` cooldown after pen activity (alongside active pen down/hover) and cancels active touch drags when a pen touches down.
+- Test-only document state hook is gated to dev/test modes (`vite build --mode test` for E2E), reading a hidden DOM element and dispatching `3da:test-command` `CustomEvent`s without `window.__` globals.
+- Fallback canvas-to-sketch projection before the 3D renderer is wired uses `4 CSS px/mm` around the integer canvas center (`Y` up).
+- `Enter` maps to `session.apply` in the starter `DEFAULT_KEYMAP` alongside `Escape` (`tool.leave`).

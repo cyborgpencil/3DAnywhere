@@ -2,7 +2,7 @@
 
 Last updated: 2026-11-28
 
-What must pass, and how tests are organized. **Step 0 toolchain smoke, lint boundary fixtures, `packages\core` unit tests (document model, commands, transactions, undo/redo, session undo, events, units), app shell / PWA update unit tests, and the Playwright app-shell smoke test (all three Chromium projects) are running**; feature tool tests come in later steps. Tool and architecture rules are in `ARCHITECTURE.md`; the flow is in `DEV-WORKFLOW.md`.
+What must pass, and how tests are organized. **Step 0 toolchain smoke, lint boundary fixtures, `packages\core` unit tests (document model, commands, transactions, undo/redo, session undo, tool plugin interface and dummy tool, events, units), `packages\input` unit tests (intent normalizer, palm rejection, keymap, DOM pointer adapter), app shell / PWA update unit tests, and the Playwright app-shell + input parity suites (all three Chromium projects) are running**; feature tool tests come in later steps. Tool and architecture rules are in `ARCHITECTURE.md`; the flow is in `DEV-WORKFLOW.md`.
 
 ## 1. Why this shape
 The old app had good tests (92 files, Vitest and Playwright) but tools still behaved differently on phone and desktop, and huge files made every change risky. The new tests aim at two things: **a tool gives the same result with any input device**, and **every tool is small enough to test alone**.
@@ -19,7 +19,7 @@ Other test kinds:
 
 ## 3. Input parity harness (mouse, touch, pen)
 - Playwright has three projects (`app\playwright.config.ts`): **desktop-mouse** (1280 × 720), **inner-screen-touch** and **inner-screen-pen** (both the inner screen below).
-- Drivers live in `e2e\drivers\`: **mouse** (`page.mouse`), **touch** and **pen** (Chrome DevTools Protocol input events, `Input.dispatchTouchEvent` and `Input.dispatchMouseEvent` with `pointerType: "pen"`). *Proving that pen and multi-finger gestures work through CDP is a step-0 task.*
+- Drivers live in `e2e\drivers\`: **mouse** (`page.mouse`), **touch** and **pen** (Chrome DevTools Protocol input events, `Input.dispatchTouchEvent` and `Input.dispatchMouseEvent` with `pointerType: "pen"`), proved at step 0 in `e2e\journeys\input-parity.spec.ts`.
 - **The assertion:** after the same journey, the **serialized document is identical** across the three projects. Where a device legitimately differs (for example hover exists only for mouse and pen), the difference lives in the device profile and has its own test, not inside a tool.
 - A **recognizer-level** version of the same test runs headless in Vitest: scripted pointer sequences must produce the same `ToolEvent` meanings.
 
@@ -54,7 +54,7 @@ Before a merge also: the PR has the test triple for every new or changed tool, s
 - No telemetry is collected in any test.
 
 ## 8. Guesses and open items
-- Pen and multi-touch through CDP (step 0 proves it; fall back to dispatching synthetic Pointer Events in the page for the recognizer tests if needed).
+- Pen and two-finger touch gestures through CDP are proved at step 0 (`e2e\drivers\touch.ts`, `e2e\drivers\pen.ts`).
 - Coverage targets are not set; start with "no new tool without its triple".
 - Phase 0 gate limits in `DEV-WORKFLOW.md` §6 are confirmed; other budget numbers in §7 are guesses until the Phase 0 spike. Real-device cadence is a guess (§5).
 - Storage persist and quota behavior cannot be fully emulated; check them on the phone.
