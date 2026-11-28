@@ -261,7 +261,8 @@ The Phase 0 gate numbers in `DEV-WORKFLOW.md` §6 (cold start, ten-feature rebui
 9. **No `.cadmvp` import** (assumption): old-app projects are not imported. OK, or is an importer wanted later?
 10. **Repo name and ignores:** the repo is `cyborgpencil/3DAnywhere`, and `_superseded\` is kept out of git (its history is in a folder next to the project, outside the repo). OK? (Guess: yes.)
 11. **PR reviews:** Gemini 4 Carbon via `agy` is the second-model reviewer; Cursor Bugbot and cloud agents are not used. OK? (Guess: yes.)
-K. **Phase 0 gate stop rule:** if any Phase 0 spike limit fails, stop and bring the numbers to the owner before building anything else. Still apply this? (Guess: yes.)
+12. **Step 0 split:** step 0 ships as several PRs (toolchain, lint fixtures and CI first; then app shell, document model, input layer; the phone spike last). OK? (Guess: yes.)
+13. **Phase 0 gate stop rule:** if any Phase 0 spike limit fails, stop and bring the numbers to the owner before building anything else. Still apply this? (Guess: yes.)
 
 Design-side questions (back gesture, S Pen side button, shortcut map, timeline placement, undo rules, box-select convention) are in `design\DESIGN.md` §15.
 

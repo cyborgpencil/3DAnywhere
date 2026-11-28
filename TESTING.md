@@ -43,7 +43,7 @@ Every gate below runs in CI on every PR (`npm run check` runs them locally). **A
 6. **Build:** production build succeeds, with a bundle-size report, and **fails if a budget in `ARCHITECTURE.md` §16 is exceeded** (once the spike has replaced the guesses with measured numbers).
 7. **Playwright:** all journeys, all three projects.
 8. **Boundary fixture test:** a deliberately bad import must make lint fail (proves the rules are alive).
-Before a merge also: the PR has the test triple for every new or changed tool, screenshots at the inner screen size, a `CHANGELOG.md` entry, and no open question hidden in the code (guesses are listed). Until the step-1 sketch UI PR, passing PRs are squash-merged automatically (`DEV-WORKFLOW.md` §5). After that UI, features need the owner's approval on top of green checks.
+Before a merge also: the PR has the test triple for every new or changed tool, screenshots at the inner screen size, a `CHANGELOG.md` entry, and no open question hidden in the code (guesses are listed). Until the step-1 sketch UI PR, passing PRs are merged automatically (`DEV-WORKFLOW.md` §5). After that UI, features need the owner's approval on top of green checks.
 
 ## 7. Recovery, import-safety and budget tests
 - **File-format goldens:** already in §2 (one golden per `schemaVersion`). Also test: opening an older file migrates and keeps a pre-migration snapshot; opening a newer file is refused and does not write.
