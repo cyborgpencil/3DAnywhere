@@ -59,6 +59,7 @@ export {
 export {
   createDefaultCamera,
   createDocument,
+  findBasePlaneId,
   getComponentNode,
   getNode,
   getNodeChildren,
@@ -101,10 +102,18 @@ export {
 
 export {
   addSketchConstraintCommand,
+  addSketchDimensionCommand,
   addSketchEntityCommand,
+  createSketchCommand,
   deleteSketchConstraintCommand,
+  mergeSketchPointsCommand,
+  removeSketchDimensionCommand,
   removeSketchEntityCommand,
+  updateSketchCircleCommand,
+  updateSketchDimensionCommand,
   updateSketchPointCommand,
+  type CreateSketchCommandOptions,
+  type SketchDimensionPatch,
 } from './commands/sketchCommands';
 
 export {
@@ -143,12 +152,20 @@ export type {
   AppMode,
   IconId,
   ParamFieldSchema,
+  ParamFieldState,
   ParamSchema,
+  ParamValue,
   PickResult,
+  PreviewArc,
+  PreviewCircle,
+  PreviewDimension,
   PreviewGeometry,
   PreviewPoint,
   PreviewSegment,
   RailGroup,
+  SnapExtraPoint,
+  SnapKind,
+  SnapQueryOptions,
   SnapResult,
   Tool,
   ToolContext,

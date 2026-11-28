@@ -164,3 +164,32 @@ export function getComponentNode(
   const node = doc.nodes[componentId];
   return node?.kind === 'component' ? node : undefined;
 }
+
+/** Finds a base plane node ID under the specified (or active) component. */
+export function findBasePlaneId(
+  doc: ProjectDocument,
+  plane: BasePlaneName = 'XY',
+  componentId?: NodeId,
+): NodeId | undefined {
+  const targetCompId = componentId ?? doc.activeComponentId;
+  const comp = getComponentNode(doc, targetCompId);
+  if (comp) {
+    for (const childId of comp.childIds) {
+      const child = doc.nodes[childId];
+      if (child?.kind === 'plane' && child.source.kind === 'base' && child.source.plane === plane) {
+        return child.id;
+      }
+    }
+  }
+  for (const node of Object.values(doc.nodes)) {
+    if (
+      node.kind === 'plane' &&
+      node.parentId === targetCompId &&
+      node.source.kind === 'base' &&
+      node.source.plane === plane
+    ) {
+      return node.id;
+    }
+  }
+  return undefined;
+}

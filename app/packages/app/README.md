@@ -5,4 +5,4 @@ The composition root: boots everything and holds the **feature manifest** (one l
 - **Public entry:** `src\index.ts` (created at step 0).
 - **Subfolders:** `manifest\`.
 
-_PWA entry (`main.tsx`, `App.tsx`), update-prompt controller (`pwaUpdate.ts` wired to `launch.saveBeforeReload`), runtime wiring (`runtime.ts` with `@3da/io` storage and launch recovery), test/dev-only harness bridge (`testHarness.tsx`), and the Phase 0 `/spike.html` benchmark UI (`spike/`) are in place; feature manifest wiring comes in later steps. See `ARCHITECTURE.md` in the project / repo root._
+_PWA entry (`main.tsx`, `App.tsx`), update-prompt controller (`pwaUpdate.ts`), feature manifest (`manifest\index.ts` registering Step 1 sketch tools), runtime wiring (`runtime.ts` with `@3da/io` storage/launch, `@3da/sketch` snap settings, and idle node controller), test/dev-only harness bridge (`testHarness.tsx`), sketch autosave & unit-level input parity tests, and the Phase 0 `/spike.html` benchmark UI (`spike\`). See `ARCHITECTURE.md` in the project / repo root._

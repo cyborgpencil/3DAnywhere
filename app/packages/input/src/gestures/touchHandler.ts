@@ -1,4 +1,4 @@
-import type { NormalizedIntent } from '@3da/core';
+import type { NormalizedIntent, Point2D } from '@3da/core';
 import type { RawPointerSample } from '../pointer/types';
 import type { InputProfile } from '../profiles/profiles';
 import {
@@ -14,6 +14,7 @@ import {
 
 export type NormalizerState = {
   readonly hasActiveTool: () => boolean;
+  readonly canDragSelectionAt: (position: Point2D) => boolean;
   readonly profiles: Readonly<Record<'mouse' | 'touch' | 'pen', InputProfile>>;
   readonly palmCooldownMs: number;
   activePointer: ActiveSinglePointer | null;

@@ -1,13 +1,31 @@
 import type { NodeId } from '../document/ids';
+import { isContainerNode } from '../document/factory';
 import type {
   ProjectDocument,
   SketchConstraint,
+  SketchDimension,
   SketchEntity,
   SketchNode,
+  Vec2Mm,
 } from '../document/types';
 import { createCommand } from './createCommand';
 import { castDraft, type Draft } from './immer';
 import type { Command } from './types';
+
+export type CreateSketchCommandOptions = {
+  readonly id: NodeId;
+  readonly name?: string | undefined;
+  readonly parentId?: NodeId | undefined;
+  readonly planeId?: NodeId | undefined;
+  readonly activate?: boolean | undefined;
+};
+
+export type SketchDimensionPatch = {
+  readonly value?: number | undefined;
+  readonly locked?: boolean | undefined;
+  readonly reference?: boolean | undefined;
+  readonly labelOffsetMm?: Vec2Mm | undefined;
+};
 
 function requireSketchDraft(draft: Draft<ProjectDocument>, sketchId: NodeId): Draft<SketchNode> {
   const node = draft.nodes[sketchId];
@@ -15,6 +33,73 @@ function requireSketchDraft(draft: Draft<ProjectDocument>, sketchId: NodeId): Dr
     throw new Error(`Sketch "${sketchId}" does not exist.`);
   }
   return node;
+}
+
+function findDraftBaseXyPlaneId(
+  draft: Draft<ProjectDocument>,
+  componentId: NodeId,
+): NodeId | undefined {
+  for (const node of Object.values(draft.nodes)) {
+    if (
+      node.kind === 'plane' &&
+      node.parentId === componentId &&
+      node.source.kind === 'base' &&
+      node.source.plane === 'XY'
+    ) {
+      return node.id;
+    }
+  }
+  for (const node of Object.values(draft.nodes)) {
+    if (node.kind === 'plane' && node.source.kind === 'base' && node.source.plane === 'XY') {
+      return node.id;
+    }
+  }
+  return undefined;
+}
+
+function defaultSketchName(draft: Draft<ProjectDocument>): string {
+  let count = 0;
+  for (const node of Object.values(draft.nodes)) {
+    if (node.kind === 'sketch') {
+      count += 1;
+    }
+  }
+  return `Sketch ${String(count + 1)}`;
+}
+
+/** Creates a new sketch on a plane (defaults to active component's XY plane) and activates it. */
+export function createSketchCommand(options: CreateSketchCommandOptions): Command {
+  return createCommand('sketch.create', 'Create sketch', (draft) => {
+    if (draft.nodes[options.id]) {
+      throw new Error(`Node "${options.id}" already exists.`);
+    }
+    const parentId = options.parentId ?? draft.activeComponentId;
+    const parent = draft.nodes[parentId];
+    if (!parent || !isContainerNode(parent)) {
+      throw new Error(`Parent "${parentId}" is missing or not a container.`);
+    }
+    const planeId = options.planeId ?? findDraftBaseXyPlaneId(draft, parentId);
+    if (!planeId || draft.nodes[planeId]?.kind !== 'plane') {
+      throw new Error('Sketch requires a valid plane.');
+    }
+    const sketch: SketchNode = {
+      id: options.id,
+      kind: 'sketch',
+      name: options.name ?? defaultSketchName(draft),
+      parentId,
+      visible: true,
+      locked: false,
+      planeId,
+      entities: {},
+      dimensions: {},
+      constraints: {},
+    };
+    draft.nodes[options.id] = castDraft(sketch);
+    parent.childIds.push(options.id);
+    if (options.activate !== false) {
+      draft.activeSketchId = options.id;
+    }
+  });
 }
 
 /** Adds a geometry entity to a sketch. */
@@ -79,5 +164,167 @@ export function deleteSketchConstraintCommand(sketchId: NodeId, constraintId: No
       throw new Error(`Constraint "${constraintId}" does not exist in sketch "${sketchId}".`);
     }
     Reflect.deleteProperty(sketch.constraints, constraintId);
+  });
+}
+
+/** Updates a sketch circle's diameter in millimetres. */
+export function updateSketchCircleCommand(
+  sketchId: NodeId,
+  circleId: NodeId,
+  diameterMm: number,
+): Command {
+  return createCommand('sketch.updateCircle', 'Update circle diameter', (draft) => {
+    const sketch = requireSketchDraft(draft, sketchId);
+    const entity = sketch.entities[circleId];
+    if (entity?.kind !== 'circle') {
+      throw new Error(`Sketch circle "${circleId}" does not exist in sketch "${sketchId}".`);
+    }
+    entity.diameterMm = diameterMm;
+  });
+}
+
+/** Adds a dimension record to a sketch. */
+export function addSketchDimensionCommand(sketchId: NodeId, dimension: SketchDimension): Command {
+  return createCommand('sketch.addDimension', `Add ${dimension.kind} dimension`, (draft) => {
+    const sketch = requireSketchDraft(draft, sketchId);
+    if (sketch.dimensions[dimension.id]) {
+      throw new Error(`Dimension "${dimension.id}" already exists in sketch "${sketchId}".`);
+    }
+    sketch.dimensions[dimension.id] = castDraft(dimension);
+  });
+}
+
+/** Updates fields on an existing sketch dimension (value, lock state, reference, label offset). */
+export function updateSketchDimensionCommand(
+  sketchId: NodeId,
+  dimensionId: NodeId,
+  patch: SketchDimensionPatch,
+): Command {
+  return createCommand('sketch.updateDimension', 'Update dimension', (draft) => {
+    const sketch = requireSketchDraft(draft, sketchId);
+    const dim = sketch.dimensions[dimensionId];
+    if (!dim) {
+      throw new Error(`Dimension "${dimensionId}" does not exist in sketch "${sketchId}".`);
+    }
+    if (patch.value !== undefined) {
+      dim.value = patch.value;
+    }
+    if (patch.locked !== undefined) {
+      dim.locked = patch.locked;
+    }
+    if (patch.reference !== undefined) {
+      dim.reference = patch.reference;
+    }
+    if (patch.labelOffsetMm !== undefined) {
+      dim.labelOffsetMm = castDraft(patch.labelOffsetMm);
+    }
+  });
+}
+
+/** Removes a dimension record from a sketch. */
+export function removeSketchDimensionCommand(sketchId: NodeId, dimensionId: NodeId): Command {
+  return createCommand('sketch.removeDimension', 'Remove dimension', (draft) => {
+    const sketch = requireSketchDraft(draft, sketchId);
+    if (!sketch.dimensions[dimensionId]) {
+      throw new Error(`Dimension "${dimensionId}" does not exist in sketch "${sketchId}".`);
+    }
+    Reflect.deleteProperty(sketch.dimensions, dimensionId);
+  });
+}
+
+function rewirePointReferencesInEntities(
+  sketch: Draft<SketchNode>,
+  sourcePointId: NodeId,
+  targetPointId: NodeId,
+): Set<NodeId> {
+  const removedEntityIds = new Set<NodeId>();
+  for (const [id, entity] of Object.entries(sketch.entities)) {
+    if (entity.kind === 'line') {
+      if (entity.startPointId === sourcePointId) {
+        entity.startPointId = targetPointId;
+      }
+      if (entity.endPointId === sourcePointId) {
+        entity.endPointId = targetPointId;
+      }
+      if (entity.startPointId === entity.endPointId) {
+        removedEntityIds.add(id);
+        Reflect.deleteProperty(sketch.entities, id);
+      }
+    } else if (entity.kind === 'circle') {
+      if (entity.centerPointId === sourcePointId) {
+        entity.centerPointId = targetPointId;
+      }
+    } else if (entity.kind === 'arc') {
+      if (entity.startPointId === sourcePointId) {
+        entity.startPointId = targetPointId;
+      }
+      if (entity.endPointId === sourcePointId) {
+        entity.endPointId = targetPointId;
+      }
+      if (entity.midPointId === sourcePointId) {
+        entity.midPointId = targetPointId;
+      }
+    } else if (entity.kind === 'spline') {
+      entity.controlPointIds = entity.controlPointIds.map((ptId) =>
+        ptId === sourcePointId ? targetPointId : ptId,
+      );
+    }
+  }
+  return removedEntityIds;
+}
+
+function rewirePointReferencesInRecords(
+  records: Record<string, { entityIds: NodeId[] }>,
+  sourcePointId: NodeId,
+  targetPointId: NodeId,
+  removedEntityIds: ReadonlySet<NodeId>,
+): void {
+  for (const [id, record] of Object.entries(records)) {
+    if (record.entityIds.some((eid) => removedEntityIds.has(eid))) {
+      Reflect.deleteProperty(records, id);
+      continue;
+    }
+    const origLength = record.entityIds.length;
+    const nextIds = record.entityIds.map((eid) => (eid === sourcePointId ? targetPointId : eid));
+    if (origLength >= 2 && new Set(nextIds).size <= 1) {
+      Reflect.deleteProperty(records, id);
+      continue;
+    }
+    record.entityIds = nextIds;
+  }
+}
+
+/** Merges sourcePointId into targetPointId, rewiring entities/dimensions/constraints. */
+export function mergeSketchPointsCommand(
+  sketchId: NodeId,
+  sourcePointId: NodeId,
+  targetPointId: NodeId,
+): Command {
+  return createCommand('sketch.mergePoints', 'Merge sketch nodes', (draft) => {
+    if (sourcePointId === targetPointId) {
+      throw new Error('Cannot merge a sketch point into itself.');
+    }
+    const sketch = requireSketchDraft(draft, sketchId);
+    const source = sketch.entities[sourcePointId];
+    const target = sketch.entities[targetPointId];
+    if (source?.kind !== 'point' || target?.kind !== 'point') {
+      throw new Error(
+        `Both "${sourcePointId}" and "${targetPointId}" must exist as sketch points.`,
+      );
+    }
+    const removedEntityIds = rewirePointReferencesInEntities(sketch, sourcePointId, targetPointId);
+    rewirePointReferencesInRecords(
+      sketch.dimensions,
+      sourcePointId,
+      targetPointId,
+      removedEntityIds,
+    );
+    rewirePointReferencesInRecords(
+      sketch.constraints,
+      sourcePointId,
+      targetPointId,
+      removedEntityIds,
+    );
+    Reflect.deleteProperty(sketch.entities, sourcePointId);
   });
 }

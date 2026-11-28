@@ -8,12 +8,15 @@ import {
   createId,
   createToolManager,
   createToolRegistry,
+  getSketchNode,
   setActiveSketchCommand,
   type AppActionId,
   type DocumentStore,
   type IdGenerator,
   type NormalizedIntent,
   type Point2D,
+  type SnapQueryOptions,
+  type SnapResult,
   type ToolManager,
   type ToolRegistry,
   type Unsubscribe,
@@ -26,6 +29,12 @@ import {
   type LaunchController,
   type ProjectStorage,
 } from '@3da/io';
+import { createSnapSettingsStore, snapPoint, type SnapSettingsStore } from '@3da/sketch';
+import {
+  createIdleNodeController,
+  type IdleNodeController,
+} from '../../features/close-gap/src/index';
+import { createFeatureTools } from './manifest';
 
 export const CANVAS_PX_PER_MM = 4;
 
@@ -52,6 +61,8 @@ export type AppRuntime = {
   readonly normalizer: InputNormalizer;
   readonly storage: ProjectStorage;
   readonly launch: LaunchController;
+  readonly snapSettings: SnapSettingsStore;
+  readonly idleNodeController: IdleNodeController;
   readonly setCanvasSize: (width: number, height: number) => void;
   readonly dispatchIntent: (intent: NormalizedIntent) => void;
   readonly getHarnessCounts: () => HarnessCounts;
@@ -87,7 +98,25 @@ function createSequentialIdGenerator(): IdGenerator {
   };
 }
 
-function handleActionIntent(toolManager: ToolManager, action: AppActionId): void {
+const ACTION_TO_TOOL_ID: Readonly<Partial<Record<AppActionId, string>>> = {
+  'tool.line': 'sketch.line',
+  'tool.rect': 'sketch.rect',
+  'tool.circle': 'sketch.circle',
+  'tool.arc': 'sketch.arc',
+  'tool.node': 'sketch.node',
+};
+
+function handleActionIntent(
+  toolManager: ToolManager,
+  idleNodeController: IdleNodeController,
+  action: AppActionId,
+): void {
+  const mappedToolId = ACTION_TO_TOOL_ID[action];
+  if (mappedToolId && toolManager.getActiveTool()?.id !== mappedToolId) {
+    idleNodeController.clearSelection();
+    toolManager.activate(mappedToolId);
+    return;
+  }
   switch (action) {
     case 'edit.undo':
       toolManager.stepBack();
@@ -144,19 +173,98 @@ function resetRuntimeDocument(
   store.setCamera(createDefaultCamera());
 }
 
+function createSnapAdapter(
+  store: DocumentStore,
+  snapSettings: SnapSettingsStore,
+  getViewScale: () => number,
+): (pointMm: Vec2Mm, snapOptions?: SnapQueryOptions) => SnapResult {
+  return (pointMm, snapOptions) => {
+    const doc = store.getDocument();
+    const activeSketch =
+      doc.activeSketchId !== null ? (getSketchNode(doc, doc.activeSketchId) ?? null) : null;
+    return snapPoint({
+      pointMm,
+      sketch: activeSketch,
+      settings: snapSettings.getSettings(),
+      viewScalePxPerMm: getViewScale(),
+      options: snapOptions,
+    });
+  };
+}
+
+function createIntentDispatcher(deps: {
+  readonly store: DocumentStore;
+  readonly toolManager: ToolManager;
+  readonly idleNodeController: IdleNodeController;
+  readonly projectToSketch: (pt: Point2D) => Vec2Mm;
+  readonly onToolEvent: (lastHoverMm: Vec2Mm | null | undefined) => void;
+  readonly onViewEvent: () => void;
+}): (intent: NormalizedIntent) => void {
+  return (intent) => {
+    if (intent.channel === 'tool') {
+      if (deps.toolManager.getActiveTool() !== null) {
+        deps.toolManager.handleInput(intent.event);
+      } else {
+        deps.idleNodeController.handleInput(intent.event);
+      }
+      const nextHover =
+        intent.event.kind === 'hover'
+          ? deps.projectToSketch(intent.event.position)
+          : intent.event.kind === 'hoverEnd'
+            ? null
+            : undefined;
+      deps.onToolEvent(nextHover);
+      return;
+    }
+    if (intent.channel === 'view') {
+      deps.store.setCamera(applyViewGestureToCamera(deps.store.getCamera(), intent.event));
+      deps.onViewEvent();
+      return;
+    }
+    handleActionIntent(deps.toolManager, deps.idleNodeController, intent.action);
+  };
+}
+
+function createHarnessTracker() {
+  let counts: HarnessCounts = { toolEventCount: 0, viewGestureCount: 0, lastHoverMm: null };
+  const listeners = new Set<() => void>();
+  const notify = (): void => {
+    for (const listener of [...listeners]) {
+      listener();
+    }
+  };
+  return {
+    getCounts: (): HarnessCounts => counts,
+    subscribe: (listener: () => void): Unsubscribe => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    recordToolEvent: (nextHover: Vec2Mm | null | undefined): void => {
+      counts = {
+        ...counts,
+        toolEventCount: counts.toolEventCount + 1,
+        lastHoverMm: nextHover === undefined ? counts.lastHoverMm : nextHover,
+      };
+      notify();
+    },
+    recordViewEvent: (): void => {
+      counts = { ...counts, viewGestureCount: counts.viewGestureCount + 1 };
+      notify();
+    },
+    reset: (): void => {
+      counts = { toolEventCount: 0, viewGestureCount: 0, lastHoverMm: null };
+      notify();
+    },
+  };
+}
+
 /** Creates the app-level document store, tool manager, storage, and input normalizer wiring. */
 export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime {
   const idGenRef: { current: IdGenerator } = { current: createId };
   let canvasSize: CanvasSize = { width: 752, height: 835 };
-  let counts: HarnessCounts = { toolEventCount: 0, viewGestureCount: 0, lastHoverMm: null };
-  const countListeners = new Set<() => void>();
-
-  const notifyCounts = (): void => {
-    for (const listener of [...countListeners]) {
-      listener();
-    }
-  };
-
+  const tracker = createHarnessTracker();
   const store = createDocumentStore();
   const storage = options?.storage ?? createDefaultProjectStorage();
   const launch = createLaunchController({
@@ -164,15 +272,38 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     storage,
     debounceMs: options?.autosaveDebounceMs,
   });
-  const registry = createToolRegistry(options?.enableTestHarness ? [createDummyPointTool()] : []);
+  const snapSettings = createSnapSettingsStore();
+  const projectToSketch = (pt: Point2D): Vec2Mm => projectCanvasToSketch(pt, canvasSize);
+  const getViewScale = (): number => CANVAS_PX_PER_MM * store.getCamera().zoom;
+  const snap = createSnapAdapter(store, snapSettings, getViewScale);
+  const registry = createToolRegistry([
+    ...createFeatureTools(),
+    ...(options?.enableTestHarness ? [createDummyPointTool()] : []),
+  ]);
   const toolManager = createToolManager({
     store,
     registry,
     nextId: () => idGenRef.current(),
-    projectToSketch: (pt) => projectCanvasToSketch(pt, canvasSize),
+    projectToSketch,
+    snap,
+  });
+  const idleNodeController = createIdleNodeController({
+    store,
+    projectToSketch,
+    snap,
+    getViewScalePxPerMm: getViewScale,
   });
   const normalizer = createInputNormalizer({
     hasActiveTool: () => toolManager.getActiveTool() !== null,
+    canDragSelectionAt: (pt) => idleNodeController.canDragSelectionAt(pt),
+  });
+  const dispatchIntent = createIntentDispatcher({
+    store,
+    toolManager,
+    idleNodeController,
+    projectToSketch,
+    onToolEvent: tracker.recordToolEvent,
+    onViewEvent: tracker.recordViewEvent,
   });
 
   return {
@@ -182,43 +313,20 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     normalizer,
     storage,
     launch,
+    snapSettings,
+    idleNodeController,
     setCanvasSize: (width, height) => {
       canvasSize = { width, height };
     },
-    dispatchIntent: (intent) => {
-      if (intent.channel === 'tool') {
-        toolManager.handleInput(intent.event);
-        const lastHoverMm =
-          intent.event.kind === 'hover'
-            ? projectCanvasToSketch(intent.event.position, canvasSize)
-            : intent.event.kind === 'hoverEnd'
-              ? null
-              : counts.lastHoverMm;
-        counts = { ...counts, toolEventCount: counts.toolEventCount + 1, lastHoverMm };
-        notifyCounts();
-        return;
-      }
-      if (intent.channel === 'view') {
-        store.setCamera(applyViewGestureToCamera(store.getCamera(), intent.event));
-        counts = { ...counts, viewGestureCount: counts.viewGestureCount + 1 };
-        notifyCounts();
-        return;
-      }
-      handleActionIntent(toolManager, intent.action);
-    },
-    getHarnessCounts: () => counts,
-    subscribeCounts: (listener) => {
-      countListeners.add(listener);
-      return () => {
-        countListeners.delete(listener);
-      };
-    },
+    dispatchIntent,
+    getHarnessCounts: tracker.getCounts,
+    subscribeCounts: tracker.subscribe,
     resetForTest: (resetOptions) => {
+      idleNodeController.clearSelection();
       toolManager.deactivate({ force: 'discard' });
       normalizer.reset();
       resetRuntimeDocument(store, idGenRef, resetOptions);
-      counts = { toolEventCount: 0, viewGestureCount: 0, lastHoverMm: null };
-      notifyCounts();
+      tracker.reset();
     },
   };
 }

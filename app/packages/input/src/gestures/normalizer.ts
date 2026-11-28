@@ -1,4 +1,4 @@
-import type { NormalizedIntent } from '@3da/core';
+import type { NormalizedIntent, Point2D } from '@3da/core';
 import { resolveKeyAction, type KeyBinding } from '../keymap/keymap';
 import type {
   RawKeySample,
@@ -26,6 +26,7 @@ import { handleTouchMultitouch, updatePenState, type NormalizerState } from './t
 
 export type InputNormalizerOptions = {
   readonly hasActiveTool?: (() => boolean) | undefined;
+  readonly canDragSelectionAt?: ((position: Point2D) => boolean) | undefined;
   readonly profiles?: Partial<Record<RawPointerDevice, Partial<InputProfile>>> | undefined;
   readonly palmRejectionCooldownMs?: number | undefined;
   readonly keymap?: readonly KeyBinding[] | undefined;
@@ -71,7 +72,8 @@ function handleActiveDragMove(
       active.device === 'touch' &&
       active.role === 'tool' &&
       !rt.hasActiveTool() &&
-      profile.primaryDragWithoutTool === 'orbit'
+      profile.primaryDragWithoutTool === 'orbit' &&
+      !rt.canDragSelectionAt(active.start)
         ? 'orbit'
         : active.role;
     rt.activePointer = { ...active, role: nextRole, dragging: true, last: sample.position };
@@ -262,6 +264,7 @@ export function createInputNormalizer(options?: InputNormalizerOptions): InputNo
   const keymap = options?.keymap;
   const rt: NormalizerState = {
     hasActiveTool: options?.hasActiveTool ?? (() => true),
+    canDragSelectionAt: options?.canDragSelectionAt ?? (() => false),
     profiles: {
       mouse: getInputProfile('mouse', options?.profiles),
       touch: getInputProfile('touch', options?.profiles),

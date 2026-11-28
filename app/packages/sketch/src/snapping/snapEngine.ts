@@ -1,0 +1,412 @@
+import type {
+  NodeId,
+  SketchEntity,
+  SketchNode,
+  SketchPointEntity,
+  SnapQueryOptions,
+  SnapResult,
+  Vec2Mm,
+} from '@3da/core';
+import { computeThreePointArc, type ThreePointArcGeometry } from '../geometry/arcMath';
+import { distanceMm, midpointMm, roundCoordMm } from '../geometry/primitives';
+import {
+  circleCircleIntersections,
+  nearestPointOnArc,
+  nearestPointOnCircle,
+  nearestPointOnSegment,
+  perpendicularFootOnSegment,
+  segmentCircleIntersections,
+  segmentSegmentIntersection,
+  tangentPointsToCircle,
+} from './intersections';
+import type { SnapSettings } from './types';
+
+export type SnapInput = {
+  readonly pointMm: Vec2Mm;
+  readonly sketch: SketchNode | null;
+  readonly settings: SnapSettings;
+  readonly viewScalePxPerMm: number;
+  readonly options?: SnapQueryOptions | undefined;
+};
+
+type ResolvedLine = {
+  readonly id: NodeId;
+  readonly start: Vec2Mm;
+  readonly end: Vec2Mm;
+};
+
+type ResolvedCircle = {
+  readonly id: NodeId;
+  readonly center: Vec2Mm;
+  readonly radius: number;
+};
+
+type ResolvedArc = {
+  readonly id: NodeId;
+  readonly start: Vec2Mm;
+  readonly end: Vec2Mm;
+  readonly mid: Vec2Mm;
+  readonly geom: ThreePointArcGeometry;
+};
+
+type SketchSnapGeom = {
+  readonly points: readonly SketchPointEntity[];
+  readonly lines: readonly ResolvedLine[];
+  readonly circles: readonly ResolvedCircle[];
+  readonly arcs: readonly ResolvedArc[];
+};
+
+function toExcludeSet(
+  exclude: ReadonlySet<NodeId> | readonly NodeId[] | undefined,
+): ReadonlySet<NodeId> {
+  if (!exclude) {
+    return new Set();
+  }
+  return exclude instanceof Set ? exclude : new Set(exclude);
+}
+
+function getPointPos(entities: Readonly<Record<NodeId, SketchEntity>>, id: NodeId): Vec2Mm | null {
+  const ent = entities[id];
+  return ent?.kind === 'point' ? { x: ent.xMm, y: ent.yMm } : null;
+}
+
+function collectSketchGeom(
+  sketch: SketchNode | null,
+  excluded: ReadonlySet<NodeId>,
+): SketchSnapGeom {
+  if (!sketch) {
+    return { points: [], lines: [], circles: [], arcs: [] };
+  }
+  const points: SketchPointEntity[] = [];
+  const lines: ResolvedLine[] = [];
+  const circles: ResolvedCircle[] = [];
+  const arcs: ResolvedArc[] = [];
+
+  for (const entity of Object.values(sketch.entities)) {
+    if (excluded.has(entity.id)) {
+      continue;
+    }
+    if (entity.kind === 'point') {
+      points.push(entity);
+    } else if (entity.kind === 'line') {
+      if (excluded.has(entity.startPointId) || excluded.has(entity.endPointId)) {
+        continue;
+      }
+      const start = getPointPos(sketch.entities, entity.startPointId);
+      const end = getPointPos(sketch.entities, entity.endPointId);
+      if (start && end) {
+        lines.push({ id: entity.id, start, end });
+      }
+    } else if (entity.kind === 'circle') {
+      const center = getPointPos(sketch.entities, entity.centerPointId);
+      if (center && entity.diameterMm > 0) {
+        circles.push({ id: entity.id, center, radius: entity.diameterMm / 2 });
+      }
+    } else if (entity.kind === 'arc') {
+      const start = getPointPos(sketch.entities, entity.startPointId);
+      const end = getPointPos(sketch.entities, entity.endPointId);
+      const mid = getPointPos(sketch.entities, entity.midPointId);
+      if (start && end && mid) {
+        const geom = computeThreePointArc(start, end, mid);
+        if (!geom.isCollinear) {
+          arcs.push({ id: entity.id, start, end, mid, geom });
+        }
+      }
+    }
+  }
+  return { points, lines, circles, arcs };
+}
+
+function pickClosest(
+  pointMm: Vec2Mm,
+  radiusMm: number,
+  candidates: readonly SnapResult[],
+): SnapResult | null {
+  let best: SnapResult | null = null;
+  let bestDist = radiusMm;
+  for (const candidate of candidates) {
+    const dist = distanceMm(pointMm, candidate.positionMm);
+    if (dist <= bestDist) {
+      bestDist = dist;
+      best = candidate;
+    }
+  }
+  return best;
+}
+
+function collectNodeCandidates(
+  geom: SketchSnapGeom,
+  options: SnapQueryOptions | undefined,
+): SnapResult[] {
+  const candidates: SnapResult[] = [];
+  for (const extra of options?.extraPoints ?? []) {
+    candidates.push({
+      positionMm: extra.positionMm,
+      kind: 'point',
+      targetId: extra.targetId,
+      label: extra.label ?? 'Snap · first node',
+      closesLoop: extra.closesLoop,
+    });
+  }
+  for (const pt of geom.points) {
+    const closes = options?.closingTargetIds?.has(pt.id) ?? false;
+    const isOpenEnd = options?.openEndIds?.has(pt.id) ?? false;
+    const label = closes
+      ? (options?.closingBadge ?? 'Snap · node · closes')
+      : isOpenEnd
+        ? 'Snap · open end'
+        : 'Snap · node';
+    candidates.push({
+      positionMm: { x: pt.xMm, y: pt.yMm },
+      kind: 'point',
+      targetId: pt.id,
+      label,
+      closesLoop: closes || undefined,
+    });
+  }
+  return candidates;
+}
+
+function collectMidpointCandidates(geom: SketchSnapGeom): SnapResult[] {
+  const candidates: SnapResult[] = [];
+  for (const line of geom.lines) {
+    candidates.push({
+      positionMm: midpointMm(line.start, line.end),
+      kind: 'midpoint',
+      targetId: line.id,
+      label: 'Snap · midpoint',
+    });
+  }
+  for (const arc of geom.arcs) {
+    candidates.push({
+      positionMm: arc.mid,
+      kind: 'midpoint',
+      targetId: arc.id,
+      label: 'Snap · midpoint',
+    });
+  }
+  return candidates;
+}
+
+function collectCenterCandidates(geom: SketchSnapGeom): SnapResult[] {
+  const candidates: SnapResult[] = [];
+  for (const circle of geom.circles) {
+    candidates.push({
+      positionMm: circle.center,
+      kind: 'center',
+      targetId: circle.id,
+      label: 'Snap · center',
+    });
+  }
+  for (const arc of geom.arcs) {
+    candidates.push({
+      positionMm: arc.geom.centerMm,
+      kind: 'center',
+      targetId: arc.id,
+      label: 'Snap · center',
+    });
+  }
+  return candidates;
+}
+
+function collectIntersectionCandidates(geom: SketchSnapGeom): SnapResult[] {
+  const candidates: SnapResult[] = [];
+  for (let i = 0; i < geom.lines.length; i += 1) {
+    const a = geom.lines[i];
+    if (!a) {
+      continue;
+    }
+    for (let j = i + 1; j < geom.lines.length; j += 1) {
+      const b = geom.lines[j];
+      if (!b) {
+        continue;
+      }
+      const hit = segmentSegmentIntersection(a.start, a.end, b.start, b.end);
+      if (hit) {
+        candidates.push({ positionMm: hit, kind: 'intersection', label: 'Snap · intersection' });
+      }
+    }
+    for (const circle of geom.circles) {
+      for (const hit of segmentCircleIntersections(a.start, a.end, circle.center, circle.radius)) {
+        candidates.push({ positionMm: hit, kind: 'intersection', label: 'Snap · intersection' });
+      }
+    }
+  }
+  for (let i = 0; i < geom.circles.length; i += 1) {
+    const c1 = geom.circles[i];
+    if (!c1) {
+      continue;
+    }
+    for (let j = i + 1; j < geom.circles.length; j += 1) {
+      const c2 = geom.circles[j];
+      if (!c2) {
+        continue;
+      }
+      for (const hit of circleCircleIntersections(c1.center, c1.radius, c2.center, c2.radius)) {
+        candidates.push({ positionMm: hit, kind: 'intersection', label: 'Snap · intersection' });
+      }
+    }
+  }
+  return candidates;
+}
+
+function collectPerpTangentCandidates(
+  geom: SketchSnapGeom,
+  ref: Vec2Mm | undefined,
+  allowPerp: boolean,
+  allowTangent: boolean,
+): SnapResult[] {
+  if (!ref) {
+    return [];
+  }
+  const candidates: SnapResult[] = [];
+  if (allowPerp) {
+    for (const line of geom.lines) {
+      const foot = perpendicularFootOnSegment(ref, line.start, line.end);
+      if (foot) {
+        candidates.push({
+          positionMm: foot,
+          kind: 'perpendicular',
+          targetId: line.id,
+          label: 'Snap · perpendicular',
+        });
+      }
+    }
+  }
+  if (allowTangent) {
+    for (const circle of geom.circles) {
+      for (const pt of tangentPointsToCircle(ref, circle.center, circle.radius)) {
+        candidates.push({
+          positionMm: pt,
+          kind: 'tangent',
+          targetId: circle.id,
+          label: 'Snap · tangent',
+        });
+      }
+    }
+  }
+  return candidates;
+}
+
+function collectOnCurveCandidates(pointMm: Vec2Mm, geom: SketchSnapGeom): SnapResult[] {
+  const candidates: SnapResult[] = [];
+  for (const line of geom.lines) {
+    candidates.push({
+      positionMm: nearestPointOnSegment(pointMm, line.start, line.end),
+      kind: 'on-curve',
+      targetId: line.id,
+      label: 'Snap · on curve',
+    });
+  }
+  for (const circle of geom.circles) {
+    candidates.push({
+      positionMm: nearestPointOnCircle(pointMm, circle.center, circle.radius),
+      kind: 'on-curve',
+      targetId: circle.id,
+      label: 'Snap · on curve',
+    });
+  }
+  for (const arc of geom.arcs) {
+    const pt = nearestPointOnArc(pointMm, arc.geom, arc.start, arc.end);
+    if (pt) {
+      candidates.push({
+        positionMm: pt,
+        kind: 'on-curve',
+        targetId: arc.id,
+        label: 'Snap · on curve',
+      });
+    }
+  }
+  return candidates;
+}
+
+function collectAlignmentCandidates(
+  pointMm: Vec2Mm,
+  geom: SketchSnapGeom,
+  ref: Vec2Mm | undefined,
+): SnapResult[] {
+  const anchors: Vec2Mm[] = geom.points.map((p) => ({ x: p.xMm, y: p.yMm }));
+  if (ref) {
+    anchors.push(ref);
+  }
+  const candidates: SnapResult[] = [];
+  for (const anchor of anchors) {
+    candidates.push({
+      positionMm: { x: anchor.x, y: pointMm.y },
+      kind: 'alignment',
+      label: 'Snap · H/V align',
+    });
+    candidates.push({
+      positionMm: { x: pointMm.x, y: anchor.y },
+      kind: 'alignment',
+      label: 'Snap · H/V align',
+    });
+  }
+  return candidates;
+}
+
+function formatGridSize(gridSizeMm: number): string {
+  return Number.isInteger(gridSizeMm) ? String(gridSizeMm) : String(roundCoordMm(gridSizeMm));
+}
+
+function tryGridSnap(pointMm: Vec2Mm, gridSizeMm: number, radiusMm: number): SnapResult | null {
+  if (gridSizeMm <= 0) {
+    return null;
+  }
+  const gx = roundCoordMm(Math.round(pointMm.x / gridSizeMm) * gridSizeMm);
+  const gy = roundCoordMm(Math.round(pointMm.y / gridSizeMm) * gridSizeMm);
+  const candidate = { x: gx, y: gy };
+  if (distanceMm(pointMm, candidate) > radiusMm) {
+    return null;
+  }
+  return {
+    positionMm: candidate,
+    kind: 'grid',
+    label: `Snap · grid ${formatGridSize(gridSizeMm)} mm`,
+  };
+}
+
+/** Computes the snapped sketch target and badge label for a point in millimetres. */
+export function snapPoint(input: SnapInput): SnapResult {
+  const { pointMm, sketch, settings, viewScalePxPerMm, options } = input;
+  if (!settings.enabled) {
+    return { positionMm: pointMm, kind: 'none' };
+  }
+  const radiusMm = settings.snapRadiusPx / Math.max(viewScalePxPerMm, 1e-6);
+  const excluded = toExcludeSet(options?.excludeEntityIds);
+  const geom = collectSketchGeom(sketch, excluded);
+  const { types } = settings;
+
+  const tiers: readonly (readonly SnapResult[])[] = [
+    types.node ? collectNodeCandidates(geom, options) : [],
+    types.midpoint ? collectMidpointCandidates(geom) : [],
+    types.center ? collectCenterCandidates(geom) : [],
+    types.intersection ? collectIntersectionCandidates(geom) : [],
+    types.perpendicular || types.tangent
+      ? collectPerpTangentCandidates(
+          geom,
+          options?.referencePointMm,
+          types.perpendicular,
+          types.tangent,
+        )
+      : [],
+    types.onCurve ? collectOnCurveCandidates(pointMm, geom) : [],
+    types.alignment ? collectAlignmentCandidates(pointMm, geom, options?.referencePointMm) : [],
+  ];
+
+  for (const tier of tiers) {
+    const hit = pickClosest(pointMm, radiusMm, tier);
+    if (hit) {
+      return hit;
+    }
+  }
+
+  if (types.grid) {
+    const gridHit = tryGridSnap(pointMm, settings.gridSizeMm, radiusMm);
+    if (gridHit) {
+      return gridHit;
+    }
+  }
+
+  return { positionMm: pointMm, kind: 'none' };
+}

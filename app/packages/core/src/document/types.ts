@@ -108,7 +108,8 @@ export type SketchSplineEntity = {
 export type SketchEntity =
   SketchPointEntity | SketchLineEntity | SketchCircleEntity | SketchArcEntity | SketchSplineEntity;
 
-export type SketchDimensionKind = 'length' | 'diameter' | 'radius' | 'angle' | 'distance';
+export type SketchDimensionKind =
+  'length' | 'diameter' | 'radius' | 'angle' | 'distance' | 'distance-x' | 'distance-y';
 
 export type SketchDimension = {
   readonly id: NodeId;

@@ -6,8 +6,11 @@ import type { DocumentStore, RedoResult, UndoResult } from '../store/documentSto
 import type { Point2D, ToolEvent } from './events';
 import type { ToolRegistry } from './registry';
 import type {
+  ParamFieldState,
+  ParamValue,
   PickResult,
   PreviewGeometry,
+  SnapQueryOptions,
   SnapResult,
   Tool,
   ToolContext,
@@ -35,6 +38,7 @@ export type ToolManagerSnapshot = {
   readonly activeToolLabel: string | null;
   readonly canLeave: ToolLeaveState;
   readonly preview: PreviewGeometry | null;
+  readonly paramValues: Readonly<Record<string, ParamFieldState>>;
 };
 
 export type ToolManagerOptions = {
@@ -42,7 +46,7 @@ export type ToolManagerOptions = {
   readonly registry: ToolRegistry;
   readonly nextId?: IdGenerator | undefined;
   readonly projectToSketch?: ((point: Point2D) => Vec2Mm | null) | undefined;
-  readonly snap?: ((pointMm: Vec2Mm) => SnapResult) | undefined;
+  readonly snap?: ((pointMm: Vec2Mm, options?: SnapQueryOptions) => SnapResult) | undefined;
   readonly pick?: ((point: Point2D) => PickResult) | undefined;
   readonly solver?: ToolSolverFacade | undefined;
 };
@@ -53,6 +57,8 @@ export type ToolManager = {
   readonly getActiveTool: () => Tool | null;
   readonly getActiveSession: () => ToolSession | null;
   readonly handleInput: (event: ToolEvent) => void;
+  readonly setParam: (key: string, value: ParamValue) => void;
+  readonly unlockParam: (key: string) => void;
   readonly apply: () => boolean;
   readonly cancel: () => void;
   readonly stepBack: () => UndoResult;
@@ -77,6 +83,7 @@ const EMPTY_SNAPSHOT: ToolManagerSnapshot = {
   activeToolLabel: null,
   canLeave: 'ok',
   preview: null,
+  paramValues: {},
 };
 
 function buildSnapshot(tool: Tool | null, session: ToolSession | null): ToolManagerSnapshot {
@@ -88,6 +95,7 @@ function buildSnapshot(tool: Tool | null, session: ToolSession | null): ToolMana
     activeToolLabel: tool.label,
     canLeave: session.canLeave(),
     preview: session.preview(),
+    paramValues: session.getParamValues ? session.getParamValues() : {},
   };
 }
 
@@ -242,6 +250,20 @@ export function createToolManager(options: ToolManagerOptions): ToolManager {
         return;
       }
       rt.activeSession.onInput(event);
+      notifyManager(rt);
+    },
+    setParam: (key, value) => {
+      if (!rt.activeSession?.setParam) {
+        return;
+      }
+      rt.activeSession.setParam(key, value);
+      notifyManager(rt);
+    },
+    unlockParam: (key) => {
+      if (!rt.activeSession?.unlockParam) {
+        return;
+      }
+      rt.activeSession.unlockParam(key);
       notifyManager(rt);
     },
     apply: () => applyCurrentSession(rt),

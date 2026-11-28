@@ -237,6 +237,29 @@ describe('InputNormalizer', () => {
     expect(
       normalizer.handlePointer(ptr('mouse', 'move', 80, 60, 70, { buttons: 1 }))[0]?.channel,
     ).toBe('tool');
+    normalizer.handlePointer(ptr('mouse', 'up', 80, 60, 80, { buttons: 0 }));
+  });
+
+  it('keeps touch drag on tool channel without active tool when starting on a selected node', () => {
+    const normalizer = createInputNormalizer({
+      hasActiveTool: () => false,
+      canDragSelectionAt: (pos) => Math.hypot(pos.x - 100, pos.y - 100) <= 14,
+    });
+
+    // Starting on selected node -> emits tool drag events
+    normalizer.handlePointer(ptr('touch', 'down', 102, 98, 10, { buttons: 1 }));
+    const move = normalizer.handlePointer(ptr('touch', 'move', 130, 100, 20, { buttons: 1 }));
+    expect(move).toHaveLength(1);
+    expect(move[0]).toMatchObject({ channel: 'tool', event: { kind: 'dragStart' } });
+    const up = normalizer.handlePointer(ptr('touch', 'up', 130, 100, 30, { buttons: 0 }));
+    expect(up).toHaveLength(1);
+    expect(up[0]).toMatchObject({ channel: 'tool', event: { kind: 'dragEnd' } });
+
+    // Starting on empty space -> orbits on view channel
+    normalizer.handlePointer(ptr('touch', 'down', 300, 300, 40, { buttons: 1 }));
+    const emptyMove = normalizer.handlePointer(ptr('touch', 'move', 340, 310, 50, { buttons: 1 }));
+    expect(emptyMove).toHaveLength(1);
+    expect(emptyMove[0]).toMatchObject({ channel: 'view', event: { kind: 'orbit' } });
   });
 
   it('rejects palm touches while pen is hovering, active, or within cooldown, and resumes after cooldown', () => {

@@ -46,19 +46,80 @@ export type PreviewSegment = {
   readonly startMm: Vec2Mm;
   readonly endMm: Vec2Mm;
   readonly construction?: boolean | undefined;
+  readonly dashed?: boolean | undefined;
+};
+
+export type PreviewCircle = {
+  readonly centerMm: Vec2Mm;
+  readonly diameterMm: number;
+  readonly construction?: boolean | undefined;
+  readonly dashed?: boolean | undefined;
+};
+
+export type PreviewArc = {
+  readonly startMm: Vec2Mm;
+  readonly endMm: Vec2Mm;
+  readonly midMm: Vec2Mm;
+  readonly centerMm: Vec2Mm;
+  readonly radiusMm: number;
+  readonly sweepDeg: number;
+  readonly construction?: boolean | undefined;
+  readonly dashed?: boolean | undefined;
+};
+
+export type PreviewDimension = {
+  readonly label: string;
+  readonly value: string;
+  readonly unit: string;
+  readonly locked: boolean;
+  readonly positionMm: Vec2Mm;
 };
 
 export type PreviewGeometry = {
   readonly points: readonly PreviewPoint[];
   readonly segments: readonly PreviewSegment[];
+  readonly circles?: readonly PreviewCircle[] | undefined;
+  readonly arcs?: readonly PreviewArc[] | undefined;
+  readonly dimensions?: readonly PreviewDimension[] | undefined;
+  readonly snap?: SnapResult | undefined;
+  readonly closedPolygonMm?: readonly Vec2Mm[] | undefined;
   readonly label?: string | undefined;
 };
 
+export type SnapKind =
+  | 'none'
+  | 'grid'
+  | 'point'
+  | 'midpoint'
+  | 'center'
+  | 'intersection'
+  | 'on-curve'
+  | 'perpendicular'
+  | 'tangent'
+  | 'alignment';
+
 export type SnapResult = {
   readonly positionMm: Vec2Mm;
-  readonly kind: 'none' | 'grid' | 'point' | 'midpoint' | 'center' | 'intersection';
+  readonly kind: SnapKind;
   readonly targetId?: NodeId | undefined;
   readonly label?: string | undefined;
+  readonly closesLoop?: boolean | undefined;
+};
+
+export type SnapExtraPoint = {
+  readonly positionMm: Vec2Mm;
+  readonly targetId?: NodeId | undefined;
+  readonly label?: string | undefined;
+  readonly closesLoop?: boolean | undefined;
+};
+
+export type SnapQueryOptions = {
+  readonly excludeEntityIds?: ReadonlySet<NodeId> | readonly NodeId[] | undefined;
+  readonly extraPoints?: readonly SnapExtraPoint[] | undefined;
+  readonly referencePointMm?: Vec2Mm | undefined;
+  readonly openEndIds?: ReadonlySet<NodeId> | undefined;
+  readonly closingTargetIds?: ReadonlySet<NodeId> | undefined;
+  readonly closingBadge?: string | undefined;
 };
 
 export type PickResult = {
@@ -72,12 +133,19 @@ export type ToolSolverFacade = {
 
 export type ToolLeaveState = 'ok' | 'needs-apply-or-discard';
 
+export type ParamValue = number | boolean | string;
+
+export type ParamFieldState = {
+  readonly value: ParamValue | null;
+  readonly locked: boolean;
+};
+
 export type ToolContext = {
   readonly getDocument: () => ProjectDocument;
   readonly getUnits: () => UnitSettings;
   readonly nextId: IdGenerator;
   readonly projectToSketch: (point: Point2D) => Vec2Mm | null;
-  readonly snap: (pointMm: Vec2Mm) => SnapResult;
+  readonly snap: (pointMm: Vec2Mm, options?: SnapQueryOptions) => SnapResult;
   readonly pick: (point: Point2D) => PickResult;
   readonly emit: (command: Command) => void;
   readonly solver?: ToolSolverFacade | undefined;
@@ -89,6 +157,9 @@ export type ToolSession = {
   readonly apply: () => readonly Command[];
   readonly cancel: () => void;
   readonly canLeave: () => ToolLeaveState;
+  readonly setParam?: ((key: string, value: ParamValue) => void) | undefined;
+  readonly unlockParam?: ((key: string) => void) | undefined;
+  readonly getParamValues?: (() => Readonly<Record<string, ParamFieldState>>) | undefined;
   readonly undoHandler?: SessionUndoHandler | undefined;
 };
 
