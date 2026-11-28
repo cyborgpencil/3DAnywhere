@@ -1,4 +1,3 @@
-// Vite config STUB. Not installed or run yet (no "go" for app work).
 // Aliases here must match "paths" in tsconfig.json. One alias per package, public entry only.
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
@@ -26,14 +25,25 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'prompt', // never reload under the user mid-edit; ask first
+      injectRegister: false, // registered explicitly in packages/app via virtual:pwa-register
       manifest: {
         name: '3DAnywhere',
         short_name: '3DAnywhere',
+        description: 'Mobile-first 3D CAD for inner screen and desktop.',
+        start_url: '/',
+        scope: '/',
         display: 'standalone',
         orientation: 'any',
         background_color: '#141619', // graphite (guess, from the mockup kit)
         theme_color: '#141619',
-        icons: [], // icons are added at step 0
+        icons: [
+          {
+            src: 'icons/icon.svg',
+            sizes: 'any',
+            type: 'image/svg+xml',
+            purpose: 'any maskable',
+          },
+        ],
       },
       workbox: {
         // WASM and worker files are precached so the app and the kernel work offline.

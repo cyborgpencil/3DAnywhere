@@ -154,12 +154,12 @@ Project root the repo root (the PC is master):
 ```
 AGENTS.md  CHANGELOG.md  ARCHITECTURE.md  DEV-WORKFLOW.md  TESTING.md  LICENSE  .gitignore
 design\    (feature folders with mockups; DESIGN.md; README.md)   <- unchanged, design only
-app\       (code and configs, part of the repo but not its root; placeholder entries only)
+app\       (code and configs, part of the repo but not its root; PWA app shell running, other packages placeholder)
 _superseded\<YYYY-MM-DD>\   (only while a change is in progress)
 ```
 The project root also holds `.git\`, a root `.gitignore` and `LICENSE` (MIT (copyright as in LICENSE)), alongside the nested `app\.gitignore`. Design PNG frames stay out of git; the generators and docs are committed. Never commit secrets, `.env` files, or personal data. Outside the project, next to it, is the history folder (outside the repo) with `superseded\superseded-<YYYY-MM-DD>.zip` (one zip per day), `archive\` (older material, for reference only) and a `README.md`.
 
-`app\` (installed; placeholder entries and boundary fixtures only):
+`app\` (installed; PWA app shell, `index.html`, `public\icons\icon.svg`, boundary fixtures, and smoke E2E running; other packages placeholder):
 ```
 app\
   package.json  tsconfig.json  tsconfig.worker.json  tsconfig.node.json
@@ -272,7 +272,10 @@ Design-side questions (back gesture, S Pen side button, shortcut map, timeline p
 - Own store + immer patches, no extra state library; plain CSS with design tokens, no UI component library.
 - PWA `background_color`/`theme_color` `#141619` (graphite, from the mockup kit) and `display: standalone` (immersive mode is a design guess).
 - Playwright pen input via the Chrome DevTools Protocol (needs proving at step 0).
-- `vite.config.ts` and `playwright.config.ts` are **untested stubs** (`tsconfig*.json`, `eslint.config.js`, `vitest.config.ts`, and Prettier are verified).
+- All `app\` configs (`tsconfig*.json`, `eslint.config.js`, `vite.config.ts`, `vitest.config.ts`, `playwright.config.ts`, Prettier) are verified.
+- Update-available banner sits lower-left (`16 px` inset, max `320 px` wide, left of the `x = 376` fold crease) with `"Save & reload"` and `"Later"` actions.
+- Step 0 uses a single SVG PWA icon (`app\public\icons\icon.svg`); sized PNG icons can be added when packaging/install polish runs.
+- CSP meta tag uses `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'` (`frame-ancestors` deferred to hosting HTTP headers).
 - Project file is a `.3da` zip of `project.json` plus an optional mesh cache; refuse newer files; warn and snapshot before saving a migrated older file.
 - Storage: OPFS + IndexedDB, 1 s debounce, `storage.persist()` on first launch, atomic write-then-replace.
 - Import caps: 50 MiB input, 200 MiB decompressed, 20:1 ratio, 30 s timeout, 2 million triangles, 3MF depth 16.

@@ -8,4 +8,4 @@ Playwright journeys (`*.spec.ts`) and the input drivers.
 
 See `TESTING.md` in the project root.
 
-_Skeleton only. No source yet; step 0 started 2026-11-28. See `ARCHITECTURE.md` in the project / repo root._
+_App-shell Playwright smoke test (`journeys\app-shell.spec.ts`) is in place; input drivers and tool journeys come in later step 0 / step 1 PRs. See `ARCHITECTURE.md` in the project / repo root._

@@ -5,4 +5,4 @@ The composition root: boots everything and holds the **feature manifest** (one l
 - **Public entry:** `src\index.ts` (created at step 0).
 - **Subfolders:** `manifest\`.
 
-_Skeleton only. No source yet; step 0 started 2026-11-28. See `ARCHITECTURE.md` in the project / repo root._
+_PWA entry (`main.tsx`, `App.tsx`) and update-prompt controller (`pwaUpdate.ts`) are in place; feature manifest wiring comes in later steps. See `ARCHITECTURE.md` in the project / repo root._

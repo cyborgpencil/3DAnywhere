@@ -31,5 +31,8 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
       - run: npm audit --audit-level=high
-      # Production build, Playwright E2E, and bundle/performance budgets come in later step 0 PRs.
+      # Bundle and performance budgets come in later step 0 PRs.

@@ -1,4 +1,4 @@
-// Playwright config STUB. Chromium only (Chrome is the target).
+// Chromium only (Chrome is the target).
 // Three projects run every journey: desktop mouse, inner-screen touch, inner-screen pen.
 // Input drivers (mouse, touch, pen) live in e2e/drivers/ and are chosen per project via `use.inputKind`.
 import { defineConfig } from '@playwright/test';

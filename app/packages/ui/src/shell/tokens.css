@@ -1,0 +1,22 @@
+:root {
+  --color-bg: #141619;
+  --color-canvas-bg: radial-gradient(ellipse at 55% 45%, #262a30 0%, #16181b 75%);
+  --color-panel: #1f2226;
+  --color-popup-bg: rgba(31, 34, 38, 0.97);
+  --color-line: #353a41;
+  --color-popup-line: #41474f;
+  --color-input-bg: #14161a;
+  --color-text: #ecedef;
+  --color-text-muted: #8d939b;
+  --color-accent: #1fd1c1;
+  --color-on-accent: #00231f;
+  --color-accent-minor: #ff9145;
+  --color-apply: #1fa34a;
+  --color-cancel: #d33a3a;
+  --color-snap: #5cf07c;
+  --color-geometry: #dde5ec;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-pill: 9999px;
+  --font-sans: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}

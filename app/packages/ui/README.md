@@ -5,4 +5,4 @@ React shell and components for the inner-screen layout: top rail, left and right
 - **Public entry:** `src\index.ts` (created at step 0).
 - **Subfolders:** `shell\`, `rails\`, `popups\`, `numberpad\`, `overlays\`, `components\`.
 
-_Skeleton only. No source yet; step 0 started 2026-11-28. See `ARCHITECTURE.md` in the project / repo root._
+_`src\shell\` (`AppShell`, `UpdatePrompt`, design tokens) is in place for step 0; rails, popups, number pad, and overlays come in step 1. See `ARCHITECTURE.md` in the project / repo root._
