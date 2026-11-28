@@ -1,0 +1,281 @@
+# ARCHITECTURE.md - 3DAnywhere code architecture
+
+Last updated: 2026-11-28
+
+How the app is built. **Building started 2026-11-28** (repo https://github.com/cyborgpencil/3DAnywhere). Design and UX/UI are in `design\DESIGN.md`. Project info, status and rules for bots are in `AGENTS.md`. How work flows is in `DEV-WORKFLOW.md`, and how it is tested in `TESTING.md`. The research behind these choices is on the agent's private workspace in private research (not part of the project; see `AGENTS.local.md`).
+
+## 1. Goals and what went wrong before
+- **Phase 1 goal:** everything needed to design and 3D-print one's own part: sketch (lines, circles, dimensions, 11 constraint types, snapping), 3D view, Model (Extrude first), a **full timeline** (rollback, reorder, edit, suppress), Model selection (face, edge, body, box select), the Assembly › Component › Body/Sketch hierarchy with an Outliner, local project files (10 snapshots, manual export; no cloud), and import/export of STL, 3MF and STEP.
+- **Later phases:** full CAD, CAM, scanning. The structure must let them be added without rewriting Phase 1.
+- **The old app** (an earlier prototype, not in this repo) used almost the same stack. It struggled because of structure and scope, not the stack: `src\main.ts` about 9,000 lines, 278 KB single feature files, 1,150 `getElementById`/`querySelector` calls, 145 `pointerdown`/`touchstart` references spread over 23 files, a plugin system added late with 73 cross-feature imports left, a fat `ExtrudeOp` struct, a hand-written solver, and a feature list far beyond Phase 1.
+- **So the new rules are structural:** small files, enforced boundaries from the first commit, one input layer, one kernel adapter, one command system, and a closed Phase 1 scope.
+
+## 2. Decisions (2026-11-28)
+| Topic | Decision |
+|---|---|
+| App type | **TypeScript PWA in Chrome.** First target: the inner-screen device **inner screen** (2256 × 2504 px, 752 × 835 dp at 3x). **One app** for mobile and desktop that adapts by screen size; inner-screen navigation and tools convert automatically to desktop equivalents. PWA only for now (no APK, no installer). |
+| Kernel | **OpenCascade 8 (C++) compiled to WebAssembly**, in a **Web Worker**, behind a **kernel adapter**. |
+| Sketch solver | **planegcs** (FreeCAD's 2D solver, C++ to WASM) behind a **solver adapter**. |
+| Render | **Three.js** (WebGL2 first). |
+| UI | **React** (chosen because AI coding agents know it best). |
+| Tooling | **Vite**, **Vitest**, **Playwright**. |
+| Repo | **Fresh repo, and its root is the project folder (the repo root)** (not `app\`; the owner, 2026-11-28). The docs, `design\` and `app\` all sit in the one repo; code and configs stay in `app\`. *Why:* Antigravity loads `AGENTS.md` / `GEMINI.md` from the workspace folder and its parents only up to the repo root, never from subfolders (https://antigravity.google/docs/rules/, checked 2026-11-28), so the root `AGENTS.md` has to be at the repo root. The old app is a reference only. Small clean modules may be salvaged after review and a CHANGELOG entry (section 12). |
+| Package layout | **One `package.json` with path aliases.** `package.json`, code, npm and CI stay in `app\` (2026-11-28). |
+| Git | **Created 2026-11-28:** https://github.com/cyborgpencil/3DAnywhere, default branch `main`. A **root `.gitignore`** plus the nested `app\.gitignore`. **Design PNG frames stay out of git**; generators and docs are committed. `_superseded\` stays out of git *(guess)*. **Never commit secrets, `.env` files, or personal data** (the repo is public). `LICENSE` is MIT (copyright as in LICENSE). |
+| Agent workspace | The git repo exists, so the repo root bounds what Antigravity / `agy` reads; start `agy` from the repo root. **No `AGENTS.md` may live above a project's repo root**; the owner will build multiple apps, and each app has its own folder, repo and `AGENTS.md` (2026-11-28). |
+| Repo host | **GitHub, public**, on this GitHub account (2026-11-28). CI is **GitHub Actions** (standard runners are free and unlimited for public repos). |
+| Hosting | **Vercel Hobby now:** a preview URL per PR; production deploy from `main` after checks pass. Revisit (for example Cloudflare Pages or Vercel Pro) if the app is ever sold. Hobby is for non-commercial use (2026-11-28). |
+| Browsers | **Current Chrome on Android 14+ and current desktop Chrome** (2026-11-28). |
+| Security | **Content Security Policy**, a committed lockfile, and `npm audit` in CI, all from step 0 (2026-11-28). |
+| Builds | **Only the owner gets builds for now** (2026-11-28). |
+| Licence | **MIT**, copyright as in LICENSE (2026-11-28), in `LICENSE` at the repo root. Libraries must stay **MIT-compatible**: LGPL libraries (OpenCascade, planegcs) are used as separate, swappable modules; **no GPL-only libraries** (section 10). |
+| Phase 1 scope | Sketch, dimensions, 11 constraints, 3D view, Outliner, Extrude, **full timeline** (rollback, reorder, edit, suppress), **Model selection** (face, edge, body, box select). Then, **held until Extrude is solid:** fillet/chamfer, hole, combine. Import/export STL, 3MF, STEP. Local-first project files (10 snapshots, manual export; no cloud). **Assembly is an organizing container only** (no joints or mates). |
+| Storage | **Local-first, no cloud** (2026-11-28). Projects live on each device and move by exporting and importing a project file (including the phone share sheet). 10 automatic snapshots per project, plus manual export as the backup. |
+| Launch and recovery | Opens the last project. First launch: empty canvas (no tutorial, no sample). **Ask** before restoring unsaved work. |
+| Diagnostics | Local log only. No remote reporting, no telemetry. On an error, a popup with a screenshot and the log, which can be shared. |
+| Units | Store mm always. Display default mm; **inches is a display setting**. Unitless STL imports treated as mm *(guess)*. |
+| Keyboard | Fusion / Blender-like shortcut map, keyboard on the phone, and a command search box. |
+| S Pen | Hover previews and palm rejection. No side-button action *(guess)*. |
+| Old projects | No `.cadmvp` import (assumption). |
+
+## 3. Stack and verified versions
+Versions were read from the npm registry on **2026-11-28**. Nothing is installed. Exact pins are in `app\package.json`.
+
+| Part | Choice | Version | Note |
+|---|---|---|---|
+| Language | TypeScript | **6.0.3** | Pinned below 7: `typescript-eslint` 8.74 supports TypeScript `>=4.8.4 <6.1.0`. Move to 7 when typescript-eslint supports it. |
+| Build | Vite | 8.4.0 | Needs Node `^20.19 \|\| >=22.12`. |
+| UI | React / React DOM | 19.3.1 | `@vitejs/plugin-react` 6.3.0. |
+| 3D | three | 0.187.0 | `@types/three` 0.187.0. |
+| Solver | `@salusoft89/planegcs` | 1.3.0 | LGPL, loaded as its own `.wasm` file. |
+| Undo patches | immer | 11.2.13 | MIT. Patches and inverse patches for undo. |
+| 3MF zip | fflate | 0.8.3 | MIT. |
+| PWA | vite-plugin-pwa (+ workbox-build, workbox-window) | 2.0.0 (7.4.1) | Offline cache of app and WASM. |
+| Unit tests | Vitest | 5.1.2 | Node `^22.12 \|\| ^24 \|\| >=26`; `jsdom` 31.0.1 for UI tests. |
+| E2E | @playwright/test | 1.65.1 | Chromium only. |
+| Lint | ESLint 10.16.0, typescript-eslint 8.74.0, eslint-plugin-boundaries 7.4.5, react-hooks 7.1.1, react-refresh 0.5.8 | | Boundary and ban rules in `app\eslint.config.js`. |
+| Format | Prettier | 3.10.1 | |
+| Kernel WASM | **chosen at the Phase 0 spike** | | Candidates in section 8. Not listed in `package.json` yet. |
+
+the development machine has Node 26.7.0 and npm 11.19.0 (checked 2026-11-28).
+
+## 4. Layers and dependency direction
+```
+            app            (composition root; manifest of features)
+        /    |    \
+   features/*  ui  render  io  kernel          features never import each other
+        \    |    /        \    |
+         sketch   input     core ... (kernel and io use core)
+              \    |
+               core          (plain TypeScript: no DOM, no React, no Three.js, no kernel)
+```
+Allowed imports (enforced by `eslint-plugin-boundaries`, default is **disallow**):
+- **core:** nothing from the other packages.
+- **sketch, kernel, render, input:** `core`.
+- **io:** `core`, `kernel`.
+- **ui:** `core`, `input`.
+- **features/\*:** `core`, `sketch`, `ui`. **Never another feature, and never `kernel`, `render` or `input` directly.** A feature asks for work through commands and the tool context.
+- **app:** everything. It is the only place that imports features.
+- **Tests, e2e, tools:** may import across packages.
+- Other packages are reached **only through their public entry** (`@3da/<name>`), never deep paths.
+
+## 5. Document model, commands, transactions
+- **Tree** (package `core`): `Project › Assembly › Component (nestable) › Body | Sketch | Plane | Axis | Folder`, plus an ordered **feature list per Component** (Extrude, Cut, and later fillet/chamfer, hole, combine). That list is the **Phase 1 timeline** (rollback, reorder, edit, suppress; the owner, 2026-11-28). Construction planes and axes belong to a Component. The Outliner is a **view** of this tree; the timeline is a **view** of the active component's feature list.
+- **Assembly in Phase 1 is a container for organizing**: no joints, no mates, no moving components relative to each other.
+- **Ids:** a stable UUID for every node. References use ids, never array positions.
+- **One type per feature** (a discriminated union such as `ExtrudeFeature`), each with only its own fields. This replaces the old fat `ExtrudeOp` in `cad-mvp-automation\src\kernel\types.ts`.
+- **Units:** store millimetres, always. Display default is mm; **inches is a display setting** (2026-11-28). Precision is a UI setting only. Unitless STL imports are treated as mm *(guess)*. Display unit is stored **per project** *(guess)*.
+- **Reactive store:** a read-only store with per-node subscriptions (React binds with `useSyncExternalStore`). UI and renderer never mutate the document directly.
+- **Commands:** `Command { id; label; apply(doc) → patches }`. Every edit, including show/hide, lock, rename, reorder and constraint delete, is a command. Undo and redo apply inverse patches (immer), not whole-document snapshots.
+- **Transactions = a tool session:** the first input opens a transaction, live preview works on a scratch copy, **✓ Apply commits it as one undo step, ✗ Cancel aborts it** and leaves the document untouched. "The tool stays active after ✓ Apply" and "leaving a tool with unapplied work shows Apply/Discard" are transaction rules (`canLeave()`).
+- **Persistence:** a versioned project file (section 14), automatic snapshots and recovery (section 13), a golden test per `schemaVersion` (`TESTING.md`).
+- **Rebuild:** the timeline is replayed in the kernel worker with a cache keyed by a hash of each feature and its inputs. Suppressed features and features after the rollback marker are skipped. Each feature reports `ok | warning | failed` to the timeline and the Outliner. A failed rebuild keeps the **last good** result.
+- **Persistent references** (selecting a face and attaching to it across rebuilds, the "topological naming" problem) are limited in Phase 1 to: the sketch plane, and a planar face identified by feature id + role. Study the old `src\featureAnchor.ts` and `src\topologyRefs.ts` and Chili3D's tracked ids (read-only) before the Model phase.
+
+## 6. Tool plugins and feature folders
+```ts
+interface Tool {
+  id: string;                    // "sketch.line"
+  modes: AppMode[];              // Sketch | 3D view | Model | Assembly
+  rail: { group: RailGroup; icon: IconId; order: number };
+  params: ParamSchema;           // fields (length mm, angle deg, diameter mm...) that drive the popup, number pad and hint
+  start(ctx: ToolContext): ToolSession;
+}
+interface ToolSession {
+  onInput(e: ToolEvent): void;         // normalized events, section 7
+  preview(): PreviewGeometry | null;   // drawn by the render layer, not by the tool
+  apply(): Command[];                  // one transaction
+  cancel(): void;
+  canLeave(): 'ok' | 'needs-apply-or-discard';
+}
+```
+- **`ToolContext` is a narrow facade:** read-only document view, `snap(point)`, `pick(point)`, `emit(command)`, `solver`, `units`. No DOM, no Three.js, no other tool.
+- **Registration:** one manifest file in `packages\app`, one line per feature. Rail layout is generated from each tool's `rail` data, so adding a tool does not edit shared UI code.
+- **Feature folders mirror the design folders:** `packages\features\<name>\` has the same name as `design\<name>\` (`sketch`, `dimensions`, `close-gap`, `view-cube`, `3d-view`). A feature with no design folder (`extrude`, `import-export` today; planned: `project-files`, `timeline`, `selection`, `errors`, names guessed) gets **no code** until its design folder exists and the owner approved the frames.
+- **Inside a feature:** one folder per tool under `src\`, each with `tool.ts`, `params.ts`, `state.ts`, optional `ui.tsx`, `*.test.ts`, and a journey spec in `e2e\journeys\`. A `new-tool` generator (step 0) creates this set.
+- **Shared logic** (for example rectangle corner math) goes into `sketch` or `core` as a pure function, never imported from a sibling feature.
+
+## 7. Input layer (one code path for mouse, touch and S Pen)
+- **Pointer Events only** (MDN: https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events). `touch-action: none` on the canvas. The S Pen arrives as `pointerType: "pen"` with hover (and pressure, which is ignored *(guess)*).
+- A **gesture recognizer** turns raw pointers into `ToolEvent`s: `tap`, `doubleTap`, `dragStart/dragMove/dragEnd`, `longPress`, `hover`, `twoFingerTap` (undo), `threeFingerTap` (redo) *(guess, from the design research)*, `pinch`, `twoFingerPan`, `wheel`, with modifiers and a `pointerKind` field.
+- **Device profiles** (one table): which gesture means what. Examples from the decided design: with no tool on, one finger on empty space orbits; tap a node to select it, then drag it. For the mouse: middle-drag orbits (Blender-like), wheel zooms, Shift+middle pans. **Tools receive meanings, never `pointerType`.** Hover previews and palm rejection are on for the S Pen (2026-11-28). No side-button binding *(guess)*.
+- **Keyboard:** a Fusion / Blender-like shortcut map, on the desktop and when a keyboard is plugged into the phone, plus **command search** (2026-11-28). The map lives in `packages\input` (`keymap`). Tools receive command meanings, never raw key codes. The visible map is in `design\DESIGN.md` §14.
+- **Banned outside `packages\input\` and `packages\ui\src\shell\`** (lint errors): `pointerType`, `innerWidth`/`innerHeight`, `matchMedia`, `navigator.userAgent`, and raw `touch*`/`mouse*` event names. The e2e input drivers are the one other exception.
+- **No `getElementById`/`querySelector` and no `window.__` globals anywhere.** Use React props and refs.
+- **Number entry** goes through one `NumberPad` service driven by the tool's `ParamSchema` (the app's own pad on touch, the keyboard on desktop).
+- **Parity rule:** the same journey through the mouse, touch and pen drivers must give the **identical document** (`TESTING.md`).
+
+## 8. Adapters, render, io, UI
+- **Kernel adapter** (`packages\kernel`): a coarse, serializable API in millimetres: `extrude`, `boolean`, `rebuild(featureList)`, `tessellate`, `importStep`, `exportStep`, `exportMesh`. Implementations: `OcctWorkerKernel` (real) and `FakeKernel` (instant, for tool and UI tests).
+  - **Protocol ideas kept from the old app** (`cad-mvp-automation\src\kernel\protocol.ts`, `requestQueue.ts`): request lanes (`preview` latest-wins, `commit` ordered, `job` for STEP and export), cancel, progress, keep-last-good rollback, plain structured-clone types, and a **volume sanity check** after shell-like operations (OCCT 8 can report success with an unchanged volume).
+  - **Kernel binding is chosen at the Phase 0 spike.** the owner has no preference (2026-11-28). Candidates: `replicad-opencascadejs` (OCCT 8.0.1, SIMD, LGPL-2.1-only, smallest and fastest in the old repo's benchmark but the old report listed 6 of its 58 needed classes missing, so check against the Phase 1 list); a custom OCCT 8 build with `@libcascade/toolchain` (what the old `libcascade.config.ts` planned); `occtwasm`; or a small custom C++ wrapper with a coarse API (the Chili3D style). The adapter makes the choice reversible.
+  - **Single-threaded first.** Threads need SharedArrayBuffer and cross-origin isolation; Android WebView lacks it, and the old app used about 100 to 128 MiB of WASM heap without threads.
+- **Solver adapter** (`packages\sketch\src\solver`): `SketchSolver.solve()` returns positions, degrees of freedom and **conflicts**, so the UI can run the decided over-constraint flow (✓ adds a reference, "Use this one · unlock <old>", ✗ cancels, the sketch never stays over-constrained). A `FakeSolver` is used for tool tests.
+- **Render** (`packages\render`): the Three.js scene is a projection of the document (node id → scene object). Picking returns document ids. Previews come from `preview()`. WebGL2 first; keep the renderer behind a small interface so `WebGPURenderer` (automatic WebGL2 fallback) can be tried later.
+- **io** (`packages\io`): project file (`.3da`) and migrations (section 14), snapshots and recovery (section 13), binary STL, 3MF (zip via fflate), STEP through the kernel adapter, **hostile-file limits** on import (section 15). Autosave uses the browser's origin storage. There is **no cloud** (2026-11-28).
+- **UI** (`packages\ui`): React components in the regions of `design\DESIGN.md` §4: tappable top rail, left and right rails, popup zone, number pad zone, canvas. **Density, not different apps:** the same components lay out at desktop sizes through container queries; tools contain no layout or device logic. The fold crease rule lives in `ui\src\shell` only. Canvas overlays (dimension labels, constraint icons, snap badges, loupe) are components fed by **pure placement functions** that are tested in Node.
+- **Desktop** is the same app, adapting by screen size (2026-11-28). Inner-screen navigation and tools convert automatically to desktop equivalents. Conversion rules are in `design\DESIGN.md` §4. One desktop frame so far: `design\desktop\mockups\desk-01-sketch-main.png` (2560 × 1600, 100% scaling).
+
+## 9. Boundaries and size caps (enforced from the first commit, zero baseline)
+- Boundaries and bans: `app\eslint.config.js` (rules in sections 4 and 7). **The config is untested.** Step 0 must prove it with deliberate-violation fixtures before any feature work.
+- **Size caps** (guess, tune at step 0): at most **500 lines per file** and **80 lines per function** (blank lines and comments not counted). CI fails above the cap. The old app's problem files were 4,000 to 9,000 lines.
+- `app\packages\app\src` (the composition root) stays under about 300 lines.
+- No feature may be added unless it is in the Phase 1 list in section 2 and has a design folder (scope ledger: ideas for later go to a `backlog` note, not code).
+- `AGENTS.md` stays short. Long reasoning goes into ADRs: `docs\decisions\NNNN-title.md`.
+
+## 10. Licensing approach (MIT)
+- **Own code:** **MIT**, copyright as in LICENSE (2026-11-28). The `LICENSE` file at the repo root holds that text, and the `package.json` licence field is MIT.
+- **Libraries must stay MIT-compatible. No GPL-only libraries.** Chili3D (AGPL-3.0 TypeScript, LGPL C++) stays **read-only reference**: read ideas, never copy code.
+- **LGPL libraries** (OpenCascade and planegcs; npm lists planegcs as LGPL-2.0-or-later, its GitHub page says LGPL-2.1; `replicad-opencascadejs` is LGPL-2.1-only) are used as **separate, dynamically loaded, swappable WASM modules** in `public\wasm\`, never merged into the app bundle. Keep their source/version pointers and licence texts with the files, and allow replacing them. OpenCascade 8.0's exact licence terms were **not checked**. This is not legal advice.
+- Record every third-party package and licence in `CHANGELOG.md` when it is added. Check before any release or sale.
+
+## 11. Folder layout
+Project root the repo root (the PC is master):
+```
+AGENTS.md  CHANGELOG.md  ARCHITECTURE.md  DEV-WORKFLOW.md  TESTING.md  LICENSE  .gitignore
+design\    (feature folders with mockups; DESIGN.md; README.md)   <- unchanged, design only
+app\       (code and configs, part of the repo but not its root; no source yet)
+_superseded\<YYYY-MM-DD>\   (only while a change is in progress)
+```
+The project root also holds `.git\`, a root `.gitignore` and `LICENSE` (MIT (copyright as in LICENSE)), alongside the nested `app\.gitignore`. Design PNG frames stay out of git; the generators and docs are committed. Never commit secrets, `.env` files, or personal data. Outside the project, next to it, is the history folder (outside the repo) with `superseded\superseded-<YYYY-MM-DD>.zip` (one zip per day), `archive\` (older material, for reference only) and a `README.md`.
+
+`app\` (no git, no installs yet):
+```
+app\
+  package.json  tsconfig.json  tsconfig.worker.json  tsconfig.node.json
+  eslint.config.js  vite.config.ts  vitest.config.ts  playwright.config.ts
+  .prettierrc.json  .prettierignore  .editorconfig  .gitignore
+  AGENTS.md (short pointer to the root AGENTS.md)  README.md
+  packages\
+    core\src\      document  commands  tools  store  units  events
+    sketch\src\    geometry  loops  snapping  dimensions  constraints  solver
+    kernel\src\    api  rebuild  protocol  fake  occt-worker
+    io\src\        project  migrations  snapshots  stl  threemf  step  storage  import-limits
+    render\src\    scene  picking  camera  preview
+    input\src\     pointer  gestures  profiles  keymap
+    ui\src\        shell  rails  popups  numberpad  overlays  components
+    features\
+      sketch\src\       node line rect circle arc spline snap
+      dimensions\src\   dimension over-constraint
+      close-gap\src\    merge
+      view-cube\src\    cube top-rail
+      3d-view\src\      mode-menu outliner constrain planes
+      extrude\          (not designed yet)
+      import-export\    (not designed yet)
+    app\src\       manifest
+  e2e\         drivers  journeys  fixtures
+  tools\       fixtures
+  public\      wasm  icons
+```
+**Why `app\`:** the name says what it is and keeps the code apart from `design\`, which stays design only. **It is not the repo root:** the repo root is the project folder (decided 2026-11-28, reason in section 2), so the dev docs and `design\` need no copying. `app\AGENTS.md` is only a short pointer to the root file, because Antigravity combines AGENTS.md files cumulatively and the rules must not be repeated. Why single `package.json`: path aliases (`@3da/<name>`) give package boundaries without npm workspaces, so fewer moving parts for AI agents (2026-11-28). `package.json` and the other configs stay in `app\`, so npm and CI run from `app\` (2026-11-28).
+
+## 12. Salvage list from the old app (candidates only; none copied; each needs review and a CHANGELOG entry)
+Paths are in the earlier prototype (not in this repo). "Idea" = reimplement from the design; "Module" = may be ported after review.
+| Candidate | Kind | Why |
+|---|---|---|
+| `src\kernel\protocol.ts`, `requestQueue.ts`, lane/cancel/keep-last-good logic in `client.ts` and `kernel.worker.ts` | Module (after review) | Clean, typed worker protocol; the `client.ts` file is 35 KB, so port only the queue and protocol. |
+| `src\kernel\types.ts` (plain serializable types) | Idea | Keep the "no OCCT imports, mm only" rule; do not keep the fat `ExtrudeOp`. |
+| `src\units.ts` | Module (after review) | Millimetre storage and display formatting. |
+| `src\core\snap\`, `src\core\plane.ts`, `src\core\labelPlacement.ts` | Module or spec | Pure geometry with tests; check the dependencies first. |
+| `src\mesh\stl.ts`, `threemf.ts`, `xml.ts` | Module (after review) | Binary STL and named-object 3MF writers. |
+| `src\sketchConstraintRules.ts` | Spec only | Names, degrees of freedom removed and accepted inputs for the 11 constraints. |
+| `docs\reference\backlog\occt-engine-evaluation-20261119.md` | Reference | Benchmarks and the list of 58 OCCT classes used. |
+| `src\featureAnchor.ts`, `topologyRefs.ts` | Reference | The problem statement for persistent references. |
+**Do not salvage:** `main.ts`, `state.ts`, `sketch.ts`, `features\*`, `ui\layoutPolicy.ts`, the `window.__cad*` globals, the DOM-id wiring, the `automation\` swarm.
+
+## 13. Project files, storage and recovery
+- **Local-first, no cloud** (2026-11-28). Each device keeps its own copy of a project. Moving a project between the phone and the desktop is done by **exporting and importing a project file**, including the phone's share sheet.
+- **10 automatic snapshots** per project (2026-11-28), plus **manual export as the backup**. Browser storage can be evicted as one origin bucket, so an exported file is the only durable backup.
+- **Storage** *(guess)*: project files and snapshots in **OPFS**; a small index (project id, name, last opened, last exported) in **IndexedDB**. Request `navigator.storage.persist()` on first launch and check `persisted()` and `estimate()`. On `QuotaExceededError`, surface the storage-full error (`design\DESIGN.md` §13) and prompt to export.
+- **When to save** *(guess)*: write a snapshot after every committed command, **debounced about 1 s**, and **immediately** when `document.visibilitychange` becomes `hidden`. Do not rely on `beforeunload`, `unload` or `pagehide` (Chrome can discard a tab with no event). Writes are atomic: write to a temporary file, then replace *(guess)*.
+- **Launch:** open the last project; first launch is an empty canvas (2026-11-28). If a snapshot is newer than the last acknowledged state, **ask** before restoring (Restore or Discard).
+- **Export / import:** write a `.3da` file through a download or `navigator.share` (Chrome Android does not reliably expose the File System Access save picker). Opening is a file input *(guess: a file input is enough in Phase 1; a Web Share Target can wait)*.
+- Implementation lives in `packages\io`. UX is in `design\DESIGN.md` §10.
+
+## 14. File format and versioning
+- **Extension `.3da`**, already used in the breadcrumb (`design\DESIGN.md` §4).
+- **Container** *(guess)*: a zip with `project.json` (the document, `schemaVersion`, and the app version that last saved it) and an optional mesh-cache folder. A zip stays consistent with 3MF and leaves room for meshes.
+- **`schemaVersion`:** an integer. One migration function per version, one golden test per version (`TESTING.md`). Migrations run when opening an older file.
+- **Opening an older file** *(guess)*: migrate in memory; before overwriting the stored project, keep a pre-migration snapshot (it counts toward the 10). Warn that saving stores the new format, which older app versions may not open.
+- **Opening a newer file in an older app** *(guess)*: refuse, with a message to update the app. Never write a partial or downgraded file.
+- **App version** in the file is still an open question (`DEV-WORKFLOW.md` §8 and §18). SemVer, shown in Settings › About, is decided (2026-11-28).
+- Units in the file are always mm. The display unit is stored in the project *(guess, see section 18)*.
+
+## 15. Import safety
+Treat every imported STL, 3MF and STEP file as untrusted. The figures below are **guesses**, to be confirmed at step 6 (or at the Phase 0 spike for the worker timeout).
+- Parse in a **terminable worker** with a timeout *(guess: 30 s)*.
+- Cap **input size** *(guess: 50 MiB)* and, for 3MF, **decompressed size** *(guess: 200 MiB)* and **compression ratio** *(guess: 20:1)*.
+- Reject zip **path traversal**, and reject XML **DOCTYPE / external entities**.
+- Cap **triangles** *(guess: 2 million)* and 3MF **component nesting depth** *(guess: 16)*.
+- On any violation: reject the import, keep the current document, show the import-rejected error (`design\DESIGN.md` §13).
+- No imported file is passed to the kernel until these checks pass.
+
+## 16. Performance and memory budgets
+The Phase 0 gate numbers in `DEV-WORKFLOW.md` §6 (cold start, ten-feature rebuild, worker memory) stay the first bar. The figures below are **guesses** to be replaced with numbers measured on the inner-screen device at the spike, then **ratcheted down** in CI, never relaxed without the owner.
+- **Responsiveness:** INP ≤ 200 ms (p75); orbit and pan stay at least **30 fps** on the inner screen and **60 fps** on desktop *(guess)*.
+- **Load:** app JS (no WASM) ≤ **500 KiB** gzipped *(guess)*. WASM size is recorded at the spike and becomes a budget.
+- **Mesh:** warn at **500k** triangles; hard cap **2 million** (same as the import cap) *(guess)*. Drop tessellation quality before hitting the memory ceiling.
+- **Memory:** worker memory stays under the Phase 0 figure (under about 300 MiB; confirmed, `DEV-WORKFLOW.md` §6). If the tab is close to being killed, keep last-good geometry, show the out-of-memory error, and offer to export.
+- CI fails a PR that goes over a budget (`TESTING.md` §7, `DEV-WORKFLOW.md` §8).
+
+## 17. Diagnostics
+- **Local log only. No remote reporting and no telemetry in Phase 1** (2026-11-28). Agents must not add any.
+- On an error, the UI shows a popup with a **screenshot and the log**, which can be shared (share sheet or copy / download) so they can be sent to the project agent (`design\DESIGN.md` §13).
+- *Guess:* a rolling log in OPFS (about 1 MiB), including breadcrumbs (last commands, last rebuild status, memory estimate). Heartbeats are written so a next-launch recovery can tell that the tab was killed.
+- *Guess:* Settings (or the error popup) also has "Copy diagnostics" / "Export log" when there is no current error.
+
+## 18. Open questions and guesses
+**Decided (2026-11-28):**
+- **"UI is created"** means the step-1 sketch screen (rails, popups, number pad on screen), not the bare step-0 app shell. The first PR sent to the owner for review is the one that delivers that UI.
+- Until that UI PR, build-order steps proceed automatically without waiting for the owner's "go". After that UI is merged, ask before starting the next step.
+
+**Open questions (need an answer before the step that uses them):**
+1. **Hold order** after Extrude: fillet/chamfer, hole, combine in that order, or another?
+2. **File format container** (zip vs a single JSON) and the older-file / newer-file policy in section 14: OK?
+3. **Import safety caps** in section 15: OK, or different numbers?
+4. **Performance budgets** in section 16 (besides the Phase 0 gate): OK to start from these guesses and replace them at the spike?
+5. **Storage mechanics:** OPFS for projects and snapshots, IndexedDB for the index, 1 s debounce, `storage.persist()` on first launch: OK?
+6. **Display unit:** per project (stored in the file) or an app-wide preference? (Guess: per project.)
+7. **Stamp the app version in the project file?** SemVer, shown in Settings › About, is decided (2026-11-28). Stamping it in the file was not chosen yet. (Guess: yes.)
+8. **Opening a `.3da` from the phone share sheet** in Phase 1 (Web Share Target), or a file-open picker only? (Guess: file picker in Phase 1.)
+9. **No `.cadmvp` import** (assumption): old-app projects are not imported. OK, or is an importer wanted later?
+10. **Repo name and ignores:** the repo is `cyborgpencil/3DAnywhere`, and `_superseded\` is kept out of git (its history is in a folder next to the project, outside the repo). OK? (Guess: yes.)
+11. **PR reviews:** Gemini 4 Carbon via `agy` is the second-model reviewer; Cursor Bugbot and cloud agents are not used. OK? (Guess: yes.)
+K. **Phase 0 gate stop rule:** if any Phase 0 spike limit fails, stop and bring the numbers to the owner before building anything else. Still apply this? (Guess: yes.)
+
+Design-side questions (back gesture, S Pen side button, shortcut map, timeline placement, undo rules, box-select convention) are in `design\DESIGN.md` §15.
+
+**Guesses I made in these docs (change them if wrong):**
+- Size caps 500 lines per file and 80 per function.
+- TypeScript pinned to 6.0.3 until typescript-eslint supports 7.
+- Own store + immer patches, no extra state library; plain CSS with design tokens, no UI component library.
+- PWA `background_color`/`theme_color` `#141619` (graphite, from the mockup kit) and `display: standalone` (immersive mode is a design guess).
+- Playwright pen input via the Chrome DevTools Protocol (needs proving at step 0).
+- `eslint.config.js`, `vite.config.ts` and the other configs are **untested stubs**.
+- Project file is a `.3da` zip of `project.json` plus an optional mesh cache; refuse newer files; warn and snapshot before saving a migrated older file.
+- Storage: OPFS + IndexedDB, 1 s debounce, `storage.persist()` on first launch, atomic write-then-replace.
+- Import caps: 50 MiB input, 200 MiB decompressed, 20:1 ratio, 30 s timeout, 2 million triangles, 3MF depth 16.
+- Budgets: INP ≤ 200 ms, 30 fps inner screen / 60 fps desktop, 500 KiB gzipped JS (no WASM), warn at 500k triangles.
+- Unitless STL imports as mm; display unit stored per project; inches precision 0.001 in.
+- No S Pen side-button action; pressure ignored.
+- Stamp the app version in the project file (SemVer and showing it in About are decided); file picker only (no Share Target) in Phase 1.

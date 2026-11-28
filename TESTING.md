@@ -1,0 +1,60 @@
+# TESTING.md - how 3DAnywhere is tested
+
+Last updated: 2026-11-28
+
+What must pass, and how tests are organized. **No tests are written or run yet** (no "go" for app work). Tool and architecture rules are in `ARCHITECTURE.md`; the flow is in `DEV-WORKFLOW.md`.
+
+## 1. Why this shape
+The old app had good tests (92 files, Vitest and Playwright) but tools still behaved differently on phone and desktop, and huge files made every change risky. The new tests aim at two things: **a tool gives the same result with any input device**, and **every tool is small enough to test alone**.
+
+## 2. The test triple (every tool has all three)
+1. **State-machine unit test** (Vitest, Node). Script `ToolEvent`s into the tool with `FakeKernel` and `FakeSolver`, then assert the preview, the produced commands, ✓ Apply and ✗ Cancel behavior, and `canLeave()`. Runs in milliseconds, no browser.
+2. **Document golden test** (Vitest, Node). Apply the tool's commands to a known document and compare the serialized result to a stored snapshot. Also covers undo and redo returning the exact previous document, and the file-format migrations (one golden per `schemaVersion`).
+3. **Playwright journey** (`e2e\journeys\<tool>.spec.ts`). The journey is written once as semantic steps (tap here, drag from A to B, type a value) and run through all three input drivers.
+
+Other test kinds:
+- **Pure-logic tests** for `sketch` (loops, snapping, constraint policy), placement functions for overlays, and the Outliner tree commands.
+- **Kernel tests with the real WASM** (Node): Extrude, cut, booleans, STEP round-trip (volume equal within tolerance), STL and 3MF validity, and a **rebuild-time budget** (`ARCHITECTURE.md` §16).
+- **Solver tests:** each of the 11 constraint types, over-constraint detection and the conflict list.
+
+## 3. Input parity harness (mouse, touch, pen)
+- Playwright has three projects (`app\playwright.config.ts`): **desktop-mouse** (1280 × 720), **inner-screen-touch** and **inner-screen-pen** (both the inner screen below).
+- Drivers live in `e2e\drivers\`: **mouse** (`page.mouse`), **touch** and **pen** (Chrome DevTools Protocol input events, `Input.dispatchTouchEvent` and `Input.dispatchMouseEvent` with `pointerType: "pen"`). *Proving that pen and multi-finger gestures work through CDP is a step-0 task.*
+- **The assertion:** after the same journey, the **serialized document is identical** across the three projects. Where a device legitimately differs (for example hover exists only for mouse and pen), the difference lives in the device profile and has its own test, not inside a tool.
+- A **recognizer-level** version of the same test runs headless in Vitest: scripted pointer sequences must produce the same `ToolEvent` meanings.
+
+## 4. The inner screen viewport
+- **Inner screen:** 2256 × 2504 px, held upright like a book. Layout viewport **752 × 835 CSS px at device scale 3** (835 × 3 = 2505, trimmed to 2504), with touch on. The fold is at x = 376 (1128 px); popups and controls stay off the crease.
+- Screenshots for review are taken at this size and compared by eye with the matching mockup in `design\<feature>\mockups\`. A pixel diff is only a hint, never a pass/fail gate.
+- The old app tested 752 × 782; the design uses 835 dp tall (immersive mode, a design guess). If Chrome shows system bars, the real usable height is smaller; test both once on the phone in step 0.
+- **Desktop** (1280 × 720 in Playwright today; the Z13 target is 2560 × 1600 at 100% scaling) is tested for behavior parity now. It is the same app, adapting by screen size. Conversion rules are in `design\DESIGN.md` §4; the first desktop frame is `design\desktop\mockups\desk-01-sketch-main.png`.
+- The cover screen (360 wide) is out of scope.
+
+## 5. Real-device checks (cannot be emulated)
+Done by hand on the inner-screen device, recorded in the PR: S Pen hover and palm rejection (no side-button action, pressure ignored — guesses), edge swipes and the **Android back gesture** (close panels, leave tool, then ask before leaving), crease placement, cold start and memory of the kernel (Phase 0 spike and again at step 7), offline use (airplane mode), install as a PWA, the **update-available** prompt, **export / share** of a project file, the **recovery prompt** after Android evicts the tab, and the error popup (screenshot + log, share). *Guess of cadence:* at the end of each build-order step and at step 7, not on every PR.
+
+## 6. CI gates and what must pass before merge
+Every gate below runs in CI on every PR (`npm run check` runs them locally). **All must be green.**
+1. **Typecheck:** `tsc` for the main, worker and node projects (strict).
+2. **Lint:** ESLint including the **boundary rules**, the **banned device APIs** (`pointerType`, window size, `matchMedia`, user agent, raw touch/mouse events outside `input\` and `ui\src\shell`), no `getElementById`/`querySelector`, no `window.__` globals.
+3. **Size caps:** file and function line limits (lint rules; `ARCHITECTURE.md` §9).
+4. **Format:** Prettier check.
+5. **Unit and golden tests** (Vitest, including kernel tests with the real WASM).
+6. **Build:** production build succeeds, with a bundle-size report, and **fails if a budget in `ARCHITECTURE.md` §16 is exceeded** (once the spike has replaced the guesses with measured numbers).
+7. **Playwright:** all journeys, all three projects.
+8. **Boundary fixture test:** a deliberately bad import must make lint fail (proves the rules are alive).
+Before a merge also: the PR has the test triple for every new or changed tool, screenshots at the inner screen size, a `CHANGELOG.md` entry, and no open question hidden in the code (guesses are listed). Until the step-1 sketch UI PR, passing PRs are squash-merged automatically (`DEV-WORKFLOW.md` §5). After that UI, features need the owner's approval on top of green checks.
+
+## 7. Recovery, import-safety and budget tests
+- **File-format goldens:** already in §2 (one golden per `schemaVersion`). Also test: opening an older file migrates and keeps a pre-migration snapshot; opening a newer file is refused and does not write.
+- **Recovery:** a test that simulates a tab going hidden mid-edit (`visibilitychange`) and a later launch, and asserts the **Restore / Discard** prompt and both choices. A real Android tab discard is a real-device check (§5).
+- **Import safety:** fixtures for an oversized file, a zip bomb, a path-traversal zip member, and XML with a DOCTYPE must be rejected, leave the document unchanged, and surface the import-rejected error. Caps are the guesses in `ARCHITECTURE.md` §15 until confirmed.
+- **Budgets:** a suite that records cold start, ten-feature rebuild time, worker memory, gzipped JS size (no WASM), and a frame-time / INP proxy. Phase 0 gate limits in `DEV-WORKFLOW.md` §6 are confirmed starting numbers; other figures in `ARCHITECTURE.md` §16 stay guesses until the spike. Limits are then replaced by Phase 0 measurements and ratcheted down. CI fails a PR over a budget.
+- **Timeline and selection journeys** are added when those design folders exist (edit, suppress, rollback, reorder; face / edge / body and box select).
+- No telemetry is collected in any test.
+
+## 8. Guesses and open items
+- Pen and multi-touch through CDP (step 0 proves it; fall back to dispatching synthetic Pointer Events in the page for the recognizer tests if needed).
+- Coverage targets are not set; start with "no new tool without its triple".
+- Phase 0 gate limits in `DEV-WORKFLOW.md` §6 are confirmed; other budget numbers in §7 are guesses until the Phase 0 spike. Real-device cadence is a guess (§5).
+- Storage persist and quota behavior cannot be fully emulated; check them on the phone.

@@ -1,0 +1,8 @@
+# packages\app
+
+The composition root: boots everything and holds the **feature manifest** (one line per feature). Nothing else. Target under 300 lines.
+
+- **Public entry:** `src\index.ts` (created at step 0).
+- **Subfolders:** `manifest\`.
+
+*Skeleton only. No source yet; step 0 started 2026-11-28. See `ARCHITECTURE.md` in the project / repo root.*

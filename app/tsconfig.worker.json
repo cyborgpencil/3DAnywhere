@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "WebWorker"],
+    "jsx": "preserve",
+    "types": []
+  },
+  "include": ["packages/kernel/src/occt-worker/**/*", "packages/sketch/src/solver/planegcs-worker/**/*"],
+  "exclude": ["node_modules", "dist"]
+}

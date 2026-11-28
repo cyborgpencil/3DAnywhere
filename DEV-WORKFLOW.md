@@ -1,0 +1,107 @@
+# DEV-WORKFLOW.md - how 3DAnywhere gets built
+
+Last updated: 2026-11-28
+
+Who does the work, with which tools, and how a change moves from idea to merged code. **Building started 2026-11-28:** the repo is https://github.com/cyborgpencil/3DAnywhere and step 0 has started. The architecture is in `ARCHITECTURE.md`, tests in `TESTING.md`, design in `design\DESIGN.md`, project rules in `AGENTS.md`.
+
+## 1. Who and what does the work
+- **the project agent runs about 99% of the work**, mainly through **Antigravity's `agy` CLI on the development machine** (the main workhorse), run from the repo root so the root `AGENTS.md` loads. Not cloud or remote agents. the owner can jump in at any time.
+- **Tools on the development machine** (checked 2026-11-28): `agy` **1.5.19** (latest; it self-updates, or run `agy update`), Cursor **3.32.4**, `cursor-agent` **2026.11.11** (latest is 2026.11.19; `cursor-agent update`), git 2.53.0, `gh` 2.102.1, Node 26.7.0, npm 11.19.0. **On the development machine `agent` is the Grok CLI, not Cursor's:** always call `cursor-agent`.
+- **Model order** (use the first one that fits; move down only when needed; ids from `agy models`):
+  1. **Orchestrator (Neon)** (`--model "Orchestrator (Neon)"`): the default for everything. Gemini 4 Neon plans and reviews, Gemini 4 Hydrogen edits and runs tests. Effort is fixed.
+  2. **Gemini 4 Neon on Extra** (`--model gemini-4-neon-xhigh`): hard work (design-heavy code, tricky debugging).
+  3. **Gemini 4 Carbon High** (`--model gemini-4-carbon-high`): the **second-model review** of features (§3 step 6) and architecture questions. It is built for deep verification and uses more tokens *(guess: reviewer role)*.
+  4. **Antigravity Claude**: Claude Sonnet 5.5 (`claude-sonnet-5-5-high`) when Claude is needed. **Save Claude Opus 5.5 for the heaviest tasks only.** Claude has its own, smaller quota pool (below).
+  5. **Cursor (Composer 2.5**, still the newest Composer): backup when Antigravity is unavailable or out of quota, through `cursor-agent -p` or the Cursor app.
+  6. **Grok 4.7**: last backup.
+- **Leaving Antigravity on 2026-11-30:** Gemini 4 Argon, Gemini 3.8 Flash, Claude 4.6 and GPT-OSS-120b. Never pin them in commands or docs.
+- **Quota check (token-free):** `agy -p /usage --output-format json`. Two pools, each with a 5-hour and a weekly limit: **Gemini** (Neon, Carbon, Hydrogen, Orchestrator) and **Claude and GPT**. Check current remaining amounts with the command; do not record account quota numbers in this repo.
+  - Run it **at the start of every session, before any Claude task, and before any long run.**
+  - Low quota: stay on the default model, defer Claude tasks, or fall back one step down the order and say so in the report. AI credit overages stay off *(guess)*.
+- **Headless runs** (how the project agent drives `agy`): `agy -p "<task>" --model "Orchestrator (Neon)" --mode auto --output-format json --print-timeout 60m` from the repo root, on the task's branch. Exit code `3` means the timeout cut the turn short. `--mode auto` falls back to `default` when the terminal sandbox is unavailable. Never use `--dangerously-skip-permissions`. the project agent reviews the diff, then pushes and opens the PR with `gh`.
+- **Parallel agents:** Antigravity `/swarm` (preview since 2026-11-10) runs a coordinator, named workers and a verifier on one board; it shares the plan quota and burns it fast. Cursor's `/multitask`, `/worktree` and `/best-of-n` (one worktree per model) do the same in the Cursor app. **Not used by default**: only for a task that splits cleanly, with the owner's OK. Cursor cloud agents and Bugbot are not used (open question in `ARCHITECTURE.md` §18).
+- **No unattended agent swarm.** The old app merged PRs from an automated queue. Here, every change has a human-readable report. Until the step-1 UI PR, passing PRs are squash-merged automatically (§5); after that, features wait for the owner.
+
+## 2. Rules for every agent (also in `AGENTS.md`)
+1. **Ask clarifying questions before any new doc or feature work.** Question cards: multi-select, type-in field on, no "Something else" option. Don't ask what the owner already answered.
+2. **Read the open questions first.** Before coding, check the open questions in `ARCHITECTURE.md` §18 and `design\DESIGN.md` §15. If one affects the task, ask before building.
+3. **List guesses.** State a guess plainly before acting on it, and write every guess that stays in the docs as an open question.
+4. **Design first.** No feature code without a design folder (`design\<name>\`) approved by the owner.
+5. **Stay inside the boundaries** (`ARCHITECTURE.md` §4, §7, §9). Never disable a lint rule to get past it; ask instead.
+6. **Log every change in `CHANGELOG.md`; never delete** (move replaced files to `_superseded\<YYYY-MM-DD>\`, which cleanups zip into the history folder (outside the repo)); remove outdated info.
+7. **Never name specific group chats** in project docs (the owner creates and deletes them often).
+8. Say **"inner screen"**, never "portrait".
+9. **Public repo — no personal or local information.** Never commit machine names, IP addresses, local folder paths, machine IDs, usernames, emails, account or quota/plan details, bot names or ids, family names, or anything about a private device or home setup. Generic tech specs (for example 2256 × 2504 inner screen, 2560 × 1600 desktop) are fine without naming devices. Keep local specifics in the git-ignored `AGENTS.local.md` and read it if it is present. **Scan every commit and PR for this information before pushing.** Never commit secrets or `.env` files.
+
+## 3. From idea to merged code
+Every feature follows these gates. Nothing skips one.
+1. **Design** - a design folder with mockups, walked through with the owner (the existing process in `AGENTS.md`).
+2. **Open questions** - collect and answer them (cards). Record answers in `DESIGN.md` and the docs.
+3. **Plan** - a short plan in the PR description or an ADR: which package and tool folders change, which commands and tests are added, and what is *not* included. Check it against the Phase 1 scope list.
+4. **Tests first** - write the test triple for the tool (`TESTING.md`). They fail first.
+5. **Code** - small steps, small files, inside the boundaries. One feature per branch.
+6. **Review** - self-review against the design frames and `TESTING.md` "must pass before merge"; a second agent or model reviews features. Screenshots of the result at the inner screen size are attached to the PR for the owner.
+7. **Merge** - by the merge policy below.
+8. **Log** - `CHANGELOG.md` entry (what, why, where old files went).
+
+## 4. Branches, commits, PRs
+- **Branches:** `feat/<design-folder>-<topic>`, `fix/<topic>`, `chore/<topic>`, `docs/<topic>`. One topic per branch.
+- **Commits:** short imperative subject, conventional prefix (`feat:`, `fix:`, `chore:`, `docs:`, `test:`). No force-push to `main`.
+- **PR description:** what and why, the design frame(s) it follows, tests added, screenshots (inner screen and desktop), guesses made, open questions touched.
+- **Merge style:** squash merge, so each PR is one commit on `main`.
+- **Checks:** CI runs every gate in `TESTING.md` §6. A red check blocks the merge, with no exceptions.
+
+## 5. Merge policy (2026-11-28)
+- **Until the UI is created:** the project agent **squash-merges every PR automatically** once all CI checks pass. The owner is not asked to review those PRs.
+- **"UI is created"** means the step-1 sketch screen is on screen (rails, popups, number pad), not the bare step-0 app shell. The **first PR sent to the owner for review** is the one that delivers that UI.
+- **Until that UI PR,** build-order steps proceed automatically without waiting for the owner's "go".
+- **After that UI PR:** **Small fixes** may be merged by the project agent after all tests pass. A small fix is a bug fix with **no design or behavior change, no new dependency, and no file-format change**. There is **no line-count limit** and **no one-package limit**. Anything else is a **feature** and needs the owner's approval before merge (any change that alters how a tool behaves, new tools, new dependencies, file-format changes, and anything touching the document model, kernel adapter or input layer contracts). If unsure, treat it as a feature and ask.
+
+
+## 6. Build order, Phase 1 (each step ends with something that can be tried)
+Until the step-1 sketch UI PR (rails, popups and number pad on screen), steps proceed automatically without waiting for the owner's "go". The first PR sent to the owner for review is that UI PR. After it is merged, ask before starting the next step.
+| Step | Content | Exit check |
+|---|---|---|
+| **0 Foundations + spike (gate)** | Repo at the project folder (the repo root) (created 2026-11-28; code and configs in `app\`), install, prove lint boundaries with fixtures, CI workflow (section 8), PWA shell and update prompt (no mid-edit reload), document model, commands and undo, tool interface, input layer with the parity harness, `FakeKernel` and `FakeSolver`, `new-tool` generator, storage persist hook and a minimal recover-on-launch prompt. **Phase 0 spike on the real inner-screen device in Chrome:** OCCT 8 worker, planegcs, a STEP round-trip, a pen/finger/mouse event trace, first memory and load numbers. | **Gate** - see below. A dummy tool passes parity on all three drivers. |
+| **1 Sketch basics** | Planes, nodes, lines, rect, circle, arc; snapping; rails, popups and number pad; closed-profile detection; close-gap; **autosave of the working document** (snapshots, so work is not lost). | Draw a closed profile with finger, mouse and S Pen with identical results. |
+| **2 Dimensions and constraints** | Solver adapter, dimension tool, typed X/Y locks, circles by diameter, the 11 constraint types, auto-constraints, over-constraint flow, delete constraints. | Fully constrain a bracket sketch and edit a dimension. |
+| **3 3D view** | Camera, view cube, mode menu, rotating out of a sketch keeps it open and editable, add plane or use a selected face. | Switch Sketch ↔ 3D view without losing state. |
+| **4 Model: Extrude** | Real kernel, Extrude (add and cut), rebuild engine, keep-last-good, preview lane, **Model selection** (face, edge, body, box select), **full timeline** (rollback, reorder, edit, suppress). | Extrude, edit the sketch, the model updates; roll back and suppress a feature. |
+| **5 Outliner and hierarchy** | Assembly › Component (nested) › Body/Sketch, folders, show/hide, isolate, lock, rename, delete, duplicate, reorder, search; dockable panel. | Organize a multi-part project. |
+| **6 Import / export, save** | STL, 3MF, STEP import and export with safety caps; project new/open/export/share; 10 snapshots; recovery prompt; import units; offline. | A print-ready part opens in a slicer; the STEP opens in another CAD app; a project file round-trips between the phone and the desktop. |
+| **7 Hardening and acceptance** | Design and print one of the owner's own parts; performance and memory pass; docs. | Phase 1 accepted by the owner. |
+| **Held until Extrude is solid** | Fillet/chamfer, hole, combine. Not started before the owner says so after step 4. | - |
+
+The design folders for project files, timeline, selection and errors (names guessed in `design\DESIGN.md` §1) must exist and be approved before the steps that build them: a minimal recover prompt can ship in steps 0–1, selection and the timeline before step 4, and the full file UI and error states before step 6.
+
+**Phase 0 gate** (2026-11-28): on the inner-screen device in Chrome, the chosen kernel loads and runs a ten-feature rebuild with the app still responsive. Limits: cold start of the kernel **3 s or less** (warm start much faster from the cache), a ten-feature rebuild **1 s or less**, worker memory **under about 300 MiB**, STEP round-trip volume equal within tolerance, and **no crash after repeated rebuilds**. If any limit fails, stop and bring the numbers to the owner before building anything else *(guess: this stop rule still applies; see `ARCHITECTURE.md` §18)*. The old app measured 2.6 s cold start with the old build and 0.2 to 0.7 s with OCCT 8 builds, on a desktop harness (not the phone).
+
+## 7. Documentation and logging rules
+- **The development-machine copy is the master** (the repo root). The backup-mirror procedure is in `AGENTS.local.md`.
+- **CHANGELOG.md:** every change, newest first: what changed, why, where old files went. Third-party packages and licences are logged when added. Salvaged old-app code is logged with its source path and the review result.
+- **Old files:** replaced or removed files go to `_superseded\<YYYY-MM-DD>\` inside the project. During a cleanup they are zipped, one zip per day, into the daily zip in the history folder (outside the repo); each zip is verified (file count and MD5 per file) before the loose folder is removed. Older material lives in the history folder's `archive\` (outside the repo). **Only the owner approves permanent deletion** (the nightly cleanup check asks the owner).
+- **Remove outdated info** in the same change that makes it outdated. Update `AGENTS.md` whenever instructions change.
+- **Design docs stay design-only** (`design\DESIGN.md`); project and bot info stays in `AGENTS.md`; code structure in `ARCHITECTURE.md`.
+- **File transfer** onto the development machine is described in `AGENTS.local.md`.
+
+## 8. CI and deploy (planned)
+- **CI** (2026-11-28): **GitHub Actions** on every PR and on `main`, with the working directory `app\` (the repo root is the project folder), running every gate in `TESTING.md` §6 and the budget checks in `TESTING.md` §7. A red check blocks the merge, with no exceptions (already in §4). The repo is public on GitHub (`cyborgpencil/3DAnywhere`); standard runners are free and unlimited for public repos.
+- **Playwright:** Chromium only; journeys on the three projects (desktop-mouse, inner-screen-touch, inner-screen-pen). Shard the jobs if the suite gets slow *(guess)*.
+- **Budgets:** bundle size, the Phase 0 gate numbers, and the figures in `ARCHITECTURE.md` §16 fail the build when exceeded. Numbers are set from the spike and only ratcheted down, never relaxed without the owner.
+- **Hosting** (2026-11-28): **Vercel Hobby now.** A preview URL per PR; production deploy from `main` after checks pass (until the step-1 UI PR, passing PRs are squash-merged automatically; after that, features need the owner's approval before merge, §5). Hobby is for non-commercial use; revisit (for example Cloudflare Pages or Vercel Pro) if the app is ever sold. Rollback is a redeploy of the previous production build *(guess)*.
+- **PWA updates** use the prompt already set in `app\vite.config.ts` (`registerType: 'prompt'`): show "Update available", never auto-reload mid-edit; accepting saves first, then reloads (`design\DESIGN.md` §14).
+- **Versioning:** **SemVer, shown in Settings › About** (2026-11-28), with release notes taken from `CHANGELOG.md`. Stamping the version in the project file is still an open question (`ARCHITECTURE.md` §18). **Only the owner gets builds for now** (2026-11-28).
+- **Third-party licence notices** (LGPL texts, source or version pointers, replace instructions) are a deliverable before any release (`ARCHITECTURE.md` §10).
+- **Security basics** from step 0 (2026-11-28): a Content Security Policy, the lockfile committed, and `npm audit` in CI. Versions are already pinned.
+- **Diagnostics:** no telemetry and no remote crash reporting (`ARCHITECTURE.md` §17).
+
+## 9. Sources (checked 2026-11-28)
+- Antigravity models, Orchestrator, thinking levels, models leaving 2026-11-30: https://antigravity.google/docs/models/
+- Antigravity plans and quota: https://antigravity.google/docs/plans/
+- `/swarm` (preview): https://antigravity.google/docs/swarm/ and https://antigravity.google/blog/gemini-4-carbon-in-google-antigravity/
+- `agy` releases (1.5.19, headless `-p` timeout exit code 3): https://github.com/google-antigravity/antigravity-cli/blob/main/CHANGELOG.md
+- `agy` modes and updater: https://antigravity.google/docs/cli/modes/ and https://antigravity.google/docs/cli/troubleshooting/
+- Rules (AGENTS.md up to the repo root, 24,000-byte limit): https://antigravity.google/docs/rules/
+- Cursor Composer 2.5: https://cursor.com/composer
+- Cursor CLI changelog: https://cursor.com/docs/cli/changelog
+- Cursor `/multitask` and worktrees: https://cursor.com/changelog/04-24-26 ; `/best-of-n`: https://forum.cursor.com/t/cursor-3-worktrees-best-of-n/156507/

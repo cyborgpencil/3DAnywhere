@@ -1,0 +1,36 @@
+# 3DAnywhere root .gitignore (app\.gitignore covers node_modules, builds and test output)
+
+# Design PNG frames stay out of git; generators (.py, .html) and docs are committed
+design/**/*.png
+
+# Replaced files kept only while a change is in progress (history lives in a folder next to the project, outside the repo)
+_superseded/
+
+# Local-only machine paths, accounts and private notes (public repo)
+AGENTS.local.md
+
+# Never commit secrets, .env files or personal data (public repo)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+
+# Python caches from the mockup generators
+__pycache__/
+*.pyc
+
+# Dependencies and logs anywhere
+node_modules/
+*.log
+
+# OS and editor files
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/

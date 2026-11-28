@@ -1,0 +1,33 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "noEmit": true,
+    "types": ["vite/client"],
+    "paths": {
+      "@3da/core": ["./packages/core/src/index.ts"],
+      "@3da/sketch": ["./packages/sketch/src/index.ts"],
+      "@3da/kernel": ["./packages/kernel/src/index.ts"],
+      "@3da/io": ["./packages/io/src/index.ts"],
+      "@3da/render": ["./packages/render/src/index.ts"],
+      "@3da/input": ["./packages/input/src/index.ts"],
+      "@3da/ui": ["./packages/ui/src/index.ts"]
+    }
+  },
+  "include": ["packages/**/*", "e2e/**/*"],
+  "exclude": ["packages/kernel/src/occt-worker/**", "packages/sketch/src/solver/planegcs-worker/**", "node_modules", "dist"]
+}
