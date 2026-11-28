@@ -1,8 +1,8 @@
 # packages\kernel
 
-The `Kernel` interface, the rebuild engine, the worker protocol (lanes, cancel, keep-last-good), a `FakeKernel` for tests, and the OpenCascade 8 WASM worker.
+The `Kernel` interface (`api\`), structured-clone-safe worker protocol and 3-lane request queue (`protocol\`), rebuild helpers (`rebuild\`), instant deterministic `FakeKernel` for tool and UI tests (`fake\`), and the OpenCascade 8 WASM worker (`occt-worker\`).
 
-- **Public entry:** `src\index.ts` (created at step 0).
+- **Public entry:** `src\index.ts` (all consumers import `@3da/kernel` only).
 - **Subfolders:** `api\`, `rebuild\`, `protocol\`, `fake\`, `occt-worker\`.
 
-_Skeleton only. No source yet; step 0 started 2026-11-28. See `ARCHITECTURE.md` in the project / repo root._
+_Implemented at step 0: `Kernel` interface, `KernelError`, `defaultVolumeSanityCheck`, structured-clone-safe protocol types, 3-lane request queue (`commit` FIFO priority, `preview` latest-wins, `job` FIFO, cancel & `AbortSignal`), rebuild helpers (`filterActiveFeatures`, `hashFeatureInput`, `createKeepLastGoodState`), and `FakeKernel` with Vitest suites. `occt-worker\` remains a placeholder until the Phase 0 spike. See `ARCHITECTURE.md` in the project / repo root._

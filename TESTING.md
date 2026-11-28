@@ -2,12 +2,13 @@
 
 Last updated: 2026-11-28
 
-What must pass, and how tests are organized. **Step 0 toolchain smoke, lint boundary fixtures, `packages\core` unit tests (document model, commands, transactions, undo/redo, session undo, tool plugin interface and dummy tool, events, units), `packages\input` unit tests (intent normalizer, palm rejection, keymap, DOM pointer adapter), app shell / PWA update unit tests, and the Playwright app-shell + input parity suites (all three Chromium projects) are running**; feature tool tests come in later steps. Tool and architecture rules are in `ARCHITECTURE.md`; the flow is in `DEV-WORKFLOW.md`.
+What must pass, and how tests are organized. **Step 0 toolchain smoke, lint boundary fixtures, `packages\core` unit tests (document model, commands, transactions, undo/redo, session undo, tool plugin interface and dummy tool, events, units), `packages\kernel` unit tests (`FakeKernel`, 3-lane request queue, rebuild/rollback, volume sanity check, tessellation, STEP/STL/3MF stand-in), `packages\sketch` unit tests (`FakeSolver` solved/under-constrained/conflict cases and `ToolSolverFacade`), `tools\new-tool.test.ts` (temp-folder generation, ESLint, Prettier), `packages\input` unit tests (intent normalizer, palm rejection, keymap, DOM pointer adapter), app shell / PWA update unit tests, and the Playwright app-shell + input parity suites (all three Chromium projects) are running**; feature tool tests come in later steps. Tool and architecture rules are in `ARCHITECTURE.md`; the flow is in `DEV-WORKFLOW.md`.
 
 ## 1. Why this shape
 The old app had good tests (92 files, Vitest and Playwright) but tools still behaved differently on phone and desktop, and huge files made every change risky. The new tests aim at two things: **a tool gives the same result with any input device**, and **every tool is small enough to test alone**.
 
 ## 2. The test triple (every tool has all three)
+Run `npm run new-tool -- --feature <feature> --name <tool>` in `app\` to scaffold a tool folder with these test-triple stubs (`<name>.test.ts`, `<name>.golden.test.ts`, and `e2e\journeys\<feature>-<name>.spec.ts`):
 1. **State-machine unit test** (Vitest, Node). Script `ToolEvent`s into the tool with `FakeKernel` and `FakeSolver`, then assert the preview, the produced commands, ✓ Apply and ✗ Cancel behavior, and `canLeave()`. Runs in milliseconds, no browser.
 2. **Document golden test** (Vitest, Node). Apply the tool's commands to a known document and compare the serialized result to a stored snapshot. Also covers undo and redo returning the exact previous document, and the file-format migrations (one golden per `schemaVersion`).
 3. **Playwright journey** (`e2e\journeys\<tool>.spec.ts`). The journey is written once as semantic steps (tap here, drag from A to B, type a value) and run through all three input drivers.

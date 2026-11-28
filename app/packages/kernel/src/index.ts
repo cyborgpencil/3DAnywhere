@@ -1,1 +1,68 @@
-export {};
+export {
+  DEFAULT_VOLUME_TOLERANCE_MM3,
+  KernelError,
+  defaultVolumeSanityCheck,
+  isKernelError,
+  type Kernel,
+  type KernelCallOptions,
+  type VolumeCheckContext,
+  type VolumeCheckResult,
+  type VolumeSanityCheck,
+} from './api/types';
+
+export type {
+  BooleanOpKind,
+  BooleanRequest,
+  BooleanResult,
+  BoundingBoxMm,
+  ExportMeshFormat,
+  ExportMeshRequest,
+  ExportMeshResult,
+  ExportStepRequest,
+  ExportStepResult,
+  ExtrudeRequest,
+  ExtrudeResult,
+  FeatureRebuildReport,
+  ImportStepRequest,
+  ImportStepResult,
+  KernelErrorCode,
+  KernelErrorPayload,
+  KernelHandleId,
+  KernelMeshData,
+  KernelOpKind,
+  KernelProfile2D,
+  KernelProgressEvent,
+  KernelRequestId,
+  KernelRequestLane,
+  KernelShapeSummary,
+  KernelWorkerRequestMessage,
+  KernelWorkerResponseMessage,
+  ProfileBounds2DMm,
+  RebuildRequest,
+  RebuildResult,
+  TessellateRequest,
+  TessellateResult,
+  TessellationQuality,
+} from './protocol/types';
+
+export {
+  createKernelRequestQueue,
+  type EnqueueKernelRequestParams,
+  type EnqueuedKernelRequest,
+  type KernelRequestQueue,
+  type QueueExecutionContext,
+} from './protocol/requestQueue';
+
+export {
+  createKeepLastGoodState,
+  filterActiveFeatures,
+  hashFeatureInput,
+  type FilteredFeatures,
+  type KeepLastGoodState,
+} from './rebuild/helpers';
+
+export {
+  createFakeKernel,
+  type FakeKernelHookMeta,
+  type FakeKernelOptions,
+} from './fake/fakeKernel';

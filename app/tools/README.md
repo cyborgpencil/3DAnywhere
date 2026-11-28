@@ -1,5 +1,9 @@
 # tools
 
-Scripts that are not part of the app: the `new-tool` generator (creates a tool folder with the test triple), checks, and the boundary fixture tests. Created at step 0.
+Scripts that are not part of the app:
 
-_Skeleton only. No source yet; step 0 started 2026-11-28. See `ARCHITECTURE.md` in the project / repo root._
+- `new-tool.ts` (`npm run new-tool -- --feature <feature> --name <tool-name>`) — generates a feature tool skeleton (`params.ts`, `state.ts`, `tool.ts`, `README.md`) and its test-triple stubs (`<name>.test.ts`, `<name>.golden.test.ts`, `e2e\journeys\<feature>-<name>.spec.ts`).
+- `new-tool.test.ts` — Vitest suite running the generator in a temp folder and verifying files, boundary rules, ESLint, and Prettier.
+- `lint-boundaries.test.ts` and `fixtures\lint\` — boundary, device-API ban, and size-cap proof tests.
+
+_See `ARCHITECTURE.md` and `TESTING.md` in the project / repo root._

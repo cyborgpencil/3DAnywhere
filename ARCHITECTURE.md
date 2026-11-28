@@ -154,12 +154,12 @@ Project root the repo root (the PC is master):
 ```
 AGENTS.md  CHANGELOG.md  ARCHITECTURE.md  DEV-WORKFLOW.md  TESTING.md  LICENSE  .gitignore
 design\    (feature folders with mockups; DESIGN.md; README.md)   <- unchanged, design only
-app\       (code and configs, part of the repo but not its root; PWA app shell, core document model/store/tools, input layer, and parity E2E running; other packages placeholder)
+app\       (code and configs, part of the repo but not its root; PWA app shell, core document model/store/tools, kernel interface/protocol/FakeKernel, sketch solver interface/FakeSolver, input layer, new-tool generator, and parity E2E running; occt-worker/io/render/features placeholders)
 _superseded\<YYYY-MM-DD>\   (only while a change is in progress)
 ```
 The project root also holds `.git\`, a root `.gitignore` and `LICENSE` (MIT (copyright as in LICENSE)), alongside the nested `app\.gitignore`. Design PNG frames stay out of git; the generators and docs are committed. Never commit secrets, `.env` files, or personal data. Outside the project, next to it, is the history folder (outside the repo) with `superseded\superseded-<YYYY-MM-DD>.zip` (one zip per day), `archive\` (older material, for reference only) and a `README.md`.
 
-`app\` (installed; PWA app shell, `packages\core` document model/store/tools, `packages\input` normalizer/profiles/keymap, `index.html`, `public\icons\icon.svg`, boundary fixtures, and smoke + input parity E2E running; other packages placeholder):
+`app\` (installed; PWA app shell, `packages\core` document model/store/tools, `packages\kernel` API/protocol/lanes/rebuild helpers/`FakeKernel`, `packages\sketch` `SketchSolver`/`FakeSolver`, `packages\input` normalizer/profiles/keymap, `tools\new-tool.ts` generator, `index.html`, `public\icons\icon.svg`, boundary fixtures, and smoke + input parity E2E running; `occt-worker\`, `io\`, `render\`, and feature tools placeholder):
 ```
 app\
   package.json  tsconfig.json  tsconfig.worker.json  tsconfig.node.json
@@ -291,3 +291,7 @@ Design-side questions (back gesture, S Pen side button, shortcut map, timeline p
 - Test-only document state hook is gated to dev/test modes (`vite build --mode test` for E2E), reading a hidden DOM element and dispatching `3da:test-command` `CustomEvent`s without `window.__` globals.
 - Fallback canvas-to-sketch projection before the 3D renderer is wired uses `4 CSS px/mm` around the integer canvas center (`Y` up).
 - `Enter` maps to `session.apply` in the starter `DEFAULT_KEYMAP` alongside `Escape` (`tool.leave`).
+- `Kernel` default request lanes map `extrude`/`boolean`/`rebuild` to `'commit'`, `tessellate` to `'preview'`, and `importStep`/`exportStep`/`exportMesh` to `'job'`, with `DEFAULT_VOLUME_TOLERANCE_MM3 = 1e-6` for the volume sanity check.
+- `FakeKernel` models extrusions and booleans via deterministic axis-aligned bounding boxes, tessellates boxes at 12/48/192 triangles (`preview`/`standard`/`fine`), and round-trips STEP through a deterministic `ISO-10303-21` stand-in envelope.
+- `FakeSolver` computes 2 DOF per point and 1 DOF per circle, applies geometric adjustments for `coincident`/`horizontal`/`vertical`, and detects duplicate/contradictory constraints, duplicate driving dimensions, and excess DOF.
+- `app\tools\new-tool.ts` runs directly under Node 26 native TypeScript execution (`node tools/new-tool.ts`) and verifies `design\<feature>` exists before writing the tool skeleton and test-triple stubs.

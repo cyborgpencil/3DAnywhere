@@ -1,0 +1,279 @@
+import type {
+  ExtrudeDirection,
+  Feature,
+  FeatureStatus,
+  NodeId,
+  RollbackTarget,
+  Vec3Mm,
+} from '@3da/core';
+
+export type KernelRequestLane = 'preview' | 'commit' | 'job';
+
+export type KernelRequestId = string;
+
+export type KernelHandleId = string;
+
+export type KernelOpKind =
+  'extrude' | 'boolean' | 'rebuild' | 'tessellate' | 'importStep' | 'exportStep' | 'exportMesh';
+
+export type KernelErrorCode =
+  | 'cancelled'
+  | 'superseded'
+  | 'invalid-input'
+  | 'rebuild-failed'
+  | 'volume-check-failed'
+  | 'not-found'
+  | 'kernel-error';
+
+export type KernelErrorPayload = {
+  readonly code: KernelErrorCode;
+  readonly message: string;
+  readonly featureId?: NodeId | undefined;
+};
+
+export type KernelProgressEvent = {
+  readonly requestId: KernelRequestId;
+  readonly lane: KernelRequestLane;
+  readonly op: KernelOpKind;
+  readonly fraction: number;
+  readonly message?: string | undefined;
+};
+
+export type BoundingBoxMm = {
+  readonly min: Vec3Mm;
+  readonly max: Vec3Mm;
+};
+
+export type ProfileBounds2DMm = {
+  readonly minX: number;
+  readonly minY: number;
+  readonly maxX: number;
+  readonly maxY: number;
+};
+
+export type KernelProfile2D = {
+  readonly id: NodeId;
+  readonly closed: boolean;
+  readonly boundsMm: ProfileBounds2DMm;
+  readonly areaMm2?: number | undefined;
+};
+
+export type KernelShapeSummary = {
+  readonly handleId: KernelHandleId;
+  readonly featureId: NodeId | null;
+  readonly volumeMm3: number;
+  readonly boundingBoxMm: BoundingBoxMm;
+  readonly faceCount: number;
+  readonly edgeCount: number;
+};
+
+export type TessellationQuality = 'preview' | 'standard' | 'fine';
+
+export type KernelMeshData = {
+  readonly handleId: KernelHandleId;
+  readonly positionsMm: Float32Array;
+  readonly normals: Float32Array;
+  readonly indices: Uint32Array;
+  readonly triangleCount: number;
+  readonly boundingBoxMm: BoundingBoxMm;
+};
+
+export type ExtrudeRequest = {
+  readonly profile: KernelProfile2D;
+  readonly distanceMm: number;
+  readonly direction: ExtrudeDirection;
+  readonly featureId?: NodeId | undefined;
+  readonly planeOriginMm?: Vec3Mm | undefined;
+};
+
+export type ExtrudeResult = {
+  readonly shape: KernelShapeSummary;
+};
+
+export type BooleanOpKind = 'union' | 'cut' | 'intersect';
+
+export type BooleanRequest = {
+  readonly op: BooleanOpKind;
+  readonly targetHandleId: KernelHandleId;
+  readonly toolHandleId: KernelHandleId;
+  readonly featureId?: NodeId | undefined;
+};
+
+export type BooleanResult = {
+  readonly shape: KernelShapeSummary;
+  readonly volumeBeforeMm3: number;
+  readonly volumeAfterMm3: number;
+};
+
+export type RebuildRequest = {
+  readonly features: readonly Feature[];
+  readonly profiles: Readonly<Record<NodeId, KernelProfile2D>>;
+  readonly rollback?: RollbackTarget | undefined;
+};
+
+export type FeatureRebuildReport = {
+  readonly featureId: NodeId;
+  readonly status: FeatureStatus;
+  readonly skipped: boolean;
+  readonly cached: boolean;
+  readonly handleId: KernelHandleId | null;
+  readonly volumeMm3: number | null;
+  readonly message?: string | undefined;
+};
+
+export type RebuildResult = {
+  readonly status: 'ok' | 'rolled-back';
+  readonly shapes: readonly KernelShapeSummary[];
+  readonly featureReports: readonly FeatureRebuildReport[];
+  readonly rolledBackToLastGood: boolean;
+  readonly error?: KernelErrorPayload | undefined;
+};
+
+export type TessellateRequest = {
+  readonly handleId: KernelHandleId;
+  readonly quality?: TessellationQuality | undefined;
+  readonly linearDeflectionMm?: number | undefined;
+};
+
+export type TessellateResult = {
+  readonly mesh: KernelMeshData;
+};
+
+export type ImportStepRequest = {
+  readonly bytes: Uint8Array;
+  readonly fileName?: string | undefined;
+};
+
+export type ImportStepResult = {
+  readonly shapes: readonly KernelShapeSummary[];
+};
+
+export type ExportStepRequest = {
+  readonly handleIds: readonly KernelHandleId[];
+};
+
+export type ExportStepResult = {
+  readonly bytes: Uint8Array;
+};
+
+export type ExportMeshFormat = 'stl' | '3mf';
+
+export type ExportMeshRequest = {
+  readonly handleIds: readonly KernelHandleId[];
+  readonly format: ExportMeshFormat;
+  readonly quality?: TessellationQuality | undefined;
+};
+
+export type ExportMeshResult = {
+  readonly format: ExportMeshFormat;
+  readonly bytes: Uint8Array;
+  readonly triangleCount: number;
+};
+
+export type KernelWorkerRequestMessage =
+  | {
+      readonly kind: 'request';
+      readonly requestId: KernelRequestId;
+      readonly lane: KernelRequestLane;
+      readonly op: 'extrude';
+      readonly payload: ExtrudeRequest;
+    }
+  | {
+      readonly kind: 'request';
+      readonly requestId: KernelRequestId;
+      readonly lane: KernelRequestLane;
+      readonly op: 'boolean';
+      readonly payload: BooleanRequest;
+    }
+  | {
+      readonly kind: 'request';
+      readonly requestId: KernelRequestId;
+      readonly lane: KernelRequestLane;
+      readonly op: 'rebuild';
+      readonly payload: RebuildRequest;
+    }
+  | {
+      readonly kind: 'request';
+      readonly requestId: KernelRequestId;
+      readonly lane: KernelRequestLane;
+      readonly op: 'tessellate';
+      readonly payload: TessellateRequest;
+    }
+  | {
+      readonly kind: 'request';
+      readonly requestId: KernelRequestId;
+      readonly lane: KernelRequestLane;
+      readonly op: 'importStep';
+      readonly payload: ImportStepRequest;
+    }
+  | {
+      readonly kind: 'request';
+      readonly requestId: KernelRequestId;
+      readonly lane: KernelRequestLane;
+      readonly op: 'exportStep';
+      readonly payload: ExportStepRequest;
+    }
+  | {
+      readonly kind: 'request';
+      readonly requestId: KernelRequestId;
+      readonly lane: KernelRequestLane;
+      readonly op: 'exportMesh';
+      readonly payload: ExportMeshRequest;
+    }
+  | {
+      readonly kind: 'cancel';
+      readonly requestId: KernelRequestId;
+    };
+
+export type KernelWorkerResponseMessage =
+  | {
+      readonly kind: 'result';
+      readonly requestId: KernelRequestId;
+      readonly op: 'extrude';
+      readonly payload: ExtrudeResult;
+    }
+  | {
+      readonly kind: 'result';
+      readonly requestId: KernelRequestId;
+      readonly op: 'boolean';
+      readonly payload: BooleanResult;
+    }
+  | {
+      readonly kind: 'result';
+      readonly requestId: KernelRequestId;
+      readonly op: 'rebuild';
+      readonly payload: RebuildResult;
+    }
+  | {
+      readonly kind: 'result';
+      readonly requestId: KernelRequestId;
+      readonly op: 'tessellate';
+      readonly payload: TessellateResult;
+    }
+  | {
+      readonly kind: 'result';
+      readonly requestId: KernelRequestId;
+      readonly op: 'importStep';
+      readonly payload: ImportStepResult;
+    }
+  | {
+      readonly kind: 'result';
+      readonly requestId: KernelRequestId;
+      readonly op: 'exportStep';
+      readonly payload: ExportStepResult;
+    }
+  | {
+      readonly kind: 'result';
+      readonly requestId: KernelRequestId;
+      readonly op: 'exportMesh';
+      readonly payload: ExportMeshResult;
+    }
+  | {
+      readonly kind: 'error';
+      readonly requestId: KernelRequestId;
+      readonly error: KernelErrorPayload;
+    }
+  | {
+      readonly kind: 'progress';
+      readonly event: KernelProgressEvent;
+    };
