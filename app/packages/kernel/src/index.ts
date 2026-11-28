@@ -66,3 +66,19 @@ export {
   type FakeKernelHookMeta,
   type FakeKernelOptions,
 } from './fake/fakeKernel';
+
+export {
+  createOcctWorkerKernel,
+  type OcctWorkerKernel,
+  type OcctWorkerKernelOptions,
+} from './api/occtWorkerKernel';
+
+export type {
+  SpikeInitResult,
+  SpikeMemoryResult,
+  SpikeRebuild10Result,
+  SpikeStepRoundTripResult,
+  SpikeWorkerOp,
+  SpikeWorkerRequest,
+  SpikeWorkerResponse,
+} from './protocol/spikeTypes';

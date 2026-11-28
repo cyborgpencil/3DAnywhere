@@ -7,6 +7,12 @@ import { VitePWA } from 'vite-plugin-pwa';
 const pkg = (name: string): string =>
   fileURLToPath(new URL(`./packages/${name}/src/index.ts`, import.meta.url));
 
+const ISOLATION_HEADERS = {
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Embedder-Policy': 'require-corp',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+} as const;
+
 export const aliases = {
   '@3da/core': pkg('core'),
   '@3da/sketch': pkg('sketch'),
@@ -20,7 +26,18 @@ export const aliases = {
 export default defineConfig({
   resolve: { alias: aliases },
   worker: { format: 'es' },
-  build: { target: 'es2023', sourcemap: true },
+  server: { headers: ISOLATION_HEADERS },
+  preview: { headers: ISOLATION_HEADERS },
+  build: {
+    target: 'es2023',
+    sourcemap: true,
+    rolldownOptions: {
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        spike: fileURLToPath(new URL('./spike.html', import.meta.url)),
+      },
+    },
+  },
   plugins: [
     react(),
     VitePWA({
@@ -46,9 +63,11 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // WASM and worker files are precached so the app and the kernel work offline.
+        // Keep main app precache light by excluding the large OCCT WASM and spike page.
         globPatterns: ['**/*.{js,css,html,svg,png,wasm}'],
-        maximumFileSizeToCacheInBytes: 64 * 1024 * 1024,
+        globIgnores: ['**/replicad*.wasm', 'spike.html'],
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        navigateFallbackDenylist: [/^\/spike(?:\.html)?(?:\/|$)/, /^\/api\//],
       },
     }),
   ],

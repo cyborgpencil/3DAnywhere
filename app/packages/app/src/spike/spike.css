@@ -1,0 +1,259 @@
+:root {
+  color-scheme: dark;
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  background: #141619;
+  color: #f3f5f8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #141619;
+  color: #f3f5f8;
+}
+
+.spike-page {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.spike-header h1 {
+  margin: 0 0 6px;
+  font-size: 22px;
+}
+
+.spike-status-line {
+  margin: 0;
+  color: #a9b2bf;
+  font-size: 15px;
+}
+
+.spike-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.spike-button {
+  min-height: 56px;
+  padding: 12px 18px;
+  border-radius: 12px;
+  border: 1px solid #353b45;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.spike-button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.spike-button-primary {
+  background: #1fd1c1;
+  color: #0b1114;
+  border-color: #1fd1c1;
+}
+
+.spike-button-secondary {
+  background: #22262c;
+  color: #f3f5f8;
+}
+
+.spike-card {
+  background: #1b1f24;
+  border: 1px solid #2d333c;
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.spike-card h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.spike-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.spike-muted {
+  color: #9ba5b4;
+  font-size: 13px;
+}
+
+.spike-badge {
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.spike-pass {
+  background: #113d2e;
+  color: #4be3a8;
+  border: 1px solid #28a676;
+}
+
+.spike-fail {
+  background: #44161a;
+  color: #ff7b86;
+  border: 1px solid #cc4b57;
+}
+
+.spike-gate-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.spike-gate-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #14171b;
+  border: 1px solid #262b33;
+}
+
+.spike-gate-label {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.spike-verdict-pass {
+  font-size: 24px;
+  font-weight: 800;
+  color: #4be3a8;
+}
+
+.spike-verdict-fail {
+  font-size: 24px;
+  font-weight: 800;
+  color: #ff7b86;
+}
+
+.spike-pointer-pad {
+  min-height: 220px;
+  border: 2px dashed #3e4756;
+  border-radius: 12px;
+  background: #13161a;
+  touch-action: none;
+  user-select: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 16px;
+  gap: 6px;
+}
+
+.spike-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 10px;
+}
+
+.spike-stat {
+  background: #14171b;
+  border: 1px solid #262b33;
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.spike-stat-label {
+  color: #9ba5b4;
+  font-size: 12px;
+}
+
+.spike-stat-value {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.spike-dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.spike-dl-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #252a32;
+}
+
+.spike-dl-row dt {
+  color: #9ba5b4;
+  font-size: 13px;
+}
+
+.spike-dl-row dd {
+  margin: 0;
+  font-size: 14px;
+  word-break: break-word;
+}
+
+.spike-banner {
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.spike-banner-ok {
+  background: #113d2e;
+  color: #8df5c9;
+  border: 1px solid #28a676;
+}
+
+.spike-banner-error {
+  background: #44161a;
+  color: #ffa5ad;
+  border: 1px solid #cc4b57;
+}
+
+.spike-banner-info {
+  background: #1a2c3d;
+  color: #9ed2ff;
+  border: 1px solid #356791;
+}
+
+.spike-json {
+  margin: 0;
+  max-height: 280px;
+  overflow: auto;
+  padding: 12px;
+  border-radius: 10px;
+  background: #111317;
+  border: 1px solid #262b33;
+  font-size: 12px;
+  line-height: 1.4;
+}

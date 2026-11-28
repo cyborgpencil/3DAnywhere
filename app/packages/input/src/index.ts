@@ -24,3 +24,19 @@ export {
   type InputNormalizer,
   type InputNormalizerOptions,
 } from './gestures/normalizer';
+
+export {
+  DEFAULT_MAX_POINTER_TRACE_EVENTS,
+  attachPointerTrace,
+  collectDeviceInfo,
+  formatDeviceInfoEntries,
+  summarizePointerTrace,
+  trimPointerTraceEvents,
+  type DeviceInfoRow,
+  type PointerTraceCounts,
+  type PointerTraceDeviceKind,
+  type PointerTraceEvent,
+  type PointerTraceEventKind,
+  type PointerTraceSummary,
+  type SpikeDeviceInfo,
+} from './pointer/pointerTrace';

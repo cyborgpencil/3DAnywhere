@@ -1,0 +1,182 @@
+import { setOC, type Shape3D } from 'replicad';
+import initOpenCascade, { type InitOpenCascadeOptions } from 'replicad-opencascadejs';
+import opencascadeWasmUrl from 'replicad-opencascadejs/wasm?url';
+import type {
+  SpikeInitResult,
+  SpikeMemoryResult,
+  SpikeWorkerRequest,
+  SpikeWorkerResponse,
+} from '../protocol/spikeTypes';
+import { buildBenchmarkPart10, runStepRoundTrip } from './benchmarkPart';
+
+type WorkerGlobalScopeLike = {
+  onmessage: ((event: MessageEvent<SpikeWorkerRequest>) => void) | null;
+  postMessage: (message: SpikeWorkerResponse) => void;
+};
+
+type InstantiateWasmCallback = (
+  imports: WebAssembly.Imports,
+  receiveInstance: (instance: WebAssembly.Instance) => void,
+) => Record<string, never>;
+
+type ExtendedInitOptions = InitOpenCascadeOptions & {
+  instantiateWasm?: InstantiateWasmCallback;
+};
+
+const workerSelf = globalThis as unknown as WorkerGlobalScopeLike;
+
+let initialized = false;
+let wasmMemory: WebAssembly.Memory | null = null;
+let cachedPart: Shape3D | null = null;
+
+function disposeCachedPart(): void {
+  if (cachedPart !== null) {
+    cachedPart.delete();
+    cachedPart = null;
+  }
+}
+
+function readWasmMemoryBytes(): number {
+  if (wasmMemory === null) {
+    throw new Error('OCCT WASM memory is not initialized.');
+  }
+  return wasmMemory.buffer.byteLength;
+}
+
+async function handleInit(): Promise<SpikeInitResult> {
+  if (initialized) {
+    return { totalMs: 0, fetchMs: 0, compileMs: 0, initMs: 0, wasmBytes: 0 };
+  }
+
+  const startTotal = performance.now();
+
+  const startFetch = performance.now();
+  const response = await fetch(opencascadeWasmUrl, { credentials: 'same-origin' });
+  if (!response.ok) {
+    throw new Error(`Failed to fetch OCCT WASM (${String(response.status)}): ${response.url}`);
+  }
+  const wasmBytesBuffer = await response.arrayBuffer();
+  const fetchMs = performance.now() - startFetch;
+
+  const startCompile = performance.now();
+  const compiledModule = await WebAssembly.compile(wasmBytesBuffer);
+  const compileMs = performance.now() - startCompile;
+
+  const startInit = performance.now();
+  const memoryRef: { current: WebAssembly.Memory | null } = { current: null };
+  let rejectInstantiate: ((reason: unknown) => void) | undefined;
+  const instantiateFailure = new Promise<never>((_resolve, reject) => {
+    rejectInstantiate = reject;
+  });
+
+  const options: ExtendedInitOptions = {
+    locateFile: () => opencascadeWasmUrl,
+    instantiateWasm: (imports, receiveInstance) => {
+      void WebAssembly.instantiate(compiledModule, imports).then(
+        (instance) => {
+          for (const exported of Object.values(instance.exports)) {
+            if (exported instanceof WebAssembly.Memory) {
+              memoryRef.current = exported;
+              break;
+            }
+          }
+          receiveInstance(instance);
+        },
+        (error: unknown) => {
+          rejectInstantiate?.(error);
+        },
+      );
+      return {};
+    },
+  };
+
+  const oc = await Promise.race([initOpenCascade(options), instantiateFailure]);
+  setOC(oc);
+  const initMs = performance.now() - startInit;
+  const totalMs = performance.now() - startTotal;
+
+  if (memoryRef.current === null && 'wasmMemory' in oc) {
+    const maybeMem = (oc as { wasmMemory?: unknown }).wasmMemory;
+    if (maybeMem instanceof WebAssembly.Memory) {
+      memoryRef.current = maybeMem;
+    }
+  }
+  wasmMemory = memoryRef.current;
+  initialized = true;
+
+  return {
+    totalMs,
+    fetchMs,
+    compileMs,
+    initMs,
+    wasmBytes: wasmBytesBuffer.byteLength,
+  };
+}
+
+function requireInitialized(): void {
+  if (!initialized) {
+    throw new Error('OCCT worker is not initialized. Call init first.');
+  }
+}
+
+async function processRequest(request: SpikeWorkerRequest): Promise<SpikeWorkerResponse> {
+  switch (request.op) {
+    case 'init': {
+      const payload = await handleInit();
+      return { kind: 'result', requestId: request.requestId, op: 'init', payload };
+    }
+    case 'rebuild10': {
+      requireInitialized();
+      disposeCachedPart();
+      const start = performance.now();
+      const built = buildBenchmarkPart10();
+      const ms = performance.now() - start;
+      cachedPart = built.shape;
+      return {
+        kind: 'result',
+        requestId: request.requestId,
+        op: 'rebuild10',
+        payload: {
+          ms,
+          volumeMm3: built.volumeMm3,
+          featureCount: built.featureCount,
+        },
+      };
+    }
+    case 'stepRoundTrip': {
+      requireInitialized();
+      if (cachedPart === null) {
+        const built = buildBenchmarkPart10();
+        cachedPart = built.shape;
+      }
+      const payload = await runStepRoundTrip(cachedPart);
+      return { kind: 'result', requestId: request.requestId, op: 'stepRoundTrip', payload };
+    }
+    case 'memory': {
+      requireInitialized();
+      const wasmHeapBytes = readWasmMemoryBytes();
+      const payload: SpikeMemoryResult = {
+        wasmHeapBytes,
+        wasmHeapMiB: wasmHeapBytes / (1024 * 1024),
+      };
+      return { kind: 'result', requestId: request.requestId, op: 'memory', payload };
+    }
+  }
+}
+
+workerSelf.onmessage = (event: MessageEvent<SpikeWorkerRequest>): void => {
+  const request = event.data;
+  void processRequest(request)
+    .then((response) => {
+      workerSelf.postMessage(response);
+    })
+    .catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      workerSelf.postMessage({
+        kind: 'error',
+        requestId: request.requestId,
+        op: request.op,
+        message,
+      });
+    });
+};

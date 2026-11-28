@@ -5,4 +5,4 @@ Pure sketch logic: entities, closed-loop detection and close-gap, snapping, dime
 - **Public entry:** `src\index.ts` (all consumers import `@3da/sketch` only).
 - **Subfolders:** `geometry\`, `loops\`, `snapping\`, `dimensions\`, `constraints\`, `solver\`.
 
-_Implemented at step 0 (`solver\`): `SketchSolver` interface (`solve()` returning positions, DOF, and conflicts), `FakeSolver`, `createToolSolverFacade`, and Vitest suites covering solved, under-constrained, and conflict cases. Other subfolders remain placeholders for steps 1–2. See `ARCHITECTURE.md` in the project / repo root._
+_Implemented at step 0 (`solver\`): `SketchSolver` interface (`solve()` returning positions, DOF, and conflicts), `FakeSolver`, `createToolSolverFacade`, Phase 0 `planegcsSpike` (`@salusoft89/planegcs`), and Vitest suites covering solved, under-constrained, conflict, and real-WASM rectangle cases. Other subfolders remain placeholders for steps 1–2. See `ARCHITECTURE.md` in the project / repo root._
