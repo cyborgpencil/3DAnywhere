@@ -16,7 +16,7 @@
 
 ## Outdated frames (re-render before app work)
 
-None. Every frame was re-rendered on 2026-11-27 against the current `DESIGN.md`, with the shared top rail (tappable, `MODE ▾` label), the view cube on the right just below the top zone, and the left-rail guess (no mode group, Construct as a tool). The previous PNGs were deleted in the 2026-11-28 cleanup (the owner approved; see `..\CHANGELOG.md`).
+None. Every frame was re-rendered on 2026-11-27 against the current `DESIGN.md`, with the shared top rail (tappable, `MODE ▾` label), the view cube on the right just below the top zone, and the left rail as decided on 2026-11-28 (no mode group, Construct as a tool). The previous PNGs were deleted in the 2026-11-28 cleanup (the owner approved; see `..\CHANGELOG.md`).
 
 ## sketch\mockups\ — one sketch from start to finish: node → line → rectangle → circle → arc → finished
 

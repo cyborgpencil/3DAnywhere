@@ -35,7 +35,7 @@ How the app is built. **Building started 2026-11-28** (repo https://github.com/c
 | Diagnostics | Local log only. No remote reporting, no telemetry. On an error, a popup with a screenshot and the log, which can be shared. |
 | Units | Store mm always. Display default mm; **inches is a display setting**. Unitless STL imports treated as mm *(guess)*. |
 | Keyboard | Fusion / Blender-like shortcut map, keyboard on the phone, and a command search box. |
-| S Pen | Hover previews and palm rejection. No side-button action *(guess)*. |
+| S Pen | Hover previews and palm rejection. No side-button action; pressure ignored (2026-11-28). |
 | Old projects | No `.cadmvp` import (assumption). |
 
 ## 3. Stack and verified versions
@@ -84,7 +84,7 @@ Allowed imports (enforced by `eslint-plugin-boundaries`, default is **disallow**
 - **Assembly in Phase 1 is a container for organizing**: no joints, no mates, no moving components relative to each other.
 - **Ids:** a stable UUID for every node. References use ids, never array positions.
 - **One type per feature** (a discriminated union such as `ExtrudeFeature`), each with only its own fields. This replaces the old fat `ExtrudeOp` in `cad-mvp-automation\src\kernel\types.ts`.
-- **Units:** store millimetres, always. Display default is mm; **inches is a display setting** (2026-11-28). Precision is a UI setting only. Unitless STL imports are treated as mm *(guess)*. Display unit is stored **per project** *(guess)*.
+- **Units:** store millimetres, always. Display default is mm; **inches is a display setting** (2026-11-28). Precision is a UI setting only. Unitless STL imports are treated as mm *(guess)*. Display unit is stored **per project** (2026-11-28).
 - **Reactive store:** a read-only store with per-node subscriptions (React binds with `useSyncExternalStore`). UI and renderer never mutate the document directly.
 - **Commands:** `Command { id; label; apply(doc) → patches }`. Every edit, including show/hide, lock, rename, reorder and constraint delete, is a command. Undo and redo apply inverse patches (immer), not whole-document snapshots.
 - **Transactions = a tool session:** the first input opens a transaction, live preview works on a scratch copy, **✓ Apply commits it as one undo step, ✗ Cancel aborts it** and leaves the document untouched. "The tool stays active after ✓ Apply" and "leaving a tool with unapplied work shows Apply/Discard" are transaction rules (`canLeave()`).
@@ -116,7 +116,7 @@ interface ToolSession {
 - **Shared logic** (for example rectangle corner math) goes into `sketch` or `core` as a pure function, never imported from a sibling feature.
 
 ## 7. Input layer (one code path for mouse, touch and S Pen)
-- **Pointer Events only** (MDN: https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events). `touch-action: none` on the canvas. The S Pen arrives as `pointerType: "pen"` with hover (and pressure, which is ignored *(guess)*).
+- **Pointer Events only** (MDN: https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events). `touch-action: none` on the canvas. The S Pen arrives as `pointerType: "pen"` with hover (and pressure, which is ignored, 2026-11-28).
 - A **gesture recognizer** turns raw pointers into `ToolEvent`s: `tap`, `doubleTap`, `dragStart/dragMove/dragEnd`, `longPress`, `hover`, `twoFingerTap` (undo), `threeFingerTap` (redo) *(guess, from the design research)*, `pinch`, `twoFingerPan`, `wheel`, with modifiers and a `pointerKind` field.
 - **Device profiles** (one table): which gesture means what. Examples from the decided design: with no tool on, one finger on empty space orbits; tap a node to select it, then drag it. For the mouse: middle-drag orbits (Blender-like), wheel zooms, Shift+middle pans. **Tools receive meanings, never `pointerType`.** Hover previews and palm rejection are on for the S Pen (2026-11-28). No side-button binding *(guess)*.
 - **Keyboard:** a Fusion / Blender-like shortcut map, on the desktop and when a keyboard is plugged into the phone, plus **command search** (2026-11-28). The map lives in `packages\input` (`keymap`). Tools receive command meanings, never raw key codes. The visible map is in `design\DESIGN.md` §14.
@@ -206,7 +206,7 @@ Paths are in the earlier prototype (not in this repo). "Idea" = reimplement from
 ## 13. Project files, storage and recovery
 - **Local-first, no cloud** (2026-11-28). Each device keeps its own copy of a project. Moving a project between the phone and the desktop is done by **exporting and importing a project file**, including the phone's share sheet.
 - **10 automatic snapshots** per project (2026-11-28), plus **manual export as the backup**. Browser storage can be evicted as one origin bucket, so an exported file is the only durable backup.
-- **Storage** *(guess)*: project files and snapshots in **OPFS**; a small index (project id, name, last opened, last exported) in **IndexedDB**. Request `navigator.storage.persist()` on first launch and check `persisted()` and `estimate()`. On `QuotaExceededError`, surface the storage-full error (`design\DESIGN.md` §13) and prompt to export.
+- **Storage** (2026-11-28): project files and snapshots in **OPFS**; a small index (project id, name, last opened, last exported) in **IndexedDB**. Request `navigator.storage.persist()` on first launch and check `persisted()` and `estimate()`. On `QuotaExceededError`, surface the storage-full error (`design\DESIGN.md` §13) and prompt to export.
 - **When to save** *(guess)*: write a snapshot after every committed command, **debounced about 1 s**, and **immediately** when `document.visibilitychange` becomes `hidden`. Do not rely on `beforeunload`, `unload` or `pagehide` (Chrome can discard a tab with no event). Writes are atomic: write to a temporary file, then replace *(guess)*.
 - **Launch:** open the last project; first launch is an empty canvas (2026-11-28). If a snapshot is newer than the last acknowledged state, **ask** before restoring (Restore or Discard).
 - **Export / import:** write a `.3da` file through a download or `navigator.share` (Chrome Android does not reliably expose the File System Access save picker). Opening is a file input *(guess: a file input is enough in Phase 1; a Web Share Target can wait)*.
@@ -219,7 +219,7 @@ Paths are in the earlier prototype (not in this repo). "Idea" = reimplement from
 - **Opening an older file** *(guess)*: migrate in memory; before overwriting the stored project, keep a pre-migration snapshot (it counts toward the 10). Warn that saving stores the new format, which older app versions may not open.
 - **Opening a newer file in an older app** *(guess)*: refuse, with a message to update the app. Never write a partial or downgraded file.
 - **App version** in the file is still an open question (`DEV-WORKFLOW.md` §8 and §18). SemVer, shown in Settings › About, is decided (2026-11-28).
-- Units in the file are always mm. The display unit is stored in the project *(guess, see section 18)*.
+- Units in the file are always mm. The display unit is stored in the project (2026-11-28).
 
 ## 15. Import safety
 Treat every imported STL, 3MF and STEP file as untrusted. The figures below are **guesses**, to be confirmed at step 6 (or at the Phase 0 spike for the worker timeout).
@@ -248,23 +248,24 @@ The Phase 0 gate numbers in `DEV-WORKFLOW.md` §6 (cold start, ten-feature rebui
 **Decided (2026-11-28):**
 - **"UI is created"** means the step-1 sketch screen (rails, popups, number pad on screen), not the bare step-0 app shell. The first PR sent to the owner for review is the one that delivers that UI.
 - Until that UI PR, build-order steps proceed automatically without waiting for the owner's "go". After that UI is merged, ask before starting the next step.
+- **Storage mechanics:** OPFS for projects and snapshots, IndexedDB for the index, 1 s debounce, `storage.persist()` on first launch, atomic write-then-replace.
+- **Display unit:** stored per project in the file.
+- **Step 1 scope (sketch UI):** the inner-screen layout on every screen size (mouse fully working); app number pad; Circle Center + diameter and Arc 3-point only; Construct an inert placeholder; back order, rail inset, first-run hint, shortcut map and no S Pen side-button / pressure as in `design\DESIGN.md` §§4, 5, 10, 14. Desktop conversion deferred.
 
 **Open questions (need an answer before the step that uses them):**
 1. **Hold order** after Extrude: fillet/chamfer, hole, combine in that order, or another?
 2. **File format container** (zip vs a single JSON) and the older-file / newer-file policy in section 14: OK?
 3. **Import safety caps** in section 15: OK, or different numbers?
 4. **Performance budgets** in section 16 (besides the Phase 0 gate): OK to start from these guesses and replace them at the spike?
-5. **Storage mechanics:** OPFS for projects and snapshots, IndexedDB for the index, 1 s debounce, `storage.persist()` on first launch: OK?
-6. **Display unit:** per project (stored in the file) or an app-wide preference? (Guess: per project.)
-7. **Stamp the app version in the project file?** SemVer, shown in Settings › About, is decided (2026-11-28). Stamping it in the file was not chosen yet. (Guess: yes.)
-8. **Opening a `.3da` from the phone share sheet** in Phase 1 (Web Share Target), or a file-open picker only? (Guess: file picker in Phase 1.)
-9. **No `.cadmvp` import** (assumption): old-app projects are not imported. OK, or is an importer wanted later?
-10. **Repo name and ignores:** the repo is `cyborgpencil/3DAnywhere`, and `_superseded\` is kept out of git (its history is in a folder next to the project, outside the repo). OK? (Guess: yes.)
-11. **PR reviews:** Gemini 4 Carbon via `agy` is the second-model reviewer; Cursor Bugbot and cloud agents are not used. OK? (Guess: yes.)
-12. **Step 0 split:** step 0 ships as several PRs (toolchain, lint fixtures and CI first; then app shell, document model, input layer; the phone spike last). OK? (Guess: yes.)
-13. **Phase 0 gate stop rule:** if any Phase 0 spike limit fails, stop and bring the numbers to the owner before building anything else. Still apply this? (Guess: yes.)
+5. **Stamp the app version in the project file?** SemVer, shown in Settings › About, is decided (2026-11-28). Stamping it in the file was not chosen yet. (Guess: yes.)
+6. **Opening a `.3da` from the phone share sheet** in Phase 1 (Web Share Target), or a file-open picker only? (Guess: file picker in Phase 1.)
+7. **No `.cadmvp` import** (assumption): old-app projects are not imported. OK, or is an importer wanted later?
+8. **Repo name and ignores:** the repo is `cyborgpencil/3DAnywhere`, and `_superseded\` is kept out of git (its history is in a folder next to the project, outside the repo). OK? (Guess: yes.)
+9. **PR reviews:** Gemini 4 Carbon via `agy` is the second-model reviewer; Cursor Bugbot and cloud agents are not used. OK? (Guess: yes.)
+10. **Step 0 split:** step 0 ships as several PRs (toolchain, lint fixtures and CI first; then app shell, document model, input layer; the phone spike last). OK? (Guess: yes.)
+11. **Phase 0 gate stop rule:** if any Phase 0 spike limit fails, stop and bring the numbers to the owner before building anything else. Still apply this? (Guess: yes.)
 
-Design-side questions (back gesture, S Pen side button, shortcut map, timeline placement, undo rules, box-select convention) are in `design\DESIGN.md` §15.
+Design-side questions (timeline placement, box-select convention, settings placement, desktop conversion) are in `design\DESIGN.md` §15.
 
 **Guesses I made in these docs (change them if wrong):**
 - Size caps 500 lines per file and 80 per function.
@@ -277,11 +278,9 @@ Design-side questions (back gesture, S Pen side button, shortcut map, timeline p
 - Step 0 uses a single SVG PWA icon (`app\public\icons\icon.svg`); sized PNG icons can be added when packaging/install polish runs.
 - CSP meta tag uses `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'` (`frame-ancestors` deferred to hosting HTTP headers).
 - Project file is a `.3da` zip of `project.json` plus an optional mesh cache; refuse newer files; warn and snapshot before saving a migrated older file.
-- Storage: OPFS + IndexedDB, 1 s debounce, `storage.persist()` on first launch, atomic write-then-replace.
 - Import caps: 50 MiB input, 200 MiB decompressed, 20:1 ratio, 30 s timeout, 2 million triangles, 3MF depth 16.
 - Budgets: INP ≤ 200 ms, 30 fps inner screen / 60 fps desktop, 500 KiB gzipped JS (no WASM), warn at 500k triangles.
-- Unitless STL imports as mm; display unit stored per project; inches precision 0.001 in.
-- No S Pen side-button action; pressure ignored.
+- Unitless STL imports as mm; inches precision 0.001 in.
 - Stamp the app version in the project file (SemVer and showing it in About are decided); file picker only (no Share Target) in Phase 1.
 - Normalized `nodes: Record<NodeId, DocumentNode>` map with `parentId`/`childIds` references and per-node subscriptions derived from Immer patch paths.
 - Default initial document seeds root `Assembly 1`, active `Component 1`, and base planes `XY`, `XZ`, `YZ`.

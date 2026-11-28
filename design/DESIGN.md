@@ -34,16 +34,17 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **The inner-screen layout is approved** (2026-11-27): the rail groups, the popup and number pad spots, hint wrapping and the arc's spot on the canvas, all as below.
 - **Top rail (tappable):** breadcrumb `bracket.3da › Sketch 1 › Line`, the Outliner button, the **constraint-icons toggle**, the view status, the **mode** (e.g. `SKETCH ▾`, opens the mode menu) and the input chips. The hint shows just under it. See §8 View cube and top rail.
 - **The rails sit on the left and right edges, in thumb reach, below the top rail** (upper group from y 262 dp, lower group from y 428 dp):
-  - **Left upper:** Construct *(guess, open in §15: the frames drop the Sketch · Model · Construct mode group, since the top-rail mode menu switches modes, and keep Construct as a tool)*
+  - **Left upper:** Construct (2026-11-28, owner approved the defaults). There is no Sketch · Model · Construct mode group; the top-rail mode menu switches modes. In step 1 Construct is an inert placeholder button.
   - **Left lower:** Finish sketch (while a sketch is open) · **Snap** · Undo · Redo · More *(More is also the planned home for project-file commands and Settings; §10 and §14)*
   - **Right upper:** Line · Rect · Circle
   - **Right lower:** Node · Arc · Spline · Dimension · Constrain, plus **Extrude** (large, turquoise) when a closed profile exists
 - **Tool popup and Snap menu:** float at the lower left (x 84–296 dp, from y 410 dp), beside the left rail and left of the crease.
-- **Number pad:** lower right (x 459–665 dp, from y 630 dp), right of the crease, clear of the right rail.
+- **Number pad:** the **app's own number pad** (not the phone keyboard), lower right (x 459–665 dp, from y 630 dp), right of the crease, clear of the right rail (2026-11-27, confirmed 2026-11-28).
 - **Hints and toasts** wrap to two lines (max 440 dp wide) so they clear the ViewCube.
 - **Canvas:** the camera faces the sketch plane while drawing. A 5 mm grid, with red and green axes at the origin.
 
 ### Desktop conversion (same app, different placement)
+- **Step 1 uses the inner-screen thumb-rails layout on every screen size**, with the mouse fully working (2026-11-28). The desktop conversion below is deferred to a later desktop step, and its open questions stay in §15.
 - **One app** for the inner screen and the desktop, adapting by screen size (2026-11-28). Every tool and command stays the same; only placement and input change. Inner-screen navigation and tools convert automatically to the desktop equivalents below.
 - **Desktop target:** **2560 × 1600** at **100% scaling**, so the CSS viewport is **2560 × 1600** (2026-11-28).
 - **Breakpoint** *(guess)*: the desktop layout is used when the CSS viewport is **1200 px wide or more**. Narrower than that, the inner-screen thumb-rails layout is used (the inner screen is 752 CSS px wide). Resizing a window across the breakpoint switches the layout immediately; the document and the active tool stay the same. Open question in §15.
@@ -72,11 +73,11 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 ## 5. Rules for every sketch tool
 - **Nodes: one style everywhere.** Standalone nodes, line and shape end nodes, corners and the arc's middle node all look the same: a turquoise dot with a soft halo. Labels such as "Start node" are turquoise pills.
 - **Placing a node:** tap, or drag and release.
-- **One finger draws when a tool is active.** With no tool on (2026-11-27): **tap a node to select it, then drag it**; one finger on empty space or on an unselected node orbits. The S Pen draws; **hover previews** (snap and highlight under the pen) and **palm rejection** are on (2026-11-28). There is **no side-button action** *(guess)*; pressure is ignored *(guess)*. Two fingers pan and zoom. A keyboard or mouse plugged into the phone also works (shortcuts and command search: §14).
+- **One finger draws when a tool is active.** With no tool on (2026-11-27): **tap a node to select it, then drag it**; one finger on empty space or on an unselected node orbits. The S Pen draws; **hover previews** (snap and highlight under the pen) and **palm rejection** are on (2026-11-28). There is **no side-button action** and pressure is ignored (2026-11-28). Two fingers pan and zoom. A keyboard or mouse plugged into the phone also works (shortcuts and command search: §14).
 - **Typed sizes:** every size can be typed **on the canvas** (fields next to the shape, e.g. X/Y, W/H, L/angle, Ø) **and in the popup**. Both show the same value.
   - A typed value locks (orange with a lock icon) and becomes a locked dimension (see §7). That includes a node's typed X/Y, which lock as dimensions from the origin.
-  - Tapping a canvas field opens the **app's number pad** at the lower right *(guess)*. Its Next key moves to the next field.
-- **Tool popup:**
+  - Tapping a canvas field opens the **app's number pad** at the lower right (2026-11-28). Its Next key moves to the next field.
+- **Tool popup:** floats at the lower left beside the left rail (§4; 2026-11-27, confirmed 2026-11-28).
   - It changes with the active tool.
   - **✓ Apply (green)** and **✗ Cancel (red)** sit at the top, followed by size, then location (X/Y), then tool options.
   - **Only ✓ Apply finishes the current action.** No action finishes on its own: not after one segment, not when a shape closes.
@@ -143,6 +144,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **Rectangle:** the start node is one corner and the end node is the opposite corner (Center: the first node is the middle).
 - **Circle:** the center node, then drag out the rim; type the **diameter (Ø)** on the canvas or in the popup. There is no radius field or R typing for now.
 - **Arc:** a start node, an end node, then the middle node is dragged to bend it, with live R and sweep fields.
+- **Circle and Arc stay two rail buttons** (2026-11-28). Step 1 builds only the default types, **Circle: Center + diameter** and **Arc: 3-point**; the other types in the table come later.
 
 ### Closing an open shape
 - **Open shape:** a Line chain whose two end nodes don't meet. Each open end gets a dashed orange ring and an "open end" tag, and the hint says "Shape is open · 2 open ends". There is no fill and no Extrude until it closes.
@@ -188,7 +190,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **Every inner-screen frame follows §2 to §4:** no controls or popups on the crease, the slim tappable top rail across the top, rails on the side edges. Desktop frames follow the desktop conversion rules in §4.
 
 ## 10. Launch, projects and files (planned, no frames yet)
-- **First launch:** an empty canvas, ready to sketch. No tutorial, no sample project (2026-11-28). *Guess:* a one-line hint under the top rail, for example "Pick a tool to start".
+- **First launch:** an empty canvas, ready to sketch. No tutorial, no sample project (2026-11-28). A one-line hint under the top rail: "Pick a tool to start" (2026-11-28).
 - **Later launches:** open straight into the **last project** (2026-11-28).
 - **Projects are local to the device.** No cloud, no account, no sync (2026-11-28). To move a project between the phone and the desktop, **export it and import it** (the phone share sheet, or a download / file picker on the desktop).
 - **Autosave:** the app keeps up to **10 automatic snapshots** per project (2026-11-28). *Guess:* a discreet "Saved" / "Saving" status in the top rail; snapshots are silent unless recovery is needed.
@@ -228,7 +230,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 
 ### Back gesture and the Back button
 - The Android back swipe or Back button **asks before leaving the app** (2026-11-28).
-- *Guess of the order:* (1) close an open popup, menu or panel; (2) if a tool is active, leave it (with the existing Apply / Discard prompt when there is unapplied work); (3) only then, a confirm prompt before leaving the app. Edge swipes still do not leave a tool by themselves (§5). The side rails sit on the edges where the back swipe starts; *guess:* give the rails a small inset so a rail tap is not a back swipe. Needs a real-device check.
+- **Order** (2026-11-28): (1) close an open popup, menu or panel; (2) if a tool is active, leave it (with the existing Apply / Discard prompt when there is unapplied work); (3) only then, a confirm prompt before leaving the app. Edge swipes still do not leave a tool by themselves (§5). The side rails get a **small inset** from the screen edges so a rail tap is not a back swipe (2026-11-28). Needs a real-device check.
 
 ### Settings
 - **Units** (2026-11-28): millimetres are the default; **inches** are a display setting (details in §7).
@@ -244,7 +246,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 ### Keyboard and command search
 - A **keyboard works on the phone and on the desktop** (§5). Phase 1 has a **Fusion / Blender-like shortcut map**, keyboard use on the phone, and a **command search** box (2026-11-28).
 - Already decided: **Esc** leaves a tool; for the mouse, middle-drag orbits, wheel zooms, Shift+middle pans.
-- *Guess of a starter map* (confirm before coding):
+- **Starter shortcut map** (2026-11-28):
 
 | Key | Action |
 |---|---|
@@ -257,10 +259,10 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 | / or Ctrl+K | Command search |
 | Ctrl+S | Export a project file |
 
-- **Command search:** a box that filters tools and commands by name. *Guess:* it opens from the shortcut above and from More, and it sits in the lower-left popup zone so it stays off the crease.
+- **Command search:** a box that filters tools and commands by name. It opens from the shortcut above and from More, and it sits in the lower-left popup zone so it stays off the crease (2026-11-28).
 
 ### S Pen
-- Covered in §5: hover previews and palm rejection are on (2026-11-28); **no side-button action** and pressure ignored are guesses. Otherwise the pen stays simple (tap, drag, hover).
+- Covered in §5: hover previews and palm rejection are on (2026-11-28); **no side-button action** and pressure is ignored (2026-11-28). Otherwise the pen stays simple (tap, drag, hover).
 
 ### Update available *(guess)*
 - When a new app version is ready, show "Update available". Never reload in the middle of an edit. Accepting the update saves first, then reloads.
@@ -269,20 +271,12 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - Targets at least 24 CSS px (prefer 48 dp on the phone). Do not use color alone to mean something (✓ and ✗ already have icons as well as colors). Respect text scaling and reduced motion. Every drag has a tap or a typed alternative (already true for sizes).
 
 ## 15. Open questions
-- Is the app's own number pad OK, or should it use the phone keyboard?
-- Circle and Arc: two rail buttons (as now) or one button with variants? Which arc types besides 3-point?
-- Where should the popup dock: the left rail, the right rail, or a bottom sheet?
 - View cube: should the button row under the cube fold away when not in use?
-- Modes: the top-rail menu has Sketch · 3D view · Model · Assembly, which overlaps the old left-rail Sketch · Model · Construct group. Keep both, or drop the left-rail mode group? *(The frames guess: drop it and keep Construct as a tool.)*
 - Constraint icons: is "shown by default + always with the Constrain tool + a top-rail toggle" right?
 - Settings: in the **More** menu, or a gear on the top rail? *(Guess: More.)*
-- Is the back-gesture order in §14 right (close panels, then leave the tool with Apply / Discard, then ask before leaving the app)?
-- Confirm **no** S Pen side-button action, and that pressure is ignored.
-- Confirm unitless STL imports are treated as mm, and that default precision in inches is 0.001 in. Is the display unit per project or an app-wide preference? *(Guess: per project.)*
+- Confirm unitless STL imports are treated as mm, and that default precision in inches is 0.001 in. (The display unit is per project, decided 2026-11-28.)
 - Where should the timeline panel sit?
-- Where should command search sit, and is the starter shortcut map in §14 OK?
 - Box select: is the left-to-right (inside) / right-to-left (crossing) convention OK? How does multi-select work on the phone (a toggle)?
-- First-run hint ("Pick a tool to start") and a small rail inset against the Android back swipe: OK?
 - Desktop layout breakpoint: is **1200 CSS px wide or more** the right switch to the desktop layout? What should a narrowed desktop window use below that?
 - Desktop tool bar: is a **horizontal bar under the top rail** (with labels and shortcut badges) the right conversion of the left and right thumb rails, or should the tools stay in side palettes?
 - Desktop tool popups and the Snap menu: dock as a **right-hand side panel**, still undockable — OK?
