@@ -20,6 +20,12 @@ import {
   type Vec2Mm,
 } from '@3da/core';
 import { createInputNormalizer, type InputNormalizer } from '@3da/input';
+import {
+  createDefaultProjectStorage,
+  createLaunchController,
+  type LaunchController,
+  type ProjectStorage,
+} from '@3da/io';
 
 export const CANVAS_PX_PER_MM = 4;
 
@@ -44,6 +50,8 @@ export type AppRuntime = {
   readonly registry: ToolRegistry;
   readonly toolManager: ToolManager;
   readonly normalizer: InputNormalizer;
+  readonly storage: ProjectStorage;
+  readonly launch: LaunchController;
   readonly setCanvasSize: (width: number, height: number) => void;
   readonly dispatchIntent: (intent: NormalizedIntent) => void;
   readonly getHarnessCounts: () => HarnessCounts;
@@ -53,6 +61,8 @@ export type AppRuntime = {
 
 export type CreateAppRuntimeOptions = {
   readonly enableTestHarness?: boolean | undefined;
+  readonly storage?: ProjectStorage | undefined;
+  readonly autosaveDebounceMs?: number | undefined;
 };
 
 function roundMm(value: number): number {
@@ -134,7 +144,7 @@ function resetRuntimeDocument(
   store.setCamera(createDefaultCamera());
 }
 
-/** Creates the app-level document store, tool manager, and input normalizer wiring. */
+/** Creates the app-level document store, tool manager, storage, and input normalizer wiring. */
 export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime {
   const idGenRef: { current: IdGenerator } = { current: createId };
   let canvasSize: CanvasSize = { width: 752, height: 835 };
@@ -148,6 +158,12 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
   };
 
   const store = createDocumentStore();
+  const storage = options?.storage ?? createDefaultProjectStorage();
+  const launch = createLaunchController({
+    store,
+    storage,
+    debounceMs: options?.autosaveDebounceMs,
+  });
   const registry = createToolRegistry(options?.enableTestHarness ? [createDummyPointTool()] : []);
   const toolManager = createToolManager({
     store,
@@ -164,6 +180,8 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     registry,
     toolManager,
     normalizer,
+    storage,
+    launch,
     setCanvasSize: (width, height) => {
       canvasSize = { width, height };
     },

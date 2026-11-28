@@ -154,12 +154,12 @@ Project root the repo root (the PC is master):
 ```
 AGENTS.md  CHANGELOG.md  ARCHITECTURE.md  DEV-WORKFLOW.md  TESTING.md  LICENSE  .gitignore
 design\    (feature folders with mockups; DESIGN.md; README.md)   <- unchanged, design only
-app\       (code and configs, part of the repo but not its root; PWA app shell, core document model/store/tools, kernel interface/protocol/FakeKernel, sketch solver interface/FakeSolver, input layer, new-tool generator, and parity E2E running; occt-worker/io/render/features placeholders)
+app\       (code and configs, part of the repo but not its root; PWA app shell, core document model/store/tools, kernel interface/protocol/FakeKernel, sketch solver interface/FakeSolver, io local-first storage/autosave/recovery, input layer, new-tool generator, and parity + recovery E2E running; occt-worker/file serializers/render/features placeholders)
 _superseded\<YYYY-MM-DD>\   (only while a change is in progress)
 ```
 The project root also holds `.git\`, a root `.gitignore` and `LICENSE` (MIT (copyright as in LICENSE)), alongside the nested `app\.gitignore`. Design PNG frames stay out of git; the generators and docs are committed. Never commit secrets, `.env` files, or personal data. Outside the project, next to it, is the history folder (outside the repo) with `superseded\superseded-<YYYY-MM-DD>.zip` (one zip per day), `archive\` (older material, for reference only) and a `README.md`.
 
-`app\` (installed; PWA app shell, `packages\core` document model/store/tools, `packages\kernel` API/protocol/lanes/rebuild helpers/`FakeKernel`, `packages\sketch` `SketchSolver`/`FakeSolver`, `packages\input` normalizer/profiles/keymap, `tools\new-tool.ts` generator, `index.html`, `public\icons\icon.svg`, boundary fixtures, and smoke + input parity E2E running; `occt-worker\`, `io\`, `render\`, and feature tools placeholder):
+`app\` (installed; PWA app shell with `RecoveryPrompt` and `StorageFullBanner` stub, `packages\core` document model/store/tools, `packages\kernel` API/protocol/lanes/rebuild helpers/`FakeKernel`, `packages\sketch` `SketchSolver`/`FakeSolver`, `packages\io\src\storage` persist hook/atomic OPFS+IndexedDB+memory backends/1 s+`visibilitychange` autosave/10-snapshot cap/recovery controller, `packages\input` normalizer/profiles/keymap, `tools\new-tool.ts` generator, `index.html`, `public\icons\icon.svg`, boundary fixtures, and smoke + input parity + launch recovery E2E running; `occt-worker\`, `.3da`/STL/3MF/STEP serializers, `render\`, and feature tools placeholder):
 ```
 app\
   package.json  tsconfig.json  tsconfig.worker.json  tsconfig.node.json
@@ -295,3 +295,6 @@ Design-side questions (back gesture, S Pen side button, shortcut map, timeline p
 - `FakeKernel` models extrusions and booleans via deterministic axis-aligned bounding boxes, tessellates boxes at 12/48/192 triangles (`preview`/`standard`/`fine`), and round-trips STEP through a deterministic `ISO-10303-21` stand-in envelope.
 - `FakeSolver` computes 2 DOF per point and 1 DOF per circle, applies geometric adjustments for `coincident`/`horizontal`/`vertical`, and detects duplicate/contradictory constraints, duplicate driving dimensions, and excess DOF.
 - `app\tools\new-tool.ts` runs directly under Node 26 native TypeScript execution (`node tools/new-tool.ts`) and verifies `design\<feature>` exists before writing the tool skeleton and test-triple stubs.
+- `packages\io\src\storage\` stores per-project state under `projects/<id>/project.json`, `snapshots/manifest.json`, and `snapshots/<id>.json` in OPFS (`3da` root directory) via temp-file write + `move()`/`replace()` (with copy+remove fallback when `move()` is unavailable), and the project index + `StorageMeta` in IndexedDB (`3da-storage-index`), falling back to in-memory backends when OPFS/IndexedDB are absent (e.g., Node/jsdom).
+- First-launch edits flushed before an explicit save initialize `project.json` at `acknowledgedSequence: 0` using the pre-edit baseline document so `Discard` always has a clean acknowledged state to revert to.
+- Minimal `RecoveryPrompt` (`Restore` / `Discard`) and `StorageFullBanner` stub stack with `UpdatePrompt` in a lower-left container left of the `x = 376` fold crease until the dedicated `project-files` and `errors` UIs are built.

@@ -1,1 +1,10 @@
-export { AppShell, UpdatePrompt, type AppShellProps, type UpdatePromptProps } from './shell';
+export {
+  AppShell,
+  RecoveryPrompt,
+  StorageFullBanner,
+  UpdatePrompt,
+  type AppShellProps,
+  type RecoveryPromptProps,
+  type StorageFullBannerProps,
+  type UpdatePromptProps,
+} from './shell';

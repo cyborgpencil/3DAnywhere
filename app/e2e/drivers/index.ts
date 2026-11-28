@@ -1,5 +1,6 @@
 import type { Page, TestInfo } from '@playwright/test';
 import type { CameraState, ProjectDocument, ToolLeaveState, Vec2Mm } from '@3da/core';
+import type { LaunchStatus, SnapshotReason } from '@3da/io';
 import { createMouseDriver } from './mouse';
 import { createPenDriver } from './pen';
 import { createTouchDriver } from './touch';
@@ -19,6 +20,13 @@ export type HarnessSnapshot = {
     readonly viewGestureCount: number;
     readonly lastHoverMm: Vec2Mm | null;
   };
+  readonly launch: {
+    readonly status: LaunchStatus;
+    readonly activeProjectId: string | null;
+    readonly hasRecovery: boolean;
+    readonly persisted: boolean | null;
+  };
+  readonly storageActionCount: number;
 };
 
 export type HarnessClient = {
@@ -32,6 +40,8 @@ export type HarnessClient = {
   readonly cancelTool: () => Promise<void>;
   readonly undo: () => Promise<void>;
   readonly redo: () => Promise<void>;
+  readonly saveAcknowledged: () => Promise<void>;
+  readonly flushSnapshot: (reason?: SnapshotReason) => Promise<void>;
   readonly readDocument: () => Promise<ProjectDocument>;
   readonly readHarnessState: () => Promise<HarnessSnapshot>;
 };
@@ -57,6 +67,24 @@ export function createHarnessClient(page: Page): HarnessClient {
     }, detail);
   };
 
+  const readHarnessState = async (): Promise<HarnessSnapshot> => {
+    const text = await page.getByTestId('test-harness-state').textContent();
+    return JSON.parse(text ?? '{}') as HarnessSnapshot;
+  };
+
+  const sendStorageCommand = async (detail: Record<string, unknown>): Promise<void> => {
+    const before = (await readHarnessState()).storageActionCount;
+    await sendCommand(detail);
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      const current = await readHarnessState();
+      if (current.storageActionCount > before) {
+        return;
+      }
+      await page.waitForTimeout(20);
+    }
+    throw new Error(`Timed out waiting for storage command ${String(detail.type)}`);
+  };
+
   return {
     reset: (options) => sendCommand({ type: 'reset', ...options }),
     activateTool: (toolId) => sendCommand({ type: 'activateTool', toolId }),
@@ -65,13 +93,13 @@ export function createHarnessClient(page: Page): HarnessClient {
     cancelTool: () => sendCommand({ type: 'cancelTool' }),
     undo: () => sendCommand({ type: 'undo' }),
     redo: () => sendCommand({ type: 'redo' }),
+    saveAcknowledged: () => sendStorageCommand({ type: 'saveAcknowledged' }),
+    flushSnapshot: (reason) =>
+      sendStorageCommand({ type: 'flushSnapshot', ...(reason ? { reason } : {}) }),
     readDocument: async () => {
       const text = await page.getByTestId('test-document-state').textContent();
       return JSON.parse(text ?? '{}') as ProjectDocument;
     },
-    readHarnessState: async () => {
-      const text = await page.getByTestId('test-harness-state').textContent();
-      return JSON.parse(text ?? '{}') as HarnessSnapshot;
-    },
+    readHarnessState,
   };
 }

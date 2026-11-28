@@ -34,7 +34,7 @@ export type PwaUpdateController = {
   readonly dismissUpdate: () => void;
 };
 
-/** Stub save hook wired to @3da/io storage in a later step. */
+/** No-op fallback save hook for tests or callers without @3da/io storage; main.tsx wires launch.saveBeforeReload. */
 export const defaultSaveBeforeReload: SaveBeforeReloadHook = () => Promise.resolve();
 
 type UpdateRuntime = {

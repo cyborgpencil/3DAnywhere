@@ -1,5 +1,6 @@
-import { useEffect, useSyncExternalStore, type ReactElement } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactElement } from 'react';
 import type { LeaveToolForce } from '@3da/core';
+import type { SnapshotReason } from '@3da/io';
 import type { AppRuntime, ResetForTestOptions } from './runtime';
 
 export const TEST_COMMAND_EVENT = '3da:test-command';
@@ -11,13 +12,19 @@ export type TestHarnessCommand =
   | { readonly type: 'applyTool' }
   | { readonly type: 'cancelTool' }
   | { readonly type: 'undo' }
-  | { readonly type: 'redo' };
+  | { readonly type: 'redo' }
+  | { readonly type: 'saveAcknowledged' }
+  | { readonly type: 'flushSnapshot'; readonly reason?: SnapshotReason };
 
 export type TestHarnessBridgeProps = {
   readonly runtime: AppRuntime;
 };
 
-function executeCommand(runtime: AppRuntime, cmd: TestHarnessCommand): void {
+function executeCommand(
+  runtime: AppRuntime,
+  cmd: TestHarnessCommand,
+  onStorageActionDone: () => void,
+): void {
   switch (cmd.type) {
     case 'reset':
       runtime.resetForTest(cmd);
@@ -40,6 +47,12 @@ function executeCommand(runtime: AppRuntime, cmd: TestHarnessCommand): void {
     case 'redo':
       runtime.toolManager.stepForward();
       break;
+    case 'saveAcknowledged':
+      void runtime.launch.saveBeforeReload().then(onStorageActionDone);
+      break;
+    case 'flushSnapshot':
+      void runtime.launch.flushAutosave(cmd.reason).then(onStorageActionDone);
+      break;
   }
 }
 
@@ -49,11 +62,15 @@ export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactEle
   const camera = useSyncExternalStore(runtime.store.subscribeCamera, runtime.store.getCamera);
   const tool = useSyncExternalStore(runtime.toolManager.subscribe, runtime.toolManager.getSnapshot);
   const counts = useSyncExternalStore(runtime.subscribeCounts, runtime.getHarnessCounts);
+  const launchState = useSyncExternalStore(runtime.launch.subscribe, runtime.launch.getSnapshot);
+  const [storageActionCount, setStorageActionCount] = useState(0);
 
   useEffect(() => {
     const onCommand = (event: Event): void => {
       if (event instanceof CustomEvent && event.detail && typeof event.detail === 'object') {
-        executeCommand(runtime, event.detail as TestHarnessCommand);
+        executeCommand(runtime, event.detail as TestHarnessCommand, () => {
+          setStorageActionCount((prev) => prev + 1);
+        });
       }
     };
     window.addEventListener(TEST_COMMAND_EVENT, onCommand);
@@ -62,10 +79,19 @@ export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactEle
     };
   }, [runtime]);
 
+  const launchSummary = {
+    status: launchState.status,
+    activeProjectId: launchState.activeProjectId,
+    hasRecovery: launchState.recovery !== null,
+    persisted: launchState.persisted,
+  };
+
   return (
     <div hidden>
       <pre data-testid="test-document-state">{JSON.stringify(doc)}</pre>
-      <pre data-testid="test-harness-state">{JSON.stringify({ camera, tool, counts })}</pre>
+      <pre data-testid="test-harness-state">
+        {JSON.stringify({ camera, tool, counts, launch: launchSummary, storageActionCount })}
+      </pre>
     </div>
   );
 }

@@ -2,12 +2,22 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createDocument, renameProjectCommand } from '@3da/core';
+import {
+  createMemoryFileBackend,
+  createMemoryIndexBackend,
+  createMemoryProjectStorage,
+  createMemoryStoragePersistence,
+  createProjectStorage,
+  type ProjectStorage,
+} from '@3da/io';
 import { App } from './App';
 import {
   createPwaUpdateController,
   type RegisterSwCallbacks,
   type RegisterSwFn,
 } from './pwaUpdate';
+import { createAppRuntime } from './runtime';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -26,7 +36,15 @@ function findByTestId(root: Element, testId: string): HTMLElement | null {
   return null;
 }
 
-describe('App shell and update prompt', () => {
+async function flushMicrotasks(): Promise<void> {
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+}
+
+describe('App shell, storage recovery, and update prompt', () => {
   let container: HTMLDivElement | null = null;
   let root: Root | null = null;
 
@@ -41,14 +59,25 @@ describe('App shell and update prompt', () => {
     container = null;
   });
 
-  function mountApp(saveImpl?: () => Promise<void>) {
+  function mountApp(options?: {
+    readonly saveImpl?: () => Promise<void>;
+    readonly storage?: ProjectStorage;
+    readonly useRuntimeSaveBeforeReload?: boolean;
+  }) {
     let callbacks: RegisterSwCallbacks | undefined;
     const updateSw = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
-    const registerSW = vi.fn<RegisterSwFn>((options) => {
-      callbacks = options;
+    const registerSW = vi.fn<RegisterSwFn>((opts) => {
+      callbacks = opts;
       return updateSw;
     });
-    const saveBeforeReload = vi.fn<() => Promise<void>>(saveImpl ?? (() => Promise.resolve()));
+    const runtime = createAppRuntime({
+      storage: options?.storage ?? createMemoryProjectStorage(),
+    });
+    const saveBeforeReload = vi.fn<() => Promise<void>>(
+      options?.useRuntimeSaveBeforeReload
+        ? () => runtime.launch.saveBeforeReload()
+        : (options?.saveImpl ?? (() => Promise.resolve())),
+    );
     const reload = vi.fn<() => void>();
     const controller = createPwaUpdateController({ registerSW, saveBeforeReload, reload });
 
@@ -56,11 +85,12 @@ describe('App shell and update prompt', () => {
     document.body.appendChild(container);
     root = createRoot(container);
     act(() => {
-      root?.render(<App controller={controller} />);
+      root?.render(<App controller={controller} runtime={runtime} />);
     });
 
     return {
       rootEl: container,
+      runtime,
       saveBeforeReload,
       updateSw,
       reload,
@@ -73,15 +103,22 @@ describe('App shell and update prompt', () => {
     };
   }
 
-  it('renders the full-screen canvas shell with no update prompt initially', () => {
-    const h = mountApp();
+  it('renders the full-screen canvas shell with no prompts on first launch and requests persist', async () => {
+    const persistence = createMemoryStoragePersistence();
+    const storage = createMemoryProjectStorage({ persistence });
+    const h = mountApp({ storage });
+    await flushMicrotasks();
+
     expect(findByTestId(h.rootEl, 'app-shell')).not.toBeNull();
     expect(findByTestId(h.rootEl, 'app-canvas')).not.toBeNull();
     expect(findByTestId(h.rootEl, 'update-prompt')).toBeNull();
+    expect(findByTestId(h.rootEl, 'recovery-prompt')).toBeNull();
+    expect(persistence.getRequestCount()).toBe(1);
   });
 
-  it('shows Update available when an update arrives and lets the user dismiss it', () => {
+  it('shows Update available when an update arrives and lets the user dismiss it', async () => {
     const h = mountApp();
+    await flushMicrotasks();
     act(() => {
       h.callbacks().onNeedRefresh?.();
     });
@@ -103,12 +140,13 @@ describe('App shell and update prompt', () => {
 
   it('shows Saving state while saving and reloads only after update activates', async () => {
     let resolveSave!: () => void;
-    const h = mountApp(
-      () =>
+    const h = mountApp({
+      saveImpl: () =>
         new Promise<void>((resolve) => {
           resolveSave = resolve;
         }),
-    );
+    });
+    await flushMicrotasks();
 
     act(() => {
       h.callbacks().onNeedRefresh?.();
@@ -141,7 +179,8 @@ describe('App shell and update prompt', () => {
   });
 
   it('renders an alert when saving fails and does not reload', async () => {
-    const h = mountApp(() => Promise.reject(new Error('save failed')));
+    const h = mountApp({ saveImpl: () => Promise.reject(new Error('save failed')) });
+    await flushMicrotasks();
     act(() => {
       h.callbacks().onNeedRefresh?.();
     });
@@ -158,8 +197,128 @@ describe('App shell and update prompt', () => {
     expect(h.reload).not.toHaveBeenCalled();
   });
 
-  it('omits the test harness hook by default and exposes it when enableTestHarness is true', () => {
+  it('shows Restore / Discard prompt when a newer snapshot exists and handles Restore and Discard', async () => {
+    const files = createMemoryFileBackend();
+    const index = createMemoryIndexBackend();
+    const persistence = createMemoryStoragePersistence();
+    const baseDoc = createDocument({ name: 'Saved Bracket' });
+    const seedStorage = createProjectStorage({ files, index, persistence });
+    await seedStorage.saveProject(baseDoc);
+    await seedStorage.writeSnapshot(
+      { ...baseDoc, name: 'Recovered Bracket' },
+      'visibility-hidden',
+      baseDoc,
+    );
+
+    const hRestore = mountApp({
+      storage: createProjectStorage({ files, index, persistence }),
+    });
+    await flushMicrotasks();
+
+    const prompt = findByTestId(hRestore.rootEl, 'recovery-prompt');
+    expect(prompt).not.toBeNull();
+    expect(prompt?.textContent).toContain('Saved Bracket');
+    expect(hRestore.runtime.store.getDocument().name).toBe('Saved Bracket');
+
+    const restoreBtn = findByTestId(
+      hRestore.rootEl,
+      'recovery-prompt-restore',
+    ) as HTMLButtonElement;
+    await act(async () => {
+      restoreBtn.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(findByTestId(hRestore.rootEl, 'recovery-prompt')).toBeNull();
+    expect(hRestore.runtime.store.getDocument().name).toBe('Recovered Bracket');
+
+    // Unmount and verify Discard flow on a fresh planted snapshot.
+    act(() => {
+      root?.unmount();
+    });
+    container?.remove();
+    root = null;
+    container = null;
+
+    const files2 = createMemoryFileBackend();
+    const index2 = createMemoryIndexBackend();
+    const storage2 = createProjectStorage({
+      files: files2,
+      index: index2,
+      persistence: createMemoryStoragePersistence(),
+    });
+    await storage2.saveProject(baseDoc);
+    await storage2.writeSnapshot(
+      { ...baseDoc, name: 'Discarded Bracket' },
+      'visibility-hidden',
+      baseDoc,
+    );
+
+    const hDiscard = mountApp({ storage: storage2 });
+    await flushMicrotasks();
+    expect(findByTestId(hDiscard.rootEl, 'recovery-prompt')).not.toBeNull();
+
+    const discardBtn = findByTestId(
+      hDiscard.rootEl,
+      'recovery-prompt-discard',
+    ) as HTMLButtonElement;
+    await act(async () => {
+      discardBtn.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(findByTestId(hDiscard.rootEl, 'recovery-prompt')).toBeNull();
+    expect(hDiscard.runtime.store.getDocument().name).toBe('Saved Bracket');
+  });
+
+  it('persists current document on Save & reload and surfaces storage-full banner on quota error', async () => {
+    const files = createMemoryFileBackend();
+    const storage = createMemoryProjectStorage({ files });
+    const h = mountApp({ storage, useRuntimeSaveBeforeReload: true });
+    await flushMicrotasks();
+
+    act(() => {
+      h.runtime.store.dispatch(renameProjectCommand('Before Update Reload'));
+      h.callbacks().onNeedRefresh?.();
+    });
+
+    const acceptBtn = findByTestId(h.rootEl, 'update-prompt-accept') as HTMLButtonElement;
+    await act(async () => {
+      acceptBtn.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const saved = await storage.loadProject(h.runtime.store.getDocument().id);
+    expect(saved?.document.name).toBe('Before Update Reload');
+    expect(h.updateSw).toHaveBeenCalledWith(true);
+
+    // Now simulate quota exceeded during a second Save & reload attempt.
+    files.setQuotaExceeded(true);
+    act(() => {
+      h.callbacks().onNeedRefresh?.();
+    });
+    await act(async () => {
+      (findByTestId(h.rootEl, 'update-prompt-accept') as HTMLButtonElement).click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(findByTestId(h.rootEl, 'storage-full-banner')).not.toBeNull();
+    expect(findByTestId(h.rootEl, 'update-prompt-error')).not.toBeNull();
+    expect(h.reload).not.toHaveBeenCalled();
+
+    act(() => {
+      (findByTestId(h.rootEl, 'storage-full-dismiss') as HTMLButtonElement).click();
+    });
+    expect(findByTestId(h.rootEl, 'storage-full-banner')).toBeNull();
+  });
+
+  it('omits the test harness hook by default and exposes it when enableTestHarness is true', async () => {
     const prod = mountApp();
+    await flushMicrotasks();
     expect(findByTestId(prod.rootEl, 'test-document-state')).toBeNull();
     window.dispatchEvent(new CustomEvent('3da:test-command', { detail: { type: 'reset' } }));
     expect(findByTestId(prod.rootEl, 'test-document-state')).toBeNull();
@@ -186,6 +345,7 @@ describe('App shell and update prompt', () => {
     act(() => {
       root?.render(<App controller={controller} enableTestHarness />);
     });
+    await flushMicrotasks();
 
     const docEl = findByTestId(container, 'test-document-state');
     expect(docEl).not.toBeNull();

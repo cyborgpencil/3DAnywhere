@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import { App } from './App';
-import { createPwaUpdateController, defaultSaveBeforeReload } from './pwaUpdate';
+import { createPwaUpdateController } from './pwaUpdate';
 import { createAppRuntime } from './runtime';
 
 function resolveMountContainer(doc: Document): HTMLElement {
@@ -21,7 +21,7 @@ const enableTestHarness = import.meta.env.DEV || import.meta.env.MODE === 'test'
 const runtime = createAppRuntime({ enableTestHarness });
 const controller = createPwaUpdateController({
   registerSW,
-  saveBeforeReload: defaultSaveBeforeReload,
+  saveBeforeReload: () => runtime.launch.saveBeforeReload(),
   reload: () => {
     window.location.reload();
   },
