@@ -5,6 +5,9 @@
     "jsx": "preserve",
     "types": []
   },
-  "include": ["packages/kernel/src/occt-worker/**/*", "packages/sketch/src/solver/planegcs-worker/**/*"],
+  "include": [
+    "packages/kernel/src/occt-worker/**/*",
+    "packages/sketch/src/solver/planegcs-worker/**/*"
+  ],
   "exclude": ["node_modules", "dist"]
 }

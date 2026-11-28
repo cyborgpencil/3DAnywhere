@@ -29,5 +29,10 @@
     }
   },
   "include": ["packages/**/*", "e2e/**/*"],
-  "exclude": ["packages/kernel/src/occt-worker/**", "packages/sketch/src/solver/planegcs-worker/**", "node_modules", "dist"]
+  "exclude": [
+    "packages/kernel/src/occt-worker/**",
+    "packages/sketch/src/solver/planegcs-worker/**",
+    "node_modules",
+    "dist"
+  ]
 }

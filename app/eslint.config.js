@@ -18,14 +18,16 @@ const INPUT_ZONES = [
 const BANNED_DEVICE_SYNTAX = [
   {
     selector: "MemberExpression[property.name='pointerType']",
-    message: 'pointerType is only allowed in packages/input and packages/ui/src/shell. Use ToolEvent meanings.',
+    message:
+      'pointerType is only allowed in packages/input and packages/ui/src/shell. Use ToolEvent meanings.',
   },
   {
-    selector: "Identifier[name=/^(innerWidth|innerHeight|outerWidth|outerHeight)$/]",
+    selector: 'Identifier[name=/^(innerWidth|innerHeight|outerWidth|outerHeight)$/]',
     message: 'Window size is only allowed in packages/input and packages/ui/src/shell.',
   },
   {
-    selector: "CallExpression[callee.property.name='matchMedia'], CallExpression[callee.name='matchMedia']",
+    selector:
+      "CallExpression[callee.property.name='matchMedia'], CallExpression[callee.name='matchMedia']",
     message: 'matchMedia is only allowed in packages/input and packages/ui/src/shell.',
   },
   {
@@ -33,7 +35,7 @@ const BANNED_DEVICE_SYNTAX = [
     message: 'No user-agent sniffing. Behavior comes from input device profiles.',
   },
   {
-    selector: "Literal[value=/^(touch|mouse)(start|move|end|cancel|down|up)$/]",
+    selector: 'Literal[value=/^(touch|mouse)(start|move|end|cancel|down|up)$/]',
     message: 'Raw touch and mouse events are banned. The input layer uses Pointer Events only.',
   },
 ];
@@ -44,19 +46,36 @@ const BANNED_EVERYWHERE = [
     message: 'No window.__ globals. Pass dependencies explicitly.',
   },
   {
-    selector: "CallExpression[callee.property.name=/^(getElementById|querySelector|querySelectorAll)$/]",
+    selector:
+      'CallExpression[callee.property.name=/^(getElementById|querySelector|querySelectorAll)$/]',
     message: 'Do not find elements by id or selector. Use React props and refs.',
   },
 ];
 
+const DEEP_IMPORT_PATTERNS = [
+  { group: ['@3da/*/*'], message: 'Import the package root (@3da/<name>) only.' },
+  {
+    group: ['**/packages/*/src/**'],
+    message: 'Do not reach into another package. Use @3da/<name>.',
+  },
+];
+
 export default defineConfig([
-  globalIgnores(['dist', 'coverage', 'playwright-report', 'test-results', 'node_modules', '**/*.wasm']),
+  globalIgnores([
+    'dist',
+    'coverage',
+    'playwright-report',
+    'test-results',
+    'node_modules',
+    '**/*.wasm',
+    'tools/fixtures/**',
+  ]),
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
   {
     languageOptions: {
       parserOptions: {
-        projectService: { allowDefaultProject: ['*.js', '*.ts'] },
+        project: ['./tsconfig.json', './tsconfig.worker.json', './tsconfig.node.json'],
         tsconfigRootDir: import.meta.dirname,
       },
     },
@@ -82,9 +101,44 @@ export default defineConfig([
       'no-restricted-imports': [
         'error',
         {
+          patterns: DEEP_IMPORT_PATTERNS,
+        },
+      ],
+    },
+  },
+  {
+    // core is plain TypeScript: no React, no Three.js, no solver/kernel dependencies.
+    files: ['packages/core/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            { name: 'react', message: 'packages/core must remain plain TypeScript (no React).' },
+            {
+              name: 'react-dom',
+              message: 'packages/core must remain plain TypeScript (no React DOM).',
+            },
+            { name: 'three', message: 'packages/core must remain plain TypeScript (no Three.js).' },
+            {
+              name: '@salusoft89/planegcs',
+              message: 'packages/core must remain plain TypeScript (no solver library).',
+            },
+          ],
           patterns: [
-            { group: ['@3da/*/*'], message: 'Import the package root (@3da/<name>) only.' },
-            { group: ['**/packages/*/src/**'], message: 'Do not reach into another package. Use @3da/<name>.' },
+            ...DEEP_IMPORT_PATTERNS,
+            {
+              group: ['react/*'],
+              message: 'packages/core must remain plain TypeScript (no React).',
+            },
+            {
+              group: ['react-dom/*'],
+              message: 'packages/core must remain plain TypeScript (no React DOM).',
+            },
+            {
+              group: ['three/*'],
+              message: 'packages/core must remain plain TypeScript (no Three.js).',
+            },
           ],
         },
       ],
@@ -120,19 +174,46 @@ export default defineConfig([
           default: 'disallow',
           policies: [
             // core has no policy entry: it imports nothing from the other packages (default is disallow).
-            { from: { element: { type: 'sketch' } }, allow: { to: { element: { types: ['core'] } } } },
-            { from: { element: { type: 'kernel' } }, allow: { to: { element: { types: ['core'] } } } },
-            { from: { element: { type: 'io' } }, allow: { to: { element: { types: ['core', 'kernel'] } } } },
-            { from: { element: { type: 'render' } }, allow: { to: { element: { types: ['core'] } } } },
-            { from: { element: { type: 'input' } }, allow: { to: { element: { types: ['core'] } } } },
-            { from: { element: { type: 'ui' } }, allow: { to: { element: { types: ['core', 'input'] } } } },
+            {
+              from: { element: { type: 'sketch' } },
+              allow: { to: { element: { types: ['core'] } } },
+            },
+            {
+              from: { element: { type: 'kernel' } },
+              allow: { to: { element: { types: ['core'] } } },
+            },
+            {
+              from: { element: { type: 'io' } },
+              allow: { to: { element: { types: ['core', 'kernel'] } } },
+            },
+            {
+              from: { element: { type: 'render' } },
+              allow: { to: { element: { types: ['core'] } } },
+            },
+            {
+              from: { element: { type: 'input' } },
+              allow: { to: { element: { types: ['core'] } } },
+            },
+            {
+              from: { element: { type: 'ui' } },
+              allow: { to: { element: { types: ['core', 'input'] } } },
+            },
             // A feature may use core, sketch and ui. NEVER another feature, nor kernel, render or input directly.
             {
               from: { element: { type: 'feature' } },
               allow: { to: { element: { types: ['core', 'sketch', 'ui'] } } },
             },
             // Only the app wires everything together.
-            { from: { element: { type: 'app' } }, allow: { to: { element: { types: ['core', 'sketch', 'kernel', 'io', 'render', 'input', 'ui', 'feature'] } } } },
+            {
+              from: { element: { type: 'app' } },
+              allow: {
+                to: {
+                  element: {
+                    types: ['core', 'sketch', 'kernel', 'io', 'render', 'input', 'ui', 'feature'],
+                  },
+                },
+              },
+            },
           ],
         },
       ],
@@ -141,11 +222,23 @@ export default defineConfig([
   {
     // Tests and e2e may import across packages.
     files: ['**/*.test.{ts,tsx}', 'e2e/**/*.ts', 'tools/**/*.ts'],
-    rules: { 'boundaries/dependencies': 'off', 'max-lines-per-function': 'off', 'max-lines': ['error', { max: 800, skipBlankLines: true, skipComments: true }] },
+    rules: {
+      'boundaries/dependencies': 'off',
+      'max-lines-per-function': 'off',
+      'max-lines': ['error', { max: 800, skipBlankLines: true, skipComments: true }],
+    },
+  },
+  {
+    files: ['tools/**/*.ts'],
+    languageOptions: { globals: { ...globals.node } },
   },
   {
     files: ['*.config.{js,ts}'],
     languageOptions: { globals: { ...globals.node } },
     rules: { 'max-lines-per-function': 'off' },
+  },
+  {
+    files: ['eslint.config.js'],
+    ...tseslint.configs.disableTypeChecked,
   },
 ]);

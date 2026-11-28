@@ -6,9 +6,9 @@ This folder holds the code inside the repo (https://github.com/cyborgpencil/3DAn
 - **Config files here (untested until step 0 runs them):** `package.json`, `tsconfig*.json`, `eslint.config.js`, `vite.config.ts`, `vitest.config.ts`, `playwright.config.ts`, `.prettierrc.json`, `.editorconfig`, `.gitignore`. Versions were checked on the npm registry on 2026-11-28.
 - **Not created yet:** `index.html`, `src` code, icons, CI workflow. They are step 0 work.
 
-| Folder | What it is |
-|---|---|
+| Folder      | What it is                                                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------------------------------ |
 | `packages\` | All code, one folder per package (`core`, `sketch`, `kernel`, `io`, `render`, `input`, `ui`, `app`, `features\*`). |
-| `e2e\` | Playwright journeys and the mouse/touch/pen input drivers. |
-| `tools\` | Generators and checks that are not part of the app. |
-| `public\` | Static files: PWA icons, and reviewed WASM files for the kernel and solver. |
+| `e2e\`      | Playwright journeys and the mouse/touch/pen input drivers.                                                         |
+| `tools\`    | Generators and checks that are not part of the app.                                                                |
+| `public\`   | Static files: PWA icons, and reviewed WASM files for the kernel and solver.                                        |

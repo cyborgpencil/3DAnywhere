@@ -8,4 +8,4 @@ Playwright journeys (`*.spec.ts`) and the input drivers.
 
 See `TESTING.md` in the project root.
 
-*Skeleton only. No source yet; step 0 started 2026-11-28. See `ARCHITECTURE.md` in the project / repo root.*
+_Skeleton only. No source yet; step 0 started 2026-11-28. See `ARCHITECTURE.md` in the project / repo root._
