@@ -2,7 +2,7 @@
 
 Last updated: 2026-11-28
 
-What must pass, and how tests are organized. **Step 0 toolchain smoke, lint boundary fixtures, app shell / PWA update unit tests, and the Playwright app-shell smoke test (all three Chromium projects) are running**; feature tool tests come in later steps. Tool and architecture rules are in `ARCHITECTURE.md`; the flow is in `DEV-WORKFLOW.md`.
+What must pass, and how tests are organized. **Step 0 toolchain smoke, lint boundary fixtures, `packages\core` unit tests (document model, commands, transactions, undo/redo, session undo, events, units), app shell / PWA update unit tests, and the Playwright app-shell smoke test (all three Chromium projects) are running**; feature tool tests come in later steps. Tool and architecture rules are in `ARCHITECTURE.md`; the flow is in `DEV-WORKFLOW.md`.
 
 ## 1. Why this shape
 The old app had good tests (92 files, Vitest and Playwright) but tools still behaved differently on phone and desktop, and huge files made every change risky. The new tests aim at two things: **a tool gives the same result with any input device**, and **every tool is small enough to test alone**.

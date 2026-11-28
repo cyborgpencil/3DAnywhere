@@ -4,7 +4,7 @@ This folder holds the code inside the repo (https://github.com/cyborgpencil/3DAn
 
 - **Docs live one level up** one level up, at the repo root: `ARCHITECTURE.md`, `DEV-WORKFLOW.md`, `TESTING.md`, `AGENTS.md`, `CHANGELOG.md`. Design is in `..\design\`. They are in the same repo, so nothing is copied. `AGENTS.md` here is only a short pointer to the root `AGENTS.md`. The repo has a root `.gitignore`; `.gitignore` here stays (2026-11-28).
 - **Config files here (untested until step 0 runs them):** `package.json`, `tsconfig*.json`, `eslint.config.js`, `vite.config.ts`, `vitest.config.ts`, `playwright.config.ts`, `.prettierrc.json`, `.editorconfig`, `.gitignore`. Versions were checked on the npm registry on 2026-11-28.
-- **Step 0 progress:** `index.html`, `public\icons\icon.svg`, the UI shell (`packages\ui\src\shell`), the PWA entry and update prompt (`packages\app\src`), and the app-shell Playwright smoke test (`e2e\journeys\app-shell.spec.ts`) are in place; other packages remain placeholders.
+- **Step 0 progress:** `index.html`, `public\icons\icon.svg`, `packages\core` (document model, commands, transactions, undo/redo, session undo, events, units), the UI shell (`packages\ui\src\shell`), the PWA entry and update prompt (`packages\app\src`), and the app-shell Playwright smoke test (`e2e\journeys\app-shell.spec.ts`) are in place; other packages remain placeholders.
 
 | Folder      | What it is                                                                                                         |
 | ----------- | ------------------------------------------------------------------------------------------------------------------ |

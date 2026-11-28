@@ -154,12 +154,12 @@ Project root the repo root (the PC is master):
 ```
 AGENTS.md  CHANGELOG.md  ARCHITECTURE.md  DEV-WORKFLOW.md  TESTING.md  LICENSE  .gitignore
 design\    (feature folders with mockups; DESIGN.md; README.md)   <- unchanged, design only
-app\       (code and configs, part of the repo but not its root; PWA app shell running, other packages placeholder)
+app\       (code and configs, part of the repo but not its root; PWA app shell and core document model/store running, other packages placeholder)
 _superseded\<YYYY-MM-DD>\   (only while a change is in progress)
 ```
 The project root also holds `.git\`, a root `.gitignore` and `LICENSE` (MIT (copyright as in LICENSE)), alongside the nested `app\.gitignore`. Design PNG frames stay out of git; the generators and docs are committed. Never commit secrets, `.env` files, or personal data. Outside the project, next to it, is the history folder (outside the repo) with `superseded\superseded-<YYYY-MM-DD>.zip` (one zip per day), `archive\` (older material, for reference only) and a `README.md`.
 
-`app\` (installed; PWA app shell, `index.html`, `public\icons\icon.svg`, boundary fixtures, and smoke E2E running; other packages placeholder):
+`app\` (installed; PWA app shell, `packages\core` document model/store, `index.html`, `public\icons\icon.svg`, boundary fixtures, and smoke E2E running; other packages placeholder):
 ```
 app\
   package.json  tsconfig.json  tsconfig.worker.json  tsconfig.node.json
@@ -283,3 +283,7 @@ Design-side questions (back gesture, S Pen side button, shortcut map, timeline p
 - Unitless STL imports as mm; display unit stored per project; inches precision 0.001 in.
 - No S Pen side-button action; pressure ignored.
 - Stamp the app version in the project file (SemVer and showing it in About are decided); file picker only (no Share Target) in Phase 1.
+- Normalized `nodes: Record<NodeId, DocumentNode>` map with `parentId`/`childIds` references and per-node subscriptions derived from Immer patch paths.
+- Default initial document seeds root `Assembly 1`, active `Component 1`, and base planes `XY`, `XZ`, `YZ`.
+- `RollbackTarget` represented as `{ mode: 'end' | 'start' } | { mode: 'after'; featureId }` instead of an array index.
+- `SessionUndoStack` returns `'cancelled'` on exhausted undo when an `onExhausted` cancel hook is provided, or `'pass-through'` to fall back directly to the document undo stack.

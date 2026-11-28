@@ -1,0 +1,166 @@
+import { defaultUnitSettings, type DisplayUnit } from '../units/units';
+import { createId, type IdGenerator, type NodeId } from './ids';
+import {
+  CURRENT_SCHEMA_VERSION,
+  type AssemblyNode,
+  type BasePlaneName,
+  type CameraState,
+  type ComponentNode,
+  type ContainerNode,
+  type DocumentNode,
+  type PlaneNode,
+  type ProjectDocument,
+  type SketchNode,
+  type Vec3,
+} from './types';
+
+export type CreateDocumentOptions = {
+  readonly name?: string;
+  readonly displayUnit?: DisplayUnit;
+  readonly idGenerator?: IdGenerator;
+};
+
+function createBasePlaneNode(
+  id: NodeId,
+  parentId: NodeId,
+  plane: BasePlaneName,
+  normal: Vec3,
+  xAxis: Vec3,
+): PlaneNode {
+  return {
+    id,
+    kind: 'plane',
+    name: `${plane} Plane`,
+    parentId,
+    visible: true,
+    locked: true,
+    originMm: { x: 0, y: 0, z: 0 },
+    normal,
+    xAxis,
+    source: { kind: 'base', plane },
+  };
+}
+
+/** Creates an empty project document with root Assembly 1, Component 1, and base planes. */
+export function createDocument(options?: CreateDocumentOptions): ProjectDocument {
+  const nextId = options?.idGenerator ?? createId;
+  const projectId = nextId();
+  const rootAssemblyId = nextId();
+  const activeComponentId = nextId();
+  const xyId = nextId();
+  const xzId = nextId();
+  const yzId = nextId();
+
+  const rootAssembly: AssemblyNode = {
+    id: rootAssemblyId,
+    kind: 'assembly',
+    name: 'Assembly 1',
+    parentId: null,
+    visible: true,
+    locked: false,
+    childIds: [activeComponentId],
+  };
+
+  const component: ComponentNode = {
+    id: activeComponentId,
+    kind: 'component',
+    name: 'Component 1',
+    parentId: rootAssemblyId,
+    visible: true,
+    locked: false,
+    childIds: [xyId, xzId, yzId],
+    features: [],
+    rollback: { mode: 'end' },
+  };
+
+  const xyPlane = createBasePlaneNode(
+    xyId,
+    activeComponentId,
+    'XY',
+    { x: 0, y: 0, z: 1 },
+    { x: 1, y: 0, z: 0 },
+  );
+  const xzPlane = createBasePlaneNode(
+    xzId,
+    activeComponentId,
+    'XZ',
+    { x: 0, y: 1, z: 0 },
+    { x: 1, y: 0, z: 0 },
+  );
+  const yzPlane = createBasePlaneNode(
+    yzId,
+    activeComponentId,
+    'YZ',
+    { x: 1, y: 0, z: 0 },
+    { x: 0, y: 1, z: 0 },
+  );
+
+  return {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    id: projectId,
+    name: options?.name ?? 'Untitled',
+    units: defaultUnitSettings(options?.displayUnit),
+    rootAssemblyId,
+    activeComponentId,
+    activeSketchId: null,
+    nodes: {
+      [rootAssemblyId]: rootAssembly,
+      [activeComponentId]: component,
+      [xyId]: xyPlane,
+      [xzId]: xzPlane,
+      [yzId]: yzPlane,
+    },
+  };
+}
+
+/** Creates the default non-undoable orthographic camera state. */
+export function createDefaultCamera(): CameraState {
+  return {
+    position: { x: 0, y: 0, z: 200 },
+    target: { x: 0, y: 0, z: 0 },
+    up: { x: 0, y: 1, z: 0 },
+    projection: 'orthographic',
+    zoom: 1,
+  };
+}
+
+/** Type guard for document nodes that own child nodes. */
+export function isContainerNode(node: DocumentNode): node is ContainerNode {
+  return node.kind === 'assembly' || node.kind === 'component' || node.kind === 'folder';
+}
+
+/** Looks up a node by id from a project document. */
+export function getNode(doc: ProjectDocument, nodeId: NodeId): DocumentNode | undefined {
+  return doc.nodes[nodeId];
+}
+
+/** Returns resolved direct child nodes for a container node. */
+export function getNodeChildren(doc: ProjectDocument, parentId: NodeId): readonly DocumentNode[] {
+  const parent = doc.nodes[parentId];
+  if (!parent || !isContainerNode(parent)) {
+    return [];
+  }
+  const children: DocumentNode[] = [];
+  for (const childId of parent.childIds) {
+    const child = doc.nodes[childId];
+    if (child) {
+      children.push(child);
+    }
+  }
+  return children;
+}
+
+/** Looks up a SketchNode by id, returning undefined if absent or of another kind. */
+export function getSketchNode(doc: ProjectDocument, sketchId: NodeId): SketchNode | undefined {
+  const node = doc.nodes[sketchId];
+  return node?.kind === 'sketch' ? node : undefined;
+}
+
+/** Looks up a ComponentNode by id, returning undefined if absent or of another kind. */
+export function getComponentNode(
+  doc: ProjectDocument,
+  componentId: NodeId,
+): ComponentNode | undefined {
+  const node = doc.nodes[componentId];
+  return node?.kind === 'component' ? node : undefined;
+}

@@ -1,0 +1,183 @@
+import type { NodeId } from '../document/ids';
+import { isContainerNode } from '../document/factory';
+import type { DocumentNode, ProjectDocument } from '../document/types';
+import { DEFAULT_PRECISION_BY_UNIT, type DisplayUnit } from '../units/units';
+import { createCommand } from './createCommand';
+import { castDraft, type Draft } from './immer';
+import type { Command } from './types';
+
+function collectSubtreeIds(
+  nodes: Readonly<Record<NodeId, Draft<DocumentNode>>>,
+  rootId: NodeId,
+): Set<NodeId> {
+  const result = new Set<NodeId>();
+  const stack: NodeId[] = [rootId];
+  while (stack.length > 0) {
+    const currentId = stack.pop();
+    if (currentId === undefined || result.has(currentId)) {
+      continue;
+    }
+    result.add(currentId);
+    const node = nodes[currentId];
+    if (node && isContainerNode(node)) {
+      for (const childId of node.childIds) {
+        stack.push(childId);
+      }
+    }
+  }
+  return result;
+}
+
+function findFallbackComponentId(
+  nodes: Readonly<Record<NodeId, Draft<DocumentNode>>>,
+  excluded: ReadonlySet<NodeId>,
+): NodeId | undefined {
+  for (const [id, node] of Object.entries(nodes)) {
+    if (!excluded.has(id) && node.kind === 'component') {
+      return id;
+    }
+  }
+  return undefined;
+}
+
+/** Renames the project document. */
+export function renameProjectCommand(name: string): Command {
+  return createCommand('project.rename', `Rename project to "${name}"`, (draft) => {
+    draft.name = name;
+  });
+}
+
+/** Updates the project's display unit (storage remains millimetres). */
+export function setDisplayUnitCommand(displayUnit: DisplayUnit, precision?: number): Command {
+  return createCommand('project.setDisplayUnit', `Set display unit to ${displayUnit}`, (draft) => {
+    draft.units.displayUnit = displayUnit;
+    draft.units.precision = precision ?? DEFAULT_PRECISION_BY_UNIT[displayUnit];
+  });
+}
+
+/** Adds a new node under its parent container in the Outliner tree. */
+export function addNodeCommand(node: DocumentNode): Command {
+  return createCommand('tree.addNode', `Add ${node.name}`, (draft) => {
+    if (draft.nodes[node.id]) {
+      throw new Error(`Node "${node.id}" already exists.`);
+    }
+    if (node.parentId === null) {
+      throw new Error(`Node "${node.id}" must specify a parentId.`);
+    }
+    const parent = draft.nodes[node.parentId];
+    if (!parent || !isContainerNode(parent)) {
+      throw new Error(`Parent "${node.parentId}" is missing or not a container.`);
+    }
+    draft.nodes[node.id] = castDraft(node);
+    parent.childIds.push(node.id);
+  });
+}
+
+/** Removes a node and its descendants from the document tree. */
+export function removeNodeCommand(nodeId: NodeId): Command {
+  return createCommand('tree.removeNode', 'Remove node', (draft) => {
+    if (nodeId === draft.rootAssemblyId) {
+      throw new Error('Cannot remove root assembly.');
+    }
+    const target = draft.nodes[nodeId];
+    if (!target) {
+      throw new Error(`Node "${nodeId}" does not exist.`);
+    }
+    const toDelete = collectSubtreeIds(draft.nodes, nodeId);
+    if (toDelete.has(draft.activeComponentId)) {
+      const fallbackId = findFallbackComponentId(draft.nodes, toDelete);
+      if (fallbackId === undefined) {
+        throw new Error('Cannot remove the last component in the project.');
+      }
+      draft.activeComponentId = fallbackId;
+    }
+    if (target.parentId !== null) {
+      const parent = draft.nodes[target.parentId];
+      if (parent && isContainerNode(parent)) {
+        parent.childIds = parent.childIds.filter((id) => id !== nodeId);
+      }
+    }
+    for (const id of toDelete) {
+      Reflect.deleteProperty(draft.nodes, id);
+    }
+    if (draft.activeSketchId !== null && toDelete.has(draft.activeSketchId)) {
+      draft.activeSketchId = null;
+    }
+  });
+}
+
+/** Renames an existing Outliner node. */
+export function renameNodeCommand(nodeId: NodeId, name: string): Command {
+  return createCommand('tree.renameNode', `Rename to "${name}"`, (draft) => {
+    const node = draft.nodes[nodeId];
+    if (!node) {
+      throw new Error(`Node "${nodeId}" does not exist.`);
+    }
+    node.name = name;
+  });
+}
+
+/** Toggles visibility of an existing Outliner node. */
+export function setNodeVisibilityCommand(nodeId: NodeId, visible: boolean): Command {
+  return createCommand(
+    'tree.setVisibility',
+    visible ? 'Show node' : 'Hide node',
+    (draft: Draft<ProjectDocument>) => {
+      const node = draft.nodes[nodeId];
+      if (!node) {
+        throw new Error(`Node "${nodeId}" does not exist.`);
+      }
+      node.visible = visible;
+    },
+  );
+}
+
+/** Toggles lock state of an existing Outliner node. */
+export function setNodeLockedCommand(nodeId: NodeId, locked: boolean): Command {
+  return createCommand('tree.setLocked', locked ? 'Lock node' : 'Unlock node', (draft) => {
+    const node = draft.nodes[nodeId];
+    if (!node) {
+      throw new Error(`Node "${nodeId}" does not exist.`);
+    }
+    node.locked = locked;
+  });
+}
+
+/** Reorders a child node within its parent container's child list. */
+export function reorderChildNodeCommand(
+  parentId: NodeId,
+  childId: NodeId,
+  toIndex: number,
+): Command {
+  return createCommand('tree.reorderChild', 'Reorder node', (draft) => {
+    const parent = draft.nodes[parentId];
+    if (!parent || !isContainerNode(parent)) {
+      throw new Error(`Parent "${parentId}" is missing or not a container.`);
+    }
+    const fromIndex = parent.childIds.indexOf(childId);
+    if (fromIndex === -1) {
+      throw new Error(`Child "${childId}" is not under parent "${parentId}".`);
+    }
+    const clampedIndex = Math.max(0, Math.min(toIndex, parent.childIds.length - 1));
+    if (fromIndex === clampedIndex) {
+      return;
+    }
+    const [moved] = parent.childIds.splice(fromIndex, 1);
+    if (moved !== undefined) {
+      parent.childIds.splice(clampedIndex, 0, moved);
+    }
+  });
+}
+
+/** Sets or clears the currently open sketch in the document. */
+export function setActiveSketchCommand(sketchId: NodeId | null): Command {
+  return createCommand('tree.setActiveSketch', 'Set active sketch', (draft) => {
+    if (sketchId !== null) {
+      const node = draft.nodes[sketchId];
+      if (node?.kind !== 'sketch') {
+        throw new Error(`Node "${sketchId}" is not a sketch.`);
+      }
+    }
+    draft.activeSketchId = sketchId;
+  });
+}
