@@ -1,6 +1,6 @@
 # Phase 1 hardening and acceptance (Step 7)
 
-This folder holds the acceptance checklist for the inner-screen device and a single list of product guesses from Steps 1–7. Fillet, chamfer, hole, and combine stay out of Phase 1 until the owner says otherwise.
+This folder holds the acceptance checklist for the inner-screen device and a single list of product guesses from Steps 1–7. Fillet, chamfer, hole, and combine stay out of Phase 1 until the owner says otherwise. The full control-by-control audit from 2026-11-29 is in `ui-control-audit.md`.
 
 ## Inner-screen device test steps
 

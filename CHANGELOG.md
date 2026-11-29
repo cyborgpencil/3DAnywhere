@@ -4,6 +4,10 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-11-29
 
+- **UI sweep (every control works or is held).** Audited every rail, menu, view tool, and mode-menu control. Later tools stay visible but disabled with a recorded reason (Construct, Spline, Plane, Axis, Measure, Move, Use selected face, Add plane, Assembly, Command search, Settings). Fillet, chamfer, hole, and combine stay hidden. Stale "Step 4" / "Step 5" labels now say "Later". View tools have effect e2e (zoom, roll, pan hint, Look at, Home). The mode menu switches Sketch, 3D view, and Model. Audit: `design/acceptance/ui-control-audit.md`.
+  - **E2E:** `e2e/journeys/ui-sweep.spec.ts` on all three input drivers.
+  - _Why:_ bug 6 from the Step 7 preview — every control should work or be clearly held. _Old files:_ copies under `_superseded/2026-11-29/` (gitignored).
+
 - **Animated view-cube snaps.** Named-view snaps (cube face/edge/corner, Look at, Home, Fit all, roll, Finish-to-iso, New sketch look-at) interpolate over 280 ms with an ease-in-out cubic (slerp of the look direction around a moving target). Orbit, pan, or zoom cancels a running snap. Zoom, projection toggle, and cube or empty-space drag stay instantaneous. Vitest has no `requestAnimationFrame`, so those unit tests jump to the target camera.
   - **E2E:** `e2e/journeys/view-navigation.spec.ts` now also asserts a face snap passes through intermediate camera positions before settling on the named view, on all three input drivers.
   - _Why:_ finish bug 1 from the Step 7 preview: snaps were correct but instantaneous. _Old files:_ copies under `_superseded/2026-11-29/` (gitignored).

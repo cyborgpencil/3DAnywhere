@@ -140,9 +140,8 @@ export function buildRailAndMenuCallbacks(deps: {
   readonly pad: ReturnType<typeof useNumberPadControls>;
   readonly step2: ReturnType<typeof useStep2Controller>;
   readonly handlers: SketchToolHandlers;
-  readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
 }) {
-  const { runtime, openMenu, setOpenMenu, pad, step2, handlers, showToast } = deps;
+  const { runtime, openMenu, setOpenMenu, pad, step2, handlers } = deps;
   return {
     onSelectTool: handlers.requestLeaveOrSwitch,
     onToggleConstraintIcons: step2.onToggleConstraintIcons,
@@ -180,9 +179,8 @@ export function buildRailAndMenuCallbacks(deps: {
       pad.clearPad();
       setOpenMenu((c) => (c === 'more' ? 'none' : 'more'));
     },
-    onExtrudeTap: () => {
-      showToast('Extrude comes next (Step 4)', 'warn');
-    },
+    // Overridden by composeModelScreenProps, which opens the Extrude panel.
+    onExtrudeTap: () => undefined,
     onOpenCanvasField: pad.openField,
     onTapDimensionValue: (dimId: NodeId) => {
       setOpenMenu('none');

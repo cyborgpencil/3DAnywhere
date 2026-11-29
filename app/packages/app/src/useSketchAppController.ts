@@ -308,7 +308,6 @@ export function useSketchAppController(
     pad: ui.pad,
     step2,
     handlers: ui.handlers,
-    showToast,
   });
   const modelUi = useModelWorkspace(runtime, showToast);
   const outliner = useOutliner(runtime);

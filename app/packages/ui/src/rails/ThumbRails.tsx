@@ -163,7 +163,7 @@ function NoSketchRightRail(props: {
         type="button"
         className="rb rb--inert"
         disabled
-        title="Add plane (Step 4)"
+        title="Add plane (later)"
         data-testid="rail-plane"
       >
         <UiIcon name="layers" size={22} />
