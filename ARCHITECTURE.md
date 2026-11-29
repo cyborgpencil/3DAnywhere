@@ -388,3 +388,7 @@ Design-side questions (timeline placement, box-select convention, settings place
 - STL and 3MF import create mesh bodies under the active component (`sourceFeatureId` is null), listed in the Outliner but not on the feature timeline. STEP import goes through the kernel after safety checks and keeps source bytes for re-export.
 - Export STL/3MF includes every visible body (tessellated kernel solids plus imported meshes). Export STEP includes kernel solids only; a mesh-only project is told to use STL or 3MF. Share uses `navigator.share` when available, otherwise a download.
 - Offline use is the existing PWA precache of the app shell and WASM. The 10-snapshot store and launch recovery prompt are unchanged; the More menu can restore a snapshot (with confirm).
+
+- **Step 7 guesses:**
+- CI enforces the §16 gzipped JS cap of 500 KiB (no WASM, no source maps). Phase 0 kernel gates stay the first performance bar and are not re-measured in this step. Other §16 figures (INP, fps, triangle warn) stay guesses until measured on the inner-screen device during acceptance.
+- About in the More menu summarizes MIT / LGPL modules and points at `licenses/NOTICE.md`. LGPL WASM stays a separate Vite asset and can be replaced by upgrading the npm package or swapping the `.wasm` file.

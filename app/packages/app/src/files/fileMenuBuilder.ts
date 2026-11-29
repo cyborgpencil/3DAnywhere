@@ -21,6 +21,7 @@ export type FileMenuDraft = {
   readonly onRenameProject: () => void;
   readonly onDeleteProject: () => void;
   readonly onRestoreSnapshot: (id: string) => void;
+  readonly onAbout: () => void;
 };
 
 async function exportArchive(
@@ -112,5 +113,6 @@ export function buildFileMenu(draft: FileMenuDraft): MoreMenuProps {
       }, 'Open failed.');
     },
     onRestoreSnapshot: draft.onRestoreSnapshot,
+    onAbout: draft.onAbout,
   };
 }

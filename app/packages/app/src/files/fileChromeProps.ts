@@ -22,6 +22,8 @@ export type FileChromeState = {
   readonly runtime: AppRuntime;
   readonly showToast: ShowToast;
   readonly run: (work: () => Promise<void>, fallback: string) => void;
+  readonly aboutOpen: boolean;
+  readonly setAboutOpen: (value: boolean) => void;
 };
 
 /** Maps hook state to FileCommandsChrome props, including confirm handlers. */
@@ -67,5 +69,10 @@ export function buildFileChromeProps(state: FileChromeState): FileCommandsChrome
     onCancelRestore: () => {
       state.setRestoreId(null);
     },
+    aboutOpen: state.aboutOpen,
+    onCloseAbout: () => {
+      state.setAboutOpen(false);
+    },
+    appVersion: '0.0.0',
   };
 }
