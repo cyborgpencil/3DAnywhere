@@ -23,6 +23,7 @@ describe('camera snap animation', () => {
   afterEach(() => {
     cancelCameraAnimation();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it('jumps straight to the target when reduced motion is on', () => {
@@ -51,7 +52,7 @@ describe('camera snap animation', () => {
     });
     vi.stubGlobal('cancelAnimationFrame', () => undefined);
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
-    const now = performance.now();
+    const now = 1000; // whole numbers: (now + 200) - now is exactly 200
     vi.spyOn(performance, 'now').mockReturnValue(now);
     const start = createDefaultCamera();
     const target = cameraForNamedView('front', start.target, 200, start.projection, start.zoom);
