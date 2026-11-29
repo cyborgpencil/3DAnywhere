@@ -35,3 +35,4 @@ export {
   worldToSketch,
   type PlaneFrame,
 } from './cube/project';
+export { easeCameraSnap, interpolateCamera, SNAP_DURATION_MS } from './cube/cameraAnimate';
