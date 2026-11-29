@@ -169,9 +169,14 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 ### View cube and top rail _(decided, 2026-11-27; frame: `view-cube\mockups\vc-01-view-cube-top-rail.png`)_
 
 - **Top rail:** everything that sat along the top (breadcrumb, hint, "View: Top · Ortho" status, the SKETCH badge and the input chips, now icon-only) is one slim strip, 40 dp tall, across the top. **The whole top rail is tappable** (2026-11-27).
-- **The view cube does most of the navigation on the phone.** Tap a face, edge or corner to snap to that view (face → that view, edge → 45° view, corner → iso view). Named-view snaps (cube face/edge/corner, Look at, Home, Fit all, roll, Finish-to-iso, and New sketch look-at) animate over **280 ms** with an ease-in-out cubic (decided 2026-11-29). Orbit, pan, or zoom during a snap cancels it and takes over. Zoom +/−, Persp / Ortho, and cube or empty-space drag stay instantaneous. Drag the cube to orbit. **View tools** (roll, Home, Fit all, Zoom, Pan, Persp / Ortho, Look at) sit on the **top rail** (decided 2026-11-29).
+- **The view cube does most of the navigation on the phone.** Tap a face, edge or corner to snap to that view (face → that view, edge → 45° view, corner → iso view). Named-view snaps (cube face/edge/corner, satellite face buttons, Look at, Home, Fit all, roll, Finish-to-iso, and New sketch look-at) animate over **200 ms ease-out**, matching the earlier app (decided 2026-11-29, replacing 280 ms ease-in-out). With the system setting **reduce motion** on (`prefers-reduced-motion: reduce`), snaps are instant (decided 2026-11-29). Orbit, pan, or zoom during a snap cancels it and takes over. Zoom +/−, Persp / Ortho, and cube or empty-space drag stay instantaneous. Drag the cube to orbit; a press becomes an orbit drag after **4 px** of travel (decided 2026-11-29, replacing 6 px), otherwise it is a tap. **View tools** (roll, Home, Fit all, Zoom, Pan, Persp / Ortho, Look at) sit on the **top rail** (decided 2026-11-29).
 - **All of these options stay:** **↺ / ↻ roll 90°**, **Home**, **Fit all**, **Zoom + / −**, **Pan**, **Persp / Ortho** toggle (always works; perspective from a sketch-normal view enters 3D view), **Look at** (view normal to the sketch). They sit on the **top rail** (decided 2026-11-29), not in rows beside the cube.
 - **Place:** on the right, just below the top zone (from y ≈ 209 dp / 626 px), right of the fold, left of the right rail, in thumb reach.
+- **Earlier-app parity (decided 2026-11-29, all six confirmed by the owner):**
+  - **Satellite face buttons:** six buttons (Top, Bottom, Front, Back, Left, Right) on a compact ring around the cube, so faces hidden on the back of the cube are still one tap away. They are visually secondary to the cube, and each is a 44 px touch target.
+  - **Movable cube card:** a 44 px drag handle moves the whole cube card. The position is saved on the device (browser storage, never in project files) and is kept inside the window on load, after a resize or fold, and when a saved spot is stale. Dragging the handle never orbits; dragging the cube never moves the card.
+  - **Axis-tinted edges:** cube edges are tinted by the world axis they run along: X red, Y green, Z blue (Z up).
+  - **Snaps:** 200 ms ease-out, instant with reduce motion, 4 px drag threshold (see above).
 
 ### 3D view, modes and planes _(decided, 2026-11-27; frames `3dv-01`, `3dv-02`, `3dv-06`)_
 
@@ -349,6 +354,13 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - Unitless STL treated as mm and 3MF units converted to mm, with no import-units prompt — OK?
 - Mesh imports (STL/3MF) as Outliner bodies not on the timeline; STEP through the kernel; STEP export refused for mesh-only projects — OK?
 - Share via the system share sheet when available, otherwise download; file picker only (no Web Share Target) — OK?
+
+- **View cube parity guesses to confirm (2026-11-29):**
+  - The handle sits at the card's top-left, left of the ring; the default card sits just below the top rail with its right edge at x ≈ 670 CSS px (left of the right rail on narrower screens). A long two-line hint can draw over the handle (the hint lets taps through, and the card can be moved) — OK?
+  - Satellite labels are short chips (TOP, BOT, FRT, BCK, LFT, RGT), placed on the side each face points to in the cube's iso look: clockwise from straight up Top, Right, Front, Bottom, Left, Back — OK?
+  - "Axis-tinted edges" means every cube edge is tinted by the axis it runs along (not only the three edges at one corner) — OK?
+  - The card stays below the top rail and right of the left thumb rail (so the handle is never trapped under a rail), and 4 px inside the window edges — OK?
+  - The cube itself still shows a fixed iso angle; it does not yet turn with the camera (the earlier app's live sync was not part of this change) — add it next?
 
 - **Step 7 hardening guesses to confirm:**
 - Enforcing a 500 KiB gzipped JS (no WASM) CI budget is the right first load bar, with Phase 0 kernel numbers staying as already measured — OK?

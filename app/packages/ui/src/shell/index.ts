@@ -33,3 +33,4 @@ export { RecoveryPrompt, type RecoveryPromptProps } from './RecoveryPrompt';
 export { SketchScreen, type ActiveToolPanelProps, type SketchScreenProps } from './SketchScreen';
 export { StorageFullBanner, type StorageFullBannerProps } from './StorageFullBanner';
 export { UpdatePrompt, type UpdatePromptProps } from './UpdatePrompt';
+export { prefersReducedMotion } from './reducedMotion';

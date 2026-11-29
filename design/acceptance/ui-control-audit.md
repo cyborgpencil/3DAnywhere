@@ -21,7 +21,7 @@ Every visible control was audited on this date. Status is **works** (e2e asserts
 | View tools strip | `view-tools` | works (on the top rail) |
 | Roll ↺ / ↻ | `view-cube-roll-left`, `view-cube-roll-right` | works — roll rotates camera `up` |
 | Home | `view-cube-home` | works — returns to Top · Ortho |
-| Fit all | `view-cube-fit` | works in code (`applyFitAll`); not separately asserted this sweep (zoom + home cover camera writes) |
+| Fit all | `view-cube-fit` | works — re-frames the sketch after zoom and pan (view-cube-parity e2e) |
 | Zoom + / − | `view-cube-zoom-in`, `view-cube-zoom-out` | works — changes `camera.zoom` instantly |
 | Pan | `view-cube-pan` | works — toast explains two-finger / Shift+middle pan (no pan tool) |
 | Persp / Ortho | `view-cube-projection` | works (view-navigation e2e) |
@@ -31,8 +31,11 @@ Every visible control was audited on this date. Status is **works** (e2e asserts
 
 | Control | testid | Status |
 | --- | --- | --- |
-| Cube (drag to orbit) | `view-cube` | works (view-navigation e2e) |
-| Face / edge / corner snaps | `view-cube-face-*`, corners | works, 280 ms animated snap |
+| Cube (drag to orbit) | `view-cube` | works — orbit after 4 px of travel, shorter press is a tap (view-navigation + view-cube-parity e2e) |
+| Face / edge / corner snaps | `view-cube-face-*`, corners | works, 200 ms ease-out snap; instant with reduce motion (view-cube-parity e2e) |
+| Satellite face buttons | `view-cube-sat-top` / `-bottom` / `-front` / `-back` / `-left` / `-right` | works — snap to that face, including faces hidden on the cube; 44 px targets (view-cube-parity e2e) |
+| Move handle | `view-cube-drag-handle` (card `view-cube-card`) | works — moves the card only, never orbits; position saved on the device and kept inside the window after resize or fold (view-cube-parity e2e) |
+| Axis-tinted edges | `view-cube-face-*` borders | works — X red, Y green, Z blue (view-cube-parity e2e) |
 
 ## Left thumb rail
 

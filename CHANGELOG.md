@@ -4,6 +4,12 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-11-29
 
+- **View cube parity with the earlier app (all six approved by the owner).** Named-view snaps now take **200 ms ease-out** (was 280 ms ease-in-out), and are instant when the device asks for reduced motion. A cube press orbits after **4 px** (was 6 px). Six **satellite face buttons** on a ring around the cube reach faces hidden on the back. The cube sits on a **movable card** with a 44 px drag handle; the position is saved in browser storage (not in project files) and clamped inside the window on load, resize, and fold. Cube edges are **tinted by axis** (X red, Y green, Z blue). Fit all now has its own e2e test.
+  - **Unit:** `viewCubeLayout.test.ts` (threshold, ring spacing, default placement on inner / cover / desktop sizes, clamping, storage), `cameraAnimation.test.ts` (reduced motion, 200 ms tween), `cameraAnimate.test.ts` (ease-out curve, 200 ms).
+  - **E2E:** `e2e/journeys/view-cube-parity.spec.ts` (satellites, snap timing, reduced motion, 4 px threshold, handle vs cube drag and persistence, stale save and resize clamp, cover-screen fit, axis tints, Fit all) on all three input drivers.
+  - **Docs updated:** `design/DESIGN.md` (§8 decisions, §15 guesses), `design/acceptance/ui-control-audit.md`.
+  - _Why:_ the owner asked the new cube to match the earlier app's cube. _Old files:_ copies under `_superseded/2026-11-29/` (gitignored).
+
 - **UI sweep (every control works or is held).** Audited every rail, menu, view tool, and mode-menu control. Later tools stay visible but disabled with a recorded reason (Construct, Spline, Plane, Axis, Measure, Move, Use selected face, Add plane, Assembly, Command search, Settings). Fillet, chamfer, hole, and combine stay hidden. Stale "Step 4" / "Step 5" labels now say "Later". View tools have effect e2e (zoom, roll, pan hint, Look at, Home). The mode menu switches Sketch, 3D view, and Model. Audit: `design/acceptance/ui-control-audit.md`.
   - **E2E:** `e2e/journeys/ui-sweep.spec.ts` on all three input drivers.
   - _Why:_ bug 6 from the Step 7 preview — every control should work or be clearly held. _Old files:_ copies under `_superseded/2026-11-29/` (gitignored).
