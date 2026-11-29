@@ -93,9 +93,10 @@ test.describe('view navigation: orbit, cube, and projection', () => {
         samples.push((await harness.readHarnessState()).camera);
         await page.waitForTimeout(20);
       }
-      const moved = samples.filter((sample, index) =>
-        index === 0 ? false : positionChanged(sample, samples[index - 1]!),
-      );
+      const moved = samples.filter((sample, index) => {
+        const previous = samples[index - 1];
+        return previous !== undefined && positionChanged(sample, previous);
+      });
       expect(moved.length).toBeGreaterThan(1);
       await expect(page.getByTestId('mode-menu-button')).toContainText('3D VIEW');
       await expect(page.getByTestId('view-status')).toContainText('Front');
