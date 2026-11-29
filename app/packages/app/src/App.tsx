@@ -7,10 +7,11 @@ import {
   type RefObject,
 } from 'react';
 import { attachCanvasInput } from '@3da/input';
-import { AppShell, type RecoveryPromptProps } from '@3da/ui';
+import { SketchScreen, type RecoveryPromptProps } from '@3da/ui';
 import type { PwaUpdateController } from './pwaUpdate';
 import { createAppRuntime, type AppRuntime } from './runtime';
 import { TestHarnessBridge } from './testHarness';
+import { useSketchAppController } from './useSketchAppController';
 
 export type AppProps = {
   readonly controller: PwaUpdateController;
@@ -28,21 +29,33 @@ function useCanvasWiring(canvasRef: RefObject<HTMLDivElement | null>, runtime: A
     if (!canvasEl) {
       return undefined;
     }
-    const rect = canvasEl.getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0) {
-      runtime.setCanvasSize(rect.width, rect.height);
-    }
-    return attachCanvasInput({
+    const updateSize = (rect: DOMRect): void => {
+      if (rect.width > 0 && rect.height > 0) {
+        runtime.setCanvasSize(rect.width, rect.height);
+      }
+    };
+    updateSize(canvasEl.getBoundingClientRect());
+
+    const observer =
+      typeof ResizeObserver === 'function'
+        ? new ResizeObserver(() => {
+            updateSize(canvasEl.getBoundingClientRect());
+          })
+        : null;
+    observer?.observe(canvasEl);
+
+    const detach = attachCanvasInput({
       element: canvasEl,
       normalizer: runtime.normalizer,
       onIntent: runtime.dispatchIntent,
       keyTarget: window,
-      onPointerFrame: (nextRect) => {
-        if (nextRect.width > 0 && nextRect.height > 0) {
-          runtime.setCanvasSize(nextRect.width, nextRect.height);
-        }
-      },
+      onPointerFrame: updateSize,
+      onDeviceChange: runtime.setLastInputDevice,
     });
+    return () => {
+      observer?.disconnect();
+      detach();
+    };
   }, [canvasRef, runtime]);
 }
 
@@ -65,7 +78,7 @@ function buildRecoveryPromptProps(runtime: AppRuntime): RecoveryPromptProps {
   };
 }
 
-/** Root React component wiring the UI shell, input layer, storage launch, and PWA update controller. */
+/** Root React component wiring the sketch screen UI, input layer, storage launch, and PWA update controller. */
 export function App({ controller, runtime, enableTestHarness }: AppProps): ReactElement {
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -77,6 +90,7 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
     activeRuntime.launch.subscribe,
     activeRuntime.launch.getSnapshot,
   );
+  const sketchUiProps = useSketchAppController(activeRuntime);
 
   useEffect(() => {
     controller.start();
@@ -92,7 +106,8 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
   useCanvasWiring(canvasRef, activeRuntime);
 
   return (
-    <AppShell
+    <SketchScreen
+      {...sketchUiProps}
       canvasRef={canvasRef}
       storageFullBanner={{
         visible: launchState.storageFull !== null,
@@ -113,8 +128,7 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
           controller.dismissUpdate();
         },
       }}
-    >
-      {enableTestHarness ? <TestHarnessBridge runtime={activeRuntime} /> : null}
-    </AppShell>
+      extraChildren={enableTestHarness ? <TestHarnessBridge runtime={activeRuntime} /> : null}
+    />
   );
 }

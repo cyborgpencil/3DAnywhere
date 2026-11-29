@@ -1,0 +1,128 @@
+.sketch-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  display: block;
+}
+
+.canvas-overlays {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 8;
+  overflow: hidden;
+}
+
+.dimf {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  height: 26px;
+  min-width: 68px;
+  padding: 0 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 6px;
+  background: var(--color-panel);
+  border: 1px solid var(--color-dim);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.dimf em {
+  font-style: normal;
+  font-size: 10px;
+  color: var(--color-text-muted);
+  font-weight: 700;
+}
+
+.dimf--active {
+  background: var(--color-input-bg);
+  border: 1.5px solid var(--color-accent);
+  box-shadow: 0 0 0 3px rgba(31, 209, 193, 0.27);
+}
+
+.dimf--locked {
+  border-color: var(--color-accent-minor);
+  color: var(--color-accent-minor);
+}
+
+.dimf--live {
+  border-style: dashed;
+}
+
+.dim-static {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.dim-static--locked {
+  color: var(--color-accent-minor);
+}
+
+.dim-static--ref {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.profile-tag {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 11px;
+  background: var(--color-panel);
+  border: 1px solid var(--color-accent);
+  color: var(--color-accent);
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.open-path-tag {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.snap-badge {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 11px;
+  font-weight: 700;
+  color: #062b10;
+  background: var(--color-snap);
+  padding: 3px 9px;
+  border-radius: 12px;
+  white-space: nowrap;
+  box-shadow: 0 0 12px rgba(92, 240, 124, 0.4);
+}
+
+.snap-badge--open {
+  background: var(--color-accent-minor);
+  color: #2a1200;
+  box-shadow: none;
+}
+
+.snap-badge--sel {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  box-shadow: none;
+}

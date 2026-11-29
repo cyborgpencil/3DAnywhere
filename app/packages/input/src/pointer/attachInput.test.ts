@@ -47,6 +47,7 @@ describe('attachCanvasInput', () => {
     document.body.appendChild(canvas);
 
     const intents: NormalizedIntent[] = [];
+    const devices: string[] = [];
     const onPointerFrame = vi.fn();
     const detach = attachCanvasInput({
       element: canvas,
@@ -54,6 +55,7 @@ describe('attachCanvasInput', () => {
       onIntent: (intent) => intents.push(intent),
       keyTarget: window,
       onPointerFrame,
+      onDeviceChange: (device) => devices.push(device),
     });
 
     dispatchPointer(canvas, 'pointermove', {
@@ -85,6 +87,7 @@ describe('attachCanvasInput', () => {
     );
 
     expect(onPointerFrame).toHaveBeenCalled();
+    expect(devices).toEqual(['pen', 'pen']);
     expect(intents.map((i) => i.channel)).toEqual(['tool', 'tool', 'view', 'action']);
     expect(intents[0]).toMatchObject({
       channel: 'tool',

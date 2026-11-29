@@ -15,6 +15,18 @@
   --color-cancel: #d33a3a;
   --color-snap: #5cf07c;
   --color-geometry: #dde5ec;
+  --color-grid-minor: #272b30;
+  --color-grid-major: #3b4148;
+  --color-axis-x: #ff4d5e;
+  --color-axis-y: #4be37a;
+  --color-dim: #9aa3ad;
+  --color-key-bg: #2a2e34;
+  --top-rail-h: 40px;
+  --rail-w: 64px;
+  --rail-inset: 12px;
+  --popup-left: 84px;
+  --numpad-right: 84px;
+  --fold-x: 376px;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-pill: 9999px;

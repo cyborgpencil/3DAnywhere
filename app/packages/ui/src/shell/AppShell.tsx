@@ -6,11 +6,12 @@ import { StorageFullBanner, type StorageFullBannerProps } from './StorageFullBan
 import { UpdatePrompt, type UpdatePromptProps } from './UpdatePrompt';
 
 export type AppShellProps = {
-  readonly updatePrompt?: UpdatePromptProps;
-  readonly recoveryPrompt?: RecoveryPromptProps;
-  readonly storageFullBanner?: StorageFullBannerProps;
-  readonly canvasRef?: Ref<HTMLDivElement>;
-  readonly children?: ReactNode;
+  readonly updatePrompt?: UpdatePromptProps | undefined;
+  readonly recoveryPrompt?: RecoveryPromptProps | undefined;
+  readonly storageFullBanner?: StorageFullBannerProps | undefined;
+  readonly canvasRef?: Ref<HTMLDivElement> | undefined;
+  readonly canvasContent?: ReactNode | undefined;
+  readonly children?: ReactNode | undefined;
 };
 
 /** Full-screen graphite canvas shell shared by inner-screen and desktop layouts. */
@@ -19,6 +20,7 @@ export function AppShell({
   recoveryPrompt,
   storageFullBanner,
   canvasRef,
+  canvasContent,
   children,
 }: AppShellProps): ReactElement {
   return (
@@ -29,7 +31,9 @@ export function AppShell({
         data-testid="app-canvas"
         role="application"
         aria-label="3DAnywhere canvas"
-      />
+      >
+        {canvasContent}
+      </div>
       {children}
       <div className="shell-prompts">
         {storageFullBanner ? <StorageFullBanner {...storageFullBanner} /> : null}

@@ -36,6 +36,7 @@ export type IdleNodeOutcome = {
 
 export type IdleNodeSnapshot = {
   readonly selectedPointId: NodeId | null;
+  readonly hoveredPointId: NodeId | null;
   readonly dragState: IdleNodeDragState | null;
   readonly lastOutcome: IdleNodeOutcome | null;
 };
@@ -132,6 +133,7 @@ function commitIdleDragEnd(
       : true;
     return {
       selectedPointId: null,
+      hoveredPointId: null,
       dragState: null,
       lastOutcome: {
         kind: 'merged',
@@ -146,6 +148,7 @@ function commitIdleDragEnd(
   options.store.dispatchBatch('Move node', result.commands);
   return {
     selectedPointId: drag.pointId,
+    hoveredPointId: null,
     dragState: null,
     lastOutcome: {
       kind: 'moved',
@@ -159,12 +162,42 @@ function commitIdleDragEnd(
   };
 }
 
+function handleIdleInputEvent(
+  event: ToolEvent,
+  options: IdleNodeControllerOptions,
+  getSnapshot: () => IdleNodeSnapshot,
+  publish: (next: IdleNodeSnapshot) => void,
+  pickAtScreen: (pt: Point2D) => NodeId | null,
+  handleDragMoveOrStart: (event: DragToolEvent) => void,
+): void {
+  const snapshot = getSnapshot();
+  if (event.kind === 'hover') {
+    const hoveredPointId = pickAtScreen(event.position);
+    if (hoveredPointId !== snapshot.hoveredPointId) {
+      publish({ ...snapshot, hoveredPointId });
+    }
+  } else if (event.kind === 'hoverEnd') {
+    if (snapshot.hoveredPointId !== null) {
+      publish({ ...snapshot, hoveredPointId: null });
+    }
+  } else if (event.kind === 'tap') {
+    publish({ ...snapshot, selectedPointId: pickAtScreen(event.position), dragState: null });
+  } else if (event.kind === 'dragStart' || event.kind === 'dragMove') {
+    handleDragMoveOrStart(event);
+  } else if (event.kind === 'dragEnd') {
+    publish(commitIdleDragEnd(options, snapshot, event));
+  } else if (event.kind === 'dragCancel' && snapshot.dragState !== null) {
+    publish({ ...snapshot, dragState: null });
+  }
+}
+
 /** Manages idle-mode sketch node tap selection, drag-to-move, and Option A close-gap merge. */
 export function createIdleNodeController(options: IdleNodeControllerOptions): IdleNodeController {
   const pickRadiusPx = options.pickRadiusPx ?? DEFAULT_PICK_RADIUS_PX;
   const listeners = new Set<() => void>();
   let snapshot: IdleNodeSnapshot = {
     selectedPointId: null,
+    hoveredPointId: null,
     dragState: null,
     lastOutcome: null,
   };
@@ -217,20 +250,23 @@ export function createIdleNodeController(options: IdleNodeControllerOptions): Id
     canDragSelectionAt: (screenPoint) =>
       snapshot.selectedPointId !== null && pickAtScreen(screenPoint) === snapshot.selectedPointId,
     clearSelection: () => {
-      if (snapshot.selectedPointId !== null || snapshot.dragState !== null) {
-        publish({ ...snapshot, selectedPointId: null, dragState: null });
+      if (
+        snapshot.selectedPointId !== null ||
+        snapshot.hoveredPointId !== null ||
+        snapshot.dragState !== null
+      ) {
+        publish({ ...snapshot, selectedPointId: null, hoveredPointId: null, dragState: null });
       }
     },
     handleInput: (event) => {
-      if (event.kind === 'tap') {
-        publish({ ...snapshot, selectedPointId: pickAtScreen(event.position), dragState: null });
-      } else if (event.kind === 'dragStart' || event.kind === 'dragMove') {
-        handleDragMoveOrStart(event);
-      } else if (event.kind === 'dragEnd') {
-        publish(commitIdleDragEnd(options, snapshot, event));
-      } else if (event.kind === 'dragCancel' && snapshot.dragState !== null) {
-        publish({ ...snapshot, dragState: null });
-      }
+      handleIdleInputEvent(
+        event,
+        options,
+        () => snapshot,
+        publish,
+        pickAtScreen,
+        handleDragMoveOrStart,
+      );
     },
     getSnapshot: () => snapshot,
     subscribe: (listener) => {
