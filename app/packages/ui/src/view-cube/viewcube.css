@@ -33,6 +33,96 @@
   background: color-mix(in srgb, var(--color-accent) 12%, var(--color-panel));
 }
 
+.vc-card {
+  position: absolute;
+  pointer-events: none;
+}
+
+.vc-card[data-moving='true'] {
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.5));
+}
+
+.vc-handle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  touch-action: none;
+}
+
+.vc-card[data-moving='true'] .vc-handle {
+  cursor: grabbing;
+}
+
+.vc-handle__grip {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid var(--color-line, #3a3f46);
+  background:
+    radial-gradient(circle, var(--color-text-muted, #9aa3ad) 1.3px, transparent 1.6px) 0 0 / 7px 7px,
+    color-mix(in srgb, var(--color-panel, #1f2328) 80%, transparent);
+  background-origin: content-box;
+  padding: 3px;
+  box-sizing: border-box;
+}
+
+.vc-handle:hover .vc-handle__grip,
+.vc-card[data-moving='true'] .vc-handle__grip {
+  border-color: var(--color-accent);
+}
+
+.vc-ring {
+  position: absolute;
+  left: 44px;
+  top: 0;
+  pointer-events: none;
+}
+
+.vc-sat {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.vc-sat__chip {
+  min-width: 28px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  border: 1px solid var(--color-line, #3a3f46);
+  background: color-mix(in srgb, var(--color-panel, #1f2328) 72%, transparent);
+  color: var(--color-text-muted, #9aa3ad);
+  font: 600 8.5px var(--font-sans, Inter, sans-serif);
+  letter-spacing: 0.04em;
+  line-height: 16px;
+  box-sizing: border-box;
+  opacity: 0.85;
+}
+
+.vc-sat:hover .vc-sat__chip,
+.vc-sat:focus-visible .vc-sat__chip {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  opacity: 1;
+}
+
 .vcube {
   position: absolute;
   width: 52px;
@@ -60,8 +150,9 @@
   top: 10px;
   width: 32px;
   height: 32px;
-  border: 1px solid #6a737d;
+  border: 1.5px solid #6a737d;
   background: #1a1d21;
+  box-sizing: border-box;
   color: var(--color-text);
   font: 700 8px var(--font-sans, Inter, sans-serif);
   letter-spacing: 0.04em;
@@ -73,9 +164,37 @@
   backface-visibility: hidden;
 }
 
+/* Axis-tinted edges: an edge parallel to X is red, to Y green, to Z blue (Z up). */
+.vcube {
+  --axis-x: #e5484d;
+  --axis-y: #46a758;
+  --axis-z: #3e8ef7;
+}
+
+.vcube__face--front,
+.vcube__face--back {
+  border-color: var(--axis-z);
+  border-top-color: var(--axis-x);
+  border-bottom-color: var(--axis-x);
+}
+
+.vcube__face--right,
+.vcube__face--left {
+  border-color: var(--axis-z);
+  border-top-color: var(--axis-y);
+  border-bottom-color: var(--axis-y);
+}
+
+.vcube__face--top,
+.vcube__face--bottom {
+  border-color: var(--axis-y);
+  border-top-color: var(--axis-x);
+  border-bottom-color: var(--axis-x);
+}
+
 .vcube__face:hover {
-  border-color: var(--color-accent);
   color: var(--color-accent);
+  background-color: color-mix(in srgb, var(--color-accent) 14%, #1a1d21);
 }
 
 .vcube__face--front {

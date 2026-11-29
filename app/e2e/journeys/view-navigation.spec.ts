@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createHarnessClient, createInputDriver } from '../drivers';
+import { changedFrames, recordCameraFrames } from '../drivers/cameraFrames';
 import type { CameraState } from '@3da/core';
 
 function positionChanged(a: CameraState, b: CameraState): boolean {
@@ -87,17 +88,10 @@ test.describe('view navigation: orbit, cube, and projection', () => {
     try {
       const harness = await resetReady(page);
       const before = (await harness.readHarnessState()).camera;
-      await page.getByTestId('view-cube-face-front').click();
-      const samples: CameraState[] = [before];
-      for (let i = 0; i < 18; i += 1) {
-        samples.push((await harness.readHarnessState()).camera);
-        await page.waitForTimeout(20);
-      }
-      const moved = samples.filter((sample, index) => {
-        const previous = samples[index - 1];
-        return previous !== undefined && positionChanged(sample, previous);
+      const frames = await recordCameraFrames(page, async () => {
+        await page.getByTestId('view-cube-face-front').click();
       });
-      expect(moved.length).toBeGreaterThan(1);
+      expect(changedFrames(frames).length).toBeGreaterThan(1);
       await expect(page.getByTestId('mode-menu-button')).toContainText('3D VIEW');
       await expect(page.getByTestId('view-status')).toContainText('Front');
       const after = (await harness.readHarnessState()).camera;

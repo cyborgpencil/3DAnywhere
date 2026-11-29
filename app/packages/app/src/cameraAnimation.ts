@@ -4,6 +4,7 @@ import {
   interpolateCamera,
 } from '../../features/view-cube/src/index';
 import type { CameraState } from '@3da/core';
+import { prefersReducedMotion } from '@3da/ui';
 import type { AppRuntime } from './runtime';
 
 let generation = 0;
@@ -18,11 +19,14 @@ export function cancelCameraAnimation(): void {
   }
 }
 
-/** Animates the store camera from its current state to `target` over SNAP_DURATION_MS. */
+/**
+ * Animates the store camera from its current state to `target` over SNAP_DURATION_MS (ease-out).
+ * Jumps instantly when requestAnimationFrame is missing or the device prefers reduced motion.
+ */
 export function animateCameraTo(runtime: AppRuntime, target: CameraState): void {
   cancelCameraAnimation();
   const from = runtime.store.getCamera();
-  if (typeof requestAnimationFrame !== 'function') {
+  if (typeof requestAnimationFrame !== 'function' || prefersReducedMotion()) {
     runtime.store.setCamera(target);
     return;
   }

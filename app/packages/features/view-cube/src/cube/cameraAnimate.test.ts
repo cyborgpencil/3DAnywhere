@@ -1,7 +1,7 @@
 import { createDefaultCamera } from '@3da/core';
 import { describe, expect, it } from 'vitest';
 import { cameraForNamedView } from './views';
-import { easeCameraSnap, interpolateCamera } from './cameraAnimate';
+import { SNAP_DURATION_MS, easeCameraSnap, interpolateCamera } from './cameraAnimate';
 
 describe('interpolateCamera', () => {
   const top = createDefaultCamera();
@@ -31,10 +31,25 @@ describe('interpolateCamera', () => {
     expect(mid.projection).toBe(top.projection);
   });
 
-  it('eases slowly at the start and end', () => {
+  it('eases out: fast start, gentle settle, monotonic, clamped', () => {
     expect(easeCameraSnap(0)).toBe(0);
     expect(easeCameraSnap(1)).toBe(1);
-    expect(easeCameraSnap(0.25)).toBeLessThan(0.25);
+    expect(easeCameraSnap(0.25)).toBeGreaterThan(0.25);
+    expect(easeCameraSnap(0.5)).toBeCloseTo(0.875, 6);
     expect(easeCameraSnap(0.75)).toBeGreaterThan(0.75);
+    expect(easeCameraSnap(-1)).toBe(0);
+    expect(easeCameraSnap(2)).toBe(1);
+    let previous = 0;
+    for (let i = 1; i <= 20; i += 1) {
+      const value = easeCameraSnap(i / 20);
+      expect(value).toBeGreaterThanOrEqual(previous);
+      previous = value;
+    }
+    // Ease-out: the first tenth covers more ground than the last tenth.
+    expect(easeCameraSnap(0.1)).toBeGreaterThan(1 - easeCameraSnap(0.9));
+  });
+
+  it('snaps over 200 ms', () => {
+    expect(SNAP_DURATION_MS).toBe(200);
   });
 });

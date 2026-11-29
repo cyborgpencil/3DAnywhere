@@ -1,6 +1,7 @@
 import type { CameraState, Vec3 } from '@3da/core';
 
-export const SNAP_DURATION_MS = 280;
+/** Named-view snap length (matches the earlier app's cube). */
+export const SNAP_DURATION_MS = 200;
 
 function length(v: Vec3): number {
   return Math.hypot(v.x, v.y, v.z);
@@ -73,10 +74,10 @@ function slerpUnit(na: Vec3, nb: Vec3, t: number, cos: number): Vec3 {
   return { x: s0 * na.x + s1 * nb.x, y: s0 * na.y + s1 * nb.y, z: s0 * na.z + s1 * nb.z };
 }
 
-/** Ease-in-out cubic, 0..1. */
+/** Ease-out cubic, 0..1: fast start, gentle settle. */
 export function easeCameraSnap(t: number): number {
   const x = Math.min(1, Math.max(0, t));
-  return x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2;
+  return 1 - (1 - x) ** 3;
 }
 
 /** Interpolates two cameras on a sphere around the moving target. t is 0..1 (already eased if desired). */

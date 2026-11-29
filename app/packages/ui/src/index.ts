@@ -100,6 +100,7 @@ export {
   clampPopupPosition,
   getDefaultLayoutRegions,
   intersectsFoldCrease,
+  prefersReducedMotion,
   resolveBackAction,
   resolveEscapeAction,
   useBackNavigation,
