@@ -187,7 +187,7 @@ function evaluateDimensions(
       });
       continue;
     }
-    if (dim.reference) {
+    if (dim.reference || !dim.locked) {
       continue;
     }
     const dimKey = `${dim.kind}:${canonicalPairKey(dim.entityIds)}`;
@@ -215,7 +215,7 @@ function collectExcessDofConflicts(
 ): void {
   let remainingExcess = excessDof;
   const existingIds = new Set(conflicts.map((c) => c.id));
-  const dims = Object.values(input.dimensions).filter((d) => !d.reference);
+  const dims = Object.values(input.dimensions).filter((d) => d.locked && !d.reference);
   for (let i = dims.length - 1; i >= 0 && remainingExcess > 0; i -= 1) {
     const dim = dims[i];
     if (dim && !existingIds.has(dim.id)) {
@@ -306,6 +306,18 @@ export function createToolSolverFacade(
       }
       const result = solver.solve(sketch);
       return { dof: result.dof, valid: result.ok };
+    },
+    solveInput: (sketch) => {
+      const result = solver.solve(sketch);
+      return {
+        status: result.status,
+        ok: result.ok,
+        dof: result.dof,
+        positions: result.positions,
+        circleDiameters: result.circleDiameters,
+        conflictingIds: result.conflicts.map((c) => c.id),
+        redundantIds: result.redundantIds,
+      };
     },
   };
 }

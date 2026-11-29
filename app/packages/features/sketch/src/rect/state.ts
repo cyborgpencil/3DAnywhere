@@ -20,6 +20,7 @@ import { formatDimValue } from '../shared/helpers';
 export type RectSessionState = {
   readonly startMm: Vec2Mm | null;
   readonly startExistingPointId?: NodeId | undefined;
+  readonly startSnap?: SnapResult | undefined;
   readonly endMm: Vec2Mm | null;
   readonly endExistingPointId?: NodeId | undefined;
   readonly typedWidthMm: number | null;

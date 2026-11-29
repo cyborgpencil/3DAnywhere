@@ -1,3 +1,5 @@
+import { precisionToDecimals, roundToPrecision } from '@3da/core';
+
 export type NumberPadFieldSpec = {
   readonly key: string;
   readonly label: string;
@@ -6,6 +8,7 @@ export type NumberPadFieldSpec = {
   readonly min?: number | undefined;
   readonly max?: number | undefined;
   readonly initialValue: number | null;
+  readonly precision?: number | undefined;
 };
 
 export type NumberPadState = {
@@ -15,6 +18,7 @@ export type NumberPadState = {
   readonly allowNegative: boolean;
   readonly min?: number | undefined;
   readonly max?: number | undefined;
+  readonly precision?: number | undefined;
   readonly buffer: string;
   readonly replaceOnFirstDigit: boolean;
 };
@@ -27,20 +31,22 @@ export function roundMmPrecision(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-/** Formats a numeric value at 0.01 precision, or em-dash when unset. */
-export function formatNumericValue(value: number | null): string {
+/** Formats a numeric value at the given precision (default 0.01), or em-dash when unset. */
+export function formatNumericValue(value: number | null, precision = 0.01): string {
   if (value === null || !Number.isFinite(value)) {
     return '—';
   }
-  const rounded = roundMmPrecision(value);
-  return Object.is(rounded, -0) ? '0.00' : rounded.toFixed(2);
+  const rounded = roundToPrecision(value, precision);
+  const decimals = precisionToDecimals(precision);
+  return Object.is(rounded, -0) ? (0).toFixed(decimals) : rounded.toFixed(decimals);
 }
 
 /** Opens the number pad state for a target field, seeding its initial buffer. */
 export function openNumberPad(field: NumberPadFieldSpec): NumberPadState {
+  const precision = field.precision ?? 0.01;
   const initialBuffer =
     field.initialValue !== null && Number.isFinite(field.initialValue)
-      ? formatNumericValue(field.initialValue)
+      ? formatNumericValue(field.initialValue, precision)
       : '';
   return {
     fieldKey: field.key,
@@ -49,6 +55,7 @@ export function openNumberPad(field: NumberPadFieldSpec): NumberPadState {
     allowNegative: field.allowNegative,
     min: field.min,
     max: field.max,
+    precision,
     buffer: initialBuffer,
     replaceOnFirstDigit: true,
   };
@@ -94,7 +101,12 @@ export function pressNumberPadKey(state: NumberPadState, key: NumberPadKey): Num
 }
 
 /** Parses and validates the current number pad buffer, returning null if incomplete/invalid. */
-export function parseNumberPadValue(buffer: string, min?: number, max?: number): number | null {
+export function parseNumberPadValue(
+  buffer: string,
+  min?: number,
+  max?: number,
+  precision = 0.01,
+): number | null {
   const trimmed = buffer.trim();
   if (trimmed === '' || trimmed === '-' || trimmed === '.' || trimmed === '-.') {
     return null;
@@ -103,7 +115,7 @@ export function parseNumberPadValue(buffer: string, min?: number, max?: number):
   if (!Number.isFinite(parsed)) {
     return null;
   }
-  const rounded = roundMmPrecision(parsed);
+  const rounded = roundToPrecision(parsed, precision);
   if (min !== undefined && rounded < min) {
     return null;
   }

@@ -12,7 +12,8 @@ import {
   type ToolSession,
   type Vec2Mm,
 } from '@3da/core';
-import { buildLockedDimension, projectAndSnap } from '../shared/helpers';
+import { buildPointSnapAutoConstraints } from '@3da/sketch';
+import { buildLockedDimension, getActiveSketch, projectAndSnap } from '../shared/helpers';
 import { NODE_PARAMS, type NodeTypeOption } from './params';
 import {
   applyNodePosition,
@@ -64,6 +65,18 @@ function buildNodeApplyCommands(ctx: ToolContext, state: NodeSessionState): read
       ),
     );
   }
+  if (!state.lockedX && !state.lockedY && state.snap) {
+    commands.push(
+      ...buildPointSnapAutoConstraints({
+        sketchId,
+        sketch: getActiveSketch(ctx),
+        pointId,
+        snap: state.snap,
+        nextId: ctx.nextId,
+        allowPointCoincident: true,
+      }),
+    );
+  }
   return commands;
 }
 
@@ -79,7 +92,7 @@ function createNodeSession(ctx: ToolContext): ToolSession {
       return;
     }
     lastSnap = hit.snap;
-    sessionUndo.push(label, () => applyNodePosition(sessionUndo.getState(), hit.pointMm));
+    sessionUndo.push(label, () => applyNodePosition(sessionUndo.getState(), hit.pointMm, hit.snap));
   };
 
   return {

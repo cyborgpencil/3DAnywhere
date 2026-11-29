@@ -1,4 +1,5 @@
 import {
+  addSketchConstraintCommand,
   addSketchDimensionCommand,
   addSketchEntityCommand,
   createSessionUndoStack,
@@ -12,7 +13,8 @@ import {
   type ToolSession,
   type Vec2Mm,
 } from '@3da/core';
-import { buildLockedDimension, projectAndSnap } from '../shared/helpers';
+import { buildPointSnapAutoConstraints } from '@3da/sketch';
+import { buildLockedDimension, getActiveSketch, projectAndSnap } from '../shared/helpers';
 import { CIRCLE_PARAMS } from './params';
 import {
   applyTypedCircleCenter,
@@ -71,6 +73,29 @@ function buildCircleApplyCommands(ctx: ToolContext, state: CircleSessionState): 
       ),
     );
   }
+  const sketch = getActiveSketch(ctx);
+  if (state.centerSnap?.kind === 'center' && state.centerSnap.targetId) {
+    const target = sketch?.entities[state.centerSnap.targetId];
+    if (target && (target.kind === 'circle' || target.kind === 'arc')) {
+      commands.push(
+        addSketchConstraintCommand(sketchId, {
+          id: ctx.nextId(),
+          kind: 'concentric',
+          entityIds: [circleId, target.id],
+        }),
+      );
+    }
+  } else if (!state.centerExistingPointId && state.centerSnap) {
+    commands.push(
+      ...buildPointSnapAutoConstraints({
+        sketchId,
+        sketch,
+        pointId: centerId,
+        snap: state.centerSnap,
+        nextId: ctx.nextId,
+      }),
+    );
+  }
   return commands;
 }
 
@@ -96,6 +121,7 @@ function handleCircleToolInput(
       sessionUndo.push('Place circle center', (draft) => {
         draft.centerMm = hit.pointMm;
         draft.centerExistingPointId = existingId;
+        draft.centerSnap = hit.snap;
       });
     } else {
       const nextRim =
@@ -129,6 +155,7 @@ function handleCircleToolInput(
       sessionUndo.push('Place circle center', (draft) => {
         draft.centerMm = hit.pointMm;
         draft.centerExistingPointId = existingId;
+        draft.centerSnap = hit.snap;
       });
     }
   } else if (event.kind === 'dragMove') {

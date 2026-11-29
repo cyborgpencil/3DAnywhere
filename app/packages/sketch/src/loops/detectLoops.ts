@@ -8,6 +8,7 @@ import type {
 } from '@3da/core';
 import { computeThreePointArc, sampleArcPoints } from '../geometry/arcMath';
 import { distanceMm, roundCoordMm } from '../geometry/primitives';
+import { buildCoincidentPointMap } from './coincidentGroups';
 import type { ClosedProfile, OpenPath, SketchTopologyAnalysis } from './types';
 
 type EdgeRecord = {
@@ -38,12 +39,16 @@ function getPointEntity(
 
 function collectEdges(sketch: SketchNode): EdgeRecord[] {
   const edges: EdgeRecord[] = [];
+  const canonical = buildCoincidentPointMap(sketch);
+  const canon = (id: NodeId): NodeId => canonical.get(id) ?? id;
   for (const entity of Object.values(sketch.entities)) {
     if (entity.construction) {
       continue;
     }
     if (entity.kind === 'line') {
-      if (entity.startPointId === entity.endPointId) {
+      const startId = canon(entity.startPointId);
+      const endId = canon(entity.endPointId);
+      if (startId === endId) {
         continue;
       }
       const start = getPointEntity(sketch.entities, entity.startPointId);
@@ -54,15 +59,17 @@ function collectEdges(sketch: SketchNode): EdgeRecord[] {
       edges.push({
         id: entity.id,
         kind: 'line',
-        startPointId: start.id,
-        endPointId: end.id,
+        startPointId: startId,
+        endPointId: endId,
         forwardPoints: [
           { x: start.xMm, y: start.yMm },
           { x: end.xMm, y: end.yMm },
         ],
       });
     } else if (entity.kind === 'arc') {
-      if (entity.startPointId === entity.endPointId) {
+      const startId = canon(entity.startPointId);
+      const endId = canon(entity.endPointId);
+      if (startId === endId) {
         continue;
       }
       const start = getPointEntity(sketch.entities, entity.startPointId);
@@ -78,8 +85,8 @@ function collectEdges(sketch: SketchNode): EdgeRecord[] {
       edges.push({
         id: entity.id,
         kind: 'arc',
-        startPointId: start.id,
-        endPointId: end.id,
+        startPointId: startId,
+        endPointId: endId,
         forwardPoints: sampled.length >= 2 ? sampled : [sPt, ePt],
       });
     }

@@ -1,5 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { addSketchDimensionCommand, addSketchEntityCommand } from '@3da/core';
+import {
+  addSketchConstraintCommand,
+  addSketchDimensionCommand,
+  addSketchEntityCommand,
+} from '@3da/core';
 import { createHarnessClient, createInputDriver } from '../drivers';
 import { buildExpectedResetDoc } from '../fixtures/sketchParityDoc';
 
@@ -14,6 +18,10 @@ const EXPECTED_RECT_DOC = buildExpectedResetDoc((sketchId, nextId) => {
   const l3 = nextId();
   const dw = nextId();
   const dh = nextId();
+  const c0 = nextId();
+  const c1 = nextId();
+  const c2 = nextId();
+  const c3 = nextId();
   return [
     addSketchEntityCommand(sketchId, {
       id: p0,
@@ -89,6 +97,10 @@ const EXPECTED_RECT_DOC = buildExpectedResetDoc((sketchId, nextId) => {
       reference: false,
       labelOffsetMm: { x: 60, y: 20 },
     }),
+    addSketchConstraintCommand(sketchId, { id: c0, kind: 'horizontal', entityIds: [l0] }),
+    addSketchConstraintCommand(sketchId, { id: c1, kind: 'vertical', entityIds: [l1] }),
+    addSketchConstraintCommand(sketchId, { id: c2, kind: 'horizontal', entityIds: [l2] }),
+    addSketchConstraintCommand(sketchId, { id: c3, kind: 'vertical', entityIds: [l3] }),
   ];
 });
 

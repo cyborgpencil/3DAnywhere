@@ -13,11 +13,18 @@ export {
 export {
   CanvasOverlays,
   type CanvasOverlaysProps,
+  type ConstraintIconOverlay,
   type LiveCanvasFieldOverlay,
   type OpenEndBadgeOverlay,
   type ProfileTagOverlay,
   type StaticDimensionOverlay,
 } from './CanvasOverlays';
+export {
+  DimensionArrowDefs,
+  DimensionLeaderGroup,
+  type DimensionStyleKind,
+  type RenderDimensionLeader,
+} from './DimensionLeaders';
 export {
   SketchCanvas,
   type RenderArc,

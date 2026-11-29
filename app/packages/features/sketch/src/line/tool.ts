@@ -16,7 +16,10 @@ import {
   type Vec2Mm,
 } from '@3da/core';
 import {
+  buildPointSnapAutoConstraints,
+  buildSegmentSnapAutoConstraints,
   computeLineMetrics,
+  detectSketchProfiles,
   distanceMm,
   findPartnerOpenEnds,
   midpointMm,
@@ -85,6 +88,62 @@ function buildLineSnapOptions(ctx: ToolContext, state: LineSessionState): SnapQu
   };
 }
 
+function pushLineAutoConstraints(
+  ctx: ToolContext,
+  sketchId: NodeId,
+  state: LineSessionState,
+  pointIds: readonly NodeId[],
+  lineIds: readonly NodeId[],
+  commands: Command[],
+): void {
+  const sketch = getActiveSketch(ctx);
+  const firstNode = state.nodes[0];
+  const firstPointId = pointIds[0];
+  if (firstNode && firstPointId && !firstNode.existingPointId && firstNode.snap) {
+    commands.push(
+      ...buildPointSnapAutoConstraints({
+        sketchId,
+        sketch,
+        pointId: firstPointId,
+        snap: firstNode.snap,
+        nextId: ctx.nextId,
+        allowPointCoincident: true,
+      }),
+    );
+  }
+  state.segments.forEach((seg, idx) => {
+    const lineId = lineIds[idx];
+    const endPointId = pointIds[seg.endIndex];
+    const endNode = state.nodes[seg.endIndex];
+    if (!lineId || !endPointId || !endNode || endNode.existingPointId) {
+      return;
+    }
+    if (seg.endSnap?.kind === 'point' && seg.endSnap.targetId) {
+      commands.push(
+        ...buildPointSnapAutoConstraints({
+          sketchId,
+          sketch,
+          pointId: endPointId,
+          snap: seg.endSnap,
+          nextId: ctx.nextId,
+          allowPointCoincident: true,
+        }),
+      );
+    } else if (seg.endSnap) {
+      commands.push(
+        ...buildSegmentSnapAutoConstraints({
+          sketchId,
+          sketch,
+          lineId,
+          endPointId,
+          snap: seg.endSnap,
+          nextId: ctx.nextId,
+        }),
+      );
+    }
+  });
+}
+
 function buildLineApplyCommands(ctx: ToolContext, state: LineSessionState): readonly Command[] {
   const sketchId = ctx.getDocument().activeSketchId;
   if (sketchId === null || state.segments.length === 0) {
@@ -93,6 +152,7 @@ function buildLineApplyCommands(ctx: ToolContext, state: LineSessionState): read
   const commands: Command[] = [];
   const construction = state.lineType === 'construction';
   const pointIds: NodeId[] = [];
+  const lineIds: NodeId[] = [];
 
   for (const node of state.nodes) {
     if (node.existingPointId) {
@@ -121,6 +181,7 @@ function buildLineApplyCommands(ctx: ToolContext, state: LineSessionState): read
       continue;
     }
     const lineId = ctx.nextId();
+    lineIds.push(lineId);
     commands.push(
       addSketchEntityCommand(sketchId, {
         id: lineId,
@@ -159,6 +220,7 @@ function buildLineApplyCommands(ctx: ToolContext, state: LineSessionState): read
       );
     }
   }
+  pushLineAutoConstraints(ctx, sketchId, state, pointIds, lineIds, commands);
   return commands;
 }
 
@@ -175,6 +237,11 @@ function handleLineToolInput(
   const state = sessionUndo.getState();
   const snapAt = (point: Point2D) => projectAndSnap(ctx, point, buildLineSnapOptions(ctx, state));
 
+  const openEndIds = (): ReadonlySet<NodeId> => {
+    const sk = getActiveSketch(ctx);
+    return new Set(sk ? detectSketchProfiles(sk).openEndPointIds : []);
+  };
+
   const commitTapOrDrop = (point: Point2D): void => {
     const hit = snapAt(point);
     if (!hit) {
@@ -182,7 +249,7 @@ function handleLineToolInput(
     }
     setView({ snap: hit.snap });
     sessionUndo.push(state.nodes.length === 0 ? 'Start line' : 'Add line segment', () =>
-      placeLinePoint(sessionUndo.getState(), hit.pointMm, hit.snap),
+      placeLinePoint(sessionUndo.getState(), hit.pointMm, hit.snap, openEndIds()),
     );
   };
 
@@ -204,7 +271,7 @@ function handleLineToolInput(
     setView({ snap: hit?.snap ?? null });
     if (state.nodes.length === 0 && event.kind === 'dragStart' && hit) {
       sessionUndo.push('Start line', () =>
-        placeLinePoint(sessionUndo.getState(), hit.pointMm, hit.snap),
+        placeLinePoint(sessionUndo.getState(), hit.pointMm, hit.snap, openEndIds()),
       );
     } else {
       setView({ live: hit?.pointMm ?? null });

@@ -325,21 +325,39 @@ function collectAlignmentCandidates(
   geom: SketchSnapGeom,
   ref: Vec2Mm | undefined,
 ): SnapResult[] {
-  const anchors: Vec2Mm[] = geom.points.map((p) => ({ x: p.xMm, y: p.yMm }));
-  if (ref) {
-    anchors.push(ref);
-  }
   const candidates: SnapResult[] = [];
-  for (const anchor of anchors) {
+  if (ref) {
     candidates.push({
-      positionMm: { x: anchor.x, y: pointMm.y },
+      positionMm: { x: ref.x, y: pointMm.y },
       kind: 'alignment',
-      label: 'Snap · H/V align',
+      label: 'Snap · vertical',
+      alignmentAxis: 'vertical',
+      alignmentFromRef: true,
     });
     candidates.push({
-      positionMm: { x: pointMm.x, y: anchor.y },
+      positionMm: { x: pointMm.x, y: ref.y },
       kind: 'alignment',
+      label: 'Snap · horizontal',
+      alignmentAxis: 'horizontal',
+      alignmentFromRef: true,
+    });
+  }
+  for (const pt of geom.points) {
+    candidates.push({
+      positionMm: { x: pt.xMm, y: pointMm.y },
+      kind: 'alignment',
+      targetId: pt.id,
       label: 'Snap · H/V align',
+      alignmentAxis: 'vertical',
+      alignmentFromRef: false,
+    });
+    candidates.push({
+      positionMm: { x: pointMm.x, y: pt.yMm },
+      kind: 'alignment',
+      targetId: pt.id,
+      label: 'Snap · H/V align',
+      alignmentAxis: 'horizontal',
+      alignmentFromRef: false,
     });
   }
   return candidates;

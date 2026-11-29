@@ -1,4 +1,7 @@
 export type {
+  ManagedSketchSolver,
+  PlanegcsSketchSolver,
+  PlanegcsSolverOptions,
   SketchSolveInput,
   SketchSolveResult,
   SketchSolveStatus,
@@ -11,6 +14,35 @@ export {
   createToolSolverFacade,
   type FakeSolverOptions,
 } from './solver/fakeSolver';
+
+export {
+  buildPlanegcsModel,
+  type ArcSolverMeta,
+  type ConstraintRefEntry,
+  type MappedPlanegcsModel,
+} from './solver/planegcsMapper';
+
+export {
+  createManagedPlanegcsSolver,
+  createPlanegcsSolverFromWrapper,
+  initPlanegcsSolver,
+} from './solver/planegcsSolver';
+
+export {
+  applySolveResultToSketch,
+  buildApplySolveCommands,
+  measureDimensionValue,
+} from './solver/applySolution';
+
+export {
+  evaluateCandidateConstraints,
+  evaluateCandidateDimensions,
+  evaluateEditedDimension,
+  getDimensionUnitLabel,
+  toSolveFn,
+  type OverConstraintEvaluation,
+  type SolveFn,
+} from './solver/overConstraint';
 
 export {
   SPIKE_RECT_TARGET_HEIGHT_MM,
@@ -40,6 +72,44 @@ export {
   sampleArcPoints,
   type ThreePointArcGeometry,
 } from './geometry/arcMath';
+
+export {
+  DEFAULT_ENTITY_PICK_RADIUS_PX,
+  DEFAULT_POINT_PICK_RADIUS_PX,
+  getEntityDisplayName,
+  pickSketchEntity,
+  pointToLineDistanceMm,
+  projectPointOntoInfiniteLine,
+} from './geometry/picking';
+
+export {
+  computeDimensionGeometry,
+  formatDimensionDisplayValue,
+  formatDimensionLabelText,
+  type DimensionLeaderGeometry,
+} from './dimensions/placement';
+
+export {
+  CONSTRAINT_DEFINITIONS,
+  CONSTRAINT_GLYPH_BY_KIND,
+  CONSTRAINT_LABEL_BY_KIND,
+  buildConstraintsForSelection,
+  formatConstraintDescription,
+  getApplicableConstraintKinds,
+  type ConstraintTypeDefinition,
+} from './constraints/rules';
+
+export {
+  computeConstraintIconPlacements,
+  type ConstraintIconPlacement,
+} from './constraints/placement';
+
+export {
+  buildPointSnapAutoConstraints,
+  buildSegmentSnapAutoConstraints,
+  type PointSnapConstraintInput,
+  type SegmentSnapConstraintInput,
+} from './constraints/autoConstraints';
 
 export {
   DEFAULT_SNAP_GRID_MM,

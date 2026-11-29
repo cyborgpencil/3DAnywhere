@@ -12,6 +12,7 @@ import {
   type DocumentStore,
   type IdGenerator,
   type NormalizedIntent,
+  type PickResult,
   type Point2D,
   type SnapQueryOptions,
   type SnapResult,
@@ -28,7 +29,13 @@ import {
   type LaunchController,
   type ProjectStorage,
 } from '@3da/io';
-import { createSnapSettingsStore, snapPoint, type SnapSettingsStore } from '@3da/sketch';
+import {
+  createSnapSettingsStore,
+  pickSketchEntity,
+  snapPoint,
+  type ManagedSketchSolver,
+  type SnapSettingsStore,
+} from '@3da/sketch';
 import { computePanCamera, computeZoomAtCursor, screenToSketch } from '@3da/ui';
 import {
   createIdleNodeController,
@@ -40,6 +47,7 @@ import {
   createInitialSketchDocument,
   seedActiveSketchInStore,
 } from './runtimeHelpers';
+import { createRuntimeSolverBridge, type RuntimeSolverState } from './runtimeSolver';
 
 export const CANVAS_PX_PER_MM = 4;
 
@@ -68,6 +76,9 @@ export type AppRuntime = {
   readonly launch: LaunchController;
   readonly snapSettings: SnapSettingsStore;
   readonly idleNodeController: IdleNodeController;
+  readonly solver: ManagedSketchSolver;
+  readonly getSolverState: () => RuntimeSolverState;
+  readonly subscribeSolverState: (listener: () => void) => Unsubscribe;
   readonly setCanvasSize: (width: number, height: number) => void;
   readonly getCanvasSize: () => CanvasSize;
   readonly subscribeCanvasSize: (listener: () => void) => Unsubscribe;
@@ -87,6 +98,7 @@ export type CreateAppRuntimeOptions = {
   readonly enableTestHarness?: boolean | undefined;
   readonly storage?: ProjectStorage | undefined;
   readonly autosaveDebounceMs?: number | undefined;
+  readonly solver?: ManagedSketchSolver | undefined;
 };
 
 /** Converts CSS-pixel canvas coordinates to 2D sketch millimetres (Y-up, integer center origin). */
@@ -112,6 +124,8 @@ export const ACTION_TO_TOOL_ID: Readonly<Partial<Record<AppActionId, string>>> =
   'tool.circle': 'sketch.circle',
   'tool.arc': 'sketch.arc',
   'tool.node': 'sketch.node',
+  'tool.dimension': 'dimensions.dimension',
+  'tool.constrain': '3d-view.constrain',
 };
 
 function handleDefaultActionIntent(
@@ -293,6 +307,19 @@ function createRuntimeDispatcher(deps: {
   };
 }
 
+function createPickAdapter(
+  store: DocumentStore,
+  projectToSketch: (pt: Point2D) => Vec2Mm,
+  getViewScale: () => number,
+): (point: Point2D) => PickResult {
+  return (point) => {
+    const doc = store.getDocument();
+    const activeSketch =
+      doc.activeSketchId !== null ? (getSketchNode(doc, doc.activeSketchId) ?? null) : null;
+    return pickSketchEntity(activeSketch, projectToSketch(point), getViewScale());
+  };
+}
+
 function createRuntimeServices(
   options: CreateAppRuntimeOptions | undefined,
   idGenRef: { current: IdGenerator },
@@ -306,6 +333,7 @@ function createRuntimeServices(
     debounceMs: options?.autosaveDebounceMs,
   });
   const snapSettings = createSnapSettingsStore();
+  const solverBridge = createRuntimeSolverBridge(store, options?.solver);
   const projectToSketch = (pt: Point2D): Vec2Mm =>
     projectCanvasToSketch(pt, canvasSizeState.get(), store.getCamera());
   const getViewScale = (): number => CANVAS_PX_PER_MM * store.getCamera().zoom;
@@ -314,12 +342,15 @@ function createRuntimeServices(
     ...(options?.enableTestHarness ? [createDummyPointTool()] : []),
   ]);
   const snap = createSnapAdapter(store, snapSettings, getViewScale);
+  const pick = createPickAdapter(store, projectToSketch, getViewScale);
   const toolManager = createToolManager({
     store,
     registry,
     nextId: () => idGenRef.current(),
     projectToSketch,
     snap,
+    pick,
+    solver: solverBridge.toolSolverFacade,
   });
   const idleNodeController = createIdleNodeController({
     store,
@@ -336,6 +367,7 @@ function createRuntimeServices(
     storage,
     launch,
     snapSettings,
+    solverBridge,
     projectToSketch,
     registry,
     toolManager,
@@ -391,6 +423,9 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     launch: svc.launch,
     snapSettings: svc.snapSettings,
     idleNodeController: svc.idleNodeController,
+    solver: svc.solverBridge.solver,
+    getSolverState: svc.solverBridge.getState,
+    subscribeSolverState: svc.solverBridge.subscribe,
     setCanvasSize: (width, height) => {
       canvasSizeState.set({ width, height });
     },
@@ -419,6 +454,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
         seedActiveSketchInStore(svc.store, idGenRef.current);
       }
       svc.store.setCamera(createDefaultCamera());
+      svc.solverBridge.recompute();
       tracker.reset();
     },
   };

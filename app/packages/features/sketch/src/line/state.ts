@@ -22,6 +22,7 @@ import type { LineTypeOption } from './params';
 export type LineSessionNode = {
   readonly positionMm: Vec2Mm;
   readonly existingPointId?: NodeId | undefined;
+  readonly snap?: SnapResult | undefined;
 };
 
 export type LineSessionSegment = {
@@ -29,6 +30,7 @@ export type LineSessionSegment = {
   readonly endIndex: number;
   readonly lockedLengthMm: number | null;
   readonly lockedAngleDeg: number | null;
+  readonly endSnap?: SnapResult | undefined;
 };
 
 export type LineSessionState = {
@@ -103,24 +105,45 @@ function closeLoopToFirstNode(
   };
 }
 
+function placeFirstLineNode(
+  state: LineSessionState,
+  targetMm: Vec2Mm,
+  snap: SnapResult,
+  openEndIds: ReadonlySet<NodeId> | undefined,
+): LineSessionState {
+  const startPos: Vec2Mm = {
+    x: state.pendingStartX ?? targetMm.x,
+    y: state.pendingStartY ?? targetMm.y,
+  };
+  const noTypedStart = state.pendingStartX === null && state.pendingStartY === null;
+  const reuseOpenEnd =
+    noTypedStart &&
+    snap.kind === 'point' &&
+    snap.targetId !== undefined &&
+    Boolean(openEndIds?.has(snap.targetId));
+  return {
+    ...state,
+    nodes: [
+      {
+        positionMm: startPos,
+        existingPointId: reuseOpenEnd ? snap.targetId : undefined,
+        snap: noTypedStart && !reuseOpenEnd ? snap : undefined,
+      },
+    ],
+  };
+}
+
 export function placeLinePoint(
   state: LineSessionState,
   targetMm: Vec2Mm,
   snap: SnapResult,
+  openEndIds?: ReadonlySet<NodeId>,
 ): LineSessionState {
   if (state.closed) {
     return state;
   }
   if (state.nodes.length === 0) {
-    const startPos: Vec2Mm = {
-      x: state.pendingStartX ?? targetMm.x,
-      y: state.pendingStartY ?? targetMm.y,
-    };
-    const existingPointId =
-      state.pendingStartX === null && state.pendingStartY === null && snap.kind === 'point'
-        ? snap.targetId
-        : undefined;
-    return { ...state, nodes: [{ positionMm: startPos, existingPointId }] };
+    return placeFirstLineNode(state, targetMm, snap, openEndIds);
   }
 
   const lastIndex = state.nodes.length - 1;
@@ -155,14 +178,22 @@ export function placeLinePoint(
 
   const exactLength = roundCoordMm(distanceMm(lastNode.positionMm, endMm));
   const lockedLengthMm = isOptionBClose ? exactLength : state.pendingLengthMm;
-  const existingPointId =
-    snap.kind === 'point' && !isConstrained(state) ? snap.targetId : undefined;
+  const reuseEndOpenEnd =
+    !isConstrained(state) &&
+    snap.kind === 'point' &&
+    snap.targetId !== undefined &&
+    (isOptionBClose || Boolean(openEndIds?.has(snap.targetId)));
+  const recordedSnap = !isConstrained(state) && !reuseEndOpenEnd ? snap : undefined;
 
   return {
     ...state,
     nodes: [
       ...state.nodes,
-      { positionMm: endMm, existingPointId: isOptionBClose ? snap.targetId : existingPointId },
+      {
+        positionMm: endMm,
+        existingPointId: reuseEndOpenEnd ? snap.targetId : undefined,
+        snap: recordedSnap,
+      },
     ],
     segments: [
       ...state.segments,
@@ -171,6 +202,7 @@ export function placeLinePoint(
         endIndex: state.nodes.length,
         lockedLengthMm,
         lockedAngleDeg: state.pendingAngleDeg,
+        endSnap: recordedSnap,
       },
     ],
     closed: isOptionBClose,

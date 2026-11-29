@@ -1,5 +1,6 @@
 import type {
   CameraState,
+  NodeId,
   Point2D,
   ProjectDocument,
   SketchNode,
@@ -19,10 +20,11 @@ import {
   type RenderCircle,
   type RenderLine,
   type RenderPoint,
-  type StaticDimensionOverlay,
   type ViewportRect,
 } from '@3da/ui';
 import type { IdleNodeSnapshot } from '../../features/close-gap/src/index';
+import { DIMENSION_TOOL_ID } from '../../features/dimensions/src/index';
+import { mapPreviewStyleToUi } from './sketchDimOverlayBuilders';
 
 function getEffectivePointPosition(
   pointId: string,
@@ -38,6 +40,7 @@ function appendEntityRenderable(
   posMap: ReadonlyMap<string, Vec2Mm>,
   idleDrag: IdleNodeSnapshot['dragState'],
   closedCircleIds: ReadonlySet<string>,
+  highlightedIds: ReadonlySet<NodeId>,
   pxPerMm: number,
   toScreen: (pt: Vec2Mm) => Point2D,
   out: {
@@ -46,6 +49,7 @@ function appendEntityRenderable(
     appliedArcs: RenderArc[];
   },
 ): void {
+  const highlighted = highlightedIds.has(ent.id);
   if (ent.kind === 'line') {
     const a = posMap.get(ent.startPointId);
     const b = posMap.get(ent.endPointId);
@@ -61,6 +65,7 @@ function appendEntityRenderable(
       endPx: toScreen(b),
       construction: ent.construction,
       dashed: isDragged,
+      highlighted,
     });
   } else if (ent.kind === 'circle') {
     const c = posMap.get(ent.centerPointId);
@@ -71,6 +76,7 @@ function appendEntityRenderable(
         radiusPx: (ent.diameterMm / 2) * pxPerMm,
         construction: ent.construction,
         fillClosed: closedCircleIds.has(ent.id),
+        highlighted,
       });
     }
   } else if (ent.kind === 'arc') {
@@ -88,6 +94,7 @@ function appendEntityRenderable(
           sweepDeg: geom.sweepDeg,
           ccw: geom.ccw,
           construction: ent.construction,
+          highlighted,
         });
       }
     }
@@ -100,6 +107,7 @@ export function buildAppliedGeometry(
   idleNode: IdleNodeSnapshot,
   camera: CameraState,
   viewport: ViewportRect,
+  highlightedIds: ReadonlySet<NodeId> = new Set(),
 ) {
   const toScreen = (pt: Vec2Mm): Point2D =>
     sketchToScreen(pt, camera, viewport, DEFAULT_BASE_PX_PER_MM);
@@ -134,6 +142,7 @@ export function buildAppliedGeometry(
       hovered: idleNode.hoveredPointId === ent.id,
       openEnd: isOpen,
       construction: ent.construction,
+      highlighted: highlightedIds.has(ent.id),
     });
     if (isOpen) {
       openEndBadges.push({ id: ent.id, posPx });
@@ -141,11 +150,20 @@ export function buildAppliedGeometry(
   }
 
   for (const ent of Object.values(sketch.entities)) {
-    appendEntityRenderable(ent, posMap, idleNode.dragState, closedCircleIds, pxPerMm, toScreen, {
-      appliedLines,
-      appliedCircles,
-      appliedArcs,
-    });
+    appendEntityRenderable(
+      ent,
+      posMap,
+      idleNode.dragState,
+      closedCircleIds,
+      highlightedIds,
+      pxPerMm,
+      toScreen,
+      {
+        appliedLines,
+        appliedCircles,
+        appliedArcs,
+      },
+    );
   }
 
   return { appliedLines, appliedCircles, appliedArcs, appliedPoints, openEndBadges };
@@ -189,48 +207,6 @@ function buildProfileAndPathTags(
   return tags;
 }
 
-function buildStaticDimensionOverlays(
-  sketch: SketchNode | null,
-  toScreen: (pt: Vec2Mm) => Point2D,
-): StaticDimensionOverlay[] {
-  if (!sketch) {
-    return [];
-  }
-  const result: StaticDimensionOverlay[] = [];
-  for (const dim of Object.values(sketch.dimensions)) {
-    const ent = dim.entityIds[0] ? sketch.entities[dim.entityIds[0]] : undefined;
-    let anchorMm: Vec2Mm = { x: 0, y: 0 };
-    if (ent?.kind === 'point') {
-      anchorMm = { x: ent.xMm, y: ent.yMm };
-    } else if (ent?.kind === 'line') {
-      const a = sketch.entities[ent.startPointId];
-      const b = sketch.entities[ent.endPointId];
-      if (a?.kind === 'point' && b?.kind === 'point') {
-        anchorMm = { x: (a.xMm + b.xMm) / 2, y: (a.yMm + b.yMm) / 2 };
-      }
-    } else if (ent?.kind === 'circle') {
-      const c = sketch.entities[ent.centerPointId];
-      if (c?.kind === 'point') {
-        anchorMm = { x: c.xMm, y: c.yMm - ent.diameterMm / 2 - 5 };
-      }
-    } else if (ent?.kind === 'arc') {
-      const m = sketch.entities[ent.midPointId];
-      if (m?.kind === 'point') {
-        anchorMm = { x: m.xMm, y: m.yMm + 4 };
-      }
-    }
-    const prefix = dim.kind === 'diameter' ? 'Ø ' : dim.kind === 'radius' ? 'R ' : '';
-    result.push({
-      id: dim.id,
-      text: `${prefix}${formatNumericValue(dim.value)}`,
-      posPx: toScreen(anchorMm),
-      locked: dim.locked,
-      reference: dim.reference,
-    });
-  }
-  return result;
-}
-
 function resolveDimParamKey(
   toolId: string | null,
   label: string,
@@ -256,6 +232,9 @@ function resolveDimParamKey(
 }
 
 function getLiveFieldOffsetPx(toolId: string | null, label: string): Point2D {
+  if (toolId === DIMENSION_TOOL_ID) {
+    return { x: 0, y: 0 };
+  }
   if (toolId === 'sketch.node') {
     return label === 'X' ? { x: 0, y: 24 } : { x: -46, y: 0 };
   }
@@ -284,7 +263,8 @@ function buildLiveFields(
   const dims = toolSnapshot.preview?.dimensions ?? [];
   const liveFields: LiveCanvasFieldOverlay[] = [];
   dims.forEach((dim, index) => {
-    const paramKey = resolveDimParamKey(toolSnapshot.activeToolId, dim.label, index, dims.length);
+    const paramKey =
+      dim.paramKey ?? resolveDimParamKey(toolSnapshot.activeToolId, dim.label, index, dims.length);
     if (!paramKey) {
       return;
     }
@@ -298,6 +278,7 @@ function buildLiveFields(
       unit: dim.unit,
       locked: dim.locked,
       posPx: { x: basePx.x + offset.x, y: basePx.y + offset.y },
+      style: dim.style ? mapPreviewStyleToUi(dim.style) : undefined,
     });
   });
 
@@ -348,7 +329,6 @@ export function buildOverlayItems(deps: {
 
   return {
     profileTags: buildProfileAndPathTags(deps.sketch, deps.analysis, toScreen),
-    staticDimensions: buildStaticDimensionOverlays(deps.sketch, toScreen),
     liveFields: buildLiveFields(deps.toolSnapshot, toScreen),
     selectedNodePosPx,
     snapBadge,

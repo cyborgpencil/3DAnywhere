@@ -92,6 +92,7 @@ export type AppActionId =
   | 'tool.arc'
   | 'tool.node'
   | 'tool.dimension'
+  | 'tool.constrain'
   | 'tool.extrude'
   | 'command.search'
   | 'project.export'

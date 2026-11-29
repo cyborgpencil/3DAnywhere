@@ -1,6 +1,6 @@
 import type { Command } from '../commands/types';
 import type { IdGenerator, NodeId } from '../document/ids';
-import type { ProjectDocument, Vec2Mm } from '../document/types';
+import type { ProjectDocument, SketchDimensionKind, SketchNode, Vec2Mm } from '../document/types';
 import type { SessionUndoHandler } from '../store/sessionUndo';
 import type { UnitSettings } from '../units/units';
 import type { Point2D, ToolEvent } from './events';
@@ -67,12 +67,27 @@ export type PreviewArc = {
   readonly dashed?: boolean | undefined;
 };
 
+export type PreviewDimensionStyle =
+  'live' | 'locked' | 'unlocked' | 'reference' | 'editing' | 'conflict';
+
 export type PreviewDimension = {
   readonly label: string;
   readonly value: string;
   readonly unit: string;
   readonly locked: boolean;
   readonly positionMm: Vec2Mm;
+  readonly style?: PreviewDimensionStyle | undefined;
+  readonly dimKind?: SketchDimensionKind | undefined;
+  readonly anchorStartMm?: Vec2Mm | undefined;
+  readonly anchorEndMm?: Vec2Mm | undefined;
+  readonly paramKey?: string | undefined;
+};
+
+export type PreviewOverConstraint = {
+  readonly message: string;
+  readonly conflictDimensionId: NodeId | null;
+  readonly conflictValueText: string | null;
+  readonly swapButtonLabel: string | null;
 };
 
 export type PreviewGeometry = {
@@ -83,6 +98,8 @@ export type PreviewGeometry = {
   readonly dimensions?: readonly PreviewDimension[] | undefined;
   readonly snap?: SnapResult | undefined;
   readonly closedPolygonMm?: readonly Vec2Mm[] | undefined;
+  readonly highlightedEntityIds?: readonly NodeId[] | undefined;
+  readonly overConstraint?: PreviewOverConstraint | undefined;
   readonly label?: string | undefined;
 };
 
@@ -104,6 +121,8 @@ export type SnapResult = {
   readonly targetId?: NodeId | undefined;
   readonly label?: string | undefined;
   readonly closesLoop?: boolean | undefined;
+  readonly alignmentAxis?: 'horizontal' | 'vertical' | undefined;
+  readonly alignmentFromRef?: boolean | undefined;
 };
 
 export type SnapExtraPoint = {
@@ -127,8 +146,19 @@ export type PickResult = {
   readonly entityId: NodeId | null;
 };
 
+export type ToolSolvePreviewResult = {
+  readonly status: 'solved' | 'under-constrained' | 'over-constrained' | 'failed';
+  readonly ok: boolean;
+  readonly dof: number;
+  readonly positions: Readonly<Record<NodeId, Vec2Mm>>;
+  readonly circleDiameters?: Readonly<Record<NodeId, number>> | undefined;
+  readonly conflictingIds: readonly NodeId[];
+  readonly redundantIds: readonly NodeId[];
+};
+
 export type ToolSolverFacade = {
   readonly solveSketch: (sketchId: NodeId) => { readonly dof: number; readonly valid: boolean };
+  readonly solveInput?: ((sketch: SketchNode) => ToolSolvePreviewResult) | undefined;
 };
 
 export type ToolLeaveState = 'ok' | 'needs-apply-or-discard';

@@ -6,6 +6,11 @@ import {
   type GridLineDescriptor,
   type ViewportRect,
 } from './canvasGeometry';
+import {
+  DimensionArrowDefs,
+  DimensionLeaderGroup,
+  type RenderDimensionLeader,
+} from './DimensionLeaders';
 import './canvas.css';
 
 export type RenderPoint = {
@@ -15,6 +20,7 @@ export type RenderPoint = {
   readonly hovered?: boolean | undefined;
   readonly openEnd?: boolean | undefined;
   readonly construction?: boolean | undefined;
+  readonly highlighted?: boolean | undefined;
 };
 
 export type RenderLine = {
@@ -24,6 +30,7 @@ export type RenderLine = {
   readonly construction?: boolean | undefined;
   readonly dashed?: boolean | undefined;
   readonly preview?: boolean | undefined;
+  readonly highlighted?: boolean | undefined;
 };
 
 export type RenderCircle = {
@@ -34,6 +41,7 @@ export type RenderCircle = {
   readonly dashed?: boolean | undefined;
   readonly preview?: boolean | undefined;
   readonly fillClosed?: boolean | undefined;
+  readonly highlighted?: boolean | undefined;
 };
 
 export type RenderArc = {
@@ -46,6 +54,7 @@ export type RenderArc = {
   readonly construction?: boolean | undefined;
   readonly dashed?: boolean | undefined;
   readonly preview?: boolean | undefined;
+  readonly highlighted?: boolean | undefined;
 };
 
 export type SketchSceneData = {
@@ -62,9 +71,63 @@ export type SketchSceneData = {
   readonly previewCircles: readonly RenderCircle[];
   readonly previewArcs: readonly RenderArc[];
   readonly previewPoints: readonly RenderPoint[];
+  readonly dimensionLeaders?: readonly RenderDimensionLeader[] | undefined;
   readonly snap: { readonly posPx: Point2D; readonly result: SnapResult } | null;
   readonly loupeTargetPx: Point2D | null;
 };
+
+function renderAppliedCirclesAndArcs(scene: SketchSceneData): ReactElement {
+  return (
+    <>
+      {scene.appliedCircles.map((circle) => (
+        <g key={circle.id}>
+          {circle.highlighted ? (
+            <circle
+              cx={circle.centerPx.x}
+              cy={circle.centerPx.y}
+              r={circle.radiusPx}
+              fill="none"
+              stroke="#1fd1c1"
+              strokeWidth={6}
+              strokeOpacity={0.35}
+            />
+          ) : null}
+          <circle
+            cx={circle.centerPx.x}
+            cy={circle.centerPx.y}
+            r={circle.radiusPx}
+            fill={circle.fillClosed ? '#1fd1c1' : 'none'}
+            fillOpacity={circle.fillClosed ? 0.16 : 0}
+            stroke={circle.highlighted ? '#1fd1c1' : circle.construction ? '#8d939b' : '#dde5ec'}
+            strokeWidth={circle.highlighted ? 2.8 : circle.construction ? 1.6 : 2.4}
+            strokeDasharray={circle.construction ? '6 5' : undefined}
+          />
+        </g>
+      ))}
+
+      {scene.appliedArcs.map((arc) => (
+        <g key={arc.id}>
+          {arc.highlighted ? (
+            <path
+              d={buildArcSvgPath(arc.startPx, arc.endPx, arc.radiusPx, arc.sweepDeg, arc.ccw)}
+              fill="none"
+              stroke="#1fd1c1"
+              strokeWidth={7}
+              strokeOpacity={0.35}
+            />
+          ) : null}
+          <path
+            d={buildArcSvgPath(arc.startPx, arc.endPx, arc.radiusPx, arc.sweepDeg, arc.ccw)}
+            fill="none"
+            stroke={arc.highlighted ? '#1fd1c1' : arc.construction ? '#8d939b' : '#dde5ec'}
+            strokeWidth={arc.highlighted ? 2.8 : arc.construction ? 1.6 : 2.4}
+            strokeDasharray={arc.construction ? '6 5' : undefined}
+          />
+        </g>
+      ))}
+    </>
+  );
+}
 
 function renderPointsAndLines(scene: SketchSceneData): ReactElement {
   return (
@@ -89,42 +152,31 @@ function renderPointsAndLines(scene: SketchSceneData): ReactElement {
       ) : null}
 
       {scene.appliedLines.map((line) => (
-        <line
-          key={line.id}
-          x1={line.startPx.x}
-          y1={line.startPx.y}
-          x2={line.endPx.x}
-          y2={line.endPx.y}
-          stroke={line.construction ? '#8d939b' : '#dde5ec'}
-          strokeWidth={line.construction ? 1.6 : 2.4}
-          strokeDasharray={line.construction || line.dashed ? '6 5' : undefined}
-        />
+        <g key={line.id}>
+          {line.highlighted ? (
+            <line
+              x1={line.startPx.x}
+              y1={line.startPx.y}
+              x2={line.endPx.x}
+              y2={line.endPx.y}
+              stroke="#1fd1c1"
+              strokeWidth={7}
+              strokeOpacity={0.35}
+            />
+          ) : null}
+          <line
+            x1={line.startPx.x}
+            y1={line.startPx.y}
+            x2={line.endPx.x}
+            y2={line.endPx.y}
+            stroke={line.highlighted ? '#1fd1c1' : line.construction ? '#8d939b' : '#dde5ec'}
+            strokeWidth={line.highlighted ? 2.8 : line.construction ? 1.6 : 2.4}
+            strokeDasharray={line.construction || line.dashed ? '6 5' : undefined}
+          />
+        </g>
       ))}
 
-      {scene.appliedCircles.map((circle) => (
-        <circle
-          key={circle.id}
-          cx={circle.centerPx.x}
-          cy={circle.centerPx.y}
-          r={circle.radiusPx}
-          fill={circle.fillClosed ? '#1fd1c1' : 'none'}
-          fillOpacity={circle.fillClosed ? 0.16 : 0}
-          stroke={circle.construction ? '#8d939b' : '#dde5ec'}
-          strokeWidth={circle.construction ? 1.6 : 2.4}
-          strokeDasharray={circle.construction ? '6 5' : undefined}
-        />
-      ))}
-
-      {scene.appliedArcs.map((arc) => (
-        <path
-          key={arc.id}
-          d={buildArcSvgPath(arc.startPx, arc.endPx, arc.radiusPx, arc.sweepDeg, arc.ccw)}
-          fill="none"
-          stroke={arc.construction ? '#8d939b' : '#dde5ec'}
-          strokeWidth={arc.construction ? 1.6 : 2.4}
-          strokeDasharray={arc.construction ? '6 5' : undefined}
-        />
-      ))}
+      {renderAppliedCirclesAndArcs(scene)}
     </>
   );
 }
@@ -188,15 +240,15 @@ function renderNodesAndSnap(scene: SketchSceneData): ReactElement {
               strokeDasharray="4 3"
             />
           ) : null}
-          {pt.selected || pt.hovered ? (
+          {pt.selected || pt.hovered || pt.highlighted ? (
             <circle
               cx={pt.posPx.x}
               cy={pt.posPx.y}
               r={17}
               fill="#1fd1c1"
-              fillOpacity={pt.selected ? 0.22 : 0.12}
+              fillOpacity={pt.selected || pt.highlighted ? 0.22 : 0.12}
               stroke="#1fd1c1"
-              strokeWidth={pt.selected ? 2.4 : 1.4}
+              strokeWidth={pt.selected || pt.highlighted ? 2.4 : 1.4}
             />
           ) : null}
           <circle cx={pt.posPx.x} cy={pt.posPx.y} r={9} fill="#1fd1c1" fillOpacity={0.18} />
@@ -323,6 +375,7 @@ export function SketchCanvas({ scene }: { readonly scene: SketchSceneData }): Re
       data-testid="sketch-svg"
     >
       <defs>
+        <DimensionArrowDefs />
         <radialGradient id="grid-grad" cx="50%" cy="50%" r="60%">
           <stop offset="0%" stopColor="#ffffff" />
           <stop offset="75%" stopColor="#ffffff" stopOpacity={0.7} />
@@ -340,6 +393,9 @@ export function SketchCanvas({ scene }: { readonly scene: SketchSceneData }): Re
 
       {renderGridAndAxes(scene)}
       {renderPointsAndLines(scene)}
+      {scene.dimensionLeaders && scene.dimensionLeaders.length > 0 ? (
+        <DimensionLeaderGroup leaders={scene.dimensionLeaders} />
+      ) : null}
       {renderPreviewAndNodes(scene)}
 
       {loupeCenter && scene.loupeTargetPx ? (

@@ -7,7 +7,10 @@ export type TopRailProps = {
   readonly activeToolLabel: string | null;
   readonly viewLabel: string;
   readonly modeOpen: boolean;
+  readonly constraintIconsVisible: boolean;
+  readonly constraintIconsForcedOn?: boolean | undefined;
   readonly inputStatusLabel: string;
+  readonly onToggleConstraintIcons: () => void;
   readonly onToggleModeMenu: () => void;
   readonly onSelectModeSketch: () => void;
   readonly onStripTap?: (() => void) | undefined;
@@ -51,14 +54,52 @@ function ModeMenuDropdown({
   );
 }
 
+function ConstraintTogglePill({
+  visible,
+  forcedOn,
+  onToggle,
+}: {
+  readonly visible: boolean;
+  readonly forcedOn?: boolean | undefined;
+  readonly onToggle: () => void;
+}): ReactElement {
+  const title = forcedOn
+    ? 'Constraint icons (always shown while Constrain is active)'
+    : visible
+      ? 'Hide constraint icons'
+      : 'Show constraint icons';
+  return (
+    <button
+      type="button"
+      className={`top-pill top-pill--icon${visible ? ' top-pill--on' : ''}`}
+      aria-label="Toggle constraint icons"
+      aria-pressed={visible}
+      title={title}
+      onClick={onToggle}
+      data-testid="top-rail-constraints"
+    >
+      <UiIcon name="constraint" size={13} />
+    </button>
+  );
+}
+
 function TopRailRightControls({
   viewLabel,
   modeOpen,
+  constraintIconsVisible,
+  constraintIconsForcedOn,
   inputStatusLabel,
+  onToggleConstraintIcons,
   onToggleModeMenu,
 }: Pick<
   TopRailProps,
-  'viewLabel' | 'modeOpen' | 'inputStatusLabel' | 'onToggleModeMenu'
+  | 'viewLabel'
+  | 'modeOpen'
+  | 'constraintIconsVisible'
+  | 'constraintIconsForcedOn'
+  | 'inputStatusLabel'
+  | 'onToggleConstraintIcons'
+  | 'onToggleModeMenu'
 >): ReactElement {
   return (
     <div className="top-rail__right">
@@ -72,16 +113,11 @@ function TopRailRightControls({
       >
         <UiIcon name="layers" size={13} />
       </button>
-      <button
-        type="button"
-        className="top-pill top-pill--icon top-pill--on top-pill--inert"
-        aria-label="Constraint icons toggle (coming in Step 2)"
-        title="Constraint icons (Step 2)"
-        disabled
-        data-testid="top-rail-constraints"
-      >
-        <UiIcon name="constraint" size={13} />
-      </button>
+      <ConstraintTogglePill
+        visible={constraintIconsVisible}
+        forcedOn={constraintIconsForcedOn}
+        onToggle={onToggleConstraintIcons}
+      />
       <span className="top-pill" data-testid="view-status">
         <UiIcon name="eye" size={12} />
         <span>View: {viewLabel}</span>
@@ -124,7 +160,10 @@ export function TopRail({
   activeToolLabel,
   viewLabel,
   modeOpen,
+  constraintIconsVisible,
+  constraintIconsForcedOn,
   inputStatusLabel,
+  onToggleConstraintIcons,
   onToggleModeMenu,
   onSelectModeSketch,
   onStripTap,
@@ -156,7 +195,10 @@ export function TopRail({
         <TopRailRightControls
           viewLabel={viewLabel}
           modeOpen={modeOpen}
+          constraintIconsVisible={constraintIconsVisible}
+          constraintIconsForcedOn={constraintIconsForcedOn}
           inputStatusLabel={inputStatusLabel}
+          onToggleConstraintIcons={onToggleConstraintIcons}
           onToggleModeMenu={onToggleModeMenu}
         />
       </header>

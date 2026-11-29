@@ -15,6 +15,7 @@ import { formatDimValue } from '../shared/helpers';
 export type CircleSessionState = {
   readonly centerMm: Vec2Mm | null;
   readonly centerExistingPointId?: NodeId | undefined;
+  readonly centerSnap?: SnapResult | undefined;
   readonly rimMm: Vec2Mm | null;
   readonly typedDiameterMm: number | null;
 };

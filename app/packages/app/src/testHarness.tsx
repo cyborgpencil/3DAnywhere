@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore, type ReactElement } from 'react';
-import type { LeaveToolForce } from '@3da/core';
+import { setDisplayUnitCommand, type DisplayUnit, type LeaveToolForce } from '@3da/core';
 import type { SnapshotReason } from '@3da/io';
 import type { AppRuntime, ResetForTestOptions } from './runtime';
 
@@ -13,6 +13,7 @@ export type TestHarnessCommand =
   | { readonly type: 'cancelTool' }
   | { readonly type: 'undo' }
   | { readonly type: 'redo' }
+  | { readonly type: 'setDisplayUnit'; readonly unit: DisplayUnit; readonly precision?: number }
   | { readonly type: 'saveAcknowledged' }
   | { readonly type: 'flushSnapshot'; readonly reason?: SnapshotReason };
 
@@ -47,6 +48,9 @@ function executeCommand(
     case 'redo':
       runtime.toolManager.stepForward();
       break;
+    case 'setDisplayUnit':
+      runtime.store.dispatch(setDisplayUnitCommand(cmd.unit, cmd.precision));
+      break;
     case 'saveAcknowledged':
       void runtime.launch.saveBeforeReload().then(onStorageActionDone);
       break;
@@ -63,6 +67,7 @@ export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactEle
   const tool = useSyncExternalStore(runtime.toolManager.subscribe, runtime.toolManager.getSnapshot);
   const counts = useSyncExternalStore(runtime.subscribeCounts, runtime.getHarnessCounts);
   const launchState = useSyncExternalStore(runtime.launch.subscribe, runtime.launch.getSnapshot);
+  const solverState = useSyncExternalStore(runtime.subscribeSolverState, runtime.getSolverState);
   const [storageActionCount, setStorageActionCount] = useState(0);
 
   useEffect(() => {
@@ -90,7 +95,14 @@ export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactEle
     <div hidden>
       <pre data-testid="test-document-state">{JSON.stringify(doc)}</pre>
       <pre data-testid="test-harness-state">
-        {JSON.stringify({ camera, tool, counts, launch: launchSummary, storageActionCount })}
+        {JSON.stringify({
+          camera,
+          tool,
+          counts,
+          launch: launchSummary,
+          solver: solverState,
+          storageActionCount,
+        })}
       </pre>
     </div>
   );

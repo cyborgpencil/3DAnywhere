@@ -159,7 +159,9 @@ export type {
   PreviewArc,
   PreviewCircle,
   PreviewDimension,
+  PreviewDimensionStyle,
   PreviewGeometry,
+  PreviewOverConstraint,
   PreviewPoint,
   PreviewSegment,
   RailGroup,
@@ -171,6 +173,7 @@ export type {
   ToolContext,
   ToolLeaveState,
   ToolSession,
+  ToolSolvePreviewResult,
   ToolSolverFacade,
 } from './tools/types';
 

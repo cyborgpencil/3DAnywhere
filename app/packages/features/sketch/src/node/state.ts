@@ -7,6 +7,7 @@ export type NodeSessionState = {
   readonly lockedX: boolean;
   readonly lockedY: boolean;
   readonly nodeType: NodeTypeOption;
+  readonly snap?: SnapResult | undefined;
 };
 
 export function createInitialNodeState(): NodeSessionState {
@@ -18,7 +19,11 @@ export function createInitialNodeState(): NodeSessionState {
   };
 }
 
-export function applyNodePosition(state: NodeSessionState, posMm: Vec2Mm): NodeSessionState {
+export function applyNodePosition(
+  state: NodeSessionState,
+  posMm: Vec2Mm,
+  snap?: SnapResult,
+): NodeSessionState {
   const prev = state.pointMm;
   return {
     ...state,
@@ -26,6 +31,7 @@ export function applyNodePosition(state: NodeSessionState, posMm: Vec2Mm): NodeS
       x: state.lockedX && prev ? prev.x : posMm.x,
       y: state.lockedY && prev ? prev.y : posMm.y,
     },
+    snap: !state.lockedX && !state.lockedY ? snap : undefined,
   };
 }
 

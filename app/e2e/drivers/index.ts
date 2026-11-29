@@ -1,5 +1,5 @@
 import type { Page, TestInfo } from '@playwright/test';
-import type { CameraState, ProjectDocument, ToolLeaveState, Vec2Mm } from '@3da/core';
+import type { CameraState, DisplayUnit, ProjectDocument, ToolLeaveState, Vec2Mm } from '@3da/core';
 import type { LaunchStatus, SnapshotReason } from '@3da/io';
 import { createMouseDriver } from './mouse';
 import { createPenDriver } from './pen';
@@ -26,6 +26,13 @@ export type HarnessSnapshot = {
     readonly hasRecovery: boolean;
     readonly persisted: boolean | null;
   };
+  readonly solver?: {
+    readonly ready: boolean;
+    readonly status: 'idle' | 'solved' | 'under-constrained' | 'over-constrained' | 'failed';
+    readonly dof: number | null;
+    readonly conflictsCount: number;
+    readonly error: string | null;
+  };
   readonly storageActionCount: number;
 };
 
@@ -40,6 +47,8 @@ export type HarnessClient = {
   readonly cancelTool: () => Promise<void>;
   readonly undo: () => Promise<void>;
   readonly redo: () => Promise<void>;
+  readonly setDisplayUnit: (unit: DisplayUnit, precision?: number) => Promise<void>;
+  readonly waitForSolverReady: () => Promise<void>;
   readonly saveAcknowledged: () => Promise<void>;
   readonly flushSnapshot: (reason?: SnapshotReason) => Promise<void>;
   readonly readDocument: () => Promise<ProjectDocument>;
@@ -93,6 +102,22 @@ export function createHarnessClient(page: Page): HarnessClient {
     cancelTool: () => sendCommand({ type: 'cancelTool' }),
     undo: () => sendCommand({ type: 'undo' }),
     redo: () => sendCommand({ type: 'redo' }),
+    setDisplayUnit: (unit, precision) =>
+      sendCommand({
+        type: 'setDisplayUnit',
+        unit,
+        ...(precision !== undefined ? { precision } : {}),
+      }),
+    waitForSolverReady: async () => {
+      for (let attempt = 0; attempt < 200; attempt += 1) {
+        const snap = await readHarnessState();
+        if (snap.solver?.ready) {
+          return;
+        }
+        await page.waitForTimeout(25);
+      }
+      throw new Error('Timed out waiting for planegcs solver WASM to initialize');
+    },
     saveAcknowledged: () => sendStorageCommand({ type: 'saveAcknowledged' }),
     flushSnapshot: (reason) =>
       sendStorageCommand({ type: 'flushSnapshot', ...(reason ? { reason } : {}) }),

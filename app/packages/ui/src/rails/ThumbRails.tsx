@@ -158,13 +158,20 @@ function RightThumbRails({
     </button>
   );
 
+  const lowerBeforeSpline = lowerTools.filter(
+    (t) => t.id === 'sketch.node' || t.id === 'sketch.arc',
+  );
+  const lowerAfterSpline = lowerTools.filter(
+    (t) => t.id !== 'sketch.node' && t.id !== 'sketch.arc',
+  );
+
   return (
     <>
       <nav className="rail rail--right rail--upper" aria-label="Primary sketch tools">
         {upperTools.map(renderToolBtn)}
       </nav>
       <nav className="rail rail--right rail--lower" aria-label="Secondary sketch tools">
-        {lowerTools.map(renderToolBtn)}
+        {lowerBeforeSpline.map(renderToolBtn)}
         <button
           type="button"
           className="rb rb--inert"
@@ -175,26 +182,7 @@ function RightThumbRails({
           <UiIcon name="spline" size={22} />
           <span>Spline</span>
         </button>
-        <button
-          type="button"
-          className="rb rb--inert"
-          disabled
-          title="Dimension (Step 2)"
-          data-testid="rail-dimension"
-        >
-          <UiIcon name="dim" size={22} />
-          <span>Dimension</span>
-        </button>
-        <button
-          type="button"
-          className="rb rb--inert"
-          disabled
-          title="Constrain (Step 2)"
-          data-testid="rail-constrain"
-        >
-          <UiIcon name="constraint" size={22} />
-          <span>Constrain</span>
-        </button>
+        {lowerAfterSpline.map(renderToolBtn)}
         {hasClosedProfile ? (
           <>
             <div className="rail-sep" />

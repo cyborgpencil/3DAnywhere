@@ -1,11 +1,14 @@
 import type {
   CameraState,
+  NodeId,
   ParamFieldState,
   Point2D,
   PreviewGeometry,
   ProjectDocument,
+  SnapResult,
   Tool,
   ToolManagerSnapshot,
+  UnitSettings,
   Vec2Mm,
 } from '@3da/core';
 import type { RawPointerDevice } from '@3da/input';
@@ -30,7 +33,16 @@ import {
   type UiIconName,
   type ViewportRect,
 } from '@3da/ui';
+import { CONSTRAIN_TOOL_ID } from '../../features/3d-view/src/index';
 import type { IdleNodeSnapshot } from '../../features/close-gap/src/index';
+import { DIMENSION_TOOL_ID } from '../../features/dimensions/src/index';
+import {
+  buildConstraintIconOverlays,
+  buildDimensionLeadersAndLabels,
+  buildStep2ToolPanelOverrides,
+  convertParamValuesForDisplay,
+  type DimensionOverlayEditContext,
+} from './sketchDimOverlayBuilders';
 import {
   buildAppliedGeometry,
   buildOverlayItems,
@@ -44,6 +56,8 @@ const ICON_MAP: Readonly<Record<string, UiIconName>> = {
   node: 'node',
   point: 'node',
   arc: 'arc',
+  dim: 'dim',
+  constraint: 'constraint',
 };
 
 export function toUiIcon(icon: string): UiIconName {
@@ -76,6 +90,14 @@ export function isSessionReadyToApply(
       );
     case 'sketch.line':
       return (preview?.segments.length ?? 0) > 0;
+    case DIMENSION_TOOL_ID:
+      return paramValues.mode?.value !== undefined && paramValues.mode.value !== 'none';
+    case CONSTRAIN_TOOL_ID:
+      return (
+        typeof paramValues.constraintKind?.value === 'string' &&
+        paramValues.constraintKind.value.length > 0 &&
+        !preview?.overConstraint
+      );
     default:
       return false;
   }
@@ -112,6 +134,8 @@ export function buildContextualHint(
   activeToolId: string | null,
   analysis: SketchTopologyAnalysis | null,
   idleNode: IdleNodeSnapshot,
+  selectedConstraintId: NodeId | null = null,
+  editingDimId: NodeId | null = null,
 ): string {
   switch (activeToolId) {
     case 'sketch.node':
@@ -124,8 +148,18 @@ export function buildContextualHint(
       return 'Circle · place center, then drag rim or type diameter Ø';
     case 'sketch.arc':
       return 'Arc · 3-point · place start, end, then bend middle node';
+    case DIMENSION_TOOL_ID:
+      return 'Dimension · pick a line, circle, arc, or two items · drag or tap to place · ✓ Apply';
+    case CONSTRAIN_TOOL_ID:
+      return 'Constrain · pick geometry, choose a constraint type, then ✓ Apply';
     default:
       break;
+  }
+  if (editingDimId) {
+    return 'Edit dimension · type a locked value and ✓ Apply to update geometry';
+  }
+  if (selectedConstraintId) {
+    return 'Constraint selected · tap Delete or press Delete / Backspace to remove';
   }
   if (idleNode.dragState) {
     return idleNode.dragState.snap.closesLoop
@@ -159,6 +193,15 @@ export function buildToolSummary(
   if (tool.id === 'sketch.node') {
     return `Node · ${num('x')}, ${num('y')}`;
   }
+  if (tool.id === DIMENSION_TOOL_ID) {
+    const pick1 = typeof paramValues.pick1?.value === 'string' ? paramValues.pick1.value : '—';
+    return pick1 !== '—' ? `Dimension · ${pick1}` : 'Dimension';
+  }
+  if (tool.id === CONSTRAIN_TOOL_ID) {
+    const kind =
+      typeof paramValues.constraintKind?.value === 'string' ? paramValues.constraintKind.value : '';
+    return kind ? `Constrain · ${kind}` : 'Constrain';
+  }
   return tool.label;
 }
 
@@ -168,6 +211,12 @@ export function getToolPopupNote(toolId: string): string | undefined {
   }
   if (toolId === 'sketch.line') {
     return 'Line chains from the last node. Tapping the first node closes the loop; only ✓ Apply finishes.';
+  }
+  if (toolId === DIMENSION_TOOL_ID) {
+    return 'Typed sizes lock (orange). One tap on a lock toggles locked/unlocked. Dimension stays on after ✓.';
+  }
+  if (toolId === CONSTRAIN_TOOL_ID) {
+    return 'Types that do not fit your picks are greyed. Tap a constraint icon on the sketch to delete it.';
   }
   return undefined;
 }
@@ -246,6 +295,91 @@ function buildPreviewRenderables(
   };
 }
 
+function assembleViewportScene(deps: {
+  readonly viewport: ViewportRect;
+  readonly camera: CameraState;
+  readonly gridSizeMm: number;
+  readonly toScreen: (pt: Vec2Mm) => Point2D;
+  readonly closedPolygonsPx: readonly (readonly Point2D[])[];
+  readonly applied: ReturnType<typeof buildAppliedGeometry>;
+  readonly preview: ReturnType<typeof buildPreviewRenderables>;
+  readonly dimensionLeaders: ReturnType<typeof buildDimensionLeadersAndLabels>['leaders'];
+  readonly activeSnap: SnapResult | null;
+  readonly idleNode: IdleNodeSnapshot;
+  readonly lastInputDevice: RawPointerDevice;
+}): SketchSceneData {
+  return {
+    viewport: deps.viewport,
+    originPx: deps.toScreen({ x: 0, y: 0 }),
+    gridLines: computeGridLines(
+      deps.camera,
+      deps.viewport,
+      deps.gridSizeMm,
+      DEFAULT_BASE_PX_PER_MM,
+    ),
+    closedPolygonsPx: deps.closedPolygonsPx,
+    previewPolygonPx: deps.preview.previewPolygonPx,
+    appliedLines: deps.applied.appliedLines,
+    appliedCircles: deps.applied.appliedCircles,
+    appliedArcs: deps.applied.appliedArcs,
+    appliedPoints: deps.applied.appliedPoints,
+    previewLines: deps.preview.previewLines,
+    previewCircles: deps.preview.previewCircles,
+    previewArcs: deps.preview.previewArcs,
+    previewPoints: deps.preview.previewPoints,
+    dimensionLeaders: deps.dimensionLeaders,
+    snap:
+      deps.activeSnap && deps.activeSnap.kind !== 'none'
+        ? { posPx: deps.toScreen(deps.activeSnap.positionMm), result: deps.activeSnap }
+        : null,
+    loupeTargetPx:
+      deps.idleNode.dragState && deps.lastInputDevice === 'touch'
+        ? deps.toScreen(deps.idleNode.dragState.currentMm)
+        : null,
+  };
+}
+
+function buildViewportOverlaysAndLeaders(deps: {
+  readonly activeSketch: ReturnType<typeof getActiveSketchFromDoc>;
+  readonly analysis: SketchTopologyAnalysis | null;
+  readonly doc: ProjectDocument;
+  readonly camera: CameraState;
+  readonly viewport: ViewportRect;
+  readonly toolSnapshot: ToolManagerSnapshot;
+  readonly idleNode: IdleNodeSnapshot;
+  readonly activeSnap: SnapResult | null;
+  readonly constraintIconsVisible: boolean;
+  readonly selectedConstraintId: NodeId | null;
+  readonly editContext: DimensionOverlayEditContext;
+}) {
+  const overlays = buildOverlayItems({
+    sketch: deps.activeSketch,
+    analysis: deps.analysis,
+    toolSnapshot: deps.toolSnapshot,
+    idleNode: deps.idleNode,
+    activeSnap: deps.activeSnap,
+    camera: deps.camera,
+    viewport: deps.viewport,
+  });
+  const dimRender = buildDimensionLeadersAndLabels({
+    sketch: deps.activeSketch,
+    units: deps.doc.units,
+    toolSnapshot: deps.toolSnapshot,
+    editContext: deps.editContext,
+    camera: deps.camera,
+    viewport: deps.viewport,
+  });
+  const constraintIcons = buildConstraintIconOverlays({
+    sketch: deps.activeSketch,
+    visible: deps.constraintIconsVisible,
+    selectedConstraintId: deps.selectedConstraintId,
+    camera: deps.camera,
+    viewport: deps.viewport,
+    interactive: deps.toolSnapshot.activeToolId !== DIMENSION_TOOL_ID,
+  });
+  return { overlays, dimRender, constraintIcons };
+}
+
 export function buildSketchViewportModel(deps: {
   readonly doc: ProjectDocument;
   readonly camera: CameraState;
@@ -254,75 +388,79 @@ export function buildSketchViewportModel(deps: {
   readonly toolSnapshot: ToolManagerSnapshot;
   readonly idleNode: IdleNodeSnapshot;
   readonly lastInputDevice: RawPointerDevice;
+  readonly constraintIconsVisible: boolean;
+  readonly selectedConstraintId: NodeId | null;
+  readonly editContext: DimensionOverlayEditContext;
 }) {
-  const activeSketch = getActiveSketchFromDoc(deps.doc);
+  const { doc, camera, viewport, toolSnapshot, idleNode } = deps;
+  const activeSketch = getActiveSketchFromDoc(doc);
   const analysis = activeSketch ? detectSketchProfiles(activeSketch) : null;
   const toScreen = (pt: Vec2Mm): Point2D =>
-    sketchToScreen(pt, deps.camera, deps.viewport, DEFAULT_BASE_PX_PER_MM);
+    sketchToScreen(pt, camera, viewport, DEFAULT_BASE_PX_PER_MM);
   const closedPolygonsPx = (analysis?.profiles ?? [])
     .filter((p) => p.kind === 'polygon')
     .map((p) => p.polygonMm.map(toScreen));
+  const highlightedIds = new Set(toolSnapshot.preview?.highlightedEntityIds ?? []);
   const applied = buildAppliedGeometry(
     activeSketch,
     analysis,
-    deps.idleNode,
-    deps.camera,
-    deps.viewport,
+    idleNode,
+    camera,
+    viewport,
+    highlightedIds,
   );
-  const preview = buildPreviewRenderables(deps.toolSnapshot.preview, deps.camera, deps.viewport);
-  const activeSnap = deps.toolSnapshot.preview?.snap ?? deps.idleNode.dragState?.snap ?? null;
-  const overlays = buildOverlayItems({
-    sketch: activeSketch,
+  const preview = buildPreviewRenderables(toolSnapshot.preview, camera, viewport);
+  const activeSnap = toolSnapshot.preview?.snap ?? idleNode.dragState?.snap ?? null;
+  const { overlays, dimRender, constraintIcons } = buildViewportOverlaysAndLeaders({
+    activeSketch,
     analysis,
-    toolSnapshot: deps.toolSnapshot,
-    idleNode: deps.idleNode,
+    doc,
+    camera,
+    viewport,
+    toolSnapshot,
+    idleNode,
     activeSnap,
-    camera: deps.camera,
-    viewport: deps.viewport,
+    constraintIconsVisible: deps.constraintIconsVisible,
+    selectedConstraintId: deps.selectedConstraintId,
+    editContext: deps.editContext,
   });
-
-  const scene: SketchSceneData = {
-    viewport: deps.viewport,
-    originPx: toScreen({ x: 0, y: 0 }),
-    gridLines: computeGridLines(
-      deps.camera,
-      deps.viewport,
-      deps.gridSizeMm,
-      DEFAULT_BASE_PX_PER_MM,
-    ),
+  const scene = assembleViewportScene({
+    viewport,
+    camera,
+    gridSizeMm: deps.gridSizeMm,
+    toScreen,
     closedPolygonsPx,
-    previewPolygonPx: preview.previewPolygonPx,
-    appliedLines: applied.appliedLines,
-    appliedCircles: applied.appliedCircles,
-    appliedArcs: applied.appliedArcs,
-    appliedPoints: applied.appliedPoints,
-    previewLines: preview.previewLines,
-    previewCircles: preview.previewCircles,
-    previewArcs: preview.previewArcs,
-    previewPoints: preview.previewPoints,
-    snap:
-      activeSnap && activeSnap.kind !== 'none'
-        ? { posPx: toScreen(activeSnap.positionMm), result: activeSnap }
-        : null,
-    loupeTargetPx:
-      deps.idleNode.dragState && deps.lastInputDevice === 'touch'
-        ? toScreen(deps.idleNode.dragState.currentMm)
-        : null,
-  };
-
+    applied,
+    preview,
+    dimensionLeaders: dimRender.leaders,
+    activeSnap,
+    idleNode,
+    lastInputDevice: deps.lastInputDevice,
+  });
   return {
     sketchName: activeSketch?.name ?? 'Sketch 1',
     hasClosedProfile: (analysis?.profiles.length ?? 0) > 0,
     scene,
-    overlays: { ...overlays, openEndBadges: applied.openEndBadges },
-    hint: buildContextualHint(deps.toolSnapshot.activeToolId, analysis, deps.idleNode),
+    overlays: {
+      ...overlays,
+      staticDimensions: dimRender.staticDimensions,
+      constraintIcons,
+      openEndBadges: applied.openEndBadges,
+    },
+    hint: buildContextualHint(
+      toolSnapshot.activeToolId,
+      analysis,
+      idleNode,
+      deps.selectedConstraintId,
+      deps.editContext.editingDimId,
+    ),
   };
 }
 
 export function buildActiveToolPanelProps(deps: {
   readonly activeTool: Tool | null;
   readonly toolSnapshot: ToolManagerSnapshot;
-  readonly displayUnit: string;
+  readonly units: UnitSettings;
   readonly collapsed: boolean;
   readonly position: PopupPosition | null;
   readonly defaultPosition: PopupPosition;
@@ -332,23 +470,41 @@ export function buildActiveToolPanelProps(deps: {
   readonly onExpand: () => void;
   readonly onMove: (pos: PopupPosition) => void;
   readonly onOpenField: (key: string) => void;
+  readonly onSelectConstraintKind?: ((kind: string) => void) | undefined;
+  readonly onSwapOverConstraint?: ((conflictDimId: NodeId) => void) | undefined;
 }): ActiveToolPanelProps | null {
-  if (!deps.activeTool || deps.activeTool.rail.group === 'hidden') {
-    return null;
-  }
+  if (!deps.activeTool || deps.activeTool.rail.group === 'hidden') return null;
+  const overrides = buildStep2ToolPanelOverrides({
+    activeTool: deps.activeTool,
+    toolSnapshot: deps.toolSnapshot,
+    onSelectConstraintKind: deps.onSelectConstraintKind,
+    onSwapOverConstraint: deps.onSwapOverConstraint,
+  });
+  const effectiveParams = overrides.params ?? deps.activeTool.params;
+  const displayValues = convertParamValuesForDisplay(
+    effectiveParams,
+    deps.toolSnapshot.paramValues,
+    deps.units,
+  );
   return {
-    title: deps.activeTool.label === 'Rect' ? 'Rectangle' : deps.activeTool.label,
+    title:
+      overrides.title ?? (deps.activeTool.label === 'Rect' ? 'Rectangle' : deps.activeTool.label),
     icon: toUiIcon(deps.activeTool.rail.icon),
-    summary: buildToolSummary(deps.activeTool, deps.toolSnapshot.paramValues),
-    params: deps.activeTool.params,
-    paramValues: deps.toolSnapshot.paramValues,
+    summary: buildToolSummary(deps.activeTool, displayValues),
+    params: effectiveParams,
+    paramValues: displayValues,
     readyToApply: isSessionReadyToApply(
       deps.activeTool.id,
       deps.toolSnapshot.paramValues,
       deps.toolSnapshot.preview,
     ),
     collapsed: deps.collapsed,
-    displayUnit: deps.displayUnit,
+    displayUnit: deps.units.displayUnit,
+    displayPrecision: deps.units.precision,
+    picks: overrides.picks,
+    constrainGrid: overrides.constrainGrid,
+    overConstraint: overrides.overConstraint,
+    readOnlyFieldKeys: overrides.readOnlyFieldKeys,
     note: getToolPopupNote(deps.activeTool.id),
     position: deps.position,
     defaultPosition: deps.defaultPosition,

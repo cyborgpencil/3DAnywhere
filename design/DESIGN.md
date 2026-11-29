@@ -5,23 +5,26 @@ Last updated: 2026-11-28
 This file holds design and UX/UI only: screen, layout, look, tools, interactions, snapping, dimensions, frame conventions, planned Phase 1 screens (projects, timeline, selection, errors, settings, shortcuts), desktop conversion (§4) and open design questions. Project info, status, folders and working rules are in `..\AGENTS.md`. Code, storage and format plans are in `..\ARCHITECTURE.md`.
 
 ## 1. What is designed
+
 - **In:** Sketch mode on a plane. Add nodes, lines, rectangles, circles and arcs, type exact sizes, add dimensions and constraints, and finish with a sketch that has closed profiles, ready for Extrude.
 - **Also drawn:** the 3D view around the open sketch, the top-rail mode menu, the Outliner, the Constrain tool and new sketch planes (§8, frames in `3d-view\mockups\`).
 - **Next step, not designed yet:** Extrude, offered on the rail inside Sketch mode.
-- **Planned for Phase 1, written in §§10–14, no frames yet:** project files and launch, the full timeline, Model selection, errors and diagnostics, system back, settings, shortcuts, command search and S Pen behavior. Each needs a design folder and frames before any code (see `..\AGENTS.md`). Folder names *guessed:* `project-files`, `timeline`, `selection`, `errors`.
+- **Planned for Phase 1, written in §§10–14, no frames yet:** project files and launch, the full timeline, Model selection, errors and diagnostics, system back, settings, shortcuts, command search and S Pen behavior. Each needs a design folder and frames before any code (see `..\AGENTS.md`). Folder names _guessed:_ `project-files`, `timeline`, `selection`, `errors`.
 - **Desktop:** one app for mobile and desktop that adapts by screen size. Inner-screen navigation and tools convert automatically to desktop equivalents (2026-11-28). The conversion rules are in §4. One desktop frame so far: `design\desktop\mockups\desk-01-sketch-main.png` (the main sketch view with the tool bar, at 2560 × 1600).
 - **Out:** everything else, including the cover screen, other devices, cloud accounts and sync.
 
 ## 2. Target screen: the inner screen
+
 - **The inner screen:** unfolded and **held upright like a book**. Unfolded phone: 143.2 mm wide × 158.4 mm tall.
 - **Native:** **2256 px wide × 2504 px tall** (the 2504 px long side runs top to bottom), 8.0", QXGA+. Source: [Samsung Korea specs](https://www.samsung.com/sec/smartphones/galaxy-z-fold8-ultra/specs/) and [Samsung US foldables guide](https://www.samsung.com/us/explore/mobile/buying-guide/introducing-the-latest-foldable-smartphones/).
 - **Layout size:** 752 × 835 dp, at 3x density (835 dp × 3 = 2505, trimmed to 2504).
 - **Fold:** vertical, top to bottom down the middle at **x = 376 dp** (1128 px). Keep key controls and popups off the crease; canvas geometry may cross it.
 - **Reach:** the slim **top rail** across the top is **tappable as a whole** (2026-11-27); it holds the breadcrumb, mode, view status, hint and input chips. Frequent controls go in the side rails, under the thumbs.
-- Mockups show the app full screen, with no system bars *(guess: immersive mode while drawing)*.
+- Mockups show the app full screen, with no system bars _(guess: immersive mode while drawing)_.
 - **Desktop** is the same app, adapting by screen size (2026-11-28). The first desktop target is **2560 × 1600** at **100% scaling**, so the CSS viewport is **2560 × 1600** (2026-11-28). Conversion rules are in §4.
 
 ## 3. Look
+
 - **Graphite, dark theme.** Mostly graphite panels and canvas.
 - **Turquoise = major accent:** the active tool, primary buttons, nodes, selection, the Apply highlight ring, the sketch preview and Extrude.
 - **Orange = minor accent:** secondary highlights, dimension values and labels, locked-size badges, warnings.
@@ -31,11 +34,12 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 ## 4. Layout
 
 ### M1 Thumb Rails (inner screen)
+
 - **The inner-screen layout is approved** (2026-11-27): the rail groups, the popup and number pad spots, hint wrapping and the arc's spot on the canvas, all as below.
 - **Top rail (tappable):** breadcrumb `bracket.3da › Sketch 1 › Line`, the Outliner button, the **constraint-icons toggle**, the view status, the **mode** (e.g. `SKETCH ▾`, opens the mode menu) and the input chips. The hint shows just under it. See §8 View cube and top rail.
 - **The rails sit on the left and right edges, in thumb reach, below the top rail** (upper group from y 262 dp, lower group from y 428 dp):
   - **Left upper:** Construct (2026-11-28, owner approved the defaults). There is no Sketch · Model · Construct mode group; the top-rail mode menu switches modes. In step 1 Construct is an inert placeholder button.
-  - **Left lower:** Finish sketch (while a sketch is open) · **Snap** · Undo · Redo · More *(More is also the planned home for project-file commands and Settings; §10 and §14)*
+  - **Left lower:** Finish sketch (while a sketch is open) · **Snap** · Undo · Redo · More _(More is also the planned home for project-file commands and Settings; §10 and §14)_
   - **Right upper:** Line · Rect · Circle
   - **Right lower:** Node · Arc · Spline · Dimension · Constrain, plus **Extrude** (large, turquoise) when a closed profile exists
 - **Tool popup and Snap menu:** float at the lower left (x 84–296 dp, from y 410 dp), beside the left rail and left of the crease.
@@ -44,33 +48,35 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **Canvas:** the camera faces the sketch plane while drawing. A 5 mm grid, with red and green axes at the origin.
 
 ### Desktop conversion (same app, different placement)
+
 - **Step 1 uses the inner-screen thumb-rails layout on every screen size**, with the mouse fully working (2026-11-28). The desktop conversion below is deferred to a later desktop step, and its open questions stay in §15.
 - **One app** for the inner screen and the desktop, adapting by screen size (2026-11-28). Every tool and command stays the same; only placement and input change. Inner-screen navigation and tools convert automatically to the desktop equivalents below.
 - **Desktop target:** **2560 × 1600** at **100% scaling**, so the CSS viewport is **2560 × 1600** (2026-11-28).
-- **Breakpoint** *(guess)*: the desktop layout is used when the CSS viewport is **1200 px wide or more**. Narrower than that, the inner-screen thumb-rails layout is used (the inner screen is 752 CSS px wide). Resizing a window across the breakpoint switches the layout immediately; the document and the active tool stay the same. Open question in §15.
-- **Top rail:** the same controls (breadcrumb, Outliner, constraint-icons toggle, view status, mode menu). On the desktop there is more width, so the breadcrumb can stay visible. Clicks target the individual control (the phone's "whole strip is tappable" rule is not needed). *Guess:* command search also sits in the top rail on the desktop (and still opens from `/` or Ctrl+K, and from More). Open question in §15.
-- **Thumb rails → tool bar** *(guess)*: the left and right rails become a **horizontal tool bar** directly under the top rail, with the same groups and the same tools, now with labels and shortcut badges:
+- **Breakpoint** _(guess)_: the desktop layout is used when the CSS viewport is **1200 px wide or more**. Narrower than that, the inner-screen thumb-rails layout is used (the inner screen is 752 CSS px wide). Resizing a window across the breakpoint switches the layout immediately; the document and the active tool stay the same. Open question in §15.
+- **Top rail:** the same controls (breadcrumb, Outliner, constraint-icons toggle, view status, mode menu). On the desktop there is more width, so the breadcrumb can stay visible. Clicks target the individual control (the phone's "whole strip is tappable" rule is not needed). _Guess:_ command search also sits in the top rail on the desktop (and still opens from `/` or Ctrl+K, and from More). Open question in §15.
+- **Thumb rails → tool bar** _(guess)_: the left and right rails become a **horizontal tool bar** directly under the top rail, with the same groups and the same tools, now with labels and shortcut badges:
   - Draw: Line, Rect, Circle, Node, Arc, Spline, Dimension, Constrain
   - Construct
   - Finish sketch, Snap, Undo, Redo, More
   - **Extrude** (large, turquoise) when a closed profile exists
-  Open question in §15.
-- **Tool popups and the Snap menu** *(guess)*: dock as a **side panel on the right** of the canvas (about 280–320 CSS px). The contents, order and rules stay the same (✓ Apply / ✗ Cancel at the top, then size, location, options; only ✓ Apply finishes the action; a click on empty space shrinks the panel to a pill). The panel can still be dragged, collapsed, undocked or re-docked. Open question in §15.
-- **Number pad:** the app's number pad is a phone control. On the desktop, canvas and panel fields are typed with the **hardware keyboard** *(guess)*. Open question in §15.
-- **View cube:** the same cube and the same button cluster (↺ / ↻, Home, Fit all, Zoom + / −, Pan, Persp / Ortho, Look at). *Guess of place:* **top-right of the canvas**, just below the tool bar, out of the way of the drawing. The cube still snaps to a view on a click and orbits when dragged. Open question in §15. (Whether the button rows fold away is already a question in §15.)
-- **Outliner and other dockable panels** *(guess)*: on the desktop they dock to the **left** of the canvas (the Outliner already docks to the left half on the inner screen) and can still be undocked and moved. Open question in §15.
+    Open question in §15.
+- **Tool popups and the Snap menu** _(guess)_: dock as a **side panel on the right** of the canvas (about 280–320 CSS px). The contents, order and rules stay the same (✓ Apply / ✗ Cancel at the top, then size, location, options; only ✓ Apply finishes the action; a click on empty space shrinks the panel to a pill). The panel can still be dragged, collapsed, undocked or re-docked. Open question in §15.
+- **Number pad:** the app's number pad is a phone control. On the desktop, canvas and panel fields are typed with the **hardware keyboard** _(guess)_. Open question in §15.
+- **View cube:** the same cube and the same button cluster (↺ / ↻, Home, Fit all, Zoom + / −, Pan, Persp / Ortho, Look at). _Guess of place:_ **top-right of the canvas**, just below the tool bar, out of the way of the drawing. The cube still snaps to a view on a click and orbits when dragged. Open question in §15. (Whether the button rows fold away is already a question in §15.)
+- **Outliner and other dockable panels** _(guess)_: on the desktop they dock to the **left** of the canvas (the Outliner already docks to the left half on the inner screen) and can still be undocked and moved. Open question in §15.
 - **Touch and pen → mouse, wheel and keys:**
   - With a tool on, **left-click and drag** (or click to place) does what a finger or the S Pen does when drawing.
   - With no tool on, **left-click a node to select it, then drag it**; left-click on empty space does not orbit.
   - **Middle-drag orbits, the wheel zooms, Shift+middle-drag pans** (already decided, §14).
-  - **Esc** is the desktop equivalent of the Android back gesture. *Guess of the order:* (1) close an open popup, menu or panel; (2) if a tool is active, leave it (with Apply / Discard when there is unapplied work); (3) Esc does **not** quit the app. Closing the tab or window still asks if there is unsaved work. Open question in §15.
-  - **Hover previews** (snap and highlight) work with the **mouse** the way they work with S Pen hover *(guess)*. Open question in §15.
-  - **No loupe** when dragging a node on the desktop *(guess)*; snap badges and guides are enough. Open question in §15.
+  - **Esc** is the desktop equivalent of the Android back gesture. _Guess of the order:_ (1) close an open popup, menu or panel; (2) if a tool is active, leave it (with Apply / Discard when there is unapplied work); (3) Esc does **not** quit the app. Closing the tab or window still asks if there is unsaved work. Open question in §15.
+  - **Hover previews** (snap and highlight) work with the **mouse** the way they work with S Pen hover _(guess)_. Open question in §15.
+  - **No loupe** when dragging a node on the desktop _(guess)_; snap badges and guides are enough. Open question in §15.
   - Shortcuts follow the starter map in §14 (L, R, C, A, N, D, E, Ctrl+Z, Ctrl+Y, and so on). There are no two-finger or three-finger tap gestures for now (2026-11-28); undo and redo on the desktop use the tool bar buttons or the keyboard.
-- **Input reminder** *(guess)*: the top-rail chips on the desktop show the mouse shortcuts (MMB orbit, wheel zoom, Shift+MMB pan) instead of the finger and S Pen chips. Open question in §15.
+- **Input reminder** _(guess)_: the top-rail chips on the desktop show the mouse shortcuts (MMB orbit, wheel zoom, Shift+MMB pan) instead of the finger and S Pen chips. Open question in §15.
 - **One desktop frame so far:** `design\desktop\mockups\desk-01-sketch-main.png` — the main sketch view with the tool bar, at 2560 × 1600. More desktop frames can follow later.
 
 ## 5. Rules for every sketch tool
+
 - **Nodes: one style everywhere.** Standalone nodes, line and shape end nodes, corners and the arc's middle node all look the same: a turquoise dot with a soft halo. Labels such as "Start node" are turquoise pills.
 - **Placing a node:** tap, or drag and release.
 - **One finger draws when a tool is active.** With no tool on (2026-11-27): **tap a node to select it, then drag it**; one finger on empty space or on an unselected node orbits. The S Pen draws; **hover previews** (snap and highlight under the pen) and **palm rejection** are on (2026-11-28). There is **no side-button action** and pressure is ignored (2026-11-28). Two fingers pan and zoom. A keyboard or mouse plugged into the phone also works (shortcuts and command search: §14).
@@ -92,23 +98,25 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **Extrude in Sketch mode** finishes the sketch for you, with no separate Finish Sketch step. It is next-step only.
 
 ## 6. Snapping (rule)
+
 - **On by default**, shown in green while you draw.
 - **Snap** button on the left rail (lower group) opens the **Snap menu** in the lower-left panel area, left of the crease.
 - The menu has a **master On/Off switch** and a **checklist of snap types**, each toggled on its own:
-  | Snap type | Default |
-  |---|---|
-  | Grid (size field, **5 mm**) | on |
-  | Node / Endpoint | on |
-  | Midpoint | on |
-  | Center | on |
-  | Intersection | on |
-  | On curve (nearest) | off |
-  | Perpendicular | off |
-  | Tangent | off |
-  | Horizontal / Vertical alignment | off |
+  | Snap type                       | Default |
+  | ------------------------------- | ------- |
+  | Grid (size field, **5 mm**)     | on      |
+  | Node / Endpoint                 | on      |
+  | Midpoint                        | on      |
+  | Center                          | on      |
+  | Intersection                    | on      |
+  | On curve (nearest)              | off     |
+  | Perpendicular                   | off     |
+  | Tangent                         | off     |
+  | Horizontal / Vertical alignment | off     |
 - **A green dot on the Snap button means snapping is on.** While dragging, the target gets a green ring and a badge such as "Snap · grid 5 mm" or "Snap · first node".
 
 ## 7. Dimensions (rule)
+
 - **Types:** line segment length · rectangle width and height · circle **diameter** (diameter only) · arc **radius + sweep angle** · **node-to-node** and **node-to-line** distance (measured square to the line).
 - **Auto-locked:** any size typed while drawing becomes a **locked (driving) dimension** on Apply. Sizes that were only snapped or dragged get no dimension until you add one. This includes:
   - **Node X/Y:** a node's typed X and Y lock as dimensions from the origin.
@@ -126,18 +134,19 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
   - A secondary orange button, **Use this one · unlock <old value>**, makes the new dimension drive and unlocks the old one.
   - **✗ Cancel** drops it.
   - The sketch never stays over-constrained.
-- **Defaults:** **mm**, precision **0.01**. **Inches are a display setting** (2026-11-28). Values are typed and shown in the current display unit; storage is always millimetres. Angles stay in degrees *(guess)*. In inches, default precision is **0.001 in** *(guess)*.
+- **Defaults:** **mm**, precision **0.01**. **Inches are a display setting** (2026-11-28). Values are typed and shown in the current display unit; storage is always millimetres. Angles stay in degrees _(guess)_. In inches, default precision is **0.001 in** _(guess)_.
 - **Edit later:** tap any dimension value; the popup opens on its number field with the app number pad. Typing a locked size moves the geometry.
 
 ## 8. Tools
-| Tool | Popup: size | Popup: location | Options (default first) |
-|---|---|---|---|
-| **Node** | none | X, Y | Type: Sketch node / Construction |
-| **Line** | Length, Angle (current segment) | Start X, Start Y | Type: **Sketch line** / Construction (kept) |
-| **Rectangle** | Width, Height | Start X, Start Y | Type: **2-point corner** / Center |
-| **Circle** | Diameter | Center X, Center Y | Type: **Center + diameter** / 2-point / 3-point |
-| **Arc** | Radius, Sweep | Start X, Start Y | Type: **3-point** / Center / Tangent |
-| **Dimension** | Value, Precision | Pick 1, Pick 2 | Type: **Driving (locked)** / Reference |
+
+| Tool          | Popup: size                     | Popup: location    | Options (default first)                         |
+| ------------- | ------------------------------- | ------------------ | ----------------------------------------------- |
+| **Node**      | none                            | X, Y               | Type: Sketch node / Construction                |
+| **Line**      | Length, Angle (current segment) | Start X, Start Y   | Type: **Sketch line** / Construction (kept)     |
+| **Rectangle** | Width, Height                   | Start X, Start Y   | Type: **2-point corner** / Center               |
+| **Circle**    | Diameter                        | Center X, Center Y | Type: **Center + diameter** / 2-point / 3-point |
+| **Arc**       | Radius, Sweep                   | Start X, Start Y   | Type: **3-point** / Center / Tangent            |
+| **Dimension** | Value, Precision                | Pick 1, Pick 2     | Type: **Driving (locked)** / Reference          |
 
 - **Node:** one standalone point. Its typed X/Y lock as dimensions from the origin. It can be a snap target later, e.g. a circle center snaps onto it.
 - **Line (one tool, it chains):** tap the first node, then each next node; every tap adds a segment that starts at the last node. Live L and angle fields follow the current segment, and you can type either. **Tapping the first node closes the loop** and locks the closing segment's length; the tool stays on. ✓ Apply finishes the current line: it keeps the placed segments and drops the live preview, and the Line tool stays active for the next one. There is no separate Polyline tool.
@@ -147,6 +156,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **Circle and Arc stay two rail buttons** (2026-11-28). Step 1 builds only the default types, **Circle: Center + diameter** and **Arc: 3-point**; the other types in the table come later.
 
 ### Closing an open shape
+
 - **Open shape:** a Line chain whose two end nodes don't meet. Each open end gets a dashed orange ring and an "open end" tag, and the hint says "Shape is open · 2 open ends". There is no fill and no Extrude until it closes.
 - **Option A, drag an open end onto the other one** (2026-11-27):
   - With no tool on, **tap the open end node to select it, then drag it** (one finger on empty space or an unselected node orbits).
@@ -156,33 +166,38 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
   - A **locked segment does not block the drag:** dragging its node **unlocks that segment** (its label turns unlocked) and the length changes.
 - **Option B, add a closing line:** pick **Line**, tap one open end (it snaps green), then the other (green snap). The new closing segment's length is **locked** (orange with the lock), like any closing segment, and the popup is up. **✓ Apply** closes and fills the shape; **Line stays on**, and the toast says "tap Line again to leave".
 
-### View cube and top rail *(decided, 2026-11-27; frame: `view-cube\mockups\vc-01-view-cube-top-rail.png`)*
+### View cube and top rail _(decided, 2026-11-27; frame: `view-cube\mockups\vc-01-view-cube-top-rail.png`)_
+
 - **Top rail:** everything that sat along the top (breadcrumb, hint, "View: Top · Ortho" status, the SKETCH badge and the input chips, now icon-only) is one slim strip, 40 dp tall, across the top. **The whole top rail is tappable** (2026-11-27).
 - **The view cube does most of the navigation on the phone.** Tap a face, edge or corner to snap to that view (face → that view, edge → 45° view, corner → iso view). Drag the cube to orbit.
-- **All of these options stay:** **↺ / ↻ roll 90°**, **Home**, **Fit all**, **Zoom + / −**, **Pan**, **Persp / Ortho** toggle (Ortho while sketching), **Look at** (view normal to the sketch). In the frames they sit in two short rows of small buttons left of the cube *(layout guess, so they clear the canvas)*.
+- **All of these options stay:** **↺ / ↻ roll 90°**, **Home**, **Fit all**, **Zoom + / −**, **Pan**, **Persp / Ortho** toggle (Ortho while sketching), **Look at** (view normal to the sketch). In the frames they sit in two short rows of small buttons left of the cube _(layout guess, so they clear the canvas)_.
 - **Place:** on the right, just below the top zone (from y ≈ 209 dp / 626 px), right of the fold, left of the right rail, in thumb reach.
 
-### 3D view, modes and planes *(decided, 2026-11-27; frames `3dv-01`, `3dv-02`, `3dv-06`)*
+### 3D view, modes and planes _(decided, 2026-11-27; frames `3dv-01`, `3dv-02`, `3dv-06`)_
+
 - **Rotating while sketching** (orbit, or a cube face/edge/corner that leaves the sketch's normal view) switches the top-rail mode to **3D view**. The sketch stays open and editable in 3D and stays on its plane.
 - **Sketch planes:** you can **add a new plane**, or **use a selected face or plane** as the sketch plane.
 - **Mode menu:** tapping the mode on the top rail opens a dropdown: **Sketch · 3D view · Model · Assembly** (one-line descriptions under each are a guess).
-- **3D view rail** *(guess)*: when no sketch is open, the right rail holds New sketch · Plane · Axis, then Extrude · Measure · Move. New sketch opens a popup: **Use selected face**, **Add plane** (Offset / At angle / 3 nodes) or a base plane (XY / XZ / YZ).
+- **3D view rail** _(guess)_: when no sketch is open, the right rail holds New sketch · Plane · Axis, then Extrude · Measure · Move. New sketch opens a popup: **Use selected face**, **Add plane** (Offset / At angle / 3 nodes) or a base plane (XY / XZ / YZ).
 
-### Outliner *(decided, 2026-11-27; frames `3dv-03`, `3dv-04`)*
+### Outliner _(decided, 2026-11-27; frames `3dv-03`, `3dv-04`)_
+
 - Opens from the top rail as a **side panel on the left half** of the inner screen (left of the fold). It can be **undocked, docked and moved around**.
-- **Tools:** show/hide (eye), isolate, lock, rename / delete / duplicate, drag to reorder or regroup, search and filter. In the frames, eye and lock sit on each row, a ⋮⋮ handle drags the row, and Isolate · Rename · Duplicate · Delete are in a row menu *(guess)*.
+- **Tools:** show/hide (eye), isolate, lock, rename / delete / duplicate, drag to reorder or regroup, search and filter. In the frames, eye and lock sit on each row, a ⋮⋮ handle drags the row, and Isolate · Rename · Duplicate · Delete are in a row menu _(guess)_.
 - **Undocked:** drag its header to move it; dropping it on the left half docks it (a dashed dock zone shows), or tap its dock button.
 - Each sketch lists its **constraints** under it.
 - **Hierarchy:** **Assembly › Component › Body and Sketch**. Components can nest. Each component lists its construction planes and axes. Plain folders are allowed.
 
-### Constraints v1 *(decided, 2026-11-27; frame `3dv-05`)*
+### Constraints v1 _(decided, 2026-11-27; frame `3dv-05`)_
+
 - **Types:** coincident, horizontal, vertical, parallel, perpendicular, tangent, concentric, equal, midpoint, symmetric, fix.
 - **Auto-add while drawing:** constraints are added automatically as you draw (e.g. from snaps).
-- **Manual:** with the **Constrain** tool on the right rail: pick the geometry, then pick a type in the popup (types that don't fit the picks are greyed *(guess)*), then ✓ Apply.
+- **Manual:** with the **Constrain** tool on the right rail: pick the geometry, then pick a type in the popup (types that don't fit the picks are greyed _(guess)_), then ✓ Apply.
 - **Deleting a constraint** (2026-11-27): **tap its icon on the sketch, then Delete**, or delete it from the **constraint list under the sketch in the Outliner**.
-- **Constraint icons** *(my reading of the owner's answer, pending confirmation)*: shown on the sketch by default, always shown while the Constrain tool is on, and a **top-rail toggle** hides or shows them.
+- **Constraint icons** _(my reading of the owner's answer, pending confirmation)_: shown on the sketch by default, always shown while the Constrain tool is on, and a **top-rail toggle** hides or shows them.
 
 ## 9. Frame conventions
+
 - **Inner-screen size:** those frames are **2256 × 2504 px** (2256 wide × 2504 tall). Laid out at 752 × 835 dp, rendered at 3x, trimmed to 2504 tall.
 - **Desktop size:** desktop frames are **2560 × 1600 px**, laid out and rendered at 1x (100% scaling; 2026-11-28).
 - **Only the app screen:** no captions, overview sheets or collages. An inner-screen frame opened full screen on the unfolded phone, or a desktop frame at 2560 × 1600, should look exactly like the app.
@@ -190,90 +205,107 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **Every inner-screen frame follows §2 to §4:** no controls or popups on the crease, the slim tappable top rail across the top, rails on the side edges. Desktop frames follow the desktop conversion rules in §4.
 
 ## 10. Launch, projects and files (planned, no frames yet)
+
 - **First launch:** an empty canvas, ready to sketch. No tutorial, no sample project (2026-11-28). A one-line hint under the top rail: "Pick a tool to start" (2026-11-28).
 - **Later launches:** open straight into the **last project** (2026-11-28).
 - **Projects are local to the device.** No cloud, no account, no sync (2026-11-28). To move a project between the phone and the desktop, **export it and import it** (the phone share sheet, or a download / file picker on the desktop).
-- **Autosave:** the app keeps up to **10 automatic snapshots** per project (2026-11-28). *Guess:* a discreet "Saved" / "Saving" status in the top rail; snapshots are silent unless recovery is needed.
+- **Autosave:** the app keeps up to **10 automatic snapshots** per project (2026-11-28). _Guess:_ a discreet "Saved" / "Saving" status in the top rail; snapshots are silent unless recovery is needed.
 - **Recovery:** if the app finds unsaved or interrupted work at launch, **ask** before restoring it (2026-11-28): **Restore** or **Discard**. Discard leaves the last good snapshot.
 - **Manual export is the backup.** Export a project file (the breadcrumb already uses the `.3da` name) and save or share it. Import the same file on the other device. Browser storage can be evicted, so an exported file is the durable copy.
-- **File commands** *(placement guess: the **More** menu, and tapping the project name in the breadcrumb)*: New project, Open (import a project file), Rename, Duplicate, Delete (with a confirm), Export, Recent. Settings placement is in §14.
+- **File commands** _(placement guess: the **More** menu, and tapping the project name in the breadcrumb)_: New project, Open (import a project file), Rename, Duplicate, Delete (with a confirm), Export, Recent. Settings placement is in §14.
 - New project starts an empty canvas. Snapshots already cover the previous project, so nothing is lost; Delete always asks.
-- Design folder before code: `design\project-files\` *(guess of the name)*.
+- Design folder before code: `design\project-files\` _(guess of the name)_.
 
 ## 11. Timeline (planned, no frames yet)
+
 - Phase 1 has a **full timeline**, not a short feature list (2026-11-28): **rollback, reorder, edit, suppress**.
 - The timeline is the chronological feature list of the **active component** (Extrude and later features). The Outliner stays the tree of assemblies, components, bodies and sketches: the Outliner picks the component, the timeline shows its features.
 - **Edit:** tap a feature to reopen its parameters (and for Extrude, to edit the sketch); ✓ Apply rebuilds.
 - **Suppress:** the feature is skipped on rebuild and shown greyed; dependents that fail are marked (§13).
 - **Reorder:** drag a feature; the model rebuilds. If a reference breaks, the moved feature or a dependent is marked failed and last-good geometry is kept.
 - **Rollback:** a marker, or a tap on a feature, rolls the model back to that point; later features are dimmed and not applied. Moving the marker forward reapplies them.
-- *Guess for place:* a panel that can dock like the Outliner, or a strip along the lower canvas, left of the crease. Open question in §15.
-- Design folder before code: `design\timeline\` *(guess of the name)*.
+- _Guess for place:_ a panel that can dock like the Outliner, or a strip along the lower canvas, left of the crease. Open question in §15.
+- Design folder before code: `design\timeline\` _(guess of the name)_.
 
 ## 12. Model selection (planned, no frames yet)
+
 - In Model mode you can select **faces, edges and bodies**, and you can **box-select** (2026-11-28).
-- *Guess:* a selection-filter control (Face / Edge / Body; more than one can be on) appears in Model mode, on the right rail or the top rail.
-- Tap to select; tap empty space to clear. *Guess:* a second tap on another item replaces the selection; Shift on a keyboard, or a "multi-select" toggle on the phone, adds to the selection.
-- **Box select:** drag a rectangle. *Guess (common CAD convention):* dragging left to right selects only items fully inside the box; right to left selects items the box crosses.
+- _Guess:_ a selection-filter control (Face / Edge / Body; more than one can be on) appears in Model mode, on the right rail or the top rail.
+- Tap to select; tap empty space to clear. _Guess:_ a second tap on another item replaces the selection; Shift on a keyboard, or a "multi-select" toggle on the phone, adds to the selection.
+- **Box select:** drag a rectangle. _Guess (common CAD convention):_ dragging left to right selects only items fully inside the box; right to left selects items the box crosses.
 - Selection is turquoise, matching §3.
 - Used for Extrude (a profile or a face), "use selected face" as a sketch plane, and later measures.
-- Design folder before code: `design\selection\` *(guess of the name)*.
+- Design folder before code: `design\selection\` _(guess of the name)_.
 
 ## 13. Errors, empty states and diagnostics (planned, no frames yet)
-- **Empty (first launch):** the empty canvas, grid and rails, ready to sketch. No tutorial overlay, no sample project (2026-11-28). *Guess:* the one-line hint in §10.
+
+- **Empty (first launch):** the empty canvas, grid and rails, ready to sketch. No tutorial overlay, no sample project (2026-11-28). _Guess:_ the one-line hint in §10.
 - **Rebuild failed:** keep the last good geometry; mark the failed feature on the timeline (orange); dependents that cannot run are blocked; a banner names the feature and the cause, with **Retry**.
 - **Kernel crash or timeout, out of memory, import rejected, file corrupt, storage full:** a banner or popup with the cause, what is still safe, and a recovery action (Retry, Export project, Open a snapshot, Dismiss).
 - **Diagnostics** (2026-11-28): a **local log only** (no remote reporting). On an error, a popup shows a **screenshot and the log**, with a way to **share** them (the phone share sheet, or copy / download on the desktop) so they can be sent to the project agent.
-- Design folder before code: `design\errors\` *(guess of the name)*.
+- Design folder before code: `design\errors\` _(guess of the name)_.
 
 ## 14. System back, settings, shortcuts and S Pen (planned)
 
 ### Back gesture and the Back button
+
 - The Android back swipe or Back button **asks before leaving the app** (2026-11-28).
 - **Order** (2026-11-28): (1) close an open popup, menu or panel; (2) if a tool is active, leave it (with the existing Apply / Discard prompt when there is unapplied work); (3) only then, a confirm prompt before leaving the app. Edge swipes still do not leave a tool by themselves (§5). The side rails get a **small inset** from the screen edges so a rail tap is not a back swipe (2026-11-28). Needs a real-device check.
 
 ### Settings
+
 - **Units** (2026-11-28): millimetres are the default; **inches** are a display setting (details in §7).
-- *Guess of other settings:* storage status (used / available, last export); a way to export the diagnostics log; About (app version, an open question in the architecture doc). Snap defaults stay in the Snap menu.
-- *Open question:* do settings live in the **More** menu, or a gear on the top rail? *Guess:* More.
+- _Guess of other settings:_ storage status (used / available, last export); a way to export the diagnostics log; About (app version, an open question in the architecture doc). Snap defaults stay in the Snap menu.
+- _Open question:_ do settings live in the **More** menu, or a gear on the top rail? _Guess:_ More.
 
 ### Undo and redo
+
 - The Undo and Redo buttons are already in the left lower rail, and in the desktop tool bar (§4).
 - Undo and Redo apply to **drawing and document changes only, not to camera or view changes** (orbit, zoom, pan) (2026-11-28).
 - While a tool session is open, Undo **steps back inside the session** (for example the last node); when nothing is left to step back, it matches ✗ Cancel. Redo steps forward inside the session (2026-11-28).
 - There are **no two-finger or three-finger tap gestures** for undo or redo for now (2026-11-28). Use the rail or tool-bar buttons, or Ctrl+Z and Ctrl+Y (or Ctrl+Shift+Z) on a keyboard.
 
 ### Keyboard and command search
+
 - A **keyboard works on the phone and on the desktop** (§5). Phase 1 has a **Fusion / Blender-like shortcut map**, keyboard use on the phone, and a **command search** box (2026-11-28).
 - Already decided: **Esc** leaves a tool; for the mouse, middle-drag orbits, wheel zooms, Shift+middle pans.
 - **Starter shortcut map** (2026-11-28):
 
-| Key | Action |
-|---|---|
-| Esc | Leave the tool (already decided) |
-| Ctrl+Z | Undo |
-| Ctrl+Y or Ctrl+Shift+Z | Redo |
-| Delete / Backspace | Delete the selection |
-| L, R, C, A, N, D | Line, Rect, Circle, Arc, Node, Dimension |
-| E | Extrude |
-| / or Ctrl+K | Command search |
-| Ctrl+S | Export a project file |
+| Key                    | Action                                   |
+| ---------------------- | ---------------------------------------- |
+| Esc                    | Leave the tool (already decided)         |
+| Ctrl+Z                 | Undo                                     |
+| Ctrl+Y or Ctrl+Shift+Z | Redo                                     |
+| Delete / Backspace     | Delete the selection                     |
+| L, R, C, A, N, D       | Line, Rect, Circle, Arc, Node, Dimension |
+| E                      | Extrude                                  |
+| / or Ctrl+K            | Command search                           |
+| Ctrl+S                 | Export a project file                    |
 
 - **Command search:** a box that filters tools and commands by name. It opens from the shortcut above and from More, and it sits in the lower-left popup zone so it stays off the crease (2026-11-28).
 
 ### S Pen
+
 - Covered in §5: hover previews and palm rejection are on (2026-11-28); **no side-button action** and pressure is ignored (2026-11-28). Otherwise the pen stays simple (tap, drag, hover).
 
-### Update available *(guess)*
+### Update available _(guess)_
+
 - When a new app version is ready, show "Update available". Never reload in the middle of an edit. Accepting the update saves first, then reloads.
 
-### Accessibility baseline *(guess)*
+### Accessibility baseline _(guess)_
+
 - Targets at least 24 CSS px (prefer 48 dp on the phone). Do not use color alone to mean something (✓ and ✗ already have icons as well as colors). Respect text scaling and reduced motion. Every drag has a tap or a typed alternative (already true for sizes).
 
 ## 15. Open questions
+
 - View cube: should the button row under the cube fold away when not in use?
-- Constraint icons: is "shown by default + always with the Constrain tool + a top-rail toggle" right?
-- Settings: in the **More** menu, or a gear on the top rail? *(Guess: More.)*
+- Constraint icons: is "shown by default + always with the Constrain tool + a top-rail toggle" right? _(Implemented as that reading in Step 2, still a guess to confirm.)_ Additional Step 2 guess: while Dimension is active, icons stay visible but are not tappable so mid-edge picks reach the geometry; tap-to-delete works when Dimension is not the active tool.
+- **Step 2 dimension/constraint guesses to confirm:**
+  - Canvas scale is 4 CSS px/mm at zoom 1.
+  - Auto-constraints while drawing are horizontal / vertical on axis-aligned lines.
+  - Dimension stays on after Apply; a complete pick can be applied with the default label offset if the user does not place the label.
+  - The 11 constraint types, driving/reference types, and over-constraint swap-or-reference flow follow §7–8.
+- Settings: in the **More** menu, or a gear on the top rail? _(Guess: More.)_
 - Confirm unitless STL imports are treated as mm, and that default precision in inches is 0.001 in. (The display unit is per project, decided 2026-11-28.)
 - Where should the timeline panel sit?
 - Box select: is the left-to-right (inside) / right-to-left (crossing) convention OK? How does multi-select work on the phone (a toggle)?

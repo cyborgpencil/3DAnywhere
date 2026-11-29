@@ -3,6 +3,14 @@ import type { ParamFieldState, ParamSchema } from '@3da/core';
 import { UiIcon, type UiIconName } from '../components/Icons';
 import { formatNumericValue, mapKeyboardKeyToPadKey, type NumberPadKey } from '../numberpad';
 import { clampPopupPosition, type ViewportSize } from '../shell/layout';
+import {
+  PopupConstrainGrid,
+  PopupOverConstraintBanner,
+  PopupPicksSection,
+  type ConstrainGridProps,
+  type OverConstraintBannerProps,
+  type PopupPickItem,
+} from './PopupExtraSections';
 import './popups.css';
 
 export type PopupPosition = {
@@ -19,6 +27,11 @@ export type ToolPopupProps = {
   readonly editingFieldKey: string | null;
   readonly editingBuffer: string;
   readonly displayUnit: string;
+  readonly displayPrecision?: number | undefined;
+  readonly picks?: readonly PopupPickItem[] | undefined;
+  readonly constrainGrid?: ConstrainGridProps | undefined;
+  readonly overConstraint?: OverConstraintBannerProps | undefined;
+  readonly readOnlyFieldKeys?: ReadonlySet<string> | undefined;
   readonly note?: string | undefined;
   readonly position: PopupPosition | null;
   readonly defaultPosition: PopupPosition;
@@ -34,12 +47,29 @@ export type ToolPopupProps = {
   readonly onPadDone: () => void;
 };
 
-const SIZE_KEYS = new Set(['length', 'angle', 'width', 'height', 'diameter', 'radius', 'sweep']);
+const SIZE_KEYS = new Set([
+  'value',
+  'precision',
+  'length',
+  'angle',
+  'width',
+  'height',
+  'diameter',
+  'radius',
+  'sweep',
+]);
 const LOCATION_KEYS = new Set(['x', 'y', 'startX', 'startY', 'centerX', 'centerY']);
 
-function getFieldUnit(kind: 'length' | 'angle' | 'number', displayUnit: string): string {
+function getFieldUnit(
+  key: string,
+  kind: 'length' | 'angle' | 'number',
+  displayUnit: string,
+): string {
   if (kind === 'angle') {
     return '°';
+  }
+  if (key === 'precision') {
+    return displayUnit;
   }
   return kind === 'length' ? displayUnit : '';
 }
@@ -69,6 +99,8 @@ function PopupFieldRow({
   fieldKey,
   label,
   unit,
+  precision,
+  readOnly,
   state,
   isEditing,
   editingBuffer,
@@ -80,6 +112,8 @@ function PopupFieldRow({
   readonly fieldKey: string;
   readonly label: string;
   readonly unit: string;
+  readonly precision: number;
+  readonly readOnly: boolean;
   readonly state: ParamFieldState | undefined;
   readonly isEditing: boolean;
   readonly editingBuffer: string;
@@ -90,11 +124,14 @@ function PopupFieldRow({
 }): ReactElement {
   const numericVal = typeof state?.value === 'number' ? state.value : null;
   const locked = Boolean(state?.locked);
-  const formatted = formatNumericValue(numericVal);
+  const formatted =
+    fieldKey === 'precision' && numericVal !== null
+      ? String(numericVal)
+      : formatNumericValue(numericVal, precision);
   const isEmpty = !isEditing && numericVal === null;
-  const className = `inp${isEditing ? ' inp--active' : ''}${locked && !isEditing ? ' inp--locked' : ''}${isEmpty ? ' inp--empty' : ''}`;
+  const className = `inp${isEditing ? ' inp--active' : ''}${locked && !isEditing ? ' inp--locked' : ''}${isEmpty ? ' inp--empty' : ''}${readOnly ? ' inp--readonly' : ''}`;
 
-  if (isEditing) {
+  if (isEditing && !readOnly) {
     return (
       <div className="fld">
         <label className="fld__label">{label}</label>
@@ -124,6 +161,7 @@ function PopupFieldRow({
       <button
         type="button"
         className={className}
+        disabled={readOnly}
         onClick={() => {
           onOpenField(fieldKey);
         }}
@@ -226,6 +264,8 @@ function PopupFieldSection({
   editingFieldKey,
   editingBuffer,
   displayUnit,
+  displayPrecision,
+  readOnlyFieldKeys,
   onOpenField,
   onPadKey,
   onPadNext,
@@ -237,6 +277,8 @@ function PopupFieldSection({
   readonly editingFieldKey: string | null;
   readonly editingBuffer: string;
   readonly displayUnit: string;
+  readonly displayPrecision: number;
+  readonly readOnlyFieldKeys?: ReadonlySet<string> | undefined;
   readonly onOpenField: (key: string) => void;
   readonly onPadKey: (key: NumberPadKey) => void;
   readonly onPadNext: () => void;
@@ -253,7 +295,9 @@ function PopupFieldSection({
           key={p.key}
           fieldKey={p.key}
           label={p.label}
-          unit={getFieldUnit(p.kind, displayUnit)}
+          unit={getFieldUnit(p.key, p.kind, displayUnit)}
+          precision={p.kind === 'angle' ? 0.01 : displayPrecision}
+          readOnly={Boolean(readOnlyFieldKeys?.has(p.key))}
           state={paramValues[p.key]}
           isEditing={editingFieldKey === p.key}
           editingBuffer={editingBuffer}
@@ -394,6 +438,8 @@ export function ToolPopup(props: ToolPopupProps): ReactElement {
         editingFieldKey={props.editingFieldKey}
         editingBuffer={props.editingBuffer}
         displayUnit={props.displayUnit}
+        displayPrecision={props.displayPrecision ?? 0.01}
+        readOnlyFieldKeys={props.readOnlyFieldKeys}
         onOpenField={props.onOpenField}
         onPadKey={props.onPadKey}
         onPadNext={props.onPadNext}
@@ -406,16 +452,21 @@ export function ToolPopup(props: ToolPopupProps): ReactElement {
         editingFieldKey={props.editingFieldKey}
         editingBuffer={props.editingBuffer}
         displayUnit={props.displayUnit}
+        displayPrecision={props.displayPrecision ?? 0.01}
+        readOnlyFieldKeys={props.readOnlyFieldKeys}
         onOpenField={props.onOpenField}
         onPadKey={props.onPadKey}
         onPadNext={props.onPadNext}
         onPadDone={props.onPadDone}
       />
+      <PopupPicksSection picks={props.picks} />
+      <PopupConstrainGrid grid={props.constrainGrid} />
       <PopupEnumSection
         params={enumParams}
         paramValues={props.paramValues}
         onSelectOption={props.onSelectOption}
       />
+      <PopupOverConstraintBanner banner={props.overConstraint} />
       {props.note ? <div className="pnote">{props.note}</div> : null}
     </section>
   );

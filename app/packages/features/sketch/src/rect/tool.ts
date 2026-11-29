@@ -1,4 +1,5 @@
 import {
+  addSketchConstraintCommand,
   addSketchDimensionCommand,
   addSketchEntityCommand,
   createSessionUndoStack,
@@ -12,8 +13,13 @@ import {
   type ToolSession,
   type Vec2Mm,
 } from '@3da/core';
-import { computeRectangleCorners, midpointMm, roundCoordMm } from '@3da/sketch';
-import { buildLockedDimension, projectAndSnap } from '../shared/helpers';
+import {
+  buildPointSnapAutoConstraints,
+  computeRectangleCorners,
+  midpointMm,
+  roundCoordMm,
+} from '@3da/sketch';
+import { buildLockedDimension, getActiveSketch, projectAndSnap } from '../shared/helpers';
 import { RECT_PARAMS } from './params';
 import {
   applyTypedRectSize,
@@ -56,46 +62,18 @@ function pushRectPointCommands(
   }
 }
 
-function buildRectApplyCommands(ctx: ToolContext, state: RectSessionState): readonly Command[] {
-  const sketchId = ctx.getDocument().activeSketchId;
-  const opp = resolveRectOppositeCorner(state, null);
-  if (sketchId === null || !state.startMm || !opp) {
-    return [];
-  }
-  const { corners, widthMm, heightMm } = computeRectangleCorners(state.startMm, opp);
-  if (widthMm <= 1e-6 || heightMm <= 1e-6) {
-    return [];
-  }
-
-  const commands: Command[] = [];
-  const p0Id = state.startExistingPointId ?? ctx.nextId();
-  const p1Id = ctx.nextId();
-  const p2Id =
-    state.typedWidthMm === null && state.typedHeightMm === null && state.endExistingPointId
-      ? state.endExistingPointId
-      : ctx.nextId();
-  const p3Id = ctx.nextId();
-  pushRectPointCommands(sketchId, corners, [p0Id, p1Id, p2Id, p3Id], state, commands);
-
-  const l0Id = ctx.nextId();
-  const l1Id = ctx.nextId();
-  const edgeSpecs = [
-    [l0Id, p0Id, p1Id],
-    [l1Id, p1Id, p2Id],
-    [ctx.nextId(), p2Id, p3Id],
-    [ctx.nextId(), p3Id, p0Id],
-  ] as const;
-  for (const [eid, startId, endId] of edgeSpecs) {
-    commands.push(
-      addSketchEntityCommand(sketchId, {
-        id: eid,
-        kind: 'line',
-        startPointId: startId,
-        endPointId: endId,
-        construction: false,
-      }),
-    );
-  }
+function pushRectDimensionsAndConstraints(
+  ctx: ToolContext,
+  sketchId: string,
+  state: RectSessionState,
+  corners: readonly [Vec2Mm, Vec2Mm, Vec2Mm, Vec2Mm],
+  widthMm: number,
+  heightMm: number,
+  p0Id: string,
+  edgeIds: readonly [string, string, string, string],
+  commands: Command[],
+): void {
+  const [l0Id, l1Id, l2Id, l3Id] = edgeIds;
   if (state.typedWidthMm !== null) {
     commands.push(
       addSketchDimensionCommand(
@@ -124,6 +102,86 @@ function buildRectApplyCommands(ctx: ToolContext, state: RectSessionState): read
       ),
     );
   }
+  commands.push(
+    addSketchConstraintCommand(sketchId, {
+      id: ctx.nextId(),
+      kind: 'horizontal',
+      entityIds: [l0Id],
+    }),
+    addSketchConstraintCommand(sketchId, { id: ctx.nextId(), kind: 'vertical', entityIds: [l1Id] }),
+    addSketchConstraintCommand(sketchId, {
+      id: ctx.nextId(),
+      kind: 'horizontal',
+      entityIds: [l2Id],
+    }),
+    addSketchConstraintCommand(sketchId, { id: ctx.nextId(), kind: 'vertical', entityIds: [l3Id] }),
+  );
+  if (!state.startExistingPointId) {
+    commands.push(
+      ...buildPointSnapAutoConstraints({
+        sketchId,
+        sketch: getActiveSketch(ctx),
+        pointId: p0Id,
+        snap: state.startSnap,
+        nextId: ctx.nextId,
+      }),
+    );
+  }
+}
+
+function buildRectApplyCommands(ctx: ToolContext, state: RectSessionState): readonly Command[] {
+  const sketchId = ctx.getDocument().activeSketchId;
+  const opp = resolveRectOppositeCorner(state, null);
+  if (sketchId === null || !state.startMm || !opp) {
+    return [];
+  }
+  const { corners, widthMm, heightMm } = computeRectangleCorners(state.startMm, opp);
+  if (widthMm <= 1e-6 || heightMm <= 1e-6) {
+    return [];
+  }
+
+  const commands: Command[] = [];
+  const p0Id = state.startExistingPointId ?? ctx.nextId();
+  const p1Id = ctx.nextId();
+  const p2Id =
+    state.typedWidthMm === null && state.typedHeightMm === null && state.endExistingPointId
+      ? state.endExistingPointId
+      : ctx.nextId();
+  const p3Id = ctx.nextId();
+  pushRectPointCommands(sketchId, corners, [p0Id, p1Id, p2Id, p3Id], state, commands);
+
+  const l0Id = ctx.nextId();
+  const l1Id = ctx.nextId();
+  const l2Id = ctx.nextId();
+  const l3Id = ctx.nextId();
+  const edgeSpecs = [
+    [l0Id, p0Id, p1Id],
+    [l1Id, p1Id, p2Id],
+    [l2Id, p2Id, p3Id],
+    [l3Id, p3Id, p0Id],
+  ] as const;
+  for (const [eid, startId, endId] of edgeSpecs) {
+    commands.push(
+      addSketchEntityCommand(sketchId, {
+        id: eid,
+        kind: 'line',
+        startPointId: startId,
+        endPointId: endId,
+        construction: false,
+      }),
+    );
+  }
+  pushRectDimensionsAndConstraints(
+    ctx,
+    sketchId,
+    state,
+    corners,
+    widthMm,
+    heightMm,
+    p0Id,
+    [l0Id, l1Id, l2Id, l3Id],
+    commands,
+  );
   return commands;
 }
 
@@ -149,6 +207,7 @@ function handleRectToolInput(
       sessionUndo.push('Set rectangle start', (draft) => {
         draft.startMm = hit.pointMm;
         draft.startExistingPointId = existingId;
+        draft.startSnap = hit.snap;
       });
     } else {
       sessionUndo.push('Set rectangle opposite corner', () => ({
@@ -181,6 +240,7 @@ function handleRectToolInput(
       sessionUndo.push('Start rectangle', (draft) => {
         draft.startMm = hit.pointMm;
         draft.startExistingPointId = existingId;
+        draft.startSnap = hit.snap;
       });
     }
   } else if (event.kind === 'dragMove') {

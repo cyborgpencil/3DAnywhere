@@ -15,6 +15,9 @@ import {
   SnapMenu,
   ToolPill,
   ToolPopup,
+  type ConstrainGridProps,
+  type OverConstraintBannerProps,
+  type PopupPickItem,
   type PopupPosition,
   type SnapTypeEntry,
 } from '../popups';
@@ -33,6 +36,11 @@ export type ActiveToolPanelProps = {
   readonly readyToApply: boolean;
   readonly collapsed: boolean;
   readonly displayUnit: string;
+  readonly displayPrecision?: number | undefined;
+  readonly picks?: readonly PopupPickItem[] | undefined;
+  readonly constrainGrid?: ConstrainGridProps | undefined;
+  readonly overConstraint?: OverConstraintBannerProps | undefined;
+  readonly readOnlyFieldKeys?: ReadonlySet<string> | undefined;
   readonly note?: string | undefined;
   readonly position: PopupPosition | null;
   readonly defaultPosition: PopupPosition;
@@ -56,6 +64,8 @@ export type SketchScreenProps = Omit<AppShellProps, 'canvasContent' | 'children'
   readonly hint: string;
   readonly toast: ToastMessage | null;
   readonly openMenu: OpenMenuKind;
+  readonly constraintIconsVisible: boolean;
+  readonly constraintIconsForcedOn?: boolean | undefined;
   readonly upperTools: readonly RailToolItem[];
   readonly lowerTools: readonly RailToolItem[];
   readonly canUndo: boolean;
@@ -67,7 +77,16 @@ export type SketchScreenProps = Omit<AppShellProps, 'canvasContent' | 'children'
     readonly types: Readonly<Record<SnapTypeEntry['key'], boolean>>;
   };
   readonly scene: SketchSceneData;
-  readonly overlays: Omit<CanvasOverlaysProps, 'editingFieldKey' | 'editingBuffer' | 'onTapField'>;
+  readonly overlays: Omit<
+    CanvasOverlaysProps,
+    | 'editingFieldKey'
+    | 'editingBuffer'
+    | 'onTapField'
+    | 'onTapDimensionValue'
+    | 'onToggleDimensionLock'
+    | 'onTapConstraintIcon'
+    | 'onDeleteSelectedConstraint'
+  >;
   readonly activeToolPanel: ActiveToolPanelProps | null;
   readonly numberPad: {
     readonly state: NumberPadState | null;
@@ -89,6 +108,7 @@ export type SketchScreenProps = Omit<AppShellProps, 'canvasContent' | 'children'
     readonly onConfirmLeave: () => void;
   };
   readonly onSelectTool: (toolId: string) => void;
+  readonly onToggleConstraintIcons: () => void;
   readonly onToggleModeMenu: () => void;
   readonly onSelectModeSketch: () => void;
   readonly onToggleSnapMenu: () => void;
@@ -100,6 +120,10 @@ export type SketchScreenProps = Omit<AppShellProps, 'canvasContent' | 'children'
   readonly onToggleMoreMenu: () => void;
   readonly onExtrudeTap: () => void;
   readonly onOpenCanvasField: (key: string) => void;
+  readonly onTapDimensionValue?: ((dimId: string) => void) | undefined;
+  readonly onToggleDimensionLock?: ((dimId: string) => void) | undefined;
+  readonly onTapConstraintIcon?: ((constraintId: string) => void) | undefined;
+  readonly onDeleteSelectedConstraint?: (() => void) | undefined;
   readonly onTopRailTap?: (() => void) | undefined;
   readonly extraChildren?: ReactNode;
 };
@@ -134,6 +158,11 @@ function renderActivePopupOrPill(
       editingFieldKey={numberPad.state?.fieldKey ?? null}
       editingBuffer={numberPad.state?.buffer ?? ''}
       displayUnit={panel.displayUnit}
+      displayPrecision={panel.displayPrecision}
+      picks={panel.picks}
+      constrainGrid={panel.constrainGrid}
+      overConstraint={panel.overConstraint}
+      readOnlyFieldKeys={panel.readOnlyFieldKeys}
       note={panel.note}
       position={panel.position}
       defaultPosition={panel.defaultPosition}
@@ -187,6 +216,10 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
         editingFieldKey={props.numberPad.state?.fieldKey ?? null}
         editingBuffer={props.numberPad.state?.buffer ?? ''}
         onTapField={props.onOpenCanvasField}
+        onTapDimensionValue={props.onTapDimensionValue}
+        onToggleDimensionLock={props.onToggleDimensionLock}
+        onTapConstraintIcon={props.onTapConstraintIcon}
+        onDeleteSelectedConstraint={props.onDeleteSelectedConstraint}
       />
       <TopRail
         projectName={props.projectName}
@@ -194,7 +227,10 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
         activeToolLabel={props.activeToolLabel}
         viewLabel={props.viewLabel}
         modeOpen={props.openMenu === 'mode'}
+        constraintIconsVisible={props.constraintIconsVisible}
+        constraintIconsForcedOn={props.constraintIconsForcedOn}
         inputStatusLabel={props.inputStatusLabel}
+        onToggleConstraintIcons={props.onToggleConstraintIcons}
         onToggleModeMenu={props.onToggleModeMenu}
         onSelectModeSketch={props.onSelectModeSketch}
         onStripTap={props.onTopRailTap}
