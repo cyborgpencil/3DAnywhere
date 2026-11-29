@@ -4,11 +4,13 @@ import {
   setRollbackCommand,
   suppressFeatureCommand,
   type NodeId,
+  type ProjectDocument,
 } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type { SelectionFilterState } from '@3da/ui';
 import { detectSketchProfiles } from '@3da/sketch';
 import { findSketchForExtrude } from '../../../features/extrude/src/index';
+import { isNodeShown } from '../../../features/3d-view/src/outliner';
 import type { AppRuntime } from '../runtime';
 import { buildModelWorkspaceView } from './modelWorkspaceView';
 import type { BodyMeshView } from './rebuildController';
@@ -34,13 +36,24 @@ export type ModelWorkspace = {
   readonly kernelError: string | null;
 };
 
-function toWorldSolids(views: readonly BodyMeshView[], preview: boolean): WorldSolidMesh[] {
-  return views.map((view) => ({
-    handleId: view.handleId,
-    featureId: view.featureId,
-    mesh: view.mesh,
-    preview,
-  }));
+function toWorldSolids(
+  doc: ProjectDocument,
+  views: readonly BodyMeshView[],
+  preview: boolean,
+): WorldSolidMesh[] {
+  return views
+    .filter((view) => {
+      const body = Object.values(doc.nodes).find(
+        (node) => node.kind === 'body' && node.sourceFeatureId === view.featureId,
+      );
+      return body === undefined || isNodeShown(doc, body.id);
+    })
+    .map((view) => ({
+      handleId: view.handleId,
+      featureId: view.featureId,
+      mesh: view.mesh,
+      preview,
+    }));
 }
 
 export function sketchHasClosedProfile(runtime: AppRuntime, sketchId: NodeId | null): boolean {
@@ -100,8 +113,8 @@ export function useModelWorkspace(
   }, [s.doc, s.model.rebuild, features.length]);
 
   const solids = useMemo(
-    () => toWorldSolids(s.preview ?? s.meshes, s.preview !== null),
-    [s.meshes, s.preview],
+    () => toWorldSolids(s.doc, s.preview ?? s.meshes, s.preview !== null),
+    [s.doc, s.meshes, s.preview],
   );
   const extrude = useExtrudeSession({
     runtime,

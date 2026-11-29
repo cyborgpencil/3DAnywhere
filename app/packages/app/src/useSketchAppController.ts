@@ -29,6 +29,7 @@ import { useStep2Controller } from './useStep2Controller';
 import { useRailAndViewChrome } from './useSketchViewChrome';
 import { useModelWorkspace } from './model/useModelWorkspace';
 import { composeModelScreenProps } from './model/composeModelScreen';
+import { useOutliner } from './outliner/useOutliner';
 
 function formatApplyToast(label: string, isClosed: boolean, wasOver: boolean): string {
   if (wasOver) return `Added as reference · ${label} stays on`;
@@ -303,6 +304,7 @@ export function useSketchAppController(
     showToast,
   });
   const modelUi = useModelWorkspace(runtime, showToast);
+  const outliner = useOutliner(runtime);
   const chrome = useRailAndViewChrome({
     runtime,
     rt,
@@ -328,5 +330,5 @@ export function useSketchAppController(
     railCallbacks,
     chrome,
   });
-  return composeModelScreenProps(assembled, runtime, modelUi, ui.setOpenMenu);
+  return composeModelScreenProps(assembled, runtime, modelUi, ui.setOpenMenu, outliner);
 }

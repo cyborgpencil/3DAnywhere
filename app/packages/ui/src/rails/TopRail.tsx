@@ -18,6 +18,8 @@ export type TopRailProps = {
   readonly onSelectModeModel?: (() => void) | undefined;
   readonly appMode?: 'sketch' | '3d-view' | 'model' | undefined;
   readonly onStripTap?: (() => void) | undefined;
+  readonly onToggleOutliner?: (() => void) | undefined;
+  readonly outlinerOpen?: boolean | undefined;
 };
 
 function ModeMenuDropdown({
@@ -124,6 +126,8 @@ function TopRailRightControls({
   inputStatusLabel,
   onToggleConstraintIcons,
   onToggleModeMenu,
+  onToggleOutliner,
+  outlinerOpen,
 }: Pick<
   TopRailProps,
   | 'viewLabel'
@@ -135,15 +139,18 @@ function TopRailRightControls({
   | 'inputStatusLabel'
   | 'onToggleConstraintIcons'
   | 'onToggleModeMenu'
+  | 'onToggleOutliner'
+  | 'outlinerOpen'
 >): ReactElement {
   return (
     <div className="top-rail__right">
       <button
         type="button"
-        className="top-pill top-pill--icon top-pill--inert"
-        aria-label="Outliner (coming in Step 5)"
-        title="Outliner (Step 5)"
-        disabled
+        className={`top-pill top-pill--icon${outlinerOpen ? ' is-on' : ''}`}
+        aria-label="Outliner"
+        aria-pressed={outlinerOpen ?? false}
+        title="Outliner"
+        onClick={onToggleOutliner}
         data-testid="top-rail-outliner"
       >
         <UiIcon name="layers" size={13} />
@@ -206,6 +213,8 @@ export function TopRail({
   onSelectModeModel,
   appMode,
   onStripTap,
+  onToggleOutliner,
+  outlinerOpen,
 }: TopRailProps): ReactElement {
   return (
     <>
@@ -240,6 +249,8 @@ export function TopRail({
           inputStatusLabel={inputStatusLabel}
           onToggleConstraintIcons={onToggleConstraintIcons}
           onToggleModeMenu={onToggleModeMenu}
+          onToggleOutliner={onToggleOutliner}
+          outlinerOpen={outlinerOpen}
           appMode={appMode}
         />
       </header>

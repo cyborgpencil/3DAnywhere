@@ -94,11 +94,15 @@ export {
   renameNodeCommand,
   renameProjectCommand,
   reorderChildNodeCommand,
+  reparentNodeCommand,
+  setActiveComponentCommand,
   setActiveSketchCommand,
   setDisplayUnitCommand,
   setNodeLockedCommand,
   setNodeVisibilityCommand,
 } from './commands/treeCommands';
+
+export { duplicateNodeCommand } from './commands/treeDuplicate';
 
 export {
   addSketchConstraintCommand,

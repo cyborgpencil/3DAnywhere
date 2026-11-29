@@ -135,6 +135,8 @@ export type SketchScreenProps = Omit<AppShellProps, 'canvasContent' | 'children'
   readonly onTapConstraintIcon?: ((constraintId: string) => void) | undefined;
   readonly onDeleteSelectedConstraint?: (() => void) | undefined;
   readonly onTopRailTap?: (() => void) | undefined;
+  readonly onToggleOutliner?: (() => void) | undefined;
+  readonly outlinerOpen?: boolean | undefined;
   readonly extraChildren?: ReactNode;
 };
 
@@ -212,6 +214,31 @@ function renderLowerLeftPanel(props: SketchScreenProps): ReactElement | null {
 }
 
 /** Composes the full Step 1 sketch screen inside AppShell. */
+function SketchTopRail(props: SketchScreenProps): ReactElement {
+  return (
+    <TopRail
+      projectName={props.projectName}
+      sketchName={props.sketchName}
+      activeToolLabel={props.activeToolLabel}
+      viewLabel={props.viewLabel}
+      viewMode={props.viewMode}
+      modeOpen={props.openMenu === 'mode'}
+      constraintIconsVisible={props.constraintIconsVisible}
+      constraintIconsForcedOn={props.constraintIconsForcedOn}
+      inputStatusLabel={props.inputStatusLabel}
+      onToggleConstraintIcons={props.onToggleConstraintIcons}
+      onToggleModeMenu={props.onToggleModeMenu}
+      onSelectModeSketch={props.onSelectModeSketch}
+      onSelectMode3dView={props.onSelectMode3dView}
+      onSelectModeModel={props.onSelectModeModel}
+      appMode={props.appMode}
+      onStripTap={props.onTopRailTap}
+      onToggleOutliner={props.onToggleOutliner}
+      outlinerOpen={props.outlinerOpen}
+    />
+  );
+}
+
 export function SketchScreen(props: SketchScreenProps): ReactElement {
   return (
     <AppShell
@@ -236,24 +263,7 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
         onTapConstraintIcon={props.onTapConstraintIcon}
         onDeleteSelectedConstraint={props.onDeleteSelectedConstraint}
       />
-      <TopRail
-        projectName={props.projectName}
-        sketchName={props.sketchName}
-        activeToolLabel={props.activeToolLabel}
-        viewLabel={props.viewLabel}
-        viewMode={props.viewMode}
-        modeOpen={props.openMenu === 'mode'}
-        constraintIconsVisible={props.constraintIconsVisible}
-        constraintIconsForcedOn={props.constraintIconsForcedOn}
-        inputStatusLabel={props.inputStatusLabel}
-        onToggleConstraintIcons={props.onToggleConstraintIcons}
-        onToggleModeMenu={props.onToggleModeMenu}
-        onSelectModeSketch={props.onSelectModeSketch}
-        onSelectMode3dView={props.onSelectMode3dView}
-        onSelectModeModel={props.onSelectModeModel}
-        appMode={props.appMode}
-        onStripTap={props.onTopRailTap}
-      />
+      <SketchTopRail {...props} />
       <HintToastBar hint={props.hint} toast={props.toast} />
       <ThumbRails
         upperTools={props.upperTools}

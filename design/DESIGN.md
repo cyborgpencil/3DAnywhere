@@ -334,3 +334,9 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
   - Timeline strip sits lower-left of the canvas, left of the fold, above the bottom edge (the hint bar stays top-center).
   - Filters Face / Edge / Body (default Body) show on the no-sketch right rail, with a Multi toggle. Box select is one-pointer drag when no sketch is open (left-to-right inside, right-to-left crossing); orbit stays on the view cube in that state. Highlight is turquoise.
   - Model mode is 3D + selection. Use selected face and Add plane stay disabled. 3MF export and fillet/chamfer/hole/combine wait for later steps.
+
+- **Step 5 Outliner guesses to confirm:**
+  - Starts closed; docked width 360 px left of the fold; undock by header drag or Dock; drop on the left half redocks. Floating position is session-only.
+  - Row menu is Isolate, Rename, Duplicate, Delete, Move up, and Move down. Duplicate is for component, folder, and sketch only. Delete has no confirmation. Lock blocks rename/delete/reparent/reorder.
+  - Isolate hides siblings under the same parent; Show all unhides every node. Tapping a sketch opens it; tapping a component makes it active. Hidden ancestors hide 3D bodies.
+

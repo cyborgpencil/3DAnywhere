@@ -137,3 +137,10 @@ export {
   type ModelSelectLayerProps,
   type ModelSelectBox,
 } from './model';
+
+export {
+  OutlinerPanel,
+  type OutlinerPanelProps,
+  type OutlinerRow,
+  type OutlinerConstraintRow,
+} from './outliner';

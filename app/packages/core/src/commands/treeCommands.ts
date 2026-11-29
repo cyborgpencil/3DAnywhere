@@ -1,6 +1,6 @@
 import type { NodeId } from '../document/ids';
 import { isContainerNode } from '../document/factory';
-import type { DocumentNode, ProjectDocument } from '../document/types';
+import type { ContainerNode, DocumentNode, ProjectDocument } from '../document/types';
 import { DEFAULT_PRECISION_BY_UNIT, type DisplayUnit } from '../units/units';
 import { createCommand } from './createCommand';
 import { castDraft, type Draft } from './immer';
@@ -179,5 +179,79 @@ export function setActiveSketchCommand(sketchId: NodeId | null): Command {
       }
     }
     draft.activeSketchId = sketchId;
+  });
+}
+
+/** Sets the component that owns the active feature timeline and default new sketches. */
+export function setActiveComponentCommand(componentId: NodeId): Command {
+  return createCommand('tree.setActiveComponent', 'Set active component', (draft) => {
+    const node = draft.nodes[componentId];
+    if (node?.kind !== 'component') {
+      throw new Error(`Node "${componentId}" is not a component.`);
+    }
+    draft.activeComponentId = componentId;
+  });
+}
+
+function assertCanReparent(
+  draft: Draft<ProjectDocument>,
+  nodeId: NodeId,
+  newParentId: NodeId,
+): { readonly node: Draft<DocumentNode>; readonly newParent: Draft<ContainerNode> } {
+  const node = draft.nodes[nodeId];
+  if (!node) {
+    throw new Error(`Node "${nodeId}" does not exist.`);
+  }
+  if (node.parentId === null) {
+    throw new Error('Cannot reparent the root assembly.');
+  }
+  if (node.locked) {
+    throw new Error(`Node "${nodeId}" is locked.`);
+  }
+  if (nodeId === newParentId) {
+    throw new Error('A node cannot be parented to itself.');
+  }
+  const newParent = draft.nodes[newParentId];
+  if (!newParent || !isContainerNode(newParent)) {
+    throw new Error(`Parent "${newParentId}" is missing or not a container.`);
+  }
+  if (collectSubtreeIds(draft.nodes, nodeId).has(newParentId)) {
+    throw new Error('A node cannot be moved into its own descendant.');
+  }
+  const kind = node.kind;
+  const parentKind = newParent.kind;
+  const folderOk = kind === 'folder';
+  const componentOk =
+    kind === 'component' && (parentKind === 'assembly' || parentKind === 'component');
+  const leafOk =
+    (kind === 'body' || kind === 'sketch' || kind === 'plane' || kind === 'axis') &&
+    parentKind === 'component';
+  if (!folderOk && !componentOk && !leafOk) {
+    throw new Error(`Cannot move a ${kind} under a ${parentKind}.`);
+  }
+  return { node, newParent };
+}
+
+/** Moves a node to a new container parent, optionally at a child index. */
+export function reparentNodeCommand(
+  nodeId: NodeId,
+  newParentId: NodeId,
+  toIndex?: number,
+): Command {
+  return createCommand('tree.reparent', 'Reparent node', (draft) => {
+    const { node, newParent } = assertCanReparent(draft, nodeId, newParentId);
+    const oldParentId = node.parentId;
+    if (oldParentId === null) {
+      throw new Error('Cannot reparent the root assembly.');
+    }
+    const oldParent = draft.nodes[oldParentId];
+    if (oldParent && isContainerNode(oldParent)) {
+      oldParent.childIds = oldParent.childIds.filter((id) => id !== nodeId);
+    }
+    node.parentId = newParentId;
+    const next = newParent.childIds.filter((id) => id !== nodeId);
+    const index = toIndex === undefined ? next.length : Math.max(0, Math.min(toIndex, next.length));
+    next.splice(index, 0, nodeId);
+    newParent.childIds = next;
   });
 }

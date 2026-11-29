@@ -29,7 +29,10 @@ export type UiIconName =
   | 'dock'
   | 'home'
   | 'pan'
-  | 'cube';
+  | 'cube'
+  | 'search'
+  | 'folder'
+  | 'eyeOff';
 
 const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
   construct: 'M3 9l9-5 9 5-9 5zM3 15l9 5 9-5',
@@ -61,6 +64,10 @@ const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
   home: 'M4 12l8-8 8 8M6 10v9h4v-5h4v5h4v-9',
   pan: 'M12 3v18M3 12h18M8 7l4-4 4 4M8 17l4 4 4-4M7 8l-4 4 4 4M17 8l4 4-4 4',
   cube: 'M12 3l9 5v8l-9 5-9-5V8zM12 13l9-5M12 13v10M12 13L3 8',
+  search: 'M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM20 20l-4-4',
+  folder: 'M3 7h6l2 2h10v10H3z',
+  eyeOff:
+    'M3 3l18 18M10.6 10.6A3 3 0 0 0 13.4 13.4M9.9 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a16 16 0 0 1-3.2 3.9M6.1 6.1A16 16 0 0 0 2 12s4 7 10 7a10 10 0 0 0 4.2-.9',
 };
 
 export type UiIconProps = {

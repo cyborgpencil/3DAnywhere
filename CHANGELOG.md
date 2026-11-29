@@ -4,6 +4,8 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-11-28
 
+- **Step 5: Outliner and hierarchy.** Dockable left-half Outliner (open from the top rail) lists Assembly › Component › Body/Sketch plus folders, planes, axes, and constraints under sketches. Add folder/component, show/hide, isolate, lock, rename, delete, duplicate (component/folder/sketch), reorder, search, and dock/undock. Hidden nodes (or hidden ancestors) are omitted from the 3D solid view.
+
 - **Step 4 real kernel, Extrude add/cut, rebuild / keep-last-good / preview, model selection, and full timeline.**
   - **Kernel (`app\packages\kernel\`):** the OCCT worker now implements the full `Kernel` API (`createOcctAppKernel`) — profile extrusion (loops + plane frame), add/cut rebuild, keep-last-good, preview lane (does not overwrite last-good), tessellation with face/edge groups, STEP import/export, and STL mesh export. `FakeKernel` remains for Vitest. Tessellation deflections: preview 0.5 mm, standard 0.15 mm, fine 0.05 mm.
   - **App wiring (`app\packages\app\src\model\`):** profile builder, rebuild controller (commit + preview tessellation), body node on Extrude apply, and model workspace (timeline, Extrude panel, selection). Opening Extrude frames default iso. Default distance 10 mm, direction positive along the sketch-plane normal. All closed profiles in the sketch are one feature (`profileId` is null).
