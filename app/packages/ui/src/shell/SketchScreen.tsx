@@ -60,6 +60,7 @@ export type SketchScreenProps = Omit<AppShellProps, 'canvasContent' | 'children'
   readonly sketchName: string;
   readonly activeToolLabel: string | null;
   readonly viewLabel: string;
+  readonly viewMode: 'sketch' | '3d-view';
   readonly inputStatusLabel: string;
   readonly hint: string;
   readonly toast: ToastMessage | null;
@@ -71,6 +72,8 @@ export type SketchScreenProps = Omit<AppShellProps, 'canvasContent' | 'children'
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   readonly hasClosedProfile: boolean;
+  readonly hasActiveSketch?: boolean | undefined;
+  readonly canvasUnderlay?: ReactNode;
   readonly snapSettings: {
     readonly enabled: boolean;
     readonly gridSizeMm: number;
@@ -111,6 +114,7 @@ export type SketchScreenProps = Omit<AppShellProps, 'canvasContent' | 'children'
   readonly onToggleConstraintIcons: () => void;
   readonly onToggleModeMenu: () => void;
   readonly onSelectModeSketch: () => void;
+  readonly onSelectMode3dView: () => void;
   readonly onToggleSnapMenu: () => void;
   readonly onToggleSnapMaster: () => void;
   readonly onToggleSnapType: (key: SnapTypeEntry['key']) => void;
@@ -119,6 +123,9 @@ export type SketchScreenProps = Omit<AppShellProps, 'canvasContent' | 'children'
   readonly onRedo: () => void;
   readonly onToggleMoreMenu: () => void;
   readonly onExtrudeTap: () => void;
+  readonly onFinishSketch?: (() => void) | undefined;
+  readonly onOpenNewSketch?: (() => void) | undefined;
+  readonly onCreateSketchOnPlane?: ((plane: 'XY' | 'XZ' | 'YZ') => void) | undefined;
   readonly onOpenCanvasField: (key: string) => void;
   readonly onTapDimensionValue?: ((dimId: string) => void) | undefined;
   readonly onToggleDimensionLock?: ((dimId: string) => void) | undefined;
@@ -209,7 +216,12 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
       recoveryPrompt={props.recoveryPrompt}
       storageFullBanner={props.storageFullBanner}
       canvasRef={props.canvasRef}
-      canvasContent={<SketchCanvas scene={props.scene} />}
+      canvasContent={
+        <>
+          {props.canvasUnderlay}
+          <SketchCanvas scene={props.scene} visible={props.viewMode === 'sketch'} />
+        </>
+      }
     >
       <CanvasOverlays
         {...props.overlays}
@@ -226,6 +238,7 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
         sketchName={props.sketchName}
         activeToolLabel={props.activeToolLabel}
         viewLabel={props.viewLabel}
+        viewMode={props.viewMode}
         modeOpen={props.openMenu === 'mode'}
         constraintIconsVisible={props.constraintIconsVisible}
         constraintIconsForcedOn={props.constraintIconsForcedOn}
@@ -233,6 +246,7 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
         onToggleConstraintIcons={props.onToggleConstraintIcons}
         onToggleModeMenu={props.onToggleModeMenu}
         onSelectModeSketch={props.onSelectModeSketch}
+        onSelectMode3dView={props.onSelectMode3dView}
         onStripTap={props.onTopRailTap}
       />
       <HintToastBar hint={props.hint} toast={props.toast} />
@@ -245,12 +259,16 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
         canUndo={props.canUndo}
         canRedo={props.canRedo}
         hasClosedProfile={props.hasClosedProfile}
+        hasActiveSketch={props.hasActiveSketch}
         onSelectTool={props.onSelectTool}
         onToggleSnapMenu={props.onToggleSnapMenu}
         onUndo={props.onUndo}
         onRedo={props.onRedo}
         onToggleMoreMenu={props.onToggleMoreMenu}
         onExtrudeTap={props.onExtrudeTap}
+        onFinishSketch={props.onFinishSketch}
+        onOpenNewSketch={props.onOpenNewSketch}
+        newSketchOpen={props.openMenu === 'new-sketch'}
       />
       {renderLowerLeftPanel(props)}
       {props.numberPad.state ? (

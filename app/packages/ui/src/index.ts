@@ -115,3 +115,12 @@ export {
   type UseBackNavigationOptions,
   type ViewportSize,
 } from './shell';
+
+export {
+  ViewCubeCluster,
+  getViewCubeLayout,
+  NewSketchPanel,
+  type ViewCubeClusterProps,
+  type ViewCubeFace,
+  type NewSketchPanelProps,
+} from './view-cube';

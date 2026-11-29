@@ -358,7 +358,13 @@ function renderGridAndAxes(scene: SketchSceneData): ReactElement {
 }
 
 /** 2D SVG sketch canvas matching design/sketch/mockups/sketch.py and gap.py. */
-export function SketchCanvas({ scene }: { readonly scene: SketchSceneData }): ReactElement {
+export function SketchCanvas({
+  scene,
+  visible = true,
+}: {
+  readonly scene: SketchSceneData;
+  readonly visible?: boolean | undefined;
+}): ReactElement {
   const { width, height } = scene.viewport;
   const loupeCenter = scene.loupeTargetPx
     ? computeLoupePosition(scene.loupeTargetPx, scene.viewport)
@@ -368,11 +374,12 @@ export function SketchCanvas({ scene }: { readonly scene: SketchSceneData }): Re
 
   return (
     <svg
-      className="sketch-svg"
+      className={`sketch-svg${visible ? '' : ' sketch-svg--hidden'}`}
       width={width}
       height={height}
       viewBox={`0 0 ${String(width)} ${String(height)}`}
       data-testid="sketch-svg"
+      aria-hidden={!visible}
     >
       <defs>
         <DimensionArrowDefs />

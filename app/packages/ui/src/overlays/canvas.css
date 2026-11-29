@@ -283,3 +283,8 @@
   color: var(--color-on-accent);
   box-shadow: none;
 }
+
+.sketch-svg--hidden {
+  visibility: hidden;
+  pointer-events: none;
+}

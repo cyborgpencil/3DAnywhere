@@ -14,6 +14,10 @@ import type { AppRuntime } from './runtime';
 import { buildActiveToolPanelProps } from './sketchViewModel';
 import type { PendingLeave, useNumberPadControls } from './useSketchNumberPad';
 import type { useStep2Controller } from './useStep2Controller';
+import { defaultIsoCamera, lookAtPlaneFrame } from '../../features/view-cube/src/index';
+import { getActivePlaneFrame } from './sketchProjection';
+import { createSketchOnBasePlane, finishActiveSketch } from './sketchViewCubeHandlers';
+import type { BasePlaneName } from '@3da/core';
 
 export function useRuntimeSubscriptions(runtime: AppRuntime) {
   const doc = useSyncExternalStore(runtime.store.subscribe, runtime.store.getSnapshot);
@@ -147,6 +151,14 @@ export function buildRailAndMenuCallbacks(deps: {
       setOpenMenu((c) => (c === 'mode' ? 'none' : 'mode'));
     },
     onSelectModeSketch: () => {
+      const cam = runtime.store.getCamera();
+      const frame = getActivePlaneFrame(runtime.store.getDocument());
+      runtime.store.setCamera(lookAtPlaneFrame(cam, frame));
+      setOpenMenu('none');
+    },
+    onSelectMode3dView: () => {
+      const cam = runtime.store.getCamera();
+      runtime.store.setCamera(defaultIsoCamera(cam));
       setOpenMenu('none');
     },
     onToggleSnapMenu: () => {
@@ -185,6 +197,18 @@ export function buildRailAndMenuCallbacks(deps: {
     },
     onTopRailTap: () => {
       if (openMenu !== 'none') setOpenMenu('none');
+    },
+    onFinishSketch: () => {
+      finishActiveSketch(runtime);
+      setOpenMenu('none');
+    },
+    onOpenNewSketch: () => {
+      pad.clearPad();
+      setOpenMenu((c) => (c === 'new-sketch' ? 'none' : 'new-sketch'));
+    },
+    onCreateSketchOnPlane: (plane: BasePlaneName) => {
+      createSketchOnBasePlane(runtime, plane);
+      setOpenMenu('none');
     },
   };
 }

@@ -26,7 +26,10 @@ export type UiIconName =
   | 'chevd'
   | 'chevu'
   | 'backspace'
-  | 'dock';
+  | 'dock'
+  | 'home'
+  | 'pan'
+  | 'cube';
 
 const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
   construct: 'M3 9l9-5 9 5-9 5zM3 15l9 5 9-5',
@@ -55,6 +58,9 @@ const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
   chevu: 'M6 15l6-6 6 6',
   backspace: 'M21 6H9l-6 6 6 6h12zM12 9l5 6M17 9l-5 6',
   dock: 'M4 5h16v14H4zM14 5v14',
+  home: 'M4 12l8-8 8 8M6 10v9h4v-5h4v5h4v-9',
+  pan: 'M12 3v18M3 12h18M8 7l4-4 4 4M8 17l4 4 4-4M7 8l-4 4 4 4M17 8l4 4-4 4',
+  cube: 'M12 3l9 5v8l-9 5-9-5V8zM12 13l9-5M12 13v10M12 13L3 8',
 };
 
 export type UiIconProps = {

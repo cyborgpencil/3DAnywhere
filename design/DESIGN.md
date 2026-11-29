@@ -298,7 +298,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 
 ## 15. Open questions
 
-- View cube: should the button row under the cube fold away when not in use?
+- View cube: should the button row under the cube fold away when not in use? _(Step 3 ships the rows always visible; fold-away stays a guess.)_
 - Constraint icons: is "shown by default + always with the Constrain tool + a top-rail toggle" right? _(Implemented as that reading in Step 2, still a guess to confirm.)_ Additional Step 2 guess: while Dimension is active, icons stay visible but are not tappable so mid-edge picks reach the geometry; tap-to-delete works when Dimension is not the active tool.
 - **Step 2 dimension/constraint guesses to confirm:**
   - Canvas scale is 4 CSS px/mm at zoom 1.
@@ -320,6 +320,11 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - Mouse hover previews on the desktop, matching S Pen hover — OK? And **no loupe** when dragging a node with the mouse?
 - Desktop input chips: show the mouse / wheel shortcuts instead of the finger and S Pen chips — OK?
 - **Step 1 sketch UI guesses to confirm:**
-  - Orbit gestures (one-finger drag on empty/unselected space, mouse middle-drag) do nothing in Step 1 while the ViewCube and 3D view wait for Step 3 — OK?
+  - Orbit gestures were deferred in Step 1 and are live as of Step 3 (empty one-finger drag, middle-mouse, and view-cube drag) when the camera is off-axis — OK?
   - App number pad bottom row uses `.`, `0`, and a 2-column `Done` button (with `Next ⇥` in row 2 column 4) — OK?
   - Tapping empty canvas shrinks the tool popup to a pill only once the current shape is placed (not mid-drag or before the final tap) — OK?
+- **Step 3 3D-view guesses to confirm:**
+  - Perspective field of view is 50° vertical; canvas scale stays 4 CSS px/mm at zoom 1.
+  - The Pan control is a hint, not a tool; Fit all uses the sketch-point AABB; Finish sketch discards an in-progress tool, exits the sketch, and frames default iso.
+  - New sketch on XY / XZ / YZ is implemented; Use selected face and Add plane wait for Step 4. Model and Assembly stay disabled.
+  - XZ sketch Y is −Z in world space (`yAxis = n × x`, right-handed). The 2D SVG stays for sketch-normal; Three.js is used off-axis.

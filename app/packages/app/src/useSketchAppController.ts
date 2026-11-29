@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import type { NodeId, Tool } from '@3da/core';
 import {
   getDefaultLayoutRegions,
@@ -7,6 +7,7 @@ import {
   type PopupPosition,
   type SketchScreenProps,
 } from '@3da/ui';
+import { formatViewLabel } from '../../features/view-cube/src/index';
 import type { AppRuntime } from './runtime';
 import {
   buildPanelAndDialogProps,
@@ -25,6 +26,7 @@ import {
   type PendingLeave,
 } from './useSketchNumberPad';
 import { useStep2Controller } from './useStep2Controller';
+import { useRailAndViewChrome } from './useSketchViewChrome';
 
 function formatApplyToast(label: string, isClosed: boolean, wasOver: boolean): string {
   if (wasOver) return `Added as reference · ${label} stays on`;
@@ -197,13 +199,68 @@ function useUiOverlayWiring(
   return { ...uiState, pad, handlers, backNav };
 }
 
+function assembleSketchScreenProps(deps: {
+  readonly runtime: AppRuntime;
+  readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
+  readonly toast: ReturnType<typeof useToastNotifier>['toast'];
+  readonly activeTool: Tool | null;
+  readonly numericFieldKeys: readonly string[];
+  readonly step2: ReturnType<typeof useStep2Controller>;
+  readonly ui: ReturnType<typeof useUiOverlayWiring>;
+  readonly vm: ReturnType<typeof buildSketchViewportModel>;
+  readonly visibleToolLabel: string | null;
+  readonly railGroups: ReturnType<typeof buildRailToolGroups>;
+  readonly defaultRegions: ReturnType<typeof getDefaultLayoutRegions>;
+  readonly railCallbacks: ReturnType<typeof buildRailAndMenuCallbacks>;
+  readonly chrome: ReturnType<typeof useRailAndViewChrome>;
+}): Omit<
+  SketchScreenProps,
+  'canvasRef' | 'updatePrompt' | 'recoveryPrompt' | 'storageFullBanner' | 'extraChildren'
+> & { readonly viewChrome: ReactNode } {
+  return {
+    viewport: deps.rt.viewport,
+    projectName: deps.rt.doc.name,
+    sketchName: deps.vm.sketchName,
+    activeToolLabel: deps.visibleToolLabel,
+    viewLabel: formatViewLabel(deps.rt.camera),
+    viewMode: deps.chrome.viewMode,
+    inputStatusLabel: deps.visibleToolLabel ? '1 finger draws (tool on)' : '1 finger selects node',
+    hint: deps.vm.hint,
+    toast: deps.toast,
+    openMenu: deps.ui.openMenu,
+    constraintIconsVisible: deps.step2.effectiveConstraintIconsVisible,
+    constraintIconsForcedOn: deps.step2.constraintIconsForcedOn,
+    upperTools: deps.railGroups.upper,
+    lowerTools: deps.railGroups.lower,
+    canUndo: deps.rt.history.sessionCanUndo || deps.rt.history.canUndo,
+    canRedo: deps.rt.history.sessionCanRedo || deps.rt.history.canRedo,
+    hasClosedProfile: deps.vm.hasClosedProfile,
+    hasActiveSketch: deps.rt.doc.activeSketchId !== null,
+    snapSettings: deps.rt.snapSettings,
+    scene: deps.vm.scene,
+    overlays: deps.vm.overlays,
+    canvasUnderlay: deps.chrome.canvasUnderlay,
+    viewChrome: deps.chrome.viewChrome,
+    ...buildPanelAndDialogProps({
+      runtime: deps.runtime,
+      rt: deps.rt,
+      defaultRegions: deps.defaultRegions,
+      activeTool: deps.activeTool,
+      numericFieldKeys: deps.numericFieldKeys,
+      step2: deps.step2,
+      ...deps.ui,
+    }),
+    ...deps.railCallbacks,
+  };
+}
+
 /** Coordinates Step 1 & Step 2 sketch UI state, number pad, back-order navigation, and runtime actions. */
 export function useSketchAppController(
   runtime: AppRuntime,
 ): Omit<
   SketchScreenProps,
   'canvasRef' | 'updatePrompt' | 'recoveryPrompt' | 'storageFullBanner' | 'extraChildren'
-> {
+> & { readonly viewChrome: ReactNode } {
   const rt = useRuntimeSubscriptions(runtime);
   const { toast, showToast } = useToastNotifier();
   useIdleMergeToast(rt.idleNode.lastOutcome, showToast);
@@ -234,44 +291,36 @@ export function useSketchAppController(
     activeTool && activeTool.rail.group !== 'hidden' ? rt.toolSnapshot.activeToolLabel : null;
   const railGroups = buildRailToolGroups(runtime.registry.list(), rt.toolSnapshot.activeToolId);
   const defaultRegions = getDefaultLayoutRegions(rt.viewport);
-
-  return {
-    viewport: rt.viewport,
-    projectName: rt.doc.name,
-    sketchName: vm.sketchName,
-    activeToolLabel: visibleToolLabel,
-    viewLabel: rt.camera.projection === 'orthographic' ? 'Top · Ortho' : 'Top · Persp',
-    inputStatusLabel: visibleToolLabel ? '1 finger draws (tool on)' : '1 finger selects node',
-    hint: vm.hint,
-    toast,
+  const railCallbacks = buildRailAndMenuCallbacks({
+    runtime,
     openMenu: ui.openMenu,
-    constraintIconsVisible: step2.effectiveConstraintIconsVisible,
-    constraintIconsForcedOn: step2.constraintIconsForcedOn,
-    upperTools: railGroups.upper,
-    lowerTools: railGroups.lower,
-    canUndo: rt.history.sessionCanUndo || rt.history.canUndo,
-    canRedo: rt.history.sessionCanRedo || rt.history.canRedo,
-    hasClosedProfile: vm.hasClosedProfile,
-    snapSettings: rt.snapSettings,
-    scene: vm.scene,
-    overlays: vm.overlays,
-    ...buildPanelAndDialogProps({
-      runtime,
-      rt,
-      defaultRegions,
-      activeTool,
-      numericFieldKeys,
-      step2,
-      ...ui,
-    }),
-    ...buildRailAndMenuCallbacks({
-      runtime,
-      openMenu: ui.openMenu,
-      setOpenMenu: ui.setOpenMenu,
-      pad: ui.pad,
-      step2,
-      handlers: ui.handlers,
-      showToast,
-    }),
-  };
+    setOpenMenu: ui.setOpenMenu,
+    pad: ui.pad,
+    step2,
+    handlers: ui.handlers,
+    showToast,
+  });
+  const chrome = useRailAndViewChrome({
+    runtime,
+    rt,
+    openMenu: ui.openMenu,
+    setOpenMenu: ui.setOpenMenu,
+    railCallbacks,
+    showToast,
+  });
+  return assembleSketchScreenProps({
+    runtime,
+    rt,
+    toast,
+    activeTool,
+    numericFieldKeys,
+    step2,
+    ui,
+    vm,
+    visibleToolLabel,
+    railGroups,
+    defaultRegions,
+    railCallbacks,
+    chrome,
+  });
 }

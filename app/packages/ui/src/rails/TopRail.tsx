@@ -6,6 +6,7 @@ export type TopRailProps = {
   readonly sketchName: string;
   readonly activeToolLabel: string | null;
   readonly viewLabel: string;
+  readonly viewMode: 'sketch' | '3d-view';
   readonly modeOpen: boolean;
   readonly constraintIconsVisible: boolean;
   readonly constraintIconsForcedOn?: boolean | undefined;
@@ -13,32 +14,45 @@ export type TopRailProps = {
   readonly onToggleConstraintIcons: () => void;
   readonly onToggleModeMenu: () => void;
   readonly onSelectModeSketch: () => void;
+  readonly onSelectMode3dView: () => void;
   readonly onStripTap?: (() => void) | undefined;
 };
 
 function ModeMenuDropdown({
+  viewMode,
   onSelectModeSketch,
+  onSelectMode3dView,
 }: {
+  readonly viewMode: 'sketch' | '3d-view';
   readonly onSelectModeSketch: () => void;
+  readonly onSelectMode3dView: () => void;
 }): ReactElement {
+  const sketchActive = viewMode === 'sketch';
   return (
     <div className="mode-menu" role="menu" aria-label="App modes" data-testid="mode-menu">
       <button
         type="button"
         role="menuitemradio"
-        aria-checked="true"
-        className="mode-menu__item mode-menu__item--active"
+        aria-checked={sketchActive}
+        className={`mode-menu__item${sketchActive ? ' mode-menu__item--active' : ''}`}
         onClick={onSelectModeSketch}
         data-testid="mode-option-sketch"
       >
         <UiIcon name="line" size={14} />
         <span>Sketch</span>
-        <span className="mode-menu__sub">active</span>
+        <span className="mode-menu__sub">{sketchActive ? 'active' : 'look at plane'}</span>
       </button>
-      <button type="button" role="menuitem" className="mode-menu__item" disabled>
+      <button
+        type="button"
+        role="menuitemradio"
+        aria-checked={!sketchActive}
+        className={`mode-menu__item${!sketchActive ? ' mode-menu__item--active' : ''}`}
+        onClick={onSelectMode3dView}
+        data-testid="mode-option-3d-view"
+      >
         <UiIcon name="eye" size={14} />
         <span>3D view</span>
-        <span className="mode-menu__sub">Step 3</span>
+        <span className="mode-menu__sub">{sketchActive ? 'orbit / iso' : 'active'}</span>
       </button>
       <button type="button" role="menuitem" className="mode-menu__item" disabled>
         <UiIcon name="extrude" size={14} />
@@ -85,6 +99,7 @@ function ConstraintTogglePill({
 
 function TopRailRightControls({
   viewLabel,
+  viewMode,
   modeOpen,
   constraintIconsVisible,
   constraintIconsForcedOn,
@@ -94,6 +109,7 @@ function TopRailRightControls({
 }: Pick<
   TopRailProps,
   | 'viewLabel'
+  | 'viewMode'
   | 'modeOpen'
   | 'constraintIconsVisible'
   | 'constraintIconsForcedOn'
@@ -130,7 +146,7 @@ function TopRailRightControls({
         onClick={onToggleModeMenu}
         data-testid="mode-menu-button"
       >
-        <span>SKETCH</span>
+        <span>{viewMode === 'sketch' ? 'SKETCH' : '3D VIEW'}</span>
         <span className="top-pill__chev">▾</span>
       </button>
       <span
@@ -159,6 +175,7 @@ export function TopRail({
   sketchName,
   activeToolLabel,
   viewLabel,
+  viewMode,
   modeOpen,
   constraintIconsVisible,
   constraintIconsForcedOn,
@@ -166,6 +183,7 @@ export function TopRail({
   onToggleConstraintIcons,
   onToggleModeMenu,
   onSelectModeSketch,
+  onSelectMode3dView,
   onStripTap,
 }: TopRailProps): ReactElement {
   return (
@@ -194,6 +212,7 @@ export function TopRail({
         </div>
         <TopRailRightControls
           viewLabel={viewLabel}
+          viewMode={viewMode}
           modeOpen={modeOpen}
           constraintIconsVisible={constraintIconsVisible}
           constraintIconsForcedOn={constraintIconsForcedOn}
@@ -202,7 +221,13 @@ export function TopRail({
           onToggleModeMenu={onToggleModeMenu}
         />
       </header>
-      {modeOpen ? <ModeMenuDropdown onSelectModeSketch={onSelectModeSketch} /> : null}
+      {modeOpen ? (
+        <ModeMenuDropdown
+          viewMode={viewMode}
+          onSelectModeSketch={onSelectModeSketch}
+          onSelectMode3dView={onSelectMode3dView}
+        />
+      ) : null}
     </>
   );
 }

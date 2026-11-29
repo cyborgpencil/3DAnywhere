@@ -90,7 +90,7 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
     activeRuntime.launch.subscribe,
     activeRuntime.launch.getSnapshot,
   );
-  const sketchUiProps = useSketchAppController(activeRuntime);
+  const { viewChrome, ...sketchUiProps } = useSketchAppController(activeRuntime);
 
   useEffect(() => {
     controller.start();
@@ -128,7 +128,12 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
           controller.dismissUpdate();
         },
       }}
-      extraChildren={enableTestHarness ? <TestHarnessBridge runtime={activeRuntime} /> : null}
+      extraChildren={
+        <>
+          {viewChrome}
+          {enableTestHarness ? <TestHarnessBridge runtime={activeRuntime} /> : null}
+        </>
+      }
     />
   );
 }

@@ -17,7 +17,11 @@ export type ThumbRailsProps = {
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   readonly hasClosedProfile: boolean;
+  readonly hasActiveSketch?: boolean | undefined;
   readonly onSelectTool: (toolId: string) => void;
+  readonly onFinishSketch?: (() => void) | undefined;
+  readonly onOpenNewSketch?: (() => void) | undefined;
+  readonly newSketchOpen?: boolean | undefined;
   readonly onToggleSnapMenu: () => void;
   readonly onUndo: () => void;
   readonly onRedo: () => void;
@@ -53,6 +57,8 @@ type LeftLowerRailProps = Pick<
   | 'onUndo'
   | 'onRedo'
   | 'onToggleMoreMenu'
+  | 'hasActiveSketch'
+  | 'onFinishSketch'
 >;
 
 function LeftLowerRail({
@@ -65,14 +71,17 @@ function LeftLowerRail({
   onUndo,
   onRedo,
   onToggleMoreMenu,
+  hasActiveSketch,
+  onFinishSketch,
 }: LeftLowerRailProps): ReactElement {
   return (
     <nav className="rail rail--left rail--lower" aria-label="Sketch actions">
       <button
         type="button"
-        className="rb rb--fin rb--inert"
-        disabled
-        title="Finish sketch (Step 3)"
+        className={`rb rb--fin${hasActiveSketch === false ? ' rb--inert' : ''}`}
+        disabled={hasActiveSketch === false}
+        title="Finish sketch"
+        onClick={onFinishSketch}
         data-testid="rail-finish-sketch"
       >
         <UiIcon name="check" size={22} />
@@ -132,16 +141,98 @@ function LeftThumbRails(props: LeftLowerRailProps): ReactElement {
   );
 }
 
+function NoSketchRightRail(props: {
+  readonly newSketchOpen?: boolean | undefined;
+  readonly onOpenNewSketch?: (() => void) | undefined;
+}): ReactElement {
+  return (
+    <nav className="rail rail--right rail--upper" aria-label="Model tools">
+      <button
+        type="button"
+        className={`rb${props.newSketchOpen ? ' rb--active' : ''}`}
+        onClick={props.onOpenNewSketch}
+        data-testid="rail-new-sketch"
+      >
+        <UiIcon name="rect" size={22} />
+        <span>New sketch</span>
+      </button>
+      <button
+        type="button"
+        className="rb rb--inert"
+        disabled
+        title="Add plane (Step 4)"
+        data-testid="rail-plane"
+      >
+        <UiIcon name="layers" size={22} />
+        <span>Plane</span>
+      </button>
+      <button
+        type="button"
+        className="rb rb--inert"
+        disabled
+        title="Axis (coming later)"
+        data-testid="rail-axis"
+      >
+        <UiIcon name="line" size={22} />
+        <span>Axis</span>
+      </button>
+      <button
+        type="button"
+        className="rb rb--inert"
+        disabled
+        title="Extrude (Step 4)"
+        data-testid="rail-extrude"
+      >
+        <UiIcon name="extrude" size={22} />
+        <span>Extrude</span>
+      </button>
+      <button
+        type="button"
+        className="rb rb--inert"
+        disabled
+        title="Measure (coming later)"
+        data-testid="rail-measure"
+      >
+        <UiIcon name="dim" size={22} />
+        <span>Measure</span>
+      </button>
+      <button
+        type="button"
+        className="rb rb--inert"
+        disabled
+        title="Move (coming later)"
+        data-testid="rail-move"
+      >
+        <UiIcon name="hand" size={22} />
+        <span>Move</span>
+      </button>
+    </nav>
+  );
+}
+
 function RightThumbRails({
   upperTools,
   lowerTools,
   hasClosedProfile,
+  hasActiveSketch,
   onSelectTool,
   onExtrudeTap,
+  onOpenNewSketch,
+  newSketchOpen,
 }: Pick<
   ThumbRailsProps,
-  'upperTools' | 'lowerTools' | 'hasClosedProfile' | 'onSelectTool' | 'onExtrudeTap'
+  | 'upperTools'
+  | 'lowerTools'
+  | 'hasClosedProfile'
+  | 'hasActiveSketch'
+  | 'onSelectTool'
+  | 'onExtrudeTap'
+  | 'onOpenNewSketch'
+  | 'newSketchOpen'
 >): ReactElement {
+  if (hasActiveSketch === false) {
+    return <NoSketchRightRail newSketchOpen={newSketchOpen} onOpenNewSketch={onOpenNewSketch} />;
+  }
   const renderToolBtn = (tool: RailToolItem) => (
     <button
       key={tool.id}
@@ -216,13 +307,18 @@ export function ThumbRails(props: ThumbRailsProps): ReactElement {
         onUndo={props.onUndo}
         onRedo={props.onRedo}
         onToggleMoreMenu={props.onToggleMoreMenu}
+        hasActiveSketch={props.hasActiveSketch}
+        onFinishSketch={props.onFinishSketch}
       />
       <RightThumbRails
         upperTools={props.upperTools}
         lowerTools={props.lowerTools}
         hasClosedProfile={props.hasClosedProfile}
+        hasActiveSketch={props.hasActiveSketch}
         onSelectTool={props.onSelectTool}
         onExtrudeTap={props.onExtrudeTap}
+        onOpenNewSketch={props.onOpenNewSketch}
+        newSketchOpen={props.newSketchOpen}
       />
     </>
   );

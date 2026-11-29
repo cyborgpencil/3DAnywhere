@@ -1,0 +1,146 @@
+import { useMemo, type ReactElement, type ReactNode } from 'react';
+import type { CameraState, ProjectDocument } from '@3da/core';
+import { WorldViewCanvas } from '@3da/render';
+import { NewSketchPanel, ViewCubeCluster, type ViewCubeFace } from '@3da/ui';
+import { isSketchNormalView, viewModeFromCamera } from '../../features/view-cube/src/index';
+import type { AppRuntime } from './runtime';
+import { getActivePlaneFrame } from './sketchProjection';
+import {
+  applyClusterZoom,
+  applyFitAll,
+  applyHome,
+  applyIsoCorner,
+  applyNamedCubeView,
+  applyOrbitDrag,
+  applyRoll,
+  applyToggleProjection,
+  lookAtActiveSketch,
+} from './sketchViewCubeHandlers';
+import { buildWorldSketchModel } from './worldSketchBuilder';
+
+export function useSketchViewChrome(deps: {
+  readonly runtime: AppRuntime;
+  readonly doc: ProjectDocument;
+  readonly camera: CameraState;
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly gridSizeMm: number;
+  readonly viewMode: 'sketch' | '3d-view';
+  readonly newSketchOpen: boolean;
+  readonly onCreateSketchOnPlane: (plane: 'XY' | 'XZ' | 'YZ') => void;
+  readonly onCloseNewSketch: () => void;
+  readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+}): { readonly canvasUnderlay: ReactNode; readonly viewChrome: ReactNode } {
+  const { runtime, doc, camera, viewport, gridSizeMm } = deps;
+  const model = useMemo(() => buildWorldSketchModel(doc), [doc]);
+  const sketchNormal = isSketchNormalView(camera, getActivePlaneFrame(doc).normal);
+
+  const canvasUnderlay: ReactElement = (
+    <WorldViewCanvas
+      visible={deps.viewMode === '3d-view'}
+      camera={camera}
+      viewport={viewport}
+      frame={model.renderFrame}
+      gridSizeMm={gridSizeMm}
+      lines={model.lines}
+      polylines={model.polylines}
+      points={model.points}
+    />
+  );
+
+  const viewChrome: ReactElement = (
+    <>
+      <ViewCubeCluster
+        viewport={viewport}
+        projection={camera.projection}
+        sketchNormal={sketchNormal}
+        onFacePick={(face: ViewCubeFace, u, v) => {
+          applyNamedCubeView(runtime, face, u, v);
+        }}
+        onIsoCorner={() => {
+          applyIsoCorner(runtime);
+        }}
+        onRoll={(sign) => {
+          applyRoll(runtime, sign);
+        }}
+        onHome={() => {
+          applyHome(runtime);
+        }}
+        onFitAll={() => {
+          applyFitAll(runtime);
+        }}
+        onZoom={(scaleOut) => {
+          applyClusterZoom(runtime, scaleOut);
+        }}
+        onPanHint={() => {
+          deps.showToast('Pan with two fingers, or Shift + middle drag', 'warn');
+        }}
+        onToggleProjection={() => {
+          applyToggleProjection(runtime);
+        }}
+        onLookAt={() => {
+          lookAtActiveSketch(runtime);
+        }}
+        onOrbitDrag={(delta) => {
+          applyOrbitDrag(runtime, delta);
+        }}
+      />
+      {deps.newSketchOpen ? (
+        <NewSketchPanel
+          viewport={viewport}
+          top={96}
+          onChooseBasePlane={deps.onCreateSketchOnPlane}
+          onCancel={deps.onCloseNewSketch}
+        />
+      ) : null}
+    </>
+  );
+
+  return { canvasUnderlay, viewChrome };
+}
+
+export function useRailAndViewChrome(deps: {
+  readonly runtime: AppRuntime;
+  readonly rt: {
+    readonly doc: ProjectDocument;
+    readonly camera: CameraState;
+    readonly viewport: { readonly width: number; readonly height: number };
+    readonly snapSettings: { readonly gridSizeMm: number };
+  };
+  readonly openMenu: 'none' | 'snap' | 'mode' | 'more' | 'new-sketch';
+  readonly setOpenMenu: (
+    fn:
+      | 'none'
+      | 'snap'
+      | 'mode'
+      | 'more'
+      | 'new-sketch'
+      | ((
+          c: 'none' | 'snap' | 'mode' | 'more' | 'new-sketch',
+        ) => 'none' | 'snap' | 'mode' | 'more' | 'new-sketch'),
+  ) => void;
+  readonly railCallbacks: {
+    readonly onCreateSketchOnPlane: (plane: 'XY' | 'XZ' | 'YZ') => void;
+  };
+  readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+}): {
+  readonly viewMode: 'sketch' | '3d-view';
+  readonly canvasUnderlay: ReactNode;
+  readonly viewChrome: ReactNode;
+} {
+  const viewMode = viewModeFromCamera(deps.rt.camera, getActivePlaneFrame(deps.rt.doc).normal);
+  const chrome = useSketchViewChrome({
+    runtime: deps.runtime,
+    doc: deps.rt.doc,
+    camera: deps.rt.camera,
+    viewport: deps.rt.viewport,
+    gridSizeMm: deps.rt.snapSettings.gridSizeMm,
+    viewMode,
+    newSketchOpen: deps.openMenu === 'new-sketch',
+    onCreateSketchOnPlane: deps.railCallbacks.onCreateSketchOnPlane,
+    onCloseNewSketch: () => {
+      deps.setOpenMenu('none');
+    },
+    showToast: deps.showToast,
+  });
+  return { viewMode, canvasUnderlay: chrome.canvasUnderlay, viewChrome: chrome.viewChrome };
+}
