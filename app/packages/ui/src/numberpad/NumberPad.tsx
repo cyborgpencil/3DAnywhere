@@ -37,6 +37,80 @@ function DigitRow({
   );
 }
 
+function NumberPadGrid({
+  allowNegative,
+  hasNextField,
+  onKey,
+  onNext,
+  onDone,
+}: {
+  readonly allowNegative: boolean;
+  readonly hasNextField: boolean;
+  readonly onKey: (key: NumberPadKey) => void;
+  readonly onNext: () => void;
+  readonly onDone: () => void;
+}): ReactElement {
+  return (
+    <>
+      <DigitRow digits={['7', '8', '9']} onKey={onKey} />
+      <button
+        type="button"
+        className="numpad__key"
+        aria-label="Backspace"
+        onClick={() => {
+          onKey('backspace');
+        }}
+        data-testid="numpad-backspace"
+      >
+        <UiIcon name="backspace" size={16} />
+      </button>
+      <DigitRow digits={['4', '5', '6']} onKey={onKey} />
+      <button
+        type="button"
+        className="numpad__key numpad__key--next"
+        disabled={!hasNextField}
+        onClick={onNext}
+        data-testid="numpad-next"
+      >
+        Next ⇥
+      </button>
+      <DigitRow digits={['1', '2', '3']} onKey={onKey} />
+      <button
+        type="button"
+        className="numpad__key"
+        disabled={!allowNegative}
+        aria-label="Toggle minus sign"
+        onClick={() => {
+          onKey('-');
+        }}
+        data-testid="numpad-minus"
+      >
+        −
+      </button>
+      <button
+        type="button"
+        className="numpad__key"
+        aria-label="Decimal point"
+        onClick={() => {
+          onKey('.');
+        }}
+        data-testid="numpad-dot"
+      >
+        .
+      </button>
+      <DigitRow digits={['0']} onKey={onKey} />
+      <button
+        type="button"
+        className="numpad__key numpad__key--done"
+        onClick={onDone}
+        data-testid="numpad-done"
+      >
+        Done
+      </button>
+    </>
+  );
+}
+
 /** Lower-right app number pad matching design/DESIGN.md §4/§5 and sketch.py. */
 export function NumberPad({
   state,
@@ -81,65 +155,13 @@ export function NumberPad({
         </span>
         <span>{state.unit}</span>
       </div>
-
-      <DigitRow digits={['7', '8', '9']} onKey={onKey} />
-      <button
-        type="button"
-        className="numpad__key"
-        aria-label="Backspace"
-        onClick={() => {
-          onKey('backspace');
-        }}
-        data-testid="numpad-backspace"
-      >
-        <UiIcon name="backspace" size={16} />
-      </button>
-
-      <DigitRow digits={['4', '5', '6']} onKey={onKey} />
-      <button
-        type="button"
-        className="numpad__key numpad__key--next"
-        disabled={!hasNextField}
-        onClick={onNext}
-        data-testid="numpad-next"
-      >
-        Next ⇥
-      </button>
-
-      <DigitRow digits={['1', '2', '3']} onKey={onKey} />
-      <button
-        type="button"
-        className="numpad__key"
-        disabled={!state.allowNegative}
-        aria-label="Toggle minus sign"
-        onClick={() => {
-          onKey('-');
-        }}
-        data-testid="numpad-minus"
-      >
-        −
-      </button>
-
-      <button
-        type="button"
-        className="numpad__key"
-        aria-label="Decimal point"
-        onClick={() => {
-          onKey('.');
-        }}
-        data-testid="numpad-dot"
-      >
-        .
-      </button>
-      <DigitRow digits={['0']} onKey={onKey} />
-      <button
-        type="button"
-        className="numpad__key numpad__key--done"
-        onClick={onDone}
-        data-testid="numpad-done"
-      >
-        Done
-      </button>
+      <NumberPadGrid
+        allowNegative={state.allowNegative}
+        hasNextField={hasNextField}
+        onKey={onKey}
+        onNext={onNext}
+        onDone={onDone}
+      />
     </section>
   );
 }

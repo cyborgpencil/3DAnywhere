@@ -309,6 +309,48 @@ function PopupEnumSection({
   );
 }
 
+function PopupHeader({
+  icon,
+  title,
+  drag,
+  onCollapse,
+}: {
+  readonly icon: UiIconName;
+  readonly title: string;
+  readonly drag: ReturnType<typeof usePopupDrag>;
+  readonly onCollapse: () => void;
+}): ReactElement {
+  return (
+    <div className="pop-h">
+      <button
+        type="button"
+        className="pop-h__grip"
+        aria-label="Drag popup"
+        onPointerDown={drag.onGripDown}
+        onPointerMove={drag.onGripMove}
+        onPointerUp={drag.onGripUp}
+        onPointerCancel={drag.onGripUp}
+        data-testid="tool-popup-grip"
+      >
+        ⋮⋮
+      </button>
+      <UiIcon name={icon} size={16} />
+      <span className="pop-h__title">{title}</span>
+      <span className="pop-h__tools">
+        <button
+          type="button"
+          className="pop-h__icon-btn"
+          aria-label="Collapse to pill"
+          onClick={onCollapse}
+          data-testid="tool-popup-collapse"
+        >
+          <UiIcon name="chevd" size={15} />
+        </button>
+      </span>
+    </div>
+  );
+}
+
 /** Lower-left floating tool popup matching design/DESIGN.md §4/§5 and sketch.py. */
 export function ToolPopup(props: ToolPopupProps): ReactElement {
   const popupRef = useRef<HTMLElement>(null);
@@ -339,33 +381,12 @@ export function ToolPopup(props: ToolPopupProps): ReactElement {
         onApply={props.onApply}
         onCancel={props.onCancel}
       />
-      <div className="pop-h">
-        <button
-          type="button"
-          className="pop-h__grip"
-          aria-label="Drag popup"
-          onPointerDown={drag.onGripDown}
-          onPointerMove={drag.onGripMove}
-          onPointerUp={drag.onGripUp}
-          onPointerCancel={drag.onGripUp}
-          data-testid="tool-popup-grip"
-        >
-          ⋮⋮
-        </button>
-        <UiIcon name={props.icon} size={16} />
-        <span className="pop-h__title">{props.title}</span>
-        <span className="pop-h__tools">
-          <button
-            type="button"
-            className="pop-h__icon-btn"
-            aria-label="Collapse to pill"
-            onClick={props.onCollapse}
-            data-testid="tool-popup-collapse"
-          >
-            <UiIcon name="chevd" size={15} />
-          </button>
-        </span>
-      </div>
+      <PopupHeader
+        icon={props.icon}
+        title={props.title}
+        drag={drag}
+        onCollapse={props.onCollapse}
+      />
       <PopupFieldSection
         heading="SIZE"
         items={sizeParams}

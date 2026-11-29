@@ -42,11 +42,11 @@ function useRuntimeSubscriptions(runtime: AppRuntime) {
     runtime.subscribeInputDevice,
     runtime.getLastInputDevice,
   );
-  const subscribeHist = useCallback(
-    (listener: () => void) => runtime.store.on('history', listener),
-    [runtime],
-  );
-  const history = useSyncExternalStore(subscribeHist, runtime.store.getHistorySnapshot);
+  const [history, setHistory] = useState(() => runtime.store.getHistorySnapshot());
+  useEffect(() => {
+    setHistory(runtime.store.getHistorySnapshot());
+    return runtime.store.on('history', setHistory);
+  }, [runtime]);
   return { doc, camera, toolSnapshot, snapSettings, idleNode, viewport, lastInputDevice, history };
 }
 
@@ -210,17 +210,12 @@ function buildRailAndMenuCallbacks(deps: {
   };
 }
 
-function assembleSketchScreenProps(deps: {
+function buildPanelAndDialogProps(deps: {
   readonly runtime: AppRuntime;
   readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
-  readonly vm: ReturnType<typeof buildSketchViewportModel>;
-  readonly railGroups: ReturnType<typeof buildRailToolGroups>;
   readonly defaultRegions: ReturnType<typeof getDefaultLayoutRegions>;
-  readonly visibleToolLabel: string | null;
   readonly activeTool: Tool | null;
   readonly numericFieldKeys: readonly string[];
-  readonly openMenu: OpenMenuKind;
-  readonly setOpenMenu: (fn: OpenMenuKind | ((c: OpenMenuKind) => OpenMenuKind)) => void;
   readonly popupCollapsed: boolean;
   readonly setPopupCollapsed: (v: boolean) => void;
   readonly popupPos: PopupPosition | null;
@@ -229,17 +224,11 @@ function assembleSketchScreenProps(deps: {
   readonly setPendingLeave: (p: PendingLeave) => void;
   readonly leaveAppPromptOpen: boolean;
   readonly setLeaveAppPromptOpen: (v: boolean) => void;
-  readonly toast: ToastMessage | null;
-  readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly pad: ReturnType<typeof useNumberPadControls>;
   readonly handlers: ReturnType<typeof useStep1ToolHandlers>;
   readonly backNav: ReturnType<typeof useBackNavigation>;
-}): Omit<
-  SketchScreenProps,
-  'canvasRef' | 'updatePrompt' | 'recoveryPrompt' | 'storageFullBanner' | 'extraChildren'
-> {
-  const { runtime, rt, vm, railGroups, defaultRegions, visibleToolLabel, activeTool, pad, handlers } =
-    deps;
+}) {
+  const { runtime, rt, defaultRegions, activeTool, pad, handlers } = deps;
   const activeToolPanel = buildActiveToolPanelProps({
     activeTool,
     toolSnapshot: rt.toolSnapshot,
@@ -261,23 +250,6 @@ function assembleSketchScreenProps(deps: {
   });
 
   return {
-    viewport: rt.viewport,
-    projectName: rt.doc.name,
-    sketchName: vm.sketchName,
-    activeToolLabel: visibleToolLabel,
-    viewLabel: rt.camera.projection === 'orthographic' ? 'Top · Ortho' : 'Top · Persp',
-    inputStatusLabel: visibleToolLabel ? '1 finger draws (tool on)' : '1 finger selects node',
-    hint: vm.hint,
-    toast: deps.toast,
-    openMenu: deps.openMenu,
-    upperTools: railGroups.upper,
-    lowerTools: railGroups.lower,
-    canUndo: rt.history.sessionCanUndo || rt.history.canUndo,
-    canRedo: rt.history.sessionCanRedo || rt.history.canRedo,
-    hasClosedProfile: vm.hasClosedProfile,
-    snapSettings: rt.snapSettings,
-    scene: vm.scene,
-    overlays: vm.overlays,
     activeToolPanel: activeToolPanel
       ? {
           ...activeToolPanel,
@@ -316,37 +288,106 @@ function assembleSketchScreenProps(deps: {
       },
       onConfirmLeave: deps.backNav.confirmLeaveApp,
     },
+  };
+}
+
+function assembleSketchScreenProps(deps: {
+  readonly runtime: AppRuntime;
+  readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
+  readonly vm: ReturnType<typeof buildSketchViewportModel>;
+  readonly railGroups: ReturnType<typeof buildRailToolGroups>;
+  readonly defaultRegions: ReturnType<typeof getDefaultLayoutRegions>;
+  readonly visibleToolLabel: string | null;
+  readonly activeTool: Tool | null;
+  readonly numericFieldKeys: readonly string[];
+  readonly openMenu: OpenMenuKind;
+  readonly setOpenMenu: (fn: OpenMenuKind | ((c: OpenMenuKind) => OpenMenuKind)) => void;
+  readonly popupCollapsed: boolean;
+  readonly setPopupCollapsed: (v: boolean) => void;
+  readonly popupPos: PopupPosition | null;
+  readonly setPopupPos: (pos: PopupPosition | null) => void;
+  readonly pendingLeave: PendingLeave;
+  readonly setPendingLeave: (p: PendingLeave) => void;
+  readonly leaveAppPromptOpen: boolean;
+  readonly setLeaveAppPromptOpen: (v: boolean) => void;
+  readonly toast: ToastMessage | null;
+  readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+  readonly pad: ReturnType<typeof useNumberPadControls>;
+  readonly handlers: ReturnType<typeof useStep1ToolHandlers>;
+  readonly backNav: ReturnType<typeof useBackNavigation>;
+}): Omit<
+  SketchScreenProps,
+  'canvasRef' | 'updatePrompt' | 'recoveryPrompt' | 'storageFullBanner' | 'extraChildren'
+> {
+  const { rt, vm, railGroups, visibleToolLabel } = deps;
+  return {
+    viewport: rt.viewport,
+    projectName: rt.doc.name,
+    sketchName: vm.sketchName,
+    activeToolLabel: visibleToolLabel,
+    viewLabel: rt.camera.projection === 'orthographic' ? 'Top · Ortho' : 'Top · Persp',
+    inputStatusLabel: visibleToolLabel ? '1 finger draws (tool on)' : '1 finger selects node',
+    hint: vm.hint,
+    toast: deps.toast,
+    openMenu: deps.openMenu,
+    upperTools: railGroups.upper,
+    lowerTools: railGroups.lower,
+    canUndo: rt.history.sessionCanUndo || rt.history.canUndo,
+    canRedo: rt.history.sessionCanRedo || rt.history.canRedo,
+    hasClosedProfile: vm.hasClosedProfile,
+    snapSettings: rt.snapSettings,
+    scene: vm.scene,
+    overlays: vm.overlays,
+    ...buildPanelAndDialogProps(deps),
     ...buildRailAndMenuCallbacks(deps),
   };
 }
 
-/** Coordinates Step 1 sketch UI state, number pad, back-order navigation, and runtime actions. */
-export function useSketchAppController(runtime: AppRuntime): Omit<
-  SketchScreenProps,
-  'canvasRef' | 'updatePrompt' | 'recoveryPrompt' | 'storageFullBanner' | 'extraChildren'
-> {
-  const rt = useRuntimeSubscriptions(runtime);
+function useIdleMergeToast(
+  lastOutcome: ReturnType<AppRuntime['idleNodeController']['getSnapshot']>['lastOutcome'],
+  showToast: (text: string, tone?: 'success' | 'warn') => void,
+): void {
+  const lastOutcomeRef = useRef(lastOutcome);
+  useEffect(() => {
+    if (lastOutcome && lastOutcome !== lastOutcomeRef.current) {
+      lastOutcomeRef.current = lastOutcome;
+      if (lastOutcome.kind === 'merged') {
+        showToast(lastOutcome.toast);
+      }
+    }
+  }, [lastOutcome, showToast]);
+}
+
+function createBackActionExecutor(
+  setLeaveAppPromptOpen: (v: boolean) => void,
+  setPendingLeave: (p: PendingLeave) => void,
+  clearPad: () => void,
+  setOpenMenu: (m: OpenMenuKind) => void,
+  requestLeaveOrSwitch: (id: string | null) => void,
+) {
+  return (action: BackAction): void => {
+    if (action === 'close-leave-app-prompt') setLeaveAppPromptOpen(false);
+    else if (action === 'close-leave-tool-prompt') setPendingLeave(null);
+    else if (action === 'close-numpad') clearPad();
+    else if (action === 'close-menu') setOpenMenu('none');
+    else if (action === 'prompt-leave-tool') setPendingLeave({ kind: 'deactivate' });
+    else if (action === 'leave-tool') requestLeaveOrSwitch(null);
+    else if (action === 'prompt-leave-app') setLeaveAppPromptOpen(true);
+  };
+}
+
+function useUiOverlayWiring(
+  runtime: AppRuntime,
+  rt: ReturnType<typeof useRuntimeSubscriptions>,
+  activeTool: Tool | null,
+  numericFieldKeys: readonly string[],
+  showToast: (text: string, tone?: 'success' | 'warn') => void,
+) {
   const [openMenu, setOpenMenu] = useState<OpenMenuKind>('none');
   const [popupCollapsed, setPopupCollapsed] = useState(false);
   const [popupPos, setPopupPos] = useState<PopupPosition | null>(null);
   const [pendingLeave, setPendingLeave] = useState<PendingLeave>(null);
   const [leaveAppPromptOpen, setLeaveAppPromptOpen] = useState(false);
-  const { toast, showToast } = useToastNotifier();
-  const lastOutcomeRef = useRef(rt.idleNode.lastOutcome);
-
-  useEffect(() => {
-    if (rt.idleNode.lastOutcome && rt.idleNode.lastOutcome !== lastOutcomeRef.current) {
-      lastOutcomeRef.current = rt.idleNode.lastOutcome;
-      if (rt.idleNode.lastOutcome.kind === 'merged') {
-        showToast(rt.idleNode.lastOutcome.toast);
-      }
-    }
-  }, [rt.idleNode.lastOutcome, showToast]);
-
-  const activeTool = runtime.toolManager.getActiveTool();
-  const numericFieldKeys =
-    activeTool?.params.filter((p) => p.kind !== 'boolean' && p.kind !== 'enum').map((p) => p.key) ??
-    [];
   const pad = useNumberPadControls(runtime, numericFieldKeys);
   const handlers = useStep1ToolHandlers(
     runtime,
@@ -357,7 +398,6 @@ export function useSketchAppController(runtime: AppRuntime): Omit<
     setPopupPos,
     setPendingLeave,
   );
-
   const backNav = useBackNavigation({
     getState: () => ({
       leaveAppPromptOpen,
@@ -367,17 +407,14 @@ export function useSketchAppController(runtime: AppRuntime): Omit<
       activeToolId: rt.toolSnapshot.activeToolId,
       canLeave: rt.toolSnapshot.canLeave,
     }),
-    onAction: (action: BackAction) => {
-      if (action === 'close-leave-app-prompt') setLeaveAppPromptOpen(false);
-      else if (action === 'close-leave-tool-prompt') setPendingLeave(null);
-      else if (action === 'close-numpad') pad.clearPad();
-      else if (action === 'close-menu') setOpenMenu('none');
-      else if (action === 'prompt-leave-tool') setPendingLeave({ kind: 'deactivate' });
-      else if (action === 'leave-tool') handlers.requestLeaveOrSwitch(null);
-      else if (action === 'prompt-leave-app') setLeaveAppPromptOpen(true);
-    },
+    onAction: createBackActionExecutor(
+      setLeaveAppPromptOpen,
+      setPendingLeave,
+      pad.clearPad,
+      setOpenMenu,
+      handlers.requestLeaveOrSwitch,
+    ),
   });
-
   useRuntimeActionHooks({
     runtime,
     activeTool,
@@ -395,30 +432,7 @@ export function useSketchAppController(runtime: AppRuntime): Omit<
     clearPad: pad.clearPad,
     ...handlers,
   });
-
-  const vm = buildSketchViewportModel({
-    doc: rt.doc,
-    camera: rt.camera,
-    viewport: rt.viewport,
-    gridSizeMm: rt.snapSettings.gridSizeMm,
-    toolSnapshot: rt.toolSnapshot,
-    idleNode: rt.idleNode,
-    lastInputDevice: rt.lastInputDevice,
-  });
-  const railGroups = buildRailToolGroups(runtime.registry.list(), rt.toolSnapshot.activeToolId);
-  const defaultRegions = getDefaultLayoutRegions(rt.viewport);
-  const visibleToolLabel =
-    activeTool && activeTool.rail.group !== 'hidden' ? rt.toolSnapshot.activeToolLabel : null;
-
-  return assembleSketchScreenProps({
-    runtime,
-    rt,
-    vm,
-    railGroups,
-    defaultRegions,
-    visibleToolLabel,
-    activeTool,
-    numericFieldKeys,
+  return {
     openMenu,
     setOpenMenu,
     popupCollapsed,
@@ -429,10 +443,48 @@ export function useSketchAppController(runtime: AppRuntime): Omit<
     setPendingLeave,
     leaveAppPromptOpen,
     setLeaveAppPromptOpen,
-    toast,
-    showToast,
     pad,
     handlers,
     backNav,
+  };
+}
+
+/** Coordinates Step 1 sketch UI state, number pad, back-order navigation, and runtime actions. */
+export function useSketchAppController(runtime: AppRuntime): Omit<
+  SketchScreenProps,
+  'canvasRef' | 'updatePrompt' | 'recoveryPrompt' | 'storageFullBanner' | 'extraChildren'
+> {
+  const rt = useRuntimeSubscriptions(runtime);
+  const { toast, showToast } = useToastNotifier();
+  useIdleMergeToast(rt.idleNode.lastOutcome, showToast);
+  const activeTool = runtime.toolManager.getActiveTool();
+  const numericFieldKeys =
+    activeTool?.params.filter((p) => p.kind !== 'boolean' && p.kind !== 'enum').map((p) => p.key) ??
+    [];
+  const ui = useUiOverlayWiring(runtime, rt, activeTool, numericFieldKeys, showToast);
+  const vm = buildSketchViewportModel({
+    doc: rt.doc,
+    camera: rt.camera,
+    viewport: rt.viewport,
+    gridSizeMm: rt.snapSettings.gridSizeMm,
+    toolSnapshot: rt.toolSnapshot,
+    idleNode: rt.idleNode,
+    lastInputDevice: rt.lastInputDevice,
+  });
+  const visibleToolLabel =
+    activeTool && activeTool.rail.group !== 'hidden' ? rt.toolSnapshot.activeToolLabel : null;
+
+  return assembleSketchScreenProps({
+    runtime,
+    rt,
+    vm,
+    railGroups: buildRailToolGroups(runtime.registry.list(), rt.toolSnapshot.activeToolId),
+    defaultRegions: getDefaultLayoutRegions(rt.viewport),
+    visibleToolLabel,
+    activeTool,
+    numericFieldKeys,
+    toast,
+    showToast,
+    ...ui,
   });
 }

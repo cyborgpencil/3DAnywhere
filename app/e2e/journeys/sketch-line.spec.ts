@@ -1,19 +1,72 @@
 import { expect, test } from '@playwright/test';
+import { addSketchDimensionCommand, addSketchEntityCommand } from '@3da/core';
 import { createHarnessClient, createInputDriver } from '../drivers';
+import { buildExpectedResetDoc } from '../fixtures/sketchParityDoc';
+
+const EXPECTED_LINE_LOOP_DOC = buildExpectedResetDoc((sketchId, nextId) => {
+  const p0 = nextId();
+  const p1 = nextId();
+  const p2 = nextId();
+  const p3 = nextId();
+  const l0 = nextId();
+  const l1 = nextId();
+  const l2 = nextId();
+  const l3 = nextId();
+  const dClose = nextId();
+  return [
+    addSketchEntityCommand(sketchId, { id: p0, kind: 'point', xMm: 0, yMm: 0, construction: false }),
+    addSketchEntityCommand(sketchId, { id: p1, kind: 'point', xMm: 30, yMm: 0, construction: false }),
+    addSketchEntityCommand(sketchId, { id: p2, kind: 'point', xMm: 30, yMm: 20, construction: false }),
+    addSketchEntityCommand(sketchId, { id: p3, kind: 'point', xMm: 0, yMm: 20, construction: false }),
+    addSketchEntityCommand(sketchId, { id: l0, kind: 'line', startPointId: p0, endPointId: p1, construction: false }),
+    addSketchEntityCommand(sketchId, { id: l1, kind: 'line', startPointId: p1, endPointId: p2, construction: false }),
+    addSketchEntityCommand(sketchId, { id: l2, kind: 'line', startPointId: p2, endPointId: p3, construction: false }),
+    addSketchEntityCommand(sketchId, { id: l3, kind: 'line', startPointId: p3, endPointId: p0, construction: false }),
+    addSketchDimensionCommand(sketchId, {
+      id: dClose,
+      kind: 'length',
+      entityIds: [l3],
+      value: 20,
+      locked: true,
+      reference: false,
+      labelOffsetMm: { x: 0, y: 14 },
+    }),
+  ];
+});
 
 test.describe('sketch.line input parity journey', () => {
-  test.fixme('matches document across mouse, touch, and pen', async ({ page }, testInfo) => {
+  test('closes a line loop by tapping first node, checks Apply/Discard prompt, and matches across drivers', async ({
+    page,
+  }, testInfo) => {
     await page.goto('/');
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
 
     try {
       await harness.reset({ deterministicIds: true, withActiveSketch: true });
-      await harness.activateTool('sketch.line');
-      await driver.tap({ dx: 40, dy: -40 });
-      await harness.applyTool();
-      const doc = await harness.readDocument();
-      expect(doc.activeSketchId).not.toBeNull();
+      await page.getByTestId('rail-tool-sketch.line').click();
+
+      await driver.tap({ dx: 0, dy: 0 });
+      await driver.tap({ dx: 120, dy: 0 });
+      await driver.tap({ dx: 120, dy: -80 });
+      await driver.tap({ dx: 0, dy: -80 });
+      await driver.tap({ dx: 0, dy: 0 });
+
+      await page.getByTestId('tool-popup-apply').click();
+      await expect(page.getByTestId('canvas-overlays')).toContainText('Profile 1 · closed');
+      await expect(page.getByTestId('rail-extrude')).toBeVisible();
+      expect(await harness.readDocument()).toEqual(EXPECTED_LINE_LOOP_DOC);
+
+      // Leaving with unapplied work opens Apply / Discard prompt; Discard keeps document untouched.
+      await driver.tap({ dx: 160, dy: -40 });
+      await driver.tap({ dx: 200, dy: -40 });
+      await page.getByTestId('rail-tool-sketch.line').click();
+      await expect(page.getByTestId('leave-tool-prompt')).toBeVisible();
+
+      await page.getByTestId('leave-tool-discard').click();
+      await expect(page.getByTestId('leave-tool-prompt')).toHaveCount(0);
+      await expect(page.getByTestId('tool-popup')).toHaveCount(0);
+      expect(await harness.readDocument()).toEqual(EXPECTED_LINE_LOOP_DOC);
     } finally {
       await driver.dispose();
     }

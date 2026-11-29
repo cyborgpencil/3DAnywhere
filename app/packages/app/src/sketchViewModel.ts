@@ -77,16 +77,29 @@ export function isSessionReadyToApply(
   }
 }
 
-/** True when geometry is already placed and tapping empty canvas should shrink popup to a pill. */
+/** True when geometry is already placed (not mid-hover/drag) and empty tap should shrink popup to a pill. */
 export function canShrinkOnEmptyTap(
   toolId: string | null,
   paramValues: Readonly<Record<string, ParamFieldState>>,
   preview: PreviewGeometry | null,
 ): boolean {
-  if (!isSessionReadyToApply(toolId, paramValues, preview)) {
+  if (!isSessionReadyToApply(toolId, paramValues, preview) || !preview) {
     return false;
   }
-  return toolId === 'sketch.line' ? Boolean(preview?.closedPolygonMm) : true;
+  switch (toolId) {
+    case 'sketch.node':
+      return (preview.dimensions?.length ?? 0) > 0;
+    case 'sketch.rect':
+      return preview.segments.length === 4 && preview.segments.every((s) => !s.dashed);
+    case 'sketch.circle':
+      return (preview.circles?.length ?? 0) > 0 && (preview.circles?.every((c) => !c.dashed) ?? false);
+    case 'sketch.arc':
+      return (preview.arcs?.length ?? 0) > 0 && (preview.arcs?.every((a) => !a.dashed) ?? false);
+    case 'sketch.line':
+      return Boolean(preview.closedPolygonMm);
+    default:
+      return false;
+  }
 }
 
 export function buildContextualHint(

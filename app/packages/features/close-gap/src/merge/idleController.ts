@@ -162,13 +162,47 @@ function commitIdleDragEnd(
   };
 }
 
+function handleIdleDrag(
+  event: DragToolEvent,
+  options: IdleNodeControllerOptions,
+  getSnapshot: () => IdleNodeSnapshot,
+  publish: (next: IdleNodeSnapshot) => void,
+  pickAtScreen: (pt: Point2D) => NodeId | null,
+): void {
+  const snapshot = getSnapshot();
+  const sketch = activeSketchFromStore(options.store);
+  if (!sketch || snapshot.selectedPointId === null) {
+    return;
+  }
+  if (event.kind === 'dragStart' && pickAtScreen(event.start) !== snapshot.selectedPointId) {
+    return;
+  }
+  if (event.kind === 'dragMove' && !snapshot.dragState) {
+    return;
+  }
+  const ptMm = options.projectToSketch(event.position);
+  if (!ptMm) {
+    return;
+  }
+  const pointId = snapshot.selectedPointId;
+  const snap = buildIdleSnap(sketch, pointId, ptMm, options.snap);
+  publish({
+    ...snapshot,
+    dragState: {
+      pointId,
+      currentMm: snap.positionMm,
+      snap,
+      willUnlockDimensionIds: lockedIncidentIds(sketch, pointId),
+    },
+  });
+}
+
 function handleIdleInputEvent(
   event: ToolEvent,
   options: IdleNodeControllerOptions,
   getSnapshot: () => IdleNodeSnapshot,
   publish: (next: IdleNodeSnapshot) => void,
   pickAtScreen: (pt: Point2D) => NodeId | null,
-  handleDragMoveOrStart: (event: DragToolEvent) => void,
 ): void {
   const snapshot = getSnapshot();
   if (event.kind === 'hover') {
@@ -183,7 +217,7 @@ function handleIdleInputEvent(
   } else if (event.kind === 'tap') {
     publish({ ...snapshot, selectedPointId: pickAtScreen(event.position), dragState: null });
   } else if (event.kind === 'dragStart' || event.kind === 'dragMove') {
-    handleDragMoveOrStart(event);
+    handleIdleDrag(event, options, getSnapshot, publish, pickAtScreen);
   } else if (event.kind === 'dragEnd') {
     publish(commitIdleDragEnd(options, snapshot, event));
   } else if (event.kind === 'dragCancel' && snapshot.dragState !== null) {
@@ -218,34 +252,6 @@ export function createIdleNodeController(options: IdleNodeControllerOptions): Id
     return pickSketchPoint(sketch, ptMm, options.getViewScalePxPerMm(), pickRadiusPx);
   };
 
-  const handleDragMoveOrStart = (event: DragToolEvent) => {
-    const sketch = activeSketchFromStore(options.store);
-    if (!sketch || snapshot.selectedPointId === null) {
-      return;
-    }
-    if (event.kind === 'dragStart' && pickAtScreen(event.start) !== snapshot.selectedPointId) {
-      return;
-    }
-    if (event.kind === 'dragMove' && !snapshot.dragState) {
-      return;
-    }
-    const ptMm = options.projectToSketch(event.position);
-    if (!ptMm) {
-      return;
-    }
-    const pointId = snapshot.selectedPointId;
-    const snap = buildIdleSnap(sketch, pointId, ptMm, options.snap);
-    publish({
-      ...snapshot,
-      dragState: {
-        pointId,
-        currentMm: snap.positionMm,
-        snap,
-        willUnlockDimensionIds: lockedIncidentIds(sketch, pointId),
-      },
-    });
-  };
-
   return {
     canDragSelectionAt: (screenPoint) =>
       snapshot.selectedPointId !== null && pickAtScreen(screenPoint) === snapshot.selectedPointId,
@@ -259,14 +265,7 @@ export function createIdleNodeController(options: IdleNodeControllerOptions): Id
       }
     },
     handleInput: (event) => {
-      handleIdleInputEvent(
-        event,
-        options,
-        () => snapshot,
-        publish,
-        pickAtScreen,
-        handleDragMoveOrStart,
-      );
+      handleIdleInputEvent(event, options, () => snapshot, publish, pickAtScreen);
     },
     getSnapshot: () => snapshot,
     subscribe: (listener) => {
