@@ -11,7 +11,7 @@ export type NewSketchPanelProps = {
   readonly onCancel: () => void;
 };
 
-/** New sketch popup: base planes XY / XZ / YZ; Use selected face and Add plane wait for Step 4. */
+/** New sketch popup: base planes XY / XZ / YZ; Use selected face and Add plane stay later. */
 export function NewSketchPanel(props: NewSketchPanelProps): ReactElement {
   return (
     <div
@@ -37,18 +37,23 @@ export function NewSketchPanel(props: NewSketchPanelProps): ReactElement {
       </div>
       <div className="new-sketch-panel__sec">FACE OR PLANE</div>
       <div className="new-sketch-panel__row">
-        <button type="button" disabled data-testid="new-sketch-use-face">
+        <button
+          type="button"
+          disabled
+          title="Use selected face (later)"
+          data-testid="new-sketch-use-face"
+        >
           Use selected face
         </button>
       </div>
       <div className="new-sketch-panel__row">
-        <button type="button" disabled data-testid="new-sketch-add-plane">
+        <button type="button" disabled title="Add plane (later)" data-testid="new-sketch-add-plane">
           Add plane
         </button>
       </div>
       <p className="new-sketch-panel__note">
-        Use selected face and Add plane (offset / at angle / 3 nodes) come in Step 4 with Model
-        selection. Axis is a placeholder.
+        Use selected face and Add plane (offset / at angle / 3 nodes) come later, once a face or
+        plane can be picked. Fillet, chamfer, hole, and combine stay held.
       </p>
     </div>
   );

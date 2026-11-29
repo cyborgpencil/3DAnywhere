@@ -83,10 +83,17 @@ function ModeMenuDropdown({
         <span>Model</span>
         <span className="mode-menu__sub">{modelActive ? 'active' : '3D + select'}</span>
       </button>
-      <button type="button" role="menuitem" className="mode-menu__item" disabled>
+      <button
+        type="button"
+        role="menuitem"
+        className="mode-menu__item"
+        disabled
+        title="Assembly (later)"
+        data-testid="mode-option-assembly"
+      >
         <UiIcon name="layers" size={14} />
         <span>Assembly</span>
-        <span className="mode-menu__sub">Step 5</span>
+        <span className="mode-menu__sub">Later</span>
       </button>
     </div>
   );
