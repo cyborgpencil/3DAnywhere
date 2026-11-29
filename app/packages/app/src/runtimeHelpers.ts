@@ -1,0 +1,132 @@
+import {
+  addNodeCommand,
+  createDocument,
+  findBasePlaneId,
+  getSketchNode,
+  deleteSketchConstraintCommand,
+  removeSketchDimensionCommand,
+  removeSketchEntityCommand,
+  setActiveSketchCommand,
+  type Command,
+  type DocumentStore,
+  type IdGenerator,
+  type NodeId,
+  type ProjectDocument,
+  type SketchNode,
+} from '@3da/core';
+
+/** Creates an initial project document with Sketch 1 active on the XY base plane. */
+export function createInitialSketchDocument(idGenerator?: IdGenerator): ProjectDocument {
+  const baseDoc = createDocument({
+    name: 'Untitled.3da',
+    ...(idGenerator ? { idGenerator } : {}),
+  });
+  const xyPlaneId = findBasePlaneId(baseDoc, 'XY');
+  if (!xyPlaneId) {
+    return baseDoc;
+  }
+  const sketchId = idGenerator ? idGenerator() : `${baseDoc.id}-sk1`;
+  const sketch: SketchNode = {
+    id: sketchId,
+    kind: 'sketch',
+    name: 'Sketch 1',
+    parentId: baseDoc.activeComponentId,
+    visible: true,
+    locked: false,
+    planeId: xyPlaneId,
+    entities: {},
+    dimensions: {},
+    constraints: {},
+  };
+  const comp = baseDoc.nodes[baseDoc.activeComponentId];
+  if (comp?.kind !== 'component') {
+    return baseDoc;
+  }
+  return {
+    ...baseDoc,
+    activeSketchId: sketchId,
+    nodes: {
+      ...baseDoc.nodes,
+      [baseDoc.activeComponentId]: {
+        ...comp,
+        childIds: [...comp.childIds, sketchId],
+      },
+      [sketchId]: sketch,
+    },
+  };
+}
+
+/** Seeds Sketch 1 into an existing store (used by test reset). */
+export function seedActiveSketchInStore(store: DocumentStore, nextId: IdGenerator): void {
+  const doc = store.getDocument();
+  const xyPlaneId = findBasePlaneId(doc, 'XY');
+  if (!xyPlaneId) {
+    return;
+  }
+  const sketchId = nextId();
+  store.dispatchBatch('Init Sketch 1', [
+    addNodeCommand({
+      id: sketchId,
+      kind: 'sketch',
+      name: 'Sketch 1',
+      parentId: doc.activeComponentId,
+      visible: true,
+      locked: false,
+      planeId: xyPlaneId,
+      entities: {},
+      dimensions: {},
+      constraints: {},
+    }),
+    setActiveSketchCommand(sketchId),
+  ]);
+  store.replaceDocument(store.getDocument(), 'Test reset');
+}
+
+/** Builds undoable commands to remove a sketch point and any dependent entities/dimensions/constraints. */
+export function buildDeleteSelectedPointCommands(
+  doc: ProjectDocument,
+  pointId: NodeId,
+): readonly Command[] {
+  if (doc.activeSketchId === null) {
+    return [];
+  }
+  const sketch = getSketchNode(doc, doc.activeSketchId);
+  if (!sketch || sketch.entities[pointId]?.kind !== 'point') {
+    return [];
+  }
+
+  const removedEntityIds = new Set<NodeId>([pointId]);
+  for (const entity of Object.values(sketch.entities)) {
+    if (
+      (entity.kind === 'line' &&
+        (entity.startPointId === pointId || entity.endPointId === pointId)) ||
+      (entity.kind === 'circle' && entity.centerPointId === pointId) ||
+      (entity.kind === 'arc' &&
+        (entity.startPointId === pointId ||
+          entity.endPointId === pointId ||
+          entity.midPointId === pointId)) ||
+      (entity.kind === 'spline' && entity.controlPointIds.includes(pointId))
+    ) {
+      removedEntityIds.add(entity.id);
+    }
+  }
+
+  const commands: Command[] = [];
+  for (const dim of Object.values(sketch.dimensions)) {
+    if (dim.entityIds.some((id) => removedEntityIds.has(id))) {
+      commands.push(removeSketchDimensionCommand(sketch.id, dim.id));
+    }
+  }
+  for (const con of Object.values(sketch.constraints)) {
+    if (con.entityIds.some((id) => removedEntityIds.has(id))) {
+      commands.push(deleteSketchConstraintCommand(sketch.id, con.id));
+    }
+  }
+  for (const entityId of removedEntityIds) {
+    if (entityId !== pointId) {
+      commands.push(removeSketchEntityCommand(sketch.id, entityId));
+    }
+  }
+  commands.push(removeSketchEntityCommand(sketch.id, pointId));
+  return commands;
+}

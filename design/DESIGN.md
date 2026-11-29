@@ -287,3 +287,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - Esc as the desktop back gesture: close panels, then leave the tool, but never quit the app — OK?
 - Mouse hover previews on the desktop, matching S Pen hover — OK? And **no loupe** when dragging a node with the mouse?
 - Desktop input chips: show the mouse / wheel shortcuts instead of the finger and S Pen chips — OK?
+- **Step 1 sketch UI guesses to confirm:**
+  - Orbit gestures (one-finger drag on empty/unselected space, mouse middle-drag) do nothing in Step 1 while the ViewCube and 3D view wait for Step 3 — OK?
+  - App number pad bottom row uses `.`, `0`, and a 2-column `Done` button (with `Next ⇥` in row 2 column 4) — OK?
+  - Tapping empty canvas shrinks the tool popup to a pill only once the current shape is placed (not mid-drag or before the final tap) — OK?

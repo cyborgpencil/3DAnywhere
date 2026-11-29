@@ -8,4 +8,4 @@ Playwright journeys (`*.spec.ts`) and the input drivers.
 
 See `TESTING.md` in the project root.
 
-_App-shell smoke test (`journeys\app-shell.spec.ts`), input drivers (`drivers\mouse.ts`, `drivers\touch.ts`, `drivers\pen.ts`), input parity journey (`journeys\input-parity.spec.ts` with `fixtures\parity-point-placer.expected.json`), and launch recovery journey (`journeys\recovery.spec.ts`) are in place; feature tool journeys come in step 1+. See `ARCHITECTURE.md` in the project / repo root._
+_App-shell smoke test (`journeys\app-shell.spec.ts`), input drivers (`drivers\mouse.ts`, `drivers\touch.ts`, `drivers\pen.ts`), input parity journey (`journeys\input-parity.spec.ts` with `fixtures\parity-point-placer.expected.json`), Step 1 sketch & close-gap parity journeys (`journeys\sketch-rect.spec.ts`, `sketch-line.spec.ts`, `sketch-circle.spec.ts`, `sketch-arc.spec.ts`, `sketch-node.spec.ts`, `close-gap.spec.ts` with `fixtures\sketchParityDoc.ts`), launch recovery journey (`journeys\recovery.spec.ts`), and `/spike.html` smoke test (`journeys\spike-smoke.spec.ts`) are in place across all three Chromium projects. See `ARCHITECTURE.md` in the project / repo root._

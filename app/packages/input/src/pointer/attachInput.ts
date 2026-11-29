@@ -14,6 +14,7 @@ export type AttachCanvasInputOptions = {
   readonly onIntent: (intent: NormalizedIntent) => void;
   readonly keyTarget?: Window | HTMLElement | undefined;
   readonly onPointerFrame?: ((rect: DOMRect) => void) | undefined;
+  readonly onDeviceChange?: ((device: RawPointerDevice) => void) | undefined;
 };
 
 function toRawDevice(pointerType: string): RawPointerDevice {
@@ -91,7 +92,7 @@ function tryReleasePointerCapture(element: HTMLElement, pointerId: number): void
 
 /** Attaches Pointer Events, wheel, and keyboard listeners to a canvas element. */
 export function attachCanvasInput(options: AttachCanvasInputOptions): Unsubscribe {
-  const { element, normalizer, onIntent, keyTarget, onPointerFrame } = options;
+  const { element, normalizer, onIntent, keyTarget, onPointerFrame, onDeviceChange } = options;
 
   const dispatchIntents = (intents: readonly NormalizedIntent[]): void => {
     for (const intent of intents) {
@@ -102,6 +103,10 @@ export function attachCanvasInput(options: AttachCanvasInputOptions): Unsubscrib
   const handlePointer = (phase: RawPointerPhase) => (event: PointerEvent) => {
     const rect = element.getBoundingClientRect();
     onPointerFrame?.(rect);
+    const device = toRawDevice(event.pointerType);
+    if (phase === 'down' || phase === 'move') {
+      onDeviceChange?.(device);
+    }
     if (phase === 'down') {
       trySetPointerCapture(element, event.pointerId);
     } else if (phase === 'up' || phase === 'cancel') {

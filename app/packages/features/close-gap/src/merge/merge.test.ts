@@ -265,4 +265,36 @@ describe('close-gap Option A and idle node selection/drag', () => {
     });
     expect(controller.getSnapshot().selectedPointId).toBeNull();
   });
+
+  it('tracks hoveredPointId on hover and clears it on hoverEnd', () => {
+    const { controller } = setupOpenChainStore(false);
+    expect(controller.getSnapshot().hoveredPointId).toBeNull();
+
+    controller.handleInput({
+      kind: 'hover',
+      position: { x: -41, y: 66 },
+      modifiers: NO_MODS,
+      timestampMs: 1,
+    });
+    expect(controller.getSnapshot().hoveredPointId).toBe('e');
+
+    controller.handleInput({
+      kind: 'hover',
+      position: { x: 200, y: 200 },
+      modifiers: NO_MODS,
+      timestampMs: 2,
+    });
+    expect(controller.getSnapshot().hoveredPointId).toBeNull();
+
+    controller.handleInput({
+      kind: 'hover',
+      position: { x: -38, y: 93 },
+      modifiers: NO_MODS,
+      timestampMs: 3,
+    });
+    expect(controller.getSnapshot().hoveredPointId).toBe('a');
+
+    controller.handleInput({ kind: 'hoverEnd', timestampMs: 4 });
+    expect(controller.getSnapshot().hoveredPointId).toBeNull();
+  });
 });
