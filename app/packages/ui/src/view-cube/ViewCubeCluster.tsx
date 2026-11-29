@@ -1,32 +1,13 @@
 import { useRef, type PointerEvent, type ReactElement } from 'react';
-import { UiIcon, type UiIconName } from '../components/Icons';
 import './viewcube.css';
 import { getViewCubeLayout, px } from './viewCubeLayout';
 
 export type ViewCubeFace = 'top' | 'bottom' | 'front' | 'back' | 'left' | 'right';
 export type ViewCubeClusterProps = {
   readonly viewport: { readonly width: number; readonly height: number };
-  readonly projection: 'orthographic' | 'perspective';
-  readonly sketchNormal: boolean;
   readonly onFacePick: (face: ViewCubeFace, u: number, v: number) => void;
   readonly onIsoCorner: () => void;
-  readonly onRoll: (sign: 1 | -1) => void;
-  readonly onHome: () => void;
-  readonly onFitAll: () => void;
-  readonly onZoom: (scaleOut: boolean) => void;
-  readonly onPanHint: () => void;
-  readonly onToggleProjection: () => void;
-  readonly onLookAt: () => void;
   readonly onOrbitDrag: (delta: { readonly x: number; readonly y: number }) => void;
-};
-
-type ClusterBtn = {
-  readonly id: string;
-  readonly label: string;
-  readonly onClick: () => void;
-  readonly icon?: UiIconName | undefined;
-  readonly text?: string | undefined;
-  readonly on?: boolean | undefined;
 };
 
 const FACES: readonly { id: ViewCubeFace; label: string }[] = [
@@ -48,89 +29,32 @@ function faceUv(event: { currentTarget: HTMLElement; clientX: number; clientY: n
   return { u: Math.min(1, Math.max(0, u)), v: Math.min(1, Math.max(0, v)) };
 }
 
-function clusterButtons(props: ViewCubeClusterProps): {
-  readonly row1: readonly ClusterBtn[];
-  readonly row2: readonly ClusterBtn[];
-} {
-  return {
-    row1: [
-      {
-        id: 'roll-left',
-        label: 'Roll 90° counter-clockwise',
-        onClick: (): void => {
-          props.onRoll(-1);
-        },
-        text: '↺',
-      },
-      { id: 'home', label: 'Home view', onClick: props.onHome, icon: 'home' },
-      {
-        id: 'roll-right',
-        label: 'Roll 90° clockwise',
-        onClick: (): void => {
-          props.onRoll(1);
-        },
-        text: '↻',
-      },
-      { id: 'fit', label: 'Fit all', onClick: props.onFitAll, text: '⤢' },
-      {
-        id: 'zoom-in',
-        label: 'Zoom in',
-        onClick: (): void => {
-          props.onZoom(false);
-        },
-        text: '+',
-      },
-    ],
-    row2: [
-      {
-        id: 'zoom-out',
-        label: 'Zoom out',
-        onClick: (): void => {
-          props.onZoom(true);
-        },
-        text: '−',
-      },
-      {
-        id: 'pan',
-        label: 'Pan (two fingers or Shift+middle mouse)',
-        onClick: props.onPanHint,
-        icon: 'pan',
-      },
-      {
-        id: 'projection',
-        label: 'Toggle perspective / orthographic',
-        onClick: props.onToggleProjection,
-        icon: 'cube',
-        on: props.projection === 'orthographic',
-      },
-      { id: 'look-at', label: 'Look at sketch', onClick: props.onLookAt, icon: 'eye' },
-    ],
-  };
-}
+const FACE_TEST_ID_PREFIX = 'view-cube-face-';
 
-function ClusterButtonRow(props: {
-  readonly buttons: readonly ClusterBtn[];
-  readonly cubeX: number;
-  readonly top: number;
-}): ReactElement {
-  return (
-    <>
-      {props.buttons.map((btn, i) => (
-        <button
-          key={btn.id}
-          type="button"
-          className={`vb${btn.on ? ' vb--on' : ''}`}
-          style={{ left: px(props.cubeX - 140 + i * 27), top: px(props.top) }}
-          aria-label={btn.label}
-          title={btn.label}
-          onClick={btn.onClick}
-          data-testid={`view-cube-${btn.id}`}
-        >
-          {btn.icon ? <UiIcon name={btn.icon} size={13} /> : btn.text}
-        </button>
-      ))}
-    </>
-  );
+function applyCubeTap(
+  down: { readonly x: number; readonly y: number; readonly target: EventTarget | null },
+  onFacePick: ViewCubeClusterProps['onFacePick'],
+  onIsoCorner: () => void,
+): boolean {
+  if (!(down.target instanceof Element)) {
+    return false;
+  }
+  if (down.target.closest('[data-testid="view-cube-corner-iso-ne"]')) {
+    onIsoCorner();
+    return true;
+  }
+  const faceBtn = down.target.closest(`[data-testid^="${FACE_TEST_ID_PREFIX}"]`);
+  if (!(faceBtn instanceof HTMLElement)) {
+    return false;
+  }
+  const testId = faceBtn.getAttribute('data-testid') ?? '';
+  const face = testId.slice(FACE_TEST_ID_PREFIX.length) as ViewCubeFace;
+  if (!FACES.some((item) => item.id === face)) {
+    return false;
+  }
+  const uv = faceUv({ currentTarget: faceBtn, clientX: down.x, clientY: down.y });
+  onFacePick(face, uv.u, uv.v);
+  return true;
 }
 
 function CubeWidget(props: {
@@ -140,7 +64,7 @@ function CubeWidget(props: {
   readonly onIsoCorner: () => void;
   readonly onPointerDown: (event: PointerEvent<HTMLDivElement>) => void;
   readonly onPointerMove: (event: PointerEvent<HTMLDivElement>) => void;
-  readonly onPointerUp: () => void;
+  readonly onPointerUp: (event: PointerEvent<HTMLDivElement>) => void;
 }): ReactElement {
   return (
     <div
@@ -185,40 +109,70 @@ function CubeWidget(props: {
   );
 }
 
-/** View cube and two button rows matching design/DESIGN.md §8 and chrome.py (x=618, y=212). */
+/** View cube for named-view snaps and drag-to-orbit. View tools live on the top rail. */
 export function ViewCubeCluster(props: ViewCubeClusterProps): ReactElement {
   const { cubeX, cubeY } = getViewCubeLayout(props.viewport);
   const lastRef = useRef<{ x: number; y: number } | null>(null);
-  const rows = clusterButtons(props);
+  const originRef = useRef<{ x: number; y: number } | null>(null);
+  const downRef = useRef<{ x: number; y: number; target: EventTarget | null } | null>(null);
+  const draggedRef = useRef(false);
+  const pickedRef = useRef(false);
 
   const onCubePointerDown = (event: PointerEvent<HTMLDivElement>): void => {
-    if (event.target instanceof Element && event.target.closest('button')) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    lastRef.current = { x: event.clientX, y: event.clientY };
+    const pt = { x: event.clientX, y: event.clientY };
+    lastRef.current = pt;
+    originRef.current = pt;
+    downRef.current = { ...pt, target: event.target };
+    draggedRef.current = false;
+    pickedRef.current = false;
   };
   const onCubePointerMove = (event: PointerEvent<HTMLDivElement>): void => {
     const last = lastRef.current;
-    if (last === null) return;
+    const origin = originRef.current;
+    if (last === null || origin === null) return;
     const dx = event.clientX - last.x;
     const dy = event.clientY - last.y;
     lastRef.current = { x: event.clientX, y: event.clientY };
+    const travel = Math.hypot(event.clientX - origin.x, event.clientY - origin.y);
+    if (!draggedRef.current && travel < 6) {
+      return;
+    }
+    draggedRef.current = true;
     if (dx !== 0 || dy !== 0) {
       props.onOrbitDrag({ x: dx, y: dy });
     }
   };
   const onCubePointerUp = (): void => {
+    const down = downRef.current;
     lastRef.current = null;
+    originRef.current = null;
+    downRef.current = null;
+    if (draggedRef.current || down === null) {
+      return;
+    }
+    pickedRef.current = applyCubeTap(down, props.onFacePick, props.onIsoCorner);
+  };
+  const onFacePick: ViewCubeClusterProps['onFacePick'] = (face, u, v) => {
+    if (draggedRef.current || pickedRef.current) {
+      return;
+    }
+    props.onFacePick(face, u, v);
+  };
+  const onIsoCorner = (): void => {
+    if (draggedRef.current || pickedRef.current) {
+      return;
+    }
+    props.onIsoCorner();
   };
 
   return (
     <div className="vc-cluster" data-testid="view-cube-cluster" style={{ left: 0, top: 0 }}>
-      <ClusterButtonRow buttons={rows.row1} cubeX={cubeX} top={cubeY} />
-      <ClusterButtonRow buttons={rows.row2} cubeX={cubeX} top={cubeY + 27} />
       <CubeWidget
         cubeX={cubeX}
         cubeY={cubeY}
-        onFacePick={props.onFacePick}
-        onIsoCorner={props.onIsoCorner}
+        onFacePick={onFacePick}
+        onIsoCorner={onIsoCorner}
         onPointerDown={onCubePointerDown}
         onPointerMove={onCubePointerMove}
         onPointerUp={onCubePointerUp}

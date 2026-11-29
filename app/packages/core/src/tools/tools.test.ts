@@ -335,5 +335,15 @@ describe('applyViewGestureToCamera', () => {
     });
     expect(orbited.position.x).not.toBe(zoomed.position.x);
     expect(orbited.position.z).not.toBe(zoomed.position.z);
+
+    const pitched = applyViewGestureToCamera(zoomed, {
+      kind: 'orbit',
+      delta: { x: 0, y: 80 },
+      position: { x: 100, y: 100 },
+      modifiers: NO_MODS,
+      timestampMs: 4,
+    });
+    expect(pitched.position.y).not.toBe(zoomed.position.y);
+    expect(pitched.up.z).not.toBe(zoomed.up.z);
   });
 });

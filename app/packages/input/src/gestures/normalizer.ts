@@ -69,7 +69,6 @@ function handleActiveDragMove(
       return [];
     }
     const nextRole =
-      active.device === 'touch' &&
       active.role === 'tool' &&
       !rt.hasActiveTool() &&
       profile.primaryDragWithoutTool === 'orbit' &&

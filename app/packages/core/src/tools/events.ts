@@ -170,17 +170,22 @@ export function applyViewGestureToCamera(
     y: camera.position.y - camera.target.y,
     z: camera.position.z - camera.target.z,
   };
-  const rotated = rotateOrbitVector(
-    offset,
-    -event.delta.x * ORBIT_SENSITIVITY_RAD,
-    -event.delta.y * ORBIT_SENSITIVITY_RAD,
-  );
+  const yaw = -event.delta.x * ORBIT_SENSITIVITY_RAD;
+  const pitch = -event.delta.y * ORBIT_SENSITIVITY_RAD;
+  const rotated = rotateOrbitVector(offset, yaw, pitch);
+  const nextUp = rotateOrbitVector(camera.up, yaw, pitch);
+  const upLen = Math.hypot(nextUp.x, nextUp.y, nextUp.z) || 1;
   return {
     ...camera,
     position: {
       x: roundCameraCoord(camera.target.x + rotated.x),
       y: roundCameraCoord(camera.target.y + rotated.y),
       z: roundCameraCoord(camera.target.z + rotated.z),
+    },
+    up: {
+      x: roundCameraCoord(nextUp.x / upLen),
+      y: roundCameraCoord(nextUp.y / upLen),
+      z: roundCameraCoord(nextUp.z / upLen),
     },
   };
 }

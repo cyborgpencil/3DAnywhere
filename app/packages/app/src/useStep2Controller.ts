@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { useDimensionVisibility } from './useDimensionVisibility';
 import {
   deleteSketchConstraintCommand,
   displayToMm,
@@ -285,6 +286,7 @@ export function useStep2Controller(deps: {
   const { runtime, doc, activeToolId, showToast } = deps;
   const activeSketch = getActiveSketchFromDoc(doc);
   const [showConstraintIcons, setShowConstraintIcons] = useState(true);
+  const dimVis = useDimensionVisibility();
   const [selectedConstraintId, setSelectedConstraintId] = useState<NodeId | null>(null);
   const [editingDim, setEditingDim] = useState<EditingDimensionState | null>(null);
   const editingDimRef = useRef<EditingDimensionState | null>(null);
@@ -329,6 +331,8 @@ export function useStep2Controller(deps: {
     onToggleConstraintIcons: useCallback(() => {
       setShowConstraintIcons((prev) => !prev);
     }, []),
+    showSketchDimensions: dimVis.showSketchDimensions,
+    onToggleShowSketchDimensions: dimVis.onToggleShowSketchDimensions,
     onTapConstraintIcon: useCallback(
       (constraintId: NodeId) => {
         runtime.idleNodeController.clearSelection();

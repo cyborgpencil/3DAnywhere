@@ -2,6 +2,12 @@
 
 Newest first. Each entry: date · what changed · why · where old files went.
 
+## 2026-11-29
+
+- **View navigation and sketch dimensions (preview bugs).** Fixed view-cube face/edge/corner snaps and drag-to-orbit (pointer capture, pick on pointerup, `touch-action: none`). Empty one-finger drag (touch or S Pen, no tool) and middle-mouse orbit work from a sketch-normal view and leave it cleanly; orbit also rotates camera `up`. Persp / Ortho always works; perspective from a sketch-normal view enters 3D view. View tools (roll, Home, Fit all, Zoom, Pan, Persp / Ortho, Look at) moved from the cube cluster onto the **top rail**. Sketch dimensions stay attached to their geometry by projecting through the 3D camera; they stay visible while a sketch is being edited, and outside sketch editing they are hidden unless **Show sketch dimensions** is on (top-rail toggle and a More-menu option). Decisions recorded in `design/DESIGN.md`.
+  - **E2E:** `e2e/journeys/view-navigation.spec.ts` (orbit, projection, face snap, cube drag, tools on the top rail) and `e2e/journeys/sketch-dimensions-visibility.spec.ts` (follow camera, hide after Finish, rail and More toggles) on all three input drivers.
+  - _Why:_ bugs found on the Step 7 preview: the cube and empty-space orbit felt stuck, projection did nothing from Top, tools sat in an ad-hoc cluster, and dimension labels froze in the 3D view. _Old files:_ copies under `_superseded/2026-11-29/` (gitignored).
+
 ## 2026-11-28
 
 - **Step 7: Hardening and acceptance.** Added third-party licence notices (`licenses/NOTICE.md`, LGPL-2.1 and replicad MIT texts), an About dialog in the More menu, a CI gzipped-JS budget check (500 KiB, no WASM), and the inner-screen acceptance checklist plus the full guess list in `design\acceptance\README.md`. E2E: `e2e\journeys\step7-hardening.spec.ts` (About from the More menu) on all three input drivers. Fillet, chamfer, hole, and combine stay held.

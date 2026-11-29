@@ -249,9 +249,7 @@ function applyViewIntent(
   const inSketch =
     viewModeFromCamera(cam, getActivePlaneFrame(store.getDocument()).normal) === 'sketch';
   if (event.kind === 'orbit') {
-    if (!inSketch) {
-      store.setCamera(applyViewGestureToCamera(cam, event));
-    }
+    store.setCamera(applyViewGestureToCamera(cam, event));
     return;
   }
   if (inSketch && event.kind === 'pan') {

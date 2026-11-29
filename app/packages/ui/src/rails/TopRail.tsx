@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import { UiIcon } from '../components/Icons';
+import { ViewToolsStrip, type ViewToolsProps } from './ViewToolsStrip';
 
 export type TopRailProps = {
   readonly projectName: string;
@@ -10,8 +11,10 @@ export type TopRailProps = {
   readonly modeOpen: boolean;
   readonly constraintIconsVisible: boolean;
   readonly constraintIconsForcedOn?: boolean | undefined;
+  readonly showSketchDimensions?: boolean | undefined;
   readonly inputStatusLabel: string;
   readonly onToggleConstraintIcons: () => void;
+  readonly onToggleShowSketchDimensions?: (() => void) | undefined;
   readonly onToggleModeMenu: () => void;
   readonly onSelectModeSketch: () => void;
   readonly onSelectMode3dView: () => void;
@@ -21,6 +24,7 @@ export type TopRailProps = {
   readonly onToggleOutliner?: (() => void) | undefined;
   readonly outlinerOpen?: boolean | undefined;
   readonly onProjectNameTap?: (() => void) | undefined;
+  readonly viewTools?: ViewToolsProps | undefined;
 };
 
 function ModeMenuDropdown({
@@ -117,6 +121,54 @@ function ConstraintTogglePill({
   );
 }
 
+function DimensionTogglePill({
+  visible,
+  onToggle,
+}: {
+  readonly visible: boolean;
+  readonly onToggle?: (() => void) | undefined;
+}): ReactElement {
+  const title = visible
+    ? 'Hide sketch dimensions outside sketch editing'
+    : 'Show sketch dimensions outside sketch editing';
+  return (
+    <button
+      type="button"
+      className={`top-pill top-pill--icon${visible ? ' top-pill--on' : ''}`}
+      aria-label="Toggle sketch dimensions"
+      aria-pressed={visible}
+      title={title}
+      onClick={onToggle}
+      data-testid="top-rail-sketch-dimensions"
+    >
+      <UiIcon name="dim" size={13} />
+    </button>
+  );
+}
+
+function InputStatusChips(props: { readonly inputStatusLabel: string }): ReactElement {
+  return (
+    <>
+      <span
+        className="top-pill top-pill--icon"
+        title="S Pen draws with hover preview and palm rejection"
+        aria-label="S Pen draws"
+        data-testid="input-chip-pen"
+      >
+        <UiIcon name="pen" size={12} />
+      </span>
+      <span
+        className="top-pill top-pill--icon"
+        title={props.inputStatusLabel}
+        aria-label={props.inputStatusLabel}
+        data-testid="input-chip-hand"
+      >
+        <UiIcon name="hand" size={12} />
+      </span>
+    </>
+  );
+}
+
 function TopRailRightControls({
   viewLabel,
   viewMode,
@@ -124,11 +176,14 @@ function TopRailRightControls({
   modeOpen,
   constraintIconsVisible,
   constraintIconsForcedOn,
+  showSketchDimensions,
   inputStatusLabel,
   onToggleConstraintIcons,
+  onToggleShowSketchDimensions,
   onToggleModeMenu,
   onToggleOutliner,
   outlinerOpen,
+  viewTools,
 }: Pick<
   TopRailProps,
   | 'viewLabel'
@@ -137,11 +192,14 @@ function TopRailRightControls({
   | 'modeOpen'
   | 'constraintIconsVisible'
   | 'constraintIconsForcedOn'
+  | 'showSketchDimensions'
   | 'inputStatusLabel'
   | 'onToggleConstraintIcons'
+  | 'onToggleShowSketchDimensions'
   | 'onToggleModeMenu'
   | 'onToggleOutliner'
   | 'outlinerOpen'
+  | 'viewTools'
 >): ReactElement {
   return (
     <div className="top-rail__right">
@@ -161,6 +219,11 @@ function TopRailRightControls({
         forcedOn={constraintIconsForcedOn}
         onToggle={onToggleConstraintIcons}
       />
+      <DimensionTogglePill
+        visible={showSketchDimensions ?? false}
+        onToggle={onToggleShowSketchDimensions}
+      />
+      {viewTools ? <ViewToolsStrip {...viewTools} /> : null}
       <span className="top-pill" data-testid="view-status">
         <UiIcon name="eye" size={12} />
         <span>View: {viewLabel}</span>
@@ -176,27 +239,43 @@ function TopRailRightControls({
         <span>{viewMode === 'sketch' ? 'SKETCH' : appMode === 'model' ? 'MODEL' : '3D VIEW'}</span>
         <span className="top-pill__chev">▾</span>
       </button>
-      <span
-        className="top-pill top-pill--icon"
-        title="S Pen draws with hover preview and palm rejection"
-        aria-label="S Pen draws"
-        data-testid="input-chip-pen"
-      >
-        <UiIcon name="pen" size={12} />
-      </span>
-      <span
-        className="top-pill top-pill--icon"
-        title={inputStatusLabel}
-        aria-label={inputStatusLabel}
-        data-testid="input-chip-hand"
-      >
-        <UiIcon name="hand" size={12} />
-      </span>
+      <InputStatusChips inputStatusLabel={inputStatusLabel} />
     </div>
   );
 }
 
 /** Slim 40 px tappable top rail matching design/DESIGN.md §8 and chrome.py. */
+
+function TopRailBreadcrumb(props: {
+  readonly projectName: string;
+  readonly sketchName: string;
+  readonly activeToolLabel: string | null;
+  readonly onProjectNameTap?: (() => void) | undefined;
+}): ReactElement {
+  return (
+    <div className="top-rail__crumb" data-testid="top-rail-breadcrumb">
+      <button
+        type="button"
+        className="top-rail__project"
+        data-testid="top-rail-project-name"
+        onClick={props.onProjectNameTap}
+      >
+        {props.projectName}
+      </button>
+      {' › '}
+      {props.activeToolLabel ? (
+        <>
+          {props.sketchName}
+          {' › '}
+          <strong>{props.activeToolLabel}</strong>
+        </>
+      ) : (
+        <strong>{props.sketchName}</strong>
+      )}
+    </div>
+  );
+}
+
 export function TopRail({
   projectName,
   sketchName,
@@ -206,8 +285,10 @@ export function TopRail({
   modeOpen,
   constraintIconsVisible,
   constraintIconsForcedOn,
+  showSketchDimensions,
   inputStatusLabel,
   onToggleConstraintIcons,
+  onToggleShowSketchDimensions,
   onToggleModeMenu,
   onSelectModeSketch,
   onSelectMode3dView,
@@ -217,6 +298,7 @@ export function TopRail({
   onToggleOutliner,
   outlinerOpen,
   onProjectNameTap,
+  viewTools,
 }: TopRailProps): ReactElement {
   return (
     <>
@@ -229,38 +311,27 @@ export function TopRail({
           }
         }}
       >
-        <div className="top-rail__crumb" data-testid="top-rail-breadcrumb">
-          <button
-            type="button"
-            className="top-rail__project"
-            data-testid="top-rail-project-name"
-            onClick={onProjectNameTap}
-          >
-            {projectName}
-          </button>
-          {' › '}
-          {activeToolLabel ? (
-            <>
-              {sketchName}
-              {' › '}
-              <strong>{activeToolLabel}</strong>
-            </>
-          ) : (
-            <strong>{sketchName}</strong>
-          )}
-        </div>
+        <TopRailBreadcrumb
+          projectName={projectName}
+          sketchName={sketchName}
+          activeToolLabel={activeToolLabel}
+          onProjectNameTap={onProjectNameTap}
+        />
         <TopRailRightControls
           viewLabel={viewLabel}
           viewMode={viewMode}
           modeOpen={modeOpen}
           constraintIconsVisible={constraintIconsVisible}
           constraintIconsForcedOn={constraintIconsForcedOn}
+          showSketchDimensions={showSketchDimensions}
           inputStatusLabel={inputStatusLabel}
           onToggleConstraintIcons={onToggleConstraintIcons}
+          onToggleShowSketchDimensions={onToggleShowSketchDimensions}
           onToggleModeMenu={onToggleModeMenu}
           onToggleOutliner={onToggleOutliner}
           outlinerOpen={outlinerOpen}
           appMode={appMode}
+          viewTools={viewTools}
         />
       </header>
       {modeOpen ? (
