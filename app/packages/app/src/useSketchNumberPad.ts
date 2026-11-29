@@ -14,9 +14,7 @@ import { ACTION_TO_TOOL_ID, type AppRuntime } from './runtime';
 import { canShrinkOnEmptyTap } from './sketchViewModel';
 
 export type PendingLeave =
-  | { readonly kind: 'deactivate' }
-  | { readonly kind: 'activate'; readonly toolId: string }
-  | null;
+  { readonly kind: 'deactivate' } | { readonly kind: 'activate'; readonly toolId: string } | null;
 
 function buildNumberPadSpec(
   key: string,

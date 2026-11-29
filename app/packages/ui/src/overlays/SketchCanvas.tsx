@@ -1,6 +1,11 @@
 import type { ReactElement } from 'react';
 import type { Point2D, SnapResult } from '@3da/core';
-import { buildArcSvgPath, computeLoupePosition, type GridLineDescriptor, type ViewportRect } from './canvasGeometry';
+import {
+  buildArcSvgPath,
+  computeLoupePosition,
+  type GridLineDescriptor,
+  type ViewportRect,
+} from './canvasGeometry';
 import './canvas.css';
 
 export type RenderPoint = {

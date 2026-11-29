@@ -8,7 +8,13 @@ const EXPECTED_CIRCLE_DOC = buildExpectedResetDoc((sketchId, nextId) => {
   const circleId = nextId();
   const dimId = nextId();
   return [
-    addSketchEntityCommand(sketchId, { id: cId, kind: 'point', xMm: 10, yMm: 10, construction: false }),
+    addSketchEntityCommand(sketchId, {
+      id: cId,
+      kind: 'point',
+      xMm: 10,
+      yMm: 10,
+      construction: false,
+    }),
     addSketchEntityCommand(sketchId, {
       id: circleId,
       kind: 'circle',

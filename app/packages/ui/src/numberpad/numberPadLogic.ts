@@ -20,19 +20,7 @@ export type NumberPadState = {
 };
 
 export type NumberPadKey =
-  | '0'
-  | '1'
-  | '2'
-  | '3'
-  | '4'
-  | '5'
-  | '6'
-  | '7'
-  | '8'
-  | '9'
-  | '.'
-  | '-'
-  | 'backspace';
+  '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '.' | '-' | 'backspace';
 
 /** Rounds a value to 0.01 precision per DESIGN.md §7. */
 export function roundMmPrecision(value: number): number {
@@ -106,11 +94,7 @@ export function pressNumberPadKey(state: NumberPadState, key: NumberPadKey): Num
 }
 
 /** Parses and validates the current number pad buffer, returning null if incomplete/invalid. */
-export function parseNumberPadValue(
-  buffer: string,
-  min?: number,
-  max?: number,
-): number | null {
+export function parseNumberPadValue(buffer: string, min?: number, max?: number): number | null {
   const trimmed = buffer.trim();
   if (trimmed === '' || trimmed === '-' || trimmed === '.' || trimmed === '-.') {
     return null;

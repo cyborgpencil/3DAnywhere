@@ -300,7 +300,11 @@ function createRuntimeServices(
 ) {
   const store = createDocumentStore(createInitialSketchDocument());
   const storage = options?.storage ?? createDefaultProjectStorage();
-  const launch = createLaunchController({ store, storage, debounceMs: options?.autosaveDebounceMs });
+  const launch = createLaunchController({
+    store,
+    storage,
+    debounceMs: options?.autosaveDebounceMs,
+  });
   const snapSettings = createSnapSettingsStore();
   const projectToSketch = (pt: Point2D): Vec2Mm =>
     projectCanvasToSketch(pt, canvasSizeState.get(), store.getCamera());
@@ -359,7 +363,8 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
       return false;
     }
     const commands = buildDeleteSelectedPointCommands(svc.store.getDocument(), selectedId);
-    const committed = commands.length > 0 && svc.store.dispatchBatch('Delete selected node', commands);
+    const committed =
+      commands.length > 0 && svc.store.dispatchBatch('Delete selected node', commands);
     if (committed) {
       svc.idleNodeController.clearSelection();
     }

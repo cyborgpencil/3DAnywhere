@@ -30,10 +30,6 @@ export {
   type ViewportSize,
 } from './layout';
 export { RecoveryPrompt, type RecoveryPromptProps } from './RecoveryPrompt';
-export {
-  SketchScreen,
-  type ActiveToolPanelProps,
-  type SketchScreenProps,
-} from './SketchScreen';
+export { SketchScreen, type ActiveToolPanelProps, type SketchScreenProps } from './SketchScreen';
 export { StorageFullBanner, type StorageFullBannerProps } from './StorageFullBanner';
 export { UpdatePrompt, type UpdatePromptProps } from './UpdatePrompt';

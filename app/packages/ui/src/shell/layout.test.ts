@@ -55,9 +55,9 @@ describe('inner-screen thumb-rails layout helpers', () => {
       { width: 212, height: 300 },
       { width: INNER_SCREEN_WIDTH, height: INNER_SCREEN_HEIGHT },
     );
-    expect(
-      intersectsFoldCrease({ ...clampedCrease, width: 212, height: 300 }, FOLD_CREASE_X),
-    ).toBe(false);
+    expect(intersectsFoldCrease({ ...clampedCrease, width: 212, height: 300 }, FOLD_CREASE_X)).toBe(
+      false,
+    );
 
     const clampedTopLeft = clampPopupPosition(
       { x: 0, y: 0 },

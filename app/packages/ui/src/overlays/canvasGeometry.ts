@@ -170,13 +170,9 @@ export function computeLoupePosition(targetPx: Point2D, viewport: ViewportRect):
   const margin = 52;
   const preferredX = targetPx.x + 68;
   const x =
-    preferredX > viewport.width - 96
-      ? Math.max(96, targetPx.x - 68)
-      : Math.max(96, preferredX);
+    preferredX > viewport.width - 96 ? Math.max(96, targetPx.x - 68) : Math.max(96, preferredX);
   const preferredY = targetPx.y - 62;
   const y =
-    preferredY < margin + 40
-      ? Math.min(viewport.height - margin, targetPx.y + 62)
-      : preferredY;
+    preferredY < margin + 40 ? Math.min(viewport.height - margin, targetPx.y + 62) : preferredY;
   return { x: Math.round(x), y: Math.round(y) };
 }

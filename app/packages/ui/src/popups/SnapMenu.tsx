@@ -59,9 +59,7 @@ export function SnapMenu({
               data-testid={`snap-type-${entry.key}`}
             >
               <span className={`snapm__cb${checked ? ' snapm__cb--on' : ''}`}>
-                {checked ? (
-                  <UiIcon name="check" size={13} color="#00231f" strokeWidth={3} />
-                ) : null}
+                {checked ? <UiIcon name="check" size={13} color="#00231f" strokeWidth={3} /> : null}
               </span>
               <span>{entry.label}</span>
             </button>

@@ -7,7 +7,13 @@ const EXPECTED_NODE_DOC = buildExpectedResetDoc((sketchId, nextId) => {
   const ptId = nextId();
   const dimY = nextId();
   return [
-    addSketchEntityCommand(sketchId, { id: ptId, kind: 'point', xMm: 10, yMm: 25, construction: false }),
+    addSketchEntityCommand(sketchId, {
+      id: ptId,
+      kind: 'point',
+      xMm: 10,
+      yMm: 25,
+      construction: false,
+    }),
     addSketchDimensionCommand(sketchId, {
       id: dimY,
       kind: 'distance-y',

@@ -9,9 +9,27 @@ const EXPECTED_ARC_DOC = buildExpectedResetDoc((sketchId, nextId) => {
   const mId = nextId();
   const arcId = nextId();
   return [
-    addSketchEntityCommand(sketchId, { id: sId, kind: 'point', xMm: 0, yMm: 10, construction: false }),
-    addSketchEntityCommand(sketchId, { id: eId, kind: 'point', xMm: 30, yMm: 10, construction: false }),
-    addSketchEntityCommand(sketchId, { id: mId, kind: 'point', xMm: 15, yMm: 25, construction: false }),
+    addSketchEntityCommand(sketchId, {
+      id: sId,
+      kind: 'point',
+      xMm: 0,
+      yMm: 10,
+      construction: false,
+    }),
+    addSketchEntityCommand(sketchId, {
+      id: eId,
+      kind: 'point',
+      xMm: 30,
+      yMm: 10,
+      construction: false,
+    }),
+    addSketchEntityCommand(sketchId, {
+      id: mId,
+      kind: 'point',
+      xMm: 15,
+      yMm: 25,
+      construction: false,
+    }),
     addSketchEntityCommand(sketchId, {
       id: arcId,
       kind: 'arc',

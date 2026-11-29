@@ -15,14 +15,62 @@ const EXPECTED_RECT_DOC = buildExpectedResetDoc((sketchId, nextId) => {
   const dw = nextId();
   const dh = nextId();
   return [
-    addSketchEntityCommand(sketchId, { id: p0, kind: 'point', xMm: 0, yMm: 0, construction: false }),
-    addSketchEntityCommand(sketchId, { id: p1, kind: 'point', xMm: 60, yMm: 0, construction: false }),
-    addSketchEntityCommand(sketchId, { id: p2, kind: 'point', xMm: 60, yMm: 40, construction: false }),
-    addSketchEntityCommand(sketchId, { id: p3, kind: 'point', xMm: 0, yMm: 40, construction: false }),
-    addSketchEntityCommand(sketchId, { id: l0, kind: 'line', startPointId: p0, endPointId: p1, construction: false }),
-    addSketchEntityCommand(sketchId, { id: l1, kind: 'line', startPointId: p1, endPointId: p2, construction: false }),
-    addSketchEntityCommand(sketchId, { id: l2, kind: 'line', startPointId: p2, endPointId: p3, construction: false }),
-    addSketchEntityCommand(sketchId, { id: l3, kind: 'line', startPointId: p3, endPointId: p0, construction: false }),
+    addSketchEntityCommand(sketchId, {
+      id: p0,
+      kind: 'point',
+      xMm: 0,
+      yMm: 0,
+      construction: false,
+    }),
+    addSketchEntityCommand(sketchId, {
+      id: p1,
+      kind: 'point',
+      xMm: 60,
+      yMm: 0,
+      construction: false,
+    }),
+    addSketchEntityCommand(sketchId, {
+      id: p2,
+      kind: 'point',
+      xMm: 60,
+      yMm: 40,
+      construction: false,
+    }),
+    addSketchEntityCommand(sketchId, {
+      id: p3,
+      kind: 'point',
+      xMm: 0,
+      yMm: 40,
+      construction: false,
+    }),
+    addSketchEntityCommand(sketchId, {
+      id: l0,
+      kind: 'line',
+      startPointId: p0,
+      endPointId: p1,
+      construction: false,
+    }),
+    addSketchEntityCommand(sketchId, {
+      id: l1,
+      kind: 'line',
+      startPointId: p1,
+      endPointId: p2,
+      construction: false,
+    }),
+    addSketchEntityCommand(sketchId, {
+      id: l2,
+      kind: 'line',
+      startPointId: p2,
+      endPointId: p3,
+      construction: false,
+    }),
+    addSketchEntityCommand(sketchId, {
+      id: l3,
+      kind: 'line',
+      startPointId: p3,
+      endPointId: p0,
+      construction: false,
+    }),
     addSketchDimensionCommand(sketchId, {
       id: dw,
       kind: 'length',
@@ -90,7 +138,10 @@ test.describe('sketch.rect input parity journey', () => {
       await page.getByTestId('tool-pill-apply').click();
 
       // Tool stays active after Apply; Extrude appears because a closed profile exists.
-      await expect(page.getByTestId('rail-tool-sketch.rect')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('rail-tool-sketch.rect')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
       await expect(page.getByTestId('rail-extrude')).toBeVisible();
       await expect(page.getByTestId('canvas-overlays')).toContainText('Profile 1 · closed');
 

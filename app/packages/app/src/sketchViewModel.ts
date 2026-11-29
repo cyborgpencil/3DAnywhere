@@ -9,7 +9,11 @@ import type {
   Vec2Mm,
 } from '@3da/core';
 import type { RawPointerDevice } from '@3da/input';
-import { computeThreePointArc, detectSketchProfiles, type SketchTopologyAnalysis } from '@3da/sketch';
+import {
+  computeThreePointArc,
+  detectSketchProfiles,
+  type SketchTopologyAnalysis,
+} from '@3da/sketch';
 import {
   DEFAULT_BASE_PX_PER_MM,
   computeGridLines,
@@ -92,7 +96,9 @@ export function canShrinkOnEmptyTap(
     case 'sketch.rect':
       return preview.segments.length === 4 && preview.segments.every((s) => !s.dashed);
     case 'sketch.circle':
-      return (preview.circles?.length ?? 0) > 0 && (preview.circles?.every((c) => !c.dashed) ?? false);
+      return (
+        (preview.circles?.length ?? 0) > 0 && (preview.circles?.every((c) => !c.dashed) ?? false)
+      );
     case 'sketch.arc':
       return (preview.arcs?.length ?? 0) > 0 && (preview.arcs?.every((a) => !a.dashed) ?? false);
     case 'sketch.line':
@@ -140,9 +146,7 @@ export function buildToolSummary(
   paramValues: Readonly<Record<string, ParamFieldState>>,
 ): string {
   const num = (key: string): string =>
-    typeof paramValues[key]?.value === 'number'
-      ? formatNumericValue(paramValues[key].value)
-      : '—';
+    typeof paramValues[key]?.value === 'number' ? formatNumericValue(paramValues[key].value) : '—';
   if (tool.id === 'sketch.rect') {
     return `Rectangle · ${num('width')} × ${num('height')}`;
   }

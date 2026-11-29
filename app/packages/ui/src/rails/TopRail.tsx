@@ -13,7 +13,11 @@ export type TopRailProps = {
   readonly onStripTap?: (() => void) | undefined;
 };
 
-function ModeMenuDropdown({ onSelectModeSketch }: { readonly onSelectModeSketch: () => void }): ReactElement {
+function ModeMenuDropdown({
+  onSelectModeSketch,
+}: {
+  readonly onSelectModeSketch: () => void;
+}): ReactElement {
   return (
     <div className="mode-menu" role="menu" aria-label="App modes" data-testid="mode-menu">
       <button

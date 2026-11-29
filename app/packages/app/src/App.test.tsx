@@ -373,4 +373,35 @@ describe('App shell, storage recovery, and update prompt', () => {
     };
     expect(parsedHarness.tool?.activeToolId).toBe('test.point-placer');
   });
+
+  it('renders Step 1 sketch UI on first launch and prompts Apply/Discard when leaving with unapplied work', async () => {
+    const h = mountApp();
+    await flushMicrotasks();
+
+    expect(findByTestId(h.rootEl, 'hint-bar')?.textContent).toBe('Pick a tool to start');
+    expect(findByTestId(h.rootEl, 'rail-extrude')).toBeNull();
+    expect(findByTestId(h.rootEl, 'snap-active-dot')).not.toBeNull();
+
+    const rectBtn = findByTestId(h.rootEl, 'rail-tool-sketch.rect') as HTMLButtonElement;
+    act(() => {
+      rectBtn.click();
+    });
+    expect(findByTestId(h.rootEl, 'tool-popup')).not.toBeNull();
+
+    // Seed unapplied rectangle corner via runtime tool manager, then click Rect button to leave.
+    act(() => {
+      h.runtime.toolManager.setParam('width', 25);
+    });
+    act(() => {
+      rectBtn.click();
+    });
+
+    expect(findByTestId(h.rootEl, 'leave-tool-prompt')).not.toBeNull();
+    const discardBtn = findByTestId(h.rootEl, 'leave-tool-discard') as HTMLButtonElement;
+    act(() => {
+      discardBtn.click();
+    });
+    expect(findByTestId(h.rootEl, 'leave-tool-prompt')).toBeNull();
+    expect(findByTestId(h.rootEl, 'tool-popup')).toBeNull();
+  });
 });

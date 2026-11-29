@@ -18,13 +18,7 @@ import {
   type PopupPosition,
   type SnapTypeEntry,
 } from '../popups';
-import {
-  HintToastBar,
-  ThumbRails,
-  TopRail,
-  type RailToolItem,
-  type ToastMessage,
-} from '../rails';
+import { HintToastBar, ThumbRails, TopRail, type RailToolItem, type ToastMessage } from '../rails';
 import '../rails/rails.css';
 import { AppShell, type AppShellProps } from './AppShell';
 import type { OpenMenuKind } from './backController';
@@ -73,10 +67,7 @@ export type SketchScreenProps = Omit<AppShellProps, 'canvasContent' | 'children'
     readonly types: Readonly<Record<SnapTypeEntry['key'], boolean>>;
   };
   readonly scene: SketchSceneData;
-  readonly overlays: Omit<
-    CanvasOverlaysProps,
-    'editingFieldKey' | 'editingBuffer' | 'onTapField'
-  >;
+  readonly overlays: Omit<CanvasOverlaysProps, 'editingFieldKey' | 'editingBuffer' | 'onTapField'>;
   readonly activeToolPanel: ActiveToolPanelProps | null;
   readonly numberPad: {
     readonly state: NumberPadState | null;

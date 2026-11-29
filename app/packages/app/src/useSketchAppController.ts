@@ -450,7 +450,9 @@ function useUiOverlayWiring(
 }
 
 /** Coordinates Step 1 sketch UI state, number pad, back-order navigation, and runtime actions. */
-export function useSketchAppController(runtime: AppRuntime): Omit<
+export function useSketchAppController(
+  runtime: AppRuntime,
+): Omit<
   SketchScreenProps,
   'canvasRef' | 'updatePrompt' | 'recoveryPrompt' | 'storageFullBanner' | 'extraChildren'
 > {

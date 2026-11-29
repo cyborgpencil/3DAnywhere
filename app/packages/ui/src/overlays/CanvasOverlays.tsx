@@ -167,7 +167,9 @@ export function CanvasOverlays({
             <em>{field.label}</em>
             <span>{isEditing ? editingBuffer || '0' : field.valueText}</span>
             <em>{field.unit}</em>
-            {field.locked ? <UiIcon name="lock" size={11} color="#ff9145" strokeWidth={2.2} /> : null}
+            {field.locked ? (
+              <UiIcon name="lock" size={11} color="#ff9145" strokeWidth={2.2} />
+            ) : null}
           </button>
         );
       })}
