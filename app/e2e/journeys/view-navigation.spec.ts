@@ -79,17 +79,29 @@ test.describe('view navigation: orbit, cube, and projection', () => {
     }
   });
 
-  test('tapping a view-cube face snaps the camera to that view', async ({ page }, testInfo) => {
+  test('tapping a view-cube face animates then settles on that view', async ({
+    page,
+  }, testInfo) => {
     await page.goto('/');
     const driver = await createInputDriver(page, testInfo);
     try {
       const harness = await resetReady(page);
       const before = (await harness.readHarnessState()).camera;
       await page.getByTestId('view-cube-face-front').click();
-      const after = (await harness.readHarnessState()).camera;
-      expect(positionChanged(before, after)).toBe(true);
+      const samples: CameraState[] = [before];
+      for (let i = 0; i < 18; i += 1) {
+        samples.push((await harness.readHarnessState()).camera);
+        await page.waitForTimeout(20);
+      }
+      const moved = samples.filter((sample, index) => {
+        const previous = samples[index - 1];
+        return previous !== undefined && positionChanged(sample, previous);
+      });
+      expect(moved.length).toBeGreaterThan(1);
       await expect(page.getByTestId('mode-menu-button')).toContainText('3D VIEW');
       await expect(page.getByTestId('view-status')).toContainText('Front');
+      const after = (await harness.readHarnessState()).camera;
+      expect(positionChanged(before, after)).toBe(true);
     } finally {
       await driver.dispose();
     }

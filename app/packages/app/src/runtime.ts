@@ -52,6 +52,7 @@ import {
 } from './runtimeHelpers';
 import { createRuntimeSolverBridge, type RuntimeSolverState } from './runtimeSolver';
 import { CANVAS_PX_PER_MM, getActivePlaneFrame, projectCanvasToSketch } from './sketchProjection';
+import { cancelCameraAnimation } from './cameraAnimation';
 
 export { CANVAS_PX_PER_MM, projectCanvasToSketch } from './sketchProjection';
 
@@ -245,6 +246,7 @@ function applyViewIntent(
   event: Extract<NormalizedIntent, { channel: 'view' }>['event'],
   canvasSize: CanvasSize,
 ): void {
+  cancelCameraAnimation();
   const cam = store.getCamera();
   const inSketch =
     viewModeFromCamera(cam, getActivePlaneFrame(store.getDocument()).normal) === 'sketch';

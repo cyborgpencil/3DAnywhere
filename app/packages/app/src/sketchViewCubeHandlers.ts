@@ -19,12 +19,22 @@ import {
   type CubeFace,
 } from '../../features/view-cube/src/index';
 import type { AppRuntime } from './runtime';
+import { animateCameraTo, cancelCameraAnimation } from './cameraAnimation';
 import { CANVAS_PX_PER_MM, getActivePlaneFrame } from './sketchProjection';
 import { buildWorldSketchModel } from './worldSketchBuilder';
 
 const NO_MODS: InputModifiers = { shift: false, ctrl: false, alt: false, meta: false };
 
-function setCam(runtime: AppRuntime, next: ReturnType<AppRuntime['store']['getCamera']>): void {
+function setCam(
+  runtime: AppRuntime,
+  next: ReturnType<AppRuntime['store']['getCamera']>,
+  animated = true,
+): void {
+  if (animated) {
+    animateCameraTo(runtime, next);
+    return;
+  }
+  cancelCameraAnimation();
   runtime.store.setCamera(next);
 }
 
@@ -96,11 +106,12 @@ export function applyClusterZoom(runtime: AppRuntime, scaleOut: boolean): void {
       modifiers: NO_MODS,
       timestampMs: 0,
     }),
+    false,
   );
 }
 
 export function applyToggleProjection(runtime: AppRuntime): void {
-  setCam(runtime, toggleProjection(runtime.store.getCamera()));
+  setCam(runtime, toggleProjection(runtime.store.getCamera()), false);
 }
 
 export function applyOrbitDrag(
@@ -116,5 +127,6 @@ export function applyOrbitDrag(
       modifiers: NO_MODS,
       timestampMs: 0,
     }),
+    false,
   );
 }
