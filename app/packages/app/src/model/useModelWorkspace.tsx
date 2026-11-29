@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactElement } from 'react';
 import {
   reorderFeatureCommand,
   setRollbackCommand,
@@ -11,6 +11,11 @@ import type { SelectionFilterState } from '@3da/ui';
 import { detectSketchProfiles } from '@3da/sketch';
 import { findSketchForExtrude } from '../../../features/extrude/src/index';
 import { isNodeShown } from '../../../features/3d-view/src/outliner';
+import {
+  getImportedBodies,
+  importedBodyToSolid,
+  subscribeImportedBodies,
+} from '../files/importRegistry';
 import type { AppRuntime } from '../runtime';
 import { buildModelWorkspaceView } from './modelWorkspaceView';
 import type { BodyMeshView } from './rebuildController';
@@ -40,8 +45,9 @@ function toWorldSolids(
   doc: ProjectDocument,
   views: readonly BodyMeshView[],
   preview: boolean,
+  imported: ReturnType<typeof getImportedBodies>,
 ): WorldSolidMesh[] {
-  return views
+  const fromFeatures = views
     .filter((view) => {
       const body = Object.values(doc.nodes).find(
         (node) => node.kind === 'body' && node.sourceFeatureId === view.featureId,
@@ -54,6 +60,10 @@ function toWorldSolids(
       mesh: view.mesh,
       preview,
     }));
+  const fromImports = imported
+    .filter((record) => isNodeShown(doc, record.bodyId))
+    .map(importedBodyToSolid);
+  return [...fromFeatures, ...fromImports];
 }
 
 export function sketchHasClosedProfile(runtime: AppRuntime, sketchId: NodeId | null): boolean {
@@ -112,9 +122,10 @@ export function useModelWorkspace(
     void s.model.rebuild.rebuild('standard');
   }, [s.doc, s.model.rebuild, features.length]);
 
+  const imported = useSyncExternalStore(subscribeImportedBodies, getImportedBodies);
   const solids = useMemo(
-    () => toWorldSolids(s.doc, s.preview ?? s.meshes, s.preview !== null),
-    [s.doc, s.meshes, s.preview],
+    () => toWorldSolids(s.doc, s.preview ?? s.meshes, s.preview !== null, imported),
+    [s.doc, s.meshes, s.preview, imported],
   );
   const extrude = useExtrudeSession({
     runtime,

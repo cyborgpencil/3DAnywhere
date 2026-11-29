@@ -1,0 +1,25 @@
+# Project files and import / export (Step 6)
+
+Decided behavior and product guesses for project files, mesh/CAD import and export, snapshots, and offline use.
+
+## Project files (`.3da`)
+
+- A `.3da` file is a zip with `project.json` (the document, `schemaVersion`, the app version that last saved it, and `savedAt`) and an optional `imports/` folder for attached STL, 3MF, or STEP bytes belonging to imported bodies.
+- Opening an older file migrates in memory. Schema 1 is the current version (identity migration). Opening a newer schema is refused; the current document is left unchanged.
+- The app version is stamped in the file (guess: yes). Units in the file are always millimetres; display unit stays on the document.
+- File commands live in the More menu. Tapping the project name in the top-rail breadcrumb opens the same menu.
+- Commands: New project, Open / Import (`.3da`, STL, 3MF, STEP), Recent, Snapshots, Rename, Duplicate, Delete (always confirms), Export `.3da`, Share `.3da`, Export STL / 3MF / STEP.
+- New project flushes autosave (snapshots already cover the previous project), then replaces the session with an empty canvas. Delete always asks, then removes the stored project; if it was open, a new empty project is created.
+- Duplicate copies the document and attachments under a new project id and a numeric name suffix.
+- Share uses `navigator.share` with a file when the browser supports it; otherwise it falls back to a download. Opening a file uses a file input (no Web Share Target in Phase 1).
+- Up to 10 automatic snapshots per project already exist. The More menu can restore a snapshot (with confirm). The launch recovery prompt is unchanged.
+- Offline use is the existing PWA precache of the app shell and WASM. There is no cloud and no account.
+
+## Import / export of STL, 3MF, and STEP
+
+- Treat every imported STL, 3MF, and STEP as untrusted. Safety caps (guesses, `ARCHITECTURE.md` §15): 50 MiB input, 200 MiB decompressed, 20:1 compression ratio, 2 million triangles, 3MF component nesting depth 16, 30 s timeout. Reject zip path traversal and XML DOCTYPE / external entities. On any violation: reject the import, keep the current document, and show an import-rejected toast.
+- Unitless STL is treated as millimetres. 3MF `unit` is converted to mm. There is no import-units prompt.
+- STL and 3MF import create a mesh body under the active component (`sourceFeatureId` is null). Imported mesh bodies are listed in the Outliner, not on the feature timeline.
+- STEP import goes through the kernel after safety checks, creates a body (or one body per imported shape) under the active component, and keeps the source bytes so the solid can be re-exported as STEP.
+- Export STL and 3MF includes every visible body (tessellated kernel solids plus imported meshes), in millimetres. Export STEP includes kernel solids only (Extrude / imported STEP). A mesh-only project cannot export STEP; the user is told to use STL or 3MF.
+- Fillet, chamfer, hole, and combine are not part of this step.

@@ -58,6 +58,8 @@ export {
   type LeaveAppDialogProps,
   type LeaveToolDialogProps,
   type MoreMenuProps,
+  type FileMenuProject,
+  type FileMenuSnapshot,
   type OverConstraintBannerProps,
   type PopupPickItem,
   type PopupPosition,
@@ -144,3 +146,10 @@ export {
   type OutlinerRow,
   type OutlinerConstraintRow,
 } from './outliner';
+
+export {
+  ConfirmFileDialog,
+  RenameProjectDialog,
+  type ConfirmFileDialogProps,
+  type RenameProjectDialogProps,
+} from './files';

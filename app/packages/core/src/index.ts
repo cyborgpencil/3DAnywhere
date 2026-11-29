@@ -92,7 +92,6 @@ export {
   addNodeCommand,
   removeNodeCommand,
   renameNodeCommand,
-  renameProjectCommand,
   reorderChildNodeCommand,
   reparentNodeCommand,
   setActiveComponentCommand,
@@ -103,6 +102,7 @@ export {
 } from './commands/treeCommands';
 
 export { duplicateNodeCommand } from './commands/treeDuplicate';
+export { renameProjectCommand } from './commands/projectCommands';
 
 export {
   addSketchConstraintCommand,

@@ -21,6 +21,13 @@ import {
   type StoredProjectFile,
   type StoredSnapshot,
 } from './types';
+import {
+  deleteStoredProject,
+  listProjectAttachments,
+  markProjectExported,
+  readProjectAttachment,
+  writeProjectAttachment,
+} from './projectAdmin';
 
 function projectFilePath(projectId: NodeId): string {
   return `projects/${projectId}/project.json`;
@@ -402,6 +409,12 @@ export function createProjectStorage(options: ProjectStorageOptions): ProjectSto
         quotaListeners.delete(listener);
       };
     },
+    deleteProject: (projectId) => deleteStoredProject(ctx, projectId),
+    markExported: (projectId, exportedAt) => markProjectExported(ctx, projectId, exportedAt),
+    writeAttachment: (projectId, name, bytes) =>
+      writeProjectAttachment(ctx, projectId, name, bytes),
+    readAttachment: (projectId, name) => readProjectAttachment(ctx, projectId, name),
+    listAttachments: (projectId) => listProjectAttachments(ctx, projectId),
   };
 }
 

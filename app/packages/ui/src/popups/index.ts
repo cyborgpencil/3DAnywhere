@@ -4,7 +4,12 @@ export {
   type LeaveAppDialogProps,
   type LeaveToolDialogProps,
 } from './ConfirmDialogs';
-export { MoreMenu, type MoreMenuProps } from './MoreMenu';
+export {
+  MoreMenu,
+  type MoreMenuProps,
+  type FileMenuProject,
+  type FileMenuSnapshot,
+} from './MoreMenu';
 export {
   PopupConstrainGrid,
   PopupOverConstraintBanner,

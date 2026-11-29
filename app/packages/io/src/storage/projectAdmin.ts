@@ -1,0 +1,133 @@
+import type { NodeId } from '@3da/core';
+import type {
+  IndexStoreBackend,
+  RawFileBackend,
+  SnapshotManifest,
+  StorageWriteOperation,
+} from './types';
+
+export type ProjectAdminDeps = {
+  readonly files: RawFileBackend;
+  readonly index: IndexStoreBackend;
+  readonly now: () => number;
+  readonly nextNonce: () => string;
+  readonly runWrite: <T>(
+    projectId: NodeId | null,
+    operation: StorageWriteOperation,
+    work: () => Promise<T>,
+  ) => Promise<T>;
+};
+
+function importsDir(projectId: NodeId): string {
+  return `projects/${projectId}/imports`;
+}
+
+function attachmentPath(projectId: NodeId, name: string): string {
+  const fileName = name.replaceAll('\\', '/').split('/').pop() ?? name;
+  return `${importsDir(projectId)}/${fileName}`;
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function base64ToBytes(text: string): Uint8Array {
+  const binary = atob(text);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+async function removeDirFiles(files: RawFileBackend, dirPath: string): Promise<void> {
+  const names = await files.list(dirPath);
+  for (const name of names) {
+    await files.remove(`${dirPath}/${name}`);
+  }
+}
+
+/** Deletes a stored project, its snapshots, attachments, and index entry. */
+export async function deleteStoredProject(
+  deps: ProjectAdminDeps,
+  projectId: NodeId,
+): Promise<void> {
+  await deps.runWrite(projectId, 'delete-project', async () => {
+    const manifestRaw = await deps.files.readText(`projects/${projectId}/snapshots/manifest.json`);
+    if (manifestRaw) {
+      const manifest = JSON.parse(manifestRaw) as SnapshotManifest;
+      for (const snapshot of manifest.snapshots) {
+        await deps.files.remove(`projects/${projectId}/snapshots/${snapshot.id}.json`);
+      }
+      await deps.files.remove(`projects/${projectId}/snapshots/manifest.json`);
+    }
+    await removeDirFiles(deps.files, importsDir(projectId));
+    await deps.files.remove(`projects/${projectId}/project.json`);
+    await deps.index.deleteProject(projectId);
+    const meta = await deps.index.getMeta();
+    if (meta.lastOpenedProjectId === projectId) {
+      await deps.index.setMeta({ ...meta, lastOpenedProjectId: null });
+    }
+  });
+}
+
+/** Records that the user exported a durable copy of the project. */
+export async function markProjectExported(
+  deps: ProjectAdminDeps,
+  projectId: NodeId,
+  exportedAt?: number,
+): Promise<void> {
+  await deps.runWrite(projectId, 'mark-exported', async () => {
+    const entry = await deps.index.getProject(projectId);
+    if (!entry) {
+      return;
+    }
+    await deps.index.putProject({ ...entry, lastExportedAt: exportedAt ?? deps.now() });
+  });
+}
+
+/** Writes an import attachment next to the stored project (base64 text in OPFS). */
+export async function writeProjectAttachment(
+  deps: ProjectAdminDeps,
+  projectId: NodeId,
+  name: string,
+  bytes: Uint8Array,
+): Promise<void> {
+  await deps.runWrite(projectId, 'write-attachment', async () => {
+    const targetPath = attachmentPath(projectId, name);
+    const tempPath = `${targetPath}.tmp-${deps.nextNonce()}`;
+    try {
+      await deps.files.writeText(tempPath, bytesToBase64(bytes));
+      await deps.files.replace(tempPath, targetPath);
+    } catch (error) {
+      await deps.files.remove(tempPath).catch(() => undefined);
+      throw error;
+    }
+  });
+}
+
+/** Reads an import attachment, or null if it is missing. */
+export async function readProjectAttachment(
+  deps: ProjectAdminDeps,
+  projectId: NodeId,
+  name: string,
+): Promise<Uint8Array | null> {
+  const raw = await deps.files.readText(attachmentPath(projectId, name));
+  if (raw === null) {
+    return null;
+  }
+  return base64ToBytes(raw);
+}
+
+/** Lists attachment file names stored under the project imports folder. */
+export async function listProjectAttachments(
+  deps: ProjectAdminDeps,
+  projectId: NodeId,
+): Promise<readonly string[]> {
+  return deps.files.list(importsDir(projectId));
+}

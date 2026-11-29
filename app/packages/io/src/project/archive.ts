@@ -1,0 +1,136 @@
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { CURRENT_SCHEMA_VERSION, type ProjectDocument } from '@3da/core';
+import {
+  ImportSafetyError,
+  assertInputSize,
+  assertSafeZipPath,
+  assertUnzippedBudget,
+} from '../safety/caps';
+
+export const PROJECT_ARCHIVE_FORMAT = '3da';
+export const DEFAULT_APP_VERSION = '0.0.0';
+
+export type ProjectArchive = {
+  readonly format: typeof PROJECT_ARCHIVE_FORMAT;
+  readonly schemaVersion: number;
+  readonly appVersion: string;
+  readonly savedAt: number;
+  readonly document: ProjectDocument;
+  readonly attachments: Readonly<Record<string, Uint8Array>>;
+};
+
+export type PackProjectArchiveInput = {
+  readonly document: ProjectDocument;
+  readonly appVersion?: string | undefined;
+  readonly savedAt?: number | undefined;
+  readonly attachments?: Readonly<Record<string, Uint8Array>> | undefined;
+};
+
+/** Migrates an opened document to the current schema, or refuses a newer file. */
+export function migrateDocument(document: ProjectDocument): ProjectDocument {
+  if (document.schemaVersion > CURRENT_SCHEMA_VERSION) {
+    throw new ImportSafetyError(
+      'unsupported',
+      `This project was saved with schema ${String(document.schemaVersion)} and needs a newer app.`,
+    );
+  }
+  if (document.schemaVersion < 1) {
+    throw new ImportSafetyError('corrupt', 'The project file has an invalid schema version.');
+  }
+  if (document.schemaVersion === CURRENT_SCHEMA_VERSION) {
+    return document;
+  }
+  return { ...document, schemaVersion: CURRENT_SCHEMA_VERSION };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function parseManifest(json: string): Omit<ProjectArchive, 'attachments'> {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(json) as unknown;
+  } catch {
+    throw new ImportSafetyError('corrupt', 'The project file is not valid JSON.');
+  }
+  if (!isRecord(raw) || raw.format !== PROJECT_ARCHIVE_FORMAT || !isRecord(raw.document)) {
+    throw new ImportSafetyError('corrupt', 'The file is not a 3DAnywhere project.');
+  }
+  const document = raw.document as unknown as ProjectDocument;
+  if (
+    typeof document.schemaVersion !== 'number' ||
+    typeof document.id !== 'string' ||
+    typeof document.name !== 'string' ||
+    !isRecord(document.nodes) ||
+    typeof document.rootAssemblyId !== 'string' ||
+    typeof document.activeComponentId !== 'string'
+  ) {
+    throw new ImportSafetyError('corrupt', 'The project document is missing required fields.');
+  }
+  const schemaVersion =
+    typeof raw.schemaVersion === 'number' ? raw.schemaVersion : document.schemaVersion;
+  const appVersion = typeof raw.appVersion === 'string' ? raw.appVersion : DEFAULT_APP_VERSION;
+  const savedAt = typeof raw.savedAt === 'number' ? raw.savedAt : 0;
+  return {
+    format: PROJECT_ARCHIVE_FORMAT,
+    schemaVersion,
+    appVersion,
+    savedAt,
+    document: migrateDocument({ ...document, schemaVersion: document.schemaVersion }),
+  };
+}
+
+/** Packs a project document and optional import attachments into a `.3da` zip. */
+export function packProjectArchive(input: PackProjectArchiveInput): Uint8Array {
+  const savedAt = input.savedAt ?? Date.now();
+  const appVersion = input.appVersion ?? DEFAULT_APP_VERSION;
+  const manifest = {
+    format: PROJECT_ARCHIVE_FORMAT,
+    schemaVersion: input.document.schemaVersion,
+    appVersion,
+    savedAt,
+    document: input.document,
+  };
+  const files: Record<string, Uint8Array> = {
+    'project.json': strToU8(`${JSON.stringify(manifest, null, 2)}\n`),
+  };
+  if (input.attachments) {
+    for (const [path, bytes] of Object.entries(input.attachments)) {
+      const name = path.replaceAll('\\', '/');
+      assertSafeZipPath(name);
+      files[name] = bytes;
+    }
+  }
+  return zipSync(files);
+}
+
+/** Unpacks and migrates a `.3da` zip, applying the same safety caps as CAD imports. */
+export function unpackProjectArchive(bytes: Uint8Array): ProjectArchive {
+  assertInputSize(bytes, 'project');
+  let files: Record<string, Uint8Array>;
+  try {
+    files = unzipSync(bytes);
+  } catch {
+    throw new ImportSafetyError('corrupt', 'The project archive could not be read.');
+  }
+  let unzipped = 0;
+  const attachments: Record<string, Uint8Array> = {};
+  let manifestJson: string | null = null;
+  for (const [path, data] of Object.entries(files)) {
+    const name = path.replaceAll('\\', '/');
+    assertSafeZipPath(name);
+    unzipped += data.byteLength;
+    assertUnzippedBudget(bytes.byteLength, unzipped, 'project');
+    if (name === 'project.json' || name.endsWith('/project.json')) {
+      manifestJson = strFromU8(data);
+    } else if (name.startsWith('imports/')) {
+      attachments[name] = data;
+    }
+  }
+  if (manifestJson === null) {
+    throw new ImportSafetyError('corrupt', 'The project archive has no project.json.');
+  }
+  const archive = parseManifest(manifestJson);
+  return { ...archive, attachments };
+}

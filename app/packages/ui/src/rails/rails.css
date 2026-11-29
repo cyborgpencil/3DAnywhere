@@ -24,6 +24,16 @@
   flex: 1;
 }
 
+.top-rail__project {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
 .top-rail__crumb strong {
   color: var(--color-text);
   font-weight: 600;

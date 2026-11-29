@@ -30,6 +30,7 @@ import { useRailAndViewChrome } from './useSketchViewChrome';
 import { useModelWorkspace } from './model/useModelWorkspace';
 import { composeModelScreenProps } from './model/composeModelScreen';
 import { useOutliner } from './outliner/useOutliner';
+import { useProjectFiles } from './files/useProjectFiles';
 
 function formatApplyToast(label: string, isClosed: boolean, wasOver: boolean): string {
   if (wasOver) return `Added as reference · ${label} stays on`;
@@ -305,6 +306,9 @@ export function useSketchAppController(
   });
   const modelUi = useModelWorkspace(runtime, showToast);
   const outliner = useOutliner(runtime);
+  const files = useProjectFiles(runtime, showToast, () => {
+    ui.setOpenMenu('more');
+  });
   const chrome = useRailAndViewChrome({
     runtime,
     rt,
@@ -330,5 +334,5 @@ export function useSketchAppController(
     railCallbacks,
     chrome,
   });
-  return composeModelScreenProps(assembled, runtime, modelUi, ui.setOpenMenu, outliner);
+  return composeModelScreenProps(assembled, runtime, modelUi, ui.setOpenMenu, outliner, files);
 }

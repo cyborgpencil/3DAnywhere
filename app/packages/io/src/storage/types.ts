@@ -106,7 +106,14 @@ export type SnapshotManifest = {
 };
 
 export type StorageWriteOperation =
-  'save-project' | 'write-snapshot' | 'restore-recovery' | 'discard-recovery' | 'update-meta';
+  | 'save-project'
+  | 'write-snapshot'
+  | 'restore-recovery'
+  | 'discard-recovery'
+  | 'update-meta'
+  | 'delete-project'
+  | 'write-attachment'
+  | 'mark-exported';
 
 export type StorageFullEvent = {
   readonly projectId: NodeId | null;
@@ -163,6 +170,11 @@ export type ProjectStorage = {
   readonly restoreRecovery: (projectId: NodeId, snapshotId: string) => Promise<ProjectDocument>;
   readonly discardRecovery: (projectId: NodeId) => Promise<ProjectDocument>;
   readonly onStorageFull: (listener: (event: StorageFullEvent) => void) => Unsubscribe;
+  readonly deleteProject: (projectId: NodeId) => Promise<void>;
+  readonly markExported: (projectId: NodeId, exportedAt?: number) => Promise<void>;
+  readonly writeAttachment: (projectId: NodeId, name: string, bytes: Uint8Array) => Promise<void>;
+  readonly readAttachment: (projectId: NodeId, name: string) => Promise<Uint8Array | null>;
+  readonly listAttachments: (projectId: NodeId) => Promise<readonly string[]>;
 };
 
 export type ProjectStorageOptions = {

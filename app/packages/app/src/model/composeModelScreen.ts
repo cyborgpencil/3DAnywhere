@@ -5,6 +5,7 @@ import type { AppRuntime } from '../runtime';
 import type { ModelWorkspace } from './useModelWorkspace';
 import type { OpenMenuKind } from '@3da/ui';
 import type { OutlinerWorkspace } from '../outliner/useOutliner';
+import type { ProjectFilesWorkspace } from '../files/useProjectFiles';
 
 /** Merges Extrude/timeline/model-mode controls onto assembled SketchScreen props. */
 export function composeModelScreenProps(
@@ -18,12 +19,22 @@ export function composeModelScreenProps(
   modelUi: ModelWorkspace,
   setOpenMenu: (value: OpenMenuKind) => void,
   outliner: OutlinerWorkspace,
+  files: ProjectFilesWorkspace,
 ): typeof assembled {
   return {
     ...assembled,
-    viewChrome: createElement(Fragment, null, assembled.viewChrome, modelUi.chrome, outliner.panel),
+    viewChrome: createElement(
+      Fragment,
+      null,
+      assembled.viewChrome,
+      modelUi.chrome,
+      outliner.panel,
+      files.chrome,
+    ),
     onToggleOutliner: outliner.toggle,
     outlinerOpen: outliner.open,
+    fileMenu: files.fileMenu,
+    onProjectNameTap: files.onProjectNameTap,
     appMode: modelUi.appMode,
     onSelectModeModel: () => {
       runtime.store.setCamera(defaultIsoCamera(runtime.store.getCamera()));

@@ -12,6 +12,7 @@ import {
   LeaveAppDialog,
   LeaveToolDialog,
   MoreMenu,
+  type MoreMenuProps,
   SnapMenu,
   ToolPill,
   ToolPopup,
@@ -125,6 +126,8 @@ export type SketchScreenProps = Omit<AppShellProps, 'canvasContent' | 'children'
   readonly onUndo: () => void;
   readonly onRedo: () => void;
   readonly onToggleMoreMenu: () => void;
+  readonly fileMenu?: MoreMenuProps | undefined;
+  readonly onProjectNameTap?: (() => void) | undefined;
   readonly onExtrudeTap: () => void;
   readonly onFinishSketch?: (() => void) | undefined;
   readonly onOpenNewSketch?: (() => void) | undefined;
@@ -208,7 +211,7 @@ function renderLowerLeftPanel(props: SketchScreenProps): ReactElement | null {
     );
   }
   if (props.openMenu === 'more') {
-    return <MoreMenu />;
+    return <MoreMenu {...props.fileMenu} />;
   }
   return renderActivePopupOrPill(props.activeToolPanel, props.viewport, props.numberPad);
 }
@@ -235,6 +238,7 @@ function SketchTopRail(props: SketchScreenProps): ReactElement {
       onStripTap={props.onTopRailTap}
       onToggleOutliner={props.onToggleOutliner}
       outlinerOpen={props.outlinerOpen}
+      onProjectNameTap={props.onProjectNameTap}
     />
   );
 }

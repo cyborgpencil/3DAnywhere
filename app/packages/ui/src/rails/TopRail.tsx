@@ -20,6 +20,7 @@ export type TopRailProps = {
   readonly onStripTap?: (() => void) | undefined;
   readonly onToggleOutliner?: (() => void) | undefined;
   readonly outlinerOpen?: boolean | undefined;
+  readonly onProjectNameTap?: (() => void) | undefined;
 };
 
 function ModeMenuDropdown({
@@ -215,6 +216,7 @@ export function TopRail({
   onStripTap,
   onToggleOutliner,
   outlinerOpen,
+  onProjectNameTap,
 }: TopRailProps): ReactElement {
   return (
     <>
@@ -228,7 +230,14 @@ export function TopRail({
         }}
       >
         <div className="top-rail__crumb" data-testid="top-rail-breadcrumb">
-          <strong>{projectName}</strong>
+          <button
+            type="button"
+            className="top-rail__project"
+            data-testid="top-rail-project-name"
+            onClick={onProjectNameTap}
+          >
+            {projectName}
+          </button>
           {' › '}
           {activeToolLabel ? (
             <>

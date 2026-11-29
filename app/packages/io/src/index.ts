@@ -63,3 +63,37 @@ export {
 export { createAutosaveController } from './storage/autosave';
 
 export { createLaunchController } from './storage/launchController';
+
+export {
+  IMPORT_MAX_3MF_NESTING,
+  IMPORT_MAX_COMPRESSION_RATIO,
+  IMPORT_MAX_INPUT_BYTES,
+  IMPORT_MAX_TRIANGLES,
+  IMPORT_MAX_UNZIPPED_BYTES,
+  IMPORT_TIMEOUT_MS,
+  ImportSafetyError,
+  assertInputSize,
+  assertSafeXml,
+  assertSafeZipPath,
+  assertTriangleCount,
+  assertUnzippedBudget,
+  withImportTimeout,
+  type ImportSafetyCode,
+} from './safety/caps';
+
+export { meshFromTessellation, parseStl, writeBinaryStl, type ImportedMesh } from './stl/stlCodec';
+
+export { parseThreeMf, writeThreeMf } from './threemf/threeMfCodec';
+
+export {
+  DEFAULT_APP_VERSION,
+  PROJECT_ARCHIVE_FORMAT,
+  migrateDocument,
+  packProjectArchive,
+  unpackProjectArchive,
+  type PackProjectArchiveInput,
+  type ProjectArchive,
+} from './project/archive';
+
+export { downloadFile, shareOrDownloadFile, type ShareOrDownloadResult } from './project/share';
+export { detectImportKind, fileNameWithExtension, type ImportFileKind } from './project/detectKind';

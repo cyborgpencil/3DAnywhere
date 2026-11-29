@@ -340,3 +340,9 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
   - Row menu is Isolate, Rename, Duplicate, Delete, Move up, and Move down. Duplicate is for component, folder, and sketch only. Delete has no confirmation. Lock blocks rename/delete/reparent/reorder.
   - Isolate hides siblings under the same parent; Show all unhides every node. Tapping a sketch opens it; tapping a component makes it active. Hidden ancestors hide 3D bodies.
 
+- **Step 6 Import / export guesses to confirm:**
+- File commands in the More menu, also opened by tapping the project name — OK?
+- `.3da` as a zip of `project.json` + optional `imports/`, with the app version stamped, older files migrated in memory, newer files refused — OK?
+- Unitless STL treated as mm and 3MF units converted to mm, with no import-units prompt — OK?
+- Mesh imports (STL/3MF) as Outliner bodies not on the timeline; STEP through the kernel; STEP export refused for mesh-only projects — OK?
+- Share via the system share sheet when available, otherwise download; file picker only (no Web Share Target) — OK?
