@@ -35,4 +35,4 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - run: npm audit --audit-level=high
-      # Bundle and performance budgets come in later step 0 PRs.
+      # npm run build also runs the gzipped-JS budget check (ARCHITECTURE.md §16).

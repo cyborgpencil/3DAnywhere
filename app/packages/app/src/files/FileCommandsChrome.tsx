@@ -1,5 +1,5 @@
 import type { ChangeEvent, ReactElement, RefObject } from 'react';
-import { ConfirmFileDialog, RenameProjectDialog } from '@3da/ui';
+import { AboutDialog, ConfirmFileDialog, RenameProjectDialog } from '@3da/ui';
 
 export type FileCommandsChromeProps = {
   readonly inputRef: RefObject<HTMLInputElement | null>;
@@ -15,6 +15,9 @@ export type FileCommandsChromeProps = {
   readonly restoreOpen: boolean;
   readonly onConfirmRestore: () => void;
   readonly onCancelRestore: () => void;
+  readonly aboutOpen: boolean;
+  readonly onCloseAbout: () => void;
+  readonly appVersion: string;
 };
 
 /** Hidden file input and confirm dialogs for project file commands. */
@@ -55,6 +58,11 @@ export function FileCommandsChrome(props: FileCommandsChromeProps): ReactElement
         confirmTestId="file-restore-confirm"
         onConfirm={props.onConfirmRestore}
         onCancel={props.onCancelRestore}
+      />
+      <AboutDialog
+        visible={props.aboutOpen}
+        appVersion={props.appVersion}
+        onClose={props.onCloseAbout}
       />
     </>
   );

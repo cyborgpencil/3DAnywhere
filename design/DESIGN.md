@@ -346,3 +346,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - Unitless STL treated as mm and 3MF units converted to mm, with no import-units prompt — OK?
 - Mesh imports (STL/3MF) as Outliner bodies not on the timeline; STEP through the kernel; STEP export refused for mesh-only projects — OK?
 - Share via the system share sheet when available, otherwise download; file picker only (no Web Share Target) — OK?
+
+- **Step 7 hardening guesses to confirm:**
+- Enforcing a 500 KiB gzipped JS (no WASM) CI budget is the right first load bar, with Phase 0 kernel numbers staying as already measured — OK?
+- About in the More menu as the place for version and licence pointers (`licenses/NOTICE.md`) — OK?

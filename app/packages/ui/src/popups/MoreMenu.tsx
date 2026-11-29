@@ -28,6 +28,7 @@ export type MoreMenuProps = {
   readonly onDeleteProject?: (() => void) | undefined;
   readonly onOpenRecent?: ((id: NodeId) => void) | undefined;
   readonly onRestoreSnapshot?: ((id: string) => void) | undefined;
+  readonly onAbout?: (() => void) | undefined;
 };
 
 function MenuItem(props: {
@@ -92,7 +93,7 @@ export function MoreMenu({ appVersion = '0.0.0', ...props }: MoreMenuProps): Rea
       <div className="morem__hd">APP</div>
       <MenuItem testId="more-command-search" label="Command search" tag="Later" disabled />
       <MenuItem testId="more-settings" label="Settings" tag="Later" disabled />
-      <MenuItem testId="more-about" label="About" tag={`v${appVersion}`} disabled />
+      <MenuItem testId="more-about" label="About" tag={`v${appVersion}`} onClick={props.onAbout} />
     </section>
   );
 }

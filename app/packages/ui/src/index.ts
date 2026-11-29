@@ -148,8 +148,10 @@ export {
 } from './outliner';
 
 export {
+  AboutDialog,
   ConfirmFileDialog,
   RenameProjectDialog,
+  type AboutDialogProps,
   type ConfirmFileDialogProps,
   type RenameProjectDialogProps,
 } from './files';

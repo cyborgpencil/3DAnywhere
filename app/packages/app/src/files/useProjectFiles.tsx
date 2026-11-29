@@ -64,6 +64,7 @@ export function useProjectFiles(
   const [renameValue, setRenameValue] = useState('');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [restoreId, setRestoreId] = useState<string | null>(null);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const lists = useFileLists(runtime, runtime.store.getDocument().id, renameOpen || deleteOpen);
   const run = (work: () => Promise<void>, fallback: string): void => {
     void work().catch((error: unknown) => {
@@ -96,6 +97,9 @@ export function useProjectFiles(
       setDeleteOpen(true);
     },
     onRestoreSnapshot: setRestoreId,
+    onAbout: () => {
+      setAboutOpen(true);
+    },
   });
   const chrome = (
     <FileCommandsChrome
@@ -113,6 +117,8 @@ export function useProjectFiles(
         runtime,
         showToast,
         run,
+        aboutOpen,
+        setAboutOpen,
       })}
     />
   );
