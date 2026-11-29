@@ -21,6 +21,8 @@ export const CARD_EDGE_MARGIN_PX = 4;
 /** Right edge of the default card, matching where the cube sat before it became a card. */
 const DEFAULT_CARD_RIGHT_MAX = 670;
 const DEFAULT_CARD_Y = 48;
+/** First x right of the left thumb rail (inset + rail width + a small gap). */
+const LEFT_RAIL_CLEAR_X = RAIL_EDGE_INSET + RAIL_WIDTH + CARD_EDGE_MARGIN_PX;
 
 /** localStorage key for the card position (UI preference only, never in project files). */
 export const VIEW_CUBE_POSITION_KEY = '3da.viewCube.cardPosition.v1';
@@ -58,15 +60,17 @@ function clampNumber(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
-/** Keeps the whole card inside the window and below the top rail (after a resize, fold, or stale save). */
+/**
+ * Keeps the whole card inside the window and below the top rail (after a resize, fold, or stale
+ * save). The left edge also stays right of the left thumb rail when there is room, so the handle
+ * (left column) is never trapped under a rail.
+ */
 export function clampCardPosition(pos: CardPosition, viewport: ViewportSize): CardPosition {
-  const minX = CARD_EDGE_MARGIN_PX;
-  const minY = Math.min(
-    TOP_RAIL_HEIGHT + CARD_EDGE_MARGIN_PX,
-    Math.max(0, viewport.height - CARD_SIZE.height),
-  );
-  const maxX = Math.max(minX, viewport.width - CARD_EDGE_MARGIN_PX - CARD_SIZE.width);
-  const maxY = Math.max(minY, viewport.height - CARD_EDGE_MARGIN_PX - CARD_SIZE.height);
+  const maxX = Math.max(0, viewport.width - CARD_EDGE_MARGIN_PX - CARD_SIZE.width);
+  const minX = Math.min(LEFT_RAIL_CLEAR_X, maxX);
+  const maxYRoom = Math.max(0, viewport.height - CARD_EDGE_MARGIN_PX - CARD_SIZE.height);
+  const minY = Math.min(TOP_RAIL_HEIGHT + CARD_EDGE_MARGIN_PX, maxYRoom);
+  const maxY = Math.max(minY, maxYRoom);
   const x = Number.isFinite(pos.x) ? pos.x : minX;
   const y = Number.isFinite(pos.y) ? pos.y : minY;
   return {

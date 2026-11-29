@@ -76,9 +76,12 @@ function applyCubeTap(
 function CubeWidget(props: {
   readonly onFacePick: ViewCubeClusterProps['onFacePick'];
   readonly onIsoCorner: () => void;
+  /** Keyboard activation (click with detail 0): no pointer press came first. */
+  readonly onKeyboardPick: (target: ViewCubeFace | 'iso') => void;
   readonly onPointerDown: (event: PointerEvent<HTMLDivElement>) => void;
   readonly onPointerMove: (event: PointerEvent<HTMLDivElement>) => void;
   readonly onPointerUp: (event: PointerEvent<HTMLDivElement>) => void;
+  readonly onPointerCancel: (event: PointerEvent<HTMLDivElement>) => void;
 }): ReactElement {
   return (
     <div
@@ -88,7 +91,7 @@ function CubeWidget(props: {
       onPointerDown={props.onPointerDown}
       onPointerMove={props.onPointerMove}
       onPointerUp={props.onPointerUp}
-      onPointerCancel={props.onPointerUp}
+      onPointerCancel={props.onPointerCancel}
     >
       <div className="vcube__rig">
         {FACES.map((face) => (
@@ -99,6 +102,10 @@ function CubeWidget(props: {
             data-testid={`view-cube-face-${face.id}`}
             aria-label={`${face.label} view`}
             onClick={(event) => {
+              if (event.detail === 0) {
+                props.onKeyboardPick(face.id);
+                return;
+              }
               const uv = faceUv(event);
               props.onFacePick(face.id, uv.u, uv.v);
             }}
@@ -116,6 +123,10 @@ function CubeWidget(props: {
         data-testid="view-cube-corner-iso-ne"
         onClick={(event) => {
           event.stopPropagation();
+          if (event.detail === 0) {
+            props.onKeyboardPick('iso');
+            return;
+          }
           props.onIsoCorner();
         }}
       />
@@ -155,120 +166,150 @@ function SatelliteRing(props: {
   );
 }
 
+type HandlePointer = PointerEvent<HTMLButtonElement>;
+
 /** Drag-to-move state for the card handle. Never orbits; the cube never moves the card. */
 function useCardMove(viewport: ViewCubeClusterProps['viewport']): {
   readonly position: CardPosition;
   readonly moving: boolean;
-  readonly onPointerDown: (event: PointerEvent<HTMLButtonElement>) => void;
-  readonly onPointerMove: (event: PointerEvent<HTMLButtonElement>) => void;
-  readonly onPointerUp: (event: PointerEvent<HTMLButtonElement>) => void;
+  readonly onPointerDown: (event: HandlePointer) => void;
+  readonly onPointerMove: (event: HandlePointer) => void;
+  readonly onPointerUp: (event: HandlePointer) => void;
+  readonly onPointerCancel: (event: HandlePointer) => void;
 } {
   const [saved, setSaved] = useState<CardPosition | null>(() => loadCardPosition());
   const [live, setLive] = useState<CardPosition | null>(null);
-  const grabRef = useRef<{ dx: number; dy: number } | null>(null);
+  const grabRef = useRef<{ pointerId: number; dx: number; dy: number } | null>(null);
+  const liveRef = useRef<CardPosition | null>(null);
   const fallback = getViewCubeLayout(viewport);
-  const base = live ?? saved ?? { x: fallback.cubeX, y: fallback.cubeY };
-  const position = clampCardPosition(base, viewport);
+  const position = clampCardPosition(
+    live ?? saved ?? { x: fallback.cubeX, y: fallback.cubeY },
+    viewport,
+  );
+  const isActive = (event: HandlePointer): boolean =>
+    grabRef.current !== null && grabRef.current.pointerId === event.pointerId;
+  const end = (event: HandlePointer, commit: boolean): void => {
+    if (!isActive(event)) return;
+    event.stopPropagation();
+    const next = liveRef.current;
+    grabRef.current = null;
+    liveRef.current = null;
+    setLive(null);
+    if (commit && next !== null) {
+      setSaved(next);
+      saveCardPosition(next);
+    }
+  };
 
   return {
     position,
     moving: live !== null,
     onPointerDown: (event) => {
       event.stopPropagation();
+      if (grabRef.current !== null || event.button !== 0) {
+        return;
+      }
       event.preventDefault();
       event.currentTarget.setPointerCapture(event.pointerId);
-      grabRef.current = { dx: event.clientX - position.x, dy: event.clientY - position.y };
+      grabRef.current = {
+        pointerId: event.pointerId,
+        dx: event.clientX - position.x,
+        dy: event.clientY - position.y,
+      };
+      liveRef.current = position;
       setLive(position);
     },
     onPointerMove: (event) => {
       const grab = grabRef.current;
-      if (grab === null) return;
+      if (grab === null || grab.pointerId !== event.pointerId) return;
       event.stopPropagation();
-      setLive(
-        clampCardPosition({ x: event.clientX - grab.dx, y: event.clientY - grab.dy }, viewport),
+      const next = clampCardPosition(
+        { x: event.clientX - grab.dx, y: event.clientY - grab.dy },
+        viewport,
       );
+      liveRef.current = next;
+      setLive(next);
     },
     onPointerUp: (event) => {
-      if (grabRef.current === null) return;
-      event.stopPropagation();
-      grabRef.current = null;
-      const next = live ?? position;
-      setLive(null);
-      setSaved(next);
-      saveCardPosition(next);
+      end(event, true);
+    },
+    onPointerCancel: (event) => {
+      end(event, false);
     },
   };
 }
+
+type CubePointer = PointerEvent<HTMLDivElement>;
+type CubePress = { pointerId: number; x: number; y: number; target: EventTarget | null };
 
 /** Cube press: a tap snaps; travel past the threshold orbits. Never moves the card. */
 function useCubePointer(props: ViewCubeClusterProps): {
   readonly onFacePick: ViewCubeClusterProps['onFacePick'];
   readonly onIsoCorner: () => void;
-  readonly onPointerDown: (event: PointerEvent<HTMLDivElement>) => void;
-  readonly onPointerMove: (event: PointerEvent<HTMLDivElement>) => void;
-  readonly onPointerUp: () => void;
+  readonly onKeyboardPick: (target: ViewCubeFace | 'iso') => void;
+  readonly onPointerDown: (event: CubePointer) => void;
+  readonly onPointerMove: (event: CubePointer) => void;
+  readonly onPointerUp: (event: CubePointer) => void;
+  readonly onPointerCancel: (event: CubePointer) => void;
 } {
+  const pressRef = useRef<CubePress | null>(null);
   const lastRef = useRef<{ x: number; y: number } | null>(null);
-  const originRef = useRef<{ x: number; y: number } | null>(null);
-  const downRef = useRef<{ x: number; y: number; target: EventTarget | null } | null>(null);
   const draggedRef = useRef(false);
   const pickedRef = useRef(false);
-  const onCubePointerDown = (event: PointerEvent<HTMLDivElement>): void => {
-    event.currentTarget.setPointerCapture(event.pointerId);
-    const pt = { x: event.clientX, y: event.clientY };
-    lastRef.current = pt;
-    originRef.current = pt;
-    downRef.current = { ...pt, target: event.target };
-    draggedRef.current = false;
-    pickedRef.current = false;
-  };
-  const onCubePointerMove = (event: PointerEvent<HTMLDivElement>): void => {
-    const last = lastRef.current;
-    const origin = originRef.current;
-    if (last === null || origin === null) return;
-    const dx = event.clientX - last.x;
-    const dy = event.clientY - last.y;
-    lastRef.current = { x: event.clientX, y: event.clientY };
-    if (
-      !draggedRef.current &&
-      !exceedsCubeDragThreshold(origin, { x: event.clientX, y: event.clientY })
-    ) {
-      return;
-    }
-    draggedRef.current = true;
-    if (dx !== 0 || dy !== 0) {
-      props.onOrbitDrag({ x: dx, y: dy });
-    }
-  };
-  const onCubePointerUp = (): void => {
-    const down = downRef.current;
+  const active = (event: CubePointer): CubePress | null =>
+    pressRef.current?.pointerId === event.pointerId ? pressRef.current : null;
+  const finish = (event: CubePointer, tap: boolean): void => {
+    const press = active(event);
+    if (press === null) return;
+    pressRef.current = null;
     lastRef.current = null;
-    originRef.current = null;
-    downRef.current = null;
-    if (draggedRef.current || down === null) {
-      return;
+    if (tap && !draggedRef.current) {
+      pickedRef.current = applyCubeTap(press, props.onFacePick, props.onIsoCorner);
     }
-    pickedRef.current = applyCubeTap(down, props.onFacePick, props.onIsoCorner);
   };
-  const onFacePick: ViewCubeClusterProps['onFacePick'] = (face, u, v) => {
-    if (draggedRef.current || pickedRef.current) {
-      return;
-    }
-    props.onFacePick(face, u, v);
-  };
-  const onIsoCorner = (): void => {
-    if (draggedRef.current || pickedRef.current) {
-      return;
-    }
-    props.onIsoCorner();
-  };
+  // Clicks that follow a pointer press are handled on pointerup; ignore their duplicate.
+  const guarded = (): boolean => draggedRef.current || pickedRef.current;
 
   return {
-    onFacePick,
-    onIsoCorner,
-    onPointerDown: onCubePointerDown,
-    onPointerMove: onCubePointerMove,
-    onPointerUp: onCubePointerUp,
+    onFacePick: (face, u, v) => {
+      if (!guarded()) props.onFacePick(face, u, v);
+    },
+    onIsoCorner: () => {
+      if (!guarded()) props.onIsoCorner();
+    },
+    onKeyboardPick: (target) => {
+      if (target === 'iso') props.onIsoCorner();
+      else props.onFacePick(target, 0.5, 0.5);
+    },
+    onPointerDown: (event) => {
+      if (pressRef.current !== null || event.button !== 0) {
+        return;
+      }
+      event.currentTarget.setPointerCapture(event.pointerId);
+      const pt = { x: event.clientX, y: event.clientY };
+      pressRef.current = { pointerId: event.pointerId, ...pt, target: event.target };
+      lastRef.current = pt;
+      draggedRef.current = false;
+      pickedRef.current = false;
+    },
+    onPointerMove: (event) => {
+      const press = active(event);
+      const last = lastRef.current;
+      if (press === null || last === null) return;
+      const pt = { x: event.clientX, y: event.clientY };
+      lastRef.current = pt;
+      if (!draggedRef.current && !exceedsCubeDragThreshold(press, pt)) return;
+      draggedRef.current = true;
+      const delta = { x: pt.x - last.x, y: pt.y - last.y };
+      if (delta.x !== 0 || delta.y !== 0) props.onOrbitDrag(delta);
+    },
+    onPointerUp: (event) => {
+      finish(event, true);
+    },
+    onPointerCancel: (event) => {
+      finish(event, false);
+      draggedRef.current = true; // swallow any click the cancel leaves behind
+    },
   };
 }
 
@@ -299,7 +340,7 @@ export function ViewCubeCluster(props: ViewCubeClusterProps): ReactElement {
           onPointerDown={card.onPointerDown}
           onPointerMove={card.onPointerMove}
           onPointerUp={card.onPointerUp}
-          onPointerCancel={card.onPointerUp}
+          onPointerCancel={card.onPointerCancel}
         >
           <span className="vc-handle__grip" aria-hidden="true" />
         </button>
@@ -311,9 +352,11 @@ export function ViewCubeCluster(props: ViewCubeClusterProps): ReactElement {
           <CubeWidget
             onFacePick={cube.onFacePick}
             onIsoCorner={cube.onIsoCorner}
+            onKeyboardPick={cube.onKeyboardPick}
             onPointerDown={cube.onPointerDown}
             onPointerMove={cube.onPointerMove}
             onPointerUp={cube.onPointerUp}
+            onPointerCancel={cube.onPointerCancel}
           />
           <SatelliteRing onFacePick={props.onFacePick} />
         </div>

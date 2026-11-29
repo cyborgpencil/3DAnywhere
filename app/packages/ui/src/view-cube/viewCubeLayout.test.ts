@@ -105,6 +105,15 @@ describe('view cube card placement', () => {
     expect(inside(clampCardPosition(onInner, COVER), COVER)).toBe(true);
   });
 
+  it('keeps the handle column clear of the left thumb rail when there is room', () => {
+    for (const vp of [INNER, COVER, DESKTOP]) {
+      expect(clampCardPosition({ x: 0, y: 300 }, vp).x).toBeGreaterThanOrEqual(12 + 64);
+    }
+    // Too narrow for that: the card still fits from x = 0.
+    const tiny = { width: CARD_SIZE.width, height: 600 };
+    expect(clampCardPosition({ x: 50, y: 300 }, tiny).x).toBe(0);
+  });
+
   it('leaves an in-range position alone', () => {
     expect(clampCardPosition({ x: 200, y: 300 }, INNER)).toEqual({ x: 200, y: 300 });
   });

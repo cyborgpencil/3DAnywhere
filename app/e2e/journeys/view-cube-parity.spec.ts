@@ -1,6 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createHarnessClient, createInputDriver } from '../drivers';
-import { changedFrames, positionDistance, recordCameraFrames } from '../drivers/cameraFrames';
+import {
+  changedFrames,
+  positionDistance,
+  recordCameraFrames,
+  settledCamera,
+} from '../drivers/cameraFrames';
 import type { CameraState } from '@3da/core';
 
 const POSITION_KEY = '3da.viewCube.cardPosition.v1';
@@ -50,11 +55,19 @@ async function box(
 async function expectCardInsideWindow(page: Page): Promise<void> {
   const vp = page.viewportSize();
   if (!vp) throw new Error('No viewport');
-  const card = await box(page, 'view-cube-card');
-  expect(card.x).toBeGreaterThanOrEqual(0);
-  expect(card.y).toBeGreaterThanOrEqual(0);
-  expect(card.x + card.width).toBeLessThanOrEqual(vp.width);
-  expect(card.y + card.height).toBeLessThanOrEqual(vp.height);
+  // Poll: the card re-clamps after the resize reaches React.
+  await expect
+    .poll(async () => {
+      const card = await page.getByTestId('view-cube-card').boundingBox();
+      if (!card) return false;
+      return (
+        card.x >= 0 &&
+        card.y >= 0 &&
+        card.x + card.width <= vp.width &&
+        card.y + card.height <= vp.height
+      );
+    })
+    .toBe(true);
 }
 
 async function resetReady(page: Page): Promise<ReturnType<typeof createHarnessClient>> {
@@ -137,7 +150,7 @@ test.describe('view cube parity with the earlier app', () => {
     }
   });
 
-  test('cube press under 4 px is a tap; 5 px or more orbits instead', async ({
+  test('cube press under 4 px is a tap; a longer drag orbits instead', async ({
     page,
   }, testInfo) => {
     await page.goto('/');
@@ -150,11 +163,9 @@ test.describe('view cube parity with the earlier app', () => {
 
       await page.getByTestId('view-cube-sat-top').click();
       await expect(page.getByTestId('view-status')).toContainText('Top ·');
-      await page.waitForTimeout(300);
-      const before = (await harness.readHarnessState()).camera;
+      const before = await settledCamera(() => harness.readHarnessState());
       const again = await canvasOffsetOf(page, 'view-cube-face-front');
       await driver.drag(again, { dx: again.dx + 6, dy: again.dy }, 3);
-      await page.waitForTimeout(300);
       const after = (await harness.readHarnessState()).camera;
       expect(positionChanged(before, after)).toBe(true);
       await expect(page.getByTestId('view-status')).not.toContainText('Front ·');
@@ -292,8 +303,7 @@ test.describe('Fit all', () => {
     try {
       const harness = await resetReady(page);
       await page.getByTestId('view-cube-fit').click();
-      await page.waitForTimeout(400);
-      const fitted = (await harness.readHarnessState()).camera;
+      const fitted = await settledCamera(() => harness.readHarnessState());
 
       await page.getByTestId('view-cube-zoom-in').click();
       await page.getByTestId('view-cube-zoom-in').click();
@@ -303,8 +313,7 @@ test.describe('Fit all', () => {
       expect(moved).not.toEqual(fitted);
 
       await page.getByTestId('view-cube-fit').click();
-      await page.waitForTimeout(400);
-      const refit = (await harness.readHarnessState()).camera;
+      const refit = await settledCamera(() => harness.readHarnessState());
       expect(refit.zoom).toBeCloseTo(fitted.zoom, 3);
       expect(refit.target.x).toBeCloseTo(fitted.target.x, 3);
       expect(refit.target.y).toBeCloseTo(fitted.target.y, 3);

@@ -15,23 +15,32 @@ export async function recordCameraFrames(
   afterMs = 600,
 ): Promise<readonly CameraFrame[]> {
   const state = await page.getByTestId('test-harness-state').elementHandle();
-  await page.evaluate((el) => {
-    const host = window as unknown as { __3daCameraFrames?: FrameRecorder };
-    const recorder: FrameRecorder = { frames: [], running: true };
-    host.__3daCameraFrames = recorder;
-    const tick = (t: number): void => {
-      if (!recorder.running) return;
-      const text = el.textContent;
-      if (text !== '') {
-        const parsed = JSON.parse(text) as { camera: CameraState };
-        recorder.frames.push({ t, camera: parsed.camera });
-      }
+  try {
+    await page.evaluate((el) => {
+      const host = window as unknown as { __3daCameraFrames?: FrameRecorder };
+      const recorder: FrameRecorder = { frames: [], running: true };
+      host.__3daCameraFrames = recorder;
+      const sample = (t: number): void => {
+        const text = el.textContent;
+        if (text !== '') {
+          const parsed = JSON.parse(text) as { camera: CameraState };
+          recorder.frames.push({ t, camera: parsed.camera });
+        }
+      };
+      // Baseline before the action, so an instant jump still shows up as one change.
+      sample(performance.now());
+      const tick = (t: number): void => {
+        if (!recorder.running) return;
+        sample(t);
+        requestAnimationFrame(tick);
+      };
       requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  }, state);
-  await action();
-  await page.waitForTimeout(afterMs);
+    }, state);
+    await action();
+    await page.waitForTimeout(afterMs);
+  } finally {
+    await state.dispose();
+  }
   return page.evaluate(() => {
     const host = window as unknown as { __3daCameraFrames?: FrameRecorder };
     const recorder = host.__3daCameraFrames;
@@ -39,6 +48,22 @@ export async function recordCameraFrames(
     recorder.running = false;
     return recorder.frames;
   });
+}
+
+/** Polls the harness until the camera stops moving (a running snap has finished). */
+export async function settledCamera(
+  read: () => Promise<{ readonly camera: CameraState }>,
+  timeoutMs = 3000,
+): Promise<CameraState> {
+  const started = Date.now();
+  let previous = (await read()).camera;
+  for (;;) {
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    const current = (await read()).camera;
+    if (JSON.stringify(current) === JSON.stringify(previous)) return current;
+    if (Date.now() - started > timeoutMs) throw new Error('Camera did not settle.');
+    previous = current;
+  }
 }
 
 function samePosition(a: CameraState, b: CameraState): boolean {

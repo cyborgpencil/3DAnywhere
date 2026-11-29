@@ -359,7 +359,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
   - The handle sits at the card's top-left, left of the ring; the default card sits just below the top rail with its right edge at x ≈ 670 CSS px (left of the right rail on narrower screens). A long two-line hint can draw over the handle (the hint lets taps through, and the card can be moved) — OK?
   - Satellite labels are short chips (TOP, BOT, FRT, BCK, LFT, RGT), placed on the side each face points to in the cube's iso look: clockwise from straight up Top, Right, Front, Bottom, Left, Back — OK?
   - "Axis-tinted edges" means every cube edge is tinted by the axis it runs along (not only the three edges at one corner) — OK?
-  - The card stays below the top rail (it can't be dragged over it) and 4 px inside the window edges — OK?
+  - The card stays below the top rail and right of the left thumb rail (so the handle is never trapped under a rail), and 4 px inside the window edges — OK?
   - The cube itself still shows a fixed iso angle; it does not yet turn with the camera (the earlier app's live sync was not part of this change) — add it next?
 
 - **Step 7 hardening guesses to confirm:**
