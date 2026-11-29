@@ -15,7 +15,8 @@ export type TestHarnessCommand =
   | { readonly type: 'redo' }
   | { readonly type: 'setDisplayUnit'; readonly unit: DisplayUnit; readonly precision?: number }
   | { readonly type: 'saveAcknowledged' }
-  | { readonly type: 'flushSnapshot'; readonly reason?: SnapshotReason };
+  | { readonly type: 'flushSnapshot'; readonly reason?: SnapshotReason }
+  | { readonly type: 'startKernel' };
 
 export type TestHarnessBridgeProps = {
   readonly runtime: AppRuntime;
@@ -56,6 +57,9 @@ function executeCommand(
       break;
     case 'flushSnapshot':
       void runtime.launch.flushAutosave(cmd.reason).then(onStorageActionDone);
+      break;
+    case 'startKernel':
+      void runtime.model.kernelHandle.init();
       break;
   }
 }

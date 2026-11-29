@@ -191,3 +191,12 @@ export {
 } from './tools/manager';
 
 export { createDummyPointTool, DUMMY_POINT_TOOL_ID } from './tools/dummyPointTool';
+
+export {
+  addFeatureCommand,
+  removeFeatureCommand,
+  reorderFeatureCommand,
+  setRollbackCommand,
+  suppressFeatureCommand,
+  updateFeatureCommand,
+} from './commands/featureCommands';

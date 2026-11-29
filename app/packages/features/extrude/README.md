@@ -1,5 +1,3 @@
 # packages\features\extrude
 
-**Not designed yet.** No code until `design\extrude\` exists with the owner's approved frames. Phase 1 Model step.
-
-_Skeleton only. No source yet; step 0 started 2026-11-28. See `ARCHITECTURE.md` in the project / repo root._
+Step 4 Extrude tool (apply commands and draft defaults). UI lives in `packages\ui\src\model`; the app wires the kernel and rebuild controller. See `design\extrude\README.md`, `ARCHITECTURE.md` §18, and `design\DESIGN.md` §15 for the defaults used.

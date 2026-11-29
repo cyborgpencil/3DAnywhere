@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { UiIcon, type UiIconName } from '../components/Icons';
 
 export type RailToolItem = {
@@ -27,6 +27,7 @@ export type ThumbRailsProps = {
   readonly onRedo: () => void;
   readonly onToggleMoreMenu: () => void;
   readonly onExtrudeTap: () => void;
+  readonly selectionFilters?: ReactNode | undefined;
 };
 
 function LeftUpperRail(): ReactElement {
@@ -144,6 +145,8 @@ function LeftThumbRails(props: LeftLowerRailProps): ReactElement {
 function NoSketchRightRail(props: {
   readonly newSketchOpen?: boolean | undefined;
   readonly onOpenNewSketch?: (() => void) | undefined;
+  readonly onExtrudeTap?: (() => void) | undefined;
+  readonly selectionFilters?: ReactNode | undefined;
 }): ReactElement {
   return (
     <nav className="rail rail--right rail--upper" aria-label="Model tools">
@@ -178,10 +181,10 @@ function NoSketchRightRail(props: {
       </button>
       <button
         type="button"
-        className="rb rb--inert"
-        disabled
-        title="Extrude (Step 4)"
+        className="rb"
+        title="Extrude"
         data-testid="rail-extrude"
+        onClick={props.onExtrudeTap}
       >
         <UiIcon name="extrude" size={22} />
         <span>Extrude</span>
@@ -206,7 +209,25 @@ function NoSketchRightRail(props: {
         <UiIcon name="hand" size={22} />
         <span>Move</span>
       </button>
+      {props.selectionFilters}
     </nav>
+  );
+}
+
+function ClosedProfileExtrudeButton(props: { readonly onExtrudeTap: () => void }): ReactElement {
+  return (
+    <>
+      <div className="rail-sep" />
+      <button
+        type="button"
+        className="rb rb--extrude"
+        onClick={props.onExtrudeTap}
+        data-testid="rail-extrude"
+      >
+        <UiIcon name="extrude" size={22} />
+        <span>Extrude</span>
+      </button>
+    </>
   );
 }
 
@@ -219,6 +240,7 @@ function RightThumbRails({
   onExtrudeTap,
   onOpenNewSketch,
   newSketchOpen,
+  selectionFilters,
 }: Pick<
   ThumbRailsProps,
   | 'upperTools'
@@ -229,9 +251,17 @@ function RightThumbRails({
   | 'onExtrudeTap'
   | 'onOpenNewSketch'
   | 'newSketchOpen'
+  | 'selectionFilters'
 >): ReactElement {
   if (hasActiveSketch === false) {
-    return <NoSketchRightRail newSketchOpen={newSketchOpen} onOpenNewSketch={onOpenNewSketch} />;
+    return (
+      <NoSketchRightRail
+        newSketchOpen={newSketchOpen}
+        onOpenNewSketch={onOpenNewSketch}
+        onExtrudeTap={onExtrudeTap}
+        selectionFilters={selectionFilters}
+      />
+    );
   }
   const renderToolBtn = (tool: RailToolItem) => (
     <button
@@ -274,20 +304,7 @@ function RightThumbRails({
           <span>Spline</span>
         </button>
         {lowerAfterSpline.map(renderToolBtn)}
-        {hasClosedProfile ? (
-          <>
-            <div className="rail-sep" />
-            <button
-              type="button"
-              className="rb rb--extrude"
-              onClick={onExtrudeTap}
-              data-testid="rail-extrude"
-            >
-              <UiIcon name="extrude" size={22} />
-              <span>Extrude</span>
-            </button>
-          </>
-        ) : null}
+        {hasClosedProfile ? <ClosedProfileExtrudeButton onExtrudeTap={onExtrudeTap} /> : null}
       </nav>
     </>
   );
@@ -318,6 +335,7 @@ export function ThumbRails(props: ThumbRailsProps): ReactElement {
         onSelectTool={props.onSelectTool}
         onExtrudeTap={props.onExtrudeTap}
         onOpenNewSketch={props.onOpenNewSketch}
+        selectionFilters={props.selectionFilters}
         newSketchOpen={props.newSketchOpen}
       />
     </>

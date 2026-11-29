@@ -15,19 +15,27 @@ export type TopRailProps = {
   readonly onToggleModeMenu: () => void;
   readonly onSelectModeSketch: () => void;
   readonly onSelectMode3dView: () => void;
+  readonly onSelectModeModel?: (() => void) | undefined;
+  readonly appMode?: 'sketch' | '3d-view' | 'model' | undefined;
   readonly onStripTap?: (() => void) | undefined;
 };
 
 function ModeMenuDropdown({
   viewMode,
+  appMode,
   onSelectModeSketch,
   onSelectMode3dView,
+  onSelectModeModel,
 }: {
   readonly viewMode: 'sketch' | '3d-view';
+  readonly appMode?: 'sketch' | '3d-view' | 'model' | undefined;
   readonly onSelectModeSketch: () => void;
   readonly onSelectMode3dView: () => void;
+  readonly onSelectModeModel?: (() => void) | undefined;
 }): ReactElement {
   const sketchActive = viewMode === 'sketch';
+  const modelActive = !sketchActive && appMode === 'model';
+  const view3dActive = !sketchActive && !modelActive;
   return (
     <div className="mode-menu" role="menu" aria-label="App modes" data-testid="mode-menu">
       <button
@@ -45,19 +53,28 @@ function ModeMenuDropdown({
       <button
         type="button"
         role="menuitemradio"
-        aria-checked={!sketchActive}
-        className={`mode-menu__item${!sketchActive ? ' mode-menu__item--active' : ''}`}
+        className={`mode-menu__item${view3dActive ? ' mode-menu__item--active' : ''}`}
         onClick={onSelectMode3dView}
         data-testid="mode-option-3d-view"
+        aria-checked={view3dActive}
       >
         <UiIcon name="eye" size={14} />
         <span>3D view</span>
-        <span className="mode-menu__sub">{sketchActive ? 'orbit / iso' : 'active'}</span>
+        <span className="mode-menu__sub">
+          {sketchActive ? 'orbit / iso' : view3dActive ? 'active' : 'orbit / iso'}
+        </span>
       </button>
-      <button type="button" role="menuitem" className="mode-menu__item" disabled>
+      <button
+        type="button"
+        role="menuitemradio"
+        aria-checked={modelActive}
+        className={`mode-menu__item${modelActive ? ' mode-menu__item--active' : ''}`}
+        onClick={onSelectModeModel}
+        data-testid="mode-option-model"
+      >
         <UiIcon name="extrude" size={14} />
         <span>Model</span>
-        <span className="mode-menu__sub">Step 4</span>
+        <span className="mode-menu__sub">{modelActive ? 'active' : '3D + select'}</span>
       </button>
       <button type="button" role="menuitem" className="mode-menu__item" disabled>
         <UiIcon name="layers" size={14} />
@@ -100,6 +117,7 @@ function ConstraintTogglePill({
 function TopRailRightControls({
   viewLabel,
   viewMode,
+  appMode,
   modeOpen,
   constraintIconsVisible,
   constraintIconsForcedOn,
@@ -110,6 +128,7 @@ function TopRailRightControls({
   TopRailProps,
   | 'viewLabel'
   | 'viewMode'
+  | 'appMode'
   | 'modeOpen'
   | 'constraintIconsVisible'
   | 'constraintIconsForcedOn'
@@ -146,7 +165,7 @@ function TopRailRightControls({
         onClick={onToggleModeMenu}
         data-testid="mode-menu-button"
       >
-        <span>{viewMode === 'sketch' ? 'SKETCH' : '3D VIEW'}</span>
+        <span>{viewMode === 'sketch' ? 'SKETCH' : appMode === 'model' ? 'MODEL' : '3D VIEW'}</span>
         <span className="top-pill__chev">▾</span>
       </button>
       <span
@@ -184,6 +203,8 @@ export function TopRail({
   onToggleModeMenu,
   onSelectModeSketch,
   onSelectMode3dView,
+  onSelectModeModel,
+  appMode,
   onStripTap,
 }: TopRailProps): ReactElement {
   return (
@@ -219,13 +240,16 @@ export function TopRail({
           inputStatusLabel={inputStatusLabel}
           onToggleConstraintIcons={onToggleConstraintIcons}
           onToggleModeMenu={onToggleModeMenu}
+          appMode={appMode}
         />
       </header>
       {modeOpen ? (
         <ModeMenuDropdown
           viewMode={viewMode}
+          appMode={appMode}
           onSelectModeSketch={onSelectModeSketch}
           onSelectMode3dView={onSelectMode3dView}
+          onSelectModeModel={onSelectModeModel}
         />
       ) : null}
     </>

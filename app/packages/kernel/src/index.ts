@@ -29,8 +29,11 @@ export type {
   KernelErrorPayload,
   KernelHandleId,
   KernelMeshData,
+  KernelMeshEdgeGroup,
+  KernelMeshFaceGroup,
   KernelOpKind,
   KernelProfile2D,
+  ProfileLoopMm,
   KernelProgressEvent,
   KernelRequestId,
   KernelRequestLane,
@@ -72,6 +75,12 @@ export {
   type OcctWorkerKernel,
   type OcctWorkerKernelOptions,
 } from './api/occtWorkerKernel';
+
+export {
+  createOcctAppKernel,
+  type OcctAppKernel,
+  type OcctAppKernelOptions,
+} from './api/occtAppKernel';
 
 export type {
   SpikeInitResult,

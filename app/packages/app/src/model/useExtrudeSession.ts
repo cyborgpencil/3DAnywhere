@@ -1,0 +1,226 @@
+import { useCallback, useState } from 'react';
+import { updateFeatureCommand, type ExtrudeDirection, type Feature, type NodeId } from '@3da/core';
+import type { ModelSelectionRef } from '@3da/render';
+import { defaultIsoCamera } from '../../../features/view-cube/src/index';
+import {
+  applyExtrudeDraft,
+  defaultExtrudeDraft,
+  type ExtrudeDraft,
+} from '../../../features/extrude/src/index';
+import type { AppRuntime } from '../runtime';
+import type { BodyMeshView } from './rebuildController';
+import type { RebuildController } from './rebuildController';
+
+function selectedBodyIds(
+  selected: readonly ModelSelectionRef[],
+  meshes: readonly BodyMeshView[],
+): NodeId[] {
+  const ids: NodeId[] = [];
+  for (const item of selected) {
+    if (item.kind !== 'body') {
+      continue;
+    }
+    const mesh = meshes.find((view) => view.handleId === item.handleId);
+    if (mesh?.featureId) {
+      ids.push(mesh.featureId);
+    }
+  }
+  return ids;
+}
+
+function previewFeature(next: ExtrudeDraft): Feature {
+  if (next.operation === 'cut') {
+    return {
+      id: 'preview-extrude',
+      name: 'Preview',
+      suppressed: false,
+      kind: 'cut',
+      sketchId: next.sketchId,
+      profileId: null,
+      distanceMm: next.distanceMm,
+      direction: next.direction,
+      targetBodyIds: next.targetBodyIds,
+    };
+  }
+  return {
+    id: 'preview-extrude',
+    name: 'Preview',
+    suppressed: false,
+    kind: 'extrude',
+    sketchId: next.sketchId,
+    profileId: null,
+    distanceMm: next.distanceMm,
+    direction: next.direction,
+  };
+}
+
+function draftFromFeature(
+  feature: Feature,
+  selected: readonly ModelSelectionRef[],
+  meshes: readonly BodyMeshView[],
+): ExtrudeDraft {
+  const isCut = feature.kind === 'cut';
+  return {
+    distanceMm: feature.distanceMm,
+    direction: feature.direction,
+    operation: isCut ? 'cut' : 'add',
+    sketchId: feature.sketchId,
+    targetBodyIds: isCut ? feature.targetBodyIds : selectedBodyIds(selected, meshes),
+  };
+}
+
+export type ExtrudeSessionDeps = {
+  readonly runtime: AppRuntime;
+  readonly rebuild: RebuildController;
+  readonly features: readonly Feature[];
+  readonly componentId: NodeId;
+  readonly sketchId: NodeId | null;
+  readonly hasExtrudeProfile: boolean;
+  readonly sketchHasProfile: (id: NodeId | null) => boolean;
+  readonly meshes: readonly BodyMeshView[];
+  readonly selectedSolids: readonly ModelSelectionRef[];
+  readonly kernelReady: boolean;
+  readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+  readonly setAppMode: (mode: 'model') => void;
+  readonly startKernel: () => void;
+};
+
+export type ExtrudeSession = {
+  readonly draft: ExtrudeDraft | null;
+  readonly editingFeatureId: NodeId | null;
+  readonly selectedFeatureId: NodeId | null;
+  readonly setSelectedFeatureId: (id: NodeId | null) => void;
+  readonly openExtrude: (feature?: Feature) => void;
+  readonly updateDraft: (patch: Partial<ExtrudeDraft>) => void;
+  readonly applyDraft: () => void;
+  readonly cancelDraft: () => void;
+};
+
+function commitDraft(
+  deps: ExtrudeSessionDeps,
+  draft: ExtrudeDraft,
+  editingFeatureId: NodeId | null,
+  setSelectedFeatureId: (id: NodeId | null) => void,
+  clear: () => void,
+): void {
+  if (!deps.hasExtrudeProfile) {
+    deps.showToast('Draw a closed profile before Extrude', 'warn');
+    return;
+  }
+  try {
+    if (editingFeatureId) {
+      const patch: {
+        distanceMm: number;
+        direction: ExtrudeDirection;
+        targetBodyIds?: readonly NodeId[];
+      } = {
+        distanceMm: draft.distanceMm,
+        direction: draft.direction,
+      };
+      if (draft.operation === 'cut') {
+        patch.targetBodyIds = draft.targetBodyIds;
+      }
+      deps.runtime.store.dispatch(updateFeatureCommand(deps.componentId, editingFeatureId, patch));
+    } else {
+      const applied = applyExtrudeDraft(deps.runtime.store, draft, deps.runtime.nextId);
+      if (applied === null) {
+        deps.showToast('Extrude could not be applied', 'warn');
+        return;
+      }
+      setSelectedFeatureId(applied.featureId);
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Extrude could not be applied';
+    deps.showToast(message, 'warn');
+    return;
+  }
+  clear();
+  deps.showToast('Extrude applied');
+}
+
+export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
+  const [draft, setDraft] = useState<ExtrudeDraft | null>(null);
+  const [editingFeatureId, setEditingFeatureId] = useState<NodeId | null>(null);
+  const [selectedFeatureId, setSelectedFeatureId] = useState<NodeId | null>(null);
+
+  const runPreview = useCallback(
+    (next: ExtrudeDraft) => {
+      if (!deps.hasExtrudeProfile) {
+        return;
+      }
+      const temp = previewFeature(next);
+      const existing = editingFeatureId
+        ? deps.features.map((feature) =>
+            feature.id === editingFeatureId
+              ? { ...feature, ...temp, id: feature.id, name: feature.name }
+              : feature,
+          )
+        : [...deps.features, temp];
+      void deps.rebuild.preview(existing, 'preview');
+    },
+    [deps, editingFeatureId],
+  );
+
+  const openExtrude = useCallback(
+    (feature?: Feature) => {
+      const targetSketch = feature?.sketchId ?? deps.sketchId;
+      if (targetSketch === null || !deps.sketchHasProfile(targetSketch)) {
+        deps.showToast('Draw a closed profile before Extrude', 'warn');
+        return;
+      }
+      deps.startKernel();
+      deps.runtime.toolManager.deactivate({ force: 'discard' });
+      deps.runtime.store.setCamera(defaultIsoCamera(deps.runtime.store.getCamera()));
+      deps.setAppMode('model');
+      const next = feature
+        ? draftFromFeature(feature, deps.selectedSolids, deps.meshes)
+        : defaultExtrudeDraft(targetSketch, selectedBodyIds(deps.selectedSolids, deps.meshes));
+      setEditingFeatureId(feature?.id ?? null);
+      setDraft(next);
+      runPreview(next);
+    },
+    [deps, runPreview],
+  );
+
+  const updateDraft = useCallback(
+    (patch: Partial<ExtrudeDraft>) => {
+      setDraft((current) => {
+        if (current === null) {
+          return current;
+        }
+        const next = { ...current, ...patch };
+        runPreview(next);
+        return next;
+      });
+    },
+    [runPreview],
+  );
+
+  const applyDraft = useCallback(() => {
+    if (draft === null) {
+      return;
+    }
+    commitDraft(deps, draft, editingFeatureId, setSelectedFeatureId, () => {
+      deps.rebuild.clearPreview();
+      setDraft(null);
+      setEditingFeatureId(null);
+    });
+  }, [deps, draft, editingFeatureId]);
+
+  const cancelDraft = useCallback(() => {
+    deps.rebuild.clearPreview();
+    setDraft(null);
+    setEditingFeatureId(null);
+  }, [deps.rebuild]);
+
+  return {
+    draft,
+    editingFeatureId,
+    selectedFeatureId,
+    setSelectedFeatureId,
+    openExtrude,
+    updateDraft,
+    applyDraft,
+    cancelDraft,
+  };
+}

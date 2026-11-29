@@ -43,6 +43,8 @@ import {
   type IdleNodeController,
 } from '../../features/close-gap/src/index';
 import { createFeatureTools } from './manifest';
+import type { Kernel } from '@3da/kernel';
+import { attachAppModel, type AppModelRuntime } from './model/attachAppModel';
 import {
   buildDeleteSelectedPointCommands,
   createInitialSketchDocument,
@@ -95,6 +97,7 @@ export type AppRuntime = {
   readonly subscribeCounts: (listener: () => void) => Unsubscribe;
   readonly resetForTest: (options?: ResetForTestOptions) => void;
   readonly nextId: IdGenerator;
+  readonly model: AppModelRuntime;
 };
 
 export type CreateAppRuntimeOptions = {
@@ -102,6 +105,8 @@ export type CreateAppRuntimeOptions = {
   readonly storage?: ProjectStorage | undefined;
   readonly autosaveDebounceMs?: number | undefined;
   readonly solver?: ManagedSketchSolver | undefined;
+  readonly kernel?: Kernel | undefined;
+  readonly useFakeKernel?: boolean | undefined;
 };
 
 function createSequentialIdGenerator(): IdGenerator {
@@ -425,6 +430,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     getTapInterceptor: () => tapInterceptor,
     deleteSelectedIdleNode,
   });
+  const model = attachAppModel(svc.store, options);
   return {
     store: svc.store,
     registry: svc.registry,
@@ -456,6 +462,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     getHarnessCounts: tracker.getCounts,
     subscribeCounts: tracker.subscribe,
     nextId: () => idGenRef.current(),
+    model,
     resetForTest: (resetOptions) => {
       svc.idleNodeController.clearSelection();
       svc.toolManager.deactivate({ force: 'discard' });

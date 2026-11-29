@@ -19,6 +19,7 @@ import {
   type Camera,
 } from 'three';
 import { createMatchedThreeCamera, syncThreeCamera } from '../camera/syncThreeCamera';
+import { addWorldSolids, type ModelSelectionRef, type WorldSolidMesh } from './worldSolids';
 export type RenderPlaneFrame = {
   readonly origin: Vec3;
   readonly normal: Vec3;
@@ -52,6 +53,8 @@ export type WorldViewCanvasProps = {
   readonly lines: readonly WorldLineSeg[];
   readonly polylines: readonly WorldPolyline[];
   readonly points: readonly WorldPointMark[];
+  readonly solids?: readonly WorldSolidMesh[] | undefined;
+  readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
 };
 
 const BG = 0x141619;
@@ -151,6 +154,7 @@ function buildSceneContent(props: WorldViewCanvasProps, scene: Scene): void {
     sph.position.set(pt.position.x, pt.position.y, pt.position.z);
     scene.add(sph);
   }
+  addWorldSolids(scene, props.solids ?? [], props.selectedSolids ?? []);
 }
 
 /** Three.js world view of the active sketch plane, grid, and sketched entities. */

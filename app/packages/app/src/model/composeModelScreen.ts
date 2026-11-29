@@ -1,0 +1,40 @@
+import { createElement, Fragment, type ReactNode } from 'react';
+import { defaultIsoCamera } from '../../../features/view-cube/src/index';
+import type { SketchScreenProps } from '@3da/ui';
+import type { AppRuntime } from '../runtime';
+import type { ModelWorkspace } from './useModelWorkspace';
+import type { OpenMenuKind } from '@3da/ui';
+
+/** Merges Extrude/timeline/model-mode controls onto assembled SketchScreen props. */
+export function composeModelScreenProps(
+  assembled: Omit<
+    SketchScreenProps,
+    'canvasRef' | 'updatePrompt' | 'recoveryPrompt' | 'storageFullBanner' | 'extraChildren'
+  > & {
+    readonly viewChrome: ReactNode;
+  },
+  runtime: AppRuntime,
+  modelUi: ModelWorkspace,
+  setOpenMenu: (value: OpenMenuKind) => void,
+): typeof assembled {
+  return {
+    ...assembled,
+    viewChrome: createElement(Fragment, null, assembled.viewChrome, modelUi.chrome),
+    appMode: modelUi.appMode,
+    onSelectModeModel: () => {
+      runtime.store.setCamera(defaultIsoCamera(runtime.store.getCamera()));
+      setOpenMenu('none');
+      modelUi.setAppMode('model');
+    },
+    onSelectMode3dView: () => {
+      assembled.onSelectMode3dView();
+      modelUi.setAppMode('3d-view');
+    },
+    onSelectModeSketch: () => {
+      assembled.onSelectModeSketch();
+      modelUi.setAppMode('sketch');
+    },
+    onExtrudeTap: modelUi.onExtrudeTap,
+    selectionFilters: modelUi.filterRail,
+  };
+}

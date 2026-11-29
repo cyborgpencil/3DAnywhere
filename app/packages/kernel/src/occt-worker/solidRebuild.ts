@@ -1,0 +1,243 @@
+import { measureVolume } from 'replicad';
+import type { CutFeature, ExtrudeFeature, Feature } from '@3da/core';
+import { defaultVolumeSanityCheck, KernelError } from '../api/types';
+import type {
+  FeatureRebuildReport,
+  KernelHandleId,
+  KernelProfile2D,
+  KernelShapeSummary,
+  RebuildRequest,
+  RebuildResult,
+} from '../protocol/types';
+import { filterActiveFeatures, hashFeatureInput } from '../rebuild/helpers';
+import { createExtrudedSolid } from './solidGeometry';
+import { requireShape, summarizeShape, type SolidSession } from './solidSession';
+
+function getRequiredProfile(
+  profiles: RebuildRequest['profiles'],
+  feature: ExtrudeFeature | CutFeature,
+): KernelProfile2D {
+  const key = feature.profileId ?? feature.sketchId;
+  const profile = profiles[key] ?? profiles[feature.sketchId];
+  if (profile === undefined) {
+    throw new KernelError(
+      'not-found',
+      `Profile "${key}" not found for feature "${feature.id}".`,
+      feature.id,
+    );
+  }
+  return profile;
+}
+
+function resolveCutTarget(
+  feature: CutFeature,
+  built: readonly KernelShapeSummary[],
+  summaries: ReadonlyMap<KernelHandleId, KernelShapeSummary>,
+): KernelShapeSummary {
+  for (const targetId of feature.targetBodyIds) {
+    const inBuilt = built.find((s) => s.handleId === targetId || s.featureId === targetId);
+    if (inBuilt !== undefined) {
+      return inBuilt;
+    }
+    const live = summaries.get(targetId);
+    if (live !== undefined) {
+      return live;
+    }
+  }
+  const latest = built[built.length - 1];
+  if (latest === undefined) {
+    throw new KernelError(
+      'not-found',
+      `Cut feature "${feature.id}" has no target body.`,
+      feature.id,
+    );
+  }
+  return latest;
+}
+
+function replaceOrAppend(
+  built: KernelShapeSummary[],
+  feature: Feature,
+  next: KernelShapeSummary,
+): void {
+  if (feature.kind !== 'cut') {
+    built.push(next);
+    return;
+  }
+  const cut = feature;
+  const target = built.findIndex(
+    (s) =>
+      cut.targetBodyIds.includes(s.handleId) ||
+      (s.featureId !== null && cut.targetBodyIds.includes(s.featureId)),
+  );
+  if (target >= 0) {
+    built[target] = next;
+    return;
+  }
+  if (built.length > 0) {
+    built[built.length - 1] = next;
+    return;
+  }
+  built.push(next);
+}
+
+function dropFailed(session: SolidSession, handleId: KernelHandleId): void {
+  const shape = session.shapes.get(handleId);
+  session.shapes.delete(handleId);
+  session.summaries.delete(handleId);
+  shape?.delete();
+}
+
+function buildFeatureSolid(
+  session: SolidSession,
+  feature: Feature,
+  profile: KernelProfile2D,
+  built: readonly KernelShapeSummary[],
+): KernelShapeSummary {
+  const extruded = createExtrudedSolid({
+    profile,
+    distanceMm: feature.distanceMm,
+    direction: feature.direction,
+    featureId: feature.id,
+  });
+  if (feature.kind === 'extrude') {
+    const summary = summarizeShape(session, extruded, feature.id);
+    const check = defaultVolumeSanityCheck({
+      op: 'extrude',
+      featureId: feature.id,
+      volumeBeforeMm3: 0,
+      volumeAfterMm3: summary.volumeMm3,
+    });
+    if (!check.ok) {
+      dropFailed(session, summary.handleId);
+      throw new KernelError('volume-check-failed', check.reason, feature.id);
+    }
+    return summary;
+  }
+  const target = resolveCutTarget(feature, built, session.summaries);
+  const targetShape = requireShape(session, target.handleId, 'as the cut target');
+  const volumeBefore = measureVolume(targetShape);
+  const cutShape = targetShape.cut(extruded);
+  extruded.delete();
+  const summary = summarizeShape(session, cutShape, feature.id);
+  const check = defaultVolumeSanityCheck({
+    op: 'boolean',
+    booleanOp: 'cut',
+    featureId: feature.id,
+    volumeBeforeMm3: volumeBefore,
+    volumeAfterMm3: summary.volumeMm3,
+  });
+  if (!check.ok) {
+    dropFailed(session, summary.handleId);
+    throw new KernelError('volume-check-failed', check.reason, feature.id);
+  }
+  return summary;
+}
+
+export type RebuildProgress = (fraction: number) => void;
+
+function skippedReport(featureId: string): FeatureRebuildReport {
+  return {
+    featureId,
+    status: 'ok',
+    skipped: true,
+    cached: false,
+    handleId: null,
+    volumeMm3: null,
+  };
+}
+
+function executeRebuild(
+  session: SolidSession,
+  request: RebuildRequest,
+  onProgress?: RebuildProgress,
+): { readonly built: KernelShapeSummary[]; readonly reports: FeatureRebuildReport[] } {
+  const { active, skippedAfterRollback } = filterActiveFeatures(request.features, request.rollback);
+  const built: KernelShapeSummary[] = [];
+  const reports: FeatureRebuildReport[] = [];
+  let prevHash = 'root';
+  for (let i = 0; i < active.length; i += 1) {
+    const feature = active[i];
+    if (feature === undefined) {
+      continue;
+    }
+    if (feature.suppressed) {
+      reports.push(skippedReport(feature.id));
+      continue;
+    }
+    const profile = getRequiredProfile(request.profiles, feature);
+    const cacheKey = `${feature.id}:${hashFeatureInput(feature, profile, prevHash)}`;
+    prevHash = cacheKey;
+    const cached = session.rebuildCache.get(cacheKey);
+    const shape = cached?.summary ?? buildFeatureSolid(session, feature, profile, built);
+    if (cached === undefined) {
+      session.rebuildCache.set(cacheKey, { handleId: shape.handleId, summary: shape });
+    }
+    replaceOrAppend(built, feature, shape);
+    reports.push({
+      featureId: feature.id,
+      status: 'ok',
+      skipped: false,
+      cached: cached !== undefined,
+      handleId: shape.handleId,
+      volumeMm3: shape.volumeMm3,
+    });
+    onProgress?.((i + 1) / Math.max(1, active.length));
+  }
+  for (const skipped of skippedAfterRollback) {
+    reports.push(skippedReport(skipped.id));
+  }
+  return { built, reports };
+}
+
+function rollbackResult(session: SolidSession, error: KernelError): RebuildResult {
+  const lastGood = session.lastGoodRebuild.get();
+  if (lastGood === null) {
+    return {
+      status: 'rolled-back',
+      shapes: [],
+      featureReports: [],
+      rolledBackToLastGood: false,
+      error: error.toPayload(),
+    };
+  }
+  return {
+    ...lastGood,
+    status: 'rolled-back',
+    rolledBackToLastGood: true,
+    error: error.toPayload(),
+  };
+}
+
+export type RunRebuildOptions = {
+  readonly recordLastGood?: boolean | undefined;
+};
+
+export function runRebuild(
+  session: SolidSession,
+  request: RebuildRequest,
+  onProgress?: RebuildProgress,
+  options?: RunRebuildOptions,
+): RebuildResult {
+  const recordLastGood = options?.recordLastGood !== false;
+  try {
+    const { built, reports } = executeRebuild(session, request, onProgress);
+    const result: RebuildResult = {
+      status: 'ok',
+      shapes: built,
+      featureReports: reports,
+      rolledBackToLastGood: false,
+    };
+    if (recordLastGood) {
+      session.lastGoodRebuild.commit(result);
+      session.lastGoodHandles = built.map((s) => s.handleId);
+    }
+    return result;
+  } catch (error) {
+    if (error instanceof KernelError) {
+      return rollbackResult(session, error);
+    }
+    const message = error instanceof Error ? error.message : String(error);
+    return rollbackResult(session, new KernelError('kernel-error', message));
+  }
+}

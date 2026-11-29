@@ -1,0 +1,196 @@
+.timeline-strip {
+  position: absolute;
+  left: 76px;
+  bottom: 16px;
+  width: 280px;
+  max-width: calc(var(--fold-x) - 92px);
+  max-height: 168px;
+  overflow: auto;
+  z-index: 12;
+  background: rgba(31, 34, 38, 0.94);
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  padding: 6px;
+  color: var(--color-text);
+  font-size: 12px;
+}
+
+.timeline-strip__title {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.7;
+  margin: 0 4px 6px;
+}
+
+.timeline-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.timeline-item--selected {
+  background: rgba(31, 209, 193, 0.18);
+}
+
+.timeline-item--suppressed,
+.timeline-item--rolled {
+  opacity: 0.45;
+}
+
+.timeline-item__name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timeline-item__btn {
+  border: 0;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  border-radius: 4px;
+  font-size: 10px;
+  padding: 2px 5px;
+  cursor: pointer;
+}
+
+.extrude-panel {
+  position: absolute;
+  left: 76px;
+  bottom: 196px;
+  width: 240px;
+  z-index: 30;
+  background: rgba(31, 34, 38, 0.96);
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  padding: 12px;
+  color: var(--color-text);
+}
+
+.extrude-panel__title {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.extrude-panel label {
+  display: block;
+  font-size: 11px;
+  opacity: 0.75;
+  margin: 8px 0 4px;
+}
+
+.extrude-panel input,
+.extrude-panel select {
+  width: 100%;
+  background: #141619;
+  color: inherit;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 13px;
+}
+
+.extrude-panel__ops,
+.extrude-panel__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.extrude-panel__ops button,
+.extrude-panel__actions button {
+  flex: 1;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  padding: 7px 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.extrude-panel__ops button.is-on,
+.extrude-panel__actions button.is-apply {
+  background: var(--color-apply, #1fd1c1);
+  color: #102226;
+  font-weight: 650;
+}
+
+.selection-filters {
+  display: flex;
+  gap: 4px;
+  margin: 8px 6px 0;
+}
+
+.selection-filters button {
+  flex: 1;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  padding: 5px 0;
+  background: transparent;
+  color: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.selection-filters button.is-on {
+  background: rgba(31, 209, 193, 0.22);
+  color: #1fd1c1;
+}
+
+.selection-filters__multi {
+  margin: 4px 6px 0;
+  width: calc(100% - 12px);
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  padding: 5px 0;
+  background: transparent;
+  color: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.selection-filters__multi.is-on {
+  background: rgba(31, 209, 193, 0.22);
+  color: #1fd1c1;
+}
+
+.model-select-box {
+  position: absolute;
+  border: 1px solid #1fd1c1;
+  background: rgba(31, 209, 193, 0.12);
+  pointer-events: none;
+  z-index: 8;
+}
+
+.kernel-status {
+  position: absolute;
+  left: 76px;
+  top: 52px;
+  z-index: 11;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.kernel-status--error {
+  color: #f0a0a0;
+  opacity: 1;
+}
+
+.model-select-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+}

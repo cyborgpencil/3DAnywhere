@@ -326,5 +326,11 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **Step 3 3D-view guesses to confirm:**
   - Perspective field of view is 50° vertical; canvas scale stays 4 CSS px/mm at zoom 1.
   - The Pan control is a hint, not a tool; Fit all uses the sketch-point AABB; Finish sketch discards an in-progress tool, exits the sketch, and frames default iso.
-  - New sketch on XY / XZ / YZ is implemented; Use selected face and Add plane wait for Step 4. Model and Assembly stay disabled.
-  - XZ sketch Y is −Z in world space (`yAxis = n × x`, right-handed). The 2D SVG stays for sketch-normal; Three.js is used off-axis.
+  - New sketch on XY / XZ / YZ is implemented; Use selected face and Add plane stay disabled in Step 4. Assembly stays disabled. Model mode is live as of Step 4.
+  - XZ sketch Y is −Z in world space (`yAxis = n × x`, right-handed). The 2D SVG stays for sketch-normal; Three.js is used off-axis, including solids as of Step 4.
+
+- **Step 4 Extrude / timeline / selection guesses to confirm:**
+  - Default distance 10 mm, direction positive along the plane normal; Add or Cut (cut the selected body, or the previous body if none is selected). All closed profiles in the sketch become one feature. Opening Extrude looks at default iso.
+  - Timeline strip sits lower-left of the canvas, left of the fold, above the bottom edge (the hint bar stays top-center).
+  - Filters Face / Edge / Body (default Body) show on the no-sketch right rail, with a Multi toggle. Box select is one-pointer drag when no sketch is open (left-to-right inside, right-to-left crossing); orbit stays on the view cube in that state. Highlight is turquoise.
+  - Model mode is 3D + selection. Use selected face and Add plane stay disabled. 3MF export and fillet/chamfer/hole/combine wait for later steps.

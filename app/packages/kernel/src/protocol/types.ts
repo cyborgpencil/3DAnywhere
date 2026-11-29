@@ -4,6 +4,8 @@ import type {
   FeatureStatus,
   NodeId,
   RollbackTarget,
+  Vec2Mm,
+  Vec3,
   Vec3Mm,
 } from '@3da/core';
 
@@ -51,11 +53,19 @@ export type ProfileBounds2DMm = {
   readonly maxY: number;
 };
 
+export type ProfileLoopMm = {
+  readonly pointsMm: readonly Vec2Mm[];
+};
+
 export type KernelProfile2D = {
   readonly id: NodeId;
   readonly closed: boolean;
   readonly boundsMm: ProfileBounds2DMm;
   readonly areaMm2?: number | undefined;
+  readonly loopsMm?: readonly ProfileLoopMm[] | undefined;
+  readonly planeOriginMm?: Vec3Mm | undefined;
+  readonly planeNormal?: Vec3 | undefined;
+  readonly planeXAxis?: Vec3 | undefined;
 };
 
 export type KernelShapeSummary = {
@@ -69,6 +79,18 @@ export type KernelShapeSummary = {
 
 export type TessellationQuality = 'preview' | 'standard' | 'fine';
 
+export type KernelMeshFaceGroup = {
+  readonly start: number;
+  readonly count: number;
+  readonly faceId: number;
+};
+
+export type KernelMeshEdgeGroup = {
+  readonly start: number;
+  readonly count: number;
+  readonly edgeId: number;
+};
+
 export type KernelMeshData = {
   readonly handleId: KernelHandleId;
   readonly positionsMm: Float32Array;
@@ -76,6 +98,9 @@ export type KernelMeshData = {
   readonly indices: Uint32Array;
   readonly triangleCount: number;
   readonly boundingBoxMm: BoundingBoxMm;
+  readonly faceGroups?: readonly KernelMeshFaceGroup[] | undefined;
+  readonly edgePositionsMm?: Float32Array | undefined;
+  readonly edgeGroups?: readonly KernelMeshEdgeGroup[] | undefined;
 };
 
 export type ExtrudeRequest = {

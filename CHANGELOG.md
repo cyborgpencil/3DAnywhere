@@ -4,6 +4,14 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-11-28
 
+- **Step 4 real kernel, Extrude add/cut, rebuild / keep-last-good / preview, model selection, and full timeline.**
+  - **Kernel (`app\packages\kernel\`):** the OCCT worker now implements the full `Kernel` API (`createOcctAppKernel`) — profile extrusion (loops + plane frame), add/cut rebuild, keep-last-good, preview lane (does not overwrite last-good), tessellation with face/edge groups, STEP import/export, and STL mesh export. `FakeKernel` remains for Vitest. Tessellation deflections: preview 0.5 mm, standard 0.15 mm, fine 0.05 mm.
+  - **App wiring (`app\packages\app\src\model\`):** profile builder, rebuild controller (commit + preview tessellation), body node on Extrude apply, and model workspace (timeline, Extrude panel, selection). Opening Extrude frames default iso. Default distance 10 mm, direction positive along the sketch-plane normal. All closed profiles in the sketch are one feature (`profileId` is null).
+  - **UI:** Extrude panel (distance, direction, Add/Cut); timeline strip lower-left of the canvas, left of the fold; Face/Edge/Body filters and Multi on the no-sketch right rail (default Body); Model mode in the mode menu (3D view + selection). World view renders tessellated solids with turquoise highlights. When no sketch is open, one-pointer canvas drag is box select (left-to-right inside, right-to-left crossing); orbit stays on the view cube.
+  - **E2E:** `e2e\journeys\step4-extrude.spec.ts` (draw a rectangle, Extrude, edit distance, rollback, suppress) on all three input drivers. Playwright `build:test` uses the real OCCT kernel; Vitest uses `FakeKernel`.
+  - **Docs updated:** `ARCHITECTURE.md` (§8, §11, §18), `design\DESIGN.md` (§15), `TESTING.md`. Fillet, chamfer, hole, and combine are not part of this step. Use selected face and Add plane stay disabled.
+  - _Why:_ deliver the Step 4 model solid from a sketch, with a recoverable rebuild and selection/timeline chrome. _Old files:_ none.
+
 - **Step 3 3D view (view-cube cluster, plane-aware projection, Three.js world view, New sketch on XY/XZ/YZ, Finish sketch).**
   - **View math (`app\packages\features\view-cube\src\cube\`):** named views, sketch-normal detection (8°), look-at / home / roll / projection toggle, iso-NE, and plane-aware screen↔sketch projection (`project.ts`) with a 50° vertical perspective FOV. 3D pan moves in the view plane. Fit-all frames the AABB of sketch points.
   - **View cube UI (`app\packages\ui\src\view-cube\`):** cluster in the top-right (cube x clamped toward 618, y just below the top rail, size 52) so button rows stay out of the sketch work area, two button rows kept visible, CSS 3D cube faces, iso-NE corner, orbit-drag on the cube. The Pan button shows a toast hint (two fingers or Shift+middle); it is not a pan-mode tool.

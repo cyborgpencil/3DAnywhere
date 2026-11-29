@@ -1,6 +1,6 @@
 import { useMemo, type ReactElement, type ReactNode } from 'react';
 import type { CameraState, ProjectDocument } from '@3da/core';
-import { WorldViewCanvas } from '@3da/render';
+import { WorldViewCanvas, type ModelSelectionRef, type WorldSolidMesh } from '@3da/render';
 import { NewSketchPanel, ViewCubeCluster, type ViewCubeFace } from '@3da/ui';
 import { isSketchNormalView, viewModeFromCamera } from '../../features/view-cube/src/index';
 import type { AppRuntime } from './runtime';
@@ -29,6 +29,8 @@ export function useSketchViewChrome(deps: {
   readonly onCreateSketchOnPlane: (plane: 'XY' | 'XZ' | 'YZ') => void;
   readonly onCloseNewSketch: () => void;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+  readonly solids?: readonly WorldSolidMesh[] | undefined;
+  readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
 }): { readonly canvasUnderlay: ReactNode; readonly viewChrome: ReactNode } {
   const { runtime, doc, camera, viewport, gridSizeMm } = deps;
   const model = useMemo(() => buildWorldSketchModel(doc), [doc]);
@@ -122,6 +124,8 @@ export function useRailAndViewChrome(deps: {
     readonly onCreateSketchOnPlane: (plane: 'XY' | 'XZ' | 'YZ') => void;
   };
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+  readonly solids?: readonly WorldSolidMesh[] | undefined;
+  readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
 }): {
   readonly viewMode: 'sketch' | '3d-view';
   readonly canvasUnderlay: ReactNode;
@@ -141,6 +145,8 @@ export function useRailAndViewChrome(deps: {
       deps.setOpenMenu('none');
     },
     showToast: deps.showToast,
+    solids: deps.solids,
+    selectedSolids: deps.selectedSolids,
   });
   return { viewMode, canvasUnderlay: chrome.canvasUnderlay, viewChrome: chrome.viewChrome };
 }

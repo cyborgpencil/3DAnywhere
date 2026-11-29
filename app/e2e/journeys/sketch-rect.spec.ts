@@ -157,9 +157,6 @@ test.describe('sketch.rect input parity journey', () => {
       await expect(page.getByTestId('rail-extrude')).toBeVisible();
       await expect(page.getByTestId('canvas-overlays')).toContainText('Profile 1 · closed');
 
-      await page.getByTestId('rail-extrude').click();
-      await expect(page.getByTestId('toast-bar')).toContainText('Extrude comes next');
-
       expect(await harness.readDocument()).toEqual(EXPECTED_RECT_DOC);
     } finally {
       await driver.dispose();

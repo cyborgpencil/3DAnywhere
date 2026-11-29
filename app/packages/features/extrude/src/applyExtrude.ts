@@ -1,0 +1,111 @@
+import {
+  addFeatureCommand,
+  addNodeCommand,
+  type BodyNode,
+  type CutFeature,
+  type DocumentStore,
+  type ExtrudeDirection,
+  type ExtrudeFeature,
+  type IdGenerator,
+  type NodeId,
+  type ProjectDocument,
+} from '@3da/core';
+
+export type ExtrudeDraft = {
+  readonly distanceMm: number;
+  readonly direction: ExtrudeDirection;
+  readonly operation: 'add' | 'cut';
+  readonly sketchId: NodeId;
+  readonly targetBodyIds: readonly NodeId[];
+};
+
+function nextFeatureName(doc: ProjectDocument, kind: 'extrude' | 'cut'): string {
+  const component = doc.nodes[doc.activeComponentId];
+  const prefix = kind === 'cut' ? 'Cut' : 'Extrude';
+  const count =
+    component?.kind === 'component'
+      ? component.features.filter((feature) => feature.kind === kind).length + 1
+      : 1;
+  return `${prefix} ${String(count)}`;
+}
+
+export function findSketchForExtrude(
+  doc: ProjectDocument,
+  preferredSketchId?: NodeId | null,
+): NodeId | null {
+  if (preferredSketchId && doc.nodes[preferredSketchId]?.kind === 'sketch') {
+    return preferredSketchId;
+  }
+  if (doc.activeSketchId !== null) {
+    return doc.activeSketchId;
+  }
+  const component = doc.nodes[doc.activeComponentId];
+  if (component?.kind !== 'component') {
+    return null;
+  }
+  for (let i = component.childIds.length - 1; i >= 0; i -= 1) {
+    const childId = component.childIds[i];
+    if (childId !== undefined && doc.nodes[childId]?.kind === 'sketch') {
+      return childId;
+    }
+  }
+  return null;
+}
+
+/** Adds an Extrude or Cut feature and a Body node in one undo batch. */
+export function applyExtrudeDraft(
+  store: DocumentStore,
+  draft: ExtrudeDraft,
+  nextId: IdGenerator,
+): { readonly featureId: NodeId; readonly bodyId: NodeId } | null {
+  const doc = store.getDocument();
+  const sketchId = findSketchForExtrude(doc, draft.sketchId);
+  if (sketchId === null) {
+    return null;
+  }
+  const featureId = nextId();
+  const bodyId = nextId();
+  const base = {
+    id: featureId,
+    name: nextFeatureName(doc, draft.operation === 'cut' ? 'cut' : 'extrude'),
+    suppressed: false,
+    sketchId,
+    profileId: null,
+    distanceMm: draft.distanceMm,
+    direction: draft.direction,
+  };
+  const feature: ExtrudeFeature | CutFeature =
+    draft.operation === 'cut'
+      ? { ...base, kind: 'cut', targetBodyIds: draft.targetBodyIds }
+      : { ...base, kind: 'extrude' };
+  const body: BodyNode = {
+    id: bodyId,
+    kind: 'body',
+    name: feature.name,
+    parentId: doc.activeComponentId,
+    visible: true,
+    locked: false,
+    sourceFeatureId: featureId,
+  };
+  const ok = store.dispatchBatch(`Add ${feature.name}`, [
+    addFeatureCommand(doc.activeComponentId, feature),
+    addNodeCommand(body),
+  ]);
+  if (!ok) {
+    return null;
+  }
+  return { featureId, bodyId };
+}
+
+export function defaultExtrudeDraft(
+  sketchId: NodeId,
+  targetBodyIds: readonly NodeId[] = [],
+): ExtrudeDraft {
+  return {
+    distanceMm: 10,
+    direction: 'positive',
+    operation: 'add',
+    sketchId,
+    targetBodyIds,
+  };
+}

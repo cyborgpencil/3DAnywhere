@@ -11,3 +11,11 @@ export {
   type WorldPointMark,
   type RenderPlaneFrame,
 } from './scene/WorldViewCanvas';
+
+export { addWorldSolids, type WorldSolidMesh, type ModelSelectionRef } from './scene/worldSolids';
+export {
+  pickWorldSolid,
+  boxSelectWorldSolids,
+  type WorldPickFilters,
+  type WorldPickHit,
+} from './scene/worldPick';

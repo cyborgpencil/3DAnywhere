@@ -124,3 +124,16 @@ export {
   type ViewCubeFace,
   type NewSketchPanelProps,
 } from './view-cube';
+
+export {
+  TimelineStrip,
+  ExtrudePanel,
+  SelectionFilters,
+  type TimelineStripProps,
+  type ExtrudePanelProps,
+  type SelectionFiltersProps,
+  type SelectionFilterState,
+  ModelSelectLayer,
+  type ModelSelectLayerProps,
+  type ModelSelectBox,
+} from './model';

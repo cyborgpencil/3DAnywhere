@@ -115,6 +115,9 @@ export type SketchScreenProps = Omit<AppShellProps, 'canvasContent' | 'children'
   readonly onToggleModeMenu: () => void;
   readonly onSelectModeSketch: () => void;
   readonly onSelectMode3dView: () => void;
+  readonly onSelectModeModel?: (() => void) | undefined;
+  readonly appMode?: 'sketch' | '3d-view' | 'model' | undefined;
+  readonly selectionFilters?: React.ReactNode;
   readonly onToggleSnapMenu: () => void;
   readonly onToggleSnapMaster: () => void;
   readonly onToggleSnapType: (key: SnapTypeEntry['key']) => void;
@@ -247,6 +250,8 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
         onToggleModeMenu={props.onToggleModeMenu}
         onSelectModeSketch={props.onSelectModeSketch}
         onSelectMode3dView={props.onSelectMode3dView}
+        onSelectModeModel={props.onSelectModeModel}
+        appMode={props.appMode}
         onStripTap={props.onTopRailTap}
       />
       <HintToastBar hint={props.hint} toast={props.toast} />
@@ -268,6 +273,7 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
         onExtrudeTap={props.onExtrudeTap}
         onFinishSketch={props.onFinishSketch}
         onOpenNewSketch={props.onOpenNewSketch}
+        selectionFilters={props.selectionFilters}
         newSketchOpen={props.openMenu === 'new-sketch'}
       />
       {renderLowerLeftPanel(props)}

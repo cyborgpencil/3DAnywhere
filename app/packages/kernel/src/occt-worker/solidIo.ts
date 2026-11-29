@@ -1,0 +1,151 @@
+import { exportSTEP, importSTEP } from 'replicad';
+import { KernelError } from '../api/types';
+import type {
+  ExportMeshRequest,
+  ExportMeshResult,
+  ExportStepRequest,
+  ExportStepResult,
+  ImportStepRequest,
+  ImportStepResult,
+  KernelHandleId,
+  KernelMeshData,
+  TessellateRequest,
+  TessellateResult,
+  TessellationQuality,
+} from '../protocol/types';
+import { boxFromShape, requireShape, summarizeShape, type SolidSession } from './solidSession';
+import type { Shape3D } from 'replicad';
+
+export const QUALITY_DEFLECTION_MM: Record<TessellationQuality, number> = {
+  preview: 0.5,
+  standard: 0.15,
+  fine: 0.05,
+};
+
+function deflectionMm(
+  quality: TessellationQuality | undefined,
+  linearDeflectionMm?: number,
+): number {
+  if (linearDeflectionMm !== undefined) {
+    return linearDeflectionMm;
+  }
+  return QUALITY_DEFLECTION_MM[quality ?? 'standard'];
+}
+
+export function tessellateStoredShape(
+  session: SolidSession,
+  handleId: KernelHandleId,
+  quality: TessellationQuality | undefined,
+  linearDeflectionMm?: number,
+): KernelMeshData {
+  const shape = requireShape(session, handleId, 'for tessellation');
+  const summary = session.summaries.get(handleId);
+  const tolerance = deflectionMm(quality, linearDeflectionMm);
+  const mesh = shape.mesh({ tolerance, angularTolerance: tolerance });
+  const edges = shape.meshEdges({ tolerance, angularTolerance: tolerance });
+  return {
+    handleId,
+    positionsMm: new Float32Array(mesh.vertices),
+    normals: new Float32Array(mesh.normals),
+    indices: new Uint32Array(mesh.triangles),
+    triangleCount: Math.floor(mesh.triangles.length / 3),
+    boundingBoxMm: summary?.boundingBoxMm ?? boxFromShape(shape),
+    faceGroups: mesh.faceGroups.map((g) => ({ start: g.start, count: g.count, faceId: g.faceId })),
+    edgePositionsMm: new Float32Array(edges.lines),
+    edgeGroups: edges.edgeGroups.map((g) => ({ start: g.start, count: g.count, edgeId: g.edgeId })),
+  };
+}
+
+export function runTessellate(session: SolidSession, request: TessellateRequest): TessellateResult {
+  return {
+    mesh: tessellateStoredShape(
+      session,
+      request.handleId,
+      request.quality,
+      request.linearDeflectionMm,
+    ),
+  };
+}
+
+export async function runImportStep(
+  session: SolidSession,
+  request: ImportStepRequest,
+): Promise<ImportStepResult> {
+  const copy = new Uint8Array(request.bytes);
+  const blob = new Blob([copy]);
+  const imported = await importSTEP(blob);
+  const shapes = Array.isArray(imported) ? imported : [imported];
+  const summaries = shapes.map((shape) => summarizeShape(session, shape as Shape3D, null));
+  return { shapes: summaries };
+}
+
+export async function runExportStep(
+  session: SolidSession,
+  request: ExportStepRequest,
+): Promise<ExportStepResult> {
+  if (request.handleIds.length === 0) {
+    throw new KernelError('invalid-input', 'At least one handle is required to export STEP.');
+  }
+  const configs = request.handleIds.map((id) => ({
+    shape: requireShape(session, id, 'for STEP export'),
+    name: id,
+  }));
+  const blob = exportSTEP(configs);
+  const buffer = await blob.arrayBuffer();
+  return { bytes: new Uint8Array(buffer) };
+}
+
+function asciiStl(meshes: readonly KernelMeshData[]): { bytes: Uint8Array; triangleCount: number } {
+  const lines: string[] = ['solid 3danywhere'];
+  let triangleCount = 0;
+  for (const mesh of meshes) {
+    const p = mesh.positionsMm;
+    const idx = mesh.indices;
+    for (let t = 0; t + 2 < idx.length; t += 3) {
+      const ia = idx[t];
+      const ib = idx[t + 1];
+      const ic = idx[t + 2];
+      if (ia === undefined || ib === undefined || ic === undefined) {
+        continue;
+      }
+      const ax = p[ia * 3] ?? 0;
+      const ay = p[ia * 3 + 1] ?? 0;
+      const az = p[ia * 3 + 2] ?? 0;
+      const bx = p[ib * 3] ?? 0;
+      const by = p[ib * 3 + 1] ?? 0;
+      const bz = p[ib * 3 + 2] ?? 0;
+      const cx = p[ic * 3] ?? 0;
+      const cy = p[ic * 3 + 1] ?? 0;
+      const cz = p[ic * 3 + 2] ?? 0;
+      const nx = (by - ay) * (cz - az) - (bz - az) * (cy - ay);
+      const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+      const nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+      lines.push(
+        `  facet normal ${String(nx)} ${String(ny)} ${String(nz)}`,
+        '    outer loop',
+        `      vertex ${String(ax)} ${String(ay)} ${String(az)}`,
+        `      vertex ${String(bx)} ${String(by)} ${String(bz)}`,
+        `      vertex ${String(cx)} ${String(cy)} ${String(cz)}`,
+        '    endloop',
+        '  endfacet',
+      );
+      triangleCount += 1;
+    }
+  }
+  lines.push('endsolid 3danywhere');
+  return { bytes: new TextEncoder().encode(lines.join('\n')), triangleCount };
+}
+
+export function runExportMesh(session: SolidSession, request: ExportMeshRequest): ExportMeshResult {
+  if (request.handleIds.length === 0) {
+    throw new KernelError('invalid-input', 'At least one handle is required to export a mesh.');
+  }
+  if (request.format !== 'stl') {
+    throw new KernelError('invalid-input', 'Only STL mesh export is available in this step.');
+  }
+  const meshes = request.handleIds.map((id) =>
+    tessellateStoredShape(session, id, request.quality ?? 'standard'),
+  );
+  const encoded = asciiStl(meshes);
+  return { format: request.format, bytes: encoded.bytes, triangleCount: encoded.triangleCount };
+}

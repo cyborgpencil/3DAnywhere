@@ -1,0 +1,162 @@
+import { isKernelError, KernelError } from '../api/types';
+import type {
+  KernelOpKind,
+  KernelRequestId,
+  KernelRequestLane,
+  KernelWorkerRequestMessage,
+  KernelWorkerResponseMessage,
+} from '../protocol/types';
+import { runRebuild } from './solidRebuild';
+import { runBoolean, runExtrude, createSolidSession, disposeSolidSession } from './solidSession';
+import { runExportMesh, runExportStep, runImportStep, runTessellate } from './solidIo';
+
+const session = createSolidSession();
+const cancelledIds = new Set<KernelRequestId>();
+
+export function cancelKernelRequest(requestId: KernelRequestId): void {
+  cancelledIds.add(requestId);
+}
+
+export function disposeKernelSession(): void {
+  disposeSolidSession(session);
+  cancelledIds.clear();
+}
+
+function isCancelled(requestId: KernelRequestId): boolean {
+  return cancelledIds.has(requestId);
+}
+
+function transferablesOf(message: KernelWorkerResponseMessage): Transferable[] {
+  if (message.kind !== 'result') {
+    return [];
+  }
+  const buffers: Transferable[] = [];
+  if (message.op === 'tessellate') {
+    const mesh = message.payload.mesh;
+    buffers.push(mesh.positionsMm.buffer, mesh.normals.buffer, mesh.indices.buffer);
+    if (mesh.edgePositionsMm !== undefined) {
+      buffers.push(mesh.edgePositionsMm.buffer);
+    }
+  }
+  if (message.op === 'exportStep') {
+    buffers.push(message.payload.bytes.buffer);
+  }
+  if (message.op === 'exportMesh') {
+    buffers.push(message.payload.bytes.buffer);
+  }
+  return buffers;
+}
+
+type PostFn = (message: KernelWorkerResponseMessage, transfer?: Transferable[]) => void;
+
+function postProgress(
+  post: PostFn,
+  requestId: KernelRequestId,
+  lane: KernelRequestLane,
+  op: KernelOpKind,
+  fraction: number,
+): void {
+  post({
+    kind: 'progress',
+    event: { requestId, lane, op, fraction },
+  });
+}
+
+async function executeOp(
+  request: Extract<KernelWorkerRequestMessage, { kind: 'request' }>,
+): Promise<Extract<KernelWorkerResponseMessage, { kind: 'result' }>> {
+  switch (request.op) {
+    case 'extrude':
+      return {
+        kind: 'result',
+        requestId: request.requestId,
+        op: 'extrude',
+        payload: runExtrude(session, request.payload),
+      };
+    case 'boolean':
+      return {
+        kind: 'result',
+        requestId: request.requestId,
+        op: 'boolean',
+        payload: runBoolean(session, request.payload),
+      };
+    case 'rebuild':
+      return {
+        kind: 'result',
+        requestId: request.requestId,
+        op: 'rebuild',
+        payload: runRebuild(
+          session,
+          request.payload,
+          (fraction) => {
+            postProgress(pendingPost, request.requestId, request.lane, 'rebuild', fraction);
+          },
+          { recordLastGood: request.lane !== 'preview' },
+        ),
+      };
+    case 'tessellate':
+      return {
+        kind: 'result',
+        requestId: request.requestId,
+        op: 'tessellate',
+        payload: runTessellate(session, request.payload),
+      };
+    case 'importStep':
+      return {
+        kind: 'result',
+        requestId: request.requestId,
+        op: 'importStep',
+        payload: await runImportStep(session, request.payload),
+      };
+    case 'exportStep':
+      return {
+        kind: 'result',
+        requestId: request.requestId,
+        op: 'exportStep',
+        payload: await runExportStep(session, request.payload),
+      };
+    case 'exportMesh':
+      return {
+        kind: 'result',
+        requestId: request.requestId,
+        op: 'exportMesh',
+        payload: runExportMesh(session, request.payload),
+      };
+  }
+}
+
+let pendingPost: PostFn = () => undefined;
+
+/** Handles one kernel request or cancel message inside the OCCT worker. */
+export async function dispatchKernelMessage(
+  message: KernelWorkerRequestMessage,
+  post: PostFn,
+  ensureInit: () => Promise<void>,
+): Promise<void> {
+  if (message.kind === 'cancel') {
+    cancelKernelRequest(message.requestId);
+    return;
+  }
+  pendingPost = post;
+  try {
+    await ensureInit();
+    if (isCancelled(message.requestId)) {
+      throw new KernelError('cancelled', 'Kernel request was cancelled.', undefined);
+    }
+    const result = await executeOp(message);
+    if (isCancelled(message.requestId)) {
+      throw new KernelError('cancelled', 'Kernel request was cancelled.', undefined);
+    }
+    post(result, transferablesOf(result));
+  } catch (error) {
+    const payload = isKernelError(error)
+      ? error.toPayload()
+      : new KernelError(
+          'kernel-error',
+          error instanceof Error ? error.message : String(error),
+        ).toPayload();
+    post({ kind: 'error', requestId: message.requestId, error: payload });
+  } finally {
+    cancelledIds.delete(message.requestId);
+  }
+}

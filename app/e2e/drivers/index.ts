@@ -51,6 +51,7 @@ export type HarnessClient = {
   readonly waitForSolverReady: () => Promise<void>;
   readonly saveAcknowledged: () => Promise<void>;
   readonly flushSnapshot: (reason?: SnapshotReason) => Promise<void>;
+  readonly startKernel: () => Promise<void>;
   readonly readDocument: () => Promise<ProjectDocument>;
   readonly readHarnessState: () => Promise<HarnessSnapshot>;
 };
@@ -121,6 +122,7 @@ export function createHarnessClient(page: Page): HarnessClient {
     saveAcknowledged: () => sendStorageCommand({ type: 'saveAcknowledged' }),
     flushSnapshot: (reason) =>
       sendStorageCommand({ type: 'flushSnapshot', ...(reason ? { reason } : {}) }),
+    startKernel: () => sendCommand({ type: 'startKernel' }),
     readDocument: async () => {
       const text = await page.getByTestId('test-document-state').textContent();
       return JSON.parse(text ?? '{}') as ProjectDocument;

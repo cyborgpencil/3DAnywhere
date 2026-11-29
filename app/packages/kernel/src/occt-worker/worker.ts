@@ -4,15 +4,34 @@ import opencascadeWasmUrl from 'replicad-opencascadejs/wasm?url';
 import type {
   SpikeInitResult,
   SpikeMemoryResult,
+  SpikeWorkerOp,
   SpikeWorkerRequest,
   SpikeWorkerResponse,
 } from '../protocol/spikeTypes';
+import type { KernelWorkerRequestMessage, KernelWorkerResponseMessage } from '../protocol/types';
 import { buildBenchmarkPart10, runStepRoundTrip } from './benchmarkPart';
+import { dispatchKernelMessage } from './kernelDispatch';
+
+type WorkerOutgoing = SpikeWorkerResponse | KernelWorkerResponseMessage;
 
 type WorkerGlobalScopeLike = {
-  onmessage: ((event: MessageEvent<SpikeWorkerRequest>) => void) | null;
-  postMessage: (message: SpikeWorkerResponse) => void;
+  onmessage:
+    ((event: MessageEvent<SpikeWorkerRequest | KernelWorkerRequestMessage>) => void) | null;
+  postMessage: (message: WorkerOutgoing, transfer?: Transferable[]) => void;
 };
+
+const SPIKE_OPS: ReadonlySet<SpikeWorkerOp> = new Set([
+  'init',
+  'rebuild10',
+  'stepRoundTrip',
+  'memory',
+]);
+
+function isSpikeRequest(
+  message: SpikeWorkerRequest | KernelWorkerRequestMessage,
+): message is SpikeWorkerRequest {
+  return message.kind === 'request' && SPIKE_OPS.has(message.op as SpikeWorkerOp);
+}
 
 type InstantiateWasmCallback = (
   imports: WebAssembly.Imports,
@@ -164,8 +183,26 @@ async function processRequest(request: SpikeWorkerRequest): Promise<SpikeWorkerR
   }
 }
 
-workerSelf.onmessage = (event: MessageEvent<SpikeWorkerRequest>): void => {
+workerSelf.onmessage = (
+  event: MessageEvent<SpikeWorkerRequest | KernelWorkerRequestMessage>,
+): void => {
   const request = event.data;
+  if (!isSpikeRequest(request)) {
+    void dispatchKernelMessage(
+      request,
+      (message, transfer) => {
+        if (transfer !== undefined && transfer.length > 0) {
+          workerSelf.postMessage(message, transfer);
+          return;
+        }
+        workerSelf.postMessage(message);
+      },
+      async () => {
+        await handleInit();
+      },
+    );
+    return;
+  }
   void processRequest(request)
     .then((response) => {
       workerSelf.postMessage(response);
