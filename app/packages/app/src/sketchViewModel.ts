@@ -298,7 +298,9 @@ function assembleViewportScene(deps: {
   readonly closedPolygonsPx: readonly (readonly Point2D[])[];
   readonly applied: ReturnType<typeof buildAppliedGeometry>;
   readonly preview: ReturnType<typeof buildPreviewRenderables>;
-  readonly dimensionLeaders: ReturnType<typeof buildViewportOverlaysAndLeaders>['dimRender']['leaders'];
+  readonly dimensionLeaders: ReturnType<
+    typeof buildViewportOverlaysAndLeaders
+  >['dimRender']['leaders'];
   readonly activeSnap: SnapResult | null;
   readonly idleNode: IdleNodeSnapshot;
   readonly lastInputDevice: RawPointerDevice;
