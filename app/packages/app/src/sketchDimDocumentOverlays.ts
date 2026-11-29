@@ -1,0 +1,123 @@
+import type {
+  CameraState,
+  NodeId,
+  ProjectDocument,
+  SketchNode,
+  SnapResult,
+  ToolManagerSnapshot,
+} from '@3da/core';
+import type { SketchTopologyAnalysis } from '@3da/sketch';
+import type { RenderDimensionLeader, StaticDimensionOverlay, ViewportRect } from '@3da/ui';
+import {
+  XY_PLANE_FRAME,
+  planeFrameFromNode,
+  type PlaneFrame,
+} from '../../features/view-cube/src/index';
+import {
+  buildConstraintIconOverlays,
+  buildDimensionLeadersAndLabels,
+  shouldShowSketchDimensions,
+  type DimensionOverlayEditContext,
+} from './sketchDimOverlayBuilders';
+import { buildOverlayItems, getActiveSketchFromDoc } from './sketchOverlayBuilders';
+import type { IdleNodeSnapshot } from '../../features/close-gap/src/index';
+import { DIMENSION_TOOL_ID } from '../../features/dimensions/src/index';
+
+function planeFrameForSketch(doc: ProjectDocument, sketch: SketchNode): PlaneFrame {
+  const node = doc.nodes[sketch.planeId];
+  return node?.kind === 'plane' ? planeFrameFromNode(node) : XY_PLANE_FRAME;
+}
+
+/** Active sketch while editing; every sketch when the "show dimensions" toggle is on. */
+export function sketchesForDimensionOverlay(
+  doc: ProjectDocument,
+  showSketchDimensions: boolean,
+): readonly SketchNode[] {
+  const active = getActiveSketchFromDoc(doc);
+  if (!shouldShowSketchDimensions(active !== null, showSketchDimensions)) {
+    return [];
+  }
+  if (active) {
+    return [active];
+  }
+  const sketches: SketchNode[] = [];
+  for (const node of Object.values(doc.nodes)) {
+    if (node.kind === 'sketch') {
+      sketches.push(node);
+    }
+  }
+  return sketches;
+}
+
+/** Builds leaders and labels for the sketches that should be visible in the current session. */
+export function buildDocumentDimensionOverlays(deps: {
+  readonly doc: ProjectDocument;
+  readonly camera: CameraState;
+  readonly viewport: ViewportRect;
+  readonly toolSnapshot: ToolManagerSnapshot;
+  readonly editContext: DimensionOverlayEditContext;
+  readonly showSketchDimensions: boolean;
+}): {
+  readonly leaders: readonly RenderDimensionLeader[];
+  readonly staticDimensions: readonly StaticDimensionOverlay[];
+} {
+  const leaders: RenderDimensionLeader[] = [];
+  const staticDimensions: StaticDimensionOverlay[] = [];
+  for (const sketch of sketchesForDimensionOverlay(deps.doc, deps.showSketchDimensions)) {
+    const part = buildDimensionLeadersAndLabels({
+      sketch,
+      units: deps.doc.units,
+      toolSnapshot: deps.toolSnapshot,
+      editContext: deps.editContext,
+      camera: deps.camera,
+      viewport: deps.viewport,
+      planeFrame: planeFrameForSketch(deps.doc, sketch),
+    });
+    leaders.push(...part.leaders);
+    staticDimensions.push(...part.staticDimensions);
+  }
+  return { leaders, staticDimensions };
+}
+
+/** Overlay badges, dimension leaders/labels, and constraint icons for the viewport. */
+export function buildViewportOverlaysAndLeaders(deps: {
+  readonly activeSketch: ReturnType<typeof getActiveSketchFromDoc>;
+  readonly analysis: SketchTopologyAnalysis | null;
+  readonly doc: ProjectDocument;
+  readonly camera: CameraState;
+  readonly viewport: ViewportRect;
+  readonly toolSnapshot: ToolManagerSnapshot;
+  readonly idleNode: IdleNodeSnapshot;
+  readonly activeSnap: SnapResult | null;
+  readonly constraintIconsVisible: boolean;
+  readonly selectedConstraintId: NodeId | null;
+  readonly editContext: DimensionOverlayEditContext;
+  readonly showSketchDimensions: boolean;
+}) {
+  const overlays = buildOverlayItems({
+    sketch: deps.activeSketch,
+    analysis: deps.analysis,
+    toolSnapshot: deps.toolSnapshot,
+    idleNode: deps.idleNode,
+    activeSnap: deps.activeSnap,
+    camera: deps.camera,
+    viewport: deps.viewport,
+  });
+  const dimRender = buildDocumentDimensionOverlays({
+    doc: deps.doc,
+    camera: deps.camera,
+    viewport: deps.viewport,
+    toolSnapshot: deps.toolSnapshot,
+    editContext: deps.editContext,
+    showSketchDimensions: deps.showSketchDimensions,
+  });
+  const constraintIcons = buildConstraintIconOverlays({
+    sketch: deps.activeSketch,
+    visible: deps.constraintIconsVisible,
+    selectedConstraintId: deps.selectedConstraintId,
+    camera: deps.camera,
+    viewport: deps.viewport,
+    interactive: deps.toolSnapshot.activeToolId !== DIMENSION_TOOL_ID,
+  });
+  return { overlays, dimRender, constraintIcons };
+}

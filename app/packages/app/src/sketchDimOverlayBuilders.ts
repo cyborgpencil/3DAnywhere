@@ -32,8 +32,18 @@ import {
   type StaticDimensionOverlay,
   type ViewportRect,
 } from '@3da/ui';
+import { XY_PLANE_FRAME, type PlaneFrame } from '../../features/view-cube/src/index';
+import { projectSketchToCanvas } from './sketchProjection';
 import { CONSTRAIN_TOOL_ID } from '../../features/3d-view/src/index';
 import { DIMENSION_TOOL_ID } from '../../features/dimensions/src/index';
+
+/** Dims are visible while editing a sketch; otherwise only when the user turns them on. */
+export function shouldShowSketchDimensions(
+  isEditingSketch: boolean,
+  showSketchDimensions: boolean,
+): boolean {
+  return isEditingSketch || showSketchDimensions;
+}
 
 export function mapPreviewStyleToUi(style: PreviewDimensionStyle | undefined): DimensionStyleKind {
   switch (style) {
@@ -158,6 +168,7 @@ export function buildDimensionLeadersAndLabels(deps: {
   readonly editContext: DimensionOverlayEditContext;
   readonly camera: CameraState;
   readonly viewport: ViewportRect;
+  readonly planeFrame?: PlaneFrame | undefined;
 }): {
   readonly leaders: readonly RenderDimensionLeader[];
   readonly staticDimensions: readonly StaticDimensionOverlay[];
@@ -168,7 +179,7 @@ export function buildDimensionLeadersAndLabels(deps: {
     return { leaders, staticDimensions };
   }
   const toScreen = (pt: Vec2Mm): Point2D =>
-    sketchToScreen(pt, deps.camera, deps.viewport, DEFAULT_BASE_PX_PER_MM);
+    projectSketchToCanvas(pt, deps.viewport, deps.camera, deps.planeFrame ?? XY_PLANE_FRAME);
   const pxPerMm = DEFAULT_BASE_PX_PER_MM * deps.camera.zoom;
   const hasActiveDimPick =
     deps.toolSnapshot.activeToolId === DIMENSION_TOOL_ID &&

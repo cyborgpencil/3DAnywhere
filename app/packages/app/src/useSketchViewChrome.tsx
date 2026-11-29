@@ -1,8 +1,8 @@
 import { useMemo, type ReactElement, type ReactNode } from 'react';
 import type { CameraState, ProjectDocument } from '@3da/core';
 import { WorldViewCanvas, type ModelSelectionRef, type WorldSolidMesh } from '@3da/render';
-import { NewSketchPanel, ViewCubeCluster, type ViewCubeFace } from '@3da/ui';
-import { isSketchNormalView, viewModeFromCamera } from '../../features/view-cube/src/index';
+import { NewSketchPanel, ViewCubeCluster, type ViewCubeFace, type ViewToolsProps } from '@3da/ui';
+import { viewModeFromCamera } from '../../features/view-cube/src/index';
 import type { AppRuntime } from './runtime';
 import { getActivePlaneFrame } from './sketchProjection';
 import {
@@ -18,6 +18,37 @@ import {
 } from './sketchViewCubeHandlers';
 import { buildWorldSketchModel } from './worldSketchBuilder';
 
+function buildViewTools(
+  runtime: AppRuntime,
+  projection: ViewToolsProps['projection'],
+  showToast: (text: string, tone?: 'success' | 'warn') => void,
+): ViewToolsProps {
+  return {
+    projection,
+    onRoll: (sign) => {
+      applyRoll(runtime, sign);
+    },
+    onHome: () => {
+      applyHome(runtime);
+    },
+    onFitAll: () => {
+      applyFitAll(runtime);
+    },
+    onZoom: (scaleOut) => {
+      applyClusterZoom(runtime, scaleOut);
+    },
+    onPanHint: () => {
+      showToast('Pan with two fingers, or Shift + middle drag', 'warn');
+    },
+    onToggleProjection: () => {
+      applyToggleProjection(runtime);
+    },
+    onLookAt: () => {
+      lookAtActiveSketch(runtime);
+    },
+  };
+}
+
 export function useSketchViewChrome(deps: {
   readonly runtime: AppRuntime;
   readonly doc: ProjectDocument;
@@ -31,11 +62,13 @@ export function useSketchViewChrome(deps: {
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly solids?: readonly WorldSolidMesh[] | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
-}): { readonly canvasUnderlay: ReactNode; readonly viewChrome: ReactNode } {
+}): {
+  readonly canvasUnderlay: ReactNode;
+  readonly viewChrome: ReactNode;
+  readonly viewTools: ViewToolsProps;
+} {
   const { runtime, doc, camera, viewport, gridSizeMm } = deps;
   const model = useMemo(() => buildWorldSketchModel(doc), [doc]);
-  const sketchNormal = isSketchNormalView(camera, getActivePlaneFrame(doc).normal);
-
   const canvasUnderlay: ReactElement = (
     <WorldViewCanvas
       visible={deps.viewMode === '3d-view'}
@@ -53,34 +86,11 @@ export function useSketchViewChrome(deps: {
     <>
       <ViewCubeCluster
         viewport={viewport}
-        projection={camera.projection}
-        sketchNormal={sketchNormal}
         onFacePick={(face: ViewCubeFace, u, v) => {
           applyNamedCubeView(runtime, face, u, v);
         }}
         onIsoCorner={() => {
           applyIsoCorner(runtime);
-        }}
-        onRoll={(sign) => {
-          applyRoll(runtime, sign);
-        }}
-        onHome={() => {
-          applyHome(runtime);
-        }}
-        onFitAll={() => {
-          applyFitAll(runtime);
-        }}
-        onZoom={(scaleOut) => {
-          applyClusterZoom(runtime, scaleOut);
-        }}
-        onPanHint={() => {
-          deps.showToast('Pan with two fingers, or Shift + middle drag', 'warn');
-        }}
-        onToggleProjection={() => {
-          applyToggleProjection(runtime);
-        }}
-        onLookAt={() => {
-          lookAtActiveSketch(runtime);
         }}
         onOrbitDrag={(delta) => {
           applyOrbitDrag(runtime, delta);
@@ -97,7 +107,9 @@ export function useSketchViewChrome(deps: {
     </>
   );
 
-  return { canvasUnderlay, viewChrome };
+  const viewTools = buildViewTools(runtime, camera.projection, deps.showToast);
+
+  return { canvasUnderlay, viewChrome, viewTools };
 }
 
 export function useRailAndViewChrome(deps: {
@@ -130,6 +142,7 @@ export function useRailAndViewChrome(deps: {
   readonly viewMode: 'sketch' | '3d-view';
   readonly canvasUnderlay: ReactNode;
   readonly viewChrome: ReactNode;
+  readonly viewTools: ViewToolsProps;
 } {
   const viewMode = viewModeFromCamera(deps.rt.camera, getActivePlaneFrame(deps.rt.doc).normal);
   const chrome = useSketchViewChrome({
@@ -148,5 +161,10 @@ export function useRailAndViewChrome(deps: {
     solids: deps.solids,
     selectedSolids: deps.selectedSolids,
   });
-  return { viewMode, canvasUnderlay: chrome.canvasUnderlay, viewChrome: chrome.viewChrome };
+  return {
+    viewMode,
+    canvasUnderlay: chrome.canvasUnderlay,
+    viewChrome: chrome.viewChrome,
+    viewTools: chrome.viewTools,
+  };
 }

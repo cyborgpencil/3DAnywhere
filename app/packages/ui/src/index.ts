@@ -77,6 +77,7 @@ export {
   type ThumbRailsProps,
   type ToastMessage,
   type TopRailProps,
+  type ViewToolsProps,
 } from './rails';
 export {
   AppShell,

@@ -32,6 +32,14 @@ export function createMouseDriver(page: Page): InputDriver {
       await page.mouse.up({ button: 'middle' });
       await page.keyboard.up('Shift');
     },
+    viewOrbit: async (from: CanvasOffset, delta: CanvasOffset, steps = 8) => {
+      const start = await resolveCanvasPoint(page, from);
+      const end = { x: start.x + delta.dx, y: start.y + delta.dy };
+      await page.mouse.move(start.x, start.y);
+      await page.mouse.down({ button: 'middle' });
+      await page.mouse.move(end.x, end.y, { steps });
+      await page.mouse.up({ button: 'middle' });
+    },
     viewZoom: async (center: CanvasOffset, scaleOut = false) => {
       const pt = await resolveCanvasPoint(page, center);
       await page.mouse.move(pt.x, pt.y);

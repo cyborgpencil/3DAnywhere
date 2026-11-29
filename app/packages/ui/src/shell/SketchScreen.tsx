@@ -4,6 +4,8 @@ import type { UiIconName } from '../components/Icons';
 import { NumberPad, type NumberPadKey, type NumberPadState } from '../numberpad';
 import {
   CanvasOverlays,
+  DimensionArrowDefs,
+  DimensionLeaderGroup,
   SketchCanvas,
   type CanvasOverlaysProps,
   type SketchSceneData,
@@ -22,7 +24,14 @@ import {
   type PopupPosition,
   type SnapTypeEntry,
 } from '../popups';
-import { HintToastBar, ThumbRails, TopRail, type RailToolItem, type ToastMessage } from '../rails';
+import {
+  HintToastBar,
+  ThumbRails,
+  TopRail,
+  type RailToolItem,
+  type ToastMessage,
+  type ViewToolsProps,
+} from '../rails';
 import '../rails/rails.css';
 import { AppShell, type AppShellProps } from './AppShell';
 import type { OpenMenuKind } from './backController';
@@ -62,12 +71,14 @@ export type SketchScreenProps = Omit<AppShellProps, 'canvasContent' | 'children'
   readonly activeToolLabel: string | null;
   readonly viewLabel: string;
   readonly viewMode: 'sketch' | '3d-view';
+  readonly viewTools?: ViewToolsProps | undefined;
   readonly inputStatusLabel: string;
   readonly hint: string;
   readonly toast: ToastMessage | null;
   readonly openMenu: OpenMenuKind;
   readonly constraintIconsVisible: boolean;
   readonly constraintIconsForcedOn?: boolean | undefined;
+  readonly showSketchDimensions?: boolean | undefined;
   readonly upperTools: readonly RailToolItem[];
   readonly lowerTools: readonly RailToolItem[];
   readonly canUndo: boolean;
@@ -113,6 +124,7 @@ export type SketchScreenProps = Omit<AppShellProps, 'canvasContent' | 'children'
   };
   readonly onSelectTool: (toolId: string) => void;
   readonly onToggleConstraintIcons: () => void;
+  readonly onToggleShowSketchDimensions?: (() => void) | undefined;
   readonly onToggleModeMenu: () => void;
   readonly onSelectModeSketch: () => void;
   readonly onSelectMode3dView: () => void;
@@ -225,11 +237,14 @@ function SketchTopRail(props: SketchScreenProps): ReactElement {
       activeToolLabel={props.activeToolLabel}
       viewLabel={props.viewLabel}
       viewMode={props.viewMode}
+      viewTools={props.viewTools}
       modeOpen={props.openMenu === 'mode'}
       constraintIconsVisible={props.constraintIconsVisible}
       constraintIconsForcedOn={props.constraintIconsForcedOn}
       inputStatusLabel={props.inputStatusLabel}
       onToggleConstraintIcons={props.onToggleConstraintIcons}
+      onToggleShowSketchDimensions={props.onToggleShowSketchDimensions}
+      showSketchDimensions={props.showSketchDimensions}
       onToggleModeMenu={props.onToggleModeMenu}
       onSelectModeSketch={props.onSelectModeSketch}
       onSelectMode3dView={props.onSelectMode3dView}
@@ -240,6 +255,21 @@ function SketchTopRail(props: SketchScreenProps): ReactElement {
       outlinerOpen={props.outlinerOpen}
       onProjectNameTap={props.onProjectNameTap}
     />
+  );
+}
+
+function OffAxisDimensionLeaders(props: {
+  readonly visible: boolean;
+  readonly leaders: SketchSceneData['dimensionLeaders'];
+}): ReactElement | null {
+  if (!props.visible || !props.leaders || props.leaders.length === 0) {
+    return null;
+  }
+  return (
+    <svg className="sketch-svg" data-testid="dimension-leaders-svg" aria-hidden="true">
+      <DimensionArrowDefs />
+      <DimensionLeaderGroup leaders={props.leaders} />
+    </svg>
   );
 }
 
@@ -254,6 +284,10 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
         <>
           {props.canvasUnderlay}
           <SketchCanvas scene={props.scene} visible={props.viewMode === 'sketch'} />
+          <OffAxisDimensionLeaders
+            visible={props.viewMode === '3d-view'}
+            leaders={props.scene.dimensionLeaders}
+          />
         </>
       }
     >

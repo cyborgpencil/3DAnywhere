@@ -33,7 +33,11 @@ export function composeModelScreenProps(
     ),
     onToggleOutliner: outliner.toggle,
     outlinerOpen: outliner.open,
-    fileMenu: files.fileMenu,
+    fileMenu: {
+      ...files.fileMenu,
+      showSketchDimensions: assembled.showSketchDimensions,
+      onToggleShowSketchDimensions: assembled.onToggleShowSketchDimensions,
+    },
     onProjectNameTap: files.onProjectNameTap,
     appMode: modelUi.appMode,
     onSelectModeModel: () => {

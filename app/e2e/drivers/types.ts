@@ -19,6 +19,7 @@ export type InputDriver = {
   readonly drag: (from: CanvasOffset, to: CanvasOffset, steps?: number) => Promise<void>;
   readonly hover: (offset: CanvasOffset) => Promise<void>;
   readonly viewPan: (from: CanvasOffset, delta: CanvasOffset, steps?: number) => Promise<void>;
+  readonly viewOrbit: (from: CanvasOffset, delta: CanvasOffset, steps?: number) => Promise<void>;
   readonly viewZoom: (center: CanvasOffset, scaleOut?: boolean) => Promise<void>;
   readonly sendPalmTouch?: (offset: CanvasOffset) => Promise<void>;
   readonly dispose: () => Promise<void>;

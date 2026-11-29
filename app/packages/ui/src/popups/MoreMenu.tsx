@@ -29,6 +29,8 @@ export type MoreMenuProps = {
   readonly onOpenRecent?: ((id: NodeId) => void) | undefined;
   readonly onRestoreSnapshot?: ((id: string) => void) | undefined;
   readonly onAbout?: (() => void) | undefined;
+  readonly showSketchDimensions?: boolean | undefined;
+  readonly onToggleShowSketchDimensions?: (() => void) | undefined;
 };
 
 function MenuItem(props: {
@@ -90,6 +92,13 @@ export function MoreMenu({ appVersion = '0.0.0', ...props }: MoreMenuProps): Rea
           }}
         />
       ))}
+      <div className="morem__hd">VIEW</div>
+      <MenuItem
+        testId="more-show-sketch-dimensions"
+        label="Show sketch dimensions"
+        tag={props.showSketchDimensions ? 'On' : 'Off'}
+        onClick={props.onToggleShowSketchDimensions}
+      />
       <div className="morem__hd">APP</div>
       <MenuItem testId="more-command-search" label="Command search" tag="Later" disabled />
       <MenuItem testId="more-settings" label="Settings" tag="Later" disabled />

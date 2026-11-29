@@ -40,7 +40,7 @@ export const DEFAULT_INPUT_PROFILES: Readonly<Record<RawPointerDevice, InputProf
     device: 'pen',
     supportsHover: true,
     dragThresholdPx: 5,
-    primaryDragWithoutTool: 'select-or-none',
+    primaryDragWithoutTool: 'orbit',
     middleDragAction: 'none',
     shiftMiddleDragAction: 'none',
     wheelZooms: false,

@@ -100,9 +100,7 @@ export function applyClusterZoom(runtime: AppRuntime, scaleOut: boolean): void {
 }
 
 export function applyToggleProjection(runtime: AppRuntime): void {
-  const doc = runtime.store.getDocument();
-  const cam = runtime.store.getCamera();
-  setCam(runtime, toggleProjection(cam, getActivePlaneFrame(doc).normal));
+  setCam(runtime, toggleProjection(runtime.store.getCamera()));
 }
 
 export function applyOrbitDrag(

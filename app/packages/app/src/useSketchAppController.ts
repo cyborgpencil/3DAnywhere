@@ -217,6 +217,8 @@ function assembleSketchScreenProps(deps: {
   readonly defaultRegions: ReturnType<typeof getDefaultLayoutRegions>;
   readonly railCallbacks: ReturnType<typeof buildRailAndMenuCallbacks>;
   readonly chrome: ReturnType<typeof useRailAndViewChrome>;
+  readonly showSketchDimensions: boolean;
+  readonly onToggleShowSketchDimensions: () => void;
 }): Omit<
   SketchScreenProps,
   'canvasRef' | 'updatePrompt' | 'recoveryPrompt' | 'storageFullBanner' | 'extraChildren'
@@ -234,6 +236,8 @@ function assembleSketchScreenProps(deps: {
     openMenu: deps.ui.openMenu,
     constraintIconsVisible: deps.step2.effectiveConstraintIconsVisible,
     constraintIconsForcedOn: deps.step2.constraintIconsForcedOn,
+    showSketchDimensions: deps.showSketchDimensions,
+    onToggleShowSketchDimensions: deps.onToggleShowSketchDimensions,
     upperTools: deps.railGroups.upper,
     lowerTools: deps.railGroups.lower,
     canUndo: deps.rt.history.sessionCanUndo || deps.rt.history.canUndo,
@@ -245,6 +249,7 @@ function assembleSketchScreenProps(deps: {
     overlays: deps.vm.overlays,
     canvasUnderlay: deps.chrome.canvasUnderlay,
     viewChrome: deps.chrome.viewChrome,
+    viewTools: deps.chrome.viewTools,
     ...buildPanelAndDialogProps({
       runtime: deps.runtime,
       rt: deps.rt,
@@ -290,6 +295,7 @@ export function useSketchAppController(
     constraintIconsVisible: step2.effectiveConstraintIconsVisible,
     selectedConstraintId: step2.effectiveSelectedConstraintId,
     editContext: step2.editContext,
+    showSketchDimensions: step2.showSketchDimensions,
   });
   const visibleToolLabel =
     activeTool && activeTool.rail.group !== 'hidden' ? rt.toolSnapshot.activeToolLabel : null;
@@ -333,6 +339,8 @@ export function useSketchAppController(
     defaultRegions,
     railCallbacks,
     chrome,
+    showSketchDimensions: step2.showSketchDimensions,
+    onToggleShowSketchDimensions: step2.onToggleShowSketchDimensions,
   });
   return composeModelScreenProps(assembled, runtime, modelUi, ui.setOpenMenu, outliner, files);
 }

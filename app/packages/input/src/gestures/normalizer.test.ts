@@ -207,10 +207,9 @@ describe('InputNormalizer', () => {
     }
   });
 
-  it('orbits on one-finger touch drag only when no tool is active, never for mouse or pen', () => {
+  it('orbits on one-finger touch or pen drag when no tool is active; mouse left-drag does not', () => {
     const normalizer = createInputNormalizer({ hasActiveTool: () => false });
 
-    // Touch drag without active tool -> view/orbit
     normalizer.handlePointer(ptr('touch', 'down', 50, 50, 10, { buttons: 1 }));
     expect(normalizer.handlePointer(ptr('touch', 'move', 80, 60, 20, { buttons: 1 }))).toEqual([
       {
@@ -226,13 +225,18 @@ describe('InputNormalizer', () => {
     ]);
     normalizer.handlePointer(ptr('touch', 'up', 80, 60, 30, { buttons: 0 }));
 
-    // Touch tap without active tool still emits tool/tap (select node)
     normalizer.handlePointer(ptr('touch', 'down', 50, 50, 40, { buttons: 1 }));
     expect(
       normalizer.handlePointer(ptr('touch', 'up', 50, 50, 50, { buttons: 0 }))[0]?.channel,
     ).toBe('tool');
 
-    // Mouse left-drag without tool does not orbit
+    normalizer.reset();
+    normalizer.handlePointer(ptr('pen', 'down', 50, 50, 35, { buttons: 1 }));
+    const penMove = normalizer.handlePointer(ptr('pen', 'move', 80, 60, 36, { buttons: 1 }));
+    expect(penMove).toHaveLength(1);
+    expect(penMove[0]).toMatchObject({ channel: 'view', event: { kind: 'orbit' } });
+    normalizer.handlePointer(ptr('pen', 'up', 80, 60, 37, { buttons: 0 }));
+
     normalizer.handlePointer(ptr('mouse', 'down', 50, 50, 60, { buttons: 1 }));
     expect(
       normalizer.handlePointer(ptr('mouse', 'move', 80, 60, 70, { buttons: 1 }))[0]?.channel,

@@ -19,7 +19,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **Native:** **2256 px wide × 2504 px tall** (the 2504 px long side runs top to bottom), 8.0", QXGA+. Source: [Samsung Korea specs](https://www.samsung.com/sec/smartphones/galaxy-z-fold8-ultra/specs/) and [Samsung US foldables guide](https://www.samsung.com/us/explore/mobile/buying-guide/introducing-the-latest-foldable-smartphones/).
 - **Layout size:** 752 × 835 dp, at 3x density (835 dp × 3 = 2505, trimmed to 2504).
 - **Fold:** vertical, top to bottom down the middle at **x = 376 dp** (1128 px). Keep key controls and popups off the crease; canvas geometry may cross it.
-- **Reach:** the slim **top rail** across the top is **tappable as a whole** (2026-11-27); it holds the breadcrumb, mode, view status, hint and input chips. Frequent controls go in the side rails, under the thumbs.
+- **Reach:** the slim **top rail** across the top is **tappable as a whole** (2026-11-27); it holds the breadcrumb, mode, view tools (roll, Home, Fit all, Zoom, Pan, Persp / Ortho, Look at — decided 2026-11-29), view status, hint and input chips. Frequent controls go in the side rails, under the thumbs.
 - Mockups show the app full screen, with no system bars _(guess: immersive mode while drawing)_.
 - **Desktop** is the same app, adapting by screen size (2026-11-28). The first desktop target is **2560 × 1600** at **100% scaling**, so the CSS viewport is **2560 × 1600** (2026-11-28). Conversion rules are in §4.
 
@@ -36,7 +36,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 ### M1 Thumb Rails (inner screen)
 
 - **The inner-screen layout is approved** (2026-11-27): the rail groups, the popup and number pad spots, hint wrapping and the arc's spot on the canvas, all as below.
-- **Top rail (tappable):** breadcrumb `bracket.3da › Sketch 1 › Line`, the Outliner button, the **constraint-icons toggle**, the view status, the **mode** (e.g. `SKETCH ▾`, opens the mode menu) and the input chips. The hint shows just under it. See §8 View cube and top rail.
+- **Top rail (tappable):** breadcrumb `bracket.3da › Sketch 1 › Line`, the Outliner button, the **constraint-icons toggle**, the **view tools**, the view status, the **mode** (e.g. `SKETCH ▾`, opens the mode menu) and the input chips. The hint shows just under it. See §8 View cube and top rail.
 - **The rails sit on the left and right edges, in thumb reach, below the top rail** (upper group from y 262 dp, lower group from y 428 dp):
   - **Left upper:** Construct (2026-11-28, owner approved the defaults). There is no Sketch · Model · Construct mode group; the top-rail mode menu switches modes. In step 1 Construct is an inert placeholder button.
   - **Left lower:** Finish sketch (while a sketch is open) · **Snap** · Undo · Redo · More _(More is also the planned home for project-file commands and Settings; §10 and §14)_
@@ -53,7 +53,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **One app** for the inner screen and the desktop, adapting by screen size (2026-11-28). Every tool and command stays the same; only placement and input change. Inner-screen navigation and tools convert automatically to the desktop equivalents below.
 - **Desktop target:** **2560 × 1600** at **100% scaling**, so the CSS viewport is **2560 × 1600** (2026-11-28).
 - **Breakpoint** _(guess)_: the desktop layout is used when the CSS viewport is **1200 px wide or more**. Narrower than that, the inner-screen thumb-rails layout is used (the inner screen is 752 CSS px wide). Resizing a window across the breakpoint switches the layout immediately; the document and the active tool stay the same. Open question in §15.
-- **Top rail:** the same controls (breadcrumb, Outliner, constraint-icons toggle, view status, mode menu). On the desktop there is more width, so the breadcrumb can stay visible. Clicks target the individual control (the phone's "whole strip is tappable" rule is not needed). _Guess:_ command search also sits in the top rail on the desktop (and still opens from `/` or Ctrl+K, and from More). Open question in §15.
+- **Top rail:** the same controls (breadcrumb, Outliner, constraint-icons toggle, view tools, view status, mode menu). On the desktop there is more width, so the breadcrumb can stay visible. Clicks target the individual control (the phone's "whole strip is tappable" rule is not needed). _Guess:_ command search also sits in the top rail on the desktop (and still opens from `/` or Ctrl+K, and from More). Open question in §15.
 - **Thumb rails → tool bar** _(guess)_: the left and right rails become a **horizontal tool bar** directly under the top rail, with the same groups and the same tools, now with labels and shortcut badges:
   - Draw: Line, Rect, Circle, Node, Arc, Spline, Dimension, Constrain
   - Construct
@@ -62,7 +62,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
     Open question in §15.
 - **Tool popups and the Snap menu** _(guess)_: dock as a **side panel on the right** of the canvas (about 280–320 CSS px). The contents, order and rules stay the same (✓ Apply / ✗ Cancel at the top, then size, location, options; only ✓ Apply finishes the action; a click on empty space shrinks the panel to a pill). The panel can still be dragged, collapsed, undocked or re-docked. Open question in §15.
 - **Number pad:** the app's number pad is a phone control. On the desktop, canvas and panel fields are typed with the **hardware keyboard** _(guess)_. Open question in §15.
-- **View cube:** the same cube and the same button cluster (↺ / ↻, Home, Fit all, Zoom + / −, Pan, Persp / Ortho, Look at). _Guess of place:_ **top-right of the canvas**, just below the tool bar, out of the way of the drawing. The cube still snaps to a view on a click and orbits when dragged. Open question in §15. (Whether the button rows fold away is already a question in §15.)
+- **View cube:** the cube stays on the canvas (face / edge / corner snaps and drag-to-orbit). The view tools (↺ / ↻, Home, Fit all, Zoom + / −, Pan, Persp / Ortho, Look at) live on the **top rail** (decided 2026-11-29), not a vertical rail and not a cluster beside the cube. _Guess of cube place:_ **top-right of the canvas**, just below the tool bar, out of the way of the drawing.
 - **Outliner and other dockable panels** _(guess)_: on the desktop they dock to the **left** of the canvas (the Outliner already docks to the left half on the inner screen) and can still be undocked and moved. Open question in §15.
 - **Touch and pen → mouse, wheel and keys:**
   - With a tool on, **left-click and drag** (or click to place) does what a finger or the S Pen does when drawing.
@@ -169,8 +169,8 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 ### View cube and top rail _(decided, 2026-11-27; frame: `view-cube\mockups\vc-01-view-cube-top-rail.png`)_
 
 - **Top rail:** everything that sat along the top (breadcrumb, hint, "View: Top · Ortho" status, the SKETCH badge and the input chips, now icon-only) is one slim strip, 40 dp tall, across the top. **The whole top rail is tappable** (2026-11-27).
-- **The view cube does most of the navigation on the phone.** Tap a face, edge or corner to snap to that view (face → that view, edge → 45° view, corner → iso view). Drag the cube to orbit.
-- **All of these options stay:** **↺ / ↻ roll 90°**, **Home**, **Fit all**, **Zoom + / −**, **Pan**, **Persp / Ortho** toggle (Ortho while sketching), **Look at** (view normal to the sketch). In the frames they sit in two short rows of small buttons left of the cube _(layout guess, so they clear the canvas)_.
+- **The view cube does most of the navigation on the phone.** Tap a face, edge or corner to snap to that view (face → that view, edge → 45° view, corner → iso view). Drag the cube to orbit. **View tools** (roll, Home, Fit all, Zoom, Pan, Persp / Ortho, Look at) sit on the **top rail** (decided 2026-11-29).
+- **All of these options stay:** **↺ / ↻ roll 90°**, **Home**, **Fit all**, **Zoom + / −**, **Pan**, **Persp / Ortho** toggle (always works; perspective from a sketch-normal view enters 3D view), **Look at** (view normal to the sketch). They sit on the **top rail** (decided 2026-11-29), not in rows beside the cube.
 - **Place:** on the right, just below the top zone (from y ≈ 209 dp / 626 px), right of the fold, left of the right rail, in thumb reach.
 
 ### 3D view, modes and planes _(decided, 2026-11-27; frames `3dv-01`, `3dv-02`, `3dv-06`)_
@@ -298,8 +298,9 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 
 ## 15. Open questions
 
-- View cube: should the button row under the cube fold away when not in use? _(Step 3 ships the rows always visible; fold-away stays a guess.)_
+- View cube tools: moved to the top rail (decided 2026-11-29). No fold-away row under the cube.
 - Constraint icons: is "shown by default + always with the Constrain tool + a top-rail toggle" right? _(Implemented as that reading in Step 2, still a guess to confirm.)_ Additional Step 2 guess: while Dimension is active, icons stay visible but are not tappable so mid-edge picks reach the geometry; tap-to-delete works when Dimension is not the active tool.
+- **Sketch dimensions in 3D** (decided 2026-11-29): hidden outside sketch editing unless the user turns **Show sketch dimensions** on. That toggle is available both as a control and as a **More** menu option. When shown, dimension leaders stay attached to the geometry they measure (projected through the 3D camera), not frozen in sketch-plane screen space.
 - **Step 2 dimension/constraint guesses to confirm:**
   - Canvas scale is 4 CSS px/mm at zoom 1.
   - Auto-constraints while drawing are horizontal / vertical on axis-aligned lines.
@@ -320,7 +321,9 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - Mouse hover previews on the desktop, matching S Pen hover — OK? And **no loupe** when dragging a node with the mouse?
 - Desktop input chips: show the mouse / wheel shortcuts instead of the finger and S Pen chips — OK?
 - **Step 1 sketch UI guesses to confirm:**
-  - Orbit gestures were deferred in Step 1 and are live as of Step 3 (empty one-finger drag, middle-mouse, and view-cube drag) when the camera is off-axis — OK?
+  - Orbit: empty one-finger drag on empty space (touch or S Pen with no tool), middle-mouse, and view-cube drag all orbit, including from a sketch-normal view (which then switches the mode to 3D view). Confirmed 2026-11-29. Desktop mouse left-drag on empty space still does not orbit.
+  - Switching Persp / Ortho always works, including from a sketch-normal view (perspective enters 3D view). Confirmed needed 2026-11-29.
+
   - App number pad bottom row uses `.`, `0`, and a 2-column `Done` button (with `Next ⇥` in row 2 column 4) — OK?
   - Tapping empty canvas shrinks the tool popup to a pill only once the current shape is placed (not mid-drag or before the final tap) — OK?
 - **Step 3 3D-view guesses to confirm:**

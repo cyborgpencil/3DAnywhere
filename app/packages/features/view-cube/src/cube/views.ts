@@ -216,11 +216,8 @@ export function homeCamera(): CameraState {
   return createDefaultCamera();
 }
 
-/** Toggles perspective / orthographic. Sketch-normal views stay orthographic. */
-export function toggleProjection(camera: CameraState, planeNormal: Vec3): CameraState {
-  if (isSketchNormalView(camera, planeNormal) && camera.projection === 'orthographic') {
-    return camera;
-  }
+/** Toggles perspective / orthographic. Switching to perspective from a sketch-normal view leaves sketch mode. */
+export function toggleProjection(camera: CameraState): CameraState {
   return {
     ...camera,
     projection: camera.projection === 'orthographic' ? 'perspective' : 'orthographic',

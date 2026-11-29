@@ -37,17 +37,12 @@ import { CONSTRAIN_TOOL_ID } from '../../features/3d-view/src/index';
 import type { IdleNodeSnapshot } from '../../features/close-gap/src/index';
 import { DIMENSION_TOOL_ID } from '../../features/dimensions/src/index';
 import {
-  buildConstraintIconOverlays,
-  buildDimensionLeadersAndLabels,
   buildStep2ToolPanelOverrides,
   convertParamValuesForDisplay,
   type DimensionOverlayEditContext,
 } from './sketchDimOverlayBuilders';
-import {
-  buildAppliedGeometry,
-  buildOverlayItems,
-  getActiveSketchFromDoc,
-} from './sketchOverlayBuilders';
+import { buildViewportOverlaysAndLeaders } from './sketchDimDocumentOverlays';
+import { buildAppliedGeometry, getActiveSketchFromDoc } from './sketchOverlayBuilders';
 
 const ICON_MAP: Readonly<Record<string, UiIconName>> = {
   line: 'line',
@@ -303,7 +298,9 @@ function assembleViewportScene(deps: {
   readonly closedPolygonsPx: readonly (readonly Point2D[])[];
   readonly applied: ReturnType<typeof buildAppliedGeometry>;
   readonly preview: ReturnType<typeof buildPreviewRenderables>;
-  readonly dimensionLeaders: ReturnType<typeof buildDimensionLeadersAndLabels>['leaders'];
+  readonly dimensionLeaders: ReturnType<
+    typeof buildViewportOverlaysAndLeaders
+  >['dimRender']['leaders'];
   readonly activeSnap: SnapResult | null;
   readonly idleNode: IdleNodeSnapshot;
   readonly lastInputDevice: RawPointerDevice;
@@ -339,47 +336,6 @@ function assembleViewportScene(deps: {
   };
 }
 
-function buildViewportOverlaysAndLeaders(deps: {
-  readonly activeSketch: ReturnType<typeof getActiveSketchFromDoc>;
-  readonly analysis: SketchTopologyAnalysis | null;
-  readonly doc: ProjectDocument;
-  readonly camera: CameraState;
-  readonly viewport: ViewportRect;
-  readonly toolSnapshot: ToolManagerSnapshot;
-  readonly idleNode: IdleNodeSnapshot;
-  readonly activeSnap: SnapResult | null;
-  readonly constraintIconsVisible: boolean;
-  readonly selectedConstraintId: NodeId | null;
-  readonly editContext: DimensionOverlayEditContext;
-}) {
-  const overlays = buildOverlayItems({
-    sketch: deps.activeSketch,
-    analysis: deps.analysis,
-    toolSnapshot: deps.toolSnapshot,
-    idleNode: deps.idleNode,
-    activeSnap: deps.activeSnap,
-    camera: deps.camera,
-    viewport: deps.viewport,
-  });
-  const dimRender = buildDimensionLeadersAndLabels({
-    sketch: deps.activeSketch,
-    units: deps.doc.units,
-    toolSnapshot: deps.toolSnapshot,
-    editContext: deps.editContext,
-    camera: deps.camera,
-    viewport: deps.viewport,
-  });
-  const constraintIcons = buildConstraintIconOverlays({
-    sketch: deps.activeSketch,
-    visible: deps.constraintIconsVisible,
-    selectedConstraintId: deps.selectedConstraintId,
-    camera: deps.camera,
-    viewport: deps.viewport,
-    interactive: deps.toolSnapshot.activeToolId !== DIMENSION_TOOL_ID,
-  });
-  return { overlays, dimRender, constraintIcons };
-}
-
 export function buildSketchViewportModel(deps: {
   readonly doc: ProjectDocument;
   readonly camera: CameraState;
@@ -391,6 +347,7 @@ export function buildSketchViewportModel(deps: {
   readonly constraintIconsVisible: boolean;
   readonly selectedConstraintId: NodeId | null;
   readonly editContext: DimensionOverlayEditContext;
+  readonly showSketchDimensions: boolean;
 }) {
   const { doc, camera, viewport, toolSnapshot, idleNode } = deps;
   const activeSketch = getActiveSketchFromDoc(doc);
@@ -423,6 +380,7 @@ export function buildSketchViewportModel(deps: {
     constraintIconsVisible: deps.constraintIconsVisible,
     selectedConstraintId: deps.selectedConstraintId,
     editContext: deps.editContext,
+    showSketchDimensions: deps.showSketchDimensions,
   });
   const scene = assembleViewportScene({
     viewport,

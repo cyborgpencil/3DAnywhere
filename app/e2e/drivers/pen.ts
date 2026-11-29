@@ -76,6 +76,17 @@ export async function createPenDriver(page: Page): Promise<InputDriver> {
       const center = await resolveCanvasPoint(page, from);
       await dispatchTwoFingerPan(cdp, center, delta, steps);
     },
+    viewOrbit: async (from: CanvasOffset, delta: CanvasOffset, steps = 8) => {
+      const start = await resolveCanvasPoint(page, from);
+      const end = { x: start.x + delta.dx, y: start.y + delta.dy };
+      await dispatchPenMouseEvent(cdp, 'mouseMoved', start, 'none', 0);
+      await dispatchPenMouseEvent(cdp, 'mousePressed', start, 'left', 1, 1);
+      for (const stepPt of interpolatePoints(start, end, steps)) {
+        await dispatchPenMouseEvent(cdp, 'mouseMoved', stepPt, 'left', 1);
+      }
+      await dispatchPenMouseEvent(cdp, 'mouseReleased', end, 'left', 0, 1);
+      markPen();
+    },
     viewZoom: async (centerOffset: CanvasOffset, scaleOut = false) => {
       await waitForPalmCooldown();
       const center = await resolveCanvasPoint(page, centerOffset);

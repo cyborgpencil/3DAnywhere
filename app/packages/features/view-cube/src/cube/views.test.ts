@@ -63,12 +63,16 @@ describe('view cube named views and sketch-normal detection', () => {
     expect(full.up.y).toBeCloseTo(start.up.y, 3);
   });
 
-  it('refuses to switch a sketch-normal view to perspective, but toggles in 3D view', () => {
+  it('toggles a sketch-normal view to perspective (enters 3D) and still toggles in 3D view', () => {
     const top = createDefaultCamera();
-    expect(toggleProjection(top, SKETCH_PLANE_NORMALS.xy).projection).toBe('orthographic');
+    const topPersp = toggleProjection(top);
+    expect(topPersp.projection).toBe('perspective');
+    expect(isSketchNormalView(topPersp, SKETCH_PLANE_NORMALS.xy)).toBe(false);
+    expect(viewModeFromCamera(topPersp, SKETCH_PLANE_NORMALS.xy)).toBe('3d-view');
+    expect(toggleProjection(topPersp).projection).toBe('orthographic');
     const iso = cameraForNamedView('iso-ne');
-    const persp = toggleProjection(iso, SKETCH_PLANE_NORMALS.xy);
+    const persp = toggleProjection(iso);
     expect(persp.projection).toBe('perspective');
-    expect(toggleProjection(persp, SKETCH_PLANE_NORMALS.xy).projection).toBe('orthographic');
+    expect(toggleProjection(persp).projection).toBe('orthographic');
   });
 });

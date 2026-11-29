@@ -111,6 +111,15 @@ export async function createTouchDriver(page: Page): Promise<InputDriver> {
       const center = await resolveCanvasPoint(page, from);
       await dispatchTwoFingerPan(cdp, center, delta, steps);
     },
+    viewOrbit: async (from: CanvasOffset, delta: CanvasOffset, steps = 8) => {
+      const start = await resolveCanvasPoint(page, from);
+      const end = { x: start.x + delta.dx, y: start.y + delta.dy };
+      await dispatchTouch(cdp, 'touchStart', [{ x: start.x, y: start.y, id: 3 }]);
+      for (const stepPt of interpolatePoints(start, end, steps)) {
+        await dispatchTouch(cdp, 'touchMove', [{ x: stepPt.x, y: stepPt.y, id: 3 }]);
+      }
+      await dispatchTouch(cdp, 'touchEnd', []);
+    },
     viewZoom: async (centerOffset: CanvasOffset, scaleOut = false) => {
       const center = await resolveCanvasPoint(page, centerOffset);
       await dispatchTwoFingerPinch(cdp, center, scaleOut);

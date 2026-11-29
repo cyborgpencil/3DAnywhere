@@ -38,6 +38,12 @@
   width: 52px;
   height: 52px;
   perspective: 120px;
+  touch-action: none;
+}
+
+.vcube__face,
+.vcube__iso {
+  touch-action: none;
 }
 
 .vcube__rig {
