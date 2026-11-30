@@ -212,7 +212,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **Hold a glyph** opens a small pop-up with **trash (Delete)** and a **swap** option (for example Horizontal → Vertical). It can also be deleted from the constraint list under the sketch in the Outliner. _(Proposed 2026-11-29, still under discussion; see §15.)_ Built that way on 2026-11-30: hold about **450 ms** (or right-click) opens Delete and Swap (H ↔ V, parallel ↔ perpendicular); the pop-up sits centred above the glyph _(guess)_; a tap only selects.
 - **Removed auto constraints are not re-added** the next time you drag.
 - **Closing a gap** (Option A drag-merge) removes any horizontal, vertical, parallel or perpendicular constraint that the merge makes impossible on the moved lines _(guess, §15)_.
-- **While Dimension is active,** glyphs stay visible but are not tappable, so mid-edge picks reach the geometry; tapping a glyph works again when Dimension is not the active tool _(guess, awaiting the owner; §15)_.
+- **While Dimension or a drawing tool (Node, Line, Rectangle, Circle, Arc) is active,** glyphs stay visible but are not tappable, so mid-edge picks and a line started on an existing line reach the geometry; tapping a glyph works again when none of those tools is active _(guess, awaiting the owner; §15; drawing tools added 2026-11-30 after a touch tap next to a glyph was lost)_.
 - **Show constraints:** a toggle on the sketch-mode rail (confirmed 2026-11-29) hides or shows the glyphs when they crowd the sketch. _Guess (§15):_ it starts **on**, so glyphs show by default; turning it off hides them, except that they always show while the Constrain tool is active.
 
 ### Open sketches and features _(decided 2026-11-29)_
@@ -399,7 +399,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
   - Constraint glyph letters H, V, ⊥; hold pop-up = Delete + swap.
   - Glyph visibility: the Show constraints toggle starts on (glyphs shown by default); turning it off hides them, except that they always show while Constrain is active.
   - Extrude on an open sketch starts at 0 mm (a surface); entering a thickness makes a solid.
-  - Glyphs while Dimension is active: visible but not tappable (guess, awaiting the owner).
+  - Glyphs while Dimension or a drawing tool is active: visible but not tappable (guess, awaiting the owner).
   - Empty-canvas tap after the last point is placed: shrinks the dialog to a pill, the tool stays active, and tapping the pill reopens it (guess, awaiting the owner).
   - Blocked move: "tool tip" = the hint pill; "bottom rail" = the bottom tab strip; the auto-fix is usually removing the constraint (or swapping it, or a reference dimension), with Apply and Not now; the blocking glyph glows orange.
   - With the v2 Sketch / Part toggle, where do 3D view and Assembly live?

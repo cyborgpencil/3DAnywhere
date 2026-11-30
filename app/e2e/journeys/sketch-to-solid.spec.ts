@@ -149,4 +149,35 @@ test.describe('sketch to extruded solid', () => {
       await driver.dispose();
     }
   });
+
+  test('a line started on an existing line makes a T-stem', async ({ page }, testInfo) => {
+    const { driver, harness } = await setup(page, testInfo);
+    try {
+      await page.getByTestId('rail-tool-sketch.line').click();
+      await driver.tap({ dx: 0, dy: 0 });
+      await driver.tap({ dx: 160, dy: 0 });
+      await page.getByTestId('tool-popup-apply').click();
+      // Start on the first line's midpoint (20, 0), next to its H glyph, and go up 20 mm.
+      await driver.tap({ dx: 80, dy: 0 });
+      await driver.tap({ dx: 80, dy: -80 });
+      await page.getByTestId('tool-popup-apply').click();
+      await expect
+        .poll(async () => sketchLines(await harness.readDocument()))
+        .toContainEqual({ a: [20, 0], b: [20, 20] });
+
+      // A second stem on a line that already has a stem, after another unrelated line.
+      await driver.tap({ dx: 0, dy: -120 });
+      await driver.tap({ dx: 160, dy: -120 });
+      await page.getByTestId('tool-popup-apply').click();
+      await driver.tap({ dx: 80, dy: -120 });
+      await driver.tap({ dx: 80, dy: -100 });
+      await page.getByTestId('tool-popup-apply').click();
+      await expect
+        .poll(async () => sketchLines(await harness.readDocument()))
+        .toContainEqual({ a: [20, 30], b: [20, 25] });
+      expect(sketchLines(await harness.readDocument())).toHaveLength(4);
+    } finally {
+      await driver.dispose();
+    }
+  });
 });

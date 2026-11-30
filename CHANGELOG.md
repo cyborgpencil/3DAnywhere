@@ -4,6 +4,11 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-11-30
 
+- **Fix: a line started on an existing line (T-stem) now works with touch** (gap audit P1-9). The constraint glyph beside the line's midpoint took the tap: Chrome's touch adjustment moves a touch onto a nearby button, and the glyph swallowed it, so the stem was never started (mouse and pen were fine). Glyphs now stay visible but let taps through while a drawing tool (Node, Line, Rectangle, Circle, Arc) is active, the same rule Dimension already used. Tapping or holding a glyph still works with no tool and with Constrain.
+  - **Files:** `app/packages/app/src/sketchDimDocumentOverlays.ts` (+ new test); journey `sketch-to-solid.spec.ts` (two T-stems, all three projects).
+  - **Docs updated:** `design/DESIGN.md` §8 and §15 (the Dimension glyph guess now names the drawing tools too; still a guess awaiting the owner).
+  - _Why:_ small fix that follows the existing Dimension rule. _Old files:_ `_superseded/2026-11-30/sketch-to-solid-p1-design-DESIGN.md` (gitignored).
+
 - **Fix: undoing the last Extrude, and New project, now clear the solid** (gap audit P1-2). The auto-rebuild skipped every change while the component had 0 features, so the last solid stayed on screen (and in `model.shapes`) after undo or New project, and a reopened file looked rebuilt even when it wasn't. It now rebuilds whenever the signature changes and there are, or just were, features (`shouldAutoRebuild`); a project that never had a feature still never starts the kernel.
   - **Files:** `app/packages/app/src/model/useModelWorkspace.tsx`, `rebuildSignature.ts` (+ tests), `rebuildController.test.ts`; journey `sketch-to-solid.spec.ts` (undo, redo, New project).
   - _Why:_ small fix. _Old files:_ none.
