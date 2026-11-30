@@ -203,4 +203,53 @@ test.describe('sketch to extruded solid', () => {
       await driver.dispose();
     }
   });
+
+  test('.3da round trip of a sketch + Extrude project rebuilds the same solid', async ({
+    page,
+  }, testInfo) => {
+    const { driver, harness } = await setup(page, testInfo);
+    try {
+      await drawTriangle(page, driver);
+      await extrudeApply(page);
+      await expectVolumes(harness, [0.5 * 40 * 30 * 10]);
+      const before = await harness.readDocument();
+
+      await page.getByTestId('rail-more').click();
+      const download = page.waitForEvent('download');
+      await page.getByTestId('more-export-3da').click();
+      const archivePath = testInfo.outputPath('triangle-prism.3da');
+      await (await download).saveAs(archivePath);
+
+      if (!(await page.getByTestId('more-menu').isVisible())) {
+        await page.getByTestId('rail-more').click();
+      }
+      await page.getByTestId('more-new-project').click();
+      await expectVolumes(harness, []);
+      await expectSolidCount(page, 0);
+
+      await page.getByTestId('file-open-input').setInputFiles(archivePath);
+      await expect.poll(async () => featureCount(await harness.readDocument())).toBe(1);
+      const after = await harness.readDocument();
+      const comp = (doc: Doc) => doc.nodes[doc.activeComponentId];
+      const features = (doc: Doc) => {
+        const c = comp(doc);
+        return c?.kind === 'component' ? c.features : [];
+      };
+      expect(features(after)).toEqual(features(before));
+      const sketchId = features(before)[0]?.sketchId ?? '';
+      const sk = (doc: Doc) => {
+        const node = doc.nodes[sketchId];
+        return node?.kind === 'sketch'
+          ? { entities: node.entities, constraints: node.constraints, dims: node.dimensions }
+          : null;
+      };
+      expect(sk(after)).not.toBeNull();
+      expect(sk(after)).toEqual(sk(before));
+      // The solid comes from a fresh rebuild of the reopened file, not from leftover meshes.
+      await expectVolumes(harness, [0.5 * 40 * 30 * 10]);
+      await expectSolidCount(page, 1);
+    } finally {
+      await driver.dispose();
+    }
+  });
 });

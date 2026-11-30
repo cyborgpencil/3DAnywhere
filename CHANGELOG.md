@@ -4,6 +4,10 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-11-30
 
+- **Test: `.3da` round trip of a real sketch + Extrude project** (gap audit open question 10). A triangle prism is exported, New project clears the solid, and reopening the file gives the same feature list and sketch (entities, constraints, dimensions) and a freshly rebuilt 6000 mm³ solid, in all three projects. No app change.
+  - **Files:** journey `app/e2e/journeys/sketch-to-solid.spec.ts`. **Docs updated:** `TESTING.md` §7 (new journey, suite count 150).
+  - _Why:_ the earlier round-trip journey used an empty project, and leftover meshes (P1-2) hid whether the reopened solid was rebuilt. _Old files:_ none.
+
 - **Fix: Back to Sketch after Extrude shows the flat sketch again** (gap audit P1-5). The status said "Top · Ortho" and SKETCH, but the canvas kept the iso 3D picture, and Look at didn't help. The camera was right: the 3D canvas CSS sets `display: block`, which overrides the `hidden` attribute, so the last 3D frame stayed painted over the sketch. Added `.world-view[hidden] { display: none; }`. Also, the Sketch, 3D view and Model switches now stop a running camera snap (for example from Look at) before they set the view, so the snap can't overwrite the chosen view a moment later.
   - **Files:** `app/packages/render/src/scene/worldView.css`; `app/packages/app/src/cameraAnimation.ts` (`jumpCameraTo`, + test), `sketchControllerHelpers.ts`, `model/composeModelScreen.ts`; journey `sketch-to-solid.spec.ts`.
   - _Why:_ small fix. _Old files:_ none.
