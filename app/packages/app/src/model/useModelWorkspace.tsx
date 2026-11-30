@@ -20,7 +20,7 @@ import type { AppRuntime } from '../runtime';
 import { buildModelWorkspaceView } from './modelWorkspaceView';
 import type { BodyMeshView } from './rebuildController';
 import { sketchHasOpenChains } from './buildKernelProfiles';
-import { rebuildSignature } from './rebuildSignature';
+import { rebuildSignature, shouldAutoRebuild, type RebuildTrigger } from './rebuildSignature';
 import { useExtrudeSession } from './useExtrudeSession';
 import { useModelSubscriptions } from './useModelSubscriptions';
 export { toggleFilter } from './selectionFilters';
@@ -115,25 +115,22 @@ function bindTimeline(runtime: AppRuntime, componentId: NodeId, featureCount: nu
   };
 }
 
-/** Subscribes to kernel rebuilds and drives Extrude, timeline, and model selection chrome. */
-/** Rebuilds whenever the document's rebuild signature changes and there are features. */
+/** Rebuilds whenever the rebuild signature changes, including down to 0 features (clears solids). */
 function useAutoRebuild(
   doc: ProjectDocument,
   rebuild: { readonly rebuild: (lane: 'standard') => Promise<unknown> },
   featureCount: number,
 ): void {
-  const lastSig = useRef('');
+  const last = useRef<RebuildTrigger>({ signature: '', featureCount: 0 });
   useEffect(() => {
-    const sig = rebuildSignature(doc);
-    if (sig === lastSig.current || featureCount === 0) {
-      lastSig.current = sig;
-      return;
-    }
-    lastSig.current = sig;
-    void rebuild.rebuild('standard');
+    const next = { signature: rebuildSignature(doc), featureCount };
+    const run = shouldAutoRebuild(last.current, next);
+    last.current = next;
+    if (run) void rebuild.rebuild('standard');
   }, [doc, rebuild, featureCount]);
 }
 
+/** Subscribes to kernel rebuilds and drives Extrude, timeline, and model selection chrome. */
 export function useModelWorkspace(
   runtime: AppRuntime,
   showToast: (text: string, tone?: 'success' | 'warn') => void,

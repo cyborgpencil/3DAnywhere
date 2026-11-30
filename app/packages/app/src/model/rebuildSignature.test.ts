@@ -10,7 +10,7 @@ import {
   type IdGenerator,
 } from '@3da/core';
 import { describe, expect, it } from 'vitest';
-import { rebuildSignature } from './rebuildSignature';
+import { rebuildSignature, shouldAutoRebuild } from './rebuildSignature';
 
 function seqIds(): IdGenerator {
   let n = 0;
@@ -100,5 +100,31 @@ describe('rebuildSignature', () => {
     const before = rebuildSignature(store.getDocument());
     store.dispatch(updateSketchCircleCommand(sketchId, 'c0', 8));
     expect(rebuildSignature(store.getDocument())).not.toBe(before);
+  });
+});
+
+describe('shouldAutoRebuild', () => {
+  it('skips when the signature is unchanged', () => {
+    expect(
+      shouldAutoRebuild({ signature: 'a', featureCount: 1 }, { signature: 'a', featureCount: 1 }),
+    ).toBe(false);
+  });
+
+  it('rebuilds on a change while there are features', () => {
+    expect(
+      shouldAutoRebuild({ signature: 'a', featureCount: 1 }, { signature: 'b', featureCount: 1 }),
+    ).toBe(true);
+  });
+
+  it('rebuilds when the last feature goes away (undo last Extrude, New project)', () => {
+    expect(
+      shouldAutoRebuild({ signature: 'a', featureCount: 1 }, { signature: 'b', featureCount: 0 }),
+    ).toBe(true);
+  });
+
+  it('never rebuilds an empty project that never had features', () => {
+    expect(
+      shouldAutoRebuild({ signature: '', featureCount: 0 }, { signature: 'b', featureCount: 0 }),
+    ).toBe(false);
   });
 });

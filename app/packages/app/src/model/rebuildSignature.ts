@@ -30,3 +30,15 @@ export function rebuildSignature(doc: ProjectDocument): string {
     sketches,
   });
 }
+
+export type RebuildTrigger = { readonly signature: string; readonly featureCount: number };
+
+/**
+ * True when a committed rebuild should run: the signature changed and there are features now
+ * or there were features before. Going down to 0 features (undoing the last Extrude, New project)
+ * must still rebuild so the old solid is cleared; an empty project never starts the kernel.
+ */
+export function shouldAutoRebuild(prev: RebuildTrigger, next: RebuildTrigger): boolean {
+  if (next.signature === prev.signature) return false;
+  return next.featureCount > 0 || prev.featureCount > 0;
+}

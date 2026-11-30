@@ -4,6 +4,10 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-11-30
 
+- **Fix: undoing the last Extrude, and New project, now clear the solid** (gap audit P1-2). The auto-rebuild skipped every change while the component had 0 features, so the last solid stayed on screen (and in `model.shapes`) after undo or New project, and a reopened file looked rebuilt even when it wasn't. It now rebuilds whenever the signature changes and there are, or just were, features (`shouldAutoRebuild`); a project that never had a feature still never starts the kernel.
+  - **Files:** `app/packages/app/src/model/useModelWorkspace.tsx`, `rebuildSignature.ts` (+ tests), `rebuildController.test.ts`; journey `sketch-to-solid.spec.ts` (undo, redo, New project).
+  - _Why:_ small fix. _Old files:_ none.
+
 - **Fix: the solid now rebuilds after a sketch edit that moves geometry** (gap audit P1-1). The rebuild signature only tracked entity ids and dimension values, so dragging a node (or any solver move) never rebuilt: a triangle corner dragged from 40 to 60 mm kept the old 6000 mm³ solid. The signature now holds the full entity records (point positions, circle diameters, arc data). Node drags still commit once, on release, so this adds no rebuild per pointer move.
   - **Files:** `app/packages/app/src/model/rebuildSignature.ts` (+ new `rebuildSignature.test.ts`); new journey `app/e2e/journeys/sketch-to-solid.spec.ts` (drag a corner after Extrude, the volume follows), all three projects.
   - _Why:_ small fix (no behavior change beyond the intended rebuild, no new dependency, no `.3da` change). _Old files:_ none.

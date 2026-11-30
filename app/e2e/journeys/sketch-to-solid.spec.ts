@@ -54,6 +54,19 @@ async function expectVolumes(harness: HarnessClient, volumes: readonly number[])
     .toBe(true);
 }
 
+async function expectSolidCount(page: Page, count: number): Promise<void> {
+  await expect(page.getByTestId('world-view-canvas')).toHaveAttribute(
+    'data-solid-count',
+    String(count),
+    { timeout: 60_000 },
+  );
+}
+
+function featureCount(doc: Doc): number {
+  const comp = doc.nodes[doc.activeComponentId];
+  return comp?.kind === 'component' ? comp.features.length : -1;
+}
+
 function sketchLines(doc: Doc): { a: [number, number]; b: [number, number] }[] {
   const sketch = doc.nodes[doc.activeSketchId ?? ''];
   if (sketch?.kind !== 'sketch') return [];
@@ -77,6 +90,14 @@ async function drawTriangle(page: Page, driver: InputDriver): Promise<void> {
   await expect(page.getByTestId('canvas-overlays')).toContainText('Profile 1 · closed');
 }
 
+async function drawRectangle(page: Page, driver: InputDriver): Promise<void> {
+  await page.getByTestId('rail-tool-sketch.rect').click();
+  await driver.tap({ dx: 0, dy: 0 });
+  await driver.tap({ dx: 120, dy: -80 });
+  await page.getByTestId('tool-popup-apply').click();
+  await page.getByTestId('rail-tool-sketch.rect').click();
+}
+
 async function backToSketch(page: Page): Promise<void> {
   await page.getByTestId('rail-mode-sketch').click();
   await expect(page.getByTestId('view-status')).toContainText('Top');
@@ -97,6 +118,33 @@ test.describe('sketch to extruded solid', () => {
         .poll(async () => sketchLines(await harness.readDocument()).some((l) => l.b[0] === 60))
         .toBe(true);
       await expectVolumes(harness, [0.5 * 60 * 30 * 10]);
+    } finally {
+      await driver.dispose();
+    }
+  });
+
+  test('undoing the last Extrude and New project clear the solid', async ({ page }, testInfo) => {
+    const { driver, harness } = await setup(page, testInfo);
+    try {
+      await drawRectangle(page, driver);
+      await extrudeApply(page);
+      await expectVolumes(harness, [30 * 20 * 10]);
+      await expectSolidCount(page, 1);
+
+      await page.getByTestId('rail-undo').click();
+      await expect.poll(async () => featureCount(await harness.readDocument())).toBe(0);
+      await expectVolumes(harness, []);
+      await expectSolidCount(page, 0);
+
+      await page.getByTestId('rail-redo').click();
+      await expectVolumes(harness, [30 * 20 * 10]);
+      await expectSolidCount(page, 1);
+
+      await page.getByTestId('rail-more').click();
+      await page.getByTestId('more-new-project').click();
+      await expect.poll(async () => featureCount(await harness.readDocument())).toBe(0);
+      await expectVolumes(harness, []);
+      await expectSolidCount(page, 0);
     } finally {
       await driver.dispose();
     }

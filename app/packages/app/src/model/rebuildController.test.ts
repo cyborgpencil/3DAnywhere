@@ -7,6 +7,7 @@ import {
   findBasePlaneId,
   getComponentNode,
   suppressFeatureCommand,
+  removeFeatureCommand,
   updateFeatureCommand,
   type IdGenerator,
 } from '@3da/core';
@@ -107,6 +108,30 @@ describe('kernel profiles and rebuild', () => {
     expect(suppressed.shapes).toHaveLength(0);
     expect(getComponentNode(store.getDocument(), componentId)?.features[0]?.suppressed).toBe(true);
 
+    controller.dispose();
+  });
+
+  it('clears the meshes when the last feature is removed', async () => {
+    const { store, componentId, sketchId } = seedRectSketch();
+    store.dispatch(
+      addFeatureCommand(componentId, {
+        id: 'ex-1',
+        name: 'Extrude 1',
+        suppressed: false,
+        kind: 'extrude',
+        sketchId,
+        profileId: null,
+        distanceMm: 10,
+        direction: 'positive',
+      }),
+    );
+    const controller = createRebuildController(store, createFakeKernel());
+    await controller.rebuild();
+    expect(controller.getMeshes()).toHaveLength(1);
+    store.dispatch(removeFeatureCommand(componentId, 'ex-1'));
+    const cleared = await controller.rebuild();
+    expect(cleared.shapes).toHaveLength(0);
+    expect(controller.getMeshes()).toHaveLength(0);
     controller.dispose();
   });
 });
