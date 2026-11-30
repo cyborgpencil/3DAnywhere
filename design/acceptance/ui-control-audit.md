@@ -17,7 +17,7 @@ Every visible control was audited on this date. Status is **works** (e2e asserts
 | Constraint icons toggle | `top-rail-constraints` | works (Step 2 e2e) |
 | Show sketch dimensions | `top-rail-sketch-dimensions` | works (dims visibility e2e) |
 | Outliner | `top-rail-outliner` | works (Step 5 e2e) |
-| S Pen / hand chips | `input-chip-pen`, `input-chip-hand` | status-only (not buttons) |
+| Stylus / hand chips | `input-chip-pen`, `input-chip-hand` | status-only (not buttons) |
 | View tools strip | `view-tools` | works (on the top rail) |
 | Roll ↺ / ↻ | `view-cube-roll-left`, `view-cube-roll-right` | works — roll rotates camera `up` |
 | Home | `view-cube-home` | works — returns to Top · Ortho |

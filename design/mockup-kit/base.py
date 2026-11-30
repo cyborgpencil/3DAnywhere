@@ -111,7 +111,7 @@ def inputs(d,toolon=True):
     if d['desk']:
         a=[(ic('kbd',13),'Shortcut letters on every rail button'),(ic('move',13),'Click / drag = node · MMB orbit (Blender)'),(ic('hand',13),'Touch + pen work here too')]
     else:
-        a=[(ic('hand',13),'1 finger: <b>'+('draws (tool on)' if toolon else 'orbits (no tool)')+'</b>'),(ic('pen',13),'S Pen draws'),(ic('kbd',13),'Keyboard + mouse work too')]
+        a=[(ic('hand',13),'1 finger: <b>'+('draws (tool on)' if toolon else 'orbits (no tool)')+'</b>'),(ic('pen',13),'Stylus draws'),(ic('kbd',13),'Keyboard + mouse work too')]
     return '<div class="inrow">'+''.join(f'<div class="stat">{i} {s}</div>' for i,s in a)+'</div>'
 def crease(d): return '<div class="crease"><span>fold x=376 · no controls here</span></div>' if not d['desk'] else ''
 def pointer(d,x,y,col=None):

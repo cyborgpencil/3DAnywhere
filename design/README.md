@@ -1,4 +1,6 @@
-# Design folders and frame lists: 3DAnywhere on the inner screen (M1 Thumb Rails) and the desktop
+# Design folders and frame lists: 3DAnywhere on the inner screen and the desktop
+
+**Main UI v2 (2026-11-29):** side rails only, no top bar. Briefs: `main-ui\main-ui-brief.md` and `sketch\sketch-brief.md`. Every frame listed below was drawn with the v1 top rail (M1 Thumb Rails) and is outdated.
 
 - **One folder per feature area** under `design\`. Each holds a `mockups\` folder with its frames (PNGs) and the generator that makes them:
   | Folder | Frames | Generator |
@@ -9,14 +11,22 @@
   | `3d-view\mockups\` | `3dv-NN-*.png` (6) | `view3d.py` → `3d-view.html` (reuses `sketch\mockups\sketch.py`) |
   | `view-cube\mockups\` | `vc-NN-*.png` (1) | `viewcube.py` → `view-cube.html` (reuses `sketch\mockups\sketch.py`) |
   | `desktop\mockups\` | `desk-NN-*.png` (1) | `desktop.py` → `desktop.html` |
-  | `mockup-kit\` | — | shared code: `base.py` (layout, rails, popup), `common.py` (icons, CSS), `chrome.py` (the shared top rail, input chips, view cube and left rail used by every inner-screen frame), `render.py` (screenshots and trims) |
+  | `mockup-kit\` | — | shared code: `base.py` (layout, rails, popup), `common.py` (icons, CSS), `chrome.py` (the shared v1 top rail, input chips, view cube and left rail used by every v1 inner-screen frame; outdated by main UI v2), `render.py` (screenshots and trims) |
 - Inner-screen frames are one full app screen at the exact native size of the **inner screen**, **2256 × 2504 px** (unfolded and held upright like a book, fold top to bottom). Desktop frames are **2560 × 1600 px** (100% scaling). Open a frame at its native size to see it as the app would look.
 - **How to re-render** (Python 3 with Playwright + Chromium and Pillow): in a feature's `mockups\` folder run the generator (e.g. `python gap.py` or `python desktop.py`), then `python ..\..\mockup-kit\render.py <page>.html`. Inner-screen pages are written at exactly 2256 × 2504; desktop pages at exactly 2560 × 1600, next to the HTML. Design PNG frames stay out of git; the generators and docs are committed.
 - **Render only what the current decision needs.** Frames that no longer match `DESIGN.md` go in the outdated list below instead of being re-rendered; all frames get one full re-render before app work starts.
 
 ## Outdated frames (re-render before app work)
 
-None. Every frame was re-rendered on 2026-11-27 against the current `DESIGN.md`, with the shared top rail (tappable, `MODE ▾` label), the view cube on the right just below the top zone, and the left rail as decided on 2026-11-28 (no mode group, Construct as a tool). The previous PNGs were deleted in the 2026-11-28 cleanup (the owner approved; see `..\CHANGELOG.md`).
+**All v1 frames are outdated as of 2026-11-29.** They show the v1 top rail (breadcrumb, `MODE ▾`, view tools), the view cube below the top zone, the Outliner docked on the left half and Undo / Redo on the left rail. Main UI v2 removes the top bar (`DESIGN.md` §§2, 4, 8). Don't re-render them one by one; they get one full re-render against `DESIGN.md` before app work resumes.
+
+- `sketch\mockups\sketch-01` … `sketch-22`
+- `dimensions\mockups\dim-01` … `dim-11`
+- `close-gap\mockups\gap-01` … `gap-10` (also: an open shape no longer blocks Extrude)
+- `view-cube\mockups\vc-01-view-cube-top-rail.png`
+- `3d-view\mockups\3dv-01` … `3dv-06` (mode menu, docked Outliner and top-rail constraint toggle replaced)
+- `desktop\mockups\desk-01-sketch-main.png` (desktop conversion to be re-decided)
+- `mockup-kit\chrome.py` draws the v1 top rail; update it before any re-render.
 
 ## sketch\mockups\ — one sketch from start to finish: node → line → rectangle → circle → arc → finished
 

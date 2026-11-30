@@ -7,7 +7,7 @@ This folder holds the acceptance checklist for the inner-screen device and a sin
 Use the Step 7 preview (or production after merge) in Chrome on the inner screen, immersive if possible (752 × 835 dp). Walk this list and note anything that disagrees with the guesses below.
 
 1. **Launch and recovery.** Cold-start the app (first load of the kernel may take a few seconds). Confirm the first launch is an empty canvas with the “Pick a tool to start” hint. Force a mid-edit background if you can; on the next launch, Restore and Discard should both work.
-2. **Input.** Draw a rectangle and a circle with a finger, then with the S Pen, then (if a pointer is available) with a mouse. Results should match. Hover and palm rejection should work; the S Pen side button and pressure do nothing. Edge swipes should not leave a tool by themselves. Android Back should close a popup, then leave a tool (Apply / Discard if needed), then confirm before leaving the app.
+2. **Input.** Draw a rectangle and a circle with a finger, then with a stylus, then (if a pointer is available) with a mouse. Results should match. Hover and palm rejection should work; the stylus side button and pressure do nothing. Edge swipes should not leave a tool by themselves. Android Back should close a popup, then leave a tool (Apply / Discard if needed), then confirm before leaving the app.
 3. **Sketch + dimensions.** Fully constrain a simple bracket (or a part you actually want to print). Edit a driving dimension and confirm the sketch updates. Try an over-constraint and confirm the banner offers a reference or unlock path.
 4. **3D view.** Draw on XY, open 3D view, orbit with one-finger empty drag and with the view cube, then return to Sketch without losing the profile. Finish the sketch and start a New sketch on XZ; the view should look at XZ.
 5. **Extrude and timeline.** Extrude the profile (default 10 mm, Add). Edit the distance, then rollback and suppress the feature. Confirm the last-good solid stays on a failed edit if you can provoke one.
@@ -22,7 +22,7 @@ Phase 0 gates already met on this device (2026-11-28): kernel cold start 3 s or 
 
 These were recorded in `ARCHITECTURE.md` §18, `design/DESIGN.md` §15, and the step design folders. Change any that are wrong.
 
-**Step 1 sketch UI:** inner-screen rails on every screen size with the mouse fully working; app number pad; Circle Center + diameter and Arc 3-point only; Construct inert; back order, rail inset, first-run hint, shortcut map; no S Pen side-button / pressure. Desktop conversion deferred.
+**Step 1 sketch UI:** inner-screen rails on every screen size with the mouse fully working; app number pad; Circle Center + diameter and Arc 3-point only; Construct inert; back order, rail inset, first-run hint, shortcut map; no stylus side-button / pressure. Desktop conversion deferred.
 
 **Step 2 dimensions / constraints:** constraint icons shown by default, always with Constrain, and toggled from the top rail; while Dimension is active, icons stay visible but are not tappable.
 

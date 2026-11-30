@@ -1,0 +1,29 @@
+# Sketch and constraints mockup brief (started Nov 29 2026)
+
+Render only when the owner says "go". Inner screen first (2256 x 2504), same shell as main UI v2 (left rail in Sketch mode).
+
+## The owner's workflow (confirmed)
+- Draw a sketch freely.
+- Hover over a point to snap.
+- Constraints are added automatically but are easy to remove or add.
+- An open sketch can stay open; the owner can add to it later or select a point and snap it to close.
+- Features work on any sketch: not fully constrained, open, or closed.
+
+## Decisions (Nov 29)
+- Snap on touch: all of these together. Drag with a loupe above the finger and snap on lift; an offset crosshair sits above the finger; a snap ring grows near snap points; stylus hover also snaps.
+- Features never require a fully constrained sketch.
+- Open sketch + Extrude makes a 0-thickness surface.
+- Cutting tool: dropped for now (Nov 29). Old app reference kept for later: the earlier app's sketch slice/split tool.
+- Mockup screens, in order: drawing with snap and loupe; auto constraints shown; closing an open sketch; extrude on an open sketch.
+- Blocked move (added Nov 29): when dragging geometry and a constraint stops it, highlight the blocking constraint, explain the problem and the fix in the hint pill, and show an auto-fix prompt at bottom center just above the bottom tab strip asking whether to apply the fix.
+- Mockup screen 5: blocked move with auto-fix.
+
+## Open questions
+- Guess: drawing = tap points to chain lines (drag to arc) plus line, arc, circle and rectangle tools on the left rail.
+- Proposed constraint editing (discussing): glyphs on geometry; tap selects and the hint pill names it; hold opens a small pop-up with trash and swap; removed auto constraints are not re-added; add by selecting geometry and picking from the rail; a Show constraints toggle.
+
+## v1 render (Nov 29) guesses to confirm
+- Blocked move: "tool tip" = the top-center hint pill; "bottom rail" = the bottom tab strip; the auto-fix is usually "remove this constraint" (or swap or turn it into a reference dimension), with Apply and Not now buttons; the blocking glyph glows orange.
+- Sketch-mode left rail: Line, Arc, Circle, Rectangle, Dimension, Constrain, Construct, Show constraints.
+- Constraint glyph letters: H, V, ⊥ (perpendicular); hold pop-up = Delete + swap.
+- Extrude on an open sketch: Result locks to Surface (Add and Cut greyed), Thickness shows 0 mm read-only.
