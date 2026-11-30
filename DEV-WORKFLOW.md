@@ -1,6 +1,6 @@
 # DEV-WORKFLOW.md - how 3DAnywhere gets built
 
-Last updated: 2026-11-29
+Last updated: 2026-11-30
 
 Who does the work, with which tools, and how a change moves from idea to merged code. **Building started 2026-11-28:** the repo is https://github.com/cyborgpencil/3DAnywhere and step 0 has started. The architecture is in `ARCHITECTURE.md`, tests in `TESTING.md`, design in `design\DESIGN.md`, project rules in `AGENTS.md`.
 
@@ -103,7 +103,13 @@ The design folders for project files, timeline, selection and errors (names gues
 - **Security basics** from step 0 (2026-11-28): a Content Security Policy, the lockfile committed, and `npm audit` in CI. Versions are already pinned.
 - **Diagnostics:** no telemetry and no remote crash reporting (`ARCHITECTURE.md` §17).
 
-## 9. Sources (checked 2026-11-28)
+## 9. Work tracking (2026-11-30)
+
+- **Where work is tracked:** **a private Notion tracker only, for now** (decided 2026-11-30). No public GitHub Issues, no GitHub Projects and no other public tracking surface. GitHub tracking can be added later, when the project is open-sourced.
+- Tasks, status and follow-ups live in that private tracker; PRs, `CHANGELOG.md` and these docs stay the public record of what changed and why.
+- Never copy tracker links, workspace names or other private tracker details into this repo.
+
+## 10. Sources (checked 2026-11-28)
 
 - Antigravity models, Orchestrator, thinking levels, models leaving 2026-11-30: https://antigravity.google/docs/models/
 - Antigravity plans and quota: https://antigravity.google/docs/plans/

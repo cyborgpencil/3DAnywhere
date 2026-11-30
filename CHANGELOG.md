@@ -4,6 +4,10 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-11-30
 
+- **Work tracking decided: a private Notion tracker only, for now (docs only, no app code).** No public GitHub Issues, no GitHub Projects and no other public tracking surface; GitHub tracking can be added later, when the project is open-sourced. Recorded as the resolved "Where to track work" question.
+  - **Docs updated:** `ARCHITECTURE.md` (§2 decisions table, §18 decided list), `DEV-WORKFLOW.md` (new §9 Work tracking; Sources is now §10), `AGENTS.md` (folders table).
+  - _Why:_ the owner decided on 2026-11-30. _Old files:_ none (wording edits only).
+
 - **Cleanup: deleted superseded sketch-confirm copies (approved by the owner, 2026-11-30).** Deleted from `_superseded/2026-11-29/`: `sketch-confirm-CHANGELOG.md` (86,839 bytes), `sketch-confirm-design-DESIGN.md` (47,617 bytes) and `sketch-confirm-sketch-brief.md` (2,427 bytes): 3 files, 136,883 bytes = **0.13 MB freed**. These were the pre-change copies named under _Old files_ in the 2026-11-29 "Sketch decisions confirmed" entry; the rest of the folder is unchanged.
 
 - **Main UI v2 sketch update: v2 mockups, app changes and five-shape final tests (coding resumed on the owner's go).**
