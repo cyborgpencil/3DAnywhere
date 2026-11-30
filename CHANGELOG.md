@@ -4,6 +4,11 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-11-29
 
+- **Sketch decisions confirmed by the owner (docs only, no app code).** Sketch rail: Line, Arc, Circle, Rectangle, Dimension, Constrain, Construct and a Show constraints toggle. Auto constraints while drawing: horizontal, vertical, perpendicular, coincident on snap, tangent for arcs. Dimension stays active after ✓ Apply and uses a default label spot when the label isn't placed. Extrude on an open sketch can take a thickness to make a solid (replaces "locked to Surface, 0 mm read-only").
+  - **Docs updated:** `design/DESIGN.md` (§4 rail, §7 Dimension, §8 constraints and open sketches; confirmed items removed from §15) and `design/sketch/sketch-brief.md`.
+  - **New guesses in §15 and the brief:** the Show constraints toggle starts on (glyphs shown, always shown while Constrain is active); open-sketch Extrude starts at 0 mm; mockup `sketch-4` is outdated until it is re-rendered.
+  - _Why:_ the owner confirmed the sketch decisions on 2026-11-29. _Old files:_ `_superseded/2026-11-29/sketch-confirm-*` (gitignored).
+
 - **Docs cleanup after the audit (owner approved; docs only, no app code, coding paused).**
   - **Main UI v2 in `design/DESIGN.md`:** side rails only with no top bar, Sketch / Part toggle at the top of the left rail, icon + label on every rail button and no tool-name heading on pop-ups, Undo / Redo on the right rail, the feature dialog's own ✓ / ✗ as the only pair, Feature list slide-out on the left, Outliner slide-out on the right (folders, groups, rename, show/hide, lock; tap selects, long press for actions), bottom tabs, one hint pill at top center, view cube at bottom right with a fan of view tools (§§2, 4, 5, 8, 10–15). Desktop conversion marked "re-decide after v2".
   - **Open sketches and constraints in `design/DESIGN.md`:** touch snapping (loupe, offset crosshair, snap ring, stylus hover), open sketches allowed, features on any sketch, Extrude on an open sketch makes a 0-thickness surface, constraint glyphs (tap, hold for trash + swap, removed auto constraints not re-added), blocked move with auto-fix. Cutting tool dropped for now. Guesses listed in §15.

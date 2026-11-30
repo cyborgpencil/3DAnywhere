@@ -40,7 +40,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **Replaces the M1 Thumb Rails layout with its top rail** (decided 2026-11-29; frames `main-ui\mockups\main-ui-inner-v2*.png`). No top bar for now; all tools live in the two side rails.
 - **Mode switch:** a **Sketch / Part** toggle at the top of the left rail. The rail tools swap to match the mode.
 - **Rail buttons:** every rail button shows its **icon and label together**. No pop-up opened from a rail button repeats the tool name as a heading.
-- **Sketch-mode left rail** _(guess, see §15)_: Line · Arc · Circle · Rectangle · Dimension · Constrain · Construct · Show constraints.
+- **Sketch-mode left rail** (confirmed 2026-11-29): Line · Arc · Circle · Rectangle · Dimension · Constrain · Construct · **Show constraints** toggle.
 - **Right rail:** **Undo** and **Redo** sit low on the right rail, in thumb reach.
 - **Size / strength slider:** vertical, on the inner edge of each rail.
 - **Feature list:** a slide-out panel from the **left**, opened by a rail button (a pull tab on the inner edge of the left rail), closed by default. It lists the steps that built the current part (Onshape style).
@@ -136,7 +136,8 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
   - **Unlocked:** dashed grey border, white value, open-lock button. **One tap on the lock toggles** locked/unlocked.
   - **Reference:** grey, italic, in parentheses, e.g. `(60.00)`, no lock. Shows the size, never drives it.
   - **Live / picking:** dashed turquoise while you place it.
-- **Manual:** tap **Dimension** on the right rail → tap the geometry (one pick: line, circle, arc; two picks: node + node or node + line) → drag or tap to place the label → type the value in the popup (canvas label and popup stay in sync) → **✓ Apply**.
+- **Manual:** tap **Dimension** on the rail → tap the geometry (one pick: line, circle, arc; two picks: node + node or node + line) → drag or tap to place the label → type the value in the popup (canvas label and popup stay in sync) → **✓ Apply**.
+- **After ✓ Apply** (confirmed 2026-11-29): the Dimension tool stays active for the next pick. If you don't place the label, it goes to a default label spot.
 - **Dimension popup:** ✓ / ✗, then **Value** and **Precision**, then **Picks** (Pick 1, Pick 2), then **Type: Driving (locked) / Reference**. Circles always measure the diameter; arcs add **Show: Radius + angle / Radius / Angle**.
 - **Over-constraint** (2026-11-27): the new label turns dashed orange and an orange warning in the popup says which size already sets it.
   - **✓ Apply** (never disabled) adds the new dimension as a **reference**.
@@ -207,13 +208,13 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 ### Constraints v1 _(decided, 2026-11-27; frame `3dv-05`)_
 
 - **Types:** coincident, horizontal, vertical, parallel, perpendicular, tangent, concentric, equal, midpoint, symmetric, fix.
-- **Auto-add while drawing:** constraints are added automatically as you draw (e.g. from snaps).
+- **Auto-add while drawing** (confirmed 2026-11-29): **horizontal**, **vertical** and **perpendicular** lines, **coincident** when a node snaps onto another node or curve, and **tangent** for arcs.
 - **Manual:** select the geometry, then pick the constraint from the rail (**Constrain**); types that don't fit the picks are greyed _(guess)_; then ✓.
 - **Glyphs:** each constraint shows as a small glyph next to its geometry (for example H, V, ⊥, ═). Each glyph has a **44 px touch area** even when it looks tiny.
 - **Tap a glyph** selects that constraint, and the hint pill names it (for example "Horizontal").
 - **Hold a glyph** opens a small pop-up with **trash (Delete)** and a **swap** option (for example Horizontal → Vertical). It can also be deleted from the constraint list under the sketch in the Outliner. _(Proposed 2026-11-29, still under discussion; see §15.)_
 - **Removed auto constraints are not re-added** the next time you drag.
-- **Show constraints:** a toggle on the sketch-mode rail hides or shows the glyphs when they crowd the sketch _(guess; replaces the v1 top-rail toggle)_. Glyphs always show while the Constrain tool is on.
+- **Show constraints:** a toggle on the sketch-mode rail (confirmed 2026-11-29) hides or shows the glyphs when they crowd the sketch. _Guess (§15):_ it starts **on**, so glyphs show by default; turning it off hides them, except that they always show while the Constrain tool is active.
 
 ### Open sketches and features _(decided 2026-11-29)_
 
@@ -221,7 +222,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **Constraints are added automatically** as you draw and are easy to remove or add (Constraints v1 above).
 - **Open sketches are allowed.** You can leave a sketch open, add to it later, or select a point and snap it to close.
 - **Features work on any sketch:** open, closed, or not fully constrained.
-- **Extrude on an open sketch** makes a **0-thickness surface**. _Guess (v1 render):_ Result locks to **Surface** (Add and Cut greyed) and Thickness shows 0 mm, read-only.
+- **Extrude on an open sketch** makes a surface, and a **thickness** can be entered to thicken it into a **solid** (confirmed 2026-11-29). _Guess (§15):_ it starts at **0 mm** (a surface); entering a thickness makes a solid. Mockup `sketch-4-extrude-open-sketch-v1` (Result locked to Surface, 0 mm read-only) is **outdated** until it is re-rendered on the owner's "go".
 - **Cutting tool:** dropped for now (2026-11-29). The earlier app's sketch slice/split tool is kept as a reference for later.
 
 ### Blocked move and auto-fix _(decided 2026-11-29; frame `sketch-5-blocked-move-autofix-v1`)_
@@ -334,12 +335,10 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 ## 15. Open questions
 
 - View tools: a small fan of quick buttons next to the view cube (v2, 2026-11-29), replacing the top-rail placement. No fold-away row under the cube.
-- Constraint icons: is "shown by default + always with the Constrain tool + a Show constraints rail toggle" right? _(Implemented as that reading in Step 2, still a guess to confirm.)_ Additional Step 2 guess: while Dimension is active, icons stay visible but are not tappable so mid-edge picks reach the geometry; tap-to-delete works when Dimension is not the active tool.
+- Step 2 guess: while Dimension is active, icons stay visible but are not tappable so mid-edge picks reach the geometry; tap-to-delete works when Dimension is not the active tool.
 - **Sketch dimensions in 3D** (decided 2026-11-29): hidden outside sketch editing unless the user turns **Show sketch dimensions** on. That toggle is available both as a control and as a **More** menu option. When shown, dimension leaders stay attached to the geometry they measure (projected through the 3D camera), not frozen in sketch-plane screen space.
 - **Step 2 dimension/constraint guesses to confirm:**
   - Canvas scale is 4 CSS px/mm at zoom 1.
-  - Auto-constraints while drawing are horizontal / vertical on axis-aligned lines.
-  - Dimension stays on after Apply; a complete pick can be applied with the default label offset if the user does not place the label.
   - The 11 constraint types, driving/reference types, and over-constraint swap-or-reference flow follow §7–8.
 - Settings: in the **More** menu, or a gear on a rail? _(Guess: More.)_
 - Confirm unitless STL imports are treated as mm, and that default precision in inches is 0.001 in. (The display unit is per project, decided 2026-11-28.)
@@ -400,10 +399,11 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **Main UI v2 and sketch guesses to confirm (2026-11-29):**
   - The hint pill shows the current status (part, mode, tool) when idle and switches to the pressed button's name during a press.
   - The Outliner opens from a pull tab on the inner edge of the right rail, matching the Feature list pull tab on the left, and starts closed; the right slider hides while it is open.
-  - Sketch-mode left rail: Line, Arc, Circle, Rectangle, Dimension, Constrain, Construct, Show constraints.
   - Draw freely = tap points to chain lines (drag to arc), plus Line, Arc, Circle and Rectangle tools.
   - Constraint editing (under discussion): glyphs on geometry; tap selects and the hint pill names it; hold opens trash + swap; removed auto constraints are not re-added; add by selecting geometry and picking from the rail; a Show constraints toggle.
   - Constraint glyph letters H, V, ⊥; hold pop-up = Delete + swap.
-  - Extrude on an open sketch: Result locks to Surface (Add and Cut greyed), Thickness shows 0 mm read-only.
+  - Glyph visibility: the Show constraints toggle starts on (glyphs shown by default); turning it off hides them, except that they always show while Constrain is active.
+  - Extrude on an open sketch starts at 0 mm (a surface); entering a thickness makes a solid.
+  - Mockup `sketch-4-extrude-open-sketch-v1` is outdated pending a re-render on the owner's "go".
   - Blocked move: "tool tip" = the hint pill; "bottom rail" = the bottom tab strip; the auto-fix is usually removing the constraint (or swapping it, or a reference dimension), with Apply and Not now; the blocking glyph glows orange.
   - With the v2 Sketch / Part toggle, where do 3D view and Assembly live?
