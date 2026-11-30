@@ -4,6 +4,11 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-11-30
 
+- **Docs: desktop UI/UX rules and cloud agents as a backup coder** (docs only; no app change).
+  - **Desktop:** new `design\DESIGN.md` §4 "Desktop UI/UX rules": every change gets a desktop pass (hover, pointer shapes, tooltips with shortcuts, right-click, a keyboard map with no dead keys, Enter / Esc / Tab and focus in dialogs, typed values, wheel and trackpad, 24 px minimum targets, density, window resizing, accessibility), with sources. The owner's answers are recorded as decided in §4 and §15: Blender-style navigation (current mapping kept), right-click menu on empty canvas, pointer shapes, 400 ms tooltips, Esc cancels a drag, 1024 × 640 minimum window, 11 px minimum label text, and an auto-adjusting layout and scale (P1). One-line rules in `AGENTS.md` §4, `DEV-WORKFLOW.md` §3 step 6 and `TESTING.md` §4 and §6 (desktop-mouse tests and desktop screenshots on every PR).
+  - **Cloud agents:** `DEV-WORKFLOW.md` §1 and `ARCHITECTURE.md` §18 Q9 now allow Cursor cloud agents as a backup coder, only when the owner asks, with a short "Switching to a cloud agent" section (same prompt, same branch names, PR only, same review, privacy scan and landing, repo setup). `AGENTS.md` §1 points to it.
+  - _Why:_ the owner asked that the desktop version follow typical desktop UI/UX and that this be in the docs, and allowed cloud agents as a manual backup. _Old files:_ none (lines replaced in place).
+
 - **Test: `.3da` round trip of a real sketch + Extrude project** (gap audit open question 10). A triangle prism is exported, New project clears the solid, and reopening the file gives the same feature list and sketch (entities, constraints, dimensions) and a freshly rebuilt 6000 mm³ solid, in all three projects. No app change.
   - **Files:** journey `app/e2e/journeys/sketch-to-solid.spec.ts`. **Docs updated:** `TESTING.md` §7 (new journey, suite count 150).
   - _Why:_ the earlier round-trip journey used an empty project, and leftover meshes (P1-2) hid whether the reopened solid was rebuilt. _Old files:_ none.

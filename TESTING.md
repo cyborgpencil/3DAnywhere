@@ -34,7 +34,7 @@ Other test kinds:
 - **Inner screen:** 2256 × 2504 px, held upright like a book. Layout viewport **752 × 835 CSS px at device scale 3** (835 × 3 = 2505, trimmed to 2504), with touch on. The fold is at x = 376 (1128 px); popups and controls stay off the crease.
 - Screenshots for review are taken at this size and compared by eye with the matching mockup in `design\<feature>\mockups\`. A pixel diff is only a hint, never a pass/fail gate.
 - The old app tested 752 × 782; the design uses 835 dp tall (immersive mode, a design guess). If Chrome shows system bars, the real usable height is smaller; test both once on the phone in step 0.
-- **Desktop** (1280 × 720 in Playwright today; the desktop target is 2560 × 1600 at 100% scaling) is tested for behavior parity now. It is the same app, adapting by screen size. Conversion rules are in `design\DESIGN.md` §4; the first desktop frame is `design\desktop\mockups\desk-01-sketch-main.png`.
+- **Desktop** (1280 × 720 in Playwright today; the desktop target is 2560 × 1600 at 100% scaling) is tested for behavior parity now. It is the same app, adapting by screen size. **Desktop pass (2026-11-30):** every change also gets `desktop-mouse` tests for the desktop-only behavior it touches (hover, tooltips, right-click, keyboard shortcuts, Enter / Esc / Tab in dialogs, wheel), following `design\DESIGN.md` §4 Desktop UI/UX rules, and desktop screenshots at 1280 × 720 and at the 2560 × 1600 target. Conversion rules are in `design\DESIGN.md` §4; the first desktop frame is `design\desktop\mockups\desk-01-sketch-main.png`.
 - The cover screen (360 wide) is out of scope.
 
 ## 5. Real-device checks (cannot be emulated)
@@ -53,7 +53,7 @@ Every gate below runs in CI on every PR (`npm run check` runs them locally). **A
 6. **Build:** production build succeeds, with a bundle-size report, and **fails if the gzipped JS (no WASM) budget in `ARCHITECTURE.md` §16 is exceeded** (`npm run budget`). Other §16 figures stay guesses until measured on the inner-screen device.
 7. **Playwright:** all journeys, all three projects.
 8. **Boundary fixture test:** a deliberately bad import must make lint fail (proves the rules are alive).
-   Before a merge also: the PR has the test triple for every new or changed tool, screenshots at the inner screen size, a `CHANGELOG.md` entry, and no open question hidden in the code (guesses are listed). Steps 2–6 are squash-merged after green checks without a mid-roadmap review PR. Only the step 7 hardening/acceptance PR is left open for the owner's approval (`DEV-WORKFLOW.md` §6).
+   Before a merge also: the PR has the test triple for every new or changed tool, screenshots at the inner screen size and on the desktop (§4), a `CHANGELOG.md` entry, and no open question hidden in the code (guesses are listed). Steps 2–6 are squash-merged after green checks without a mid-roadmap review PR. Only the step 7 hardening/acceptance PR is left open for the owner's approval (`DEV-WORKFLOW.md` §6).
 
 ## 7. Recovery, import-safety and budget tests
 

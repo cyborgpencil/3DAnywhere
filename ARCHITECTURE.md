@@ -293,7 +293,7 @@ The Phase 0 gate numbers in `DEV-WORKFLOW.md` §6 (cold start, ten-feature rebui
 6. **Opening a `.3da` from the phone share sheet** in Phase 1 (Web Share Target), or a file-open picker only? (Guess: file picker in Phase 1.)
 7. **No `.cadmvp` import** (assumption): old-app projects are not imported. OK, or is an importer wanted later?
 8. **Repo name and ignores:** the repo is `cyborgpencil/3DAnywhere`, and `_superseded\` is kept out of git (its history is in a folder next to the project, outside the repo). OK? (Guess: yes.)
-9. **PR reviews:** Gemini 4 Carbon via `agy` is the second-model reviewer; Cursor Bugbot and cloud agents are not used. OK? (Guess: yes.)
+9. **PR reviews and cloud agents** (resolved 2026-11-30): Gemini 4 Carbon via `agy` is the second-model reviewer; Cursor Bugbot is not used. Cursor cloud agents are allowed as a **backup coder, only when the owner asks**; they open a PR only and land the same way as `agy` work (`DEV-WORKFLOW.md` §1 Switching to a cloud agent, §5).
 10. **Step 0 split:** step 0 ships as several PRs (toolchain, lint fixtures and CI first; then app shell, document model, input layer; the phone spike last). OK? (Guess: yes.)
 11. **Phase 0 gate stop rule:** if any Phase 0 spike limit fails, stop and bring the numbers to the owner before building anything else. Still apply this? (Guess: yes.)
 12. **Step 1 orbit gestures before Step 3 3D view:** resolved in Step 3 — orbit is live (one-finger empty drag, middle-mouse, and view-cube drag) when the camera is off-axis; sketch-normal views keep the 2D pan/zoom path.

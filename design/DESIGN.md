@@ -4,7 +4,7 @@ Last updated: 2026-11-30
 
 **Main UI v2 (2026-11-29):** the inner-screen layout is now **side rails only, with no top bar** (inspired by Nomad Sculpt rails and Onshape's feature list, feature dialog and bottom tabs). It replaces the v1 top rail and M1 Thumb Rails layout in §§2, 4 and 8. Briefs: `main-ui\main-ui-brief.md` and `sketch\sketch-brief.md`. Coding resumed on 2026-11-30 (the owner's go): the app's sketch mode uses the v2 side rails. A slim top rail (view tools, mode menu, Outliner, dimensions toggle) stays in the app until the view-cube fan and Part screens are designed _(open question in §15)_.
 
-This file holds design and UX/UI only: screen, layout, look, tools, interactions, snapping, dimensions, frame conventions, planned Phase 1 screens (projects, timeline, selection, errors, settings, shortcuts), desktop conversion (§4) and open design questions. Project info, status, folders and working rules are in `..\AGENTS.md`. Code, storage and format plans are in `..\ARCHITECTURE.md`.
+This file holds design and UX/UI only: screen, layout, look, tools, interactions, snapping, dimensions, frame conventions, planned Phase 1 screens (projects, timeline, selection, errors, settings, shortcuts), desktop conversion and desktop UI/UX rules (§4) and open design questions. Project info, status, folders and working rules are in `..\AGENTS.md`. Code, storage and format plans are in `..\ARCHITECTURE.md`.
 
 ## 1. What is designed
 
@@ -81,6 +81,36 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
   - Shortcuts follow the starter map in §14 (L, R, C, A, N, D, E, Ctrl+Z, Ctrl+Y, and so on). There are no two-finger or three-finger tap gestures for now (2026-11-28); undo and redo on the desktop use the tool bar buttons or the keyboard.
 - **Input reminder** _(guess)_: the top-rail chips on the desktop show the mouse shortcuts (MMB orbit, wheel zoom, Shift+MMB pan) instead of the finger and stylus chips. Open question in §15.
 - **One desktop frame so far:** `design\desktop\mockups\desk-01-sketch-main.png` — the main sketch view with the tool bar, at 2560 × 1600. More desktop frames can follow later.
+
+### Desktop UI/UX rules (every change, 2026-11-30)
+
+- **Every change gets a desktop pass** (the owner, 2026-11-30). A tool, dialog or fix is not done until it also works the way a desktop app normally works: mouse, wheel, hover, right-click, keyboard and a resizable window. This applies now, while the inner-screen layout runs on every screen size, and later to the desktop layout above. Proof: `desktop-mouse` Playwright tests and desktop screenshots (`TESTING.md` §4).
+- **Same app, desktop habits.** Desktop behavior is added on top of the inner-screen behavior, never instead of it: every command stays reachable by click, and touch and pen behavior does not change. Device differences live in the input profiles (`ARCHITECTURE.md` §7), not inside tools.
+- **Hover:** every clickable control has a hover state, and canvas items under the pointer (nodes, segments, glyphs, dimension labels, profiles) highlight the same way they do under stylus hover. Snap previews follow the mouse. The pointer shape tells what a click does: crosshair while a drawing tool is on, a move / grab pointer over a draggable node or popup grip, the normal arrow elsewhere (decided 2026-11-30).
+- **Tooltips:** every icon or rail button shows a tooltip on hover and on keyboard focus with the command name and its shortcut, for example `Line (L)`; disabled controls say why ("Spline: coming later"). About **400 ms** delay (decided 2026-11-30), one at a time, it stays while the pointer is over it, and Esc hides it. On the inner screen the hint pill (§4) still does this job.
+- **Right-click** (decided 2026-11-30):
+  - The browser's own menu never opens on the canvas.
+  - Right-click on a canvas item opens the same menu as a hold on the phone (already true for glyphs: Delete, Swap).
+  - Right-click on empty canvas opens a small context menu: **Undo, Redo, Fit all, Leave tool** (Leave tool only when a tool is on). Esc or a click outside closes it.
+  - _Guess:_ Shift+F10 and the Menu key open the same menu for the selected item.
+- **Keyboard:**
+  - The §14 shortcut map is the only map. Every key in it must work; a key that does nothing yet is not bound (no swallowed keys, so Ctrl+S never blocks the browser for no effect).
+  - Shortcuts are off while typing in a text field, except Esc. Shortcut letters are shown in tooltips and, later, in command search.
+  - Inside a tool or feature dialog: **Enter = ✓ Apply** (when allowed), **Esc** follows the order in §4 above, **Delete / Backspace** delete the selection, **Ctrl+Z / Ctrl+Y** step back and forward (§14 Undo and redo).
+  - **Esc during a mouse drag cancels the drag and puts the geometry back** (decided 2026-11-30).
+- **Dialogs and focus:**
+  - Opening a feature dialog or prompt moves keyboard focus into it (the first field, or the safe button in a prompt). Tab and Shift+Tab move through fields and buttons in visual order. Closing it returns focus to the canvas or the control that opened it.
+  - Confirm prompts (Apply / Discard, Leave app, auto-fix) keep focus inside until answered (WAI-ARIA modal dialog pattern).
+  - Every focusable control shows a visible focus ring (2 px turquoise, as on the rail buttons). A panel or popup never covers the focused control.
+- **Typed values:** a click on a size field puts the cursor in it so the hardware keyboard types straight away (digits, `.`, `−`, math, Backspace, Tab = Next, Enter = Done). Whether the app number pad also shows on the desktop is still open (§15).
+- **Mouse and wheel navigation follows Blender** (decided 2026-11-30): wheel zooms at the pointer, middle-drag orbits, Shift+middle-drag pans, and left-drag on empty space never orbits (§4 above, §14). Blender is the reference for future navigation choices. _Later option:_ Blender-style numpad / keyboard view keys (front, side, top, persp / ortho toggle). A trackpad pinch (Ctrl+wheel in Chrome) zooms the same way. The view cube and the view tools are the button-only way to orbit, so no mouse gesture is required.
+- **Size and density:**
+  - Pointer targets are at least **24 × 24 CSS px** (WCAG 2.5.8); rail and toolbar buttons are about 32 px or more on the desktop.
+  - Text in labels and tooltips is at least **11 CSS px** on the desktop (decided 2026-11-30).
+  - **Auto-adjusting layout and scale** (decided 2026-11-30, priority P1): 3DAnywhere is one all-in-one web app that adjusts its layout and scale to the screen resolution by itself. On a large desktop window the rails, dialogs, text and the model are scaled up so nothing is tiny at 2560 × 1600; on the inner screen nothing changes. The scale is chosen in `ui\src\shell` from the window size (the only place allowed to read it, `ARCHITECTURE.md` §7) _(guess of the method)_.
+- **Window resizing:** any window size from **1024 × 640 CSS px** up works (decided 2026-11-30). A resize keeps the document, the active tool, open dialogs and the camera target. Panels, popups and the view cube stay inside the window (the view cube already does).
+- **Accessibility:** every control has an accessible name and state (`aria-pressed` toggles, `role="menu"` menus with arrow keys); colour is never the only signal; reduced motion is respected (§14 Accessibility baseline).
+- **Sources (checked 2026-11-30):** Onshape mouse and context menus https://cad.onshape.com/help/Content/View/view_navigation_and_the_view_cube.htm and https://cad.onshape.com/help/Content/Home/context_menus.htm ; Fusion shortcuts, marking menu and mouse presets https://www.autodesk.com/products/fusion-360/blog/fusion-360-modeling-commands-shortcuts/ , https://help.autodesk.com/cloudhelp/ENU/Fusion-GetStarted/files/GS-BASIC-OPERATIONS.htm and https://www.autodesk.com/products/fusion-360/blog/quick-tip-pan-zoom-orbit-preferences/ ; FreeCAD navigation styles https://github.com/FreeCAD/FreeCAD-documentation/blob/main/wiki/Mouse_navigation.md ; Shapr3D shortcuts and presets https://support.shapr3d.com/hc/en-us/articles/7873906073884-Keyboard-shortcuts-gestures-and-hotkeys and https://support.shapr3d.com/hc/en-us/articles/7873881091356-Navigation-Presets ; Fluent tooltip https://fluent2.microsoft.design/components/web/react/core/tooltip/usage/ ; Windows keyboard accelerators and context menus https://learn.microsoft.com/en-us/windows/apps/develop/input/keyboard-accelerators and https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/menus-and-context-menus ; WCAG 2.2 target size, hover content, focus https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum , https://www.w3.org/WAI/WCAG22/Understanding/content-on-hover-or-focus , https://www.w3.org/WAI/WCAG22/Understanding/focus-visible , https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum ; WAI-ARIA modal dialog https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/ ; Blender 3D view navigation https://docs.blender.org/manual/en/latest/editors/3dview/navigate/navigation.html
 
 ## 5. Rules for every sketch tool
 
@@ -353,6 +383,14 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - Esc as the desktop back gesture: close panels, then leave the tool, but never quit the app — OK?
 - Mouse hover previews on the desktop, matching stylus hover — OK? And **no loupe** when dragging a node with the mouse?
 - Desktop input chips: show the mouse / wheel shortcuts instead of the finger and stylus chips — OK?
+- **Desktop UI/UX decided (the owner, 2026-11-30; rules in §4 Desktop UI/UX rules):**
+  - Navigation follows **Blender**: keep middle-drag orbit, Shift+middle pan, wheel zoom. Numpad / keyboard view keys are a later option.
+  - Right-click on empty canvas opens a small menu: Undo, Redo, Fit all, Leave tool.
+  - Pointer shapes: crosshair while drawing, grab over a draggable node.
+  - Tooltips after about 400 ms, with the shortcut shown.
+  - Esc during a mouse drag cancels it and restores the geometry.
+  - Smallest supported desktop window: 1024 × 640 CSS px. Minimum desktop label text: 11 CSS px.
+  - Density: one all-in-one web app that auto-adjusts its layout and scale to the screen resolution (P1).
 - **Step 1 sketch UI guesses to confirm:**
   - Orbit: empty one-finger drag on empty space (touch or stylus with no tool), middle-mouse, and view-cube drag all orbit, including from a sketch-normal view (which then switches the mode to 3D view). Confirmed 2026-11-29. Desktop mouse left-drag on empty space still does not orbit.
   - Switching Persp / Ortho always works, including from a sketch-normal view (perspective enters 3D view). Confirmed needed 2026-11-29.

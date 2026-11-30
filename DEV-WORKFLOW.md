@@ -6,7 +6,7 @@ Who does the work, with which tools, and how a change moves from idea to merged 
 
 ## 1. Who and what does the work
 
-- **the project agent runs about 99% of the work**, mainly through **Antigravity's `agy` CLI on the development machine** (the main workhorse), run from the repo root so the root `AGENTS.md` loads. Not cloud or remote agents. the owner can jump in at any time.
+- **the project agent runs about 99% of the work**, mainly through **Antigravity's `agy` CLI on the development machine** (the main workhorse), run from the repo root so the root `AGENTS.md` loads. **Cursor cloud agents are a backup coder only, used when the owner asks for one** (2026-11-30; see Switching to a cloud agent below). the owner can jump in at any time.
 - **Tools on the development machine:** `agy`, Cursor and `cursor-agent`, git, `gh`, Node and npm. Installed versions and machine-specific CLI notes are in `AGENTS.local.md` (git-ignored). Always call Cursor's CLI as `cursor-agent`.
 - **Model order** (use the first one that fits; move down only when needed; ids from `agy models`):
   1. **Orchestrator (Neon)** (`--model "Orchestrator (Neon)"`): the default for everything. Gemini 4 Neon plans and reviews, Gemini 4 Hydrogen edits and runs tests. Effort is fixed.
@@ -20,8 +20,18 @@ Who does the work, with which tools, and how a change moves from idea to merged 
   - Run it **at the start of every session, before any Claude task, and before any long run.**
   - Low quota: stay on the default model, defer Claude tasks, or fall back one step down the order and say so in the report.
 - **Headless runs** (how the project agent drives `agy`): `agy -p "<task>" --model "Orchestrator (Neon)" --mode auto --output-format json --print-timeout 60m` from the repo root, on the task's branch. Exit code `3` means the timeout cut the turn short. Machine-specific headless flags are in `AGENTS.local.md`. In Windows PowerShell 5.1 pass the prompt as one `"--print=$prompt"` argument with no double quotes inside the prompt (quoted words otherwise split into extra arguments). Never use `--dangerously-skip-permissions`. the project agent reviews the diff, then pushes and opens the PR with `gh`.
-- **Parallel agents:** Antigravity `/swarm` (preview since 2026-11-10) runs a coordinator, named workers and a verifier on one board; it shares the plan quota and burns it fast. Cursor's `/multitask`, `/worktree` and `/best-of-n` (one worktree per model) do the same in the Cursor app. **Not used by default**: only for a task that splits cleanly, with the owner's OK. Cursor cloud agents and Bugbot are not used (open question in `ARCHITECTURE.md` §18).
+- **Parallel agents:** Antigravity `/swarm` (preview since 2026-11-10) runs a coordinator, named workers and a verifier on one board; it shares the plan quota and burns it fast. Cursor's `/multitask`, `/worktree` and `/best-of-n` (one worktree per model) do the same in the Cursor app. **Not used by default**: only for a task that splits cleanly, with the owner's OK. Cursor Bugbot is not used; cloud agents only as below (`ARCHITECTURE.md` §18 Q9).
 - **No unattended agent swarm.** The old app merged PRs from an automated queue. Here, every change has a human-readable report. Remaining Phase 1 steps 2–6 are merged by the project agent after green checks; only step 7 is left open for the owner's review (§5, §6).
+
+### Switching to a cloud agent (backup only, 2026-11-30)
+
+- **When:** only when the owner asks for it by name for a task (for example the development machine is off, or `agy` is blocked). Never by default and never unattended.
+- **Same prompt:** give the cloud agent the same step-spec prompt that `agy` would get (one plain paragraph: what to read, the task, tests first, the size caps and boundaries, "do not change the .3da format, do not disable lint rules", run `npm run check` and `npm run test:e2e` in `app\`, report results, files changed and guesses).
+- **Same branch names** as §4 (`fix/<topic>`, `feat/<design-folder>-<topic>`, …); put the branch name in the prompt.
+- **PR only:** the cloud agent pushes its branch and opens a PR. It never pushes to `main`, never merges and never changes repo settings.
+- **Same landing:** the project agent reviews the diff against the step spec, runs the privacy scan on every commit **including the commit author and committer fields** on the PR branch, and lands with the method in §5 (no-reply identity, fast-forward, never force). The PR branch is deleted after landing.
+- **Repo setup for a cloud machine:** Linux, Node 26 (as in CI), working directory `app\`. Install: `npm ci`, then `npx playwright install --with-deps chromium` (Chromium only). No secrets or `.env` files are needed or allowed. Checks are the same as CI (`TESTING.md` §6): `npm run check` and `npm run test:e2e`. The install steps can be kept in `.cursor\environment.json` (`"install"` command) so every cloud run starts ready.
+- **Sources:** https://cursor.com/docs/cloud-agent and https://cursor.com/docs/cloud-agent/setup (checked 2026-11-30).
 
 ## 2. Rules for every agent (also in `AGENTS.md`)
 
@@ -44,7 +54,7 @@ Every feature follows these gates. Nothing skips one.
 3. **Plan** - a short plan in the PR description or an ADR: which package and tool folders change, which commands and tests are added, and what is _not_ included. Check it against the Phase 1 scope list.
 4. **Tests first** - write the test triple for the tool (`TESTING.md`). They fail first.
 5. **Code** - small steps, small files, inside the boundaries. One feature per branch.
-6. **Review** - self-review against the design frames and `TESTING.md` "must pass before merge"; a second agent or model reviews features. Screenshots of the result at the inner screen size are attached to the PR for the owner.
+6. **Review** - self-review against the design frames and `TESTING.md` "must pass before merge"; a second agent or model reviews features. Screenshots of the result at the inner screen size **and on the desktop** are attached to the PR for the owner. Every change also gets a **desktop pass** (`design\DESIGN.md` §4 Desktop UI/UX rules) with `desktop-mouse` tests.
 7. **Merge** - by the merge policy below.
 8. **Log** - `CHANGELOG.md` entry (what, why, where old files went).
 
