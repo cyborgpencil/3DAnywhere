@@ -7,3 +7,9 @@
   pointer-events: none;
   z-index: 1;
 }
+
+/* `display: block` above would override the `hidden` attribute and leave the last 3D frame
+   painted over the flat sketch view (Back to Sketch after Extrude). */
+.world-view[hidden] {
+  display: none;
+}

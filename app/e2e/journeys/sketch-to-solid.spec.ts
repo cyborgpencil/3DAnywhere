@@ -180,4 +180,27 @@ test.describe('sketch to extruded solid', () => {
       await driver.dispose();
     }
   });
+
+  test('Back to Sketch after Extrude shows the flat sketch view', async ({ page }, testInfo) => {
+    const { driver, harness } = await setup(page, testInfo);
+    try {
+      await drawRectangle(page, driver);
+      await extrudeApply(page);
+      await expectVolumes(harness, [30 * 20 * 10]);
+      await expect(page.getByTestId('world-view-canvas')).toBeVisible();
+
+      await backToSketch(page);
+      await expect(page.getByTestId('mode-menu-button')).toContainText('SKETCH');
+      await expect(page.getByTestId('world-view-canvas')).toBeHidden();
+      await page.getByTestId('view-cube-look-at').click();
+      await expect(page.getByTestId('world-view-canvas')).toBeHidden();
+
+      // The 3D view still comes back from the mode menu.
+      await page.getByTestId('mode-menu-button').click();
+      await page.getByTestId('mode-option-3d-view').click();
+      await expect(page.getByTestId('world-view-canvas')).toBeVisible();
+    } finally {
+      await driver.dispose();
+    }
+  });
 });

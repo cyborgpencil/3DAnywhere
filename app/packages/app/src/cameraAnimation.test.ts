@@ -1,7 +1,7 @@
 import { createDefaultCamera, type CameraState } from '@3da/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cameraForNamedView } from '../../features/view-cube/src/index';
-import { animateCameraTo, cancelCameraAnimation } from './cameraAnimation';
+import { animateCameraTo, cancelCameraAnimation, jumpCameraTo } from './cameraAnimation';
 import type { AppRuntime } from './runtime';
 
 function fakeRuntime(start: CameraState): { runtime: AppRuntime; writes: CameraState[] } {
@@ -67,5 +67,24 @@ describe('camera snap animation', () => {
     expect(writes.at(-1)?.position.y).toBeCloseTo(target.position.y, 4);
     expect(writes.at(-1)?.position.z).toBeCloseTo(target.position.z, 4);
     expect(frames).toHaveLength(0);
+  });
+
+  it('a direct jump (mode switch) stops an in-flight snap so the snap cannot overwrite it', () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      frames.push(cb);
+      return frames.length;
+    });
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const start = createDefaultCamera();
+    const front = cameraForNamedView('front', start.target, 200, start.projection, start.zoom);
+    const top = cameraForNamedView('top', start.target, 200, start.projection, start.zoom);
+    const { runtime, writes } = fakeRuntime(start);
+    animateCameraTo(runtime, front);
+    jumpCameraTo(runtime, top);
+    for (const frame of frames.splice(0)) frame(1100);
+    expect(writes).toEqual([top]);
   });
 });

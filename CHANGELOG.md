@@ -4,6 +4,10 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-11-30
 
+- **Fix: Back to Sketch after Extrude shows the flat sketch again** (gap audit P1-5). The status said "Top · Ortho" and SKETCH, but the canvas kept the iso 3D picture, and Look at didn't help. The camera was right: the 3D canvas CSS sets `display: block`, which overrides the `hidden` attribute, so the last 3D frame stayed painted over the sketch. Added `.world-view[hidden] { display: none; }`. Also, the Sketch, 3D view and Model switches now stop a running camera snap (for example from Look at) before they set the view, so the snap can't overwrite the chosen view a moment later.
+  - **Files:** `app/packages/render/src/scene/worldView.css`; `app/packages/app/src/cameraAnimation.ts` (`jumpCameraTo`, + test), `sketchControllerHelpers.ts`, `model/composeModelScreen.ts`; journey `sketch-to-solid.spec.ts`.
+  - _Why:_ small fix. _Old files:_ none.
+
 - **Fix: a line started on an existing line (T-stem) now works with touch** (gap audit P1-9). The constraint glyph beside the line's midpoint took the tap: Chrome's touch adjustment moves a touch onto a nearby button, and the glyph swallowed it, so the stem was never started (mouse and pen were fine). Glyphs now stay visible but let taps through while a drawing tool (Node, Line, Rectangle, Circle, Arc) is active, the same rule Dimension already used. Tapping or holding a glyph still works with no tool and with Constrain.
   - **Files:** `app/packages/app/src/sketchDimDocumentOverlays.ts` (+ new test); journey `sketch-to-solid.spec.ts` (two T-stems, all three projects).
   - **Docs updated:** `design/DESIGN.md` §8 and §15 (the Dimension glyph guess now names the drawing tools too; still a guess awaiting the owner).
