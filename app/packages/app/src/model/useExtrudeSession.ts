@@ -1,5 +1,11 @@
 import { useCallback, useState } from 'react';
-import { updateFeatureCommand, type ExtrudeDirection, type Feature, type NodeId } from '@3da/core';
+import {
+  setActiveSketchCommand,
+  updateFeatureCommand,
+  type ExtrudeDirection,
+  type Feature,
+  type NodeId,
+} from '@3da/core';
 import type { ModelSelectionRef } from '@3da/render';
 import { defaultIsoCamera } from '../../../features/view-cube/src/index';
 import {
@@ -143,6 +149,22 @@ function commitDraft(
   deps.showToast('Extrude applied');
 }
 
+function buildPreviewFeatures(
+  features: readonly Feature[],
+  editingFeatureId: NodeId | null,
+  next: ExtrudeDraft,
+): Feature[] {
+  const temp = previewFeature(next);
+  if (!editingFeatureId) {
+    return [...features, temp];
+  }
+  return features.map((feature) =>
+    feature.id === editingFeatureId
+      ? { ...feature, ...temp, id: feature.id, name: feature.name }
+      : feature,
+  );
+}
+
 export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
   const [draft, setDraft] = useState<ExtrudeDraft | null>(null);
   const [editingFeatureId, setEditingFeatureId] = useState<NodeId | null>(null);
@@ -150,18 +172,12 @@ export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
 
   const runPreview = useCallback(
     (next: ExtrudeDraft) => {
-      if (!deps.hasExtrudeProfile) {
-        return;
+      if (deps.hasExtrudeProfile) {
+        void deps.rebuild.preview(
+          buildPreviewFeatures(deps.features, editingFeatureId, next),
+          'preview',
+        );
       }
-      const temp = previewFeature(next);
-      const existing = editingFeatureId
-        ? deps.features.map((feature) =>
-            feature.id === editingFeatureId
-              ? { ...feature, ...temp, id: feature.id, name: feature.name }
-              : feature,
-          )
-        : [...deps.features, temp];
-      void deps.rebuild.preview(existing, 'preview');
     },
     [deps, editingFeatureId],
   );
@@ -175,6 +191,9 @@ export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
       }
       deps.startKernel();
       deps.runtime.toolManager.deactivate({ force: 'discard' });
+      if (deps.runtime.store.getDocument().activeSketchId !== null) {
+        deps.runtime.store.dispatch(setActiveSketchCommand(null));
+      }
       deps.runtime.store.setCamera(defaultIsoCamera(deps.runtime.store.getCamera()));
       deps.setAppMode('model');
       const next = feature

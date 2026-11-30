@@ -16,7 +16,7 @@ async function resetReady(page: Page): Promise<ReturnType<typeof createHarnessCl
   const harness = createHarnessClient(page);
   await harness.reset({ deterministicIds: true, withActiveSketch: true });
   await harness.deactivateTool('discard');
-  await expect(page.getByTestId('mode-menu-button')).toContainText('SKETCH');
+  await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
   return harness;
 }
 
@@ -24,44 +24,34 @@ async function afterSnap(page: Page): Promise<void> {
   await page.waitForTimeout(400);
 }
 
-const HELD_TOOL_NAMES = [
-  /^\s*Fillet\s*$/i,
-  /^\s*Chamfer\s*$/i,
-  /^\s*Hole\s*$/i,
-  /^\s*Combine\s*$/i,
-];
-
 test.describe('UI sweep: every control works or is held', () => {
-  test('later and held tools are disabled or hidden', async ({ page }, testInfo) => {
+  test('later and held tools are disabled as expected', async ({ page }, testInfo) => {
     await page.goto('/');
     const driver = await createInputDriver(page, testInfo);
     try {
       await resetReady(page);
       await expect(page.getByTestId('rail-construct')).toBeDisabled();
       await expect(page.getByTestId('rail-spline')).toBeDisabled();
-      for (const name of HELD_TOOL_NAMES) {
-        await expect(page.getByRole('button', { name })).toHaveCount(0);
+      await expect(page.getByTestId('rail-move')).toBeDisabled();
+      await expect(page.getByTestId('rail-rotate')).toBeDisabled();
+      await expect(page.getByTestId('rail-scale')).toBeDisabled();
+      await expect(page.getByTestId('rail-measure')).toBeDisabled();
+      await expect(page.getByTestId('rail-node')).toBeEnabled();
+      await expect(page.getByTestId('rail-select')).toBeEnabled();
+
+      await page.getByTestId('rail-settings').click();
+      await expect(page.getByTestId('settings-command-search')).toBeDisabled();
+      await expect(page.getByTestId('settings-about')).toBeEnabled();
+      await page.getByTestId('rail-settings').click();
+
+      await page.getByTestId('mode-part').click();
+      await afterSnap(page);
+      await expect(page.getByTestId('rail-part-extrude')).toBeDisabled();
+      for (const name of ['revolve', 'fillet', 'chamfer', 'hole', 'shell', 'boolean', 'pattern']) {
+        await expect(page.getByTestId(`rail-part-${name}`)).toBeDisabled();
       }
 
-      await page.getByTestId('mode-menu-button').click();
-      await expect(page.getByTestId('mode-option-assembly')).toBeDisabled();
-      await page.getByTestId('mode-menu-button').click();
-
-      await page.getByTestId('rail-more').click();
-      await expect(page.getByTestId('more-command-search')).toBeDisabled();
-      await expect(page.getByTestId('more-settings')).toBeDisabled();
-      await expect(page.getByTestId('more-about')).toBeEnabled();
-      await page.getByTestId('rail-more').click();
-
-      await page.getByTestId('rail-finish-sketch').click();
-      await afterSnap(page);
-      await expect(page.getByTestId('rail-plane')).toBeDisabled();
-      await expect(page.getByTestId('rail-axis')).toBeDisabled();
-      await expect(page.getByTestId('rail-measure')).toBeDisabled();
-      await expect(page.getByTestId('rail-move')).toBeDisabled();
-      await expect(page.getByTestId('rail-extrude')).toBeEnabled();
-
-      await page.getByTestId('rail-new-sketch').click();
+      await page.getByTestId('bottom-tab-add').click();
       await expect(page.getByTestId('new-sketch-use-face')).toBeDisabled();
       await expect(page.getByTestId('new-sketch-add-plane')).toBeDisabled();
       await expect(page.getByTestId('new-sketch-plane-xy')).toBeEnabled();
@@ -91,16 +81,16 @@ test.describe('UI sweep: every control works or is held', () => {
       expect(upChanged(start, rolled)).toBe(true);
 
       await page.getByTestId('view-cube-pan').click();
-      await expect(page.getByTestId('toast-bar')).toContainText('Pan with two fingers');
+      await expect(page.getByTestId('status-pill')).toContainText('Pan: two fingers');
 
       await page.getByTestId('view-cube-face-front').click();
       await afterSnap(page);
-      await expect(page.getByTestId('mode-menu-button')).toContainText('3D VIEW');
-      await expect(page.getByTestId('view-status')).toContainText('Front');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', '3d-view');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Front/);
 
       await page.getByTestId('view-cube-look-at').click();
       await afterSnap(page);
-      await expect(page.getByTestId('mode-menu-button')).toContainText('SKETCH');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
 
       await page.getByTestId('view-cube-face-front').click();
       await afterSnap(page);
@@ -109,28 +99,27 @@ test.describe('UI sweep: every control works or is held', () => {
       await afterSnap(page);
       const atHome = (await harness.readHarnessState()).camera;
       expect(positionChanged(offHome, atHome)).toBe(true);
-      await expect(page.getByTestId('view-status')).toContainText('Top');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Top/);
     } finally {
       await driver.dispose();
     }
   });
 
-  test('mode menu switches Sketch, 3D view, and Model', async ({ page }, testInfo) => {
+  test('Sketch / Part toggle switches modes', async ({ page }, testInfo) => {
     await page.goto('/');
     const driver = await createInputDriver(page, testInfo);
     try {
       await resetReady(page);
-      await page.getByTestId('mode-menu-button').click();
-      await page.getByTestId('mode-option-3d-view').click();
-      await expect(page.getByTestId('mode-menu-button')).toContainText('3D VIEW');
+      await expect(page.getByTestId('mode-sketch')).toHaveAttribute('aria-pressed', 'true');
+      await page.getByTestId('mode-part').click();
+      await expect(page.getByTestId('mode-part')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'part');
+      await expect(page.getByTestId('rail-part-extrude')).toBeVisible();
 
-      await page.getByTestId('mode-menu-button').click();
-      await page.getByTestId('mode-option-model').click();
-      await expect(page.getByTestId('mode-menu-button')).toContainText('MODEL');
-
-      await page.getByTestId('mode-menu-button').click();
-      await page.getByTestId('mode-option-sketch').click();
-      await expect(page.getByTestId('mode-menu-button')).toContainText('SKETCH');
+      await page.getByTestId('mode-sketch').click();
+      await expect(page.getByTestId('mode-sketch')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
+      await expect(page.getByTestId('rail-tool-sketch.line')).toBeVisible();
     } finally {
       await driver.dispose();
     }

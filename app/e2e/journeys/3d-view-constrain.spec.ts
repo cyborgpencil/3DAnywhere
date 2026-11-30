@@ -24,7 +24,7 @@ test.describe('3d-view.constrain journey', () => {
       await driver.tap({ dx: 160, dy: -128 });
       await page.getByTestId('tool-popup-apply').click();
 
-      // 2. Top-rail constraint icons toggle starts ON; toggle OFF hides icons.
+      // 2. Left-rail constraint icons toggle starts ON; toggle OFF hides icons.
       await page.getByTestId('rail-tool-sketch.line').click();
       await expect(page.getByTestId('rail-show-constraints')).toHaveAttribute(
         'aria-pressed',

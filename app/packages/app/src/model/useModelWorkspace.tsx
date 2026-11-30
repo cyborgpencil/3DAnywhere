@@ -7,7 +7,7 @@ import {
   type ProjectDocument,
 } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
-import type { SelectionFilterState } from '@3da/ui';
+import type { SelectionFilterState, TimelineStripProps } from '@3da/ui';
 import { detectSketchProfiles } from '@3da/sketch';
 import { findSketchForExtrude } from '../../../features/extrude/src/index';
 import { isNodeShown } from '../../../features/3d-view/src/outliner';
@@ -31,6 +31,9 @@ export type ModelWorkspace = {
   readonly appMode: 'sketch' | '3d-view' | 'model';
   readonly setAppMode: (mode: 'sketch' | '3d-view' | 'model') => void;
   readonly chrome: ReactElement;
+  readonly timeline: TimelineStripProps;
+  readonly extrudeOpen: boolean;
+  readonly cancelExtrude: () => void;
   readonly filterRail: ReactElement | null;
   readonly filters: SelectionFilterState;
   readonly multi: boolean;

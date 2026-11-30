@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TOP_RAIL_HEIGHT } from '../shell/layout';
+import { TOP_CLEAR_Y } from '../shell/layout';
 import {
   CARD_SIZE,
   CUBE_DRAG_THRESHOLD_PX,
@@ -81,23 +81,23 @@ describe('satellite ring', () => {
 });
 
 describe('view cube card placement', () => {
-  it('defaults below the top rail and fully inside the window on inner, cover, and desktop', () => {
+  it('defaults below the status pill and fully inside the window on inner, cover, and desktop', () => {
     for (const vp of [INNER, COVER, DESKTOP]) {
       const { cubeX, cubeY } = getViewCubeLayout(vp);
-      expect(cubeY).toBeGreaterThanOrEqual(TOP_RAIL_HEIGHT);
+      expect(cubeY).toBeGreaterThanOrEqual(TOP_CLEAR_Y);
       expect(inside({ x: cubeX, y: cubeY }, vp)).toBe(true);
     }
     // Inner screen: right of the fold crease, left of the right rail.
     const inner = getViewCubeLayout(INNER);
     expect(inner.cubeX).toBeGreaterThan(376);
-    expect(inner.cubeX + CARD_SIZE.width).toBeLessThanOrEqual(752 - 12 - 64);
+    expect(inner.cubeX + CARD_SIZE.width).toBeLessThanOrEqual(752 - 10 - 68);
   });
 
   it('clamps a stale or off-screen position back inside the window', () => {
     for (const vp of [INNER, COVER, DESKTOP]) {
       expect(inside(clampCardPosition({ x: 5000, y: 5000 }, vp), vp)).toBe(true);
       expect(inside(clampCardPosition({ x: -300, y: -300 }, vp), vp)).toBe(true);
-      expect(clampCardPosition({ x: -300, y: -300 }, vp).y).toBeGreaterThanOrEqual(TOP_RAIL_HEIGHT);
+      expect(clampCardPosition({ x: -300, y: -300 }, vp).y).toBeGreaterThanOrEqual(TOP_CLEAR_Y);
       expect(inside(clampCardPosition({ x: Number.NaN, y: Number.NaN }, vp), vp)).toBe(true);
     }
     // A spot chosen on the inner screen still fits after folding to the cover screen.
@@ -107,7 +107,7 @@ describe('view cube card placement', () => {
 
   it('keeps the handle column clear of the left thumb rail when there is room', () => {
     for (const vp of [INNER, COVER, DESKTOP]) {
-      expect(clampCardPosition({ x: 0, y: 300 }, vp).x).toBeGreaterThanOrEqual(12 + 64);
+      expect(clampCardPosition({ x: 0, y: 300 }, vp).x).toBeGreaterThanOrEqual(10 + 68);
     }
     // Too narrow for that: the card still fits from x = 0.
     const tiny = { width: CARD_SIZE.width, height: 600 };

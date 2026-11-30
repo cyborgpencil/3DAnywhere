@@ -1,4 +1,4 @@
-import { RAIL_EDGE_INSET, RAIL_WIDTH, TOP_RAIL_HEIGHT } from '../shell/layout';
+import { BOTTOM_CLEARANCE, RAIL_EDGE_INSET, RAIL_WIDTH, TOP_CLEAR_Y } from '../shell/layout';
 
 export type ViewCubeFaceId = 'top' | 'bottom' | 'front' | 'back' | 'left' | 'right';
 export type CardPosition = { readonly x: number; readonly y: number };
@@ -14,13 +14,13 @@ export const CUBE_SCENE_PX = 52;
 export const SATELLITE_RING_RADIUS_PX = 56;
 /** Square area that holds the cube and the satellite ring. */
 export const RING_BOX_PX = 2 * (SATELLITE_RING_RADIUS_PX + TOUCH_TARGET_PX / 2);
-/** The card: a handle column on the left (handle at its top), then the ring box. */
-export const CARD_SIZE = { width: TOUCH_TARGET_PX + RING_BOX_PX, height: RING_BOX_PX } as const;
+/** The card: a handle column on the left (plus compact view tools below it), then the ring box. */
+export const CARD_SIZE = {
+  width: TOUCH_TARGET_PX + RING_BOX_PX,
+  height: RING_BOX_PX,
+} as const;
 /** Keeps the card this far inside the window edges. */
 export const CARD_EDGE_MARGIN_PX = 4;
-/** Right edge of the default card, matching where the cube sat before it became a card. */
-const DEFAULT_CARD_RIGHT_MAX = 670;
-const DEFAULT_CARD_Y = 48;
 /** First x right of the left thumb rail (inset + rail width + a small gap). */
 const LEFT_RAIL_CLEAR_X = RAIL_EDGE_INSET + RAIL_WIDTH + CARD_EDGE_MARGIN_PX;
 
@@ -44,14 +44,18 @@ export const SATELLITE_FACES: readonly {
   { id: 'back', label: 'Back', short: 'BCK' },
 ];
 
-/** Places the card just below the top rail, left of the right rail, with its right edge near x=670. */
+/** Places the card top-right, clear of the status pill, left of the right rail. */
 export function getViewCubeLayout(viewport: ViewportSize): {
   readonly cubeX: number;
   readonly cubeY: number;
 } {
-  const rightRailLeft = Math.max(RAIL_EDGE_INSET, viewport.width - RAIL_EDGE_INSET - RAIL_WIDTH);
-  const right = Math.min(DEFAULT_CARD_RIGHT_MAX, rightRailLeft - 8);
-  const preferred = { x: right - CARD_SIZE.width, y: DEFAULT_CARD_Y };
+  const railWidth = viewport.width >= 1000 ? 76 : RAIL_WIDTH;
+  const rightRailLeft = Math.max(RAIL_EDGE_INSET, viewport.width - RAIL_EDGE_INSET - railWidth);
+  const right = rightRailLeft - 8;
+  const preferred = {
+    x: right - CARD_SIZE.width,
+    y: TOP_CLEAR_Y + CARD_EDGE_MARGIN_PX,
+  };
   const clamped = clampCardPosition(preferred, viewport);
   return { cubeX: clamped.x, cubeY: clamped.y };
 }
@@ -61,15 +65,18 @@ function clampNumber(value: number, min: number, max: number): number {
 }
 
 /**
- * Keeps the whole card inside the window and below the top rail (after a resize, fold, or stale
- * save). The left edge also stays right of the left thumb rail when there is room, so the handle
- * (left column) is never trapped under a rail.
+ * Keeps the whole card inside the window, below the top pill and clear of bottom tabs when room
+ * allows (after a resize, fold, or stale save). The left edge also stays right of the left thumb
+ * rail when there is room, so the handle (left column) is never trapped under a rail.
  */
 export function clampCardPosition(pos: CardPosition, viewport: ViewportSize): CardPosition {
   const maxX = Math.max(0, viewport.width - CARD_EDGE_MARGIN_PX - CARD_SIZE.width);
   const minX = Math.min(LEFT_RAIL_CLEAR_X, maxX);
-  const maxYRoom = Math.max(0, viewport.height - CARD_EDGE_MARGIN_PX - CARD_SIZE.height);
-  const minY = Math.min(TOP_RAIL_HEIGHT + CARD_EDGE_MARGIN_PX, maxYRoom);
+  const maxYRoom = Math.max(
+    0,
+    viewport.height - Math.max(CARD_EDGE_MARGIN_PX, BOTTOM_CLEARANCE) - CARD_SIZE.height,
+  );
+  const minY = Math.min(TOP_CLEAR_Y + CARD_EDGE_MARGIN_PX, maxYRoom);
   const maxY = Math.max(minY, maxYRoom);
   const x = Number.isFinite(pos.x) ? pos.x : minX;
   const y = Number.isFinite(pos.y) ? pos.y : minY;

@@ -4,7 +4,7 @@ import { createHarnessClient, createInputDriver } from '../drivers';
 const KERNEL_WAIT_MS = 480_000;
 
 async function waitForKernel(page: Page): Promise<void> {
-  await expect(page.getByTestId('kernel-status')).toHaveAttribute('data-status', 'ready', {
+  await expect(page.getByTestId('app-shell')).toHaveAttribute('data-kernel-status', 'ready', {
     timeout: KERNEL_WAIT_MS,
   });
 }
@@ -18,7 +18,6 @@ async function drawAppliedRectangle(
   await driver.tap({ dx: 0, dy: 0 });
   await driver.tap({ dx: 120, dy: -80 });
   await page.getByTestId('tool-popup-apply').click();
-  await expect(page.getByTestId('rail-extrude')).toBeVisible();
 }
 
 test.describe('step 4 extrude and timeline journey', () => {
@@ -33,18 +32,18 @@ test.describe('step 4 extrude and timeline journey', () => {
       await harness.reset({ deterministicIds: true, withActiveSketch: true });
       await harness.startKernel();
       await drawAppliedRectangle(page, driver);
-      await page.getByTestId('rail-extrude').click();
+      await page.getByTestId('mode-part').click();
+      await page.getByTestId('rail-part-extrude').click();
       await expect(page.getByTestId('extrude-panel')).toBeVisible();
       await waitForKernel(page);
-      await expect(page.getByTestId('mode-menu-button')).toContainText(/3D VIEW|MODEL/);
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'part');
       await expect(page.getByTestId('world-view-canvas')).toBeVisible();
       await expect(page.getByTestId('extrude-distance')).toHaveValue('10');
       await expect(page.getByTestId('extrude-apply')).toBeEnabled();
 
       await page.getByTestId('extrude-apply').click();
-      await expect(page.getByTestId('toast-bar')).toContainText('Extrude applied');
+      await expect(page.getByTestId('status-pill')).toContainText('Extrude applied');
       await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
-      await expect(page.getByTestId('timeline-strip')).toBeVisible();
 
       const afterApply = await harness.readDocument();
       const component = afterApply.nodes[afterApply.activeComponentId];
@@ -56,6 +55,10 @@ test.describe('step 4 extrude and timeline journey', () => {
       const featureId = features[0]?.id ?? '';
       expect(featureId).not.toBe('');
 
+      await page.getByTestId('rail-features').click();
+      await expect(page.getByTestId('features-panel')).toBeVisible();
+      await expect(page.getByTestId('timeline-strip')).toBeVisible();
+
       await page.getByTestId(`timeline-edit-${featureId}`).click();
       await expect(page.getByTestId('extrude-panel')).toBeVisible();
       await page.getByTestId('extrude-distance').fill('20');
@@ -66,6 +69,8 @@ test.describe('step 4 extrude and timeline journey', () => {
       const editedFeatures = edited?.kind === 'component' ? edited.features : [];
       expect(editedFeatures[0]?.distanceMm).toBe(20);
 
+      await page.getByTestId('rail-features').click();
+      await expect(page.getByTestId('timeline-strip')).toBeVisible();
       await page.getByTestId(`timeline-rollback-${featureId}`).click();
       const afterRollback = await harness.readDocument();
       const rolled = afterRollback.nodes[afterRollback.activeComponentId];

@@ -31,7 +31,7 @@ async function resetReady(page: Page): Promise<ReturnType<typeof createHarnessCl
   const harness = createHarnessClient(page);
   await harness.reset({ deterministicIds: true, withActiveSketch: true });
   await harness.deactivateTool('discard');
-  await expect(page.getByTestId('mode-menu-button')).toContainText('SKETCH');
+  await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
   return harness;
 }
 
@@ -47,7 +47,7 @@ test.describe('view navigation: orbit, cube, and projection', () => {
       await driver.viewOrbit({ dx: 0, dy: 60 }, { dx: 140, dy: 50 }, 12);
       const mid = (await harness.readHarnessState()).camera;
       expect(positionChanged(before, mid)).toBe(true);
-      await expect(page.getByTestId('mode-menu-button')).toContainText('3D VIEW');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', '3d-view');
       await driver.viewOrbit({ dx: -40, dy: 80 }, { dx: -120, dy: 40 }, 12);
       const after = (await harness.readHarnessState()).camera;
       expect(positionChanged(mid, after)).toBe(true);
@@ -67,11 +67,11 @@ test.describe('view navigation: orbit, cube, and projection', () => {
       await page.getByTestId('view-cube-projection').click();
       const fromSketch = (await harness.readHarnessState()).camera;
       expect(fromSketch.projection).toBe('perspective');
-      await expect(page.getByTestId('mode-menu-button')).toContainText('3D VIEW');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', '3d-view');
       await page.getByTestId('view-cube-projection').click();
       expect((await harness.readHarnessState()).camera.projection).toBe('orthographic');
       await page.getByTestId('view-cube-corner-iso-ne').click();
-      await expect(page.getByTestId('mode-menu-button')).toContainText('3D VIEW');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', '3d-view');
       const before = (await harness.readHarnessState()).camera.projection;
       await page.getByTestId('view-cube-projection').click();
       expect((await harness.readHarnessState()).camera.projection).not.toBe(before);
@@ -92,8 +92,8 @@ test.describe('view navigation: orbit, cube, and projection', () => {
         await page.getByTestId('view-cube-face-front').click();
       });
       expect(changedFrames(frames).length).toBeGreaterThan(1);
-      await expect(page.getByTestId('mode-menu-button')).toContainText('3D VIEW');
-      await expect(page.getByTestId('view-status')).toContainText('Front');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', '3d-view');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Front/);
       const after = (await harness.readHarnessState()).camera;
       expect(positionChanged(before, after)).toBe(true);
     } finally {
@@ -111,23 +111,7 @@ test.describe('view navigation: orbit, cube, and projection', () => {
       await driver.drag(from, { dx: from.dx + 140, dy: from.dy + 80 }, 16);
       const after = (await harness.readHarnessState()).camera;
       expect(positionChanged(before, after)).toBe(true);
-      await expect(page.getByTestId('mode-menu-button')).toContainText('3D VIEW');
-    } finally {
-      await driver.dispose();
-    }
-  });
-
-  test('view tools live on the top rail, not beside the cube', async ({ page }, testInfo) => {
-    await page.goto('/');
-    const driver = await createInputDriver(page, testInfo);
-    try {
-      await resetReady(page);
-      const projection = page.getByTestId('top-rail').getByTestId('view-cube-projection');
-      await expect(projection).toBeVisible();
-      await expect(page.getByTestId('view-tools')).toBeVisible();
-      await expect(page.getByTestId('view-cube').getByTestId('view-cube-projection')).toHaveCount(
-        0,
-      );
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', '3d-view');
     } finally {
       await driver.dispose();
     }

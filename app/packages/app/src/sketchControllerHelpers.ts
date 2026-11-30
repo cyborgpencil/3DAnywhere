@@ -1,24 +1,30 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { NodeId, Tool } from '@3da/core';
+import {
+  setActiveSketchCommand,
+  type BasePlaneName,
+  type NodeId,
+  type ProjectDocument,
+  type Tool,
+} from '@3da/core';
 import { setSnapEnabled, toggleSnapType, type SnapTypeKey } from '@3da/sketch';
 import type {
-  getDefaultLayoutRegions,
-  useBackNavigation,
   BackAction,
+  BottomTabItem,
   OpenMenuKind,
   PopupPosition,
   SketchScreenProps,
   ToastMessage,
+  getDefaultLayoutRegions,
+  useBackNavigation,
 } from '@3da/ui';
+import { defaultIsoCamera, lookAtPlaneFrame } from '../../features/view-cube/src/index';
+import { jumpCameraTo } from './cameraAnimation';
 import type { AppRuntime } from './runtime';
+import { getActivePlaneFrame } from './sketchProjection';
+import { createSketchOnBasePlane } from './sketchViewCubeHandlers';
 import { buildActiveToolPanelProps } from './sketchViewModel';
 import type { PendingLeave, useNumberPadControls } from './useSketchNumberPad';
 import type { useStep2Controller } from './useStep2Controller';
-import { defaultIsoCamera, lookAtPlaneFrame } from '../../features/view-cube/src/index';
-import { jumpCameraTo } from './cameraAnimation';
-import { getActivePlaneFrame } from './sketchProjection';
-import { createSketchOnBasePlane, finishActiveSketch } from './sketchViewCubeHandlers';
-import type { BasePlaneName } from '@3da/core';
 
 export function useRuntimeSubscriptions(runtime: AppRuntime) {
   const doc = useSyncExternalStore(runtime.store.subscribe, runtime.store.getSnapshot);
@@ -133,36 +139,57 @@ export type SketchToolHandlers = {
   readonly handleRedo: () => void;
 };
 
+function formatPartTabLabel(name: string): string {
+  const m = /^Component (\d+)$/.exec(name);
+  return m?.[1] ? `Part ${m[1]}` : name;
+}
+
+export function buildBottomTabItems(
+  doc: ProjectDocument,
+  uiMode: 'sketch' | 'part',
+): readonly BottomTabItem[] {
+  const components = Object.values(doc.nodes).filter((node) => node.kind === 'component');
+  const partTabs: BottomTabItem[] = components.map((comp) => ({
+    id: comp.id,
+    label: formatPartTabLabel(comp.name),
+    kind: 'part',
+    active: comp.id === doc.activeComponentId && (uiMode === 'part' || doc.activeSketchId === null),
+  }));
+  const activeSketch = doc.activeSketchId !== null ? doc.nodes[doc.activeSketchId] : undefined;
+  if (activeSketch?.kind === 'sketch') {
+    partTabs.push({
+      id: activeSketch.id,
+      label: activeSketch.name,
+      kind: 'sketch',
+      active: uiMode === 'sketch',
+    });
+  }
+  return partTabs;
+}
+
 export function buildRailAndMenuCallbacks(deps: {
   readonly runtime: AppRuntime;
-  readonly openMenu: OpenMenuKind;
   readonly setOpenMenu: (fn: OpenMenuKind | ((c: OpenMenuKind) => OpenMenuKind)) => void;
   readonly pad: ReturnType<typeof useNumberPadControls>;
   readonly step2: ReturnType<typeof useStep2Controller>;
   readonly handlers: SketchToolHandlers;
 }) {
-  const { runtime, openMenu, setOpenMenu, pad, step2, handlers } = deps;
+  const { runtime, setOpenMenu, pad, step2, handlers } = deps;
+  const toggleMenu = (kind: OpenMenuKind) => (): void => {
+    pad.clearPad();
+    setOpenMenu((c) => (c === kind ? 'none' : kind));
+  };
   return {
     onSelectTool: handlers.requestLeaveOrSwitch,
     onToggleConstraintIcons: step2.onToggleConstraintIcons,
-    onToggleModeMenu: () => {
-      pad.clearPad();
-      setOpenMenu((c) => (c === 'mode' ? 'none' : 'mode'));
-    },
-    onSelectModeSketch: () => {
-      const cam = runtime.store.getCamera();
-      const frame = getActivePlaneFrame(runtime.store.getDocument());
-      jumpCameraTo(runtime, lookAtPlaneFrame(cam, frame));
+    onToggleShowSketchDimensions: step2.onToggleShowSketchDimensions,
+    onToggleSnapMenu: toggleMenu('snap'),
+    onToggleShowMenu: toggleMenu('show'),
+    onToggleSettingsMenu: toggleMenu('settings'),
+    onToggleFilesMenu: toggleMenu('files'),
+    onToggleFeaturesPanel: toggleMenu('features'),
+    onCloseFeaturesPanel: () => {
       setOpenMenu('none');
-    },
-    onSelectMode3dView: () => {
-      const cam = runtime.store.getCamera();
-      jumpCameraTo(runtime, defaultIsoCamera(cam));
-      setOpenMenu('none');
-    },
-    onToggleSnapMenu: () => {
-      pad.clearPad();
-      setOpenMenu((c) => (c === 'snap' ? 'none' : 'snap'));
     },
     onToggleSnapMaster: () => {
       runtime.snapSettings.update((s) => setSnapEnabled(s, !s.enabled));
@@ -175,11 +202,6 @@ export function buildRailAndMenuCallbacks(deps: {
     },
     onUndo: handlers.handleUndo,
     onRedo: handlers.handleRedo,
-    onToggleMoreMenu: () => {
-      pad.clearPad();
-      setOpenMenu((c) => (c === 'more' ? 'none' : 'more'));
-    },
-    // Overridden by composeModelScreenProps, which opens the Extrude panel.
     onExtrudeTap: () => undefined,
     onOpenCanvasField: pad.openField,
     onTapDimensionValue: (dimId: NodeId) => {
@@ -196,22 +218,28 @@ export function buildRailAndMenuCallbacks(deps: {
     onSwapSelectedConstraint: () => {
       step2.onSwapSelectedConstraint();
     },
-    onTopRailTap: () => {
-      if (openMenu !== 'none') setOpenMenu('none');
-    },
-    onFinishSketch: () => {
-      finishActiveSketch(runtime);
-      setOpenMenu('none');
-    },
-    onOpenNewSketch: () => {
-      pad.clearPad();
-      setOpenMenu((c) => (c === 'new-sketch' ? 'none' : 'new-sketch'));
-    },
+    onAddSketch: toggleMenu('new-sketch'),
     onCreateSketchOnPlane: (plane: BasePlaneName) => {
       createSketchOnBasePlane(runtime, plane);
       setOpenMenu('none');
     },
   };
+}
+
+export function activatePartMode(runtime: AppRuntime): void {
+  runtime.toolManager.deactivate({ force: 'discard' });
+  if (runtime.store.getDocument().activeSketchId !== null) {
+    runtime.store.dispatch(setActiveSketchCommand(null));
+  }
+  jumpCameraTo(runtime, defaultIsoCamera(runtime.store.getCamera()));
+}
+
+export function activateSketchView(runtime: AppRuntime, sketchId: NodeId): void {
+  if (runtime.store.getDocument().activeSketchId !== sketchId) {
+    runtime.store.dispatch(setActiveSketchCommand(sketchId));
+  }
+  const nextDoc = runtime.store.getDocument();
+  jumpCameraTo(runtime, lookAtPlaneFrame(runtime.store.getCamera(), getActivePlaneFrame(nextDoc)));
 }
 
 function buildResolvedActivePanel(deps: {

@@ -1,7 +1,7 @@
 .numpad {
   position: absolute;
   right: var(--numpad-right);
-  bottom: 12px;
+  bottom: var(--bottom-clear);
   width: 206px;
   background: var(--color-panel);
   border: 1px solid var(--color-line);

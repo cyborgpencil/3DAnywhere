@@ -10,7 +10,6 @@ async function drawAppliedRectangle(
   await driver.tap({ dx: 0, dy: 0 });
   await driver.tap({ dx: 120, dy: -80 });
   await page.getByTestId('tool-popup-apply').click();
-  await expect(page.getByTestId('rail-extrude')).toBeVisible();
 }
 
 test.describe('step 3 3D view journey', () => {
@@ -22,8 +21,8 @@ test.describe('step 3 3D view journey', () => {
     const harness = createHarnessClient(page);
     try {
       await harness.reset({ deterministicIds: true, withActiveSketch: true });
-      await expect(page.getByTestId('mode-menu-button')).toContainText('SKETCH');
-      await expect(page.getByTestId('view-status')).toContainText('Top');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Top/);
       await expect(page.getByTestId('view-cube-corner-iso-ne')).toBeVisible();
 
       await drawAppliedRectangle(page, driver);
@@ -36,7 +35,7 @@ test.describe('step 3 3D view journey', () => {
       expect(entityCount).toBeGreaterThan(0);
 
       await page.getByTestId('view-cube-corner-iso-ne').click();
-      await expect(page.getByTestId('mode-menu-button')).toContainText('3D VIEW');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', '3d-view');
       await expect(page.getByTestId('world-view-canvas')).toBeVisible();
       await expect(page.getByTestId('sketch-svg')).toHaveAttribute('aria-hidden', 'true');
 
@@ -46,33 +45,36 @@ test.describe('step 3 3D view journey', () => {
       expect(still?.kind === 'sketch' ? Object.keys(still.entities).length : 0).toBe(entityCount);
 
       await page.getByTestId('view-cube-look-at').click();
-      await expect(page.getByTestId('mode-menu-button')).toContainText('SKETCH');
-      await expect(page.getByTestId('view-status')).toContainText('Top');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Top/);
       await expect(page.getByTestId('sketch-svg')).toHaveAttribute('aria-hidden', 'false');
-      await expect(page.getByTestId('rail-extrude')).toBeVisible();
+
+      await page.getByTestId('mode-part').click();
+      await expect(page.getByTestId('rail-part-extrude')).toBeEnabled();
     } finally {
       await driver.dispose();
     }
   });
 
-  test('Finish sketch then New sketch on XZ looks at the XZ plane', async ({ page }, testInfo) => {
+  test('switching to Part then New sketch on XZ looks at the XZ plane', async ({
+    page,
+  }, testInfo) => {
     await page.goto('/');
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
     try {
       await harness.reset({ deterministicIds: true, withActiveSketch: true });
-      await expect(page.getByTestId('rail-finish-sketch')).toBeEnabled();
-      await page.getByTestId('rail-finish-sketch').click();
-      await expect(page.getByTestId('rail-new-sketch')).toBeVisible();
-      await expect(page.getByTestId('mode-menu-button')).toContainText('3D VIEW');
+      await expect(page.getByTestId('mode-part')).toBeEnabled();
+      await page.getByTestId('mode-part').click();
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'part');
       const finished = await harness.readDocument();
       expect(finished.activeSketchId).toBeNull();
 
-      await page.getByTestId('rail-new-sketch').click();
+      await page.getByTestId('bottom-tab-add').click();
       await expect(page.getByTestId('new-sketch-panel')).toBeVisible();
       await page.getByTestId('new-sketch-plane-xz').click();
       await expect(page.getByTestId('new-sketch-panel')).toHaveCount(0);
-      await expect(page.getByTestId('mode-menu-button')).toContainText('SKETCH');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
       const next = await harness.readDocument();
       expect(next.activeSketchId).toBeTruthy();
       const sk = next.nodes[next.activeSketchId ?? ''];

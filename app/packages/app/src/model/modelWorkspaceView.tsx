@@ -1,11 +1,10 @@
-import type { Feature, NodeId, RollbackTarget } from '@3da/core';
+import type { CameraState, Feature, NodeId, RollbackTarget } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
+import type { SelectionFilterState, TimelineStripProps } from '@3da/ui';
 import type { ReactElement } from 'react';
+import type { ExtrudeDraft } from '../../../features/extrude/src/index';
 import { ModelFilterRail, ModelWorkspaceChrome } from './ModelChrome';
 import type { ModelWorkspace } from './useModelWorkspace';
-import type { ExtrudeDraft } from '../../../features/extrude/src/index';
-import type { SelectionFilterState } from '@3da/ui';
-import type { CameraState } from '@3da/core';
 
 export type ModelViewBindings = {
   readonly kernelStatus: 'idle' | 'loading' | 'ready' | 'error';
@@ -46,8 +45,6 @@ export type ModelViewBindings = {
 export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
   const chrome: ReactElement = (
     <ModelWorkspaceChrome
-      kernelStatus={v.kernelStatus}
-      kernelError={v.kernelError}
       draft={v.draft}
       openSketch={v.openSketch}
       onThickness={(value) => {
@@ -66,14 +63,6 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
       }}
       onApply={v.applyDraft}
       onCancel={v.cancelDraft}
-      features={v.features}
-      rollback={v.rollback}
-      selectedFeatureId={v.selectedFeatureId}
-      onSelectFeature={v.onSelectFeature}
-      onEditFeature={v.onEditFeature}
-      onSuppress={v.onSuppress}
-      onRollbackAfter={v.onRollbackAfter}
-      onMove={v.onMove}
       selectEnabled={v.selectEnabled}
       multi={v.multi}
       camera={v.camera}
@@ -93,12 +82,25 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
       }}
     />
   );
+  const timeline: TimelineStripProps = {
+    features: v.features,
+    rollback: v.rollback,
+    selectedFeatureId: v.selectedFeatureId,
+    onSelect: v.onSelectFeature,
+    onEdit: v.onEditFeature,
+    onSuppress: v.onSuppress,
+    onRollbackAfter: v.onRollbackAfter,
+    onMove: v.onMove,
+  };
   return {
     solids: v.solids,
     selectedSolids: v.selectedSolids,
     appMode: v.appMode,
     setAppMode: v.setAppMode,
     chrome,
+    timeline,
+    extrudeOpen: v.draft !== null,
+    cancelExtrude: v.cancelDraft,
     filterRail: (
       <ModelFilterRail
         visible={v.filterVisible}

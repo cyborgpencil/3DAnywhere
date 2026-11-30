@@ -10,6 +10,7 @@ export type ViewToolsProps = {
   readonly onPanHint: () => void;
   readonly onToggleProjection: () => void;
   readonly onLookAt: () => void;
+  readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
 
 type ToolBtn = {
@@ -74,7 +75,7 @@ function toolsFor(props: ViewToolsProps): readonly ToolBtn[] {
   ];
 }
 
-/** Compact view-navigation tools on the top rail (roll, home, fit, zoom, pan, projection, look-at). */
+/** Compact view-navigation tools on the view-cube card (roll, home, fit, zoom, pan, projection, look-at). */
 export function ViewToolsStrip(props: ViewToolsProps): ReactElement {
   return (
     <div className="view-tools" data-testid="view-tools" role="toolbar" aria-label="View tools">
@@ -86,6 +87,18 @@ export function ViewToolsStrip(props: ViewToolsProps): ReactElement {
           aria-label={btn.label}
           title={btn.label}
           onClick={btn.onClick}
+          onPointerEnter={() => {
+            props.onButtonHint?.(btn.label);
+          }}
+          onPointerLeave={() => {
+            props.onButtonHint?.(null);
+          }}
+          onPointerDown={() => {
+            props.onButtonHint?.(btn.label);
+          }}
+          onPointerUp={() => {
+            props.onButtonHint?.(null);
+          }}
           data-testid={`view-cube-${btn.id}`}
         >
           {btn.icon ? <UiIcon name={btn.icon} size={13} /> : btn.text}

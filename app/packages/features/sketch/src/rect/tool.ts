@@ -319,7 +319,7 @@ function applyEndWithLocks(state: RectSessionState, targetMm: Vec2Mm): Vec2Mm {
 export function createRectTool(): Tool {
   return {
     id: RECT_TOOL_ID,
-    label: 'Rect',
+    label: 'Rectangle',
     modes: ['sketch'],
     rail: { group: 'right-upper', icon: 'rect', order: 20 },
     params: RECT_PARAMS,

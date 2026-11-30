@@ -5,11 +5,11 @@ export {
   type LeaveToolDialogProps,
 } from './ConfirmDialogs';
 export {
-  MoreMenu,
-  type MoreMenuProps,
+  type FileActionsMenuProps,
   type FileMenuProject,
   type FileMenuSnapshot,
-} from './MoreMenu';
+} from './fileMenuTypes';
+export { FilesMenu, type FilesMenuProps } from './FilesMenu';
 export {
   PopupConstrainGrid,
   PopupOverConstraintBanner,
@@ -19,6 +19,8 @@ export {
   type OverConstraintBannerProps,
   type PopupPickItem,
 } from './PopupExtraSections';
+export { SettingsMenu, type SettingsMenuProps } from './SettingsMenu';
+export { ShowMenu, type ShowMenuProps } from './ShowMenu';
 export { SnapMenu, type SnapMenuProps } from './SnapMenu';
 export { SNAP_TYPE_LIST, type SnapTypeEntry } from './snapTypes';
 export { ToolPill, type ToolPillProps } from './ToolPill';

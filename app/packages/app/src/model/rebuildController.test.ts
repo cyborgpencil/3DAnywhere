@@ -134,4 +134,25 @@ describe('kernel profiles and rebuild', () => {
     expect(controller.getMeshes()).toHaveLength(0);
     controller.dispose();
   });
+
+  it('clearPreview cancels an in-flight preview so getPreviewMeshes stays null', async () => {
+    const { store, sketchId } = seedRectSketch();
+    const controller = createRebuildController(store, createFakeKernel());
+    const pending = controller.preview([
+      {
+        id: 'ex-prev',
+        name: 'Preview',
+        suppressed: false,
+        kind: 'extrude',
+        sketchId,
+        profileId: null,
+        distanceMm: 10,
+        direction: 'positive',
+      },
+    ]);
+    controller.clearPreview();
+    await pending;
+    expect(controller.getPreviewMeshes()).toBeNull();
+    controller.dispose();
+  });
 });

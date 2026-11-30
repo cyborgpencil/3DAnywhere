@@ -16,7 +16,24 @@ export type UiIconName =
   | 'spline'
   | 'dim'
   | 'constraint'
+  | 'glyph'
   | 'extrude'
+  | 'revolve'
+  | 'fillet'
+  | 'chamfer'
+  | 'hole'
+  | 'shell'
+  | 'boolean'
+  | 'pattern'
+  | 'features'
+  | 'select'
+  | 'move'
+  | 'rotate'
+  | 'scale'
+  | 'measure'
+  | 'snap'
+  | 'settings'
+  | 'plus'
   | 'layers'
   | 'eye'
   | 'hand'
@@ -35,22 +52,41 @@ export type UiIconName =
   | 'eyeOff';
 
 const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
-  construct: 'M3 9l9-5 9 5-9 5zM3 15l9 5 9-5',
+  construct: 'M5 19l3-3M10.5 13.5l3-3M16 8l3-3',
   check: 'M5 12l5 5 9-10',
   x: 'M6 6l12 12M18 6L6 18',
   grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3',
   redo: 'M15 14l5-5-5-5M20 9H9a5 5 0 000 10h3',
   menu: 'M4 6h16M4 12h16M4 18h16',
-  line: 'M5 19L19 5M5 19h0M19 5h0',
-  rect: 'M4 6h16v12H4z',
-  circle: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16z',
+  line: 'M5 19L19 5M3.5 19a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M17.5 5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0',
+  rect: 'M5 6h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z',
+  circle: 'M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14zM12 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2z',
   node: 'M12 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4zM12 3v4M12 17v4M3 12h4M17 12h4',
-  arc: 'M4 18A9 9 0 0 1 20 18',
+  arc: 'M4 18A10 10 0 0 1 20 10',
   spline: 'M3 17C7 3 11 21 21 7',
   dim: 'M4 8v8M20 8v8M4 12h16M7 9l-3 3 3 3M17 9l3 3-3 3',
-  constraint: 'M5 5h5v5H5zM14 14h5v5h-5zM10 10l4 4',
-  extrude: 'M4 18h11l5-4H9zM12 12V3M9 6l3-3 3 3',
+  constraint: 'M6 18L18 6M8 6H6v2M16 18h2v-2M4 12h3M17 12h3',
+  glyph: 'M4 7h7M4 7l3-3M13 17h7M20 17l-3 3M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
+  extrude: 'M4 16l8 4 8-4M4 16V9l8-4 8 4v7M12 13v7M4 9l8 4 8-4',
+  revolve: 'M12 3v18M7 6a5 6 0 0 0 0 12M17 6a5 6 0 0 1 0 12',
+  fillet: 'M4 20V10a6 6 0 0 1 6-6h10',
+  chamfer: 'M4 20V9l5-5h11',
+  hole: 'M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0M9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0',
+  shell:
+    'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 8h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z',
+  boolean: 'M4 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0M10 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0',
+  pattern: 'M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h6v6h-6z',
+  features: 'M4 6h16M4 12h16M4 18h10',
+  select: 'M5 3l12 8-5 1 3 6-2 1-3-6-4 3z',
+  move: 'M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M21 12l-3-3M21 12l-3 3',
+  rotate: 'M20 12a8 8 0 1 1-3-6.2M20 4v5h-5',
+  scale: 'M3 11h10v10H3zM13 11l8-8M15 3h6v6',
+  measure: 'M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2',
+  snap: 'M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 2v5M12 17v5M2 12h5M17 12h5',
+  settings:
+    'M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 2l1.5 3 3.3-.8.8 3.3 3 1.5-1.8 2.9 1.8 2.9-3 1.5-.8 3.3-3.3-.8L12 22l-1.5-3-3.3.8-.8-3.3-3-1.5L5.2 12 3.4 9.1l3-1.5.8-3.3 3.3.8z',
+  plus: 'M12 5v14M5 12h14',
   layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z',
   hand: 'M8 13V5a1.5 1.5 0 0 1 3 0v6M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5a1.5 1.5 0 0 1 3 0v8c0 4-2 7-6 7s-6-3-7-6l-1-3a1.5 1.5 0 0 1 3-1l1 2',

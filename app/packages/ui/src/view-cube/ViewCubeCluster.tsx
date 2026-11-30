@@ -1,4 +1,5 @@
 import { useRef, useState, type PointerEvent, type ReactElement } from 'react';
+import { ViewToolsStrip, type ViewToolsProps } from '../rails/ViewToolsStrip';
 import './viewcube.css';
 import {
   CARD_SIZE,
@@ -22,6 +23,8 @@ export type ViewCubeClusterProps = {
   readonly onFacePick: (face: ViewCubeFace, u: number, v: number) => void;
   readonly onIsoCorner: () => void;
   readonly onOrbitDrag: (delta: { readonly x: number; readonly y: number }) => void;
+  readonly viewTools?: ViewToolsProps | undefined;
+  readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
 
 const FACES: readonly { id: ViewCubeFace; label: string }[] = [
@@ -360,6 +363,11 @@ export function ViewCubeCluster(props: ViewCubeClusterProps): ReactElement {
           />
           <SatelliteRing onFacePick={props.onFacePick} />
         </div>
+        {props.viewTools ? (
+          <div className="vc-tools">
+            <ViewToolsStrip {...props.viewTools} onButtonHint={props.onButtonHint} />
+          </div>
+        ) : null}
       </div>
     </div>
   );

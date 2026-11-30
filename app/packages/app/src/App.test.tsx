@@ -374,21 +374,38 @@ describe('App shell, storage recovery, and update prompt', () => {
     expect(parsedHarness.tool?.activeToolId).toBe('test.point-placer');
   });
 
-  it('renders Step 1 sketch UI on first launch and prompts Apply/Discard when leaving with unapplied work', async () => {
+  it('renders v2 sketch UI on first launch and prompts Apply/Discard when leaving with unapplied work', async () => {
     const h = mountApp();
     await flushMicrotasks();
 
-    expect(findByTestId(h.rootEl, 'hint-bar')?.textContent).toBe('Pick a tool to start');
-    expect(findByTestId(h.rootEl, 'rail-extrude')).toBeNull();
+    const pill = findByTestId(h.rootEl, 'status-pill');
+    expect(pill?.textContent).toContain('Sketch mode');
+    expect(pill?.getAttribute('data-mode')).toBe('sketch');
+    expect(findByTestId(h.rootEl, 'app-shell')?.getAttribute('data-kernel-status')).toBe('ready');
     expect(findByTestId(h.rootEl, 'snap-active-dot')).not.toBeNull();
+    expect(findByTestId(h.rootEl, 'bottom-tabs')).not.toBeNull();
+
+    // Switching to Part mode disables Extrude when the sketch is empty.
+    const partBtn = findByTestId(h.rootEl, 'mode-part') as HTMLButtonElement;
+    act(() => {
+      partBtn.click();
+    });
+    expect(findByTestId(h.rootEl, 'rail-part-extrude')?.hasAttribute('disabled')).toBe(true);
+
+    // Switch back to Sketch mode via bottom tab / mode-sketch (reopens Sketch 1).
+    const sketchBtn = findByTestId(h.rootEl, 'mode-sketch') as HTMLButtonElement;
+    act(() => {
+      sketchBtn.click();
+    });
 
     const rectBtn = findByTestId(h.rootEl, 'rail-tool-sketch.rect') as HTMLButtonElement;
+    expect(rectBtn.textContent).toContain('Rectangle');
     act(() => {
       rectBtn.click();
     });
     expect(findByTestId(h.rootEl, 'tool-popup')).not.toBeNull();
 
-    // Seed unapplied rectangle corner via runtime tool manager, then click Rect button to leave.
+    // Seed unapplied rectangle corner via runtime tool manager, then click Rectangle button to leave.
     act(() => {
       h.runtime.toolManager.setParam('width', 25);
     });

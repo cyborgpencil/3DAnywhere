@@ -35,7 +35,7 @@ describe('back and escape order controller', () => {
     expect(
       resolveBackAction({
         ...BASE_IDLE,
-        openMenu: 'more',
+        openMenu: 'settings',
         activeToolId: 'sketch.rect',
       }),
     ).toBe('close-menu');
@@ -75,6 +75,8 @@ describe('back and escape order controller', () => {
         canLeave: 'needs-apply-or-discard',
       }),
     ).toBe('prompt-leave-tool');
-    expect(resolveEscapeAction({ ...BASE_IDLE, openMenu: 'mode' })).toBe('close-menu');
+    expect(resolveEscapeAction({ ...BASE_IDLE, openMenu: 'show' })).toBe('close-menu');
+    expect(resolveEscapeAction({ ...BASE_IDLE, openMenu: 'features' })).toBe('close-menu');
+    expect(resolveEscapeAction({ ...BASE_IDLE, openMenu: 'files' })).toBe('close-menu');
   });
 });

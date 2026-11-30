@@ -133,43 +133,28 @@ export function buildContextualHint(
   editingDimId: NodeId | null = null,
   selectedConstraintLabel: string | null = null,
 ): string {
-  switch (activeToolId) {
-    case 'sketch.node':
-      return 'Node · tap, or drag and release, to place one node · ✓ Apply keeps it';
-    case 'sketch.line':
-      return 'Line · tap nodes to chain segments · tap first node to close · ✓ Apply finishes';
-    case 'sketch.rect':
-      return 'Rectangle · 2-point corner · tap or drag two corners, or type W / H';
-    case 'sketch.circle':
-      return 'Circle · place center, then drag rim or type diameter Ø';
-    case 'sketch.arc':
-      return 'Arc · 3-point · place start, end, then bend middle node';
-    case DIMENSION_TOOL_ID:
-      return 'Dimension · pick a line, circle, arc, or two items · drag or tap to place · ✓ Apply';
-    case CONSTRAIN_TOOL_ID:
-      return 'Constrain · pick geometry, choose a constraint type, then ✓ Apply';
-    default:
-      break;
+  if (activeToolId !== null) {
+    return '';
   }
   if (editingDimId) {
-    return 'Edit dimension · type a locked value and ✓ Apply to update geometry';
+    return 'Edit dimension · type value and ✓ Apply';
   }
   if (selectedConstraintId) {
     const name = selectedConstraintLabel ?? 'Constraint';
-    return `${name} · hold the glyph for Delete or Swap · Delete key removes`;
+    return `${name} · hold for Delete or Swap`;
   }
   if (idleNode.dragState) {
     return idleNode.dragState.snap.closesLoop
-      ? 'It snaps green to the open end · let go to merge the two nodes'
-      : 'Drag the selected node · release to drop it';
+      ? 'Snap · release to close shape'
+      : 'Drag node · release to place';
   }
   if (idleNode.selectedPointId) {
-    return 'Selected node · drag to move or close a shape · Delete removes';
+    return 'Selected node · drag or Delete';
   }
   if (analysis?.openShapeStatus) {
-    return `${analysis.openShapeStatus} · tap an open end to select, then drag to close`;
+    return 'Open shape · drag end to close';
   }
-  return 'Pick a tool to start';
+  return '';
 }
 
 export function buildToolSummary(
@@ -221,19 +206,17 @@ export function getToolPopupNote(toolId: string): string | undefined {
 export function buildRailToolGroups(
   tools: readonly Tool[],
   activeToolId: string | null,
-): { readonly upper: readonly RailToolItem[]; readonly lower: readonly RailToolItem[] } {
-  const byGroup = (group: Tool['rail']['group']): RailToolItem[] =>
-    tools
-      .filter((t) => t.rail.group === group)
-      .slice()
-      .sort((a, b) => a.rail.order - b.rail.order)
-      .map((t) => ({
-        id: t.id,
-        label: t.label,
-        icon: toUiIcon(t.rail.icon),
-        active: t.id === activeToolId,
-      }));
-  return { upper: byGroup('right-upper'), lower: byGroup('right-lower') };
+): readonly RailToolItem[] {
+  return tools
+    .filter((t) => t.rail.group !== 'hidden')
+    .slice()
+    .sort((a, b) => a.rail.order - b.rail.order)
+    .map((t) => ({
+      id: t.id,
+      label: t.label,
+      icon: toUiIcon(t.rail.icon),
+      active: t.id === activeToolId,
+    }));
 }
 
 function buildPreviewRenderables(
@@ -432,7 +415,7 @@ function buildViewportHint(
 ): string {
   const over = toolSnapshot.preview?.overConstraint;
   if (over) {
-    return `Conflict · ${over.conflictValueText ?? 'another size'} already sets this · change a value or ✗ Cancel`;
+    return `Conflict · ${over.conflictValueText ?? 'size'} already sets this`;
   }
   return buildContextualHint(
     toolSnapshot.activeToolId,
@@ -472,8 +455,7 @@ export function buildActiveToolPanelProps(deps: {
     deps.units,
   );
   return {
-    title:
-      overrides.title ?? (deps.activeTool.label === 'Rect' ? 'Rectangle' : deps.activeTool.label),
+    title: overrides.title ?? deps.activeTool.label,
     icon: toUiIcon(deps.activeTool.rail.icon),
     summary: buildToolSummary(deps.activeTool, displayValues),
     params: effectiveParams,

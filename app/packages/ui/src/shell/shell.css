@@ -36,7 +36,7 @@ body,
 .shell-prompts {
   position: fixed;
   left: var(--popup-left);
-  bottom: 16px;
+  bottom: var(--bottom-clear);
   z-index: 40;
   width: min(280px, calc(100% - 168px));
   display: flex;

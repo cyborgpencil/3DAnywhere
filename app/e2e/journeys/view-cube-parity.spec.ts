@@ -72,9 +72,16 @@ async function expectCardInsideWindow(page: Page): Promise<void> {
 
 async function resetReady(page: Page): Promise<ReturnType<typeof createHarnessClient>> {
   const harness = createHarnessClient(page);
+  await expect
+    .poll(async () => (await harness.readHarnessState()).launch.status)
+    .not.toMatch(/^(idle|loading)$/);
+  if ((await page.getByTestId('recovery-prompt-discard').count()) > 0) {
+    await page.getByTestId('recovery-prompt-discard').click();
+    await expect(page.getByTestId('recovery-prompt')).toHaveCount(0);
+  }
   await harness.reset({ deterministicIds: true, withActiveSketch: true });
   await harness.deactivateTool('discard');
-  await expect(page.getByTestId('mode-menu-button')).toContainText('SKETCH');
+  await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
   return harness;
 }
 
@@ -98,7 +105,10 @@ test.describe('view cube parity with the earlier app', () => {
       // Back and Bottom are hidden faces on the 3D cube; the ring still reaches them.
       for (const face of ['back', 'bottom', 'right'] as const) {
         await driver.tap(await canvasOffsetOf(page, `view-cube-sat-${face}`));
-        await expect(page.getByTestId('view-status')).toContainText(`${FACE_LABEL[face]} ·`);
+        await expect(page.getByTestId('status-pill')).toHaveAttribute(
+          'data-view',
+          new RegExp(`^${FACE_LABEL[face]} ·`),
+        );
       }
     } finally {
       await driver.dispose();
@@ -127,7 +137,7 @@ test.describe('view cube parity with the earlier app', () => {
           positionDistance(before, f.camera) > 1 && positionDistance(f.camera, last.camera) > 1,
       );
       expect(inBetween.length).toBeGreaterThan(0);
-      await expect(page.getByTestId('view-status')).toContainText('Front ·');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Front ·/);
     } finally {
       await driver.dispose();
     }
@@ -144,7 +154,7 @@ test.describe('view cube parity with the earlier app', () => {
       });
       // One jump straight to the target: no in-between frames.
       expect(changedFrames(frames)).toHaveLength(1);
-      await expect(page.getByTestId('view-status')).toContainText('Front ·');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Front ·/);
     } finally {
       await driver.dispose();
     }
@@ -159,16 +169,16 @@ test.describe('view cube parity with the earlier app', () => {
       const harness = await resetReady(page);
       const face = await canvasOffsetOf(page, 'view-cube-face-front');
       await driver.drag(face, { dx: face.dx + 3, dy: face.dy }, 3);
-      await expect(page.getByTestId('view-status')).toContainText('Front ·');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Front ·/);
 
       await page.getByTestId('view-cube-sat-top').click();
-      await expect(page.getByTestId('view-status')).toContainText('Top ·');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Top ·/);
       const before = await settledCamera(() => harness.readHarnessState());
       const again = await canvasOffsetOf(page, 'view-cube-face-front');
       await driver.drag(again, { dx: again.dx + 6, dy: again.dy }, 3);
       const after = (await harness.readHarnessState()).camera;
       expect(positionChanged(before, after)).toBe(true);
-      await expect(page.getByTestId('view-status')).not.toContainText('Front ·');
+      await expect(page.getByTestId('status-pill')).not.toHaveAttribute('data-view', /^Front ·/);
     } finally {
       await driver.dispose();
     }
@@ -190,7 +200,7 @@ test.describe('view cube parity with the earlier app', () => {
       expect(Math.abs(cardAfter.y - (cardBefore.y + 150))).toBeLessThanOrEqual(2);
       const camAfterMove = (await harness.readHarnessState()).camera;
       expect(positionChanged(camBefore, camAfterMove)).toBe(false);
-      await expect(page.getByTestId('mode-menu-button')).toContainText('SKETCH');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
 
       const saved = await page.evaluate((key) => localStorage.getItem(key), POSITION_KEY);
       expect(saved).not.toBeNull();
@@ -254,7 +264,7 @@ test.describe('view cube parity with the earlier app', () => {
         expect(sat.width).toBeGreaterThanOrEqual(44);
       }
       await driver.tap(await canvasOffsetOf(page, 'view-cube-sat-left'));
-      await expect(page.getByTestId('view-status')).toContainText('Left ·');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Left ·/);
     } finally {
       await driver.dispose();
     }

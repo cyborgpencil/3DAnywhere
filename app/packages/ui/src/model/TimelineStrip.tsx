@@ -118,7 +118,7 @@ function TimelineActions(props: {
   );
 }
 
-/** Compact feature timeline along the lower-left canvas, left of the fold crease. */
+/** Chronological feature timeline shown inside the Features slide-out panel. */
 export function TimelineStrip(props: TimelineStripProps): ReactElement | null {
   if (props.features.length === 0) {
     return null;

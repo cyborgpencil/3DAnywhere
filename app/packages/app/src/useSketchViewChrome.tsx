@@ -38,7 +38,7 @@ function buildViewTools(
       applyClusterZoom(runtime, scaleOut);
     },
     onPanHint: () => {
-      showToast('Pan with two fingers, or Shift + middle drag', 'warn');
+      showToast('Pan: two fingers or Shift+middle drag', 'warn');
     },
     onToggleProjection: () => {
       applyToggleProjection(runtime);
@@ -62,6 +62,7 @@ export function useSketchViewChrome(deps: {
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly solids?: readonly WorldSolidMesh[] | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
+  readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 }): {
   readonly canvasUnderlay: ReactNode;
   readonly viewChrome: ReactNode;
@@ -84,10 +85,14 @@ export function useSketchViewChrome(deps: {
     />
   );
 
+  const viewTools = buildViewTools(runtime, camera.projection, deps.showToast);
+
   const viewChrome: ReactElement = (
     <>
       <ViewCubeCluster
         viewport={viewport}
+        viewTools={viewTools}
+        onButtonHint={deps.onButtonHint}
         onFacePick={(face: ViewCubeFace, u, v) => {
           applyNamedCubeView(runtime, face, u, v);
         }}
@@ -109,8 +114,6 @@ export function useSketchViewChrome(deps: {
     </>
   );
 
-  const viewTools = buildViewTools(runtime, camera.projection, deps.showToast);
-
   return { canvasUnderlay, viewChrome, viewTools };
 }
 
@@ -122,17 +125,19 @@ export function useRailAndViewChrome(deps: {
     readonly viewport: { readonly width: number; readonly height: number };
     readonly snapSettings: { readonly gridSizeMm: number };
   };
-  readonly openMenu: 'none' | 'snap' | 'mode' | 'more' | 'new-sketch';
+  readonly openMenu: 'none' | 'snap' | 'show' | 'settings' | 'files' | 'features' | 'new-sketch';
   readonly setOpenMenu: (
     fn:
       | 'none'
       | 'snap'
-      | 'mode'
-      | 'more'
+      | 'show'
+      | 'settings'
+      | 'files'
+      | 'features'
       | 'new-sketch'
       | ((
-          c: 'none' | 'snap' | 'mode' | 'more' | 'new-sketch',
-        ) => 'none' | 'snap' | 'mode' | 'more' | 'new-sketch'),
+          c: 'none' | 'snap' | 'show' | 'settings' | 'files' | 'features' | 'new-sketch',
+        ) => 'none' | 'snap' | 'show' | 'settings' | 'files' | 'features' | 'new-sketch'),
   ) => void;
   readonly railCallbacks: {
     readonly onCreateSketchOnPlane: (plane: 'XY' | 'XZ' | 'YZ') => void;
@@ -140,6 +145,7 @@ export function useRailAndViewChrome(deps: {
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly solids?: readonly WorldSolidMesh[] | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
+  readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 }): {
   readonly viewMode: 'sketch' | '3d-view';
   readonly canvasUnderlay: ReactNode;
@@ -162,6 +168,7 @@ export function useRailAndViewChrome(deps: {
     showToast: deps.showToast,
     solids: deps.solids,
     selectedSolids: deps.selectedSolids,
+    onButtonHint: deps.onButtonHint,
   });
   return {
     viewMode,

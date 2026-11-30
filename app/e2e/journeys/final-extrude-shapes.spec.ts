@@ -15,7 +15,7 @@ const DEPTH_MM = 10;
 type Box = { readonly x: number; readonly y: number; readonly z: number };
 
 async function waitForKernel(page: Page): Promise<void> {
-  await expect(page.getByTestId('kernel-status')).toHaveAttribute('data-status', 'ready', {
+  await expect(page.getByTestId('app-shell')).toHaveAttribute('data-kernel-status', 'ready', {
     timeout: KERNEL_WAIT_MS,
   });
 }
@@ -24,8 +24,9 @@ async function openExtrudeAndApply(
   page: Page,
   opts: { readonly thicknessMm?: number } = {},
 ): Promise<void> {
-  await expect(page.getByTestId('rail-extrude')).toBeVisible();
-  await page.getByTestId('rail-extrude').click();
+  await page.getByTestId('mode-part').click();
+  await expect(page.getByTestId('rail-part-extrude')).toBeEnabled();
+  await page.getByTestId('rail-part-extrude').click();
   await expect(page.getByTestId('extrude-panel')).toBeVisible();
   await waitForKernel(page);
   await expect(page.getByTestId('extrude-distance')).toHaveValue(String(DEPTH_MM));
@@ -37,7 +38,7 @@ async function openExtrudeAndApply(
   }
   await expect(page.getByTestId('extrude-apply')).toBeEnabled();
   await page.getByTestId('extrude-apply').click();
-  await expect(page.getByTestId('toast-bar')).toContainText('Extrude applied');
+  await expect(page.getByTestId('status-pill')).toContainText('Extrude applied');
   await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
 }
 
@@ -213,6 +214,7 @@ test.describe('final tests: five extruded shapes', () => {
       const doc = await harness.readDocument();
       const comp = doc.nodes[doc.activeComponentId];
       const featureId = comp?.kind === 'component' ? (comp.features[0]?.id ?? '') : '';
+      await page.getByTestId('rail-features').click();
       await page.getByTestId(`timeline-edit-${featureId}`).click();
       await expect(page.getByTestId('extrude-panel')).toBeVisible();
       await page.getByTestId('extrude-thickness').fill('2');

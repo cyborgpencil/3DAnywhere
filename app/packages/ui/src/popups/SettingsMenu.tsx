@@ -1,0 +1,79 @@
+import type { ReactElement } from 'react';
+import { MenuActionItem, type FileActionsMenuProps } from './fileMenuTypes';
+import './popups.css';
+
+export type SettingsMenuProps = FileActionsMenuProps;
+
+/** Settings menu opened from the bottom-right rail button (replaces MoreMenu). */
+export function SettingsMenu({ appVersion = '0.0.0', ...props }: SettingsMenuProps): ReactElement {
+  return (
+    <section className="settingsm" role="menu" aria-label="Settings" data-testid="settings-menu">
+      <div className="morem__hd">PROJECT</div>
+      <MenuActionItem
+        testId="settings-new-project"
+        label="New project"
+        onClick={props.onNewProject}
+      />
+      <MenuActionItem testId="settings-open" label="Open / Import…" onClick={props.onOpenImport} />
+      <MenuActionItem testId="settings-rename" label="Rename…" onClick={props.onRenameProject} />
+      <MenuActionItem
+        testId="settings-duplicate"
+        label="Duplicate"
+        onClick={props.onDuplicateProject}
+      />
+      <MenuActionItem testId="settings-delete" label="Delete…" onClick={props.onDeleteProject} />
+      <MenuActionItem
+        testId="settings-export-3da"
+        label="Export .3da"
+        onClick={props.onExportProject}
+      />
+      <MenuActionItem
+        testId="settings-share-3da"
+        label="Share .3da"
+        onClick={props.onShareProject}
+      />
+      <MenuActionItem testId="settings-export-stl" label="Export STL" onClick={props.onExportStl} />
+      <MenuActionItem testId="settings-export-3mf" label="Export 3MF" onClick={props.onExport3mf} />
+      <MenuActionItem
+        testId="settings-export-step"
+        label="Export STEP"
+        onClick={props.onExportStep}
+      />
+      {(props.recentProjects ?? []).length > 0 ? <div className="morem__hd">RECENT</div> : null}
+      {(props.recentProjects ?? []).map((project) => (
+        <MenuActionItem
+          key={project.id}
+          testId={`settings-recent-${project.id}`}
+          label={project.name}
+          onClick={() => {
+            props.onOpenRecent?.(project.id);
+          }}
+        />
+      ))}
+      {(props.snapshots ?? []).length > 0 ? <div className="morem__hd">SNAPSHOTS</div> : null}
+      {(props.snapshots ?? []).map((snapshot) => (
+        <MenuActionItem
+          key={snapshot.id}
+          testId={`settings-snapshot-${snapshot.id}`}
+          label={snapshot.label}
+          onClick={() => {
+            props.onRestoreSnapshot?.(snapshot.id);
+          }}
+        />
+      ))}
+      <div className="morem__hd">APP</div>
+      <MenuActionItem
+        testId="settings-command-search"
+        label="Command search"
+        tag="Later"
+        disabled
+      />
+      <MenuActionItem
+        testId="settings-about"
+        label="About"
+        tag={`v${appVersion}`}
+        onClick={props.onAbout}
+      />
+    </section>
+  );
+}

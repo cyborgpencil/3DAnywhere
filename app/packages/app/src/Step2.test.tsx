@@ -145,7 +145,7 @@ describe('Step 2: Dimensions, constraints, solver, and Edit Later UI', () => {
     expect(toggleBtn?.getAttribute('aria-pressed')).toBe('true');
     expect(findAllByTestIdPrefix(rootEl, 'constraint-icon-')).toHaveLength(4);
 
-    // Top-rail toggle hides constraint icons.
+    // Left-rail toggle hides constraint icons.
     clickEl(toggleBtn);
     expect(toggleBtn?.getAttribute('aria-pressed')).toBe('false');
     expect(findAllByTestIdPrefix(rootEl, 'constraint-icon-')).toHaveLength(0);

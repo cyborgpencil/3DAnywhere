@@ -1,0 +1,57 @@
+import type { ReactElement } from 'react';
+import { UiIcon } from '../components/Icons';
+import { TimelineStrip, type TimelineStripProps } from './TimelineStrip';
+import './model-chrome.css';
+
+export type FeaturesPanelProps = TimelineStripProps & {
+  readonly outlinerOpen: boolean;
+  readonly onToggleOutliner: () => void;
+  readonly onClose: () => void;
+};
+
+/** Left slide-out Features panel holding the timeline and an Outliner entry (main UI v2). */
+export function FeaturesPanel(props: FeaturesPanelProps): ReactElement {
+  return (
+    <section className="features-panel" data-testid="features-panel" aria-label="Features">
+      <div className="features-panel__hd">
+        <span>Features</span>
+        <button
+          type="button"
+          className="features-panel__close"
+          aria-label="Close Features"
+          onClick={props.onClose}
+          data-testid="features-close"
+        >
+          <UiIcon name="x" size={14} />
+        </button>
+      </div>
+      <button
+        type="button"
+        className={`features-panel__outliner${props.outlinerOpen ? ' features-panel__outliner--on' : ''}`}
+        aria-pressed={props.outlinerOpen}
+        onClick={props.onToggleOutliner}
+        data-testid="features-open-outliner"
+      >
+        <UiIcon name="layers" size={15} />
+        <span>Outliner</span>
+        <span className="features-panel__outliner-tag">{props.outlinerOpen ? 'Open' : 'Tree'}</span>
+      </button>
+      <div className="features-panel__body">
+        {props.features.length === 0 ? (
+          <p className="features-panel__empty">No features yet</p>
+        ) : (
+          <TimelineStrip
+            features={props.features}
+            rollback={props.rollback}
+            selectedFeatureId={props.selectedFeatureId}
+            onSelect={props.onSelect}
+            onEdit={props.onEdit}
+            onSuppress={props.onSuppress}
+            onRollbackAfter={props.onRollbackAfter}
+            onMove={props.onMove}
+          />
+        )}
+      </div>
+    </section>
+  );
+}

@@ -114,8 +114,8 @@ test.describe('sketch.rect input parity journey', () => {
 
     try {
       await harness.reset({ deterministicIds: true, withActiveSketch: true });
-      await expect(page.getByTestId('hint-bar')).toContainText('Pick a tool to start');
-      await expect(page.getByTestId('rail-extrude')).toHaveCount(0);
+      await expect(page.getByTestId('status-pill')).toContainText('Sketch mode');
+      await expect(page.getByTestId('rail-tool-sketch.rect')).toContainText('Rectangle');
 
       await page.getByTestId('rail-tool-sketch.rect').click();
       await expect(page.getByTestId('tool-popup')).toBeVisible();
@@ -149,15 +149,16 @@ test.describe('sketch.rect input parity journey', () => {
 
       await page.getByTestId('tool-pill-apply').click();
 
-      // Tool stays active after Apply; Extrude appears because a closed profile exists.
+      // Tool stays active after Apply; Part mode Extrude is enabled because a closed profile exists.
       await expect(page.getByTestId('rail-tool-sketch.rect')).toHaveAttribute(
         'aria-pressed',
         'true',
       );
-      await expect(page.getByTestId('rail-extrude')).toBeVisible();
       await expect(page.getByTestId('canvas-overlays')).toContainText('Profile 1 · closed');
 
       expect(await harness.readDocument()).toEqual(EXPECTED_RECT_DOC);
+      await page.getByTestId('mode-part').click();
+      await expect(page.getByTestId('rail-part-extrude')).toBeEnabled();
     } finally {
       await driver.dispose();
     }

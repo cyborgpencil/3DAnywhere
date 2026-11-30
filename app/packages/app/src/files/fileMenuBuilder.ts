@@ -1,4 +1,4 @@
-import type { MoreMenuProps } from '@3da/ui';
+import type { FileActionsMenuProps } from '@3da/ui';
 import { shareOrDownloadFile } from '@3da/io';
 import type { AppRuntime } from '../runtime';
 import {
@@ -15,8 +15,8 @@ export type FileMenuDraft = {
   readonly runtime: AppRuntime;
   readonly showToast: ShowToast;
   readonly run: (work: () => Promise<void>, fallback: string) => void;
-  readonly recent: MoreMenuProps['recentProjects'];
-  readonly snapshots: MoreMenuProps['snapshots'];
+  readonly recent: FileActionsMenuProps['recentProjects'];
+  readonly snapshots: FileActionsMenuProps['snapshots'];
   readonly onOpenImport: () => void;
   readonly onRenameProject: () => void;
   readonly onDeleteProject: () => void;
@@ -53,8 +53,8 @@ async function exportMesh(
   showToast(`Exported ${file.name}`);
 }
 
-/** Builds More-menu file-command callbacks from session state. */
-export function buildFileMenu(draft: FileMenuDraft): MoreMenuProps {
+/** Builds Settings/Files menu file-command callbacks from session state. */
+export function buildFileMenu(draft: FileMenuDraft): FileActionsMenuProps {
   const { runtime, showToast, run } = draft;
   return {
     appVersion: '0.0.0',

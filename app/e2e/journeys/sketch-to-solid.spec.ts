@@ -27,9 +27,10 @@ async function setup(
 }
 
 async function extrudeApply(page: Page): Promise<void> {
-  await page.getByTestId('rail-extrude').click();
+  await page.getByTestId('mode-part').click();
+  await page.getByTestId('rail-part-extrude').click();
   await expect(page.getByTestId('extrude-panel')).toBeVisible();
-  await expect(page.getByTestId('kernel-status')).toHaveAttribute('data-status', 'ready', {
+  await expect(page.getByTestId('app-shell')).toHaveAttribute('data-kernel-status', 'ready', {
     timeout: KERNEL_WAIT_MS,
   });
   await expect(page.getByTestId('extrude-apply')).toBeEnabled();
@@ -99,8 +100,8 @@ async function drawRectangle(page: Page, driver: InputDriver): Promise<void> {
 }
 
 async function backToSketch(page: Page): Promise<void> {
-  await page.getByTestId('rail-mode-sketch').click();
-  await expect(page.getByTestId('view-status')).toContainText('Top');
+  await page.getByTestId('mode-sketch').click();
+  await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Top/);
 }
 
 test.describe('sketch to extruded solid', () => {
@@ -140,8 +141,8 @@ test.describe('sketch to extruded solid', () => {
       await expectVolumes(harness, [30 * 20 * 10]);
       await expectSolidCount(page, 1);
 
-      await page.getByTestId('rail-more').click();
-      await page.getByTestId('more-new-project').click();
+      await page.getByTestId('bottom-files').click();
+      await page.getByTestId('files-new-project').click();
       await expect.poll(async () => featureCount(await harness.readDocument())).toBe(0);
       await expectVolumes(harness, []);
       await expectSolidCount(page, 0);
@@ -190,14 +191,13 @@ test.describe('sketch to extruded solid', () => {
       await expect(page.getByTestId('world-view-canvas')).toBeVisible();
 
       await backToSketch(page);
-      await expect(page.getByTestId('mode-menu-button')).toContainText('SKETCH');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
       await expect(page.getByTestId('world-view-canvas')).toBeHidden();
       await page.getByTestId('view-cube-look-at').click();
       await expect(page.getByTestId('world-view-canvas')).toBeHidden();
 
-      // The 3D view still comes back from the mode menu.
-      await page.getByTestId('mode-menu-button').click();
-      await page.getByTestId('mode-option-3d-view').click();
+      // The 3D view still comes back when switching back to Part mode.
+      await page.getByTestId('mode-part').click();
       await expect(page.getByTestId('world-view-canvas')).toBeVisible();
     } finally {
       await driver.dispose();
@@ -214,16 +214,16 @@ test.describe('sketch to extruded solid', () => {
       await expectVolumes(harness, [0.5 * 40 * 30 * 10]);
       const before = await harness.readDocument();
 
-      await page.getByTestId('rail-more').click();
+      await page.getByTestId('bottom-files').click();
       const download = page.waitForEvent('download');
-      await page.getByTestId('more-export-3da').click();
+      await page.getByTestId('files-export-3da').click();
       const archivePath = testInfo.outputPath('triangle-prism.3da');
       await (await download).saveAs(archivePath);
 
-      if (!(await page.getByTestId('more-menu').isVisible())) {
-        await page.getByTestId('rail-more').click();
+      if (!(await page.getByTestId('files-menu').isVisible())) {
+        await page.getByTestId('bottom-files').click();
       }
-      await page.getByTestId('more-new-project').click();
+      await page.getByTestId('files-new-project').click();
       await expectVolumes(harness, []);
       await expectSolidCount(page, 0);
 

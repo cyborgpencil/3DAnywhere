@@ -6,6 +6,7 @@ import { StorageFullBanner, type StorageFullBannerProps } from './StorageFullBan
 import { UpdatePrompt, type UpdatePromptProps } from './UpdatePrompt';
 
 export type AppShellProps = {
+  readonly kernelStatus?: 'idle' | 'loading' | 'ready' | 'error' | undefined;
   readonly updatePrompt?: UpdatePromptProps | undefined;
   readonly recoveryPrompt?: RecoveryPromptProps | undefined;
   readonly storageFullBanner?: StorageFullBannerProps | undefined;
@@ -16,6 +17,7 @@ export type AppShellProps = {
 
 /** Full-screen graphite canvas shell shared by inner-screen and desktop layouts. */
 export function AppShell({
+  kernelStatus = 'idle',
   updatePrompt,
   recoveryPrompt,
   storageFullBanner,
@@ -24,7 +26,7 @@ export function AppShell({
   children,
 }: AppShellProps): ReactElement {
   return (
-    <main className="app-shell" data-testid="app-shell">
+    <main className="app-shell" data-testid="app-shell" data-kernel-status={kernelStatus}>
       <div
         ref={canvasRef}
         className="app-shell__canvas"

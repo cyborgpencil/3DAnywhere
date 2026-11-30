@@ -33,7 +33,7 @@ test.describe('sketch dimension visibility and follow', () => {
       }
 
       await driver.viewOrbit({ dx: 0, dy: 60 }, { dx: 140, dy: 50 }, 12);
-      await expect(page.getByTestId('mode-menu-button')).toContainText('3D VIEW');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', '3d-view');
       await expect(labels).not.toHaveCount(0);
       const afterOrbit = await label.boundingBox();
       if (!afterOrbit) {
@@ -42,25 +42,20 @@ test.describe('sketch dimension visibility and follow', () => {
       const moved = Math.abs(afterOrbit.x - before.x) > 2 || Math.abs(afterOrbit.y - before.y) > 2;
       expect(moved).toBe(true);
 
-      await page.getByTestId('rail-finish-sketch').click();
+      await page.getByTestId('mode-part').click();
       await expect(labels).toHaveCount(0);
 
-      await page.getByTestId('top-rail-sketch-dimensions').click();
+      await page.getByTestId('rail-show').click();
+      const dimItem = page.getByTestId('show-sketch-dimensions');
+      await expect(dimItem).toBeVisible();
+      await expect(dimItem).toHaveAttribute('aria-checked', 'false');
+      await dimItem.click();
+      await expect(dimItem).toHaveAttribute('aria-checked', 'true');
       await expect(labels).not.toHaveCount(0);
 
-      await page.getByTestId('top-rail-sketch-dimensions').click();
+      await dimItem.click();
+      await expect(dimItem).toHaveAttribute('aria-checked', 'false');
       await expect(labels).toHaveCount(0);
-
-      await page.getByTestId('rail-more').click();
-      const moreItem = page.getByTestId('more-show-sketch-dimensions');
-      await expect(moreItem).toBeVisible();
-      await expect(moreItem).toContainText('Off');
-      await moreItem.click();
-      await expect(labels).not.toHaveCount(0);
-      if (!(await page.getByTestId('more-menu').isVisible())) {
-        await page.getByTestId('rail-more').click();
-      }
-      await expect(page.getByTestId('more-show-sketch-dimensions')).toContainText('On');
     } finally {
       await driver.dispose();
     }

@@ -287,7 +287,7 @@ export function classifyNamedView(camera: CameraState): NamedView {
   return best;
 }
 
-/** Short top-rail label, e.g. "Top · Ortho" or "Iso · Persp". */
+/** Short status-pill view label, e.g. "Top · Ortho" or "Iso · Persp". */
 export function formatViewLabel(camera: CameraState): string {
   const name = VIEW_LABELS[classifyNamedView(camera)];
   const proj = camera.projection === 'orthographic' ? 'Ortho' : 'Persp';

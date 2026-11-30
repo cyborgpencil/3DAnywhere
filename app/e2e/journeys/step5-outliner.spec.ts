@@ -10,7 +10,8 @@ test.describe('step 5 outliner and hierarchy journey', () => {
     const harness = createHarnessClient(page);
     try {
       await harness.reset({ deterministicIds: true, withActiveSketch: true });
-      await page.getByTestId('top-rail-outliner').click();
+      await page.getByTestId('rail-features').click();
+      await page.getByTestId('features-open-outliner').click();
       await expect(page.getByTestId('outliner-panel')).toBeVisible();
       await expect(page.getByTestId('outliner-panel')).toHaveAttribute('data-docked', 'true');
 

@@ -71,24 +71,26 @@ test('offline after one online visit: the engine loads and Extrude makes a solid
       await harness.waitForSolverReady();
       await harness.reset({ deterministicIds: true, withActiveSketch: true });
       await harness.startKernel();
-      const kernelStatus = page.getByTestId('kernel-status');
-      await expect(kernelStatus).toHaveAttribute('data-status', /^(ready|error)$/, {
+      const shell = page.getByTestId('app-shell');
+      await expect(shell).toHaveAttribute('data-kernel-status', /^(ready|error)$/, {
         timeout: KERNEL_WAIT_MS,
       });
-      // On failure, report the kernel's own error text (e.g. the WASM fetch failing offline).
-      expect(await kernelStatus.getAttribute('data-status'), await kernelStatus.innerText()).toBe(
-        'ready',
-      );
+      // On failure, report the status-pill error text (e.g. the WASM fetch failing offline).
+      expect(
+        await shell.getAttribute('data-kernel-status'),
+        await page.getByTestId('status-pill').innerText(),
+      ).toBe('ready');
 
       await page.getByTestId('rail-tool-sketch.rect').click();
       await driver.tap({ dx: 0, dy: 0 });
       await driver.tap({ dx: 120, dy: -80 });
       await page.getByTestId('tool-popup-apply').click();
-      await page.getByTestId('rail-extrude').click();
+      await page.getByTestId('mode-part').click();
+      await page.getByTestId('rail-part-extrude').click();
       await expect(page.getByTestId('extrude-panel')).toBeVisible();
       await expect(page.getByTestId('extrude-apply')).toBeEnabled();
       await page.getByTestId('extrude-apply').click();
-      await expect(page.getByTestId('toast-bar')).toContainText('Extrude applied');
+      await expect(page.getByTestId('status-pill')).toContainText('Extrude applied');
 
       await expect
         .poll(

@@ -244,6 +244,7 @@ type RuntimeActionHookDeps = {
   readonly handleCancel: () => void;
   readonly handleUndo: () => void;
   readonly handleRedo: () => void;
+  readonly onExtrudeTap?: (() => void) | undefined;
 };
 
 function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppActionId): void {
@@ -252,6 +253,10 @@ function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
     deps.cancelEditDimension();
     deps.clearConstraintSelection();
     deps.requestLeaveOrSwitch(mapped);
+    return;
+  }
+  if (action === 'tool.extrude') {
+    deps.onExtrudeTap?.();
     return;
   }
   if (action === 'tool.leave') {

@@ -116,7 +116,6 @@ test.describe('sketch.line input parity journey', () => {
 
       await page.getByTestId('tool-popup-apply').click();
       await expect(page.getByTestId('canvas-overlays')).toContainText('Profile 1 · closed');
-      await expect(page.getByTestId('rail-extrude')).toBeVisible();
       expect(await harness.readDocument()).toEqual(EXPECTED_LINE_LOOP_DOC);
 
       // Leaving with unapplied work opens Apply / Discard prompt; Discard keeps document untouched.
@@ -129,6 +128,9 @@ test.describe('sketch.line input parity journey', () => {
       await expect(page.getByTestId('leave-tool-prompt')).toHaveCount(0);
       await expect(page.getByTestId('tool-popup')).toHaveCount(0);
       expect(await harness.readDocument()).toEqual(EXPECTED_LINE_LOOP_DOC);
+
+      await page.getByTestId('mode-part').click();
+      await expect(page.getByTestId('rail-part-extrude')).toBeEnabled();
     } finally {
       await driver.dispose();
     }

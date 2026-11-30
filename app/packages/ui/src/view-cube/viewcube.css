@@ -87,6 +87,30 @@
   pointer-events: none;
 }
 
+.vc-tools {
+  position: absolute;
+  left: 0;
+  top: 46px;
+  width: 44px;
+  display: flex;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+.vc-tools .view-tools {
+  display: grid;
+  grid-template-columns: repeat(2, 20px);
+  gap: 2px;
+  overflow: visible;
+}
+
+.vc-tools .view-tools__btn {
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+  border-radius: 5px;
+}
+
 .vc-sat {
   position: absolute;
   width: 44px;
@@ -309,4 +333,15 @@
   font-size: 11px;
   line-height: 1.35;
   color: var(--color-text-muted);
+}
+
+@media (min-width: 1000px) {
+  .new-sketch-panel__sec {
+    font-size: 11px;
+  }
+  .vc-sat__chip {
+    font-size: 11px;
+    height: 20px;
+    line-height: 18px;
+  }
 }

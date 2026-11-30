@@ -1,4 +1,4 @@
-import type { Feature, NodeId, RollbackTarget } from '@3da/core';
+import type { CameraState } from '@3da/core';
 import {
   boxSelectWorldSolids,
   pickWorldSolid,
@@ -9,36 +9,10 @@ import {
   ExtrudePanel,
   ModelSelectLayer,
   SelectionFilters,
-  TimelineStrip,
   type SelectionFilterState,
 } from '@3da/ui';
-import type { CameraState } from '@3da/core';
 import type { ReactElement } from 'react';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
-
-export function KernelStatusBadge(props: {
-  readonly status: 'idle' | 'loading' | 'ready' | 'error';
-  readonly error: string | null;
-}): ReactElement {
-  if (props.status === 'idle') {
-    return <div data-testid="kernel-status" data-status="idle" hidden />;
-  }
-  const label =
-    props.status === 'ready'
-      ? 'Kernel ready'
-      : props.status === 'error'
-        ? (props.error ?? 'Kernel error')
-        : 'Loading kernel';
-  return (
-    <div
-      className={`kernel-status${props.status === 'error' ? ' kernel-status--error' : ''}`}
-      data-testid="kernel-status"
-      data-status={props.status}
-    >
-      {label}
-    </div>
-  );
-}
 
 export function ModelFilterRail(props: {
   readonly visible: boolean;
@@ -63,24 +37,14 @@ export function ModelFilterRail(props: {
 export type ModelWorkspaceChromeProps = {
   readonly openSketch?: boolean | undefined;
   readonly onThickness?: ((value: number) => void) | undefined;
-  readonly kernelStatus: 'idle' | 'loading' | 'ready' | 'error';
-  readonly kernelError: string | null;
   readonly draft: ExtrudeDraft | null;
   readonly editingName?: string | undefined;
   readonly canApply: boolean;
   readonly onDistance: (value: number) => void;
-  readonly onDirection: (value: ExtrudeDraft['direction']) => void;
+  readonly onDirection: (value: ExtrudeDirection) => void;
   readonly onOperation: (value: 'add' | 'cut') => void;
   readonly onApply: () => void;
   readonly onCancel: () => void;
-  readonly features: readonly Feature[];
-  readonly rollback: RollbackTarget;
-  readonly selectedFeatureId: NodeId | null;
-  readonly onSelectFeature: (id: NodeId) => void;
-  readonly onEditFeature: (id: NodeId) => void;
-  readonly onSuppress: (id: NodeId, suppressed: boolean) => void;
-  readonly onRollbackAfter: (id: NodeId | null) => void;
-  readonly onMove: (id: NodeId, direction: -1 | 1) => void;
   readonly selectEnabled: boolean;
   readonly multi: boolean;
   readonly camera: CameraState;
@@ -89,6 +53,8 @@ export type ModelWorkspaceChromeProps = {
   readonly filters: SelectionFilterState;
   readonly onSelectHits: (hits: readonly ModelSelectionRef[], additive: boolean) => void;
 };
+
+type ExtrudeDirection = ExtrudeDraft['direction'];
 
 function hitsForTap(
   props: ModelWorkspaceChromeProps,
@@ -107,7 +73,6 @@ function hitsForTap(
 export function ModelWorkspaceChrome(props: ModelWorkspaceChromeProps): ReactElement {
   return (
     <>
-      <KernelStatusBadge status={props.kernelStatus} error={props.kernelError} />
       {props.draft !== null ? (
         <ExtrudePanel
           distanceMm={props.draft.distanceMm}
@@ -125,16 +90,6 @@ export function ModelWorkspaceChrome(props: ModelWorkspaceChromeProps): ReactEle
           onCancel={props.onCancel}
         />
       ) : null}
-      <TimelineStrip
-        features={props.features}
-        rollback={props.rollback}
-        selectedFeatureId={props.selectedFeatureId}
-        onSelect={props.onSelectFeature}
-        onEdit={props.onEditFeature}
-        onSuppress={props.onSuppress}
-        onRollbackAfter={props.onRollbackAfter}
-        onMove={props.onMove}
-      />
       <ModelSelectLayer
         enabled={props.selectEnabled}
         multi={props.multi}

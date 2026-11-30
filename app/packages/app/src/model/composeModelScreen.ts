@@ -1,14 +1,10 @@
 import { createElement, Fragment, type ReactNode } from 'react';
-import { defaultIsoCamera } from '../../../features/view-cube/src/index';
-import type { SketchScreenProps } from '@3da/ui';
-import { jumpCameraTo } from '../cameraAnimation';
-import type { AppRuntime } from '../runtime';
-import type { ModelWorkspace } from './useModelWorkspace';
-import type { OpenMenuKind } from '@3da/ui';
-import type { OutlinerWorkspace } from '../outliner/useOutliner';
+import type { OpenMenuKind, SketchScreenProps } from '@3da/ui';
 import type { ProjectFilesWorkspace } from '../files/useProjectFiles';
+import type { OutlinerWorkspace } from '../outliner/useOutliner';
+import type { ModelWorkspace } from './useModelWorkspace';
 
-/** Merges Extrude/timeline/model-mode controls onto assembled SketchScreen props. */
+/** Merges Extrude, timeline, kernel status, Outliner, and file-menu props onto SketchScreen props. */
 export function composeModelScreenProps(
   assembled: Omit<
     SketchScreenProps,
@@ -16,7 +12,6 @@ export function composeModelScreenProps(
   > & {
     readonly viewChrome: ReactNode;
   },
-  runtime: AppRuntime,
   modelUi: ModelWorkspace,
   setOpenMenu: (value: OpenMenuKind) => void,
   outliner: OutlinerWorkspace,
@@ -24,6 +19,17 @@ export function composeModelScreenProps(
 ): typeof assembled {
   return {
     ...assembled,
+    kernelStatus: modelUi.kernelStatus,
+    kernelError: modelUi.kernelError,
+    extrudeOpen: modelUi.extrudeOpen,
+    canExtrude: assembled.canExtrude || modelUi.hasExtrudeProfile,
+    timeline: {
+      ...modelUi.timeline,
+      onEdit: (featureId) => {
+        setOpenMenu('none');
+        modelUi.timeline.onEdit(featureId);
+      },
+    },
     viewChrome: createElement(
       Fragment,
       null,
@@ -34,27 +40,10 @@ export function composeModelScreenProps(
     ),
     onToggleOutliner: outliner.toggle,
     outlinerOpen: outliner.open,
-    fileMenu: {
-      ...files.fileMenu,
-      showSketchDimensions: assembled.showSketchDimensions,
-      onToggleShowSketchDimensions: assembled.onToggleShowSketchDimensions,
-    },
-    onProjectNameTap: files.onProjectNameTap,
-    appMode: modelUi.appMode,
-    onSelectModeModel: () => {
-      jumpCameraTo(runtime, defaultIsoCamera(runtime.store.getCamera()));
+    fileMenu: files.fileMenu,
+    onExtrudeTap: () => {
       setOpenMenu('none');
-      modelUi.setAppMode('model');
+      modelUi.onExtrudeTap();
     },
-    onSelectMode3dView: () => {
-      assembled.onSelectMode3dView();
-      modelUi.setAppMode('3d-view');
-    },
-    onSelectModeSketch: () => {
-      assembled.onSelectModeSketch();
-      modelUi.setAppMode('sketch');
-    },
-    onExtrudeTap: modelUi.onExtrudeTap,
-    selectionFilters: modelUi.filterRail,
   };
 }

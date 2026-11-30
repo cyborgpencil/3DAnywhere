@@ -21,6 +21,7 @@ const FOLD_X = 376;
 
 export type OutlinerWorkspace = {
   readonly open: boolean;
+  readonly selectedSketchId: NodeId | null;
   readonly toggle: () => void;
   readonly panel: ReactElement | null;
 };
@@ -41,6 +42,7 @@ function selectNode(runtime: AppRuntime, nodeId: NodeId): void {
 }
 
 function bindHeaderDrag(
+  runtime: AppRuntime,
   docked: boolean,
   floatLeft: number,
   floatTop: number,
@@ -55,8 +57,9 @@ function bindHeaderDrag(
     event.preventDefault();
     const startX = event.clientX;
     const startY = event.clientY;
-    const originLeft = docked ? 0 : floatLeft;
-    const originTop = docked ? 52 : floatTop;
+    const canvasWidth = runtime.getCanvasSize().width;
+    const originLeft = docked ? Math.max(16, canvasWidth - 86 - 276) : floatLeft;
+    const originTop = docked ? 56 : floatTop;
     const move = (ev: PointerEvent): void => {
       setDocked(false);
       setFloatLeft(Math.max(0, originLeft + ev.clientX - startX));
@@ -65,7 +68,7 @@ function bindHeaderDrag(
     const up = (ev: PointerEvent): void => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
-      if (ev.clientX < FOLD_X) {
+      if (ev.clientX > FOLD_X) {
         setDocked(true);
       }
     };
@@ -100,6 +103,7 @@ export function useOutliner(runtime: AppRuntime): OutlinerWorkspace {
     setDocked,
     selectNode,
     onHeaderPointerDown: bindHeaderDrag(
+      runtime,
       docked,
       floatLeft,
       floatTop,
@@ -108,6 +112,8 @@ export function useOutliner(runtime: AppRuntime): OutlinerWorkspace {
       setFloatTop,
     ),
   });
+  const selectedSketchId =
+    selectedId !== null && doc.nodes[selectedId]?.kind === 'sketch' ? selectedId : null;
   const panel = open ? (
     <OutlinerPanel
       rows={rows}
@@ -125,6 +131,7 @@ export function useOutliner(runtime: AppRuntime): OutlinerWorkspace {
   ) : null;
   return {
     open,
+    selectedSketchId,
     toggle: () => {
       setOpen((value) => !value);
     },
