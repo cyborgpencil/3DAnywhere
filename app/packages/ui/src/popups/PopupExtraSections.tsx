@@ -20,8 +20,6 @@ export type ConstrainGridProps = {
 
 export type OverConstraintBannerProps = {
   readonly message: string;
-  readonly swapButtonLabel: string | null;
-  readonly onSwap?: (() => void) | undefined;
 };
 
 /** Renders the PICKS section in Dimension and Constrain popups (dims.py & 3dv-05). */
@@ -102,16 +100,6 @@ export function PopupOverConstraintBanner({
         <span aria-hidden="true">⚠ </span>
         {banner.message}
       </div>
-      {banner.swapButtonLabel && banner.onSwap ? (
-        <button
-          type="button"
-          className="refbtn"
-          onClick={banner.onSwap}
-          data-testid="overconstraint-swap-btn"
-        >
-          {banner.swapButtonLabel}
-        </button>
-      ) : null}
     </div>
   );
 }

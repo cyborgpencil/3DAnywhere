@@ -39,6 +39,7 @@ function previewFeature(next: ExtrudeDraft): Feature {
       profileId: null,
       distanceMm: next.distanceMm,
       direction: next.direction,
+      thicknessMm: next.thicknessMm ?? 0,
       targetBodyIds: next.targetBodyIds,
     };
   }
@@ -51,6 +52,7 @@ function previewFeature(next: ExtrudeDraft): Feature {
     profileId: null,
     distanceMm: next.distanceMm,
     direction: next.direction,
+    thicknessMm: next.thicknessMm ?? 0,
   };
 }
 
@@ -63,6 +65,7 @@ function draftFromFeature(
   return {
     distanceMm: feature.distanceMm,
     direction: feature.direction,
+    thicknessMm: feature.thicknessMm ?? 0,
     operation: isCut ? 'cut' : 'add',
     sketchId: feature.sketchId,
     targetBodyIds: isCut ? feature.targetBodyIds : selectedBodyIds(selected, meshes),
@@ -104,7 +107,7 @@ function commitDraft(
   clear: () => void,
 ): void {
   if (!deps.hasExtrudeProfile) {
-    deps.showToast('Draw a closed profile before Extrude', 'warn');
+    deps.showToast('Draw something before Extrude', 'warn');
     return;
   }
   try {
@@ -112,10 +115,12 @@ function commitDraft(
       const patch: {
         distanceMm: number;
         direction: ExtrudeDirection;
+        thicknessMm?: number;
         targetBodyIds?: readonly NodeId[];
       } = {
         distanceMm: draft.distanceMm,
         direction: draft.direction,
+        thicknessMm: draft.thicknessMm ?? 0,
       };
       if (draft.operation === 'cut') {
         patch.targetBodyIds = draft.targetBodyIds;
@@ -165,7 +170,7 @@ export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
     (feature?: Feature) => {
       const targetSketch = feature?.sketchId ?? deps.sketchId;
       if (targetSketch === null || !deps.sketchHasProfile(targetSketch)) {
-        deps.showToast('Draw a closed profile before Extrude', 'warn');
+        deps.showToast('Draw something before Extrude', 'warn');
         return;
       }
       deps.startKernel();

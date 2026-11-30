@@ -68,7 +68,7 @@ function tapSketchMm(runtime: ReturnType<typeof createAppRuntime>, xMm: number, 
 
 function sendAction(
   runtime: ReturnType<typeof createAppRuntime>,
-  action: 'tool.dimension' | 'tool.leave' | 'edit.delete' | 'edit.undo',
+  action: 'tool.dimension' | 'tool.leave' | 'edit.delete' | 'edit.undo' | 'session.apply',
 ): void {
   act(() => {
     runtime.dispatchIntent({ channel: 'action', action, timestampMs: 1 });
@@ -141,7 +141,7 @@ describe('Step 2: Dimensions, constraints, solver, and Edit Later UI', () => {
 
     // Draw a rectangle -> 4 auto-added H/V constraint icons shown by default.
     drawRect(runtime, rootEl, 60, 40);
-    const toggleBtn = findByTestId(rootEl, 'top-rail-constraints');
+    const toggleBtn = findByTestId(rootEl, 'rail-show-constraints');
     expect(toggleBtn?.getAttribute('aria-pressed')).toBe('true');
     expect(findAllByTestIdPrefix(rootEl, 'constraint-icon-')).toHaveLength(4);
 
@@ -176,8 +176,13 @@ describe('Step 2: Dimensions, constraints, solver, and Edit Later UI', () => {
       ),
     ).toBe(true);
 
-    // Tap icon -> delete bubble -> click Delete removes constraint.
+    // Tap selects only (no menu); hold / right-click opens Delete + Swap.
     clickEl(icons[0] ?? null);
+    expect(findByTestId(rootEl, 'constraint-delete-bubble')).toBeNull();
+    clickEl(icons[0] ?? null);
+    act(() => {
+      icons[0]?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    });
     expect(findByTestId(rootEl, 'constraint-delete-bubble')).not.toBeNull();
     clickEl(findByTestId(rootEl, 'constraint-delete-btn'));
     expect(findAllByTestIdPrefix(rootEl, 'constraint-icon-')).toHaveLength(3);
@@ -191,7 +196,7 @@ describe('Step 2: Dimensions, constraints, solver, and Edit Later UI', () => {
     expect(findAllByTestIdPrefix(rootEl, 'constraint-icon-')).toHaveLength(3);
   });
 
-  it('supports lock toggle, over-constraint reference/swap, and Edit Later geometry solve', async () => {
+  it('supports lock toggle, blocked over-constraint Apply, and Edit Later geometry solve', async () => {
     const { rootEl, runtime } = await mountWithRealSolver();
     drawRect(runtime, rootEl, 60, 40);
 
@@ -227,27 +232,34 @@ describe('Step 2: Dimensions, constraints, solver, and Edit Later UI', () => {
         ?.dimensions[widthDimId]?.locked,
     ).toBe(true);
 
-    // Over-constraint on top edge (y = 40, midpoint x = 30): warning + Apply adds reference.
+    // Over-constraint on top edge (y = 40, midpoint x = 30): banner, ✓ Apply greyed, no swap offer.
     clickEl(findByTestId(rootEl, 'rail-tool-dimensions.dimension'));
     tapSketchMm(runtime, 30, 40);
     const banner = findByTestId(rootEl, 'overconstraint-banner');
     expect(banner?.textContent).toContain('60.00');
-    const swapBtn = findByTestId(rootEl, 'overconstraint-swap-btn');
-    expect(swapBtn?.textContent).toContain('Use this one');
-    clickEl(findByTestId(rootEl, 'tool-popup-apply'));
-    const afterRef = getSketchNode(
-      runtime.store.getDocument(),
-      runtime.store.getDocument().activeSketchId ?? '',
-    );
-    const refDim = Object.values(afterRef?.dimensions ?? {}).find((d) => d.reference);
-    expect(refDim).toBeDefined();
-    expect(refDim?.locked).toBe(false);
-    expect(runtime.getSolverState().conflictsCount).toBe(0);
+    expect(findByTestId(rootEl, 'overconstraint-swap-btn')).toBeNull();
+    expect(findByTestId(rootEl, 'tool-popup-apply')?.hasAttribute('disabled')).toBe(true);
+    const dimCount = (): number =>
+      Object.keys(
+        getSketchNode(runtime.store.getDocument(), runtime.store.getDocument().activeSketchId ?? '')
+          ?.dimensions ?? {},
+      ).length;
+    const countBefore = dimCount();
+    sendAction(runtime, 'session.apply');
+    expect(dimCount()).toBe(countBefore);
 
-    // Undo reference, re-pick top edge, click Swap -> unlocks old bottom dim & locks top dim.
-    sendAction(runtime, 'edit.undo');
+    // ✗ Cancel drops it.
+    clickEl(findByTestId(rootEl, 'tool-popup-cancel'));
+    expect(findByTestId(rootEl, 'overconstraint-banner')).toBeNull();
+    expect(dimCount()).toBe(countBefore);
+
+    // Resolve by unlocking the old 60.00, then dimension the top edge.
+    clickEl(findByTestId(rootEl, 'rail-tool-dimensions.dimension'));
+    clickEl(findByTestId(rootEl, `dim-label-lock-${widthDimId}`));
+    clickEl(findByTestId(rootEl, 'rail-tool-dimensions.dimension'));
     tapSketchMm(runtime, 30, 40);
-    clickEl(findByTestId(rootEl, 'overconstraint-swap-btn'));
+    expect(findByTestId(rootEl, 'overconstraint-banner')).toBeNull();
+    clickEl(findByTestId(rootEl, 'tool-popup-apply'));
     const afterSwap = getSketchNode(
       runtime.store.getDocument(),
       runtime.store.getDocument().activeSketchId ?? '',

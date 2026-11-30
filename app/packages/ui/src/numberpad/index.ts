@@ -1,6 +1,8 @@
 export { NumberPad, type NumberPadProps } from './NumberPad';
 export {
+  evaluateNumberPadExpression,
   formatNumericValue,
+  isNumberPadExpression,
   getNextNumericFieldKey,
   mapKeyboardKeyToPadKey,
   openNumberPad,

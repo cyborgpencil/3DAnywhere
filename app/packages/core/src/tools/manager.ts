@@ -177,6 +177,10 @@ function applyCurrentSession(rt: ManagerRuntime): boolean {
   if (!tool || !rt.activeSession) {
     return false;
   }
+  // A conflicting size blocks ✓ Apply (DESIGN.md §8): keep the session so ✗ Cancel can drop it.
+  if (rt.activeSession.preview()?.overConstraint) {
+    return false;
+  }
   const committed = commitActiveSession(rt);
   detachActiveSession(rt);
   // Tool stays active after Apply by starting a fresh session of the same tool.

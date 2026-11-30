@@ -26,26 +26,27 @@ test.describe('3d-view.constrain journey', () => {
 
       // 2. Top-rail constraint icons toggle starts ON; toggle OFF hides icons.
       await page.getByTestId('rail-tool-sketch.line').click();
-      await expect(page.getByTestId('top-rail-constraints')).toHaveAttribute(
+      await expect(page.getByTestId('rail-show-constraints')).toHaveAttribute(
         'aria-pressed',
         'true',
       );
-      await page.getByTestId('top-rail-constraints').click();
-      await expect(page.getByTestId('top-rail-constraints')).toHaveAttribute(
+      await page.getByTestId('rail-show-constraints').click();
+      await expect(page.getByTestId('rail-show-constraints')).toHaveAttribute(
         'aria-pressed',
         'false',
       );
 
       // 3. Activate Constrain tool -> icons are always shown while Constrain is on.
       await page.getByTestId('rail-tool-3d-view.constrain').click();
-      await expect(page.getByTestId('top-rail-constraints')).toHaveAttribute(
+      await expect(page.getByTestId('rail-show-constraints')).toHaveAttribute(
         'aria-pressed',
         'true',
       );
 
       // Pick both lines -> Parallel/Perpendicular/Equal enabled; Concentric/Tangent disabled (greyed).
-      await driver.tap({ dx: 80, dy: 0 });
-      await driver.tap({ dx: 80, dy: -104 });
+      // Pick off the midpoints: the base line's auto Horizontal glyph sits at its middle.
+      await driver.tap({ dx: 40, dy: 0 });
+      await driver.tap({ dx: 40, dy: -92 });
       await expect(page.getByTestId('constrain-type-parallel')).toBeEnabled();
       await expect(page.getByTestId('constrain-type-perpendicular')).toBeEnabled();
       await expect(page.getByTestId('constrain-type-concentric')).toBeDisabled();
@@ -80,11 +81,15 @@ test.describe('3d-view.constrain journey', () => {
 
       // 4. Leave Constrain, turn icons ON, tap Parallel constraint icon, delete it, then undo!
       await page.getByTestId('rail-tool-3d-view.constrain').click();
-      await page.getByTestId('top-rail-constraints').click();
+      await page.getByTestId('rail-show-constraints').click();
       const iconBtn = page.getByTestId(`constraint-icon-${parallelCon?.id ?? ''}`);
       await expect(iconBtn).toBeVisible();
       await iconBtn.click();
+      await expect(page.getByTestId('constraint-delete-bubble')).toHaveCount(0);
+      // Hold the glyph to open Delete / Swap.
+      await iconBtn.click({ delay: 600 });
       await expect(page.getByTestId('constraint-delete-bubble')).toBeVisible();
+      await expect(page.getByTestId('constraint-swap-btn')).toContainText('Perpendicular');
       await page.getByTestId('constraint-delete-btn').click();
 
       const afterDelete = await harness.readDocument();

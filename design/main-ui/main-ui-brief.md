@@ -1,6 +1,6 @@
 # Main UI mockup brief (confirmed by the owner, Nov 29 2026)
 
-Render only when the owner says "go". Inner screen first: 2256 x 2504 (fold top to bottom).
+Rendered on the owner's "go" (2026-11-29, re-rendered 2026-11-30). Inner screen first: 2256 x 2504 (fold top to bottom). Frames: `mockups/main-ui-inner-v2.png`, `mockups/main-ui-inner-v2-outliner.png` (PNGs stay out of git; the HTML sources are committed).
 
 ## Inspirations
 - Nomad Sculpt: vertical tool columns on both edges, size/strength sliders by the thumb, floating quick buttons on the canvas.
@@ -27,4 +27,4 @@ Render only when the owner says "go". Inner screen first: 2256 x 2504 (fold top 
 ## Open questions
 - Guess: the hint pill shows the current status (part, mode, tool) when idle and switches to the pressed button's name during a press.
 - Guess: the outliner opens from a pull tab on the inner edge of the right rail, matching the Features pull tab on the left, and is closed by default.
-- v2 was rendered on 2026-11-29 (frames kept outside the repo).
+- App (2026-11-30): sketch mode uses the v2 side rails; a slim top rail (view tools, mode menu, Outliner, dimensions toggle) stays until the view-cube fan and Part screens are designed. Guess, in DESIGN.md §15.

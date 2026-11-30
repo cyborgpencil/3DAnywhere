@@ -122,19 +122,17 @@ function buildOverConstraintInfo(
   if (!conflictDim) {
     return {
       message:
-        'Over-constrained. This geometry is already locked by existing constraints. ✓ adds this one as a reference.',
+        'Over-constrained. This geometry is already fixed by other sizes or constraints. Change a value, or ✗ Cancel to drop this one.',
       conflictDimensionId: null,
       conflictValueText: null,
-      swapButtonLabel: null,
     };
   }
   const { valueText, entityName } = formatConflictDimension(sketch, conflictDim, units);
   const qualifier = entityName ? ` (${entityName})` : '';
   return {
-    message: `Over-constrained. This size is already locked by ${valueText}${qualifier}. ✓ adds this one as a reference.`,
+    message: `Over-constrained. ${valueText}${qualifier} already sets this size. Change a value, or ✗ Cancel to drop this one.`,
     conflictDimensionId: conflictDim.id,
     conflictValueText: valueText,
-    swapButtonLabel: `Use this one · unlock ${valueText}`,
   };
 }
 
@@ -262,7 +260,6 @@ export function evaluateCandidateConstraints(
       conflictValueText: conflictDim
         ? formatDimensionDisplayValue(conflictDim.kind, conflictDim.value, units)
         : null,
-      swapButtonLabel: null,
     },
   };
 }

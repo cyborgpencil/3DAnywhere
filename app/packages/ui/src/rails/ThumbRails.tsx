@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from 'react';
 import { UiIcon, type UiIconName } from '../components/Icons';
+import { ClosedProfileExtrudeButton, SketchLeftRail, SketchRightRail } from './SketchRails';
 
 export type RailToolItem = {
   readonly id: string;
@@ -28,6 +29,15 @@ export type ThumbRailsProps = {
   readonly onToggleMoreMenu: () => void;
   readonly onExtrudeTap: () => void;
   readonly selectionFilters?: ReactNode | undefined;
+  /** Show constraints toggle on the sketch rail (DESIGN.md §4, confirmed 2026-11-29). */
+  readonly constraintIconsVisible?: boolean | undefined;
+  readonly constraintIconsForcedOn?: boolean | undefined;
+  readonly onToggleConstraintIcons?: (() => void) | undefined;
+  /** True when the sketch has any geometry Extrude can use: closed profiles or open chains (DESIGN.md §8). */
+  readonly hasExtrudableGeometry?: boolean | undefined;
+  readonly appMode?: 'sketch' | '3d-view' | 'model' | undefined;
+  readonly onSelectModeSketch?: (() => void) | undefined;
+  readonly onSelectModeModel?: (() => void) | undefined;
 };
 
 function LeftUpperRail(): ReactElement {
@@ -214,23 +224,6 @@ function NoSketchRightRail(props: {
   );
 }
 
-function ClosedProfileExtrudeButton(props: { readonly onExtrudeTap: () => void }): ReactElement {
-  return (
-    <>
-      <div className="rail-sep" />
-      <button
-        type="button"
-        className="rb rb--extrude"
-        onClick={props.onExtrudeTap}
-        data-testid="rail-extrude"
-      >
-        <UiIcon name="extrude" size={22} />
-        <span>Extrude</span>
-      </button>
-    </>
-  );
-}
-
 function RightThumbRails({
   upperTools,
   lowerTools,
@@ -310,8 +303,16 @@ function RightThumbRails({
   );
 }
 
-/** Left and right M1 thumb rails matching design/DESIGN.md §4 and sketch.py. */
+/** Left and right thumb rails: main UI v2 side rails while a sketch is open (DESIGN.md §4); the no-sketch rails are unchanged. */
 export function ThumbRails(props: ThumbRailsProps): ReactElement {
+  if (props.hasActiveSketch !== false) {
+    return (
+      <>
+        <SketchLeftRail {...props} />
+        <SketchRightRail {...props} />
+      </>
+    );
+  }
   return (
     <>
       <LeftThumbRails

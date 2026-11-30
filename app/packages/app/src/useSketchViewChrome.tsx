@@ -79,6 +79,8 @@ export function useSketchViewChrome(deps: {
       lines={model.lines}
       polylines={model.polylines}
       points={model.points}
+      solids={deps.solids}
+      selectedSolids={deps.selectedSolids}
     />
   );
 

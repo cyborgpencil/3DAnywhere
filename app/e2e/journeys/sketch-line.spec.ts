@@ -1,5 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { addSketchDimensionCommand, addSketchEntityCommand } from '@3da/core';
+import {
+  addSketchConstraintCommand,
+  addSketchDimensionCommand,
+  addSketchEntityCommand,
+} from '@3da/core';
 import { createHarnessClient, createInputDriver } from '../drivers';
 import { buildExpectedResetDoc } from '../fixtures/sketchParityDoc';
 
@@ -13,6 +17,9 @@ const EXPECTED_LINE_LOOP_DOC = buildExpectedResetDoc((sketchId, nextId) => {
   const l2 = nextId();
   const l3 = nextId();
   const dClose = nextId();
+  // Auto constraints while drawing (DESIGN.md §8): each axis-aligned segment gets H or V.
+  const autoKinds = ['horizontal', 'vertical', 'horizontal', 'vertical'] as const;
+  const autoIds = [l0, l1, l2, l3].map(() => nextId());
   return [
     addSketchEntityCommand(sketchId, {
       id: p0,
@@ -79,6 +86,13 @@ const EXPECTED_LINE_LOOP_DOC = buildExpectedResetDoc((sketchId, nextId) => {
       reference: false,
       labelOffsetMm: { x: 0, y: 14 },
     }),
+    ...[l0, l1, l2, l3].map((lineId, i) =>
+      addSketchConstraintCommand(sketchId, {
+        id: autoIds[i] ?? '',
+        kind: autoKinds[i] ?? 'horizontal',
+        entityIds: [lineId],
+      }),
+    ),
   ];
 });
 

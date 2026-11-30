@@ -61,6 +61,15 @@ Every gate below runs in CI on every PR (`npm run check` runs them locally). **A
 - **Recovery:** Vitest (`packages\io\src\storage\storage.test.ts`, `packages\app\src\App.test.tsx`) and Playwright (`e2e\journeys\recovery.spec.ts`) simulate a tab going hidden mid-edit (`visibilitychange`) and a later launch, and assert the **Restore / Discard** prompt, both choices, 10-snapshot eviction, and `QuotaExceededError` handling. A real Android tab discard is a real-device check (§5).
 - **Import safety:** fixtures for an oversized file, a zip bomb, a path-traversal zip member, and XML with a DOCTYPE must be rejected, leave the document unchanged, and surface the import-rejected error. Caps are the guesses in `ARCHITECTURE.md` §15 until confirmed.
 - **Budgets:** a suite that records cold start, ten-feature rebuild time, worker memory, gzipped JS size (no WASM), and a frame-time / INP proxy. Phase 0 gate limits in `DEV-WORKFLOW.md` §6 are confirmed starting numbers and were met on both the headless Chromium baseline and the 2026-11-28 foldable inner screen (2256 × 2504), Chrome 158 measurement (numbers in `ARCHITECTURE.md` §8 and this file §5). Other figures in `ARCHITECTURE.md` §16 stay guesses until they are separately measured and ratcheted. Run `npm run spike:baseline` locally in `app\` for the full headless Chromium OCCT + planegcs baseline (writes `app\test-results\spike-baseline.json`, kept out of default `test:e2e` and CI). CI fails a PR over a budget.
+- **Final extrude shapes** (`e2e\journeys\final-extrude-shapes.spec.ts`, added 2026-11-30): five shapes are drawn with the real tools and extruded 10 mm with the real OCCT worker, in all three projects. Each test checks the harness `model.shapes` summary (volume, bounding box, face count) and waits for `data-solid-count` before a screenshot (`shape-N-*.png`, attached to the Playwright report in `test-results\`):
+  | # | Shape | Expected |
+  |---|---|---|
+  | 1 | Rectangle 30 × 20 | box, 6000 mm³, 30 × 20 × 10, 6 faces |
+  | 2 | Circle Ø 30 | cylinder, about 7069 mm³, 30 × 30 × 10 |
+  | 3 | Triangle (line chain 40 × 30) | prism, 6000 mm³, 40 × 30 × 10, 5 faces |
+  | 4 | Line + arc closed profile | about 6283 mm³, 40 × 20 × 10 |
+  | 5 | Open L (40 + 20) | surface at 0 mm (volume 0), then edited on the timeline to a 2 mm wall: 1200 mm³, 41 × 21 × 10 |
+- The suite today: 44 journeys × 3 projects = 132 Playwright tests, plus the Vitest unit and golden tests.
 - **Timeline and selection journeys** are added when those design folders exist (edit, suppress, rollback, reorder; face / edge / body and box select).
 - No telemetry is collected in any test.
 

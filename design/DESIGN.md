@@ -1,16 +1,16 @@
 # DESIGN.md - 3DAnywhere design and UX/UI
 
-Last updated: 2026-11-29
+Last updated: 2026-11-30
 
-**Main UI v2 (2026-11-29):** the inner-screen layout is now **side rails only, with no top bar** (inspired by Nomad Sculpt rails and Onshape's feature list, feature dialog and bottom tabs). It replaces the v1 top rail and M1 Thumb Rails layout in §§2, 4 and 8. Briefs: `main-ui\main-ui-brief.md` and `sketch\sketch-brief.md`. The app code still uses the v1 layout until coding resumes (coding paused 2026-11-29).
+**Main UI v2 (2026-11-29):** the inner-screen layout is now **side rails only, with no top bar** (inspired by Nomad Sculpt rails and Onshape's feature list, feature dialog and bottom tabs). It replaces the v1 top rail and M1 Thumb Rails layout in §§2, 4 and 8. Briefs: `main-ui\main-ui-brief.md` and `sketch\sketch-brief.md`. Coding resumed on 2026-11-30 (the owner's go): the app's sketch mode uses the v2 side rails. A slim top rail (view tools, mode menu, Outliner, dimensions toggle) stays in the app until the view-cube fan and Part screens are designed _(open question in §15)_.
 
 This file holds design and UX/UI only: screen, layout, look, tools, interactions, snapping, dimensions, frame conventions, planned Phase 1 screens (projects, timeline, selection, errors, settings, shortcuts), desktop conversion (§4) and open design questions. Project info, status, folders and working rules are in `..\AGENTS.md`. Code, storage and format plans are in `..\ARCHITECTURE.md`.
 
 ## 1. What is designed
 
 - **In:** Sketch mode on a plane. Add nodes, lines, rectangles, circles and arcs, type exact sizes, add dimensions and constraints, and finish with a sketch that has closed profiles, ready for Extrude.
-- **Also drawn:** the 3D view around the open sketch, the mode switch, the Outliner, the Constrain tool and new sketch planes (§8, frames in `3d-view\mockups\`).
-- **Next step, not designed yet:** Extrude, offered on the rail inside Sketch mode.
+- **Also drawn:** the 3D view around the open sketch, the mode switch, the Outliner, the Constrain tool and new sketch planes (§8, frames `sketch-15`, `sketch-16` and `main-ui-inner-v2-outliner`).
+- **Extrude:** offered on the rail inside Sketch mode, on closed and open sketches (§8 Open sketches and features; frames `sketch-4`, `sketch-6`).
 - **Planned for Phase 1, written in §§10–14, no frames yet:** project files and launch, the full timeline, Model selection, errors and diagnostics, system back, settings, shortcuts, command search and stylus behavior. Each needs a design folder and frames before any code (see `..\AGENTS.md`). Folder names _guessed:_ `project-files`, `timeline`, `selection`, `errors`.
 - **Desktop:** one app for mobile and desktop that adapts by screen size. Inner-screen navigation and tools convert automatically to desktop equivalents (2026-11-28). The conversion rules are in §4. One desktop frame so far: `design\desktop\mockups\desk-01-sketch-main.png` (the main sketch view with the tool bar, at 2560 × 1600).
 - **Out:** everything else, including the cover screen, other devices, cloud accounts and sync.
@@ -89,7 +89,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **One finger draws when a tool is active.** With no tool on (2026-11-27): **tap a node to select it, then drag it**; one finger on empty space or on an unselected node orbits. The stylus draws; **hover previews** (snap and highlight under the pen) and **palm rejection** are on (2026-11-28). There is **no side-button action** and pressure is ignored (2026-11-28). Two fingers pan and zoom. A keyboard or mouse plugged into the phone also works (shortcuts and command search: §14).
 - **Typed sizes:** every size can be typed **on the canvas** (fields next to the shape, e.g. X/Y, W/H, L/angle, Ø) **and in the popup**. Both show the same value.
   - A typed value locks (orange with a lock icon) and becomes a locked dimension (see §7). That includes a node's typed X/Y, which lock as dimensions from the origin.
-  - Tapping a canvas field opens the **app's number pad** at the lower right (2026-11-28). Its bottom row is `.`, `0` and a wide **Done**; a **Next** key jumps to the next field. Fields accept simple math such as `20+5` (confirmed 2026-11-29).
+  - Tapping a canvas field opens the **app's number pad** at the lower right (2026-11-28). Its bottom row is `.`, `0` and a wide **Done**; a **Next** key jumps to the next field. Fields accept simple math such as `20+5` (confirmed 2026-11-29): a **+ − × ÷** row sits above the digits, the caption shows the result, and **±** toggles the sign (frame `sketch-7-number-pad-math-v1`).
 - **Tool popup (feature dialog in v2):** a floating card near the active rail (§4, 2026-11-29; v1 placed it at the lower left). No tool-name heading; its own ✓ / ✗ is the only confirm / cancel pair.
   - It changes with the active tool.
   - **✓ Apply (green)** and **✗ Cancel (red)** sit at the top, followed by size, then location (X/Y), then tool options.
@@ -140,7 +140,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **Manual:** tap **Dimension** on the rail → tap the geometry (one pick: line, circle, arc; two picks: node + node or node + line) → drag or tap to place the label → type the value in the popup (canvas label and popup stay in sync) → **✓ Apply**.
 - **After ✓ Apply** (confirmed 2026-11-29): the Dimension tool stays active for the next pick. If you don't place the label, it goes to a default label spot.
 - **Dimension popup:** ✓ / ✗, then **Value** and **Precision**, then **Picks** (Pick 1, Pick 2), then **Type: Driving (locked) / Reference**. Circles always measure the diameter; arcs add **Show: Radius + angle / Radius / Angle**.
-- **Over-constraint** (confirmed 2026-11-29): the conflict is **highlighted** (the new label and the size that already sets it turn orange) and the **hint pill explains** which size already sets it. There is no automatic swap and no automatic offer to make either one a reference dimension. **✗ Cancel** drops the new dimension.
+- **Over-constraint** (confirmed 2026-11-29): the conflict is **highlighted** (the new label and the size that already sets it turn orange) and the **hint pill explains** which size already sets it. There is no automatic swap and no automatic offer to make either one a reference dimension. **✗ Cancel** drops the new dimension. _Guess (§15):_ **✓ Apply is greyed out** until the conflict is resolved (change the value, or unlock the other size). Frame `sketch-9-over-constraint-v1`.
 - **Defaults:** **mm**, precision **0.01**. **Inches are a display setting** (2026-11-28). Values are typed and shown in the current display unit; storage is always millimetres. Angles stay in degrees _(guess)_. In inches, default precision is **0.001 in** _(guess)_.
 - **Edit later:** tap any dimension value; the popup opens on its number field with the app number pad. Typing a locked size moves the geometry.
 
@@ -173,7 +173,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
   - A **locked segment does not block the drag:** dragging its node **unlocks that segment** (its label turns unlocked) and the length changes.
 - **Option B, add a closing line:** pick **Line**, tap one open end (it snaps green), then the other (green snap). The new closing segment's length is **locked** (orange with the lock), like any closing segment, and the popup is up. **✓ Apply** closes and fills the shape; **Line stays on**, and the toast says "tap Line again to leave".
 
-### View cube and view tools _(decided 2026-11-27; placement updated for main UI v2 on 2026-11-29; the v1 frame `vc-01` is outdated)_
+### View cube and view tools _(decided 2026-11-27; placement updated for main UI v2 on 2026-11-29; frame `main-ui-inner-v2`)_
 
 - **No top rail (v2, 2026-11-29):** the v1 top rail (breadcrumb, status, mode badge, input chips) is removed. Status shows in the hint pill (§4).
 - **The view cube does most of the navigation on the phone.** Tap a face, edge or corner to snap to that view (face → that view, edge → 45° view, corner → iso view). Named-view snaps (cube face/edge/corner, satellite face buttons, Look at, Home, Fit all, roll, Finish-to-iso, and New sketch look-at) animate over **200 ms ease-out**, matching the earlier app (decided 2026-11-29, replacing 280 ms ease-in-out). With the system setting **reduce motion** on (`prefers-reduced-motion: reduce`), snaps are instant (decided 2026-11-29). Orbit, pan, or zoom during a snap cancels it and takes over. Zoom +/−, Persp / Ortho, and cube or empty-space drag stay instantaneous. Drag the cube to orbit; a press becomes an orbit drag after **4 px** of travel (decided 2026-11-29, replacing 6 px), otherwise it is a tap. **View tools** (roll, Home, Fit all, Zoom, Pan, Persp / Ortho, Look at) are a **small fan of quick buttons next to the cube** (v2, 2026-11-29; replaces the top-rail placement).
@@ -185,14 +185,14 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
   - **Axis-tinted edges:** cube edges are tinted by the world axis they run along: X red, Y green, Z blue (Z up).
   - **Snaps:** 200 ms ease-out, instant with reduce motion, 4 px drag threshold (see above).
 
-### 3D view, modes and planes _(decided, 2026-11-27; frames `3dv-01`, `3dv-02`, `3dv-06`)_
+### 3D view, modes and planes _(decided, 2026-11-27; frames `sketch-15-sketch-in-3d-view-v1`, `sketch-16-new-sketch-on-face-v1`)_
 
 - **Rotating while sketching** (orbit, or a cube face/edge/corner that leaves the sketch's normal view) switches the view to **3D view**. The sketch stays open and editable in 3D and stays on its plane.
 - **Sketch planes:** you can **add a new plane**, or **use a selected face or plane** as the sketch plane.
 - **Mode switch (v2, 2026-11-29):** a **Sketch / Part** toggle at the top of the left rail; the rail tools swap to match. It replaces the v1 top-rail dropdown (Sketch · 3D view · Model · Assembly). _Open question (§15):_ where 3D view and Assembly live now.
 - **3D view rail** _(guess)_: when no sketch is open, the right rail holds New sketch · Plane · Axis, then Extrude · Measure · Move. New sketch opens a popup: **Use selected face**, **Add plane** (Offset / At angle / 3 nodes) or a base plane (XY / XZ / YZ).
 
-### Outliner _(decided 2026-11-27; placement updated for main UI v2 on 2026-11-29; frame `main-ui-inner-v2-outliner`; v1 frames `3dv-03`, `3dv-04` are outdated)_
+### Outliner _(decided 2026-11-27; placement updated for main UI v2 on 2026-11-29; frame `main-ui-inner-v2-outliner`)_
 
 - **Slides out from the right** (v2, 2026-11-29), mirroring the Feature list on the left. _Guess:_ it opens from a pull tab on the inner edge of the right rail and starts closed. While it is open, the right slider hides _(guess)_.
 - **Holds** the earlier app's **Origin, Bodies and Sketches** folders, plus groups, rename, show/hide, and a new **lock** option (orange when on) (2026-11-29).
@@ -202,15 +202,16 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - Each sketch lists its **constraints** under it.
 - **Hierarchy:** **Assembly › Component › Body and Sketch**. Components can nest. Each component lists its construction planes and axes. Plain folders are allowed.
 
-### Constraints v1 _(decided, 2026-11-27; frame `3dv-05`)_
+### Constraints v1 _(decided, 2026-11-27; frames `sketch-2-auto-constraints-v1`, `sketch-11-show-constraints-off-v1`)_
 
 - **Types:** coincident, horizontal, vertical, parallel, perpendicular, tangent, concentric, equal, midpoint, symmetric, fix.
-- **Auto-add while drawing** (confirmed 2026-11-29): **horizontal**, **vertical** and **perpendicular** lines, **coincident** when a node snaps onto another node or curve, and **tangent** for arcs.
+- **Auto-add while drawing** (confirmed 2026-11-29): **horizontal**, **vertical** and **perpendicular** lines, **coincident** when a node snaps onto another node or curve, and **tangent** for arcs. _Guess (§15):_ a segment within **1°** of an axis gets H or V; otherwise one within 1° of a right angle to the previous segment gets ⊥; an arc that leaves a line end within **2°** of its direction gets tangent. Typed angles are kept as typed (no H/V added).
 - **Manual:** select the geometry, then pick the constraint from the rail (**Constrain**); types that don't fit the picks are greyed _(guess)_; then ✓.
 - **Glyphs:** each constraint shows as a small glyph next to its geometry (for example H, V, ⊥, ═). Each glyph has a **44 px touch area** even when it looks tiny.
 - **Tap a glyph** selects that constraint, and the hint pill names it (for example "Horizontal").
-- **Hold a glyph** opens a small pop-up with **trash (Delete)** and a **swap** option (for example Horizontal → Vertical). It can also be deleted from the constraint list under the sketch in the Outliner. _(Proposed 2026-11-29, still under discussion; see §15.)_
+- **Hold a glyph** opens a small pop-up with **trash (Delete)** and a **swap** option (for example Horizontal → Vertical). It can also be deleted from the constraint list under the sketch in the Outliner. _(Proposed 2026-11-29, still under discussion; see §15.)_ Built that way on 2026-11-30: hold about **450 ms** (or right-click) opens Delete and Swap (H ↔ V, parallel ↔ perpendicular); the pop-up sits centred above the glyph _(guess)_; a tap only selects.
 - **Removed auto constraints are not re-added** the next time you drag.
+- **Closing a gap** (Option A drag-merge) removes any horizontal, vertical, parallel or perpendicular constraint that the merge makes impossible on the moved lines _(guess, §15)_.
 - **While Dimension is active,** glyphs stay visible but are not tappable, so mid-edge picks reach the geometry; tapping a glyph works again when Dimension is not the active tool _(guess, awaiting the owner; §15)_.
 - **Show constraints:** a toggle on the sketch-mode rail (confirmed 2026-11-29) hides or shows the glyphs when they crowd the sketch. _Guess (§15):_ it starts **on**, so glyphs show by default; turning it off hides them, except that they always show while the Constrain tool is active.
 
@@ -220,10 +221,10 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **Constraints are added automatically** as you draw and are easy to remove or add (Constraints v1 above).
 - **Open sketches are allowed.** You can leave a sketch open, add to it later, or select a point and snap it to close.
 - **Features work on any sketch:** open, closed, or not fully constrained.
-- **Extrude on an open sketch** makes a surface, and a **thickness** can be entered to thicken it into a **solid** (confirmed 2026-11-29). _Guess (§15):_ it starts at **0 mm** (a surface); entering a thickness makes a solid. Mockup `sketch-4-extrude-open-sketch-v1` (Result locked to Surface, 0 mm read-only) is **outdated** until it is re-rendered on the owner's "go".
+- **Extrude on an open sketch** makes a surface, and a **thickness** can be entered to thicken it into a **solid** (confirmed 2026-11-29). _Guess (§15):_ it starts at **0 mm** (a surface); entering a thickness makes a solid. Frames `sketch-4-extrude-open-sketch-v2` (0 mm, Result: Surface) and `sketch-6-extrude-open-thicken-v1`. _Guess (§15):_ the thickness is a wall centred on the path, with mitred corners and square ends; a surface (0 mm) cannot Cut.
 - **Cutting tool:** dropped for now (2026-11-29). The earlier app's sketch slice/split tool is kept as a reference for later.
 
-### Blocked move and auto-fix _(decided 2026-11-29; frame `sketch-5-blocked-move-autofix-v1`)_
+### Blocked move and auto-fix _(decided 2026-11-29; frame `sketch-5-blocked-move-autofix-v1`; not built yet)_
 
 - When you drag geometry and a constraint or dimension stops the move, the **blocking constraint is highlighted** (it glows orange, with the geometry it ties down).
 - The **hint pill** explains the problem and the fix (for example "Blocked by Horizontal on Line 2. Remove it to move this point up.").
@@ -235,8 +236,8 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **Inner-screen size:** those frames are **2256 × 2504 px** (2256 wide × 2504 tall). Laid out at 752 × 835 dp, rendered at 3x, trimmed to 2504 tall.
 - **Desktop size:** desktop frames are **2560 × 1600 px**, laid out and rendered at 1x (100% scaling; 2026-11-28).
 - **Only the app screen:** no captions, overview sheets or collages. An inner-screen frame opened full screen on the unfolded phone, or a desktop frame at 2560 × 1600, should look exactly like the app.
-- **Names:** `sketch-NN-<step>.png`, `dim-NN-<step>.png`, `gap-NN-<step>.png`, `vc-NN-<step>.png`, `3dv-NN-<step>.png`, `desk-NN-<step>.png`, and (v2) `main-ui-inner-vN*.png` and `sketch-N-<step>-vN.png`, numbered in flow order, in each feature's `mockups\` folder. The frame lists with captions are in `design\README.md`.
-- **Every inner-screen frame follows §2 to §4:** no controls or popups on the crease, no top bar, rails on the side edges (main UI v2, 2026-11-29). Frames drawn with the v1 top rail are listed as outdated in `design\README.md`. Desktop frames follow the desktop conversion rules in §4.
+- **Names:** `main-ui-inner-vN*.png`, `sketch-N-<step>-vN.png` and `desk-NN-<step>.png`, numbered in flow order, in each feature's `mockups\` folder. The frame lists with captions are in `design\README.md`.
+- **Every inner-screen frame follows §2 to §4:** no controls or popups on the crease, no top bar, rails on the side edges (main UI v2, 2026-11-29). The v1 frames were replaced on 2026-11-30 (mapping in `design\README.md`). Desktop frames follow the desktop conversion rules in §4.
 
 ## 10. Launch, projects and files (planned, no frames yet)
 
@@ -400,6 +401,16 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
   - Extrude on an open sketch starts at 0 mm (a surface); entering a thickness makes a solid.
   - Glyphs while Dimension is active: visible but not tappable (guess, awaiting the owner).
   - Empty-canvas tap after the last point is placed: shrinks the dialog to a pill, the tool stays active, and tapping the pill reopens it (guess, awaiting the owner).
-  - Mockup `sketch-4-extrude-open-sketch-v1` is outdated pending a re-render on the owner's "go".
   - Blocked move: "tool tip" = the hint pill; "bottom rail" = the bottom tab strip; the auto-fix is usually removing the constraint (or swapping it, or a reference dimension), with Apply and Not now; the blocking glyph glows orange.
   - With the v2 Sketch / Part toggle, where do 3D view and Assembly live?
+- **Built 2026-11-30, guesses to confirm:**
+  - Over-constrained dimension: ✓ Apply greyed out until the conflict is resolved; ✗ Cancel drops it.
+  - The slim top rail stays in the app (view tools, mode menu, Outliner, dimensions toggle) until the view-cube fan and Part screens are designed; the v2 side rails apply in sketch mode.
+  - Auto constraints: 1° for H / V / ⊥, 2° for arc tangent; typed angles get no H / V.
+  - Glyph hold menu: about 450 ms (or right-click), centred above the glyph.
+  - Closing a gap removes H / V / parallel / perpendicular constraints the merge makes impossible.
+  - Open-sketch thickness: a wall centred on the path, mitred corners, square ends; a 0 mm surface cannot Cut.
+- **Follow-ups (open, 2026-11-30):**
+  - The blocked-move auto-fix prompt (frame `sketch-5`) is not built yet; a blocked drag still just stops.
+  - In the off-axis 3D view, constraint glyphs and dimension tags drift away from their geometry while the camera turns (seen before this update; not fixed).
+  - Code cleanup: the dimension tool's internal `swapConflictDimId` path is no longer reachable from the UI and should be removed.

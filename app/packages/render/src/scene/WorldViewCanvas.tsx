@@ -57,7 +57,7 @@ export type WorldViewCanvasProps = {
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
 };
 
-const BG = 0x141619;
+const BG = 0x1b1e21;
 const GRID = 0x3a4148;
 const AXIS_X = 0xd14a4a;
 const AXIS_Y = 0x3cbf6e;
@@ -218,6 +218,7 @@ export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
       ref={canvasRef}
       className={`world-view${props.visible ? ' world-view--active' : ''}`}
       data-testid="world-view-canvas"
+      data-solid-count={props.solids?.length ?? 0}
       width={Math.max(1, Math.floor(props.viewport.width))}
       height={Math.max(1, Math.floor(props.viewport.height))}
       hidden={!props.visible}

@@ -3,6 +3,7 @@ import {
   addSketchEntityCommand,
   createSessionUndoStack,
   type Command,
+  type NodeId,
   type ParamValue,
   type Point2D,
   type SnapResult,
@@ -12,8 +13,8 @@ import {
   type ToolSession,
   type Vec2Mm,
 } from '@3da/core';
-import { computeThreePointArc, distanceMm } from '@3da/sketch';
-import { buildLockedDimension, projectAndSnap } from '../shared/helpers';
+import { buildArcTangentAutoConstraints, computeThreePointArc, distanceMm } from '@3da/sketch';
+import { buildLockedDimension, getActiveSketch, projectAndSnap } from '../shared/helpers';
 import { ARC_PARAMS } from './params';
 import {
   applyTypedArcRadius,
@@ -28,6 +29,28 @@ import {
 
 export const ARC_TOOL_ID = 'sketch.arc';
 
+/** Reuses an existing point id, or adds a new point and returns its id. */
+function pushArcPoint(
+  ctx: ToolContext,
+  commands: Command[],
+  sketchId: NodeId,
+  at: { readonly x: number; readonly y: number },
+  existingId: NodeId | null | undefined,
+): NodeId {
+  if (existingId) return existingId;
+  const id = ctx.nextId();
+  commands.push(
+    addSketchEntityCommand(sketchId, {
+      id,
+      kind: 'point',
+      xMm: at.x,
+      yMm: at.y,
+      construction: false,
+    }),
+  );
+  return id;
+}
+
 function buildArcApplyCommands(ctx: ToolContext, state: ArcSessionState): readonly Command[] {
   const sketchId = ctx.getDocument().activeSketchId;
   if (sketchId === null || !state.startMm || !state.endMm || !state.midMm) {
@@ -39,40 +62,9 @@ function buildArcApplyCommands(ctx: ToolContext, state: ArcSessionState): readon
   }
 
   const commands: Command[] = [];
-  const startId = state.startExistingPointId ?? ctx.nextId();
-  if (!state.startExistingPointId) {
-    commands.push(
-      addSketchEntityCommand(sketchId, {
-        id: startId,
-        kind: 'point',
-        xMm: state.startMm.x,
-        yMm: state.startMm.y,
-        construction: false,
-      }),
-    );
-  }
-  const endId = state.endExistingPointId ?? ctx.nextId();
-  if (!state.endExistingPointId) {
-    commands.push(
-      addSketchEntityCommand(sketchId, {
-        id: endId,
-        kind: 'point',
-        xMm: state.endMm.x,
-        yMm: state.endMm.y,
-        construction: false,
-      }),
-    );
-  }
-  const midId = ctx.nextId();
-  commands.push(
-    addSketchEntityCommand(sketchId, {
-      id: midId,
-      kind: 'point',
-      xMm: state.midMm.x,
-      yMm: state.midMm.y,
-      construction: false,
-    }),
-  );
+  const startId = pushArcPoint(ctx, commands, sketchId, state.startMm, state.startExistingPointId);
+  const endId = pushArcPoint(ctx, commands, sketchId, state.endMm, state.endExistingPointId);
+  const midId = pushArcPoint(ctx, commands, sketchId, state.midMm, undefined);
 
   const arcId = ctx.nextId();
   commands.push(
@@ -86,6 +78,20 @@ function buildArcApplyCommands(ctx: ToolContext, state: ArcSessionState): readon
     }),
   );
 
+  if (state.typedRadiusMm === null && state.typedSweepDeg === null) {
+    // Auto tangent when the arc leaves a line end along the line (DESIGN.md §8).
+    commands.push(
+      ...buildArcTangentAutoConstraints({
+        sketchId,
+        arcId,
+        sketch: getActiveSketch(ctx),
+        startPointId: state.startExistingPointId ?? null,
+        endPointId: state.endExistingPointId ?? null,
+        centerMm: geom.centerMm,
+        nextId: ctx.nextId,
+      }),
+    );
+  }
   if (state.typedRadiusMm !== null) {
     commands.push(
       addSketchDimensionCommand(

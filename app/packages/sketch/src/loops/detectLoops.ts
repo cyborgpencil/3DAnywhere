@@ -11,7 +11,7 @@ import { distanceMm, roundCoordMm } from '../geometry/primitives';
 import { buildCoincidentPointMap } from './coincidentGroups';
 import type { ClosedProfile, OpenPath, SketchTopologyAnalysis } from './types';
 
-type EdgeRecord = {
+export type EdgeRecord = {
   readonly id: NodeId;
   readonly kind: 'line' | 'arc';
   readonly startPointId: NodeId;
@@ -37,7 +37,7 @@ function getPointEntity(
   return ent?.kind === 'point' ? ent : null;
 }
 
-function collectEdges(sketch: SketchNode): EdgeRecord[] {
+export function collectEdges(sketch: SketchNode): EdgeRecord[] {
   const edges: EdgeRecord[] = [];
   const canonical = buildCoincidentPointMap(sketch);
   const canon = (id: NodeId): NodeId => canonical.get(id) ?? id;
@@ -94,7 +94,7 @@ function collectEdges(sketch: SketchNode): EdgeRecord[] {
   return edges;
 }
 
-function pruneToTwoCore(edges: readonly EdgeRecord[]): EdgeRecord[] {
+export function pruneToTwoCore(edges: readonly EdgeRecord[]): EdgeRecord[] {
   const active = new Map<NodeId, EdgeRecord>(edges.map((e) => [e.id, e]));
   let changed = true;
   while (changed) {
@@ -233,7 +233,7 @@ function traceFaceWalk(
 
 type RawClosedProfile = Omit<ClosedProfile, 'id' | 'index' | 'label'>;
 
-function extractPolygonProfiles(twoCoreEdges: readonly EdgeRecord[]): {
+export function extractPolygonProfiles(twoCoreEdges: readonly EdgeRecord[]): {
   readonly profiles: RawClosedProfile[];
   readonly closedEdgeIds: Set<NodeId>;
 } {

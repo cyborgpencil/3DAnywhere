@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addSketchEntityCommand } from '@3da/core';
+import { addSketchConstraintCommand, addSketchEntityCommand } from '@3da/core';
 import { createHarnessClient, createInputDriver } from '../drivers';
 import { buildExpectedResetDoc } from '../fixtures/sketchParityDoc';
 
@@ -11,6 +11,9 @@ const EXPECTED_CLOSED_BY_DRAG_DOC = buildExpectedResetDoc((sketchId, nextId) => 
   const l0 = nextId();
   const l1 = nextId();
   const l2 = nextId();
+  // Auto H / V from drawing; the last segment's Horizontal is dropped when the gap is closed.
+  const h0 = nextId();
+  const v1 = nextId();
   return [
     addSketchEntityCommand(sketchId, {
       id: p0,
@@ -54,6 +57,8 @@ const EXPECTED_CLOSED_BY_DRAG_DOC = buildExpectedResetDoc((sketchId, nextId) => 
       endPointId: p0,
       construction: false,
     }),
+    addSketchConstraintCommand(sketchId, { id: h0, kind: 'horizontal', entityIds: [l0] }),
+    addSketchConstraintCommand(sketchId, { id: v1, kind: 'vertical', entityIds: [l1] }),
   ];
 });
 
@@ -78,7 +83,8 @@ test.describe('close-gap Option A drag-merge journey', () => {
       await page.getByTestId('rail-tool-sketch.line').click();
 
       await expect(page.getByTestId('open-end-tag')).toHaveCount(2);
-      await expect(page.getByTestId('rail-extrude')).toHaveCount(0);
+      // An open sketch can still be extruded (surface at 0 mm, solid with a thickness; DESIGN.md §8).
+      await expect(page.getByTestId('rail-extrude')).toBeVisible();
 
       // No tool active: tap open end at (0, 0) to select it, then drag to partner (0, 20).
       await driver.tap({ dx: 0, dy: 0 });

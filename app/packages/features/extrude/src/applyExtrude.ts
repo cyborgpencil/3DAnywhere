@@ -17,6 +17,8 @@ export type ExtrudeDraft = {
   readonly operation: 'add' | 'cut';
   readonly sketchId: NodeId;
   readonly targetBodyIds: readonly NodeId[];
+  /** Open sketches: wall thickness in mm (0 = surface). */
+  readonly thicknessMm?: number | undefined;
 };
 
 function nextFeatureName(doc: ProjectDocument, kind: 'extrude' | 'cut'): string {
@@ -73,6 +75,9 @@ export function applyExtrudeDraft(
     profileId: null,
     distanceMm: draft.distanceMm,
     direction: draft.direction,
+    ...(draft.thicknessMm !== undefined && draft.thicknessMm > 0
+      ? { thicknessMm: draft.thicknessMm }
+      : {}),
   };
   const feature: ExtrudeFeature | CutFeature =
     draft.operation === 'cut'

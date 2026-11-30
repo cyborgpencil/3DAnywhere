@@ -1,7 +1,9 @@
 export { UiIcon, type UiIconName, type UiIconProps } from './components/Icons';
 export {
   NumberPad,
+  evaluateNumberPadExpression,
   formatNumericValue,
+  isNumberPadExpression,
   getNextNumericFieldKey,
   mapKeyboardKeyToPadKey,
   openNumberPad,

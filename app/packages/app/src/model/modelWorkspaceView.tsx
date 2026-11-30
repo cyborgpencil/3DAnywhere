@@ -11,6 +11,7 @@ export type ModelViewBindings = {
   readonly kernelStatus: 'idle' | 'loading' | 'ready' | 'error';
   readonly kernelError: string | null;
   readonly draft: ExtrudeDraft | null;
+  readonly openSketch?: boolean | undefined;
   readonly editingName?: string | undefined;
   readonly canApply: boolean;
   readonly updateDraft: (patch: Partial<ExtrudeDraft>) => void;
@@ -48,6 +49,10 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
       kernelStatus={v.kernelStatus}
       kernelError={v.kernelError}
       draft={v.draft}
+      openSketch={v.openSketch}
+      onThickness={(value) => {
+        v.updateDraft({ thicknessMm: value });
+      }}
       editingName={v.editingName}
       canApply={v.canApply}
       onDistance={(value) => {

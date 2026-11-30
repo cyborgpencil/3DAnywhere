@@ -105,8 +105,12 @@ export {
 } from './constraints/placement';
 
 export {
+  AUTO_CONSTRAINT_ANGLE_TOL_DEG,
+  buildArcTangentAutoConstraints,
+  buildGeometricLineAutoConstraints,
   buildPointSnapAutoConstraints,
   buildSegmentSnapAutoConstraints,
+  type DrawnSegment,
   type PointSnapConstraintInput,
   type SegmentSnapConstraintInput,
 } from './constraints/autoConstraints';
@@ -134,3 +138,5 @@ export {
   findPartnerOpenEnds,
   measureSketchLineLengthMm,
 } from './loops/detectLoops';
+export { detectOpenChainPolylinesMm } from './loops/openChains';
+export { thickenOpenPolylineMm, polygonAreaMm2 } from './loops/thicken';

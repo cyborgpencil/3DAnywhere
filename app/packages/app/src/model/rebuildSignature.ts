@@ -9,6 +9,7 @@ export function rebuildSignature(doc: ProjectDocument): string {
     suppressed: feature.suppressed,
     distanceMm: feature.distanceMm,
     direction: feature.direction,
+    thicknessMm: feature.thicknessMm ?? 0,
     sketchId: feature.sketchId,
     profileId: feature.profileId,
     targets: feature.kind === 'cut' ? feature.targetBodyIds : [],

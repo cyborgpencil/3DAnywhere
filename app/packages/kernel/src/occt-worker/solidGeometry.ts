@@ -1,4 +1,4 @@
-import { draw, Plane, type Shape3D } from 'replicad';
+import { cast, draw, getOC, Plane, type Shape3D } from 'replicad';
 import type { Vec3 } from '@3da/core';
 import { KernelError } from '../api/types';
 import type { ExtrudeRequest, KernelProfile2D, ProfileLoopMm } from '../protocol/types';
@@ -146,8 +146,96 @@ function fuseAll(solids: Shape3D[]): Shape3D {
   return acc;
 }
 
-/** Extrudes every profile loop and fuses the resulting solids. */
+type WireSketch = { readonly wire: { readonly wrapped: unknown } };
+
+function hasWire(value: unknown): value is WireSketch {
+  return value !== null && typeof value === 'object' && 'wire' in value;
+}
+
+/** Extrudes one open polyline into a surface (a shell) on the profile plane. */
+function extrudeOpenPolylineSurface(
+  line: ProfileLoopMm,
+  profile: KernelProfile2D,
+  distanceMm: number,
+  direction: Vec3,
+  originOverride?: Vec3,
+): Shape3D {
+  const pts = line.pointsMm;
+  const first = pts[0];
+  if (first === undefined || pts.length < 2) {
+    throw new KernelError('invalid-input', 'An open path needs at least two points.');
+  }
+  let pen = draw([first.x, first.y]);
+  for (let i = 1; i < pts.length; i += 1) {
+    const pt = pts[i];
+    if (pt !== undefined) pen = pen.lineTo([pt.x, pt.y]);
+  }
+  const sketched: unknown = pen.done().sketchOnPlane(resolvePlane(profile, originOverride));
+  if (!hasWire(sketched)) {
+    throw new KernelError('kernel-error', 'Failed to place the open path on its plane.');
+  }
+  const oc = getOC() as unknown as {
+    gp_Vec: new (x: number, y: number, z: number) => { delete: () => void };
+    BRepPrimAPI_MakePrism: new (
+      shape: unknown,
+      vec: unknown,
+      copy: boolean,
+      canonize: boolean,
+    ) => { Shape: () => unknown; delete: () => void };
+  };
+  // This OCCT build exposes overloads without the _N suffix (as replicad itself uses).
+  const vec = new oc.gp_Vec(
+    direction.x * distanceMm,
+    direction.y * distanceMm,
+    direction.z * distanceMm,
+  );
+  const prism = new oc.BRepPrimAPI_MakePrism(sketched.wire.wrapped, vec, false, true);
+  const shape = cast(prism.Shape() as Parameters<typeof cast>[0]);
+  prism.delete();
+  vec.delete();
+  return asShape3D(shape);
+}
+
+/** Open sketch at 0 mm thickness: extrudes each open path into a surface (DESIGN.md §8). */
+function createExtrudedSurface(request: ExtrudeRequest): Shape3D {
+  const direction = extrusionDirection(request.profile, request.direction);
+  const origin = request.planeOriginMm ?? request.profile.planeOriginMm;
+  const symmetric = request.direction === 'symmetric';
+  const distance = request.distanceMm;
+  const lines = request.profile.openPolylinesMm ?? [];
+  if (lines.length === 0) {
+    throw new KernelError('invalid-input', 'The open sketch has no path to extrude.');
+  }
+  const shells: Shape3D[] = [];
+  for (const line of lines) {
+    if (symmetric) {
+      // Shift the start back half the distance by extruding from the far side.
+      const back = scaleVec(direction, -request.distanceMm / 2);
+      const base = origin ?? { x: 0, y: 0, z: 0 };
+      shells.push(
+        extrudeOpenPolylineSurface(line, request.profile, distance, direction, {
+          x: base.x + back.x,
+          y: base.y + back.y,
+          z: base.z + back.z,
+        }),
+      );
+    } else {
+      shells.push(extrudeOpenPolylineSurface(line, request.profile, distance, direction, origin));
+    }
+  }
+  return fuseAll(shells);
+}
+
+/** True for a surface profile (open sketch, 0 mm thickness). */
+export function isSurfaceProfile(profile: KernelProfile2D): boolean {
+  return profile.surface === true;
+}
+
+/** Extrudes every profile loop and fuses the resulting solids (or the surface for open sketches). */
 export function createExtrudedSolid(request: ExtrudeRequest): Shape3D {
+  if (isSurfaceProfile(request.profile)) {
+    return createExtrudedSurface(request);
+  }
   const direction = extrusionDirection(request.profile, request.direction);
   const distance = request.direction === 'symmetric' ? request.distanceMm / 2 : request.distanceMm;
   const origin = request.planeOriginMm ?? request.profile.planeOriginMm;

@@ -9,11 +9,11 @@ export type TopRailProps = {
   readonly viewLabel: string;
   readonly viewMode: 'sketch' | '3d-view';
   readonly modeOpen: boolean;
-  readonly constraintIconsVisible: boolean;
+  readonly constraintIconsVisible?: boolean | undefined;
   readonly constraintIconsForcedOn?: boolean | undefined;
   readonly showSketchDimensions?: boolean | undefined;
   readonly inputStatusLabel: string;
-  readonly onToggleConstraintIcons: () => void;
+  readonly onToggleConstraintIcons?: (() => void) | undefined;
   readonly onToggleShowSketchDimensions?: (() => void) | undefined;
   readonly onToggleModeMenu: () => void;
   readonly onSelectModeSketch: () => void;
@@ -99,35 +99,6 @@ function ModeMenuDropdown({
   );
 }
 
-function ConstraintTogglePill({
-  visible,
-  forcedOn,
-  onToggle,
-}: {
-  readonly visible: boolean;
-  readonly forcedOn?: boolean | undefined;
-  readonly onToggle: () => void;
-}): ReactElement {
-  const title = forcedOn
-    ? 'Constraint icons (always shown while Constrain is active)'
-    : visible
-      ? 'Hide constraint icons'
-      : 'Show constraint icons';
-  return (
-    <button
-      type="button"
-      className={`top-pill top-pill--icon${visible ? ' top-pill--on' : ''}`}
-      aria-label="Toggle constraint icons"
-      aria-pressed={visible}
-      title={title}
-      onClick={onToggle}
-      data-testid="top-rail-constraints"
-    >
-      <UiIcon name="constraint" size={13} />
-    </button>
-  );
-}
-
 function DimensionTogglePill({
   visible,
   onToggle,
@@ -181,11 +152,8 @@ function TopRailRightControls({
   viewMode,
   appMode,
   modeOpen,
-  constraintIconsVisible,
-  constraintIconsForcedOn,
   showSketchDimensions,
   inputStatusLabel,
-  onToggleConstraintIcons,
   onToggleShowSketchDimensions,
   onToggleModeMenu,
   onToggleOutliner,
@@ -197,11 +165,8 @@ function TopRailRightControls({
   | 'viewMode'
   | 'appMode'
   | 'modeOpen'
-  | 'constraintIconsVisible'
-  | 'constraintIconsForcedOn'
   | 'showSketchDimensions'
   | 'inputStatusLabel'
-  | 'onToggleConstraintIcons'
   | 'onToggleShowSketchDimensions'
   | 'onToggleModeMenu'
   | 'onToggleOutliner'
@@ -221,11 +186,7 @@ function TopRailRightControls({
       >
         <UiIcon name="layers" size={13} />
       </button>
-      <ConstraintTogglePill
-        visible={constraintIconsVisible}
-        forcedOn={constraintIconsForcedOn}
-        onToggle={onToggleConstraintIcons}
-      />
+      {/* Show constraints moved to the sketch rail (main UI v2). */}
       <DimensionTogglePill
         visible={showSketchDimensions ?? false}
         onToggle={onToggleShowSketchDimensions}
@@ -290,11 +251,8 @@ export function TopRail({
   viewLabel,
   viewMode,
   modeOpen,
-  constraintIconsVisible,
-  constraintIconsForcedOn,
   showSketchDimensions,
   inputStatusLabel,
-  onToggleConstraintIcons,
   onToggleShowSketchDimensions,
   onToggleModeMenu,
   onSelectModeSketch,
@@ -328,11 +286,8 @@ export function TopRail({
           viewLabel={viewLabel}
           viewMode={viewMode}
           modeOpen={modeOpen}
-          constraintIconsVisible={constraintIconsVisible}
-          constraintIconsForcedOn={constraintIconsForcedOn}
           showSketchDimensions={showSketchDimensions}
           inputStatusLabel={inputStatusLabel}
-          onToggleConstraintIcons={onToggleConstraintIcons}
           onToggleShowSketchDimensions={onToggleShowSketchDimensions}
           onToggleModeMenu={onToggleModeMenu}
           onToggleOutliner={onToggleOutliner}

@@ -72,6 +72,10 @@ export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactEle
   const counts = useSyncExternalStore(runtime.subscribeCounts, runtime.getHarnessCounts);
   const launchState = useSyncExternalStore(runtime.launch.subscribe, runtime.launch.getSnapshot);
   const solverState = useSyncExternalStore(runtime.subscribeSolverState, runtime.getSolverState);
+  const lastRebuild = useSyncExternalStore(
+    runtime.model.rebuild.subscribe,
+    runtime.model.rebuild.getLastResult,
+  );
   const [storageActionCount, setStorageActionCount] = useState(0);
 
   useEffect(() => {
@@ -105,6 +109,18 @@ export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactEle
           counts,
           launch: launchSummary,
           solver: solverState,
+          model: lastRebuild
+            ? {
+                status: lastRebuild.status,
+                error: lastRebuild.error?.message ?? null,
+                shapes: lastRebuild.shapes.map((sh) => ({
+                  featureId: sh.featureId,
+                  volumeMm3: sh.volumeMm3,
+                  boundingBoxMm: sh.boundingBoxMm,
+                  faceCount: sh.faceCount,
+                })),
+              }
+            : null,
           storageActionCount,
         })}
       </pre>

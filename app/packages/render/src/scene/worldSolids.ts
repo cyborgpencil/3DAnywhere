@@ -3,6 +3,7 @@ import {
   BufferGeometry,
   Color,
   DirectionalLight,
+  DoubleSide,
   Float32BufferAttribute,
   Line,
   LineBasicMaterial,
@@ -148,6 +149,8 @@ function addSolidMesh(
     transparent: Boolean(solid.preview),
     opacity: solid.preview ? 0.72 : 1,
     depthWrite: !solid.preview,
+    // Open-sketch surfaces have no inside, so draw both sides.
+    side: DoubleSide,
   });
   const mesh = new Mesh(geom, mat);
   mesh.userData = { handleId: solid.handleId, featureId: solid.featureId, kind: 'body' };

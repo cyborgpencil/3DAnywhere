@@ -1,11 +1,13 @@
 import { useCallback, useRef, useState } from 'react';
 import { useDimensionVisibility } from './useDimensionVisibility';
 import {
+  addSketchConstraintCommand,
   deleteSketchConstraintCommand,
   displayToMm,
   setDisplayUnitCommand,
   type NodeId,
   type ProjectDocument,
+  type SketchConstraint,
 } from '@3da/core';
 import { evaluateEditedDimension, toSolveFn } from '@3da/sketch';
 import type { NumberPadFieldSpec, PopupPosition } from '@3da/ui';
@@ -77,7 +79,23 @@ function performUpdateEditDimField(
     dim.kind === 'angle'
       ? parsedDisplayVal
       : displayToMm(parsedDisplayVal, currentDoc.units.displayUnit);
-  setEditingDimSynced({ ...curr, draftValue: nextVal, draftType: 'driving' });
+  // Re-check the conflict so ✓ Apply un-greys as soon as the new value resolves it.
+  const sketch = getActiveSketchFromDoc(currentDoc);
+  const evalRes = sketch
+    ? evaluateEditedDimension(
+        sketch,
+        curr.dimId,
+        { value: nextVal, locked: true, reference: false },
+        toSolveFn(runtime.solver),
+        currentDoc.units,
+      )
+    : null;
+  setEditingDimSynced({
+    ...curr,
+    draftValue: nextVal,
+    draftType: 'driving',
+    overConstraint: evalRes?.overConstrained ? evalRes.overConstraint : null,
+  });
 }
 
 function performSelectEditDimOption(
@@ -127,8 +145,7 @@ function performCommitEditDimension(
   const currentDoc = runtime.store.getDocument();
   const sketch = getActiveSketchFromDoc(currentDoc);
   const swapId = swapOverride !== undefined ? swapOverride : curr.swapConflictDimId;
-  const effectiveType: DimensionTypeOption =
-    curr.overConstraint && !swapId ? 'reference' : curr.draftType;
+  const effectiveType: DimensionTypeOption = curr.draftType;
   const outcome = buildEditDimensionCommitCommands({
     sketch,
     dimensionId: curr.dimId,
@@ -146,7 +163,7 @@ function performCommitEditDimension(
   }
   if (outcome.overConstrained && outcome.overConstraint) {
     setEditingDimSynced({ ...curr, overConstraint: outcome.overConstraint });
-    showToast('Over-constrained · Apply adds as reference or unlock old size', 'warn');
+    showToast('Over-constrained · change the value, or ✗ Cancel to drop it', 'warn');
     return false;
   }
   showToast(outcome.reason, 'warn');
@@ -255,8 +272,63 @@ type BuildEditPanelArg = {
   readonly onExpand: () => void;
   readonly onMove: (pos: PopupPosition) => void;
   readonly onOpenField: (key: string) => void;
-  readonly onSwap: (conflictDimId: NodeId) => void;
 };
+
+const SWAP_KIND: Partial<Record<SketchConstraint['kind'], SketchConstraint['kind']>> = {
+  horizontal: 'vertical',
+  vertical: 'horizontal',
+  parallel: 'perpendicular',
+  perpendicular: 'parallel',
+};
+
+/** Swaps H↔V or parallel↔perpendicular in one undo step (DESIGN.md §8 glyph hold menu). */
+export function performSwapConstraint(
+  runtime: AppRuntime,
+  constraintId: NodeId | null,
+  showToast: (text: string, tone?: 'success' | 'warn') => void,
+): NodeId | null {
+  const sketch = getActiveSketchFromDoc(runtime.store.getDocument());
+  const con = sketch && constraintId ? sketch.constraints[constraintId] : undefined;
+  const to = con ? SWAP_KIND[con.kind] : undefined;
+  if (!sketch || !con || !to) return null;
+  const id = runtime.nextId();
+  const ok = runtime.store.dispatchBatch('Swap constraint', [
+    deleteSketchConstraintCommand(sketch.id, con.id),
+    addSketchConstraintCommand(sketch.id, { id, kind: to, entityIds: con.entityIds }),
+  ]);
+  if (!ok) {
+    showToast('That swap conflicts with the sketch', 'warn');
+    return null;
+  }
+  showToast(`Swapped to ${to}`);
+  return id;
+}
+
+/** Swap and Delete for the selected constraint glyph (DESIGN.md §8 hold menu / Delete key). */
+function useConstraintActions(
+  runtime: AppRuntime,
+  selectedId: NodeId | null,
+  showToast: (text: string, tone?: 'success' | 'warn') => void,
+  select: (id: NodeId | null) => void,
+): { readonly swap: () => void; readonly remove: () => boolean } {
+  const swap = useCallback(() => {
+    const id = performSwapConstraint(runtime, selectedId, showToast);
+    if (id) select(id);
+  }, [runtime, selectedId, showToast, select]);
+  const remove = useCallback(
+    () =>
+      performDeleteConstraint(
+        runtime,
+        selectedId,
+        () => {
+          select(null);
+        },
+        showToast,
+      ),
+    [runtime, selectedId, showToast, select],
+  );
+  return { swap, remove };
+}
 
 function performDeleteConstraint(
   runtime: AppRuntime,
@@ -313,6 +385,12 @@ export function useStep2Controller(deps: {
     clearSelection,
   });
 
+  const constraintActions = useConstraintActions(
+    runtime,
+    effectiveSelectedConstraintId,
+    showToast,
+    setSelectedConstraintId,
+  );
   return {
     effectiveConstraintIconsVisible: showConstraintIcons || activeToolId === CONSTRAIN_TOOL_ID,
     constraintIconsForcedOn: activeToolId === CONSTRAIN_TOOL_ID && !showConstraintIcons,
@@ -341,11 +419,8 @@ export function useStep2Controller(deps: {
       },
       [runtime, setEditingDimSynced],
     ),
-    onDeleteSelectedConstraint: useCallback(
-      () =>
-        performDeleteConstraint(runtime, effectiveSelectedConstraintId, clearSelection, showToast),
-      [clearSelection, effectiveSelectedConstraintId, runtime, showToast],
-    ),
+    onSwapSelectedConstraint: constraintActions.swap,
+    onDeleteSelectedConstraint: constraintActions.remove,
     ...editHandlers,
     buildEditPanel: (panelDeps: BuildEditPanelArg) =>
       buildEditDimPanel({

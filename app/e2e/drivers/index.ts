@@ -33,6 +33,20 @@ export type HarnessSnapshot = {
     readonly conflictsCount: number;
     readonly error: string | null;
   };
+  /** Last kernel rebuild (null before the first one). */
+  readonly model?: {
+    readonly status: 'ok' | 'rolled-back';
+    readonly error?: string | null;
+    readonly shapes: readonly {
+      readonly featureId: string | null;
+      readonly volumeMm3: number;
+      readonly boundingBoxMm: {
+        readonly min: { readonly x: number; readonly y: number; readonly z: number };
+        readonly max: { readonly x: number; readonly y: number; readonly z: number };
+      };
+      readonly faceCount: number;
+    }[];
+  } | null;
   readonly storageActionCount: number;
 };
 

@@ -280,31 +280,14 @@ export function convertParamValuesForDisplay(
   return next;
 }
 
+/** Over-constraint banner (DESIGN.md §8): explains the conflict; ✓ Apply stays greyed, ✗ Cancel drops it. */
 function buildOverConstraintBanner(
   over: PreviewOverConstraint | undefined,
-  onSwap?: (conflictDimId: NodeId) => void,
 ): OverConstraintBannerProps | undefined {
-  if (!over) {
-    return undefined;
-  }
-  const conflictId = over.conflictDimensionId;
-  return {
-    message: over.message,
-    swapButtonLabel: over.swapButtonLabel,
-    onSwap:
-      conflictId && onSwap
-        ? () => {
-            onSwap(conflictId);
-          }
-        : undefined,
-  };
+  return over ? { message: over.message } : undefined;
 }
 
-function buildDimensionPanelExtras(
-  activeTool: Tool,
-  toolSnapshot: ToolManagerSnapshot,
-  onSwapOverConstraint?: (conflictDimId: NodeId) => void,
-) {
+function buildDimensionPanelExtras(activeTool: Tool, toolSnapshot: ToolManagerSnapshot) {
   const pv = toolSnapshot.paramValues;
   const mode = typeof pv.mode?.value === 'string' ? pv.mode.value : 'none';
   const arcShow = typeof pv.arcShow?.value === 'string' ? pv.arcShow.value : 'both';
@@ -339,10 +322,7 @@ function buildDimensionPanelExtras(
     params,
     picks,
     readOnlyFieldKeys,
-    overConstraint: buildOverConstraintBanner(
-      toolSnapshot.preview?.overConstraint,
-      onSwapOverConstraint,
-    ),
+    overConstraint: buildOverConstraintBanner(toolSnapshot.preview?.overConstraint),
   };
 }
 
@@ -393,7 +373,6 @@ export function buildStep2ToolPanelOverrides(deps: {
   readonly activeTool: Tool;
   readonly toolSnapshot: ToolManagerSnapshot;
   readonly onSelectConstraintKind?: ((kind: string) => void) | undefined;
-  readonly onSwapOverConstraint?: ((conflictDimId: NodeId) => void) | undefined;
 }): {
   readonly title?: string | undefined;
   readonly params?: ParamSchema | undefined;
@@ -403,7 +382,7 @@ export function buildStep2ToolPanelOverrides(deps: {
   readonly readOnlyFieldKeys?: ReadonlySet<string> | undefined;
 } {
   if (deps.activeTool.id === DIMENSION_TOOL_ID) {
-    return buildDimensionPanelExtras(deps.activeTool, deps.toolSnapshot, deps.onSwapOverConstraint);
+    return buildDimensionPanelExtras(deps.activeTool, deps.toolSnapshot);
   }
   if (deps.activeTool.id === CONSTRAIN_TOOL_ID) {
     return buildConstrainPanelExtras(deps.toolSnapshot, deps.onSelectConstraintKind);

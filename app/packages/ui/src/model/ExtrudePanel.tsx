@@ -6,6 +6,10 @@ export type ExtrudePanelProps = {
   readonly distanceMm: number;
   readonly direction: ExtrudeDirection;
   readonly operation: 'add' | 'cut';
+  /** Open sketch (DESIGN.md §8): 0 mm thickness makes a surface; a thickness makes a solid. */
+  readonly openSketch?: boolean | undefined;
+  readonly thicknessMm?: number | undefined;
+  readonly onThickness?: ((value: number) => void) | undefined;
   readonly canApply: boolean;
   readonly editingName?: string | undefined;
   readonly onDistance: (value: number) => void;
@@ -19,6 +23,61 @@ function runApply(canApply: boolean, onApply: () => void): void {
   if (canApply) {
     onApply();
   }
+}
+
+/** Open-sketch thickness (DESIGN.md §8): 0 mm makes a surface, more makes a solid. */
+function ThicknessField(props: ExtrudePanelProps): ReactElement {
+  const t = props.thicknessMm ?? 0;
+  return (
+    <>
+      <label htmlFor="extrude-thickness">Thickness (mm)</label>
+      <input
+        id="extrude-thickness"
+        data-testid="extrude-thickness"
+        type="number"
+        min={0}
+        step={0.1}
+        value={t}
+        onChange={(event) => {
+          const value = Number(event.target.value);
+          if (Number.isFinite(value) && value >= 0) {
+            props.onThickness?.(value);
+          }
+        }}
+      />
+      <p className="extrude-panel__result" data-testid="extrude-result">
+        Result: {t > 0 ? 'Solid' : 'Surface'}
+      </p>
+    </>
+  );
+}
+
+function OperationToggle(props: ExtrudePanelProps): ReactElement {
+  return (
+    <div className="extrude-panel__ops">
+      <button
+        type="button"
+        className={props.operation === 'add' ? 'is-on' : ''}
+        data-testid="extrude-op-add"
+        onClick={() => {
+          props.onOperation('add');
+        }}
+      >
+        Add
+      </button>
+      <button
+        type="button"
+        className={props.operation === 'cut' ? 'is-on' : ''}
+        disabled={props.openSketch === true && (props.thicknessMm ?? 0) <= 0}
+        data-testid="extrude-op-cut"
+        onClick={() => {
+          props.onOperation('cut');
+        }}
+      >
+        Cut
+      </button>
+    </div>
+  );
 }
 
 /** Parameter panel for Extrude add/cut: distance, direction, and apply. */
@@ -61,28 +120,8 @@ export function ExtrudePanel(props: ExtrudePanelProps): ReactElement {
         <option value="negative">Negative</option>
         <option value="symmetric">Symmetric</option>
       </select>
-      <div className="extrude-panel__ops">
-        <button
-          type="button"
-          className={props.operation === 'add' ? 'is-on' : ''}
-          data-testid="extrude-op-add"
-          onClick={() => {
-            props.onOperation('add');
-          }}
-        >
-          Add
-        </button>
-        <button
-          type="button"
-          className={props.operation === 'cut' ? 'is-on' : ''}
-          data-testid="extrude-op-cut"
-          onClick={() => {
-            props.onOperation('cut');
-          }}
-        >
-          Cut
-        </button>
-      </div>
+      {props.openSketch ? <ThicknessField {...props} /> : null}
+      <OperationToggle {...props} />
       <div className="extrude-panel__actions">
         <button type="button" data-testid="extrude-cancel" onClick={props.onCancel}>
           Cancel

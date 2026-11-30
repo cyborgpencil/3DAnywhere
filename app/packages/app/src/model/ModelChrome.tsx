@@ -61,6 +61,8 @@ export function ModelFilterRail(props: {
 }
 
 export type ModelWorkspaceChromeProps = {
+  readonly openSketch?: boolean | undefined;
+  readonly onThickness?: ((value: number) => void) | undefined;
   readonly kernelStatus: 'idle' | 'loading' | 'ready' | 'error';
   readonly kernelError: string | null;
   readonly draft: ExtrudeDraft | null;
@@ -111,6 +113,9 @@ export function ModelWorkspaceChrome(props: ModelWorkspaceChromeProps): ReactEle
           distanceMm={props.draft.distanceMm}
           direction={props.draft.direction}
           operation={props.draft.operation}
+          openSketch={props.openSketch}
+          thicknessMm={props.draft.thicknessMm ?? 0}
+          onThickness={props.onThickness}
           canApply={props.canApply}
           editingName={props.editingName}
           onDistance={props.onDistance}

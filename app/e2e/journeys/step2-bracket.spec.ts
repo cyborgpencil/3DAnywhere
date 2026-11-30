@@ -97,16 +97,16 @@ test.describe('Step 2 bracket journey (fully constrain, edit dimension, over-con
       await driver.tap({ dx: 130, dy: -140 });
       await expect(page.getByTestId('overconstraint-banner')).toBeVisible();
       await expect(page.getByTestId('overconstraint-banner')).toContainText('65.00');
-      await expect(page.getByTestId('overconstraint-swap-btn')).toContainText('Use this one');
+      await expect(page.getByTestId('overconstraint-swap-btn')).toHaveCount(0);
 
-      // Apply is never disabled and adds it as a reference (sketch never stays over-constrained).
-      await page.getByTestId('tool-popup-apply').click();
+      // ✓ Apply is greyed while the size conflicts; ✗ Cancel drops it (sketch never over-constrained).
+      await expect(page.getByTestId('tool-popup-apply')).toBeDisabled();
+      await page.getByTestId('tool-popup-cancel').click();
+      await expect(page.getByTestId('overconstraint-banner')).toHaveCount(0);
       const finalDoc = await harness.readDocument();
       const finalSketch = getSketchNode(finalDoc, finalDoc.activeSketchId ?? '');
       const refDims = Object.values(finalSketch?.dimensions ?? {}).filter((d) => d.reference);
-      expect(refDims).toHaveLength(1);
-      expect(refDims[0]?.locked).toBe(false);
-      expect(refDims[0]?.value).toBeCloseTo(65, 1);
+      expect(refDims).toHaveLength(0);
 
       const finalState = await harness.readHarnessState();
       expect(finalState.solver?.dof).toBe(0);
@@ -128,7 +128,7 @@ test.describe('Step 2 bracket journey (fully constrain, edit dimension, over-con
         expect(holeCenter.yMm).toBeCloseTo(18, 1);
       }
       expect(Object.keys(finalSketch?.constraints ?? {})).toHaveLength(5);
-      expect(Object.keys(finalSketch?.dimensions ?? {})).toHaveLength(6);
+      expect(Object.keys(finalSketch?.dimensions ?? {})).toHaveLength(5);
     } finally {
       await driver.dispose();
     }

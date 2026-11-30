@@ -127,7 +127,6 @@ export function buildLeaveToolPromptProps(
 export type SketchToolHandlers = {
   readonly requestLeaveOrSwitch: (nextToolId: string | null) => void;
   readonly handleApply: () => void;
-  readonly handleSwapOverConstraint: (conflictDimId: NodeId) => void;
   readonly handleCancel: () => void;
   readonly handleUndo: () => void;
   readonly handleRedo: () => void;
@@ -193,6 +192,9 @@ export function buildRailAndMenuCallbacks(deps: {
     onDeleteSelectedConstraint: () => {
       step2.onDeleteSelectedConstraint();
     },
+    onSwapSelectedConstraint: () => {
+      step2.onSwapSelectedConstraint();
+    },
     onTopRailTap: () => {
       if (openMenu !== 'none') setOpenMenu('none');
     },
@@ -242,10 +244,6 @@ function buildResolvedActivePanel(deps: {
     onExpand: deps.expand,
     onMove: deps.setPopupPos,
     onOpenField: pad.openField,
-    onSwap: (conflictDimId) => {
-      pad.flushPad();
-      step2.commitEditDimension(conflictDimId);
-    },
   });
   const activeToolPanel =
     editPanel ??
@@ -265,7 +263,6 @@ function buildResolvedActivePanel(deps: {
       onSelectConstraintKind: (kind) => {
         runtime.toolManager.setParam('constraintKind', kind);
       },
-      onSwapOverConstraint: handlers.handleSwapOverConstraint,
     });
   return activeToolPanel
     ? {

@@ -63,6 +63,9 @@ export type KernelProfile2D = {
   readonly boundsMm: ProfileBounds2DMm;
   readonly areaMm2?: number | undefined;
   readonly loopsMm?: readonly ProfileLoopMm[] | undefined;
+  /** Surface profile (open sketch at 0 mm thickness): open polylines extruded into a surface. */
+  readonly surface?: boolean | undefined;
+  readonly openPolylinesMm?: readonly ProfileLoopMm[] | undefined;
   readonly planeOriginMm?: Vec3Mm | undefined;
   readonly planeNormal?: Vec3 | undefined;
   readonly planeXAxis?: Vec3 | undefined;

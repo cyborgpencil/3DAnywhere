@@ -47,6 +47,17 @@ export function computeExtrudeBox(request: ExtrudeRequest): BoxComputation {
         ? oz
         : oz + distanceMm / 2;
   const area = profile.areaMm2 ?? width * height;
+  if (profile.surface === true) {
+    return {
+      boundingBoxMm: {
+        min: { x: ox + profile.boundsMm.minX, y: oy + profile.boundsMm.minY, z: zMin },
+        max: { x: ox + profile.boundsMm.maxX, y: oy + profile.boundsMm.maxY, z: zMax },
+      },
+      volumeMm3: 0,
+      faceCount: 1,
+      edgeCount: 4,
+    };
+  }
   if (!Number.isFinite(area) || area <= 0) {
     throw new KernelError('invalid-input', 'Profile area must be positive.', featureId);
   }

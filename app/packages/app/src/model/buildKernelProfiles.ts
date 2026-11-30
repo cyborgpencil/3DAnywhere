@@ -1,5 +1,11 @@
 import type { ProjectDocument, SketchNode, Vec2Mm, Vec3 } from '@3da/core';
-import { detectSketchProfiles } from '@3da/sketch';
+import {
+  detectOpenChainPolylinesMm,
+  detectSketchProfiles,
+  polygonAreaMm2,
+  thickenOpenPolylineMm,
+} from '@3da/sketch';
+import type { Feature } from '@3da/core';
 import type { KernelProfile2D, ProfileLoopMm } from '@3da/kernel';
 import { planeFrameFromNode, type PlaneFrame } from '../../../features/view-cube/src/index';
 
@@ -118,4 +124,98 @@ export function getSketchKernelProfiles(
   const node = doc.nodes[sketchId];
   if (node?.kind !== 'sketch') return {};
   return buildKernelProfiles(doc, node);
+}
+
+/** Profile key for an open sketch thickened to a wall of `thicknessMm` (DESIGN.md §8). */
+export function thinProfileKey(sketchId: string, thicknessMm: number): string {
+  return `${sketchId}::thin:${String(thicknessMm)}`;
+}
+
+/** True when the sketch has open chains (lines or arcs not in a closed profile). */
+export function sketchHasOpenChains(sketch: SketchNode): boolean {
+  return detectOpenChainPolylinesMm(sketch).length > 0;
+}
+
+/** Builds a closed kernel profile by thickening every open chain of the sketch, or null if none. */
+export function buildThinKernelProfile(
+  doc: ProjectDocument,
+  sketch: SketchNode,
+  thicknessMm: number,
+): KernelProfile2D | null {
+  const frame = frameForSketch(doc, sketch);
+  const loops: ProfileLoopMm[] = [];
+  let area = 0;
+  for (const chain of detectOpenChainPolylinesMm(sketch)) {
+    const outline = thickenOpenPolylineMm(chain, thicknessMm);
+    if (outline === null) continue;
+    loops.push({ pointsMm: outline });
+    area += Math.abs(polygonAreaMm2(outline));
+  }
+  if (loops.length === 0) return null;
+  const all = loops.flatMap((l) => l.pointsMm);
+  return {
+    id: thinProfileKey(sketch.id, thicknessMm),
+    closed: true,
+    boundsMm: boundsOf(all),
+    areaMm2: area,
+    loopsMm: loops,
+    planeOriginMm: frame.origin,
+    planeNormal: frame.normal,
+    planeXAxis: frame.xAxis,
+  };
+}
+
+/** Surface profile key for an open sketch extruded at 0 mm thickness. */
+export function surfaceProfileKey(sketchId: string): string {
+  return `${sketchId}::surface`;
+}
+
+/** Builds a surface profile (open chains, no thickness) for an open sketch, or null if none. */
+export function buildSurfaceKernelProfile(
+  doc: ProjectDocument,
+  sketch: SketchNode,
+): KernelProfile2D | null {
+  const chains = detectOpenChainPolylinesMm(sketch);
+  if (chains.length === 0) return null;
+  const frame = frameForSketch(doc, sketch);
+  return {
+    id: surfaceProfileKey(sketch.id),
+    closed: false,
+    surface: true,
+    boundsMm: boundsOf(chains.flat()),
+    areaMm2: 0,
+    loopsMm: [],
+    openPolylinesMm: chains.map((pointsMm) => ({ pointsMm })),
+    planeOriginMm: frame.origin,
+    planeNormal: frame.normal,
+    planeXAxis: frame.xAxis,
+  };
+}
+
+/**
+ * Kernel input for a feature list: every sketch profile, plus a thickened profile for each
+ * open-sketch feature with a thickness (its profileId is pointed at that profile).
+ */
+export function prepareKernelInput(
+  doc: ProjectDocument,
+  features: readonly Feature[],
+): { readonly features: readonly Feature[]; readonly profiles: Record<string, KernelProfile2D> } {
+  const profiles: Record<string, KernelProfile2D> = {};
+  const mapped = features.map((feature) => {
+    const node = doc.nodes[feature.sketchId];
+    if (node?.kind !== 'sketch') return feature;
+    Object.assign(profiles, buildKernelProfiles(doc, node));
+    const t = feature.thicknessMm ?? 0;
+    const closedProfile = profiles[node.id]?.closed === true;
+    if (!closedProfile) {
+      const open =
+        t > 0 ? buildThinKernelProfile(doc, node, t) : buildSurfaceKernelProfile(doc, node);
+      if (open) {
+        profiles[open.id] = open;
+        return { ...feature, profileId: open.id };
+      }
+    }
+    return feature;
+  });
+  return { features: mapped, profiles };
 }

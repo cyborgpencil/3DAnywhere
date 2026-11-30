@@ -1,6 +1,13 @@
 import { useEffect, type ReactElement } from 'react';
 import { UiIcon } from '../components/Icons';
-import { mapKeyboardKeyToPadKey, type NumberPadKey, type NumberPadState } from './numberPadLogic';
+import {
+  evaluateNumberPadExpression,
+  formatNumericValue,
+  isNumberPadExpression,
+  mapKeyboardKeyToPadKey,
+  type NumberPadKey,
+  type NumberPadState,
+} from './numberPadLogic';
 import './numberpad.css';
 
 export type NumberPadProps = {
@@ -37,6 +44,40 @@ function DigitRow({
   );
 }
 
+const MATH_KEYS: readonly {
+  readonly key: NumberPadKey;
+  readonly id: string;
+  readonly label: string;
+  readonly aria: string;
+}[] = [
+  { key: '+', id: 'plus', label: '+', aria: 'Plus' },
+  { key: 'sub', id: 'minus', label: '−', aria: 'Minus' },
+  { key: '*', id: 'times', label: '×', aria: 'Times' },
+  { key: '/', id: 'divide', label: '÷', aria: 'Divide' },
+];
+
+/** + − × ÷ row above the digits (DESIGN.md §8 number pad math). */
+function OperatorRow({ onKey }: { readonly onKey: (key: NumberPadKey) => void }): ReactElement {
+  return (
+    <>
+      {MATH_KEYS.map((op) => (
+        <button
+          key={op.key}
+          type="button"
+          className="numpad__key numpad__key--op"
+          aria-label={op.aria}
+          onClick={() => {
+            onKey(op.key);
+          }}
+          data-testid={`numpad-op-${op.id}`}
+        >
+          {op.label}
+        </button>
+      ))}
+    </>
+  );
+}
+
 function NumberPadGrid({
   allowNegative,
   hasNextField,
@@ -52,6 +93,7 @@ function NumberPadGrid({
 }): ReactElement {
   return (
     <>
+      <OperatorRow onKey={onKey} />
       <DigitRow digits={['7', '8', '9']} onKey={onKey} />
       <button
         type="button"
@@ -85,7 +127,7 @@ function NumberPadGrid({
         }}
         data-testid="numpad-minus"
       >
-        −
+        ±
       </button>
       <button
         type="button"
@@ -109,6 +151,14 @@ function NumberPadGrid({
       </button>
     </>
   );
+}
+
+function capResult(state: NumberPadState): string {
+  if (!isNumberPadExpression(state.buffer)) return state.unit;
+  const value = evaluateNumberPadExpression(state.buffer);
+  return value === null
+    ? `… ${state.unit}`
+    : `= ${formatNumericValue(value, state.precision ?? 0.01)} ${state.unit}`;
 }
 
 /** Lower-right app number pad matching design/DESIGN.md §4/§5 and sketch.py. */
@@ -153,7 +203,7 @@ export function NumberPad({
         <span>
           Editing <strong>{state.fieldLabel}</strong>
         </span>
-        <span>{state.unit}</span>
+        <span data-testid="numpad-result">{capResult(state)}</span>
       </div>
       <NumberPadGrid
         allowNegative={state.allowNegative}

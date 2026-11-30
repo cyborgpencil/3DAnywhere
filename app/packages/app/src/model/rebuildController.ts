@@ -1,19 +1,12 @@
 import {
   getComponentNode,
-  getSketchNode,
   type DocumentStore,
   type Feature,
   type NodeId,
   type ProjectDocument,
 } from '@3da/core';
-import type {
-  Kernel,
-  KernelMeshData,
-  KernelProfile2D,
-  RebuildResult,
-  TessellationQuality,
-} from '@3da/kernel';
-import { getSketchKernelProfiles } from './buildKernelProfiles';
+import type { Kernel, KernelMeshData, RebuildResult, TessellationQuality } from '@3da/kernel';
+import { prepareKernelInput } from './buildKernelProfiles';
 
 export type BodyMeshView = {
   readonly handleId: string;
@@ -35,19 +28,6 @@ export type RebuildController = {
   readonly subscribe: (listener: () => void) => () => void;
   readonly dispose: () => void;
 };
-
-function collectProfiles(
-  doc: ProjectDocument,
-  features: readonly Feature[],
-): Record<string, KernelProfile2D> {
-  const profiles: Record<string, KernelProfile2D> = {};
-  for (const feature of features) {
-    const sketch = getSketchNode(doc, feature.sketchId);
-    if (!sketch) continue;
-    Object.assign(profiles, getSketchKernelProfiles(doc, sketch.id));
-  }
-  return profiles;
-}
 
 function activeFeatures(doc: ProjectDocument): readonly Feature[] {
   const component = getComponentNode(doc, doc.activeComponentId);
@@ -99,8 +79,9 @@ async function committedRebuild(
   const doc = store.getDocument();
   const component = getComponentNode(doc, doc.activeComponentId);
   const features = activeFeatures(doc);
+  const input = prepareKernelInput(doc, features);
   const result = await kernel.rebuild(
-    { features, profiles: collectProfiles(doc, features), rollback: component?.rollback },
+    { features: input.features, profiles: input.profiles, rollback: component?.rollback },
     { lane: 'commit' },
   );
   if (state.disposed || mine !== state.generation) return result;
@@ -136,8 +117,9 @@ async function previewRebuild(
   const mine = (state.previewGeneration += 1);
   const doc = store.getDocument();
   const component = getComponentNode(doc, doc.activeComponentId);
+  const input = prepareKernelInput(doc, features);
   const result = await kernel.rebuild(
-    { features, profiles: collectProfiles(doc, features), rollback: component?.rollback },
+    { features: input.features, profiles: input.profiles, rollback: component?.rollback },
     { lane: 'preview' },
   );
   if (state.disposed || mine !== state.previewGeneration) {

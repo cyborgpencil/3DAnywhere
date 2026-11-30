@@ -16,8 +16,10 @@ import {
   type Vec2Mm,
 } from '@3da/core';
 import {
+  buildGeometricLineAutoConstraints,
   buildPointSnapAutoConstraints,
   buildSegmentSnapAutoConstraints,
+  type DrawnSegment,
   computeLineMetrics,
   detectSketchProfiles,
   distanceMm,
@@ -142,6 +144,31 @@ function pushLineAutoConstraints(
       );
     }
   });
+  // Auto H / V / perpendicular from the drawn geometry (DESIGN.md §8). Typed angles stay as typed.
+  const snapAligned = state.segments.flatMap((seg, idx) => {
+    const lineId = lineIds[idx];
+    const axis =
+      seg.endSnap?.kind === 'alignment' && seg.endSnap.alignmentFromRef
+        ? seg.endSnap.alignmentAxis
+        : undefined;
+    return lineId && axis ? [{ id: 'snap', kind: axis, entityIds: [lineId] }] : [];
+  });
+  const drawn: DrawnSegment[] = [];
+  state.segments.forEach((seg, idx) => {
+    const lineId = lineIds[idx];
+    const a = state.nodes[seg.startIndex];
+    const b = state.nodes[seg.endIndex];
+    if (!lineId || !a || !b || seg.lockedAngleDeg !== null) return;
+    drawn.push({ lineId, startMm: a.positionMm, endMm: b.positionMm });
+  });
+  commands.push(
+    ...buildGeometricLineAutoConstraints({
+      sketchId,
+      segments: drawn,
+      nextId: ctx.nextId,
+      existing: snapAligned,
+    }),
+  );
 }
 
 function buildLineApplyCommands(ctx: ToolContext, state: LineSessionState): readonly Command[] {

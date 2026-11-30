@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import type { Point2D } from '@3da/core';
 import { UiIcon } from '../components/Icons';
 import type { DimensionStyleKind } from './DimensionLeaders';
+import { ConstraintIcons } from './ConstraintIcons';
 import './canvas.css';
 
 export type ProfileTagOverlay = {
@@ -63,6 +64,7 @@ export type CanvasOverlaysProps = {
   readonly onToggleDimensionLock?: ((dimId: string) => void) | undefined;
   readonly onTapConstraintIcon?: ((constraintId: string) => void) | undefined;
   readonly onDeleteSelectedConstraint?: (() => void) | undefined;
+  readonly onSwapSelectedConstraint?: (() => void) | undefined;
 };
 
 function resolveDimStyle(dim: StaticDimensionOverlay): DimensionStyleKind {
@@ -138,77 +140,6 @@ function renderDimensionLabel(
         </button>
       ) : null}
     </div>
-  );
-}
-
-function renderConstraintIcons(
-  icons: readonly ConstraintIconOverlay[] | undefined,
-  onTapIcon?: (id: string) => void,
-  onDeleteSelected?: () => void,
-): ReactElement | null {
-  if (!icons || icons.length === 0) {
-    return null;
-  }
-  const selected = icons.find((ic) => ic.selected) ?? null;
-  return (
-    <>
-      {icons.map((ic) => {
-        const interactive = ic.interactive !== false;
-        return (
-          <button
-            key={ic.id}
-            type="button"
-            className={`ci${ic.selected ? ' ci--selected' : ''}${interactive ? ' ci--interactive' : ''}`}
-            style={{ left: `${ic.posPx.x.toFixed(1)}px`, top: `${ic.posPx.y.toFixed(1)}px` }}
-            aria-label={ic.description}
-            aria-pressed={ic.selected}
-            title={ic.description}
-            tabIndex={interactive ? 0 : -1}
-            onPointerDown={(e) => {
-              if (!interactive) return;
-              e.stopPropagation();
-            }}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (!interactive) return;
-              onTapIcon?.(ic.id);
-            }}
-            data-testid={`constraint-icon-${ic.id}`}
-            data-constraint-kind={ic.kind}
-          >
-            {ic.glyph}
-          </button>
-        );
-      })}
-
-      {selected ? (
-        <div
-          className="cb2"
-          style={{
-            left: `${(selected.posPx.x + 18).toFixed(1)}px`,
-            top: `${(selected.posPx.y - 24).toFixed(1)}px`,
-          }}
-          onPointerDown={(e) => {
-            e.stopPropagation();
-          }}
-          data-testid="constraint-delete-bubble"
-        >
-          <span>{selected.description}</span>
-          <button
-            type="button"
-            className="cb2__del"
-            onClick={(e) => {
-              e.stopPropagation();
-              onDeleteSelected?.();
-            }}
-            data-testid="constraint-delete-btn"
-          >
-            <UiIcon name="x" size={13} color="#ffffff" strokeWidth={2.6} />
-            <span>Delete</span>
-          </button>
-        </div>
-      ) : null}
-    </>
   );
 }
 
@@ -290,11 +221,12 @@ export function CanvasOverlays(props: CanvasOverlaysProps): ReactElement {
           props.onToggleDimensionLock,
         ),
       )}
-      {renderConstraintIcons(
-        props.constraintIcons,
-        props.onTapConstraintIcon,
-        props.onDeleteSelectedConstraint,
-      )}
+      <ConstraintIcons
+        icons={props.constraintIcons}
+        onTapIcon={props.onTapConstraintIcon}
+        onDeleteSelected={props.onDeleteSelectedConstraint}
+        onSwapSelected={props.onSwapSelectedConstraint}
+      />
       {props.liveFields.map((field) => {
         const isEditing = props.editingFieldKey === field.paramKey;
         const extraStyle =

@@ -7,6 +7,9 @@ import {
   parseNumberPadValue,
   pressNumberPadKey,
   roundMmPrecision,
+  evaluateNumberPadExpression,
+  isNumberPadExpression,
+  type NumberPadKey,
 } from './numberPadLogic';
 
 describe('numberPadLogic', () => {
@@ -75,8 +78,44 @@ describe('numberPadLogic', () => {
     expect(getNextNumericFieldKey(['width', 'height', 'startX', 'startY'], 'startY')).toBe('width');
     expect(mapKeyboardKeyToPadKey('7')).toBe('7');
     expect(mapKeyboardKeyToPadKey('.')).toBe('.');
-    expect(mapKeyboardKeyToPadKey('-')).toBe('-');
+    expect(mapKeyboardKeyToPadKey('-')).toBe('sub');
+    expect(mapKeyboardKeyToPadKey('+')).toBe('+');
     expect(mapKeyboardKeyToPadKey('Backspace')).toBe('backspace');
     expect(mapKeyboardKeyToPadKey('Enter')).toBeNull();
+  });
+});
+
+describe('number pad math (DESIGN.md §5)', () => {
+  const field = { key: 'w', label: 'Width', unit: 'mm', allowNegative: false, initialValue: null };
+  const typeKeys = (keys: readonly NumberPadKey[]) =>
+    keys.reduce((st, k) => pressNumberPadKey(st, k), openNumberPad(field));
+
+  it('evaluates simple expressions', () => {
+    expect(evaluateNumberPadExpression('20+5')).toBe(25);
+    expect(evaluateNumberPadExpression('3*4-1')).toBe(11);
+    expect(evaluateNumberPadExpression('(10+2)/4')).toBe(3);
+    expect(evaluateNumberPadExpression('-2.5*2')).toBe(-5);
+    expect(evaluateNumberPadExpression('20+')).toBeNull();
+    expect(evaluateNumberPadExpression('5/0')).toBeNull();
+    expect(evaluateNumberPadExpression('abc')).toBeNull();
+  });
+
+  it('types 20+5 on the pad and parses it to 25', () => {
+    const st = typeKeys(['2', '0', '+', '5']);
+    expect(st.buffer).toBe('20+5');
+    expect(isNumberPadExpression(st.buffer)).toBe(true);
+    expect(parseNumberPadValue(st.buffer, 0)).toBe(25);
+  });
+
+  it('replaces a trailing operator instead of stacking and ignores a leading one', () => {
+    expect(typeKeys(['+']).buffer).toBe('');
+    expect(typeKeys(['8', '+', '*']).buffer).toBe('8*');
+    expect(typeKeys(['1', '.', '5', '+', '.', '5']).buffer).toBe('1.5+0.5');
+    expect(parseNumberPadValue('1.5+0.5')).toBe(2);
+  });
+
+  it('applies min/max to the evaluated result', () => {
+    expect(parseNumberPadValue('5-10', 0)).toBeNull();
+    expect(parseNumberPadValue('5+10', 0)).toBe(15);
   });
 });

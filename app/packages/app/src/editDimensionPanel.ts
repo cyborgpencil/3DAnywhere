@@ -124,7 +124,6 @@ export function buildEditDimPanel(deps: {
   readonly onMove: (pos: PopupPosition) => void;
   readonly onOpenField: (key: string) => void;
   readonly onSelectOption: (key: string, value: string) => void;
-  readonly onSwap: (conflictDimId: NodeId) => void;
 }): ActiveToolPanelProps | null {
   if (!deps.sketch || !deps.edit) {
     return null;
@@ -144,7 +143,6 @@ export function buildEditDimPanel(deps: {
     dimType: { value: deps.edit.draftType, locked: false },
   };
   const over = deps.edit.overConstraint;
-  const conflictId = over?.conflictDimensionId ?? null;
   return {
     title: picks[0] ? `Dimension · ${picks[0].value}` : 'Dimension',
     icon: 'dim',
@@ -156,17 +154,7 @@ export function buildEditDimPanel(deps: {
     displayUnit: deps.units.displayUnit,
     displayPrecision: deps.units.precision,
     picks,
-    overConstraint: over
-      ? {
-          message: over.message,
-          swapButtonLabel: over.swapButtonLabel,
-          onSwap: conflictId
-            ? () => {
-                deps.onSwap(conflictId);
-              }
-            : undefined,
-        }
-      : undefined,
+    overConstraint: over ? { message: over.message } : undefined,
     readOnlyFieldKeys: deps.edit.draftType === 'reference' ? new Set<string>(['value']) : undefined,
     note: 'Edit value and tap ✓ Apply to solve geometry.',
     position: deps.position,

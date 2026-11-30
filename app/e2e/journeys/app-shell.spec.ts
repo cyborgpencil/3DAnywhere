@@ -23,8 +23,8 @@ test('loads the built PWA app shell with graphite canvas and manifest', async ({
   const canvas = page.getByTestId('app-canvas');
   await expect(shell).toBeVisible();
   await expect(canvas).toBeVisible();
-  await expect(shell).toHaveCSS('background-color', 'rgb(20, 22, 25)');
-  await expect(canvas).toHaveCSS('background-color', 'rgb(20, 22, 25)');
+  await expect(shell).toHaveCSS('background-color', 'rgb(27, 30, 33)');
+  await expect(canvas).toHaveCSS('background-color', 'rgb(27, 30, 33)');
   await expect(canvas).toHaveCSS('touch-action', 'none');
 
   const viewport = page.viewportSize();
@@ -48,8 +48,8 @@ test('loads the built PWA app shell with graphite canvas and manifest', async ({
   };
   expect(manifest.name).toBe('3DAnywhere');
   expect(manifest.display).toBe('standalone');
-  expect(manifest.background_color).toBe('#141619');
-  expect(manifest.theme_color).toBe('#141619');
+  expect(manifest.background_color).toBe('#1b1e21');
+  expect(manifest.theme_color).toBe('#1b1e21');
 
   const swResponse = await request.get('/sw.js');
   expect(swResponse.status()).toBe(200);

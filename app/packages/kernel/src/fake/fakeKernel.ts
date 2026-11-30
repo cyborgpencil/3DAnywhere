@@ -1,11 +1,10 @@
-import type { CutFeature, ExtrudeFeature, Feature, NodeId } from '@3da/core';
+import type { Feature } from '@3da/core';
 import {
   defaultVolumeSanityCheck,
   isKernelError,
   KernelError,
   type Kernel,
   type KernelCallOptions,
-  type VolumeCheckContext,
   type VolumeSanityCheck,
 } from '../api/types';
 import {
@@ -28,7 +27,6 @@ import type {
   KernelHandleId,
   KernelMeshData,
   KernelOpKind,
-  KernelProfile2D,
   KernelRequestId,
   KernelRequestLane,
   KernelShapeSummary,
@@ -43,6 +41,7 @@ import {
   hashFeatureInput,
   type KeepLastGoodState,
 } from '../rebuild/helpers';
+import { buildFeatureShape, getRequiredProfile, runVolumeCheck } from './featureShapes';
 import {
   computeBooleanBox,
   computeExtrudeBox,
@@ -79,59 +78,6 @@ function allocHandleId(state: FakeKernelState): KernelHandleId {
   return `fake-shape-${String(state.nextShapeId)}`;
 }
 
-function runVolumeCheck(
-  checker: VolumeSanityCheck,
-  ctx: VolumeCheckContext,
-  featureId?: NodeId,
-): void {
-  const result = checker(ctx);
-  if (!result.ok) {
-    throw new KernelError('volume-check-failed', result.reason, featureId);
-  }
-}
-
-function getRequiredProfile(
-  profiles: Readonly<Record<NodeId, KernelProfile2D>>,
-  feature: ExtrudeFeature | CutFeature,
-): KernelProfile2D {
-  const key = feature.profileId ?? feature.sketchId;
-  const profile = profiles[key] ?? profiles[feature.sketchId];
-  if (!profile) {
-    throw new KernelError(
-      'not-found',
-      `Profile "${key}" not found for feature "${feature.id}".`,
-      feature.id,
-    );
-  }
-  return profile;
-}
-
-function resolveCutTarget(
-  feature: CutFeature,
-  builtShapes: readonly KernelShapeSummary[],
-  liveShapes: ReadonlyMap<KernelHandleId, KernelShapeSummary>,
-): KernelShapeSummary {
-  for (const targetId of feature.targetBodyIds) {
-    const inBuilt = builtShapes.find((s) => s.handleId === targetId || s.featureId === targetId);
-    if (inBuilt) {
-      return inBuilt;
-    }
-    const inLive = liveShapes.get(targetId);
-    if (inLive) {
-      return inLive;
-    }
-  }
-  const latest = builtShapes[builtShapes.length - 1];
-  if (!latest) {
-    throw new KernelError(
-      'not-found',
-      `Cut feature "${feature.id}" has no target body.`,
-      feature.id,
-    );
-  }
-  return latest;
-}
-
 function replaceOrAppendShape(
   builtShapes: KernelShapeSummary[],
   feature: Feature,
@@ -153,72 +99,6 @@ function replaceOrAppendShape(
     }
   }
   builtShapes.push(nextShape);
-}
-
-function buildFeatureShape(
-  feature: Feature,
-  profile: KernelProfile2D,
-  cacheKey: string,
-  builtShapes: readonly KernelShapeSummary[],
-  state: FakeKernelState,
-): KernelShapeSummary {
-  const handleId = `fake-rebuild-${feature.id}-${cacheKey.slice(-8)}`;
-  const toolBox = computeExtrudeBox({
-    profile,
-    distanceMm: feature.distanceMm,
-    direction: feature.direction,
-    featureId: feature.id,
-  });
-  if (feature.kind === 'extrude') {
-    runVolumeCheck(
-      state.volumeCheck,
-      {
-        op: 'extrude',
-        featureId: feature.id,
-        volumeBeforeMm3: 0,
-        volumeAfterMm3: toolBox.volumeMm3,
-      },
-      feature.id,
-    );
-    return {
-      handleId,
-      featureId: feature.id,
-      volumeMm3: toolBox.volumeMm3,
-      boundingBoxMm: toolBox.boundingBoxMm,
-      faceCount: toolBox.faceCount,
-      edgeCount: toolBox.edgeCount,
-    };
-  }
-
-  const target = resolveCutTarget(feature, builtShapes, state.shapes);
-  const toolSummary: KernelShapeSummary = {
-    handleId: `${handleId}-tool`,
-    featureId: feature.id,
-    volumeMm3: toolBox.volumeMm3,
-    boundingBoxMm: toolBox.boundingBoxMm,
-    faceCount: toolBox.faceCount,
-    edgeCount: toolBox.edgeCount,
-  };
-  const cutResult = computeBooleanBox('cut', target, toolSummary);
-  runVolumeCheck(
-    state.volumeCheck,
-    {
-      op: 'boolean',
-      booleanOp: 'cut',
-      featureId: feature.id,
-      volumeBeforeMm3: target.volumeMm3,
-      volumeAfterMm3: cutResult.volumeMm3,
-    },
-    feature.id,
-  );
-  return {
-    handleId,
-    featureId: feature.id,
-    volumeMm3: cutResult.volumeMm3,
-    boundingBoxMm: cutResult.boundingBoxMm,
-    faceCount: target.faceCount + 4,
-    edgeCount: target.edgeCount + 8,
-  };
 }
 
 function executeRebuildFeatures(

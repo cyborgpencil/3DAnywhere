@@ -10,7 +10,7 @@ import type {
   RebuildResult,
 } from '../protocol/types';
 import { filterActiveFeatures, hashFeatureInput } from '../rebuild/helpers';
-import { createExtrudedSolid } from './solidGeometry';
+import { createExtrudedSolid, isSurfaceProfile } from './solidGeometry';
 import { requireShape, summarizeShape, type SolidSession } from './solidSession';
 
 function getRequiredProfile(
@@ -94,6 +94,13 @@ function buildFeatureSolid(
   profile: KernelProfile2D,
   built: readonly KernelShapeSummary[],
 ): KernelShapeSummary {
+  if (feature.kind === 'cut' && isSurfaceProfile(profile)) {
+    throw new KernelError(
+      'invalid-input',
+      'A surface cannot cut. Enter a thickness to make a solid.',
+      feature.id,
+    );
+  }
   const extruded = createExtrudedSolid({
     profile,
     distanceMm: feature.distanceMm,
@@ -102,6 +109,10 @@ function buildFeatureSolid(
   });
   if (feature.kind === 'extrude') {
     const summary = summarizeShape(session, extruded, feature.id);
+    if (isSurfaceProfile(profile)) {
+      // A surface (open sketch at 0 mm) encloses no volume; OCCT's measure on a shell is meaningless.
+      return { ...summary, volumeMm3: 0 };
+    }
     const check = defaultVolumeSanityCheck({
       op: 'extrude',
       featureId: feature.id,

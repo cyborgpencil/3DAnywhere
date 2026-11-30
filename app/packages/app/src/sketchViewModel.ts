@@ -131,6 +131,7 @@ export function buildContextualHint(
   idleNode: IdleNodeSnapshot,
   selectedConstraintId: NodeId | null = null,
   editingDimId: NodeId | null = null,
+  selectedConstraintLabel: string | null = null,
 ): string {
   switch (activeToolId) {
     case 'sketch.node':
@@ -154,7 +155,8 @@ export function buildContextualHint(
     return 'Edit dimension · type a locked value and ✓ Apply to update geometry';
   }
   if (selectedConstraintId) {
-    return 'Constraint selected · tap Delete or press Delete / Backspace to remove';
+    const name = selectedConstraintLabel ?? 'Constraint';
+    return `${name} · hold the glyph for Delete or Swap · Delete key removes`;
   }
   if (idleNode.dragState) {
     return idleNode.dragState.snap.closesLoop
@@ -398,6 +400,8 @@ export function buildSketchViewportModel(deps: {
   return {
     sketchName: activeSketch?.name ?? 'Sketch 1',
     hasClosedProfile: (analysis?.profiles.length ?? 0) > 0,
+    hasExtrudableGeometry:
+      (analysis?.profiles.length ?? 0) > 0 || (analysis?.openPaths.length ?? 0) > 0,
     scene,
     overlays: {
       ...overlays,
@@ -405,14 +409,39 @@ export function buildSketchViewportModel(deps: {
       constraintIcons,
       openEndBadges: applied.openEndBadges,
     },
-    hint: buildContextualHint(
-      toolSnapshot.activeToolId,
+    hint: buildViewportHint(
+      toolSnapshot,
       analysis,
       idleNode,
-      deps.selectedConstraintId,
-      deps.editContext.editingDimId,
+      deps,
+      constraintIcons.find((ic) => ic.selected)?.description ?? null,
     ),
   };
+}
+
+/** Hint pill text: a size conflict names the conflicting size (DESIGN.md §8), else the tool hint. */
+function buildViewportHint(
+  toolSnapshot: ToolManagerSnapshot,
+  analysis: SketchTopologyAnalysis | null,
+  idleNode: IdleNodeSnapshot,
+  deps: {
+    readonly selectedConstraintId: NodeId | null;
+    readonly editContext: { readonly editingDimId: NodeId | null };
+  },
+  selectedConstraintLabel: string | null,
+): string {
+  const over = toolSnapshot.preview?.overConstraint;
+  if (over) {
+    return `Conflict · ${over.conflictValueText ?? 'another size'} already sets this · change a value or ✗ Cancel`;
+  }
+  return buildContextualHint(
+    toolSnapshot.activeToolId,
+    analysis,
+    idleNode,
+    deps.selectedConstraintId,
+    deps.editContext.editingDimId,
+    selectedConstraintLabel,
+  );
 }
 
 export function buildActiveToolPanelProps(deps: {
@@ -429,14 +458,12 @@ export function buildActiveToolPanelProps(deps: {
   readonly onMove: (pos: PopupPosition) => void;
   readonly onOpenField: (key: string) => void;
   readonly onSelectConstraintKind?: ((kind: string) => void) | undefined;
-  readonly onSwapOverConstraint?: ((conflictDimId: NodeId) => void) | undefined;
 }): ActiveToolPanelProps | null {
   if (!deps.activeTool || deps.activeTool.rail.group === 'hidden') return null;
   const overrides = buildStep2ToolPanelOverrides({
     activeTool: deps.activeTool,
     toolSnapshot: deps.toolSnapshot,
     onSelectConstraintKind: deps.onSelectConstraintKind,
-    onSwapOverConstraint: deps.onSwapOverConstraint,
   });
   const effectiveParams = overrides.params ?? deps.activeTool.params;
   const displayValues = convertParamValuesForDisplay(

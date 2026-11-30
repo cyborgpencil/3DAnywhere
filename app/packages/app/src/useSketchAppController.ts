@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import type { NodeId, Tool } from '@3da/core';
+import type { Tool } from '@3da/core';
 import {
   getDefaultLayoutRegions,
   useBackNavigation,
@@ -78,6 +78,11 @@ function useSketchToolHandlers(deps: {
   const handleApply = useCallback(() => {
     pad.flushPad();
     const snap = runtime.toolManager.getSnapshot();
+    if (snap.preview?.overConstraint) {
+      // ✓ Apply stays greyed while a size conflicts (DESIGN.md §8); ✗ Cancel drops it.
+      showToast('Over-constrained · change a value, or ✗ Cancel to drop it', 'warn');
+      return;
+    }
     if (runtime.toolManager.apply()) {
       setPopupCollapsed(false);
       showToast(
@@ -90,22 +95,9 @@ function useSketchToolHandlers(deps: {
     }
   }, [pad, runtime, setPopupCollapsed, showToast]);
 
-  const handleSwapOverConstraint = useCallback(
-    (conflictDimId: NodeId) => {
-      pad.flushPad();
-      runtime.toolManager.setParam('swapOverConstraint', conflictDimId);
-      if (runtime.toolManager.apply()) {
-        setPopupCollapsed(false);
-        showToast('Swapped driving dimension · old size unlocked');
-      }
-    },
-    [pad, runtime, setPopupCollapsed, showToast],
-  );
-
   return {
     requestLeaveOrSwitch,
     handleApply,
-    handleSwapOverConstraint,
     handleCancel: useCallback(() => {
       pad.clearPad();
       setPopupCollapsed(false);
@@ -243,6 +235,7 @@ function assembleSketchScreenProps(deps: {
     canUndo: deps.rt.history.sessionCanUndo || deps.rt.history.canUndo,
     canRedo: deps.rt.history.sessionCanRedo || deps.rt.history.canRedo,
     hasClosedProfile: deps.vm.hasClosedProfile,
+    hasExtrudableGeometry: deps.vm.hasExtrudableGeometry,
     hasActiveSketch: deps.rt.doc.activeSketchId !== null,
     snapSettings: deps.rt.snapSettings,
     scene: deps.vm.scene,

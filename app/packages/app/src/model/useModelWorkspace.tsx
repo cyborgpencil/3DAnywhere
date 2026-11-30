@@ -19,6 +19,7 @@ import {
 import type { AppRuntime } from '../runtime';
 import { buildModelWorkspaceView } from './modelWorkspaceView';
 import type { BodyMeshView } from './rebuildController';
+import { sketchHasOpenChains } from './buildKernelProfiles';
 import { rebuildSignature } from './rebuildSignature';
 import { useExtrudeSession } from './useExtrudeSession';
 import { useModelSubscriptions } from './useModelSubscriptions';
@@ -77,6 +78,19 @@ export function sketchHasClosedProfile(runtime: AppRuntime, sketchId: NodeId | n
   return detectSketchProfiles(sketch).profiles.length > 0;
 }
 
+/** True when Extrude can use the sketch: a closed profile or an open chain (DESIGN.md §8). */
+export function sketchCanExtrude(runtime: AppRuntime, sketchId: NodeId | null): boolean {
+  if (sketchId === null) return false;
+  const sketch = runtime.store.getDocument().nodes[sketchId];
+  if (sketch?.kind !== 'sketch') return false;
+  return detectSketchProfiles(sketch).profiles.length > 0 || sketchHasOpenChains(sketch);
+}
+
+/** True when the sketch is open: no closed profile but at least one open chain. */
+export function sketchIsOpen(runtime: AppRuntime, sketchId: NodeId | null): boolean {
+  return sketchCanExtrude(runtime, sketchId) && !sketchHasClosedProfile(runtime, sketchId);
+}
+
 function bindTimeline(runtime: AppRuntime, componentId: NodeId, featureCount: number) {
   return {
     onSuppress: (featureId: NodeId, suppressed: boolean) => {
@@ -102,25 +116,34 @@ function bindTimeline(runtime: AppRuntime, componentId: NodeId, featureCount: nu
 }
 
 /** Subscribes to kernel rebuilds and drives Extrude, timeline, and model selection chrome. */
+/** Rebuilds whenever the document's rebuild signature changes and there are features. */
+function useAutoRebuild(
+  doc: ProjectDocument,
+  rebuild: { readonly rebuild: (lane: 'standard') => Promise<unknown> },
+  featureCount: number,
+): void {
+  const lastSig = useRef('');
+  useEffect(() => {
+    const sig = rebuildSignature(doc);
+    if (sig === lastSig.current || featureCount === 0) {
+      lastSig.current = sig;
+      return;
+    }
+    lastSig.current = sig;
+    void rebuild.rebuild('standard');
+  }, [doc, rebuild, featureCount]);
+}
+
 export function useModelWorkspace(
   runtime: AppRuntime,
   showToast: (text: string, tone?: 'success' | 'warn') => void,
 ): ModelWorkspace {
   const s = useModelSubscriptions(runtime);
-  const lastSig = useRef('');
   const features = useMemo(() => s.features, [s.features]);
   const sketchId = findSketchForExtrude(s.doc, s.doc.activeSketchId);
-  const hasExtrudeProfile = sketchHasClosedProfile(runtime, sketchId);
-
-  useEffect(() => {
-    const sig = rebuildSignature(s.doc);
-    if (sig === lastSig.current || features.length === 0) {
-      lastSig.current = sig;
-      return;
-    }
-    lastSig.current = sig;
-    void s.model.rebuild.rebuild('standard');
-  }, [s.doc, s.model.rebuild, features.length]);
+  const hasExtrudeProfile = sketchCanExtrude(runtime, sketchId);
+  const draftSketchOpen = sketchIsOpen(runtime, sketchId);
+  useAutoRebuild(s.doc, s.model.rebuild, features.length);
 
   const imported = useSyncExternalStore(subscribeImportedBodies, getImportedBodies);
   const solids = useMemo(
@@ -134,7 +157,7 @@ export function useModelWorkspace(
     componentId: s.doc.activeComponentId,
     sketchId,
     hasExtrudeProfile,
-    sketchHasProfile: (id) => sketchHasClosedProfile(runtime, id),
+    sketchHasProfile: (id) => sketchCanExtrude(runtime, id),
     meshes: s.meshes,
     selectedSolids: s.selectedSolids,
     kernelReady: s.kernelStatus === 'ready',
@@ -149,6 +172,7 @@ export function useModelWorkspace(
     kernelStatus: s.kernelStatus,
     kernelError: s.kernelError,
     draft: extrude.draft,
+    openSketch: extrude.draft ? sketchIsOpen(runtime, extrude.draft.sketchId) : draftSketchOpen,
     editingName: features.find((feature) => feature.id === extrude.editingFeatureId)?.name,
     canApply:
       hasExtrudeProfile && (extrude.draft?.distanceMm ?? 0) > 0 && s.kernelStatus === 'ready',

@@ -87,7 +87,6 @@ export type PreviewOverConstraint = {
   readonly message: string;
   readonly conflictDimensionId: NodeId | null;
   readonly conflictValueText: string | null;
-  readonly swapButtonLabel: string | null;
 };
 
 export type PreviewGeometry = {

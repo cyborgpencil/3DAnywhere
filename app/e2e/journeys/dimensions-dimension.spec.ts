@@ -68,25 +68,21 @@ test.describe('dimensions.dimension journey', () => {
       expect(radDim).toBeDefined();
       expect(angDim).toBeDefined();
 
-      // 6. Over-constraint swap on top edge of rectangle (y=25, x=22.5 -> dx=90, dy=-100).
+      // 6. Over-constraint on top edge of rectangle (y=25, x=22.5 -> dx=90, dy=-100):
+      // ✓ Apply greyed, no swap offer, ✗ Cancel drops it.
       await driver.tap({ dx: 90, dy: -100 });
       await expect(page.getByTestId('overconstraint-banner')).toBeVisible();
-      await page.getByTestId('overconstraint-swap-btn').click();
+      await expect(page.getByTestId('overconstraint-swap-btn')).toHaveCount(0);
+      await expect(page.getByTestId('tool-popup-apply')).toBeDisabled();
+      await page.getByTestId('tool-popup-cancel').click();
+      await expect(page.getByTestId('overconstraint-banner')).toHaveCount(0);
 
-      const afterSwap = await harness.readDocument();
-      const swapSketch = getSketchNode(afterSwap, afterSwap.activeSketchId ?? '');
-      expect(swapSketch?.dimensions[lenDim?.id ?? '']?.locked).toBe(false);
-
-      // 7. Tap lock icon on the old bottom dimension to toggle back/forth (dim-02).
+      // 7. Tap the lock on the bottom dimension to unlock it (dim-02).
       await page.getByTestId('rail-tool-dimensions.dimension').click();
-      const topLocked = Object.values(swapSketch?.dimensions ?? {}).find(
-        (d) => d.kind === 'length' && d.locked,
-      );
-      expect(topLocked).toBeDefined();
-      await page.getByTestId(`dim-label-lock-${topLocked?.id ?? ''}`).click();
+      await page.getByTestId(`dim-label-lock-${lenDim?.id ?? ''}`).click();
       const afterUnlock = await harness.readDocument();
       const unlockSketch = getSketchNode(afterUnlock, afterUnlock.activeSketchId ?? '');
-      expect(unlockSketch?.dimensions[topLocked?.id ?? '']?.locked).toBe(false);
+      expect(unlockSketch?.dimensions[lenDim?.id ?? '']?.locked).toBe(false);
     } finally {
       await driver.dispose();
     }

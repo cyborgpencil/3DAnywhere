@@ -51,8 +51,8 @@ export default defineConfig({
         scope: '/',
         display: 'standalone',
         orientation: 'any',
-        background_color: '#141619', // graphite (guess, from the mockup kit)
-        theme_color: '#141619',
+        background_color: '#1b1e21', // graphite (main UI v2)
+        theme_color: '#1b1e21',
         icons: [
           {
             src: 'icons/icon.svg',

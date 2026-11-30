@@ -1,6 +1,6 @@
 # packages\features\dimensions
 
-Design folder `design\dimensions\`. Dimension tool, typed X/Y locks, reference dimensions, over-constraint flow (✓ adds as reference, Use this one).
+Design folder `design\dimensions\`. Dimension tool, typed X/Y locks, reference dimensions, over-constraint flow (conflict highlighted, ✓ greyed out until resolved, ✗ Cancel drops it).
 
 - **Tool folders (under `src\`):** `dimension\`, `over-constraint\`.
 

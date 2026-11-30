@@ -2,7 +2,7 @@
 
 Dockable hierarchy panel. Opens from the top-rail Outliner button.
 
-## Decided (2026-11-27, frames 3dv-03 and 3dv-04)
+## Decided (2026-11-27; v1 frames 3dv-03 and 3dv-04, now shown in `main-ui-inner-v2-outliner`)
 
 - Side panel on the left half of the inner screen (left of the fold). Can be undocked, docked, and moved.
 - Tools: show/hide, isolate, lock, rename, delete, duplicate, drag to reorder or regroup, search and filter.

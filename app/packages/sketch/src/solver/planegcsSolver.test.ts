@@ -166,7 +166,7 @@ describe('planegcsSketchSolver (real WASM)', () => {
     expect(evaluation.ok).toBe(false);
     expect(evaluation.overConstrained).toBe(true);
     expect(evaluation.overConstraint?.conflictDimensionId).toBe('dw');
-    expect(evaluation.overConstraint?.swapButtonLabel).toBe('Use this one · unlock 60.00');
+    expect(evaluation.overConstraint?.message).toContain('already sets this size');
   });
 
   it('solves all 11 constraint types accurately', () => {

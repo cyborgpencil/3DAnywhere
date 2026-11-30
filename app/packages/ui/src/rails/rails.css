@@ -342,3 +342,48 @@
   color: var(--color-accent);
   background: color-mix(in srgb, var(--color-accent) 12%, var(--color-panel));
 }
+
+/* Main UI v2 side rails (DESIGN.md §4): one full-height rail per side while sketching. */
+.rail--full {
+  top: calc(var(--top-rail-h) + 8px);
+  bottom: 12px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.rail-spacer {
+  flex: 1 1 auto;
+  min-height: 4px;
+}
+
+.rail-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 3px;
+  margin-bottom: 2px;
+  border-radius: 12px;
+  background: var(--color-bg, #1b1e21);
+}
+
+.rail-mode__opt {
+  height: 26px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rail-mode__opt--on {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.rail-mode__opt:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

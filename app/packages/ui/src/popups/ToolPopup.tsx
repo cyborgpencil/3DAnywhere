@@ -177,10 +177,12 @@ function PopupFieldRow({
 
 function PopupActions({
   readyToApply,
+  applyBlocked,
   onApply,
   onCancel,
 }: {
   readonly readyToApply: boolean;
+  readonly applyBlocked: boolean;
   readonly onApply: () => void;
   readonly onCancel: () => void;
 }): ReactElement {
@@ -188,8 +190,10 @@ function PopupActions({
     <div className="pop-act">
       <button
         type="button"
-        className={`pop-act__btn pop-act__btn--ok${readyToApply ? ' pop-act__btn--ok-glow' : ''}`}
+        className={`pop-act__btn pop-act__btn--ok${readyToApply && !applyBlocked ? ' pop-act__btn--ok-glow' : ''}`}
         onClick={onApply}
+        disabled={applyBlocked}
+        aria-disabled={applyBlocked}
         data-testid="tool-popup-apply"
       >
         <UiIcon name="check" size={18} color="#ffffff" strokeWidth={2.6} />
@@ -422,6 +426,7 @@ export function ToolPopup(props: ToolPopupProps): ReactElement {
     >
       <PopupActions
         readyToApply={props.readyToApply}
+        applyBlocked={props.overConstraint !== undefined}
         onApply={props.onApply}
         onCancel={props.onCancel}
       />

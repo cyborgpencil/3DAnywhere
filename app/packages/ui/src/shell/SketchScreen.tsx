@@ -84,6 +84,7 @@ export type SketchScreenProps = Omit<AppShellProps, 'canvasContent' | 'children'
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   readonly hasClosedProfile: boolean;
+  readonly hasExtrudableGeometry?: boolean | undefined;
   readonly hasActiveSketch?: boolean | undefined;
   readonly canvasUnderlay?: ReactNode;
   readonly snapSettings: {
@@ -101,6 +102,7 @@ export type SketchScreenProps = Omit<AppShellProps, 'canvasContent' | 'children'
     | 'onToggleDimensionLock'
     | 'onTapConstraintIcon'
     | 'onDeleteSelectedConstraint'
+    | 'onSwapSelectedConstraint'
   >;
   readonly activeToolPanel: ActiveToolPanelProps | null;
   readonly numberPad: {
@@ -149,6 +151,7 @@ export type SketchScreenProps = Omit<AppShellProps, 'canvasContent' | 'children'
   readonly onToggleDimensionLock?: ((dimId: string) => void) | undefined;
   readonly onTapConstraintIcon?: ((constraintId: string) => void) | undefined;
   readonly onDeleteSelectedConstraint?: (() => void) | undefined;
+  readonly onSwapSelectedConstraint?: (() => void) | undefined;
   readonly onTopRailTap?: (() => void) | undefined;
   readonly onToggleOutliner?: (() => void) | undefined;
   readonly outlinerOpen?: boolean | undefined;
@@ -300,6 +303,7 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
         onToggleDimensionLock={props.onToggleDimensionLock}
         onTapConstraintIcon={props.onTapConstraintIcon}
         onDeleteSelectedConstraint={props.onDeleteSelectedConstraint}
+        onSwapSelectedConstraint={props.onSwapSelectedConstraint}
       />
       <SketchTopRail {...props} />
       <HintToastBar hint={props.hint} toast={props.toast} />
@@ -323,6 +327,13 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
         onOpenNewSketch={props.onOpenNewSketch}
         selectionFilters={props.selectionFilters}
         newSketchOpen={props.openMenu === 'new-sketch'}
+        constraintIconsVisible={props.constraintIconsVisible}
+        constraintIconsForcedOn={props.constraintIconsForcedOn}
+        onToggleConstraintIcons={props.onToggleConstraintIcons}
+        hasExtrudableGeometry={props.hasExtrudableGeometry}
+        appMode={props.appMode}
+        onSelectModeSketch={props.onSelectModeSketch}
+        onSelectModeModel={props.onSelectModeModel}
       />
       {renderLowerLeftPanel(props)}
       {props.numberPad.state ? (

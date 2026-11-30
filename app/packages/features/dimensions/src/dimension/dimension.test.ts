@@ -237,7 +237,7 @@ describe('dimensions.dimension state machine', () => {
     kernel.dispose();
   });
 
-  it('runs full over-constraint flow (Apply as reference, Swap unlock old, Cancel) and Edit later with real planegcs', async () => {
+  it('runs full over-constraint flow (Apply blocked, resolve, Apply) and Edit later with real planegcs', async () => {
     const solver = await initPlanegcsSolver({ useDefaultLocateFile: true });
     try {
       const { store, manager } = setupDimensionHarness(solver);
@@ -248,21 +248,27 @@ describe('dimensions.dimension state machine', () => {
       const oc = manager.getSnapshot().preview?.overConstraint;
       expect(oc).toBeDefined();
       expect(oc?.conflictDimensionId).toBe('dw');
-      expect(oc?.swapButtonLabel).toBe('Use this one · unlock 60.00');
+      expect(oc?.message).toContain('60.00');
       expect(manager.getSnapshot().preview?.dimensions?.[0]?.style).toBe('conflict');
 
-      // Apply adds it as a reference dimension (never disabled, sketch stays valid)
-      expect(manager.apply()).toBe(true);
-      const afterRef = getSketchNode(store.getDocument(), 'sketch-1');
-      if (!afterRef) throw new Error('Missing sketch');
-      const refDim = Object.values(afterRef.dimensions).find((d) => d.reference);
-      expect(refDim).toMatchObject({ kind: 'length', value: 60, locked: false, reference: true });
-      expect(solver.solve(afterRef).ok).toBe(true);
+      // ✓ Apply is blocked while the size conflicts: nothing is added and the pick stays.
+      const before = getSketchNode(store.getDocument(), 'sketch-1');
+      expect(manager.apply()).toBe(false);
+      const afterBlocked = getSketchNode(store.getDocument(), 'sketch-1');
+      expect(Object.keys(afterBlocked?.dimensions ?? {})).toEqual(
+        Object.keys(before?.dimensions ?? {}),
+      );
+      expect(manager.getSnapshot().preview?.overConstraint).toBeDefined();
 
-      // Undo removes the reference dim; now test "Use this one · unlock 60.00" swap
-      expect(manager.stepBack()).toBe('document');
-      manager.handleInput(tap(30, 40, 2));
-      manager.setParam('swapOverConstraint', 'dw');
+      // Resolve the conflict (unlock 60.00), then ✓ Apply adds the new driving size.
+      const unlock = buildToggleDimensionLockAction(
+        afterBlocked ?? null,
+        'dw',
+        toSolveFn(solver),
+        store.getDocument().units,
+      );
+      expect(unlock.kind).toBe('commit');
+      if (unlock.kind === 'commit') store.dispatchBatch(unlock.label, unlock.commands);
       expect(manager.apply()).toBe(true);
 
       const afterSwap = getSketchNode(store.getDocument(), 'sketch-1');
