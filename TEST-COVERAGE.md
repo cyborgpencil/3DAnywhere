@@ -229,3 +229,7 @@ Done by hand and described in `TESTING.md` §5 and `design/acceptance/README.md`
 ### TODO: desktop 2560 × 1600 setup (mouse, touch, pen)
 
 ### TODO: correct "Desktop conversion deferred" in ARCHITECTURE.md
+
+### Open question: which pen check is removed
+
+The owner asked to remove the pen check that has no automated coverage. Guess: this means only the hand check that real stylus pressure, tilt and the side button do nothing (`TESTING.md` §5; the app ignores them by design). The automated `inner-screen-pen` project runs, stylus hover and palm rejection hand checks, and every desktop and inner-screen test stay. Not yet removed from `TESTING.md` §5; waiting on the owner's confirmation.
