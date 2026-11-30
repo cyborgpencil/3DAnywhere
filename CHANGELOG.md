@@ -4,6 +4,11 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-11-30
 
+- **Fix: offline first launch can model (the full engine is now precached).** The service worker skipped the OCCT WASM (`globIgnores: replicad*.wasm`, 5 MiB file cap), so after one online visit an offline launch failed with "OCCT worker init failed: Failed to fetch". The Workbox precache now includes every WASM and the kernel worker (`maximumFileSizeToCacheInBytes` 40 MiB; only `spike.html` is skipped). Precache was chosen over a runtime cache because it is atomic (the worker installs, and "offline ready" fires, only after every file is cached), is filled on the first visit without starting the kernel, and is versioned by the hashed file names, so an update swaps the engine as one unit and old entries are cleaned up.
+  - **Files:** `app/vite.config.ts`; `app/tools/check-budgets.ts` (+ test) now fails `npm run budget` if a WASM or the worker is missing from `sw.js`; new journey `app/e2e/journeys/offline-engine.spec.ts` (all three projects).
+  - **Docs updated:** `ARCHITECTURE.md` (§18 built notes), `TESTING.md` (§7, suite count 135).
+  - _Why:_ offline-first and "cache the full engine" were decided on 2026-11-30. First install now downloads about 24 MB (about 7.3 MB gzipped if the host compresses WASM). _Old files:_ none.
+
 - **Work tracking decided: a private Notion tracker only, for now (docs only, no app code).** No public GitHub Issues, no GitHub Projects and no other public tracking surface; GitHub tracking can be added later, when the project is open-sourced. Recorded as the resolved "Where to track work" question.
   - **Docs updated:** `ARCHITECTURE.md` (§2 decisions table, §18 decided list), `DEV-WORKFLOW.md` (new §9 Work tracking; Sources is now §10), `AGENTS.md` (folders table).
   - _Why:_ the owner decided on 2026-11-30. _Old files:_ none (wording edits only).

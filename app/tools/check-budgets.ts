@@ -41,6 +41,23 @@ export function assertJsGzipBudget(jsGzipBytes: number, budget = JS_GZIP_BUDGET_
   }
 }
 
+/** Engine files that must be precached for offline modeling: every WASM and the kernel worker. */
+export function engineAssetNames(sizes: readonly AssetSize[]): readonly string[] {
+  return sizes
+    .filter((item) => item.kind === 'wasm' || /^worker-[^/]+\.js$/.test(item.name))
+    .map((item) => item.name);
+}
+
+/** Throws when an engine file is missing from the generated service worker's precache list. */
+export function assertEngineInPrecache(swSource: string, engineNames: readonly string[]): void {
+  const missing = engineNames.filter((name) => !swSource.includes(`"assets/${name}"`));
+  if (engineNames.length === 0 || missing.length > 0) {
+    throw new Error(
+      `Offline engine not precached: missing ${missing.join(', ') || 'all engine files'} in sw.js.`,
+    );
+  }
+}
+
 function main(): void {
   const dir = join(process.cwd(), 'dist/assets');
   const sizes = measureAssetSizes(dir);
@@ -52,6 +69,9 @@ function main(): void {
     `gzipped JS (no WASM): ${String(jsGzip)} / ${String(JS_GZIP_BUDGET_BYTES)} bytes\n`,
   );
   assertJsGzipBudget(jsGzip);
+  const engine = engineAssetNames(sizes);
+  assertEngineInPrecache(readFileSync(join(process.cwd(), 'dist/sw.js'), 'utf8'), engine);
+  process.stdout.write(`offline precache covers engine: ${engine.join(', ')}\n`);
 }
 
 const entry = process.argv[1] ?? '';

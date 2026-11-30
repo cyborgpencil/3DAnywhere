@@ -69,7 +69,8 @@ Every gate below runs in CI on every PR (`npm run check` runs them locally). **A
   | 3 | Triangle (line chain 40 × 30) | prism, 6000 mm³, 40 × 30 × 10, 5 faces |
   | 4 | Line + arc closed profile | about 6283 mm³, 40 × 20 × 10 |
   | 5 | Open L (40 + 20) | surface at 0 mm (volume 0), then edited on the timeline to a 2 mm wall: 1200 mm³, 41 × 21 × 10 |
-- The suite today: 44 journeys × 3 projects = 132 Playwright tests, plus the Vitest unit and golden tests.
+- **Offline engine** (`e2e/journeys/offline-engine.spec.ts`, added 2026-11-30): load once online and wait for the service worker to activate (the kernel is not started online), check that both WASM files and the kernel worker are in the precache, then `context.setOffline(true)`, prove a network fetch fails, reload, start the kernel and Extrude a 30 × 20 rectangle 10 mm (6000 mm³) in all three projects. A real airplane-mode check on the phone stays in §5.
+- The suite today: 45 journeys × 3 projects = 135 Playwright tests, plus the Vitest unit and golden tests.
 - **Timeline and selection journeys** are added when those design folders exist (edit, suppress, rollback, reorder; face / edge / body and box select).
 - No telemetry is collected in any test.
 

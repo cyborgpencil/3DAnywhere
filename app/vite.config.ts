@@ -4,6 +4,9 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+/** Largest single file the service worker precaches; the OCCT WASM (~23 MB) must fit. */
+const PRECACHE_MAX_FILE_BYTES = 40 * 1024 * 1024;
+
 const pkg = (name: string): string =>
   fileURLToPath(new URL(`./packages/${name}/src/index.ts`, import.meta.url));
 
@@ -63,10 +66,14 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Keep main app precache light by excluding the large OCCT WASM and spike page.
+        // Offline-first: precache the FULL engine (OCCT replicad WASM ~23 MB, planegcs WASM,
+        // kernel worker) so one online visit is enough to model offline. Precache is atomic
+        // (the worker only installs, and "offline ready" only fires, once every file is cached)
+        // and versioned by the hashed file names, so an update swaps the engine as one unit.
+        // `npm run budget` fails the build if a WASM or worker file is missing from sw.js.
         globPatterns: ['**/*.{js,css,html,svg,png,wasm}'],
-        globIgnores: ['**/replicad*.wasm', 'spike.html'],
-        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        globIgnores: ['spike.html'],
+        maximumFileSizeToCacheInBytes: PRECACHE_MAX_FILE_BYTES,
         navigateFallbackDenylist: [/^\/spike(?:\.html)?(?:\/|$)/, /^\/api\//],
       },
     }),
