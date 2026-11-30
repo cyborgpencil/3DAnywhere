@@ -18,7 +18,9 @@ export function rebuildSignature(doc: ProjectDocument): string {
     .filter((node) => node.kind === 'sketch')
     .map((node) => ({
       id: node.id,
-      entities: Object.keys(node.entities).sort(),
+      // Full entity records, so point moves (node drag, solver moves) and circle or arc edits
+      // rebuild the solid, not only added or removed entities.
+      entities: Object.entries(node.entities).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
       dimensions: Object.entries(node.dimensions).map(([id, dim]) => [id, dim.value]),
     }));
   return JSON.stringify({

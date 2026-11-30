@@ -4,6 +4,10 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-11-30
 
+- **Fix: the solid now rebuilds after a sketch edit that moves geometry** (gap audit P1-1). The rebuild signature only tracked entity ids and dimension values, so dragging a node (or any solver move) never rebuilt: a triangle corner dragged from 40 to 60 mm kept the old 6000 mm³ solid. The signature now holds the full entity records (point positions, circle diameters, arc data). Node drags still commit once, on release, so this adds no rebuild per pointer move.
+  - **Files:** `app/packages/app/src/model/rebuildSignature.ts` (+ new `rebuildSignature.test.ts`); new journey `app/e2e/journeys/sketch-to-solid.spec.ts` (drag a corner after Extrude, the volume follows), all three projects.
+  - _Why:_ small fix (no behavior change beyond the intended rebuild, no new dependency, no `.3da` change). _Old files:_ none.
+
 - **Fix: offline first launch can model (the full engine is now precached).** The service worker skipped the OCCT WASM (`globIgnores: replicad*.wasm`, 5 MiB file cap), so after one online visit an offline launch failed with "OCCT worker init failed: Failed to fetch". The Workbox precache now includes every WASM and the kernel worker (`maximumFileSizeToCacheInBytes` 40 MiB; only `spike.html` is skipped). Precache was chosen over a runtime cache because it is atomic (the worker installs, and "offline ready" fires, only after every file is cached), is filled on the first visit without starting the kernel, and is versioned by the hashed file names, so an update swaps the engine as one unit and old entries are cleaned up.
   - **Files:** `app/vite.config.ts`; `app/tools/check-budgets.ts` (+ test) now fails `npm run budget` if a WASM or the worker is missing from `sw.js`; new journey `app/e2e/journeys/offline-engine.spec.ts` (all three projects).
   - **Docs updated:** `ARCHITECTURE.md` (§18 built notes), `TESTING.md` (§7, suite count 135).

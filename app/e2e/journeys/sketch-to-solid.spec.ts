@@ -1,0 +1,104 @@
+// Sketch to extruded solid: regressions found in the 2026-11-30 gap audit.
+// Real OCCT worker, real tools, all three input projects. 4 CSS px per mm at the default zoom.
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import {
+  createHarnessClient,
+  createInputDriver,
+  type HarnessClient,
+  type InputDriver,
+} from '../drivers';
+
+const KERNEL_WAIT_MS = 480_000;
+
+type Doc = Awaited<ReturnType<HarnessClient['readDocument']>>;
+
+async function setup(
+  page: Page,
+  testInfo: TestInfo,
+): Promise<{ driver: InputDriver; harness: HarnessClient }> {
+  test.setTimeout(600_000);
+  await page.goto('/');
+  const driver = await createInputDriver(page, testInfo);
+  const harness = createHarnessClient(page);
+  await harness.waitForSolverReady();
+  await harness.reset({ deterministicIds: true, withActiveSketch: true });
+  await harness.startKernel();
+  return { driver, harness };
+}
+
+async function extrudeApply(page: Page): Promise<void> {
+  await page.getByTestId('rail-extrude').click();
+  await expect(page.getByTestId('extrude-panel')).toBeVisible();
+  await expect(page.getByTestId('kernel-status')).toHaveAttribute('data-status', 'ready', {
+    timeout: KERNEL_WAIT_MS,
+  });
+  await expect(page.getByTestId('extrude-apply')).toBeEnabled();
+  await page.getByTestId('extrude-apply').click();
+  await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+}
+
+/** Polls until the committed model has exactly these volumes (±0.5%), in order. */
+async function expectVolumes(harness: HarnessClient, volumes: readonly number[]): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const model = (await harness.readHarnessState()).model;
+        if (model?.status !== 'ok' || model.shapes.length !== volumes.length) return false;
+        return model.shapes.every((shape, i) => {
+          const want = volumes[i] ?? 0;
+          return Math.abs(shape.volumeMm3 - want) <= Math.max(1, want * 0.005);
+        });
+      },
+      { timeout: 60_000 },
+    )
+    .toBe(true);
+}
+
+function sketchLines(doc: Doc): { a: [number, number]; b: [number, number] }[] {
+  const sketch = doc.nodes[doc.activeSketchId ?? ''];
+  if (sketch?.kind !== 'sketch') return [];
+  const pt = (id: string): [number, number] => {
+    const e = sketch.entities[id];
+    return e?.kind === 'point' ? [e.xMm, e.yMm] : [NaN, NaN];
+  };
+  return Object.values(sketch.entities).flatMap((e) =>
+    e.kind === 'line' ? [{ a: pt(e.startPointId), b: pt(e.endPointId) }] : [],
+  );
+}
+
+async function drawTriangle(page: Page, driver: InputDriver): Promise<void> {
+  await page.getByTestId('rail-tool-sketch.line').click();
+  await driver.tap({ dx: 0, dy: 0 });
+  await driver.tap({ dx: 160, dy: 0 });
+  await driver.tap({ dx: 0, dy: -120 });
+  await driver.tap({ dx: 0, dy: 0 });
+  await page.getByTestId('tool-popup-apply').click();
+  await page.getByTestId('rail-tool-sketch.line').click();
+  await expect(page.getByTestId('canvas-overlays')).toContainText('Profile 1 · closed');
+}
+
+async function backToSketch(page: Page): Promise<void> {
+  await page.getByTestId('rail-mode-sketch').click();
+  await expect(page.getByTestId('view-status')).toContainText('Top');
+}
+
+test.describe('sketch to extruded solid', () => {
+  test('dragging a sketch node after Extrude rebuilds the solid', async ({ page }, testInfo) => {
+    const { driver, harness } = await setup(page, testInfo);
+    try {
+      await drawTriangle(page, driver);
+      await extrudeApply(page);
+      await expectVolumes(harness, [0.5 * 40 * 30 * 10]);
+      await backToSketch(page);
+      // Select the (40, 0) corner, then drag it out to (60, 0).
+      await driver.tap({ dx: 160, dy: 0 });
+      await driver.drag({ dx: 160, dy: 0 }, { dx: 240, dy: 0 }, 10);
+      await expect
+        .poll(async () => sketchLines(await harness.readDocument()).some((l) => l.b[0] === 60))
+        .toBe(true);
+      await expectVolumes(harness, [0.5 * 60 * 30 * 10]);
+    } finally {
+      await driver.dispose();
+    }
+  });
+});
