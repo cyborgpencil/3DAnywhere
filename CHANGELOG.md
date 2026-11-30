@@ -4,6 +4,11 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-11-29
 
+- **Remaining sketch and constraint answers recorded (docs only, no app code).** Confirmed by the owner: over-constraint highlights the conflict and explains it in the hint pill (no automatic swap or reference-dimension offer; replaces the "Apply as reference / Use this one" flow); the number pad has `.`, `0` and a wide Done on the bottom row, a Next key, and math such as `20+5` in fields; an empty-canvas tap never shrinks the tool dialog mid-drag or before the last point is placed.
+  - **Guesses, awaiting the owner (current design, listed in §15 and the brief):** glyphs stay visible but not tappable while Dimension is active; after the last point, an empty-canvas tap shrinks the dialog to a pill, the tool stays active, and the pill reopens it.
+  - **Docs updated:** `design/DESIGN.md` (§4, §5, §7, §8, §15) and `design/sketch/sketch-brief.md`.
+  - _Why:_ the owner answered the remaining sketch and constraint questions on 2026-11-29. _Old files:_ `_superseded/2026-11-29/sketch-final-*` (gitignored).
+
 - **Sketch decisions confirmed by the owner (docs only, no app code).** Sketch rail: Line, Arc, Circle, Rectangle, Dimension, Constrain, Construct and a Show constraints toggle. Auto constraints while drawing: horizontal, vertical, perpendicular, coincident on snap, tangent for arcs. Dimension stays active after ✓ Apply and uses a default label spot when the label isn't placed. Extrude on an open sketch can take a thickness to make a solid (replaces "locked to Surface, 0 mm read-only").
   - **Docs updated:** `design/DESIGN.md` (§4 rail, §7 Dimension, §8 constraints and open sketches; confirmed items removed from §15) and `design/sketch/sketch-brief.md`.
   - **New guesses in §15 and the brief:** the Show constraints toggle starts on (glyphs shown, always shown while Constrain is active); open-sketch Extrude starts at 0 mm; mockup `sketch-4` is outdated until it is re-rendered.

@@ -49,7 +49,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **Feature dialog:** a floating card near the active rail with typed values and its own ✓ / ✗. That pair is the only confirm / cancel; there is **no floating Apply / Cancel**. There is **no title** at the top of the dialog (for example no "Extrude" heading); field row labels (Depth, Direction, Result) stay.
 - **Hint pill (tooltips):** one shared pill at the **top center** of the canvas names whatever button is being pressed, including the small view-cube fan buttons. _Guess:_ when nothing is pressed it shows the status (part, mode, tool). On the desktop, normal hover tooltips _(guess)_.
 - **View cube:** at the **bottom right**, just left of the right rail (test placement). The view tools are a small **fan of quick buttons** next to the cube (§8).
-- **Number pad:** the **app's own number pad** (not the phone keyboard), lower right, right of the crease, clear of the right rail (2026-11-27, confirmed 2026-11-28).
+- **Number pad:** the **app's own number pad** (not the phone keyboard), lower right, right of the crease, clear of the right rail (2026-11-27, confirmed 2026-11-28). Keys and math: §5 Typed sizes.
 - **Canvas:** the camera faces the sketch plane while drawing. A 5 mm grid, with red and green axes at the origin.
 - **Look:** unchanged (§3): graphite dark theme, turquoise major accent, orange minor accent.
 
@@ -89,12 +89,13 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **One finger draws when a tool is active.** With no tool on (2026-11-27): **tap a node to select it, then drag it**; one finger on empty space or on an unselected node orbits. The stylus draws; **hover previews** (snap and highlight under the pen) and **palm rejection** are on (2026-11-28). There is **no side-button action** and pressure is ignored (2026-11-28). Two fingers pan and zoom. A keyboard or mouse plugged into the phone also works (shortcuts and command search: §14).
 - **Typed sizes:** every size can be typed **on the canvas** (fields next to the shape, e.g. X/Y, W/H, L/angle, Ø) **and in the popup**. Both show the same value.
   - A typed value locks (orange with a lock icon) and becomes a locked dimension (see §7). That includes a node's typed X/Y, which lock as dimensions from the origin.
-  - Tapping a canvas field opens the **app's number pad** at the lower right (2026-11-28). Its Next key moves to the next field.
+  - Tapping a canvas field opens the **app's number pad** at the lower right (2026-11-28). Its bottom row is `.`, `0` and a wide **Done**; a **Next** key jumps to the next field. Fields accept simple math such as `20+5` (confirmed 2026-11-29).
 - **Tool popup (feature dialog in v2):** a floating card near the active rail (§4, 2026-11-29; v1 placed it at the lower left). No tool-name heading; its own ✓ / ✗ is the only confirm / cancel pair.
   - It changes with the active tool.
   - **✓ Apply (green)** and **✗ Cancel (red)** sit at the top, followed by size, then location (X/Y), then tool options.
   - **Only ✓ Apply finishes the current action.** No action finishes on its own: not after one segment, not when a shape closes.
-  - **Tapping empty space only shrinks the popup to a pill** (✓ / ✗ / expand). Nothing is applied.
+  - **Tapping empty space never shrinks the dialog mid-drag or before the last point is placed** (confirmed 2026-11-29). Nothing is applied.
+  - After the last point is placed, tapping empty space shrinks the dialog to a pill (✓ / ✗ / expand); the tool stays active, and tapping the pill reopens the dialog _(guess, awaiting the owner; §15)_.
   - The popup can be dragged by its ⋮⋮ grip, collapsed, or docked.
 - **The tool stays active after ✓ Apply.** Apply finishes the current action only; the tool does not turn off, so you can draw the next shape right away. One finger keeps drawing until you leave the tool.
 - **Leaving a tool** (2026-11-27):
@@ -139,11 +140,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **Manual:** tap **Dimension** on the rail → tap the geometry (one pick: line, circle, arc; two picks: node + node or node + line) → drag or tap to place the label → type the value in the popup (canvas label and popup stay in sync) → **✓ Apply**.
 - **After ✓ Apply** (confirmed 2026-11-29): the Dimension tool stays active for the next pick. If you don't place the label, it goes to a default label spot.
 - **Dimension popup:** ✓ / ✗, then **Value** and **Precision**, then **Picks** (Pick 1, Pick 2), then **Type: Driving (locked) / Reference**. Circles always measure the diameter; arcs add **Show: Radius + angle / Radius / Angle**.
-- **Over-constraint** (2026-11-27): the new label turns dashed orange and an orange warning in the popup says which size already sets it.
-  - **✓ Apply** (never disabled) adds the new dimension as a **reference**.
-  - A secondary orange button, **Use this one · unlock <old value>**, makes the new dimension drive and unlocks the old one.
-  - **✗ Cancel** drops it.
-  - The sketch never stays over-constrained.
+- **Over-constraint** (confirmed 2026-11-29): the conflict is **highlighted** (the new label and the size that already sets it turn orange) and the **hint pill explains** which size already sets it. There is no automatic swap and no automatic offer to make either one a reference dimension. **✗ Cancel** drops the new dimension.
 - **Defaults:** **mm**, precision **0.01**. **Inches are a display setting** (2026-11-28). Values are typed and shown in the current display unit; storage is always millimetres. Angles stay in degrees _(guess)_. In inches, default precision is **0.001 in** _(guess)_.
 - **Edit later:** tap any dimension value; the popup opens on its number field with the app number pad. Typing a locked size moves the geometry.
 
@@ -214,6 +211,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **Tap a glyph** selects that constraint, and the hint pill names it (for example "Horizontal").
 - **Hold a glyph** opens a small pop-up with **trash (Delete)** and a **swap** option (for example Horizontal → Vertical). It can also be deleted from the constraint list under the sketch in the Outliner. _(Proposed 2026-11-29, still under discussion; see §15.)_
 - **Removed auto constraints are not re-added** the next time you drag.
+- **While Dimension is active,** glyphs stay visible but are not tappable, so mid-edge picks reach the geometry; tapping a glyph works again when Dimension is not the active tool _(guess, awaiting the owner; §15)_.
 - **Show constraints:** a toggle on the sketch-mode rail (confirmed 2026-11-29) hides or shows the glyphs when they crowd the sketch. _Guess (§15):_ it starts **on**, so glyphs show by default; turning it off hides them, except that they always show while the Constrain tool is active.
 
 ### Open sketches and features _(decided 2026-11-29)_
@@ -335,11 +333,10 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 ## 15. Open questions
 
 - View tools: a small fan of quick buttons next to the view cube (v2, 2026-11-29), replacing the top-rail placement. No fold-away row under the cube.
-- Step 2 guess: while Dimension is active, icons stay visible but are not tappable so mid-edge picks reach the geometry; tap-to-delete works when Dimension is not the active tool.
 - **Sketch dimensions in 3D** (decided 2026-11-29): hidden outside sketch editing unless the user turns **Show sketch dimensions** on. That toggle is available both as a control and as a **More** menu option. When shown, dimension leaders stay attached to the geometry they measure (projected through the 3D camera), not frozen in sketch-plane screen space.
 - **Step 2 dimension/constraint guesses to confirm:**
   - Canvas scale is 4 CSS px/mm at zoom 1.
-  - The 11 constraint types, driving/reference types, and over-constraint swap-or-reference flow follow §7–8.
+  - The 11 constraint types and driving/reference types follow §7–8.
 - Settings: in the **More** menu, or a gear on a rail? _(Guess: More.)_
 - Confirm unitless STL imports are treated as mm, and that default precision in inches is 0.001 in. (The display unit is per project, decided 2026-11-28.)
 - Timeline: is the full timeline the same panel as the v2 Feature list (left slide-out)?
@@ -358,9 +355,6 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **Step 1 sketch UI guesses to confirm:**
   - Orbit: empty one-finger drag on empty space (touch or stylus with no tool), middle-mouse, and view-cube drag all orbit, including from a sketch-normal view (which then switches the mode to 3D view). Confirmed 2026-11-29. Desktop mouse left-drag on empty space still does not orbit.
   - Switching Persp / Ortho always works, including from a sketch-normal view (perspective enters 3D view). Confirmed needed 2026-11-29.
-
-  - App number pad bottom row uses `.`, `0`, and a 2-column `Done` button (with `Next ⇥` in row 2 column 4) — OK?
-  - Tapping empty canvas shrinks the tool popup to a pill only once the current shape is placed (not mid-drag or before the final tap) — OK?
 - **Step 3 3D-view guesses to confirm:**
   - Perspective field of view is 50° vertical; canvas scale stays 4 CSS px/mm at zoom 1.
   - The Pan control is a hint, not a tool; Fit all uses the sketch-point AABB; Finish sketch discards an in-progress tool, exits the sketch, and frames default iso.
@@ -404,6 +398,8 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
   - Constraint glyph letters H, V, ⊥; hold pop-up = Delete + swap.
   - Glyph visibility: the Show constraints toggle starts on (glyphs shown by default); turning it off hides them, except that they always show while Constrain is active.
   - Extrude on an open sketch starts at 0 mm (a surface); entering a thickness makes a solid.
+  - Glyphs while Dimension is active: visible but not tappable (guess, awaiting the owner).
+  - Empty-canvas tap after the last point is placed: shrinks the dialog to a pill, the tool stays active, and tapping the pill reopens it (guess, awaiting the owner).
   - Mockup `sketch-4-extrude-open-sketch-v1` is outdated pending a re-render on the owner's "go".
   - Blocked move: "tool tip" = the hint pill; "bottom rail" = the bottom tab strip; the auto-fix is usually removing the constraint (or swapping it, or a reference dimension), with Apply and Not now; the blocking glyph glows orange.
   - With the v2 Sketch / Part toggle, where do 3D view and Assembly live?

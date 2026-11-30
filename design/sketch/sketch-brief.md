@@ -20,6 +20,9 @@ Render only when the owner says "go". Inner screen first (2256 x 2504), same she
 - Mockup screens, in order: drawing with snap and loupe; auto constraints shown; closing an open sketch; extrude on an open sketch.
 - Blocked move (added Nov 29): when dragging geometry and a constraint stops it, highlight the blocking constraint, explain the problem and the fix in the hint pill, and show an auto-fix prompt at bottom center just above the bottom tab strip asking whether to apply the fix.
 - Mockup screen 5: blocked move with auto-fix.
+- Over-constraint (confirmed 2026-11-29): highlight the conflict and explain it in the hint pill; no automatic swap and no automatic reference-dimension offer.
+- Number pad (confirmed 2026-11-29): bottom row `.`, `0` and a wide Done; a Next key jumps to the next field; fields accept math such as 20+5.
+- Empty-canvas tap while a sketch tool is open (confirmed 2026-11-29): never shrinks the tool dialog mid-drag or before the last point is placed.
 - Mockup sketch-4 (extrude on an open sketch) is outdated; re-render on the owner's "go".
 
 ## Open questions
@@ -27,6 +30,8 @@ Render only when the owner says "go". Inner screen first (2256 x 2504), same she
 - Proposed constraint editing (discussing): glyphs on geometry; tap selects and the hint pill names it; hold opens a small pop-up with trash and swap; removed auto constraints are not re-added; add by selecting geometry and picking from the rail.
 - Guess: glyph visibility: the Show constraints toggle starts ON (glyphs shown by default); turning it off hides them, except they always show while Constrain is active.
 - Guess: open-sketch Extrude starts at 0 mm (surface); entering a thickness makes a solid.
+- Guess, awaiting the owner: glyphs stay visible but are not tappable while Dimension is active (current design).
+- Guess, awaiting the owner: an empty-canvas tap after the last point is placed shrinks the dialog to a pill; the tool stays active; tapping the pill reopens it (current design).
 
 ## v1 render (Nov 29) guesses to confirm
 - Blocked move: "tool tip" = the top-center hint pill; "bottom rail" = the bottom tab strip; the auto-fix is usually "remove this constraint" (or swap or turn it into a reference dimension), with Apply and Not now buttons; the blocking glyph glows orange.
