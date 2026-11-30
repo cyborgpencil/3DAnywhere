@@ -46,3 +46,9 @@ export function animateCameraTo(runtime: AppRuntime, target: CameraState): void 
   };
   frame = requestAnimationFrame(step);
 }
+
+/** Sets the camera at once and stops any in-flight snap, so the snap can't overwrite it later. */
+export function jumpCameraTo(runtime: AppRuntime, target: CameraState): void {
+  cancelCameraAnimation();
+  runtime.store.setCamera(target);
+}

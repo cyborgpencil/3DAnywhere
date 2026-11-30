@@ -4,6 +4,27 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-11-30
 
+- **Test: `.3da` round trip of a real sketch + Extrude project** (gap audit open question 10). A triangle prism is exported, New project clears the solid, and reopening the file gives the same feature list and sketch (entities, constraints, dimensions) and a freshly rebuilt 6000 mm³ solid, in all three projects. No app change.
+  - **Files:** journey `app/e2e/journeys/sketch-to-solid.spec.ts`. **Docs updated:** `TESTING.md` §7 (new journey, suite count 150).
+  - _Why:_ the earlier round-trip journey used an empty project, and leftover meshes (P1-2) hid whether the reopened solid was rebuilt. _Old files:_ none.
+
+- **Fix: Back to Sketch after Extrude shows the flat sketch again** (gap audit P1-5). The status said "Top · Ortho" and SKETCH, but the canvas kept the iso 3D picture, and Look at didn't help. The camera was right: the 3D canvas CSS sets `display: block`, which overrides the `hidden` attribute, so the last 3D frame stayed painted over the sketch. Added `.world-view[hidden] { display: none; }`. Also, the Sketch, 3D view and Model switches now stop a running camera snap (for example from Look at) before they set the view, so the snap can't overwrite the chosen view a moment later.
+  - **Files:** `app/packages/render/src/scene/worldView.css`; `app/packages/app/src/cameraAnimation.ts` (`jumpCameraTo`, + test), `sketchControllerHelpers.ts`, `model/composeModelScreen.ts`; journey `sketch-to-solid.spec.ts`.
+  - _Why:_ small fix. _Old files:_ none.
+
+- **Fix: a line started on an existing line (T-stem) now works with touch** (gap audit P1-9). The constraint glyph beside the line's midpoint took the tap: Chrome's touch adjustment moves a touch onto a nearby button, and the glyph swallowed it, so the stem was never started (mouse and pen were fine). Glyphs now stay visible but let taps through while a drawing tool (Node, Line, Rectangle, Circle, Arc) is active, the same rule Dimension already used. Tapping or holding a glyph still works with no tool and with Constrain.
+  - **Files:** `app/packages/app/src/sketchDimDocumentOverlays.ts` (+ new test); journey `sketch-to-solid.spec.ts` (two T-stems, all three projects).
+  - **Docs updated:** `design/DESIGN.md` §8 and §15 (the Dimension glyph guess now names the drawing tools too; still a guess awaiting the owner).
+  - _Why:_ small fix that follows the existing Dimension rule. _Old files:_ `_superseded/2026-11-30/sketch-to-solid-p1-design-DESIGN.md` (gitignored).
+
+- **Fix: undoing the last Extrude, and New project, now clear the solid** (gap audit P1-2). The auto-rebuild skipped every change while the component had 0 features, so the last solid stayed on screen (and in `model.shapes`) after undo or New project, and a reopened file looked rebuilt even when it wasn't. It now rebuilds whenever the signature changes and there are, or just were, features (`shouldAutoRebuild`); a project that never had a feature still never starts the kernel.
+  - **Files:** `app/packages/app/src/model/useModelWorkspace.tsx`, `rebuildSignature.ts` (+ tests), `rebuildController.test.ts`; journey `sketch-to-solid.spec.ts` (undo, redo, New project).
+  - _Why:_ small fix. _Old files:_ none.
+
+- **Fix: the solid now rebuilds after a sketch edit that moves geometry** (gap audit P1-1). The rebuild signature only tracked entity ids and dimension values, so dragging a node (or any solver move) never rebuilt: a triangle corner dragged from 40 to 60 mm kept the old 6000 mm³ solid. The signature now holds the full entity records (point positions, circle diameters, arc data). Node drags still commit once, on release, so this adds no rebuild per pointer move.
+  - **Files:** `app/packages/app/src/model/rebuildSignature.ts` (+ new `rebuildSignature.test.ts`); new journey `app/e2e/journeys/sketch-to-solid.spec.ts` (drag a corner after Extrude, the volume follows), all three projects.
+  - _Why:_ small fix (no behavior change beyond the intended rebuild, no new dependency, no `.3da` change). _Old files:_ none.
+
 - **Fix: offline first launch can model (the full engine is now precached).** The service worker skipped the OCCT WASM (`globIgnores: replicad*.wasm`, 5 MiB file cap), so after one online visit an offline launch failed with "OCCT worker init failed: Failed to fetch". The Workbox precache now includes every WASM and the kernel worker (`maximumFileSizeToCacheInBytes` 40 MiB; only `spike.html` is skipped). Precache was chosen over a runtime cache because it is atomic (the worker installs, and "offline ready" fires, only after every file is cached), is filled on the first visit without starting the kernel, and is versioned by the hashed file names, so an update swaps the engine as one unit and old entries are cleaned up.
   - **Files:** `app/vite.config.ts`; `app/tools/check-budgets.ts` (+ test) now fails `npm run budget` if a WASM or the worker is missing from `sw.js`; new journey `app/e2e/journeys/offline-engine.spec.ts` (all three projects).
   - **Docs updated:** `ARCHITECTURE.md` (§18 built notes), `TESTING.md` (§7, suite count 135).

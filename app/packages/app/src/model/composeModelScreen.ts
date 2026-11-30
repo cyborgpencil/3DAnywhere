@@ -1,6 +1,7 @@
 import { createElement, Fragment, type ReactNode } from 'react';
 import { defaultIsoCamera } from '../../../features/view-cube/src/index';
 import type { SketchScreenProps } from '@3da/ui';
+import { jumpCameraTo } from '../cameraAnimation';
 import type { AppRuntime } from '../runtime';
 import type { ModelWorkspace } from './useModelWorkspace';
 import type { OpenMenuKind } from '@3da/ui';
@@ -41,7 +42,7 @@ export function composeModelScreenProps(
     onProjectNameTap: files.onProjectNameTap,
     appMode: modelUi.appMode,
     onSelectModeModel: () => {
-      runtime.store.setCamera(defaultIsoCamera(runtime.store.getCamera()));
+      jumpCameraTo(runtime, defaultIsoCamera(runtime.store.getCamera()));
       setOpenMenu('none');
       modelUi.setAppMode('model');
     },

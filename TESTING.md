@@ -70,7 +70,8 @@ Every gate below runs in CI on every PR (`npm run check` runs them locally). **A
   | 4 | Line + arc closed profile | about 6283 mm³, 40 × 20 × 10 |
   | 5 | Open L (40 + 20) | surface at 0 mm (volume 0), then edited on the timeline to a 2 mm wall: 1200 mm³, 41 × 21 × 10 |
 - **Offline engine** (`e2e/journeys/offline-engine.spec.ts`, added 2026-11-30): load once online and wait for the service worker to activate (the kernel is not started online), check that both WASM files and the kernel worker are in the precache, then `context.setOffline(true)`, prove a network fetch fails, reload, start the kernel and Extrude a 30 × 20 rectangle 10 mm (6000 mm³) in all three projects. A real airplane-mode check on the phone stays in §5.
-- The suite today: 45 journeys × 3 projects = 135 Playwright tests, plus the Vitest unit and golden tests.
+- **Sketch to solid** (`e2e/journeys/sketch-to-solid.spec.ts`, added 2026-11-30, real OCCT worker, all three projects): a node dragged after Extrude rebuilds the solid (triangle 6000 → 9000 mm³); undoing the last Extrude, redo and New project clear or restore the solid (`model.shapes` and `data-solid-count`); a line started on an existing line makes a T-stem (twice); Back to Sketch after Extrude hides the 3D canvas, Look at keeps it hidden, and the mode menu brings the 3D view back; a `.3da` round trip of a sketch + Extrude project reopens with the same features and sketch and a freshly rebuilt solid.
+- The suite today: 50 journeys × 3 projects = 150 Playwright tests, plus the Vitest unit and golden tests.
 - **Timeline and selection journeys** are added when those design folders exist (edit, suppress, rollback, reorder; face / edge / body and box select).
 - No telemetry is collected in any test.
 

@@ -15,6 +15,7 @@ import { buildActiveToolPanelProps } from './sketchViewModel';
 import type { PendingLeave, useNumberPadControls } from './useSketchNumberPad';
 import type { useStep2Controller } from './useStep2Controller';
 import { defaultIsoCamera, lookAtPlaneFrame } from '../../features/view-cube/src/index';
+import { jumpCameraTo } from './cameraAnimation';
 import { getActivePlaneFrame } from './sketchProjection';
 import { createSketchOnBasePlane, finishActiveSketch } from './sketchViewCubeHandlers';
 import type { BasePlaneName } from '@3da/core';
@@ -151,12 +152,12 @@ export function buildRailAndMenuCallbacks(deps: {
     onSelectModeSketch: () => {
       const cam = runtime.store.getCamera();
       const frame = getActivePlaneFrame(runtime.store.getDocument());
-      runtime.store.setCamera(lookAtPlaneFrame(cam, frame));
+      jumpCameraTo(runtime, lookAtPlaneFrame(cam, frame));
       setOpenMenu('none');
     },
     onSelectMode3dView: () => {
       const cam = runtime.store.getCamera();
-      runtime.store.setCamera(defaultIsoCamera(cam));
+      jumpCameraTo(runtime, defaultIsoCamera(cam));
       setOpenMenu('none');
     },
     onToggleSnapMenu: () => {
