@@ -16,6 +16,7 @@ import type { AppRuntime } from './runtime';
 import {
   activatePartMode,
   activateSketchView,
+  buildBlockedMovePromptProps,
   buildBottomTabItems,
   buildRailAndMenuCallbacks,
   createBackActionExecutor,
@@ -60,6 +61,7 @@ function useSketchToolHandlers(deps: {
       pad.clearPad();
       step2.cancelEditDimension();
       step2.clearSelection();
+      runtime.idleNodeController.dismissPendingBlockedFix();
       setOpenMenu('none');
       setPopupCollapsed(false);
       const targetId = runtime.toolManager.getActiveTool()?.id === nextToolId ? null : nextToolId;
@@ -148,10 +150,14 @@ function useUiBridgesAndBackNav(deps: {
   );
   const pad = useNumberPadControls(runtime, numericFieldKeys, [dimBridge, extrudeBridge]);
   const handlers = useSketchToolHandlers({ runtime, pad, step2, showToast, ...uiState });
+  const blockedPromptOpen = Boolean(
+    buildBlockedMovePromptProps(rt.doc, rt.toolSnapshot.activeToolId, rt.idleNode, runtime),
+  );
   const backNav = useBackNavigation({
     getState: () => ({
       leaveAppPromptOpen: uiState.leaveAppPromptOpen,
       leaveToolPromptOpen: uiState.pendingLeave !== null,
+      blockedMovePromptOpen: blockedPromptOpen,
       numberPadOpen: pad.padState !== null,
       openMenu: uiState.openMenu,
       activeToolId: rt.toolSnapshot.activeToolId,
@@ -160,12 +166,13 @@ function useUiBridgesAndBackNav(deps: {
     onAction: createBackActionExecutor(
       uiState.setLeaveAppPromptOpen,
       uiState.setPendingLeave,
+      runtime.idleNodeController.dismissPendingBlockedFix,
       pad.clearPad,
       uiState.setOpenMenu,
       handlers.requestLeaveOrSwitch,
     ),
   });
-  return { pad, handlers, backNav };
+  return { pad, handlers, backNav, blockedPromptOpen };
 }
 
 function useUiOverlayWiring(
@@ -187,7 +194,7 @@ function useUiOverlayWiring(
       setPopupCollapsed(false);
     }
   }, [rt.toolSnapshot.activeToolId, setPopupCollapsed]);
-  const { pad, handlers, backNav } = useUiBridgesAndBackNav({
+  const { pad, handlers, backNav, blockedPromptOpen } = useUiBridgesAndBackNav({
     runtime,
     rt,
     activeTool,
@@ -207,6 +214,7 @@ function useUiOverlayWiring(
     canRedo: rt.history.sessionCanRedo || rt.history.canRedo,
     outlinerOpen: outliner.open,
     ...uiState,
+    blockedMovePromptOpen: blockedPromptOpen,
     padOpen: pad.padState !== null,
     editingDimActive: step2.effectiveEditingDim !== null,
     extrudeOpen: modelUi.extrudeOpen,
@@ -214,6 +222,12 @@ function useUiOverlayWiring(
     hasSelectedConstraint: step2.effectiveSelectedConstraintId !== null,
     paramValues: rt.toolSnapshot.paramValues,
     preview: rt.toolSnapshot.preview,
+    applyBlockedMoveFix: () => {
+      runtime.idleNodeController.applyPendingBlockedFix();
+    },
+    dismissBlockedMoveFix: () => {
+      runtime.idleNodeController.dismissPendingBlockedFix();
+    },
     clearPad: pad.clearPad,
     clearConstraintSelection: step2.clearSelection,
     deleteSelectedConstraint: step2.onDeleteSelectedConstraint,
@@ -253,6 +267,7 @@ function useModeAndTabHandlers(deps: {
   const { runtime, modelUi, outliner, step2, ui, lastEditedRef } = deps;
 
   const onSelectModePart = useCallback(() => {
+    runtime.idleNodeController.dismissPendingBlockedFix();
     ui.pad.clearPad();
     step2.cancelEditDimension();
     step2.clearSelection();
@@ -262,6 +277,7 @@ function useModeAndTabHandlers(deps: {
   }, [modelUi, runtime, step2, ui]);
 
   const onSelectModeSketch = useCallback(() => {
+    runtime.idleNodeController.dismissPendingBlockedFix();
     ui.pad.clearPad();
     step2.cancelEditDimension();
     step2.clearSelection();
@@ -277,9 +293,10 @@ function useModeAndTabHandlers(deps: {
   }, [lastEditedRef, modelUi, outliner.selectedSketchId, runtime, step2, ui]);
 
   const onSelectIdle = useCallback(() => {
+    runtime.idleNodeController.dismissPendingBlockedFix();
     modelUi.cancelExtrude();
     ui.handlers.requestLeaveOrSwitch(null);
-  }, [modelUi, ui.handlers]);
+  }, [modelUi, runtime, ui.handlers]);
 
   const onSelectBottomTab = useCallback(
     (tab: BottomTabItem) => {
@@ -416,6 +433,7 @@ export function useSketchAppController(
   );
   extrudeShortcutRef.current = () => {
     if (modelUi.hasExtrudeProfile) {
+      runtime.idleNodeController.dismissPendingBlockedFix();
       ui.pad.clearPad();
       ui.setOpenMenu('none');
       modelUi.onExtrudeTap();

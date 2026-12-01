@@ -28,6 +28,7 @@ export {
   clampPopupPosition,
   computeShellScale,
   computeTooltipPosition,
+  getBlockedMovePromptRect,
   getDefaultLayoutRegions,
   intersectsFoldCrease,
   type LayoutRect,

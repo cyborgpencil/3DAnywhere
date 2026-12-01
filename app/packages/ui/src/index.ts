@@ -17,6 +17,7 @@ export {
 } from './numberpad';
 export {
   AxisTriad,
+  BlockedDragIndicator,
   CanvasOverlays,
   DEFAULT_BASE_PX_PER_MM,
   DimensionArrowDefs,
@@ -37,6 +38,7 @@ export {
   type OpenEndBadgeOverlay,
   type ProfileTagOverlay,
   type RenderArc,
+  type RenderBlockedDrag,
   type RenderCircle,
   type RenderDimensionLeader,
   type RenderLine,
@@ -47,6 +49,7 @@ export {
   type ViewportRect,
 } from './overlays';
 export {
+  BlockedMovePrompt,
   CanvasContextMenu,
   FilesMenu,
   LeaveAppDialog,
@@ -60,6 +63,7 @@ export {
   SnapMenu,
   ToolPill,
   ToolPopup,
+  type BlockedMovePromptProps,
   type CanvasContextMenuProps,
   type ConstrainGridItem,
   type ConstrainGridProps,
@@ -122,6 +126,7 @@ export {
   clampPopupPosition,
   computeShellScale,
   computeTooltipPosition,
+  getBlockedMovePromptRect,
   getDefaultLayoutRegions,
   intersectsFoldCrease,
   prefersReducedMotion,

@@ -83,6 +83,15 @@ function summarizeIdleDrag(idleNode: ReturnType<AppRuntime['idleNodeController']
           targetMm: idleNode.lastOutcome.targetMm,
         }
       : null,
+    pendingBlockedFix: idleNode.pendingBlockedFix
+      ? {
+          sketchId: idleNode.pendingBlockedFix.sketchId,
+          pointId: idleNode.pendingBlockedFix.pointId,
+          blockerIds: idleNode.pendingBlockedFix.blockerIds,
+          reachedMm: idleNode.pendingBlockedFix.reachedMm,
+          targetMm: idleNode.pendingBlockedFix.targetMm,
+        }
+      : null,
   };
 }
 

@@ -74,6 +74,7 @@ export function buildDocumentDimensionOverlays(deps: {
   readonly editContext: DimensionOverlayEditContext;
   readonly showSketchDimensions: boolean;
   readonly previewSketch?: SketchNode | null | undefined;
+  readonly blockedIds?: ReadonlySet<NodeId> | undefined;
 }): {
   readonly leaders: readonly RenderDimensionLeader[];
   readonly staticDimensions: readonly StaticDimensionOverlay[];
@@ -91,6 +92,7 @@ export function buildDocumentDimensionOverlays(deps: {
       camera: deps.camera,
       viewport: deps.viewport,
       planeFrame: planeFrameForSketch(deps.doc, sketch),
+      blockedIds: deps.blockedIds,
     });
     leaders.push(...part.leaders);
     staticDimensions.push(...part.staticDimensions);
@@ -112,6 +114,7 @@ export function buildViewportOverlaysAndLeaders(deps: {
   readonly selectedConstraintId: NodeId | null;
   readonly editContext: DimensionOverlayEditContext;
   readonly showSketchDimensions: boolean;
+  readonly blockedIds?: ReadonlySet<NodeId> | undefined;
 }) {
   const activePlaneFrame = deps.activeSketch
     ? planeFrameForSketch(deps.doc, deps.activeSketch)
@@ -134,6 +137,7 @@ export function buildViewportOverlaysAndLeaders(deps: {
     editContext: deps.editContext,
     showSketchDimensions: deps.showSketchDimensions,
     previewSketch: deps.activeSketch,
+    blockedIds: deps.blockedIds,
   });
   const constraintIcons = buildConstraintIconOverlays({
     sketch: deps.activeSketch,
@@ -143,6 +147,7 @@ export function buildViewportOverlaysAndLeaders(deps: {
     viewport: deps.viewport,
     planeFrame: activePlaneFrame,
     interactive: constraintGlyphsInteractive(deps.toolSnapshot.activeToolId),
+    blockedIds: deps.blockedIds,
   });
   return { overlays, dimRender, constraintIcons };
 }

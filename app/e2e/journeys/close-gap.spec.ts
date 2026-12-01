@@ -146,6 +146,54 @@ async function verifyRectangleCornerDrag(
   ]);
 }
 
+async function dragSelectedNode(
+  page: Page,
+  driver: InputDriver,
+  isDesktopMouse: boolean,
+  from: { readonly dx: number; readonly dy: number },
+  to: { readonly dx: number; readonly dy: number },
+  onMidDrag?: () => Promise<void>,
+): Promise<void> {
+  if (isDesktopMouse) {
+    const box = await page.getByTestId('app-canvas').boundingBox();
+    if (!box) throw new Error('Missing canvas box');
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+    await page.mouse.move(cx + from.dx, cy + from.dy);
+    await page.mouse.down({ button: 'left' });
+    await page.mouse.move(cx + to.dx, cy + to.dy, { steps: 10 });
+    await waitTwoFrames(page);
+    await onMidDrag?.();
+    await page.mouse.up({ button: 'left' });
+  } else {
+    await driver.drag(from, to, 10);
+  }
+}
+
+async function assertPromptClearance(page: Page): Promise<void> {
+  const prompt = page.getByTestId('blocked-move-prompt');
+  await expect(prompt).toBeVisible();
+  await expect(prompt.locator('h1, h2, h3')).toHaveCount(0);
+  const notNowBox = await page.getByTestId('blocked-move-not-now').boundingBox();
+  const applyBox = await page.getByTestId('blocked-move-apply-fix').boundingBox();
+  const promptBox = await prompt.boundingBox();
+  const tabsBox = await page.getByTestId('bottom-tabs').boundingBox();
+  const cubeBox = await page.getByTestId('view-cube-card').boundingBox();
+  const vp = page.viewportSize();
+  if (!notNowBox || !applyBox || !promptBox || !tabsBox || !cubeBox || !vp) {
+    throw new Error('Missing layout box for blocked-move prompt');
+  }
+  expect(notNowBox.height).toBeGreaterThanOrEqual(44);
+  expect(applyBox.height).toBeGreaterThanOrEqual(44);
+  expect(promptBox.y + promptBox.height).toBeLessThanOrEqual(tabsBox.y + 1);
+  const clearsCubeX = promptBox.x + promptBox.width <= cubeBox.x + 1;
+  const clearsCubeY = promptBox.y + promptBox.height <= cubeBox.y + 1;
+  expect(clearsCubeX || clearsCubeY).toBe(true);
+  if (vp.width < 1000) {
+    expect(promptBox.x + promptBox.width <= 376 || promptBox.x >= 376).toBe(true);
+  }
+}
+
 async function verifyBlockedNodeAndLockedLength(
   page: Page,
   driver: InputDriver,
@@ -154,7 +202,7 @@ async function verifyBlockedNodeAndLockedLength(
 ): Promise<void> {
   await harness.reset({ deterministicIds: true, withActiveSketch: true });
 
-  // Place a node locked at (0, 0) via typed X/Y dims -> blocked at once on drag.
+  // Place a node locked at (0, 0) via typed X/Y dims -> blocked at once on drag (2 blockers).
   await page.getByTestId('rail-node').click();
   await driver.tap({ dx: 0, dy: 0 });
   await page.getByTestId('popup-field-x').click();
@@ -166,26 +214,29 @@ async function verifyBlockedNodeAndLockedLength(
   await page.getByTestId('rail-node').click();
 
   await driver.tap({ dx: 0, dy: 0 });
-  if (isDesktopMouse) {
-    const box = await page.getByTestId('app-canvas').boundingBox();
-    if (!box) throw new Error('Missing canvas box');
-    const cx = box.x + box.width / 2;
-    const cy = box.y + box.height / 2;
-    await page.mouse.move(cx, cy);
-    await page.mouse.down({ button: 'left' });
-    await page.mouse.move(cx + 80, cy - 60, { steps: 6 });
-    await waitTwoFrames(page);
-    await expect(page.getByTestId('app-canvas')).toHaveAttribute('data-drag-blocked', 'true');
-    const blockers = await page.getByTestId('app-canvas').getAttribute('data-drag-blockers');
-    expect(blockers?.split(',').filter(Boolean)).toHaveLength(1);
-    await page.mouse.up({ button: 'left' });
-  } else {
-    await driver.drag({ dx: 0, dy: 0 }, { dx: 80, dy: -60 }, 8);
-  }
+  await dragSelectedNode(
+    page,
+    driver,
+    isDesktopMouse,
+    { dx: 0, dy: 0 },
+    { dx: 80, dy: -60 },
+    async () => {
+      await expect(page.getByTestId('app-canvas')).toHaveAttribute('data-drag-blocked', 'true');
+      const blockers = await page.getByTestId('app-canvas').getAttribute('data-drag-blockers');
+      expect(blockers?.split(',').filter(Boolean)).toHaveLength(2);
+      await expect(page.getByTestId('status-pill')).toContainText('+1 more');
+      await expect(page.getByTestId('blocked-move-prompt')).toBeHidden();
+    },
+  );
   expect(await sortedSketchPoints(harness)).toEqual([[0, 0]]);
   const stateAfterNodeDrag = await harness.readHarnessState();
   expect(stateAfterNodeDrag.idleDrag?.lastOutcome?.blocked).toBe(true);
-  expect(stateAfterNodeDrag.idleDrag?.lastOutcome?.blockerIds).toHaveLength(1);
+  expect(stateAfterNodeDrag.idleDrag?.lastOutcome?.blockerIds).toHaveLength(2);
+  expect(stateAfterNodeDrag.idleDrag?.pendingBlockedFix?.blockerIds).toHaveLength(2);
+  await expect(page.getByTestId('status-pill')).toContainText('+1 more');
+  await expect(page.getByTestId('blocked-move-prompt')).toBeVisible();
+  await page.getByTestId('blocked-move-not-now').click();
+  await expect(page.getByTestId('blocked-move-prompt')).toBeHidden();
 
   // Draw a 30 mm line from the locked origin node to (30, 0) with locked length.
   await page.getByTestId('rail-tool-sketch.line').click();
@@ -206,41 +257,97 @@ async function verifyBlockedNodeAndLockedLength(
   expect(lengthDim?.value).toBe(30);
   if (!lengthDim) throw new Error('Missing locked length dimension');
 
-  // Drag the (30, 0) endpoint past 30 mm to (60, 0) -> stops at (30, 0) & stays locked.
+  // Drag (30, 0) -> (60, 0): mid-drag glow/cross/hint without prompt, then prompt on lift -> Not now.
   await driver.tap({ dx: 120, dy: 0 });
-  if (isDesktopMouse) {
-    const box = await page.getByTestId('app-canvas').boundingBox();
-    if (!box) throw new Error('Missing canvas box');
-    const cx = box.x + box.width / 2;
-    const cy = box.y + box.height / 2;
-    await page.mouse.move(cx + 120, cy);
-    await page.mouse.down({ button: 'left' });
-    await page.mouse.move(cx + 240, cy, { steps: 10 });
-    await waitTwoFrames(page);
-    await expect(page.getByTestId('app-canvas')).toHaveAttribute('data-drag-blocked', 'true');
-    await expect(page.getByTestId('app-canvas')).toHaveAttribute(
-      'data-drag-blockers',
-      lengthDim.id,
-    );
-    await page.mouse.up({ button: 'left' });
-  } else {
-    await driver.drag({ dx: 120, dy: 0 }, { dx: 240, dy: 0 }, 10);
-  }
-
-  const afterLenDrag = await harness.readDocument();
-  const sketchAfter = getSketchNode(afterLenDrag, afterLenDrag.activeSketchId ?? '');
-  expect(sketchAfter?.dimensions[lengthDim.id]).toMatchObject({ locked: true, value: 30 });
+  await dragSelectedNode(
+    page,
+    driver,
+    isDesktopMouse,
+    { dx: 120, dy: 0 },
+    { dx: 240, dy: 0 },
+    async () => {
+      await expect(page.getByTestId('app-canvas')).toHaveAttribute('data-drag-blocked', 'true');
+      await expect(page.getByTestId('app-canvas')).toHaveAttribute(
+        'data-drag-blockers',
+        lengthDim.id,
+      );
+      await expect(page.getByTestId(`dim-label-${lengthDim.id}`)).toHaveAttribute(
+        'data-dim-style',
+        'bad',
+      );
+      await expect(page.getByTestId('blocked-drag-indicator')).toBeVisible();
+      await expect(page.getByTestId('status-pill')).toContainText(
+        'Blocked: 30.00 mm on Line 1 holds this node',
+      );
+      await expect(page.getByTestId('blocked-move-prompt')).toBeHidden();
+    },
+  );
+  await assertPromptClearance(page);
+  await expect(page.getByTestId('blocked-move-prompt')).toContainText(
+    'Make 30.00 mm a reference dimension?',
+  );
+  await page.getByTestId('blocked-move-not-now').click();
+  await expect(page.getByTestId('blocked-move-prompt')).toBeHidden();
+  const afterNotNow = await harness.readDocument();
+  expect(
+    getSketchNode(afterNotNow, afterNotNow.activeSketchId ?? '')?.dimensions[lengthDim.id],
+  ).toMatchObject({ locked: true, reference: false, value: 30 });
   expect(await sortedSketchPoints(harness)).toEqual([
     [0, 0],
     [0, 0],
     [30, 0],
   ]);
-  const stateAfterLenDrag = await harness.readHarnessState();
-  expect(stateAfterLenDrag.idleDrag?.lastOutcome).toMatchObject({
-    kind: 'moved',
-    blocked: true,
-    blockerIds: [lengthDim.id],
-  });
+
+  if (isDesktopMouse) {
+    await dragSelectedNode(page, driver, true, { dx: 120, dy: 0 }, { dx: 240, dy: 0 });
+    await expect(page.getByTestId('blocked-move-prompt')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('blocked-move-prompt')).toBeHidden();
+    const afterEsc = await harness.readDocument();
+    expect(
+      getSketchNode(afterEsc, afterEsc.activeSketchId ?? '')?.dimensions[lengthDim.id],
+    ).toMatchObject({ locked: true, reference: false, value: 30 });
+  }
+
+  // Repeat blocked drag -> Apply fix (Enter on desktop, click on touch/pen) -> reference dim & 60 mm.
+  await dragSelectedNode(page, driver, isDesktopMouse, { dx: 120, dy: 0 }, { dx: 240, dy: 0 });
+  await expect(page.getByTestId('blocked-move-prompt')).toBeVisible();
+  if (isDesktopMouse) {
+    await page.keyboard.press('Enter');
+  } else {
+    await page.getByTestId('blocked-move-apply-fix').click();
+  }
+  await expect(page.getByTestId('blocked-move-prompt')).toBeHidden();
+  const afterFix = await harness.readDocument();
+  expect(
+    getSketchNode(afterFix, afterFix.activeSketchId ?? '')?.dimensions[lengthDim.id],
+  ).toMatchObject({ locked: false, reference: true, value: 60 });
+  await expect(page.getByTestId(`dim-label-${lengthDim.id}`)).toHaveAttribute(
+    'data-dim-style',
+    'ref',
+  );
+  await expect(page.getByTestId(`dim-label-${lengthDim.id}`)).toContainText('(60.00)');
+  expect(await sortedSketchPoints(harness)).toEqual([
+    [0, 0],
+    [0, 0],
+    [60, 0],
+  ]);
+
+  // One Undo restores pre-drag locked dimension and (30, 0) point.
+  if (isDesktopMouse) {
+    await page.keyboard.press('Control+z');
+  } else {
+    await page.getByTestId('rail-undo').click();
+  }
+  const afterUndo = await harness.readDocument();
+  expect(
+    getSketchNode(afterUndo, afterUndo.activeSketchId ?? '')?.dimensions[lengthDim.id],
+  ).toMatchObject({ locked: true, reference: false, value: 30 });
+  expect(await sortedSketchPoints(harness)).toEqual([
+    [0, 0],
+    [0, 0],
+    [30, 0],
+  ]);
 }
 
 test.describe('close-gap Option A drag-merge and solver-driven node drag journey', () => {

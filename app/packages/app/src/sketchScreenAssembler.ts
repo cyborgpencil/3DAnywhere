@@ -77,6 +77,7 @@ export function assembleSketchScreenProps(
     dragBlockerIds: rt.idleNode.dragState?.blockerIds ?? [],
     contextMenuPos: ui.contextMenuPos,
     onCanvasContextMenu: (pos) => {
+      deps.runtime.idleNodeController.dismissPendingBlockedFix();
       ui.setButtonHint(null);
       deps.step2.clearSelection();
       ui.setContextMenuPos(pos);

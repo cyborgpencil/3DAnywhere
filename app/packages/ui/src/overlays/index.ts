@@ -1,4 +1,5 @@
 export { AxisTriad } from './AxisTriad';
+export { BlockedDragIndicator, type RenderBlockedDrag } from './BlockedDragIndicator';
 export {
   buildArcSvgPath,
   computeGridLines,

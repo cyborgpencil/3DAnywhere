@@ -247,6 +247,7 @@ type RuntimeActionHookDeps = {
   readonly popupCollapsed: boolean;
   readonly leaveAppPromptOpen: boolean;
   readonly pendingLeave: PendingLeave;
+  readonly blockedMovePromptOpen?: boolean | undefined;
   readonly padOpen: boolean;
   readonly editingDimActive: boolean;
   readonly extrudeOpen: boolean;
@@ -258,6 +259,8 @@ type RuntimeActionHookDeps = {
   readonly setPopupCollapsed: (v: boolean) => void;
   readonly setLeaveAppPromptOpen: (v: boolean) => void;
   readonly setPendingLeave: (v: PendingLeave) => void;
+  readonly applyBlockedMoveFix?: (() => void) | undefined;
+  readonly dismissBlockedMoveFix?: (() => void) | undefined;
   readonly clearPad: () => void;
   readonly clearConstraintSelection: () => void;
   readonly deleteSelectedConstraint: () => boolean;
@@ -279,6 +282,7 @@ type RuntimeActionHookDeps = {
 function handleEscapeAction(deps: RuntimeActionHookDeps): boolean {
   if (deps.leaveAppPromptOpen) deps.setLeaveAppPromptOpen(false);
   else if (deps.pendingLeave !== null) deps.setPendingLeave(null);
+  else if (deps.blockedMovePromptOpen) deps.dismissBlockedMoveFix?.();
   else if (deps.padOpen) deps.clearPad();
   else if (deps.editingDimActive) deps.cancelEditDimension();
   else if (deps.extrudeOpen) deps.cancelExtrude();
@@ -290,40 +294,12 @@ function handleEscapeAction(deps: RuntimeActionHookDeps): boolean {
   return true;
 }
 
-function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppActionId): boolean {
-  if (action === 'tool.leave') {
-    return handleEscapeAction(deps);
-  }
-  if (deps.padOpen) {
-    return false;
-  }
-  if (action === 'view.toggleProjection') {
-    applyToggleProjection(deps.runtime);
-    return true;
-  }
-  if (action === 'view.zoomOut') {
-    applyClusterZoom(deps.runtime, true);
-    return true;
-  }
-  const mapped = ACTION_TO_TOOL_ID[action];
-  if (mapped) {
-    if (!deps.hasActiveSketch) return false;
-    deps.cancelEditDimension();
-    deps.clearConstraintSelection();
-    deps.requestLeaveOrSwitch(mapped);
-    return true;
-  }
-  if (action === 'tool.extrude') {
-    if (!deps.canExtrude || !deps.onExtrudeTap) return false;
-    deps.onExtrudeTap();
-    return true;
-  }
-  if (action === 'project.export') {
-    if (!deps.onExportProject) return false;
-    deps.onExportProject();
-    return true;
-  }
+function handleSessionKeyboardAction(deps: RuntimeActionHookDeps, action: AppActionId): boolean {
   if (action === 'session.apply') {
+    if (deps.blockedMovePromptOpen) {
+      deps.applyBlockedMoveFix?.();
+      return true;
+    }
     if (deps.editingDimActive) {
       deps.applyEditDimension();
       return true;
@@ -349,13 +325,56 @@ function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
     else return false;
     return true;
   }
+  return false;
+}
+
+function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppActionId): boolean {
+  if (action === 'tool.leave') {
+    return handleEscapeAction(deps);
+  }
+  if (deps.padOpen) {
+    return false;
+  }
+  if (action === 'view.toggleProjection') {
+    applyToggleProjection(deps.runtime);
+    return true;
+  }
+  if (action === 'view.zoomOut') {
+    applyClusterZoom(deps.runtime, true);
+    return true;
+  }
+  const mapped = ACTION_TO_TOOL_ID[action];
+  if (mapped) {
+    if (!deps.hasActiveSketch) return false;
+    deps.dismissBlockedMoveFix?.();
+    deps.cancelEditDimension();
+    deps.clearConstraintSelection();
+    deps.requestLeaveOrSwitch(mapped);
+    return true;
+  }
+  if (action === 'tool.extrude') {
+    if (!deps.canExtrude || !deps.onExtrudeTap) return false;
+    deps.dismissBlockedMoveFix?.();
+    deps.onExtrudeTap();
+    return true;
+  }
+  if (action === 'project.export') {
+    if (!deps.onExportProject) return false;
+    deps.onExportProject();
+    return true;
+  }
+  if (action === 'session.apply' || action === 'session.cancel') {
+    return handleSessionKeyboardAction(deps, action);
+  }
   if (action === 'edit.undo') {
     if (!deps.canUndo) return false;
+    deps.dismissBlockedMoveFix?.();
     deps.handleUndo();
     return true;
   }
   if (action === 'edit.redo') {
     if (!deps.canRedo) return false;
+    deps.dismissBlockedMoveFix?.();
     deps.handleRedo();
     return true;
   }

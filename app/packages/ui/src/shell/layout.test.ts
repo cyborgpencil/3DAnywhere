@@ -13,9 +13,11 @@ import {
   clampPopupPosition,
   computeShellScale,
   computeTooltipPosition,
+  getBlockedMovePromptRect,
   getDefaultLayoutRegions,
   intersectsFoldCrease,
 } from './layout';
+import { CARD_SIZE, getViewCubeLayout } from '../view-cube/viewCubeLayout';
 
 describe('main UI v2 layout helpers', () => {
   it('computes inner-screen fold-safe regions, desktop clamping/scale, tooltip placement, and popup clamping', () => {
@@ -126,5 +128,23 @@ describe('main UI v2 layout helpers', () => {
     );
     expect(menuPos.x).toBeLessThanOrEqual(vp1280.width - 196 - 8);
     expect(menuPos.y).toBeLessThanOrEqual(vp1280.height - 152 - 8);
+
+    const innerVp = { width: INNER_SCREEN_WIDTH, height: INNER_SCREEN_HEIGHT };
+    const innerPrompt = getBlockedMovePromptRect(innerVp);
+    expect(intersectsFoldCrease(innerPrompt, FOLD_CREASE_X)).toBe(false);
+    for (const vp of [
+      innerVp,
+      { width: 1024, height: 640 },
+      { width: 1280, height: 720 },
+      { width: 2560, height: 1600 },
+    ]) {
+      const promptRect = getBlockedMovePromptRect(vp);
+      const r = getDefaultLayoutRegions(vp);
+      const vc = getViewCubeLayout(vp);
+      expect(promptRect.x).toBeGreaterThanOrEqual(r.leftRail.x + r.leftRail.width);
+      expect(promptRect.x + promptRect.width).toBeLessThanOrEqual(vc.cubeX);
+      expect(promptRect.y + promptRect.height).toBeLessThanOrEqual(r.bottomTabs.y);
+      expect(vc.cubeX + CARD_SIZE.width).toBeGreaterThan(promptRect.x + promptRect.width);
+    }
   });
 });

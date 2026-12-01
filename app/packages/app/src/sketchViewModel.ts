@@ -25,6 +25,7 @@ import {
   type CanvasCursorKind,
   type RailToolItem,
   type RenderArc,
+  type RenderBlockedDrag,
   type RenderCircle,
   type RenderLine,
   type RenderPoint,
@@ -47,6 +48,7 @@ import {
   buildAppliedGeometry,
   buildIdleDragPreviewSketch,
   getActiveSketchFromDoc,
+  resolveBlockedVisuals,
 } from './sketchOverlayBuilders';
 import { getActivePlaneFrame } from './sketchProjection';
 
@@ -267,6 +269,7 @@ function assembleViewportScene(deps: {
   readonly activeSnap: SnapResult | null;
   readonly idleNode: IdleNodeSnapshot;
   readonly lastInputDevice: RawPointerDevice;
+  readonly blockedDrag: RenderBlockedDrag | null;
 }): SketchSceneData {
   const snapPosPx =
     deps.activeSnap && deps.activeSnap.kind !== 'none'
@@ -298,6 +301,7 @@ function assembleViewportScene(deps: {
     dimensionLeaders: deps.dimensionLeaders,
     snap: snapPosPx && deps.activeSnap ? { posPx: snapPosPx, result: deps.activeSnap } : null,
     loupeTargetPx,
+    blockedDrag: deps.blockedDrag,
   };
 }
 
@@ -334,6 +338,13 @@ export function buildSketchViewportModel(deps: SketchViewportModelDeps) {
   const analysis = activeSketch ? detectSketchProfiles(activeSketch) : null;
   const planeFrame = getActivePlaneFrame(doc);
   const projector = createOverlayProjector({ camera, viewport, planeFrame });
+  const blocked = resolveBlockedVisuals(
+    activeSketch,
+    idleNode,
+    toolSnapshot.activeToolId,
+    doc.units,
+    projector,
+  );
   const highlightedIds = new Set(toolSnapshot.preview?.highlightedEntityIds ?? []);
   const applied = buildAppliedGeometry(
     activeSketch,
@@ -343,22 +354,17 @@ export function buildSketchViewportModel(deps: SketchViewportModelDeps) {
     viewport,
     highlightedIds,
     planeFrame,
+    blocked.blockedEntityIds,
+    blocked.blockedPointId,
   );
   const preview = buildPreviewRenderables(toolSnapshot.preview, camera, projector.toScreen);
   const activeSnap = toolSnapshot.preview?.snap ?? idleNode.dragState?.snap ?? null;
   const { overlays, dimRender, constraintIcons } = buildViewportOverlaysAndLeaders({
+    ...deps,
     activeSketch,
     analysis,
-    doc,
-    camera,
-    viewport,
-    toolSnapshot,
-    idleNode,
     activeSnap,
-    constraintIconsVisible: deps.constraintIconsVisible,
-    selectedConstraintId: deps.selectedConstraintId,
-    editContext: deps.editContext,
-    showSketchDimensions: deps.showSketchDimensions,
+    blockedIds: blocked.blockedIds,
   });
   const hoveredProfileId = toolSnapshot.activeToolId === null ? idleNode.hoveredProfileId : null;
   const scene = assembleViewportScene({
@@ -373,6 +379,7 @@ export function buildSketchViewportModel(deps: SketchViewportModelDeps) {
     activeSnap,
     idleNode,
     lastInputDevice: deps.lastInputDevice,
+    blockedDrag: blocked.blockedDrag,
   });
   const selectedConstraintLabel = constraintIcons.find((ic) => ic.selected)?.description ?? null;
   return {
@@ -394,11 +401,12 @@ export function buildSketchViewportModel(deps: SketchViewportModelDeps) {
       activeSnap,
       deps,
       selectedConstraintLabel,
+      blocked.blockedHint,
     ),
   };
 }
 
-/** Hint pill text: conflict > active snap > contextual hint (one hint pill for all statuses). */
+/** Hint pill text: conflict > blocked drag > active snap > contextual hint. */
 function buildViewportHint(
   toolSnapshot: ToolManagerSnapshot,
   analysis: SketchTopologyAnalysis | null,
@@ -409,10 +417,14 @@ function buildViewportHint(
     readonly editContext: { readonly editingDimId: NodeId | null };
   },
   selectedConstraintLabel: string | null,
+  blockedHint: string | null,
 ): string {
   const over = toolSnapshot.preview?.overConstraint;
   if (over) {
     return `Conflict · ${over.conflictValueText ?? 'size'} already sets this`;
+  }
+  if (blockedHint) {
+    return blockedHint;
   }
   if (activeSnap && activeSnap.kind !== 'none' && activeSnap.label) {
     return activeSnap.label;

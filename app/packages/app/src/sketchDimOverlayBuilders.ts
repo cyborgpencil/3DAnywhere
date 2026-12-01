@@ -197,6 +197,7 @@ export function buildDimensionLeadersAndLabels(deps: {
   readonly camera: CameraState;
   readonly viewport: ViewportRect;
   readonly planeFrame?: PlaneFrame | undefined;
+  readonly blockedIds?: ReadonlySet<NodeId> | undefined;
 }): {
   readonly leaders: readonly RenderDimensionLeader[];
   readonly staticDimensions: readonly StaticDimensionOverlay[];
@@ -222,8 +223,9 @@ export function buildDimensionLeadersAndLabels(deps: {
   for (const dim of Object.values(deps.sketch.dimensions)) {
     const geom = computeDimensionGeometry(deps.sketch, dim);
     const isEditing = deps.editContext.editingDimId === dim.id;
+    const isBlocked = Boolean(deps.blockedIds?.has(dim.id));
     const style: DimensionStyleKind =
-      isEditing && deps.editContext.editingIsOverConstrained
+      isBlocked || (isEditing && deps.editContext.editingIsOverConstrained)
         ? 'bad'
         : isEditing
           ? 'on'
@@ -262,7 +264,7 @@ export function buildDimensionLeadersAndLabels(deps: {
   return { leaders, staticDimensions };
 }
 
-/** Builds screen-space constraint icon overlays when constraint icons are visible. */
+/** Builds screen-space constraint icon overlays when constraint icons are visible (or blocking). */
 export function buildConstraintIconOverlays(deps: {
   readonly sketch: SketchNode | null;
   readonly visible: boolean;
@@ -271,8 +273,13 @@ export function buildConstraintIconOverlays(deps: {
   readonly viewport: ViewportRect;
   readonly planeFrame?: PlaneFrame | undefined;
   readonly interactive?: boolean | undefined;
+  readonly blockedIds?: ReadonlySet<NodeId> | undefined;
 }): readonly ConstraintIconOverlay[] {
-  if (!deps.sketch || !deps.visible) {
+  if (!deps.sketch) {
+    return [];
+  }
+  const hasBlocked = Boolean(deps.blockedIds && deps.blockedIds.size > 0);
+  if (!deps.visible && !hasBlocked) {
     return [];
   }
   const projector = createOverlayProjector({
@@ -284,6 +291,10 @@ export function buildConstraintIconOverlays(deps: {
   const interactive = deps.interactive !== false;
   const icons: ConstraintIconOverlay[] = [];
   for (const item of computeConstraintIconPlacements(deps.sketch, pxPerMm)) {
+    const blocked = Boolean(deps.blockedIds?.has(item.id));
+    if (!deps.visible && !blocked) {
+      continue;
+    }
     const basePx = projector.projectAnchor(item.anchorMm);
     if (!basePx) {
       continue;
@@ -296,6 +307,7 @@ export function buildConstraintIconOverlays(deps: {
       posPx: { x: basePx.x + item.offsetPx.x, y: basePx.y + item.offsetPx.y },
       selected: item.id === deps.selectedConstraintId,
       interactive,
+      blocked,
     });
   }
   return icons;

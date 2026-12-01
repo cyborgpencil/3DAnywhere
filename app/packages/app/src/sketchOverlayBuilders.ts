@@ -6,6 +6,7 @@ import type {
   SketchNode,
   SnapResult,
   ToolManagerSnapshot,
+  UnitSettings,
   Vec2Mm,
 } from '@3da/core';
 import {
@@ -25,7 +26,11 @@ import {
   type RenderPoint,
   type ViewportRect,
 } from '@3da/ui';
-import type { IdleNodeSnapshot } from '../../features/close-gap/src/index';
+import {
+  collectBlockedEntityIds,
+  describeBlockedMove,
+  type IdleNodeSnapshot,
+} from '../../features/close-gap/src/index';
 import { DIMENSION_TOOL_ID } from '../../features/dimensions/src/index';
 import type { PlaneFrame } from '../../features/view-cube/src/index';
 import { createOverlayProjector, type OverlayProjector } from './overlayProjector';
@@ -69,6 +74,7 @@ function appendEntityRenderable(
   posMap: ReadonlyMap<string, Vec2Mm>,
   idleDrag: IdleNodeSnapshot['dragState'],
   highlightedIds: ReadonlySet<NodeId>,
+  blockedEntityIds: ReadonlySet<NodeId>,
   pxPerMm: number,
   toScreen: (pt: Vec2Mm) => Point2D,
   out: {
@@ -78,6 +84,7 @@ function appendEntityRenderable(
   },
 ): void {
   const highlighted = highlightedIds.has(ent.id);
+  const blocked = blockedEntityIds.has(ent.id);
   if (ent.kind === 'line') {
     const a = posMap.get(ent.startPointId);
     const b = posMap.get(ent.endPointId);
@@ -94,6 +101,7 @@ function appendEntityRenderable(
       construction: ent.construction,
       dashed: isDragged,
       highlighted,
+      blocked,
     });
   } else if (ent.kind === 'circle') {
     const c = posMap.get(ent.centerPointId);
@@ -105,6 +113,7 @@ function appendEntityRenderable(
         radiusPx: (diameterMm / 2) * pxPerMm,
         construction: ent.construction,
         highlighted,
+        blocked,
       });
     }
   } else if (ent.kind === 'arc') {
@@ -123,6 +132,7 @@ function appendEntityRenderable(
           ccw: geom.ccw,
           construction: ent.construction,
           highlighted,
+          blocked,
         });
       }
     }
@@ -137,6 +147,8 @@ export function buildAppliedGeometry(
   viewport: ViewportRect,
   highlightedIds: ReadonlySet<NodeId> = new Set(),
   planeFrame?: PlaneFrame,
+  blockedEntityIds: ReadonlySet<NodeId> = new Set(),
+  blockedPointId: NodeId | null = null,
 ) {
   const projector = createOverlayProjector({ camera, viewport, planeFrame });
   const pxPerMm = DEFAULT_BASE_PX_PER_MM * camera.zoom;
@@ -168,6 +180,7 @@ export function buildAppliedGeometry(
       openEnd: isOpen,
       construction: ent.construction,
       highlighted: highlightedIds.has(ent.id),
+      blocked: blockedPointId === ent.id || blockedEntityIds.has(ent.id),
     });
     if (isOpen) {
       const badgePosPx = projector.projectAnchor(posMm);
@@ -183,6 +196,7 @@ export function buildAppliedGeometry(
       posMap,
       idleNode.dragState,
       highlightedIds,
+      blockedEntityIds,
       pxPerMm,
       projector.toScreen,
       {
@@ -385,4 +399,51 @@ export function getActiveSketchFromDoc(doc: ProjectDocument): SketchNode | null 
   }
   const node = doc.nodes[doc.activeSketchId];
   return node?.kind === 'sketch' ? node : null;
+}
+
+/** Resolves orange blocked-move highlights, hint text, and dashed drag indicator anchors. */
+export function resolveBlockedVisuals(
+  activeSketch: SketchNode | null,
+  idleNode: IdleNodeSnapshot,
+  activeToolId: string | null,
+  units: UnitSettings,
+  projector: OverlayProjector,
+) {
+  const drag = idleNode.dragState;
+  const pending =
+    activeSketch &&
+    activeToolId === null &&
+    idleNode.pendingBlockedFix?.sketchId === activeSketch.id
+      ? idleNode.pendingBlockedFix
+      : null;
+  const active = drag?.blocked
+    ? {
+        pointId: drag.pointId,
+        reachedMm: drag.currentMm,
+        targetMm: drag.targetMm,
+        blockerIds: drag.blockerIds,
+      }
+    : pending;
+  const blockedIds = new Set(active?.blockerIds ?? []);
+  const blockedEntityIds = collectBlockedEntityIds(activeSketch, active?.blockerIds ?? []);
+  const blockedHint =
+    active && active.blockerIds.length > 0
+      ? describeBlockedMove(activeSketch, active.blockerIds, units).hintText
+      : null;
+  const blockedDrag =
+    active &&
+    projector.isInFrontOfCamera(active.reachedMm) &&
+    projector.isInFrontOfCamera(active.targetMm)
+      ? {
+          nodePosPx: projector.toScreen(active.reachedMm),
+          targetPosPx: projector.toScreen(active.targetMm),
+        }
+      : null;
+  return {
+    blockedIds,
+    blockedEntityIds,
+    blockedPointId: active?.pointId ?? null,
+    blockedHint,
+    blockedDrag,
+  };
 }

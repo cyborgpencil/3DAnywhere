@@ -401,7 +401,7 @@ describe('planegcsSketchSolver (real WASM)', () => {
     );
     expect(rLockedLineDrag.blockerIds).toEqual(['dlen']);
 
-    // Node fixed by locked Node X/Y dims is blocked at once
+    // Node fixed by locked Node X/Y dims is blocked at once (single-axis = 1 blocker, diagonal = 2)
     const rLockedNode = solver.solve({
       entities: { p0: pt('p0', 10, 25) },
       constraints: {},
@@ -413,8 +413,27 @@ describe('planegcsSketchSolver (real WASM)', () => {
     });
     expect(rLockedNode.ok).toBe(true);
     expect(rLockedNode.reachedMm).toEqual({ x: 10, y: 25 });
-    expect(rLockedNode.blockerIds).toHaveLength(1);
-    expect(['dx', 'dy']).toContain(rLockedNode.blockerIds?.[0]);
+    expect(rLockedNode.blockerIds).toEqual(['dx', 'dy']);
+
+    const rLockedNodeXOnly = solver.solve({
+      entities: { p0: pt('p0', 10, 25) },
+      constraints: {},
+      dimensions: {
+        dx: dim('dx', 'distance-x', ['p0'], 10),
+        dy: dim('dy', 'distance-y', ['p0'], 25),
+      },
+      dragTarget: { pointId: 'p0', targetMm: { x: 35, y: 25 } },
+    });
+    expect(rLockedNodeXOnly.blockerIds).toEqual(['dx']);
+
+    const rLockedLengthAndH = solver.solve({
+      entities: { p0: pt('p0', 0, 0), p1: pt('p1', 30, 0), l0: line('l0', 'p0', 'p1') },
+      constraints: { fp0: con('fp0', 'fix', ['p0']), h0: con('h0', 'horizontal', ['l0']) },
+      dimensions: { dlen: dim('dlen', 'length', ['l0'], 30) },
+      dragTarget: { pointId: 'p1', targetMm: { x: 60, y: 15 } },
+    });
+    expect(rLockedLengthAndH.reachedMm).toEqual({ x: 30, y: 0 });
+    expect(rLockedLengthAndH.blockerIds).toEqual(['dlen', 'h0']);
 
     // FakeSolver dragTarget parity + MAX_BLOCKER_RESOLVES cap check
     const fake = createFakeSolver();

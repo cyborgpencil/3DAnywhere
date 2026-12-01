@@ -199,6 +199,13 @@
   box-shadow: 0 0 0 3px rgba(31, 209, 193, 0.35);
 }
 
+.ci--blocked {
+  border-color: var(--color-accent-minor);
+  color: var(--color-accent-minor);
+  background: rgba(255, 138, 61, 0.16);
+  box-shadow: 0 0 0 3px rgba(255, 138, 61, 0.4);
+}
+
 .cb2 {
   position: absolute;
   z-index: 24;

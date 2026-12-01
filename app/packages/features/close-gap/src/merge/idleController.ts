@@ -19,6 +19,11 @@ import {
   findProfileRegionAtPoint,
   type SketchSolver,
 } from '@3da/sketch';
+import {
+  buildBlockedMoveFixCommands,
+  describeBlockedMove,
+  type PendingBlockedMove,
+} from './blockedFix';
 import { buildMergeOpenEndsCommands, buildMoveNodeCommands } from './commands';
 import {
   createDragFrameThrottler,
@@ -57,6 +62,7 @@ export type IdleNodeSnapshot = {
   readonly hoveredProfileId: string | null;
   readonly dragState: IdleNodeDragState | null;
   readonly lastOutcome: IdleNodeOutcome | null;
+  readonly pendingBlockedFix: PendingBlockedMove | null;
 };
 
 export type IdleNodeControllerOptions = {
@@ -73,6 +79,8 @@ export type IdleNodeController = {
   readonly handleInput: (event: ToolEvent) => void;
   readonly canDragSelectionAt: (screenPoint: Point2D) => boolean;
   readonly clearSelection: () => void;
+  readonly applyPendingBlockedFix: () => boolean;
+  readonly dismissPendingBlockedFix: () => void;
   readonly getSnapshot: () => IdleNodeSnapshot;
   readonly subscribe: (listener: () => void) => Unsubscribe;
 };
@@ -153,7 +161,7 @@ function commitIdleDragEnd(
   const drag = snapshot.dragState;
   const sketch = activeSketchFromStore(options.store);
   if (!drag || !sketch) {
-    return { ...snapshot, dragState: null };
+    return { ...snapshot, dragState: null, pendingBlockedFix: null };
   }
   const ptMm = options.projectToSketch(event.position);
   const snap = ptMm ? buildIdleSnap(sketch, drag.pointId, ptMm, options.snap) : drag.snap;
@@ -176,6 +184,7 @@ function commitIdleDragEnd(
       hoveredPointId: null,
       hoveredProfileId: null,
       dragState: null,
+      pendingBlockedFix: null,
       lastOutcome: {
         kind: 'merged',
         closedShape,
@@ -190,14 +199,28 @@ function commitIdleDragEnd(
   }
 
   const result = buildMoveNodeCommands(sketch, evaluated.solved);
+  let committedPartialMove = false;
   if (result.commands.length > 0) {
-    options.store.dispatchBatch('Move node', result.commands);
+    committedPartialMove = options.store.dispatchBatch('Move node', result.commands);
   }
+  const pendingBlockedFix: PendingBlockedMove | null =
+    evaluated.solved.blocked && evaluated.solved.blockerIds.length > 0
+      ? {
+          sketchId: sketch.id,
+          pointId: drag.pointId,
+          reachedMm: evaluated.solved.reachedMm,
+          targetMm: evaluated.solved.targetMm,
+          blockerIds: evaluated.solved.blockerIds,
+          committedPartialMove,
+          undoDepthAfterLift: options.store.getHistorySnapshot().undoDepth,
+        }
+      : null;
   return {
     selectedPointId: drag.pointId,
     hoveredPointId: null,
     hoveredProfileId: null,
     dragState: null,
+    pendingBlockedFix,
     lastOutcome: {
       kind: 'moved',
       closedShape: false,
@@ -234,7 +257,11 @@ function handleIdleDrag(
     if (!ptMm) return;
     const pointId = snapshot.selectedPointId;
     const snap = buildIdleSnap(sketch, pointId, ptMm, options.snap);
-    publish({ ...snapshot, dragState: buildDragState(sketch, pointId, snap, solver) });
+    publish({
+      ...snapshot,
+      pendingBlockedFix: null,
+      dragState: buildDragState(sketch, pointId, snap, solver),
+    });
     return;
   }
   if (event.kind === 'dragMove') {
@@ -285,7 +312,12 @@ function handleIdleInputEvent(
     }
   } else if (event.kind === 'tap') {
     throttler.cancel();
-    publish({ ...snapshot, selectedPointId: pickAtScreen(event.position), dragState: null });
+    publish({
+      ...snapshot,
+      selectedPointId: pickAtScreen(event.position),
+      dragState: null,
+      pendingBlockedFix: null,
+    });
   } else if (event.kind === 'dragStart' || event.kind === 'dragMove') {
     handleIdleDrag(event, options, solver, throttler, getSnapshot, publish, pickAtScreen);
   } else if (event.kind === 'dragEnd') {
@@ -293,9 +325,85 @@ function handleIdleInputEvent(
     publish(commitIdleDragEnd(options, solver, snapshot, event));
   } else if (event.kind === 'dragCancel') {
     throttler.cancel();
-    if (snapshot.dragState !== null) {
-      publish({ ...snapshot, dragState: null });
+    if (snapshot.dragState !== null || snapshot.pendingBlockedFix !== null) {
+      publish({ ...snapshot, dragState: null, pendingBlockedFix: null });
     }
+  }
+}
+
+function executePendingBlockedFix(
+  options: IdleNodeControllerOptions,
+  solver: SketchSolver,
+  getSnapshot: () => IdleNodeSnapshot,
+  publish: (next: IdleNodeSnapshot) => void,
+): boolean {
+  const snapshot = getSnapshot();
+  const pending = snapshot.pendingBlockedFix;
+  if (!pending) return false;
+  if (
+    pending.committedPartialMove &&
+    options.store.getHistorySnapshot().undoDepth === pending.undoDepthAfterLift
+  ) {
+    options.store.undo();
+  }
+  const sketch = activeSketchFromStore(options.store);
+  if (!sketch || sketch.id !== pending.sketchId) {
+    publish({ ...getSnapshot(), pendingBlockedFix: null });
+    return false;
+  }
+  const fix = buildBlockedMoveFixCommands({
+    sketch,
+    pointId: pending.pointId,
+    targetMm: pending.targetMm,
+    blockerIds: pending.blockerIds,
+    solver,
+  });
+  if (!fix.ok || fix.commands.length === 0) {
+    publish({ ...getSnapshot(), pendingBlockedFix: null });
+    return false;
+  }
+  const desc = describeBlockedMove(sketch, pending.blockerIds, options.store.getDocument().units);
+  const committed = options.store.dispatchBatch('Apply blocked-move fix', fix.commands);
+  publish({
+    ...getSnapshot(),
+    pendingBlockedFix: null,
+    lastOutcome: {
+      kind: 'moved',
+      closedShape: false,
+      blocked: false,
+      blockerIds: [],
+      reachedMm: fix.reachedMm,
+      targetMm: pending.targetMm,
+      unlockedDimensionIds:
+        fix.fixedSource === 'dimension' && fix.fixedBlockerId ? [fix.fixedBlockerId] : [],
+      toast: desc.toastOnApply,
+    },
+  });
+  return committed;
+}
+
+function clearIdleSelectionState(
+  throttler: DragFrameThrottler,
+  getSnapshot: () => IdleNodeSnapshot,
+  publish: (next: IdleNodeSnapshot) => void,
+): void {
+  throttler.cancel();
+  const snapshot = getSnapshot();
+  if (
+    snapshot.selectedPointId !== null ||
+    snapshot.hoveredPointId !== null ||
+    snapshot.hoveredProfileId !== null ||
+    snapshot.dragState !== null ||
+    snapshot.pendingBlockedFix !== null
+  ) {
+    publish({
+      ...snapshot,
+      selectedPointId: null,
+      hoveredPointId: null,
+      hoveredProfileId: null,
+      dragState: null,
+      pendingBlockedFix: null,
+    });
   }
 }
 
@@ -311,6 +419,7 @@ export function createIdleNodeController(options: IdleNodeControllerOptions): Id
     hoveredProfileId: null,
     dragState: null,
     lastOutcome: null,
+    pendingBlockedFix: null,
   };
 
   const publish = (next: IdleNodeSnapshot): void => {
@@ -323,18 +432,15 @@ export function createIdleNodeController(options: IdleNodeControllerOptions): Id
   const pickAtScreen = (screenPoint: Point2D): NodeId | null => {
     const sketch = activeSketchFromStore(options.store);
     const ptMm = options.projectToSketch(screenPoint);
-    if (!sketch || !ptMm) {
-      return null;
-    }
-    return pickSketchPoint(sketch, ptMm, options.getViewScalePxPerMm(), pickRadiusPx);
+    return sketch && ptMm
+      ? pickSketchPoint(sketch, ptMm, options.getViewScalePxPerMm(), pickRadiusPx)
+      : null;
   };
 
   const pickProfileAtScreen = (screenPoint: Point2D): string | null => {
     const sketch = activeSketchFromStore(options.store);
     const ptMm = options.projectToSketch(screenPoint);
-    if (!sketch || !ptMm) {
-      return null;
-    }
+    if (!sketch || !ptMm) return null;
     const regions = buildProfileRegions(detectSketchProfiles(sketch).profiles);
     return findProfileRegionAtPoint(ptMm, regions)?.outer.id ?? null;
   };
@@ -343,20 +449,13 @@ export function createIdleNodeController(options: IdleNodeControllerOptions): Id
     canDragSelectionAt: (screenPoint) =>
       snapshot.selectedPointId !== null && pickAtScreen(screenPoint) === snapshot.selectedPointId,
     clearSelection: () => {
-      throttler.cancel();
-      if (
-        snapshot.selectedPointId !== null ||
-        snapshot.hoveredPointId !== null ||
-        snapshot.hoveredProfileId !== null ||
-        snapshot.dragState !== null
-      ) {
-        publish({
-          ...snapshot,
-          selectedPointId: null,
-          hoveredPointId: null,
-          hoveredProfileId: null,
-          dragState: null,
-        });
+      clearIdleSelectionState(throttler, () => snapshot, publish);
+    },
+    applyPendingBlockedFix: () =>
+      executePendingBlockedFix(options, solver, () => snapshot, publish),
+    dismissPendingBlockedFix: () => {
+      if (snapshot.pendingBlockedFix !== null) {
+        publish({ ...snapshot, pendingBlockedFix: null });
       }
     },
     handleInput: (event) => {

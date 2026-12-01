@@ -5,6 +5,7 @@ import {
   addSketchEntityCommand,
   createDocument,
   createDocumentStore,
+  defaultUnitSettings,
   getSketchNode,
   setActiveSketchCommand,
   type InputModifiers,
@@ -20,98 +21,105 @@ import {
   type SketchSolver,
 } from '@3da/sketch';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { describeBlockedMove } from './blockedFix';
 import { buildMergeOpenEndsCommands, findConstraintsBrokenByMove } from './commands';
-import { createIdleNodeController } from './idleController';
+import { createIdleNodeController, type IdleNodeController } from './idleController';
 import type { FrameScheduler } from './solvedDrag';
 
+function runIdleDrag(
+  ctrl: IdleNodeController,
+  from: { readonly x: number; readonly y: number },
+  to: { readonly x: number; readonly y: number },
+  t = 1,
+): void {
+  const delta = { x: to.x - from.x, y: to.y - from.y };
+  ctrl.handleInput({ kind: 'tap', position: from, modifiers: NO_MODS, timestampMs: t });
+  ctrl.handleInput({
+    kind: 'dragStart',
+    position: from,
+    start: from,
+    delta: { x: 0, y: 0 },
+    modifiers: NO_MODS,
+    timestampMs: t + 1,
+  });
+  ctrl.handleInput({
+    kind: 'dragMove',
+    position: to,
+    start: from,
+    delta,
+    modifiers: NO_MODS,
+    timestampMs: t + 2,
+  });
+  ctrl.handleInput({
+    kind: 'dragEnd',
+    position: to,
+    start: from,
+    delta,
+    modifiers: NO_MODS,
+    timestampMs: t + 3,
+  });
+}
+
 const NO_MODS: InputModifiers = { shift: false, ctrl: false, alt: false, meta: false };
+
+function initSketchStore(
+  pts: readonly (readonly [string, number, number])[],
+  lines: readonly (readonly [string, string, string])[],
+) {
+  const doc = createDocument();
+  const store = createDocumentStore(doc);
+  const planeId = Object.keys(doc.nodes).find((id) => doc.nodes[id]?.kind === 'plane') ?? '';
+  store.dispatchBatch('Init sketch', [
+    addNodeCommand({
+      id: 'sketch-1',
+      kind: 'sketch',
+      name: 'Sketch 1',
+      parentId: doc.activeComponentId,
+      visible: true,
+      locked: false,
+      planeId,
+      entities: {},
+      dimensions: {},
+      constraints: {},
+    }),
+    setActiveSketchCommand('sketch-1'),
+    ...pts.map(([id, xMm, yMm]) =>
+      addSketchEntityCommand('sketch-1', { id, kind: 'point', xMm, yMm, construction: false }),
+    ),
+    ...lines.map(([id, startPointId, endPointId]) =>
+      addSketchEntityCommand('sketch-1', {
+        id,
+        kind: 'line',
+        startPointId,
+        endPointId,
+        construction: false,
+      }),
+    ),
+  ]);
+  return store;
+}
 
 function setupOpenChainStore(
   lockLastSegment: boolean,
   solver?: SketchSolver,
   frameScheduler?: FrameScheduler,
 ) {
-  const doc = createDocument();
-  const store = createDocumentStore(doc);
-  const planeId = Object.keys(doc.nodes).find((id) => doc.nodes[id]?.kind === 'plane') ?? '';
-  const sketch: SketchNode = {
-    id: 'sketch-1',
-    kind: 'sketch',
-    name: 'Sketch 1',
-    parentId: doc.activeComponentId,
-    visible: true,
-    locked: false,
-    planeId,
-    entities: {},
-    dimensions: {},
-    constraints: {},
-  };
-  store.dispatchBatch('Init open chain', [
-    addNodeCommand(sketch),
-    setActiveSketchCommand('sketch-1'),
-    addSketchEntityCommand('sketch-1', {
-      id: 'a',
-      kind: 'point',
-      xMm: -38,
-      yMm: 93,
-      construction: false,
-    }),
-    addSketchEntityCommand('sketch-1', {
-      id: 'b',
-      kind: 'point',
-      xMm: 72,
-      yMm: 93,
-      construction: false,
-    }),
-    addSketchEntityCommand('sketch-1', {
-      id: 'c',
-      kind: 'point',
-      xMm: 102,
-      yMm: 53,
-      construction: false,
-    }),
-    addSketchEntityCommand('sketch-1', {
-      id: 'd',
-      kind: 'point',
-      xMm: -8,
-      yMm: 53,
-      construction: false,
-    }),
-    addSketchEntityCommand('sketch-1', {
-      id: 'e',
-      kind: 'point',
-      xMm: -41,
-      yMm: 66,
-      construction: false,
-    }),
-    addSketchEntityCommand('sketch-1', {
-      id: 'l1',
-      kind: 'line',
-      startPointId: 'a',
-      endPointId: 'b',
-      construction: false,
-    }),
-    addSketchEntityCommand('sketch-1', {
-      id: 'l2',
-      kind: 'line',
-      startPointId: 'b',
-      endPointId: 'c',
-      construction: false,
-    }),
-    addSketchEntityCommand('sketch-1', {
-      id: 'l3',
-      kind: 'line',
-      startPointId: 'c',
-      endPointId: 'd',
-      construction: false,
-    }),
-    addSketchEntityCommand('sketch-1', {
-      id: 'l4',
-      kind: 'line',
-      startPointId: 'd',
-      endPointId: 'e',
-      construction: false,
-    }),
+  const store = initSketchStore(
+    [
+      ['a', -38, 93],
+      ['b', 72, 93],
+      ['c', 102, 53],
+      ['d', -8, 53],
+      ['e', -41, 66],
+    ],
+    [
+      ['l1', 'a', 'b'],
+      ['l2', 'b', 'c'],
+      ['l3', 'c', 'd'],
+      ['l4', 'd', 'e'],
+    ],
+  );
+  store.dispatch(
     addSketchDimensionCommand('sketch-1', {
       id: 'dim-l4',
       kind: 'length',
@@ -121,7 +129,7 @@ function setupOpenChainStore(
       reference: false,
       labelOffsetMm: { x: 0, y: 4 },
     }),
-  ]);
+  );
   const controller = createIdleNodeController({
     store,
     projectToSketch: (pt) => ({ x: pt.x, y: pt.y }),
@@ -141,79 +149,21 @@ function setupOpenChainStore(
 }
 
 function setupRectStore(solver: SketchSolver, frameScheduler?: FrameScheduler) {
-  const doc = createDocument();
-  const store = createDocumentStore(doc);
-  const planeId = Object.keys(doc.nodes).find((id) => doc.nodes[id]?.kind === 'plane') ?? '';
-  store.dispatchBatch('Init rect', [
-    addNodeCommand({
-      id: 'sketch-1',
-      kind: 'sketch',
-      name: 'Sketch 1',
-      parentId: doc.activeComponentId,
-      visible: true,
-      locked: false,
-      planeId,
-      entities: {},
-      dimensions: {},
-      constraints: {},
-    }),
-    setActiveSketchCommand('sketch-1'),
-    addSketchEntityCommand('sketch-1', {
-      id: 'p0',
-      kind: 'point',
-      xMm: 0,
-      yMm: 0,
-      construction: false,
-    }),
-    addSketchEntityCommand('sketch-1', {
-      id: 'p1',
-      kind: 'point',
-      xMm: 40,
-      yMm: 0,
-      construction: false,
-    }),
-    addSketchEntityCommand('sketch-1', {
-      id: 'p2',
-      kind: 'point',
-      xMm: 40,
-      yMm: 20,
-      construction: false,
-    }),
-    addSketchEntityCommand('sketch-1', {
-      id: 'p3',
-      kind: 'point',
-      xMm: 0,
-      yMm: 20,
-      construction: false,
-    }),
-    addSketchEntityCommand('sketch-1', {
-      id: 'l0',
-      kind: 'line',
-      startPointId: 'p0',
-      endPointId: 'p1',
-      construction: false,
-    }),
-    addSketchEntityCommand('sketch-1', {
-      id: 'l1',
-      kind: 'line',
-      startPointId: 'p1',
-      endPointId: 'p2',
-      construction: false,
-    }),
-    addSketchEntityCommand('sketch-1', {
-      id: 'l2',
-      kind: 'line',
-      startPointId: 'p2',
-      endPointId: 'p3',
-      construction: false,
-    }),
-    addSketchEntityCommand('sketch-1', {
-      id: 'l3',
-      kind: 'line',
-      startPointId: 'p3',
-      endPointId: 'p0',
-      construction: false,
-    }),
+  const store = initSketchStore(
+    [
+      ['p0', 0, 0],
+      ['p1', 40, 0],
+      ['p2', 40, 20],
+      ['p3', 0, 20],
+    ],
+    [
+      ['l0', 'p0', 'p1'],
+      ['l1', 'p1', 'p2'],
+      ['l2', 'p2', 'p3'],
+      ['l3', 'p3', 'p0'],
+    ],
+  );
+  store.dispatchBatch('Rect constraints', [
     addSketchConstraintCommand('sketch-1', { id: 'h0', kind: 'horizontal', entityIds: ['l0'] }),
     addSketchConstraintCommand('sketch-1', { id: 'v1', kind: 'vertical', entityIds: ['l1'] }),
     addSketchConstraintCommand('sketch-1', { id: 'h2', kind: 'horizontal', entityIds: ['l2'] }),
@@ -498,14 +448,120 @@ describe('close-gap Option A and solver-driven idle node selection/drag', () => 
       blocked: true,
       reachedMm: { x: 0, y: 0 },
     });
-    expect(lockedNode.controller.getSnapshot().lastOutcome?.blockerIds).toHaveLength(1);
+    expect(lockedNode.controller.getSnapshot().lastOutcome?.blockerIds).toEqual(['dx0', 'dy0']);
+    const skNode = getSketchNode(lockedNode.store.getDocument(), 'sketch-1') ?? null;
+    expect(describeBlockedMove(skNode, ['dx0', 'dy0'], defaultUnitSettings()).hintText).toBe(
+      'Blocked: X 0.00 mm on Node 1 holds this node (+1 more)',
+    );
+    expect(lockedNode.controller.getSnapshot().pendingBlockedFix?.blockerIds).toEqual([
+      'dx0',
+      'dy0',
+    ]);
+    expect(lockedNode.controller.applyPendingBlockedFix()).toBe(true);
+    const skAfterNodeFix = getSketchNode(lockedNode.store.getDocument(), 'sketch-1');
+    expect(skAfterNodeFix?.dimensions['dx0']).toMatchObject({ locked: false, reference: true });
+    expect(skAfterNodeFix?.dimensions['dy0']).toMatchObject({ locked: true, reference: false });
+    expect(skAfterNodeFix?.entities['p0']).toMatchObject({ xMm: 15, yMm: 0 });
+    expect(lockedNode.store.undo()).toBe('document');
+    expect(
+      getSketchNode(lockedNode.store.getDocument(), 'sketch-1')?.dimensions['dx0'],
+    ).toMatchObject({ locked: true, reference: false, value: 0 });
     expect(getSketchNode(lockedNode.store.getDocument(), 'sketch-1')?.entities['p0']).toMatchObject(
-      {
-        xMm: 0,
-        yMm: 0,
-      },
+      { xMm: 0, yMm: 0 },
     );
     expect(lockedNode.store.getHistorySnapshot().canUndo).toBe(historyBefore);
+
+    // Blocked-move Q6.1 fix: locked length -> reference (1 undo restores pre-drag rect) & H -> removed
+    const fixRect = setupRectStore(solver);
+    fixRect.store.dispatch(
+      addSketchConstraintCommand('sketch-1', { id: 'fix0', kind: 'fix', entityIds: ['p0'] }),
+    );
+    fixRect.store.dispatch(
+      addSketchDimensionCommand('sketch-1', {
+        id: 'd-w',
+        kind: 'length',
+        entityIds: ['l0'],
+        value: 40,
+        locked: true,
+        reference: false,
+        labelOffsetMm: { x: 20, y: -6 },
+      }),
+    );
+    const skRectBefore = getSketchNode(fixRect.store.getDocument(), 'sketch-1') ?? null;
+    expect(describeBlockedMove(skRectBefore, ['d-w'], defaultUnitSettings())).toMatchObject({
+      hintText: 'Blocked: 40.00 mm on Line 1 holds this node',
+      promptHighlight: '40.00 mm',
+      promptSuffix: ' a reference dimension?',
+    });
+    runIdleDrag(fixRect.controller, { x: 40, y: 20 }, { x: 60, y: 35 });
+    expect(fixRect.controller.getSnapshot().pendingBlockedFix?.blockerIds).toEqual(['d-w']);
+    fixRect.controller.dismissPendingBlockedFix();
+    expect(fixRect.controller.getSnapshot().pendingBlockedFix).toBeNull();
+    expect(getSketchNode(fixRect.store.getDocument(), 'sketch-1')?.dimensions['d-w']?.locked).toBe(
+      true,
+    );
+    runIdleDrag(fixRect.controller, { x: 40, y: 35 }, { x: 60, y: 45 }, 10);
+    expect(fixRect.controller.applyPendingBlockedFix()).toBe(true);
+    const skRectFixed = getSketchNode(fixRect.store.getDocument(), 'sketch-1');
+    expect(skRectFixed?.dimensions['d-w']).toMatchObject({
+      locked: false,
+      reference: true,
+      value: 60,
+    });
+    expect(skRectFixed?.entities['p2']).toMatchObject({ xMm: 60, yMm: 45 });
+    expect(fixRect.store.undo()).toBe('document');
+    expect(getSketchNode(fixRect.store.getDocument(), 'sketch-1')?.dimensions['d-w']).toMatchObject(
+      { locked: true, reference: false, value: 40 },
+    );
+    expect(getSketchNode(fixRect.store.getDocument(), 'sketch-1')?.entities['p2']).toMatchObject({
+      xMm: 40,
+      yMm: 35,
+    });
+
+    const fixH = setupRectStore(solver);
+    fixH.store.dispatchBatch('Single horizontal line', [
+      addNodeCommand({
+        id: 'sketch-h',
+        kind: 'sketch',
+        name: 'Sketch H',
+        parentId: fixH.store.getDocument().activeComponentId,
+        visible: true,
+        locked: false,
+        planeId:
+          Object.keys(fixH.store.getDocument().nodes).find(
+            (id) => fixH.store.getDocument().nodes[id]?.kind === 'plane',
+          ) ?? '',
+        entities: {
+          p0: { id: 'p0', kind: 'point', xMm: 0, yMm: 0, construction: false },
+          p1: { id: 'p1', kind: 'point', xMm: 40, yMm: 0, construction: false },
+          l0: { id: 'l0', kind: 'line', startPointId: 'p0', endPointId: 'p1', construction: false },
+        },
+        dimensions: {},
+        constraints: {
+          fix0: { id: 'fix0', kind: 'fix', entityIds: ['p0'] },
+          h0: { id: 'h0', kind: 'horizontal', entityIds: ['l0'] },
+        },
+      }),
+      setActiveSketchCommand('sketch-h'),
+    ]);
+    const skH = getSketchNode(fixH.store.getDocument(), 'sketch-h') ?? null;
+    expect(describeBlockedMove(skH, ['h0'], defaultUnitSettings())).toMatchObject({
+      hintText: 'Blocked: Horizontal on Line 1 holds this node',
+      promptHighlight: 'Horizontal',
+      promptSuffix: ' on Line 1?',
+    });
+    runIdleDrag(fixH.controller, { x: 40, y: 0 }, { x: 55, y: 12 });
+    expect(fixH.controller.getSnapshot().pendingBlockedFix?.blockerIds).toEqual(['h0']);
+    expect(fixH.controller.applyPendingBlockedFix()).toBe(true);
+    const skHFixed = getSketchNode(fixH.store.getDocument(), 'sketch-h');
+    expect(skHFixed?.constraints['h0']).toBeUndefined();
+    expect(skHFixed?.entities['p1']).toMatchObject({ xMm: 55, yMm: 12 });
+    expect(fixH.store.undo()).toBe('document');
+    expect(getSketchNode(fixH.store.getDocument(), 'sketch-h')?.constraints['h0']).toBeDefined();
+    expect(getSketchNode(fixH.store.getDocument(), 'sketch-h')?.entities['p1']).toMatchObject({
+      xMm: 40,
+      yMm: 0,
+    });
 
     // Frame throttling (1 solve per rAF) and dragCancel (Esc) restore
     const scheduled = new Map<number, () => void>();

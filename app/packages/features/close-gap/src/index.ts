@@ -1,4 +1,13 @@
 export {
+  buildBlockedMoveFixCommands,
+  collectBlockedEntityIds,
+  describeBlockedMove,
+  type BlockedFixDescription,
+  type BlockedMoveFixCommandsResult,
+  type PendingBlockedMove,
+} from './merge/blockedFix';
+
+export {
   buildMergeOpenEndsCommands,
   buildMoveNodeCommands,
   findConstraintsBrokenByMove,

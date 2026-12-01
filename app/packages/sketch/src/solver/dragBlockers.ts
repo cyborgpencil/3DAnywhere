@@ -99,7 +99,7 @@ export function omitBlockerCandidate(
   return { ...input, constraints: nextCons };
 }
 
-/** Finds the first dimension or constraint whose removal moves the dragged point closer to target. */
+/** Finds a greedy minimal blocking set of dims/constraints whose removal lets the drag progress. */
 export function findFirstDragBlocker(
   input: SketchSolveInput,
   reachedMm: Vec2Mm,
@@ -112,23 +112,40 @@ export function findFirstDragBlocker(
   if (!dragTarget) {
     return [];
   }
-  const baseError = distanceMm(reachedMm, dragTarget.targetMm);
-  if (baseError <= DRAG_REACH_TOL_MM) {
+  let currentError = distanceMm(reachedMm, dragTarget.targetMm);
+  if (currentError <= DRAG_REACH_TOL_MM) {
     return [];
   }
   const candidates = collectBlockerCandidates(input, dragTarget.pointId);
-  const limit = Math.min(candidates.length, MAX_BLOCKER_RESOLVES);
-  for (let i = 0; i < limit; i += 1) {
-    const cand = candidates[i];
-    if (!cand) continue;
-    const res = solveOnce(omitBlockerCandidate(input, cand));
-    if (!res.ok || !res.reachedMm) {
-      continue;
+  let currentInput = input;
+  const found: NodeId[] = [];
+  const foundSet = new Set<NodeId>();
+  let resolvesUsed = 0;
+
+  while (currentError > DRAG_REACH_TOL_MM && resolvesUsed < MAX_BLOCKER_RESOLVES) {
+    let improved = false;
+    for (const cand of candidates) {
+      if (foundSet.has(cand.id)) continue;
+      if (resolvesUsed >= MAX_BLOCKER_RESOLVES) break;
+      resolvesUsed += 1;
+      const nextInput = omitBlockerCandidate(currentInput, cand);
+      const res = solveOnce(nextInput);
+      if (!res.ok || !res.reachedMm) {
+        continue;
+      }
+      const candError = distanceMm(res.reachedMm, dragTarget.targetMm);
+      if (candError < currentError - DRAG_REACH_TOL_MM) {
+        found.push(cand.id);
+        foundSet.add(cand.id);
+        currentInput = nextInput;
+        currentError = candError;
+        improved = true;
+        break;
+      }
     }
-    const candError = distanceMm(res.reachedMm, dragTarget.targetMm);
-    if (candError < baseError - DRAG_REACH_TOL_MM) {
-      return [cand.id];
+    if (!improved) {
+      break;
     }
   }
-  return [];
+  return found;
 }

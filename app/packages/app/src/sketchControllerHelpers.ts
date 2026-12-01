@@ -20,9 +20,11 @@ import {
   lookAtPlaneFrame,
   type LookAtSolid,
 } from '../../features/view-cube/src/index';
+import { describeBlockedMove, type IdleNodeSnapshot } from '../../features/close-gap/src/index';
 import { findSketchForExtrude } from '../../features/extrude/src/index';
 import { jumpCameraTo } from './cameraAnimation';
 import type { AppRuntime } from './runtime';
+import { getActiveSketchFromDoc } from './sketchOverlayBuilders';
 import { getActivePlaneFrame } from './sketchProjection';
 import { applyFitAll, createSketchOnBasePlane } from './sketchViewCubeHandlers';
 import { buildActiveToolPanelProps } from './sketchViewModel';
@@ -90,7 +92,7 @@ export function useIdleMergeToast(
   useEffect(() => {
     if (lastOutcome && lastOutcome !== lastOutcomeRef.current) {
       lastOutcomeRef.current = lastOutcome;
-      if (lastOutcome.kind === 'merged') {
+      if (lastOutcome.kind === 'merged' || lastOutcome.toast.startsWith('Applied fix')) {
         showToast(lastOutcome.toast);
       }
     }
@@ -100,6 +102,7 @@ export function useIdleMergeToast(
 export function createBackActionExecutor(
   setLeaveAppPromptOpen: (v: boolean) => void,
   setPendingLeave: (p: PendingLeave) => void,
+  dismissBlockedMoveFix: () => void,
   clearPad: () => void,
   setOpenMenu: (m: OpenMenuKind) => void,
   requestLeaveOrSwitch: (id: string | null) => void,
@@ -107,6 +110,7 @@ export function createBackActionExecutor(
   return (action: BackAction): void => {
     if (action === 'close-leave-app-prompt') setLeaveAppPromptOpen(false);
     else if (action === 'close-leave-tool-prompt') setPendingLeave(null);
+    else if (action === 'close-blocked-move-prompt') dismissBlockedMoveFix();
     else if (action === 'close-numpad') clearPad();
     else if (action === 'close-menu') setOpenMenu('none');
     else if (action === 'prompt-leave-tool') setPendingLeave({ kind: 'deactivate' });
@@ -201,6 +205,7 @@ export function buildRailAndMenuCallbacks(deps: {
 }) {
   const { runtime, setOpenMenu, pad, step2, handlers, solids } = deps;
   const toggleMenu = (kind: OpenMenuKind) => (): void => {
+    runtime.idleNodeController.dismissPendingBlockedFix();
     pad.clearPad();
     setOpenMenu((c) => (c === kind ? 'none' : kind));
   };
@@ -225,18 +230,31 @@ export function buildRailAndMenuCallbacks(deps: {
     onEditSnapGridSize: () => {
       pad.openField('snapGridSize');
     },
-    onUndo: handlers.handleUndo,
-    onRedo: handlers.handleRedo,
+    onUndo: () => {
+      runtime.idleNodeController.dismissPendingBlockedFix();
+      handlers.handleUndo();
+    },
+    onRedo: () => {
+      runtime.idleNodeController.dismissPendingBlockedFix();
+      handlers.handleRedo();
+    },
     onExtrudeTap: () => undefined,
     onOpenCanvasField: pad.openField,
     onTapDimensionValue: (dimId: NodeId) => {
+      runtime.idleNodeController.dismissPendingBlockedFix();
       setOpenMenu('none');
       const spec = step2.startEditDimension(dimId);
       if (spec) pad.openFieldWithSpec(spec);
       else pad.clearPad();
     },
-    onToggleDimensionLock: step2.onToggleDimensionLock,
-    onTapConstraintIcon: step2.onTapConstraintIcon,
+    onToggleDimensionLock: (dimId: NodeId) => {
+      runtime.idleNodeController.dismissPendingBlockedFix();
+      step2.onToggleDimensionLock(dimId);
+    },
+    onTapConstraintIcon: (constraintId: NodeId) => {
+      runtime.idleNodeController.dismissPendingBlockedFix();
+      step2.onTapConstraintIcon(constraintId);
+    },
     onDeleteSelectedConstraint: () => {
       step2.onDeleteSelectedConstraint();
     },
@@ -319,6 +337,35 @@ function buildResolvedActivePanel(deps: {
     : null;
 }
 
+export function buildBlockedMovePromptProps(
+  doc: ProjectDocument,
+  activeToolId: string | null,
+  idleNode: IdleNodeSnapshot,
+  runtime: AppRuntime,
+): SketchScreenProps['blockedMovePrompt'] {
+  const pending = idleNode.pendingBlockedFix;
+  if (!pending || activeToolId !== null || doc.activeSketchId !== pending.sketchId) {
+    return undefined;
+  }
+  const sketch = getActiveSketchFromDoc(doc);
+  const desc = describeBlockedMove(sketch, pending.blockerIds, doc.units);
+  if (!desc.primaryBlockerId) {
+    return undefined;
+  }
+  return {
+    visible: true,
+    promptPrefix: desc.promptPrefix,
+    promptHighlight: desc.promptHighlight,
+    promptSuffix: desc.promptSuffix,
+    onApplyFix: () => {
+      runtime.idleNodeController.applyPendingBlockedFix();
+    },
+    onNotNow: () => {
+      runtime.idleNodeController.dismissPendingBlockedFix();
+    },
+  };
+}
+
 export function buildPanelAndDialogProps(deps: {
   readonly runtime: AppRuntime;
   readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
@@ -335,8 +382,15 @@ export function buildPanelAndDialogProps(deps: {
 }) {
   const { runtime, rt, pad, step2 } = deps;
   const activeToolPanel = buildResolvedActivePanel(deps);
+  const blockedMovePrompt = buildBlockedMovePromptProps(
+    rt.doc,
+    rt.toolSnapshot.activeToolId,
+    rt.idleNode,
+    runtime,
+  );
   return {
     activeToolPanel,
+    blockedMovePrompt,
     numberPad: {
       state: pad.padState,
       hasNextField:

@@ -72,6 +72,13 @@ export type HarnessSnapshot = {
       readonly reachedMm: Vec2Mm;
       readonly targetMm: Vec2Mm;
     } | null;
+    readonly pendingBlockedFix?: {
+      readonly sketchId: string;
+      readonly pointId: string;
+      readonly blockerIds: readonly string[];
+      readonly reachedMm: Vec2Mm;
+      readonly targetMm: Vec2Mm;
+    } | null;
   };
   /** Last kernel rebuild (null before the first one). */
   readonly model?: {

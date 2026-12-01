@@ -78,6 +78,7 @@ const EMPTY_IDLE: IdleNodeSnapshot = {
   hoveredProfileId: null,
   dragState: null,
   lastOutcome: null,
+  pendingBlockedFix: null,
 };
 
 function sampleMixedSketch(offsetX = 0): SketchNode {
@@ -400,6 +401,57 @@ function verifyBuildersInIsoAndFastPath(): void {
   expect(dragApplied.appliedPoints.find((p) => p.id === 'p1')?.posPx).toEqual(
     sketchToScreen({ x: 40, y: 5 }, topCamForDrag(), VIEWPORT, DEFAULT_BASE_PX_PER_MM),
   );
+
+  // Blocked drag & pending fix: orange bad style on blocker dim/constraint + dashed indicator + hint.
+  const blockedDoc = createDocument({ displayUnit: defaultUnitSettings().displayUnit });
+  const blockedPlaneId = findBasePlaneId(blockedDoc, 'XY') ?? '';
+  const blockedStore = createDocumentStore(blockedDoc);
+  blockedStore.dispatch(createSketchCommand({ id: 'sk-1', planeId: blockedPlaneId }));
+  blockedStore.replaceDocument({
+    ...blockedStore.getDocument(),
+    nodes: { ...blockedStore.getDocument().nodes, 'sk-1': sketch },
+    activeSketchId: 'sk-1',
+  });
+  const blockedVm = buildSketchViewportModel({
+    doc: blockedStore.getDocument(),
+    camera: topCamForDrag(),
+    viewport: VIEWPORT,
+    gridSizeMm: 5,
+    toolSnapshot: EMPTY_TOOLS,
+    idleNode: {
+      ...EMPTY_IDLE,
+      dragState: {
+        pointId: 'p1',
+        currentMm: { x: 30, y: 0 },
+        targetMm: { x: 55, y: 10 },
+        solvedPositions: { p0: { x: 0, y: 0 }, p1: { x: 30, y: 0 }, p2: { x: 0, y: 20 } },
+        snap,
+        blocked: true,
+        blockerIds: ['d0', 'c0'],
+      },
+    },
+    lastInputDevice: 'mouse',
+    constraintIconsVisible: false,
+    selectedConstraintId: null,
+    editContext: EMPTY_EDIT,
+    showSketchDimensions: true,
+  });
+  expect(blockedVm.hint).toBe('Blocked: 30.00 mm on Line 1 holds this node (+1 more)');
+  expect(blockedVm.overlays.staticDimensions.find((d) => d.id === 'd0')?.style).toBe('bad');
+  expect(blockedVm.overlays.constraintIcons.map((c) => ({ id: c.id, blocked: c.blocked }))).toEqual(
+    [{ id: 'c0', blocked: true }],
+  );
+  expect(blockedVm.scene.appliedLines.find((l) => l.id === 'l0')?.blocked).toBe(true);
+  expect(blockedVm.scene.appliedPoints.find((p) => p.id === 'p1')?.blocked).toBe(true);
+  expect(blockedVm.scene.blockedDrag).toEqual({
+    nodePosPx: sketchToScreen({ x: 30, y: 0 }, topCamForDrag(), VIEWPORT, DEFAULT_BASE_PX_PER_MM),
+    targetPosPx: sketchToScreen(
+      { x: 55, y: 10 },
+      topCamForDrag(),
+      VIEWPORT,
+      DEFAULT_BASE_PX_PER_MM,
+    ),
+  });
 
   // Top · Ortho XY fast path remains pixel-identical to sketchToScreen.
   const topCam = topCamForDrag();

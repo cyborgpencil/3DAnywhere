@@ -58,7 +58,8 @@ export type UiIconName =
   | 'iso'
   | 'lookAt'
   | 'chevl'
-  | 'chevr';
+  | 'chevr'
+  | 'warning';
 
 const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
   construct: 'M5 19l3-3M10.5 13.5l3-3M16 8l3-3',
@@ -123,6 +124,7 @@ const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
     'M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 2v3M12 19v3M2 12h3M19 12h3',
   chevl: 'M15 6l-6 6 6 6',
   chevr: 'M9 6l6 6-6 6',
+  warning: 'M12 3l9 16H3zM12 10v4M12 17v.5',
 };
 
 export type UiIconProps = {

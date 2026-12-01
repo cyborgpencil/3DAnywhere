@@ -452,6 +452,7 @@
 @media (min-width: 1000px) {
   .status-pill {
     top: calc(12px * var(--shell-scale, 1));
+    max-width: min(560px, calc(100% - 180px));
     height: calc(28px * var(--shell-scale, 1));
     line-height: calc(26px * var(--shell-scale, 1));
     font-size: calc(12px * var(--shell-scale, 1));

@@ -11,6 +11,7 @@ import {
   type SketchSceneData,
 } from '../overlays';
 import {
+  BlockedMovePrompt,
   CanvasContextMenu,
   FilesMenu,
   LeaveAppDialog,
@@ -20,6 +21,7 @@ import {
   SnapMenu,
   ToolPill,
   ToolPopup,
+  type BlockedMovePromptProps,
   type ConstrainGridProps,
   type FileActionsMenuProps,
   type OverConstraintBannerProps,
@@ -136,6 +138,7 @@ export type SketchScreenProps = Omit<
     readonly onStay: () => void;
     readonly onConfirmLeave: () => void;
   };
+  readonly blockedMovePrompt?: BlockedMovePromptProps | undefined;
   readonly timeline?: TimelineStripProps | undefined;
   readonly outlinerOpen?: boolean | undefined;
   readonly sizeScale: number;
@@ -428,6 +431,7 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
             leaders={props.scene.dimensionLeaders}
             openEndBadges={props.overlays.openEndBadges}
             snap={props.scene.snap}
+            blockedDrag={props.scene.blockedDrag}
             nodeSizeScale={props.sizeScale}
           />
           {props.canvasInteractionLayer}
@@ -456,6 +460,7 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
           onDone={props.numberPad.onDone}
         />
       ) : null}
+      {props.blockedMovePrompt ? <BlockedMovePrompt {...props.blockedMovePrompt} /> : null}
       <LeaveToolDialog {...props.leaveToolPrompt} />
       <LeaveAppDialog {...props.leaveAppPrompt} />
       {props.extraChildren}

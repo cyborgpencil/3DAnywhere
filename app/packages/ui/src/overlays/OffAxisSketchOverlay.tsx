@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { BlockedDragIndicator, type RenderBlockedDrag } from './BlockedDragIndicator';
 import type { OpenEndBadgeOverlay } from './CanvasOverlays';
 import { DimensionArrowDefs, DimensionLeaderGroup } from './DimensionLeaders';
 import type { SketchSceneData } from './SketchCanvas';
@@ -8,15 +9,17 @@ export type OffAxisSketchOverlayProps = {
   readonly leaders: SketchSceneData['dimensionLeaders'];
   readonly openEndBadges: readonly OpenEndBadgeOverlay[];
   readonly snap: SketchSceneData['snap'];
+  readonly blockedDrag?: RenderBlockedDrag | null | undefined;
   readonly nodeSizeScale: number;
 };
 
-/** Renders dimension leaders, open-end rings, and snap rings in the off-axis 3D view. */
+/** Renders dimension leaders, open-end rings, snap rings, and blocked-drag markers in 3D view. */
 export function OffAxisSketchOverlay(props: OffAxisSketchOverlayProps): ReactElement | null {
   const hasLeaders = Boolean(props.leaders && props.leaders.length > 0);
   const hasOpenEnds = props.openEndBadges.length > 0;
   const hasSnap = props.snap !== null;
-  if (!props.visible || (!hasLeaders && !hasOpenEnds && !hasSnap)) {
+  const hasBlocked = Boolean(props.blockedDrag);
+  if (!props.visible || (!hasLeaders && !hasOpenEnds && !hasSnap && !hasBlocked)) {
     return null;
   }
   return (
@@ -51,6 +54,7 @@ export function OffAxisSketchOverlay(props: OffAxisSketchOverlayProps): ReactEle
           data-testid="snap-ring"
         />
       ) : null}
+      <BlockedDragIndicator blockedDrag={props.blockedDrag} showNodeDot />
     </svg>
   );
 }
