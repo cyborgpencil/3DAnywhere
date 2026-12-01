@@ -180,7 +180,7 @@ export function clampPopupPosition(
 export function getBlockedMovePromptRect(viewport: ViewportSize): LayoutRect {
   const scale = computeShellScale(viewport);
   if (viewport.width >= 1000) {
-    const width = Math.round(304 * scale);
+    const width = Math.round(316 * scale);
     const height = Math.round(108 * scale);
     const bottomClear = Math.round((52 + 4) * scale);
     return {

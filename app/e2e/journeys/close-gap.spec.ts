@@ -301,6 +301,30 @@ async function verifyBlockedNodeAndLockedLength(
   if (isDesktopMouse) {
     await dragSelectedNode(page, driver, true, { dx: 120, dy: 0 }, { dx: 240, dy: 0 });
     await expect(page.getByTestId('blocked-move-prompt')).toBeVisible();
+    const notNowBtn = page.getByTestId('blocked-move-not-now');
+    const applyFixBtn = page.getByTestId('blocked-move-apply-fix');
+    const notNowBadge = page.getByTestId('blocked-move-not-now-kbd');
+    const applyFixBadge = page.getByTestId('blocked-move-apply-fix-kbd');
+    await expect(notNowBadge).toBeVisible();
+    await expect(notNowBadge).toHaveText('Esc');
+    await expect(applyFixBadge).toBeVisible();
+    await expect(applyFixBadge).toHaveText('Enter');
+    for (const badge of [notNowBadge, applyFixBadge]) {
+      const fontSize = await badge.evaluate((el) =>
+        Number.parseFloat(getComputedStyle(el).fontSize),
+      );
+      expect(fontSize).toBeGreaterThanOrEqual(11);
+    }
+    await expect(notNowBtn).toHaveAttribute('aria-keyshortcuts', 'Escape');
+    await expect(applyFixBtn).toHaveAttribute('aria-keyshortcuts', 'Enter');
+    await expect(applyFixBtn).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(notNowBtn).toBeFocused();
+    await page.waitForTimeout(500);
+    await expect(page.getByTestId('desktop-tooltip')).toHaveCount(0);
+    await notNowBtn.hover();
+    await page.waitForTimeout(500);
+    await expect(page.getByTestId('desktop-tooltip')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('blocked-move-prompt')).toBeHidden();
     const afterEsc = await harness.readDocument();

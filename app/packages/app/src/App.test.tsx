@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDocument, renameProjectCommand } from '@3da/core';
+import { BlockedMovePrompt } from '@3da/ui';
 import {
   createMemoryFileBackend,
   createMemoryIndexBackend,
@@ -555,5 +556,63 @@ describe('App shell, storage recovery, and update prompt', () => {
     for (const { toolId, vals, preview, expected } of shrinkCases) {
       expect(canShrinkOnEmptyTap(toolId, vals, preview as never)).toBe(expected);
     }
+
+    // 10. BlockedMovePrompt desktop shortcut badges vs touch/pen
+    const promptHost = document.createElement('div');
+    document.body.appendChild(promptHost);
+    const promptRoot = createRoot(promptHost);
+    act(() => {
+      promptRoot.render(
+        <BlockedMovePrompt
+          visible
+          promptPrefix="Make "
+          promptHighlight="30.00 mm"
+          promptSuffix=" a reference dimension?"
+          showShortcutBadges
+          onApplyFix={() => undefined}
+          onNotNow={() => undefined}
+        />,
+      );
+    });
+    const notNowBtn = findByTestId(promptHost, 'blocked-move-not-now');
+    const applyFixBtn = findByTestId(promptHost, 'blocked-move-apply-fix');
+    expect(findByTestId(promptHost, 'blocked-move-not-now-kbd')?.textContent).toBe('Esc');
+    expect(findByTestId(promptHost, 'blocked-move-apply-fix-kbd')?.textContent).toBe('Enter');
+    expect(notNowBtn?.getAttribute('aria-keyshortcuts')).toBe('Escape');
+    expect(applyFixBtn?.getAttribute('aria-keyshortcuts')).toBe('Enter');
+    expect(notNowBtn?.getAttribute('data-tooltip')).toBeNull();
+    expect(applyFixBtn?.getAttribute('data-tooltip')).toBeNull();
+
+    act(() => {
+      promptRoot.render(
+        <BlockedMovePrompt
+          visible
+          promptPrefix="Make "
+          promptHighlight="30.00 mm"
+          promptSuffix=" a reference dimension?"
+          showShortcutBadges={false}
+          onApplyFix={() => undefined}
+          onNotNow={() => undefined}
+        />,
+      );
+    });
+    expect(findByTestId(promptHost, 'blocked-move-not-now-kbd')).toBeNull();
+    expect(findByTestId(promptHost, 'blocked-move-apply-fix-kbd')).toBeNull();
+    expect(
+      findByTestId(promptHost, 'blocked-move-not-now')?.getAttribute('aria-keyshortcuts'),
+    ).toBe('Escape');
+    expect(
+      findByTestId(promptHost, 'blocked-move-apply-fix')?.getAttribute('aria-keyshortcuts'),
+    ).toBe('Enter');
+    expect(
+      findByTestId(promptHost, 'blocked-move-not-now')?.getAttribute('data-tooltip'),
+    ).toBeNull();
+    expect(
+      findByTestId(promptHost, 'blocked-move-apply-fix')?.getAttribute('data-tooltip'),
+    ).toBeNull();
+    act(() => {
+      promptRoot.unmount();
+    });
+    promptHost.remove();
   });
 });

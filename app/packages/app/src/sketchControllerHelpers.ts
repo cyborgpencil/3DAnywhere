@@ -342,6 +342,7 @@ export function buildBlockedMovePromptProps(
   activeToolId: string | null,
   idleNode: IdleNodeSnapshot,
   runtime: AppRuntime,
+  showShortcutBadges = false,
 ): SketchScreenProps['blockedMovePrompt'] {
   const pending = idleNode.pendingBlockedFix;
   if (!pending || activeToolId !== null || doc.activeSketchId !== pending.sketchId) {
@@ -357,6 +358,7 @@ export function buildBlockedMovePromptProps(
     promptPrefix: desc.promptPrefix,
     promptHighlight: desc.promptHighlight,
     promptSuffix: desc.promptSuffix,
+    showShortcutBadges,
     onApplyFix: () => {
       runtime.idleNodeController.applyPendingBlockedFix();
     },
@@ -387,6 +389,7 @@ export function buildPanelAndDialogProps(deps: {
     rt.toolSnapshot.activeToolId,
     rt.idleNode,
     runtime,
+    rt.lastInputDevice === 'mouse',
   );
   return {
     activeToolPanel,
