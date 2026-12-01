@@ -31,7 +31,20 @@ test.describe('step 3 3D view journey', () => {
       await harness.deactivateTool('discard');
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Top/);
-      await expect(page.getByTestId('view-cube-corner-iso-ne')).toBeVisible();
+      await expect(page.getByTestId('view-cube')).toBeVisible();
+
+      const dragViewCube = async (): Promise<void> => {
+        const canvas = await page.getByTestId('app-canvas').boundingBox();
+        const cube = await page.getByTestId('view-cube').boundingBox();
+        if (!canvas || !cube) throw new Error('Missing canvas or view-cube');
+        const cx = Math.floor(canvas.x + canvas.width / 2);
+        const cy = Math.floor(canvas.y + canvas.height / 2);
+        const from = {
+          dx: Math.round(cube.x + cube.width / 2 - cx),
+          dy: Math.round(cube.y + cube.height / 2 - cy),
+        };
+        await driver.drag(from, { dx: from.dx + 80, dy: from.dy - 80 }, 10);
+      };
 
       // Empty-space orbit leaves sketch-normal and a second drag still orbits.
       const beforeOrbit = (await harness.readHarnessState()).camera;
@@ -53,7 +66,7 @@ test.describe('step 3 3D view journey', () => {
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', '3d-view');
       await page.keyboard.press('p');
       expect((await harness.readHarnessState()).camera.projection).toBe('orthographic');
-      await page.getByTestId('view-cube-corner-iso-ne').click();
+      await dragViewCube();
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', '3d-view');
       const projBefore = (await harness.readHarnessState()).camera.projection;
       await page.keyboard.press('p');
@@ -62,7 +75,7 @@ test.describe('step 3 3D view journey', () => {
       await page.getByTestId('view-cube-face-top').click();
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
 
-      // Draw on XY, orbit into 3D via the cube, stay editable, and Top face returns to Top.
+      // Draw on XY, unlock & orbit into 3D via the cube, stay editable, and Top face returns to Top.
       await drawAppliedRectangle(page, driver);
       const afterDraw = await harness.readDocument();
       const sketchId = afterDraw.activeSketchId;
@@ -72,7 +85,9 @@ test.describe('step 3 3D view journey', () => {
       const entityCount = sketch?.kind === 'sketch' ? Object.keys(sketch.entities).length : 0;
       expect(entityCount).toBeGreaterThan(0);
 
-      await page.getByTestId('view-cube-corner-iso-ne').click();
+      // Tap Top again to unlock before orbiting into 3D so tapping Top afterward re-snaps to Top.
+      await page.getByTestId('view-cube-face-top').click();
+      await dragViewCube();
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', '3d-view');
       await expect(page.getByTestId('world-view-canvas')).toBeVisible();
       await expect(page.getByTestId('sketch-svg')).toHaveAttribute('aria-hidden', 'true');

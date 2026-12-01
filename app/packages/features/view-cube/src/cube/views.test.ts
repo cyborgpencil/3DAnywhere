@@ -10,6 +10,12 @@ import {
 import { describe, expect, it } from 'vitest';
 import { lookAtFace, lookAtPoint, resolveLookAtTarget, type LookAtSolid } from './lookAt';
 import {
+  applyFaceTapLock,
+  applyProjectionChangeLock,
+  applyToggleProjectionLock,
+  formatLockedFaceName,
+} from './viewLock';
+import {
   cameraForNamedView,
   classifyNamedView,
   formatViewLabel,
@@ -216,5 +222,41 @@ describe('view cube named views and sketch-normal detection', () => {
     const faced = lookAtFace(iso, { x: 5, y: 5, z: 0 }, { x: 0, y: -1, z: 0 });
     expect(faced.target).toEqual({ x: 5, y: 5, z: 0 });
     expect(faced.position.y).toBeLessThan(0);
+
+    // View-lock state machine
+    expect(
+      (['front', 'back', 'left', 'right', 'top', 'bottom'] as const).map((f) =>
+        formatLockedFaceName(f),
+      ),
+    ).toEqual(['Front', 'Back', 'Left', 'Right', 'Top', 'Bottom']);
+
+    const lockFromPersp = applyFaceTapLock(persp, null, 'front');
+    expect(lockFromPersp.lockedFace).toBe('front');
+    expect(lockFromPersp.animated).toBe(true);
+    expect(lockFromPersp.camera.projection).toBe('orthographic');
+    expect(classifyNamedView(lockFromPersp.camera)).toBe('front');
+
+    const relockRight = applyFaceTapLock(lockFromPersp.camera, lockFromPersp.lockedFace, 'right');
+    expect(relockRight.lockedFace).toBe('right');
+    expect(relockRight.animated).toBe(true);
+    expect(relockRight.camera.projection).toBe('orthographic');
+    expect(classifyNamedView(relockRight.camera)).toBe('right');
+
+    const unlockSame = applyFaceTapLock(relockRight.camera, relockRight.lockedFace, 'right');
+    expect(unlockSame.lockedFace).toBeNull();
+    expect(unlockSame.animated).toBe(false);
+    expect(unlockSame.camera).toBe(relockRight.camera);
+
+    const keepOrtho = applyProjectionChangeLock(relockRight.camera, 'right', 'orthographic');
+    expect(keepOrtho.lockedFace).toBe('right');
+    expect(keepOrtho.camera.projection).toBe('orthographic');
+
+    const perspUnlock = applyProjectionChangeLock(relockRight.camera, 'right', 'perspective');
+    expect(perspUnlock.lockedFace).toBeNull();
+    expect(perspUnlock.camera.projection).toBe('perspective');
+
+    const toggledUnlock = applyToggleProjectionLock(relockRight.camera, 'right');
+    expect(toggledUnlock.lockedFace).toBeNull();
+    expect(toggledUnlock.camera.projection).toBe('perspective');
   });
 });

@@ -48,3 +48,11 @@ export {
   type PlaneFrame,
 } from './cube/project';
 export { easeCameraSnap, interpolateCamera, SNAP_DURATION_MS } from './cube/cameraAnimate';
+export {
+  FACE_DISPLAY_NAMES,
+  applyFaceTapLock,
+  applyProjectionChangeLock,
+  applyToggleProjectionLock,
+  formatLockedFaceName,
+  type ViewLockTransition,
+} from './cube/viewLock';

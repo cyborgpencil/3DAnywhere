@@ -36,6 +36,7 @@ function selectNode(runtime: AppRuntime, nodeId: NodeId): void {
   }
   if (node?.kind === 'sketch') {
     runtime.store.dispatch(setActiveSketchCommand(nodeId));
+    runtime.setLockedFace(null);
     const camera = runtime.store.getCamera();
     runtime.store.setCamera(
       lookAtPlaneFrame(camera, getActivePlaneFrame(runtime.store.getDocument())),

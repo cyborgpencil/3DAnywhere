@@ -1,5 +1,7 @@
+import type { CameraState } from '@3da/core';
 import { describe, expect, it } from 'vitest';
 import { TOP_CLEAR_Y } from '../shell/layout';
+import { cameraRotationKey, projectCubeFaces } from './cubeProjection';
 import {
   CARD_SIZE,
   CUBE_DRAG_THRESHOLD_PX,
@@ -122,5 +124,124 @@ describe('view cube layout, drag threshold, fan slots, and clamping', () => {
     const tiny = { width: CARD_SIZE.width, height: 600 };
     expect(clampCardPosition({ x: 50, y: 300 }, tiny).x).toBe(0);
     expect(clampCardPosition({ x: 200, y: 300 }, INNER)).toEqual({ x: 200, y: 300 });
+
+    // Camera-synced SVG cube projection & quaternion cache key
+    const camCases: readonly {
+      readonly cam: CameraState;
+      readonly expectedIds: readonly string[];
+      readonly expectedLabels: readonly string[];
+    }[] = [
+      {
+        cam: {
+          position: { x: 0, y: 0, z: 200 },
+          target: { x: 0, y: 0, z: 0 },
+          up: { x: 0, y: 1, z: 0 },
+          projection: 'orthographic',
+          zoom: 1,
+        },
+        expectedIds: ['top'],
+        expectedLabels: ['TOP'],
+      },
+      {
+        cam: {
+          position: { x: 0, y: -200, z: 0 },
+          target: { x: 0, y: 0, z: 0 },
+          up: { x: 0, y: 0, z: 1 },
+          projection: 'orthographic',
+          zoom: 1,
+        },
+        expectedIds: ['front'],
+        expectedLabels: ['FRONT'],
+      },
+      {
+        cam: {
+          position: { x: 0, y: 200, z: 0 },
+          target: { x: 0, y: 0, z: 0 },
+          up: { x: 0, y: 0, z: 1 },
+          projection: 'orthographic',
+          zoom: 1,
+        },
+        expectedIds: ['back'],
+        expectedLabels: ['BACK'],
+      },
+      {
+        cam: {
+          position: { x: 200, y: 0, z: 0 },
+          target: { x: 0, y: 0, z: 0 },
+          up: { x: 0, y: 0, z: 1 },
+          projection: 'orthographic',
+          zoom: 1,
+        },
+        expectedIds: ['right'],
+        expectedLabels: ['RIGHT'],
+      },
+      {
+        cam: {
+          position: { x: -200, y: 0, z: 0 },
+          target: { x: 0, y: 0, z: 0 },
+          up: { x: 0, y: 0, z: 1 },
+          projection: 'orthographic',
+          zoom: 1,
+        },
+        expectedIds: ['left'],
+        expectedLabels: ['LEFT'],
+      },
+      {
+        cam: {
+          position: { x: 0, y: 0, z: -200 },
+          target: { x: 0, y: 0, z: 0 },
+          up: { x: 0, y: -1, z: 0 },
+          projection: 'orthographic',
+          zoom: 1,
+        },
+        expectedIds: ['bottom'],
+        expectedLabels: ['BOTTOM'],
+      },
+    ];
+    for (const c of camCases) {
+      const faces = projectCubeFaces(c.cam);
+      expect(faces.map((f) => f.id)).toEqual(c.expectedIds);
+      expect(faces.map((f) => f.label)).toEqual(c.expectedLabels);
+    }
+
+    const isoSe: CameraState = {
+      position: { x: 140, y: -150, z: 100 },
+      target: { x: 0, y: 0, z: 0 },
+      up: { x: 0, y: 0, z: 1 },
+      projection: 'orthographic',
+      zoom: 1,
+    };
+    const seFaces = projectCubeFaces(isoSe);
+    expect(seFaces.map((f) => f.id).sort()).toEqual(['front', 'right', 'top']);
+    expect(seFaces[0]?.depth).toBeLessThanOrEqual(seFaces[1]?.depth ?? 0);
+    expect(seFaces[1]?.depth).toBeLessThanOrEqual(seFaces[2]?.depth ?? 0);
+    const frontFace = seFaces.find((f) => f.id === 'front');
+    expect(frontFace?.edges.map((e) => e.axis)).toEqual(['x', 'z', 'x', 'z']);
+
+    const isoNe: CameraState = {
+      position: { x: 140, y: 150, z: 100 },
+      target: { x: 0, y: 0, z: 0 },
+      up: { x: 0, y: 0, z: 1 },
+      projection: 'orthographic',
+      zoom: 1,
+    };
+    expect(
+      projectCubeFaces(isoNe)
+        .map((f) => f.id)
+        .sort(),
+    ).toEqual(['back', 'right', 'top']);
+
+    const topCam = camCases[0]?.cam;
+    if (!topCam) throw new Error('missing topCam');
+    const pannedTop: CameraState = {
+      ...topCam,
+      position: { x: 50, y: -30, z: 200 },
+      target: { x: 50, y: -30, z: 0 },
+      zoom: 2.5,
+    };
+    const rolledTop: CameraState = { ...topCam, up: { x: 1, y: 0, z: 0 } };
+    expect(cameraRotationKey(pannedTop)).toBe(cameraRotationKey(topCam));
+    expect(cameraRotationKey(rolledTop)).not.toBe(cameraRotationKey(topCam));
+    expect(cameraRotationKey(isoSe)).not.toBe(cameraRotationKey(isoNe));
   });
 });

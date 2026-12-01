@@ -42,6 +42,7 @@ import '../rails/rails.css';
 import { AppShell, type AppShellProps, type CanvasCursorKind } from './AppShell';
 import type { OpenMenuKind } from './backController';
 import type { ViewportSize } from './layout';
+import type { ViewCubeFace } from '../view-cube';
 
 export type ActiveToolPanelProps = {
   readonly title: string;
@@ -71,6 +72,7 @@ export type SketchScreenProps = Omit<
   readonly uiMode: 'sketch' | 'part';
   readonly viewLabel: string;
   readonly viewMode: 'sketch' | '3d-view';
+  readonly lockedFace?: ViewCubeFace | null | undefined;
   readonly activeToolId: string | null;
   readonly activeToolLabel: string | null;
   readonly extrudeOpen?: boolean | undefined;
@@ -347,6 +349,7 @@ function SketchScreenChrome(props: SketchScreenProps): ReactElement {
         uiMode={props.uiMode}
         viewMode={props.viewMode}
         viewLabel={props.viewLabel}
+        lockedFace={props.lockedFace}
         activeToolLabel={props.activeToolLabel}
         extrudeOpen={props.extrudeOpen}
         hint={props.hint}

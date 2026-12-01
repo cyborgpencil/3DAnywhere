@@ -371,6 +371,30 @@ describe('App shell, storage recovery, and update prompt', () => {
     });
     expect(h8.runtime.store.getCamera().projection).toBe('orthographic');
     expect(orthoBtn.getAttribute('aria-pressed')).toBe('true');
+
+    // View-cube lock state: attributes, status pill, per-tab isolation, sketch-entry clear, Persp unlock
+    const cubeCard = findByTestId(h8.rootEl, 'view-cube-card');
+    expect(cubeCard?.getAttribute('data-view-locked')).toBe('none');
+    expect(cubeCard?.getAttribute('data-projection')).toBe('ortho');
+    expect(findByTestId(h8.rootEl, 'view-cube-face-top')?.textContent).toBe('TOP');
+    expect(findByTestId(h8.rootEl, 'view-cube-face-front')).toBeNull();
+    act(() => {
+      findByTestId(h8.rootEl, 'view-cube-face-top')?.dispatchEvent(
+        new MouseEvent('click', { bubbles: true }),
+      );
+    });
+    expect(cubeCard?.getAttribute('data-view-locked')).toBe('top');
+    expect(cubeCard?.getAttribute('data-projection')).toBe('ortho');
+    expect(findByTestId(h8.rootEl, 'view-cube-lock-badge')).not.toBeNull();
+    expect(pill?.textContent).toBe('Untitled · Top locked · Ortho');
+    act(() => {
+      perspBtn.click();
+    });
+    expect(cubeCard?.getAttribute('data-view-locked')).toBe('none');
+    expect(cubeCard?.getAttribute('data-projection')).toBe('persp');
+    act(() => {
+      orthoBtn.click();
+    });
     expect(findByTestId(h8.rootEl, 'app-shell')?.getAttribute('data-kernel-status')).toBe('ready');
     expect(findByTestId(h8.rootEl, 'snap-active-dot')).not.toBeNull();
     expect(findByTestId(h8.rootEl, 'bottom-tabs')).not.toBeNull();
@@ -399,10 +423,26 @@ describe('App shell, storage recovery, and update prompt', () => {
       partBtn.click();
     });
     expect(pill?.textContent).toBe('Untitled · Part 1 · Select');
+    expect(cubeCard?.getAttribute('data-view-locked')).toBe('none');
+    act(() => {
+      findByTestId(h8.rootEl, 'view-cube-face-top')?.dispatchEvent(
+        new MouseEvent('click', { bubbles: true }),
+      );
+    });
+    expect(cubeCard?.getAttribute('data-view-locked')).toBe('top');
+    expect(pill?.textContent).toBe('Untitled · Top locked · Ortho');
     expect(findByTestId(h8.rootEl, 'rail-select')?.getAttribute('aria-pressed')).toBe('true');
     expect(findByTestId(h8.rootEl, 'rail-part-extrude')?.hasAttribute('disabled')).toBe(true);
 
     const sketchBtn = findByTestId(h8.rootEl, 'mode-sketch') as HTMLButtonElement;
+    act(() => {
+      sketchBtn.click();
+    });
+    expect(cubeCard?.getAttribute('data-view-locked')).toBe('none');
+    act(() => {
+      partBtn.click();
+    });
+    expect(cubeCard?.getAttribute('data-view-locked')).toBe('top');
     act(() => {
       sketchBtn.click();
     });

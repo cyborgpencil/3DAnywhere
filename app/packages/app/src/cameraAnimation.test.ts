@@ -33,7 +33,7 @@ function resetGlobals(): void {
 describe('camera snap animation and interpolation', () => {
   afterEach(resetGlobals);
 
-  it('interpolates along eased 200 ms arc, handles reduced motion, and cancels on direct jump', () => {
+  it('interpolates along eased 250 ms arc, handles reduced motion, and cancels on direct jump', () => {
     const top = createDefaultCamera();
     const front = cameraForNamedView('front', top.target, 200, top.projection, top.zoom);
 
@@ -72,7 +72,7 @@ describe('camera snap animation and interpolation', () => {
       previous = value;
     }
     expect(easeCameraSnap(0.1)).toBeGreaterThan(1 - easeCameraSnap(0.9));
-    expect(SNAP_DURATION_MS).toBe(200);
+    expect(SNAP_DURATION_MS).toBe(250);
 
     // 2. Reduced motion jumps straight to target
     const framesReduced: FrameRequestCallback[] = [];
@@ -90,7 +90,7 @@ describe('camera snap animation and interpolation', () => {
     expect(hReduced.writes).toEqual([front]);
     resetGlobals();
 
-    // 3. Tweens over frames and settles at 200 ms
+    // 3. Tweens over frames and settles at 250 ms
     const framesTween: FrameRequestCallback[] = [];
     vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
       framesTween.push(cb);
@@ -106,7 +106,7 @@ describe('camera snap animation and interpolation', () => {
     framesTween.shift()?.(now + 100);
     expect(hTween.writes).toHaveLength(1);
     expect(hTween.writes[0]).not.toEqual(front);
-    framesTween.shift()?.(now + 200);
+    framesTween.shift()?.(now + 250);
     expect(hTween.writes.at(-1)?.position.x).toBeCloseTo(front.position.x, 4);
     expect(hTween.writes.at(-1)?.position.y).toBeCloseTo(front.position.y, 4);
     expect(hTween.writes.at(-1)?.position.z).toBeCloseTo(front.position.z, 4);

@@ -45,12 +45,23 @@ export function useRuntimeSubscriptions(runtime: AppRuntime) {
     runtime.subscribeInputDevice,
     runtime.getLastInputDevice,
   );
+  const lockedFace = useSyncExternalStore(runtime.subscribeLockedFace, runtime.getLockedFace);
   const [history, setHistory] = useState(() => runtime.store.getHistorySnapshot());
   useEffect(() => {
     setHistory(runtime.store.getHistorySnapshot());
     return runtime.store.on('history', setHistory);
   }, [runtime]);
-  return { doc, camera, toolSnapshot, snapSettings, idleNode, viewport, lastInputDevice, history };
+  return {
+    doc,
+    camera,
+    toolSnapshot,
+    snapSettings,
+    idleNode,
+    viewport,
+    lastInputDevice,
+    lockedFace,
+    history,
+  };
 }
 
 export function useToastNotifier() {
@@ -253,6 +264,7 @@ export function activateSketchView(runtime: AppRuntime, sketchId: NodeId): void 
   if (runtime.store.getDocument().activeSketchId !== sketchId) {
     runtime.store.dispatch(setActiveSketchCommand(sketchId));
   }
+  runtime.setLockedFace(null);
   const nextDoc = runtime.store.getDocument();
   jumpCameraTo(runtime, lookAtPlaneFrame(runtime.store.getCamera(), getActivePlaneFrame(nextDoc)));
 }

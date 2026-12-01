@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import type { ViewCubeFace } from '../view-cube';
 
 export type ToastMessage = {
   readonly id: number;
@@ -12,6 +13,7 @@ export type StatusPillProps = {
   readonly uiMode: 'sketch' | 'part';
   readonly viewMode: 'sketch' | '3d-view';
   readonly viewLabel: string;
+  readonly lockedFace?: ViewCubeFace | null | undefined;
   readonly activeToolLabel: string | null;
   readonly extrudeOpen?: boolean | undefined;
   readonly hint: string;
@@ -19,6 +21,15 @@ export type StatusPillProps = {
   readonly hoverHint?: string | null | undefined;
   readonly kernelStatus?: 'idle' | 'loading' | 'ready' | 'error' | undefined;
   readonly kernelError?: string | null | undefined;
+};
+
+const LOCKED_FACE_LABELS: Readonly<Record<ViewCubeFace, string>> = {
+  front: 'Front',
+  back: 'Back',
+  left: 'Left',
+  right: 'Right',
+  top: 'Top',
+  bottom: 'Bottom',
 };
 
 function shorten(text: string, max = 48): string {
@@ -98,6 +109,14 @@ export function StatusPill(props: StatusPillProps): ReactElement {
       modClass = ' status-pill--warn';
     }
     content = renderFormattedLine(props.hint);
+  } else if (props.lockedFace && !props.activeToolLabel && !props.extrudeOpen) {
+    const projectText = props.projectName.trim().replace(/\.3da$/i, '') || 'Untitled';
+    const prefix = shorten(`${projectText} · ${LOCKED_FACE_LABELS[props.lockedFace]} locked`, 38);
+    content = (
+      <>
+        {prefix} · <span className="status-pill__kw">Ortho</span>
+      </>
+    );
   } else {
     const projectText = props.projectName.trim().replace(/\.3da$/i, '') || 'Untitled';
     const contextText =

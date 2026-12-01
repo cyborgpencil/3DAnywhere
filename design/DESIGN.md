@@ -383,16 +383,16 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 
 ### Open questions
 
-- **View cube redesign (owner approved frame `view-cube-01-rotate-lock.png` on 2026-11-30; Slice 1 built — fan, `Ortho | Persp` toggle, `Look at…`; Slices 2–3 pending for camera-synced cube and face lock):**
-  - Decided / approved: `Ortho | Persp` two-segment toggle (active segment in turquoise; replaces `Iso`), `90° CCW` and `90° CW` about the view axis, `Fit`, and `Look at…` (replaces `Look at sketch`); `Zoom` and `Home` removed from the fan; `Look at…` aims at the selection (centre and normal for a face, AABB centre keeping view direction otherwise, or `0,0,0` when nothing is selected) and shows `Looking at <target>` in the pill.
+- **View cube redesign (owner approved frame `view-cube-01-rotate-lock.png` on 2026-11-30; Slices 1–2 built — fan, `Ortho | Persp` toggle, `Look at…`, camera-synced SVG cube, and face lock):**
+  - Decided / approved: `Ortho | Persp` two-segment toggle (active segment in turquoise; replaces `Iso`), `90° CCW` and `90° CW` about the view axis, `Fit`, and `Look at…` (replaces `Look at sketch`); `Zoom` and `Home` removed from the fan; `Look at…` aims at the selection (centre and normal for a face, AABB centre keeping view direction otherwise, or `0,0,0` when nothing is selected) and shows `Looking at <target>` in the pill; live camera-synced cube (`84 px` SVG with visible full-name faces and axis-tinted edges); face tap animates (`250 ms`, instant under reduced motion), switches to `Ortho`, and locks (`<Project> · <Face> locked · Ortho`, turquoise lit face + lock badge) while cube drag still rotates freely in `Ortho`.
   - Slice 1 guesses (to confirm):
     - `Look at…` displays 1-based `Face N` / `Edge N` labels from 0-based kernel ids, `Looking at selection` when multiple model items are selected, and resolves priority as model selection > selected sketch point > Outliner selection (sketch/body/plane) > `origin`.
-    - `Looking at <target>` uses the existing `3.2 s` transient toast in `StatusPill` (highlighting `<target>` in turquoise) and reuses the existing `200 ms` ease-out camera snap (instant under reduced motion).
+    - `Looking at <target>` uses the existing `3.2 s` transient toast in `StatusPill` (highlighting `<target>` in turquoise) and reuses the `250 ms` ease-out camera snap (instant under reduced motion).
     - Fan button text captions in the frame are omitted on-canvas and provided via `400 ms` desktop tooltips (with shortcuts) and `StatusPill` hover/press hints.
-  - Pending (Slices 2–3):
-    - Guess: "locked" means canvas gestures no longer orbit (one-finger drag on the canvas selects / pans); only the cube (thumb drag) or the fan changes the view direction. The locked face stays lit with a lock badge and the pill reads `<Project> · <Face> locked · Ortho`; tapping another face re-locks to it; tapping Persp or the locked face again unlocks. A thumb drag keeps Ortho.
-    - Guess: a face tap animates the camera to the face (about 200–250 ms, reduced-motion = instant), as the current face snap does.
-    - Open: on desktop, does the cube lock the same way (click a face), and does middle-drag still orbit while locked?
+  - Slice 2 guesses (to confirm):
+    - "Locked" blocks one-finger / pen canvas orbit (tool input, selection, box select, two-finger pan/pinch, and wheel zoom keep working); only cube drag or fan actions (`Fit`, `Look at…`, `90° CCW`, `90° CW`) move the view while keeping the lock; tapping another face re-locks to it; tapping `Persp` (or `P`) or re-tapping the locked face unlocks.
+    - Desktop: clicking a face locks the same way; `Shift+click` locks the opposite face; middle-drag on canvas still orbits while locked (Blender style) and `Shift+middle-drag` still pans; left-drag on the cube rotates freely; `Esc` cancels a cube drag.
+    - Per-tab lock state (Part or Sketch tab) is ephemeral (not saved in `.3da` project files), and entering a sketch clears the lock.
 
 - **Desktop number pad on field focus:** on desktop, focusing a dialog field with the mouse opens the on-screen number pad; the desktop frame `desk-01-sketch-main` shows no number pad — should the pad stay hidden on desktop (keyboard typing only) with a button to open it?
 - **Step 2 dimension/constraint guesses to confirm:**
@@ -419,9 +419,8 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
   - Unitless STL treated as mm and 3MF units converted to mm, with no import-units prompt — OK?
   - Mesh imports (STL/3MF) as Outliner bodies not on the timeline; STEP through the kernel; STEP export refused for mesh-only projects — OK?
   - Share via the system share sheet when available, otherwise download; file picker only (no Web Share Target) — OK?
-- **View cube live rotation & axis-tinted edges:**
+- **View cube axis-tinted edges:**
   - "Axis-tinted edges" means every cube edge is tinted by the axis it runs along (not only the three edges at one corner) — OK?
-  - The cube itself still shows a fixed iso angle; it does not yet turn with the camera — live camera sync is now requested (see the view cube redesign question above).
 - **Step 7 hardening guesses to confirm:**
   - Enforcing a 500 KiB gzipped JS (no WASM) CI budget is the right first load bar, with Phase 0 kernel numbers staying as already measured — OK?
   - `About` in `Settings` (`SettingsMenu`) as the place for version and licence pointers (`licenses/NOTICE.md`) — OK?

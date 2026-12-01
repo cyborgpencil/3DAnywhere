@@ -13,10 +13,9 @@ import { cancelCameraAnimation } from './cameraAnimation';
 import type { AppRuntime } from './runtime';
 import { getActivePlaneFrame } from './sketchProjection';
 import {
+  applyCubeFaceTap,
   applyFitAll,
-  applyIsoCorner,
   applyLookAtSelection,
-  applyNamedCubeView,
   applyOrbitDrag,
   applyRoll,
   applySetProjection,
@@ -57,6 +56,8 @@ function buildViewTools(deps: {
 
 function renderViewChrome(deps: {
   readonly runtime: AppRuntime;
+  readonly camera: CameraState;
+  readonly lockedFace: ViewCubeFace | null;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly viewTools: ViewToolsProps;
   readonly newSketchOpen: boolean;
@@ -70,13 +71,12 @@ function renderViewChrome(deps: {
     <>
       <ViewCubeCluster
         viewport={deps.viewport}
+        camera={deps.camera}
+        lockedFace={deps.lockedFace}
         viewTools={deps.viewTools}
         onButtonHint={deps.onButtonHint}
-        onFacePick={(face: ViewCubeFace, u, v) => {
-          applyNamedCubeView(runtime, face, u, v);
-        }}
-        onIsoCorner={() => {
-          applyIsoCorner(runtime);
+        onFacePick={(face: ViewCubeFace) => {
+          applyCubeFaceTap(runtime, face);
         }}
         onOrbitStart={() => {
           cubeDragCameraRef.current = runtime.store.getCamera();
@@ -107,6 +107,7 @@ export function useSketchViewChrome(deps: {
   readonly runtime: AppRuntime;
   readonly doc: ProjectDocument;
   readonly camera: CameraState;
+  readonly lockedFace: ViewCubeFace | null;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly gridSizeMm: number;
   readonly viewMode: 'sketch' | '3d-view';
@@ -152,6 +153,8 @@ export function useSketchViewChrome(deps: {
 
   const viewChrome = renderViewChrome({
     runtime,
+    camera,
+    lockedFace: deps.lockedFace,
     viewport,
     viewTools,
     newSketchOpen: deps.newSketchOpen,
@@ -169,6 +172,7 @@ export function useRailAndViewChrome(deps: {
   readonly rt: {
     readonly doc: ProjectDocument;
     readonly camera: CameraState;
+    readonly lockedFace: ViewCubeFace | null;
     readonly viewport: { readonly width: number; readonly height: number };
     readonly snapSettings: { readonly gridSizeMm: number };
   };
@@ -193,6 +197,7 @@ export function useRailAndViewChrome(deps: {
     runtime: deps.runtime,
     doc: deps.rt.doc,
     camera: deps.rt.camera,
+    lockedFace: deps.rt.lockedFace,
     viewport: deps.rt.viewport,
     gridSizeMm: deps.rt.snapSettings.gridSizeMm,
     viewMode,

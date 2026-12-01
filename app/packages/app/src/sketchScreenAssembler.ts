@@ -65,6 +65,7 @@ export function assembleSketchScreenProps(
     uiMode: deps.uiMode,
     viewLabel: formatViewLabel(rt.camera),
     viewMode: chrome.viewMode,
+    lockedFace: rt.lockedFace,
     activeToolId: rt.toolSnapshot.activeToolId,
     activeToolLabel: deps.visibleToolLabel,
     popupCollapsed: ui.popupCollapsed,

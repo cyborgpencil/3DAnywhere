@@ -37,7 +37,11 @@ import {
   type SnapSettingsStore,
 } from '@3da/sketch';
 import { computePanCamera, computeZoomAtCursor } from '@3da/ui';
-import { panCameraInViewPlane, viewModeFromCamera } from '../../features/view-cube/src/index';
+import {
+  panCameraInViewPlane,
+  viewModeFromCamera,
+  type CubeFace,
+} from '../../features/view-cube/src/index';
 import {
   createIdleNodeController,
   type IdleNodeController,
@@ -53,6 +57,7 @@ import {
 import { createRuntimeSolverBridge, type RuntimeSolverState } from './runtimeSolver';
 import { CANVAS_PX_PER_MM, getActivePlaneFrame, projectCanvasToSketch } from './sketchProjection';
 import { cancelCameraAnimation } from './cameraAnimation';
+import { createViewLockStore } from './viewLockStore';
 
 export { CANVAS_PX_PER_MM, projectCanvasToSketch } from './sketchProjection';
 
@@ -90,6 +95,9 @@ export type AppRuntime = {
   readonly setLastInputDevice: (device: RawPointerDevice) => void;
   readonly getLastInputDevice: () => RawPointerDevice;
   readonly subscribeInputDevice: (listener: () => void) => Unsubscribe;
+  readonly getLockedFace: () => CubeFace | null;
+  readonly setLockedFace: (face: CubeFace | null) => void;
+  readonly subscribeLockedFace: (listener: () => void) => Unsubscribe;
   readonly setActionHandler: (handler: ((action: AppActionId) => boolean) | null) => void;
   readonly setTapInterceptor: (handler: ((event: ToolEvent) => boolean) | null) => void;
   readonly deleteSelectedIdleNode: () => boolean;
@@ -374,8 +382,10 @@ function createRuntimeServices(
     snap,
     getViewScalePxPerMm: getViewScale,
   });
+  const viewLock = createViewLockStore(store);
   const normalizer = createInputNormalizer({
     hasActiveTool: () => toolManager.getActiveTool() !== null,
+    isViewLocked: () => viewLock.getLockedFace() !== null,
     canDragSelectionAt: (pt) => idleNodeController.canDragSelectionAt(pt),
   });
   return {
@@ -389,6 +399,7 @@ function createRuntimeServices(
     toolManager,
     idleNodeController,
     normalizer,
+    viewLock,
   };
 }
 
@@ -448,6 +459,9 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     setLastInputDevice: deviceState.set,
     getLastInputDevice: deviceState.get,
     subscribeInputDevice: deviceState.subscribe,
+    getLockedFace: svc.viewLock.getLockedFace,
+    setLockedFace: svc.viewLock.setLockedFace,
+    subscribeLockedFace: svc.viewLock.subscribe,
     setActionHandler: (handler) => {
       actionHandler = handler;
     },
@@ -470,6 +484,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
         seedActiveSketchInStore(svc.store, idGenRef.current);
       }
       svc.store.setCamera(createDefaultCamera());
+      svc.viewLock.clearAll();
       svc.solverBridge.recompute();
       tracker.reset();
     },
