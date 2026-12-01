@@ -2,14 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { TOP_CLEAR_Y } from '../shell/layout';
 import {
   CARD_SIZE,
+  CUBE_CENTER_IN_CARD,
   CUBE_DRAG_THRESHOLD_PX,
   CUBE_SCENE_PX,
+  FAN_BUTTON_SIZE_PX,
+  HANDLE_POS,
   RING_BOX_PX,
   SATELLITE_FACES,
   TOUCH_TARGET_PX,
+  VIEW_CUBE_CORNER,
+  VIEW_CUBE_FAN_SLOTS,
   VIEW_CUBE_POSITION_KEY,
   clampCardPosition,
   exceedsCubeDragThreshold,
+  fanButtonPosition,
   getViewCubeLayout,
   loadCardPosition,
   satelliteOffset,
@@ -91,6 +97,53 @@ describe('view cube card placement', () => {
     const inner = getViewCubeLayout(INNER);
     expect(inner.cubeX).toBeGreaterThan(376);
     expect(inner.cubeX + CARD_SIZE.width).toBeLessThanOrEqual(752 - 10 - 68);
+  });
+
+  it('defaults to VIEW_CUBE_CORNER (bottom-right) and supports all four corner options', () => {
+    expect(VIEW_CUBE_CORNER).toBe('bottom-right');
+    const br = getViewCubeLayout(INNER);
+    expect(br.cubeY).toBeGreaterThan(INNER.height / 2);
+    expect(br.cubeY + CARD_SIZE.height).toBeLessThanOrEqual(INNER.height - 56);
+    for (const corner of ['bottom-right', 'top-right', 'bottom-left', 'top-left'] as const) {
+      const laid = getViewCubeLayout(DESKTOP, corner);
+      expect(inside({ x: laid.cubeX, y: laid.cubeY }, DESKTOP)).toBe(true);
+    }
+    expect(getViewCubeLayout(DESKTOP, 'top-left').cubeX).toBeLessThan(
+      getViewCubeLayout(DESKTOP, 'top-right').cubeX,
+    );
+  });
+
+  it('places all 10 fan buttons inside the card without overlapping satellites, handle, or each other', () => {
+    expect(VIEW_CUBE_FAN_SLOTS).toHaveLength(10);
+    const centers = VIEW_CUBE_FAN_SLOTS.map((slot) => {
+      const pos = fanButtonPosition(slot.angleDeg, slot.radiusPx);
+      expect(pos.x).toBeGreaterThanOrEqual(0);
+      expect(pos.y).toBeGreaterThanOrEqual(0);
+      expect(pos.x + FAN_BUTTON_SIZE_PX).toBeLessThanOrEqual(CARD_SIZE.width);
+      expect(pos.y + FAN_BUTTON_SIZE_PX).toBeLessThanOrEqual(CARD_SIZE.height);
+      return { cx: pos.x + FAN_BUTTON_SIZE_PX / 2, cy: pos.y + FAN_BUTTON_SIZE_PX / 2 };
+    });
+    for (let i = 0; i < centers.length; i += 1) {
+      const a = centers[i];
+      if (!a) throw new Error('missing center');
+      for (let j = i + 1; j < centers.length; j += 1) {
+        const b = centers[j];
+        if (!b) throw new Error('missing center');
+        expect(Math.hypot(a.cx - b.cx, a.cy - b.cy)).toBeGreaterThanOrEqual(FAN_BUTTON_SIZE_PX);
+      }
+      for (let s = 0; s < 6; s += 1) {
+        const sat = satelliteOffset(s);
+        const scx = CUBE_CENTER_IN_CARD.x + sat.x;
+        const scy = CUBE_CENTER_IN_CARD.y + sat.y;
+        const dist = Math.hypot(a.cx - scx, a.cy - scy);
+        expect(dist).toBeGreaterThanOrEqual((FAN_BUTTON_SIZE_PX + TOUCH_TARGET_PX) / 2);
+      }
+      const hcx = HANDLE_POS.x + TOUCH_TARGET_PX / 2;
+      const hcy = HANDLE_POS.y + TOUCH_TARGET_PX / 2;
+      expect(Math.hypot(a.cx - hcx, a.cy - hcy)).toBeGreaterThanOrEqual(
+        (FAN_BUTTON_SIZE_PX + TOUCH_TARGET_PX) / 2 - 2,
+      );
+    }
   });
 
   it('clamps a stale or off-screen position back inside the window', () => {

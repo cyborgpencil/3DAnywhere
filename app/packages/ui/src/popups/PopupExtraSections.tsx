@@ -22,7 +22,7 @@ export type OverConstraintBannerProps = {
   readonly message: string;
 };
 
-/** Renders the PICKS section in Dimension and Constrain popups (dims.py & 3dv-05). */
+/** Renders the picks rows in Dimension and Constrain popups without section headers. */
 export function PopupPicksSection({
   picks,
 }: {
@@ -33,14 +33,13 @@ export function PopupPicksSection({
   }
   return (
     <>
-      <div className="pop-sec">PICKS</div>
       {picks.map((pick, idx) => {
         const isEmpty = pick.value === '—' || pick.value === '';
         return (
-          <div key={pick.label} className="fld">
-            <span className="fld__label">{pick.label}</span>
+          <div key={pick.label} className="dlg-row">
+            <span className="dlg-row__label">{pick.label}</span>
             <div
-              className={`inp inp--static${isEmpty ? ' inp--empty' : ''}`}
+              className={`dlg-field dlg-field--static${isEmpty ? ' dlg-field--empty' : ''}`}
               data-testid={`popup-pick-${String(idx + 1)}`}
             >
               <span>{pick.value || '—'}</span>

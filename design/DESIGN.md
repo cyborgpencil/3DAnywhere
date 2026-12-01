@@ -438,16 +438,21 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
   - Glyph visibility: the Show constraints toggle starts on (glyphs shown by default); turning it off hides them, except that they always show while Constrain is active.
   - Extrude on an open sketch starts at 0 mm (a surface); entering a thickness makes a solid.
   - Glyphs while Dimension or a drawing tool is active: visible but not tappable (guess, awaiting the owner).
-  - Empty-canvas tap after the last point is placed: shrinks the dialog to a pill, the tool stays active, and tapping the pill reopens it (guess, awaiting the owner).
   - Blocked move: "tool tip" = the hint pill; "bottom rail" = the bottom tab strip; the auto-fix is usually removing the constraint (or swapping it, or a reference dimension), with Apply and Not now; the blocking glyph glows orange.
   - With the v2 Sketch / Part toggle, where do 3D view and Assembly live?
 - **Built 2026-11-30, guesses to confirm:**
   - Over-constrained dimension: ✓ Apply greyed out until the conflict is resolved; ✗ Cancel drops it.
-  - The slim top rail stays in the app (view tools, mode menu, Outliner, dimensions toggle) until the view-cube fan and Part screens are designed; the v2 side rails apply in sketch mode.
   - Auto constraints: 1° for H / V / ⊥, 2° for arc tangent; typed angles get no H / V.
   - Glyph hold menu: about 450 ms (or right-click), centred above the glyph.
   - Closing a gap removes H / V / parallel / perpendicular constraints the merge makes impossible.
   - Open-sketch thickness: a wall centred on the path, mitred corners, square ends; a 0 mm surface cannot Cut.
+- **Main UI v2 shell rebuild step 2 guesses to confirm (2026-11-30):**
+  - `SIZE` slider scales node and glyph size (`0.7–1.6×`, default `1.0`) and `STR` slider sets snap radius (`4–32 px`, default `14 px`); both save as device-only preferences and `STR` hides when the Outliner or right menus are open — OK?
+  - Bottom-right view cube uses a two-arc 10-button fan (`Look at`, `Home`, `Fit all`, `Zoom in` with 450 ms hold to zoom out, `Zoom out`, `Persp / Ortho`, `Roll left`, `Roll right`, `Pan`, `Iso`) alongside the 6 satellite face chips (`TOP`/`BOT`/`FRT`/`BCK`/`LFT`/`RGT`) and movable drag handle — OK, or drop Zoom out / satellites if cube faces + fan suffice?
+  - Open-sketch Extrude adds a `Body` row (`Add | Cut | New`) below the read-only `Result` (`Surface | Solid`) row only when thickened (`> 0 mm`) over an existing body — OK?
+  - `NumberPad` sits above the bottom-right view-cube fan left of `STR` (`bottom: clamp(292px, 42vh, 326px)`) so it never covers fan buttons on inner screen or desktop — OK?
+  - Rectangle dialog shows only `2-point corner` in the `Type` segmented row until a Center-rectangle mode is added — OK?
+  - Empty-canvas tap while a tool dialog is open leaves the v2 dialog visible (`× Cancel` / `✓ OK` in the card is the sole confirm/cancel control, no minimized pill) — OK?
 - **Follow-ups (open, 2026-11-30):**
   - The blocked-move auto-fix prompt (frame `sketch-5`) is not built yet; a blocked drag still just stops.
   - In the off-axis 3D view, constraint glyphs and dimension tags drift away from their geometry while the camera turns (seen before this update; not fixed).

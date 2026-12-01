@@ -1,6 +1,5 @@
 import type { ReactElement, ReactNode, Ref } from 'react';
 import type { ParamFieldState, ParamSchema } from '@3da/core';
-import type { UiIconName } from '../components/Icons';
 import { FeaturesPanel, type TimelineStripProps } from '../model';
 import { NumberPad, type NumberPadKey, type NumberPadState } from '../numberpad';
 import {
@@ -18,18 +17,18 @@ import {
   SettingsMenu,
   ShowMenu,
   SnapMenu,
-  ToolPill,
   ToolPopup,
   type ConstrainGridProps,
   type FileActionsMenuProps,
   type OverConstraintBannerProps,
   type PopupPickItem,
-  type PopupPosition,
   type SnapTypeEntry,
 } from '../popups';
 import {
   BottomTabs,
   LeftRail,
+  RailPullTabs,
+  RailSliders,
   RightRail,
   StatusPill,
   type BottomTabItem,
@@ -43,26 +42,17 @@ import type { ViewportSize } from './layout';
 
 export type ActiveToolPanelProps = {
   readonly title: string;
-  readonly icon: UiIconName;
-  readonly summary: string;
   readonly params: ParamSchema;
   readonly paramValues: Readonly<Record<string, ParamFieldState>>;
   readonly readyToApply: boolean;
-  readonly collapsed: boolean;
   readonly displayUnit: string;
   readonly displayPrecision?: number | undefined;
   readonly picks?: readonly PopupPickItem[] | undefined;
   readonly constrainGrid?: ConstrainGridProps | undefined;
   readonly overConstraint?: OverConstraintBannerProps | undefined;
   readonly readOnlyFieldKeys?: ReadonlySet<string> | undefined;
-  readonly note?: string | undefined;
-  readonly position: PopupPosition | null;
-  readonly defaultPosition: PopupPosition;
   readonly onApply: () => void;
   readonly onCancel: () => void;
-  readonly onCollapse: () => void;
-  readonly onExpand: () => void;
-  readonly onMove: (pos: PopupPosition) => void;
   readonly onOpenField: (key: string) => void;
   readonly onSelectOption?: ((key: string, value: string) => void) | undefined;
 };
@@ -131,6 +121,10 @@ export type SketchScreenProps = Omit<AppShellProps, 'canvasContent' | 'children'
   };
   readonly timeline?: TimelineStripProps | undefined;
   readonly outlinerOpen?: boolean | undefined;
+  readonly sizeScale: number;
+  readonly snapStrengthPx: number;
+  readonly onChangeSizeScale: (scale: number) => void;
+  readonly onChangeSnapStrengthPx: (px: number) => void;
   readonly fileMenu?: FileActionsMenuProps | undefined;
   readonly onSelectIdle: () => void;
   readonly onSelectTool: (toolId: string) => void;
@@ -162,30 +156,16 @@ export type SketchScreenProps = Omit<AppShellProps, 'canvasContent' | 'children'
   readonly extraChildren?: ReactNode;
 };
 
-function renderActivePopupOrPill(
+function renderActivePopup(
   panel: ActiveToolPanelProps | null,
-  viewport: ViewportSize,
   numberPad: SketchScreenProps['numberPad'],
 ): ReactElement | null {
   if (!panel) {
     return null;
   }
-  if (panel.collapsed) {
-    return (
-      <ToolPill
-        icon={panel.icon}
-        summary={panel.summary}
-        readyToApply={panel.readyToApply}
-        onApply={panel.onApply}
-        onCancel={panel.onCancel}
-        onExpand={panel.onExpand}
-      />
-    );
-  }
   return (
     <ToolPopup
       title={panel.title}
-      icon={panel.icon}
       params={panel.params}
       paramValues={panel.paramValues}
       readyToApply={panel.readyToApply}
@@ -197,14 +177,8 @@ function renderActivePopupOrPill(
       constrainGrid={panel.constrainGrid}
       overConstraint={panel.overConstraint}
       readOnlyFieldKeys={panel.readOnlyFieldKeys}
-      note={panel.note}
-      position={panel.position}
-      defaultPosition={panel.defaultPosition}
-      viewport={viewport}
       onApply={panel.onApply}
       onCancel={panel.onCancel}
-      onCollapse={panel.onCollapse}
-      onMove={panel.onMove}
       onOpenField={panel.onOpenField}
       onSelectOption={panel.onSelectOption}
       onPadKey={numberPad.onKey}
@@ -255,7 +229,7 @@ function renderOpenMenuPanel(props: SketchScreenProps): ReactElement | null {
       />
     );
   }
-  return renderActivePopupOrPill(props.activeToolPanel, props.viewport, props.numberPad);
+  return renderActivePopup(props.activeToolPanel, props.numberPad);
 }
 
 function OffAxisDimensionLeaders(props: {
@@ -270,6 +244,34 @@ function OffAxisDimensionLeaders(props: {
       <DimensionArrowDefs />
       <DimensionLeaderGroup leaders={props.leaders} />
     </svg>
+  );
+}
+
+function SketchScreenSideControls(props: SketchScreenProps): ReactElement {
+  return (
+    <>
+      <RailSliders
+        sizeScale={props.sizeScale}
+        snapStrengthPx={props.snapStrengthPx}
+        showSize={props.openMenu !== 'features' && props.openMenu !== 'snap'}
+        showStr={
+          !(props.outlinerOpen ?? false) &&
+          props.openMenu !== 'show' &&
+          props.openMenu !== 'settings' &&
+          props.openMenu !== 'files'
+        }
+        onChangeSize={props.onChangeSizeScale}
+        onChangeStr={props.onChangeSnapStrengthPx}
+        onButtonHint={props.onButtonHint}
+      />
+      <RailPullTabs
+        featuresOpen={props.openMenu === 'features'}
+        outlinerOpen={props.outlinerOpen ?? false}
+        onToggleFeatures={props.onToggleFeaturesPanel}
+        onToggleOutliner={props.onToggleOutliner}
+        onButtonHint={props.onButtonHint}
+      />
+    </>
   );
 }
 
@@ -324,8 +326,10 @@ function SketchScreenChrome(props: SketchScreenProps): ReactElement {
         onToggleSettingsMenu={props.onToggleSettingsMenu}
         onButtonHint={props.onButtonHint}
       />
+      <SketchScreenSideControls {...props} />
       <BottomTabs
         tabs={props.bottomTabs}
+        projectName={props.projectName}
         newSketchOpen={props.openMenu === 'new-sketch'}
         filesMenuOpen={props.openMenu === 'files'}
         onSelectTab={props.onSelectBottomTab}
@@ -342,6 +346,7 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
   return (
     <AppShell
       kernelStatus={props.kernelStatus}
+      nodeSizeScale={props.sizeScale}
       updatePrompt={props.updatePrompt}
       recoveryPrompt={props.recoveryPrompt}
       storageFullBanner={props.storageFullBanner}
@@ -349,7 +354,11 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
       canvasContent={
         <>
           {props.canvasUnderlay}
-          <SketchCanvas scene={props.scene} visible={props.viewMode === 'sketch'} />
+          <SketchCanvas
+            scene={props.scene}
+            visible={props.viewMode === 'sketch'}
+            nodeSizeScale={props.sizeScale}
+          />
           <OffAxisDimensionLeaders
             visible={props.viewMode === '3d-view'}
             leaders={props.scene.dimensionLeaders}

@@ -7,6 +7,7 @@ import { createTouchDriver } from './touch';
 import type { InputDriver, InputKind } from './types';
 
 export type { CanvasOffset, InputDriver, InputKind, ScreenPoint } from './types';
+export { setExtrudeDepth, setExtrudeThickness, typeOnNumberPad } from './extrudePanel';
 
 export type HarnessSnapshot = {
   readonly camera: CameraState;

@@ -8,8 +8,8 @@
   padding: 0 12px;
   border-radius: 12px;
   border: 1px solid var(--color-line);
-  background: rgba(38, 42, 46, 0.92);
-  color: var(--color-text-muted);
+  background: rgba(38, 42, 46, 0.94);
+  color: var(--color-text);
   font-family: var(--font-sans);
   font-size: 11px;
   line-height: 26px;
@@ -33,21 +33,18 @@
 }
 
 .status-pill--toast {
-  border-color: var(--color-apply);
-  background: rgba(31, 163, 74, 0.92);
-  color: #ffffff;
-  font-weight: 600;
+  border-color: var(--color-line);
+  color: var(--color-text);
 }
 
 .status-pill--warn {
   border-color: var(--color-accent-minor);
-  background: rgba(255, 138, 61, 0.94);
-  color: #2a1200;
-  font-weight: 700;
+  background: rgba(38, 42, 46, 0.94);
+  color: var(--color-text);
 }
 
 .status-pill--warn .status-pill__kw {
-  color: #2a1200;
+  color: var(--color-accent-minor);
 }
 
 .rail {
@@ -250,12 +247,12 @@
 }
 
 .bottom-tabs__tab--sel .bottom-tabs__dot {
-  background: var(--color-geometry);
+  background: var(--color-accent);
 }
 
-.bottom-tabs__dot--sketch {
-  background: var(--color-accent) !important;
-  border-radius: 50%;
+.bottom-tabs__project {
+  color: var(--color-text-muted);
+  font-weight: 500;
 }
 
 .bottom-tabs__add {
@@ -317,6 +314,141 @@
   }
 }
 
+.rail-slider {
+  position: absolute;
+  top: clamp(310px, 42vh, 360px);
+  width: 26px;
+  height: clamp(120px, 22vh, 220px);
+  background: rgba(38, 42, 46, 0.9);
+  border: 1px solid var(--color-line);
+  border-radius: 13px;
+  z-index: 10;
+  user-select: none;
+}
+
+.rail-slider--left {
+  left: calc(var(--rail-inset) + var(--rail-w) + 6px);
+}
+
+.rail-slider--right {
+  right: calc(var(--rail-inset) + var(--rail-w) + 6px);
+}
+
+.rail-slider:hover {
+  border-color: #535b63;
+}
+
+.rail-slider:has(.rail-slider__range:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.rail-slider__label {
+  position: absolute;
+  top: 7px;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  font-family: var(--font-sans);
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.rail-slider__track {
+  position: absolute;
+  left: 11px;
+  top: 28px;
+  bottom: 14px;
+  width: 4px;
+  background: var(--color-line);
+  border-radius: 2px;
+}
+
+.rail-slider__fill {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 4px;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.rail-slider--left .rail-slider__fill {
+  background: var(--color-accent);
+}
+
+.rail-slider--right .rail-slider__fill {
+  background: var(--color-accent-minor);
+}
+
+.rail-slider__knob {
+  position: absolute;
+  left: -8px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--color-geometry);
+  border: 3px solid var(--color-accent);
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.rail-slider--right .rail-slider__knob {
+  border-color: var(--color-accent-minor);
+}
+
+.rail-slider__range {
+  position: absolute;
+  inset: -10px -12px;
+  width: 28px;
+  height: calc(100% + 20px);
+  margin: 0;
+  opacity: 0;
+  cursor: ns-resize;
+  writing-mode: vertical-lr;
+  direction: rtl;
+}
+
+.rail-pull {
+  position: absolute;
+  bottom: clamp(92px, 16vh, 148px);
+  width: 16px;
+  height: 64px;
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  color: var(--color-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  z-index: 10;
+}
+
+.rail-pull--left {
+  left: calc(var(--rail-inset) + var(--rail-w));
+  border-left: 0;
+  border-radius: 0 9px 9px 0;
+}
+
+.rail-pull--right {
+  right: calc(var(--rail-inset) + var(--rail-w));
+  border-right: 0;
+  border-radius: 9px 0 0 9px;
+}
+
+.rail-pull:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.rail-pull:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
 @media (min-width: 1000px) {
   .status-pill {
     font-size: 12px;
@@ -326,5 +458,18 @@
   }
   .rail-mode__opt {
     font-size: 11px;
+  }
+  .rail-slider {
+    width: 32px;
+    border-radius: 16px;
+  }
+  .rail-slider__label {
+    font-size: 11px;
+  }
+  .rail-slider__track {
+    left: 14px;
+  }
+  .rail-pull {
+    width: 24px;
   }
 }

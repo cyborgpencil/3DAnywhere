@@ -157,14 +157,8 @@
   bottom: auto;
   max-height: calc(100% - 150px);
   overflow-y: auto;
-  width: 240px;
+  width: 248px;
   z-index: 30;
-  background: var(--color-popup-bg);
-  border: 1px solid var(--color-line);
-  border-radius: 16px;
-  padding: 12px;
-  color: var(--color-text);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
 }
 
 @media (max-height: 680px) {
@@ -174,53 +168,10 @@
   }
 }
 
-.extrude-panel__title {
-  margin: 0 0 10px;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.extrude-panel label {
-  display: block;
-  font-size: 11px;
-  opacity: 0.75;
-  margin: 8px 0 4px;
-}
-
-.extrude-panel input,
-.extrude-panel select {
-  width: 100%;
-  background: #141619;
-  color: inherit;
-  border: 1px solid var(--color-line);
-  border-radius: 6px;
-  padding: 6px 8px;
-  font-size: 13px;
-}
-
-.extrude-panel__ops,
-.extrude-panel__actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.extrude-panel__ops button,
-.extrude-panel__actions button {
-  flex: 1;
-  border: 1px solid var(--color-line);
-  border-radius: 8px;
-  padding: 7px 8px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-.extrude-panel__ops button.is-on,
-.extrude-panel__actions button.is-apply {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  font-weight: 650;
+@media (min-width: 1000px) {
+  .extrude-panel {
+    width: 264px;
+  }
 }
 
 .selection-filters {

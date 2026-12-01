@@ -194,10 +194,10 @@ test.describe('view cube parity with the earlier app', () => {
       const cardBefore = await box(page, 'view-cube-card');
       const camBefore = (await harness.readHarnessState()).camera;
       const handle = await canvasOffsetOf(page, 'view-cube-drag-handle');
-      await driver.drag(handle, { dx: handle.dx - 120, dy: handle.dy + 150 }, 12);
+      await driver.drag(handle, { dx: handle.dx - 120, dy: handle.dy - 150 }, 12);
       const cardAfter = await box(page, 'view-cube-card');
       expect(Math.abs(cardAfter.x - (cardBefore.x - 120))).toBeLessThanOrEqual(2);
-      expect(Math.abs(cardAfter.y - (cardBefore.y + 150))).toBeLessThanOrEqual(2);
+      expect(Math.abs(cardAfter.y - (cardBefore.y - 150))).toBeLessThanOrEqual(2);
       const camAfterMove = (await harness.readHarnessState()).camera;
       expect(positionChanged(camBefore, camAfterMove)).toBe(false);
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
@@ -328,6 +328,35 @@ test.describe('Fit all', () => {
       expect(refit.target.x).toBeCloseTo(fitted.target.x, 3);
       expect(refit.target.y).toBeCloseTo(fitted.target.y, 3);
       expect(refit.target.z).toBeCloseTo(fitted.target.z, 3);
+
+      const vp = page.viewportSize();
+      expect(vp).not.toBeNull();
+      const fanIds = [
+        'view-cube-look-at',
+        'view-cube-home',
+        'view-cube-fit',
+        'view-cube-zoom-in',
+        'view-cube-zoom-out',
+        'view-cube-projection',
+        'view-cube-roll-left',
+        'view-cube-roll-right',
+        'view-cube-pan',
+        'view-cube-iso',
+      ];
+      for (const id of fanIds) {
+        const b = await box(page, id);
+        expect(b.width).toBeGreaterThanOrEqual(24);
+        expect(b.height).toBeGreaterThanOrEqual(24);
+        expect(b.x).toBeGreaterThanOrEqual(0);
+        expect(b.y).toBeGreaterThanOrEqual(0);
+        if (vp) {
+          expect(b.x + b.width).toBeLessThanOrEqual(vp.width);
+          expect(b.y + b.height).toBeLessThanOrEqual(vp.height);
+        }
+      }
+      await page.getByTestId('view-cube-fit').dispatchEvent('pointerdown', { pointerId: 1 });
+      await expect(page.getByTestId('status-pill')).toContainText('Fit all');
+      await page.getByTestId('view-cube-fit').dispatchEvent('pointerup', { pointerId: 1 });
     } finally {
       await driver.dispose();
     }

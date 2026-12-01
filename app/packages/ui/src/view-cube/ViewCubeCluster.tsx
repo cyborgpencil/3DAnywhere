@@ -1,10 +1,12 @@
 import { useRef, useState, type PointerEvent, type ReactElement } from 'react';
-import { ViewToolsStrip, type ViewToolsProps } from '../rails/ViewToolsStrip';
+import { ViewCubeFan, type ViewToolsProps } from './ViewCubeFan';
 import './viewcube.css';
 import {
   CARD_SIZE,
   CUBE_SCENE_PX,
+  HANDLE_POS,
   RING_BOX_PX,
+  RING_ORIGIN,
   SATELLITE_FACES,
   TOUCH_TARGET_PX,
   clampCardPosition,
@@ -337,6 +339,7 @@ export function ViewCubeCluster(props: ViewCubeClusterProps): ReactElement {
         <button
           type="button"
           className="vc-handle"
+          style={{ left: px(HANDLE_POS.x), top: px(HANDLE_POS.y) }}
           data-testid="view-cube-drag-handle"
           aria-label="Move view cube"
           title="Drag to move the view cube"
@@ -350,7 +353,12 @@ export function ViewCubeCluster(props: ViewCubeClusterProps): ReactElement {
         <div
           className="vc-ring"
           data-testid="view-cube-ring"
-          style={{ width: px(RING_BOX_PX), height: px(RING_BOX_PX) }}
+          style={{
+            left: px(RING_ORIGIN.x),
+            top: px(RING_ORIGIN.y),
+            width: px(RING_BOX_PX),
+            height: px(RING_BOX_PX),
+          }}
         >
           <CubeWidget
             onFacePick={cube.onFacePick}
@@ -364,9 +372,11 @@ export function ViewCubeCluster(props: ViewCubeClusterProps): ReactElement {
           <SatelliteRing onFacePick={props.onFacePick} />
         </div>
         {props.viewTools ? (
-          <div className="vc-tools">
-            <ViewToolsStrip {...props.viewTools} onButtonHint={props.onButtonHint} />
-          </div>
+          <ViewCubeFan
+            viewTools={props.viewTools}
+            onIsoCorner={props.onIsoCorner}
+            onButtonHint={props.onButtonHint}
+          />
         ) : null}
       </div>
     </div>

@@ -10,6 +10,7 @@ export type BottomTabItem = {
 
 export type BottomTabsProps = {
   readonly tabs: readonly BottomTabItem[];
+  readonly projectName: string;
   readonly newSketchOpen: boolean;
   readonly filesMenuOpen: boolean;
   readonly onSelectTab: (tab: BottomTabItem) => void;
@@ -30,6 +31,7 @@ export function BottomTabs(props: BottomTabsProps): ReactElement {
           aria-current={tab.active ? 'page' : undefined}
           title={tab.label}
           onClick={() => {
+            props.onButtonHint?.(null);
             props.onSelectTab(tab);
           }}
           onPointerEnter={() => {
@@ -53,7 +55,10 @@ export function BottomTabs(props: BottomTabsProps): ReactElement {
         aria-label="New sketch"
         aria-expanded={props.newSketchOpen}
         title="New sketch"
-        onClick={props.onAddSketch}
+        onClick={() => {
+          props.onButtonHint?.(null);
+          props.onAddSketch();
+        }}
         onPointerEnter={() => {
           props.onButtonHint?.('New sketch');
         }}
@@ -69,10 +74,13 @@ export function BottomTabs(props: BottomTabsProps): ReactElement {
         type="button"
         className={`bottom-tabs__tab bottom-tabs__files${props.filesMenuOpen ? ' bottom-tabs__tab--sel' : ''}`}
         aria-expanded={props.filesMenuOpen}
-        title="Files"
-        onClick={props.onToggleFilesMenu}
+        title={`Files · ${props.projectName}`}
+        onClick={() => {
+          props.onButtonHint?.(null);
+          props.onToggleFilesMenu();
+        }}
         onPointerEnter={() => {
-          props.onButtonHint?.('Files');
+          props.onButtonHint?.(`Files · ${props.projectName}`);
         }}
         onPointerLeave={() => {
           props.onButtonHint?.(null);
@@ -81,6 +89,7 @@ export function BottomTabs(props: BottomTabsProps): ReactElement {
       >
         <UiIcon name="folder" size={14} />
         <span>Files</span>
+        <span className="bottom-tabs__project">· {props.projectName}</span>
       </button>
     </nav>
   );

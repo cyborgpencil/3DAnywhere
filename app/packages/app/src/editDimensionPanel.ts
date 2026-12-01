@@ -9,12 +9,7 @@ import {
   type UnitSettings,
 } from '@3da/core';
 import { getEntityDisplayName } from '@3da/sketch';
-import type {
-  ActiveToolPanelProps,
-  NumberPadFieldSpec,
-  PopupPickItem,
-  PopupPosition,
-} from '@3da/ui';
+import type { ActiveToolPanelProps, NumberPadFieldSpec, PopupPickItem } from '@3da/ui';
 import type { DimensionTypeOption } from '../../features/dimensions/src/index';
 
 export type EditingDimensionState = {
@@ -31,7 +26,7 @@ const EDIT_DIM_TYPE_PARAM: ParamSchema[number] = {
   kind: 'enum',
   defaultValue: 'driving',
   options: [
-    { value: 'driving', label: 'Driving (locked)' },
+    { value: 'driving', label: 'Driving' },
     { value: 'reference', label: 'Reference' },
   ],
 };
@@ -114,14 +109,8 @@ export function buildEditDimPanel(deps: {
   readonly sketch: SketchNode | null;
   readonly edit: EditingDimensionState | null;
   readonly units: UnitSettings;
-  readonly collapsed: boolean;
-  readonly position: PopupPosition | null;
-  readonly defaultPosition: PopupPosition;
   readonly onApply: () => void;
   readonly onCancel: () => void;
-  readonly onCollapse: () => void;
-  readonly onExpand: () => void;
-  readonly onMove: (pos: PopupPosition) => void;
   readonly onOpenField: (key: string) => void;
   readonly onSelectOption: (key: string, value: string) => void;
 }): ActiveToolPanelProps | null {
@@ -145,25 +134,16 @@ export function buildEditDimPanel(deps: {
   const over = deps.edit.overConstraint;
   return {
     title: picks[0] ? `Dimension · ${picks[0].value}` : 'Dimension',
-    icon: 'dim',
-    summary: `Dimension · ${picks[0]?.value ?? ''}`,
     params: buildEditDimParams(dim),
     paramValues,
     readyToApply: true,
-    collapsed: deps.collapsed,
     displayUnit: deps.units.displayUnit,
     displayPrecision: deps.units.precision,
     picks,
     overConstraint: over ? { message: over.message } : undefined,
     readOnlyFieldKeys: deps.edit.draftType === 'reference' ? new Set<string>(['value']) : undefined,
-    note: 'Edit value and tap ✓ Apply to solve geometry.',
-    position: deps.position,
-    defaultPosition: deps.defaultPosition,
     onApply: deps.onApply,
     onCancel: deps.onCancel,
-    onCollapse: deps.onCollapse,
-    onExpand: deps.onExpand,
-    onMove: deps.onMove,
     onOpenField: deps.onOpenField,
     onSelectOption: deps.onSelectOption,
   };

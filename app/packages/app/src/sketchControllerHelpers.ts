@@ -11,13 +11,12 @@ import type {
   BackAction,
   BottomTabItem,
   OpenMenuKind,
-  PopupPosition,
   SketchScreenProps,
   ToastMessage,
-  getDefaultLayoutRegions,
   useBackNavigation,
 } from '@3da/ui';
 import { defaultIsoCamera, lookAtPlaneFrame } from '../../features/view-cube/src/index';
+import { findSketchForExtrude } from '../../features/extrude/src/index';
 import { jumpCameraTo } from './cameraAnimation';
 import type { AppRuntime } from './runtime';
 import { getActivePlaneFrame } from './sketchProjection';
@@ -106,7 +105,6 @@ export function buildLeaveToolPromptProps(
   pendingLeave: PendingLeave,
   toolLabel: string,
   clearPending: () => void,
-  resetPopup: () => void,
 ): SketchScreenProps['leaveToolPrompt'] {
   const finish = (force: 'apply' | 'discard') => {
     const next = pendingLeave;
@@ -116,7 +114,6 @@ export function buildLeaveToolPromptProps(
     } else {
       runtime.toolManager.deactivate({ force });
     }
-    resetPopup();
   };
   return {
     visible: pendingLeave !== null,
@@ -245,22 +242,13 @@ export function activateSketchView(runtime: AppRuntime, sketchId: NodeId): void 
 function buildResolvedActivePanel(deps: {
   readonly runtime: AppRuntime;
   readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
-  readonly defaultPos: PopupPosition;
   readonly activeTool: Tool | null;
-  readonly popupCollapsed: boolean;
-  readonly popupPos: PopupPosition | null;
-  readonly setPopupPos: (pos: PopupPosition | null) => void;
-  readonly collapse: () => void;
-  readonly expand: () => void;
   readonly pad: ReturnType<typeof useNumberPadControls>;
   readonly step2: ReturnType<typeof useStep2Controller>;
   readonly handlers: SketchToolHandlers;
 }) {
-  const { runtime, rt, defaultPos, activeTool, pad, step2, handlers } = deps;
+  const { runtime, rt, activeTool, pad, step2, handlers } = deps;
   const editPanel = step2.buildEditPanel({
-    collapsed: deps.popupCollapsed,
-    position: deps.popupPos,
-    defaultPosition: defaultPos,
     onApply: () => {
       pad.flushPad();
       step2.commitEditDimension();
@@ -269,9 +257,6 @@ function buildResolvedActivePanel(deps: {
       pad.clearPad();
       step2.cancelEditDimension();
     },
-    onCollapse: deps.collapse,
-    onExpand: deps.expand,
-    onMove: deps.setPopupPos,
     onOpenField: pad.openField,
   });
   const activeToolPanel =
@@ -280,14 +265,8 @@ function buildResolvedActivePanel(deps: {
       activeTool,
       toolSnapshot: rt.toolSnapshot,
       units: rt.doc.units,
-      collapsed: deps.popupCollapsed,
-      position: deps.popupPos,
-      defaultPosition: defaultPos,
       onApply: handlers.handleApply,
       onCancel: handlers.handleCancel,
-      onCollapse: deps.collapse,
-      onExpand: deps.expand,
-      onMove: deps.setPopupPos,
       onOpenField: pad.openField,
       onSelectConstraintKind: (kind) => {
         runtime.toolManager.setParam('constraintKind', kind);
@@ -308,13 +287,8 @@ function buildResolvedActivePanel(deps: {
 export function buildPanelAndDialogProps(deps: {
   readonly runtime: AppRuntime;
   readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
-  readonly defaultRegions: ReturnType<typeof getDefaultLayoutRegions>;
   readonly activeTool: Tool | null;
   readonly numericFieldKeys: readonly string[];
-  readonly popupCollapsed: boolean;
-  readonly setPopupCollapsed: (v: boolean) => void;
-  readonly popupPos: PopupPosition | null;
-  readonly setPopupPos: (pos: PopupPosition | null) => void;
   readonly pendingLeave: PendingLeave;
   readonly setPendingLeave: (p: PendingLeave) => void;
   readonly leaveAppPromptOpen: boolean;
@@ -324,18 +298,8 @@ export function buildPanelAndDialogProps(deps: {
   readonly handlers: SketchToolHandlers;
   readonly backNav: ReturnType<typeof useBackNavigation>;
 }) {
-  const { runtime, rt, defaultRegions, pad, step2 } = deps;
-  const activeToolPanel = buildResolvedActivePanel({
-    ...deps,
-    defaultPos: { x: defaultRegions.popup.x, y: defaultRegions.popup.y },
-    collapse: () => {
-      pad.clearPad();
-      deps.setPopupCollapsed(true);
-    },
-    expand: () => {
-      deps.setPopupCollapsed(false);
-    },
-  });
+  const { runtime, rt, pad, step2 } = deps;
+  const activeToolPanel = buildResolvedActivePanel(deps);
   return {
     activeToolPanel,
     numberPad: {
@@ -356,10 +320,6 @@ export function buildPanelAndDialogProps(deps: {
       () => {
         deps.setPendingLeave(null);
       },
-      () => {
-        deps.setPopupCollapsed(false);
-        deps.setPopupPos(null);
-      },
     ),
     leaveAppPrompt: {
       visible: deps.leaveAppPromptOpen,
@@ -370,4 +330,54 @@ export function buildPanelAndDialogProps(deps: {
       onConfirmLeave: deps.backNav.confirmLeaveApp,
     },
   };
+}
+
+export function useUiOverlayState() {
+  const [openMenu, setOpenMenu] = useState<OpenMenuKind>('none');
+  const [pendingLeave, setPendingLeave] = useState<PendingLeave>(null);
+  const [leaveAppPromptOpen, setLeaveAppPromptOpen] = useState(false);
+  const [buttonHint, setButtonHint] = useState<string | null>(null);
+  return {
+    openMenu,
+    setOpenMenu,
+    pendingLeave,
+    setPendingLeave,
+    leaveAppPromptOpen,
+    setLeaveAppPromptOpen,
+    buttonHint,
+    setButtonHint,
+  };
+}
+
+export function useLastEditedSketchTracker(docId: NodeId, activeSketchId: NodeId | null) {
+  const ref = useRef<{ docId: NodeId; sketchId: NodeId | null }>({
+    docId,
+    sketchId: activeSketchId,
+  });
+  useEffect(() => {
+    if (ref.current.docId !== docId) {
+      ref.current = { docId, sketchId: activeSketchId };
+    } else if (activeSketchId !== null) {
+      ref.current.sketchId = activeSketchId;
+    }
+  }, [docId, activeSketchId]);
+  return ref;
+}
+
+export function resolveSketchToReopen(
+  runtime: AppRuntime,
+  selectedSketchId: NodeId | null,
+  lastEdited: { readonly docId: NodeId; readonly sketchId: NodeId | null },
+): NodeId | null {
+  const doc = runtime.store.getDocument();
+  if (doc.activeSketchId !== null) return doc.activeSketchId;
+  if (selectedSketchId && doc.nodes[selectedSketchId]?.kind === 'sketch') return selectedSketchId;
+  if (
+    lastEdited.docId === doc.id &&
+    lastEdited.sketchId &&
+    doc.nodes[lastEdited.sketchId]?.kind === 'sketch'
+  ) {
+    return lastEdited.sketchId;
+  }
+  return findSketchForExtrude(doc, null);
 }

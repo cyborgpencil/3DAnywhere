@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode, Ref } from 'react';
+import type { CSSProperties, ReactElement, ReactNode, Ref } from 'react';
 import './tokens.css';
 import './shell.css';
 import { RecoveryPrompt, type RecoveryPromptProps } from './RecoveryPrompt';
@@ -7,6 +7,7 @@ import { UpdatePrompt, type UpdatePromptProps } from './UpdatePrompt';
 
 export type AppShellProps = {
   readonly kernelStatus?: 'idle' | 'loading' | 'ready' | 'error' | undefined;
+  readonly nodeSizeScale?: number | undefined;
   readonly updatePrompt?: UpdatePromptProps | undefined;
   readonly recoveryPrompt?: RecoveryPromptProps | undefined;
   readonly storageFullBanner?: StorageFullBannerProps | undefined;
@@ -18,6 +19,7 @@ export type AppShellProps = {
 /** Full-screen graphite canvas shell shared by inner-screen and desktop layouts. */
 export function AppShell({
   kernelStatus = 'idle',
+  nodeSizeScale,
   updatePrompt,
   recoveryPrompt,
   storageFullBanner,
@@ -25,8 +27,17 @@ export function AppShell({
   canvasContent,
   children,
 }: AppShellProps): ReactElement {
+  const shellStyle =
+    nodeSizeScale !== undefined
+      ? ({ '--node-size-scale': String(nodeSizeScale) } as CSSProperties)
+      : undefined;
   return (
-    <main className="app-shell" data-testid="app-shell" data-kernel-status={kernelStatus}>
+    <main
+      className="app-shell"
+      data-testid="app-shell"
+      data-kernel-status={kernelStatus}
+      style={shellStyle}
+    >
       <div
         ref={canvasRef}
         className="app-shell__canvas"

@@ -65,12 +65,12 @@ export function StatusPill(props: StatusPillProps): ReactElement {
   let modClass = '';
   let content: ReactElement;
 
-  if (props.hoverHint) {
+  if (props.toast) {
+    modClass = props.toast.tone === 'warn' ? ' status-pill--warn' : ' status-pill--toast';
+    content = <span data-testid="toast-bar">{renderFormattedLine(props.toast.text)}</span>;
+  } else if (props.hoverHint) {
     modClass = ' status-pill--press';
     content = renderFormattedLine(props.hoverHint);
-  } else if (props.toast) {
-    modClass = props.toast.tone === 'warn' ? ' status-pill--warn' : ' status-pill--toast';
-    content = <span>{shorten(props.toast.text)}</span>;
   } else if (props.kernelStatus === 'loading') {
     content = (
       <>
@@ -79,7 +79,11 @@ export function StatusPill(props: StatusPillProps): ReactElement {
     );
   } else if (props.kernelStatus === 'error') {
     modClass = ' status-pill--warn';
-    content = <span>{shorten(props.kernelError ?? 'Engine failed')}</span>;
+    content = (
+      <span data-testid="toast-bar">
+        {renderFormattedLine(props.kernelError ?? 'Error · engine failed')}
+      </span>
+    );
   } else if (props.hint) {
     const isConflict = props.hint.startsWith('Conflict');
     if (isConflict) {

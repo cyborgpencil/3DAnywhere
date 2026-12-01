@@ -124,4 +124,69 @@ test.describe('UI sweep: every control works or is held', () => {
       await driver.dispose();
     }
   });
+
+  test('pull tabs, SIZE/STR sliders, keyboard dialog flow, and desktop viewport fit work cleanly', async ({
+    page,
+  }, testInfo) => {
+    await page.goto('/');
+    const driver = await createInputDriver(page, testInfo);
+    try {
+      await resetReady(page);
+      await expect(page.getByTestId('rail-slider-size')).toHaveAttribute(
+        'aria-label',
+        'Node and glyph size',
+      );
+      await expect(page.getByTestId('rail-slider-str')).toHaveAttribute(
+        'aria-label',
+        'Snap strength',
+      );
+
+      await page.getByTestId('rail-pull-left').click();
+      await expect(page.getByTestId('features-panel')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('features-panel')).toHaveCount(0);
+
+      await page.getByTestId('rail-tool-sketch.rect').click();
+      await expect(page.getByTestId('tool-popup')).toBeVisible();
+      await expect(page.getByTestId('rail-tool-sketch.rect')).toHaveAttribute(
+        'title',
+        'Rectangle (R)',
+      );
+      const okBox = await page.getByTestId('tool-popup-apply').boundingBox();
+      expect(okBox?.height ?? 0).toBeGreaterThanOrEqual(24);
+      const labelPx = await page
+        .getByTestId('tool-popup')
+        .getByText('Width', { exact: true })
+        .evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
+      expect(labelPx).toBeGreaterThanOrEqual(11);
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('tool-popup')).toHaveCount(0);
+
+      if (testInfo.project.name === 'desktop-mouse') {
+        await page.getByTestId('rail-tool-sketch.rect').click();
+        await driver.tap({ dx: 0, dy: 0 });
+        await driver.tap({ dx: 120, dy: -80 });
+        await page.getByTestId('tool-popup').focus();
+        await page.keyboard.press('Enter');
+        await expect(page.getByTestId('status-pill')).toContainText('Applied');
+        await page.keyboard.press('Escape');
+
+        for (const vp of [
+          { width: 1024, height: 640 },
+          { width: 1280, height: 720 },
+          { width: 2560, height: 1600 },
+        ]) {
+          await page.setViewportSize(vp);
+          const overflow = await page.evaluate(() => ({
+            x: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            y: document.documentElement.scrollHeight - document.documentElement.clientHeight,
+          }));
+          expect(overflow.x).toBeLessThanOrEqual(0);
+          expect(overflow.y).toBeLessThanOrEqual(0);
+        }
+      }
+    } finally {
+      await driver.dispose();
+    }
+  });
 });

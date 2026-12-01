@@ -16,6 +16,8 @@ test.describe('step 6 import, export, and project files journey', () => {
       await page.getByTestId('file-rename-input').fill('Bracket');
       await page.getByTestId('file-rename-apply').click();
       await expect(page.getByTestId('status-pill')).toContainText('Bracket');
+      await expect(page.getByTestId('bottom-files')).toContainText('Files');
+      await expect(page.getByTestId('bottom-files')).toContainText('Bracket');
 
       if (!(await page.getByTestId('files-menu').isVisible())) {
         await page.getByTestId('bottom-files').click();

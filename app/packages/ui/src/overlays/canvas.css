@@ -169,7 +169,7 @@
 
 .ci {
   position: absolute;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) scale(var(--node-size-scale, 1));
   min-width: 22px;
   height: 22px;
   padding: 0 5px;

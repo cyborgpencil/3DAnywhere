@@ -23,5 +23,4 @@ export { SettingsMenu, type SettingsMenuProps } from './SettingsMenu';
 export { ShowMenu, type ShowMenuProps } from './ShowMenu';
 export { SnapMenu, type SnapMenuProps } from './SnapMenu';
 export { SNAP_TYPE_LIST, type SnapTypeEntry } from './snapTypes';
-export { ToolPill, type ToolPillProps } from './ToolPill';
 export { ToolPopup, type PopupPosition, type ToolPopupProps } from './ToolPopup';

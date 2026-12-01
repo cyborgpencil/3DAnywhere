@@ -384,6 +384,26 @@ describe('App shell, storage recovery, and update prompt', () => {
     expect(findByTestId(h.rootEl, 'app-shell')?.getAttribute('data-kernel-status')).toBe('ready');
     expect(findByTestId(h.rootEl, 'snap-active-dot')).not.toBeNull();
     expect(findByTestId(h.rootEl, 'bottom-tabs')).not.toBeNull();
+    expect(findByTestId(h.rootEl, 'bottom-files')?.textContent).toContain('Files');
+    expect(findByTestId(h.rootEl, 'bottom-files')?.textContent).toContain('Untitled');
+    expect(findByTestId(h.rootEl, 'rail-slider-size')).not.toBeNull();
+    expect(findByTestId(h.rootEl, 'rail-slider-str')).not.toBeNull();
+    expect(findByTestId(h.rootEl, 'rail-pull-left')).not.toBeNull();
+    expect(findByTestId(h.rootEl, 'rail-pull-right')).not.toBeNull();
+
+    // Opening Outliner via right pull tab hides the STR slider; closing restores it.
+    const pullRight = findByTestId(h.rootEl, 'rail-pull-right') as HTMLButtonElement;
+    act(() => {
+      pullRight.click();
+    });
+    expect(findByTestId(h.rootEl, 'outliner-panel')).not.toBeNull();
+    expect(findByTestId(h.rootEl, 'rail-slider-str')).toBeNull();
+    const closeOutliner = findByTestId(h.rootEl, 'outliner-close') as HTMLButtonElement;
+    act(() => {
+      closeOutliner.click();
+    });
+    expect(findByTestId(h.rootEl, 'outliner-panel')).toBeNull();
+    expect(findByTestId(h.rootEl, 'rail-slider-str')).not.toBeNull();
 
     // Switching to Part mode disables Extrude when the sketch is empty.
     const partBtn = findByTestId(h.rootEl, 'mode-part') as HTMLButtonElement;

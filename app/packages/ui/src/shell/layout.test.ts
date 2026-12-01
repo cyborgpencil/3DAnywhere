@@ -4,7 +4,9 @@ import {
   FOLD_CREASE_X,
   INNER_SCREEN_HEIGHT,
   INNER_SCREEN_WIDTH,
+  NUMPAD_WIDTH,
   POPUP_LEFT,
+  POPUP_WIDTH,
   RAIL_EDGE_INSET,
   TOP_CLEAR_Y,
   clampPopupPosition,
@@ -30,8 +32,11 @@ describe('main UI v2 layout helpers', () => {
       height: BOTTOM_TABS_HEIGHT,
     });
     expect(regions.popup.x).toBe(POPUP_LEFT);
+    expect(regions.popup.width).toBe(POPUP_WIDTH);
     expect(regions.popup.y).toBeGreaterThanOrEqual(TOP_CLEAR_Y + 8);
     expect(regions.numberPad.x).toBeGreaterThan(FOLD_CREASE_X);
+    expect(regions.numberPad.width).toBe(NUMPAD_WIDTH);
+    expect(regions.numberPad.x + regions.numberPad.width).toBeLessThan(regions.rightRail.x);
 
     const nonSpanningRegions = [
       regions.leftRail,

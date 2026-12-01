@@ -34,7 +34,10 @@ export function RailButton(props: RailButtonProps): ReactElement {
       aria-label={props.label}
       aria-pressed={props.ariaPressed}
       aria-expanded={props.ariaExpanded}
-      onClick={props.onClick}
+      onClick={() => {
+        hideHint();
+        props.onClick?.();
+      }}
       onPointerEnter={props.disabled ? undefined : showHint}
       onPointerLeave={props.disabled ? undefined : hideHint}
       onPointerDown={props.disabled ? undefined : showHint}

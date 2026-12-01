@@ -44,8 +44,6 @@
 
 .vc-handle {
   position: absolute;
-  left: 0;
-  top: 0;
   width: 44px;
   height: 44px;
   padding: 0;
@@ -56,6 +54,12 @@
   justify-content: center;
   cursor: grab;
   touch-action: none;
+}
+
+.vc-handle:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+  border-radius: 10px;
 }
 
 .vc-card[data-moving='true'] .vc-handle {
@@ -82,33 +86,44 @@
 
 .vc-ring {
   position: absolute;
-  left: 44px;
-  top: 0;
   pointer-events: none;
 }
 
-.vc-tools {
+.vc-fan {
   position: absolute;
-  left: 0;
-  top: 46px;
-  width: 44px;
+  inset: 0;
+  pointer-events: none;
+}
+
+.vc-fan__btn {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  color: var(--color-text);
   display: flex;
+  align-items: center;
   justify-content: center;
+  padding: 0;
+  cursor: pointer;
   pointer-events: auto;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.42);
 }
 
-.vc-tools .view-tools {
-  display: grid;
-  grid-template-columns: repeat(2, 20px);
-  gap: 2px;
-  overflow: visible;
+.vc-fan__btn:hover,
+.vc-fan__btn--on {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 14%, var(--color-panel));
 }
 
-.vc-tools .view-tools__btn {
-  width: 20px;
-  height: 20px;
-  font-size: 11px;
-  border-radius: 5px;
+.vc-fan__btn:focus-visible,
+.vc-sat:focus-visible,
+.vcube__face:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
 }
 
 .vc-sat {

@@ -7,9 +7,9 @@ export const BOTTOM_CLEARANCE = 56;
 export const RAIL_EDGE_INSET = 10;
 export const RAIL_WIDTH = 68;
 export const POPUP_LEFT = 86;
-export const POPUP_WIDTH = 212;
+export const POPUP_WIDTH = 248;
 export const SNAP_MENU_WIDTH = 262;
-export const NUMPAD_RIGHT = 86;
+export const NUMPAD_RIGHT = 118;
 export const NUMPAD_WIDTH = 206;
 export const HINT_MAX_WIDTH = 440;
 
@@ -49,8 +49,10 @@ export function getDefaultLayoutRegions(viewport: ViewportSize): LayoutRegions {
   const rightX = Math.max(RAIL_EDGE_INSET, viewport.width - RAIL_EDGE_INSET - RAIL_WIDTH);
   const popupTop = clampNumber(viewport.height <= 680 ? 60 : 88, TOP_CLEAR_Y + 8, 96);
   const snapTop = clampNumber(viewport.height - 460, TOP_CLEAR_Y + 8, 300);
-  const numpadX = Math.max(POPUP_LEFT, viewport.width - NUMPAD_RIGHT - NUMPAD_WIDTH);
-  const numpadY = Math.max(TOP_CLEAR_Y + 8, viewport.height - BOTTOM_CLEARANCE - 230);
+  const numpadRight = viewport.width >= 1000 ? 126 : NUMPAD_RIGHT;
+  const numpadX = Math.max(POPUP_LEFT, viewport.width - numpadRight - NUMPAD_WIDTH);
+  const numpadBottom = clampNumber(Math.round(viewport.height * 0.42), 292, 326);
+  const numpadY = Math.max(TOP_CLEAR_Y + 8, viewport.height - numpadBottom - 226);
 
   return {
     leftRail: { x: RAIL_EDGE_INSET, y: 12, width: RAIL_WIDTH, height: railHeight },

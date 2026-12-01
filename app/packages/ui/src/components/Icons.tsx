@@ -49,7 +49,15 @@ export type UiIconName =
   | 'cube'
   | 'search'
   | 'folder'
-  | 'eyeOff';
+  | 'eyeOff'
+  | 'fitAll'
+  | 'zoomIn'
+  | 'zoomOut'
+  | 'rollLeft'
+  | 'rollRight'
+  | 'iso'
+  | 'chevl'
+  | 'chevr';
 
 const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
   construct: 'M5 19l3-3M10.5 13.5l3-3M16 8l3-3',
@@ -104,6 +112,14 @@ const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
   folder: 'M3 7h6l2 2h10v10H3z',
   eyeOff:
     'M3 3l18 18M10.6 10.6A3 3 0 0 0 13.4 13.4M9.9 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a16 16 0 0 1-3.2 3.9M6.1 6.1A16 16 0 0 0 2 12s4 7 10 7a10 10 0 0 0 4.2-.9',
+  fitAll: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  zoomIn: 'M11 5a6 6 0 1 0 0 12a6 6 0 1 0 0-12zM16 16l5 5M8 11h6M11 8v6',
+  zoomOut: 'M11 5a6 6 0 1 0 0 12a6 6 0 1 0 0-12zM16 16l5 5M8 11h6',
+  rollLeft: 'M4 12a8 8 0 1 0 3-6.2M4 4v5h5',
+  rollRight: 'M20 12a8 8 0 1 1-3-6.2M20 4v5h-5',
+  iso: 'M4 8l8-4 8 4-8 4zM4 8v8l8 4 8-4V8',
+  chevl: 'M15 6l-6 6 6 6',
+  chevr: 'M9 6l6 6-6 6',
 };
 
 export type UiIconProps = {

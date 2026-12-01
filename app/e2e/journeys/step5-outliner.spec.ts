@@ -10,10 +10,11 @@ test.describe('step 5 outliner and hierarchy journey', () => {
     const harness = createHarnessClient(page);
     try {
       await harness.reset({ deterministicIds: true, withActiveSketch: true });
-      await page.getByTestId('rail-features').click();
-      await page.getByTestId('features-open-outliner').click();
+      await expect(page.getByTestId('rail-slider-str')).toBeVisible();
+      await page.getByTestId('rail-pull-right').click();
       await expect(page.getByTestId('outliner-panel')).toBeVisible();
       await expect(page.getByTestId('outliner-panel')).toHaveAttribute('data-docked', 'true');
+      await expect(page.getByTestId('rail-slider-str')).toHaveCount(0);
 
       const doc0 = await harness.readDocument();
       const assemblyId = doc0.rootAssemblyId;
@@ -67,6 +68,7 @@ test.describe('step 5 outliner and hierarchy journey', () => {
       await expect(page.getByTestId('outliner-panel')).toHaveAttribute('data-docked', 'true');
       await page.getByTestId('outliner-close').click();
       await expect(page.getByTestId('outliner-panel')).toHaveCount(0);
+      await expect(page.getByTestId('rail-slider-str')).toBeVisible();
     } finally {
       await driver.dispose();
     }

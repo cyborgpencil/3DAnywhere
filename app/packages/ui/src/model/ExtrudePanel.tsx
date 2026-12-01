@@ -1,143 +1,242 @@
-import type { ExtrudeDirection } from '@3da/core';
-import type { ReactElement } from 'react';
+import { useRef, type ReactElement } from 'react';
+import { mmToDisplay, type DisplayUnit, type ExtrudeDirection } from '@3da/core';
+import type { NumberPadKey } from '../numberpad';
+import {
+  DialogActionButtons,
+  DialogNumericRow,
+  DialogSegmentedRow,
+} from '../popups/DialogControls';
+import { handleDialogContainerKeyDown, useDialogAutoFocus } from '../popups/dialogHooks';
+import '../popups/popups.css';
 import './model-chrome.css';
 
 export type ExtrudePanelProps = {
   readonly distanceMm: number;
   readonly direction: ExtrudeDirection;
-  readonly operation: 'add' | 'cut';
+  readonly operation: 'add' | 'cut' | 'new';
+  readonly hasExistingBody: boolean;
   /** Open sketch (DESIGN.md §8): 0 mm thickness makes a surface; a thickness makes a solid. */
   readonly openSketch?: boolean | undefined;
   readonly thicknessMm?: number | undefined;
-  readonly onThickness?: ((value: number) => void) | undefined;
+  readonly displayUnit: DisplayUnit;
+  readonly displayPrecision?: number | undefined;
+  readonly editingFieldKey: string | null;
+  readonly editingBuffer: string;
   readonly canApply: boolean;
   readonly editingName?: string | undefined;
-  readonly onDistance: (value: number) => void;
+  readonly onOpenField: (key: 'extrude-distance' | 'extrude-thickness') => void;
+  readonly onPadKey: (key: NumberPadKey) => void;
+  readonly onPadNext: () => void;
+  readonly onPadDone: () => void;
   readonly onDirection: (value: ExtrudeDirection) => void;
-  readonly onOperation: (value: 'add' | 'cut') => void;
+  readonly onOperation: (value: 'add' | 'cut' | 'new') => void;
   readonly onApply: () => void;
   readonly onCancel: () => void;
 };
 
-function runApply(canApply: boolean, onApply: () => void): void {
-  if (canApply) {
-    onApply();
+const DIRECTION_OPTIONS = [
+  { value: 'one-side', label: 'One side', testId: 'extrude-direction-one-side' },
+  { value: 'both', label: 'Both', testId: 'extrude-direction-both' },
+] as const;
+
+const CLOSED_RESULT_OPTIONS = [
+  { value: 'add', label: 'Add', testId: 'extrude-op-add' },
+  { value: 'cut', label: 'Cut', testId: 'extrude-op-cut' },
+  { value: 'new', label: 'New', testId: 'extrude-op-new' },
+] as const;
+
+const OPEN_RESULT_OPTIONS = [
+  { value: 'surface', label: 'Surface' },
+  { value: 'solid', label: 'Solid' },
+] as const;
+
+function DirectionRow({
+  direction,
+  onDirection,
+}: {
+  readonly direction: ExtrudeDirection;
+  readonly onDirection: (value: ExtrudeDirection) => void;
+}): ReactElement {
+  const lastOneSideRef = useRef<'positive' | 'negative'>(
+    direction === 'negative' ? 'negative' : 'positive',
+  );
+  if (direction === 'positive' || direction === 'negative') {
+    lastOneSideRef.current = direction;
   }
+
+  return (
+    <DialogSegmentedRow
+      label="Direction"
+      testId="extrude-direction"
+      options={DIRECTION_OPTIONS}
+      selectedValue={direction === 'symmetric' ? 'both' : 'one-side'}
+      onSelect={(val) => {
+        onDirection(val === 'both' ? 'symmetric' : lastOneSideRef.current);
+      }}
+      trailing={
+        <button
+          type="button"
+          className={`dlg-flip${direction === 'negative' ? ' dlg-flip--flipped' : ''}`}
+          aria-label="Flip direction"
+          aria-pressed={direction === 'negative'}
+          title="Flip direction"
+          data-testid="extrude-direction-flip"
+          onClick={() => {
+            onDirection(
+              direction === 'positive'
+                ? 'negative'
+                : direction === 'negative'
+                  ? 'positive'
+                  : 'negative',
+            );
+          }}
+        >
+          ⇅
+        </button>
+      }
+    />
+  );
 }
 
-/** Open-sketch thickness (DESIGN.md §8): 0 mm makes a surface, more makes a solid. */
-function ThicknessField(props: ExtrudePanelProps): ReactElement {
-  const t = props.thicknessMm ?? 0;
-  return (
-    <>
-      <label htmlFor="extrude-thickness">Thickness (mm)</label>
-      <input
-        id="extrude-thickness"
-        data-testid="extrude-thickness"
-        type="number"
-        min={0}
-        step={0.1}
-        value={t}
-        onChange={(event) => {
-          const value = Number(event.target.value);
-          if (Number.isFinite(value) && value >= 0) {
-            props.onThickness?.(value);
-          }
+function ExtrudeResultSection(props: {
+  readonly openSketch: boolean;
+  readonly thicknessMm: number;
+  readonly hasExistingBody: boolean;
+  readonly operation: 'add' | 'cut' | 'new';
+  readonly displayUnit: DisplayUnit;
+  readonly precision: number;
+  readonly editingFieldKey: string | null;
+  readonly editingBuffer: string;
+  readonly onOpenField: (key: 'extrude-thickness') => void;
+  readonly onPadKey: (key: NumberPadKey) => void;
+  readonly onPadNext: () => void;
+  readonly onPadDone: () => void;
+  readonly onOperation: (value: 'add' | 'cut' | 'new') => void;
+}): ReactElement | null {
+  if (!props.openSketch) {
+    if (!props.hasExistingBody) return null;
+    return (
+      <DialogSegmentedRow
+        label="Result"
+        testId="extrude-result"
+        dataResult={props.operation}
+        options={CLOSED_RESULT_OPTIONS}
+        selectedValue={props.operation}
+        onSelect={(val) => {
+          props.onOperation(val as 'add' | 'cut' | 'new');
         }}
       />
-      <p className="extrude-panel__result" data-testid="extrude-result">
-        Result: {t > 0 ? 'Solid' : 'Surface'}
-      </p>
+    );
+  }
+  return (
+    <>
+      <DialogNumericRow
+        fieldKey="extrude-thickness"
+        label="Thickness"
+        testId="extrude-thickness"
+        inputTestId="extrude-thickness-input"
+        value={mmToDisplay(props.thicknessMm, props.displayUnit)}
+        unit={props.displayUnit}
+        precision={props.precision}
+        fallbackZero
+        isEditing={props.editingFieldKey === 'extrude-thickness'}
+        editingBuffer={props.editingBuffer}
+        onOpenField={() => {
+          props.onOpenField('extrude-thickness');
+        }}
+        onPadKey={props.onPadKey}
+        onPadNext={props.onPadNext}
+        onPadDone={props.onPadDone}
+      />
+      <DialogSegmentedRow
+        label="Result"
+        testId="extrude-result"
+        dataResult={props.thicknessMm > 0 ? 'solid' : 'surface'}
+        readOnly
+        options={OPEN_RESULT_OPTIONS}
+        selectedValue={props.thicknessMm > 0 ? 'solid' : 'surface'}
+      />
+      {props.hasExistingBody && props.thicknessMm > 0 ? (
+        <DialogSegmentedRow
+          label="Body"
+          testId="extrude-operation"
+          options={CLOSED_RESULT_OPTIONS}
+          selectedValue={props.operation}
+          onSelect={(val) => {
+            props.onOperation(val as 'add' | 'cut' | 'new');
+          }}
+        />
+      ) : null}
     </>
   );
 }
 
-function OperationToggle(props: ExtrudePanelProps): ReactElement {
-  return (
-    <div className="extrude-panel__ops">
-      <button
-        type="button"
-        className={props.operation === 'add' ? 'is-on' : ''}
-        data-testid="extrude-op-add"
-        onClick={() => {
-          props.onOperation('add');
-        }}
-      >
-        Add
-      </button>
-      <button
-        type="button"
-        className={props.operation === 'cut' ? 'is-on' : ''}
-        disabled={props.openSketch === true && (props.thicknessMm ?? 0) <= 0}
-        data-testid="extrude-op-cut"
-        onClick={() => {
-          props.onOperation('cut');
-        }}
-      >
-        Cut
-      </button>
-    </div>
-  );
-}
-
-/** Parameter panel for Extrude add/cut: distance, direction, and apply. */
+/** Main UI v2 floating Extrude card using shared dialog row, segmented, and NumberPad controls. */
 export function ExtrudePanel(props: ExtrudePanelProps): ReactElement {
+  const dialogRef = useRef<HTMLElement>(null);
+  useDialogAutoFocus(dialogRef);
+  const precision = props.displayPrecision ?? 0.01;
+  const thicknessMm = props.thicknessMm ?? 0;
+
   return (
-    <form
-      className="extrude-panel"
+    <section
+      ref={dialogRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-label={props.editingName ? `${props.editingName} options` : 'Extrude options'}
+      className="dlg-card extrude-panel"
       data-testid="extrude-panel"
-      onSubmit={(event) => {
-        event.preventDefault();
-        runApply(props.canApply, props.onApply);
+      onKeyDown={(e) => {
+        handleDialogContainerKeyDown(e, !props.canApply, props.onApply);
       }}
     >
-      <h2 className="extrude-panel__title">{props.editingName ?? 'Extrude'}</h2>
-      <label htmlFor="extrude-distance">Distance (mm)</label>
-      <input
-        id="extrude-distance"
-        data-testid="extrude-distance"
-        type="number"
-        min={0.01}
-        step={0.1}
-        value={props.distanceMm}
-        onChange={(event) => {
-          const value = Number(event.target.value);
-          if (Number.isFinite(value)) {
-            props.onDistance(value);
-          }
+      <DialogNumericRow
+        fieldKey="extrude-distance"
+        label="Depth"
+        testId="extrude-distance"
+        inputTestId="extrude-distance-input"
+        value={mmToDisplay(props.distanceMm, props.displayUnit)}
+        unit={props.displayUnit}
+        precision={precision}
+        fallbackZero
+        isEditing={props.editingFieldKey === 'extrude-distance'}
+        editingBuffer={props.editingBuffer}
+        onOpenField={() => {
+          props.onOpenField('extrude-distance');
         }}
+        onPadKey={props.onPadKey}
+        onPadNext={props.onPadNext}
+        onPadDone={props.onPadDone}
       />
-      <label htmlFor="extrude-direction">Direction</label>
-      <select
-        id="extrude-direction"
-        data-testid="extrude-direction"
-        value={props.direction}
-        onChange={(event) => {
-          props.onDirection(event.target.value as ExtrudeDirection);
+
+      <DirectionRow direction={props.direction} onDirection={props.onDirection} />
+
+      <ExtrudeResultSection
+        openSketch={props.openSketch ?? false}
+        thicknessMm={thicknessMm}
+        hasExistingBody={props.hasExistingBody}
+        operation={props.operation}
+        displayUnit={props.displayUnit}
+        precision={precision}
+        editingFieldKey={props.editingFieldKey}
+        editingBuffer={props.editingBuffer}
+        onOpenField={(key) => {
+          props.onOpenField(key);
         }}
-      >
-        <option value="positive">Positive</option>
-        <option value="negative">Negative</option>
-        <option value="symmetric">Symmetric</option>
-      </select>
-      {props.openSketch ? <ThicknessField {...props} /> : null}
-      <OperationToggle {...props} />
-      <div className="extrude-panel__actions">
-        <button type="button" data-testid="extrude-cancel" onClick={props.onCancel}>
-          Cancel
-        </button>
-        <button
-          type="button"
-          className="is-apply"
-          data-testid="extrude-apply"
-          disabled={!props.canApply}
-          onClick={() => {
-            runApply(props.canApply, props.onApply);
-          }}
-        >
-          Apply
-        </button>
-      </div>
-    </form>
+        onPadKey={props.onPadKey}
+        onPadNext={props.onPadNext}
+        onPadDone={props.onPadDone}
+        onOperation={props.onOperation}
+      />
+
+      <DialogActionButtons
+        cancelTestId="extrude-cancel"
+        applyTestId="extrude-apply"
+        applyDisabled={!props.canApply}
+        readyGlow={props.canApply}
+        onCancel={props.onCancel}
+        onApply={props.onApply}
+      />
+    </section>
   );
 }

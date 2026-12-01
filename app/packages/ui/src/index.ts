@@ -55,7 +55,6 @@ export {
   SettingsMenu,
   ShowMenu,
   SnapMenu,
-  ToolPill,
   ToolPopup,
   type ConstrainGridItem,
   type ConstrainGridProps,
@@ -72,25 +71,26 @@ export {
   type ShowMenuProps,
   type SnapMenuProps,
   type SnapTypeEntry,
-  type ToolPillProps,
   type ToolPopupProps,
 } from './popups';
 export {
   BottomTabs,
   LeftRail,
   RailButton,
+  RailPullTabs,
+  RailSliders,
   RightRail,
   StatusPill,
-  ViewToolsStrip,
   type BottomTabItem,
   type BottomTabsProps,
   type LeftRailProps,
   type RailButtonProps,
+  type RailPullTabsProps,
+  type RailSlidersProps,
   type RailToolItem,
   type RightRailProps,
   type StatusPillProps,
   type ToastMessage,
-  type ViewToolsProps,
 } from './rails';
 export {
   AppShell,
@@ -135,11 +135,14 @@ export {
   type ViewportSize,
 } from './shell';
 export {
+  VIEW_CUBE_CORNER,
   ViewCubeCluster,
   getViewCubeLayout,
   NewSketchPanel,
   type ViewCubeClusterProps,
+  type ViewCubeCorner,
   type ViewCubeFace,
+  type ViewToolsProps,
   type NewSketchPanelProps,
 } from './view-cube';
 export {

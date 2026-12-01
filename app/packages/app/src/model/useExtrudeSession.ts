@@ -85,6 +85,7 @@ export type ExtrudeSessionDeps = {
   readonly componentId: NodeId;
   readonly sketchId: NodeId | null;
   readonly hasExtrudeProfile: boolean;
+  readonly hasBodyExcept: (featureId: NodeId | null) => boolean;
   readonly sketchHasProfile: (id: NodeId | null) => boolean;
   readonly meshes: readonly BodyMeshView[];
   readonly selectedSolids: readonly ModelSelectionRef[];
@@ -165,6 +166,21 @@ function buildPreviewFeatures(
   );
 }
 
+function applyDraftPatch(
+  current: ExtrudeDraft | null,
+  patch: Partial<ExtrudeDraft>,
+  hasOtherBody: boolean,
+): ExtrudeDraft | null {
+  if (current === null) {
+    return null;
+  }
+  const merged: ExtrudeDraft = { ...current, ...patch };
+  if (patch.thicknessMm !== undefined && patch.thicknessMm <= 0 && merged.operation === 'cut') {
+    return { ...merged, operation: hasOtherBody ? 'add' : 'new' };
+  }
+  return merged;
+}
+
 export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
   const [draft, setDraft] = useState<ExtrudeDraft | null>(null);
   const [editingFeatureId, setEditingFeatureId] = useState<NodeId | null>(null);
@@ -198,7 +214,11 @@ export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
       deps.setAppMode('model');
       const next = feature
         ? draftFromFeature(feature, deps.selectedSolids, deps.meshes)
-        : defaultExtrudeDraft(targetSketch, selectedBodyIds(deps.selectedSolids, deps.meshes));
+        : defaultExtrudeDraft(
+            targetSketch,
+            selectedBodyIds(deps.selectedSolids, deps.meshes),
+            deps.hasBodyExcept(null),
+          );
       setEditingFeatureId(feature?.id ?? null);
       setDraft(next);
       runPreview(next);
@@ -209,15 +229,12 @@ export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
   const updateDraft = useCallback(
     (patch: Partial<ExtrudeDraft>) => {
       setDraft((current) => {
-        if (current === null) {
-          return current;
-        }
-        const next = { ...current, ...patch };
-        runPreview(next);
+        const next = applyDraftPatch(current, patch, deps.hasBodyExcept(editingFeatureId));
+        if (next !== null) runPreview(next);
         return next;
       });
     },
-    [runPreview],
+    [deps, editingFeatureId, runPreview],
   );
 
   const applyDraft = useCallback(() => {

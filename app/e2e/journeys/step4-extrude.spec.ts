@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createHarnessClient, createInputDriver } from '../drivers';
+import { createHarnessClient, createInputDriver, setExtrudeDepth } from '../drivers';
 
 const KERNEL_WAIT_MS = 480_000;
 
@@ -38,7 +38,22 @@ test.describe('step 4 extrude and timeline journey', () => {
       await waitForKernel(page);
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'part');
       await expect(page.getByTestId('world-view-canvas')).toBeVisible();
-      await expect(page.getByTestId('extrude-distance')).toHaveValue('10');
+      await expect(page.getByTestId('extrude-distance')).toContainText('10.00');
+      await expect(page.getByTestId('extrude-result')).toHaveCount(0);
+      await expect(page.getByTestId('extrude-direction-flip')).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      );
+      await page.getByTestId('extrude-direction-flip').click();
+      await expect(page.getByTestId('extrude-direction-flip')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await page.getByTestId('extrude-direction-flip').click();
+      await expect(page.getByTestId('extrude-direction-flip')).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      );
       await expect(page.getByTestId('extrude-apply')).toBeEnabled();
 
       await page.getByTestId('extrude-apply').click();
@@ -61,7 +76,7 @@ test.describe('step 4 extrude and timeline journey', () => {
 
       await page.getByTestId(`timeline-edit-${featureId}`).click();
       await expect(page.getByTestId('extrude-panel')).toBeVisible();
-      await page.getByTestId('extrude-distance').fill('20');
+      await setExtrudeDepth(page, 20);
       await page.getByTestId('extrude-apply').click();
       await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
       const afterEdit = await harness.readDocument();

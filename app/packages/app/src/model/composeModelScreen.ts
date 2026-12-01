@@ -1,8 +1,10 @@
 import { createElement, Fragment, type ReactNode } from 'react';
-import type { OpenMenuKind, SketchScreenProps } from '@3da/ui';
+import { parseNumberPadValue, type OpenMenuKind, type SketchScreenProps } from '@3da/ui';
 import type { ProjectFilesWorkspace } from '../files/useProjectFiles';
 import type { OutlinerWorkspace } from '../outliner/useOutliner';
+import { EXTRUDE_DISTANCE_KEY, EXTRUDE_THICKNESS_KEY } from './extrudeNumberPad';
 import type { ModelWorkspace } from './useModelWorkspace';
+import type { useNumberPadControls } from '../useSketchNumberPad';
 
 /** Merges Extrude, timeline, kernel status, Outliner, and file-menu props onto SketchScreen props. */
 export function composeModelScreenProps(
@@ -13,19 +15,52 @@ export function composeModelScreenProps(
     readonly viewChrome: ReactNode;
   },
   modelUi: ModelWorkspace,
+  pad: ReturnType<typeof useNumberPadControls>,
   setOpenMenu: (value: OpenMenuKind) => void,
   outliner: OutlinerWorkspace,
   files: ProjectFilesWorkspace,
 ): typeof assembled {
+  const padState = pad.padState;
+  const editingExtrudePad =
+    padState !== null &&
+    (padState.fieldKey === EXTRUDE_DISTANCE_KEY || padState.fieldKey === EXTRUDE_THICKNESS_KEY);
+  const padInvalid =
+    editingExtrudePad && parseNumberPadValue(padState.buffer, padState.min, padState.max) === null;
+
+  const extrudeChrome = modelUi.renderChrome({
+    editingFieldKey: padState?.fieldKey ?? null,
+    editingBuffer: padState?.buffer ?? '',
+    padInvalid,
+    onOpenField: (key) => {
+      pad.openField(key);
+    },
+    onPadKey: pad.handlePadKey,
+    onPadNext: pad.handlePadNext,
+    onPadDone: pad.handlePadDone,
+    onApplyWithPad: () => {
+      pad.flushPad();
+      modelUi.applyExtrude();
+    },
+    onCancelWithPad: () => {
+      pad.clearPad();
+      modelUi.cancelExtrude();
+    },
+  });
+
   return {
     ...assembled,
     kernelStatus: modelUi.kernelStatus,
     kernelError: modelUi.kernelError,
     extrudeOpen: modelUi.extrudeOpen,
     canExtrude: assembled.canExtrude || modelUi.hasExtrudeProfile,
+    numberPad: {
+      ...assembled.numberPad,
+      hasNextField: assembled.numberPad.hasNextField || (editingExtrudePad && modelUi.openSketch),
+    },
     timeline: {
       ...modelUi.timeline,
       onEdit: (featureId) => {
+        pad.clearPad();
         setOpenMenu('none');
         modelUi.timeline.onEdit(featureId);
       },
@@ -34,7 +69,7 @@ export function composeModelScreenProps(
       Fragment,
       null,
       assembled.viewChrome,
-      modelUi.chrome,
+      extrudeChrome,
       outliner.panel,
       files.chrome,
     ),
@@ -42,6 +77,7 @@ export function composeModelScreenProps(
     outlinerOpen: outliner.open,
     fileMenu: files.fileMenu,
     onExtrudeTap: () => {
+      pad.clearPad();
       setOpenMenu('none');
       modelUi.onExtrudeTap();
     },

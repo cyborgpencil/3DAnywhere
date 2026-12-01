@@ -1,8 +1,12 @@
 import { BOTTOM_CLEARANCE, RAIL_EDGE_INSET, RAIL_WIDTH, TOP_CLEAR_Y } from '../shell/layout';
 
 export type ViewCubeFaceId = 'top' | 'bottom' | 'front' | 'back' | 'left' | 'right';
+export type ViewCubeCorner = 'bottom-right' | 'top-right' | 'bottom-left' | 'top-left';
 export type CardPosition = { readonly x: number; readonly y: number };
 export type ViewportSize = { readonly width: number; readonly height: number };
+
+/** Default corner for the view-cube cluster (change this single constant to move the cube). */
+export const VIEW_CUBE_CORNER: ViewCubeCorner = 'bottom-right';
 
 /** Movement (CSS px) before a cube press becomes an orbit drag instead of a tap. */
 export const CUBE_DRAG_THRESHOLD_PX = 4;
@@ -14,10 +18,21 @@ export const CUBE_SCENE_PX = 52;
 export const SATELLITE_RING_RADIUS_PX = 56;
 /** Square area that holds the cube and the satellite ring. */
 export const RING_BOX_PX = 2 * (SATELLITE_RING_RADIUS_PX + TOUCH_TARGET_PX / 2);
-/** The card: a handle column on the left (plus compact view tools below it), then the ring box. */
+/** Diameter of each round fan button. */
+export const FAN_BUTTON_SIZE_PX = 36;
+/** Top-left offset of the satellite ring box inside the card. */
+export const RING_ORIGIN: CardPosition = { x: 112, y: 100 };
+/** Top-left offset of the 44 px drag handle inside the card. */
+export const HANDLE_POS: CardPosition = { x: 0, y: 212 };
+/** Cube center inside the card. */
+export const CUBE_CENTER_IN_CARD: CardPosition = {
+  x: RING_ORIGIN.x + RING_BOX_PX / 2,
+  y: RING_ORIGIN.y + RING_BOX_PX / 2,
+};
+/** Full card size enclosing the cube, 6 satellites, 10-button fan, and drag handle. */
 export const CARD_SIZE = {
-  width: TOUCH_TARGET_PX + RING_BOX_PX,
-  height: RING_BOX_PX,
+  width: 268,
+  height: 256,
 } as const;
 /** Keeps the card this far inside the window edges. */
 export const CARD_EDGE_MARGIN_PX = 4;
@@ -26,6 +41,52 @@ const LEFT_RAIL_CLEAR_X = RAIL_EDGE_INSET + RAIL_WIDTH + CARD_EDGE_MARGIN_PX;
 
 /** localStorage key for the card position (UI preference only, never in project files). */
 export const VIEW_CUBE_POSITION_KEY = '3da.viewCube.cardPosition.v1';
+
+export type FanSlotId =
+  | 'look-at'
+  | 'home'
+  | 'fit'
+  | 'zoom-in'
+  | 'projection'
+  | 'roll-right'
+  | 'pan'
+  | 'iso'
+  | 'zoom-out'
+  | 'roll-left';
+
+export type FanSlot = {
+  readonly id: FanSlotId;
+  readonly angleDeg: number;
+  readonly radiusPx: number;
+};
+
+/**
+ * Two-arc fan up and left of the cube: primary arc (R=104) matches main-ui-inner-v2, outer arc
+ * (R=148) keeps every legacy view command one tap away without overlapping satellites or handle.
+ */
+export const VIEW_CUBE_FAN_SLOTS: readonly FanSlot[] = [
+  { id: 'look-at', angleDeg: 162, radiusPx: 104 },
+  { id: 'home', angleDeg: 187, radiusPx: 104 },
+  { id: 'fit', angleDeg: 212, radiusPx: 104 },
+  { id: 'zoom-in', angleDeg: 237, radiusPx: 104 },
+  { id: 'projection', angleDeg: 262, radiusPx: 104 },
+  { id: 'roll-right', angleDeg: 287, radiusPx: 104 },
+  { id: 'pan', angleDeg: 178, radiusPx: 148 },
+  { id: 'iso', angleDeg: 204, radiusPx: 148 },
+  { id: 'zoom-out', angleDeg: 230, radiusPx: 148 },
+  { id: 'roll-left', angleDeg: 256, radiusPx: 148 },
+];
+
+/** Top-left CSS position of a fan button inside the card for a given angle and radius. */
+export function fanButtonPosition(angleDeg: number, radiusPx: number): CardPosition {
+  const rad = (angleDeg * Math.PI) / 180;
+  const cx = CUBE_CENTER_IN_CARD.x + radiusPx * Math.cos(rad);
+  const cy = CUBE_CENTER_IN_CARD.y + radiusPx * Math.sin(rad);
+  return {
+    x: Math.round((cx - FAN_BUTTON_SIZE_PX / 2) * 10) / 10,
+    y: Math.round((cy - FAN_BUTTON_SIZE_PX / 2) * 10) / 10,
+  };
+}
 
 /**
  * Satellite ring order, clockwise from straight up. It follows the cube's fixed iso look (Front
@@ -44,17 +105,25 @@ export const SATELLITE_FACES: readonly {
   { id: 'back', label: 'Back', short: 'BCK' },
 ];
 
-/** Places the card top-right, clear of the status pill, left of the right rail. */
-export function getViewCubeLayout(viewport: ViewportSize): {
+/** Places the card in the configured corner (`VIEW_CUBE_CORNER`), clear of rails and bottom tabs. */
+export function getViewCubeLayout(
+  viewport: ViewportSize,
+  corner: ViewCubeCorner = VIEW_CUBE_CORNER,
+): {
   readonly cubeX: number;
   readonly cubeY: number;
 } {
   const railWidth = viewport.width >= 1000 ? 76 : RAIL_WIDTH;
+  const pullClear = viewport.width >= 1000 ? 24 : 18;
   const rightRailLeft = Math.max(RAIL_EDGE_INSET, viewport.width - RAIL_EDGE_INSET - railWidth);
-  const right = rightRailLeft - 8;
+  const leftRailRight = RAIL_EDGE_INSET + railWidth;
+  const isRight = corner === 'bottom-right' || corner === 'top-right';
+  const isBottom = corner === 'bottom-right' || corner === 'bottom-left';
   const preferred = {
-    x: right - CARD_SIZE.width,
-    y: TOP_CLEAR_Y + CARD_EDGE_MARGIN_PX,
+    x: isRight ? rightRailLeft - pullClear - CARD_SIZE.width : leftRailRight + pullClear,
+    y: isBottom
+      ? viewport.height - BOTTOM_CLEARANCE - CARD_SIZE.height - 8
+      : TOP_CLEAR_Y + CARD_EDGE_MARGIN_PX,
   };
   const clamped = clampCardPosition(preferred, viewport);
   return { cubeX: clamped.x, cubeY: clamped.y };
@@ -66,8 +135,7 @@ function clampNumber(value: number, min: number, max: number): number {
 
 /**
  * Keeps the whole card inside the window, below the top pill and clear of bottom tabs when room
- * allows (after a resize, fold, or stale save). The left edge also stays right of the left thumb
- * rail when there is room, so the handle (left column) is never trapped under a rail.
+ * allows (after a resize, fold, or stale save).
  */
 export function clampCardPosition(pos: CardPosition, viewport: ViewportSize): CardPosition {
   const maxX = Math.max(0, viewport.width - CARD_EDGE_MARGIN_PX - CARD_SIZE.width);

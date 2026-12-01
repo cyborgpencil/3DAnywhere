@@ -20,10 +20,8 @@ import {
 import {
   DEFAULT_BASE_PX_PER_MM,
   computeGridLines,
-  formatNumericValue,
   sketchToScreen,
   type ActiveToolPanelProps,
-  type PopupPosition,
   type RailToolItem,
   type RenderArc,
   type RenderCircle,
@@ -98,33 +96,6 @@ export function isSessionReadyToApply(
   }
 }
 
-/** True when geometry is already placed (not mid-hover/drag) and empty tap should shrink popup to a pill. */
-export function canShrinkOnEmptyTap(
-  toolId: string | null,
-  paramValues: Readonly<Record<string, ParamFieldState>>,
-  preview: PreviewGeometry | null,
-): boolean {
-  if (!isSessionReadyToApply(toolId, paramValues, preview) || !preview) {
-    return false;
-  }
-  switch (toolId) {
-    case 'sketch.node':
-      return (preview.dimensions?.length ?? 0) > 0;
-    case 'sketch.rect':
-      return preview.segments.length === 4 && preview.segments.every((s) => !s.dashed);
-    case 'sketch.circle':
-      return (
-        (preview.circles?.length ?? 0) > 0 && (preview.circles?.every((c) => !c.dashed) ?? false)
-      );
-    case 'sketch.arc':
-      return (preview.arcs?.length ?? 0) > 0 && (preview.arcs?.every((a) => !a.dashed) ?? false);
-    case 'sketch.line':
-      return Boolean(preview.closedPolygonMm);
-    default:
-      return false;
-  }
-}
-
 export function buildContextualHint(
   activeToolId: string | null,
   analysis: SketchTopologyAnalysis | null,
@@ -155,52 +126,6 @@ export function buildContextualHint(
     return 'Open shape · drag end to close';
   }
   return '';
-}
-
-export function buildToolSummary(
-  tool: Tool,
-  paramValues: Readonly<Record<string, ParamFieldState>>,
-): string {
-  const num = (key: string): string =>
-    typeof paramValues[key]?.value === 'number' ? formatNumericValue(paramValues[key].value) : '—';
-  if (tool.id === 'sketch.rect') {
-    return `Rectangle · ${num('width')} × ${num('height')}`;
-  }
-  if (tool.id === 'sketch.circle') {
-    return `Circle · Ø ${num('diameter')}`;
-  }
-  if (tool.id === 'sketch.arc') {
-    return `Arc · R ${num('radius')}`;
-  }
-  if (tool.id === 'sketch.node') {
-    return `Node · ${num('x')}, ${num('y')}`;
-  }
-  if (tool.id === DIMENSION_TOOL_ID) {
-    const pick1 = typeof paramValues.pick1?.value === 'string' ? paramValues.pick1.value : '—';
-    return pick1 !== '—' ? `Dimension · ${pick1}` : 'Dimension';
-  }
-  if (tool.id === CONSTRAIN_TOOL_ID) {
-    const kind =
-      typeof paramValues.constraintKind?.value === 'string' ? paramValues.constraintKind.value : '';
-    return kind ? `Constrain · ${kind}` : 'Constrain';
-  }
-  return tool.label;
-}
-
-export function getToolPopupNote(toolId: string): string | undefined {
-  if (toolId === 'sketch.node') {
-    return 'Typed X / Y lock as dimensions from the origin. Node stays on after ✓.';
-  }
-  if (toolId === 'sketch.line') {
-    return 'Line chains from the last node. Tapping the first node closes the loop; only ✓ Apply finishes.';
-  }
-  if (toolId === DIMENSION_TOOL_ID) {
-    return 'Typed sizes lock (orange). One tap on a lock toggles locked/unlocked. Dimension stays on after ✓.';
-  }
-  if (toolId === CONSTRAIN_TOOL_ID) {
-    return 'Types that do not fit your picks are greyed. Tap a constraint icon on the sketch to delete it.';
-  }
-  return undefined;
 }
 
 export function buildRailToolGroups(
@@ -321,6 +246,15 @@ function assembleViewportScene(deps: {
   };
 }
 
+function closedPolygonsPx(
+  analysis: SketchTopologyAnalysis | null,
+  toScreen: (pt: Vec2Mm) => Point2D,
+): Point2D[][] {
+  return (analysis?.profiles ?? [])
+    .filter((p) => p.kind === 'polygon')
+    .map((p) => p.polygonMm.map(toScreen));
+}
+
 export function buildSketchViewportModel(deps: {
   readonly doc: ProjectDocument;
   readonly camera: CameraState;
@@ -339,9 +273,6 @@ export function buildSketchViewportModel(deps: {
   const analysis = activeSketch ? detectSketchProfiles(activeSketch) : null;
   const toScreen = (pt: Vec2Mm): Point2D =>
     sketchToScreen(pt, camera, viewport, DEFAULT_BASE_PX_PER_MM);
-  const closedPolygonsPx = (analysis?.profiles ?? [])
-    .filter((p) => p.kind === 'polygon')
-    .map((p) => p.polygonMm.map(toScreen));
   const highlightedIds = new Set(toolSnapshot.preview?.highlightedEntityIds ?? []);
   const applied = buildAppliedGeometry(
     activeSketch,
@@ -372,7 +303,7 @@ export function buildSketchViewportModel(deps: {
     camera,
     gridSizeMm: deps.gridSizeMm,
     toScreen,
-    closedPolygonsPx,
+    closedPolygonsPx: closedPolygonsPx(analysis, toScreen),
     applied,
     preview,
     dimensionLeaders: dimRender.leaders,
@@ -380,6 +311,7 @@ export function buildSketchViewportModel(deps: {
     idleNode,
     lastInputDevice: deps.lastInputDevice,
   });
+  const selectedConstraintLabel = constraintIcons.find((ic) => ic.selected)?.description ?? null;
   return {
     sketchName: activeSketch?.name ?? 'Sketch 1',
     hasClosedProfile: (analysis?.profiles.length ?? 0) > 0,
@@ -396,17 +328,19 @@ export function buildSketchViewportModel(deps: {
       toolSnapshot,
       analysis,
       idleNode,
+      activeSnap,
       deps,
-      constraintIcons.find((ic) => ic.selected)?.description ?? null,
+      selectedConstraintLabel,
     ),
   };
 }
 
-/** Hint pill text: a size conflict names the conflicting size (DESIGN.md §8), else the tool hint. */
+/** Hint pill text: conflict > active snap > contextual hint (one hint pill for all statuses). */
 function buildViewportHint(
   toolSnapshot: ToolManagerSnapshot,
   analysis: SketchTopologyAnalysis | null,
   idleNode: IdleNodeSnapshot,
+  activeSnap: SnapResult | null,
   deps: {
     readonly selectedConstraintId: NodeId | null;
     readonly editContext: { readonly editingDimId: NodeId | null };
@@ -416,6 +350,9 @@ function buildViewportHint(
   const over = toolSnapshot.preview?.overConstraint;
   if (over) {
     return `Conflict · ${over.conflictValueText ?? 'size'} already sets this`;
+  }
+  if (activeSnap && activeSnap.kind !== 'none' && activeSnap.label) {
+    return activeSnap.label;
   }
   return buildContextualHint(
     toolSnapshot.activeToolId,
@@ -431,14 +368,8 @@ export function buildActiveToolPanelProps(deps: {
   readonly activeTool: Tool | null;
   readonly toolSnapshot: ToolManagerSnapshot;
   readonly units: UnitSettings;
-  readonly collapsed: boolean;
-  readonly position: PopupPosition | null;
-  readonly defaultPosition: PopupPosition;
   readonly onApply: () => void;
   readonly onCancel: () => void;
-  readonly onCollapse: () => void;
-  readonly onExpand: () => void;
-  readonly onMove: (pos: PopupPosition) => void;
   readonly onOpenField: (key: string) => void;
   readonly onSelectConstraintKind?: ((kind: string) => void) | undefined;
 }): ActiveToolPanelProps | null {
@@ -456,8 +387,6 @@ export function buildActiveToolPanelProps(deps: {
   );
   return {
     title: overrides.title ?? deps.activeTool.label,
-    icon: toUiIcon(deps.activeTool.rail.icon),
-    summary: buildToolSummary(deps.activeTool, displayValues),
     params: effectiveParams,
     paramValues: displayValues,
     readyToApply: isSessionReadyToApply(
@@ -465,21 +394,14 @@ export function buildActiveToolPanelProps(deps: {
       deps.toolSnapshot.paramValues,
       deps.toolSnapshot.preview,
     ),
-    collapsed: deps.collapsed,
     displayUnit: deps.units.displayUnit,
     displayPrecision: deps.units.precision,
     picks: overrides.picks,
     constrainGrid: overrides.constrainGrid,
     overConstraint: overrides.overConstraint,
     readOnlyFieldKeys: overrides.readOnlyFieldKeys,
-    note: getToolPopupNote(deps.activeTool.id),
-    position: deps.position,
-    defaultPosition: deps.defaultPosition,
     onApply: deps.onApply,
     onCancel: deps.onCancel,
-    onCollapse: deps.onCollapse,
-    onExpand: deps.onExpand,
-    onMove: deps.onMove,
     onOpenField: deps.onOpenField,
   };
 }

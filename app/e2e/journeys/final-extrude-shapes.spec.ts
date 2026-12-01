@@ -5,6 +5,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import {
   createHarnessClient,
   createInputDriver,
+  setExtrudeThickness,
   type HarnessClient,
   type InputDriver,
 } from '../drivers';
@@ -29,11 +30,12 @@ async function openExtrudeAndApply(
   await page.getByTestId('rail-part-extrude').click();
   await expect(page.getByTestId('extrude-panel')).toBeVisible();
   await waitForKernel(page);
-  await expect(page.getByTestId('extrude-distance')).toHaveValue(String(DEPTH_MM));
+  await expect(page.getByTestId('extrude-distance')).toContainText(`${String(DEPTH_MM)}.00`);
   if (opts.thicknessMm !== undefined) {
-    await page.getByTestId('extrude-thickness').fill(String(opts.thicknessMm));
-    await expect(page.getByTestId('extrude-result')).toContainText(
-      opts.thicknessMm > 0 ? 'Solid' : 'Surface',
+    await setExtrudeThickness(page, opts.thicknessMm);
+    await expect(page.getByTestId('extrude-result')).toHaveAttribute(
+      'data-result',
+      opts.thicknessMm > 0 ? 'solid' : 'surface',
     );
   }
   await expect(page.getByTestId('extrude-apply')).toBeEnabled();
@@ -217,8 +219,8 @@ test.describe('final tests: five extruded shapes', () => {
       await page.getByTestId('rail-features').click();
       await page.getByTestId(`timeline-edit-${featureId}`).click();
       await expect(page.getByTestId('extrude-panel')).toBeVisible();
-      await page.getByTestId('extrude-thickness').fill('2');
-      await expect(page.getByTestId('extrude-result')).toContainText('Solid');
+      await setExtrudeThickness(page, 2);
+      await expect(page.getByTestId('extrude-result')).toHaveAttribute('data-result', 'solid');
       await page.getByTestId('extrude-apply').click();
       await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
       const solid = await readSolid(harness, 2 * (40 + 20) * DEPTH_MM);
