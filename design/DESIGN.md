@@ -365,6 +365,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 
 ### Decided
 
+- **2026-12-01 (owner) — Desktop first, phone parked:** desktop is designed and built first. Mockups are desktop 1280 × 720 only, one mockup per decision, approved before any build. Proof is tests plus `desktop-mouse` 1280 × 720 screenshots; the owner tests previews in a desktop browser. Phone inner screen work is parked until the owner asks: phone follow-ups are logged as parked items and not built, and no phone screenshots are made. Desktop behavior still follows §4 Desktop UI/UX rules; guesses are listed in `ARCHITECTURE.md` §18.
 - **2026-11-30 (owner) — Blocked-move auto-fix (Q6.1):** **Apply fix** turns a blocking dimension into a reference dimension or removes a blocking constraint; no swap offer this phase.
 - **2026-11-30 (owner) — Main UI v2 shell decisions:**
   - **Complete replacement:** the main UI v2 shell replaces the old layout completely (no top rail, no thumb rail).

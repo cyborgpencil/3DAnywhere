@@ -301,6 +301,12 @@ The Phase 0 gate numbers in `DEV-WORKFLOW.md` §6 (cold start, ten-feature rebui
 
 Design-side questions (timeline placement, box-select convention, settings placement, desktop conversion) are in `design\DESIGN.md` §15.
 
+**Desktop-first process guesses (2026-12-01, change them if wrong):**
+
+- **Review batches:** related PRs are reviewed together, one batch per group of features (for example view and shell, then sketch), with one question per feature inside the batch.
+- **CI keeps the phone tests:** the `inner-screen-touch` and `inner-screen-pen` Playwright projects keep running in CI so nothing breaks silently, but a phone-only layout regression is logged as a parked item rather than fixed while phone work is parked.
+- **No desktop checklist in reviews:** the agent checks mouse, keyboard (shortcuts, Esc, Enter) and window resizing itself and reports only gaps; the owner is not asked to walk a desktop checklist.
+
 **Guesses I made in these docs (change them if wrong):**
 
 - Size caps 500 lines per file and 80 per function.
