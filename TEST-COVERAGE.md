@@ -30,7 +30,7 @@ All three Playwright projects use Chromium only and run every journey against th
 Pen **is** tested: the `inner-screen-pen` project runs all 17 journey files (22 tests) at the inner-screen size. What it covers, exactly:
 
 - **Covered:** taps, drags and orbit drags on the canvas are sent as pen pointer events (`pointerType: "pen"`, press, move, release), and pen hover is sent as a pen move with no button. Every journey asserts the same document result as mouse and touch. `input-parity.spec.ts` also checks pen hover, that palm touches are rejected while the pen is active (emulated), and that no hover tooltip appears on touch/pen.
-- **Not pen:** two-finger pan and pinch in this project are sent as touch, as on the real device. Toolbar, menu and popup buttons are pressed with Playwright `click()` in every project, so those presses are mouse clicks even in the pen project; only canvas input goes through the pen driver.
+- **Not pen:** two-finger pan and pinch in this project are sent as touch, as on the real device. Rail, menu and popup buttons are pressed with Playwright `click()` in every project, so those presses are mouse clicks even in the pen project; only canvas input goes through the pen driver.
 - **Not covered by any automated test:** real stylus hardware (pressure, tilt, side button, real palm rejection and hover distance). The app ignores pressure and the side button by design. These stay hand checks on the device (`TESTING.md` §5).
 
 ## 2. Playwright journeys (`app/e2e/journeys/`) — 22 tests (66 runs)
@@ -142,8 +142,6 @@ Done by hand and described in `TESTING.md` §5 and `design/acceptance/README.md`
 ## 7. Open follow-ups
 
 ### TODO: desktop 2560 × 1600 setup (mouse, touch, pen)
-
-### TODO: correct "Desktop conversion deferred" in ARCHITECTURE.md
 
 ### Open question: which pen check is removed
 

@@ -31,7 +31,7 @@ export const CARD_SIZE = {
 } as const;
 /** Keeps the card this far inside the window edges. */
 export const CARD_EDGE_MARGIN_PX = 4;
-/** First x right of the left thumb rail (inset + rail width + a small gap). */
+/** First x right of the left rail (inset + rail width + a small gap). */
 const LEFT_RAIL_CLEAR_X = RAIL_EDGE_INSET + RAIL_WIDTH + CARD_EDGE_MARGIN_PX;
 
 export type FanSlotId = 'look-at' | 'home' | 'fit' | 'zoom-in' | 'iso' | 'roll-right';

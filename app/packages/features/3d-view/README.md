@@ -1,7 +1,7 @@
 # packages\features\3d-view
 
-Design folder `design\3d-view\`. Mode menu, Outliner, Constrain tool, sketch planes, rotating out of a sketch.
+Design folder `design\3d-view\`. Constrain tool, Outliner commands, and sketch plane helpers.
 
-- **Tool folders (under `src\`):** `mode-menu\`, `outliner\`, `constrain\`, `planes\`.
+- **Subfolders (under `src\`):** `constrain\`, `outliner\`, `planes\`.
 
-_Skeleton only. No source yet; step 0 started 2026-11-28. See `ARCHITECTURE.md` in the project / repo root._
+_See `ARCHITECTURE.md` in the project / repo root._

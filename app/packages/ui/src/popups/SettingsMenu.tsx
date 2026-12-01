@@ -34,7 +34,7 @@ function RecentAndSnapshotsSections(props: FileActionsMenuProps): ReactElement {
   );
 }
 
-/** Settings menu opened from the bottom-right rail button (replaces MoreMenu). */
+/** Settings menu opened from the bottom-right rail button. */
 export function SettingsMenu({ appVersion = '0.0.0', ...props }: SettingsMenuProps): ReactElement {
   const menuRef = useRef<HTMLElement>(null);
   useDialogAutoFocus(menuRef);

@@ -1,8 +1,8 @@
 # packages\ui
 
-React shell and components for the inner-screen layout: top rail, left and right rails, popups, number pad, overlays, Outliner view. `src\shell` is the only place that reads window size and the fold position.
+React shell and components for the main UI v2 layout (side rails only, no top bar; inner screen and desktop density via `--shell-scale`). `src\shell` is the only place that reads window size and the fold position.
 
-- **Public entry:** `src\index.ts` (created at step 0).
-- **Subfolders:** `shell\`, `rails\`, `popups\`, `numberpad\`, `overlays\`, `components\`.
+- **Public entry:** `src\index.ts`.
+- **Subfolders:** `shell\`, `rails\`, `popups\`, `numberpad\`, `overlays\`, `components\`, `outliner\`, `model\`, `files\`, `view-cube\`.
 
-_`src\shell\`, `src\rails\`, `src\popups\`, `src\numberpad\`, `src\overlays\`, and `src\components\` implement the Step 1 inner-screen thumb-rails sketch UI (`SketchScreen`, `TopRail`, `HintToastBar`, `ThumbRails`, `ToolPopup`, `ToolPill`, `SnapMenu`, `MoreMenu`, `ConfirmDialogs`, `NumberPad`, `SketchCanvas`, `CanvasOverlays`, `backController`, `layout`), alongside `AppShell`, `UpdatePrompt`, `RecoveryPrompt`, and `StorageFullBanner` stub. See `ARCHITECTURE.md` in the project / repo root._
+_Implements `AppShell`, `SketchScreen`, `StatusPill`, `LeftRail` (`Sketch`/`Part` toggle, tools, `Features`), `RightRail` (`Select`/`Node`/`Spline`/transforms, `Snap`/`Show`, `Undo`/`Redo`, `Settings`), `RailSliders` (`SIZE`/`STR`), `RailPullTabs`, `BottomTabs`, `FeaturesPanel` (`TimelineStrip` + `Outliner` entry), `OutlinerPanel`, `DialogControls`, `ToolPopup`, `ToolPill`, `ExtrudePanel`, `SnapMenu`, `ShowMenu`, `SettingsMenu`, `FilesMenu`, `CanvasContextMenu`, `ConfirmDialogs`, `NumberPad`, `SketchCanvas`, `CanvasOverlays`, `AxisTriad`, `ViewCubeCluster`, `ViewCubeFan`, `NewSketchPanel`, `DesktopTooltip`, `backController`, `layout`, `UpdatePrompt`, `RecoveryPrompt`, `StorageFullBanner`, and `AboutDialog`. See `ARCHITECTURE.md` in the project / repo root._

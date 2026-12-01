@@ -1,11 +1,26 @@
 # e2e
 
-Playwright journeys (`*.spec.ts`) and the input drivers.
+Playwright journeys (`*.spec.ts`) and input drivers. The single source of truth for the 17 kept journey files (22 tests × 3 projects = 66 runs) is `TEST-COVERAGE.md` in the repo root; policy lives in `TESTING.md`.
 
-- `drivers\` - the **mouse**, **touch** and **pen** drivers. Each turns a semantic step (tap here, drag from A to B) into real browser input. Pen uses the Chrome DevTools Protocol. This is the only e2e folder allowed to use raw device APIs.
-- `journeys\` - one spec per tool/feature, written once and run through all three drivers by the three Playwright projects.
-- `fixtures\` - small project files and expected document snapshots.
+## Drivers & helpers (`drivers\`)
 
-See `TESTING.md` in the project root.
+- `mouse.ts`, `touch.ts`, `pen.ts` — the **mouse**, **touch**, and **pen** drivers (`pen.ts` uses Chrome DevTools Protocol `Input.dispatchMouseEvent` with `pointerType: 'pen'`). Only `drivers\` is allowed to use raw device APIs.
+- `cameraFrames.ts` — helper queries for camera state and named-view assertions.
+- `extrudePanel.ts` — shared main UI v2 helpers: `typeOnNumberPad(page, value)` (digits, `.`, `+ − * /`, `Done`), `setExtrudeDepth(page, value)`, and `setExtrudeThickness(page, value)`.
+- `screenshot.ts` — `expectV2Screenshot` for Linux CI pixel comparisons against the `design\` v2 frames (`animations: 'disabled'`, `maxDiffPixelRatio: 0.01`, `<canvas>` masked).
 
-_App-shell smoke test (`journeys\app-shell.spec.ts`), input drivers (`drivers\mouse.ts`, `drivers\touch.ts`, `drivers\pen.ts`), input parity journey (`journeys\input-parity.spec.ts` with `fixtures\parity-point-placer.expected.json`), Step 1 sketch & close-gap parity journeys (`journeys\sketch-rect.spec.ts`, `sketch-line.spec.ts`, `sketch-circle.spec.ts`, `sketch-arc.spec.ts`, `sketch-node.spec.ts`, `close-gap.spec.ts` with `fixtures\sketchParityDoc.ts`), launch recovery journey (`journeys\recovery.spec.ts`), and `/spike.html` smoke test (`journeys\spike-smoke.spec.ts`) are in place across all three Chromium projects. See `ARCHITECTURE.md` in the project / repo root._
+## Fixtures (`fixtures\`)
+
+- `sketchParityDoc.ts` — shared expected document fixtures for sketch parity journeys.
+
+## Live main UI v2 `data-testid`s
+
+| Area                     | Key `data-testid`s                                                                                                                                                                                                                                                                                                                |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shell & status pill      | `app-shell`, `app-canvas`, `status-pill`, `toast-bar`, `axis-triad`, `desktop-tooltip`, `canvas-context-menu`                                                                                                                                                                                                                     |
+| Left rail (`LeftRail`)   | `mode-sketch`, `mode-part`, `rail-tool-sketch.line` / `.arc` / `.circle` / `.rect`, `rail-tool-dimensions.dimension`, `rail-tool-3d-view.constrain`, `rail-construct`, `rail-show-constraints`, `rail-part-extrude`, `rail-part-revolve` / `-fillet` / `-chamfer` / `-hole` / `-shell` / `-boolean` / `-pattern`, `rail-features` |
+| Right rail (`RightRail`) | `rail-select`, `rail-node`, `rail-spline`, `rail-move`, `rail-rotate`, `rail-scale`, `rail-measure`, `rail-snap`, `snap-active-dot`, `rail-show`, `rail-undo`, `rail-redo`, `rail-settings`                                                                                                                                       |
+| Sliders & pull tabs      | `rail-slider-size`, `rail-slider-str`, `rail-pull-left`, `rail-pull-right`                                                                                                                                                                                                                                                        |
+| Bottom tabs              | `bottom-tabs`, `bottom-tab-<N>`, `bottom-tab-add`, `bottom-files`                                                                                                                                                                                                                                                                 |
+| View cube & 6-button fan | `view-cube-cluster`, `view-cube-card`, `view-cube`, `view-cube-face-top` / `-front` / `-right` / `-back` / `-left` / `-bottom`, `view-cube-corner-iso-ne`, `view-tools`, `view-cube-look-at`, `view-cube-home`, `view-cube-fit`, `view-cube-zoom-in`, `view-cube-iso`, `view-cube-roll-right`                                     |
+| Dialogs, menus & panels  | `tool-popup`, `tool-popup-pill`, `extrude-panel`, `extrude-direction-flip`, `number-pad`, `snap-menu`, `show-menu`, `show-sketch-dimensions`, `show-constraints`, `settings-menu`, `files-menu`, `features-panel`, `features-open-outliner`, `outliner-panel`, `new-sketch-panel`, `about-dialog`                                 |

@@ -145,8 +145,8 @@ interface ToolSession {
 - **Solver adapter** (`packages\sketch\src\solver`): `SketchSolver.solve()` returns positions, degrees of freedom and **conflicts**, so the UI can run the decided over-constraint flow (the conflict is highlighted and named in the hint pill, ✓ Apply is greyed out until a value change resolves it, ✗ Cancel drops the new dimension; `ToolManager.applyCurrentSession` also refuses to commit while `preview().overConstraint` is set, so the sketch never stays over-constrained). Auto constraints come from `packages\sketch\src\constraints\autoConstraints.ts` (H / V within 1°, else ⊥ to the previous segment; arc tangent within 2°). A `FakeSolver` is used for tool tests.
 - **Render** (`packages\render`): sketch-normal views stay on the 2D SVG canvas in `packages\ui`. Off-axis 3D view uses `WorldViewCanvas`, a raw Three.js (`three@0.187.0`, MIT, already pinned; no `@react-three/fiber`) projection of the active sketch plane, grid, axes, and entities. Camera state (including a 50° vertical perspective FOV) is synchronized from `CameraState`. As of Step 4, tessellated bodies are drawn in the world view; model pick and box-select use CPU ray/box tests against the tessellation (not GPU id picking). WebGL2 first; keep the renderer behind a small interface so `WebGPURenderer` (automatic WebGL2 fallback) can be tried later.
 - **io** (`packages\io`): project file (`.3da`) and migrations (section 14), snapshots and recovery (section 13), binary STL, 3MF (zip via fflate), STEP through the kernel adapter, **hostile-file limits** on import (section 15). Autosave uses the browser's origin storage. There is **no cloud** (2026-11-28).
-- **UI** (`packages\ui`): React components in the regions of `design\DESIGN.md` §4: slim top rail (kept until the view-cube fan and Part screens are designed), the v2 sketch rails (`rails\SketchRails.tsx`: Sketch / Part toggle, Line, Arc, Circle, Rectangle, Dimension, Constrain, Construct, Show constraints, Undo / Redo, and Extrude when a closed or open profile exists), popup zone, number pad zone (digits plus a + − × ÷ row), canvas. Constraint glyphs (`overlays\ConstraintIcons.tsx`) select on tap and open a Delete / Swap menu on a 450 ms hold. **Density, not different apps:** the same components lay out at desktop sizes through container queries; tools contain no layout or device logic. The fold crease rule lives in `ui\src\shell` only. Canvas overlays (dimension labels, constraint icons, snap badges, loupe) are components fed by **pure placement functions** that are tested in Node.
-- **Desktop** is the same app, adapting by screen size (2026-11-28). Inner-screen navigation and tools convert automatically to desktop equivalents. Conversion rules are in `design\DESIGN.md` §4. One desktop frame so far: `design\desktop\mockups\desk-01-sketch-main.png` (2560 × 1600, 100% scaling).
+- **UI** (`packages\ui`): React components in the regions of `design\DESIGN.md` §4 (main UI v2, side rails only — no top bar): top-center `StatusPill` (`<Project> · <Part or Sketch> · <Tool>` idle format, press/hover hints, toasts, warnings, engine loading), `LeftRail` (`Sketch`/`Part` toggle, Sketch tools, Part `Extrude` + coming-later tools, `Features`), `RightRail` (`Select`, `Node`/`Spline` in Sketch mode, transforms, `Snap`, `Show`, `Undo`/`Redo`, `Settings`), `RailSliders` (`SIZE`/`STR`), `RailPullTabs` (`Features`/`Outliner`), `BottomTabs` (`Part`/`Sketch` tabs, `+` New sketch, `Files · <Project>`), `FeaturesPanel` (embedding `TimelineStrip` + `Outliner` entry), right slide-out `OutlinerPanel`, `DialogControls`, `ToolPopup`, `ToolPill`, `ExtrudePanel`, `ShowMenu`, `SettingsMenu`, `FilesMenu`, `SnapMenu`, `NumberPad` (digits plus `+ − × ÷`), `DesktopTooltip`, `CanvasContextMenu`, bottom-right `84 px` `ViewCubeCluster` + 6-button `ViewCubeFan`, bottom-left `AxisTriad`, and `SketchCanvas` / `CanvasOverlays` / `ConstraintIcons` / `DimensionLeaders`. Constraint glyphs select on tap and open a Delete / Swap menu on a 450 ms hold (or right-click). **Density, not different apps:** the same components lay out at desktop sizes through container queries and `--shell-scale` in `ui\src\shell` (the only place allowed to read window size and the fold crease); tools contain no layout or device logic. Canvas overlays are fed by **pure placement functions** tested in Node.
+- **Desktop** is the same app, adapting by screen size (2026-11-28). Inner-screen navigation and tools convert automatically to desktop equivalents (`design\DESIGN.md` §4). The v2 desktop reference frame is `design\desktop\mockups\desk-01-sketch-main.png` (`1280 × 720` CSS px; live shell scales smoothly up to `1.5×` at `2560 × 1600`).
 
 ## 9. Boundaries and size caps (enforced from the first commit, zero baseline)
 
@@ -170,13 +170,13 @@ Project root the repo root (the PC is master):
 ```
 AGENTS.md  CHANGELOG.md  ARCHITECTURE.md  DEV-WORKFLOW.md  TESTING.md  LICENSE  .gitignore
 design\    (feature folders with mockups; DESIGN.md; README.md)   <- unchanged, design only
-app\       (code and configs, part of the repo but not its root; PWA app shell, core document model/store/commands/tools, kernel interface/protocol/FakeKernel/Phase 0 OCCT worker & spike client, sketch geometry/snapping/closed-profile detection/solver interface/FakeSolver/planegcs spike runner, Step 1 Part A sketch tools & close-gap merge/idle node drag logic, main UI v2 shell in `packages\ui` — `StatusPill`, `LeftRail` (`Sketch`/`Part` toggle, tools, `Features`), `RightRail` (`Select`/`Node`/`Spline`/transforms, `Snap`/`Show`, `Undo`/`Redo`, `Settings`), `RailSliders` (`SIZE`/`STR`), `RailPullTabs`, `BottomTabs`, `FeaturesPanel` (timeline + `Outliner` entry), right-docked `OutlinerPanel`, `DialogControls`/`ToolPopup`/`ExtrudePanel`/`ShowMenu`/`SettingsMenu`/`FilesMenu`, `4x4` app number pad, bottom-right `84 px` `ViewCubeCluster` + 6-button `ViewCubeFan` with `VIEW_CUBE_CORNER`, `AxisTriad` at bottom-left, 2D SVG sketch canvas, interactive overlays, touch loupe, back-order navigation — wired on `/`, io local-first storage/autosave/recovery, input layer + pointer trace, new-tool generator, `/spike` measurement page + `api\spike-results.js` + `vercel.json`, Step 2 planegcs solver adapter plus Dimension/Constrain tools (over-constraint flow, constraint-icon overlays, dimension leaders), Step 3 view-cube / plane-aware projection / Three.js world view / New sketch on XY·XZ·YZ, Step 4 real OCCT Extrude add/cut, rebuild/preview, timeline, and model selection, Step 6 `.3da` / STL / 3MF / STEP import & export + offline precache, and full parity + tool-journey E2E running)
+app\       (code and configs, part of the repo but not its root; PWA app shell, core document model/store/commands/tools, kernel interface/protocol/FakeKernel/Phase 0 OCCT worker & spike client, sketch geometry/snapping/closed-profile detection/solver interface/FakeSolver/planegcs spike runner, Step 1 Part A sketch tools & close-gap merge/idle node drag logic, main UI v2 shell in `packages\ui` — `StatusPill`, `LeftRail` (`Sketch`/`Part` toggle, tools, `Features`), `RightRail` (`Select`/`Node`/`Spline`/transforms, `Snap`/`Show`, `Undo`/`Redo`, `Settings`), `RailSliders` (`SIZE`/`STR`), `RailPullTabs`, `BottomTabs`, `FeaturesPanel` (timeline + `Outliner` entry), right-docked `OutlinerPanel`, `DialogControls`/`ToolPopup`/`ToolPill`/`ExtrudePanel`/`ShowMenu`/`SettingsMenu`/`FilesMenu`, `4x4` app number pad, bottom-right `84 px` `ViewCubeCluster` + 6-button `ViewCubeFan` with `VIEW_CUBE_CORNER`, `AxisTriad` at bottom-left, `DesktopTooltip`, `CanvasContextMenu`, 2D SVG sketch canvas, interactive overlays, touch loupe, back-order navigation — wired on `/`, io local-first storage/autosave/recovery/codecs, input layer, new-tool generator, `/spike` measurement page + `api\spike-results.js` + `vercel.json`, Step 2 planegcs solver adapter plus Dimension/Constrain tools (over-constraint flow, constraint-icon overlays, dimension leaders), Step 3 view-cube / plane-aware projection / Three.js world view / New sketch on XY·XZ·YZ, Step 4 real OCCT Extrude add/cut, rebuild/preview, timeline, and model selection, Step 5 Outliner hierarchy, Step 6 `.3da` / STL / 3MF / STEP import & export + offline precache, Step 5 of 5 v2 shell docs & hygiene sweep, and full 74-test parity + tool-journey E2E suite running)
 _superseded\<YYYY-MM-DD>\   (only while a change is in progress)
 ```
 
-The project root also holds `.git\`, a root `.gitignore` and `LICENSE` (MIT (copyright as in LICENSE)), alongside the nested `app\.gitignore`. Design PNG frames stay out of git; the generators and docs are committed. Never commit secrets, `.env` files, or personal data. Outside the project, next to it, is the history folder (outside the repo) with `superseded\superseded-<YYYY-MM-DD>.zip` (one zip per day), `archive\` (older material, for reference only) and a `README.md`.
+The project root also holds `.git\`, `.github\pull_request_template.md`, a root `.gitignore` and `LICENSE` (MIT (copyright as in LICENSE)), alongside the nested `app\.gitignore`. Design PNG frames stay out of git; the generators and docs are committed. Never commit secrets, `.env` files, or personal data. Outside the project, next to it, is the history folder (outside the repo) with `superseded\superseded-<YYYY-MM-DD>.zip` (one zip per day), `archive\` (older material, for reference only) and a `README.md`.
 
-`app\` (installed; PWA app shell + desktop UI/UX polish + main UI v2 `packages\ui` (`shell\`, `rails\`, `popups\`, `numberpad\`, `overlays\`, `components\`, `outliner\`, `model\`, `files\`, `view-cube\`), `packages\core` document model/store/sketch & tree commands/tools, `packages\kernel` API/protocol/lanes/rebuild helpers/`FakeKernel`/Phase 0 `occt-worker` & `OcctWorkerKernel`, `packages\sketch` `geometry`/`snapping`/`loops`/`dimensions`/`constraints`/`SketchSolver`/`FakeSolver`/planegcs adapter/`planegcsSpike`, `packages\features\sketch` (`node`, `line`, `rect`, `circle`, `arc`) , `packages\features\close-gap` (`merge` Option A & idle node select/drag/hover), `packages\features\dimensions` (Dimension tool & over-constraint), `packages\features\3d-view` (Constrain tool), `packages\io\src\storage` persist hook/atomic OPFS+IndexedDB+memory backends/1 s+`visibilitychange` autosave/10-snapshot cap/recovery controller, `packages\input` normalizer/profiles/keymap/`pointerTrace`, `packages\app\src` v2 shell wiring & `manifest`, `packages\render` Three.js world view + solid tessellation, `packages\features\view-cube`, `packages\features\extrude`, `tools\new-tool.ts` & `tools\spike-baseline.ts`, `index.html`, `spike.html`, `api\spike-results.js`, `vercel.json`, `public\icons\icon.svg`, boundary fixtures, and the 74-test suite listed in `TEST-COVERAGE.md` — 52 Vitest unit/golden tests and 22 Playwright journeys across 3 projects; `.3da`/3MF serializers remain pending):
+`app\` (installed; PWA app shell + desktop UI/UX polish + main UI v2 `packages\ui` (`shell\`, `rails\`, `popups\`, `numberpad\`, `overlays\`, `components\`, `outliner\`, `model\`, `files\`, `view-cube\`), `packages\core` document model/store/sketch & tree commands/tools, `packages\kernel` API/protocol/lanes/rebuild helpers/`FakeKernel`/Phase 0 `occt-worker` & `OcctWorkerKernel`, `packages\sketch` `geometry`/`snapping`/`loops`/`dimensions`/`constraints`/`SketchSolver`/`FakeSolver`/planegcs adapter/`planegcsSpike`, `packages\features\sketch` (`node`, `line`, `rect`, `circle`, `arc`), `packages\features\close-gap` (`merge` Option A & idle node select/drag/hover), `packages\features\dimensions` (Dimension tool & over-constraint), `packages\features\3d-view` (Constrain tool), `packages\io` (`.3da`, STL, 3MF, STEP, safety caps, persist hook, atomic OPFS+IndexedDB+memory backends, 1 s+`visibilitychange` autosave, 10-snapshot cap, recovery controller), `packages\input` normalizer/profiles/keymap, `packages\app\src` v2 shell wiring & `manifest`, `packages\render` Three.js world view + solid tessellation, `packages\features\view-cube`, `packages\features\extrude`, `tools\new-tool.ts` & `tools\spike-baseline.ts` & `tools\check-budgets.ts`, `index.html`, `spike.html`, `api\spike-results.js`, `vercel.json`, `public\icons\icon.svg`, boundary fixtures, and the 74-test suite listed in `TEST-COVERAGE.md` — 52 Vitest unit/golden tests and 22 Playwright journeys across 3 projects):
 
 ```
 app\
@@ -188,19 +188,19 @@ app\
     core\src\      document  commands  tools  store  units  events
     sketch\src\    geometry  loops  snapping  dimensions  constraints  solver
     kernel\src\    api  rebuild  protocol  fake  occt-worker
-    io\src\        project  migrations  snapshots  stl  threemf  step  storage  import-limits
+    io\src\        project  migrations  snapshots  stl  threemf  step  storage  safety
     render\src\    scene  picking  camera  preview
     input\src\     pointer  gestures  profiles  keymap
-    ui\src\        shell  rails  popups  numberpad  overlays  components
+    ui\src\        shell  rails  popups  numberpad  overlays  components  outliner  model  files  view-cube
     features\
-      sketch\src\       node line rect circle arc spline snap
+      sketch\src\       node line rect circle arc shared snap spline
       dimensions\src\   dimension over-constraint
       close-gap\src\    merge
-      view-cube\src\    cube top-rail
-      3d-view\src\      mode-menu outliner constrain planes
-      extrude\          (not designed yet)
+      view-cube\src\    cube
+      3d-view\src\      constrain outliner planes
+      extrude\src\      (Step 4 Extrude commands & defaults)
       import-export\    (not designed yet)
-    app\src\       manifest
+    app\src\       manifest  files  model  outliner  spike
   e2e\         drivers  journeys  fixtures
   tools\       fixtures
   public\      wasm  icons
@@ -236,7 +236,7 @@ Paths are in the earlier prototype (not in this repo). "Idea" = reimplement from
 
 ## 14. File format and versioning
 
-- **Extension `.3da`**, already used in the breadcrumb (`design\DESIGN.md` §4).
+- **Extension `.3da`**, shown in the status pill and `Files` (`design\DESIGN.md` §10).
 - **Container** _(guess)_: a zip with `project.json` (the document, `schemaVersion`, and the app version that last saved it) and an optional mesh-cache folder. A zip stays consistent with 3MF and leaves room for meshes.
 - **`schemaVersion`:** an integer. One migration function per version, one golden test per version (`TESTING.md`). Migrations run when opening an older file.
 - **Opening an older file** _(guess)_: migrate in memory; before overwriting the stored project, keep a pre-migration snapshot (it counts toward the 10). Warn that saving stores the new format, which older app versions may not open.
@@ -269,7 +269,7 @@ The Phase 0 gate numbers in `DEV-WORKFLOW.md` §6 (cold start, ten-feature rebui
 
 - **Local log only. No remote reporting and no telemetry in Phase 1** (2026-11-28). Agents must not add any.
 - On an error, the UI shows a popup with a **screenshot and the log**, which can be shared (share sheet or copy / download) so they can be sent to the project agent (`design\DESIGN.md` §13).
-- _Guess:_ a rolling log in OPFS (about 1 MiB), including breadcrumbs (last commands, last rebuild status, memory estimate). Heartbeats are written so a next-launch recovery can tell that the tab was killed.
+- _Guess:_ a rolling log in OPFS (about 1 MiB), including a diagnostic trail (last commands, last rebuild status, memory estimate). Heartbeats are written so a next-launch recovery can tell that the tab was killed.
 - _Guess:_ Settings (or the error popup) also has "Copy diagnostics" / "Export log" when there is no current error.
 
 ## 18. Open questions and guesses
@@ -277,11 +277,10 @@ The Phase 0 gate numbers in `DEV-WORKFLOW.md` §6 (cold start, ten-feature rebui
 **Decided (2026-11-28):**
 
 - **Where to track work** (resolved 2026-11-30): **a private Notion tracker only, for now**. No public GitHub Issues, no GitHub Projects and no other public tracking surface. GitHub tracking can be added later, when the project is open-sourced. See `DEV-WORKFLOW.md` §9.
-- The step-1 sketch UI (rails, popups, number pad on screen) is merged. Remaining Phase 1 steps 2–6 proceed without mid-roadmap review PRs; only step 7 is left open for the owner's review (`DEV-WORKFLOW.md` §5–§6).
-- The step-1 sketch UI is merged. The owner later directed remaining Phase 1 steps to continue without mid-roadmap review PRs; only step 7 is left open for review (see `DEV-WORKFLOW.md` §6).
+- The step-1 sketch UI is merged. The owner later directed remaining Phase 1 steps to continue without mid-roadmap review PRs; only step 7 is left open for review (see `DEV-WORKFLOW.md` §5–§6).
 - **Storage mechanics:** OPFS for projects and snapshots, IndexedDB for the index, 1 s debounce, `storage.persist()` on first launch, atomic write-then-replace.
 - **Display unit:** stored per project in the file.
-- **Step 1 scope (sketch UI):** the inner-screen layout on every screen size (mouse fully working); app number pad; Circle Center + diameter and Arc 3-point only; Construct an inert placeholder; back order, rail inset, first-run hint, shortcut map and no stylus side-button / pressure as in `design\DESIGN.md` §§4, 5, 10, 14. Desktop conversion deferred.
+- **Main UI v2 shell (2026-11-30):** side rails only (no top rail, no thumb rail), bottom-right view cube + fan, v2 desktop reference `desk-01-sketch-main.png` (`1280 × 720`, scaling up to `1.5×` at `2560 × 1600`), Extrude dialog defaults, and single source of truth (`design\DESIGN.md` §15).
 
 **Open questions (need an answer before the step that uses them):**
 
@@ -340,56 +339,52 @@ Design-side questions (timeline placement, box-select convention, settings place
 - `ToolSession` adds optional `setParam`, `unlockParam`, and `getParamValues` hooks, `ToolContext.snap` adds optional `SnapQueryOptions`, and `InputNormalizerOptions` adds optional `canDragSelectionAt` so single-finger touch drag moves a selected node when starting on it and orbits on empty or unselected space.
 - Dragging or merging a sketch node unlocks any locked driving dimension attached to that node or its incident lines and updates incident dimension values; `mergeSketchPointsCommand` rewires entity/dimension/constraint references and prunes degenerate lines and collapsed multi-point records.
 - Closed-profile detection uses planar half-edge face-walk over non-construction line/arc edges (positive-area bounded faces) plus non-construction circles, deterministically labeled `Profile N · closed`; standalone arcs report `open path` (`Arc N · open path`) and open line chains report `Shape is open · N open ends`.
-- **Step 1 Part B UI guesses:**
-  - Sketch-normal views stay on the 2D SVG canvas (`SketchCanvas` + `CanvasOverlays`). Off-axis 3D view uses the Three.js world view added in Step 3. The top rail shows a live view label and SKETCH / 3D VIEW mode.
-  - Orbit (idle one-finger drag on empty/unselected space, mouse middle-drag, and view-cube drag) is live in 3D as of Step 3; sketch-normal views keep two-finger / `Shift`+middle pan and wheel zoom-at-cursor.
-  - The view-cube cluster is shown on the canvas (top-right, just below the top rail) as of Step 3.
-  - Vertical rail and popup `top` offsets use CSS `clamp(...)` anchored to the 752 × 835 dp inner-screen values (`uy: 262`, `ly: 428`, `popy: 410`) so controls remain unclipped on shorter viewports such as 1280 × 720, while `.shell-prompts` shifts to `left: 84px` (`max-width: 280px`) to clear the left rail and stay left of the `x = 376` fold crease.
+- **V2 UI & feature guesses (Steps 1–7):**
+  - Sketch-normal views stay on the 2D SVG canvas (`SketchCanvas` + `CanvasOverlays`). Off-axis 3D view uses the Three.js world view (`WorldViewCanvas`). `StatusPill` shows `<Project> · <Part or Sketch> · <Tool>` when idle, plus hover/press hints, toasts, warnings, and engine loading status.
+  - Orbit (idle one-finger drag on empty/unselected space, mouse middle-drag, and view-cube drag) is live in 3D; sketch-normal views keep two-finger / `Shift`+middle pan and wheel zoom-at-cursor.
+  - Vertical rail and popup `top` offsets use CSS `clamp(...)` anchored to the 752 × 835 dp inner-screen values so controls remain unclipped on shorter viewports such as 1280 × 720, while `.shell-prompts` shifts to `left: 84px` (`max-width: 280px`) to clear the left rail and stay left of the `x = 376` fold crease.
   - The 4×4 app number pad places a 2-column `Done` button in the bottom-right row (`Next ⇥` sits above `−` in column 4), clears the initial display buffer on the first digit press, and accepts hardware keyboard digits/`.`, `−`, `Backspace`, `Tab`, `Enter` when open (via `<input inputMode="none">` on focused popup fields or window key fallback).
   - Tapping empty canvas shrinks an expanded tool popup to a pill only once the active session has committed shape geometry (not during hover or rubber-band placement), leaving active chaining or mid-placement taps uninterrupted.
   - Back navigation uses a single `history.pushState` sentinel (`threeDaBackGuard`) and lets a second Back press exit normally once the "Leave 3DAnywhere?" prompt is visible so the user is never trapped; `Delete`/`Backspace` when idle deletes the selected node and incident entities/dimensions/constraints in one undoable batch.
-  - Step 1/2 inert placeholders (Construct, Spline, More menu items, and Assembly mode) stay dimmed/disabled; Extrude is live as of Step 4 and the Outliner is live as of Step 5. Dimension, Constrain, the constraint-icons toggle, Finish sketch, New sketch on XY/XZ/YZ, the view cube, 3D view, Model mode, the timeline, model selection, and the Outliner are live. Construct, Spline, Plane, Axis, Measure, Move, Assembly, Use selected face, and Add plane stay dimmed/disabled.
+  - Inert coming-later placeholders (`Construct`, `Spline`, `Revolve`/`Fillet`/`Chamfer`/`Hole`/`Shell`/`Boolean`/`Pattern`, `Move`/`Rotate`/`Scale`/`Measure`, `Command search`, `Use selected face`, `Add plane`) stay dimmed/disabled. `Extrude`, `Dimension`, `Constrain`, `Show`, `New sketch` on XY/XZ/YZ, the view cube + fan, 3D view, `Part` mode, `Features` timeline, model selection, and `Outliner` are live.
 
 - **Step 2 guesses:**
   - Canvas scale stays **4 CSS px per mm** at zoom 1 (integer canvas-center origin, Y up).
-  - Constraint icons are shown by default, always shown while Constrain is active, and hidden/shown by the top-rail toggle (the reading in `design\DESIGN.md` §8 / §15).
+  - Constraint icons are shown by default, always shown while Constrain is active, and hidden/shown by `Show cons.` on the left rail and `Show` menu on the right rail (`design\DESIGN.md` §8 / §15).
   - While the Dimension tool is active, constraint icons stay visible but are not tappable (`pointer-events: none`) so mid-edge picks reach the line; tap-to-delete works when Dimension is not the active tool. Existing dimension pills also become non-interactive once Dimension has an active pick, so a placement tap is not stolen by a label.
   - Auto-added constraints while drawing are horizontal / vertical on axis-aligned rectangle and line segments.
-  - Dimension stays on after Apply (tap Dimension again to leave). A complete pick can be applied without a second label-placement tap; the default label offset from `computeDimensionGeometry` is used.
+  - Dimension stays on after ✓ OK (tap Dimension again or press `Esc` to leave). A complete pick can be applied without a second label-placement tap; the default label offset from `computeDimensionGeometry` is used.
   - The 11 constraint types, the over-constraint flow (✓ greyed out until resolved, ✗ Cancel drops it) and driving/reference types follow `design\DESIGN.md` §§7–8.
   - Unit tests use `FakeSolver` where WASM is not required; the browser app and Playwright journeys use the real planegcs adapter.
 
 - **Step 3 guesses:**
-  - View-cube button rows stay visible; fold-away remains an open design question (`design\DESIGN.md` §15).
-  - Cube placement sits just below the top rail, right of the fold and left of the right rail (x clamped toward the mockup 618, size 52), so the button rows do not cover the sketch work area. The mockup y=212 is a composition frame, not the live y.
-  - Perspective uses a 50° vertical field of view. The Pan button is a toast hint (two fingers or Shift+middle), not a pan-mode tool. Fit-all frames the AABB of sketch points in the active plane.
-  - Finish sketch discards an in-progress tool, clears the active sketch, and frames default iso. With no sketch open, the right rail is New sketch / Plane / Axis / Extrude / Measure / Move (all but New sketch inert).
-  - New sketch supports the three base planes fully. Use selected face and Add plane are shown disabled until Step 4. Model and Assembly stay disabled.
-  - XZ sketch Y is −Z in world space because `yAxis = normalize(cross(normal, xAxis))` (right-handed). Factory base-plane normals are not changed.
-  - Sketch-normal stays on the 2D SVG canvas; off-axis 3D uses the Three.js world view, including tessellated solids as of Step 4.
+  - Perspective uses a 50° vertical field of view. Fit-all frames the AABB of sketch points in the active plane.
+  - Switching to `Part` mode (or opening Extrude) discards an in-progress tool and frames default iso. New sketch (`+` on `BottomTabs`) supports the three base planes fully; `Use selected face` and `Add plane` stay disabled.
+  - XZ sketch Y is −Z in world space (`yAxis = normalize(cross(normal, xAxis))`, right-handed). Factory base-plane normals are not changed.
+  - Sketch-normal stays on the 2D SVG canvas; off-axis 3D uses the Three.js world view, including tessellated solids.
 
 - **Step 4 guesses:**
-  - Default Extrude distance is 10 mm; default direction is positive along the sketch-plane normal (negative and symmetric are available). Operation is Add (new body) or Cut (subtract from the selected body, or the previous body if none is selected).
+  - Default Extrude distance is 10 mm; default direction is positive along the sketch-plane normal (with `One side | Both` and `extrude-direction-flip`). Operation is Add / Cut / New when another body exists (cut subtracts from the selected body, or the previous body if none is selected).
   - All closed profiles in the active sketch are extruded together as one feature (`profileId` is null). Opening Extrude frames default iso. Preview uses the kernel `preview` lane (latest-wins, does not replace last-good). Apply uses `commit` and tessellates at `standard` quality (0.15 mm; preview 0.5 mm, fine 0.05 mm).
-  - The timeline is a compact strip at the lower-left of the canvas, left of the fold crease (x < 376), above the bottom edge. The hint/toast bar stays top-center.
-  - Face / Edge / Body filters appear on the right rail when no sketch is open (more than one can be on). Default: Body. Tap replaces; Shift or the Multi toggle adds. Box select: when no sketch is open, one-pointer canvas drag is box select (left-to-right fully inside, right-to-left crossing). Orbit in that state stays on the view cube (and existing two-finger / right-button mappings).
-  - Selection highlight is turquoise. Model mode is 3D view plus selection filters; the top-rail label reads MODEL when Model is chosen and the camera is off-axis.
-  - Mesh export in this step is STL only; 3MF stays for a later step. Use selected face and Add plane stay disabled. Fillet, chamfer, hole, and combine are not started.
+  - Timeline lives inside the left slide-out `FeaturesPanel` (`TimelineStrip`). The top-center `StatusPill` shows hints, toasts, and status.
+  - Face / Edge / Body filters appear in Part mode (more than one can be on). Default: Body. Tap replaces; Shift or the Multi toggle adds. Box select: in Part mode (`Select` active), one-pointer canvas drag is box select (left-to-right fully inside, right-to-left crossing).
+  - Selection highlight is turquoise. Model selection uses CPU ray/box tests against the tessellation in `WorldViewCanvas`.
+  - Fillet, chamfer, hole, and combine remain held.
   - Vitest uses `FakeKernel`. The production app and Playwright (`vite build --mode test`) use the real OCCT worker.
 
 - **Step 5 guesses:**
-  - The Outliner starts closed and opens from the top-rail button. Docked width is 360 px, left of the fold crease (x < 376). Undock by dragging the header or tapping Dock; drop on the left half or tap Dock to redock. Floating position is session-only.
+  - `OutlinerPanel` starts closed and slides out from the right via `rail-pull-right` or `Features → Outliner` (hiding `STR` while open). Undock by dragging the header or tapping Dock; drop back to redock. Floating position is session-only.
   - Search filters by name substring and keeps ancestors visible. Eye and lock sit on each row. The row menu is Isolate, Rename, Duplicate, Delete, Move up, and Move down (Move up/down are for accessibility and tests; the handle still drags).
   - Isolate hides every other body/sketch/folder/component under the same parent in one undo batch. Show all unhides every node. Duplicate is enabled for component, folder, and sketch only. Delete has no confirmation (undo is enough) and is blocked for the root assembly, the last component, and locked nodes. Lock blocks rename/delete/reparent/reorder; show/hide still works.
   - Single selection. Tapping a sketch opens it and looks at its plane. Tapping a component makes it active. Header actions add a folder or a component (with XY/XZ/YZ planes) under the selected container. Hidden nodes or hidden ancestors are omitted from the 3D solid view.
 
 - **Step 6 guesses:**
 - A `.3da` file is a zip with `project.json` (document, `schemaVersion`, stamped `appVersion`, `savedAt`) and optional `imports/` attachments. Schema 1 is current (identity migration). Newer schemas are refused. File picker only (no Web Share Target).
-- File commands live in the More menu; tapping the project name opens the same menu. New project flushes autosave and replaces the session. Delete always confirms. Duplicate copies the document and attachments under a new id and a numeric name suffix.
+- File commands live in `Files` (`FilesMenu` on `BottomTabs`) and `Settings` (`SettingsMenu` on `RightRail`). New project flushes autosave and replaces the session. Delete always confirms. Duplicate copies the document and attachments under a new id and a numeric name suffix.
 - Unitless STL is treated as mm; 3MF `unit` is converted to mm; there is no import-units prompt. Safety caps stay as §15 (50 MiB / 200 MiB / 20:1 / 2M triangles / nesting 16 / 30 s / no path traversal / no DOCTYPE).
 - STL and 3MF import create mesh bodies under the active component (`sourceFeatureId` is null), listed in the Outliner but not on the feature timeline. STEP import goes through the kernel after safety checks and keeps source bytes for re-export.
 - Export STL/3MF includes every visible body (tessellated kernel solids plus imported meshes). Export STEP includes kernel solids only; a mesh-only project is told to use STL or 3MF. Share uses `navigator.share` when available, otherwise a download.
-- Offline use is the PWA precache of the app shell and the full engine (both WASM files and the kernel worker): one online visit is enough to model offline (`e2e/journeys/offline-engine.spec.ts`). The 10-snapshot store and launch recovery prompt are unchanged; the More menu can restore a snapshot (with confirm).
+- Offline use is the PWA precache of the app shell and the full engine (both WASM files and the kernel worker): one online visit is enough to model offline (`e2e/journeys/offline-engine.spec.ts`). The 10-snapshot store and launch recovery prompt are unchanged; `Files` / `Settings` can restore a snapshot (with confirm).
 
 - **Main UI v2 sketch update guesses (2026-11-30):**
 - Open-sketch Extrude: `thicknessMm` 0 makes a surface (a face prism, `volumeMm3` 0); a thickness offsets the open path into a wall centred on it, then extrudes a solid. The FakeKernel mirrors this in `kernel\src\fake\featureShapes.ts`.
@@ -401,7 +396,7 @@ Design-side questions (timeline placement, box-select convention, settings place
 
 - **Main UI v2 shell rebuild step 2 guesses (2026-11-30):**
   - `SIZE` slider scales node and glyph display (`0.7–1.6×`, default `1.0`, driven via CSS `--node-size-scale` and `SketchCanvas` node radii) and `STR` slider sets `snapRadiusPx` (`4–32 px`, default `14 px`); both persist in device-only `localStorage` (`3da.ui.deviceSettings.v1`), never in `.3da` project files; `STR` hides while the Outliner or right-edge menus (`Show`, `Settings`, `Files`) are open.
-  - View cube placement reads one exported constant (`VIEW_CUBE_CORNER = 'bottom-right'` in `packages\ui\src\view-cube\viewCubeLayout.ts`); `ViewCubeFan` arranges 10 round buttons in two arcs up and left of the cube so every legacy view command (look at, home, fit all, zoom in with 450 ms hold for zoom out, zoom out, persp/ortho, roll left/right, pan hint, iso) remains reachable alongside the 6 satellite face chips (`TOP`/`BOT`/`FRT`/`BCK`/`LFT`/`RGT`) and the 44 px drag handle.
+  - View cube placement reads one exported constant (`VIEW_CUBE_CORNER = 'bottom-right'` in `packages\ui\src\view-cube\viewCubeLayout.ts`), superseded by step 3c's `84 px` cube + 6-button fan below.
   - Open-sketch Extrude renders a secondary `Body` segmented row (`Add | Cut | New`) only when thickened (`thicknessMm > 0`) and another body already exists, while keeping the read-only `Result` (`Surface | Solid`) row (`ExtrudePanel.tsx`).
   - `NumberPad` sits left of the `STR` slider and above the bottom-right view-cube fan (`bottom: clamp(292px, 42vh, 326px)`) so it never overlaps the fan on inner-screen or desktop viewports.
   - `sketch.rect` currently exposes only `2-point corner` in its `Type` segmented row (Center rectangle mode is not yet implemented).
@@ -423,4 +418,4 @@ Design-side questions (timeline placement, box-select convention, settings place
 
 - **Step 7 guesses:**
 - CI enforces the §16 gzipped JS cap of 500 KiB (no WASM, no source maps). Phase 0 kernel gates stay the first performance bar and are not re-measured in this step. Other §16 figures (INP, fps, triangle warn) stay guesses until measured on the inner-screen device during acceptance.
-- About in the More menu summarizes MIT / LGPL modules and points at `licenses/NOTICE.md`. LGPL WASM stays a separate Vite asset and can be replaced by upgrading the npm package or swapping the `.wasm` file.
+- `About` in `Settings` (`SettingsMenu`) summarizes MIT / LGPL modules and points at `licenses/NOTICE.md`. LGPL WASM stays a separate Vite asset and can be replaced by upgrading the npm package or swapping the `.wasm` file.
