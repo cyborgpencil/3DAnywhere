@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-01
 
+- **Frames: DE-21 desktop proposals** (design only; no app change; branch `design/desktop-mockups`). 18 new desktop 1280 × 720 frames, status proposed: `viewport-0N` (today's 3D look vs lit look, before/after), `view-sync-0N` (Ortho / Persp framing, two-way cube sync), `move-gizmo-0N`, `move-0N` (one Move for solids, sketches and entities, Features row), `svg-0N` (import dialog, drag and drop, export), `feature-audit-0N` ("coming later" controls turned on) and `desktop-extras-0N` (shortcut help, box select, cursor coordinates, selection menu). Shared parts in `design\mockup-kit\desktop_kit.py`, which reads the existing shell CSS, desktop density and icons. Registry and an "Outdated frames" list added to `design\README.md`.
+  - _Why:_ DE-21 step 3, desktop mockups for the DE-21 features, same look as today. _Old files:_ none (existing frames untouched).
+
 - **Frames: the approved view cube and fan in every v2 frame** (design only; no app change). `main-ui-inner-v2`, `main-ui-inner-v2-outliner`, `desk-01-sketch-main` and the 16 sketch frames were re-rendered in place with the camera-synced cube and the `Ortho | Persp`, `90° CCW`, `90° CW`, `Fit`, `Look at…` fan of `view-cube-01-rotate-lock.png`, drawn by one shared block in `design\mockup-kit\view_cube_kit.py` (FRONT, RIGHT, TOP in Part and 3D view; TOP only in Ortho on the XY sketch plane). The desktop cube moved left to clear the `STR` slider. Registry and `design\view-cube\README.md` updated.
   - _Why:_ the older frames still drew the previous cube and 6-button fan. _Old files:_ none (frames re-rendered in place).
 

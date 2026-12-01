@@ -9,11 +9,18 @@
   | `sketch\mockups\` | `sketch-N-<step>-vN.png` (16) | `sketch_v2.py` → `sketch-N-*.html` (reuses the shell CSS) |
   | `desktop\mockups\` | `desk-01-sketch-main.png` (1) | `desktop_v2.py` → `desk-01-sketch-main.html` (reuses the shell CSS) |
   | `view-cube\mockups\` | `view-cube-01-rotate-lock.png` (1) | `view_cube_v2.py` → `view-cube-01-rotate-lock.html` (reuses the shell CSS; part and cube projected with the same camera) |
-  | `mockup-kit\` | — | `view_cube_kit.py`: the view cube + fan block shared by every frame (cube drawn with the frame's camera: FRONT, RIGHT, TOP in Part / 3D view, TOP only on the XY sketch plane); running it rewrites that block in the two `main-ui-inner-v2*.html` pages in place. `render_v2.py`: headless Chrome + Pillow. Inner screen: 868 × 964 CSS px at 2.6x, cropped to 2256 × 2504. Desktop: `--size 1280x720 --scale 1`. |
+  | `viewport\mockups\` | `viewport-0N-*.png` (3, desktop) | `viewport_v2.py` (DE-21 proposal: today's flat 3D view vs lit view, split before/after) |
+  | `view-sync\mockups\` | `view-sync-0N-*.png` (3, desktop) | `view_sync_v2.py` (DE-21: Ortho / Persp keeps framing; two-way cube sync) |
+  | `move-gizmo\mockups\` | `move-gizmo-0N-*.png` (2, desktop) | `move_gizmo_v2.py` (DE-21: axis arrows, plane squares, snapping, numeric entry) |
+  | `move\mockups\` | `move-0N-*.png` (2, desktop) | `move_v2.py` (DE-21: one Move tool for solids, sketches, sketch entities; timeline row) |
+  | `svg\mockups\` | `svg-0N-*.png` (3, desktop) | `svg_v2.py` (DE-21: import dialog, drag and drop, export from Settings) |
+  | `feature-audit\mockups\` | `feature-audit-0N-*.png` (2, desktop) | `feature_audit_v2.py` (DE-21: "coming later" controls turned on: Measure, Construct, Command search) |
+  | `desktop-extras\mockups\` | `desktop-extras-0N-*.png` (3, desktop) | `desktop_extras_v2.py` (DE-21: shortcut help, box select + hover + cursor coordinates, selection right-click menu) |
+  | `mockup-kit\` | — | `view_cube_kit.py`: the view cube + fan block shared by every frame (cube drawn with the frame's camera: FRONT, RIGHT, TOP in Part / 3D view, TOP only on the XY sketch plane); running it rewrites that block in the two `main-ui-inner-v2*.html` pages in place. `desktop_kit.py`: shared desktop 1280 × 720 frame parts for the DE-21 frames (reads the shell CSS, desktop density and icons from the existing pages, so nothing is copied) and a small painter's renderer for the 3D part in today's flat look or the proposed lit look. `render_v2.py`: headless Chrome + Pillow. Inner screen: 868 × 964 CSS px at 2.6x, cropped to 2256 × 2504. Desktop: `--size 1280x720 --scale 1`. |
 - Inner-screen frames are one full app screen at the native size of the **inner screen**, **2256 × 2504 px** (unfolded and held upright like a book, fold top to bottom). The desktop frame is **1280 × 720 CSS px** (the `desktop-mouse` test size), following `DESIGN.md` §4 Desktop UI/UX rules.
 - `-v1` / `-v2` in a sketch frame name is the frame's revision inside the v2 set, not the old layout.
 - **Look:** graphite `#1b1e21`, turquoise `#2ec4c6` (major accent), orange `#ff8a3d` (minor accent). The shared look and layout rules every screen follows are the UI consistency checklist in `DESIGN.md` §4.
-- **How to re-render** (Python 3, Google Chrome or Chromium, Pillow): `python mockup-kit\view_cube_kit.py` (after a view cube change), `python sketch\mockups\sketch_v2.py`, `python desktop\mockups\desktop_v2.py` and `python view-cube\mockups\view_cube_v2.py`, then `python mockup-kit\render_v2.py <page>.html …` (add `--size 1280x720 --scale 1` for the desktop page). PNGs are written next to the HTML and replace the old ones in place (no copies).
+- **How to re-render** (Python 3, Google Chrome or Chromium, Pillow): `python mockup-kit\view_cube_kit.py` (after a view cube change), `python sketch\mockups\sketch_v2.py`, `python desktop\mockups\desktop_v2.py` `python view-cube\mockups\view_cube_v2.py` and the DE-21 desktop generators (`viewport_v2.py`, `view_sync_v2.py`, `move_gizmo_v2.py`, `move_v2.py`, `svg_v2.py`, `feature_audit_v2.py`, `desktop_extras_v2.py` in their `mockups\` folders), then `python mockup-kit\render_v2.py <page>.html …` (add `--size 1280x720 --scale 1` for desktop pages). PNGs are written next to the HTML and replace the old ones in place (no copies).
 - **One frame per screen state.** When a frame changes, re-render it in place; when a frame is retired, delete its source and remove its row here. Retired frames are not listed (history is in `CHANGELOG.md`). A frame change triggers the docs-and-tests sweep in `DEV-WORKFLOW.md`.
 
 ## Frame registry
@@ -42,3 +49,29 @@ Every frame, what it shows, its build status (**built** / **partial** / **not bu
 | `sketch\mockups\sketch-15-sketch-in-3d-view-v1.png` | Sketch 1 in the 3D view, still editable on its plane. | partial | `WorldViewCanvas`, `overlayProjector.ts`; gap: 3D solid look (shading / material) |
 | `sketch\mockups\sketch-16-new-sketch-on-face-v1.png` | New sketch on a selected body face. | partial | `NewSketchPanel`; gap: Use selected face not built |
 | `desktop\mockups\desk-01-sketch-main.png` | Desktop, 1280 × 720: the same rails at desktop density (labels at least 11 px), Rectangle dialog, a hover tooltip on a disabled control ("Measure: coming later"), the empty-canvas right-click menu (Undo Ctrl+Z, Redo Ctrl+Y, Fit all, Leave tool Esc), the crosshair while drawing, the camera-synced cube (TOP only, the canvas looks down at XY) with the `Ortho | Persp` fan at the bottom right, and the bottom tabs. | built | `LeftRail`, `RightRail`, `DesktopTooltip`, `CanvasContextMenu`, `ViewCubeCluster` |
+| `viewport\mockups\viewport-01-before.png` | Desktop, Part mode: today's 3D view (flat grey faces, mesh diagonals visible, hard grid edge). Reference only. | built | `WorldViewCanvas` |
+| `viewport\mockups\viewport-02-after.png` | Proposed 3D view look: key + fill + sky/ground light, matte faces, thin edge lines, soft contact shadow, grid fading with distance, subtle background gradient; numbered notes. | proposed | `WorldViewCanvas` (DE-21) |
+| `viewport\mockups\viewport-03-before-after.png` | The same view split: left today, right proposed. | proposed | `WorldViewCanvas` (DE-21) |
+| `view-sync\mockups\view-sync-01-persp.png` | Persp: target and on-screen size marked (dashed box) for the Ortho / Persp switch. | proposed | camera, `ViewCubeFan`, `StatusPill` (DE-21) |
+| `view-sync\mockups\view-sync-02-ortho.png` | The same view in Ortho with the same framing; fan, pill and cube agree. | proposed | camera, `ViewCubeFan` (DE-21) |
+| `view-sync\mockups\view-sync-03-cube-drag.png` | Dragging the cube orbits the view (grab cursor); cube and canvas share the camera. | proposed | `ViewCubeCluster` (DE-21) |
+| `move-gizmo\mockups\move-gizmo-01-drag-axis-snap.png` | Move gizmo on a selected body: X arrow dragged with 1 mm snap dots, ghost of the start position, live readout, Move panel (X, Y, Z, Snap, Cancel, OK). | proposed | move gizmo (DE-21) |
+| `move-gizmo\mockups\move-gizmo-02-plane-numeric.png` | XY plane square dragged while typing an exact X value in the Move panel. | proposed | move gizmo (DE-21) |
+| `move\mockups\move-01-sketch-in-3d-timeline.png` | The same Move tool on a whole sketch in the 3D view (G), with the Features list showing the new Move 1 row. | proposed | move tool, Features (DE-21) |
+| `move\mockups\move-02-sketch-entities-in-plane.png` | Move inside a sketch: 4 selected entities, X and Y handles only, Z greyed in the panel. | proposed | move tool (DE-21) |
+| `svg\mockups\svg-01-import-dialog.png` | Import SVG dialog: preview, units in file, scale, size, place on, curves, join tolerance. | proposed | SVG import (DE-21) |
+| `svg\mockups\svg-02-drag-drop.png` | Dropping an .svg file on the canvas. | proposed | SVG import (DE-21) |
+| `svg\mockups\svg-03-export-menu.png` | Settings menu with Import SVG… / Export sketch as SVG… (and Keyboard shortcuts), and the Export dialog. | proposed | `SettingsMenu`, SVG export (DE-21) |
+| `feature-audit\mockups\feature-audit-01-measure-construct.png` | Measure in use (distance, ΔX, ΔY) and a construction line; note lists which "coming later" controls turn on. | proposed | `RightRail`, `LeftRail` (DE-21); re-check against the DE-21 feature audit |
+| `feature-audit\mockups\feature-audit-02-command-search.png` | Command search (Ctrl+K or /) over the 3D view. | proposed | command search (DE-21) |
+| `desktop-extras\mockups\desktop-extras-01-shortcut-help.png` | Keyboard shortcut overlay (? or F1). | proposed | shortcut help (DE-21) |
+| `desktop-extras\mockups\desktop-extras-02-box-select-hover-status.png` | Crossing box select, hover highlight, cursor coordinates in the bottom bar. | proposed | selection, `BottomTabs` (DE-21) |
+| `desktop-extras\mockups\desktop-extras-03-selection-context-menu.png` | Right-click menu on a selection (Move, Duplicate, Copy, Paste, Construct, Hide, Delete). | proposed | `CanvasContextMenu` (DE-21) |
+
+## Outdated frames (DE-21, not re-rendered)
+
+These existing frames stay as they are; the parts listed are superseded by the DE-21 desktop frames above once that work lands:
+- `desktop\mockups\desk-01-sketch-main.png`: the "Measure: coming later" tooltip and greyed Construct / Spline (turned on in `feature-audit-01`); the empty-canvas right-click menu lacks Paste, Grid and Snap (`desktop-extras-03`).
+- `main-ui\mockups\main-ui-inner-v2.png` and `sketch\mockups\sketch-15-sketch-in-3d-view-v1.png`: the 3D solid look (lighting, edges, shadow) follows `viewport-02-after`; Move / Rotate / Scale / Measure on the right rail are live (`move-gizmo-01`).
+- `sketch\mockups\sketch-16-new-sketch-on-face-v1.png`: Use selected face and Add plane were "coming later" (turned on per the DE-21 audit).
+- `view-cube\mockups\view-cube-01-rotate-lock.png`: still the reference for the cube and fan; the drag-to-orbit and Ortho / Persp framing details are in `view-sync-0N`.
