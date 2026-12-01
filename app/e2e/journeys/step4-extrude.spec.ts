@@ -3,6 +3,7 @@ import type { ProjectDocument } from '@3da/core';
 import {
   createHarnessClient,
   createInputDriver,
+  enterNumericValue,
   expectV2Screenshot,
   setExtrudeDepth,
   type HarnessClient,
@@ -102,7 +103,13 @@ test.describe('step 4 extrude and timeline journey', () => {
       await expect(page.getByTestId('extrude-apply')).toBeEnabled();
       await expectV2Screenshot(page, 'part-extrude-dialog.png');
 
-      await page.getByTestId('extrude-apply').click();
+      if (testInfo.project.name === 'desktop-mouse') {
+        await page.getByTestId('extrude-distance').focus();
+        await expect(page.getByTestId('extrude-distance')).toBeFocused();
+        await page.keyboard.press('Enter');
+      } else {
+        await page.getByTestId('extrude-apply').click();
+      }
       await expect(page.getByTestId('status-pill')).toContainText('Extrude applied');
       await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
 
@@ -180,8 +187,33 @@ test.describe('step 4 extrude and timeline journey', () => {
 
       await page.getByTestId(`timeline-edit-${featureId}`).click();
       await expect(page.getByTestId('extrude-panel')).toBeVisible();
-      await setExtrudeDepth(page, 20, driver.kind);
-      await page.getByTestId('extrude-apply').click();
+      if (testInfo.project.name === 'desktop-mouse') {
+        await expect(page.getByTestId('extrude-distance')).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.getByTestId('extrude-direction-one-side')).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.getByTestId('extrude-direction-both')).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.getByTestId('extrude-direction-flip')).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.getByTestId('extrude-cancel')).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.getByTestId('extrude-apply')).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.getByTestId('extrude-distance')).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(page.getByTestId('extrude-apply')).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(page.getByTestId('extrude-cancel')).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(page.getByTestId('extrude-direction-flip')).toBeFocused();
+        await page.getByTestId('extrude-distance').click();
+        await expect(page.getByTestId('extrude-distance-input')).toBeFocused();
+        await enterNumericValue(page, driver.kind, '20', 'apply');
+      } else {
+        await setExtrudeDepth(page, 20, driver.kind);
+        await page.getByTestId('extrude-apply').click();
+      }
       await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
       const afterEdit = await harness.readDocument();
       const edited = afterEdit.nodes[afterEdit.activeComponentId];

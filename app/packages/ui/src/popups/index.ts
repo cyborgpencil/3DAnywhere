@@ -1,5 +1,12 @@
 export { CanvasContextMenu, type CanvasContextMenuProps } from './CanvasContextMenu';
 export {
+  collectFocusableElements,
+  handleDialogClosedFieldKeyDown,
+  handleDialogContainerKeyDown,
+  handleDialogFieldKeyDown,
+  type DialogFieldKeyOptions,
+} from './dialogHooks';
+export {
   LeaveAppDialog,
   LeaveToolDialog,
   type LeaveAppDialogProps,

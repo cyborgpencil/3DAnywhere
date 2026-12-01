@@ -13,6 +13,11 @@ import {
 } from '@3da/io';
 import { App } from './App';
 import {
+  handleDialogClosedFieldKeyDown,
+  handleDialogContainerKeyDown,
+  handleDialogFieldKeyDown,
+} from '@3da/ui';
+import {
   createPwaUpdateController,
   type RegisterSwCallbacks,
   type RegisterSwFn,
@@ -536,18 +541,217 @@ describe('App shell, storage recovery, and update prompt', () => {
       expect(findByTestId(h8.rootEl, 'number-pad')).not.toBeNull();
       expect(findByTestId(h8.rootEl, 'field-keypad-toggle')).toBeNull();
       act(() => {
-        (findByTestId(h8.rootEl, 'numpad-done') as HTMLButtonElement).click();
+        (findByTestId(h8.rootEl, 'popup-input-width') as HTMLElement).dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+        );
       });
+      expect(findByTestId(h8.rootEl, 'tool-popup')).not.toBeNull();
     }
     act(() => {
       h8.runtime.setLastInputDevice('mouse');
     });
 
+    // Desktop dialog Tab/Shift+Tab full-dialog walk, pad-open Tab Next, and single-Enter apply.
+    const tabKey = (shiftKey = false) => {
+      act(() => {
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true }),
+        );
+      });
+    };
+    const enterKey = (target: Element | null = document.activeElement) => {
+      act(() => {
+        target?.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+        );
+      });
+    };
+
+    act(() => {
+      (findByTestId(h8.rootEl, 'popup-field-width') as HTMLButtonElement).click();
+    });
+    expect(document.activeElement).toBe(findByTestId(h8.rootEl, 'popup-input-width'));
+    for (const nextId of [
+      'popup-input-height',
+      'popup-input-startX',
+      'popup-input-startY',
+      'popup-option-type-2-point-corner',
+      'tool-popup-cancel',
+      'tool-popup-apply',
+      'popup-field-width',
+    ]) {
+      tabKey();
+      expect(document.activeElement).toBe(findByTestId(h8.rootEl, nextId));
+    }
+    for (const prevId of [
+      'tool-popup-apply',
+      'tool-popup-cancel',
+      'popup-option-type-2-point-corner',
+      'popup-field-startY',
+    ]) {
+      tabKey(true);
+      expect(document.activeElement).toBe(findByTestId(h8.rootEl, prevId));
+    }
+    // With on-screen pad open, Tab keeps pad Next cycling inside numeric fields.
+    act(() => {
+      (findByTestId(h8.rootEl, 'popup-field-startY') as HTMLButtonElement).click();
+    });
+    act(() => {
+      (findByTestId(h8.rootEl, 'field-keypad-toggle') as HTMLButtonElement).click();
+    });
+    tabKey();
+    expect(document.activeElement).toBe(findByTestId(h8.rootEl, 'popup-input-width'));
+    expect(findByTestId(h8.rootEl, 'number-pad')).not.toBeNull();
+    act(() => {
+      (findByTestId(h8.rootEl, 'field-keypad-toggle') as HTMLButtonElement).click();
+    });
+    // One Enter from an editing field commits and applies Rectangle in one shot; tool stays on.
+    for (const ch of ['2', '5']) {
+      act(() => {
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent('keydown', { key: ch, bubbles: true, cancelable: true }),
+        );
+      });
+    }
+    enterKey();
+    expect(pill?.textContent).toContain('Applied');
+    expect(findByTestId(h8.rootEl, 'tool-popup')).not.toBeNull();
+    expect(document.activeElement).not.toBe(document.body);
+    const activeSketchId = h8.runtime.store.getDocument().activeSketchId ?? '';
+    const rectSketch = h8.runtime.store.getDocument().nodes[activeSketchId];
+    expect(
+      Object.values(rectSketch?.kind === 'sketch' ? rectSketch.dimensions : {}).some(
+        (d) => d.locked && d.value === 25,
+      ),
+    ).toBe(true);
+    // Enter on Cancel activates Cancel natively without applying; Enter on keypad only toggles pad.
+    act(() => {
+      (findByTestId(h8.rootEl, 'popup-field-width') as HTMLButtonElement).click();
+    });
+    const keypadFocus = findByTestId(h8.rootEl, 'field-keypad-toggle') as HTMLButtonElement;
+    keypadFocus.focus();
+    enterKey(keypadFocus);
+    keypadFocus.click();
+    expect(findByTestId(h8.rootEl, 'tool-popup')).not.toBeNull();
+    act(() => {
+      (findByTestId(h8.rootEl, 'tool-popup-cancel') as HTMLButtonElement).click();
+    });
+    // ExtrudePanel desktop Tab/Shift+Tab walk and single-Enter apply (editing & closed button).
+    act(() => {
+      partBtn.click();
+    });
+    act(() => {
+      (findByTestId(h8.rootEl, 'rail-part-extrude') as HTMLButtonElement).click();
+    });
+    expect(findByTestId(h8.rootEl, 'extrude-panel')).not.toBeNull();
+    expect(document.activeElement).toBe(findByTestId(h8.rootEl, 'extrude-distance'));
+    for (const nextId of [
+      'extrude-direction-one-side',
+      'extrude-direction-both',
+      'extrude-direction-flip',
+      'extrude-cancel',
+      'extrude-apply',
+      'extrude-distance',
+    ]) {
+      tabKey();
+      expect(document.activeElement).toBe(findByTestId(h8.rootEl, nextId));
+    }
+    tabKey(true);
+    expect(document.activeElement).toBe(findByTestId(h8.rootEl, 'extrude-apply'));
+    act(() => {
+      (findByTestId(h8.rootEl, 'extrude-distance') as HTMLButtonElement).click();
+    });
+    for (const ch of ['2', '5']) {
+      act(() => {
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent('keydown', { key: ch, bubbles: true, cancelable: true }),
+        );
+      });
+    }
+    enterKey();
+    expect(findByTestId(h8.rootEl, 'extrude-panel')).toBeNull();
+    const partComp =
+      h8.runtime.store.getDocument().nodes[h8.runtime.store.getDocument().activeComponentId];
+    expect(partComp?.kind === 'component' ? partComp.features[0]?.distanceMm : 0).toBe(25);
+    act(() => {
+      (findByTestId(h8.rootEl, 'rail-part-extrude') as HTMLButtonElement).click();
+    });
+    expect(document.activeElement).toBe(findByTestId(h8.rootEl, 'extrude-distance'));
+    enterKey();
+    expect(findByTestId(h8.rootEl, 'extrude-panel')).toBeNull();
+    const partComp2 =
+      h8.runtime.store.getDocument().nodes[h8.runtime.store.getDocument().activeComponentId];
+    expect(partComp2?.kind === 'component' ? partComp2.features[1]?.distanceMm : 0).toBe(10);
+    act(() => {
+      sketchBtn.click();
+    });
+    await flushMicrotasks();
+    act(() => {
+      (findByTestId(h8.rootEl, 'rail-tool-sketch.rect') as HTMLButtonElement).click();
+    });
+
+    // Direct dialogHooks assertions (disabled OK commit-only, closed field Enter, container button pass-through).
+    const doneFn = vi.fn();
+    const applyFn = vi.fn();
+    const preventFn = vi.fn();
+    const makeKeyEv = (key: string, target: EventTarget) =>
+      ({
+        key,
+        ctrlKey: false,
+        metaKey: false,
+        altKey: false,
+        shiftKey: false,
+        target,
+        currentTarget: target,
+        preventDefault: preventFn,
+        stopPropagation: vi.fn(),
+        nativeEvent: { stopPropagation: vi.fn() },
+      }) as unknown as Parameters<typeof handleDialogFieldKeyDown>[0];
+    const dummyInput = document.createElement('input');
+    handleDialogFieldKeyDown(makeKeyEv('Enter', dummyInput), vi.fn(), vi.fn(), doneFn, {
+      isDesktop: true,
+      applyDisabled: true,
+      onApply: applyFn,
+    });
+    expect(doneFn).toHaveBeenCalledTimes(1);
+    expect(applyFn).not.toHaveBeenCalled();
+    const dummyBtn = document.createElement('button');
+    const closedEv = makeKeyEv('Enter', dummyBtn) as unknown as Parameters<
+      typeof handleDialogClosedFieldKeyDown
+    >[0];
+    handleDialogClosedFieldKeyDown(closedEv, {
+      fieldKey: 'width',
+      readOnly: false,
+      isDesktop: false,
+      applyDisabled: false,
+      onApply: applyFn,
+      onOpenField: vi.fn(),
+      onPadKey: vi.fn(),
+    });
+    expect(applyFn).not.toHaveBeenCalled();
+    handleDialogClosedFieldKeyDown(closedEv, {
+      fieldKey: 'width',
+      readOnly: false,
+      isDesktop: true,
+      applyDisabled: false,
+      onApply: applyFn,
+      onOpenField: vi.fn(),
+      onPadKey: vi.fn(),
+    });
+    expect(applyFn).toHaveBeenCalledTimes(1);
+    const containerEv = makeKeyEv('Enter', dummyBtn) as unknown as Parameters<
+      typeof handleDialogContainerKeyDown
+    >[0];
+    preventFn.mockClear();
+    handleDialogContainerKeyDown(containerEv, false, applyFn);
+    expect(preventFn).not.toHaveBeenCalled();
+    expect(applyFn).toHaveBeenCalledTimes(1);
+
     act(() => {
       h8.runtime.toolManager.setParam('width', 25);
     });
     act(() => {
-      rectBtn.click();
+      (findByTestId(h8.rootEl, 'rail-tool-sketch.rect') as HTMLButtonElement).click();
     });
     expect(findByTestId(h8.rootEl, 'leave-tool-prompt')).not.toBeNull();
     act(() => {

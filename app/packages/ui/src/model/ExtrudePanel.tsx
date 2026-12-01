@@ -1,4 +1,4 @@
-import { useRef, type ReactElement } from 'react';
+import { useRef, type ReactElement, type RefObject } from 'react';
 import { mmToDisplay, type DisplayUnit, type ExtrudeDirection } from '@3da/core';
 import type { NumberPadKey } from '../numberpad';
 import {
@@ -101,7 +101,7 @@ function DirectionRow({
   );
 }
 
-function ExtrudeResultSection(props: {
+type ExtrudeResultSectionProps = {
   readonly openSketch: boolean;
   readonly thicknessMm: number;
   readonly hasExistingBody: boolean;
@@ -112,28 +112,18 @@ function ExtrudeResultSection(props: {
   readonly editingBuffer: string;
   readonly showKeypadButton?: boolean | undefined;
   readonly padVisible?: boolean | undefined;
+  readonly dialogRef: RefObject<HTMLElement | null>;
+  readonly applyDisabled: boolean;
+  readonly onApply: () => void;
   readonly onTogglePad?: (() => void) | undefined;
-  readonly onOpenField: (key: 'extrude-thickness') => void;
+  readonly onOpenField: (key: 'extrude-distance' | 'extrude-thickness') => void;
   readonly onPadKey: (key: NumberPadKey) => void;
   readonly onPadNext: () => void;
   readonly onPadDone: () => void;
   readonly onOperation: (value: 'add' | 'cut' | 'new') => void;
-}): ReactElement | null {
-  if (!props.openSketch) {
-    if (!props.hasExistingBody) return null;
-    return (
-      <DialogSegmentedRow
-        label="Result"
-        testId="extrude-result"
-        dataResult={props.operation}
-        options={CLOSED_RESULT_OPTIONS}
-        selectedValue={props.operation}
-        onSelect={(val) => {
-          props.onOperation(val as 'add' | 'cut' | 'new');
-        }}
-      />
-    );
-  }
+};
+
+function OpenSketchResultRows(props: ExtrudeResultSectionProps): ReactElement {
   return (
     <>
       <DialogNumericRow
@@ -149,9 +139,14 @@ function ExtrudeResultSection(props: {
         editingBuffer={props.editingBuffer}
         showKeypadButton={props.showKeypadButton}
         padVisible={props.padVisible}
+        dialogRef={props.dialogRef}
+        applyDisabled={props.applyDisabled}
+        onApply={props.onApply}
         onTogglePad={props.onTogglePad}
-        onOpenField={() => {
-          props.onOpenField('extrude-thickness');
+        onOpenField={(key) => {
+          if (key === 'extrude-distance' || key === 'extrude-thickness') {
+            props.onOpenField(key);
+          }
         }}
         onPadKey={props.onPadKey}
         onPadNext={props.onPadNext}
@@ -180,12 +175,38 @@ function ExtrudeResultSection(props: {
   );
 }
 
+function ExtrudeResultSection(props: ExtrudeResultSectionProps): ReactElement | null {
+  if (!props.openSketch) {
+    if (!props.hasExistingBody) return null;
+    return (
+      <DialogSegmentedRow
+        label="Result"
+        testId="extrude-result"
+        dataResult={props.operation}
+        options={CLOSED_RESULT_OPTIONS}
+        selectedValue={props.operation}
+        onSelect={(val) => {
+          props.onOperation(val as 'add' | 'cut' | 'new');
+        }}
+      />
+    );
+  }
+  return <OpenSketchResultRows {...props} />;
+}
+
 /** Main UI v2 floating Extrude card using shared dialog row, segmented, and NumberPad controls. */
 export function ExtrudePanel(props: ExtrudePanelProps): ReactElement {
   const dialogRef = useRef<HTMLElement>(null);
-  useDialogAutoFocus(dialogRef);
+  const isDesktopInput = Boolean(props.showKeypadButton);
+  useDialogAutoFocus(dialogRef, { trapFocus: isDesktopInput && !props.padVisible });
   const precision = props.displayPrecision ?? 0.01;
   const thicknessMm = props.thicknessMm ?? 0;
+  const applyDisabled = !props.canApply;
+  const handleOpenExtrudeField = (key: string): void => {
+    if (key === 'extrude-distance' || key === 'extrude-thickness') {
+      props.onOpenField(key);
+    }
+  };
 
   return (
     <section
@@ -196,7 +217,7 @@ export function ExtrudePanel(props: ExtrudePanelProps): ReactElement {
       className="dlg-card extrude-panel"
       data-testid="extrude-panel"
       onKeyDown={(e) => {
-        handleDialogContainerKeyDown(e, !props.canApply, props.onApply);
+        handleDialogContainerKeyDown(e, applyDisabled, props.onApply);
       }}
     >
       <DialogNumericRow
@@ -212,10 +233,11 @@ export function ExtrudePanel(props: ExtrudePanelProps): ReactElement {
         editingBuffer={props.editingBuffer}
         showKeypadButton={props.showKeypadButton}
         padVisible={props.padVisible}
+        dialogRef={dialogRef}
+        applyDisabled={applyDisabled}
+        onApply={props.onApply}
         onTogglePad={props.onTogglePad}
-        onOpenField={() => {
-          props.onOpenField('extrude-distance');
-        }}
+        onOpenField={handleOpenExtrudeField}
         onPadKey={props.onPadKey}
         onPadNext={props.onPadNext}
         onPadDone={props.onPadDone}
@@ -234,10 +256,11 @@ export function ExtrudePanel(props: ExtrudePanelProps): ReactElement {
         editingBuffer={props.editingBuffer}
         showKeypadButton={props.showKeypadButton}
         padVisible={props.padVisible}
+        dialogRef={dialogRef}
+        applyDisabled={applyDisabled}
+        onApply={props.onApply}
         onTogglePad={props.onTogglePad}
-        onOpenField={(key) => {
-          props.onOpenField(key);
-        }}
+        onOpenField={handleOpenExtrudeField}
         onPadKey={props.onPadKey}
         onPadNext={props.onPadNext}
         onPadDone={props.onPadDone}

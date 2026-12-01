@@ -44,20 +44,20 @@ export async function enterNumericValue(
   page: Page,
   inputKind: InputKind,
   value: string | number,
-  action: 'done' | 'next' | 'none' = 'done',
+  action: 'done' | 'next' | 'apply' | 'none' = 'done',
 ): Promise<void> {
   if (inputKind === 'mouse') {
     await expect(page.getByTestId('number-pad')).toHaveCount(0);
     await page.keyboard.type(String(value).trim());
-    if (action === 'done') {
-      await page.keyboard.press('Enter');
-    } else if (action === 'next') {
+    if (action === 'done' || action === 'next') {
       await page.keyboard.press('Tab');
+    } else if (action === 'apply') {
+      await page.keyboard.press('Enter');
     }
     await expect(page.getByTestId('number-pad')).toHaveCount(0);
     return;
   }
-  await typeOnNumberPad(page, value, action);
+  await typeOnNumberPad(page, value, action === 'apply' ? 'done' : action);
 }
 
 /** Sets Extrude Depth via keyboard (desktop) or NumberPad (touch/pen). */

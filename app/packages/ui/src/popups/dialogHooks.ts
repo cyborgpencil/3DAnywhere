@@ -25,12 +25,58 @@ export function collectFocusableElements(root: HTMLElement): HTMLElement[] {
   return result;
 }
 
-/** Maps hardware keyboard input inside a dialog numeric field to NumberPad actions. */
+function stopNativePropagation(e: KeyboardEvent<HTMLElement>): void {
+  e.stopPropagation();
+  const native = e.nativeEvent as { stopPropagation?: () => void } | undefined;
+  native?.stopPropagation?.();
+}
+
+function stepFocusFromEditingField(
+  dialogEl: HTMLElement,
+  inputEl: HTMLInputElement,
+  shiftKey: boolean,
+  onCommit: () => void,
+  onOpenField?: (fieldKey: string) => void,
+): void {
+  const items = collectFocusableElements(dialogEl);
+  const idx = items.indexOf(inputEl);
+  const nextIdx = shiftKey
+    ? idx <= 0
+      ? items.length - 1
+      : idx - 1
+    : idx < 0 || idx >= items.length - 1
+      ? 0
+      : idx + 1;
+  const target = items[nextIdx];
+  if (!target || target === inputEl) {
+    onCommit();
+    return;
+  }
+  const nextFieldKey = target.getAttribute('data-dialog-field-key');
+  if (nextFieldKey && onOpenField) {
+    onOpenField(nextFieldKey);
+    return;
+  }
+  onCommit();
+  target.focus({ preventScroll: true });
+}
+
+export type DialogFieldKeyOptions = {
+  readonly isDesktop?: boolean | undefined;
+  readonly padVisible?: boolean | undefined;
+  readonly applyDisabled?: boolean | undefined;
+  readonly onApply?: (() => void) | undefined;
+  readonly onOpenField?: ((fieldKey: string) => void) | undefined;
+  readonly dialogRef?: RefObject<HTMLElement | null> | undefined;
+};
+
+/** Maps hardware keyboard input inside a dialog numeric field to NumberPad and desktop actions. */
 export function handleDialogFieldKeyDown(
   e: KeyboardEvent<HTMLInputElement>,
   onPadKey: (key: NumberPadKey) => void,
   onPadNext: () => void,
   onPadDone: () => void,
+  options?: DialogFieldKeyOptions,
 ): void {
   if (e.ctrlKey || e.metaKey || e.altKey) {
     return;
@@ -44,13 +90,60 @@ export function handleDialogFieldKeyDown(
   }
   if (e.key === 'Tab') {
     e.preventDefault();
-    e.stopPropagation();
+    stopNativePropagation(e);
+    if (options?.isDesktop && !options.padVisible && options.dialogRef?.current) {
+      stepFocusFromEditingField(
+        options.dialogRef.current,
+        e.currentTarget,
+        e.shiftKey,
+        onPadDone,
+        options.onOpenField,
+      );
+      return;
+    }
     onPadNext();
   } else if (e.key === 'Enter') {
     e.preventDefault();
-    e.stopPropagation();
+    stopNativePropagation(e);
+    if (options?.isDesktop && options.onApply && !options.applyDisabled) {
+      onPadDone();
+      options.onApply();
+      return;
+    }
     onPadDone();
   }
+}
+
+/** Handles Enter (desktop apply) and numeric keystrokes on a focused closed field button. */
+export function handleDialogClosedFieldKeyDown(
+  e: KeyboardEvent<HTMLButtonElement>,
+  options: {
+    readonly fieldKey: string;
+    readonly readOnly: boolean;
+    readonly isDesktop: boolean;
+    readonly applyDisabled?: boolean | undefined;
+    readonly onApply?: (() => void) | undefined;
+    readonly onOpenField: (key: string) => void;
+    readonly onPadKey: (key: NumberPadKey) => void;
+  },
+): void {
+  if (options.readOnly || e.ctrlKey || e.metaKey || e.altKey) {
+    return;
+  }
+  if (e.key === 'Enter' && options.isDesktop && options.onApply) {
+    e.preventDefault();
+    stopNativePropagation(e);
+    if (!options.applyDisabled) {
+      options.onApply();
+    }
+    return;
+  }
+  const mapped = mapKeyboardKeyToPadKey(e.key);
+  if (!mapped) return;
+  e.preventDefault();
+  e.stopPropagation();
+  options.onOpenField(options.fieldKey);
+  options.onPadKey(mapped);
 }
 
 export type DialogFocusOptions = {
@@ -60,13 +153,40 @@ export type DialogFocusOptions = {
   readonly onEscape?: (() => void) | undefined;
 };
 
+function stepTrappedTabFocus(el: HTMLElement, event: globalThis.KeyboardEvent): void {
+  if (
+    event.target instanceof HTMLInputElement &&
+    event.target.hasAttribute('data-dialog-field-key')
+  ) {
+    return;
+  }
+  const items = collectFocusableElements(el);
+  if (items.length === 0) {
+    event.preventDefault();
+    el.focus({ preventScroll: true });
+    return;
+  }
+  const current = document.activeElement;
+  const idx = current instanceof HTMLElement ? items.indexOf(current) : -1;
+  const nextIdx = event.shiftKey
+    ? idx <= 0
+      ? items.length - 1
+      : idx - 1
+    : idx < 0 || idx >= items.length - 1
+      ? 0
+      : idx + 1;
+  event.preventDefault();
+  items[nextIdx]?.focus({ preventScroll: true });
+}
+
 /** Moves focus into a newly opened dialog/menu, optionally traps Tab, and restores focus on close. */
 export function useDialogAutoFocus(
   dialogRef: RefObject<HTMLElement | null>,
   options?: DialogFocusOptions,
 ): void {
   const active = options?.active ?? true;
-  const trapFocus = options?.trapFocus ?? false;
+  const trapFocusRef = useRef(options?.trapFocus ?? false);
+  trapFocusRef.current = options?.trapFocus ?? false;
   const initialFocusRef = options?.initialFocusRef;
   const onEscapeRef = useRef(options?.onEscape);
   onEscapeRef.current = options?.onEscape;
@@ -87,26 +207,8 @@ export function useDialogAutoFocus(
         onEscapeRef.current();
         return;
       }
-      if (!trapFocus || event.key !== 'Tab') return;
-      const items = collectFocusableElements(el);
-      if (items.length === 0) {
-        event.preventDefault();
-        el.focus({ preventScroll: true });
-        return;
-      }
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (!first || !last) return;
-      const current = document.activeElement;
-      if (event.shiftKey) {
-        if (current === first || !el.contains(current)) {
-          event.preventDefault();
-          last.focus({ preventScroll: true });
-        }
-      } else if (current === last || !el.contains(current)) {
-        event.preventDefault();
-        first.focus({ preventScroll: true });
-      }
+      if (!trapFocusRef.current || event.key !== 'Tab') return;
+      stepTrappedTabFocus(el, event);
     };
 
     el.addEventListener('keydown', onKeyDown);
@@ -119,7 +221,7 @@ export function useDialogAutoFocus(
         }
       }
     };
-  }, [active, dialogRef, initialFocusRef, trapFocus]);
+  }, [active, dialogRef, initialFocusRef]);
 }
 
 /** Handles ArrowUp/ArrowDown/Home/End/Escape navigation inside a role="menu" container. */
@@ -165,12 +267,12 @@ export function handleDialogContainerKeyDown(
     return;
   }
   if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement) {
-    // Let focused buttons (Cancel, fields, segments) activate without triggering window session.apply.
-    e.stopPropagation();
+    // Let focused buttons (Cancel, segments, keypad, OK) activate without triggering window session.apply or NumberPad Enter.
+    stopNativePropagation(e);
     return;
   }
   e.preventDefault();
-  e.stopPropagation();
+  stopNativePropagation(e);
   if (!applyDisabled) {
     onApply();
   }

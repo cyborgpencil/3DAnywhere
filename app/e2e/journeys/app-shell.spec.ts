@@ -123,6 +123,13 @@ async function verifyDesktopShell(
   await page.keyboard.press('Tab');
   await expect(page.getByTestId('popup-input-height')).toBeFocused();
   await expect(page.getByTestId('number-pad')).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('popup-input-startX')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('popup-input-startY')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('popup-input-width')).toBeFocused();
+  await expect(page.getByTestId('number-pad')).toBeVisible();
 
   const checkBoxes = [
     'tool-popup',

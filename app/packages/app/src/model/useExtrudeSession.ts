@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   setActiveSketchCommand,
   updateFeatureCommand,
@@ -181,18 +181,40 @@ function applyDraftPatch(
   return merged;
 }
 
+function resolveExtrudeOpenDraft(deps: ExtrudeSessionDeps, feature?: Feature): ExtrudeDraft | null {
+  const targetSketch = feature?.sketchId ?? deps.sketchId;
+  if (targetSketch === null || !deps.sketchHasProfile(targetSketch)) {
+    deps.showToast('Draw something before Extrude', 'warn');
+    return null;
+  }
+  deps.startKernel();
+  deps.runtime.toolManager.deactivate({ force: 'discard' });
+  if (deps.runtime.store.getDocument().activeSketchId !== null) {
+    deps.runtime.store.dispatch(setActiveSketchCommand(null));
+  }
+  deps.runtime.store.setCamera(defaultIsoCamera(deps.runtime.store.getCamera()));
+  deps.setAppMode('model');
+  return feature
+    ? draftFromFeature(feature, deps.selectedSolids, deps.meshes)
+    : defaultExtrudeDraft(
+        targetSketch,
+        selectedBodyIds(deps.selectedSolids, deps.meshes),
+        deps.hasBodyExcept(null),
+      );
+}
+
 export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
   const [draft, setDraft] = useState<ExtrudeDraft | null>(null);
+  const draftRef = useRef<ExtrudeDraft | null>(null);
   const [editingFeatureId, setEditingFeatureId] = useState<NodeId | null>(null);
   const [selectedFeatureId, setSelectedFeatureId] = useState<NodeId | null>(null);
 
   const runPreview = useCallback(
     (next: ExtrudeDraft) => {
       if (deps.hasExtrudeProfile) {
-        void deps.rebuild.preview(
-          buildPreviewFeatures(deps.features, editingFeatureId, next),
-          'preview',
-        );
+        void deps.rebuild
+          .preview(buildPreviewFeatures(deps.features, editingFeatureId, next), 'preview')
+          .catch(() => undefined);
       }
     },
     [deps, editingFeatureId],
@@ -200,26 +222,10 @@ export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
 
   const openExtrude = useCallback(
     (feature?: Feature) => {
-      const targetSketch = feature?.sketchId ?? deps.sketchId;
-      if (targetSketch === null || !deps.sketchHasProfile(targetSketch)) {
-        deps.showToast('Draw something before Extrude', 'warn');
-        return;
-      }
-      deps.startKernel();
-      deps.runtime.toolManager.deactivate({ force: 'discard' });
-      if (deps.runtime.store.getDocument().activeSketchId !== null) {
-        deps.runtime.store.dispatch(setActiveSketchCommand(null));
-      }
-      deps.runtime.store.setCamera(defaultIsoCamera(deps.runtime.store.getCamera()));
-      deps.setAppMode('model');
-      const next = feature
-        ? draftFromFeature(feature, deps.selectedSolids, deps.meshes)
-        : defaultExtrudeDraft(
-            targetSketch,
-            selectedBodyIds(deps.selectedSolids, deps.meshes),
-            deps.hasBodyExcept(null),
-          );
+      const next = resolveExtrudeOpenDraft(deps, feature);
+      if (next === null) return;
       setEditingFeatureId(feature?.id ?? null);
+      draftRef.current = next;
       setDraft(next);
       runPreview(next);
     },
@@ -228,28 +234,32 @@ export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
 
   const updateDraft = useCallback(
     (patch: Partial<ExtrudeDraft>) => {
-      setDraft((current) => {
-        const next = applyDraftPatch(current, patch, deps.hasBodyExcept(editingFeatureId));
-        if (next !== null) runPreview(next);
-        return next;
-      });
+      const next = applyDraftPatch(draftRef.current, patch, deps.hasBodyExcept(editingFeatureId));
+      if (next !== null) {
+        draftRef.current = next;
+        runPreview(next);
+      }
+      setDraft(next);
     },
     [deps, editingFeatureId, runPreview],
   );
 
   const applyDraft = useCallback(() => {
-    if (draft === null) {
+    const current = draftRef.current;
+    if (current === null) {
       return;
     }
-    commitDraft(deps, draft, editingFeatureId, setSelectedFeatureId, () => {
+    commitDraft(deps, current, editingFeatureId, setSelectedFeatureId, () => {
       deps.rebuild.clearPreview();
+      draftRef.current = null;
       setDraft(null);
       setEditingFeatureId(null);
     });
-  }, [deps, draft, editingFeatureId]);
+  }, [deps, editingFeatureId]);
 
   const cancelDraft = useCallback(() => {
     deps.rebuild.clearPreview();
+    draftRef.current = null;
     setDraft(null);
     setEditingFeatureId(null);
   }, [deps.rebuild]);
