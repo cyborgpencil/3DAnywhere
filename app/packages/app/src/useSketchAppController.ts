@@ -252,6 +252,7 @@ function useUiOverlayWiring(
     onCloseOutliner: outliner.close,
     onExportProject,
     onExtrudeTap: onExtrudeShortcut,
+    solids: modelUi.solids,
     showToast,
     ...handlers,
   });

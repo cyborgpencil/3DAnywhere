@@ -26,8 +26,9 @@ import {
   type NumberPadState,
   type OpenMenuKind,
 } from '@3da/ui';
+import { type LookAtSolid } from '../../features/view-cube/src/index';
 import { ACTION_TO_TOOL_ID, type AppRuntime } from './runtime';
-import { applyClusterZoom, applyToggleProjection } from './sketchViewCubeHandlers';
+import { applyClusterZoom, applyFitAll, applyToggleProjection } from './sketchViewCubeHandlers';
 import { canShrinkOnEmptyTap, isSessionReadyToApply } from './sketchViewModel';
 
 export type PendingLeave =
@@ -374,6 +375,7 @@ type RuntimeActionHookDeps = {
   readonly onCloseOutliner: () => void;
   readonly onExportProject?: (() => void) | undefined;
   readonly onExtrudeTap?: (() => void) | undefined;
+  readonly solids?: readonly LookAtSolid[] | undefined;
   readonly showToast?: ((text: string, tone?: 'success' | 'warn') => void) | undefined;
 };
 
@@ -392,6 +394,23 @@ function handleEscapeAction(deps: RuntimeActionHookDeps): boolean {
   return true;
 }
 
+function handleViewKeyboardAction(deps: RuntimeActionHookDeps, action: AppActionId): boolean {
+  switch (action) {
+    case 'view.toggleProjection':
+      applyToggleProjection(deps.runtime);
+      return true;
+    case 'view.zoomIn':
+    case 'view.zoomOut':
+      applyClusterZoom(deps.runtime, action === 'view.zoomOut');
+      return true;
+    case 'view.fitAll':
+      applyFitAll(deps.runtime, deps.solids);
+      return true;
+    default:
+      return false;
+  }
+}
+
 function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppActionId): boolean {
   if (action === 'tool.leave') {
     return handleEscapeAction(deps);
@@ -399,12 +418,7 @@ function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
   if (deps.padOpen) {
     return false;
   }
-  if (action === 'view.toggleProjection') {
-    applyToggleProjection(deps.runtime);
-    return true;
-  }
-  if (action === 'view.zoomOut') {
-    applyClusterZoom(deps.runtime, true);
+  if (handleViewKeyboardAction(deps, action)) {
     return true;
   }
   const mapped = ACTION_TO_TOOL_ID[action];

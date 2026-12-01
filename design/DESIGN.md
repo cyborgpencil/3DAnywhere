@@ -67,7 +67,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
   - **Middle-drag orbits, the wheel (or Ctrl+wheel trackpad pinch) zooms at the pointer, Shift+middle-drag pans** (Blender-style, decided 2026-11-30; §14).
   - **Esc** closes an open popup, menu, or panel first; then cancels an active drag or leaves the active tool (with Apply / Discard when there is unapplied work); Esc never quits the app.
   - **Hover previews** (snap and highlight) follow the mouse cursor, **no touch loupe** appears on mouse drags, and mouse hover / keyboard focus shows `400 ms` tooltips with shortcuts.
-  - Shortcuts follow the starter map in §14 (`L`, `R`, `C`, `A`, `N`, `D`, `E`, `P`, `-`, `Ctrl+Z`, `Ctrl+Y`, `Ctrl+S`).
+  - Shortcuts follow the starter map in §14 (`L`, `R`, `C`, `A`, `N`, `D`, `E`, `P`, `=` / `+`, `-`, `F` / `Home`, `Ctrl+Z`, `Ctrl+Y`, `Ctrl+S`).
 
 ### Desktop UI/UX rules (every change, 2026-11-30)
 
@@ -82,6 +82,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
   - _Guess:_ Shift+F10 and the Menu key open the same menu for the selected item.
 - **Keyboard:**
   - The §14 shortcut map is the only map. Every key in it must work; a key that does nothing yet is not bound (no swallowed keys, so unbound shortcuts never block the browser).
+  - Desktop view keys: `=` and `+` (any Shift state, no Ctrl/Alt) zoom in around the canvas centre mirroring `-` zoom out; `Ctrl`/`Cmd` + `=`/`-` stay with the browser for page zoom; `F` and `Home` (no modifiers) run Fit all matching the fan's `Fit all (F)` action and tooltip.
   - Shortcuts are off while typing in a text field, except Esc. Shortcut letters are shown in tooltips and, later, in command search.
   - Inside a tool or feature dialog (`ToolPopup`, `ExtrudePanel`): **Enter** in an editing numeric field commits the value and applies the dialog (`✓ OK`) when `OK` is enabled (or commits only when `OK` is disabled), and **Enter** on a focused closed numeric field button applies the dialog too; **Enter** on focused `Cancel`, `OK`, segmented control, flip, constrain, or keypad buttons activates that button natively; multi-step tools (such as `Line`, `Rectangle`, `Circle`, `Arc`, `Node`, `Dimension`) stay active after apply; **Esc** follows the order in §4 above, **Delete / Backspace** delete the selection, **Ctrl+Z / Ctrl+Y** step back and forward (§14 Undo and redo).
   - **Esc during a mouse drag cancels the drag and puts the geometry back** (decided 2026-11-30).
@@ -209,7 +210,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 
 - **No top bar:** status and tool/button hints show in the top-center hint/status pill (§4).
 - **The view cube does most of the navigation on the phone.** Tap a face (`TOP`, `FRT`, `RGT`, or `Shift+click` for opposite back/left/bottom faces), edge, or corner to snap to that view (face → that view, edge → 45° view, corner → iso view). Named-view snaps (cube face/edge/corner, Look at, Home, Fit all, roll, Part-mode iso, and New sketch look-at) animate over **200 ms ease-out** (decided 2026-11-29). With **reduce motion** on (`prefers-reduced-motion: reduce`), snaps are instant (decided 2026-11-29). Orbit, pan, or zoom during a snap cancels it and takes over. Zoom +/−, Persp / Ortho, and cube or empty-space drag stay instantaneous. Drag the cube to orbit; a press becomes an orbit drag after **4 px** of travel (decided 2026-11-29), otherwise it is a tap.
-- **View fan (`72 px`-edge cube, `128 px` SVG + fan):** the cube sits at the **bottom right**, just left of the right rail and above the bottom tabs (`view-cube-01-rotate-lock.png`, `main-ui-inner-v2`, `desk-01-sketch-main`), with axis-tinted edges (X red, Y green, Z blue). Up and left of the cube sit the **Ortho | Persp** two-segment toggle (active segment lit in turquoise), **90° CCW**, **90° CW**, **Fit**, and **Look at…** (`Iso`, `Zoom`, and `Home` removed; pinch / wheel / `Ctrl+wheel` zoom stay). Projection toggle (**P**) and zoom out (**−**) remain in `DEFAULT_KEYMAP` (§14). Hovering or pressing any fan control names it in the top-center hint pill (and shows desktop tooltips with shortcuts). A screen-fixed XYZ **axis triad** sits at the bottom left, clear of the left rail and `SIZE` slider.
+- **View fan (`72 px`-edge cube, `128 px` SVG + fan):** the cube sits at the **bottom right**, just left of the right rail and above the bottom tabs (`view-cube-01-rotate-lock.png`, `main-ui-inner-v2`, `desk-01-sketch-main`), with axis-tinted edges (X red, Y green, Z blue). Up and left of the cube sit the **Ortho | Persp** two-segment toggle (active segment lit in turquoise), **90° CCW**, **90° CW**, **Fit**, and **Look at…** (`Iso`, `Zoom`, and `Home` removed; pinch / wheel / `Ctrl+wheel` zoom stay). Projection toggle (**P**), zoom in (**=** / **+**), zoom out (**−**), and Fit all (**F** / **Home**) live in `DEFAULT_KEYMAP` (§14). Hovering or pressing any fan control names it in the top-center hint pill (and shows desktop tooltips with shortcuts, e.g. `Fit all (F)`). A screen-fixed XYZ **axis triad** sits at the bottom left, clear of the left rail and `SIZE` slider.
 
 ### 3D view, modes and planes _(decided 2026-11-27; frames `sketch-15-sketch-in-3d-view-v1`, `sketch-16-new-sketch-on-face-v1`)_
 
@@ -328,20 +329,22 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 
 - A **keyboard works on the phone and on the desktop** (§5). Phase 1 has a **Fusion / Blender-like shortcut map**, keyboard use on the phone, and a **command search** box (2026-11-28).
 - Already decided: **Esc** leaves a tool; for the mouse, middle-drag orbits, wheel zooms, Shift+middle pans.
-- **Starter shortcut map** (2026-11-28, updated 2026-11-30):
+- **Starter shortcut map** (2026-11-28, updated 2026-12-01):
 
-| Key                    | Action                                   |
-| ---------------------- | ---------------------------------------- |
-| Esc                    | Leave the tool / cancel drag / close menu |
-| Ctrl+Z                 | Undo                                     |
-| Ctrl+Y or Ctrl+Shift+Z | Redo                                     |
-| Delete / Backspace     | Delete the selection                     |
-| L, R, C, A, N, D       | Line, Rect, Circle, Arc, Node, Dimension |
-| E                      | Extrude                                  |
-| P                      | Persp / Ortho projection toggle          |
-| -                      | Zoom out                                 |
-| Ctrl+S                 | Export a `.3da` project file             |
-| / or Ctrl+K            | Command search (unbound until built)     |
+| Key                    | Action                                                       |
+| ---------------------- | ------------------------------------------------------------ |
+| Esc                    | Leave the tool / cancel drag / close menu                    |
+| Ctrl+Z                 | Undo                                                         |
+| Ctrl+Y or Ctrl+Shift+Z | Redo                                                         |
+| Delete / Backspace     | Delete the selection                                         |
+| L, R, C, A, N, D       | Line, Rect, Circle, Arc, Node, Dimension                     |
+| E                      | Extrude                                                      |
+| P                      | Persp / Ortho projection toggle                              |
+| = or +                 | Zoom in around canvas centre (`Ctrl/Cmd+=` stays in browser) |
+| -                      | Zoom out around canvas centre (`Ctrl/Cmd+-` stays in browser)|
+| F or Home              | Fit all                                                      |
+| Ctrl+S                 | Export a `.3da` project file                                 |
+| / or Ctrl+K            | Command search (unbound until built)                         |
 
 - **Command search:** a box that filters tools and commands by name. It will open from `/` or `Ctrl+K` and from **Settings** once built (`SettingsMenu` currently shows it disabled as "Later").
 
@@ -400,6 +403,10 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
     - Entering 3D / Part view or opening Extrude uses `iso-se` (`1, -1, 1`) so the canvas and cube show `FRONT`, `RIGHT`, and `TOP` matching `view-cube-01-rotate-lock.png`.
     - Cube SVG is `128 × 128 px` (`CUBE_SVG_SCALE = 36`, `72 px` edge, `13 px` bold labels on all 6 faces including `BOTTOM`, `9 px` lock badge) inside a `226 × 222 px` card (`CUBE_ORIGIN_IN_CARD = { x: 76, y: 94 }`), with `0` extra bottom gap on the inner screen (`752 × 835`) so the card clears `STR` above and bottom tabs below, and `8 * scale` bottom gap on desktop (`1024 × 640`, `1280 × 720`, `2560 × 1600`) to stay clear of `STR`, `NumberPad`, and bottom tabs.
     - `Fit` frames the world AABB of all visible solid meshes plus visible sketch geometry projected onto the camera's right/up axes (preserving look direction and up, filling `72%` of the smaller viewport side in Ortho and adjusting Persp camera distance for the 50° vertical FOV and aspect ratio with the same `72%` margin; empty scenes keep the `20 mm` fallback at the active plane origin); desktop canvas right-click `Fit all` uses the same full-scene framing.
+  - Desktop view keys guesses (2026-12-01, to confirm):
+    - `F` (Onshape/Fusion style) and `Home` (Blender style) run `Fit all` across all modes via the same handler as the fan `Fit` button, and the fan `Fit` tooltip / `aria-label` becomes `Fit all (F)` (context menu shows `F`).
+    - `=` and `+` (with or without `Shift`, no `Ctrl`/`Alt`) zoom in around the canvas centre by the same step as `-` zoom out (`1.15×`).
+    - `Ctrl`/`Cmd` + `=` / `-` remain unbound so Chrome keeps browser page zoom.
 
 - **Desktop hidden number pad guesses (2026-12-01, to confirm):**
   - The desktop keypad toggle button (`28 × 28 px`, `Show number pad` tooltip and `aria-label`, no shortcut) sits at the right end of the actively focused field row (so unfocused dialogs match `desk-01-sketch-main.png`), and only renders on desktop mouse/keyboard input.
