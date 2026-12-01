@@ -1,5 +1,15 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
+async function setCanvasVisibility(page: Page, visibility: '' | 'hidden'): Promise<void> {
+  await page.locator('canvas').evaluateAll((elements, value) => {
+    for (const element of elements) {
+      if (element instanceof HTMLElement) {
+        element.style.visibility = value;
+      }
+    }
+  }, visibility);
+}
+
 /** Runs a v2 visual regression check on Linux CI only (baselines are Linux-owned). */
 export async function expectV2Screenshot(
   page: Page,
@@ -10,10 +20,9 @@ export async function expectV2Screenshot(
   if (host.process?.platform !== 'linux') {
     return;
   }
-  // Hide the WebGL canvases instead of masking them: a mask over the full-window canvas would paint over the chrome.
-  const hideCanvas = await page.addStyleTag({
-    content: 'canvas { visibility: hidden !important; }',
-  });
+  // Hide the WebGL canvases (CSSOM, allowed by the app's CSP) instead of masking them:
+  // a mask over the full-window canvas would paint over the chrome.
+  await setCanvasVisibility(page, 'hidden');
   try {
     await expect(page).toHaveScreenshot(name, {
       animations: 'disabled',
@@ -21,8 +30,6 @@ export async function expectV2Screenshot(
       mask: [...extraMasks],
     });
   } finally {
-    await hideCanvas.evaluate((node) => {
-      node.parentNode?.removeChild(node);
-    });
+    await setCanvasVisibility(page, '');
   }
 }
