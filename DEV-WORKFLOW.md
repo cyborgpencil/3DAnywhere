@@ -54,7 +54,7 @@ Every feature follows these gates. Nothing skips one.
 3. **Plan** - a short plan in the PR description or an ADR: which package and tool folders change, which commands and tests are added, and what is _not_ included. Check it against the Phase 1 scope list.
 4. **Tests first** - write the test triple for the tool (`TESTING.md`). They fail first.
 5. **Code** - small steps, small files, inside the boundaries. One feature per branch.
-6. **Review** - self-review against the design frames and `TESTING.md` "must pass before merge"; a second agent or model reviews features. Screenshots of the result at the inner screen size **and on the desktop** are attached to the PR for the owner. Every change also gets a **desktop pass** (`design\DESIGN.md` §4 Desktop UI/UX rules) with `desktop-mouse` tests.
+6. **Review** - self-review against the design frames and `TESTING.md` "must pass before merge"; a second agent or model reviews features. Screenshots of the result **on the desktop (1280 × 720)** are attached to the PR for the owner; since 2026-12-01 no phone inner screen screenshots are made (phone work is parked, `design\DESIGN.md` §15). Every change also gets a **desktop pass** (`design\DESIGN.md` §4 Desktop UI/UX rules) with `desktop-mouse` tests.
 7. **Merge** - by the merge policy below.
 8. **Log** - `CHANGELOG.md` entry (what, why, where old files went).
 

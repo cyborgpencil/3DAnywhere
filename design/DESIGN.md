@@ -363,6 +363,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 
 ## 15. Open questions
 
+- **Desktop first, phone parked** (decided by the owner, 2026-12-01): desktop is designed and built first. Mockups are desktop 1280 × 720 only, one mockup per decision, approved before any build. Proof is tests plus `desktop-mouse` 1280 × 720 screenshots; the owner tests previews in a desktop browser. Phone inner screen work is parked until the owner asks: phone follow-ups are logged as parked items and not built, and no phone screenshots are made. Desktop behavior still follows §4 Desktop UI/UX rules; guesses are listed in `ARCHITECTURE.md` §18.
 - View tools: a small fan of quick buttons next to the view cube (v2, 2026-11-29), replacing the top-rail placement. No fold-away row under the cube.
 - **Sketch dimensions in 3D** (decided 2026-11-29): hidden outside sketch editing unless the user turns **Show sketch dimensions** on. That toggle is available both as a control and as a **More** menu option. When shown, dimension leaders stay attached to the geometry they measure (projected through the 3D camera), not frozen in sketch-plane screen space.
 - **Step 2 dimension/constraint guesses to confirm:**

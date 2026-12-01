@@ -2,6 +2,12 @@
 
 Newest first. Each entry: date · what changed · why · where old files went.
 
+## 2026-12-01
+
+- **Docs: desktop first, phone parked** (docs only; no app change). The owner decided that desktop is designed and built first: desktop 1280 × 720 mockups (one per decision, approved before build), tests plus `desktop-mouse` screenshots as proof, previews tested in a desktop browser. Phone inner screen work is parked until the owner asks; CI still runs the phone projects.
+  - **Files:** `design\DESIGN.md` §15 (decision), `ARCHITECTURE.md` §18 (process guesses: review batches, CI keeps phone tests, no desktop checklist in reviews), `AGENTS.md` §1 and §4, `DEV-WORKFLOW.md` §3 step 6, `TESTING.md` §4.
+  - _Why:_ the owner tests on desktop first. _Old files:_ none (lines replaced in place).
+
 ## 2026-11-30
 
 - **Docs: desktop UI/UX rules and cloud agents as a backup coder** (docs only; no app change).
