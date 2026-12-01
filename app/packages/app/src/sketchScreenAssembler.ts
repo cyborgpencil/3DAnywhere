@@ -5,6 +5,7 @@ import { formatViewLabel } from '../../features/view-cube/src/index';
 import type { AppRuntime } from './runtime';
 import {
   buildPanelAndDialogProps,
+  resolveActiveContextName,
   type buildRailAndMenuCallbacks,
   type useRuntimeSubscriptions,
   type useToastNotifier,
@@ -60,6 +61,7 @@ export function assembleSketchScreenProps(
   return {
     viewport: rt.viewport,
     projectName: rt.doc.name,
+    contextName: resolveActiveContextName(rt.doc, deps.uiMode, vm.sketchName),
     uiMode: deps.uiMode,
     viewLabel: formatViewLabel(rt.camera),
     viewMode: chrome.viewMode,

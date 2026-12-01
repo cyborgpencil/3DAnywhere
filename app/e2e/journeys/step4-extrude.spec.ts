@@ -37,6 +37,11 @@ test.describe('step 4 extrude and timeline journey', () => {
       await expect(page.getByTestId('extrude-panel')).toBeVisible();
       await waitForKernel(page);
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'part');
+      await expect(page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('rail-part-extrude')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Part 1 · Extrude', {
+        timeout: 5000,
+      });
       await expect(page.getByTestId('world-view-canvas')).toBeVisible();
       await expect(page.getByTestId('extrude-distance')).toContainText('10.00');
       await expect(page.getByTestId('extrude-result')).toHaveCount(0);

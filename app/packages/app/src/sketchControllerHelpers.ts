@@ -141,6 +141,18 @@ function formatPartTabLabel(name: string): string {
   return m?.[1] ? `Part ${m[1]}` : name;
 }
 
+export function resolveActiveContextName(
+  doc: ProjectDocument,
+  uiMode: 'sketch' | 'part',
+  sketchName: string,
+): string {
+  if (uiMode === 'sketch') {
+    return sketchName.trim() || 'Sketch 1';
+  }
+  const comp = doc.nodes[doc.activeComponentId];
+  return comp?.kind === 'component' ? formatPartTabLabel(comp.name) : 'Part 1';
+}
+
 export function buildBottomTabItems(
   doc: ProjectDocument,
   uiMode: 'sketch' | 'part',

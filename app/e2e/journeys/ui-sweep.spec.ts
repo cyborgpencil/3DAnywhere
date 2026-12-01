@@ -60,7 +60,9 @@ test.describe('UI sweep: every control works or is held', () => {
     }
   });
 
-  test('view tools change the camera or show a pan hint', async ({ page }, testInfo) => {
+  test('view tools change the camera and six fan buttons cover view actions', async ({
+    page,
+  }, testInfo) => {
     await page.goto('/');
     const driver = await createInputDriver(page, testInfo);
     try {
@@ -71,17 +73,18 @@ test.describe('UI sweep: every control works or is held', () => {
       const zoomedIn = (await harness.readHarnessState()).camera;
       expect(zoomedIn.zoom).not.toBe(start.zoom);
 
-      await page.getByTestId('view-cube-zoom-out').click();
+      await page.keyboard.press('-');
       const zoomedOut = (await harness.readHarnessState()).camera;
       expect(zoomedOut.zoom).toBe(start.zoom);
 
-      await page.getByTestId('view-cube-roll-left').click();
+      await page.getByTestId('view-cube-roll-right').click();
       await afterSnap(page);
       const rolled = (await harness.readHarnessState()).camera;
       expect(upChanged(start, rolled)).toBe(true);
 
-      await page.getByTestId('view-cube-pan').click();
-      await expect(page.getByTestId('status-pill')).toContainText('Pan: two fingers');
+      await page.getByTestId('view-cube-iso').click();
+      await afterSnap(page);
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', '3d-view');
 
       await page.getByTestId('view-cube-face-front').click();
       await afterSnap(page);
@@ -105,20 +108,26 @@ test.describe('UI sweep: every control works or is held', () => {
     }
   });
 
-  test('Sketch / Part toggle switches modes', async ({ page }, testInfo) => {
+  test('Sketch / Part toggle switches modes and keeps Select active in Part mode', async ({
+    page,
+  }, testInfo) => {
     await page.goto('/');
     const driver = await createInputDriver(page, testInfo);
     try {
       await resetReady(page);
       await expect(page.getByTestId('mode-sketch')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Sketch 1 · Select');
       await page.getByTestId('mode-part').click();
       await expect(page.getByTestId('mode-part')).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'part');
+      await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Part 1 · Select');
+      await expect(page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByTestId('rail-part-extrude')).toBeVisible();
 
       await page.getByTestId('mode-sketch').click();
       await expect(page.getByTestId('mode-sketch')).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
+      await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Sketch 1 · Select');
       await expect(page.getByTestId('rail-tool-sketch.line')).toBeVisible();
     } finally {
       await driver.dispose();
@@ -316,63 +325,88 @@ test.describe('UI sweep: every control works or is held', () => {
         });
         expect(focusInDialog).toBe(true);
 
-        // 7. Density, non-overlap at 1024x640, 1280x720, and auto-scale at 2560x1600.
+        // 7. Density, non-overlap at 752x835, 1024x640, 1280x720, and auto-scale at 2560x1600.
         const rectBtn1280 = await page.getByTestId('rail-tool-sketch.rect').boundingBox();
         expect(Math.round(rectBtn1280?.height ?? 0)).toBe(46);
 
+        await expect(page.getByTestId('axis-triad')).toHaveCSS('pointer-events', 'none');
+        await expect(page.getByTestId('axis-triad').locator('[data-axis="x"]')).toHaveAttribute(
+          'stroke',
+          '#e5534b',
+        );
+        await expect(page.getByTestId('axis-triad').locator('[data-axis="y"]')).toHaveAttribute(
+          'stroke',
+          '#57ab5a',
+        );
+        await expect(page.getByTestId('axis-triad').locator('[data-axis="z"]')).toHaveAttribute(
+          'stroke',
+          '#539bf5',
+        );
+
         await page.getByTestId('popup-field-width').click();
-        await page.setViewportSize({ width: 1024, height: 640 });
         const checkBoxes = [
           'tool-popup',
           'rail-slider-size',
+          'axis-triad',
+          'rail-pull-left',
           'number-pad',
           'view-cube-card',
           'rail-slider-str',
+          'rail-pull-right',
           'status-pill',
           'bottom-tabs',
         ];
-        const boxes1024 = await Promise.all(
-          checkBoxes.map(async (id) => ({ id, box: await page.getByTestId(id).boundingBox() })),
-        );
-        for (let i = 0; i < boxes1024.length; i += 1) {
-          const a = boxes1024[i];
-          expect(a?.box).not.toBeNull();
-          if (!a?.box) continue;
-          expect(a.box.x).toBeGreaterThanOrEqual(0);
-          expect(a.box.y).toBeGreaterThanOrEqual(0);
-          expect(a.box.x + a.box.width).toBeLessThanOrEqual(1024);
-          expect(a.box.y + a.box.height).toBeLessThanOrEqual(640);
-          for (let j = i + 1; j < boxes1024.length; j += 1) {
-            const b = boxes1024[j];
-            if (!b?.box) continue;
-            const overlaps =
-              a.box.x < b.box.x + b.box.width &&
-              a.box.x + a.box.width > b.box.x &&
-              a.box.y < b.box.y + b.box.height &&
-              a.box.y + a.box.height > b.box.y;
-            expect(overlaps, `${a.id} overlaps ${b.id}`).toBe(false);
-          }
-        }
-        await page.getByTestId('numpad-done').click();
-
-        await page.setViewportSize({ width: 2560, height: 1600 });
-        await expect(page.getByTestId('app-shell')).toHaveAttribute('data-shell-scale', '1.5');
-        const rectBtn2560 = await page.getByTestId('rail-tool-sketch.rect').boundingBox();
-        expect(rectBtn2560?.height ?? 0).toBeGreaterThanOrEqual(68);
-        await page.keyboard.press('Escape');
-
+        const origVp = page.viewportSize();
         for (const vp of [
+          { width: 752, height: 835 },
           { width: 1024, height: 640 },
           { width: 1280, height: 720 },
           { width: 2560, height: 1600 },
         ]) {
           await page.setViewportSize(vp);
+          const vpLabel = `${String(vp.width)}x${String(vp.height)}`;
+          const boxes = await Promise.all(
+            checkBoxes.map(async (id) => ({ id, box: await page.getByTestId(id).boundingBox() })),
+          );
+          for (let i = 0; i < boxes.length; i += 1) {
+            const a = boxes[i];
+            expect(a?.box).not.toBeNull();
+            if (!a?.box) continue;
+            expect(a.box.x, `${a.id} x >= 0 at ${vpLabel}`).toBeGreaterThanOrEqual(0);
+            expect(a.box.y, `${a.id} y >= 0 at ${vpLabel}`).toBeGreaterThanOrEqual(0);
+            expect(
+              a.box.x + a.box.width,
+              `${a.id} right <= ${String(vp.width)} at ${vpLabel}`,
+            ).toBeLessThanOrEqual(vp.width);
+            expect(
+              a.box.y + a.box.height,
+              `${a.id} bottom <= ${String(vp.height)} at ${vpLabel}`,
+            ).toBeLessThanOrEqual(vp.height);
+            for (let j = i + 1; j < boxes.length; j += 1) {
+              const b = boxes[j];
+              if (!b?.box) continue;
+              const overlaps =
+                a.box.x < b.box.x + b.box.width &&
+                a.box.x + a.box.width > b.box.x &&
+                a.box.y < b.box.y + b.box.height &&
+                a.box.y + a.box.height > b.box.y;
+              expect(overlaps, `${a.id} overlaps ${b.id} at ${vpLabel}`).toBe(false);
+            }
+          }
           const overflow = await page.evaluate(() => ({
             x: document.documentElement.scrollWidth - document.documentElement.clientWidth,
             y: document.documentElement.scrollHeight - document.documentElement.clientHeight,
           }));
           expect(overflow.x).toBeLessThanOrEqual(0);
           expect(overflow.y).toBeLessThanOrEqual(0);
+        }
+        await expect(page.getByTestId('app-shell')).toHaveAttribute('data-shell-scale', '1.5');
+        const rectBtn2560 = await page.getByTestId('rail-tool-sketch.rect').boundingBox();
+        expect(rectBtn2560?.height ?? 0).toBeGreaterThanOrEqual(68);
+        await page.getByTestId('numpad-done').click();
+        await page.keyboard.press('Escape');
+        if (origVp) {
+          await page.setViewportSize(origVp);
         }
       }
     } finally {

@@ -64,16 +64,16 @@ test.describe('view navigation: orbit, cube, and projection', () => {
     try {
       const harness = await resetReady(page);
       expect((await harness.readHarnessState()).camera.projection).toBe('orthographic');
-      await page.getByTestId('view-cube-projection').click();
+      await page.keyboard.press('p');
       const fromSketch = (await harness.readHarnessState()).camera;
       expect(fromSketch.projection).toBe('perspective');
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', '3d-view');
-      await page.getByTestId('view-cube-projection').click();
+      await page.keyboard.press('p');
       expect((await harness.readHarnessState()).camera.projection).toBe('orthographic');
       await page.getByTestId('view-cube-corner-iso-ne').click();
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', '3d-view');
       const before = (await harness.readHarnessState()).camera.projection;
-      await page.getByTestId('view-cube-projection').click();
+      await page.keyboard.press('p');
       expect((await harness.readHarnessState()).camera.projection).not.toBe(before);
     } finally {
       await driver.dispose();

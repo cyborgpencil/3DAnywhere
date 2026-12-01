@@ -22,16 +22,14 @@ import { canShrinkOnEmptyTap } from './sketchViewModel';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-function findByTestId(root: Element, testId: string): HTMLElement | null {
+function findByTestId(root: Element, testId: string): Element | null {
   for (const child of Array.from(root.children)) {
-    if (child instanceof HTMLElement) {
-      if (child.getAttribute('data-testid') === testId) {
-        return child;
-      }
-      const nested = findByTestId(child, testId);
-      if (nested) {
-        return nested;
-      }
+    if (child.getAttribute('data-testid') === testId) {
+      return child;
+    }
+    const nested = findByTestId(child, testId);
+    if (nested) {
+      return nested;
     }
   }
   return null;
@@ -131,7 +129,9 @@ describe('App shell, storage recovery, and update prompt', () => {
     const dismissBtn = findByTestId(h.rootEl, 'update-prompt-dismiss');
     expect(dismissBtn).toBeInstanceOf(HTMLButtonElement);
     act(() => {
-      dismissBtn?.click();
+      if (dismissBtn instanceof HTMLElement) {
+        dismissBtn.click();
+      }
     });
 
     expect(findByTestId(h.rootEl, 'update-prompt')).toBeNull();
@@ -380,8 +380,23 @@ describe('App shell, storage recovery, and update prompt', () => {
     await flushMicrotasks();
 
     const pill = findByTestId(h.rootEl, 'status-pill');
-    expect(pill?.textContent).toContain('Sketch mode');
+    expect(pill?.textContent).toBe('Untitled · Sketch 1 · Select');
+    expect(pill?.lastElementChild?.className).toBe('status-pill__kw');
+    expect(pill?.lastElementChild?.textContent).toBe('Select');
     expect(pill?.getAttribute('data-mode')).toBe('sketch');
+    expect(findByTestId(h.rootEl, 'axis-triad')).not.toBeNull();
+    expect(findByTestId(h.rootEl, 'view-cube-drag-handle')).toBeNull();
+    expect(findByTestId(h.rootEl, 'view-cube-sat-top')).toBeNull();
+    for (const id of [
+      'view-cube-look-at',
+      'view-cube-home',
+      'view-cube-fit',
+      'view-cube-zoom-in',
+      'view-cube-iso',
+      'view-cube-roll-right',
+    ]) {
+      expect(findByTestId(h.rootEl, id)).not.toBeNull();
+    }
     expect(findByTestId(h.rootEl, 'app-shell')?.getAttribute('data-kernel-status')).toBe('ready');
     expect(findByTestId(h.rootEl, 'snap-active-dot')).not.toBeNull();
     expect(findByTestId(h.rootEl, 'bottom-tabs')).not.toBeNull();
@@ -406,11 +421,13 @@ describe('App shell, storage recovery, and update prompt', () => {
     expect(findByTestId(h.rootEl, 'outliner-panel')).toBeNull();
     expect(findByTestId(h.rootEl, 'rail-slider-str')).not.toBeNull();
 
-    // Switching to Part mode disables Extrude when the sketch is empty.
+    // Switching to Part mode keeps Select active on the right rail and shows Part 1 in the pill.
     const partBtn = findByTestId(h.rootEl, 'mode-part') as HTMLButtonElement;
     act(() => {
       partBtn.click();
     });
+    expect(pill?.textContent).toBe('Untitled · Part 1 · Select');
+    expect(findByTestId(h.rootEl, 'rail-select')?.getAttribute('aria-pressed')).toBe('true');
     expect(findByTestId(h.rootEl, 'rail-part-extrude')?.hasAttribute('disabled')).toBe(true);
 
     // Switch back to Sketch mode via bottom tab / mode-sketch (reopens Sketch 1).
@@ -425,6 +442,10 @@ describe('App shell, storage recovery, and update prompt', () => {
       rectBtn.click();
     });
     expect(findByTestId(h.rootEl, 'tool-popup')).not.toBeNull();
+    expect(pill?.textContent).toBe('Untitled · Sketch 1 · Rectangle');
+    expect(pill?.lastElementChild?.className).toBe('status-pill__kw');
+    expect(pill?.lastElementChild?.textContent).toBe('Rectangle');
+    expect(findByTestId(h.rootEl, 'rail-select')?.getAttribute('aria-pressed')).toBe('false');
 
     // Seed unapplied rectangle corner via runtime tool manager, then click Rectangle button to leave.
     act(() => {

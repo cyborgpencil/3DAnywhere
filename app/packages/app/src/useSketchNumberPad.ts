@@ -20,6 +20,7 @@ import {
   type OpenMenuKind,
 } from '@3da/ui';
 import { ACTION_TO_TOOL_ID, type AppRuntime } from './runtime';
+import { applyClusterZoom, applyToggleProjection } from './sketchViewCubeHandlers';
 import { canShrinkOnEmptyTap, isSessionReadyToApply } from './sketchViewModel';
 
 export type PendingLeave =
@@ -295,6 +296,14 @@ function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
   }
   if (deps.padOpen) {
     return false;
+  }
+  if (action === 'view.toggleProjection') {
+    applyToggleProjection(deps.runtime);
+    return true;
+  }
+  if (action === 'view.zoomOut') {
+    applyClusterZoom(deps.runtime, true);
+    return true;
   }
   const mapped = ACTION_TO_TOOL_ID[action];
   if (mapped) {

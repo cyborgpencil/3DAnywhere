@@ -1,15 +1,12 @@
 import { useEffect, useRef, type ReactElement } from 'react';
 import { UiIcon, type UiIconName } from '../components/Icons';
-import { VIEW_CUBE_FAN_SLOTS, fanButtonPosition, px, type FanSlotId } from './viewCubeLayout';
+import { VIEW_CUBE_FAN_SLOTS, px, type FanSlot, type FanSlotId } from './viewCubeLayout';
 
 export type ViewToolsProps = {
-  readonly projection: 'orthographic' | 'perspective';
   readonly onRoll: (sign: 1 | -1) => void;
   readonly onHome: () => void;
   readonly onFitAll: () => void;
   readonly onZoom: (scaleOut: boolean) => void;
-  readonly onPanHint: () => void;
-  readonly onToggleProjection: () => void;
   readonly onLookAt: () => void;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
@@ -17,12 +14,11 @@ export type ViewToolsProps = {
 type FanBtnMeta = {
   readonly label: string;
   readonly icon: UiIconName;
-  readonly onClick: () => void;
+  readonly onClick: (shiftKey: boolean) => void;
   readonly onHold?: (() => void) | undefined;
-  readonly ariaPressed?: boolean | undefined;
 };
 
-const ZOOM_LONG_PRESS_MS = 450;
+const FAN_LONG_PRESS_MS = 450;
 
 function fanMetaFor(id: FanSlotId, props: ViewToolsProps, onIsoCorner: () => void): FanBtnMeta {
   switch (id) {
@@ -34,7 +30,7 @@ function fanMetaFor(id: FanSlotId, props: ViewToolsProps, onIsoCorner: () => voi
       return { label: 'Fit all', icon: 'fitAll', onClick: props.onFitAll };
     case 'zoom-in':
       return {
-        label: 'Zoom in (hold to zoom out)',
+        label: 'Zoom in (hold or - to zoom out)',
         icon: 'zoomIn',
         onClick: () => {
           props.onZoom(false);
@@ -43,61 +39,28 @@ function fanMetaFor(id: FanSlotId, props: ViewToolsProps, onIsoCorner: () => voi
           props.onZoom(true);
         },
       };
-    case 'zoom-out':
-      return {
-        label: 'Zoom out',
-        icon: 'zoomOut',
-        onClick: () => {
-          props.onZoom(true);
-        },
-      };
-    case 'projection':
-      return {
-        label:
-          props.projection === 'orthographic'
-            ? 'Orthographic (tap for Perspective)'
-            : 'Perspective (tap for Orthographic)',
-        icon: 'cube',
-        onClick: props.onToggleProjection,
-        ariaPressed: props.projection === 'orthographic',
-      };
+    case 'iso':
+      return { label: 'Isometric view', icon: 'iso', onClick: onIsoCorner };
     case 'roll-right':
       return {
-        label: 'Roll 90° clockwise',
+        label: 'Roll 90° (hold or Shift+click CCW)',
         icon: 'rollRight',
-        onClick: () => {
-          props.onRoll(1);
+        onClick: (shiftKey) => {
+          props.onRoll(shiftKey ? -1 : 1);
         },
-      };
-    case 'roll-left':
-      return {
-        label: 'Roll 90° counter-clockwise',
-        icon: 'rollLeft',
-        onClick: () => {
+        onHold: () => {
           props.onRoll(-1);
         },
       };
-    case 'pan':
-      return {
-        label: 'Pan (two fingers or Shift+middle mouse)',
-        icon: 'pan',
-        onClick: props.onPanHint,
-      };
-    case 'iso':
-      return { label: 'Isometric view', icon: 'iso', onClick: onIsoCorner };
   }
 }
 
 function FanButton({
-  id,
-  left,
-  top,
+  slot,
   meta,
   onButtonHint,
 }: {
-  readonly id: FanSlotId;
-  readonly left: number;
-  readonly top: number;
+  readonly slot: FanSlot;
   readonly meta: FanBtnMeta;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 }): ReactElement {
@@ -114,12 +77,16 @@ function FanButton({
   return (
     <button
       type="button"
-      className={`vc-fan__btn${meta.ariaPressed ? ' vc-fan__btn--on' : ''}`}
-      style={{ left: px(left), top: px(top) }}
+      className="vc-fan__btn"
+      style={{
+        left: px(slot.x),
+        top: px(slot.y),
+        width: px(slot.sizePx),
+        height: px(slot.sizePx),
+      }}
       aria-label={meta.label}
-      aria-pressed={meta.ariaPressed}
       data-tooltip={meta.label}
-      data-testid={`view-cube-${id}`}
+      data-testid={`view-cube-${slot.id}`}
       onPointerEnter={() => {
         onButtonHint?.(meta.label);
       }}
@@ -136,7 +103,7 @@ function FanButton({
             timerRef.current = null;
             heldRef.current = true;
             meta.onHold?.();
-          }, ZOOM_LONG_PRESS_MS);
+          }, FAN_LONG_PRESS_MS);
         }
       }}
       onPointerUp={() => {
@@ -153,21 +120,21 @@ function FanButton({
       onBlur={() => {
         onButtonHint?.(null);
       }}
-      onClick={() => {
+      onClick={(event) => {
         onButtonHint?.(null);
         if (heldRef.current) {
           heldRef.current = false;
           return;
         }
-        meta.onClick();
+        meta.onClick(event.shiftKey);
       }}
     >
-      <UiIcon name={meta.icon} size={18} strokeWidth={1.7} />
+      <UiIcon name={meta.icon} size={19} strokeWidth={1.7} />
     </button>
   );
 }
 
-/** Fan of round view-tool buttons arranged up and left of the view cube (main UI v2). */
+/** Six-button fan arc up and left of the view cube (main UI v2). */
 export function ViewCubeFan({
   viewTools,
   onIsoCorner,
@@ -179,19 +146,14 @@ export function ViewCubeFan({
 }): ReactElement {
   return (
     <div className="vc-fan" data-testid="view-tools" role="toolbar" aria-label="View tools">
-      {VIEW_CUBE_FAN_SLOTS.map((slot) => {
-        const pos = fanButtonPosition(slot.angleDeg, slot.radiusPx);
-        return (
-          <FanButton
-            key={slot.id}
-            id={slot.id}
-            left={pos.x}
-            top={pos.y}
-            meta={fanMetaFor(slot.id, viewTools, onIsoCorner)}
-            onButtonHint={onButtonHint}
-          />
-        );
-      })}
+      {VIEW_CUBE_FAN_SLOTS.map((slot) => (
+        <FanButton
+          key={slot.id}
+          slot={slot}
+          meta={fanMetaFor(slot.id, viewTools, onIsoCorner)}
+          onButtonHint={onButtonHint}
+        />
+      ))}
     </div>
   );
 }

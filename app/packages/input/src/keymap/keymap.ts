@@ -25,6 +25,8 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = [
   { key: 'n', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.node' },
   { key: 'd', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.dimension' },
   { key: 'e', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.extrude' },
+  { key: 'p', ctrlOrMeta: false, shift: false, alt: false, action: 'view.toggleProjection' },
+  { key: '-', ctrlOrMeta: false, shift: false, alt: false, action: 'view.zoomOut' },
   { key: 's', ctrlOrMeta: true, action: 'project.export' },
 ];
 

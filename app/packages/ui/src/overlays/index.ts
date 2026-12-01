@@ -1,3 +1,4 @@
+export { AxisTriad } from './AxisTriad';
 export {
   buildArcSvgPath,
   computeGridLines,

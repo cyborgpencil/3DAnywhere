@@ -20,18 +20,12 @@ import {
   applyNamedCubeView,
   applyOrbitDrag,
   applyRoll,
-  applyToggleProjection,
   lookAtActiveSketch,
 } from './sketchViewCubeHandlers';
 import { buildWorldSketchModel } from './worldSketchBuilder';
 
-function buildViewTools(
-  runtime: AppRuntime,
-  projection: ViewToolsProps['projection'],
-  showToast: (text: string, tone?: 'success' | 'warn') => void,
-): ViewToolsProps {
+function buildViewTools(runtime: AppRuntime): ViewToolsProps {
   return {
-    projection,
     onRoll: (sign) => {
       applyRoll(runtime, sign);
     },
@@ -43,12 +37,6 @@ function buildViewTools(
     },
     onZoom: (scaleOut) => {
       applyClusterZoom(runtime, scaleOut);
-    },
-    onPanHint: () => {
-      showToast('Pan: two fingers or Shift+middle drag', 'warn');
-    },
-    onToggleProjection: () => {
-      applyToggleProjection(runtime);
     },
     onLookAt: () => {
       lookAtActiveSketch(runtime);
@@ -93,7 +81,7 @@ export function useSketchViewChrome(deps: {
     />
   );
 
-  const viewTools = buildViewTools(runtime, camera.projection, deps.showToast);
+  const viewTools = buildViewTools(runtime);
 
   const viewChrome: ReactElement = (
     <>

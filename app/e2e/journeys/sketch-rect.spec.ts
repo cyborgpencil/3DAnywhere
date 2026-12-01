@@ -114,10 +114,11 @@ test.describe('sketch.rect input parity journey', () => {
 
     try {
       await harness.reset({ deterministicIds: true, withActiveSketch: true });
-      await expect(page.getByTestId('status-pill')).toContainText('Sketch mode');
+      await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Sketch 1 · Select');
       await expect(page.getByTestId('rail-tool-sketch.rect')).toContainText('Rectangle');
 
       await page.getByTestId('rail-tool-sketch.rect').click();
+      await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Sketch 1 · Rectangle');
       await expect(page.getByTestId('tool-popup')).toBeVisible();
       await expect(page.getByTestId('popup-field-width')).toContainText('0.00 mm');
 

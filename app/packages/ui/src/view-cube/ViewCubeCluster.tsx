@@ -1,22 +1,12 @@
-import { useEffect, useRef, useState, type PointerEvent, type ReactElement } from 'react';
+import { useEffect, useRef, type PointerEvent, type ReactElement } from 'react';
 import { ViewCubeFan, type ViewToolsProps } from './ViewCubeFan';
 import './viewcube.css';
 import {
   CARD_SIZE,
-  CUBE_SCENE_PX,
-  HANDLE_POS,
-  RING_BOX_PX,
-  RING_ORIGIN,
-  SATELLITE_FACES,
-  TOUCH_TARGET_PX,
-  clampCardPosition,
+  CUBE_ORIGIN_IN_CARD,
   exceedsCubeDragThreshold,
   getViewCubeLayout,
-  loadCardPosition,
   px,
-  satelliteOffset,
-  saveCardPosition,
-  type CardPosition,
 } from './viewCubeLayout';
 
 export type ViewCubeFace = 'top' | 'bottom' | 'front' | 'back' | 'left' | 'right';
@@ -31,14 +21,23 @@ export type ViewCubeClusterProps = {
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
 
-const FACES: readonly { id: ViewCubeFace; label: string }[] = [
-  { id: 'front', label: 'FRONT' },
-  { id: 'back', label: 'BACK' },
-  { id: 'right', label: 'RIGHT' },
-  { id: 'left', label: 'LEFT' },
-  { id: 'top', label: 'TOP' },
-  { id: 'bottom', label: 'BOTTOM' },
+const FACES: readonly { id: ViewCubeFace; label: string; title: string }[] = [
+  { id: 'front', label: 'FRT', title: 'Front view (Shift+click for Back)' },
+  { id: 'back', label: 'BCK', title: 'Back view' },
+  { id: 'right', label: 'RGT', title: 'Right view (Shift+click for Left)' },
+  { id: 'left', label: 'LFT', title: 'Left view' },
+  { id: 'top', label: 'TOP', title: 'Top view (Shift+click for Bottom)' },
+  { id: 'bottom', label: 'BOT', title: 'Bottom view' },
 ];
+
+const OPPOSITE_FACE: Readonly<Record<ViewCubeFace, ViewCubeFace>> = {
+  top: 'bottom',
+  bottom: 'top',
+  front: 'back',
+  back: 'front',
+  left: 'right',
+  right: 'left',
+};
 
 function faceUv(event: { currentTarget: HTMLElement; clientX: number; clientY: number }): {
   u: number;
@@ -50,12 +49,15 @@ function faceUv(event: { currentTarget: HTMLElement; clientX: number; clientY: n
   return { u: Math.min(1, Math.max(0, u)), v: Math.min(1, Math.max(0, v)) };
 }
 
-const CUBE_OFFSET = (RING_BOX_PX - CUBE_SCENE_PX) / 2;
-
 const FACE_TEST_ID_PREFIX = 'view-cube-face-';
 
 function applyCubeTap(
-  down: { readonly x: number; readonly y: number; readonly target: EventTarget | null },
+  down: {
+    readonly x: number;
+    readonly y: number;
+    readonly target: EventTarget | null;
+    readonly shiftKey: boolean;
+  },
   onFacePick: ViewCubeClusterProps['onFacePick'],
   onIsoCorner: () => void,
 ): boolean {
@@ -76,14 +78,14 @@ function applyCubeTap(
     return false;
   }
   const uv = faceUv({ currentTarget: faceBtn, clientX: down.x, clientY: down.y });
-  onFacePick(face, uv.u, uv.v);
+  const targetFace = down.shiftKey ? OPPOSITE_FACE[face] : face;
+  onFacePick(targetFace, uv.u, uv.v);
   return true;
 }
 
 function CubeWidget(props: {
   readonly onFacePick: ViewCubeClusterProps['onFacePick'];
   readonly onIsoCorner: () => void;
-  /** Keyboard activation (click with detail 0): no pointer press came first. */
   readonly onKeyboardPick: (target: ViewCubeFace | 'iso') => void;
   readonly onPointerDown: (event: PointerEvent<HTMLDivElement>) => void;
   readonly onPointerMove: (event: PointerEvent<HTMLDivElement>) => void;
@@ -93,7 +95,7 @@ function CubeWidget(props: {
   return (
     <div
       className="vcube"
-      style={{ left: px(CUBE_OFFSET), top: px(CUBE_OFFSET) }}
+      style={{ left: px(CUBE_ORIGIN_IN_CARD.x), top: px(CUBE_ORIGIN_IN_CARD.y) }}
       data-testid="view-cube"
       onPointerDown={props.onPointerDown}
       onPointerMove={props.onPointerMove}
@@ -107,15 +109,16 @@ function CubeWidget(props: {
             type="button"
             className={`vcube__face vcube__face--${face.id}`}
             data-testid={`view-cube-face-${face.id}`}
-            aria-label={`${face.label} view`}
-            data-tooltip={`${face.label} view`}
+            aria-label={face.title}
+            data-tooltip={face.title}
             onClick={(event) => {
+              const targetFace = event.shiftKey ? OPPOSITE_FACE[face.id] : face.id;
               if (event.detail === 0) {
-                props.onKeyboardPick(face.id);
+                props.onKeyboardPick(targetFace);
                 return;
               }
               const uv = faceUv(event);
-              props.onFacePick(face.id, uv.u, uv.v);
+              props.onFacePick(targetFace, uv.u, uv.v);
             }}
           >
             {face.label}
@@ -125,7 +128,6 @@ function CubeWidget(props: {
       <button
         type="button"
         className="vcube__iso"
-        style={{ left: '32px', top: '0px' }}
         aria-label="Iso view"
         data-tooltip="Iso view"
         data-testid="view-cube-corner-iso-ne"
@@ -142,137 +144,14 @@ function CubeWidget(props: {
   );
 }
 
-function SatelliteRing(props: {
-  readonly onFacePick: ViewCubeClusterProps['onFacePick'];
-}): ReactElement {
-  const center = RING_BOX_PX / 2;
-  return (
-    <>
-      {SATELLITE_FACES.map((face, index) => {
-        const offset = satelliteOffset(index);
-        return (
-          <button
-            key={face.id}
-            type="button"
-            className="vc-sat"
-            data-testid={`view-cube-sat-${face.id}`}
-            aria-label={`Go to ${face.label} view`}
-            data-tooltip={`${face.label} view`}
-            style={{
-              left: px(center + offset.x - TOUCH_TARGET_PX / 2),
-              top: px(center + offset.y - TOUCH_TARGET_PX / 2),
-            }}
-            onClick={() => {
-              props.onFacePick(face.id, 0.5, 0.5);
-            }}
-          >
-            <span className="vc-sat__chip">{face.short}</span>
-          </button>
-        );
-      })}
-    </>
-  );
-}
-
-type HandlePointer = PointerEvent<HTMLButtonElement>;
-
-function useCardMoveEscape(onCancel: () => void): void {
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape') return;
-      onCancel();
-      if (event.defaultPrevented) {
-        return;
-      }
-      void 0;
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown, true);
-    };
-  }, [onCancel]);
-}
-
-/** Drag-to-move state for the card handle. Never orbits; the cube never moves the card. */
-function useCardMove(viewport: ViewCubeClusterProps['viewport']): {
-  readonly position: CardPosition;
-  readonly moving: boolean;
-  readonly onPointerDown: (event: HandlePointer) => void;
-  readonly onPointerMove: (event: HandlePointer) => void;
-  readonly onPointerUp: (event: HandlePointer) => void;
-  readonly onPointerCancel: (event: HandlePointer) => void;
-} {
-  const [saved, setSaved] = useState<CardPosition | null>(() => loadCardPosition());
-  const [live, setLive] = useState<CardPosition | null>(null);
-  const grabRef = useRef<{ pointerId: number; dx: number; dy: number } | null>(null);
-  const liveRef = useRef<CardPosition | null>(null);
-
-  useCardMoveEscape(() => {
-    if (grabRef.current === null) return;
-    grabRef.current = null;
-    liveRef.current = null;
-    setLive(null);
-  });
-  const fallback = getViewCubeLayout(viewport);
-  const position = clampCardPosition(
-    live ?? saved ?? { x: fallback.cubeX, y: fallback.cubeY },
-    viewport,
-  );
-  const isActive = (event: HandlePointer): boolean =>
-    grabRef.current !== null && grabRef.current.pointerId === event.pointerId;
-  const end = (event: HandlePointer, commit: boolean): void => {
-    if (!isActive(event)) return;
-    event.stopPropagation();
-    const next = liveRef.current;
-    grabRef.current = null;
-    liveRef.current = null;
-    setLive(null);
-    if (commit && next !== null) {
-      setSaved(next);
-      saveCardPosition(next);
-    }
-  };
-
-  return {
-    position,
-    moving: live !== null,
-    onPointerDown: (event) => {
-      event.stopPropagation();
-      if (grabRef.current !== null || event.button !== 0) {
-        return;
-      }
-      event.preventDefault();
-      event.currentTarget.setPointerCapture(event.pointerId);
-      grabRef.current = {
-        pointerId: event.pointerId,
-        dx: event.clientX - position.x,
-        dy: event.clientY - position.y,
-      };
-      liveRef.current = position;
-      setLive(position);
-    },
-    onPointerMove: (event) => {
-      const grab = grabRef.current;
-      if (grab === null || grab.pointerId !== event.pointerId) return;
-      event.stopPropagation();
-      const next = clampCardPosition(
-        { x: event.clientX - grab.dx, y: event.clientY - grab.dy },
-        viewport,
-      );
-      liveRef.current = next;
-      setLive(next);
-    },
-    onPointerUp: (event) => {
-      end(event, true);
-    },
-    onPointerCancel: (event) => {
-      end(event, false);
-    },
-  };
-}
-
 type CubePointer = PointerEvent<HTMLDivElement>;
-type CubePress = { pointerId: number; x: number; y: number; target: EventTarget | null };
+type CubePress = {
+  pointerId: number;
+  x: number;
+  y: number;
+  target: EventTarget | null;
+  shiftKey: boolean;
+};
 
 function useCubeEscapeCancel(
   pressRef: { current: CubePress | null },
@@ -302,7 +181,7 @@ function useCubeEscapeCancel(
   }, [draggedRef, lastRef, pressRef]);
 }
 
-/** Cube press: a tap snaps; travel past the threshold orbits. Never moves the card. */
+/** Cube press: a tap snaps; travel past the threshold orbits. */
 function useCubePointer(props: ViewCubeClusterProps): {
   readonly onFacePick: ViewCubeClusterProps['onFacePick'];
   readonly onIsoCorner: () => void;
@@ -329,7 +208,6 @@ function useCubePointer(props: ViewCubeClusterProps): {
       pickedRef.current = applyCubeTap(press, props.onFacePick, props.onIsoCorner);
     }
   };
-  // Clicks that follow a pointer press are handled on pointerup; ignore their duplicate.
   const guarded = (): boolean => draggedRef.current || pickedRef.current;
 
   return {
@@ -349,7 +227,12 @@ function useCubePointer(props: ViewCubeClusterProps): {
       }
       event.currentTarget.setPointerCapture(event.pointerId);
       const pt = { x: event.clientX, y: event.clientY };
-      pressRef.current = { pointerId: event.pointerId, ...pt, target: event.target };
+      pressRef.current = {
+        pointerId: event.pointerId,
+        ...pt,
+        target: event.target,
+        shiftKey: event.shiftKey,
+      };
       lastRef.current = pt;
       draggedRef.current = false;
       pickedRef.current = false;
@@ -373,14 +256,14 @@ function useCubePointer(props: ViewCubeClusterProps): {
     },
     onPointerCancel: (event) => {
       finish(event, false);
-      draggedRef.current = true; // swallow any click the cancel leaves behind
+      draggedRef.current = true;
     },
   };
 }
 
-/** Movable view-cube card: handle, CSS 3D cube for snaps and drag-to-orbit, and satellite face buttons. */
+/** Bottom-right CSS 3D view cube (snaps and drag-to-orbit) and 6-button view-tool fan. */
 export function ViewCubeCluster(props: ViewCubeClusterProps): ReactElement {
-  const card = useCardMove(props.viewport);
+  const pos = getViewCubeLayout(props.viewport);
   const cube = useCubePointer(props);
 
   return (
@@ -388,49 +271,22 @@ export function ViewCubeCluster(props: ViewCubeClusterProps): ReactElement {
       <div
         className="vc-card"
         data-testid="view-cube-card"
-        data-moving={card.moving ? 'true' : 'false'}
         style={{
-          left: px(card.position.x),
-          top: px(card.position.y),
+          left: px(pos.cubeX),
+          top: px(pos.cubeY),
           width: px(CARD_SIZE.width),
           height: px(CARD_SIZE.height),
         }}
       >
-        <button
-          type="button"
-          className="vc-handle"
-          style={{ left: px(HANDLE_POS.x), top: px(HANDLE_POS.y) }}
-          data-testid="view-cube-drag-handle"
-          aria-label="Move view cube"
-          data-tooltip="Drag to move the view cube"
-          onPointerDown={card.onPointerDown}
-          onPointerMove={card.onPointerMove}
-          onPointerUp={card.onPointerUp}
-          onPointerCancel={card.onPointerCancel}
-        >
-          <span className="vc-handle__grip" aria-hidden="true" />
-        </button>
-        <div
-          className="vc-ring"
-          data-testid="view-cube-ring"
-          style={{
-            left: px(RING_ORIGIN.x),
-            top: px(RING_ORIGIN.y),
-            width: px(RING_BOX_PX),
-            height: px(RING_BOX_PX),
-          }}
-        >
-          <CubeWidget
-            onFacePick={cube.onFacePick}
-            onIsoCorner={cube.onIsoCorner}
-            onKeyboardPick={cube.onKeyboardPick}
-            onPointerDown={cube.onPointerDown}
-            onPointerMove={cube.onPointerMove}
-            onPointerUp={cube.onPointerUp}
-            onPointerCancel={cube.onPointerCancel}
-          />
-          <SatelliteRing onFacePick={props.onFacePick} />
-        </div>
+        <CubeWidget
+          onFacePick={cube.onFacePick}
+          onIsoCorner={cube.onIsoCorner}
+          onKeyboardPick={cube.onKeyboardPick}
+          onPointerDown={cube.onPointerDown}
+          onPointerMove={cube.onPointerMove}
+          onPointerUp={cube.onPointerUp}
+          onPointerCancel={cube.onPointerCancel}
+        />
         {props.viewTools ? (
           <ViewCubeFan
             viewTools={props.viewTools}

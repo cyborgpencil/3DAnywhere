@@ -16,6 +16,7 @@ export {
   type NumberPadState,
 } from './numberpad';
 export {
+  AxisTriad,
   CanvasOverlays,
   DEFAULT_BASE_PX_PER_MM,
   DimensionArrowDefs,

@@ -51,6 +51,7 @@ export function composeModelScreenProps(
     ...assembled,
     kernelStatus: modelUi.kernelStatus,
     kernelError: modelUi.kernelError,
+    hint: modelUi.extrudeOpen ? '' : assembled.hint,
     extrudeOpen: modelUi.extrudeOpen,
     canExtrude: assembled.canExtrude || modelUi.hasExtrudeProfile,
     canvasInteractionLayer: modelUi.renderSelectLayer(),

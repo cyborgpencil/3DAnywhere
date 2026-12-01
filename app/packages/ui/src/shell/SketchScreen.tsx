@@ -3,6 +3,7 @@ import type { ParamFieldState, ParamSchema } from '@3da/core';
 import { FeaturesPanel, type TimelineStripProps } from '../model';
 import { NumberPad, type NumberPadKey, type NumberPadState } from '../numberpad';
 import {
+  AxisTriad,
   CanvasOverlays,
   DimensionArrowDefs,
   DimensionLeaderGroup,
@@ -66,6 +67,7 @@ export type SketchScreenProps = Omit<
   readonly canvasRef: Ref<HTMLDivElement>;
   readonly viewport: ViewportSize;
   readonly projectName: string;
+  readonly contextName: string;
   readonly uiMode: 'sketch' | 'part';
   readonly viewLabel: string;
   readonly viewMode: 'sketch' | '3d-view';
@@ -338,8 +340,10 @@ function SketchScreenSideControls(props: SketchScreenProps): ReactElement {
 function SketchScreenChrome(props: SketchScreenProps): ReactElement {
   return (
     <>
+      <AxisTriad />
       <StatusPill
         projectName={props.projectName}
+        contextName={props.contextName}
         uiMode={props.uiMode}
         viewMode={props.viewMode}
         viewLabel={props.viewLabel}

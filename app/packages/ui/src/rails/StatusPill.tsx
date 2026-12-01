@@ -8,6 +8,7 @@ export type ToastMessage = {
 
 export type StatusPillProps = {
   readonly projectName: string;
+  readonly contextName: string;
   readonly uiMode: 'sketch' | 'part';
   readonly viewMode: 'sketch' | '3d-view';
   readonly viewLabel: string;
@@ -59,8 +60,8 @@ function renderFormattedLine(text: string): ReactElement {
 /** Single top-center status/hint pill (main UI v2). */
 export function StatusPill(props: StatusPillProps): ReactElement {
   const dataMode = props.uiMode === 'part' ? 'part' : props.viewMode;
-  const activeKeyword = props.activeToolLabel ?? (props.extrudeOpen ? 'Extrude' : 'Select');
-  const modeText = props.uiMode === 'sketch' ? 'Sketch mode' : 'Part mode';
+  const rawTool = props.activeToolLabel ?? (props.extrudeOpen ? 'Extrude' : 'Select');
+  const activeKeyword = rawTool === 'Rect' ? 'Rectangle' : rawTool;
 
   let modClass = '';
   let content: ReactElement;
@@ -91,7 +92,10 @@ export function StatusPill(props: StatusPillProps): ReactElement {
     }
     content = renderFormattedLine(props.hint);
   } else {
-    const prefix = shorten(`${props.projectName} · ${modeText}`, 34);
+    const projectText = props.projectName.trim().replace(/\.3da$/i, '') || 'Untitled';
+    const contextText =
+      props.contextName.trim() || (props.uiMode === 'sketch' ? 'Sketch 1' : 'Part 1');
+    const prefix = shorten(`${projectText} · ${contextText}`, 34);
     content = (
       <>
         {prefix} · <span className="status-pill__kw">{shorten(activeKeyword, 16)}</span>

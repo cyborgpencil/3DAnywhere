@@ -22,7 +22,10 @@ export type RightRailProps = {
 };
 
 function RightRailTopGroup(props: RightRailProps): ReactElement {
-  const selectActive = props.activeToolId === null && !props.extrudeOpen;
+  const selectActive =
+    props.uiMode === 'part'
+      ? props.activeToolId === null || props.activeToolId !== 'sketch.node'
+      : props.activeToolId === null && !props.extrudeOpen;
   return (
     <>
       <RailButton

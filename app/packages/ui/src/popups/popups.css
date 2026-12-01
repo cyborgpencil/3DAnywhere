@@ -234,7 +234,8 @@
 .pop {
   position: absolute;
   left: var(--popup-left);
-  top: 88px;
+  top: 72px;
+  max-height: 274px;
   z-index: 20;
 }
 
