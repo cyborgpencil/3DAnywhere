@@ -9,6 +9,7 @@ import {
   type ToolSolverFacade,
   type Vec2Mm,
 } from '@3da/core';
+import { solveFakeDrag } from './fakeDragSolver';
 import type { SketchSolveInput, SketchSolveResult, SketchSolver, SolverConflict } from './types';
 
 export type FakeSolverOptions = {
@@ -270,17 +271,33 @@ export function createFakeSolver(options?: FakeSolverOptions): SketchSolver {
       }
 
       if (conflicts.length > 0) {
+        const firstConflict = conflicts[0];
+        const reachedMm = input.dragTarget ? positions[input.dragTarget.pointId] : undefined;
         return {
           status: 'over-constrained',
           ok: false,
           dof: 0,
           positions,
+          ...(reachedMm ? { reachedMm, blockerIds: firstConflict ? [firstConflict.id] : [] } : {}),
           conflicts,
           redundantIds,
         };
       }
 
       const dof = Math.max(0, totalDof - totalRemoved);
+      if (input.dragTarget) {
+        const dragSolved = solveFakeDrag(input, positions);
+        return {
+          status: dof === 0 ? 'solved' : 'under-constrained',
+          ok: true,
+          dof,
+          positions: dragSolved.positions,
+          ...(dragSolved.reachedMm ? { reachedMm: dragSolved.reachedMm } : {}),
+          blockerIds: dragSolved.blockerIds,
+          conflicts,
+          redundantIds,
+        };
+      }
       return {
         status: dof === 0 ? 'solved' : 'under-constrained',
         ok: true,

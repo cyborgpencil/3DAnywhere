@@ -400,6 +400,8 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
       nodeSizeScale={props.sizeScale}
       viewport={props.viewport}
       canvasCursor={props.canvasCursor}
+      dragBlocked={props.dragBlocked}
+      dragBlockerIds={props.dragBlockerIds}
       onCanvasContextMenu={(event) => {
         event.preventDefault();
         if (!props.onCanvasContextMenu) return;

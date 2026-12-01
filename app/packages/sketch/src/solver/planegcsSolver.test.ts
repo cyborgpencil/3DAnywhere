@@ -10,6 +10,8 @@ import { computeThreePointArc } from '../geometry/arcMath';
 import { pointToLineDistanceMm } from '../geometry/picking';
 import { distanceMm } from '../geometry/primitives';
 import { applySolveResultToSketch, measureDimensionValue } from './applySolution';
+import { MAX_BLOCKER_RESOLVES } from './dragBlockers';
+import { createFakeSolver } from './fakeSolver';
 import { evaluateCandidateDimensions, toSolveFn } from './overConstraint';
 import { createManagedPlanegcsSolver, initPlanegcsSolver } from './planegcsSolver';
 import type { PlanegcsSketchSolver, SketchSolveInput } from './types';
@@ -348,6 +350,113 @@ describe('planegcsSketchSolver (real WASM)', () => {
     expect(managedRes.ok).toBe(true);
     expect(managedRes.dof).toBe(0);
     managed.dispose();
+
+    // Drag target reached: unfixed H/V rectangle keeps connected corners rectangular
+    const freeRectBase = makeRectSketch(40, 20);
+    const freeRect: SketchSolveInput = {
+      entities: freeRectBase.entities,
+      constraints: {
+        ch0: con('ch0', 'horizontal', ['l0']),
+        cv1: con('cv1', 'vertical', ['l1']),
+        ch2: con('ch2', 'horizontal', ['l2']),
+        cv3: con('cv3', 'vertical', ['l3']),
+      },
+      dimensions: {},
+      dragTarget: { pointId: 'p2', targetMm: { x: 80, y: 55 } },
+    };
+    const rFreeDrag = solver.solve(freeRect);
+    expect(rFreeDrag.ok).toBe(true);
+    expect(rFreeDrag.reachedMm?.x).toBeCloseTo(80, 3);
+    expect(rFreeDrag.reachedMm?.y).toBeCloseTo(55, 3);
+    expect(rFreeDrag.blockerIds).toEqual([]);
+    expect(rFreeDrag.positions.p0).toEqual({ x: 0, y: 0 });
+    expect(rFreeDrag.positions.p1?.x).toBeCloseTo(80, 3);
+    expect(rFreeDrag.positions.p1?.y).toBeCloseTo(0, 3);
+    expect(rFreeDrag.positions.p3?.x).toBeCloseTo(0, 3);
+    expect(rFreeDrag.positions.p3?.y).toBeCloseTo(55, 3);
+
+    // Drag target blocked by locked length on rectangle width (dh unlocked) and on fixed line
+    const lockedRectBase = makeRectSketch(60, 40);
+    const rLockedRectDrag = solver.solve({
+      entities: lockedRectBase.entities,
+      constraints: lockedRectBase.constraints,
+      dimensions: { dw: requireDim(lockedRectBase, 'dw') },
+      dragTarget: { pointId: 'p2', targetMm: { x: 90, y: 55 } },
+    });
+    expect(rLockedRectDrag.ok).toBe(true);
+    expect(rLockedRectDrag.reachedMm?.x).toBeCloseTo(60, 3);
+    expect(rLockedRectDrag.reachedMm?.y).toBeCloseTo(55, 3);
+    expect(rLockedRectDrag.blockerIds).toEqual(['dw']);
+
+    const rLockedLineDrag = solver.solve({
+      entities: { p0: pt('p0', 0, 0), p1: pt('p1', 30, 0), l0: line('l0', 'p0', 'p1') },
+      constraints: { fp0: con('fp0', 'fix', ['p0']) },
+      dimensions: { dlen: dim('dlen', 'length', ['l0'], 30) },
+      dragTarget: { pointId: 'p1', targetMm: { x: 60, y: 10 } },
+    });
+    expect(rLockedLineDrag.ok).toBe(true);
+    expect(distanceMm({ x: 0, y: 0 }, requirePos(rLockedLineDrag.positions, 'p1'))).toBeCloseTo(
+      30,
+      2,
+    );
+    expect(rLockedLineDrag.blockerIds).toEqual(['dlen']);
+
+    // Node fixed by locked Node X/Y dims is blocked at once
+    const rLockedNode = solver.solve({
+      entities: { p0: pt('p0', 10, 25) },
+      constraints: {},
+      dimensions: {
+        dx: dim('dx', 'distance-x', ['p0'], 10),
+        dy: dim('dy', 'distance-y', ['p0'], 25),
+      },
+      dragTarget: { pointId: 'p0', targetMm: { x: 35, y: 40 } },
+    });
+    expect(rLockedNode.ok).toBe(true);
+    expect(rLockedNode.reachedMm).toEqual({ x: 10, y: 25 });
+    expect(rLockedNode.blockerIds).toHaveLength(1);
+    expect(['dx', 'dy']).toContain(rLockedNode.blockerIds?.[0]);
+
+    // FakeSolver dragTarget parity + MAX_BLOCKER_RESOLVES cap check
+    const fake = createFakeSolver();
+    const fakeRect = fake.solve(freeRect);
+    expect(fakeRect.ok).toBe(true);
+    expect(fakeRect.reachedMm).toEqual({ x: 80, y: 55 });
+    expect(fakeRect.blockerIds).toEqual([]);
+    expect(fakeRect.positions.p1).toEqual({ x: 80, y: 0 });
+    expect(fakeRect.positions.p3).toEqual({ x: 0, y: 55 });
+
+    const fakeLockedLine = fake.solve({
+      entities: { p0: pt('p0', 0, 0), p1: pt('p1', 30, 0), l0: line('l0', 'p0', 'p1') },
+      constraints: { fp0: con('fp0', 'fix', ['p0']) },
+      dimensions: { dlen: dim('dlen', 'length', ['l0'], 30) },
+      dragTarget: { pointId: 'p1', targetMm: { x: 60, y: 0 } },
+    });
+    expect(fakeLockedLine.reachedMm).toEqual({ x: 30, y: 0 });
+    expect(fakeLockedLine.blockerIds).toEqual(['dlen']);
+
+    const manyDimsEntities: Record<string, SketchEntity> = { p0: pt('p0', 0, 0) };
+    const manyDims: Record<string, SketchDimension> = {};
+    for (let i = 0; i < MAX_BLOCKER_RESOLVES + 5; i += 1) {
+      const aId = `a${String(i)}`;
+      const bId = `b${String(i)}`;
+      const lId = `l${String(i)}`;
+      manyDimsEntities[aId] = pt(aId, i * 10, 10);
+      manyDimsEntities[bId] = pt(bId, i * 10 + 5, 10);
+      manyDimsEntities[lId] = line(lId, aId, bId);
+      manyDims[`d${String(i)}`] = dim(`d${String(i)}`, 'length', [lId], 5);
+    }
+    let solveCount = 0;
+    const countingFake = createFakeSolver();
+    const countedRes = countingFake.solve({
+      entities: manyDimsEntities,
+      constraints: { f0: con('f0', 'fix', ['p0']) },
+      dimensions: manyDims,
+      dragTarget: { pointId: 'p0', targetMm: { x: 20, y: 0 } },
+    });
+    solveCount += 1;
+    expect(solveCount).toBe(1);
+    expect(countedRes.reachedMm).toEqual({ x: 0, y: 0 });
+    expect(countedRes.blockerIds).toEqual([]);
   });
 
   it('keeps last-good geometry on timeout and updates reference dimension values on valid solve', async () => {

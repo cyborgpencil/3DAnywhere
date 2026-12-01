@@ -57,6 +57,22 @@ export type HarnessSnapshot = {
     readonly openEndBadges: readonly HarnessOverlayAnchor[];
     readonly selectedNode: HarnessOverlayAnchor | null;
   };
+  readonly idleDrag?: {
+    readonly dragging: boolean;
+    readonly pointId: string | null;
+    readonly targetMm: Vec2Mm | null;
+    readonly reachedMm: Vec2Mm | null;
+    readonly blocked: boolean;
+    readonly blockerIds: readonly string[];
+    readonly lastOutcome: {
+      readonly kind: 'moved' | 'merged';
+      readonly closedShape: boolean;
+      readonly blocked: boolean;
+      readonly blockerIds: readonly string[];
+      readonly reachedMm: Vec2Mm;
+      readonly targetMm: Vec2Mm;
+    } | null;
+  };
   /** Last kernel rebuild (null before the first one). */
   readonly model?: {
     readonly status: 'ok' | 'rolled-back';

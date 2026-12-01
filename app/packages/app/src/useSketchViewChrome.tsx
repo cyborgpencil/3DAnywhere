@@ -9,6 +9,7 @@ import {
   type ViewToolsProps,
 } from '@3da/ui';
 import { viewModeFromCamera } from '../../features/view-cube/src/index';
+import type { IdleNodeSnapshot } from '../../features/close-gap/src/index';
 import { cancelCameraAnimation } from './cameraAnimation';
 import type { AppRuntime } from './runtime';
 import { getActivePlaneFrame } from './sketchProjection';
@@ -106,6 +107,7 @@ function renderViewChrome(deps: {
 export function useSketchViewChrome(deps: {
   readonly runtime: AppRuntime;
   readonly doc: ProjectDocument;
+  readonly idleDrag?: IdleNodeSnapshot['dragState'] | undefined;
   readonly camera: CameraState;
   readonly lockedFace: ViewCubeFace | null;
   readonly viewport: { readonly width: number; readonly height: number };
@@ -124,8 +126,8 @@ export function useSketchViewChrome(deps: {
   readonly viewChrome: ReactNode;
   readonly viewTools: ViewToolsProps;
 } {
-  const { runtime, doc, camera, viewport, gridSizeMm } = deps;
-  const model = useMemo(() => buildWorldSketchModel(doc), [doc]);
+  const { runtime, doc, idleDrag, camera, viewport, gridSizeMm } = deps;
+  const model = useMemo(() => buildWorldSketchModel(doc, idleDrag), [doc, idleDrag]);
   const cubeDragCameraRef = useRef<CameraState | null>(null);
   const canvasUnderlay: ReactElement = (
     <WorldViewCanvas
@@ -171,6 +173,7 @@ export function useRailAndViewChrome(deps: {
   readonly runtime: AppRuntime;
   readonly rt: {
     readonly doc: ProjectDocument;
+    readonly idleNode?: IdleNodeSnapshot | undefined;
     readonly camera: CameraState;
     readonly lockedFace: ViewCubeFace | null;
     readonly viewport: { readonly width: number; readonly height: number };
@@ -196,6 +199,7 @@ export function useRailAndViewChrome(deps: {
   const chrome = useSketchViewChrome({
     runtime: deps.runtime,
     doc: deps.rt.doc,
+    idleDrag: deps.rt.idleNode?.dragState,
     camera: deps.rt.camera,
     lockedFace: deps.rt.lockedFace,
     viewport: deps.rt.viewport,

@@ -2,12 +2,15 @@ export type {
   ManagedSketchSolver,
   PlanegcsSketchSolver,
   PlanegcsSolverOptions,
+  SketchSolveDragTarget,
   SketchSolveInput,
   SketchSolveResult,
   SketchSolveStatus,
   SketchSolver,
   SolverConflict,
 } from './solver/types';
+
+export { DRAG_REACH_TOL_MM, MAX_BLOCKER_RESOLVES } from './solver/dragBlockers';
 
 export {
   createFakeSolver,

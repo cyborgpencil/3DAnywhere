@@ -65,6 +65,27 @@ function executeCommand(
   }
 }
 
+function summarizeIdleDrag(idleNode: ReturnType<AppRuntime['idleNodeController']['getSnapshot']>) {
+  return {
+    dragging: idleNode.dragState !== null,
+    pointId: idleNode.dragState?.pointId ?? null,
+    targetMm: idleNode.dragState?.targetMm ?? null,
+    reachedMm: idleNode.dragState?.currentMm ?? null,
+    blocked: idleNode.dragState?.blocked ?? false,
+    blockerIds: idleNode.dragState?.blockerIds ?? [],
+    lastOutcome: idleNode.lastOutcome
+      ? {
+          kind: idleNode.lastOutcome.kind,
+          closedShape: idleNode.lastOutcome.closedShape,
+          blocked: idleNode.lastOutcome.blocked,
+          blockerIds: idleNode.lastOutcome.blockerIds,
+          reachedMm: idleNode.lastOutcome.reachedMm,
+          targetMm: idleNode.lastOutcome.targetMm,
+        }
+      : null,
+  };
+}
+
 /** Test/dev-only bridge exposing serialized document state and command events without globals. */
 export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactElement {
   const doc = useSyncExternalStore(runtime.store.subscribe, runtime.store.getSnapshot);
@@ -117,6 +138,7 @@ export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactEle
           launch: launchSummary,
           solver: solverState,
           overlays: buildHarnessOverlayAnchors(doc, camera, viewport, idleNode.selectedPointId),
+          idleDrag: summarizeIdleDrag(idleNode),
           model: lastRebuild
             ? {
                 status: lastRebuild.status,

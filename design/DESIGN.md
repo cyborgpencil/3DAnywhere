@@ -202,7 +202,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
   - While a node is dragged, a **loupe** (magnifier) above the finger shows what is under it.
   - Near the other open end it snaps green ("Snap · node · closes"). On release the two nodes merge, the shape fills, and a "Shape closed" toast shows. **No ✓ is needed.**
   - A stretched segment that was **unlocked stays unlocked**; its length just changes (frame: 35.47 → 50.00).
-  - A **locked segment does not block the drag:** dragging its node **unlocks that segment** (its label turns unlocked) and the length changes.
+  - **Blocked move wins (2026-12-01):** plain node drags and Option A merges solve through the 2D sketch solver and never silently unlock a locked dimension or delete a blocking constraint. When constraints allow the merge (removing only H / V / parallel / perpendicular constraints on the moved segment that closing the gap makes impossible), the nodes merge; if a locked dimension or constraint keeps the node from reaching the partner open end, the move stops at the closest solvable spot and no merge occurs.
 - **Option B, add a closing line:** pick **Line**, tap one open end (it snaps green), then the other (green snap). The new closing segment's length is **locked** (orange with the lock), like any closing segment, and the popup is up. **✓ Apply** closes and fills the shape; **Line stays on**, and the toast says "tap Line again to leave".
 
 ### View cube and view tools _(decided 2026-11-27; bottom-right placement & v2 shell confirmed 2026-11-30; frames `main-ui-inner-v2`, `desk-01-sketch-main`)_
@@ -330,18 +330,18 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 - Already decided: **Esc** leaves a tool; for the mouse, middle-drag orbits, wheel zooms, Shift+middle pans.
 - **Starter shortcut map** (2026-11-28, updated 2026-11-30):
 
-| Key                    | Action                                   |
-| ---------------------- | ---------------------------------------- |
+| Key                    | Action                                    |
+| ---------------------- | ----------------------------------------- |
 | Esc                    | Leave the tool / cancel drag / close menu |
-| Ctrl+Z                 | Undo                                     |
-| Ctrl+Y or Ctrl+Shift+Z | Redo                                     |
-| Delete / Backspace     | Delete the selection                     |
-| L, R, C, A, N, D       | Line, Rect, Circle, Arc, Node, Dimension |
-| E                      | Extrude                                  |
-| P                      | Persp / Ortho projection toggle          |
-| -                      | Zoom out                                 |
-| Ctrl+S                 | Export a `.3da` project file             |
-| / or Ctrl+K            | Command search (unbound until built)     |
+| Ctrl+Z                 | Undo                                      |
+| Ctrl+Y or Ctrl+Shift+Z | Redo                                      |
+| Delete / Backspace     | Delete the selection                      |
+| L, R, C, A, N, D       | Line, Rect, Circle, Arc, Node, Dimension  |
+| E                      | Extrude                                   |
+| P                      | Persp / Ortho projection toggle           |
+| -                      | Zoom out                                  |
+| Ctrl+S                 | Export a `.3da` project file              |
+| / or Ctrl+K            | Command search (unbound until built)      |
 
 - **Command search:** a box that filters tools and commands by name. It will open from `/` or `Ctrl+K` and from **Settings** once built (`SettingsMenu` currently shows it disabled as "Later").
 
@@ -475,6 +475,13 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
   - Display tessellation keeps the existing `standard` quality (`0.15 mm`) — OK?
   - Only Center + diameter circles and 3-point arcs are covered — OK?
   - Exact analytic curve test tolerances (±0.1% volume, 3 faces for a cylinder, 7 faces for a holed rectangle, 4 faces for a D-profile) replace the earlier polygonal approximations (~5223.3 mm³ → ~5214.6 mm³ on 30 × 20 + Ø10 mm × 10 mm) — OK?
+- **Solver-driven node drags (2026-12-01, guesses to confirm):**
+  - Blocked move wins for all idle node drags, including Option A close-gap merges (locked dimensions are never silently unlocked and constraints are never deleted on a plain move) — OK?
+  - Connected geometry follows the drag live via the solver (once per animation frame) and commits solved positions and updated unlocked/reference dimensions as one undo step on lift — OK?
+  - When blocked, the dragged point stays at the closest solvable spot and that solved position is committed on lift (no command / no undo step when completely fixed) — OK?
+  - One blocker is reported (first found, checking locked driving dimensions before constraints, up to 20 re-solves per blocked frame), exposed on the canvas via `data-drag-blocked` / `data-drag-blockers` and the test harness until the blocked-move auto-fix UI renders it — OK?
+  - A node fixed by locked Node X/Y dimensions is blocked at once; drags while a drawing tool is active are unchanged — OK?
+  - Desktop pass: `Esc` during a drag cancels and restores the sketch immediately, and mouse drag matches touch and pen — OK?
 - **Follow-ups (open, 2026-11-30):**
   - The blocked-move auto-fix prompt (frame `sketch-5`) is not built yet; a blocked drag still just stops.
   - Code cleanup: the dimension tool's internal `swapConflictDimId` path is no longer reachable from the UI and should be removed.

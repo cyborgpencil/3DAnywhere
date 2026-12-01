@@ -73,13 +73,16 @@ export function buildDocumentDimensionOverlays(deps: {
   readonly toolSnapshot: ToolManagerSnapshot;
   readonly editContext: DimensionOverlayEditContext;
   readonly showSketchDimensions: boolean;
+  readonly previewSketch?: SketchNode | null | undefined;
 }): {
   readonly leaders: readonly RenderDimensionLeader[];
   readonly staticDimensions: readonly StaticDimensionOverlay[];
 } {
   const leaders: RenderDimensionLeader[] = [];
   const staticDimensions: StaticDimensionOverlay[] = [];
-  for (const sketch of sketchesForDimensionOverlay(deps.doc, deps.showSketchDimensions)) {
+  for (const rawSketch of sketchesForDimensionOverlay(deps.doc, deps.showSketchDimensions)) {
+    const sketch =
+      deps.previewSketch && deps.previewSketch.id === rawSketch.id ? deps.previewSketch : rawSketch;
     const part = buildDimensionLeadersAndLabels({
       sketch,
       units: deps.doc.units,
@@ -130,6 +133,7 @@ export function buildViewportOverlaysAndLeaders(deps: {
     toolSnapshot: deps.toolSnapshot,
     editContext: deps.editContext,
     showSketchDimensions: deps.showSketchDimensions,
+    previewSketch: deps.activeSketch,
   });
   const constraintIcons = buildConstraintIconOverlays({
     sketch: deps.activeSketch,

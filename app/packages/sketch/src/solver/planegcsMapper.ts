@@ -67,6 +67,9 @@ function collectExternalRefs(input: SketchSolveInput): ReadonlySet<NodeId> {
       for (const id of d.entityIds) external.add(id);
     }
   }
+  if (input.dragTarget) {
+    external.add(input.dragTarget.pointId);
+  }
   return external;
 }
 
@@ -338,6 +341,25 @@ export function buildPlanegcsModel(input: SketchSolveInput): MappedPlanegcsModel
         relatedIds: [...dim.entityIds],
       });
     }
+  }
+
+  if (input.dragTarget && input.entities[input.dragTarget.pointId]?.kind === 'point') {
+    primitives.push(
+      {
+        id: '__drag_x',
+        type: 'coordinate_x',
+        p_id: input.dragTarget.pointId,
+        x: input.dragTarget.targetMm.x,
+        temporary: true,
+      },
+      {
+        id: '__drag_y',
+        type: 'coordinate_y',
+        p_id: input.dragTarget.pointId,
+        y: input.dragTarget.targetMm.y,
+        temporary: true,
+      },
+    );
   }
 
   return { primitives, constraintRefs, arcs, pointIds, circleIds, skippedConflicts };

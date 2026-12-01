@@ -43,7 +43,11 @@ import {
   type DimensionOverlayEditContext,
 } from './sketchDimOverlayBuilders';
 import { buildViewportOverlaysAndLeaders } from './sketchDimDocumentOverlays';
-import { buildAppliedGeometry, getActiveSketchFromDoc } from './sketchOverlayBuilders';
+import {
+  buildAppliedGeometry,
+  buildIdleDragPreviewSketch,
+  getActiveSketchFromDoc,
+} from './sketchOverlayBuilders';
 import { getActivePlaneFrame } from './sketchProjection';
 
 const ICON_MAP: Readonly<Record<string, UiIconName>> = {
@@ -163,6 +167,9 @@ export function buildContextualHint(
     return `${name} · hold for Delete or Swap`;
   }
   if (idleNode.dragState) {
+    if (idleNode.dragState.blocked) {
+      return 'Move blocked';
+    }
     return idleNode.dragState.snap.closesLoop
       ? 'Snap · release to close shape'
       : 'Drag node · release to place';
@@ -323,7 +330,7 @@ export type SketchViewportModelDeps = {
 
 export function buildSketchViewportModel(deps: SketchViewportModelDeps) {
   const { doc, camera, viewport, toolSnapshot, idleNode } = deps;
-  const activeSketch = getActiveSketchFromDoc(doc);
+  const activeSketch = buildIdleDragPreviewSketch(getActiveSketchFromDoc(doc), idleNode.dragState);
   const analysis = activeSketch ? detectSketchProfiles(activeSketch) : null;
   const planeFrame = getActivePlaneFrame(doc);
   const projector = createOverlayProjector({ camera, viewport, planeFrame });

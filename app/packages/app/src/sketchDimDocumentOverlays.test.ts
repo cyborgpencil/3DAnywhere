@@ -42,6 +42,10 @@ import { buildSketchViewportModel } from './sketchViewModel';
 
 const VIEWPORT: ViewportRect = { width: 752, height: 835 };
 
+function topCamForDrag() {
+  return createDefaultCamera();
+}
+
 const XZ_FRAME: PlaneFrame = planeFrameFromNode({
   originMm: { x: 0, y: 0, z: 0 },
   normal: { x: 0, y: 1, z: 0 },
@@ -343,7 +347,15 @@ function verifyBuildersInIsoAndFastPath(): void {
     toolSnapshot: toolsWithLive,
     idleNode: {
       ...EMPTY_IDLE,
-      dragState: { pointId: 'p0', currentMm: { x: 12, y: 8 }, snap, willUnlockDimensionIds: [] },
+      dragState: {
+        pointId: 'p0',
+        currentMm: { x: 12, y: 8 },
+        targetMm: { x: 12, y: 8 },
+        solvedPositions: { p0: { x: 12, y: 8 }, p1: { x: 42, y: 8 } },
+        snap,
+        blocked: false,
+        blockerIds: [],
+      },
     },
     lastInputDevice: 'touch',
     constraintIconsVisible: true,
@@ -367,9 +379,30 @@ function verifyBuildersInIsoAndFastPath(): void {
       0.5,
     );
   }
+  const dragApplied = buildAppliedGeometry(
+    sketch,
+    analysis,
+    {
+      ...EMPTY_IDLE,
+      dragState: {
+        pointId: 'p0',
+        currentMm: { x: 10, y: 5 },
+        targetMm: { x: 10, y: 5 },
+        solvedPositions: { p0: { x: 10, y: 5 }, p1: { x: 40, y: 5 } },
+        snap,
+        blocked: false,
+        blockerIds: [],
+      },
+    },
+    topCamForDrag(),
+    VIEWPORT,
+  );
+  expect(dragApplied.appliedPoints.find((p) => p.id === 'p1')?.posPx).toEqual(
+    sketchToScreen({ x: 40, y: 5 }, topCamForDrag(), VIEWPORT, DEFAULT_BASE_PX_PER_MM),
+  );
 
   // Top · Ortho XY fast path remains pixel-identical to sketchToScreen.
-  const topCam = createDefaultCamera();
+  const topCam = topCamForDrag();
   const topOverlays = buildOverlayItems({
     sketch,
     analysis,

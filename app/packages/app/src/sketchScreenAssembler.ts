@@ -73,6 +73,8 @@ export function assembleSketchScreenProps(
       ui.setPopupCollapsed(false);
     },
     canvasCursor: resolveCanvasCursor(rt.toolSnapshot.activeToolId, rt.idleNode),
+    dragBlocked: Boolean(rt.idleNode.dragState?.blocked),
+    dragBlockerIds: rt.idleNode.dragState?.blockerIds ?? [],
     contextMenuPos: ui.contextMenuPos,
     onCanvasContextMenu: (pos) => {
       ui.setButtonHint(null);

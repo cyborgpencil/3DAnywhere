@@ -8,7 +8,11 @@ import type {
   ToolManagerSnapshot,
   Vec2Mm,
 } from '@3da/core';
-import { computeThreePointArc, type SketchTopologyAnalysis } from '@3da/sketch';
+import {
+  applySolveResultToSketch,
+  computeThreePointArc,
+  type SketchTopologyAnalysis,
+} from '@3da/sketch';
 import {
   DEFAULT_BASE_PX_PER_MM,
   formatNumericValue,
@@ -27,13 +31,37 @@ import type { PlaneFrame } from '../../features/view-cube/src/index';
 import { createOverlayProjector, type OverlayProjector } from './overlayProjector';
 import { mapPreviewStyleToUi } from './sketchDimOverlayBuilders';
 
+/** Builds a transient preview SketchNode using solved idle-drag positions and unlocked dims. */
+export function buildIdleDragPreviewSketch(
+  sketch: SketchNode | null,
+  idleDrag: IdleNodeSnapshot['dragState'],
+): SketchNode | null {
+  if (!sketch || !idleDrag) {
+    return sketch;
+  }
+  const positions =
+    idleDrag.solvedPositions[idleDrag.pointId] !== undefined
+      ? idleDrag.solvedPositions
+      : { ...idleDrag.solvedPositions, [idleDrag.pointId]: idleDrag.currentMm };
+  return applySolveResultToSketch(sketch, {
+    ok: true,
+    positions,
+    circleDiameters: idleDrag.solvedCircleDiameters,
+  });
+}
+
 function getEffectivePointPosition(
   pointId: string,
   xMm: number,
   yMm: number,
   idleDrag: IdleNodeSnapshot['dragState'],
 ): Vec2Mm {
-  return idleDrag && idleDrag.pointId === pointId ? idleDrag.currentMm : { x: xMm, y: yMm };
+  if (idleDrag) {
+    const solved = idleDrag.solvedPositions[pointId];
+    if (solved) return solved;
+    if (idleDrag.pointId === pointId) return idleDrag.currentMm;
+  }
+  return { x: xMm, y: yMm };
 }
 
 function appendEntityRenderable(
@@ -70,10 +98,11 @@ function appendEntityRenderable(
   } else if (ent.kind === 'circle') {
     const c = posMap.get(ent.centerPointId);
     if (c) {
+      const diameterMm = idleDrag?.solvedCircleDiameters?.[ent.id] ?? ent.diameterMm;
       out.appliedCircles.push({
         id: ent.id,
         centerPx: toScreen(c),
-        radiusPx: (ent.diameterMm / 2) * pxPerMm,
+        radiusPx: (diameterMm / 2) * pxPerMm,
         construction: ent.construction,
         highlighted,
       });

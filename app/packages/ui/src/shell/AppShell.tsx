@@ -22,6 +22,8 @@ export type AppShellProps = {
   readonly nodeSizeScale?: number | undefined;
   readonly viewport?: ViewportSize | undefined;
   readonly canvasCursor?: CanvasCursorKind | undefined;
+  readonly dragBlocked?: boolean | undefined;
+  readonly dragBlockerIds?: readonly string[] | undefined;
   readonly onCanvasContextMenu?: ((event: MouseEvent<HTMLDivElement>) => void) | undefined;
   readonly updatePrompt?: UpdatePromptProps | undefined;
   readonly recoveryPrompt?: RecoveryPromptProps | undefined;
@@ -37,6 +39,8 @@ export function AppShell({
   nodeSizeScale,
   viewport,
   canvasCursor = 'default',
+  dragBlocked = false,
+  dragBlockerIds,
   onCanvasContextMenu,
   updatePrompt,
   recoveryPrompt,
@@ -69,6 +73,8 @@ export function AppShell({
         className={`app-shell__canvas app-shell__canvas--${canvasCursor}`}
         data-testid="app-canvas"
         data-cursor={canvasCursor}
+        data-drag-blocked={dragBlocked ? 'true' : 'false'}
+        data-drag-blockers={dragBlockerIds?.join(',') ?? ''}
         role="application"
         aria-label="3DAnywhere canvas"
         onContextMenu={onCanvasContextMenu}

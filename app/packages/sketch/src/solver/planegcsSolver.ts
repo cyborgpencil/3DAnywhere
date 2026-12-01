@@ -3,6 +3,7 @@ import { Algorithm, make_gcs_wrapper, SolveStatus, type GcsWrapper } from '@salu
 import planegcsWasmUrl from '@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm?url';
 import { roundCoordMm } from '../geometry/primitives';
 import { createFakeSolver } from './fakeSolver';
+import { findFirstDragBlocker } from './dragBlockers';
 import {
   buildPlanegcsModel,
   type ArcSolverMeta,
@@ -297,7 +298,7 @@ function finalizeSolveOutcome(
   };
 }
 
-function solveWithPlanegcsWrapper(
+function solveSinglePass(
   wrapper: GcsWrapper,
   input: SketchSolveInput,
   options: PlanegcsSolverOptions | undefined,
@@ -339,6 +340,33 @@ function solveWithPlanegcsWrapper(
   }
 }
 
+function solveWithPlanegcsWrapper(
+  wrapper: GcsWrapper,
+  input: SketchSolveInput,
+  options: PlanegcsSolverOptions | undefined,
+): SketchSolveResult {
+  const primary = solveSinglePass(wrapper, input, options);
+  const dragTarget = input.dragTarget;
+  if (!dragTarget || input.entities[dragTarget.pointId]?.kind !== 'point') {
+    return primary;
+  }
+  const reachedMm = primary.positions[dragTarget.pointId];
+  if (!reachedMm) {
+    return primary;
+  }
+  const firstConflict = primary.conflicts[0];
+  if (!primary.ok && firstConflict) {
+    return { ...primary, reachedMm, blockerIds: [firstConflict.id] };
+  }
+  const blockerIds = primary.timedOut
+    ? []
+    : findFirstDragBlocker(input, reachedMm, (candInput) => {
+        const res = solveSinglePass(wrapper, candInput, options);
+        return { ok: res.ok, reachedMm: res.positions[dragTarget.pointId] };
+      });
+  return { ...primary, reachedMm, blockerIds };
+}
+
 /** Creates a synchronous SketchSolver backed by an initialized planegcs GcsWrapper. */
 export function createPlanegcsSolverFromWrapper(
   wrapper: GcsWrapper,
@@ -349,12 +377,16 @@ export function createPlanegcsSolverFromWrapper(
     solve: (input: SketchSolveInput): SketchSolveResult => {
       if (disposed) {
         const lastGood = collectLastGoodGeometry(input);
+        const reachedMm = input.dragTarget
+          ? lastGood.positions[input.dragTarget.pointId]
+          : undefined;
         return {
           status: 'failed',
           ok: false,
           dof: -1,
           positions: lastGood.positions,
           circleDiameters: lastGood.circleDiameters,
+          ...(reachedMm ? { reachedMm, blockerIds: [] } : {}),
           conflicts: [],
           redundantIds: [],
           error: 'planegcs solver has been disposed.',
@@ -421,12 +453,16 @@ export function createManagedPlanegcsSolver(options?: PlanegcsSolverOptions): Ma
       }
       if (initFailed) {
         const lastGood = collectLastGoodGeometry(input);
+        const reachedMm = input.dragTarget
+          ? lastGood.positions[input.dragTarget.pointId]
+          : undefined;
         return {
           status: 'failed',
           ok: false,
           dof: -1,
           positions: lastGood.positions,
           circleDiameters: lastGood.circleDiameters,
+          ...(reachedMm ? { reachedMm, blockerIds: [] } : {}),
           conflicts: [],
           redundantIds: [],
           error: 'planegcs WASM failed to initialize.',
