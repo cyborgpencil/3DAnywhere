@@ -2,6 +2,11 @@
 
 Newest first. Each entry: date · what changed · why · where old files went.
 
+## 2026-12-01
+
+- **Frames: the approved view cube and fan in every v2 frame** (design only; no app change). `main-ui-inner-v2`, `main-ui-inner-v2-outliner`, `desk-01-sketch-main` and the 16 sketch frames were re-rendered in place with the camera-synced cube and the `Ortho | Persp`, `90° CCW`, `90° CW`, `Fit`, `Look at…` fan of `view-cube-01-rotate-lock.png`, drawn by one shared block in `design\mockup-kit\view_cube_kit.py` (FRONT, RIGHT, TOP in Part and 3D view; TOP only in Ortho on the XY sketch plane). The desktop cube moved left to clear the `STR` slider. Registry and `design\view-cube\README.md` updated.
+  - _Why:_ the older frames still drew the previous cube and 6-button fan. _Old files:_ none (frames re-rendered in place).
+
 ## 2026-11-30
 
 - **View cube fixes (`feat/view-cube-fixes`, follow-up to `view-cube-01-rotate-lock.png`):** set `defaultIsoCamera` to `iso-se` (`1, -1, 1`) so 3D / Part view and Extrude show `FRONT`, `RIGHT`, and `TOP` (`views.ts`), resized the SVG cube to `128 px` (`CUBE_SVG_SCALE = 36` → `72 px` edge, `13 px` bold labels, `9 px` lock badge) inside a `226 × 222 px` card clear of `STR`, `NumberPad`, right rail, and bottom tabs on inner screen and desktop (`cubeProjection.ts`, `ViewCubeSvg.tsx`, `viewCubeLayout.ts`, `viewcube.css`), and added pure `fitCameraToBounds` / `fitCameraToScene` in `fit.ts` so `Fit` (fan + right-click menu) frames all visible solids and visible sketches in Ortho (`72%`) and Persp (adjusted distance) while preserving empty-scene fallback; updated existing Vitest + Playwright checks and docs (`52` Vitest + `22` Playwright = `66` runs). _Why:_ match the approved rotate-and-lock frame and fix tight post-extrude `Fit` framing. _Old files:_ none.
