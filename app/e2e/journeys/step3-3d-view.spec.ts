@@ -1,5 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
+import type { CameraState } from '@3da/core';
 import { createHarnessClient, createInputDriver } from '../drivers';
+
+function positionChanged(a: CameraState, b: CameraState): boolean {
+  return (
+    a.position.x !== b.position.x || a.position.y !== b.position.y || a.position.z !== b.position.z
+  );
+}
 
 async function drawAppliedRectangle(
   page: Page,
@@ -13,7 +20,7 @@ async function drawAppliedRectangle(
 }
 
 test.describe('step 3 3D view journey', () => {
-  test('draws on XY, orbits into 3D via the cube, stays editable, and looks back to Sketch', async ({
+  test('orbits, toggles projection, keeps XY sketch editable in 3D, looks back to Sketch, and starts XZ sketch', async ({
     page,
   }, testInfo) => {
     await page.goto('/');
@@ -21,10 +28,40 @@ test.describe('step 3 3D view journey', () => {
     const harness = createHarnessClient(page);
     try {
       await harness.reset({ deterministicIds: true, withActiveSketch: true });
+      await harness.deactivateTool('discard');
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Top/);
       await expect(page.getByTestId('view-cube-corner-iso-ne')).toBeVisible();
 
+      // Empty-space orbit leaves sketch-normal and a second drag still orbits.
+      const beforeOrbit = (await harness.readHarnessState()).camera;
+      await driver.viewOrbit({ dx: 0, dy: 60 }, { dx: 140, dy: 50 }, 12);
+      const midOrbit = (await harness.readHarnessState()).camera;
+      expect(positionChanged(beforeOrbit, midOrbit)).toBe(true);
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', '3d-view');
+      await driver.viewOrbit({ dx: -40, dy: 80 }, { dx: -120, dy: 40 }, 12);
+      const afterOrbit = (await harness.readHarnessState()).camera;
+      expect(positionChanged(midOrbit, afterOrbit)).toBe(true);
+
+      await page.getByTestId('view-cube-look-at').click();
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
+
+      // Projection toggle changes camera.projection from sketch and from 3D.
+      expect((await harness.readHarnessState()).camera.projection).toBe('orthographic');
+      await page.keyboard.press('p');
+      expect((await harness.readHarnessState()).camera.projection).toBe('perspective');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', '3d-view');
+      await page.keyboard.press('p');
+      expect((await harness.readHarnessState()).camera.projection).toBe('orthographic');
+      await page.getByTestId('view-cube-corner-iso-ne').click();
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', '3d-view');
+      const projBefore = (await harness.readHarnessState()).camera.projection;
+      await page.keyboard.press('p');
+      expect((await harness.readHarnessState()).camera.projection).not.toBe(projBefore);
+      await page.getByTestId('view-cube-look-at').click();
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
+
+      // Draw on XY, orbit into 3D via the cube, stay editable, and Look at returns to Top.
       await drawAppliedRectangle(page, driver);
       const afterDraw = await harness.readDocument();
       const sketchId = afterDraw.activeSketchId;
@@ -49,23 +86,9 @@ test.describe('step 3 3D view journey', () => {
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Top/);
       await expect(page.getByTestId('sketch-svg')).toHaveAttribute('aria-hidden', 'false');
 
+      // Switch to Part mode, then create a new sketch on XZ and confirm it looks at XZ.
       await page.getByTestId('mode-part').click();
       await expect(page.getByTestId('rail-part-extrude')).toBeEnabled();
-    } finally {
-      await driver.dispose();
-    }
-  });
-
-  test('switching to Part then New sketch on XZ looks at the XZ plane', async ({
-    page,
-  }, testInfo) => {
-    await page.goto('/');
-    const driver = await createInputDriver(page, testInfo);
-    const harness = createHarnessClient(page);
-    try {
-      await harness.reset({ deterministicIds: true, withActiveSketch: true });
-      await expect(page.getByTestId('mode-part')).toBeEnabled();
-      await page.getByTestId('mode-part').click();
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'part');
       const finished = await harness.readDocument();
       expect(finished.activeSketchId).toBeNull();

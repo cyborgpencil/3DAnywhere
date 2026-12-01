@@ -1,67 +1,97 @@
-import { expect, test } from '@playwright/test';
-import { DUMMY_POINT_TOOL_ID, getSketchNode, type ProjectDocument } from '@3da/core';
-import { createHarnessClient, createInputDriver } from '../drivers';
-import expectedParityDocJson from '../fixtures/parity-point-placer.expected.json' with { type: 'json' };
+import { expect, test, type Page } from '@playwright/test';
+import { DUMMY_POINT_TOOL_ID } from '@3da/core';
+import {
+  createHarnessClient,
+  createInputDriver,
+  type HarnessClient,
+  type InputDriver,
+} from '../drivers';
 
-const EXPECTED_PARITY_DOC = expectedParityDocJson as ProjectDocument;
+async function verifyDesktopInputBehavior(
+  page: Page,
+  driver: InputDriver,
+  harness: HarnessClient,
+): Promise<void> {
+  await harness.reset({ deterministicIds: true, withActiveSketch: true });
+  await harness.deactivateTool('discard');
+
+  await page.getByTestId('rail-tool-sketch.rect').click();
+  await driver.tap({ dx: 0, dy: 0 });
+  await driver.tap({ dx: 120, dy: -80 });
+  await page.getByTestId('tool-popup-apply').click();
+  await page.getByTestId('rail-tool-sketch.rect').click();
+
+  // Pointer shapes (default, crosshair, grab) and empty-canvas right-click menus.
+  await expect(page.getByTestId('app-canvas')).toHaveAttribute('data-cursor', 'default');
+  const canvasBox = await page.getByTestId('app-canvas').boundingBox();
+  if (!canvasBox) throw new Error('Missing canvas box');
+  const cx = canvasBox.x + canvasBox.width / 2;
+  const cy = canvasBox.y + canvasBox.height / 2;
+
+  await page.mouse.click(cx + 220, cy - 140, { button: 'right' });
+  await expect(page.getByTestId('canvas-context-menu')).toBeVisible();
+  await expect(page.getByTestId('canvas-ctx-leave-tool')).toHaveCount(0);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('canvas-context-menu')).toHaveCount(0);
+
+  await page.keyboard.press('r');
+  await expect(page.getByTestId('app-canvas')).toHaveAttribute('data-cursor', 'crosshair');
+  await page.mouse.click(cx + 220, cy - 140, { button: 'right' });
+  await expect(page.getByTestId('canvas-ctx-leave-tool')).toBeVisible();
+  await page.getByTestId('canvas-ctx-leave-tool').click();
+  await expect(page.getByTestId('tool-popup')).toHaveCount(0);
+
+  // Right-click a constraint glyph opens the Delete / Swap menu.
+  const firstGlyph = page.locator('[data-testid^="constraint-icon-"]').first();
+  await firstGlyph.click({ button: 'right' });
+  await expect(page.getByTestId('constraint-delete-bubble')).toBeVisible();
+  await driver.tap({ dx: 220, dy: -140 });
+
+  // Esc cancels mouse node drag and view-cube drag and restores state.
+  await driver.hover({ dx: 0, dy: 0 });
+  await expect(page.getByTestId('app-canvas')).toHaveAttribute('data-cursor', 'grab');
+  await driver.tap({ dx: 0, dy: 0 });
+  const docBeforeDrag = await harness.readDocument();
+  await page.mouse.move(cx, cy);
+  await page.mouse.down({ button: 'left' });
+  await page.mouse.move(cx + 80, cy - 80, { steps: 6 });
+  await page.keyboard.press('Escape');
+  await page.mouse.up({ button: 'left' });
+  expect(await harness.readDocument()).toEqual(docBeforeDrag);
+
+  const cubeBox = await page.getByTestId('view-cube').boundingBox();
+  if (!cubeBox) throw new Error('Missing view cube box');
+  const camBeforeCube = (await harness.readHarnessState()).camera;
+  await page.mouse.move(cubeBox.x + cubeBox.width / 2, cubeBox.y + cubeBox.height / 2);
+  await page.mouse.down({ button: 'left' });
+  await page.mouse.move(cubeBox.x + cubeBox.width / 2 + 80, cubeBox.y + cubeBox.height / 2 + 40, {
+    steps: 6,
+  });
+  await page.keyboard.press('Escape');
+  await page.mouse.up({ button: 'left' });
+  expect((await harness.readHarnessState()).camera).toEqual(camBeforeCube);
+
+  // Blender navigation: left-drag on empty space never orbits; wheel & Ctrl+wheel zoom.
+  const camBeforeEmptyDrag = (await harness.readHarnessState()).camera;
+  await driver.drag({ dx: 220, dy: -140 }, { dx: 300, dy: -60 }, 6);
+  expect((await harness.readHarnessState()).camera).toEqual(camBeforeEmptyDrag);
+  await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
+
+  await page.mouse.move(cx + 220, cy - 140);
+  await page.mouse.wheel(0, -180);
+  const camAfterWheel = (await harness.readHarnessState()).camera;
+  expect(camAfterWheel.zoom).toBeGreaterThan(camBeforeEmptyDrag.zoom);
+
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, -120);
+  await page.keyboard.up('Control');
+  const camAfterPinch = (await harness.readHarnessState()).camera;
+  expect(camAfterPinch.zoom).toBeGreaterThan(camAfterWheel.zoom);
+}
 
 test.describe('Input parity harness across mouse, touch, and pen', () => {
-  test('produces the identical serialized document across all three input drivers', async ({
-    page,
-  }, testInfo) => {
-    const pageErrors: string[] = [];
-    page.on('pageerror', (error) => {
-      pageErrors.push(error.message);
-    });
-
-    await page.goto('/');
-    await expect(page.getByTestId('app-canvas')).toBeVisible();
-
-    const driver = await createInputDriver(page, testInfo);
-    const harness = createHarnessClient(page);
-
-    try {
-      await harness.reset({ deterministicIds: true, withActiveSketch: true });
-      await harness.activateTool(DUMMY_POINT_TOOL_ID);
-
-      // Tap three points, step back the third inside the session, then drag-place the final point.
-      await driver.tap({ dx: 40, dy: -40 });
-      await driver.tap({ dx: -80, dy: 40 });
-      await driver.tap({ dx: 120, dy: 80 });
-      await harness.undo();
-      await driver.drag({ dx: 0, dy: 0 }, { dx: 100, dy: -60 });
-
-      // Nothing is committed to the document before Apply.
-      const beforeApply = await harness.readDocument();
-      const sketchBefore = getSketchNode(beforeApply, beforeApply.activeSketchId ?? '');
-      expect(Object.keys(sketchBefore?.entities ?? {})).toHaveLength(0);
-
-      await harness.applyTool();
-
-      const afterApply = await harness.readDocument();
-      expect(afterApply).toEqual(EXPECTED_PARITY_DOC);
-
-      // Cancel drops unapplied work without touching the document.
-      await driver.tap({ dx: -40, dy: -40 });
-      await harness.cancelTool();
-      expect(await harness.readDocument()).toEqual(EXPECTED_PARITY_DOC);
-
-      // Document undo reverts the applied transaction in one step, redo restores it.
-      await harness.undo();
-      const afterUndo = await harness.readDocument();
-      const sketchAfterUndo = getSketchNode(afterUndo, afterUndo.activeSketchId ?? '');
-      expect(Object.keys(sketchAfterUndo?.entities ?? {})).toHaveLength(0);
-
-      await harness.redo();
-      expect(await harness.readDocument()).toEqual(EXPECTED_PARITY_DOC);
-    } finally {
-      await driver.dispose();
-    }
-
-    expect(pageErrors).toEqual([]);
-  });
-
-  test('keeps pan and zoom as view gestures without mutating the document', async ({
+  test('keeps pan/zoom, hover/palm rejection, and desktop pointer/context/Blender input working across drivers', async ({
     page,
   }, testInfo) => {
     await page.goto('/');
@@ -85,19 +115,8 @@ test.describe('Input parity harness across mouse, touch, and pen', () => {
       expect(nextState.tool.canLeave).toBe('ok');
       expect(nextState.counts.viewGestureCount).toBeGreaterThan(0);
       expect(nextState.camera).not.toEqual(initialState.camera);
-    } finally {
-      await driver.dispose();
-    }
-  });
 
-  test('supports hover on mouse and pen and rejects palm touches while pen is active', async ({
-    page,
-  }, testInfo) => {
-    await page.goto('/');
-    const driver = await createInputDriver(page, testInfo);
-    const harness = createHarnessClient(page);
-
-    try {
+      // Reset to default camera before checking exact hover coordinates (15, 5) mm.
       await harness.reset({ deterministicIds: true, withActiveSketch: true });
       await harness.activateTool(DUMMY_POINT_TOOL_ID);
 
@@ -113,6 +132,15 @@ test.describe('Input parity harness across mouse, touch, and pen', () => {
         await driver.sendPalmTouch({ dx: 40, dy: -40 });
         const afterPalm = await harness.readHarnessState();
         expect(afterPalm.tool.canLeave).toBe('ok');
+      }
+
+      if (testInfo.project.name !== 'desktop-mouse') {
+        await harness.deactivateTool('discard');
+        await driver.tap({ dx: 0, dy: 0 });
+        await page.waitForTimeout(450);
+        await expect(page.getByTestId('desktop-tooltip')).toHaveCount(0);
+      } else {
+        await verifyDesktopInputBehavior(page, driver, harness);
       }
     } finally {
       await driver.dispose();

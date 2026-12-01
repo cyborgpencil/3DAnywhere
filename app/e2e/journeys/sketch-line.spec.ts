@@ -3,9 +3,22 @@ import {
   addSketchConstraintCommand,
   addSketchDimensionCommand,
   addSketchEntityCommand,
+  type ProjectDocument,
 } from '@3da/core';
 import { createHarnessClient, createInputDriver } from '../drivers';
 import { buildExpectedResetDoc } from '../fixtures/sketchParityDoc';
+
+function sketchLines(doc: ProjectDocument): { a: [number, number]; b: [number, number] }[] {
+  const sketch = doc.nodes[doc.activeSketchId ?? ''];
+  if (sketch?.kind !== 'sketch') return [];
+  const pt = (id: string): [number, number] => {
+    const e = sketch.entities[id];
+    return e?.kind === 'point' ? [e.xMm, e.yMm] : [NaN, NaN];
+  };
+  return Object.values(sketch.entities).flatMap((e) =>
+    e.kind === 'line' ? [{ a: pt(e.startPointId), b: pt(e.endPointId) }] : [],
+  );
+}
 
 const EXPECTED_LINE_LOOP_DOC = buildExpectedResetDoc((sketchId, nextId) => {
   const p0 = nextId();
@@ -131,6 +144,30 @@ test.describe('sketch.line input parity journey', () => {
 
       await page.getByTestId('mode-part').click();
       await expect(page.getByTestId('rail-part-extrude')).toBeEnabled();
+
+      // T-stem: a line started on an existing line's midpoint (next to its H glyph) creates a T-stem.
+      await harness.reset({ deterministicIds: true, withActiveSketch: true });
+      await page.getByTestId('rail-tool-sketch.line').click();
+      await driver.tap({ dx: 0, dy: 0 });
+      await driver.tap({ dx: 160, dy: 0 });
+      await page.getByTestId('tool-popup-apply').click();
+      await driver.tap({ dx: 80, dy: 0 });
+      await driver.tap({ dx: 80, dy: -80 });
+      await page.getByTestId('tool-popup-apply').click();
+      await expect
+        .poll(async () => sketchLines(await harness.readDocument()))
+        .toContainEqual({ a: [20, 0], b: [20, 20] });
+
+      await driver.tap({ dx: 0, dy: -120 });
+      await driver.tap({ dx: 160, dy: -120 });
+      await page.getByTestId('tool-popup-apply').click();
+      await driver.tap({ dx: 80, dy: -120 });
+      await driver.tap({ dx: 80, dy: -100 });
+      await page.getByTestId('tool-popup-apply').click();
+      await expect
+        .poll(async () => sketchLines(await harness.readDocument()))
+        .toContainEqual({ a: [20, 30], b: [20, 25] });
+      expect(sketchLines(await harness.readDocument())).toHaveLength(4);
     } finally {
       await driver.dispose();
     }

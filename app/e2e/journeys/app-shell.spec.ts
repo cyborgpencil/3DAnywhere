@@ -1,9 +1,153 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import {
+  createHarnessClient,
+  createInputDriver,
+  expectV2Screenshot,
+  type HarnessClient,
+  type InputDriver,
+} from '../drivers';
 
-test('loads the built PWA app shell with graphite canvas and manifest', async ({
+async function verifyDesktopShell(
+  page: Page,
+  driver: InputDriver,
+  harness: HarnessClient,
+): Promise<void> {
+  // Typing suppression (shortcuts off in editable fields, Esc closes dialogs).
+  await page.getByTestId('rail-settings').click();
+  await page.getByTestId('settings-rename').click();
+  await expect(page.getByTestId('file-rename-input')).toBeFocused();
+  const beforeRenameKey = await harness.readDocument();
+  await page.keyboard.press('Control+z');
+  expect(await harness.readDocument()).toEqual(beforeRenameKey);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('file-rename-dialog')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('settings-menu')).toHaveCount(0);
+
+  // 400 ms hover tooltips with shortcut badge & disabled reason, dismissed by Esc.
+  const rectBtnBox = await page.getByTestId('rail-tool-sketch.rect').boundingBox();
+  if (!rectBtnBox) throw new Error('Missing rect rail button box');
+  await page.mouse.move(rectBtnBox.x + rectBtnBox.width / 2, rectBtnBox.y + rectBtnBox.height / 2);
+  await expect(page.getByTestId('desktop-tooltip')).toHaveCount(0);
+  await page.waitForTimeout(450);
+  await expect(page.getByTestId('desktop-tooltip')).toContainText('Rectangle');
+  await expect(page.getByTestId('desktop-tooltip')).toContainText('R');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('desktop-tooltip')).toHaveCount(0);
+
+  const measureBox = await page.getByTestId('rail-measure').boundingBox();
+  if (!measureBox) throw new Error('Missing measure rail button box');
+  await page.mouse.move(measureBox.x + measureBox.width / 2, measureBox.y + measureBox.height / 2);
+  await page.waitForTimeout(450);
+  await expect(page.getByTestId('desktop-tooltip')).toContainText('Measure: coming later');
+  await page.keyboard.press('Escape');
+
+  // 2 px turquoise focus ring & dialog focus/Enter commit.
+  await page.getByTestId('rail-tool-sketch.rect').focus();
+  await page.keyboard.press('Tab');
+  const focusRing = await page.evaluate(() => {
+    const el = document.activeElement;
+    if (!(el instanceof HTMLElement)) return null;
+    const s = getComputedStyle(el);
+    return { width: s.outlineWidth, style: s.outlineStyle, color: s.outlineColor };
+  });
+  expect(focusRing).toEqual({ width: '2px', style: 'solid', color: 'rgb(46, 196, 198)' });
+
+  await page.getByTestId('rail-tool-sketch.rect').click();
+  await expect(page.getByTestId('tool-popup')).toBeVisible();
+  await expect(page.getByTestId('rail-tool-sketch.rect')).toHaveAttribute(
+    'data-tooltip',
+    'Rectangle (R)',
+  );
+  const focusInDialog = await page.evaluate(
+    () => document.activeElement?.closest('[data-testid="tool-popup"]') !== null,
+  );
+  expect(focusInDialog).toBe(true);
+  const okBox = await page.getByTestId('tool-popup-apply').boundingBox();
+  expect(okBox?.height ?? 0).toBeGreaterThanOrEqual(24);
+  const labelPx = await page
+    .getByTestId('tool-popup')
+    .getByText('Width', { exact: true })
+    .evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
+  expect(labelPx).toBeGreaterThanOrEqual(11);
+
+  await driver.tap({ dx: 0, dy: 0 });
+  await driver.tap({ dx: 120, dy: -80 });
+  await page.getByTestId('tool-popup').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('status-pill')).toContainText('Applied');
+  await page.keyboard.press('Escape');
+
+  // Density at 1280x720, non-overlap across viewports, and 1.5x scale at 2560x1600.
+  const rectBtn1280 = await page.getByTestId('rail-tool-sketch.rect').boundingBox();
+  expect(Math.round(rectBtn1280?.height ?? 0)).toBe(46);
+
+  await page.getByTestId('rail-tool-sketch.rect').click();
+  await page.getByTestId('popup-field-width').click();
+  const checkBoxes = [
+    'tool-popup',
+    'rail-slider-size',
+    'axis-triad',
+    'rail-pull-left',
+    'number-pad',
+    'view-cube-card',
+    'rail-slider-str',
+    'rail-pull-right',
+    'status-pill',
+    'bottom-tabs',
+  ];
+  const origVp = page.viewportSize();
+  for (const vp of [
+    { width: 752, height: 835 },
+    { width: 1024, height: 640 },
+    { width: 1280, height: 720 },
+    { width: 2560, height: 1600 },
+  ]) {
+    await page.setViewportSize(vp);
+    const vpLabel = `${String(vp.width)}x${String(vp.height)}`;
+    const boxes = await Promise.all(
+      checkBoxes.map(async (id) => ({ id, box: await page.getByTestId(id).boundingBox() })),
+    );
+    for (let i = 0; i < boxes.length; i += 1) {
+      const a = boxes[i];
+      expect(a?.box).not.toBeNull();
+      if (!a?.box) continue;
+      expect(a.box.x, `${a.id} x >= 0 at ${vpLabel}`).toBeGreaterThanOrEqual(0);
+      expect(a.box.y, `${a.id} y >= 0 at ${vpLabel}`).toBeGreaterThanOrEqual(0);
+      expect(a.box.x + a.box.width, `${a.id} right at ${vpLabel}`).toBeLessThanOrEqual(vp.width);
+      expect(a.box.y + a.box.height, `${a.id} bottom at ${vpLabel}`).toBeLessThanOrEqual(vp.height);
+      for (let j = i + 1; j < boxes.length; j += 1) {
+        const b = boxes[j];
+        if (!b?.box) continue;
+        const overlaps =
+          a.box.x < b.box.x + b.box.width &&
+          a.box.x + a.box.width > b.box.x &&
+          a.box.y < b.box.y + b.box.height &&
+          a.box.y + a.box.height > b.box.y;
+        expect(overlaps, `${a.id} overlaps ${b.id} at ${vpLabel}`).toBe(false);
+      }
+    }
+    const overflow = await page.evaluate(() => ({
+      x: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      y: document.documentElement.scrollHeight - document.documentElement.clientHeight,
+    }));
+    expect(overflow.x).toBeLessThanOrEqual(0);
+    expect(overflow.y).toBeLessThanOrEqual(0);
+  }
+  await expect(page.getByTestId('app-shell')).toHaveAttribute('data-shell-scale', '1.5');
+  const rectBtn2560 = await page.getByTestId('rail-tool-sketch.rect').boundingBox();
+  expect(rectBtn2560?.height ?? 0).toBeGreaterThanOrEqual(68);
+  await page.getByTestId('numpad-done').click();
+  await page.keyboard.press('Escape');
+  if (origVp) {
+    await page.setViewportSize(origVp);
+  }
+}
+
+test('loads the built PWA app shell with v2 chrome, About/licence, and desktop layout', async ({
   page,
   request,
-}) => {
+}, testInfo) => {
   const pageErrors: string[] = [];
   const consoleErrors: string[] = [];
 
@@ -19,41 +163,110 @@ test('loads the built PWA app shell with graphite canvas and manifest', async ({
   await page.goto('/');
   await expect(page).toHaveTitle('3DAnywhere');
 
-  const shell = page.getByTestId('app-shell');
-  const canvas = page.getByTestId('app-canvas');
-  await expect(shell).toBeVisible();
-  await expect(canvas).toBeVisible();
-  await expect(shell).toHaveCSS('background-color', 'rgb(27, 30, 33)');
-  await expect(canvas).toHaveCSS('background-color', 'rgb(27, 30, 33)');
-  await expect(canvas).toHaveCSS('touch-action', 'none');
+  const driver = await createInputDriver(page, testInfo);
+  const harness = createHarnessClient(page);
 
-  const viewport = page.viewportSize();
-  expect(viewport).not.toBeNull();
-  const box = await canvas.boundingBox();
-  expect(box).not.toBeNull();
-  if (viewport && box) {
-    expect(box.width).toBe(viewport.width);
-    expect(box.height).toBe(viewport.height);
+  try {
+    const shell = page.getByTestId('app-shell');
+    const canvas = page.getByTestId('app-canvas');
+    await expect(shell).toBeVisible();
+    await expect(canvas).toBeVisible();
+    await expect(shell).toHaveCSS('background-color', 'rgb(27, 30, 33)');
+    await expect(canvas).toHaveCSS('background-color', 'rgb(27, 30, 33)');
+    await expect(canvas).toHaveCSS('touch-action', 'none');
+
+    const viewport = page.viewportSize();
+    expect(viewport).not.toBeNull();
+    const box = await canvas.boundingBox();
+    expect(box).not.toBeNull();
+    if (viewport && box) {
+      expect(box.width).toBe(viewport.width);
+      expect(box.height).toBe(viewport.height);
+    }
+
+    await expect(page.getByTestId('update-prompt')).toHaveCount(0);
+
+    const manifestResponse = await request.get('/manifest.webmanifest');
+    expect(manifestResponse.status()).toBe(200);
+    const manifest = (await manifestResponse.json()) as {
+      name?: string;
+      display?: string;
+      background_color?: string;
+      theme_color?: string;
+    };
+    expect(manifest.name).toBe('3DAnywhere');
+    expect(manifest.display).toBe('standalone');
+    expect(manifest.background_color).toBe('#1b1e21');
+    expect(manifest.theme_color).toBe('#1b1e21');
+
+    const swResponse = await request.get('/sw.js');
+    expect(swResponse.status()).toBe(200);
+
+    await harness.reset({ deterministicIds: true, withActiveSketch: true });
+    await harness.deactivateTool('discard');
+    await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
+    await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Sketch 1 · Select');
+
+    await expectV2Screenshot(page, 'shell-sketch-empty.png');
+
+    // Step 3c shell controls, axis triad, sliders, pull tabs, and mode toggle.
+    await expect(page.getByTestId('axis-triad')).toHaveCSS('pointer-events', 'none');
+    await expect(page.getByTestId('axis-triad').locator('[data-axis="x"]')).toHaveAttribute(
+      'stroke',
+      '#e5534b',
+    );
+    await expect(page.getByTestId('axis-triad').locator('[data-axis="y"]')).toHaveAttribute(
+      'stroke',
+      '#57ab5a',
+    );
+    await expect(page.getByTestId('axis-triad').locator('[data-axis="z"]')).toHaveAttribute(
+      'stroke',
+      '#539bf5',
+    );
+    await expect(page.getByTestId('rail-slider-size')).toHaveAttribute(
+      'aria-label',
+      'Node and glyph size',
+    );
+    await expect(page.getByTestId('rail-slider-str')).toHaveAttribute(
+      'aria-label',
+      'Snap strength',
+    );
+    await page.getByTestId('rail-pull-left').click();
+    await expect(page.getByTestId('features-panel')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('features-panel')).toHaveCount(0);
+
+    await page.getByTestId('mode-part').click();
+    await expect(page.getByTestId('mode-part')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'part');
+    await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Part 1 · Select');
+    await expect(page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('rail-part-extrude')).toBeVisible();
+
+    await page.getByTestId('mode-sketch').click();
+    await expect(page.getByTestId('mode-sketch')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
+    await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Sketch 1 · Select');
+
+    // Step 7 About & licence summary merged from step7-hardening.spec.ts.
+    await page.getByTestId('rail-settings').click();
+    await expect(page.getByTestId('settings-menu')).toBeVisible();
+    await page.getByTestId('settings-about').click();
+    await expect(page.getByTestId('about-dialog')).toBeVisible();
+    await expect(page.getByTestId('about-dialog')).toContainText('LGPL-2.1');
+    await page.getByTestId('about-close').click();
+    await expect(page.getByTestId('about-dialog')).toHaveCount(0);
+    if (await page.getByTestId('settings-menu').isVisible()) {
+      await page.getByTestId('rail-settings').click();
+    }
+
+    if (testInfo.project.name === 'desktop-mouse') {
+      await verifyDesktopShell(page, driver, harness);
+    }
+
+    expect(pageErrors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+  } finally {
+    await driver.dispose();
   }
-
-  await expect(page.getByTestId('update-prompt')).toHaveCount(0);
-
-  const manifestResponse = await request.get('/manifest.webmanifest');
-  expect(manifestResponse.status()).toBe(200);
-  const manifest = (await manifestResponse.json()) as {
-    name?: string;
-    display?: string;
-    background_color?: string;
-    theme_color?: string;
-  };
-  expect(manifest.name).toBe('3DAnywhere');
-  expect(manifest.display).toBe('standalone');
-  expect(manifest.background_color).toBe('#1b1e21');
-  expect(manifest.theme_color).toBe('#1b1e21');
-
-  const swResponse = await request.get('/sw.js');
-  expect(swResponse.status()).toBe(200);
-
-  expect(pageErrors).toEqual([]);
-  expect(consoleErrors).toEqual([]);
 });
