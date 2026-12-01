@@ -470,6 +470,11 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
   - A thickened open wall inside a closed profile is not a hole — OK?
   - Cut with a holed profile removes only the ring (leaving the inner hole material intact) — OK?
   - Profile fills render with SVG `fill-rule="evenodd"` so holes stay unfilled at rest and on hover; hovering inside a hole does not highlight the outer profile — OK?
+- **True arcs and circles (2026-12-01, guesses to confirm):**
+  - Thickened open walls keep the sampled polygonal outline rather than analytic offset arcs — OK?
+  - Display tessellation keeps the existing `standard` quality (`0.15 mm`) — OK?
+  - Only Center + diameter circles and 3-point arcs are covered — OK?
+  - Exact analytic curve test tolerances (±0.1% volume, 3 faces for a cylinder, 7 faces for a holed rectangle, 4 faces for a D-profile) replace the earlier polygonal approximations (~5223.3 mm³ → ~5214.6 mm³ on 30 × 20 + Ø10 mm × 10 mm) — OK?
 - **Follow-ups (open, 2026-11-30):**
   - The blocked-move auto-fix prompt (frame `sketch-5`) is not built yet; a blocked drag still just stops.
   - Code cleanup: the dimension tool's internal `swapConflictDimId` path is no longer reachable from the UI and should be removed.

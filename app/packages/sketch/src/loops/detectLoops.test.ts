@@ -5,7 +5,13 @@ import {
   detectSketchProfiles,
   findPartnerOpenEnds,
 } from './detectLoops';
+import { detectOpenChainPaths } from './openChains';
 import { buildProfileRegions, findProfileRegionAtPoint } from './profileRegions';
+import {
+  buildSegmentsFromWalk,
+  computeProfileAreaMm2,
+  computeProfileBoundsMm,
+} from './profileSegments';
 import { polygonAreaMm2 } from './thicken';
 
 function baseSketch(): SketchNode {
@@ -209,11 +215,145 @@ describe('closed-profile and open-path detection', () => {
     expect(singleHoleRegions).toHaveLength(1);
     expect(singleHoleRegions[0]?.depth).toBe(0);
     expect(singleHoleRegions[0]?.holes).toHaveLength(1);
-    expect(singleHoleRegions[0]?.netAreaMm2).toBeCloseTo(522.35, 1);
+    expect(singleHoleRegions[0]?.netAreaMm2).toBeCloseTo(600 - Math.PI * 25, 2);
     expect(findProfileRegionAtPoint({ x: 5, y: 10 }, singleHoleRegions)?.outer.id).toBe(
       singleHoleRegions[0]?.outer.id,
     );
     expect(findProfileRegionAtPoint({ x: 15, y: 10 }, singleHoleRegions)).toBeNull();
+
+    // True segments + exact area rows: rectangle, circle, forward/reversed D-profile, concave arc, collinear arc, open arc
+    const rectSegProfile = singleHoleProfiles.find((p) => p.kind === 'polygon');
+    const circleSegProfile = singleHoleProfiles.find((p) => p.kind === 'circle');
+    expect(rectSegProfile?.startMm).toBeDefined();
+    expect(rectSegProfile?.segmentsMm).toHaveLength(4);
+    expect(rectSegProfile?.segmentsMm?.every((s) => s.kind === 'line')).toBe(true);
+    expect(rectSegProfile?.areaMm2).toBeCloseTo(600, 4);
+    expect(circleSegProfile?.polygonMm).toHaveLength(24);
+    expect(circleSegProfile?.segmentsMm).toEqual([
+      { kind: 'circle', centerMm: { x: 15, y: 10 }, radiusMm: 5 },
+    ]);
+    expect(circleSegProfile?.areaMm2).toBeCloseTo(Math.PI * 25, 3);
+
+    const makeDSketch = (reverseArc: boolean): SketchNode => ({
+      ...baseSketch(),
+      entities: {
+        d0: { id: 'd0', kind: 'point', xMm: 0, yMm: 0, construction: false },
+        d1: { id: 'd1', kind: 'point', xMm: 40, yMm: 0, construction: false },
+        dm: { id: 'dm', kind: 'point', xMm: 20, yMm: 20, construction: false },
+        dl: { id: 'dl', kind: 'line', startPointId: 'd0', endPointId: 'd1', construction: false },
+        da: {
+          id: 'da',
+          kind: 'arc',
+          startPointId: reverseArc ? 'd0' : 'd1',
+          endPointId: reverseArc ? 'd1' : 'd0',
+          midPointId: 'dm',
+          construction: false,
+        },
+      },
+    });
+    for (const reversed of [false, true]) {
+      const dProf = detectSketchProfiles(makeDSketch(reversed)).profiles[0];
+      expect(dProf?.areaMm2).toBeCloseTo(0.5 * Math.PI * 400, 2);
+      expect(dProf?.polygonMm.length).toBeGreaterThan(10);
+      expect(dProf?.segmentsMm).toHaveLength(2);
+      const arcSeg = dProf?.segmentsMm?.find((s) => s.kind === 'arc');
+      expect(arcSeg).toBeDefined();
+      expect(arcSeg?.kind === 'arc' ? arcSeg.midMm : null).toEqual({ x: 20, y: 20 });
+      // Verify end-to-end continuity from startMm back to startMm
+      let cur = dProf?.startMm;
+      for (const seg of dProf?.segmentsMm ?? []) {
+        if (seg.kind !== 'circle') cur = seg.endMm;
+      }
+      expect(cur).toEqual(dProf?.startMm);
+    }
+
+    // Concave inward arc cutout on a 40 x 40 square: 1600 - 0.5 * pi * 20^2
+    const concaveSketch: SketchNode = {
+      ...baseSketch(),
+      entities: {
+        s0: { id: 's0', kind: 'point', xMm: 0, yMm: 0, construction: false },
+        s1: { id: 's1', kind: 'point', xMm: 40, yMm: 0, construction: false },
+        s2: { id: 's2', kind: 'point', xMm: 40, yMm: 40, construction: false },
+        s3: { id: 's3', kind: 'point', xMm: 0, yMm: 40, construction: false },
+        sm: { id: 'sm', kind: 'point', xMm: 20, yMm: 20, construction: false },
+        sl0: { id: 'sl0', kind: 'line', startPointId: 's0', endPointId: 's1', construction: false },
+        sl1: { id: 'sl1', kind: 'line', startPointId: 's1', endPointId: 's2', construction: false },
+        sa2: {
+          id: 'sa2',
+          kind: 'arc',
+          startPointId: 's2',
+          endPointId: 's3',
+          midPointId: 'sm',
+          construction: false,
+        },
+        sl3: { id: 'sl3', kind: 'line', startPointId: 's3', endPointId: 's0', construction: false },
+      },
+    };
+    const concaveProf = detectSketchProfiles(concaveSketch).profiles[0];
+    expect(concaveProf?.areaMm2).toBeCloseTo(1600 - 0.5 * Math.PI * 400, 2);
+
+    // Reversed arc walk directly via buildSegmentsFromWalk + collinear arc fallback + bounds
+    const revWalk = buildSegmentsFromWalk([
+      {
+        kind: 'line',
+        startMm: { x: 0, y: 0 },
+        endMm: { x: 40, y: 0 },
+        reversed: false,
+      },
+      {
+        kind: 'arc',
+        startMm: { x: 0, y: 0 },
+        endMm: { x: 40, y: 0 },
+        midMm: { x: 20, y: 20 },
+        reversed: true,
+      },
+    ]);
+    expect(revWalk.startMm).toEqual({ x: 0, y: 0 });
+    expect(revWalk.segmentsMm).toEqual([
+      { kind: 'line', endMm: { x: 40, y: 0 } },
+      { kind: 'arc', midMm: { x: 20, y: 20 }, endMm: { x: 0, y: 0 } },
+    ]);
+    expect(computeProfileAreaMm2(revWalk)).toBeCloseTo(0.5 * Math.PI * 400, 3);
+    expect(computeProfileBoundsMm(revWalk, [{ x: 0, y: 0 }])).toEqual({
+      minX: 0,
+      minY: 0,
+      maxX: 40,
+      maxY: 20,
+    });
+    const collinearWalk = buildSegmentsFromWalk([
+      {
+        kind: 'arc',
+        startMm: { x: 0, y: 0 },
+        endMm: { x: 10, y: 0 },
+        midMm: { x: 5, y: 0 },
+        reversed: false,
+      },
+    ]);
+    expect(collinearWalk.segmentsMm).toEqual([{ kind: 'line', endMm: { x: 10, y: 0 } }]);
+
+    // Open line + arc chain preserves analytic arc segment
+    const openMixedSketch: SketchNode = {
+      ...baseSketch(),
+      entities: {
+        o0: { id: 'o0', kind: 'point', xMm: 0, yMm: 0, construction: false },
+        o1: { id: 'o1', kind: 'point', xMm: 20, yMm: 0, construction: false },
+        o2: { id: 'o2', kind: 'point', xMm: 40, yMm: 0, construction: false },
+        om: { id: 'om', kind: 'point', xMm: 30, yMm: 10, construction: false },
+        ol: { id: 'ol', kind: 'line', startPointId: 'o0', endPointId: 'o1', construction: false },
+        oa: {
+          id: 'oa',
+          kind: 'arc',
+          startPointId: 'o1',
+          endPointId: 'o2',
+          midPointId: 'om',
+          construction: false,
+        },
+      },
+    };
+    const openPathsMm = detectOpenChainPaths(openMixedSketch);
+    expect(openPathsMm).toHaveLength(1);
+    expect(openPathsMm[0]?.segmentsMm).toHaveLength(2);
+    expect(openPathsMm[0]?.segmentsMm.some((s) => s.kind === 'arc')).toBe(true);
 
     const outer60x40 = mkPoly('outer60', rectPts(0, 0, 60, 40));
     const holeA = mkPoly('holeA', rectPts(5, 5, 20, 20));

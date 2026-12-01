@@ -1,3 +1,4 @@
+import type { Vec2Mm } from '@3da/core';
 import { KernelError } from '../api/types';
 import type {
   BooleanOpKind,
@@ -7,6 +8,8 @@ import type {
   KernelHandleId,
   KernelMeshData,
   KernelShapeSummary,
+  ProfileContourMm,
+  ProfileHoleMm,
   ProfileLoopMm,
   TessellationQuality,
 } from '../protocol/types';
@@ -18,7 +21,7 @@ export type BoxComputation = {
   readonly edgeCount: number;
 };
 
-function loopPolygonAreaMm2(points: readonly { readonly x: number; readonly y: number }[]): number {
+function loopPolygonAreaMm2(points: readonly Vec2Mm[]): number {
   let doubleArea = 0;
   for (let i = 0; i < points.length; i += 1) {
     const a = points[i];
@@ -30,14 +33,107 @@ function loopPolygonAreaMm2(points: readonly { readonly x: number; readonly y: n
   return Math.abs(doubleArea / 2);
 }
 
+function normPosAngle(rad: number): number {
+  const twoPi = Math.PI * 2;
+  const mod = rad % twoPi;
+  return mod < 0 ? mod + twoPi : mod;
+}
+
+function arcSegmentSignedArea(start: Vec2Mm, end: Vec2Mm, mid: Vec2Mm): number {
+  const d = 2 * (start.x * (end.y - mid.y) + end.x * (mid.y - start.y) + mid.x * (start.y - end.y));
+  if (Math.abs(d) <= 1e-6) {
+    return 0;
+  }
+  const a2 = start.x * start.x + start.y * start.y;
+  const b2 = end.x * end.x + end.y * end.y;
+  const c2 = mid.x * mid.x + mid.y * mid.y;
+  const cx = (a2 * (end.y - mid.y) + b2 * (mid.y - start.y) + c2 * (start.y - end.y)) / d;
+  const cy = (a2 * (mid.x - end.x) + b2 * (start.x - mid.x) + c2 * (end.x - start.x)) / d;
+  const radius = Math.hypot(start.x - cx, start.y - cy);
+  if (radius <= 1e-6) {
+    return 0;
+  }
+  const aStart = Math.atan2(start.y - cy, start.x - cx);
+  const aMid = Math.atan2(mid.y - cy, mid.x - cx);
+  const aEnd = Math.atan2(end.y - cy, end.x - cx);
+  const ccw = normPosAngle(aMid - aStart) < normPosAngle(aEnd - aStart);
+  const endRel = normPosAngle(aEnd - aStart);
+  const sweepRad = ccw ? endRel : Math.PI * 2 - endRel;
+  const cap = 0.5 * radius * radius * (sweepRad - Math.sin(sweepRad));
+  return ccw ? cap : -cap;
+}
+
+function contourAreaMm2(contour: ProfileContourMm): number {
+  const segs = contour.segmentsMm;
+  if (segs && segs.length > 0) {
+    const first = segs[0];
+    if (segs.length === 1 && first?.kind === 'circle') {
+      return first.radiusMm > 0 ? Math.PI * first.radiusMm * first.radiusMm : 0;
+    }
+    const start = contour.startMm ?? contour.pointsMm[0];
+    if (!start) {
+      return 0;
+    }
+    let cur = start;
+    let signed = 0;
+    for (const seg of segs) {
+      if (seg.kind === 'circle') {
+        continue;
+      }
+      signed += (cur.x * seg.endMm.y - seg.endMm.x * cur.y) / 2;
+      if (seg.kind === 'arc') {
+        signed += arcSegmentSignedArea(cur, seg.endMm, seg.midMm);
+      }
+      cur = seg.endMm;
+    }
+    if (Math.hypot(cur.x - start.x, cur.y - start.y) > 1e-9) {
+      signed += (cur.x * start.y - start.x * cur.y) / 2;
+    }
+    return Math.abs(signed);
+  }
+  return loopPolygonAreaMm2(contour.pointsMm);
+}
+
+function normalizeHoleContour(hole: ProfileHoleMm): ProfileContourMm {
+  return Array.isArray(hole) ? { pointsMm: hole } : (hole as ProfileContourMm);
+}
+
 function loopNetAreaMm2(loops: readonly ProfileLoopMm[]): number {
   let total = 0;
   for (const loop of loops) {
-    const outerArea = loopPolygonAreaMm2(loop.pointsMm);
-    const holesArea = (loop.holesMm ?? []).reduce((sum, hole) => sum + loopPolygonAreaMm2(hole), 0);
+    const outerArea = contourAreaMm2(loop);
+    const holesArea = (loop.holesMm ?? []).reduce(
+      (sum, hole) => sum + contourAreaMm2(normalizeHoleContour(hole)),
+      0,
+    );
     total += Math.max(0, outerArea - holesArea);
   }
   return total;
+}
+
+function uniquePointCount(points: readonly Vec2Mm[]): number {
+  if (points.length < 2) {
+    return points.length;
+  }
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (first && last && Math.hypot(first.x - last.x, first.y - last.y) < 1e-9) {
+    return points.length - 1;
+  }
+  return points.length;
+}
+
+function estimateFaceCount(loops: readonly ProfileLoopMm[] | undefined): number {
+  if (loops?.length === 1 && loops[0]?.segmentsMm && loops[0].segmentsMm.length > 0) {
+    const loop = loops[0];
+    const outerFaces = loop.segmentsMm?.length ?? 0;
+    const holeFaces = (loop.holesMm ?? []).reduce((sum, rawHole) => {
+      const hole = normalizeHoleContour(rawHole);
+      return sum + (hole.segmentsMm?.length ?? uniquePointCount(hole.pointsMm));
+    }, 0);
+    return 2 + outerFaces + holeFaces;
+  }
+  return 6;
 }
 
 /** Computes a deterministic axis-aligned box summary for a 2D profile extrusion. */
@@ -94,7 +190,7 @@ export function computeExtrudeBox(request: ExtrudeRequest): BoxComputation {
       max: { x: ox + profile.boundsMm.maxX, y: oy + profile.boundsMm.maxY, z: zMax },
     },
     volumeMm3: area * distanceMm,
-    faceCount: 6,
+    faceCount: estimateFaceCount(profile.loopsMm),
     edgeCount: 12,
   };
 }

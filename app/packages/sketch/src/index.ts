@@ -134,6 +134,16 @@ export {
 export { snapPoint, type SnapInput } from './snapping/snapEngine';
 
 export type { ClosedProfile, OpenPath, SketchTopologyAnalysis } from './loops/types';
+export {
+  buildCircleProfileSegments,
+  buildSegmentsFromWalk,
+  computeProfileAreaMm2,
+  computeProfileBoundsMm,
+  computeProfileSignedAreaMm2,
+  type ProfilePathSegmentsMm,
+  type ProfileSegmentMm,
+  type WalkSegmentEdge,
+} from './loops/profileSegments';
 
 export {
   collectIncidentDimensionsForPoint,
@@ -148,5 +158,9 @@ export {
   isPointInProfileRegion,
   type ProfileRegion,
 } from './loops/profileRegions';
-export { detectOpenChainPolylinesMm } from './loops/openChains';
+export {
+  detectOpenChainPaths,
+  detectOpenChainPolylinesMm,
+  type OpenChainPathMm,
+} from './loops/openChains';
 export { thickenOpenPolylineMm, polygonAreaMm2 } from './loops/thicken';

@@ -188,7 +188,7 @@ describe('kernel profiles, rebuildController, and rebuildSignature', () => {
       shouldAutoRebuild({ signature: '', featureCount: 0 }, { signature: 'b', featureCount: 0 }),
     ).toBe(false);
 
-    // 30 x 20 rect with a 10 mm circle at the centre: 1 loop, 1 hole, net area ~522.35 mm2
+    // 30 x 20 rect with a 10 mm circle at the centre: 1 loop, 1 hole, exact net area ~521.46 mm2
     const holedStore = createDocumentStore(
       createDocument({ name: 'Holed.3da', idGenerator: seqIds() }),
     );
@@ -244,8 +244,18 @@ describe('kernel profiles, rebuildController, and rebuildSignature', () => {
     const holedCombined = holedProfiles[holedSketchId];
     expect(holedCombined?.closed).toBe(true);
     expect(holedCombined?.loopsMm).toHaveLength(1);
+    expect(holedCombined?.loopsMm?.[0]?.startMm).toBeDefined();
+    expect(holedCombined?.loopsMm?.[0]?.segmentsMm).toHaveLength(4);
     expect(holedCombined?.loopsMm?.[0]?.holesMm).toHaveLength(1);
-    expect(holedCombined?.areaMm2).toBeCloseTo(522.35, 1);
+    const holeLoop = holedCombined?.loopsMm?.[0]?.holesMm?.[0];
+    expect(holeLoop && !Array.isArray(holeLoop) && 'pointsMm' in holeLoop).toBe(true);
+    if (holeLoop && !Array.isArray(holeLoop) && 'pointsMm' in holeLoop) {
+      expect(holeLoop.pointsMm).toHaveLength(24);
+      expect(holeLoop.segmentsMm).toEqual([
+        { kind: 'circle', centerMm: { x: 15, y: 10 }, radiusMm: 5 },
+      ]);
+    }
+    expect(holedCombined?.areaMm2).toBeCloseTo(600 - Math.PI * 25, 2);
 
     holedStore.dispatch(
       addFeatureCommand(holedStore.getDocument().activeComponentId, {
@@ -261,7 +271,8 @@ describe('kernel profiles, rebuildController, and rebuildSignature', () => {
     );
     const holedCtrl = createRebuildController(holedStore, createFakeKernel());
     const holedRebuild = await holedCtrl.rebuild();
-    expect(holedRebuild.shapes[0]?.volumeMm3).toBeCloseTo((holedCombined?.areaMm2 ?? 0) * 10, 2);
+    expect(holedRebuild.shapes[0]?.volumeMm3).toBeCloseTo((600 - Math.PI * 25) * 10, 1);
+    expect(holedRebuild.shapes[0]?.faceCount).toBe(7);
     holedCtrl.dispose();
   });
 });

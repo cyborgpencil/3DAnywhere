@@ -53,10 +53,22 @@ export type ProfileBounds2DMm = {
   readonly maxY: number;
 };
 
-export type ProfileLoopMm = {
+export type ProfileSegmentMm =
+  | { readonly kind: 'line'; readonly endMm: Vec2Mm }
+  | { readonly kind: 'arc'; readonly midMm: Vec2Mm; readonly endMm: Vec2Mm }
+  | { readonly kind: 'circle'; readonly centerMm: Vec2Mm; readonly radiusMm: number };
+
+export type ProfileContourMm = {
   readonly pointsMm: readonly Vec2Mm[];
+  readonly startMm?: Vec2Mm | undefined;
+  readonly segmentsMm?: readonly ProfileSegmentMm[] | undefined;
+};
+
+export type ProfileHoleMm = readonly Vec2Mm[] | ProfileContourMm;
+
+export type ProfileLoopMm = ProfileContourMm & {
   /** Optional inner hole loops subtracted from this outer loop before extruding. */
-  readonly holesMm?: readonly (readonly Vec2Mm[])[] | undefined;
+  readonly holesMm?: readonly ProfileHoleMm[] | undefined;
 };
 
 export type KernelProfile2D = {

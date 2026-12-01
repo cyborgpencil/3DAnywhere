@@ -1,4 +1,5 @@
 import type { Vec2Mm } from '@3da/core';
+import { computeProfileAreaMm2 } from './profileSegments';
 import { polygonAreaMm2 } from './thicken';
 import type { ClosedProfile } from './types';
 
@@ -130,7 +131,10 @@ function polygonsEdgesTouchOrCross(a: readonly Vec2Mm[], b: readonly Vec2Mm[]): 
 
 function indexLoop(profile: ClosedProfile, index: number): IndexedLoop | null {
   const poly = profile.polygonMm;
-  const areaMm2 = Math.abs(polygonAreaMm2(poly));
+  const areaMm2 =
+    profile.segmentsMm && profile.segmentsMm.length > 0
+      ? computeProfileAreaMm2({ startMm: profile.startMm, segmentsMm: profile.segmentsMm })
+      : Math.abs(polygonAreaMm2(poly));
   const first = poly[0];
   if (!first || poly.length < 3 || areaMm2 <= AREA_EPS_MM2) {
     return null;

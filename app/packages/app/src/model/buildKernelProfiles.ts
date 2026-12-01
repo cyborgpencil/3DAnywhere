@@ -1,13 +1,15 @@
-import type { ProjectDocument, SketchNode, Vec2Mm, Vec3 } from '@3da/core';
+import type { Feature, ProjectDocument, SketchNode, Vec2Mm, Vec3 } from '@3da/core';
 import {
   buildProfileRegions,
+  computeProfileBoundsMm,
+  detectOpenChainPaths,
   detectOpenChainPolylinesMm,
   detectSketchProfiles,
   polygonAreaMm2,
   thickenOpenPolylineMm,
+  type ClosedProfile,
 } from '@3da/sketch';
-import type { Feature } from '@3da/core';
-import type { KernelProfile2D, ProfileLoopMm } from '@3da/kernel';
+import type { KernelProfile2D, ProfileContourMm, ProfileLoopMm } from '@3da/kernel';
 import { planeFrameFromNode, type PlaneFrame } from '../../../features/view-cube/src/index';
 
 function boundsOf(points: readonly Vec2Mm[]): KernelProfile2D['boundsMm'] {
@@ -36,6 +38,14 @@ function frameForSketch(doc: ProjectDocument, sketch: SketchNode): PlaneFrame {
   });
 }
 
+function contourFromProfile(profile: ClosedProfile): ProfileContourMm {
+  return {
+    pointsMm: profile.polygonMm,
+    ...(profile.startMm ? { startMm: profile.startMm } : {}),
+    ...(profile.segmentsMm ? { segmentsMm: profile.segmentsMm } : {}),
+  };
+}
+
 /** Builds kernel profiles (outer loops with holes + plane) for every region in a sketch. */
 export function buildKernelProfiles(
   doc: ProjectDocument,
@@ -46,17 +56,23 @@ export function buildKernelProfiles(
   const regions = buildProfileRegions(analysis.profiles);
   const records: Record<string, KernelProfile2D> = {};
   for (const region of regions) {
+    const outerContour = contourFromProfile(region.outer);
     const loop: ProfileLoopMm =
       region.holes.length > 0
         ? {
-            pointsMm: region.outer.polygonMm,
-            holesMm: region.holes.map((hole) => hole.polygonMm),
+            ...outerContour,
+            holesMm: region.holes.map(contourFromProfile),
           }
-        : { pointsMm: region.outer.polygonMm };
+        : outerContour;
     records[region.outer.id] = {
       id: region.outer.id,
       closed: true,
-      boundsMm: boundsOf(region.outer.polygonMm),
+      boundsMm: computeProfileBoundsMm(
+        region.outer.segmentsMm
+          ? { startMm: region.outer.startMm, segmentsMm: region.outer.segmentsMm }
+          : undefined,
+        region.outer.polygonMm,
+      ),
       areaMm2: region.netAreaMm2,
       loopsMm: [loop],
       planeOriginMm: frame.origin,
@@ -183,17 +199,21 @@ export function buildSurfaceKernelProfile(
   doc: ProjectDocument,
   sketch: SketchNode,
 ): KernelProfile2D | null {
-  const chains = detectOpenChainPolylinesMm(sketch);
+  const chains = detectOpenChainPaths(sketch);
   if (chains.length === 0) return null;
   const frame = frameForSketch(doc, sketch);
   return {
     id: surfaceProfileKey(sketch.id),
     closed: false,
     surface: true,
-    boundsMm: boundsOf(chains.flat()),
+    boundsMm: boundsOf(chains.flatMap((c) => c.pointsMm)),
     areaMm2: 0,
     loopsMm: [],
-    openPolylinesMm: chains.map((pointsMm) => ({ pointsMm })),
+    openPolylinesMm: chains.map((chain) => ({
+      pointsMm: chain.pointsMm,
+      startMm: chain.startMm,
+      segmentsMm: chain.segmentsMm,
+    })),
     planeOriginMm: frame.origin,
     planeNormal: frame.normal,
     planeXAxis: frame.xAxis,

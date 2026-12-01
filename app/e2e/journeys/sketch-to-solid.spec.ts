@@ -38,7 +38,7 @@ async function extrudeApply(page: Page): Promise<void> {
   await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
 }
 
-/** Polls until the committed model has exactly these volumes (±0.5%), in order. */
+/** Polls until the committed model has exactly these volumes (±0.1%), in order. */
 async function expectVolumes(harness: HarnessClient, volumes: readonly number[]): Promise<void> {
   await expect
     .poll(
@@ -47,7 +47,7 @@ async function expectVolumes(harness: HarnessClient, volumes: readonly number[])
         if (model?.status !== 'ok' || model.shapes.length !== volumes.length) return false;
         return model.shapes.every((shape, i) => {
           const want = volumes[i] ?? 0;
-          return Math.abs(shape.volumeMm3 - want) <= Math.max(1, want * 0.005);
+          return Math.abs(shape.volumeMm3 - want) <= Math.max(0.5, want * 0.001);
         });
       },
       { timeout: 60_000 },
@@ -143,12 +143,14 @@ async function verifyRectWithCircleHole(
     await expect(region.first()).toHaveAttribute('fill-opacity', '0.16');
   }
 
+  const expectedHoledVol = (30 * 20 - Math.PI * 5 * 5) * 10;
   await extrudeApply(page);
-  await expectVolumes(harness, [5223.3]);
+  await expectVolumes(harness, [expectedHoledVol]);
   await expectSolidCount(page, 1);
   const shape = (await harness.readHarnessState()).model?.shapes[0];
   expect(shape).toBeDefined();
   if (shape) {
+    expect(shape.faceCount).toBe(7);
     const { min, max } = shape.boundingBoxMm;
     expect(max.x - min.x).toBeCloseTo(30, 0);
     expect(max.y - min.y).toBeCloseTo(20, 0);
@@ -160,14 +162,14 @@ async function verifyRectWithCircleHole(
     await expectVolumes(harness, []);
     await expectSolidCount(page, 0);
     await page.keyboard.press('Control+y');
-    await expectVolumes(harness, [5223.3]);
+    await expectVolumes(harness, [expectedHoledVol]);
     await expectSolidCount(page, 1);
   } else {
     await page.getByTestId('rail-undo').click();
     await expectVolumes(harness, []);
     await expectSolidCount(page, 0);
     await page.getByTestId('rail-redo').click();
-    await expectVolumes(harness, [5223.3]);
+    await expectVolumes(harness, [expectedHoledVol]);
     await expectSolidCount(page, 1);
   }
 }

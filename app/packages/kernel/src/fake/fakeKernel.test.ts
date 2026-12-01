@@ -159,6 +159,86 @@ describe('createFakeKernel', () => {
       toolHandleId: holedExtrude.shape.handleId,
     });
     expect(ringCut.volumeAfterMm3).toBeCloseTo(12000 - holedExtrude.shape.volumeMm3, 1);
+
+    // Analytic segmentsMm rows (no areaMm2): circle, holed rect, D-profile
+    const trueCircleExtrude = await kernel.extrude({
+      profile: {
+        id: 'true-circle',
+        closed: true,
+        boundsMm: { minX: 10, minY: 5, maxX: 20, maxY: 15 },
+        loopsMm: [
+          {
+            pointsMm: circlePts,
+            segmentsMm: [{ kind: 'circle', centerMm: { x: 15, y: 10 }, radiusMm: 5 }],
+          },
+        ],
+      },
+      distanceMm: 10,
+      direction: 'positive',
+    });
+    expect(trueCircleExtrude.shape.volumeMm3).toBeCloseTo(Math.PI * 25 * 10, 2);
+    expect(trueCircleExtrude.shape.faceCount).toBe(3);
+
+    const trueHoledExtrude = await kernel.extrude({
+      profile: {
+        id: 'true-holed',
+        closed: true,
+        boundsMm: { minX: 0, minY: 0, maxX: 30, maxY: 20 },
+        loopsMm: [
+          {
+            pointsMm: [
+              { x: 0, y: 0 },
+              { x: 30, y: 0 },
+              { x: 30, y: 20 },
+              { x: 0, y: 20 },
+            ],
+            startMm: { x: 0, y: 0 },
+            segmentsMm: [
+              { kind: 'line', endMm: { x: 30, y: 0 } },
+              { kind: 'line', endMm: { x: 30, y: 20 } },
+              { kind: 'line', endMm: { x: 0, y: 20 } },
+              { kind: 'line', endMm: { x: 0, y: 0 } },
+            ],
+            holesMm: [
+              {
+                pointsMm: circlePts,
+                segmentsMm: [{ kind: 'circle', centerMm: { x: 15, y: 10 }, radiusMm: 5 }],
+              },
+            ],
+          },
+        ],
+      },
+      distanceMm: 10,
+      direction: 'positive',
+    });
+    expect(trueHoledExtrude.shape.volumeMm3).toBeCloseTo((600 - Math.PI * 25) * 10, 2);
+    expect(trueHoledExtrude.shape.faceCount).toBe(7);
+
+    const dProfileExtrude = await kernel.extrude({
+      profile: {
+        id: 'true-d-profile',
+        closed: true,
+        boundsMm: { minX: 0, minY: 0, maxX: 40, maxY: 20 },
+        loopsMm: [
+          {
+            pointsMm: [
+              { x: 0, y: 0 },
+              { x: 40, y: 0 },
+              { x: 20, y: 20 },
+            ],
+            startMm: { x: 0, y: 0 },
+            segmentsMm: [
+              { kind: 'line', endMm: { x: 40, y: 0 } },
+              { kind: 'arc', midMm: { x: 20, y: 20 }, endMm: { x: 0, y: 0 } },
+            ],
+          },
+        ],
+      },
+      distanceMm: 10,
+      direction: 'positive',
+    });
+    expect(dProfileExtrude.shape.volumeMm3).toBeCloseTo(0.5 * Math.PI * 400 * 10, 2);
+    expect(dProfileExtrude.shape.faceCount).toBe(4);
     kernel.dispose();
   });
 

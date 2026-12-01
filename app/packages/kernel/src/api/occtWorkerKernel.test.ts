@@ -112,7 +112,7 @@ describe('OcctWorkerKernel', () => {
       'OCCT worker already terminated before memory',
     );
 
-    // Real OCCT WASM: extrude 30 x 20 rect with centred 10 mm 24-gon circle hole (10 mm deep)
+    // Real OCCT WASM: true circle, true rect-with-circle-hole, true 3-point arc D-profile, open arc surface, and legacy 24-gon fallback
     setOC(await initOpenCascade());
     const circlePts = Array.from({ length: 24 }, (_, i) => {
       const a = (i / 24) * Math.PI * 2;
@@ -121,49 +121,86 @@ describe('OcctWorkerKernel', () => {
         y: Math.round((10 + 5 * Math.sin(a)) * 100) / 100,
       };
     });
-    const polyArea = (pts: readonly { x: number; y: number }[]): number => {
-      let acc = 0;
-      for (let i = 0; i < pts.length; i += 1) {
-        const a = pts[i];
-        const b = pts[(i + 1) % pts.length];
-        if (a && b) acc += a.x * b.y - b.x * a.y;
-      }
-      return Math.abs(acc / 2);
-    };
     const rectPts = [
       { x: 0, y: 0 },
       { x: 30, y: 0 },
       { x: 30, y: 20 },
       { x: 0, y: 20 },
     ];
-    const expectedVol = (polyArea(rectPts) - polyArea(circlePts)) * 10;
-    const holedProfile: KernelProfile2D = {
-      id: 'occt-holed',
+    const rectSegments = [
+      { kind: 'line' as const, endMm: { x: 30, y: 0 } },
+      { kind: 'line' as const, endMm: { x: 30, y: 20 } },
+      { kind: 'line' as const, endMm: { x: 0, y: 20 } },
+      { kind: 'line' as const, endMm: { x: 0, y: 0 } },
+    ];
+
+    // 1. 10 mm true circle extruded 10 mm -> ~785.4 mm3 within 0.1% and 3 faces
+    const cylSolid = createExtrudedSolid({
+      profile: {
+        id: 'occt-true-circle',
+        closed: true,
+        boundsMm: { minX: 10, minY: 5, maxX: 20, maxY: 15 },
+        loopsMm: [
+          {
+            pointsMm: circlePts,
+            segmentsMm: [{ kind: 'circle', centerMm: { x: 15, y: 10 }, radiusMm: 5 }],
+          },
+        ],
+      },
+      distanceMm: 10,
+      direction: 'positive',
+    });
+    const expectedCylVol = Math.PI * 25 * 10;
+    expect(Math.abs(measureVolume(cylSolid) - expectedCylVol) / expectedCylVol).toBeLessThan(0.001);
+    expect(cylSolid.faces.length).toBe(3);
+    expect(cylSolid.boundingBox.bounds).toEqual([
+      [10, 5, 0],
+      [20, 15, 10],
+    ]);
+
+    // 2. 30 x 20 rect with centred 10 mm true circle hole (10 mm deep) -> ~5214.6 mm3 and 7 faces
+    const expectedExactVol = (600 - Math.PI * 25) * 10;
+    const trueHoledProfile: KernelProfile2D = {
+      id: 'occt-true-holed',
       closed: true,
       boundsMm: { minX: 0, minY: 0, maxX: 30, maxY: 20 },
-      loopsMm: [{ pointsMm: rectPts, holesMm: [circlePts] }],
+      loopsMm: [
+        {
+          pointsMm: rectPts,
+          startMm: { x: 0, y: 0 },
+          segmentsMm: rectSegments,
+          holesMm: [
+            {
+              pointsMm: circlePts,
+              segmentsMm: [{ kind: 'circle', centerMm: { x: 15, y: 10 }, radiusMm: 5 }],
+            },
+          ],
+        },
+      ],
     };
 
     const posSolid = createExtrudedSolid({
-      profile: holedProfile,
+      profile: trueHoledProfile,
       distanceMm: 10,
       direction: 'positive',
     });
     const posVol = measureVolume(posSolid);
-    expect(Math.abs(posVol - expectedVol) / expectedVol).toBeLessThan(0.001);
-    expect(posSolid.faces.length).toBe(4 + 24 + 2);
+    expect(Math.abs(posVol - expectedExactVol) / expectedExactVol).toBeLessThan(0.001);
+    expect(posSolid.faces.length).toBe(7);
     expect(posSolid.boundingBox.bounds).toEqual([
       [0, 0, 0],
       [30, 20, 10],
     ]);
 
     const symSolid = createExtrudedSolid({
-      profile: holedProfile,
+      profile: trueHoledProfile,
       distanceMm: 10,
       direction: 'symmetric',
     });
-    expect(Math.abs(measureVolume(symSolid) - expectedVol) / expectedVol).toBeLessThan(0.001);
-    expect(symSolid.faces.length).toBe(4 + 24 + 2);
+    expect(Math.abs(measureVolume(symSolid) - expectedExactVol) / expectedExactVol).toBeLessThan(
+      0.001,
+    );
+    expect(symSolid.faces.length).toBe(7);
     expect(symSolid.boundingBox.bounds).toEqual([
       [0, 0, -5],
       [30, 20, 5],
@@ -190,9 +227,78 @@ describe('OcctWorkerKernel', () => {
     });
     const cutSolid = blockSolid.cut(posSolid);
     expect(Math.abs(measureVolume(cutSolid) - (12000 - posVol)) / 12000).toBeLessThan(0.001);
+
+    // 3. D-profile with true 3-point arc -> ~6283.19 mm3 within 0.1% and 4 faces
+    const dSolid = createExtrudedSolid({
+      profile: {
+        id: 'occt-true-d',
+        closed: true,
+        boundsMm: { minX: 0, minY: 0, maxX: 40, maxY: 20 },
+        loopsMm: [
+          {
+            pointsMm: [
+              { x: 0, y: 0 },
+              { x: 40, y: 0 },
+              { x: 20, y: 20 },
+            ],
+            startMm: { x: 0, y: 0 },
+            segmentsMm: [
+              { kind: 'line', endMm: { x: 40, y: 0 } },
+              { kind: 'arc', midMm: { x: 20, y: 20 }, endMm: { x: 0, y: 0 } },
+            ],
+          },
+        ],
+      },
+      distanceMm: 10,
+      direction: 'positive',
+    });
+    const expectedDVol = 0.5 * Math.PI * 400 * 10;
+    expect(Math.abs(measureVolume(dSolid) - expectedDVol) / expectedDVol).toBeLessThan(0.001);
+    expect(dSolid.faces.length).toBe(4);
+
+    // 4. Open 3-point arc surface (1 cylindrical face)
+    const openArcSurface = createExtrudedSolid({
+      profile: {
+        id: 'occt-open-arc',
+        closed: false,
+        surface: true,
+        boundsMm: { minX: 0, minY: 0, maxX: 40, maxY: 20 },
+        openPolylinesMm: [
+          {
+            pointsMm: [
+              { x: 0, y: 0 },
+              { x: 40, y: 0 },
+            ],
+            startMm: { x: 0, y: 0 },
+            segmentsMm: [{ kind: 'arc', midMm: { x: 20, y: 20 }, endMm: { x: 40, y: 0 } }],
+          },
+        ],
+      },
+      distanceMm: 10,
+      direction: 'positive',
+    });
+    expect(openArcSurface.faces.length).toBe(1);
+
+    // 5. Legacy pointsMm-only fallback (24-gon hole without segmentsMm) still works
+    const fallbackSolid = createExtrudedSolid({
+      profile: {
+        id: 'occt-fallback-holed',
+        closed: true,
+        boundsMm: { minX: 0, minY: 0, maxX: 30, maxY: 20 },
+        loopsMm: [{ pointsMm: rectPts, holesMm: [circlePts] }],
+      },
+      distanceMm: 10,
+      direction: 'positive',
+    });
+    expect(fallbackSolid.faces.length).toBe(4 + 24 + 2);
+
+    fallbackSolid.delete();
+    openArcSurface.delete();
+    dSolid.delete();
     cutSolid.delete();
     blockSolid.delete();
     symSolid.delete();
     posSolid.delete();
+    cylSolid.delete();
   }, 30_000);
 });
