@@ -1,5 +1,12 @@
 import type { Page, TestInfo } from '@playwright/test';
-import type { CameraState, DisplayUnit, ProjectDocument, ToolLeaveState, Vec2Mm } from '@3da/core';
+import type {
+  CameraState,
+  DisplayUnit,
+  Point2D,
+  ProjectDocument,
+  ToolLeaveState,
+  Vec2Mm,
+} from '@3da/core';
 import type { LaunchStatus, SnapshotReason } from '@3da/io';
 import { createMouseDriver } from './mouse';
 import { createPenDriver } from './pen';
@@ -13,10 +20,18 @@ export {
   setExtrudeThickness,
   typeOnNumberPad,
 } from './extrudePanel';
+export { expectOverlaysWithinTolerance } from './overlayChecks';
 export { expectV2Screenshot } from './screenshot';
+
+export type HarnessOverlayAnchor = {
+  readonly id: string;
+  readonly expectedCenterPx: Point2D;
+  readonly visible: boolean;
+};
 
 export type HarnessSnapshot = {
   readonly camera: CameraState;
+  readonly viewport?: { readonly width: number; readonly height: number };
   readonly tool: {
     readonly activeToolId: string | null;
     readonly activeToolLabel: string | null;
@@ -39,6 +54,36 @@ export type HarnessSnapshot = {
     readonly dof: number | null;
     readonly conflictsCount: number;
     readonly error: string | null;
+  };
+  readonly overlays?: {
+    readonly constraintIcons: readonly HarnessOverlayAnchor[];
+    readonly staticDimensions: readonly HarnessOverlayAnchor[];
+    readonly profileTags: readonly (HarnessOverlayAnchor & { readonly closed: boolean })[];
+    readonly openEndBadges: readonly HarnessOverlayAnchor[];
+    readonly selectedNode: HarnessOverlayAnchor | null;
+  };
+  readonly idleDrag?: {
+    readonly dragging: boolean;
+    readonly pointId: string | null;
+    readonly targetMm: Vec2Mm | null;
+    readonly reachedMm: Vec2Mm | null;
+    readonly blocked: boolean;
+    readonly blockerIds: readonly string[];
+    readonly lastOutcome: {
+      readonly kind: 'moved' | 'merged';
+      readonly closedShape: boolean;
+      readonly blocked: boolean;
+      readonly blockerIds: readonly string[];
+      readonly reachedMm: Vec2Mm;
+      readonly targetMm: Vec2Mm;
+    } | null;
+    readonly pendingBlockedFix?: {
+      readonly sketchId: string;
+      readonly pointId: string;
+      readonly blockerIds: readonly string[];
+      readonly reachedMm: Vec2Mm;
+      readonly targetMm: Vec2Mm;
+    } | null;
   };
   /** Last kernel rebuild (null before the first one). */
   readonly model?: {

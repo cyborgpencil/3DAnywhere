@@ -59,7 +59,7 @@ async function readSolid(harness: HarnessClient, expectedVolumeMm3: number): Pro
     .poll(
       async () => {
         const vol = (await latest())?.volumeMm3 ?? -1;
-        return Math.abs(vol - expectedVolumeMm3) <= expectedVolumeMm3 * 0.02;
+        return Math.abs(vol - expectedVolumeMm3) <= expectedVolumeMm3 * 0.001;
       },
       { timeout: 60_000 },
     )
@@ -136,6 +136,7 @@ test.describe('final tests: five extruded shapes', () => {
       await openExtrudeAndApply(page);
       const solid = await readSolid(harness, Math.PI * 15 * 15 * DEPTH_MM);
       expectSize(solid.boundingBoxMm, { x: 30, y: 30, z: DEPTH_MM });
+      expect(solid.faceCount).toBe(3);
       await saveShot(page, testInfo, 'shape-2-cylinder');
     } finally {
       await driver.dispose();
@@ -179,6 +180,7 @@ test.describe('final tests: five extruded shapes', () => {
       await openExtrudeAndApply(page);
       const solid = await readSolid(harness, 0.5 * Math.PI * 20 * 20 * DEPTH_MM);
       expectSize(solid.boundingBoxMm, { x: 40, y: 20, z: DEPTH_MM });
+      expect(solid.faceCount).toBe(4);
       await saveShot(page, testInfo, 'shape-4-arc-profile');
     } finally {
       await driver.dispose();

@@ -1,0 +1,213 @@
+// Keyboard actions and empty-canvas-tap handling for the sketch screen (split from useSketchNumberPad).
+import { useEffect } from 'react';
+import { type AppActionId, type ParamFieldState, type PreviewGeometry, type Tool } from '@3da/core';
+import { type OpenMenuKind } from '@3da/ui';
+import { type LookAtSolid } from '../../features/view-cube/src/index';
+import { ACTION_TO_TOOL_ID, type AppRuntime } from './runtime';
+import { applyClusterZoom, applyFitAll, applyToggleProjection } from './sketchViewCubeHandlers';
+import { canShrinkOnEmptyTap, isSessionReadyToApply } from './sketchViewModel';
+import { type PendingLeave } from './useSketchNumberPad';
+
+type RuntimeActionHookDeps = {
+  readonly runtime: AppRuntime;
+  readonly activeTool: Tool | null;
+  readonly hasActiveSketch: boolean;
+  readonly canExtrude: boolean;
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
+  readonly openMenu: OpenMenuKind;
+  readonly outlinerOpen: boolean;
+  readonly popupCollapsed: boolean;
+  readonly leaveAppPromptOpen: boolean;
+  readonly pendingLeave: PendingLeave;
+  readonly blockedMovePromptOpen?: boolean | undefined;
+  readonly padOpen: boolean;
+  readonly padVisible: boolean;
+  readonly isDesktopInput: boolean;
+  readonly editingDimActive: boolean;
+  readonly extrudeOpen: boolean;
+  readonly canApplyExtrude: boolean;
+  readonly hasSelectedConstraint: boolean;
+  readonly paramValues: Readonly<Record<string, ParamFieldState>>;
+  readonly preview: PreviewGeometry | null;
+  readonly setOpenMenu: (m: OpenMenuKind) => void;
+  readonly setPopupCollapsed: (v: boolean) => void;
+  readonly setLeaveAppPromptOpen: (v: boolean) => void;
+  readonly setPendingLeave: (v: PendingLeave) => void;
+  readonly applyBlockedMoveFix?: (() => void) | undefined;
+  readonly dismissBlockedMoveFix?: (() => void) | undefined;
+  readonly clearPad: () => void;
+  readonly cancelPad: () => void;
+  readonly hidePadOnly: () => void;
+  readonly clearConstraintSelection: () => void;
+  readonly deleteSelectedConstraint: () => boolean;
+  readonly applyEditDimension: () => void;
+  readonly cancelEditDimension: () => void;
+  readonly applyExtrude: () => void;
+  readonly cancelExtrude: () => void;
+  readonly requestLeaveOrSwitch: (toolId: string | null) => void;
+  readonly handleApply: () => void;
+  readonly handleCancel: () => void;
+  readonly handleUndo: () => void;
+  readonly handleRedo: () => void;
+  readonly onCloseOutliner: () => void;
+  readonly onExportProject?: (() => void) | undefined;
+  readonly onExtrudeTap?: (() => void) | undefined;
+  readonly solids?: readonly LookAtSolid[] | undefined;
+  readonly showToast?: ((text: string, tone?: 'success' | 'warn') => void) | undefined;
+};
+
+function handleEscapeAction(deps: RuntimeActionHookDeps): boolean {
+  if (deps.leaveAppPromptOpen) deps.setLeaveAppPromptOpen(false);
+  else if (deps.pendingLeave !== null) deps.setPendingLeave(null);
+  else if (deps.blockedMovePromptOpen) deps.dismissBlockedMoveFix?.();
+  else if (deps.padVisible && deps.isDesktopInput) deps.hidePadOnly();
+  else if (deps.padOpen) deps.cancelPad();
+  else if (deps.editingDimActive) deps.cancelEditDimension();
+  else if (deps.extrudeOpen) deps.cancelExtrude();
+  else if (deps.hasSelectedConstraint) deps.clearConstraintSelection();
+  else if (deps.openMenu !== 'none') deps.setOpenMenu('none');
+  else if (deps.outlinerOpen) deps.onCloseOutliner();
+  else if (deps.activeTool !== null) deps.requestLeaveOrSwitch(null);
+  else return false;
+  return true;
+}
+
+function handleViewKeyboardAction(deps: RuntimeActionHookDeps, action: AppActionId): boolean {
+  switch (action) {
+    case 'view.toggleProjection':
+      applyToggleProjection(deps.runtime);
+      return true;
+    case 'view.zoomIn':
+    case 'view.zoomOut':
+      applyClusterZoom(deps.runtime, action === 'view.zoomOut');
+      return true;
+    case 'view.fitAll':
+      applyFitAll(deps.runtime, deps.solids);
+      return true;
+    default:
+      return false;
+  }
+}
+
+function handleSessionKeyboardAction(deps: RuntimeActionHookDeps, action: AppActionId): boolean {
+  if (action === 'session.apply') {
+    if (deps.blockedMovePromptOpen) {
+      deps.applyBlockedMoveFix?.();
+      return true;
+    }
+    if (deps.editingDimActive) {
+      deps.applyEditDimension();
+      return true;
+    }
+    if (deps.extrudeOpen) {
+      if (!deps.canApplyExtrude) return false;
+      deps.applyExtrude();
+      return true;
+    }
+    if (
+      !deps.activeTool ||
+      !isSessionReadyToApply(deps.activeTool.id, deps.paramValues, deps.preview)
+    ) {
+      return false;
+    }
+    deps.handleApply();
+    return true;
+  }
+  if (action === 'session.cancel') {
+    if (deps.editingDimActive) deps.cancelEditDimension();
+    else if (deps.extrudeOpen) deps.cancelExtrude();
+    else if (deps.activeTool !== null) deps.handleCancel();
+    else return false;
+    return true;
+  }
+  return false;
+}
+
+function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppActionId): boolean {
+  if (action === 'tool.leave') {
+    return handleEscapeAction(deps);
+  }
+  if (deps.padOpen) {
+    return false;
+  }
+  if (handleViewKeyboardAction(deps, action)) {
+    return true;
+  }
+  const mapped = ACTION_TO_TOOL_ID[action];
+  if (mapped) {
+    if (!deps.hasActiveSketch) return false;
+    deps.dismissBlockedMoveFix?.();
+    deps.cancelEditDimension();
+    deps.clearConstraintSelection();
+    deps.requestLeaveOrSwitch(mapped);
+    return true;
+  }
+  if (action === 'tool.extrude') {
+    if (!deps.canExtrude || !deps.onExtrudeTap) return false;
+    deps.dismissBlockedMoveFix?.();
+    deps.onExtrudeTap();
+    return true;
+  }
+  if (action === 'project.export') {
+    if (!deps.onExportProject) return false;
+    deps.onExportProject();
+    return true;
+  }
+  if (action === 'session.apply' || action === 'session.cancel') {
+    return handleSessionKeyboardAction(deps, action);
+  }
+  if (action === 'edit.undo') {
+    if (!deps.canUndo) return false;
+    deps.dismissBlockedMoveFix?.();
+    deps.handleUndo();
+    return true;
+  }
+  if (action === 'edit.redo') {
+    if (!deps.canRedo) return false;
+    deps.dismissBlockedMoveFix?.();
+    deps.handleRedo();
+    return true;
+  }
+  if (action === 'edit.delete') {
+    return deps.deleteSelectedConstraint() || deps.runtime.deleteSelectedIdleNode();
+  }
+  return false;
+}
+
+/** Connects keyboard actions and empty-canvas-tap popup shrinking to the runtime. */
+export function useRuntimeActionHooks(deps: RuntimeActionHookDeps): void {
+  useEffect(() => {
+    deps.runtime.setActionHandler((action) => handleRuntimeKeyboardAction(deps, action));
+    return () => {
+      deps.runtime.setActionHandler(null);
+    };
+  }, [deps]);
+
+  useEffect(() => {
+    deps.runtime.setTapInterceptor(() => {
+      if (deps.hasSelectedConstraint) {
+        deps.clearConstraintSelection();
+      }
+      if (deps.openMenu !== 'none') {
+        deps.setOpenMenu('none');
+        return true;
+      }
+      if (
+        deps.activeTool &&
+        deps.activeTool.rail.group !== 'hidden' &&
+        !deps.popupCollapsed &&
+        canShrinkOnEmptyTap(deps.activeTool.id, deps.paramValues, deps.preview)
+      ) {
+        deps.clearPad();
+        deps.setPopupCollapsed(true);
+        deps.showToast?.(`Dialog shrank · ${deps.activeTool.label} stays on`);
+        return true;
+      }
+      return false;
+    });
+    return () => {
+      deps.runtime.setTapInterceptor(null);
+    };
+  }, [deps]);
+}

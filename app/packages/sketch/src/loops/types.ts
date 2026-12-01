@@ -1,4 +1,5 @@
 import type { NodeId, Vec2Mm } from '@3da/core';
+import type { ProfileSegmentMm } from './profileSegments';
 
 export type ClosedProfile = {
   readonly id: string;
@@ -8,6 +9,8 @@ export type ClosedProfile = {
   readonly entityIds: readonly NodeId[];
   readonly pointIds: readonly NodeId[];
   readonly polygonMm: readonly Vec2Mm[];
+  readonly startMm?: Vec2Mm | undefined;
+  readonly segmentsMm?: readonly ProfileSegmentMm[] | undefined;
   readonly areaMm2: number;
   readonly centroidMm: Vec2Mm;
 };

@@ -74,7 +74,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **Every change gets a desktop pass** (the owner, 2026-11-30). A tool, dialog or fix is not done until it also works the way a desktop app normally works: mouse, wheel, hover, right-click, keyboard and a resizable window. Proof: `desktop-mouse` Playwright tests and desktop screenshots (`TESTING.md` §4).
 - **Same app, desktop habits.** Desktop behavior is added on top of the inner-screen behavior, never instead of it: every command stays reachable by click, and touch and pen behavior does not change. Device differences live in the input profiles (`ARCHITECTURE.md` §7), not inside tools.
 - **Hover:** every clickable control has a hover state, and canvas items under the pointer (nodes, segments, glyphs, dimension labels, profiles) highlight the same way they do under stylus hover. Snap previews follow the mouse. The pointer shape tells what a click does: crosshair while a drawing tool is on, a move / grab pointer over a draggable node or popup grip, the normal arrow elsewhere (decided 2026-11-30).
-- **Tooltips:** every icon or rail button shows a tooltip on hover and on keyboard focus with the command name and its shortcut, for example `Line (L)`; disabled controls say why ("Spline: coming later"). About **400 ms** delay (decided 2026-11-30), one at a time, it stays while the pointer is over it, and Esc hides it. On the inner screen the hint pill (§4) still does this job.
+- **Tooltips:** every icon or rail button shows a tooltip on hover and on keyboard focus with the command name and its shortcut, for example `Line (L)`; disabled controls say why ("Spline: coming later"). About **400 ms** delay (decided 2026-11-30), one at a time, it stays while the pointer is over it, and Esc hides it. Tooltips never cover a dialog's own message; desktop prompt action buttons use inline shortcut badges instead of tooltips. On the inner screen the hint pill (§4) still does this job.
 - **Right-click** (decided 2026-11-30):
   - The browser's own menu never opens on the canvas.
   - Right-click on a canvas item opens the same menu as a hold on the phone (already true for glyphs: Delete, Swap).
@@ -90,6 +90,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
   - Opening a feature dialog or prompt moves keyboard focus into it (the first field, or the safe button in a prompt). On desktop with the on-screen pad hidden, `Tab` and `Shift+Tab` move through every enabled dialog control in visual order (numeric fields, segmented controls, flip/constrain buttons, `Cancel`, `OK`) and wrap inside the dialog; leaving an editing numeric field via `Tab` / `Shift+Tab` commits any typed value, opens the adjacent numeric field for typing (or moves focus directly to the adjacent button), and skipping past an untouched field leaves it uncommitted. When the on-screen pad is open via the keypad button, `Tab` keeps the pad `Next` numeric-field cycle. Closing a dialog returns focus to the canvas or the control that opened it; exiting a field edit without closing the dialog returns focus to that field's button on desktop.
   - Confirm prompts (Apply / Discard, Leave app, auto-fix) keep focus inside until answered (WAI-ARIA modal dialog pattern).
   - Every focusable control shows a visible focus ring (2 px turquoise, as on the rail buttons). A panel or popup never covers the focused control.
+  - _Guess (2026-12-01):_ **dialog shortcut badges on desktop** — on desktop (`lastInputDevice === 'mouse'`, the same desktop/touch rule as the keypad button), prompt action buttons show a small inline key badge (`>= 11 CSS px`, styled like the `DesktopTooltip` shortcut badge) after the label (`Not now [Esc]`, `Apply fix [Enter]`), keep `aria-keyshortcuts="Escape"` / `"Enter"`, and omit `data-tooltip` so hover/focus tooltips never cover the dialog's own message; touch and pen keep plain buttons without badges.
 - **Typed values:** a click on a size field (or dimension value label) puts the cursor in it so the hardware keyboard types straight away (digits, `.`, `−`, math, `Backspace`, `Tab` / `Shift+Tab` = walk dialog controls or pad `Next` when the pad is open, `Enter` = commit and apply dialog when `OK` is enabled, `Esc` = cancel field edit). The on-screen number pad stays hidden on desktop; a `28 × 28 px` keypad button (`Show number pad`, no shortcut) at the right end of the focused field row opens or closes the pad on demand (`Esc` hides the pad first without leaving the field, and once opened the pad stays visible for the rest of that dialog). Touch and pen keep opening the pad on field focus as before.
 - **Mouse and wheel navigation follows Blender** (decided 2026-11-30): wheel zooms at the pointer, middle-drag orbits, Shift+middle-drag pans, and left-drag on empty space never orbits (§4 above, §14). Blender is the reference for future navigation choices. _Later option:_ Blender-style numpad / keyboard view keys (front, side, top, persp / ortho toggle). A trackpad pinch (Ctrl+wheel in Chrome) zooms the same way. The view cube and the view fan are the button-only way to orbit, so no mouse gesture is required.
 - **Size and density:**
@@ -203,7 +204,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
   - While a node is dragged, a **loupe** (magnifier) above the finger shows what is under it.
   - Near the other open end it snaps green ("Snap · node · closes"). On release the two nodes merge, the shape fills, and a "Shape closed" toast shows. **No ✓ is needed.**
   - A stretched segment that was **unlocked stays unlocked**; its length just changes (frame: 35.47 → 50.00).
-  - A **locked segment does not block the drag:** dragging its node **unlocks that segment** (its label turns unlocked) and the length changes.
+  - **Blocked move wins (2026-12-01):** plain node drags and Option A merges solve through the 2D sketch solver and never silently unlock a locked dimension or delete a blocking constraint. When constraints allow the merge (removing only H / V / parallel / perpendicular constraints on the moved segment that closing the gap makes impossible), the nodes merge; if a locked dimension or constraint keeps the node from reaching the partner open end, the move stops at the closest solvable spot and no merge occurs.
 - **Option B, add a closing line:** pick **Line**, tap one open end (it snaps green), then the other (green snap). The new closing segment's length is **locked** (orange with the lock), like any closing segment, and the popup is up. **✓ Apply** closes and fills the shape; **Line stays on**, and the toast says "tap Line again to leave".
 
 ### View cube and view tools _(decided 2026-11-27; bottom-right placement & v2 shell confirmed 2026-11-30; frames `main-ui-inner-v2`, `desk-01-sketch-main`)_
@@ -249,12 +250,12 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 - **Extrude dialog** (decided 2026-11-30; frames `main-ui-inner-v2`, `sketch-4-extrude-open-sketch-v2`, `sketch-6-extrude-open-thicken-v1`): **10 mm** default depth; **flip button** on the `Direction` row (`One side | Both`); **`Add | Cut` (`Result`) shown only when a body already exists**; **no on-canvas depth arrow yet**. On an open sketch, `Thickness` starts at **0.00 mm** (a surface, `Result: Surface`), and entering a thickness makes a solid (`Result: Solid`, with a `Body: Add | Cut | New` row when thickened over an existing body). _Guess (§15):_ the thickness is a wall centred on the path, with mitred corners and square ends; a surface (0 mm) cannot Cut.
 - **Cutting tool:** dropped for now (2026-11-29). The earlier app's sketch slice/split tool is kept as a reference for later.
 
-### Blocked move and auto-fix _(decided 2026-11-29; frame `sketch-5-blocked-move-autofix-v1`; not built yet)_
+### Blocked move and auto-fix _(decided 2026-11-29; Q6.1 decided 2026-11-30; frame `sketch-5-blocked-move-autofix-v1`; built 2026-12-01)_
 
-- When you drag geometry and a constraint or dimension stops the move, the **blocking constraint is highlighted** (it glows orange, with the geometry it ties down).
-- The **hint pill** explains the problem and the fix (for example "Blocked by Horizontal on Line 2. Remove it to move this point up.").
-- An **auto-fix prompt** sits at the bottom center, just above the bottom tab strip, asking whether to apply the fix: **Apply fix** / **Not now**. _(v1 render shifts it slightly left of center to clear the view-cube buttons.)_
-- _Guess:_ the fix is usually removing the constraint, or swapping it, or turning a dimension into a reference dimension.
+- When you drag geometry and a constraint or dimension stops the move, the **blocking dimension label/leader or constraint glyph and its geometry glow in the orange over-constraint style**, the dragged node turns orange, and a dashed line with a ghost target circle and red cross runs to the pointer target.
+- The **hint pill** turns orange and names the blocker and target entity (for example `Blocked: 60.00 mm on Line 1 holds this node`, appending `(+1 more)` when two blockers hold the node).
+- On lift while blocked, an **auto-fix prompt** (no title, 44 px targets) sits at the bottom center just above the bottom tab strip, clear of the view-cube fan and the inner-screen fold crease, asking whether to apply the fix: **Not now** / **✓ Apply fix** (desktop: inline **Esc** / **Enter** key badges inside the buttons with no tooltip, **Enter** = Apply fix, **Esc** = Not now; phone: plain buttons without badges, **Back / Esc** = Not now).
+- **Q6.1 (2026-11-30):** **Apply fix** turns a blocking dimension into a **reference** dimension or **removes** a blocking constraint (with no swap offer this phase), re-solves to the lift point, and records the fix plus move as **one undo step**; **Not now** keeps everything locked. _(Guesses for prompt timing, multi-blocker order, and keyboard mapping are listed in §15.)_
 
 ## 9. Frame conventions
 
@@ -364,6 +365,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 
 ### Decided
 
+- **2026-11-30 (owner) — Blocked-move auto-fix (Q6.1):** **Apply fix** turns a blocking dimension into a reference dimension or removes a blocking constraint; no swap offer this phase.
 - **2026-11-30 (owner) — Main UI v2 shell decisions:**
   - **Complete replacement:** the main UI v2 shell replaces the old layout completely (no top rail, no thumb rail).
   - **View cube and fan placement:** the view cube and its fan sit at the **bottom right**, just left of the right rail, above the bottom tabs (`main-ui-inner-v2.png`, `desk-01-sketch-main.png`).
@@ -476,7 +478,33 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
   - View cube uses an `84 px` cube (`TOP`/`FRT`/`RGT` visible; `Shift+click` reaches opposite faces) and a single-arc 6-button fan (`Look at`, `Home`, `Fit all`, `Zoom in` with hold for zoom out, `Iso`, `Roll` with hold or `Shift+click` CCW), with `P` for Persp/Ortho and `-` for zoom out in the shortcut map — OK?
   - Idle status pill reads `<Project> · <Part or Sketch> · <Tool>` (`Untitled` when unnamed, `Select` when no tool is open), and `Select` stays highlighted on the right rail in Part mode when no other right-rail tool is active — OK?
   - Bottom-left XYZ axis triad is screen-fixed (`X` red, `Y` green, `Z` blue) and non-interactive rather than rotating dynamically with the camera — OK for now?
+- **Overlay projection in 3D (2026-12-01, guesses to confirm):**
+  - Tags (constraint glyphs, dimension labels, profile tags, open-end rings/tags, selected-node pill, live fields, snap ring, loupe target) are projected through the active sketch plane frame in the off-axis 3D view while a sketch is open — OK?
+  - Glyphs, profile tags, open-end rings/tags, and the selected-node pill hide when no sketch is open, even when `Show sketch dimensions` is on — OK?
+  - A tag whose anchor is behind the camera (`depth <= 0.1 mm`) or off-canvas is hidden rather than clamped — OK?
+  - Constraint glyphs keep their constant screen size and 44 px touch target in 3D — OK?
+- **Profile holes (2026-12-01, guesses to confirm):**
+  - Inner loops are always holes using even-odd nesting depth (depth 0 outer, 1 hole, 2 island; no region picking) — OK?
+  - Overlapping or boundary-touching loops stay separate outer loops fused together, not XORed or cut as holes — OK?
+  - A thickened open wall inside a closed profile is not a hole — OK?
+  - Cut with a holed profile removes only the ring (leaving the inner hole material intact) — OK?
+  - Profile fills render with SVG `fill-rule="evenodd"` so holes stay unfilled at rest and on hover; hovering inside a hole does not highlight the outer profile — OK?
+- **True arcs and circles (2026-12-01, guesses to confirm):**
+  - Thickened open walls keep the sampled polygonal outline rather than analytic offset arcs — OK?
+  - Display tessellation keeps the existing `standard` quality (`0.15 mm`) — OK?
+  - Only Center + diameter circles and 3-point arcs are covered — OK?
+  - Exact analytic curve test tolerances (±0.1% volume, 3 faces for a cylinder, 7 faces for a holed rectangle, 4 faces for a D-profile) replace the earlier polygonal approximations (~5223.3 mm³ → ~5214.6 mm³ on 30 × 20 + Ø10 mm × 10 mm) — OK?
+- **Solver-driven node drags (2026-12-01, guesses to confirm):**
+  - Blocked move wins for all idle node drags, including Option A close-gap merges (locked dimensions are never silently unlocked and constraints are never deleted on a plain move) — OK?
+  - Connected geometry follows the drag live via the solver (once per animation frame) and commits solved positions and updated unlocked/reference dimensions as one undo step on lift — OK?
+  - When blocked, the dragged point stays at the closest solvable spot and that solved position is committed on lift (no command / no undo step when completely fixed) — OK?
+  - Multi-blocker discovery reports a greedy minimal blocking set (first found, checking locked driving dimensions before constraints, up to 20 re-solves per blocked frame), exposed on the canvas via `data-drag-blocked` / `data-drag-blockers` and the test harness (`pendingBlockedFix` on lift).
+  - A node fixed by locked Node X/Y dimensions is blocked at once; drags while a drawing tool is active are unchanged — OK?
+  - Desktop pass: `Esc` during a drag cancels and restores the sketch immediately, and mouse drag matches touch and pen — OK?
+- **Blocked-move auto-fix prompt (2026-12-01, guesses to confirm):**
+  - The auto-fix prompt appears on lift (not mid-drag), with no auto-dismiss timeout — OK?
+  - **Apply fix** applies the Q6.1 fix to the first blocker, re-solves the node to the lift point, and lands fix + move as one undo step (rolling back any partial pre-block drag movement first so one Undo restores the pre-drag document); with two blockers, the first is fixed and the hint appends `(+1 more)` — OK?
+  - Desktop shows the same bottom prompt with `Enter` = Apply fix and `Esc` = Not now, and phone Back / `Esc` = Not now; moving the pointer to hover/click the prompt keeps it open until answered or a new tap/drag/tool/menu starts — OK?
+  - Dialog shortcut badges on desktop (2026-12-01): on desktop (`lastInputDevice === 'mouse'`), prompt buttons show inline `Esc` / `Enter` `<kbd>` badges (`>= 11 px`, styled like `DesktopTooltip` badges) with `aria-keyshortcuts="Escape"` / `"Enter"` and no `data-tooltip` so tooltips never cover the prompt message, while touch and pen keep plain buttons without badges — OK?
 - **Follow-ups (open, 2026-11-30):**
-  - The blocked-move auto-fix prompt (frame `sketch-5`) is not built yet; a blocked drag still just stops.
-  - In the off-axis 3D view, constraint glyphs and dimension tags drift away from their geometry while the camera turns (seen before this update; not fixed).
   - Code cleanup: the dimension tool's internal `swapConflictDimId` path is no longer reachable from the UI and should be removed.

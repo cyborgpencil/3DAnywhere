@@ -26,6 +26,22 @@ describe('back and escape order controller', () => {
     expect(
       resolveBackAction({
         ...BASE_IDLE,
+        blockedMovePromptOpen: true,
+        numberPadOpen: true,
+      }),
+    ).toBe('close-blocked-move-prompt');
+
+    expect(
+      resolveEscapeAction({
+        ...BASE_IDLE,
+        blockedMovePromptOpen: true,
+        openMenu: 'snap',
+      }),
+    ).toBe('close-blocked-move-prompt');
+
+    expect(
+      resolveBackAction({
+        ...BASE_IDLE,
         numberPadOpen: true,
         openMenu: 'snap',
         activeToolId: 'sketch.rect',

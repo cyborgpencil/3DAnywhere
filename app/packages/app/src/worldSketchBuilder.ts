@@ -1,8 +1,9 @@
 import type { ProjectDocument, SketchNode, Vec2Mm, Vec3 } from '@3da/core';
 import { computeThreePointArc } from '@3da/sketch';
 import type { WorldLineSeg, WorldPointMark, WorldPolyline, RenderPlaneFrame } from '@3da/render';
+import type { IdleNodeSnapshot } from '../../features/close-gap/src/index';
 import { sketchToWorld, type PlaneFrame } from '../../features/view-cube/src/index';
-import { getActiveSketchFromDoc } from './sketchOverlayBuilders';
+import { buildIdleDragPreviewSketch, getActiveSketchFromDoc } from './sketchOverlayBuilders';
 import { getActivePlaneFrame } from './sketchProjection';
 
 const CIRCLE_SEGS = 64;
@@ -68,10 +69,13 @@ function toRenderFrame(frame: PlaneFrame): RenderPlaneFrame {
   return { origin: frame.origin, normal: frame.normal, xAxis: frame.xAxis, yAxis: frame.yAxis };
 }
 
-/** Converts the active sketch (and optional tool preview points) into world-space linework. */
-export function buildWorldSketchModel(doc: ProjectDocument): WorldSketchModel {
+/** Converts the active sketch (and optional idle drag preview) into world-space linework. */
+export function buildWorldSketchModel(
+  doc: ProjectDocument,
+  idleDrag?: IdleNodeSnapshot['dragState'],
+): WorldSketchModel {
   const frame = getActivePlaneFrame(doc);
-  const sketch = getActiveSketchFromDoc(doc);
+  const sketch = buildIdleDragPreviewSketch(getActiveSketchFromDoc(doc), idleDrag ?? null);
   const lines: WorldLineSeg[] = [];
   const polylines: WorldPolyline[] = [];
   const points: WorldPointMark[] = [];

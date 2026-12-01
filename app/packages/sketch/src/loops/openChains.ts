@@ -5,17 +5,19 @@ import {
   pruneToTwoCore,
   type EdgeRecord,
 } from './detectLoops';
+import {
+  buildSegmentsFromWalk,
+  type ProfileSegmentMm,
+  type WalkSegmentEdge,
+} from './profileSegments';
 
-/**
- * Ordered polylines (mm) for every simple open chain in a sketch: the edges that are not part of a
- * closed profile, walked end to end (arcs sampled). Branching chains are split at the branch point.
- * Used by Extrude on an open sketch (DESIGN.md §8: a surface at 0 mm, a solid with a thickness).
- */
-export function detectOpenChainPolylinesMm(sketch: SketchNode): readonly (readonly Vec2Mm[])[] {
-  const edges = collectEdges(sketch);
-  const twoCore = pruneToTwoCore(edges);
-  const { closedEdgeIds } = extractPolygonProfiles(twoCore);
-  const open = edges.filter((e) => !closedEdgeIds.has(e.id));
+export type OpenChainPathMm = {
+  readonly pointsMm: readonly Vec2Mm[];
+  readonly startMm: Vec2Mm;
+  readonly segmentsMm: readonly ProfileSegmentMm[];
+};
+
+function buildOpenChainPointMap(open: readonly EdgeRecord[]): Map<NodeId, EdgeRecord[]> {
   const byPoint = new Map<NodeId, EdgeRecord[]>();
   for (const e of open) {
     for (const p of [e.startPointId, e.endPointId]) {
@@ -24,11 +26,26 @@ export function detectOpenChainPolylinesMm(sketch: SketchNode): readonly (readon
       byPoint.set(p, list);
     }
   }
+  return byPoint;
+}
+
+/**
+ * Ordered paths (mm) for every simple open chain in a sketch: the edges that are not part of a
+ * closed profile, walked end to end with both sampled `pointsMm` and analytic `segmentsMm`.
+ */
+export function detectOpenChainPaths(sketch: SketchNode): readonly OpenChainPathMm[] {
+  const edges = collectEdges(sketch);
+  const twoCore = pruneToTwoCore(edges);
+  const { closedEdgeIds } = extractPolygonProfiles(twoCore);
+  const open = edges.filter((e) => !closedEdgeIds.has(e.id));
+  const byPoint = buildOpenChainPointMap(open);
   const used = new Set<NodeId>();
-  const chains: Vec2Mm[][] = [];
+  const chains: OpenChainPathMm[] = [];
   const degree = (p: NodeId): number => byPoint.get(p)?.length ?? 0;
-  const walk = (startPoint: NodeId, first: EdgeRecord): Vec2Mm[] => {
+
+  const walk = (startPoint: NodeId, first: EdgeRecord): OpenChainPathMm | null => {
     const pts: Vec2Mm[] = [];
+    const walkEdges: WalkSegmentEdge[] = [];
     let at = startPoint;
     let edge: EdgeRecord | undefined = first;
     while (edge && !used.has(edge.id)) {
@@ -36,21 +53,43 @@ export function detectOpenChainPolylinesMm(sketch: SketchNode): readonly (readon
       const forward = edge.startPointId === at;
       const seg = forward ? edge.forwardPoints : [...edge.forwardPoints].reverse();
       pts.push(...(pts.length === 0 ? seg : seg.slice(1)));
+      walkEdges.push({
+        kind: edge.kind,
+        startMm: edge.startMm,
+        endMm: edge.endMm,
+        midMm: edge.arcMidMm,
+        reversed: !forward,
+      });
       at = forward ? edge.endPointId : edge.startPointId;
       if (degree(at) !== 2) break;
       edge = (byPoint.get(at) ?? []).find((e) => !used.has(e.id));
     }
-    return pts;
+    const built = buildSegmentsFromWalk(walkEdges);
+    if (pts.length < 2 || !built.startMm) return null;
+    return { pointsMm: pts, startMm: built.startMm, segmentsMm: built.segmentsMm };
   };
-  // Start from chain ends (degree 1) and branch points first, then any leftover loops.
-  const starts = [...byPoint.keys()].filter((p) => degree(p) !== 2);
-  for (const p of starts) {
+
+  for (const p of [...byPoint.keys()].filter((pt) => degree(pt) !== 2)) {
     for (const e of byPoint.get(p) ?? []) {
-      if (!used.has(e.id)) chains.push(walk(p, e));
+      if (!used.has(e.id)) {
+        const chain = walk(p, e);
+        if (chain) chains.push(chain);
+      }
     }
   }
   for (const e of open) {
-    if (!used.has(e.id)) chains.push(walk(e.startPointId, e));
+    if (!used.has(e.id)) {
+      const chain = walk(e.startPointId, e);
+      if (chain) chains.push(chain);
+    }
   }
-  return chains.filter((c) => c.length >= 2);
+  return chains;
+}
+
+/**
+ * Ordered polylines (mm) for every simple open chain in a sketch (arcs sampled).
+ * Used by Extrude on an open sketch (DESIGN.md §8: a surface at 0 mm, a solid with a thickness).
+ */
+export function detectOpenChainPolylinesMm(sketch: SketchNode): readonly (readonly Vec2Mm[])[] {
+  return detectOpenChainPaths(sketch).map((c) => c.pointsMm);
 }

@@ -1,4 +1,5 @@
 export { AxisTriad } from './AxisTriad';
+export { BlockedDragIndicator, type RenderBlockedDrag } from './BlockedDragIndicator';
 export {
   buildArcSvgPath,
   computeGridLines,
@@ -26,11 +27,13 @@ export {
   type DimensionStyleKind,
   type RenderDimensionLeader,
 } from './DimensionLeaders';
+export { OffAxisSketchOverlay, type OffAxisSketchOverlayProps } from './OffAxisSketchOverlay';
 export {
   SketchCanvas,
   type RenderArc,
   type RenderCircle,
   type RenderLine,
   type RenderPoint,
+  type RenderProfileRegion,
   type SketchSceneData,
 } from './SketchCanvas';

@@ -59,7 +59,8 @@ export type UiIconName =
   | 'lookAt'
   | 'chevl'
   | 'chevr'
-  | 'keypad';
+  | 'keypad'
+  | 'warning';
 
 const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
   construct: 'M5 19l3-3M10.5 13.5l3-3M16 8l3-3',
@@ -126,6 +127,7 @@ const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
   chevr: 'M9 6l6 6-6 6',
   keypad:
     'M4 4h3v3H4zM10.5 4h3v3h-3zM17 4h3v3h-3zM4 10.5h3v3H4zM10.5 10.5h3v3h-3zM17 10.5h3v3h-3zM4 17h3v3H4zM10.5 17h3v3h-3zM17 17h3v3h-3z',
+  warning: 'M12 3l9 16H3zM12 10v4M12 17v.5',
 };
 
 export type UiIconProps = {

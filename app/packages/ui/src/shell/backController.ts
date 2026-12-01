@@ -7,6 +7,7 @@ export type OpenMenuKind =
 export type BackUiState = {
   readonly leaveAppPromptOpen: boolean;
   readonly leaveToolPromptOpen: boolean;
+  readonly blockedMovePromptOpen?: boolean | undefined;
   readonly numberPadOpen: boolean;
   readonly openMenu: OpenMenuKind;
   readonly activeToolId: string | null;
@@ -17,6 +18,7 @@ export type BackAction =
   | 'allow-browser-exit'
   | 'close-leave-app-prompt'
   | 'close-leave-tool-prompt'
+  | 'close-blocked-move-prompt'
   | 'close-numpad'
   | 'close-menu'
   | 'prompt-leave-tool'
@@ -26,7 +28,7 @@ export type BackAction =
 
 /**
  * Resolves the Android back gesture / browser Back button order per design/DESIGN.md §14:
- * 1) close an open popup/menu/panel (number pad, snap/show/settings/files/features/new-sketch/context menu, leave-tool prompt)
+ * 1) close an open popup/menu/panel (number pad, snap/show/settings/files/features/new-sketch/context menu, leave-tool/blocked-move prompt)
  * 2) leave the active tool (with Apply / Discard when unapplied work exists)
  * 3) ask before leaving the app (and never trap a second back press once that prompt is open)
  */
@@ -36,6 +38,9 @@ export function resolveBackAction(state: BackUiState): BackAction {
   }
   if (state.leaveToolPromptOpen) {
     return 'close-leave-tool-prompt';
+  }
+  if (state.blockedMovePromptOpen) {
+    return 'close-blocked-move-prompt';
   }
   if (state.numberPadOpen) {
     return 'close-numpad';
@@ -59,6 +64,9 @@ export function resolveEscapeAction(state: BackUiState): BackAction {
   }
   if (state.leaveToolPromptOpen) {
     return 'close-leave-tool-prompt';
+  }
+  if (state.blockedMovePromptOpen) {
+    return 'close-blocked-move-prompt';
   }
   if (state.numberPadOpen) {
     return 'close-numpad';

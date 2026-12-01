@@ -38,7 +38,7 @@ async function extrudeApply(page: Page): Promise<void> {
   await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
 }
 
-/** Polls until the committed model has exactly these volumes (±0.5%), in order. */
+/** Polls until the committed model has exactly these volumes (±0.1%), in order. */
 async function expectVolumes(harness: HarnessClient, volumes: readonly number[]): Promise<void> {
   await expect
     .poll(
@@ -47,7 +47,7 @@ async function expectVolumes(harness: HarnessClient, volumes: readonly number[])
         if (model?.status !== 'ok' || model.shapes.length !== volumes.length) return false;
         return model.shapes.every((shape, i) => {
           const want = volumes[i] ?? 0;
-          return Math.abs(shape.volumeMm3 - want) <= Math.max(1, want * 0.005);
+          return Math.abs(shape.volumeMm3 - want) <= Math.max(0.5, want * 0.001);
         });
       },
       { timeout: 60_000 },
@@ -89,6 +89,89 @@ async function drawTriangle(page: Page, driver: InputDriver): Promise<void> {
   await page.getByTestId('tool-popup-apply').click();
   await page.getByTestId('rail-tool-sketch.line').click();
   await expect(page.getByTestId('canvas-overlays')).toContainText('Profile 1 · closed');
+}
+
+async function verifyRectWithCircleHole(
+  page: Page,
+  driver: InputDriver,
+  harness: HarnessClient,
+  isDesktopMouse: boolean,
+): Promise<void> {
+  await harness.reset({ deterministicIds: true, withActiveSketch: true });
+
+  await page.getByTestId('rail-tool-sketch.rect').click();
+  await driver.tap({ dx: 0, dy: 0 });
+  await driver.tap({ dx: 120, dy: -80 });
+  if (isDesktopMouse) {
+    await page.getByTestId('popup-field-width').click();
+    await page.keyboard.type('30');
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('20');
+    await page.keyboard.press('Enter');
+  }
+  await page.getByTestId('tool-popup-apply').click();
+
+  await page.getByTestId('rail-tool-sketch.circle').click();
+  await driver.tap({ dx: 60, dy: -40 });
+  await page.getByTestId('popup-field-diameter').click();
+  if (isDesktopMouse) {
+    await page.keyboard.type('10');
+    await page.keyboard.press('Enter');
+  } else {
+    await page.getByTestId('numpad-key-1').click();
+    await page.getByTestId('numpad-key-0').click();
+    await page.getByTestId('numpad-done').click();
+  }
+  await page.getByTestId('tool-popup-apply').click();
+  if (isDesktopMouse) {
+    await page.keyboard.press('Escape');
+  } else {
+    await page.getByTestId('rail-tool-sketch.circle').click();
+  }
+
+  const region = page.locator('[data-testid^="profile-region-"]');
+  await expect(region).toHaveCount(1);
+  await expect(region.first()).toHaveAttribute('data-hole-count', '1');
+  await expect(region.first()).toHaveAttribute('fill-rule', 'evenodd');
+
+  if (isDesktopMouse) {
+    await driver.hover({ dx: 20, dy: -40 });
+    await expect(region.first()).toHaveAttribute('data-hovered', 'true');
+    await expect(region.first()).toHaveAttribute('fill-opacity', '0.28');
+    await driver.hover({ dx: 76, dy: -40 });
+    await expect(region.first()).toHaveAttribute('data-hovered', 'false');
+    await expect(region.first()).toHaveAttribute('fill-opacity', '0.16');
+  }
+
+  const expectedHoledVol = (30 * 20 - Math.PI * 5 * 5) * 10;
+  await extrudeApply(page);
+  await expectVolumes(harness, [expectedHoledVol]);
+  await expectSolidCount(page, 1);
+  const shape = (await harness.readHarnessState()).model?.shapes[0];
+  expect(shape).toBeDefined();
+  if (shape) {
+    expect(shape.faceCount).toBe(7);
+    const { min, max } = shape.boundingBoxMm;
+    expect(max.x - min.x).toBeCloseTo(30, 0);
+    expect(max.y - min.y).toBeCloseTo(20, 0);
+    expect(max.z - min.z).toBeCloseTo(10, 0);
+  }
+
+  if (isDesktopMouse) {
+    await page.keyboard.press('Control+z');
+    await expectVolumes(harness, []);
+    await expectSolidCount(page, 0);
+    await page.keyboard.press('Control+y');
+    await expectVolumes(harness, [expectedHoledVol]);
+    await expectSolidCount(page, 1);
+  } else {
+    await page.getByTestId('rail-undo').click();
+    await expectVolumes(harness, []);
+    await expectSolidCount(page, 0);
+    await page.getByTestId('rail-redo').click();
+    await expectVolumes(harness, [expectedHoledVol]);
+    await expectSolidCount(page, 1);
+  }
 }
 
 test.describe('sketch to extruded solid', () => {
@@ -145,6 +228,13 @@ test.describe('sketch to extruded solid', () => {
       // The solid comes from a fresh rebuild of the reopened file, not from leftover meshes.
       await expectVolumes(harness, [0.5 * 60 * 30 * 10]);
       await expectSolidCount(page, 1);
+
+      await verifyRectWithCircleHole(
+        page,
+        driver,
+        harness,
+        testInfo.project.name === 'desktop-mouse',
+      );
     } finally {
       await driver.dispose();
     }

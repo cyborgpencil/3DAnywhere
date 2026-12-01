@@ -73,13 +73,17 @@ export function buildDocumentDimensionOverlays(deps: {
   readonly toolSnapshot: ToolManagerSnapshot;
   readonly editContext: DimensionOverlayEditContext;
   readonly showSketchDimensions: boolean;
+  readonly previewSketch?: SketchNode | null | undefined;
+  readonly blockedIds?: ReadonlySet<NodeId> | undefined;
 }): {
   readonly leaders: readonly RenderDimensionLeader[];
   readonly staticDimensions: readonly StaticDimensionOverlay[];
 } {
   const leaders: RenderDimensionLeader[] = [];
   const staticDimensions: StaticDimensionOverlay[] = [];
-  for (const sketch of sketchesForDimensionOverlay(deps.doc, deps.showSketchDimensions)) {
+  for (const rawSketch of sketchesForDimensionOverlay(deps.doc, deps.showSketchDimensions)) {
+    const sketch =
+      deps.previewSketch && deps.previewSketch.id === rawSketch.id ? deps.previewSketch : rawSketch;
     const part = buildDimensionLeadersAndLabels({
       sketch,
       units: deps.doc.units,
@@ -88,6 +92,7 @@ export function buildDocumentDimensionOverlays(deps: {
       camera: deps.camera,
       viewport: deps.viewport,
       planeFrame: planeFrameForSketch(deps.doc, sketch),
+      blockedIds: deps.blockedIds,
     });
     leaders.push(...part.leaders);
     staticDimensions.push(...part.staticDimensions);
@@ -109,7 +114,11 @@ export function buildViewportOverlaysAndLeaders(deps: {
   readonly selectedConstraintId: NodeId | null;
   readonly editContext: DimensionOverlayEditContext;
   readonly showSketchDimensions: boolean;
+  readonly blockedIds?: ReadonlySet<NodeId> | undefined;
 }) {
+  const activePlaneFrame = deps.activeSketch
+    ? planeFrameForSketch(deps.doc, deps.activeSketch)
+    : XY_PLANE_FRAME;
   const overlays = buildOverlayItems({
     sketch: deps.activeSketch,
     analysis: deps.analysis,
@@ -118,6 +127,7 @@ export function buildViewportOverlaysAndLeaders(deps: {
     activeSnap: deps.activeSnap,
     camera: deps.camera,
     viewport: deps.viewport,
+    planeFrame: activePlaneFrame,
   });
   const dimRender = buildDocumentDimensionOverlays({
     doc: deps.doc,
@@ -126,6 +136,8 @@ export function buildViewportOverlaysAndLeaders(deps: {
     toolSnapshot: deps.toolSnapshot,
     editContext: deps.editContext,
     showSketchDimensions: deps.showSketchDimensions,
+    previewSketch: deps.activeSketch,
+    blockedIds: deps.blockedIds,
   });
   const constraintIcons = buildConstraintIconOverlays({
     sketch: deps.activeSketch,
@@ -133,7 +145,9 @@ export function buildViewportOverlaysAndLeaders(deps: {
     selectedConstraintId: deps.selectedConstraintId,
     camera: deps.camera,
     viewport: deps.viewport,
+    planeFrame: activePlaneFrame,
     interactive: constraintGlyphsInteractive(deps.toolSnapshot.activeToolId),
+    blockedIds: deps.blockedIds,
   });
   return { overlays, dimRender, constraintIcons };
 }

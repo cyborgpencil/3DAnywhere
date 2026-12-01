@@ -9,6 +9,13 @@ import type {
 import { computeThreePointArc, sampleArcPoints } from '../geometry/arcMath';
 import { distanceMm, roundCoordMm } from '../geometry/primitives';
 import { buildCoincidentPointMap } from './coincidentGroups';
+import {
+  buildCircleProfileSegments,
+  buildSegmentsFromWalk,
+  computeProfileAreaMm2,
+  computeProfileSignedAreaMm2,
+  sampleCirclePolygonMm,
+} from './profileSegments';
 import type { ClosedProfile, OpenPath, SketchTopologyAnalysis } from './types';
 
 export type EdgeRecord = {
@@ -16,12 +23,17 @@ export type EdgeRecord = {
   readonly kind: 'line' | 'arc';
   readonly startPointId: NodeId;
   readonly endPointId: NodeId;
+  readonly startMm: Vec2Mm;
+  readonly endMm: Vec2Mm;
+  readonly arcMidMm?: Vec2Mm | undefined;
   readonly forwardPoints: readonly Vec2Mm[];
 };
 
 type HalfEdge = {
   readonly id: string;
   readonly edgeId: NodeId;
+  readonly edge: EdgeRecord;
+  readonly reversed: boolean;
   readonly from: NodeId;
   readonly to: NodeId;
   readonly outAngle: number;
@@ -42,54 +54,53 @@ export function collectEdges(sketch: SketchNode): EdgeRecord[] {
   const canonical = buildCoincidentPointMap(sketch);
   const canon = (id: NodeId): NodeId => canonical.get(id) ?? id;
   for (const entity of Object.values(sketch.entities)) {
-    if (entity.construction) {
+    if (entity.construction || (entity.kind !== 'line' && entity.kind !== 'arc')) {
       continue;
     }
+    const startId = canon(entity.startPointId);
+    const endId = canon(entity.endPointId);
+    if (startId === endId) {
+      continue;
+    }
+    const start =
+      getPointEntity(sketch.entities, startId) ??
+      getPointEntity(sketch.entities, entity.startPointId);
+    const end =
+      getPointEntity(sketch.entities, endId) ?? getPointEntity(sketch.entities, entity.endPointId);
+    if (!start || !end) {
+      continue;
+    }
+    const sPt = { x: start.xMm, y: start.yMm };
+    const ePt = { x: end.xMm, y: end.yMm };
     if (entity.kind === 'line') {
-      const startId = canon(entity.startPointId);
-      const endId = canon(entity.endPointId);
-      if (startId === endId) {
-        continue;
-      }
-      const start = getPointEntity(sketch.entities, entity.startPointId);
-      const end = getPointEntity(sketch.entities, entity.endPointId);
-      if (!start || !end) {
-        continue;
-      }
       edges.push({
         id: entity.id,
         kind: 'line',
         startPointId: startId,
         endPointId: endId,
-        forwardPoints: [
-          { x: start.xMm, y: start.yMm },
-          { x: end.xMm, y: end.yMm },
-        ],
+        startMm: sPt,
+        endMm: ePt,
+        forwardPoints: [sPt, ePt],
       });
-    } else if (entity.kind === 'arc') {
-      const startId = canon(entity.startPointId);
-      const endId = canon(entity.endPointId);
-      if (startId === endId) {
-        continue;
-      }
-      const start = getPointEntity(sketch.entities, entity.startPointId);
-      const end = getPointEntity(sketch.entities, entity.endPointId);
-      const mid = getPointEntity(sketch.entities, entity.midPointId);
-      if (!start || !end || !mid) {
-        continue;
-      }
-      const sPt = { x: start.xMm, y: start.yMm };
-      const ePt = { x: end.xMm, y: end.yMm };
-      const geom = computeThreePointArc(sPt, ePt, { x: mid.xMm, y: mid.yMm });
-      const sampled = geom.isCollinear ? [sPt, ePt] : sampleArcPoints(geom, 12);
-      edges.push({
-        id: entity.id,
-        kind: 'arc',
-        startPointId: startId,
-        endPointId: endId,
-        forwardPoints: sampled.length >= 2 ? sampled : [sPt, ePt],
-      });
+      continue;
     }
+    const mid = getPointEntity(sketch.entities, entity.midPointId);
+    if (!mid) {
+      continue;
+    }
+    const mPt = { x: mid.xMm, y: mid.yMm };
+    const geom = computeThreePointArc(sPt, ePt, mPt);
+    const sampled = geom.isCollinear ? [sPt, ePt] : sampleArcPoints(geom, 12);
+    edges.push({
+      id: entity.id,
+      kind: 'arc',
+      startPointId: startId,
+      endPointId: endId,
+      startMm: sPt,
+      endMm: ePt,
+      arcMidMm: geom.isCollinear ? undefined : mPt,
+      forwardPoints: sampled.length >= 2 ? sampled : [sPt, ePt],
+    });
   }
   return edges;
 }
@@ -175,6 +186,8 @@ function buildHalfEdgeGraph(twoCoreEdges: readonly EdgeRecord[]): {
     pushHalfEdge({
       id: fwdId,
       edgeId: edge.id,
+      edge,
+      reversed: false,
       from: edge.startPointId,
       to: edge.endPointId,
       outAngle: computeOutgoingAngle(edge.forwardPoints),
@@ -184,6 +197,8 @@ function buildHalfEdgeGraph(twoCoreEdges: readonly EdgeRecord[]): {
     pushHalfEdge({
       id: revId,
       edgeId: edge.id,
+      edge,
+      reversed: true,
       from: edge.endPointId,
       to: edge.startPointId,
       outAngle: computeOutgoingAngle(revPoints),
@@ -272,7 +287,17 @@ export function extractPolygonProfiles(twoCoreEdges: readonly EdgeRecord[]): {
       }
     }
     const metrics = computePolygonMetrics(polygonMm);
-    if (metrics.signedArea <= 1e-6) {
+    const pathSegments = buildSegmentsFromWalk(
+      walk.map((item) => ({
+        kind: item.edge.kind,
+        startMm: item.edge.startMm,
+        endMm: item.edge.endMm,
+        midMm: item.edge.arcMidMm,
+        reversed: item.reversed,
+      })),
+    );
+    const exactSignedArea = computeProfileSignedAreaMm2(pathSegments);
+    if (exactSignedArea <= 1e-6) {
       continue;
     }
     seenKeys.add(key);
@@ -284,23 +309,13 @@ export function extractPolygonProfiles(twoCoreEdges: readonly EdgeRecord[]): {
       entityIds: edgeIds,
       pointIds,
       polygonMm,
-      areaMm2: roundCoordMm(metrics.signedArea),
+      startMm: pathSegments.startMm,
+      segmentsMm: pathSegments.segmentsMm,
+      areaMm2: roundCoordMm(exactSignedArea),
       centroidMm: metrics.centroidMm,
     });
   }
   return { profiles, closedEdgeIds };
-}
-
-function sampleCirclePolygon(center: Vec2Mm, radius: number, segments = 24): Vec2Mm[] {
-  const pts: Vec2Mm[] = [];
-  for (let i = 0; i < segments; i += 1) {
-    const a = (i / segments) * Math.PI * 2;
-    pts.push({
-      x: roundCoordMm(center.x + radius * Math.cos(a)),
-      y: roundCoordMm(center.y + radius * Math.sin(a)),
-    });
-  }
-  return pts;
 }
 
 function extractCircleProfiles(sketch: SketchNode): RawClosedProfile[] {
@@ -315,12 +330,14 @@ function extractCircleProfiles(sketch: SketchNode): RawClosedProfile[] {
     }
     const radius = entity.diameterMm / 2;
     const centerMm = { x: center.xMm, y: center.yMm };
+    const pathSegments = buildCircleProfileSegments(centerMm, radius);
     circles.push({
       kind: 'circle',
       entityIds: [entity.id],
       pointIds: [center.id],
-      polygonMm: sampleCirclePolygon(centerMm, radius),
-      areaMm2: roundCoordMm(Math.PI * radius * radius),
+      polygonMm: sampleCirclePolygonMm(centerMm, radius),
+      segmentsMm: pathSegments.segmentsMm,
+      areaMm2: roundCoordMm(computeProfileAreaMm2(pathSegments)),
       centroidMm: centerMm,
     });
   }
@@ -470,13 +487,10 @@ export function detectSketchProfiles(sketch: SketchNode): SketchTopologyAnalysis
 
 /** Returns partner open end point IDs in the same open path as pointId. */
 export function findPartnerOpenEnds(sketch: SketchNode, pointId: NodeId): readonly NodeId[] {
-  const analysis = detectSketchProfiles(sketch);
-  for (const path of analysis.openPaths) {
-    if (path.openEndPointIds.includes(pointId)) {
-      return path.openEndPointIds.filter((id) => id !== pointId);
-    }
-  }
-  return [];
+  const path = detectSketchProfiles(sketch).openPaths.find((p) =>
+    p.openEndPointIds.includes(pointId),
+  );
+  return path ? path.openEndPointIds.filter((id) => id !== pointId) : [];
 }
 
 /** Collects sketch dimensions referencing pointId directly or via an incident line/arc. */
@@ -484,34 +498,27 @@ export function collectIncidentDimensionsForPoint(
   sketch: SketchNode,
   pointId: NodeId,
 ): readonly SketchDimension[] {
-  const incidentEntityIds = new Set<NodeId>([pointId]);
+  const incident = new Set<NodeId>([pointId]);
   for (const entity of Object.values(sketch.entities)) {
     if (
       (entity.kind === 'line' || entity.kind === 'arc') &&
       (entity.startPointId === pointId || entity.endPointId === pointId)
     ) {
-      incidentEntityIds.add(entity.id);
+      incident.add(entity.id);
     }
   }
-  const result: SketchDimension[] = [];
-  for (const dim of Object.values(sketch.dimensions)) {
-    if (dim.entityIds.some((eid) => incidentEntityIds.has(eid))) {
-      result.push(dim);
-    }
-  }
-  return result;
+  return Object.values(sketch.dimensions).filter((dim) =>
+    dim.entityIds.some((eid) => incident.has(eid)),
+  );
 }
 
 /** Computes the exact length of a line entity if both endpoints exist. */
 export function measureSketchLineLengthMm(sketch: SketchNode, lineId: NodeId): number | null {
   const line = sketch.entities[lineId];
-  if (line?.kind !== 'line') {
-    return null;
-  }
+  if (line?.kind !== 'line') return null;
   const start = getPointEntity(sketch.entities, line.startPointId);
   const end = getPointEntity(sketch.entities, line.endPointId);
-  if (!start || !end) {
-    return null;
-  }
-  return roundCoordMm(distanceMm({ x: start.xMm, y: start.yMm }, { x: end.xMm, y: end.yMm }));
+  return start && end
+    ? roundCoordMm(distanceMm({ x: start.xMm, y: start.yMm }, { x: end.xMm, y: end.yMm }))
+    : null;
 }

@@ -53,8 +53,8 @@ function splitKeyword(text: string): {
   return null;
 }
 
-function renderFormattedLine(text: string): ReactElement {
-  const short = shorten(text);
+function renderFormattedLine(text: string, max = 48): ReactElement {
+  const short = shorten(text, max);
   if (short.startsWith('Looking at ')) {
     return (
       <>
@@ -104,11 +104,11 @@ export function StatusPill(props: StatusPillProps): ReactElement {
       </span>
     );
   } else if (props.hint) {
-    const isConflict = props.hint.startsWith('Conflict');
-    if (isConflict) {
+    const isWarn = props.hint.startsWith('Conflict') || props.hint.startsWith('Blocked');
+    if (isWarn) {
       modClass = ' status-pill--warn';
     }
-    content = renderFormattedLine(props.hint);
+    content = renderFormattedLine(props.hint, isWarn ? 76 : 48);
   } else if (props.lockedFace && !props.activeToolLabel && !props.extrudeOpen) {
     const projectText = props.projectName.trim().replace(/\.3da$/i, '') || 'Untitled';
     const prefix = shorten(`${projectText} · ${LOCKED_FACE_LABELS[props.lockedFace]} locked`, 38);

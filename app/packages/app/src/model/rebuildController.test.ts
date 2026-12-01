@@ -187,5 +187,92 @@ describe('kernel profiles, rebuildController, and rebuildSignature', () => {
     expect(
       shouldAutoRebuild({ signature: '', featureCount: 0 }, { signature: 'b', featureCount: 0 }),
     ).toBe(false);
+
+    // 30 x 20 rect with a 10 mm circle at the centre: 1 loop, 1 hole, exact net area ~521.46 mm2
+    const holedStore = createDocumentStore(
+      createDocument({ name: 'Holed.3da', idGenerator: seqIds() }),
+    );
+    const holedPlaneId = findBasePlaneId(holedStore.getDocument(), 'XY');
+    if (!holedPlaneId) throw new Error('missing XY');
+    const holedSketchId = 'sk-holed';
+    holedStore.dispatch(createSketchCommand({ id: holedSketchId, planeId: holedPlaneId }));
+    const holedPts = [
+      { id: 'hp0', x: 0, y: 0 },
+      { id: 'hp1', x: 30, y: 0 },
+      { id: 'hp2', x: 30, y: 20 },
+      { id: 'hp3', x: 0, y: 20 },
+      { id: 'hc0', x: 15, y: 10 },
+    ];
+    for (const p of holedPts) {
+      holedStore.dispatch(
+        addSketchEntityCommand(holedSketchId, {
+          id: p.id,
+          kind: 'point',
+          xMm: p.x,
+          yMm: p.y,
+          construction: false,
+        }),
+      );
+    }
+    const holedEdges: Array<[string, string, string]> = [
+      ['hl0', 'hp0', 'hp1'],
+      ['hl1', 'hp1', 'hp2'],
+      ['hl2', 'hp2', 'hp3'],
+      ['hl3', 'hp3', 'hp0'],
+    ];
+    for (const [id, a, b] of holedEdges) {
+      holedStore.dispatch(
+        addSketchEntityCommand(holedSketchId, {
+          id,
+          kind: 'line',
+          startPointId: a,
+          endPointId: b,
+          construction: false,
+        }),
+      );
+    }
+    holedStore.dispatch(
+      addSketchEntityCommand(holedSketchId, {
+        id: 'hcir',
+        kind: 'circle',
+        centerPointId: 'hc0',
+        diameterMm: 10,
+        construction: false,
+      }),
+    );
+    const holedProfiles = getSketchKernelProfiles(holedStore.getDocument(), holedSketchId);
+    const holedCombined = holedProfiles[holedSketchId];
+    expect(holedCombined?.closed).toBe(true);
+    expect(holedCombined?.loopsMm).toHaveLength(1);
+    expect(holedCombined?.loopsMm?.[0]?.startMm).toBeDefined();
+    expect(holedCombined?.loopsMm?.[0]?.segmentsMm).toHaveLength(4);
+    expect(holedCombined?.loopsMm?.[0]?.holesMm).toHaveLength(1);
+    const holeLoop = holedCombined?.loopsMm?.[0]?.holesMm?.[0];
+    expect(holeLoop && !Array.isArray(holeLoop) && 'pointsMm' in holeLoop).toBe(true);
+    if (holeLoop && !Array.isArray(holeLoop) && 'pointsMm' in holeLoop) {
+      expect(holeLoop.pointsMm).toHaveLength(24);
+      expect(holeLoop.segmentsMm).toEqual([
+        { kind: 'circle', centerMm: { x: 15, y: 10 }, radiusMm: 5 },
+      ]);
+    }
+    expect(holedCombined?.areaMm2).toBeCloseTo(600 - Math.PI * 25, 2);
+
+    holedStore.dispatch(
+      addFeatureCommand(holedStore.getDocument().activeComponentId, {
+        id: 'ex-holed',
+        name: 'Extrude Holed',
+        suppressed: false,
+        kind: 'extrude',
+        sketchId: holedSketchId,
+        profileId: null,
+        distanceMm: 10,
+        direction: 'positive',
+      }),
+    );
+    const holedCtrl = createRebuildController(holedStore, createFakeKernel());
+    const holedRebuild = await holedCtrl.rebuild();
+    expect(holedRebuild.shapes[0]?.volumeMm3).toBeCloseTo((600 - Math.PI * 25) * 10, 1);
+    expect(holedRebuild.shapes[0]?.faceCount).toBe(7);
+    holedCtrl.dispose();
   });
 });

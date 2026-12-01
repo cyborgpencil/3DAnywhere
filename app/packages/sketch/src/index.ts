@@ -2,12 +2,15 @@ export type {
   ManagedSketchSolver,
   PlanegcsSketchSolver,
   PlanegcsSolverOptions,
+  SketchSolveDragTarget,
   SketchSolveInput,
   SketchSolveResult,
   SketchSolveStatus,
   SketchSolver,
   SolverConflict,
 } from './solver/types';
+
+export { DRAG_REACH_TOL_MM, MAX_BLOCKER_RESOLVES } from './solver/dragBlockers';
 
 export {
   createFakeSolver,
@@ -134,6 +137,16 @@ export {
 export { snapPoint, type SnapInput } from './snapping/snapEngine';
 
 export type { ClosedProfile, OpenPath, SketchTopologyAnalysis } from './loops/types';
+export {
+  buildCircleProfileSegments,
+  buildSegmentsFromWalk,
+  computeProfileAreaMm2,
+  computeProfileBoundsMm,
+  computeProfileSignedAreaMm2,
+  type ProfilePathSegmentsMm,
+  type ProfileSegmentMm,
+  type WalkSegmentEdge,
+} from './loops/profileSegments';
 
 export {
   collectIncidentDimensionsForPoint,
@@ -141,5 +154,16 @@ export {
   findPartnerOpenEnds,
   measureSketchLineLengthMm,
 } from './loops/detectLoops';
-export { detectOpenChainPolylinesMm } from './loops/openChains';
+export {
+  buildProfileRegions,
+  findProfileRegionAtPoint,
+  isPointInPolygonMm,
+  isPointInProfileRegion,
+  type ProfileRegion,
+} from './loops/profileRegions';
+export {
+  detectOpenChainPaths,
+  detectOpenChainPolylinesMm,
+  type OpenChainPathMm,
+} from './loops/openChains';
 export { thickenOpenPolylineMm, polygonAreaMm2 } from './loops/thicken';

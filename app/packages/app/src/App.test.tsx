@@ -23,22 +23,13 @@ import {
   type RegisterSwFn,
 } from './pwaUpdate';
 import { createAppRuntime } from './runtime';
-import { canShrinkOnEmptyTap } from './sketchViewModel';
+import {
+  checkBlockedMovePromptBadges,
+  checkShrinkOnEmptyTapCases,
+  findByTestId,
+} from './appTestChecks';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-function findByTestId(root: Element, testId: string): Element | null {
-  for (const child of Array.from(root.children)) {
-    if (child.getAttribute('data-testid') === testId) {
-      return child;
-    }
-    const nested = findByTestId(child, testId);
-    if (nested) {
-      return nested;
-    }
-  }
-  return null;
-}
 
 async function flushMicrotasks(): Promise<void> {
   await act(async () => {
@@ -766,81 +757,9 @@ describe('App shell, storage recovery, and update prompt', () => {
     unmountApp();
 
     // 9. canShrinkOnEmptyTap cases
-    const shrinkCases = [
-      {
-        toolId: 'sketch.rect',
-        vals: { width: { value: 40, locked: false }, height: { value: 20, locked: false } },
-        preview: {
-          points: [],
-          segments: Array.from({ length: 4 }, () => ({
-            startMm: { x: 0, y: 0 },
-            endMm: { x: 10, y: 0 },
-            dashed: true,
-          })),
-        },
-        expected: false,
-      },
-      {
-        toolId: 'sketch.rect',
-        vals: { width: { value: 40, locked: false }, height: { value: 20, locked: false } },
-        preview: {
-          points: [],
-          segments: Array.from({ length: 4 }, () => ({
-            startMm: { x: 0, y: 0 },
-            endMm: { x: 10, y: 0 },
-            dashed: false,
-          })),
-        },
-        expected: true,
-      },
-      {
-        toolId: 'sketch.line',
-        vals: {},
-        preview: {
-          points: [],
-          segments: [{ startMm: { x: 0, y: 0 }, endMm: { x: 10, y: 0 }, dashed: false }],
-        },
-        expected: false,
-      },
-      {
-        toolId: 'sketch.line',
-        vals: {},
-        preview: {
-          points: [],
-          segments: [{ startMm: { x: 0, y: 0 }, endMm: { x: 10, y: 0 }, dashed: false }],
-          closedPolygonMm: [{ x: 0, y: 0 }],
-        },
-        expected: true,
-      },
-      {
-        toolId: 'sketch.circle',
-        vals: { diameter: { value: 20, locked: false } },
-        preview: {
-          points: [],
-          segments: [],
-          circles: [{ centerMm: { x: 0, y: 0 }, diameterMm: 20, dashed: true }],
-        },
-        expected: false,
-      },
-      {
-        toolId: 'sketch.circle',
-        vals: { diameter: { value: 20, locked: false } },
-        preview: {
-          points: [],
-          segments: [],
-          circles: [{ centerMm: { x: 0, y: 0 }, diameterMm: 20, dashed: false }],
-        },
-        expected: true,
-      },
-      {
-        toolId: 'sketch.circle',
-        vals: {},
-        preview: null,
-        expected: false,
-      },
-    ];
-    for (const { toolId, vals, preview, expected } of shrinkCases) {
-      expect(canShrinkOnEmptyTap(toolId, vals, preview as never)).toBe(expected);
-    }
+    checkShrinkOnEmptyTapCases();
+
+    // 10. BlockedMovePrompt desktop shortcut badges vs touch/pen
+    checkBlockedMovePromptBadges();
   });
 });
