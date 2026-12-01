@@ -3,6 +3,7 @@ import { addSketchConstraintCommand, addSketchEntityCommand, getSketchNode } fro
 import {
   createHarnessClient,
   createInputDriver,
+  enterNumericValue,
   type HarnessClient,
   type InputDriver,
 } from '../drivers';
@@ -206,10 +207,8 @@ async function verifyBlockedNodeAndLockedLength(
   await page.getByTestId('rail-node').click();
   await driver.tap({ dx: 0, dy: 0 });
   await page.getByTestId('popup-field-x').click();
-  await page.getByTestId('numpad-key-0').click();
-  await page.getByTestId('numpad-next').click();
-  await page.getByTestId('numpad-key-0').click();
-  await page.getByTestId('numpad-done').click();
+  await enterNumericValue(page, driver.kind, '0', 'next');
+  await enterNumericValue(page, driver.kind, '0', 'done');
   await page.getByTestId('tool-popup-apply').click();
   await page.getByTestId('rail-node').click();
 
@@ -242,9 +241,7 @@ async function verifyBlockedNodeAndLockedLength(
   await page.getByTestId('rail-tool-sketch.line').click();
   await driver.tap({ dx: 0, dy: 0 });
   await page.getByTestId('popup-field-length').click();
-  await page.getByTestId('numpad-key-3').click();
-  await page.getByTestId('numpad-key-0').click();
-  await page.getByTestId('numpad-done').click();
+  await enterNumericValue(page, driver.kind, '30', 'done');
   await driver.tap({ dx: 120, dy: 0 });
   await page.getByTestId('tool-popup-apply').click();
   await page.getByTestId('rail-tool-sketch.line').click();
