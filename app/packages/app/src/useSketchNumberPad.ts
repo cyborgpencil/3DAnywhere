@@ -3,6 +3,8 @@ import {
   displayToMm,
   mmToDisplay,
   type AppActionId,
+  type ParamFieldState,
+  type PreviewGeometry,
   type Tool,
   type UnitSettings,
 } from '@3da/core';
@@ -18,6 +20,7 @@ import {
   type OpenMenuKind,
 } from '@3da/ui';
 import { ACTION_TO_TOOL_ID, type AppRuntime } from './runtime';
+import { canShrinkOnEmptyTap, isSessionReadyToApply } from './sketchViewModel';
 
 export type PendingLeave =
   { readonly kind: 'deactivate' } | { readonly kind: 'activate'; readonly toolId: string } | null;
@@ -234,7 +237,13 @@ export function useNumberPadControls(
 type RuntimeActionHookDeps = {
   readonly runtime: AppRuntime;
   readonly activeTool: Tool | null;
+  readonly hasActiveSketch: boolean;
+  readonly canExtrude: boolean;
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
   readonly openMenu: OpenMenuKind;
+  readonly outlinerOpen: boolean;
+  readonly popupCollapsed: boolean;
   readonly leaveAppPromptOpen: boolean;
   readonly pendingLeave: PendingLeave;
   readonly padOpen: boolean;
@@ -242,7 +251,10 @@ type RuntimeActionHookDeps = {
   readonly extrudeOpen: boolean;
   readonly canApplyExtrude: boolean;
   readonly hasSelectedConstraint: boolean;
+  readonly paramValues: Readonly<Record<string, ParamFieldState>>;
+  readonly preview: PreviewGeometry | null;
   readonly setOpenMenu: (m: OpenMenuKind) => void;
+  readonly setPopupCollapsed: (v: boolean) => void;
   readonly setLeaveAppPromptOpen: (v: boolean) => void;
   readonly setPendingLeave: (v: PendingLeave) => void;
   readonly clearPad: () => void;
@@ -257,54 +269,97 @@ type RuntimeActionHookDeps = {
   readonly handleCancel: () => void;
   readonly handleUndo: () => void;
   readonly handleRedo: () => void;
+  readonly onCloseOutliner: () => void;
+  readonly onExportProject?: (() => void) | undefined;
   readonly onExtrudeTap?: (() => void) | undefined;
+  readonly showToast?: ((text: string, tone?: 'success' | 'warn') => void) | undefined;
 };
 
-function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppActionId): void {
+function handleEscapeAction(deps: RuntimeActionHookDeps): boolean {
+  if (deps.leaveAppPromptOpen) deps.setLeaveAppPromptOpen(false);
+  else if (deps.pendingLeave !== null) deps.setPendingLeave(null);
+  else if (deps.padOpen) deps.clearPad();
+  else if (deps.editingDimActive) deps.cancelEditDimension();
+  else if (deps.extrudeOpen) deps.cancelExtrude();
+  else if (deps.hasSelectedConstraint) deps.clearConstraintSelection();
+  else if (deps.openMenu !== 'none') deps.setOpenMenu('none');
+  else if (deps.outlinerOpen) deps.onCloseOutliner();
+  else if (deps.activeTool !== null) deps.requestLeaveOrSwitch(null);
+  else return false;
+  return true;
+}
+
+function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppActionId): boolean {
+  if (action === 'tool.leave') {
+    return handleEscapeAction(deps);
+  }
+  if (deps.padOpen) {
+    return false;
+  }
   const mapped = ACTION_TO_TOOL_ID[action];
   if (mapped) {
+    if (!deps.hasActiveSketch) return false;
     deps.cancelEditDimension();
     deps.clearConstraintSelection();
     deps.requestLeaveOrSwitch(mapped);
-    return;
+    return true;
   }
   if (action === 'tool.extrude') {
-    deps.onExtrudeTap?.();
-    return;
+    if (!deps.canExtrude || !deps.onExtrudeTap) return false;
+    deps.onExtrudeTap();
+    return true;
   }
-  if (action === 'tool.leave') {
-    if (deps.leaveAppPromptOpen) deps.setLeaveAppPromptOpen(false);
-    else if (deps.pendingLeave !== null) deps.setPendingLeave(null);
-    else if (deps.padOpen) deps.clearPad();
-    else if (deps.editingDimActive) deps.cancelEditDimension();
-    else if (deps.extrudeOpen) deps.cancelExtrude();
-    else if (deps.hasSelectedConstraint) deps.clearConstraintSelection();
-    else if (deps.openMenu !== 'none') deps.setOpenMenu('none');
-    else if (deps.activeTool !== null) deps.requestLeaveOrSwitch(null);
-  } else if (action === 'session.apply') {
-    if (deps.editingDimActive) deps.applyEditDimension();
-    else if (deps.extrudeOpen) {
-      if (deps.canApplyExtrude) deps.applyExtrude();
-    } else deps.handleApply();
-  } else if (action === 'session.cancel') {
+  if (action === 'project.export') {
+    if (!deps.onExportProject) return false;
+    deps.onExportProject();
+    return true;
+  }
+  if (action === 'session.apply') {
+    if (deps.editingDimActive) {
+      deps.applyEditDimension();
+      return true;
+    }
+    if (deps.extrudeOpen) {
+      if (!deps.canApplyExtrude) return false;
+      deps.applyExtrude();
+      return true;
+    }
+    if (
+      !deps.activeTool ||
+      !isSessionReadyToApply(deps.activeTool.id, deps.paramValues, deps.preview)
+    ) {
+      return false;
+    }
+    deps.handleApply();
+    return true;
+  }
+  if (action === 'session.cancel') {
     if (deps.editingDimActive) deps.cancelEditDimension();
     else if (deps.extrudeOpen) deps.cancelExtrude();
-    else deps.handleCancel();
-  } else if (action === 'edit.undo') deps.handleUndo();
-  else if (action === 'edit.redo') deps.handleRedo();
-  else if (action === 'edit.delete') {
-    if (!deps.deleteSelectedConstraint()) {
-      deps.runtime.deleteSelectedIdleNode();
-    }
+    else if (deps.activeTool !== null) deps.handleCancel();
+    else return false;
+    return true;
   }
+  if (action === 'edit.undo') {
+    if (!deps.canUndo) return false;
+    deps.handleUndo();
+    return true;
+  }
+  if (action === 'edit.redo') {
+    if (!deps.canRedo) return false;
+    deps.handleRedo();
+    return true;
+  }
+  if (action === 'edit.delete') {
+    return deps.deleteSelectedConstraint() || deps.runtime.deleteSelectedIdleNode();
+  }
+  return false;
 }
 
-/** Connects keyboard actions and empty-canvas-tap menu dismissal to the runtime. */
+/** Connects keyboard actions and empty-canvas-tap popup shrinking to the runtime. */
 export function useRuntimeActionHooks(deps: RuntimeActionHookDeps): void {
   useEffect(() => {
-    deps.runtime.setActionHandler((action) => {
-      handleRuntimeKeyboardAction(deps, action);
-    });
+    deps.runtime.setActionHandler((action) => handleRuntimeKeyboardAction(deps, action));
     return () => {
       deps.runtime.setActionHandler(null);
     };
@@ -317,6 +372,17 @@ export function useRuntimeActionHooks(deps: RuntimeActionHookDeps): void {
       }
       if (deps.openMenu !== 'none') {
         deps.setOpenMenu('none');
+        return true;
+      }
+      if (
+        deps.activeTool &&
+        deps.activeTool.rail.group !== 'hidden' &&
+        !deps.popupCollapsed &&
+        canShrinkOnEmptyTap(deps.activeTool.id, deps.paramValues, deps.preview)
+      ) {
+        deps.clearPad();
+        deps.setPopupCollapsed(true);
+        deps.showToast?.(`Dialog shrank · ${deps.activeTool.label} stays on`);
         return true;
       }
       return false;

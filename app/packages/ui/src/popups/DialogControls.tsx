@@ -235,30 +235,39 @@ export function DialogActionButtons({
   readonly cancelTestId: string;
   readonly applyTestId: string;
 }): ReactElement {
+  const okBtn = (
+    <button
+      type="button"
+      className={`dlg-btn dlg-btn--ok${readyGlow && !applyDisabled ? ' dlg-btn--ok-glow' : ''}`}
+      data-tooltip={applyDisabled ? undefined : 'OK (Enter)'}
+      disabled={applyDisabled}
+      aria-disabled={applyDisabled}
+      onClick={onApply}
+      data-testid={applyTestId}
+    >
+      <UiIcon name="check" size={14} strokeWidth={2.5} />
+      <span>OK</span>
+    </button>
+  );
   return (
     <div className="dlg-btns">
       <button
         type="button"
         className="dlg-btn dlg-btn--no"
-        title="Cancel (Esc)"
+        data-tooltip="Cancel (Esc)"
         onClick={onCancel}
         data-testid={cancelTestId}
       >
         <UiIcon name="x" size={14} strokeWidth={2.5} />
         <span>Cancel</span>
       </button>
-      <button
-        type="button"
-        className={`dlg-btn dlg-btn--ok${readyGlow && !applyDisabled ? ' dlg-btn--ok-glow' : ''}`}
-        title="OK (Enter)"
-        disabled={applyDisabled}
-        aria-disabled={applyDisabled}
-        onClick={onApply}
-        data-testid={applyTestId}
-      >
-        <UiIcon name="check" size={14} strokeWidth={2.5} />
-        <span>OK</span>
-      </button>
+      {applyDisabled ? (
+        <span className="btn-tip-slot" data-tooltip="OK: resolve conflict first">
+          {okBtn}
+        </span>
+      ) : (
+        okBtn
+      )}
     </div>
   );
 }

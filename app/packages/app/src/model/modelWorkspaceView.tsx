@@ -3,7 +3,7 @@ import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type { NumberPadKey, SelectionFilterState, TimelineStripProps } from '@3da/ui';
 import type { ReactElement } from 'react';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
-import { ModelFilterRail, ModelWorkspaceChrome } from './ModelChrome';
+import { ModelFilterRail, ModelSelectChrome, ModelWorkspaceChrome } from './ModelChrome';
 import type { ModelWorkspace } from './useModelWorkspace';
 
 export type ExtrudePadBindings = {
@@ -101,9 +101,34 @@ function createModelChromeRenderer(v: ModelViewBindings) {
   );
 }
 
+function createSelectLayerRenderer(v: ModelViewBindings) {
+  return (): ReactElement => (
+    <ModelSelectChrome
+      selectEnabled={v.selectEnabled}
+      multi={v.multi}
+      camera={v.camera}
+      viewport={v.viewport}
+      solids={v.solids}
+      filters={v.filters}
+      onSelectHits={(hits, additive) => {
+        v.setSelectedSolids((current) =>
+          hits.length === 0
+            ? additive
+              ? current
+              : []
+            : additive
+              ? [...current, ...hits]
+              : [...hits],
+        );
+      }}
+    />
+  );
+}
+
 /** Renders model chrome and packs the public ModelWorkspace view object. */
 export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
   const renderChrome = createModelChromeRenderer(v);
+  const renderSelectLayer = createSelectLayerRenderer(v);
   const timeline: TimelineStripProps = {
     features: v.features,
     rollback: v.rollback,
@@ -120,6 +145,7 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
     appMode: v.appMode,
     setAppMode: v.setAppMode,
     renderChrome,
+    renderSelectLayer,
     timeline,
     draft: v.draft,
     openSketch: v.openSketch,

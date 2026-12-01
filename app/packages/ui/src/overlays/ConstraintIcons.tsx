@@ -52,7 +52,7 @@ function GlyphButton(props: {
       style={{ left: `${ic.posPx.x.toFixed(1)}px`, top: `${ic.posPx.y.toFixed(1)}px` }}
       aria-label={ic.description}
       aria-pressed={ic.selected}
-      title={ic.description}
+      data-tooltip={ic.description}
       tabIndex={interactive ? 0 : -1}
       onPointerDown={(e) => {
         if (!interactive) return;

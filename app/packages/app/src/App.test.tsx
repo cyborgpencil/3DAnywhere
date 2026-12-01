@@ -18,6 +18,7 @@ import {
   type RegisterSwFn,
 } from './pwaUpdate';
 import { createAppRuntime } from './runtime';
+import { canShrinkOnEmptyTap } from './sketchViewModel';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -440,5 +441,88 @@ describe('App shell, storage recovery, and update prompt', () => {
     });
     expect(findByTestId(h.rootEl, 'leave-tool-prompt')).toBeNull();
     expect(findByTestId(h.rootEl, 'tool-popup')).toBeNull();
+  });
+
+  it.each([
+    {
+      name: 'rect rubber band -> false',
+      toolId: 'sketch.rect',
+      vals: { width: { value: 40, locked: false }, height: { value: 20, locked: false } },
+      preview: {
+        points: [],
+        segments: Array.from({ length: 4 }, () => ({
+          startMm: { x: 0, y: 0 },
+          endMm: { x: 10, y: 0 },
+          dashed: true,
+        })),
+      },
+      expected: false,
+    },
+    {
+      name: 'rect placed -> true',
+      toolId: 'sketch.rect',
+      vals: { width: { value: 40, locked: false }, height: { value: 20, locked: false } },
+      preview: {
+        points: [],
+        segments: Array.from({ length: 4 }, () => ({
+          startMm: { x: 0, y: 0 },
+          endMm: { x: 10, y: 0 },
+          dashed: false,
+        })),
+      },
+      expected: true,
+    },
+    {
+      name: 'line open -> false',
+      toolId: 'sketch.line',
+      vals: {},
+      preview: {
+        points: [],
+        segments: [{ startMm: { x: 0, y: 0 }, endMm: { x: 10, y: 0 }, dashed: false }],
+      },
+      expected: false,
+    },
+    {
+      name: 'line closed -> true',
+      toolId: 'sketch.line',
+      vals: {},
+      preview: {
+        points: [],
+        segments: [{ startMm: { x: 0, y: 0 }, endMm: { x: 10, y: 0 }, dashed: false }],
+        closedPolygonMm: [{ x: 0, y: 0 }],
+      },
+      expected: true,
+    },
+    {
+      name: 'circle dashed -> false',
+      toolId: 'sketch.circle',
+      vals: { diameter: { value: 20, locked: false } },
+      preview: {
+        points: [],
+        segments: [],
+        circles: [{ centerMm: { x: 0, y: 0 }, diameterMm: 20, dashed: true }],
+      },
+      expected: false,
+    },
+    {
+      name: 'circle placed -> true',
+      toolId: 'sketch.circle',
+      vals: { diameter: { value: 20, locked: false } },
+      preview: {
+        points: [],
+        segments: [],
+        circles: [{ centerMm: { x: 0, y: 0 }, diameterMm: 20, dashed: false }],
+      },
+      expected: true,
+    },
+    {
+      name: 'null preview -> false',
+      toolId: 'sketch.circle',
+      vals: {},
+      preview: null,
+      expected: false,
+    },
+  ])('canShrinkOnEmptyTap ($name)', ({ toolId, vals, preview, expected }) => {
+    expect(canShrinkOnEmptyTap(toolId, vals, preview as never)).toBe(expected);
   });
 });

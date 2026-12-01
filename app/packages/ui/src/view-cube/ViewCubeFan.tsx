@@ -118,7 +118,7 @@ function FanButton({
       style={{ left: px(left), top: px(top) }}
       aria-label={meta.label}
       aria-pressed={meta.ariaPressed}
-      title={meta.label}
+      data-tooltip={meta.label}
       data-testid={`view-cube-${id}`}
       onPointerEnter={() => {
         onButtonHint?.(meta.label);

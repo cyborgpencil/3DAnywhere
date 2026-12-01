@@ -15,6 +15,18 @@
   user-select: none;
 }
 
+@media (min-width: 1000px) {
+  .numpad {
+    right: calc(var(--rail-inset) + var(--rail-w) + 44px * var(--shell-scale, 1));
+    bottom: calc(326px * var(--shell-scale, 1));
+    transform: scale(var(--shell-scale, 1));
+    transform-origin: bottom right;
+  }
+  .numpad__cap {
+    font-size: 11px;
+  }
+}
+
 .numpad__cap {
   grid-column: 1 / 5;
   display: flex;

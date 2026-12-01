@@ -25,8 +25,6 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = [
   { key: 'n', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.node' },
   { key: 'd', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.dimension' },
   { key: 'e', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.extrude' },
-  { key: '/', ctrlOrMeta: false, alt: false, action: 'command.search' },
-  { key: 'k', ctrlOrMeta: true, action: 'command.search' },
   { key: 's', ctrlOrMeta: true, action: 'project.export' },
 ];
 

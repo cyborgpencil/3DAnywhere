@@ -35,20 +35,31 @@ export function MenuActionItem(props: {
   readonly testId: string;
   readonly label: string;
   readonly tag?: string | undefined;
+  readonly tooltip?: string | undefined;
   readonly disabled?: boolean | undefined;
   readonly onClick?: (() => void) | undefined;
 }): ReactElement {
-  return (
+  const isDisabled = props.disabled ?? props.onClick === undefined;
+  const button = (
     <button
       type="button"
       role="menuitem"
       className="morem__item"
       data-testid={props.testId}
-      disabled={props.disabled ?? props.onClick === undefined}
+      data-tooltip={!isDisabled ? props.tooltip : undefined}
+      disabled={isDisabled}
       onClick={props.onClick}
     >
       <span>{props.label}</span>
       {props.tag ? <span className="morem__tag">{props.tag}</span> : null}
     </button>
   );
+  if (isDisabled && props.tooltip) {
+    return (
+      <span className="btn-tip-slot" data-tooltip={props.tooltip}>
+        {button}
+      </span>
+    );
+  }
+  return button;
 }

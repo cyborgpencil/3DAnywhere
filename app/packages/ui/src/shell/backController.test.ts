@@ -78,5 +78,7 @@ describe('back and escape order controller', () => {
     expect(resolveEscapeAction({ ...BASE_IDLE, openMenu: 'show' })).toBe('close-menu');
     expect(resolveEscapeAction({ ...BASE_IDLE, openMenu: 'features' })).toBe('close-menu');
     expect(resolveEscapeAction({ ...BASE_IDLE, openMenu: 'files' })).toBe('close-menu');
+    expect(resolveEscapeAction({ ...BASE_IDLE, openMenu: 'canvas-context' })).toBe('close-menu');
+    expect(resolveBackAction({ ...BASE_IDLE, openMenu: 'canvas-context' })).toBe('close-menu');
   });
 });

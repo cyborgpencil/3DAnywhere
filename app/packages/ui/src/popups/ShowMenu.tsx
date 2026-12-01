@@ -1,5 +1,6 @@
-import type { ReactElement } from 'react';
+import { useRef, type ReactElement } from 'react';
 import { UiIcon } from '../components/Icons';
+import { handleMenuKeyDown, useDialogAutoFocus } from './dialogHooks';
 import './popups.css';
 
 export type ShowMenuProps = {
@@ -11,8 +12,20 @@ export type ShowMenuProps = {
 
 /** Right-rail Show menu with checkable visibility toggles. */
 export function ShowMenu(props: ShowMenuProps): ReactElement {
+  const menuRef = useRef<HTMLElement>(null);
+  useDialogAutoFocus(menuRef);
   return (
-    <section className="showm" role="menu" aria-label="Show options" data-testid="show-menu">
+    <section
+      ref={menuRef}
+      tabIndex={-1}
+      className="showm"
+      role="menu"
+      aria-label="Show options"
+      data-testid="show-menu"
+      onKeyDown={(e) => {
+        handleMenuKeyDown(e, menuRef.current);
+      }}
+    >
       <div className="morem__hd">SHOW</div>
       <button
         type="button"

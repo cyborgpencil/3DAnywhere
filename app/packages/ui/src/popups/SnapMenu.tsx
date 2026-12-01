@@ -1,5 +1,6 @@
-import type { ReactElement } from 'react';
+import { useRef, type ReactElement } from 'react';
 import { UiIcon } from '../components/Icons';
+import { useDialogAutoFocus } from './dialogHooks';
 import { SNAP_TYPE_LIST, type SnapTypeEntry } from './snapTypes';
 import './popups.css';
 
@@ -25,8 +26,16 @@ export function SnapMenu({
   onToggleType,
   onEditGridSize,
 }: SnapMenuProps): ReactElement {
+  const menuRef = useRef<HTMLElement>(null);
+  useDialogAutoFocus(menuRef);
   return (
-    <section className="snapm" aria-label="Snapping settings" data-testid="snap-menu">
+    <section
+      ref={menuRef}
+      tabIndex={-1}
+      className="snapm"
+      aria-label="Snapping settings"
+      data-testid="snap-menu"
+    >
       <div className="snapm__hd">
         <UiIcon name="grid" size={16} color="#1fd1c1" />
         <span>Snapping</span>

@@ -29,7 +29,7 @@ export function BottomTabs(props: BottomTabsProps): ReactElement {
           type="button"
           className={`bottom-tabs__tab${tab.active ? ' bottom-tabs__tab--sel' : ''}`}
           aria-current={tab.active ? 'page' : undefined}
-          title={tab.label}
+          data-tooltip={tab.label}
           onClick={() => {
             props.onButtonHint?.(null);
             props.onSelectTab(tab);
@@ -54,7 +54,7 @@ export function BottomTabs(props: BottomTabsProps): ReactElement {
         className={`bottom-tabs__tab bottom-tabs__add${props.newSketchOpen ? ' bottom-tabs__tab--sel' : ''}`}
         aria-label="New sketch"
         aria-expanded={props.newSketchOpen}
-        title="New sketch"
+        data-tooltip="New sketch"
         onClick={() => {
           props.onButtonHint?.(null);
           props.onAddSketch();
@@ -74,7 +74,7 @@ export function BottomTabs(props: BottomTabsProps): ReactElement {
         type="button"
         className={`bottom-tabs__tab bottom-tabs__files${props.filesMenuOpen ? ' bottom-tabs__tab--sel' : ''}`}
         aria-expanded={props.filesMenuOpen}
-        title={`Files · ${props.projectName}`}
+        data-tooltip={`Files · ${props.projectName}`}
         onClick={() => {
           props.onButtonHint?.(null);
           props.onToggleFilesMenu();

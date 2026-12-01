@@ -53,6 +53,7 @@ export function composeModelScreenProps(
     kernelError: modelUi.kernelError,
     extrudeOpen: modelUi.extrudeOpen,
     canExtrude: assembled.canExtrude || modelUi.hasExtrudeProfile,
+    canvasInteractionLayer: modelUi.renderSelectLayer(),
     numberPad: {
       ...assembled.numberPad,
       hasNextField: assembled.numberPad.hasNextField || (editingExtrudePad && modelUi.openSketch),

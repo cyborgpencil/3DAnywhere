@@ -205,6 +205,72 @@ describe('InputNormalizer', () => {
     if (wheel[0]?.channel === 'view' && wheel[0].event.kind === 'zoom') {
       expect(wheel[0].event.scaleFactor).toBeGreaterThan(1);
     }
+
+    // Trackpad pinch (Ctrl+wheel) zooms with higher sensitivity at the cursor
+    const pinch = normalizer.handleWheel({
+      position: { x: 200, y: 150 },
+      deltaX: 0,
+      deltaY: -60,
+      modifiers: { ...NO_MODS, ctrl: true },
+      timestampMs: 80,
+    });
+    expect(pinch).toHaveLength(1);
+    expect(pinch[0]?.channel).toBe('view');
+    if (
+      pinch[0]?.channel === 'view' &&
+      pinch[0].event.kind === 'zoom' &&
+      wheel[0]?.channel === 'view' &&
+      wheel[0].event.kind === 'zoom'
+    ) {
+      expect(pinch[0].event.center).toEqual({ x: 200, y: 150 });
+      expect(pinch[0].event.scaleFactor).toBeGreaterThan(wheel[0].event.scaleFactor);
+    }
+  });
+
+  it('cancels an active mouse tool or orbit drag on Escape without leaving the tool', () => {
+    const normalizer = createInputNormalizer();
+    normalizer.handlePointer(ptr('mouse', 'down', 10, 10, 10, { buttons: 1 }));
+    normalizer.handlePointer(ptr('mouse', 'move', 40, 20, 20, { buttons: 1 }));
+
+    const esc = normalizer.handleKey({
+      key: 'Escape',
+      modifiers: NO_MODS,
+      isEditableTarget: false,
+      timestampMs: 25,
+    });
+    expect(esc).toEqual([
+      {
+        channel: 'tool',
+        event: {
+          kind: 'dragCancel',
+          position: { x: 40, y: 20 },
+          start: { x: 10, y: 10 },
+          modifiers: NO_MODS,
+          timestampMs: 25,
+        },
+      },
+    ]);
+    // Remainder of cancelled mouse drag produces no dragEnd or tap
+    expect(normalizer.handlePointer(ptr('mouse', 'move', 60, 20, 30, { buttons: 1 }))).toEqual([]);
+    expect(normalizer.handlePointer(ptr('mouse', 'up', 60, 20, 40, { buttons: 0 }))).toEqual([]);
+
+    // Escape during middle-drag orbit cancels the pointer without emitting tool.leave
+    normalizer.handlePointer(ptr('mouse', 'down', 50, 50, 50, { button: 1, buttons: 4 }));
+    normalizer.handlePointer(ptr('mouse', 'move', 80, 60, 60, { button: -1, buttons: 4 }));
+    expect(
+      normalizer.handleKey({
+        key: 'Escape',
+        modifiers: NO_MODS,
+        isEditableTarget: false,
+        timestampMs: 65,
+      }),
+    ).toEqual([]);
+    expect(
+      normalizer.handlePointer(ptr('mouse', 'move', 110, 80, 70, { button: -1, buttons: 4 })),
+    ).toEqual([]);
+    expect(
+      normalizer.handlePointer(ptr('mouse', 'up', 110, 80, 80, { button: 1, buttons: 0 })),
+    ).toEqual([]);
   });
 
   it('orbits on one-finger touch or pen drag when no tool is active; mouse left-drag does not', () => {

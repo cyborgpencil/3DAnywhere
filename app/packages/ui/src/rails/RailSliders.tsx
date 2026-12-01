@@ -49,7 +49,7 @@ function VerticalSliderPill({
   return (
     <div
       className={`rail-slider rail-slider--${side}`}
-      title={ariaLabel}
+      data-tooltip={ariaLabel}
       onPointerEnter={() => {
         onButtonHint?.(hintText);
       }}

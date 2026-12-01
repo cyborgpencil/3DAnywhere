@@ -70,7 +70,7 @@ function ModeSegmentedToggle(props: {
         type="button"
         className={`rail-mode__opt${props.uiMode === 'sketch' ? ' rail-mode__opt--on' : ''}`}
         aria-pressed={props.uiMode === 'sketch'}
-        title="Sketch mode"
+        data-tooltip="Sketch mode"
         onClick={() => {
           props.onButtonHint?.(null);
           props.onSelectModeSketch();
@@ -95,7 +95,7 @@ function ModeSegmentedToggle(props: {
         type="button"
         className={`rail-mode__opt${props.uiMode === 'part' ? ' rail-mode__opt--on' : ''}`}
         aria-pressed={props.uiMode === 'part'}
-        title="Part mode"
+        data-tooltip="Part mode"
         onClick={() => {
           props.onButtonHint?.(null);
           props.onSelectModePart();

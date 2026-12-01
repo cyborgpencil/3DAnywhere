@@ -23,6 +23,7 @@ export type OutlinerWorkspace = {
   readonly open: boolean;
   readonly selectedSketchId: NodeId | null;
   readonly toggle: () => void;
+  readonly close: () => void;
   readonly panel: ReactElement | null;
 };
 
@@ -60,20 +61,34 @@ function bindHeaderDrag(
     const canvasWidth = runtime.getCanvasSize().width;
     const originLeft = docked ? Math.max(16, canvasWidth - 86 - 276) : floatLeft;
     const originTop = docked ? 56 : floatTop;
+    const cleanup = (): void => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
     const move = (ev: PointerEvent): void => {
       setDocked(false);
       setFloatLeft(Math.max(0, originLeft + ev.clientX - startX));
       setFloatTop(Math.max(0, originTop + ev.clientY - startY));
     };
     const up = (ev: PointerEvent): void => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
+      cleanup();
       if (ev.clientX > FOLD_X) {
         setDocked(true);
       }
     };
+    const onKeyDown = (ev: KeyboardEvent): void => {
+      if (ev.key !== 'Escape') return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      cleanup();
+      setDocked(docked);
+      setFloatLeft(floatLeft);
+      setFloatTop(floatTop);
+    };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('keydown', onKeyDown, true);
   };
 }
 
@@ -134,6 +149,9 @@ export function useOutliner(runtime: AppRuntime): OutlinerWorkspace {
     selectedSketchId,
     toggle: () => {
       setOpen((value) => !value);
+    },
+    close: () => {
+      setOpen(false);
     },
     panel,
   };

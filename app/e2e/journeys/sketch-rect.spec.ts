@@ -139,14 +139,22 @@ test.describe('sketch.rect input parity journey', () => {
       await expect(page.getByTestId('canvas-field-width')).toContainText('60.00');
       await expect(page.getByTestId('canvas-field-height')).toContainText('40.00');
 
-      // Tapping empty space leaves the v2 dialog open without a minimized pill or commit.
+      // Tapping empty space shrinks the dialog to a pill without committing; tapping it expands again.
       await driver.tap({ dx: 200, dy: -180 });
-      await expect(page.getByTestId('tool-popup-pill')).toHaveCount(0);
-      await expect(page.getByTestId('tool-popup')).toBeVisible();
+      await expect(page.getByTestId('tool-popup-pill')).toBeVisible();
+      await expect(page.getByTestId('tool-popup')).toHaveCount(0);
+      await expect(page.getByTestId('rail-tool-sketch.rect')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
       const beforeApply = await harness.readDocument();
       const sketchId = beforeApply.activeSketchId ?? '';
       const sketchNode = beforeApply.nodes[sketchId];
       expect(Object.keys(sketchNode?.kind === 'sketch' ? sketchNode.entities : {})).toHaveLength(0);
+
+      await page.getByTestId('tool-pill-expand').click();
+      await expect(page.getByTestId('tool-popup')).toBeVisible();
+      await expect(page.getByTestId('tool-popup-pill')).toHaveCount(0);
 
       await page.getByTestId('tool-popup-apply').click();
 

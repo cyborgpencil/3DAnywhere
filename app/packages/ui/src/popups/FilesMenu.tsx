@@ -1,4 +1,5 @@
-import type { ReactElement } from 'react';
+import { useRef, type ReactElement } from 'react';
+import { handleMenuKeyDown, useDialogAutoFocus } from './dialogHooks';
 import { MenuActionItem, type FileActionsMenuProps } from './fileMenuTypes';
 import './popups.css';
 
@@ -6,8 +7,20 @@ export type FilesMenuProps = FileActionsMenuProps;
 
 /** Files menu opened from the bottom-right Files tab: shows project name and file actions. */
 export function FilesMenu(props: FilesMenuProps): ReactElement {
+  const menuRef = useRef<HTMLElement>(null);
+  useDialogAutoFocus(menuRef);
   return (
-    <section className="filesm" role="menu" aria-label="Files" data-testid="files-menu">
+    <section
+      ref={menuRef}
+      tabIndex={-1}
+      className="filesm"
+      role="menu"
+      aria-label="Files"
+      data-testid="files-menu"
+      onKeyDown={(e) => {
+        handleMenuKeyDown(e, menuRef.current);
+      }}
+    >
       <div className="filesm__project" data-testid="files-project-name">
         {props.projectName ?? 'Untitled'}
       </div>

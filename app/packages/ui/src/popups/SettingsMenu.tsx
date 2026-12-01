@@ -1,13 +1,55 @@
-import type { ReactElement } from 'react';
+import { useRef, type ReactElement } from 'react';
+import { handleMenuKeyDown, useDialogAutoFocus } from './dialogHooks';
 import { MenuActionItem, type FileActionsMenuProps } from './fileMenuTypes';
 import './popups.css';
 
 export type SettingsMenuProps = FileActionsMenuProps;
 
+function RecentAndSnapshotsSections(props: FileActionsMenuProps): ReactElement {
+  return (
+    <>
+      {(props.recentProjects ?? []).length > 0 ? <div className="morem__hd">RECENT</div> : null}
+      {(props.recentProjects ?? []).map((project) => (
+        <MenuActionItem
+          key={project.id}
+          testId={`settings-recent-${project.id}`}
+          label={project.name}
+          onClick={() => {
+            props.onOpenRecent?.(project.id);
+          }}
+        />
+      ))}
+      {(props.snapshots ?? []).length > 0 ? <div className="morem__hd">SNAPSHOTS</div> : null}
+      {(props.snapshots ?? []).map((snapshot) => (
+        <MenuActionItem
+          key={snapshot.id}
+          testId={`settings-snapshot-${snapshot.id}`}
+          label={snapshot.label}
+          onClick={() => {
+            props.onRestoreSnapshot?.(snapshot.id);
+          }}
+        />
+      ))}
+    </>
+  );
+}
+
 /** Settings menu opened from the bottom-right rail button (replaces MoreMenu). */
 export function SettingsMenu({ appVersion = '0.0.0', ...props }: SettingsMenuProps): ReactElement {
+  const menuRef = useRef<HTMLElement>(null);
+  useDialogAutoFocus(menuRef);
   return (
-    <section className="settingsm" role="menu" aria-label="Settings" data-testid="settings-menu">
+    <section
+      ref={menuRef}
+      tabIndex={-1}
+      className="settingsm"
+      role="menu"
+      aria-label="Settings"
+      data-testid="settings-menu"
+      onKeyDown={(e) => {
+        handleMenuKeyDown(e, menuRef.current);
+      }}
+    >
       <div className="morem__hd">PROJECT</div>
       <MenuActionItem
         testId="settings-new-project"
@@ -39,33 +81,13 @@ export function SettingsMenu({ appVersion = '0.0.0', ...props }: SettingsMenuPro
         label="Export STEP"
         onClick={props.onExportStep}
       />
-      {(props.recentProjects ?? []).length > 0 ? <div className="morem__hd">RECENT</div> : null}
-      {(props.recentProjects ?? []).map((project) => (
-        <MenuActionItem
-          key={project.id}
-          testId={`settings-recent-${project.id}`}
-          label={project.name}
-          onClick={() => {
-            props.onOpenRecent?.(project.id);
-          }}
-        />
-      ))}
-      {(props.snapshots ?? []).length > 0 ? <div className="morem__hd">SNAPSHOTS</div> : null}
-      {(props.snapshots ?? []).map((snapshot) => (
-        <MenuActionItem
-          key={snapshot.id}
-          testId={`settings-snapshot-${snapshot.id}`}
-          label={snapshot.label}
-          onClick={() => {
-            props.onRestoreSnapshot?.(snapshot.id);
-          }}
-        />
-      ))}
+      <RecentAndSnapshotsSections {...props} />
       <div className="morem__hd">APP</div>
       <MenuActionItem
         testId="settings-command-search"
         label="Command search"
         tag="Later"
+        tooltip="Command search: coming later"
         disabled
       />
       <MenuActionItem

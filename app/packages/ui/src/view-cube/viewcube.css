@@ -36,6 +36,8 @@
 .vc-card {
   position: absolute;
   pointer-events: none;
+  transform: scale(var(--shell-scale, 1));
+  transform-origin: 100% 100%;
 }
 
 .vc-card[data-moving='true'] {
@@ -268,8 +270,8 @@
 
 .vcube__iso {
   position: absolute;
-  width: 16px;
-  height: 16px;
+  width: 24px;
+  height: 24px;
   border: 0;
   background: transparent;
   padding: 0;

@@ -128,6 +128,7 @@
 .timeline-item__name {
   flex: 1;
   min-width: 0;
+  min-height: 24px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -141,6 +142,8 @@
 }
 
 .timeline-item__btn {
+  min-width: 24px;
+  min-height: 24px;
   border: 0;
   background: rgba(255, 255, 255, 0.08);
   color: inherit;
@@ -161,16 +164,20 @@
   z-index: 30;
 }
 
-@media (max-height: 680px) {
+@media (min-width: 1000px) {
   .extrude-panel {
-    top: 60px;
-    max-height: calc(100% - 122px);
+    top: calc(62px * var(--shell-scale, 1));
+    width: 264px;
+    max-height: 286px;
+    transform: scale(var(--shell-scale, 1));
+    transform-origin: top left;
   }
 }
 
-@media (min-width: 1000px) {
+@media (max-height: 670px) {
   .extrude-panel {
-    width: 264px;
+    top: 52px;
+    max-height: 284px;
   }
 }
 

@@ -1,4 +1,9 @@
-import { useState, type ReactElement, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  useEffect,
+  useState,
+  type ReactElement,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import './model-chrome.css';
 
 export type ModelSelectBox = {
@@ -24,6 +29,21 @@ function localPoint(event: ReactPointerEvent<HTMLDivElement>): { x: number; y: n
 export function ModelSelectLayer(props: ModelSelectLayerProps): ReactElement | null {
   const [start, setStart] = useState<{ x: number; y: number } | null>(null);
   const [box, setBox] = useState<ModelSelectBox | null>(null);
+
+  useEffect(() => {
+    if (start === null) return undefined;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      setStart(null);
+      setBox(null);
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [start]);
 
   if (!props.enabled) {
     return null;

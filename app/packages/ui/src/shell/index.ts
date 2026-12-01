@@ -1,4 +1,4 @@
-export { AppShell, type AppShellProps } from './AppShell';
+export { AppShell, type AppShellProps, type CanvasCursorKind } from './AppShell';
 export {
   resolveBackAction,
   resolveEscapeAction,
@@ -24,11 +24,15 @@ export {
   RAIL_WIDTH,
   SNAP_MENU_WIDTH,
   TOP_CLEAR_Y,
+  clampContextMenuPosition,
   clampPopupPosition,
+  computeShellScale,
+  computeTooltipPosition,
   getDefaultLayoutRegions,
   intersectsFoldCrease,
   type LayoutRect,
   type LayoutRegions,
+  type TooltipPlacement,
   type ViewportSize,
 } from './layout';
 export { prefersReducedMotion } from './reducedMotion';

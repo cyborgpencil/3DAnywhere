@@ -30,7 +30,7 @@ export function RailButton(props: RailButtonProps): ReactElement {
       className={`rb${props.active ? ' rb--active' : ''}${props.disabled ? ' rb--inert' : ''}`}
       data-testid={props.testId}
       disabled={props.disabled}
-      title={props.tooltip}
+      data-tooltip={props.disabled ? undefined : props.tooltip}
       aria-label={props.label}
       aria-pressed={props.ariaPressed}
       aria-expanded={props.ariaExpanded}
@@ -59,7 +59,7 @@ export function RailButton(props: RailButtonProps): ReactElement {
   return (
     <span
       className="rb-slot"
-      title={props.tooltip}
+      data-tooltip={props.tooltip}
       onPointerEnter={showHint}
       onPointerLeave={hideHint}
       onPointerDown={showHint}

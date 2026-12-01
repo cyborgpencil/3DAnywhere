@@ -79,7 +79,7 @@ function DirectionRow({
           className={`dlg-flip${direction === 'negative' ? ' dlg-flip--flipped' : ''}`}
           aria-label="Flip direction"
           aria-pressed={direction === 'negative'}
-          title="Flip direction"
+          data-tooltip="Flip direction"
           data-testid="extrude-direction-flip"
           onClick={() => {
             onDirection(

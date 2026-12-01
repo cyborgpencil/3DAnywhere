@@ -125,7 +125,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
   - **✓ Apply (green)** and **✗ Cancel (red)** sit at the top, followed by size, then location (X/Y), then tool options.
   - **Only ✓ Apply finishes the current action.** No action finishes on its own: not after one segment, not when a shape closes.
   - **Tapping empty space never shrinks the dialog mid-drag or before the last point is placed** (confirmed 2026-11-29). Nothing is applied.
-  - After the last point is placed, tapping empty space shrinks the dialog to a pill (✓ / ✗ / expand); the tool stays active, and tapping the pill reopens the dialog _(guess, awaiting the owner; §15)_.
+  - After the last point is placed, tapping empty space shrinks the dialog to a pill (`×` / `✓` / expand); the tool stays active, and tapping the pill reopens the dialog _(decided, frame `sketch-10-empty-tap-pill-v1`)_.
   - The popup can be dragged by its ⋮⋮ grip, collapsed, or docked.
 - **The tool stays active after ✓ Apply.** Apply finishes the current action only; the tool does not turn off, so you can draw the next shape right away. One finger keeps drawing until you leave the tool.
 - **Leaving a tool** (2026-11-27):
@@ -452,7 +452,11 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
   - Open-sketch Extrude adds a `Body` row (`Add | Cut | New`) below the read-only `Result` (`Surface | Solid`) row only when thickened (`> 0 mm`) over an existing body — OK?
   - `NumberPad` sits above the bottom-right view-cube fan left of `STR` (`bottom: clamp(292px, 42vh, 326px)`) so it never covers fan buttons on inner screen or desktop — OK?
   - Rectangle dialog shows only `2-point corner` in the `Type` segmented row until a Center-rectangle mode is added — OK?
-  - Empty-canvas tap while a tool dialog is open leaves the v2 dialog visible (`× Cancel` / `✓ OK` in the card is the sole confirm/cancel control, no minimized pill) — OK?
+- **Main UI v2 shell rebuild step 3 guesses to confirm (2026-11-30):**
+  - Desktop auto-scale multiplies shell chrome above `1600 × 960` up to `1.5×` (reaching `1.5×` at `2560 × 1600`) while staying `1×` at `1024 × 640` and `1280 × 720` (`46 px` rail buttons, `>= 11 px` labels) — OK?
+  - Keyboard `Tab` / `Arrow` focus shows the same `400 ms` tooltip as mouse hover (including disabled reasons, dismissed by `Esc`), while touch and pen never show hover tooltips — OK?
+  - `Ctrl+S` triggers `.3da` export directly (`/` and `Ctrl+K` stay unbound until Command search is built) — OK?
+  - Empty-canvas tap after the last point shrinks the v2 tool dialog to a compact pill (`×`, `✓`, and `⤢ <Tool>`) at the dialog's top-left spot — OK?
 - **Follow-ups (open, 2026-11-30):**
   - The blocked-move auto-fix prompt (frame `sketch-5`) is not built yet; a blocked drag still just stops.
   - In the off-axis 3D view, constraint glyphs and dimension tags drift away from their geometry while the camera turns (seen before this update; not fixed).

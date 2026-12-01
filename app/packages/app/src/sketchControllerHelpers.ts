@@ -20,7 +20,7 @@ import { findSketchForExtrude } from '../../features/extrude/src/index';
 import { jumpCameraTo } from './cameraAnimation';
 import type { AppRuntime } from './runtime';
 import { getActivePlaneFrame } from './sketchProjection';
-import { createSketchOnBasePlane } from './sketchViewCubeHandlers';
+import { applyFitAll, createSketchOnBasePlane } from './sketchViewCubeHandlers';
 import { buildActiveToolPanelProps } from './sketchViewModel';
 import type { PendingLeave, useNumberPadControls } from './useSketchNumberPad';
 import type { useStep2Controller } from './useStep2Controller';
@@ -216,6 +216,12 @@ export function buildRailAndMenuCallbacks(deps: {
       step2.onSwapSelectedConstraint();
     },
     onAddSketch: toggleMenu('new-sketch'),
+    onFitAll: () => {
+      applyFitAll(runtime);
+    },
+    onCloseContextMenu: () => {
+      setOpenMenu('none');
+    },
     onCreateSketchOnPlane: (plane: BasePlaneName) => {
       createSketchOnBasePlane(runtime, plane);
       setOpenMenu('none');
@@ -334,12 +340,21 @@ export function buildPanelAndDialogProps(deps: {
 
 export function useUiOverlayState() {
   const [openMenu, setOpenMenu] = useState<OpenMenuKind>('none');
+  const [popupCollapsed, setPopupCollapsed] = useState(false);
+  const [contextMenuPos, setContextMenuPos] = useState<{
+    readonly x: number;
+    readonly y: number;
+  } | null>(null);
   const [pendingLeave, setPendingLeave] = useState<PendingLeave>(null);
   const [leaveAppPromptOpen, setLeaveAppPromptOpen] = useState(false);
   const [buttonHint, setButtonHint] = useState<string | null>(null);
   return {
     openMenu,
     setOpenMenu,
+    popupCollapsed,
+    setPopupCollapsed,
+    contextMenuPos,
+    setContextMenuPos,
     pendingLeave,
     setPendingLeave,
     leaveAppPromptOpen,

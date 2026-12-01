@@ -126,7 +126,7 @@ function RightRailBottomGroup(props: RightRailProps): ReactElement {
         testId="rail-undo"
         icon="undo"
         label="Undo"
-        tooltip="Undo (Ctrl+Z)"
+        tooltip={props.canUndo ? 'Undo (Ctrl+Z)' : 'Undo (Ctrl+Z): nothing to undo'}
         disabled={!props.canUndo}
         onClick={props.onUndo}
         onButtonHint={props.onButtonHint}
@@ -135,7 +135,7 @@ function RightRailBottomGroup(props: RightRailProps): ReactElement {
         testId="rail-redo"
         icon="redo"
         label="Redo"
-        tooltip="Redo (Ctrl+Y)"
+        tooltip={props.canRedo ? 'Redo (Ctrl+Y)' : 'Redo (Ctrl+Y): nothing to redo'}
         disabled={!props.canRedo}
         onClick={props.onRedo}
         onButtonHint={props.onButtonHint}

@@ -1,5 +1,6 @@
-import type { ReactElement } from 'react';
+import { useRef, type ReactElement } from 'react';
 import { UiIcon } from '../components/Icons';
+import { useDialogAutoFocus } from '../popups/dialogHooks';
 import { TimelineStrip, type TimelineStripProps } from './TimelineStrip';
 import './model-chrome.css';
 
@@ -11,14 +12,23 @@ export type FeaturesPanelProps = TimelineStripProps & {
 
 /** Left slide-out Features panel holding the timeline and an Outliner entry (main UI v2). */
 export function FeaturesPanel(props: FeaturesPanelProps): ReactElement {
+  const panelRef = useRef<HTMLElement>(null);
+  useDialogAutoFocus(panelRef, { onEscape: props.onClose });
   return (
-    <section className="features-panel" data-testid="features-panel" aria-label="Features">
+    <section
+      ref={panelRef}
+      tabIndex={-1}
+      className="features-panel"
+      data-testid="features-panel"
+      aria-label="Features"
+    >
       <div className="features-panel__hd">
         <span>Features</span>
         <button
           type="button"
           className="features-panel__close"
           aria-label="Close Features"
+          data-tooltip="Close Features (Esc)"
           onClick={props.onClose}
           data-testid="features-close"
         >

@@ -131,7 +131,7 @@ test.describe('UI sweep: every control works or is held', () => {
     await page.goto('/');
     const driver = await createInputDriver(page, testInfo);
     try {
-      await resetReady(page);
+      const harness = await resetReady(page);
       await expect(page.getByTestId('rail-slider-size')).toHaveAttribute(
         'aria-label',
         'Node and glyph size',
@@ -149,7 +149,7 @@ test.describe('UI sweep: every control works or is held', () => {
       await page.getByTestId('rail-tool-sketch.rect').click();
       await expect(page.getByTestId('tool-popup')).toBeVisible();
       await expect(page.getByTestId('rail-tool-sketch.rect')).toHaveAttribute(
-        'title',
+        'data-tooltip',
         'Rectangle (R)',
       );
       const okBox = await page.getByTestId('tool-popup-apply').boundingBox();
@@ -162,6 +162,12 @@ test.describe('UI sweep: every control works or is held', () => {
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('tool-popup')).toHaveCount(0);
 
+      if (testInfo.project.name !== 'desktop-mouse') {
+        await driver.tap({ dx: 0, dy: 0 });
+        await page.waitForTimeout(450);
+        await expect(page.getByTestId('desktop-tooltip')).toHaveCount(0);
+      }
+
       if (testInfo.project.name === 'desktop-mouse') {
         await page.getByTestId('rail-tool-sketch.rect').click();
         await driver.tap({ dx: 0, dy: 0 });
@@ -169,6 +175,190 @@ test.describe('UI sweep: every control works or is held', () => {
         await page.getByTestId('tool-popup').focus();
         await page.keyboard.press('Enter');
         await expect(page.getByTestId('status-pill')).toContainText('Applied');
+        await page.keyboard.press('Escape');
+
+        // 1. Ctrl+Z produces identical document to the Undo button, and redo works.
+        await page.getByTestId('rail-undo').click();
+        const docAfterUndoButton = await harness.readDocument();
+        await page.getByTestId('rail-redo').click();
+        expect(await harness.readDocument()).not.toEqual(docAfterUndoButton);
+        await page.keyboard.press('Control+z');
+        expect(await harness.readDocument()).toEqual(docAfterUndoButton);
+        await page.keyboard.press('Control+y');
+        expect(await harness.readDocument()).not.toEqual(docAfterUndoButton);
+        await page.keyboard.press('Control+z');
+        expect(await harness.readDocument()).toEqual(docAfterUndoButton);
+        await page.keyboard.press('Control+Shift+Z');
+        expect(await harness.readDocument()).not.toEqual(docAfterUndoButton);
+
+        // Shortcuts stay off while typing in an editable field (except Esc).
+        await page.getByTestId('rail-settings').click();
+        await page.getByTestId('settings-rename').click();
+        await expect(page.getByTestId('file-rename-input')).toBeFocused();
+        const beforeRenameKey = await harness.readDocument();
+        await page.keyboard.press('Control+z');
+        expect(await harness.readDocument()).toEqual(beforeRenameKey);
+        await page.keyboard.press('Escape');
+        await expect(page.getByTestId('file-rename-dialog')).toHaveCount(0);
+        await page.keyboard.press('Escape');
+        await expect(page.getByTestId('settings-menu')).toHaveCount(0);
+
+        // 2. Pointer shapes & hover tooltips (400 ms delay, disabled reason, Esc dismisses).
+        await expect(page.getByTestId('app-canvas')).toHaveAttribute('data-cursor', 'default');
+        const rectBtnBox = await page.getByTestId('rail-tool-sketch.rect').boundingBox();
+        if (!rectBtnBox) throw new Error('Missing rect rail button box');
+        await page.mouse.move(
+          rectBtnBox.x + rectBtnBox.width / 2,
+          rectBtnBox.y + rectBtnBox.height / 2,
+        );
+        await expect(page.getByTestId('desktop-tooltip')).toHaveCount(0);
+        await page.waitForTimeout(450);
+        await expect(page.getByTestId('desktop-tooltip')).toContainText('Rectangle');
+        await expect(page.getByTestId('desktop-tooltip')).toContainText('R');
+        await page.keyboard.press('Escape');
+        await expect(page.getByTestId('desktop-tooltip')).toHaveCount(0);
+
+        const measureBox = await page.getByTestId('rail-measure').boundingBox();
+        if (!measureBox) throw new Error('Missing measure rail button box');
+        await page.mouse.move(
+          measureBox.x + measureBox.width / 2,
+          measureBox.y + measureBox.height / 2,
+        );
+        await page.waitForTimeout(450);
+        await expect(page.getByTestId('desktop-tooltip')).toContainText('Measure: coming later');
+        await page.keyboard.press('Escape');
+
+        // 3. Right-click empty canvas (idle -> no Leave tool; active tool -> Leave tool shown) & glyph right-click.
+        const canvasBox = await page.getByTestId('app-canvas').boundingBox();
+        if (!canvasBox) throw new Error('Missing canvas box');
+        const cx = canvasBox.x + canvasBox.width / 2;
+        const cy = canvasBox.y + canvasBox.height / 2;
+        await page.mouse.click(cx + 220, cy - 140, { button: 'right' });
+        await expect(page.getByTestId('canvas-context-menu')).toBeVisible();
+        await expect(page.getByTestId('canvas-ctx-leave-tool')).toHaveCount(0);
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('Escape');
+        await expect(page.getByTestId('canvas-context-menu')).toHaveCount(0);
+
+        await page.keyboard.press('r');
+        await expect(page.getByTestId('app-canvas')).toHaveAttribute('data-cursor', 'crosshair');
+        await page.mouse.click(cx + 220, cy - 140, { button: 'right' });
+        await expect(page.getByTestId('canvas-ctx-leave-tool')).toBeVisible();
+        await page.getByTestId('canvas-ctx-leave-tool').click();
+        await expect(page.getByTestId('tool-popup')).toHaveCount(0);
+
+        // Right-click a constraint glyph opens the phone hold Delete/Swap menu.
+        const firstGlyph = page.locator('[data-testid^="constraint-icon-"]').first();
+        await firstGlyph.click({ button: 'right' });
+        await expect(page.getByTestId('constraint-delete-bubble')).toBeVisible();
+        await driver.tap({ dx: 220, dy: -140 });
+
+        // 4. Esc cancels mouse drag (node drag & view-cube drag) and restores state.
+        await driver.hover({ dx: 0, dy: 0 });
+        await expect(page.getByTestId('app-canvas')).toHaveAttribute('data-cursor', 'grab');
+        await driver.tap({ dx: 0, dy: 0 });
+        const docBeforeDrag = await harness.readDocument();
+        await page.mouse.move(cx, cy);
+        await page.mouse.down({ button: 'left' });
+        await page.mouse.move(cx + 80, cy - 80, { steps: 6 });
+        await page.keyboard.press('Escape');
+        await page.mouse.up({ button: 'left' });
+        expect(await harness.readDocument()).toEqual(docBeforeDrag);
+
+        const cubeBox = await page.getByTestId('view-cube').boundingBox();
+        if (!cubeBox) throw new Error('Missing view cube box');
+        const camBeforeCube = (await harness.readHarnessState()).camera;
+        await page.mouse.move(cubeBox.x + cubeBox.width / 2, cubeBox.y + cubeBox.height / 2);
+        await page.mouse.down({ button: 'left' });
+        await page.mouse.move(
+          cubeBox.x + cubeBox.width / 2 + 80,
+          cubeBox.y + cubeBox.height / 2 + 40,
+          {
+            steps: 6,
+          },
+        );
+        await page.keyboard.press('Escape');
+        await page.mouse.up({ button: 'left' });
+        expect((await harness.readHarnessState()).camera).toEqual(camBeforeCube);
+
+        // 5. Blender navigation: wheel zoom, Ctrl+wheel pinch zoom, left-drag on empty space never orbits.
+        const camBeforeEmptyDrag = (await harness.readHarnessState()).camera;
+        await driver.drag({ dx: 220, dy: -140 }, { dx: 300, dy: -60 }, 6);
+        expect((await harness.readHarnessState()).camera).toEqual(camBeforeEmptyDrag);
+        await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
+
+        await page.mouse.move(cx + 220, cy - 140);
+        await page.mouse.wheel(0, -180);
+        const camAfterWheel = (await harness.readHarnessState()).camera;
+        expect(camAfterWheel.zoom).toBeGreaterThan(camBeforeEmptyDrag.zoom);
+
+        await page.keyboard.down('Control');
+        await page.mouse.wheel(0, -120);
+        await page.keyboard.up('Control');
+        const camAfterPinch = (await harness.readHarnessState()).camera;
+        expect(camAfterPinch.zoom).toBeGreaterThan(camAfterWheel.zoom);
+
+        // 6. Focus ring (2 px turquoise) and dialog focus move/return.
+        await page.getByTestId('rail-tool-sketch.rect').focus();
+        await page.keyboard.press('Tab');
+        const focusRing = await page.evaluate(() => {
+          const el = document.activeElement;
+          if (!(el instanceof HTMLElement)) return null;
+          const s = getComputedStyle(el);
+          return { width: s.outlineWidth, style: s.outlineStyle, color: s.outlineColor };
+        });
+        expect(focusRing).toEqual({ width: '2px', style: 'solid', color: 'rgb(46, 196, 198)' });
+
+        await page.getByTestId('rail-tool-sketch.rect').click();
+        const focusInDialog = await page.evaluate(() => {
+          const dlg = document.activeElement?.closest('[data-testid="tool-popup"]');
+          return dlg !== null;
+        });
+        expect(focusInDialog).toBe(true);
+
+        // 7. Density, non-overlap at 1024x640, 1280x720, and auto-scale at 2560x1600.
+        const rectBtn1280 = await page.getByTestId('rail-tool-sketch.rect').boundingBox();
+        expect(Math.round(rectBtn1280?.height ?? 0)).toBe(46);
+
+        await page.getByTestId('popup-field-width').click();
+        await page.setViewportSize({ width: 1024, height: 640 });
+        const checkBoxes = [
+          'tool-popup',
+          'rail-slider-size',
+          'number-pad',
+          'view-cube-card',
+          'rail-slider-str',
+          'status-pill',
+          'bottom-tabs',
+        ];
+        const boxes1024 = await Promise.all(
+          checkBoxes.map(async (id) => ({ id, box: await page.getByTestId(id).boundingBox() })),
+        );
+        for (let i = 0; i < boxes1024.length; i += 1) {
+          const a = boxes1024[i];
+          expect(a?.box).not.toBeNull();
+          if (!a?.box) continue;
+          expect(a.box.x).toBeGreaterThanOrEqual(0);
+          expect(a.box.y).toBeGreaterThanOrEqual(0);
+          expect(a.box.x + a.box.width).toBeLessThanOrEqual(1024);
+          expect(a.box.y + a.box.height).toBeLessThanOrEqual(640);
+          for (let j = i + 1; j < boxes1024.length; j += 1) {
+            const b = boxes1024[j];
+            if (!b?.box) continue;
+            const overlaps =
+              a.box.x < b.box.x + b.box.width &&
+              a.box.x + a.box.width > b.box.x &&
+              a.box.y < b.box.y + b.box.height &&
+              a.box.y + a.box.height > b.box.y;
+            expect(overlaps, `${a.id} overlaps ${b.id}`).toBe(false);
+          }
+        }
+        await page.getByTestId('numpad-done').click();
+
+        await page.setViewportSize({ width: 2560, height: 1600 });
+        await expect(page.getByTestId('app-shell')).toHaveAttribute('data-shell-scale', '1.5');
+        const rectBtn2560 = await page.getByTestId('rail-tool-sketch.rect').boundingBox();
+        expect(rectBtn2560?.height ?? 0).toBeGreaterThanOrEqual(68);
         await page.keyboard.press('Escape');
 
         for (const vp of [

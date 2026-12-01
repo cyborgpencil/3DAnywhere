@@ -52,7 +52,10 @@ describe('attachCanvasInput', () => {
     const detach = attachCanvasInput({
       element: canvas,
       normalizer: createInputNormalizer(),
-      onIntent: (intent) => intents.push(intent),
+      onIntent: (intent) => {
+        intents.push(intent);
+        return undefined;
+      },
       keyTarget: window,
       onPointerFrame,
       onDeviceChange: (device) => devices.push(device),
@@ -111,6 +114,56 @@ describe('attachCanvasInput', () => {
       buttons: 0,
     });
     expect(intents).toHaveLength(countBefore);
+    canvas.remove();
+  });
+
+  it('prevents default on middle pointerdown and never swallows unhandled or button-Enter keys', () => {
+    const canvas = document.createElement('div');
+    document.body.appendChild(canvas);
+    const btn = document.createElement('button');
+    document.body.appendChild(btn);
+
+    const detach = attachCanvasInput({
+      element: canvas,
+      normalizer: createInputNormalizer(),
+      onIntent: (intent) =>
+        intent.channel === 'action' && intent.action === 'edit.undo' ? false : true,
+      keyTarget: window,
+    });
+
+    const middleDown = new MouseEvent('pointerdown', {
+      bubbles: true,
+      cancelable: true,
+      button: 1,
+      buttons: 4,
+    });
+    Object.defineProperty(middleDown, 'pointerId', { value: 2 });
+    Object.defineProperty(middleDown, 'pointerType', { value: 'mouse' });
+    canvas.dispatchEvent(middleDown);
+    expect(middleDown.defaultPrevented).toBe(true);
+
+    const unhandledUndo = new KeyboardEvent('keydown', {
+      key: 'z',
+      ctrlKey: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(unhandledUndo);
+    expect(unhandledUndo.defaultPrevented).toBe(false);
+
+    const unboundCtrlK = new KeyboardEvent('keydown', {
+      key: 'k',
+      ctrlKey: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(unboundCtrlK);
+    expect(unboundCtrlK.defaultPrevented).toBe(false);
+
+    const buttonEnter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+    btn.dispatchEvent(buttonEnter);
+    expect(buttonEnter.defaultPrevented).toBe(false);
+
+    detach();
+    btn.remove();
     canvas.remove();
   });
 });

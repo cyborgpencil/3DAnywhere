@@ -37,9 +37,13 @@
 }
 
 @media (min-width: 1000px) {
-  :root {
-    --rail-w: 76px;
-    --popup-left: 94px;
-    --numpad-right: 94px;
+  .app-shell {
+    --rail-w: calc(74px * var(--shell-scale, 1));
+    --rail-inset: calc(8px * var(--shell-scale, 1));
+    --bottom-tabs-h: calc(38px * var(--shell-scale, 1));
+    --bottom-tabs-inset: calc(6px * var(--shell-scale, 1));
+    --bottom-clear: calc(52px * var(--shell-scale, 1));
+    --popup-left: calc(90px * var(--shell-scale, 1));
+    --numpad-right: calc(90px * var(--shell-scale, 1));
   }
 }

@@ -11,12 +11,14 @@ import {
   type SketchSceneData,
 } from '../overlays';
 import {
+  CanvasContextMenu,
   FilesMenu,
   LeaveAppDialog,
   LeaveToolDialog,
   SettingsMenu,
   ShowMenu,
   SnapMenu,
+  ToolPill,
   ToolPopup,
   type ConstrainGridProps,
   type FileActionsMenuProps,
@@ -36,7 +38,7 @@ import {
   type ToastMessage,
 } from '../rails';
 import '../rails/rails.css';
-import { AppShell, type AppShellProps } from './AppShell';
+import { AppShell, type AppShellProps, type CanvasCursorKind } from './AppShell';
 import type { OpenMenuKind } from './backController';
 import type { ViewportSize } from './layout';
 
@@ -57,7 +59,10 @@ export type ActiveToolPanelProps = {
   readonly onSelectOption?: ((key: string, value: string) => void) | undefined;
 };
 
-export type SketchScreenProps = Omit<AppShellProps, 'canvasContent' | 'children'> & {
+export type SketchScreenProps = Omit<
+  AppShellProps,
+  'canvasContent' | 'children' | 'onCanvasContextMenu'
+> & {
   readonly canvasRef: Ref<HTMLDivElement>;
   readonly viewport: ViewportSize;
   readonly projectName: string;
@@ -67,6 +72,14 @@ export type SketchScreenProps = Omit<AppShellProps, 'canvasContent' | 'children'
   readonly activeToolId: string | null;
   readonly activeToolLabel: string | null;
   readonly extrudeOpen?: boolean | undefined;
+  readonly popupCollapsed?: boolean | undefined;
+  readonly onExpandPopup?: (() => void) | undefined;
+  readonly canvasCursor?: CanvasCursorKind | undefined;
+  readonly contextMenuPos?: { readonly x: number; readonly y: number } | null | undefined;
+  readonly onCanvasContextMenu?:
+    ((pos: { readonly x: number; readonly y: number }) => void) | undefined;
+  readonly onCloseContextMenu?: (() => void) | undefined;
+  readonly onFitAll?: (() => void) | undefined;
   readonly kernelError?: string | null | undefined;
   readonly hint: string;
   readonly toast: ToastMessage | null;
@@ -82,6 +95,7 @@ export type SketchScreenProps = Omit<AppShellProps, 'canvasContent' | 'children'
   readonly canRedo: boolean;
   readonly canExtrude: boolean;
   readonly canvasUnderlay?: ReactNode;
+  readonly canvasInteractionLayer?: ReactNode;
   readonly snapSettings: {
     readonly enabled: boolean;
     readonly gridSizeMm: number;
@@ -159,9 +173,23 @@ export type SketchScreenProps = Omit<AppShellProps, 'canvasContent' | 'children'
 function renderActivePopup(
   panel: ActiveToolPanelProps | null,
   numberPad: SketchScreenProps['numberPad'],
+  popupCollapsed: boolean | undefined,
+  onExpandPopup: (() => void) | undefined,
 ): ReactElement | null {
   if (!panel) {
     return null;
+  }
+  if (popupCollapsed) {
+    return (
+      <ToolPill
+        title={panel.title}
+        readyToApply={panel.readyToApply}
+        applyDisabled={panel.overConstraint !== undefined}
+        onApply={panel.onApply}
+        onCancel={panel.onCancel}
+        onExpand={onExpandPopup ?? (() => undefined)}
+      />
+    );
   }
   return (
     <ToolPopup
@@ -229,7 +257,39 @@ function renderOpenMenuPanel(props: SketchScreenProps): ReactElement | null {
       />
     );
   }
-  return renderActivePopup(props.activeToolPanel, props.numberPad);
+  if (props.openMenu === 'canvas-context' && props.contextMenuPos) {
+    return (
+      <>
+        {renderActivePopup(
+          props.activeToolPanel,
+          props.numberPad,
+          props.popupCollapsed,
+          props.onExpandPopup,
+        )}
+        <CanvasContextMenu
+          position={props.contextMenuPos}
+          viewport={props.viewport}
+          canUndo={props.canUndo}
+          canRedo={props.canRedo}
+          hasActiveTool={props.activeToolId !== null || Boolean(props.extrudeOpen)}
+          onUndo={props.onUndo}
+          onRedo={props.onRedo}
+          onFitAll={props.onFitAll ?? (() => undefined)}
+          onLeaveTool={props.onSelectIdle}
+          onClose={props.onCloseContextMenu ?? (() => undefined)}
+        />
+      </>
+    );
+  }
+  if (props.openMenu !== 'none') {
+    return null;
+  }
+  return renderActivePopup(
+    props.activeToolPanel,
+    props.numberPad,
+    props.popupCollapsed,
+    props.onExpandPopup,
+  );
 }
 
 function OffAxisDimensionLeaders(props: {
@@ -347,6 +407,17 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
     <AppShell
       kernelStatus={props.kernelStatus}
       nodeSizeScale={props.sizeScale}
+      viewport={props.viewport}
+      canvasCursor={props.canvasCursor}
+      onCanvasContextMenu={(event) => {
+        event.preventDefault();
+        if (!props.onCanvasContextMenu) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        props.onCanvasContextMenu({
+          x: event.clientX - rect.left,
+          y: event.clientY - rect.top,
+        });
+      }}
       updatePrompt={props.updatePrompt}
       recoveryPrompt={props.recoveryPrompt}
       storageFullBanner={props.storageFullBanner}
@@ -363,6 +434,7 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
             visible={props.viewMode === '3d-view'}
             leaders={props.scene.dimensionLeaders}
           />
+          {props.canvasInteractionLayer}
         </>
       }
     >

@@ -1,7 +1,8 @@
+import { useRef, type PointerEvent, type ReactElement } from 'react';
 import type { NodeId } from '@3da/core';
 import type { OutlinerRow } from './types';
-import type { PointerEvent, ReactElement } from 'react';
 import { UiIcon } from '../components/Icons';
+import { useDialogAutoFocus } from '../popups/dialogHooks';
 import { OutlinerRowView } from './OutlinerRowView';
 import './outliner.css';
 
@@ -38,9 +39,13 @@ export type OutlinerPanelProps = {
 
 /** Dockable Outliner tree for assemblies, components, sketches, and bodies. */
 export function OutlinerPanel(props: OutlinerPanelProps): ReactElement {
+  const panelRef = useRef<HTMLElement>(null);
+  useDialogAutoFocus(panelRef, { onEscape: props.onClose });
   const style = props.docked ? undefined : { left: props.floatLeft, top: props.floatTop };
   return (
     <section
+      ref={panelRef}
+      tabIndex={-1}
       className={`outliner-panel${props.docked ? '' : ' outliner-panel--floating'}`}
       style={style}
       data-testid="outliner-panel"
@@ -56,6 +61,7 @@ export function OutlinerPanel(props: OutlinerPanelProps): ReactElement {
         <button
           type="button"
           data-testid="outliner-dock"
+          data-tooltip={props.docked ? 'Undock Outliner' : 'Dock Outliner'}
           onPointerDown={(event) => {
             event.stopPropagation();
           }}
@@ -67,6 +73,7 @@ export function OutlinerPanel(props: OutlinerPanelProps): ReactElement {
         <button
           type="button"
           data-testid="outliner-close"
+          data-tooltip="Close Outliner (Esc)"
           onPointerDown={(event) => {
             event.stopPropagation();
           }}

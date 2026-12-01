@@ -1,8 +1,15 @@
-import { useMemo, type ReactElement, type ReactNode } from 'react';
+import { useMemo, useRef, type ReactElement, type ReactNode } from 'react';
 import type { CameraState, ProjectDocument } from '@3da/core';
 import { WorldViewCanvas, type ModelSelectionRef, type WorldSolidMesh } from '@3da/render';
-import { NewSketchPanel, ViewCubeCluster, type ViewCubeFace, type ViewToolsProps } from '@3da/ui';
+import {
+  NewSketchPanel,
+  ViewCubeCluster,
+  type OpenMenuKind,
+  type ViewCubeFace,
+  type ViewToolsProps,
+} from '@3da/ui';
 import { viewModeFromCamera } from '../../features/view-cube/src/index';
+import { cancelCameraAnimation } from './cameraAnimation';
 import type { AppRuntime } from './runtime';
 import { getActivePlaneFrame } from './sketchProjection';
 import {
@@ -70,6 +77,7 @@ export function useSketchViewChrome(deps: {
 } {
   const { runtime, doc, camera, viewport, gridSizeMm } = deps;
   const model = useMemo(() => buildWorldSketchModel(doc), [doc]);
+  const cubeDragCameraRef = useRef<CameraState | null>(null);
   const canvasUnderlay: ReactElement = (
     <WorldViewCanvas
       visible={deps.viewMode === '3d-view'}
@@ -99,8 +107,17 @@ export function useSketchViewChrome(deps: {
         onIsoCorner={() => {
           applyIsoCorner(runtime);
         }}
+        onOrbitStart={() => {
+          cubeDragCameraRef.current = runtime.store.getCamera();
+        }}
         onOrbitDrag={(delta) => {
           applyOrbitDrag(runtime, delta);
+        }}
+        onOrbitCancel={() => {
+          if (!cubeDragCameraRef.current) return;
+          cancelCameraAnimation();
+          runtime.store.setCamera(cubeDragCameraRef.current);
+          cubeDragCameraRef.current = null;
         }}
       />
       {deps.newSketchOpen ? (
@@ -125,20 +142,8 @@ export function useRailAndViewChrome(deps: {
     readonly viewport: { readonly width: number; readonly height: number };
     readonly snapSettings: { readonly gridSizeMm: number };
   };
-  readonly openMenu: 'none' | 'snap' | 'show' | 'settings' | 'files' | 'features' | 'new-sketch';
-  readonly setOpenMenu: (
-    fn:
-      | 'none'
-      | 'snap'
-      | 'show'
-      | 'settings'
-      | 'files'
-      | 'features'
-      | 'new-sketch'
-      | ((
-          c: 'none' | 'snap' | 'show' | 'settings' | 'files' | 'features' | 'new-sketch',
-        ) => 'none' | 'snap' | 'show' | 'settings' | 'files' | 'features' | 'new-sketch'),
-  ) => void;
+  readonly openMenu: OpenMenuKind;
+  readonly setOpenMenu: (fn: OpenMenuKind | ((c: OpenMenuKind) => OpenMenuKind)) => void;
   readonly railCallbacks: {
     readonly onCreateSketchOnPlane: (plane: 'XY' | 'XZ' | 'YZ') => void;
   };

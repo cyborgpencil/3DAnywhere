@@ -19,7 +19,7 @@ export function RailPullTabs(props: RailPullTabsProps): ReactElement {
           className="rail-pull rail-pull--left"
           aria-label="Features panel"
           aria-expanded={false}
-          title="Features"
+          data-tooltip="Features"
           data-testid="rail-pull-left"
           onClick={() => {
             props.onButtonHint?.(null);
@@ -53,7 +53,7 @@ export function RailPullTabs(props: RailPullTabsProps): ReactElement {
           className="rail-pull rail-pull--right"
           aria-label="Outliner panel"
           aria-expanded={false}
-          title="Outliner"
+          data-tooltip="Outliner"
           data-testid="rail-pull-right"
           onClick={() => {
             props.onButtonHint?.(null);

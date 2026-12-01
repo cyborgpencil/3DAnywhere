@@ -22,6 +22,7 @@ import {
   computeGridLines,
   sketchToScreen,
   type ActiveToolPanelProps,
+  type CanvasCursorKind,
   type RailToolItem,
   type RenderArc,
   type RenderCircle,
@@ -94,6 +95,50 @@ export function isSessionReadyToApply(
     default:
       return false;
   }
+}
+
+/** True when geometry is already placed (not mid-hover/drag) and empty tap should shrink popup to a pill. */
+export function canShrinkOnEmptyTap(
+  toolId: string | null,
+  paramValues: Readonly<Record<string, ParamFieldState>>,
+  preview: PreviewGeometry | null,
+): boolean {
+  if (!isSessionReadyToApply(toolId, paramValues, preview) || !preview) {
+    return false;
+  }
+  switch (toolId) {
+    case 'sketch.node':
+      return (preview.dimensions?.length ?? 0) > 0;
+    case 'sketch.rect':
+      return preview.segments.length === 4 && preview.segments.every((s) => !s.dashed);
+    case 'sketch.circle':
+      return (
+        (preview.circles?.length ?? 0) > 0 && (preview.circles?.every((c) => !c.dashed) ?? false)
+      );
+    case 'sketch.arc':
+      return (preview.arcs?.length ?? 0) > 0 && (preview.arcs?.every((a) => !a.dashed) ?? false);
+    case 'sketch.line':
+      return Boolean(preview.closedPolygonMm);
+    default:
+      return false;
+  }
+}
+
+/** Resolves the desktop pointer cursor shape for the canvas from tool and node hover/drag state. */
+export function resolveCanvasCursor(
+  activeToolId: string | null,
+  idleNode: IdleNodeSnapshot,
+): CanvasCursorKind {
+  if (activeToolId !== null) {
+    return 'crosshair';
+  }
+  if (idleNode.dragState !== null) {
+    return 'grabbing';
+  }
+  if (idleNode.hoveredPointId !== null) {
+    return 'grab';
+  }
+  return 'default';
 }
 
 export function buildContextualHint(

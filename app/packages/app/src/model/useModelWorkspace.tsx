@@ -32,6 +32,7 @@ export type ModelWorkspace = {
   readonly appMode: 'sketch' | '3d-view' | 'model';
   readonly setAppMode: (mode: 'sketch' | '3d-view' | 'model') => void;
   readonly renderChrome: (pad: ExtrudePadBindings) => ReactElement;
+  readonly renderSelectLayer: () => ReactElement;
   readonly timeline: TimelineStripProps;
   readonly draft: ExtrudeDraft | null;
   readonly openSketch: boolean;

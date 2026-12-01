@@ -64,66 +64,71 @@ export type ModelWorkspaceChromeProps = {
 
 type ExtrudeDirection = ExtrudeDraft['direction'];
 
-function hitsForTap(
-  props: ModelWorkspaceChromeProps,
-  point: { x: number; y: number },
-): ModelSelectionRef[] {
-  const hit = pickWorldSolid({
-    camera: props.camera,
-    viewport: props.viewport,
-    pointerPx: point,
-    solids: props.solids,
-    filters: props.filters,
-  });
-  return hit === null ? [] : [hit];
+export function ModelSelectChrome(props: {
+  readonly selectEnabled: boolean;
+  readonly multi: boolean;
+  readonly camera: CameraState;
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly solids: readonly WorldSolidMesh[];
+  readonly filters: SelectionFilterState;
+  readonly onSelectHits: (hits: readonly ModelSelectionRef[], additive: boolean) => void;
+}): ReactElement {
+  return (
+    <ModelSelectLayer
+      enabled={props.selectEnabled}
+      multi={props.multi}
+      onTap={(point, additive) => {
+        const hit = pickWorldSolid({
+          camera: props.camera,
+          viewport: props.viewport,
+          pointerPx: point,
+          solids: props.solids,
+          filters: props.filters,
+        });
+        props.onSelectHits(hit === null ? [] : [hit], additive);
+      }}
+      onBox={(box, additive) => {
+        props.onSelectHits(
+          boxSelectWorldSolids({
+            camera: props.camera,
+            viewport: props.viewport,
+            box,
+            solids: props.solids,
+            filters: props.filters,
+          }),
+          additive,
+        );
+      }}
+    />
+  );
 }
 
 export function ModelWorkspaceChrome(props: ModelWorkspaceChromeProps): ReactElement {
+  if (props.draft === null) {
+    return <></>;
+  }
   return (
-    <>
-      {props.draft !== null ? (
-        <ExtrudePanel
-          distanceMm={props.draft.distanceMm}
-          direction={props.draft.direction}
-          operation={props.draft.operation}
-          hasExistingBody={props.hasExistingBody}
-          openSketch={props.openSketch}
-          thicknessMm={props.draft.thicknessMm ?? 0}
-          displayUnit={props.displayUnit}
-          displayPrecision={props.displayPrecision}
-          editingFieldKey={props.editingFieldKey}
-          editingBuffer={props.editingBuffer}
-          canApply={props.canApply}
-          editingName={props.editingName}
-          onOpenField={props.onOpenField}
-          onPadKey={props.onPadKey}
-          onPadNext={props.onPadNext}
-          onPadDone={props.onPadDone}
-          onDirection={props.onDirection}
-          onOperation={props.onOperation}
-          onApply={props.onApply}
-          onCancel={props.onCancel}
-        />
-      ) : null}
-      <ModelSelectLayer
-        enabled={props.selectEnabled}
-        multi={props.multi}
-        onTap={(point, additive) => {
-          props.onSelectHits(hitsForTap(props, point), additive);
-        }}
-        onBox={(box, additive) => {
-          props.onSelectHits(
-            boxSelectWorldSolids({
-              camera: props.camera,
-              viewport: props.viewport,
-              box,
-              solids: props.solids,
-              filters: props.filters,
-            }),
-            additive,
-          );
-        }}
-      />
-    </>
+    <ExtrudePanel
+      distanceMm={props.draft.distanceMm}
+      direction={props.draft.direction}
+      operation={props.draft.operation}
+      hasExistingBody={props.hasExistingBody}
+      openSketch={props.openSketch}
+      thicknessMm={props.draft.thicknessMm ?? 0}
+      displayUnit={props.displayUnit}
+      displayPrecision={props.displayPrecision}
+      editingFieldKey={props.editingFieldKey}
+      editingBuffer={props.editingBuffer}
+      canApply={props.canApply}
+      editingName={props.editingName}
+      onOpenField={props.onOpenField}
+      onPadKey={props.onPadKey}
+      onPadNext={props.onPadNext}
+      onPadDone={props.onPadDone}
+      onDirection={props.onDirection}
+      onOperation={props.onOperation}
+      onApply={props.onApply}
+      onCancel={props.onCancel}
+    />
   );
 }

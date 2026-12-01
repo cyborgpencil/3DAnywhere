@@ -1,4 +1,10 @@
-import { BOTTOM_CLEARANCE, RAIL_EDGE_INSET, RAIL_WIDTH, TOP_CLEAR_Y } from '../shell/layout';
+import {
+  BOTTOM_CLEARANCE,
+  RAIL_EDGE_INSET,
+  RAIL_WIDTH,
+  TOP_CLEAR_Y,
+  computeShellScale,
+} from '../shell/layout';
 
 export type ViewCubeFaceId = 'top' | 'bottom' | 'front' | 'back' | 'left' | 'right';
 export type ViewCubeCorner = 'bottom-right' | 'top-right' | 'bottom-left' | 'top-left';
@@ -113,17 +119,23 @@ export function getViewCubeLayout(
   readonly cubeX: number;
   readonly cubeY: number;
 } {
-  const railWidth = viewport.width >= 1000 ? 76 : RAIL_WIDTH;
-  const pullClear = viewport.width >= 1000 ? 24 : 18;
-  const rightRailLeft = Math.max(RAIL_EDGE_INSET, viewport.width - RAIL_EDGE_INSET - railWidth);
-  const leftRailRight = RAIL_EDGE_INSET + railWidth;
+  const scale = computeShellScale(viewport);
+  const isDesktop = viewport.width >= 1000;
+  const inset = (isDesktop ? 8 : RAIL_EDGE_INSET) * scale;
+  const railWidth = (isDesktop ? 74 : RAIL_WIDTH) * scale;
+  const bottomClear = (isDesktop ? 52 : BOTTOM_CLEARANCE) * scale;
+  const pullClear = isDesktop ? 44 * scale : 18;
+  const rightRailLeft = Math.max(inset, viewport.width - inset - railWidth);
+  const leftRailRight = inset + railWidth;
   const isRight = corner === 'bottom-right' || corner === 'top-right';
   const isBottom = corner === 'bottom-right' || corner === 'bottom-left';
+  const extraW = CARD_SIZE.width * (scale - 1);
+  const extraH = CARD_SIZE.height * (scale - 1);
   const preferred = {
-    x: isRight ? rightRailLeft - pullClear - CARD_SIZE.width : leftRailRight + pullClear,
+    x: isRight ? rightRailLeft - pullClear - CARD_SIZE.width : leftRailRight + pullClear + extraW,
     y: isBottom
-      ? viewport.height - BOTTOM_CLEARANCE - CARD_SIZE.height - 8
-      : TOP_CLEAR_Y + CARD_EDGE_MARGIN_PX,
+      ? viewport.height - bottomClear - CARD_SIZE.height - 8 * scale
+      : TOP_CLEAR_Y * scale + CARD_EDGE_MARGIN_PX + extraH,
   };
   const clamped = clampCardPosition(preferred, viewport);
   return { cubeX: clamped.x, cubeY: clamped.y };
@@ -138,13 +150,19 @@ function clampNumber(value: number, min: number, max: number): number {
  * allows (after a resize, fold, or stale save).
  */
 export function clampCardPosition(pos: CardPosition, viewport: ViewportSize): CardPosition {
+  const scale = computeShellScale(viewport);
+  const extraW = CARD_SIZE.width * (scale - 1);
+  const extraH = CARD_SIZE.height * (scale - 1);
+  const isDesktop = viewport.width >= 1000;
+  const leftClear = isDesktop ? (8 + 74) * scale + CARD_EDGE_MARGIN_PX : LEFT_RAIL_CLEAR_X;
+  const bottomClear = isDesktop ? 52 * scale : BOTTOM_CLEARANCE;
   const maxX = Math.max(0, viewport.width - CARD_EDGE_MARGIN_PX - CARD_SIZE.width);
-  const minX = Math.min(LEFT_RAIL_CLEAR_X, maxX);
+  const minX = Math.min(leftClear + extraW, maxX);
   const maxYRoom = Math.max(
     0,
-    viewport.height - Math.max(CARD_EDGE_MARGIN_PX, BOTTOM_CLEARANCE) - CARD_SIZE.height,
+    viewport.height - Math.max(CARD_EDGE_MARGIN_PX, bottomClear) - CARD_SIZE.height,
   );
-  const minY = Math.min(TOP_CLEAR_Y + CARD_EDGE_MARGIN_PX, maxYRoom);
+  const minY = Math.min(TOP_CLEAR_Y * scale + CARD_EDGE_MARGIN_PX + extraH, maxYRoom);
   const maxY = Math.max(minY, maxYRoom);
   const x = Number.isFinite(pos.x) ? pos.x : minX;
   const y = Number.isFinite(pos.y) ? pos.y : minY;
