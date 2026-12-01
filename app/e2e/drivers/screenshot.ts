@@ -13,6 +13,8 @@ export async function expectV2Screenshot(
   await expect(page).toHaveScreenshot(name, {
     animations: 'disabled',
     maxDiffPixelRatio: 0.01,
-    mask: [page.getByTestId('world-view-canvas'), page.locator('canvas'), ...extraMasks],
+    // Hide the WebGL canvases instead of masking them: a full-window canvas mask would paint over the chrome.
+    style: 'canvas { visibility: hidden !important; }',
+    mask: [...extraMasks],
   });
 }
