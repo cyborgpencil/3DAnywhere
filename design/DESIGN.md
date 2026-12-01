@@ -508,5 +508,11 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
   - **Apply fix** applies the Q6.1 fix to the first blocker, re-solves the node to the lift point, and lands fix + move as one undo step (rolling back any partial pre-block drag movement first so one Undo restores the pre-drag document); with two blockers, the first is fixed and the hint appends `(+1 more)` — OK?
   - Desktop shows the same bottom prompt with `Enter` = Apply fix and `Esc` = Not now, and phone Back / `Esc` = Not now; moving the pointer to hover/click the prompt keeps it open until answered or a new tap/drag/tool/menu starts — OK?
   - Dialog shortcut badges on desktop (2026-12-01): on desktop (`lastInputDevice === 'mouse'`), prompt buttons show inline `Esc` / `Enter` `<kbd>` badges (`>= 11 px`, styled like `DesktopTooltip` badges) with `aria-keyshortcuts="Escape"` / `"Enter"` and no `data-tooltip` so tooltips never cover the prompt message, while touch and pen keep plain buttons without badges — OK?
+- **3D viewport look (2026-12-01, guesses to confirm):**
+  - Studio key is world-fixed from the upper front-right (`+X`, `−Y`, `+Z`), with a softer fill from the lower back-left and a hemisphere sky/ground tint (no flat ambient) — OK?
+  - Solids stay in the current grey family, matte (`roughness 0.6`, `metalness 0`) with a slight specular from the key — OK?
+  - Feature edges use a `30°` threshold, thin dark lines at about `35%` opacity, rebuilt with the solid — OK?
+  - The sketch-plane grid fades with distance, and a soft contact shadow sits under solids (low-resolution blurred directional shadow on a catcher plane) — OK?
+  - The 3D background is a subtle vertical gradient in the `#1b1e21` family; the 2D sketch canvas is unchanged — OK?
 - **Follow-ups (open, 2026-11-30):**
   - Code cleanup: the dimension tool's internal `swapConflictDimId` path is no longer reachable from the UI and should be removed.

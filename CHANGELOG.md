@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-01
 
+- **3D viewport studio look** (`feat/desktop-integration`, DE-21 item 0): world-fixed key + fill + hemisphere (no flat ambient), matte `MeshStandardMaterial` (roughness 0.6), `EdgesGeometry` feature lines at 30° / 35% opacity, distance-faded sketch-plane grid, soft `ShadowMaterial` contact shadow (512² PCF, radius 4), and a `#1b1e21`-family vertical gradient. Antialias and a pixel-ratio cap of 2 stay on. The 2D sketch canvas is unchanged. Guesses are in `ARCHITECTURE.md` §18 item 15 and `design/DESIGN.md` §15.
+  - _Why:_ the solid view read as flat Lambert lighting on a flat clear colour. _Old files:_ none.
+
 - **Frames: the approved view cube and fan in every v2 frame** (design only; no app change). `main-ui-inner-v2`, `main-ui-inner-v2-outliner`, `desk-01-sketch-main` and the 16 sketch frames were re-rendered in place with the camera-synced cube and the `Ortho | Persp`, `90° CCW`, `90° CW`, `Fit`, `Look at…` fan of `view-cube-01-rotate-lock.png`, drawn by one shared block in `design\mockup-kit\view_cube_kit.py` (FRONT, RIGHT, TOP in Part and 3D view; TOP only in Ortho on the XY sketch plane). The desktop cube moved left to clear the `STR` slider. Registry and `design\view-cube\README.md` updated.
   - _Why:_ the older frames still drew the previous cube and 6-button fan. _Old files:_ none (frames re-rendered in place).
 

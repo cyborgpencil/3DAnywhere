@@ -1,16 +1,13 @@
 import {
-  AmbientLight,
   BufferGeometry,
   Color,
-  DirectionalLight,
-  DoubleSide,
   Float32BufferAttribute,
   Line,
   LineBasicMaterial,
   Mesh,
-  MeshLambertMaterial,
 } from 'three';
 import type { Scene } from 'three';
+import { addStudioRig, createFeatureEdges, createSolidMaterial } from './worldLook';
 
 export const SOLID_COLOR = 0xc5ccd1;
 export const SOLID_PREVIEW = 0x1fd1c1;
@@ -64,13 +61,6 @@ function faceSelected(
   return selected.some(
     (item) => item.handleId === handleId && item.kind === 'face' && item.faceId === faceId,
   );
-}
-
-function addLights(scene: Scene): void {
-  scene.add(new AmbientLight(0xffffff, 0.7));
-  const dir = new DirectionalLight(0xffffff, 0.65);
-  dir.position.set(80, 120, 160);
-  scene.add(dir);
 }
 
 function triangleColor(
@@ -144,26 +134,18 @@ function addSolidMesh(
   geom.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geom.setAttribute('color', new Float32BufferAttribute(colors, 3));
   geom.computeVertexNormals();
-  const mat = new MeshLambertMaterial({
-    vertexColors: true,
-    transparent: Boolean(solid.preview),
-    opacity: solid.preview ? 0.72 : 1,
-    depthWrite: !solid.preview,
-    // Open-sketch surfaces have no inside, so draw both sides.
-    side: DoubleSide,
-  });
-  const mesh = new Mesh(geom, mat);
+  const mesh = new Mesh(geom, createSolidMaterial(Boolean(solid.preview)));
+  mesh.castShadow = !solid.preview;
   mesh.userData = { handleId: solid.handleId, featureId: solid.featureId, kind: 'body' };
   scene.add(mesh);
+  const featureEdges = createFeatureEdges(solid.mesh.positionsMm, solid.mesh.indices);
+  if (featureEdges) scene.add(featureEdges);
+  const highlight = selected.some((s) => s.handleId === solid.handleId && s.kind === 'edge');
   const edges = solid.mesh.edgePositionsMm;
-  if (edges !== undefined && edges.length >= 6) {
+  if (highlight && edges !== undefined && edges.length >= 6) {
     const edgeGeom = new BufferGeometry();
     edgeGeom.setAttribute('position', new Float32BufferAttribute(edges, 3));
-    const highlight = selected.some((s) => s.handleId === solid.handleId && s.kind === 'edge');
-    const edgeMat = new LineBasicMaterial({
-      color: highlight ? SOLID_SELECTED : 0x22272b,
-    });
-    scene.add(new Line(edgeGeom, edgeMat));
+    scene.add(new Line(edgeGeom, new LineBasicMaterial({ color: SOLID_SELECTED })));
   }
 }
 
@@ -176,7 +158,10 @@ export function addWorldSolids(
   if (solids.length === 0) {
     return;
   }
-  addLights(scene);
+  addStudioRig(
+    scene,
+    solids.map((solid) => solid.mesh.positionsMm),
+  );
   for (const solid of solids) {
     addSolidMesh(scene, solid, selected);
   }
