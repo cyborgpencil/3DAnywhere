@@ -15,7 +15,7 @@ import {
 } from './primitives';
 
 describe('sketch geometry primitives and arc math', () => {
-  it('computes line metrics, midpoints, and polar endpoints accurately', () => {
+  it('computes line metrics, rectangle corners/sizes, and 3-point arc math + sampling', () => {
     const start = { x: 10, y: 20 };
     const end = computeLineEndpointFromPolar(start, 50, 36.86989764584402);
     expect(end.x).toBeCloseTo(50, 3);
@@ -26,9 +26,7 @@ describe('sketch geometry primitives and arc math', () => {
     expect(metrics.angleDeg).toBeCloseTo(36.87, 2);
     expect(midpointMm(start, end)).toEqual({ x: 30, y: 35 });
     expect(distanceMm(start, end)).toBeCloseTo(50, 3);
-  });
 
-  it('computes 2-point rectangle corners and typed sizes preserving drag quadrant', () => {
     const opp = applyRectangleTypedSize({ x: 0, y: 0 }, { x: -12, y: 8 }, 60, 40);
     expect(opp).toEqual({ x: -60, y: 40 });
 
@@ -41,28 +39,26 @@ describe('sketch geometry primitives and arc math', () => {
       { x: 60, y: 40 },
       { x: 0, y: 40 },
     ]);
-  });
 
-  it('solves 3-point arc matching the sketch.py R=24.25, 120 deg case and sampling', () => {
-    const start = { x: 65, y: 75 };
-    const end = { x: 107, y: 75 };
-    const midFromSweep = computeArcThroughPointFromSweep(start, end, 120, 1);
-    const arc = computeThreePointArc(start, end, midFromSweep);
+    const aStart = { x: 65, y: 75 };
+    const aEnd = { x: 107, y: 75 };
+    const midFromSweep = computeArcThroughPointFromSweep(aStart, aEnd, 120, 1);
+    const arc = computeThreePointArc(aStart, aEnd, midFromSweep);
 
     expect(arc.isCollinear).toBe(false);
     expect(arc.chordMm).toBeCloseTo(42, 4);
     expect(arc.sweepDeg).toBeCloseTo(120, 2);
     expect(arc.radiusMm).toBeCloseTo(24.2487, 2);
 
-    const midFromRadius = computeArcThroughPointFromRadius(start, end, 24.2487113, 1);
-    const arc2 = computeThreePointArc(start, end, midFromRadius);
+    const midFromRadius = computeArcThroughPointFromRadius(aStart, aEnd, 24.2487113, 1);
+    const arc2 = computeThreePointArc(aStart, aEnd, midFromRadius);
     expect(arc2.sweepDeg).toBeCloseTo(120, 1);
     expect(arc2.radiusMm).toBeCloseTo(24.25, 2);
 
     const sampled = sampleArcPoints(arc, 8);
     expect(sampled).toHaveLength(9);
-    expect(sampled[0]).toEqual(start);
-    expect(sampled[8]).toEqual(end);
+    expect(sampled[0]).toEqual(aStart);
+    expect(sampled[8]).toEqual(aEnd);
 
     const collinear = computeThreePointArc({ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 10, y: 0 });
     expect(collinear.isCollinear).toBe(true);

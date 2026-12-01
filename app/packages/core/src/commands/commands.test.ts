@@ -54,7 +54,7 @@ function makeSketch(id: string, parentId: string, planeId: string): SketchNode {
 }
 
 describe('commands and document factory', () => {
-  it('creates a valid initial document with Assembly 1, Component 1, and base planes', () => {
+  it('creates documents and applies/reverses project, tree, sketch, dimension, and merge commands', () => {
     const doc = createDocument({
       name: 'Bracket',
       idGenerator: createSeqIdGenerator(),
@@ -70,13 +70,10 @@ describe('commands and document factory', () => {
 
     const compChildren = getNodeChildren(doc, doc.activeComponentId);
     expect(compChildren.map((n) => n.name)).toEqual(['XY Plane', 'XZ Plane', 'YZ Plane']);
-  });
 
-  it('produces reversible Immer patches via createCommand and project commands', () => {
-    const doc = createDocument({ idGenerator: createSeqIdGenerator() });
+    // Reversible Immer patches via createCommand and project commands
     const rename = renameProjectCommand('Housing');
     const r1 = rename.apply(doc);
-
     expect(r1.nextDoc.name).toBe('Housing');
     expect(r1.patches.length).toBeGreaterThan(0);
     expect(applyStatePatches(r1.nextDoc, r1.inversePatches)).toEqual(doc);
@@ -90,15 +87,11 @@ describe('commands and document factory', () => {
     expect(noop.patches).toEqual([]);
     expect(noop.inversePatches).toEqual([]);
     expect(noop.nextDoc).toBe(doc);
-  });
 
-  it('applies and reverses Outliner tree commands including recursive node removal', () => {
+    // Outliner tree commands and recursive node removal
     const doc0 = createDocument({ idGenerator: createSeqIdGenerator() });
-    const compChildren = getNodeChildren(doc0, doc0.activeComponentId);
-    const xyPlane = compChildren[0];
-    if (!xyPlane) {
-      throw new Error('Expected XY base plane');
-    }
+    const xyPlane = getNodeChildren(doc0, doc0.activeComponentId)[0];
+    if (!xyPlane) throw new Error('Expected XY base plane');
 
     const folderId = 'folder-1';
     const sketchId = 'sketch-1';
@@ -137,46 +130,40 @@ describe('commands and document factory', () => {
     expect(doc8.nodes[bodyId]?.locked).toBe(true);
     expect(doc8.activeSketchId).toBe(sketchId);
 
-    // Removing the folder removes the nested sketch and clears activeSketchId.
     const removedResult = removeNodeCommand(folderId).apply(doc8);
     expect(removedResult.nextDoc.nodes[folderId]).toBeUndefined();
     expect(removedResult.nextDoc.nodes[sketchId]).toBeUndefined();
     expect(removedResult.nextDoc.activeSketchId).toBeNull();
     expect(applyStatePatches(removedResult.nextDoc, removedResult.inversePatches)).toEqual(doc8);
-  });
 
-  it('adds, updates, and removes sketch entities and constraints cleanly', () => {
-    const doc0 = createDocument({ idGenerator: createSeqIdGenerator() });
-    const xyPlaneId = getNodeChildren(doc0, doc0.activeComponentId)[0]?.id ?? '';
-    const sketchId = 'sketch-1';
-    const doc1 = addNodeCommand(makeSketch(sketchId, doc0.activeComponentId, xyPlaneId)).apply(
-      doc0,
+    // Sketch entities and constraints
+    const entDoc0 = createDocument({ idGenerator: createSeqIdGenerator() });
+    const xyId = getNodeChildren(entDoc0, entDoc0.activeComponentId)[0]?.id ?? '';
+    const entDoc1 = addNodeCommand(makeSketch(sketchId, entDoc0.activeComponentId, xyId)).apply(
+      entDoc0,
     ).nextDoc;
-
-    const doc2 = addSketchEntityCommand(sketchId, {
+    const entDoc2 = addSketchEntityCommand(sketchId, {
       id: 'pt-1',
       kind: 'point',
       xMm: 10,
       yMm: 20,
       construction: false,
-    }).apply(doc1).nextDoc;
-
-    const doc3 = addSketchEntityCommand(sketchId, {
+    }).apply(entDoc1).nextDoc;
+    const entDoc3 = addSketchEntityCommand(sketchId, {
       id: 'cir-1',
       kind: 'circle',
       centerPointId: 'pt-1',
       diameterMm: 30,
       construction: false,
-    }).apply(doc2).nextDoc;
-
-    const doc4 = updateSketchPointCommand(sketchId, 'pt-1', 25, 40).apply(doc3).nextDoc;
-    const doc5 = addSketchConstraintCommand(sketchId, {
+    }).apply(entDoc2).nextDoc;
+    const entDoc4 = updateSketchPointCommand(sketchId, 'pt-1', 25, 40).apply(entDoc3).nextDoc;
+    const entDoc5 = addSketchConstraintCommand(sketchId, {
       id: 'c-1',
       kind: 'fix',
       entityIds: ['pt-1'],
-    }).apply(doc4).nextDoc;
+    }).apply(entDoc4).nextDoc;
 
-    const sketch = getSketchNode(doc5, sketchId);
+    const sketch = getSketchNode(entDoc5, sketchId);
     expect(sketch?.entities['pt-1']).toEqual({
       id: 'pt-1',
       kind: 'point',
@@ -193,17 +180,15 @@ describe('commands and document factory', () => {
     });
     expect(sketch?.constraints['c-1']?.kind).toBe('fix');
 
-    const rDelC = deleteSketchConstraintCommand(sketchId, 'c-1').apply(doc5);
+    const rDelC = deleteSketchConstraintCommand(sketchId, 'c-1').apply(entDoc5);
     expect(getSketchNode(rDelC.nextDoc, sketchId)?.constraints['c-1']).toBeUndefined();
-    expect(applyStatePatches(rDelC.nextDoc, rDelC.inversePatches)).toEqual(doc5);
+    expect(applyStatePatches(rDelC.nextDoc, rDelC.inversePatches)).toEqual(entDoc5);
 
     const rDelE = removeSketchEntityCommand(sketchId, 'cir-1').apply(rDelC.nextDoc);
     expect(getSketchNode(rDelE.nextDoc, sketchId)?.entities['cir-1']).toBeUndefined();
     expect(applyStatePatches(rDelE.nextDoc, rDelE.inversePatches)).toEqual(rDelC.nextDoc);
-  });
 
-  it('rejects invalid tree and sketch targets', () => {
-    const doc = createDocument({ idGenerator: createSeqIdGenerator() });
+    // Rejects invalid targets
     expect(() => removeNodeCommand(doc.rootAssemblyId).apply(doc)).toThrow();
     expect(() => renameNodeCommand('missing', 'X').apply(doc)).toThrow();
     expect(() => setActiveSketchCommand(doc.activeComponentId).apply(doc)).toThrow();
@@ -216,67 +201,66 @@ describe('commands and document factory', () => {
         construction: false,
       }).apply(doc),
     ).toThrow();
-  });
 
-  it('creates sketches on XY plane, manages dimensions and circle updates, and merges points cleanly', () => {
-    const doc0 = createDocument({ idGenerator: createSeqIdGenerator() });
-    const xyPlaneId = findBasePlaneId(doc0, 'XY');
+    // Create sketch, dimensions, circle update, and merge points
+    const mDoc0 = createDocument({ idGenerator: createSeqIdGenerator() });
+    const xyPlaneId = findBasePlaneId(mDoc0, 'XY');
     expect(xyPlaneId).toBeDefined();
 
-    const rCreate = createSketchCommand({ id: 'sk-1' }).apply(doc0);
+    const rCreate = createSketchCommand({ id: 'sk-1' }).apply(mDoc0);
     expect(rCreate.nextDoc.activeSketchId).toBe('sk-1');
     const createdSketch = getSketchNode(rCreate.nextDoc, 'sk-1');
     expect(createdSketch?.planeId).toBe(xyPlaneId);
     expect(createdSketch?.name).toBe('Sketch 1');
-    expect(applyStatePatches(rCreate.nextDoc, rCreate.inversePatches)).toEqual(doc0);
+    expect(applyStatePatches(rCreate.nextDoc, rCreate.inversePatches)).toEqual(mDoc0);
 
-    let doc = rCreate.nextDoc;
-    doc = addSketchEntityCommand('sk-1', {
+    let mDoc = rCreate.nextDoc;
+    mDoc = addSketchEntityCommand('sk-1', {
       id: 'p1',
       kind: 'point',
       xMm: 0,
       yMm: 0,
       construction: false,
-    }).apply(doc).nextDoc;
-    doc = addSketchEntityCommand('sk-1', {
+    }).apply(mDoc).nextDoc;
+    mDoc = addSketchEntityCommand('sk-1', {
       id: 'p2',
       kind: 'point',
       xMm: 40,
       yMm: 0,
       construction: false,
-    }).apply(doc).nextDoc;
-    doc = addSketchEntityCommand('sk-1', {
+    }).apply(mDoc).nextDoc;
+    mDoc = addSketchEntityCommand('sk-1', {
       id: 'p3',
       kind: 'point',
       xMm: 2,
       yMm: 1,
       construction: false,
-    }).apply(doc).nextDoc;
-    doc = addSketchEntityCommand('sk-1', {
+    }).apply(mDoc).nextDoc;
+    mDoc = addSketchEntityCommand('sk-1', {
       id: 'l1',
       kind: 'line',
       startPointId: 'p1',
       endPointId: 'p2',
       construction: false,
-    }).apply(doc).nextDoc;
-    doc = addSketchEntityCommand('sk-1', {
+    }).apply(mDoc).nextDoc;
+    mDoc = addSketchEntityCommand('sk-1', {
       id: 'l2',
       kind: 'line',
       startPointId: 'p2',
       endPointId: 'p3',
       construction: false,
-    }).apply(doc).nextDoc;
-    doc = addSketchEntityCommand('sk-1', {
+    }).apply(mDoc).nextDoc;
+    mDoc = addSketchEntityCommand('sk-1', {
       id: 'c1',
       kind: 'circle',
       centerPointId: 'p3',
       diameterMm: 10,
       construction: false,
-    }).apply(doc).nextDoc;
-    doc = updateSketchCircleCommand('sk-1', 'c1', 24).apply(doc).nextDoc;
-    expect(getSketchNode(doc, 'sk-1')?.entities['c1']).toMatchObject({ diameterMm: 24 });
+    }).apply(mDoc).nextDoc;
+    mDoc = updateSketchCircleCommand('sk-1', 'c1', 24).apply(mDoc).nextDoc;
+    expect(getSketchNode(mDoc, 'sk-1')?.entities['c1']).toMatchObject({ diameterMm: 24 });
 
-    doc = addSketchDimensionCommand('sk-1', {
+    mDoc = addSketchDimensionCommand('sk-1', {
       id: 'd-len',
       kind: 'length',
       entityIds: ['l2'],
@@ -284,8 +268,8 @@ describe('commands and document factory', () => {
       locked: true,
       reference: false,
       labelOffsetMm: { x: 0, y: 4 },
-    }).apply(doc).nextDoc;
-    doc = addSketchDimensionCommand('sk-1', {
+    }).apply(mDoc).nextDoc;
+    mDoc = addSketchDimensionCommand('sk-1', {
       id: 'd-pt',
       kind: 'distance',
       entityIds: ['p1', 'p3'],
@@ -293,24 +277,23 @@ describe('commands and document factory', () => {
       locked: true,
       reference: false,
       labelOffsetMm: { x: 0, y: 4 },
-    }).apply(doc).nextDoc;
-    doc = updateSketchDimensionCommand('sk-1', 'd-len', { value: 40, locked: false }).apply(
-      doc,
+    }).apply(mDoc).nextDoc;
+    mDoc = updateSketchDimensionCommand('sk-1', 'd-len', { value: 40, locked: false }).apply(
+      mDoc,
     ).nextDoc;
-    expect(getSketchNode(doc, 'sk-1')?.dimensions['d-len']).toMatchObject({
+    expect(getSketchNode(mDoc, 'sk-1')?.dimensions['d-len']).toMatchObject({
       value: 40,
       locked: false,
     });
 
-    const merged = mergeSketchPointsCommand('sk-1', 'p3', 'p1').apply(doc);
+    const merged = mergeSketchPointsCommand('sk-1', 'p3', 'p1').apply(mDoc);
     const mergedSketch = getSketchNode(merged.nextDoc, 'sk-1');
     expect(mergedSketch?.entities['p3']).toBeUndefined();
     expect(mergedSketch?.entities['l2']).toMatchObject({ startPointId: 'p2', endPointId: 'p1' });
     expect(mergedSketch?.entities['c1']).toMatchObject({ centerPointId: 'p1' });
-    // Distance between p1 and merged p3=p1 collapsed and is pruned; d-len stays.
     expect(mergedSketch?.dimensions['d-pt']).toBeUndefined();
     expect(mergedSketch?.dimensions['d-len']).toBeDefined();
-    expect(applyStatePatches(merged.nextDoc, merged.inversePatches)).toEqual(doc);
+    expect(applyStatePatches(merged.nextDoc, merged.inversePatches)).toEqual(mDoc);
 
     const removedDim = removeSketchDimensionCommand('sk-1', 'd-len').apply(merged.nextDoc);
     expect(getSketchNode(removedDim.nextDoc, 'sk-1')?.dimensions['d-len']).toBeUndefined();

@@ -12,8 +12,8 @@ import {
   type NumberPadKey,
 } from './numberPadLogic';
 
-describe('numberPadLogic', () => {
-  it('replaces initial value on first digit, supports decimals, and parses 0.01 precision', () => {
+describe('numberPadLogic and expression math', () => {
+  it('types, validates bounds, cycles Next, maps hardware keys, and evaluates expressions', () => {
     let state = openNumberPad({
       key: 'width',
       label: 'W',
@@ -33,7 +33,7 @@ describe('numberPadLogic', () => {
     state = pressNumberPadKey(state, '.');
     state = pressNumberPadKey(state, '2');
     state = pressNumberPadKey(state, '5');
-    state = pressNumberPadKey(state, '.'); // second dot ignored
+    state = pressNumberPadKey(state, '.');
     expect(state.buffer).toBe('60.25');
     expect(parseNumberPadValue(state.buffer, state.min)).toBe(60.25);
 
@@ -41,9 +41,7 @@ describe('numberPadLogic', () => {
     expect(state.buffer).toBe('60.2');
     expect(roundMmPrecision(12.3456)).toBe(12.35);
     expect(formatNumericValue(null)).toBe('—');
-  });
 
-  it('respects allowNegative and validates min/max bounds', () => {
     let posOnly = openNumberPad({
       key: 'diameter',
       label: 'Ø',
@@ -71,9 +69,7 @@ describe('numberPadLogic', () => {
 
     expect(parseNumberPadValue('0', 0.01)).toBeNull();
     expect(parseNumberPadValue('400', 1, 359)).toBeNull();
-  });
 
-  it('cycles Next fields and maps hardware keyboard keys', () => {
     expect(getNextNumericFieldKey(['width', 'height', 'startX', 'startY'], 'width')).toBe('height');
     expect(getNextNumericFieldKey(['width', 'height', 'startX', 'startY'], 'startY')).toBe('width');
     expect(mapKeyboardKeyToPadKey('7')).toBe('7');
@@ -82,15 +78,17 @@ describe('numberPadLogic', () => {
     expect(mapKeyboardKeyToPadKey('+')).toBe('+');
     expect(mapKeyboardKeyToPadKey('Backspace')).toBe('backspace');
     expect(mapKeyboardKeyToPadKey('Enter')).toBeNull();
-  });
-});
 
-describe('number pad math (DESIGN.md §5)', () => {
-  const field = { key: 'w', label: 'Width', unit: 'mm', allowNegative: false, initialValue: null };
-  const typeKeys = (keys: readonly NumberPadKey[]) =>
-    keys.reduce((st, k) => pressNumberPadKey(st, k), openNumberPad(field));
+    const field = {
+      key: 'w',
+      label: 'Width',
+      unit: 'mm',
+      allowNegative: false,
+      initialValue: null,
+    };
+    const typeKeys = (keys: readonly NumberPadKey[]) =>
+      keys.reduce((st, k) => pressNumberPadKey(st, k), openNumberPad(field));
 
-  it('evaluates simple expressions', () => {
     expect(evaluateNumberPadExpression('20+5')).toBe(25);
     expect(evaluateNumberPadExpression('3*4-1')).toBe(11);
     expect(evaluateNumberPadExpression('(10+2)/4')).toBe(3);
@@ -98,23 +96,17 @@ describe('number pad math (DESIGN.md §5)', () => {
     expect(evaluateNumberPadExpression('20+')).toBeNull();
     expect(evaluateNumberPadExpression('5/0')).toBeNull();
     expect(evaluateNumberPadExpression('abc')).toBeNull();
-  });
 
-  it('types 20+5 on the pad and parses it to 25', () => {
     const st = typeKeys(['2', '0', '+', '5']);
     expect(st.buffer).toBe('20+5');
     expect(isNumberPadExpression(st.buffer)).toBe(true);
     expect(parseNumberPadValue(st.buffer, 0)).toBe(25);
-  });
 
-  it('replaces a trailing operator instead of stacking and ignores a leading one', () => {
     expect(typeKeys(['+']).buffer).toBe('');
     expect(typeKeys(['8', '+', '*']).buffer).toBe('8*');
     expect(typeKeys(['1', '.', '5', '+', '.', '5']).buffer).toBe('1.5+0.5');
     expect(parseNumberPadValue('1.5+0.5')).toBe(2);
-  });
 
-  it('applies min/max to the evaluated result', () => {
     expect(parseNumberPadValue('5-10', 0)).toBeNull();
     expect(parseNumberPadValue('5+10', 0)).toBe(15);
   });

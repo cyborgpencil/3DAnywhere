@@ -44,7 +44,7 @@ function sampleSketch(): SketchNode {
 }
 
 describe('constraints rules, icons, picking, and dimension placement', () => {
-  it('matches 3dv-05 applicability for 2 lines and all other pick combinations', () => {
+  it('validates 11 constraints, picks, unit formats, placements, and coincident closed loop', () => {
     const sketch = sampleSketch();
     expect(CONSTRAINT_DEFINITIONS).toHaveLength(11);
 
@@ -79,10 +79,7 @@ describe('constraints rules, icons, picking, and dimension placement', () => {
     const firstBuilt = built[0];
     if (!firstBuilt) throw new Error('Expected built constraint');
     expect(formatConstraintDescription(sketch, firstBuilt)).toBe('Horizontal · Line 1');
-  });
 
-  it('picks points before curves and formats deterministic entity display names', () => {
-    const sketch = sampleSketch();
     expect(pickSketchEntity(sketch, { x: 0.5, y: 0.5 }, 4).entityId).toBe('p1');
     expect(pickSketchEntity(sketch, { x: 30, y: 1 }, 4).entityId).toBe('l1');
     expect(pickSketchEntity(sketch, { x: 15, y: 0 }, 4).entityId).toBe('l1');
@@ -90,16 +87,14 @@ describe('constraints rules, icons, picking, and dimension placement', () => {
     expect(getEntityDisplayName(sketch, 'p1')).toBe('Node 1');
     expect(getEntityDisplayName(sketch, 'l3')).toBe('Line 3');
     expect(getEntityDisplayName(sketch, 'c1')).toBe('Circle 1');
-  });
 
-  it('formats mm (0.01), inches (0.001), angles (degrees), and computes dimension/constraint placements', () => {
-    const sketch = sampleSketch();
     const mm = defaultUnitSettings('mm');
     const inches = defaultUnitSettings('in');
 
     expect(formatDimensionDisplayValue('length', 25.4, mm)).toBe('25.40');
     expect(formatDimensionDisplayValue('length', 25.4, inches)).toBe('1.000');
     expect(formatDimensionDisplayValue('angle', 120, inches)).toBe('120.00°');
+    expect(formatDimensionLabelText('angle', 45, inches, false)).toBe('∠ 45.00°');
     expect(formatDimensionLabelText('length', 60, mm, true)).toBe('(60.00)');
     expect(formatDimensionLabelText('diameter', 30, mm, false)).toBe('Ø 30.00');
     expect(formatDimensionLabelText('distance-x', 25, mm, false)).toBe('X 25.00');
@@ -115,10 +110,8 @@ describe('constraints rules, icons, picking, and dimension placement', () => {
     const icons = computeConstraintIconPlacements(sketch, 4);
     expect(icons).toHaveLength(3);
     expect(icons.map((i) => i.glyph)).toEqual(['H', 'V', '⊗']);
-  });
 
-  it('detects a closed profile when two open endpoints are joined by a coincident constraint', () => {
-    const sketch: SketchNode = {
+    const coincSketch: SketchNode = {
       id: 'sk-coinc',
       kind: 'sketch',
       name: 'Sketch 1',
@@ -140,7 +133,7 @@ describe('constraints rules, icons, picking, and dimension placement', () => {
         c1: { id: 'c1', kind: 'coincident', entityIds: ['p1', 'p4'] },
       },
     };
-    const analysis = detectSketchProfiles(sketch);
+    const analysis = detectSketchProfiles(coincSketch);
     expect(analysis.profiles).toHaveLength(1);
     expect(analysis.openEndPointIds).toHaveLength(0);
   });

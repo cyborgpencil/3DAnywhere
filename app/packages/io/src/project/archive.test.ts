@@ -5,7 +5,7 @@ import { ImportSafetyError } from '../safety/caps';
 import { packProjectArchive, unpackProjectArchive } from './archive';
 
 describe('project archive', () => {
-  it('round-trips a schema 1 document and import attachments', () => {
+  it('round-trips a schema 1 .3da archive and refuses newer schemas or missing manifests', () => {
     const document = createDocument({ name: 'Bracket.3da' });
     const stl = new Uint8Array([0, 1, 2, 3]);
     const packed = packProjectArchive({
@@ -21,12 +21,10 @@ describe('project archive', () => {
     expect(opened.document.name).toBe('Bracket.3da');
     expect(opened.document.id).toBe(document.id);
     expect(Array.from(opened.attachments['imports/body-1.stl'] ?? [])).toEqual([0, 1, 2, 3]);
-  });
 
-  it('refuses a newer schema and a missing manifest', () => {
-    const document = { ...createDocument({ name: 'Future.3da' }), schemaVersion: 99 };
-    const packed = packProjectArchive({ document, savedAt: 1 });
-    expect(() => unpackProjectArchive(packed)).toThrow(ImportSafetyError);
+    const futureDoc = { ...createDocument({ name: 'Future.3da' }), schemaVersion: 99 };
+    const packedFuture = packProjectArchive({ document: futureDoc, savedAt: 1 });
+    expect(() => unpackProjectArchive(packedFuture)).toThrow(ImportSafetyError);
     const empty = zipSync({ 'readme.txt': strToU8('nope') });
     expect(() => unpackProjectArchive(empty)).toThrow(ImportSafetyError);
   });

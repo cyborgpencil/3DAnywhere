@@ -12,7 +12,7 @@ function deferred(): { readonly promise: Promise<void>; readonly resolve: () => 
 }
 
 describe('createKernelRequestQueue', () => {
-  it('runs commit requests in strict FIFO order and ahead of preview/job lanes', async () => {
+  it('enforces FIFO commits, latest-wins previews, cancel/AbortSignal, and structured-clone messages', async () => {
     const queue = createKernelRequestQueue();
     const order: string[] = [];
     const gate = deferred();
@@ -57,103 +57,94 @@ describe('createKernelRequestQueue', () => {
       await Promise.all([first.promise, secondCommit.promise, preview.promise, job.promise]),
     ).toEqual(['c1', 'c2', 'p1', 'j1']);
     expect(order).toEqual(['commit-1-start', 'commit-1-end', 'commit-2', 'preview-1', 'job-1']);
-  });
 
-  it('uses latest-wins superseding for preview requests (both running and queued)', async () => {
-    const queue = createKernelRequestQueue();
-    const gate = deferred();
+    // Latest-wins superseding for preview requests (running and queued)
+    const prevQueue = createKernelRequestQueue();
+    const prevGate = deferred();
     let firstCompletedAfterGate = false;
-
-    const p1 = queue.enqueue({
+    const p1 = prevQueue.enqueue({
       lane: 'preview',
       op: 'tessellate',
       requestId: 'p-1',
       execute: async (ctx) => {
-        await gate.promise;
+        await prevGate.promise;
         if (!ctx.isCancelled()) {
           firstCompletedAfterGate = true;
         }
         return 'first';
       },
     });
-    const p2 = queue.enqueue({
+    const p2 = prevQueue.enqueue({
       lane: 'preview',
       op: 'tessellate',
       requestId: 'p-2',
       execute: () => 'second',
     });
-    const p3 = queue.enqueue({
+    const p3 = prevQueue.enqueue({
       lane: 'preview',
       op: 'tessellate',
       requestId: 'p-3',
       execute: () => 'third',
     });
-
-    gate.resolve();
-
-    const results = await Promise.allSettled([p1.promise, p2.promise, p3.promise]);
-    expect(results[0].status).toBe('rejected');
-    expect(results[1].status).toBe('rejected');
-    if (results[0].status === 'rejected') {
-      expect(isKernelError(results[0].reason) && results[0].reason.code).toBe('superseded');
+    prevGate.resolve();
+    const prevResults = await Promise.allSettled([p1.promise, p2.promise, p3.promise]);
+    expect(prevResults[0].status).toBe('rejected');
+    expect(prevResults[1].status).toBe('rejected');
+    if (prevResults[0].status === 'rejected') {
+      expect(isKernelError(prevResults[0].reason) && prevResults[0].reason.code).toBe('superseded');
     }
-    if (results[1].status === 'rejected') {
-      expect(isKernelError(results[1].reason) && results[1].reason.code).toBe('superseded');
+    if (prevResults[1].status === 'rejected') {
+      expect(isKernelError(prevResults[1].reason) && prevResults[1].reason.code).toBe('superseded');
     }
-    expect(results[2]).toEqual({ status: 'fulfilled', value: 'third' });
+    expect(prevResults[2]).toEqual({ status: 'fulfilled', value: 'third' });
     expect(firstCompletedAfterGate).toBe(false);
-  });
 
-  it('supports explicit cancel, cancelLane, and AbortSignal cancellation', async () => {
-    const queue = createKernelRequestQueue();
-    const gate = deferred();
-
-    const blocker = queue.enqueue({
+    // Explicit cancel, cancelLane, and AbortSignal cancellation
+    const cancelQueue = createKernelRequestQueue();
+    const cancelGate = deferred();
+    const blocker = cancelQueue.enqueue({
       lane: 'commit',
       op: 'rebuild',
       requestId: 'req-block',
       execute: async () => {
-        await gate.promise;
+        await cancelGate.promise;
         return 'ok';
       },
     });
-
-    const jobA = queue.enqueue({
+    const jobA = cancelQueue.enqueue({
       lane: 'job',
       op: 'exportStep',
       requestId: 'req-job-a',
       execute: () => 'a',
     });
     const controller = new AbortController();
-    const jobB = queue.enqueue({
+    const jobB = cancelQueue.enqueue({
       lane: 'job',
       op: 'exportMesh',
       requestId: 'req-job-b',
       signal: controller.signal,
       execute: () => 'b',
     });
-
-    expect(queue.cancel('req-job-a')).toBe(true);
-    expect(queue.cancel('missing-id')).toBe(false);
+    expect(cancelQueue.cancel('req-job-a')).toBe(true);
+    expect(cancelQueue.cancel('missing-id')).toBe(false);
     controller.abort();
 
     const preAbortedController = new AbortController();
     preAbortedController.abort();
-    const preAborted = queue.enqueue({
+    const preAborted = cancelQueue.enqueue({
       lane: 'job',
       op: 'importStep',
       signal: preAbortedController.signal,
       execute: () => 'never',
     });
-
-    gate.resolve();
+    cancelGate.resolve();
     await expect(blocker.promise).resolves.toBe('ok');
     await expect(jobA.promise).rejects.toMatchObject({ code: 'cancelled' });
     await expect(jobB.promise).rejects.toMatchObject({ code: 'cancelled' });
     await expect(preAborted.promise).rejects.toMatchObject({ code: 'cancelled' });
 
     const gate2 = deferred();
-    const j1 = queue.enqueue({
+    const j1 = cancelQueue.enqueue({
       lane: 'job',
       op: 'exportStep',
       execute: async () => {
@@ -161,19 +152,18 @@ describe('createKernelRequestQueue', () => {
         return '1';
       },
     });
-    const j2 = queue.enqueue({
+    const j2 = cancelQueue.enqueue({
       lane: 'job',
       op: 'exportStep',
       execute: () => '2',
     });
-    expect(queue.cancelLane('job')).toBe(2);
+    expect(cancelQueue.cancelLane('job')).toBe(2);
     gate2.resolve();
     await expect(j1.promise).rejects.toBeInstanceOf(KernelError);
     await expect(j2.promise).rejects.toBeInstanceOf(KernelError);
-    expect(queue.pendingCount()).toBe(0);
-  });
+    expect(cancelQueue.pendingCount()).toBe(0);
 
-  it('keeps protocol worker messages structured-clone-safe', () => {
+    // Structured-clone-safe worker messages
     const req: KernelWorkerRequestMessage = {
       kind: 'request',
       requestId: 'r-1',
@@ -206,7 +196,6 @@ describe('createKernelRequestQueue', () => {
         },
       },
     };
-
     expect(structuredClone(req)).toEqual(req);
     expect(structuredClone(res)).toEqual(res);
   });

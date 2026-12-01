@@ -11,7 +11,7 @@ const BASE_IDLE: BackUiState = {
 };
 
 describe('back and escape order controller', () => {
-  it('follows Back order: overlays/menus -> active tool (with prompt) -> confirm leave app -> allow exit', () => {
+  it('follows Back and Escape close/leave priority and never quits on idle Escape', () => {
     expect(
       resolveBackAction({
         ...BASE_IDLE,
@@ -57,13 +57,10 @@ describe('back and escape order controller', () => {
     ).toBe('leave-tool');
 
     expect(resolveBackAction(BASE_IDLE)).toBe('prompt-leave-app');
-
     expect(resolveBackAction({ ...BASE_IDLE, leaveAppPromptOpen: true })).toBe(
       'allow-browser-exit',
     );
-  });
 
-  it('follows Escape order and never quits the app when idle', () => {
     expect(resolveEscapeAction(BASE_IDLE)).toBe('noop');
     expect(resolveEscapeAction({ ...BASE_IDLE, leaveAppPromptOpen: true })).toBe(
       'close-leave-app-prompt',

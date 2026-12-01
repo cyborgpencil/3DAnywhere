@@ -41,7 +41,7 @@ function makeSketch(id: string, parentId: string, planeId: string): SketchNode {
 }
 
 describe('DocumentStore, transactions, undo/redo, and session undo', () => {
-  it('applies commands, undoes, redoes, and clears redo after a new command', () => {
+  it('supports commands, transactions/abort, session undo, non-undoable camera, and per-node subscriptions', () => {
     const initial = createDocument({ name: 'Part A', idGenerator: createSeqIdGenerator() });
     const store = createDocumentStore(initial);
 
@@ -81,21 +81,20 @@ describe('DocumentStore, transactions, undo/redo, and session undo', () => {
     expect(store.getDocument().name).toBe('Part B');
     expect(store.undo()).toBe('document');
     expect(store.getDocument()).toEqual(initial);
-  });
 
-  it('groups multiple commands in a transaction into one undo/redo step and supports abort', () => {
-    const initial = createDocument({ idGenerator: createSeqIdGenerator() });
-    const store = createDocumentStore(initial);
-    const xyPlaneId = getNodeChildren(initial, initial.activeComponentId)[0]?.id ?? '';
+    // Transactions, single-step undo/redo, and abort
+    const txInitial = createDocument({ idGenerator: createSeqIdGenerator() });
+    const txStore = createDocumentStore(txInitial);
+    const xyPlaneId = getNodeChildren(txInitial, txInitial.activeComponentId)[0]?.id ?? '';
     const sub = vi.fn();
-    store.subscribe(sub);
+    txStore.subscribe(sub);
 
-    const tx = store.beginTransaction('Draw rectangle');
-    expect(store.isTransactionOpen()).toBe(true);
-    expect(() => store.dispatch(renameProjectCommand('Blocked'))).toThrow();
-    expect(() => store.beginTransaction('Nested')).toThrow();
+    const tx = txStore.beginTransaction('Draw rectangle');
+    expect(txStore.isTransactionOpen()).toBe(true);
+    expect(() => txStore.dispatch(renameProjectCommand('Blocked'))).toThrow();
+    expect(() => txStore.beginTransaction('Nested')).toThrow();
 
-    tx.apply(addNodeCommand(makeSketch('sk-1', initial.activeComponentId, xyPlaneId)));
+    tx.apply(addNodeCommand(makeSketch('sk-1', txInitial.activeComponentId, xyPlaneId)));
     tx.apply(
       addSketchEntityCommand('sk-1', {
         id: 'p1',
@@ -116,8 +115,7 @@ describe('DocumentStore, transactions, undo/redo, and session undo', () => {
     );
     tx.apply(updateSketchPointCommand('sk-1', 'p2', 50, 25));
 
-    // Live document and subscribers remain untouched while transaction is open.
-    expect(store.getDocument()).toEqual(initial);
+    expect(txStore.getDocument()).toEqual(txInitial);
     expect(sub).not.toHaveBeenCalled();
     expect(getSketchNode(tx.getScratchDocument(), 'sk-1')?.entities['p2']).toEqual({
       id: 'p2',
@@ -128,12 +126,12 @@ describe('DocumentStore, transactions, undo/redo, and session undo', () => {
     });
 
     expect(tx.commit()).toBe(true);
-    expect(store.isTransactionOpen()).toBe(false);
+    expect(txStore.isTransactionOpen()).toBe(false);
     expect(sub).toHaveBeenCalledTimes(1);
-    expect(store.getHistorySnapshot().undoDepth).toBe(1);
-    expect(store.getHistorySnapshot().nextUndoLabel).toBe('Draw rectangle');
+    expect(txStore.getHistorySnapshot().undoDepth).toBe(1);
+    expect(txStore.getHistorySnapshot().nextUndoLabel).toBe('Draw rectangle');
 
-    const committedDoc = store.getDocument();
+    const committedDoc = txStore.getDocument();
     expect(getSketchNode(committedDoc, 'sk-1')?.entities['p2']).toEqual({
       id: 'p2',
       kind: 'point',
@@ -142,62 +140,54 @@ describe('DocumentStore, transactions, undo/redo, and session undo', () => {
       construction: false,
     });
 
-    // One undo reverts the entire transaction.
-    expect(store.undo()).toBe('document');
-    expect(store.getDocument()).toEqual(initial);
+    expect(txStore.undo()).toBe('document');
+    expect(txStore.getDocument()).toEqual(txInitial);
+    expect(txStore.redo()).toBe('document');
+    expect(txStore.getDocument()).toEqual(committedDoc);
 
-    // One redo reapplies the entire transaction.
-    expect(store.redo()).toBe('document');
-    expect(store.getDocument()).toEqual(committedDoc);
-
-    // Aborted transaction leaves document and redo/undo stacks untouched.
-    expect(store.undo()).toBe('document');
-    const abortedTx = store.beginTransaction('Cancelled draw');
+    expect(txStore.undo()).toBe('document');
+    const abortedTx = txStore.beginTransaction('Cancelled draw');
     abortedTx.apply(renameProjectCommand('Should Never Land'));
     abortedTx.abort();
-    expect(store.isTransactionOpen()).toBe(false);
-    expect(store.getDocument()).toEqual(initial);
-    expect(store.canRedo()).toBe(true);
-    expect(store.getHistorySnapshot().undoDepth).toBe(0);
-  });
+    expect(txStore.isTransactionOpen()).toBe(false);
+    expect(txStore.getDocument()).toEqual(txInitial);
+    expect(txStore.canRedo()).toBe(true);
+    expect(txStore.getHistorySnapshot().undoDepth).toBe(0);
 
-  it('aborts runTransaction on error, supports dispatchBatch, and ignores empty transactions', () => {
-    const initial = createDocument({ idGenerator: createSeqIdGenerator() });
-    const store = createDocumentStore(initial);
-
+    // runTransaction error abort, dispatchBatch, empty transaction
+    const errInitial = createDocument({ idGenerator: createSeqIdGenerator() });
+    const errStore = createDocumentStore(errInitial);
     expect(() =>
-      store.runTransaction('Failing tx', (tx) => {
-        tx.apply(renameProjectCommand('Partial'));
+      errStore.runTransaction('Failing tx', (t) => {
+        t.apply(renameProjectCommand('Partial'));
         throw new Error('boom');
       }),
     ).toThrow('boom');
-    expect(store.isTransactionOpen()).toBe(false);
-    expect(store.getDocument()).toEqual(initial);
-    expect(store.canUndo()).toBe(false);
+    expect(errStore.isTransactionOpen()).toBe(false);
+    expect(errStore.getDocument()).toEqual(errInitial);
+    expect(errStore.canUndo()).toBe(false);
 
-    const emptyTx = store.beginTransaction('Empty');
+    const emptyTx = errStore.beginTransaction('Empty');
     expect(emptyTx.commit()).toBe(false);
-    expect(store.canUndo()).toBe(false);
+    expect(errStore.canUndo()).toBe(false);
 
     expect(
-      store.dispatchBatch('Batch rename', [
+      errStore.dispatchBatch('Batch rename', [
         renameProjectCommand('Batch 1'),
-        renameNodeCommand(initial.activeComponentId, 'Main Comp'),
+        renameNodeCommand(errInitial.activeComponentId, 'Main Comp'),
       ]),
     ).toBe(true);
-    expect(store.getHistorySnapshot().undoDepth).toBe(1);
-    expect(store.getDocument().name).toBe('Batch 1');
-    expect(store.getDocument().nodes[initial.activeComponentId]?.name).toBe('Main Comp');
-    expect(store.undo()).toBe('document');
-    expect(store.getDocument()).toEqual(initial);
-  });
+    expect(errStore.getHistorySnapshot().undoDepth).toBe(1);
+    expect(errStore.getDocument().name).toBe('Batch 1');
+    expect(errStore.getDocument().nodes[errInitial.activeComponentId]?.name).toBe('Main Comp');
+    expect(errStore.undo()).toBe('document');
+    expect(errStore.getDocument()).toEqual(errInitial);
 
-  it('steps back inside an active tool session before touching document undo', () => {
-    const initial = createDocument({ name: 'Doc 0', idGenerator: createSeqIdGenerator() });
-    const store = createDocumentStore(initial);
-
-    store.dispatch(renameProjectCommand('Doc 1'));
-    store.dispatch(renameProjectCommand('Doc 2'));
+    // Session undo before document undo
+    const sessInitial = createDocument({ name: 'Doc 0', idGenerator: createSeqIdGenerator() });
+    const sessStore = createDocumentStore(sessInitial);
+    sessStore.dispatch(renameProjectCommand('Doc 1'));
+    sessStore.dispatch(renameProjectCommand('Doc 2'));
 
     type LineSessionState = {
       readonly points: readonly { readonly x: number; readonly y: number }[];
@@ -210,58 +200,48 @@ describe('DocumentStore, transactions, undo/redo, and session undo', () => {
       draft.points.push({ x: 40, y: 0 });
     });
 
-    const detach = store.attachSessionUndo(session.asHandler());
-    expect(store.getHistorySnapshot().sessionCanUndo).toBe(true);
-
-    // Undo steps back inside session first; document remains untouched.
-    expect(store.undo()).toBe('session');
+    const detach = sessStore.attachSessionUndo(session.asHandler());
+    expect(sessStore.getHistorySnapshot().sessionCanUndo).toBe(true);
+    expect(sessStore.undo()).toBe('session');
     expect(session.getState().points).toEqual([{ x: 0, y: 0 }]);
-    expect(store.getDocument().name).toBe('Doc 2');
-
-    // Redo steps forward inside session.
-    expect(store.redo()).toBe('session');
+    expect(sessStore.getDocument().name).toBe('Doc 2');
+    expect(sessStore.redo()).toBe('session');
     expect(session.getState().points).toEqual([
       { x: 0, y: 0 },
       { x: 40, y: 0 },
     ]);
-
-    // Exhaust session undo -> falls through to document undo when no onExhausted cancel hook is set.
-    expect(store.undo()).toBe('session');
-    expect(store.undo()).toBe('session');
+    expect(sessStore.undo()).toBe('session');
+    expect(sessStore.undo()).toBe('session');
     expect(session.getState().points).toEqual([]);
-    expect(store.undo()).toBe('document');
-    expect(store.getDocument().name).toBe('Doc 1');
+    expect(sessStore.undo()).toBe('document');
+    expect(sessStore.getDocument().name).toBe('Doc 1');
 
-    // With an onExhausted hook (matching X Cancel at empty session), undo cancels session first.
     const onExhausted = vi.fn();
     const cancelSession = createSessionUndoStack<LineSessionState>({ points: [] }, { onExhausted });
     cancelSession.push('Node 1', (draft) => {
       draft.points.push({ x: 10, y: 10 });
     });
-    const detachCancel = store.attachSessionUndo(cancelSession.asHandler());
-
-    expect(store.undo()).toBe('session');
-    expect(store.undo()).toBe('session-cancelled');
+    const detachCancel = sessStore.attachSessionUndo(cancelSession.asHandler());
+    expect(sessStore.undo()).toBe('session');
+    expect(sessStore.undo()).toBe('session-cancelled');
     expect(onExhausted).toHaveBeenCalledTimes(1);
-    expect(store.getDocument().name).toBe('Doc 1');
+    expect(sessStore.getDocument().name).toBe('Doc 1');
 
     detachCancel();
     detach();
-    expect(store.undo()).toBe('document');
-    expect(store.getDocument().name).toBe('Doc 0');
-  });
+    expect(sessStore.undo()).toBe('document');
+    expect(sessStore.getDocument().name).toBe('Doc 0');
 
-  it('never records camera/view changes in undo/redo or clears redo history', () => {
-    const store = createDocumentStore(createDocument({ idGenerator: createSeqIdGenerator() }));
+    // Camera changes never enter undo/redo
+    const camStore = createDocumentStore(createDocument({ idGenerator: createSeqIdGenerator() }));
     const changeEvents: DocumentChangeEvent[] = [];
     const cameraListener = vi.fn();
-    store.on('change', (ev) => changeEvents.push(ev));
-    store.subscribeCamera(cameraListener);
-
-    store.dispatch(renameProjectCommand('Step 1'));
-    store.dispatch(renameProjectCommand('Step 2'));
-    store.undo();
-    expect(store.canRedo()).toBe(true);
+    camStore.on('change', (ev) => changeEvents.push(ev));
+    camStore.subscribeCamera(cameraListener);
+    camStore.dispatch(renameProjectCommand('Step 1'));
+    camStore.dispatch(renameProjectCommand('Step 2'));
+    camStore.undo();
+    expect(camStore.canRedo()).toBe(true);
     const changesBeforeCamera = changeEvents.length;
 
     const orbitedCamera: CameraState = {
@@ -271,45 +251,40 @@ describe('DocumentStore, transactions, undo/redo, and session undo', () => {
       projection: 'perspective',
       zoom: 2.5,
     };
-    store.setCamera(orbitedCamera);
-
-    expect(store.getCamera()).toEqual(orbitedCamera);
+    camStore.setCamera(orbitedCamera);
+    expect(camStore.getCamera()).toEqual(orbitedCamera);
     expect(cameraListener).toHaveBeenCalledTimes(1);
     expect(changeEvents.length).toBe(changesBeforeCamera);
-    expect(store.getHistorySnapshot().undoDepth).toBe(1);
-    expect(store.canRedo()).toBe(true);
+    expect(camStore.getHistorySnapshot().undoDepth).toBe(1);
+    expect(camStore.canRedo()).toBe(true);
+    expect(camStore.redo()).toBe('document');
+    expect(camStore.getDocument().name).toBe('Step 2');
+    expect(camStore.getCamera()).toEqual(orbitedCamera);
 
-    // Document undo/redo preserves camera state.
-    expect(store.redo()).toBe('document');
-    expect(store.getDocument().name).toBe('Step 2');
-    expect(store.getCamera()).toEqual(orbitedCamera);
-  });
-
-  it('fires per-node subscriptions only for affected nodes and honors maxUndoDepth', () => {
-    const initial = createDocument({ idGenerator: createSeqIdGenerator() });
-    const store = createDocumentStore(initial, { maxUndoDepth: 2 });
-    const xyPlaneId = getNodeChildren(initial, initial.activeComponentId)[0]?.id ?? '';
-    const xzPlaneId = getNodeChildren(initial, initial.activeComponentId)[1]?.id ?? '';
-
+    // Per-node subscriptions and maxUndoDepth
+    const subInitial = createDocument({ idGenerator: createSeqIdGenerator() });
+    const subStore = createDocumentStore(subInitial, { maxUndoDepth: 2 });
+    const subXyPlaneId = getNodeChildren(subInitial, subInitial.activeComponentId)[0]?.id ?? '';
+    const subXzPlaneId = getNodeChildren(subInitial, subInitial.activeComponentId)[1]?.id ?? '';
     const xyListener = vi.fn();
     const xzListener = vi.fn();
-    const unsubXy = store.subscribeNode(xyPlaneId, xyListener);
-    store.subscribeNode(xzPlaneId, xzListener);
+    const unsubXy = subStore.subscribeNode(subXyPlaneId, xyListener);
+    subStore.subscribeNode(subXzPlaneId, xzListener);
 
-    store.dispatch(renameNodeCommand(xyPlaneId, 'Top Plane'));
+    subStore.dispatch(renameNodeCommand(subXyPlaneId, 'Top Plane'));
     expect(xyListener).toHaveBeenCalledTimes(1);
     expect(xzListener).not.toHaveBeenCalled();
 
-    store.dispatch(renameProjectCommand('A'));
-    store.dispatch(renameProjectCommand('B'));
-    expect(store.getHistorySnapshot().undoDepth).toBe(2);
+    subStore.dispatch(renameProjectCommand('A'));
+    subStore.dispatch(renameProjectCommand('B'));
+    expect(subStore.getHistorySnapshot().undoDepth).toBe(2);
 
     unsubXy();
     const replacement = createDocument({ name: 'Replaced', idGenerator: createSeqIdGenerator() });
-    store.replaceDocument(replacement);
+    subStore.replaceDocument(replacement);
     expect(xzListener).toHaveBeenCalledTimes(1);
     expect(xyListener).toHaveBeenCalledTimes(1);
-    expect(store.getDocument().name).toBe('Replaced');
-    expect(store.canUndo()).toBe(false);
+    expect(subStore.getDocument().name).toBe('Replaced');
+    expect(subStore.canUndo()).toBe(false);
   });
 });

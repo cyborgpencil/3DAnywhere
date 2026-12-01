@@ -7,11 +7,14 @@ import {
   createToolRegistry,
   getSketchNode,
   setActiveSketchCommand,
+  type Command,
   type InputModifiers,
   type SketchNode,
 } from '@3da/core';
 import {
   DEFAULT_SNAP_SETTINGS,
+  buildArcTangentAutoConstraints,
+  buildGeometricLineAutoConstraints,
   createFakeSolver,
   createToolSolverFacade,
   snapPoint,
@@ -152,5 +155,63 @@ describe('auto-constraints while drawing from snaps', () => {
     expect(h2.manager.apply()).toBe(true);
     const sk2 = getSketchNode(h2.store.getDocument(), 'sk-1');
     expect(Object.values(sk2?.constraints ?? {}).some((c) => c.kind === 'concentric')).toBe(true);
+
+    // 4. Geometric auto constraints while drawing (H/V, perpendicular, tangent, skip existing)
+    let geoN = 0;
+    const geoNextId = (): string => `c${String((geoN += 1))}`;
+    const kinds = (cmds: readonly Command[]): string[] =>
+      cmds.map((c) => /^Add (\w+) constraint$/.exec(c.label)?.[1] ?? '?');
+
+    const geoCmds = buildGeometricLineAutoConstraints({
+      sketchId: 's',
+      nextId: geoNextId,
+      segments: [
+        { lineId: 'l1', startMm: { x: 0, y: 0 }, endMm: { x: 40, y: 0 } },
+        { lineId: 'l2', startMm: { x: 40, y: 0 }, endMm: { x: 40, y: 30 } },
+        { lineId: 'l3', startMm: { x: 40, y: 30 }, endMm: { x: 60, y: 50 } },
+        { lineId: 'l4', startMm: { x: 60, y: 50 }, endMm: { x: 80, y: 30 } },
+      ],
+    });
+    expect(kinds(geoCmds)).toEqual(['horizontal', 'vertical', 'perpendicular']);
+
+    const skippedCmds = buildGeometricLineAutoConstraints({
+      sketchId: 's',
+      nextId: geoNextId,
+      existing: [{ id: 'x', kind: 'horizontal', entityIds: ['l1'] }],
+      segments: [
+        { lineId: 'l1', startMm: { x: 0, y: 0 }, endMm: { x: 40, y: 0.2 } },
+        { lineId: 'l2', startMm: { x: 40, y: 0.2 }, endMm: { x: 60, y: 20 } },
+      ],
+    });
+    expect(skippedCmds).toHaveLength(0);
+
+    const arcSketch = {
+      id: 's',
+      entities: {
+        p1: { id: 'p1', kind: 'point', xMm: 0, yMm: 0, construction: false },
+        p2: { id: 'p2', kind: 'point', xMm: 20, yMm: 0, construction: false },
+        l1: { id: 'l1', kind: 'line', startPointId: 'p1', endPointId: 'p2', construction: false },
+      },
+    } as unknown as SketchNode;
+    const tangent = buildArcTangentAutoConstraints({
+      sketchId: 's',
+      arcId: 'a1',
+      sketch: arcSketch,
+      startPointId: 'p2',
+      endPointId: null,
+      centerMm: { x: 20, y: 10 },
+      nextId: geoNextId,
+    });
+    expect(kinds(tangent)).toEqual(['tangent']);
+    const notTangent = buildArcTangentAutoConstraints({
+      sketchId: 's',
+      arcId: 'a1',
+      sketch: arcSketch,
+      startPointId: 'p2',
+      endPointId: null,
+      centerMm: { x: 30, y: 0 },
+      nextId: geoNextId,
+    });
+    expect(notTangent).toHaveLength(0);
   });
 });

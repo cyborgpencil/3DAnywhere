@@ -9,12 +9,15 @@ import {
   suppressFeatureCommand,
   removeFeatureCommand,
   updateFeatureCommand,
+  updateSketchCircleCommand,
+  updateSketchPointCommand,
   type IdGenerator,
 } from '@3da/core';
 import { createFakeKernel } from '@3da/kernel';
 import { describe, expect, it } from 'vitest';
 import { getSketchKernelProfiles } from './buildKernelProfiles';
 import { createRebuildController } from './rebuildController';
+import { rebuildSignature, shouldAutoRebuild } from './rebuildSignature';
 
 function seqIds(): IdGenerator {
   let n = 0;
@@ -68,8 +71,8 @@ function seedRectSketch() {
   return { store, sketchId, componentId: store.getDocument().activeComponentId };
 }
 
-describe('kernel profiles and rebuild', () => {
-  it('builds a closed profile for a rectangle and rebuilds an extrude through the fake kernel', async () => {
+describe('kernel profiles, rebuildController, and rebuildSignature', () => {
+  it('rebuilds/clears/cancels previews and updates signatures & auto-rebuild guards', async () => {
     const { store, sketchId, componentId } = seedRectSketch();
     const profiles = getSketchKernelProfiles(store.getDocument(), sketchId);
     const combined = profiles[sketchId];
@@ -96,8 +99,7 @@ describe('kernel profiles and rebuild', () => {
     expect(first.status).toBe('ok');
     expect(first.rolledBackToLastGood).toBe(false);
     expect(controller.getMeshes().length).toBe(1);
-    const volume1 = first.shapes[0]?.volumeMm3;
-    expect(volume1).toBeCloseTo(24000, 3);
+    expect(first.shapes[0]?.volumeMm3).toBeCloseTo(24000, 3);
 
     store.dispatch(updateFeatureCommand(componentId, 'ex-1', { distanceMm: 20 }));
     const second = await controller.rebuild();
@@ -107,52 +109,83 @@ describe('kernel profiles and rebuild', () => {
     const suppressed = await controller.rebuild();
     expect(suppressed.shapes).toHaveLength(0);
     expect(getComponentNode(store.getDocument(), componentId)?.features[0]?.suppressed).toBe(true);
-
     controller.dispose();
-  });
 
-  it('clears the meshes when the last feature is removed', async () => {
-    const { store, componentId, sketchId } = seedRectSketch();
-    store.dispatch(
-      addFeatureCommand(componentId, {
+    // Removing last feature clears meshes
+    const rm = seedRectSketch();
+    rm.store.dispatch(
+      addFeatureCommand(rm.componentId, {
         id: 'ex-1',
         name: 'Extrude 1',
         suppressed: false,
         kind: 'extrude',
-        sketchId,
+        sketchId: rm.sketchId,
         profileId: null,
         distanceMm: 10,
         direction: 'positive',
       }),
     );
-    const controller = createRebuildController(store, createFakeKernel());
-    await controller.rebuild();
-    expect(controller.getMeshes()).toHaveLength(1);
-    store.dispatch(removeFeatureCommand(componentId, 'ex-1'));
-    const cleared = await controller.rebuild();
+    const rmCtrl = createRebuildController(rm.store, createFakeKernel());
+    await rmCtrl.rebuild();
+    expect(rmCtrl.getMeshes()).toHaveLength(1);
+    rm.store.dispatch(removeFeatureCommand(rm.componentId, 'ex-1'));
+    const cleared = await rmCtrl.rebuild();
     expect(cleared.shapes).toHaveLength(0);
-    expect(controller.getMeshes()).toHaveLength(0);
-    controller.dispose();
-  });
+    expect(rmCtrl.getMeshes()).toHaveLength(0);
+    rmCtrl.dispose();
 
-  it('clearPreview cancels an in-flight preview so getPreviewMeshes stays null', async () => {
-    const { store, sketchId } = seedRectSketch();
-    const controller = createRebuildController(store, createFakeKernel());
-    const pending = controller.preview([
+    // clearPreview cancels an in-flight preview
+    const prev = seedRectSketch();
+    const prevCtrl = createRebuildController(prev.store, createFakeKernel());
+    const pending = prevCtrl.preview([
       {
         id: 'ex-prev',
         name: 'Preview',
         suppressed: false,
         kind: 'extrude',
-        sketchId,
+        sketchId: prev.sketchId,
         profileId: null,
         distanceMm: 10,
         direction: 'positive',
       },
     ]);
-    controller.clearPreview();
+    prevCtrl.clearPreview();
     await pending;
-    expect(controller.getPreviewMeshes()).toBeNull();
-    controller.dispose();
+    expect(prevCtrl.getPreviewMeshes()).toBeNull();
+    prevCtrl.dispose();
+
+    // rebuildSignature & shouldAutoRebuild
+    const sig = seedRectSketch();
+    sig.store.dispatch(
+      addSketchEntityCommand(sig.sketchId, {
+        id: 'c0',
+        kind: 'circle',
+        centerPointId: 'p0',
+        diameterMm: 4,
+        construction: true,
+      }),
+    );
+    const baseSig = rebuildSignature(sig.store.getDocument());
+    expect(rebuildSignature(sig.store.getDocument())).toBe(baseSig);
+
+    sig.store.dispatch(updateSketchPointCommand(sig.sketchId, 'p1', 80, 0));
+    const afterMoveSig = rebuildSignature(sig.store.getDocument());
+    expect(afterMoveSig).not.toBe(baseSig);
+
+    sig.store.dispatch(updateSketchCircleCommand(sig.sketchId, 'c0', 8));
+    expect(rebuildSignature(sig.store.getDocument())).not.toBe(afterMoveSig);
+
+    expect(
+      shouldAutoRebuild({ signature: 'a', featureCount: 1 }, { signature: 'a', featureCount: 1 }),
+    ).toBe(false);
+    expect(
+      shouldAutoRebuild({ signature: 'a', featureCount: 1 }, { signature: 'b', featureCount: 1 }),
+    ).toBe(true);
+    expect(
+      shouldAutoRebuild({ signature: 'a', featureCount: 1 }, { signature: 'b', featureCount: 0 }),
+    ).toBe(true);
+    expect(
+      shouldAutoRebuild({ signature: '', featureCount: 0 }, { signature: 'b', featureCount: 0 }),
+    ).toBe(false);
   });
 });

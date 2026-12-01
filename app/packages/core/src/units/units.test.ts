@@ -14,7 +14,7 @@ import {
 } from '@3da/core';
 
 describe('units helpers (mm storage, display conversion)', () => {
-  it('validates display units and provides defaults', () => {
+  it('validates, converts at 25.4, rounds without -0, formats mm/inches, and parses inputs', () => {
     expect(DEFAULT_DISPLAY_UNIT).toBe('mm');
     expect(DEFAULT_PRECISION_BY_UNIT).toEqual({ mm: 0.01, in: 0.001 });
     expect(isDisplayUnit('mm')).toBe(true);
@@ -24,9 +24,7 @@ describe('units helpers (mm storage, display conversion)', () => {
 
     expect(defaultUnitSettings()).toEqual({ displayUnit: 'mm', precision: 0.01 });
     expect(defaultUnitSettings('in')).toEqual({ displayUnit: 'in', precision: 0.001 });
-  });
 
-  it('converts between stored mm and display units with exact 25.4 ratio', () => {
     expect(MM_PER_INCH).toBe(25.4);
     expect(mmToDisplay(25.4, 'mm')).toBe(25.4);
     expect(mmToDisplay(25.4, 'in')).toBe(1);
@@ -37,9 +35,7 @@ describe('units helpers (mm storage, display conversion)', () => {
     expect(displayToMm(2.5, 'in')).toBe(63.5);
     expect(displayToMm(42, 'mm')).toBe(42);
     expect(mmToDisplay(displayToMm(1.375, 'in'), 'in')).toBeCloseTo(1.375, 12);
-  });
 
-  it('derives decimals and rounds cleanly without -0 artifacts', () => {
     expect(precisionToDecimals(1)).toBe(0);
     expect(precisionToDecimals(0.1)).toBe(1);
     expect(precisionToDecimals(0.01)).toBe(2);
@@ -54,18 +50,14 @@ describe('units helpers (mm storage, display conversion)', () => {
     expect(roundToPrecision(1.24, 0.5)).toBe(1);
     expect(roundToPrecision(1.26, 0.5)).toBe(1.5);
     expect(Object.is(roundToPrecision(-0.001, 0.01), 0)).toBe(true);
-  });
 
-  it('formats lengths using unit defaults and optional overrides', () => {
     expect(formatLength(60)).toBe('60.00 mm');
     expect(formatLength(25.4, 'in')).toBe('1.000 in');
     expect(formatLength(12.7, 'in')).toBe('0.500 in');
     expect(formatLength(12.7, 'in', { precision: 0.01 })).toBe('0.50 in');
     expect(formatLength(25.4, 'in', { includeUnit: false })).toBe('1.000');
     expect(formatLength(-0.0001, 'mm')).toBe('0.00 mm');
-  });
 
-  it('parses user length input with explicit or default unit into mm', () => {
     expect(parseLengthInput('60')).toBe(60);
     expect(parseLengthInput(' 25.5 mm ')).toBe(25.5);
     expect(parseLengthInput('1 in')).toBe(25.4);

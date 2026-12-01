@@ -58,8 +58,8 @@ function tap(x: number, y: number, timestampMs = 10): ToolEvent {
   return { kind: 'tap', position: { x, y }, modifiers: NO_MODS, timestampMs };
 }
 
-describe('ToolRegistry', () => {
-  it('registers tools, prevents duplicate ids, and sorts by rail order', () => {
+describe('ToolRegistry, ToolManager, and view camera', () => {
+  it('registers tools, manages tool lifecycle/undo/leave-guards, and updates camera without touching doc', () => {
     const dummy = createDummyPointTool();
     const toolB: Tool = {
       id: 'sketch.line',
@@ -78,26 +78,23 @@ describe('ToolRegistry', () => {
       start: dummy.start,
     };
 
-    const registry = createToolRegistry([toolB, toolA]);
-    registry.register(dummy);
+    const reg = createToolRegistry([toolB, toolA]);
+    reg.register(dummy);
 
-    expect(registry.get('sketch.line')).toBe(toolB);
-    expect(registry.listByRailGroup('sketch', 'right-upper').map((t) => t.id)).toEqual([
+    expect(reg.get('sketch.line')).toBe(toolB);
+    expect(reg.listByRailGroup('sketch', 'right-upper').map((t) => t.id)).toEqual([
       'sketch.node',
       'sketch.line',
     ]);
-    expect(registry.listForMode('3d-view').map((t) => t.id)).toEqual(['sketch.node']);
+    expect(reg.listForMode('3d-view').map((t) => t.id)).toEqual(['sketch.node']);
     expect(() => {
-      registry.register(toolA);
+      reg.register(toolA);
     }).toThrow(/already registered/);
 
-    expect(registry.unregister(dummy.id)).toBe(true);
-    expect(registry.get(dummy.id)).toBeUndefined();
-  });
-});
+    expect(reg.unregister(dummy.id)).toBe(true);
+    expect(reg.get(dummy.id)).toBeUndefined();
 
-describe('ToolManager and DummyPointTool lifecycle', () => {
-  it('supports hover preview, tap/drag placement, session step-back, single-tx Apply, Cancel, and undo/redo', () => {
+    // ToolManager + DummyPointTool lifecycle
     const { store, sketchId, nextId } = setupStoreWithSketch();
     const registry = createToolRegistry([createDummyPointTool()]);
     const manager = createToolManager({
@@ -116,7 +113,6 @@ describe('ToolManager and DummyPointTool lifecycle', () => {
     });
     expect(manager.getSnapshot().canLeave).toBe('ok');
 
-    // Hover creates transient preview without dirtying canLeave
     manager.handleInput({
       kind: 'hover',
       position: { x: 20, y: -20 },
@@ -128,19 +124,15 @@ describe('ToolManager and DummyPointTool lifecycle', () => {
       { id: 'hover-preview', positionMm: { x: 5, y: 5 }, style: 'hover' },
     ]);
 
-    // Place 2 taps and step back the 2nd
-    manager.handleInput(tap(40, -40, 10)); // (10, 10)
-    manager.handleInput(tap(80, -80, 20)); // (20, 20)
+    manager.handleInput(tap(40, -40, 10));
+    manager.handleInput(tap(80, -80, 20));
     expect(manager.getSnapshot().canLeave).toBe('needs-apply-or-discard');
     expect(manager.stepBack()).toBe('session');
     expect(manager.getSnapshot().preview?.points).toHaveLength(1);
-
-    // Step forward restores (20, 20), then step back again before drag
     expect(manager.stepForward()).toBe('session');
     expect(manager.getSnapshot().preview?.points).toHaveLength(2);
     expect(manager.stepBack()).toBe('session');
 
-    // Drag places a point at dragEnd
     manager.handleInput({
       kind: 'dragStart',
       position: { x: 0, y: 0 },
@@ -166,12 +158,9 @@ describe('ToolManager and DummyPointTool lifecycle', () => {
       timestampMs: 40,
     });
 
-    // Document must remain untouched before Apply
     expect(Object.keys(getSketchNode(store.getDocument(), sketchId)?.entities ?? {})).toHaveLength(
       0,
     );
-
-    // Apply commits all points in one undoable batch and keeps the tool active
     expect(manager.apply()).toBe(true);
     expect(manager.getActiveTool()?.id).toBe(DUMMY_POINT_TOOL_ID);
     expect(manager.getSnapshot().canLeave).toBe('ok');
@@ -184,7 +173,6 @@ describe('ToolManager and DummyPointTool lifecycle', () => {
       { id: 'id-9', kind: 'point', xMm: -20, yMm: -10, construction: false },
     ]);
 
-    // Cancel discards unapplied points and leaves document untouched
     manager.handleInput(tap(120, 120, 50));
     expect(manager.getSnapshot().canLeave).toBe('needs-apply-or-discard');
     manager.cancel();
@@ -193,7 +181,6 @@ describe('ToolManager and DummyPointTool lifecycle', () => {
       2,
     );
 
-    // Document undo reverts the entire applied batch in one step
     expect(manager.stepBack()).toBe('document');
     expect(Object.keys(getSketchNode(store.getDocument(), sketchId)?.entities ?? {})).toHaveLength(
       0,
@@ -202,13 +189,11 @@ describe('ToolManager and DummyPointTool lifecycle', () => {
     expect(Object.keys(getSketchNode(store.getDocument(), sketchId)?.entities ?? {})).toHaveLength(
       2,
     );
-
     expect(listener).toHaveBeenCalled();
     unsub();
-  });
 
-  it('guards leaving a dirty session unless force apply/discard is specified', () => {
-    const { store, sketchId, nextId } = setupStoreWithSketch();
+    // Dirty session guards
+    const g = setupStoreWithSketch();
     const otherTool: Tool = {
       id: 'sketch.other',
       label: 'Other',
@@ -223,41 +208,36 @@ describe('ToolManager and DummyPointTool lifecycle', () => {
         canLeave: () => 'ok',
       }),
     };
-    const registry = createToolRegistry([createDummyPointTool(), otherTool]);
-    const manager = createToolManager({ store, registry, nextId });
+    const gReg = createToolRegistry([createDummyPointTool(), otherTool]);
+    const gMgr = createToolManager({ store: g.store, registry: gReg, nextId: g.nextId });
+    gMgr.activate(DUMMY_POINT_TOOL_ID);
+    gMgr.handleInput(tap(12, 34));
 
-    manager.activate(DUMMY_POINT_TOOL_ID);
-    manager.handleInput(tap(12, 34));
-
-    expect(manager.deactivate()).toEqual({
+    expect(gMgr.deactivate()).toEqual({
       status: 'needs-apply-or-discard',
       activeToolId: DUMMY_POINT_TOOL_ID,
     });
-    expect(manager.activate('sketch.other')).toEqual({
+    expect(gMgr.activate('sketch.other')).toEqual({
       status: 'needs-apply-or-discard',
       activeToolId: DUMMY_POINT_TOOL_ID,
     });
-
-    // Force apply commits before switching
-    expect(manager.activate('sketch.other', { force: 'apply' })).toEqual({
+    expect(gMgr.activate('sketch.other', { force: 'apply' })).toEqual({
       status: 'activated',
       toolId: 'sketch.other',
     });
-    expect(Object.keys(getSketchNode(store.getDocument(), sketchId)?.entities ?? {})).toHaveLength(
-      1,
-    );
+    expect(
+      Object.keys(getSketchNode(g.store.getDocument(), g.sketchId)?.entities ?? {}),
+    ).toHaveLength(1);
 
-    // Force discard drops work
-    manager.activate(DUMMY_POINT_TOOL_ID);
-    manager.handleInput(tap(56, 78));
-    expect(manager.deactivate({ force: 'discard' })).toEqual({ status: 'deactivated' });
-    expect(Object.keys(getSketchNode(store.getDocument(), sketchId)?.entities ?? {})).toHaveLength(
-      1,
-    );
-  });
+    gMgr.activate(DUMMY_POINT_TOOL_ID);
+    gMgr.handleInput(tap(56, 78));
+    expect(gMgr.deactivate({ force: 'discard' })).toEqual({ status: 'deactivated' });
+    expect(
+      Object.keys(getSketchNode(g.store.getDocument(), g.sketchId)?.entities ?? {}),
+    ).toHaveLength(1);
 
-  it('handles session-cancelled when an exhausted session undo cancels the session', () => {
-    const { store, nextId } = setupStoreWithSketch();
+    // Exhausted session undo cancels session
+    const c = setupStoreWithSketch();
     let cancelled = false;
     const cancelOnExhaustedTool: Tool = {
       id: 'test.cancel-on-exhausted',
@@ -292,19 +272,14 @@ describe('ToolManager and DummyPointTool lifecycle', () => {
         };
       },
     };
-
-    const registry = createToolRegistry([cancelOnExhaustedTool]);
-    const manager = createToolManager({ store, registry, nextId });
-    manager.activate('test.cancel-on-exhausted');
-
-    expect(manager.stepBack()).toBe('session-cancelled');
+    const cReg = createToolRegistry([cancelOnExhaustedTool]);
+    const cMgr = createToolManager({ store: c.store, registry: cReg, nextId: c.nextId });
+    cMgr.activate('test.cancel-on-exhausted');
+    expect(cMgr.stepBack()).toBe('session-cancelled');
     expect(cancelled).toBe(true);
-    expect(manager.getActiveTool()?.id).toBe('test.cancel-on-exhausted');
-  });
-});
+    expect(cMgr.getActiveTool()?.id).toBe('test.cancel-on-exhausted');
 
-describe('applyViewGestureToCamera', () => {
-  it('updates camera position/target/zoom without touching any document', () => {
+    // View gestures update camera without touching document
     const initial = createDefaultCamera();
     const panned = applyViewGestureToCamera(initial, {
       kind: 'pan',

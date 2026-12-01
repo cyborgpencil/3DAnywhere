@@ -12,7 +12,7 @@ import {
 } from './caps';
 
 describe('import safety caps', () => {
-  it('rejects oversize input and unsafe zip paths', () => {
+  it('rejects oversize files, unsafe zip paths, XML doctype/entities, zip bombs, huge meshes, and hung imports', async () => {
     expect(() => {
       assertInputSize(new Uint8Array(IMPORT_MAX_INPUT_BYTES + 1));
     }).toThrow(ImportSafetyError);
@@ -28,9 +28,7 @@ describe('import safety caps', () => {
     expect(() => {
       assertSafeZipPath('imports/part.stl');
     }).not.toThrow();
-  });
 
-  it('rejects XML doctype, entity declarations, zip bombs, and huge meshes', () => {
     expect(() => {
       assertSafeXml('<!DOCTYPE foo><model/>');
     }).toThrow(ImportSafetyError);
@@ -49,9 +47,7 @@ describe('import safety caps', () => {
     expect(() => {
       assertTriangleCount(IMPORT_MAX_TRIANGLES + 1);
     }).toThrow(ImportSafetyError);
-  });
 
-  it('times out a hung import', async () => {
     await expect(withImportTimeout(() => new Promise(() => undefined), 20)).rejects.toBeInstanceOf(
       ImportSafetyError,
     );

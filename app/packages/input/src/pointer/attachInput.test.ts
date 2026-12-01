@@ -115,16 +115,14 @@ describe('attachCanvasInput', () => {
     });
     expect(intents).toHaveLength(countBefore);
     canvas.remove();
-  });
 
-  it('prevents default on middle pointerdown and never swallows unhandled or button-Enter keys', () => {
-    const canvas = document.createElement('div');
-    document.body.appendChild(canvas);
+    const canvas2 = document.createElement('div');
+    document.body.appendChild(canvas2);
     const btn = document.createElement('button');
     document.body.appendChild(btn);
 
-    const detach = attachCanvasInput({
-      element: canvas,
+    const detach2 = attachCanvasInput({
+      element: canvas2,
       normalizer: createInputNormalizer(),
       onIntent: (intent) =>
         intent.channel === 'action' && intent.action === 'edit.undo' ? false : true,
@@ -139,7 +137,7 @@ describe('attachCanvasInput', () => {
     });
     Object.defineProperty(middleDown, 'pointerId', { value: 2 });
     Object.defineProperty(middleDown, 'pointerType', { value: 'mouse' });
-    canvas.dispatchEvent(middleDown);
+    canvas2.dispatchEvent(middleDown);
     expect(middleDown.defaultPrevented).toBe(true);
 
     const unhandledUndo = new KeyboardEvent('keydown', {
@@ -162,8 +160,8 @@ describe('attachCanvasInput', () => {
     btn.dispatchEvent(buttonEnter);
     expect(buttonEnter.defaultPrevented).toBe(false);
 
-    detach();
+    detach2();
     btn.remove();
-    canvas.remove();
+    canvas2.remove();
   });
 });
