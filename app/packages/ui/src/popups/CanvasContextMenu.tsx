@@ -113,6 +113,7 @@ export function CanvasContextMenu(props: CanvasContextMenuProps): ReactElement {
       <ContextMenuButton
         testId="canvas-ctx-fit-all"
         label="Fit all"
+        shortcut="F"
         onClose={props.onClose}
         onSelect={props.onFitAll}
       />

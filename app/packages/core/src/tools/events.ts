@@ -97,7 +97,9 @@ export type AppActionId =
   | 'command.search'
   | 'project.export'
   | 'view.toggleProjection'
+  | 'view.zoomIn'
   | 'view.zoomOut'
+  | 'view.fitAll'
   | 'session.apply'
   | 'session.cancel';
 

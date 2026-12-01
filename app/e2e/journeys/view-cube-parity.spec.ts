@@ -282,6 +282,73 @@ test.describe('view cube parity with the earlier app', () => {
         await expect(page.getByTestId('desktop-tooltip')).toContainText('Perspective');
         await expect(page.getByTestId('desktop-tooltip')).toContainText('P');
         await page.keyboard.press('Escape');
+
+        await expect(page.getByTestId('view-cube-fit')).toHaveAttribute(
+          'aria-label',
+          'Fit all (F)',
+        );
+        const fitBox = await box(page, 'view-cube-fit');
+        await page.mouse.move(fitBox.x + fitBox.width / 2, fitBox.y + fitBox.height / 2);
+        await page.waitForTimeout(450);
+        await expect(page.getByTestId('desktop-tooltip')).toContainText('Fit all');
+        await expect(page.getByTestId('desktop-tooltip').locator('kbd')).toHaveText('F');
+        await page.keyboard.press('Escape');
+
+        // Desktop view keys: = / + zoom in (mirroring -), F and Home match fan Fit all in Sketch and Part modes.
+        await page.getByTestId('view-cube-fit').click();
+        await page.waitForTimeout(350);
+        const fanFitCam = await settledCamera(() => harness.readHarnessState());
+
+        await page.keyboard.press('-');
+        const zoomedOutCam = (await harness.readHarnessState()).camera;
+        expect(zoomedOutCam.zoom).toBeLessThan(fanFitCam.zoom);
+
+        await page.keyboard.press('=');
+        const zoomedBackCam = (await harness.readHarnessState()).camera;
+        expect(zoomedBackCam.zoom).toBeCloseTo(fanFitCam.zoom, 3);
+
+        await page.keyboard.press('+');
+        const zoomedInCam = (await harness.readHarnessState()).camera;
+        expect(zoomedInCam.zoom).toBeGreaterThan(fanFitCam.zoom);
+
+        await driver.viewPan({ dx: 0, dy: 0 }, { dx: 80, dy: 60 });
+        await page.keyboard.press('f');
+        await page.waitForTimeout(350);
+        const keyFitCam = await settledCamera(() => harness.readHarnessState());
+        expect(keyFitCam.zoom).toBeCloseTo(fanFitCam.zoom, 3);
+        expect(keyFitCam.target.x).toBeCloseTo(fanFitCam.target.x, 3);
+        expect(keyFitCam.target.y).toBeCloseTo(fanFitCam.target.y, 3);
+        expect(keyFitCam.target.z).toBeCloseTo(fanFitCam.target.z, 3);
+        expect(keyFitCam.position.x).toBeCloseTo(fanFitCam.position.x, 3);
+        expect(keyFitCam.position.y).toBeCloseTo(fanFitCam.position.y, 3);
+        expect(keyFitCam.position.z).toBeCloseTo(fanFitCam.position.z, 3);
+
+        await page.keyboard.press('-');
+        await driver.viewPan({ dx: 0, dy: 0 }, { dx: -80, dy: -60 });
+        await page.keyboard.press('Home');
+        await page.waitForTimeout(350);
+        const homeFitCam = await settledCamera(() => harness.readHarnessState());
+        expect(homeFitCam.zoom).toBeCloseTo(fanFitCam.zoom, 3);
+        expect(homeFitCam.target.x).toBeCloseTo(fanFitCam.target.x, 3);
+        expect(homeFitCam.target.y).toBeCloseTo(fanFitCam.target.y, 3);
+
+        await page.getByTestId('mode-part').click();
+        await page.waitForTimeout(350);
+        await page.getByTestId('view-cube-fit').click();
+        await page.waitForTimeout(350);
+        const partFanFit = await settledCamera(() => harness.readHarnessState());
+        await page.keyboard.press('-');
+        await page.keyboard.press('=');
+        expect((await harness.readHarnessState()).camera.zoom).toBeCloseTo(partFanFit.zoom, 3);
+        await driver.viewPan({ dx: 0, dy: 0 }, { dx: 80, dy: 60 });
+        await page.keyboard.press('f');
+        await page.waitForTimeout(350);
+        const partKeyFit = await settledCamera(() => harness.readHarnessState());
+        expect(partKeyFit.zoom).toBeCloseTo(partFanFit.zoom, 3);
+        expect(partKeyFit.target.x).toBeCloseTo(partFanFit.target.x, 3);
+        expect(partKeyFit.target.y).toBeCloseTo(partFanFit.target.y, 3);
+        expect(partKeyFit.target.z).toBeCloseTo(partFanFit.target.z, 3);
+        await page.getByTestId('mode-sketch').click();
       }
     } finally {
       await driver.dispose();
