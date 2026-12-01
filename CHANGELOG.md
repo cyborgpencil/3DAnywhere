@@ -2,6 +2,11 @@
 
 Newest first. Each entry: date · what changed · why · where old files went.
 
+## 2026-12-01
+
+- **Docs: Cursor renamed to Grok Build** (docs only). `DEV-WORKFLOW.md` §1 and the sources list, `AGENTS.md` §1 and `ARCHITECTURE.md` §18 Q9 use the new names: Grok Build Cloud Agents (formerly Cursor cloud agents; Cloud Agents keep their name), the Grok Build app, and the `grok` CLI (`cursor-agent` still works). Cloud agent docs links moved to docs.grok.com; `.cursor\environment.json` is still the config path.
+  - _Why:_ the owner asked for the docs to follow the rename. _Old files:_ none (lines replaced in place).
+
 ## 2026-11-30
 
 - **Docs: desktop UI/UX rules and cloud agents as a backup coder** (docs only; no app change).

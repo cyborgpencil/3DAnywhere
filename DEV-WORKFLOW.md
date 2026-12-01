@@ -6,21 +6,21 @@ Who does the work, with which tools, and how a change moves from idea to merged 
 
 ## 1. Who and what does the work
 
-- **the project agent runs about 99% of the work**, mainly through **Antigravity's `agy` CLI on the development machine** (the main workhorse), run from the repo root so the root `AGENTS.md` loads. **Cursor cloud agents are a backup coder only, used when the owner asks for one** (2026-11-30; see Switching to a cloud agent below). the owner can jump in at any time.
-- **Tools on the development machine:** `agy`, Cursor and `cursor-agent`, git, `gh`, Node and npm. Installed versions and machine-specific CLI notes are in `AGENTS.local.md` (git-ignored). Always call Cursor's CLI as `cursor-agent`.
+- **the project agent runs about 99% of the work**, mainly through **Antigravity's `agy` CLI on the development machine** (the main workhorse), run from the repo root so the root `AGENTS.md` loads. **Grok Build Cloud Agents (formerly Cursor cloud agents) are a backup coder only, used when the owner asks for one** (2026-11-30; see Switching to a cloud agent below). the owner can jump in at any time.
+- **Tools on the development machine:** `agy`, the Grok Build app and its CLI, git, `gh`, Node and npm. Installed versions and machine-specific CLI notes are in `AGENTS.local.md` (git-ignored). Call the Grok Build CLI as `grok` (the legacy `cursor-agent` still works if not yet updated).
 - **Model order** (use the first one that fits; move down only when needed; ids from `agy models`):
   1. **Orchestrator (Neon)** (`--model "Orchestrator (Neon)"`): the default for everything. Gemini 4 Neon plans and reviews, Gemini 4 Hydrogen edits and runs tests. Effort is fixed.
   2. **Gemini 4 Neon on Extra** (`--model gemini-4-neon-xhigh`): hard work (design-heavy code, tricky debugging).
   3. **Gemini 4 Carbon High** (`--model gemini-4-carbon-high`): the **second-model review** of features (§3 step 6) and architecture questions. It is built for deep verification and uses more tokens _(guess: reviewer role)_.
   4. **Antigravity Claude**: Claude Sonnet 5.5 (`claude-sonnet-5-5-high`) when Claude is needed. **Save Claude Opus 5.5 for the heaviest tasks only.**
-  5. **Cursor (Composer 2.5**, still the newest Composer): backup when Antigravity is unavailable or out of quota, through `cursor-agent -p` or the Cursor app.
+  5. **Grok Build (Composer 2.5**, still the newest Composer): backup when Antigravity is unavailable or out of quota, through `grok -p` (or legacy `cursor-agent -p`) or the Grok Build app.
   6. **Grok 4.7**: last backup.
 - **Leaving Antigravity on 2026-11-30:** Gemini 4 Argon, Gemini 3.8 Flash, Claude 4.6 and GPT-OSS-120b. Never pin them in commands or docs.
 - **Quota check (token-free):** `agy -p /usage --output-format json`. Plan pools and limits are in `AGENTS.local.md`; never record account quota or plan details in this repo.
   - Run it **at the start of every session, before any Claude task, and before any long run.**
   - Low quota: stay on the default model, defer Claude tasks, or fall back one step down the order and say so in the report.
 - **Headless runs** (how the project agent drives `agy`): `agy -p "<task>" --model "Orchestrator (Neon)" --mode auto --output-format json --print-timeout 60m` from the repo root, on the task's branch. Exit code `3` means the timeout cut the turn short. Machine-specific headless flags are in `AGENTS.local.md`. In Windows PowerShell 5.1 pass the prompt as one `"--print=$prompt"` argument with no double quotes inside the prompt (quoted words otherwise split into extra arguments). Never use `--dangerously-skip-permissions`. the project agent reviews the diff, then pushes and opens the PR with `gh`.
-- **Parallel agents:** Antigravity `/swarm` (preview since 2026-11-10) runs a coordinator, named workers and a verifier on one board; it shares the plan quota and burns it fast. Cursor's `/multitask`, `/worktree` and `/best-of-n` (one worktree per model) do the same in the Cursor app. **Not used by default**: only for a task that splits cleanly, with the owner's OK. Cursor Bugbot is not used; cloud agents only as below (`ARCHITECTURE.md` §18 Q9).
+- **Parallel agents:** Antigravity `/swarm` (preview since 2026-11-10) runs a coordinator, named workers and a verifier on one board; it shares the plan quota and burns it fast. Grok Build's `/multitask`, `/worktree` and `/best-of-n` (one worktree per model) do the same in the Grok Build app. **Not used by default**: only for a task that splits cleanly, with the owner's OK. Bugbot is not used; cloud agents only as below (`ARCHITECTURE.md` §18 Q9).
 - **No unattended agent swarm.** The old app merged PRs from an automated queue. Here, every change has a human-readable report. Remaining Phase 1 steps 2–6 are merged by the project agent after green checks; only step 7 is left open for the owner's review (§5, §6).
 
 ### Switching to a cloud agent (backup only, 2026-11-30)
@@ -30,8 +30,8 @@ Who does the work, with which tools, and how a change moves from idea to merged 
 - **Same branch names** as §4 (`fix/<topic>`, `feat/<design-folder>-<topic>`, …); put the branch name in the prompt.
 - **PR only:** the cloud agent pushes its branch and opens a PR. It never pushes to `main`, never merges and never changes repo settings.
 - **Same landing:** the project agent reviews the diff against the step spec, runs the privacy scan on every commit **including the commit author and committer fields** on the PR branch, and lands with the method in §5 (no-reply identity, fast-forward, never force). The PR branch is deleted after landing.
-- **Repo setup for a cloud machine:** Linux, Node 26 (as in CI), working directory `app\`. Install: `npm ci`, then `npx playwright install --with-deps chromium` (Chromium only). No secrets or `.env` files are needed or allowed. Checks are the same as CI (`TESTING.md` §6): `npm run check` and `npm run test:e2e`. The install steps can be kept in `.cursor\environment.json` (`"install"` command) so every cloud run starts ready.
-- **Sources:** https://cursor.com/docs/cloud-agent and https://cursor.com/docs/cloud-agent/setup (checked 2026-11-30).
+- **Repo setup for a cloud machine:** Linux, Node 26 (as in CI), working directory `app\`. Install: `npm ci`, then `npx playwright install --with-deps chromium` (Chromium only). No secrets or `.env` files are needed or allowed. Checks are the same as CI (`TESTING.md` §6): `npm run check` and `npm run test:e2e`. The install steps can be kept in `.cursor\environment.json` (`"install"` command; Grok Build still reads this path) so every cloud run starts ready.
+- **Sources:** https://docs.grok.com/build/agents-window/cloud-agent and https://docs.grok.com/build/agents-window/cloud-agent/setup (checked 2026-12-01).
 
 ## 2. Rules for every agent (also in `AGENTS.md`)
 
@@ -127,6 +127,7 @@ The design folders for project files, timeline, selection and errors (names gues
 - `agy` releases (headless `-p` timeout exit code 3): https://github.com/google-antigravity/antigravity-cli/blob/main/CHANGELOG.md
 - `agy` modes and updater: https://antigravity.google/docs/cli/modes/ and https://antigravity.google/docs/cli/troubleshooting/
 - Rules (AGENTS.md up to the repo root, 24,000-byte limit): https://antigravity.google/docs/rules/
-- Cursor Composer 2.5: https://cursor.com/composer
-- Cursor CLI changelog: https://cursor.com/docs/cli/changelog
-- Cursor `/multitask` and worktrees: https://cursor.com/changelog/04-24-26 ; `/best-of-n`: https://forum.cursor.com/t/cursor-3-worktrees-best-of-n/156507/
+- Composer 2.5 (Grok Build): https://cursor.com/composer
+- Grok Build CLI: https://docs.grok.com/build/overview and https://docs.grok.com/build/whats-new
+- Grok Build (formerly Cursor) `/multitask` and worktrees: https://cursor.com/changelog/04-24-26 ; `/best-of-n`: https://forum.cursor.com/t/cursor-3-worktrees-best-of-n/156507/
+- Rename (Cursor is now Grok Build, 2026-11-30): https://grok.com/news/cursor-is-now-grok-build
