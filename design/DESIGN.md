@@ -464,6 +464,12 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
   - Glyphs, profile tags, open-end rings/tags, and the selected-node pill hide when no sketch is open, even when `Show sketch dimensions` is on — OK?
   - A tag whose anchor is behind the camera (`depth <= 0.1 mm`) or off-canvas is hidden rather than clamped — OK?
   - Constraint glyphs keep their constant screen size and 44 px touch target in 3D — OK?
+- **Profile holes (2026-12-01, guesses to confirm):**
+  - Inner loops are always holes using even-odd nesting depth (depth 0 outer, 1 hole, 2 island; no region picking) — OK?
+  - Overlapping or boundary-touching loops stay separate outer loops fused together, not XORed or cut as holes — OK?
+  - A thickened open wall inside a closed profile is not a hole — OK?
+  - Cut with a holed profile removes only the ring (leaving the inner hole material intact) — OK?
+  - Profile fills render with SVG `fill-rule="evenodd"` so holes stay unfilled at rest and on hover; hovering inside a hole does not highlight the outer profile — OK?
 - **Follow-ups (open, 2026-11-30):**
   - The blocked-move auto-fix prompt (frame `sketch-5`) is not built yet; a blocked drag still just stops.
   - Code cleanup: the dimension tool's internal `swapConflictDimId` path is no longer reachable from the UI and should be removed.

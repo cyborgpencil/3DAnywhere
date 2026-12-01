@@ -7,6 +7,7 @@ import type {
   KernelHandleId,
   KernelMeshData,
   KernelShapeSummary,
+  ProfileLoopMm,
   TessellationQuality,
 } from '../protocol/types';
 
@@ -16,6 +17,28 @@ export type BoxComputation = {
   readonly faceCount: number;
   readonly edgeCount: number;
 };
+
+function loopPolygonAreaMm2(points: readonly { readonly x: number; readonly y: number }[]): number {
+  let doubleArea = 0;
+  for (let i = 0; i < points.length; i += 1) {
+    const a = points[i];
+    const b = points[(i + 1) % points.length];
+    if (a && b) {
+      doubleArea += a.x * b.y - b.x * a.y;
+    }
+  }
+  return Math.abs(doubleArea / 2);
+}
+
+function loopNetAreaMm2(loops: readonly ProfileLoopMm[]): number {
+  let total = 0;
+  for (const loop of loops) {
+    const outerArea = loopPolygonAreaMm2(loop.pointsMm);
+    const holesArea = (loop.holesMm ?? []).reduce((sum, hole) => sum + loopPolygonAreaMm2(hole), 0);
+    total += Math.max(0, outerArea - holesArea);
+  }
+  return total;
+}
 
 /** Computes a deterministic axis-aligned box summary for a 2D profile extrusion. */
 export function computeExtrudeBox(request: ExtrudeRequest): BoxComputation {
@@ -46,7 +69,11 @@ export function computeExtrudeBox(request: ExtrudeRequest): BoxComputation {
       : direction === 'negative'
         ? oz
         : oz + distanceMm / 2;
-  const area = profile.areaMm2 ?? width * height;
+  const area =
+    profile.areaMm2 ??
+    (profile.loopsMm && profile.loopsMm.length > 0
+      ? loopNetAreaMm2(profile.loopsMm)
+      : width * height);
   if (profile.surface === true) {
     return {
       boundingBoxMm: {
@@ -92,6 +119,14 @@ function computeOverlapBox(
   };
 }
 
+function boxVolume(box: BoundingBoxMm): number {
+  return (
+    Math.max(0, box.max.x - box.min.x) *
+    Math.max(0, box.max.y - box.min.y) *
+    Math.max(0, box.max.z - box.min.z)
+  );
+}
+
 /** Computes a deterministic boolean volume and bounding box from two box summaries. */
 export function computeBooleanBox(
   op: BooleanOpKind,
@@ -100,9 +135,11 @@ export function computeBooleanBox(
 ): { readonly boundingBoxMm: BoundingBoxMm; readonly volumeMm3: number } {
   const overlap = computeOverlapBox(target.boundingBoxMm, tool.boundingBoxMm);
   if (op === 'cut') {
+    const toolBoxVol = boxVolume(tool.boundingBoxMm);
+    const fillRatio = toolBoxVol > 0 ? Math.min(1, tool.volumeMm3 / toolBoxVol) : 1;
     return {
       boundingBoxMm: target.boundingBoxMm,
-      volumeMm3: Math.max(0, target.volumeMm3 - overlap.volume),
+      volumeMm3: Math.max(0, target.volumeMm3 - overlap.volume * fillRatio),
     };
   }
   if (op === 'intersect') {

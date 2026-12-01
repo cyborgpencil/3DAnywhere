@@ -1,5 +1,6 @@
 import type { ProjectDocument, SketchNode, Vec2Mm, Vec3 } from '@3da/core';
 import {
+  buildProfileRegions,
   detectOpenChainPolylinesMm,
   detectSketchProfiles,
   polygonAreaMm2,
@@ -35,22 +36,29 @@ function frameForSketch(doc: ProjectDocument, sketch: SketchNode): PlaneFrame {
   });
 }
 
-/** Builds kernel profiles (closed loops + plane) for every closed profile in a sketch. */
+/** Builds kernel profiles (outer loops with holes + plane) for every region in a sketch. */
 export function buildKernelProfiles(
   doc: ProjectDocument,
   sketch: SketchNode,
 ): Record<string, KernelProfile2D> {
   const frame = frameForSketch(doc, sketch);
   const analysis = detectSketchProfiles(sketch);
+  const regions = buildProfileRegions(analysis.profiles);
   const records: Record<string, KernelProfile2D> = {};
-  for (const profile of analysis.profiles) {
-    const loops: ProfileLoopMm[] = [{ pointsMm: profile.polygonMm }];
-    records[profile.id] = {
-      id: profile.id,
+  for (const region of regions) {
+    const loop: ProfileLoopMm =
+      region.holes.length > 0
+        ? {
+            pointsMm: region.outer.polygonMm,
+            holesMm: region.holes.map((hole) => hole.polygonMm),
+          }
+        : { pointsMm: region.outer.polygonMm };
+    records[region.outer.id] = {
+      id: region.outer.id,
       closed: true,
-      boundsMm: boundsOf(profile.polygonMm),
-      areaMm2: profile.areaMm2,
-      loopsMm: loops,
+      boundsMm: boundsOf(region.outer.polygonMm),
+      areaMm2: region.netAreaMm2,
+      loopsMm: [loop],
       planeOriginMm: frame.origin,
       planeNormal: frame.normal,
       planeXAxis: frame.xAxis,

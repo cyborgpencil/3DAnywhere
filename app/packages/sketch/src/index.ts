@@ -141,5 +141,12 @@ export {
   findPartnerOpenEnds,
   measureSketchLineLengthMm,
 } from './loops/detectLoops';
+export {
+  buildProfileRegions,
+  findProfileRegionAtPoint,
+  isPointInPolygonMm,
+  isPointInProfileRegion,
+  type ProfileRegion,
+} from './loops/profileRegions';
 export { detectOpenChainPolylinesMm } from './loops/openChains';
 export { thickenOpenPolylineMm, polygonAreaMm2 } from './loops/thicken';

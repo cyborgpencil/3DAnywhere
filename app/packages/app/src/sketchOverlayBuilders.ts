@@ -40,7 +40,6 @@ function appendEntityRenderable(
   ent: SketchNode['entities'][string],
   posMap: ReadonlyMap<string, Vec2Mm>,
   idleDrag: IdleNodeSnapshot['dragState'],
-  closedCircleIds: ReadonlySet<string>,
   highlightedIds: ReadonlySet<NodeId>,
   pxPerMm: number,
   toScreen: (pt: Vec2Mm) => Point2D,
@@ -76,7 +75,6 @@ function appendEntityRenderable(
         centerPx: toScreen(c),
         radiusPx: (ent.diameterMm / 2) * pxPerMm,
         construction: ent.construction,
-        fillClosed: closedCircleIds.has(ent.id),
         highlighted,
       });
     }
@@ -114,9 +112,6 @@ export function buildAppliedGeometry(
   const projector = createOverlayProjector({ camera, viewport, planeFrame });
   const pxPerMm = DEFAULT_BASE_PX_PER_MM * camera.zoom;
   const openEnds = new Set(analysis?.openEndPointIds ?? []);
-  const closedCircleIds = new Set(
-    (analysis?.profiles ?? []).filter((p) => p.kind === 'circle').flatMap((p) => p.entityIds),
-  );
   const appliedLines: RenderLine[] = [];
   const appliedCircles: RenderCircle[] = [];
   const appliedArcs: RenderArc[] = [];
@@ -158,7 +153,6 @@ export function buildAppliedGeometry(
       ent,
       posMap,
       idleNode.dragState,
-      closedCircleIds,
       highlightedIds,
       pxPerMm,
       projector.toScreen,

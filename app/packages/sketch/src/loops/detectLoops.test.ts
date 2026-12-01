@@ -5,6 +5,8 @@ import {
   detectSketchProfiles,
   findPartnerOpenEnds,
 } from './detectLoops';
+import { buildProfileRegions, findProfileRegionAtPoint } from './profileRegions';
+import { polygonAreaMm2 } from './thicken';
 
 function baseSketch(): SketchNode {
   return {
@@ -158,5 +160,110 @@ describe('closed-profile and open-path detection', () => {
 
     const incident = collectIncidentDimensionsForPoint(openChain, 'e');
     expect(incident.map((dim) => dim.id).sort()).toEqual(['d1', 'dx']);
+
+    // Profile regions: even-odd nesting (single hole, two holes, island, disjoint, touching, overlapping, creation order)
+    const mkPoly = (id: string, pts: readonly [number, number][]) => {
+      const polygonMm = pts.map(([x, y]) => ({ x, y }));
+      return {
+        id,
+        index: 1,
+        kind: 'polygon' as const,
+        label: id,
+        entityIds: [id],
+        pointIds: pts.map((_, i) => `${id}-p${String(i)}`),
+        polygonMm,
+        areaMm2: Math.abs(polygonAreaMm2(polygonMm)),
+        centroidMm: polygonMm[0] ?? { x: 0, y: 0 },
+      };
+    };
+    const rectPts = (x0: number, y0: number, x1: number, y1: number): [number, number][] => [
+      [x0, y0],
+      [x1, y0],
+      [x1, y1],
+      [x0, y1],
+    ];
+    const rect30x20 = mkPoly('outer', rectPts(0, 0, 30, 20));
+    const holeSketch: SketchNode = {
+      ...baseSketch(),
+      entities: {
+        p0: { id: 'p0', kind: 'point', xMm: 0, yMm: 0, construction: false },
+        p1: { id: 'p1', kind: 'point', xMm: 30, yMm: 0, construction: false },
+        p2: { id: 'p2', kind: 'point', xMm: 30, yMm: 20, construction: false },
+        p3: { id: 'p3', kind: 'point', xMm: 0, yMm: 20, construction: false },
+        l0: { id: 'l0', kind: 'line', startPointId: 'p0', endPointId: 'p1', construction: false },
+        l1: { id: 'l1', kind: 'line', startPointId: 'p1', endPointId: 'p2', construction: false },
+        l2: { id: 'l2', kind: 'line', startPointId: 'p2', endPointId: 'p3', construction: false },
+        l3: { id: 'l3', kind: 'line', startPointId: 'p3', endPointId: 'p0', construction: false },
+        c0: { id: 'c0', kind: 'point', xMm: 15, yMm: 10, construction: false },
+        cir: {
+          id: 'cir',
+          kind: 'circle',
+          centerPointId: 'c0',
+          diameterMm: 10,
+          construction: false,
+        },
+      },
+    };
+    const singleHoleProfiles = detectSketchProfiles(holeSketch).profiles;
+    const singleHoleRegions = buildProfileRegions(singleHoleProfiles);
+    expect(singleHoleRegions).toHaveLength(1);
+    expect(singleHoleRegions[0]?.depth).toBe(0);
+    expect(singleHoleRegions[0]?.holes).toHaveLength(1);
+    expect(singleHoleRegions[0]?.netAreaMm2).toBeCloseTo(522.35, 1);
+    expect(findProfileRegionAtPoint({ x: 5, y: 10 }, singleHoleRegions)?.outer.id).toBe(
+      singleHoleRegions[0]?.outer.id,
+    );
+    expect(findProfileRegionAtPoint({ x: 15, y: 10 }, singleHoleRegions)).toBeNull();
+
+    const outer60x40 = mkPoly('outer60', rectPts(0, 0, 60, 40));
+    const holeA = mkPoly('holeA', rectPts(5, 5, 20, 20));
+    const holeB = mkPoly('holeB', rectPts(35, 5, 50, 20));
+    const twoHoleRegions = buildProfileRegions([outer60x40, holeA, holeB]);
+    expect(twoHoleRegions).toHaveLength(1);
+    expect(twoHoleRegions[0]?.holes.map((h) => h.id)).toEqual(['holeA', 'holeB']);
+    expect(twoHoleRegions[0]?.netAreaMm2).toBeCloseTo(2400 - 225 - 225, 3);
+
+    const midHole = mkPoly('midHole', rectPts(5, 5, 55, 35));
+    const island = mkPoly('island', rectPts(15, 10, 35, 25));
+    const islandRegions = buildProfileRegions([outer60x40, midHole, island]);
+    expect(islandRegions).toHaveLength(2);
+    expect(islandRegions[0]?.outer.id).toBe('outer60');
+    expect(islandRegions[0]?.depth).toBe(0);
+    expect(islandRegions[0]?.holes.map((h) => h.id)).toEqual(['midHole']);
+    expect(islandRegions[0]?.netAreaMm2).toBeCloseTo(2400 - 1500, 3);
+    expect(islandRegions[1]?.outer.id).toBe('island');
+    expect(islandRegions[1]?.depth).toBe(2);
+    expect(islandRegions[1]?.holes).toHaveLength(0);
+    expect(islandRegions[1]?.netAreaMm2).toBeCloseTo(300, 3);
+    expect(findProfileRegionAtPoint({ x: 25, y: 15 }, islandRegions)?.outer.id).toBe('island');
+    expect(findProfileRegionAtPoint({ x: 10, y: 15 }, islandRegions)).toBeNull();
+
+    const disjointB = mkPoly('disjointB', rectPts(100, 0, 120, 20));
+    const disjointRegions = buildProfileRegions([rect30x20, disjointB]);
+    expect(disjointRegions).toHaveLength(2);
+    expect(disjointRegions.every((r) => r.holes.length === 0)).toBe(true);
+
+    const touchingEdge = mkPoly('touchEdge', rectPts(0, 5, 10, 15));
+    const touchingSibling = mkPoly('touchSibling', rectPts(30, 0, 50, 20));
+    const touchingRegions = buildProfileRegions([rect30x20, touchingEdge, touchingSibling]);
+    expect(touchingRegions).toHaveLength(3);
+    expect(touchingRegions.every((r) => r.holes.length === 0)).toBe(true);
+
+    const overlapping = mkPoly('overlap', rectPts(20, 5, 40, 15));
+    const overlappingRegions = buildProfileRegions([rect30x20, overlapping]);
+    expect(overlappingRegions).toHaveLength(2);
+    expect(overlappingRegions.every((r) => r.holes.length === 0)).toBe(true);
+
+    const reversedRegions = buildProfileRegions([island, midHole, outer60x40]);
+    expect(
+      reversedRegions.map((r) => ({
+        id: r.outer.id,
+        depth: r.depth,
+        holes: r.holes.map((h) => h.id),
+      })),
+    ).toEqual([
+      { id: 'island', depth: 2, holes: [] },
+      { id: 'outer60', depth: 0, holes: ['midHole'] },
+    ]);
   });
 });

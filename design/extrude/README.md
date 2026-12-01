@@ -5,6 +5,6 @@ Phase 1 Model step. Frames: `design\main-ui\mockups\main-ui-inner-v2.png`, `desi
 - Opening Extrude from a sketch looks at default iso so the solid preview is visible.
 - Default depth is `10.00 mm`; `Direction` has `One side | Both` plus a flip button (`extrude-direction-flip`); no on-canvas depth arrow yet.
 - `Result` (`Add | Cut | New`) appears only when a body already exists. On an open sketch, `Thickness` starts at `0.00 mm` (read-only `Result: Surface`), and entering a thickness makes a solid (`Result: Solid`, with a `Body: Add | Cut | New` row when another body exists).
-- All closed profiles in the active sketch are extruded together as one feature (`profileId` is null).
+- All closed profiles in the active sketch are extruded together as one feature (`profileId` is null). Nested closed loops cut holes using even-odd nesting depth (depth 0 outer, 1 hole, 2 island); disjoint, overlapping, and boundary-touching loops stay separate solids fused together; a thickened open wall inside a closed profile is not a hole; and Cut with a holed profile removes only the ring.
 - Preview uses the kernel `preview` lane (latest-wins). ✓ OK uses `commit` and then tessellates at `standard` quality.
 - Fillet, chamfer, hole, and combine stay held until Extrude is solid.

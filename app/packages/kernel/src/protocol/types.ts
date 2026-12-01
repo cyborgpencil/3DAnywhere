@@ -55,6 +55,8 @@ export type ProfileBounds2DMm = {
 
 export type ProfileLoopMm = {
   readonly pointsMm: readonly Vec2Mm[];
+  /** Optional inner hole loops subtracted from this outer loop before extruding. */
+  readonly holesMm?: readonly (readonly Vec2Mm[])[] | undefined;
 };
 
 export type KernelProfile2D = {

@@ -71,6 +71,7 @@ const EMPTY_EDIT: DimensionOverlayEditContext = {
 const EMPTY_IDLE: IdleNodeSnapshot = {
   selectedPointId: null,
   hoveredPointId: null,
+  hoveredProfileId: null,
   dragState: null,
   lastOutcome: null,
 };

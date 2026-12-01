@@ -116,6 +116,49 @@ describe('createFakeKernel', () => {
       message: 'Custom volume guard failed',
     });
     expect(checkSpy).toHaveBeenCalledTimes(1);
+
+    // Holed profile: FakeKernel volume follows net area (from loopsMm/holesMm and areaMm2) and ring Cut
+    const circlePts = Array.from({ length: 24 }, (_, i) => {
+      const a = (i / 24) * Math.PI * 2;
+      return {
+        x: Math.round((15 + 5 * Math.cos(a)) * 100) / 100,
+        y: Math.round((10 + 5 * Math.sin(a)) * 100) / 100,
+      };
+    });
+    const holedProfile: KernelProfile2D = {
+      id: 'holed-loops-only',
+      closed: true,
+      boundsMm: { minX: 0, minY: 0, maxX: 30, maxY: 20 },
+      loopsMm: [
+        {
+          pointsMm: [
+            { x: 0, y: 0 },
+            { x: 30, y: 0 },
+            { x: 30, y: 20 },
+            { x: 0, y: 20 },
+          ],
+          holesMm: [circlePts],
+        },
+      ],
+    };
+    const holedExtrude = await kernel.extrude({
+      profile: holedProfile,
+      distanceMm: 10,
+      direction: 'positive',
+    });
+    expect(holedExtrude.shape.volumeMm3).toBeCloseTo(5223.3, 1);
+
+    const block40x30 = await kernel.extrude({
+      profile: makeRectProfile('block', -5, -5, 35, 25),
+      distanceMm: 10,
+      direction: 'positive',
+    });
+    const ringCut = await kernel.boolean({
+      op: 'cut',
+      targetHandleId: block40x30.shape.handleId,
+      toolHandleId: holedExtrude.shape.handleId,
+    });
+    expect(ringCut.volumeAfterMm3).toBeCloseTo(12000 - holedExtrude.shape.volumeMm3, 1);
     kernel.dispose();
   });
 

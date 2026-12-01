@@ -314,5 +314,90 @@ describe('close-gap Option A and idle node selection/drag', () => {
       'h2',
     ]);
     expect(findConstraintsBrokenByMove(brokenSketch, 'p3', { x: -10, y: 0 })).toEqual([]);
+
+    // Idle profile hover: outer ring highlights, inner hole stays unfilled (hoveredProfileId = null)
+    const holedDoc = createDocument();
+    const holedHoverStore = createDocumentStore(holedDoc);
+    const holedHoverSketchId = 'sketch-1';
+    const holedPlaneId =
+      Object.keys(holedDoc.nodes).find((id) => holedDoc.nodes[id]?.kind === 'plane') ?? '';
+    holedHoverStore.dispatchBatch('Init holed sketch', [
+      addNodeCommand({
+        id: holedHoverSketchId,
+        kind: 'sketch',
+        name: 'Sketch 1',
+        parentId: holedDoc.activeComponentId,
+        visible: true,
+        locked: false,
+        planeId: holedPlaneId,
+        entities: {},
+        dimensions: {},
+        constraints: {},
+      }),
+      setActiveSketchCommand(holedHoverSketchId),
+    ]);
+    const pts = [
+      { id: 'hp0', x: 0, y: 0 },
+      { id: 'hp1', x: 30, y: 0 },
+      { id: 'hp2', x: 30, y: 20 },
+      { id: 'hp3', x: 0, y: 20 },
+      { id: 'hc0', x: 15, y: 10 },
+    ];
+    for (const pt of pts) {
+      holedHoverStore.dispatch(
+        addSketchEntityCommand(holedHoverSketchId, {
+          id: pt.id,
+          kind: 'point',
+          xMm: pt.x,
+          yMm: pt.y,
+          construction: false,
+        }),
+      );
+    }
+    for (const [id, a, b] of [
+      ['hl0', 'hp0', 'hp1'],
+      ['hl1', 'hp1', 'hp2'],
+      ['hl2', 'hp2', 'hp3'],
+      ['hl3', 'hp3', 'hp0'],
+    ] as const) {
+      holedHoverStore.dispatch(
+        addSketchEntityCommand(holedHoverSketchId, {
+          id,
+          kind: 'line',
+          startPointId: a,
+          endPointId: b,
+          construction: false,
+        }),
+      );
+    }
+    holedHoverStore.dispatch(
+      addSketchEntityCommand(holedHoverSketchId, {
+        id: 'hcir',
+        kind: 'circle',
+        centerPointId: 'hc0',
+        diameterMm: 10,
+        construction: false,
+      }),
+    );
+    const holedHoverCtrl = createIdleNodeController({
+      store: holedHoverStore,
+      projectToSketch: (pt) => pt,
+      snap: (pt) => ({ kind: 'none', positionMm: pt }),
+      getViewScalePxPerMm: () => 4,
+    });
+    holedHoverCtrl.handleInput({
+      kind: 'hover',
+      position: { x: 5, y: 10 },
+      modifiers: NO_MODS,
+      timestampMs: 1,
+    });
+    expect(holedHoverCtrl.getSnapshot().hoveredProfileId).not.toBeNull();
+    holedHoverCtrl.handleInput({
+      kind: 'hover',
+      position: { x: 19, y: 10 },
+      modifiers: NO_MODS,
+      timestampMs: 2,
+    });
+    expect(holedHoverCtrl.getSnapshot().hoveredProfileId).toBeNull();
   });
 });

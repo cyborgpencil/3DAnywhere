@@ -57,11 +57,18 @@ export type RenderArc = {
   readonly highlighted?: boolean | undefined;
 };
 
+export type RenderProfileRegion = {
+  readonly id: string;
+  readonly outerPx: readonly Point2D[];
+  readonly holesPx: readonly (readonly Point2D[])[];
+  readonly hovered?: boolean | undefined;
+};
+
 export type SketchSceneData = {
   readonly viewport: ViewportRect;
   readonly originPx: Point2D;
   readonly gridLines: readonly GridLineDescriptor[];
-  readonly closedPolygonsPx: readonly (readonly Point2D[])[];
+  readonly closedRegionsPx: readonly RenderProfileRegion[];
   readonly previewPolygonPx: readonly Point2D[] | null;
   readonly appliedLines: readonly RenderLine[];
   readonly appliedCircles: readonly RenderCircle[];
@@ -96,8 +103,8 @@ function renderAppliedCirclesAndArcs(scene: SketchSceneData): ReactElement {
             cx={circle.centerPx.x}
             cy={circle.centerPx.y}
             r={circle.radiusPx}
-            fill={circle.fillClosed ? '#1fd1c1' : 'none'}
-            fillOpacity={circle.fillClosed ? 0.16 : 0}
+            fill="none"
+            fillOpacity={0}
             stroke={circle.highlighted ? '#1fd1c1' : circle.construction ? '#8d939b' : '#dde5ec'}
             strokeWidth={circle.highlighted ? 2.8 : circle.construction ? 1.6 : 2.4}
             strokeDasharray={circle.construction ? '6 5' : undefined}
@@ -129,15 +136,42 @@ function renderAppliedCirclesAndArcs(scene: SketchSceneData): ReactElement {
   );
 }
 
+function buildLoopSvgSubpath(points: readonly Point2D[]): string {
+  const first = points[0];
+  if (!first || points.length < 3) {
+    return '';
+  }
+  const cmds = [`M${first.x.toFixed(1)} ${first.y.toFixed(1)}`];
+  for (let i = 1; i < points.length; i += 1) {
+    const pt = points[i];
+    if (pt) {
+      cmds.push(`L${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`);
+    }
+  }
+  cmds.push('Z');
+  return cmds.join(' ');
+}
+
+function buildRegionSvgPath(
+  outerPx: readonly Point2D[],
+  holesPx: readonly (readonly Point2D[])[],
+): string {
+  return [outerPx, ...holesPx].map(buildLoopSvgSubpath).filter(Boolean).join(' ');
+}
+
 function renderPointsAndLines(scene: SketchSceneData): ReactElement {
   return (
     <>
-      {scene.closedPolygonsPx.map((poly, idx) => (
-        <polygon
-          key={`poly-${String(idx)}`}
-          points={poly.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
+      {scene.closedRegionsPx.map((region) => (
+        <path
+          key={`region-${region.id}`}
+          data-testid={`profile-region-${region.id}`}
+          data-hovered={region.hovered ? 'true' : 'false'}
+          data-hole-count={String(region.holesPx.length)}
+          d={buildRegionSvgPath(region.outerPx, region.holesPx)}
           fill="#1fd1c1"
-          fillOpacity={0.16}
+          fillOpacity={region.hovered ? 0.28 : 0.16}
+          fillRule="evenodd"
         />
       ))}
 

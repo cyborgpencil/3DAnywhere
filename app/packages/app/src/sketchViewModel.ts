@@ -13,6 +13,7 @@ import type {
 } from '@3da/core';
 import type { RawPointerDevice } from '@3da/input';
 import {
+  buildProfileRegions,
   computeThreePointArc,
   detectSketchProfiles,
   type SketchTopologyAnalysis,
@@ -27,6 +28,7 @@ import {
   type RenderCircle,
   type RenderLine,
   type RenderPoint,
+  type RenderProfileRegion,
   type SketchSceneData,
   type UiIconName,
   type ViewportRect,
@@ -249,7 +251,7 @@ function assembleViewportScene(deps: {
   readonly camera: CameraState;
   readonly gridSizeMm: number;
   readonly projector: OverlayProjector;
-  readonly closedPolygonsPx: readonly (readonly Point2D[])[];
+  readonly closedRegionsPx: readonly RenderProfileRegion[];
   readonly applied: ReturnType<typeof buildAppliedGeometry>;
   readonly preview: ReturnType<typeof buildPreviewRenderables>;
   readonly dimensionLeaders: ReturnType<
@@ -276,7 +278,7 @@ function assembleViewportScene(deps: {
       deps.gridSizeMm,
       DEFAULT_BASE_PX_PER_MM,
     ),
-    closedPolygonsPx: deps.closedPolygonsPx,
+    closedRegionsPx: deps.closedRegionsPx,
     previewPolygonPx: deps.preview.previewPolygonPx,
     appliedLines: deps.applied.appliedLines,
     appliedCircles: deps.applied.appliedCircles,
@@ -292,13 +294,17 @@ function assembleViewportScene(deps: {
   };
 }
 
-function closedPolygonsPx(
+function buildClosedRegionsPx(
   analysis: SketchTopologyAnalysis | null,
   toScreen: (pt: Vec2Mm) => Point2D,
-): Point2D[][] {
-  return (analysis?.profiles ?? [])
-    .filter((p) => p.kind === 'polygon')
-    .map((p) => p.polygonMm.map(toScreen));
+  hoveredProfileId: string | null,
+): RenderProfileRegion[] {
+  return buildProfileRegions(analysis?.profiles ?? []).map((region) => ({
+    id: region.outer.id,
+    outerPx: region.outer.polygonMm.map(toScreen),
+    holesPx: region.holes.map((hole) => hole.polygonMm.map(toScreen)),
+    hovered: hoveredProfileId === region.outer.id,
+  }));
 }
 
 export type SketchViewportModelDeps = {
@@ -347,12 +353,13 @@ export function buildSketchViewportModel(deps: SketchViewportModelDeps) {
     editContext: deps.editContext,
     showSketchDimensions: deps.showSketchDimensions,
   });
+  const hoveredProfileId = toolSnapshot.activeToolId === null ? idleNode.hoveredProfileId : null;
   const scene = assembleViewportScene({
     viewport,
     camera,
     gridSizeMm: deps.gridSizeMm,
     projector,
-    closedPolygonsPx: closedPolygonsPx(analysis, projector.toScreen),
+    closedRegionsPx: buildClosedRegionsPx(analysis, projector.toScreen, hoveredProfileId),
     applied,
     preview,
     dimensionLeaders: dimRender.leaders,

@@ -1,5 +1,17 @@
-import { cast, draw, getOC, Plane, type Shape3D } from 'replicad';
-import type { Vec3 } from '@3da/core';
+import {
+  addHolesInFace,
+  basicFaceExtrusion,
+  cast,
+  draw,
+  getOC,
+  makeFace,
+  Plane,
+  Vector,
+  type Face,
+  type Shape3D,
+  type Wire,
+} from 'replicad';
+import type { Vec2Mm, Vec3 } from '@3da/core';
 import { KernelError } from '../api/types';
 import type { ExtrudeRequest, KernelProfile2D, ProfileLoopMm } from '../protocol/types';
 
@@ -55,8 +67,7 @@ export function extrusionDirection(
   return normal;
 }
 
-function uniqueLoopPoints(loop: ProfileLoopMm): readonly { x: number; y: number }[] {
-  const points = loop.pointsMm;
+function uniqueLoopPoints(points: readonly Vec2Mm[]): readonly Vec2Mm[] {
   if (points.length < 2) {
     return points;
   }
@@ -71,15 +82,18 @@ function uniqueLoopPoints(loop: ProfileLoopMm): readonly { x: number; y: number 
   return points;
 }
 
-type ExtrudeSketch = {
-  extrude: (distance: number, opts: { extrusionDirection: [number, number, number] }) => Shape3D;
+type WireSketchWithDelete = {
+  readonly wire: Wire;
+  readonly delete: () => void;
 };
 
-function isExtrudeSketch(value: unknown): value is ExtrudeSketch {
+function isWireSketchWithDelete(value: unknown): value is WireSketchWithDelete {
   return (
     value !== null &&
     typeof value === 'object' &&
-    typeof (value as ExtrudeSketch).extrude === 'function'
+    'wire' in value &&
+    'delete' in value &&
+    typeof (value as WireSketchWithDelete).delete === 'function'
   );
 }
 
@@ -95,7 +109,27 @@ function asShape3D(shape: unknown): Shape3D {
   return shape as Shape3D;
 }
 
-/** Draws a closed 2D loop and extrudes it on the profile plane. */
+function sketchClosedPoints(points: readonly Vec2Mm[], plane: Plane): WireSketchWithDelete {
+  const unique = uniqueLoopPoints(points);
+  const first = unique[0];
+  if (first === undefined || unique.length < 3) {
+    throw new KernelError('invalid-input', 'A profile loop needs at least three points.');
+  }
+  let pen = draw([first.x, first.y]);
+  for (let i = 1; i < unique.length; i += 1) {
+    const pt = unique[i];
+    if (pt !== undefined) {
+      pen = pen.lineTo([pt.x, pt.y]);
+    }
+  }
+  const sketched: unknown = pen.close().sketchOnPlane(plane);
+  if (!isWireSketchWithDelete(sketched)) {
+    throw new KernelError('kernel-error', 'Failed to sketch the profile on its plane.');
+  }
+  return sketched;
+}
+
+/** Draws a closed outer loop (with optional hole loops) and extrudes the resulting face. */
 export function extrudeLoopSolid(
   loop: ProfileLoopMm,
   profile: KernelProfile2D,
@@ -103,24 +137,40 @@ export function extrudeLoopSolid(
   direction: Vec3,
   originOverride?: Vec3,
 ): Shape3D {
-  const points = uniqueLoopPoints(loop);
-  const first = points[0];
-  if (first === undefined || points.length < 3) {
-    throw new KernelError('invalid-input', 'A profile loop needs at least three points.');
-  }
-  let pen = draw([first.x, first.y]);
-  for (let i = 1; i < points.length; i += 1) {
-    const pt = points[i];
-    if (pt === undefined) {
-      continue;
+  const plane = resolvePlane(profile, originOverride);
+  let outerSketch: WireSketchWithDelete | null = null;
+  const holeSketches: WireSketchWithDelete[] = [];
+  let outerFace: Face | null = null;
+  let finalFace: Face | null = null;
+  let extrusionVec: Vector | null = null;
+  try {
+    outerSketch = sketchClosedPoints(loop.pointsMm, plane);
+    outerFace = makeFace(outerSketch.wire);
+    if (loop.holesMm && loop.holesMm.length > 0) {
+      for (const holePoints of loop.holesMm) {
+        holeSketches.push(sketchClosedPoints(holePoints, plane));
+      }
+      finalFace = addHolesInFace(
+        outerFace,
+        holeSketches.map((sketch) => sketch.wire),
+      );
+    } else {
+      finalFace = outerFace;
     }
-    pen = pen.lineTo([pt.x, pt.y]);
+    extrusionVec = new Vector(asPoint(scaleVec(direction, distanceMm)));
+    return asShape3D(basicFaceExtrusion(finalFace, extrusionVec));
+  } finally {
+    extrusionVec?.delete();
+    if (finalFace && finalFace !== outerFace) {
+      finalFace.delete();
+    }
+    outerFace?.delete();
+    for (const hole of holeSketches) {
+      hole.delete();
+    }
+    outerSketch?.delete();
+    plane.delete();
   }
-  const sketched = pen.close().sketchOnPlane(resolvePlane(profile, originOverride));
-  if (!isExtrudeSketch(sketched)) {
-    throw new KernelError('kernel-error', 'Failed to sketch the profile on its plane.');
-  }
-  return asShape3D(sketched.extrude(distanceMm, { extrusionDirection: asPoint(direction) }));
 }
 
 function fuseAll(solids: Shape3D[]): Shape3D {
@@ -135,7 +185,7 @@ function fuseAll(solids: Shape3D[]): Shape3D {
       continue;
     }
     const fused = acc.fuse(next);
-    if (acc !== first && acc !== fused) {
+    if (acc !== fused) {
       acc.delete();
     }
     if (next !== fused) {
@@ -146,7 +196,10 @@ function fuseAll(solids: Shape3D[]): Shape3D {
   return acc;
 }
 
-type WireSketch = { readonly wire: { readonly wrapped: unknown } };
+type WireSketch = {
+  readonly wire: { readonly wrapped: unknown };
+  readonly delete?: () => void;
+};
 
 function hasWire(value: unknown): value is WireSketch {
   return value !== null && typeof value === 'object' && 'wire' in value;
@@ -170,8 +223,10 @@ function extrudeOpenPolylineSurface(
     const pt = pts[i];
     if (pt !== undefined) pen = pen.lineTo([pt.x, pt.y]);
   }
-  const sketched: unknown = pen.done().sketchOnPlane(resolvePlane(profile, originOverride));
+  const plane = resolvePlane(profile, originOverride);
+  const sketched: unknown = pen.done().sketchOnPlane(plane);
   if (!hasWire(sketched)) {
+    plane.delete();
     throw new KernelError('kernel-error', 'Failed to place the open path on its plane.');
   }
   const oc = getOC() as unknown as {
@@ -193,6 +248,8 @@ function extrudeOpenPolylineSurface(
   const shape = cast(prism.Shape() as Parameters<typeof cast>[0]);
   prism.delete();
   vec.delete();
+  sketched.delete?.();
+  plane.delete();
   return asShape3D(shape);
 }
 
@@ -231,31 +288,24 @@ export function isSurfaceProfile(profile: KernelProfile2D): boolean {
   return profile.surface === true;
 }
 
-/** Extrudes every profile loop and fuses the resulting solids (or the surface for open sketches). */
+/** Extrudes every profile region (outer + holes) and fuses the resulting solids. */
 export function createExtrudedSolid(request: ExtrudeRequest): Shape3D {
   if (isSurfaceProfile(request.profile)) {
     return createExtrudedSurface(request);
   }
   const direction = extrusionDirection(request.profile, request.direction);
-  const distance = request.direction === 'symmetric' ? request.distanceMm / 2 : request.distanceMm;
-  const origin = request.planeOriginMm ?? request.profile.planeOriginMm;
+  const baseOrigin = request.planeOriginMm ?? request.profile.planeOriginMm ?? { x: 0, y: 0, z: 0 };
+  const origin =
+    request.direction === 'symmetric'
+      ? {
+          x: baseOrigin.x - direction.x * (request.distanceMm / 2),
+          y: baseOrigin.y - direction.y * (request.distanceMm / 2),
+          z: baseOrigin.z - direction.z * (request.distanceMm / 2),
+        }
+      : baseOrigin;
   const solids: Shape3D[] = [];
   for (const loop of profileLoops(request.profile)) {
-    let solid = extrudeLoopSolid(loop, request.profile, distance, direction, origin);
-    if (request.direction === 'symmetric') {
-      const other = extrudeLoopSolid(
-        loop,
-        request.profile,
-        distance,
-        scaleVec(direction, -1),
-        origin,
-      );
-      const fused = solid.fuse(other);
-      solid.delete();
-      other.delete();
-      solid = fused;
-    }
-    solids.push(solid);
+    solids.push(extrudeLoopSolid(loop, request.profile, request.distanceMm, direction, origin));
   }
   return fuseAll(solids);
 }

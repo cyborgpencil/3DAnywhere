@@ -11,10 +11,12 @@ import {
   type Vec2Mm,
 } from '@3da/core';
 import {
+  buildProfileRegions,
   collectIncidentDimensionsForPoint,
   detectSketchProfiles,
   distanceMm,
   findPartnerOpenEnds,
+  findProfileRegionAtPoint,
 } from '@3da/sketch';
 import { buildMergeOpenEndsCommands, buildMoveNodeCommands } from './commands';
 
@@ -37,6 +39,7 @@ export type IdleNodeOutcome = {
 export type IdleNodeSnapshot = {
   readonly selectedPointId: NodeId | null;
   readonly hoveredPointId: NodeId | null;
+  readonly hoveredProfileId: string | null;
   readonly dragState: IdleNodeDragState | null;
   readonly lastOutcome: IdleNodeOutcome | null;
 };
@@ -134,6 +137,7 @@ function commitIdleDragEnd(
     return {
       selectedPointId: null,
       hoveredPointId: null,
+      hoveredProfileId: null,
       dragState: null,
       lastOutcome: {
         kind: 'merged',
@@ -149,6 +153,7 @@ function commitIdleDragEnd(
   return {
     selectedPointId: drag.pointId,
     hoveredPointId: null,
+    hoveredProfileId: null,
     dragState: null,
     lastOutcome: {
       kind: 'moved',
@@ -203,16 +208,21 @@ function handleIdleInputEvent(
   getSnapshot: () => IdleNodeSnapshot,
   publish: (next: IdleNodeSnapshot) => void,
   pickAtScreen: (pt: Point2D) => NodeId | null,
+  pickProfileAtScreen: (pt: Point2D) => string | null,
 ): void {
   const snapshot = getSnapshot();
   if (event.kind === 'hover') {
     const hoveredPointId = pickAtScreen(event.position);
-    if (hoveredPointId !== snapshot.hoveredPointId) {
-      publish({ ...snapshot, hoveredPointId });
+    const hoveredProfileId = hoveredPointId === null ? pickProfileAtScreen(event.position) : null;
+    if (
+      hoveredPointId !== snapshot.hoveredPointId ||
+      hoveredProfileId !== snapshot.hoveredProfileId
+    ) {
+      publish({ ...snapshot, hoveredPointId, hoveredProfileId });
     }
   } else if (event.kind === 'hoverEnd') {
-    if (snapshot.hoveredPointId !== null) {
-      publish({ ...snapshot, hoveredPointId: null });
+    if (snapshot.hoveredPointId !== null || snapshot.hoveredProfileId !== null) {
+      publish({ ...snapshot, hoveredPointId: null, hoveredProfileId: null });
     }
   } else if (event.kind === 'tap') {
     publish({ ...snapshot, selectedPointId: pickAtScreen(event.position), dragState: null });
@@ -232,6 +242,7 @@ export function createIdleNodeController(options: IdleNodeControllerOptions): Id
   let snapshot: IdleNodeSnapshot = {
     selectedPointId: null,
     hoveredPointId: null,
+    hoveredProfileId: null,
     dragState: null,
     lastOutcome: null,
   };
@@ -252,6 +263,16 @@ export function createIdleNodeController(options: IdleNodeControllerOptions): Id
     return pickSketchPoint(sketch, ptMm, options.getViewScalePxPerMm(), pickRadiusPx);
   };
 
+  const pickProfileAtScreen = (screenPoint: Point2D): string | null => {
+    const sketch = activeSketchFromStore(options.store);
+    const ptMm = options.projectToSketch(screenPoint);
+    if (!sketch || !ptMm) {
+      return null;
+    }
+    const regions = buildProfileRegions(detectSketchProfiles(sketch).profiles);
+    return findProfileRegionAtPoint(ptMm, regions)?.outer.id ?? null;
+  };
+
   return {
     canDragSelectionAt: (screenPoint) =>
       snapshot.selectedPointId !== null && pickAtScreen(screenPoint) === snapshot.selectedPointId,
@@ -259,13 +280,27 @@ export function createIdleNodeController(options: IdleNodeControllerOptions): Id
       if (
         snapshot.selectedPointId !== null ||
         snapshot.hoveredPointId !== null ||
+        snapshot.hoveredProfileId !== null ||
         snapshot.dragState !== null
       ) {
-        publish({ ...snapshot, selectedPointId: null, hoveredPointId: null, dragState: null });
+        publish({
+          ...snapshot,
+          selectedPointId: null,
+          hoveredPointId: null,
+          hoveredProfileId: null,
+          dragState: null,
+        });
       }
     },
     handleInput: (event) => {
-      handleIdleInputEvent(event, options, () => snapshot, publish, pickAtScreen);
+      handleIdleInputEvent(
+        event,
+        options,
+        () => snapshot,
+        publish,
+        pickAtScreen,
+        pickProfileAtScreen,
+      );
     },
     getSnapshot: () => snapshot,
     subscribe: (listener) => {

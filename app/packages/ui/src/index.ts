@@ -41,6 +41,7 @@ export {
   type RenderDimensionLeader,
   type RenderLine,
   type RenderPoint,
+  type RenderProfileRegion,
   type SketchSceneData,
   type StaticDimensionOverlay,
   type ViewportRect,

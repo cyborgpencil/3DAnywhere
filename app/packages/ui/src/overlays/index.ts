@@ -33,5 +33,6 @@ export {
   type RenderCircle,
   type RenderLine,
   type RenderPoint,
+  type RenderProfileRegion,
   type SketchSceneData,
 } from './SketchCanvas';
