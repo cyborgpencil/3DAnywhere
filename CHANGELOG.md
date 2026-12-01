@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-01
 
+- **Orthographic / perspective framing** (`feat/desktop-integration`, DE-21 item 1): toggling with the fan, `P`, or a view-cube face lock keeps the camera target, orientation, and the vertical size at the target (ortho zoom from perspective distance and 50° FOV, and the reverse). Repeated toggles do not drift. Near/far scale with camera distance so solids around the target are not clipped. Fan, cube, and status pill read the same projection.
+  - _Why:_ a projection change reused the same zoom number, so the model jumped size, and a fixed near plane could clip large solids. _Old files:_ none.
+
 - **3D viewport studio look** (`feat/desktop-integration`, DE-21 item 0): world-fixed key + fill + hemisphere (no flat ambient), matte `MeshStandardMaterial` (roughness 0.6), `EdgesGeometry` feature lines at 30° / 35% opacity, distance-faded sketch-plane grid, soft `ShadowMaterial` contact shadow (512² PCF, radius 4), and a `#1b1e21`-family vertical gradient. Antialias and a pixel-ratio cap of 2 stay on. The 2D sketch canvas is unchanged. Guesses are in `ARCHITECTURE.md` §18 item 15 and `design/DESIGN.md` §15.
   - _Why:_ the solid view read as flat Lambert lighting on a flat clear colour. _Old files:_ none.
 

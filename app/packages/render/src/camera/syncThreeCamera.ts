@@ -19,6 +19,13 @@ export function syncThreeCamera(
 ): void {
   const zoom = Math.max(state.zoom, 0.1);
   const aspect = viewport.width / Math.max(viewport.height, 1);
+  const dist = Math.hypot(
+    state.position.x - state.target.x,
+    state.position.y - state.target.y,
+    state.position.z - state.target.z,
+  );
+  const near = Math.max(0.01, Math.min(1, Math.max(dist, 1) * 0.002));
+  const far = Math.max(50_000, Math.max(dist, 1) * 100);
   if (camera instanceof OrthographicCamera) {
     const halfH = viewport.height / 2 / (zoom * pxPerMm);
     const halfW = viewport.width / 2 / (zoom * pxPerMm);
@@ -26,15 +33,15 @@ export function syncThreeCamera(
     camera.right = halfW;
     camera.top = halfH;
     camera.bottom = -halfH;
-    camera.near = 0.1;
-    camera.far = 10_000;
+    camera.near = near;
+    camera.far = far;
     camera.updateProjectionMatrix();
   } else if (camera instanceof PerspectiveCamera) {
     camera.fov = WORLD_VIEW_FOV_DEG;
     camera.zoom = zoom;
     camera.aspect = aspect;
-    camera.near = 0.1;
-    camera.far = 10_000;
+    camera.near = near;
+    camera.far = far;
     camera.updateProjectionMatrix();
   }
   copyVec(camera.position, state.position);

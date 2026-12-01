@@ -14,11 +14,11 @@ import {
   applyToggleProjectionLock,
   defaultIsoCamera,
   fitCameraToScene,
+  cameraWithProjection,
   lookAtPlaneFrame,
   lookAtTarget,
   resolveLookAtTarget,
   rollCamera,
-  setProjection,
   type CubeFace,
   type LookAtSelectionRef,
   type LookAtSolid,
@@ -44,7 +44,11 @@ function setCam(
 }
 
 export function lookAtActiveSketch(runtime: AppRuntime): void {
-  const cam = runtime.store.getCamera();
+  const cam = cameraWithProjection(
+    runtime.store.getCamera(),
+    'orthographic',
+    runtime.getCanvasSize(),
+  );
   setCam(runtime, lookAtPlaneFrame(cam, getActivePlaneFrame(runtime.store.getDocument())));
 }
 
@@ -66,13 +70,14 @@ export function createSketchOnBasePlane(runtime: AppRuntime, plane: BasePlaneNam
 
 export function applyCubeFaceTap(runtime: AppRuntime, face: CubeFace): void {
   const cam = runtime.store.getCamera();
-  const next = applyFaceTapLock(cam, runtime.getLockedFace(), face);
+  const viewport = runtime.getCanvasSize();
+  const next = applyFaceTapLock(cam, runtime.getLockedFace(), face, viewport);
   runtime.setLockedFace(next.lockedFace);
   if (!next.animated) {
     return;
   }
   if (cam.projection !== next.camera.projection) {
-    runtime.store.setCamera(setProjection(cam, next.camera.projection));
+    runtime.store.setCamera(cameraWithProjection(cam, next.camera.projection, viewport));
   }
   setCam(runtime, next.camera, true);
 }
@@ -103,6 +108,7 @@ export function applySetProjection(runtime: AppRuntime, projection: CameraProjec
     runtime.store.getCamera(),
     runtime.getLockedFace(),
     projection,
+    runtime.getCanvasSize(),
   );
   runtime.setLockedFace(next.lockedFace);
   setCam(runtime, next.camera, false);
@@ -133,7 +139,11 @@ export function applyClusterZoom(runtime: AppRuntime, scaleOut: boolean): void {
 }
 
 export function applyToggleProjection(runtime: AppRuntime): void {
-  const next = applyToggleProjectionLock(runtime.store.getCamera(), runtime.getLockedFace());
+  const next = applyToggleProjectionLock(
+    runtime.store.getCamera(),
+    runtime.getLockedFace(),
+    runtime.getCanvasSize(),
+  );
   runtime.setLockedFace(next.lockedFace);
   setCam(runtime, next.camera, false);
 }

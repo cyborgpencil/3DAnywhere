@@ -268,5 +268,18 @@ describe('view cube named views and sketch-normal detection', () => {
     const toggledUnlock = applyToggleProjectionLock(relockRight.camera, 'right');
     expect(toggledUnlock.lockedFace).toBeNull();
     expect(toggledUnlock.camera.projection).toBe('perspective');
+
+    const desk = { width: 1280, height: 720 };
+    const framed = applyToggleProjectionLock(relockRight.camera, 'right', desk);
+    expect(framed.lockedFace).toBeNull();
+    expect(framed.camera.position).toEqual(relockRight.camera.position);
+    expect(framed.camera.target).toEqual(relockRight.camera.target);
+    expect(framed.camera.up).toEqual(relockRight.camera.up);
+    const restored = applyToggleProjectionLock(framed.camera, null, desk);
+    expect(restored.camera.projection).toBe('orthographic');
+    expect(restored.camera.zoom).toBeCloseTo(relockRight.camera.zoom, 3);
+    const faceFromPersp = applyFaceTapLock(framed.camera, null, 'front', desk);
+    expect(faceFromPersp.camera.projection).toBe('orthographic');
+    expect(faceFromPersp.lockedFace).toBe('front');
   });
 });

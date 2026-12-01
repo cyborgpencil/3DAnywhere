@@ -1,4 +1,4 @@
-import type { CameraState, PlaneNode, Point2D, Vec2Mm, Vec3 } from '@3da/core';
+import type { CameraProjection, CameraState, PlaneNode, Point2D, Vec2Mm, Vec3 } from '@3da/core';
 
 export const DEFAULT_PROJECT_PX_PER_MM = 4;
 const MIN_ZOOM = 0.1;
@@ -264,5 +264,65 @@ export function fitCameraToSketchPoints(
     zoom: round4(nextZoom),
     target: roundVec(worldMid),
     position: roundVec(add(camera.position, delta)),
+  };
+}
+
+const MATCH_ZOOM_MIN = 0.1;
+const MATCH_ZOOM_MAX = 100;
+
+type ViewportPx = { readonly width: number; readonly height: number };
+
+function distanceToTarget(camera: CameraState): number {
+  return Math.max(length(sub(camera.position, camera.target)), 1);
+}
+
+function clampZoom(value: number): number {
+  return round4(Math.min(MATCH_ZOOM_MAX, Math.max(MATCH_ZOOM_MIN, value)));
+}
+
+/** Vertical half-height in mm visible at the camera target. */
+export function visibleHalfHeightMm(
+  camera: CameraState,
+  viewport: ViewportPx,
+  basePxPerMm = DEFAULT_PROJECT_PX_PER_MM,
+): number {
+  const zoom = Math.max(camera.zoom, MATCH_ZOOM_MIN);
+  const height = Math.max(viewport.height, 1);
+  if (camera.projection === 'orthographic') {
+    return height / 2 / (zoom * basePxPerMm);
+  }
+  const tanHalf = Math.tan(((PERSPECTIVE_FOV_DEG / 2) * Math.PI) / 180);
+  return (distanceToTarget(camera) * tanHalf) / zoom;
+}
+
+/** Zoom that keeps the target's vertical size after switching projection. */
+export function zoomForMatchedFraming(
+  camera: CameraState,
+  projection: CameraProjection,
+  viewport: ViewportPx,
+  basePxPerMm = DEFAULT_PROJECT_PX_PER_MM,
+): number {
+  const halfH = Math.max(visibleHalfHeightMm(camera, viewport, basePxPerMm), 1e-4);
+  if (projection === 'orthographic') {
+    return clampZoom(Math.max(viewport.height, 1) / (2 * halfH * basePxPerMm));
+  }
+  const tanHalf = Math.tan(((PERSPECTIVE_FOV_DEG / 2) * Math.PI) / 180);
+  return clampZoom((distanceToTarget(camera) * tanHalf) / halfH);
+}
+
+/** Same position, target, and up, with zoom chosen so the target stays the same size. */
+export function cameraWithProjection(
+  camera: CameraState,
+  projection: CameraProjection,
+  viewport: ViewportPx,
+  basePxPerMm = DEFAULT_PROJECT_PX_PER_MM,
+): CameraState {
+  if (camera.projection === projection) {
+    return camera;
+  }
+  return {
+    ...camera,
+    projection,
+    zoom: zoomForMatchedFraming(camera, projection, viewport, basePxPerMm),
   };
 }

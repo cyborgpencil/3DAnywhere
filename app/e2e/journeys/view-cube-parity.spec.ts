@@ -224,12 +224,23 @@ test.describe('view cube parity with the earlier app', () => {
       await page.getByTestId('view-cube-face-top').click();
       await settledCamera(() => harness.readHarnessState());
       await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-view-locked', 'top');
+      const beforePersp = (await harness.readHarnessState()).camera;
       await page.getByTestId('view-cube-persp').click();
-      expect((await harness.readHarnessState()).camera.projection).toBe('perspective');
+      const afterPersp = (await harness.readHarnessState()).camera;
+      expect(afterPersp.projection).toBe('perspective');
+      expect(afterPersp.target).toEqual(beforePersp.target);
+      expect(afterPersp.position).toEqual(beforePersp.position);
+      expect(afterPersp.up).toEqual(beforePersp.up);
       await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-view-locked', 'none');
+      await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-projection', 'persp');
       await expect(page.getByTestId('view-cube-persp')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('view-cube-ortho')).toHaveAttribute('aria-pressed', 'false');
       await page.keyboard.press('p');
-      expect((await harness.readHarnessState()).camera.projection).toBe('orthographic');
+      const afterP = (await harness.readHarnessState()).camera;
+      expect(afterP.projection).toBe('orthographic');
+      expect(afterP.zoom).toBeCloseTo(beforePersp.zoom, 3);
+      await expect(page.getByTestId('view-cube-ortho')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-projection', 'ortho');
 
       // Shift+click opposite face and Outliner Sketch 1 Look at…
       await page.getByTestId('view-cube-face-top').click({ modifiers: ['Shift'] });
