@@ -45,6 +45,9 @@ export type ModelWorkspaceChromeProps = {
   readonly draft: ExtrudeDraft | null;
   readonly editingName?: string | undefined;
   readonly canApply: boolean;
+  readonly showKeypadButton?: boolean | undefined;
+  readonly padVisible?: boolean | undefined;
+  readonly onTogglePad?: (() => void) | undefined;
   readonly onOpenField: (key: 'extrude-distance' | 'extrude-thickness') => void;
   readonly onPadKey: (key: NumberPadKey) => void;
   readonly onPadNext: () => void;
@@ -121,6 +124,9 @@ export function ModelWorkspaceChrome(props: ModelWorkspaceChromeProps): ReactEle
       editingBuffer={props.editingBuffer}
       canApply={props.canApply}
       editingName={props.editingName}
+      showKeypadButton={props.showKeypadButton}
+      padVisible={props.padVisible}
+      onTogglePad={props.onTogglePad}
       onOpenField={props.onOpenField}
       onPadKey={props.onPadKey}
       onPadNext={props.onPadNext}

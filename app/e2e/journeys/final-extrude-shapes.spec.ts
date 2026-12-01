@@ -5,9 +5,11 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import {
   createHarnessClient,
   createInputDriver,
+  enterNumericValue,
   setExtrudeThickness,
   type HarnessClient,
   type InputDriver,
+  type InputKind,
 } from '../drivers';
 
 const KERNEL_WAIT_MS = 480_000;
@@ -23,7 +25,7 @@ async function waitForKernel(page: Page): Promise<void> {
 
 async function openExtrudeAndApply(
   page: Page,
-  opts: { readonly thicknessMm?: number } = {},
+  opts: { readonly thicknessMm?: number; readonly inputKind?: InputKind } = {},
 ): Promise<void> {
   await page.getByTestId('mode-part').click();
   await expect(page.getByTestId('rail-part-extrude')).toBeEnabled();
@@ -32,7 +34,7 @@ async function openExtrudeAndApply(
   await waitForKernel(page);
   await expect(page.getByTestId('extrude-distance')).toContainText(`${String(DEPTH_MM)}.00`);
   if (opts.thicknessMm !== undefined) {
-    await setExtrudeThickness(page, opts.thicknessMm);
+    await setExtrudeThickness(page, opts.thicknessMm, opts.inputKind ?? 'touch');
     await expect(page.getByTestId('extrude-result')).toHaveAttribute(
       'data-result',
       opts.thicknessMm > 0 ? 'solid' : 'surface',
@@ -129,9 +131,7 @@ test.describe('final tests: five extruded shapes', () => {
       await page.getByTestId('rail-tool-sketch.circle').click();
       await driver.tap({ dx: 0, dy: 0 });
       await page.getByTestId('popup-field-diameter').click();
-      await page.getByTestId('numpad-key-3').click();
-      await page.getByTestId('numpad-key-0').click();
-      await page.getByTestId('numpad-done').click();
+      await enterNumericValue(page, driver.kind, '30', 'done');
       await page.getByTestId('tool-popup-apply').click();
       await openExtrudeAndApply(page);
       const solid = await readSolid(harness, Math.PI * 15 * 15 * DEPTH_MM);
@@ -198,7 +198,7 @@ test.describe('final tests: five extruded shapes', () => {
       await expect(page.getByTestId('open-end-tag')).toHaveCount(2);
 
       // 0 mm thickness (the default) makes a surface: no volume.
-      await openExtrudeAndApply(page, { thicknessMm: 0 });
+      await openExtrudeAndApply(page, { thicknessMm: 0, inputKind: driver.kind });
       await expect
         .poll(
           async () => {
@@ -219,7 +219,7 @@ test.describe('final tests: five extruded shapes', () => {
       await page.getByTestId('rail-features').click();
       await page.getByTestId(`timeline-edit-${featureId}`).click();
       await expect(page.getByTestId('extrude-panel')).toBeVisible();
-      await setExtrudeThickness(page, 2);
+      await setExtrudeThickness(page, 2, driver.kind);
       await expect(page.getByTestId('extrude-result')).toHaveAttribute('data-result', 'solid');
       await page.getByTestId('extrude-apply').click();
       await expect(page.getByTestId('extrude-panel')).toHaveCount(0);

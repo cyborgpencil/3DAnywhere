@@ -23,6 +23,7 @@ export type AppShellProps = {
   readonly viewport?: ViewportSize | undefined;
   readonly canvasCursor?: CanvasCursorKind | undefined;
   readonly onCanvasContextMenu?: ((event: MouseEvent<HTMLDivElement>) => void) | undefined;
+  readonly onPointerDevice?: ((device: 'mouse' | 'touch' | 'pen') => void) | undefined;
   readonly updatePrompt?: UpdatePromptProps | undefined;
   readonly recoveryPrompt?: RecoveryPromptProps | undefined;
   readonly storageFullBanner?: StorageFullBannerProps | undefined;
@@ -38,6 +39,7 @@ export function AppShell({
   viewport,
   canvasCursor = 'default',
   onCanvasContextMenu,
+  onPointerDevice,
   updatePrompt,
   recoveryPrompt,
   storageFullBanner,
@@ -62,6 +64,11 @@ export function AppShell({
       data-shell-scale={String(shellScale)}
       style={shellStyle}
       {...tooltip.shellHandlers}
+      onPointerDownCapture={(event) => {
+        if (event.pointerType === 'touch' || event.pointerType === 'pen') {
+          onPointerDevice?.(event.pointerType);
+        }
+      }}
     >
       <div
         ref={canvasRef}

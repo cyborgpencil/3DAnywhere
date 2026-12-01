@@ -4,7 +4,7 @@ import {
   addSketchDimensionCommand,
   addSketchEntityCommand,
 } from '@3da/core';
-import { createHarnessClient, createInputDriver } from '../drivers';
+import { createHarnessClient, createInputDriver, enterNumericValue } from '../drivers';
 import { buildExpectedResetDoc } from '../fixtures/sketchParityDoc';
 
 const EXPECTED_RECT_DOC = buildExpectedResetDoc((sketchId, nextId) => {
@@ -126,13 +126,11 @@ test.describe('sketch.rect input parity journey', () => {
       await driver.tap({ dx: 120, dy: -80 });
 
       await page.getByTestId('popup-field-width').click();
-      await expect(page.getByTestId('number-pad')).toBeVisible();
-      await page.getByTestId('numpad-key-6').click();
-      await page.getByTestId('numpad-key-0').click();
-      await page.getByTestId('numpad-next').click();
-      await page.getByTestId('numpad-key-4').click();
-      await page.getByTestId('numpad-key-0').click();
-      await page.getByTestId('numpad-done').click();
+      if (driver.kind === 'mouse') {
+        await expect(page.getByTestId('popup-input-width')).toBeFocused();
+      }
+      await enterNumericValue(page, driver.kind, '60', 'next');
+      await enterNumericValue(page, driver.kind, '40', 'done');
 
       await expect(page.getByTestId('number-pad')).toHaveCount(0);
       await expect(page.getByTestId('popup-field-width')).toContainText('60.00');

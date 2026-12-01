@@ -460,6 +460,89 @@ describe('App shell, storage recovery, and update prompt', () => {
     expect(pill?.lastElementChild?.className).toBe('status-pill__kw');
     expect(pill?.lastElementChild?.textContent).toBe('Rectangle');
     expect(findByTestId(h8.rootEl, 'rail-select')?.getAttribute('aria-pressed')).toBe('false');
+
+    // Desktop mouse input: focusing a field hides NumberPad and shows keypad toggle button.
+    act(() => {
+      (findByTestId(h8.rootEl, 'popup-field-width') as HTMLButtonElement).click();
+    });
+    expect(findByTestId(h8.rootEl, 'popup-input-width')).not.toBeNull();
+    expect(findByTestId(h8.rootEl, 'number-pad')).toBeNull();
+    const keypadBtn = findByTestId(h8.rootEl, 'field-keypad-toggle') as HTMLButtonElement | null;
+    expect(keypadBtn).not.toBeNull();
+    expect(keypadBtn?.getAttribute('aria-label')).toBe('Show number pad');
+    expect(keypadBtn?.getAttribute('data-tooltip')).toBe('Show number pad');
+    expect(keypadBtn?.getAttribute('aria-pressed')).toBe('false');
+
+    // Clicking keypad toggle opens and closes NumberPad while keeping field active.
+    act(() => {
+      keypadBtn?.click();
+    });
+    expect(findByTestId(h8.rootEl, 'number-pad')).not.toBeNull();
+    expect(keypadBtn?.getAttribute('aria-pressed')).toBe('true');
+    act(() => {
+      keypadBtn?.click();
+    });
+    expect(findByTestId(h8.rootEl, 'number-pad')).toBeNull();
+    expect(findByTestId(h8.rootEl, 'popup-input-width')).not.toBeNull();
+
+    // Esc closes NumberPad without leaving field; second Esc exits field without closing dialog.
+    act(() => {
+      keypadBtn?.click();
+    });
+    expect(findByTestId(h8.rootEl, 'number-pad')).not.toBeNull();
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    });
+    expect(findByTestId(h8.rootEl, 'number-pad')).toBeNull();
+    expect(findByTestId(h8.rootEl, 'popup-input-width')).not.toBeNull();
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    });
+    expect(findByTestId(h8.rootEl, 'popup-input-width')).toBeNull();
+    expect(findByTestId(h8.rootEl, 'tool-popup')).not.toBeNull();
+
+    // Once opened via keypad button, NumberPad stays visible across Next fields in the same dialog.
+    act(() => {
+      (findByTestId(h8.rootEl, 'popup-field-width') as HTMLButtonElement).click();
+    });
+    act(() => {
+      (findByTestId(h8.rootEl, 'field-keypad-toggle') as HTMLButtonElement).click();
+    });
+    expect(findByTestId(h8.rootEl, 'number-pad')).not.toBeNull();
+    act(() => {
+      (findByTestId(h8.rootEl, 'numpad-next') as HTMLButtonElement).click();
+    });
+    expect(findByTestId(h8.rootEl, 'popup-input-height')).not.toBeNull();
+    expect(findByTestId(h8.rootEl, 'number-pad')).not.toBeNull();
+    act(() => {
+      (findByTestId(h8.rootEl, 'tool-popup-cancel') as HTMLButtonElement).click();
+    });
+    act(() => {
+      (findByTestId(h8.rootEl, 'popup-field-width') as HTMLButtonElement).click();
+    });
+    expect(findByTestId(h8.rootEl, 'number-pad')).toBeNull();
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    });
+
+    // Touch and pen keep opening NumberPad immediately without showing the desktop keypad button.
+    for (const dev of ['touch', 'pen'] as const) {
+      act(() => {
+        h8.runtime.setLastInputDevice(dev);
+      });
+      act(() => {
+        (findByTestId(h8.rootEl, 'popup-field-width') as HTMLButtonElement).click();
+      });
+      expect(findByTestId(h8.rootEl, 'number-pad')).not.toBeNull();
+      expect(findByTestId(h8.rootEl, 'field-keypad-toggle')).toBeNull();
+      act(() => {
+        (findByTestId(h8.rootEl, 'numpad-done') as HTMLButtonElement).click();
+      });
+    }
+    act(() => {
+      h8.runtime.setLastInputDevice('mouse');
+    });
+
     act(() => {
       h8.runtime.toolManager.setParam('width', 25);
     });

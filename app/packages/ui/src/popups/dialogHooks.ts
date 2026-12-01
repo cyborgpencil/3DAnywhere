@@ -32,6 +32,9 @@ export function handleDialogFieldKeyDown(
   onPadNext: () => void,
   onPadDone: () => void,
 ): void {
+  if (e.ctrlKey || e.metaKey || e.altKey) {
+    return;
+  }
   const mapped = mapKeyboardKeyToPadKey(e.key);
   if (mapped) {
     e.preventDefault();

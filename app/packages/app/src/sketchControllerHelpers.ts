@@ -339,6 +339,8 @@ export function buildPanelAndDialogProps(deps: {
     activeToolPanel,
     numberPad: {
       state: pad.padState,
+      visible: pad.padVisible,
+      showToggleButton: rt.lastInputDevice === 'mouse',
       hasNextField:
         pad.padState !== null &&
         pad.padState.fieldKey !== 'snapGridSize' &&
@@ -347,6 +349,7 @@ export function buildPanelAndDialogProps(deps: {
       onKey: pad.handlePadKey,
       onNext: pad.handlePadNext,
       onDone: pad.handlePadDone,
+      onToggleVisible: pad.togglePadVisible,
     },
     leaveToolPrompt: buildLeaveToolPromptProps(
       runtime,

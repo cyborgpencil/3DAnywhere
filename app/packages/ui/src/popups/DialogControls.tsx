@@ -1,6 +1,6 @@
-import type { ReactElement, ReactNode } from 'react';
+import { useEffect, useRef, type ReactElement, type ReactNode } from 'react';
 import { UiIcon } from '../components/Icons';
-import { formatNumericValue, type NumberPadKey } from '../numberpad';
+import { formatNumericValue, mapKeyboardKeyToPadKey, type NumberPadKey } from '../numberpad';
 import { handleDialogFieldKeyDown } from './dialogHooks';
 
 export type DialogSegmentedOption = {
@@ -23,6 +23,48 @@ function formatFieldDisplay(
   return formatNumericValue(effective, precision);
 }
 
+/** Desktop on-demand keypad toggle button next to an active numeric field. */
+export function FieldKeypadButton({
+  padVisible,
+  onTogglePad,
+}: {
+  readonly padVisible: boolean;
+  readonly onTogglePad: () => void;
+}): ReactElement {
+  return (
+    <button
+      type="button"
+      className={`dlg-keypad${padVisible ? ' dlg-keypad--open' : ''}`}
+      aria-label="Show number pad"
+      aria-pressed={padVisible}
+      data-tooltip="Show number pad"
+      data-testid="field-keypad-toggle"
+      onPointerDown={(e) => {
+        e.preventDefault();
+      }}
+      onClick={onTogglePad}
+    >
+      <UiIcon name="keypad" size={15} strokeWidth={1.7} />
+    </button>
+  );
+}
+
+type DialogEditingFieldProps = {
+  readonly fieldKey: string;
+  readonly label: string;
+  readonly unit: string;
+  readonly fieldClass: string;
+  readonly editingBuffer: string;
+  readonly testId: string;
+  readonly inputTestId?: string | undefined;
+  readonly showKeypadButton?: boolean | undefined;
+  readonly padVisible?: boolean | undefined;
+  readonly onTogglePad?: (() => void) | undefined;
+  readonly onPadKey: (key: NumberPadKey) => void;
+  readonly onPadNext: () => void;
+  readonly onPadDone: () => void;
+};
+
 function DialogEditingField({
   fieldKey,
   label,
@@ -31,43 +73,71 @@ function DialogEditingField({
   editingBuffer,
   testId,
   inputTestId,
+  showKeypadButton,
+  padVisible,
+  onTogglePad,
   onPadKey,
   onPadNext,
   onPadDone,
-}: {
-  readonly fieldKey: string;
-  readonly label: string;
-  readonly unit: string;
-  readonly fieldClass: string;
-  readonly editingBuffer: string;
-  readonly testId: string;
-  readonly inputTestId?: string | undefined;
-  readonly onPadKey: (key: NumberPadKey) => void;
-  readonly onPadNext: () => void;
-  readonly onPadDone: () => void;
-}): ReactElement {
+}: DialogEditingFieldProps): ReactElement {
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!padVisible) {
+      inputRef.current?.focus({ preventScroll: true });
+    }
+  }, [padVisible]);
+
   return (
     <div className="dlg-row">
       <label className="dlg-row__label">{label}</label>
-      <div className={fieldClass} data-testid={testId}>
-        <input
-          type="text"
-          inputMode="none"
-          className="dlg-field__input"
-          aria-label={label}
-          value={editingBuffer}
-          autoFocus
-          onChange={() => undefined}
-          onKeyDown={(e) => {
-            handleDialogFieldKeyDown(e, onPadKey, onPadNext, onPadDone);
-          }}
-          data-testid={inputTestId ?? `popup-input-${fieldKey}`}
-        />
-        {unit ? <span className="dlg-field__unit">{unit}</span> : null}
+      <div className="dlg-row__ctrl">
+        <div className={fieldClass} data-testid={testId}>
+          <input
+            ref={inputRef}
+            type="text"
+            inputMode="none"
+            className="dlg-field__input"
+            aria-label={label}
+            value={editingBuffer}
+            autoFocus
+            onChange={() => undefined}
+            onKeyDown={(e) => {
+              handleDialogFieldKeyDown(e, onPadKey, onPadNext, onPadDone);
+            }}
+            data-testid={inputTestId ?? `popup-input-${fieldKey}`}
+          />
+          {unit ? <span className="dlg-field__unit">{unit}</span> : null}
+        </div>
+        {showKeypadButton && onTogglePad ? (
+          <FieldKeypadButton padVisible={Boolean(padVisible)} onTogglePad={onTogglePad} />
+        ) : null}
       </div>
     </div>
   );
 }
+
+export type DialogNumericRowProps = {
+  readonly fieldKey: string;
+  readonly label: string;
+  readonly value: number | null;
+  readonly unit: string;
+  readonly precision: number;
+  readonly locked?: boolean | undefined;
+  readonly readOnly?: boolean | undefined;
+  readonly fallbackZero?: boolean | undefined;
+  readonly formatRaw?: boolean | undefined;
+  readonly isEditing: boolean;
+  readonly editingBuffer: string;
+  readonly testId: string;
+  readonly inputTestId?: string | undefined;
+  readonly showKeypadButton?: boolean | undefined;
+  readonly padVisible?: boolean | undefined;
+  readonly onTogglePad?: (() => void) | undefined;
+  readonly onOpenField: (key: string) => void;
+  readonly onPadKey: (key: NumberPadKey) => void;
+  readonly onPadNext: () => void;
+  readonly onPadDone: () => void;
+};
 
 /** Shared label + right-aligned NumberPad field row for ToolPopup and ExtrudePanel. */
 export function DialogNumericRow({
@@ -84,29 +154,14 @@ export function DialogNumericRow({
   editingBuffer,
   testId,
   inputTestId,
+  showKeypadButton,
+  padVisible,
+  onTogglePad,
   onOpenField,
   onPadKey,
   onPadNext,
   onPadDone,
-}: {
-  readonly fieldKey: string;
-  readonly label: string;
-  readonly value: number | null;
-  readonly unit: string;
-  readonly precision: number;
-  readonly locked?: boolean | undefined;
-  readonly readOnly?: boolean | undefined;
-  readonly fallbackZero?: boolean | undefined;
-  readonly formatRaw?: boolean | undefined;
-  readonly isEditing: boolean;
-  readonly editingBuffer: string;
-  readonly testId: string;
-  readonly inputTestId?: string | undefined;
-  readonly onOpenField: (key: string) => void;
-  readonly onPadKey: (key: NumberPadKey) => void;
-  readonly onPadNext: () => void;
-  readonly onPadDone: () => void;
-}): ReactElement {
+}: DialogNumericRowProps): ReactElement {
   const formatted = formatFieldDisplay(value, precision, fallbackZero, formatRaw);
   const isEmpty = !isEditing && !fallbackZero && value === null;
   const fieldClass = `dlg-field${isEditing ? ' dlg-field--act' : ''}${locked && !isEditing ? ' dlg-field--locked' : ''}${isEmpty ? ' dlg-field--empty' : ''}${readOnly ? ' dlg-field--ro' : ''}`;
@@ -122,6 +177,9 @@ export function DialogNumericRow({
         editingBuffer={editingBuffer}
         testId={testId}
         inputTestId={inputTestId}
+        showKeypadButton={showKeypadButton}
+        padVisible={padVisible}
+        onTogglePad={onTogglePad}
         onPadKey={onPadKey}
         onPadNext={onPadNext}
         onPadDone={onPadDone}
@@ -138,6 +196,15 @@ export function DialogNumericRow({
         disabled={readOnly}
         onClick={() => {
           onOpenField(fieldKey);
+        }}
+        onKeyDown={(e) => {
+          if (readOnly || e.ctrlKey || e.metaKey || e.altKey) return;
+          const mapped = mapKeyboardKeyToPadKey(e.key);
+          if (!mapped) return;
+          e.preventDefault();
+          e.stopPropagation();
+          onOpenField(fieldKey);
+          onPadKey(mapped);
         }}
         data-testid={testId}
       >

@@ -180,7 +180,7 @@ test.describe('step 4 extrude and timeline journey', () => {
 
       await page.getByTestId(`timeline-edit-${featureId}`).click();
       await expect(page.getByTestId('extrude-panel')).toBeVisible();
-      await setExtrudeDepth(page, 20);
+      await setExtrudeDepth(page, 20, driver.kind);
       await page.getByTestId('extrude-apply').click();
       await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
       const afterEdit = await harness.readDocument();

@@ -31,6 +31,9 @@ export type ToolPopupProps = {
   readonly constrainGrid?: ConstrainGridProps | undefined;
   readonly overConstraint?: OverConstraintBannerProps | undefined;
   readonly readOnlyFieldKeys?: ReadonlySet<string> | undefined;
+  readonly showKeypadButton?: boolean | undefined;
+  readonly padVisible?: boolean | undefined;
+  readonly onTogglePad?: (() => void) | undefined;
   readonly onApply: () => void;
   readonly onCancel: () => void;
   readonly onOpenField: (key: string) => void;
@@ -75,6 +78,9 @@ function PopupFieldList({
   displayUnit,
   displayPrecision,
   readOnlyFieldKeys,
+  showKeypadButton,
+  padVisible,
+  onTogglePad,
   onOpenField,
   onPadKey,
   onPadNext,
@@ -87,6 +93,9 @@ function PopupFieldList({
   readonly displayUnit: string;
   readonly displayPrecision: number;
   readonly readOnlyFieldKeys?: ReadonlySet<string> | undefined;
+  readonly showKeypadButton?: boolean | undefined;
+  readonly padVisible?: boolean | undefined;
+  readonly onTogglePad?: (() => void) | undefined;
   readonly onOpenField: (key: string) => void;
   readonly onPadKey: (key: NumberPadKey) => void;
   readonly onPadNext: () => void;
@@ -116,6 +125,9 @@ function PopupFieldList({
             editingBuffer={editingBuffer}
             testId={`popup-field-${p.key}`}
             inputTestId={`popup-input-${p.key}`}
+            showKeypadButton={showKeypadButton}
+            padVisible={padVisible}
+            onTogglePad={onTogglePad}
             onOpenField={onOpenField}
             onPadKey={onPadKey}
             onPadNext={onPadNext}
@@ -200,6 +212,9 @@ export function ToolPopup(props: ToolPopupProps): ReactElement {
         displayUnit={props.displayUnit}
         displayPrecision={props.displayPrecision ?? 0.01}
         readOnlyFieldKeys={props.readOnlyFieldKeys}
+        showKeypadButton={props.showKeypadButton}
+        padVisible={props.padVisible}
+        onTogglePad={props.onTogglePad}
         onOpenField={props.onOpenField}
         onPadKey={props.onPadKey}
         onPadNext={props.onPadNext}
@@ -213,6 +228,9 @@ export function ToolPopup(props: ToolPopupProps): ReactElement {
         displayUnit={props.displayUnit}
         displayPrecision={props.displayPrecision ?? 0.01}
         readOnlyFieldKeys={props.readOnlyFieldKeys}
+        showKeypadButton={props.showKeypadButton}
+        padVisible={props.padVisible}
+        onTogglePad={props.onTogglePad}
         onOpenField={props.onOpenField}
         onPadKey={props.onPadKey}
         onPadNext={props.onPadNext}

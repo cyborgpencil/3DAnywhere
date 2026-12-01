@@ -31,6 +31,9 @@ export function composeModelScreenProps(
     editingFieldKey: padState?.fieldKey ?? null,
     editingBuffer: padState?.buffer ?? '',
     padInvalid,
+    showKeypadButton: assembled.numberPad.showToggleButton,
+    padVisible: pad.padVisible,
+    onTogglePad: pad.togglePadVisible,
     onOpenField: (key) => {
       pad.openField(key);
     },

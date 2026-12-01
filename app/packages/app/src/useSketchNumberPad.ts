@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import {
   displayToMm,
   mmToDisplay,
@@ -151,87 +158,140 @@ function resolveFieldSpec(
   );
 }
 
-/** Manages the Step 1 & Step 2 NumberPad open/buffer/commit/next lifecycle. */
-export function useNumberPadControls(
-  runtime: AppRuntime,
-  numericFieldKeys: readonly string[],
-  customBridge?: readonly CustomNumberPadBridge[],
-) {
-  const [padState, setPadState] = useState<NumberPadState | null>(null);
-
-  const commitPadBuffer = useCallback(
-    (state: NumberPadState | null) => {
-      if (!state) return;
-      const parsed = parseNumberPadValue(state.buffer, state.min, state.max);
-      if (parsed !== null) {
-        applyParsedValue(runtime, state.fieldKey, parsed, customBridge);
-      }
-    },
-    [customBridge, runtime],
-  );
-
-  const openFieldWithSpec = useCallback((spec: NumberPadFieldSpec | null) => {
-    if (spec) setPadState(openNumberPad(spec));
-  }, []);
-
+function usePadActionCallbacks(deps: {
+  readonly runtime: AppRuntime;
+  readonly numericFieldKeys: readonly string[];
+  readonly customBridge?: readonly CustomNumberPadBridge[] | undefined;
+  readonly padState: NumberPadState | null;
+  readonly setPadState: Dispatch<SetStateAction<NumberPadState | null>>;
+  readonly setPadVisible: Dispatch<SetStateAction<boolean>>;
+  readonly padPinnedRef: { current: boolean };
+  readonly commitPadBuffer: (state: NumberPadState | null) => void;
+  readonly openWithSpec: (spec: NumberPadFieldSpec | null) => void;
+}) {
+  const { runtime, numericFieldKeys, customBridge, padState, setPadState, setPadVisible } = deps;
   const openField = useCallback(
     (key: string) => {
-      const spec = resolveFieldSpec(runtime, key, customBridge);
-      if (spec) setPadState(openNumberPad(spec));
+      deps.openWithSpec(resolveFieldSpec(runtime, key, customBridge));
     },
-    [customBridge, runtime],
+    [customBridge, deps, runtime],
   );
-
   const handlePadKey = useCallback(
     (key: NumberPadKey) => {
       setPadState((curr) => {
         if (!curr) return null;
         const next = pressNumberPadKey(curr, key);
         const parsed = parseNumberPadValue(next.buffer, next.min, next.max);
-        if (parsed !== null) {
-          applyParsedValue(runtime, next.fieldKey, parsed, customBridge);
-        }
+        if (parsed !== null) applyParsedValue(runtime, next.fieldKey, parsed, customBridge);
         return next;
       });
     },
-    [customBridge, runtime],
+    [customBridge, runtime, setPadState],
   );
-
   const handlePadNext = useCallback(() => {
-    commitPadBuffer(padState);
-    if (!padState || padState.fieldKey === 'snapGridSize') {
-      setPadState(null);
-      return;
-    }
+    deps.commitPadBuffer(padState);
     const activeBridge = findActiveBridge(customBridge);
     const keys = activeBridge ? (activeBridge.getFieldKeys?.() ?? []) : numericFieldKeys;
-    if (keys.length <= 1) {
-      setPadState(null);
-      return;
-    }
-    const nextKey = getNextNumericFieldKey(keys, padState.fieldKey);
+    const nextKey =
+      padState && padState.fieldKey !== 'snapGridSize' && keys.length > 1
+        ? getNextNumericFieldKey(keys, padState.fieldKey)
+        : null;
     if (nextKey) openField(nextKey);
-  }, [commitPadBuffer, customBridge, numericFieldKeys, openField, padState]);
-
+    else {
+      setPadVisible(false);
+      setPadState(null);
+    }
+  }, [customBridge, deps, numericFieldKeys, openField, padState, setPadState, setPadVisible]);
   const handlePadDone = useCallback(() => {
+    deps.commitPadBuffer(padState);
+    setPadVisible(false);
+    setPadState(null);
+  }, [deps, padState, setPadState, setPadVisible]);
+  return { openField, handlePadKey, handlePadNext, handlePadDone };
+}
+
+/** Manages the Step 1 & Step 2 NumberPad open/visibility/buffer/commit/next lifecycle. */
+export function useNumberPadControls(
+  runtime: AppRuntime,
+  numericFieldKeys: readonly string[],
+  customBridge?: readonly CustomNumberPadBridge[],
+  dialogScopeKey?: string,
+) {
+  const [padState, setPadState] = useState<NumberPadState | null>(null);
+  const [padVisible, setPadVisible] = useState(false);
+  const padPinnedRef = useRef(false);
+
+  useEffect(() => {
+    padPinnedRef.current = false;
+  }, [dialogScopeKey]);
+
+  const commitPadBuffer = useCallback(
+    (state: NumberPadState | null) => {
+      if (!state) return;
+      const parsed = parseNumberPadValue(state.buffer, state.min, state.max);
+      if (parsed !== null) applyParsedValue(runtime, state.fieldKey, parsed, customBridge);
+    },
+    [customBridge, runtime],
+  );
+  const openWithSpec = useCallback(
+    (spec: NumberPadFieldSpec | null) => {
+      if (!spec) return;
+      setPadState(openNumberPad(spec));
+      setPadVisible(runtime.getLastInputDevice() !== 'mouse' || padPinnedRef.current);
+    },
+    [runtime],
+  );
+  const actions = usePadActionCallbacks({
+    runtime,
+    numericFieldKeys,
+    customBridge,
+    padState,
+    setPadState,
+    setPadVisible,
+    padPinnedRef,
+    commitPadBuffer,
+    openWithSpec,
+  });
+  const clearPad = useCallback(() => {
+    padPinnedRef.current = false;
+    setPadVisible(false);
+    setPadState(null);
+  }, []);
+  const flushPad = useCallback(() => {
     commitPadBuffer(padState);
+    padPinnedRef.current = false;
+    setPadVisible(false);
     setPadState(null);
   }, [commitPadBuffer, padState]);
+  const cancelPad = useCallback(() => {
+    if (padState && !padState.replaceOnFirstDigit && padState.initialValue !== null) {
+      applyParsedValue(runtime, padState.fieldKey, padState.initialValue, customBridge);
+    }
+    setPadVisible(false);
+    setPadState(null);
+  }, [customBridge, padState, runtime]);
+  const hidePadOnly = useCallback(() => {
+    padPinnedRef.current = false;
+    setPadVisible(false);
+  }, []);
+  const togglePadVisible = useCallback(() => {
+    setPadVisible((v) => {
+      const next = !v;
+      padPinnedRef.current = next;
+      return next;
+    });
+  }, []);
 
   return {
     padState,
-    clearPad: useCallback(() => {
-      setPadState(null);
-    }, []),
-    flushPad: useCallback(() => {
-      commitPadBuffer(padState);
-      setPadState(null);
-    }, [commitPadBuffer, padState]),
-    openField,
-    openFieldWithSpec,
-    handlePadKey,
-    handlePadNext,
-    handlePadDone,
+    padVisible,
+    clearPad,
+    flushPad,
+    cancelPad,
+    hidePadOnly,
+    togglePadVisible,
+    openFieldWithSpec: openWithSpec,
+    ...actions,
   };
 }
 
@@ -248,6 +308,8 @@ type RuntimeActionHookDeps = {
   readonly leaveAppPromptOpen: boolean;
   readonly pendingLeave: PendingLeave;
   readonly padOpen: boolean;
+  readonly padVisible: boolean;
+  readonly isDesktopInput: boolean;
   readonly editingDimActive: boolean;
   readonly extrudeOpen: boolean;
   readonly canApplyExtrude: boolean;
@@ -259,6 +321,8 @@ type RuntimeActionHookDeps = {
   readonly setLeaveAppPromptOpen: (v: boolean) => void;
   readonly setPendingLeave: (v: PendingLeave) => void;
   readonly clearPad: () => void;
+  readonly cancelPad: () => void;
+  readonly hidePadOnly: () => void;
   readonly clearConstraintSelection: () => void;
   readonly deleteSelectedConstraint: () => boolean;
   readonly applyEditDimension: () => void;
@@ -279,7 +343,8 @@ type RuntimeActionHookDeps = {
 function handleEscapeAction(deps: RuntimeActionHookDeps): boolean {
   if (deps.leaveAppPromptOpen) deps.setLeaveAppPromptOpen(false);
   else if (deps.pendingLeave !== null) deps.setPendingLeave(null);
-  else if (deps.padOpen) deps.clearPad();
+  else if (deps.padVisible && deps.isDesktopInput) deps.hidePadOnly();
+  else if (deps.padOpen) deps.cancelPad();
   else if (deps.editingDimActive) deps.cancelEditDimension();
   else if (deps.extrudeOpen) deps.cancelExtrude();
   else if (deps.hasSelectedConstraint) deps.clearConstraintSelection();

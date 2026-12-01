@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { getSketchNode } from '@3da/core';
-import { createHarnessClient, createInputDriver } from '../drivers';
+import { createHarnessClient, createInputDriver, enterNumericValue } from '../drivers';
 
 test.describe('dimensions.dimension journey', () => {
   test('dimensions line, circle, arc, toggles lock, and swaps over-constrained driving size across drivers', async ({
@@ -39,9 +39,7 @@ test.describe('dimensions.dimension journey', () => {
       await page.getByTestId('rail-tool-dimensions.dimension').click();
       await driver.tap({ dx: 80, dy: 0 });
       await page.getByTestId('popup-field-value').click();
-      await page.getByTestId('numpad-key-4').click();
-      await page.getByTestId('numpad-key-5').click();
-      await page.getByTestId('numpad-done').click();
+      await enterNumericValue(page, driver.kind, '45', 'done');
       await page.getByTestId('tool-popup-apply').click();
 
       // 4. Dimension circle rim -> diameter only (Ø ...).

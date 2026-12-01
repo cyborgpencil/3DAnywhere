@@ -24,6 +24,9 @@ export type ExtrudePanelProps = {
   readonly editingBuffer: string;
   readonly canApply: boolean;
   readonly editingName?: string | undefined;
+  readonly showKeypadButton?: boolean | undefined;
+  readonly padVisible?: boolean | undefined;
+  readonly onTogglePad?: (() => void) | undefined;
   readonly onOpenField: (key: 'extrude-distance' | 'extrude-thickness') => void;
   readonly onPadKey: (key: NumberPadKey) => void;
   readonly onPadNext: () => void;
@@ -107,6 +110,9 @@ function ExtrudeResultSection(props: {
   readonly precision: number;
   readonly editingFieldKey: string | null;
   readonly editingBuffer: string;
+  readonly showKeypadButton?: boolean | undefined;
+  readonly padVisible?: boolean | undefined;
+  readonly onTogglePad?: (() => void) | undefined;
   readonly onOpenField: (key: 'extrude-thickness') => void;
   readonly onPadKey: (key: NumberPadKey) => void;
   readonly onPadNext: () => void;
@@ -141,6 +147,9 @@ function ExtrudeResultSection(props: {
         fallbackZero
         isEditing={props.editingFieldKey === 'extrude-thickness'}
         editingBuffer={props.editingBuffer}
+        showKeypadButton={props.showKeypadButton}
+        padVisible={props.padVisible}
+        onTogglePad={props.onTogglePad}
         onOpenField={() => {
           props.onOpenField('extrude-thickness');
         }}
@@ -201,6 +210,9 @@ export function ExtrudePanel(props: ExtrudePanelProps): ReactElement {
         fallbackZero
         isEditing={props.editingFieldKey === 'extrude-distance'}
         editingBuffer={props.editingBuffer}
+        showKeypadButton={props.showKeypadButton}
+        padVisible={props.padVisible}
+        onTogglePad={props.onTogglePad}
         onOpenField={() => {
           props.onOpenField('extrude-distance');
         }}
@@ -220,6 +232,9 @@ export function ExtrudePanel(props: ExtrudePanelProps): ReactElement {
         precision={precision}
         editingFieldKey={props.editingFieldKey}
         editingBuffer={props.editingBuffer}
+        showKeypadButton={props.showKeypadButton}
+        padVisible={props.padVisible}
+        onTogglePad={props.onTogglePad}
         onOpenField={(key) => {
           props.onOpenField(key);
         }}

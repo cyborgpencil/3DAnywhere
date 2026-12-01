@@ -19,6 +19,7 @@ export type NumberPadState = {
   readonly min?: number | undefined;
   readonly max?: number | undefined;
   readonly precision?: number | undefined;
+  readonly initialValue: number | null;
   readonly buffer: string;
   readonly replaceOnFirstDigit: boolean;
 };
@@ -136,10 +137,9 @@ export function formatNumericValue(value: number | null, precision = 0.01): stri
 /** Opens the number pad state for a target field, seeding its initial buffer. */
 export function openNumberPad(field: NumberPadFieldSpec): NumberPadState {
   const precision = field.precision ?? 0.01;
-  const initialBuffer =
-    field.initialValue !== null && Number.isFinite(field.initialValue)
-      ? formatNumericValue(field.initialValue, precision)
-      : '';
+  const initialValue =
+    field.initialValue !== null && Number.isFinite(field.initialValue) ? field.initialValue : null;
+  const initialBuffer = initialValue !== null ? formatNumericValue(initialValue, precision) : '';
   return {
     fieldKey: field.key,
     fieldLabel: field.label,
@@ -148,6 +148,7 @@ export function openNumberPad(field: NumberPadFieldSpec): NumberPadState {
     min: field.min,
     max: field.max,
     precision,
+    initialValue,
     buffer: initialBuffer,
     replaceOnFirstDigit: true,
   };
