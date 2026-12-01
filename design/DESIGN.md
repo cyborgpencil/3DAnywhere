@@ -383,6 +383,16 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 
 ### Open questions
 
+- **View cube redesign (owner request 2026-11-30; proposed frame `view-cube-01-rotate-lock.png`, awaiting sign-off before any code):**
+  - Requested: the cube turns with the camera and the canvas shows the cube's view; tapping a cube face locks that view and switches to Ortho; while locked, a thumb drag on the cube still rotates freely; the fan gets a rotate counter-clockwise button; Iso is replaced by Ortho / Persp; Zoom (touch gestures instead) and Home are removed; Look at sketch becomes Look at… .
+  - Guess: Ortho / Persp is one two-segment toggle in the fan, the active segment lit in turquoise.
+  - Guess: "locked" means canvas gestures no longer orbit (one-finger drag on the canvas selects / pans); only the cube (thumb drag) or the fan changes the view direction. The locked face stays lit with a lock badge and the pill reads `<Project> · <Face> locked · Ortho`; tapping another face re-locks to it; tapping Persp or the locked face again unlocks. A thumb drag keeps Ortho.
+  - Guess: the rotate counter-clockwise button turns the view 90° counter-clockwise about the view axis (screen normal), next to the existing 90° clockwise Roll button.
+  - Guess: fan contents and order: Ortho / Persp toggle, 90° CCW, 90° CW, Fit, Look at… (Iso, Zoom and Home removed; nothing else added).
+  - Guess: Look at… aims at the current selection (its centre and normal for a face), or at the origin 0,0,0 when nothing is selected; the pill says which (`Looking at Face 3` / `Looking at origin`).
+  - Guess: a face tap animates the camera to the face (about 250 ms, reduced-motion = instant), as the current face snap does.
+  - Open: on desktop, does the cube lock the same way (click a face), and does middle-drag still orbit while locked?
+
 - **Desktop number pad on field focus:** on desktop, focusing a dialog field with the mouse opens the on-screen number pad; the desktop frame `desk-01-sketch-main` shows no number pad — should the pad stay hidden on desktop (keyboard typing only) with a button to open it?
 - **Step 2 dimension/constraint guesses to confirm:**
   - Canvas scale is 4 CSS px/mm at zoom 1.
@@ -410,7 +420,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
   - Share via the system share sheet when available, otherwise download; file picker only (no Web Share Target) — OK?
 - **View cube live rotation & axis-tinted edges:**
   - "Axis-tinted edges" means every cube edge is tinted by the axis it runs along (not only the three edges at one corner) — OK?
-  - The cube itself still shows a fixed iso angle; it does not yet turn with the camera — add live camera sync next?
+  - The cube itself still shows a fixed iso angle; it does not yet turn with the camera — live camera sync is now requested (see the view cube redesign question above).
 - **Step 7 hardening guesses to confirm:**
   - Enforcing a 500 KiB gzipped JS (no WASM) CI budget is the right first load bar, with Phase 0 kernel numbers staying as already measured — OK?
   - `About` in `Settings` (`SettingsMenu`) as the place for version and licence pointers (`licenses/NOTICE.md`) — OK?

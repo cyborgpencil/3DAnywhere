@@ -1,0 +1,153 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+:root{--bg:#1b1e21;--panel:#262a2e;--panel2:#2f3439;--line:#3a4046;--txt:#d9dde1;--dim:#8b939b;--tq:#2ec4c6;--or:#ff8a3d;--geo:#e9ecef}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:868px;height:964px;background:var(--bg);font-family:Inter,Roboto,"Segoe UI",sans-serif;color:var(--txt);overflow:hidden;position:relative}
+.canvas{position:absolute;inset:0;background:
+ radial-gradient(ellipse at 50% 45%,#262b30 0%,#1b1e21 70%)}
+.grid{position:absolute;inset:0;opacity:.5}
+.rail{position:absolute;top:14px;bottom:58px;width:68px;background:var(--panel);border:1px solid var(--line);border-radius:18px;display:flex;flex-direction:column;align-items:center;padding:8px 0;gap:4px;box-shadow:0 6px 18px #0007}
+.rail.l{left:10px}.rail.r{right:10px}
+.btn{width:56px;height:56px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:9.5px;color:var(--dim)}
+.btn svg{width:22px;height:22px;stroke:var(--txt);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.btn.on{background:#2ec4c622;color:var(--tq);outline:1.5px solid var(--tq)}
+.btn.on svg{stroke:var(--tq)}
+.sep{width:40px;height:1px;background:var(--line);margin:4px 0}
+.mode{width:58px;background:var(--bg);border-radius:12px;padding:3px;display:flex;flex-direction:column;gap:3px;margin-bottom:4px}
+.mode div{height:30px;border-radius:9px;font-size:10.5px;font-weight:600;display:flex;align-items:center;justify-content:center;color:var(--dim)}
+.mode .sel{background:var(--tq);color:#0d1f20}
+.spacer{flex:1}
+.slider{position:absolute;top:330px;width:26px;height:250px;background:#262a2ee6;border:1px solid var(--line);border-radius:13px}
+.slider.l{left:84px}.slider.r{right:84px}
+.slider .track{position:absolute;left:11px;top:30px;bottom:14px;width:4px;background:#3a4046;border-radius:2px}
+.slider .fill{position:absolute;left:11px;bottom:14px;width:4px;border-radius:2px}
+.slider .knob{position:absolute;left:3px;width:20px;height:20px;border-radius:10px;background:var(--geo);border:3px solid}
+.slider .lab{position:absolute;top:7px;width:100%;text-align:center;font-size:8.5px;color:var(--dim);font-weight:600}
+.dialog{position:absolute;left:84px;top:96px;padding-top:14px;width:238px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:0 8px 24px #0009}
+.dialog h3{font-size:14px;display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.dialog h3 span{width:8px;height:8px;border-radius:4px;background:var(--tq)}
+.row{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--dim);margin:7px 0}
+.field{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 9px;color:var(--txt);font-size:13px;min-width:96px;text-align:right}
+.field.act{border-color:var(--tq)}
+.seg{display:flex;background:var(--bg);border-radius:8px;padding:2px}
+.seg div{padding:4px 8px;font-size:11px;border-radius:6px}
+.seg .sel{background:var(--panel2);color:var(--txt)}
+.dbtns{display:flex;gap:8px;margin-top:12px}
+.dbtns div{flex:1;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600}
+.ok{background:var(--tq);color:#0d1f20}.no{background:var(--panel2);color:var(--txt)}
+.flt{position:absolute;bottom:68px;left:50%;transform:translateX(-50%);display:flex;gap:8px;background:#262a2ee6;border:1px solid var(--line);border-radius:28px;padding:6px}
+.fb{height:44px;min-width:44px;border-radius:22px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:12.5px;font-weight:600;padding:0 12px;background:var(--panel2)}
+.fb svg{width:20px;height:20px;stroke:var(--txt);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.fb.apply{background:var(--tq);color:#0d1f20}.fb.apply svg{stroke:#0d1f20}
+.fb.cancel{background:#ff8a3d22;color:var(--or)}.fb.cancel svg{stroke:var(--or)}
+.tabs{position:absolute;left:10px;right:10px;bottom:8px;height:40px;background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;align-items:center;padding:0 6px;gap:4px}
+.tab{height:30px;padding:0 14px;border-radius:9px;font-size:12px;display:flex;align-items:center;gap:6px;color:var(--dim)}
+.tab.sel{background:var(--panel2);color:var(--txt);box-shadow:inset 0 -2px 0 var(--tq)}
+.tab .d{width:7px;height:7px;border-radius:2px;background:var(--geo)}
+.flist{position:absolute;left:84px;top:430px;width:22px;height:80px;background:var(--panel);border:1px solid var(--line);border-left:none;border-radius:0 10px 10px 0;display:none}
+.cubewrap{position:absolute;right:92px;bottom:64px;width:170px;height:170px}
+.vb{position:absolute;width:40px;height:40px;border-radius:20px;background:var(--panel);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px #0006}
+.vb svg{width:19px;height:19px;stroke:var(--txt);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.badge{position:absolute;top:16px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--txt);background:#262a2ef0;border:1px solid var(--line);padding:6px 14px;border-radius:12px;white-space:nowrap}
+.badge b{color:var(--tq)}
+.flip{width:28px;height:28px;border-radius:8px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--txt);font-size:13px}
+.dirc{display:flex;gap:6px;align-items:center}
+.hint{position:absolute;font-size:10.5px;color:var(--or);font-weight:600}
+.outl{position:absolute;right:84px;top:96px;width:262px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:8px 6px 10px;box-shadow:0 8px 24px #0009;display:none}
+.oh{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;color:var(--dim);padding:4px 8px 8px;letter-spacing:.04em;text-transform:uppercase}
+.orow{height:40px;display:flex;align-items:center;gap:6px;border-radius:9px;font-size:13px;padding-right:6px}
+.orow.sel{background:#2ec4c622;outline:1.5px solid var(--tq)}
+.orow.sel .onm{color:var(--tq)}
+.orow.hid .onm{color:#5d656c}
+.car{width:10px;color:var(--dim);font-size:11px}
+.onm{flex:1;white-space:nowrap}
+.oi i{display:block;width:14px;height:12px;border-radius:2px}
+.fo{background:#8b939b;clip-path:polygon(0 15%,40% 15%,50% 0,100% 0,100% 100%,0 100%)}
+.bo{background:var(--geo)}
+.gr{background:none;border:1.5px dashed #8b939b}
+.sk{background:none;border:1.5px solid var(--tq);border-radius:50%!important}
+.ic{width:17px;height:17px;stroke:#6f777e;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;margin-left:6px}
+.ic.act{stroke:var(--or)}
+body.open .outl{display:block}body.open .slider.r,body.open .otab{display:none!important}
+
+.vb.on{background:#2ec4c622;border-color:var(--tq)}.vb.on svg{stroke:var(--tq)}
+.vseg{position:absolute;height:36px;display:flex;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:3px;box-shadow:0 3px 8px #0006}
+.vseg div{padding:0 11px;border-radius:15px;font-size:11.5px;font-weight:700;color:var(--dim);display:flex;align-items:center}
+.vseg .sel{background:var(--tq);color:#0d1f20}
+.cap{position:absolute;font-size:9.5px;color:var(--dim);white-space:nowrap;transform:translateX(-50%)}
+.note{position:absolute;width:18px;height:18px;border-radius:9px;background:var(--or);color:#1b1e21;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #1b1e21}
+.legend{position:absolute;left:96px;top:58px;width:318px;border:1.5px dashed #ff8a3d;border-radius:12px;background:#1b1e21e8;padding:9px 11px 8px}
+.legend h4{font-size:10px;letter-spacing:.06em;color:var(--or);margin-bottom:5px}
+.legend p{font-size:10.5px;line-height:1.35;color:var(--txt);margin:3px 0 3px 22px;position:relative}
+.legend p i{position:absolute;left:-22px;top:0;font-style:normal;width:15px;height:15px;border-radius:8px;background:var(--or);color:#1b1e21;font-size:9.5px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.legend p em{font-style:normal;color:var(--or);font-weight:700}
+.mini{display:inline-block;font-size:10px;background:#262a2e;border:1px solid var(--line);border-radius:9px;padding:1px 7px;margin-top:2px}
+.mini b{color:var(--tq)}
+</style></head><body>
+<div class="canvas">
+<svg style="position:absolute;left:0;top:0" width="868" height="964" viewBox="0 0 868 964"><g stroke="#3a4046" stroke-width="1" fill="none" opacity=".75"><polyline points="41.0,608.9 373.5,435.9" /><polyline points="41.0,608.9 466.5,744.1" /><polyline points="83.6,622.4 416.0,449.4" /><polyline points="74.3,591.6 499.8,726.8" /><polyline points="126.1,636.0 458.6,462.9" /><polyline points="107.5,574.3 533.0,709.5" /><polyline points="168.7,649.5 501.1,476.4" /><polyline points="140.7,557.0 566.3,692.2" /><polyline points="211.2,663.0 543.7,489.9" /><polyline points="174.0,539.7 599.5,674.9" /><polyline points="253.8,676.5 586.2,503.5" /><polyline points="207.2,522.4 632.8,657.6" /><polyline points="296.3,690.1 628.8,517.0" /><polyline points="240.5,505.1 666.0,640.3" /><polyline points="338.9,703.6 671.3,530.5" /><polyline points="273.7,487.8 699.3,623.0" /><polyline points="381.4,717.1 713.9,544.0" /><polyline points="307.0,470.5 732.5,605.7" /><polyline points="424.0,730.6 756.4,557.6" /><polyline points="340.2,453.2 765.7,588.4" /><polyline points="466.5,744.1 799.0,571.1" /><polyline points="373.5,435.9 799.0,571.1" /></g><g stroke-linejoin="round"><polygon points="290.6,586.0 460.8,640.1 460.8,617.1 290.6,563.0" fill="#d3d7db" stroke="#9aa3ab" stroke-width="1.2"/><polygon points="460.8,640.1 549.4,594.0 549.4,570.9 460.8,617.1" fill="#b0b4b8" stroke="#9aa3ab" stroke-width="1.2"/><polygon points="290.6,563.0 460.8,617.1 549.4,570.9 379.2,516.9" fill="#e8ecf0" stroke="#9aa3ab" stroke-width="1.2"/><polygon points="300.7,562.5 459.5,613.0 523.8,579.5 364.9,529.0" fill="#2ec4c633" stroke="#2ec4c6" stroke-width="2.2"/><polygon points="363.7,524.9 533.9,579.0 533.9,454.1 363.7,400.0" fill="#d3d7db" stroke="#9aa3ab" stroke-width="1.2"/><polygon points="533.9,579.0 549.4,570.9 549.4,446.0 533.9,454.1" fill="#b0b4b8" stroke="#9aa3ab" stroke-width="1.2"/><polygon points="363.7,400.0 533.9,454.1 549.4,446.0 379.2,391.9" fill="#e8ecf0" stroke="#9aa3ab" stroke-width="1.2"/><polygon points="469.3,590.1 471.2,588.9 472.5,587.6 473.3,586.2 473.5,584.8 473.1,583.4 472.0,582.1 470.5,580.8 468.4,579.7 465.9,578.8 463.0,578.0 459.8,577.4 456.4,577.1 453.0,577.1 449.6,577.2 446.3,577.6 443.2,578.3 440.4,579.1 438.1,580.1 436.2,581.3 434.9,582.6 434.1,584.0 433.9,585.4 434.3,586.8 435.3,588.1 436.9,589.4 439.0,590.5 441.5,591.4 444.4,592.2 447.6,592.8 450.9,593.1 454.4,593.1 457.8,593.0 461.1,592.6 464.2,591.9 466.9,591.1" fill="#7d868e"/><polygon points="437.5,481.0 437.2,477.5 436.4,473.9 435.2,470.4 433.5,467.0 431.4,463.9 428.9,461.2 426.3,458.9 423.4,457.1 420.4,455.8 417.5,455.2 414.6,455.2 411.9,455.8 409.5,457.0 407.4,458.7 405.7,461.0 404.4,463.7 403.7,466.8 403.4,470.1 403.7,473.6 404.4,477.2 405.7,480.7 407.4,484.1 409.5,487.2 411.9,489.9 414.6,492.2 417.5,494.0 420.4,495.3 423.4,495.9 426.3,495.9 428.9,495.3 431.4,494.1 433.5,492.4 435.2,490.1 436.4,487.4 437.2,484.3" fill="#8e979f"/></g><circle cx="420.0" cy="590.0" r="3" fill="#ff8a3d"/></svg>
+<div class="badge">Bracket · Front locked · <b>Ortho</b></div>
+<!-- LEFT RAIL -->
+<div class="rail l">
+ <div class="mode"><div>Sketch</div><div class="sel">Part</div></div>
+ <div class="btn"><svg viewBox="0 0 24 24"><path d="M4 16l8 4 8-4M4 16V9l8-4 8 4v7M12 13v7M4 9l8 4 8-4"/></svg>Extrude</div>
+ <div class="btn"><svg viewBox="0 0 24 24"><path d="M12 3v18M7 6a5 6 0 0 0 0 12M17 6a5 6 0 0 1 0 12"/></svg>Revolve</div>
+ <div class="btn"><svg viewBox="0 0 24 24"><path d="M4 20V10a6 6 0 0 1 6-6h10"/></svg>Fillet</div>
+ <div class="btn"><svg viewBox="0 0 24 24"><path d="M4 20V9l5-5h11"/></svg>Chamfer</div>
+ <div class="btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/></svg>Hole</div>
+ <div class="btn"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>Shell</div>
+ <div class="btn"><svg viewBox="0 0 24 24"><circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/></svg>Boolean</div>
+ <div class="btn"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="6" height="6"/><rect x="15" y="3" width="6" height="6"/><rect x="3" y="15" width="6" height="6"/><rect x="15" y="15" width="6" height="6"/></svg>Pattern</div>
+ <div class="spacer"></div>
+ <div class="sep"></div>
+ <div class="btn"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Features</div>
+</div>
+
+<!-- RIGHT RAIL -->
+<div class="rail r">
+ <div class="btn on"><svg viewBox="0 0 24 24"><path d="M5 3l12 8-5 1 3 6-2 1-3-6-4 3z"/></svg>Select</div>
+ <div class="btn"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M21 12l-3-3M21 12l-3 3"/></svg>Move</div>
+ <div class="btn"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2M20 4v5h-5"/></svg>Rotate</div>
+ <div class="btn"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="10" height="10"/><path d="M13 11l8-8M15 3h6v6"/></svg>Scale</div>
+ <div class="btn"><svg viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z M7 13l2 2M10 10l2 2M13 7l2 2"/></svg>Measure</div>
+ <div class="sep"></div>
+ <div class="btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>Snap</div>
+ <div class="btn"><svg viewBox="0 0 24 24"><path d="M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/></svg>Show</div>
+ <div class="spacer"></div>
+ <div class="sep"></div>
+ <div class="btn"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Undo</div>
+ <div class="btn"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3"/></svg>Redo</div>
+ <div class="sep"></div>
+ <div class="btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2l1.5 3 3.3-.8.8 3.3 3 1.5-1.8 2.9 1.8 2.9-3 1.5-.8 3.3-3.3-.8L12 22l-1.5-3-3.3.8-.8-3.3-3-1.5L5.2 12 3.4 9.1l3-1.5.8-3.3 3.3.8z"/></svg>Settings</div>
+</div>
+
+<!-- SLIDERS on inner edge of each rail -->
+<div class="slider l"><div class="lab">SIZE</div><div class="track"></div><div class="fill" style="height:120px;background:var(--tq)"></div><div class="knob" style="bottom:124px;border-color:var(--tq)"></div></div>
+<div class="slider r"><div class="lab">STR</div><div class="track"></div><div class="fill" style="height:70px;background:var(--or)"></div><div class="knob" style="bottom:74px;border-color:var(--or)"></div></div>
+
+<div class="legend"><h4>DESIGN NOTES (NOT UI) · VIEW CUBE</h4>
+<p><i>1</i>The cube turns with the camera; the canvas shows the cube's view (same orientation).</p>
+<p><i>2</i>Tap a face: the view snaps to it, <em>locks</em> and switches to <em>Ortho</em>; the locked face stays lit with a lock badge. A thumb drag on the cube still rotates freely.</p>
+<p><i>3</i>Iso is replaced by an <em>Ortho | Persp</em> toggle (guess: two segments, active one lit).</p>
+<p><i>4</i>Zoom and Home are gone (pinch to zoom; Fit to reframe).</p>
+<p><i>5</i><em>Look at…</em> aims at the selection, or 0,0,0 when nothing is selected. Pill: <span class="mini">Looking at <b>Face 3</b></span> / <span class="mini">Looking at <b>origin</b></span></p>
+<p><i>6</i>Rotate 90° counter-clockwise next to 90° clockwise (guess: about the view axis).</p></div><!-- feature list pull tab --><div style="position:absolute;left:78px;top:640px;width:16px;height:64px;background:var(--panel);border:1px solid var(--line);border-left:none;border-radius:0 9px 9px 0"></div>
+<!-- VIEW CUBE (rotates with the camera) + FAN --><svg style="position:absolute;left:0;top:0" width="868" height="964" viewBox="0 0 868 964"><polygon points="655.5,805.6 712.2,823.7 756.5,800.6 699.8,782.6" fill="#3a4046" fill-opacity="1" stroke="#539bf5" stroke-width="1.5"/><text transform="matrix(0.9456 0.3005 -0.7388 0.3846 706.0 803.1)" font-size="13" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#d9dde1" font-family="Inter,sans-serif">TOP</text><polygon points="712.2,889.4 756.5,866.4 756.5,800.6 712.2,823.7" fill="#2a2f34" fill-opacity="1" stroke="#57ab5a" stroke-width="1.5"/><text transform="matrix(0.7388 -0.3846 -0.0000 1.0963 734.4 845.0)" font-size="13" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#d9dde1" font-family="Inter,sans-serif">RIGHT</text><polygon points="655.5,871.4 712.2,889.4 712.2,823.7 655.5,805.6" fill="#2ec4c6" fill-opacity="0.9" stroke="#e9fbfb" stroke-width="2.4"/><text transform="matrix(0.9456 0.3005 -0.0000 1.0963 683.8 847.5)" font-size="13" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#0d1f20" font-family="Inter,sans-serif">FRONT</text></svg>
+<div class="vb" style="left:588px;top:836px"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></div><div class="cap" style="left:608px;top:878px">Look at…</div><div class="vb" style="left:568px;top:774px"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></div><div class="cap" style="left:588px;top:816px">Fit</div><div class="vb" style="left:602px;top:716px"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/></svg></div><div class="cap" style="left:622px;top:758px">90° CCW</div><div class="vb" style="left:750px;top:716px"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2M20 4v5h-5"/></svg></div><div class="cap" style="left:770px;top:758px">90° CW</div><div class="vseg" style="left:650px;top:668px"><div class="sel">Ortho</div><div>Persp</div></div><svg style="position:absolute;left:0;top:0;pointer-events:none" width="868" height="964" viewBox="0 0 868 964">
+ <defs><marker id="ah" markerWidth="8" markerHeight="8" refX="5" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#ff8a3d"/></marker></defs>
+ <path d="M650 878 Q703 912 760 870" fill="none" stroke="#ff8a3d" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#ah)"/>
+ <path d="M650 878 Q640 830 664 790" fill="none" stroke="#ff8a3d" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#ah)"/>
+ <circle cx="650" cy="878" r="13" fill="#ff8a3d33" stroke="#ff8a3d" stroke-width="2"/>
+ <g transform="translate(712.2,823.7)"><circle r="9" fill="#1b1e21" stroke="#2ec4c6" stroke-width="1.8"/>
+  <path d="M-3.5 0.5h7v4.5h-7z M-2 0.5v-2.2a2 2 0 0 1 4 0v2.2" fill="none" stroke="#2ec4c6" stroke-width="1.5"/></g>
+</svg><div class="note" style="left:752px;top:790px">1</div><div class="note" style="left:744px;top:900px">2</div><div class="note" style="left:628px;top:662px">3</div><div class="note" style="left:552px;top:786px">4</div><div class="note" style="left:562px;top:846px">5</div><div class="note" style="left:596px;top:712px">6</div><div style="position:absolute;right:78px;top:640px;width:16px;height:64px;background:var(--panel);border:1px solid var(--line);border-right:none;border-radius:9px 0 0 9px"></div>
+<!-- BOTTOM TABS -->
+<div class="tabs">
+ <div class="tab sel"><span class="d"></span>Part 1</div>
+ <div class="tab"><span class="d" style="background:#8b939b"></span>Part 2</div>
+ <div class="tab"><span class="d" style="background:#8b939b"></span>Sketch 3</div>
+ <div class="tab" style="font-size:16px;padding:0 10px">+</div>
+ <div style="flex:1"></div>
+ <div class="tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8b939b" stroke-width="2"><path d="M3 7h6l2 2h10v10H3z"/></svg>Files<span style="color:var(--dim)">· Bracket</span></div>
+</div>
+</div>
+</body></html>
