@@ -10,11 +10,19 @@ export async function expectV2Screenshot(
   if (host.process?.platform !== 'linux') {
     return;
   }
-  await expect(page).toHaveScreenshot(name, {
-    animations: 'disabled',
-    maxDiffPixelRatio: 0.01,
-    // Hide the WebGL canvases instead of masking them: a full-window canvas mask would paint over the chrome.
-    style: 'canvas { visibility: hidden !important; }',
-    mask: [...extraMasks],
+  // Hide the WebGL canvases instead of masking them: a mask over the full-window canvas would paint over the chrome.
+  const hideCanvas = await page.addStyleTag({
+    content: 'canvas { visibility: hidden !important; }',
   });
+  try {
+    await expect(page).toHaveScreenshot(name, {
+      animations: 'disabled',
+      maxDiffPixelRatio: 0.01,
+      mask: [...extraMasks],
+    });
+  } finally {
+    await hideCanvas.evaluate((node) => {
+      node.parentNode?.removeChild(node);
+    });
+  }
 }
