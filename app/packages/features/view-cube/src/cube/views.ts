@@ -216,12 +216,20 @@ export function homeCamera(): CameraState {
   return createDefaultCamera();
 }
 
+/** Sets perspective / orthographic projection explicitly. */
+export function setProjection(camera: CameraState, projection: CameraProjection): CameraState {
+  if (camera.projection === projection) {
+    return camera;
+  }
+  return { ...camera, projection };
+}
+
 /** Toggles perspective / orthographic. Switching to perspective from a sketch-normal view leaves sketch mode. */
 export function toggleProjection(camera: CameraState): CameraState {
-  return {
-    ...camera,
-    projection: camera.projection === 'orthographic' ? 'perspective' : 'orthographic',
-  };
+  return setProjection(
+    camera,
+    camera.projection === 'orthographic' ? 'perspective' : 'orthographic',
+  );
 }
 
 /** Rolls the camera 90° around the look axis (positive is clockwise on screen). */

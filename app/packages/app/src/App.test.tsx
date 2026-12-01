@@ -344,15 +344,33 @@ describe('App shell, storage recovery, and update prompt', () => {
     expect(findByTestId(h8.rootEl, 'view-cube-drag-handle')).toBeNull();
     expect(findByTestId(h8.rootEl, 'view-cube-sat-top')).toBeNull();
     for (const id of [
-      'view-cube-look-at',
-      'view-cube-home',
-      'view-cube-fit',
-      'view-cube-zoom-in',
-      'view-cube-iso',
+      'view-cube-projection',
+      'view-cube-ortho',
+      'view-cube-persp',
+      'view-cube-roll-left',
       'view-cube-roll-right',
+      'view-cube-fit',
+      'view-cube-look-at',
     ]) {
       expect(findByTestId(h8.rootEl, id)).not.toBeNull();
     }
+    for (const removedId of ['view-cube-home', 'view-cube-zoom-in', 'view-cube-iso']) {
+      expect(findByTestId(h8.rootEl, removedId)).toBeNull();
+    }
+    const orthoBtn = findByTestId(h8.rootEl, 'view-cube-ortho') as HTMLButtonElement;
+    const perspBtn = findByTestId(h8.rootEl, 'view-cube-persp') as HTMLButtonElement;
+    expect(orthoBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(perspBtn.getAttribute('aria-pressed')).toBe('false');
+    act(() => {
+      perspBtn.click();
+    });
+    expect(h8.runtime.store.getCamera().projection).toBe('perspective');
+    expect(perspBtn.getAttribute('aria-pressed')).toBe('true');
+    act(() => {
+      orthoBtn.click();
+    });
+    expect(h8.runtime.store.getCamera().projection).toBe('orthographic');
+    expect(orthoBtn.getAttribute('aria-pressed')).toBe('true');
     expect(findByTestId(h8.rootEl, 'app-shell')?.getAttribute('data-kernel-status')).toBe('ready');
     expect(findByTestId(h8.rootEl, 'snap-active-dot')).not.toBeNull();
     expect(findByTestId(h8.rootEl, 'bottom-tabs')).not.toBeNull();
@@ -410,6 +428,10 @@ describe('App shell, storage recovery, and update prompt', () => {
     });
     expect(findByTestId(h8.rootEl, 'leave-tool-prompt')).toBeNull();
     expect(findByTestId(h8.rootEl, 'tool-popup')).toBeNull();
+    act(() => {
+      (findByTestId(h8.rootEl, 'view-cube-look-at') as HTMLButtonElement).click();
+    });
+    expect(pill?.textContent).toBe('Looking at origin');
     unmountApp();
 
     // 9. canShrinkOnEmptyTap cases

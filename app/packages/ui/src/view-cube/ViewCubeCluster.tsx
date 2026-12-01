@@ -288,11 +288,7 @@ export function ViewCubeCluster(props: ViewCubeClusterProps): ReactElement {
           onPointerCancel={cube.onPointerCancel}
         />
         {props.viewTools ? (
-          <ViewCubeFan
-            viewTools={props.viewTools}
-            onIsoCorner={props.onIsoCorner}
-            onButtonHint={props.onButtonHint}
-          />
+          <ViewCubeFan viewTools={props.viewTools} onButtonHint={props.onButtonHint} />
         ) : null}
       </div>
     </div>

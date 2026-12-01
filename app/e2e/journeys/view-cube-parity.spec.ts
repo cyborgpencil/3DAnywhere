@@ -81,7 +81,7 @@ test.describe('view cube parity with the earlier app', () => {
     try {
       const harness = await resetReady(page);
 
-      // 84 px cube with 6 fan buttons, no satellites or drag handle.
+      // 84 px cube with redesigned 6-button fan (Ortho/Persp, 90° CCW/CW, Fit, Look at…), no satellites or drag handle.
       const cube = await box(page, 'view-cube');
       expect(Math.round(cube.width)).toBe(84);
       expect(Math.round(cube.height)).toBe(84);
@@ -90,9 +90,16 @@ test.describe('view cube parity with the earlier app', () => {
       await expect(page.getByTestId('view-cube-face-right')).toHaveText('RGT');
       await expect(page.locator('[data-testid^="view-cube-sat-"]')).toHaveCount(0);
       await expect(page.getByTestId('view-cube-drag-handle')).toHaveCount(0);
+      await expect(page.getByTestId('view-cube-home')).toHaveCount(0);
+      await expect(page.getByTestId('view-cube-zoom-in')).toHaveCount(0);
+      await expect(page.getByTestId('view-cube-iso')).toHaveCount(0);
       await expect(page.getByTestId('view-tools').locator('button')).toHaveCount(6);
 
       await expectV2Screenshot(page, 'view-cube-fan.png');
+
+      await page.getByTestId('view-cube-fit').dispatchEvent('pointerdown', { pointerId: 1 });
+      await expect(page.getByTestId('status-pill')).toContainText('Fit all');
+      await page.getByTestId('view-cube-fit').dispatchEvent('pointerup', { pointerId: 1 });
 
       // Face taps and Shift+click opposite face.
       for (const [face, label] of [
@@ -135,39 +142,52 @@ test.describe('view cube parity with the earlier app', () => {
       expect(await box(page, 'view-cube-card')).toEqual(cardBefore);
       expect(positionChanged(camBeforeCube, (await harness.readHarnessState()).camera)).toBe(true);
 
-      // Six fan buttons: Look at, Zoom in / '-' key, Roll, Iso, Home, and Fit all.
-      await page.getByTestId('view-cube-look-at').click();
-      await page.waitForTimeout(400);
-      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
+      // Ortho | Persp toggle & 'P' shortcut, 90° CW & 90° CCW roll, Look at… (origin & Outliner), Fit, '-' key.
+      await expect(page.getByTestId('view-cube-ortho')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('view-cube-persp')).toHaveAttribute('aria-pressed', 'false');
+      await page.getByTestId('view-cube-persp').click();
+      expect((await harness.readHarnessState()).camera.projection).toBe('perspective');
+      await expect(page.getByTestId('view-cube-persp')).toHaveAttribute('aria-pressed', 'true');
+      await page.keyboard.press('p');
+      expect((await harness.readHarnessState()).camera.projection).toBe('orthographic');
+      await page.getByTestId('view-cube-persp').click();
+      await page.getByTestId('view-cube-ortho').click();
+      expect((await harness.readHarnessState()).camera.projection).toBe('orthographic');
 
+      await page.getByTestId('view-cube-face-top').click();
       const startCam = await settledCamera(() => harness.readHarnessState());
-      await page.getByTestId('view-cube-zoom-in').click();
-      expect((await harness.readHarnessState()).camera.zoom).not.toBe(startCam.zoom);
-      await page.keyboard.press('-');
-      expect((await harness.readHarnessState()).camera.zoom).toBe(startCam.zoom);
-
       await page.getByTestId('view-cube-roll-right').click();
       await page.waitForTimeout(400);
-      expect(upChanged(startCam, (await harness.readHarnessState()).camera)).toBe(true);
-
-      await page.getByTestId('view-cube-iso').click();
+      const rolledCam = await settledCamera(() => harness.readHarnessState());
+      expect(upChanged(startCam, rolledCam)).toBe(true);
+      await page.getByTestId('view-cube-roll-left').click();
       await page.waitForTimeout(400);
-      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', '3d-view');
+      const unrolledCam = await settledCamera(() => harness.readHarnessState());
+      expect(unrolledCam.up.x).toBeCloseTo(startCam.up.x, 3);
+      expect(unrolledCam.up.y).toBeCloseTo(startCam.up.y, 3);
 
-      await page.getByTestId('view-cube-face-front').click();
-      await page.waitForTimeout(400);
-      const offHome = (await harness.readHarnessState()).camera;
-      await page.getByTestId('view-cube-home').click();
-      await page.waitForTimeout(400);
-      expect(positionChanged(offHome, (await harness.readHarnessState()).camera)).toBe(true);
-      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Top/);
+      await driver.viewPan({ dx: 0, dy: 0 }, { dx: 80, dy: 60 });
+      const pannedCam = (await harness.readHarnessState()).camera;
+      expect(pannedCam.target.x).not.toBeCloseTo(0, 1);
+      await page.getByTestId('view-cube-look-at').click();
+      await expect(page.getByTestId('status-pill')).toContainText('Looking at origin');
+      const originCam = await settledCamera(() => harness.readHarnessState());
+      expect(originCam.target.x).toBeCloseTo(0, 2);
+      expect(originCam.target.y).toBeCloseTo(0, 2);
+      expect(originCam.target.z).toBeCloseTo(0, 2);
 
-      // Fit all re-frames after zooming and panning away, and fan buttons stay in bounds >= 24 px.
+      await page.getByTestId('rail-pull-right').click();
+      await page.getByTestId('outliner-list').getByRole('button', { name: 'Sketch 1' }).click();
+      await page.getByTestId('outliner-close').click();
+      await page.getByTestId('view-cube-look-at').click();
+      await expect(page.getByTestId('status-pill')).toContainText('Looking at Sketch 1');
+
+      // Fit all re-frames after '-' key zoom-out and panning away, and fan buttons stay in bounds >= 24 px.
       await page.getByTestId('view-cube-fit').click();
       await page.waitForTimeout(300);
       const fitted = await settledCamera(() => harness.readHarnessState());
-      await page.getByTestId('view-cube-zoom-in').click();
-      await page.getByTestId('view-cube-zoom-in').click();
+      await page.keyboard.press('-');
+      await page.keyboard.press('-');
       await driver.viewPan({ dx: 0, dy: 0 }, { dx: 80, dy: 60 });
       const moved = (await harness.readHarnessState()).camera;
       expect(moved.zoom).not.toBeCloseTo(fitted.zoom, 3);
@@ -179,12 +199,12 @@ test.describe('view cube parity with the earlier app', () => {
       expect(refit.target.y).toBeCloseTo(fitted.target.y, 3);
 
       const fanIds = [
-        'view-cube-look-at',
-        'view-cube-home',
-        'view-cube-fit',
-        'view-cube-zoom-in',
-        'view-cube-iso',
+        'view-cube-ortho',
+        'view-cube-persp',
+        'view-cube-roll-left',
         'view-cube-roll-right',
+        'view-cube-fit',
+        'view-cube-look-at',
       ];
       for (const id of fanIds) {
         const b = await box(page, id);
@@ -195,9 +215,14 @@ test.describe('view cube parity with the earlier app', () => {
         expect(b.x + b.width).toBeLessThanOrEqual(vp.width);
         expect(b.y + b.height).toBeLessThanOrEqual(vp.height);
       }
-      await page.getByTestId('view-cube-fit').dispatchEvent('pointerdown', { pointerId: 1 });
-      await expect(page.getByTestId('status-pill')).toContainText('Fit all');
-      await page.getByTestId('view-cube-fit').dispatchEvent('pointerup', { pointerId: 1 });
+      if (testInfo.project.name === 'desktop-mouse') {
+        const perspBox = await box(page, 'view-cube-persp');
+        await page.mouse.move(perspBox.x + perspBox.width / 2, perspBox.y + perspBox.height / 2);
+        await page.waitForTimeout(450);
+        await expect(page.getByTestId('desktop-tooltip')).toContainText('Perspective');
+        await expect(page.getByTestId('desktop-tooltip')).toContainText('P');
+        await page.keyboard.press('Escape');
+      }
     } finally {
       await driver.dispose();
     }

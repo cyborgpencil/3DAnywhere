@@ -56,6 +56,7 @@ test.describe('step 4 extrude and timeline journey', () => {
     try {
       await harness.reset({ deterministicIds: true, withActiveSketch: true });
       await harness.startKernel();
+      await waitForKernel(page);
 
       await page.getByTestId('rail-tool-sketch.rect').click();
       await expect(page.getByTestId('tool-popup')).toBeVisible();
@@ -141,12 +142,13 @@ test.describe('step 4 extrude and timeline journey', () => {
         await expectSolidCount(page, 1);
       }
 
-      // Back to Sketch hides the 3D view; Look at keeps it hidden; Part mode brings it back.
+      // Back to Sketch hides the 3D view; Look at… keeps it hidden; Part mode brings it back.
       await page.getByTestId('mode-sketch').click();
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Top/);
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
       await expect(page.getByTestId('world-view-canvas')).toBeHidden();
       await page.getByTestId('view-cube-look-at').click();
+      await expect(page.getByTestId('status-pill')).toContainText('Looking at origin');
       await expect(page.getByTestId('world-view-canvas')).toBeHidden();
       await page.getByTestId('mode-part').click();
       await expect(page.getByTestId('world-view-canvas')).toBeVisible();

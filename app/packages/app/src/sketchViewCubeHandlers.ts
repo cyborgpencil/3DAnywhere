@@ -4,19 +4,26 @@ import {
   findBasePlaneId,
   setActiveSketchCommand,
   type BasePlaneName,
+  type CameraProjection,
   type InputModifiers,
+  type NodeId,
 } from '@3da/core';
 import {
   cameraDistance,
   cameraForNamedView,
   defaultIsoCamera,
   fitCameraToSketchPoints,
-  homeCamera,
   lookAtPlaneFrame,
+  lookAtTarget,
   namedViewFromCubePick,
+  resolveLookAtTarget,
   rollCamera,
+  setProjection,
   toggleProjection,
   type CubeFace,
+  type LookAtSelectionRef,
+  type LookAtSolid,
+  type LookAtTarget,
 } from '../../features/view-cube/src/index';
 import type { AppRuntime } from './runtime';
 import { animateCameraTo, cancelCameraAnimation } from './cameraAnimation';
@@ -80,8 +87,25 @@ export function applyRoll(runtime: AppRuntime, sign: 1 | -1): void {
   setCam(runtime, rollCamera(runtime.store.getCamera(), sign));
 }
 
-export function applyHome(runtime: AppRuntime): void {
-  setCam(runtime, homeCamera());
+export function applyLookAtSelection(
+  runtime: AppRuntime,
+  selection: {
+    readonly solids: readonly LookAtSolid[];
+    readonly selectedSolids: readonly LookAtSelectionRef[];
+    readonly selectedPointId: NodeId | null;
+    readonly outlinerSelectedNodeId: NodeId | null;
+  },
+): LookAtTarget {
+  const target = resolveLookAtTarget({
+    doc: runtime.store.getDocument(),
+    ...selection,
+  });
+  setCam(runtime, lookAtTarget(runtime.store.getCamera(), target), true);
+  return target;
+}
+
+export function applySetProjection(runtime: AppRuntime, projection: CameraProjection): void {
+  setCam(runtime, setProjection(runtime.store.getCamera(), projection), false);
 }
 
 export function applyFitAll(runtime: AppRuntime): void {

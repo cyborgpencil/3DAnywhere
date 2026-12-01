@@ -11,6 +11,7 @@ export {
   lookAtSketchPlane,
   namedViewFromCubePick,
   rollCamera,
+  setProjection,
   SKETCH_PLANE_NORMALS,
   SKETCH_PLANE_UPS,
   toggleProjection,
@@ -20,6 +21,17 @@ export {
   type NamedView,
   type SketchPlaneId,
 } from './cube/views';
+export {
+  lookAtFace,
+  lookAtPoint,
+  lookAtTarget,
+  resolveLookAtTarget,
+  type LookAtMeshData,
+  type LookAtSelectionRef,
+  type LookAtSolid,
+  type LookAtTarget,
+  type ResolveLookAtInput,
+} from './cube/lookAt';
 export {
   DEFAULT_PROJECT_PX_PER_MM,
   PERSPECTIVE_VERTICAL_FOV_DEG,

@@ -43,7 +43,7 @@ test.describe('step 3 3D view journey', () => {
       const afterOrbit = (await harness.readHarnessState()).camera;
       expect(positionChanged(midOrbit, afterOrbit)).toBe(true);
 
-      await page.getByTestId('view-cube-look-at').click();
+      await page.getByTestId('view-cube-face-top').click();
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
 
       // Projection toggle changes camera.projection from sketch and from 3D.
@@ -58,10 +58,11 @@ test.describe('step 3 3D view journey', () => {
       const projBefore = (await harness.readHarnessState()).camera.projection;
       await page.keyboard.press('p');
       expect((await harness.readHarnessState()).camera.projection).not.toBe(projBefore);
-      await page.getByTestId('view-cube-look-at').click();
+      await page.getByTestId('view-cube-ortho').click();
+      await page.getByTestId('view-cube-face-top').click();
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
 
-      // Draw on XY, orbit into 3D via the cube, stay editable, and Look at returns to Top.
+      // Draw on XY, orbit into 3D via the cube, stay editable, and Top face returns to Top.
       await drawAppliedRectangle(page, driver);
       const afterDraw = await harness.readDocument();
       const sketchId = afterDraw.activeSketchId;
@@ -81,7 +82,7 @@ test.describe('step 3 3D view journey', () => {
       const still = in3d.nodes[sketchId ?? ''];
       expect(still?.kind === 'sketch' ? Object.keys(still.entities).length : 0).toBe(entityCount);
 
-      await page.getByTestId('view-cube-look-at').click();
+      await page.getByTestId('view-cube-face-top').click();
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Top/);
       await expect(page.getByTestId('sketch-svg')).toHaveAttribute('aria-hidden', 'false');

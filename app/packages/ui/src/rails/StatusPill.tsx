@@ -44,6 +44,13 @@ function splitKeyword(text: string): {
 
 function renderFormattedLine(text: string): ReactElement {
   const short = shorten(text);
+  if (short.startsWith('Looking at ')) {
+    return (
+      <>
+        Looking at <span className="status-pill__kw">{short.slice('Looking at '.length)}</span>
+      </>
+    );
+  }
   const parts = splitKeyword(short);
   if (!parts) {
     return <span className="status-pill__kw">{short}</span>;

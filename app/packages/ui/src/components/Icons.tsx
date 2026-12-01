@@ -56,6 +56,7 @@ export type UiIconName =
   | 'rollLeft'
   | 'rollRight'
   | 'iso'
+  | 'lookAt'
   | 'chevl'
   | 'chevr';
 
@@ -118,6 +119,8 @@ const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
   rollLeft: 'M4 12a8 8 0 1 0 3-6.2M4 4v5h5',
   rollRight: 'M20 12a8 8 0 1 1-3-6.2M20 4v5h-5',
   iso: 'M4 8l8-4 8 4-8 4zM4 8v8l8 4 8-4V8',
+  lookAt:
+    'M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 2v3M12 19v3M2 12h3M19 12h3',
   chevl: 'M15 6l-6 6 6 6',
   chevr: 'M9 6l6 6-6 6',
 };

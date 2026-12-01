@@ -7,6 +7,7 @@ import {
   CUBE_SCENE_PX,
   VIEW_CUBE_CORNER,
   VIEW_CUBE_FAN_SLOTS,
+  VIEW_CUBE_PROJECTION_SLOT,
   clampCardPosition,
   exceedsCubeDragThreshold,
   getViewCubeLayout,
@@ -57,18 +58,41 @@ describe('view cube layout, drag threshold, fan slots, and clamping', () => {
 
     expect(VIEW_CUBE_FAN_SLOTS.map((s) => s.id)).toEqual([
       'look-at',
-      'home',
       'fit',
-      'zoom-in',
-      'iso',
+      'roll-left',
       'roll-right',
     ]);
+    expect(VIEW_CUBE_PROJECTION_SLOT.x).toBeGreaterThanOrEqual(0);
+    expect(VIEW_CUBE_PROJECTION_SLOT.y).toBeGreaterThanOrEqual(0);
+    expect(VIEW_CUBE_PROJECTION_SLOT.x + VIEW_CUBE_PROJECTION_SLOT.width).toBeLessThanOrEqual(
+      CARD_SIZE.width,
+    );
+    expect(VIEW_CUBE_PROJECTION_SLOT.y + VIEW_CUBE_PROJECTION_SLOT.height).toBeLessThanOrEqual(
+      CARD_SIZE.height,
+    );
+    expect(VIEW_CUBE_PROJECTION_SLOT.height).toBeGreaterThanOrEqual(24);
     for (const slot of VIEW_CUBE_FAN_SLOTS) {
       expect(slot.x).toBeGreaterThanOrEqual(0);
       expect(slot.y).toBeGreaterThanOrEqual(0);
       expect(slot.x + slot.sizePx).toBeLessThanOrEqual(CARD_SIZE.width);
       expect(slot.y + slot.sizePx).toBeLessThanOrEqual(CARD_SIZE.height);
+      const overlapsProj =
+        slot.x < VIEW_CUBE_PROJECTION_SLOT.x + VIEW_CUBE_PROJECTION_SLOT.width &&
+        slot.x + slot.sizePx > VIEW_CUBE_PROJECTION_SLOT.x &&
+        slot.y < VIEW_CUBE_PROJECTION_SLOT.y + VIEW_CUBE_PROJECTION_SLOT.height &&
+        slot.y + slot.sizePx > VIEW_CUBE_PROJECTION_SLOT.y;
+      expect(overlapsProj).toBe(false);
     }
+    const cubeCoreLeft = CUBE_ORIGIN_IN_CARD.x + 8;
+    const cubeCoreTop = CUBE_ORIGIN_IN_CARD.y + 8;
+    const cubeCoreRight = CUBE_ORIGIN_IN_CARD.x + CUBE_SCENE_PX - 8;
+    const cubeCoreBottom = CUBE_ORIGIN_IN_CARD.y + CUBE_SCENE_PX - 8;
+    expect(
+      VIEW_CUBE_PROJECTION_SLOT.x < cubeCoreRight &&
+        VIEW_CUBE_PROJECTION_SLOT.x + VIEW_CUBE_PROJECTION_SLOT.width > cubeCoreLeft &&
+        VIEW_CUBE_PROJECTION_SLOT.y < cubeCoreBottom &&
+        VIEW_CUBE_PROJECTION_SLOT.y + VIEW_CUBE_PROJECTION_SLOT.height > cubeCoreTop,
+    ).toBe(false);
     for (let i = 0; i < VIEW_CUBE_FAN_SLOTS.length; i += 1) {
       const a = VIEW_CUBE_FAN_SLOTS[i];
       if (!a) throw new Error('missing slot');
@@ -81,10 +105,6 @@ describe('view cube layout, drag threshold, fan slots, and clamping', () => {
         const bcy = b.y + b.sizePx / 2;
         expect(Math.hypot(acx - bcx, acy - bcy)).toBeGreaterThanOrEqual((a.sizePx + b.sizePx) / 2);
       }
-      const cubeCoreLeft = CUBE_ORIGIN_IN_CARD.x + 8;
-      const cubeCoreTop = CUBE_ORIGIN_IN_CARD.y + 8;
-      const cubeCoreRight = CUBE_ORIGIN_IN_CARD.x + CUBE_SCENE_PX - 8;
-      const cubeCoreBottom = CUBE_ORIGIN_IN_CARD.y + CUBE_SCENE_PX - 8;
       const closestX = Math.max(cubeCoreLeft, Math.min(acx, cubeCoreRight));
       const closestY = Math.max(cubeCoreTop, Math.min(acy, cubeCoreBottom));
       expect(Math.hypot(acx - closestX, acy - closestY)).toBeGreaterThanOrEqual(a.sizePx / 2 - 4);
