@@ -1,5 +1,6 @@
 import {
   createDefaultCamera,
+  getSketchNode,
   type CameraState,
   type Point2D,
   type ProjectDocument,
@@ -14,13 +15,12 @@ import {
   projectScreenToPlane,
   type PlaneFrame,
 } from '../../features/view-cube/src/index';
-import { getActiveSketchFromDoc } from './sketchOverlayBuilders';
 
 export const CANVAS_PX_PER_MM = 4;
 
 /** Plane frame of the open sketch, or the XY origin frame when none is open. */
 export function getActivePlaneFrame(doc: ProjectDocument): PlaneFrame {
-  const sketch = getActiveSketchFromDoc(doc);
+  const sketch = doc.activeSketchId !== null ? getSketchNode(doc, doc.activeSketchId) : undefined;
   if (!sketch) return XY_PLANE_FRAME;
   const node = doc.nodes[sketch.planeId];
   if (node?.kind !== 'plane') return XY_PLANE_FRAME;

@@ -20,7 +20,6 @@ import {
 import {
   DEFAULT_BASE_PX_PER_MM,
   computeGridLines,
-  sketchToScreen,
   type ActiveToolPanelProps,
   type CanvasCursorKind,
   type RailToolItem,
@@ -35,6 +34,7 @@ import {
 import { CONSTRAIN_TOOL_ID } from '../../features/3d-view/src/index';
 import type { IdleNodeSnapshot } from '../../features/close-gap/src/index';
 import { DIMENSION_TOOL_ID } from '../../features/dimensions/src/index';
+import { createOverlayProjector, type OverlayProjector } from './overlayProjector';
 import {
   buildStep2ToolPanelOverrides,
   convertParamValuesForDisplay,
@@ -42,6 +42,7 @@ import {
 } from './sketchDimOverlayBuilders';
 import { buildViewportOverlaysAndLeaders } from './sketchDimDocumentOverlays';
 import { buildAppliedGeometry, getActiveSketchFromDoc } from './sketchOverlayBuilders';
+import { getActivePlaneFrame } from './sketchProjection';
 
 const ICON_MAP: Readonly<Record<string, UiIconName>> = {
   line: 'line',
@@ -192,10 +193,8 @@ export function buildRailToolGroups(
 function buildPreviewRenderables(
   preview: PreviewGeometry | null,
   camera: CameraState,
-  viewport: ViewportRect,
+  toScreen: (pt: Vec2Mm) => Point2D,
 ) {
-  const toScreen = (pt: Vec2Mm): Point2D =>
-    sketchToScreen(pt, camera, viewport, DEFAULT_BASE_PX_PER_MM);
   const pxPerMm = DEFAULT_BASE_PX_PER_MM * camera.zoom;
 
   const previewLines: RenderLine[] = (preview?.segments ?? []).map((seg, i) => ({
@@ -249,7 +248,7 @@ function assembleViewportScene(deps: {
   readonly viewport: ViewportRect;
   readonly camera: CameraState;
   readonly gridSizeMm: number;
-  readonly toScreen: (pt: Vec2Mm) => Point2D;
+  readonly projector: OverlayProjector;
   readonly closedPolygonsPx: readonly (readonly Point2D[])[];
   readonly applied: ReturnType<typeof buildAppliedGeometry>;
   readonly preview: ReturnType<typeof buildPreviewRenderables>;
@@ -260,9 +259,17 @@ function assembleViewportScene(deps: {
   readonly idleNode: IdleNodeSnapshot;
   readonly lastInputDevice: RawPointerDevice;
 }): SketchSceneData {
+  const snapPosPx =
+    deps.activeSnap && deps.activeSnap.kind !== 'none'
+      ? deps.projector.projectAnchor(deps.activeSnap.positionMm)
+      : null;
+  const loupeTargetPx =
+    deps.idleNode.dragState && deps.lastInputDevice === 'touch'
+      ? deps.projector.projectAnchor(deps.idleNode.dragState.currentMm)
+      : null;
   return {
     viewport: deps.viewport,
-    originPx: deps.toScreen({ x: 0, y: 0 }),
+    originPx: deps.projector.toScreen({ x: 0, y: 0 }),
     gridLines: computeGridLines(
       deps.camera,
       deps.viewport,
@@ -280,14 +287,8 @@ function assembleViewportScene(deps: {
     previewArcs: deps.preview.previewArcs,
     previewPoints: deps.preview.previewPoints,
     dimensionLeaders: deps.dimensionLeaders,
-    snap:
-      deps.activeSnap && deps.activeSnap.kind !== 'none'
-        ? { posPx: deps.toScreen(deps.activeSnap.positionMm), result: deps.activeSnap }
-        : null,
-    loupeTargetPx:
-      deps.idleNode.dragState && deps.lastInputDevice === 'touch'
-        ? deps.toScreen(deps.idleNode.dragState.currentMm)
-        : null,
+    snap: snapPosPx && deps.activeSnap ? { posPx: snapPosPx, result: deps.activeSnap } : null,
+    loupeTargetPx,
   };
 }
 
@@ -300,7 +301,7 @@ function closedPolygonsPx(
     .map((p) => p.polygonMm.map(toScreen));
 }
 
-export function buildSketchViewportModel(deps: {
+export type SketchViewportModelDeps = {
   readonly doc: ProjectDocument;
   readonly camera: CameraState;
   readonly viewport: ViewportRect;
@@ -312,12 +313,14 @@ export function buildSketchViewportModel(deps: {
   readonly selectedConstraintId: NodeId | null;
   readonly editContext: DimensionOverlayEditContext;
   readonly showSketchDimensions: boolean;
-}) {
+};
+
+export function buildSketchViewportModel(deps: SketchViewportModelDeps) {
   const { doc, camera, viewport, toolSnapshot, idleNode } = deps;
   const activeSketch = getActiveSketchFromDoc(doc);
   const analysis = activeSketch ? detectSketchProfiles(activeSketch) : null;
-  const toScreen = (pt: Vec2Mm): Point2D =>
-    sketchToScreen(pt, camera, viewport, DEFAULT_BASE_PX_PER_MM);
+  const planeFrame = getActivePlaneFrame(doc);
+  const projector = createOverlayProjector({ camera, viewport, planeFrame });
   const highlightedIds = new Set(toolSnapshot.preview?.highlightedEntityIds ?? []);
   const applied = buildAppliedGeometry(
     activeSketch,
@@ -326,8 +329,9 @@ export function buildSketchViewportModel(deps: {
     camera,
     viewport,
     highlightedIds,
+    planeFrame,
   );
-  const preview = buildPreviewRenderables(toolSnapshot.preview, camera, viewport);
+  const preview = buildPreviewRenderables(toolSnapshot.preview, camera, projector.toScreen);
   const activeSnap = toolSnapshot.preview?.snap ?? idleNode.dragState?.snap ?? null;
   const { overlays, dimRender, constraintIcons } = buildViewportOverlaysAndLeaders({
     activeSketch,
@@ -347,8 +351,8 @@ export function buildSketchViewportModel(deps: {
     viewport,
     camera,
     gridSizeMm: deps.gridSizeMm,
-    toScreen,
-    closedPolygonsPx: closedPolygonsPx(analysis, toScreen),
+    projector,
+    closedPolygonsPx: closedPolygonsPx(analysis, projector.toScreen),
     applied,
     preview,
     dimensionLeaders: dimRender.leaders,

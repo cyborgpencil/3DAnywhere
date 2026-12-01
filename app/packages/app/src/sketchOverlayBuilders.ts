@@ -12,7 +12,6 @@ import { computeThreePointArc, type SketchTopologyAnalysis } from '@3da/sketch';
 import {
   DEFAULT_BASE_PX_PER_MM,
   formatNumericValue,
-  sketchToScreen,
   type LiveCanvasFieldOverlay,
   type OpenEndBadgeOverlay,
   type ProfileTagOverlay,
@@ -24,6 +23,8 @@ import {
 } from '@3da/ui';
 import type { IdleNodeSnapshot } from '../../features/close-gap/src/index';
 import { DIMENSION_TOOL_ID } from '../../features/dimensions/src/index';
+import type { PlaneFrame } from '../../features/view-cube/src/index';
+import { createOverlayProjector, type OverlayProjector } from './overlayProjector';
 import { mapPreviewStyleToUi } from './sketchDimOverlayBuilders';
 
 function getEffectivePointPosition(
@@ -108,9 +109,9 @@ export function buildAppliedGeometry(
   camera: CameraState,
   viewport: ViewportRect,
   highlightedIds: ReadonlySet<NodeId> = new Set(),
+  planeFrame?: PlaneFrame,
 ) {
-  const toScreen = (pt: Vec2Mm): Point2D =>
-    sketchToScreen(pt, camera, viewport, DEFAULT_BASE_PX_PER_MM);
+  const projector = createOverlayProjector({ camera, viewport, planeFrame });
   const pxPerMm = DEFAULT_BASE_PX_PER_MM * camera.zoom;
   const openEnds = new Set(analysis?.openEndPointIds ?? []);
   const closedCircleIds = new Set(
@@ -133,7 +134,7 @@ export function buildAppliedGeometry(
     }
     const posMm = getEffectivePointPosition(ent.id, ent.xMm, ent.yMm, idleNode.dragState);
     posMap.set(ent.id, posMm);
-    const posPx = toScreen(posMm);
+    const posPx = projector.toScreen(posMm);
     const isOpen = openEnds.has(ent.id) && idleNode.dragState?.pointId !== ent.id;
     appliedPoints.push({
       id: ent.id,
@@ -145,7 +146,10 @@ export function buildAppliedGeometry(
       highlighted: highlightedIds.has(ent.id),
     });
     if (isOpen) {
-      openEndBadges.push({ id: ent.id, posPx });
+      const badgePosPx = projector.projectAnchor(posMm);
+      if (badgePosPx) {
+        openEndBadges.push({ id: ent.id, posPx: badgePosPx });
+      }
     }
   }
 
@@ -157,7 +161,7 @@ export function buildAppliedGeometry(
       closedCircleIds,
       highlightedIds,
       pxPerMm,
-      toScreen,
+      projector.toScreen,
       {
         appliedLines,
         appliedCircles,
@@ -172,19 +176,23 @@ export function buildAppliedGeometry(
 function buildProfileAndPathTags(
   sketch: SketchNode | null,
   analysis: SketchTopologyAnalysis | null,
-  toScreen: (pt: Vec2Mm) => Point2D,
+  projector: OverlayProjector,
 ): ProfileTagOverlay[] {
-  const tags: ProfileTagOverlay[] = (analysis?.profiles ?? []).map((p) => {
-    const posPx = toScreen(p.centroidMm);
-    return {
+  if (!sketch) {
+    return [];
+  }
+  const tags: ProfileTagOverlay[] = [];
+  for (const p of analysis?.profiles ?? []) {
+    const posPx = projector.projectAnchor(p.centroidMm);
+    if (!posPx) {
+      continue;
+    }
+    tags.push({
       id: p.id,
       label: p.label,
       posPx: p.kind === 'circle' ? { x: posPx.x, y: posPx.y - 26 } : posPx,
       closed: true,
-    };
-  });
-  if (!sketch) {
-    return tags;
+    });
   }
   let arcIdx = 0;
   for (const op of analysis?.openPaths ?? []) {
@@ -195,13 +203,15 @@ function buildProfileAndPathTags(
     const arcEnt = sketch.entities[op.entityIds[0] ?? ''];
     const midPt = arcEnt?.kind === 'arc' ? sketch.entities[arcEnt.midPointId] : undefined;
     if (midPt?.kind === 'point') {
-      const p = toScreen({ x: midPt.xMm, y: midPt.yMm });
-      tags.push({
-        id: op.id,
-        label: `Arc ${String(arcIdx)} · open path`,
-        posPx: { x: p.x, y: p.y + 38 },
-        closed: false,
-      });
+      const p = projector.projectAnchor({ x: midPt.xMm, y: midPt.yMm });
+      if (p) {
+        tags.push({
+          id: op.id,
+          label: `Arc ${String(arcIdx)} · open path`,
+          posPx: { x: p.x, y: p.y + 38 },
+          closed: false,
+        });
+      }
     }
   }
   return tags;
@@ -258,7 +268,7 @@ function getLiveFieldOffsetPx(toolId: string | null, label: string): Point2D {
 
 function buildLiveFields(
   toolSnapshot: ToolManagerSnapshot,
-  toScreen: (pt: Vec2Mm) => Point2D,
+  projector: OverlayProjector,
 ): LiveCanvasFieldOverlay[] {
   const dims = toolSnapshot.preview?.dimensions ?? [];
   const liveFields: LiveCanvasFieldOverlay[] = [];
@@ -268,7 +278,10 @@ function buildLiveFields(
     if (!paramKey) {
       return;
     }
-    const basePx = toScreen(dim.positionMm);
+    const basePx = projector.projectAnchor(dim.positionMm);
+    if (!basePx) {
+      return;
+    }
     const offset = getLiveFieldOffsetPx(toolSnapshot.activeToolId, dim.label);
     liveFields.push({
       id: `live-${paramKey}-${String(index)}`,
@@ -288,8 +301,8 @@ function buildLiveFields(
     dims.length > 0
   ) {
     const lastDim = dims[dims.length - 1];
-    if (lastDim) {
-      const basePx = toScreen(lastDim.positionMm);
+    const basePx = lastDim ? projector.projectAnchor(lastDim.positionMm) : null;
+    if (basePx) {
       liveFields.push({
         id: 'live-angle',
         paramKey: 'angle',
@@ -312,20 +325,33 @@ export function buildOverlayItems(deps: {
   readonly activeSnap: SnapResult | null;
   readonly camera: CameraState;
   readonly viewport: ViewportRect;
+  readonly planeFrame?: PlaneFrame | undefined;
 }) {
-  const toScreen = (pt: Vec2Mm): Point2D =>
-    sketchToScreen(pt, deps.camera, deps.viewport, DEFAULT_BASE_PX_PER_MM);
+  if (!deps.sketch) {
+    return {
+      profileTags: [],
+      liveFields: [],
+      selectedNodePosPx: null,
+    };
+  }
+  const projector = createOverlayProjector({
+    camera: deps.camera,
+    viewport: deps.viewport,
+    planeFrame: deps.planeFrame,
+  });
 
   const selectedPt =
-    deps.idleNode.selectedPointId && !deps.idleNode.dragState && deps.sketch
+    deps.idleNode.selectedPointId && !deps.idleNode.dragState
       ? deps.sketch.entities[deps.idleNode.selectedPointId]
       : undefined;
   const selectedNodePosPx =
-    selectedPt?.kind === 'point' ? toScreen({ x: selectedPt.xMm, y: selectedPt.yMm }) : null;
+    selectedPt?.kind === 'point'
+      ? projector.projectAnchor({ x: selectedPt.xMm, y: selectedPt.yMm })
+      : null;
 
   return {
-    profileTags: buildProfileAndPathTags(deps.sketch, deps.analysis, toScreen),
-    liveFields: buildLiveFields(deps.toolSnapshot, toScreen),
+    profileTags: buildProfileAndPathTags(deps.sketch, deps.analysis, projector),
+    liveFields: buildLiveFields(deps.toolSnapshot, projector),
     selectedNodePosPx,
   };
 }

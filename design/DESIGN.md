@@ -459,7 +459,11 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
   - View cube uses an `84 px` cube (`TOP`/`FRT`/`RGT` visible; `Shift+click` reaches opposite faces) and a single-arc 6-button fan (`Look at`, `Home`, `Fit all`, `Zoom in` with hold for zoom out, `Iso`, `Roll` with hold or `Shift+click` CCW), with `P` for Persp/Ortho and `-` for zoom out in the shortcut map — OK?
   - Idle status pill reads `<Project> · <Part or Sketch> · <Tool>` (`Untitled` when unnamed, `Select` when no tool is open), and `Select` stays highlighted on the right rail in Part mode when no other right-rail tool is active — OK?
   - Bottom-left XYZ axis triad is screen-fixed (`X` red, `Y` green, `Z` blue) and non-interactive rather than rotating dynamically with the camera — OK for now?
+- **Overlay projection in 3D (2026-12-01, guesses to confirm):**
+  - Tags (constraint glyphs, dimension labels, profile tags, open-end rings/tags, selected-node pill, live fields, snap ring, loupe target) are projected through the active sketch plane frame in the off-axis 3D view while a sketch is open — OK?
+  - Glyphs, profile tags, open-end rings/tags, and the selected-node pill hide when no sketch is open, even when `Show sketch dimensions` is on — OK?
+  - A tag whose anchor is behind the camera (`depth <= 0.1 mm`) or off-canvas is hidden rather than clamped — OK?
+  - Constraint glyphs keep their constant screen size and 44 px touch target in 3D — OK?
 - **Follow-ups (open, 2026-11-30):**
   - The blocked-move auto-fix prompt (frame `sketch-5`) is not built yet; a blocked drag still just stops.
-  - In the off-axis 3D view, constraint glyphs and dimension tags drift away from their geometry while the camera turns (seen before this update; not fixed).
   - Code cleanup: the dimension tool's internal `swapConflictDimId` path is no longer reachable from the UI and should be removed.

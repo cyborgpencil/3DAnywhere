@@ -22,7 +22,6 @@ import {
 } from '@3da/sketch';
 import {
   DEFAULT_BASE_PX_PER_MM,
-  sketchToScreen,
   type ConstrainGridProps,
   type ConstraintIconOverlay,
   type DimensionStyleKind,
@@ -32,8 +31,8 @@ import {
   type StaticDimensionOverlay,
   type ViewportRect,
 } from '@3da/ui';
-import { XY_PLANE_FRAME, type PlaneFrame } from '../../features/view-cube/src/index';
-import { projectSketchToCanvas } from './sketchProjection';
+import type { PlaneFrame } from '../../features/view-cube/src/index';
+import { createOverlayProjector, type OverlayProjector } from './overlayProjector';
 import { CONSTRAIN_TOOL_ID } from '../../features/3d-view/src/index';
 import { DIMENSION_TOOL_ID } from '../../features/dimensions/src/index';
 
@@ -125,10 +124,39 @@ export type DimensionOverlayEditContext = {
   readonly editingIsOverConstrained: boolean;
 };
 
+function leaderAnchorInFront(geom: DimensionLeaderGeometry, projector: OverlayProjector): boolean {
+  if (geom.kind === 'linear') {
+    return (
+      projector.isInFrontOfCamera(geom.ext1StartMm) &&
+      projector.isInFrontOfCamera(geom.ext1EndMm) &&
+      projector.isInFrontOfCamera(geom.ext2StartMm) &&
+      projector.isInFrontOfCamera(geom.ext2EndMm)
+    );
+  }
+  if (geom.kind === 'diameter') {
+    return (
+      projector.isInFrontOfCamera(geom.rimAMm) &&
+      projector.isInFrontOfCamera(geom.rimBMm) &&
+      projector.isInFrontOfCamera(geom.leaderEndMm)
+    );
+  }
+  if (geom.kind === 'radius') {
+    return projector.isInFrontOfCamera(geom.centerMm) && projector.isInFrontOfCamera(geom.rimMm);
+  }
+  if (geom.kind === 'arc-angle') {
+    return (
+      projector.isInFrontOfCamera(geom.centerMm) &&
+      projector.isInFrontOfCamera(geom.ray1EndMm) &&
+      projector.isInFrontOfCamera(geom.ray2EndMm)
+    );
+  }
+  return projector.isInFrontOfCamera(geom.pointMm);
+}
+
 function appendPreviewLeaders(
   sketch: SketchNode,
   toolSnapshot: ToolManagerSnapshot,
-  toScreen: (pt: Vec2Mm) => Point2D,
+  projector: OverlayProjector,
   pxPerMm: number,
   leaders: RenderDimensionLeader[],
 ): void {
@@ -145,12 +173,12 @@ function appendPreviewLeaders(
       entityIds,
       labelOffsetMm: pDim.positionMm,
     });
-    if (geom) {
+    if (geom && leaderAnchorInFront(geom, projector)) {
       const leader = toRenderLeader(
         `ld-pv-${String(idx)}`,
         geom,
         mapPreviewStyleToUi(pDim.style),
-        toScreen,
+        projector.toScreen,
         pxPerMm,
       );
       if (leader) {
@@ -178,8 +206,11 @@ export function buildDimensionLeadersAndLabels(deps: {
   if (!deps.sketch) {
     return { leaders, staticDimensions };
   }
-  const toScreen = (pt: Vec2Mm): Point2D =>
-    projectSketchToCanvas(pt, deps.viewport, deps.camera, deps.planeFrame ?? XY_PLANE_FRAME);
+  const projector = createOverlayProjector({
+    camera: deps.camera,
+    viewport: deps.viewport,
+    planeFrame: deps.planeFrame,
+  });
   const pxPerMm = DEFAULT_BASE_PX_PER_MM * deps.camera.zoom;
   const hasActiveDimPick =
     deps.toolSnapshot.activeToolId === DIMENSION_TOOL_ID &&
@@ -201,8 +232,8 @@ export function buildDimensionLeadersAndLabels(deps: {
             : dim.locked
               ? 'lock'
               : 'free';
-    if (geom) {
-      const leader = toRenderLeader(`ld-${dim.id}`, geom, style, toScreen, pxPerMm);
+    if (geom && leaderAnchorInFront(geom, projector)) {
+      const leader = toRenderLeader(`ld-${dim.id}`, geom, style, projector.toScreen, pxPerMm);
       if (leader) {
         leaders.push(leader);
       }
@@ -212,19 +243,22 @@ export function buildDimensionLeadersAndLabels(deps: {
         ? deps.editContext.editingDraftValue
         : dim.value;
     const labelPosMm = geom ? geom.labelPosMm : dim.labelOffsetMm;
-    staticDimensions.push({
-      id: dim.id,
-      text: formatDimensionLabelText(dim.kind, effectiveVal, deps.units, dim.reference),
-      posPx: toScreen(labelPosMm),
-      locked: dim.locked,
-      reference: dim.reference,
-      style,
-      interactive,
-      isEditing,
-    });
+    const posPx = projector.projectAnchor(labelPosMm);
+    if (posPx) {
+      staticDimensions.push({
+        id: dim.id,
+        text: formatDimensionLabelText(dim.kind, effectiveVal, deps.units, dim.reference),
+        posPx,
+        locked: dim.locked,
+        reference: dim.reference,
+        style,
+        interactive,
+        isEditing,
+      });
+    }
   }
 
-  appendPreviewLeaders(deps.sketch, deps.toolSnapshot, toScreen, pxPerMm, leaders);
+  appendPreviewLeaders(deps.sketch, deps.toolSnapshot, projector, pxPerMm, leaders);
   return { leaders, staticDimensions };
 }
 
@@ -235,18 +269,26 @@ export function buildConstraintIconOverlays(deps: {
   readonly selectedConstraintId: NodeId | null;
   readonly camera: CameraState;
   readonly viewport: ViewportRect;
+  readonly planeFrame?: PlaneFrame | undefined;
   readonly interactive?: boolean | undefined;
 }): readonly ConstraintIconOverlay[] {
   if (!deps.sketch || !deps.visible) {
     return [];
   }
-  const toScreen = (pt: Vec2Mm): Point2D =>
-    sketchToScreen(pt, deps.camera, deps.viewport, DEFAULT_BASE_PX_PER_MM);
+  const projector = createOverlayProjector({
+    camera: deps.camera,
+    viewport: deps.viewport,
+    planeFrame: deps.planeFrame,
+  });
   const pxPerMm = DEFAULT_BASE_PX_PER_MM * deps.camera.zoom;
   const interactive = deps.interactive !== false;
-  return computeConstraintIconPlacements(deps.sketch, pxPerMm).map((item) => {
-    const basePx = toScreen(item.anchorMm);
-    return {
+  const icons: ConstraintIconOverlay[] = [];
+  for (const item of computeConstraintIconPlacements(deps.sketch, pxPerMm)) {
+    const basePx = projector.projectAnchor(item.anchorMm);
+    if (!basePx) {
+      continue;
+    }
+    icons.push({
       id: item.id,
       kind: item.kind,
       glyph: item.glyph,
@@ -254,8 +296,9 @@ export function buildConstraintIconOverlays(deps: {
       posPx: { x: basePx.x + item.offsetPx.x, y: basePx.y + item.offsetPx.y },
       selected: item.id === deps.selectedConstraintId,
       interactive,
-    };
-  });
+    });
+  }
+  return icons;
 }
 
 /** Converts length param values from internal mm to displayUnit for ToolPopup rendering. */

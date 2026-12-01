@@ -26,6 +26,7 @@ export {
   type DimensionStyleKind,
   type RenderDimensionLeader,
 } from './DimensionLeaders';
+export { OffAxisSketchOverlay, type OffAxisSketchOverlayProps } from './OffAxisSketchOverlay';
 export {
   SketchCanvas,
   type RenderArc,
