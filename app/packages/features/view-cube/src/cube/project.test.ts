@@ -1,8 +1,21 @@
-import { createDefaultCamera } from '@3da/core';
+import {
+  addNodeCommand,
+  addSketchEntityCommand,
+  createDefaultCamera,
+  createDocument,
+  createSketchCommand,
+  findBasePlaneId,
+  setNodeVisibilityCommand,
+} from '@3da/core';
 import { describe, expect, it } from 'vitest';
 import { screenToSketch, sketchToScreen } from '@3da/ui';
-import { cameraForNamedView } from './views';
+import { fitCameraToBounds, fitCameraToScene } from './fit';
+import type { LookAtSolid } from './lookAt';
+import { cameraDistance, cameraForNamedView, cameraLookDir } from './views';
 import {
+  PERSPECTIVE_VERTICAL_FOV_DEG,
+  cameraBasis,
+  fitCameraToSketchPoints,
   lookAtPlaneFrame,
   panCameraInViewPlane,
   planeFrameFromNode,
@@ -57,7 +70,7 @@ describe('plane projection', () => {
         const world = sketchToWorld(pt, frame);
         expect(worldToSketch(world, frame).x).toBeCloseTo(pt.x, 2);
         expect(worldToSketch(world, frame).y).toBeCloseTo(pt.y, 2);
-        const iso = cameraForNamedView('iso-ne');
+        const iso = cameraForNamedView('iso-se');
         const projScreen = projectPlaneToScreen(pt, iso, VIEW, frame);
         const back = projectScreenToPlane(projScreen, iso, VIEW, frame);
         expect(back).not.toBeNull();
@@ -78,5 +91,90 @@ describe('plane projection', () => {
     const panned = panCameraInViewPlane(cam, { x: 40, y: -20 });
     expect(panned.target.x).toBeLessThan(cam.target.x);
     expect(panned.target.y).toBeLessThan(cam.target.y);
+
+    // Fit frames solid AABBs (Ortho & Persp) + visible sketches, ignoring hidden sketches.
+    const deskVp = { width: 1280, height: 720 };
+    const boxBounds = { min: { x: 0, y: 0, z: 0 }, max: { x: 60, y: 40, z: 20 } };
+    const isoSeOrtho = cameraForNamedView('iso-se');
+    const fitOrtho = fitCameraToBounds(isoSeOrtho, boxBounds, deskVp);
+    expect(fitOrtho.target).toEqual({ x: 30, y: 20, z: 10 });
+    expect(cameraLookDir(fitOrtho).x).toBeCloseTo(cameraLookDir(isoSeOrtho).x, 3);
+    expect(cameraLookDir(fitOrtho).y).toBeCloseTo(cameraLookDir(isoSeOrtho).y, 3);
+    expect(cameraLookDir(fitOrtho).z).toBeCloseTo(cameraLookDir(isoSeOrtho).z, 3);
+    expect(fitOrtho.zoom).toBeCloseTo(1.8328, 3);
+
+    const isoSePersp = cameraForNamedView('iso-se', { x: 0, y: 0, z: 0 }, 200, 'perspective', 1);
+    const fitPersp = fitCameraToBounds(isoSePersp, boxBounds, deskVp);
+    expect(fitPersp.target).toEqual({ x: 30, y: 20, z: 10 });
+    expect(cameraDistance(fitPersp)).toBeGreaterThan(35);
+    const perspBasis = cameraBasis(fitPersp);
+    const tanHalfV = Math.tan(((PERSPECTIVE_VERTICAL_FOV_DEG / 2) * Math.PI) / 180);
+    const aspect = deskVp.width / deskVp.height;
+    for (const cx of [0, 60]) {
+      for (const cy of [0, 40]) {
+        for (const cz of [0, 20]) {
+          const rel = {
+            x: cx - fitPersp.position.x,
+            y: cy - fitPersp.position.y,
+            z: cz - fitPersp.position.z,
+          };
+          const depth =
+            rel.x * perspBasis.look.x + rel.y * perspBasis.look.y + rel.z * perspBasis.look.z;
+          const halfH = (depth * tanHalfV) / fitPersp.zoom;
+          const halfW = halfH * aspect;
+          const pxFrac =
+            Math.abs(
+              rel.x * perspBasis.right.x + rel.y * perspBasis.right.y + rel.z * perspBasis.right.z,
+            ) / halfW;
+          const pyFrac =
+            Math.abs(rel.x * perspBasis.up.x + rel.y * perspBasis.up.y + rel.z * perspBasis.up.z) /
+            halfH;
+          expect(pxFrac).toBeLessThanOrEqual(0.73);
+          expect(pyFrac).toBeLessThanOrEqual(0.73);
+        }
+      }
+    }
+
+    const doc0 = createDocument({
+      idGenerator: (() => {
+        let i = 0;
+        return () => `id-${String(++i)}`;
+      })(),
+    });
+    const xyId = findBasePlaneId(doc0, 'XY') ?? '';
+    const d1 = createSketchCommand({ id: 'sk-hid', planeId: xyId }).apply(doc0).nextDoc;
+    const d1Hidden = setNodeVisibilityCommand('sk-hid', false).apply(d1).nextDoc;
+    const docWithHiddenSketch = addSketchEntityCommand('sk-hid', {
+      id: 'pt-far',
+      kind: 'point',
+      xMm: 500,
+      yMm: 500,
+      construction: false,
+    }).apply(d1Hidden).nextDoc;
+    const solid: LookAtSolid = {
+      handleId: 'h-box',
+      featureId: 'f-box',
+      mesh: {
+        positionsMm: new Float32Array([0, 0, 0, 60, 0, 0, 60, 40, 20, 0, 40, 20]),
+        normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+        indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
+      },
+    };
+    const docPart = addNodeCommand({
+      id: 'body-box',
+      kind: 'body',
+      name: 'Body 1',
+      parentId: doc0.activeComponentId,
+      visible: true,
+      locked: false,
+      sourceFeatureId: 'f-box',
+    }).apply(docWithHiddenSketch).nextDoc;
+    const fitSolidScene = fitCameraToScene(isoSeOrtho, docPart, [solid], deskVp);
+    expect(fitSolidScene.target).toEqual({ x: 30, y: 20, z: 10 });
+    expect(fitSolidScene.zoom).toBeCloseTo(fitOrtho.zoom, 3);
+
+    const fitEmptyScene = fitCameraToScene(isoSeOrtho, doc0, [], deskVp);
+    const fitEmptyLegacy = fitCameraToSketchPoints(isoSeOrtho, XY_PLANE_FRAME, [], deskVp);
+    expect(fitEmptyScene).toEqual(fitEmptyLegacy);
   });
 });

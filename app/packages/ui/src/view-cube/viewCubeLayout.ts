@@ -16,16 +16,16 @@ export const VIEW_CUBE_CORNER: ViewCubeCorner = 'bottom-right';
 
 /** Movement (CSS px) before a cube press becomes an orbit drag instead of a tap. */
 export const CUBE_DRAG_THRESHOLD_PX = 4;
-/** Side of the 3D cube scene (matches main-ui-inner-v2 and desk-01 frames). */
-export const CUBE_SCENE_PX = 84;
-/** Top-left offset of the cube inside the card. */
-export const CUBE_ORIGIN_IN_CARD: CardPosition = { x: 96, y: 118 };
+/** SVG viewport side enclosing the 72 px-edge cube (half-edge 36 px) in any orientation. */
+export const CUBE_SCENE_PX = 128;
+/** Top-left offset of the 128 px cube SVG inside the card (cube centered at x=140, y=158). */
+export const CUBE_ORIGIN_IN_CARD: CardPosition = { x: 76, y: 94 };
 /** Diameter of the primary round fan buttons. */
 export const FAN_BUTTON_SIZE_PX = 40;
-/** Full card size enclosing the 84 px cube and the redesigned fan arc. */
+/** Full card size enclosing the 128 px cube SVG (72 px edge) and the redesigned fan arc. */
 export const CARD_SIZE = {
-  width: 224,
-  height: 204,
+  width: 226,
+  height: 222,
 } as const;
 /** Keeps the card this far inside the window edges. */
 export const CARD_EDGE_MARGIN_PX = 4;
@@ -50,8 +50,8 @@ export type ProjectionSlot = {
 
 /** Two-segment Ortho | Persp toggle sitting above the cube and roll buttons. */
 export const VIEW_CUBE_PROJECTION_SLOT: ProjectionSlot = {
-  x: 80,
-  y: 2,
+  x: 82,
+  y: 0,
   width: 118,
   height: 36,
 };
@@ -61,13 +61,13 @@ export const VIEW_CUBE_PROJECTION_SLOT: ProjectionSlot = {
  * Look at…, Fit, 90° CCW, 90° CW (below the Ortho | Persp toggle).
  */
 export const VIEW_CUBE_FAN_SLOTS: readonly FanSlot[] = [
-  { id: 'look-at', x: 22, y: 160, sizePx: FAN_BUTTON_SIZE_PX },
-  { id: 'fit', x: 2, y: 98, sizePx: FAN_BUTTON_SIZE_PX },
+  { id: 'look-at', x: 22, y: 158, sizePx: FAN_BUTTON_SIZE_PX },
+  { id: 'fit', x: 2, y: 96, sizePx: FAN_BUTTON_SIZE_PX },
   { id: 'roll-left', x: 36, y: 44, sizePx: FAN_BUTTON_SIZE_PX },
-  { id: 'roll-right', x: 182, y: 44, sizePx: FAN_BUTTON_SIZE_PX },
+  { id: 'roll-right', x: 184, y: 44, sizePx: FAN_BUTTON_SIZE_PX },
 ];
 
-/** Places the card in the configured corner (`VIEW_CUBE_CORNER`), clear of rails and bottom tabs. */
+/** Places the card in the configured corner (`VIEW_CUBE_CORNER`), clear of rails, sliders, and bottom tabs. */
 export function getViewCubeLayout(
   viewport: ViewportSize,
   corner: ViewCubeCorner = VIEW_CUBE_CORNER,
@@ -81,6 +81,7 @@ export function getViewCubeLayout(
   const railWidth = (isDesktop ? 74 : RAIL_WIDTH) * scale;
   const bottomClear = (isDesktop ? 52 : BOTTOM_CLEARANCE) * scale;
   const pullClear = isDesktop ? 44 * scale : 22;
+  const bottomGap = isDesktop ? 8 * scale : 0;
   const rightRailLeft = Math.max(inset, viewport.width - inset - railWidth);
   const leftRailRight = inset + railWidth;
   const isRight = corner === 'bottom-right' || corner === 'top-right';
@@ -90,7 +91,7 @@ export function getViewCubeLayout(
   const preferred = {
     x: isRight ? rightRailLeft - pullClear - CARD_SIZE.width : leftRailRight + pullClear + extraW,
     y: isBottom
-      ? viewport.height - bottomClear - CARD_SIZE.height - 8 * scale
+      ? viewport.height - bottomClear - CARD_SIZE.height - bottomGap
       : TOP_CLEAR_Y * scale + CARD_EDGE_MARGIN_PX + extraH,
   };
   const clamped = clampCardPosition(preferred, viewport);

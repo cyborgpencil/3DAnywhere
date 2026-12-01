@@ -97,8 +97,8 @@
 
 .vcube {
   position: absolute;
-  width: 84px;
-  height: 84px;
+  width: 128px;
+  height: 128px;
   touch-action: none;
   --axis-x: #e5484d;
   --axis-y: #46a758;
@@ -107,8 +107,8 @@
 
 .vcube__svg {
   display: block;
-  width: 84px;
-  height: 84px;
+  width: 128px;
+  height: 128px;
   overflow: visible;
   touch-action: none;
   user-select: none;

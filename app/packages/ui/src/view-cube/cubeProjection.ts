@@ -30,8 +30,9 @@ export type CubeRotationBasis = {
   readonly fromTarget: Vec3;
 };
 
-export const CUBE_SVG_CENTER = 42;
-export const CUBE_SVG_SCALE = 24;
+export const CUBE_SVG_SIZE = 128;
+export const CUBE_SVG_CENTER = 64;
+export const CUBE_SVG_SCALE = 36;
 export const CUBE_FACE_VISIBLE_DOT = 0.02;
 
 type FaceSpec = {
@@ -59,7 +60,7 @@ const CUBE_FACES: readonly FaceSpec[] = [
       { x: -1, y: -1, z: 1 },
     ],
     edgeAxes: ['x', 'z', 'x', 'z'],
-    labelFontSize: 9.5,
+    labelFontSize: 13,
   },
   {
     id: 'back',
@@ -74,7 +75,7 @@ const CUBE_FACES: readonly FaceSpec[] = [
       { x: 1, y: 1, z: 1 },
     ],
     edgeAxes: ['x', 'z', 'x', 'z'],
-    labelFontSize: 9.5,
+    labelFontSize: 13,
   },
   {
     id: 'right',
@@ -89,7 +90,7 @@ const CUBE_FACES: readonly FaceSpec[] = [
       { x: 1, y: -1, z: 1 },
     ],
     edgeAxes: ['y', 'z', 'y', 'z'],
-    labelFontSize: 9.5,
+    labelFontSize: 13,
   },
   {
     id: 'left',
@@ -104,7 +105,7 @@ const CUBE_FACES: readonly FaceSpec[] = [
       { x: -1, y: 1, z: 1 },
     ],
     edgeAxes: ['y', 'z', 'y', 'z'],
-    labelFontSize: 9.5,
+    labelFontSize: 13,
   },
   {
     id: 'top',
@@ -119,7 +120,7 @@ const CUBE_FACES: readonly FaceSpec[] = [
       { x: -1, y: 1, z: 1 },
     ],
     edgeAxes: ['x', 'y', 'x', 'y'],
-    labelFontSize: 9.5,
+    labelFontSize: 13,
   },
   {
     id: 'bottom',
@@ -134,7 +135,7 @@ const CUBE_FACES: readonly FaceSpec[] = [
       { x: -1, y: -1, z: -1 },
     ],
     edgeAxes: ['x', 'y', 'x', 'y'],
-    labelFontSize: 8.5,
+    labelFontSize: 13,
   },
 ];
 

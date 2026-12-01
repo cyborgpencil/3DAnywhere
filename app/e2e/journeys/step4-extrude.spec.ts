@@ -7,6 +7,7 @@ import {
   setExtrudeDepth,
   type HarnessClient,
 } from '../drivers';
+import { settledCamera } from '../drivers/cameraFrames';
 
 const KERNEL_WAIT_MS = 480_000;
 
@@ -78,6 +79,10 @@ test.describe('step 4 extrude and timeline journey', () => {
         timeout: 5000,
       });
       await expect(page.getByTestId('world-view-canvas')).toBeVisible();
+      await expect(page.getByTestId('view-cube-face-front')).toHaveText('FRONT');
+      await expect(page.getByTestId('view-cube-face-right')).toHaveText('RIGHT');
+      await expect(page.getByTestId('view-cube-face-top')).toHaveText('TOP');
+      await expect(page.getByTestId('view-cube-face-back')).toHaveCount(0);
       await expect(page.getByTestId('extrude-distance')).toContainText('10.00');
       await expect(page.getByTestId('extrude-result')).toHaveCount(0);
       await expect(page.getByTestId('extrude-direction-flip')).toHaveAttribute(
@@ -112,6 +117,17 @@ test.describe('step 4 extrude and timeline journey', () => {
       expect(featureId).not.toBe('');
       await expectVolumes(harness, [30 * 20 * 10]);
       await expectSolidCount(page, 1);
+
+      await page.getByTestId('view-cube-fit').click();
+      const fittedSolid = await settledCamera(() => harness.readHarnessState());
+      expect(fittedSolid.target.x).toBeGreaterThanOrEqual(10);
+      expect(fittedSolid.target.x).toBeLessThanOrEqual(20);
+      expect(fittedSolid.target.y).toBeGreaterThanOrEqual(5);
+      expect(fittedSolid.target.y).toBeLessThanOrEqual(15);
+      expect(fittedSolid.target.z).toBeGreaterThanOrEqual(2);
+      expect(fittedSolid.target.z).toBeLessThanOrEqual(8);
+      expect(fittedSolid.zoom).toBeGreaterThanOrEqual(2);
+      expect(fittedSolid.zoom).toBeLessThanOrEqual(5);
 
       // Undo / Redo (plus desktop Ctrl+Z vs Undo button parity).
       await page.getByTestId('rail-undo').click();
@@ -152,6 +168,10 @@ test.describe('step 4 extrude and timeline journey', () => {
       await expect(page.getByTestId('world-view-canvas')).toBeHidden();
       await page.getByTestId('mode-part').click();
       await expect(page.getByTestId('world-view-canvas')).toBeVisible();
+      await expect(page.getByTestId('view-cube-face-front')).toHaveText('FRONT');
+      await expect(page.getByTestId('view-cube-face-right')).toHaveText('RIGHT');
+      await expect(page.getByTestId('view-cube-face-top')).toHaveText('TOP');
+      await expect(page.getByTestId('view-cube-face-back')).toHaveCount(0);
 
       // Timeline edit, rollback, and suppress.
       await page.getByTestId('rail-features').click();

@@ -18,6 +18,7 @@ import {
 import {
   cameraForNamedView,
   classifyNamedView,
+  defaultIsoCamera,
   formatViewLabel,
   isSketchNormalView,
   lookAtSketchPlane,
@@ -51,6 +52,15 @@ describe('view cube named views and sketch-normal detection', () => {
     expect(isSketchNormalView(iso, SKETCH_PLANE_NORMALS.xy)).toBe(false);
     expect(viewModeFromCamera(iso, SKETCH_PLANE_NORMALS.xy)).toBe('3d-view');
     expect(formatViewLabel(iso)).toBe('Iso · Ortho');
+
+    const defaultIso = defaultIsoCamera(cam);
+    expect(classifyNamedView(defaultIso)).toBe('iso-se');
+    expect(defaultIso.position.x).toBeGreaterThan(0);
+    expect(defaultIso.position.y).toBeLessThan(0);
+    expect(defaultIso.position.z).toBeGreaterThan(0);
+    expect(isSketchNormalView(defaultIso, SKETCH_PLANE_NORMALS.xy)).toBe(false);
+    expect(viewModeFromCamera(defaultIso, SKETCH_PLANE_NORMALS.xy)).toBe('3d-view');
+    expect(formatViewLabel(defaultIso)).toBe('Iso · Ortho');
 
     const front = cameraForNamedView('front');
     expect(classifyNamedView(front)).toBe('front');

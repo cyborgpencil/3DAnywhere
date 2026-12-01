@@ -1,7 +1,13 @@
 import type { CameraState } from '@3da/core';
 import { describe, expect, it } from 'vitest';
-import { TOP_CLEAR_Y } from '../shell/layout';
-import { cameraRotationKey, projectCubeFaces } from './cubeProjection';
+import { computeShellScale, TOP_CLEAR_Y } from '../shell/layout';
+import {
+  CUBE_SVG_CENTER,
+  CUBE_SVG_SCALE,
+  CUBE_SVG_SIZE,
+  cameraRotationKey,
+  projectCubeFaces,
+} from './cubeProjection';
 import {
   CARD_SIZE,
   CUBE_DRAG_THRESHOLD_PX,
@@ -45,7 +51,19 @@ describe('view cube layout, drag threshold, fan slots, and clamping', () => {
     const inner = getViewCubeLayout(INNER);
     expect(inner.cubeX).toBeGreaterThan(376);
     expect(inner.cubeX + CARD_SIZE.width).toBeLessThanOrEqual(752 - 10 - 68 - 16);
-    expect(CUBE_SCENE_PX).toBe(84);
+    expect(inner.cubeY).toBeGreaterThanOrEqual(552);
+    expect(CUBE_SCENE_PX).toBe(128);
+    expect(CUBE_SVG_SIZE).toBe(128);
+    expect(CUBE_SVG_CENTER).toBe(64);
+    expect(CUBE_SVG_SCALE).toBe(36);
+
+    for (const vp of [{ width: 1024, height: 640 }, DESKTOP, DESKTOP_TARGET]) {
+      const s = computeShellScale(vp);
+      const laid = getViewCubeLayout(vp);
+      const rightRailLeft = vp.width - (8 + 74) * s;
+      expect(laid.cubeX + CARD_SIZE.width).toBeLessThanOrEqual(rightRailLeft - 38 * s);
+      expect(laid.cubeY).toBeGreaterThanOrEqual(vp.height - 326 * s);
+    }
 
     expect(VIEW_CUBE_CORNER).toBe('bottom-right');
     expect(inner.cubeY).toBeGreaterThan(INNER.height / 2);
@@ -215,6 +233,15 @@ describe('view cube layout, drag threshold, fan slots, and clamping', () => {
     expect(seFaces.map((f) => f.id).sort()).toEqual(['front', 'right', 'top']);
     expect(seFaces[0]?.depth).toBeLessThanOrEqual(seFaces[1]?.depth ?? 0);
     expect(seFaces[1]?.depth).toBeLessThanOrEqual(seFaces[2]?.depth ?? 0);
+    for (const face of seFaces) {
+      expect(face.labelFontSize).toBe(13);
+      for (const edge of face.edges) {
+        expect(edge.x1).toBeGreaterThanOrEqual(0);
+        expect(edge.x1).toBeLessThanOrEqual(CUBE_SVG_SIZE);
+        expect(edge.y1).toBeGreaterThanOrEqual(0);
+        expect(edge.y1).toBeLessThanOrEqual(CUBE_SVG_SIZE);
+      }
+    }
     const frontFace = seFaces.find((f) => f.id === 'front');
     expect(frontFace?.edges.map((e) => e.axis)).toEqual(['x', 'z', 'x', 'z']);
 

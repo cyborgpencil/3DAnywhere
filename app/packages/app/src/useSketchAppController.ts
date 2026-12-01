@@ -336,6 +336,7 @@ function useControllerScreenProps(deps: {
     pad: ui.pad,
     step2,
     handlers: ui.handlers,
+    solids: modelUi.solids,
   });
   const chrome = useRailAndViewChrome({
     runtime,

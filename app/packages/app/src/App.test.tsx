@@ -424,6 +424,10 @@ describe('App shell, storage recovery, and update prompt', () => {
     });
     expect(pill?.textContent).toBe('Untitled · Part 1 · Select');
     expect(cubeCard?.getAttribute('data-view-locked')).toBe('none');
+    expect(findByTestId(h8.rootEl, 'view-cube-face-front')?.textContent).toBe('FRONT');
+    expect(findByTestId(h8.rootEl, 'view-cube-face-right')?.textContent).toBe('RIGHT');
+    expect(findByTestId(h8.rootEl, 'view-cube-face-top')?.textContent).toBe('TOP');
+    expect(findByTestId(h8.rootEl, 'view-cube-face-back')).toBeNull();
     act(() => {
       findByTestId(h8.rootEl, 'view-cube-face-top')?.dispatchEvent(
         new MouseEvent('click', { bubbles: true }),

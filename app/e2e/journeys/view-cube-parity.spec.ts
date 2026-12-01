@@ -83,10 +83,10 @@ test.describe('view cube parity with the earlier app', () => {
       const vp = page.viewportSize();
       if (!vp) throw new Error('Missing viewport');
 
-      // 84 px camera-synced SVG cube with redesigned 6-button fan, no satellites or drag handle.
+      // 128 px SVG (72 px edge) camera-synced view cube with redesigned 6-button fan, no satellites or drag handle.
       const cube = await box(page, 'view-cube');
-      expect(Math.round(cube.width)).toBe(84);
-      expect(Math.round(cube.height)).toBe(84);
+      expect(Math.round(cube.width)).toBe(128);
+      expect(Math.round(cube.height)).toBe(128);
       await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-view-locked', 'none');
       await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-projection', 'ortho');
       await expect(page.getByTestId('view-cube-face-top')).toHaveText('TOP');
@@ -249,6 +249,14 @@ test.describe('view cube parity with the earlier app', () => {
       await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-view-locked', 'none');
       await page.getByTestId('view-cube-look-at').click();
       await expect(page.getByTestId('status-pill')).toContainText('Looking at Sketch 1');
+
+      // Entering Part mode uses default iso-se (FRONT, RIGHT, TOP visible).
+      await page.getByTestId('mode-part').click();
+      await expect(page.getByTestId('view-cube-face-front')).toHaveText('FRONT');
+      await expect(page.getByTestId('view-cube-face-right')).toHaveText('RIGHT');
+      await expect(page.getByTestId('view-cube-face-top')).toHaveText('TOP');
+      await expect(page.getByTestId('view-cube-face-back')).toHaveCount(0);
+      await page.getByTestId('mode-sketch').click();
 
       const fanIds = [
         'view-cube-ortho',
