@@ -29,6 +29,7 @@ export type FileActionsMenuProps = {
   readonly onOpenRecent?: ((id: NodeId) => void) | undefined;
   readonly onRestoreSnapshot?: ((id: string) => void) | undefined;
   readonly onAbout?: (() => void) | undefined;
+  readonly onCommandSearch?: (() => void) | undefined;
 };
 
 export function MenuActionItem(props: {

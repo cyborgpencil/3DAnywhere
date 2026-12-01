@@ -18,6 +18,8 @@ export type RightRailProps = {
   readonly onUndo: () => void;
   readonly onRedo: () => void;
   readonly onToggleSettingsMenu: () => void;
+  readonly onMeasure?: (() => void) | undefined;
+  readonly measureActive?: boolean | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
 
@@ -90,8 +92,11 @@ function RightRailTopGroup(props: RightRailProps): ReactElement {
         testId="rail-measure"
         icon="measure"
         label="Measure"
-        tooltip="Measure: coming later"
-        disabled
+        tooltip={props.onMeasure ? 'Measure (M)' : 'Measure: coming later'}
+        active={props.measureActive}
+        ariaPressed={props.measureActive}
+        disabled={!props.onMeasure}
+        onClick={props.onMeasure}
         onButtonHint={props.onButtonHint}
       />
     </>

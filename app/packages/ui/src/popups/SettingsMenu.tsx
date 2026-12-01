@@ -86,9 +86,9 @@ export function SettingsMenu({ appVersion = '0.0.0', ...props }: SettingsMenuPro
       <MenuActionItem
         testId="settings-command-search"
         label="Command search"
-        tag="Later"
-        tooltip="Command search: coming later"
-        disabled
+        tag="Ctrl+K"
+        tooltip="Command search (Ctrl+K)"
+        onClick={props.onCommandSearch}
       />
       <MenuActionItem
         testId="settings-about"

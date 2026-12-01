@@ -39,8 +39,14 @@ async function verifyDesktopShell(
   if (!measureBox) throw new Error('Missing measure rail button box');
   await page.mouse.move(measureBox.x + measureBox.width / 2, measureBox.y + measureBox.height / 2);
   await page.waitForTimeout(450);
-  await expect(page.getByTestId('desktop-tooltip')).toContainText('Measure: coming later');
+  await expect(page.getByTestId('desktop-tooltip')).toContainText('Measure');
+  await expect(page.getByTestId('desktop-tooltip')).toContainText('M');
   await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+k');
+  await expect(page.getByTestId('command-search')).toBeVisible();
+  await page.getByTestId('command-search-input').fill('Fit');
+  await page.getByTestId('command-search-item-view.fitAll').click();
+  await expect(page.getByTestId('command-search')).toHaveCount(0);
 
   // 2 px turquoise focus ring & dialog focus/Enter commit.
   await page.getByTestId('rail-tool-sketch.rect').focus();

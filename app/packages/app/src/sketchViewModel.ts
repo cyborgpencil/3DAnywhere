@@ -330,6 +330,7 @@ export type SketchViewportModelDeps = {
   readonly selectedConstraintId: NodeId | null;
   readonly editContext: DimensionOverlayEditContext;
   readonly showSketchDimensions: boolean;
+  readonly measureHint?: string | null | undefined;
 };
 
 export function buildSketchViewportModel(deps: SketchViewportModelDeps) {
@@ -415,6 +416,7 @@ function buildViewportHint(
   deps: {
     readonly selectedConstraintId: NodeId | null;
     readonly editContext: { readonly editingDimId: NodeId | null };
+    readonly measureHint?: string | null | undefined;
   },
   selectedConstraintLabel: string | null,
   blockedHint: string | null,
@@ -425,6 +427,9 @@ function buildViewportHint(
   }
   if (blockedHint) {
     return blockedHint;
+  }
+  if (deps.measureHint) {
+    return deps.measureHint;
   }
   if (activeSnap && activeSnap.kind !== 'none' && activeSnap.label) {
     return activeSnap.label;

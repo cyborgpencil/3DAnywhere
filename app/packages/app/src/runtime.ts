@@ -99,9 +99,11 @@ export type AppRuntime = {
   readonly setLockedFace: (face: CubeFace | null) => void;
   readonly subscribeLockedFace: (listener: () => void) => Unsubscribe;
   readonly setActionHandler: (handler: ((action: AppActionId) => boolean) | null) => void;
+  readonly runAction: (action: AppActionId) => boolean;
   readonly setTapInterceptor: (handler: ((event: ToolEvent) => boolean) | null) => void;
   readonly deleteSelectedIdleNode: () => boolean;
   readonly dispatchIntent: (intent: NormalizedIntent) => boolean;
+  readonly projectToSketch: (pt: Point2D) => Vec2Mm;
   readonly getHarnessCounts: () => HarnessCounts;
   readonly subscribeCounts: (listener: () => void) => Unsubscribe;
   readonly resetForTest: (options?: ResetForTestOptions) => void;
@@ -466,11 +468,13 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     setActionHandler: (handler) => {
       actionHandler = handler;
     },
+    runAction: (action) => actionHandler?.(action) ?? false,
     setTapInterceptor: (handler) => {
       tapInterceptor = handler;
     },
     deleteSelectedIdleNode,
     dispatchIntent,
+    projectToSketch: svc.projectToSketch,
     getHarnessCounts: tracker.getCounts,
     subscribeCounts: tracker.subscribe,
     nextId: () => idGenRef.current(),

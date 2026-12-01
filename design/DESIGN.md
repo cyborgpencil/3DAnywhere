@@ -40,9 +40,9 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **Replaces the old top-rail and thumb-rail layout completely** (decided 2026-11-30; frames `main-ui\mockups\main-ui-inner-v2*.png`). No top bar; all tools live in the two side rails.
 - **Mode switch:** a **Sketch / Part** toggle at the top of the left rail (replaces the old top-rail dropdown and `Finish sketch` button). The rail tools swap to match the mode.
 - **Rail buttons:** every rail button shows its **icon and label together**. No pop-up opened from a rail button repeats the tool name as a heading.
-- **Left rail (Sketch mode):** Line · Arc · Circle · Rectangle · Dimension · Constrain · Construct (disabled / coming later) · **Show cons.** toggle, and **Features** at the foot.
+- **Left rail (Sketch mode):** Line · Arc · Circle · Rectangle · Dimension · Constrain · Construct (toggles the selected or next clicked sketch entity to dashed construction geometry) · **Show cons.** toggle, and **Features** at the foot.
 - **Left rail (Part mode):** **Extrude** (enabled when a closed or open sketch profile exists), plus coming-later disabled tools (`Revolve`, `Fillet`, `Chamfer`, `Hole`, `Shell`, `Boolean`, `Pattern` — fillet, chamfer, hole, and combine stay held until Extrude is solid), and **Features** at the foot.
-- **Right rail:** **Select** (stays active in Part mode when no other right-rail tool is active), **Node** and **Spline** (Sketch mode only; Spline disabled / coming later), **Move · Rotate · Scale · Measure** (disabled / coming later), **Snap** (green dot when on), **Show** (opens `Show sketch dimensions` and `Show constraints`), **Undo** and **Redo** low on the right rail in thumb reach, and **Settings** at the foot (project/file commands, `About`, and `Command search` coming later).
+- **Right rail:** **Select** (stays active in Part mode when no other right-rail tool is active), **Node** and **Spline** (Sketch mode only; Spline disabled / coming later), **Move · Rotate · Scale** (disabled / coming later) and **Measure** (`M`; two sketch-plane clicks, distance in the hint pill), **Snap** (green dot when on), **Show** (opens `Show sketch dimensions` and `Show constraints`), **Undo** and **Redo** low on the right rail in thumb reach, and **Settings** at the foot (project/file commands, `About`, and `Command search`).
 - **Size / strength sliders:** vertical capsules on the inner edge of each rail (**SIZE** left in turquoise for node/glyph scale; **STR** right in orange for snap strength, hidden while the Outliner or right-edge menus are open).
 - **Feature list:** a slide-out panel from the **left**, opened by the **Features** rail button or the left pull tab, closed by default. It lists the timeline steps for the active part and holds the **Outliner** entry.
 - **Outliner:** a slide-out panel from the **right**, opened by the right pull tab or from **Features → Outliner** (details in §8 Outliner).
@@ -315,7 +315,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 
 ### Settings
 
-- **Settings** sits at the bottom of the **right rail** (`SettingsMenu`, replacing the old More menu; decided 2026-11-30). It holds project/file commands, `About` (app version and licence summary), and `Command search` (disabled / coming later).
+- **Settings** sits at the bottom of the **right rail** (`SettingsMenu`, replacing the old More menu; decided 2026-11-30). It holds project/file commands, `About` (app version and licence summary), and `Command search` (`/` or `Ctrl+K`).
 - **Units** (2026-11-28): millimetres are the default; **inches** are a display setting (details in §7).
 - _Guess of other settings:_ storage status (used / available, last export); a way to export the diagnostics log. Snap defaults stay in the Snap menu.
 
@@ -345,9 +345,9 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 | -                      | Zoom out around canvas centre (`Ctrl/Cmd+-` stays in browser)|
 | F or Home              | Fit all                                                      |
 | Ctrl+S                 | Export a `.3da` project file                                 |
-| / or Ctrl+K            | Command search (unbound until built)                         |
+| / or Ctrl+K            | Command search                                               |
 
-- **Command search:** a box that filters tools and commands by name. It will open from `/` or `Ctrl+K` and from **Settings** once built (`SettingsMenu` currently shows it disabled as "Later").
+- **Command search:** a box that filters tools and commands by name. It opens from `/` or `Ctrl+K` and from **Settings**. Arrow keys move the highlight; Enter runs the highlighted command; Escape closes the box.
 
 ### stylus
 
@@ -403,6 +403,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
     - Desktop: clicking a face locks the same way; `Shift+click` locks the opposite face; middle-drag on canvas still orbits while locked (Blender style) and `Shift+middle-drag` still pans; left-drag on the cube rotates freely; `Esc` cancels a cube drag.
     - Per-tab lock state (Part or Sketch tab) is ephemeral (not saved in `.3da` project files), and entering a sketch clears the lock.
   - View cube two-way guesses (2026-12-01, to confirm): dragging the cube uses the canvas orbit and a grab / grabbing cursor; a face-centre click still locks in Ortho (`Shift` locks the opposite); an edge or corner click snaps to that 45° or iso view, keeps Ortho or Persp, and clears a face lock.
+  - Command search, measure, construction (2026-12-01, to confirm): `/` and `Ctrl+K` open command search; `M` measures the sketch-plane distance between two clicks in the hint pill (not a 3D edge). Construct toggles the selected sketch point, or the next clicked point or curve, to dashed construction geometry. No construct shortcut. Spline, Move, Rotate, and Scale stay disabled.
   - View cube fixes guesses (2026-12-01, to confirm):
     - Entering 3D / Part view or opening Extrude uses `iso-se` (`1, -1, 1`) so the canvas and cube show `FRONT`, `RIGHT`, and `TOP` matching `view-cube-01-rotate-lock.png`.
     - Cube SVG is `128 × 128 px` (`CUBE_SVG_SCALE = 36`, `72 px` edge, `13 px` bold labels on all 6 faces including `BOTTOM`, `9 px` lock badge) inside a `226 × 222 px` card (`CUBE_ORIGIN_IN_CARD = { x: 76, y: 94 }`), with `0` extra bottom gap on the inner screen (`752 × 835`) so the card clears `STR` above and bottom tabs below, and `8 * scale` bottom gap on desktop (`1024 × 640`, `1280 × 720`, `2560 × 1600`) to stay clear of `STR`, `NumberPad`, and bottom tabs.
@@ -475,7 +476,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 - **Main UI v2 shell rebuild step 3 guesses to confirm (2026-11-30):**
   - Desktop auto-scale multiplies shell chrome above `1600 × 960` up to `1.5×` (reaching `1.5×` at `2560 × 1600`) while staying `1×` at `1024 × 640` and `1280 × 720` (`46 px` rail buttons, `>= 11 px` labels) — OK?
   - Keyboard `Tab` / `Arrow` focus shows the same `400 ms` tooltip as mouse hover (including disabled reasons, dismissed by `Esc`), while touch and pen never show hover tooltips — OK?
-  - `Ctrl+S` triggers `.3da` export directly (`/` and `Ctrl+K` stay unbound until Command search is built) — OK?
+  - `Ctrl+S` triggers `.3da` export directly. `/` and `Ctrl+K` open command search (2026-12-01). `Shift+/` stays free — OK?
   - Empty-canvas tap after the last point shrinks the v2 tool dialog to a compact pill (`×`, `✓`, and `⤢ <Tool>`) at the dialog's top-left spot — OK?
 - **Main UI v2 shell rebuild step 3c guesses to confirm (2026-11-30):**
   - View cube uses an `84 px` cube (`TOP`/`FRT`/`RGT` visible; `Shift+click` reaches opposite faces) and a single-arc 6-button fan (`Look at`, `Home`, `Fit all`, `Zoom in` with hold for zoom out, `Iso`, `Roll` with hold or `Shift+click` CCW), with `P` for Persp/Ortho and `-` for zoom out in the shortcut map — OK?

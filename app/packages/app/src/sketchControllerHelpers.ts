@@ -195,14 +195,29 @@ export function buildBottomTabItems(
   return partTabs;
 }
 
-export function buildRailAndMenuCallbacks(deps: {
+type RailMenuDeps = {
   readonly runtime: AppRuntime;
   readonly setOpenMenu: (fn: OpenMenuKind | ((c: OpenMenuKind) => OpenMenuKind)) => void;
   readonly pad: ReturnType<typeof useNumberPadControls>;
   readonly step2: ReturnType<typeof useStep2Controller>;
   readonly handlers: SketchToolHandlers;
   readonly solids?: readonly LookAtSolid[] | undefined;
-}) {
+  readonly onMeasure?: (() => void) | undefined;
+  readonly onConstruct?: (() => void) | undefined;
+  readonly measureActive?: boolean | undefined;
+  readonly constructActive?: boolean | undefined;
+};
+
+function railAuxFields(deps: RailMenuDeps) {
+  return {
+    onMeasure: deps.onMeasure,
+    onConstruct: deps.onConstruct,
+    measureActive: deps.measureActive,
+    constructActive: deps.constructActive,
+  };
+}
+
+export function buildRailAndMenuCallbacks(deps: RailMenuDeps) {
   const { runtime, setOpenMenu, pad, step2, handlers, solids } = deps;
   const toggleMenu = (kind: OpenMenuKind) => (): void => {
     runtime.idleNodeController.dismissPendingBlockedFix();
@@ -216,6 +231,7 @@ export function buildRailAndMenuCallbacks(deps: {
     onToggleSnapMenu: toggleMenu('snap'),
     onToggleShowMenu: toggleMenu('show'),
     onToggleSettingsMenu: toggleMenu('settings'),
+    ...railAuxFields(deps),
     onToggleFilesMenu: toggleMenu('files'),
     onToggleFeaturesPanel: toggleMenu('features'),
     onCloseFeaturesPanel: () => {

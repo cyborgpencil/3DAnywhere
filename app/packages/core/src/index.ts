@@ -113,6 +113,7 @@ export {
   mergeSketchPointsCommand,
   removeSketchDimensionCommand,
   removeSketchEntityCommand,
+  setEntityConstructionCommand,
   updateSketchCircleCommand,
   updateSketchDimensionCommand,
   updateSketchPointCommand,

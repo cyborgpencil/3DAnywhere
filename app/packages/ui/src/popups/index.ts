@@ -28,6 +28,7 @@ export {
   type OverConstraintBannerProps,
   type PopupPickItem,
 } from './PopupExtraSections';
+export { CommandSearch, type CommandSearchEntry, type CommandSearchProps } from './CommandSearch';
 export { SettingsMenu, type SettingsMenuProps } from './SettingsMenu';
 export { ShowMenu, type ShowMenuProps } from './ShowMenu';
 export { SnapMenu, type SnapMenuProps } from './SnapMenu';

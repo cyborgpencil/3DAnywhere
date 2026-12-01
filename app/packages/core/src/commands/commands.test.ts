@@ -16,6 +16,7 @@ import {
   removeNodeCommand,
   removeSketchDimensionCommand,
   removeSketchEntityCommand,
+  setEntityConstructionCommand,
   renameNodeCommand,
   renameProjectCommand,
   reorderChildNodeCommand,
@@ -298,6 +299,14 @@ describe('commands and document factory', () => {
     const removedDim = removeSketchDimensionCommand('sk-1', 'd-len').apply(merged.nextDoc);
     expect(getSketchNode(removedDim.nextDoc, 'sk-1')?.dimensions['d-len']).toBeUndefined();
     expect(applyStatePatches(removedDim.nextDoc, removedDim.inversePatches)).toEqual(
+      merged.nextDoc,
+    );
+
+    const constructed = setEntityConstructionCommand('sk-1', 'l1', true).apply(merged.nextDoc);
+    expect(getSketchNode(constructed.nextDoc, 'sk-1')?.entities['l1']).toMatchObject({
+      construction: true,
+    });
+    expect(applyStatePatches(constructed.nextDoc, constructed.inversePatches)).toEqual(
       merged.nextDoc,
     );
   });

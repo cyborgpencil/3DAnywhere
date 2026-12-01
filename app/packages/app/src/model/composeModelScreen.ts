@@ -6,6 +6,18 @@ import { EXTRUDE_DISTANCE_KEY, EXTRUDE_THICKNESS_KEY } from './extrudeNumberPad'
 import type { ModelWorkspace } from './useModelWorkspace';
 import type { useNumberPadControls } from '../useSketchNumberPad';
 
+function fileMenuWithSearch(
+  files: ProjectFilesWorkspace,
+  setOpenMenu: (value: OpenMenuKind) => void,
+): ProjectFilesWorkspace['fileMenu'] {
+  return {
+    ...files.fileMenu,
+    onCommandSearch: () => {
+      setOpenMenu('command-search');
+    },
+  };
+}
+
 /** Merges Extrude, timeline, kernel status, Outliner, and file-menu props onto SketchScreen props. */
 export function composeModelScreenProps(
   assembled: Omit<
@@ -80,7 +92,7 @@ export function composeModelScreenProps(
     ),
     onToggleOutliner: outliner.toggle,
     outlinerOpen: outliner.open,
-    fileMenu: files.fileMenu,
+    fileMenu: fileMenuWithSearch(files, setOpenMenu),
     onExtrudeTap: () => {
       pad.clearPad();
       setOpenMenu('none');

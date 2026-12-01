@@ -623,7 +623,8 @@
 
 .settingsm,
 .filesm,
-.showm {
+.showm,
+.cmdsearch {
   position: absolute;
   right: var(--numpad-right);
   bottom: var(--bottom-clear);
@@ -696,8 +697,22 @@
   cursor: pointer;
 }
 
-.morem__item:hover:not(:disabled) {
+.morem__item:hover:not(:disabled),
+.morem__item--on {
   background: rgba(255, 255, 255, 0.05);
+}
+
+.cmdsearch__input {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 4px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--color-line);
+  background: transparent;
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
 }
 
 .morem__item:disabled {

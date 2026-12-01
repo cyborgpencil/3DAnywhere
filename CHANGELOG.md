@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-01
 
+- **Command search, measure, and construction** (`feat/desktop-integration`, DE-21 item 3): `/` and `Ctrl+K` (and Settings) open a searchable command list; `M` and the Measure rail button report the sketch-plane distance between two clicks in the hint pill; Construct toggles the selected sketch point, or the next clicked point or curve, to dashed construction geometry. Guesses are in `ARCHITECTURE.md` §18 item 18 and `design/DESIGN.md` §15.
+  - _Why:_ those controls were disabled or unbound. _Old files:_ none.
+
 - **View cube follows the camera both ways** (`feat/desktop-integration`, DE-21 item 2): the cube orientation is the camera basis (including roll), cube drag orbits with the same math as the canvas and uses a grab / grabbing cursor, a face-centre click still locks in Ortho, and an edge or corner click snaps to that view without locking. Guesses are in `ARCHITECTURE.md` §18 item 17 and `design/DESIGN.md` §15.
   - _Why:_ edge and corner picks were computed but not wired, and the cube cursor did not show a grab. _Old files:_ none.
 

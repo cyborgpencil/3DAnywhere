@@ -1,6 +1,12 @@
 // Keyboard actions and empty-canvas-tap handling for the sketch screen (split from useSketchNumberPad).
 import { useEffect } from 'react';
-import { type AppActionId, type ParamFieldState, type PreviewGeometry, type Tool } from '@3da/core';
+import {
+  type AppActionId,
+  type ParamFieldState,
+  type PreviewGeometry,
+  type Tool,
+  type ToolEvent,
+} from '@3da/core';
 import { type OpenMenuKind } from '@3da/ui';
 import { type LookAtSolid } from '../../features/view-cube/src/index';
 import { ACTION_TO_TOOL_ID, type AppRuntime } from './runtime';
@@ -55,6 +61,10 @@ type RuntimeActionHookDeps = {
   readonly onExtrudeTap?: (() => void) | undefined;
   readonly solids?: readonly LookAtSolid[] | undefined;
   readonly showToast?: ((text: string, tone?: 'success' | 'warn') => void) | undefined;
+  readonly onOpenCommandSearch: () => void;
+  readonly onMeasure: () => void;
+  readonly onAuxTap: (event: ToolEvent) => boolean;
+  readonly onCancelAux: () => boolean;
 };
 
 function handleEscapeAction(deps: RuntimeActionHookDeps): boolean {
@@ -67,6 +77,7 @@ function handleEscapeAction(deps: RuntimeActionHookDeps): boolean {
   else if (deps.extrudeOpen) deps.cancelExtrude();
   else if (deps.hasSelectedConstraint) deps.clearConstraintSelection();
   else if (deps.openMenu !== 'none') deps.setOpenMenu('none');
+  else if (deps.onCancelAux()) return true;
   else if (deps.outlinerOpen) deps.onCloseOutliner();
   else if (deps.activeTool !== null) deps.requestLeaveOrSwitch(null);
   else return false;
@@ -131,6 +142,14 @@ function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
   if (deps.padOpen) {
     return false;
   }
+  if (action === 'command.search') {
+    deps.onOpenCommandSearch();
+    return true;
+  }
+  if (action === 'tool.measure') {
+    deps.onMeasure();
+    return true;
+  }
   if (handleViewKeyboardAction(deps, action)) {
     return true;
   }
@@ -185,7 +204,8 @@ export function useRuntimeActionHooks(deps: RuntimeActionHookDeps): void {
   }, [deps]);
 
   useEffect(() => {
-    deps.runtime.setTapInterceptor(() => {
+    deps.runtime.setTapInterceptor((event) => {
+      if (deps.onAuxTap(event)) return true;
       if (deps.hasSelectedConstraint) {
         deps.clearConstraintSelection();
       }
