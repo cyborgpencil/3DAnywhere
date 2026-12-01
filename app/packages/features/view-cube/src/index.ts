@@ -9,6 +9,7 @@ export {
   homeCamera,
   isSketchNormalView,
   lookAtSketchPlane,
+  cubePickFromUv,
   namedViewFromCubePick,
   rollCamera,
   setProjection,
@@ -18,6 +19,7 @@ export {
   viewModeFromCamera,
   type AppViewMode,
   type CubeFace,
+  type CubePickResult,
   type NamedView,
   type SketchPlaneId,
 } from './cube/views';

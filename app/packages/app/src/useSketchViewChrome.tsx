@@ -8,13 +8,14 @@ import {
   type ViewCubeFace,
   type ViewToolsProps,
 } from '@3da/ui';
-import { viewModeFromCamera } from '../../features/view-cube/src/index';
+import { cubePickFromUv, viewModeFromCamera } from '../../features/view-cube/src/index';
 import type { IdleNodeSnapshot } from '../../features/close-gap/src/index';
 import { cancelCameraAnimation } from './cameraAnimation';
 import type { AppRuntime } from './runtime';
 import { getActivePlaneFrame } from './sketchProjection';
 import {
   applyCubeFaceTap,
+  applyCubeSnap,
   applyFitAll,
   applyLookAtSelection,
   applyOrbitDrag,
@@ -76,8 +77,10 @@ function renderViewChrome(deps: {
         lockedFace={deps.lockedFace}
         viewTools={deps.viewTools}
         onButtonHint={deps.onButtonHint}
-        onFacePick={(face: ViewCubeFace) => {
-          applyCubeFaceTap(runtime, face);
+        onFacePick={(pick) => {
+          const action = cubePickFromUv(pick.face, pick.u, pick.v, pick.shiftKey);
+          if (action.kind === 'lock') applyCubeFaceTap(runtime, action.face);
+          else applyCubeSnap(runtime, action.view);
         }}
         onOrbitStart={() => {
           cubeDragCameraRef.current = runtime.store.getCamera();

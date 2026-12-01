@@ -22,6 +22,7 @@ import {
   formatViewLabel,
   isSketchNormalView,
   lookAtSketchPlane,
+  cubePickFromUv,
   namedViewFromCubePick,
   rollCamera,
   setProjection,
@@ -46,6 +47,13 @@ describe('view cube named views and sketch-normal detection', () => {
     expect(namedViewFromCubePick('top', 0.05, 0.95)).toBe('iso-nw');
     expect(namedViewFromCubePick('top', 0.95, 0.05)).toBe('iso-se');
     expect(namedViewFromCubePick('front', 0.95, 0.95)).toBe('iso-se');
+    expect(cubePickFromUv('top', 0.5, 0.5, false)).toEqual({ kind: 'lock', face: 'top' });
+    expect(cubePickFromUv('top', 0.5, 0.5, true)).toEqual({ kind: 'lock', face: 'bottom' });
+    expect(cubePickFromUv('top', 0.5, 0.05, false)).toEqual({
+      kind: 'snap',
+      view: 'edge-top-front',
+    });
+    expect(cubePickFromUv('top', 0.95, 0.05, true)).toEqual({ kind: 'snap', view: 'iso-se' });
 
     const iso = cameraForNamedView('iso-ne');
     expect(classifyNamedView(iso)).toBe('iso-ne');

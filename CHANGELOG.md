@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-01
 
+- **View cube follows the camera both ways** (`feat/desktop-integration`, DE-21 item 2): the cube orientation is the camera basis (including roll), cube drag orbits with the same math as the canvas and uses a grab / grabbing cursor, a face-centre click still locks in Ortho, and an edge or corner click snaps to that view without locking. Guesses are in `ARCHITECTURE.md` §18 item 17 and `design/DESIGN.md` §15.
+  - _Why:_ edge and corner picks were computed but not wired, and the cube cursor did not show a grab. _Old files:_ none.
+
 - **Orthographic / perspective framing** (`feat/desktop-integration`, DE-21 item 1): toggling with the fan, `P`, or a view-cube face lock keeps the camera target, orientation, and the vertical size at the target (ortho zoom from perspective distance and 50° FOV, and the reverse). Repeated toggles do not drift. Near/far scale with camera distance so solids around the target are not clipped. Fan, cube, and status pill read the same projection.
   - _Why:_ a projection change reused the same zoom number, so the model jumped size, and a fixed near plane could clip large solids. _Old files:_ none.
 

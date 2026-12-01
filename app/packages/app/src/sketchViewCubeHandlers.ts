@@ -12,6 +12,8 @@ import {
   applyFaceTapLock,
   applyProjectionChangeLock,
   applyToggleProjectionLock,
+  cameraDistance,
+  cameraForNamedView,
   defaultIsoCamera,
   fitCameraToScene,
   cameraWithProjection,
@@ -20,6 +22,7 @@ import {
   resolveLookAtTarget,
   rollCamera,
   type CubeFace,
+  type NamedView,
   type LookAtSelectionRef,
   type LookAtSolid,
   type LookAtTarget,
@@ -66,6 +69,16 @@ export function createSketchOnBasePlane(runtime: AppRuntime, plane: BasePlaneNam
   runtime.store.dispatch(createSketchCommand({ id, planeId }));
   runtime.setLockedFace(null);
   lookAtActiveSketch(runtime);
+}
+
+/** Edge or corner snap: keep projection, clear the face lock, animate to the named view. */
+export function applyCubeSnap(runtime: AppRuntime, view: NamedView): void {
+  const cam = runtime.store.getCamera();
+  runtime.setLockedFace(null);
+  setCam(
+    runtime,
+    cameraForNamedView(view, cam.target, cameraDistance(cam), cam.projection, cam.zoom),
+  );
 }
 
 export function applyCubeFaceTap(runtime: AppRuntime, face: CubeFace): void {
