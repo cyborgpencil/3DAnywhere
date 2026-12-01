@@ -27,7 +27,7 @@ css += f'''
 .cmenu div span{{color:var(--dim);font-size:11.5px}}
 .cmenu .hov{{background:#2ec4c622;color:var(--tq)}}
 .cmenu hr{{border:none;height:1px;background:var(--line);margin:3px 6px}}
-.cubewrap{{right:86px;bottom:56px;transform:scale(.86);transform-origin:100% 100%}}
+.cubewrap{{right:132px;bottom:56px;transform:scale(.86);transform-origin:100% 100%}}
 '''
 def btn(svg, label, cls=''):
     return f'<div class="btn {cls}"><svg viewBox="0 0 24 24">{svg}</svg>{label}</div>'
@@ -52,7 +52,11 @@ right = ('<div class="rail r">' + btn(I['sel'], 'Select') + btn(I['node'], 'Node
          + btn(I['snap'], 'Snap') + btn(I['show'], 'Show') + '<div class="spacer"></div><div class="sep"></div>'
          + btn(I['undo'], 'Undo') + btn(I['redo'], 'Redo') + '<div class="sep"></div>' + btn(I['gear'], 'Settings') + '</div>')
 sliders = re.search(r'(<!-- SLIDERS.*?</div></div>\n<div class="slider r">.*?</div></div>\n)', v2, re.S).group(1)
-cube = re.search(r'(<!-- VIEW CUBE.*?</div>\n</div>\n)', v2, re.S).group(1)
+import sys
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'mockup-kit'))
+from view_cube_kit import cube_block, TOP
+# Rectangle on XY: the canvas looks straight down, so the camera-synced cube shows only TOP (Ortho)
+cube = cube_block(TOP, 'Ortho')
 tabs = re.search(r'(<!-- BOTTOM TABS -->.*?</div>\n</div>\n)', v2, re.S).group(1).replace(
     '<span class="d" style="background:#8b939b"></span>Sketch 3', '<span class="d" style="background:#2ec4c6"></span>Sketch 1').replace(
     '<div class="tab sel"><span class="d"></span>Part 1</div>', '<div class="tab"><span class="d"></span>Part 1</div>').replace(

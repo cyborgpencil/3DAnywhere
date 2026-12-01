@@ -2,6 +2,11 @@
 
 Newest first. Each entry: date · what changed · why · where old files went.
 
+## 2026-12-01
+
+- **Frames: the approved view cube and fan in every v2 frame** (design only; no app change). `main-ui-inner-v2`, `main-ui-inner-v2-outliner`, `desk-01-sketch-main` and the 16 sketch frames were re-rendered in place with the camera-synced cube and the `Ortho | Persp`, `90° CCW`, `90° CW`, `Fit`, `Look at…` fan of `view-cube-01-rotate-lock.png`, drawn by one shared block in `design\mockup-kit\view_cube_kit.py` (FRONT, RIGHT, TOP in Part and 3D view; TOP only in Ortho on the XY sketch plane). The desktop cube moved left to clear the `STR` slider. Registry and `design\view-cube\README.md` updated.
+  - _Why:_ the older frames still drew the previous cube and 6-button fan. _Old files:_ none (frames re-rendered in place).
+
 ## 2026-11-30
 
 - **2026-12-01 — Desktop dialog Enter apply and full-dialog Tab/Shift+Tab (`feat/desktop-numpad-hidden`, desktop re-check G3 & G4):** on desktop (`lastInputDevice === 'mouse'`), `Enter` in an editing field (when `OK` is enabled) commits and applies `ToolPopup` and `ExtrudePanel` in one keypress (committing only when `OK` is disabled), `Enter` on a focused closed numeric field button applies the dialog, focused `Cancel`/`OK`/segmented/flip/keypad buttons keep activating natively (`dialogHooks`, `DialogControls`, `ToolPopup`, `ExtrudePanel`), and synchronous refs (`padStateRef` in `useSketchNumberPad`, `draftRef` in `useExtrudeSession`) ensure typed values commit cleanly on single `Enter`; `Tab`/`Shift+Tab` with the pad hidden now walk every enabled dialog control in visual order and wrap inside the dialog (while pad-open `Tab` keeps pad `Next`), touching no touch/pen paths; extended `App.test.tsx`, `app-shell.spec.ts`, `sketch-rect.spec.ts`, `step4-extrude.spec.ts`, and `extrudePanel.ts` (`52` Vitest + `22` Playwright = `66` runs), plus `design/DESIGN.md`, `ARCHITECTURE.md`, and `TEST-COVERAGE.md`. _Why:_ match standard desktop dialog `Enter` (OK) and `Tab`/`Shift+Tab` focus traversal across all controls. _Old files:_ none.
