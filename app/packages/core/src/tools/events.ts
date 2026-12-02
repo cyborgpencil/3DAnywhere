@@ -96,6 +96,7 @@ export type AppActionId =
   | 'tool.extrude'
   | 'command.search'
   | 'tool.measure'
+  | 'tool.construct'
   | 'project.export'
   | 'view.toggleProjection'
   | 'view.zoomIn'

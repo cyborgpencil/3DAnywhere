@@ -158,7 +158,7 @@ function SketchModeTools(props: LeftRailProps): ReactElement {
         testId="rail-construct"
         icon="construct"
         label="Construct"
-        tooltip={props.onConstruct ? 'Construction geometry' : 'Construct: coming later'}
+        tooltip={props.onConstruct ? 'Construction geometry (K)' : 'Construct: coming later'}
         active={props.constructActive}
         ariaPressed={props.constructActive}
         disabled={!props.onConstruct}

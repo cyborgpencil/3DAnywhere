@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-01
 
+- **Measure deltas, Construct shortcut, and display units** (`feat/desktop-audit-extras`, DE-21 item 3): the measure hint adds ΔX and ΔY in the project display unit; `K` toggles construction; Settings has a Units row that switches mm and inches. Guesses are in `ARCHITECTURE.md` §18 item 18 and `design/DESIGN.md` §15.
+  - _Why:_ measure only printed a distance, Construct had no key, and the display unit had no control. _Old files:_ none.
+
 - **Command search, measure, and construction** (`feat/desktop-integration`, DE-21 item 3): `/` and `Ctrl+K` (and Settings) open a searchable command list; `M` and the Measure rail button report the sketch-plane distance between two clicks in the hint pill; Construct toggles the selected sketch point, or the next clicked point or curve, to dashed construction geometry. Guesses are in `ARCHITECTURE.md` §18 item 18 and `design/DESIGN.md` §15.
   - _Why:_ those controls were disabled or unbound. _Old files:_ none.
 

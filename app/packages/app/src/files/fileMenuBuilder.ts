@@ -1,3 +1,4 @@
+import { setDisplayUnitCommand } from '@3da/core';
 import type { FileActionsMenuProps } from '@3da/ui';
 import { shareOrDownloadFile } from '@3da/io';
 import type { AppRuntime } from '../runtime';
@@ -114,5 +115,10 @@ export function buildFileMenu(draft: FileMenuDraft): FileActionsMenuProps {
     },
     onRestoreSnapshot: draft.onRestoreSnapshot,
     onAbout: draft.onAbout,
+    displayUnit: runtime.store.getDocument().units.displayUnit,
+    onToggleUnits: () => {
+      const unit = runtime.store.getDocument().units.displayUnit;
+      runtime.store.dispatch(setDisplayUnitCommand(unit === 'mm' ? 'in' : 'mm'));
+    },
   };
 }

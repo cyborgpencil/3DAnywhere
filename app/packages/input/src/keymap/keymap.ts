@@ -35,6 +35,7 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = [
   { key: '/', ctrlOrMeta: false, shift: false, alt: false, action: 'command.search' },
   { key: 'k', ctrlOrMeta: true, shift: false, action: 'command.search' },
   { key: 'm', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.measure' },
+  { key: 'k', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.construct' },
 ];
 
 function matchesKey(bindingKey: string, sampleKey: string): boolean {

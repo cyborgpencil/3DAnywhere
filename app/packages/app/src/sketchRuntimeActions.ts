@@ -63,6 +63,7 @@ type RuntimeActionHookDeps = {
   readonly showToast?: ((text: string, tone?: 'success' | 'warn') => void) | undefined;
   readonly onOpenCommandSearch: () => void;
   readonly onMeasure: () => void;
+  readonly onConstruct: () => void;
   readonly onAuxTap: (event: ToolEvent) => boolean;
   readonly onCancelAux: () => boolean;
 };
@@ -148,6 +149,10 @@ function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
   }
   if (action === 'tool.measure') {
     deps.onMeasure();
+    return true;
+  }
+  if (action === 'tool.construct') {
+    deps.onConstruct();
     return true;
   }
   if (handleViewKeyboardAction(deps, action)) {

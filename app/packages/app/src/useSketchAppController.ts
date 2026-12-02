@@ -261,6 +261,7 @@ function overlayActionArgs(input: {
       uiState.setOpenMenu('command-search');
     },
     onMeasure: aux.startMeasure,
+    onConstruct: aux.startConstruct,
     onAuxTap: aux.onTap,
     onCancelAux: aux.cancel,
     ...handlers,
