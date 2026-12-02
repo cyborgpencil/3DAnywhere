@@ -623,7 +623,8 @@
 
 .settingsm,
 .filesm,
-.showm {
+.showm,
+.cmdsearch {
   position: absolute;
   right: var(--numpad-right);
   bottom: var(--bottom-clear);
@@ -696,8 +697,22 @@
   cursor: pointer;
 }
 
-.morem__item:hover:not(:disabled) {
+.morem__item:hover:not(:disabled),
+.morem__item--on {
   background: rgba(255, 255, 255, 0.05);
+}
+
+.cmdsearch__input {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 4px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--color-line);
+  background: transparent;
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
 }
 
 .morem__item:disabled {
@@ -908,4 +923,54 @@
     padding: 0 10px;
     white-space: nowrap;
   }
+}
+
+.shortcut-help {
+  position: absolute;
+  left: 50%;
+  top: 72px;
+  transform: translateX(-50%);
+  width: min(360px, calc(100% - 48px));
+  max-height: calc(100% - 160px);
+  overflow: auto;
+  z-index: 30;
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.56);
+  padding: 12px 14px;
+  color: var(--color-text);
+  font-size: 12px;
+  outline: none;
+}
+
+.shortcut-help__title {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.shortcut-help__note {
+  margin: 4px 0 8px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.shortcut-help__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.shortcut-help__list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  font-size: 11px;
+}
+
+.shortcut-help__list kbd {
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--color-text-muted);
 }

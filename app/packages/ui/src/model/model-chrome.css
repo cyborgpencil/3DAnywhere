@@ -228,6 +228,11 @@
   z-index: 8;
 }
 
+.model-select-box--crossing {
+  border-style: dashed;
+  background: rgba(46, 196, 198, 0.06);
+}
+
 .model-select-layer {
   position: absolute;
   inset: 0;

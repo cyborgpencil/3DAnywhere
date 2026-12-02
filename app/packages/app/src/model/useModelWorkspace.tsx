@@ -29,6 +29,8 @@ export { toggleFilter } from './selectionFilters';
 export type ModelWorkspace = {
   readonly solids: readonly WorldSolidMesh[];
   readonly selectedSolids: readonly ModelSelectionRef[];
+  readonly setSelectedSolids: (fn: (current: ModelSelectionRef[]) => ModelSelectionRef[]) => void;
+  readonly hoveredSolids: readonly ModelSelectionRef[];
   readonly appMode: 'sketch' | '3d-view' | 'model';
   readonly setAppMode: (mode: 'sketch' | '3d-view' | 'model') => void;
   readonly renderChrome: (pad: ExtrudePadBindings) => ReactElement;
@@ -223,6 +225,8 @@ export function useModelWorkspace(
     viewport: s.viewport,
     solids,
     selectedSolids: s.selectedSolids,
+    hoveredSolids: s.hoveredSolids,
+    setHoveredSolids: s.setHoveredSolids,
     filters: s.filters,
     setSelectedSolids: s.setSelectedSolids,
     appMode: s.appMode,

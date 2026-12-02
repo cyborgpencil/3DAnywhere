@@ -1,0 +1,43 @@
+export type CommandEntry = {
+  readonly id: string;
+  readonly label: string;
+  readonly shortcut?: string | undefined;
+};
+
+/** Tools and view commands the desktop command search box can run. */
+export const COMMAND_CATALOG: readonly CommandEntry[] = [
+  { id: 'tool.line', label: 'Line', shortcut: 'L' },
+  { id: 'tool.rect', label: 'Rectangle', shortcut: 'R' },
+  { id: 'tool.circle', label: 'Circle', shortcut: 'C' },
+  { id: 'tool.arc', label: 'Arc', shortcut: 'A' },
+  { id: 'tool.node', label: 'Node', shortcut: 'N' },
+  { id: 'tool.dimension', label: 'Dimension', shortcut: 'D' },
+  { id: 'tool.extrude', label: 'Extrude', shortcut: 'E' },
+  { id: 'tool.measure', label: 'Measure', shortcut: 'M' },
+  { id: 'sketch.construct', label: 'Toggle construction', shortcut: 'K' },
+  { id: 'view.fitAll', label: 'Fit all', shortcut: 'F' },
+  { id: 'view.toggleProjection', label: 'Toggle Ortho / Persp', shortcut: 'P' },
+  { id: 'view.zoomIn', label: 'Zoom in', shortcut: '=' },
+  { id: 'view.zoomOut', label: 'Zoom out', shortcut: '-' },
+  { id: 'edit.undo', label: 'Undo', shortcut: 'Ctrl+Z' },
+  { id: 'edit.redo', label: 'Redo', shortcut: 'Ctrl+Y' },
+  { id: 'edit.delete', label: 'Delete', shortcut: 'Delete' },
+  { id: 'edit.duplicate', label: 'Duplicate', shortcut: 'Ctrl+D' },
+  { id: 'edit.copy', label: 'Copy', shortcut: 'Ctrl+C' },
+  { id: 'edit.paste', label: 'Paste', shortcut: 'Ctrl+V' },
+  { id: 'edit.selectAll', label: 'Select all', shortcut: 'Ctrl+A' },
+  { id: 'view.toggleGrid', label: 'Toggle grid', shortcut: 'Shift+G' },
+  { id: 'view.toggleSnap', label: 'Toggle snap', shortcut: 'Shift+S' },
+  { id: 'help.shortcuts', label: 'Keyboard shortcuts', shortcut: 'F1' },
+  { id: 'project.export', label: 'Export .3da', shortcut: 'Ctrl+S' },
+];
+
+/** Case-insensitive name filter. An empty query returns every command. */
+export function filterCommands(
+  commands: readonly CommandEntry[],
+  query: string,
+): readonly CommandEntry[] {
+  const needle = query.trim().toLowerCase();
+  if (needle === '') return commands;
+  return commands.filter((command) => command.label.toLowerCase().includes(needle));
+}

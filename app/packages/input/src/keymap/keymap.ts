@@ -32,6 +32,19 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = [
   { key: 'f', ctrlOrMeta: false, shift: false, alt: false, action: 'view.fitAll' },
   { key: 'Home', ctrlOrMeta: false, shift: false, alt: false, action: 'view.fitAll' },
   { key: 's', ctrlOrMeta: true, action: 'project.export' },
+  { key: '/', ctrlOrMeta: false, shift: false, alt: false, action: 'command.search' },
+  { key: 'k', ctrlOrMeta: true, shift: false, action: 'command.search' },
+  { key: 'm', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.measure' },
+  { key: 'k', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.construct' },
+  { key: 'd', ctrlOrMeta: true, shift: false, action: 'edit.duplicate' },
+  { key: 'c', ctrlOrMeta: true, shift: false, action: 'edit.copy' },
+  { key: 'v', ctrlOrMeta: true, shift: false, action: 'edit.paste' },
+  { key: 'a', ctrlOrMeta: true, shift: false, action: 'edit.selectAll' },
+  { key: '/', ctrlOrMeta: false, shift: true, alt: false, action: 'help.shortcuts' },
+  { key: '?', ctrlOrMeta: false, shift: true, alt: false, action: 'help.shortcuts' },
+  { key: 'F1', ctrlOrMeta: false, shift: false, alt: false, action: 'help.shortcuts' },
+  { key: 'g', ctrlOrMeta: false, shift: true, alt: false, action: 'view.toggleGrid' },
+  { key: 's', ctrlOrMeta: false, shift: true, alt: false, action: 'view.toggleSnap' },
 ];
 
 function matchesKey(bindingKey: string, sampleKey: string): boolean {

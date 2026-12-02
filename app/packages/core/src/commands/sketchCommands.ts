@@ -328,3 +328,19 @@ export function mergeSketchPointsCommand(
     Reflect.deleteProperty(sketch.entities, sourcePointId);
   });
 }
+
+/** Sets or clears the construction flag on one sketch entity. Undo restores the previous flag. */
+export function setEntityConstructionCommand(
+  sketchId: NodeId,
+  entityId: NodeId,
+  construction: boolean,
+): Command {
+  return createCommand('sketch.setConstruction', 'Toggle construction', (draft) => {
+    const sketch = requireSketchDraft(draft, sketchId);
+    const entity = sketch.entities[entityId];
+    if (!entity) {
+      throw new Error(`Sketch entity "${entityId}" does not exist.`);
+    }
+    entity.construction = construction;
+  });
+}

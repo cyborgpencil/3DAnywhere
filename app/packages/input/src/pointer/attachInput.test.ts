@@ -148,13 +148,13 @@ describe('attachCanvasInput', () => {
     window.dispatchEvent(unhandledUndo);
     expect(unhandledUndo.defaultPrevented).toBe(false);
 
-    const unboundCtrlK = new KeyboardEvent('keydown', {
+    const unboundShiftK = new KeyboardEvent('keydown', {
       key: 'k',
-      ctrlKey: true,
+      shiftKey: true,
       cancelable: true,
     });
-    window.dispatchEvent(unboundCtrlK);
-    expect(unboundCtrlK.defaultPrevented).toBe(false);
+    window.dispatchEvent(unboundShiftK);
+    expect(unboundShiftK.defaultPrevented).toBe(false);
 
     const buttonEnter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
     btn.dispatchEvent(buttonEnter);

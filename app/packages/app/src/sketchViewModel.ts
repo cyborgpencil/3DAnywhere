@@ -270,6 +270,7 @@ function assembleViewportScene(deps: {
   readonly idleNode: IdleNodeSnapshot;
   readonly lastInputDevice: RawPointerDevice;
   readonly blockedDrag: RenderBlockedDrag | null;
+  readonly showGrid?: boolean | undefined;
 }): SketchSceneData {
   const snapPosPx =
     deps.activeSnap && deps.activeSnap.kind !== 'none'
@@ -282,12 +283,10 @@ function assembleViewportScene(deps: {
   return {
     viewport: deps.viewport,
     originPx: deps.projector.toScreen({ x: 0, y: 0 }),
-    gridLines: computeGridLines(
-      deps.camera,
-      deps.viewport,
-      deps.gridSizeMm,
-      DEFAULT_BASE_PX_PER_MM,
-    ),
+    gridLines:
+      deps.showGrid === false
+        ? []
+        : computeGridLines(deps.camera, deps.viewport, deps.gridSizeMm, DEFAULT_BASE_PX_PER_MM),
     closedRegionsPx: deps.closedRegionsPx,
     previewPolygonPx: deps.preview.previewPolygonPx,
     appliedLines: deps.applied.appliedLines,
@@ -330,7 +329,27 @@ export type SketchViewportModelDeps = {
   readonly selectedConstraintId: NodeId | null;
   readonly editContext: DimensionOverlayEditContext;
   readonly showSketchDimensions: boolean;
+  readonly measureHint?: string | null | undefined;
+  readonly showGrid?: boolean | undefined;
+  readonly sketchSelection?:
+    | {
+        readonly entityIds: readonly string[];
+        readonly hoveredEntityId: string | null;
+      }
+    | undefined;
 };
+
+function mergeHighlightIds(
+  previewIds: readonly string[] | undefined,
+  selection: SketchViewportModelDeps['sketchSelection'],
+  sketch: { readonly entities: Readonly<Record<string, { readonly kind: string }>> } | null,
+): Set<string> {
+  const ids = new Set(previewIds ?? []);
+  for (const id of selection?.entityIds ?? []) ids.add(id);
+  const hover = selection?.hoveredEntityId;
+  if (hover && sketch?.entities[hover]?.kind !== 'point') ids.add(hover);
+  return ids;
+}
 
 export function buildSketchViewportModel(deps: SketchViewportModelDeps) {
   const { doc, camera, viewport, toolSnapshot, idleNode } = deps;
@@ -345,7 +364,11 @@ export function buildSketchViewportModel(deps: SketchViewportModelDeps) {
     doc.units,
     projector,
   );
-  const highlightedIds = new Set(toolSnapshot.preview?.highlightedEntityIds ?? []);
+  const highlightedIds = mergeHighlightIds(
+    toolSnapshot.preview?.highlightedEntityIds,
+    deps.sketchSelection,
+    activeSketch,
+  );
   const applied = buildAppliedGeometry(
     activeSketch,
     analysis,
@@ -371,6 +394,7 @@ export function buildSketchViewportModel(deps: SketchViewportModelDeps) {
     viewport,
     camera,
     gridSizeMm: deps.gridSizeMm,
+    showGrid: deps.showGrid,
     projector,
     closedRegionsPx: buildClosedRegionsPx(analysis, projector.toScreen, hoveredProfileId),
     applied,
@@ -415,6 +439,7 @@ function buildViewportHint(
   deps: {
     readonly selectedConstraintId: NodeId | null;
     readonly editContext: { readonly editingDimId: NodeId | null };
+    readonly measureHint?: string | null | undefined;
   },
   selectedConstraintLabel: string | null,
   blockedHint: string | null,
@@ -425,6 +450,9 @@ function buildViewportHint(
   }
   if (blockedHint) {
     return blockedHint;
+  }
+  if (deps.measureHint) {
+    return deps.measureHint;
   }
   if (activeSnap && activeSnap.kind !== 'none' && activeSnap.label) {
     return activeSnap.label;

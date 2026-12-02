@@ -13,6 +13,7 @@ import {
 import {
   BlockedMovePrompt,
   CanvasContextMenu,
+  CommandSearch,
   FilesMenu,
   LeaveAppDialog,
   LeaveToolDialog,
@@ -22,6 +23,8 @@ import {
   ToolPill,
   ToolPopup,
   type BlockedMovePromptProps,
+  type CanvasContextActions,
+  type CommandSearchProps,
   type ConstrainGridProps,
   type FileActionsMenuProps,
   type OverConstraintBannerProps,
@@ -170,6 +173,11 @@ export type SketchScreenProps = Omit<
   readonly onUndo: () => void;
   readonly onRedo: () => void;
   readonly onExtrudeTap: () => void;
+  readonly onConstruct?: (() => void) | undefined;
+  readonly constructActive?: boolean | undefined;
+  readonly onMeasure?: (() => void) | undefined;
+  readonly measureActive?: boolean | undefined;
+  readonly commandSearch?: CommandSearchProps | undefined;
   readonly onOpenCanvasField: (key: string) => void;
   readonly onTapDimensionValue?: ((dimId: string) => void) | undefined;
   readonly onToggleDimensionLock?: ((dimId: string) => void) | undefined;
@@ -177,6 +185,8 @@ export type SketchScreenProps = Omit<
   readonly onDeleteSelectedConstraint?: (() => void) | undefined;
   readonly onSwapSelectedConstraint?: (() => void) | undefined;
   readonly extraChildren?: ReactNode;
+  readonly cursorReadout?: string | null | undefined;
+  readonly contextActions?: CanvasContextActions | undefined;
 };
 
 function renderActivePopup(
@@ -279,6 +289,9 @@ function renderOpenMenuPanel(props: SketchScreenProps): ReactElement | null {
       />
     );
   }
+  if (props.openMenu === 'command-search' && props.commandSearch) {
+    return <CommandSearch {...props.commandSearch} />;
+  }
   if (props.openMenu === 'canvas-context' && props.contextMenuPos) {
     return (
       <>
@@ -299,6 +312,7 @@ function renderOpenMenuPanel(props: SketchScreenProps): ReactElement | null {
           onFitAll={props.onFitAll ?? (() => undefined)}
           onLeaveTool={props.onSelectIdle}
           onClose={props.onCloseContextMenu ?? (() => undefined)}
+          contextActions={props.contextActions}
         />
       </>
     );
@@ -373,6 +387,8 @@ function SketchScreenChrome(props: SketchScreenProps): ReactElement {
         onSelectModePart={props.onSelectModePart}
         onSelectTool={props.onSelectTool}
         onToggleConstraintIcons={props.onToggleConstraintIcons}
+        onConstruct={props.onConstruct}
+        constructActive={props.constructActive}
         onExtrudeTap={props.onExtrudeTap}
         onToggleFeatures={props.onToggleFeaturesPanel}
         onButtonHint={props.onButtonHint}
@@ -394,6 +410,8 @@ function SketchScreenChrome(props: SketchScreenProps): ReactElement {
         onUndo={props.onUndo}
         onRedo={props.onRedo}
         onToggleSettingsMenu={props.onToggleSettingsMenu}
+        onMeasure={props.onMeasure}
+        measureActive={props.measureActive}
         onButtonHint={props.onButtonHint}
       />
       <SketchScreenSideControls {...props} />
@@ -406,6 +424,7 @@ function SketchScreenChrome(props: SketchScreenProps): ReactElement {
         onAddSketch={props.onAddSketch}
         onToggleFilesMenu={props.onToggleFilesMenu}
         onButtonHint={props.onButtonHint}
+        cursorReadout={props.cursorReadout}
       />
     </>
   );

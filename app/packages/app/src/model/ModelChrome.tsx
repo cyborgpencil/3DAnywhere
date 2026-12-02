@@ -9,6 +9,7 @@ import {
   ExtrudePanel,
   ModelSelectLayer,
   SelectionFilters,
+  type ModelSelectMode,
   type NumberPadKey,
   type SelectionFilterState,
 } from '@3da/ui';
@@ -56,41 +57,50 @@ export type ModelWorkspaceChromeProps = {
   readonly onOperation: (value: 'add' | 'cut' | 'new') => void;
   readonly onApply: () => void;
   readonly onCancel: () => void;
+};
+
+type ModelSelectChromeProps = {
   readonly selectEnabled: boolean;
   readonly multi: boolean;
   readonly camera: CameraState;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly solids: readonly WorldSolidMesh[];
   readonly filters: SelectionFilterState;
-  readonly onSelectHits: (hits: readonly ModelSelectionRef[], additive: boolean) => void;
+  readonly onSelectHits: (hits: readonly ModelSelectionRef[], mode: ModelSelectMode) => void;
+  readonly onHoverHit?: ((hit: ModelSelectionRef | null) => void) | undefined;
 };
 
 type ExtrudeDirection = ExtrudeDraft['direction'];
 
-export function ModelSelectChrome(props: {
-  readonly selectEnabled: boolean;
-  readonly multi: boolean;
-  readonly camera: CameraState;
-  readonly viewport: { readonly width: number; readonly height: number };
-  readonly solids: readonly WorldSolidMesh[];
-  readonly filters: SelectionFilterState;
-  readonly onSelectHits: (hits: readonly ModelSelectionRef[], additive: boolean) => void;
-}): ReactElement {
+function pickAt(
+  props: ModelSelectChromeProps,
+  point: { readonly x: number; readonly y: number },
+): ModelSelectionRef | null {
+  return pickWorldSolid({
+    camera: props.camera,
+    viewport: props.viewport,
+    pointerPx: point,
+    solids: props.solids,
+    filters: props.filters,
+  });
+}
+
+export function ModelSelectChrome(props: ModelSelectChromeProps): ReactElement {
   return (
     <ModelSelectLayer
       enabled={props.selectEnabled}
       multi={props.multi}
-      onTap={(point, additive) => {
-        const hit = pickWorldSolid({
-          camera: props.camera,
-          viewport: props.viewport,
-          pointerPx: point,
-          solids: props.solids,
-          filters: props.filters,
-        });
-        props.onSelectHits(hit === null ? [] : [hit], additive);
+      onHover={(point) => {
+        props.onHoverHit?.(pickAt(props, point));
       }}
-      onBox={(box, additive) => {
+      onHoverEnd={() => {
+        props.onHoverHit?.(null);
+      }}
+      onTap={(point, mode) => {
+        const hit = pickAt(props, point);
+        props.onSelectHits(hit === null ? [] : [hit], mode);
+      }}
+      onBox={(box, mode) => {
         props.onSelectHits(
           boxSelectWorldSolids({
             camera: props.camera,
@@ -99,7 +109,7 @@ export function ModelSelectChrome(props: {
             solids: props.solids,
             filters: props.filters,
           }),
-          additive,
+          mode,
         );
       }}
     />

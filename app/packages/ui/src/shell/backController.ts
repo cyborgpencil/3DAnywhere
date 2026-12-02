@@ -2,7 +2,16 @@ import { useEffect, useRef } from 'react';
 import type { ToolLeaveState } from '@3da/core';
 
 export type OpenMenuKind =
-  'none' | 'snap' | 'show' | 'settings' | 'files' | 'features' | 'new-sketch' | 'canvas-context';
+  | 'none'
+  | 'snap'
+  | 'show'
+  | 'settings'
+  | 'files'
+  | 'features'
+  | 'new-sketch'
+  | 'canvas-context'
+  | 'command-search'
+  | 'shortcut-help';
 
 export type BackUiState = {
   readonly leaveAppPromptOpen: boolean;

@@ -5,6 +5,7 @@ import {
   computeThreePointArc,
   sampleArcPoints,
 } from './arcMath';
+import { idsInsideSelectBox, isCrossingSelectBox } from '../selection/boxSelect';
 import {
   applyRectangleTypedSize,
   computeLineEndpointFromPolar,
@@ -63,5 +64,24 @@ describe('sketch geometry primitives and arc math', () => {
     const collinear = computeThreePointArc({ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 10, y: 0 });
     expect(collinear.isCollinear).toBe(true);
     expect(sampleArcPoints(collinear)).toEqual([]);
+
+    expect(isCrossingSelectBox({ x1: 0, y1: 0, x2: 10, y2: 10 })).toBe(false);
+    expect(isCrossingSelectBox({ x1: 10, y1: 0, x2: 0, y2: 10 })).toBe(true);
+    const samples = [
+      { id: 'inside', points: [{ x: 5, y: 5 }] },
+      {
+        id: 'cross',
+        points: [
+          { x: 0, y: 5 },
+          { x: 20, y: 5 },
+        ],
+      },
+      { id: 'out', points: [{ x: 30, y: 30 }] },
+    ];
+    expect(idsInsideSelectBox(samples, { x1: 2, y1: 2, x2: 12, y2: 12 })).toEqual(['inside']);
+    expect(idsInsideSelectBox(samples, { x1: 12, y1: 2, x2: 2, y2: 12 }).sort()).toEqual([
+      'cross',
+      'inside',
+    ]);
   });
 });

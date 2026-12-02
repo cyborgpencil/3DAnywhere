@@ -24,6 +24,8 @@ export type LeftRailProps = {
   readonly onToggleConstraintIcons: () => void;
   readonly onExtrudeTap: () => void;
   readonly onToggleFeatures: () => void;
+  readonly onConstruct?: (() => void) | undefined;
+  readonly constructActive?: boolean | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
 
@@ -156,8 +158,11 @@ function SketchModeTools(props: LeftRailProps): ReactElement {
         testId="rail-construct"
         icon="construct"
         label="Construct"
-        tooltip="Construct: coming later"
-        disabled
+        tooltip={props.onConstruct ? 'Construction geometry (K)' : 'Construct: coming later'}
+        active={props.constructActive}
+        ariaPressed={props.constructActive}
+        disabled={!props.onConstruct}
+        onClick={props.onConstruct}
         onButtonHint={props.onButtonHint}
       />
       <RailButton

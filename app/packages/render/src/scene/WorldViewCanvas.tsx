@@ -54,6 +54,8 @@ export type WorldViewCanvasProps = {
   readonly points: readonly WorldPointMark[];
   readonly solids?: readonly WorldSolidMesh[] | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
+  readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
+  readonly showGrid?: boolean | undefined;
 };
 
 const SKETCH = 0xe9eef2;
@@ -104,7 +106,7 @@ function addLoop(scene: Scene, pts: readonly Vec3[], color: number, closed: bool
 
 function buildSceneContent(props: WorldViewCanvasProps, scene: Scene): void {
   scene.background = studioBackground();
-  addFadingGrid(scene, props.frame, props.gridSizeMm);
+  if (props.showGrid !== false) addFadingGrid(scene, props.frame, props.gridSizeMm);
 
   for (const seg of props.lines) {
     addLine(scene, seg.start, seg.end, seg.preview ? PREVIEW : SKETCH, Boolean(seg.preview));
@@ -120,7 +122,7 @@ function buildSceneContent(props: WorldViewCanvasProps, scene: Scene): void {
     sph.position.set(pt.position.x, pt.position.y, pt.position.z);
     scene.add(sph);
   }
-  addWorldSolids(scene, props.solids ?? [], props.selectedSolids ?? []);
+  addWorldSolids(scene, props.solids ?? [], props.selectedSolids ?? [], props.hoveredSolids ?? []);
 }
 
 /** Three.js world view of the active sketch plane, grid, and sketched entities. */

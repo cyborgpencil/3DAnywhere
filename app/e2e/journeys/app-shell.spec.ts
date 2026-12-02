@@ -7,6 +7,75 @@ import {
   type InputDriver,
 } from '../drivers';
 
+async function verifyDesktopEditExtras(page: Page, harness: HarnessClient): Promise<void> {
+  const canvas = page.getByTestId('app-canvas');
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error('Missing canvas box');
+  const x = box.x + box.width * 0.5;
+  const y = box.y + 96;
+  await page.mouse.click(x, y);
+
+  await page.keyboard.press('F1');
+  await expect(page.getByTestId('shortcut-help')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('shortcut-help')).toHaveCount(0);
+
+  await page.keyboard.press('k');
+  await expect(page.getByTestId('status-pill')).toContainText('Construct: click a sketch entity');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('status-pill')).toContainText('Select');
+
+  await page.keyboard.press('Shift+S');
+  await expect(page.getByTestId('snap-active-dot')).toHaveCount(0);
+  await page.keyboard.press('Shift+S');
+  await expect(page.getByTestId('snap-active-dot')).toBeVisible();
+
+  await page.keyboard.press('Shift+G');
+  await page.getByTestId('rail-snap').click();
+  await expect(page.getByTestId('snap-type-grid')).toHaveAttribute('aria-checked', 'false');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Shift+G');
+
+  await page.mouse.move(x, y);
+  await expect(page.getByTestId('cursor-readout')).toBeVisible();
+
+  await page.mouse.click(x, y, { button: 'right' });
+  await expect(page.getByTestId('canvas-ctx-paste')).toBeVisible();
+  await expect(page.getByTestId('canvas-ctx-toggle-grid')).toBeVisible();
+  await expect(page.getByTestId('canvas-ctx-fit-all')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 80, y + 40);
+  await expect(page.getByTestId('sketch-select-box')).toHaveAttribute('data-mode', 'inside');
+  await page.mouse.move(x - 80, y + 30);
+  await expect(page.getByTestId('sketch-select-box')).toHaveAttribute('data-mode', 'crossing');
+  await page.mouse.up();
+  await expect(page.getByTestId('sketch-select-box')).toHaveCount(0);
+
+  await page.getByTestId('rail-settings').click();
+  await expect(page.getByTestId('settings-units')).toContainText('Units: mm');
+  await page.getByTestId('settings-units').click();
+  await expect(page.getByTestId('settings-units')).toContainText('Units: in');
+  await page.getByTestId('settings-units').click();
+  await page.keyboard.press('Escape');
+
+  await page.keyboard.press('Escape');
+  const before = await harness.readDocument();
+  const sketchId = before.activeSketchId;
+  const beforeNode = sketchId ? before.nodes[sketchId] : undefined;
+  const beforeCount =
+    beforeNode && 'entities' in beforeNode ? Object.keys(beforeNode.entities).length : 0;
+  await page.keyboard.press('Control+A');
+  await page.keyboard.press('Control+D');
+  const after = await harness.readDocument();
+  const afterNode = sketchId ? after.nodes[sketchId] : undefined;
+  const afterCount =
+    afterNode && 'entities' in afterNode ? Object.keys(afterNode.entities).length : 0;
+  expect(afterCount).toBeGreaterThan(beforeCount);
+}
+
 async function verifyDesktopShell(
   page: Page,
   driver: InputDriver,
@@ -39,8 +108,14 @@ async function verifyDesktopShell(
   if (!measureBox) throw new Error('Missing measure rail button box');
   await page.mouse.move(measureBox.x + measureBox.width / 2, measureBox.y + measureBox.height / 2);
   await page.waitForTimeout(450);
-  await expect(page.getByTestId('desktop-tooltip')).toContainText('Measure: coming later');
+  await expect(page.getByTestId('desktop-tooltip')).toContainText('Measure');
+  await expect(page.getByTestId('desktop-tooltip')).toContainText('M');
   await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+k');
+  await expect(page.getByTestId('command-search')).toBeVisible();
+  await page.getByTestId('command-search-input').fill('Fit');
+  await page.getByTestId('command-search-item-view.fitAll').click();
+  await expect(page.getByTestId('command-search')).toHaveCount(0);
 
   // 2 px turquoise focus ring & dialog focus/Enter commit.
   await page.getByTestId('rail-tool-sketch.rect').focus();
@@ -190,6 +265,7 @@ async function verifyDesktopShell(
   if (origVp) {
     await page.setViewportSize(origVp);
   }
+  await verifyDesktopEditExtras(page, harness);
 }
 
 test('loads the built PWA app shell with v2 chrome, About/licence, and desktop layout', async ({

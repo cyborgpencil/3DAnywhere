@@ -1,8 +1,9 @@
-import { useMemo, useRef, type ReactElement, type ReactNode } from 'react';
-import type { CameraState, NodeId, ProjectDocument } from '@3da/core';
+import { useMemo, useRef, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
+import { formatLength, type CameraState, type NodeId, type ProjectDocument } from '@3da/core';
 import { WorldViewCanvas, type ModelSelectionRef, type WorldSolidMesh } from '@3da/render';
 import {
   NewSketchPanel,
+  ShortcutHelp,
   ViewCubeCluster,
   type OpenMenuKind,
   type ViewCubeFace,
@@ -122,30 +123,29 @@ export function useSketchViewChrome(deps: {
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly solids?: readonly WorldSolidMesh[] | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
+  readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
+  readonly showGrid?: boolean | undefined;
+  readonly cursorReadout?: string | null | undefined;
+  readonly openMenu?: OpenMenuKind | undefined;
+  readonly onCloseMenu?: (() => void) | undefined;
+  readonly selectBox?: {
+    readonly x1: number;
+    readonly y1: number;
+    readonly x2: number;
+    readonly y2: number;
+  } | null;
   readonly outlinerSelectedNodeId?: NodeId | null | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 }): {
   readonly canvasUnderlay: ReactNode;
   readonly viewChrome: ReactNode;
   readonly viewTools: ViewToolsProps;
+  readonly cursorReadout: string | null;
 } {
   const { runtime, doc, idleDrag, camera, viewport, gridSizeMm } = deps;
   const model = useMemo(() => buildWorldSketchModel(doc, idleDrag), [doc, idleDrag]);
   const cubeDragCameraRef = useRef<CameraState | null>(null);
-  const canvasUnderlay: ReactElement = (
-    <WorldViewCanvas
-      visible={deps.viewMode === '3d-view'}
-      camera={camera}
-      viewport={viewport}
-      frame={model.renderFrame}
-      gridSizeMm={gridSizeMm}
-      lines={model.lines}
-      polylines={model.polylines}
-      points={model.points}
-      solids={deps.solids}
-      selectedSolids={deps.selectedSolids}
-    />
-  );
+  const canvasUnderlay = renderWorldUnderlay(deps, model, camera, viewport, gridSizeMm);
 
   const viewTools = buildViewTools({
     runtime,
@@ -168,8 +168,102 @@ export function useSketchViewChrome(deps: {
     onButtonHint: deps.onButtonHint,
     cubeDragCameraRef,
   });
+  const viewChromeWithHelp = withShortcutHelp(viewChrome, deps.openMenu, deps.onCloseMenu);
 
-  return { canvasUnderlay, viewChrome, viewTools };
+  return {
+    canvasUnderlay,
+    viewChrome: viewChromeWithHelp,
+    viewTools,
+    cursorReadout: deps.cursorReadout ?? null,
+  };
+}
+
+function renderWorldUnderlay(
+  deps: Parameters<typeof useSketchViewChrome>[0],
+  model: ReturnType<typeof buildWorldSketchModel>,
+  camera: CameraState,
+  viewport: { readonly width: number; readonly height: number },
+  gridSizeMm: number,
+): ReactElement {
+  return (
+    <>
+      <WorldViewCanvas
+        visible={deps.viewMode === '3d-view'}
+        camera={camera}
+        viewport={viewport}
+        frame={model.renderFrame}
+        gridSizeMm={gridSizeMm}
+        lines={model.lines}
+        polylines={model.polylines}
+        points={model.points}
+        solids={deps.solids}
+        selectedSolids={deps.selectedSolids}
+        hoveredSolids={deps.hoveredSolids}
+        showGrid={deps.showGrid}
+      />
+      {sketchSelectBox(deps.selectBox ?? null)}
+    </>
+  );
+}
+
+function withShortcutHelp(
+  viewChrome: ReactNode,
+  openMenu: OpenMenuKind | undefined,
+  onClose: (() => void) | undefined,
+): ReactElement {
+  return (
+    <>
+      {viewChrome}
+      {openMenu === 'shortcut-help' ? <ShortcutHelp onClose={() => onClose?.()} /> : null}
+    </>
+  );
+}
+
+function sketchSelectBox(
+  box: {
+    readonly x1: number;
+    readonly y1: number;
+    readonly x2: number;
+    readonly y2: number;
+  } | null,
+): ReactElement | null {
+  if (!box) return null;
+  const crossing = box.x2 < box.x1;
+  return (
+    <div
+      className={`sketch-select-box${crossing ? ' sketch-select-box--crossing' : ''}`}
+      data-testid="sketch-select-box"
+      data-mode={crossing ? 'crossing' : 'inside'}
+      style={{
+        left: Math.min(box.x1, box.x2),
+        top: Math.min(box.y1, box.y2),
+        width: Math.abs(box.x2 - box.x1),
+        height: Math.abs(box.y2 - box.y1),
+      }}
+    />
+  );
+}
+
+function useChromeLiveState(runtime: AppRuntime) {
+  const counts = useSyncExternalStore(runtime.subscribeCounts, runtime.getHarnessCounts);
+  const device = useSyncExternalStore(runtime.subscribeInputDevice, runtime.getLastInputDevice);
+  const selection = useSyncExternalStore(
+    runtime.sketchSelection.subscribe,
+    runtime.sketchSelection.getSnapshot,
+  );
+  return { counts, device, selection };
+}
+
+function formatCursorReadout(
+  device: string,
+  point: { readonly x: number; readonly y: number } | null,
+  units: ProjectDocument['units'],
+  hidden: boolean,
+): string | null {
+  if (hidden || device !== 'mouse' || !point) return null;
+  const fmt = (mm: number): string =>
+    formatLength(mm, units.displayUnit, { precision: units.precision, includeUnit: false });
+  return `X ${fmt(point.x)}  Y ${fmt(point.y)} ${units.displayUnit}`;
 }
 
 export function useRailAndViewChrome(deps: {
@@ -180,7 +274,8 @@ export function useRailAndViewChrome(deps: {
     readonly camera: CameraState;
     readonly lockedFace: ViewCubeFace | null;
     readonly viewport: { readonly width: number; readonly height: number };
-    readonly snapSettings: { readonly gridSizeMm: number };
+    readonly snapSettings: { readonly gridSizeMm: number; readonly showGrid?: boolean | undefined };
+    readonly toolSnapshot?: { readonly activeToolId: string | null } | undefined;
   };
   readonly openMenu: OpenMenuKind;
   readonly setOpenMenu: (fn: OpenMenuKind | ((c: OpenMenuKind) => OpenMenuKind)) => void;
@@ -190,6 +285,8 @@ export function useRailAndViewChrome(deps: {
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly solids?: readonly WorldSolidMesh[] | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
+  readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
+  readonly extrudeOpen?: boolean | undefined;
   readonly outlinerSelectedNodeId?: NodeId | null | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 }): {
@@ -197,8 +294,18 @@ export function useRailAndViewChrome(deps: {
   readonly canvasUnderlay: ReactNode;
   readonly viewChrome: ReactNode;
   readonly viewTools: ViewToolsProps;
+  readonly cursorReadout: string | null;
 } {
   const viewMode = viewModeFromCamera(deps.rt.camera, getActivePlaneFrame(deps.rt.doc).normal);
+  const live = useChromeLiveState(deps.runtime);
+  const cursorReadout = formatCursorReadout(
+    live.device,
+    live.counts.lastHoverMm,
+    deps.rt.doc.units,
+    deps.openMenu !== 'none' ||
+      Boolean(deps.rt.toolSnapshot?.activeToolId) ||
+      Boolean(deps.extrudeOpen),
+  );
   const chrome = useSketchViewChrome({
     runtime: deps.runtime,
     doc: deps.rt.doc,
@@ -207,6 +314,14 @@ export function useRailAndViewChrome(deps: {
     lockedFace: deps.rt.lockedFace,
     viewport: deps.rt.viewport,
     gridSizeMm: deps.rt.snapSettings.gridSizeMm,
+    showGrid: deps.rt.snapSettings.showGrid,
+    hoveredSolids: deps.hoveredSolids,
+    cursorReadout,
+    openMenu: deps.openMenu,
+    selectBox: live.selection.box,
+    onCloseMenu: () => {
+      deps.setOpenMenu('none');
+    },
     viewMode,
     newSketchOpen: deps.openMenu === 'new-sketch',
     onCreateSketchOnPlane: deps.railCallbacks.onCreateSketchOnPlane,
@@ -224,5 +339,6 @@ export function useRailAndViewChrome(deps: {
     canvasUnderlay: chrome.canvasUnderlay,
     viewChrome: chrome.viewChrome,
     viewTools: chrome.viewTools,
+    cursorReadout: chrome.cursorReadout,
   };
 }

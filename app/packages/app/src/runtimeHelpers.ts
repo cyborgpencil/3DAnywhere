@@ -130,3 +130,19 @@ export function buildDeleteSelectedPointCommands(
   commands.push(removeSketchEntityCommand(sketch.id, pointId));
   return commands;
 }
+
+/** Deletes the idle-selected sketch point and the curves that use it. */
+export function deleteSelectedIdleNode(
+  store: DocumentStore,
+  idle: {
+    getSnapshot: () => { readonly selectedPointId: string | null };
+    clearSelection: () => void;
+  },
+): boolean {
+  const selectedId = idle.getSnapshot().selectedPointId;
+  if (!selectedId) return false;
+  const commands = buildDeleteSelectedPointCommands(store.getDocument(), selectedId);
+  const committed = commands.length > 0 && store.dispatchBatch('Delete selected node', commands);
+  if (committed) idle.clearSelection();
+  return committed;
+}

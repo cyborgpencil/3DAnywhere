@@ -1,0 +1,200 @@
+import { useCallback, useRef, useState } from 'react';
+import {
+  formatLength,
+  getSketchNode,
+  setEntityConstructionCommand,
+  type AppActionId,
+  type Point2D,
+  type ToolEvent,
+  type UnitSettings,
+  type Vec2Mm,
+} from '@3da/core';
+import { pickSketchEntity } from '@3da/sketch';
+import type { AppRuntime } from './runtime';
+import { CANVAS_PX_PER_MM } from './sketchProjection';
+
+type MeasureArm = { readonly first: Vec2Mm | null };
+
+/** Hint-pill copy for the two-click measure tool, including ΔX and ΔY once both points exist. */
+export function formatMeasureHint(
+  step: 'first' | 'second' | 'done',
+  units?: UnitSettings,
+  a?: Vec2Mm,
+  b?: Vec2Mm,
+): string {
+  if (step === 'first') return 'Measure: click the first point';
+  if (step === 'second') return 'Measure: click the second point';
+  const dx = (b?.x ?? 0) - (a?.x ?? 0);
+  const dy = (b?.y ?? 0) - (a?.y ?? 0);
+  const unit = units?.displayUnit ?? 'mm';
+  const precision = units?.precision;
+  const fmt = (mm: number): string =>
+    formatLength(mm, unit, precision === undefined ? undefined : { precision });
+  return `Distance: ${fmt(Math.hypot(dx, dy))} · ΔX ${fmt(dx)} · ΔY ${fmt(dy)}`;
+}
+
+function toggleEntity(runtime: AppRuntime, sketchId: string, entityId: string): boolean {
+  const sketch = getSketchNode(runtime.store.getDocument(), sketchId);
+  const entity = sketch?.entities[entityId];
+  if (!sketch || !entity) return false;
+  runtime.store.dispatch(setEntityConstructionCommand(sketchId, entityId, !entity.construction));
+  return true;
+}
+
+function toggleSelection(runtime: AppRuntime): boolean {
+  const doc = runtime.store.getDocument();
+  const sketchId = doc.activeSketchId;
+  if (!sketchId) return false;
+  const selected = runtime.sketchSelection.getSnapshot().entityIds;
+  const pointId = runtime.idleNodeController.getSnapshot().selectedPointId;
+  const targets = selected.length > 0 ? selected : pointId ? [pointId] : [];
+  let changed = false;
+  for (const entityId of targets) changed = toggleEntity(runtime, sketchId, entityId) || changed;
+  return changed;
+}
+
+function pickAt(
+  runtime: AppRuntime,
+  position: Point2D,
+): { sketchId: string; entityId: string } | null {
+  const doc = runtime.store.getDocument();
+  const sketchId = doc.activeSketchId;
+  if (!sketchId) return null;
+  const sketch = getSketchNode(doc, sketchId) ?? null;
+  const scale = CANVAS_PX_PER_MM * runtime.store.getCamera().zoom;
+  const picked = pickSketchEntity(sketch, runtime.projectToSketch(position), scale);
+  if (!picked.entityId) return null;
+  return { sketchId, entityId: picked.entityId };
+}
+
+type AuxTapRefs = {
+  readonly measureRef: { current: MeasureArm | null };
+  readonly constructRef: { current: boolean };
+  readonly setHint: (hint: string | null) => void;
+  readonly setMeasureArmed: (armed: boolean) => void;
+  readonly setConstructArmed: (armed: boolean) => void;
+};
+
+function finishMeasure(
+  runtime: AppRuntime,
+  refs: AuxTapRefs,
+  first: Vec2Mm,
+  point: Vec2Mm,
+): boolean {
+  refs.setHint(formatMeasureHint('done', runtime.store.getDocument().units, first, point));
+  refs.measureRef.current = null;
+  refs.setMeasureArmed(false);
+  return true;
+}
+
+function applyMeasureTap(runtime: AppRuntime, position: Point2D, refs: AuxTapRefs): boolean {
+  const measure = refs.measureRef.current;
+  if (!measure) return false;
+  const point = runtime.projectToSketch(position);
+  if (!measure.first) {
+    refs.measureRef.current = { first: point };
+    refs.setHint(formatMeasureHint('second'));
+    return true;
+  }
+  return finishMeasure(runtime, refs, measure.first, point);
+}
+
+function applyConstructTap(runtime: AppRuntime, position: Point2D, refs: AuxTapRefs): boolean {
+  if (!refs.constructRef.current) return false;
+  const picked = pickAt(runtime, position);
+  refs.constructRef.current = false;
+  refs.setConstructArmed(false);
+  if (!picked || !toggleEntity(runtime, picked.sketchId, picked.entityId)) {
+    refs.setHint('Construct: nothing under the pointer');
+    return true;
+  }
+  refs.setHint(null);
+  return true;
+}
+
+function applyAuxTap(runtime: AppRuntime, event: ToolEvent, refs: AuxTapRefs): boolean {
+  if (event.kind !== 'tap') return false;
+  if (applyMeasureTap(runtime, event.position, refs)) return true;
+  return applyConstructTap(runtime, event.position, refs);
+}
+
+/** Measure (two sketch-plane clicks) and construction toggle, armed from the rails or command search. */
+export function useSketchAuxTools(runtime: AppRuntime) {
+  const measureRef = useRef<MeasureArm | null>(null);
+  const constructRef = useRef(false);
+  const [hint, setHint] = useState<string | null>(null);
+  const [measureArmed, setMeasureArmed] = useState(false);
+  const [constructArmed, setConstructArmed] = useState(false);
+
+  const cancel = useCallback((): boolean => {
+    const armed = measureRef.current !== null || constructRef.current;
+    measureRef.current = null;
+    constructRef.current = false;
+    setMeasureArmed(false);
+    setConstructArmed(false);
+    setHint(null);
+    return armed;
+  }, []);
+
+  const startMeasure = useCallback(() => {
+    measureRef.current = { first: null };
+    constructRef.current = false;
+    setConstructArmed(false);
+    setMeasureArmed(true);
+    setHint(formatMeasureHint('first'));
+  }, []);
+
+  const startConstruct = useCallback(() => {
+    if (toggleSelection(runtime)) {
+      measureRef.current = null;
+      constructRef.current = false;
+      setMeasureArmed(false);
+      setConstructArmed(false);
+      setHint(null);
+      return;
+    }
+    measureRef.current = null;
+    constructRef.current = true;
+    setMeasureArmed(false);
+    setConstructArmed(true);
+    setHint('Construct: click a sketch entity');
+  }, [runtime]);
+
+  const onTap = useCallback(
+    (event: ToolEvent): boolean =>
+      applyAuxTap(runtime, event, {
+        measureRef,
+        constructRef,
+        setHint,
+        setMeasureArmed,
+        setConstructArmed,
+      }),
+    [runtime],
+  );
+
+  const runCommand = useCallback(
+    (id: string) => {
+      if (id === 'sketch.construct') {
+        startConstruct();
+        return;
+      }
+      if (id === 'tool.measure') {
+        startMeasure();
+        return;
+      }
+      runtime.runAction(id as AppActionId);
+    },
+    [runtime, startConstruct, startMeasure],
+  );
+
+  return {
+    hint,
+    measureArmed,
+    constructArmed,
+    startMeasure,
+    startConstruct,
+    onTap,
+    runCommand,
+    cancel,
+  };
+}

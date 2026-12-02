@@ -1,5 +1,9 @@
 export { BlockedMovePrompt, type BlockedMovePromptProps } from './BlockedMovePrompt';
-export { CanvasContextMenu, type CanvasContextMenuProps } from './CanvasContextMenu';
+export {
+  CanvasContextMenu,
+  type CanvasContextActions,
+  type CanvasContextMenuProps,
+} from './CanvasContextMenu';
 export {
   collectFocusableElements,
   handleDialogClosedFieldKeyDown,
@@ -28,7 +32,9 @@ export {
   type OverConstraintBannerProps,
   type PopupPickItem,
 } from './PopupExtraSections';
+export { CommandSearch, type CommandSearchEntry, type CommandSearchProps } from './CommandSearch';
 export { SettingsMenu, type SettingsMenuProps } from './SettingsMenu';
+export { ShortcutHelp } from './ShortcutHelp';
 export { ShowMenu, type ShowMenuProps } from './ShowMenu';
 export { SnapMenu, type SnapMenuProps } from './SnapMenu';
 export { SNAP_TYPE_LIST, type SnapTypeEntry } from './snapTypes';

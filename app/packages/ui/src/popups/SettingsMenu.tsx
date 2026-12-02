@@ -82,13 +82,22 @@ export function SettingsMenu({ appVersion = '0.0.0', ...props }: SettingsMenuPro
         onClick={props.onExportStep}
       />
       <RecentAndSnapshotsSections {...props} />
+      {props.onToggleUnits ? (
+        <MenuActionItem
+          testId="settings-units"
+          label={`Units: ${props.displayUnit === 'in' ? 'in' : 'mm'}`}
+          tag="toggle"
+          tooltip="Toggle millimetres and inches"
+          onClick={props.onToggleUnits}
+        />
+      ) : null}
       <div className="morem__hd">APP</div>
       <MenuActionItem
         testId="settings-command-search"
         label="Command search"
-        tag="Later"
-        tooltip="Command search: coming later"
-        disabled
+        tag="Ctrl+K"
+        tooltip="Command search (Ctrl+K)"
+        onClick={props.onCommandSearch}
       />
       <MenuActionItem
         testId="settings-about"

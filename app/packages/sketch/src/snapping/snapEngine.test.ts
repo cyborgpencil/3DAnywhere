@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { SketchNode } from '@3da/core';
 import { snapPoint } from './snapEngine';
-import { DEFAULT_SNAP_SETTINGS, setSnapEnabled, setSnapGridSize, toggleSnapType } from './types';
+import {
+  DEFAULT_SNAP_SETTINGS,
+  setGridShown,
+  setSnapEnabled,
+  setSnapGridSize,
+  toggleSnapType,
+} from './types';
 
 function makeTestSketch(): SketchNode {
   return {
@@ -36,6 +42,11 @@ function makeTestSketch(): SketchNode {
 describe('snapping engine and defaults', () => {
   it('enforces defaults, master switch, grid/entity snap tiers, and off-by-default toggles', () => {
     expect(DEFAULT_SNAP_SETTINGS.enabled).toBe(true);
+    expect(DEFAULT_SNAP_SETTINGS.showGrid).toBe(true);
+    expect(setGridShown(DEFAULT_SNAP_SETTINGS, false)).toMatchObject({
+      showGrid: false,
+      types: { grid: false },
+    });
     expect(DEFAULT_SNAP_SETTINGS.gridSizeMm).toBe(5);
     expect(DEFAULT_SNAP_SETTINGS.types).toEqual({
       grid: true,

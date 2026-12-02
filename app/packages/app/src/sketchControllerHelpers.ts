@@ -6,7 +6,7 @@ import {
   type ProjectDocument,
   type Tool,
 } from '@3da/core';
-import { setSnapEnabled, toggleSnapType, type SnapTypeKey } from '@3da/sketch';
+import { setGridShown, setSnapEnabled, toggleSnapType, type SnapTypeKey } from '@3da/sketch';
 import type {
   BackAction,
   BottomTabItem,
@@ -52,6 +52,10 @@ export function useRuntimeSubscriptions(runtime: AppRuntime) {
     runtime.getLastInputDevice,
   );
   const lockedFace = useSyncExternalStore(runtime.subscribeLockedFace, runtime.getLockedFace);
+  const sketchSelection = useSyncExternalStore(
+    runtime.sketchSelection.subscribe,
+    runtime.sketchSelection.getSnapshot,
+  );
   const [history, setHistory] = useState(() => runtime.store.getHistorySnapshot());
   useEffect(() => {
     setHistory(runtime.store.getHistorySnapshot());
@@ -66,6 +70,7 @@ export function useRuntimeSubscriptions(runtime: AppRuntime) {
     viewport,
     lastInputDevice,
     lockedFace,
+    sketchSelection,
     history,
   };
 }
@@ -195,14 +200,29 @@ export function buildBottomTabItems(
   return partTabs;
 }
 
-export function buildRailAndMenuCallbacks(deps: {
+type RailMenuDeps = {
   readonly runtime: AppRuntime;
   readonly setOpenMenu: (fn: OpenMenuKind | ((c: OpenMenuKind) => OpenMenuKind)) => void;
   readonly pad: ReturnType<typeof useNumberPadControls>;
   readonly step2: ReturnType<typeof useStep2Controller>;
   readonly handlers: SketchToolHandlers;
   readonly solids?: readonly LookAtSolid[] | undefined;
-}) {
+  readonly onMeasure?: (() => void) | undefined;
+  readonly onConstruct?: (() => void) | undefined;
+  readonly measureActive?: boolean | undefined;
+  readonly constructActive?: boolean | undefined;
+};
+
+function railAuxFields(deps: RailMenuDeps) {
+  return {
+    onMeasure: deps.onMeasure,
+    onConstruct: deps.onConstruct,
+    measureActive: deps.measureActive,
+    constructActive: deps.constructActive,
+  };
+}
+
+export function buildRailAndMenuCallbacks(deps: RailMenuDeps) {
   const { runtime, setOpenMenu, pad, step2, handlers, solids } = deps;
   const toggleMenu = (kind: OpenMenuKind) => (): void => {
     runtime.idleNodeController.dismissPendingBlockedFix();
@@ -216,6 +236,7 @@ export function buildRailAndMenuCallbacks(deps: {
     onToggleSnapMenu: toggleMenu('snap'),
     onToggleShowMenu: toggleMenu('show'),
     onToggleSettingsMenu: toggleMenu('settings'),
+    ...railAuxFields(deps),
     onToggleFilesMenu: toggleMenu('files'),
     onToggleFeaturesPanel: toggleMenu('features'),
     onCloseFeaturesPanel: () => {
@@ -225,7 +246,10 @@ export function buildRailAndMenuCallbacks(deps: {
       runtime.snapSettings.update((s) => setSnapEnabled(s, !s.enabled));
     },
     onToggleSnapType: (key: SnapTypeKey) => {
-      runtime.snapSettings.update((s) => toggleSnapType(s, key));
+      runtime.snapSettings.update((s) => {
+        const next = toggleSnapType(s, key);
+        return key === 'grid' ? setGridShown(next, next.types.grid) : next;
+      });
     },
     onEditSnapGridSize: () => {
       pad.openField('snapGridSize');
@@ -437,6 +461,7 @@ export function useUiOverlayState() {
   const [pendingLeave, setPendingLeave] = useState<PendingLeave>(null);
   const [leaveAppPromptOpen, setLeaveAppPromptOpen] = useState(false);
   const [buttonHint, setButtonHint] = useState<string | null>(null);
+  const [contextTarget, setContextTarget] = useState<'canvas' | 'selection'>('canvas');
   return {
     openMenu,
     setOpenMenu,
@@ -450,6 +475,8 @@ export function useUiOverlayState() {
     setLeaveAppPromptOpen,
     buttonHint,
     setButtonHint,
+    contextTarget,
+    setContextTarget,
   };
 }
 
