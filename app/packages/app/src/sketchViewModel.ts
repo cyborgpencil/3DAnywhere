@@ -331,6 +331,8 @@ export type SketchViewportModelDeps = {
   readonly editContext: DimensionOverlayEditContext;
   readonly showSketchDimensions: boolean;
   readonly measureHint?: string | null | undefined;
+  /** Entities picked for Move: drawn with the same highlight a tool preview uses. */
+  readonly moveHighlightIds?: readonly NodeId[] | undefined;
 };
 
 export function buildSketchViewportModel(deps: SketchViewportModelDeps) {
@@ -346,7 +348,10 @@ export function buildSketchViewportModel(deps: SketchViewportModelDeps) {
     doc.units,
     projector,
   );
-  const highlightedIds = new Set(toolSnapshot.preview?.highlightedEntityIds ?? []);
+  const highlightedIds = new Set([
+    ...(toolSnapshot.preview?.highlightedEntityIds ?? []),
+    ...(deps.moveHighlightIds ?? []),
+  ]);
   const applied = buildAppliedGeometry(
     activeSketch,
     analysis,

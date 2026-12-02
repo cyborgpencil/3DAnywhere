@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { MoveFeature, ProjectDocument } from '@3da/core';
+import { settledCamera } from '../drivers/cameraFrames';
 import {
   createHarnessClient,
   createInputDriver,
@@ -77,6 +78,13 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
       await harness.startKernel();
       await waitForKernel(page);
 
+      // With nothing to move the Move rail button says so and does not open the card.
+      await page.getByTestId('mode-part').click();
+      await page.getByTestId('rail-move').click();
+      await expect(page.getByTestId('move-panel')).toHaveCount(0);
+      await expect(page.getByTestId('status-pill')).toContainText('Select something to move');
+      await page.getByTestId('mode-sketch').click();
+
       // A 30 x 20 mm rectangle extruded 10 mm.
       await page.getByTestId('rail-tool-sketch.rect').click();
       await driver.tap({ dx: 0, dy: 0 });
@@ -89,12 +97,7 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
       await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
       await expectMinX(harness, 0);
 
-      // With nothing selected Move says so and does not open.
-      await page.getByTestId('rail-move').click();
-      await expect(page.getByTestId('move-panel')).toHaveCount(0);
-      await expect(page.getByTestId('status-pill')).toContainText('Select something to move');
-
-      // Solid: select on the canvas, G (or Move), type 20, Enter.
+      // Solid: the new Extrude is selected (canvas picks feed the same tool), G, type 20, Enter.
       await page.getByTestId('view-cube-fit').click();
       await driver.tap({ dx: 0, dy: 0 });
       await startMove(page, driver, true);
@@ -150,7 +153,11 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
       await driver.tap({ dx: -200, dy: 150 });
       await page.getByTestId('mode-sketch').click();
       await page.getByTestId('view-cube-look-at').click();
+      await settledCamera(() => harness.readHarnessState());
       await driver.tap({ dx: 0, dy: 0 });
+      await expect
+        .poll(async () => (await harness.readHarnessState()).overlays?.selectedNode ?? null)
+        .not.toBeNull();
       await startMove(page, driver, true);
       await expect(page.getByTestId('status-pill')).toContainText('1 entity · Move');
       await expect(page.getByTestId('move-z')).toContainText('—');
@@ -185,10 +192,15 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
         })
         .toBe(10);
 
-      // Each move is its own undo step: three undos bring back the original sketch and solid.
-      await page.getByTestId('rail-undo').click();
-      await page.getByTestId('rail-undo').click();
-      await page.getByTestId('rail-undo').click();
+      // Each move is its own undo step (mode switches are steps too): undo until no Move row is
+      // left, and the original sketch and solid are back.
+      for (let step = 0; step < 8; step += 1) {
+        if (moveRows(await harness.readDocument()).length === 0) break;
+        const rowsBefore = moveRows(await harness.readDocument()).length;
+        await page.getByTestId('rail-undo').click();
+        await page.waitForTimeout(50);
+        expect(moveRows(await harness.readDocument()).length).toBeLessThanOrEqual(rowsBefore);
+      }
       expect(moveRows(await harness.readDocument()).length).toBe(0);
       await expectMinX(harness, 0);
     } finally {

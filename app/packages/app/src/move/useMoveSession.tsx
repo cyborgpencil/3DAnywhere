@@ -35,6 +35,8 @@ export type MoveSession = {
   readonly cancel: () => boolean;
   readonly apply: () => void;
   readonly hint: string | null;
+  /** Entity ids picked inside the sketch while the card is open (for the canvas highlight). */
+  readonly pickedIds: readonly NodeId[];
   readonly bridge: CustomNumberPadBridge;
   /** Sketch picks while the card is open: tap an entity, Shift+tap adds or removes. */
   readonly onTap: (event: ToolEvent) => boolean;
@@ -52,6 +54,8 @@ export type UseMoveSessionDeps = {
   readonly timelineFeatureId: NodeId | null;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
 };
+
+const NO_IDS: readonly NodeId[] = [];
 
 function blockedHint(runtime: AppRuntime, failure: MoveFailure): string {
   if (failure.reason !== 'blocked') return failure.message;
@@ -175,5 +179,6 @@ export function useMoveSession(deps: UseMoveSessionDeps): MoveSession {
     return open ? renderMovePanel(data, pad, showKeypadButton, handlers) : null;
   };
   const hint = open ? (blocked ?? moveHint(doc, selection, inSketch)) : null;
-  return { open, start, cancel, apply, hint, bridge, onTap: picks.onTap, renderPanel };
+  const pickedIds = open && inSketch ? picks.entityIds : NO_IDS;
+  return { open, start, cancel, apply, hint, pickedIds, bridge, onTap: picks.onTap, renderPanel };
 }

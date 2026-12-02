@@ -199,6 +199,7 @@ function viewportModelFor(
   rt: ReturnType<typeof useRuntimeSubscriptions>,
   step2: ReturnType<typeof useStep2Controller>,
   ui: { readonly aux: { readonly hint: string | null } },
+  moveIds: readonly string[],
 ) {
   return buildSketchViewportModel({
     doc: rt.doc,
@@ -213,6 +214,7 @@ function viewportModelFor(
     editContext: step2.editContext,
     showSketchDimensions: step2.showSketchDimensions,
     measureHint: ui.aux.hint,
+    moveHighlightIds: moveIds,
   });
 }
 
@@ -304,7 +306,7 @@ function useControllerScreenProps(deps: {
   readonly move: MoveSession;
 }) {
   const { runtime, rt, activeTool, step2, ui, modelUi, outliner, files, uiMode, move } = deps;
-  const vm = viewportModelFor(rt, step2, ui);
+  const vm = viewportModelFor(rt, step2, ui, move.pickedIds);
   const visibleToolLabel =
     activeTool && activeTool.rail.group !== 'hidden' ? rt.toolSnapshot.activeToolLabel : null;
   const railCallbacks = buildRailAndMenuCallbacks({

@@ -42,7 +42,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **Rail buttons:** every rail button shows its **icon and label together**. No pop-up opened from a rail button repeats the tool name as a heading.
 - **Left rail (Sketch mode):** Line · Arc · Circle · Rectangle · Dimension · Constrain · Construct (toggles the selected or next clicked sketch entity to dashed construction geometry) · **Show cons.** toggle, and **Features** at the foot.
 - **Left rail (Part mode):** **Extrude** (enabled when a closed or open sketch profile exists), plus coming-later disabled tools (`Revolve`, `Fillet`, `Chamfer`, `Hole`, `Shell`, `Boolean`, `Pattern` — fillet, chamfer, hole, and combine stay held until Extrude is solid), and **Features** at the foot.
-- **Right rail:** **Select** (stays active in Part mode when no other right-rail tool is active), **Node** and **Spline** (Sketch mode only; Spline disabled / coming later), **Move · Rotate · Scale** (disabled / coming later) and **Measure** (`M`; two sketch-plane clicks, distance in the hint pill), **Snap** (green dot when on), **Show** (opens `Show sketch dimensions` and `Show constraints`), **Undo** and **Redo** low on the right rail in thumb reach, and **Settings** at the foot (project/file commands, `About`, and `Command search`).
+- **Right rail:** **Select** (stays active in Part mode when no other right-rail tool is active), **Node** and **Spline** (Sketch mode only; Spline disabled / coming later), **Move** (G; live, DE-21: the one Move tool for solids, sketches, sketch entities and planes) with **Rotate · Scale** (disabled / coming later) and **Measure** (`M`; two sketch-plane clicks, distance in the hint pill), **Snap** (green dot when on), **Show** (opens `Show sketch dimensions` and `Show constraints`), **Undo** and **Redo** low on the right rail in thumb reach, and **Settings** at the foot (project/file commands, `About`, and `Command search`).
 - **Size / strength sliders:** vertical capsules on the inner edge of each rail (**SIZE** left in turquoise for node/glyph scale; **STR** right in orange for snap strength, hidden while the Outliner or right-edge menus are open).
 - **Feature list:** a slide-out panel from the **left**, opened by the **Features** rail button or the left pull tab, closed by default. It lists the timeline steps for the active part and holds the **Outliner** entry.
 - **Outliner:** a slide-out panel from the **right**, opened by the right pull tab or from **Features → Outliner** (details in §8 Outliner).
@@ -257,6 +257,14 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 - On lift while blocked, an **auto-fix prompt** (no title, 44 px targets) sits at the bottom center just above the bottom tab strip, clear of the view-cube fan and the inner-screen fold crease, asking whether to apply the fix: **Not now** / **✓ Apply fix** (desktop: inline **Esc** / **Enter** key badges inside the buttons with no tooltip, **Enter** = Apply fix, **Esc** = Not now; phone: plain buttons without badges, **Back / Esc** = Not now).
 - **Q6.1 (2026-11-30):** **Apply fix** turns a blocking dimension into a **reference** dimension or **removes** a blocking constraint (with no swap offer this phase), re-solves to the lift point, and records the fix plus move as **one undo step**; **Not now** keeps everything locked. _(Guesses for prompt timing, multi-blocker order, and keyboard mapping are listed in §15.)_
 
+### Move: one path for every object _(DE-21; frames `move-01-sketch-in-3d-timeline`, `move-02-sketch-entities-in-plane`; command layer built 2026-12-01, 3D handles are the separate gizmo job)_
+
+- **One tool for everything selectable.** `G` or the right-rail **Move** starts a move for the current selection: solids and bodies, whole sketches, picked entities inside an open sketch, and construction planes. Selection can come from the canvas (tap, Shift or the Multi toggle, box), the Features list, the Outliner, or taps inside a sketch; all feed the same tool.
+- **Move card** (same dialog style as Extrude): exact **X / Y / Z** distances, `✓ OK` / `✕ Cancel`. Inside a sketch only the in-plane **X / Y** are editable (Z is greyed). On desktop `G`, type the distance, `Enter` applies; `Esc` cancels.
+- **One undo step, one timeline row.** Every move is one undoable command and adds a **`Move N · <what moved>`** row to the Features timeline (rows for solids are replayed by the kernel, so suppress, rollback and reorder work on them).
+- **Moving a sketch moves its geometry and dimensions** (its plane is offset) and the extrudes built on it rebuild.
+- **Inside a sketch** the picked entities move in the sketch plane and the solver keeps the constraints; a fix or a locked X / Y position on a moved point, or a locked size that cannot be met, blocks the move and the pill names the blocker (the existing blocked-move wording).
+
 ## 9. Frame conventions
 
 - **Inner-screen size:** `main-ui-inner-v2*.png` and `sketch-*.png` are **2256 × 2504 px** (868 × 964 CSS px at 2.6×, cropped to 2256 × 2504; live CSS layout runs at 752 × 835 dp at 3×).
@@ -344,6 +352,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 | = or +                 | Zoom in around canvas centre (`Ctrl/Cmd+=` stays in browser) |
 | -                      | Zoom out around canvas centre (`Ctrl/Cmd+-` stays in browser)|
 | F or Home              | Fit all                                                      |
+| G                      | Move the selection (solids, sketches, entities, planes)      |
 | Ctrl+S                 | Export a `.3da` project file                                 |
 | / or Ctrl+K            | Command search                                               |
 
@@ -391,6 +400,13 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
   - **Empty-canvas tap after last point:** shrinks the v2 tool dialog to a pill (`×` / `✓` / expand) while keeping the tool active; tapping the pill reopens it (`sketch-10-empty-tap-pill-v1.png`).
 
 ### Open questions
+
+- **Move guesses (DE-21, 2026-12-01; the owner can change any of them):**
+  - `G` starts Move; with nothing selected the pill says "Select something to move" and no card opens. A new Extrude is selected in the Features list, so `G` right after Extrude moves it.
+  - The card has X / Y / Z only (no Snap row; snapping belongs to the 3D gizmo job) and applies on OK / `Enter` (no live preview until the gizmo lands).
+  - A sketch on a base plane (or a plane other sketches use) gets its own hidden plane node named `<Sketch> plane` when it moves, so the other sketches stay put; a sketch that already owns its plane just moves it.
+  - A whole sketch is selected by opening it and picking nothing (Sketch mode), or by selecting it in the Outliner and returning to Part mode. Entities are picked with a tap (Shift+tap adds or removes); box select of entities and the `Apply fix` prompt for a blocked move are not built yet.
+  - Move rows for sketches, planes and entities are records: their geometry is changed by the move itself, so suppress or rollback on such a row does not move it back (use Undo). Moves of imported mesh bodies are not built.
 
 - **View cube redesign (owner approved frame `view-cube-01-rotate-lock.png` on 2026-11-30; Slices 1–2 + fixes built — fan, `Ortho | Persp` toggle, `Look at…`, camera-synced SVG cube, face lock, `iso-se` default 3D view, `72 px`-edge sizing, and full-scene `Fit`):**
   - Decided / approved: `Ortho | Persp` two-segment toggle (active segment in turquoise; replaces `Iso`), `90° CCW` and `90° CW` about the view axis, `Fit`, and `Look at…` (replaces `Look at sketch`); `Zoom` and `Home` removed from the fan; `Look at…` aims at the selection (centre and normal for a face, AABB centre keeping view direction otherwise, or `0,0,0` when nothing is selected) and shows `Looking at <target>` in the pill; live camera-synced cube (`72 px` edge in a `128 px` SVG, half-edge `36 px`, `13 px` bold full-name faces, and axis-tinted edges); face tap animates (`250 ms`, instant under reduced motion), switches to `Ortho`, and locks (`<Project> · <Face> locked · Ortho`, turquoise lit face + lock badge) while cube drag still rotates freely in `Ortho`.

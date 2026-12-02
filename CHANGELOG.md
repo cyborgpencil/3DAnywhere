@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-01
 
+- **One Move path for every object type** (`feat/desktop-move`, DE-21 item 5, move side): `G` and the right-rail Move start the one Move tool for the current selection (canvas, box and Multi picks, Features row, Outliner row, sketch taps); a small X / Y / Z card (Z greyed inside a sketch) takes an exact distance and `applyMoveDelta` (new `features/move` command layer) moves solids, whole sketches (their plane is offset, the extrudes on them rebuild), picked sketch entities (in the sketch plane, constraints solved, a locked fix or size blocks and is named) and planes as one undo step with a `Move N` row on the Features timeline; the kernel replays solid moves in timeline order. The 3D handles belong to the gizmo job.
+  - _Why:_ Move was disabled and each object type would otherwise get its own move path. _Old files:_ none; the desktop move mockups are in `design\move\mockups`.
+
 - **Command search, measure, and construction** (`feat/desktop-integration`, DE-21 item 3): `/` and `Ctrl+K` (and Settings) open a searchable command list; `M` and the Measure rail button report the sketch-plane distance between two clicks in the hint pill; Construct toggles the selected sketch point, or the next clicked point or curve, to dashed construction geometry. Guesses are in `ARCHITECTURE.md` §18 item 18 and `design/DESIGN.md` §15.
   - _Why:_ those controls were disabled or unbound. _Old files:_ none.
 
