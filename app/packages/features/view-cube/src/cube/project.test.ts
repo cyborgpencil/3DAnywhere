@@ -16,8 +16,10 @@ import {
   PERSPECTIVE_VERTICAL_FOV_DEG,
   cameraBasis,
   fitCameraToSketchPoints,
+  cameraWithProjection,
   lookAtPlaneFrame,
   panCameraInViewPlane,
+  visibleHalfHeightMm,
   planeFrameFromNode,
   projectPlaneToScreen,
   projectScreenToPlane,
@@ -176,5 +178,39 @@ describe('plane projection', () => {
     const fitEmptyScene = fitCameraToScene(isoSeOrtho, doc0, [], deskVp);
     const fitEmptyLegacy = fitCameraToSketchPoints(isoSeOrtho, XY_PLANE_FRAME, [], deskVp);
     expect(fitEmptyScene).toEqual(fitEmptyLegacy);
+
+    const desk = { width: 1280, height: 720 };
+    const ortho = createDefaultCamera();
+    const halfOrtho = visibleHalfHeightMm(ortho, desk);
+    const persp = cameraWithProjection(ortho, 'perspective', desk);
+    expect(persp.projection).toBe('perspective');
+    expect(persp.position).toEqual(ortho.position);
+    expect(persp.target).toEqual(ortho.target);
+    expect(persp.up).toEqual(ortho.up);
+    expect(visibleHalfHeightMm(persp, desk)).toBeCloseTo(halfOrtho, 2);
+    const roundTrip = cameraWithProjection(persp, 'orthographic', desk);
+    expect(roundTrip.zoom).toBeCloseTo(ortho.zoom, 3);
+    expect(roundTrip.position).toEqual(ortho.position);
+    let toggled = { ...persp, zoom: 2.5 };
+    for (let i = 0; i < 6; i += 1) {
+      const next = i % 2 === 0 ? 'orthographic' : 'perspective';
+      toggled = cameraWithProjection(toggled, next, desk);
+    }
+    expect(toggled.zoom).toBeCloseTo(2.5, 3);
+    const zoomed = { ...persp, zoom: persp.zoom * 1.15 };
+    expect(visibleHalfHeightMm(zoomed, desk)).toBeCloseTo(
+      visibleHalfHeightMm(persp, desk) / 1.15,
+      3,
+    );
+    const orthoZoomed = cameraWithProjection(zoomed, 'orthographic', desk);
+    expect(visibleHalfHeightMm(orthoZoomed, desk)).toBeCloseTo(
+      visibleHalfHeightMm(zoomed, desk),
+      2,
+    );
+    const wide = { width: 1920, height: 720 };
+    expect(visibleHalfHeightMm(cameraWithProjection(ortho, 'perspective', wide), wide)).toBeCloseTo(
+      visibleHalfHeightMm(ortho, wide),
+      2,
+    );
   });
 });

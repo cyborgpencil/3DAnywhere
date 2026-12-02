@@ -1,11 +1,19 @@
 import { expect, test, type Page } from '@playwright/test';
+import type { CameraState } from '@3da/core';
+import { cameraRotationKey } from '@3da/ui';
 import { createHarnessClient, createInputDriver, expectV2Screenshot } from '../drivers';
 import { settledCamera } from '../drivers/cameraFrames';
-import type { CameraState } from '@3da/core';
 
 function positionChanged(a: CameraState, b: CameraState): boolean {
   return (
     a.position.x !== b.position.x || a.position.y !== b.position.y || a.position.z !== b.position.z
+  );
+}
+
+async function expectCubeMatchesCamera(page: Page, camera: CameraState): Promise<void> {
+  await expect(page.getByTestId('view-cube')).toHaveAttribute(
+    'data-rotation-key',
+    cameraRotationKey(camera),
   );
 }
 
@@ -87,6 +95,7 @@ test.describe('view cube parity with the earlier app', () => {
       const cube = await box(page, 'view-cube');
       expect(Math.round(cube.width)).toBe(128);
       expect(Math.round(cube.height)).toBe(128);
+      await expect(page.getByTestId('view-cube')).toHaveAttribute('data-cursor', 'grab');
       await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-view-locked', 'none');
       await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-projection', 'ortho');
       await expect(page.getByTestId('view-cube-face-top')).toHaveText('TOP');
@@ -113,7 +122,9 @@ test.describe('view cube parity with the earlier app', () => {
       const cubeCenter = await canvasOffsetOf(page, 'view-cube');
       await driver.drag(cubeCenter, { dx: cubeCenter.dx + 80, dy: cubeCenter.dy - 80 }, 10);
       expect(await box(page, 'view-cube-card')).toEqual(cardBefore);
-      expect(positionChanged(camBeforeCube, (await harness.readHarnessState()).camera)).toBe(true);
+      const afterCubeDrag = (await harness.readHarnessState()).camera;
+      expect(positionChanged(camBeforeCube, afterCubeDrag)).toBe(true);
+      await expectCubeMatchesCamera(page, afterCubeDrag);
       await expect(page.getByTestId('view-cube-face-top')).toHaveText('TOP');
       await expect(page.getByTestId('view-cube-face-front')).toHaveText('FRONT');
       await expect(page.getByTestId('view-cube-face-right')).toHaveText('RIGHT');
@@ -137,7 +148,9 @@ test.describe('view cube parity with the earlier app', () => {
         await driver.drag({ dx: -80, dy: 0 }, { dx: 40, dy: 60 }, 8);
         expect(positionChanged(lockedCam, (await harness.readHarnessState()).camera)).toBe(false);
         await driver.viewOrbit({ dx: -40, dy: 0 }, { dx: 80, dy: 60 }, 10);
-        expect(positionChanged(lockedCam, (await harness.readHarnessState()).camera)).toBe(true);
+        const afterMiddle = (await harness.readHarnessState()).camera;
+        expect(positionChanged(lockedCam, afterMiddle)).toBe(true);
+        await expectCubeMatchesCamera(page, afterMiddle);
         await expect(page.getByTestId('view-cube-card')).toHaveAttribute(
           'data-view-locked',
           'front',
@@ -172,6 +185,7 @@ test.describe('view cube parity with the earlier app', () => {
       await page.waitForTimeout(350);
       const rolledCam = await settledCamera(() => harness.readHarnessState());
       expect(upChanged(topLockedCam, rolledCam)).toBe(true);
+      await expectCubeMatchesCamera(page, rolledCam);
       await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-view-locked', 'top');
       await page.getByTestId('view-cube-roll-left').click();
       await page.waitForTimeout(350);
@@ -224,12 +238,23 @@ test.describe('view cube parity with the earlier app', () => {
       await page.getByTestId('view-cube-face-top').click();
       await settledCamera(() => harness.readHarnessState());
       await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-view-locked', 'top');
+      const beforePersp = (await harness.readHarnessState()).camera;
       await page.getByTestId('view-cube-persp').click();
-      expect((await harness.readHarnessState()).camera.projection).toBe('perspective');
+      const afterPersp = (await harness.readHarnessState()).camera;
+      expect(afterPersp.projection).toBe('perspective');
+      expect(afterPersp.target).toEqual(beforePersp.target);
+      expect(afterPersp.position).toEqual(beforePersp.position);
+      expect(afterPersp.up).toEqual(beforePersp.up);
       await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-view-locked', 'none');
+      await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-projection', 'persp');
       await expect(page.getByTestId('view-cube-persp')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('view-cube-ortho')).toHaveAttribute('aria-pressed', 'false');
       await page.keyboard.press('p');
-      expect((await harness.readHarnessState()).camera.projection).toBe('orthographic');
+      const afterP = (await harness.readHarnessState()).camera;
+      expect(afterP.projection).toBe('orthographic');
+      expect(afterP.zoom).toBeCloseTo(beforePersp.zoom, 3);
+      await expect(page.getByTestId('view-cube-ortho')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-projection', 'ortho');
 
       // Shift+click opposite face and Outliner Sketch 1 Look at…
       await page.getByTestId('view-cube-face-top').click({ modifiers: ['Shift'] });

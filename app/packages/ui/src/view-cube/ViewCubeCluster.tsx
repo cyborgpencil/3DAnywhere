@@ -1,6 +1,6 @@
-import { useEffect, useRef, type PointerEvent, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type PointerEvent, type ReactElement } from 'react';
 import type { CameraState } from '@3da/core';
-import { cameraRotationKey } from './cubeProjection';
+import { cameraRotationKey, faceUvAt, type CubeQuad } from './cubeProjection';
 import { ViewCubeFan, type ViewToolsProps } from './ViewCubeFan';
 import { ViewCubeSvg } from './ViewCubeSvg';
 import './viewcube.css';
@@ -13,11 +13,17 @@ import {
 } from './viewCubeLayout';
 
 export type ViewCubeFace = 'top' | 'bottom' | 'front' | 'back' | 'left' | 'right';
+export type CubeFacePick = {
+  readonly face: ViewCubeFace;
+  readonly u: number;
+  readonly v: number;
+  readonly shiftKey: boolean;
+};
 export type ViewCubeClusterProps = {
   readonly viewport: { readonly width: number; readonly height: number };
   readonly camera: CameraState;
   readonly lockedFace: ViewCubeFace | null;
-  readonly onFacePick: (face: ViewCubeFace) => void;
+  readonly onFacePick: (pick: CubeFacePick) => void;
   readonly onOrbitDrag: (delta: { readonly x: number; readonly y: number }) => void;
   readonly onOrbitStart?: (() => void) | undefined;
   readonly onOrbitCancel?: (() => void) | undefined;
@@ -34,41 +40,49 @@ const VALID_FACES: ReadonlySet<string> = new Set<ViewCubeFace>([
   'bottom',
 ]);
 
-const OPPOSITE_FACE: Readonly<Record<ViewCubeFace, ViewCubeFace>> = {
-  top: 'bottom',
-  bottom: 'top',
-  front: 'back',
-  back: 'front',
-  left: 'right',
-  right: 'left',
-};
-
 const FACE_TEST_ID_PREFIX = 'view-cube-face-';
+const CENTRE_UV = { u: 0.5, v: 0.5 };
 
-function resolveFaceTarget(face: ViewCubeFace, shiftKey: boolean): ViewCubeFace {
-  return shiftKey ? OPPOSITE_FACE[face] : face;
+function readQuad(faceEl: Element): CubeQuad | null {
+  const raw = faceEl.getAttribute('data-quad');
+  if (!raw) return null;
+  const pts: { x: number; y: number }[] = [];
+  for (const pair of raw.split(' ')) {
+    const [xs, ys] = pair.split(',');
+    const x = Number(xs);
+    const y = Number(ys);
+    if (Number.isNaN(x) || Number.isNaN(y)) return null;
+    pts.push({ x, y });
+  }
+  const a = pts[0];
+  const b = pts[1];
+  const c = pts[2];
+  const d = pts[3];
+  if (!a || !b || !c || !d || pts.length !== 4) return null;
+  return [a, b, c, d];
 }
 
-function applyCubeTap(
-  down: {
-    readonly target: EventTarget | null;
-    readonly shiftKey: boolean;
-  },
-  onFacePick: ViewCubeClusterProps['onFacePick'],
-): boolean {
-  if (!(down.target instanceof Element)) {
-    return false;
-  }
+function uvFromPress(faceEl: Element, x: number, y: number): { u: number; v: number } {
+  const svg = faceEl.closest('svg');
+  const quad = readQuad(faceEl);
+  if (!(svg instanceof SVGSVGElement) || quad === null) return CENTRE_UV;
+  const ctm = svg.getScreenCTM();
+  if (!ctm) return CENTRE_UV;
+  const pt = svg.createSVGPoint();
+  pt.x = x;
+  pt.y = y;
+  const local = pt.matrixTransform(ctm.inverse());
+  return faceUvAt(quad, { x: local.x, y: local.y });
+}
+
+function applyCubeTap(down: CubePress, onFacePick: (pick: CubeFacePick) => void): boolean {
+  if (!(down.target instanceof Element)) return false;
   const faceEl = down.target.closest(`[data-testid^="${FACE_TEST_ID_PREFIX}"]`);
-  if (!(faceEl instanceof Element)) {
-    return false;
-  }
-  const testId = faceEl.getAttribute('data-testid') ?? '';
-  const face = testId.slice(FACE_TEST_ID_PREFIX.length);
-  if (!VALID_FACES.has(face)) {
-    return false;
-  }
-  onFacePick(resolveFaceTarget(face as ViewCubeFace, down.shiftKey));
+  if (!(faceEl instanceof Element)) return false;
+  const face = (faceEl.getAttribute('data-testid') ?? '').slice(FACE_TEST_ID_PREFIX.length);
+  if (!VALID_FACES.has(face)) return false;
+  const uv = uvFromPress(faceEl, down.x, down.y);
+  onFacePick({ face: face as ViewCubeFace, u: uv.u, v: uv.v, shiftKey: down.shiftKey });
   return true;
 }
 
@@ -93,10 +107,13 @@ function useCubeEscapeCancel(
   pressRef: { current: CubePress | null },
   lastRef: { current: { x: number; y: number } | null },
   draggedRef: { current: boolean },
-  onOrbitCancel?: () => void,
+  onOrbitCancel: (() => void) | undefined,
+  releaseGrab: () => void,
 ): void {
   const onOrbitCancelRef = useRef(onOrbitCancel);
+  const releaseRef = useRef(releaseGrab);
   onOrbitCancelRef.current = onOrbitCancel;
+  releaseRef.current = releaseGrab;
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape' || pressRef.current === null) return;
@@ -106,6 +123,7 @@ function useCubeEscapeCancel(
       pressRef.current = null;
       lastRef.current = null;
       draggedRef.current = true;
+      releaseRef.current();
       if (wasDragging) {
         onOrbitCancelRef.current?.();
       }
@@ -119,6 +137,7 @@ function useCubeEscapeCancel(
 
 /** Cube press: a tap snaps/locks; travel past the threshold orbits freely. */
 function useCubePointer(props: ViewCubeClusterProps): {
+  readonly grabbing: boolean;
   readonly onSelectFace: (face: ViewCubeFace, shiftKey: boolean) => void;
   readonly onPointerDown: (event: CubePointer) => void;
   readonly onPointerMove: (event: CubePointer) => void;
@@ -129,28 +148,33 @@ function useCubePointer(props: ViewCubeClusterProps): {
   const lastRef = useRef<{ x: number; y: number } | null>(null);
   const draggedRef = useRef(false);
   const pickedRef = useRef(false);
+  const [grabbing, setGrabbing] = useState(false);
   const onFacePickRef = useRef(props.onFacePick);
   onFacePickRef.current = props.onFacePick;
-  useCubeEscapeCancel(pressRef, lastRef, draggedRef, props.onOrbitCancel);
+  useCubeEscapeCancel(pressRef, lastRef, draggedRef, props.onOrbitCancel, () => {
+    setGrabbing(false);
+  });
 
   const active = (event: CubePointer): CubePress | null =>
     pressRef.current?.pointerId === event.pointerId ? pressRef.current : null;
   const finish = (event: CubePointer, tap: boolean): void => {
     const press = active(event);
+    setGrabbing(false);
     if (press === null) return;
     pressRef.current = null;
     lastRef.current = null;
     if (tap && !draggedRef.current) {
-      pickedRef.current = applyCubeTap(press, (face) => {
-        onFacePickRef.current(face);
+      pickedRef.current = applyCubeTap(press, (pick) => {
+        onFacePickRef.current(pick);
       });
     }
   };
 
   return {
+    grabbing,
     onSelectFace: (face, shiftKey) => {
       if (!draggedRef.current && !pickedRef.current) {
-        onFacePickRef.current(resolveFaceTarget(face, shiftKey));
+        onFacePickRef.current({ face, u: 0.5, v: 0.5, shiftKey });
       }
     },
     onPointerDown: (event) => {
@@ -178,6 +202,7 @@ function useCubePointer(props: ViewCubeClusterProps): {
       if (!draggedRef.current) {
         if (!exceedsCubeDragThreshold(press, pt)) return;
         draggedRef.current = true;
+        setGrabbing(true);
         props.onOrbitStart?.();
       }
       const delta = { x: pt.x - last.x, y: pt.y - last.y };
@@ -215,9 +240,11 @@ export function ViewCubeCluster(props: ViewCubeClusterProps): ReactElement {
         }}
       >
         <div
-          className="vcube"
+          className={cube.grabbing ? 'vcube vcube--grabbing' : 'vcube'}
           style={{ left: px(CUBE_ORIGIN_IN_CARD.x), top: px(CUBE_ORIGIN_IN_CARD.y) }}
           data-testid="view-cube"
+          data-cursor={cube.grabbing ? 'grabbing' : 'grab'}
+          data-rotation-key={rotationKey}
           onPointerDown={cube.onPointerDown}
           onPointerMove={cube.onPointerMove}
           onPointerUp={cube.onPointerUp}

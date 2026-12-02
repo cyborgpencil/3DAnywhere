@@ -4,6 +4,18 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-02
 
+- **3D viewport matched to the desktop mockup**: the background is a radial graphite ellipse, the key light is mostly overhead from the upper front-right, feature edges are `#22272b` at 75% opacity, the grid fades out with no ground disc, and the contact shadow is a softer blot under the part. Guesses in `ARCHITECTURE.md` §18 item 15 and `design/DESIGN.md` §15 were updated in place.
+  - _Why:_ the first studio rig was still flatter and more side-lit than the desktop viewport frame. _Old files:_ none.
+
+- **View cube follows the camera both ways**: the cube orientation is the camera basis (including roll), cube drag orbits with the same math as the canvas and uses a grab / grabbing cursor, a face-centre click still locks in Ortho, and an edge or corner click snaps to that view without locking. Guesses are in `ARCHITECTURE.md` §18 item 17 and `design/DESIGN.md` §15.
+  - _Why:_ edge and corner picks were computed but not wired, and the cube cursor did not show a grab. _Old files:_ none.
+
+- **Orthographic / perspective framing**: toggling with the fan, `P`, or a view-cube face lock keeps the camera target, orientation, and the vertical size at the target (ortho zoom from perspective distance and 50° FOV, and the reverse). Repeated toggles do not drift. Near/far scale with camera distance so solids around the target are not clipped. Fan, cube, and status pill read the same projection.
+  - _Why:_ a projection change reused the same zoom number, so the model jumped size, and a fixed near plane could clip large solids. _Old files:_ none.
+
+- **3D viewport studio look**: world-fixed key + fill + hemisphere (no flat ambient), matte `MeshStandardMaterial` (roughness 0.6), `EdgesGeometry` feature lines at 30° / 35% opacity, distance-faded sketch-plane grid, soft `ShadowMaterial` contact shadow (512² PCF, radius 4), and a `#1b1e21`-family vertical gradient. Antialias and a pixel-ratio cap of 2 stay on. The 2D sketch canvas is unchanged. Guesses are in `ARCHITECTURE.md` §18 item 15 and `design/DESIGN.md` §15.
+  - _Why:_ the solid view read as flat Lambert lighting on a flat clear colour. _Old files:_ none.
+
 - **Docs pass: `AGENTS.md` rewrite and desktop-first decisions** (docs and frame sources only; no app change). `AGENTS.md` is now the one rules-and-decisions file: read-before-you-start table and the "name the docs you read" rule, what to build in what order, out of scope, the design gate and mockup rule, desktop rules, decided design answers, landing and privacy rules, bundle cap, open questions. `DEV-WORKFLOW.md` §§1–5 and §8 (token switch, landing rule with the night-ops exception, privacy scan over commit messages and PR text, no co-author trailers, gates), `ARCHITECTURE.md` §16 (bundle policy and the three trims) and §18 (items 13–22 moved to Decided, item 20 and 22 corrected, hosting wording and exit-plan question), `TESTING.md` (counts only in `TEST-COVERAGE.md`), `design/DESIGN.md` §15 (decisions), `design/README.md` (desktop frames and frames still to draw), the PR template (Docs read, desktop frame or guess), and the changelog history sentence.
   - **Frames:** desktop `1280 × 720` frame sources and generators for `viewport`, `view-sync`, `move-gizmo`, `move`, `svg`, `feature-audit` and `desktop-extras` (status proposed), with `mockup-kit/desktop_kit.py`.
   - _Why:_ keep a coding agent on task and on the design, and record the owner's 2026-12-02 decisions. _Old files:_ none (lines replaced in place; the old v1 desktop frame was already gone).

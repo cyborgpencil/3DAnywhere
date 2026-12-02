@@ -1,11 +1,26 @@
 import type { CameraProjection, CameraState } from '@3da/core';
-import {
-  cameraDistance,
-  cameraForNamedView,
-  setProjection,
-  toggleProjection,
-  type CubeFace,
-} from './views';
+import { zoomForMatchedFraming } from './project';
+import { cameraDistance, cameraForNamedView, type CubeFace } from './views';
+
+type ViewportPx = { readonly width: number; readonly height: number };
+
+function zoomFor(
+  camera: CameraState,
+  projection: CameraProjection,
+  viewport: ViewportPx | undefined,
+): number {
+  if (!viewport) return camera.zoom;
+  return zoomForMatchedFraming(camera, projection, viewport);
+}
+
+function withProjection(
+  camera: CameraState,
+  projection: CameraProjection,
+  viewport: ViewportPx | undefined,
+): CameraState {
+  if (camera.projection === projection) return camera;
+  return { ...camera, projection, zoom: zoomFor(camera, projection, viewport) };
+}
 
 export const FACE_DISPLAY_NAMES: Readonly<Record<CubeFace, string>> = {
   front: 'Front',
@@ -35,6 +50,7 @@ export function applyFaceTapLock(
   camera: CameraState,
   currentLock: CubeFace | null,
   face: CubeFace,
+  viewport?: ViewportPx,
 ): ViewLockTransition {
   if (currentLock === face) {
     return {
@@ -43,14 +59,17 @@ export function applyFaceTapLock(
       animated: false,
     };
   }
+  const named = cameraForNamedView(
+    face,
+    camera.target,
+    cameraDistance(camera),
+    'orthographic',
+    camera.zoom,
+  );
+  const zoom =
+    camera.projection === 'orthographic' ? camera.zoom : zoomFor(camera, 'orthographic', viewport);
   return {
-    camera: cameraForNamedView(
-      face,
-      camera.target,
-      cameraDistance(camera),
-      'orthographic',
-      camera.zoom,
-    ),
+    camera: { ...named, zoom },
     lockedFace: face,
     animated: true,
   };
@@ -61,10 +80,10 @@ export function applyProjectionChangeLock(
   camera: CameraState,
   currentLock: CubeFace | null,
   projection: CameraProjection,
+  viewport?: ViewportPx,
 ): ViewLockTransition {
-  const nextCamera = setProjection(camera, projection);
   return {
-    camera: nextCamera,
+    camera: withProjection(camera, projection, viewport),
     lockedFace: projection === 'perspective' ? null : currentLock,
     animated: false,
   };
@@ -74,8 +93,11 @@ export function applyProjectionChangeLock(
 export function applyToggleProjectionLock(
   camera: CameraState,
   currentLock: CubeFace | null,
+  viewport?: ViewportPx,
 ): ViewLockTransition {
-  const nextCamera = toggleProjection(camera);
+  const projection: CameraProjection =
+    camera.projection === 'orthographic' ? 'perspective' : 'orthographic';
+  const nextCamera = withProjection(camera, projection, viewport);
   return {
     camera: nextCamera,
     lockedFace: nextCamera.projection === 'perspective' ? null : currentLock,

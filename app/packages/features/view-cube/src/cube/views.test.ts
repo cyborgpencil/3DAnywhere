@@ -22,6 +22,7 @@ import {
   formatViewLabel,
   isSketchNormalView,
   lookAtSketchPlane,
+  cubePickFromUv,
   namedViewFromCubePick,
   rollCamera,
   setProjection,
@@ -46,6 +47,13 @@ describe('view cube named views and sketch-normal detection', () => {
     expect(namedViewFromCubePick('top', 0.05, 0.95)).toBe('iso-nw');
     expect(namedViewFromCubePick('top', 0.95, 0.05)).toBe('iso-se');
     expect(namedViewFromCubePick('front', 0.95, 0.95)).toBe('iso-se');
+    expect(cubePickFromUv('top', 0.5, 0.5, false)).toEqual({ kind: 'lock', face: 'top' });
+    expect(cubePickFromUv('top', 0.5, 0.5, true)).toEqual({ kind: 'lock', face: 'bottom' });
+    expect(cubePickFromUv('top', 0.5, 0.05, false)).toEqual({
+      kind: 'snap',
+      view: 'edge-top-front',
+    });
+    expect(cubePickFromUv('top', 0.95, 0.05, true)).toEqual({ kind: 'snap', view: 'iso-se' });
 
     const iso = cameraForNamedView('iso-ne');
     expect(classifyNamedView(iso)).toBe('iso-ne');
@@ -268,5 +276,18 @@ describe('view cube named views and sketch-normal detection', () => {
     const toggledUnlock = applyToggleProjectionLock(relockRight.camera, 'right');
     expect(toggledUnlock.lockedFace).toBeNull();
     expect(toggledUnlock.camera.projection).toBe('perspective');
+
+    const desk = { width: 1280, height: 720 };
+    const framed = applyToggleProjectionLock(relockRight.camera, 'right', desk);
+    expect(framed.lockedFace).toBeNull();
+    expect(framed.camera.position).toEqual(relockRight.camera.position);
+    expect(framed.camera.target).toEqual(relockRight.camera.target);
+    expect(framed.camera.up).toEqual(relockRight.camera.up);
+    const restored = applyToggleProjectionLock(framed.camera, null, desk);
+    expect(restored.camera.projection).toBe('orthographic');
+    expect(restored.camera.zoom).toBeCloseTo(relockRight.camera.zoom, 3);
+    const faceFromPersp = applyFaceTapLock(framed.camera, null, 'front', desk);
+    expect(faceFromPersp.camera.projection).toBe('orthographic');
+    expect(faceFromPersp.lockedFace).toBe('front');
   });
 });

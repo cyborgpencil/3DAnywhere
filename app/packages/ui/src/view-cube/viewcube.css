@@ -100,6 +100,12 @@
   width: 128px;
   height: 128px;
   touch-action: none;
+  cursor: grab;
+}
+
+.vcube--grabbing,
+.vcube--grabbing .vcube__face-group {
+  cursor: grabbing;
   --axis-x: #e5484d;
   --axis-y: #46a758;
   --axis-z: #3e8ef7;
@@ -115,7 +121,7 @@
 }
 
 .vcube__face-group {
-  cursor: pointer;
+  cursor: grab;
   outline: none;
   touch-action: none;
 }

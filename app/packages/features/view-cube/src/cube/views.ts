@@ -302,6 +302,42 @@ export function formatViewLabel(camera: CameraState): string {
   return `${name} · ${proj}`;
 }
 
+const OPPOSITE_CUBE_FACE: Readonly<Record<CubeFace, CubeFace>> = {
+  top: 'bottom',
+  bottom: 'top',
+  front: 'back',
+  back: 'front',
+  left: 'right',
+  right: 'left',
+};
+
+export type CubePickResult =
+  | { readonly kind: 'lock'; readonly face: CubeFace }
+  | { readonly kind: 'snap'; readonly view: NamedView };
+
+function isCubeFace(view: NamedView): view is CubeFace {
+  return (
+    view === 'top' ||
+    view === 'bottom' ||
+    view === 'front' ||
+    view === 'back' ||
+    view === 'left' ||
+    view === 'right'
+  );
+}
+
+/** Face centre locks that face (Shift picks the opposite). An edge or corner snaps without locking. */
+export function cubePickFromUv(
+  face: CubeFace,
+  u: number,
+  v: number,
+  shiftKey: boolean,
+): CubePickResult {
+  const view = namedViewFromCubePick(face, u, v);
+  if (!isCubeFace(view)) return { kind: 'snap', view };
+  return { kind: 'lock', face: shiftKey ? OPPOSITE_CUBE_FACE[view] : view };
+}
+
 /**
  * Maps a click on a cube face (u,v in 0..1, origin at the face's bottom-left
  * in the face's own UV) to a named view: center = face, edge band = 45°,

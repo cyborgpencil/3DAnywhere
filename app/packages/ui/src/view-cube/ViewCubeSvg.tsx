@@ -53,6 +53,7 @@ function CubeFaceGroup(props: {
       role="button"
       tabIndex={0}
       data-testid={`view-cube-face-${face.id}`}
+      data-quad={face.quad.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ')}
       data-locked={isLocked ? 'true' : 'false'}
       aria-pressed={isLocked}
       aria-label={tip}

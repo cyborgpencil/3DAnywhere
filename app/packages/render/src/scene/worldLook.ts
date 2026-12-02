@@ -1,0 +1,231 @@
+import {
+  CanvasTexture,
+  Color,
+  DirectionalLight,
+  DoubleSide,
+  EdgesGeometry,
+  Float32BufferAttribute,
+  HemisphereLight,
+  LineBasicMaterial,
+  LineSegments,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  PlaneGeometry,
+  SRGBColorSpace,
+  Uint32BufferAttribute,
+  BufferGeometry,
+  type Scene,
+  type WebGLRenderer,
+} from 'three';
+
+/** Matte solid: slight specular, no metal. */
+export const SOLID_ROUGHNESS = 0.6;
+export const SOLID_METALNESS = 0;
+/** Feature edges: faces meeting steeper than this are drawn. */
+export const EDGE_THRESHOLD_DEG = 30;
+/** Matches the desktop viewport mockup stroke (`#22272b` at 75%). */
+export const EDGE_OPACITY = 0.75;
+
+/**
+ * World-fixed key from the upper front-right, mostly overhead.
+ * Front is −Y, up is +Z, right is +X. Direction matches the desktop viewport mockup.
+ */
+const KEY_DIR = { x: 0.249, y: -0.449, z: 0.858 };
+/** Softer fill from the upper front-left, still world-fixed. */
+const FILL_DIR = { x: -0.881, y: -0.411, z: 0.235 };
+
+type Aabb = {
+  minX: number;
+  minY: number;
+  minZ: number;
+  maxX: number;
+  maxY: number;
+  maxZ: number;
+};
+
+let backgroundTexture: CanvasTexture | null = null;
+
+/**
+ * Radial graphite gradient from the desktop viewport mockup.
+ * Drawn in a square so stretching it to the viewport makes the ellipse.
+ * The bright region is the upper part of the view, around 38% from the top.
+ */
+export function studioBackground(): CanvasTexture {
+  if (backgroundTexture) {
+    return backgroundTexture;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const gradient = ctx.createRadialGradient(64, 44, 6, 64, 44, 76);
+    gradient.addColorStop(0, '#2a3036');
+    gradient.addColorStop(0.55, '#1f2327');
+    gradient.addColorStop(1, '#17191c');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 128, 128);
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  backgroundTexture = texture;
+  return texture;
+}
+
+/** Antialias is set by the renderer constructor; cap the pixel ratio at 2. */
+export function configureWorldRenderer(renderer: WebGLRenderer, pixelRatio: number): void {
+  renderer.setPixelRatio(Math.min(pixelRatio, 2));
+  renderer.setClearColor(new Color(0x17191c), 1);
+}
+
+function boundsOf(positionSets: readonly Float32Array[]): Aabb | null {
+  let minX = Infinity;
+  let minY = Infinity;
+  let minZ = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let maxZ = -Infinity;
+  let count = 0;
+  for (const positions of positionSets) {
+    for (let i = 0; i + 2 < positions.length; i += 3) {
+      const x = positions[i] ?? 0;
+      const y = positions[i + 1] ?? 0;
+      const z = positions[i + 2] ?? 0;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (z < minZ) minZ = z;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+      if (z > maxZ) maxZ = z;
+      count += 1;
+    }
+  }
+  if (count === 0) return null;
+  return { minX, minY, minZ, maxX, maxY, maxZ };
+}
+
+function placeKey(light: DirectionalLight, bounds: Aabb): number {
+  const cx = (bounds.minX + bounds.maxX) / 2;
+  const cy = (bounds.minY + bounds.maxY) / 2;
+  const cz = (bounds.minZ + bounds.maxZ) / 2;
+  const span = Math.max(
+    bounds.maxX - bounds.minX,
+    bounds.maxY - bounds.minY,
+    bounds.maxZ - bounds.minZ,
+    30,
+  );
+  const dist = Math.max(span * 2.4, 80);
+  light.position.set(cx + KEY_DIR.x * dist, cy + KEY_DIR.y * dist, cz + KEY_DIR.z * dist);
+  light.target.position.set(cx, cy, cz);
+  return span;
+}
+
+function addLights(scene: Scene, bounds: Aabb): void {
+  scene.add(new HemisphereLight(0xd7dde3, 0x2a3036, 1.05));
+  const key = new DirectionalLight(0xfff4ea, 2.05);
+  placeKey(key, bounds);
+  const dist = key.position.distanceTo(key.target.position);
+  scene.add(key.target);
+  scene.add(key);
+  const fill = new DirectionalLight(0xc5d0dc, 0.8);
+  fill.position.set(
+    key.target.position.x + FILL_DIR.x * dist,
+    key.target.position.y + FILL_DIR.y * dist,
+    key.target.position.z + FILL_DIR.z * dist,
+  );
+  scene.add(fill);
+}
+
+let contactTexture: CanvasTexture | null = null;
+
+function contactBlobTexture(): CanvasTexture {
+  if (contactTexture) return contactTexture;
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const gradient = ctx.createRadialGradient(64, 64, 8, 64, 64, 64);
+    gradient.addColorStop(0, 'rgba(0, 0, 0, 0.55)');
+    gradient.addColorStop(0.45, 'rgba(0, 0, 0, 0.28)');
+    gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 128, 128);
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  contactTexture = texture;
+  return texture;
+}
+
+/** Soft footprint under the part, nudged away from the key (toward −X, +Y). */
+function addContactBlob(scene: Scene, bounds: Aabb): void {
+  const width = Math.max(bounds.maxX - bounds.minX, 8);
+  const depth = Math.max(bounds.maxY - bounds.minY, 8);
+  const mesh = new Mesh(
+    new PlaneGeometry(width * 1.45, depth * 1.45),
+    new MeshBasicMaterial({
+      map: contactBlobTexture(),
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  );
+  mesh.position.set(
+    (bounds.minX + bounds.maxX) / 2 - width * 0.08,
+    (bounds.minY + bounds.maxY) / 2 + depth * 0.12,
+    Math.min(0, bounds.minZ) + 0.05,
+  );
+  mesh.renderOrder = 1;
+  scene.add(mesh);
+}
+
+/** Key, fill, hemisphere, and a soft contact-shadow catcher. No flat ambient. */
+export function addStudioRig(scene: Scene, positionSets: readonly Float32Array[]): void {
+  const bounds = boundsOf(positionSets);
+  if (!bounds) return;
+  addLights(scene, bounds);
+  addContactBlob(scene, bounds);
+}
+
+export function createSolidMaterial(preview: boolean): MeshStandardMaterial {
+  return new MeshStandardMaterial({
+    vertexColors: true,
+    color: 0xffffff,
+    roughness: SOLID_ROUGHNESS,
+    metalness: SOLID_METALNESS,
+    side: DoubleSide,
+    transparent: preview,
+    opacity: preview ? 0.72 : 1,
+    depthWrite: !preview,
+    fog: false,
+  });
+}
+
+/** Silhouette / feature edges from the indexed solid. Rebuilt with the mesh. */
+export function createFeatureEdges(
+  positionsMm: Float32Array,
+  indices: Uint32Array,
+): LineSegments | null {
+  if (indices.length < 3 || positionsMm.length < 9) return null;
+  const geom = new BufferGeometry();
+  geom.setAttribute('position', new Float32BufferAttribute(positionsMm, 3));
+  geom.setIndex(new Uint32BufferAttribute(indices, 1));
+  const edges = new EdgesGeometry(geom, EDGE_THRESHOLD_DEG);
+  geom.dispose();
+  const attr = edges.getAttribute('position');
+  if (attr.count < 2) {
+    edges.dispose();
+    return null;
+  }
+  const mat = new LineBasicMaterial({
+    color: 0x22272b,
+    transparent: true,
+    opacity: EDGE_OPACITY,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  return new LineSegments(edges, mat);
+}

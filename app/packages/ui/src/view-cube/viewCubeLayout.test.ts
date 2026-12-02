@@ -1,11 +1,13 @@
-import type { CameraState } from '@3da/core';
+import { applyViewGestureToCamera, type CameraState } from '@3da/core';
 import { describe, expect, it } from 'vitest';
 import { computeShellScale, TOP_CLEAR_Y } from '../shell/layout';
 import {
   CUBE_SVG_CENTER,
   CUBE_SVG_SCALE,
   CUBE_SVG_SIZE,
+  cameraRotationBasis,
   cameraRotationKey,
+  faceUvAt,
   projectCubeFaces,
 } from './cubeProjection';
 import {
@@ -270,5 +272,61 @@ describe('view cube layout, drag threshold, fan slots, and clamping', () => {
     expect(cameraRotationKey(pannedTop)).toBe(cameraRotationKey(topCam));
     expect(cameraRotationKey(rolledTop)).not.toBe(cameraRotationKey(topCam));
     expect(cameraRotationKey(isoSe)).not.toBe(cameraRotationKey(isoNe));
+    expect(projectCubeFaces(rolledTop).map((f) => f.id)).toEqual(['top']);
+    expect(projectCubeFaces(rolledTop)[0]?.labelTransform).not.toBe(
+      projectCubeFaces(topCam)[0]?.labelTransform,
+    );
+    expect(projectCubeFaces(topCam)[0]?.labelTransform.startsWith('matrix(1.0000 0.0000')).toBe(
+      true,
+    );
+
+    const mods = { shift: false, ctrl: false, alt: false, meta: false };
+    const orbit = {
+      kind: 'orbit' as const,
+      delta: { x: 80, y: -80 },
+      position: { x: 0, y: 0 },
+      modifiers: mods,
+      timestampMs: 0,
+    };
+    const orbited = applyViewGestureToCamera(isoSe, orbit);
+    const lookLen = Math.hypot(
+      orbited.position.x - orbited.target.x,
+      orbited.position.y - orbited.target.y,
+      orbited.position.z - orbited.target.z,
+    );
+    const basis = cameraRotationBasis(orbited);
+    expect(basis.fromTarget.x).toBeCloseTo((orbited.position.x - orbited.target.x) / lookLen, 5);
+    expect(basis.fromTarget.y).toBeCloseTo((orbited.position.y - orbited.target.y) / lookLen, 5);
+    expect(basis.fromTarget.z).toBeCloseTo((orbited.position.z - orbited.target.z) / lookLen, 5);
+    expect(cameraRotationKey(orbited)).not.toBe(cameraRotationKey(isoSe));
+    const zoomed = applyViewGestureToCamera(orbited, {
+      kind: 'zoom',
+      scaleFactor: 1.2,
+      center: { x: 0, y: 0 },
+      modifiers: mods,
+      timestampMs: 0,
+    });
+    expect(cameraRotationKey(zoomed)).toBe(cameraRotationKey(orbited));
+    expect(cameraRotationKey({ ...orbited, projection: 'perspective' })).toBe(
+      cameraRotationKey(orbited),
+    );
+    const orbitedFaces = projectCubeFaces(orbited);
+    expect(orbitedFaces[orbitedFaces.length - 1]?.depth).toBeGreaterThan(0.02);
+
+    const topFace = projectCubeFaces(topCam)[0];
+    if (!topFace) throw new Error('missing top face');
+    const [qa, qb, qc, qd] = topFace.quad;
+    const centre = {
+      x: (qa.x + qb.x + qc.x + qd.x) / 4,
+      y: (qa.y + qb.y + qc.y + qd.y) / 4,
+    };
+    expect(faceUvAt(topFace.quad, centre).u).toBeCloseTo(0.5, 2);
+    expect(faceUvAt(topFace.quad, centre).v).toBeCloseTo(0.5, 2);
+    const edgePt = {
+      x: qa.x + 0.95 * (qb.x - qa.x) + 0.5 * (qd.x - qa.x),
+      y: qa.y + 0.95 * (qb.y - qa.y) + 0.5 * (qd.y - qa.y),
+    };
+    expect(faceUvAt(topFace.quad, edgePt).u).toBeCloseTo(0.95, 2);
+    expect(faceUvAt(topFace.quad, edgePt).v).toBeCloseTo(0.5, 2);
   });
 });

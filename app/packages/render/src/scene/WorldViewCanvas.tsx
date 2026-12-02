@@ -3,7 +3,6 @@ import './worldView.css';
 import type { CameraState, Vec3 } from '@3da/core';
 import {
   BufferGeometry,
-  Color,
   Float32BufferAttribute,
   Line,
   LineBasicMaterial,
@@ -11,14 +10,14 @@ import {
   Mesh,
   MeshBasicMaterial,
   PerspectiveCamera,
-  PlaneGeometry,
   Scene,
   SphereGeometry,
-  Vector3,
   WebGLRenderer,
   type Camera,
 } from 'three';
 import { createMatchedThreeCamera, syncThreeCamera } from '../camera/syncThreeCamera';
+import { addFadingGrid } from './worldGrid';
+import { configureWorldRenderer, studioBackground } from './worldLook';
 import { addWorldSolids, type ModelSelectionRef, type WorldSolidMesh } from './worldSolids';
 export type RenderPlaneFrame = {
   readonly origin: Vec3;
@@ -57,13 +56,8 @@ export type WorldViewCanvasProps = {
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
 };
 
-const BG = 0x1b1e21;
-const GRID = 0x3a4148;
-const AXIS_X = 0xd14a4a;
-const AXIS_Y = 0x3cbf6e;
 const SKETCH = 0xe9eef2;
 const PREVIEW = 0x1fd1c1;
-const PLANE = 0x1a2228;
 
 function disposeObj(root: { traverse: (fn: (o: object) => void) => void }): void {
   root.traverse((obj) => {
@@ -71,6 +65,8 @@ function disposeObj(root: { traverse: (fn: (o: object) => void) => void }): void
       geometry?: { dispose: () => void };
       material?: { dispose: () => void } | Array<{ dispose: () => void }>;
     };
+    const shadow = (obj as { shadow?: { dispose?: () => void } }).shadow;
+    if (typeof shadow?.dispose === 'function') shadow.dispose();
     mesh.geometry?.dispose();
     if (Array.isArray(mesh.material)) {
       mesh.material.forEach((m) => {
@@ -107,38 +103,8 @@ function addLoop(scene: Scene, pts: readonly Vec3[], color: number, closed: bool
 }
 
 function buildSceneContent(props: WorldViewCanvasProps, scene: Scene): void {
-  const { frame, gridSizeMm } = props;
-  const extent = 120;
-  const planeGeom = new PlaneGeometry(extent * 2, extent * 2);
-  const planeMat = new MeshBasicMaterial({
-    color: PLANE,
-    transparent: true,
-    opacity: 0.35,
-    depthWrite: false,
-  });
-  const planeMesh = new Mesh(planeGeom, planeMat);
-  const mid = new Vector3(frame.origin.x, frame.origin.y, frame.origin.z);
-  const n = new Vector3(frame.normal.x, frame.normal.y, frame.normal.z);
-  planeMesh.position.copy(mid);
-  planeMesh.lookAt(mid.clone().add(n));
-  scene.add(planeMesh);
-
-  const step = gridSizeMm > 0 ? gridSizeMm : 5;
-  const xA = frame.xAxis;
-  const yA = frame.yAxis;
-  const o = frame.origin;
-  const at = (i: number, j: number): Vec3 => ({
-    x: o.x + xA.x * i * step + yA.x * j * step,
-    y: o.y + xA.y * i * step + yA.y * j * step,
-    z: o.z + xA.z * i * step + yA.z * j * step,
-  });
-  const nSteps = Math.ceil(extent / step);
-  for (let i = -nSteps; i <= nSteps; i += 1) {
-    addLine(scene, at(i, -nSteps), at(i, nSteps), GRID);
-    addLine(scene, at(-nSteps, i), at(nSteps, i), GRID);
-  }
-  addLine(scene, at(-nSteps, 0), at(nSteps, 0), AXIS_X);
-  addLine(scene, at(0, -nSteps), at(0, nSteps), AXIS_Y);
+  scene.background = studioBackground();
+  addFadingGrid(scene, props.frame, props.gridSizeMm);
 
   for (const seg of props.lines) {
     addLine(scene, seg.start, seg.end, seg.preview ? PREVIEW : SKETCH, Boolean(seg.preview));
@@ -175,8 +141,7 @@ export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
     } catch {
       return undefined;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setClearColor(new Color(BG), 1);
+    configureWorldRenderer(renderer, window.devicePixelRatio || 1);
     const scene = new Scene();
     const camera = createMatchedThreeCamera(props.camera);
     storeRef.current = { renderer, scene, camera };

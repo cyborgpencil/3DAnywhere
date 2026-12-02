@@ -11,12 +11,18 @@ export type ProjectedCubeEdge = {
   readonly axis: CubeAxis;
 };
 
+export type CubePoint = { readonly x: number; readonly y: number };
+
+/** Face quad in SVG space: a = UV (0,0), b = (1,0), d = (0,1), c = (1,1). */
+export type CubeQuad = readonly [CubePoint, CubePoint, CubePoint, CubePoint];
+
 export type ProjectedCubeFace = {
   readonly id: ViewCubeFaceId;
   readonly label: string;
   readonly title: string;
   readonly fill: string;
   readonly points: string;
+  readonly quad: CubeQuad;
   readonly edges: readonly ProjectedCubeEdge[];
   readonly labelTransform: string;
   readonly labelFontSize: number;
@@ -245,6 +251,7 @@ function projectFace(spec: FaceSpec, basis: CubeRotationBasis, depth: number): P
   ];
   const pts = [a, b, c, d] as const;
   const points = pts.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ');
+  const quad: CubeQuad = [a, b, c, d];
   const edges: ProjectedCubeEdge[] = spec.edgeAxes.map((axis, i) => {
     const p1 = pts[i] ?? a;
     const p2 = pts[(i + 1) % 4] ?? a;
@@ -265,6 +272,7 @@ function projectFace(spec: FaceSpec, basis: CubeRotationBasis, depth: number): P
     title: spec.title,
     fill: spec.fill,
     points,
+    quad,
     edges,
     labelTransform,
     labelFontSize: spec.labelFontSize,
@@ -285,4 +293,31 @@ export function projectCubeFaces(camera: CameraState): readonly ProjectedCubeFac
   }
   visible.sort((lhs, rhs) => lhs.depth - rhs.depth);
   return visible;
+}
+
+function clamp01(value: number): number {
+  return Math.min(1, Math.max(0, value));
+}
+
+/**
+ * UV of a point on a face quad. Origin is the face's bottom-left (corner a),
+ * u runs toward b, v toward d. Points far outside the quad fall back to the centre.
+ */
+export function faceUvAt(
+  quad: CubeQuad,
+  point: CubePoint,
+): { readonly u: number; readonly v: number } {
+  const [a, b, , d] = quad;
+  const abx = b.x - a.x;
+  const aby = b.y - a.y;
+  const adx = d.x - a.x;
+  const ady = d.y - a.y;
+  const apx = point.x - a.x;
+  const apy = point.y - a.y;
+  const det = abx * ady - aby * adx;
+  if (Math.abs(det) < 1e-6) return { u: 0.5, v: 0.5 };
+  const u = (apx * ady - apy * adx) / det;
+  const v = (abx * apy - aby * apx) / det;
+  if (u < -0.2 || u > 1.2 || v < -0.2 || v > 1.2) return { u: 0.5, v: 0.5 };
+  return { u: clamp01(u), v: clamp01(v) };
 }

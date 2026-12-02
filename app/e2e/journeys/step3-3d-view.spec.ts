@@ -116,12 +116,25 @@ test.describe('step 3 3D view journey', () => {
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
 
       // Projection toggle changes camera.projection from sketch and from 3D.
-      expect((await harness.readHarnessState()).camera.projection).toBe('orthographic');
+      // Wait out the face-snap tween so the pose compare is not mid-animation.
+      const beforeToggle = await settledCamera(() => harness.readHarnessState());
+      expect(beforeToggle.projection).toBe('orthographic');
       await page.keyboard.press('p');
-      expect((await harness.readHarnessState()).camera.projection).toBe('perspective');
+      const perspToggle = (await harness.readHarnessState()).camera;
+      expect(perspToggle.projection).toBe('perspective');
+      expect(perspToggle.target).toEqual(beforeToggle.target);
+      expect(perspToggle.position).toEqual(beforeToggle.position);
+      expect(perspToggle.up).toEqual(beforeToggle.up);
+      await expect(page.getByTestId('view-cube-persp')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('view-cube-ortho')).toHaveAttribute('aria-pressed', 'false');
+      await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-projection', 'persp');
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', '3d-view');
       await page.keyboard.press('p');
-      expect((await harness.readHarnessState()).camera.projection).toBe('orthographic');
+      const orthoAgain = (await harness.readHarnessState()).camera;
+      expect(orthoAgain.projection).toBe('orthographic');
+      expect(orthoAgain.zoom).toBeCloseTo(beforeToggle.zoom, 3);
+      await expect(page.getByTestId('view-cube-ortho')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-projection', 'ortho');
       await dragViewCube();
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', '3d-view');
       const projBefore = (await harness.readHarnessState()).camera.projection;
