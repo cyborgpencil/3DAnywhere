@@ -16,6 +16,8 @@ export type StatusPillProps = {
   readonly lockedFace?: ViewCubeFace | null | undefined;
   readonly activeToolLabel: string | null;
   readonly extrudeOpen?: boolean | undefined;
+  readonly moveOpen?: boolean | undefined;
+  readonly moveHint?: string | undefined;
   readonly hint: string;
   readonly toast: ToastMessage | null;
   readonly hoverHint?: string | null | undefined;
@@ -109,6 +111,17 @@ export function StatusPill(props: StatusPillProps): ReactElement {
       modClass = ' status-pill--warn';
     }
     content = renderFormattedLine(props.hint, isWarn ? 76 : 48);
+  } else if (props.moveOpen) {
+    const projectText = props.projectName.trim().replace(/\.3da$/i, '') || 'Untitled';
+    const contextText =
+      props.contextName.trim() || (props.uiMode === 'sketch' ? 'Sketch 1' : 'Part 1');
+    const prefix = shorten(`${projectText} · ${contextText}`, 28);
+    content = (
+      <>
+        {prefix} · <span className="status-pill__kw">Move</span>
+        {props.moveHint ? ` · ${props.moveHint}` : ''}
+      </>
+    );
   } else if (props.lockedFace && !props.activeToolLabel && !props.extrudeOpen) {
     const projectText = props.projectName.trim().replace(/\.3da$/i, '') || 'Untitled';
     const prefix = shorten(`${projectText} · ${LOCKED_FACE_LABELS[props.lockedFace]} locked`, 38);

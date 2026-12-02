@@ -3,8 +3,12 @@ import type { Tool } from '@3da/core';
 import { useBackNavigation, type OpenMenuKind, type SketchScreenProps } from '@3da/ui';
 import { useDeviceUiSettings } from './deviceUiSettings';
 import { useProjectFiles } from './files/useProjectFiles';
-import { composeModelScreenProps } from './model/composeModelScreen';
-import { createExtrudeNumberPadBridge, isExtrudePadInvalid } from './model/extrudeNumberPad';
+import {
+  buildModelNumberPadBridges,
+  buildMoveActionBindings,
+  composeModelScreenProps,
+} from './model/composeModelScreen';
+import { isExtrudePadInvalid } from './model/extrudeNumberPad';
 import { useModelWorkspace, type ModelWorkspace } from './model/useModelWorkspace';
 import { COMMAND_CATALOG } from './commandCatalog';
 import { useModeAndTabHandlers } from './modeTabHandlers';
@@ -132,30 +136,30 @@ function useUiBridgesAndBackNav(deps: {
     }),
     [step2.getEditDimFieldSpec, step2.isEditingDimension, step2.updateEditDimFieldValue],
   );
-  const extrudeBridge = useMemo<CustomNumberPadBridge>(
-    () =>
-      createExtrudeNumberPadBridge({
-        isOpen: () => modelUi.extrudeOpen,
-        getDraft: () => modelUi.draft,
-        isOpenSketch: () => modelUi.openSketch,
-        getUnits: () => runtime.store.getDocument().units,
-        updateDraft: modelUi.updateExtrudeDraft,
-      }),
-    [modelUi.draft, modelUi.extrudeOpen, modelUi.openSketch, modelUi.updateExtrudeDraft, runtime],
+  const modelBridges = useMemo(
+    () => buildModelNumberPadBridges(modelUi, runtime),
+    [modelUi, runtime],
   );
   const dialogScopeKey = modelUi.extrudeOpen
     ? 'extrude'
-    : step2.effectiveEditingDim
-      ? `dim:${step2.effectiveEditingDim.dimId}`
-      : uiState.openMenu === 'snap'
-        ? 'snap'
-        : (rt.toolSnapshot.activeToolId ?? 'none');
+    : modelUi.moveGizmo.open
+      ? 'move'
+      : step2.effectiveEditingDim
+        ? `dim:${step2.effectiveEditingDim.dimId}`
+        : uiState.openMenu === 'snap'
+          ? 'snap'
+          : (rt.toolSnapshot.activeToolId ?? 'none');
   const pad = useNumberPadControls(
     runtime,
     numericFieldKeys,
-    [dimBridge, extrudeBridge],
+    [dimBridge, ...modelBridges],
     dialogScopeKey,
   );
+  useEffect(() => {
+    modelUi.bindMoveFieldOpener((key) => {
+      pad.openField(key);
+    });
+  }, [modelUi, pad]);
   const handlers = useSketchToolHandlers({ runtime, pad, step2, showToast, ...uiState });
   const blockedPromptOpen = Boolean(
     buildBlockedMovePromptProps(rt.doc, rt.toolSnapshot.activeToolId, rt.idleNode, runtime),
@@ -252,6 +256,7 @@ function overlayActionArgs(input: {
       pad.clearPad();
       modelUi.cancelExtrude();
     },
+    ...buildMoveActionBindings(modelUi, pad, uiState.setOpenMenu),
     onCloseOutliner: outliner.close,
     onExportProject: input.onExportProject,
     onExtrudeTap: input.onExtrudeShortcut,
@@ -396,6 +401,7 @@ function useControllerScreenProps(deps: {
     showToast: deps.showToast,
     solids: modelUi.solids,
     selectedSolids: modelUi.selectedSolids,
+    moveGizmo: modelUi.moveGizmo.renderState,
     outlinerSelectedNodeId: outliner.selectedNodeId,
     onButtonHint: ui.setButtonHint,
   });

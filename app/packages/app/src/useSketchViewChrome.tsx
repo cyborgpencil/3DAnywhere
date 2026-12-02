@@ -1,6 +1,11 @@
 import { useMemo, useRef, type ReactElement, type ReactNode } from 'react';
 import type { CameraState, NodeId, ProjectDocument } from '@3da/core';
-import { WorldViewCanvas, type ModelSelectionRef, type WorldSolidMesh } from '@3da/render';
+import {
+  WorldViewCanvas,
+  type ModelSelectionRef,
+  type MoveGizmoRenderState,
+  type WorldSolidMesh,
+} from '@3da/render';
 import {
   NewSketchPanel,
   ViewCubeCluster,
@@ -122,6 +127,7 @@ export function useSketchViewChrome(deps: {
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly solids?: readonly WorldSolidMesh[] | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
+  readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
   readonly outlinerSelectedNodeId?: NodeId | null | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 }): {
@@ -144,6 +150,7 @@ export function useSketchViewChrome(deps: {
       points={model.points}
       solids={deps.solids}
       selectedSolids={deps.selectedSolids}
+      moveGizmo={deps.moveGizmo}
     />
   );
 
@@ -190,6 +197,7 @@ export function useRailAndViewChrome(deps: {
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly solids?: readonly WorldSolidMesh[] | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
+  readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
   readonly outlinerSelectedNodeId?: NodeId | null | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 }): {
@@ -216,6 +224,7 @@ export function useRailAndViewChrome(deps: {
     showToast: deps.showToast,
     solids: deps.solids,
     selectedSolids: deps.selectedSolids,
+    moveGizmo: deps.moveGizmo,
     outlinerSelectedNodeId: deps.outlinerSelectedNodeId,
     onButtonHint: deps.onButtonHint,
   });

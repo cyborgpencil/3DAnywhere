@@ -143,6 +143,7 @@ export type DialogNumericRowProps = {
   readonly readOnly?: boolean | undefined;
   readonly fallbackZero?: boolean | undefined;
   readonly formatRaw?: boolean | undefined;
+  readonly highlighted?: boolean | undefined;
   readonly isEditing: boolean;
   readonly editingBuffer: string;
   readonly testId: string;
@@ -183,7 +184,7 @@ export function DialogNumericRow(props: DialogNumericRowProps): ReactElement {
     props.formatRaw ?? false,
   );
   const isEmpty = !props.isEditing && !fallbackZero && props.value === null;
-  const fieldClass = `dlg-field${props.isEditing ? ' dlg-field--act' : ''}${locked && !props.isEditing ? ' dlg-field--locked' : ''}${isEmpty ? ' dlg-field--empty' : ''}${readOnly ? ' dlg-field--ro' : ''}`;
+  const fieldClass = `dlg-field${props.isEditing || props.highlighted ? ' dlg-field--act' : ''}${locked && !props.isEditing ? ' dlg-field--locked' : ''}${isEmpty ? ' dlg-field--empty' : ''}${readOnly ? ' dlg-field--ro' : ''}`;
   const unitText = props.unit && props.unit !== '°' ? ` ${props.unit}` : props.unit;
 
   if (props.isEditing && !readOnly) {

@@ -8,12 +8,16 @@ import {
 import {
   ExtrudePanel,
   ModelSelectLayer,
+  MoveGizmoOverlay,
+  MovePanel,
   SelectionFilters,
+  type MoveFieldKey,
   type NumberPadKey,
   type SelectionFilterState,
 } from '@3da/ui';
 import type { ReactElement } from 'react';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
+import type { MoveGizmoSession } from './useMoveGizmoSession';
 
 export function ModelFilterRail(props: {
   readonly visible: boolean;
@@ -75,7 +79,29 @@ export function ModelSelectChrome(props: {
   readonly solids: readonly WorldSolidMesh[];
   readonly filters: SelectionFilterState;
   readonly onSelectHits: (hits: readonly ModelSelectionRef[], additive: boolean) => void;
+  readonly moveGizmo?: MoveGizmoSession | undefined;
 }): ReactElement {
+  const move = props.moveGizmo;
+  if (move?.open) {
+    return (
+      <MoveGizmoOverlay
+        active
+        hoveredHandle={move.hoveredHandle}
+        activeHandle={move.activeHandle}
+        labels={move.labels}
+        readout={move.readout}
+        anchors={move.anchors}
+        deltaMm={move.deltaMm}
+        viewport={props.viewport}
+        onHoverPointer={move.onHoverPointer}
+        onHoverEnd={move.onHoverEnd}
+        onDragStart={move.onDragStart}
+        onDragMove={move.onDragMove}
+        onDragEnd={move.onDragEnd}
+        onRightClickCancel={move.onRightClickCancel}
+      />
+    );
+  }
   return (
     <ModelSelectLayer
       enabled={props.selectEnabled}
@@ -102,6 +128,50 @@ export function ModelSelectChrome(props: {
           additive,
         );
       }}
+    />
+  );
+}
+
+export function MovePanelChrome(props: {
+  readonly move: MoveGizmoSession;
+  readonly displayUnit: DisplayUnit;
+  readonly displayPrecision: number;
+  readonly editingFieldKey: string | null;
+  readonly editingBuffer: string;
+  readonly canApply: boolean;
+  readonly showKeypadButton?: boolean | undefined;
+  readonly padVisible?: boolean | undefined;
+  readonly onTogglePad?: (() => void) | undefined;
+  readonly onOpenField: (key: MoveFieldKey) => void;
+  readonly onPadKey: (key: NumberPadKey) => void;
+  readonly onPadNext: () => void;
+  readonly onPadDone: () => void;
+  readonly onApply: () => void;
+  readonly onCancel: () => void;
+}): ReactElement {
+  if (!props.move.open) {
+    return <></>;
+  }
+  return (
+    <MovePanel
+      deltaMm={props.move.deltaMm}
+      snapMode={props.move.snapMode}
+      displayUnit={props.displayUnit}
+      displayPrecision={props.displayPrecision}
+      editingFieldKey={props.editingFieldKey}
+      editingBuffer={props.editingBuffer}
+      activeAxis={props.move.activeAxis}
+      canApply={props.canApply}
+      showKeypadButton={props.showKeypadButton}
+      padVisible={props.padVisible}
+      onTogglePad={props.onTogglePad}
+      onOpenField={props.onOpenField}
+      onPadKey={props.onPadKey}
+      onPadNext={props.onPadNext}
+      onPadDone={props.onPadDone}
+      onSnapMode={props.move.setSnapMode}
+      onApply={props.onApply}
+      onCancel={props.onCancel}
     />
   );
 }

@@ -20,14 +20,68 @@ export type RightRailProps = {
   readonly onToggleSettingsMenu: () => void;
   readonly onMeasure?: (() => void) | undefined;
   readonly measureActive?: boolean | undefined;
+  readonly onMove?: (() => void) | undefined;
+  readonly moveActive?: boolean | undefined;
+  readonly canMove?: boolean | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
+
+function RightRailTransformButtons(props: RightRailProps): ReactElement {
+  return (
+    <>
+      <RailButton
+        testId="rail-move"
+        icon="move"
+        label="Move"
+        tooltip={
+          props.onMove
+            ? props.canMove
+              ? 'Move (G)'
+              : 'Move (G): select a solid first'
+            : 'Move: coming later'
+        }
+        active={props.moveActive}
+        ariaPressed={props.moveActive}
+        disabled={!props.onMove || !props.canMove}
+        onClick={props.onMove}
+        onButtonHint={props.onButtonHint}
+      />
+      <RailButton
+        testId="rail-rotate"
+        icon="rotate"
+        label="Rotate"
+        tooltip="Rotate: coming later"
+        disabled
+        onButtonHint={props.onButtonHint}
+      />
+      <RailButton
+        testId="rail-scale"
+        icon="scale"
+        label="Scale"
+        tooltip="Scale: coming later"
+        disabled
+        onButtonHint={props.onButtonHint}
+      />
+      <RailButton
+        testId="rail-measure"
+        icon="measure"
+        label="Measure"
+        tooltip={props.onMeasure ? 'Measure (M)' : 'Measure: coming later'}
+        active={props.measureActive}
+        ariaPressed={props.measureActive}
+        disabled={!props.onMeasure}
+        onClick={props.onMeasure}
+        onButtonHint={props.onButtonHint}
+      />
+    </>
+  );
+}
 
 function RightRailTopGroup(props: RightRailProps): ReactElement {
   const selectActive =
     props.uiMode === 'part'
-      ? props.activeToolId === null || props.activeToolId !== 'sketch.node'
-      : props.activeToolId === null && !props.extrudeOpen;
+      ? !props.moveActive && (props.activeToolId === null || props.activeToolId !== 'sketch.node')
+      : !props.moveActive && props.activeToolId === null && !props.extrudeOpen;
   return (
     <>
       <RailButton
@@ -64,41 +118,7 @@ function RightRailTopGroup(props: RightRailProps): ReactElement {
           />
         </>
       ) : null}
-      <RailButton
-        testId="rail-move"
-        icon="move"
-        label="Move"
-        tooltip="Move: coming later"
-        disabled
-        onButtonHint={props.onButtonHint}
-      />
-      <RailButton
-        testId="rail-rotate"
-        icon="rotate"
-        label="Rotate"
-        tooltip="Rotate: coming later"
-        disabled
-        onButtonHint={props.onButtonHint}
-      />
-      <RailButton
-        testId="rail-scale"
-        icon="scale"
-        label="Scale"
-        tooltip="Scale: coming later"
-        disabled
-        onButtonHint={props.onButtonHint}
-      />
-      <RailButton
-        testId="rail-measure"
-        icon="measure"
-        label="Measure"
-        tooltip={props.onMeasure ? 'Measure (M)' : 'Measure: coming later'}
-        active={props.measureActive}
-        ariaPressed={props.measureActive}
-        disabled={!props.onMeasure}
-        onClick={props.onMeasure}
-        onButtonHint={props.onButtonHint}
-      />
+      <RightRailTransformButtons {...props} />
     </>
   );
 }

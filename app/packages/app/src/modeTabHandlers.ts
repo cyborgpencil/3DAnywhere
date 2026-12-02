@@ -46,6 +46,7 @@ export function useModeAndTabHandlers(deps: {
     step2.cancelEditDimension();
     step2.clearSelection();
     modelUi.cancelExtrude();
+    modelUi.moveGizmo.cancelMove();
     ui.setOpenMenu('none');
     const target = resolveSketchToReopen(runtime, outliner.selectedSketchId, lastEditedRef.current);
     if (target) {
@@ -59,6 +60,7 @@ export function useModeAndTabHandlers(deps: {
   const onSelectIdle = useCallback(() => {
     runtime.idleNodeController.dismissPendingBlockedFix();
     modelUi.cancelExtrude();
+    modelUi.moveGizmo.cancelMove();
     ui.handlers.requestLeaveOrSwitch(null);
   }, [modelUi, runtime, ui.handlers]);
 

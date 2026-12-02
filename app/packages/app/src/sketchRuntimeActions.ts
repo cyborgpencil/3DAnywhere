@@ -33,6 +33,8 @@ type RuntimeActionHookDeps = {
   readonly editingDimActive: boolean;
   readonly extrudeOpen: boolean;
   readonly canApplyExtrude: boolean;
+  readonly moveOpen?: boolean | undefined;
+  readonly canApplyMove?: boolean | undefined;
   readonly hasSelectedConstraint: boolean;
   readonly paramValues: Readonly<Record<string, ParamFieldState>>;
   readonly preview: PreviewGeometry | null;
@@ -51,6 +53,9 @@ type RuntimeActionHookDeps = {
   readonly cancelEditDimension: () => void;
   readonly applyExtrude: () => void;
   readonly cancelExtrude: () => void;
+  readonly applyMove?: (() => void) | undefined;
+  readonly cancelMove?: (() => void) | undefined;
+  readonly onMoveTap?: (() => void) | undefined;
   readonly requestLeaveOrSwitch: (toolId: string | null) => void;
   readonly handleApply: () => void;
   readonly handleCancel: () => void;
@@ -75,6 +80,7 @@ function handleEscapeAction(deps: RuntimeActionHookDeps): boolean {
   else if (deps.padOpen) deps.cancelPad();
   else if (deps.editingDimActive) deps.cancelEditDimension();
   else if (deps.extrudeOpen) deps.cancelExtrude();
+  else if (deps.moveOpen) deps.cancelMove?.();
   else if (deps.hasSelectedConstraint) deps.clearConstraintSelection();
   else if (deps.openMenu !== 'none') deps.setOpenMenu('none');
   else if (deps.onCancelAux()) return true;
@@ -116,6 +122,11 @@ function handleSessionKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
       deps.applyExtrude();
       return true;
     }
+    if (deps.moveOpen) {
+      if (deps.canApplyMove === false) return false;
+      deps.applyMove?.();
+      return true;
+    }
     if (
       !deps.activeTool ||
       !isSessionReadyToApply(deps.activeTool.id, deps.paramValues, deps.preview)
@@ -128,6 +139,7 @@ function handleSessionKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
   if (action === 'session.cancel') {
     if (deps.editingDimActive) deps.cancelEditDimension();
     else if (deps.extrudeOpen) deps.cancelExtrude();
+    else if (deps.moveOpen) deps.cancelMove?.();
     else if (deps.activeTool !== null) deps.handleCancel();
     else return false;
     return true;
@@ -166,6 +178,12 @@ function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
     if (!deps.canExtrude || !deps.onExtrudeTap) return false;
     deps.dismissBlockedMoveFix?.();
     deps.onExtrudeTap();
+    return true;
+  }
+  if (action === 'tool.move') {
+    if (!deps.onMoveTap) return false;
+    deps.dismissBlockedMoveFix?.();
+    deps.onMoveTap();
     return true;
   }
   if (action === 'project.export') {

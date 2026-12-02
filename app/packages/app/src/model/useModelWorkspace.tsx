@@ -7,7 +7,7 @@ import {
   type ProjectDocument,
 } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
-import type { SelectionFilterState, TimelineStripProps } from '@3da/ui';
+import type { MoveFieldKey, SelectionFilterState, TimelineStripProps } from '@3da/ui';
 import { detectSketchProfiles } from '@3da/sketch';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
 import { findSketchForExtrude } from '../../../features/extrude/src/index';
@@ -18,12 +18,17 @@ import {
   subscribeImportedBodies,
 } from '../files/importRegistry';
 import type { AppRuntime } from '../runtime';
-import { buildModelWorkspaceView, type ExtrudePadBindings } from './modelWorkspaceView';
+import {
+  buildModelWorkspaceView,
+  type ExtrudePadBindings,
+  type MovePadBindings,
+} from './modelWorkspaceView';
 import type { BodyMeshView } from './rebuildController';
 import { sketchHasOpenChains } from './buildKernelProfiles';
 import { rebuildSignature, shouldAutoRebuild, type RebuildTrigger } from './rebuildSignature';
 import { useExtrudeSession } from './useExtrudeSession';
 import { useModelSubscriptions } from './useModelSubscriptions';
+import { useMoveGizmoSession, type MoveGizmoSession } from './useMoveGizmoSession';
 export { toggleFilter } from './selectionFilters';
 
 export type ModelWorkspace = {
@@ -32,6 +37,7 @@ export type ModelWorkspace = {
   readonly appMode: 'sketch' | '3d-view' | 'model';
   readonly setAppMode: (mode: 'sketch' | '3d-view' | 'model') => void;
   readonly renderChrome: (pad: ExtrudePadBindings) => ReactElement;
+  readonly renderMovePanel: (pad: MovePadBindings) => ReactElement;
   readonly renderSelectLayer: () => ReactElement;
   readonly timeline: TimelineStripProps;
   readonly draft: ExtrudeDraft | null;
@@ -41,6 +47,8 @@ export type ModelWorkspace = {
   readonly applyExtrude: () => void;
   readonly extrudeOpen: boolean;
   readonly cancelExtrude: () => void;
+  readonly moveGizmo: MoveGizmoSession;
+  readonly bindMoveFieldOpener: (fn: (key: MoveFieldKey) => void) => void;
   readonly filterRail: ReactElement | null;
   readonly filters: SelectionFilterState;
   readonly multi: boolean;
@@ -156,7 +164,74 @@ function componentHasBodyExcept(
   );
 }
 
-/** Subscribes to kernel rebuilds and drives Extrude, timeline, and model selection chrome. */
+function packModelWorkspace(deps: {
+  readonly runtime: AppRuntime;
+  readonly s: ReturnType<typeof useModelSubscriptions>;
+  readonly features: ReturnType<typeof useModelSubscriptions>['features'];
+  readonly solids: readonly WorldSolidMesh[];
+  readonly hasExtrudeProfile: boolean;
+  readonly draftSketchOpen: boolean;
+  readonly hasBodyExcept: (id: NodeId | null) => boolean;
+  readonly extrude: ReturnType<typeof useExtrudeSession>;
+  readonly moveGizmo: MoveGizmoSession;
+  readonly moveFieldOpenerRef: { current: ((key: MoveFieldKey) => void) | null };
+}): ModelWorkspace {
+  const { runtime, s, features, solids, extrude, moveGizmo } = deps;
+  const timeline = bindTimeline(runtime, s.doc.activeComponentId, features.length);
+  return buildModelWorkspaceView({
+    kernelStatus: s.kernelStatus,
+    kernelError: s.kernelError,
+    draft: extrude.draft,
+    openSketch: extrude.draft
+      ? sketchIsOpen(runtime, extrude.draft.sketchId)
+      : deps.draftSketchOpen,
+    hasExistingBody: deps.hasBodyExcept(extrude.editingFeatureId),
+    displayUnit: s.doc.units.displayUnit,
+    displayPrecision: s.doc.units.precision,
+    editingName: features.find((feature) => feature.id === extrude.editingFeatureId)?.name,
+    canApply:
+      deps.hasExtrudeProfile && (extrude.draft?.distanceMm ?? 0) > 0 && s.kernelStatus === 'ready',
+    updateDraft: extrude.updateDraft,
+    applyDraft: extrude.applyDraft,
+    cancelDraft: extrude.cancelDraft,
+    features,
+    rollback: s.component?.rollback ?? { mode: 'end' },
+    selectedFeatureId: extrude.selectedFeatureId,
+    onSelectFeature: extrude.setSelectedFeatureId,
+    onEditFeature: (featureId) => {
+      const feature = features.find((item) => item.id === featureId);
+      if (feature) {
+        moveGizmo.cancelMove();
+        extrude.openExtrude(feature);
+      }
+    },
+    ...timeline,
+    selectEnabled: s.doc.activeSketchId === null && s.kernelStatus === 'ready',
+    multi: s.multi,
+    camera: s.camera,
+    viewport: s.viewport,
+    solids,
+    selectedSolids: s.selectedSolids,
+    filters: s.filters,
+    setSelectedSolids: s.setSelectedSolids,
+    appMode: s.appMode,
+    setAppMode: s.setAppMode,
+    onToggleFilter: s.onToggleFilter,
+    onToggleMulti: s.onToggleMulti,
+    onExtrudeTap: () => {
+      moveGizmo.cancelMove();
+      extrude.openExtrude();
+    },
+    hasExtrudeProfile: deps.hasExtrudeProfile,
+    filterVisible: s.doc.activeSketchId === null,
+    moveGizmo,
+    bindMoveFieldOpener: (fn) => {
+      deps.moveFieldOpenerRef.current = fn;
+    },
+  });
+}
+
+/** Subscribes to kernel rebuilds and drives Extrude, Move, timeline, and model selection chrome. */
 export function useModelWorkspace(
   runtime: AppRuntime,
   showToast: (text: string, tone?: 'success' | 'warn') => void,
@@ -193,46 +268,38 @@ export function useModelWorkspace(
       void s.model.kernelHandle.init();
     },
   });
-  const timeline = bindTimeline(runtime, s.doc.activeComponentId, features.length);
-  return buildModelWorkspaceView({
-    kernelStatus: s.kernelStatus,
-    kernelError: s.kernelError,
-    draft: extrude.draft,
-    openSketch: extrude.draft ? sketchIsOpen(runtime, extrude.draft.sketchId) : draftSketchOpen,
-    hasExistingBody: hasBodyExcept(extrude.editingFeatureId),
-    displayUnit: s.doc.units.displayUnit,
-    displayPrecision: s.doc.units.precision,
-    editingName: features.find((feature) => feature.id === extrude.editingFeatureId)?.name,
-    canApply:
-      hasExtrudeProfile && (extrude.draft?.distanceMm ?? 0) > 0 && s.kernelStatus === 'ready',
-    updateDraft: extrude.updateDraft,
-    applyDraft: extrude.applyDraft,
-    cancelDraft: extrude.cancelDraft,
-    features,
-    rollback: s.component?.rollback ?? { mode: 'end' },
-    selectedFeatureId: extrude.selectedFeatureId,
-    onSelectFeature: extrude.setSelectedFeatureId,
-    onEditFeature: (featureId) => {
-      const feature = features.find((item) => item.id === featureId);
-      if (feature) extrude.openExtrude(feature);
-    },
-    ...timeline,
-    selectEnabled: s.doc.activeSketchId === null && s.kernelStatus === 'ready',
-    multi: s.multi,
+  const snapSettings = useSyncExternalStore(
+    runtime.snapSettings.subscribe,
+    runtime.snapSettings.getSettings,
+  );
+  const moveFieldOpenerRef = useRef<((key: MoveFieldKey) => void) | null>(null);
+  const moveGizmo = useMoveGizmoSession({
+    runtime,
+    doc: s.doc,
     camera: s.camera,
     viewport: s.viewport,
     solids,
     selectedSolids: s.selectedSolids,
-    filters: s.filters,
     setSelectedSolids: s.setSelectedSolids,
-    appMode: s.appMode,
-    setAppMode: s.setAppMode,
-    onToggleFilter: s.onToggleFilter,
-    onToggleMulti: s.onToggleMulti,
-    onExtrudeTap: () => {
-      extrude.openExtrude();
+    gridSizeMm: snapSettings.gridSizeMm,
+    showToast,
+    onBeforeOpen: () => {
+      extrude.cancelDraft();
     },
+    onOpenNumericField: (key) => {
+      moveFieldOpenerRef.current?.(key);
+    },
+  });
+  return packModelWorkspace({
+    runtime,
+    s,
+    features,
+    solids,
     hasExtrudeProfile,
-    filterVisible: s.doc.activeSketchId === null,
+    draftSketchOpen,
+    hasBodyExcept,
+    extrude,
+    moveGizmo,
+    moveFieldOpenerRef,
   });
 }
