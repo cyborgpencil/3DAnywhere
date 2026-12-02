@@ -23,6 +23,8 @@ export const COMMAND_CATALOG: readonly CommandEntry[] = [
   { id: 'edit.redo', label: 'Redo', shortcut: 'Ctrl+Y' },
   { id: 'edit.delete', label: 'Delete', shortcut: 'Delete' },
   { id: 'project.export', label: 'Export .3da', shortcut: 'Ctrl+S' },
+  { id: 'svg.import', label: 'Import SVG…', shortcut: 'Ctrl+I' },
+  { id: 'svg.export', label: 'Export sketch as SVG…', shortcut: 'Ctrl+Shift+E' },
 ];
 
 /** Case-insensitive name filter. An empty query returns every command. */

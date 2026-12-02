@@ -95,5 +95,33 @@ export {
   type ProjectArchive,
 } from './project/archive';
 
+export {
+  commandsForSvgImport,
+  SVG_JOIN_MM,
+  type SvgImportBuild,
+  type SvgImportPlace,
+} from './svg/svgEntities';
+export {
+  parseSvgMarkup,
+  parsedSvgSize,
+  SVG_MAX_CHARS,
+  SVG_MAX_DEPTH,
+  SVG_MAX_NODES,
+  type ParsedSvg,
+  type ParsedSvgShape,
+  type SvgImportOptions,
+} from './svg/svgImport';
+export {
+  resolveExportSketch,
+  shapesToPreviewSvg,
+  sketchToSvg,
+  svgFileName,
+  type SvgConstructionMode,
+  type SvgExportOptions,
+  type SvgExportUnit,
+} from './svg/svgExport';
+export { parseSvgPath, type UserCurve, type UserSubpath } from './svg/svgPath';
+export { detectedSvgUnit, MM_PER_SVG_UNIT, parseSvgLength, type SvgUnitName } from './svg/svgUnits';
+
 export { downloadFile, shareOrDownloadFile, type ShareOrDownloadResult } from './project/share';
 export { detectImportKind, fileNameWithExtension, type ImportFileKind } from './project/detectKind';

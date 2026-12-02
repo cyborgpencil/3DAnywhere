@@ -316,6 +316,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 ### Settings
 
 - **Settings** sits at the bottom of the **right rail** (`SettingsMenu`, replacing the old More menu; decided 2026-11-30). It holds project/file commands, `About` (app version and licence summary), and `Command search` (`/` or `Ctrl+K`).
+- _Guess (2026-12-01):_ on desktop, Settings and Files also list **Import SVG…** (`Ctrl+I`) and **Export sketch as SVG…** (`Ctrl+Shift+E`). The phone inner screen does not show those rows.
 - **Units** (2026-11-28): millimetres are the default; **inches** are a display setting (details in §7).
 - _Guess of other settings:_ storage status (used / available, last export); a way to export the diagnostics log. Snap defaults stay in the Snap menu.
 
@@ -347,6 +348,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 | Ctrl+S                 | Export a `.3da` project file                                 |
 | / or Ctrl+K            | Command search                                               |
 
+- **Desktop SVG shortcuts (guess, 2026-12-01):** `Ctrl+I` imports an SVG into the active sketch, or a new XY sketch when none is active or Extrude is open. `Ctrl+Shift+E` exports the active sketch, or the Outliner selection when that is a sketch. Plain `E` stays Extrude. These two shortcuts and their menu rows are desktop only. Details are in §15.
 - **Command search:** a box that filters tools and commands by name. It opens from `/` or `Ctrl+K` and from **Settings**. Arrow keys move the highlight; Enter runs the highlighted command; Escape closes the box.
 
 ### stylus
@@ -404,6 +406,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
     - Per-tab lock state (Part or Sketch tab) is ephemeral (not saved in `.3da` project files), and entering a sketch clears the lock.
   - View cube two-way guesses (2026-12-01, to confirm): dragging the cube uses the canvas orbit and a grab / grabbing cursor; a face-centre click still locks in Ortho (`Shift` locks the opposite); an edge or corner click snaps to that 45° or iso view, keeps Ortho or Persp, and clears a face lock.
   - Command search, measure, construction (2026-12-01, to confirm): `/` and `Ctrl+K` open command search; `M` measures the sketch-plane distance between two clicks in the hint pill (not a 3D edge). Construct toggles the selected sketch point, or the next clicked point or curve, to dashed construction geometry. No construct shortcut. Spline, Move, Rotate, and Scale stay disabled.
+  - SVG import and export (2026-12-01, to confirm): desktop Settings and Files import an SVG (dialog first, including a canvas drop) and export the sketch. Circular curves become arcs; other curves become polylines, not splines. Y flips so SVG down is sketch −Y. Units become millimetres (px at 96 dpi). Ends closer than 0.01 mm join so a closed shape can extrude. Export is millimetres by default, the view box fits the geometry plus 2 mm, and construction geometry is omitted unless the dialog is set to dashed. `Ctrl+I` and `Ctrl+Shift+E`. The phone inner screen is unchanged.
   - View cube fixes guesses (2026-12-01, to confirm):
     - Entering 3D / Part view or opening Extrude uses `iso-se` (`1, -1, 1`) so the canvas and cube show `FRONT`, `RIGHT`, and `TOP` matching `view-cube-01-rotate-lock.png`.
     - Cube SVG is `128 × 128 px` (`CUBE_SVG_SCALE = 36`, `72 px` edge, `13 px` bold labels on all 6 faces including `BOTTOM`, `9 px` lock badge) inside a `226 × 222 px` card (`CUBE_ORIGIN_IN_CARD = { x: 76, y: 94 }`), with `0` extra bottom gap on the inner screen (`752 × 835`) so the card clears `STR` above and bottom tabs below, and `8 * scale` bottom gap on desktop (`1024 × 640`, `1280 × 720`, `2560 × 1600`) to stay clear of `STR`, `NumberPad`, and bottom tabs.
