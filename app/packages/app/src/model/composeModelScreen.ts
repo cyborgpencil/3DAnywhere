@@ -110,6 +110,11 @@ function buildExtrudeAndMoveChrome(
   };
 }
 
+/** Gizmo pill text, named like the Move card's ("Extrude 1 · Move · ..."). */
+function gizmoHint(selectionName: string, detail: string): string {
+  return selectionName === '' ? `Move · ${detail}` : `${selectionName} · Move · ${detail}`;
+}
+
 /**
  * One Move entry point (DE-21 merge guess): with solids selected in Part / 3D view (no active
  * sketch) `G` / rail Move opens the 3D gizmo; anything else (whole sketches, sketch entities,
@@ -187,9 +192,12 @@ export function composeModelScreenProps(
       canMove: true,
       hint: move.open
         ? (move.hint ?? undefined)
-        : editingMovePad
-          ? 'type a distance · Tab next · Enter OK · Esc cancel'
-          : modelUi.moveGizmo.moveHint,
+        : gizmoHint(
+            move.selectionName,
+            editingMovePad
+              ? 'type a distance · Tab next · Enter OK · Esc cancel'
+              : modelUi.moveGizmo.moveHint,
+          ),
       onMove: () => {
         pad.clearPad();
         setOpenMenu('none');

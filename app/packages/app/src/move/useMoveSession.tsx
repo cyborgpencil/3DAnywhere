@@ -35,6 +35,8 @@ export type MoveSession = {
   readonly cancel: () => boolean;
   readonly apply: () => void;
   readonly hint: string | null;
+  /** What the current selection would move ("Extrude 1", "Sketch 2"); '' when nothing. */
+  readonly selectionName: string;
   /** Entity ids picked inside the sketch while the card is open (for the canvas highlight). */
   readonly pickedIds: readonly NodeId[];
   readonly bridge: CustomNumberPadBridge;
@@ -181,5 +183,19 @@ export function useMoveSession(deps: UseMoveSessionDeps): MoveSession {
   };
   const hint = open ? (blocked ?? moveHint(doc, selection, inSketch)) : null;
   const pickedIds = open && inSketch ? picks.entityIds : NO_IDS;
-  return { open, start, cancel, apply, hint, pickedIds, bridge, onTap: picks.onTap, renderPanel };
+  const selectionName = isEmptyMoveSelection(selection)
+    ? ''
+    : describeMoveSelection(doc, selection);
+  return {
+    open,
+    start,
+    cancel,
+    apply,
+    hint,
+    selectionName,
+    pickedIds,
+    bridge,
+    onTap: picks.onTap,
+    renderPanel,
+  };
 }

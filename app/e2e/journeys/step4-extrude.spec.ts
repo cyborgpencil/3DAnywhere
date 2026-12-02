@@ -140,7 +140,8 @@ async function verifyDesktopMoveGizmo(page: Page, harness: HarnessClient): Promi
 
   // Clear solid selection by clicking empty viewport space so subsequent Look-at checks target origin.
   await page.mouse.click(canvasBox.x + canvasBox.width - 200, canvasBox.y + 120);
-  await expect(page.getByTestId('rail-move')).toBeDisabled();
+  // Move stays enabled with nothing selected; it says "Select something to move" (move.spec.ts).
+  await expect(page.getByTestId('move-gizmo-layer')).toHaveCount(0);
 }
 
 test.describe('step 4 extrude and timeline journey', () => {
