@@ -4,6 +4,7 @@ import {
   updateFeatureCommand,
   type ExtrudeDirection,
   type Feature,
+  type GeometryFeature,
   type NodeId,
 } from '@3da/core';
 import type { ModelSelectionRef } from '@3da/render';
@@ -63,7 +64,7 @@ function previewFeature(next: ExtrudeDraft): Feature {
 }
 
 function draftFromFeature(
-  feature: Feature,
+  feature: GeometryFeature,
   selected: readonly ModelSelectionRef[],
   meshes: readonly BodyMeshView[],
 ): ExtrudeDraft {
@@ -100,7 +101,7 @@ export type ExtrudeSession = {
   readonly editingFeatureId: NodeId | null;
   readonly selectedFeatureId: NodeId | null;
   readonly setSelectedFeatureId: (id: NodeId | null) => void;
-  readonly openExtrude: (feature?: Feature) => void;
+  readonly openExtrude: (feature?: GeometryFeature) => void;
   readonly updateDraft: (patch: Partial<ExtrudeDraft>) => void;
   readonly applyDraft: () => void;
   readonly cancelDraft: () => void;
@@ -181,7 +182,10 @@ function applyDraftPatch(
   return merged;
 }
 
-function resolveExtrudeOpenDraft(deps: ExtrudeSessionDeps, feature?: Feature): ExtrudeDraft | null {
+function resolveExtrudeOpenDraft(
+  deps: ExtrudeSessionDeps,
+  feature?: GeometryFeature,
+): ExtrudeDraft | null {
   const targetSketch = feature?.sketchId ?? deps.sketchId;
   if (targetSketch === null || !deps.sketchHasProfile(targetSketch)) {
     deps.showToast('Draw something before Extrude', 'warn');
@@ -221,7 +225,7 @@ export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
   );
 
   const openExtrude = useCallback(
-    (feature?: Feature) => {
+    (feature?: GeometryFeature) => {
       const next = resolveExtrudeOpenDraft(deps, feature);
       if (next === null) return;
       setEditingFeatureId(feature?.id ?? null);

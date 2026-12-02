@@ -1,5 +1,5 @@
-import type { Feature, RollbackTarget } from '@3da/core';
-import type { KernelProfile2D } from '../protocol/types';
+import type { Feature, MoveFeature, RollbackTarget } from '@3da/core';
+import type { KernelProfile2D, KernelShapeSummary } from '../protocol/types';
 
 export type FilteredFeatures = {
   readonly active: readonly Feature[];
@@ -64,4 +64,24 @@ export function createKeepLastGoodState<T>(): KeepLastGoodState<T> {
       lastGood = null;
     },
   };
+}
+
+/** True for a Move that translates kernel solids (sketch, plane and entity moves are document-only). */
+export function isSolidMove(feature: Feature): feature is MoveFeature {
+  return feature.kind === 'move' && feature.targetKind === 'solid';
+}
+
+/** Indexes of the built shapes a solid Move translates (matched by feature id or handle id). */
+export function movedShapeIndexes(
+  feature: MoveFeature,
+  built: readonly Pick<KernelShapeSummary, 'handleId' | 'featureId'>[],
+): number[] {
+  const indexes: number[] = [];
+  built.forEach((shape, index) => {
+    const hit =
+      feature.targetIds.includes(shape.handleId) ||
+      (shape.featureId !== null && feature.targetIds.includes(shape.featureId));
+    if (hit) indexes.push(index);
+  });
+  return indexes;
 }

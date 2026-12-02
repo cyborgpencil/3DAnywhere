@@ -1,9 +1,18 @@
-import { getComponentNode, type ProjectDocument } from '@3da/core';
+import { getComponentNode, type Feature, type ProjectDocument } from '@3da/core';
 
-/** Stable signature of feature and sketch geometry that should trigger a committed rebuild. */
-export function rebuildSignature(doc: ProjectDocument): string {
-  const component = getComponentNode(doc, doc.activeComponentId);
-  const features = (component?.features ?? []).map((feature) => ({
+function featureSignature(feature: Feature) {
+  if (feature.kind === 'move') {
+    return {
+      id: feature.id,
+      kind: feature.kind,
+      suppressed: feature.suppressed,
+      targetKind: feature.targetKind,
+      targets: feature.targetIds,
+      sketchId: feature.sketchId ?? null,
+      deltaMm: feature.deltaMm,
+    };
+  }
+  return {
     id: feature.id,
     kind: feature.kind,
     suppressed: feature.suppressed,
@@ -13,21 +22,33 @@ export function rebuildSignature(doc: ProjectDocument): string {
     sketchId: feature.sketchId,
     profileId: feature.profileId,
     targets: feature.kind === 'cut' ? feature.targetBodyIds : [],
-  }));
+  };
+}
+
+/** Stable signature of feature and sketch geometry that should trigger a committed rebuild. */
+export function rebuildSignature(doc: ProjectDocument): string {
+  const component = getComponentNode(doc, doc.activeComponentId);
+  const features = (component?.features ?? []).map(featureSignature);
   const sketches = Object.values(doc.nodes)
     .filter((node) => node.kind === 'sketch')
     .map((node) => ({
       id: node.id,
+      planeId: node.planeId,
       // Full entity records, so point moves (node drag, solver moves) and circle or arc edits
       // rebuild the solid, not only added or removed entities.
       entities: Object.entries(node.entities).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
       dimensions: Object.entries(node.dimensions).map(([id, dim]) => [id, dim.value]),
     }));
+  // Plane frames feed every profile, so moving a sketch plane rebuilds the extrudes built on it.
+  const planes = Object.values(doc.nodes)
+    .filter((node) => node.kind === 'plane')
+    .map((node) => [node.id, node.originMm, node.normal, node.xAxis]);
   return JSON.stringify({
     active: doc.activeComponentId,
     rollback: component?.rollback ?? null,
     features,
     sketches,
+    planes,
   });
 }
 

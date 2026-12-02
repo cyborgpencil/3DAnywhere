@@ -33,6 +33,9 @@ export {
   type ExtrudeDirection,
   type ExtrudeFeature,
   type Feature,
+  type GeometryFeature,
+  type MoveFeature,
+  type MoveTargetKind,
   type FeatureBase,
   type FeatureStatus,
   type FolderNode,
@@ -102,6 +105,7 @@ export {
 } from './commands/treeCommands';
 
 export { duplicateNodeCommand } from './commands/treeDuplicate';
+export { setSketchPlaneCommand, translatePlaneCommand } from './commands/moveCommands';
 export { renameProjectCommand } from './commands/projectCommands';
 
 export {

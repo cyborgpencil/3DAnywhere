@@ -214,7 +214,7 @@ export function useModelWorkspace(
     onSelectFeature: extrude.setSelectedFeatureId,
     onEditFeature: (featureId) => {
       const feature = features.find((item) => item.id === featureId);
-      if (feature) extrude.openExtrude(feature);
+      if (feature && feature.kind !== 'move') extrude.openExtrude(feature);
     },
     ...timeline,
     selectEnabled: s.doc.activeSketchId === null && s.kernelStatus === 'ready',

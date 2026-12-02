@@ -1,5 +1,11 @@
 import type { NodeId } from '../document/ids';
-import type { ComponentNode, Feature, ProjectDocument, RollbackTarget } from '../document/types';
+import type {
+  ComponentNode,
+  Feature,
+  GeometryFeature,
+  ProjectDocument,
+  RollbackTarget,
+} from '../document/types';
 import { createCommand } from './createCommand';
 import { castDraft, type Draft } from './immer';
 import type { Command } from './types';
@@ -38,7 +44,9 @@ export function addFeatureCommand(componentId: NodeId, feature: Feature): Comman
 export function updateFeatureCommand(
   componentId: NodeId,
   featureId: NodeId,
-  patch: Partial<Omit<Feature, 'id' | 'kind'>> & { readonly targetBodyIds?: readonly NodeId[] },
+  patch: Partial<Omit<GeometryFeature, 'id' | 'kind'>> & {
+    readonly targetBodyIds?: readonly NodeId[];
+  },
 ): Command {
   return createCommand('feature.update', 'Update feature', (draft) => {
     const component = requireComponent(draft, componentId);
@@ -46,6 +54,9 @@ export function updateFeatureCommand(
     const current = component.features[index];
     if (!current) {
       throw new Error(`Feature "${featureId}" is missing.`);
+    }
+    if (current.kind === 'move') {
+      throw new Error('A Move feature has no parameters to update.');
     }
     if (current.kind === 'cut') {
       const targets = patch.targetBodyIds ?? current.targetBodyIds;
