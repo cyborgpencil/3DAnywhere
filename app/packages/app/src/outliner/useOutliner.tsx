@@ -21,6 +21,7 @@ const FOLD_X = 376;
 
 export type OutlinerWorkspace = {
   readonly open: boolean;
+  readonly selectedNodeId: NodeId | null;
   readonly selectedSketchId: NodeId | null;
   readonly toggle: () => void;
   readonly close: () => void;
@@ -35,6 +36,7 @@ function selectNode(runtime: AppRuntime, nodeId: NodeId): void {
   }
   if (node?.kind === 'sketch') {
     runtime.store.dispatch(setActiveSketchCommand(nodeId));
+    runtime.setLockedFace(null);
     const camera = runtime.store.getCamera();
     runtime.store.setCamera(
       lookAtPlaneFrame(camera, getActivePlaneFrame(runtime.store.getDocument())),
@@ -101,13 +103,14 @@ export function useOutliner(runtime: AppRuntime): OutlinerWorkspace {
   const [floatLeft, setFloatLeft] = useState(16);
   const [floatTop, setFloatTop] = useState(60);
   const [selectedId, setSelectedId] = useState<NodeId | null>(null);
+  const effectiveSelectedId = selectedId !== null && doc.nodes[selectedId] ? selectedId : null;
   const [menuId, setMenuId] = useState<NodeId | null>(null);
   const [renamingId, setRenamingId] = useState<NodeId | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const rows = useMemo(() => buildOutlinerRows(doc, search), [doc, search]);
   const actions = buildOutlinerActions({
     runtime,
-    selectedId,
+    selectedId: effectiveSelectedId,
     setSelectedId,
     setMenuId,
     setRenamingId,
@@ -128,11 +131,13 @@ export function useOutliner(runtime: AppRuntime): OutlinerWorkspace {
     ),
   });
   const selectedSketchId =
-    selectedId !== null && doc.nodes[selectedId]?.kind === 'sketch' ? selectedId : null;
+    effectiveSelectedId !== null && doc.nodes[effectiveSelectedId]?.kind === 'sketch'
+      ? effectiveSelectedId
+      : null;
   const panel = open ? (
     <OutlinerPanel
       rows={rows}
-      selectedId={selectedId}
+      selectedId={effectiveSelectedId}
       search={search}
       docked={docked}
       floatLeft={floatLeft}
@@ -146,6 +151,7 @@ export function useOutliner(runtime: AppRuntime): OutlinerWorkspace {
   ) : null;
   return {
     open,
+    selectedNodeId: effectiveSelectedId,
     selectedSketchId,
     toggle: () => {
       setOpen((value) => !value);

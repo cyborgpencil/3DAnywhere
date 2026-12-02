@@ -73,118 +73,190 @@ async function resetReady(page: Page): Promise<ReturnType<typeof createHarnessCl
 }
 
 test.describe('view cube parity with the earlier app', () => {
-  test('face taps, under-4px tap vs drag, cube-drag orbit, 6-button fan, and Fit all work together', async ({
+  test('camera-synced cube, face lock + Ortho, canvas orbit lock vs cube/middle drag, 6-button fan, and Fit', async ({
     page,
   }, testInfo) => {
     await page.goto('/');
     const driver = await createInputDriver(page, testInfo);
     try {
       const harness = await resetReady(page);
+      const vp = page.viewportSize();
+      if (!vp) throw new Error('Missing viewport');
 
-      // 84 px cube with 6 fan buttons, no satellites or drag handle.
+      // 84 px camera-synced SVG cube with redesigned 6-button fan, no satellites or drag handle.
       const cube = await box(page, 'view-cube');
       expect(Math.round(cube.width)).toBe(84);
       expect(Math.round(cube.height)).toBe(84);
+      await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-view-locked', 'none');
+      await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-projection', 'ortho');
       await expect(page.getByTestId('view-cube-face-top')).toHaveText('TOP');
-      await expect(page.getByTestId('view-cube-face-front')).toHaveText('FRT');
-      await expect(page.getByTestId('view-cube-face-right')).toHaveText('RGT');
+      await expect(page.getByTestId('view-cube-face-front')).toHaveCount(0);
+      await expect(page.getByTestId('view-cube-face-right')).toHaveCount(0);
       await expect(page.locator('[data-testid^="view-cube-sat-"]')).toHaveCount(0);
       await expect(page.getByTestId('view-cube-drag-handle')).toHaveCount(0);
+      await expect(page.getByTestId('view-cube-home')).toHaveCount(0);
+      await expect(page.getByTestId('view-cube-zoom-in')).toHaveCount(0);
+      await expect(page.getByTestId('view-cube-iso')).toHaveCount(0);
       await expect(page.getByTestId('view-tools').locator('button')).toHaveCount(6);
 
       await expectV2Screenshot(page, 'view-cube-fan.png');
 
-      // Face taps and Shift+click opposite face.
-      for (const [face, label] of [
-        ['front', 'Front'],
-        ['right', 'Right'],
-        ['top', 'Top'],
-      ] as const) {
-        await driver.tap(await canvasOffsetOf(page, `view-cube-face-${face}`));
-        await expect(page.getByTestId('status-pill')).toHaveAttribute(
-          'data-view',
-          new RegExp(`^${label} ·`),
-        );
-      }
-      await page.getByTestId('view-cube-face-front').click({ modifiers: ['Shift'] });
-      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Back ·/);
+      await page.getByTestId('view-cube-fit').dispatchEvent('pointerdown', { pointerId: 1 });
+      await expect(page.getByTestId('status-pill')).toContainText('Fit all');
+      await page.getByTestId('view-cube-fit').dispatchEvent('pointerup', { pointerId: 1 });
 
-      // Under-4px press is a tap; longer drag orbits instead.
-      const face = await canvasOffsetOf(page, 'view-cube-face-front');
-      await driver.drag(face, { dx: face.dx + 3, dy: face.dy }, 3);
-      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Front ·/);
-
-      await page.getByTestId('view-cube-face-top').click();
-      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Top ·/);
-      const beforeDrag = await settledCamera(() => harness.readHarnessState());
-      const again = await canvasOffsetOf(page, 'view-cube-face-front');
-      await driver.drag(again, { dx: again.dx + 6, dy: again.dy }, 3);
-      const afterDrag = (await harness.readHarnessState()).camera;
-      expect(positionChanged(beforeDrag, afterDrag)).toBe(true);
-      await expect(page.getByTestId('status-pill')).not.toHaveAttribute('data-view', /^Front ·/);
-
-      // Cube drag orbits at bottom-right corner without moving the card.
-      const vp = page.viewportSize();
-      if (!vp) throw new Error('Missing viewport');
+      // Dragging the cube orbits at bottom-right without moving the card and rotates visible cube faces.
       const cardBefore = await box(page, 'view-cube-card');
       expect(cardBefore.x).toBeGreaterThan(vp.width / 2);
       expect(cardBefore.y).toBeGreaterThan(vp.height / 2);
       const camBeforeCube = (await harness.readHarnessState()).camera;
       const cubeCenter = await canvasOffsetOf(page, 'view-cube');
-      await driver.drag(cubeCenter, { dx: cubeCenter.dx + 90, dy: cubeCenter.dy + 40 }, 12);
+      await driver.drag(cubeCenter, { dx: cubeCenter.dx + 80, dy: cubeCenter.dy - 80 }, 10);
       expect(await box(page, 'view-cube-card')).toEqual(cardBefore);
       expect(positionChanged(camBeforeCube, (await harness.readHarnessState()).camera)).toBe(true);
+      await expect(page.getByTestId('view-cube-face-top')).toHaveText('TOP');
+      await expect(page.getByTestId('view-cube-face-front')).toHaveText('FRONT');
+      await expect(page.getByTestId('view-cube-face-right')).toHaveText('RIGHT');
 
-      // Six fan buttons: Look at, Zoom in / '-' key, Roll, Iso, Home, and Fit all.
-      await page.getByTestId('view-cube-look-at').click();
-      await page.waitForTimeout(400);
-      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
+      // Switch to Persp, then tap FRONT -> animates to Front · Ortho, enters locked state + badge + pill.
+      await page.getByTestId('view-cube-persp').click();
+      await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-projection', 'persp');
+      await driver.tap(await canvasOffsetOf(page, 'view-cube-face-front'));
+      await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-view-locked', 'front');
+      await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-projection', 'ortho');
+      await expect(page.getByTestId('view-cube-ortho')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('view-cube-face-front')).toHaveAttribute('data-locked', 'true');
+      await expect(page.getByTestId('view-cube-lock-badge')).toBeVisible();
+      await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Front locked · Ortho');
+      await settledCamera(() => harness.readHarnessState());
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Front · Ortho$/);
 
-      const startCam = await settledCamera(() => harness.readHarnessState());
-      await page.getByTestId('view-cube-zoom-in').click();
-      expect((await harness.readHarnessState()).camera.zoom).not.toBe(startCam.zoom);
-      await page.keyboard.press('-');
-      expect((await harness.readHarnessState()).camera.zoom).toBe(startCam.zoom);
+      // While locked: 1-finger/pen canvas drag does NOT orbit; pan still works; desktop middle-drag still orbits.
+      const lockedCam = await settledCamera(() => harness.readHarnessState());
+      if (testInfo.project.name === 'desktop-mouse') {
+        await driver.drag({ dx: -80, dy: 0 }, { dx: 40, dy: 60 }, 8);
+        expect(positionChanged(lockedCam, (await harness.readHarnessState()).camera)).toBe(false);
+        await driver.viewOrbit({ dx: -40, dy: 0 }, { dx: 80, dy: 60 }, 10);
+        expect(positionChanged(lockedCam, (await harness.readHarnessState()).camera)).toBe(true);
+        await expect(page.getByTestId('view-cube-card')).toHaveAttribute(
+          'data-view-locked',
+          'front',
+        );
+        await expect(page.getByTestId('view-cube-card')).toHaveAttribute(
+          'data-projection',
+          'ortho',
+        );
+      } else {
+        await driver.viewOrbit({ dx: -40, dy: 0 }, { dx: 100, dy: -60 }, 10);
+        expect(positionChanged(lockedCam, (await harness.readHarnessState()).camera)).toBe(false);
+      }
 
+      // Cube drag while locked still rotates freely, stays Ortho, and keeps the lock.
+      const camBeforeLockedCubeDrag = (await harness.readHarnessState()).camera;
+      await driver.drag(cubeCenter, { dx: cubeCenter.dx + 80, dy: cubeCenter.dy + 80 }, 10);
+      expect(
+        positionChanged(camBeforeLockedCubeDrag, (await harness.readHarnessState()).camera),
+      ).toBe(true);
+      await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-view-locked', 'front');
+      await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-projection', 'ortho');
+      await expect(page.getByTestId('view-cube-face-top')).toBeVisible();
+
+      // Tapping another face re-locks to that face.
+      await driver.tap(await canvasOffsetOf(page, 'view-cube-face-top'));
+      await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-view-locked', 'top');
+      await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Top locked · Ortho');
+      const topLockedCam = await settledCamera(() => harness.readHarnessState());
+
+      // 90° CW/CCW roll, Look at… (origin), and Fit work while locked and keep the lock.
       await page.getByTestId('view-cube-roll-right').click();
-      await page.waitForTimeout(400);
-      expect(upChanged(startCam, (await harness.readHarnessState()).camera)).toBe(true);
+      await page.waitForTimeout(350);
+      const rolledCam = await settledCamera(() => harness.readHarnessState());
+      expect(upChanged(topLockedCam, rolledCam)).toBe(true);
+      await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-view-locked', 'top');
+      await page.getByTestId('view-cube-roll-left').click();
+      await page.waitForTimeout(350);
+      const unrolledCam = await settledCamera(() => harness.readHarnessState());
+      expect(unrolledCam.up.x).toBeCloseTo(topLockedCam.up.x, 3);
+      expect(unrolledCam.up.y).toBeCloseTo(topLockedCam.up.y, 3);
 
-      await page.getByTestId('view-cube-iso').click();
-      await page.waitForTimeout(400);
-      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', '3d-view');
-
-      await page.getByTestId('view-cube-face-front').click();
-      await page.waitForTimeout(400);
-      const offHome = (await harness.readHarnessState()).camera;
-      await page.getByTestId('view-cube-home').click();
-      await page.waitForTimeout(400);
-      expect(positionChanged(offHome, (await harness.readHarnessState()).camera)).toBe(true);
-      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Top/);
-
-      // Fit all re-frames after zooming and panning away, and fan buttons stay in bounds >= 24 px.
-      await page.getByTestId('view-cube-fit').click();
-      await page.waitForTimeout(300);
-      const fitted = await settledCamera(() => harness.readHarnessState());
-      await page.getByTestId('view-cube-zoom-in').click();
-      await page.getByTestId('view-cube-zoom-in').click();
       await driver.viewPan({ dx: 0, dy: 0 }, { dx: 80, dy: 60 });
-      const moved = (await harness.readHarnessState()).camera;
-      expect(moved.zoom).not.toBeCloseTo(fitted.zoom, 3);
+      const pannedCam = (await harness.readHarnessState()).camera;
+      expect(pannedCam.target.x).not.toBeCloseTo(0, 1);
+      await page.getByTestId('view-cube-look-at').click();
+      await expect(page.getByTestId('status-pill')).toContainText('Looking at origin');
+      const originCam = await settledCamera(() => harness.readHarnessState());
+      expect(originCam.target.x).toBeCloseTo(0, 2);
+      expect(originCam.target.y).toBeCloseTo(0, 2);
+      expect(originCam.target.z).toBeCloseTo(0, 2);
+      await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-view-locked', 'top');
+
       await page.getByTestId('view-cube-fit').click();
-      await page.waitForTimeout(300);
+      await page.waitForTimeout(350);
+      const fitted = await settledCamera(() => harness.readHarnessState());
+      await page.keyboard.press('-');
+      await page.keyboard.press('-');
+      await driver.viewPan({ dx: 0, dy: 0 }, { dx: 80, dy: 60 });
+      expect((await harness.readHarnessState()).camera.zoom).not.toBeCloseTo(fitted.zoom, 3);
+      await page.getByTestId('view-cube-fit').click();
+      await page.waitForTimeout(350);
       const refit = await settledCamera(() => harness.readHarnessState());
       expect(refit.zoom).toBeCloseTo(fitted.zoom, 3);
       expect(refit.target.x).toBeCloseTo(fitted.target.x, 3);
       expect(refit.target.y).toBeCloseTo(fitted.target.y, 3);
+      await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-view-locked', 'top');
+
+      // Under-4px press on the locked face taps and unlocks; 1-finger canvas orbit works again.
+      const topCenter = await canvasOffsetOf(page, 'view-cube-face-top');
+      await driver.drag(topCenter, { dx: topCenter.dx + 3, dy: topCenter.dy }, 3);
+      await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-view-locked', 'none');
+      await expect(page.getByTestId('view-cube-lock-badge')).toHaveCount(0);
+      await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Sketch 1 · Select');
+
+      if (testInfo.project.name !== 'desktop-mouse') {
+        const beforeUnlockOrbit = (await harness.readHarnessState()).camera;
+        await driver.viewOrbit({ dx: -40, dy: 0 }, { dx: 80, dy: 60 }, 10);
+        expect(positionChanged(beforeUnlockOrbit, (await harness.readHarnessState()).camera)).toBe(
+          true,
+        );
+      }
+
+      // Tap face to lock, then tap Persp (and 'P') to unlock / toggle projection.
+      await page.getByTestId('view-cube-face-top').click();
+      await settledCamera(() => harness.readHarnessState());
+      await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-view-locked', 'top');
+      await page.getByTestId('view-cube-persp').click();
+      expect((await harness.readHarnessState()).camera.projection).toBe('perspective');
+      await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-view-locked', 'none');
+      await expect(page.getByTestId('view-cube-persp')).toHaveAttribute('aria-pressed', 'true');
+      await page.keyboard.press('p');
+      expect((await harness.readHarnessState()).camera.projection).toBe('orthographic');
+
+      // Shift+click opposite face and Outliner Sketch 1 Look at…
+      await page.getByTestId('view-cube-face-top').click({ modifiers: ['Shift'] });
+      await settledCamera(() => harness.readHarnessState());
+      await expect(page.getByTestId('view-cube-card')).toHaveAttribute(
+        'data-view-locked',
+        'bottom',
+      );
+      await expect(page.getByTestId('status-pill')).toHaveAttribute(
+        'data-view',
+        /^Bottom · Ortho$/,
+      );
+
+      await page.getByTestId('rail-pull-right').click();
+      await page.getByTestId('outliner-list').getByRole('button', { name: 'Sketch 1' }).click();
+      await page.getByTestId('outliner-close').click();
+      await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-view-locked', 'none');
+      await page.getByTestId('view-cube-look-at').click();
+      await expect(page.getByTestId('status-pill')).toContainText('Looking at Sketch 1');
 
       const fanIds = [
-        'view-cube-look-at',
-        'view-cube-home',
-        'view-cube-fit',
-        'view-cube-zoom-in',
-        'view-cube-iso',
+        'view-cube-ortho',
+        'view-cube-persp',
+        'view-cube-roll-left',
         'view-cube-roll-right',
+        'view-cube-fit',
+        'view-cube-look-at',
       ];
       for (const id of fanIds) {
         const b = await box(page, id);
@@ -195,9 +267,14 @@ test.describe('view cube parity with the earlier app', () => {
         expect(b.x + b.width).toBeLessThanOrEqual(vp.width);
         expect(b.y + b.height).toBeLessThanOrEqual(vp.height);
       }
-      await page.getByTestId('view-cube-fit').dispatchEvent('pointerdown', { pointerId: 1 });
-      await expect(page.getByTestId('status-pill')).toContainText('Fit all');
-      await page.getByTestId('view-cube-fit').dispatchEvent('pointerup', { pointerId: 1 });
+      if (testInfo.project.name === 'desktop-mouse') {
+        const perspBox = await box(page, 'view-cube-persp');
+        await page.mouse.move(perspBox.x + perspBox.width / 2, perspBox.y + perspBox.height / 2);
+        await page.waitForTimeout(450);
+        await expect(page.getByTestId('desktop-tooltip')).toContainText('Perspective');
+        await expect(page.getByTestId('desktop-tooltip')).toContainText('P');
+        await page.keyboard.press('Escape');
+      }
     } finally {
       await driver.dispose();
     }
@@ -224,8 +301,9 @@ test.describe('view cube parity with the earlier app', () => {
       }
       await page.setViewportSize({ width: 360, height: 787 });
       await expectCardInsideWindow(page);
-      await driver.tap(await canvasOffsetOf(page, 'view-cube-face-front'));
-      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Front ·/);
+      await driver.tap(await canvasOffsetOf(page, 'view-cube-face-top'));
+      await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-view-locked', 'top');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Top · Ortho$/);
       if (start) {
         await page.setViewportSize(start);
         await expectCardInsideWindow(page);

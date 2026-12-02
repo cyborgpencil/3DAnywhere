@@ -346,6 +346,7 @@ function useControllerScreenProps(deps: {
     showToast: deps.showToast,
     solids: modelUi.solids,
     selectedSolids: modelUi.selectedSolids,
+    outlinerSelectedNodeId: outliner.selectedNodeId,
     onButtonHint: ui.setButtonHint,
   });
   const assembled = assembleSketchScreenProps({

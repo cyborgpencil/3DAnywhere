@@ -1,5 +1,20 @@
-import { createDefaultCamera } from '@3da/core';
+import {
+  addNodeCommand,
+  addSketchEntityCommand,
+  createDefaultCamera,
+  createDocument,
+  createSketchCommand,
+  findBasePlaneId,
+  setActiveSketchCommand,
+} from '@3da/core';
 import { describe, expect, it } from 'vitest';
+import { lookAtFace, lookAtPoint, resolveLookAtTarget, type LookAtSolid } from './lookAt';
+import {
+  applyFaceTapLock,
+  applyProjectionChangeLock,
+  applyToggleProjectionLock,
+  formatLockedFaceName,
+} from './viewLock';
 import {
   cameraForNamedView,
   classifyNamedView,
@@ -8,6 +23,7 @@ import {
   lookAtSketchPlane,
   namedViewFromCubePick,
   rollCamera,
+  setProjection,
   SKETCH_PLANE_NORMALS,
   toggleProjection,
   viewModeFromCamera,
@@ -48,9 +64,15 @@ describe('view cube named views and sketch-normal detection', () => {
 
     const once = rollCamera(cam, 1);
     expect(once.up.x).not.toBeCloseTo(cam.up.x, 5);
+    const backRoll = rollCamera(once, -1);
+    expect(backRoll.up.x).toBeCloseTo(cam.up.x, 3);
+    expect(backRoll.up.y).toBeCloseTo(cam.up.y, 3);
     const full = rollCamera(rollCamera(rollCamera(once, 1), 1), 1);
     expect(full.up.x).toBeCloseTo(cam.up.x, 3);
     expect(full.up.y).toBeCloseTo(cam.up.y, 3);
+
+    expect(setProjection(cam, 'orthographic')).toBe(cam);
+    expect(setProjection(cam, 'perspective').projection).toBe('perspective');
 
     const topPersp = toggleProjection(cam);
     expect(topPersp.projection).toBe('perspective');
@@ -60,5 +82,181 @@ describe('view cube named views and sketch-normal detection', () => {
     const persp = toggleProjection(iso);
     expect(persp.projection).toBe('perspective');
     expect(toggleProjection(persp).projection).toBe('orthographic');
+
+    // Look at point, face, edge, body, multi-selection, sketch point, Outliner sketch, and origin.
+    const doc0 = createDocument({
+      idGenerator: (() => {
+        let i = 0;
+        return () => `id-${String(++i)}`;
+      })(),
+    });
+    const xyId = findBasePlaneId(doc0, 'XY') ?? '';
+    const d1 = createSketchCommand({ id: 'sk-1', planeId: xyId, name: 'Sketch 1' }).apply(
+      doc0,
+    ).nextDoc;
+    const d2 = setActiveSketchCommand('sk-1').apply(d1).nextDoc;
+    const d3 = addSketchEntityCommand('sk-1', {
+      id: 'pt-1',
+      kind: 'point',
+      xMm: 20,
+      yMm: 10,
+      construction: false,
+    }).apply(d2).nextDoc;
+    const doc = addNodeCommand({
+      id: 'body-1',
+      kind: 'body',
+      name: 'Body 1',
+      parentId: doc0.activeComponentId,
+      visible: true,
+      locked: false,
+      sourceFeatureId: 'feat-1',
+    }).apply(d3).nextDoc;
+    const solidTriGroups: LookAtSolid = {
+      handleId: 'h-1',
+      featureId: 'feat-1',
+      mesh: {
+        positionsMm: new Float32Array([0, 0, 0, 10, 0, 0, 10, 10, 0, 0, 10, 0]),
+        normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+        indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
+        faceGroups: [{ start: 0, count: 2, faceId: 2 }],
+        edgePositionsMm: new Float32Array([10, 0, 0, 10, 10, 0]),
+        edgeGroups: [{ start: 0, count: 2, edgeId: 0 }],
+      },
+    };
+    const solidIdxOffsetGroups: LookAtSolid = {
+      handleId: 'h-2',
+      featureId: 'feat-2',
+      mesh: {
+        positionsMm: new Float32Array([0, 0, 0, 20, 0, 0, 20, 20, 0, 0, 20, 0]),
+        normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+        indices: new Uint32Array([0, 1, 2, 0, 2, 3, 0, 1, 2]),
+        faceGroups: [{ start: 0, count: 6, faceId: 4 }],
+      },
+    };
+    expect(
+      resolveLookAtTarget({
+        doc,
+        solids: [],
+        selectedSolids: [],
+        selectedPointId: null,
+        outlinerSelectedNodeId: null,
+      }),
+    ).toEqual({ kind: 'point', center: { x: 0, y: 0, z: 0 }, label: 'origin' });
+    const faceHit = resolveLookAtTarget({
+      doc,
+      solids: [solidTriGroups],
+      selectedSolids: [{ kind: 'face', handleId: 'h-1', faceId: 2 }],
+      selectedPointId: null,
+      outlinerSelectedNodeId: null,
+    });
+    expect(faceHit).toEqual({
+      kind: 'face',
+      center: { x: 5, y: 5, z: 0 },
+      normal: { x: 0, y: 0, z: 1 },
+      label: 'Face 3',
+    });
+    const idxOffsetFace = resolveLookAtTarget({
+      doc,
+      solids: [solidIdxOffsetGroups],
+      selectedSolids: [{ kind: 'face', handleId: 'h-2', faceId: 4 }],
+      selectedPointId: null,
+      outlinerSelectedNodeId: null,
+    });
+    expect(idxOffsetFace).toEqual({
+      kind: 'face',
+      center: { x: 10, y: 10, z: 0 },
+      normal: { x: 0, y: 0, z: 1 },
+      label: 'Face 5',
+    });
+    expect(
+      resolveLookAtTarget({
+        doc,
+        solids: [solidTriGroups],
+        selectedSolids: [{ kind: 'edge', handleId: 'h-1', edgeId: 0 }],
+        selectedPointId: null,
+        outlinerSelectedNodeId: null,
+      }),
+    ).toEqual({ kind: 'point', center: { x: 10, y: 5, z: 0 }, label: 'Edge 1' });
+    expect(
+      resolveLookAtTarget({
+        doc,
+        solids: [solidTriGroups],
+        selectedSolids: [{ kind: 'body', handleId: 'h-1' }],
+        selectedPointId: null,
+        outlinerSelectedNodeId: null,
+      }),
+    ).toEqual({ kind: 'point', center: { x: 5, y: 5, z: 0 }, label: 'Body 1' });
+    expect(
+      resolveLookAtTarget({
+        doc,
+        solids: [solidTriGroups],
+        selectedSolids: [
+          { kind: 'face', handleId: 'h-1', faceId: 2 },
+          { kind: 'edge', handleId: 'h-1', edgeId: 0 },
+        ],
+        selectedPointId: null,
+        outlinerSelectedNodeId: null,
+      }).label,
+    ).toBe('selection');
+    expect(
+      resolveLookAtTarget({
+        doc,
+        solids: [],
+        selectedSolids: [],
+        selectedPointId: 'pt-1',
+        outlinerSelectedNodeId: null,
+      }),
+    ).toEqual({ kind: 'point', center: { x: 20, y: 10, z: 0 }, label: 'Point' });
+    expect(
+      resolveLookAtTarget({
+        doc,
+        solids: [],
+        selectedSolids: [],
+        selectedPointId: null,
+        outlinerSelectedNodeId: 'sk-1',
+      }),
+    ).toEqual({ kind: 'point', center: { x: 20, y: 10, z: 0 }, label: 'Sketch 1' });
+    const shifted = lookAtPoint(iso, { x: 20, y: 10, z: 0 });
+    expect(shifted.target).toEqual({ x: 20, y: 10, z: 0 });
+    expect(shifted.up).toEqual(iso.up);
+    const faced = lookAtFace(iso, { x: 5, y: 5, z: 0 }, { x: 0, y: -1, z: 0 });
+    expect(faced.target).toEqual({ x: 5, y: 5, z: 0 });
+    expect(faced.position.y).toBeLessThan(0);
+
+    // View-lock state machine
+    expect(
+      (['front', 'back', 'left', 'right', 'top', 'bottom'] as const).map((f) =>
+        formatLockedFaceName(f),
+      ),
+    ).toEqual(['Front', 'Back', 'Left', 'Right', 'Top', 'Bottom']);
+
+    const lockFromPersp = applyFaceTapLock(persp, null, 'front');
+    expect(lockFromPersp.lockedFace).toBe('front');
+    expect(lockFromPersp.animated).toBe(true);
+    expect(lockFromPersp.camera.projection).toBe('orthographic');
+    expect(classifyNamedView(lockFromPersp.camera)).toBe('front');
+
+    const relockRight = applyFaceTapLock(lockFromPersp.camera, lockFromPersp.lockedFace, 'right');
+    expect(relockRight.lockedFace).toBe('right');
+    expect(relockRight.animated).toBe(true);
+    expect(relockRight.camera.projection).toBe('orthographic');
+    expect(classifyNamedView(relockRight.camera)).toBe('right');
+
+    const unlockSame = applyFaceTapLock(relockRight.camera, relockRight.lockedFace, 'right');
+    expect(unlockSame.lockedFace).toBeNull();
+    expect(unlockSame.animated).toBe(false);
+    expect(unlockSame.camera).toBe(relockRight.camera);
+
+    const keepOrtho = applyProjectionChangeLock(relockRight.camera, 'right', 'orthographic');
+    expect(keepOrtho.lockedFace).toBe('right');
+    expect(keepOrtho.camera.projection).toBe('orthographic');
+
+    const perspUnlock = applyProjectionChangeLock(relockRight.camera, 'right', 'perspective');
+    expect(perspUnlock.lockedFace).toBeNull();
+    expect(perspUnlock.camera.projection).toBe('perspective');
+
+    const toggledUnlock = applyToggleProjectionLock(relockRight.camera, 'right');
+    expect(toggledUnlock.lockedFace).toBeNull();
+    expect(toggledUnlock.camera.projection).toBe('perspective');
   });
 });

@@ -4,19 +4,25 @@ import {
   findBasePlaneId,
   setActiveSketchCommand,
   type BasePlaneName,
+  type CameraProjection,
   type InputModifiers,
+  type NodeId,
 } from '@3da/core';
 import {
-  cameraDistance,
-  cameraForNamedView,
+  applyFaceTapLock,
+  applyProjectionChangeLock,
+  applyToggleProjectionLock,
   defaultIsoCamera,
   fitCameraToSketchPoints,
-  homeCamera,
   lookAtPlaneFrame,
-  namedViewFromCubePick,
+  lookAtTarget,
+  resolveLookAtTarget,
   rollCamera,
-  toggleProjection,
+  setProjection,
   type CubeFace,
+  type LookAtSelectionRef,
+  type LookAtSolid,
+  type LookAtTarget,
 } from '../../features/view-cube/src/index';
 import type { AppRuntime } from './runtime';
 import { animateCameraTo, cancelCameraAnimation } from './cameraAnimation';
@@ -55,33 +61,52 @@ export function createSketchOnBasePlane(runtime: AppRuntime, plane: BasePlaneNam
   if (!planeId) return;
   const id = runtime.nextId();
   runtime.store.dispatch(createSketchCommand({ id, planeId }));
+  runtime.setLockedFace(null);
   lookAtActiveSketch(runtime);
 }
 
-export function applyNamedCubeView(
-  runtime: AppRuntime,
-  face: CubeFace,
-  u: number,
-  v: number,
-): void {
+export function applyCubeFaceTap(runtime: AppRuntime, face: CubeFace): void {
   const cam = runtime.store.getCamera();
-  const named = namedViewFromCubePick(face, u, v);
-  setCam(
-    runtime,
-    cameraForNamedView(named, cam.target, cameraDistance(cam), cam.projection, cam.zoom),
-  );
-}
-
-export function applyIsoCorner(runtime: AppRuntime): void {
-  setCam(runtime, defaultIsoCamera(runtime.store.getCamera()));
+  const next = applyFaceTapLock(cam, runtime.getLockedFace(), face);
+  runtime.setLockedFace(next.lockedFace);
+  if (!next.animated) {
+    return;
+  }
+  if (cam.projection !== next.camera.projection) {
+    runtime.store.setCamera(setProjection(cam, next.camera.projection));
+  }
+  setCam(runtime, next.camera, true);
 }
 
 export function applyRoll(runtime: AppRuntime, sign: 1 | -1): void {
   setCam(runtime, rollCamera(runtime.store.getCamera(), sign));
 }
 
-export function applyHome(runtime: AppRuntime): void {
-  setCam(runtime, homeCamera());
+export function applyLookAtSelection(
+  runtime: AppRuntime,
+  selection: {
+    readonly solids: readonly LookAtSolid[];
+    readonly selectedSolids: readonly LookAtSelectionRef[];
+    readonly selectedPointId: NodeId | null;
+    readonly outlinerSelectedNodeId: NodeId | null;
+  },
+): LookAtTarget {
+  const target = resolveLookAtTarget({
+    doc: runtime.store.getDocument(),
+    ...selection,
+  });
+  setCam(runtime, lookAtTarget(runtime.store.getCamera(), target), true);
+  return target;
+}
+
+export function applySetProjection(runtime: AppRuntime, projection: CameraProjection): void {
+  const next = applyProjectionChangeLock(
+    runtime.store.getCamera(),
+    runtime.getLockedFace(),
+    projection,
+  );
+  runtime.setLockedFace(next.lockedFace);
+  setCam(runtime, next.camera, false);
 }
 
 export function applyFitAll(runtime: AppRuntime): void {
@@ -111,7 +136,9 @@ export function applyClusterZoom(runtime: AppRuntime, scaleOut: boolean): void {
 }
 
 export function applyToggleProjection(runtime: AppRuntime): void {
-  setCam(runtime, toggleProjection(runtime.store.getCamera()), false);
+  const next = applyToggleProjectionLock(runtime.store.getCamera(), runtime.getLockedFace());
+  runtime.setLockedFace(next.lockedFace);
+  setCam(runtime, next.camera, false);
 }
 
 export function applyOrbitDrag(

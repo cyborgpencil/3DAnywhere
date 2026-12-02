@@ -1,7 +1,7 @@
 import type { CameraState, Vec3 } from '@3da/core';
 
-/** Named-view snap length (matches the earlier app's cube). */
-export const SNAP_DURATION_MS = 200;
+/** Named-view / Look-at snap length (250 ms, instant under prefers-reduced-motion). */
+export const SNAP_DURATION_MS = 250;
 
 function length(v: Vec3): number {
   return Math.hypot(v.x, v.y, v.z);

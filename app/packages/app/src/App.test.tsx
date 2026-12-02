@@ -344,15 +344,57 @@ describe('App shell, storage recovery, and update prompt', () => {
     expect(findByTestId(h8.rootEl, 'view-cube-drag-handle')).toBeNull();
     expect(findByTestId(h8.rootEl, 'view-cube-sat-top')).toBeNull();
     for (const id of [
-      'view-cube-look-at',
-      'view-cube-home',
-      'view-cube-fit',
-      'view-cube-zoom-in',
-      'view-cube-iso',
+      'view-cube-projection',
+      'view-cube-ortho',
+      'view-cube-persp',
+      'view-cube-roll-left',
       'view-cube-roll-right',
+      'view-cube-fit',
+      'view-cube-look-at',
     ]) {
       expect(findByTestId(h8.rootEl, id)).not.toBeNull();
     }
+    for (const removedId of ['view-cube-home', 'view-cube-zoom-in', 'view-cube-iso']) {
+      expect(findByTestId(h8.rootEl, removedId)).toBeNull();
+    }
+    const orthoBtn = findByTestId(h8.rootEl, 'view-cube-ortho') as HTMLButtonElement;
+    const perspBtn = findByTestId(h8.rootEl, 'view-cube-persp') as HTMLButtonElement;
+    expect(orthoBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(perspBtn.getAttribute('aria-pressed')).toBe('false');
+    act(() => {
+      perspBtn.click();
+    });
+    expect(h8.runtime.store.getCamera().projection).toBe('perspective');
+    expect(perspBtn.getAttribute('aria-pressed')).toBe('true');
+    act(() => {
+      orthoBtn.click();
+    });
+    expect(h8.runtime.store.getCamera().projection).toBe('orthographic');
+    expect(orthoBtn.getAttribute('aria-pressed')).toBe('true');
+
+    // View-cube lock state: attributes, status pill, per-tab isolation, sketch-entry clear, Persp unlock
+    const cubeCard = findByTestId(h8.rootEl, 'view-cube-card');
+    expect(cubeCard?.getAttribute('data-view-locked')).toBe('none');
+    expect(cubeCard?.getAttribute('data-projection')).toBe('ortho');
+    expect(findByTestId(h8.rootEl, 'view-cube-face-top')?.textContent).toBe('TOP');
+    expect(findByTestId(h8.rootEl, 'view-cube-face-front')).toBeNull();
+    act(() => {
+      findByTestId(h8.rootEl, 'view-cube-face-top')?.dispatchEvent(
+        new MouseEvent('click', { bubbles: true }),
+      );
+    });
+    expect(cubeCard?.getAttribute('data-view-locked')).toBe('top');
+    expect(cubeCard?.getAttribute('data-projection')).toBe('ortho');
+    expect(findByTestId(h8.rootEl, 'view-cube-lock-badge')).not.toBeNull();
+    expect(pill?.textContent).toBe('Untitled · Top locked · Ortho');
+    act(() => {
+      perspBtn.click();
+    });
+    expect(cubeCard?.getAttribute('data-view-locked')).toBe('none');
+    expect(cubeCard?.getAttribute('data-projection')).toBe('persp');
+    act(() => {
+      orthoBtn.click();
+    });
     expect(findByTestId(h8.rootEl, 'app-shell')?.getAttribute('data-kernel-status')).toBe('ready');
     expect(findByTestId(h8.rootEl, 'snap-active-dot')).not.toBeNull();
     expect(findByTestId(h8.rootEl, 'bottom-tabs')).not.toBeNull();
@@ -381,10 +423,26 @@ describe('App shell, storage recovery, and update prompt', () => {
       partBtn.click();
     });
     expect(pill?.textContent).toBe('Untitled · Part 1 · Select');
+    expect(cubeCard?.getAttribute('data-view-locked')).toBe('none');
+    act(() => {
+      findByTestId(h8.rootEl, 'view-cube-face-top')?.dispatchEvent(
+        new MouseEvent('click', { bubbles: true }),
+      );
+    });
+    expect(cubeCard?.getAttribute('data-view-locked')).toBe('top');
+    expect(pill?.textContent).toBe('Untitled · Top locked · Ortho');
     expect(findByTestId(h8.rootEl, 'rail-select')?.getAttribute('aria-pressed')).toBe('true');
     expect(findByTestId(h8.rootEl, 'rail-part-extrude')?.hasAttribute('disabled')).toBe(true);
 
     const sketchBtn = findByTestId(h8.rootEl, 'mode-sketch') as HTMLButtonElement;
+    act(() => {
+      sketchBtn.click();
+    });
+    expect(cubeCard?.getAttribute('data-view-locked')).toBe('none');
+    act(() => {
+      partBtn.click();
+    });
+    expect(cubeCard?.getAttribute('data-view-locked')).toBe('top');
     act(() => {
       sketchBtn.click();
     });
@@ -410,6 +468,10 @@ describe('App shell, storage recovery, and update prompt', () => {
     });
     expect(findByTestId(h8.rootEl, 'leave-tool-prompt')).toBeNull();
     expect(findByTestId(h8.rootEl, 'tool-popup')).toBeNull();
+    act(() => {
+      (findByTestId(h8.rootEl, 'view-cube-look-at') as HTMLButtonElement).click();
+    });
+    expect(pill?.textContent).toBe('Looking at origin');
     unmountApp();
 
     // 9. canShrinkOnEmptyTap cases

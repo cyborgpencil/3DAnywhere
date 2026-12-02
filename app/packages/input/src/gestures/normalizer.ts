@@ -26,6 +26,7 @@ import { handleTouchMultitouch, updatePenState, type NormalizerState } from './t
 
 export type InputNormalizerOptions = {
   readonly hasActiveTool?: (() => boolean) | undefined;
+  readonly isViewLocked?: (() => boolean) | undefined;
   readonly canDragSelectionAt?: ((position: Point2D) => boolean) | undefined;
   readonly profiles?: Partial<Record<RawPointerDevice, Partial<InputProfile>>> | undefined;
   readonly palmRejectionCooldownMs?: number | undefined;
@@ -71,6 +72,7 @@ function handleActiveDragMove(
     const nextRole =
       active.role === 'tool' &&
       !rt.hasActiveTool() &&
+      !rt.isViewLocked() &&
       profile.primaryDragWithoutTool === 'orbit' &&
       !rt.canDragSelectionAt(active.start)
         ? 'orbit'
@@ -302,6 +304,7 @@ export function createInputNormalizer(options?: InputNormalizerOptions): InputNo
   const keymap = options?.keymap;
   const rt: NormalizerState = {
     hasActiveTool: options?.hasActiveTool ?? (() => true),
+    isViewLocked: options?.isViewLocked ?? (() => false),
     canDragSelectionAt: options?.canDragSelectionAt ?? (() => false),
     profiles: {
       mouse: getInputProfile('mouse', options?.profiles),

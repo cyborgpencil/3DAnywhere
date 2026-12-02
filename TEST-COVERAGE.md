@@ -52,7 +52,7 @@ Every row below is one `test()` in `app/e2e/journeys/` and runs in `desktop-mous
 | 11 | `3d-view-constrain.spec.ts` | Constraint icon toggle, Parallel solve with inapplicable kinds disabled, glyph hold Delete/Swap menu, and undo. |
 | 12 | `step2-bracket.spec.ts` | Bracket constrained to DOF 0 ("solved"), driving width edit solves geometry, and over-constraint Cancel keeps sketch valid. |
 | 13 | `step3-3d-view.spec.ts` | Empty-space orbit twice, `P` projection toggle from sketch & 3D, XY sketch stays editable in 3D, Look at returns to Top, and New sketch on XZ looks at XZ. |
-| 14 | `view-cube-parity.spec.ts` (1/2) | 84 px cube (`TOP`/`FRT`/`RGT`, no satellites/handle), 6 fan buttons, face & `Shift+face` opposite snaps, <4 px tap vs >4 px drag, cube-drag orbit, fan actions (`Zoom`, `-`, `Roll`, `Iso`, `Home`), and Fit all. **Screenshot (`view-cube-fan.png`):** `design/main-ui/mockups/main-ui-inner-v2.png` & `design/desktop/mockups/desk-01-sketch-main.png`. |
+| 14 | `view-cube-parity.spec.ts` (1/2) | 84 px camera-synced SVG cube (painter's order visible faces, full uppercase labels, axis edges), redesigned 6-button fan (`Ortho`/`Persp`, `90° CCW`/`CW`, `Fit`, `Look at…`), face tap lock in `Ortho` + lock badge + `<Project> · <Face> locked · Ortho` pill, 1-finger/pen/left-drag canvas orbit blocked while locked (pan + desktop middle-drag orbit still work), cube drag rotates while locked, `90° CW/CCW`/`Look at…`/`Fit` keep lock, re-tap/Persp unlock, `Shift+face` opposite lock, <4 px tap vs >4 px drag, and desktop tooltip. **Screenshot (`view-cube-fan.png`):** `design/view-cube/mockups/view-cube-01-rotate-lock.png` & `design/desktop/mockups/desk-01-sketch-main.png`. |
 | 15 | `view-cube-parity.spec.ts` (2/2) | Card stays inside cover (`360×787`), inner (`752×835`), and desktop (`1024×640`, `1280×720`, `2560×1600`) windows and snaps on cover-screen face tap. |
 | 16 | `step4-extrude.spec.ts` | *Real engine.* Rectangle lifecycle: Rectangle dialog, Extrude dialog, 6000 mm³ solid, Back to Sketch / Look at / Part 3D view, Undo/Redo + desktop `Ctrl+Z` parity, timeline edit (depth 20), rollback, suppress, and New project clear. **Screenshots (`sketch-rect-dialog.png`, `part-extrude-dialog.png`):** `design/desktop/mockups/desk-01-sketch-main.png` & `design/main-ui/mockups/main-ui-inner-v2.png`. |
 | 17 | `sketch-to-solid.spec.ts` | *Real engine.* Triangle extrude (6000 mm³), node drag rebuild (9000 mm³), `.3da` export, New project clear, and `.3da` reopen with matching sketch/features and rebuilt 9000 mm³ solid. |
@@ -68,9 +68,9 @@ All tests run in Node unless marked *(jsdom)*.
 
 | # | File | What it checks |
 | --- | --- | --- |
-| 1 | `app/packages/app/src/App.test.tsx` | *(jsdom)* Launch/persist, update/save-fail/quota prompts, Restore/Discard recovery, gated test hook, v2 UI & Apply/Discard leave prompt, and `canShrinkOnEmptyTap`. |
+| 1 | `app/packages/app/src/App.test.tsx` | *(jsdom)* Launch/persist, update/save-fail/quota prompts, Restore/Discard recovery, gated test hook, v2 UI, per-tab view-cube lock/pill/`Persp` unlock, Apply/Discard leave prompt, and `canShrinkOnEmptyTap`. |
 | 2 | `app/packages/app/src/pwaUpdate.test.ts` | *(jsdom)* SW registers once, never auto-reloads, saves before reload, retries on save fail, dismisses, and marks `offlineReady`. |
-| 3 | `app/packages/app/src/cameraAnimation.test.ts` | `interpolateCamera`, `easeCameraSnap`, `SNAP_DURATION_MS` (200 ms), reduced-motion instant jump, tween settle, and direct-jump cancellation. |
+| 3 | `app/packages/app/src/cameraAnimation.test.ts` | `interpolateCamera`, `easeCameraSnap`, `SNAP_DURATION_MS` (250 ms), reduced-motion instant jump, tween settle, and direct-jump cancellation. |
 | 4 | `app/packages/app/src/sketchDimDocumentOverlays.test.ts` | `constraintGlyphsInteractive` enables glyph taps when idle/Constrain and passes taps through for Dimension and drawing tools. |
 | 5 | `app/packages/app/src/model/rebuildController.test.ts` | Kernel profile area, fake-kernel extrude rebuild, suppress, last-feature mesh clear, `clearPreview`, `rebuildSignature`, and `shouldAutoRebuild`. |
 | 6 | `app/packages/core/src/commands/commands.test.ts` | Document factory (Assembly 1, Component 1, XY/XZ/YZ), Immer patch reversal, Outliner tree/sketch/dimension/merge commands, and bad-target guards. |
@@ -93,7 +93,7 @@ All tests run in Node unless marked *(jsdom)*.
 | 23 | `app/packages/features/3d-view/src/constrain/constrain.test.ts` | `3d-view.constrain` inapplicable-type greying, Apply/stay active, real `planegcs` Parallel solve, and conflict refusal. |
 | 24 | `app/packages/features/3d-view/src/constrain/constrain.golden.test.ts` | Golden document: Parallel constraint through undo/redo. |
 | 25 | `app/packages/features/view-cube/src/cube/project.test.ts` | Plane projection round-trips on XY/XZ/YZ (including 3D iso), Look at XZ orientation, and pan signs matching 2D. |
-| 26 | `app/packages/features/view-cube/src/cube/views.test.ts` | Top · Ortho default, cube face/edge/corner picks, Look at, four 90° rolls, and projection toggle into 3D. |
+| 26 | `app/packages/features/view-cube/src/cube/views.test.ts` | Top · Ortho default, cube face/edge/corner picks, face-lock state machine (`applyFaceTapLock`, `applyProjectionChangeLock`, `applyToggleProjectionLock`, `formatLockedFaceName`), Look at (origin, face, edge, body, multi-selection, sketch point, Outliner sketch), CCW/CW 90° rolls, `setProjection`, and projection toggle into 3D. |
 | 27 | `app/packages/sketch/src/geometry/geometry.test.ts` | Line metrics/polar endpoints, 2-point rectangle corners/quadrant sizing, and 3-point arc math/sampling. |
 | 28 | `app/packages/sketch/src/loops/detectLoops.test.ts` | Closed profiles (rect, loop, circle), divided rectangle faces, construction ignore, open paths/ends, and incident dims. |
 | 29 | `app/packages/sketch/src/loops/thicken.test.ts` | Open polyline thickening (straight rect, mitred L corner area, zero-thickness/single-point guards). |
@@ -106,7 +106,7 @@ All tests run in Node unless marked *(jsdom)*.
 | 36 | `app/packages/kernel/src/protocol/requestQueue.test.ts` | Strict FIFO commit lane, latest-wins preview superseding, cancel/`cancelLane`/`AbortSignal`, and structured-clone messages. |
 | 37 | `app/packages/kernel/src/api/occtWorkerKernel.test.ts` | `OcctWorkerKernel` request/response correlation and worker error, timeout, and `terminate()` rejection. |
 | 38 | `app/packages/input/src/gestures/normalizer.test.ts` (1/2) | `InputNormalizer` mouse/touch/pen tap+drag parity and hover/hoverEnd restricted to mouse and pen. |
-| 39 | `app/packages/input/src/gestures/normalizer.test.ts` (2/2) | Two-finger pan/zoom, desktop middle-drag orbit/`Shift+middle` pan/wheel/`Ctrl+wheel` pinch, `Esc` drag-cancel, selected-node touch drag, palm rejection, pen side button, and `doubleTap`. |
+| 39 | `app/packages/input/src/gestures/normalizer.test.ts` (2/2) | Two-finger pan/zoom, desktop middle-drag orbit/`Shift+middle` pan/wheel/`Ctrl+wheel` pinch, `isViewLocked` blocking touch/pen primary-drag orbit while preserving pan/zoom & middle-drag orbit, `Esc` drag-cancel, selected-node touch drag, palm rejection, pen side button, and `doubleTap`. |
 | 40 | `app/packages/input/src/keymap/keymap.test.ts` | `resolveKeyAction` table across CAD shortcuts, `Ctrl`/`Shift`/`Meta` combos, unbound `/` & `Ctrl+K`, and editable-target suppression (`Esc` allowed). |
 | 41 | `app/packages/input/src/pointer/attachInput.test.ts` | *(jsdom)* DOM pointer/wheel/keyboard normalization, cleanup, middle-down `preventDefault`, and unhandled/button-`Enter` pass-through. |
 | 42 | `app/packages/io/src/project/archive.test.ts` | `.3da` schema 1 zip round-trip with attachments and refusal of newer schemas or missing manifest. |
@@ -117,7 +117,7 @@ All tests run in Node unless marked *(jsdom)*.
 | 47 | `app/packages/ui/src/overlays/constraintGlyphs.test.ts` | Constraint glyph swap targets (`H↔V` and `parallel↔perpendicular` only). |
 | 48 | `app/packages/ui/src/shell/backController.test.ts` | Back/Escape close priority across prompts, numpad, menus, canvas context menu, and dirty tools (idle `Esc` never quits). |
 | 49 | `app/packages/ui/src/shell/layout.test.ts` | `752×835` fold-crease clearance, `1024×640` & `1280×720` rail/popup clamping, dragged popup clamping, `--shell-scale` (`1.5×` at `2560×1600`), tooltip & context-menu bounds. |
-| 50 | `app/packages/ui/src/view-cube/viewCubeLayout.test.ts` | 4 px drag threshold, `VIEW_CUBE_CORNER` (`bottom-right`), 6 non-overlapping fan slots, and clamping across cover/inner/desktop viewports. |
+| 50 | `app/packages/ui/src/view-cube/viewCubeLayout.test.ts` | 4 px drag threshold, `VIEW_CUBE_CORNER` (`bottom-right`), 6 non-overlapping fan slots, clamping across cover/inner/desktop viewports, and `projectCubeFaces` / `cameraRotationKey` math. |
 | 51 | `app/tools/lint-boundaries.test.ts` | ESLint boundary/ban/500-line cap fixtures fail lint while valid package imports and input-zone APIs pass. |
 | 52 | `app/tools/check-budgets.test.ts` | Bundle budget sums JS-only gzip sizes (500 KiB cap) and requires all WASMs + kernel worker in `sw.js` precache. |
 
