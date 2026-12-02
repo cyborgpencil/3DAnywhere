@@ -1,91 +1,118 @@
 # AGENTS.md - 3DAnywhere
 
-Last updated: 2026-11-30
+Last updated: 2026-12-02
 
-Project information and working rules for any agent on 3DAnywhere. Design and UX/UI live in `design\DESIGN.md`; code structure in `ARCHITECTURE.md`; workflow, agents and merge rules in `DEV-WORKFLOW.md`; tests in `TESTING.md`. When a rule changes, replace the old line instead of adding a new one. Keep this file short and current.
+Rules for any agent on 3DAnywhere, written to keep you on task and on the design. Rules and decisions live here. The specs stay in their own files (table below). When a rule changes, replace the old line; do not add a second one. Keep this file under 24,000 bytes (Antigravity truncates larger rule files and combines every `AGENTS.md` it finds; `app/AGENTS.md` is only a pointer).
 
-Local machine names, paths, accounts and other private details live in `AGENTS.local.md` (git-ignored). Read that file if it is present. Never copy its contents into a commit or PR.
+Local machine names, paths and accounts live in `AGENTS.local.md` (git-ignored). Read it if present. Never copy it into a commit or PR.
+
+@design/README.md
+@TESTING.md
+
+## 0. Read before you start
+
+**Rule: before coding, read the docs in this table that match your task, and name them in the PR ("Docs read:" line).** If a doc contradicts this file, this file wins for rules and decisions; fix the other doc in the same PR.
+
+| Doc | Read it when |
+| --- | --- |
+| `design/DESIGN.md` | any UI, tool, dialog or look change (§4 desktop spec, §8 tools, §15 decided and open questions) |
+| `design/README.md` | before building any screen: find its frame, its status and the "Outdated frames" list |
+| `ARCHITECTURE.md` | any code change (layers §4, boundaries §9, budgets §16, open questions and decided guesses §18) |
+| `TESTING.md` and `TEST-COVERAGE.md` | before writing or removing a test (policy; the list and the only place test counts are stated) |
+| `DEV-WORKFLOW.md` | branches, PRs, CI, landing, agents and tools |
+| `CHANGELOG.md` | after your change: add the entry; before it: check what changed recently |
 
 ## 1. Project and scope
 
-- **3DAnywhere** is a mobile-first CAD app: **TypeScript PWA in Chrome** (inner screen first, desktop too; one app that adapts by screen size), React UI, Three.js render, **OpenCascade 8 WASM kernel** in a Web Worker behind a kernel adapter, **planegcs** sketch solver behind a solver adapter, Vite, Vitest, Playwright. Details: `ARCHITECTURE.md`.
-- **Who builds it:** the project agent does about 99% of the work through Antigravity's `agy` CLI, run from the repo root (tools, model order, quota check and headless command in `DEV-WORKFLOW.md` §1). The owner can jump in anytime. Cursor cloud agents are a backup coder, used only when the owner asks (`DEV-WORKFLOW.md` §1). Machine-specific tool notes are in `AGENTS.local.md`.
-- **Design scope today:** the sketch drawing part on the **inner screen** (unfolded, held upright like a book), in the **main UI v2** layout (side rails only, no top bar; 2026-11-29; confirmed as the complete shell replacement 2026-11-30), plus open sketches, constraints, dimensions and open-sketch Extrude (frames in `design\main-ui\` and `design\sketch\`). **Desktop** is the same app, adapting by screen size; conversion rules are in `design\DESIGN.md` §4, and the v2 desktop reference frame is `design\desktop\mockups\desk-01-sketch-main.png` (1280 × 720, auto-scaling up to 2560 × 1600). **Planned Phase 1 UX** (project files, timeline, Model selection, errors, settings, shortcuts, stylus) is written in `design\DESIGN.md` §§10–14, with no frames yet. The details are in `design\DESIGN.md`.
-- **Phase 1 (app):** sketch, dimensions, 11 constraints, 3D view, Outliner, Extrude, **full timeline** (rollback, reorder, edit, suppress), **Model selection** (face, edge, body, box select); fillet/chamfer, hole and combine are held until Extrude is solid; import/export STL, 3MF, STEP; **local-first project files** (10 snapshots, manual export; no cloud). **Assembly is only an organizing container** (no joints or mates). No `.cadmvp` import (assumption). PWA only for now. No remote diagnostics or telemetry.
-- **Terminology:** call the target screen the **inner screen**: unfolded and held upright like a book, 2256 × 2504 px, fold top to bottom. Never call it "portrait".
+- **3DAnywhere** is an offline-first, open-source (MIT) 3D CAD web app: TypeScript PWA in Chrome, React UI, Three.js render, OpenCascade WASM kernel in a Web Worker behind a kernel adapter, planegcs solver behind a solver adapter, Vite, Vitest, Playwright. **One app that adapts by screen size.** Details: `ARCHITECTURE.md`.
+- **Process mode: desktop first** (2026-12-01). Mockups are desktop **1280 × 720** only, one frame per decision. Proof is tests plus `desktop-mouse` screenshots at 1280 × 720. The phone inner screen (752 × 835 CSS px at 3x) is **parked**: do not build phone work or take phone screenshots unless the owner asks; log phone follow-ups as parked items. CI still runs the touch and pen projects so nothing breaks silently. Phone frames are updated only where a current decision touches them. Say "inner screen", never "portrait".
+- **Layout today:** main UI v2, **side rails only, no top bar**: `LeftRail` (tools, Sketch/Part switch), `RightRail` (Select, Node, Spline, Move, Snap, Show, Settings), top-centre status pill, bottom tabs, bottom-right camera-synced view cube with its fan, `SIZE`/`STR` sliders, `Features` and `Outliner` pull tabs. Spec: `design/DESIGN.md` §4.
+- **Who builds:** the project agent, through `agy` in a git worktree (never the main checkout). Cloud agents are the fallback once Gemini usage reaches 80%, or when the owner asks (`DEV-WORKFLOW.md` §1).
+- **Out of scope:** cloud accounts and sync, cover screen, other devices, telemetry or remote diagnostics, runtime third-party plugins (CSP blocks them), `.cadmvp` import, Assembly joints or mates (Assembly is only an organizing container).
 
-## 2. Status
+## 2. What to build, in what order
 
-- **Coding resumed** (2026-11-30, the owner's go). The repo is **https://github.com/cyborgpencil/3DAnywhere**: public, **MIT** (copyright in `LICENSE`), repo root = the project folder (not `app\`), default branch `main`. Phase 1 build steps 0–7, the view cube parity (PR #17), the main UI v2 sketch update (2026-11-30), and the main UI v2 shell rebuild (side rails only, bottom-right 84 px cube + 6-button fan, v2 dialogs, sliders and pull tabs, desktop pass, 74-test suite, docs/hygiene sweep) live on `feat/main-ui-v2-shell` / `main`, using the method in `DEV-WORKFLOW.md` §5. Feature code still needs an approved design folder, or a listed guess when the owner has directed work to continue.
-- **Git ignores** (root `.gitignore` plus `app\.gitignore`): design PNG frames, `_superseded\`, secrets and `.env` files, Python caches, and `AGENTS.local.md`. **No `AGENTS.md` may live above a project's repo root**; each app has its own folder, repo and `AGENTS.md`. Details: `ARCHITECTURE.md` §2 and §11.
-- **Dev docs written 2026-11-28:** `ARCHITECTURE.md`, `DEV-WORKFLOW.md`, `TESTING.md`, the `app\` skeleton and its configs. The same day, the owner's gap-analysis answers were recorded as planned sections in `design\DESIGN.md` §§10–14, `ARCHITECTURE.md` §§13–17, `DEV-WORKFLOW.md` §8 and `TESTING.md` §7. Open questions: `ARCHITECTURE.md` §18 and `design\DESIGN.md` §15.
-- **Done so far:** main UI v2 frames (2), sketch v2 frames (16), and desktop v2 frame (`desk-01-sketch-main.png`, 1280 × 720), rendered 2026-11-30; they replace every v1 frame (`design\README.md`). See `CHANGELOG.md`.
-- **Before building or reviewing a UI change:** check the **frame registry** in `design\README.md` (`built` / `partial` / `not built`), re-render any frame that changed, and update the status column of every frame the PR touches (`DEV-WORKFLOW.md` §3, §7).
+**Do the next unchecked step only. Do not start a later step, add scope, or "improve" other areas.** Each feature goes: design folder with frames and stated guesses, then code, then proof (§3).
 
-## 3. Folders and files
+1. **Desktop slices** (code and tests exist; land them as clean PRs): D1 viewport look, Ortho/Persp framing and view cube sync; D2 audit controls (command search, measure, Construct toggle) and desktop extras (shortcut help, multi-select, box select, copy/paste, context menus); D3 SVG import and export; D4 one Move with two entry points (3D gizmo for solids, Move card for everything else).
+2. **Frames for what was built without them:** extrude, selection, timeline, project-files; then errors, settings, shortcuts, command search. Refresh every old desktop frame; phone frames only where current.
+3. **Tooling:** commit-message and PR-text privacy scan; zero-risk dev-loop fixes (browser cache, changelog fragments, per-feature byte allowances).
+4. **Parked phone fixes** (only after the owner unparks phone).
+5. **Plugin refactor:** an in-repo, build-time feature-module manifest that generates the keymap, command catalog and left rail. No third-party runtime plugins. It comes **before** node/edge/face work.
+6. **Node, edge and face editing:** move elements, face push/pull (one tool with a switch), edge fillet and chamfer, imported meshes with the same editing as solids. A broken reference shows an error and the owner re-picks.
+7. **Everything else, each with its own design folder first:** Part-mode screens, Assembly container, Construct (beyond the `K` toggle), Spline, Use selected face, Add plane, fillet, chamfer, hole, combine, 3MF export. Order is the project agent's choice and is posted in the PR that adds the first frame.
 
-| Path                         | What it is for                                                                                                                                                                                                                                                                                                   |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AGENTS.md`                  | This file: project info, status, folders and working rules.                                                                                                                                                                                                                                                      |
-| `AGENTS.local.md`            | Local-only machine paths, accounts and private notes. Git-ignored; not in the repo.                                                                                                                                                                                                                              |
-| `LICENSE`, `.gitignore`      | MIT licence (copyright in `LICENSE`) and the root git ignores.                                                                                                                                                                                                                                                   |
-| `CHANGELOG.md`               | Dated log of every change, newest first: what changed, why, and where old files went.                                                                                                                                                                                                                            |
-| `ARCHITECTURE.md`            | Code architecture: stack and versions, layers and boundaries, document model and commands, tool plugins, input layer, kernel/solver adapters, project files and recovery, file format, import safety, performance budgets, diagnostics, folder layout, licence approach, salvage list, **open questions** (§18). |
-| `DEV-WORKFLOW.md`            | Agents and model order, quota check, branch/PR flow, merge policy, how a feature goes from design to merged code, build order steps 0 to 7, CI and deploy plan (§8), work tracking (§9).                                                                                                                         |
-| `TESTING.md`                 | Test triple per tool, input parity harness, inner screen viewport, CI gates, recovery / import-safety / budget tests (§7), what must pass before merge.                                                                                                                                                          |
-| `TEST-COVERAGE.md`           | Hand-kept list of every test that exists today, by area: file, what it asserts, device, input and resolution. The owner edits it directly. |
-| `app\`                       | Code and configs, inside the repo (the repo root is the project folder): config files and the folder skeleton (`packages\`, `e2e\`, `tools\`, `public\`), no source until it is added. Each folder has a short README. `app\AGENTS.md` is only a pointer to this file.                                           |
-| `design\DESIGN.md`           | Design and UX/UI spec only (screen, layout including desktop conversion in §4, look, tools, snapping, dimensions, frame conventions, planned Phase 1 UX in §§10–14, open design questions in §15).                                                                                                               |
-| `design\README.md`           | The **frame registry** (every frame, build status, owning code and gaps), feature folders, and how to re-render.                                                                                                                                                                                                 |
-| `design\sketch\`             | `mockups\`: sketch v2 frames (`sketch-N-<step>-vN.png`, 16) with `sketch_v2.py` and the `sketch-N-*.html` pages it writes.                                                                                                                                                                                        |
-| `design\main-ui\`            | `mockups\`: `main-ui-inner-v2.html` (the shared v2 shell) and `main-ui-inner-v2-outliner.html`, with their PNGs.                                                                                                                                                                                                  |
-| `design\dimensions\`, `close-gap\`, `3d-view\`, `view-cube\` | A `README.md` each, pointing to the v2 frames that cover the area (their v1 frames were replaced on 2026-11-30); kept because the code feature folders mirror these names. |
-| `design\desktop\mockups\`    | Desktop v2 frame (`desk-01-sketch-main.png`) at 1280 × 720, with `desktop_v2.py` and `desk-01-sketch-main.html` (reuses the shared v2 shell CSS).                                                                                                                                                                 |
-| `design\mockup-kit\`         | Shared render code: `render_v2.py` (headless Chrome + Pillow; inner screen at 2.6x cropped to 2256 × 2504, desktop at 1280 × 720 1x).                                                                                                                                                                              |
-| `_superseded\<YYYY-MM-DD>\`  | Files replaced or removed on that date, kept until the next cleanup. It exists only while a change is in progress; cleanups zip it (see Working rules).                                                                                                                                                          |
-| History folder               | **Outside the repo**, next to the project. Daily superseded zips, an archive of older material (for reference only) and a `README.md`. The exact path is in `AGENTS.local.md`.                                                                                                                                   |
+**Bundle cap:** 512,000 B gzipped JS (`ARCHITECTURE.md` §16, `TESTING.md` §7). The spike page's own entry is excluded from the count by policy (owner-approved 2026-12-02); FakeKernel and the e2e test harness stay out of production builds. **Headroom is about 184 B: no new feature code lands until the plugin refactor or a stated per-feature byte allowance makes room.** Never raise the cap without the owner.
 
-- **Folder layout: one folder per feature area** under `design\` (e.g. `main-ui\`, `sketch\`, `desktop\`, `extrude\`, `outliner\`).
-  - Each feature folder holds a `mockups\` folder with its frames (PNGs) and its generator (`.py` + `.html`), and nothing from other features.
-  - Code used by more than one feature goes in `design\mockup-kit\`.
-  - **A new feature gets a new folder** `design\<feature-name>\mockups\` (short, lowercase, hyphens; no device or orientation in the name). Its frames are named `<prefix>-N-<step>-vN.png`, and it gets a section in `design\README.md` and a row in the table above.
-  - Research and the backup mirror live outside the repo; paths are in `AGENTS.local.md`.
-  - **Code feature folders mirror the design folders:** `app\packages\features\<name>\` has the same name as `design\<name>\`. A feature gets code only after its design folder exists.
+## 3. Design gate and mockup rule (enforced by the PR template line)
 
-## 4. Working rules
+- **No feature code without an approved design folder** `design/<name>/` (frames at 1280 × 720, a note, and every guess stated). Code folders mirror design folders: `app/packages/features/<name>/`.
+- **Every PR names its desktop frame(s)** from `design/README.md`, or states "guess:" and lists that guess as an open question in `design/DESIGN.md` §15 **before** code. The PR template has the line; there is no CI check, so the reviewer agent checks it.
+- **Render only the frames a current decision needs.** Frames are HTML plus a Python generator (`design/<name>/mockups/`); PNGs are git-ignored and rendered with `design/mockup-kit/`. List outdated frames in `design/README.md` instead of re-rendering them.
+- **Compare side by side:** before opening the PR, screenshot the built screen at 1280 × 720 next to the cited frame; deviations are fixed or written down as guesses with a date.
+- When a design leaves desktop behaviour open, follow desktop conventions and record the choice as a guess (`design/DESIGN.md` §15). Do not wait for an answer.
+- Check `ARCHITECTURE.md` §18 and `design/DESIGN.md` §15 open questions before coding. Ask only if one blocks the task.
 
-- **The development-machine copy is the master.** Paths and the backup-mirror procedure are in `AGENTS.local.md`. After every change to project docs or `app\`, sync to the backup mirror (development machine → mirror, never the other way) and verify by MD5.
-- **Log every change** in `CHANGELOG.md`.
-- **Single source of truth (2026-11-30):** One live document per topic. No backup, copy or superseded versions of a doc or frame in the repo (no `.bak`, `-old`, `-v3` copies). When a new doc or frame replaces an old one, it becomes the only source of truth and the old one is deleted in the same change, after merging any unique content into the live doc. Every design decision is recorded in `design\DESIGN.md` §15 (Decided list, dated) as it lands. Applies to every future doc or design change.
-- **Changes and cleanup:** replaced repo docs and frames are deleted in the same change (git history keeps earlier versions). Any scratch files moved to `_superseded\<YYYY-MM-DD>\` inside the project get zipped per day into the history folder (outside the repo) during cleanups (verify file count and MD5 per file before removing the loose folder). **Only the owner approves permanent deletion** of history-folder zips or local backups. A cleanup check (nightly around 9 PM MT and monthly on the 1st around 9 AM MT, or on request with "cleanup check") reads new CHANGELOG entries and the history folder, and asks the owner with a card.
-- **Frame registry (`design\README.md`):** every PR that changes UI cites the frames it follows and updates the status column (`built` / `partial` / `not built`) of every frame it touches.
-- **Keep this file under 24,000 bytes:** Antigravity truncates larger rule files, and it combines every `AGENTS.md` it finds. Don't repeat these rules in `app\AGENTS.md`.
-- **Clarifying questions first:** before any new doc or feature work, ask the owner. Use multi-select question cards with the type-in answer field on and no "Something else" option, and don't ask what the owner already answered.
-- **Check the open questions before coding:** `ARCHITECTURE.md` §18 and `design\DESIGN.md` §15. If one affects the task, ask first.
-- **State guesses plainly** before acting on them, list them in reports, and **write every guess that stays in the docs as an open question.**
-- **Merge policy (2026-11-28, updated after the step-1 UI):** remaining Phase 1 steps 2–6 are squash-merged by the project agent after green checks, using the method in `DEV-WORKFLOW.md` §5 (never GitHub's merge button). Only the step 7 hardening/acceptance PR is left open for the owner's review. After Phase 1, the small-fix / feature split in `DEV-WORKFLOW.md` §5 applies.
-- **Don't name specific group chats** in project docs; the owner creates and deletes them often.
-- **Public repo — no personal or local information:** this repository is public. Never commit machine names, IP addresses, local folder paths, machine IDs, usernames, emails, account or quota/plan details, bot names or ids, family names, or anything about a private device or home setup. Generic tech specs (for example target screen 2256 × 2504 inner screen, 2560 × 1600 desktop) are fine without naming devices. Keep those local specifics in the git-ignored `AGENTS.local.md` and read it if it is present. **Scan every commit and PR for this information before pushing.** Never commit secrets or `.env` files. Check `git status` before every commit.
-- **Remove outdated info:** when something changes, update or remove the old wording everywhere. Don't pile up notes.
-- **Feature process:** design → open questions → plan → tests → code → review → merge → log (`DEV-WORKFLOW.md` §3).
-- **Desktop pass on every change** (2026-11-30): every change also follows the desktop UI/UX rules in `design\DESIGN.md` §4 (hover, tooltips, right-click, keyboard, dialog focus, wheel, resizing), with `desktop-mouse` Playwright tests and desktop screenshots (`TESTING.md` §4).
+## 4. Desktop rules for every change (full spec: `design/DESIGN.md` §4)
 
-## 5. Chats and where things go
+- **Same app, desktop habits on top of touch and pen**; never instead of them. Device differences live in the input profiles, not inside tools.
+- **Navigation follows Blender:** middle-drag orbits, Shift+middle-drag pans, the wheel zooms at the pointer, left-drag on empty space never orbits. The view cube and fan are the button-only way to orbit.
+- **Every control:** hover state, a tooltip after about 400 ms with its shortcut (disabled ones say why), a visible 2 px turquoise focus ring, targets of at least 24 × 24 px, text of at least 11 px.
+- **Keyboard:** the §14 shortcut map is the only map; a key that does nothing is not bound. Shortcuts are off while typing, except Esc. Esc closes popups first, then cancels a drag (geometry goes back) or leaves the tool; it never quits. Enter applies a dialog; Tab and Shift+Tab walk and wrap its controls.
+- **Right-click:** never the browser menu. Empty canvas: Undo, Redo, Fit all, Leave tool, Paste, Toggle grid, Toggle snap. Selection: Move, Duplicate, Copy, Paste, Construct, Hide, Delete.
+- **Typed values:** a click on a numeric field focuses it for the hardware keyboard; the on-screen number pad stays hidden on desktop behind a keypad button.
+- **Window:** any size from 1024 × 640 CSS px up; a resize keeps the document, tool, dialogs and camera. Layout scales up to 1.5x at 2560 × 1600.
+- **Proof:** every change adds or extends `desktop-mouse` Playwright tests and a desktop screenshot.
 
-- **Work happens in the owner's 1:1 chat** with the project agent, including quick unrelated questions.
-- **Group chats are for planning discussion only.**
-- **Where things go:**
-  - decisions and specs go into these docs on the development machine, then the backup is synced
-  - frames go in their feature folder, `design\<feature>\mockups\`
-  - research and local layout stay outside the repo (`AGENTS.local.md`)
-  - lasting bot rules go in the project agent's private notes
+## 5. Decided design answers (owner; full list in `design/DESIGN.md` §15)
 
-## 6. Mockup render and transfer method
+- **Look:** keep the current graphite theme, radius, density, panels and icons; review the look after the viewport depth change. **Viewport depth:** soft shadows under parts, ambient occlusion plus a subtle floor gradient, stronger lighting and edge contrast.
+- **3D view is a camera state, not a mode.** Sketch/Part is the mode switch. Part-mode screens are designed after the desktop slices.
+- **Confirmed as built:** snap tolerances 1° and 2°, glyph hold 450 ms, thickness centred, 4 px per mm, FOV 50°, unitless STL read as mm, About in More.
+- **Defaults for answers the owner skipped (unconfirmed, see §8):** Assembly disabled with a reason; sketch tags show for the active sketch and hide in Model mode; Construct (beyond `K`) and Spline disabled with a reason; glyphs visible but not tappable while a drawing tool is active; the feature list and the timeline are one panel; Files and Settings in the More menu.
+- **One Move, two entry points** (`G` or the rail button): solids selected in Part mode open the 3D gizmo; anything else opens the Move card.
+- **Single source of truth:** one live document per topic, no backup or copy files.
 
-- **Mockups rule (standing, 2026-11-27):** render only the frames needed for the current decision, and only on the owner's go. Re-render changed frames in place and keep the **frame registry** in `design\README.md` current; when a frame is retired, delete its source and remove its registry row. Every feature's mockups live in their own feature folder.
-- **Render (v2):** each feature's `mockups\` folder keeps its sources (no `__pycache__`), the same as the backup-mirror copies.
-  - `design\main-ui\mockups\main-ui-inner-v2.html` is the shared v2 shell (868 × 964 CSS px). `design\sketch\mockups\sketch_v2.py` and `design\desktop\mockups\desktop_v2.py` reuse its CSS and write one HTML page per frame; change the shell only there, so every frame stays the same.
-  - `mockup-kit\render_v2.py <page.html> …` screenshots each page with headless Chrome at 2.6x and crops it to 2256 × 2504 with Pillow (or `--size 1280x720 --scale 1` for desktop frames). Frame rules are in `design\DESIGN.md` §9.
-- **Keep sources in sync:** after changing a generator, copy the sources along with the frames.
-- **Check:** check the size of every PNG, and view the key frames before reporting.
-- **Transfer** of frames onto the development machine is described in `AGENTS.local.md`. Never leave files in the home folder. Small doc edits can be made in place.
+## 6. Landing, privacy and PRs
+
+- **Branches:** `feat/<design-folder>-<topic>`, `fix/`, `chore/`, `docs/`, `test/`. One topic per branch, one commit per PR on `main`. Commit subject: short, imperative, conventional prefix. No task or ticket ids in commits, PRs or docs.
+- **Landing method (never GitHub's merge button, never `gh pr merge`):** one commit with the GitHub no-reply author and committer (squash a branch with `git commit-tree`), fast-forward `main`, privacy scan, normal `git push origin main` (never forced), then delete the branch. Details: `DEV-WORKFLOW.md` §5.
+- **Who may land:** outside night ops **nothing lands without the owner's explicit OK**. **Night ops** is activated by the owner saying "go" for a run; it pre-approves landing everything in that run, after green CI and a clean privacy scan (that condition is an unconfirmed reading, §8). Never land anything that fails a gate.
+- **Privacy (public repo):** never commit machine names, IPs, local paths, machine or account ids, usernames, emails, quota or plan details, bot names, family names, or anything about a private device. Generic tech specs (for example 2256 × 2504 inner screen, 2560 × 1600 desktop) are fine. The scan covers file content, file names, commit messages (no trailers, no co-author lines) and PR titles and bodies. Cloud agents must not add co-author trailers.
+- **PR body:** what and why; **Docs read:**; design frame(s) or "guess:"; tests added; desktop screenshots (1280 × 720) beside the frame; guesses and open questions touched; docs updated.
+- **Gates (all must pass):** CI green (`npm run check` and `npm run test:e2e` in `app/`), bundle under the cap, privacy scan clean, desktop proof attached, frame check done.
+- **Tests:** tests first; every tool has the test triple (`TESTING.md` §2). State test counts only in `TEST-COVERAGE.md`.
+- **Stop rules:** stop and record the blocker if CI is red, the scan finds anything, or the bundle cap is exceeded. Never disable a lint rule to get past it.
+
+## 7. Folders and files
+
+| Path | What it is for |
+| --- | --- |
+| `AGENTS.md` | This file: scope, order, rules, decisions, open questions. |
+| `AGENTS.local.md` | Local-only machine details. Git-ignored. |
+| `CHANGELOG.md` | Dated log of every change, newest first: what, why, where old files went. |
+| `ARCHITECTURE.md` | Code architecture, budgets (§16), open questions and decided guesses (§18). |
+| `DEV-WORKFLOW.md` | Agents and models, quota check, branch and PR flow, landing, CI and deploy, build order. |
+| `TESTING.md`, `TEST-COVERAGE.md` | Test policy and CI gates; the hand-kept list of every test and its count. |
+| `design/DESIGN.md` | Design and UX spec: look, layout, desktop spec (§4), tools, planned screens, decided and open questions (§15). |
+| `design/README.md` | Feature folders, frame registry with status, outdated frames, how to re-render. |
+| `design/<feature>/mockups/` | Frame sources (HTML plus generator). One folder per feature area; PNGs are git-ignored. |
+| `design/mockup-kit/` | Shared render code (`render_v2.py`, `view_cube_kit.py`, `desktop_kit.py`). |
+| `app/` | Code and configs (`packages/`, `e2e/`, `tools/`, `public/`). |
+| `.github/` | CI workflow and the PR template. |
+
+- Replaced or removed files go to `_superseded/<YYYY-MM-DD>/` (git-ignored) until the owner approves a cleanup; only the owner approves permanent deletion.
+- Log every change in `CHANGELOG.md`. Remove outdated wording everywhere in the same change.
+- Work is tracked in a private tracker only; never copy tracker links or details into the repo.
+
+## 8. Open questions and unconfirmed guesses
+
+Recorded here until the owner confirms. Everything else in §§2 to 6 is decided.
+
+- **Unconfirmed: night-ops landing condition.** The owner ticked both "after green CI and a clean privacy scan" and "no conditions". The stricter reading is used.
+- **Unconfirmed: what moves into this file.** The owner ticked both "put everything here" and "keep specs separate". Rules and decisions are here; `DESIGN.md`, `ARCHITECTURE.md`, `TESTING.md` and `CHANGELOG.md` stay specs.
+- **Unconfirmed defaults** (skipped answers, §5): Assembly disabled with a reason; tags in 3D; Construct and Spline disabled with a reason; glyph tap-through while drawing; one panel for features and timeline; Files and Settings in More; v1 desktop questions in `DESIGN.md` §15 closed as superseded.
+- **Unconfirmed: the order in §2 steps 2 to 7** and the per-feature byte allowance size.
+- **Open: Construct** means the `K` construction toggle today; a wider Construct (planes, axes) needs a design folder.
+- **Phase 1 acceptance walk** has not been done; run it on the desktop preview first.
+- Every other open question is in `ARCHITECTURE.md` §18 and `design/DESIGN.md` §15 (unconfirmed guesses are marked there).

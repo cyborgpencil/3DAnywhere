@@ -2,13 +2,17 @@
 
 <!-- What changed and why. -->
 
+## Docs read
+
+<!-- Required: the docs from the AGENTS.md read-before-you-start table that you read for this change. -->
+
 ## Frames
 
-<!-- Required: list frame file names from design/README.md (or "none" for non-UI changes), and confirm you updated their status column in design/README.md. -->
+<!-- Required: list the desktop frame file names from design/README.md, or write "guess:" and the guess, which must also be listed as an open question in design/DESIGN.md §15 before code ("none" only for non-UI changes). Confirm you updated their status column in design/README.md. -->
 
 ## Screenshots
 
-<!-- Attach inner screen (752 x 835 at 3x) and desktop (1280 x 720) screenshots side by side with every cited frame. Walk the region checklist:
+<!-- Attach desktop (1280 x 720) screenshots side by side with every cited frame (phone inner screen only when the owner asks). Walk the region checklist:
 - [ ] Top: hint / status pill
 - [ ] Left rail
 - [ ] Right rail

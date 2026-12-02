@@ -40,9 +40,9 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **Replaces the old top-rail and thumb-rail layout completely** (decided 2026-11-30; frames `main-ui\mockups\main-ui-inner-v2*.png`). No top bar; all tools live in the two side rails.
 - **Mode switch:** a **Sketch / Part** toggle at the top of the left rail (replaces the old top-rail dropdown and `Finish sketch` button). The rail tools swap to match the mode.
 - **Rail buttons:** every rail button shows its **icon and label together**. No pop-up opened from a rail button repeats the tool name as a heading.
-- **Left rail (Sketch mode):** Line · Arc · Circle · Rectangle · Dimension · Constrain · Construct (disabled / coming later) · **Show cons.** toggle, and **Features** at the foot.
+- **Left rail (Sketch mode):** Line · Arc · Circle · Rectangle · Dimension · Constrain · Construct (toggles the selected or next clicked sketch entity to dashed construction geometry) · **Show cons.** toggle, and **Features** at the foot.
 - **Left rail (Part mode):** **Extrude** (enabled when a closed or open sketch profile exists), plus coming-later disabled tools (`Revolve`, `Fillet`, `Chamfer`, `Hole`, `Shell`, `Boolean`, `Pattern` — fillet, chamfer, hole, and combine stay held until Extrude is solid), and **Features** at the foot.
-- **Right rail:** **Select** (stays active in Part mode when no other right-rail tool is active), **Node** and **Spline** (Sketch mode only; Spline disabled / coming later), **Move · Rotate · Scale · Measure** (disabled / coming later), **Snap** (green dot when on), **Show** (opens `Show sketch dimensions` and `Show constraints`), **Undo** and **Redo** low on the right rail in thumb reach, and **Settings** at the foot (project/file commands, `About`, and `Command search` coming later).
+- **Right rail:** **Select** (stays active in Part mode when no other right-rail tool is active), **Node** and **Spline** (Sketch mode only; Spline disabled / coming later), **Move** (G; live: the one Move tool for solids, sketches, sketch entities and planes) with **Rotate · Scale** (disabled / coming later) and **Measure** (`M`; two sketch-plane clicks, distance in the hint pill), **Snap** (green dot when on), **Show** (opens `Show sketch dimensions` and `Show constraints`), **Undo** and **Redo** low on the right rail in thumb reach, and **Settings** at the foot (project/file commands, `About`, and `Command search`).
 - **Size / strength sliders:** vertical capsules on the inner edge of each rail (**SIZE** left in turquoise for node/glyph scale; **STR** right in orange for snap strength, hidden while the Outliner or right-edge menus are open).
 - **Feature list:** a slide-out panel from the **left**, opened by the **Features** rail button or the left pull tab, closed by default. It lists the timeline steps for the active part and holds the **Outliner** entry.
 - **Outliner:** a slide-out panel from the **right**, opened by the right pull tab or from **Features → Outliner** (details in §8 Outliner).
@@ -78,7 +78,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **Right-click** (decided 2026-11-30):
   - The browser's own menu never opens on the canvas.
   - Right-click on a canvas item opens the same menu as a hold on the phone (already true for glyphs: Delete, Swap).
-  - Right-click on empty canvas opens a small context menu: **Undo, Redo, Fit all, Leave tool** (Leave tool only when a tool is on). Esc or a click outside closes it.
+  - Right-click on empty canvas opens a small context menu: **Undo, Redo, Fit all, Leave tool** (Leave tool only when a tool is on), plus **Paste, Toggle grid, Toggle snap**. Right-click on a selection offers **Move, Duplicate, Copy, Paste, Construct, Hide, Delete**. Esc or a click outside closes it.
   - _Guess:_ Shift+F10 and the Menu key open the same menu for the selected item.
 - **Keyboard:**
   - The §14 shortcut map is the only map. Every key in it must work; a key that does nothing yet is not bound (no swallowed keys, so unbound shortcuts never block the browser).
@@ -257,6 +257,14 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 - On lift while blocked, an **auto-fix prompt** (no title, 44 px targets) sits at the bottom center just above the bottom tab strip, clear of the view-cube fan and the inner-screen fold crease, asking whether to apply the fix: **Not now** / **✓ Apply fix** (desktop: inline **Esc** / **Enter** key badges inside the buttons with no tooltip, **Enter** = Apply fix, **Esc** = Not now; phone: plain buttons without badges, **Back / Esc** = Not now).
 - **Q6.1 (2026-11-30):** **Apply fix** turns a blocking dimension into a **reference** dimension or **removes** a blocking constraint (with no swap offer this phase), re-solves to the lift point, and records the fix plus move as **one undo step**; **Not now** keeps everything locked. _(Guesses for prompt timing, multi-blocker order, and keyboard mapping are listed in §15.)_
 
+### Move: one path for every object _(frames `move-01-sketch-in-3d-timeline`, `move-02-sketch-entities-in-plane`; command layer built 2026-12-01, 3D handles are the separate gizmo job)_
+
+- **One tool for everything selectable.** `G` or the right-rail **Move** starts a move for the current selection: solids and bodies, whole sketches, picked entities inside an open sketch, and construction planes. Selection can come from the canvas (tap, Shift or the Multi toggle, box), the Features list, the Outliner, or taps inside a sketch; all feed the same tool.
+- **Move card** (same dialog style as Extrude): exact **X / Y / Z** distances, `✓ OK` / `✕ Cancel`. Inside a sketch only the in-plane **X / Y** are editable (Z is greyed). On desktop `G`, type the distance, `Enter` applies; `Esc` cancels.
+- **One undo step, one timeline row.** Every move is one undoable command and adds a **`Move N · <what moved>`** row to the Features timeline (rows for solids are replayed by the kernel, so suppress, rollback and reorder work on them).
+- **Moving a sketch moves its geometry and dimensions** (its plane is offset) and the extrudes built on it rebuild.
+- **Inside a sketch** the picked entities move in the sketch plane and the solver keeps the constraints; a fix or a locked X / Y position on a moved point, or a locked size that cannot be met, blocks the move and the pill names the blocker (the existing blocked-move wording).
+
 ## 9. Frame conventions
 
 - **Inner-screen size:** `main-ui-inner-v2*.png` and `sketch-*.png` are **2256 × 2504 px** (868 × 964 CSS px at 2.6×, cropped to 2256 × 2504; live CSS layout runs at 752 × 835 dp at 3×).
@@ -315,7 +323,8 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 
 ### Settings
 
-- **Settings** sits at the bottom of the **right rail** (`SettingsMenu`, replacing the old More menu; decided 2026-11-30). It holds project/file commands, `About` (app version and licence summary), and `Command search` (disabled / coming later).
+- **Settings** sits at the bottom of the **right rail** (`SettingsMenu`, replacing the old More menu; decided 2026-11-30). It holds project/file commands, `About` (app version and licence summary), and `Command search` (`/` or `Ctrl+K`).
+- _Guess (2026-12-01):_ on desktop, Settings and Files also list **Import SVG…** (`Ctrl+I`) and **Export sketch as SVG…** (`Ctrl+Shift+E`). The phone inner screen does not show those rows.
 - **Units** (2026-11-28): millimetres are the default; **inches** are a display setting (details in §7).
 - _Guess of other settings:_ storage status (used / available, last export); a way to export the diagnostics log. Snap defaults stay in the Snap menu.
 
@@ -344,10 +353,20 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 | = or +                 | Zoom in around canvas centre (`Ctrl/Cmd+=` stays in browser) |
 | -                      | Zoom out around canvas centre (`Ctrl/Cmd+-` stays in browser)|
 | F or Home              | Fit all                                                      |
+| G                      | Move: 3D gizmo for selected solids, else the Move card       |
 | Ctrl+S                 | Export a `.3da` project file                                 |
-| / or Ctrl+K            | Command search (unbound until built)                         |
+| M                      | Measure sketch-plane distance (hint shows distance, ΔX, ΔY) |
+| K                      | Toggle construction on the selection, or the next click     |
+| / or Ctrl+K            | Command search                                               |
+| ? or Shift+/ or F1     | Shortcut help                                                |
+| Ctrl+A                 | Select all in the current mode                               |
+| Ctrl+D                 | Duplicate the selection                                      |
+| Ctrl+C / Ctrl+V        | Copy / paste inside the app                                  |
+| Shift+G                | Toggle the drawn grid and grid snap                          |
+| Shift+S                | Toggle snapping                                              |
 
-- **Command search:** a box that filters tools and commands by name. It will open from `/` or `Ctrl+K` and from **Settings** once built (`SettingsMenu` currently shows it disabled as "Later").
+- **Desktop SVG shortcuts (guess, 2026-12-01):** `Ctrl+I` imports an SVG into the active sketch, or a new XY sketch when none is active or Extrude is open. `Ctrl+Shift+E` exports the active sketch, or the Outliner selection when that is a sketch. Plain `E` stays Extrude. These two shortcuts and their menu rows are desktop only. Details are in §15.
+- **Command search:** a box that filters tools and commands by name. It opens from `/` or `Ctrl+K` and from **Settings**. Arrow keys move the highlight; Enter runs the highlighted command; Escape closes the box.
 
 ### stylus
 
@@ -365,6 +384,16 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 
 ### Decided
 
+- **2026-12-02 (owner) — Desktop slices, look and guesses:**
+  - **UI look:** keep the current look (graphite theme, radius, density, panels, icons); review it after the viewport depth change.
+  - **Viewport depth:** soft shadows under parts, ambient occlusion with a subtle floor gradient, and stronger lighting and edge contrast.
+  - **3D view is a camera state, not a mode.** Sketch / Part is the mode switch. Part-mode screens and the Files and Settings design list come after the desktop slices.
+  - **Confirmed as built:** snap tolerances 1° (H / V / ⊥) and 2° (arc tangent), glyph hold 450 ms, open-sketch thickness centred, canvas scale 4 px per mm, FOV 50°, unitless STL read as mm, About in More. The desktop guesses in `ARCHITECTURE.md` §18 items 13–22 are confirmed as built.
+  - **Defaults for skipped answers (unconfirmed, `AGENTS.md` §8):** Assembly stays disabled with a reason; tags show for the active sketch and hide in Model mode; Construct (beyond `K`) and Spline stay disabled with a reason; glyphs are visible but not tappable while a drawing tool is active; the feature list and the timeline are one panel; Files and Settings live in the More menu.
+  - **Old v1 desktop questions** (the 2560 × 1600 frame era) are closed as superseded by the 1280 × 720 v2 desktop frames and §4.
+  - **Mockup rule:** every PR names its desktop frame or states a guess listed here before code; render only the frames a decision needs; frames for extrude, selection, timeline and project-files come before those areas are touched again. Enforced by the `AGENTS.md` rule and the PR template line; no CI check.
+  - **Scope:** every unbuilt, hidden, missing or planned feature gets a design folder with desktop frames and stated guesses, then code; order in `AGENTS.md` §2.
+- **2026-12-01 (owner) — Desktop first, phone parked:** desktop is designed and built first. Mockups are desktop 1280 × 720 only, one mockup per decision, approved before any build. Proof is tests plus `desktop-mouse` 1280 × 720 screenshots; the owner tests previews in a desktop browser. Phone inner screen work is parked until the owner asks: phone follow-ups are logged as parked items and not built, and no phone screenshots are made. Desktop behavior still follows §4 Desktop UI/UX rules; guesses are listed in `ARCHITECTURE.md` §18.
 - **2026-11-30 (owner) — Blocked-move auto-fix (Q6.1):** **Apply fix** turns a blocking dimension into a reference dimension or removes a blocking constraint; no swap offer this phase.
 - **2026-11-30 (owner) — Main UI v2 shell decisions:**
   - **Complete replacement:** the main UI v2 shell replaces the old layout completely (no top rail, no thumb rail).
@@ -378,7 +407,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 - **2026-12-01 (owner) — Desktop behaviour is always guessed:** when a design leaves desktop behaviour open, follow desktop UI/UX conventions and record the choice as a guess here instead of waiting for an answer.
 - **2026-11-30 (owner) — Desktop UI/UX rules (§4 Desktop UI/UX rules):**
   - Navigation follows **Blender**: keep middle-drag orbit, Shift+middle pan, wheel zoom. Numpad / keyboard view keys are a later option.
-  - Right-click on empty canvas opens a small menu: Undo, Redo, Fit all, Leave tool.
+  - Right-click on empty canvas opens a small menu: Undo, Redo, Fit all, Leave tool, plus Paste, Toggle grid, and Toggle snap (the extra items are a 2026-12-01 guess; see Open questions).
   - Pointer shapes: crosshair while drawing, grab over a draggable node.
   - Tooltips after about 400 ms, with the shortcut shown.
   - Esc during a mouse drag cancels it and restores the geometry.
@@ -391,6 +420,15 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 
 ### Open questions
 
+_The desktop and Step 2 to 7 guess lists below that the owner confirmed as built on 2026-12-02 are marked in the Decided list above; entries still tagged "to confirm" stay open until they are listed there._
+
+- **Move guesses (2026-12-01; the owner can change any of them):**
+  - `G` starts Move; with nothing selected the pill says "Select something to move" and no card opens. A new Extrude is selected in the Features list, so `G` right after Extrude moves it.
+  - The card has X / Y / Z only (no Snap row; snapping belongs to the 3D gizmo job) and applies on OK / `Enter` (no live preview until the gizmo lands).
+  - A sketch on a base plane (or a plane other sketches use) gets its own hidden plane node named `<Sketch> plane` when it moves, so the other sketches stay put; a sketch that already owns its plane just moves it.
+  - A whole sketch is selected by opening it and picking nothing (Sketch mode), or by selecting it in the Outliner and returning to Part mode. Entities are picked with a tap (Shift+tap adds or removes); box select of entities and the `Apply fix` prompt for a blocked move are not built yet.
+  - Move rows for sketches, planes and entities are records: their geometry is changed by the move itself, so suppress or rollback on such a row does not move it back (use Undo). Moves of imported mesh bodies are not built.
+
 - **View cube redesign (owner approved frame `view-cube-01-rotate-lock.png` on 2026-11-30; Slices 1–2 + fixes built — fan, `Ortho | Persp` toggle, `Look at…`, camera-synced SVG cube, face lock, `iso-se` default 3D view, `72 px`-edge sizing, and full-scene `Fit`):**
   - Decided / approved: `Ortho | Persp` two-segment toggle (active segment in turquoise; replaces `Iso`), `90° CCW` and `90° CW` about the view axis, `Fit`, and `Look at…` (replaces `Look at sketch`); `Zoom` and `Home` removed from the fan; `Look at…` aims at the selection (centre and normal for a face, AABB centre keeping view direction otherwise, or `0,0,0` when nothing is selected) and shows `Looking at <target>` in the pill; live camera-synced cube (`72 px` edge in a `128 px` SVG, half-edge `36 px`, `13 px` bold full-name faces, and axis-tinted edges); face tap animates (`250 ms`, instant under reduced motion), switches to `Ortho`, and locks (`<Project> · <Face> locked · Ortho`, turquoise lit face + lock badge) while cube drag still rotates freely in `Ortho`.
   - Slice 1 guesses (to confirm):
@@ -401,6 +439,9 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
     - "Locked" blocks one-finger / pen canvas orbit (tool input, selection, box select, two-finger pan/pinch, and wheel zoom keep working); only cube drag or fan actions (`Fit`, `Look at…`, `90° CCW`, `90° CW`) move the view while keeping the lock; tapping another face re-locks to it; tapping `Persp` (or `P`) or re-tapping the locked face unlocks.
     - Desktop: clicking a face locks the same way; `Shift+click` locks the opposite face; middle-drag on canvas still orbits while locked (Blender style) and `Shift+middle-drag` still pans; left-drag on the cube rotates freely; `Esc` cancels a cube drag.
     - Per-tab lock state (Part or Sketch tab) is ephemeral (not saved in `.3da` project files), and entering a sketch clears the lock.
+  - View cube two-way guesses (2026-12-01, to confirm): dragging the cube uses the canvas orbit and a grab / grabbing cursor; a face-centre click still locks in Ortho (`Shift` locks the opposite); an edge or corner click snaps to that 45° or iso view, keeps Ortho or Persp, and clears a face lock.
+  - Command search, measure, construction (2026-12-01, to confirm): `/` and `Ctrl+K` open command search; `M` measures the sketch-plane distance between two clicks in the hint pill, with ΔX and ΔY in the project display unit (not a 3D edge). `K` toggles construction on the selected sketch point or curve, or arms the next click. Construction stays dashed. Settings has a Units row that toggles mm and inches. Spline, Rotate, and Scale stay disabled; Move is live.
+  - SVG import and export (2026-12-01, to confirm): desktop Settings and Files import an SVG (dialog first, including a canvas drop) and export the sketch. Circular curves become arcs; other curves become polylines, not splines. Y flips so SVG down is sketch −Y. Units become millimetres (px at 96 dpi). Ends closer than 0.01 mm join so a closed shape can extrude. Export is millimetres by default, the view box fits the geometry plus 2 mm, and construction geometry is omitted unless the dialog is set to dashed. `Ctrl+I` and `Ctrl+Shift+E`. The phone inner screen is unchanged.
   - View cube fixes guesses (2026-12-01, to confirm):
     - Entering 3D / Part view or opening Extrude uses `iso-se` (`1, -1, 1`) so the canvas and cube show `FRONT`, `RIGHT`, and `TOP` matching `view-cube-01-rotate-lock.png`.
     - Cube SVG is `128 × 128 px` (`CUBE_SVG_SCALE = 36`, `72 px` edge, `13 px` bold labels on all 6 faces including `BOTTOM`, `9 px` lock badge) inside a `226 × 222 px` card (`CUBE_ORIGIN_IN_CARD = { x: 76, y: 94 }`), with `0` extra bottom gap on the inner screen (`752 × 835`) so the card clears `STR` above and bottom tabs below, and `8 * scale` bottom gap on desktop (`1024 × 640`, `1280 × 720`, `2560 × 1600`) to stay clear of `STR`, `NumberPad`, and bottom tabs.
@@ -473,7 +514,8 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 - **Main UI v2 shell rebuild step 3 guesses to confirm (2026-11-30):**
   - Desktop auto-scale multiplies shell chrome above `1600 × 960` up to `1.5×` (reaching `1.5×` at `2560 × 1600`) while staying `1×` at `1024 × 640` and `1280 × 720` (`46 px` rail buttons, `>= 11 px` labels) — OK?
   - Keyboard `Tab` / `Arrow` focus shows the same `400 ms` tooltip as mouse hover (including disabled reasons, dismissed by `Esc`), while touch and pen never show hover tooltips — OK?
-  - `Ctrl+S` triggers `.3da` export directly (`/` and `Ctrl+K` stay unbound until Command search is built) — OK?
+  - `Ctrl+S` triggers `.3da` export directly. `/` and `Ctrl+K` open command search (2026-12-01). `?`, `Shift+/`, and `F1` open shortcut help (2026-12-01) — OK?
+  - Desktop edit extras (2026-12-01): `Shift+click` adds and `Ctrl`/`Cmd+click` toggles sketch entities and solids; `Ctrl`/`Cmd+A` selects all in the current mode; left-to-right box select is inside and right-to-left is crossing; `Ctrl`/`Cmd+D` duplicates and `Ctrl`/`Cmd+C` / `V` copy and paste with a 10 mm offset; `Shift+G` toggles the grid and `Shift+S` toggles snap; the cursor readout sits in the bottom bar; right-click on a selection offers Move, Duplicate, Copy, Paste, Construct, Hide, and Delete. Multi-select and the readout are desktop mouse only. Move in the menu only shows a hint. OK?
   - Empty-canvas tap after the last point shrinks the v2 tool dialog to a compact pill (`×`, `✓`, and `⤢ <Tool>`) at the dialog's top-left spot — OK?
 - **Main UI v2 shell rebuild step 3c guesses to confirm (2026-11-30):**
   - View cube uses an `84 px` cube (`TOP`/`FRT`/`RGT` visible; `Shift+click` reaches opposite faces) and a single-arc 6-button fan (`Look at`, `Home`, `Fit all`, `Zoom in` with hold for zoom out, `Iso`, `Roll` with hold or `Shift+click` CCW), with `P` for Persp/Ortho and `-` for zoom out in the shortcut map — OK?
@@ -507,5 +549,19 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
   - **Apply fix** applies the Q6.1 fix to the first blocker, re-solves the node to the lift point, and lands fix + move as one undo step (rolling back any partial pre-block drag movement first so one Undo restores the pre-drag document); with two blockers, the first is fixed and the hint appends `(+1 more)` — OK?
   - Desktop shows the same bottom prompt with `Enter` = Apply fix and `Esc` = Not now, and phone Back / `Esc` = Not now; moving the pointer to hover/click the prompt keeps it open until answered or a new tap/drag/tool/menu starts — OK?
   - Dialog shortcut badges on desktop (2026-12-01): on desktop (`lastInputDevice === 'mouse'`), prompt buttons show inline `Esc` / `Enter` `<kbd>` badges (`>= 11 px`, styled like `DesktopTooltip` badges) with `aria-keyshortcuts="Escape"` / `"Enter"` and no `data-tooltip` so tooltips never cover the prompt message, while touch and pen keep plain buttons without badges — OK?
+- **Projection framing (2026-12-01, guesses to confirm):**
+  - Ortho / Persp (fan, `P`, and a face lock into Ortho) keeps the target, the view direction, and the on-screen height at the target — OK?
+  - Near and far planes scale with camera distance so a solid around the target is not clipped — OK?
+- **3D viewport look (2026-12-01, guesses to confirm; matched to the desktop viewport mockup):**
+  - Studio key is world-fixed from the upper front-right and mostly overhead, with a softer fill from the upper front-left and a hemisphere sky/ground tint (no flat ambient) — OK?
+  - Solids stay in the grey family (`#c8ced4`), matte (`roughness 0.6`, `metalness 0`) with a slight specular from the key — OK?
+  - Feature edges use a `30°` threshold, thin lines at `#22272b` and about `75%` opacity, rebuilt with the solid — OK?
+  - The sketch-plane grid fades out with distance (opacity, no ground disc), and a soft blurred footprint sits under solids — OK?
+  - The 3D background is a radial graphite ellipse (`#2a3036` at 38% from the top, out to `#17191c`); the 2D sketch canvas is unchanged — OK?
+- **Move gizmo in 3D viewport (2026-12-01, guesses to confirm):**
+  - Selecting a solid in Part mode and pressing `G` or tapping `Move` shows a constant-screen-size 3D translate gizmo at the selection centre (X red `#e5534b`, Y green `#57ab5a`, Z blue `#539bf5`, XY/YZ/ZX plane squares, and a white centre dot for view-plane dragging), with hover and active handles highlighted in `#ffd166` and rotate rings omitted — OK?
+  - Dragging shows a dashed turquoise (`#2ec4c6`) start-position wireframe ghost, an active axis dashed guide with snap ticks, and a live delta readout chip (clamped clear of the bottom-right view cube) — OK?
+  - `MovePanel` sits at top-left with `X`, `Y`, `Z` numeric fields, `Snap: Off | 1 mm | Grid` (`1 mm` default; `Ctrl` toggles snap during drag, `Shift` steps `0.1 mm`), and `Cancel` / `OK` using the standard desktop `Tab` / `Enter` / `Esc` dialog rules; typing while dragging overrides the active axis directly, and `Esc` or right-click cancels — OK?
+  - One Move, two ways in (merge): `G` / rail `Move` with solids selected in Part mode (no open sketch) opens the gizmo; a whole sketch, sketch entities, a plane or an Outliner / Features row opens the Move card (no Snap row; Z greyed in a sketch). Both use the same panel and the same `Move N` timeline rows; `G` again closes either — OK?
 - **Follow-ups (open, 2026-11-30):**
   - Code cleanup: the dimension tool's internal `swapConflictDimId` path is no longer reachable from the UI and should be removed.
