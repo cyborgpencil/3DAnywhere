@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-02
 
+- **Privacy scan job for commit messages and PR text, faster CI loop** (tooling and CI only; no app change). New `app/tools/privacy-scan.ts` (with `privacy-scan.test.ts`) and a `privacy` CI job on every PR: emails, commit trailers, task ids, IP addresses, local paths, and the no-reply identity on every commit; the Playwright browser download is cached; `DEV-WORKFLOW.md` §8 describes the changelog-fragment and byte-allowance rules; `TEST-COVERAGE.md` lists the new tests.
+  - _Why:_ the old scan looked only at author fields, which let trailers with a personal email through on feature branches. _Old files:_ none.
+
 - **Move gizmo and Move tool share one path**: `G` / rail Move opens the 3D gizmo for selected solids in Part mode and the Move card for everything else; both commit through the shared `applyMoveDelta` (one undo step, one `Move N` row) and share one Move panel. The FakeKernel is kept out of production bundles to stay inside the JS budget.
   - _Why:_ the two parallel branches each had their own Move model and panel. _Old files:_ the gizmo's solids-only placeholder adapter became a bridge (`model/moveAdapter.ts`).
 
