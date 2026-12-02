@@ -13,6 +13,7 @@ describe('bundle budgets', () => {
     const sizes: AssetSize[] = [
       { name: 'main.js', rawBytes: 100, gzipBytes: 40, kind: 'js' },
       { name: 'worker.js', rawBytes: 100, gzipBytes: 30, kind: 'js' },
+      { name: 'spike-x1.js', rawBytes: 100, gzipBytes: 20, kind: 'js' },
       { name: 'occt.wasm', rawBytes: 1000, gzipBytes: 800, kind: 'wasm' },
     ];
     expect(jsGzipTotal(sizes)).toBe(70);

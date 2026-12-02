@@ -82,6 +82,13 @@ function buildRecoveryPromptProps(runtime: AppRuntime): RecoveryPromptProps {
 }
 
 /** Root React component wiring the sketch screen UI, input layer, storage launch, and PWA update controller. */
+/**
+ * The e2e test harness only exists in dev, `--mode test` and Vitest builds, so a production build
+ * drops it entirely (JS budget).
+ */
+const HARNESS_BUILD =
+  import.meta.env.DEV || import.meta.env.MODE === 'test' || Boolean(import.meta.env.VITEST);
+
 export function App({ controller, runtime, enableTestHarness }: AppProps): ReactElement {
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -134,7 +141,9 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
       extraChildren={
         <>
           {viewChrome}
-          {enableTestHarness ? <TestHarnessBridge runtime={activeRuntime} /> : null}
+          {HARNESS_BUILD && enableTestHarness ? (
+            <TestHarnessBridge runtime={activeRuntime} />
+          ) : null}
         </>
       }
     />

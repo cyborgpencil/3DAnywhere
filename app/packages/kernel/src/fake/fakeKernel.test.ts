@@ -1,4 +1,4 @@
-import type { CutFeature, ExtrudeFeature } from '@3da/core';
+import type { CutFeature, ExtrudeFeature, MoveFeature } from '@3da/core';
 import { describe, expect, it, vi } from 'vitest';
 import type { KernelProfile2D } from '../protocol/types';
 import { filterActiveFeatures } from '../rebuild/helpers';
@@ -332,5 +332,55 @@ describe('createFakeKernel', () => {
       active: [f1, f2],
       skippedAfterRollback: [],
     });
+  });
+
+  it('replays solid Moves in timeline order and leaves record-only Moves alone', async () => {
+    const kernel = createFakeKernel();
+    const profiles = { sk: makeRectProfile('sk', 0, 0, 30, 20) };
+    const extrude: ExtrudeFeature = {
+      id: 'ex-1',
+      name: 'Extrude 1',
+      suppressed: false,
+      kind: 'extrude',
+      sketchId: 'sk',
+      profileId: null,
+      distanceMm: 10,
+      direction: 'positive',
+    };
+    const move = (id: string, targetKind: 'solid' | 'sketch', x: number): MoveFeature => ({
+      id,
+      name: id,
+      suppressed: false,
+      kind: 'move',
+      targetKind,
+      targetIds: targetKind === 'solid' ? ['ex-1'] : ['sk'],
+      deltaMm: { x, y: 0, z: 0 },
+    });
+    const result = await kernel.rebuild({
+      profiles,
+      features: [
+        extrude,
+        move('mv-1', 'solid', 20),
+        move('mv-2', 'sketch', 99),
+        move('mv-3', 'solid', 5),
+      ],
+    });
+    expect(result.status).toBe('ok');
+    expect(result.shapes.length).toBe(1);
+    expect(result.shapes[0]?.featureId).toBe('ex-1');
+    expect(result.shapes[0]?.volumeMm3).toBe(6000);
+    expect(result.shapes[0]?.boundingBoxMm.min.x).toBe(25);
+    expect(result.featureReports.map((r) => r.skipped)).toEqual([false, false, true, false]);
+    const suppressed = await kernel.rebuild({
+      profiles,
+      features: [extrude, { ...move('mv-1', 'solid', 20), suppressed: true }],
+    });
+    expect(suppressed.shapes[0]?.boundingBoxMm.min.x).toBe(0);
+    const rolled = await kernel.rebuild({
+      profiles,
+      features: [extrude, move('mv-1', 'solid', 20)],
+      rollback: { mode: 'after', featureId: 'ex-1' },
+    });
+    expect(rolled.shapes[0]?.boundingBoxMm.min.x).toBe(0);
   });
 });

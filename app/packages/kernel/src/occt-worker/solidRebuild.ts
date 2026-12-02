@@ -1,5 +1,5 @@
 import { measureVolume } from 'replicad';
-import type { CutFeature, ExtrudeFeature, Feature } from '@3da/core';
+import type { CutFeature, ExtrudeFeature, MoveFeature } from '@3da/core';
 import { defaultVolumeSanityCheck, KernelError } from '../api/types';
 import type {
   FeatureRebuildReport,
@@ -9,7 +9,12 @@ import type {
   RebuildRequest,
   RebuildResult,
 } from '../protocol/types';
-import { filterActiveFeatures, hashFeatureInput } from '../rebuild/helpers';
+import {
+  filterActiveFeatures,
+  hashFeatureInput,
+  isSolidMove,
+  movedShapeIndexes,
+} from '../rebuild/helpers';
 import { createExtrudedSolid, isSurfaceProfile } from './solidGeometry';
 import { requireShape, summarizeShape, type SolidSession } from './solidSession';
 
@@ -57,7 +62,7 @@ function resolveCutTarget(
 
 function replaceOrAppend(
   built: KernelShapeSummary[],
-  feature: Feature,
+  feature: ExtrudeFeature | CutFeature,
   next: KernelShapeSummary,
 ): void {
   if (feature.kind !== 'cut') {
@@ -90,7 +95,7 @@ function dropFailed(session: SolidSession, handleId: KernelHandleId): void {
 
 function buildFeatureSolid(
   session: SolidSession,
-  feature: Feature,
+  feature: ExtrudeFeature | CutFeature,
   profile: KernelProfile2D,
   built: readonly KernelShapeSummary[],
 ): KernelShapeSummary {
@@ -158,6 +163,40 @@ function skippedReport(featureId: string): FeatureRebuildReport {
   };
 }
 
+/**
+ * Replays a solid Move: every target in `built` is swapped for a translated copy that keeps the
+ * feature id (so later cuts and moves still find it). Results are cached per upstream shape.
+ */
+function applySolidMove(
+  session: SolidSession,
+  feature: MoveFeature,
+  built: KernelShapeSummary[],
+  moveKey: string,
+): number {
+  const indexes = movedShapeIndexes(feature, built);
+  const { x, y, z } = feature.deltaMm;
+  for (const index of indexes) {
+    const source = built[index];
+    if (source === undefined) continue;
+    const key = `${moveKey}>${source.handleId}`;
+    const cached = session.rebuildCache.get(key);
+    if (cached !== undefined) {
+      built[index] = cached.summary;
+      continue;
+    }
+    const shape = requireShape(session, source.handleId, 'to move');
+    const summary = {
+      // replicad's translate() disposes `this`, so clone first to keep the cached upstream shape alive.
+      ...summarizeShape(session, shape.clone().translate(x, y, z), source.featureId),
+      // A surface keeps the 0 volume the extrude reported (OCCT's measure on a shell is not volume).
+      ...(source.volumeMm3 === 0 ? { volumeMm3: 0 } : {}),
+    };
+    session.rebuildCache.set(key, { handleId: summary.handleId, summary });
+    built[index] = summary;
+  }
+  return indexes.length;
+}
+
 function executeRebuild(
   session: SolidSession,
   request: RebuildRequest,
@@ -174,6 +213,15 @@ function executeRebuild(
     }
     if (feature.suppressed) {
       reports.push(skippedReport(feature.id));
+      continue;
+    }
+    if (feature.kind === 'move') {
+      const moveKey = `${feature.id}:${hashFeatureInput(feature, undefined, prevHash)}`;
+      prevHash = moveKey;
+      const moved = isSolidMove(feature) ? applySolidMove(session, feature, built, moveKey) : 0;
+      reports.push(
+        moved === 0 ? skippedReport(feature.id) : { ...skippedReport(feature.id), skipped: false },
+      );
       continue;
     }
     const profile = getRequiredProfile(request.profiles, feature);

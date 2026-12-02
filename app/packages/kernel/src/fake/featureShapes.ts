@@ -1,6 +1,7 @@
-import type { CutFeature, ExtrudeFeature, Feature, NodeId } from '@3da/core';
+import type { CutFeature, ExtrudeFeature, MoveFeature, NodeId } from '@3da/core';
 import { KernelError, type VolumeCheckContext, type VolumeSanityCheck } from '../api/types';
 import type { KernelHandleId, KernelProfile2D, KernelShapeSummary } from '../protocol/types';
+import { movedShapeIndexes } from '../rebuild/helpers';
 import { computeBooleanBox, computeExtrudeBox } from './geometry';
 
 /** The parts of the fake kernel state that building one feature shape needs. */
@@ -78,7 +79,7 @@ function summarizeBox(
 }
 
 export function buildFeatureShape(
-  feature: Feature,
+  feature: ExtrudeFeature | CutFeature,
   profile: KernelProfile2D,
   cacheKey: string,
   builtShapes: readonly KernelShapeSummary[],
@@ -136,4 +137,35 @@ export function buildFeatureShape(
     faceCount: target.faceCount + 4,
     edgeCount: target.edgeCount + 8,
   };
+}
+
+/**
+ * Replays a solid Move on the built shapes: each target is replaced by a copy translated by
+ * `deltaMm` (same feature id, so later cuts and moves still find it). Returns how many moved.
+ */
+export function applyFakeMove(
+  feature: MoveFeature,
+  builtShapes: KernelShapeSummary[],
+  cache: Map<string, KernelShapeSummary>,
+  cacheKey: string,
+): number {
+  const indexes = movedShapeIndexes(feature, builtShapes);
+  const { x, y, z } = feature.deltaMm;
+  for (const index of indexes) {
+    const source = builtShapes[index];
+    if (source === undefined) continue;
+    const key = `${cacheKey}>${source.handleId}`;
+    const { min, max } = source.boundingBoxMm;
+    const moved: KernelShapeSummary = cache.get(key) ?? {
+      ...source,
+      handleId: `fake-move-${feature.id}-${source.handleId}`,
+      boundingBoxMm: {
+        min: { x: min.x + x, y: min.y + y, z: min.z + z },
+        max: { x: max.x + x, y: max.y + y, z: max.z + z },
+      },
+    };
+    cache.set(key, moved);
+    builtShapes[index] = moved;
+  }
+  return indexes.length;
 }

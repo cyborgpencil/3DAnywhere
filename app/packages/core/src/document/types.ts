@@ -61,7 +61,27 @@ export type CutFeature = FeatureBase & {
   readonly targetBodyIds: readonly NodeId[];
 };
 
-export type Feature = ExtrudeFeature | CutFeature;
+/** What a Move feature moves: the target ids follow this kind. */
+export type MoveTargetKind = 'solid' | 'sketch' | 'plane' | 'entity';
+
+/**
+ * One Move on the timeline. `solid` targets are the feature ids of the shapes the kernel replays
+ * the translation on (so suppress, rollback and reorder work); `sketch`, `plane` and `entity` moves
+ * are applied to the document by the same command and the row is their record. For `entity`
+ * moves `sketchId` names the sketch and `deltaMm` is in that sketch's plane (z is 0).
+ */
+export type MoveFeature = FeatureBase & {
+  readonly kind: 'move';
+  readonly targetKind: MoveTargetKind;
+  readonly targetIds: readonly NodeId[];
+  readonly sketchId?: NodeId | undefined;
+  readonly deltaMm: Vec3Mm;
+};
+
+/** Features that build geometry from a sketch (the kernel extrudes or cuts them). */
+export type GeometryFeature = ExtrudeFeature | CutFeature;
+
+export type Feature = GeometryFeature | MoveFeature;
 
 export type RollbackTarget =
   | { readonly mode: 'end' }

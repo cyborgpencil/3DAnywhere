@@ -1,6 +1,11 @@
 import { useMemo, useRef, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
 import { formatLength, type CameraState, type NodeId, type ProjectDocument } from '@3da/core';
-import { WorldViewCanvas, type ModelSelectionRef, type WorldSolidMesh } from '@3da/render';
+import {
+  WorldViewCanvas,
+  type ModelSelectionRef,
+  type MoveGizmoRenderState,
+  type WorldSolidMesh,
+} from '@3da/render';
 import {
   NewSketchPanel,
   ShortcutHelp,
@@ -123,6 +128,7 @@ export function useSketchViewChrome(deps: {
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly solids?: readonly WorldSolidMesh[] | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
+  readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
   readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
   readonly showGrid?: boolean | undefined;
   readonly cursorReadout?: string | null | undefined;
@@ -198,6 +204,7 @@ function renderWorldUnderlay(
         points={model.points}
         solids={deps.solids}
         selectedSolids={deps.selectedSolids}
+        moveGizmo={deps.moveGizmo}
         hoveredSolids={deps.hoveredSolids}
         showGrid={deps.showGrid}
       />
@@ -285,6 +292,7 @@ export function useRailAndViewChrome(deps: {
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly solids?: readonly WorldSolidMesh[] | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
+  readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
   readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
   readonly extrudeOpen?: boolean | undefined;
   readonly outlinerSelectedNodeId?: NodeId | null | undefined;
@@ -331,6 +339,7 @@ export function useRailAndViewChrome(deps: {
     showToast: deps.showToast,
     solids: deps.solids,
     selectedSolids: deps.selectedSolids,
+    moveGizmo: deps.moveGizmo,
     outlinerSelectedNodeId: deps.outlinerSelectedNodeId,
     onButtonHint: deps.onButtonHint,
   });

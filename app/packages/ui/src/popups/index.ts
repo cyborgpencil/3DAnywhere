@@ -34,7 +34,6 @@ export {
 } from './PopupExtraSections';
 export { CommandSearch, type CommandSearchEntry, type CommandSearchProps } from './CommandSearch';
 export { SettingsMenu, type SettingsMenuProps } from './SettingsMenu';
-export { ShortcutHelp } from './ShortcutHelp';
 export {
   SvgDropOverlay,
   SvgExportDialog,
@@ -43,6 +42,7 @@ export {
   type SvgExportDialogProps,
   type SvgImportDialogProps,
 } from './SvgDialogs';
+export { ShortcutHelp } from './ShortcutHelp';
 export { ShowMenu, type ShowMenuProps } from './ShowMenu';
 export { SnapMenu, type SnapMenuProps } from './SnapMenu';
 export { SNAP_TYPE_LIST, type SnapTypeEntry } from './snapTypes';

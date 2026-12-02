@@ -337,6 +337,8 @@ export type SketchViewportModelDeps = {
         readonly hoveredEntityId: string | null;
       }
     | undefined;
+  /** Entities picked for Move: drawn with the same highlight a tool preview uses. */
+  readonly moveHighlightIds?: readonly NodeId[] | undefined;
 };
 
 function mergeHighlightIds(
@@ -369,6 +371,7 @@ export function buildSketchViewportModel(deps: SketchViewportModelDeps) {
     deps.sketchSelection,
     activeSketch,
   );
+  for (const id of deps.moveHighlightIds ?? []) highlightedIds.add(id);
   const applied = buildAppliedGeometry(
     activeSketch,
     analysis,

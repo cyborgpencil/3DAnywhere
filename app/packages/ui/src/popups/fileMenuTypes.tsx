@@ -30,10 +30,10 @@ export type FileActionsMenuProps = {
   readonly onRestoreSnapshot?: ((id: string) => void) | undefined;
   readonly onAbout?: (() => void) | undefined;
   readonly onCommandSearch?: (() => void) | undefined;
-  readonly displayUnit?: 'mm' | 'in' | undefined;
-  readonly onToggleUnits?: (() => void) | undefined;
   readonly onImportSvg?: (() => void) | undefined;
   readonly onExportSvg?: (() => void) | undefined;
+  readonly displayUnit?: 'mm' | 'in' | undefined;
+  readonly onToggleUnits?: (() => void) | undefined;
 };
 
 export function MenuActionItem(props: {

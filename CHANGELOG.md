@@ -4,6 +4,15 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-02
 
+- **Move gizmo and Move tool share one path**: `G` / rail Move opens the 3D gizmo for selected solids in Part mode and the Move card for everything else; both commit through the shared `applyMoveDelta` (one undo step, one `Move N` row) and share one Move panel. The FakeKernel is kept out of production bundles to stay inside the JS budget.
+  - _Why:_ the two parallel branches each had their own Move model and panel. _Old files:_ the gizmo's solids-only placeholder adapter became a bridge (`model/moveAdapter.ts`).
+
+- **One Move path for every object type**: `G` and the right-rail Move start the one Move tool for the current selection (canvas, box and Multi picks, Features row, Outliner row, sketch taps); a small X / Y / Z card (Z greyed inside a sketch) takes an exact distance and `applyMoveDelta` (new `features/move` command layer) moves solids, whole sketches (their plane is offset, the extrudes on them rebuild), picked sketch entities (in the sketch plane, constraints solved, a locked fix or size blocks and is named) and planes as one undo step with a `Move N` row on the Features timeline; the kernel replays solid moves in timeline order. The 3D handles belong to the gizmo job.
+  - _Why:_ Move was disabled and each object type would otherwise get its own move path. _Old files:_ none; the desktop move mockups are in `design\move\mockups`.
+
+- **3D Move gizmo in the viewport**: selecting a solid and pressing `G` or tapping `Move` opens a constant-screen-size Three.js translate gizmo (X/Y/Z arrows, XY/YZ/ZX plane squares, view-plane centre dot, dashed turquoise start-position ghost, gold hover/active highlight, active axis snap guide and tick dots), live delta readout chip, `MovePanel` (`X`/`Y`/`Z`, `Snap: Off | 1 mm | Grid`, `Cancel`/`OK`), `Ctrl` snap toggle and `Shift` `0.1 mm` fine step, typing while dragging, and `Esc` / right-click cancel, backed by an undoable `MoveFeature` placeholder adapter (`applyMoveDelta`) and OCCT/FakeKernel translation. Rotate rings are omitted per mockups. Guesses are in `ARCHITECTURE.md` §18 item 21 and `design/DESIGN.md` §15.
+  - _Why:_ Move in the 3D viewport had no interactive gizmo or numeric move panel. _Old files:_ none.
+
 - **SVG import and export**: on desktop, Settings and Files import an SVG onto the active sketch or a new XY sketch (path, rect including rx/ry, circle, ellipse, line, polyline, polygon, nested group transforms, units to mm, Y flipped, ends joined within 0.01 mm) and export the active or Outliner-selected sketch to SVG. A toast reports how many shapes imported and how many were skipped. An `.svg` file can be dropped on the canvas. Guesses are in `ARCHITECTURE.md` §18 item 19 and `design/DESIGN.md` §15.
   - _Why:_ sketch geometry could not be read from or written to SVG. _Old files:_ none.
 

@@ -1,4 +1,4 @@
-import type { Feature } from '@3da/core';
+import type { CutFeature, ExtrudeFeature } from '@3da/core';
 import {
   defaultVolumeSanityCheck,
   isKernelError,
@@ -39,9 +39,15 @@ import {
   createKeepLastGoodState,
   filterActiveFeatures,
   hashFeatureInput,
+  isSolidMove,
   type KeepLastGoodState,
 } from '../rebuild/helpers';
-import { buildFeatureShape, getRequiredProfile, runVolumeCheck } from './featureShapes';
+import {
+  applyFakeMove,
+  buildFeatureShape,
+  getRequiredProfile,
+  runVolumeCheck,
+} from './featureShapes';
 import {
   computeBooleanBox,
   computeExtrudeBox,
@@ -80,7 +86,7 @@ function allocHandleId(state: FakeKernelState): KernelHandleId {
 
 function replaceOrAppendShape(
   builtShapes: KernelShapeSummary[],
-  feature: Feature,
+  feature: ExtrudeFeature | CutFeature,
   nextShape: KernelShapeSummary,
 ): void {
   if (feature.kind === 'cut') {
@@ -122,6 +128,22 @@ function executeRebuildFeatures(
         featureId: feature.id,
         status: 'ok',
         skipped: true,
+        cached: false,
+        handleId: null,
+        volumeMm3: null,
+      });
+      continue;
+    }
+    if (feature.kind === 'move') {
+      const moveKey = `${feature.id}:${hashFeatureInput(feature, undefined, prevHash)}`;
+      prevHash = moveKey;
+      const moved = isSolidMove(feature)
+        ? applyFakeMove(feature, builtShapes, state.rebuildCache, moveKey)
+        : 0;
+      reports.push({
+        featureId: feature.id,
+        status: 'ok',
+        skipped: moved === 0,
         cached: false,
         handleId: null,
         volumeMm3: null,

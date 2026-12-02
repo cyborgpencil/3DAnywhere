@@ -47,7 +47,8 @@ export function createModelKernel(options?: {
       },
     };
   }
-  if (shouldUseFakeKernel(options?.useFakeKernel)) {
+  // Production builds never ship FakeKernel: the static PROD check lets the bundler drop it (budget trim).
+  if (!import.meta.env.PROD && shouldUseFakeKernel(options?.useFakeKernel)) {
     return {
       kernel: createFakeKernel(),
       init: () => Promise.resolve(),

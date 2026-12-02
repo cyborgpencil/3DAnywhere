@@ -374,7 +374,7 @@ function createRuntimeServices(
   const getViewScale = (): number => CANVAS_PX_PER_MM * store.getCamera().zoom;
   const registry = createToolRegistry([
     ...createFeatureTools(),
-    ...(options?.enableTestHarness ? [createDummyPointTool()] : []),
+    ...(HARNESS_BUILD && options?.enableTestHarness ? [createDummyPointTool()] : []),
   ]);
   const snap = createSnapAdapter(store, snapSettings, getViewScale);
   const pick = createPickAdapter(store, projectToSketch, getViewScale);
@@ -436,6 +436,10 @@ function resetRuntimeForTest(
   svc.solverBridge.recompute();
   tracker.reset();
 }
+
+/** Test-only tools exist in dev, `--mode test` and Vitest builds only (dropped from production). */
+const HARNESS_BUILD =
+  import.meta.env.DEV || import.meta.env.MODE === 'test' || Boolean(import.meta.env.VITEST);
 
 export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime {
   const idGenRef: { current: IdGenerator } = { current: createId };

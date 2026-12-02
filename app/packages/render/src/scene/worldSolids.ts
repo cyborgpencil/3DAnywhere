@@ -7,7 +7,13 @@ import {
   Mesh,
 } from 'three';
 import type { Scene } from 'three';
+import type { Vec3Mm } from '@3da/core';
 import { addStudioRig, createFeatureEdges, createSolidMaterial } from './worldLook';
+
+export type SolidMoveOffset = {
+  readonly handleIds: ReadonlySet<string>;
+  readonly deltaMm: Vec3Mm;
+};
 
 export const SOLID_COLOR = 0xc8ced4;
 export const SOLID_PREVIEW = 0x1fd1c1;
@@ -140,6 +146,7 @@ function addSolidMesh(
   solid: WorldSolidMesh,
   selected: readonly ModelSelectionRef[],
   hovered: readonly ModelSelectionRef[] = [],
+  offset: Vec3Mm | null = null,
 ): void {
   const { positions, colors } = coloredPositions(solid, selected, hovered);
   const geom = new BufferGeometry();
@@ -148,9 +155,13 @@ function addSolidMesh(
   geom.computeVertexNormals();
   const mesh = new Mesh(geom, createSolidMaterial(Boolean(solid.preview)));
   mesh.userData = { handleId: solid.handleId, featureId: solid.featureId, kind: 'body' };
+  if (offset) mesh.position.set(offset.x, offset.y, offset.z);
   scene.add(mesh);
   const featureEdges = createFeatureEdges(solid.mesh.positionsMm, solid.mesh.indices);
-  if (featureEdges) scene.add(featureEdges);
+  if (featureEdges) {
+    if (offset) featureEdges.position.set(offset.x, offset.y, offset.z);
+    scene.add(featureEdges);
+  }
   const highlight =
     selected.some((s) => s.handleId === solid.handleId && s.kind === 'edge') ||
     hovered.some((s) => s.handleId === solid.handleId && s.kind === 'edge');
@@ -158,8 +169,20 @@ function addSolidMesh(
   if (highlight && edges !== undefined && edges.length >= 6) {
     const edgeGeom = new BufferGeometry();
     edgeGeom.setAttribute('position', new Float32BufferAttribute(edges, 3));
-    scene.add(new Line(edgeGeom, new LineBasicMaterial({ color: SOLID_SELECTED })));
+    const edgeLine = new Line(edgeGeom, new LineBasicMaterial({ color: SOLID_SELECTED }));
+    if (offset) edgeLine.position.set(offset.x, offset.y, offset.z);
+    scene.add(edgeLine);
   }
+}
+
+function offsetBoundsPositions(positions: Float32Array, delta: Vec3Mm): Float32Array {
+  const out = new Float32Array(positions.length);
+  for (let i = 0; i + 2 < positions.length; i += 3) {
+    out[i] = (positions[i] ?? 0) + delta.x;
+    out[i + 1] = (positions[i + 1] ?? 0) + delta.y;
+    out[i + 2] = (positions[i + 2] ?? 0) + delta.z;
+  }
+  return out;
 }
 
 /** Adds lighting and tessellated body meshes (committed or preview) to the world scene. */
@@ -168,15 +191,20 @@ export function addWorldSolids(
   solids: readonly WorldSolidMesh[],
   selected: readonly ModelSelectionRef[] = [],
   hovered: readonly ModelSelectionRef[] = [],
+  moveOffset?: SolidMoveOffset | null,
 ): void {
   if (solids.length === 0) {
     return;
   }
-  addStudioRig(
-    scene,
-    solids.map((solid) => solid.mesh.positionsMm),
+  const positionSets = solids.map((solid) =>
+    moveOffset && moveOffset.handleIds.has(solid.handleId)
+      ? offsetBoundsPositions(solid.mesh.positionsMm, moveOffset.deltaMm)
+      : solid.mesh.positionsMm,
   );
+  addStudioRig(scene, positionSets);
   for (const solid of solids) {
-    addSolidMesh(scene, solid, selected, hovered);
+    const offset =
+      moveOffset && moveOffset.handleIds.has(solid.handleId) ? moveOffset.deltaMm : null;
+    addSolidMesh(scene, solid, selected, hovered, offset);
   }
 }

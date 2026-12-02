@@ -1,0 +1,80 @@
+import type {
+  Command,
+  DocumentStore,
+  IdGenerator,
+  MoveTargetKind,
+  NodeId,
+  Vec3Mm,
+} from '@3da/core';
+import type { SketchSolver } from '@3da/sketch';
+
+/**
+ * What the Move tool moves. Every field is optional-empty; one selection can mix types and still
+ * lands as one undo step. `solids` are shape feature ids (what the Features list and the 3D view
+ * select), `sketches` and `planes` are node ids, `entities` are entity ids inside one sketch.
+ */
+export type MoveSelection = {
+  readonly solids: readonly NodeId[];
+  readonly sketches: readonly NodeId[];
+  readonly planes: readonly NodeId[];
+  readonly entities: {
+    readonly sketchId: NodeId;
+    readonly entityIds: readonly NodeId[];
+  } | null;
+};
+
+/** Everything `applyMoveDelta` needs from the app: the store, the sketch solver and ids. */
+export type MoveEnv = {
+  readonly store: DocumentStore;
+  readonly solver: SketchSolver;
+  readonly nextId: IdGenerator;
+};
+
+export type MoveFailureReason = 'empty' | 'locked' | 'blocked' | 'missing' | 'rejected';
+
+export type MoveFailure = {
+  readonly ok: false;
+  readonly reason: MoveFailureReason;
+  /** One plain sentence for the status pill. */
+  readonly message: string;
+  /** Sketch holding the blocked entity move (for the existing blocked-move wording). */
+  readonly sketchId?: NodeId | undefined;
+  /** Locked dimensions or constraints that stop an entity move (best first). */
+  readonly blockerIds: readonly NodeId[];
+};
+
+export type MoveSuccess = {
+  readonly ok: true;
+  /** Ids of the new Move timeline rows (one per moved kind). */
+  readonly featureIds: readonly NodeId[];
+  readonly label: string;
+};
+
+export type MoveResult = MoveSuccess | MoveFailure;
+
+/** One planned per-type move: the document commands and the timeline record that go with it. */
+export type MoveStep = {
+  readonly targetKind: MoveTargetKind;
+  readonly targetIds: readonly NodeId[];
+  readonly sketchId?: NodeId | undefined;
+  readonly deltaMm: Vec3Mm;
+  readonly commands: readonly Command[];
+  /** Name of what moved ("Sketch 2", "4 entities") for the timeline row and the pill. */
+  readonly description: string;
+};
+
+export type MovePlan = { readonly ok: true; readonly step: MoveStep } | MoveFailure;
+
+export function failure(
+  reason: MoveFailureReason,
+  message: string,
+  extra?: { readonly sketchId?: NodeId; readonly blockerIds?: readonly NodeId[] },
+): MoveFailure {
+  return {
+    ok: false,
+    reason,
+    message,
+    sketchId: extra?.sketchId,
+    blockerIds: extra?.blockerIds ?? [],
+  };
+}
