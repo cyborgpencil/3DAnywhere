@@ -6,6 +6,7 @@ import {
   type SketchScreenProps,
 } from '@3da/ui';
 import type { ProjectFilesWorkspace } from '../files/useProjectFiles';
+import { isMoveAxisKey } from '../move/useMoveDraft';
 import type { MoveSession } from '../move/useMoveSession';
 import type { OutlinerWorkspace } from '../outliner/useOutliner';
 import { EXTRUDE_DISTANCE_KEY, EXTRUDE_THICKNESS_KEY } from './extrudeNumberPad';
@@ -33,29 +34,18 @@ function extrudePadStatus(padState: NumberPadState | null) {
   return { editingExtrudePad, padInvalid };
 }
 
-/** Merges Extrude, timeline, kernel status, Outliner, and file-menu props onto SketchScreen props. */
-export function composeModelScreenProps(
-  assembled: Omit<
-    SketchScreenProps,
-    'canvasRef' | 'updatePrompt' | 'recoveryPrompt' | 'storageFullBanner' | 'extraChildren'
-  > & {
-    readonly viewChrome: ReactNode;
-  },
+function renderExtrudeChrome(
   modelUi: ModelWorkspace,
   pad: ReturnType<typeof useNumberPadControls>,
-  setOpenMenu: (value: OpenMenuKind) => void,
-  outliner: OutlinerWorkspace,
-  files: ProjectFilesWorkspace,
-  move: MoveSession,
-): typeof assembled {
+  padInvalid: boolean,
+  showKeypadButton: boolean | undefined,
+): ReactNode {
   const padState = pad.padState;
-  const { editingExtrudePad, padInvalid } = extrudePadStatus(padState);
-
-  const extrudeChrome = modelUi.renderChrome({
+  return modelUi.renderChrome({
     editingFieldKey: padState?.fieldKey ?? null,
     editingBuffer: padState?.buffer ?? '',
     padInvalid,
-    showKeypadButton: assembled.numberPad.showToggleButton,
+    showKeypadButton,
     padVisible: pad.padVisible,
     onTogglePad: pad.togglePadVisible,
     onOpenField: (key) => {
@@ -73,7 +63,31 @@ export function composeModelScreenProps(
       modelUi.cancelExtrude();
     },
   });
+}
 
+/** Merges Extrude, timeline, kernel status, Outliner, and file-menu props onto SketchScreen props. */
+export function composeModelScreenProps(
+  assembled: Omit<
+    SketchScreenProps,
+    'canvasRef' | 'updatePrompt' | 'recoveryPrompt' | 'storageFullBanner' | 'extraChildren'
+  > & {
+    readonly viewChrome: ReactNode;
+  },
+  modelUi: ModelWorkspace,
+  pad: ReturnType<typeof useNumberPadControls>,
+  setOpenMenu: (value: OpenMenuKind) => void,
+  outliner: OutlinerWorkspace,
+  files: ProjectFilesWorkspace,
+  move: MoveSession,
+): typeof assembled {
+  const padState = pad.padState;
+  const { editingExtrudePad, padInvalid } = extrudePadStatus(padState);
+  const extrudeChrome = renderExtrudeChrome(
+    modelUi,
+    pad,
+    padInvalid,
+    assembled.numberPad.showToggleButton,
+  );
   const movePanel = move.renderPanel(pad, assembled.numberPad.showToggleButton);
 
   return {
@@ -86,7 +100,10 @@ export function composeModelScreenProps(
     canvasInteractionLayer: modelUi.renderSelectLayer(),
     numberPad: {
       ...assembled.numberPad,
-      hasNextField: assembled.numberPad.hasNextField || (editingExtrudePad && modelUi.openSketch),
+      hasNextField:
+        assembled.numberPad.hasNextField ||
+        (editingExtrudePad && modelUi.openSketch) ||
+        (padState !== null && isMoveAxisKey(padState.fieldKey)),
     },
     timeline: {
       ...modelUi.timeline,
@@ -110,6 +127,7 @@ export function composeModelScreenProps(
     fileMenu: fileMenuWithSearch(files, setOpenMenu),
     onExtrudeTap: () => {
       pad.clearPad();
+      move.cancel();
       setOpenMenu('none');
       modelUi.onExtrudeTap();
     },

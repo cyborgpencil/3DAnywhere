@@ -101,6 +101,8 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
       await page.getByTestId('view-cube-fit').click();
       await driver.tap({ dx: 0, dy: 0 });
       await startMove(page, driver, true);
+      await expect(page.getByTestId('rail-move')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'false');
       await expect(page.getByTestId('status-pill')).toContainText('Extrude 1 · Move');
       const before = await harness.readDocument();
       if (driver.kind === 'mouse') {
@@ -164,7 +166,13 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
       await typeDistance(page, driver, 'x', '5');
       const afterEntity = await harness.readDocument();
       const sketch = afterEntity.nodes[afterEntity.activeSketchId ?? ''];
-      expect(sketch?.kind === 'sketch' ? sketch.entities : {}).toBeDefined();
+      const xs =
+        sketch?.kind === 'sketch'
+          ? Object.values(sketch.entities)
+              .filter((e) => e.kind === 'point')
+              .map((p) => p.xMm)
+          : [];
+      expect(Math.min(...xs)).toBeCloseTo(5, 2);
       expect(moveRows(afterEntity).map((r) => r.name)).toEqual([
         'Move 1 · Extrude 1',
         'Move 2 · 1 entity',

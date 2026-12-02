@@ -24,25 +24,28 @@ export function useModeAndTabHandlers(deps: {
   readonly outliner: OutlinerWorkspace;
   readonly step2: ReturnType<typeof useStep2Controller>;
   readonly ui: ModeUi;
+  readonly cancelMove: () => boolean;
   readonly lastEditedRef: {
     readonly current: { readonly docId: NodeId; readonly sketchId: NodeId | null };
   };
 }) {
-  const { runtime, modelUi, outliner, step2, ui, lastEditedRef } = deps;
+  const { runtime, modelUi, outliner, step2, ui, cancelMove, lastEditedRef } = deps;
 
   const onSelectModePart = useCallback(() => {
     runtime.idleNodeController.dismissPendingBlockedFix();
     ui.pad.clearPad();
+    cancelMove();
     step2.cancelEditDimension();
     step2.clearSelection();
     ui.setOpenMenu('none');
     activatePartMode(runtime);
     modelUi.setAppMode('model');
-  }, [modelUi, runtime, step2, ui]);
+  }, [cancelMove, modelUi, runtime, step2, ui]);
 
   const onSelectModeSketch = useCallback(() => {
     runtime.idleNodeController.dismissPendingBlockedFix();
     ui.pad.clearPad();
+    cancelMove();
     step2.cancelEditDimension();
     step2.clearSelection();
     modelUi.cancelExtrude();
@@ -54,13 +57,14 @@ export function useModeAndTabHandlers(deps: {
     } else {
       ui.setOpenMenu('new-sketch');
     }
-  }, [lastEditedRef, modelUi, outliner.selectedSketchId, runtime, step2, ui]);
+  }, [cancelMove, lastEditedRef, modelUi, outliner.selectedSketchId, runtime, step2, ui]);
 
   const onSelectIdle = useCallback(() => {
     runtime.idleNodeController.dismissPendingBlockedFix();
+    cancelMove();
     modelUi.cancelExtrude();
     ui.handlers.requestLeaveOrSwitch(null);
-  }, [modelUi, runtime, ui.handlers]);
+  }, [cancelMove, modelUi, runtime, ui.handlers]);
 
   const onSelectBottomTab = useCallback(
     (tab: BottomTabItem) => {

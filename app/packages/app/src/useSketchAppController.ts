@@ -83,7 +83,14 @@ function useUiBridgesAndBackNav(deps: {
     dialogScopeKey,
   );
   useMoveChromeSync(move.open, uiState.setOpenMenu, pad.clearPad);
-  const handlers = useSketchToolHandlers({ runtime, pad, step2, showToast, ...uiState });
+  const handlers = useSketchToolHandlers({
+    runtime,
+    pad,
+    step2,
+    cancelMove: move.cancel,
+    showToast,
+    ...uiState,
+  });
   const blockedPromptOpen = Boolean(
     buildBlockedMovePromptProps(rt.doc, rt.toolSnapshot.activeToolId, rt.idleNode, runtime),
   );
@@ -426,6 +433,7 @@ export function useSketchAppController(
     outliner,
     step2,
     ui,
+    cancelMove: move.cancel,
     lastEditedRef,
   });
   return useControllerScreenProps({

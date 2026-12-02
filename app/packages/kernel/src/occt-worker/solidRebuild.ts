@@ -186,7 +186,8 @@ function applySolidMove(
     }
     const shape = requireShape(session, source.handleId, 'to move');
     const summary = {
-      ...summarizeShape(session, shape.translate(x, y, z), source.featureId),
+      // replicad's translate() disposes `this`, so clone first to keep the cached upstream shape alive.
+      ...summarizeShape(session, shape.clone().translate(x, y, z), source.featureId),
       // A surface keeps the 0 volume the extrude reported (OCCT's measure on a shell is not volume).
       ...(source.volumeMm3 === 0 ? { volumeMm3: 0 } : {}),
     };

@@ -4,6 +4,7 @@ import initOpenCascade from 'replicad-opencascadejs';
 import type { KernelProfile2D } from '../protocol/types';
 import type { SpikeWorkerRequest, SpikeWorkerResponse } from '../protocol/spikeTypes';
 import { createExtrudedSolid } from '../occt-worker/solidGeometry';
+import { tessellateStoredShape } from '../occt-worker/solidIo';
 import { runRebuild } from '../occt-worker/solidRebuild';
 import { createSolidSession, disposeSolidSession } from '../occt-worker/solidSession';
 import { createOcctWorkerKernel } from './occtWorkerKernel';
@@ -362,6 +363,11 @@ describe('OcctWorkerKernel', () => {
       features: request.features.map((f) => (f.id === 'mv-1' ? { ...f, suppressed: true } : f)),
     });
     expect(suppressed.shapes[0]?.boundingBoxMm.min.x).toBeCloseTo(0, 4);
+    const upstreamHandle = suppressed.shapes[0]?.handleId;
+    expect(upstreamHandle).toBeDefined();
+    expect(
+      tessellateStoredShape(session, upstreamHandle ?? '', 'standard').triangleCount,
+    ).toBeGreaterThan(0);
     disposeSolidSession(session);
   }, 30_000);
 });

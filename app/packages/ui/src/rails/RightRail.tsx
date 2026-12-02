@@ -60,10 +60,12 @@ function RightRailTransforms(props: RightRailProps): ReactElement {
 }
 
 function RightRailTopGroup(props: RightRailProps): ReactElement {
+  const otherRightActive = Boolean(props.moveActive) || Boolean(props.measureActive);
   const selectActive =
-    props.uiMode === 'part'
+    !otherRightActive &&
+    (props.uiMode === 'part'
       ? props.activeToolId === null || props.activeToolId !== 'sketch.node'
-      : props.activeToolId === null && !props.extrudeOpen;
+      : props.activeToolId === null && !props.extrudeOpen);
   return (
     <>
       <RailButton

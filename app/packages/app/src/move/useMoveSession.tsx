@@ -125,8 +125,9 @@ function useMoveLifecycle(deps: UseMoveSessionDeps, state: Lifecycle) {
       close();
       return;
     }
-    setBlocked(blockedHint(runtime, result));
-    showToast(result.message, 'warn');
+    const detail = blockedHint(runtime, result);
+    setBlocked(detail);
+    showToast(detail, 'warn');
   }, [close, openRef, runtime, setBlocked, showToast, state.draftRef, state.selectionRef]);
 
   const cancel = useCallback((): boolean => {

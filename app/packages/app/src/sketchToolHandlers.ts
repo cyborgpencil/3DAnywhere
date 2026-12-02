@@ -15,16 +15,27 @@ export function useSketchToolHandlers(deps: {
   readonly runtime: AppRuntime;
   readonly pad: ReturnType<typeof useNumberPadControls>;
   readonly step2: ReturnType<typeof useStep2Controller>;
+  readonly cancelMove: () => boolean;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly setOpenMenu: (m: OpenMenuKind) => void;
   readonly setPopupCollapsed: (v: boolean) => void;
   readonly setPendingLeave: (p: PendingLeave) => void;
 }): SketchToolHandlers {
-  const { runtime, pad, step2, showToast, setOpenMenu, setPopupCollapsed, setPendingLeave } = deps;
+  const {
+    runtime,
+    pad,
+    step2,
+    cancelMove,
+    showToast,
+    setOpenMenu,
+    setPopupCollapsed,
+    setPendingLeave,
+  } = deps;
 
   const requestLeaveOrSwitch = useCallback(
     (nextToolId: string | null) => {
       pad.clearPad();
+      cancelMove();
       step2.cancelEditDimension();
       step2.clearSelection();
       runtime.idleNodeController.dismissPendingBlockedFix();
@@ -43,7 +54,7 @@ export function useSketchToolHandlers(deps: {
         return;
       }
     },
-    [pad, runtime, setOpenMenu, setPendingLeave, setPopupCollapsed, step2],
+    [cancelMove, pad, runtime, setOpenMenu, setPendingLeave, setPopupCollapsed, step2],
   );
 
   const handleApply = useCallback(() => {
