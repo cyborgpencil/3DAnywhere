@@ -1,0 +1,169 @@
+import type { ReactNode, Ref } from 'react';
+import type { ParamFieldState, ParamSchema } from '@3da/core';
+import type { TimelineStripProps } from '../model';
+import type { NumberPadKey, NumberPadState } from '../numberpad';
+import type { CanvasOverlaysProps, SketchSceneData } from '../overlays';
+import type {
+  BlockedMovePromptProps,
+  CanvasContextActions,
+  CommandSearchProps,
+  ConstrainGridProps,
+  FileActionsMenuProps,
+  OverConstraintBannerProps,
+  PopupPickItem,
+  SnapTypeEntry,
+} from '../popups';
+import type { BottomTabItem, RailToolItem, ToastMessage } from '../rails';
+import type { ViewCubeFace } from '../view-cube';
+import type { AppShellProps, CanvasCursorKind } from './AppShell';
+import type { OpenMenuKind } from './backController';
+import type { ViewportSize } from './layout';
+
+export type ActiveToolPanelProps = {
+  readonly title: string;
+  readonly params: ParamSchema;
+  readonly paramValues: Readonly<Record<string, ParamFieldState>>;
+  readonly readyToApply: boolean;
+  readonly displayUnit: string;
+  readonly displayPrecision?: number | undefined;
+  readonly picks?: readonly PopupPickItem[] | undefined;
+  readonly constrainGrid?: ConstrainGridProps | undefined;
+  readonly overConstraint?: OverConstraintBannerProps | undefined;
+  readonly readOnlyFieldKeys?: ReadonlySet<string> | undefined;
+  readonly onApply: () => void;
+  readonly onCancel: () => void;
+  readonly onOpenField: (key: string) => void;
+  readonly onSelectOption?: ((key: string, value: string) => void) | undefined;
+};
+
+export type MoveUiChromeState = {
+  readonly open: boolean;
+  readonly canMove: boolean;
+  readonly hint?: string | undefined;
+  readonly onMove: () => void;
+};
+
+export type SketchScreenProps = Omit<
+  AppShellProps,
+  'canvasContent' | 'children' | 'onCanvasContextMenu'
+> & {
+  readonly canvasRef: Ref<HTMLDivElement>;
+  readonly viewport: ViewportSize;
+  readonly projectName: string;
+  readonly contextName: string;
+  readonly uiMode: 'sketch' | 'part';
+  readonly viewLabel: string;
+  readonly viewMode: 'sketch' | '3d-view';
+  readonly lockedFace?: ViewCubeFace | null | undefined;
+  readonly activeToolId: string | null;
+  readonly activeToolLabel: string | null;
+  readonly extrudeOpen?: boolean | undefined;
+  readonly popupCollapsed?: boolean | undefined;
+  readonly onExpandPopup?: (() => void) | undefined;
+  readonly canvasCursor?: CanvasCursorKind | undefined;
+  readonly contextMenuPos?: { readonly x: number; readonly y: number } | null | undefined;
+  readonly onCanvasContextMenu?:
+    ((pos: { readonly x: number; readonly y: number }) => void) | undefined;
+  readonly onCloseContextMenu?: (() => void) | undefined;
+  readonly onFitAll?: (() => void) | undefined;
+  readonly kernelError?: string | null | undefined;
+  readonly hint: string;
+  readonly toast: ToastMessage | null;
+  readonly buttonHint?: string | null | undefined;
+  readonly onButtonHint?: ((hint: string | null) => void) | undefined;
+  readonly openMenu: OpenMenuKind;
+  readonly constraintIconsVisible: boolean;
+  readonly constraintIconsForcedOn?: boolean | undefined;
+  readonly showSketchDimensions: boolean;
+  readonly leftTools: readonly RailToolItem[];
+  readonly bottomTabs: readonly BottomTabItem[];
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
+  readonly canExtrude: boolean;
+  readonly canvasUnderlay?: ReactNode;
+  readonly canvasInteractionLayer?: ReactNode;
+  readonly snapSettings: {
+    readonly enabled: boolean;
+    readonly gridSizeMm: number;
+    readonly types: Readonly<Record<SnapTypeEntry['key'], boolean>>;
+  };
+  readonly scene: SketchSceneData;
+  readonly overlays: Omit<
+    CanvasOverlaysProps,
+    | 'editingFieldKey'
+    | 'editingBuffer'
+    | 'onTapField'
+    | 'onTapDimensionValue'
+    | 'onToggleDimensionLock'
+    | 'onTapConstraintIcon'
+    | 'onDeleteSelectedConstraint'
+    | 'onSwapSelectedConstraint'
+  >;
+  readonly activeToolPanel: ActiveToolPanelProps | null;
+  readonly numberPad: {
+    readonly state: NumberPadState | null;
+    readonly visible: boolean;
+    readonly showToggleButton: boolean;
+    readonly hasNextField: boolean;
+    readonly onKey: (key: NumberPadKey) => void;
+    readonly onNext: () => void;
+    readonly onDone: () => void;
+    readonly onToggleVisible: () => void;
+  };
+  readonly leaveToolPrompt: {
+    readonly visible: boolean;
+    readonly toolLabel: string;
+    readonly onApplyAndLeave: () => void;
+    readonly onDiscardAndLeave: () => void;
+    readonly onKeepEditing: () => void;
+  };
+  readonly leaveAppPrompt: {
+    readonly visible: boolean;
+    readonly onStay: () => void;
+    readonly onConfirmLeave: () => void;
+  };
+  readonly blockedMovePrompt?: BlockedMovePromptProps | undefined;
+  readonly timeline?: TimelineStripProps | undefined;
+  readonly outlinerOpen?: boolean | undefined;
+  readonly sizeScale: number;
+  readonly snapStrengthPx: number;
+  readonly onChangeSizeScale: (scale: number) => void;
+  readonly onChangeSnapStrengthPx: (px: number) => void;
+  readonly fileMenu?: FileActionsMenuProps | undefined;
+  readonly onSelectIdle: () => void;
+  readonly onSelectTool: (toolId: string) => void;
+  readonly onSelectModeSketch: () => void;
+  readonly onSelectModePart: () => void;
+  readonly onSelectBottomTab: (tab: BottomTabItem) => void;
+  readonly onAddSketch: () => void;
+  readonly onToggleConstraintIcons: () => void;
+  readonly onToggleShowSketchDimensions: () => void;
+  readonly onToggleSnapMenu: () => void;
+  readonly onToggleSnapMaster: () => void;
+  readonly onToggleSnapType: (key: SnapTypeEntry['key']) => void;
+  readonly onEditSnapGridSize: () => void;
+  readonly onToggleShowMenu: () => void;
+  readonly onToggleSettingsMenu: () => void;
+  readonly onToggleFilesMenu: () => void;
+  readonly onToggleFeaturesPanel: () => void;
+  readonly onCloseFeaturesPanel: () => void;
+  readonly onToggleOutliner: () => void;
+  readonly onUndo: () => void;
+  readonly onRedo: () => void;
+  readonly onExtrudeTap: () => void;
+  readonly onConstruct?: (() => void) | undefined;
+  readonly constructActive?: boolean | undefined;
+  readonly onMeasure?: (() => void) | undefined;
+  readonly measureActive?: boolean | undefined;
+  readonly moveUi?: MoveUiChromeState | undefined;
+  readonly commandSearch?: CommandSearchProps | undefined;
+  readonly onOpenCanvasField: (key: string) => void;
+  readonly onTapDimensionValue?: ((dimId: string) => void) | undefined;
+  readonly onToggleDimensionLock?: ((dimId: string) => void) | undefined;
+  readonly onTapConstraintIcon?: ((constraintId: string) => void) | undefined;
+  readonly onDeleteSelectedConstraint?: (() => void) | undefined;
+  readonly onSwapSelectedConstraint?: (() => void) | undefined;
+  readonly extraChildren?: ReactNode;
+  readonly cursorReadout?: string | null | undefined;
+  readonly contextActions?: CanvasContextActions | undefined;
+};

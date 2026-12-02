@@ -2,14 +2,36 @@ import type { CameraState, DisplayUnit, Feature, NodeId, RollbackTarget } from '
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type {
   ModelSelectMode,
+  MoveFieldKey,
   NumberPadKey,
   SelectionFilterState,
   TimelineStripProps,
 } from '@3da/ui';
 import type { ReactElement } from 'react';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
-import { ModelFilterRail, ModelSelectChrome, ModelWorkspaceChrome } from './ModelChrome';
+import {
+  ModelFilterRail,
+  ModelSelectChrome,
+  ModelWorkspaceChrome,
+  MovePanelChrome,
+} from './ModelChrome';
+import type { MoveGizmoSession } from './useMoveGizmoSession';
 import type { ModelWorkspace } from './useModelWorkspace';
+
+export type MovePadBindings = {
+  readonly editingFieldKey: string | null;
+  readonly editingBuffer: string;
+  readonly padInvalid: boolean;
+  readonly showKeypadButton?: boolean | undefined;
+  readonly padVisible?: boolean | undefined;
+  readonly onTogglePad?: (() => void) | undefined;
+  readonly onOpenField: (key: MoveFieldKey) => void;
+  readonly onPadKey: (key: NumberPadKey) => void;
+  readonly onPadNext: () => void;
+  readonly onPadDone: () => void;
+  readonly onApplyWithPad: () => void;
+  readonly onCancelWithPad: () => void;
+};
 
 export type ExtrudePadBindings = {
   readonly editingFieldKey: string | null;
@@ -64,6 +86,8 @@ export type ModelViewBindings = {
   readonly onExtrudeTap: () => void;
   readonly hasExtrudeProfile: boolean;
   readonly filterVisible: boolean;
+  readonly moveGizmo: MoveGizmoSession;
+  readonly bindMoveFieldOpener: (fn: (key: MoveFieldKey) => void) => void;
 };
 
 function createModelChromeRenderer(v: ModelViewBindings) {
@@ -123,6 +147,7 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
   return (): ReactElement => (
     <ModelSelectChrome
       selectEnabled={v.selectEnabled}
+      moveGizmo={v.moveGizmo}
       multi={v.multi}
       camera={v.camera}
       viewport={v.viewport}
@@ -138,9 +163,32 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
   );
 }
 
+function createMovePanelRenderer(v: ModelViewBindings) {
+  return (pad: MovePadBindings): ReactElement => (
+    <MovePanelChrome
+      move={v.moveGizmo}
+      displayUnit={v.displayUnit}
+      displayPrecision={v.displayPrecision}
+      editingFieldKey={pad.editingFieldKey}
+      editingBuffer={pad.editingBuffer}
+      canApply={!pad.padInvalid}
+      showKeypadButton={pad.showKeypadButton}
+      padVisible={pad.padVisible}
+      onTogglePad={pad.onTogglePad}
+      onOpenField={pad.onOpenField}
+      onPadKey={pad.onPadKey}
+      onPadNext={pad.onPadNext}
+      onPadDone={pad.onPadDone}
+      onApply={pad.onApplyWithPad}
+      onCancel={pad.onCancelWithPad}
+    />
+  );
+}
+
 /** Renders model chrome and packs the public ModelWorkspace view object. */
 export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
   const renderChrome = createModelChromeRenderer(v);
+  const renderMovePanel = createMovePanelRenderer(v);
   const renderSelectLayer = createSelectLayerRenderer(v);
   const timeline: TimelineStripProps = {
     features: v.features,
@@ -160,6 +208,7 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
     appMode: v.appMode,
     setAppMode: v.setAppMode,
     renderChrome,
+    renderMovePanel,
     renderSelectLayer,
     timeline,
     draft: v.draft,
@@ -169,6 +218,8 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
     applyExtrude: v.applyDraft,
     extrudeOpen: v.draft !== null,
     cancelExtrude: v.cancelDraft,
+    moveGizmo: v.moveGizmo,
+    bindMoveFieldOpener: v.bindMoveFieldOpener,
     filterRail: (
       <ModelFilterRail
         visible={v.filterVisible}

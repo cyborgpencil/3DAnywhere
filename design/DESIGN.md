@@ -341,6 +341,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 | Delete / Backspace     | Delete the selection                                         |
 | L, R, C, A, N, D       | Line, Rect, Circle, Arc, Node, Dimension                     |
 | E                      | Extrude                                                      |
+| G                      | Move (3D gizmo on desktop)                                   |
 | P                      | Persp / Ortho projection toggle                              |
 | = or +                 | Zoom in around canvas centre (`Ctrl/Cmd+=` stays in browser) |
 | -                      | Zoom out around canvas centre (`Ctrl/Cmd+-` stays in browser)|
@@ -531,5 +532,9 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
   - Feature edges use a `30°` threshold, thin lines at `#22272b` and about `75%` opacity, rebuilt with the solid — OK?
   - The sketch-plane grid fades out with distance (opacity, no ground disc), and a soft blurred footprint sits under solids — OK?
   - The 3D background is a radial graphite ellipse (`#2a3036` at 38% from the top, out to `#17191c`); the 2D sketch canvas is unchanged — OK?
+- **Move gizmo in 3D viewport (2026-12-01, guesses to confirm):**
+  - Selecting a solid in Part mode and pressing `G` or tapping `Move` shows a constant-screen-size 3D translate gizmo at the selection centre (X red `#e5534b`, Y green `#57ab5a`, Z blue `#539bf5`, XY/YZ/ZX plane squares, and a white centre dot for view-plane dragging), with hover and active handles highlighted in `#ffd166` and rotate rings omitted — OK?
+  - Dragging shows a dashed turquoise (`#2ec4c6`) start-position wireframe ghost, an active axis dashed guide with snap ticks, and a live delta readout chip (clamped clear of the bottom-right view cube) — OK?
+  - `MovePanel` sits at top-left with `X`, `Y`, `Z` numeric fields, `Snap: Off | 1 mm | Grid` (`1 mm` default; `Ctrl` toggles snap during drag, `Shift` steps `0.1 mm`), and `Cancel` / `OK` using the standard desktop `Tab` / `Enter` / `Esc` dialog rules; typing while dragging overrides the active axis directly, and `Esc` or right-click cancels — OK?
 - **Follow-ups (open, 2026-11-30):**
   - Code cleanup: the dimension tool's internal `swapConflictDimId` path is no longer reachable from the UI and should be removed.

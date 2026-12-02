@@ -4,8 +4,7 @@ import { useBackNavigation, type OpenMenuKind, type SketchScreenProps } from '@3
 import { useDeviceUiSettings } from './deviceUiSettings';
 import { useFileWorkspace } from './files/useFileWorkspace';
 import type { ProjectFilesWorkspace } from './files/useProjectFiles';
-import { composeModelScreenProps } from './model/composeModelScreen';
-import { createExtrudeNumberPadBridge } from './model/extrudeNumberPad';
+import { buildModelNumberPadBridges, composeModelScreenProps } from './model/composeModelScreen';
 import { useModelWorkspace, type ModelWorkspace } from './model/useModelWorkspace';
 import { COMMAND_CATALOG } from './commandCatalog';
 import { useModeAndTabHandlers } from './modeTabHandlers';
@@ -134,30 +133,30 @@ function useUiBridgesAndBackNav(deps: {
     }),
     [step2.getEditDimFieldSpec, step2.isEditingDimension, step2.updateEditDimFieldValue],
   );
-  const extrudeBridge = useMemo<CustomNumberPadBridge>(
-    () =>
-      createExtrudeNumberPadBridge({
-        isOpen: () => modelUi.extrudeOpen,
-        getDraft: () => modelUi.draft,
-        isOpenSketch: () => modelUi.openSketch,
-        getUnits: () => runtime.store.getDocument().units,
-        updateDraft: modelUi.updateExtrudeDraft,
-      }),
-    [modelUi.draft, modelUi.extrudeOpen, modelUi.openSketch, modelUi.updateExtrudeDraft, runtime],
+  const modelBridges = useMemo(
+    () => buildModelNumberPadBridges(modelUi, runtime),
+    [modelUi, runtime],
   );
   const dialogScopeKey = modelUi.extrudeOpen
     ? 'extrude'
-    : step2.effectiveEditingDim
-      ? `dim:${step2.effectiveEditingDim.dimId}`
-      : uiState.openMenu === 'snap'
-        ? 'snap'
-        : (rt.toolSnapshot.activeToolId ?? 'none');
+    : modelUi.moveGizmo.open
+      ? 'move'
+      : step2.effectiveEditingDim
+        ? `dim:${step2.effectiveEditingDim.dimId}`
+        : uiState.openMenu === 'snap'
+          ? 'snap'
+          : (rt.toolSnapshot.activeToolId ?? 'none');
   const pad = useNumberPadControls(
     runtime,
     numericFieldKeys,
-    [dimBridge, extrudeBridge],
+    [dimBridge, ...modelBridges],
     dialogScopeKey,
   );
+  useEffect(() => {
+    modelUi.bindMoveFieldOpener((key) => {
+      pad.openField(key);
+    });
+  }, [modelUi, pad]);
   const handlers = useSketchToolHandlers({ runtime, pad, step2, showToast, ...uiState });
   const blockedPromptOpen = Boolean(
     buildBlockedMovePromptProps(rt.doc, rt.toolSnapshot.activeToolId, rt.idleNode, runtime),
@@ -334,6 +333,7 @@ function useControllerScreenProps(deps: {
     solids: modelUi.solids,
     selectedSolids: modelUi.selectedSolids,
     hoveredSolids: modelUi.hoveredSolids,
+    moveGizmo: modelUi.moveGizmo.renderState,
     extrudeOpen: modelUi.extrudeOpen,
     outlinerSelectedNodeId: outliner.selectedNodeId,
     onButtonHint: ui.setButtonHint,

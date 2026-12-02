@@ -66,7 +66,10 @@ function draftFromFeature(
   feature: Feature,
   selected: readonly ModelSelectionRef[],
   meshes: readonly BodyMeshView[],
-): ExtrudeDraft {
+): ExtrudeDraft | null {
+  if (feature.kind === 'move') {
+    return null;
+  }
   const isCut = feature.kind === 'cut';
   return {
     distanceMm: feature.distanceMm,
@@ -182,6 +185,9 @@ function applyDraftPatch(
 }
 
 function resolveExtrudeOpenDraft(deps: ExtrudeSessionDeps, feature?: Feature): ExtrudeDraft | null {
+  if (feature?.kind === 'move') {
+    return null;
+  }
   const targetSketch = feature?.sketchId ?? deps.sketchId;
   if (targetSketch === null || !deps.sketchHasProfile(targetSketch)) {
     deps.showToast('Draw something before Extrude', 'warn');

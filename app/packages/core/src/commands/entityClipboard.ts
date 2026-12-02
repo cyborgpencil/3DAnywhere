@@ -166,7 +166,11 @@ export function findBodyForFeature(doc: ProjectDocument, featureId: NodeId): Bod
   return undefined;
 }
 
-function clonedFeature(feature: Feature, id: NodeId, sketchId: NodeId): Feature {
+function clonedFeature(
+  feature: Exclude<Feature, { readonly kind: 'move' }>,
+  id: NodeId,
+  sketchId: NodeId,
+): Feature {
   const name = `${feature.name} copy`;
   if (feature.kind === 'cut') {
     return { ...feature, id, name, sketchId, targetBodyIds: [...feature.targetBodyIds] };
@@ -184,8 +188,10 @@ export function buildDuplicateBodyCommands(
   const component = doc.nodes[doc.activeComponentId];
   if (component?.kind !== 'component') return [];
   const feature = component.features.find((item) => item.id === featureId);
-  const sketch = feature ? getSketchNode(doc, feature.sketchId) : undefined;
-  if (!feature || !sketch) return [];
+  // Move features have no sketch of their own; duplicating them is out of scope (DE-21 merge guess).
+  if (!feature || feature.kind === 'move') return [];
+  const sketch = getSketchNode(doc, feature.sketchId);
+  if (!sketch) return [];
   const sketchId = nextId();
   const nextFeatureId = nextId();
   const bodyId = nextId();

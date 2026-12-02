@@ -120,6 +120,14 @@ function cloneSketchContents(
 
 function cloneFeature(feature: Feature, idMap: ReadonlyMap<NodeId, NodeId>): Feature {
   const id = remap(feature.id, idMap);
+  if (feature.kind === 'move') {
+    return {
+      ...feature,
+      id,
+      targetBodyIds: feature.targetBodyIds.map((bodyId) => remap(bodyId, idMap)),
+      deltaMm: { ...feature.deltaMm },
+    };
+  }
   const sketchId = remap(feature.sketchId, idMap);
   const profileId = feature.profileId === null ? null : remap(feature.profileId, idMap);
   if (feature.kind === 'cut') {

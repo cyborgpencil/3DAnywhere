@@ -61,7 +61,13 @@ export type CutFeature = FeatureBase & {
   readonly targetBodyIds: readonly NodeId[];
 };
 
-export type Feature = ExtrudeFeature | CutFeature;
+export type MoveFeature = FeatureBase & {
+  readonly kind: 'move';
+  readonly targetBodyIds: readonly NodeId[];
+  readonly deltaMm: Vec3Mm;
+};
+
+export type Feature = ExtrudeFeature | CutFeature | MoveFeature;
 
 export type RollbackTarget =
   | { readonly mode: 'end' }

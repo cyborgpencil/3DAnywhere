@@ -13,6 +13,7 @@ export const COMMAND_CATALOG: readonly CommandEntry[] = [
   { id: 'tool.node', label: 'Node', shortcut: 'N' },
   { id: 'tool.dimension', label: 'Dimension', shortcut: 'D' },
   { id: 'tool.extrude', label: 'Extrude', shortcut: 'E' },
+  { id: 'tool.move', label: 'Move', shortcut: 'G' },
   { id: 'tool.measure', label: 'Measure', shortcut: 'M' },
   { id: 'sketch.construct', label: 'Toggle construction', shortcut: 'K' },
   { id: 'view.fitAll', label: 'Fit all', shortcut: 'F' },

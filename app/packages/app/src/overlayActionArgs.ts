@@ -1,5 +1,6 @@
 import type { Tool } from '@3da/core';
 import { isExtrudePadInvalid } from './model/extrudeNumberPad';
+import { buildMoveActionBindings } from './model/composeModelScreen';
 import type { ModelWorkspace } from './model/useModelWorkspace';
 import type { OutlinerWorkspace } from './outliner/useOutliner';
 import type { AppRuntime } from './runtime';
@@ -45,6 +46,7 @@ function overlayCommandHandlers(
       pad.clearPad();
       modelUi.cancelExtrude();
     },
+    ...buildMoveActionBindings(modelUi, pad, uiState.setOpenMenu),
     onCloseOutliner: outliner.close,
     onExportProject: input.onExportProject,
     onExtrudeTap: input.onExtrudeShortcut,

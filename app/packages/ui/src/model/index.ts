@@ -1,6 +1,19 @@
 export { ExtrudePanel, type ExtrudePanelProps } from './ExtrudePanel';
 export { FeaturesPanel, type FeaturesPanelProps } from './FeaturesPanel';
 export {
+  MoveGizmoOverlay,
+  type MoveAxisLabelOverlay,
+  type MoveGizmoHandleAnchors,
+  type MoveGizmoOverlayProps,
+  type MoveReadoutOverlay,
+} from './MoveGizmoOverlay';
+export {
+  MovePanel,
+  type MoveFieldKey,
+  type MovePanelProps,
+  type MoveSnapModeUi,
+} from './MovePanel';
+export {
   ModelSelectLayer,
   type ModelSelectBox,
   type ModelSelectLayerProps,
