@@ -16,6 +16,8 @@ import {
   type Camera,
 } from 'three';
 import { createMatchedThreeCamera, syncThreeCamera } from '../camera/syncThreeCamera';
+import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
+import { addMoveGhostSolids, addMoveGizmoToScene } from '../gizmo/moveGizmoThree';
 import { addFadingGrid } from './worldGrid';
 import { configureWorldRenderer, studioBackground } from './worldLook';
 import { addWorldSolids, type ModelSelectionRef, type WorldSolidMesh } from './worldSolids';
@@ -54,6 +56,7 @@ export type WorldViewCanvasProps = {
   readonly points: readonly WorldPointMark[];
   readonly solids?: readonly WorldSolidMesh[] | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
+  readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
 };
 
 const SKETCH = 0xe9eef2;
@@ -120,7 +123,29 @@ function buildSceneContent(props: WorldViewCanvasProps, scene: Scene): void {
     sph.position.set(pt.position.x, pt.position.y, pt.position.z);
     scene.add(sph);
   }
-  addWorldSolids(scene, props.solids ?? [], props.selectedSolids ?? []);
+  const gizmo = props.moveGizmo ?? null;
+  const movingSet = gizmo ? new Set(gizmo.movingHandleIds) : null;
+  const hasDelta =
+    gizmo !== null && Math.hypot(gizmo.deltaMm.x, gizmo.deltaMm.y, gizmo.deltaMm.z) > 1e-6;
+  addWorldSolids(
+    scene,
+    props.solids ?? [],
+    props.selectedSolids ?? [],
+    gizmo && movingSet && hasDelta ? { handleIds: movingSet, deltaMm: gizmo.deltaMm } : null,
+  );
+  if (gizmo) {
+    if (movingSet && hasDelta) {
+      addMoveGhostSolids(
+        scene,
+        props.solids ?? [],
+        movingSet,
+        gizmo.pivotMm,
+        props.camera,
+        props.viewport,
+      );
+    }
+    addMoveGizmoToScene(scene, props.camera, props.viewport, gizmo);
+  }
 }
 
 /** Three.js world view of the active sketch plane, grid, and sketched entities. */
