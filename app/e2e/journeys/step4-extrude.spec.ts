@@ -47,6 +47,98 @@ async function expectSolidCount(page: Page, count: number): Promise<void> {
   );
 }
 
+async function expectSolidXRange(
+  harness: HarnessClient,
+  minX: number,
+  maxX: number,
+): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const shape = (await harness.readHarnessState()).model?.shapes[0];
+        if (!shape) return false;
+        return (
+          Math.abs(shape.boundingBoxMm.min.x - minX) <= 0.5 &&
+          Math.abs(shape.boundingBoxMm.max.x - maxX) <= 0.5
+        );
+      },
+      { timeout: 60_000 },
+    )
+    .toBe(true);
+}
+
+async function verifyDesktopMoveGizmo(page: Page, harness: HarnessClient): Promise<void> {
+  // Select the fitted solid at canvas center; Move tool becomes enabled.
+  const canvasBox = await page.getByTestId('world-view-canvas').boundingBox();
+  if (!canvasBox) throw new Error('world-view-canvas missing boundingBox');
+  await page.mouse.click(canvasBox.x + canvasBox.width / 2, canvasBox.y + canvasBox.height / 2);
+  await expect(page.getByTestId('rail-move')).toBeEnabled();
+
+  // Open Move via G shortcut, verify panel + gizmo + top pill.
+  await page.keyboard.press('g');
+  await expect(page.getByTestId('move-panel')).toBeVisible();
+  await expect(page.getByTestId('move-gizmo-layer')).toBeVisible();
+  await expect(page.getByTestId('status-pill')).toContainText('Move');
+  await expect(page.getByTestId('status-pill')).toContainText('drag an arrow or type a value');
+
+  // Drag the X arrow along its screen direction, verify live readout chip, then Esc cancels.
+  const layer = page.getByTestId('move-gizmo-layer');
+  const layerBox = await layer.boundingBox();
+  if (!layerBox) throw new Error('move-gizmo-layer missing boundingBox');
+  const ox = Number(await layer.getAttribute('data-center-x'));
+  const oy = Number(await layer.getAttribute('data-center-y'));
+  const tx = Number(await layer.getAttribute('data-x-tip-x'));
+  const ty = Number(await layer.getAttribute('data-x-tip-y'));
+  const dirLen = Math.hypot(tx - ox, ty - oy);
+  expect(dirLen).toBeGreaterThan(20);
+  const ux = (tx - ox) / dirLen;
+  const uy = (ty - oy) / dirLen;
+  const startX = layerBox.x + ox + (tx - ox) * 0.72;
+  const startY = layerBox.y + oy + (ty - oy) * 0.72;
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX + ux * 60, startY + uy * 60, { steps: 6 });
+  await expect(layer).toHaveAttribute('data-gizmo-dragging', 'axis-x');
+  await expect(page.getByTestId('move-readout-chip')).toBeVisible();
+  await expect(page.getByTestId('move-readout-chip')).toContainText('snap 1 mm');
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(layer).toHaveAttribute('data-gizmo-dragging', '');
+  await expect(page.getByTestId('move-panel')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('move-panel')).toHaveCount(0);
+  expect(featureCount(await harness.readDocument())).toBe(1);
+
+  // Re-open Move with G, type 20 in focused X field, Enter commits Move 1 (+20 mm on X).
+  await page.keyboard.press('g');
+  await expect(page.getByTestId('move-panel')).toBeVisible();
+  await expect(page.getByTestId('move-x')).toBeFocused();
+  await page.keyboard.press('2');
+  await page.keyboard.press('0');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('move-panel')).toHaveCount(0);
+  await expect.poll(async () => featureCount(await harness.readDocument())).toBe(2);
+  await expectVolumes(harness, [30 * 20 * 10]);
+  await expectSolidXRange(harness, 20, 50);
+
+  // Ctrl+Z undoes Move 1 and restores original X bounds; Ctrl+Y redoes; Ctrl+Z restores for rest of test.
+  await page.keyboard.press('Control+z');
+  await expect.poll(async () => featureCount(await harness.readDocument())).toBe(1);
+  await expectSolidXRange(harness, 0, 30);
+
+  await page.keyboard.press('Control+y');
+  await expect.poll(async () => featureCount(await harness.readDocument())).toBe(2);
+  await expectSolidXRange(harness, 20, 50);
+
+  await page.keyboard.press('Control+z');
+  await expect.poll(async () => featureCount(await harness.readDocument())).toBe(1);
+  await expectSolidXRange(harness, 0, 30);
+
+  // Clear solid selection by clicking empty viewport space so subsequent Look-at checks target origin.
+  await page.mouse.click(canvasBox.x + canvasBox.width - 200, canvasBox.y + 120);
+  await expect(page.getByTestId('rail-move')).toBeDisabled();
+}
+
 test.describe('step 4 extrude and timeline journey', () => {
   test('extrudes a rectangle, checks Back to Sketch, undo/Ctrl+Z/New project, edit, rollback, and suppress', async ({
     page,
@@ -135,6 +227,10 @@ test.describe('step 4 extrude and timeline journey', () => {
       expect(fittedSolid.target.z).toBeLessThanOrEqual(8);
       expect(fittedSolid.zoom).toBeGreaterThanOrEqual(2);
       expect(fittedSolid.zoom).toBeLessThanOrEqual(5);
+
+      if (testInfo.project.name === 'desktop-mouse') {
+        await verifyDesktopMoveGizmo(page, harness);
+      }
 
       // Undo / Redo (plus desktop Ctrl+Z vs Undo button parity).
       await page.getByTestId('rail-undo').click();

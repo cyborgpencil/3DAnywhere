@@ -104,6 +104,35 @@ describe('kernel profiles, rebuildController, and rebuildSignature', () => {
     store.dispatch(updateFeatureCommand(componentId, 'ex-1', { distanceMm: 20 }));
     const second = await controller.rebuild();
     expect(second.shapes[0]?.volumeMm3).toBeCloseTo(48000, 3);
+    expect(second.shapes[0]?.boundingBoxMm.min).toEqual({ x: 0, y: 0, z: 0 });
+    expect(second.shapes[0]?.boundingBoxMm.max).toEqual({ x: 60, y: 40, z: 20 });
+
+    // MoveFeature translates target solid while preserving volume and originating featureId.
+    const beforeMoveSig = rebuildSignature(store.getDocument());
+    store.dispatch(
+      addFeatureCommand(componentId, {
+        id: 'mv-1',
+        name: 'Move 1',
+        suppressed: false,
+        kind: 'move',
+        targetBodyIds: ['ex-1'],
+        deltaMm: { x: 20, y: -10, z: 5 },
+      }),
+    );
+    const afterAddMoveSig = rebuildSignature(store.getDocument());
+    expect(afterAddMoveSig).not.toBe(beforeMoveSig);
+    const moved = await controller.rebuild();
+    expect(moved.shapes).toHaveLength(1);
+    expect(moved.shapes[0]?.featureId).toBe('ex-1');
+    expect(moved.shapes[0]?.volumeMm3).toBeCloseTo(48000, 3);
+    expect(moved.shapes[0]?.boundingBoxMm.min).toEqual({ x: 20, y: -10, z: 5 });
+    expect(moved.shapes[0]?.boundingBoxMm.max).toEqual({ x: 80, y: 30, z: 25 });
+
+    // Suppressing MoveFeature restores original solid bounds.
+    store.dispatch(suppressFeatureCommand(componentId, 'mv-1', true));
+    const moveSuppressed = await controller.rebuild();
+    expect(moveSuppressed.shapes[0]?.boundingBoxMm.min).toEqual({ x: 0, y: 0, z: 0 });
+    expect(moveSuppressed.shapes[0]?.boundingBoxMm.max).toEqual({ x: 60, y: 40, z: 20 });
 
     store.dispatch(suppressFeatureCommand(componentId, 'ex-1', true));
     const suppressed = await controller.rebuild();

@@ -215,7 +215,8 @@ function applyMoveFeature(
     } else {
       allCached = false;
       const source = requireShape(session, target.handleId, 'as the move target');
-      const translated = source.translate(dx, dy, dz);
+      // replicad's Shape.translate deletes `this`; clone first so cached source handles stay alive on undo.
+      const translated = source.clone().translate(dx, dy, dz);
       movedSummary = summarizeShape(session, translated, target.featureId);
       session.rebuildCache.set(key, { handleId: movedSummary.handleId, summary: movedSummary });
     }

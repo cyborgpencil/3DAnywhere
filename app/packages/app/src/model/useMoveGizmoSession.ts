@@ -263,13 +263,17 @@ function useMoveDerivedView(
         : null,
     [currentPivotMm, deps.camera, deps.viewport, st.open],
   );
+  const hasNonZeroDelta =
+    Math.abs(st.deltaMm.x) > 1e-6 || Math.abs(st.deltaMm.y) > 1e-6 || Math.abs(st.deltaMm.z) > 1e-6;
   const renderState: MoveGizmoRenderState | null =
     st.open && st.pivotMm
       ? {
           pivotMm: st.pivotMm,
           deltaMm: st.deltaMm,
           movingHandleIds: st.targetHandleIds,
-          hoveredHandle: st.hoveredHandle,
+          hoveredHandle:
+            st.hoveredHandle ??
+            (st.activeHandle === null && hasNonZeroDelta ? st.lastActiveHandle : null),
           activeHandle: st.activeHandle,
           snapStepMm,
         }
