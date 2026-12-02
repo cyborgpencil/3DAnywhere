@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-02
 
+- **Desktop frames for Extrude, selection, the feature timeline and project files** (design only; no app change): seven proposed 1280 × 720 frames with their `*_v2.py` sources, registry rows in `design/README.md`, and the choices they make listed as guesses in `design/DESIGN.md` §15.
+  - _Why:_ these four areas were built without owner-approved frames; the frames come before their code is touched again. _Old files:_ none.
+
 - **Privacy scan job for commit messages and PR text, faster CI loop** (tooling and CI only; no app change). New `app/tools/privacy-scan.ts` (with `privacy-scan.test.ts`) and a `privacy` CI job on every PR: emails, commit trailers, task ids, IP addresses, local paths, and the no-reply identity on every commit; the Playwright browser download is cached; `DEV-WORKFLOW.md` §8 describes the changelog-fragment and byte-allowance rules; `TEST-COVERAGE.md` lists the new tests.
   - _Why:_ the old scan looked only at author fields, which let trailers with a personal email through on feature branches. _Old files:_ none.
 

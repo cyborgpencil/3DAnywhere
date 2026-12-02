@@ -422,6 +422,11 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 
 _The desktop and Step 2 to 7 guess lists below that the owner confirmed as built on 2026-12-02 are marked in the Decided list above; entries still tagged "to confirm" stay open until they are listed there._
 
+- **Frames drawn 2026-12-02 (proposals; any guess below can be changed):**
+  - **Extrude** (`extrude-01`, `-02`): `Enter` accepts and `Esc` cancels; the preview follows typing; no on-canvas depth arrow (unchanged); the dialog title shows the sketch and profile count.
+  - **Selection** (`selection-01`, `-02`): hover lights the item under the cursor; the filter bar sits top left of the canvas; a chip shows the selected item and its area; window box (left to right) selects what is fully inside, crossing box (right to left) selects what it touches; Shift+click adds or removes.
+  - **Timeline** (`timeline-01`): right-click row menu (Edit parameters, Suppress, Roll back to here, Move up, Move down, Rename, Delete); `Enter` edits; suppressed rows are struck through; rows after the rollback line are dimmed; drag the handle to reorder. Rename is shown disabled until built.
+  - **Project files** (`project-files-01`, `-02`): `Ctrl+O` opens and `Ctrl+S` exports a `.3da` (guess); Snapshot restore always confirms and saves the current state as a snapshot first; an unsafe or oversize import is rejected with a toast and the document is untouched.
 - **Move guesses (2026-12-01; the owner can change any of them):**
   - `G` starts Move; with nothing selected the pill says "Select something to move" and no card opens. A new Extrude is selected in the Features list, so `G` right after Extrude moves it.
   - The card has X / Y / Z only (no Snap row; snapping belongs to the 3D gizmo job) and applies on OK / `Enter` (no live preview until the gizmo lands).

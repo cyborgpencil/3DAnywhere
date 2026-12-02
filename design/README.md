@@ -16,6 +16,10 @@
   | `svg\mockups\` | `svg-0N-*.png` (3, desktop) | `svg_v2.py` (import dialog, drag and drop, export from Settings) |
   | `feature-audit\mockups\` | `feature-audit-0N-*.png` (2, desktop) | `feature_audit_v2.py` ("coming later" controls turned on: Measure, Construct, Command search) |
   | `desktop-extras\mockups\` | `desktop-extras-0N-*.png` (3, desktop) | `desktop_extras_v2.py` (shortcut help, box select + hover + cursor coordinates, selection right-click menu) |
+  | `extrude\mockups\` | `extrude-0N-*.png` (2, desktop) | `extrude_v2.py` (closed profile with Result row; open sketch with Thickness) |
+  | `selection\mockups\` | `selection-0N-*.png` (2, desktop) | `selection_v2.py` (filters, hover, selected face; window box) |
+  | `timeline\mockups\` | `timeline-0N-*.png` (1, desktop) | `timeline_v2.py` (Features panel rows, rollback line, row menu) |
+  | `project-files\mockups\` | `project-files-0N-*.png` (2, desktop) | `project_files_v2.py` (Files menu; restore confirm and import-rejected toast) |
   | `mockup-kit\` | — | `view_cube_kit.py`: the view cube + fan block shared by every frame (cube drawn with the frame's camera: FRONT, RIGHT, TOP in Part / 3D view, TOP only on the XY sketch plane); running it rewrites that block in the two `main-ui-inner-v2*.html` pages in place. `desktop_kit.py`: shared desktop 1280 × 720 frame parts for the frames (reads the shell CSS, desktop density and icons from the existing pages, so nothing is copied) and a small painter's renderer for the 3D part in today's flat look or the proposed lit look. `render_v2.py`: headless Chrome + Pillow. Inner screen: 868 × 964 CSS px at 2.6x, cropped to 2256 × 2504. Desktop: `--size 1280x720 --scale 1`. |
 - Inner-screen frames are one full app screen at the native size of the **inner screen**, **2256 × 2504 px** (unfolded and held upright like a book, fold top to bottom). The desktop frame is **1280 × 720 CSS px** (the `desktop-mouse` test size), following `DESIGN.md` §4 Desktop UI/UX rules.
 - `-v1` / `-v2` in a sketch frame name is the frame's revision inside the v2 set, not the old layout.
@@ -67,6 +71,13 @@ Every frame, what it shows, its build status (**built** / **partial** / **not bu
 | `desktop-extras\mockups\desktop-extras-01-shortcut-help.png` | Keyboard shortcut overlay (? or F1). | proposed | shortcut help |
 | `desktop-extras\mockups\desktop-extras-02-box-select-hover-status.png` | Crossing box select, hover highlight, cursor coordinates in the bottom bar. | proposed | selection, `BottomTabs` |
 | `desktop-extras\mockups\desktop-extras-03-selection-context-menu.png` | Right-click menu on a selection (Move, Duplicate, Copy, Paste, Construct, Hide, Delete). | proposed | `CanvasContextMenu` |
+| `extrude\mockups\extrude-01-closed-profile.png` | Extrude on a closed profile: Depth, Direction + flip, Result (Add, Cut, New), live ghost preview; Enter / Esc. | proposed | `ExtrudeDialog` |
+| `extrude\mockups\extrude-02-open-sketch-thickness.png` | Extrude on an open sketch: Thickness 0 = surface, above 0 = solid wall, Body row. | proposed | `ExtrudeDialog` |
+| `selection\mockups\selection-01-face-filter-hover.png` | Part-mode selection: Face / Edge / Body filters, Multi, hover, selected face. | proposed | selection, filter bar |
+| `selection\mockups\selection-02-window-box.png` | Window box (left to right, fully inside) with the selection count chip. | proposed | selection |
+| `timeline\mockups\timeline-01-rollback-suppress-menu.png` | Features panel: suppressed row, rollback line, dimmed rows, row menu, drag handle. | proposed | `FeaturesPanel` |
+| `project-files\mockups\project-files-01-files-menu.png` | Files menu with every project command and the Ctrl+O / Ctrl+S guesses. | proposed | `FilesMenu` |
+| `project-files\mockups\project-files-02-restore-and-import-rejected.png` | Snapshot restore confirm and the import-rejected toast. | proposed | `FilesMenu`, toasts |
 
 ## Outdated frames (not re-rendered)
 
@@ -76,6 +87,6 @@ These existing frames stay as they are; the parts listed are superseded by the d
 - `sketch\mockups\sketch-16-new-sketch-on-face-v1.png`: Use selected face and Add plane were "coming later" (turned on per the audit).
 - `view-cube\mockups\view-cube-01-rotate-lock.png`: still the reference for the cube and fan; the drag-to-orbit and Ortho / Persp framing details are in `view-sync-0N`.
 
-## Frames still to draw (design before touching again, 2026-12-02)
+## Frames still to draw (2026-12-02)
 
-Built without owner-approved frames, so each needs a desktop `1280 × 720` frame (or a stated guess listed in `DESIGN.md` §15) before its code is touched again: `extrude`, `selection`, `timeline`, `project-files`. After those: `errors`, `settings`, `shortcuts`, `command-search`, then every unbuilt feature (Part-mode screens, Assembly, Construct, Spline, Use selected face, Add plane, fillet, chamfer, hole, combine, 3MF export, node / edge / face editing, imported meshes). Order and rules: `AGENTS.md` §2 and §3. Every old desktop frame is refreshed in place when a decision touches it; phone frames only where a current decision needs them.
+Drawn 2026-12-02 as proposals (owner to confirm; guesses in `DESIGN.md` §15): `extrude`, `selection`, `timeline`, `project-files`. Still to draw before their code is touched: `errors`, `settings`, `shortcuts`, `command-search`, then every unbuilt feature (Part-mode screens, Assembly, Construct, Spline, Use selected face, Add plane, fillet, chamfer, hole, combine, 3MF export, node / edge / face editing, imported meshes). Order and rules: `AGENTS.md` §2 and §3. Every old desktop frame is refreshed in place when a decision touches it; phone frames only where a current decision needs them.
