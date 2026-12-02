@@ -38,7 +38,9 @@ function isDefaultXyFrame(frame: PlaneFrame): boolean {
     frame.normal.z === 1 &&
     frame.xAxis.x === 1 &&
     frame.xAxis.y === 0 &&
-    frame.xAxis.z === 0
+    frame.xAxis.z === 0 &&
+    frame.origin.x === 0 &&
+    frame.origin.y === 0
   );
 }
 

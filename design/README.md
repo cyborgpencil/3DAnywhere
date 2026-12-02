@@ -12,7 +12,7 @@
   | `viewport\mockups\` | `viewport-0N-*.png` (3, desktop) | `viewport_v2.py` (DE-21 proposal: today's flat 3D view vs lit view, split before/after) |
   | `view-sync\mockups\` | `view-sync-0N-*.png` (3, desktop) | `view_sync_v2.py` (DE-21: Ortho / Persp keeps framing; two-way cube sync) |
   | `move-gizmo\mockups\` | `move-gizmo-0N-*.png` (2, desktop) | `move_gizmo_v2.py` (DE-21: axis arrows, plane squares, snapping, numeric entry) |
-  | `move\mockups\` | `move-0N-*.png` (2, desktop) | `move_v2.py` (DE-21: one Move tool for solids, sketches, sketch entities; timeline row) |
+  | `move\mockups\` | `move-0N-*.png` (2, desktop) | `move_v2.py` (DE-21: one Move tool for solids, sketches, sketch entities and planes; the Features row) |
   | `svg\mockups\` | `svg-0N-*.png` (3, desktop) | `svg_v2.py` (DE-21: import dialog, drag and drop, export from Settings) |
   | `feature-audit\mockups\` | `feature-audit-0N-*.png` (2, desktop) | `feature_audit_v2.py` (DE-21: "coming later" controls turned on: Measure, Construct, Command search) |
   | `desktop-extras\mockups\` | `desktop-extras-0N-*.png` (3, desktop) | `desktop_extras_v2.py` (DE-21: shortcut help, box select + hover + cursor coordinates, selection right-click menu) |
@@ -57,8 +57,8 @@ Every frame, what it shows, its build status (**built** / **partial** / **not bu
 | `view-sync\mockups\view-sync-03-cube-drag.png` | Dragging the cube orbits the view (grab cursor); cube and canvas share the camera. | proposed | `ViewCubeCluster` (DE-21) |
 | `move-gizmo\mockups\move-gizmo-01-drag-axis-snap.png` | Move gizmo on a selected body: X arrow dragged with 1 mm snap dots, ghost of the start position, live readout, Move panel (X, Y, Z, Snap, Cancel, OK). | proposed | move gizmo (DE-21) |
 | `move-gizmo\mockups\move-gizmo-02-plane-numeric.png` | XY plane square dragged while typing an exact X value in the Move panel. | proposed | move gizmo (DE-21) |
-| `move\mockups\move-01-sketch-in-3d-timeline.png` | The same Move tool on a whole sketch in the 3D view (G), with the Features list showing the new Move 1 row. | proposed | move tool, Features (DE-21) |
-| `move\mockups\move-02-sketch-entities-in-plane.png` | Move inside a sketch: 4 selected entities, X and Y handles only, Z greyed in the panel. | proposed | move tool (DE-21) |
+| `move\mockups\move-01-sketch-in-3d-timeline.png` | The one Move tool on a whole sketch in the 3D view (`G` or the right-rail Move), with the Features list showing the new `Move 1` row; moving a sketch moves its geometry and dimensions and the extrude built on it rebuilds. | partial | `features/move` (`applyMoveDelta`), `useMoveSession`, `MovePanel`, `TimelineStrip`; built: `G` / rail Move, X / Y / Z numeric card, Move row; gap: 3D gizmo handles, the `X +10.00 mm` drag chip and the Snap row (gizmo job, `move-gizmo-0N`) |
+| `move\mockups\move-02-sketch-entities-in-plane.png` | Move inside an open sketch: picked entities move in the sketch plane, Z is greyed in the card, constraints solve as they move and a locked size that blocks the move is named. | partial | `features/move` (`solveEntityMove`), `useMoveSession`, `MovePanel`; built: tap / Shift+tap picks, X / Y entry, blocked-move wording in the pill; gap: in-sketch gizmo handles, box select of entities, the Snap row, the blocked-move `Apply fix` prompt |
 | `svg\mockups\svg-01-import-dialog.png` | Import SVG dialog: preview, units in file, scale, size, place on, curves, join tolerance. | proposed | SVG import (DE-21) |
 | `svg\mockups\svg-02-drag-drop.png` | Dropping an .svg file on the canvas. | proposed | SVG import (DE-21) |
 | `svg\mockups\svg-03-export-menu.png` | Settings menu with Import SVG… / Export sketch as SVG… (and Keyboard shortcuts), and the Export dialog. | proposed | `SettingsMenu`, SVG export (DE-21) |

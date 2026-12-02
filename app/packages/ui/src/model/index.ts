@@ -9,6 +9,7 @@ export {
 } from './MoveGizmoOverlay';
 export {
   MovePanel,
+  type MoveAxisKey,
   type MoveFieldKey,
   type MovePanelProps,
   type MoveSnapModeUi,

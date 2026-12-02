@@ -87,8 +87,11 @@ export function StatusPill(props: StatusPillProps): ReactElement {
   let content: ReactElement;
 
   if (props.toast) {
-    modClass = props.toast.tone === 'warn' ? ' status-pill--warn' : ' status-pill--toast';
-    content = <span data-testid="toast-bar">{renderFormattedLine(props.toast.text)}</span>;
+    const isWarn = props.toast.tone === 'warn';
+    modClass = isWarn ? ' status-pill--warn' : ' status-pill--toast';
+    content = (
+      <span data-testid="toast-bar">{renderFormattedLine(props.toast.text, isWarn ? 76 : 48)}</span>
+    );
   } else if (props.hoverHint) {
     modClass = ' status-pill--press';
     content = renderFormattedLine(props.hoverHint);

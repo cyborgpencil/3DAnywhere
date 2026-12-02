@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createDocument, renameProjectCommand } from '@3da/core';
+import { createDocument, renameProjectCommand, type Feature } from '@3da/core';
 import {
   createMemoryFileBackend,
   createMemoryIndexBackend,
@@ -37,6 +37,14 @@ async function flushMicrotasks(): Promise<void> {
     await Promise.resolve();
     await Promise.resolve();
   });
+}
+
+function featureDistance(
+  component: { readonly kind: string; readonly features?: readonly Feature[] } | undefined,
+  index: number,
+): number {
+  const feature = component?.kind === 'component' ? component.features?.[index] : undefined;
+  return feature !== undefined && feature.kind !== 'move' ? feature.distanceMm : 0;
 }
 
 describe('App shell, storage recovery, and update prompt', () => {
@@ -663,8 +671,7 @@ describe('App shell, storage recovery, and update prompt', () => {
     expect(findByTestId(h8.rootEl, 'extrude-panel')).toBeNull();
     const partComp =
       h8.runtime.store.getDocument().nodes[h8.runtime.store.getDocument().activeComponentId];
-    const firstFeat = partComp?.kind === 'component' ? partComp.features[0] : undefined;
-    expect(firstFeat?.kind === 'extrude' ? firstFeat.distanceMm : 0).toBe(25);
+    expect(featureDistance(partComp, 0)).toBe(25);
     act(() => {
       (findByTestId(h8.rootEl, 'rail-part-extrude') as HTMLButtonElement).click();
     });
@@ -673,8 +680,7 @@ describe('App shell, storage recovery, and update prompt', () => {
     expect(findByTestId(h8.rootEl, 'extrude-panel')).toBeNull();
     const partComp2 =
       h8.runtime.store.getDocument().nodes[h8.runtime.store.getDocument().activeComponentId];
-    const secondFeat = partComp2?.kind === 'component' ? partComp2.features[1] : undefined;
-    expect(secondFeat?.kind === 'extrude' ? secondFeat.distanceMm : 0).toBe(10);
+    expect(featureDistance(partComp2, 1)).toBe(10);
     act(() => {
       sketchBtn.click();
     });

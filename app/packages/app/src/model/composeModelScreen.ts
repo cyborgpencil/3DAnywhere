@@ -1,6 +1,7 @@
 import { createElement, Fragment, type ReactElement, type ReactNode } from 'react';
 import { parseNumberPadValue, type OpenMenuKind, type SketchScreenProps } from '@3da/ui';
 import type { ProjectFilesWorkspace } from '../files/useProjectFiles';
+import type { MoveSession } from '../move/useMoveSession';
 import type { OutlinerWorkspace } from '../outliner/useOutliner';
 import type { AppRuntime } from '../runtime';
 import type { CustomNumberPadBridge, useNumberPadControls } from '../useSketchNumberPad';
@@ -109,27 +110,49 @@ function buildExtrudeAndMoveChrome(
   };
 }
 
-/** Builds Move keyboard/shortcut action hooks for useRuntimeActionHooks. */
+/**
+ * One Move entry point (DE-21 merge guess): with solids selected in Part / 3D view (no active
+ * sketch) `G` / rail Move opens the 3D gizmo; anything else (whole sketches, sketch entities,
+ * planes, Outliner / Features picks) opens the Move card. Both commit through `applyMoveDelta`.
+ */
+export function routeMoveStart(modelUi: ModelWorkspace, move: MoveSession): void {
+  if (modelUi.moveGizmo.open) {
+    modelUi.moveGizmo.cancelMove();
+    return;
+  }
+  if (move.open) {
+    move.cancel();
+    return;
+  }
+  if (modelUi.moveGizmo.canMove) modelUi.moveGizmo.toggleMove();
+  else move.start();
+}
+
+/** Builds Move keyboard/shortcut action hooks for useRuntimeActionHooks (gizmo or Move card). */
 export function buildMoveActionBindings(
   modelUi: ModelWorkspace,
   pad: ReturnType<typeof useNumberPadControls>,
   setOpenMenu: (value: OpenMenuKind) => void,
+  move: MoveSession,
 ) {
+  const gizmoOpen = modelUi.moveGizmo.open;
   return {
-    moveOpen: modelUi.moveGizmo.open,
+    moveOpen: gizmoOpen || move.open,
     canApplyMove: !isMovePadInvalid(pad.padState),
     applyMove: () => {
       pad.flushPad();
-      modelUi.moveGizmo.applyMove();
+      if (gizmoOpen) modelUi.moveGizmo.applyMove();
+      else move.apply();
     },
     cancelMove: () => {
       pad.clearPad();
-      modelUi.moveGizmo.cancelMove();
+      if (gizmoOpen) modelUi.moveGizmo.cancelMove();
+      else move.cancel();
     },
     onMoveTap: () => {
       pad.clearPad();
       setOpenMenu('none');
-      modelUi.moveGizmo.toggleMove();
+      routeMoveStart(modelUi, move);
     },
   };
 }
@@ -147,26 +170,30 @@ export function composeModelScreenProps(
   setOpenMenu: (value: OpenMenuKind) => void,
   outliner: OutlinerWorkspace,
   files: ProjectFilesWorkspace,
+  move: MoveSession,
 ): typeof assembled {
   const { extrudeChrome, moveChrome, editingExtrudePad, editingMovePad } =
     buildExtrudeAndMoveChrome(modelUi, pad, assembled.numberPad.showToggleButton);
+  const movePanel = move.renderPanel(pad, assembled.numberPad.showToggleButton);
 
   return {
     ...assembled,
     kernelStatus: modelUi.kernelStatus,
     kernelError: modelUi.kernelError,
-    hint: modelUi.extrudeOpen || modelUi.moveGizmo.open ? '' : assembled.hint,
+    hint: move.hint ?? (modelUi.extrudeOpen || modelUi.moveGizmo.open ? '' : assembled.hint),
     extrudeOpen: modelUi.extrudeOpen,
     moveUi: {
-      open: modelUi.moveGizmo.open,
-      canMove: modelUi.moveGizmo.canMove,
-      hint: editingMovePad
-        ? 'type a distance · Tab next · Enter OK · Esc cancel'
-        : modelUi.moveGizmo.moveHint,
+      open: modelUi.moveGizmo.open || move.open,
+      canMove: true,
+      hint: move.open
+        ? (move.hint ?? undefined)
+        : editingMovePad
+          ? 'type a distance · Tab next · Enter OK · Esc cancel'
+          : modelUi.moveGizmo.moveHint,
       onMove: () => {
         pad.clearPad();
         setOpenMenu('none');
-        modelUi.moveGizmo.toggleMove();
+        routeMoveStart(modelUi, move);
       },
     },
     canExtrude: assembled.canExtrude || modelUi.hasExtrudeProfile,
@@ -192,6 +219,7 @@ export function composeModelScreenProps(
       assembled.viewChrome,
       extrudeChrome,
       moveChrome,
+      movePanel,
       outliner.panel,
       files.chrome,
     ),
@@ -200,6 +228,7 @@ export function composeModelScreenProps(
     fileMenu: fileMenuWithSearch(files, setOpenMenu),
     onExtrudeTap: () => {
       pad.clearPad();
+      move.cancel();
       setOpenMenu('none');
       modelUi.onExtrudeTap();
     },

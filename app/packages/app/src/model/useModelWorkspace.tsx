@@ -202,7 +202,7 @@ function packModelWorkspace(deps: {
     onSelectFeature: extrude.setSelectedFeatureId,
     onEditFeature: (featureId) => {
       const feature = features.find((item) => item.id === featureId);
-      if (feature) {
+      if (feature && feature.kind !== 'move') {
         moveGizmo.cancelMove();
         extrude.openExtrude(feature);
       }
@@ -245,7 +245,9 @@ export function useModelWorkspace(
   const sketchId = findSketchForExtrude(s.doc, s.doc.activeSketchId);
   const hasExtrudeProfile = sketchCanExtrude(runtime, sketchId);
   const draftSketchOpen = sketchIsOpen(runtime, sketchId);
-  useAutoRebuild(s.doc, s.model.rebuild, features.length);
+  // Move rows alone never start the kernel: only extrude and cut features build solids.
+  const geometryCount = features.filter((feature) => feature.kind !== 'move').length;
+  useAutoRebuild(s.doc, s.model.rebuild, geometryCount);
 
   const imported = useSyncExternalStore(subscribeImportedBodies, getImportedBodies);
   const solids = useMemo(

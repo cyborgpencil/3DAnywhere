@@ -193,6 +193,7 @@ export {
   type ExtrudePanelProps,
   type FeaturesPanelProps,
   type ModelSelectBox,
+  type MoveAxisKey,
   type ModelSelectLayerProps,
   type ModelSelectMode,
   type MoveAxisLabelOverlay,

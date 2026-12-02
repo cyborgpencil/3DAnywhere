@@ -4,6 +4,12 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-01
 
+- **Integration merge: Move gizmo + Move tool** (`feat/desktop-integration`, DE-21): `G` / rail Move opens the 3D gizmo for selected solids in Part mode and the Move card for everything else; both commit through the shared `applyMoveDelta` (one undo step, one `Move N` row) and share one Move panel. The FakeKernel is kept out of production bundles to stay inside the JS budget.
+  - _Why:_ the two parallel branches each had their own Move model and panel. _Old files:_ the gizmo's solids-only placeholder adapter became a bridge (`model/moveAdapter.ts`).
+
+- **One Move path for every object type** (`feat/desktop-move`, DE-21 item 5, move side): `G` and the right-rail Move start the one Move tool for the current selection (canvas, box and Multi picks, Features row, Outliner row, sketch taps); a small X / Y / Z card (Z greyed inside a sketch) takes an exact distance and `applyMoveDelta` (new `features/move` command layer) moves solids, whole sketches (their plane is offset, the extrudes on them rebuild), picked sketch entities (in the sketch plane, constraints solved, a locked fix or size blocks and is named) and planes as one undo step with a `Move N` row on the Features timeline; the kernel replays solid moves in timeline order. The 3D handles belong to the gizmo job.
+  - _Why:_ Move was disabled and each object type would otherwise get its own move path. _Old files:_ none; the desktop move mockups are in `design\move\mockups`.
+
 - **Frames: DE-21 desktop proposals** (design only; no app change; branch `design/desktop-mockups`). 18 new desktop 1280 × 720 frames, status proposed: `viewport-0N` (today's 3D look vs lit look, before/after), `view-sync-0N` (Ortho / Persp framing, two-way cube sync), `move-gizmo-0N`, `move-0N` (one Move for solids, sketches and entities, Features row), `svg-0N` (import dialog, drag and drop, export), `feature-audit-0N` ("coming later" controls turned on) and `desktop-extras-0N` (shortcut help, box select, cursor coordinates, selection menu). Shared parts in `design\mockup-kit\desktop_kit.py`, which reads the existing shell CSS, desktop density and icons. Registry and an "Outdated frames" list added to `design\README.md`.
   - _Why:_ DE-21 step 3, desktop mockups for the DE-21 features, same look as today. _Old files:_ none (existing frames untouched).
 

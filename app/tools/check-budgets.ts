@@ -27,9 +27,16 @@ export function measureAssetSizes(dir: string): readonly AssetSize[] {
   return sizes;
 }
 
-/** Sums gzipped JavaScript (no WASM, no source maps). */
+/** The Phase 0 spike page entry (`spike.html`, diagnostics only); the app never loads it. */
+export function isSpikeEntry(name: string): boolean {
+  return /^spike-[^/]+\.js$/.test(name);
+}
+
+/** Sums gzipped app JavaScript (no WASM, no source maps, not the spike page's own entry). */
 export function jsGzipTotal(sizes: readonly AssetSize[]): number {
-  return sizes.filter((item) => item.kind === 'js').reduce((sum, item) => sum + item.gzipBytes, 0);
+  return sizes
+    .filter((item) => item.kind === 'js' && !isSpikeEntry(item.name))
+    .reduce((sum, item) => sum + item.gzipBytes, 0);
 }
 
 /** Throws when gzipped JS exceeds the documented budget. */
@@ -66,7 +73,7 @@ function main(): void {
     process.stdout.write(`${item.name}  ${item.kind}  gzip=${String(item.gzipBytes)}\n`);
   }
   process.stdout.write(
-    `gzipped JS (no WASM): ${String(jsGzip)} / ${String(JS_GZIP_BUDGET_BYTES)} bytes\n`,
+    `gzipped app JS (no WASM, no spike page entry): ${String(jsGzip)} / ${String(JS_GZIP_BUDGET_BYTES)} bytes\n`,
   );
   assertJsGzipBudget(jsGzip);
   const engine = engineAssetNames(sizes);

@@ -193,6 +193,7 @@ function executeApplyMove(deps: MoveGizmoSessionDeps, st: MoveState): void {
       solids: deps.selectedSolids,
       solidMeshes: deps.solids,
       store: deps.runtime.store,
+      solver: deps.runtime.solver,
       nextId: deps.runtime.nextId,
     },
     st.deltaRef.current,

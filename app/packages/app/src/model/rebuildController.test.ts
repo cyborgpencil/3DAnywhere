@@ -115,7 +115,8 @@ describe('kernel profiles, rebuildController, and rebuildSignature', () => {
         name: 'Move 1',
         suppressed: false,
         kind: 'move',
-        targetBodyIds: ['ex-1'],
+        targetKind: 'solid',
+        targetIds: ['ex-1'],
         deltaMm: { x: 20, y: -10, z: 5 },
       }),
     );

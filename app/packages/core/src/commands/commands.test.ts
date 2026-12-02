@@ -27,6 +27,8 @@ import {
   setDisplayUnitCommand,
   setNodeLockedCommand,
   setNodeVisibilityCommand,
+  setSketchPlaneCommand,
+  translatePlaneCommand,
   updateSketchCircleCommand,
   updateSketchDimensionCommand,
   updateSketchPointCommand,
@@ -335,5 +337,23 @@ describe('commands and document factory', () => {
     );
     const removed = buildDeleteSketchEntitiesCommands(constructed.nextDoc, 'sk-1', ['l1']);
     expect(removed.length).toBeGreaterThan(0);
+  });
+});
+
+describe('move commands', () => {
+  it('translates a plane origin and points a sketch at another plane, both exactly undoable', () => {
+    const doc = createDocument({ idGenerator: createSeqIdGenerator() });
+    const xy = findBasePlaneId(doc, 'XY') ?? '';
+    const xz = findBasePlaneId(doc, 'XZ') ?? '';
+    const withSketch = createSketchCommand({ id: 'sk-1', planeId: xy }).apply(doc).nextDoc;
+    const moved = translatePlaneCommand(xy, { x: 1, y: -2, z: 3.5 }).apply(withSketch);
+    const plane = moved.nextDoc.nodes[xy];
+    expect(plane?.kind === 'plane' ? plane.originMm : null).toEqual({ x: 1, y: -2, z: 3.5 });
+    expect(applyStatePatches(moved.nextDoc, moved.inversePatches)).toEqual(withSketch);
+    const repointed = setSketchPlaneCommand('sk-1', xz).apply(withSketch);
+    expect(getSketchNode(repointed.nextDoc, 'sk-1')?.planeId).toBe(xz);
+    expect(applyStatePatches(repointed.nextDoc, repointed.inversePatches)).toEqual(withSketch);
+    expect(() => translatePlaneCommand('sk-1', { x: 1, y: 0, z: 0 }).apply(withSketch)).toThrow();
+    expect(() => setSketchPlaneCommand('sk-1', 'sk-1').apply(withSketch)).toThrow();
   });
 });

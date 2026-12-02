@@ -54,18 +54,20 @@ function TimelineActions(props: {
   const { feature } = props;
   return (
     <>
-      <button
-        type="button"
-        className="timeline-item__btn"
-        data-testid={`timeline-edit-${feature.id}`}
-        onClick={(event) => {
-          stop(event, () => {
-            props.onEdit(feature.id);
-          });
-        }}
-      >
-        Edit
-      </button>
+      {feature.kind === 'move' ? null : (
+        <button
+          type="button"
+          className="timeline-item__btn"
+          data-testid={`timeline-edit-${feature.id}`}
+          onClick={(event) => {
+            stop(event, () => {
+              props.onEdit(feature.id);
+            });
+          }}
+        >
+          Edit
+        </button>
+      )}
       <button
         type="button"
         className="timeline-item__btn"

@@ -124,8 +124,8 @@ function cloneFeature(feature: Feature, idMap: ReadonlyMap<NodeId, NodeId>): Fea
     return {
       ...feature,
       id,
-      targetBodyIds: feature.targetBodyIds.map((bodyId) => remap(bodyId, idMap)),
-      deltaMm: { ...feature.deltaMm },
+      targetIds: feature.targetIds.map((targetId) => remap(targetId, idMap)),
+      sketchId: feature.sketchId === undefined ? undefined : remap(feature.sketchId, idMap),
     };
   }
   const sketchId = remap(feature.sketchId, idMap);

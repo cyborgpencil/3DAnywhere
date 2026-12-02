@@ -1,7 +1,8 @@
-import type { Tool } from '@3da/core';
+import type { Tool, ToolEvent } from '@3da/core';
 import { isExtrudePadInvalid } from './model/extrudeNumberPad';
 import { buildMoveActionBindings } from './model/composeModelScreen';
 import type { ModelWorkspace } from './model/useModelWorkspace';
+import type { MoveSession } from './move/useMoveSession';
 import type { OutlinerWorkspace } from './outliner/useOutliner';
 import type { AppRuntime } from './runtime';
 import { runDesktopAction, type DesktopEditContext } from './desktopActions';
@@ -25,10 +26,11 @@ function overlayCommandHandlers(
     readonly pad: ReturnType<typeof useNumberPadControls>;
     readonly step2: ReturnType<typeof useStep2Controller>;
     readonly aux: ReturnType<typeof useSketchAuxTools>;
+    readonly move: MoveSession;
   },
   desktop: DesktopEditContext,
 ) {
-  const { modelUi, outliner, uiState, pad, step2, aux } = input;
+  const { modelUi, outliner, uiState, pad, step2, aux, move } = input;
   return {
     applyEditDimension: () => {
       pad.flushPad();
@@ -46,7 +48,7 @@ function overlayCommandHandlers(
       pad.clearPad();
       modelUi.cancelExtrude();
     },
-    ...buildMoveActionBindings(modelUi, pad, uiState.setOpenMenu),
+    ...buildMoveActionBindings(modelUi, pad, uiState.setOpenMenu, move),
     onCloseOutliner: outliner.close,
     onExportProject: input.onExportProject,
     onExtrudeTap: input.onExtrudeShortcut,
@@ -59,7 +61,7 @@ function overlayCommandHandlers(
     onConstruct: aux.startConstruct,
     onDesktopAction: (action: Parameters<typeof runDesktopAction>[1]) =>
       runDesktopAction(desktop, action),
-    onAuxTap: aux.onTap,
+    onAuxTap: (event: ToolEvent) => aux.onTap(event) || move.onTap(event),
     onCancelAux: aux.cancel,
   };
 }
@@ -90,6 +92,7 @@ export function overlayActionArgs(input: {
   readonly handlers: SketchToolHandlers;
   readonly blockedPromptOpen: boolean;
   readonly aux: ReturnType<typeof useSketchAuxTools>;
+  readonly move: MoveSession;
 }) {
   const { runtime, rt, activeTool, modelUi, outliner, uiState, pad, step2, handlers, aux } = input;
   const extrudePadInvalid = isExtrudePadInvalid(pad.padState);

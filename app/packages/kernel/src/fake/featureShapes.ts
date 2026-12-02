@@ -1,6 +1,7 @@
-import type { CutFeature, ExtrudeFeature, MoveFeature, NodeId, Vec3Mm } from '@3da/core';
+import type { CutFeature, ExtrudeFeature, MoveFeature, NodeId } from '@3da/core';
 import { KernelError, type VolumeCheckContext, type VolumeSanityCheck } from '../api/types';
 import type { KernelHandleId, KernelProfile2D, KernelShapeSummary } from '../protocol/types';
+import { movedShapeIndexes } from '../rebuild/helpers';
 import { computeBooleanBox, computeExtrudeBox } from './geometry';
 
 /** The parts of the fake kernel state that building one feature shape needs. */
@@ -138,68 +139,33 @@ export function buildFeatureShape(
   };
 }
 
-/** Translates a fake shape summary's bounding box by deltaMm while preserving its source featureId. */
-export function translateFakeShape(
-  target: KernelShapeSummary,
-  deltaMm: Vec3Mm,
-  handleId: KernelHandleId,
-): KernelShapeSummary {
-  const { min, max } = target.boundingBoxMm;
-  return {
-    ...target,
-    handleId,
-    boundingBoxMm: {
-      min: { x: min.x + deltaMm.x, y: min.y + deltaMm.y, z: min.z + deltaMm.z },
-      max: { x: max.x + deltaMm.x, y: max.y + deltaMm.y, z: max.z + deltaMm.z },
-    },
-  };
-}
-
-/** Applies a MoveFeature onto matching fake shapes in-place. */
-export function applyFakeMoveFeature(
+/**
+ * Replays a solid Move on the built shapes: each target is replaced by a copy translated by
+ * `deltaMm` (same feature id, so later cuts and moves still find it). Returns how many moved.
+ */
+export function applyFakeMove(
   feature: MoveFeature,
   builtShapes: KernelShapeSummary[],
-  rebuildCache: Map<string, KernelShapeSummary>,
-  nextHash: string,
-): { readonly lastShape: KernelShapeSummary | null; readonly allCached: boolean } {
-  const indices: number[] = [];
-  if (feature.targetBodyIds.length === 0) {
-    if (builtShapes.length > 0) indices.push(builtShapes.length - 1);
-  } else {
-    for (let i = 0; i < builtShapes.length; i += 1) {
-      const s = builtShapes[i];
-      if (
-        s &&
-        (feature.targetBodyIds.includes(s.handleId) ||
-          (s.featureId !== null && feature.targetBodyIds.includes(s.featureId)))
-      ) {
-        indices.push(i);
-      }
-    }
+  cache: Map<string, KernelShapeSummary>,
+  cacheKey: string,
+): number {
+  const indexes = movedShapeIndexes(feature, builtShapes);
+  const { x, y, z } = feature.deltaMm;
+  for (const index of indexes) {
+    const source = builtShapes[index];
+    if (source === undefined) continue;
+    const key = `${cacheKey}>${source.handleId}`;
+    const { min, max } = source.boundingBoxMm;
+    const moved: KernelShapeSummary = cache.get(key) ?? {
+      ...source,
+      handleId: `fake-move-${feature.id}-${source.handleId}`,
+      boundingBoxMm: {
+        min: { x: min.x + x, y: min.y + y, z: min.z + z },
+        max: { x: max.x + x, y: max.y + y, z: max.z + z },
+      },
+    };
+    cache.set(key, moved);
+    builtShapes[index] = moved;
   }
-  if (indices.length === 0) {
-    throw new KernelError(
-      'not-found',
-      `Move feature "${feature.id}" has no target body.`,
-      feature.id,
-    );
-  }
-  let allCached = true;
-  let lastShape: KernelShapeSummary | null = null;
-  for (const idx of indices) {
-    const target = builtShapes[idx];
-    if (!target) continue;
-    const key = `${nextHash}:${target.handleId}`;
-    const cached = rebuildCache.get(key);
-    const next =
-      cached ??
-      translateFakeShape(target, feature.deltaMm, `fake-move-${feature.id}-${key.slice(-8)}`);
-    if (!cached) {
-      allCached = false;
-      rebuildCache.set(key, next);
-    }
-    builtShapes[idx] = next;
-    lastShape = next;
-  }
-  return { lastShape, allCached };
+  return indexes.length;
 }
