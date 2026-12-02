@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-01
 
+- **Frames: DE-21 desktop proposals** (design only; no app change; branch `design/desktop-mockups`). 18 new desktop 1280 × 720 frames, status proposed: `viewport-0N` (today's 3D look vs lit look, before/after), `view-sync-0N` (Ortho / Persp framing, two-way cube sync), `move-gizmo-0N`, `move-0N` (one Move for solids, sketches and entities, Features row), `svg-0N` (import dialog, drag and drop, export), `feature-audit-0N` ("coming later" controls turned on) and `desktop-extras-0N` (shortcut help, box select, cursor coordinates, selection menu). Shared parts in `design\mockup-kit\desktop_kit.py`, which reads the existing shell CSS, desktop density and icons. Registry and an "Outdated frames" list added to `design\README.md`.
+  - _Why:_ DE-21 step 3, desktop mockups for the DE-21 features, same look as today. _Old files:_ none (existing frames untouched).
+
 - **3D Move gizmo in the viewport** (`feat/desktop-gizmo`, DE-21 item 4): selecting a solid and pressing `G` or tapping `Move` opens a constant-screen-size Three.js translate gizmo (X/Y/Z arrows, XY/YZ/ZX plane squares, view-plane centre dot, dashed turquoise start-position ghost, gold hover/active highlight, active axis snap guide and tick dots), live delta readout chip, `MovePanel` (`X`/`Y`/`Z`, `Snap: Off | 1 mm | Grid`, `Cancel`/`OK`), `Ctrl` snap toggle and `Shift` `0.1 mm` fine step, typing while dragging, and `Esc` / right-click cancel, backed by an undoable `MoveFeature` placeholder adapter (`applyMoveDelta`) and OCCT/FakeKernel translation. Rotate rings are omitted per mockups. Guesses are in `ARCHITECTURE.md` §18 item 19 and `design/DESIGN.md` §15.
   - _Why:_ Move in the 3D viewport had no interactive gizmo or numeric move panel. _Old files:_ none.
 
