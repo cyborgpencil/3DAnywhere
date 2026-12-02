@@ -179,7 +179,7 @@ export function buildMoveReadout(args: {
     typedBuffer: args.typedBuffer,
   });
   const anchorX = args.pointerPx ? args.pointerPx.x + 18 : args.layout.center.x + 28;
-  const anchorY = args.pointerPx ? args.pointerPx.y + 18 : args.layout.center.y + 44;
+  const anchorY = args.pointerPx ? args.pointerPx.y + 26 : args.layout.center.y + 44;
 
   let snapText: string | undefined;
   let ctrlHintText: string | undefined;

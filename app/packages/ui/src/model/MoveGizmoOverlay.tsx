@@ -72,8 +72,11 @@ function clampReadoutPos(
   y: number,
   viewport: { readonly width: number; readonly height: number },
 ): { readonly left: number; readonly top: number } {
-  const left = Math.max(108, Math.min(x, Math.max(108, viewport.width - 280)));
   const top = Math.max(54, Math.min(y, Math.max(54, viewport.height - 96)));
+  // Keep the readout chip clear of the bottom-right view cube & fan cluster.
+  const rightMargin = top >= viewport.height - 310 ? 570 : 280;
+  const maxLeft = Math.max(108, viewport.width - rightMargin);
+  const left = Math.max(108, Math.min(x, maxLeft));
   return { left, top };
 }
 
