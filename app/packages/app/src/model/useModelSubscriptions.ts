@@ -23,6 +23,7 @@ export function useModelSubscriptions(runtime: AppRuntime) {
   const viewport = useSyncExternalStore(runtime.subscribeCanvasSize, runtime.getCanvasSize);
   const [appMode, setAppMode] = useState<'sketch' | '3d-view' | 'model'>('sketch');
   const [selectedSolids, setSelectedSolids] = useState<ModelSelectionRef[]>([]);
+  const [hoveredSolids, setHoveredSolids] = useState<ModelSelectionRef[]>([]);
   const [filters, setFilters] = useState<SelectionFilterState>({
     body: true,
     face: false,
@@ -43,6 +44,8 @@ export function useModelSubscriptions(runtime: AppRuntime) {
     setAppMode,
     selectedSolids,
     setSelectedSolids,
+    hoveredSolids,
+    setHoveredSolids,
     filters,
     setFilters,
     multi,

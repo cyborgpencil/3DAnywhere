@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-01
 
+- **Desktop edit extras** (`feat/desktop-audit-extras`, DE-21 item 7): shortcut help (`?`, `Shift+/`, `F1`), sketch and solid multi-select, box select (inside vs crossing), duplicate, copy/paste, cursor coordinates, hover highlight, context menus, and grid/snap shortcuts. Guesses are in `ARCHITECTURE.md` §18 item 19 and `design/DESIGN.md` §15.
+  - _Why:_ those desktop CAD actions were missing or only partly wired. _Old files:_ none.
+
 - **Measure deltas, Construct shortcut, and display units** (`feat/desktop-audit-extras`, DE-21 item 3): the measure hint adds ΔX and ΔY in the project display unit; `K` toggles construction; Settings has a Units row that switches mm and inches. Guesses are in `ARCHITECTURE.md` §18 item 18 and `design/DESIGN.md` §15.
   - _Why:_ measure only printed a distance, Construct had no key, and the display unit had no control. _Old files:_ none.
 

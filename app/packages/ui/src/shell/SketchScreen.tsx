@@ -23,6 +23,7 @@ import {
   ToolPill,
   ToolPopup,
   type BlockedMovePromptProps,
+  type CanvasContextActions,
   type CommandSearchProps,
   type ConstrainGridProps,
   type FileActionsMenuProps,
@@ -184,6 +185,8 @@ export type SketchScreenProps = Omit<
   readonly onDeleteSelectedConstraint?: (() => void) | undefined;
   readonly onSwapSelectedConstraint?: (() => void) | undefined;
   readonly extraChildren?: ReactNode;
+  readonly cursorReadout?: string | null | undefined;
+  readonly contextActions?: CanvasContextActions | undefined;
 };
 
 function renderActivePopup(
@@ -309,6 +312,7 @@ function renderOpenMenuPanel(props: SketchScreenProps): ReactElement | null {
           onFitAll={props.onFitAll ?? (() => undefined)}
           onLeaveTool={props.onSelectIdle}
           onClose={props.onCloseContextMenu ?? (() => undefined)}
+          contextActions={props.contextActions}
         />
       </>
     );
@@ -420,6 +424,7 @@ function SketchScreenChrome(props: SketchScreenProps): ReactElement {
         onAddSketch={props.onAddSketch}
         onToggleFilesMenu={props.onToggleFilesMenu}
         onButtonHint={props.onButtonHint}
+        cursorReadout={props.cursorReadout}
       />
     </>
   );

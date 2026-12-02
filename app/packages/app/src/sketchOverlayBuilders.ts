@@ -175,7 +175,7 @@ export function buildAppliedGeometry(
     appliedPoints.push({
       id: ent.id,
       posPx,
-      selected: idleNode.selectedPointId === ent.id,
+      selected: idleNode.selectedPointId === ent.id || highlightedIds.has(ent.id),
       hovered: idleNode.hoveredPointId === ent.id,
       openEnd: isOpen,
       construction: ent.construction,

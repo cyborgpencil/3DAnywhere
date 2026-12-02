@@ -22,6 +22,13 @@ export const COMMAND_CATALOG: readonly CommandEntry[] = [
   { id: 'edit.undo', label: 'Undo', shortcut: 'Ctrl+Z' },
   { id: 'edit.redo', label: 'Redo', shortcut: 'Ctrl+Y' },
   { id: 'edit.delete', label: 'Delete', shortcut: 'Delete' },
+  { id: 'edit.duplicate', label: 'Duplicate', shortcut: 'Ctrl+D' },
+  { id: 'edit.copy', label: 'Copy', shortcut: 'Ctrl+C' },
+  { id: 'edit.paste', label: 'Paste', shortcut: 'Ctrl+V' },
+  { id: 'edit.selectAll', label: 'Select all', shortcut: 'Ctrl+A' },
+  { id: 'view.toggleGrid', label: 'Toggle grid', shortcut: 'Shift+G' },
+  { id: 'view.toggleSnap', label: 'Toggle snap', shortcut: 'Shift+S' },
+  { id: 'help.shortcuts', label: 'Keyboard shortcuts', shortcut: 'F1' },
   { id: 'project.export', label: 'Export .3da', shortcut: 'Ctrl+S' },
 ];
 

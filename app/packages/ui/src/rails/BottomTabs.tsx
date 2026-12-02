@@ -17,6 +17,7 @@ export type BottomTabsProps = {
   readonly onAddSketch: () => void;
   readonly onToggleFilesMenu: () => void;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
+  readonly cursorReadout?: string | null | undefined;
 };
 
 /** Bottom document tab strip for parts, open sketch, + New sketch, and Files. */
@@ -69,7 +70,13 @@ export function BottomTabs(props: BottomTabsProps): ReactElement {
       >
         <UiIcon name="plus" size={14} />
       </button>
-      <div className="bottom-tabs__spacer" />
+      <div className="bottom-tabs__spacer">
+        {props.cursorReadout ? (
+          <span className="bottom-tabs__cursor" data-testid="cursor-readout">
+            {props.cursorReadout}
+          </span>
+        ) : null}
+      </div>
       <button
         type="button"
         className={`bottom-tabs__tab bottom-tabs__files${props.filesMenuOpen ? ' bottom-tabs__tab--sel' : ''}`}

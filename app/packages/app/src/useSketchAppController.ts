@@ -4,10 +4,11 @@ import { useBackNavigation, type OpenMenuKind, type SketchScreenProps } from '@3
 import { useDeviceUiSettings } from './deviceUiSettings';
 import { useProjectFiles } from './files/useProjectFiles';
 import { composeModelScreenProps } from './model/composeModelScreen';
-import { createExtrudeNumberPadBridge, isExtrudePadInvalid } from './model/extrudeNumberPad';
+import { createExtrudeNumberPadBridge } from './model/extrudeNumberPad';
 import { useModelWorkspace, type ModelWorkspace } from './model/useModelWorkspace';
 import { COMMAND_CATALOG } from './commandCatalog';
 import { useModeAndTabHandlers } from './modeTabHandlers';
+import { overlayActionArgs } from './overlayActionArgs';
 import { useSketchAuxTools } from './sketchAux';
 import { useOutliner, type OutlinerWorkspace } from './outliner/useOutliner';
 import type { AppRuntime } from './runtime';
@@ -182,92 +183,6 @@ function useUiBridgesAndBackNav(deps: {
   return { pad, handlers, backNav, blockedPromptOpen };
 }
 
-function blockedMoveFixHandlers(runtime: AppRuntime) {
-  return {
-    applyBlockedMoveFix: () => {
-      runtime.idleNodeController.applyPendingBlockedFix();
-    },
-    dismissBlockedMoveFix: () => {
-      runtime.idleNodeController.dismissPendingBlockedFix();
-    },
-  };
-}
-
-function overlayActionArgs(input: {
-  readonly runtime: AppRuntime;
-  readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
-  readonly activeTool: Tool | null;
-  readonly modelUi: ModelWorkspace;
-  readonly outliner: OutlinerWorkspace;
-  readonly onExportProject: (() => void) | undefined;
-  readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
-  readonly onExtrudeShortcut: () => void;
-  readonly uiState: ReturnType<typeof useUiOverlayState>;
-  readonly pad: ReturnType<typeof useNumberPadControls>;
-  readonly step2: ReturnType<typeof useStep2Controller>;
-  readonly handlers: SketchToolHandlers;
-  readonly blockedPromptOpen: boolean;
-  readonly aux: ReturnType<typeof useSketchAuxTools>;
-}) {
-  const { runtime, rt, activeTool, modelUi, outliner, uiState, pad, step2, handlers, aux } = input;
-  const extrudePadInvalid = isExtrudePadInvalid(pad.padState);
-  return {
-    runtime,
-    activeTool,
-    hasActiveSketch: rt.doc.activeSketchId !== null,
-    canExtrude: modelUi.hasExtrudeProfile,
-    canUndo: rt.history.sessionCanUndo || rt.history.canUndo,
-    canRedo: rt.history.sessionCanRedo || rt.history.canRedo,
-    outlinerOpen: outliner.open,
-    ...uiState,
-    blockedMovePromptOpen: input.blockedPromptOpen,
-    padOpen: pad.padState !== null,
-    padVisible: pad.padVisible,
-    isDesktopInput: rt.lastInputDevice === 'mouse',
-    editingDimActive: step2.effectiveEditingDim !== null,
-    extrudeOpen: modelUi.extrudeOpen,
-    canApplyExtrude: modelUi.canApplyExtrude && !extrudePadInvalid,
-    hasSelectedConstraint: step2.effectiveSelectedConstraintId !== null,
-    paramValues: rt.toolSnapshot.paramValues,
-    preview: rt.toolSnapshot.preview,
-    ...blockedMoveFixHandlers(runtime),
-    clearPad: pad.clearPad,
-    cancelPad: pad.cancelPad,
-    hidePadOnly: pad.hidePadOnly,
-    clearConstraintSelection: step2.clearSelection,
-    deleteSelectedConstraint: step2.onDeleteSelectedConstraint,
-    applyEditDimension: () => {
-      pad.flushPad();
-      step2.commitEditDimension();
-    },
-    cancelEditDimension: () => {
-      pad.clearPad();
-      step2.cancelEditDimension();
-    },
-    applyExtrude: () => {
-      pad.flushPad();
-      modelUi.applyExtrude();
-    },
-    cancelExtrude: () => {
-      pad.clearPad();
-      modelUi.cancelExtrude();
-    },
-    onCloseOutliner: outliner.close,
-    onExportProject: input.onExportProject,
-    onExtrudeTap: input.onExtrudeShortcut,
-    solids: modelUi.solids,
-    showToast: input.showToast,
-    onOpenCommandSearch: () => {
-      uiState.setOpenMenu('command-search');
-    },
-    onMeasure: aux.startMeasure,
-    onConstruct: aux.startConstruct,
-    onAuxTap: aux.onTap,
-    onCancelAux: aux.cancel,
-    ...handlers,
-  };
-}
-
 function viewportModelFor(
   rt: ReturnType<typeof useRuntimeSubscriptions>,
   step2: ReturnType<typeof useStep2Controller>,
@@ -278,6 +193,8 @@ function viewportModelFor(
     camera: rt.camera,
     viewport: rt.viewport,
     gridSizeMm: rt.snapSettings.gridSizeMm,
+    showGrid: rt.snapSettings.showGrid,
+    sketchSelection: rt.sketchSelection,
     toolSnapshot: rt.toolSnapshot,
     idleNode: rt.idleNode,
     lastInputDevice: rt.lastInputDevice,
@@ -356,6 +273,19 @@ function useUiOverlayWiring(
   return { ...uiState, pad, handlers, backNav, aux };
 }
 
+function desktopAssembleFields(
+  modelUi: ReturnType<typeof useModelWorkspace>,
+  showToast: (text: string, tone?: 'success' | 'warn') => void,
+) {
+  return {
+    showToast,
+    solids: modelUi.solids,
+    selectedSolids: modelUi.selectedSolids,
+    setSelectedSolids: modelUi.setSelectedSolids,
+    extrudeOpen: modelUi.extrudeOpen,
+  };
+}
+
 function useControllerScreenProps(deps: {
   readonly runtime: AppRuntime;
   readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
@@ -397,6 +327,8 @@ function useControllerScreenProps(deps: {
     showToast: deps.showToast,
     solids: modelUi.solids,
     selectedSolids: modelUi.selectedSolids,
+    hoveredSolids: modelUi.hoveredSolids,
+    extrudeOpen: modelUi.extrudeOpen,
     outlinerSelectedNodeId: outliner.selectedNodeId,
     onButtonHint: ui.setButtonHint,
   });
@@ -421,6 +353,7 @@ function useControllerScreenProps(deps: {
     onChangeSizeScale: deps.deviceUi.setSizeScale,
     onChangeSnapStrengthPx: deps.deviceUi.setSnapStrengthPx,
     ...deps.modeHandlers,
+    ...desktopAssembleFields(modelUi, deps.showToast),
   });
   return composeModelScreenProps(
     { ...assembled, commandSearch: commandSearchFor(ui) },

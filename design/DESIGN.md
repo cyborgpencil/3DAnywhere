@@ -78,7 +78,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **Right-click** (decided 2026-11-30):
   - The browser's own menu never opens on the canvas.
   - Right-click on a canvas item opens the same menu as a hold on the phone (already true for glyphs: Delete, Swap).
-  - Right-click on empty canvas opens a small context menu: **Undo, Redo, Fit all, Leave tool** (Leave tool only when a tool is on). Esc or a click outside closes it.
+  - Right-click on empty canvas opens a small context menu: **Undo, Redo, Fit all, Leave tool** (Leave tool only when a tool is on), plus **Paste, Toggle grid, Toggle snap**. Right-click on a selection offers **Move, Duplicate, Copy, Paste, Construct, Hide, Delete**. Esc or a click outside closes it.
   - _Guess:_ Shift+F10 and the Menu key open the same menu for the selected item.
 - **Keyboard:**
   - The §14 shortcut map is the only map. Every key in it must work; a key that does nothing yet is not bound (no swallowed keys, so unbound shortcuts never block the browser).
@@ -348,6 +348,12 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 | M                      | Measure sketch-plane distance (hint shows distance, ΔX, ΔY) |
 | K                      | Toggle construction on the selection, or the next click     |
 | / or Ctrl+K            | Command search                                               |
+| ? or Shift+/ or F1     | Shortcut help                                                |
+| Ctrl+A                 | Select all in the current mode                               |
+| Ctrl+D                 | Duplicate the selection                                      |
+| Ctrl+C / Ctrl+V        | Copy / paste inside the app                                  |
+| Shift+G                | Toggle the drawn grid and grid snap                          |
+| Shift+S                | Toggle snapping                                              |
 
 - **Command search:** a box that filters tools and commands by name. It opens from `/` or `Ctrl+K` and from **Settings**. Arrow keys move the highlight; Enter runs the highlighted command; Escape closes the box.
 
@@ -381,7 +387,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 - **2026-12-01 (owner) — Desktop behaviour is always guessed:** when a design leaves desktop behaviour open, follow desktop UI/UX conventions and record the choice as a guess here instead of waiting for an answer.
 - **2026-11-30 (owner) — Desktop UI/UX rules (§4 Desktop UI/UX rules):**
   - Navigation follows **Blender**: keep middle-drag orbit, Shift+middle pan, wheel zoom. Numpad / keyboard view keys are a later option.
-  - Right-click on empty canvas opens a small menu: Undo, Redo, Fit all, Leave tool.
+  - Right-click on empty canvas opens a small menu: Undo, Redo, Fit all, Leave tool, plus Paste, Toggle grid, and Toggle snap (the extra items are a 2026-12-01 guess; see Open questions).
   - Pointer shapes: crosshair while drawing, grab over a draggable node.
   - Tooltips after about 400 ms, with the shortcut shown.
   - Esc during a mouse drag cancels it and restores the geometry.
@@ -478,7 +484,8 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 - **Main UI v2 shell rebuild step 3 guesses to confirm (2026-11-30):**
   - Desktop auto-scale multiplies shell chrome above `1600 × 960` up to `1.5×` (reaching `1.5×` at `2560 × 1600`) while staying `1×` at `1024 × 640` and `1280 × 720` (`46 px` rail buttons, `>= 11 px` labels) — OK?
   - Keyboard `Tab` / `Arrow` focus shows the same `400 ms` tooltip as mouse hover (including disabled reasons, dismissed by `Esc`), while touch and pen never show hover tooltips — OK?
-  - `Ctrl+S` triggers `.3da` export directly. `/` and `Ctrl+K` open command search (2026-12-01). `Shift+/` stays free — OK?
+  - `Ctrl+S` triggers `.3da` export directly. `/` and `Ctrl+K` open command search (2026-12-01). `?`, `Shift+/`, and `F1` open shortcut help (2026-12-01) — OK?
+  - Desktop edit extras (2026-12-01): `Shift+click` adds and `Ctrl`/`Cmd+click` toggles sketch entities and solids; `Ctrl`/`Cmd+A` selects all in the current mode; left-to-right box select is inside and right-to-left is crossing; `Ctrl`/`Cmd+D` duplicates and `Ctrl`/`Cmd+C` / `V` copy and paste with a 10 mm offset; `Shift+G` toggles the grid and `Shift+S` toggles snap; the cursor readout sits in the bottom bar; right-click on a selection offers Move, Duplicate, Copy, Paste, Construct, Hide, and Delete. Multi-select and the readout are desktop mouse only. Move in the menu only shows a hint. OK?
   - Empty-canvas tap after the last point shrinks the v2 tool dialog to a compact pill (`×`, `✓`, and `⤢ <Tool>`) at the dialog's top-left spot — OK?
 - **Main UI v2 shell rebuild step 3c guesses to confirm (2026-11-30):**
   - View cube uses an `84 px` cube (`TOP`/`FRT`/`RGT` visible; `Shift+click` reaches opposite faces) and a single-arc 6-button fan (`Look at`, `Home`, `Fit all`, `Zoom in` with hold for zoom out, `Iso`, `Roll` with hold or `Shift+click` CCW), with `P` for Persp/Ortho and `-` for zoom out in the shortcut map — OK?

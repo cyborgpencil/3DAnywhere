@@ -10,7 +10,8 @@ export type OpenMenuKind =
   | 'features'
   | 'new-sketch'
   | 'canvas-context'
-  | 'command-search';
+  | 'command-search'
+  | 'shortcut-help';
 
 export type BackUiState = {
   readonly leaveAppPromptOpen: boolean;

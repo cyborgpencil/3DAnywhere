@@ -14,6 +14,21 @@ export type CanvasContextMenuProps = {
   readonly onFitAll: () => void;
   readonly onLeaveTool: () => void;
   readonly onClose: () => void;
+  readonly contextActions?: CanvasContextActions | undefined;
+};
+
+export type CanvasContextActions = {
+  readonly target: 'canvas' | 'selection';
+  readonly canPaste: boolean;
+  readonly onMove: () => void;
+  readonly onDuplicate: () => void;
+  readonly onCopy: () => void;
+  readonly onPaste: () => void;
+  readonly onConstruct: () => void;
+  readonly onHide: () => void;
+  readonly onDelete: () => void;
+  readonly onToggleGrid: () => void;
+  readonly onToggleSnap: () => void;
 };
 
 function ContextMenuButton({
@@ -73,7 +88,7 @@ export function CanvasContextMenu(props: CanvasContextMenuProps): ReactElement {
 
   const pos = clampContextMenuPosition(
     props.position,
-    { width: 196, height: props.hasActiveTool ? 152 : 112 },
+    { width: 220, height: props.contextActions?.target === 'selection' ? 280 : 248 },
     props.viewport,
   );
 
@@ -93,6 +108,19 @@ export function CanvasContextMenu(props: CanvasContextMenuProps): ReactElement {
         handleMenuKeyDown(e, menuRef.current, props.onClose);
       }}
     >
+      {props.contextActions?.target === 'selection' ? (
+        <SelectionContextItems {...props} actions={props.contextActions} />
+      ) : (
+        <CanvasContextItems {...props} />
+      )}
+    </div>
+  );
+}
+
+function CanvasContextItems(props: CanvasContextMenuProps): ReactElement {
+  const actions = props.contextActions;
+  return (
+    <>
       <ContextMenuButton
         testId="canvas-ctx-undo"
         label="Undo"
@@ -117,6 +145,32 @@ export function CanvasContextMenu(props: CanvasContextMenuProps): ReactElement {
         onClose={props.onClose}
         onSelect={props.onFitAll}
       />
+      {actions ? (
+        <>
+          <ContextMenuButton
+            testId="canvas-ctx-paste"
+            label="Paste"
+            shortcut="Ctrl+V"
+            disabled={!actions.canPaste}
+            onClose={props.onClose}
+            onSelect={actions.onPaste}
+          />
+          <ContextMenuButton
+            testId="canvas-ctx-toggle-grid"
+            label="Toggle grid"
+            shortcut="Shift+G"
+            onClose={props.onClose}
+            onSelect={actions.onToggleGrid}
+          />
+          <ContextMenuButton
+            testId="canvas-ctx-toggle-snap"
+            label="Toggle snap"
+            shortcut="Shift+S"
+            onClose={props.onClose}
+            onSelect={actions.onToggleSnap}
+          />
+        </>
+      ) : null}
       {props.hasActiveTool ? (
         <>
           <hr className="cmenu__sep" />
@@ -129,6 +183,65 @@ export function CanvasContextMenu(props: CanvasContextMenuProps): ReactElement {
           />
         </>
       ) : null}
-    </div>
+    </>
+  );
+}
+
+function SelectionContextItems(props: {
+  readonly onClose: () => void;
+  readonly actions: CanvasContextActions;
+}): ReactElement {
+  const { actions } = props;
+  return (
+    <>
+      <ContextMenuButton
+        testId="canvas-ctx-move"
+        label="Move"
+        onClose={props.onClose}
+        onSelect={actions.onMove}
+      />
+      <ContextMenuButton
+        testId="canvas-ctx-duplicate"
+        label="Duplicate"
+        shortcut="Ctrl+D"
+        onClose={props.onClose}
+        onSelect={actions.onDuplicate}
+      />
+      <ContextMenuButton
+        testId="canvas-ctx-copy"
+        label="Copy"
+        shortcut="Ctrl+C"
+        onClose={props.onClose}
+        onSelect={actions.onCopy}
+      />
+      <ContextMenuButton
+        testId="canvas-ctx-paste"
+        label="Paste"
+        shortcut="Ctrl+V"
+        disabled={!actions.canPaste}
+        onClose={props.onClose}
+        onSelect={actions.onPaste}
+      />
+      <ContextMenuButton
+        testId="canvas-ctx-construct"
+        label="Construct"
+        shortcut="K"
+        onClose={props.onClose}
+        onSelect={actions.onConstruct}
+      />
+      <ContextMenuButton
+        testId="canvas-ctx-hide"
+        label="Hide"
+        onClose={props.onClose}
+        onSelect={actions.onHide}
+      />
+      <ContextMenuButton
+        testId="canvas-ctx-delete"
+        label="Delete"
+        shortcut="Del"
+        onClose={props.onClose}
+        onSelect={actions.onDelete}
+      />
+    </>
   );
 }

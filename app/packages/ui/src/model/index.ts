@@ -4,6 +4,7 @@ export {
   ModelSelectLayer,
   type ModelSelectBox,
   type ModelSelectLayerProps,
+  type ModelSelectMode,
 } from './ModelSelectLayer';
 export {
   SelectionFilters,

@@ -125,6 +125,7 @@ export {
   MAX_SNAP_RADIUS_PX,
   MIN_SNAP_RADIUS_PX,
   createSnapSettingsStore,
+  setGridShown,
   setSnapEnabled,
   setSnapGridSize,
   setSnapRadiusPx,
@@ -135,6 +136,14 @@ export {
 } from './snapping/types';
 
 export { snapPoint, type SnapInput } from './snapping/snapEngine';
+
+export {
+  idsInsideSelectBox,
+  isCrossingSelectBox,
+  sampleHitsBox,
+  type ScreenSample,
+  type SelectBoxPx,
+} from './selection/boxSelect';
 
 export type { ClosedProfile, OpenPath, SketchTopologyAnalysis } from './loops/types';
 export {

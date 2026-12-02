@@ -48,14 +48,16 @@ import {
 } from '../../features/close-gap/src/index';
 import { createFeatureTools } from './manifest';
 import type { Kernel } from '@3da/kernel';
+import { clearDesktopClipboard } from './desktopActions';
 import { attachAppModel, type AppModelRuntime } from './model/attachAppModel';
 import {
-  buildDeleteSelectedPointCommands,
   createInitialSketchDocument,
+  deleteSelectedIdleNode,
   seedActiveSketchInStore,
 } from './runtimeHelpers';
 import { createRuntimeSolverBridge, type RuntimeSolverState } from './runtimeSolver';
 import { CANVAS_PX_PER_MM, getActivePlaneFrame, projectCanvasToSketch } from './sketchProjection';
+import { createSketchSelection, type SketchSelection } from './sketchSelection';
 import { cancelCameraAnimation } from './cameraAnimation';
 import { createViewLockStore } from './viewLockStore';
 
@@ -86,6 +88,7 @@ export type AppRuntime = {
   readonly launch: LaunchController;
   readonly snapSettings: SnapSettingsStore;
   readonly idleNodeController: IdleNodeController;
+  readonly sketchSelection: SketchSelection;
   readonly solver: ManagedSketchSolver;
   readonly getSolverState: () => RuntimeSolverState;
   readonly subscribeSolverState: (listener: () => void) => Unsubscribe;
@@ -283,6 +286,7 @@ function createRuntimeDispatcher(deps: {
   readonly store: DocumentStore;
   readonly toolManager: ToolManager;
   readonly idleNodeController: IdleNodeController;
+  readonly sketchSelection: SketchSelection;
   readonly projectToSketch: (pt: Point2D) => Vec2Mm;
   readonly getCanvasSize: () => CanvasSize;
   readonly tracker: ReturnType<typeof createHarnessTracker>;
@@ -297,9 +301,14 @@ function createRuntimeDispatcher(deps: {
         return true;
       }
       if (deps.toolManager.getActiveTool() !== null) {
+        deps.sketchSelection.clear();
         deps.toolManager.handleInput(intent.event);
       } else {
-        deps.idleNodeController.handleInput(intent.event);
+        const consumed = deps.sketchSelection.handle(intent.event);
+        if (!consumed) {
+          deps.idleNodeController.handleInput(intent.event);
+          if (intent.event.kind === 'tap') deps.sketchSelection.syncTap(intent.event.position);
+        }
       }
       const nextHover =
         intent.event.kind === 'hover'
@@ -406,15 +415,26 @@ function createRuntimeServices(
   };
 }
 
-/** Creates the app-level document store, tool manager, storage, and input normalizer wiring. */
-
-function deleteSelectedIdleNodeFrom(store: DocumentStore, idle: IdleNodeController): boolean {
-  const selectedId = idle.getSnapshot().selectedPointId;
-  if (!selectedId) return false;
-  const commands = buildDeleteSelectedPointCommands(store.getDocument(), selectedId);
-  const committed = commands.length > 0 && store.dispatchBatch('Delete selected node', commands);
-  if (committed) idle.clearSelection();
-  return committed;
+function resetRuntimeForTest(
+  svc: ReturnType<typeof createRuntimeServices>,
+  sketchSelection: SketchSelection,
+  idGenRef: { current: IdGenerator },
+  tracker: ReturnType<typeof createHarnessTracker>,
+  resetOptions: ResetForTestOptions | undefined,
+): void {
+  svc.idleNodeController.clearSelection();
+  sketchSelection.clear();
+  clearDesktopClipboard(svc.store);
+  svc.toolManager.deactivate({ force: 'discard' });
+  svc.normalizer.reset();
+  idGenRef.current = resetOptions?.deterministicIds ? createSequentialIdGenerator() : createId;
+  svc.store.replaceDocument(createDocument({ idGenerator: idGenRef.current }), 'Test reset');
+  if (resetOptions?.withActiveSketch !== false)
+    seedActiveSketchInStore(svc.store, idGenRef.current);
+  svc.store.setCamera(createDefaultCamera());
+  svc.viewLock.clearAll();
+  svc.solverBridge.recompute();
+  tracker.reset();
 }
 
 export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime {
@@ -428,18 +448,26 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
   const svc = createRuntimeServices(options, idGenRef, canvasSizeState);
   let actionHandler: ((action: AppActionId) => boolean) | null = null;
   let tapInterceptor: ((event: ToolEvent) => boolean) | null = null;
-  const deleteSelectedIdleNode = (): boolean =>
-    deleteSelectedIdleNodeFrom(svc.store, svc.idleNodeController);
+  const sketchSelection = createSketchSelection({
+    getDocument: () => svc.store.getDocument(),
+    getCamera: () => svc.store.getCamera(),
+    getCanvasSize: canvasSizeState.get,
+    getDevice: deviceState.get,
+    getIdlePointId: () => svc.idleNodeController.getSnapshot().selectedPointId,
+    projectToSketch: svc.projectToSketch,
+  });
+  const deleteIdle = (): boolean => deleteSelectedIdleNode(svc.store, svc.idleNodeController);
   const dispatchIntent = createRuntimeDispatcher({
     store: svc.store,
     toolManager: svc.toolManager,
     idleNodeController: svc.idleNodeController,
+    sketchSelection,
     projectToSketch: svc.projectToSketch,
     getCanvasSize: canvasSizeState.get,
     tracker,
     getActionHandler: () => actionHandler,
     getTapInterceptor: () => tapInterceptor,
-    deleteSelectedIdleNode,
+    deleteSelectedIdleNode: deleteIdle,
   });
   const model = attachAppModel(svc.store, options);
   return {
@@ -451,6 +479,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     launch: svc.launch,
     snapSettings: svc.snapSettings,
     idleNodeController: svc.idleNodeController,
+    sketchSelection,
     solver: svc.solverBridge.solver,
     getSolverState: svc.solverBridge.getState,
     subscribeSolverState: svc.solverBridge.subscribe,
@@ -472,7 +501,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     setTapInterceptor: (handler) => {
       tapInterceptor = handler;
     },
-    deleteSelectedIdleNode,
+    deleteSelectedIdleNode: deleteIdle,
     dispatchIntent,
     projectToSketch: svc.projectToSketch,
     getHarnessCounts: tracker.getCounts,
@@ -480,18 +509,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     nextId: () => idGenRef.current(),
     model,
     resetForTest: (resetOptions) => {
-      svc.idleNodeController.clearSelection();
-      svc.toolManager.deactivate({ force: 'discard' });
-      svc.normalizer.reset();
-      idGenRef.current = resetOptions?.deterministicIds ? createSequentialIdGenerator() : createId;
-      svc.store.replaceDocument(createDocument({ idGenerator: idGenRef.current }), 'Test reset');
-      if (resetOptions?.withActiveSketch !== false) {
-        seedActiveSketchInStore(svc.store, idGenRef.current);
-      }
-      svc.store.setCamera(createDefaultCamera());
-      svc.viewLock.clearAll();
-      svc.solverBridge.recompute();
-      tracker.reset();
+      resetRuntimeForTest(svc, sketchSelection, idGenRef, tracker, resetOptions);
     },
   };
 }

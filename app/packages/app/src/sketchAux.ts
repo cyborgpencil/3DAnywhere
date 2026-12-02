@@ -28,7 +28,8 @@ export function formatMeasureHint(
   const dy = (b?.y ?? 0) - (a?.y ?? 0);
   const unit = units?.displayUnit ?? 'mm';
   const precision = units?.precision;
-  const fmt = (mm: number): string => formatLength(mm, unit, { precision });
+  const fmt = (mm: number): string =>
+    formatLength(mm, unit, precision === undefined ? undefined : { precision });
   return `Distance: ${fmt(Math.hypot(dx, dy))} · ΔX ${fmt(dx)} · ΔY ${fmt(dy)}`;
 }
 
@@ -43,9 +44,13 @@ function toggleEntity(runtime: AppRuntime, sketchId: string, entityId: string): 
 function toggleSelection(runtime: AppRuntime): boolean {
   const doc = runtime.store.getDocument();
   const sketchId = doc.activeSketchId;
+  if (!sketchId) return false;
+  const selected = runtime.sketchSelection.getSnapshot().entityIds;
   const pointId = runtime.idleNodeController.getSnapshot().selectedPointId;
-  if (!sketchId || !pointId) return false;
-  return toggleEntity(runtime, sketchId, pointId);
+  const targets = selected.length > 0 ? selected : pointId ? [pointId] : [];
+  let changed = false;
+  for (const entityId of targets) changed = toggleEntity(runtime, sketchId, entityId) || changed;
+  return changed;
 }
 
 function pickAt(
@@ -70,7 +75,12 @@ type AuxTapRefs = {
   readonly setConstructArmed: (armed: boolean) => void;
 };
 
-function finishMeasure(runtime: AppRuntime, refs: AuxTapRefs, first: Vec2Mm, point: Vec2Mm): boolean {
+function finishMeasure(
+  runtime: AppRuntime,
+  refs: AuxTapRefs,
+  first: Vec2Mm,
+  point: Vec2Mm,
+): boolean {
   refs.setHint(formatMeasureHint('done', runtime.store.getDocument().units, first, point));
   refs.measureRef.current = null;
   refs.setMeasureArmed(false);

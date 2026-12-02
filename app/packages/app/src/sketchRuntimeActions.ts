@@ -64,6 +64,7 @@ type RuntimeActionHookDeps = {
   readonly onOpenCommandSearch: () => void;
   readonly onMeasure: () => void;
   readonly onConstruct: () => void;
+  readonly onDesktopAction: (action: AppActionId) => boolean;
   readonly onAuxTap: (event: ToolEvent) => boolean;
   readonly onCancelAux: () => boolean;
 };
@@ -155,6 +156,9 @@ function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
     deps.onConstruct();
     return true;
   }
+  if (action !== 'edit.delete' && deps.onDesktopAction(action)) {
+    return true;
+  }
   if (handleViewKeyboardAction(deps, action)) {
     return true;
   }
@@ -194,6 +198,7 @@ function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
     return true;
   }
   if (action === 'edit.delete') {
+    if (deps.onDesktopAction(action)) return true;
     return deps.deleteSelectedConstraint() || deps.runtime.deleteSelectedIdleNode();
   }
   return false;
