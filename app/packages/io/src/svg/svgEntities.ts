@@ -1,0 +1,174 @@
+import {
+  addSketchEntityCommand,
+  createId,
+  createSketchCommand,
+  getSketchNode,
+  type Command,
+  type IdGenerator,
+  type NodeId,
+  type ProjectDocument,
+  type SketchEntity,
+} from '@3da/core';
+import type { SketchPrimitive } from './svgCurves';
+import type { ParsedSvg, ParsedSvgShape } from './svgImport';
+import { svgDistance, type SvgPt } from './svgMath';
+
+export const SVG_JOIN_MM = 0.01;
+
+export type SvgImportPlace = 'active' | 'new-xy';
+
+export type SvgImportBuild = {
+  readonly commands: readonly Command[];
+  readonly sketchId: NodeId | null;
+  readonly imported: number;
+};
+
+type PointRec = { readonly id: NodeId; readonly x: number; readonly y: number };
+
+type BuildBag = {
+  readonly ids: IdGenerator;
+  readonly joinMm: number;
+  readonly points: PointRec[];
+  readonly used: Set<NodeId>;
+  readonly entities: SketchEntity[];
+};
+
+function intern(bag: BuildBag, point: SvgPt): NodeId {
+  for (const existing of bag.points) {
+    if (svgDistance(existing, point) <= bag.joinMm) return existing.id;
+  }
+  const id = bag.ids();
+  bag.points.push({ id, x: point.x, y: point.y });
+  return id;
+}
+
+function addLine(bag: BuildBag, a: SvgPt, b: SvgPt): boolean {
+  const startPointId = intern(bag, a);
+  const endPointId = intern(bag, b);
+  if (startPointId === endPointId) return false;
+  bag.used.add(startPointId);
+  bag.used.add(endPointId);
+  bag.entities.push({
+    id: bag.ids(),
+    kind: 'line',
+    startPointId,
+    endPointId,
+    construction: false,
+  });
+  return true;
+}
+
+function addCircle(
+  bag: BuildBag,
+  primitive: Extract<SketchPrimitive, { kind: 'circle' }>,
+): boolean {
+  if (!(primitive.r > bag.joinMm)) return false;
+  const centerPointId = intern(bag, primitive.c);
+  bag.used.add(centerPointId);
+  bag.entities.push({
+    id: bag.ids(),
+    kind: 'circle',
+    centerPointId,
+    diameterMm: primitive.r * 2,
+    construction: false,
+  });
+  return true;
+}
+
+function addArc(bag: BuildBag, primitive: Extract<SketchPrimitive, { kind: 'arc' }>): boolean {
+  const startPointId = intern(bag, primitive.start);
+  const endPointId = intern(bag, primitive.end);
+  if (startPointId === endPointId) return false;
+  if (svgDistance(primitive.mid, primitive.start) <= bag.joinMm) return false;
+  if (svgDistance(primitive.mid, primitive.end) <= bag.joinMm) return false;
+  const midPointId = intern(bag, primitive.mid);
+  if (midPointId === startPointId || midPointId === endPointId) return false;
+  bag.used.add(startPointId);
+  bag.used.add(endPointId);
+  bag.used.add(midPointId);
+  bag.entities.push({
+    id: bag.ids(),
+    kind: 'arc',
+    startPointId,
+    endPointId,
+    midPointId,
+    construction: false,
+  });
+  return true;
+}
+
+function addPoly(bag: BuildBag, points: readonly SvgPt[], closed: boolean): boolean {
+  let added = false;
+  for (let i = 1; i < points.length; i += 1) {
+    const a = points[i - 1];
+    const b = points[i];
+    if (a && b && addLine(bag, a, b)) added = true;
+  }
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (closed && first && last && addLine(bag, last, first)) added = true;
+  return added;
+}
+
+function addPrimitive(bag: BuildBag, primitive: SketchPrimitive): boolean {
+  if (primitive.kind === 'line') return addLine(bag, primitive.a, primitive.b);
+  if (primitive.kind === 'circle') return addCircle(bag, primitive);
+  if (primitive.kind === 'arc') return addArc(bag, primitive);
+  return addPoly(bag, primitive.points, primitive.closed);
+}
+
+function addShape(bag: BuildBag, shape: ParsedSvgShape): boolean {
+  let added = false;
+  for (const primitive of shape.primitives) {
+    if (addPrimitive(bag, primitive)) added = true;
+  }
+  return added;
+}
+
+function targetSketchId(doc: ProjectDocument, place: SvgImportPlace): NodeId | null {
+  if (place !== 'active' || doc.activeSketchId === null) return null;
+  return getSketchNode(doc, doc.activeSketchId)?.id ?? null;
+}
+
+/** One undo step: merge endpoints, then add points and edges to the active or a new XY sketch. */
+export function commandsForSvgImport(
+  doc: ProjectDocument,
+  parsed: ParsedSvg,
+  options?: {
+    readonly place?: SvgImportPlace | undefined;
+    readonly joinMm?: number | undefined;
+    readonly ids?: IdGenerator | undefined;
+  },
+): SvgImportBuild {
+  const bag: BuildBag = {
+    ids: options?.ids ?? createId,
+    joinMm: options?.joinMm ?? SVG_JOIN_MM,
+    points: [],
+    used: new Set(),
+    entities: [],
+  };
+  let imported = 0;
+  for (const shape of parsed.shapes) {
+    if (addShape(bag, shape)) imported += 1;
+  }
+  if (imported === 0)
+    return { commands: [], sketchId: targetSketchId(doc, options?.place ?? 'active'), imported: 0 };
+  const existing = targetSketchId(doc, options?.place ?? 'active');
+  const sketchId = existing ?? bag.ids();
+  const commands: Command[] = [];
+  if (!existing) commands.push(createSketchCommand({ id: sketchId, activate: true }));
+  for (const point of bag.points) {
+    if (!bag.used.has(point.id)) continue;
+    commands.push(
+      addSketchEntityCommand(sketchId, {
+        id: point.id,
+        kind: 'point',
+        xMm: point.x,
+        yMm: point.y,
+        construction: false,
+      }),
+    );
+  }
+  for (const entity of bag.entities) commands.push(addSketchEntityCommand(sketchId, entity));
+  return { commands, sketchId, imported };
+}

@@ -174,6 +174,26 @@ async function verifyRectWithCircleHole(
   }
 }
 
+async function importSvgRectAndExtrude(page: Page, harness: HarnessClient): Promise<void> {
+  await page.getByTestId('bottom-files').click();
+  await page.getByTestId('files-new-project').click();
+  await expect.poll(async () => featureCount(await harness.readDocument())).toBe(0);
+  await page.evaluate(() => {
+    Reflect.deleteProperty(window, 'showOpenFilePicker');
+  });
+  await page.getByTestId('rail-settings').click();
+  await expect(page.getByTestId('settings-import-svg')).toBeVisible();
+  await expect(page.getByTestId('settings-export-svg')).toBeVisible();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByTestId('settings-import-svg').click();
+  await (await chooser).setFiles('e2e/fixtures/rect-30x20.svg');
+  await expect(page.getByTestId('svg-import-dialog')).toBeVisible();
+  await page.getByTestId('svg-import-apply').click();
+  await expect(page.getByTestId('toast-bar')).toContainText('1 shape imported');
+  await extrudeApply(page);
+  await expectVolumes(harness, [30 * 20 * 10]);
+}
+
 test.describe('sketch to extruded solid', () => {
   test('dragging a sketch node rebuilds the solid and .3da round trip rebuilds the same solid', async ({
     page,
@@ -235,6 +255,9 @@ test.describe('sketch to extruded solid', () => {
         harness,
         testInfo.project.name === 'desktop-mouse',
       );
+      if (testInfo.project.name === 'desktop-mouse') {
+        await importSvgRectAndExtrude(page, harness);
+      }
     } finally {
       await driver.dispose();
     }

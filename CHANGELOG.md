@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-01
 
+- **SVG import and export** (`feat/desktop-svg`, DE-21 item 6): on desktop, Settings and Files import an SVG onto the active sketch or a new XY sketch (path, rect including rx/ry, circle, ellipse, line, polyline, polygon, nested group transforms, units to mm, Y flipped, ends joined within 0.01 mm) and export the active or Outliner-selected sketch to SVG. A toast reports how many shapes imported and how many were skipped. An `.svg` file can be dropped on the canvas. Guesses are in `ARCHITECTURE.md` §18 item 19 and `design/DESIGN.md` §15.
+  - _Why:_ sketch geometry could not be read from or written to SVG. _Old files:_ none.
+
 - **Command search, measure, and construction** (`feat/desktop-integration`, DE-21 item 3): `/` and `Ctrl+K` (and Settings) open a searchable command list; `M` and the Measure rail button report the sketch-plane distance between two clicks in the hint pill; Construct toggles the selected sketch point, or the next clicked point or curve, to dashed construction geometry. Guesses are in `ARCHITECTURE.md` §18 item 18 and `design/DESIGN.md` §15.
   - _Why:_ those controls were disabled or unbound. _Old files:_ none.
 

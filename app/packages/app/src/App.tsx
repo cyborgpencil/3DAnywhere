@@ -7,6 +7,7 @@ import {
   type RefObject,
 } from 'react';
 import { attachCanvasInput } from '@3da/input';
+import { attachSvgCanvasDrop } from './files/svgSession';
 import { SketchScreen, type RecoveryPromptProps } from '@3da/ui';
 import type { PwaUpdateController } from './pwaUpdate';
 import { createAppRuntime, type AppRuntime } from './runtime';
@@ -52,9 +53,11 @@ function useCanvasWiring(canvasRef: RefObject<HTMLDivElement | null>, runtime: A
       onPointerFrame: updateSize,
       onDeviceChange: runtime.setLastInputDevice,
     });
+    const detachDrop = attachSvgCanvasDrop(canvasEl);
     return () => {
       observer?.disconnect();
       detach();
+      detachDrop();
     };
   }, [canvasRef, runtime]);
 }

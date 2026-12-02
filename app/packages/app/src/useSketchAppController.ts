@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { Tool } from '@3da/core';
 import { useBackNavigation, type OpenMenuKind, type SketchScreenProps } from '@3da/ui';
 import { useDeviceUiSettings } from './deviceUiSettings';
-import { useProjectFiles } from './files/useProjectFiles';
+import { useFileWorkspace } from './files/useFileWorkspace';
+import type { ProjectFilesWorkspace } from './files/useProjectFiles';
 import { composeModelScreenProps } from './model/composeModelScreen';
 import { createExtrudeNumberPadBridge, isExtrudePadInvalid } from './model/extrudeNumberPad';
 import { useModelWorkspace, type ModelWorkspace } from './model/useModelWorkspace';
@@ -288,12 +289,17 @@ function viewportModelFor(
   });
 }
 
-function commandSearchFor(ui: {
-  readonly setOpenMenu: (menu: OpenMenuKind) => void;
-  readonly aux: { readonly runCommand: (id: string) => void };
-}) {
+function commandSearchFor(
+  ui: {
+    readonly setOpenMenu: (menu: OpenMenuKind) => void;
+    readonly aux: { readonly runCommand: (id: string) => void };
+  },
+  desktop: boolean,
+) {
   return {
-    commands: COMMAND_CATALOG,
+    commands: desktop
+      ? COMMAND_CATALOG
+      : COMMAND_CATALOG.filter((command) => !command.id.startsWith('svg.')),
     onRun: (id: string) => {
       ui.setOpenMenu('none');
       ui.aux.runCommand(id);
@@ -366,7 +372,7 @@ function useControllerScreenProps(deps: {
   readonly ui: ReturnType<typeof useUiOverlayWiring>;
   readonly modelUi: ReturnType<typeof useModelWorkspace>;
   readonly outliner: ReturnType<typeof useOutliner>;
-  readonly files: ReturnType<typeof useProjectFiles>;
+  readonly files: ProjectFilesWorkspace;
   readonly uiMode: 'sketch' | 'part';
   readonly deviceUi: ReturnType<typeof useDeviceUiSettings>;
   readonly modeHandlers: ReturnType<typeof useModeAndTabHandlers>;
@@ -422,7 +428,7 @@ function useControllerScreenProps(deps: {
     ...deps.modeHandlers,
   });
   return composeModelScreenProps(
-    { ...assembled, commandSearch: commandSearchFor(ui) },
+    { ...assembled, commandSearch: commandSearchFor(ui, rt.viewport.width >= 1000) },
     modelUi,
     ui.pad,
     ui.setOpenMenu,
@@ -450,7 +456,9 @@ export function useSketchAppController(
   });
   const modelUi = useModelWorkspace(runtime, showToast);
   const outliner = useOutliner(runtime);
-  const files = useProjectFiles(runtime, showToast);
+  const uiMode: 'sketch' | 'part' =
+    rt.doc.activeSketchId !== null && !modelUi.extrudeOpen ? 'sketch' : 'part';
+  const files = useFileWorkspace(runtime, showToast, outliner.selectedNodeId, uiMode);
   const deviceUi = useDeviceUiSettings(runtime);
   const numericFieldKeys =
     activeTool?.params.filter((p) => p.kind !== 'boolean' && p.kind !== 'enum').map((p) => p.key) ??
@@ -479,8 +487,6 @@ export function useSketchAppController(
     }
   };
   const lastEditedRef = useLastEditedSketchTracker(rt.doc.id, rt.doc.activeSketchId);
-  const uiMode: 'sketch' | 'part' =
-    rt.doc.activeSketchId !== null && !modelUi.extrudeOpen ? 'sketch' : 'part';
   const modeHandlers = useModeAndTabHandlers({
     runtime,
     modelUi,

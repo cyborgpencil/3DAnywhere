@@ -924,3 +924,70 @@
     white-space: nowrap;
   }
 }
+
+.svg-dialog {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  z-index: 36;
+  width: 380px;
+  max-width: calc(100% - 48px);
+  transform: translate(-50%, -50%);
+}
+
+.svg-dialog--wide {
+  width: 480px;
+}
+
+.svg-dialog__title {
+  margin: 0 0 2px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.svg-dialog__sub,
+.svg-dialog__note {
+  margin: 0 0 8px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.svg-dialog__error {
+  margin: 0 0 8px;
+  color: #ff8a3d;
+  font-size: 11px;
+}
+
+.svg-dialog__preview {
+  display: block;
+  width: 100%;
+  height: 120px;
+  margin-bottom: 8px;
+  object-fit: contain;
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+}
+
+.svg-dialog__scale {
+  width: 148px;
+  text-align: right;
+}
+
+.svg-drop {
+  position: absolute;
+  inset: 16px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+  color: var(--color-text);
+  font-size: 14px;
+  background: rgba(8, 10, 12, 0.55);
+  border: 2px dashed var(--color-accent);
+  border-radius: 16px;
+}
