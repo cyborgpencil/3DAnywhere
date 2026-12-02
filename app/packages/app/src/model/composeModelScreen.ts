@@ -1,6 +1,12 @@
 import { createElement, Fragment, type ReactNode } from 'react';
-import { parseNumberPadValue, type OpenMenuKind, type SketchScreenProps } from '@3da/ui';
+import {
+  parseNumberPadValue,
+  type NumberPadState,
+  type OpenMenuKind,
+  type SketchScreenProps,
+} from '@3da/ui';
 import type { ProjectFilesWorkspace } from '../files/useProjectFiles';
+import type { MoveSession } from '../move/useMoveSession';
 import type { OutlinerWorkspace } from '../outliner/useOutliner';
 import { EXTRUDE_DISTANCE_KEY, EXTRUDE_THICKNESS_KEY } from './extrudeNumberPad';
 import type { ModelWorkspace } from './useModelWorkspace';
@@ -18,6 +24,15 @@ function fileMenuWithSearch(
   };
 }
 
+function extrudePadStatus(padState: NumberPadState | null) {
+  const editingExtrudePad =
+    padState !== null &&
+    (padState.fieldKey === EXTRUDE_DISTANCE_KEY || padState.fieldKey === EXTRUDE_THICKNESS_KEY);
+  const padInvalid =
+    editingExtrudePad && parseNumberPadValue(padState.buffer, padState.min, padState.max) === null;
+  return { editingExtrudePad, padInvalid };
+}
+
 /** Merges Extrude, timeline, kernel status, Outliner, and file-menu props onto SketchScreen props. */
 export function composeModelScreenProps(
   assembled: Omit<
@@ -31,13 +46,10 @@ export function composeModelScreenProps(
   setOpenMenu: (value: OpenMenuKind) => void,
   outliner: OutlinerWorkspace,
   files: ProjectFilesWorkspace,
+  move: MoveSession,
 ): typeof assembled {
   const padState = pad.padState;
-  const editingExtrudePad =
-    padState !== null &&
-    (padState.fieldKey === EXTRUDE_DISTANCE_KEY || padState.fieldKey === EXTRUDE_THICKNESS_KEY);
-  const padInvalid =
-    editingExtrudePad && parseNumberPadValue(padState.buffer, padState.min, padState.max) === null;
+  const { editingExtrudePad, padInvalid } = extrudePadStatus(padState);
 
   const extrudeChrome = modelUi.renderChrome({
     editingFieldKey: padState?.fieldKey ?? null,
@@ -62,11 +74,13 @@ export function composeModelScreenProps(
     },
   });
 
+  const movePanel = move.renderPanel(pad, assembled.numberPad.showToggleButton);
+
   return {
     ...assembled,
     kernelStatus: modelUi.kernelStatus,
     kernelError: modelUi.kernelError,
-    hint: modelUi.extrudeOpen ? '' : assembled.hint,
+    hint: move.hint ?? (modelUi.extrudeOpen ? '' : assembled.hint),
     extrudeOpen: modelUi.extrudeOpen,
     canExtrude: assembled.canExtrude || modelUi.hasExtrudeProfile,
     canvasInteractionLayer: modelUi.renderSelectLayer(),
@@ -87,6 +101,7 @@ export function composeModelScreenProps(
       null,
       assembled.viewChrome,
       extrudeChrome,
+      movePanel,
       outliner.panel,
       files.chrome,
     ),

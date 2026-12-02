@@ -176,6 +176,8 @@ export type SketchScreenProps = Omit<
   readonly constructActive?: boolean | undefined;
   readonly onMeasure?: (() => void) | undefined;
   readonly measureActive?: boolean | undefined;
+  readonly onMove?: (() => void) | undefined;
+  readonly moveActive?: boolean | undefined;
   readonly commandSearch?: CommandSearchProps | undefined;
   readonly onOpenCanvasField: (key: string) => void;
   readonly onTapDimensionValue?: ((dimId: string) => void) | undefined;
@@ -408,6 +410,8 @@ function SketchScreenChrome(props: SketchScreenProps): ReactElement {
         onToggleSettingsMenu={props.onToggleSettingsMenu}
         onMeasure={props.onMeasure}
         measureActive={props.measureActive}
+        onMove={props.onMove}
+        moveActive={props.moveActive}
         onButtonHint={props.onButtonHint}
       />
       <SketchScreenSideControls {...props} />

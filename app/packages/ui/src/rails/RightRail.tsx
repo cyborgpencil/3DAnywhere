@@ -20,8 +20,44 @@ export type RightRailProps = {
   readonly onToggleSettingsMenu: () => void;
   readonly onMeasure?: (() => void) | undefined;
   readonly measureActive?: boolean | undefined;
+  readonly onMove?: (() => void) | undefined;
+  readonly moveActive?: boolean | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
+
+function RightRailTransforms(props: RightRailProps): ReactElement {
+  return (
+    <>
+      <RailButton
+        testId="rail-move"
+        icon="move"
+        label="Move"
+        tooltip={props.onMove ? 'Move (G)' : 'Move: coming later'}
+        active={props.moveActive}
+        ariaPressed={props.moveActive}
+        disabled={!props.onMove}
+        onClick={props.onMove}
+        onButtonHint={props.onButtonHint}
+      />
+      <RailButton
+        testId="rail-rotate"
+        icon="rotate"
+        label="Rotate"
+        tooltip="Rotate: coming later"
+        disabled
+        onButtonHint={props.onButtonHint}
+      />
+      <RailButton
+        testId="rail-scale"
+        icon="scale"
+        label="Scale"
+        tooltip="Scale: coming later"
+        disabled
+        onButtonHint={props.onButtonHint}
+      />
+    </>
+  );
+}
 
 function RightRailTopGroup(props: RightRailProps): ReactElement {
   const selectActive =
@@ -64,30 +100,7 @@ function RightRailTopGroup(props: RightRailProps): ReactElement {
           />
         </>
       ) : null}
-      <RailButton
-        testId="rail-move"
-        icon="move"
-        label="Move"
-        tooltip="Move: coming later"
-        disabled
-        onButtonHint={props.onButtonHint}
-      />
-      <RailButton
-        testId="rail-rotate"
-        icon="rotate"
-        label="Rotate"
-        tooltip="Rotate: coming later"
-        disabled
-        onButtonHint={props.onButtonHint}
-      />
-      <RailButton
-        testId="rail-scale"
-        icon="scale"
-        label="Scale"
-        tooltip="Scale: coming later"
-        disabled
-        onButtonHint={props.onButtonHint}
-      />
+      <RightRailTransforms {...props} />
       <RailButton
         testId="rail-measure"
         icon="measure"

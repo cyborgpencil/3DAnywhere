@@ -63,6 +63,10 @@ type RuntimeActionHookDeps = {
   readonly showToast?: ((text: string, tone?: 'success' | 'warn') => void) | undefined;
   readonly onOpenCommandSearch: () => void;
   readonly onMeasure: () => void;
+  readonly moveOpen: boolean;
+  readonly onMove: () => void;
+  readonly applyMove: () => void;
+  readonly cancelMove: () => void;
   readonly onAuxTap: (event: ToolEvent) => boolean;
   readonly onCancelAux: () => boolean;
 };
@@ -75,6 +79,7 @@ function handleEscapeAction(deps: RuntimeActionHookDeps): boolean {
   else if (deps.padOpen) deps.cancelPad();
   else if (deps.editingDimActive) deps.cancelEditDimension();
   else if (deps.extrudeOpen) deps.cancelExtrude();
+  else if (deps.moveOpen) deps.cancelMove();
   else if (deps.hasSelectedConstraint) deps.clearConstraintSelection();
   else if (deps.openMenu !== 'none') deps.setOpenMenu('none');
   else if (deps.onCancelAux()) return true;
@@ -111,6 +116,10 @@ function handleSessionKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
       deps.applyEditDimension();
       return true;
     }
+    if (deps.moveOpen) {
+      deps.applyMove();
+      return true;
+    }
     if (deps.extrudeOpen) {
       if (!deps.canApplyExtrude) return false;
       deps.applyExtrude();
@@ -128,6 +137,7 @@ function handleSessionKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
   if (action === 'session.cancel') {
     if (deps.editingDimActive) deps.cancelEditDimension();
     else if (deps.extrudeOpen) deps.cancelExtrude();
+    else if (deps.moveOpen) deps.cancelMove();
     else if (deps.activeTool !== null) deps.handleCancel();
     else return false;
     return true;
@@ -148,6 +158,10 @@ function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
   }
   if (action === 'tool.measure') {
     deps.onMeasure();
+    return true;
+  }
+  if (action === 'tool.move') {
+    deps.onMove();
     return true;
   }
   if (handleViewKeyboardAction(deps, action)) {
