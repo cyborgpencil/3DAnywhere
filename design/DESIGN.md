@@ -513,11 +513,11 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 - **Projection framing (2026-12-01, guesses to confirm):**
   - Ortho / Persp (fan, `P`, and a face lock into Ortho) keeps the target, the view direction, and the on-screen height at the target — OK?
   - Near and far planes scale with camera distance so a solid around the target is not clipped — OK?
-- **3D viewport look (2026-12-01, guesses to confirm):**
-  - Studio key is world-fixed from the upper front-right (`+X`, `−Y`, `+Z`), with a softer fill from the lower back-left and a hemisphere sky/ground tint (no flat ambient) — OK?
-  - Solids stay in the current grey family, matte (`roughness 0.6`, `metalness 0`) with a slight specular from the key — OK?
-  - Feature edges use a `30°` threshold, thin dark lines at about `35%` opacity, rebuilt with the solid — OK?
-  - The sketch-plane grid fades with distance, and a soft contact shadow sits under solids (low-resolution blurred directional shadow on a catcher plane) — OK?
-  - The 3D background is a subtle vertical gradient in the `#1b1e21` family; the 2D sketch canvas is unchanged — OK?
+- **3D viewport look (2026-12-01, guesses to confirm; matched to the desktop viewport mockup):**
+  - Studio key is world-fixed from the upper front-right and mostly overhead, with a softer fill from the upper front-left and a hemisphere sky/ground tint (no flat ambient) — OK?
+  - Solids stay in the grey family (`#c8ced4`), matte (`roughness 0.6`, `metalness 0`) with a slight specular from the key — OK?
+  - Feature edges use a `30°` threshold, thin lines at `#22272b` and about `75%` opacity, rebuilt with the solid — OK?
+  - The sketch-plane grid fades out with distance (opacity, no ground disc), and a soft blurred footprint sits under solids — OK?
+  - The 3D background is a radial graphite ellipse (`#2a3036` at 38% from the top, out to `#17191c`); the 2D sketch canvas is unchanged — OK?
 - **Follow-ups (open, 2026-11-30):**
   - Code cleanup: the dimension tool's internal `swapConflictDimId` path is no longer reachable from the UI and should be removed.

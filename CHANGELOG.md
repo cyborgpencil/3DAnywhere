@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-01
 
+- **3D viewport matched to the desktop mockup** (`feat/desktop-integration`, DE-21 item 0): the background is a radial graphite ellipse, the key light is mostly overhead from the upper front-right, feature edges are `#22272b` at 75% opacity, the grid fades out with no ground disc, and the contact shadow is a softer blot under the part. Guesses in `ARCHITECTURE.md` §18 item 15 and `design/DESIGN.md` §15 were updated in place.
+  - _Why:_ the first studio rig was still flatter and more side-lit than the desktop viewport frame. _Old files:_ none.
+
 - **Command search, measure, and construction** (`feat/desktop-integration`, DE-21 item 3): `/` and `Ctrl+K` (and Settings) open a searchable command list; `M` and the Measure rail button report the sketch-plane distance between two clicks in the hint pill; Construct toggles the selected sketch point, or the next clicked point or curve, to dashed construction geometry. Guesses are in `ARCHITECTURE.md` §18 item 18 and `design/DESIGN.md` §15.
   - _Why:_ those controls were disabled or unbound. _Old files:_ none.
 

@@ -9,10 +9,9 @@ import {
   LineBasicMaterial,
   LineSegments,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
-  PCFShadowMap,
   PlaneGeometry,
-  ShadowMaterial,
   SRGBColorSpace,
   Uint32BufferAttribute,
   BufferGeometry,
@@ -25,15 +24,16 @@ export const SOLID_ROUGHNESS = 0.6;
 export const SOLID_METALNESS = 0;
 /** Feature edges: faces meeting steeper than this are drawn. */
 export const EDGE_THRESHOLD_DEG = 30;
-export const EDGE_OPACITY = 0.35;
+/** Matches the desktop viewport mockup stroke (`#22272b` at 75%). */
+export const EDGE_OPACITY = 0.75;
 
 /**
- * World-fixed key from the upper front-right.
- * Front is −Y (the Front camera sits on −Y), up is +Z, right is +X.
+ * World-fixed key from the upper front-right, mostly overhead.
+ * Front is −Y, up is +Z, right is +X. Direction matches the desktop viewport mockup.
  */
-const KEY_DIR = { x: 1, y: -1, z: 1.05 };
-/** Softer fill from the lower back-left, still world-fixed. */
-const FILL_DIR = { x: -0.85, y: 0.55, z: 0.4 };
+const KEY_DIR = { x: 0.249, y: -0.449, z: 0.858 };
+/** Softer fill from the upper front-left, still world-fixed. */
+const FILL_DIR = { x: -0.881, y: -0.411, z: 0.235 };
 
 type Aabb = {
   minX: number;
@@ -46,22 +46,26 @@ type Aabb = {
 
 let backgroundTexture: CanvasTexture | null = null;
 
-/** Vertical gradient in the #1b1e21 family (lighter top, darker bottom). */
+/**
+ * Radial graphite gradient from the desktop viewport mockup.
+ * Drawn in a square so stretching it to the viewport makes the ellipse.
+ * The bright region is the upper part of the view, around 38% from the top.
+ */
 export function studioBackground(): CanvasTexture {
   if (backgroundTexture) {
     return backgroundTexture;
   }
   const canvas = document.createElement('canvas');
-  canvas.width = 4;
+  canvas.width = 128;
   canvas.height = 128;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    const gradient = ctx.createLinearGradient(0, 0, 0, 128);
-    gradient.addColorStop(0, '#262b30');
-    gradient.addColorStop(0.55, '#1b1e21');
-    gradient.addColorStop(1, '#14171a');
+    const gradient = ctx.createRadialGradient(64, 44, 6, 64, 44, 76);
+    gradient.addColorStop(0, '#2a3036');
+    gradient.addColorStop(0.55, '#1f2327');
+    gradient.addColorStop(1, '#17191c');
     ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, 4, 128);
+    ctx.fillRect(0, 0, 128, 128);
   }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
@@ -72,9 +76,7 @@ export function studioBackground(): CanvasTexture {
 /** Antialias is set by the renderer constructor; cap the pixel ratio at 2. */
 export function configureWorldRenderer(renderer: WebGLRenderer, pixelRatio: number): void {
   renderer.setPixelRatio(Math.min(pixelRatio, 2));
-  renderer.setClearColor(new Color(0x1b1e21), 1);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFShadowMap;
+  renderer.setClearColor(new Color(0x17191c), 1);
 }
 
 function boundsOf(positionSets: readonly Float32Array[]): Aabb | null {
@@ -119,32 +121,14 @@ function placeKey(light: DirectionalLight, bounds: Aabb): number {
   return span;
 }
 
-function configureKeyShadow(light: DirectionalLight, span: number, dist: number): void {
-  light.castShadow = true;
-  light.shadow.mapSize.set(512, 512);
-  light.shadow.radius = 4;
-  light.shadow.bias = -0.0008;
-  light.shadow.normalBias = 0.04;
-  const cam = light.shadow.camera;
-  const half = span * 1.35;
-  cam.left = -half;
-  cam.right = half;
-  cam.top = half;
-  cam.bottom = -half;
-  cam.near = Math.max(1, dist * 0.15);
-  cam.far = dist * 2.6;
-  cam.updateProjectionMatrix();
-}
-
 function addLights(scene: Scene, bounds: Aabb): void {
-  scene.add(new HemisphereLight(0xd7dde3, 0x32383e, 0.7));
-  const key = new DirectionalLight(0xfff4ea, 2.6);
-  const span = placeKey(key, bounds);
+  scene.add(new HemisphereLight(0xd7dde3, 0x2a3036, 1.05));
+  const key = new DirectionalLight(0xfff4ea, 2.05);
+  placeKey(key, bounds);
   const dist = key.position.distanceTo(key.target.position);
-  configureKeyShadow(key, span, dist);
   scene.add(key.target);
   scene.add(key);
-  const fill = new DirectionalLight(0xc5d0dc, 0.9);
+  const fill = new DirectionalLight(0xc5d0dc, 0.8);
   fill.position.set(
     key.target.position.x + FILL_DIR.x * dist,
     key.target.position.y + FILL_DIR.y * dist,
@@ -153,20 +137,47 @@ function addLights(scene: Scene, bounds: Aabb): void {
   scene.add(fill);
 }
 
-/** Soft contact shadow on a catcher just under the part (or on Z = 0). */
-function addShadowCatcher(scene: Scene, bounds: Aabb): void {
-  const span = Math.max(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY, 40);
+let contactTexture: CanvasTexture | null = null;
+
+function contactBlobTexture(): CanvasTexture {
+  if (contactTexture) return contactTexture;
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const gradient = ctx.createRadialGradient(64, 64, 8, 64, 64, 64);
+    gradient.addColorStop(0, 'rgba(0, 0, 0, 0.55)');
+    gradient.addColorStop(0.45, 'rgba(0, 0, 0, 0.28)');
+    gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 128, 128);
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  contactTexture = texture;
+  return texture;
+}
+
+/** Soft footprint under the part, nudged away from the key (toward −X, +Y). */
+function addContactBlob(scene: Scene, bounds: Aabb): void {
+  const width = Math.max(bounds.maxX - bounds.minX, 8);
+  const depth = Math.max(bounds.maxY - bounds.minY, 8);
   const mesh = new Mesh(
-    new PlaneGeometry(span * 4 + 80, span * 4 + 80),
-    new ShadowMaterial({ opacity: 0.58, color: 0x050608 }),
+    new PlaneGeometry(width * 1.45, depth * 1.45),
+    new MeshBasicMaterial({
+      map: contactBlobTexture(),
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+    }),
   );
   mesh.position.set(
-    (bounds.minX + bounds.maxX) / 2,
-    (bounds.minY + bounds.maxY) / 2,
-    Math.min(0, bounds.minZ) - 0.2,
+    (bounds.minX + bounds.maxX) / 2 - width * 0.08,
+    (bounds.minY + bounds.maxY) / 2 + depth * 0.12,
+    Math.min(0, bounds.minZ) + 0.05,
   );
-  mesh.receiveShadow = true;
-  mesh.renderOrder = -1;
+  mesh.renderOrder = 1;
   scene.add(mesh);
 }
 
@@ -175,7 +186,7 @@ export function addStudioRig(scene: Scene, positionSets: readonly Float32Array[]
   const bounds = boundsOf(positionSets);
   if (!bounds) return;
   addLights(scene, bounds);
-  addShadowCatcher(scene, bounds);
+  addContactBlob(scene, bounds);
 }
 
 export function createSolidMaterial(preview: boolean): MeshStandardMaterial {
@@ -209,7 +220,7 @@ export function createFeatureEdges(
     return null;
   }
   const mat = new LineBasicMaterial({
-    color: 0x14171a,
+    color: 0x22272b,
     transparent: true,
     opacity: EDGE_OPACITY,
     polygonOffset: true,

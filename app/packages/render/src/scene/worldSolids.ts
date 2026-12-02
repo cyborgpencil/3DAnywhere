@@ -9,7 +9,7 @@ import {
 import type { Scene } from 'three';
 import { addStudioRig, createFeatureEdges, createSolidMaterial } from './worldLook';
 
-export const SOLID_COLOR = 0xc5ccd1;
+export const SOLID_COLOR = 0xc8ced4;
 export const SOLID_PREVIEW = 0x1fd1c1;
 export const SOLID_SELECTED = 0x1fd1c1;
 
@@ -135,7 +135,6 @@ function addSolidMesh(
   geom.setAttribute('color', new Float32BufferAttribute(colors, 3));
   geom.computeVertexNormals();
   const mesh = new Mesh(geom, createSolidMaterial(Boolean(solid.preview)));
-  mesh.castShadow = !solid.preview;
   mesh.userData = { handleId: solid.handleId, featureId: solid.featureId, kind: 'body' };
   scene.add(mesh);
   const featureEdges = createFeatureEdges(solid.mesh.positionsMm, solid.mesh.indices);

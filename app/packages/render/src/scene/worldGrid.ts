@@ -1,17 +1,8 @@
 import {
   BufferGeometry,
-  CanvasTexture,
-  Color,
   Float32BufferAttribute,
-  Line,
-  LineBasicMaterial,
   LineSegments,
-  DoubleSide,
-  Mesh,
-  MeshBasicMaterial,
-  PlaneGeometry,
-  SRGBColorSpace,
-  Vector3,
+  LineBasicMaterial,
   type Scene,
 } from 'three';
 
@@ -25,51 +16,10 @@ export type GridFrame = {
 };
 
 const GRID = 0x3a4148;
-const AXIS_X = 0xd14a4a;
-const AXIS_Y = 0x3cbf6e;
-const FADE_TO = 0x1b1e21;
-
-let planeTexture: CanvasTexture | null = null;
-
-function smoothstep(edge0: number, edge1: number, value: number): number {
-  const t = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)));
-  return t * t * (3 - 2 * t);
-}
-
-/** 0 at the origin, 1 at the far edge of the grid (axes fade later). */
-function fadeAmount(distance: number, extent: number, axis: boolean): number {
-  const start = extent * (axis ? 0.62 : 0.3);
-  const end = extent * (axis ? 1.15 : 1.02);
-  return smoothstep(start, end, distance);
-}
-
-function fadedRgb(hex: number, amount: number): [number, number, number] {
-  const color = new Color(hex);
-  color.lerp(new Color(FADE_TO), amount);
-  return [color.r, color.g, color.b];
-}
-
-function planeFadeTexture(): CanvasTexture {
-  if (planeTexture) return planeTexture;
-  const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    const mid = size / 2;
-    const gradient = ctx.createRadialGradient(mid, mid, size * 0.05, mid, mid, size * 0.5);
-    gradient.addColorStop(0, 'rgba(26, 34, 40, 0.5)');
-    gradient.addColorStop(0.5, 'rgba(26, 34, 40, 0.18)');
-    gradient.addColorStop(1, 'rgba(26, 34, 40, 0)');
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, size, size);
-  }
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  planeTexture = texture;
-  return texture;
-}
+const GRID_MAJOR = 0x4c565e;
+const AXIS_X = 0xe5534b;
+const AXIS_Y = 0x57ab5a;
+const PIECES = 8;
 
 function pointAt(frame: GridFrame, step: number, i: number, j: number): Xyz {
   const { origin: o, xAxis: x, yAxis: y } = frame;
@@ -80,112 +30,109 @@ function pointAt(frame: GridFrame, step: number, i: number, j: number): Xyz {
   };
 }
 
-function pushSegment(
-  positions: number[],
-  colors: number[],
+function mix(a: Xyz, b: Xyz, t: number): Xyz {
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t };
+}
+
+/** 0 at the origin, fading out by about 80% of the grid extent (mockup curve). */
+function lineOpacity(distance: number, extent: number, major: boolean): number {
+  const fade = Math.max(0, 1 - (distance / extent) * 1.25);
+  return fade * (major ? 0.9 : 0.55);
+}
+
+function pushPiece(
+  buckets: Map<number, number[]>,
   a: Xyz,
   b: Xyz,
-  hex: number,
   origin: Xyz,
   extent: number,
-  axis: boolean,
+  major: boolean,
 ): void {
-  const da = Math.hypot(a.x - origin.x, a.y - origin.y, a.z - origin.z);
-  const db = Math.hypot(b.x - origin.x, b.y - origin.y, b.z - origin.z);
-  const ca = fadedRgb(hex, fadeAmount(da, extent, axis));
-  const cb = fadedRgb(hex, fadeAmount(db, extent, axis));
-  positions.push(a.x, a.y, a.z, b.x, b.y, b.z);
-  colors.push(ca[0], ca[1], ca[2], cb[0], cb[1], cb[2]);
+  const mid = mix(a, b, 0.5);
+  const dist = Math.hypot(mid.x - origin.x, mid.y - origin.y, mid.z - origin.z);
+  const opacity = lineOpacity(dist, extent, major);
+  if (opacity < 0.04) return;
+  const key = Math.round(opacity * 10) / 10;
+  const list = buckets.get(key) ?? [];
+  list.push(a.x, a.y, a.z, b.x, b.y, b.z);
+  buckets.set(key, list);
 }
 
-function addColoredLines(
-  scene: Scene,
-  positions: number[],
-  colors: number[],
-  segments: boolean,
+function addBuckets(scene: Scene, buckets: Map<number, number[]>, color: number): void {
+  for (const [opacity, positions] of buckets) {
+    if (positions.length < 6) continue;
+    const geom = new BufferGeometry();
+    geom.setAttribute('position', new Float32BufferAttribute(positions, 3));
+    scene.add(
+      new LineSegments(
+        geom,
+        new LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false }),
+      ),
+    );
+  }
+}
+
+function splitLine(
+  buckets: Map<number, number[]>,
+  a: Xyz,
+  b: Xyz,
+  origin: Xyz,
+  extent: number,
+  major: boolean,
 ): void {
-  if (positions.length < 6) return;
-  const geom = new BufferGeometry();
-  geom.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  geom.setAttribute('color', new Float32BufferAttribute(colors, 3));
-  const mat = new LineBasicMaterial({ vertexColors: true });
-  scene.add(segments ? new LineSegments(geom, mat) : new Line(geom, mat));
+  for (let k = 0; k < PIECES; k += 1) {
+    pushPiece(buckets, mix(a, b, k / PIECES), mix(a, b, (k + 1) / PIECES), origin, extent, major);
+  }
 }
 
-function addGroundPlane(scene: Scene, frame: GridFrame, extent: number): void {
-  const mesh = new Mesh(
-    new PlaneGeometry(extent * 2, extent * 2),
-    new MeshBasicMaterial({
-      map: planeFadeTexture(),
-      color: 0xffffff,
-      transparent: true,
-      depthWrite: false,
-      side: DoubleSide,
-    }),
-  );
-  const mid = new Vector3(frame.origin.x, frame.origin.y, frame.origin.z);
-  const normal = new Vector3(frame.normal.x, frame.normal.y, frame.normal.z);
-  mesh.position.copy(mid);
-  mesh.lookAt(mid.clone().add(normal));
-  scene.add(mesh);
-}
-
-/** Sketch-plane grid that fades into the background with distance from the origin. */
+/** Sketch-plane grid that fades out with distance. No ground disc. */
 export function addFadingGrid(scene: Scene, frame: GridFrame, gridSizeMm: number): void {
   const extent = 120;
   const step = gridSizeMm > 0 ? gridSizeMm : 5;
   const nSteps = Math.ceil(extent / step);
-  addGroundPlane(scene, frame, extent);
-  const positions: number[] = [];
-  const colors: number[] = [];
+  const minor = new Map<number, number[]>();
+  const major = new Map<number, number[]>();
   for (let i = -nSteps; i <= nSteps; i += 1) {
     if (i === 0) continue;
-    pushSegment(
-      positions,
-      colors,
+    const onMajor = Math.abs(i * step) % 50 < 0.001;
+    const buckets = onMajor ? major : minor;
+    splitLine(
+      buckets,
       pointAt(frame, step, i, -nSteps),
       pointAt(frame, step, i, nSteps),
-      GRID,
       frame.origin,
       extent,
-      false,
+      onMajor,
     );
-    pushSegment(
-      positions,
-      colors,
+    splitLine(
+      buckets,
       pointAt(frame, step, -nSteps, i),
       pointAt(frame, step, nSteps, i),
-      GRID,
       frame.origin,
       extent,
-      false,
+      onMajor,
     );
   }
-  addColoredLines(scene, positions, colors, true);
-  const xPos: number[] = [];
-  const xCol: number[] = [];
-  const yPos: number[] = [];
-  const yCol: number[] = [];
-  pushSegment(
-    xPos,
-    xCol,
+  addBuckets(scene, minor, GRID);
+  addBuckets(scene, major, GRID_MAJOR);
+  const xAxis = new Map<number, number[]>();
+  const yAxis = new Map<number, number[]>();
+  splitLine(
+    xAxis,
     pointAt(frame, step, -nSteps, 0),
     pointAt(frame, step, nSteps, 0),
-    AXIS_X,
     frame.origin,
     extent,
     true,
   );
-  pushSegment(
-    yPos,
-    yCol,
+  splitLine(
+    yAxis,
     pointAt(frame, step, 0, -nSteps),
     pointAt(frame, step, 0, nSteps),
-    AXIS_Y,
     frame.origin,
     extent,
     true,
   );
-  addColoredLines(scene, xPos, xCol, false);
-  addColoredLines(scene, yPos, yCol, false);
+  addBuckets(scene, xAxis, AXIS_X);
+  addBuckets(scene, yAxis, AXIS_Y);
 }
