@@ -4,6 +4,8 @@ import initOpenCascade from 'replicad-opencascadejs';
 import type { KernelProfile2D } from '../protocol/types';
 import type { SpikeWorkerRequest, SpikeWorkerResponse } from '../protocol/spikeTypes';
 import { createExtrudedSolid } from '../occt-worker/solidGeometry';
+import { runRebuild } from '../occt-worker/solidRebuild';
+import { createSolidSession, disposeSolidSession } from '../occt-worker/solidSession';
 import { createOcctWorkerKernel } from './occtWorkerKernel';
 
 class FakeWorker {
@@ -300,5 +302,66 @@ describe('OcctWorkerKernel', () => {
     symSolid.delete();
     posSolid.delete();
     cylSolid.delete();
+  }, 30_000);
+
+  it('replays a solid Move on a real OCCT shape: same volume and faces, translated bounds, cached', async () => {
+    setOC(await initOpenCascade());
+    const session = createSolidSession();
+    const rect: KernelProfile2D = {
+      id: 'sk',
+      closed: true,
+      boundsMm: { minX: 0, minY: 0, maxX: 30, maxY: 20 },
+      loopsMm: [
+        {
+          pointsMm: [
+            { x: 0, y: 0 },
+            { x: 30, y: 0 },
+            { x: 30, y: 20 },
+            { x: 0, y: 20 },
+          ],
+        },
+      ],
+    };
+    const base = {
+      suppressed: false,
+      sketchId: 'sk',
+      profileId: null,
+      distanceMm: 10,
+      direction: 'positive' as const,
+    };
+    const request = {
+      profiles: { sk: rect },
+      features: [
+        { ...base, id: 'ex-1', name: 'Extrude 1', kind: 'extrude' as const },
+        {
+          id: 'mv-1',
+          name: 'Move 1',
+          suppressed: false,
+          kind: 'move' as const,
+          targetKind: 'solid' as const,
+          targetIds: ['ex-1'],
+          deltaMm: { x: 20, y: -5, z: 3 },
+        },
+      ],
+    };
+    const first = runRebuild(session, request);
+    expect(first.status).toBe('ok');
+    expect(first.shapes.length).toBe(1);
+    const moved = first.shapes[0];
+    expect(moved?.featureId).toBe('ex-1');
+    expect(moved?.volumeMm3).toBeCloseTo(6000, 3);
+    expect(moved?.faceCount).toBe(6);
+    expect(moved?.boundingBoxMm.min.x).toBeCloseTo(20, 4);
+    expect(moved?.boundingBoxMm.min.y).toBeCloseTo(-5, 4);
+    expect(moved?.boundingBoxMm.min.z).toBeCloseTo(3, 4);
+    expect(moved?.boundingBoxMm.max.x).toBeCloseTo(50, 4);
+    const again = runRebuild(session, request);
+    expect(again.shapes[0]?.handleId).toBe(moved?.handleId);
+    const suppressed = runRebuild(session, {
+      ...request,
+      features: request.features.map((f) => (f.id === 'mv-1' ? { ...f, suppressed: true } : f)),
+    });
+    expect(suppressed.shapes[0]?.boundingBoxMm.min.x).toBeCloseTo(0, 4);
+    disposeSolidSession(session);
   }, 30_000);
 });
