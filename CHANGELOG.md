@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-01
 
+- **3D Move gizmo in the viewport** (`feat/desktop-gizmo`, DE-21 item 4): selecting a solid and pressing `G` or tapping `Move` opens a constant-screen-size Three.js translate gizmo (X/Y/Z arrows, XY/YZ/ZX plane squares, view-plane centre dot, dashed turquoise start-position ghost, gold hover/active highlight, active axis snap guide and tick dots), live delta readout chip, `MovePanel` (`X`/`Y`/`Z`, `Snap: Off | 1 mm | Grid`, `Cancel`/`OK`), `Ctrl` snap toggle and `Shift` `0.1 mm` fine step, typing while dragging, and `Esc` / right-click cancel, backed by an undoable `MoveFeature` placeholder adapter (`applyMoveDelta`) and OCCT/FakeKernel translation. Rotate rings are omitted per mockups. Guesses are in `ARCHITECTURE.md` §18 item 19 and `design/DESIGN.md` §15.
+  - _Why:_ Move in the 3D viewport had no interactive gizmo or numeric move panel. _Old files:_ none.
+
 - **Command search, measure, and construction** (`feat/desktop-integration`, DE-21 item 3): `/` and `Ctrl+K` (and Settings) open a searchable command list; `M` and the Measure rail button report the sketch-plane distance between two clicks in the hint pill; Construct toggles the selected sketch point, or the next clicked point or curve, to dashed construction geometry. Guesses are in `ARCHITECTURE.md` §18 item 18 and `design/DESIGN.md` §15.
   - _Why:_ those controls were disabled or unbound. _Old files:_ none.
 
