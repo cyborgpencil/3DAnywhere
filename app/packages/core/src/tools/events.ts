@@ -102,6 +102,8 @@ export type AppActionId =
   | 'tool.measure'
   | 'tool.construct'
   | 'project.export'
+  | 'svg.import'
+  | 'svg.export'
   | 'view.toggleProjection'
   | 'view.zoomIn'
   | 'view.zoomOut'

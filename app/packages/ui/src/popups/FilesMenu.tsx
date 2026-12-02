@@ -1,6 +1,7 @@
 import { useRef, type ReactElement } from 'react';
 import { handleMenuKeyDown, useDialogAutoFocus } from './dialogHooks';
 import { MenuActionItem, type FileActionsMenuProps } from './fileMenuTypes';
+import { SvgMenuItems } from './SvgMenuItems';
 import './popups.css';
 
 export type FilesMenuProps = FileActionsMenuProps;
@@ -43,6 +44,7 @@ export function FilesMenu(props: FilesMenuProps): ReactElement {
       <MenuActionItem testId="files-export-stl" label="Export STL" onClick={props.onExportStl} />
       <MenuActionItem testId="files-export-3mf" label="Export 3MF" onClick={props.onExport3mf} />
       <MenuActionItem testId="files-export-step" label="Export STEP" onClick={props.onExportStep} />
+      <SvgMenuItems menu="files" onImport={props.onImportSvg} onExport={props.onExportSvg} />
       {(props.recentProjects ?? []).length > 0 ? <div className="morem__hd">RECENT</div> : null}
       {(props.recentProjects ?? []).map((project) => (
         <MenuActionItem

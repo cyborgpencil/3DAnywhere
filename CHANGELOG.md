@@ -4,14 +4,8 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-02
 
-- **Desktop edit extras**: shortcut help (`?`, `Shift+/`, `F1`), sketch and solid multi-select, box select (inside vs crossing), duplicate, copy/paste, cursor coordinates, hover highlight, context menus, and grid/snap shortcuts. Guesses are in `ARCHITECTURE.md` §18 item 20 and `design/DESIGN.md` §15.
-  - _Why:_ those desktop CAD actions were missing or only partly wired. _Old files:_ none.
-
-- **Measure deltas, Construct shortcut, and display units**: the measure hint adds ΔX and ΔY in the project display unit; `K` toggles construction; Settings has a Units row that switches mm and inches. Guesses are in `ARCHITECTURE.md` §18 item 18 and `design/DESIGN.md` §15.
-  - _Why:_ measure only printed a distance, Construct had no key, and the display unit had no control. _Old files:_ none.
-
-- **Command search, measure, and construction**: `/` and `Ctrl+K` (and Settings) open a searchable command list; `M` and the Measure rail button report the sketch-plane distance between two clicks in the hint pill; Construct toggles the selected sketch point, or the next clicked point or curve, to dashed construction geometry. Guesses are in `ARCHITECTURE.md` §18 item 18 and `design/DESIGN.md` §15.
-  - _Why:_ those controls were disabled or unbound. _Old files:_ none.
+- **SVG import and export**: on desktop, Settings and Files import an SVG onto the active sketch or a new XY sketch (path, rect including rx/ry, circle, ellipse, line, polyline, polygon, nested group transforms, units to mm, Y flipped, ends joined within 0.01 mm) and export the active or Outliner-selected sketch to SVG. A toast reports how many shapes imported and how many were skipped. An `.svg` file can be dropped on the canvas. Guesses are in `ARCHITECTURE.md` §18 item 19 and `design/DESIGN.md` §15.
+  - _Why:_ sketch geometry could not be read from or written to SVG. _Old files:_ none.
 
 - **Docs pass: `AGENTS.md` rewrite and desktop-first decisions** (docs and frame sources only; no app change). `AGENTS.md` is now the one rules-and-decisions file: read-before-you-start table and the "name the docs you read" rule, what to build in what order, out of scope, the design gate and mockup rule, desktop rules, decided design answers, landing and privacy rules, bundle cap, open questions. `DEV-WORKFLOW.md` §§1–5 and §8 (token switch, landing rule with the night-ops exception, privacy scan over commit messages and PR text, no co-author trailers, gates), `ARCHITECTURE.md` §16 (bundle policy and the three trims) and §18 (items 13–22 moved to Decided, item 20 and 22 corrected, hosting wording and exit-plan question), `TESTING.md` (counts only in `TEST-COVERAGE.md`), `design/DESIGN.md` §15 (decisions), `design/README.md` (desktop frames and frames still to draw), the PR template (Docs read, desktop frame or guess), and the changelog history sentence.
   - **Frames:** desktop `1280 × 720` frame sources and generators for `viewport`, `view-sync`, `move-gizmo`, `move`, `svg`, `feature-audit` and `desktop-extras` (status proposed), with `mockup-kit/desktop_kit.py`.

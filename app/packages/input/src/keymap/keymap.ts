@@ -32,6 +32,8 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = [
   { key: 'f', ctrlOrMeta: false, shift: false, alt: false, action: 'view.fitAll' },
   { key: 'Home', ctrlOrMeta: false, shift: false, alt: false, action: 'view.fitAll' },
   { key: 's', ctrlOrMeta: true, action: 'project.export' },
+  { key: 'i', ctrlOrMeta: true, shift: false, action: 'svg.import' },
+  { key: 'e', ctrlOrMeta: true, shift: true, action: 'svg.export' },
   { key: '/', ctrlOrMeta: false, shift: false, alt: false, action: 'command.search' },
   { key: 'k', ctrlOrMeta: true, shift: false, action: 'command.search' },
   { key: 'm', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.measure' },

@@ -1,6 +1,7 @@
 import { useRef, type ReactElement } from 'react';
 import { handleMenuKeyDown, useDialogAutoFocus } from './dialogHooks';
 import { MenuActionItem, type FileActionsMenuProps } from './fileMenuTypes';
+import { SvgMenuItems } from './SvgMenuItems';
 import './popups.css';
 
 export type SettingsMenuProps = FileActionsMenuProps;
@@ -81,6 +82,7 @@ export function SettingsMenu({ appVersion = '0.0.0', ...props }: SettingsMenuPro
         label="Export STEP"
         onClick={props.onExportStep}
       />
+      <SvgMenuItems menu="settings" onImport={props.onImportSvg} onExport={props.onExportSvg} />
       <RecentAndSnapshotsSections {...props} />
       {props.onToggleUnits ? (
         <MenuActionItem

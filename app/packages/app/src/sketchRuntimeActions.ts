@@ -9,6 +9,7 @@ import {
 } from '@3da/core';
 import { type OpenMenuKind } from '@3da/ui';
 import { type LookAtSolid } from '../../features/view-cube/src/index';
+import { runSvgShortcut } from './files/svgSession';
 import { ACTION_TO_TOOL_ID, type AppRuntime } from './runtime';
 import { applyClusterZoom, applyFitAll, applyToggleProjection } from './sketchViewCubeHandlers';
 import { canShrinkOnEmptyTap, isSessionReadyToApply } from './sketchViewModel';
@@ -147,6 +148,9 @@ function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
   if (action === 'command.search') {
     deps.onOpenCommandSearch();
     return true;
+  }
+  if (action === 'svg.import' || action === 'svg.export') {
+    return runSvgShortcut(action);
   }
   if (action === 'tool.measure') {
     deps.onMeasure();
