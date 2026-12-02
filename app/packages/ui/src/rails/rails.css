@@ -261,6 +261,32 @@
 
 .bottom-tabs__spacer {
   flex: 1 1 auto;
+  min-width: 0;
+}
+
+.bottom-tabs__cursor {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 32px;
+  color: var(--color-text-muted);
+  padding-left: 8px;
+}
+
+.sketch-select-box {
+  position: absolute;
+  border: 1px solid var(--color-accent);
+  background: rgba(46, 196, 198, 0.12);
+  pointer-events: none;
+  z-index: 6;
+}
+
+.sketch-select-box--crossing {
+  border-style: dashed;
+  background: rgba(46, 196, 198, 0.06);
 }
 
 .view-tools {

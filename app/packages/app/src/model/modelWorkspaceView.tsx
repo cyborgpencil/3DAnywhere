@@ -1,6 +1,11 @@
 import type { CameraState, DisplayUnit, Feature, NodeId, RollbackTarget } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
-import type { NumberPadKey, SelectionFilterState, TimelineStripProps } from '@3da/ui';
+import type {
+  ModelSelectMode,
+  NumberPadKey,
+  SelectionFilterState,
+  TimelineStripProps,
+} from '@3da/ui';
 import type { ReactElement } from 'react';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
 import { ModelFilterRail, ModelSelectChrome, ModelWorkspaceChrome } from './ModelChrome';
@@ -48,6 +53,8 @@ export type ModelViewBindings = {
   readonly viewport: { readonly width: number; readonly height: number };
   readonly solids: readonly WorldSolidMesh[];
   readonly selectedSolids: readonly ModelSelectionRef[];
+  readonly hoveredSolids: readonly ModelSelectionRef[];
+  readonly setHoveredSolids: (next: ModelSelectionRef[]) => void;
   readonly filters: SelectionFilterState;
   readonly setSelectedSolids: (fn: (current: ModelSelectionRef[]) => ModelSelectionRef[]) => void;
   readonly appMode: 'sketch' | '3d-view' | 'model';
@@ -86,25 +93,30 @@ function createModelChromeRenderer(v: ModelViewBindings) {
       }}
       onApply={pad.onApplyWithPad}
       onCancel={pad.onCancelWithPad}
-      selectEnabled={v.selectEnabled}
-      multi={v.multi}
-      camera={v.camera}
-      viewport={v.viewport}
-      solids={v.solids}
-      filters={v.filters}
-      onSelectHits={(hits, additive) => {
-        v.setSelectedSolids((current) =>
-          hits.length === 0
-            ? additive
-              ? current
-              : []
-            : additive
-              ? [...current, ...hits]
-              : [...hits],
-        );
-      }}
     />
   );
+}
+
+function sameSolidRef(a: ModelSelectionRef, b: ModelSelectionRef): boolean {
+  return (
+    a.kind === b.kind && a.handleId === b.handleId && a.faceId === b.faceId && a.edgeId === b.edgeId
+  );
+}
+
+function applySolidHits(
+  current: readonly ModelSelectionRef[],
+  hits: readonly ModelSelectionRef[],
+  mode: ModelSelectMode,
+): ModelSelectionRef[] {
+  if (mode === 'replace') return [...hits];
+  if (hits.length === 0) return [...current];
+  const next = [...current];
+  for (const hit of hits) {
+    const index = next.findIndex((item) => sameSolidRef(item, hit));
+    if (mode === 'toggle' && index >= 0) next.splice(index, 1);
+    else if (index < 0) next.push(hit);
+  }
+  return next;
 }
 
 function createSelectLayerRenderer(v: ModelViewBindings) {
@@ -116,16 +128,11 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
       viewport={v.viewport}
       solids={v.solids}
       filters={v.filters}
-      onSelectHits={(hits, additive) => {
-        v.setSelectedSolids((current) =>
-          hits.length === 0
-            ? additive
-              ? current
-              : []
-            : additive
-              ? [...current, ...hits]
-              : [...hits],
-        );
+      onHoverHit={(hit) => {
+        v.setHoveredSolids(hit ? [hit] : []);
+      }}
+      onSelectHits={(hits, mode) => {
+        v.setSelectedSolids((current) => applySolidHits(current, hits, mode));
       }}
     />
   );
@@ -148,6 +155,8 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
   return {
     solids: v.solids,
     selectedSolids: v.selectedSolids,
+    setSelectedSolids: v.setSelectedSolids,
+    hoveredSolids: v.hoveredSolids,
     appMode: v.appMode,
     setAppMode: v.setAppMode,
     renderChrome,

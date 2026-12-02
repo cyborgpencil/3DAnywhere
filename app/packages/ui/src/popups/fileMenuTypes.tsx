@@ -32,6 +32,8 @@ export type FileActionsMenuProps = {
   readonly onCommandSearch?: (() => void) | undefined;
   readonly onImportSvg?: (() => void) | undefined;
   readonly onExportSvg?: (() => void) | undefined;
+  readonly displayUnit?: 'mm' | 'in' | undefined;
+  readonly onToggleUnits?: (() => void) | undefined;
 };
 
 export function MenuActionItem(props: {

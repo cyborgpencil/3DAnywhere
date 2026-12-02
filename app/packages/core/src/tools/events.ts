@@ -86,6 +86,10 @@ export type AppActionId =
   | 'edit.undo'
   | 'edit.redo'
   | 'edit.delete'
+  | 'edit.duplicate'
+  | 'edit.copy'
+  | 'edit.paste'
+  | 'edit.selectAll'
   | 'tool.line'
   | 'tool.rect'
   | 'tool.circle'
@@ -96,6 +100,7 @@ export type AppActionId =
   | 'tool.extrude'
   | 'command.search'
   | 'tool.measure'
+  | 'tool.construct'
   | 'project.export'
   | 'svg.import'
   | 'svg.export'
@@ -103,6 +108,9 @@ export type AppActionId =
   | 'view.zoomIn'
   | 'view.zoomOut'
   | 'view.fitAll'
+  | 'view.toggleGrid'
+  | 'view.toggleSnap'
+  | 'help.shortcuts'
   | 'session.apply'
   | 'session.cancel';
 

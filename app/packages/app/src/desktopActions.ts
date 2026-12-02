@@ -1,0 +1,314 @@
+import {
+  PASTE_OFFSET_MM,
+  buildCloneSketchEntitiesCommands,
+  buildDeleteBodyCommands,
+  buildDeleteSketchEntitiesCommands,
+  buildDuplicateBodyCommands,
+  findBodyForFeature,
+  setNodeVisibilityCommand,
+  type AppActionId,
+  type DocumentStore,
+} from '@3da/core';
+import { setGridShown, setSnapEnabled } from '@3da/sketch';
+import { pickWorldSolid, type ModelSelectionRef, type WorldSolidMesh } from '@3da/render';
+import type { OpenMenuKind } from '@3da/ui';
+import type { AppRuntime } from './runtime';
+
+type Clip =
+  | { readonly kind: 'sketch'; readonly entityIds: readonly string[] }
+  | { readonly kind: 'bodies'; readonly featureIds: readonly string[] };
+
+type ClipSlot = { clip: Clip | null; pasteCount: number };
+
+const clips = new WeakMap<DocumentStore, ClipSlot>();
+
+function slot(store: DocumentStore): ClipSlot {
+  const existing = clips.get(store);
+  if (existing) return existing;
+  const created: ClipSlot = { clip: null, pasteCount: 0 };
+  clips.set(store, created);
+  return created;
+}
+
+/** Drops the in-memory clipboard. Called from test reset. */
+export function clearDesktopClipboard(store: DocumentStore): void {
+  clips.delete(store);
+}
+
+export function clipboardHasItems(store: DocumentStore): boolean {
+  return slot(store).clip !== null;
+}
+
+export type DesktopEditContext = {
+  readonly runtime: AppRuntime;
+  readonly sketchOpen: boolean;
+  readonly toolBusy: boolean;
+  readonly solids: readonly WorldSolidMesh[];
+  readonly selectedSolids: readonly ModelSelectionRef[];
+  readonly setSelectedSolids: (next: ModelSelectionRef[]) => void;
+  readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+  readonly setOpenMenu: (menu: OpenMenuKind) => void;
+  readonly onConstruct: () => void;
+};
+
+function sketchIds(runtime: AppRuntime): readonly string[] {
+  return runtime.sketchSelection.getSnapshot().entityIds;
+}
+
+function selectedFeatureIds(
+  solids: readonly WorldSolidMesh[],
+  selected: readonly ModelSelectionRef[],
+): string[] {
+  const ids = new Set<string>();
+  for (const ref of selected) {
+    const solid = solids.find((item) => item.handleId === ref.handleId);
+    if (solid?.featureId) ids.add(solid.featureId);
+  }
+  return [...ids];
+}
+
+function pasteOffset(count: number): { x: number; y: number } {
+  const delta = PASTE_OFFSET_MM * Math.max(1, count);
+  return { x: delta, y: delta };
+}
+
+function commitSketchCopy(
+  ctx: DesktopEditContext,
+  entityIds: readonly string[],
+  offset: { x: number; y: number },
+): boolean {
+  const sketchId = ctx.runtime.store.getDocument().activeSketchId;
+  if (!sketchId || entityIds.length === 0) return false;
+  const copy = buildCloneSketchEntitiesCommands(
+    ctx.runtime.store.getDocument(),
+    sketchId,
+    entityIds,
+    ctx.runtime.nextId,
+    offset,
+  );
+  if (copy.commands.length === 0) return false;
+  const ok = ctx.runtime.store.dispatchBatch('Duplicate sketch geometry', [...copy.commands]);
+  if (ok) ctx.runtime.sketchSelection.replace(copy.newIds);
+  return ok;
+}
+
+function commitBodyCopy(
+  ctx: DesktopEditContext,
+  featureIds: readonly string[],
+  offset: { x: number; y: number },
+): boolean {
+  const commands = featureIds.flatMap((featureId) =>
+    buildDuplicateBodyCommands(
+      ctx.runtime.store.getDocument(),
+      featureId,
+      ctx.runtime.nextId,
+      offset,
+    ),
+  );
+  if (commands.length === 0) return false;
+  return ctx.runtime.store.dispatchBatch('Duplicate body', commands);
+}
+
+function currentClipSource(ctx: DesktopEditContext): Clip | null {
+  if (ctx.sketchOpen) {
+    const entityIds = sketchIds(ctx.runtime);
+    return entityIds.length > 0 ? { kind: 'sketch', entityIds: [...entityIds] } : null;
+  }
+  const featureIds = selectedFeatureIds(ctx.solids, ctx.selectedSolids);
+  return featureIds.length > 0 ? { kind: 'bodies', featureIds } : null;
+}
+
+/** Copies the current sketch selection or selected bodies into the in-memory clipboard. */
+export function copyDesktopSelection(ctx: DesktopEditContext): boolean {
+  if (ctx.toolBusy) return false;
+  const clip = currentClipSource(ctx);
+  if (!clip) return false;
+  const held = slot(ctx.runtime.store);
+  held.clip = clip;
+  held.pasteCount = 0;
+  ctx.showToast('Copied');
+  return true;
+}
+
+/** Pastes the clipboard with a 10 mm stack offset. */
+export function pasteDesktopClipboard(ctx: DesktopEditContext): boolean {
+  if (ctx.toolBusy) return false;
+  const held = slot(ctx.runtime.store);
+  if (!held.clip) return false;
+  held.pasteCount += 1;
+  const offset = pasteOffset(held.pasteCount);
+  const ok =
+    held.clip.kind === 'sketch'
+      ? commitSketchCopy(ctx, held.clip.entityIds, offset)
+      : commitBodyCopy(ctx, held.clip.featureIds, offset);
+  if (ok) ctx.showToast('Pasted');
+  else held.pasteCount -= 1;
+  return ok;
+}
+
+/** Duplicates the selection by 10 mm without changing the clipboard. */
+export function duplicateDesktopSelection(ctx: DesktopEditContext): boolean {
+  if (ctx.toolBusy) return false;
+  const clip = currentClipSource(ctx);
+  if (!clip) return false;
+  const offset = pasteOffset(1);
+  const ok =
+    clip.kind === 'sketch'
+      ? commitSketchCopy(ctx, clip.entityIds, offset)
+      : commitBodyCopy(ctx, clip.featureIds, offset);
+  if (ok) ctx.showToast('Duplicated');
+  return ok;
+}
+
+function deleteSketchSelection(ctx: DesktopEditContext): boolean {
+  const ids = sketchIds(ctx.runtime);
+  const sketchId = ctx.runtime.store.getDocument().activeSketchId;
+  if (!sketchId || ids.length === 0) return false;
+  const commands = buildDeleteSketchEntitiesCommands(
+    ctx.runtime.store.getDocument(),
+    sketchId,
+    ids,
+  );
+  const ok = commands.length > 0 && ctx.runtime.store.dispatchBatch('Delete selection', commands);
+  if (ok) {
+    ctx.runtime.sketchSelection.clear();
+    ctx.runtime.idleNodeController.clearSelection();
+  }
+  return ok;
+}
+
+function deleteBodies(ctx: DesktopEditContext): boolean {
+  const featureIds = selectedFeatureIds(ctx.solids, ctx.selectedSolids);
+  const commands = featureIds.flatMap((featureId) =>
+    buildDeleteBodyCommands(ctx.runtime.store.getDocument(), featureId),
+  );
+  if (commands.length === 0) return false;
+  const ok = ctx.runtime.store.dispatchBatch('Delete body', commands);
+  if (ok) ctx.setSelectedSolids([]);
+  return ok;
+}
+
+/** Deletes the sketch selection, otherwise the selected bodies. */
+export function deleteDesktopSelection(ctx: DesktopEditContext): boolean {
+  if (ctx.toolBusy) return false;
+  if (ctx.sketchOpen && sketchIds(ctx.runtime).length > 0) return deleteSketchSelection(ctx);
+  return deleteBodies(ctx);
+}
+
+/** Hides the sketch, or toggles each selected body. Sketch entities have no per-entity visibility. */
+export function hideDesktopSelection(ctx: DesktopEditContext): boolean {
+  const doc = ctx.runtime.store.getDocument();
+  if (ctx.sketchOpen && doc.activeSketchId) {
+    const sketch = doc.nodes[doc.activeSketchId];
+    if (sketch?.kind !== 'sketch') return false;
+    ctx.runtime.store.dispatch(setNodeVisibilityCommand(sketch.id, !sketch.visible));
+    ctx.showToast(sketch.visible ? 'Sketch hidden' : 'Sketch shown');
+    return true;
+  }
+  let changed = false;
+  for (const featureId of selectedFeatureIds(ctx.solids, ctx.selectedSolids)) {
+    const body = findBodyForFeature(ctx.runtime.store.getDocument(), featureId);
+    if (!body) continue;
+    ctx.runtime.store.dispatch(setNodeVisibilityCommand(body.id, !body.visible));
+    changed = true;
+  }
+  if (changed) ctx.showToast('Visibility updated');
+  return changed;
+}
+
+/** Selects every sketch entity, or every visible body when no sketch is open. */
+export function selectAllDesktop(ctx: DesktopEditContext): boolean {
+  if (ctx.toolBusy) return false;
+  if (ctx.sketchOpen) {
+    ctx.runtime.sketchSelection.selectAll();
+    return ctx.runtime.sketchSelection.getSnapshot().entityIds.length > 0;
+  }
+  const bodies = ctx.solids
+    .filter((solid) => solid.featureId || solid.handleId)
+    .map((solid) => ({ kind: 'body' as const, handleId: solid.handleId }));
+  ctx.setSelectedSolids(bodies);
+  return bodies.length > 0;
+}
+
+export function toggleDesktopGrid(runtime: AppRuntime): void {
+  runtime.snapSettings.update((settings) => setGridShown(settings, !settings.showGrid));
+}
+
+export function toggleDesktopSnap(runtime: AppRuntime): void {
+  runtime.snapSettings.update((settings) => setSnapEnabled(settings, !settings.enabled));
+}
+
+/** Placeholder until the move-gizmo task fills the rail Move tool. */
+export function promptDesktopMove(ctx: DesktopEditContext): void {
+  ctx.showToast('Move: the drag gizmo is next', 'warn');
+}
+
+/** Keyboard actions added for desktop edit, view, and shortcut help. */
+export function runDesktopAction(ctx: DesktopEditContext, action: AppActionId): boolean {
+  switch (action) {
+    case 'edit.duplicate':
+      return duplicateDesktopSelection(ctx);
+    case 'edit.copy':
+      return copyDesktopSelection(ctx);
+    case 'edit.paste':
+      return pasteDesktopClipboard(ctx);
+    case 'edit.selectAll':
+      return selectAllDesktop(ctx);
+    case 'edit.delete':
+      return deleteDesktopSelection(ctx);
+    case 'view.toggleGrid':
+      toggleDesktopGrid(ctx.runtime);
+      return true;
+    case 'view.toggleSnap':
+      toggleDesktopSnap(ctx.runtime);
+      return true;
+    case 'help.shortcuts':
+      ctx.setOpenMenu('shortcut-help');
+      return true;
+    default:
+      return false;
+  }
+}
+
+export type ContextTarget = 'canvas' | 'selection';
+
+/** Right-click on a hit entity or solid selects it. Empty canvas stays the canvas menu. */
+export function classifyContextTarget(
+  ctx: DesktopEditContext,
+  position: { readonly x: number; readonly y: number },
+): ContextTarget {
+  if (ctx.toolBusy) return 'canvas';
+  if (ctx.sketchOpen) {
+    const hit = ctx.runtime.sketchSelection.pickAt(position);
+    if (!hit) return 'canvas';
+    const ids = sketchIds(ctx.runtime);
+    if (!ids.includes(hit)) ctx.runtime.sketchSelection.replace([hit]);
+    return 'selection';
+  }
+  const solidHit = pickWorldSolid({
+    camera: ctx.runtime.store.getCamera(),
+    viewport: ctx.runtime.getCanvasSize(),
+    pointerPx: position,
+    solids: ctx.solids,
+    filters: { body: true, face: true, edge: true },
+  });
+  if (!solidHit) return 'canvas';
+  const already = ctx.selectedSolids.some(
+    (item) =>
+      item.handleId === solidHit.handleId &&
+      item.kind === solidHit.kind &&
+      item.faceId === solidHit.faceId &&
+      item.edgeId === solidHit.edgeId,
+  );
+  if (!already) {
+    ctx.setSelectedSolids([
+      {
+        kind: solidHit.kind,
+        handleId: solidHit.handleId,
+        faceId: solidHit.faceId,
+        edgeId: solidHit.edgeId,
+      },
+    ]);
+  }
+  return 'selection';
+}

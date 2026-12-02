@@ -1,10 +1,12 @@
 import { useCallback, useRef, useState } from 'react';
 import {
+  formatLength,
   getSketchNode,
   setEntityConstructionCommand,
   type AppActionId,
   type Point2D,
   type ToolEvent,
+  type UnitSettings,
   type Vec2Mm,
 } from '@3da/core';
 import { pickSketchEntity } from '@3da/sketch';
@@ -13,15 +15,22 @@ import { CANVAS_PX_PER_MM } from './sketchProjection';
 
 type MeasureArm = { readonly first: Vec2Mm | null };
 
-/** Hint-pill copy for the two-click measure tool. */
-export function formatMeasureHint(step: 'first' | 'second' | 'done', distanceMm?: number): string {
+/** Hint-pill copy for the two-click measure tool, including ΔX and ΔY once both points exist. */
+export function formatMeasureHint(
+  step: 'first' | 'second' | 'done',
+  units?: UnitSettings,
+  a?: Vec2Mm,
+  b?: Vec2Mm,
+): string {
   if (step === 'first') return 'Measure: click the first point';
   if (step === 'second') return 'Measure: click the second point';
-  return `Distance: ${(distanceMm ?? 0).toFixed(2)} mm`;
-}
-
-function distanceMm(a: Vec2Mm, b: Vec2Mm): number {
-  return Math.hypot(b.x - a.x, b.y - a.y);
+  const dx = (b?.x ?? 0) - (a?.x ?? 0);
+  const dy = (b?.y ?? 0) - (a?.y ?? 0);
+  const unit = units?.displayUnit ?? 'mm';
+  const precision = units?.precision;
+  const fmt = (mm: number): string =>
+    formatLength(mm, unit, precision === undefined ? undefined : { precision });
+  return `Distance: ${fmt(Math.hypot(dx, dy))} · ΔX ${fmt(dx)} · ΔY ${fmt(dy)}`;
 }
 
 function toggleEntity(runtime: AppRuntime, sketchId: string, entityId: string): boolean {
@@ -35,9 +44,13 @@ function toggleEntity(runtime: AppRuntime, sketchId: string, entityId: string): 
 function toggleSelection(runtime: AppRuntime): boolean {
   const doc = runtime.store.getDocument();
   const sketchId = doc.activeSketchId;
+  if (!sketchId) return false;
+  const selected = runtime.sketchSelection.getSnapshot().entityIds;
   const pointId = runtime.idleNodeController.getSnapshot().selectedPointId;
-  if (!sketchId || !pointId) return false;
-  return toggleEntity(runtime, sketchId, pointId);
+  const targets = selected.length > 0 ? selected : pointId ? [pointId] : [];
+  let changed = false;
+  for (const entityId of targets) changed = toggleEntity(runtime, sketchId, entityId) || changed;
+  return changed;
 }
 
 function pickAt(
@@ -62,8 +75,13 @@ type AuxTapRefs = {
   readonly setConstructArmed: (armed: boolean) => void;
 };
 
-function finishMeasure(refs: AuxTapRefs, first: Vec2Mm, point: Vec2Mm): boolean {
-  refs.setHint(formatMeasureHint('done', distanceMm(first, point)));
+function finishMeasure(
+  runtime: AppRuntime,
+  refs: AuxTapRefs,
+  first: Vec2Mm,
+  point: Vec2Mm,
+): boolean {
+  refs.setHint(formatMeasureHint('done', runtime.store.getDocument().units, first, point));
   refs.measureRef.current = null;
   refs.setMeasureArmed(false);
   return true;
@@ -78,7 +96,7 @@ function applyMeasureTap(runtime: AppRuntime, position: Point2D, refs: AuxTapRef
     refs.setHint(formatMeasureHint('second'));
     return true;
   }
-  return finishMeasure(refs, measure.first, point);
+  return finishMeasure(runtime, refs, measure.first, point);
 }
 
 function applyConstructTap(runtime: AppRuntime, position: Point2D, refs: AuxTapRefs): boolean {

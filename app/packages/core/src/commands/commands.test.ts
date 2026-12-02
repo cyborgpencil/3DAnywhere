@@ -16,6 +16,9 @@ import {
   removeNodeCommand,
   removeSketchDimensionCommand,
   removeSketchEntityCommand,
+  buildCloneSketchEntitiesCommands,
+  buildDeleteSketchEntitiesCommands,
+  createDocumentStore,
   setEntityConstructionCommand,
   renameNodeCommand,
   renameProjectCommand,
@@ -309,5 +312,28 @@ describe('commands and document factory', () => {
     expect(applyStatePatches(constructed.nextDoc, constructed.inversePatches)).toEqual(
       merged.nextDoc,
     );
+
+    const beforeClone = getSketchNode(constructed.nextDoc, 'sk-1');
+    const beforeCount = Object.keys(beforeClone?.entities ?? {}).length;
+    const store = createDocumentStore(constructed.nextDoc);
+    let seq = 0;
+    const cloned = buildCloneSketchEntitiesCommands(
+      store.getDocument(),
+      'sk-1',
+      ['l1'],
+      () => `copy-${String(++seq)}`,
+      { x: 10, y: 10 },
+    );
+    expect(store.dispatchBatch('Clone line', [...cloned.commands])).toBe(true);
+    const copied = Object.values(getSketchNode(store.getDocument(), 'sk-1')?.entities ?? {});
+    expect(
+      copied.some((entity) => entity.kind === 'point' && entity.xMm === 10 && entity.yMm === 10),
+    ).toBe(true);
+    expect(store.undo()).toBe('document');
+    expect(Object.keys(getSketchNode(store.getDocument(), 'sk-1')?.entities ?? {})).toHaveLength(
+      beforeCount,
+    );
+    const removed = buildDeleteSketchEntitiesCommands(constructed.nextDoc, 'sk-1', ['l1']);
+    expect(removed.length).toBeGreaterThan(0);
   });
 });

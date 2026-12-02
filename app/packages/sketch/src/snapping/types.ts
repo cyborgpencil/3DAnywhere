@@ -15,6 +15,8 @@ export type SnapSettings = {
   readonly enabled: boolean;
   readonly gridSizeMm: number;
   readonly snapRadiusPx: number;
+  /** Drawn grid. Stays in step with `types.grid` when the grid snap row or Shift+G changes. */
+  readonly showGrid: boolean;
   readonly types: Readonly<Record<SnapTypeKey, boolean>>;
 };
 
@@ -33,6 +35,7 @@ export const DEFAULT_SNAP_SETTINGS: SnapSettings = {
   enabled: true,
   gridSizeMm: DEFAULT_SNAP_GRID_MM,
   snapRadiusPx: DEFAULT_SNAP_RADIUS_PX,
+  showGrid: true,
   types: {
     grid: true,
     node: true,
@@ -61,6 +64,15 @@ export function toggleSnapType(
   return {
     ...settings,
     types: { ...settings.types, [key]: nextValue },
+  };
+}
+
+/** Shows or hides the drawn grid and the grid snap type together. */
+export function setGridShown(settings: SnapSettings, shown: boolean): SnapSettings {
+  return {
+    ...settings,
+    showGrid: shown,
+    types: { ...settings.types, grid: shown },
   };
 }
 

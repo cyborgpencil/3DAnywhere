@@ -12,6 +12,7 @@ import { addStudioRig, createFeatureEdges, createSolidMaterial } from './worldLo
 export const SOLID_COLOR = 0xc8ced4;
 export const SOLID_PREVIEW = 0x1fd1c1;
 export const SOLID_SELECTED = 0x1fd1c1;
+export const SOLID_HOVER = 0x3d9c9e;
 
 export type WorldMeshFaceGroup = {
   readonly start: number;
@@ -67,17 +68,26 @@ function triangleColor(
   solid: WorldSolidMesh,
   selected: readonly ModelSelectionRef[],
   triangleIndex: number,
+  hovered: readonly ModelSelectionRef[] = [],
 ): number {
-  if (solid.preview || bodySelected(selected, solid.handleId)) {
-    return solid.preview ? SOLID_PREVIEW : SOLID_SELECTED;
-  }
+  const painted = paintTriangle(solid, selected, triangleIndex, SOLID_SELECTED);
+  if (painted !== SOLID_COLOR || hovered.length === 0) return painted;
+  return paintTriangle(solid, hovered, triangleIndex, SOLID_HOVER);
+}
+
+function paintTriangle(
+  solid: WorldSolidMesh,
+  refs: readonly ModelSelectionRef[],
+  triangleIndex: number,
+  hitColor: number,
+): number {
+  if (solid.preview) return SOLID_PREVIEW;
+  if (bodySelected(refs, solid.handleId)) return hitColor;
   const groups = solid.mesh.faceGroups;
   if (groups !== undefined) {
     for (const group of groups) {
       if (triangleIndex >= group.start && triangleIndex < group.start + group.count) {
-        if (faceSelected(selected, solid.handleId, group.faceId)) {
-          return SOLID_SELECTED;
-        }
+        if (faceSelected(refs, solid.handleId, group.faceId)) return hitColor;
         break;
       }
     }
@@ -88,6 +98,7 @@ function triangleColor(
 function coloredPositions(
   solid: WorldSolidMesh,
   selected: readonly ModelSelectionRef[],
+  hovered: readonly ModelSelectionRef[] = [],
 ): {
   readonly positions: Float32Array;
   readonly colors: Float32Array;
@@ -104,7 +115,7 @@ function coloredPositions(
     if (ia === undefined || ib === undefined || ic === undefined) {
       continue;
     }
-    color.setHex(triangleColor(solid, selected, t));
+    color.setHex(triangleColor(solid, selected, t, hovered));
     const dest = t * 9;
     positions[dest] = positionsMm[ia * 3] ?? 0;
     positions[dest + 1] = positionsMm[ia * 3 + 1] ?? 0;
@@ -128,8 +139,9 @@ function addSolidMesh(
   scene: Scene,
   solid: WorldSolidMesh,
   selected: readonly ModelSelectionRef[],
+  hovered: readonly ModelSelectionRef[] = [],
 ): void {
-  const { positions, colors } = coloredPositions(solid, selected);
+  const { positions, colors } = coloredPositions(solid, selected, hovered);
   const geom = new BufferGeometry();
   geom.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geom.setAttribute('color', new Float32BufferAttribute(colors, 3));
@@ -139,7 +151,9 @@ function addSolidMesh(
   scene.add(mesh);
   const featureEdges = createFeatureEdges(solid.mesh.positionsMm, solid.mesh.indices);
   if (featureEdges) scene.add(featureEdges);
-  const highlight = selected.some((s) => s.handleId === solid.handleId && s.kind === 'edge');
+  const highlight =
+    selected.some((s) => s.handleId === solid.handleId && s.kind === 'edge') ||
+    hovered.some((s) => s.handleId === solid.handleId && s.kind === 'edge');
   const edges = solid.mesh.edgePositionsMm;
   if (highlight && edges !== undefined && edges.length >= 6) {
     const edgeGeom = new BufferGeometry();
@@ -153,6 +167,7 @@ export function addWorldSolids(
   scene: Scene,
   solids: readonly WorldSolidMesh[],
   selected: readonly ModelSelectionRef[] = [],
+  hovered: readonly ModelSelectionRef[] = [],
 ): void {
   if (solids.length === 0) {
     return;
@@ -162,6 +177,6 @@ export function addWorldSolids(
     solids.map((solid) => solid.mesh.positionsMm),
   );
   for (const solid of solids) {
-    addSolidMesh(scene, solid, selected);
+    addSolidMesh(scene, solid, selected, hovered);
   }
 }

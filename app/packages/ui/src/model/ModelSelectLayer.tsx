@@ -13,25 +13,24 @@ export type ModelSelectBox = {
   readonly y2: number;
 };
 
+export type ModelSelectMode = 'replace' | 'add' | 'toggle';
+
 export type ModelSelectLayerProps = {
   readonly enabled: boolean;
-  readonly onTap: (point: { x: number; y: number }, additive: boolean) => void;
+  readonly onTap: (point: { x: number; y: number }, mode: ModelSelectMode) => void;
   readonly multi: boolean;
-  readonly onBox: (box: ModelSelectBox, additive: boolean) => void;
+  readonly onBox: (box: ModelSelectBox, mode: ModelSelectMode) => void;
+  readonly onHover?: ((point: { x: number; y: number }) => void) | undefined;
+  readonly onHoverEnd?: (() => void) | undefined;
 };
 
-function localPoint(event: ReactPointerEvent<HTMLDivElement>): { x: number; y: number } {
-  const rect = event.currentTarget.getBoundingClientRect();
-  return { x: event.clientX - rect.left, y: event.clientY - rect.top };
-}
-
-/** Full-canvas pointer layer for model tap and box-select (used when no sketch is open). */
-export function ModelSelectLayer(props: ModelSelectLayerProps): ReactElement | null {
-  const [start, setStart] = useState<{ x: number; y: number } | null>(null);
-  const [box, setBox] = useState<ModelSelectBox | null>(null);
-
+function useEscapeClearsBox(
+  armed: boolean,
+  setStart: (value: null) => void,
+  setBox: (value: null) => void,
+): void {
   useEffect(() => {
-    if (start === null) return undefined;
+    if (!armed) return undefined;
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return;
       event.preventDefault();
@@ -43,7 +42,28 @@ export function ModelSelectLayer(props: ModelSelectLayerProps): ReactElement | n
     return () => {
       window.removeEventListener('keydown', onKeyDown, true);
     };
-  }, [start]);
+  }, [armed, setStart, setBox]);
+}
+
+function selectMode(
+  event: { readonly shiftKey: boolean; readonly ctrlKey: boolean; readonly metaKey: boolean },
+  multi: boolean,
+): ModelSelectMode {
+  if (event.ctrlKey || event.metaKey) return 'toggle';
+  if (event.shiftKey || multi) return 'add';
+  return 'replace';
+}
+
+function localPoint(event: ReactPointerEvent<HTMLDivElement>): { x: number; y: number } {
+  const rect = event.currentTarget.getBoundingClientRect();
+  return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+}
+
+/** Full-canvas pointer layer for model tap and box-select (used when no sketch is open). */
+export function ModelSelectLayer(props: ModelSelectLayerProps): ReactElement | null {
+  const [start, setStart] = useState<{ x: number; y: number } | null>(null);
+  const [box, setBox] = useState<ModelSelectBox | null>(null);
+  useEscapeClearsBox(start !== null, setStart, setBox);
 
   if (!props.enabled) {
     return null;
@@ -65,6 +85,7 @@ export function ModelSelectLayer(props: ModelSelectLayerProps): ReactElement | n
       }}
       onPointerMove={(event) => {
         if (start === null) {
+          props.onHover?.(localPoint(event));
           return;
         }
         const now = localPoint(event);
@@ -75,16 +96,19 @@ export function ModelSelectLayer(props: ModelSelectLayerProps): ReactElement | n
         event.preventDefault();
         setBox({ x1: start.x, y1: start.y, x2: now.x, y2: now.y });
       }}
+      onPointerLeave={() => {
+        props.onHoverEnd?.();
+      }}
       onPointerUp={(event) => {
         if (start === null) {
           return;
         }
         const now = localPoint(event);
-        const additive = props.multi || event.shiftKey;
+        const mode = selectMode(event, props.multi);
         if (box !== null) {
-          props.onBox({ ...box, x2: now.x, y2: now.y }, additive);
+          props.onBox({ ...box, x2: now.x, y2: now.y }, mode);
         } else {
-          props.onTap(now, additive);
+          props.onTap(now, mode);
         }
         setStart(null);
         setBox(null);
@@ -92,8 +116,9 @@ export function ModelSelectLayer(props: ModelSelectLayerProps): ReactElement | n
     >
       {box !== null ? (
         <div
-          className="model-select-box"
+          className={`model-select-box${box.x2 < box.x1 ? ' model-select-box--crossing' : ''}`}
           data-testid="model-select-box"
+          data-mode={box.x2 < box.x1 ? 'crossing' : 'inside'}
           style={{
             left: Math.min(box.x1, box.x2),
             top: Math.min(box.y1, box.y2),

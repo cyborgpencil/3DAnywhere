@@ -1,6 +1,20 @@
 import type { ReactNode } from 'react';
 import type { Tool } from '@3da/core';
+import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type { BottomTabItem, RailToolItem, SketchScreenProps } from '@3da/ui';
+import {
+  classifyContextTarget,
+  clipboardHasItems,
+  copyDesktopSelection,
+  deleteDesktopSelection,
+  duplicateDesktopSelection,
+  hideDesktopSelection,
+  pasteDesktopClipboard,
+  promptDesktopMove,
+  toggleDesktopGrid,
+  toggleDesktopSnap,
+  type DesktopEditContext,
+} from './desktopActions';
 import { formatViewLabel } from '../../features/view-cube/src/index';
 import type { AppRuntime } from './runtime';
 import {
@@ -48,7 +62,78 @@ export type AssembleSketchScreenDeps = {
   readonly onSelectModeSketch: () => void;
   readonly onSelectModePart: () => void;
   readonly onSelectBottomTab: (tab: BottomTabItem) => void;
+  readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+  readonly solids: readonly WorldSolidMesh[];
+  readonly selectedSolids: readonly ModelSelectionRef[];
+  readonly setSelectedSolids: (fn: (current: ModelSelectionRef[]) => ModelSelectionRef[]) => void;
+  readonly extrudeOpen: boolean;
 };
+
+function canvasContextBindings(
+  deps: AssembleSketchScreenDeps,
+  desktop: DesktopEditContext,
+  ui: AssembleSketchScreenDeps['ui'],
+  chrome: AssembleSketchScreenDeps['chrome'],
+): Pick<SketchScreenProps, 'onCanvasContextMenu' | 'cursorReadout' | 'contextActions'> {
+  return {
+    onCanvasContextMenu: (pos) => {
+      deps.runtime.idleNodeController.dismissPendingBlockedFix();
+      ui.setButtonHint(null);
+      deps.step2.clearSelection();
+      ui.setContextTarget(classifyContextTarget(desktop, pos));
+      ui.setContextMenuPos(pos);
+      ui.setOpenMenu('canvas-context');
+    },
+    cursorReadout: chrome.cursorReadout,
+    contextActions: {
+      target: ui.contextTarget,
+      canPaste: clipboardHasItems(deps.runtime.store),
+      onMove: () => {
+        promptDesktopMove(desktop);
+      },
+      onDuplicate: () => {
+        duplicateDesktopSelection(desktop);
+      },
+      onCopy: () => {
+        copyDesktopSelection(desktop);
+      },
+      onPaste: () => {
+        pasteDesktopClipboard(desktop);
+      },
+      onConstruct: () => {
+        desktop.onConstruct();
+      },
+      onHide: () => {
+        hideDesktopSelection(desktop);
+      },
+      onDelete: () => {
+        deleteDesktopSelection(desktop);
+      },
+      onToggleGrid: () => {
+        toggleDesktopGrid(deps.runtime);
+      },
+      onToggleSnap: () => {
+        toggleDesktopSnap(deps.runtime);
+      },
+    },
+  };
+}
+
+function desktopContext(deps: AssembleSketchScreenDeps): DesktopEditContext {
+  return {
+    runtime: deps.runtime,
+    sketchOpen: deps.rt.doc.activeSketchId !== null && !deps.extrudeOpen,
+    toolBusy: deps.rt.toolSnapshot.activeToolId !== null,
+    solids: deps.solids,
+    selectedSolids: deps.selectedSolids,
+    setSelectedSolids: (next) => {
+      deps.setSelectedSolids(() => next);
+    },
+    showToast: deps.showToast,
+    setOpenMenu: deps.ui.setOpenMenu,
+    onConstruct: deps.railCallbacks.onConstruct ?? (() => undefined),
+  };
+}
 
 /** Assembles the flat props object consumed by SketchScreen and composeModelScreenProps. */
 export function assembleSketchScreenProps(
@@ -58,6 +143,7 @@ export function assembleSketchScreenProps(
   'canvasRef' | 'updatePrompt' | 'recoveryPrompt' | 'storageFullBanner' | 'extraChildren'
 > & { readonly viewChrome: ReactNode } {
   const { rt, ui, vm, chrome } = deps;
+  const desktop = desktopContext(deps);
   return {
     viewport: rt.viewport,
     projectName: rt.doc.name,
@@ -77,13 +163,7 @@ export function assembleSketchScreenProps(
     dragBlocked: Boolean(rt.idleNode.dragState?.blocked),
     dragBlockerIds: rt.idleNode.dragState?.blockerIds ?? [],
     contextMenuPos: ui.contextMenuPos,
-    onCanvasContextMenu: (pos) => {
-      deps.runtime.idleNodeController.dismissPendingBlockedFix();
-      ui.setButtonHint(null);
-      deps.step2.clearSelection();
-      ui.setContextMenuPos(pos);
-      ui.setOpenMenu('canvas-context');
-    },
+    ...canvasContextBindings(deps, desktop, ui, chrome),
     hint: vm.hint,
     toast: deps.toast,
     buttonHint: ui.buttonHint,

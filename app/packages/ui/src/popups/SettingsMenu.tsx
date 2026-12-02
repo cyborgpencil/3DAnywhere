@@ -84,6 +84,15 @@ export function SettingsMenu({ appVersion = '0.0.0', ...props }: SettingsMenuPro
       />
       <SvgMenuItems menu="settings" onImport={props.onImportSvg} onExport={props.onExportSvg} />
       <RecentAndSnapshotsSections {...props} />
+      {props.onToggleUnits ? (
+        <MenuActionItem
+          testId="settings-units"
+          label={`Units: ${props.displayUnit === 'in' ? 'in' : 'mm'}`}
+          tag="toggle"
+          tooltip="Toggle millimetres and inches"
+          onClick={props.onToggleUnits}
+        />
+      ) : null}
       <div className="morem__hd">APP</div>
       <MenuActionItem
         testId="settings-command-search"

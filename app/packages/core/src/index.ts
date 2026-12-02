@@ -102,6 +102,16 @@ export {
 } from './commands/treeCommands';
 
 export { duplicateNodeCommand } from './commands/treeDuplicate';
+
+export {
+  PASTE_OFFSET_MM,
+  buildCloneSketchEntitiesCommands,
+  buildDeleteBodyCommands,
+  buildDeleteSketchEntitiesCommands,
+  buildDuplicateBodyCommands,
+  findBodyForFeature,
+  type ClonedEntities,
+} from './commands/entityClipboard';
 export { renameProjectCommand } from './commands/projectCommands';
 
 export {
