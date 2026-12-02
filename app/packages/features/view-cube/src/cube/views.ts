@@ -393,10 +393,10 @@ function isoFromFaces(a: CubeFace, b: CubeFace, c: CubeFace): NamedView {
   return 'iso-sw';
 }
 
-/** Default 3D-view camera when entering 3D / Part view from Sketch. */
+/** Default 3D-view camera when entering 3D / Part view from Sketch (FRONT, RIGHT, TOP visible). */
 export function defaultIsoCamera(camera: CameraState): CameraState {
   return cameraForNamedView(
-    'iso-ne',
+    'iso-se',
     camera.target,
     cameraDistance(camera),
     camera.projection,

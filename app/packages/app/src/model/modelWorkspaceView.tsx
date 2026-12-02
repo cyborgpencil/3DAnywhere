@@ -10,6 +10,9 @@ export type ExtrudePadBindings = {
   readonly editingFieldKey: string | null;
   readonly editingBuffer: string;
   readonly padInvalid: boolean;
+  readonly showKeypadButton?: boolean | undefined;
+  readonly padVisible?: boolean | undefined;
+  readonly onTogglePad?: (() => void) | undefined;
   readonly onOpenField: (key: 'extrude-distance' | 'extrude-thickness') => void;
   readonly onPadKey: (key: NumberPadKey) => void;
   readonly onPadNext: () => void;
@@ -68,6 +71,9 @@ function createModelChromeRenderer(v: ModelViewBindings) {
       editingBuffer={pad.editingBuffer}
       editingName={v.editingName}
       canApply={v.canApply && !pad.padInvalid}
+      showKeypadButton={pad.showKeypadButton}
+      padVisible={pad.padVisible}
+      onTogglePad={pad.onTogglePad}
       onOpenField={pad.onOpenField}
       onPadKey={pad.onPadKey}
       onPadNext={pad.onPadNext}

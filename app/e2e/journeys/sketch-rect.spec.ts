@@ -4,7 +4,7 @@ import {
   addSketchDimensionCommand,
   addSketchEntityCommand,
 } from '@3da/core';
-import { createHarnessClient, createInputDriver } from '../drivers';
+import { createHarnessClient, createInputDriver, enterNumericValue } from '../drivers';
 import { buildExpectedResetDoc } from '../fixtures/sketchParityDoc';
 
 const EXPECTED_RECT_DOC = buildExpectedResetDoc((sketchId, nextId) => {
@@ -126,19 +126,39 @@ test.describe('sketch.rect input parity journey', () => {
       await driver.tap({ dx: 120, dy: -80 });
 
       await page.getByTestId('popup-field-width').click();
-      await expect(page.getByTestId('number-pad')).toBeVisible();
-      await page.getByTestId('numpad-key-6').click();
-      await page.getByTestId('numpad-key-0').click();
-      await page.getByTestId('numpad-next').click();
-      await page.getByTestId('numpad-key-4').click();
-      await page.getByTestId('numpad-key-0').click();
-      await page.getByTestId('numpad-done').click();
+      if (driver.kind === 'mouse') {
+        await expect(page.getByTestId('popup-input-width')).toBeFocused();
+      }
+      await enterNumericValue(page, driver.kind, '60', 'next');
+      await enterNumericValue(page, driver.kind, '40', 'done');
 
       await expect(page.getByTestId('number-pad')).toHaveCount(0);
       await expect(page.getByTestId('popup-field-width')).toContainText('60.00');
       await expect(page.getByTestId('popup-field-height')).toContainText('40.00');
       await expect(page.getByTestId('canvas-field-width')).toContainText('60.00');
       await expect(page.getByTestId('canvas-field-height')).toContainText('40.00');
+
+      if (driver.kind === 'mouse') {
+        await expect(page.getByTestId('popup-input-startX')).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.getByTestId('popup-input-startY')).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.getByTestId('popup-option-type-2-point-corner')).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.getByTestId('tool-popup-cancel')).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.getByTestId('tool-popup-apply')).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.getByTestId('popup-field-width')).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(page.getByTestId('tool-popup-apply')).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(page.getByTestId('tool-popup-cancel')).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(page.getByTestId('popup-option-type-2-point-corner')).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(page.getByTestId('popup-field-startY')).toBeFocused();
+      }
 
       // Tapping empty space shrinks the dialog to a pill without committing; tapping it expands again.
       await driver.tap({ dx: 200, dy: -180 });
@@ -157,7 +177,13 @@ test.describe('sketch.rect input parity journey', () => {
       await expect(page.getByTestId('tool-popup')).toBeVisible();
       await expect(page.getByTestId('tool-popup-pill')).toHaveCount(0);
 
-      await page.getByTestId('tool-popup-apply').click();
+      if (driver.kind === 'mouse') {
+        await page.getByTestId('popup-field-height').click();
+        await expect(page.getByTestId('popup-input-height')).toBeFocused();
+        await enterNumericValue(page, driver.kind, '40', 'apply');
+      } else {
+        await page.getByTestId('tool-popup-apply').click();
+      }
 
       // Tool stays active after Apply; Part mode Extrude is enabled because a closed profile exists.
       await expect(page.getByTestId('rail-tool-sketch.rect')).toHaveAttribute(

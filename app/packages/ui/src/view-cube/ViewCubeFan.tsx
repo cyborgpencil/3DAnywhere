@@ -29,7 +29,7 @@ function fanMetaFor(id: FanSlotId, props: ViewToolsProps): FanBtnMeta {
     case 'look-at':
       return { label: 'Look at…', icon: 'lookAt', onClick: props.onLookAt };
     case 'fit':
-      return { label: 'Fit all', icon: 'fitAll', onClick: props.onFitAll };
+      return { label: 'Fit all (F)', icon: 'fitAll', onClick: props.onFitAll };
     case 'roll-left':
       return {
         label: 'Rotate 90° CCW',

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { addSketchDimensionCommand, addSketchEntityCommand, getSketchNode } from '@3da/core';
-import { createHarnessClient, createInputDriver } from '../drivers';
+import { createHarnessClient, createInputDriver, enterNumericValue } from '../drivers';
 import { buildExpectedResetDoc } from '../fixtures/sketchParityDoc';
 
 const EXPECTED_NODE_DOC = buildExpectedResetDoc((sketchId, nextId) => {
@@ -40,9 +40,7 @@ test.describe('sketch.node input parity and snap toggle journey', () => {
 
       await driver.tap({ dx: 40, dy: -40 });
       await page.getByTestId('popup-field-y').click();
-      await page.getByTestId('numpad-key-2').click();
-      await page.getByTestId('numpad-key-5').click();
-      await page.getByTestId('numpad-done').click();
+      await enterNumericValue(page, driver.kind, '25', 'done');
 
       await page.getByTestId('tool-popup-apply').click();
       expect(await harness.readDocument()).toEqual(EXPECTED_NODE_DOC);

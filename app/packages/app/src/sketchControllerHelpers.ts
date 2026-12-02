@@ -15,7 +15,11 @@ import type {
   ToastMessage,
   useBackNavigation,
 } from '@3da/ui';
-import { defaultIsoCamera, lookAtPlaneFrame } from '../../features/view-cube/src/index';
+import {
+  defaultIsoCamera,
+  lookAtPlaneFrame,
+  type LookAtSolid,
+} from '../../features/view-cube/src/index';
 import { findSketchForExtrude } from '../../features/extrude/src/index';
 import { jumpCameraTo } from './cameraAnimation';
 import type { AppRuntime } from './runtime';
@@ -193,8 +197,9 @@ export function buildRailAndMenuCallbacks(deps: {
   readonly pad: ReturnType<typeof useNumberPadControls>;
   readonly step2: ReturnType<typeof useStep2Controller>;
   readonly handlers: SketchToolHandlers;
+  readonly solids?: readonly LookAtSolid[] | undefined;
 }) {
-  const { runtime, setOpenMenu, pad, step2, handlers } = deps;
+  const { runtime, setOpenMenu, pad, step2, handlers, solids } = deps;
   const toggleMenu = (kind: OpenMenuKind) => (): void => {
     pad.clearPad();
     setOpenMenu((c) => (c === kind ? 'none' : kind));
@@ -240,7 +245,7 @@ export function buildRailAndMenuCallbacks(deps: {
     },
     onAddSketch: toggleMenu('new-sketch'),
     onFitAll: () => {
-      applyFitAll(runtime);
+      applyFitAll(runtime, solids);
     },
     onCloseContextMenu: () => {
       setOpenMenu('none');
@@ -334,6 +339,8 @@ export function buildPanelAndDialogProps(deps: {
     activeToolPanel,
     numberPad: {
       state: pad.padState,
+      visible: pad.padVisible,
+      showToggleButton: rt.lastInputDevice === 'mouse',
       hasNextField:
         pad.padState !== null &&
         pad.padState.fieldKey !== 'snapGridSize' &&
@@ -342,6 +349,7 @@ export function buildPanelAndDialogProps(deps: {
       onKey: pad.handlePadKey,
       onNext: pad.handlePadNext,
       onDone: pad.handlePadDone,
+      onToggleVisible: pad.togglePadVisible,
     },
     leaveToolPrompt: buildLeaveToolPromptProps(
       runtime,

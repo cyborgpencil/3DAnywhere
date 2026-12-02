@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { addSketchDimensionCommand, addSketchEntityCommand } from '@3da/core';
-import { createHarnessClient, createInputDriver } from '../drivers';
+import { createHarnessClient, createInputDriver, enterNumericValue } from '../drivers';
 import { buildExpectedResetDoc } from '../fixtures/sketchParityDoc';
 
 const EXPECTED_CIRCLE_DOC = buildExpectedResetDoc((sketchId, nextId) => {
@@ -48,9 +48,7 @@ test.describe('sketch.circle input parity journey', () => {
       await driver.tap({ dx: 40, dy: -40 });
 
       await page.getByTestId('popup-field-diameter').click();
-      await page.getByTestId('numpad-key-3').click();
-      await page.getByTestId('numpad-key-0').click();
-      await page.getByTestId('numpad-done').click();
+      await enterNumericValue(page, driver.kind, '30', 'done');
 
       await page.getByTestId('tool-popup-apply').click();
       await expect(page.getByTestId('canvas-overlays')).toContainText('Profile 1 · closed');

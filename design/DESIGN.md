@@ -1,6 +1,6 @@
 # DESIGN.md - 3DAnywhere design and UX/UI
 
-Last updated: 2026-11-30
+Last updated: 2026-12-01
 
 **Main UI v2 (2026-11-29; confirmed as the complete shell replacement 2026-11-30):** the inner-screen layout is **side rails only, with no top bar** (inspired by Nomad Sculpt's vertical tool columns on both edges, size/strength sliders by the thumb, and floating quick buttons on the canvas, and Onshape's feature list panel, Sketch/Part mode switch, typed feature dialog, and bottom tabs). It replaces the old top rail and thumb-rail layout completely across §§2, 4, and 8. The frame registry is in `README.md`.
 
@@ -49,8 +49,8 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **Bottom tabs:** a thin strip along the bottom edge for open parts and sketches, **`+`** to start a new sketch, and **Files · `<Project>`** on the right (opens project and file commands).
 - **Feature / tool dialog:** a floating card near the active rail with typed values, segmented controls, and `✗ Cancel` / `✓ OK` at the bottom. That pair is the only confirm / cancel; there is **no floating Apply / Cancel**. There is **no title** at the top of the dialog (for example no "Extrude" or "Rectangle" heading); field row labels (`Depth`, `Direction` with flip button, `Result`, `Width`, `Height`) stay.
 - **Hint / status pill:** one shared pill at the **top center** of the canvas. When idle it reads `<Project> · <Part or Sketch> · <Tool>` (tool in turquoise, `Untitled` fallback); during a hover/press it names the control, and also displays transient toasts, conflict warnings, and engine loading status.
-- **View cube and fan:** at the **bottom right**, just left of the right rail and above the bottom tabs (`84 px` cube that turns with the camera (labels FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM on the faces in view; tap a face to lock that view in Ortho), `Shift+click` for opposite faces, and the redesigned fan: `Ortho | Persp` two-segment toggle, `90° CCW`, `90° CW`, `Fit`, and `Look at…`; `view-cube-01-rotate-lock.png`, Slice 1 built; camera-synced cube & face lock in Slices 2–3; §8). Screen-fixed bottom-left XYZ **axis triad**.
-- **Number pad:** the **app's own number pad** (not the phone keyboard), lower right, right of the crease, clear of the right rail, `STR` slider, and view-cube fan (2026-11-27, confirmed 2026-11-28). Keys and math: §5 Typed sizes.
+- **View cube and fan:** at the **bottom right**, just left of the right rail and above the bottom tabs (`72 px`-edge cube in a `128 px` SVG, half-edge `36 px`, `13 px` bold labels, that turns with the camera — labels FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM on the faces in view; tap a face to lock that view in Ortho; `Shift+click` for opposite faces; and the redesigned fan: `Ortho | Persp` two-segment toggle, `90° CCW`, `90° CW`, `Fit`, and `Look at…`; `view-cube-01-rotate-lock.png`, §8). Screen-fixed bottom-left XYZ **axis triad**.
+- **Number pad:** the **app's own number pad** (not the phone keyboard), lower right, right of the crease, clear of the right rail, `STR` slider, and view-cube fan (2026-11-27, confirmed 2026-11-28). On **touch and pen** (inner screen), focusing any numeric field opens the pad immediately. On **desktop** (mouse or keyboard, decided 2026-12-01), the pad stays hidden by default so values are typed directly on the hardware keyboard (`desk-01-sketch-main.png`), and a small `28 × 28 px` keypad button (`Show number pad`, no shortcut) at the right end of the focused field row opens or closes the pad on demand. Keys and math: §5 Typed sizes.
 - **Canvas:** the camera faces the sketch plane while drawing. A 5 mm grid, with red and green axes at the origin.
 - **Look:** unchanged (§3): graphite dark theme, turquoise major accent, orange minor accent.
 
@@ -60,14 +60,14 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **V2 desktop reference:** `design\desktop\mockups\desk-01-sketch-main.png` (`1280 × 720` CSS px, decided 2026-11-30). On larger screens (up to the `2560 × 1600` target at 100% scaling), `--shell-scale` scales shell chrome smoothly up to `1.5×` so rails, dialogs, text, and controls remain comfortable without overlapping.
 - **Same two rails, desktop density:** `LeftRail` and `RightRail` stay on the left and right edges at desktop density (`46 px` rail buttons, labels at least `11 px`), with the same `SIZE`/`STR` sliders, `Features` / `Outliner` pull tabs, top-center `StatusPill`, bottom tabs (`Files · <Project>`), and bottom-right view cube + 6-button fan. No top rail and no horizontal toolbar.
 - **Floating dialogs & menus:** tool and Extrude dialogs float near the active left rail; `Snap`, `Show`, and `Settings` open next to the right rail; `Features` slides out on the left and `Outliner` slides out on the right.
-- **Typed values:** clicking a numeric field lets the hardware keyboard type straight away (digits, `.`, `−`, math, `Backspace`, `Tab` = Next, `Enter` = OK). Whether the app number pad also opens on desktop mouse focus is an open question (§15).
+- **Typed values:** clicking a numeric field (dialog field, Extrude depth/thickness, canvas field, Snap grid size, or dimension value label) focuses the field with an active text caret and highlight so the hardware keyboard types straight away (digits, `.`, `−`, math such as `20+5`, `Backspace`, `Tab` / `Shift+Tab` = step through dialog controls or `Next` when the on-screen pad is open, `Enter` = commit and apply the dialog when `✓ OK` is enabled or commit only when disabled, `Esc` = cancel field edit). The on-screen number pad stays hidden on desktop; a `28 × 28 px` keypad button at the right end of the focused field row (`Show number pad`, no shortcut) opens and closes the pad on demand and keeps it visible for the rest of that dialog once opened (§15). Touch and pen keep opening the pad immediately.
 - **Touch and pen → mouse, wheel and keys:**
   - With a tool on, **left-click and drag** (or click to place) does what a finger or the stylus does when drawing.
   - With no tool on, **left-click a node to select it, then drag it**; left-click on empty space does not orbit.
   - **Middle-drag orbits, the wheel (or Ctrl+wheel trackpad pinch) zooms at the pointer, Shift+middle-drag pans** (Blender-style, decided 2026-11-30; §14).
   - **Esc** closes an open popup, menu, or panel first; then cancels an active drag or leaves the active tool (with Apply / Discard when there is unapplied work); Esc never quits the app.
   - **Hover previews** (snap and highlight) follow the mouse cursor, **no touch loupe** appears on mouse drags, and mouse hover / keyboard focus shows `400 ms` tooltips with shortcuts.
-  - Shortcuts follow the starter map in §14 (`L`, `R`, `C`, `A`, `N`, `D`, `E`, `P`, `-`, `Ctrl+Z`, `Ctrl+Y`, `Ctrl+S`).
+  - Shortcuts follow the starter map in §14 (`L`, `R`, `C`, `A`, `N`, `D`, `E`, `P`, `=` / `+`, `-`, `F` / `Home`, `Ctrl+Z`, `Ctrl+Y`, `Ctrl+S`).
 
 ### Desktop UI/UX rules (every change, 2026-11-30)
 
@@ -82,14 +82,15 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
   - _Guess:_ Shift+F10 and the Menu key open the same menu for the selected item.
 - **Keyboard:**
   - The §14 shortcut map is the only map. Every key in it must work; a key that does nothing yet is not bound (no swallowed keys, so unbound shortcuts never block the browser).
+  - Desktop view keys: `=` and `+` (any Shift state, no Ctrl/Alt) zoom in around the canvas centre mirroring `-` zoom out; `Ctrl`/`Cmd` + `=`/`-` stay with the browser for page zoom; `F` and `Home` (no modifiers) run Fit all matching the fan's `Fit all (F)` action and tooltip.
   - Shortcuts are off while typing in a text field, except Esc. Shortcut letters are shown in tooltips and, later, in command search.
-  - Inside a tool or feature dialog: **Enter = ✓ OK** (when allowed), **Esc** follows the order in §4 above, **Delete / Backspace** delete the selection, **Ctrl+Z / Ctrl+Y** step back and forward (§14 Undo and redo).
+  - Inside a tool or feature dialog (`ToolPopup`, `ExtrudePanel`): **Enter** in an editing numeric field commits the value and applies the dialog (`✓ OK`) when `OK` is enabled (or commits only when `OK` is disabled), and **Enter** on a focused closed numeric field button applies the dialog too; **Enter** on focused `Cancel`, `OK`, segmented control, flip, constrain, or keypad buttons activates that button natively; multi-step tools (such as `Line`, `Rectangle`, `Circle`, `Arc`, `Node`, `Dimension`) stay active after apply; **Esc** follows the order in §4 above, **Delete / Backspace** delete the selection, **Ctrl+Z / Ctrl+Y** step back and forward (§14 Undo and redo).
   - **Esc during a mouse drag cancels the drag and puts the geometry back** (decided 2026-11-30).
 - **Dialogs and focus:**
-  - Opening a feature dialog or prompt moves keyboard focus into it (the first field, or the safe button in a prompt). Tab and Shift+Tab move through fields and buttons in visual order. Closing it returns focus to the canvas or the control that opened it.
+  - Opening a feature dialog or prompt moves keyboard focus into it (the first field, or the safe button in a prompt). On desktop with the on-screen pad hidden, `Tab` and `Shift+Tab` move through every enabled dialog control in visual order (numeric fields, segmented controls, flip/constrain buttons, `Cancel`, `OK`) and wrap inside the dialog; leaving an editing numeric field via `Tab` / `Shift+Tab` commits any typed value, opens the adjacent numeric field for typing (or moves focus directly to the adjacent button), and skipping past an untouched field leaves it uncommitted. When the on-screen pad is open via the keypad button, `Tab` keeps the pad `Next` numeric-field cycle. Closing a dialog returns focus to the canvas or the control that opened it; exiting a field edit without closing the dialog returns focus to that field's button on desktop.
   - Confirm prompts (Apply / Discard, Leave app, auto-fix) keep focus inside until answered (WAI-ARIA modal dialog pattern).
   - Every focusable control shows a visible focus ring (2 px turquoise, as on the rail buttons). A panel or popup never covers the focused control.
-- **Typed values:** a click on a size field puts the cursor in it so the hardware keyboard types straight away (digits, `.`, `−`, math, Backspace, Tab = Next, Enter = Done). Whether the app number pad also opens on desktop mouse focus is an open question (§15).
+- **Typed values:** a click on a size field (or dimension value label) puts the cursor in it so the hardware keyboard types straight away (digits, `.`, `−`, math, `Backspace`, `Tab` / `Shift+Tab` = walk dialog controls or pad `Next` when the pad is open, `Enter` = commit and apply dialog when `OK` is enabled, `Esc` = cancel field edit). The on-screen number pad stays hidden on desktop; a `28 × 28 px` keypad button (`Show number pad`, no shortcut) at the right end of the focused field row opens or closes the pad on demand (`Esc` hides the pad first without leaving the field, and once opened the pad stays visible for the rest of that dialog). Touch and pen keep opening the pad on field focus as before.
 - **Mouse and wheel navigation follows Blender** (decided 2026-11-30): wheel zooms at the pointer, middle-drag orbits, Shift+middle-drag pans, and left-drag on empty space never orbits (§4 above, §14). Blender is the reference for future navigation choices. _Later option:_ Blender-style numpad / keyboard view keys (front, side, top, persp / ortho toggle). A trackpad pinch (Ctrl+wheel in Chrome) zooms the same way. The view cube and the view fan are the button-only way to orbit, so no mouse gesture is required.
 - **Size and density:**
   - Pointer targets are at least **24 × 24 CSS px** (WCAG 2.5.8); rail buttons are `46 px` tall (`66–74 px` wide) on the desktop.
@@ -110,7 +111,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 - **Colours:** graphite canvas `#1b1e21`, panel `#262a2e`, elevated surface `#2f3439`, border line `#3a4046`, primary text `#d9dde1`, muted text `#8b939b`, geometry `#e9ecef`, major accent turquoise `#2ec4c6`, minor accent orange `#ff8a3d`, snap green `#5cf07c`. Frames: `main-ui-inner-v2.png`, `sketch-2-auto-constraints-v1.png`, `sketch-9-over-constraint-v1.png`, `desk-01-sketch-main.png`.
 - **Typography:** `Inter` (`Inter, system-ui, ... sans-serif`); desktop rail/control labels at least `11 px`, inner-screen rail labels `9.5 px`, dialog row labels `12 px`, numeric fields `13 px`. Frames: `main-ui-inner-v2.png`, `desk-01-sketch-main.png`.
 - **Bottom tabs:** `40 px` tall inner / `38 px` desktop (`14 px` radius), active tab has `#2f3439` fill with a turquoise bottom indicator and dot, inactive tabs have grey dots, `+` button, and `Files · <Project>` on the right. Frames: `main-ui-inner-v2.png`, `desk-01-sketch-main.png`.
-- **View cube + fan (bottom right):** `84 px` camera-synced cube (faces in view labelled, axis-tinted edges, locked face lit with a lock badge) just left of the right rail and above the bottom tabs, with the fan (`Ortho | Persp` toggle, `90° CCW`, `90° CW`, `Fit`, `Look at…`). Frames: `view-cube-01-rotate-lock.png`, `main-ui-inner-v2.png`, `desk-01-sketch-main.png`.
+- **View cube + fan (bottom right):** `72 px`-edge (`128 px` SVG, half-edge `36 px`, `13 px` bold labels) camera-synced cube (faces in view labelled, axis-tinted edges, locked face lit with a lock badge) just left of the right rail and above the bottom tabs, with the fan (`Ortho | Persp` toggle, `90° CCW`, `90° CW`, `Fit`, `Look at…`). Frames: `view-cube-01-rotate-lock.png`, `main-ui-inner-v2.png`, `desk-01-sketch-main.png`.
 - **Sliders:** vertical `SIZE` capsule on the inner edge of the left rail (turquoise) and `STR` capsule on the inner edge of the right rail (orange; `26 px` wide inner / `32 px` desktop); `STR` hides when the Outliner or right menus are open. Frames: `main-ui-inner-v2.png`, `main-ui-inner-v2-outliner.png`, `desk-01-sketch-main.png`.
 - **Pull tabs:** `16 px` inner / `24 px` desktop × `60–64 px` rounded edge tabs flush to the inner edge of the left rail (`Features`) and right rail (`Outliner`). Frames: `main-ui-inner-v2.png`, `main-ui-inner-v2-outliner.png`.
 
@@ -209,7 +210,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 
 - **No top bar:** status and tool/button hints show in the top-center hint/status pill (§4).
 - **The view cube does most of the navigation on the phone.** Tap a face (`TOP`, `FRT`, `RGT`, or `Shift+click` for opposite back/left/bottom faces), edge, or corner to snap to that view (face → that view, edge → 45° view, corner → iso view). Named-view snaps (cube face/edge/corner, Look at, Home, Fit all, roll, Part-mode iso, and New sketch look-at) animate over **200 ms ease-out** (decided 2026-11-29). With **reduce motion** on (`prefers-reduced-motion: reduce`), snaps are instant (decided 2026-11-29). Orbit, pan, or zoom during a snap cancels it and takes over. Zoom +/−, Persp / Ortho, and cube or empty-space drag stay instantaneous. Drag the cube to orbit; a press becomes an orbit drag after **4 px** of travel (decided 2026-11-29), otherwise it is a tap.
-- **View fan (`84 px` cube + fan):** the cube sits at the **bottom right**, just left of the right rail and above the bottom tabs (`view-cube-01-rotate-lock.png`, `main-ui-inner-v2`, `desk-01-sketch-main`), with axis-tinted edges (X red, Y green, Z blue). Up and left of the cube sit the **Ortho | Persp** two-segment toggle (active segment lit in turquoise), **90° CCW**, **90° CW**, **Fit**, and **Look at…** (`Iso`, `Zoom`, and `Home` removed; pinch / wheel / `Ctrl+wheel` zoom stay). Projection toggle (**P**) and zoom out (**−**) remain in `DEFAULT_KEYMAP` (§14). Hovering or pressing any fan control names it in the top-center hint pill (and shows desktop tooltips with shortcuts). A screen-fixed XYZ **axis triad** sits at the bottom left, clear of the left rail and `SIZE` slider.
+- **View fan (`72 px`-edge cube, `128 px` SVG + fan):** the cube sits at the **bottom right**, just left of the right rail and above the bottom tabs (`view-cube-01-rotate-lock.png`, `main-ui-inner-v2`, `desk-01-sketch-main`), with axis-tinted edges (X red, Y green, Z blue). Up and left of the cube sit the **Ortho | Persp** two-segment toggle (active segment lit in turquoise), **90° CCW**, **90° CW**, **Fit**, and **Look at…** (`Iso`, `Zoom`, and `Home` removed; pinch / wheel / `Ctrl+wheel` zoom stay). Projection toggle (**P**), zoom in (**=** / **+**), zoom out (**−**), and Fit all (**F** / **Home**) live in `DEFAULT_KEYMAP` (§14). Hovering or pressing any fan control names it in the top-center hint pill (and shows desktop tooltips with shortcuts, e.g. `Fit all (F)`). A screen-fixed XYZ **axis triad** sits at the bottom left, clear of the left rail and `SIZE` slider.
 
 ### 3D view, modes and planes _(decided 2026-11-27; frames `sketch-15-sketch-in-3d-view-v1`, `sketch-16-new-sketch-on-face-v1`)_
 
@@ -328,20 +329,22 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 
 - A **keyboard works on the phone and on the desktop** (§5). Phase 1 has a **Fusion / Blender-like shortcut map**, keyboard use on the phone, and a **command search** box (2026-11-28).
 - Already decided: **Esc** leaves a tool; for the mouse, middle-drag orbits, wheel zooms, Shift+middle pans.
-- **Starter shortcut map** (2026-11-28, updated 2026-11-30):
+- **Starter shortcut map** (2026-11-28, updated 2026-12-01):
 
-| Key                    | Action                                   |
-| ---------------------- | ---------------------------------------- |
-| Esc                    | Leave the tool / cancel drag / close menu |
-| Ctrl+Z                 | Undo                                     |
-| Ctrl+Y or Ctrl+Shift+Z | Redo                                     |
-| Delete / Backspace     | Delete the selection                     |
-| L, R, C, A, N, D       | Line, Rect, Circle, Arc, Node, Dimension |
-| E                      | Extrude                                  |
-| P                      | Persp / Ortho projection toggle          |
-| -                      | Zoom out                                 |
-| Ctrl+S                 | Export a `.3da` project file             |
-| / or Ctrl+K            | Command search (unbound until built)     |
+| Key                    | Action                                                       |
+| ---------------------- | ------------------------------------------------------------ |
+| Esc                    | Leave the tool / cancel drag / close menu                    |
+| Ctrl+Z                 | Undo                                                         |
+| Ctrl+Y or Ctrl+Shift+Z | Redo                                                         |
+| Delete / Backspace     | Delete the selection                                         |
+| L, R, C, A, N, D       | Line, Rect, Circle, Arc, Node, Dimension                     |
+| E                      | Extrude                                                      |
+| P                      | Persp / Ortho projection toggle                              |
+| = or +                 | Zoom in around canvas centre (`Ctrl/Cmd+=` stays in browser) |
+| -                      | Zoom out around canvas centre (`Ctrl/Cmd+-` stays in browser)|
+| F or Home              | Fit all                                                      |
+| Ctrl+S                 | Export a `.3da` project file                                 |
+| / or Ctrl+K            | Command search (unbound until built)                         |
 
 - **Command search:** a box that filters tools and commands by name. It will open from `/` or `Ctrl+K` and from **Settings** once built (`SettingsMenu` currently shows it disabled as "Later").
 
@@ -369,6 +372,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
   - **Desktop reference:** the desktop frame `desk-01-sketch-main.png` (`1280 × 720`) is the v2 desktop reference.
   - **Single source of truth:** one live document per topic. No backup, copy, or superseded versions of a doc or frame in the repo (no `.bak`, `-old`, `-v3` copies). When a new doc or frame replaces an old one, it becomes the only source of truth and the old one is deleted in the same change, after merging any unique content into the live doc. Every design decision is recorded here in §15 (Decided list, dated) as it lands. Applies to every future doc or design change.
 - **2026-11-30 (owner) — View cube redesign (frame `view-cube-01-rotate-lock.png`, approved):** the cube turns with the camera and the canvas shows the cube's view; tapping a face locks that view and switches to Ortho; while locked, a thumb drag on the cube still rotates freely; the fan is `Ortho | Persp` (replaces Iso), `90° CCW`, `90° CW`, `Fit`, `Look at…` (replaces Look at sketch; aims at the selection, else the origin, and the pill says `Looking at …`); Zoom (touch gestures instead) and Home are removed. Guesses made while building it are listed under Open questions.
+- **2026-12-01 (owner) — Desktop number pad on field focus:** on desktop (mouse or keyboard focus), the on-screen number pad stays hidden, values are typed directly on the hardware keyboard, and a small keypad button (`24 px` minimum target, `28 × 28 px` built) opens the pad on demand; touch and pen (the phone inner screen) are unchanged.
 - **2026-12-01 (owner) — Desktop behaviour is always guessed:** when a design leaves desktop behaviour open, follow desktop UI/UX conventions and record the choice as a guess here instead of waiting for an answer.
 - **2026-11-30 (owner) — Desktop UI/UX rules (§4 Desktop UI/UX rules):**
   - Navigation follows **Blender**: keep middle-drag orbit, Shift+middle pan, wheel zoom. Numpad / keyboard view keys are a later option.
@@ -385,8 +389,8 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 
 ### Open questions
 
-- **View cube redesign (owner approved frame `view-cube-01-rotate-lock.png` on 2026-11-30; Slices 1–2 built — fan, `Ortho | Persp` toggle, `Look at…`, camera-synced SVG cube, and face lock):**
-  - Decided / approved: `Ortho | Persp` two-segment toggle (active segment in turquoise; replaces `Iso`), `90° CCW` and `90° CW` about the view axis, `Fit`, and `Look at…` (replaces `Look at sketch`); `Zoom` and `Home` removed from the fan; `Look at…` aims at the selection (centre and normal for a face, AABB centre keeping view direction otherwise, or `0,0,0` when nothing is selected) and shows `Looking at <target>` in the pill; live camera-synced cube (`84 px` SVG with visible full-name faces and axis-tinted edges); face tap animates (`250 ms`, instant under reduced motion), switches to `Ortho`, and locks (`<Project> · <Face> locked · Ortho`, turquoise lit face + lock badge) while cube drag still rotates freely in `Ortho`.
+- **View cube redesign (owner approved frame `view-cube-01-rotate-lock.png` on 2026-11-30; Slices 1–2 + fixes built — fan, `Ortho | Persp` toggle, `Look at…`, camera-synced SVG cube, face lock, `iso-se` default 3D view, `72 px`-edge sizing, and full-scene `Fit`):**
+  - Decided / approved: `Ortho | Persp` two-segment toggle (active segment in turquoise; replaces `Iso`), `90° CCW` and `90° CW` about the view axis, `Fit`, and `Look at…` (replaces `Look at sketch`); `Zoom` and `Home` removed from the fan; `Look at…` aims at the selection (centre and normal for a face, AABB centre keeping view direction otherwise, or `0,0,0` when nothing is selected) and shows `Looking at <target>` in the pill; live camera-synced cube (`72 px` edge in a `128 px` SVG, half-edge `36 px`, `13 px` bold full-name faces, and axis-tinted edges); face tap animates (`250 ms`, instant under reduced motion), switches to `Ortho`, and locks (`<Project> · <Face> locked · Ortho`, turquoise lit face + lock badge) while cube drag still rotates freely in `Ortho`.
   - Slice 1 guesses (to confirm):
     - `Look at…` displays 1-based `Face N` / `Edge N` labels from 0-based kernel ids, `Looking at selection` when multiple model items are selected, and resolves priority as model selection > selected sketch point > Outliner selection (sketch/body/plane) > `origin`.
     - `Looking at <target>` uses the existing `3.2 s` transient toast in `StatusPill` (highlighting `<target>` in turquoise) and reuses the `250 ms` ease-out camera snap (instant under reduced motion).
@@ -395,8 +399,25 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
     - "Locked" blocks one-finger / pen canvas orbit (tool input, selection, box select, two-finger pan/pinch, and wheel zoom keep working); only cube drag or fan actions (`Fit`, `Look at…`, `90° CCW`, `90° CW`) move the view while keeping the lock; tapping another face re-locks to it; tapping `Persp` (or `P`) or re-tapping the locked face unlocks.
     - Desktop: clicking a face locks the same way; `Shift+click` locks the opposite face; middle-drag on canvas still orbits while locked (Blender style) and `Shift+middle-drag` still pans; left-drag on the cube rotates freely; `Esc` cancels a cube drag.
     - Per-tab lock state (Part or Sketch tab) is ephemeral (not saved in `.3da` project files), and entering a sketch clears the lock.
+  - View cube fixes guesses (2026-12-01, to confirm):
+    - Entering 3D / Part view or opening Extrude uses `iso-se` (`1, -1, 1`) so the canvas and cube show `FRONT`, `RIGHT`, and `TOP` matching `view-cube-01-rotate-lock.png`.
+    - Cube SVG is `128 × 128 px` (`CUBE_SVG_SCALE = 36`, `72 px` edge, `13 px` bold labels on all 6 faces including `BOTTOM`, `9 px` lock badge) inside a `226 × 222 px` card (`CUBE_ORIGIN_IN_CARD = { x: 76, y: 94 }`), with `0` extra bottom gap on the inner screen (`752 × 835`) so the card clears `STR` above and bottom tabs below, and `8 * scale` bottom gap on desktop (`1024 × 640`, `1280 × 720`, `2560 × 1600`) to stay clear of `STR`, `NumberPad`, and bottom tabs.
+    - `Fit` frames the world AABB of all visible solid meshes plus visible sketch geometry projected onto the camera's right/up axes (preserving look direction and up, filling `72%` of the smaller viewport side in Ortho and adjusting Persp camera distance for the 50° vertical FOV and aspect ratio with the same `72%` margin; empty scenes keep the `20 mm` fallback at the active plane origin); desktop canvas right-click `Fit all` uses the same full-scene framing.
+  - Desktop view keys guesses (2026-12-01, to confirm):
+    - `F` (Onshape/Fusion style) and `Home` (Blender style) run `Fit all` across all modes via the same handler as the fan `Fit` button, and the fan `Fit` tooltip / `aria-label` becomes `Fit all (F)` (context menu shows `F`).
+    - `=` and `+` (with or without `Shift`, no `Ctrl`/`Alt`) zoom in around the canvas centre by the same step as `-` zoom out (`1.15×`).
+    - `Ctrl`/`Cmd` + `=` / `-` remain unbound so Chrome keeps browser page zoom.
 
-- **Desktop number pad on field focus:** on desktop, focusing a dialog field with the mouse opens the on-screen number pad; the desktop frame `desk-01-sketch-main` shows no number pad — should the pad stay hidden on desktop (keyboard typing only) with a button to open it?
+- **Desktop hidden number pad guesses (2026-12-01, to confirm):**
+  - The desktop keypad toggle button (`28 × 28 px`, `Show number pad` tooltip and `aria-label`, no shortcut) sits at the right end of the actively focused field row (so unfocused dialogs match `desk-01-sketch-main.png`), and only renders on desktop mouse/keyboard input.
+  - Once opened via the keypad button, the on-screen pad stays visible across subsequent fields (`Tab` / `Next` / clicking another field) for the rest of that dialog until toggled off, closed with `Esc`, or the dialog closes / applies / cancels.
+  - On desktop while the pad is open, `Esc` closes the pad first without leaving the focused field; a second `Esc` cancels the active field edit and restores its prior value without closing the dialog.
+  - Typing a digit or math character directly while a numeric field button has keyboard focus starts editing that field immediately with that key.
+- **Desktop dialog Enter and Tab guesses (2026-12-01, to confirm):**
+  - On desktop, `Enter` on a focused closed numeric field button applies the dialog (when `OK` is enabled) instead of opening the field, while `Space` or typing a digit/math character opens the field for editing.
+  - The `Show number pad` keypad toggle button stays out of the `Tab` order (`tabIndex={-1}`) so `Tab` steps cleanly between fields, segmented controls, `Cancel`, and `OK` (the button stays clickable and `Enter`-activatable when focused).
+  - Tabbing or `Shift+Tab`bing into an adjacent numeric field from an editing field opens that field immediately for hardware keyboard typing; exiting an editing field without closing the dialog returns focus to that field's button so focus never drops to the page body.
+  - Tabbing past an untouched numeric field does not commit or lock its initial value.
 - **Step 2 dimension/constraint guesses to confirm:**
   - Canvas scale is 4 CSS px/mm at zoom 1.
   - The 11 constraint types and driving/reference types follow §7–8.

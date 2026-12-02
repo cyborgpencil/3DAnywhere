@@ -1,6 +1,6 @@
 import { memo, type KeyboardEvent, type ReactElement } from 'react';
 import type { CameraState } from '@3da/core';
-import { projectCubeFaces, type ProjectedCubeFace } from './cubeProjection';
+import { CUBE_SVG_SIZE, projectCubeFaces, type ProjectedCubeFace } from './cubeProjection';
 import type { ViewCubeFaceId } from './viewCubeLayout';
 
 export type ViewCubeSvgProps = {
@@ -77,7 +77,7 @@ function CubeFaceGroup(props: {
         points={face.points}
         fill="none"
         stroke={isLocked ? '#e9fbfb' : 'none'}
-        strokeWidth={isLocked ? 2 : 0}
+        strokeWidth={isLocked ? 2.4 : 0}
         strokeLinejoin="round"
       />
       <text
@@ -102,12 +102,12 @@ function LockBadge(props: { readonly x: number; readonly y: number }): ReactElem
       transform={`translate(${props.x.toFixed(1)},${props.y.toFixed(1)})`}
       aria-hidden="true"
     >
-      <circle r={7.5} fill="#1b1e21" stroke="#2ec4c6" strokeWidth={1.6} />
+      <circle r={9} fill="#1b1e21" stroke="#2ec4c6" strokeWidth={1.8} />
       <path
-        d="M-3 0.5h6v3.8h-6z M-1.8 0.5v-1.9a1.8 1.8 0 0 1 3.6 0v1.9"
+        d="M-3.5 0.5h7v4.5h-7z M-2 0.5v-2.2a2 2 0 0 1 4 0v2.2"
         fill="none"
         stroke="#2ec4c6"
-        strokeWidth={1.35}
+        strokeWidth={1.5}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -123,9 +123,9 @@ function ViewCubeSvgInner(props: ViewCubeSvgProps): ReactElement {
   return (
     <svg
       className="vcube__svg"
-      width={84}
-      height={84}
-      viewBox="0 0 84 84"
+      width={CUBE_SVG_SIZE}
+      height={CUBE_SVG_SIZE}
+      viewBox={`0 0 ${String(CUBE_SVG_SIZE)} ${String(CUBE_SVG_SIZE)}`}
       role="img"
       aria-label="View cube"
     >

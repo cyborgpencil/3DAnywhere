@@ -1,6 +1,8 @@
-import { useRef, type ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement } from 'react';
 import { UiIcon } from '../components/Icons';
-import { useDialogAutoFocus } from './dialogHooks';
+import type { NumberPadKey } from '../numberpad';
+import { FieldKeypadButton } from './DialogControls';
+import { handleDialogFieldKeyDown, useDialogAutoFocus } from './dialogHooks';
 import { SNAP_TYPE_LIST, type SnapTypeEntry } from './snapTypes';
 import './popups.css';
 
@@ -10,22 +12,135 @@ export type SnapMenuProps = {
   readonly types: Readonly<Record<SnapTypeEntry['key'], boolean>>;
   readonly editingGridSize: boolean;
   readonly gridSizeBuffer: string;
+  readonly showKeypadButton?: boolean | undefined;
+  readonly padVisible?: boolean | undefined;
+  readonly onTogglePad?: (() => void) | undefined;
+  readonly onPadKey?: ((key: NumberPadKey) => void) | undefined;
+  readonly onPadNext?: (() => void) | undefined;
+  readonly onPadDone?: (() => void) | undefined;
   readonly onToggleMaster: () => void;
   readonly onToggleType: (key: SnapTypeEntry['key']) => void;
   readonly onEditGridSize: () => void;
 };
 
-/** Lower-left snapping menu matching design/DESIGN.md §6 and sketch-01.png. */
-export function SnapMenu({
-  enabled,
+function SnapGridSizeControl({
   gridSizeMm,
-  types,
   editingGridSize,
   gridSizeBuffer,
-  onToggleMaster,
-  onToggleType,
+  showKeypadButton,
+  padVisible,
+  onTogglePad,
+  onPadKey,
+  onPadNext,
+  onPadDone,
   onEditGridSize,
-}: SnapMenuProps): ReactElement {
+}: {
+  readonly gridSizeMm: number;
+  readonly editingGridSize: boolean;
+  readonly gridSizeBuffer: string;
+  readonly showKeypadButton?: boolean | undefined;
+  readonly padVisible?: boolean | undefined;
+  readonly onTogglePad?: (() => void) | undefined;
+  readonly onPadKey?: ((key: NumberPadKey) => void) | undefined;
+  readonly onPadNext?: (() => void) | undefined;
+  readonly onPadDone?: (() => void) | undefined;
+  readonly onEditGridSize: () => void;
+}): ReactElement {
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (editingGridSize && !padVisible) {
+      inputRef.current?.focus({ preventScroll: true });
+    }
+  }, [editingGridSize, padVisible]);
+
+  if (!editingGridSize) {
+    return (
+      <button
+        type="button"
+        className="snapm__gs"
+        onClick={onEditGridSize}
+        data-testid="snap-grid-size"
+      >
+        {String(gridSizeMm)}
+        <span>mm</span>
+      </button>
+    );
+  }
+  return (
+    <div className="snapm__gs-ctrl">
+      <div className="snapm__gs snapm__gs--active" data-testid="snap-grid-size">
+        <input
+          ref={inputRef}
+          type="text"
+          inputMode="none"
+          className="dlg-field__input snapm__gs-input"
+          aria-label="Grid size"
+          value={gridSizeBuffer}
+          autoFocus
+          onChange={() => undefined}
+          onKeyDown={(e) => {
+            if (!onPadKey || !onPadNext || !onPadDone) return;
+            handleDialogFieldKeyDown(e, onPadKey, onPadNext, onPadDone);
+          }}
+          data-testid="snap-grid-size-input"
+        />
+        <span>mm</span>
+      </div>
+      {showKeypadButton && onTogglePad ? (
+        <FieldKeypadButton padVisible={Boolean(padVisible)} onTogglePad={onTogglePad} />
+      ) : null}
+    </div>
+  );
+}
+
+function SnapTypeRow({
+  entry,
+  checked,
+  props,
+}: {
+  readonly entry: SnapTypeEntry;
+  readonly checked: boolean;
+  readonly props: SnapMenuProps;
+}): ReactElement {
+  return (
+    <div className="snapm__row">
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={checked}
+        className={`snapm__check-btn${checked ? '' : ' snapm__check-btn--off'}`}
+        onClick={() => {
+          props.onToggleType(entry.key);
+        }}
+        data-testid={`snap-type-${entry.key}`}
+      >
+        <span className={`snapm__cb${checked ? ' snapm__cb--on' : ''}`}>
+          {checked ? <UiIcon name="check" size={13} color="#00231f" strokeWidth={3} /> : null}
+        </span>
+        <span>{entry.label}</span>
+      </button>
+
+      {entry.key === 'grid' ? (
+        <SnapGridSizeControl
+          gridSizeMm={props.gridSizeMm}
+          editingGridSize={props.editingGridSize}
+          gridSizeBuffer={props.gridSizeBuffer}
+          showKeypadButton={props.showKeypadButton}
+          padVisible={props.padVisible}
+          onTogglePad={props.onTogglePad}
+          onPadKey={props.onPadKey}
+          onPadNext={props.onPadNext}
+          onPadDone={props.onPadDone}
+          onEditGridSize={props.onEditGridSize}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** Lower-left snapping menu matching design/DESIGN.md §6 and sketch-01.png. */
+export function SnapMenu(props: SnapMenuProps): ReactElement {
+  const { enabled, types, onToggleMaster } = props;
   const menuRef = useRef<HTMLElement>(null);
   useDialogAutoFocus(menuRef);
   return (
@@ -53,40 +168,9 @@ export function SnapMenu({
         />
       </div>
 
-      {SNAP_TYPE_LIST.map((entry) => {
-        const checked = types[entry.key];
-        return (
-          <div key={entry.key} className="snapm__row">
-            <button
-              type="button"
-              role="checkbox"
-              aria-checked={checked}
-              className={`snapm__check-btn${checked ? '' : ' snapm__check-btn--off'}`}
-              onClick={() => {
-                onToggleType(entry.key);
-              }}
-              data-testid={`snap-type-${entry.key}`}
-            >
-              <span className={`snapm__cb${checked ? ' snapm__cb--on' : ''}`}>
-                {checked ? <UiIcon name="check" size={13} color="#00231f" strokeWidth={3} /> : null}
-              </span>
-              <span>{entry.label}</span>
-            </button>
-
-            {entry.key === 'grid' ? (
-              <button
-                type="button"
-                className={`snapm__gs${editingGridSize ? ' snapm__gs--active' : ''}`}
-                onClick={onEditGridSize}
-                data-testid="snap-grid-size"
-              >
-                {editingGridSize ? gridSizeBuffer || '0' : String(gridSizeMm)}
-                <span>mm</span>
-              </button>
-            ) : null}
-          </div>
-        );
-      })}
+      {SNAP_TYPE_LIST.map((entry) => (
+        <SnapTypeRow key={entry.key} entry={entry} checked={types[entry.key]} props={props} />
+      ))}
 
       <div className="snapm__ft">
         Snap targets light up green while you draw. Each type toggles on its own; the switch turns

@@ -82,8 +82,55 @@ async function verifyDesktopShell(
   const rectBtn1280 = await page.getByTestId('rail-tool-sketch.rect').boundingBox();
   expect(Math.round(rectBtn1280?.height ?? 0)).toBe(46);
 
+  // Desktop hidden number pad: keyboard math/Tab/Esc, keypad toggle button, and per-dialog persistence.
   await page.getByTestId('rail-tool-sketch.rect').click();
   await page.getByTestId('popup-field-width').click();
+  await expect(page.getByTestId('number-pad')).toHaveCount(0);
+  await expect(page.getByTestId('popup-input-width')).toBeFocused();
+  const keypadBtn = page.getByTestId('field-keypad-toggle');
+  await expect(keypadBtn).toBeVisible();
+  await expect(keypadBtn).toHaveAttribute('aria-label', 'Show number pad');
+  await expect(keypadBtn).toHaveAttribute('data-tooltip', 'Show number pad');
+  const keypadBox = await keypadBtn.boundingBox();
+  expect(keypadBox?.width ?? 0).toBeGreaterThanOrEqual(24);
+  expect(keypadBox?.height ?? 0).toBeGreaterThanOrEqual(24);
+
+  await page.keyboard.type('20+5');
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('popup-field-width')).toContainText('25.00');
+  await expect(page.getByTestId('popup-input-height')).toBeFocused();
+  await expect(page.getByTestId('number-pad')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('popup-input-height')).toHaveCount(0);
+  await expect(page.getByTestId('tool-popup')).toBeVisible();
+
+  await page.getByTestId('popup-field-width').click();
+  await expect(page.getByTestId('number-pad')).toHaveCount(0);
+  await page.getByTestId('field-keypad-toggle').click();
+  await expect(page.getByTestId('number-pad')).toBeVisible();
+  await page.getByTestId('field-keypad-toggle').click();
+  await expect(page.getByTestId('number-pad')).toHaveCount(0);
+  await expect(page.getByTestId('popup-input-width')).toBeFocused();
+
+  await page.getByTestId('field-keypad-toggle').click();
+  await expect(page.getByTestId('number-pad')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('number-pad')).toHaveCount(0);
+  await expect(page.getByTestId('popup-input-width')).toBeFocused();
+
+  await page.getByTestId('field-keypad-toggle').click();
+  await expect(page.getByTestId('number-pad')).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('popup-input-height')).toBeFocused();
+  await expect(page.getByTestId('number-pad')).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('popup-input-startX')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('popup-input-startY')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('popup-input-width')).toBeFocused();
+  await expect(page.getByTestId('number-pad')).toBeVisible();
+
   const checkBoxes = [
     'tool-popup',
     'rail-slider-size',
@@ -138,6 +185,7 @@ async function verifyDesktopShell(
   const rectBtn2560 = await page.getByTestId('rail-tool-sketch.rect').boundingBox();
   expect(rectBtn2560?.height ?? 0).toBeGreaterThanOrEqual(68);
   await page.getByTestId('numpad-done').click();
+  await page.getByTestId('tool-popup-cancel').click();
   await page.keyboard.press('Escape');
   if (origVp) {
     await page.setViewportSize(origVp);

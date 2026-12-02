@@ -47,6 +47,12 @@ export {
   worldToSketch,
   type PlaneFrame,
 } from './cube/project';
+export {
+  collectVisibleSceneBounds,
+  fitCameraToBounds,
+  fitCameraToScene,
+  type WorldBounds3,
+} from './cube/fit';
 export { easeCameraSnap, interpolateCamera, SNAP_DURATION_MS } from './cube/cameraAnimate';
 export {
   FACE_DISPLAY_NAMES,

@@ -23,6 +23,7 @@ describe('numberPadLogic and expression math', () => {
       initialValue: 24.5,
     });
     expect(state.buffer).toBe('24.50');
+    expect(state.initialValue).toBe(24.5);
     expect(state.replaceOnFirstDigit).toBe(true);
 
     state = pressNumberPadKey(state, '6');
@@ -86,6 +87,7 @@ describe('numberPadLogic and expression math', () => {
       allowNegative: false,
       initialValue: null,
     };
+    expect(openNumberPad(field).initialValue).toBeNull();
     const typeKeys = (keys: readonly NumberPadKey[]) =>
       keys.reduce((st, k) => pressNumberPadKey(st, k), openNumberPad(field));
 

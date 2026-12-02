@@ -120,10 +120,13 @@ export type SketchScreenProps = Omit<
   readonly activeToolPanel: ActiveToolPanelProps | null;
   readonly numberPad: {
     readonly state: NumberPadState | null;
+    readonly visible: boolean;
+    readonly showToggleButton: boolean;
     readonly hasNextField: boolean;
     readonly onKey: (key: NumberPadKey) => void;
     readonly onNext: () => void;
     readonly onDone: () => void;
+    readonly onToggleVisible: () => void;
   };
   readonly leaveToolPrompt: {
     readonly visible: boolean;
@@ -209,6 +212,9 @@ function renderActivePopup(
       constrainGrid={panel.constrainGrid}
       overConstraint={panel.overConstraint}
       readOnlyFieldKeys={panel.readOnlyFieldKeys}
+      showKeypadButton={numberPad.showToggleButton}
+      padVisible={numberPad.visible}
+      onTogglePad={numberPad.onToggleVisible}
       onApply={panel.onApply}
       onCancel={panel.onCancel}
       onOpenField={panel.onOpenField}
@@ -220,20 +226,30 @@ function renderActivePopup(
   );
 }
 
+function renderSnapMenu(props: SketchScreenProps): ReactElement {
+  return (
+    <SnapMenu
+      enabled={props.snapSettings.enabled}
+      gridSizeMm={props.snapSettings.gridSizeMm}
+      types={props.snapSettings.types}
+      editingGridSize={props.numberPad.state?.fieldKey === 'snapGridSize'}
+      gridSizeBuffer={props.numberPad.state?.buffer ?? ''}
+      showKeypadButton={props.numberPad.showToggleButton}
+      padVisible={props.numberPad.visible}
+      onTogglePad={props.numberPad.onToggleVisible}
+      onPadKey={props.numberPad.onKey}
+      onPadNext={props.numberPad.onNext}
+      onPadDone={props.numberPad.onDone}
+      onToggleMaster={props.onToggleSnapMaster}
+      onToggleType={props.onToggleSnapType}
+      onEditGridSize={props.onEditSnapGridSize}
+    />
+  );
+}
+
 function renderOpenMenuPanel(props: SketchScreenProps): ReactElement | null {
   if (props.openMenu === 'snap') {
-    return (
-      <SnapMenu
-        enabled={props.snapSettings.enabled}
-        gridSizeMm={props.snapSettings.gridSizeMm}
-        types={props.snapSettings.types}
-        editingGridSize={props.numberPad.state?.fieldKey === 'snapGridSize'}
-        gridSizeBuffer={props.numberPad.state?.buffer ?? ''}
-        onToggleMaster={props.onToggleSnapMaster}
-        onToggleType={props.onToggleSnapType}
-        onEditGridSize={props.onEditSnapGridSize}
-      />
-    );
+    return renderSnapMenu(props);
   }
   if (props.openMenu === 'show') {
     return (
@@ -416,6 +432,7 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
       nodeSizeScale={props.sizeScale}
       viewport={props.viewport}
       canvasCursor={props.canvasCursor}
+      onPointerDevice={props.onPointerDevice}
       onCanvasContextMenu={(event) => {
         event.preventDefault();
         if (!props.onCanvasContextMenu) return;
@@ -458,7 +475,7 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
       />
       <SketchScreenChrome {...props} />
       {renderOpenMenuPanel(props)}
-      {props.numberPad.state ? (
+      {props.numberPad.state && props.numberPad.visible ? (
         <NumberPad
           state={props.numberPad.state}
           hasNextField={props.numberPad.hasNextField}

@@ -13,7 +13,7 @@ import {
   applyProjectionChangeLock,
   applyToggleProjectionLock,
   defaultIsoCamera,
-  fitCameraToSketchPoints,
+  fitCameraToScene,
   lookAtPlaneFrame,
   lookAtTarget,
   resolveLookAtTarget,
@@ -27,7 +27,6 @@ import {
 import type { AppRuntime } from './runtime';
 import { animateCameraTo, cancelCameraAnimation } from './cameraAnimation';
 import { CANVAS_PX_PER_MM, getActivePlaneFrame } from './sketchProjection';
-import { buildWorldSketchModel } from './worldSketchBuilder';
 
 const NO_MODS: InputModifiers = { shift: false, ctrl: false, alt: false, meta: false };
 
@@ -109,14 +108,12 @@ export function applySetProjection(runtime: AppRuntime, projection: CameraProjec
   setCam(runtime, next.camera, false);
 }
 
-export function applyFitAll(runtime: AppRuntime): void {
+export function applyFitAll(runtime: AppRuntime, solids: readonly LookAtSolid[] = []): void {
   const cam = runtime.store.getCamera();
-  const model = buildWorldSketchModel(runtime.store.getDocument());
+  const doc = runtime.store.getDocument();
   const size = runtime.getCanvasSize();
-  setCam(
-    runtime,
-    fitCameraToSketchPoints(cam, model.frame, model.sketchPointsMm, size, CANVAS_PX_PER_MM),
-  );
+  const fallbackTarget = getActivePlaneFrame(doc).origin;
+  setCam(runtime, fitCameraToScene(cam, doc, solids, size, CANVAS_PX_PER_MM, fallbackTarget));
 }
 
 export function applyClusterZoom(runtime: AppRuntime, scaleOut: boolean): void {

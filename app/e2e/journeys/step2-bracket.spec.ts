@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { getSketchNode } from '@3da/core';
-import { createHarnessClient, createInputDriver } from '../drivers';
+import { createHarnessClient, createInputDriver, enterNumericValue } from '../drivers';
 
 test.describe('Step 2 bracket journey (fully constrain, edit dimension, over-constraint)', () => {
   test('draws a bracket, constrains to DOF 0, edits driving width, and handles over-constraint across all input drivers', async ({
@@ -19,12 +19,8 @@ test.describe('Step 2 bracket journey (fully constrain, edit dimension, over-con
       await driver.tap({ dx: 0, dy: 0 });
       await driver.tap({ dx: 200, dy: -140 });
       await page.getByTestId('popup-field-width').click();
-      await page.getByTestId('numpad-key-5').click();
-      await page.getByTestId('numpad-key-0').click();
-      await page.getByTestId('numpad-next').click();
-      await page.getByTestId('numpad-key-3').click();
-      await page.getByTestId('numpad-key-5').click();
-      await page.getByTestId('numpad-done').click();
+      await enterNumericValue(page, driver.kind, '50', 'next');
+      await enterNumericValue(page, driver.kind, '35', 'done');
       await page.getByTestId('tool-popup-apply').click();
 
       // 2. Draw mounting hole circle Ø 10 mm at (20, 20) mm (auto-locks Ø 10.00).
@@ -32,9 +28,7 @@ test.describe('Step 2 bracket journey (fully constrain, edit dimension, over-con
       await driver.tap({ dx: 80, dy: -80 });
       await driver.tap({ dx: 100, dy: -80 });
       await page.getByTestId('popup-field-diameter').click();
-      await page.getByTestId('numpad-key-1').click();
-      await page.getByTestId('numpad-key-0').click();
-      await page.getByTestId('numpad-done').click();
+      await enterNumericValue(page, driver.kind, '10', 'done');
       await page.getByTestId('tool-popup-apply').click();
 
       // 3. Constrain -> Fix bottom-left corner p0 at (0, 0).
@@ -51,9 +45,7 @@ test.describe('Step 2 bracket journey (fully constrain, edit dimension, over-con
       await driver.tap({ dx: 0, dy: -80 });
       await driver.tap({ dx: 40, dy: -116 });
       await page.getByTestId('popup-field-value').click();
-      await page.getByTestId('numpad-key-1').click();
-      await page.getByTestId('numpad-key-8').click();
-      await page.getByTestId('numpad-done').click();
+      await enterNumericValue(page, driver.kind, '18', 'done');
       await page.getByTestId('tool-popup-apply').click();
 
       // Dimension stays active after Apply -> pick moved hole center (18, 20) and bottom edge.
@@ -61,9 +53,7 @@ test.describe('Step 2 bracket journey (fully constrain, edit dimension, over-con
       await driver.tap({ dx: 140, dy: 0 });
       await driver.tap({ dx: 120, dy: -40 });
       await page.getByTestId('popup-field-value').click();
-      await page.getByTestId('numpad-key-1').click();
-      await page.getByTestId('numpad-key-8').click();
-      await page.getByTestId('numpad-done').click();
+      await enterNumericValue(page, driver.kind, '18', 'done');
       await page.getByTestId('tool-popup-apply').click();
 
       // Leave Dimension tool -> bracket must be fully constrained (DOF === 0).
@@ -73,11 +63,12 @@ test.describe('Step 2 bracket journey (fully constrain, edit dimension, over-con
       expect(constrainedState.solver?.dof).toBe(0);
       expect(constrainedState.solver?.status).toBe('solved');
 
-      // 5. Edit later (dim-11): tap 50.00 value -> type 65 on app number pad -> geometry solves!
+      // 5. Edit later (dim-11): tap 50.00 value -> type 65 on keyboard (desktop) or number pad -> geometry solves!
       await page.locator('[data-testid^="dim-label-val-"]', { hasText: '50.00' }).first().click();
-      await expect(page.getByTestId('number-pad')).toBeVisible();
-      await page.getByTestId('numpad-key-6').click();
-      await page.getByTestId('numpad-key-5').click();
+      if (driver.kind === 'mouse') {
+        await expect(page.getByTestId('popup-input-value')).toBeFocused();
+      }
+      await enterNumericValue(page, driver.kind, '65', 'none');
       await page.getByTestId('tool-popup-apply').click();
 
       const afterEditDoc = await harness.readDocument();

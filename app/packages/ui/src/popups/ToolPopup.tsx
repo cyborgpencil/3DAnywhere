@@ -1,4 +1,4 @@
-import { useRef, type ReactElement } from 'react';
+import { useRef, type ReactElement, type RefObject } from 'react';
 import type { ParamFieldState, ParamSchema } from '@3da/core';
 import type { NumberPadKey } from '../numberpad';
 import { DialogActionButtons, DialogNumericRow, DialogSegmentedRow } from './DialogControls';
@@ -31,6 +31,9 @@ export type ToolPopupProps = {
   readonly constrainGrid?: ConstrainGridProps | undefined;
   readonly overConstraint?: OverConstraintBannerProps | undefined;
   readonly readOnlyFieldKeys?: ReadonlySet<string> | undefined;
+  readonly showKeypadButton?: boolean | undefined;
+  readonly padVisible?: boolean | undefined;
+  readonly onTogglePad?: (() => void) | undefined;
   readonly onApply: () => void;
   readonly onCancel: () => void;
   readonly onOpenField: (key: string) => void;
@@ -75,6 +78,12 @@ function PopupFieldList({
   displayUnit,
   displayPrecision,
   readOnlyFieldKeys,
+  showKeypadButton,
+  padVisible,
+  dialogRef,
+  applyDisabled,
+  onApply,
+  onTogglePad,
   onOpenField,
   onPadKey,
   onPadNext,
@@ -87,6 +96,12 @@ function PopupFieldList({
   readonly displayUnit: string;
   readonly displayPrecision: number;
   readonly readOnlyFieldKeys?: ReadonlySet<string> | undefined;
+  readonly showKeypadButton?: boolean | undefined;
+  readonly padVisible?: boolean | undefined;
+  readonly dialogRef: RefObject<HTMLElement | null>;
+  readonly applyDisabled: boolean;
+  readonly onApply: () => void;
+  readonly onTogglePad?: (() => void) | undefined;
   readonly onOpenField: (key: string) => void;
   readonly onPadKey: (key: NumberPadKey) => void;
   readonly onPadNext: () => void;
@@ -116,6 +131,12 @@ function PopupFieldList({
             editingBuffer={editingBuffer}
             testId={`popup-field-${p.key}`}
             inputTestId={`popup-input-${p.key}`}
+            showKeypadButton={showKeypadButton}
+            padVisible={padVisible}
+            dialogRef={dialogRef}
+            applyDisabled={applyDisabled}
+            onApply={onApply}
+            onTogglePad={onTogglePad}
             onOpenField={onOpenField}
             onPadKey={onPadKey}
             onPadNext={onPadNext}
@@ -166,7 +187,8 @@ function PopupEnumSection({
 /** Main UI v2 floating sketch tool dialog near the top-left of the canvas (no title or collapse). */
 export function ToolPopup(props: ToolPopupProps): ReactElement {
   const popupRef = useRef<HTMLElement>(null);
-  useDialogAutoFocus(popupRef);
+  const isDesktopInput = Boolean(props.showKeypadButton);
+  useDialogAutoFocus(popupRef, { trapFocus: isDesktopInput && !props.padVisible });
   const sizeParams = props.params.filter(
     (p): p is Extract<typeof p, { kind: 'length' | 'angle' | 'number' }> =>
       p.kind !== 'boolean' && p.kind !== 'enum' && SIZE_KEYS.has(p.key),
@@ -179,6 +201,24 @@ export function ToolPopup(props: ToolPopupProps): ReactElement {
     (p): p is Extract<typeof p, { kind: 'enum' }> => p.kind === 'enum',
   );
   const applyBlocked = props.overConstraint !== undefined;
+  const fieldProps = {
+    paramValues: props.paramValues,
+    editingFieldKey: props.editingFieldKey,
+    editingBuffer: props.editingBuffer,
+    displayUnit: props.displayUnit,
+    displayPrecision: props.displayPrecision ?? 0.01,
+    readOnlyFieldKeys: props.readOnlyFieldKeys,
+    showKeypadButton: props.showKeypadButton,
+    padVisible: props.padVisible,
+    dialogRef: popupRef,
+    applyDisabled: applyBlocked,
+    onApply: props.onApply,
+    onTogglePad: props.onTogglePad,
+    onOpenField: props.onOpenField,
+    onPadKey: props.onPadKey,
+    onPadNext: props.onPadNext,
+    onPadDone: props.onPadDone,
+  };
 
   return (
     <section
@@ -192,32 +232,8 @@ export function ToolPopup(props: ToolPopupProps): ReactElement {
         handleDialogContainerKeyDown(e, applyBlocked, props.onApply);
       }}
     >
-      <PopupFieldList
-        items={sizeParams}
-        paramValues={props.paramValues}
-        editingFieldKey={props.editingFieldKey}
-        editingBuffer={props.editingBuffer}
-        displayUnit={props.displayUnit}
-        displayPrecision={props.displayPrecision ?? 0.01}
-        readOnlyFieldKeys={props.readOnlyFieldKeys}
-        onOpenField={props.onOpenField}
-        onPadKey={props.onPadKey}
-        onPadNext={props.onPadNext}
-        onPadDone={props.onPadDone}
-      />
-      <PopupFieldList
-        items={locationParams}
-        paramValues={props.paramValues}
-        editingFieldKey={props.editingFieldKey}
-        editingBuffer={props.editingBuffer}
-        displayUnit={props.displayUnit}
-        displayPrecision={props.displayPrecision ?? 0.01}
-        readOnlyFieldKeys={props.readOnlyFieldKeys}
-        onOpenField={props.onOpenField}
-        onPadKey={props.onPadKey}
-        onPadNext={props.onPadNext}
-        onPadDone={props.onPadDone}
-      />
+      <PopupFieldList items={sizeParams} {...fieldProps} />
+      <PopupFieldList items={locationParams} {...fieldProps} />
       <PopupPicksSection picks={props.picks} />
       <PopupConstrainGrid grid={props.constrainGrid} />
       <PopupEnumSection

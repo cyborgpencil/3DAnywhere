@@ -146,7 +146,19 @@ function useUiBridgesAndBackNav(deps: {
       }),
     [modelUi.draft, modelUi.extrudeOpen, modelUi.openSketch, modelUi.updateExtrudeDraft, runtime],
   );
-  const pad = useNumberPadControls(runtime, numericFieldKeys, [dimBridge, extrudeBridge]);
+  const dialogScopeKey = modelUi.extrudeOpen
+    ? 'extrude'
+    : step2.effectiveEditingDim
+      ? `dim:${step2.effectiveEditingDim.dimId}`
+      : uiState.openMenu === 'snap'
+        ? 'snap'
+        : (rt.toolSnapshot.activeToolId ?? 'none');
+  const pad = useNumberPadControls(
+    runtime,
+    numericFieldKeys,
+    [dimBridge, extrudeBridge],
+    dialogScopeKey,
+  );
   const handlers = useSketchToolHandlers({ runtime, pad, step2, showToast, ...uiState });
   const backNav = useBackNavigation({
     getState: () => ({
@@ -208,6 +220,8 @@ function useUiOverlayWiring(
     outlinerOpen: outliner.open,
     ...uiState,
     padOpen: pad.padState !== null,
+    padVisible: pad.padVisible,
+    isDesktopInput: rt.lastInputDevice === 'mouse',
     editingDimActive: step2.effectiveEditingDim !== null,
     extrudeOpen: modelUi.extrudeOpen,
     canApplyExtrude: modelUi.canApplyExtrude && !extrudePadInvalid,
@@ -215,6 +229,8 @@ function useUiOverlayWiring(
     paramValues: rt.toolSnapshot.paramValues,
     preview: rt.toolSnapshot.preview,
     clearPad: pad.clearPad,
+    cancelPad: pad.cancelPad,
+    hidePadOnly: pad.hidePadOnly,
     clearConstraintSelection: step2.clearSelection,
     deleteSelectedConstraint: step2.onDeleteSelectedConstraint,
     applyEditDimension: () => {
@@ -236,6 +252,7 @@ function useUiOverlayWiring(
     onCloseOutliner: outliner.close,
     onExportProject,
     onExtrudeTap: onExtrudeShortcut,
+    solids: modelUi.solids,
     showToast,
     ...handlers,
   });
@@ -336,6 +353,7 @@ function useControllerScreenProps(deps: {
     pad: ui.pad,
     step2,
     handlers: ui.handlers,
+    solids: modelUi.solids,
   });
   const chrome = useRailAndViewChrome({
     runtime,

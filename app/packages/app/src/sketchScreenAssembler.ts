@@ -73,6 +73,7 @@ export function assembleSketchScreenProps(
       ui.setPopupCollapsed(false);
     },
     canvasCursor: resolveCanvasCursor(rt.toolSnapshot.activeToolId, rt.idleNode),
+    onPointerDevice: deps.runtime.setLastInputDevice,
     contextMenuPos: ui.contextMenuPos,
     onCanvasContextMenu: (pos) => {
       ui.setButtonHint(null);
@@ -111,6 +112,12 @@ export function assembleSketchScreenProps(
       ...ui,
     }),
     ...deps.railCallbacks,
+    onOpenCanvasField: (key: string) => {
+      if (ui.popupCollapsed) {
+        ui.setPopupCollapsed(false);
+      }
+      ui.pad.openField(key);
+    },
     onSelectIdle: deps.onSelectIdle,
     onSelectModeSketch: deps.onSelectModeSketch,
     onSelectModePart: deps.onSelectModePart,

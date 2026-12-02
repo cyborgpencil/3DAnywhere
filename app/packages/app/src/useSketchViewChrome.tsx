@@ -40,7 +40,7 @@ function buildViewTools(deps: {
       applyRoll(runtime, sign);
     },
     onFitAll: () => {
-      applyFitAll(runtime);
+      applyFitAll(runtime, deps.solids);
     },
     onLookAt: () => {
       const target = applyLookAtSelection(runtime, {
