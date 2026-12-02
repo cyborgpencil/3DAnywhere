@@ -663,7 +663,8 @@ describe('App shell, storage recovery, and update prompt', () => {
     expect(findByTestId(h8.rootEl, 'extrude-panel')).toBeNull();
     const partComp =
       h8.runtime.store.getDocument().nodes[h8.runtime.store.getDocument().activeComponentId];
-    expect(partComp?.kind === 'component' ? partComp.features[0]?.distanceMm : 0).toBe(25);
+    const firstFeat = partComp?.kind === 'component' ? partComp.features[0] : undefined;
+    expect(firstFeat?.kind === 'extrude' ? firstFeat.distanceMm : 0).toBe(25);
     act(() => {
       (findByTestId(h8.rootEl, 'rail-part-extrude') as HTMLButtonElement).click();
     });
@@ -672,7 +673,8 @@ describe('App shell, storage recovery, and update prompt', () => {
     expect(findByTestId(h8.rootEl, 'extrude-panel')).toBeNull();
     const partComp2 =
       h8.runtime.store.getDocument().nodes[h8.runtime.store.getDocument().activeComponentId];
-    expect(partComp2?.kind === 'component' ? partComp2.features[1]?.distanceMm : 0).toBe(10);
+    const secondFeat = partComp2?.kind === 'component' ? partComp2.features[1] : undefined;
+    expect(secondFeat?.kind === 'extrude' ? secondFeat.distanceMm : 0).toBe(10);
     act(() => {
       sketchBtn.click();
     });

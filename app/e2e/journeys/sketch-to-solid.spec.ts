@@ -216,7 +216,8 @@ test.describe('sketch to extruded solid', () => {
         return c?.kind === 'component' ? c.features : [];
       };
       expect(features(after)).toEqual(features(before));
-      const sketchId = features(before)[0]?.sketchId ?? '';
+      const firstFeature = features(before)[0];
+      const sketchId = firstFeature && firstFeature.kind !== 'move' ? firstFeature.sketchId : '';
       const sk = (doc: Doc) => {
         const node = doc.nodes[sketchId];
         return node?.kind === 'sketch'

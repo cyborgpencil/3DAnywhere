@@ -119,7 +119,7 @@ test.describe('step 4 extrude and timeline journey', () => {
       const features = component?.kind === 'component' ? component.features : [];
       expect(features.length).toBe(1);
       expect(features[0]?.kind).toBe('extrude');
-      expect(features[0]?.distanceMm).toBe(10);
+      expect(features[0]?.kind === 'extrude' ? features[0].distanceMm : 0).toBe(10);
       const featureId = features[0]?.id ?? '';
       expect(featureId).not.toBe('');
       await expectVolumes(harness, [30 * 20 * 10]);
@@ -218,7 +218,7 @@ test.describe('step 4 extrude and timeline journey', () => {
       const afterEdit = await harness.readDocument();
       const edited = afterEdit.nodes[afterEdit.activeComponentId];
       const editedFeatures = edited?.kind === 'component' ? edited.features : [];
-      expect(editedFeatures[0]?.distanceMm).toBe(20);
+      expect(editedFeatures[0]?.kind === 'extrude' ? editedFeatures[0].distanceMm : 0).toBe(20);
 
       await page.getByTestId('rail-features').click();
       await expect(page.getByTestId('timeline-strip')).toBeVisible();

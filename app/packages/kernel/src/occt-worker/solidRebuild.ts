@@ -1,5 +1,5 @@
 import { measureVolume } from 'replicad';
-import type { CutFeature, ExtrudeFeature, Feature } from '@3da/core';
+import type { CutFeature, ExtrudeFeature, Feature, MoveFeature } from '@3da/core';
 import { defaultVolumeSanityCheck, KernelError } from '../api/types';
 import type {
   FeatureRebuildReport,
@@ -90,7 +90,7 @@ function dropFailed(session: SolidSession, handleId: KernelHandleId): void {
 
 function buildFeatureSolid(
   session: SolidSession,
-  feature: Feature,
+  feature: ExtrudeFeature | CutFeature,
   profile: KernelProfile2D,
   built: readonly KernelShapeSummary[],
 ): KernelShapeSummary {
@@ -158,6 +158,83 @@ function skippedReport(featureId: string): FeatureRebuildReport {
   };
 }
 
+function findMoveTargetIndices(
+  feature: MoveFeature,
+  built: readonly KernelShapeSummary[],
+): number[] {
+  if (feature.targetBodyIds.length === 0) {
+    return built.length > 0 ? [built.length - 1] : [];
+  }
+  const indices: number[] = [];
+  for (let i = 0; i < built.length; i += 1) {
+    const s = built[i];
+    if (
+      s !== undefined &&
+      (feature.targetBodyIds.includes(s.handleId) ||
+        (s.featureId !== null && feature.targetBodyIds.includes(s.featureId)))
+    ) {
+      indices.push(i);
+    }
+  }
+  return indices;
+}
+
+function applyMoveFeature(
+  session: SolidSession,
+  feature: MoveFeature,
+  built: KernelShapeSummary[],
+  prevHash: string,
+): { readonly report: FeatureRebuildReport; readonly nextHash: string } {
+  const { x: dx, y: dy, z: dz } = feature.deltaMm;
+  if (!Number.isFinite(dx) || !Number.isFinite(dy) || !Number.isFinite(dz)) {
+    throw new KernelError('invalid-input', 'Move delta must be finite numbers.', feature.id);
+  }
+  const indices = findMoveTargetIndices(feature, built);
+  if (indices.length === 0) {
+    throw new KernelError(
+      'not-found',
+      `Move feature "${feature.id}" has no target body.`,
+      feature.id,
+    );
+  }
+  const nextHash = `${feature.id}:${hashFeatureInput(feature, undefined, prevHash)}`;
+  let allCached = true;
+  let lastMoved: KernelShapeSummary | null = null;
+  for (const idx of indices) {
+    const target = built[idx];
+    if (target === undefined) continue;
+    if (Math.hypot(dx, dy, dz) < 1e-9) {
+      lastMoved = target;
+      continue;
+    }
+    const key = `${nextHash}:${target.handleId}`;
+    const cached = session.rebuildCache.get(key);
+    let movedSummary: KernelShapeSummary;
+    if (cached !== undefined) {
+      movedSummary = cached.summary;
+    } else {
+      allCached = false;
+      const source = requireShape(session, target.handleId, 'as the move target');
+      const translated = source.translate(dx, dy, dz);
+      movedSummary = summarizeShape(session, translated, target.featureId);
+      session.rebuildCache.set(key, { handleId: movedSummary.handleId, summary: movedSummary });
+    }
+    built[idx] = movedSummary;
+    lastMoved = movedSummary;
+  }
+  return {
+    nextHash,
+    report: {
+      featureId: feature.id,
+      status: 'ok',
+      skipped: false,
+      cached: allCached,
+      handleId: lastMoved?.handleId ?? null,
+      volumeMm3: lastMoved?.volumeMm3 ?? null,
+    },
+  };
+}
+
 function executeRebuild(
   session: SolidSession,
   request: RebuildRequest,
@@ -174,6 +251,13 @@ function executeRebuild(
     }
     if (feature.suppressed) {
       reports.push(skippedReport(feature.id));
+      continue;
+    }
+    if (feature.kind === 'move') {
+      const moved = applyMoveFeature(session, feature, built, prevHash);
+      prevHash = moved.nextHash;
+      reports.push(moved.report);
+      onProgress?.((i + 1) / Math.max(1, active.length));
       continue;
     }
     const profile = getRequiredProfile(request.profiles, feature);

@@ -36,6 +36,7 @@ export {
   type FeatureBase,
   type FeatureStatus,
   type FolderNode,
+  type MoveFeature,
   type PlaneNode,
   type PlaneSource,
   type ProjectDocument,

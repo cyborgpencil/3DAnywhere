@@ -41,7 +41,12 @@ import {
   hashFeatureInput,
   type KeepLastGoodState,
 } from '../rebuild/helpers';
-import { buildFeatureShape, getRequiredProfile, runVolumeCheck } from './featureShapes';
+import {
+  applyFakeMoveFeature,
+  buildFeatureShape,
+  getRequiredProfile,
+  runVolumeCheck,
+} from './featureShapes';
 import {
   computeBooleanBox,
   computeExtrudeBox,
@@ -126,6 +131,21 @@ function executeRebuildFeatures(
         handleId: null,
         volumeMm3: null,
       });
+      continue;
+    }
+    if (feature.kind === 'move') {
+      const moveHash = `${feature.id}:${hashFeatureInput(feature, undefined, prevHash)}`;
+      prevHash = moveHash;
+      const moved = applyFakeMoveFeature(feature, builtShapes, state.rebuildCache, moveHash);
+      reports.push({
+        featureId: feature.id,
+        status: 'ok',
+        skipped: false,
+        cached: moved.allCached,
+        handleId: moved.lastShape?.handleId ?? null,
+        volumeMm3: moved.lastShape?.volumeMm3 ?? null,
+      });
+      ctx.reportProgress((i + 1) / Math.max(1, active.length));
       continue;
     }
     const profile = getRequiredProfile(request.profiles, feature);

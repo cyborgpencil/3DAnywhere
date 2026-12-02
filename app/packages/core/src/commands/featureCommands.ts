@@ -1,5 +1,13 @@
 import type { NodeId } from '../document/ids';
-import type { ComponentNode, Feature, ProjectDocument, RollbackTarget } from '../document/types';
+import type {
+  ComponentNode,
+  CutFeature,
+  ExtrudeFeature,
+  Feature,
+  MoveFeature,
+  ProjectDocument,
+  RollbackTarget,
+} from '../document/types';
 import { createCommand } from './createCommand';
 import { castDraft, type Draft } from './immer';
 import type { Command } from './types';
@@ -34,11 +42,16 @@ export function addFeatureCommand(componentId: NodeId, feature: Feature): Comman
   });
 }
 
+export type FeatureUpdatePatch =
+  | Partial<Omit<ExtrudeFeature, 'id' | 'kind'>>
+  | Partial<Omit<CutFeature, 'id' | 'kind'>>
+  | Partial<Omit<MoveFeature, 'id' | 'kind'>>;
+
 /** Replaces parameters of an existing timeline feature, keeping its id and kind. */
 export function updateFeatureCommand(
   componentId: NodeId,
   featureId: NodeId,
-  patch: Partial<Omit<Feature, 'id' | 'kind'>> & { readonly targetBodyIds?: readonly NodeId[] },
+  patch: FeatureUpdatePatch,
 ): Command {
   return createCommand('feature.update', 'Update feature', (draft) => {
     const component = requireComponent(draft, componentId);
@@ -48,17 +61,31 @@ export function updateFeatureCommand(
       throw new Error(`Feature "${featureId}" is missing.`);
     }
     if (current.kind === 'cut') {
-      const targets = patch.targetBodyIds ?? current.targetBodyIds;
+      const cutPatch = patch as Partial<Omit<CutFeature, 'id' | 'kind'>>;
+      const targets = cutPatch.targetBodyIds ?? current.targetBodyIds;
       component.features[index] = {
         ...current,
-        ...patch,
+        ...cutPatch,
         id: current.id,
         kind: 'cut',
         targetBodyIds: [...targets],
       };
       return;
     }
-    component.features[index] = { ...current, ...patch, id: current.id, kind: 'extrude' };
+    if (current.kind === 'move') {
+      const movePatch = patch as Partial<Omit<MoveFeature, 'id' | 'kind'>>;
+      const targets = movePatch.targetBodyIds ?? current.targetBodyIds;
+      component.features[index] = {
+        ...current,
+        ...movePatch,
+        id: current.id,
+        kind: 'move',
+        targetBodyIds: [...targets],
+      };
+      return;
+    }
+    const extPatch = patch as Partial<Omit<ExtrudeFeature, 'id' | 'kind'>>;
+    component.features[index] = { ...current, ...extPatch, id: current.id, kind: 'extrude' };
   });
 }
 
