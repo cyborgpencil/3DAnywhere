@@ -1,7 +1,7 @@
 .numpad {
   position: absolute;
-  right: var(--numpad-right);
-  bottom: 12px;
+  right: calc(var(--rail-inset) + var(--rail-w) + 40px);
+  bottom: clamp(292px, 42vh, 326px);
   width: 206px;
   background: var(--color-panel);
   border: 1px solid var(--color-line);
@@ -13,6 +13,18 @@
   z-index: 21;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.72);
   user-select: none;
+}
+
+@media (min-width: 1000px) {
+  .numpad {
+    right: calc(var(--rail-inset) + var(--rail-w) + 44px * var(--shell-scale, 1));
+    bottom: calc(326px * var(--shell-scale, 1));
+    transform: scale(var(--shell-scale, 1));
+    transform-origin: bottom right;
+  }
+  .numpad__cap {
+    font-size: 11px;
+  }
 }
 
 .numpad__cap {

@@ -47,7 +47,10 @@ body{width:868px;height:964px;background:var(--bg);font-family:Inter,Roboto,"Seg
 .cubewrap{position:absolute;right:92px;bottom:64px;width:170px;height:170px}
 .vb{position:absolute;width:40px;height:40px;border-radius:20px;background:var(--panel);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px #0006}
 .vb svg{width:19px;height:19px;stroke:var(--txt);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.badge{position:absolute;top:18px;left:50%;transform:translateX(-50%);font-size:11px;color:var(--dim);background:#262a2ecc;border:1px solid var(--line);padding:4px 10px;border-radius:10px}
+.badge{position:absolute;top:16px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--txt);background:#262a2ef0;border:1px solid var(--line);padding:6px 14px;border-radius:12px;white-space:nowrap}
+.badge b{color:var(--tq)}
+.flip{width:28px;height:28px;border-radius:8px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--txt);font-size:13px}
+.dirc{display:flex;gap:6px;align-items:center}
 .hint{position:absolute;font-size:10.5px;color:var(--or);font-weight:600}
 .outl{position:absolute;right:84px;top:96px;width:262px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:8px 6px 10px;box-shadow:0 8px 24px #0009;display:none}
 .oh{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;color:var(--dim);padding:4px 8px 8px;letter-spacing:.04em;text-transform:uppercase}
@@ -97,16 +100,12 @@ body.open .outl{display:block}body.open .slider.r,body.open .otab{display:none!i
   <path d="M-40 55 L60 5 L150 50 L50 100 Z" fill="#2ec4c633" stroke="#2ec4c6" stroke-width="2"/>
   <path d="M50 100 L50 140 M150 50 L150 90 M-40 55 L-40 95" stroke="#2ec4c6" stroke-dasharray="5 4" stroke-width="1.6"/>
   <path d="M-40 95 L50 140 L150 90" fill="none" stroke="#2ec4c6" stroke-dasharray="5 4" stroke-width="1.6"/>
-  <!-- arrow handle -->
-  <path d="M195 70 L195 128" stroke="#ff8a3d" stroke-width="3"/>
-  <path d="M187 120 L195 134 L203 120 Z" fill="#ff8a3d" stroke="#ff8a3d"/>
-  <text x="208" y="108" fill="#ff8a3d" stroke="none" font-size="13" font-weight="700" font-family="Inter,sans-serif">10 mm</text>
  </g>
  <!-- axis triad near origin -->
  <g transform="translate(150,830)" stroke-width="2.2"><path d="M0 0 L36 18" stroke="#e5534b"/><path d="M0 0 L-36 18" stroke="#57ab5a"/><path d="M0 0 L0 -40" stroke="#539bf5"/></g>
 </svg>
 
-<div class="badge">Part 1 · Part mode · Extrude</div>
+<div class="badge">Bracket · Part 1 · <b>Extrude</b></div>
 
 <!-- LEFT RAIL -->
 <div class="rail l">
@@ -149,7 +148,7 @@ body.open .outl{display:block}body.open .slider.r,body.open .otab{display:none!i
 <!-- FEATURE DIALOG near active (left) rail -->
 <div class="dialog">
  <div class="row">Depth<div class="field act">10.00 mm</div></div>
- <div class="row">Direction<div class="seg"><div class="sel">One side</div><div>Both</div></div></div>
+ <div class="row">Direction<div class="dirc"><div class="seg"><div class="sel">One side</div><div>Both</div></div><div class="flip" title="Flip">⇅</div></div></div>
  <div class="row">Result<div class="seg"><div class="sel">Add</div><div>Cut</div><div>New</div></div></div>
  <div class="dbtns"><div class="no">✗ Cancel</div><div class="ok">✓ OK</div></div>
 </div>
@@ -190,7 +189,7 @@ body.open .outl{display:block}body.open .slider.r,body.open .otab{display:none!i
  <div class="tab"><span class="d" style="background:#8b939b"></span>Sketch 3</div>
  <div class="tab" style="font-size:16px;padding:0 10px">+</div>
  <div style="flex:1"></div>
- <div class="tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8b939b" stroke-width="2"><path d="M3 7h6l2 2h10v10H3z"/></svg>Files</div>
+ <div class="tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8b939b" stroke-width="2"><path d="M3 7h6l2 2h10v10H3z"/></svg>Files<span style="color:var(--dim)">· Bracket</span></div>
 </div>
 </div>
 </body></html>

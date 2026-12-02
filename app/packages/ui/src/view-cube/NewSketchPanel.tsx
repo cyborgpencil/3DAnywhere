@@ -1,5 +1,6 @@
-import type { ReactElement } from 'react';
+import { useRef, type ReactElement } from 'react';
 import type { BasePlaneName } from '@3da/core';
+import { useDialogAutoFocus } from '../popups/dialogHooks';
 import type { ViewportSize } from '../shell/layout';
 import { POPUP_LEFT } from '../shell/layout';
 import './viewcube.css';
@@ -13,8 +14,14 @@ export type NewSketchPanelProps = {
 
 /** New sketch popup: base planes XY / XZ / YZ; Use selected face and Add plane stay later. */
 export function NewSketchPanel(props: NewSketchPanelProps): ReactElement {
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogAutoFocus(panelRef, { onEscape: props.onCancel });
   return (
     <div
+      ref={panelRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-label="New sketch"
       className="new-sketch-panel"
       style={{ left: `${String(POPUP_LEFT)}px`, top: `${String(props.top)}px` }}
       data-testid="new-sketch-panel"
@@ -37,19 +44,18 @@ export function NewSketchPanel(props: NewSketchPanelProps): ReactElement {
       </div>
       <div className="new-sketch-panel__sec">FACE OR PLANE</div>
       <div className="new-sketch-panel__row">
-        <button
-          type="button"
-          disabled
-          title="Use selected face (later)"
-          data-testid="new-sketch-use-face"
-        >
-          Use selected face
-        </button>
+        <span className="btn-tip-slot" data-tooltip="Use selected face: coming later">
+          <button type="button" disabled data-testid="new-sketch-use-face">
+            Use selected face
+          </button>
+        </span>
       </div>
       <div className="new-sketch-panel__row">
-        <button type="button" disabled title="Add plane (later)" data-testid="new-sketch-add-plane">
-          Add plane
-        </button>
+        <span className="btn-tip-slot" data-tooltip="Add plane: coming later">
+          <button type="button" disabled data-testid="new-sketch-add-plane">
+            Add plane
+          </button>
+        </span>
       </div>
       <p className="new-sketch-panel__note">
         Use selected face and Add plane (offset / at angle / 3 nodes) come later, once a face or

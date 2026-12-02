@@ -110,7 +110,7 @@ describe('planegcsSketchSolver (real WASM)', () => {
     solver.dispose();
   });
 
-  it('solves a fully constrained rectangle (DOF 0) and moves geometry when a driving dimension is edited', () => {
+  it('solves DOF 0, dim edits, under/over-constraint, all 11 constraint types, node-to-line/arc, and managed init', async () => {
     const sketch = makeRectSketch(60, 40);
     const initial = solver.solve(sketch);
     expect(initial.ok).toBe(true);
@@ -137,10 +137,8 @@ describe('planegcsSketchSolver (real WASM)', () => {
     expect(res.positions.p2?.y).toBeCloseTo(50, 3);
     expect(res.positions.p3?.x).toBeCloseTo(0, 3);
     expect(res.positions.p3?.y).toBeCloseTo(50, 3);
-  });
 
-  it('reports under-constrained DOF > 0 when a dimension is unlocked', () => {
-    const sketch = makeRectSketch(60, 40);
+    // Under-constrained DOF > 0 when a dimension is unlocked
     const unlocked: SketchNode = {
       ...sketch,
       dimensions: {
@@ -148,14 +146,12 @@ describe('planegcsSketchSolver (real WASM)', () => {
         dh: { ...requireDim(sketch, 'dh'), locked: false },
       },
     };
-    const res = solver.solve(unlocked);
-    expect(res.ok).toBe(true);
-    expect(res.status).toBe('under-constrained');
-    expect(res.dof).toBe(1);
-  });
+    const resUnlocked = solver.solve(unlocked);
+    expect(resUnlocked.ok).toBe(true);
+    expect(resUnlocked.status).toBe('under-constrained');
+    expect(resUnlocked.dof).toBe(1);
 
-  it('detects over-constraint on a redundant rectangle top-edge width and identifies the locking dimension', () => {
-    const sketch = makeRectSketch(60, 40);
+    // Over-constraint on redundant top-edge width identifies locking dimension
     const topWidthCand = dim('d-top', 'length', ['l2'], 60, true, false);
     const evaluation = evaluateCandidateDimensions(
       sketch,
@@ -167,9 +163,8 @@ describe('planegcsSketchSolver (real WASM)', () => {
     expect(evaluation.overConstrained).toBe(true);
     expect(evaluation.overConstraint?.conflictDimensionId).toBe('dw');
     expect(evaluation.overConstraint?.message).toContain('already sets this size');
-  });
 
-  it('solves all 11 constraint types accurately', () => {
+    // All 11 constraint types
     // 1. coincident + 2. horizontal + 3. vertical + 11. fix
     const basic: SketchSolveInput = {
       entities: {
@@ -288,9 +283,8 @@ describe('planegcsSketchSolver (real WASM)', () => {
     expect(rSym.positions.mid?.y).toBeCloseTo(20, 3);
     expect(rSym.positions.s2?.x).toBeCloseTo(15, 3);
     expect(rSym.positions.s2?.y).toBeCloseTo(10, 3);
-  });
 
-  it('solves node-to-line distance, node X/Y origin dimensions, and arc radius + sweep angle', () => {
+    // Node-to-line distance + node X/Y origin dimensions
     const nodeToLine: SketchSolveInput = {
       entities: {
         a: pt('a', 0, 0),
@@ -345,6 +339,15 @@ describe('planegcsSketchSolver (real WASM)', () => {
     );
     expect(geom.radiusMm).toBeCloseTo(25, 2);
     expect(geom.sweepDeg).toBeCloseTo(120, 2);
+
+    // Managed solver init
+    const managed = createManagedPlanegcsSolver({ useDefaultLocateFile: true });
+    await managed.ready;
+    expect(managed.isReady()).toBe(true);
+    const managedRes = managed.solve(makeRectSketch(50, 30));
+    expect(managedRes.ok).toBe(true);
+    expect(managedRes.dof).toBe(0);
+    managed.dispose();
   });
 
   it('keeps last-good geometry on timeout and updates reference dimension values on valid solve', async () => {
@@ -366,11 +369,9 @@ describe('planegcsSketchSolver (real WASM)', () => {
     expect(timedOut.ok).toBe(false);
     expect(timedOut.status).toBe('failed');
     expect(timedOut.timedOut).toBe(true);
-    // Last-good positions preserved
     expect(timedOut.positions.p1?.x).toBe(60);
     timeoutSolver.dispose();
 
-    // Reference dimension syncs when driving dimension changes
     const withRef: SketchNode = {
       ...sketch,
       dimensions: {
@@ -384,15 +385,5 @@ describe('planegcsSketchSolver (real WASM)', () => {
     const updated = applySolveResultToSketch(withRef, solved);
     expect(updated.dimensions.dRef?.value).toBeCloseTo(75, 3);
     expect(measureDimensionValue(updated, requireDim(updated, 'dRef'))).toBeCloseTo(75, 3);
-  });
-
-  it('initializes managed planegcs solver cleanly', async () => {
-    const managed = createManagedPlanegcsSolver({ useDefaultLocateFile: true });
-    await managed.ready;
-    expect(managed.isReady()).toBe(true);
-    const res = managed.solve(makeRectSketch(50, 30));
-    expect(res.ok).toBe(true);
-    expect(res.dof).toBe(0);
-    managed.dispose();
   });
 });

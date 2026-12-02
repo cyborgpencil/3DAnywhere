@@ -1,7 +1,7 @@
 ﻿# packages\features\view-cube
 
-Design folder `design\view-cube\`. The view cube and the top rail's view status.
+Design folder `design\view-cube\`. View-cube camera math, named-view snaps, easing, and plane-aware screen↔sketch projection.
 
-- **Tool folders (under `src\`):** `cube\`, `top-rail\`.
+- **Subfolders (under `src\`):** `cube\`.
 
-Step 3 in progress: named-view / cube-pick / sketch-normal camera helpers live under `src\cube\views.ts`. The on-canvas cube cluster and Three.js renderer are still being wired.
+_See `ARCHITECTURE.md` in the project / repo root._

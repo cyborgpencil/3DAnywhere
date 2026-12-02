@@ -83,18 +83,17 @@ test.describe('close-gap Option A drag-merge journey', () => {
       await page.getByTestId('rail-tool-sketch.line').click();
 
       await expect(page.getByTestId('open-end-tag')).toHaveCount(2);
-      // An open sketch can still be extruded (surface at 0 mm, solid with a thickness; DESIGN.md §8).
-      await expect(page.getByTestId('rail-extrude')).toBeVisible();
 
       // No tool active: tap open end at (0, 0) to select it, then drag to partner (0, 20).
       await driver.tap({ dx: 0, dy: 0 });
       await expect(page.getByTestId('selected-node-tag')).toBeVisible();
       await driver.drag({ dx: 0, dy: 0 }, { dx: 0, dy: -80 });
 
-      await expect(page.getByTestId('toast-bar')).toContainText('Shape closed');
+      await expect(page.getByTestId('status-pill')).toContainText('Shape closed');
       await expect(page.getByTestId('canvas-overlays')).toContainText('Profile 1 · closed');
-      await expect(page.getByTestId('rail-extrude')).toBeVisible();
       expect(await harness.readDocument()).toEqual(EXPECTED_CLOSED_BY_DRAG_DOC);
+      await page.getByTestId('mode-part').click();
+      await expect(page.getByTestId('rail-part-extrude')).toBeEnabled();
     } finally {
       await driver.dispose();
     }

@@ -1,0 +1,170 @@
+import type { ReactElement } from 'react';
+import { RailButton } from './RailButton';
+
+export type RightRailProps = {
+  readonly uiMode: 'sketch' | 'part';
+  readonly activeToolId: string | null;
+  readonly extrudeOpen: boolean;
+  readonly snapEnabled: boolean;
+  readonly snapMenuOpen: boolean;
+  readonly showMenuOpen: boolean;
+  readonly settingsMenuOpen: boolean;
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
+  readonly onSelectIdle: () => void;
+  readonly onSelectTool: (toolId: string) => void;
+  readonly onToggleSnapMenu: () => void;
+  readonly onToggleShowMenu: () => void;
+  readonly onUndo: () => void;
+  readonly onRedo: () => void;
+  readonly onToggleSettingsMenu: () => void;
+  readonly onButtonHint?: ((hint: string | null) => void) | undefined;
+};
+
+function RightRailTopGroup(props: RightRailProps): ReactElement {
+  const selectActive =
+    props.uiMode === 'part'
+      ? props.activeToolId === null || props.activeToolId !== 'sketch.node'
+      : props.activeToolId === null && !props.extrudeOpen;
+  return (
+    <>
+      <RailButton
+        testId="rail-select"
+        icon="select"
+        label="Select"
+        tooltip="Select (Esc)"
+        active={selectActive}
+        ariaPressed={selectActive}
+        onClick={props.onSelectIdle}
+        onButtonHint={props.onButtonHint}
+      />
+      {props.uiMode === 'sketch' ? (
+        <>
+          <RailButton
+            testId="rail-node"
+            icon="node"
+            label="Node"
+            tooltip="Node (N)"
+            active={props.activeToolId === 'sketch.node'}
+            ariaPressed={props.activeToolId === 'sketch.node'}
+            onClick={() => {
+              props.onSelectTool('sketch.node');
+            }}
+            onButtonHint={props.onButtonHint}
+          />
+          <RailButton
+            testId="rail-spline"
+            icon="spline"
+            label="Spline"
+            tooltip="Spline: coming later"
+            disabled
+            onButtonHint={props.onButtonHint}
+          />
+        </>
+      ) : null}
+      <RailButton
+        testId="rail-move"
+        icon="move"
+        label="Move"
+        tooltip="Move: coming later"
+        disabled
+        onButtonHint={props.onButtonHint}
+      />
+      <RailButton
+        testId="rail-rotate"
+        icon="rotate"
+        label="Rotate"
+        tooltip="Rotate: coming later"
+        disabled
+        onButtonHint={props.onButtonHint}
+      />
+      <RailButton
+        testId="rail-scale"
+        icon="scale"
+        label="Scale"
+        tooltip="Scale: coming later"
+        disabled
+        onButtonHint={props.onButtonHint}
+      />
+      <RailButton
+        testId="rail-measure"
+        icon="measure"
+        label="Measure"
+        tooltip="Measure: coming later"
+        disabled
+        onButtonHint={props.onButtonHint}
+      />
+    </>
+  );
+}
+
+function RightRailBottomGroup(props: RightRailProps): ReactElement {
+  return (
+    <>
+      <RailButton
+        testId="rail-snap"
+        icon="snap"
+        label="Snap"
+        tooltip="Snapping"
+        active={props.snapMenuOpen}
+        ariaExpanded={props.snapMenuOpen}
+        dot={props.snapEnabled}
+        dotTestId="snap-active-dot"
+        onClick={props.onToggleSnapMenu}
+        onButtonHint={props.onButtonHint}
+      />
+      <RailButton
+        testId="rail-show"
+        icon="eye"
+        label="Show"
+        tooltip="Show options"
+        active={props.showMenuOpen}
+        ariaExpanded={props.showMenuOpen}
+        onClick={props.onToggleShowMenu}
+        onButtonHint={props.onButtonHint}
+      />
+      <div className="rail-spacer" />
+      <div className="rail-sep" />
+      <RailButton
+        testId="rail-undo"
+        icon="undo"
+        label="Undo"
+        tooltip={props.canUndo ? 'Undo (Ctrl+Z)' : 'Undo (Ctrl+Z): nothing to undo'}
+        disabled={!props.canUndo}
+        onClick={props.onUndo}
+        onButtonHint={props.onButtonHint}
+      />
+      <RailButton
+        testId="rail-redo"
+        icon="redo"
+        label="Redo"
+        tooltip={props.canRedo ? 'Redo (Ctrl+Y)' : 'Redo (Ctrl+Y): nothing to redo'}
+        disabled={!props.canRedo}
+        onClick={props.onRedo}
+        onButtonHint={props.onButtonHint}
+      />
+      <div className="rail-sep" />
+      <RailButton
+        testId="rail-settings"
+        icon="settings"
+        label="Settings"
+        tooltip="Settings"
+        active={props.settingsMenuOpen}
+        ariaExpanded={props.settingsMenuOpen}
+        onClick={props.onToggleSettingsMenu}
+        onButtonHint={props.onButtonHint}
+      />
+    </>
+  );
+}
+
+/** Main UI v2 right rail: Select/Node/Spline/transforms, Snap/Show, Undo/Redo, Settings. */
+export function RightRail(props: RightRailProps): ReactElement {
+  return (
+    <nav className="rail rail--right" aria-label="Edit, view, and settings">
+      <RightRailTopGroup {...props} />
+      <div className="rail-sep" />
+      <RightRailBottomGroup {...props} />
+    </nav>
+  );
+}

@@ -11,7 +11,7 @@ const BASE_IDLE: BackUiState = {
 };
 
 describe('back and escape order controller', () => {
-  it('follows Back order: overlays/menus -> active tool (with prompt) -> confirm leave app -> allow exit', () => {
+  it('follows Back and Escape close/leave priority and never quits on idle Escape', () => {
     expect(
       resolveBackAction({
         ...BASE_IDLE,
@@ -35,7 +35,7 @@ describe('back and escape order controller', () => {
     expect(
       resolveBackAction({
         ...BASE_IDLE,
-        openMenu: 'more',
+        openMenu: 'settings',
         activeToolId: 'sketch.rect',
       }),
     ).toBe('close-menu');
@@ -57,13 +57,10 @@ describe('back and escape order controller', () => {
     ).toBe('leave-tool');
 
     expect(resolveBackAction(BASE_IDLE)).toBe('prompt-leave-app');
-
     expect(resolveBackAction({ ...BASE_IDLE, leaveAppPromptOpen: true })).toBe(
       'allow-browser-exit',
     );
-  });
 
-  it('follows Escape order and never quits the app when idle', () => {
     expect(resolveEscapeAction(BASE_IDLE)).toBe('noop');
     expect(resolveEscapeAction({ ...BASE_IDLE, leaveAppPromptOpen: true })).toBe(
       'close-leave-app-prompt',
@@ -75,6 +72,10 @@ describe('back and escape order controller', () => {
         canLeave: 'needs-apply-or-discard',
       }),
     ).toBe('prompt-leave-tool');
-    expect(resolveEscapeAction({ ...BASE_IDLE, openMenu: 'mode' })).toBe('close-menu');
+    expect(resolveEscapeAction({ ...BASE_IDLE, openMenu: 'show' })).toBe('close-menu');
+    expect(resolveEscapeAction({ ...BASE_IDLE, openMenu: 'features' })).toBe('close-menu');
+    expect(resolveEscapeAction({ ...BASE_IDLE, openMenu: 'files' })).toBe('close-menu');
+    expect(resolveEscapeAction({ ...BASE_IDLE, openMenu: 'canvas-context' })).toBe('close-menu');
+    expect(resolveBackAction({ ...BASE_IDLE, openMenu: 'canvas-context' })).toBe('close-menu');
   });
 });

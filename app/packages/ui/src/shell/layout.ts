@@ -1,13 +1,15 @@
 export const INNER_SCREEN_WIDTH = 752;
 export const INNER_SCREEN_HEIGHT = 835;
 export const FOLD_CREASE_X = 376;
-export const TOP_RAIL_HEIGHT = 40;
-export const RAIL_EDGE_INSET = 12;
-export const RAIL_WIDTH = 64;
-export const POPUP_LEFT = 84;
-export const POPUP_WIDTH = 212;
+export const TOP_CLEAR_Y = 48;
+export const BOTTOM_TABS_HEIGHT = 40;
+export const BOTTOM_CLEARANCE = 56;
+export const RAIL_EDGE_INSET = 10;
+export const RAIL_WIDTH = 68;
+export const POPUP_LEFT = 86;
+export const POPUP_WIDTH = 248;
 export const SNAP_MENU_WIDTH = 262;
-export const NUMPAD_RIGHT = 84;
+export const NUMPAD_RIGHT = 118;
 export const NUMPAD_WIDTH = 206;
 export const HINT_MAX_WIDTH = 440;
 
@@ -24,18 +26,78 @@ export type ViewportSize = {
 };
 
 export type LayoutRegions = {
-  readonly topRail: LayoutRect;
-  readonly leftUpperRail: LayoutRect;
-  readonly leftLowerRail: LayoutRect;
-  readonly rightUpperRail: LayoutRect;
-  readonly rightLowerRail: LayoutRect;
+  readonly leftRail: LayoutRect;
+  readonly rightRail: LayoutRect;
+  readonly bottomTabs: LayoutRect;
   readonly popup: LayoutRect;
   readonly snapMenu: LayoutRect;
   readonly numberPad: LayoutRect;
 };
 
+export type TooltipPlacement = 'left' | 'right' | 'top' | 'bottom';
+
 function clampNumber(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
+}
+
+/** Auto-adjusts desktop shell scale above 1600x960 so UI stays legible at 2560x1600. */
+export function computeShellScale(viewport: ViewportSize): number {
+  if (viewport.width <= 1600 || viewport.height <= 960) {
+    return 1;
+  }
+  const raw = Math.min(viewport.width / 1600, viewport.height / 960);
+  return Math.round(clampNumber(raw, 1, 1.5) * 100) / 100;
+}
+
+/** Clamps a floating context menu inside the window with an 8 px edge margin. */
+export function clampContextMenuPosition(
+  pos: { readonly x: number; readonly y: number },
+  size: { readonly width: number; readonly height: number },
+  viewport: ViewportSize,
+): { readonly x: number; readonly y: number } {
+  const margin = 8;
+  const maxX = Math.max(margin, viewport.width - size.width - margin);
+  const maxY = Math.max(margin, viewport.height - size.height - margin);
+  return {
+    x: Math.round(clampNumber(pos.x, margin, maxX)),
+    y: Math.round(clampNumber(pos.y, margin, maxY)),
+  };
+}
+
+/** Places a desktop tooltip beside rail buttons or above/below other controls within the window. */
+export function computeTooltipPosition(
+  anchor: LayoutRect,
+  size: { readonly width: number; readonly height: number },
+  viewport: ViewportSize,
+): { readonly x: number; readonly y: number; readonly placement: TooltipPlacement } {
+  const gap = 8;
+  const margin = 8;
+  let placement: TooltipPlacement = 'top';
+  let x = anchor.x + (anchor.width - size.width) / 2;
+  let y = anchor.y - size.height - gap;
+
+  if (anchor.x > viewport.width - 140) {
+    placement = 'left';
+    x = anchor.x - size.width - gap;
+    y = anchor.y + (anchor.height - size.height) / 2;
+  } else if (anchor.x + anchor.width < 140) {
+    placement = 'right';
+    x = anchor.x + anchor.width + gap;
+    y = anchor.y + (anchor.height - size.height) / 2;
+  } else if (anchor.y > viewport.height - 260) {
+    placement = 'top';
+  } else if (anchor.y < size.height + 16) {
+    placement = 'bottom';
+    y = anchor.y + anchor.height + gap;
+  }
+
+  const maxX = Math.max(margin, viewport.width - size.width - margin);
+  const maxY = Math.max(margin, viewport.height - size.height - margin);
+  return {
+    x: Math.round(clampNumber(x, margin, maxX)),
+    y: Math.round(clampNumber(y, margin, maxY)),
+    placement,
+  };
 }
 
 /** Returns true when a rectangle spans across the vertical fold crease. */
@@ -43,25 +105,42 @@ export function intersectsFoldCrease(rect: LayoutRect, creaseX = FOLD_CREASE_X):
   return rect.x < creaseX && rect.x + rect.width > creaseX;
 }
 
-/** Computes the default M1 Thumb Rails layout regions for a given viewport. */
+/** Computes the default main UI v2 layout regions for a given viewport. */
 export function getDefaultLayoutRegions(viewport: ViewportSize): LayoutRegions {
-  const upperTop = clampNumber(viewport.height - 573, TOP_RAIL_HEIGHT + 12, 262);
-  const lowerTop = clampNumber(viewport.height - 407, upperTop + 168, 428);
-  const popupTop = clampNumber(viewport.height - 425, TOP_RAIL_HEIGHT + 16, 410);
-  const snapTop = clampNumber(viewport.height - 425, TOP_RAIL_HEIGHT + 16, 410);
-  const rightX = Math.max(RAIL_EDGE_INSET, viewport.width - RAIL_EDGE_INSET - RAIL_WIDTH);
-  const numpadX = Math.max(POPUP_LEFT, viewport.width - NUMPAD_RIGHT - NUMPAD_WIDTH);
-  const numpadY = Math.max(TOP_RAIL_HEIGHT + 16, viewport.height - 193 - 12);
+  const scale = computeShellScale(viewport);
+  const railInset = Math.round((viewport.width >= 1000 ? 8 : RAIL_EDGE_INSET) * scale);
+  const railWidth = Math.round((viewport.width >= 1000 ? 74 : RAIL_WIDTH) * scale);
+  const bottomTabsHeight = Math.round((viewport.width >= 1000 ? 38 : BOTTOM_TABS_HEIGHT) * scale);
+  const bottomClear = Math.round((viewport.width >= 1000 ? 52 : BOTTOM_CLEARANCE) * scale);
+  const popupLeft = Math.round((viewport.width >= 1000 ? 90 : POPUP_LEFT) * scale);
+  const popupWidth = Math.round((viewport.width >= 1000 ? 264 : POPUP_WIDTH) * scale);
+  const railHeight = Math.max(120, viewport.height - 12 - bottomClear);
+  const rightX = Math.max(railInset, viewport.width - railInset - railWidth);
+  const popupTop = clampNumber(
+    viewport.height <= 680 ? 52 : Math.round((viewport.width >= 1000 ? 62 : 88) * scale),
+    TOP_CLEAR_Y + 4,
+    Math.round(96 * scale),
+  );
+  const snapTop = clampNumber(viewport.height - 460, TOP_CLEAR_Y + 8, 300);
+  const numpadWidth = Math.round(NUMPAD_WIDTH * scale);
+  const numpadHeight = Math.round(226 * scale);
+  const numpadRight = Math.round((viewport.width >= 1000 ? 126 : NUMPAD_RIGHT) * scale);
+  const numpadX = Math.max(popupLeft, viewport.width - numpadRight - numpadWidth);
+  const numpadBottom = Math.round(326 * scale);
+  const numpadY = Math.max(TOP_CLEAR_Y + 8, viewport.height - numpadBottom - numpadHeight);
 
   return {
-    topRail: { x: 0, y: 0, width: viewport.width, height: TOP_RAIL_HEIGHT },
-    leftUpperRail: { x: RAIL_EDGE_INSET, y: upperTop, width: RAIL_WIDTH, height: 56 },
-    leftLowerRail: { x: RAIL_EDGE_INSET, y: lowerTop, width: RAIL_WIDTH, height: 248 },
-    rightUpperRail: { x: rightX, y: upperTop, width: RAIL_WIDTH, height: 156 },
-    rightLowerRail: { x: rightX, y: lowerTop, width: RAIL_WIDTH, height: 248 },
-    popup: { x: POPUP_LEFT, y: popupTop, width: POPUP_WIDTH, height: 360 },
-    snapMenu: { x: POPUP_LEFT, y: snapTop, width: SNAP_MENU_WIDTH, height: 390 },
-    numberPad: { x: numpadX, y: numpadY, width: NUMPAD_WIDTH, height: 193 },
+    leftRail: { x: railInset, y: 12, width: railWidth, height: railHeight },
+    rightRail: { x: rightX, y: 12, width: railWidth, height: railHeight },
+    bottomTabs: {
+      x: railInset,
+      y: Math.max(12, viewport.height - bottomTabsHeight - 8),
+      width: Math.max(0, viewport.width - railInset * 2),
+      height: bottomTabsHeight,
+    },
+    popup: { x: popupLeft, y: popupTop, width: popupWidth, height: Math.round(300 * scale) },
+    snapMenu: { x: popupLeft, y: snapTop, width: SNAP_MENU_WIDTH, height: 390 },
+    numberPad: { x: numpadX, y: numpadY, width: numpadWidth, height: numpadHeight },
   };
 }
 
@@ -73,8 +152,8 @@ export function clampPopupPosition(
 ): { readonly x: number; readonly y: number } {
   const minX = POPUP_LEFT;
   const maxX = Math.max(minX, viewport.width - RAIL_EDGE_INSET - RAIL_WIDTH - 8 - size.width);
-  const minY = TOP_RAIL_HEIGHT + 8;
-  const maxY = Math.max(minY, viewport.height - 12 - size.height);
+  const minY = TOP_CLEAR_Y + 4;
+  const maxY = Math.max(minY, viewport.height - BOTTOM_CLEARANCE - size.height);
 
   let nextX = clampNumber(pos.x, minX, maxX);
   const nextY = clampNumber(pos.y, minY, maxY);

@@ -1,17 +1,31 @@
-import type { Feature, NodeId, RollbackTarget } from '@3da/core';
+import type { CameraState, DisplayUnit, Feature, NodeId, RollbackTarget } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
+import type { NumberPadKey, SelectionFilterState, TimelineStripProps } from '@3da/ui';
 import type { ReactElement } from 'react';
-import { ModelFilterRail, ModelWorkspaceChrome } from './ModelChrome';
-import type { ModelWorkspace } from './useModelWorkspace';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
-import type { SelectionFilterState } from '@3da/ui';
-import type { CameraState } from '@3da/core';
+import { ModelFilterRail, ModelSelectChrome, ModelWorkspaceChrome } from './ModelChrome';
+import type { ModelWorkspace } from './useModelWorkspace';
+
+export type ExtrudePadBindings = {
+  readonly editingFieldKey: string | null;
+  readonly editingBuffer: string;
+  readonly padInvalid: boolean;
+  readonly onOpenField: (key: 'extrude-distance' | 'extrude-thickness') => void;
+  readonly onPadKey: (key: NumberPadKey) => void;
+  readonly onPadNext: () => void;
+  readonly onPadDone: () => void;
+  readonly onApplyWithPad: () => void;
+  readonly onCancelWithPad: () => void;
+};
 
 export type ModelViewBindings = {
   readonly kernelStatus: 'idle' | 'loading' | 'ready' | 'error';
   readonly kernelError: string | null;
   readonly draft: ExtrudeDraft | null;
-  readonly openSketch?: boolean | undefined;
+  readonly openSketch: boolean;
+  readonly hasExistingBody: boolean;
+  readonly displayUnit: DisplayUnit;
+  readonly displayPrecision: number;
   readonly editingName?: string | undefined;
   readonly canApply: boolean;
   readonly updateDraft: (patch: Partial<ExtrudeDraft>) => void;
@@ -42,38 +56,30 @@ export type ModelViewBindings = {
   readonly filterVisible: boolean;
 };
 
-/** Renders model chrome and packs the public ModelWorkspace view object. */
-export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
-  const chrome: ReactElement = (
+function createModelChromeRenderer(v: ModelViewBindings) {
+  return (pad: ExtrudePadBindings): ReactElement => (
     <ModelWorkspaceChrome
-      kernelStatus={v.kernelStatus}
-      kernelError={v.kernelError}
       draft={v.draft}
       openSketch={v.openSketch}
-      onThickness={(value) => {
-        v.updateDraft({ thicknessMm: value });
-      }}
+      hasExistingBody={v.hasExistingBody}
+      displayUnit={v.displayUnit}
+      displayPrecision={v.displayPrecision}
+      editingFieldKey={pad.editingFieldKey}
+      editingBuffer={pad.editingBuffer}
       editingName={v.editingName}
-      canApply={v.canApply}
-      onDistance={(value) => {
-        v.updateDraft({ distanceMm: value });
-      }}
+      canApply={v.canApply && !pad.padInvalid}
+      onOpenField={pad.onOpenField}
+      onPadKey={pad.onPadKey}
+      onPadNext={pad.onPadNext}
+      onPadDone={pad.onPadDone}
       onDirection={(value) => {
         v.updateDraft({ direction: value });
       }}
       onOperation={(value) => {
         v.updateDraft({ operation: value });
       }}
-      onApply={v.applyDraft}
-      onCancel={v.cancelDraft}
-      features={v.features}
-      rollback={v.rollback}
-      selectedFeatureId={v.selectedFeatureId}
-      onSelectFeature={v.onSelectFeature}
-      onEditFeature={v.onEditFeature}
-      onSuppress={v.onSuppress}
-      onRollbackAfter={v.onRollbackAfter}
-      onMove={v.onMove}
+      onApply={pad.onApplyWithPad}
+      onCancel={pad.onCancelWithPad}
       selectEnabled={v.selectEnabled}
       multi={v.multi}
       camera={v.camera}
@@ -93,12 +99,61 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
       }}
     />
   );
+}
+
+function createSelectLayerRenderer(v: ModelViewBindings) {
+  return (): ReactElement => (
+    <ModelSelectChrome
+      selectEnabled={v.selectEnabled}
+      multi={v.multi}
+      camera={v.camera}
+      viewport={v.viewport}
+      solids={v.solids}
+      filters={v.filters}
+      onSelectHits={(hits, additive) => {
+        v.setSelectedSolids((current) =>
+          hits.length === 0
+            ? additive
+              ? current
+              : []
+            : additive
+              ? [...current, ...hits]
+              : [...hits],
+        );
+      }}
+    />
+  );
+}
+
+/** Renders model chrome and packs the public ModelWorkspace view object. */
+export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
+  const renderChrome = createModelChromeRenderer(v);
+  const renderSelectLayer = createSelectLayerRenderer(v);
+  const timeline: TimelineStripProps = {
+    features: v.features,
+    rollback: v.rollback,
+    selectedFeatureId: v.selectedFeatureId,
+    onSelect: v.onSelectFeature,
+    onEdit: v.onEditFeature,
+    onSuppress: v.onSuppress,
+    onRollbackAfter: v.onRollbackAfter,
+    onMove: v.onMove,
+  };
   return {
     solids: v.solids,
     selectedSolids: v.selectedSolids,
     appMode: v.appMode,
     setAppMode: v.setAppMode,
-    chrome,
+    renderChrome,
+    renderSelectLayer,
+    timeline,
+    draft: v.draft,
+    openSketch: v.openSketch,
+    canApplyExtrude: v.canApply,
+    updateExtrudeDraft: v.updateDraft,
+    applyExtrude: v.applyDraft,
+    extrudeOpen: v.draft !== null,
+    cancelExtrude: v.cancelDraft,
     filterRail: (
       <ModelFilterRail
         visible={v.filterVisible}

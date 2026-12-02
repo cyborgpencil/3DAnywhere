@@ -54,8 +54,9 @@ test.describe('sketch.circle input parity journey', () => {
 
       await page.getByTestId('tool-popup-apply').click();
       await expect(page.getByTestId('canvas-overlays')).toContainText('Profile 1 · closed');
-      await expect(page.getByTestId('rail-extrude')).toBeVisible();
       expect(await harness.readDocument()).toEqual(EXPECTED_CIRCLE_DOC);
+      await page.getByTestId('mode-part').click();
+      await expect(page.getByTestId('rail-part-extrude')).toBeEnabled();
     } finally {
       await driver.dispose();
     }

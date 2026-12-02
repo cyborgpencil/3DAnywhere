@@ -25,7 +25,7 @@ export const DIMENSION_PARAMS: ParamSchema = [
     kind: 'enum',
     defaultValue: 'driving',
     options: [
-      { value: 'driving', label: 'Driving (locked)' },
+      { value: 'driving', label: 'Driving' },
       { value: 'reference', label: 'Reference' },
     ],
   },

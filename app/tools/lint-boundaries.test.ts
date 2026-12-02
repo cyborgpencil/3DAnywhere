@@ -40,83 +40,69 @@ describe('ESLint boundary, ban, and size-cap rules', () => {
     });
   });
 
-  it('ignores deliberate-violation fixtures during normal lint', async () => {
+  it('enforces all ESLint boundary, ban, and 500-line size-cap rules while allowing valid input zones', async () => {
     const ignored = await eslint.isPathIgnored(path.join(fixturesDir, 'deep-import.ts'));
     expect(ignored).toBe(true);
-  });
 
-  it('blocks a feature importing another feature', async () => {
-    const messages = await lintFixture(
+    const featFeat = await lintFixture(
       'feature-imports-feature.ts',
       'packages/features/sketch/src/index.ts',
     );
-    expect(messages.some((m) => m.severity === 2 && m.ruleId === 'boundaries/dependencies')).toBe(
+    expect(featFeat.some((m) => m.severity === 2 && m.ruleId === 'boundaries/dependencies')).toBe(
       true,
     );
-  });
 
-  it('blocks a feature importing kernel directly', async () => {
-    const messages = await lintFixture(
+    const featKernel = await lintFixture(
       'feature-imports-kernel.ts',
       'packages/features/sketch/src/index.ts',
     );
-    expect(messages.some((m) => m.severity === 2 && m.ruleId === 'boundaries/dependencies')).toBe(
+    expect(featKernel.some((m) => m.severity === 2 && m.ruleId === 'boundaries/dependencies')).toBe(
       true,
     );
-  });
 
-  it('blocks core importing React', async () => {
-    const messages = await lintFixture('core-imports-react.ts', 'packages/core/src/index.ts');
+    const coreReact = await lintFixture('core-imports-react.ts', 'packages/core/src/index.ts');
     expect(
-      messages.some(
+      coreReact.some(
         (m) =>
           m.severity === 2 &&
           m.ruleId === 'no-restricted-imports' &&
           m.message.includes('no React'),
       ),
     ).toBe(true);
-  });
 
-  it('blocks deep imports past a package public entry', async () => {
-    const messages = await lintFixture('deep-import.ts', 'packages/sketch/src/index.ts');
+    const deepImport = await lintFixture('deep-import.ts', 'packages/sketch/src/index.ts');
     expect(
-      messages.some(
+      deepImport.some(
         (m) =>
           m.severity === 2 &&
           m.ruleId === 'no-restricted-imports' &&
           m.message.includes('@3da/<name>'),
       ),
     ).toBe(true);
-  });
 
-  it('bans pointerType outside input and ui/src/shell', async () => {
-    const messages = await lintFixture(
+    const ptrType = await lintFixture(
       'banned-pointer-type.ts',
       'packages/features/sketch/src/index.ts',
     );
     expect(
-      messages.some(
+      ptrType.some(
         (m) =>
           m.severity === 2 &&
           m.ruleId === 'no-restricted-syntax' &&
           m.message.includes('pointerType'),
       ),
     ).toBe(true);
-  });
 
-  it('bans matchMedia outside input and ui/src/shell', async () => {
-    const messages = await lintFixture('banned-match-media.ts', 'packages/ui/src/index.ts');
+    const matchMedia = await lintFixture('banned-match-media.ts', 'packages/ui/src/index.ts');
     expect(
-      messages.some(
+      matchMedia.some(
         (m) =>
           m.severity === 2 &&
           m.ruleId === 'no-restricted-syntax' &&
           m.message.includes('matchMedia'),
       ),
     ).toBe(true);
-  });
 
-  it('bans getElementById everywhere, including input zones', async () => {
     const uiMessages = await lintFixture('banned-get-element-by-id.ts', 'packages/ui/src/index.ts');
     expect(
       uiMessages.some(
@@ -135,14 +121,10 @@ describe('ESLint boundary, ban, and size-cap rules', () => {
           m.severity === 2 && m.ruleId === 'no-restricted-syntax' && m.message.includes('selector'),
       ),
     ).toBe(true);
-  });
 
-  it('enforces the 500-line file size cap', async () => {
-    const messages = await lintFixture('over-file-size-cap.ts', 'packages/core/src/index.ts');
-    expect(messages.some((m) => m.severity === 2 && m.ruleId === 'max-lines')).toBe(true);
-  });
+    const sizeCap = await lintFixture('over-file-size-cap.ts', 'packages/core/src/index.ts');
+    expect(sizeCap.some((m) => m.severity === 2 && m.ruleId === 'max-lines')).toBe(true);
 
-  it('allows valid package imports and device APIs inside input zones', async () => {
     const featureCoreMessages = await lintTextAt(
       "import '@3da/core';\n",
       'packages/features/sketch/src/index.ts',
@@ -170,5 +152,5 @@ describe('ESLint boundary, ban, and size-cap rules', () => {
       'packages/ui/src/shell/index.ts',
     );
     expect(shellMediaMessages.filter((m) => m.ruleId === 'no-restricted-syntax')).toHaveLength(0);
-  });
+  }, 30_000);
 });

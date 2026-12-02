@@ -4,6 +4,7 @@ import {
   mmToDisplay,
   type AppActionId,
   type ParamFieldState,
+  type PreviewGeometry,
   type Tool,
   type UnitSettings,
 } from '@3da/core';
@@ -19,13 +20,15 @@ import {
   type OpenMenuKind,
 } from '@3da/ui';
 import { ACTION_TO_TOOL_ID, type AppRuntime } from './runtime';
-import { canShrinkOnEmptyTap } from './sketchViewModel';
+import { applyClusterZoom, applyToggleProjection } from './sketchViewCubeHandlers';
+import { canShrinkOnEmptyTap, isSessionReadyToApply } from './sketchViewModel';
 
 export type PendingLeave =
   { readonly kind: 'deactivate' } | { readonly kind: 'activate'; readonly toolId: string } | null;
 
 export type CustomNumberPadBridge = {
   readonly isActive: () => boolean;
+  readonly getFieldKeys?: (() => readonly string[]) | undefined;
   readonly getSpec: (key: string) => NumberPadFieldSpec | null;
   readonly applyValue: (key: string, value: number) => void;
 };
@@ -102,18 +105,25 @@ function buildNumberPadSpec(
   };
 }
 
+function findActiveBridge(
+  bridges: readonly CustomNumberPadBridge[] | undefined,
+): CustomNumberPadBridge | undefined {
+  return bridges?.find((b) => b.isActive());
+}
+
 function applyParsedValue(
   runtime: AppRuntime,
   fieldKey: string,
   value: number,
-  customBridge?: CustomNumberPadBridge,
+  customBridge?: readonly CustomNumberPadBridge[],
 ): void {
   if (fieldKey === 'snapGridSize') {
     runtime.snapSettings.update((s) => setSnapGridSize(s, value));
     return;
   }
-  if (customBridge?.isActive()) {
-    customBridge.applyValue(fieldKey, value);
+  const activeBridge = findActiveBridge(customBridge);
+  if (activeBridge) {
+    activeBridge.applyValue(fieldKey, value);
     return;
   }
   const param = runtime.toolManager.getActiveTool()?.params.find((p) => p.key === fieldKey);
@@ -125,10 +135,11 @@ function applyParsedValue(
 function resolveFieldSpec(
   runtime: AppRuntime,
   key: string,
-  customBridge?: CustomNumberPadBridge,
+  customBridge?: readonly CustomNumberPadBridge[],
 ): NumberPadFieldSpec | null {
-  if (customBridge?.isActive()) {
-    const customSpec = customBridge.getSpec(key);
+  const activeBridge = findActiveBridge(customBridge);
+  if (activeBridge) {
+    const customSpec = activeBridge.getSpec(key);
     if (customSpec) return customSpec;
   }
   return buildNumberPadSpec(
@@ -144,7 +155,7 @@ function resolveFieldSpec(
 export function useNumberPadControls(
   runtime: AppRuntime,
   numericFieldKeys: readonly string[],
-  customBridge?: CustomNumberPadBridge,
+  customBridge?: readonly CustomNumberPadBridge[],
 ) {
   const [padState, setPadState] = useState<NumberPadState | null>(null);
 
@@ -188,11 +199,17 @@ export function useNumberPadControls(
 
   const handlePadNext = useCallback(() => {
     commitPadBuffer(padState);
-    if (!padState || padState.fieldKey === 'snapGridSize' || customBridge?.isActive()) {
+    if (!padState || padState.fieldKey === 'snapGridSize') {
       setPadState(null);
       return;
     }
-    const nextKey = getNextNumericFieldKey(numericFieldKeys, padState.fieldKey);
+    const activeBridge = findActiveBridge(customBridge);
+    const keys = activeBridge ? (activeBridge.getFieldKeys?.() ?? []) : numericFieldKeys;
+    if (keys.length <= 1) {
+      setPadState(null);
+      return;
+    }
+    const nextKey = getNextNumericFieldKey(keys, padState.fieldKey);
     if (nextKey) openField(nextKey);
   }, [commitPadBuffer, customBridge, numericFieldKeys, openField, padState]);
 
@@ -221,15 +238,22 @@ export function useNumberPadControls(
 type RuntimeActionHookDeps = {
   readonly runtime: AppRuntime;
   readonly activeTool: Tool | null;
+  readonly hasActiveSketch: boolean;
+  readonly canExtrude: boolean;
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
   readonly openMenu: OpenMenuKind;
+  readonly outlinerOpen: boolean;
   readonly popupCollapsed: boolean;
   readonly leaveAppPromptOpen: boolean;
   readonly pendingLeave: PendingLeave;
   readonly padOpen: boolean;
   readonly editingDimActive: boolean;
+  readonly extrudeOpen: boolean;
+  readonly canApplyExtrude: boolean;
   readonly hasSelectedConstraint: boolean;
   readonly paramValues: Readonly<Record<string, ParamFieldState>>;
-  readonly preview: ReturnType<AppRuntime['toolManager']['getSnapshot']>['preview'];
+  readonly preview: PreviewGeometry | null;
   readonly setOpenMenu: (m: OpenMenuKind) => void;
   readonly setPopupCollapsed: (v: boolean) => void;
   readonly setLeaveAppPromptOpen: (v: boolean) => void;
@@ -239,50 +263,112 @@ type RuntimeActionHookDeps = {
   readonly deleteSelectedConstraint: () => boolean;
   readonly applyEditDimension: () => void;
   readonly cancelEditDimension: () => void;
+  readonly applyExtrude: () => void;
+  readonly cancelExtrude: () => void;
   readonly requestLeaveOrSwitch: (toolId: string | null) => void;
   readonly handleApply: () => void;
   readonly handleCancel: () => void;
   readonly handleUndo: () => void;
   readonly handleRedo: () => void;
+  readonly onCloseOutliner: () => void;
+  readonly onExportProject?: (() => void) | undefined;
+  readonly onExtrudeTap?: (() => void) | undefined;
+  readonly showToast?: ((text: string, tone?: 'success' | 'warn') => void) | undefined;
 };
 
-function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppActionId): void {
+function handleEscapeAction(deps: RuntimeActionHookDeps): boolean {
+  if (deps.leaveAppPromptOpen) deps.setLeaveAppPromptOpen(false);
+  else if (deps.pendingLeave !== null) deps.setPendingLeave(null);
+  else if (deps.padOpen) deps.clearPad();
+  else if (deps.editingDimActive) deps.cancelEditDimension();
+  else if (deps.extrudeOpen) deps.cancelExtrude();
+  else if (deps.hasSelectedConstraint) deps.clearConstraintSelection();
+  else if (deps.openMenu !== 'none') deps.setOpenMenu('none');
+  else if (deps.outlinerOpen) deps.onCloseOutliner();
+  else if (deps.activeTool !== null) deps.requestLeaveOrSwitch(null);
+  else return false;
+  return true;
+}
+
+function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppActionId): boolean {
+  if (action === 'tool.leave') {
+    return handleEscapeAction(deps);
+  }
+  if (deps.padOpen) {
+    return false;
+  }
+  if (action === 'view.toggleProjection') {
+    applyToggleProjection(deps.runtime);
+    return true;
+  }
+  if (action === 'view.zoomOut') {
+    applyClusterZoom(deps.runtime, true);
+    return true;
+  }
   const mapped = ACTION_TO_TOOL_ID[action];
   if (mapped) {
+    if (!deps.hasActiveSketch) return false;
     deps.cancelEditDimension();
     deps.clearConstraintSelection();
     deps.requestLeaveOrSwitch(mapped);
-    return;
+    return true;
   }
-  if (action === 'tool.leave') {
-    if (deps.leaveAppPromptOpen) deps.setLeaveAppPromptOpen(false);
-    else if (deps.pendingLeave !== null) deps.setPendingLeave(null);
-    else if (deps.padOpen) deps.clearPad();
-    else if (deps.editingDimActive) deps.cancelEditDimension();
-    else if (deps.hasSelectedConstraint) deps.clearConstraintSelection();
-    else if (deps.openMenu !== 'none') deps.setOpenMenu('none');
-    else if (deps.activeTool !== null) deps.requestLeaveOrSwitch(null);
-  } else if (action === 'session.apply') {
-    if (deps.editingDimActive) deps.applyEditDimension();
-    else deps.handleApply();
-  } else if (action === 'session.cancel') {
-    if (deps.editingDimActive) deps.cancelEditDimension();
-    else deps.handleCancel();
-  } else if (action === 'edit.undo') deps.handleUndo();
-  else if (action === 'edit.redo') deps.handleRedo();
-  else if (action === 'edit.delete') {
-    if (!deps.deleteSelectedConstraint()) {
-      deps.runtime.deleteSelectedIdleNode();
+  if (action === 'tool.extrude') {
+    if (!deps.canExtrude || !deps.onExtrudeTap) return false;
+    deps.onExtrudeTap();
+    return true;
+  }
+  if (action === 'project.export') {
+    if (!deps.onExportProject) return false;
+    deps.onExportProject();
+    return true;
+  }
+  if (action === 'session.apply') {
+    if (deps.editingDimActive) {
+      deps.applyEditDimension();
+      return true;
     }
+    if (deps.extrudeOpen) {
+      if (!deps.canApplyExtrude) return false;
+      deps.applyExtrude();
+      return true;
+    }
+    if (
+      !deps.activeTool ||
+      !isSessionReadyToApply(deps.activeTool.id, deps.paramValues, deps.preview)
+    ) {
+      return false;
+    }
+    deps.handleApply();
+    return true;
   }
+  if (action === 'session.cancel') {
+    if (deps.editingDimActive) deps.cancelEditDimension();
+    else if (deps.extrudeOpen) deps.cancelExtrude();
+    else if (deps.activeTool !== null) deps.handleCancel();
+    else return false;
+    return true;
+  }
+  if (action === 'edit.undo') {
+    if (!deps.canUndo) return false;
+    deps.handleUndo();
+    return true;
+  }
+  if (action === 'edit.redo') {
+    if (!deps.canRedo) return false;
+    deps.handleRedo();
+    return true;
+  }
+  if (action === 'edit.delete') {
+    return deps.deleteSelectedConstraint() || deps.runtime.deleteSelectedIdleNode();
+  }
+  return false;
 }
 
 /** Connects keyboard actions and empty-canvas-tap popup shrinking to the runtime. */
 export function useRuntimeActionHooks(deps: RuntimeActionHookDeps): void {
   useEffect(() => {
-    deps.runtime.setActionHandler((action) => {
-      handleRuntimeKeyboardAction(deps, action);
-    });
+    deps.runtime.setActionHandler((action) => handleRuntimeKeyboardAction(deps, action));
     return () => {
       deps.runtime.setActionHandler(null);
     };
@@ -305,6 +391,7 @@ export function useRuntimeActionHooks(deps: RuntimeActionHookDeps): void {
       ) {
         deps.clearPad();
         deps.setPopupCollapsed(true);
+        deps.showToast?.(`Dialog shrank · ${deps.activeTool.label} stays on`);
         return true;
       }
       return false;

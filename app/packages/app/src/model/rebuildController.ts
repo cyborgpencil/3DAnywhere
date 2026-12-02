@@ -162,6 +162,7 @@ export function createRebuildController(store: DocumentStore, kernel: Kernel): R
     getMeshes: () => state.meshes,
     getPreviewMeshes: () => state.previewMeshes,
     clearPreview: () => {
+      state.previewGeneration += 1;
       state.previewMeshes = null;
       notifyRebuild(state);
     },

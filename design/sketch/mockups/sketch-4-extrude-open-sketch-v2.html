@@ -47,7 +47,10 @@ body{width:868px;height:964px;background:var(--bg);font-family:Inter,Roboto,"Seg
 .cubewrap{position:absolute;right:92px;bottom:64px;width:170px;height:170px}
 .vb{position:absolute;width:40px;height:40px;border-radius:20px;background:var(--panel);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px #0006}
 .vb svg{width:19px;height:19px;stroke:var(--txt);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.badge{position:absolute;top:18px;left:50%;transform:translateX(-50%);font-size:11px;color:var(--dim);background:#262a2ecc;border:1px solid var(--line);padding:4px 10px;border-radius:10px}
+.badge{position:absolute;top:16px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--txt);background:#262a2ef0;border:1px solid var(--line);padding:6px 14px;border-radius:12px;white-space:nowrap}
+.badge b{color:var(--tq)}
+.flip{width:28px;height:28px;border-radius:8px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--txt);font-size:13px}
+.dirc{display:flex;gap:6px;align-items:center}
 .hint{position:absolute;font-size:10.5px;color:var(--or);font-weight:600}
 .outl{position:absolute;right:84px;top:96px;width:262px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:8px 6px 10px;box-shadow:0 8px 24px #0009;display:none}
 .oh{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;color:var(--dim);padding:4px 8px 8px;letter-spacing:.04em;text-transform:uppercase}
@@ -82,18 +85,16 @@ body.open .outl{display:block}body.open .slider.r,body.open .otab{display:none!i
 <polyline points="-200.0,20.0 -190.1,11.1 -180.4,4.3 -170.9,-0.5 -161.5,-3.7 -152.2,-5.3 -143.1,-5.6 -134.1,-4.8 -125.2,-3.0 -116.3,-0.4 -107.5,2.8 -98.8,6.3 -90.0,10.0 -81.2,13.7 -72.5,17.2 -63.7,20.4 -54.8,23.0 -45.9,24.8 -36.9,25.6 -27.8,25.3 -18.5,23.7 -9.1,20.5 0.4,15.7 10.1,8.9 20.0,0.0 29.8,-9.5 39.2,-18.1 48.2,-25.9 56.9,-32.7 65.3,-38.6 73.4,-43.8 81.3,-48.0 88.9,-51.5 96.3,-54.1 103.5,-56.0 110.6,-57.1 117.5,-57.5 124.3,-57.1 131.1,-56.1 137.8,-54.3 144.4,-51.9 151.1,-48.7 157.8,-45.0 164.6,-40.6 171.4,-35.6 178.3,-30.1 185.4,-23.9 192.6,-17.2 200.0,-10.0" fill="none" stroke="#e9ecef" stroke-width="3"/>
 <polyline points="-200.0,-140.0 -190.1,-148.9 -180.4,-155.7 -170.9,-160.5 -161.5,-163.7 -152.2,-165.3 -143.1,-165.6 -134.1,-164.8 -125.2,-163.0 -116.3,-160.4 -107.5,-157.2 -98.8,-153.7 -90.0,-150.0 -81.2,-146.3 -72.5,-142.8 -63.7,-139.6 -54.8,-137.0 -45.9,-135.2 -36.9,-134.4 -27.8,-134.7 -18.5,-136.3 -9.1,-139.5 0.4,-144.3 10.1,-151.1 20.0,-160.0 29.8,-169.5 39.2,-178.1 48.2,-185.9 56.9,-192.7 65.3,-198.6 73.4,-203.8 81.3,-208.0 88.9,-211.5 96.3,-214.1 103.5,-216.0 110.6,-217.1 117.5,-217.5 124.3,-217.1 131.1,-216.1 137.8,-214.3 144.4,-211.9 151.1,-208.7 157.8,-205.0 164.6,-200.6 171.4,-195.6 178.3,-190.1 185.4,-183.9 192.6,-177.2 200.0,-170.0" fill="none" stroke="#2ec4c6" stroke-width="2" stroke-dasharray="6 5"/>
 <circle cx="-200" cy="20" r="5" fill="#1b1e21" stroke="#e9ecef" stroke-width="2"/><circle cx="200" cy="-10" r="5" fill="#1b1e21" stroke="#e9ecef" stroke-width="2"/>
-<path d="M240 -20 L240 -150" stroke="#ff8a3d" stroke-width="3"/><path d="M232 -142 L240 -158 L248 -142 Z" fill="#ff8a3d"/>
-<text x="252" y="-90" fill="#ff8a3d" font-size="13" font-weight="700" font-family="Inter">20 mm</text>
 </g>
 <g transform="translate(150,830)" stroke-width="2.2"><path d="M0 0 L36 18" stroke="#e5534b"/><path d="M0 0 L-36 18" stroke="#57ab5a"/><path d="M0 0 L0 -40" stroke="#539bf5"/></g>
 </svg>
 <div class="dialog">
  <div class="row">Depth<div class="field">20.00 mm</div></div>
- <div class="row">Direction<div class="seg"><div class="sel">One side</div><div>Both</div></div></div>
+ <div class="row">Direction<div class="dirc"><div class="seg"><div class="sel">One side</div><div>Both</div></div><div class="flip">⇅</div></div></div>
  <div class="row">Thickness<div class="field act">0.00 mm</div></div>
  <div class="row">Result<div class="seg"><div class="sel">Surface</div><div style="color:#5d656c">Solid</div></div></div>
  <div class="dbtns"><div class="no">✗ Cancel</div><div class="ok">✓ OK</div></div>
-</div><div class="pill"><b>Open sketch</b> · 0 mm makes a surface · type a thickness for a solid</div>
+</div><div class="pill"><b>Open sketch</b> · 0 mm thickness makes a surface</div>
 <div class="rail l"><div class="mode"><div class="">Sketch</div><div class="sel">Part</div></div><div class="btn on"><svg viewBox="0 0 24 24"><path d="M4 16l8 4 8-4M4 16V9l8-4 8 4v7M12 13v7M4 9l8 4 8-4"/></svg>Extrude</div><div class="btn"><svg viewBox="0 0 24 24"><path d="M12 3v18M7 6a5 6 0 0 0 0 12M17 6a5 6 0 0 1 0 12"/></svg>Revolve</div><div class="btn"><svg viewBox="0 0 24 24"><path d="M4 20V10a6 6 0 0 1 6-6h10"/></svg>Fillet</div><div class="btn"><svg viewBox="0 0 24 24"><path d="M4 20V9l5-5h11"/></svg>Chamfer</div><div class="btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/></svg>Hole</div><div class="btn"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>Shell</div><div class="btn"><svg viewBox="0 0 24 24"><circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/></svg>Boolean</div><div class="btn"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="6" height="6"/><rect x="15" y="3" width="6" height="6"/><rect x="3" y="15" width="6" height="6"/><rect x="15" y="15" width="6" height="6"/></svg>Pattern</div><div class="spacer"></div><div class="sep"></div><div class="btn"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Features</div></div><!-- RIGHT RAIL -->
 <div class="rail r">
  <div class="btn"><svg viewBox="0 0 24 24"><path d="M5 3l12 8-5 1 3 6-2 1-3-6-4 3z"/></svg>Select</div>
@@ -140,6 +141,6 @@ body.open .outl{display:block}body.open .slider.r,body.open .otab{display:none!i
  <div class="tab"><span class="d" style="background:#8b939b"></span>Sketch 3</div>
  <div class="tab" style="font-size:16px;padding:0 10px">+</div>
  <div style="flex:1"></div>
- <div class="tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8b939b" stroke-width="2"><path d="M3 7h6l2 2h10v10H3z"/></svg>Files</div>
+ <div class="tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8b939b" stroke-width="2"><path d="M3 7h6l2 2h10v10H3z"/></svg>Files<span style="color:var(--dim)">· Bracket</span></div>
 </div>
 </div></body></html>

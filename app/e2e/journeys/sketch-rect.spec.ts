@@ -105,7 +105,7 @@ const EXPECTED_RECT_DOC = buildExpectedResetDoc((sketchId, nextId) => {
 });
 
 test.describe('sketch.rect input parity journey', () => {
-  test('draws a closed rectangle with NumberPad sizes, shrinks popup on empty tap, and matches across drivers', async ({
+  test('draws a closed rectangle with NumberPad sizes, keeps v2 dialog open on empty tap, and matches across drivers', async ({
     page,
   }, testInfo) => {
     await page.goto('/');
@@ -114,11 +114,13 @@ test.describe('sketch.rect input parity journey', () => {
 
     try {
       await harness.reset({ deterministicIds: true, withActiveSketch: true });
-      await expect(page.getByTestId('hint-bar')).toContainText('Pick a tool to start');
-      await expect(page.getByTestId('rail-extrude')).toHaveCount(0);
+      await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Sketch 1 · Select');
+      await expect(page.getByTestId('rail-tool-sketch.rect')).toContainText('Rectangle');
 
       await page.getByTestId('rail-tool-sketch.rect').click();
+      await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Sketch 1 · Rectangle');
       await expect(page.getByTestId('tool-popup')).toBeVisible();
+      await expect(page.getByTestId('popup-field-width')).toContainText('0.00 mm');
 
       await driver.tap({ dx: 0, dy: 0 });
       await driver.tap({ dx: 120, dy: -80 });
@@ -138,26 +140,35 @@ test.describe('sketch.rect input parity journey', () => {
       await expect(page.getByTestId('canvas-field-width')).toContainText('60.00');
       await expect(page.getByTestId('canvas-field-height')).toContainText('40.00');
 
-      // Tapping empty space shrinks the popup to a pill without committing anything.
+      // Tapping empty space shrinks the dialog to a pill without committing; tapping it expands again.
       await driver.tap({ dx: 200, dy: -180 });
       await expect(page.getByTestId('tool-popup-pill')).toBeVisible();
       await expect(page.getByTestId('tool-popup')).toHaveCount(0);
+      await expect(page.getByTestId('rail-tool-sketch.rect')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
       const beforeApply = await harness.readDocument();
       const sketchId = beforeApply.activeSketchId ?? '';
       const sketchNode = beforeApply.nodes[sketchId];
       expect(Object.keys(sketchNode?.kind === 'sketch' ? sketchNode.entities : {})).toHaveLength(0);
 
-      await page.getByTestId('tool-pill-apply').click();
+      await page.getByTestId('tool-pill-expand').click();
+      await expect(page.getByTestId('tool-popup')).toBeVisible();
+      await expect(page.getByTestId('tool-popup-pill')).toHaveCount(0);
 
-      // Tool stays active after Apply; Extrude appears because a closed profile exists.
+      await page.getByTestId('tool-popup-apply').click();
+
+      // Tool stays active after Apply; Part mode Extrude is enabled because a closed profile exists.
       await expect(page.getByTestId('rail-tool-sketch.rect')).toHaveAttribute(
         'aria-pressed',
         'true',
       );
-      await expect(page.getByTestId('rail-extrude')).toBeVisible();
       await expect(page.getByTestId('canvas-overlays')).toContainText('Profile 1 · closed');
 
       expect(await harness.readDocument()).toEqual(EXPECTED_RECT_DOC);
+      await page.getByTestId('mode-part').click();
+      await expect(page.getByTestId('rail-part-extrude')).toBeEnabled();
     } finally {
       await driver.dispose();
     }

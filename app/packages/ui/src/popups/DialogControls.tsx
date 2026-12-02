@@ -1,0 +1,273 @@
+import type { ReactElement, ReactNode } from 'react';
+import { UiIcon } from '../components/Icons';
+import { formatNumericValue, type NumberPadKey } from '../numberpad';
+import { handleDialogFieldKeyDown } from './dialogHooks';
+
+export type DialogSegmentedOption = {
+  readonly value: string;
+  readonly label: string;
+  readonly testId?: string | undefined;
+  readonly disabled?: boolean | undefined;
+};
+
+function formatFieldDisplay(
+  value: number | null,
+  precision: number,
+  fallbackZero: boolean,
+  formatRaw: boolean,
+): string {
+  const effective = value === null && fallbackZero ? 0 : value;
+  if (formatRaw && effective !== null) {
+    return String(effective);
+  }
+  return formatNumericValue(effective, precision);
+}
+
+function DialogEditingField({
+  fieldKey,
+  label,
+  unit,
+  fieldClass,
+  editingBuffer,
+  testId,
+  inputTestId,
+  onPadKey,
+  onPadNext,
+  onPadDone,
+}: {
+  readonly fieldKey: string;
+  readonly label: string;
+  readonly unit: string;
+  readonly fieldClass: string;
+  readonly editingBuffer: string;
+  readonly testId: string;
+  readonly inputTestId?: string | undefined;
+  readonly onPadKey: (key: NumberPadKey) => void;
+  readonly onPadNext: () => void;
+  readonly onPadDone: () => void;
+}): ReactElement {
+  return (
+    <div className="dlg-row">
+      <label className="dlg-row__label">{label}</label>
+      <div className={fieldClass} data-testid={testId}>
+        <input
+          type="text"
+          inputMode="none"
+          className="dlg-field__input"
+          aria-label={label}
+          value={editingBuffer}
+          autoFocus
+          onChange={() => undefined}
+          onKeyDown={(e) => {
+            handleDialogFieldKeyDown(e, onPadKey, onPadNext, onPadDone);
+          }}
+          data-testid={inputTestId ?? `popup-input-${fieldKey}`}
+        />
+        {unit ? <span className="dlg-field__unit">{unit}</span> : null}
+      </div>
+    </div>
+  );
+}
+
+/** Shared label + right-aligned NumberPad field row for ToolPopup and ExtrudePanel. */
+export function DialogNumericRow({
+  fieldKey,
+  label,
+  value,
+  unit,
+  precision,
+  locked = false,
+  readOnly = false,
+  fallbackZero = true,
+  formatRaw = false,
+  isEditing,
+  editingBuffer,
+  testId,
+  inputTestId,
+  onOpenField,
+  onPadKey,
+  onPadNext,
+  onPadDone,
+}: {
+  readonly fieldKey: string;
+  readonly label: string;
+  readonly value: number | null;
+  readonly unit: string;
+  readonly precision: number;
+  readonly locked?: boolean | undefined;
+  readonly readOnly?: boolean | undefined;
+  readonly fallbackZero?: boolean | undefined;
+  readonly formatRaw?: boolean | undefined;
+  readonly isEditing: boolean;
+  readonly editingBuffer: string;
+  readonly testId: string;
+  readonly inputTestId?: string | undefined;
+  readonly onOpenField: (key: string) => void;
+  readonly onPadKey: (key: NumberPadKey) => void;
+  readonly onPadNext: () => void;
+  readonly onPadDone: () => void;
+}): ReactElement {
+  const formatted = formatFieldDisplay(value, precision, fallbackZero, formatRaw);
+  const isEmpty = !isEditing && !fallbackZero && value === null;
+  const fieldClass = `dlg-field${isEditing ? ' dlg-field--act' : ''}${locked && !isEditing ? ' dlg-field--locked' : ''}${isEmpty ? ' dlg-field--empty' : ''}${readOnly ? ' dlg-field--ro' : ''}`;
+  const unitText = unit && unit !== '°' ? ` ${unit}` : unit;
+
+  if (isEditing && !readOnly) {
+    return (
+      <DialogEditingField
+        fieldKey={fieldKey}
+        label={label}
+        unit={unit}
+        fieldClass={fieldClass}
+        editingBuffer={editingBuffer}
+        testId={testId}
+        inputTestId={inputTestId}
+        onPadKey={onPadKey}
+        onPadNext={onPadNext}
+        onPadDone={onPadDone}
+      />
+    );
+  }
+
+  return (
+    <div className="dlg-row">
+      <span className="dlg-row__label">{label}</span>
+      <button
+        type="button"
+        className={fieldClass}
+        disabled={readOnly}
+        onClick={() => {
+          onOpenField(fieldKey);
+        }}
+        data-testid={testId}
+      >
+        <span>
+          {formatted}
+          {unitText}
+        </span>
+        {locked ? <UiIcon name="lock" size={11} color="#ff8a3d" strokeWidth={2.2} /> : null}
+      </button>
+    </div>
+  );
+}
+
+/** Shared horizontal label + segmented-control row (optional trailing control e.g. flip). */
+export function DialogSegmentedRow({
+  label,
+  options,
+  selectedValue,
+  readOnly = false,
+  testId,
+  dataResult,
+  onSelect,
+  trailing,
+}: {
+  readonly label: string;
+  readonly options: readonly DialogSegmentedOption[];
+  readonly selectedValue: string;
+  readonly readOnly?: boolean | undefined;
+  readonly testId?: string | undefined;
+  readonly dataResult?: string | undefined;
+  readonly onSelect?: ((value: string) => void) | undefined;
+  readonly trailing?: ReactNode | undefined;
+}): ReactElement {
+  return (
+    <div className="dlg-row">
+      <span className="dlg-row__label">{label}</span>
+      <div className="dlg-row__ctrl">
+        <div
+          className="dlg-seg"
+          role={readOnly ? undefined : 'group'}
+          aria-label={label}
+          data-testid={testId}
+          data-result={dataResult}
+        >
+          {options.map((opt) => {
+            const selected = opt.value === selectedValue;
+            if (readOnly) {
+              return (
+                <span
+                  key={opt.value}
+                  className={`dlg-seg__opt dlg-seg__opt--ro${selected ? ' dlg-seg__opt--sel' : ' dlg-seg__opt--muted'}`}
+                  data-selected={selected ? 'true' : 'false'}
+                  data-testid={opt.testId}
+                >
+                  {opt.label}
+                </span>
+              );
+            }
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                className={`dlg-seg__opt${selected ? ' dlg-seg__opt--sel' : ''}`}
+                aria-pressed={selected}
+                disabled={opt.disabled}
+                onClick={() => {
+                  onSelect?.(opt.value);
+                }}
+                data-testid={opt.testId}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+        {trailing}
+      </div>
+    </div>
+  );
+}
+
+/** Shared v2 bottom Cancel / OK action buttons for ToolPopup and ExtrudePanel. */
+export function DialogActionButtons({
+  onCancel,
+  onApply,
+  applyDisabled = false,
+  readyGlow = false,
+  cancelTestId,
+  applyTestId,
+}: {
+  readonly onCancel: () => void;
+  readonly onApply: () => void;
+  readonly applyDisabled?: boolean | undefined;
+  readonly readyGlow?: boolean | undefined;
+  readonly cancelTestId: string;
+  readonly applyTestId: string;
+}): ReactElement {
+  const okBtn = (
+    <button
+      type="button"
+      className={`dlg-btn dlg-btn--ok${readyGlow && !applyDisabled ? ' dlg-btn--ok-glow' : ''}`}
+      data-tooltip={applyDisabled ? undefined : 'OK (Enter)'}
+      disabled={applyDisabled}
+      aria-disabled={applyDisabled}
+      onClick={onApply}
+      data-testid={applyTestId}
+    >
+      <UiIcon name="check" size={14} strokeWidth={2.5} />
+      <span>OK</span>
+    </button>
+  );
+  return (
+    <div className="dlg-btns">
+      <button
+        type="button"
+        className="dlg-btn dlg-btn--no"
+        data-tooltip="Cancel (Esc)"
+        onClick={onCancel}
+        data-testid={cancelTestId}
+      >
+        <UiIcon name="x" size={14} strokeWidth={2.5} />
+        <span>Cancel</span>
+      </button>
+      {applyDisabled ? (
+        <span className="btn-tip-slot" data-tooltip="OK: resolve conflict first">
+          {okBtn}
+        </span>
+      ) : (
+        okBtn
+      )}
+    </div>
+  );
+}

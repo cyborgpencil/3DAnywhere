@@ -31,7 +31,7 @@ describe('OcctWorkerKernel', () => {
     vi.useRealTimers();
   });
 
-  it('correlates structured-clone requests and responses', async () => {
+  it('correlates requests/responses and rejects on payload errors, timeouts, worker errors, and terminate', async () => {
     const fakeWorker = new FakeWorker();
     const kernel = createOcctWorkerKernel({
       createWorker: () => fakeWorker as unknown as Worker,
@@ -62,55 +62,50 @@ describe('OcctWorkerKernel', () => {
       });
     }
     await expect(rebuildPromise).resolves.toEqual({ ms: 42, volumeMm3: 55000, featureCount: 10 });
-  });
 
-  it('rejects with worker error payload message', async () => {
-    const fakeWorker = new FakeWorker();
-    const kernel = createOcctWorkerKernel({
-      createWorker: () => fakeWorker as unknown as Worker,
-    });
-
-    const promise = kernel.stepRoundTrip();
-    const req = fakeWorker.posted[0];
-    if (req) {
+    const errPromise = kernel.stepRoundTrip();
+    const req3 = fakeWorker.posted[2];
+    if (req3) {
       fakeWorker.emitResponse({
         kind: 'error',
-        requestId: req.requestId,
+        requestId: req3.requestId,
         op: 'stepRoundTrip',
         message: 'STEP failed',
       });
     }
-    await expect(promise).rejects.toThrow('OCCT worker stepRoundTrip failed: STEP failed');
-  });
+    await expect(errPromise).rejects.toThrow('OCCT worker stepRoundTrip failed: STEP failed');
 
-  it('rejects pending calls on timeout', async () => {
-    vi.useFakeTimers();
-    const fakeWorker = new FakeWorker();
-    const kernel = createOcctWorkerKernel({
-      timeoutMs: 250,
-      createWorker: () => fakeWorker as unknown as Worker,
+    try {
+      vi.useFakeTimers();
+      const timeoutWorker = new FakeWorker();
+      const timeoutKernel = createOcctWorkerKernel({
+        timeoutMs: 250,
+        createWorker: () => timeoutWorker as unknown as Worker,
+      });
+      const promise = timeoutKernel.memory();
+      const assertion = expect(promise).rejects.toThrow(
+        'OCCT worker memory timed out after 250 ms',
+      );
+      await vi.advanceTimersByTimeAsync(250);
+      await assertion;
+    } finally {
+      vi.useRealTimers();
+    }
+
+    const errWorker = new FakeWorker();
+    const errKernel = createOcctWorkerKernel({
+      createWorker: () => errWorker as unknown as Worker,
     });
-
-    const promise = kernel.memory();
-    const assertion = expect(promise).rejects.toThrow('OCCT worker memory timed out after 250 ms');
-    await vi.advanceTimersByTimeAsync(250);
-    await assertion;
-  });
-
-  it('rejects pending calls on worker error and terminate()', async () => {
-    const fakeWorker = new FakeWorker();
-    const kernel = createOcctWorkerKernel({
-      createWorker: () => fakeWorker as unknown as Worker,
-    });
-
-    const p1 = kernel.init();
-    fakeWorker.emitError('Worker crashed');
+    const p1 = errKernel.init();
+    errWorker.emitError('Worker crashed');
     await expect(p1).rejects.toThrow('OCCT worker error: Worker crashed');
 
-    const p2 = kernel.rebuild10();
-    kernel.terminate();
-    expect(fakeWorker.terminated).toBe(true);
+    const p2 = errKernel.rebuild10();
+    errKernel.terminate();
+    expect(errWorker.terminated).toBe(true);
     await expect(p2).rejects.toThrow('OCCT worker terminated');
-    await expect(kernel.memory()).rejects.toThrow('OCCT worker already terminated before memory');
+    await expect(errKernel.memory()).rejects.toThrow(
+      'OCCT worker already terminated before memory',
+    );
   });
 });

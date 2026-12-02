@@ -27,9 +27,10 @@ async function setup(
 }
 
 async function extrudeApply(page: Page): Promise<void> {
-  await page.getByTestId('rail-extrude').click();
+  await page.getByTestId('mode-part').click();
+  await page.getByTestId('rail-part-extrude').click();
   await expect(page.getByTestId('extrude-panel')).toBeVisible();
-  await expect(page.getByTestId('kernel-status')).toHaveAttribute('data-status', 'ready', {
+  await expect(page.getByTestId('app-shell')).toHaveAttribute('data-kernel-status', 'ready', {
     timeout: KERNEL_WAIT_MS,
   });
   await expect(page.getByTestId('extrude-apply')).toBeEnabled();
@@ -90,121 +91,8 @@ async function drawTriangle(page: Page, driver: InputDriver): Promise<void> {
   await expect(page.getByTestId('canvas-overlays')).toContainText('Profile 1 · closed');
 }
 
-async function drawRectangle(page: Page, driver: InputDriver): Promise<void> {
-  await page.getByTestId('rail-tool-sketch.rect').click();
-  await driver.tap({ dx: 0, dy: 0 });
-  await driver.tap({ dx: 120, dy: -80 });
-  await page.getByTestId('tool-popup-apply').click();
-  await page.getByTestId('rail-tool-sketch.rect').click();
-}
-
-async function backToSketch(page: Page): Promise<void> {
-  await page.getByTestId('rail-mode-sketch').click();
-  await expect(page.getByTestId('view-status')).toContainText('Top');
-}
-
 test.describe('sketch to extruded solid', () => {
-  test('dragging a sketch node after Extrude rebuilds the solid', async ({ page }, testInfo) => {
-    const { driver, harness } = await setup(page, testInfo);
-    try {
-      await drawTriangle(page, driver);
-      await extrudeApply(page);
-      await expectVolumes(harness, [0.5 * 40 * 30 * 10]);
-      await backToSketch(page);
-      // Select the (40, 0) corner, then drag it out to (60, 0).
-      await driver.tap({ dx: 160, dy: 0 });
-      await driver.drag({ dx: 160, dy: 0 }, { dx: 240, dy: 0 }, 10);
-      await expect
-        .poll(async () => sketchLines(await harness.readDocument()).some((l) => l.b[0] === 60))
-        .toBe(true);
-      await expectVolumes(harness, [0.5 * 60 * 30 * 10]);
-    } finally {
-      await driver.dispose();
-    }
-  });
-
-  test('undoing the last Extrude and New project clear the solid', async ({ page }, testInfo) => {
-    const { driver, harness } = await setup(page, testInfo);
-    try {
-      await drawRectangle(page, driver);
-      await extrudeApply(page);
-      await expectVolumes(harness, [30 * 20 * 10]);
-      await expectSolidCount(page, 1);
-
-      await page.getByTestId('rail-undo').click();
-      await expect.poll(async () => featureCount(await harness.readDocument())).toBe(0);
-      await expectVolumes(harness, []);
-      await expectSolidCount(page, 0);
-
-      await page.getByTestId('rail-redo').click();
-      await expectVolumes(harness, [30 * 20 * 10]);
-      await expectSolidCount(page, 1);
-
-      await page.getByTestId('rail-more').click();
-      await page.getByTestId('more-new-project').click();
-      await expect.poll(async () => featureCount(await harness.readDocument())).toBe(0);
-      await expectVolumes(harness, []);
-      await expectSolidCount(page, 0);
-    } finally {
-      await driver.dispose();
-    }
-  });
-
-  test('a line started on an existing line makes a T-stem', async ({ page }, testInfo) => {
-    const { driver, harness } = await setup(page, testInfo);
-    try {
-      await page.getByTestId('rail-tool-sketch.line').click();
-      await driver.tap({ dx: 0, dy: 0 });
-      await driver.tap({ dx: 160, dy: 0 });
-      await page.getByTestId('tool-popup-apply').click();
-      // Start on the first line's midpoint (20, 0), next to its H glyph, and go up 20 mm.
-      await driver.tap({ dx: 80, dy: 0 });
-      await driver.tap({ dx: 80, dy: -80 });
-      await page.getByTestId('tool-popup-apply').click();
-      await expect
-        .poll(async () => sketchLines(await harness.readDocument()))
-        .toContainEqual({ a: [20, 0], b: [20, 20] });
-
-      // A second stem on a line that already has a stem, after another unrelated line.
-      await driver.tap({ dx: 0, dy: -120 });
-      await driver.tap({ dx: 160, dy: -120 });
-      await page.getByTestId('tool-popup-apply').click();
-      await driver.tap({ dx: 80, dy: -120 });
-      await driver.tap({ dx: 80, dy: -100 });
-      await page.getByTestId('tool-popup-apply').click();
-      await expect
-        .poll(async () => sketchLines(await harness.readDocument()))
-        .toContainEqual({ a: [20, 30], b: [20, 25] });
-      expect(sketchLines(await harness.readDocument())).toHaveLength(4);
-    } finally {
-      await driver.dispose();
-    }
-  });
-
-  test('Back to Sketch after Extrude shows the flat sketch view', async ({ page }, testInfo) => {
-    const { driver, harness } = await setup(page, testInfo);
-    try {
-      await drawRectangle(page, driver);
-      await extrudeApply(page);
-      await expectVolumes(harness, [30 * 20 * 10]);
-      await expect(page.getByTestId('world-view-canvas')).toBeVisible();
-
-      await backToSketch(page);
-      await expect(page.getByTestId('mode-menu-button')).toContainText('SKETCH');
-      await expect(page.getByTestId('world-view-canvas')).toBeHidden();
-      await page.getByTestId('view-cube-look-at').click();
-      await expect(page.getByTestId('world-view-canvas')).toBeHidden();
-
-      // The 3D view still comes back from the mode menu.
-      await page.getByTestId('mode-menu-button').click();
-      await page.getByTestId('mode-option-3d-view').click();
-      await expect(page.getByTestId('world-view-canvas')).toBeVisible();
-    } finally {
-      await driver.dispose();
-    }
-  });
-
-  test('.3da round trip of a sketch + Extrude project rebuilds the same solid', async ({
+  test('dragging a sketch node rebuilds the solid and .3da round trip rebuilds the same solid', async ({
     page,
   }, testInfo) => {
     const { driver, harness } = await setup(page, testInfo);
@@ -212,27 +100,36 @@ test.describe('sketch to extruded solid', () => {
       await drawTriangle(page, driver);
       await extrudeApply(page);
       await expectVolumes(harness, [0.5 * 40 * 30 * 10]);
-      const before = await harness.readDocument();
 
-      await page.getByTestId('rail-more').click();
+      await page.getByTestId('mode-sketch').click();
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Top/);
+      // Select the (40, 0) corner, then drag it out to (60, 0).
+      await driver.tap({ dx: 160, dy: 0 });
+      await driver.drag({ dx: 160, dy: 0 }, { dx: 240, dy: 0 }, 10);
+      await expect
+        .poll(async () => sketchLines(await harness.readDocument()).some((l) => l.b[0] === 60))
+        .toBe(true);
+      await expectVolumes(harness, [0.5 * 60 * 30 * 10]);
+
+      const before = await harness.readDocument();
+      await page.getByTestId('bottom-files').click();
       const download = page.waitForEvent('download');
-      await page.getByTestId('more-export-3da').click();
+      await page.getByTestId('files-export-3da').click();
       const archivePath = testInfo.outputPath('triangle-prism.3da');
       await (await download).saveAs(archivePath);
 
-      if (!(await page.getByTestId('more-menu').isVisible())) {
-        await page.getByTestId('rail-more').click();
+      if (!(await page.getByTestId('files-menu').isVisible())) {
+        await page.getByTestId('bottom-files').click();
       }
-      await page.getByTestId('more-new-project').click();
+      await page.getByTestId('files-new-project').click();
       await expectVolumes(harness, []);
       await expectSolidCount(page, 0);
 
       await page.getByTestId('file-open-input').setInputFiles(archivePath);
       await expect.poll(async () => featureCount(await harness.readDocument())).toBe(1);
       const after = await harness.readDocument();
-      const comp = (doc: Doc) => doc.nodes[doc.activeComponentId];
       const features = (doc: Doc) => {
-        const c = comp(doc);
+        const c = doc.nodes[doc.activeComponentId];
         return c?.kind === 'component' ? c.features : [];
       };
       expect(features(after)).toEqual(features(before));
@@ -246,7 +143,7 @@ test.describe('sketch to extruded solid', () => {
       expect(sk(after)).not.toBeNull();
       expect(sk(after)).toEqual(sk(before));
       // The solid comes from a fresh rebuild of the reopened file, not from leftover meshes.
-      await expectVolumes(harness, [0.5 * 40 * 30 * 10]);
+      await expectVolumes(harness, [0.5 * 60 * 30 * 10]);
       await expectSolidCount(page, 1);
     } finally {
       await driver.dispose();

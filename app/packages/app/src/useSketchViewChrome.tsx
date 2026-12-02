@@ -1,8 +1,15 @@
-import { useMemo, type ReactElement, type ReactNode } from 'react';
+import { useMemo, useRef, type ReactElement, type ReactNode } from 'react';
 import type { CameraState, ProjectDocument } from '@3da/core';
 import { WorldViewCanvas, type ModelSelectionRef, type WorldSolidMesh } from '@3da/render';
-import { NewSketchPanel, ViewCubeCluster, type ViewCubeFace, type ViewToolsProps } from '@3da/ui';
+import {
+  NewSketchPanel,
+  ViewCubeCluster,
+  type OpenMenuKind,
+  type ViewCubeFace,
+  type ViewToolsProps,
+} from '@3da/ui';
 import { viewModeFromCamera } from '../../features/view-cube/src/index';
+import { cancelCameraAnimation } from './cameraAnimation';
 import type { AppRuntime } from './runtime';
 import { getActivePlaneFrame } from './sketchProjection';
 import {
@@ -13,18 +20,12 @@ import {
   applyNamedCubeView,
   applyOrbitDrag,
   applyRoll,
-  applyToggleProjection,
   lookAtActiveSketch,
 } from './sketchViewCubeHandlers';
 import { buildWorldSketchModel } from './worldSketchBuilder';
 
-function buildViewTools(
-  runtime: AppRuntime,
-  projection: ViewToolsProps['projection'],
-  showToast: (text: string, tone?: 'success' | 'warn') => void,
-): ViewToolsProps {
+function buildViewTools(runtime: AppRuntime): ViewToolsProps {
   return {
-    projection,
     onRoll: (sign) => {
       applyRoll(runtime, sign);
     },
@@ -36,12 +37,6 @@ function buildViewTools(
     },
     onZoom: (scaleOut) => {
       applyClusterZoom(runtime, scaleOut);
-    },
-    onPanHint: () => {
-      showToast('Pan with two fingers, or Shift + middle drag', 'warn');
-    },
-    onToggleProjection: () => {
-      applyToggleProjection(runtime);
     },
     onLookAt: () => {
       lookAtActiveSketch(runtime);
@@ -62,6 +57,7 @@ export function useSketchViewChrome(deps: {
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly solids?: readonly WorldSolidMesh[] | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
+  readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 }): {
   readonly canvasUnderlay: ReactNode;
   readonly viewChrome: ReactNode;
@@ -69,6 +65,7 @@ export function useSketchViewChrome(deps: {
 } {
   const { runtime, doc, camera, viewport, gridSizeMm } = deps;
   const model = useMemo(() => buildWorldSketchModel(doc), [doc]);
+  const cubeDragCameraRef = useRef<CameraState | null>(null);
   const canvasUnderlay: ReactElement = (
     <WorldViewCanvas
       visible={deps.viewMode === '3d-view'}
@@ -84,18 +81,31 @@ export function useSketchViewChrome(deps: {
     />
   );
 
+  const viewTools = buildViewTools(runtime);
+
   const viewChrome: ReactElement = (
     <>
       <ViewCubeCluster
         viewport={viewport}
+        viewTools={viewTools}
+        onButtonHint={deps.onButtonHint}
         onFacePick={(face: ViewCubeFace, u, v) => {
           applyNamedCubeView(runtime, face, u, v);
         }}
         onIsoCorner={() => {
           applyIsoCorner(runtime);
         }}
+        onOrbitStart={() => {
+          cubeDragCameraRef.current = runtime.store.getCamera();
+        }}
         onOrbitDrag={(delta) => {
           applyOrbitDrag(runtime, delta);
+        }}
+        onOrbitCancel={() => {
+          if (!cubeDragCameraRef.current) return;
+          cancelCameraAnimation();
+          runtime.store.setCamera(cubeDragCameraRef.current);
+          cubeDragCameraRef.current = null;
         }}
       />
       {deps.newSketchOpen ? (
@@ -109,8 +119,6 @@ export function useSketchViewChrome(deps: {
     </>
   );
 
-  const viewTools = buildViewTools(runtime, camera.projection, deps.showToast);
-
   return { canvasUnderlay, viewChrome, viewTools };
 }
 
@@ -122,24 +130,15 @@ export function useRailAndViewChrome(deps: {
     readonly viewport: { readonly width: number; readonly height: number };
     readonly snapSettings: { readonly gridSizeMm: number };
   };
-  readonly openMenu: 'none' | 'snap' | 'mode' | 'more' | 'new-sketch';
-  readonly setOpenMenu: (
-    fn:
-      | 'none'
-      | 'snap'
-      | 'mode'
-      | 'more'
-      | 'new-sketch'
-      | ((
-          c: 'none' | 'snap' | 'mode' | 'more' | 'new-sketch',
-        ) => 'none' | 'snap' | 'mode' | 'more' | 'new-sketch'),
-  ) => void;
+  readonly openMenu: OpenMenuKind;
+  readonly setOpenMenu: (fn: OpenMenuKind | ((c: OpenMenuKind) => OpenMenuKind)) => void;
   readonly railCallbacks: {
     readonly onCreateSketchOnPlane: (plane: 'XY' | 'XZ' | 'YZ') => void;
   };
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly solids?: readonly WorldSolidMesh[] | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
+  readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 }): {
   readonly viewMode: 'sketch' | '3d-view';
   readonly canvasUnderlay: ReactNode;
@@ -162,6 +161,7 @@ export function useRailAndViewChrome(deps: {
     showToast: deps.showToast,
     solids: deps.solids,
     selectedSolids: deps.selectedSolids,
+    onButtonHint: deps.onButtonHint,
   });
   return {
     viewMode,

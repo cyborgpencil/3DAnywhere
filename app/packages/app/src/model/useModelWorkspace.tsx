@@ -7,8 +7,9 @@ import {
   type ProjectDocument,
 } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
-import type { SelectionFilterState } from '@3da/ui';
+import type { SelectionFilterState, TimelineStripProps } from '@3da/ui';
 import { detectSketchProfiles } from '@3da/sketch';
+import type { ExtrudeDraft } from '../../../features/extrude/src/index';
 import { findSketchForExtrude } from '../../../features/extrude/src/index';
 import { isNodeShown } from '../../../features/3d-view/src/outliner';
 import {
@@ -17,7 +18,7 @@ import {
   subscribeImportedBodies,
 } from '../files/importRegistry';
 import type { AppRuntime } from '../runtime';
-import { buildModelWorkspaceView } from './modelWorkspaceView';
+import { buildModelWorkspaceView, type ExtrudePadBindings } from './modelWorkspaceView';
 import type { BodyMeshView } from './rebuildController';
 import { sketchHasOpenChains } from './buildKernelProfiles';
 import { rebuildSignature, shouldAutoRebuild, type RebuildTrigger } from './rebuildSignature';
@@ -30,7 +31,16 @@ export type ModelWorkspace = {
   readonly selectedSolids: readonly ModelSelectionRef[];
   readonly appMode: 'sketch' | '3d-view' | 'model';
   readonly setAppMode: (mode: 'sketch' | '3d-view' | 'model') => void;
-  readonly chrome: ReactElement;
+  readonly renderChrome: (pad: ExtrudePadBindings) => ReactElement;
+  readonly renderSelectLayer: () => ReactElement;
+  readonly timeline: TimelineStripProps;
+  readonly draft: ExtrudeDraft | null;
+  readonly openSketch: boolean;
+  readonly canApplyExtrude: boolean;
+  readonly updateExtrudeDraft: (patch: Partial<ExtrudeDraft>) => void;
+  readonly applyExtrude: () => void;
+  readonly extrudeOpen: boolean;
+  readonly cancelExtrude: () => void;
   readonly filterRail: ReactElement | null;
   readonly filters: SelectionFilterState;
   readonly multi: boolean;
@@ -130,6 +140,22 @@ function useAutoRebuild(
   }, [doc, rebuild, featureCount]);
 }
 
+function componentHasBodyExcept(
+  doc: ProjectDocument,
+  importedCount: number,
+  excludeFeatureId: NodeId | null,
+): boolean {
+  return (
+    importedCount > 0 ||
+    Object.values(doc.nodes).some(
+      (node) =>
+        node.kind === 'body' &&
+        node.parentId === doc.activeComponentId &&
+        node.sourceFeatureId !== excludeFeatureId,
+    )
+  );
+}
+
 /** Subscribes to kernel rebuilds and drives Extrude, timeline, and model selection chrome. */
 export function useModelWorkspace(
   runtime: AppRuntime,
@@ -147,6 +173,8 @@ export function useModelWorkspace(
     () => toWorldSolids(s.doc, s.preview ?? s.meshes, s.preview !== null, imported),
     [s.doc, s.meshes, s.preview, imported],
   );
+  const hasBodyExcept = (excludeFeatureId: NodeId | null): boolean =>
+    componentHasBodyExcept(s.doc, imported.length, excludeFeatureId);
   const extrude = useExtrudeSession({
     runtime,
     rebuild: s.model.rebuild,
@@ -154,6 +182,7 @@ export function useModelWorkspace(
     componentId: s.doc.activeComponentId,
     sketchId,
     hasExtrudeProfile,
+    hasBodyExcept,
     sketchHasProfile: (id) => sketchCanExtrude(runtime, id),
     meshes: s.meshes,
     selectedSolids: s.selectedSolids,
@@ -170,6 +199,9 @@ export function useModelWorkspace(
     kernelError: s.kernelError,
     draft: extrude.draft,
     openSketch: extrude.draft ? sketchIsOpen(runtime, extrude.draft.sketchId) : draftSketchOpen,
+    hasExistingBody: hasBodyExcept(extrude.editingFeatureId),
+    displayUnit: s.doc.units.displayUnit,
+    displayPrecision: s.doc.units.precision,
     editingName: features.find((feature) => feature.id === extrude.editingFeatureId)?.name,
     canApply:
       hasExtrudeProfile && (extrude.draft?.distanceMm ?? 0) > 0 && s.kernelStatus === 'ready',

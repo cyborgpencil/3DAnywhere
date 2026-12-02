@@ -322,16 +322,11 @@ export function buildOverlayItems(deps: {
       : undefined;
   const selectedNodePosPx =
     selectedPt?.kind === 'point' ? toScreen({ x: selectedPt.xMm, y: selectedPt.yMm }) : null;
-  const snapBadge =
-    deps.activeSnap && deps.activeSnap.kind !== 'none' && deps.activeSnap.label
-      ? { text: deps.activeSnap.label, posPx: toScreen(deps.activeSnap.positionMm) }
-      : null;
 
   return {
     profileTags: buildProfileAndPathTags(deps.sketch, deps.analysis, toScreen),
     liveFields: buildLiveFields(deps.toolSnapshot, toScreen),
     selectedNodePosPx,
-    snapBadge,
   };
 }
 

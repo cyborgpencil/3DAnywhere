@@ -11,7 +11,7 @@ import type {
 export type AttachCanvasInputOptions = {
   readonly element: HTMLElement;
   readonly normalizer: InputNormalizer;
-  readonly onIntent: (intent: NormalizedIntent) => void;
+  readonly onIntent: (intent: NormalizedIntent) => boolean | undefined;
   readonly keyTarget?: Window | HTMLElement | undefined;
   readonly onPointerFrame?: ((rect: DOMRect) => void) | undefined;
   readonly onDeviceChange?: ((device: RawPointerDevice) => void) | undefined;
@@ -90,14 +90,52 @@ function tryReleasePointerCapture(element: HTMLElement, pointerId: number): void
   }
 }
 
+function buildWheelSample(event: WheelEvent, rect: DOMRect): RawWheelSample {
+  return {
+    position: { x: event.clientX - rect.left, y: event.clientY - rect.top },
+    deltaX: event.deltaX,
+    deltaY: event.deltaY,
+    modifiers: readModifiers(event),
+    timestampMs: event.timeStamp,
+  };
+}
+
+function handleCanvasKeyDown(
+  event: Event,
+  normalizer: InputNormalizer,
+  dispatchIntents: (intents: readonly NormalizedIntent[]) => boolean,
+): void {
+  if (!(event instanceof KeyboardEvent)) {
+    return;
+  }
+  if (event.key === 'Enter' && event.target instanceof HTMLButtonElement) {
+    return;
+  }
+  const sample: RawKeySample = {
+    key: event.key,
+    modifiers: readModifiers(event),
+    isEditableTarget: isEditableElement(event.target),
+    timestampMs: event.timeStamp,
+  };
+  const intents = normalizer.handleKey(sample);
+  const handled = dispatchIntents(intents);
+  if (intents.length > 0 && handled) {
+    event.preventDefault();
+  }
+}
+
 /** Attaches Pointer Events, wheel, and keyboard listeners to a canvas element. */
 export function attachCanvasInput(options: AttachCanvasInputOptions): Unsubscribe {
   const { element, normalizer, onIntent, keyTarget, onPointerFrame, onDeviceChange } = options;
 
-  const dispatchIntents = (intents: readonly NormalizedIntent[]): void => {
+  const dispatchIntents = (intents: readonly NormalizedIntent[]): boolean => {
+    let handled = false;
     for (const intent of intents) {
-      onIntent(intent);
+      if (onIntent(intent) !== false) {
+        handled = true;
+      }
     }
+    return handled;
   };
 
   const handlePointer = (phase: RawPointerPhase) => (event: PointerEvent) => {
@@ -108,6 +146,9 @@ export function attachCanvasInput(options: AttachCanvasInputOptions): Unsubscrib
       onDeviceChange?.(device);
     }
     if (phase === 'down') {
+      if (event.button === 1) {
+        event.preventDefault();
+      }
       trySetPointerCapture(element, event.pointerId);
     } else if (phase === 'up' || phase === 'cancel') {
       tryReleasePointerCapture(element, event.pointerId);
@@ -125,31 +166,11 @@ export function attachCanvasInput(options: AttachCanvasInputOptions): Unsubscrib
     event.preventDefault();
     const rect = element.getBoundingClientRect();
     onPointerFrame?.(rect);
-    const sample: RawWheelSample = {
-      position: { x: event.clientX - rect.left, y: event.clientY - rect.top },
-      deltaX: event.deltaX,
-      deltaY: event.deltaY,
-      modifiers: readModifiers(event),
-      timestampMs: event.timeStamp,
-    };
-    dispatchIntents(normalizer.handleWheel(sample));
+    dispatchIntents(normalizer.handleWheel(buildWheelSample(event, rect)));
   };
 
   const onKeyDown = (event: Event): void => {
-    if (!(event instanceof KeyboardEvent)) {
-      return;
-    }
-    const sample: RawKeySample = {
-      key: event.key,
-      modifiers: readModifiers(event),
-      isEditableTarget: isEditableElement(event.target),
-      timestampMs: event.timeStamp,
-    };
-    const intents = normalizer.handleKey(sample);
-    if (intents.length > 0) {
-      event.preventDefault();
-    }
-    dispatchIntents(intents);
+    handleCanvasKeyDown(event, normalizer, dispatchIntents);
   };
 
   element.addEventListener('pointerdown', onPointerDown);

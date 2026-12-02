@@ -5,79 +5,48 @@ import { resolveKeyAction } from '../index';
 const NO_MODS: InputModifiers = { shift: false, ctrl: false, alt: false, meta: false };
 
 describe('resolveKeyAction', () => {
-  it('resolves starter CAD shortcuts and modifier combos', () => {
-    expect(
-      resolveKeyAction({
-        key: 'Escape',
-        modifiers: NO_MODS,
-        isEditableTarget: false,
-        timestampMs: 1,
-      }),
-    ).toBe('tool.leave');
-
-    expect(
-      resolveKeyAction({
-        key: 'z',
-        modifiers: { ...NO_MODS, ctrl: true },
-        isEditableTarget: false,
-        timestampMs: 2,
-      }),
-    ).toBe('edit.undo');
-
-    expect(
-      resolveKeyAction({
+  it('resolves CAD shortcuts, modifier combos, and editable-field suppression', () => {
+    const cases = [
+      { key: 'Escape', mods: NO_MODS, editable: false, expected: 'tool.leave' },
+      { key: 'Enter', mods: NO_MODS, editable: false, expected: 'session.apply' },
+      { key: 'z', mods: { ...NO_MODS, ctrl: true }, editable: false, expected: 'edit.undo' },
+      {
         key: 'Z',
-        modifiers: { ...NO_MODS, ctrl: true, shift: true },
-        isEditableTarget: false,
-        timestampMs: 3,
-      }),
-    ).toBe('edit.redo');
+        mods: { ...NO_MODS, ctrl: true, shift: true },
+        editable: false,
+        expected: 'edit.redo',
+      },
+      { key: 'y', mods: { ...NO_MODS, meta: true }, editable: false, expected: 'edit.redo' },
+      { key: 'Delete', mods: NO_MODS, editable: false, expected: 'edit.delete' },
+      { key: 'Backspace', mods: NO_MODS, editable: false, expected: 'edit.delete' },
+      { key: 'L', mods: NO_MODS, editable: false, expected: 'tool.line' },
+      { key: 'r', mods: NO_MODS, editable: false, expected: 'tool.rect' },
+      { key: 'c', mods: NO_MODS, editable: false, expected: 'tool.circle' },
+      { key: 'a', mods: NO_MODS, editable: false, expected: 'tool.arc' },
+      { key: 'n', mods: NO_MODS, editable: false, expected: 'tool.node' },
+      { key: 'd', mods: NO_MODS, editable: false, expected: 'tool.dimension' },
+      { key: 'e', mods: NO_MODS, editable: false, expected: 'tool.extrude' },
+      { key: 'p', mods: NO_MODS, editable: false, expected: 'view.toggleProjection' },
+      { key: 'P', mods: NO_MODS, editable: false, expected: 'view.toggleProjection' },
+      { key: '-', mods: NO_MODS, editable: false, expected: 'view.zoomOut' },
+      { key: 's', mods: { ...NO_MODS, ctrl: true }, editable: false, expected: 'project.export' },
+      { key: '/', mods: NO_MODS, editable: false, expected: null },
+      { key: 'k', mods: { ...NO_MODS, ctrl: true }, editable: false, expected: null },
+      { key: 'l', mods: NO_MODS, editable: true, expected: null },
+      { key: 'p', mods: NO_MODS, editable: true, expected: null },
+      { key: 'z', mods: { ...NO_MODS, ctrl: true }, editable: true, expected: null },
+      { key: 'Escape', mods: NO_MODS, editable: true, expected: 'tool.leave' },
+    ] as const;
 
-    expect(
-      resolveKeyAction({
-        key: 'y',
-        modifiers: { ...NO_MODS, meta: true },
-        isEditableTarget: false,
-        timestampMs: 4,
-      }),
-    ).toBe('edit.redo');
-
-    expect(
-      resolveKeyAction({
-        key: 'L',
-        modifiers: NO_MODS,
-        isEditableTarget: false,
-        timestampMs: 5,
-      }),
-    ).toBe('tool.line');
-
-    expect(
-      resolveKeyAction({
-        key: '/',
-        modifiers: NO_MODS,
-        isEditableTarget: false,
-        timestampMs: 6,
-      }),
-    ).toBe('command.search');
-  });
-
-  it('suppresses non-Escape shortcuts while typing in an editable element', () => {
-    expect(
-      resolveKeyAction({
-        key: 'l',
-        modifiers: NO_MODS,
-        isEditableTarget: true,
-        timestampMs: 1,
-      }),
-    ).toBeNull();
-
-    expect(
-      resolveKeyAction({
-        key: 'Escape',
-        modifiers: NO_MODS,
-        isEditableTarget: true,
-        timestampMs: 2,
-      }),
-    ).toBe('tool.leave');
+    for (const { key, mods, editable, expected } of cases) {
+      expect(
+        resolveKeyAction({
+          key,
+          modifiers: mods,
+          isEditableTarget: editable,
+          timestampMs: 1,
+        }),
+      ).toBe(expected);
+    }
   });
 });

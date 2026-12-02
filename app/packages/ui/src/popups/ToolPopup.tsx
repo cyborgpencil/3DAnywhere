@@ -1,8 +1,8 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactElement } from 'react';
+import { useRef, type ReactElement } from 'react';
 import type { ParamFieldState, ParamSchema } from '@3da/core';
-import { UiIcon, type UiIconName } from '../components/Icons';
-import { formatNumericValue, mapKeyboardKeyToPadKey, type NumberPadKey } from '../numberpad';
-import { clampPopupPosition, type ViewportSize } from '../shell/layout';
+import type { NumberPadKey } from '../numberpad';
+import { DialogActionButtons, DialogNumericRow, DialogSegmentedRow } from './DialogControls';
+import { handleDialogContainerKeyDown, useDialogAutoFocus } from './dialogHooks';
 import {
   PopupConstrainGrid,
   PopupOverConstraintBanner,
@@ -20,7 +20,6 @@ export type PopupPosition = {
 
 export type ToolPopupProps = {
   readonly title: string;
-  readonly icon: UiIconName;
   readonly params: ParamSchema;
   readonly paramValues: Readonly<Record<string, ParamFieldState>>;
   readonly readyToApply: boolean;
@@ -32,14 +31,8 @@ export type ToolPopupProps = {
   readonly constrainGrid?: ConstrainGridProps | undefined;
   readonly overConstraint?: OverConstraintBannerProps | undefined;
   readonly readOnlyFieldKeys?: ReadonlySet<string> | undefined;
-  readonly note?: string | undefined;
-  readonly position: PopupPosition | null;
-  readonly defaultPosition: PopupPosition;
-  readonly viewport: ViewportSize;
   readonly onApply: () => void;
   readonly onCancel: () => void;
-  readonly onCollapse: () => void;
-  readonly onMove: (pos: PopupPosition) => void;
   readonly onOpenField: (key: string) => void;
   readonly onSelectOption?: ((key: string, value: string) => void) | undefined;
   readonly onPadKey: (key: NumberPadKey) => void;
@@ -69,200 +62,12 @@ function getFieldUnit(
     return '°';
   }
   if (key === 'precision') {
-    return displayUnit;
+    return '';
   }
   return kind === 'length' ? displayUnit : '';
 }
 
-function handleFieldKeyDown(
-  e: KeyboardEvent<HTMLInputElement>,
-  onPadKey: (key: NumberPadKey) => void,
-  onPadNext: () => void,
-  onPadDone: () => void,
-): void {
-  const mapped = mapKeyboardKeyToPadKey(e.key);
-  if (mapped) {
-    e.preventDefault();
-    onPadKey(mapped);
-    return;
-  }
-  if (e.key === 'Tab') {
-    e.preventDefault();
-    onPadNext();
-  } else if (e.key === 'Enter') {
-    e.preventDefault();
-    onPadDone();
-  }
-}
-
-function PopupFieldRow({
-  fieldKey,
-  label,
-  unit,
-  precision,
-  readOnly,
-  state,
-  isEditing,
-  editingBuffer,
-  onOpenField,
-  onPadKey,
-  onPadNext,
-  onPadDone,
-}: {
-  readonly fieldKey: string;
-  readonly label: string;
-  readonly unit: string;
-  readonly precision: number;
-  readonly readOnly: boolean;
-  readonly state: ParamFieldState | undefined;
-  readonly isEditing: boolean;
-  readonly editingBuffer: string;
-  readonly onOpenField: (key: string) => void;
-  readonly onPadKey: (key: NumberPadKey) => void;
-  readonly onPadNext: () => void;
-  readonly onPadDone: () => void;
-}): ReactElement {
-  const numericVal = typeof state?.value === 'number' ? state.value : null;
-  const locked = Boolean(state?.locked);
-  const formatted =
-    fieldKey === 'precision' && numericVal !== null
-      ? String(numericVal)
-      : formatNumericValue(numericVal, precision);
-  const isEmpty = !isEditing && numericVal === null;
-  const className = `inp${isEditing ? ' inp--active' : ''}${locked && !isEditing ? ' inp--locked' : ''}${isEmpty ? ' inp--empty' : ''}${readOnly ? ' inp--readonly' : ''}`;
-
-  if (isEditing && !readOnly) {
-    return (
-      <div className="fld">
-        <label className="fld__label">{label}</label>
-        <div className={className} data-testid={`popup-field-${fieldKey}`}>
-          <input
-            type="text"
-            inputMode="none"
-            className="inp__text-input"
-            aria-label={label}
-            value={editingBuffer}
-            autoFocus
-            onChange={() => undefined}
-            onKeyDown={(e) => {
-              handleFieldKeyDown(e, onPadKey, onPadNext, onPadDone);
-            }}
-            data-testid={`popup-input-${fieldKey}`}
-          />
-          <span className="inp__unit">{unit}</span>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="fld">
-      <span className="fld__label">{label}</span>
-      <button
-        type="button"
-        className={className}
-        disabled={readOnly}
-        onClick={() => {
-          onOpenField(fieldKey);
-        }}
-        data-testid={`popup-field-${fieldKey}`}
-      >
-        <span>{formatted}</span>
-        {locked ? <UiIcon name="lock" size={11} color="#ff9145" strokeWidth={2.2} /> : null}
-        <span className="inp__unit">{unit}</span>
-      </button>
-    </div>
-  );
-}
-
-function PopupActions({
-  readyToApply,
-  applyBlocked,
-  onApply,
-  onCancel,
-}: {
-  readonly readyToApply: boolean;
-  readonly applyBlocked: boolean;
-  readonly onApply: () => void;
-  readonly onCancel: () => void;
-}): ReactElement {
-  return (
-    <div className="pop-act">
-      <button
-        type="button"
-        className={`pop-act__btn pop-act__btn--ok${readyToApply && !applyBlocked ? ' pop-act__btn--ok-glow' : ''}`}
-        onClick={onApply}
-        disabled={applyBlocked}
-        aria-disabled={applyBlocked}
-        data-testid="tool-popup-apply"
-      >
-        <UiIcon name="check" size={18} color="#ffffff" strokeWidth={2.6} />
-        <span>Apply</span>
-      </button>
-      <button
-        type="button"
-        className="pop-act__btn pop-act__btn--no"
-        onClick={onCancel}
-        data-testid="tool-popup-cancel"
-      >
-        <UiIcon name="x" size={18} color="#ffffff" strokeWidth={2.6} />
-        <span>Cancel</span>
-      </button>
-    </div>
-  );
-}
-
-function usePopupDrag(
-  popupRef: React.RefObject<HTMLElement | null>,
-  effectivePos: PopupPosition,
-  viewport: ViewportSize,
-  onMove: (pos: PopupPosition) => void,
-) {
-  const [dragStart, setDragStart] = useState<{
-    readonly pointerId: number;
-    readonly startClientX: number;
-    readonly startClientY: number;
-    readonly originX: number;
-    readonly originY: number;
-  } | null>(null);
-
-  return {
-    onGripDown: (e: PointerEvent<HTMLButtonElement>) => {
-      e.currentTarget.setPointerCapture(e.pointerId);
-      setDragStart({
-        pointerId: e.pointerId,
-        startClientX: e.clientX,
-        startClientY: e.clientY,
-        originX: effectivePos.x,
-        originY: effectivePos.y,
-      });
-    },
-    onGripMove: (e: PointerEvent<HTMLButtonElement>) => {
-      if (!dragStart || dragStart.pointerId !== e.pointerId) {
-        return;
-      }
-      const rect = popupRef.current?.getBoundingClientRect();
-      onMove(
-        clampPopupPosition(
-          {
-            x: dragStart.originX + (e.clientX - dragStart.startClientX),
-            y: dragStart.originY + (e.clientY - dragStart.startClientY),
-          },
-          { width: rect?.width ?? 212, height: rect?.height ?? 320 },
-          viewport,
-        ),
-      );
-    },
-    onGripUp: (e: PointerEvent<HTMLButtonElement>) => {
-      if (dragStart?.pointerId === e.pointerId) {
-        setDragStart(null);
-      }
-    },
-  };
-}
-
-function PopupFieldSection({
-  heading,
+function PopupFieldList({
   items,
   paramValues,
   editingFieldKey,
@@ -275,7 +80,6 @@ function PopupFieldSection({
   onPadNext,
   onPadDone,
 }: {
-  readonly heading: string;
   readonly items: readonly Extract<ParamSchema[number], { kind: 'length' | 'angle' | 'number' }>[];
   readonly paramValues: Readonly<Record<string, ParamFieldState>>;
   readonly editingFieldKey: string | null;
@@ -293,24 +97,32 @@ function PopupFieldSection({
   }
   return (
     <>
-      <div className="pop-sec">{heading}</div>
-      {items.map((p) => (
-        <PopupFieldRow
-          key={p.key}
-          fieldKey={p.key}
-          label={p.label}
-          unit={getFieldUnit(p.key, p.kind, displayUnit)}
-          precision={p.kind === 'angle' ? 0.01 : displayPrecision}
-          readOnly={Boolean(readOnlyFieldKeys?.has(p.key))}
-          state={paramValues[p.key]}
-          isEditing={editingFieldKey === p.key}
-          editingBuffer={editingBuffer}
-          onOpenField={onOpenField}
-          onPadKey={onPadKey}
-          onPadNext={onPadNext}
-          onPadDone={onPadDone}
-        />
-      ))}
+      {items.map((p) => {
+        const state = paramValues[p.key];
+        const numericVal = typeof state?.value === 'number' ? state.value : null;
+        return (
+          <DialogNumericRow
+            key={p.key}
+            fieldKey={p.key}
+            label={p.label}
+            value={numericVal}
+            unit={getFieldUnit(p.key, p.kind, displayUnit)}
+            precision={p.kind === 'angle' ? 0.01 : displayPrecision}
+            locked={Boolean(state?.locked)}
+            readOnly={Boolean(readOnlyFieldKeys?.has(p.key))}
+            fallbackZero
+            formatRaw={p.key === 'precision'}
+            isEditing={editingFieldKey === p.key}
+            editingBuffer={editingBuffer}
+            testId={`popup-field-${p.key}`}
+            inputTestId={`popup-input-${p.key}`}
+            onOpenField={onOpenField}
+            onPadKey={onPadKey}
+            onPadNext={onPadNext}
+            onPadDone={onPadDone}
+          />
+        );
+      })}
     </>
   );
 }
@@ -332,78 +144,29 @@ function PopupEnumSection({
             ? String(paramValues[p.key]?.value)
             : p.defaultValue;
         return (
-          <div key={p.key} className="seg">
-            <span className="seg__label">{p.label}</span>
-            <div className="seg__opts">
-              {p.options.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  className={`seg__opt${opt.value === selectedVal ? ' seg__opt--sel' : ''}`}
-                  aria-pressed={opt.value === selectedVal}
-                  onClick={() => {
-                    onSelectOption?.(p.key, opt.value);
-                  }}
-                  data-testid={`popup-option-${p.key}-${opt.value}`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          <DialogSegmentedRow
+            key={p.key}
+            label={p.label}
+            selectedValue={selectedVal}
+            options={p.options.map((opt) => ({
+              value: opt.value,
+              label: opt.label,
+              testId: `popup-option-${p.key}-${opt.value}`,
+            }))}
+            onSelect={(val) => {
+              onSelectOption?.(p.key, val);
+            }}
+          />
         );
       })}
     </>
   );
 }
 
-function PopupHeader({
-  icon,
-  title,
-  drag,
-  onCollapse,
-}: {
-  readonly icon: UiIconName;
-  readonly title: string;
-  readonly drag: ReturnType<typeof usePopupDrag>;
-  readonly onCollapse: () => void;
-}): ReactElement {
-  return (
-    <div className="pop-h">
-      <button
-        type="button"
-        className="pop-h__grip"
-        aria-label="Drag popup"
-        onPointerDown={drag.onGripDown}
-        onPointerMove={drag.onGripMove}
-        onPointerUp={drag.onGripUp}
-        onPointerCancel={drag.onGripUp}
-        data-testid="tool-popup-grip"
-      >
-        ⋮⋮
-      </button>
-      <UiIcon name={icon} size={16} />
-      <span className="pop-h__title">{title}</span>
-      <span className="pop-h__tools">
-        <button
-          type="button"
-          className="pop-h__icon-btn"
-          aria-label="Collapse to pill"
-          onClick={onCollapse}
-          data-testid="tool-popup-collapse"
-        >
-          <UiIcon name="chevd" size={15} />
-        </button>
-      </span>
-    </div>
-  );
-}
-
-/** Lower-left floating tool popup matching design/DESIGN.md §4/§5 and sketch.py. */
+/** Main UI v2 floating sketch tool dialog near the top-left of the canvas (no title or collapse). */
 export function ToolPopup(props: ToolPopupProps): ReactElement {
   const popupRef = useRef<HTMLElement>(null);
-  const effectivePos = props.position ?? props.defaultPosition;
-  const drag = usePopupDrag(popupRef, effectivePos, props.viewport, props.onMove);
+  useDialogAutoFocus(popupRef);
   const sizeParams = props.params.filter(
     (p): p is Extract<typeof p, { kind: 'length' | 'angle' | 'number' }> =>
       p.kind !== 'boolean' && p.kind !== 'enum' && SIZE_KEYS.has(p.key),
@@ -415,29 +178,21 @@ export function ToolPopup(props: ToolPopupProps): ReactElement {
   const enumParams = props.params.filter(
     (p): p is Extract<typeof p, { kind: 'enum' }> => p.kind === 'enum',
   );
+  const applyBlocked = props.overConstraint !== undefined;
 
   return (
     <section
       ref={popupRef}
-      className="pop"
-      style={{ left: `${String(effectivePos.x)}px`, top: `${String(effectivePos.y)}px` }}
+      tabIndex={-1}
+      role="dialog"
+      className="dlg-card pop"
       aria-label={`${props.title} options`}
       data-testid="tool-popup"
+      onKeyDown={(e) => {
+        handleDialogContainerKeyDown(e, applyBlocked, props.onApply);
+      }}
     >
-      <PopupActions
-        readyToApply={props.readyToApply}
-        applyBlocked={props.overConstraint !== undefined}
-        onApply={props.onApply}
-        onCancel={props.onCancel}
-      />
-      <PopupHeader
-        icon={props.icon}
-        title={props.title}
-        drag={drag}
-        onCollapse={props.onCollapse}
-      />
-      <PopupFieldSection
-        heading="SIZE"
+      <PopupFieldList
         items={sizeParams}
         paramValues={props.paramValues}
         editingFieldKey={props.editingFieldKey}
@@ -450,8 +205,7 @@ export function ToolPopup(props: ToolPopupProps): ReactElement {
         onPadNext={props.onPadNext}
         onPadDone={props.onPadDone}
       />
-      <PopupFieldSection
-        heading="LOCATION"
+      <PopupFieldList
         items={locationParams}
         paramValues={props.paramValues}
         editingFieldKey={props.editingFieldKey}
@@ -472,7 +226,14 @@ export function ToolPopup(props: ToolPopupProps): ReactElement {
         onSelectOption={props.onSelectOption}
       />
       <PopupOverConstraintBanner banner={props.overConstraint} />
-      {props.note ? <div className="pnote">{props.note}</div> : null}
+      <DialogActionButtons
+        cancelTestId="tool-popup-cancel"
+        applyTestId="tool-popup-apply"
+        applyDisabled={applyBlocked}
+        readyGlow={props.readyToApply && !applyBlocked}
+        onCancel={props.onCancel}
+        onApply={props.onApply}
+      />
     </section>
   );
 }

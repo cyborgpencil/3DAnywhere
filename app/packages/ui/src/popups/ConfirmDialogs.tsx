@@ -1,4 +1,5 @@
-import type { ReactElement } from 'react';
+import { useRef, type ReactElement } from 'react';
+import { useDialogAutoFocus } from './dialogHooks';
 import './popups.css';
 
 export type LeaveToolDialogProps = {
@@ -17,14 +18,25 @@ export function LeaveToolDialog({
   onDiscardAndLeave,
   onKeepEditing,
 }: LeaveToolDialogProps): ReactElement | null {
+  const dialogRef = useRef<HTMLElement>(null);
+  const keepRef = useRef<HTMLButtonElement>(null);
+  useDialogAutoFocus(dialogRef, {
+    active: visible,
+    initialFocusRef: keepRef,
+    trapFocus: true,
+    onEscape: onKeepEditing,
+  });
   if (!visible) {
     return null;
   }
 
   return (
     <section
+      ref={dialogRef}
+      tabIndex={-1}
       className="confirm-dialog"
       role="alertdialog"
+      aria-modal="true"
       aria-label={`Leave ${toolLabel}`}
       data-testid="leave-tool-prompt"
     >
@@ -50,6 +62,7 @@ export function LeaveToolDialog({
           Discard
         </button>
         <button
+          ref={keepRef}
           type="button"
           className="confirm-dialog__btn"
           onClick={onKeepEditing}
@@ -74,14 +87,25 @@ export function LeaveAppDialog({
   onStay,
   onConfirmLeave,
 }: LeaveAppDialogProps): ReactElement | null {
+  const dialogRef = useRef<HTMLElement>(null);
+  const stayRef = useRef<HTMLButtonElement>(null);
+  useDialogAutoFocus(dialogRef, {
+    active: visible,
+    initialFocusRef: stayRef,
+    trapFocus: true,
+    onEscape: onStay,
+  });
   if (!visible) {
     return null;
   }
 
   return (
     <section
+      ref={dialogRef}
+      tabIndex={-1}
       className="confirm-dialog"
       role="alertdialog"
+      aria-modal="true"
       aria-label="Leave 3DAnywhere"
       data-testid="leave-app-prompt"
     >
@@ -91,6 +115,7 @@ export function LeaveAppDialog({
       </p>
       <div className="confirm-dialog__actions">
         <button
+          ref={stayRef}
           type="button"
           className="confirm-dialog__btn confirm-dialog__btn--apply"
           onClick={onStay}

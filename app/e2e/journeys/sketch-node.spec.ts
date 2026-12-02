@@ -36,7 +36,7 @@ test.describe('sketch.node input parity and snap toggle journey', () => {
 
     try {
       await harness.reset({ deterministicIds: true, withActiveSketch: true });
-      await page.getByTestId('rail-tool-sketch.node').click();
+      await page.getByTestId('rail-node').click();
 
       await driver.tap({ dx: 40, dy: -40 });
       await page.getByTestId('popup-field-y').click();

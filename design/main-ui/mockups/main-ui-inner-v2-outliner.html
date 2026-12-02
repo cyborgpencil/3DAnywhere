@@ -47,7 +47,10 @@ body{width:868px;height:964px;background:var(--bg);font-family:Inter,Roboto,"Seg
 .cubewrap{position:absolute;right:92px;bottom:64px;width:170px;height:170px}
 .vb{position:absolute;width:40px;height:40px;border-radius:20px;background:var(--panel);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px #0006}
 .vb svg{width:19px;height:19px;stroke:var(--txt);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.badge{position:absolute;top:18px;left:50%;transform:translateX(-50%);font-size:11px;color:var(--dim);background:#262a2ecc;border:1px solid var(--line);padding:4px 10px;border-radius:10px}
+.badge{position:absolute;top:16px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--txt);background:#262a2ef0;border:1px solid var(--line);padding:6px 14px;border-radius:12px;white-space:nowrap}
+.badge b{color:var(--tq)}
+.flip{width:28px;height:28px;border-radius:8px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--txt);font-size:13px}
+.dirc{display:flex;gap:6px;align-items:center}
 .hint{position:absolute;font-size:10.5px;color:var(--or);font-weight:600}
 .outl{position:absolute;right:84px;top:96px;width:262px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:8px 6px 10px;box-shadow:0 8px 24px #0009;display:none}
 .oh{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;color:var(--dim);padding:4px 8px 8px;letter-spacing:.04em;text-transform:uppercase}
@@ -98,7 +101,7 @@ body.open .outl{display:block}body.open .slider.r,body.open .otab{display:none!i
  <g transform="translate(150,830)" stroke-width="2.2"><path d="M0 0 L36 18" stroke="#e5534b"/><path d="M0 0 L-36 18" stroke="#57ab5a"/><path d="M0 0 L0 -40" stroke="#539bf5"/></g>
 </svg>
 
-<div class="badge">Part 1 · Part mode · Select</div>
+<div class="badge">Bracket · Part 1 · <b>Outliner</b></div>
 
 <!-- LEFT RAIL -->
 <div class="rail l">
@@ -113,7 +116,7 @@ body.open .outl{display:block}body.open .slider.r,body.open .otab{display:none!i
  <div class="btn"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="6" height="6"/><rect x="15" y="3" width="6" height="6"/><rect x="3" y="15" width="6" height="6"/><rect x="15" y="15" width="6" height="6"/></svg>Pattern</div>
  <div class="spacer"></div>
  <div class="sep"></div>
- <div class="btn"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Features</div>
+ <div class="btn on"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Features</div>
 </div>
 
 <!-- RIGHT RAIL -->
@@ -175,7 +178,7 @@ body.open .outl{display:block}body.open .slider.r,body.open .otab{display:none!i
  <div class="tab"><span class="d" style="background:#8b939b"></span>Sketch 3</div>
  <div class="tab" style="font-size:16px;padding:0 10px">+</div>
  <div style="flex:1"></div>
- <div class="tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8b939b" stroke-width="2"><path d="M3 7h6l2 2h10v10H3z"/></svg>Files</div>
+ <div class="tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8b939b" stroke-width="2"><path d="M3 7h6l2 2h10v10H3z"/></svg>Files<span style="color:var(--dim)">· Bracket</span></div>
 </div>
 </div>
 </body></html>

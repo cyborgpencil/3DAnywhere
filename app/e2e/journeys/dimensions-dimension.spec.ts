@@ -83,6 +83,43 @@ test.describe('dimensions.dimension journey', () => {
       const afterUnlock = await harness.readDocument();
       const unlockSketch = getSketchNode(afterUnlock, afterUnlock.activeSketchId ?? '');
       expect(unlockSketch?.dimensions[lenDim?.id ?? '']?.locked).toBe(false);
+
+      // 8. Dimensions stay visible while editing, follow the 3D camera, and hide after Finish unless toggled.
+      const labels = page.locator(
+        '[data-testid^="dim-label-"]:not([data-testid*="-val-"]):not([data-testid*="-lock-"])',
+      );
+      await expect(labels).not.toHaveCount(0);
+      const firstLabel = labels.first();
+      const beforeOrbit = await firstLabel.boundingBox();
+      if (!beforeOrbit) {
+        throw new Error('dimension label had no box');
+      }
+
+      await driver.viewOrbit({ dx: 0, dy: 60 }, { dx: 140, dy: 50 }, 12);
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', '3d-view');
+      await expect(labels).not.toHaveCount(0);
+      const afterOrbit = await firstLabel.boundingBox();
+      if (!afterOrbit) {
+        throw new Error('dimension label disappeared while still editing');
+      }
+      const moved =
+        Math.abs(afterOrbit.x - beforeOrbit.x) > 2 || Math.abs(afterOrbit.y - beforeOrbit.y) > 2;
+      expect(moved).toBe(true);
+
+      await page.getByTestId('mode-part').click();
+      await expect(labels).toHaveCount(0);
+
+      await page.getByTestId('rail-show').click();
+      const dimItem = page.getByTestId('show-sketch-dimensions');
+      await expect(dimItem).toBeVisible();
+      await expect(dimItem).toHaveAttribute('aria-checked', 'false');
+      await dimItem.click();
+      await expect(dimItem).toHaveAttribute('aria-checked', 'true');
+      await expect(labels).not.toHaveCount(0);
+
+      await dimItem.click();
+      await expect(dimItem).toHaveAttribute('aria-checked', 'false');
+      await expect(labels).toHaveCount(0);
     } finally {
       await driver.dispose();
     }

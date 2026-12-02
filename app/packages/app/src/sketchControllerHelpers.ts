@@ -1,24 +1,29 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { NodeId, Tool } from '@3da/core';
+import {
+  setActiveSketchCommand,
+  type BasePlaneName,
+  type NodeId,
+  type ProjectDocument,
+  type Tool,
+} from '@3da/core';
 import { setSnapEnabled, toggleSnapType, type SnapTypeKey } from '@3da/sketch';
 import type {
-  getDefaultLayoutRegions,
-  useBackNavigation,
   BackAction,
+  BottomTabItem,
   OpenMenuKind,
-  PopupPosition,
   SketchScreenProps,
   ToastMessage,
+  useBackNavigation,
 } from '@3da/ui';
+import { defaultIsoCamera, lookAtPlaneFrame } from '../../features/view-cube/src/index';
+import { findSketchForExtrude } from '../../features/extrude/src/index';
+import { jumpCameraTo } from './cameraAnimation';
 import type { AppRuntime } from './runtime';
+import { getActivePlaneFrame } from './sketchProjection';
+import { applyFitAll, createSketchOnBasePlane } from './sketchViewCubeHandlers';
 import { buildActiveToolPanelProps } from './sketchViewModel';
 import type { PendingLeave, useNumberPadControls } from './useSketchNumberPad';
 import type { useStep2Controller } from './useStep2Controller';
-import { defaultIsoCamera, lookAtPlaneFrame } from '../../features/view-cube/src/index';
-import { jumpCameraTo } from './cameraAnimation';
-import { getActivePlaneFrame } from './sketchProjection';
-import { createSketchOnBasePlane, finishActiveSketch } from './sketchViewCubeHandlers';
-import type { BasePlaneName } from '@3da/core';
 
 export function useRuntimeSubscriptions(runtime: AppRuntime) {
   const doc = useSyncExternalStore(runtime.store.subscribe, runtime.store.getSnapshot);
@@ -100,7 +105,6 @@ export function buildLeaveToolPromptProps(
   pendingLeave: PendingLeave,
   toolLabel: string,
   clearPending: () => void,
-  resetPopup: () => void,
 ): SketchScreenProps['leaveToolPrompt'] {
   const finish = (force: 'apply' | 'discard') => {
     const next = pendingLeave;
@@ -110,7 +114,6 @@ export function buildLeaveToolPromptProps(
     } else {
       runtime.toolManager.deactivate({ force });
     }
-    resetPopup();
   };
   return {
     visible: pendingLeave !== null,
@@ -133,36 +136,69 @@ export type SketchToolHandlers = {
   readonly handleRedo: () => void;
 };
 
+function formatPartTabLabel(name: string): string {
+  const m = /^Component (\d+)$/.exec(name);
+  return m?.[1] ? `Part ${m[1]}` : name;
+}
+
+export function resolveActiveContextName(
+  doc: ProjectDocument,
+  uiMode: 'sketch' | 'part',
+  sketchName: string,
+): string {
+  if (uiMode === 'sketch') {
+    return sketchName.trim() || 'Sketch 1';
+  }
+  const comp = doc.nodes[doc.activeComponentId];
+  return comp?.kind === 'component' ? formatPartTabLabel(comp.name) : 'Part 1';
+}
+
+export function buildBottomTabItems(
+  doc: ProjectDocument,
+  uiMode: 'sketch' | 'part',
+): readonly BottomTabItem[] {
+  const components = Object.values(doc.nodes).filter((node) => node.kind === 'component');
+  const partTabs: BottomTabItem[] = components.map((comp) => ({
+    id: comp.id,
+    label: formatPartTabLabel(comp.name),
+    kind: 'part',
+    active: comp.id === doc.activeComponentId && (uiMode === 'part' || doc.activeSketchId === null),
+  }));
+  const activeSketch = doc.activeSketchId !== null ? doc.nodes[doc.activeSketchId] : undefined;
+  if (activeSketch?.kind === 'sketch') {
+    partTabs.push({
+      id: activeSketch.id,
+      label: activeSketch.name,
+      kind: 'sketch',
+      active: uiMode === 'sketch',
+    });
+  }
+  return partTabs;
+}
+
 export function buildRailAndMenuCallbacks(deps: {
   readonly runtime: AppRuntime;
-  readonly openMenu: OpenMenuKind;
   readonly setOpenMenu: (fn: OpenMenuKind | ((c: OpenMenuKind) => OpenMenuKind)) => void;
   readonly pad: ReturnType<typeof useNumberPadControls>;
   readonly step2: ReturnType<typeof useStep2Controller>;
   readonly handlers: SketchToolHandlers;
 }) {
-  const { runtime, openMenu, setOpenMenu, pad, step2, handlers } = deps;
+  const { runtime, setOpenMenu, pad, step2, handlers } = deps;
+  const toggleMenu = (kind: OpenMenuKind) => (): void => {
+    pad.clearPad();
+    setOpenMenu((c) => (c === kind ? 'none' : kind));
+  };
   return {
     onSelectTool: handlers.requestLeaveOrSwitch,
     onToggleConstraintIcons: step2.onToggleConstraintIcons,
-    onToggleModeMenu: () => {
-      pad.clearPad();
-      setOpenMenu((c) => (c === 'mode' ? 'none' : 'mode'));
-    },
-    onSelectModeSketch: () => {
-      const cam = runtime.store.getCamera();
-      const frame = getActivePlaneFrame(runtime.store.getDocument());
-      jumpCameraTo(runtime, lookAtPlaneFrame(cam, frame));
+    onToggleShowSketchDimensions: step2.onToggleShowSketchDimensions,
+    onToggleSnapMenu: toggleMenu('snap'),
+    onToggleShowMenu: toggleMenu('show'),
+    onToggleSettingsMenu: toggleMenu('settings'),
+    onToggleFilesMenu: toggleMenu('files'),
+    onToggleFeaturesPanel: toggleMenu('features'),
+    onCloseFeaturesPanel: () => {
       setOpenMenu('none');
-    },
-    onSelectMode3dView: () => {
-      const cam = runtime.store.getCamera();
-      jumpCameraTo(runtime, defaultIsoCamera(cam));
-      setOpenMenu('none');
-    },
-    onToggleSnapMenu: () => {
-      pad.clearPad();
-      setOpenMenu((c) => (c === 'snap' ? 'none' : 'snap'));
     },
     onToggleSnapMaster: () => {
       runtime.snapSettings.update((s) => setSnapEnabled(s, !s.enabled));
@@ -175,11 +211,6 @@ export function buildRailAndMenuCallbacks(deps: {
     },
     onUndo: handlers.handleUndo,
     onRedo: handlers.handleRedo,
-    onToggleMoreMenu: () => {
-      pad.clearPad();
-      setOpenMenu((c) => (c === 'more' ? 'none' : 'more'));
-    },
-    // Overridden by composeModelScreenProps, which opens the Extrude panel.
     onExtrudeTap: () => undefined,
     onOpenCanvasField: pad.openField,
     onTapDimensionValue: (dimId: NodeId) => {
@@ -196,16 +227,12 @@ export function buildRailAndMenuCallbacks(deps: {
     onSwapSelectedConstraint: () => {
       step2.onSwapSelectedConstraint();
     },
-    onTopRailTap: () => {
-      if (openMenu !== 'none') setOpenMenu('none');
+    onAddSketch: toggleMenu('new-sketch'),
+    onFitAll: () => {
+      applyFitAll(runtime);
     },
-    onFinishSketch: () => {
-      finishActiveSketch(runtime);
+    onCloseContextMenu: () => {
       setOpenMenu('none');
-    },
-    onOpenNewSketch: () => {
-      pad.clearPad();
-      setOpenMenu((c) => (c === 'new-sketch' ? 'none' : 'new-sketch'));
     },
     onCreateSketchOnPlane: (plane: BasePlaneName) => {
       createSketchOnBasePlane(runtime, plane);
@@ -214,25 +241,32 @@ export function buildRailAndMenuCallbacks(deps: {
   };
 }
 
+export function activatePartMode(runtime: AppRuntime): void {
+  runtime.toolManager.deactivate({ force: 'discard' });
+  if (runtime.store.getDocument().activeSketchId !== null) {
+    runtime.store.dispatch(setActiveSketchCommand(null));
+  }
+  jumpCameraTo(runtime, defaultIsoCamera(runtime.store.getCamera()));
+}
+
+export function activateSketchView(runtime: AppRuntime, sketchId: NodeId): void {
+  if (runtime.store.getDocument().activeSketchId !== sketchId) {
+    runtime.store.dispatch(setActiveSketchCommand(sketchId));
+  }
+  const nextDoc = runtime.store.getDocument();
+  jumpCameraTo(runtime, lookAtPlaneFrame(runtime.store.getCamera(), getActivePlaneFrame(nextDoc)));
+}
+
 function buildResolvedActivePanel(deps: {
   readonly runtime: AppRuntime;
   readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
-  readonly defaultPos: PopupPosition;
   readonly activeTool: Tool | null;
-  readonly popupCollapsed: boolean;
-  readonly popupPos: PopupPosition | null;
-  readonly setPopupPos: (pos: PopupPosition | null) => void;
-  readonly collapse: () => void;
-  readonly expand: () => void;
   readonly pad: ReturnType<typeof useNumberPadControls>;
   readonly step2: ReturnType<typeof useStep2Controller>;
   readonly handlers: SketchToolHandlers;
 }) {
-  const { runtime, rt, defaultPos, activeTool, pad, step2, handlers } = deps;
+  const { runtime, rt, activeTool, pad, step2, handlers } = deps;
   const editPanel = step2.buildEditPanel({
-    collapsed: deps.popupCollapsed,
-    position: deps.popupPos,
-    defaultPosition: defaultPos,
     onApply: () => {
       pad.flushPad();
       step2.commitEditDimension();
@@ -241,9 +275,6 @@ function buildResolvedActivePanel(deps: {
       pad.clearPad();
       step2.cancelEditDimension();
     },
-    onCollapse: deps.collapse,
-    onExpand: deps.expand,
-    onMove: deps.setPopupPos,
     onOpenField: pad.openField,
   });
   const activeToolPanel =
@@ -252,14 +283,8 @@ function buildResolvedActivePanel(deps: {
       activeTool,
       toolSnapshot: rt.toolSnapshot,
       units: rt.doc.units,
-      collapsed: deps.popupCollapsed,
-      position: deps.popupPos,
-      defaultPosition: defaultPos,
       onApply: handlers.handleApply,
       onCancel: handlers.handleCancel,
-      onCollapse: deps.collapse,
-      onExpand: deps.expand,
-      onMove: deps.setPopupPos,
       onOpenField: pad.openField,
       onSelectConstraintKind: (kind) => {
         runtime.toolManager.setParam('constraintKind', kind);
@@ -280,13 +305,8 @@ function buildResolvedActivePanel(deps: {
 export function buildPanelAndDialogProps(deps: {
   readonly runtime: AppRuntime;
   readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
-  readonly defaultRegions: ReturnType<typeof getDefaultLayoutRegions>;
   readonly activeTool: Tool | null;
   readonly numericFieldKeys: readonly string[];
-  readonly popupCollapsed: boolean;
-  readonly setPopupCollapsed: (v: boolean) => void;
-  readonly popupPos: PopupPosition | null;
-  readonly setPopupPos: (pos: PopupPosition | null) => void;
   readonly pendingLeave: PendingLeave;
   readonly setPendingLeave: (p: PendingLeave) => void;
   readonly leaveAppPromptOpen: boolean;
@@ -296,18 +316,8 @@ export function buildPanelAndDialogProps(deps: {
   readonly handlers: SketchToolHandlers;
   readonly backNav: ReturnType<typeof useBackNavigation>;
 }) {
-  const { runtime, rt, defaultRegions, pad, step2 } = deps;
-  const activeToolPanel = buildResolvedActivePanel({
-    ...deps,
-    defaultPos: { x: defaultRegions.popup.x, y: defaultRegions.popup.y },
-    collapse: () => {
-      pad.clearPad();
-      deps.setPopupCollapsed(true);
-    },
-    expand: () => {
-      deps.setPopupCollapsed(false);
-    },
-  });
+  const { runtime, rt, pad, step2 } = deps;
+  const activeToolPanel = buildResolvedActivePanel(deps);
   return {
     activeToolPanel,
     numberPad: {
@@ -328,10 +338,6 @@ export function buildPanelAndDialogProps(deps: {
       () => {
         deps.setPendingLeave(null);
       },
-      () => {
-        deps.setPopupCollapsed(false);
-        deps.setPopupPos(null);
-      },
     ),
     leaveAppPrompt: {
       visible: deps.leaveAppPromptOpen,
@@ -342,4 +348,63 @@ export function buildPanelAndDialogProps(deps: {
       onConfirmLeave: deps.backNav.confirmLeaveApp,
     },
   };
+}
+
+export function useUiOverlayState() {
+  const [openMenu, setOpenMenu] = useState<OpenMenuKind>('none');
+  const [popupCollapsed, setPopupCollapsed] = useState(false);
+  const [contextMenuPos, setContextMenuPos] = useState<{
+    readonly x: number;
+    readonly y: number;
+  } | null>(null);
+  const [pendingLeave, setPendingLeave] = useState<PendingLeave>(null);
+  const [leaveAppPromptOpen, setLeaveAppPromptOpen] = useState(false);
+  const [buttonHint, setButtonHint] = useState<string | null>(null);
+  return {
+    openMenu,
+    setOpenMenu,
+    popupCollapsed,
+    setPopupCollapsed,
+    contextMenuPos,
+    setContextMenuPos,
+    pendingLeave,
+    setPendingLeave,
+    leaveAppPromptOpen,
+    setLeaveAppPromptOpen,
+    buttonHint,
+    setButtonHint,
+  };
+}
+
+export function useLastEditedSketchTracker(docId: NodeId, activeSketchId: NodeId | null) {
+  const ref = useRef<{ docId: NodeId; sketchId: NodeId | null }>({
+    docId,
+    sketchId: activeSketchId,
+  });
+  useEffect(() => {
+    if (ref.current.docId !== docId) {
+      ref.current = { docId, sketchId: activeSketchId };
+    } else if (activeSketchId !== null) {
+      ref.current.sketchId = activeSketchId;
+    }
+  }, [docId, activeSketchId]);
+  return ref;
+}
+
+export function resolveSketchToReopen(
+  runtime: AppRuntime,
+  selectedSketchId: NodeId | null,
+  lastEdited: { readonly docId: NodeId; readonly sketchId: NodeId | null },
+): NodeId | null {
+  const doc = runtime.store.getDocument();
+  if (doc.activeSketchId !== null) return doc.activeSketchId;
+  if (selectedSketchId && doc.nodes[selectedSketchId]?.kind === 'sketch') return selectedSketchId;
+  if (
+    lastEdited.docId === doc.id &&
+    lastEdited.sketchId &&
+    doc.nodes[lastEdited.sketchId]?.kind === 'sketch'
+  ) {
+    return lastEdited.sketchId;
+  }
+  return findSketchForExtrude(doc, null);
 }

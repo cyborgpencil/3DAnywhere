@@ -18,19 +18,18 @@ import {
   type RegisterSwFn,
 } from './pwaUpdate';
 import { createAppRuntime } from './runtime';
+import { canShrinkOnEmptyTap } from './sketchViewModel';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-function findByTestId(root: Element, testId: string): HTMLElement | null {
+function findByTestId(root: Element, testId: string): Element | null {
   for (const child of Array.from(root.children)) {
-    if (child instanceof HTMLElement) {
-      if (child.getAttribute('data-testid') === testId) {
-        return child;
-      }
-      const nested = findByTestId(child, testId);
-      if (nested) {
-        return nested;
-      }
+    if (child.getAttribute('data-testid') === testId) {
+      return child;
+    }
+    const nested = findByTestId(child, testId);
+    if (nested) {
+      return nested;
     }
   }
   return null;
@@ -48,7 +47,7 @@ describe('App shell, storage recovery, and update prompt', () => {
   let container: HTMLDivElement | null = null;
   let root: Root | null = null;
 
-  afterEach(() => {
+  const unmountApp = (): void => {
     if (root) {
       act(() => {
         root?.unmount();
@@ -57,7 +56,9 @@ describe('App shell, storage recovery, and update prompt', () => {
     container?.remove();
     root = null;
     container = null;
-  });
+  };
+
+  afterEach(unmountApp);
 
   function mountApp(options?: {
     readonly saveImpl?: () => Promise<void>;
@@ -103,106 +104,101 @@ describe('App shell, storage recovery, and update prompt', () => {
     };
   }
 
-  it('renders the full-screen canvas shell with no prompts on first launch and requests persist', async () => {
+  it('handles launch/persist, updates, recovery, quota errors, test hook, v2 UI, and empty-tap pill shrink', async () => {
+    // 1. First launch renders canvas shell and requests persist once
     const persistence = createMemoryStoragePersistence();
     const storage = createMemoryProjectStorage({ persistence });
-    const h = mountApp({ storage });
+    const h1 = mountApp({ storage });
     await flushMicrotasks();
 
-    expect(findByTestId(h.rootEl, 'app-shell')).not.toBeNull();
-    expect(findByTestId(h.rootEl, 'app-canvas')).not.toBeNull();
-    expect(findByTestId(h.rootEl, 'update-prompt')).toBeNull();
-    expect(findByTestId(h.rootEl, 'recovery-prompt')).toBeNull();
+    expect(findByTestId(h1.rootEl, 'app-shell')).not.toBeNull();
+    expect(findByTestId(h1.rootEl, 'app-canvas')).not.toBeNull();
+    expect(findByTestId(h1.rootEl, 'update-prompt')).toBeNull();
+    expect(findByTestId(h1.rootEl, 'recovery-prompt')).toBeNull();
     expect(persistence.getRequestCount()).toBe(1);
-  });
+    unmountApp();
 
-  it('shows Update available when an update arrives and lets the user dismiss it', async () => {
-    const h = mountApp();
+    // 2. Update available -> dismiss
+    const h2 = mountApp();
     await flushMicrotasks();
     act(() => {
-      h.callbacks().onNeedRefresh?.();
+      h2.callbacks().onNeedRefresh?.();
     });
-
-    const prompt = findByTestId(h.rootEl, 'update-prompt');
-    expect(prompt).not.toBeNull();
-    expect(prompt?.textContent).toContain('Update available');
-
-    const dismissBtn = findByTestId(h.rootEl, 'update-prompt-dismiss');
+    const prompt2 = findByTestId(h2.rootEl, 'update-prompt');
+    expect(prompt2).not.toBeNull();
+    expect(prompt2?.textContent).toContain('Update available');
+    const dismissBtn = findByTestId(h2.rootEl, 'update-prompt-dismiss');
     expect(dismissBtn).toBeInstanceOf(HTMLButtonElement);
     act(() => {
-      dismissBtn?.click();
+      if (dismissBtn instanceof HTMLElement) {
+        dismissBtn.click();
+      }
     });
+    expect(findByTestId(h2.rootEl, 'update-prompt')).toBeNull();
+    expect(h2.saveBeforeReload).not.toHaveBeenCalled();
+    expect(h2.reload).not.toHaveBeenCalled();
+    unmountApp();
 
-    expect(findByTestId(h.rootEl, 'update-prompt')).toBeNull();
-    expect(h.saveBeforeReload).not.toHaveBeenCalled();
-    expect(h.reload).not.toHaveBeenCalled();
-  });
-
-  it('shows Saving state while saving and reloads only after update activates', async () => {
+    // 3. Saving state while saving -> reloads only after activation
     let resolveSave!: () => void;
-    const h = mountApp({
+    const h3 = mountApp({
       saveImpl: () =>
         new Promise<void>((resolve) => {
           resolveSave = resolve;
         }),
     });
     await flushMicrotasks();
-
     act(() => {
-      h.callbacks().onNeedRefresh?.();
+      h3.callbacks().onNeedRefresh?.();
     });
-
-    const acceptBtn = findByTestId(h.rootEl, 'update-prompt-accept') as HTMLButtonElement;
+    const acceptBtn3 = findByTestId(h3.rootEl, 'update-prompt-accept') as HTMLButtonElement;
     act(() => {
-      acceptBtn.click();
+      acceptBtn3.click();
     });
-
-    expect(acceptBtn.textContent).toBe('Saving…');
-    expect(acceptBtn.disabled).toBe(true);
-    expect((findByTestId(h.rootEl, 'update-prompt-dismiss') as HTMLButtonElement).disabled).toBe(
+    expect(acceptBtn3.textContent).toBe('Saving…');
+    expect(acceptBtn3.disabled).toBe(true);
+    expect((findByTestId(h3.rootEl, 'update-prompt-dismiss') as HTMLButtonElement).disabled).toBe(
       true,
     );
-    expect(h.reload).not.toHaveBeenCalled();
-
+    expect(h3.reload).not.toHaveBeenCalled();
     await act(async () => {
       resolveSave();
       await Promise.resolve();
     });
-
-    expect(h.updateSw).toHaveBeenCalledWith(true);
-    expect(h.reload).not.toHaveBeenCalled();
-
+    expect(h3.updateSw).toHaveBeenCalledWith(true);
+    expect(h3.reload).not.toHaveBeenCalled();
     act(() => {
-      h.callbacks().onNeedReload?.();
+      h3.callbacks().onNeedReload?.();
     });
-    expect(h.reload).toHaveBeenCalledTimes(1);
-  });
+    expect(h3.reload).toHaveBeenCalledTimes(1);
+    unmountApp();
 
-  it('renders an alert when saving fails and does not reload', async () => {
-    const h = mountApp({ saveImpl: () => Promise.reject(new Error('save failed')) });
+    // 4. Alert on save failure without reload
+    const h4 = mountApp({ saveImpl: () => Promise.reject(new Error('save failed')) });
     await flushMicrotasks();
     act(() => {
-      h.callbacks().onNeedRefresh?.();
+      h4.callbacks().onNeedRefresh?.();
     });
-
-    const acceptBtn = findByTestId(h.rootEl, 'update-prompt-accept') as HTMLButtonElement;
     await act(async () => {
-      acceptBtn.click();
+      (findByTestId(h4.rootEl, 'update-prompt-accept') as HTMLButtonElement).click();
       await Promise.resolve();
     });
+    const errorEl4 = findByTestId(h4.rootEl, 'update-prompt-error');
+    expect(errorEl4).not.toBeNull();
+    expect(errorEl4?.getAttribute('role')).toBe('alert');
+    expect(h4.reload).not.toHaveBeenCalled();
+    unmountApp();
 
-    const errorEl = findByTestId(h.rootEl, 'update-prompt-error');
-    expect(errorEl).not.toBeNull();
-    expect(errorEl?.getAttribute('role')).toBe('alert');
-    expect(h.reload).not.toHaveBeenCalled();
-  });
-
-  it('shows Restore / Discard prompt when a newer snapshot exists and handles Restore and Discard', async () => {
-    const files = createMemoryFileBackend();
-    const index = createMemoryIndexBackend();
-    const persistence = createMemoryStoragePersistence();
+    // 5. Restore / Discard recovery prompt
+    const recFiles = createMemoryFileBackend();
+    const recIndex = createMemoryIndexBackend();
+    const recPersist = createMemoryStoragePersistence();
     const baseDoc = createDocument({ name: 'Saved Bracket' });
-    const seedStorage = createProjectStorage({ files, index, persistence });
+    const seedStorage = createProjectStorage({
+      files: recFiles,
+      index: recIndex,
+      persistence: recPersist,
+    });
     await seedStorage.saveProject(baseDoc);
     await seedStorage.writeSnapshot(
       { ...baseDoc, name: 'Recovered Bracket' },
@@ -211,35 +207,21 @@ describe('App shell, storage recovery, and update prompt', () => {
     );
 
     const hRestore = mountApp({
-      storage: createProjectStorage({ files, index, persistence }),
+      storage: createProjectStorage({ files: recFiles, index: recIndex, persistence: recPersist }),
     });
     await flushMicrotasks();
-
-    const prompt = findByTestId(hRestore.rootEl, 'recovery-prompt');
-    expect(prompt).not.toBeNull();
-    expect(prompt?.textContent).toContain('Saved Bracket');
+    const recPrompt = findByTestId(hRestore.rootEl, 'recovery-prompt');
+    expect(recPrompt).not.toBeNull();
+    expect(recPrompt?.textContent).toContain('Saved Bracket');
     expect(hRestore.runtime.store.getDocument().name).toBe('Saved Bracket');
-
-    const restoreBtn = findByTestId(
-      hRestore.rootEl,
-      'recovery-prompt-restore',
-    ) as HTMLButtonElement;
     await act(async () => {
-      restoreBtn.click();
+      (findByTestId(hRestore.rootEl, 'recovery-prompt-restore') as HTMLButtonElement).click();
       await Promise.resolve();
       await Promise.resolve();
     });
-
     expect(findByTestId(hRestore.rootEl, 'recovery-prompt')).toBeNull();
     expect(hRestore.runtime.store.getDocument().name).toBe('Recovered Bracket');
-
-    // Unmount and verify Discard flow on a fresh planted snapshot.
-    act(() => {
-      root?.unmount();
-    });
-    container?.remove();
-    root = null;
-    container = null;
+    unmountApp();
 
     const files2 = createMemoryFileBackend();
     const index2 = createMemoryIndexBackend();
@@ -254,81 +236,61 @@ describe('App shell, storage recovery, and update prompt', () => {
       'visibility-hidden',
       baseDoc,
     );
-
     const hDiscard = mountApp({ storage: storage2 });
     await flushMicrotasks();
     expect(findByTestId(hDiscard.rootEl, 'recovery-prompt')).not.toBeNull();
-
-    const discardBtn = findByTestId(
-      hDiscard.rootEl,
-      'recovery-prompt-discard',
-    ) as HTMLButtonElement;
     await act(async () => {
-      discardBtn.click();
+      (findByTestId(hDiscard.rootEl, 'recovery-prompt-discard') as HTMLButtonElement).click();
       await Promise.resolve();
       await Promise.resolve();
     });
-
     expect(findByTestId(hDiscard.rootEl, 'recovery-prompt')).toBeNull();
     expect(hDiscard.runtime.store.getDocument().name).toBe('Saved Bracket');
-  });
+    unmountApp();
 
-  it('persists current document on Save & reload and surfaces storage-full banner on quota error', async () => {
-    const files = createMemoryFileBackend();
-    const storage = createMemoryProjectStorage({ files });
-    const h = mountApp({ storage, useRuntimeSaveBeforeReload: true });
+    // 6. Save & reload + storage-full banner on quota error
+    const qFiles = createMemoryFileBackend();
+    const qStorage = createMemoryProjectStorage({ files: qFiles });
+    const h6 = mountApp({ storage: qStorage, useRuntimeSaveBeforeReload: true });
     await flushMicrotasks();
-
     act(() => {
-      h.runtime.store.dispatch(renameProjectCommand('Before Update Reload'));
-      h.callbacks().onNeedRefresh?.();
+      h6.runtime.store.dispatch(renameProjectCommand('Before Update Reload'));
+      h6.callbacks().onNeedRefresh?.();
     });
-
-    const acceptBtn = findByTestId(h.rootEl, 'update-prompt-accept') as HTMLButtonElement;
     await act(async () => {
-      acceptBtn.click();
+      (findByTestId(h6.rootEl, 'update-prompt-accept') as HTMLButtonElement).click();
       await Promise.resolve();
       await Promise.resolve();
     });
-
-    const saved = await storage.loadProject(h.runtime.store.getDocument().id);
+    const saved = await qStorage.loadProject(h6.runtime.store.getDocument().id);
     expect(saved?.document.name).toBe('Before Update Reload');
-    expect(h.updateSw).toHaveBeenCalledWith(true);
+    expect(h6.updateSw).toHaveBeenCalledWith(true);
 
-    // Now simulate quota exceeded during a second Save & reload attempt.
-    files.setQuotaExceeded(true);
+    qFiles.setQuotaExceeded(true);
     act(() => {
-      h.callbacks().onNeedRefresh?.();
+      h6.callbacks().onNeedRefresh?.();
     });
     await act(async () => {
-      (findByTestId(h.rootEl, 'update-prompt-accept') as HTMLButtonElement).click();
+      (findByTestId(h6.rootEl, 'update-prompt-accept') as HTMLButtonElement).click();
       await Promise.resolve();
       await Promise.resolve();
     });
-
-    expect(findByTestId(h.rootEl, 'storage-full-banner')).not.toBeNull();
-    expect(findByTestId(h.rootEl, 'update-prompt-error')).not.toBeNull();
-    expect(h.reload).not.toHaveBeenCalled();
-
+    expect(findByTestId(h6.rootEl, 'storage-full-banner')).not.toBeNull();
+    expect(findByTestId(h6.rootEl, 'update-prompt-error')).not.toBeNull();
+    expect(h6.reload).not.toHaveBeenCalled();
     act(() => {
-      (findByTestId(h.rootEl, 'storage-full-dismiss') as HTMLButtonElement).click();
+      (findByTestId(h6.rootEl, 'storage-full-dismiss') as HTMLButtonElement).click();
     });
-    expect(findByTestId(h.rootEl, 'storage-full-banner')).toBeNull();
-  });
+    expect(findByTestId(h6.rootEl, 'storage-full-banner')).toBeNull();
+    unmountApp();
 
-  it('omits the test harness hook by default and exposes it when enableTestHarness is true', async () => {
+    // 7. Test harness hook gated by enableTestHarness
     const prod = mountApp();
     await flushMicrotasks();
     expect(findByTestId(prod.rootEl, 'test-document-state')).toBeNull();
     window.dispatchEvent(new CustomEvent('3da:test-command', { detail: { type: 'reset' } }));
     expect(findByTestId(prod.rootEl, 'test-document-state')).toBeNull();
-
-    act(() => {
-      root?.unmount();
-    });
-    container?.remove();
-    root = null;
-    container = null;
+    unmountApp();
 
     const registerSW = vi.fn<RegisterSwFn>(() =>
       vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
@@ -338,7 +300,6 @@ describe('App shell, storage recovery, and update prompt', () => {
       saveBeforeReload: vi.fn<() => Promise<void>>(() => Promise.resolve()),
       reload: vi.fn<() => void>(),
     });
-
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
@@ -346,10 +307,8 @@ describe('App shell, storage recovery, and update prompt', () => {
       root?.render(<App controller={controller} enableTestHarness />);
     });
     await flushMicrotasks();
-
     const docEl = findByTestId(container, 'test-document-state');
     expect(docEl).not.toBeNull();
-
     act(() => {
       window.dispatchEvent(
         new CustomEvent('3da:test-command', {
@@ -362,7 +321,6 @@ describe('App shell, storage recovery, and update prompt', () => {
         }),
       );
     });
-
     const parsedDoc = JSON.parse(docEl?.textContent ?? '{}') as {
       activeSketchId?: string | null;
     };
@@ -372,36 +330,164 @@ describe('App shell, storage recovery, and update prompt', () => {
       tool?: { activeToolId?: string | null };
     };
     expect(parsedHarness.tool?.activeToolId).toBe('test.point-placer');
-  });
+    unmountApp();
 
-  it('renders Step 1 sketch UI on first launch and prompts Apply/Discard when leaving with unapplied work', async () => {
-    const h = mountApp();
+    // 8. v2 sketch UI & Apply/Discard leave prompt
+    const h8 = mountApp();
     await flushMicrotasks();
+    const pill = findByTestId(h8.rootEl, 'status-pill');
+    expect(pill?.textContent).toBe('Untitled · Sketch 1 · Select');
+    expect(pill?.lastElementChild?.className).toBe('status-pill__kw');
+    expect(pill?.lastElementChild?.textContent).toBe('Select');
+    expect(pill?.getAttribute('data-mode')).toBe('sketch');
+    expect(findByTestId(h8.rootEl, 'axis-triad')).not.toBeNull();
+    expect(findByTestId(h8.rootEl, 'view-cube-drag-handle')).toBeNull();
+    expect(findByTestId(h8.rootEl, 'view-cube-sat-top')).toBeNull();
+    for (const id of [
+      'view-cube-look-at',
+      'view-cube-home',
+      'view-cube-fit',
+      'view-cube-zoom-in',
+      'view-cube-iso',
+      'view-cube-roll-right',
+    ]) {
+      expect(findByTestId(h8.rootEl, id)).not.toBeNull();
+    }
+    expect(findByTestId(h8.rootEl, 'app-shell')?.getAttribute('data-kernel-status')).toBe('ready');
+    expect(findByTestId(h8.rootEl, 'snap-active-dot')).not.toBeNull();
+    expect(findByTestId(h8.rootEl, 'bottom-tabs')).not.toBeNull();
+    expect(findByTestId(h8.rootEl, 'bottom-files')?.textContent).toContain('Files');
+    expect(findByTestId(h8.rootEl, 'bottom-files')?.textContent).toContain('Untitled');
+    expect(findByTestId(h8.rootEl, 'rail-slider-size')).not.toBeNull();
+    expect(findByTestId(h8.rootEl, 'rail-slider-str')).not.toBeNull();
+    expect(findByTestId(h8.rootEl, 'rail-pull-left')).not.toBeNull();
+    expect(findByTestId(h8.rootEl, 'rail-pull-right')).not.toBeNull();
 
-    expect(findByTestId(h.rootEl, 'hint-bar')?.textContent).toBe('Pick a tool to start');
-    expect(findByTestId(h.rootEl, 'rail-extrude')).toBeNull();
-    expect(findByTestId(h.rootEl, 'snap-active-dot')).not.toBeNull();
+    const pullRight = findByTestId(h8.rootEl, 'rail-pull-right') as HTMLButtonElement;
+    act(() => {
+      pullRight.click();
+    });
+    expect(findByTestId(h8.rootEl, 'outliner-panel')).not.toBeNull();
+    expect(findByTestId(h8.rootEl, 'rail-slider-str')).toBeNull();
+    const closeOutliner = findByTestId(h8.rootEl, 'outliner-close') as HTMLButtonElement;
+    act(() => {
+      closeOutliner.click();
+    });
+    expect(findByTestId(h8.rootEl, 'outliner-panel')).toBeNull();
+    expect(findByTestId(h8.rootEl, 'rail-slider-str')).not.toBeNull();
 
-    const rectBtn = findByTestId(h.rootEl, 'rail-tool-sketch.rect') as HTMLButtonElement;
+    const partBtn = findByTestId(h8.rootEl, 'mode-part') as HTMLButtonElement;
+    act(() => {
+      partBtn.click();
+    });
+    expect(pill?.textContent).toBe('Untitled · Part 1 · Select');
+    expect(findByTestId(h8.rootEl, 'rail-select')?.getAttribute('aria-pressed')).toBe('true');
+    expect(findByTestId(h8.rootEl, 'rail-part-extrude')?.hasAttribute('disabled')).toBe(true);
+
+    const sketchBtn = findByTestId(h8.rootEl, 'mode-sketch') as HTMLButtonElement;
+    act(() => {
+      sketchBtn.click();
+    });
+    const rectBtn = findByTestId(h8.rootEl, 'rail-tool-sketch.rect') as HTMLButtonElement;
+    expect(rectBtn.textContent).toContain('Rectangle');
     act(() => {
       rectBtn.click();
     });
-    expect(findByTestId(h.rootEl, 'tool-popup')).not.toBeNull();
-
-    // Seed unapplied rectangle corner via runtime tool manager, then click Rect button to leave.
+    expect(findByTestId(h8.rootEl, 'tool-popup')).not.toBeNull();
+    expect(pill?.textContent).toBe('Untitled · Sketch 1 · Rectangle');
+    expect(pill?.lastElementChild?.className).toBe('status-pill__kw');
+    expect(pill?.lastElementChild?.textContent).toBe('Rectangle');
+    expect(findByTestId(h8.rootEl, 'rail-select')?.getAttribute('aria-pressed')).toBe('false');
     act(() => {
-      h.runtime.toolManager.setParam('width', 25);
+      h8.runtime.toolManager.setParam('width', 25);
     });
     act(() => {
       rectBtn.click();
     });
-
-    expect(findByTestId(h.rootEl, 'leave-tool-prompt')).not.toBeNull();
-    const discardBtn = findByTestId(h.rootEl, 'leave-tool-discard') as HTMLButtonElement;
+    expect(findByTestId(h8.rootEl, 'leave-tool-prompt')).not.toBeNull();
     act(() => {
-      discardBtn.click();
+      (findByTestId(h8.rootEl, 'leave-tool-discard') as HTMLButtonElement).click();
     });
-    expect(findByTestId(h.rootEl, 'leave-tool-prompt')).toBeNull();
-    expect(findByTestId(h.rootEl, 'tool-popup')).toBeNull();
+    expect(findByTestId(h8.rootEl, 'leave-tool-prompt')).toBeNull();
+    expect(findByTestId(h8.rootEl, 'tool-popup')).toBeNull();
+    unmountApp();
+
+    // 9. canShrinkOnEmptyTap cases
+    const shrinkCases = [
+      {
+        toolId: 'sketch.rect',
+        vals: { width: { value: 40, locked: false }, height: { value: 20, locked: false } },
+        preview: {
+          points: [],
+          segments: Array.from({ length: 4 }, () => ({
+            startMm: { x: 0, y: 0 },
+            endMm: { x: 10, y: 0 },
+            dashed: true,
+          })),
+        },
+        expected: false,
+      },
+      {
+        toolId: 'sketch.rect',
+        vals: { width: { value: 40, locked: false }, height: { value: 20, locked: false } },
+        preview: {
+          points: [],
+          segments: Array.from({ length: 4 }, () => ({
+            startMm: { x: 0, y: 0 },
+            endMm: { x: 10, y: 0 },
+            dashed: false,
+          })),
+        },
+        expected: true,
+      },
+      {
+        toolId: 'sketch.line',
+        vals: {},
+        preview: {
+          points: [],
+          segments: [{ startMm: { x: 0, y: 0 }, endMm: { x: 10, y: 0 }, dashed: false }],
+        },
+        expected: false,
+      },
+      {
+        toolId: 'sketch.line',
+        vals: {},
+        preview: {
+          points: [],
+          segments: [{ startMm: { x: 0, y: 0 }, endMm: { x: 10, y: 0 }, dashed: false }],
+          closedPolygonMm: [{ x: 0, y: 0 }],
+        },
+        expected: true,
+      },
+      {
+        toolId: 'sketch.circle',
+        vals: { diameter: { value: 20, locked: false } },
+        preview: {
+          points: [],
+          segments: [],
+          circles: [{ centerMm: { x: 0, y: 0 }, diameterMm: 20, dashed: true }],
+        },
+        expected: false,
+      },
+      {
+        toolId: 'sketch.circle',
+        vals: { diameter: { value: 20, locked: false } },
+        preview: {
+          points: [],
+          segments: [],
+          circles: [{ centerMm: { x: 0, y: 0 }, diameterMm: 20, dashed: false }],
+        },
+        expected: true,
+      },
+      {
+        toolId: 'sketch.circle',
+        vals: {},
+        preview: null,
+        expected: false,
+      },
+    ];
+    for (const { toolId, vals, preview, expected } of shrinkCases) {
+      expect(canShrinkOnEmptyTap(toolId, vals, preview as never)).toBe(expected);
+    }
   });
 });

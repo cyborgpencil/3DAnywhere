@@ -1,81 +1,118 @@
+import { useRef, type ReactElement } from 'react';
 import type { NodeId } from '@3da/core';
 import type { OutlinerRow } from './types';
-import type { ReactElement } from 'react';
 import { UiIcon } from '../components/Icons';
+import { handleMenuKeyDown, useDialogAutoFocus } from '../popups/dialogHooks';
 import type { OutlinerPanelProps } from './OutlinerPanel';
+
+type RowMenuAction = {
+  readonly key: string;
+  readonly label: string;
+  readonly testId: string;
+  readonly disabled?: boolean | undefined;
+  readonly run: () => void;
+};
+
+function buildRowMenuActions(
+  row: OutlinerRow,
+  panel: OutlinerPanelProps,
+): readonly RowMenuAction[] {
+  return [
+    {
+      key: 'isolate',
+      label: 'Isolate',
+      testId: `outliner-isolate-${row.id}`,
+      run: () => {
+        panel.onIsolate(row.id);
+      },
+    },
+    {
+      key: 'rename',
+      label: 'Rename',
+      testId: `outliner-rename-${row.id}`,
+      disabled: row.locked,
+      run: () => {
+        panel.onStartRename(row.id, row.name);
+      },
+    },
+    {
+      key: 'duplicate',
+      label: 'Duplicate',
+      testId: `outliner-duplicate-${row.id}`,
+      disabled: !row.canDuplicate,
+      run: () => {
+        panel.onDuplicate(row.id);
+      },
+    },
+    {
+      key: 'delete',
+      label: 'Delete',
+      testId: `outliner-delete-${row.id}`,
+      disabled: !row.canDelete,
+      run: () => {
+        panel.onDelete(row.id);
+      },
+    },
+    {
+      key: 'move-up',
+      label: 'Move up',
+      testId: `outliner-move-up-${row.id}`,
+      disabled: row.locked,
+      run: () => {
+        panel.onMove(row.id, -1);
+      },
+    },
+    {
+      key: 'move-down',
+      label: 'Move down',
+      testId: `outliner-move-down-${row.id}`,
+      disabled: row.locked,
+      run: () => {
+        panel.onMove(row.id, 1);
+      },
+    },
+  ];
+}
 
 function RowMenu(props: {
   readonly row: OutlinerRow;
   readonly panel: OutlinerPanelProps;
 }): ReactElement {
   const { row, panel } = props;
+  const menuRef = useRef<HTMLDivElement>(null);
+  useDialogAutoFocus(menuRef, {
+    onEscape: () => {
+      panel.onToggleMenu(null);
+    },
+  });
   return (
-    <div className="outliner-row__menu" role="menu" data-testid={`outliner-menu-${row.id}`}>
-      <button
-        type="button"
-        data-testid={`outliner-isolate-${row.id}`}
-        onClick={() => {
-          panel.onIsolate(row.id);
+    <div
+      ref={menuRef}
+      tabIndex={-1}
+      className="outliner-row__menu"
+      role="menu"
+      data-testid={`outliner-menu-${row.id}`}
+      onKeyDown={(e) => {
+        handleMenuKeyDown(e, menuRef.current, () => {
           panel.onToggleMenu(null);
-        }}
-      >
-        Isolate
-      </button>
-      <button
-        type="button"
-        disabled={row.locked}
-        data-testid={`outliner-rename-${row.id}`}
-        onClick={() => {
-          panel.onStartRename(row.id, row.name);
-          panel.onToggleMenu(null);
-        }}
-      >
-        Rename
-      </button>
-      <button
-        type="button"
-        disabled={!row.canDuplicate}
-        data-testid={`outliner-duplicate-${row.id}`}
-        onClick={() => {
-          panel.onDuplicate(row.id);
-          panel.onToggleMenu(null);
-        }}
-      >
-        Duplicate
-      </button>
-      <button
-        type="button"
-        disabled={!row.canDelete}
-        data-testid={`outliner-delete-${row.id}`}
-        onClick={() => {
-          panel.onDelete(row.id);
-          panel.onToggleMenu(null);
-        }}
-      >
-        Delete
-      </button>
-      <button
-        type="button"
-        disabled={row.locked}
-        data-testid={`outliner-move-up-${row.id}`}
-        onClick={() => {
-          panel.onMove(row.id, -1);
-          panel.onToggleMenu(null);
-        }}
-      >
-        Move up
-      </button>
-      <button
-        type="button"
-        disabled={row.locked}
-        data-testid={`outliner-move-down-${row.id}`}
-        onClick={() => {
-          panel.onMove(row.id, 1);
-          panel.onToggleMenu(null);
-        }}
-      >
-        Move down
-      </button>
+        });
+      }}
+    >
+      {buildRowMenuActions(row, panel).map((action) => (
+        <button
+          key={action.key}
+          type="button"
+          role="menuitem"
+          disabled={action.disabled}
+          data-testid={action.testId}
+          onClick={() => {
+            action.run();
+            panel.onToggleMenu(null);
+          }}
+        >
+          {action.label}
+        </button>
+      ))}
     </div>
   );
 }
@@ -88,6 +125,7 @@ function RowName(props: {
   if (panel.renamingId === row.id) {
     return (
       <input
+        autoFocus
         data-testid={`outliner-rename-input-${row.id}`}
         value={panel.renameValue}
         onChange={(event) => {
@@ -132,6 +170,11 @@ export function OutlinerRowView(props: {
         style={{ paddingLeft: 4 + row.depth * 14 }}
         data-testid={`outliner-row-${row.id}`}
         data-kind={row.kind}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          panel.onToggleMenu(row.id);
+        }}
       >
         <span className="outliner-row__handle" aria-hidden="true">
           ⋮⋮

@@ -71,7 +71,7 @@ function setupManager() {
 }
 
 describe('sketch.line state machine', () => {
-  it('chains segments, locks typed length, closes loop onto first node with locked closing length, and keeps tool active', async () => {
+  it('chains segments, closes loop onto first node, and closes open shape via Option B', async () => {
     const { store, manager, kernel } = setupManager();
     manager.activate(LINE_TOOL_ID);
     expect(manager.getSnapshot().canLeave).toBe('ok');
@@ -139,11 +139,10 @@ describe('sketch.line state machine', () => {
     const rebuilt = await kernel.rebuild({ features: [], profiles: {} });
     expect(rebuilt.status).toBe('ok');
     kernel.dispose();
-  });
 
-  it('closes an open shape via Option B (Line from open end to partner open end with locked closing length)', () => {
-    const { store, manager } = setupManager();
-    store.dispatchBatch('Seed open chain', [
+    // Option B: Line from open end to partner open end with locked closing length
+    const optB = setupManager();
+    optB.store.dispatchBatch('Seed open chain', [
       addSketchEntityCommand('sketch-1', {
         id: 'a',
         kind: 'point',
@@ -209,36 +208,32 @@ describe('sketch.line state machine', () => {
       }),
     ]);
 
-    manager.activate(LINE_TOOL_ID);
-    // Tap open end 'e'
-    manager.handleInput(tap(-41, 66, 10));
-    // Hover partner open end 'a' -> snaps 'Snap · open end · closes'
-    manager.handleInput({
+    optB.manager.activate(LINE_TOOL_ID);
+    optB.manager.handleInput(tap(-41, 66, 10));
+    optB.manager.handleInput({
       kind: 'hover',
       position: { x: -37.8, y: 92.9 },
       modifiers: NO_MODS,
       timestampMs: 11,
     });
-    expect(manager.getSnapshot().preview?.snap).toMatchObject({
+    expect(optB.manager.getSnapshot().preview?.snap).toMatchObject({
       kind: 'point',
       targetId: 'a',
       label: 'Snap · open end · closes',
       closesLoop: true,
     });
 
-    // Tap 'a' -> closes shape in preview, waiting for Apply
-    manager.handleInput(tap(-37.8, 92.9, 12));
-    expect(manager.getSnapshot().canLeave).toBe('needs-apply-or-discard');
-    expect(manager.apply()).toBe(true);
+    optB.manager.handleInput(tap(-37.8, 92.9, 12));
+    expect(optB.manager.getSnapshot().canLeave).toBe('needs-apply-or-discard');
+    expect(optB.manager.apply()).toBe(true);
 
-    const sketch = getSketchNode(store.getDocument(), 'sketch-1');
-    if (!sketch) {
+    const optBSketch = getSketchNode(optB.store.getDocument(), 'sketch-1');
+    if (!optBSketch) {
       throw new Error('Missing sketch');
     }
-    // Reused existing open ends (still 5 points, now 5 lines)
-    expect(Object.values(sketch.entities).filter((e) => e.kind === 'point')).toHaveLength(5);
-    expect(Object.values(sketch.entities).filter((e) => e.kind === 'line')).toHaveLength(5);
-    const closingDims = Object.values(sketch.dimensions);
+    expect(Object.values(optBSketch.entities).filter((e) => e.kind === 'point')).toHaveLength(5);
+    expect(Object.values(optBSketch.entities).filter((e) => e.kind === 'line')).toHaveLength(5);
+    const closingDims = Object.values(optBSketch.dimensions);
     expect(closingDims).toHaveLength(1);
     expect(closingDims[0]).toMatchObject({
       kind: 'length',
@@ -246,9 +241,9 @@ describe('sketch.line state machine', () => {
       value: 27.1662,
     });
 
-    const analysis = detectSketchProfiles(sketch);
-    expect(analysis.profiles).toHaveLength(1);
-    expect(analysis.profiles[0]?.label).toBe('Profile 1 · closed');
-    expect(analysis.openShapeStatus).toBeNull();
+    const optBAnalysis = detectSketchProfiles(optBSketch);
+    expect(optBAnalysis.profiles).toHaveLength(1);
+    expect(optBAnalysis.profiles[0]?.label).toBe('Profile 1 · closed');
+    expect(optBAnalysis.openShapeStatus).toBeNull();
   });
 });

@@ -1,8 +1,9 @@
 import type { ReactElement, ReactNode, Ref } from 'react';
 import type { ParamFieldState, ParamSchema } from '@3da/core';
-import type { UiIconName } from '../components/Icons';
+import { FeaturesPanel, type TimelineStripProps } from '../model';
 import { NumberPad, type NumberPadKey, type NumberPadState } from '../numberpad';
 import {
+  AxisTriad,
   CanvasOverlays,
   DimensionArrowDefs,
   DimensionLeaderGroup,
@@ -11,82 +12,92 @@ import {
   type SketchSceneData,
 } from '../overlays';
 import {
+  CanvasContextMenu,
+  FilesMenu,
   LeaveAppDialog,
   LeaveToolDialog,
-  MoreMenu,
-  type MoreMenuProps,
+  SettingsMenu,
+  ShowMenu,
   SnapMenu,
   ToolPill,
   ToolPopup,
   type ConstrainGridProps,
+  type FileActionsMenuProps,
   type OverConstraintBannerProps,
   type PopupPickItem,
-  type PopupPosition,
   type SnapTypeEntry,
 } from '../popups';
 import {
-  HintToastBar,
-  ThumbRails,
-  TopRail,
+  BottomTabs,
+  LeftRail,
+  RailPullTabs,
+  RailSliders,
+  RightRail,
+  StatusPill,
+  type BottomTabItem,
   type RailToolItem,
   type ToastMessage,
-  type ViewToolsProps,
 } from '../rails';
 import '../rails/rails.css';
-import { AppShell, type AppShellProps } from './AppShell';
+import { AppShell, type AppShellProps, type CanvasCursorKind } from './AppShell';
 import type { OpenMenuKind } from './backController';
 import type { ViewportSize } from './layout';
 
 export type ActiveToolPanelProps = {
   readonly title: string;
-  readonly icon: UiIconName;
-  readonly summary: string;
   readonly params: ParamSchema;
   readonly paramValues: Readonly<Record<string, ParamFieldState>>;
   readonly readyToApply: boolean;
-  readonly collapsed: boolean;
   readonly displayUnit: string;
   readonly displayPrecision?: number | undefined;
   readonly picks?: readonly PopupPickItem[] | undefined;
   readonly constrainGrid?: ConstrainGridProps | undefined;
   readonly overConstraint?: OverConstraintBannerProps | undefined;
   readonly readOnlyFieldKeys?: ReadonlySet<string> | undefined;
-  readonly note?: string | undefined;
-  readonly position: PopupPosition | null;
-  readonly defaultPosition: PopupPosition;
   readonly onApply: () => void;
   readonly onCancel: () => void;
-  readonly onCollapse: () => void;
-  readonly onExpand: () => void;
-  readonly onMove: (pos: PopupPosition) => void;
   readonly onOpenField: (key: string) => void;
   readonly onSelectOption?: ((key: string, value: string) => void) | undefined;
 };
 
-export type SketchScreenProps = Omit<AppShellProps, 'canvasContent' | 'children'> & {
+export type SketchScreenProps = Omit<
+  AppShellProps,
+  'canvasContent' | 'children' | 'onCanvasContextMenu'
+> & {
   readonly canvasRef: Ref<HTMLDivElement>;
   readonly viewport: ViewportSize;
   readonly projectName: string;
-  readonly sketchName: string;
-  readonly activeToolLabel: string | null;
+  readonly contextName: string;
+  readonly uiMode: 'sketch' | 'part';
   readonly viewLabel: string;
   readonly viewMode: 'sketch' | '3d-view';
-  readonly viewTools?: ViewToolsProps | undefined;
-  readonly inputStatusLabel: string;
+  readonly activeToolId: string | null;
+  readonly activeToolLabel: string | null;
+  readonly extrudeOpen?: boolean | undefined;
+  readonly popupCollapsed?: boolean | undefined;
+  readonly onExpandPopup?: (() => void) | undefined;
+  readonly canvasCursor?: CanvasCursorKind | undefined;
+  readonly contextMenuPos?: { readonly x: number; readonly y: number } | null | undefined;
+  readonly onCanvasContextMenu?:
+    ((pos: { readonly x: number; readonly y: number }) => void) | undefined;
+  readonly onCloseContextMenu?: (() => void) | undefined;
+  readonly onFitAll?: (() => void) | undefined;
+  readonly kernelError?: string | null | undefined;
   readonly hint: string;
   readonly toast: ToastMessage | null;
+  readonly buttonHint?: string | null | undefined;
+  readonly onButtonHint?: ((hint: string | null) => void) | undefined;
   readonly openMenu: OpenMenuKind;
   readonly constraintIconsVisible: boolean;
   readonly constraintIconsForcedOn?: boolean | undefined;
-  readonly showSketchDimensions?: boolean | undefined;
-  readonly upperTools: readonly RailToolItem[];
-  readonly lowerTools: readonly RailToolItem[];
+  readonly showSketchDimensions: boolean;
+  readonly leftTools: readonly RailToolItem[];
+  readonly bottomTabs: readonly BottomTabItem[];
   readonly canUndo: boolean;
   readonly canRedo: boolean;
-  readonly hasClosedProfile: boolean;
-  readonly hasExtrudableGeometry?: boolean | undefined;
-  readonly hasActiveSketch?: boolean | undefined;
+  readonly canExtrude: boolean;
   readonly canvasUnderlay?: ReactNode;
+  readonly canvasInteractionLayer?: ReactNode;
   readonly snapSettings: {
     readonly enabled: boolean;
     readonly gridSizeMm: number;
@@ -124,64 +135,67 @@ export type SketchScreenProps = Omit<AppShellProps, 'canvasContent' | 'children'
     readonly onStay: () => void;
     readonly onConfirmLeave: () => void;
   };
+  readonly timeline?: TimelineStripProps | undefined;
+  readonly outlinerOpen?: boolean | undefined;
+  readonly sizeScale: number;
+  readonly snapStrengthPx: number;
+  readonly onChangeSizeScale: (scale: number) => void;
+  readonly onChangeSnapStrengthPx: (px: number) => void;
+  readonly fileMenu?: FileActionsMenuProps | undefined;
+  readonly onSelectIdle: () => void;
   readonly onSelectTool: (toolId: string) => void;
-  readonly onToggleConstraintIcons: () => void;
-  readonly onToggleShowSketchDimensions?: (() => void) | undefined;
-  readonly onToggleModeMenu: () => void;
   readonly onSelectModeSketch: () => void;
-  readonly onSelectMode3dView: () => void;
-  readonly onSelectModeModel?: (() => void) | undefined;
-  readonly appMode?: 'sketch' | '3d-view' | 'model' | undefined;
-  readonly selectionFilters?: React.ReactNode;
+  readonly onSelectModePart: () => void;
+  readonly onSelectBottomTab: (tab: BottomTabItem) => void;
+  readonly onAddSketch: () => void;
+  readonly onToggleConstraintIcons: () => void;
+  readonly onToggleShowSketchDimensions: () => void;
   readonly onToggleSnapMenu: () => void;
   readonly onToggleSnapMaster: () => void;
   readonly onToggleSnapType: (key: SnapTypeEntry['key']) => void;
   readonly onEditSnapGridSize: () => void;
+  readonly onToggleShowMenu: () => void;
+  readonly onToggleSettingsMenu: () => void;
+  readonly onToggleFilesMenu: () => void;
+  readonly onToggleFeaturesPanel: () => void;
+  readonly onCloseFeaturesPanel: () => void;
+  readonly onToggleOutliner: () => void;
   readonly onUndo: () => void;
   readonly onRedo: () => void;
-  readonly onToggleMoreMenu: () => void;
-  readonly fileMenu?: MoreMenuProps | undefined;
-  readonly onProjectNameTap?: (() => void) | undefined;
   readonly onExtrudeTap: () => void;
-  readonly onFinishSketch?: (() => void) | undefined;
-  readonly onOpenNewSketch?: (() => void) | undefined;
-  readonly onCreateSketchOnPlane?: ((plane: 'XY' | 'XZ' | 'YZ') => void) | undefined;
   readonly onOpenCanvasField: (key: string) => void;
   readonly onTapDimensionValue?: ((dimId: string) => void) | undefined;
   readonly onToggleDimensionLock?: ((dimId: string) => void) | undefined;
   readonly onTapConstraintIcon?: ((constraintId: string) => void) | undefined;
   readonly onDeleteSelectedConstraint?: (() => void) | undefined;
   readonly onSwapSelectedConstraint?: (() => void) | undefined;
-  readonly onTopRailTap?: (() => void) | undefined;
-  readonly onToggleOutliner?: (() => void) | undefined;
-  readonly outlinerOpen?: boolean | undefined;
   readonly extraChildren?: ReactNode;
 };
 
-function renderActivePopupOrPill(
+function renderActivePopup(
   panel: ActiveToolPanelProps | null,
-  viewport: ViewportSize,
   numberPad: SketchScreenProps['numberPad'],
+  popupCollapsed: boolean | undefined,
+  onExpandPopup: (() => void) | undefined,
 ): ReactElement | null {
   if (!panel) {
     return null;
   }
-  if (panel.collapsed) {
+  if (popupCollapsed) {
     return (
       <ToolPill
-        icon={panel.icon}
-        summary={panel.summary}
+        title={panel.title}
         readyToApply={panel.readyToApply}
+        applyDisabled={panel.overConstraint !== undefined}
         onApply={panel.onApply}
         onCancel={panel.onCancel}
-        onExpand={panel.onExpand}
+        onExpand={onExpandPopup ?? (() => undefined)}
       />
     );
   }
   return (
     <ToolPopup
       title={panel.title}
-      icon={panel.icon}
       params={panel.params}
       paramValues={panel.paramValues}
       readyToApply={panel.readyToApply}
@@ -193,14 +207,8 @@ function renderActivePopupOrPill(
       constrainGrid={panel.constrainGrid}
       overConstraint={panel.overConstraint}
       readOnlyFieldKeys={panel.readOnlyFieldKeys}
-      note={panel.note}
-      position={panel.position}
-      defaultPosition={panel.defaultPosition}
-      viewport={viewport}
       onApply={panel.onApply}
       onCancel={panel.onCancel}
-      onCollapse={panel.onCollapse}
-      onMove={panel.onMove}
       onOpenField={panel.onOpenField}
       onSelectOption={panel.onSelectOption}
       onPadKey={numberPad.onKey}
@@ -210,7 +218,7 @@ function renderActivePopupOrPill(
   );
 }
 
-function renderLowerLeftPanel(props: SketchScreenProps): ReactElement | null {
+function renderOpenMenuPanel(props: SketchScreenProps): ReactElement | null {
   if (props.openMenu === 'snap') {
     return (
       <SnapMenu
@@ -225,39 +233,64 @@ function renderLowerLeftPanel(props: SketchScreenProps): ReactElement | null {
       />
     );
   }
-  if (props.openMenu === 'more') {
-    return <MoreMenu {...props.fileMenu} />;
+  if (props.openMenu === 'show') {
+    return (
+      <ShowMenu
+        showSketchDimensions={props.showSketchDimensions}
+        constraintIconsVisible={props.constraintIconsVisible}
+        onToggleShowSketchDimensions={props.onToggleShowSketchDimensions}
+        onToggleConstraintIcons={props.onToggleConstraintIcons}
+      />
+    );
   }
-  return renderActivePopupOrPill(props.activeToolPanel, props.viewport, props.numberPad);
-}
-
-/** Composes the full Step 1 sketch screen inside AppShell. */
-function SketchTopRail(props: SketchScreenProps): ReactElement {
-  return (
-    <TopRail
-      projectName={props.projectName}
-      sketchName={props.sketchName}
-      activeToolLabel={props.activeToolLabel}
-      viewLabel={props.viewLabel}
-      viewMode={props.viewMode}
-      viewTools={props.viewTools}
-      modeOpen={props.openMenu === 'mode'}
-      constraintIconsVisible={props.constraintIconsVisible}
-      constraintIconsForcedOn={props.constraintIconsForcedOn}
-      inputStatusLabel={props.inputStatusLabel}
-      onToggleConstraintIcons={props.onToggleConstraintIcons}
-      onToggleShowSketchDimensions={props.onToggleShowSketchDimensions}
-      showSketchDimensions={props.showSketchDimensions}
-      onToggleModeMenu={props.onToggleModeMenu}
-      onSelectModeSketch={props.onSelectModeSketch}
-      onSelectMode3dView={props.onSelectMode3dView}
-      onSelectModeModel={props.onSelectModeModel}
-      appMode={props.appMode}
-      onStripTap={props.onTopRailTap}
-      onToggleOutliner={props.onToggleOutliner}
-      outlinerOpen={props.outlinerOpen}
-      onProjectNameTap={props.onProjectNameTap}
-    />
+  if (props.openMenu === 'settings') {
+    return <SettingsMenu {...props.fileMenu} projectName={props.projectName} />;
+  }
+  if (props.openMenu === 'files') {
+    return <FilesMenu {...props.fileMenu} projectName={props.projectName} />;
+  }
+  if (props.openMenu === 'features' && props.timeline) {
+    return (
+      <FeaturesPanel
+        {...props.timeline}
+        outlinerOpen={props.outlinerOpen ?? false}
+        onToggleOutliner={props.onToggleOutliner}
+        onClose={props.onCloseFeaturesPanel}
+      />
+    );
+  }
+  if (props.openMenu === 'canvas-context' && props.contextMenuPos) {
+    return (
+      <>
+        {renderActivePopup(
+          props.activeToolPanel,
+          props.numberPad,
+          props.popupCollapsed,
+          props.onExpandPopup,
+        )}
+        <CanvasContextMenu
+          position={props.contextMenuPos}
+          viewport={props.viewport}
+          canUndo={props.canUndo}
+          canRedo={props.canRedo}
+          hasActiveTool={props.activeToolId !== null || Boolean(props.extrudeOpen)}
+          onUndo={props.onUndo}
+          onRedo={props.onRedo}
+          onFitAll={props.onFitAll ?? (() => undefined)}
+          onLeaveTool={props.onSelectIdle}
+          onClose={props.onCloseContextMenu ?? (() => undefined)}
+        />
+      </>
+    );
+  }
+  if (props.openMenu !== 'none') {
+    return null;
+  }
+  return renderActivePopup(
+    props.activeToolPanel,
+    props.numberPad,
+    props.popupCollapsed,
+    props.onExpandPopup,
   );
 }
 
@@ -276,9 +309,119 @@ function OffAxisDimensionLeaders(props: {
   );
 }
 
+function SketchScreenSideControls(props: SketchScreenProps): ReactElement {
+  return (
+    <>
+      <RailSliders
+        sizeScale={props.sizeScale}
+        snapStrengthPx={props.snapStrengthPx}
+        showSize={props.openMenu !== 'features' && props.openMenu !== 'snap'}
+        showStr={
+          !(props.outlinerOpen ?? false) &&
+          props.openMenu !== 'show' &&
+          props.openMenu !== 'settings' &&
+          props.openMenu !== 'files'
+        }
+        onChangeSize={props.onChangeSizeScale}
+        onChangeStr={props.onChangeSnapStrengthPx}
+        onButtonHint={props.onButtonHint}
+      />
+      <RailPullTabs
+        featuresOpen={props.openMenu === 'features'}
+        outlinerOpen={props.outlinerOpen ?? false}
+        onToggleFeatures={props.onToggleFeaturesPanel}
+        onToggleOutliner={props.onToggleOutliner}
+        onButtonHint={props.onButtonHint}
+      />
+    </>
+  );
+}
+
+function SketchScreenChrome(props: SketchScreenProps): ReactElement {
+  return (
+    <>
+      <AxisTriad />
+      <StatusPill
+        projectName={props.projectName}
+        contextName={props.contextName}
+        uiMode={props.uiMode}
+        viewMode={props.viewMode}
+        viewLabel={props.viewLabel}
+        activeToolLabel={props.activeToolLabel}
+        extrudeOpen={props.extrudeOpen}
+        hint={props.hint}
+        toast={props.toast}
+        hoverHint={props.buttonHint}
+        kernelStatus={props.kernelStatus}
+        kernelError={props.kernelError}
+      />
+      <LeftRail
+        uiMode={props.uiMode}
+        tools={props.leftTools}
+        constraintIconsVisible={props.constraintIconsVisible}
+        constraintIconsForcedOn={props.constraintIconsForcedOn}
+        canExtrude={props.canExtrude}
+        extrudeOpen={props.extrudeOpen ?? false}
+        featuresOpen={props.openMenu === 'features'}
+        onSelectModeSketch={props.onSelectModeSketch}
+        onSelectModePart={props.onSelectModePart}
+        onSelectTool={props.onSelectTool}
+        onToggleConstraintIcons={props.onToggleConstraintIcons}
+        onExtrudeTap={props.onExtrudeTap}
+        onToggleFeatures={props.onToggleFeaturesPanel}
+        onButtonHint={props.onButtonHint}
+      />
+      <RightRail
+        uiMode={props.uiMode}
+        activeToolId={props.activeToolId}
+        extrudeOpen={props.extrudeOpen ?? false}
+        snapEnabled={props.snapSettings.enabled}
+        snapMenuOpen={props.openMenu === 'snap'}
+        showMenuOpen={props.openMenu === 'show'}
+        settingsMenuOpen={props.openMenu === 'settings'}
+        canUndo={props.canUndo}
+        canRedo={props.canRedo}
+        onSelectIdle={props.onSelectIdle}
+        onSelectTool={props.onSelectTool}
+        onToggleSnapMenu={props.onToggleSnapMenu}
+        onToggleShowMenu={props.onToggleShowMenu}
+        onUndo={props.onUndo}
+        onRedo={props.onRedo}
+        onToggleSettingsMenu={props.onToggleSettingsMenu}
+        onButtonHint={props.onButtonHint}
+      />
+      <SketchScreenSideControls {...props} />
+      <BottomTabs
+        tabs={props.bottomTabs}
+        projectName={props.projectName}
+        newSketchOpen={props.openMenu === 'new-sketch'}
+        filesMenuOpen={props.openMenu === 'files'}
+        onSelectTab={props.onSelectBottomTab}
+        onAddSketch={props.onAddSketch}
+        onToggleFilesMenu={props.onToggleFilesMenu}
+        onButtonHint={props.onButtonHint}
+      />
+    </>
+  );
+}
+
+/** Composes the main UI v2 screen inside AppShell. */
 export function SketchScreen(props: SketchScreenProps): ReactElement {
   return (
     <AppShell
+      kernelStatus={props.kernelStatus}
+      nodeSizeScale={props.sizeScale}
+      viewport={props.viewport}
+      canvasCursor={props.canvasCursor}
+      onCanvasContextMenu={(event) => {
+        event.preventDefault();
+        if (!props.onCanvasContextMenu) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        props.onCanvasContextMenu({
+          x: event.clientX - rect.left,
+          y: event.clientY - rect.top,
+        });
+      }}
       updatePrompt={props.updatePrompt}
       recoveryPrompt={props.recoveryPrompt}
       storageFullBanner={props.storageFullBanner}
@@ -286,11 +429,16 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
       canvasContent={
         <>
           {props.canvasUnderlay}
-          <SketchCanvas scene={props.scene} visible={props.viewMode === 'sketch'} />
+          <SketchCanvas
+            scene={props.scene}
+            visible={props.viewMode === 'sketch'}
+            nodeSizeScale={props.sizeScale}
+          />
           <OffAxisDimensionLeaders
             visible={props.viewMode === '3d-view'}
             leaders={props.scene.dimensionLeaders}
           />
+          {props.canvasInteractionLayer}
         </>
       }
     >
@@ -305,37 +453,8 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
         onDeleteSelectedConstraint={props.onDeleteSelectedConstraint}
         onSwapSelectedConstraint={props.onSwapSelectedConstraint}
       />
-      <SketchTopRail {...props} />
-      <HintToastBar hint={props.hint} toast={props.toast} />
-      <ThumbRails
-        upperTools={props.upperTools}
-        lowerTools={props.lowerTools}
-        snapEnabled={props.snapSettings.enabled}
-        snapMenuOpen={props.openMenu === 'snap'}
-        moreMenuOpen={props.openMenu === 'more'}
-        canUndo={props.canUndo}
-        canRedo={props.canRedo}
-        hasClosedProfile={props.hasClosedProfile}
-        hasActiveSketch={props.hasActiveSketch}
-        onSelectTool={props.onSelectTool}
-        onToggleSnapMenu={props.onToggleSnapMenu}
-        onUndo={props.onUndo}
-        onRedo={props.onRedo}
-        onToggleMoreMenu={props.onToggleMoreMenu}
-        onExtrudeTap={props.onExtrudeTap}
-        onFinishSketch={props.onFinishSketch}
-        onOpenNewSketch={props.onOpenNewSketch}
-        selectionFilters={props.selectionFilters}
-        newSketchOpen={props.openMenu === 'new-sketch'}
-        constraintIconsVisible={props.constraintIconsVisible}
-        constraintIconsForcedOn={props.constraintIconsForcedOn}
-        onToggleConstraintIcons={props.onToggleConstraintIcons}
-        hasExtrudableGeometry={props.hasExtrudableGeometry}
-        appMode={props.appMode}
-        onSelectModeSketch={props.onSelectModeSketch}
-        onSelectModeModel={props.onSelectModeModel}
-      />
-      {renderLowerLeftPanel(props)}
+      <SketchScreenChrome {...props} />
+      {renderOpenMenuPanel(props)}
       {props.numberPad.state ? (
         <NumberPad
           state={props.numberPad.state}

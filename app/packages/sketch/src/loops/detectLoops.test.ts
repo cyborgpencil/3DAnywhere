@@ -22,7 +22,7 @@ function baseSketch(): SketchNode {
 }
 
 describe('closed-profile and open-path detection', () => {
-  it('detects 3 closed profiles (rect, line loop, circle) plus standalone arc open path', () => {
+  it('detects closed profiles, divided faces, open paths, open ends, and incident dimensions', () => {
     const sketch: SketchNode = {
       ...baseSketch(),
       entities: {
@@ -85,10 +85,8 @@ describe('closed-profile and open-path detection', () => {
       statusLabel: 'open path',
     });
     expect(result.openShapeStatus).toBeNull();
-  });
 
-  it('detects divided rectangle as 2 minimal faces and ignores construction entities', () => {
-    const sketch: SketchNode = {
+    const divided: SketchNode = {
       ...baseSketch(),
       entities: {
         p0: { id: 'p0', kind: 'point', xMm: 0, yMm: 0, construction: false },
@@ -113,14 +111,11 @@ describe('closed-profile and open-path detection', () => {
         },
       },
     };
+    const dividedRes = detectSketchProfiles(divided);
+    expect(dividedRes.profiles).toHaveLength(2);
+    expect(dividedRes.profiles.reduce((sum, p) => sum + p.areaMm2, 0)).toBeCloseTo(3200, 2);
 
-    const result = detectSketchProfiles(sketch);
-    expect(result.profiles).toHaveLength(2);
-    expect(result.profiles.reduce((sum, p) => sum + p.areaMm2, 0)).toBeCloseTo(3200, 2);
-  });
-
-  it('reports open ends, partner open ends, and incident dimensions for an open chain', () => {
-    const sketch: SketchNode = {
+    const openChain: SketchNode = {
       ...baseSketch(),
       entities: {
         a: { id: 'a', kind: 'point', xMm: -38, yMm: 93, construction: false },
@@ -154,15 +149,14 @@ describe('closed-profile and open-path detection', () => {
         },
       },
     };
+    const openRes = detectSketchProfiles(openChain);
+    expect(openRes.profiles).toHaveLength(0);
+    expect(openRes.openShapeStatus).toBe('Shape is open · 2 open ends');
+    expect(new Set(openRes.openEndPointIds)).toEqual(new Set(['a', 'e']));
+    expect(findPartnerOpenEnds(openChain, 'e')).toEqual(['a']);
+    expect(findPartnerOpenEnds(openChain, 'c')).toEqual([]);
 
-    const result = detectSketchProfiles(sketch);
-    expect(result.profiles).toHaveLength(0);
-    expect(result.openShapeStatus).toBe('Shape is open · 2 open ends');
-    expect(new Set(result.openEndPointIds)).toEqual(new Set(['a', 'e']));
-    expect(findPartnerOpenEnds(sketch, 'e')).toEqual(['a']);
-    expect(findPartnerOpenEnds(sketch, 'c')).toEqual([]);
-
-    const incident = collectIncidentDimensionsForPoint(sketch, 'e');
+    const incident = collectIncidentDimensionsForPoint(openChain, 'e');
     expect(incident.map((dim) => dim.id).sort()).toEqual(['d1', 'dx']);
   });
 });

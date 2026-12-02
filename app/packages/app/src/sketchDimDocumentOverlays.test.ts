@@ -11,12 +11,9 @@ import {
 import { constraintGlyphsInteractive } from './sketchDimDocumentOverlays';
 
 describe('constraintGlyphsInteractive', () => {
-  it('lets glyph taps work with no tool and with Constrain', () => {
+  it('allows glyph taps only when idle or in Constrain, passing through during Dimension and drawing tools', () => {
     expect(constraintGlyphsInteractive(null)).toBe(true);
     expect(constraintGlyphsInteractive(CONSTRAIN_TOOL_ID)).toBe(true);
-  });
-
-  it('passes taps through to the geometry while Dimension or a drawing tool is active', () => {
     for (const id of [
       DIMENSION_TOOL_ID,
       LINE_TOOL_ID,

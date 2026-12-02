@@ -11,6 +11,7 @@ import {
 } from '@3da/core';
 import { DEFAULT_SNAP_SETTINGS, detectSketchProfiles, snapPoint } from '@3da/sketch';
 import { describe, expect, it } from 'vitest';
+import { buildMergeOpenEndsCommands, findConstraintsBrokenByMove } from './commands';
 import { createIdleNodeController } from './idleController';
 
 const NO_MODS: InputModifiers = { shift: false, ctrl: false, alt: false, meta: false };
@@ -124,7 +125,7 @@ function setupOpenChainStore(lockLastSegment: boolean) {
 }
 
 describe('close-gap Option A and idle node selection/drag', () => {
-  it('selects an open end, snaps onto partner open end, merges on release without Apply, and undoes cleanly', () => {
+  it('merges open ends, unlocks dragged locked segment, tracks hover, and drops broken constraints only', () => {
     const { store, controller } = setupOpenChainStore(false);
     const initialSketch = getSketchNode(store.getDocument(), 'sketch-1');
     if (!initialSketch) {
@@ -218,17 +219,16 @@ describe('close-gap Option A and idle node selection/drag', () => {
     // Undo restores open chain cleanly
     expect(store.undo()).toBe('document');
     expect(getSketchNode(store.getDocument(), 'sketch-1')?.entities['e']).toBeDefined();
-  });
 
-  it('unlocks a locked incident segment when dragging its node and moves node cleanly', () => {
-    const { store, controller } = setupOpenChainStore(true);
-    controller.handleInput({
+    // Dragging a locked segment's node unlocks it and moves cleanly
+    const locked = setupOpenChainStore(true);
+    locked.controller.handleInput({
       kind: 'tap',
       position: { x: -41, y: 66 },
       modifiers: NO_MODS,
       timestampMs: 1,
     });
-    controller.handleInput({
+    locked.controller.handleInput({
       kind: 'dragStart',
       position: { x: -41, y: 66 },
       start: { x: -41, y: 66 },
@@ -236,9 +236,8 @@ describe('close-gap Option A and idle node selection/drag', () => {
       modifiers: NO_MODS,
       timestampMs: 2,
     });
-    expect(controller.getSnapshot().dragState?.willUnlockDimensionIds).toEqual(['dim-l4']);
-
-    controller.handleInput({
+    expect(locked.controller.getSnapshot().dragState?.willUnlockDimensionIds).toEqual(['dim-l4']);
+    locked.controller.handleInput({
       kind: 'dragEnd',
       position: { x: -40, y: 75 },
       start: { x: -41, y: 66 },
@@ -246,55 +245,74 @@ describe('close-gap Option A and idle node selection/drag', () => {
       modifiers: NO_MODS,
       timestampMs: 3,
     });
-
-    expect(controller.getSnapshot().lastOutcome).toMatchObject({
+    expect(locked.controller.getSnapshot().lastOutcome).toMatchObject({
       kind: 'moved',
       unlockedDimensionIds: ['dim-l4'],
     });
-    const sketch = getSketchNode(store.getDocument(), 'sketch-1');
-    expect(sketch?.entities['e']).toMatchObject({ xMm: -40, yMm: 75 });
-    expect(sketch?.dimensions['dim-l4']?.locked).toBe(false);
-    expect(sketch?.dimensions['dim-l4']?.value).toBeCloseTo(38.833, 2);
+    const movedSketch = getSketchNode(locked.store.getDocument(), 'sketch-1');
+    expect(movedSketch?.entities['e']).toMatchObject({ xMm: -40, yMm: 75 });
+    expect(movedSketch?.dimensions['dim-l4']?.locked).toBe(false);
+    expect(movedSketch?.dimensions['dim-l4']?.value).toBeCloseTo(38.833, 2);
 
-    // Tapping empty space clears selection; dragCancel does not mutate document
-    controller.handleInput({
+    locked.controller.handleInput({
       kind: 'tap',
       position: { x: 250, y: 250 },
       modifiers: NO_MODS,
       timestampMs: 4,
     });
-    expect(controller.getSnapshot().selectedPointId).toBeNull();
-  });
+    expect(locked.controller.getSnapshot().selectedPointId).toBeNull();
 
-  it('tracks hoveredPointId on hover and clears it on hoverEnd', () => {
-    const { controller } = setupOpenChainStore(false);
-    expect(controller.getSnapshot().hoveredPointId).toBeNull();
-
-    controller.handleInput({
+    // Hover tracking
+    const hover = setupOpenChainStore(false);
+    expect(hover.controller.getSnapshot().hoveredPointId).toBeNull();
+    hover.controller.handleInput({
       kind: 'hover',
       position: { x: -41, y: 66 },
       modifiers: NO_MODS,
       timestampMs: 1,
     });
-    expect(controller.getSnapshot().hoveredPointId).toBe('e');
-
-    controller.handleInput({
+    expect(hover.controller.getSnapshot().hoveredPointId).toBe('e');
+    hover.controller.handleInput({
       kind: 'hover',
       position: { x: 200, y: 200 },
       modifiers: NO_MODS,
       timestampMs: 2,
     });
-    expect(controller.getSnapshot().hoveredPointId).toBeNull();
-
-    controller.handleInput({
+    expect(hover.controller.getSnapshot().hoveredPointId).toBeNull();
+    hover.controller.handleInput({
       kind: 'hover',
       position: { x: -38, y: 93 },
       modifiers: NO_MODS,
       timestampMs: 3,
     });
-    expect(controller.getSnapshot().hoveredPointId).toBe('a');
+    expect(hover.controller.getSnapshot().hoveredPointId).toBe('a');
+    hover.controller.handleInput({ kind: 'hoverEnd', timestampMs: 4 });
+    expect(hover.controller.getSnapshot().hoveredPointId).toBeNull();
 
-    controller.handleInput({ kind: 'hoverEnd', timestampMs: 4 });
-    expect(controller.getSnapshot().hoveredPointId).toBeNull();
+    // Broken constraints: removes Horizontal when merge makes it impossible, keeps others
+    const brokenSketch = {
+      id: 's',
+      kind: 'sketch',
+      entities: {
+        p0: { id: 'p0', kind: 'point', xMm: 0, yMm: 20, construction: false },
+        p1: { id: 'p1', kind: 'point', xMm: 30, yMm: 20, construction: false },
+        p2: { id: 'p2', kind: 'point', xMm: 30, yMm: 0, construction: false },
+        p3: { id: 'p3', kind: 'point', xMm: 0, yMm: 0, construction: false },
+        l0: { id: 'l0', kind: 'line', startPointId: 'p0', endPointId: 'p1', construction: false },
+        l1: { id: 'l1', kind: 'line', startPointId: 'p1', endPointId: 'p2', construction: false },
+        l2: { id: 'l2', kind: 'line', startPointId: 'p2', endPointId: 'p3', construction: false },
+      },
+      dimensions: {},
+      constraints: {
+        h0: { id: 'h0', kind: 'horizontal', entityIds: ['l0'] },
+        v1: { id: 'v1', kind: 'vertical', entityIds: ['l1'] },
+        h2: { id: 'h2', kind: 'horizontal', entityIds: ['l2'] },
+      },
+    } as unknown as SketchNode;
+    expect(findConstraintsBrokenByMove(brokenSketch, 'p3', { x: 0, y: 20 })).toEqual(['h2']);
+    expect(buildMergeOpenEndsCommands(brokenSketch, 'p3', 'p0').removedConstraintIds).toEqual([
+      'h2',
+    ]);
+    expect(findConstraintsBrokenByMove(brokenSketch, 'p3', { x: -10, y: 0 })).toEqual([]);
   });
 });

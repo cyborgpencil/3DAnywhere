@@ -90,10 +90,10 @@ export type AppRuntime = {
   readonly setLastInputDevice: (device: RawPointerDevice) => void;
   readonly getLastInputDevice: () => RawPointerDevice;
   readonly subscribeInputDevice: (listener: () => void) => Unsubscribe;
-  readonly setActionHandler: (handler: ((action: AppActionId) => void) | null) => void;
+  readonly setActionHandler: (handler: ((action: AppActionId) => boolean) | null) => void;
   readonly setTapInterceptor: (handler: ((event: ToolEvent) => boolean) | null) => void;
   readonly deleteSelectedIdleNode: () => boolean;
-  readonly dispatchIntent: (intent: NormalizedIntent) => void;
+  readonly dispatchIntent: (intent: NormalizedIntent) => boolean;
   readonly getHarnessCounts: () => HarnessCounts;
   readonly subscribeCounts: (listener: () => void) => Unsubscribe;
   readonly resetForTest: (options?: ResetForTestOptions) => void;
@@ -133,34 +133,32 @@ function handleDefaultActionIntent(
   idleNodeController: IdleNodeController,
   deleteSelected: () => boolean,
   action: AppActionId,
-): void {
+): boolean {
   const mappedToolId = ACTION_TO_TOOL_ID[action];
   if (mappedToolId && toolManager.getActiveTool()?.id !== mappedToolId) {
     idleNodeController.clearSelection();
     toolManager.activate(mappedToolId);
-    return;
+    return true;
   }
   switch (action) {
     case 'edit.undo':
-      toolManager.stepBack();
-      break;
+      return toolManager.stepBack() !== 'noop';
     case 'edit.redo':
-      toolManager.stepForward();
-      break;
+      return toolManager.stepForward() !== 'noop';
     case 'edit.delete':
-      deleteSelected();
-      break;
+      return deleteSelected();
     case 'session.apply':
-      toolManager.apply();
-      break;
+      return toolManager.apply();
     case 'session.cancel':
+      if (toolManager.getActiveTool() === null) return false;
       toolManager.cancel();
-      break;
+      return true;
     case 'tool.leave':
+      if (toolManager.getActiveTool() === null) return false;
       toolManager.deactivate();
-      break;
+      return true;
     default:
-      break;
+      return false;
   }
 }
 
@@ -278,15 +276,15 @@ function createRuntimeDispatcher(deps: {
   readonly projectToSketch: (pt: Point2D) => Vec2Mm;
   readonly getCanvasSize: () => CanvasSize;
   readonly tracker: ReturnType<typeof createHarnessTracker>;
-  readonly getActionHandler: () => ((action: AppActionId) => void) | null;
+  readonly getActionHandler: () => ((action: AppActionId) => boolean) | null;
   readonly getTapInterceptor: () => ((event: ToolEvent) => boolean) | null;
   readonly deleteSelectedIdleNode: () => boolean;
-}): (intent: NormalizedIntent) => void {
+}): (intent: NormalizedIntent) => boolean {
   return (intent) => {
     if (intent.channel === 'tool') {
       if (intent.event.kind === 'tap' && deps.getTapInterceptor()?.(intent.event)) {
         deps.tracker.recordToolEvent(undefined);
-        return;
+        return true;
       }
       if (deps.toolManager.getActiveTool() !== null) {
         deps.toolManager.handleInput(intent.event);
@@ -300,24 +298,23 @@ function createRuntimeDispatcher(deps: {
             ? null
             : undefined;
       deps.tracker.recordToolEvent(nextHover);
-      return;
+      return true;
     }
     if (intent.channel === 'view') {
       applyViewIntent(deps.store, intent.event, deps.getCanvasSize());
       deps.tracker.recordViewEvent();
-      return;
+      return true;
     }
     const handler = deps.getActionHandler();
     if (handler) {
-      handler(intent.action);
-    } else {
-      handleDefaultActionIntent(
-        deps.toolManager,
-        deps.idleNodeController,
-        deps.deleteSelectedIdleNode,
-        intent.action,
-      );
+      return handler(intent.action);
     }
+    return handleDefaultActionIntent(
+      deps.toolManager,
+      deps.idleNodeController,
+      deps.deleteSelectedIdleNode,
+      intent.action,
+    );
   };
 }
 
@@ -415,7 +412,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
   const deviceState = createReactiveValue<RawPointerDevice>('mouse');
   const tracker = createHarnessTracker();
   const svc = createRuntimeServices(options, idGenRef, canvasSizeState);
-  let actionHandler: ((action: AppActionId) => void) | null = null;
+  let actionHandler: ((action: AppActionId) => boolean) | null = null;
   let tapInterceptor: ((event: ToolEvent) => boolean) | null = null;
   const deleteSelectedIdleNode = (): boolean =>
     deleteSelectedIdleNodeFrom(svc.store, svc.idleNodeController);

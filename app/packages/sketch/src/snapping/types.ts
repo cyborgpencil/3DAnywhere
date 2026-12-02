@@ -25,6 +25,8 @@ export type SnapSettingsStore = {
 };
 
 export const DEFAULT_SNAP_RADIUS_PX = 14;
+export const MIN_SNAP_RADIUS_PX = 4;
+export const MAX_SNAP_RADIUS_PX = 32;
 export const DEFAULT_SNAP_GRID_MM = 5;
 
 export const DEFAULT_SNAP_SETTINGS: SnapSettings = {
@@ -68,6 +70,15 @@ export function setSnapGridSize(settings: SnapSettings, gridSizeMm: number): Sna
     return settings;
   }
   return { ...settings, gridSizeMm };
+}
+
+/** Sets the snap strength radius in CSS px, clamped to [MIN_SNAP_RADIUS_PX, MAX_SNAP_RADIUS_PX]. */
+export function setSnapRadiusPx(settings: SnapSettings, snapRadiusPx: number): SnapSettings {
+  if (!Number.isFinite(snapRadiusPx)) {
+    return settings;
+  }
+  const clamped = Math.max(MIN_SNAP_RADIUS_PX, Math.min(MAX_SNAP_RADIUS_PX, snapRadiusPx));
+  return { ...settings, snapRadiusPx: clamped };
 }
 
 /** Creates a lightweight reactive store for snap settings. */

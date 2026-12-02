@@ -13,28 +13,31 @@ import {
 describe('canvasGeometry pure projection and overlay helpers', () => {
   const viewport = { width: 752, height: 835 };
 
-  it('round-trips sketch <-> screen coordinates at default camera', () => {
+  it('round-trips coordinates, zooms at cursor across desktop/inner sizes, pans, and builds overlays', () => {
     const camera = createDefaultCamera();
     const screen = sketchToScreen({ x: 25, y: 85 }, camera, viewport);
     expect(screen).toEqual({ x: 376 + 100, y: 417 - 340 });
     expect(screenToSketch(screen, camera, viewport)).toEqual({ x: 25, y: 85 });
-  });
 
-  it('keeps the world point under cursor fixed during zoom-at-cursor and pans cleanly', () => {
-    const camera = createDefaultCamera();
-    const cursor = { x: 450, y: 300 };
-    const worldBefore = screenToSketch(cursor, camera, viewport);
-    const zoomed = computeZoomAtCursor(camera, 2, cursor, viewport);
-    const worldAfter = screenToSketch(cursor, zoomed, viewport);
-    expect(worldAfter.x).toBeCloseTo(worldBefore.x, 1);
-    expect(worldAfter.y).toBeCloseTo(worldBefore.y, 1);
+    const zoomCases = [
+      { vp: { width: 752, height: 835 }, cursor: { x: 450, y: 300 }, factor: 2 },
+      { vp: { width: 1024, height: 640 }, cursor: { x: 320, y: 210 }, factor: 1.4 },
+      { vp: { width: 1280, height: 720 }, cursor: { x: 800, y: 400 }, factor: 0.7 },
+      { vp: { width: 2560, height: 1600 }, cursor: { x: 1500, y: 900 }, factor: 1.62 },
+    ];
+    for (const { vp, cursor, factor } of zoomCases) {
+      const baseCam = createDefaultCamera();
+      const worldBefore = screenToSketch(cursor, baseCam, vp);
+      const zoomed = computeZoomAtCursor(baseCam, factor, cursor, vp);
+      const worldAfter = screenToSketch(cursor, zoomed, vp);
+      expect(worldAfter.x).toBeCloseTo(worldBefore.x, 1);
+      expect(worldAfter.y).toBeCloseTo(worldBefore.y, 1);
+    }
 
-    const panned = computePanCamera(camera, { x: 40, y: -20 });
+    const panned = computePanCamera(createDefaultCamera(), { x: 40, y: -20 });
     expect(panned.target.x).toBeCloseTo(-10, 4);
     expect(panned.target.y).toBeCloseTo(-5, 4);
-  });
 
-  it('generates 5 mm grid lines, SVG arc paths, and bounded loupe positions', () => {
     const lines = computeGridLines(createDefaultCamera(), viewport, 5);
     expect(lines.some((l) => l.axis === 'x' && l.major)).toBe(true);
     expect(lines.some((l) => l.axis === 'y' && l.major)).toBe(true);

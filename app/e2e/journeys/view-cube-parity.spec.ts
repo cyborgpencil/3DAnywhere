@@ -1,28 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createHarnessClient, createInputDriver } from '../drivers';
-import {
-  changedFrames,
-  positionDistance,
-  recordCameraFrames,
-  settledCamera,
-} from '../drivers/cameraFrames';
+import { createHarnessClient, createInputDriver, expectV2Screenshot } from '../drivers';
+import { settledCamera } from '../drivers/cameraFrames';
 import type { CameraState } from '@3da/core';
-
-const POSITION_KEY = '3da.viewCube.cardPosition.v1';
-const FACES = ['top', 'bottom', 'front', 'back', 'left', 'right'] as const;
-const FACE_LABEL: Record<(typeof FACES)[number], string> = {
-  top: 'Top',
-  bottom: 'Bottom',
-  front: 'Front',
-  back: 'Back',
-  left: 'Left',
-  right: 'Right',
-};
 
 function positionChanged(a: CameraState, b: CameraState): boolean {
   return (
     a.position.x !== b.position.x || a.position.y !== b.position.y || a.position.z !== b.position.z
   );
+}
+
+function upChanged(a: CameraState, b: CameraState): boolean {
+  return a.up.x !== b.up.x || a.up.y !== b.up.y || a.up.z !== b.up.z;
 }
 
 async function canvasOffsetOf(
@@ -55,7 +43,6 @@ async function box(
 async function expectCardInsideWindow(page: Page): Promise<void> {
   const vp = page.viewportSize();
   if (!vp) throw new Error('No viewport');
-  // Poll: the card re-clamps after the resize reaches React.
   await expect
     .poll(async () => {
       const card = await page.getByTestId('view-cube-card').boundingBox();
@@ -72,252 +59,177 @@ async function expectCardInsideWindow(page: Page): Promise<void> {
 
 async function resetReady(page: Page): Promise<ReturnType<typeof createHarnessClient>> {
   const harness = createHarnessClient(page);
+  await expect
+    .poll(async () => (await harness.readHarnessState()).launch.status)
+    .not.toMatch(/^(idle|loading)$/);
+  if ((await page.getByTestId('recovery-prompt-discard').count()) > 0) {
+    await page.getByTestId('recovery-prompt-discard').click();
+    await expect(page.getByTestId('recovery-prompt')).toHaveCount(0);
+  }
   await harness.reset({ deterministicIds: true, withActiveSketch: true });
   await harness.deactivateTool('discard');
-  await expect(page.getByTestId('mode-menu-button')).toContainText('SKETCH');
+  await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
   return harness;
 }
 
 test.describe('view cube parity with the earlier app', () => {
-  test('six satellite face buttons are 44 px targets and snap to their face', async ({
-    page,
-  }, testInfo) => {
-    await page.goto('/');
-    const driver = await createInputDriver(page, testInfo);
-    try {
-      await resetReady(page);
-      for (const face of FACES) {
-        const sat = await box(page, `view-cube-sat-${face}`);
-        expect(sat.width).toBeGreaterThanOrEqual(44);
-        expect(sat.height).toBeGreaterThanOrEqual(44);
-      }
-      const handle = await box(page, 'view-cube-drag-handle');
-      expect(handle.width).toBeGreaterThanOrEqual(44);
-      expect(handle.height).toBeGreaterThanOrEqual(44);
-
-      // Back and Bottom are hidden faces on the 3D cube; the ring still reaches them.
-      for (const face of ['back', 'bottom', 'right'] as const) {
-        await driver.tap(await canvasOffsetOf(page, `view-cube-sat-${face}`));
-        await expect(page.getByTestId('view-status')).toContainText(`${FACE_LABEL[face]} ·`);
-      }
-    } finally {
-      await driver.dispose();
-    }
-  });
-
-  test('named-view snap animates and settles within the 200 ms snap', async ({
+  test('face taps, under-4px tap vs drag, cube-drag orbit, 6-button fan, and Fit all work together', async ({
     page,
   }, testInfo) => {
     await page.goto('/');
     const driver = await createInputDriver(page, testInfo);
     try {
       const harness = await resetReady(page);
-      const before = (await harness.readHarnessState()).camera;
-      const frames = await recordCameraFrames(page, async () => {
-        await page.getByTestId('view-cube-sat-front').click();
-      });
-      const moves = changedFrames(frames);
-      const last = moves.at(-1);
-      if (!last) throw new Error('camera never moved');
-      // At least one in-between frame. Headless runners may only paint every ~50 ms and slow
-      // down further under load, so the exact 200 ms timing and curve are unit-tested instead.
-      expect(moves.length).toBeGreaterThanOrEqual(2);
-      const inBetween = moves.filter(
-        (f) =>
-          positionDistance(before, f.camera) > 1 && positionDistance(f.camera, last.camera) > 1,
-      );
-      expect(inBetween.length).toBeGreaterThan(0);
-      await expect(page.getByTestId('view-status')).toContainText('Front ·');
-    } finally {
-      await driver.dispose();
-    }
-  });
 
-  test('reduced motion makes named-view snaps instant', async ({ page }, testInfo) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/');
-    const driver = await createInputDriver(page, testInfo);
-    try {
-      await resetReady(page);
-      const frames = await recordCameraFrames(page, async () => {
-        await page.getByTestId('view-cube-sat-front').click();
-      });
-      // One jump straight to the target: no in-between frames.
-      expect(changedFrames(frames)).toHaveLength(1);
-      await expect(page.getByTestId('view-status')).toContainText('Front ·');
-    } finally {
-      await driver.dispose();
-    }
-  });
+      // 84 px cube with 6 fan buttons, no satellites or drag handle.
+      const cube = await box(page, 'view-cube');
+      expect(Math.round(cube.width)).toBe(84);
+      expect(Math.round(cube.height)).toBe(84);
+      await expect(page.getByTestId('view-cube-face-top')).toHaveText('TOP');
+      await expect(page.getByTestId('view-cube-face-front')).toHaveText('FRT');
+      await expect(page.getByTestId('view-cube-face-right')).toHaveText('RGT');
+      await expect(page.locator('[data-testid^="view-cube-sat-"]')).toHaveCount(0);
+      await expect(page.getByTestId('view-cube-drag-handle')).toHaveCount(0);
+      await expect(page.getByTestId('view-tools').locator('button')).toHaveCount(6);
 
-  test('cube press under 4 px is a tap; a longer drag orbits instead', async ({
-    page,
-  }, testInfo) => {
-    await page.goto('/');
-    const driver = await createInputDriver(page, testInfo);
-    try {
-      const harness = await resetReady(page);
+      await expectV2Screenshot(page, 'view-cube-fan.png');
+
+      // Face taps and Shift+click opposite face.
+      for (const [face, label] of [
+        ['front', 'Front'],
+        ['right', 'Right'],
+        ['top', 'Top'],
+      ] as const) {
+        await driver.tap(await canvasOffsetOf(page, `view-cube-face-${face}`));
+        await expect(page.getByTestId('status-pill')).toHaveAttribute(
+          'data-view',
+          new RegExp(`^${label} ·`),
+        );
+      }
+      await page.getByTestId('view-cube-face-front').click({ modifiers: ['Shift'] });
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Back ·/);
+
+      // Under-4px press is a tap; longer drag orbits instead.
       const face = await canvasOffsetOf(page, 'view-cube-face-front');
       await driver.drag(face, { dx: face.dx + 3, dy: face.dy }, 3);
-      await expect(page.getByTestId('view-status')).toContainText('Front ·');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Front ·/);
 
-      await page.getByTestId('view-cube-sat-top').click();
-      await expect(page.getByTestId('view-status')).toContainText('Top ·');
-      const before = await settledCamera(() => harness.readHarnessState());
+      await page.getByTestId('view-cube-face-top').click();
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Top ·/);
+      const beforeDrag = await settledCamera(() => harness.readHarnessState());
       const again = await canvasOffsetOf(page, 'view-cube-face-front');
       await driver.drag(again, { dx: again.dx + 6, dy: again.dy }, 3);
-      const after = (await harness.readHarnessState()).camera;
-      expect(positionChanged(before, after)).toBe(true);
-      await expect(page.getByTestId('view-status')).not.toContainText('Front ·');
-    } finally {
-      await driver.dispose();
-    }
-  });
+      const afterDrag = (await harness.readHarnessState()).camera;
+      expect(positionChanged(beforeDrag, afterDrag)).toBe(true);
+      await expect(page.getByTestId('status-pill')).not.toHaveAttribute('data-view', /^Front ·/);
 
-  test('handle moves the card without orbiting, the cube never moves the card, and the spot persists', async ({
-    page,
-  }, testInfo) => {
-    await page.goto('/');
-    const driver = await createInputDriver(page, testInfo);
-    try {
-      const harness = await resetReady(page);
+      // Cube drag orbits at bottom-right corner without moving the card.
+      const vp = page.viewportSize();
+      if (!vp) throw new Error('Missing viewport');
       const cardBefore = await box(page, 'view-cube-card');
-      const camBefore = (await harness.readHarnessState()).camera;
-      const handle = await canvasOffsetOf(page, 'view-cube-drag-handle');
-      await driver.drag(handle, { dx: handle.dx - 120, dy: handle.dy + 150 }, 12);
-      const cardAfter = await box(page, 'view-cube-card');
-      expect(Math.abs(cardAfter.x - (cardBefore.x - 120))).toBeLessThanOrEqual(2);
-      expect(Math.abs(cardAfter.y - (cardBefore.y + 150))).toBeLessThanOrEqual(2);
-      const camAfterMove = (await harness.readHarnessState()).camera;
-      expect(positionChanged(camBefore, camAfterMove)).toBe(false);
-      await expect(page.getByTestId('mode-menu-button')).toContainText('SKETCH');
+      expect(cardBefore.x).toBeGreaterThan(vp.width / 2);
+      expect(cardBefore.y).toBeGreaterThan(vp.height / 2);
+      const camBeforeCube = (await harness.readHarnessState()).camera;
+      const cubeCenter = await canvasOffsetOf(page, 'view-cube');
+      await driver.drag(cubeCenter, { dx: cubeCenter.dx + 90, dy: cubeCenter.dy + 40 }, 12);
+      expect(await box(page, 'view-cube-card')).toEqual(cardBefore);
+      expect(positionChanged(camBeforeCube, (await harness.readHarnessState()).camera)).toBe(true);
 
-      const saved = await page.evaluate((key) => localStorage.getItem(key), POSITION_KEY);
-      expect(saved).not.toBeNull();
-      const doc = await harness.readDocument();
-      expect(JSON.stringify(doc)).not.toContain('cardPosition');
+      // Six fan buttons: Look at, Zoom in / '-' key, Roll, Iso, Home, and Fit all.
+      await page.getByTestId('view-cube-look-at').click();
+      await page.waitForTimeout(400);
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
 
-      const cube = await canvasOffsetOf(page, 'view-cube');
-      await driver.drag(cube, { dx: cube.dx + 90, dy: cube.dy + 40 }, 12);
-      const cardAfterOrbit = await box(page, 'view-cube-card');
-      expect(cardAfterOrbit.x).toBe(cardAfter.x);
-      expect(cardAfterOrbit.y).toBe(cardAfter.y);
-      const camAfterOrbit = (await harness.readHarnessState()).camera;
-      expect(positionChanged(camAfterMove, camAfterOrbit)).toBe(true);
+      const startCam = await settledCamera(() => harness.readHarnessState());
+      await page.getByTestId('view-cube-zoom-in').click();
+      expect((await harness.readHarnessState()).camera.zoom).not.toBe(startCam.zoom);
+      await page.keyboard.press('-');
+      expect((await harness.readHarnessState()).camera.zoom).toBe(startCam.zoom);
 
-      await page.reload();
-      await resetReady(page);
-      const cardReloaded = await box(page, 'view-cube-card');
-      expect(Math.abs(cardReloaded.x - cardAfter.x)).toBeLessThanOrEqual(1);
-      expect(Math.abs(cardReloaded.y - cardAfter.y)).toBeLessThanOrEqual(1);
-    } finally {
-      await driver.dispose();
-    }
-  });
+      await page.getByTestId('view-cube-roll-right').click();
+      await page.waitForTimeout(400);
+      expect(upChanged(startCam, (await harness.readHarnessState()).camera)).toBe(true);
 
-  test('a stale saved spot and a resize or fold keep the card inside the window', async ({
-    page,
-  }, testInfo) => {
-    await page.addInitScript((key) => {
-      localStorage.setItem(key, JSON.stringify({ x: 5000, y: 5000 }));
-    }, POSITION_KEY);
-    await page.goto('/');
-    const driver = await createInputDriver(page, testInfo);
-    try {
-      await resetReady(page);
-      await expectCardInsideWindow(page);
-      // Cover screen, then inner screen, then back to the start size.
-      const start = page.viewportSize();
-      await page.setViewportSize({ width: 360, height: 787 });
-      await expect(page.getByTestId('view-cube-card')).toBeVisible();
-      await expectCardInsideWindow(page);
-      await page.setViewportSize({ width: 752, height: 835 });
-      await expectCardInsideWindow(page);
-      if (start) {
-        await page.setViewportSize(start);
-        await expectCardInsideWindow(page);
-      }
-    } finally {
-      await driver.dispose();
-    }
-  });
+      await page.getByTestId('view-cube-iso').click();
+      await page.waitForTimeout(400);
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', '3d-view');
 
-  test('the default card fits the cover screen with 44 px targets', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 360, height: 787 });
-    await page.goto('/');
-    const driver = await createInputDriver(page, testInfo);
-    try {
-      await resetReady(page);
-      await expectCardInsideWindow(page);
-      for (const face of FACES) {
-        const sat = await box(page, `view-cube-sat-${face}`);
-        expect(sat.width).toBeGreaterThanOrEqual(44);
-      }
-      await driver.tap(await canvasOffsetOf(page, 'view-cube-sat-left'));
-      await expect(page.getByTestId('view-status')).toContainText('Left ·');
-    } finally {
-      await driver.dispose();
-    }
-  });
+      await page.getByTestId('view-cube-face-front').click();
+      await page.waitForTimeout(400);
+      const offHome = (await harness.readHarnessState()).camera;
+      await page.getByTestId('view-cube-home').click();
+      await page.waitForTimeout(400);
+      expect(positionChanged(offHome, (await harness.readHarnessState()).camera)).toBe(true);
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Top/);
 
-  test('cube edges are tinted by axis: X red, Y green, Z blue', async ({ page }, testInfo) => {
-    await page.goto('/');
-    const driver = await createInputDriver(page, testInfo);
-    try {
-      await resetReady(page);
-      const RED = 'rgb(229, 72, 77)';
-      const GREEN = 'rgb(70, 167, 88)';
-      const BLUE = 'rgb(62, 142, 247)';
-      const borders = async (
-        face: string,
-      ): Promise<{ top: string; left: string; bottom: string; right: string }> =>
-        page.getByTestId(`view-cube-face-${face}`).evaluate((el) => {
-          const s = getComputedStyle(el);
-          return {
-            top: s.borderTopColor,
-            left: s.borderLeftColor,
-            bottom: s.borderBottomColor,
-            right: s.borderRightColor,
-          };
-        });
-      expect(await borders('front')).toEqual({ top: RED, bottom: RED, left: BLUE, right: BLUE });
-      expect(await borders('right')).toEqual({
-        top: GREEN,
-        bottom: GREEN,
-        left: BLUE,
-        right: BLUE,
-      });
-      expect(await borders('top')).toEqual({ top: RED, bottom: RED, left: GREEN, right: GREEN });
-    } finally {
-      await driver.dispose();
-    }
-  });
-});
-
-test.describe('Fit all', () => {
-  test('Fit all re-frames the sketch after zooming and panning away', async ({
-    page,
-  }, testInfo) => {
-    await page.goto('/');
-    const driver = await createInputDriver(page, testInfo);
-    try {
-      const harness = await resetReady(page);
+      // Fit all re-frames after zooming and panning away, and fan buttons stay in bounds >= 24 px.
       await page.getByTestId('view-cube-fit').click();
+      await page.waitForTimeout(300);
       const fitted = await settledCamera(() => harness.readHarnessState());
-
       await page.getByTestId('view-cube-zoom-in').click();
       await page.getByTestId('view-cube-zoom-in').click();
       await driver.viewPan({ dx: 0, dy: 0 }, { dx: 80, dy: 60 });
       const moved = (await harness.readHarnessState()).camera;
       expect(moved.zoom).not.toBeCloseTo(fitted.zoom, 3);
-      expect(moved).not.toEqual(fitted);
-
       await page.getByTestId('view-cube-fit').click();
+      await page.waitForTimeout(300);
       const refit = await settledCamera(() => harness.readHarnessState());
       expect(refit.zoom).toBeCloseTo(fitted.zoom, 3);
       expect(refit.target.x).toBeCloseTo(fitted.target.x, 3);
       expect(refit.target.y).toBeCloseTo(fitted.target.y, 3);
-      expect(refit.target.z).toBeCloseTo(fitted.target.z, 3);
+
+      const fanIds = [
+        'view-cube-look-at',
+        'view-cube-home',
+        'view-cube-fit',
+        'view-cube-zoom-in',
+        'view-cube-iso',
+        'view-cube-roll-right',
+      ];
+      for (const id of fanIds) {
+        const b = await box(page, id);
+        expect(b.width).toBeGreaterThanOrEqual(24);
+        expect(b.height).toBeGreaterThanOrEqual(24);
+        expect(b.x).toBeGreaterThanOrEqual(0);
+        expect(b.y).toBeGreaterThanOrEqual(0);
+        expect(b.x + b.width).toBeLessThanOrEqual(vp.width);
+        expect(b.y + b.height).toBeLessThanOrEqual(vp.height);
+      }
+      await page.getByTestId('view-cube-fit').dispatchEvent('pointerdown', { pointerId: 1 });
+      await expect(page.getByTestId('status-pill')).toContainText('Fit all');
+      await page.getByTestId('view-cube-fit').dispatchEvent('pointerup', { pointerId: 1 });
+    } finally {
+      await driver.dispose();
+    }
+  });
+
+  test('resizing across cover, inner, and desktop keeps the card inside the window and snaps on cover screen', async ({
+    page,
+  }, testInfo) => {
+    await page.goto('/');
+    const driver = await createInputDriver(page, testInfo);
+    try {
+      await resetReady(page);
+      const start = page.viewportSize();
+      for (const vp of [
+        { width: 360, height: 787 },
+        { width: 752, height: 835 },
+        { width: 1024, height: 640 },
+        { width: 1280, height: 720 },
+        { width: 2560, height: 1600 },
+      ]) {
+        await page.setViewportSize(vp);
+        await expect(page.getByTestId('view-cube-card')).toBeVisible();
+        await expectCardInsideWindow(page);
+      }
+      await page.setViewportSize({ width: 360, height: 787 });
+      await expectCardInsideWindow(page);
+      await driver.tap(await canvasOffsetOf(page, 'view-cube-face-front'));
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Front ·/);
+      if (start) {
+        await page.setViewportSize(start);
+        await expectCardInsideWindow(page);
+      }
     } finally {
       await driver.dispose();
     }

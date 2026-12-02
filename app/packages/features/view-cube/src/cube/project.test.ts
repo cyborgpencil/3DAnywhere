@@ -16,7 +16,7 @@ import {
 const VIEW = { width: 752, height: 835 };
 
 describe('plane projection', () => {
-  it('matches screenToSketch / sketchToScreen for the default Top · Ortho XY camera', () => {
+  it('matches 2D on Top/XY, round-trips XY/XZ/YZ in 3D, looks at XZ, and matches pan signs', () => {
     const cam = createDefaultCamera();
     const pts = [
       { x: 376, y: 417 },
@@ -36,9 +36,7 @@ describe('plane projection', () => {
     const expectedScreen = sketchToScreen(mm, cam, VIEW);
     expect(screen.x).toBeCloseTo(expectedScreen.x, 2);
     expect(screen.y).toBeCloseTo(expectedScreen.y, 2);
-  });
 
-  it('round-trips sketch coordinates on XY, XZ and YZ, including after an iso orbit', () => {
     const xz = planeFrameFromNode({
       originMm: { x: 0, y: 0, z: 0 },
       normal: { x: 0, y: 1, z: 0 },
@@ -60,33 +58,23 @@ describe('plane projection', () => {
         expect(worldToSketch(world, frame).x).toBeCloseTo(pt.x, 2);
         expect(worldToSketch(world, frame).y).toBeCloseTo(pt.y, 2);
         const iso = cameraForNamedView('iso-ne');
-        const screen = projectPlaneToScreen(pt, iso, VIEW, frame);
-        const back = projectScreenToPlane(screen, iso, VIEW, frame);
+        const projScreen = projectPlaneToScreen(pt, iso, VIEW, frame);
+        const back = projectScreenToPlane(projScreen, iso, VIEW, frame);
         expect(back).not.toBeNull();
         expect(back?.x).toBeCloseTo(pt.x, 1);
         expect(back?.y).toBeCloseTo(pt.y, 1);
       }
     }
-  });
 
-  it('Look at an XZ plane is sketch-normal and maps screen-right to +X', () => {
-    const xz = planeFrameFromNode({
-      originMm: { x: 0, y: 0, z: 0 },
-      normal: { x: 0, y: 1, z: 0 },
-      xAxis: { x: 1, y: 0, z: 0 },
-    });
-    const cam = lookAtPlaneFrame(createDefaultCamera(), xz);
+    const xzCam = lookAtPlaneFrame(createDefaultCamera(), xz);
     const mid = { x: Math.floor(VIEW.width / 2), y: Math.floor(VIEW.height / 2) };
-    const right = projectScreenToPlane({ x: mid.x + 40, y: mid.y }, cam, VIEW, xz);
-    const up = projectScreenToPlane({ x: mid.x, y: mid.y - 40 }, cam, VIEW, xz);
+    const right = projectScreenToPlane({ x: mid.x + 40, y: mid.y }, xzCam, VIEW, xz);
+    const up = projectScreenToPlane({ x: mid.x, y: mid.y - 40 }, xzCam, VIEW, xz);
     expect(right?.x ?? 0).toBeGreaterThan(5);
     expect(Math.abs(right?.y ?? 99)).toBeLessThan(1);
     expect(up?.y ?? 0).toBeGreaterThan(5);
     expect(Math.abs(up?.x ?? 99)).toBeLessThan(1);
-  });
 
-  it('view-plane pan on the default camera matches 2D computePanCamera signs', () => {
-    const cam = createDefaultCamera();
     const panned = panCameraInViewPlane(cam, { x: 40, y: -20 });
     expect(panned.target.x).toBeLessThan(cam.target.x);
     expect(panned.target.y).toBeLessThan(cam.target.y);

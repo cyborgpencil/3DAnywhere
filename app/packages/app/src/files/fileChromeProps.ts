@@ -38,7 +38,7 @@ export function buildFileChromeProps(state: FileChromeState): FileCommandsChrome
       state.setRenameOpen(false);
       state.run(async () => {
         await renameOpenProject(state.runtime, state.renameValue);
-        state.showToast('Renamed project');
+        state.showToast(`Renamed to ${state.renameValue}`);
       }, 'Rename failed.');
     },
     onCancelRename: () => {

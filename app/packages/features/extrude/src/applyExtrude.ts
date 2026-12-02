@@ -14,7 +14,7 @@ import {
 export type ExtrudeDraft = {
   readonly distanceMm: number;
   readonly direction: ExtrudeDirection;
-  readonly operation: 'add' | 'cut';
+  readonly operation: 'add' | 'cut' | 'new';
   readonly sketchId: NodeId;
   readonly targetBodyIds: readonly NodeId[];
   /** Open sketches: wall thickness in mm (0 = surface). */
@@ -105,11 +105,12 @@ export function applyExtrudeDraft(
 export function defaultExtrudeDraft(
   sketchId: NodeId,
   targetBodyIds: readonly NodeId[] = [],
+  hasExistingBody = false,
 ): ExtrudeDraft {
   return {
     distanceMm: 10,
     direction: 'positive',
-    operation: 'add',
+    operation: hasExistingBody ? 'add' : 'new',
     sketchId,
     targetBodyIds,
   };

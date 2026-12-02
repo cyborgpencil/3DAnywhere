@@ -10,7 +10,7 @@ import {
   type SketchConstraint,
 } from '@3da/core';
 import { evaluateEditedDimension, toSolveFn } from '@3da/sketch';
-import type { NumberPadFieldSpec, PopupPosition } from '@3da/ui';
+import type { NumberPadFieldSpec } from '@3da/ui';
 import { CONSTRAIN_TOOL_ID } from '../../features/3d-view/src/index';
 import {
   DIMENSION_TOOL_ID,
@@ -263,14 +263,8 @@ function useEditDimensionHandlers(deps: {
 }
 
 type BuildEditPanelArg = {
-  readonly collapsed: boolean;
-  readonly position: PopupPosition | null;
-  readonly defaultPosition: PopupPosition;
   readonly onApply: () => void;
   readonly onCancel: () => void;
-  readonly onCollapse: () => void;
-  readonly onExpand: () => void;
-  readonly onMove: (pos: PopupPosition) => void;
   readonly onOpenField: (key: string) => void;
 };
 

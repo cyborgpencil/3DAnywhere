@@ -9,7 +9,7 @@ import {
 } from './check-budgets';
 
 describe('bundle budgets', () => {
-  it('sums only JavaScript gzip sizes and rejects a total over the 500 KiB cap', () => {
+  it('checks 500 KiB JS-only gzip budget and requires every WASM + kernel worker in SW precache', () => {
     const sizes: AssetSize[] = [
       { name: 'main.js', rawBytes: 100, gzipBytes: 40, kind: 'js' },
       { name: 'worker.js', rawBytes: 100, gzipBytes: 30, kind: 'js' },
@@ -22,16 +22,14 @@ describe('bundle budgets', () => {
     expect(() => {
       assertJsGzipBudget(JS_GZIP_BUDGET_BYTES + 1);
     }).toThrow(/over the/);
-  });
 
-  it('requires every WASM and the kernel worker in the service-worker precache', () => {
-    const sizes: AssetSize[] = [
+    const swSizes: AssetSize[] = [
       { name: 'main-a1.js', rawBytes: 1, gzipBytes: 1, kind: 'js' },
       { name: 'worker-b2.js', rawBytes: 1, gzipBytes: 1, kind: 'js' },
       { name: 'replicad_single-c3.wasm', rawBytes: 1, gzipBytes: 1, kind: 'wasm' },
       { name: 'planegcs-d4.wasm', rawBytes: 1, gzipBytes: 1, kind: 'wasm' },
     ];
-    const engine = engineAssetNames(sizes);
+    const engine = engineAssetNames(swSizes);
     expect(engine).toEqual(['worker-b2.js', 'replicad_single-c3.wasm', 'planegcs-d4.wasm']);
     const full = engine.map((name) => `{url:"assets/${name}",revision:null}`).join(',');
     expect(() => {

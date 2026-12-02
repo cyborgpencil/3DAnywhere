@@ -1,28 +1,52 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createHarnessClient, createInputDriver } from '../drivers';
+import type { ProjectDocument } from '@3da/core';
+import {
+  createHarnessClient,
+  createInputDriver,
+  expectV2Screenshot,
+  setExtrudeDepth,
+  type HarnessClient,
+} from '../drivers';
 
 const KERNEL_WAIT_MS = 480_000;
 
 async function waitForKernel(page: Page): Promise<void> {
-  await expect(page.getByTestId('kernel-status')).toHaveAttribute('data-status', 'ready', {
+  await expect(page.getByTestId('app-shell')).toHaveAttribute('data-kernel-status', 'ready', {
     timeout: KERNEL_WAIT_MS,
   });
 }
 
-async function drawAppliedRectangle(
-  page: Page,
-  driver: Awaited<ReturnType<typeof createInputDriver>>,
-): Promise<void> {
-  await page.getByTestId('rail-tool-sketch.rect').click();
-  await expect(page.getByTestId('tool-popup')).toBeVisible();
-  await driver.tap({ dx: 0, dy: 0 });
-  await driver.tap({ dx: 120, dy: -80 });
-  await page.getByTestId('tool-popup-apply').click();
-  await expect(page.getByTestId('rail-extrude')).toBeVisible();
+function featureCount(doc: ProjectDocument): number {
+  const comp = doc.nodes[doc.activeComponentId];
+  return comp?.kind === 'component' ? comp.features.length : -1;
+}
+
+async function expectVolumes(harness: HarnessClient, volumes: readonly number[]): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const model = (await harness.readHarnessState()).model;
+        if (model?.status !== 'ok' || model.shapes.length !== volumes.length) return false;
+        return model.shapes.every((shape, i) => {
+          const want = volumes[i] ?? 0;
+          return Math.abs(shape.volumeMm3 - want) <= Math.max(1, want * 0.005);
+        });
+      },
+      { timeout: 60_000 },
+    )
+    .toBe(true);
+}
+
+async function expectSolidCount(page: Page, count: number): Promise<void> {
+  await expect(page.getByTestId('world-view-canvas')).toHaveAttribute(
+    'data-solid-count',
+    String(count),
+    { timeout: 60_000 },
+  );
 }
 
 test.describe('step 4 extrude and timeline journey', () => {
-  test('extrudes a rectangle, updates the solid, then rollback and suppress work', async ({
+  test('extrudes a rectangle, checks Back to Sketch, undo/Ctrl+Z/New project, edit, rollback, and suppress', async ({
     page,
   }, testInfo) => {
     test.setTimeout(600_000);
@@ -32,19 +56,49 @@ test.describe('step 4 extrude and timeline journey', () => {
     try {
       await harness.reset({ deterministicIds: true, withActiveSketch: true });
       await harness.startKernel();
-      await drawAppliedRectangle(page, driver);
-      await page.getByTestId('rail-extrude').click();
+
+      await page.getByTestId('rail-tool-sketch.rect').click();
+      await expect(page.getByTestId('tool-popup')).toBeVisible();
+      await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Sketch 1 · Rectangle');
+      await driver.tap({ dx: 0, dy: 0 });
+      await driver.tap({ dx: 120, dy: -80 });
+      await expectV2Screenshot(page, 'sketch-rect-dialog.png');
+      await page.getByTestId('tool-popup-apply').click();
+      await page.getByTestId('rail-tool-sketch.rect').click();
+
+      await page.getByTestId('mode-part').click();
+      await page.getByTestId('rail-part-extrude').click();
       await expect(page.getByTestId('extrude-panel')).toBeVisible();
       await waitForKernel(page);
-      await expect(page.getByTestId('mode-menu-button')).toContainText(/3D VIEW|MODEL/);
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'part');
+      await expect(page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('rail-part-extrude')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Part 1 · Extrude', {
+        timeout: 5000,
+      });
       await expect(page.getByTestId('world-view-canvas')).toBeVisible();
-      await expect(page.getByTestId('extrude-distance')).toHaveValue('10');
+      await expect(page.getByTestId('extrude-distance')).toContainText('10.00');
+      await expect(page.getByTestId('extrude-result')).toHaveCount(0);
+      await expect(page.getByTestId('extrude-direction-flip')).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      );
+      await page.getByTestId('extrude-direction-flip').click();
+      await expect(page.getByTestId('extrude-direction-flip')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await page.getByTestId('extrude-direction-flip').click();
+      await expect(page.getByTestId('extrude-direction-flip')).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      );
       await expect(page.getByTestId('extrude-apply')).toBeEnabled();
+      await expectV2Screenshot(page, 'part-extrude-dialog.png');
 
       await page.getByTestId('extrude-apply').click();
-      await expect(page.getByTestId('toast-bar')).toContainText('Extrude applied');
+      await expect(page.getByTestId('status-pill')).toContainText('Extrude applied');
       await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
-      await expect(page.getByTestId('timeline-strip')).toBeVisible();
 
       const afterApply = await harness.readDocument();
       const component = afterApply.nodes[afterApply.activeComponentId];
@@ -55,10 +109,56 @@ test.describe('step 4 extrude and timeline journey', () => {
       expect(features[0]?.distanceMm).toBe(10);
       const featureId = features[0]?.id ?? '';
       expect(featureId).not.toBe('');
+      await expectVolumes(harness, [30 * 20 * 10]);
+      await expectSolidCount(page, 1);
+
+      // Undo / Redo (plus desktop Ctrl+Z vs Undo button parity).
+      await page.getByTestId('rail-undo').click();
+      await expect.poll(async () => featureCount(await harness.readDocument())).toBe(0);
+      await expectVolumes(harness, []);
+      await expectSolidCount(page, 0);
+      const docAfterUndoButton = await harness.readDocument();
+
+      await page.getByTestId('rail-redo').click();
+      await expectVolumes(harness, [30 * 20 * 10]);
+      await expectSolidCount(page, 1);
+
+      if (testInfo.project.name === 'desktop-mouse') {
+        await page.keyboard.press('Control+z');
+        await expect.poll(async () => featureCount(await harness.readDocument())).toBe(0);
+        expect(await harness.readDocument()).toEqual(docAfterUndoButton);
+        await expectVolumes(harness, []);
+        await expectSolidCount(page, 0);
+
+        await page.keyboard.press('Control+y');
+        await expectVolumes(harness, [30 * 20 * 10]);
+        await expectSolidCount(page, 1);
+
+        await page.keyboard.press('Control+z');
+        expect(await harness.readDocument()).toEqual(docAfterUndoButton);
+        await page.keyboard.press('Control+Shift+Z');
+        await expectVolumes(harness, [30 * 20 * 10]);
+        await expectSolidCount(page, 1);
+      }
+
+      // Back to Sketch hides the 3D view; Look at keeps it hidden; Part mode brings it back.
+      await page.getByTestId('mode-sketch').click();
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Top/);
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
+      await expect(page.getByTestId('world-view-canvas')).toBeHidden();
+      await page.getByTestId('view-cube-look-at').click();
+      await expect(page.getByTestId('world-view-canvas')).toBeHidden();
+      await page.getByTestId('mode-part').click();
+      await expect(page.getByTestId('world-view-canvas')).toBeVisible();
+
+      // Timeline edit, rollback, and suppress.
+      await page.getByTestId('rail-features').click();
+      await expect(page.getByTestId('features-panel')).toBeVisible();
+      await expect(page.getByTestId('timeline-strip')).toBeVisible();
 
       await page.getByTestId(`timeline-edit-${featureId}`).click();
       await expect(page.getByTestId('extrude-panel')).toBeVisible();
-      await page.getByTestId('extrude-distance').fill('20');
+      await setExtrudeDepth(page, 20);
       await page.getByTestId('extrude-apply').click();
       await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
       const afterEdit = await harness.readDocument();
@@ -66,6 +166,8 @@ test.describe('step 4 extrude and timeline journey', () => {
       const editedFeatures = edited?.kind === 'component' ? edited.features : [];
       expect(editedFeatures[0]?.distanceMm).toBe(20);
 
+      await page.getByTestId('rail-features').click();
+      await expect(page.getByTestId('timeline-strip')).toBeVisible();
       await page.getByTestId(`timeline-rollback-${featureId}`).click();
       const afterRollback = await harness.readDocument();
       const rolled = afterRollback.nodes[afterRollback.activeComponentId];
@@ -80,6 +182,13 @@ test.describe('step 4 extrude and timeline journey', () => {
       const suppressed = afterSuppress.nodes[afterSuppress.activeComponentId];
       const suppressedFeatures = suppressed?.kind === 'component' ? suppressed.features : [];
       expect(suppressedFeatures[0]?.suppressed).toBe(true);
+
+      // New project clears the solid.
+      await page.getByTestId('bottom-files').click();
+      await page.getByTestId('files-new-project').click();
+      await expect.poll(async () => featureCount(await harness.readDocument())).toBe(0);
+      await expectVolumes(harness, []);
+      await expectSolidCount(page, 0);
     } finally {
       await driver.dispose();
     }

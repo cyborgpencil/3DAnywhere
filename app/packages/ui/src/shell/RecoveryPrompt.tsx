@@ -1,4 +1,5 @@
-import type { ReactElement } from 'react';
+import { useRef, type ReactElement } from 'react';
+import { useDialogAutoFocus } from '../popups/dialogHooks';
 
 export type RecoveryPromptProps = {
   readonly visible: boolean;
@@ -20,14 +21,24 @@ export function RecoveryPrompt({
   onRestore,
   onDiscard,
 }: RecoveryPromptProps): ReactElement | null {
+  const dialogRef = useRef<HTMLElement>(null);
+  const discardRef = useRef<HTMLButtonElement>(null);
+  useDialogAutoFocus(dialogRef, {
+    active: visible,
+    initialFocusRef: discardRef,
+    trapFocus: true,
+  });
   if (!visible) {
     return null;
   }
 
   return (
     <section
+      ref={dialogRef}
+      tabIndex={-1}
       className="shell-prompt"
       role="alertdialog"
+      aria-modal="true"
       aria-label="Recover unsaved work"
       data-testid="recovery-prompt"
     >
@@ -52,6 +63,7 @@ export function RecoveryPrompt({
           {isBusy ? 'Restoring…' : 'Restore'}
         </button>
         <button
+          ref={discardRef}
           type="button"
           className="shell-prompt__btn"
           disabled={isBusy}

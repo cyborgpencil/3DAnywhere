@@ -1,26 +1,26 @@
 .outliner-panel {
   position: absolute;
-  top: 52px;
-  left: 0;
-  width: 360px;
-  max-width: calc(100% - 8px);
-  bottom: 196px;
+  top: 56px;
+  right: var(--numpad-right);
+  left: auto;
+  width: 276px;
+  max-width: calc(100% - 172px);
+  bottom: 58px;
   z-index: 28;
   display: flex;
   flex-direction: column;
-  background: rgba(22, 24, 28, 0.96);
+  background: var(--color-popup-bg);
   border: 1px solid var(--color-line);
-  border-left: none;
-  border-radius: 0 12px 12px 0;
+  border-radius: 16px;
   color: var(--color-text);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
 }
 
 .outliner-panel--floating {
+  right: auto;
   bottom: auto;
-  height: min(520px, calc(100% - 72px));
-  border-left: 1px solid var(--color-line);
-  border-radius: 12px;
+  height: min(520px, calc(100% - 120px));
+  border-radius: 16px;
 }
 
 .outliner-header,
@@ -149,6 +149,8 @@
 
 .outliner-constraints button {
   margin-left: 6px;
+  min-width: 24px;
+  min-height: 24px;
   border: none;
   background: none;
   color: inherit;

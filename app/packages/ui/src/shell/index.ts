@@ -1,4 +1,4 @@
-export { AppShell, type AppShellProps } from './AppShell';
+export { AppShell, type AppShellProps, type CanvasCursorKind } from './AppShell';
 export {
   resolveBackAction,
   resolveEscapeAction,
@@ -10,6 +10,8 @@ export {
   type UseBackNavigationOptions,
 } from './backController';
 export {
+  BOTTOM_CLEARANCE,
+  BOTTOM_TABS_HEIGHT,
   FOLD_CREASE_X,
   HINT_MAX_WIDTH,
   INNER_SCREEN_HEIGHT,
@@ -21,16 +23,20 @@ export {
   RAIL_EDGE_INSET,
   RAIL_WIDTH,
   SNAP_MENU_WIDTH,
-  TOP_RAIL_HEIGHT,
+  TOP_CLEAR_Y,
+  clampContextMenuPosition,
   clampPopupPosition,
+  computeShellScale,
+  computeTooltipPosition,
   getDefaultLayoutRegions,
   intersectsFoldCrease,
   type LayoutRect,
   type LayoutRegions,
+  type TooltipPlacement,
   type ViewportSize,
 } from './layout';
+export { prefersReducedMotion } from './reducedMotion';
 export { RecoveryPrompt, type RecoveryPromptProps } from './RecoveryPrompt';
 export { SketchScreen, type ActiveToolPanelProps, type SketchScreenProps } from './SketchScreen';
 export { StorageFullBanner, type StorageFullBannerProps } from './StorageFullBanner';
 export { UpdatePrompt, type UpdatePromptProps } from './UpdatePrompt';
-export { prefersReducedMotion } from './reducedMotion';

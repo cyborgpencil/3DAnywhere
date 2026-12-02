@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import type { ToolLeaveState } from '@3da/core';
 
-export type OpenMenuKind = 'none' | 'snap' | 'mode' | 'more' | 'new-sketch';
+export type OpenMenuKind =
+  'none' | 'snap' | 'show' | 'settings' | 'files' | 'features' | 'new-sketch' | 'canvas-context';
 
 export type BackUiState = {
   readonly leaveAppPromptOpen: boolean;
@@ -25,7 +26,7 @@ export type BackAction =
 
 /**
  * Resolves the Android back gesture / browser Back button order per design/DESIGN.md §14:
- * 1) close an open popup/menu/panel (number pad, snap/more/mode menu, leave-tool prompt)
+ * 1) close an open popup/menu/panel (number pad, snap/show/settings/files/features/new-sketch/context menu, leave-tool prompt)
  * 2) leave the active tool (with Apply / Discard when unapplied work exists)
  * 3) ask before leaving the app (and never trap a second back press once that prompt is open)
  */

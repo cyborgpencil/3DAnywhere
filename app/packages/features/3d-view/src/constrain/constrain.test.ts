@@ -112,7 +112,7 @@ function setupConstrainHarness(solver: SketchSolver) {
 }
 
 describe('3d-view.constrain state machine', () => {
-  it('picks two lines, greys inapplicable types, blocks over-constraint, and stays active after Apply', async () => {
+  it('picks, greys inapplicable types, applies, stays active, and solves/refuses conflicts with real planegcs', async () => {
     const { store, manager, kernel } = setupConstrainHarness(createFakeSolver());
     manager.activate(CONSTRAIN_TOOL_ID);
     expect(manager.getSnapshot().canLeave).toBe('ok');
@@ -152,29 +152,27 @@ describe('3d-view.constrain state machine', () => {
     const rebuilt = await kernel.rebuild({ features: [], profiles: {} });
     expect(rebuilt.status).toBe('ok');
     kernel.dispose();
-  });
 
-  it('solves geometry on Apply (Parallel makes second line horizontal) and refuses conflicting constraint with real planegcs', async () => {
     const solver = await initPlanegcsSolver({ useDefaultLocateFile: true });
     try {
-      const { store, manager } = setupConstrainHarness(solver);
-      manager.activate(CONSTRAIN_TOOL_ID);
+      const real = setupConstrainHarness(solver);
+      real.manager.activate(CONSTRAIN_TOOL_ID);
 
       // Apply Parallel between l1 (horizontal) and l2 (tilted to y=28)
-      manager.handleInput(tap(20, 0, 1));
-      manager.handleInput(tap(20, 24, 2));
-      manager.setParam('constraintKind', 'parallel');
-      expect(manager.apply()).toBe(true);
+      real.manager.handleInput(tap(20, 0, 1));
+      real.manager.handleInput(tap(20, 24, 2));
+      real.manager.setParam('constraintKind', 'parallel');
+      expect(real.manager.apply()).toBe(true);
 
-      const afterParallel = getSketchNode(store.getDocument(), 'sketch-1');
+      const afterParallel = getSketchNode(real.store.getDocument(), 'sketch-1');
       const p4 = afterParallel?.entities.p4;
       expect(p4?.kind === 'point' ? p4.yMm : -1).toBeCloseTo(20, 2);
 
       // Trying to make l1 Vertical conflicts with fixed horizontal endpoints p1=(0,0) & p2=(40,0) -> refused!
-      manager.handleInput(tap(20, 0, 3));
-      manager.setParam('constraintKind', 'vertical');
-      expect(manager.getSnapshot().preview?.overConstraint).toBeDefined();
-      expect(manager.apply()).toBe(false);
+      real.manager.handleInput(tap(20, 0, 3));
+      real.manager.setParam('constraintKind', 'vertical');
+      expect(real.manager.getSnapshot().preview?.overConstraint).toBeDefined();
+      expect(real.manager.apply()).toBe(false);
     } finally {
       solver.dispose();
     }

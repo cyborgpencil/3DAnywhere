@@ -258,6 +258,45 @@ function handleSinglePointer(
   return [];
 }
 
+function handleWheelSample(rt: NormalizerState, sample: RawWheelSample): NormalizedIntent[] {
+  if (!rt.profiles.mouse.wheelZooms || sample.deltaY === 0) {
+    return [];
+  }
+  const factor = sample.modifiers.ctrl ? 0.008 : 0.0015;
+  return [
+    {
+      channel: 'view',
+      event: {
+        kind: 'zoom',
+        scaleFactor: clampNumber(Math.exp(-sample.deltaY * factor), 0.25, 4),
+        center: sample.position,
+        deltaY: sample.deltaY,
+        modifiers: sample.modifiers,
+        timestampMs: sample.timestampMs,
+      },
+    },
+  ];
+}
+
+function handleKeySample(
+  rt: NormalizerState,
+  sample: RawKeySample,
+  keymap: readonly KeyBinding[] | undefined,
+): NormalizedIntent[] {
+  if (sample.key === 'Escape' && rt.activePointer !== null) {
+    const active = rt.activePointer;
+    rt.activePointer = null;
+    if (active.dragging && active.role === 'tool') {
+      return [
+        makeDragCancelIntent(active.last, active.start, sample.modifiers, sample.timestampMs),
+      ];
+    }
+    return [];
+  }
+  const action = resolveKeyAction(sample, keymap);
+  return action ? [{ channel: 'action', action, timestampMs: sample.timestampMs }] : [];
+}
+
 /** Creates the stateful gesture normalizer converting mouse, touch, and pen streams into intents. */
 export function createInputNormalizer(options?: InputNormalizerOptions): InputNormalizer {
   const keymap = options?.keymap;
@@ -296,28 +335,8 @@ export function createInputNormalizer(options?: InputNormalizerOptions): InputNo
       }
       return [...prefixIntents, ...handleSinglePointer(rt, sample, profile)];
     },
-    handleWheel: (sample) => {
-      if (!rt.profiles.mouse.wheelZooms || sample.deltaY === 0) {
-        return [];
-      }
-      return [
-        {
-          channel: 'view',
-          event: {
-            kind: 'zoom',
-            scaleFactor: clampNumber(Math.exp(-sample.deltaY * 0.0015), 0.25, 4),
-            center: sample.position,
-            deltaY: sample.deltaY,
-            modifiers: sample.modifiers,
-            timestampMs: sample.timestampMs,
-          },
-        },
-      ];
-    },
-    handleKey: (sample) => {
-      const action = resolveKeyAction(sample, keymap);
-      return action ? [{ channel: 'action', action, timestampMs: sample.timestampMs }] : [];
-    },
+    handleWheel: (sample) => handleWheelSample(rt, sample),
+    handleKey: (sample) => handleKeySample(rt, sample, keymap),
     reset: () => {
       rt.activePointer = null;
       rt.touchContacts.clear();

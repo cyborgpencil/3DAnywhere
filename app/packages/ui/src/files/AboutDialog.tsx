@@ -1,4 +1,5 @@
-import type { ReactElement } from 'react';
+import { useRef, type ReactElement } from 'react';
+import { useDialogAutoFocus } from '../popups/dialogHooks';
 import '../popups/popups.css';
 
 export type AboutDialogProps = {
@@ -9,13 +10,24 @@ export type AboutDialogProps = {
 
 /** About and third-party licence summary for Phase 1 acceptance. */
 export function AboutDialog(props: AboutDialogProps): ReactElement | null {
+  const dialogRef = useRef<HTMLElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useDialogAutoFocus(dialogRef, {
+    active: props.visible,
+    initialFocusRef: closeRef,
+    trapFocus: true,
+    onEscape: props.onClose,
+  });
   if (!props.visible) {
     return null;
   }
   return (
     <section
+      ref={dialogRef}
+      tabIndex={-1}
       className="confirm-dialog"
       role="dialog"
+      aria-modal="true"
       aria-label="About 3DAnywhere"
       data-testid="about-dialog"
     >
@@ -28,6 +40,7 @@ export function AboutDialog(props: AboutDialogProps): ReactElement | null {
       </p>
       <div className="confirm-dialog__actions">
         <button
+          ref={closeRef}
           type="button"
           className="confirm-dialog__btn confirm-dialog__btn--apply"
           data-testid="about-close"

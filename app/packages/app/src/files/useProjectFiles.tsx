@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactElement } from 'react';
-import type { FileMenuProject, FileMenuSnapshot, MoreMenuProps } from '@3da/ui';
+import type { FileActionsMenuProps, FileMenuProject, FileMenuSnapshot } from '@3da/ui';
 import { ImportSafetyError, type ProjectIndexEntry, type SnapshotMeta } from '@3da/io';
 import type { AppRuntime } from '../runtime';
 import { FileCommandsChrome } from './FileCommandsChrome';
@@ -8,8 +8,7 @@ import { buildFileMenu } from './fileMenuBuilder';
 import { importBytes, type ShowToast } from './projectFileActions';
 
 export type ProjectFilesWorkspace = {
-  readonly fileMenu: MoreMenuProps;
-  readonly onProjectNameTap: () => void;
+  readonly fileMenu: FileActionsMenuProps;
   readonly chrome: ReactElement;
 };
 
@@ -53,12 +52,8 @@ function useFileLists(runtime: AppRuntime, projectId: string, tick: boolean) {
   return { recent, snapshots };
 }
 
-/** Owns the More-menu file commands, hidden file input, and confirm dialogs. */
-export function useProjectFiles(
-  runtime: AppRuntime,
-  showToast: ShowToast,
-  onOpenMenu: () => void,
-): ProjectFilesWorkspace {
+/** Owns the Settings/Files menu file commands, hidden file input, and confirm dialogs. */
+export function useProjectFiles(runtime: AppRuntime, showToast: ShowToast): ProjectFilesWorkspace {
   const inputRef = useRef<HTMLInputElement>(null);
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameValue, setRenameValue] = useState('');
@@ -122,5 +117,5 @@ export function useProjectFiles(
       })}
     />
   );
-  return { fileMenu, onProjectNameTap: onOpenMenu, chrome };
+  return { fileMenu, chrome };
 }

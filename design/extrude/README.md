@@ -1,12 +1,10 @@
-# design\\extrude
-
 # design\extrude
 
-Phase 1 Model step. No owner frames yet; the following are the defaults used in Step 4 (also listed in ARCHITECTURE.md §18 and design\DESIGN.md §15).
+Phase 1 Model step. Frames: `design\main-ui\mockups\main-ui-inner-v2.png`, `design\sketch\mockups\sketch-4-extrude-open-sketch-v2.png`, and `design\sketch\mockups\sketch-6-extrude-open-thicken-v1.png`. See `design\DESIGN.md` §§8 and 15 and `ARCHITECTURE.md` §18 for the decided behavior and open guesses:
 
-- Opening Extrude from a sketch with at least one closed profile looks at default iso so the solid preview is visible.
-- Default distance is 10 mm; default direction is positive (along the sketch-plane normal). Direction can be positive, negative, or symmetric.
-- Operation is Add (new body) or Cut (subtract from the selected body, or the previous body if none is selected).
+- Opening Extrude from a sketch looks at default iso so the solid preview is visible.
+- Default depth is `10.00 mm`; `Direction` has `One side | Both` plus a flip button (`extrude-direction-flip`); no on-canvas depth arrow yet.
+- `Result` (`Add | Cut | New`) appears only when a body already exists. On an open sketch, `Thickness` starts at `0.00 mm` (read-only `Result: Surface`), and entering a thickness makes a solid (`Result: Solid`, with a `Body: Add | Cut | New` row when another body exists).
 - All closed profiles in the active sketch are extruded together as one feature (`profileId` is null).
-- Preview uses the kernel `preview` lane (latest-wins). Apply uses `commit` and then tessellates at `standard` quality.
-- Fillet, chamfer, hole, and combine are not part of this step.
+- Preview uses the kernel `preview` lane (latest-wins). ✓ OK uses `commit` and then tessellates at `standard` quality.
+- Fillet, chamfer, hole, and combine stay held until Extrude is solid.

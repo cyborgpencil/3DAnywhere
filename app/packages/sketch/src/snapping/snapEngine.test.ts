@@ -34,7 +34,7 @@ function makeTestSketch(): SketchNode {
 }
 
 describe('snapping engine and defaults', () => {
-  it('matches DESIGN.md section 6 default toggles and respects master switch', () => {
+  it('enforces defaults, master switch, grid/entity snap tiers, and off-by-default toggles', () => {
     expect(DEFAULT_SNAP_SETTINGS.enabled).toBe(true);
     expect(DEFAULT_SNAP_SETTINGS.gridSizeMm).toBe(5);
     expect(DEFAULT_SNAP_SETTINGS.types).toEqual({
@@ -58,11 +58,8 @@ describe('snapping engine and defaults', () => {
       viewScalePxPerMm: 4,
     });
     expect(resOff).toEqual({ positionMm: { x: 24.8, y: 80.2 }, kind: 'none' });
-  });
 
-  it('converts snapRadiusPx using viewScalePxPerMm and snaps to grid 5 mm', () => {
     const settings = DEFAULT_SNAP_SETTINGS; // radius = 14 px
-    // At 4 px/mm, radius = 3.5 mm -> (24.5, 79.5) is ~0.71 mm from (25, 80) -> hits
     const hit = snapPoint({
       pointMm: { x: 24.5, y: 79.5 },
       sketch: null,
@@ -75,7 +72,6 @@ describe('snapping engine and defaults', () => {
       label: 'Snap · grid 5 mm',
     });
 
-    // At 20 px/mm, radius = 0.7 mm -> (24.5, 79.5) is ~0.7071 mm > 0.7 -> misses grid
     const miss = snapPoint({
       pointMm: { x: 24.5, y: 79.5 },
       sketch: null,
@@ -96,13 +92,7 @@ describe('snapping engine and defaults', () => {
       kind: 'grid',
       label: 'Snap · grid 10 mm',
     });
-  });
 
-  it('snaps to node, first node, closing open end, midpoint, center, and intersection', () => {
-    const sketch = makeTestSketch();
-    const settings = DEFAULT_SNAP_SETTINGS;
-
-    // First node extra point
     const firstNode = snapPoint({
       pointMm: { x: -54.8, y: 105.2 },
       sketch,
@@ -121,7 +111,6 @@ describe('snapping engine and defaults', () => {
       closesLoop: true,
     });
 
-    // Closing node badge
     const closingNode = snapPoint({
       pointMm: { x: 0.4, y: 0.3 },
       sketch,
@@ -137,7 +126,6 @@ describe('snapping engine and defaults', () => {
       closesLoop: true,
     });
 
-    // Intersection at (20, 0) also happens to be midpoint of l1 and l2; midpoint tier wins over intersection
     const mid = snapPoint({
       pointMm: { x: 20.4, y: 0.2 },
       sketch,
@@ -146,7 +134,6 @@ describe('snapping engine and defaults', () => {
     });
     expect(mid).toMatchObject({ positionMm: { x: 20, y: 0 }, kind: 'midpoint' });
 
-    // Disable midpoint -> intersection wins at (20, 0)
     const noMid = toggleSnapType(settings, 'midpoint', false);
     const inter = snapPoint({
       pointMm: { x: 20.4, y: 0.2 },
@@ -160,7 +147,6 @@ describe('snapping engine and defaults', () => {
       label: 'Snap · intersection',
     });
 
-    // Center snap (exclude cCenter point so center tier fires on circle)
     const centerHit = snapPoint({
       pointMm: { x: 80.5, y: 80.2 },
       sketch,
@@ -174,12 +160,7 @@ describe('snapping engine and defaults', () => {
       targetId: 'c1',
       label: 'Snap · center',
     });
-  });
 
-  it('keeps off-by-default snap types disabled until toggled on', () => {
-    const sketch = makeTestSketch();
-    // At 8 px/mm, radius = 1.75 mm: (12, 0.5) is 2.06 mm from grid (10, 0) so grid misses,
-    // while l1 at y=0 is 0.5 mm away.
     const defaultRes = snapPoint({
       pointMm: { x: 12, y: 0.5 },
       sketch,

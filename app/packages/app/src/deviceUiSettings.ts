@@ -1,0 +1,92 @@
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import {
+  DEFAULT_SNAP_RADIUS_PX,
+  MAX_SNAP_RADIUS_PX,
+  MIN_SNAP_RADIUS_PX,
+  setSnapRadiusPx,
+} from '@3da/sketch';
+import type { AppRuntime } from './runtime';
+
+export const DISPLAY_SIZE_SCALE_KEY = '3da.ui.displaySizeScale.v1';
+export const SNAP_STRENGTH_PX_KEY = '3da.ui.snapStrengthPx.v1';
+export const MIN_DISPLAY_SIZE_SCALE = 0.7;
+export const MAX_DISPLAY_SIZE_SCALE = 1.6;
+export const DEFAULT_DISPLAY_SIZE_SCALE = 1.0;
+
+function clampNumber(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+function readStoredNumber(key: string, min: number, max: number, fallback: number): number {
+  try {
+    if (typeof localStorage === 'undefined') return fallback;
+    const raw = localStorage.getItem(key);
+    if (raw === null) return fallback;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? clampNumber(parsed, min, max) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStoredNumber(key: string, value: number): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(key, String(value));
+  } catch {
+    // Ignore private-mode or storage quota errors for UI-only preferences.
+  }
+}
+
+/** Device-local SIZE (node/glyph scale) and STR (snap radius) slider state. */
+export function useDeviceUiSettings(runtime: AppRuntime) {
+  const [sizeScale, setSizeScaleState] = useState<number>(() =>
+    readStoredNumber(
+      DISPLAY_SIZE_SCALE_KEY,
+      MIN_DISPLAY_SIZE_SCALE,
+      MAX_DISPLAY_SIZE_SCALE,
+      DEFAULT_DISPLAY_SIZE_SCALE,
+    ),
+  );
+  const snapSettings = useSyncExternalStore(
+    runtime.snapSettings.subscribe,
+    runtime.snapSettings.getSettings,
+  );
+
+  useEffect(() => {
+    const saved = readStoredNumber(
+      SNAP_STRENGTH_PX_KEY,
+      MIN_SNAP_RADIUS_PX,
+      MAX_SNAP_RADIUS_PX,
+      DEFAULT_SNAP_RADIUS_PX,
+    );
+    if (saved !== runtime.snapSettings.getSettings().snapRadiusPx) {
+      runtime.snapSettings.update((s) => setSnapRadiusPx(s, saved));
+    }
+  }, [runtime]);
+
+  const setSizeScale = useCallback((next: number) => {
+    if (!Number.isFinite(next)) return;
+    const clamped =
+      Math.round(clampNumber(next, MIN_DISPLAY_SIZE_SCALE, MAX_DISPLAY_SIZE_SCALE) * 100) / 100;
+    setSizeScaleState(clamped);
+    writeStoredNumber(DISPLAY_SIZE_SCALE_KEY, clamped);
+  }, []);
+
+  const setSnapStrengthPx = useCallback(
+    (next: number) => {
+      if (!Number.isFinite(next)) return;
+      const clamped = Math.round(clampNumber(next, MIN_SNAP_RADIUS_PX, MAX_SNAP_RADIUS_PX));
+      runtime.snapSettings.update((s) => setSnapRadiusPx(s, clamped));
+      writeStoredNumber(SNAP_STRENGTH_PX_KEY, clamped);
+    },
+    [runtime],
+  );
+
+  return {
+    sizeScale,
+    setSizeScale,
+    snapStrengthPx: snapSettings.snapRadiusPx,
+    setSnapStrengthPx,
+  };
+}

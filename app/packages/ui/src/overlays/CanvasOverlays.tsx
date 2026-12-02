@@ -56,7 +56,6 @@ export type CanvasOverlaysProps = {
   readonly liveFields: readonly LiveCanvasFieldOverlay[];
   readonly openEndBadges: readonly OpenEndBadgeOverlay[];
   readonly selectedNodePosPx: Point2D | null;
-  readonly snapBadge: { readonly text: string; readonly posPx: Point2D } | null;
   readonly editingFieldKey: string | null;
   readonly editingBuffer: string;
   readonly onTapField: (paramKey: string) => void;
@@ -147,11 +146,7 @@ function renderStatusBadges({
   profileTags,
   openEndBadges,
   selectedNodePosPx,
-  snapBadge,
-}: Pick<
-  CanvasOverlaysProps,
-  'profileTags' | 'openEndBadges' | 'selectedNodePosPx' | 'snapBadge'
->): ReactElement {
+}: Pick<CanvasOverlaysProps, 'profileTags' | 'openEndBadges' | 'selectedNodePosPx'>): ReactElement {
   return (
     <>
       {profileTags.map((tag) => (
@@ -189,19 +184,6 @@ function renderStatusBadges({
           data-testid="selected-node-tag"
         >
           Selected
-        </div>
-      ) : null}
-
-      {snapBadge ? (
-        <div
-          className="snap-badge"
-          style={{
-            left: `${(snapBadge.posPx.x + 62).toFixed(1)}px`,
-            top: `${(snapBadge.posPx.y - 24).toFixed(1)}px`,
-          }}
-          data-testid="snap-badge"
-        >
-          {snapBadge.text}
         </div>
       ) : null}
     </>

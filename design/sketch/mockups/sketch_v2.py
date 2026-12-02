@@ -43,6 +43,11 @@ def left(mode,active):
     return f'<div class="rail l">{m}{b}<div class="spacer"></div><div class="sep"></div>{btn("feat","Features")}</div>'
 right=re.search(r'(<!-- RIGHT RAIL -->.*?</div>\n</div>\n)',v2,re.S).group(1)
 right=right.replace('<div class="btn on"><svg viewBox="0 0 24 24"><path d="M5 3l12 8','<div class="btn"><svg viewBox="0 0 24 24"><path d="M5 3l12 8')
+# Sketch mode: Node and Spline join the right rail tool group (owner decision 2026-11-30); Spline is not built yet (dimmed)
+NODE='<div class="btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="8" stroke-dasharray="2 3"/></svg>Node</div>'
+SPL='<div class="btn" style="opacity:.45"><svg viewBox="0 0 24 24"><path d="M3 18c3-9 7-1 10-7s5-6 8-6"/></svg>Spline</div>'
+right_sk=right.replace('Select</div>\n','Select</div>\n '+NODE+'\n '+SPL+'\n',1)
+assert right_sk!=right
 sliders=re.search(r'(<!-- SLIDERS.*?</div></div>\n<div class="slider r">.*?</div></div>\n)',v2,re.S).group(1)
 tabs=re.search(r'(<!-- BOTTOM TABS -->.*?</div>\n</div>\n)',v2,re.S).group(1)
 cube=re.search(r'(<!-- VIEW CUBE.*?</div>\n</div>\n)',v2,re.S).group(1)
@@ -51,7 +56,7 @@ tabsk=tabs.replace('<span class="d"></span>Part 1','<span class="d"></span>Part 
 grid2d='''<svg style="position:absolute;inset:0" width="868" height="964"><defs><pattern id="g" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#2c3136" stroke-width="1"/></pattern><pattern id="G" width="120" height="120" patternUnits="userSpaceOnUse"><path d="M120 0H0V120" fill="none" stroke="#353b41" stroke-width="1"/></pattern></defs><rect width="868" height="964" fill="url(#g)"/><rect width="868" height="964" fill="url(#G)"/><path d="M0 600H868" stroke="#e5534b55" stroke-width="1.5"/><path d="M300 0V964" stroke="#57ab5a55" stroke-width="1.5"/></svg>'''
 def page(body_inner,mode,active,pill,tabsx,cubex,extra_css=''):
     return f'''<!doctype html><html><head><meta charset="utf-8"><style>{css}{extra_css}</style></head><body><div class="canvas">{body_inner}{pill}
-{left(mode,active)}{right}{sliders}{cubex}{tabsx}</div></body></html>'''
+{left(mode,active)}{right_sk if mode=='sketch' else right}{sliders}{cubex}{tabsx}</div></body></html>'''
 G='stroke="#e9ecef" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"'
 def pt(x,y,c='#e9ecef',r=4.5): return f'<circle cx="{x}" cy="{y}" r="{r}" fill="#1b1e21" stroke="{c}" stroke-width="2.2"/>'
 # ---------- Screen 1: drawing with snap + loupe
@@ -128,19 +133,17 @@ s4=f'''<svg style="position:absolute;inset:0" width="868" height="964">
 <polyline points="{fwd}" fill="none" stroke="#e9ecef" stroke-width="3"/>
 <polyline points="{top}" fill="none" stroke="#2ec4c6" stroke-width="2" stroke-dasharray="6 5"/>
 <circle cx="-200" cy="20" r="5" fill="#1b1e21" stroke="#e9ecef" stroke-width="2"/><circle cx="200" cy="-10" r="5" fill="#1b1e21" stroke="#e9ecef" stroke-width="2"/>
-<path d="M240 -20 L240 -150" stroke="#ff8a3d" stroke-width="3"/><path d="M232 -142 L240 -158 L248 -142 Z" fill="#ff8a3d"/>
-<text x="252" y="-90" fill="#ff8a3d" font-size="13" font-weight="700" font-family="Inter">20 mm</text>
 </g>
 <g transform="translate(150,830)" stroke-width="2.2"><path d="M0 0 L36 18" stroke="#e5534b"/><path d="M0 0 L-36 18" stroke="#57ab5a"/><path d="M0 0 L0 -40" stroke="#539bf5"/></g>
 </svg>
 <div class="dialog">
  <div class="row">Depth<div class="field">20.00 mm</div></div>
- <div class="row">Direction<div class="seg"><div class="sel">One side</div><div>Both</div></div></div>
+ <div class="row">Direction<div class="dirc"><div class="seg"><div class="sel">One side</div><div>Both</div></div><div class="flip">⇅</div></div></div>
  <div class="row">Thickness<div class="field act">0.00 mm</div></div>
  <div class="row">Result<div class="seg"><div class="sel">Surface</div><div style="color:#5d656c">Solid</div></div></div>
  <div class="dbtns"><div class="no">✗ Cancel</div><div class="ok">✓ OK</div></div>
 </div>'''
-pill4='<div class="pill"><b>Open sketch</b> · 0 mm makes a surface · type a thickness for a solid</div>'
+pill4='<div class="pill"><b>Open sketch</b> · 0 mm thickness makes a surface</div>'
 out={
 'sketch-1-draw-snap-loupe-v1':page(s1,'sketch','Line',pill1,tabsk,cube_top),
 'sketch-2-auto-constraints-v1':page(s2,'sketch','Line',pill2,tabsk,cube_top),
@@ -169,7 +172,7 @@ s5=grid2d+f'''<svg style="position:absolute;inset:0" width="868" height="964">
 <ellipse cx="664" cy="384" rx="34" ry="40" fill="#ffffff14" stroke="#ffffff40" stroke-width="1.5"/>
 </svg>
 <div class="fix"><div class="fx-t"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ff8a3d" stroke-width="2" stroke-linecap="round"><path d="M12 3l9 16H3z M12 10v4M12 17v.5"/></svg>Make <b>360 mm</b> a reference dimension?</div><div class="fx-b"><div class="no">Not now</div><div class="ok">✓ Apply fix</div></div></div>'''
-pill5='<div class="pill" style="border-color:#ff8a3d;white-space:normal;width:440px;text-align:center;line-height:1.45"><b style="color:#ff8a3d">Blocked:</b> the <b style="color:#ff8a3d">360 mm</b> length on Line 1 stops this point moving right. <b>Fix:</b> make it a reference dimension so the line can stretch.</div>'
+pill5='<div class="pill" style="border-color:#ff8a3d"><b style="color:#ff8a3d">Blocked:</b> 360 mm on Line 1 holds this node</div>'
 fixcss='''.fix{position:absolute;left:190px;bottom:60px;width:340px;background:var(--panel);border:1px solid #ff8a3d;border-radius:16px;padding:12px 14px;box-shadow:0 8px 24px #000a}
 .fx-t{display:flex;align-items:center;gap:8px;font-size:13.5px;margin-bottom:10px}.fx-t b{color:#ff8a3d}
 .fx-b{display:flex;gap:8px}.fx-b div{flex:1;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600}'''
@@ -216,7 +219,7 @@ def pg(body,active,pill,mode='sketch',cubex=None,tabsx=None,showcons=True,css2='
         body=(grid2d if g else '')+f'<div style="position:absolute;inset:0;transform:translateX({shift}px)">{rest}</div>'+dlg+npad
     l=sketchrail(active,showcons) if mode=='sketch' else left('part',active)
     return f'''<!doctype html><html><head><meta charset="utf-8"><style>{css}{extra}{css2}</style></head><body><div class="canvas">{body}{pill}
-{l}{right}{sliders}{cubex or (cube_top if mode=='sketch' else cube)}{tabsx or (tabsk if mode=='sketch' else tabs)}</div></body></html>'''
+{l}{right_sk if mode=='sketch' else right}{sliders}{cubex or (cube_top if mode=='sketch' else cube)}{tabsx or (tabsk if mode=='sketch' else tabs)}</div></body></html>'''
 def svg(x): return f'<svg style="position:absolute;inset:0" width="868" height="964">{x}</svg>'
 def poly(pts,closed=True,extra=''):
     tag='polygon' if closed else 'polyline'
@@ -252,14 +255,11 @@ s6=f'''<svg style="position:absolute;inset:0" width="868" height="964">
 <path d="{surf}" fill="#cfd4d9" stroke="#9aa3ab" stroke-width="1.2" transform="translate({th},{th/2})"/>
 <path d="{surf}" fill="#eef1f3" stroke="#9aa3ab" stroke-width="1.2"/>
 <polyline points="{top}" fill="none" stroke="#2ec4c6" stroke-width="2"/>
-<path d="M240 -20 L240 -150" stroke="#ff8a3d" stroke-width="3"/><path d="M232 -142 L240 -158 L248 -142 Z" fill="#ff8a3d"/>
-<text x="252" y="-90" fill="#ff8a3d" font-size="13" font-weight="700" font-family="Inter">20 mm</text>
-<path d="M-200 34 L-186 41" stroke="#ff8a3d" stroke-width="3"/><text x="-250" y="62" fill="#ff8a3d" font-size="13" font-weight="700" font-family="Inter">2 mm</text>
 </g>
 <g transform="translate(150,830)" stroke-width="2.2"><path d="M0 0 L36 18" stroke="#e5534b"/><path d="M0 0 L-36 18" stroke="#57ab5a"/><path d="M0 0 L0 -40" stroke="#539bf5"/></g></svg>
 <div class="dialog">
  <div class="row">Depth<div class="field">20.00 mm</div></div>
- <div class="row">Direction<div class="seg"><div class="sel">One side</div><div>Both</div></div></div>
+ <div class="row">Direction<div class="dirc"><div class="seg"><div class="sel">One side</div><div>Both</div></div><div class="flip">⇅</div></div></div>
  <div class="row">Thickness<div class="field act">2.00 mm</div></div>
  <div class="row">Result<div class="seg"><div style="color:#5d656c">Surface</div><div class="sel">Solid</div></div></div>
  <div class="dbtns"><div class="no">✗ Cancel</div><div class="ok">✓ OK</div></div>
@@ -288,7 +288,7 @@ s8=grid2d+svg(poly(P8)+pts(P8)+dimh(220,520,330,'')+gl(370,580,'H',True)+gl(196,
  <div class="row">Type<div class="seg"><div class="sel">Driving</div><div>Reference</div></div></div>
  <div class="dbtns"><div class="no">✗ Cancel</div><div class="ok">✓ OK</div></div>
 </div>'''
-pill8='<div class="pill"><b>Dimension</b> · still on · 300.00 went to its default spot · tap the next line</div>'
+pill8='<div class="pill"><b>Dimension</b> stays on · tap the next line</div>'
 # ---- 9: over-constraint: conflict orange, hint explains, OK greyed until resolved
 s9=grid2d+svg(poly(P8)+pts(P8)+dimh(220,520,560,'',yo=40)+dimh(220,520,330,'','bad')
  +f'<path d="M220 330H520" stroke="{OR}" stroke-width="5" opacity=".45"/><path d="M220 560H520" stroke="{OR}" stroke-width="5" opacity=".45"/>'
@@ -300,15 +300,15 @@ s9=grid2d+svg(poly(P8)+pts(P8)+dimh(220,520,560,'',yo=40)+dimh(220,520,330,'','b
  <div class="warn"><b>Over-constrained.</b> The width is already set by <b>300.00</b> on Line 3 (parallel, equal length). Change or remove one, or ✗ Cancel.</div>
  <div class="dbtns"><div class="no">✗ Cancel</div><div class="ok okdis">✓ OK</div></div>
 </div>'''
-pill9='<div class="pill" style="border-color:#ff8a3d"><b style="color:#ff8a3d">Over-constrained:</b> 300.00 on Line 3 already sets this width</div>'
+pill9='<div class="pill" style="border-color:#ff8a3d"><b style="color:#ff8a3d">Over-constrained:</b> Line 3 already sets this</div>'
 # ---- 10: empty-canvas tap after the last point: dialog shrinks to a pill, tool stays on
 s10=grid2d+svg(poly([(220,330),(460,330),(460,520),(220,520)],True,'style="stroke:#2ec4c6"')+pts([(220,520),(460,330)],TQ)
  +'<circle cx="640" cy="720" r="26" fill="#ffffff10" stroke="#ffffff40" stroke-width="1.5"/><circle cx="640" cy="720" r="40" fill="none" stroke="#ffffff22" stroke-width="1.5"/>')+lab(340,282,'W 240.00','lk')+lab(500,412,'H 190.00','lk')+'''<div class="dlpill"><div class="no">✗</div><div class="ok">✓</div><div>⤢ Rectangle</div></div>'''
-pill10='<div class="pill">Last point placed · empty tap shrank the dialog · <b>Rectangle</b> stays on</div>'
+pill10='<div class="pill">Dialog shrank · <b>Rectangle</b> stays on</div>'
 # ---- 11: Show constraints off: glyphs hidden
 P11=[(200,300),(560,300),(560,420),(380,420),(380,620),(200,620)]
 s11=grid2d+svg(poly(P11)+pts(P11))
-pill11='<div class="pill"><b>Show constraints</b> off · glyphs hidden (they always show in Constrain)</div>'
+pill11='<div class="pill press"><b>Show</b> · constraints hidden</div>'
 # ---- 12: circle (Ø typed) + 3-point arc with R and sweep
 s12=grid2d+svg(f'<circle cx="370" cy="470" r="90" {G}/>'+pt(370,470)
  +f'<path d="M370 470 L434 406" stroke="{OR}" stroke-width="1.5"/>'
@@ -321,11 +321,11 @@ s12=grid2d+svg(f'<circle cx="370" cy="470" r="90" {G}/>'+pt(370,470)
  <div class="row">Type<div class="seg"><div class="sel">3-point</div><div style="color:#5d656c">Center</div><div style="color:#5d656c">Tangent</div></div></div>
  <div class="dbtns"><div class="no">✗ Cancel</div><div class="ok">✓ OK</div></div>
 </div>'''
-pill12='<div class="pill"><b>Arc</b> · drag the middle point to bend · auto <b>tangent</b> when it starts on a line end</div>'
+pill12='<div class="pill"><b>Arc</b> · drag the middle point to bend</div>'
 # ---- 13: label styles: locked, unlocked, reference
 s13=grid2d+svg(poly(P8)+pts(P8)+dimh(220,520,330,'')+dimh(220,520,560,'','ref',40)
  +f'<path d="M520 330 L580 330 M520 560 L580 560" stroke="#8b939b" stroke-width="1.2"/><path d="M572 336V554" stroke="#8b939b" stroke-width="1.6"/>')+lab(370,280,'300.00')+lab(612,432,'230.00','un')+lab(370,590,'(300.00)','ref',False)
-pill13='<div class="pill"><b style="color:#ff8a3d">Locked</b> drives · <b>Unlocked</b> follows · <span style="color:#8b939b">(Reference)</span> only shows · tap a lock to toggle</div>'
+pill13='<div class="pill"><b style="color:#ff8a3d">Locked</b> drives · <b>Unlocked</b> follows</div>'
 # ---- 14: close an open shape by dragging an open end (loupe, snap, merge)
 Q14=[(220,560),(220,330),(500,330),(500,520)]
 s14=grid2d+svg(poly(Q14,False)+pts(Q14[1:3])
@@ -344,7 +344,7 @@ s15=f'''<svg style="position:absolute;inset:0" width="868" height="964"><g trans
 <ellipse cx="0" cy="0" rx="50" ry="25" fill="none" stroke="#e9ecef" stroke-width="2.4"/>
 <text x="-280" y="-8" fill="#8b939b" font-size="11" font-family="Inter">Top plane</text></g>
 <g transform="translate(150,830)" stroke-width="2.2"><path d="M0 0 L36 18" stroke="#e5534b"/><path d="M0 0 L-36 18" stroke="#57ab5a"/><path d="M0 0 L0 -40" stroke="#539bf5"/></g></svg>'''
-pill15='<div class="pill"><b>Sketch 1</b> · 3D view · still editable on its plane · Look at to face it</div>'
+pill15='<div class="pill">Bracket · <b>Sketch 1</b> · 3D view</div>'
 # ---- 16: Part mode: New sketch on a face or a base plane
 s16=f'''<svg style="position:absolute;inset:0" width="868" height="964"><g transform="translate(434,540)" stroke="#9aa3ab" stroke-width="1.2" stroke-linejoin="round">
 <path d="M-300 0 L0 -150 L300 0 L0 150 Z" fill="none" stroke="#454c53"/>
@@ -370,5 +370,14 @@ out.update({
 'sketch-15-sketch-in-3d-view-v1':pg(s15,'none',pill15),
 'sketch-16-new-sketch-on-face-v1':pg(s16,'none',pill16,mode='part'),
 })
+SHOWMENU='''<div style="position:absolute;right:84px;top:470px;width:200px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 8px 22px #000a;font-size:12.5px">
+ <div style="padding:6px 10px 4px;font-size:10.5px;color:var(--dim);font-weight:600;letter-spacing:.04em">SHOW</div>
+ <div style="height:40px;display:flex;align-items:center;gap:10px;padding:0 10px;border-radius:9px"><span style="width:18px;height:18px;border-radius:5px;background:var(--tq);color:#0d1f20;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700">✓</span>Sketch dimensions</div>
+ <div style="height:40px;display:flex;align-items:center;gap:10px;padding:0 10px;border-radius:9px;background:var(--panel2)"><span style="width:18px;height:18px;border-radius:5px;border:1.5px solid #6f777e"></span>Constraints</div>
+</div>'''
+SHOWBTN='<div class="btn"><svg viewBox="0 0 24 24"><path d="M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/></svg>Show</div>'
+k11='sketch-11-show-constraints-off-v1'
+assert SHOWBTN in out[k11]
+out[k11]=out[k11].replace(SHOWBTN,SHOWBTN.replace('class="btn"','class="btn on"')).replace('</div></body></html>','<style>.slider.r{display:none}</style>'+SHOWMENU+'</div></body></html>')
 for k,v in out.items(): open(os.path.join(HERE,f'{k}.html'),'w').write(v)
 print(len(out),'pages')

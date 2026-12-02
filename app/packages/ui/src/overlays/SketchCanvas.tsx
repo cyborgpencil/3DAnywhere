@@ -224,7 +224,7 @@ function renderPreviewGeometry(scene: SketchSceneData): ReactElement {
   );
 }
 
-function renderNodesAndSnap(scene: SketchSceneData): ReactElement {
+function renderNodesAndSnap(scene: SketchSceneData, nodeScale: number): ReactElement {
   return (
     <>
       {scene.appliedPoints.map((pt) => (
@@ -233,7 +233,7 @@ function renderNodesAndSnap(scene: SketchSceneData): ReactElement {
             <circle
               cx={pt.posPx.x}
               cy={pt.posPx.y}
-              r={14}
+              r={14 * nodeScale}
               fill="none"
               stroke="#ff9145"
               strokeWidth={2}
@@ -244,18 +244,24 @@ function renderNodesAndSnap(scene: SketchSceneData): ReactElement {
             <circle
               cx={pt.posPx.x}
               cy={pt.posPx.y}
-              r={17}
+              r={17 * nodeScale}
               fill="#1fd1c1"
               fillOpacity={pt.selected || pt.highlighted ? 0.22 : 0.12}
               stroke="#1fd1c1"
               strokeWidth={pt.selected || pt.highlighted ? 2.4 : 1.4}
             />
           ) : null}
-          <circle cx={pt.posPx.x} cy={pt.posPx.y} r={9} fill="#1fd1c1" fillOpacity={0.18} />
           <circle
             cx={pt.posPx.x}
             cy={pt.posPx.y}
-            r={5.5}
+            r={9 * nodeScale}
+            fill="#1fd1c1"
+            fillOpacity={0.18}
+          />
+          <circle
+            cx={pt.posPx.x}
+            cy={pt.posPx.y}
+            r={5.5 * nodeScale}
             fill={pt.construction ? '#8d939b' : '#1fd1c1'}
             stroke="#0b0d0f"
             strokeWidth={2}
@@ -265,11 +271,17 @@ function renderNodesAndSnap(scene: SketchSceneData): ReactElement {
 
       {scene.previewPoints.map((pt) => (
         <g key={pt.id}>
-          <circle cx={pt.posPx.x} cy={pt.posPx.y} r={9} fill="#1fd1c1" fillOpacity={0.18} />
           <circle
             cx={pt.posPx.x}
             cy={pt.posPx.y}
-            r={5.5}
+            r={9 * nodeScale}
+            fill="#1fd1c1"
+            fillOpacity={0.18}
+          />
+          <circle
+            cx={pt.posPx.x}
+            cy={pt.posPx.y}
+            r={5.5 * nodeScale}
             fill="#1fd1c1"
             stroke="#0b0d0f"
             strokeWidth={2}
@@ -291,11 +303,11 @@ function renderNodesAndSnap(scene: SketchSceneData): ReactElement {
   );
 }
 
-function renderPreviewAndNodes(scene: SketchSceneData): ReactElement {
+function renderPreviewAndNodes(scene: SketchSceneData, nodeScale: number): ReactElement {
   return (
     <>
       {renderPreviewGeometry(scene)}
-      {renderNodesAndSnap(scene)}
+      {renderNodesAndSnap(scene, nodeScale)}
     </>
   );
 }
@@ -361,9 +373,11 @@ function renderGridAndAxes(scene: SketchSceneData): ReactElement {
 export function SketchCanvas({
   scene,
   visible = true,
+  nodeSizeScale = 1,
 }: {
   readonly scene: SketchSceneData;
   readonly visible?: boolean | undefined;
+  readonly nodeSizeScale?: number | undefined;
 }): ReactElement {
   const { width, height } = scene.viewport;
   const loupeCenter = scene.loupeTargetPx
@@ -403,7 +417,7 @@ export function SketchCanvas({
       {scene.dimensionLeaders && scene.dimensionLeaders.length > 0 ? (
         <DimensionLeaderGroup leaders={scene.dimensionLeaders} />
       ) : null}
-      {renderPreviewAndNodes(scene)}
+      {renderPreviewAndNodes(scene, nodeSizeScale)}
 
       {loupeCenter && scene.loupeTargetPx ? (
         <g data-testid="close-gap-loupe">
@@ -419,7 +433,7 @@ export function SketchCanvas({
               transform={`translate(${loupeCenter.x.toFixed(1)} ${loupeCenter.y.toFixed(1)}) scale(${String(loupeZoom)}) translate(${(-scene.loupeTargetPx.x).toFixed(1)} ${(-scene.loupeTargetPx.y).toFixed(1)})`}
             >
               {renderPointsAndLines(scene)}
-              {renderPreviewAndNodes(scene)}
+              {renderPreviewAndNodes(scene, nodeSizeScale)}
             </g>
           </g>
           <circle

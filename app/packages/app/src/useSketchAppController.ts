@@ -1,23 +1,33 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import type { Tool } from '@3da/core';
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { setActiveComponentCommand, type Tool } from '@3da/core';
 import {
-  getDefaultLayoutRegions,
   useBackNavigation,
+  type BottomTabItem,
   type OpenMenuKind,
-  type PopupPosition,
   type SketchScreenProps,
 } from '@3da/ui';
-import { formatViewLabel } from '../../features/view-cube/src/index';
+import { useDeviceUiSettings } from './deviceUiSettings';
+import { useProjectFiles } from './files/useProjectFiles';
+import { composeModelScreenProps } from './model/composeModelScreen';
+import { createExtrudeNumberPadBridge, isExtrudePadInvalid } from './model/extrudeNumberPad';
+import { useModelWorkspace, type ModelWorkspace } from './model/useModelWorkspace';
+import { useOutliner, type OutlinerWorkspace } from './outliner/useOutliner';
 import type { AppRuntime } from './runtime';
 import {
-  buildPanelAndDialogProps,
+  activatePartMode,
+  activateSketchView,
+  buildBottomTabItems,
   buildRailAndMenuCallbacks,
   createBackActionExecutor,
+  resolveSketchToReopen,
   useIdleMergeToast,
+  useLastEditedSketchTracker,
   useRuntimeSubscriptions,
   useToastNotifier,
+  useUiOverlayState,
   type SketchToolHandlers,
 } from './sketchControllerHelpers';
+import { assembleSketchScreenProps } from './sketchScreenAssembler';
 import { buildRailToolGroups, buildSketchViewportModel } from './sketchViewModel';
 import {
   useNumberPadControls,
@@ -25,17 +35,13 @@ import {
   type CustomNumberPadBridge,
   type PendingLeave,
 } from './useSketchNumberPad';
-import { useStep2Controller } from './useStep2Controller';
 import { useRailAndViewChrome } from './useSketchViewChrome';
-import { useModelWorkspace } from './model/useModelWorkspace';
-import { composeModelScreenProps } from './model/composeModelScreen';
-import { useOutliner } from './outliner/useOutliner';
-import { useProjectFiles } from './files/useProjectFiles';
+import { useStep2Controller } from './useStep2Controller';
 
 function formatApplyToast(label: string, isClosed: boolean, wasOver: boolean): string {
-  if (wasOver) return `Added as reference · ${label} stays on`;
-  if (isClosed) return `Applied · closed shape · ${label} stays on`;
-  return `Applied · ${label} stays on · tap ${label} again to leave`;
+  if (wasOver) return `Reference · ${label} stays on`;
+  if (isClosed) return `Applied · closed · ${label} stays on`;
+  return `Applied · ${label} stays on`;
 }
 
 function useSketchToolHandlers(deps: {
@@ -45,11 +51,9 @@ function useSketchToolHandlers(deps: {
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly setOpenMenu: (m: OpenMenuKind) => void;
   readonly setPopupCollapsed: (v: boolean) => void;
-  readonly setPopupPos: (pos: PopupPosition | null) => void;
   readonly setPendingLeave: (p: PendingLeave) => void;
 }): SketchToolHandlers {
-  const { runtime, pad, step2, showToast, setOpenMenu, setPopupCollapsed, setPopupPos } = deps;
-  const { setPendingLeave } = deps;
+  const { runtime, pad, step2, showToast, setOpenMenu, setPopupCollapsed, setPendingLeave } = deps;
 
   const requestLeaveOrSwitch = useCallback(
     (nextToolId: string | null) => {
@@ -57,6 +61,7 @@ function useSketchToolHandlers(deps: {
       step2.cancelEditDimension();
       step2.clearSelection();
       setOpenMenu('none');
+      setPopupCollapsed(false);
       const targetId = runtime.toolManager.getActiveTool()?.id === nextToolId ? null : nextToolId;
       if (targetId !== null) runtime.idleNodeController.clearSelection();
       const res =
@@ -69,18 +74,15 @@ function useSketchToolHandlers(deps: {
         );
         return;
       }
-      setPopupCollapsed(false);
-      setPopupPos(null);
     },
-    [pad, runtime, setOpenMenu, setPendingLeave, setPopupCollapsed, setPopupPos, step2],
+    [pad, runtime, setOpenMenu, setPendingLeave, setPopupCollapsed, step2],
   );
 
   const handleApply = useCallback(() => {
     pad.flushPad();
     const snap = runtime.toolManager.getSnapshot();
     if (snap.preview?.overConstraint) {
-      // ✓ Apply stays greyed while a size conflicts (DESIGN.md §8); ✗ Cancel drops it.
-      showToast('Over-constrained · change a value, or ✗ Cancel to drop it', 'warn');
+      showToast('Conflict · change value or Cancel', 'warn');
       return;
     }
     if (runtime.toolManager.apply()) {
@@ -114,36 +116,18 @@ function useSketchToolHandlers(deps: {
   };
 }
 
-function useUiOverlayState() {
-  const [openMenu, setOpenMenu] = useState<OpenMenuKind>('none');
-  const [popupCollapsed, setPopupCollapsed] = useState(false);
-  const [popupPos, setPopupPos] = useState<PopupPosition | null>(null);
-  const [pendingLeave, setPendingLeave] = useState<PendingLeave>(null);
-  const [leaveAppPromptOpen, setLeaveAppPromptOpen] = useState(false);
-  return {
-    openMenu,
-    setOpenMenu,
-    popupCollapsed,
-    setPopupCollapsed,
-    popupPos,
-    setPopupPos,
-    pendingLeave,
-    setPendingLeave,
-    leaveAppPromptOpen,
-    setLeaveAppPromptOpen,
-  };
-}
-
-function useUiOverlayWiring(
-  runtime: AppRuntime,
-  rt: ReturnType<typeof useRuntimeSubscriptions>,
-  activeTool: Tool | null,
-  numericFieldKeys: readonly string[],
-  step2: ReturnType<typeof useStep2Controller>,
-  showToast: (text: string, tone?: 'success' | 'warn') => void,
-) {
-  const uiState = useUiOverlayState();
-  const customBridge = useMemo<CustomNumberPadBridge>(
+function useUiBridgesAndBackNav(deps: {
+  readonly runtime: AppRuntime;
+  readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
+  readonly activeTool: Tool | null;
+  readonly numericFieldKeys: readonly string[];
+  readonly step2: ReturnType<typeof useStep2Controller>;
+  readonly modelUi: ModelWorkspace;
+  readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+  readonly uiState: ReturnType<typeof useUiOverlayState>;
+}) {
+  const { runtime, rt, numericFieldKeys, step2, modelUi, showToast, uiState } = deps;
+  const dimBridge = useMemo<CustomNumberPadBridge>(
     () => ({
       isActive: step2.isEditingDimension,
       getSpec: step2.getEditDimFieldSpec,
@@ -151,7 +135,18 @@ function useUiOverlayWiring(
     }),
     [step2.getEditDimFieldSpec, step2.isEditingDimension, step2.updateEditDimFieldValue],
   );
-  const pad = useNumberPadControls(runtime, numericFieldKeys, customBridge);
+  const extrudeBridge = useMemo<CustomNumberPadBridge>(
+    () =>
+      createExtrudeNumberPadBridge({
+        isOpen: () => modelUi.extrudeOpen,
+        getDraft: () => modelUi.draft,
+        isOpenSketch: () => modelUi.openSketch,
+        getUnits: () => runtime.store.getDocument().units,
+        updateDraft: modelUi.updateExtrudeDraft,
+      }),
+    [modelUi.draft, modelUi.extrudeOpen, modelUi.openSketch, modelUi.updateExtrudeDraft, runtime],
+  );
+  const pad = useNumberPadControls(runtime, numericFieldKeys, [dimBridge, extrudeBridge]);
   const handlers = useSketchToolHandlers({ runtime, pad, step2, showToast, ...uiState });
   const backNav = useBackNavigation({
     getState: () => ({
@@ -170,12 +165,52 @@ function useUiOverlayWiring(
       handlers.requestLeaveOrSwitch,
     ),
   });
+  return { pad, handlers, backNav };
+}
+
+function useUiOverlayWiring(
+  runtime: AppRuntime,
+  rt: ReturnType<typeof useRuntimeSubscriptions>,
+  activeTool: Tool | null,
+  numericFieldKeys: readonly string[],
+  step2: ReturnType<typeof useStep2Controller>,
+  modelUi: ModelWorkspace,
+  outliner: OutlinerWorkspace,
+  onExportProject: (() => void) | undefined,
+  showToast: (text: string, tone?: 'success' | 'warn') => void,
+  onExtrudeShortcut: () => void,
+) {
+  const uiState = useUiOverlayState();
+  const { setPopupCollapsed } = uiState;
+  useEffect(() => {
+    if (!rt.toolSnapshot.activeToolId) {
+      setPopupCollapsed(false);
+    }
+  }, [rt.toolSnapshot.activeToolId, setPopupCollapsed]);
+  const { pad, handlers, backNav } = useUiBridgesAndBackNav({
+    runtime,
+    rt,
+    activeTool,
+    numericFieldKeys,
+    step2,
+    modelUi,
+    showToast,
+    uiState,
+  });
+  const extrudePadInvalid = isExtrudePadInvalid(pad.padState);
   useRuntimeActionHooks({
     runtime,
     activeTool,
+    hasActiveSketch: rt.doc.activeSketchId !== null,
+    canExtrude: modelUi.hasExtrudeProfile,
+    canUndo: rt.history.sessionCanUndo || rt.history.canUndo,
+    canRedo: rt.history.sessionCanRedo || rt.history.canRedo,
+    outlinerOpen: outliner.open,
     ...uiState,
     padOpen: pad.padState !== null,
     editingDimActive: step2.effectiveEditingDim !== null,
+    extrudeOpen: modelUi.extrudeOpen,
+    canApplyExtrude: modelUi.canApplyExtrude && !extrudePadInvalid,
     hasSelectedConstraint: step2.effectiveSelectedConstraintId !== null,
     paramValues: rt.toolSnapshot.paramValues,
     preview: rt.toolSnapshot.preview,
@@ -190,73 +225,155 @@ function useUiOverlayWiring(
       pad.clearPad();
       step2.cancelEditDimension();
     },
+    applyExtrude: () => {
+      pad.flushPad();
+      modelUi.applyExtrude();
+    },
+    cancelExtrude: () => {
+      pad.clearPad();
+      modelUi.cancelExtrude();
+    },
+    onCloseOutliner: outliner.close,
+    onExportProject,
+    onExtrudeTap: onExtrudeShortcut,
+    showToast,
     ...handlers,
   });
   return { ...uiState, pad, handlers, backNav };
 }
 
-function assembleSketchScreenProps(deps: {
+function useModeAndTabHandlers(deps: {
+  readonly runtime: AppRuntime;
+  readonly modelUi: ReturnType<typeof useModelWorkspace>;
+  readonly outliner: ReturnType<typeof useOutliner>;
+  readonly step2: ReturnType<typeof useStep2Controller>;
+  readonly ui: ReturnType<typeof useUiOverlayWiring>;
+  readonly lastEditedRef: ReturnType<typeof useLastEditedSketchTracker>;
+}) {
+  const { runtime, modelUi, outliner, step2, ui, lastEditedRef } = deps;
+
+  const onSelectModePart = useCallback(() => {
+    ui.pad.clearPad();
+    step2.cancelEditDimension();
+    step2.clearSelection();
+    ui.setOpenMenu('none');
+    activatePartMode(runtime);
+    modelUi.setAppMode('model');
+  }, [modelUi, runtime, step2, ui]);
+
+  const onSelectModeSketch = useCallback(() => {
+    ui.pad.clearPad();
+    step2.cancelEditDimension();
+    step2.clearSelection();
+    modelUi.cancelExtrude();
+    ui.setOpenMenu('none');
+    const target = resolveSketchToReopen(runtime, outliner.selectedSketchId, lastEditedRef.current);
+    if (target) {
+      activateSketchView(runtime, target);
+      modelUi.setAppMode('sketch');
+    } else {
+      ui.setOpenMenu('new-sketch');
+    }
+  }, [lastEditedRef, modelUi, outliner.selectedSketchId, runtime, step2, ui]);
+
+  const onSelectIdle = useCallback(() => {
+    modelUi.cancelExtrude();
+    ui.handlers.requestLeaveOrSwitch(null);
+  }, [modelUi, ui.handlers]);
+
+  const onSelectBottomTab = useCallback(
+    (tab: BottomTabItem) => {
+      if (tab.kind === 'sketch') {
+        onSelectModeSketch();
+        return;
+      }
+      if (tab.id !== runtime.store.getDocument().activeComponentId) {
+        runtime.store.dispatch(setActiveComponentCommand(tab.id));
+      }
+      onSelectModePart();
+    },
+    [onSelectModePart, onSelectModeSketch, runtime],
+  );
+
+  return { onSelectModePart, onSelectModeSketch, onSelectIdle, onSelectBottomTab };
+}
+
+function useControllerScreenProps(deps: {
   readonly runtime: AppRuntime;
   readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
   readonly toast: ReturnType<typeof useToastNotifier>['toast'];
+  readonly showToast: ReturnType<typeof useToastNotifier>['showToast'];
   readonly activeTool: Tool | null;
   readonly numericFieldKeys: readonly string[];
   readonly step2: ReturnType<typeof useStep2Controller>;
   readonly ui: ReturnType<typeof useUiOverlayWiring>;
-  readonly vm: ReturnType<typeof buildSketchViewportModel>;
-  readonly visibleToolLabel: string | null;
-  readonly railGroups: ReturnType<typeof buildRailToolGroups>;
-  readonly defaultRegions: ReturnType<typeof getDefaultLayoutRegions>;
-  readonly railCallbacks: ReturnType<typeof buildRailAndMenuCallbacks>;
-  readonly chrome: ReturnType<typeof useRailAndViewChrome>;
-  readonly showSketchDimensions: boolean;
-  readonly onToggleShowSketchDimensions: () => void;
-}): Omit<
-  SketchScreenProps,
-  'canvasRef' | 'updatePrompt' | 'recoveryPrompt' | 'storageFullBanner' | 'extraChildren'
-> & { readonly viewChrome: ReactNode } {
-  return {
-    viewport: deps.rt.viewport,
-    projectName: deps.rt.doc.name,
-    sketchName: deps.vm.sketchName,
-    activeToolLabel: deps.visibleToolLabel,
-    viewLabel: formatViewLabel(deps.rt.camera),
-    viewMode: deps.chrome.viewMode,
-    inputStatusLabel: deps.visibleToolLabel ? '1 finger draws (tool on)' : '1 finger selects node',
-    hint: deps.vm.hint,
+  readonly modelUi: ReturnType<typeof useModelWorkspace>;
+  readonly outliner: ReturnType<typeof useOutliner>;
+  readonly files: ReturnType<typeof useProjectFiles>;
+  readonly uiMode: 'sketch' | 'part';
+  readonly deviceUi: ReturnType<typeof useDeviceUiSettings>;
+  readonly modeHandlers: ReturnType<typeof useModeAndTabHandlers>;
+}) {
+  const { runtime, rt, activeTool, step2, ui, modelUi, outliner, files, uiMode } = deps;
+  const vm = buildSketchViewportModel({
+    doc: rt.doc,
+    camera: rt.camera,
+    viewport: rt.viewport,
+    gridSizeMm: rt.snapSettings.gridSizeMm,
+    toolSnapshot: rt.toolSnapshot,
+    idleNode: rt.idleNode,
+    lastInputDevice: rt.lastInputDevice,
+    constraintIconsVisible: step2.effectiveConstraintIconsVisible,
+    selectedConstraintId: step2.effectiveSelectedConstraintId,
+    editContext: step2.editContext,
+    showSketchDimensions: step2.showSketchDimensions,
+  });
+  const visibleToolLabel =
+    activeTool && activeTool.rail.group !== 'hidden' ? rt.toolSnapshot.activeToolLabel : null;
+  const railCallbacks = buildRailAndMenuCallbacks({
+    runtime,
+    setOpenMenu: ui.setOpenMenu,
+    pad: ui.pad,
+    step2,
+    handlers: ui.handlers,
+  });
+  const chrome = useRailAndViewChrome({
+    runtime,
+    rt,
+    openMenu: ui.openMenu,
+    setOpenMenu: ui.setOpenMenu,
+    railCallbacks,
+    showToast: deps.showToast,
+    solids: modelUi.solids,
+    selectedSolids: modelUi.selectedSolids,
+    onButtonHint: ui.setButtonHint,
+  });
+  const assembled = assembleSketchScreenProps({
+    runtime,
+    rt,
     toast: deps.toast,
-    openMenu: deps.ui.openMenu,
-    constraintIconsVisible: deps.step2.effectiveConstraintIconsVisible,
-    constraintIconsForcedOn: deps.step2.constraintIconsForcedOn,
-    showSketchDimensions: deps.showSketchDimensions,
-    onToggleShowSketchDimensions: deps.onToggleShowSketchDimensions,
-    upperTools: deps.railGroups.upper,
-    lowerTools: deps.railGroups.lower,
-    canUndo: deps.rt.history.sessionCanUndo || deps.rt.history.canUndo,
-    canRedo: deps.rt.history.sessionCanRedo || deps.rt.history.canRedo,
-    hasClosedProfile: deps.vm.hasClosedProfile,
-    hasExtrudableGeometry: deps.vm.hasExtrudableGeometry,
-    hasActiveSketch: deps.rt.doc.activeSketchId !== null,
-    snapSettings: deps.rt.snapSettings,
-    scene: deps.vm.scene,
-    overlays: deps.vm.overlays,
-    canvasUnderlay: deps.chrome.canvasUnderlay,
-    viewChrome: deps.chrome.viewChrome,
-    viewTools: deps.chrome.viewTools,
-    ...buildPanelAndDialogProps({
-      runtime: deps.runtime,
-      rt: deps.rt,
-      defaultRegions: deps.defaultRegions,
-      activeTool: deps.activeTool,
-      numericFieldKeys: deps.numericFieldKeys,
-      step2: deps.step2,
-      ...deps.ui,
-    }),
-    ...deps.railCallbacks,
-  };
+    activeTool,
+    numericFieldKeys: deps.numericFieldKeys,
+    step2,
+    ui,
+    vm,
+    visibleToolLabel,
+    leftTools: buildRailToolGroups(runtime.registry.list(), rt.toolSnapshot.activeToolId),
+    railCallbacks,
+    chrome,
+    uiMode,
+    bottomTabs: buildBottomTabItems(rt.doc, uiMode),
+    showSketchDimensions: step2.showSketchDimensions,
+    sizeScale: deps.deviceUi.sizeScale,
+    snapStrengthPx: deps.deviceUi.snapStrengthPx,
+    onChangeSizeScale: deps.deviceUi.setSizeScale,
+    onChangeSnapStrengthPx: deps.deviceUi.setSnapStrengthPx,
+    ...deps.modeHandlers,
+  });
+  return composeModelScreenProps(assembled, modelUi, ui.pad, ui.setOpenMenu, outliner, files);
 }
 
-/** Coordinates Step 1 & Step 2 sketch UI state, number pad, back-order navigation, and runtime actions. */
+/** Coordinates main UI v2 sketch/part shell, number pad, back-order navigation, and runtime actions. */
 export function useSketchAppController(
   runtime: AppRuntime,
 ): Omit<
@@ -273,66 +390,60 @@ export function useSketchAppController(
     activeToolId: rt.toolSnapshot.activeToolId,
     showToast,
   });
+  const modelUi = useModelWorkspace(runtime, showToast);
+  const outliner = useOutliner(runtime);
+  const files = useProjectFiles(runtime, showToast);
+  const deviceUi = useDeviceUiSettings(runtime);
   const numericFieldKeys =
     activeTool?.params.filter((p) => p.kind !== 'boolean' && p.kind !== 'enum').map((p) => p.key) ??
     [];
-  const ui = useUiOverlayWiring(runtime, rt, activeTool, numericFieldKeys, step2, showToast);
-  const vm = buildSketchViewportModel({
-    doc: rt.doc,
-    camera: rt.camera,
-    viewport: rt.viewport,
-    gridSizeMm: rt.snapSettings.gridSizeMm,
-    toolSnapshot: rt.toolSnapshot,
-    idleNode: rt.idleNode,
-    lastInputDevice: rt.lastInputDevice,
-    constraintIconsVisible: step2.effectiveConstraintIconsVisible,
-    selectedConstraintId: step2.effectiveSelectedConstraintId,
-    editContext: step2.editContext,
-    showSketchDimensions: step2.showSketchDimensions,
-  });
-  const visibleToolLabel =
-    activeTool && activeTool.rail.group !== 'hidden' ? rt.toolSnapshot.activeToolLabel : null;
-  const railGroups = buildRailToolGroups(runtime.registry.list(), rt.toolSnapshot.activeToolId);
-  const defaultRegions = getDefaultLayoutRegions(rt.viewport);
-  const railCallbacks = buildRailAndMenuCallbacks({
-    runtime,
-    openMenu: ui.openMenu,
-    setOpenMenu: ui.setOpenMenu,
-    pad: ui.pad,
-    step2,
-    handlers: ui.handlers,
-  });
-  const modelUi = useModelWorkspace(runtime, showToast);
-  const outliner = useOutliner(runtime);
-  const files = useProjectFiles(runtime, showToast, () => {
-    ui.setOpenMenu('more');
-  });
-  const chrome = useRailAndViewChrome({
+  const extrudeShortcutRef = useRef<() => void>(() => undefined);
+  const ui = useUiOverlayWiring(
     runtime,
     rt,
-    openMenu: ui.openMenu,
-    setOpenMenu: ui.setOpenMenu,
-    railCallbacks,
+    activeTool,
+    numericFieldKeys,
+    step2,
+    modelUi,
+    outliner,
+    files.fileMenu.onExportProject,
     showToast,
-    solids: modelUi.solids,
-    selectedSolids: modelUi.selectedSolids,
+    () => {
+      extrudeShortcutRef.current();
+    },
+  );
+  extrudeShortcutRef.current = () => {
+    if (modelUi.hasExtrudeProfile) {
+      ui.pad.clearPad();
+      ui.setOpenMenu('none');
+      modelUi.onExtrudeTap();
+    }
+  };
+  const lastEditedRef = useLastEditedSketchTracker(rt.doc.id, rt.doc.activeSketchId);
+  const uiMode: 'sketch' | 'part' =
+    rt.doc.activeSketchId !== null && !modelUi.extrudeOpen ? 'sketch' : 'part';
+  const modeHandlers = useModeAndTabHandlers({
+    runtime,
+    modelUi,
+    outliner,
+    step2,
+    ui,
+    lastEditedRef,
   });
-  const assembled = assembleSketchScreenProps({
+  return useControllerScreenProps({
     runtime,
     rt,
     toast,
+    showToast,
     activeTool,
     numericFieldKeys,
     step2,
     ui,
-    vm,
-    visibleToolLabel,
-    railGroups,
-    defaultRegions,
-    railCallbacks,
-    chrome,
-    showSketchDimensions: step2.showSketchDimensions,
-    onToggleShowSketchDimensions: step2.onToggleShowSketchDimensions,
+    modelUi,
+    outliner,
+    files,
+    uiMode,
+    deviceUi,
+    modeHandlers,
   });
-  return composeModelScreenProps(assembled, runtime, modelUi, ui.setOpenMenu, outliner, files);
 }
