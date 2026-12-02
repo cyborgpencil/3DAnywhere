@@ -1,3 +1,4 @@
+export { BlockedMovePrompt, type BlockedMovePromptProps } from './BlockedMovePrompt';
 export { CanvasContextMenu, type CanvasContextMenuProps } from './CanvasContextMenu';
 export {
   collectFocusableElements,

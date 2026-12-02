@@ -381,6 +381,7 @@ function createRuntimeServices(
     projectToSketch,
     snap,
     getViewScalePxPerMm: getViewScale,
+    solver: solverBridge.solver,
   });
   const viewLock = createViewLockStore(store);
   const normalizer = createInputNormalizer({

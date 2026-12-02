@@ -5,13 +5,13 @@ import { NumberPad, type NumberPadKey, type NumberPadState } from '../numberpad'
 import {
   AxisTriad,
   CanvasOverlays,
-  DimensionArrowDefs,
-  DimensionLeaderGroup,
+  OffAxisSketchOverlay,
   SketchCanvas,
   type CanvasOverlaysProps,
   type SketchSceneData,
 } from '../overlays';
 import {
+  BlockedMovePrompt,
   CanvasContextMenu,
   FilesMenu,
   LeaveAppDialog,
@@ -21,6 +21,7 @@ import {
   SnapMenu,
   ToolPill,
   ToolPopup,
+  type BlockedMovePromptProps,
   type ConstrainGridProps,
   type FileActionsMenuProps,
   type OverConstraintBannerProps,
@@ -140,6 +141,7 @@ export type SketchScreenProps = Omit<
     readonly onStay: () => void;
     readonly onConfirmLeave: () => void;
   };
+  readonly blockedMovePrompt?: BlockedMovePromptProps | undefined;
   readonly timeline?: TimelineStripProps | undefined;
   readonly outlinerOpen?: boolean | undefined;
   readonly sizeScale: number;
@@ -312,21 +314,6 @@ function renderOpenMenuPanel(props: SketchScreenProps): ReactElement | null {
   );
 }
 
-function OffAxisDimensionLeaders(props: {
-  readonly visible: boolean;
-  readonly leaders: SketchSceneData['dimensionLeaders'];
-}): ReactElement | null {
-  if (!props.visible || !props.leaders || props.leaders.length === 0) {
-    return null;
-  }
-  return (
-    <svg className="sketch-svg" data-testid="dimension-leaders-svg" aria-hidden="true">
-      <DimensionArrowDefs />
-      <DimensionLeaderGroup leaders={props.leaders} />
-    </svg>
-  );
-}
-
 function SketchScreenSideControls(props: SketchScreenProps): ReactElement {
   return (
     <>
@@ -433,6 +420,8 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
       viewport={props.viewport}
       canvasCursor={props.canvasCursor}
       onPointerDevice={props.onPointerDevice}
+      dragBlocked={props.dragBlocked}
+      dragBlockerIds={props.dragBlockerIds}
       onCanvasContextMenu={(event) => {
         event.preventDefault();
         if (!props.onCanvasContextMenu) return;
@@ -454,9 +443,13 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
             visible={props.viewMode === 'sketch'}
             nodeSizeScale={props.sizeScale}
           />
-          <OffAxisDimensionLeaders
+          <OffAxisSketchOverlay
             visible={props.viewMode === '3d-view'}
             leaders={props.scene.dimensionLeaders}
+            openEndBadges={props.overlays.openEndBadges}
+            snap={props.scene.snap}
+            blockedDrag={props.scene.blockedDrag}
+            nodeSizeScale={props.sizeScale}
           />
           {props.canvasInteractionLayer}
         </>
@@ -484,6 +477,7 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
           onDone={props.numberPad.onDone}
         />
       ) : null}
+      {props.blockedMovePrompt ? <BlockedMovePrompt {...props.blockedMovePrompt} /> : null}
       <LeaveToolDialog {...props.leaveToolPrompt} />
       <LeaveAppDialog {...props.leaveAppPrompt} />
       {props.extraChildren}

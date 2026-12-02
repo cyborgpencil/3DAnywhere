@@ -175,3 +175,27 @@ export function clampPopupPosition(
 
   return { x: Math.round(nextX), y: Math.round(nextY) };
 }
+
+/** Computes the expected bounding box of the blocked-move auto-fix prompt across viewports. */
+export function getBlockedMovePromptRect(viewport: ViewportSize): LayoutRect {
+  const scale = computeShellScale(viewport);
+  if (viewport.width >= 1000) {
+    const width = Math.round(316 * scale);
+    const height = Math.round(108 * scale);
+    const bottomClear = Math.round((52 + 4) * scale);
+    return {
+      x: Math.round((viewport.width - width) / 2),
+      y: Math.max(TOP_CLEAR_Y + 8, viewport.height - bottomClear - height),
+      width,
+      height,
+    };
+  }
+  const width = Math.min(280, Math.max(0, viewport.width - 172));
+  const height = 108;
+  return {
+    x: POPUP_LEFT,
+    y: Math.max(TOP_CLEAR_Y + 8, viewport.height - BOTTOM_CLEARANCE - height),
+    width,
+    height,
+  };
+}

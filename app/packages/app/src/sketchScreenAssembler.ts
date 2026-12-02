@@ -74,8 +74,11 @@ export function assembleSketchScreenProps(
     },
     canvasCursor: resolveCanvasCursor(rt.toolSnapshot.activeToolId, rt.idleNode),
     onPointerDevice: deps.runtime.setLastInputDevice,
+    dragBlocked: Boolean(rt.idleNode.dragState?.blocked),
+    dragBlockerIds: rt.idleNode.dragState?.blockerIds ?? [],
     contextMenuPos: ui.contextMenuPos,
     onCanvasContextMenu: (pos) => {
+      deps.runtime.idleNodeController.dismissPendingBlockedFix();
       ui.setButtonHint(null);
       deps.step2.clearSelection();
       ui.setContextMenuPos(pos);

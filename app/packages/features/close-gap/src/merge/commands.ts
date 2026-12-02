@@ -1,21 +1,22 @@
 import {
   deleteSketchConstraintCommand,
   mergeSketchPointsCommand,
+  updateSketchCircleCommand,
   updateSketchDimensionCommand,
   updateSketchPointCommand,
   type Command,
   type NodeId,
-  type SketchDimension,
   type SketchEntity,
   type SketchNode,
   type Vec2Mm,
 } from '@3da/core';
 import {
-  collectIncidentDimensionsForPoint,
-  computeLineMetrics,
+  buildApplySolveCommands,
   distanceMm,
+  measureDimensionValue,
   roundCoordMm,
 } from '@3da/sketch';
+import type { SolvedDragResult } from './solvedDrag';
 
 export type NodeEditCommandsResult = {
   readonly commands: readonly Command[];
@@ -24,6 +25,20 @@ export type NodeEditCommandsResult = {
 };
 
 const AXIS_TOL_DEG = 0.01;
+const EPS_MM = 1e-4;
+
+function resolvePointPos(
+  entities: Readonly<Record<NodeId, SketchEntity>>,
+  id: NodeId,
+  movingPointId: NodeId,
+  nextPosMm: Vec2Mm,
+): Vec2Mm | null {
+  if (id === movingPointId) {
+    return nextPosMm;
+  }
+  const ent = entities[id];
+  return ent?.kind === 'point' ? { x: ent.xMm, y: ent.yMm } : null;
+}
 
 function lineDirDeg(
   sketch: SketchNode,
@@ -78,128 +93,100 @@ export function findConstraintsBrokenByMove(
   return broken;
 }
 
-function resolvePointPos(
-  entities: Readonly<Record<NodeId, SketchEntity>>,
-  id: NodeId,
-  movingPointId: NodeId,
-  nextPosMm: Vec2Mm,
-): Vec2Mm | null {
-  if (id === movingPointId) {
-    return nextPosMm;
-  }
-  const ent = entities[id];
-  return ent?.kind === 'point' ? { x: ent.xMm, y: ent.yMm } : null;
-}
-
-function computeUpdatedDimensionValue(
+function applySolvedPositionsToCopy(
   sketch: SketchNode,
-  dim: SketchDimension,
-  movingPointId: NodeId,
-  nextPosMm: Vec2Mm,
-): number | undefined {
-  if (dim.kind === 'distance-x') {
-    return roundCoordMm(nextPosMm.x);
-  }
-  if (dim.kind === 'distance-y') {
-    return roundCoordMm(nextPosMm.y);
-  }
-  if (dim.kind === 'distance' && dim.entityIds.length >= 2) {
-    const aId = dim.entityIds[0];
-    const bId = dim.entityIds[1];
-    if (!aId || !bId) {
-      return undefined;
+  solved: Pick<SolvedDragResult, 'positions' | 'circleDiameters'>,
+  excludePointId?: NodeId,
+): SketchNode {
+  const nextEntities: Record<NodeId, SketchEntity> = { ...sketch.entities };
+  for (const [id, ent] of Object.entries(sketch.entities)) {
+    if (ent.kind === 'point' && id !== excludePointId) {
+      const pos = solved.positions[id];
+      if (pos) nextEntities[id] = { ...ent, xMm: pos.x, yMm: pos.y };
+    } else if (ent.kind === 'circle') {
+      const dia = solved.circleDiameters[id];
+      if (dia !== undefined) nextEntities[id] = { ...ent, diameterMm: dia };
     }
-    const a = resolvePointPos(sketch.entities, aId, movingPointId, nextPosMm);
-    const b = resolvePointPos(sketch.entities, bId, movingPointId, nextPosMm);
-    return a && b ? roundCoordMm(distanceMm(a, b)) : undefined;
   }
-  if ((dim.kind === 'length' || dim.kind === 'angle') && dim.entityIds[0]) {
-    const ent = sketch.entities[dim.entityIds[0]];
-    if (ent?.kind !== 'line') {
-      return undefined;
-    }
-    const a = resolvePointPos(sketch.entities, ent.startPointId, movingPointId, nextPosMm);
-    const b = resolvePointPos(sketch.entities, ent.endPointId, movingPointId, nextPosMm);
-    if (!a || !b) {
-      return undefined;
-    }
-    return dim.kind === 'length'
-      ? roundCoordMm(distanceMm(a, b))
-      : roundCoordMm(computeLineMetrics(a, b).angleDeg);
-  }
-  return undefined;
+  return { ...sketch, entities: nextEntities };
 }
 
-function buildIncidentDimensionUpdates(
-  sketch: SketchNode,
-  pointId: NodeId,
-  nextPosMm: Vec2Mm,
-  excludeOtherPointId?: NodeId,
-): { readonly commands: Command[]; readonly unlockedDimensionIds: NodeId[] } {
-  const commands: Command[] = [];
-  const unlockedDimensionIds: NodeId[] = [];
-  const incidentDims = collectIncidentDimensionsForPoint(sketch, pointId);
-
-  for (const dim of incidentDims) {
-    if (
-      excludeOtherPointId &&
-      dim.entityIds.includes(pointId) &&
-      dim.entityIds.includes(excludeOtherPointId)
-    ) {
-      continue;
-    }
-    const nextValue = computeUpdatedDimensionValue(sketch, dim, pointId, nextPosMm);
-    if (dim.locked) {
-      unlockedDimensionIds.push(dim.id);
-      commands.push(
-        updateSketchDimensionCommand(sketch.id, dim.id, {
-          locked: false,
-          ...(nextValue !== undefined ? { value: nextValue } : {}),
-        }),
-      );
-    } else if (nextValue !== undefined && nextValue !== dim.value) {
-      commands.push(updateSketchDimensionCommand(sketch.id, dim.id, { value: nextValue }));
-    }
-  }
-  return { commands, unlockedDimensionIds };
-}
-
-/** Builds commands to move a node and unlock/update any incident dimensions. */
+/** Builds commands to commit solved positions and update non-driving dimensions without unlocking. */
 export function buildMoveNodeCommands(
   sketch: SketchNode,
-  pointId: NodeId,
-  nextPosMm: Vec2Mm,
+  solved: Pick<SolvedDragResult, 'positions' | 'circleDiameters'>,
 ): NodeEditCommandsResult {
-  const { commands, unlockedDimensionIds } = buildIncidentDimensionUpdates(
-    sketch,
-    pointId,
-    nextPosMm,
-  );
-  commands.push(updateSketchPointCommand(sketch.id, pointId, nextPosMm.x, nextPosMm.y));
-  return { commands, unlockedDimensionIds };
+  const commands = buildApplySolveCommands(sketch, {
+    ok: true,
+    positions: solved.positions,
+    circleDiameters: solved.circleDiameters,
+  });
+  return { commands, unlockedDimensionIds: [] };
 }
 
-/** Builds commands to merge an open end into a partner open end, unlocking incident dimensions. */
+/** Builds commands to merge an open end into a partner open end without unlocking locked dims. */
 export function buildMergeOpenEndsCommands(
   sketch: SketchNode,
   sourcePointId: NodeId,
   targetPointId: NodeId,
+  solved?: Pick<SolvedDragResult, 'positions' | 'circleDiameters'>,
 ): NodeEditCommandsResult {
   const target = sketch.entities[targetPointId];
   if (target?.kind !== 'point') {
     throw new Error(`Target point "${targetPointId}" does not exist in sketch "${sketch.id}".`);
   }
-  const targetPos = { x: target.xMm, y: target.yMm };
-  const { commands, unlockedDimensionIds } = buildIncidentDimensionUpdates(
-    sketch,
+  const commands: Command[] = [];
+  const postMoveSketch = solved
+    ? applySolvedPositionsToCopy(sketch, solved, sourcePointId)
+    : sketch;
+  const targetPos = solved?.positions[targetPointId] ?? { x: target.xMm, y: target.yMm };
+
+  if (solved) {
+    for (const ent of Object.values(sketch.entities)) {
+      if (ent.kind === 'point' && ent.id !== sourcePointId) {
+        const nextPos = solved.positions[ent.id];
+        if (
+          nextPos &&
+          (Math.abs(nextPos.x - ent.xMm) > EPS_MM || Math.abs(nextPos.y - ent.yMm) > EPS_MM)
+        ) {
+          commands.push(updateSketchPointCommand(sketch.id, ent.id, nextPos.x, nextPos.y));
+        }
+      } else if (ent.kind === 'circle') {
+        const nextDia = solved.circleDiameters[ent.id];
+        if (nextDia !== undefined && Math.abs(nextDia - ent.diameterMm) > EPS_MM) {
+          commands.push(updateSketchCircleCommand(sketch.id, ent.id, nextDia));
+        }
+      }
+    }
+  }
+
+  const positionsWithMerge: Record<NodeId, Vec2Mm> = {
+    ...(solved?.positions ?? {}),
+    [sourcePointId]: targetPos,
+    [targetPointId]: targetPos,
+  };
+  for (const dim of Object.values(postMoveSketch.dimensions)) {
+    if (dim.locked && !dim.reference) continue;
+    if (dim.entityIds.includes(sourcePointId) && dim.entityIds.includes(targetPointId)) continue;
+    const measured = measureDimensionValue(
+      postMoveSketch,
+      dim,
+      positionsWithMerge,
+      solved?.circleDiameters,
+    );
+    if (measured !== null && Math.abs(roundCoordMm(measured) - dim.value) > EPS_MM) {
+      commands.push(updateSketchDimensionCommand(sketch.id, dim.id, { value: measured }));
+    }
+  }
+
+  const removedConstraintIds = findConstraintsBrokenByMove(
+    postMoveSketch,
     sourcePointId,
     targetPos,
-    targetPointId,
   );
-  const removedConstraintIds = findConstraintsBrokenByMove(sketch, sourcePointId, targetPos);
   for (const id of removedConstraintIds) {
     commands.push(deleteSketchConstraintCommand(sketch.id, id));
   }
   commands.push(mergeSketchPointsCommand(sketch.id, sourcePointId, targetPointId));
-  return { commands, unlockedDimensionIds, removedConstraintIds };
+  return { commands, unlockedDimensionIds: [], removedConstraintIds };
 }

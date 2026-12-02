@@ -51,7 +51,11 @@ assert right_sk!=right
 sliders=re.search(r'(<!-- SLIDERS.*?</div></div>\n<div class="slider r">.*?</div></div>\n)',v2,re.S).group(1)
 tabs=re.search(r'(<!-- BOTTOM TABS -->.*?</div>\n</div>\n)',v2,re.S).group(1)
 cube=re.search(r'(<!-- VIEW CUBE.*?</div>\n</div>\n)',v2,re.S).group(1)
-cube_top=cube.replace('<path d="M42 4 L80 24 L42 44 L4 24 Z"','<path d="M42 4 L80 24 L42 44 L4 24 Z" style="fill:#2ec4c655"')
+import sys
+sys.path.insert(0,os.path.join(HERE,'..','..','mockup-kit'))
+from view_cube_kit import cube_block,TOP
+# Sketch on XY: the canvas looks straight down, so the camera-synced cube shows only TOP (Ortho)
+cube_top=cube_block(TOP,'Ortho')
 tabsk=tabs.replace('<span class="d"></span>Part 1','<span class="d"></span>Part 1').replace('<span class="d" style="background:#8b939b"></span>Sketch 3','<span class="d" style="background:#2ec4c6"></span>Sketch 3')
 grid2d='''<svg style="position:absolute;inset:0" width="868" height="964"><defs><pattern id="g" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#2c3136" stroke-width="1"/></pattern><pattern id="G" width="120" height="120" patternUnits="userSpaceOnUse"><path d="M120 0H0V120" fill="none" stroke="#353b41" stroke-width="1"/></pattern></defs><rect width="868" height="964" fill="url(#g)"/><rect width="868" height="964" fill="url(#G)"/><path d="M0 600H868" stroke="#e5534b55" stroke-width="1.5"/><path d="M300 0V964" stroke="#57ab5a55" stroke-width="1.5"/></svg>'''
 def page(body_inner,mode,active,pill,tabsx,cubex,extra_css=''):
@@ -367,7 +371,7 @@ out.update({
 'sketch-12-circle-arc-v1':pg(s12,'Arc',pill12,shift=60),
 'sketch-13-dimension-label-styles-v1':pg(s13,'Dimension',pill13,shift=110),
 'sketch-14-close-gap-drag-v1':pg(s14,'none',pill14),
-'sketch-15-sketch-in-3d-view-v1':pg(s15,'none',pill15),
+'sketch-15-sketch-in-3d-view-v1':pg(s15,'none',pill15,cubex=cube),
 'sketch-16-new-sketch-on-face-v1':pg(s16,'none',pill16,mode='part'),
 })
 SHOWMENU='''<div style="position:absolute;right:84px;top:470px;width:200px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 8px 22px #000a;font-size:12.5px">

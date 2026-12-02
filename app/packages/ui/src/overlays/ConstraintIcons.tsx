@@ -48,11 +48,12 @@ function GlyphButton(props: {
   return (
     <button
       type="button"
-      className={`ci${ic.selected ? ' ci--selected' : ''}${interactive ? ' ci--interactive' : ''}`}
+      className={`ci${ic.selected ? ' ci--selected' : ''}${ic.blocked ? ' ci--blocked' : ''}${interactive ? ' ci--interactive' : ''}`}
       style={{ left: `${ic.posPx.x.toFixed(1)}px`, top: `${ic.posPx.y.toFixed(1)}px` }}
       aria-label={ic.description}
       aria-pressed={ic.selected}
       data-tooltip={ic.description}
+      data-blocked={ic.blocked ? 'true' : undefined}
       tabIndex={interactive ? 0 : -1}
       onPointerDown={(e) => {
         if (!interactive) return;

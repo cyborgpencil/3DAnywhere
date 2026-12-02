@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactElement } from 're
 import { setDisplayUnitCommand, type DisplayUnit, type LeaveToolForce } from '@3da/core';
 import type { SnapshotReason } from '@3da/io';
 import type { AppRuntime, ResetForTestOptions } from './runtime';
+import { buildHarnessOverlayAnchors } from './testHarnessOverlays';
 
 export const TEST_COMMAND_EVENT = '3da:test-command';
 
@@ -64,10 +65,45 @@ function executeCommand(
   }
 }
 
+function summarizeIdleDrag(idleNode: ReturnType<AppRuntime['idleNodeController']['getSnapshot']>) {
+  return {
+    dragging: idleNode.dragState !== null,
+    pointId: idleNode.dragState?.pointId ?? null,
+    targetMm: idleNode.dragState?.targetMm ?? null,
+    reachedMm: idleNode.dragState?.currentMm ?? null,
+    blocked: idleNode.dragState?.blocked ?? false,
+    blockerIds: idleNode.dragState?.blockerIds ?? [],
+    lastOutcome: idleNode.lastOutcome
+      ? {
+          kind: idleNode.lastOutcome.kind,
+          closedShape: idleNode.lastOutcome.closedShape,
+          blocked: idleNode.lastOutcome.blocked,
+          blockerIds: idleNode.lastOutcome.blockerIds,
+          reachedMm: idleNode.lastOutcome.reachedMm,
+          targetMm: idleNode.lastOutcome.targetMm,
+        }
+      : null,
+    pendingBlockedFix: idleNode.pendingBlockedFix
+      ? {
+          sketchId: idleNode.pendingBlockedFix.sketchId,
+          pointId: idleNode.pendingBlockedFix.pointId,
+          blockerIds: idleNode.pendingBlockedFix.blockerIds,
+          reachedMm: idleNode.pendingBlockedFix.reachedMm,
+          targetMm: idleNode.pendingBlockedFix.targetMm,
+        }
+      : null,
+  };
+}
+
 /** Test/dev-only bridge exposing serialized document state and command events without globals. */
 export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactElement {
   const doc = useSyncExternalStore(runtime.store.subscribe, runtime.store.getSnapshot);
   const camera = useSyncExternalStore(runtime.store.subscribeCamera, runtime.store.getCamera);
+  const viewport = useSyncExternalStore(runtime.subscribeCanvasSize, runtime.getCanvasSize);
+  const idleNode = useSyncExternalStore(
+    runtime.idleNodeController.subscribe,
+    runtime.idleNodeController.getSnapshot,
+  );
   const tool = useSyncExternalStore(runtime.toolManager.subscribe, runtime.toolManager.getSnapshot);
   const counts = useSyncExternalStore(runtime.subscribeCounts, runtime.getHarnessCounts);
   const launchState = useSyncExternalStore(runtime.launch.subscribe, runtime.launch.getSnapshot);
@@ -105,10 +141,13 @@ export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactEle
       <pre data-testid="test-harness-state">
         {JSON.stringify({
           camera,
+          viewport,
           tool,
           counts,
           launch: launchSummary,
           solver: solverState,
+          overlays: buildHarnessOverlayAnchors(doc, camera, viewport, idleNode.selectedPointId),
+          idleDrag: summarizeIdleDrag(idleNode),
           model: lastRebuild
             ? {
                 status: lastRebuild.status,

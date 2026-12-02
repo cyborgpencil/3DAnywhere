@@ -31,6 +31,7 @@ export type ConstraintIconOverlay = {
   readonly posPx: Point2D;
   readonly selected: boolean;
   readonly interactive?: boolean | undefined;
+  readonly blocked?: boolean | undefined;
 };
 
 export type LiveCanvasFieldOverlay = {
