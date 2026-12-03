@@ -20,6 +20,9 @@
   | `selection\mockups\` | `selection-0N-*.png` (2, desktop) | `selection_v2.py` (filters, hover, selected face; window box) |
   | `timeline\mockups\` | `timeline-0N-*.png` (1, desktop) | `timeline_v2.py` (Features panel rows, rollback line, row menu) |
   | `project-files\mockups\` | `project-files-0N-*.png` (2, desktop) | `project_files_v2.py` (Files menu; restore confirm and import-rejected toast) |
+  | `sketch-tools\mockups\` | `sketch-tools-0N-*.png` (6, desktop) | `sketch_tools_v2.py` (planned: Polygon, Ellipse, Spline, Offset, Trim, Mirror; the Shapes and Modify rail groups) |
+  | `svg-wider\mockups\` | `svg-wider-0N-*.png` (3, desktop) | `svg_wider_v2.py` (planned: wider SVG import options, import report, richer export; the built SVG frames stay in `svg\`) |
+  | `motion\mockups\` | `motion-0N-*.png` (3, desktop) | `motion_v2.py` (planned: Motion playback panel, Joint dialog, pose sliders and keys) |
   | `mockup-kit\` | — | `view_cube_kit.py`: the view cube + fan block shared by every frame (cube drawn with the frame's camera: FRONT, RIGHT, TOP in Part / 3D view, TOP only on the XY sketch plane); running it rewrites that block in the two `main-ui-inner-v2*.html` pages in place. `desktop_kit.py`: shared desktop 1280 × 720 frame parts for the frames (reads the shell CSS, desktop density and icons from the existing pages, so nothing is copied) and a small painter's renderer for the 3D part in today's flat look or the proposed lit look. `render_v2.py`: headless Chrome + Pillow. Inner screen: 868 × 964 CSS px at 2.6x, cropped to 2256 × 2504. Desktop: `--size 1280x720 --scale 1`. |
 - Inner-screen frames are one full app screen at the native size of the **inner screen**, **2256 × 2504 px** (unfolded and held upright like a book, fold top to bottom). The desktop frame is **1280 × 720 CSS px** (the `desktop-mouse` test size), following `DESIGN.md` §4 Desktop UI/UX rules.
 - `-v1` / `-v2` in a sketch frame name is the frame's revision inside the v2 set, not the old layout.
@@ -78,6 +81,18 @@ Every frame, what it shows, its build status (**built** / **partial** / **not bu
 | `timeline\mockups\timeline-01-rollback-suppress-menu.png` | Features panel: suppressed row, rollback line, dimmed rows, row menu, drag handle. | proposed | `FeaturesPanel` |
 | `project-files\mockups\project-files-01-files-menu.png` | Files menu with every project command and the Ctrl+O / Ctrl+S guesses. | proposed | `FilesMenu` |
 | `project-files\mockups\project-files-02-restore-and-import-rejected.png` | Snapshot restore confirm and the import-rejected toast. | proposed | `FilesMenu`, toasts |
+| `sketch-tools\mockups\sketch-tools-01-polygon.png` | Polygon tool: Shapes flyout on the left rail, a regular hexagon with radius, equal-length glyphs, and the tool dialog (Radius, Sides, Center, Fit, Type). | proposed | planned Polygon tool, `LeftRail` |
+| `sketch-tools\mockups\sketch-tools-02-ellipse.png` | Ellipse tool: centre, dashed major and minor axes, angle chip, dialog (Major, Minor, Angle, Center, Type). | proposed | planned Ellipse tool |
+| `sketch-tools\mockups\sketch-tools-03-spline.png` | Spline tool: five through-points, a selected point with tangent handles, dialog (Point X / Y, Through or Control points, Closed, Curvature). | proposed | planned Spline tool, right-rail `Spline` |
+| `sketch-tools\mockups\sketch-tools-04-offset.png` | Offset: a rounded rectangle with a dashed turquoise offset preview and the Modify flyout; dialog (Distance, Side, Chain, Corners, Keep original). | proposed | planned Offset tool |
+| `sketch-tools\mockups\sketch-tools-05-trim.png` | Trim: the hovered piece between two crossings turns orange; dialog (Mode Trim / Extend, Remove, Clean up). | proposed | planned Trim tool |
+| `sketch-tools\mockups\sketch-tools-06-mirror.png` | Mirror: five selected lines, an orange mirror line, a dashed mirrored copy and symmetric glyphs; dialog (Mirror line, Keep original, Keep symmetric). | proposed | planned Mirror tool |
+| `svg-wider\mockups\svg-wider-01-import-dialog.png` | Import SVG with the wider options: what was found, Curves Auto / Arcs + lines / Splines, Ellipses, expanded `<use>` copies. | proposed | SVG import (`packages\io`), `ImportSvgDialog` |
+| `svg-wider\mockups\svg-wider-02-import-report.png` | After an import: the drawing stays selected and a report lists what was made, skipped and not read. | proposed | SVG import |
+| `svg-wider\mockups\svg-wider-03-export-dialog.png` | Export SVG with the wider options: All visible sketches, native curves and ellipses, construction as dashed or its own layer, one group per sketch. | proposed | SVG export, `ExportSvgDialog` |
+| `motion\mockups\motion-01-timeline-playback.png` | Motion panel at the bottom: transport, time, speed, one track per joint with keys, playhead; the model in the pose at the playhead with dashed first and last poses. | proposed | planned Motion panel (no document time or pose yet) |
+| `motion\mockups\motion-02-joint-revolute.png` | Joint tool (Part rail): Type Fixed / Revolute / Slider, Part A and Part B picks, hinge axis from an edge, limits, a live pose test. | proposed | planned Joint tool |
+| `motion\mockups\motion-03-pose-and-keys.png` | Joints list with a pose slider and a key button per joint; the Motion panel collapsed to a strip. | proposed | planned Joints panel |
 
 ## Outdated frames (not re-rendered)
 
@@ -89,4 +104,4 @@ These existing frames stay as they are; the parts listed are superseded by the d
 
 ## Frames still to draw (2026-12-02)
 
-Drawn 2026-12-02 as proposals (owner to confirm; guesses in `DESIGN.md` §15): `extrude`, `selection`, `timeline`, `project-files`. Still to draw before their code is touched: `errors`, `settings`, `shortcuts`, `command-search`, then every unbuilt feature (Part-mode screens, Assembly, Construct, Spline, Use selected face, Add plane, fillet, chamfer, hole, combine, 3MF export, node / edge / face editing, imported meshes). Order and rules: `AGENTS.md` §2 and §3. Every old desktop frame is refreshed in place when a decision touches it; phone frames only where a current decision needs them.
+Drawn 2026-12-02 as proposals (owner to confirm; guesses in `DESIGN.md` §15): `extrude`, `selection`, `timeline`, `project-files`. Drawn 2026-12-02 night as proposals: `sketch-tools` (Polygon, Ellipse, Spline, Offset, Trim, Mirror), `svg-wider`, and `motion` (playback, joints, pose and keys). Still to draw before their code is touched: `errors`, `settings`, `shortcuts`, `command-search`, then every unbuilt feature (Part-mode screens, Assembly, Construct, Use selected face, Add plane, fillet, chamfer, hole, combine, 3MF export, node / edge / face editing, imported meshes). Order and rules: `AGENTS.md` §2 and §3. Every old desktop frame is refreshed in place when a decision touches it; phone frames only where a current decision needs them.

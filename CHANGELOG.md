@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-02
 
+- **Design folders for the planned sketch tools, wider SVG and motion** (design and docs only; no app code). New `design/sketch-tools` (6 desktop frames: Polygon, Ellipse, Spline, Offset, Trim, Mirror, with the Shapes and Modify rail groups), `design/svg-wider` (3 frames: wider import options, import report, richer export) and `design/motion` (3 frames: playback panel, Joint tool, pose and keys). Each has a generator in its `mockups` folder (PNGs are git-ignored and rebuilt with `mockup-kit/render_v2.py`); shared helpers are in `design/mockup-kit/sketch_tools_kit.py`. All 12 frames are listed in `design/README.md` as proposed, and `design/DESIGN.md` §15 lists every guess.
+  - _Why:_ every planned feature gets a design folder with desktop frames and stated guesses before code (`AGENTS.md` §2 item 8). _Old files:_ none; the built SVG frames in `design/svg` are unchanged.
+
 - **Budget split in the bundle check** (build tooling only; no app code, bundle unchanged). `tools/check-budgets.ts` now checks initial-load gzipped JS (cap 512,000 B: the entry script and `modulepreload` chunks in `index.html`, their static imports, and the kernel worker script), total precached gzipped JS (cap 900,000 B, a guess), the largest WASM (24 MiB raw) and total WASM (12 MB gzipped). Measured today: initial-load 509,236 B, total 511,816 B, WASM 7,438,360 B gzipped.
   - _Why:_ the old check summed every chunk, so lazy chunks could not help; this is the prerequisite for the plugin refactor. _Files:_ `app/tools/check-budgets.ts`, `check-budgets.test.ts` (1 test became 5), `app/tools/README.md`, and the docs that state the caps. _Old files:_ none. The 2.6 KB that stopped counting toward initial-load (lazy helper and stub chunks) is not room for features.
 
