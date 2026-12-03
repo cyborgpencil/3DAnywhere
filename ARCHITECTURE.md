@@ -260,7 +260,7 @@ Treat every imported STL, 3MF and STEP file as untrusted. The figures below are 
 The Phase 0 gate numbers in `DEV-WORKFLOW.md` §6 (cold start, ten-feature rebuild, worker memory) stay the first bar. This section is the **only place budget numbers are stated**. Figures marked _(guess)_ are replaced by numbers measured by the CI perf harness (section 19, step 1), then **ratcheted down** in CI, never relaxed without the owner.
 
 - **Responsiveness:** INP ≤ 200 ms (p75). **Desktop (owner, 2026-12-02): 60 fps at 100k triangles, p95 frame time ≤ 16.7 ms** for orbit, pan and playback. **Inner screen: 30 fps at 50k triangles** _(guess; open until a real-device run)_.
-- **Load, two caps:** **initial-load JS ≤ 512,000 B gzipped** (unchanged; never raised without the owner) and **total precached JS ≤ 900,000 B gzipped** _(guess)_. Initial-load JS is the entry chunk, every chunk it imports statically, and the kernel worker script (it starts at launch) _(guess: counting the worker keeps the cap from being loosened)_. Dynamic imports are lazy and count only toward the total. Today every chunk is eager, so both numbers equal the 511,816 B measured below. The spike diagnostics page's own entry (`spike-*.js`) is counted in neither (§18 item 22).
+- **Load, two caps:** **initial-load JS ≤ 512,000 B gzipped** (unchanged; never raised without the owner) and **total precached JS ≤ 900,000 B gzipped** _(guess)_. Initial-load JS is the entry chunk, every chunk it imports statically, and the kernel worker script (it starts at launch) _(guess: counting the worker keeps the cap from being loosened)_. Dynamic imports are lazy and count only toward the total. Today the entry graph plus the worker measures **509,236 B** and the total **511,816 B** (the 2.6 KB difference is the dynamically imported service-worker registration helper and two stub chunks). The spike diagnostics page's own entry (`spike-*.js`) is counted in neither (§18 item 22).
 - **WASM:** each file stays under 24 MiB raw (hosting rule, §18 item 23); total WASM ≤ **12 MB gzipped** _(guess)_. Today about 7.4 MB gzipped.
 - **Rebuild and pick:** scene rebuild after one feature edit ≤ **100 ms** main-thread time at 50k triangles; pick or hover ≤ **4 ms** per query at 200k triangles; no main-thread task longer than 50 ms during playback or simulation _(all guesses)_.
 - **Mesh:** warn at **500k** triangles; hard cap **2 million** (same as the import cap) _(guess)_. Drop tessellation quality before hitting the memory ceiling.
@@ -271,9 +271,9 @@ The Phase 0 gate numbers in `DEV-WORKFLOW.md` §6 (cold start, ten-feature rebui
 
 **Bundle policy (owner-approved 2026-12-02; split and offline decisions 2026-12-02):**
 
-- The **initial-load cap is 512,000 B gzipped JS** (500 KiB) and stays. Until the budget split lands, the check sums every JS chunk, so lazy loading does not help; after it, lazy chunks count only toward the total cap.
+- The **initial-load cap is 512,000 B gzipped JS** (500 KiB) and stays. The budget split is built (2026-12-02): `tools/check-budgets.ts` measures initial-load JS from `dist/index.html` (entry script and `modulepreload` links), their static imports and the kernel worker script, and sums every chunk for the total cap, so lazy chunks count only toward the total.
 - Three trims are approved and kept: the FakeKernel stays out of production builds, the e2e test harness stays out of production builds (`import.meta.env` checks in `createModelKernel`, `App.tsx`, `runtime.ts`), and `tools/check-budgets.ts` does not count the spike diagnostics page's own entry (`spike-*.js`, about 6 KB gz; the app never loads it). The spike-entry exclusion is policy.
-- With the three trims the desktop build measured 511,816 B, about 184 B under the cap. **No new feature code lands until the plugin refactor, which now emits one lazy chunk per feature module, makes room.** The cap is never raised without the owner.
+- With the three trims the desktop build measured 511,816 B of JS in total. After the split, initial-load JS measures 509,236 B, **2,764 B under the cap**; the 2.6 KB that stopped counting is the lazy registration helper and stub chunks, not new room for features. **No new feature code lands until the plugin refactor, which now emits one lazy chunk per feature module, makes room.** The cap is never raised without the owner.
 - **Everything is precached at install, CAM included** (owner, 2026-12-02). CAM is not an on-demand download. An "available offline" indicator is out of scope unless it is needed.
 
 ## 17. Diagnostics
@@ -566,7 +566,7 @@ Good foundation for editing; **not good enough yet for animation, simulation or 
 5. **Picking is brute force** in JS on the main thread: every triangle of every solid (`render/src/scene/worldPick.ts`); box select projects vertices.
 6. **One OCCT worker serialises everything**; cancel is only checked before and after an operation (`kernel/src/occt-worker/kernelDispatch.ts`), so a running WASM call cannot be interrupted. Hard cancel is `terminate()` plus re-init (spike: cold 1.3 s, warm 259 ms).
 7. **The sketch solver runs on the main thread** (`app/src/runtimeSolver.ts`).
-8. **No code splitting at all**, and the old budget sums every chunk including the kernel worker.
+8. **No code splitting at all**, and the old budget summed every chunk including the kernel worker (the split in 19.3 step 2 is now built; nothing is lazy yet).
 9. **Nothing in CI measures frame, pick or rebuild time**, and nothing asserts `crossOriginIsolated` after an offline reload.
 10. **The document has no time or pose concept**; Move is a kernel-replayed timeline feature.
 
@@ -593,7 +593,7 @@ Rough effort in project-agent sessions (S 1, M 2 to 4, L 5 or more). The owner s
 | # | Step | Effort | Note |
 | --- | --- | --- | --- |
 | 1 | Perf harness in CI: frame-time probe, pick-time and scene-rebuild fixtures at 10k, 100k and 500k triangles; numbers recorded, no ratchet yet (built 2026-12-02, 19.9) | S–M | Proves everything after it |
-| 2 | Budget split in `tools/check-budgets.ts`: initial-load JS (512,000 B) and total precached JS (900,000 B, guess); WASM budgets | S | Lets lazy chunks count correctly |
+| 2 | Budget split in `tools/check-budgets.ts`: initial-load JS (512,000 B) and total precached JS (900,000 B, guess); WASM budgets (built 2026-12-02) | S | Lets lazy chunks count correctly |
 | 3 | Plugin refactor emitting one lazy chunk per feature module | M | The only way to create bundle headroom |
 | 4 | Retained renderer: kernel edges, indexed geometry, dirty-flag loop | M–L | Before node, edge and face editing, which adds drag preview and per-face highlight |
 | 5 | BVH picking, per-body mesh versions, batched tessellation | M | Picking in C++ WASM or JS is open (§18 item 24) |

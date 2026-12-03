@@ -1,15 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import {
-  JS_GZIP_BUDGET_BYTES,
+  INITIAL_LOAD_GZIP_BUDGET_BYTES,
+  TOTAL_JS_GZIP_BUDGET_BYTES,
   assertEngineInPrecache,
-  assertJsGzipBudget,
+  assertWithinBudget,
   engineAssetNames,
+  gzipSumOf,
+  htmlEntryNames,
+  initialLoadNames,
   jsGzipTotal,
+  staticImportNames,
+  wasmTotals,
   type AssetSize,
 } from './check-budgets';
 
 describe('bundle budgets', () => {
-  it('checks 500 KiB JS-only gzip budget and requires every WASM + kernel worker in SW precache', () => {
+  it('sums JS-only gzip sizes, checks the cap helper, and requires every WASM + kernel worker in SW precache', () => {
     const sizes: AssetSize[] = [
       { name: 'main.js', rawBytes: 100, gzipBytes: 40, kind: 'js' },
       { name: 'worker.js', rawBytes: 100, gzipBytes: 30, kind: 'js' },
@@ -18,11 +24,11 @@ describe('bundle budgets', () => {
     ];
     expect(jsGzipTotal(sizes)).toBe(70);
     expect(() => {
-      assertJsGzipBudget(JS_GZIP_BUDGET_BYTES);
+      assertWithinBudget('x', INITIAL_LOAD_GZIP_BUDGET_BYTES, INITIAL_LOAD_GZIP_BUDGET_BYTES);
     }).not.toThrow();
     expect(() => {
-      assertJsGzipBudget(JS_GZIP_BUDGET_BYTES + 1);
-    }).toThrow(/over the/);
+      assertWithinBudget('x', TOTAL_JS_GZIP_BUDGET_BYTES + 1, TOTAL_JS_GZIP_BUDGET_BYTES);
+    }).toThrow(/over the 900000 byte budget/);
 
     const swSizes: AssetSize[] = [
       { name: 'main-a1.js', rawBytes: 1, gzipBytes: 1, kind: 'js' },
@@ -43,5 +49,60 @@ describe('bundle budgets', () => {
     expect(() => {
       assertEngineInPrecache(full, []);
     }).toThrow(/all engine files/);
+  });
+});
+
+describe('initial-load graph', () => {
+  const html = `<script type="module" crossorigin src="/assets/main-a.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/src-b.js">
+    <link rel="stylesheet" crossorigin href="/assets/main-c.css">
+    <script type="module" src="https://cdn.example/other.js"></script>`;
+
+  it('reads the entry script and modulepreload links but not CSS or foreign scripts', () => {
+    expect(htmlEntryNames(html)).toEqual(['main-a.js', 'src-b.js']);
+  });
+
+  it('follows static imports only and skips dynamic ones', () => {
+    expect(staticImportNames('import{a}from"./src-b.js";import"./side-c.js";')).toEqual([
+      'src-b.js',
+      'side-c.js',
+    ]);
+    expect(staticImportNames('await import(`./lazy-d.js`);import("./lazy-e.js")')).toEqual([]);
+  });
+
+  it('counts the entry graph and the kernel worker toward initial load, lazy chunks only toward total', () => {
+    const sizes: AssetSize[] = [
+      { name: 'main-a.js', rawBytes: 1, gzipBytes: 100, kind: 'js' },
+      { name: 'src-b.js', rawBytes: 1, gzipBytes: 50, kind: 'js' },
+      { name: 'deep-f.js', rawBytes: 1, gzipBytes: 5, kind: 'js' },
+      { name: 'worker-w.js', rawBytes: 1, gzipBytes: 30, kind: 'js' },
+      { name: 'lazy-d.js', rawBytes: 1, gzipBytes: 200, kind: 'js' },
+      { name: 'spike-s.js', rawBytes: 1, gzipBytes: 7, kind: 'js' },
+    ];
+    const sources: Record<string, string> = {
+      'main-a.js': 'import{x}from"./src-b.js";const l=()=>import(`./lazy-d.js`);',
+      'src-b.js': 'import"./deep-f.js";',
+      'deep-f.js': '',
+      'worker-w.js': '',
+      'lazy-d.js': '',
+    };
+    const initial = initialLoadNames(
+      ['main-a.js', 'src-b.js', 'spike-s.js'],
+      (name) => sources[name] ?? '',
+      sizes,
+    );
+    expect([...initial].sort()).toEqual(['deep-f.js', 'main-a.js', 'src-b.js', 'worker-w.js']);
+    expect(gzipSumOf(sizes, initial)).toBe(185);
+    expect(jsGzipTotal(sizes)).toBe(385);
+  });
+
+  it('reports the largest raw WASM file and the gzipped WASM total', () => {
+    const sizes: AssetSize[] = [
+      { name: 'a.wasm', rawBytes: 900, gzipBytes: 300, kind: 'wasm' },
+      { name: 'b.wasm', rawBytes: 100, gzipBytes: 60, kind: 'wasm' },
+      { name: 'c.js', rawBytes: 5000, gzipBytes: 10, kind: 'js' },
+    ];
+    expect(wasmTotals(sizes)).toEqual({ maxRaw: 900, gzip: 360 });
+    expect(wasmTotals([])).toEqual({ maxRaw: 0, gzip: 0 });
   });
 });

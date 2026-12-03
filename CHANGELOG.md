@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-02
 
+- **Budget split in the bundle check** (build tooling only; no app code, bundle unchanged). `tools/check-budgets.ts` now checks initial-load gzipped JS (cap 512,000 B: the entry script and `modulepreload` chunks in `index.html`, their static imports, and the kernel worker script), total precached gzipped JS (cap 900,000 B, a guess), the largest WASM (24 MiB raw) and total WASM (12 MB gzipped). Measured today: initial-load 509,236 B, total 511,816 B, WASM 7,438,360 B gzipped.
+  - _Why:_ the old check summed every chunk, so lazy chunks could not help; this is the prerequisite for the plugin refactor. _Files:_ `app/tools/check-budgets.ts`, `check-budgets.test.ts` (1 test became 5), `app/tools/README.md`, and the docs that state the caps. _Old files:_ none. The 2.6 KB that stopped counting toward initial-load (lazy helper and stub chunks) is not room for features.
+
 - **Perf harness in CI** (test tooling and CI only; no app code, bundle unchanged). `npm run perf:fixtures` (Vitest, jsdom): CPU cost of one scene rebuild, one pick and one box select at 10k, 100k and 500k triangles. `npm run perf:frame` (separate one-worker Playwright config, desktop only): imports a synthetic STL and samples frame deltas and long tasks while orbiting. Results go to `app/perf-results/` (CI artifact and job summary); numbers are recorded only, nothing is ratcheted, and the frame probe does not block CI during the recording phase. The offline journey now also asserts `crossOriginIsolated` after an offline reload. First numbers are in `ARCHITECTURE.md` §19.9.
   - _Why:_ the performance plan needs measurements before any ratchet; no CI check measured frame, pick or rebuild time. _Old files:_ none.
 

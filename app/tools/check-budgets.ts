@@ -2,8 +2,20 @@ import { gzipSync } from 'node:zlib';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** Gzipped app JS budget from ARCHITECTURE.md §16 (guess, excluding WASM and source maps). */
-export const JS_GZIP_BUDGET_BYTES = 500 * 1024;
+/**
+ * Initial-load gzipped JS cap from ARCHITECTURE.md §16: the entry chunk, every chunk it imports
+ * statically, and the kernel worker script (500 KiB; never raised without the owner).
+ */
+export const INITIAL_LOAD_GZIP_BUDGET_BYTES = 500 * 1024;
+
+/** Total precached gzipped JS cap from ARCHITECTURE.md §16 (guess; no WASM, no source maps). */
+export const TOTAL_JS_GZIP_BUDGET_BYTES = 900_000;
+
+/** One WASM file stays under 24 MiB raw (ARCHITECTURE.md §16, hosting rule). */
+export const WASM_RAW_BUDGET_BYTES = 24 * 1024 * 1024;
+
+/** All WASM together stays under 12 MB gzipped (ARCHITECTURE.md §16, guess). */
+export const WASM_GZIP_BUDGET_BYTES = 12_000_000;
 
 export type AssetSize = {
   readonly name: string;
@@ -39,13 +51,70 @@ export function jsGzipTotal(sizes: readonly AssetSize[]): number {
     .reduce((sum, item) => sum + item.gzipBytes, 0);
 }
 
-/** Throws when gzipped JS exceeds the documented budget. */
-export function assertJsGzipBudget(jsGzipBytes: number, budget = JS_GZIP_BUDGET_BYTES): void {
-  if (jsGzipBytes > budget) {
-    throw new Error(
-      `Gzipped JS is ${String(jsGzipBytes)} bytes, over the ${String(budget)} byte budget.`,
-    );
+/** Throws when `bytes` exceeds `budget`; `label` names the figure in the message. */
+export function assertWithinBudget(label: string, bytes: number, budget: number): void {
+  if (bytes > budget) {
+    throw new Error(`${label} is ${String(bytes)} bytes, over the ${String(budget)} byte budget.`);
   }
+}
+
+/** The files the page loads up front: the entry script and modulepreload links in `index.html`. */
+export function htmlEntryNames(html: string): readonly string[] {
+  const names = new Set<string>();
+  const tags = html.match(/<(?:script|link)\b[^>]*>/g) ?? [];
+  for (const tag of tags) {
+    const isScript = tag.startsWith('<script') && /\btype="module"/.test(tag);
+    const isPreload = /\brel="modulepreload"/.test(tag);
+    const ref = /\b(?:src|href)="[^"]*\/assets\/([^"/]+\.js)"/.exec(tag);
+    if ((isScript || isPreload) && ref?.[1] !== undefined) {
+      names.add(ref[1]);
+    }
+  }
+  return [...names];
+}
+
+/** Chunks a JS file imports statically (`import "./x.js"`, `from "./x.js"`); dynamic imports are skipped. */
+export function staticImportNames(source: string): readonly string[] {
+  const pattern = /(?:\bfrom|\bimport)\s*["'`]\.\/([^"'`/]+\.js)["'`]/g;
+  return [...new Set([...source.matchAll(pattern)].map((match) => match[1]))];
+}
+
+/** Initial-load JS names: HTML entries, their static import closure, and the kernel worker script. */
+export function initialLoadNames(
+  htmlEntries: readonly string[],
+  readSource: (name: string) => string,
+  sizes: readonly AssetSize[],
+): ReadonlySet<string> {
+  const known = new Set(sizes.map((item) => item.name));
+  const seen = new Set<string>();
+  const queue = [
+    ...htmlEntries,
+    ...sizes.filter((item) => /^worker-[^/]+\.js$/.test(item.name)).map((item) => item.name),
+  ];
+  for (let name = queue.pop(); name !== undefined; name = queue.pop()) {
+    if (seen.has(name) || !known.has(name) || isSpikeEntry(name)) {
+      continue;
+    }
+    seen.add(name);
+    queue.push(...staticImportNames(readSource(name)));
+  }
+  return seen;
+}
+
+/** Sums gzipped bytes of the named JS files. */
+export function gzipSumOf(sizes: readonly AssetSize[], names: ReadonlySet<string>): number {
+  return sizes
+    .filter((item) => names.has(item.name))
+    .reduce((sum, item) => sum + item.gzipBytes, 0);
+}
+
+/** Largest raw WASM file size and the gzipped total of all WASM files. */
+export function wasmTotals(sizes: readonly AssetSize[]): { maxRaw: number; gzip: number } {
+  const wasm = sizes.filter((item) => item.kind === 'wasm');
+  return {
+    maxRaw: Math.max(0, ...wasm.map((item) => item.rawBytes)),
+    gzip: wasm.reduce((sum, item) => sum + item.gzipBytes, 0),
+  };
 }
 
 /** Engine files that must be precached for offline modeling: every WASM and the kernel worker. */
@@ -66,18 +135,32 @@ export function assertEngineInPrecache(swSource: string, engineNames: readonly s
 }
 
 function main(): void {
-  const dir = join(process.cwd(), 'dist/assets');
+  const dist = join(process.cwd(), 'dist');
+  const dir = join(dist, 'assets');
   const sizes = measureAssetSizes(dir);
-  const jsGzip = jsGzipTotal(sizes);
   for (const item of sizes) {
     process.stdout.write(`${item.name}  ${item.kind}  gzip=${String(item.gzipBytes)}\n`);
   }
-  process.stdout.write(
-    `gzipped app JS (no WASM, no spike page entry): ${String(jsGzip)} / ${String(JS_GZIP_BUDGET_BYTES)} bytes\n`,
+  const html = readFileSync(join(dist, 'index.html'), 'utf8');
+  const initial = initialLoadNames(
+    htmlEntryNames(html),
+    (name) => readFileSync(join(dir, name), 'utf8'),
+    sizes,
   );
-  assertJsGzipBudget(jsGzip);
+  const initialGzip = gzipSumOf(sizes, initial);
+  const totalGzip = jsGzipTotal(sizes);
+  const wasm = wasmTotals(sizes);
+  process.stdout.write(
+    `initial-load gzipped JS (entry graph + kernel worker): ${String(initialGzip)} / ${String(INITIAL_LOAD_GZIP_BUDGET_BYTES)} bytes\n` +
+      `total precached gzipped JS (no WASM, no spike page entry): ${String(totalGzip)} / ${String(TOTAL_JS_GZIP_BUDGET_BYTES)} bytes\n` +
+      `WASM: largest ${String(wasm.maxRaw)} / ${String(WASM_RAW_BUDGET_BYTES)} raw bytes, total ${String(wasm.gzip)} / ${String(WASM_GZIP_BUDGET_BYTES)} gzipped bytes\n`,
+  );
+  assertWithinBudget('Initial-load gzipped JS', initialGzip, INITIAL_LOAD_GZIP_BUDGET_BYTES);
+  assertWithinBudget('Total precached gzipped JS', totalGzip, TOTAL_JS_GZIP_BUDGET_BYTES);
+  assertWithinBudget('Largest WASM file (raw)', wasm.maxRaw, WASM_RAW_BUDGET_BYTES);
+  assertWithinBudget('Total gzipped WASM', wasm.gzip, WASM_GZIP_BUDGET_BYTES);
   const engine = engineAssetNames(sizes);
-  assertEngineInPrecache(readFileSync(join(process.cwd(), 'dist/sw.js'), 'utf8'), engine);
+  assertEngineInPrecache(readFileSync(join(dist, 'sw.js'), 'utf8'), engine);
   process.stdout.write(`offline precache covers engine: ${engine.join(', ')}\n`);
 }
 
