@@ -22,6 +22,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "perf:fixtures": "vitest run --config vitest.perf.config.ts",
+    "perf:frame": "playwright test --config playwright.perf.config.ts",
+    "perf": "npm run perf:fixtures && npm run perf:frame",
     "new-tool": "node tools/new-tool.ts",
     "spike:baseline": "npm run build && node tools/spike-baseline.ts",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm test && npm run build && npm run test:e2e"

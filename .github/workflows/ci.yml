@@ -38,6 +38,25 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('app/package-lock.json') }}
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      # Perf harness (ARCHITECTURE.md section 19): numbers are recorded, not enforced.
+      - name: Perf fixtures (scene rebuild, pick, box select)
+        run: npm run perf:fixtures
+      - name: Perf frame-time probe (recording phase, not blocking)
+        continue-on-error: true
+        run: npm run perf:frame
+      - name: Perf summary
+        if: always()
+        run: |
+          for f in perf-results/*.json; do
+            [ -f "$f" ] || continue
+            { echo "### $f"; echo '```json'; cat "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-results
+          path: app/perf-results
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

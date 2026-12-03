@@ -141,6 +141,10 @@ All tests run in Node unless marked _(jsdom)_.
 
 CI (`.github/workflows/ci.yml`: the `checks` job on every PR and on pushes to `main`, plus a small `privacy` job on every PR that scans commit messages and the PR title and body with `app/tools/privacy-scan.ts`) runs, in `app/`: `npm ci`, `npm run typecheck` (main, worker and node projects, strict), `npm run lint` (boundaries, banned device APIs, 500-line file and 80-line function caps), `npm run format:check` (Prettier), `npm test` (all 70 tests in §3), `npm run build` (typecheck, Vite build, then `tools/check-budgets.ts`: gzipped JS no more than 500 KiB and the engine in the precache), Playwright install, `npm run test:e2e` (all 23 tests in §2 across the three projects, with `app/test-results` and `app/playwright-report` uploaded on failure), and `npm audit --audit-level=high`. No device; the journeys use the setups in §1. There is no scheduled or nightly workflow in the repo.
 
+### 5a. Perf harness (outside the counts above)
+
+Two recorded-only checks, not asserted against thresholds (`ARCHITECTURE.md` §19 step 1): `app/e2e/perf/sceneCost.perf.test.ts` (1 Vitest test, jsdom, run by `npm run perf:fixtures`) and `app/e2e/perf/frameTime.perf.spec.ts` (1 Playwright test, desktop only, run by `npm run perf:frame`). The offline journey also asserts `crossOriginIsolated` after an offline reload.
+
 ## 6. Hand checks
 
 Done by hand and described in `TESTING.md` §5 and `design/acceptance/README.md`: the `/spike` Phase 0 gates on the inner-screen device (cold start, ten-feature rebuild, worker memory, STEP round trip, no crash), real stylus hover and palm rejection, edge swipes and the Android back gesture, crease placement, offline use in airplane mode, PWA install, the update prompt, export and share, recovery after the tab is evicted, and the 9-step inner-screen acceptance list. `npm run spike:baseline` is a local headless benchmark, not part of CI. Before every push the commits are scanned for personal information (`DEV-WORKFLOW.md` §2 rule 9).

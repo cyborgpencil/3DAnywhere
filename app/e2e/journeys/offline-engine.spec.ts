@@ -64,6 +64,9 @@ test('offline after one online visit: the engine loads and Extrude makes a solid
     await page.reload();
     await expect(page.getByTestId('app-shell')).toBeVisible();
     expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+    // Cross-origin isolation (SharedArrayBuffer, ARCHITECTURE.md section 19.5) must survive the
+    // service worker serving the shell offline.
+    expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
 
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);

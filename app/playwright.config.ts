@@ -9,6 +9,7 @@ const INNER_SCREEN = { width: 752, height: 835 } as const;
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.spec.ts',
+  testIgnore: '**/perf/**', // the perf harness has its own config (playwright.perf.config.ts)
   snapshotPathTemplate: '{testDir}/__screenshots__/{testFilePath}/{arg}-{projectName}{ext}',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,

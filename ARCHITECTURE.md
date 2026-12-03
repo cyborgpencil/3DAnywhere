@@ -592,7 +592,7 @@ Rough effort in project-agent sessions (S 1, M 2 to 4, L 5 or more). The owner s
 
 | # | Step | Effort | Note |
 | --- | --- | --- | --- |
-| 1 | Perf harness in CI: frame-time probe, pick-time and scene-rebuild fixtures at 10k, 100k and 500k triangles; numbers recorded, no ratchet yet | S–M | Proves everything after it |
+| 1 | Perf harness in CI: frame-time probe, pick-time and scene-rebuild fixtures at 10k, 100k and 500k triangles; numbers recorded, no ratchet yet (built 2026-12-02, 19.9) | S–M | Proves everything after it |
 | 2 | Budget split in `tools/check-budgets.ts`: initial-load JS (512,000 B) and total precached JS (900,000 B, guess); WASM budgets | S | Lets lazy chunks count correctly |
 | 3 | Plugin refactor emitting one lazy chunk per feature module | M | The only way to create bundle headroom |
 | 4 | Retained renderer: kernel edges, indexed geometry, dirty-flag loop | M–L | Before node, edge and face editing, which adds drag preview and per-face highlight |
@@ -613,7 +613,7 @@ Rough effort in project-agent sessions (S 1, M 2 to 4, L 5 or more). The owner s
 
 - The kernel, solver and every CAM module are precached at install (§16). Precache is all-or-nothing and versioned by hashed file names.
 - `SharedArrayBuffer` needs cross-origin isolation (Chrome Android since 88, desktop since 92). The headers are set in `vercel.json` and in the Vite dev and preview servers, and CSP is `self`-only, so `require-corp` has nothing cross-origin to break.
-- **Test to add (step 1):** with the service worker active, go offline, reload, and assert `crossOriginIsolated === true` and that the worker boots. The expectation that precached responses keep their stored headers is unverified; today only the spike page and the pointer-trace diagnostics read `crossOriginIsolated`.
+- **Tested (step 1, 2026-12-02):** the offline journey asserts `crossOriginIsolated === true` after an offline reload with the service worker in control (headless desktop Chromium; it passes). The installed phone PWA is not verified.
 
 ### 19.6 Persistence and history
 
@@ -621,7 +621,7 @@ Immer patches, 10 snapshots and OPFS plus IndexedDB stay. Animation keyframes an
 
 ### 19.7 Not verified
 
-No browser run of the app (no live frame, memory or pick numbers); whether an installed PWA keeps cross-origin isolation when the service worker serves the shell offline; the inner-screen GPU and therefore WebGPU support; phone-class numbers for instancing and edge computation; size and API fit of the CAM libraries; effort figures are judgement.
+No GPU or phone run of the app (the harness numbers in 19.9 use software WebGL on a Linux VM); whether an installed phone PWA keeps cross-origin isolation when the service worker serves the shell offline (headless desktop Chromium does); the inner-screen GPU and therefore WebGPU support; phone-class numbers for instancing and edge computation; size and API fit of the CAM libraries; effort figures are judgement.
 
 ### 19.8 Sources (checked 2026-12-02)
 
@@ -630,3 +630,16 @@ No browser run of the app (no live frame, memory or pick numbers); whether an in
 - `OffscreenCanvas`: https://developer.mozilla.org/en-US/docs/Web/API/OffscreenCanvas and https://caniuse.com/offscreencanvas
 - three.js `WebGPURenderer`: https://threejs.org/manual/pages/webgpurenderer ; `BatchedMesh`: https://threejs.org/docs/pages/BatchedMesh.html ; instancing versus batching measurement: https://3d-asset.com/guides/instancedmesh-vs-merged-geometry-vs-batchedmesh/ ; BVH picking: https://github.com/gkjohnson/three-mesh-bvh/
 - OpenCAMLib: https://github.com/aewallin/opencamlib ; Manifold: https://manifoldcad.org/docs/jsapi/documents/Using_Manifold.html ; Clipper WASM port: https://github.com/xaviergonz/js-angusj-clipper/
+
+### 19.9 First recorded harness numbers (2026-12-02)
+
+Headless Chromium with software WebGL and Node 24 on a shared 8-core Linux VM, so these are for trend and comparison only; a real GPU and a phone will differ. Recorded by `npm run perf:fixtures` and `npm run perf:frame`; nothing is enforced.
+
+| Triangles | Scene rebuild, CPU only | Pick (centre, face filter) | Box select | Orbit frame, median / p95 (software WebGL) |
+| --- | --- | --- | --- | --- |
+| 10k | 35 ms | 0.7 ms | 0.2 ms | 150 ms / 183 ms |
+| 100k | 344 ms | 4.0 ms | 0.6 ms | 383 ms / 433 ms |
+| 500k | 2,097 ms | 20 ms | 3.6 ms | 1,850 ms / 2,033 ms |
+
+Reading: the scene rebuild dominates (it runs on every camera tick), which confirms bottleneck 1. Brute-force picking is cheaper than first estimated (roughly 8 ms at 200k triangles by interpolation, under one frame) but still above the 4 ms guess at 200k and grows linearly. The frame numbers include software rasterization, so only their growth with triangle count and the long-task counts (about one per pointer move) matter now.
+
