@@ -1,6 +1,6 @@
 # DEV-WORKFLOW.md - how 3DAnywhere gets built
 
-Last updated: 2026-11-30
+Last updated: 2026-12-02
 
 Who does the work, with which tools, and how a change moves from idea to merged code. **Building started 2026-11-28:** the repo is https://github.com/cyborgpencil/3DAnywhere and step 0 has started. The architecture is in `ARCHITECTURE.md`, tests in `TESTING.md`, design in `design\DESIGN.md`, project rules in `AGENTS.md`.
 
@@ -110,9 +110,10 @@ The design folders for project files, timeline, selection and errors (names gues
 
 - **CI** (2026-11-28): **GitHub Actions** on every PR and on `main`, with the working directory `app\` (the repo root is the project folder), running every gate in `TESTING.md` §6 and the budget checks in `TESTING.md` §7. A red check blocks the merge, with no exceptions (already in §4). The repo is public on GitHub (`cyborgpencil/3DAnywhere`); standard runners are free and unlimited for public repos.
 - **Privacy job** (2026-12-02): every PR also runs `app/tools/privacy-scan.ts` over its commit messages (no trailers, no-reply identity) and its title and body. File content is still scanned by the project agent before landing (§5).
-- **Faster loop** (2026-12-02, zero-risk): the Playwright browser download is cached in CI; new changelog entries are written as a fragment `changelog.d/<branch>.md` and folded into `CHANGELOG.md` when the PR lands (so parallel branches do not conflict); every feature brief states its byte allowance under the bundle cap (`ARCHITECTURE.md` §16).
+- **Faster loop** (2026-12-02, zero-risk): the Playwright browser download is cached in CI; new changelog entries are written as a fragment `changelog.d/<branch>.md` and folded into `CHANGELOG.md` when the PR lands (so parallel branches do not conflict); every feature brief states its effect on the initial-load bundle (`ARCHITECTURE.md` §16).
 - **Playwright:** Chromium only; journeys on the three projects (desktop-mouse, inner-screen-touch, inner-screen-pen). Shard the jobs if the suite gets slow _(guess)_.
-- **Budgets:** bundle size (cap 512,000 B gzipped JS; the spike entry is excluded by policy; no new feature code until the plugin refactor or a per-feature byte allowance makes room, `ARCHITECTURE.md` §16), the Phase 0 gate numbers, and the figures in `ARCHITECTURE.md` §16 fail the build when exceeded. Numbers are set from the spike and only ratcheted down, never relaxed without the owner.
+- **Budgets:** initial-load JS (cap 512,000 B gzipped) and total precached JS (cap 900,000 B, a guess), the Phase 0 gate numbers, and the figures in `ARCHITECTURE.md` §16 fail the build when exceeded. The spike entry is excluded by policy; no new feature code until the plugin refactor with lazy chunks makes room. Numbers are set from measurements and only ratcheted down, never relaxed without the owner.
+- **Perf harness** (planned, `ARCHITECTURE.md` §19 step 1): a Playwright frame-time probe and Vitest pick-time and scene-rebuild fixtures at 10k, 100k and 500k triangles. Numbers are recorded per run; nothing is ratcheted until the owner confirms them. A PR that touches render, picking, kernel, solver or the document data model states the measured effect (`AGENTS.md` §4a).
 - **Hosting** (2026-11-28): **Vercel Hobby now.** A preview URL for the step 7 review PR; production deploy from `main` after checks pass (landing follows §5). Hobby is for non-commercial use; revisit (for example Cloudflare Pages or Vercel Pro) if the app is ever sold. Rollback is a redeploy of the previous production build _(guess)_.
 - **PWA updates** use the prompt already set in `app\vite.config.ts` (`registerType: 'prompt'`): show "Update available", never auto-reload mid-edit; accepting saves first, then reloads (`design\DESIGN.md` §14).
 - **Versioning:** **SemVer, shown in Settings › About** (2026-11-28), with release notes taken from `CHANGELOG.md`. Stamping the version in the project file is still an open question (`ARCHITECTURE.md` §18). **Only the owner gets builds for now** (2026-11-28).

@@ -1,6 +1,6 @@
 # ARCHITECTURE.md - 3DAnywhere code architecture
 
-Last updated: 2026-12-01
+Last updated: 2026-12-02
 
 How the app is built. **Building started 2026-11-28** (repo https://github.com/cyborgpencil/3DAnywhere). Design and UX/UI are in `design\DESIGN.md`. Project info, status and rules for bots are in `AGENTS.md`. How work flows is in `DEV-WORKFLOW.md`, and how it is tested in `TESTING.md`. The research behind these choices is on the agent's private workspace in private research (not part of the project; see `AGENTS.local.md`).
 
@@ -32,7 +32,7 @@ How the app is built. **Building started 2026-11-28** (repo https://github.com/c
 | Security            | **Content Security Policy**, a committed lockfile, and `npm audit` in CI, all from step 0 (2026-11-28).                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Builds              | **Only the owner gets builds for now** (2026-11-28).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | Licence             | **MIT**, copyright as in LICENSE (2026-11-28), in `LICENSE` at the repo root. Libraries must stay **MIT-compatible**: LGPL libraries (OpenCascade, planegcs) are used as separate, swappable modules; **no GPL-only libraries** (section 10).                                                                                                                                                                                                                                                                                                                                         |
-| Phase 1 scope       | Sketch, dimensions, 11 constraints, 3D view, Outliner, Extrude, **full timeline** (rollback, reorder, edit, suppress), **Model selection** (face, edge, body, box select). Then, **held until Extrude is solid:** fillet/chamfer, hole, combine. Import/export STL, 3MF, STEP. Local-first project files (10 snapshots, manual export; no cloud). **Assembly is an organizing container only** (no joints or mates).                                                                                                                                                                  |
+| Phase 1 scope       | Sketch, dimensions, 11 constraints, 3D view, Outliner, Extrude, **full timeline** (rollback, reorder, edit, suppress), **Model selection** (face, edge, body, box select). Then, **held until Extrude is solid:** fillet/chamfer, hole, combine. Import/export STL, 3MF, STEP. Local-first project files (10 snapshots, manual export; no cloud). **Assembly is an organizing container in Phase 1** (motion, joints and mates come after a motion design folder is approved, section 19).                                                                                                                                                                  |
 | Storage             | **Local-first, no cloud** (2026-11-28). Projects live on each device and move by exporting and importing a project file (including the phone share sheet). 10 automatic snapshots per project, plus manual export as the backup.                                                                                                                                                                                                                                                                                                                                                      |
 | Launch and recovery | Opens the last project. First launch: empty canvas (no tutorial, no sample). **Ask** before restoring unsaved work.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | Diagnostics         | Local log only. No remote reporting, no telemetry. On an error, a popup with a screenshot and the log, which can be shared.                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -89,7 +89,7 @@ Allowed imports (enforced by `eslint-plugin-boundaries`, default is **disallow**
 ## 5. Document model, commands, transactions
 
 - **Tree** (package `core`): `Project › Assembly › Component (nestable) › Body | Sketch | Plane | Axis | Folder`, plus an ordered **feature list per Component** (Extrude, Cut, Move, and later fillet/chamfer, hole, combine). That list is the **Phase 1 timeline** (rollback, reorder, edit, suppress; the owner, 2026-11-28). Construction planes and axes belong to a Component. The Outliner is a **view** of this tree; the timeline is a **view** of the active component's feature list.
-- **Assembly in Phase 1 is a container for organizing**: no joints, no mates, no moving components relative to each other.
+- **Assembly in Phase 1 is a container for organizing**: no joints, no mates, no moving components relative to each other. Motion (animation, kinematics, joints, mates) is in scope later (owner, 2026-12-02): a motion design folder first, then the display-scene and time-cursor model (section 19). Animation poses are display data, not kernel features.
 - **Ids:** a stable UUID for every node. References use ids, never array positions.
 - **One type per feature** (a discriminated union such as `ExtrudeFeature`), each with only its own fields. This replaces the old fat `ExtrudeOp` in `cad-mvp-automation\src\kernel\types.ts`.
 - **Units:** store millimetres, always. Display default is mm; **inches is a display setting** (2026-11-28). Precision is a UI setting only. Unitless STL imports are treated as mm _(guess)_. Display unit is stored **per project** (2026-11-28).
@@ -141,9 +141,9 @@ interface ToolSession {
 - **Kernel adapter** (`packages\kernel`): a coarse, serializable API in millimetres: `extrude`, `boolean`, `rebuild(featureList)`, `tessellate`, `importStep`, `exportStep`, `exportMesh`. Implementations: `createOcctAppKernel` / the OCCT worker (real, used in the browser app and Playwright) and `FakeKernel` (instant, for Vitest). The Phase 0 `OcctWorkerKernel` spike client remains for `/spike`.
   - **Protocol ideas kept from the old app** (`cad-mvp-automation\src\kernel\protocol.ts`, `requestQueue.ts`): request lanes (`preview` latest-wins, `commit` ordered, `job` for STEP and export), cancel, progress, keep-last-good rollback, plain structured-clone types, and a **volume sanity check** after shell-like operations (OCCT 8 can report success with an unchanged volume).
   - **Kernel binding chosen for the Phase 0 spike: `replicad@1.2.1` + `replicad-opencascadejs@1.2.1`** (single-threaded OCCT 8 WASM, LGPL-2.1-only, loaded as a separate `?url` `.wasm` module inside `packages\kernel\src\occt-worker\worker.ts` behind `OcctWorkerKernel`). Spike status: worker, 10-feature rebuild benchmark, STEP round-trip, planegcs solve, and `/spike` measurement page built. The desktop headless Chromium baseline (`npm run spike:baseline`) and the 2026-11-28 manual measurement on a foldable inner screen (2256 × 2504), Chrome 158 (https://3danywhere.vercel.app/spike) both **passed all 5 Phase 0 gates**. Phone numbers: cold start 1313.7 ms (limit <= 3000; fetch 1209.3 ms, compile 37.5 ms, init 66.9 ms); ten-feature rebuild median 41.4 ms / max 285.8 ms / min 31.2 ms (limit <= 1000 ms median; 10/10 valid, no crash); worker memory 100.0 MiB via `wasm-heap` (limit < 300; `crossOriginIsolated`: true; the browser memory API was not the method used); STEP volume 65,259.46 mm3 both ways, relative difference 8.47e-15 (limit <= 1e-3). Warm start 259.0 ms. Formal pointer-trace capture was deferred. Check the missing-class list against Phase 1 before finalizing for production; the adapter keeps the choice reversible.
-  - **Single-threaded first.** Threads need SharedArrayBuffer and cross-origin isolation; Android WebView lacks it, and the old app used about 100 to 128 MiB of WASM heap without threads.
+  - **Single-threaded OCCT by design.** The replicad build is single-threaded and a threaded OCCT build is a non-goal. `SharedArrayBuffer` is available in Chrome (desktop and Android) when the page is cross-origin isolated, which the app already is (section 19.5), so it may carry job flags, pose buffers and simulation data between workers. The old app used about 100 to 128 MiB of WASM heap without threads.
 - **Solver adapter** (`packages\sketch\src\solver`): `SketchSolver.solve()` returns positions, degrees of freedom and **conflicts**, so the UI can run the decided over-constraint flow (the conflict is highlighted and named in the hint pill, ✓ Apply is greyed out until a value change resolves it, ✗ Cancel drops the new dimension; `ToolManager.applyCurrentSession` also refuses to commit while `preview().overConstraint` is set, so the sketch never stays over-constrained). Auto constraints come from `packages\sketch\src\constraints\autoConstraints.ts` (H / V within 1°, else ⊥ to the previous segment; arc tangent within 2°). A `FakeSolver` is used for tool tests.
-- **Render** (`packages\render`): sketch-normal views stay on the 2D SVG canvas in `packages\ui`. Off-axis 3D view uses `WorldViewCanvas`, a raw Three.js (`three@0.187.0`, MIT, already pinned; no `@react-three/fiber`) projection of the active sketch plane, grid, axes, and entities. Camera state (including a 50° vertical perspective FOV) is synchronized from `CameraState`. As of Step 4, tessellated bodies are drawn in the world view; model pick and box-select use CPU ray/box tests against the tessellation (not GPU id picking). WebGL2 first; keep the renderer behind a small interface so `WebGPURenderer` (automatic WebGL2 fallback) can be tried later.
+- **Render** (`packages\render`): sketch-normal views stay on the 2D SVG canvas in `packages\ui`. Off-axis 3D view uses `WorldViewCanvas`, a raw Three.js (`three@0.187.0`, MIT, already pinned; no `@react-three/fiber`) projection of the active sketch plane, grid, axes, and entities. Camera state (including a 50° vertical perspective FOV) is synchronized from `CameraState`. As of Step 4, tessellated bodies are drawn in the world view; model pick and box-select use CPU ray/box tests against the tessellation (not GPU id picking). WebGL2 first; keep the renderer behind a small interface so `WebGPURenderer` (automatic WebGL2 fallback) can be tried later. The planned retained renderer, BVH picking and display-scene model are in section 19.
 - **io** (`packages\io`): project file (`.3da`) and migrations (section 14), snapshots and recovery (section 13), binary STL, 3MF (zip via fflate), STEP through the kernel adapter, SVG sketch import/export (`packages\io\src\svg`, DOMParser in the browser), **hostile-file limits** on import (section 15). Autosave uses the browser's origin storage. There is **no cloud** (2026-11-28).
 - **UI** (`packages\ui`): React components in the regions of `design\DESIGN.md` §4 (main UI v2, side rails only — no top bar): top-center `StatusPill` (`<Project> · <Part or Sketch> · <Tool>` idle format, `<Project> · <Face> locked · Ortho` when view-locked, press/hover hints, toasts, warnings, engine loading), `LeftRail` (`Sketch`/`Part` toggle, Sketch tools, Part `Extrude` + coming-later tools, `Features`), `RightRail` (`Select`, `Node`/`Spline` in Sketch mode, transforms, `Snap`, `Show`, `Undo`/`Redo`, `Settings`), `RailSliders` (`SIZE`/`STR`), `RailPullTabs` (`Features`/`Outliner`), `BottomTabs` (`Part`/`Sketch` tabs, `+` New sketch, `Files · <Project>`), `FeaturesPanel` (embedding `TimelineStrip` + `Outliner` entry), right slide-out `OutlinerPanel`, `DialogControls`, `ToolPopup`, `ToolPill`, `ExtrudePanel`, `ShowMenu`, `SettingsMenu`, `FilesMenu`, `SnapMenu`, `NumberPad` (digits plus `+ − × ÷`), `DesktopTooltip`, `CanvasContextMenu`, bottom-right `128 px` SVG (`72 px` edge) camera-synced `ViewCubeCluster` (`ViewCubeSvg` + `cubeProjection`, face tap locks in Ortho) + redesigned `ViewCubeFan` (`Ortho | Persp` toggle, `90° CCW`, `90° CW`, `Fit`, `Look at…`), bottom-left `AxisTriad`, and `SketchCanvas` / `CanvasOverlays` / `ConstraintIcons` / `DimensionLeaders`. Constraint glyphs select on tap and open a Delete / Swap menu on a 450 ms hold (or right-click). **Density, not different apps:** the same components lay out at desktop sizes through container queries and `--shell-scale` in `ui\src\shell` (the only place allowed to read window size and the fold crease); tools contain no layout or device logic. Canvas overlays are fed by **pure placement functions** tested in Node.
 - **Desktop** is the same app, adapting by screen size (2026-11-28). Inner-screen navigation and tools convert automatically to desktop equivalents (`design\DESIGN.md` §4). The v2 desktop reference frame is `design\desktop\mockups\desk-01-sketch-main.png` (`1280 × 720` CSS px; live shell scales smoothly up to `1.5×` at `2560 × 1600`).
@@ -257,19 +257,24 @@ Treat every imported STL, 3MF and STEP file as untrusted. The figures below are 
 
 ## 16. Performance and memory budgets
 
-The Phase 0 gate numbers in `DEV-WORKFLOW.md` §6 (cold start, ten-feature rebuild, worker memory) stay the first bar. The figures below are **guesses** to be replaced with numbers measured on the inner-screen device at the spike, then **ratcheted down** in CI, never relaxed without the owner.
+The Phase 0 gate numbers in `DEV-WORKFLOW.md` §6 (cold start, ten-feature rebuild, worker memory) stay the first bar. This section is the **only place budget numbers are stated**. Figures marked _(guess)_ are replaced by numbers measured by the CI perf harness (section 19, step 1), then **ratcheted down** in CI, never relaxed without the owner.
 
-- **Responsiveness:** INP ≤ 200 ms (p75); orbit and pan stay at least **30 fps** on the inner screen and **60 fps** on desktop _(guess)_.
-- **Load:** app JS (no WASM) ≤ **500 KiB** gzipped _(guess)_. The spike diagnostics page's own entry (`spike-*.js`) is not app JS and is not counted (§18 item 22). WASM size is recorded at the spike and becomes a budget.
+- **Responsiveness:** INP ≤ 200 ms (p75). **Desktop (owner, 2026-12-02): 60 fps at 100k triangles, p95 frame time ≤ 16.7 ms** for orbit, pan and playback. **Inner screen: 30 fps at 50k triangles** _(guess; open until a real-device run)_.
+- **Load, two caps:** **initial-load JS ≤ 512,000 B gzipped** (unchanged; never raised without the owner) and **total precached JS ≤ 900,000 B gzipped** _(guess)_. Initial-load JS is the entry chunk, every chunk it imports statically, and the kernel worker script (it starts at launch) _(guess: counting the worker keeps the cap from being loosened)_. Dynamic imports are lazy and count only toward the total. Today every chunk is eager, so both numbers equal the 511,816 B measured below. The spike diagnostics page's own entry (`spike-*.js`) is counted in neither (§18 item 22).
+- **WASM:** each file stays under 24 MiB raw (hosting rule, §18 item 23); total WASM ≤ **12 MB gzipped** _(guess)_. Today about 7.4 MB gzipped.
+- **Rebuild and pick:** scene rebuild after one feature edit ≤ **100 ms** main-thread time at 50k triangles; pick or hover ≤ **4 ms** per query at 200k triangles; no main-thread task longer than 50 ms during playback or simulation _(all guesses)_.
 - **Mesh:** warn at **500k** triangles; hard cap **2 million** (same as the import cap) _(guess)_. Drop tessellation quality before hitting the memory ceiling.
-- **Memory:** worker memory stays under the Phase 0 figure (under about 300 MiB; confirmed, `DEV-WORKFLOW.md` §6). If the tab is close to being killed, keep last-good geometry, show the out-of-memory error, and offer to export.
+- **Memory:** the OCCT worker stays under the Phase 0 figure (under about 300 MiB; confirmed, `DEV-WORKFLOW.md` §6). A compute worker (CAM, simulation) stays under 150 MiB and the whole tab under 600 MiB _(guesses)_. If the tab is close to being killed, keep last-good geometry, show the out-of-memory error, and offer to export.
+- **Cancel latency** of a compute-worker job ≤ 100 ms _(guess)_.
+- **Offline:** `crossOriginIsolated` is true after an offline reload (section 19.5).
 - CI fails a PR that goes over a budget (`TESTING.md` §7, `DEV-WORKFLOW.md` §8).
 
-**Bundle policy (owner-approved 2026-12-02):**
+**Bundle policy (owner-approved 2026-12-02; split and offline decisions 2026-12-02):**
 
-- The cap is **512,000 B gzipped JS** (500 KiB). The budget check sums every JS chunk, so lazy-loading does not help.
+- The **initial-load cap is 512,000 B gzipped JS** (500 KiB) and stays. Until the budget split lands, the check sums every JS chunk, so lazy loading does not help; after it, lazy chunks count only toward the total cap.
 - Three trims are approved and kept: the FakeKernel stays out of production builds, the e2e test harness stays out of production builds (`import.meta.env` checks in `createModelKernel`, `App.tsx`, `runtime.ts`), and `tools/check-budgets.ts` does not count the spike diagnostics page's own entry (`spike-*.js`, about 6 KB gz; the app never loads it). The spike-entry exclusion is policy.
-- With the three trims the desktop build measured 511,816 B, about 184 B under the cap. **No new feature code lands until the plugin refactor or a stated per-feature byte allowance makes room.** The cap is never raised without the owner.
+- With the three trims the desktop build measured 511,816 B, about 184 B under the cap. **No new feature code lands until the plugin refactor, which now emits one lazy chunk per feature module, makes room.** The cap is never raised without the owner.
+- **Everything is precached at install, CAM included** (owner, 2026-12-02). CAM is not an on-demand download. An "available offline" indicator is out of scope unless it is needed.
 
 ## 17. Diagnostics
 
@@ -322,7 +327,7 @@ The Phase 0 gate numbers in `DEV-WORKFLOW.md` §6 (cold start, ten-feature rebui
 1. **Hold order** after Extrude: fillet/chamfer, hole, combine in that order, or another?
 2. **File format container** (zip vs a single JSON) and the older-file / newer-file policy in section 14: OK?
 3. **Import safety caps** in section 15: OK, or different numbers?
-4. **Performance budgets** in section 16 (besides the Phase 0 gate): OK to start from these guesses and replace them at the spike?
+4. **Performance budgets** in section 16 (besides the Phase 0 gate): the guesses stay until the CI perf harness has recorded numbers; the ratchet starts only after the owner confirms them. Open guesses: the 900,000 B total precached JS cap, counting the kernel worker in initial-load JS, the inner-screen frame targets (30 fps at 50k triangles), and the rebuild, pick, memory and WASM figures.
 5. **Stamp the app version in the project file?** SemVer, shown in Settings › About, is decided (2026-11-28). Stamping it in the file was not chosen yet. (Guess: yes.)
 6. **Opening a `.3da` from the phone share sheet** in Phase 1 (Web Share Target), or a file-open picker only? (Guess: file picker in Phase 1.)
 7. **No `.cadmvp` import** (assumption): old-app projects are not imported. OK, or is an importer wanted later?
@@ -332,6 +337,11 @@ The Phase 0 gate numbers in `DEV-WORKFLOW.md` §6 (cold start, ten-feature rebui
 11. **Phase 0 gate stop rule:** if any Phase 0 spike limit fails, stop and bring the numbers to the owner before building anything else. Still apply this? (Guess: yes.)
 12. **Step 1 orbit gestures before Step 3 3D view:** resolved in Step 3 — orbit is live (one-finger empty drag, middle-mouse, and view-cube drag) when the camera is off-axis; sketch-normal views keep the 2D pan/zoom path.
 23. **Hosting exit plan:** add a per-file build budget (fail at ≥ 24 MiB) to keep the Cloudflare option open, and remove `/api/spike-results` after Phase 0 so the site is fully static? (Guess: yes to both.)
+
+24. **Picking implementation** (section 19, step 5): a BVH in C++ compiled to WASM (the languages decision), or the MIT-licensed JS library `three-mesh-bvh` first? (Guess: build the BVH behind a picking interface; start with whichever the harness shows is fast enough, JS first only if it meets the pick budget.)
+25. **CAM libraries** (section 19.4): which existing C++ libraries to compile for CAM (OpenCAMLib, Clipper2, Manifold are the candidates)? Each needs its own decision on licence, size and offline cost before it is added.
+26. **Motion scope details:** joint and mate types, simulation depth and collision checks are decided in the motion design folder, not here.
+27. **Install size and time:** with everything precached at install, the first-install download grows with CAM. The total WASM and total JS caps in section 16 are the guard; is a first-install size limit also wanted?
 
 Design-side questions (timeline placement, box-select convention, settings placement, desktop conversion) are in `design\DESIGN.md` §15.
 
@@ -355,7 +365,7 @@ Design-side questions (timeline placement, box-select convention, settings place
 - CSP meta tag uses `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'` (`frame-ancestors` deferred to hosting HTTP headers).
 - Project file is a `.3da` zip of `project.json` plus an optional mesh cache; refuse newer files; warn and snapshot before saving a migrated older file.
 - Import caps: 50 MiB input, 200 MiB decompressed, 20:1 ratio, 30 s timeout, 2 million triangles, 3MF depth 16.
-- Budgets: INP ≤ 200 ms, 30 fps inner screen / 60 fps desktop, 500 KiB gzipped JS (no WASM), warn at 500k triangles.
+- Budgets: the numbers are in section 16 only.
 - Unitless STL imports as mm; inches precision 0.001 in.
 - Stamp the app version in the project file (SemVer and showing it in About are decided); file picker only (no Share Target) in Phase 1.
 - Normalized `nodes: Record<NodeId, DocumentNode>` map with `parentId`/`childIds` references and per-node subscriptions derived from Immer patch paths.
@@ -534,5 +544,89 @@ Design-side questions (timeline placement, box-select convention, settings place
   - **Guess:** selection sources feed one `readMoveSelection`: in an open sketch the entities picked with a tap (`Shift`+tap adds or removes, empty tap clears) or the whole sketch when none are picked; otherwise selected solids (canvas, box, Multi), the Outliner row (body, sketch or plane) and the Features row (a new Extrude is selected there, so `G` right after Extrude moves it). Box select of sketch entities is not built.
   - **Guess:** `G` is `tool.move` in `DEFAULT_KEYMAP` and the command catalog; the right-rail `Move` enables with tooltip `Move (G)`; opening Move closes side menus and the number pad. The `MovePanel` card (`dlg-card pop move-panel`) has X / Y / Z (Z greyed inside a sketch), `OK` / `Cancel`, goes through the shared NumberPad controls (keyboard on desktop, pad on touch and pen) and has no Snap row or live preview until the gizmo lands.
 - **Step 7 guesses:**
-- CI enforces the §16 gzipped JS cap of 500 KiB (no WASM, no source maps). Phase 0 kernel gates stay the first performance bar and are not re-measured in this step. Other §16 figures (INP, fps, triangle warn) stay guesses until measured on the inner-screen device during acceptance.
+- CI enforces the §16 gzipped JS cap (no WASM, no source maps). Phase 0 kernel gates stay the first performance bar and are not re-measured in this step. Other §16 figures stay guesses until measured.
 - `About` in `Settings` (`SettingsMenu`) summarizes MIT / LGPL modules and points at `licenses/NOTICE.md`. LGPL WASM stays a separate Vite asset and can be replaced by upgrading the npm package or swapping the `.wasm` file.
+
+## 19. Performance architecture and plan (2026-12-02)
+
+Written from a review of `main` at `5704000` (production build, source maps, a synthetic CPU micro-benchmark, and the vendor documentation linked in 19.8). No live frame-time number for the app exists yet; the harness (step 1) produces the first. Numbers for budgets live only in section 16.
+
+### 19.1 Verdict
+
+Good foundation for editing; **not good enough yet for animation, simulation or CAM**. Nothing found is a dead end: every change below is incremental and fits the current layers. The costly mistake would be building face highlight, push/pull drags and playback on today's render path.
+
+**Good now:** the OCCT kernel runs in a Web Worker behind a coarse serializable adapter (lanes, progress, keep-last-good, transferred typed-array meshes); undo is immer patches; camera and pointer state are outside the undoable document; the renderer draws only when something changes; storage is OPFS plus IndexedDB; the isolation headers are deployed and the phone spike measured `crossOriginIsolated: true`.
+
+**Bottlenecks (code as of `5704000`):**
+
+1. **Whole-scene rebuild per tick.** `WorldViewCanvas` (`render/src/scene/WorldViewCanvas.tsx`, effect on `[props]`) disposes and recreates every geometry, material and light on each React render. `animateCameraTo` writes the store camera each animation frame (`app/src/cameraAnimation.ts`), and `useSyncExternalStore` subscribers re-render the app tree, so orbit, view snaps and any playback rebuild the scene each frame. Per rebuild it un-indexes triangles into position and colour arrays and runs three's `EdgesGeometry` (`render/src/scene/worldSolids.ts`, `worldLook.ts`). Indicative CPU cost on a shared 8-core VM in Node, synthetic sphere, best of three: 10k triangles about 11 ms plus 94 ms for edges; 50k about 15 ms plus 136 ms; 249k about 25 ms plus 846 ms (a phone will be slower).
+2. **No mesh cache and no per-body versions.** After each committed rebuild all shapes are tessellated again, one worker round trip per shape (`app/src/model/rebuildController.ts`); the kernel already returns true B-rep edges (`kernel/src/occt-worker/solidIo.ts`) that the renderer ignores.
+3. **Triangle soup, 108 B per triangle** in render buffers (positions, colours, normals; `worldSolids.ts`): about 54 MB at the 500k warn level and about 216 MB at the 2M hard cap, beside a worker near 100 MiB.
+4. **Highlighting by repainting vertex colours**, per hover change.
+5. **Picking is brute force** in JS on the main thread: every triangle of every solid (`render/src/scene/worldPick.ts`); box select projects vertices.
+6. **One OCCT worker serialises everything**; cancel is only checked before and after an operation (`kernel/src/occt-worker/kernelDispatch.ts`), so a running WASM call cannot be interrupted. Hard cancel is `terminate()` plus re-init (spike: cold 1.3 s, warm 259 ms).
+7. **The sketch solver runs on the main thread** (`app/src/runtimeSolver.ts`).
+8. **No code splitting at all**, and the old budget sums every chunk including the kernel worker.
+9. **Nothing in CI measures frame, pick or rebuild time**, and nothing asserts `crossOriginIsolated` after an offline reload.
+10. **The document has no time or pose concept**; Move is a kernel-replayed timeline feature.
+
+**Bundle composition (measured gzip, `5704000`):** `main` 275,551 B (three.js is the largest part, plus app code, UI, io, fflate); `src` 106,773 B (react-dom, sketch, planegcs glue, core, immer); kernel `worker` 126,912 B (replicad and OCCT glue); about 2.6 KB of helpers; total 511,816 B. WASM: OCCT 22.9 MB raw, 7.26 MB gzipped; planegcs 484 KB raw, 174 KB gzipped.
+
+### 19.2 Architecture rules (the short form is `AGENTS.md` §4a)
+
+- **Retained-mode renderer:** build the Three scene once; keep a map from body id to mesh, edges and version; update only what changed (add or remove on a version change, set the matrix for moves, update a selection attribute). Camera changes call the camera sync and `render()` directly: no React render, no disposal.
+- **Kernel edges** for silhouette lines instead of `EdgesGeometry`. **Indexed geometry with a per-vertex face id**; highlight by attribute or uniform lookup, not repainted colours.
+- **Dirty-flag rendering:** `invalidate()` schedules one frame; a continuous loop runs only during playback or simulation.
+- **Display scene separate from kernel truth:** per body, a typed-array mesh, a mat4 transform and visibility. Animation and kinematics write only transforms (no kernel call, no document edit, no undo entry). The kernel is called to commit or to check interference. The time cursor is view state like the camera: scrubbing creates no undo entries and no autosave writes.
+- **Picking** uses a BVH (built off the main thread or lazily), with the brute-force code kept as the test oracle.
+- **Per-body mesh versions** from the kernel (handle id plus hash) and **batched tessellation** (one request, many meshes).
+- **Many parts:** instancing for repeated parts, `BatchedMesh` for many geometries sharing a material, and `preview`-quality meshes while orbiting or playing a heavy scene (swap to `standard` when idle). A cited desktop measurement: 10,000 separate meshes about 26 ms per frame, instanced about 2 ms, batched about 3 to 5 ms (RTX 4060 laptop, Chrome, three r180); no phone number was verified.
+- **Typed-array scene data**, never arrays of `Vec3` objects, and no per-point geometry objects.
+- **Heavy compute in workers**; the OCCT worker keeps B-rep work. CAM and simulation get their own compute worker without OCCT (about 100 MiB each from the spike, so a second OCCT instance is a non-goal), fed meshes by transfer, returning typed arrays (toolpath polylines, G-code text, heightfields).
+- **Job manager:** `submit(job, inputHash)` returns progress, cancel and a cached result; shared by import and export, CAM and simulation. Cancel for JS or WASM loops that poll uses an `Atomics` flag in a `SharedArrayBuffer`; a single running OCCT call is stopped only by `terminate()` and warm re-init.
+- **Not recommended:** WASM threads for OCCT, a second OCCT instance for CAM, replacing the kernel, rewriting React (the problem is the scene rebuild and data flow), WebGPU-only features.
+
+### 19.3 Order and effort
+
+Rough effort in project-agent sessions (S 1, M 2 to 4, L 5 or more). The owner set this order on 2026-12-02.
+
+| # | Step | Effort | Note |
+| --- | --- | --- | --- |
+| 1 | Perf harness in CI: frame-time probe, pick-time and scene-rebuild fixtures at 10k, 100k and 500k triangles; numbers recorded, no ratchet yet | S–M | Proves everything after it |
+| 2 | Budget split in `tools/check-budgets.ts`: initial-load JS (512,000 B) and total precached JS (900,000 B, guess); WASM budgets | S | Lets lazy chunks count correctly |
+| 3 | Plugin refactor emitting one lazy chunk per feature module | M | The only way to create bundle headroom |
+| 4 | Retained renderer: kernel edges, indexed geometry, dirty-flag loop | M–L | Before node, edge and face editing, which adds drag preview and per-face highlight |
+| 5 | BVH picking, per-body mesh versions, batched tessellation | M | Picking in C++ WASM or JS is open (§18 item 24) |
+| 6 | Node, edge and face editing | L | `AGENTS.md` §2 step 4 |
+| 7 | Job manager and compute-worker contract | M | Infrastructure only |
+| 8 | Display-scene and time-cursor model | M | After the motion design folder is approved |
+| later | Sketch solver in its own worker; instancing and `BatchedMesh`; LOD by quality tier; GPU heightfield material-removal simulation; render in an `OffscreenCanvas` worker; `WebGPURenderer` option | S–L each | When the harness shows the need; keep the render API as commands plus typed arrays so a render worker stays possible |
+
+### 19.4 Languages and heavy compute (owner, 2026-12-02)
+
+- **TypeScript** for the app, UI and rendering. **C++ compiled to WASM** for heavy compute (CAM, material-removal simulation, solver, picking), reusing existing C++ libraries rather than writing new kernels. **Never hand-written assembly** (WASM SIMD covers vector work). **Rust only if the owner asks later.**
+- Existing: OpenCascade (LGPL-2.1) and planegcs (LGPL) are already separate, swappable WASM files (§10). Each new module follows the same rule: its own file, version and licence pointers, replaceable.
+- Candidate libraries for CAM, checked online (not built or measured here): OpenCAMLib (LGPL-2.1; its README documents an npm package that works in Node.js and the browser through emscripten and WASM), Manifold (Apache-2.0; mesh booleans, WASM API), Clipper2 or a WASM Clipper port (2D offsets and pockets). Sizes, API fit and phone performance are unverified; each library needs a decision before it is added (§18 item 25).
+- **Material-removal simulation:** 3-axis can be a GPU heightfield on WebGL2 (render-to-texture), which also works inside an `OffscreenCanvas` worker. Multi-axis or true boolean stock removal is much heavier and is postponed. WebGPU compute cannot be a dependency: Chrome ships WebGPU on Android 12 or later with ARM and Qualcomm GPUs (Chrome 121) and Imagination GPUs on Android 16 or later (Chrome 139), Samsung Xclipse GPUs were still listed as to be decided, three's `WebGPURenderer` falls back to WebGL2 for plain rendering but compute is not available on that fallback, and the inner-screen device's GPU was not verified.
+
+### 19.5 Offline and cross-origin isolation
+
+- The kernel, solver and every CAM module are precached at install (§16). Precache is all-or-nothing and versioned by hashed file names.
+- `SharedArrayBuffer` needs cross-origin isolation (Chrome Android since 88, desktop since 92). The headers are set in `vercel.json` and in the Vite dev and preview servers, and CSP is `self`-only, so `require-corp` has nothing cross-origin to break.
+- **Test to add (step 1):** with the service worker active, go offline, reload, and assert `crossOriginIsolated === true` and that the worker boots. The expectation that precached responses keep their stored headers is unverified; today only the spike page and the pointer-trace diagnostics read `crossOriginIsolated`.
+
+### 19.6 Persistence and history
+
+Immer patches, 10 snapshots and OPFS plus IndexedDB stay. Animation keyframes and CAM operations are small document data and go in the timeline and history. Playback state, simulation results, toolpath previews and G-code text are derived data, cached by input hash, never part of undo and never written by autosave while they run. The optional mesh cache in the `.3da` file is the place for a derived-data cache if one is needed.
+
+### 19.7 Not verified
+
+No browser run of the app (no live frame, memory or pick numbers); whether an installed PWA keeps cross-origin isolation when the service worker serves the shell offline; the inner-screen GPU and therefore WebGPU support; phone-class numbers for instancing and edge computation; size and API fit of the CAM libraries; effort figures are judgement.
+
+### 19.8 Sources (checked 2026-12-02)
+
+- Cross-origin isolation and `SharedArrayBuffer`: https://web.dev/articles/coop-coep and https://developer.chrome.com/blog/enabling-shared-array-buffer
+- WebGPU: https://developer.chrome.com/blog/new-in-webgpu-121 , https://github.com/gpuweb/gpuweb/wiki/implementation-status and https://caniuse.com/webgpu
+- `OffscreenCanvas`: https://developer.mozilla.org/en-US/docs/Web/API/OffscreenCanvas and https://caniuse.com/offscreencanvas
+- three.js `WebGPURenderer`: https://threejs.org/manual/pages/webgpurenderer ; `BatchedMesh`: https://threejs.org/docs/pages/BatchedMesh.html ; instancing versus batching measurement: https://3d-asset.com/guides/instancedmesh-vs-merged-geometry-vs-batchedmesh/ ; BVH picking: https://github.com/gkjohnson/three-mesh-bvh/
+- OpenCAMLib: https://github.com/aewallin/opencamlib ; Manifold: https://manifoldcad.org/docs/jsapi/documents/Using_Manifold.html ; Clipper WASM port: https://github.com/xaviergonz/js-angusj-clipper/

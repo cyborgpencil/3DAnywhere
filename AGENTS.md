@@ -17,7 +17,7 @@ Local machine names, paths and accounts live in `AGENTS.local.md` (git-ignored).
 | --- | --- |
 | `design/DESIGN.md` | any UI, tool, dialog or look change (§4 desktop spec, §8 tools, §15 decided and open questions) |
 | `design/README.md` | before building any screen: find its frame, its status and the "Outdated frames" list |
-| `ARCHITECTURE.md` | any code change (layers §4, boundaries §9, budgets §16, open questions and decided guesses §18) |
+| `ARCHITECTURE.md` | any code change (layers §4, boundaries §9, budgets §16, open questions and decided guesses §18, performance plan §19) |
 | `TESTING.md` and `TEST-COVERAGE.md` | before writing or removing a test (policy; the list and the only place test counts are stated) |
 | `DEV-WORKFLOW.md` | branches, PRs, CI, landing, agents and tools |
 | `CHANGELOG.md` | after your change: add the entry; before it: check what changed recently |
@@ -28,21 +28,25 @@ Local machine names, paths and accounts live in `AGENTS.local.md` (git-ignored).
 - **Process mode: desktop first** (2026-12-01). Mockups are desktop **1280 × 720** only, one frame per decision. Proof is tests plus `desktop-mouse` screenshots at 1280 × 720. The phone inner screen (752 × 835 CSS px at 3x) is **parked**: do not build phone work or take phone screenshots unless the owner asks; log phone follow-ups as parked items. CI still runs the touch and pen projects so nothing breaks silently. Phone frames are updated only where a current decision touches them. Say "inner screen", never "portrait".
 - **Layout today:** main UI v2, **side rails only, no top bar**: `LeftRail` (tools, Sketch/Part switch), `RightRail` (Select, Node, Spline, Move, Snap, Show, Settings), top-centre status pill, bottom tabs, bottom-right camera-synced view cube with its fan, `SIZE`/`STR` sliders, `Features` and `Outliner` pull tabs. Spec: `design/DESIGN.md` §4.
 - **Who builds:** the project agent, through `agy` in a git worktree (never the main checkout). Cloud agents are the fallback once Gemini usage reaches 80%, or when the owner asks (`DEV-WORKFLOW.md` §1).
-- **Out of scope:** cloud accounts and sync, cover screen, other devices, telemetry or remote diagnostics, runtime third-party plugins (CSP blocks them), `.cadmvp` import, Assembly joints or mates (Assembly is only an organizing container).
+- **Out of scope:** cloud accounts and sync, cover screen, other devices, telemetry or remote diagnostics, runtime third-party plugins (CSP blocks them), `.cadmvp` import.
+- **In scope, later (owner, 2026-12-02):** **motion** (animation, kinematics, joints, mates): a motion design folder comes first, no motion code before it is approved; until then Assembly stays an organizing container. **CAM** is a later phase, after editing and the motion groundwork (§2).
+- **Languages (owner, 2026-12-02):** TypeScript for the app, UI and rendering. Heavy compute (CAM, material-removal simulation, solver, picking) is C++ compiled to WASM, reusing existing C++ libraries. Never hand-written assembly (WASM SIMD covers it). Rust only if the owner asks later. Details: `ARCHITECTURE.md` §19.
 
 ## 2. What to build, in what order
 
 **Do the next unchecked step only. Do not start a later step, add scope, or "improve" other areas.** Each feature goes: design folder with frames and stated guesses, then code, then proof (§3).
 
-1. **Desktop slices** (code and tests exist; land them as clean PRs): D1 viewport look, Ortho/Persp framing and view cube sync; D2 audit controls (command search, measure, Construct toggle) and desktop extras (shortcut help, multi-select, box select, copy/paste, context menus); D3 SVG import and export; D4 one Move with two entry points (3D gizmo for solids, Move card for everything else).
-2. **Frames for what was built without them:** extrude, selection, timeline, project-files; then errors, settings, shortcuts, command search. Refresh every old desktop frame; phone frames only where current.
-3. **Tooling:** commit-message and PR-text privacy scan; zero-risk dev-loop fixes (browser cache, changelog fragments, per-feature byte allowances).
-4. **Parked phone fixes** (only after the owner unparks phone).
-5. **Plugin refactor:** an in-repo, build-time feature-module manifest that generates the keymap, command catalog and left rail. No third-party runtime plugins. It comes **before** node/edge/face work.
-6. **Node, edge and face editing:** move elements, face push/pull (one tool with a switch), edge fillet and chamfer, imported meshes with the same editing as solids. A broken reference shows an error and the owner re-picks.
-7. **Everything else, each with its own design folder first:** Part-mode screens, Assembly container, Construct (beyond the `K` toggle), Spline, Use selected face, Add plane, fillet, chamfer, hole, combine, 3MF export. Order is the project agent's choice and is posted in the PR that adds the first frame.
+1. **Desktop slices D1 to D4** are landed on `main`.
+2. **Frames still to do:** errors, settings, shortcuts, command search; refresh every old desktop frame (phone frames only where current). Frames for Extrude, selection, timeline and project files are landed.
+3. **Performance foundation, in this order** (owner, 2026-12-02; plan and numbers in `ARCHITECTURE.md` §16 and §19): (a) perf harness in CI: frame-time probe, pick-time and scene-rebuild fixtures, numbers recorded first and ratcheted later; (b) budget split: initial-load JS and total precached JS; (c) **plugin refactor**, an in-repo build-time feature-module manifest that generates the keymap, command catalog and left rail and emits **one lazy chunk per feature module** (no third-party runtime plugins); (d) retained renderer: kernel edges, indexed geometry, dirty-flag render loop; (e) BVH picking and per-body mesh versions.
+4. **Node, edge and face editing:** move elements, face push/pull (one tool with a switch), edge fillet and chamfer, imported meshes with the same editing as solids. A broken reference shows an error and the owner re-picks.
+5. **Job manager and compute-worker contract** (lanes, progress, cancel, results cache): infrastructure only, no CAM features yet.
+6. **Motion:** design folder first (timeline playback, joints and mates basics), then the display-scene and time-cursor model, then code.
+7. **CAM:** a later phase after editing and the motion groundwork; design folder first.
+8. **Planned feature design work, each with its own design folder first** (desktop 1280 × 720 frames, current look kept, guesses stated; **do not build now**): sketch tools **spline, polygon, ellipse, offset, trim, mirror**; **wider SVG import and export** (more shapes, curves, paths); Part-mode screens, Assembly container, Construct (beyond the `K` toggle), Use selected face, Add plane, fillet, chamfer, hole, combine, 3MF export. Order is the project agent's choice and is posted in the PR that adds the first frame.
+9. **Parked phone fixes** (only after the owner unparks phone).
 
-**Bundle cap:** 512,000 B gzipped JS (`ARCHITECTURE.md` §16, `TESTING.md` §7). The spike page's own entry is excluded from the count by policy (owner-approved 2026-12-02); FakeKernel and the e2e test harness stay out of production builds. **Headroom is about 184 B: no new feature code lands until the plugin refactor or a stated per-feature byte allowance makes room.** Never raise the cap without the owner.
+**Bundle caps:** **512,000 B gzipped for initial-load JS** (unchanged; never raised without the owner) and a separate **total precached JS** cap, **900,000 B, a guess** until confirmed (`ARCHITECTURE.md` §16, `TESTING.md` §7). The spike page's own entry is excluded by policy (owner-approved 2026-12-02); FakeKernel and the e2e test harness stay out of production builds. **Headroom is about 184 B: no new feature code lands until the plugin refactor with lazy chunks makes room.**
 
 ## 3. Design gate and mockup rule (enforced by the PR template line)
 
@@ -63,6 +67,19 @@ Local machine names, paths and accounts live in `AGENTS.local.md` (git-ignored).
 - **Typed values:** a click on a numeric field focuses it for the hardware keyboard; the on-screen number pad stays hidden on desktop behind a keypad button.
 - **Window:** any size from 1024 × 640 CSS px up; a resize keeps the document, tool, dialogs and camera. Layout scales up to 1.5x at 2560 × 1600.
 - **Proof:** every change adds or extends `desktop-mouse` Playwright tests and a desktop screenshot.
+
+## 4a. Performance (every change)
+
+The app must stay fast with large models, animation and CAM. Performance is a requirement, not polish. Numbers: `ARCHITECTURE.md` §16; plan: §19.
+
+- **Main thread is for input, React and drawing only.** Geometry, solving, picking at scale, CAM, simulation, import and export, and anything over about 16 ms run in a worker through the kernel and job protocol (lanes, progress, cancel). Move typed arrays by transfer, not copies.
+- **Renderer is retained:** build the three.js scene once and update it in place. A camera, hover, selection or playback tick must not rebuild or dispose geometry or re-render the 3D view through React. Render on demand (dirty flag); a continuous loop runs only while something plays or simulates.
+- **Display data is separate from the document:** indexed typed-array meshes per body plus a transform. Animation, scrubbing and simulation results are derived data: no undo entries, no autosave writes while they run.
+- **No per-triangle JavaScript on the main thread:** picking uses a BVH, highlighting uses an attribute or uniform, not repainted colours.
+- **Heavy features are lazy chunks**, one per feature module; the core stays eager. Heavy WASM is a separate, swappable file. **Everything, CAM included, is precached at install**; CAM is not an on-demand download.
+- **Targets:** desktop 60 fps at 100k triangles (p95 frame 16.7 ms). Inner-screen figures are guesses until a real-device run. Budgets run in CI and are only ratcheted down.
+- **A PR that touches render, picking, kernel, solver or the document data model states the measured effect** (harness numbers before and after) or says "no hot-path change".
+- **Keep cross-origin isolation** (`crossOriginIsolated` stays true, also after an offline reload) and add no dependency that breaks offline use.
 
 ## 5. Decided design answers (owner; full list in `design/DESIGN.md` §15)
 
@@ -91,7 +108,7 @@ Local machine names, paths and accounts live in `AGENTS.local.md` (git-ignored).
 | `AGENTS.md` | This file: scope, order, rules, decisions, open questions. |
 | `AGENTS.local.md` | Local-only machine details. Git-ignored. |
 | `CHANGELOG.md` | Dated log of every change, newest first: what, why, where old files went. |
-| `ARCHITECTURE.md` | Code architecture, budgets (§16), open questions and decided guesses (§18). |
+| `ARCHITECTURE.md` | Code architecture, budgets (§16), open questions and decided guesses (§18), performance architecture and plan (§19). |
 | `DEV-WORKFLOW.md` | Agents and models, quota check, branch and PR flow, landing, CI and deploy, build order. |
 | `TESTING.md`, `TEST-COVERAGE.md` | Test policy and CI gates; the hand-kept list of every test and its count. |
 | `design/DESIGN.md` | Design and UX spec: look, layout, desktop spec (§4), tools, planned screens, decided and open questions (§15). |
@@ -112,7 +129,12 @@ Recorded here until the owner confirms. Everything else in §§2 to 6 is decided
 - **Unconfirmed: night-ops landing condition.** The owner ticked both "after green CI and a clean privacy scan" and "no conditions". The stricter reading is used.
 - **Unconfirmed: what moves into this file.** The owner ticked both "put everything here" and "keep specs separate". Rules and decisions are here; `DESIGN.md`, `ARCHITECTURE.md`, `TESTING.md` and `CHANGELOG.md` stay specs.
 - **Unconfirmed defaults** (skipped answers, §5): Assembly disabled with a reason; tags in 3D; Construct and Spline disabled with a reason; glyph tap-through while drawing; one panel for features and timeline; Files and Settings in More; v1 desktop questions in `DESIGN.md` §15 closed as superseded.
-- **Unconfirmed: the order in §2 steps 2 to 7** and the per-feature byte allowance size.
+- **Unconfirmed: the order of §2 steps 2 and 9** (the owner set the order of steps 3 to 7 on 2026-12-02); the per-feature byte allowance is replaced by lazy chunks and the budget split.
+- **Unconfirmed guess: total precached JS cap of 900,000 B** (`ARCHITECTURE.md` §16); the harness numbers decide the ratchet.
+- **Unconfirmed guess: initial-load JS counts the kernel worker script** (it starts at launch), so the 512,000 B cap is not loosened.
+- **Open: inner-screen frame targets** (30 fps at 50k triangles, and the rebuild, pick and memory figures) stay guesses until a real-device run.
+- **Open: BVH picking** in C++ WASM (the language decision) or the JS library `three-mesh-bvh` first; and which C++ CAM libraries (each needs its own decision on licence, size and offline cost).
+- **Open: motion scope details** (joint and mate types, simulation depth) are decided in the motion design folder. An "available offline" indicator is out of scope unless needed.
 - **Open: Construct** means the `K` construction toggle today; a wider Construct (planes, axes) needs a design folder.
 - **Phase 1 acceptance walk** has not been done; run it on the desktop preview first.
 - Every other open question is in `ARCHITECTURE.md` §18 and `design/DESIGN.md` §15 (unconfirmed guesses are marked there).
