@@ -233,7 +233,7 @@ function useControllerScreenProps(deps: {
 }) {
   const { runtime, rt, activeTool, step2, ui, modelUi, outliner, files, uiMode, move, split } =
     deps;
-  const vm = viewportModelFor(rt, step2, ui, move.pickedIds);
+  const vm = viewportModelFor(rt, step2, ui, move.pickedIds, deps.sketchOnFace.referenceBroken);
   const visibleToolLabel = visibleToolLabelFor(activeTool, rt);
   const railCallbacks = railCallbacksFor(runtime, ui, step2, modelUi, move);
   const chrome = useRailAndViewChrome({

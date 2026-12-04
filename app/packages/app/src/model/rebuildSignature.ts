@@ -114,9 +114,11 @@ export function rebuildSignature(doc: ProjectDocument): string {
     .map((node) => ({
       id: node.id,
       planeId: node.planeId,
-      // Full entity records, so point moves (node drag, solver moves) and circle or arc edits
-      // rebuild the solid, not only added or removed entities.
-      entities: Object.entries(node.entities).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+      // Full non-reference entity records, so point moves (node drag, solver moves) and circle or arc edits
+      // rebuild the solid; reference outlines are excluded so syncing them never loops rebuilds.
+      entities: Object.entries(node.entities)
+        .filter(([, entity]) => entity.reference !== true)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
       dimensions: Object.entries(node.dimensions).map(([id, dim]) => [id, dim.value]),
     }));
   // Plane frames feed every profile, so moving a sketch plane rebuilds the extrudes built on it.

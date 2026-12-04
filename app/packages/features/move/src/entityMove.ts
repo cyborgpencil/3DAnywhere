@@ -242,6 +242,12 @@ export function solveEntityMove(
   solver: SketchSolver,
 ): EntityMoveSolution {
   const moved = collectMovedPointIds(sketch, entityIds);
+  if (
+    entityIds.some((id) => sketch.entities[id]?.reference === true) ||
+    [...moved].some((id) => sketch.entities[id]?.reference === true)
+  ) {
+    return { ok: false, blockerIds: [] };
+  }
   const relations = collectRelations(sketch, moved);
   const anchors = relations.filter((r) => r.anchoring);
   if (anchors.length > 0) return { ok: false, blockerIds: orderBlockers(anchors) };

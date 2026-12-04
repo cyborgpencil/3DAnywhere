@@ -188,6 +188,7 @@ export type SketchPointEntity = {
   readonly xMm: number;
   readonly yMm: number;
   readonly construction: boolean;
+  readonly reference?: boolean | undefined;
 };
 
 export type SketchLineEntity = {
@@ -196,6 +197,7 @@ export type SketchLineEntity = {
   readonly startPointId: NodeId;
   readonly endPointId: NodeId;
   readonly construction: boolean;
+  readonly reference?: boolean | undefined;
 };
 
 export type SketchCircleEntity = {
@@ -204,6 +206,7 @@ export type SketchCircleEntity = {
   readonly centerPointId: NodeId;
   readonly diameterMm: number;
   readonly construction: boolean;
+  readonly reference?: boolean | undefined;
 };
 
 export type SketchArcEntity = {
@@ -213,6 +216,7 @@ export type SketchArcEntity = {
   readonly endPointId: NodeId;
   readonly midPointId: NodeId;
   readonly construction: boolean;
+  readonly reference?: boolean | undefined;
 };
 
 export type SketchSplineEntity = {
@@ -220,10 +224,16 @@ export type SketchSplineEntity = {
   readonly kind: 'spline';
   readonly controlPointIds: readonly NodeId[];
   readonly construction: boolean;
+  readonly reference?: boolean | undefined;
 };
 
 export type SketchEntity =
   SketchPointEntity | SketchLineEntity | SketchCircleEntity | SketchArcEntity | SketchSplineEntity;
+
+/** True when a sketch entity is a locked face-outline reference. */
+export function isReferenceEntity(entity: SketchEntity | undefined): boolean {
+  return entity?.reference === true;
+}
 
 export type SketchDimensionKind =
   'length' | 'diameter' | 'radius' | 'angle' | 'distance' | 'distance-x' | 'distance-y';

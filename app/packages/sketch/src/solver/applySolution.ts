@@ -156,6 +156,7 @@ export function applySolveResultToSketch(
   }
   const nextEntities: Record<NodeId, SketchEntity> = { ...sketch.entities };
   for (const [id, entity] of Object.entries(sketch.entities)) {
+    if (entity.reference === true) continue;
     if (entity.kind === 'point') {
       const pos = result.positions[id];
       if (pos) {
@@ -192,6 +193,7 @@ export function buildApplySolveCommands(
   }
   const commands: Command[] = [];
   for (const entity of Object.values(sketch.entities)) {
+    if (entity.reference === true) continue;
     if (entity.kind === 'point') {
       const nextPos = result.positions[entity.id];
       if (

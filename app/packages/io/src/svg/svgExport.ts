@@ -247,7 +247,7 @@ export function sketchToSvg(sketch: SketchNode, options: SvgExportOptions = {}):
   const omit = (options.construction ?? 'omit') === 'omit';
   const pieces: ExportPiece[] = [];
   for (const entity of Object.values(sketch.entities)) {
-    if (entity.kind === 'point' || (entity.construction && omit)) continue;
+    if (entity.kind === 'point' || entity.reference || (entity.construction && omit)) continue;
     pieces.push(...piecesForEntity(sketch, entity.id, entity.construction, unit));
   }
   return wrapSvg(pieces, unitName, unit, options.paddingMm ?? EXPORT_PAD_MM);

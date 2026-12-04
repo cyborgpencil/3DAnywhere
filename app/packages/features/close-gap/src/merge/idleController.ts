@@ -234,6 +234,20 @@ function commitIdleDragEnd(
   };
 }
 
+function isReferencePoint(sketch: SketchNode | null, pointId: NodeId | null): boolean {
+  if (!sketch || pointId === null) return false;
+  if (sketch.entities[pointId]?.reference === true) return true;
+  return Object.values(sketch.entities).some(
+    (e) =>
+      e.reference === true &&
+      ((e.kind === 'line' && (e.startPointId === pointId || e.endPointId === pointId)) ||
+        (e.kind === 'circle' && e.centerPointId === pointId) ||
+        (e.kind === 'arc' &&
+          (e.startPointId === pointId || e.endPointId === pointId || e.midPointId === pointId)) ||
+        (e.kind === 'spline' && e.controlPointIds.includes(pointId))),
+  );
+}
+
 function handleIdleDrag(
   event: DragToolEvent,
   options: IdleNodeControllerOptions,
@@ -246,6 +260,9 @@ function handleIdleDrag(
   const snapshot = getSnapshot();
   const sketch = activeSketchFromStore(options.store);
   if (!sketch || snapshot.selectedPointId === null) {
+    return;
+  }
+  if (isReferencePoint(sketch, snapshot.selectedPointId)) {
     return;
   }
   if (event.kind === 'dragStart') {
@@ -447,7 +464,9 @@ export function createIdleNodeController(options: IdleNodeControllerOptions): Id
 
   return {
     canDragSelectionAt: (screenPoint) =>
-      snapshot.selectedPointId !== null && pickAtScreen(screenPoint) === snapshot.selectedPointId,
+      snapshot.selectedPointId !== null &&
+      !isReferencePoint(activeSketchFromStore(options.store), snapshot.selectedPointId) &&
+      pickAtScreen(screenPoint) === snapshot.selectedPointId,
     clearSelection: () => {
       clearIdleSelectionState(throttler, () => snapshot, publish);
     },

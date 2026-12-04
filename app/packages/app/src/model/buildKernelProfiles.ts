@@ -72,7 +72,7 @@ function contourFromProfile(profile: ClosedProfile): ProfileContourMm {
 function collectAxisLinesMm(sketch: SketchNode): Record<string, ProfileAxisLineMm> {
   const out: Record<string, ProfileAxisLineMm> = {};
   for (const entity of Object.values(sketch.entities)) {
-    if (entity.kind !== 'line') continue;
+    if (entity.kind !== 'line' || entity.reference === true) continue;
     const p0 = sketch.entities[entity.startPointId];
     const p1 = sketch.entities[entity.endPointId];
     if (p0?.kind !== 'point' || p1?.kind !== 'point') continue;

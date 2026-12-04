@@ -251,12 +251,37 @@ function mapDrivingDimensionToPrimitives(
   return mapDistanceDimension(baseId, dim, e0, e1, push);
 }
 
+function collectReferencePointIds(
+  entities: Readonly<Record<NodeId, SketchEntity>>,
+): ReadonlySet<NodeId> {
+  const refPoints = new Set<NodeId>();
+  for (const entity of Object.values(entities)) {
+    if (entity.reference !== true) continue;
+    if (entity.kind === 'point') {
+      refPoints.add(entity.id);
+    } else if (entity.kind === 'line') {
+      refPoints.add(entity.startPointId);
+      refPoints.add(entity.endPointId);
+    } else if (entity.kind === 'circle') {
+      refPoints.add(entity.centerPointId);
+    } else if (entity.kind === 'arc') {
+      refPoints.add(entity.startPointId);
+      refPoints.add(entity.endPointId);
+      refPoints.add(entity.midPointId);
+    } else {
+      for (const pid of entity.controlPointIds) refPoints.add(pid);
+    }
+  }
+  return refPoints;
+}
+
 function pushGeometryPrimitives(input: SketchSolveInput, primitives: SketchPrimitive[]) {
   const arcs: ArcSolverMeta[] = [];
   const arcCenters = new Map<NodeId, string>();
   const pointIds: NodeId[] = [];
   const circleIds: NodeId[] = [];
   const externalRefs = collectExternalRefs(input);
+  const refPointIds = collectReferencePointIds(input.entities);
   const internalArcMids = new Set<NodeId>(
     Object.values(input.entities)
       .filter((e): e is SketchArcEntity => e.kind === 'arc' && !externalRefs.has(e.midPointId))
@@ -266,7 +291,13 @@ function pushGeometryPrimitives(input: SketchSolveInput, primitives: SketchPrimi
   for (const entity of Object.values(input.entities)) {
     if (entity.kind === 'point' && !internalArcMids.has(entity.id)) {
       pointIds.push(entity.id);
-      primitives.push({ id: entity.id, type: 'point', x: entity.xMm, y: entity.yMm, fixed: false });
+      primitives.push({
+        id: entity.id,
+        type: 'point',
+        x: entity.xMm,
+        y: entity.yMm,
+        fixed: refPointIds.has(entity.id),
+      });
     }
   }
   for (const entity of Object.values(input.entities)) {

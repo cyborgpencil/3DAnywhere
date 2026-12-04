@@ -35,24 +35,36 @@ export function formatMeasureHint(
   return `Distance: ${fmt(Math.hypot(dx, dy))} · ΔX ${fmt(dx)} · ΔY ${fmt(dy)} · ∠ ${angle.toFixed(1)}°`;
 }
 
-function toggleEntity(runtime: AppRuntime, sketchId: string, entityId: string): boolean {
+function toggleEntity(
+  runtime: AppRuntime,
+  sketchId: string,
+  entityId: string,
+): 'ok' | 'locked' | 'missing' {
   const sketch = getSketchNode(runtime.store.getDocument(), sketchId);
   const entity = sketch?.entities[entityId];
-  if (!sketch || !entity) return false;
+  if (!sketch || !entity) return 'missing';
+  if (entity.reference === true) return 'locked';
   runtime.store.dispatch(setEntityConstructionCommand(sketchId, entityId, !entity.construction));
-  return true;
+  return 'ok';
 }
 
-function toggleSelection(runtime: AppRuntime): boolean {
+function toggleSelection(runtime: AppRuntime): 'ok' | 'locked' | 'empty' {
   const doc = runtime.store.getDocument();
   const sketchId = doc.activeSketchId;
-  if (!sketchId) return false;
+  if (!sketchId) return 'empty';
   const selected = runtime.sketchSelection.getSnapshot().entityIds;
   const pointId = runtime.idleNodeController.getSnapshot().selectedPointId;
   const targets = selected.length > 0 ? selected : pointId ? [pointId] : [];
+  if (targets.length === 0) return 'empty';
   let changed = false;
-  for (const entityId of targets) changed = toggleEntity(runtime, sketchId, entityId) || changed;
-  return changed;
+  let sawLocked = false;
+  for (const entityId of targets) {
+    const res = toggleEntity(runtime, sketchId, entityId);
+    if (res === 'ok') changed = true;
+    else if (res === 'locked') sawLocked = true;
+  }
+  if (changed) return 'ok';
+  return sawLocked ? 'locked' : 'empty';
 }
 
 function pickAt(
@@ -109,7 +121,16 @@ function applyConstructTap(runtime: AppRuntime, position: Point2D, refs: AuxTapR
   const picked = pickAt(runtime, position);
   refs.constructRef.current = false;
   refs.setConstructArmed(false);
-  if (!picked || !toggleEntity(runtime, picked.sketchId, picked.entityId)) {
+  if (!picked) {
+    refs.setHint('Construct: nothing under the pointer');
+    return true;
+  }
+  const res = toggleEntity(runtime, picked.sketchId, picked.entityId);
+  if (res === 'locked') {
+    refs.setHint('Reference geometry is locked');
+    return true;
+  }
+  if (res === 'missing') {
     refs.setHint('Construct: nothing under the pointer');
     return true;
   }
@@ -165,12 +186,13 @@ export function useSketchAuxTools(runtime: AppRuntime) {
   }, [showMeasure]);
 
   const startConstruct = useCallback(() => {
-    if (toggleSelection(runtime)) {
+    const selResult = toggleSelection(runtime);
+    if (selResult !== 'empty') {
       measureRef.current = null;
       constructRef.current = false;
       setMeasureArmed(false);
       setConstructArmed(false);
-      setHint(null);
+      setHint(selResult === 'locked' ? 'Reference geometry is locked' : null);
       return;
     }
     measureRef.current = null;

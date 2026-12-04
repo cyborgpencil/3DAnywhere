@@ -19,6 +19,7 @@ export { createId, type IdGenerator, type NodeId } from './document/ids';
 
 export {
   CURRENT_SCHEMA_VERSION,
+  isReferenceEntity,
   type AssemblyNode,
   type AxisNode,
   type BaseNode,
@@ -146,6 +147,7 @@ export {
   removeSketchDimensionCommand,
   removeSketchEntityCommand,
   setEntityConstructionCommand,
+  syncSketchReferencesCommand,
   updateSketchCircleCommand,
   updateSketchDimensionCommand,
   updateSketchPointCommand,

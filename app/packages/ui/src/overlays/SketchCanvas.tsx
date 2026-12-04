@@ -12,6 +12,7 @@ import {
   type RenderDimensionLeader,
 } from './DimensionLeaders';
 import { BlockedDragIndicator, type RenderBlockedDrag } from './BlockedDragIndicator';
+import { appliedStrokeStyle, renderSketchGridAndAxes } from './sketchStrokeStyle';
 import './canvas.css';
 
 export type { RenderBlockedDrag } from './BlockedDragIndicator';
@@ -23,6 +24,8 @@ export type RenderPoint = {
   readonly hovered?: boolean | undefined;
   readonly openEnd?: boolean | undefined;
   readonly construction?: boolean | undefined;
+  readonly reference?: boolean | undefined;
+  readonly referenceBroken?: boolean | undefined;
   readonly highlighted?: boolean | undefined;
   readonly blocked?: boolean | undefined;
 };
@@ -32,6 +35,8 @@ export type RenderLine = {
   readonly startPx: Point2D;
   readonly endPx: Point2D;
   readonly construction?: boolean | undefined;
+  readonly reference?: boolean | undefined;
+  readonly referenceBroken?: boolean | undefined;
   readonly dashed?: boolean | undefined;
   readonly preview?: boolean | undefined;
   readonly highlighted?: boolean | undefined;
@@ -43,6 +48,8 @@ export type RenderCircle = {
   readonly centerPx: Point2D;
   readonly radiusPx: number;
   readonly construction?: boolean | undefined;
+  readonly reference?: boolean | undefined;
+  readonly referenceBroken?: boolean | undefined;
   readonly dashed?: boolean | undefined;
   readonly preview?: boolean | undefined;
   readonly fillClosed?: boolean | undefined;
@@ -58,6 +65,8 @@ export type RenderArc = {
   readonly sweepDeg: number;
   readonly ccw: boolean;
   readonly construction?: boolean | undefined;
+  readonly reference?: boolean | undefined;
+  readonly referenceBroken?: boolean | undefined;
   readonly dashed?: boolean | undefined;
   readonly preview?: boolean | undefined;
   readonly highlighted?: boolean | undefined;
@@ -91,27 +100,17 @@ export type SketchSceneData = {
   readonly blockedDrag?: RenderBlockedDrag | null | undefined;
 };
 
-function appliedStrokeStyle(item: {
-  readonly blocked?: boolean | undefined;
-  readonly highlighted?: boolean | undefined;
-  readonly construction?: boolean | undefined;
-}) {
-  const glowColor = item.blocked ? '#ff8a3d' : item.highlighted ? '#1fd1c1' : null;
-  return {
-    glowColor,
-    glowOpacity: item.blocked ? 0.45 : 0.35,
-    stroke: glowColor ?? (item.construction ? '#8d939b' : '#dde5ec'),
-    strokeWidth: glowColor ? 2.8 : item.construction ? 1.6 : 2.4,
-  };
-}
-
 function renderAppliedCirclesAndArcs(scene: SketchSceneData): ReactElement {
   return (
     <>
       {scene.appliedCircles.map((circle) => {
         const s = appliedStrokeStyle(circle);
         return (
-          <g key={circle.id} data-blocked={circle.blocked ? 'true' : undefined}>
+          <g
+            key={circle.id}
+            data-blocked={circle.blocked ? 'true' : undefined}
+            data-reference={circle.reference ? 'true' : undefined}
+          >
             {s.glowColor ? (
               <circle
                 cx={circle.centerPx.x}
@@ -131,7 +130,7 @@ function renderAppliedCirclesAndArcs(scene: SketchSceneData): ReactElement {
               fillOpacity={0}
               stroke={s.stroke}
               strokeWidth={s.strokeWidth}
-              strokeDasharray={circle.construction ? '6 5' : undefined}
+              strokeDasharray={circle.reference ? '8 5' : circle.construction ? '6 5' : undefined}
             />
           </g>
         );
@@ -140,7 +139,11 @@ function renderAppliedCirclesAndArcs(scene: SketchSceneData): ReactElement {
         const d = buildArcSvgPath(arc.startPx, arc.endPx, arc.radiusPx, arc.sweepDeg, arc.ccw);
         const s = appliedStrokeStyle(arc);
         return (
-          <g key={arc.id} data-blocked={arc.blocked ? 'true' : undefined}>
+          <g
+            key={arc.id}
+            data-blocked={arc.blocked ? 'true' : undefined}
+            data-reference={arc.reference ? 'true' : undefined}
+          >
             {s.glowColor ? (
               <path
                 d={d}
@@ -155,7 +158,7 @@ function renderAppliedCirclesAndArcs(scene: SketchSceneData): ReactElement {
               fill="none"
               stroke={s.stroke}
               strokeWidth={s.strokeWidth}
-              strokeDasharray={arc.construction ? '6 5' : undefined}
+              strokeDasharray={arc.reference ? '8 5' : arc.construction ? '6 5' : undefined}
             />
           </g>
         );
@@ -215,8 +218,19 @@ function renderPointsAndLines(scene: SketchSceneData): ReactElement {
 
       {scene.appliedLines.map((line) => {
         const s = appliedStrokeStyle(line);
+        const refStatus = line.reference
+          ? line.referenceBroken
+            ? 'fixed-copy'
+            : 'linked'
+          : undefined;
         return (
-          <g key={line.id} data-blocked={line.blocked ? 'true' : undefined}>
+          <g
+            key={line.id}
+            data-blocked={line.blocked ? 'true' : undefined}
+            data-reference={line.reference ? 'true' : undefined}
+            data-entity-kind={line.reference ? 'line' : undefined}
+            data-reference-status={refStatus}
+          >
             {s.glowColor ? (
               <line
                 x1={line.startPx.x}
@@ -235,7 +249,9 @@ function renderPointsAndLines(scene: SketchSceneData): ReactElement {
               y2={line.endPx.y}
               stroke={s.stroke}
               strokeWidth={s.strokeWidth}
-              strokeDasharray={line.construction || line.dashed ? '6 5' : undefined}
+              strokeDasharray={
+                line.reference ? '8 5' : line.construction || line.dashed ? '6 5' : undefined
+              }
             />
           </g>
         );
@@ -292,6 +308,37 @@ function renderPreviewGeometry(scene: SketchSceneData): ReactElement {
 function renderAppliedPoint(pt: RenderPoint, nodeScale: number): ReactElement {
   const accent = pt.blocked ? '#ff8a3d' : '#1fd1c1';
   const showRing = pt.blocked || pt.selected || pt.hovered || pt.highlighted;
+  if (pt.reference) {
+    return (
+      <g
+        key={pt.id}
+        data-blocked={pt.blocked ? 'true' : undefined}
+        data-reference="true"
+        data-entity-kind="point"
+        data-reference-status={pt.referenceBroken ? 'fixed-copy' : 'linked'}
+      >
+        {showRing ? (
+          <circle
+            cx={pt.posPx.x}
+            cy={pt.posPx.y}
+            r={12 * nodeScale}
+            fill={accent}
+            fillOpacity={0.18}
+            stroke={accent}
+            strokeWidth={1.8}
+          />
+        ) : null}
+        <circle
+          cx={pt.posPx.x}
+          cy={pt.posPx.y}
+          r={3.2 * nodeScale}
+          fill="#1b1e21"
+          stroke={pt.blocked ? '#ff8a3d' : pt.selected || pt.highlighted ? '#1fd1c1' : '#8b939b'}
+          strokeWidth={2.2}
+        />
+      </g>
+    );
+  }
   return (
     <g key={pt.id} data-blocked={pt.blocked ? 'true' : undefined}>
       {pt.openEnd ? (
@@ -377,63 +424,6 @@ function renderPreviewAndNodes(scene: SketchSceneData, nodeScale: number): React
   );
 }
 
-function renderGridAndAxes(scene: SketchSceneData): ReactElement {
-  const { width, height } = scene.viewport;
-  return (
-    <g mask="url(#grid-fade)">
-      {scene.gridLines.map((line, idx) =>
-        line.axis === 'x' ? (
-          <line
-            key={`gx-${String(idx)}`}
-            x1={line.posPx}
-            y1={0}
-            x2={line.posPx}
-            y2={height}
-            stroke={line.major ? '#3b4148' : '#272b30'}
-            strokeWidth={line.major ? 1.1 : line.mid ? 0.7 : 0.35}
-          />
-        ) : (
-          <line
-            key={`gy-${String(idx)}`}
-            x1={0}
-            y1={line.posPx}
-            x2={width}
-            y2={line.posPx}
-            stroke={line.major ? '#3b4148' : '#272b30'}
-            strokeWidth={line.major ? 1.1 : line.mid ? 0.7 : 0.35}
-          />
-        ),
-      )}
-      <line
-        x1={scene.originPx.x}
-        y1={scene.originPx.y}
-        x2={width}
-        y2={scene.originPx.y}
-        stroke="#ff4d5e"
-        strokeWidth={1.6}
-        opacity={0.8}
-      />
-      <line
-        x1={scene.originPx.x}
-        y1={scene.originPx.y}
-        x2={scene.originPx.x}
-        y2={0}
-        stroke="#4be37a"
-        strokeWidth={1.6}
-        opacity={0.8}
-      />
-      <circle
-        cx={scene.originPx.x}
-        cy={scene.originPx.y}
-        r={5}
-        fill="none"
-        stroke="#8d939b"
-        strokeWidth={1.6}
-      />
-    </g>
-  );
-}
-
 /** 2D SVG sketch canvas matching design/sketch/mockups/sketch.py and gap.py. */
 export function SketchCanvas({
   scene,
@@ -477,7 +467,7 @@ export function SketchCanvas({
         ) : null}
       </defs>
 
-      {renderGridAndAxes(scene)}
+      {renderSketchGridAndAxes(scene.viewport, scene.originPx, scene.gridLines)}
       {renderPointsAndLines(scene)}
       {scene.dimensionLeaders && scene.dimensionLeaders.length > 0 ? (
         <DimensionLeaderGroup leaders={scene.dimensionLeaders} />

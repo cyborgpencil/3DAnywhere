@@ -1,5 +1,6 @@
 import {
   addNodeCommand,
+  addSketchEntityCommand,
   createSketchCommand,
   type Command,
   type IdGenerator,
@@ -7,6 +8,8 @@ import {
   type PlaneNode,
   type ProjectDocument,
 } from '@3da/core';
+import type { WorldBoundarySegment } from './outline';
+import { buildCanonicalFaceOutline2D, matchReferenceEntitiesInPlace } from './outlineReferences';
 import type { SelectedFaceEvaluation } from './types';
 
 export type CreatedFaceSketch = {
@@ -16,11 +19,12 @@ export type CreatedFaceSketch = {
   readonly commands: readonly Command[];
 };
 
-/** Builds the hidden face-based PlaneNode + SketchNode commands in one undo batch. */
+/** Builds the hidden face-based PlaneNode + SketchNode + reference outline commands in one undo batch. */
 export function buildCreateSketchOnFaceCommands(
   doc: ProjectDocument,
   evaluation: Extract<SelectedFaceEvaluation, { readonly ok: true }>,
   nextId: IdGenerator,
+  worldSegments?: readonly WorldBoundarySegment[],
 ): CreatedFaceSketch {
   const planeId = nextId();
   const sketchId = nextId();
@@ -40,13 +44,20 @@ export function buildCreateSketchOnFaceCommands(
       role: evaluation.role,
     },
   };
+  const commands: Command[] = [
+    addNodeCommand(planeNode),
+    createSketchCommand({ id: sketchId, planeId, activate: true }),
+  ];
+  if (worldSegments && worldSegments.length > 0) {
+    const outline = buildCanonicalFaceOutline2D(worldSegments, evaluation.plane);
+    const matched = matchReferenceEntitiesInPlace(null, outline, nextId);
+    for (const pt of matched.points) commands.push(addSketchEntityCommand(sketchId, pt));
+    for (const ln of matched.lines) commands.push(addSketchEntityCommand(sketchId, ln));
+  }
   return {
     planeId,
     sketchId,
     planeNode,
-    commands: [
-      addNodeCommand(planeNode),
-      createSketchCommand({ id: sketchId, planeId, activate: true }),
-    ],
+    commands,
   };
 }

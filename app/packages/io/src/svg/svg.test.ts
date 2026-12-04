@@ -271,6 +271,46 @@ describe('svg import and export', () => {
         },
       ],
       [
+        'reference skipped on export',
+        () => {
+          const { sketch } = load(MM('<rect width="12" height="5"/>'));
+          const withRef: SketchNode = {
+            ...sketch,
+            entities: {
+              ...sketch.entities,
+              rp0: {
+                id: 'rp0',
+                kind: 'point',
+                xMm: 0,
+                yMm: 0,
+                construction: false,
+                reference: true,
+              },
+              rp1: {
+                id: 'rp1',
+                kind: 'point',
+                xMm: 99,
+                yMm: 0,
+                construction: false,
+                reference: true,
+              },
+              rl0: {
+                id: 'rl0',
+                kind: 'line',
+                startPointId: 'rp0',
+                endPointId: 'rp1',
+                construction: false,
+                reference: true,
+              },
+            },
+          };
+          const exportedOmit = sketchToSvg(withRef, { construction: 'omit' });
+          const exportedDashed = sketchToSvg(withRef, { construction: 'dashed' });
+          expect(exportedOmit).not.toContain('99');
+          expect(exportedDashed).not.toContain('99');
+        },
+      ],
+      [
         'doctype rejected',
         () => {
           expect(() => parseSvgMarkup('<!DOCTYPE svg [<!ENTITY x "y">]><svg></svg>')).toThrow(

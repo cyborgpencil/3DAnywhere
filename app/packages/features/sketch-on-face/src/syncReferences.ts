@@ -1,0 +1,131 @@
+import {
+  getSketchNode,
+  syncSketchReferencesCommand,
+  type Command,
+  type IdGenerator,
+  type NodeId,
+  type ProjectDocument,
+  type SketchEntity,
+  type SketchLineEntity,
+  type SketchNode,
+  type SketchPointEntity,
+} from '@3da/core';
+import { buildApplySolveCommands, type SketchSolver } from '@3da/sketch';
+import { extractFaceBoundarySegments, findFaceIdForPlane } from './outline';
+import { matchReferenceEntitiesInPlace, buildCanonicalFaceOutline2D } from './outlineReferences';
+import { formatFaceRoleLabel } from './planeMath';
+import { resolveFacePlaneStatus } from './resolve';
+import type { BuiltFaceResults, PickedSolidMesh } from './types';
+
+export type FaceReferenceStatus = 'linked' | 'fixed-copy' | 'pending';
+
+export type SyncFaceReferencesPlan = {
+  readonly status: FaceReferenceStatus;
+  readonly commands: readonly Command[];
+  readonly changed: boolean;
+  readonly sourceLabel: string | null;
+  readonly errorMessage: string | null;
+};
+
+function findFeatureName(doc: ProjectDocument, featureId: NodeId): string {
+  for (const node of Object.values(doc.nodes)) {
+    if (node.kind !== 'component') continue;
+    const found = node.features.find((f) => f.id === featureId);
+    if (found) return found.name;
+  }
+  return featureId;
+}
+
+function buildTrialSketchAfterSync(
+  sketch: SketchNode,
+  points: readonly SketchPointEntity[],
+  lines: readonly SketchLineEntity[],
+): SketchNode {
+  const nextIds = new Set<NodeId>([...points.map((p) => p.id), ...lines.map((l) => l.id)]);
+  const entities: Record<NodeId, SketchEntity> = {};
+  for (const [id, ent] of Object.entries(sketch.entities)) {
+    if (ent.reference !== true || nextIds.has(id)) {
+      entities[id] = ent;
+    }
+  }
+  for (const pt of points) entities[pt.id] = pt;
+  for (const ln of lines) entities[ln.id] = ln;
+  return { ...sketch, entities };
+}
+
+function hasNonReferenceConstraints(sketch: SketchNode): boolean {
+  const hasUserEntity = Object.values(sketch.entities).some((ent) => ent.reference !== true);
+  if (!hasUserEntity) return false;
+  return Object.keys(sketch.constraints).length > 0 || Object.keys(sketch.dimensions).length > 0;
+}
+
+/** Plans in-place reference entity regeneration (and solver re-solve) for a face-based sketch. */
+export function planSyncSketchFaceReferences(input: {
+  readonly doc: ProjectDocument;
+  readonly sketchId: NodeId;
+  readonly built: BuiltFaceResults | null;
+  readonly solids: readonly PickedSolidMesh[];
+  readonly nextId: IdGenerator;
+  readonly solver?: SketchSolver | undefined;
+}): SyncFaceReferencesPlan | null {
+  const { doc, sketchId, built, solids, nextId, solver } = input;
+  const sketch = getSketchNode(doc, sketchId);
+  if (!sketch) return null;
+  const plane = doc.nodes[sketch.planeId];
+  if (plane?.kind !== 'plane' || plane.source.kind !== 'face') return null;
+
+  const status = resolveFacePlaneStatus(doc, built, plane.source);
+  if (!status.ok) {
+    return {
+      status: status.reason === 'not-built' ? 'pending' : 'fixed-copy',
+      commands: [],
+      changed: false,
+      sourceLabel: null,
+      errorMessage: status.message,
+    };
+  }
+
+  const featureName = findFeatureName(doc, plane.source.featureId);
+  const sourceLabel = formatFaceRoleLabel(plane.source.role, featureName, status.plane);
+  const found = findFaceIdForPlane(solids, plane.source.featureId, status.plane);
+  if (!found) {
+    const waitingForMeshes =
+      solids.length === 0 && Boolean(built?.featureReports.some((r) => !r.skipped));
+    return {
+      status: waitingForMeshes ? 'pending' : 'fixed-copy',
+      commands: [],
+      changed: false,
+      sourceLabel,
+      errorMessage: waitingForMeshes ? null : 'Source face is not found or no longer planar.',
+    };
+  }
+
+  const worldSegs = extractFaceBoundarySegments(found.solid, found.faceId);
+  if (worldSegs.length === 0) {
+    return {
+      status: 'fixed-copy',
+      commands: [],
+      changed: false,
+      sourceLabel,
+      errorMessage: 'Source face outline is unavailable.',
+    };
+  }
+
+  const outline = buildCanonicalFaceOutline2D(worldSegs, status.plane);
+  const matched = matchReferenceEntitiesInPlace(sketch, outline, nextId);
+  if (!matched.changed) {
+    return { status: 'linked', commands: [], changed: false, sourceLabel, errorMessage: null };
+  }
+
+  const commands: Command[] = [
+    syncSketchReferencesCommand(sketchId, matched.points, matched.lines),
+  ];
+  if (solver && hasNonReferenceConstraints(sketch)) {
+    const trialSketch = buildTrialSketchAfterSync(sketch, matched.points, matched.lines);
+    const solved = solver.solve(trialSketch);
+    if (solved.ok) {
+      commands.push(...buildApplySolveCommands(trialSketch, solved));
+    }
+  }
+  return { status: 'linked', commands, changed: true, sourceLabel, errorMessage: null };
+}

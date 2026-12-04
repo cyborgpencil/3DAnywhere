@@ -5,7 +5,9 @@ import type {
   SketchConstraint,
   SketchDimension,
   SketchEntity,
+  SketchLineEntity,
   SketchNode,
+  SketchPointEntity,
   Vec2Mm,
 } from '../document/types';
 import { createCommand } from './createCommand';
@@ -312,6 +314,9 @@ export function mergeSketchPointsCommand(
         `Both "${sourcePointId}" and "${targetPointId}" must exist as sketch points.`,
       );
     }
+    if (source.reference === true) {
+      return;
+    }
     const removedEntityIds = rewirePointReferencesInEntities(sketch, sourcePointId, targetPointId);
     rewirePointReferencesInRecords(
       sketch.dimensions,
@@ -341,6 +346,85 @@ export function setEntityConstructionCommand(
     if (!entity) {
       throw new Error(`Sketch entity "${entityId}" does not exist.`);
     }
+    if (entity.reference === true) {
+      return;
+    }
     entity.construction = construction;
+  });
+}
+
+function referencesMatchExisting(
+  sketch: Draft<SketchNode>,
+  points: readonly SketchPointEntity[],
+  lines: readonly SketchLineEntity[],
+): boolean {
+  const nextIds = new Set<NodeId>([...points.map((p) => p.id), ...lines.map((l) => l.id)]);
+  let existingCount = 0;
+  for (const entity of Object.values(sketch.entities)) {
+    if (entity.reference !== true) continue;
+    existingCount += 1;
+    if (!nextIds.has(entity.id)) return false;
+  }
+  if (existingCount !== nextIds.size) return false;
+  for (const pt of points) {
+    const cur = sketch.entities[pt.id];
+    if (
+      cur?.kind !== 'point' ||
+      cur.reference !== true ||
+      Math.abs(cur.xMm - pt.xMm) > 1e-6 ||
+      Math.abs(cur.yMm - pt.yMm) > 1e-6
+    ) {
+      return false;
+    }
+  }
+  for (const ln of lines) {
+    const cur = sketch.entities[ln.id];
+    if (
+      cur?.kind !== 'line' ||
+      cur.reference !== true ||
+      cur.startPointId !== ln.startPointId ||
+      cur.endPointId !== ln.endPointId
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Updates a sketch's locked face-outline reference points and lines in place. */
+export function syncSketchReferencesCommand(
+  sketchId: NodeId,
+  points: readonly SketchPointEntity[],
+  lines: readonly SketchLineEntity[],
+): Command {
+  return createCommand('sketch.syncReferences', 'Update face references', (draft) => {
+    const sketch = requireSketchDraft(draft, sketchId);
+    if (referencesMatchExisting(sketch, points, lines)) return;
+    const nextIds = new Set<NodeId>([...points.map((p) => p.id), ...lines.map((l) => l.id)]);
+    const removedIds = new Set<NodeId>();
+    for (const [id, entity] of Object.entries(sketch.entities)) {
+      if (entity.reference === true && !nextIds.has(id)) {
+        removedIds.add(id);
+        Reflect.deleteProperty(sketch.entities, id);
+      }
+    }
+    if (removedIds.size > 0) {
+      for (const [id, dim] of Object.entries(sketch.dimensions)) {
+        if (dim.entityIds.some((eid) => removedIds.has(eid))) {
+          Reflect.deleteProperty(sketch.dimensions, id);
+        }
+      }
+      for (const [id, con] of Object.entries(sketch.constraints)) {
+        if (con.entityIds.some((eid) => removedIds.has(eid))) {
+          Reflect.deleteProperty(sketch.constraints, id);
+        }
+      }
+    }
+    for (const pt of points) {
+      sketch.entities[pt.id] = castDraft({ ...pt, construction: false, reference: true });
+    }
+    for (const ln of lines) {
+      sketch.entities[ln.id] = castDraft({ ...ln, construction: false, reference: true });
+    }
   });
 }

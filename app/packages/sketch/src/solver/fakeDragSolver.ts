@@ -8,21 +8,26 @@ function collectFixedPoints(
   entities: Readonly<Record<NodeId, SketchEntity>>,
 ): ReadonlySet<NodeId> {
   const fixed = new Set<NodeId>();
+  const addRefEntity = (ent: SketchEntity): void => {
+    if (ent.kind === 'point') fixed.add(ent.id);
+    else if (ent.kind === 'line') {
+      fixed.add(ent.startPointId);
+      fixed.add(ent.endPointId);
+    } else if (ent.kind === 'circle') {
+      fixed.add(ent.centerPointId);
+    } else if (ent.kind === 'arc') {
+      fixed.add(ent.startPointId);
+      fixed.add(ent.endPointId);
+    }
+  };
+  for (const ent of Object.values(entities)) {
+    if (ent.reference === true) addRefEntity(ent);
+  }
   for (const c of Object.values(constraints)) {
     if (c.kind !== 'fix') continue;
     for (const id of c.entityIds) {
       const ent = entities[id];
-      if (!ent) continue;
-      if (ent.kind === 'point') fixed.add(ent.id);
-      else if (ent.kind === 'line') {
-        fixed.add(ent.startPointId);
-        fixed.add(ent.endPointId);
-      } else if (ent.kind === 'circle') {
-        fixed.add(ent.centerPointId);
-      } else if (ent.kind === 'arc') {
-        fixed.add(ent.startPointId);
-        fixed.add(ent.endPointId);
-      }
+      if (ent) addRefEntity(ent);
     }
   }
   return fixed;

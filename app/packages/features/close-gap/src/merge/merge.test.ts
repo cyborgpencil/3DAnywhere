@@ -5,7 +5,9 @@ import {
   addSketchEntityCommand,
   createDocument,
   createDocumentStore,
+  createSketchCommand,
   defaultUnitSettings,
+  findBasePlaneId,
   getSketchNode,
   setActiveSketchCommand,
   type InputModifiers,
@@ -763,5 +765,40 @@ describe('close-gap Option A and solver-driven idle node selection/drag', () => 
       timestampMs: 2,
     });
     expect(holedHoverCtrl.getSnapshot().hoveredProfileId).toBeNull();
+  });
+
+  it('refuses dragging a reference point', () => {
+    const doc = createDocument();
+    const xyId = findBasePlaneId(doc, 'XY') ?? '';
+    const store = createDocumentStore(doc);
+    store.dispatch(createSketchCommand({ id: 'sk-ref', planeId: xyId }));
+    store.dispatch(
+      addSketchEntityCommand('sk-ref', {
+        id: 'rp0',
+        kind: 'point',
+        xMm: 0,
+        yMm: 0,
+        construction: false,
+        reference: true,
+      }),
+    );
+    const ctrl = createIdleNodeController({
+      store,
+      projectToSketch: (pt) => pt,
+      snap: (pt) => ({ kind: 'none', positionMm: pt }),
+      getViewScalePxPerMm: () => 4,
+    });
+    ctrl.handleInput({ kind: 'tap', position: { x: 0, y: 0 }, modifiers: NO_MODS, timestampMs: 1 });
+    expect(ctrl.getSnapshot().selectedPointId).toBe('rp0');
+    expect(ctrl.canDragSelectionAt({ x: 0, y: 0 })).toBe(false);
+    ctrl.handleInput({
+      kind: 'dragStart',
+      position: { x: 0, y: 0 },
+      start: { x: 0, y: 0 },
+      delta: { x: 0, y: 0 },
+      modifiers: NO_MODS,
+      timestampMs: 2,
+    });
+    expect(ctrl.getSnapshot().dragState).toBeNull();
   });
 });

@@ -1,0 +1,90 @@
+import type { ReactElement } from 'react';
+import type { Point2D } from '@3da/core';
+import type { GridLineDescriptor, ViewportRect } from './canvasGeometry';
+
+export type StrokeStyleItem = {
+  readonly blocked?: boolean | undefined;
+  readonly highlighted?: boolean | undefined;
+  readonly construction?: boolean | undefined;
+  readonly reference?: boolean | undefined;
+  readonly referenceBroken?: boolean | undefined;
+};
+
+export function appliedStrokeStyle(item: StrokeStyleItem) {
+  const glowColor = item.blocked ? '#ff8a3d' : item.highlighted ? '#1fd1c1' : null;
+  if (item.reference) {
+    return {
+      glowColor,
+      glowOpacity: item.blocked ? 0.45 : 0.35,
+      stroke: glowColor ?? (item.referenceBroken ? '#e3b341' : '#e9ecef'),
+      strokeWidth: glowColor ? 2.6 : 1.8,
+    };
+  }
+  return {
+    glowColor,
+    glowOpacity: item.blocked ? 0.45 : 0.35,
+    stroke: glowColor ?? (item.construction ? '#8d939b' : '#dde5ec'),
+    strokeWidth: glowColor ? 2.8 : item.construction ? 1.6 : 2.4,
+  };
+}
+
+export function renderSketchGridAndAxes(
+  viewport: ViewportRect,
+  originPx: Point2D,
+  gridLines: readonly GridLineDescriptor[],
+): ReactElement {
+  const { width, height } = viewport;
+  return (
+    <g mask="url(#grid-fade)">
+      {gridLines.map((line, idx) =>
+        line.axis === 'x' ? (
+          <line
+            key={`gx-${String(idx)}`}
+            x1={line.posPx}
+            y1={0}
+            x2={line.posPx}
+            y2={height}
+            stroke={line.major ? '#3b4148' : '#272b30'}
+            strokeWidth={line.major ? 1.1 : line.mid ? 0.7 : 0.35}
+          />
+        ) : (
+          <line
+            key={`gy-${String(idx)}`}
+            x1={0}
+            y1={line.posPx}
+            x2={width}
+            y2={line.posPx}
+            stroke={line.major ? '#3b4148' : '#272b30'}
+            strokeWidth={line.major ? 1.1 : line.mid ? 0.7 : 0.35}
+          />
+        ),
+      )}
+      <line
+        x1={originPx.x}
+        y1={originPx.y}
+        x2={width}
+        y2={originPx.y}
+        stroke="#ff4d5e"
+        strokeWidth={1.6}
+        opacity={0.8}
+      />
+      <line
+        x1={originPx.x}
+        y1={originPx.y}
+        x2={originPx.x}
+        y2={0}
+        stroke="#4be37a"
+        strokeWidth={1.6}
+        opacity={0.8}
+      />
+      <circle
+        cx={originPx.x}
+        cy={originPx.y}
+        r={5}
+        fill="none"
+        stroke="#8d939b"
+        strokeWidth={1.6}
+      />
+    </g>
+  );
+}

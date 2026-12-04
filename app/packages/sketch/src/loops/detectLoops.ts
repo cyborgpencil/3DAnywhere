@@ -54,7 +54,11 @@ export function collectEdges(sketch: SketchNode): EdgeRecord[] {
   const canonical = buildCoincidentPointMap(sketch);
   const canon = (id: NodeId): NodeId => canonical.get(id) ?? id;
   for (const entity of Object.values(sketch.entities)) {
-    if (entity.construction || (entity.kind !== 'line' && entity.kind !== 'arc')) {
+    if (
+      entity.construction ||
+      entity.reference ||
+      (entity.kind !== 'line' && entity.kind !== 'arc')
+    ) {
       continue;
     }
     const startId = canon(entity.startPointId);
@@ -322,7 +326,12 @@ export function extractPolygonProfiles(twoCoreEdges: readonly EdgeRecord[]): {
 function extractCircleProfiles(sketch: SketchNode): RawClosedProfile[] {
   const circles: RawClosedProfile[] = [];
   for (const entity of Object.values(sketch.entities)) {
-    if (entity.kind !== 'circle' || entity.construction || entity.diameterMm <= 0) {
+    if (
+      entity.kind !== 'circle' ||
+      entity.construction ||
+      entity.reference ||
+      entity.diameterMm <= 0
+    ) {
       continue;
     }
     const center = getPointEntity(sketch.entities, entity.centerPointId);

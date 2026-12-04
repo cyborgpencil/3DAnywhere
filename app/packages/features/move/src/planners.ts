@@ -186,6 +186,9 @@ export function planEntityMove(
   if (sketch.locked) return failure('locked', `${sketch.name} is locked.`);
   const present = entityIds.filter((id) => sketch.entities[id] !== undefined);
   if (present.length === 0) return failure('empty', 'Select something to move.');
+  if (present.some((id) => sketch.entities[id]?.reference === true)) {
+    return failure('locked', 'Reference geometry is locked and cannot be moved.');
+  }
   const local = worldToPlaneDelta(plane, delta);
   const solved = solveEntityMove(sketch, present, local, solver);
   if (!solved.ok) {

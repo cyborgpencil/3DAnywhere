@@ -94,6 +94,9 @@ export function buildDeleteSelectedPointCommands(
   if (!sketch || sketch.entities[pointId]?.kind !== 'point') {
     return [];
   }
+  if (sketch.entities[pointId].reference === true) {
+    return [];
+  }
 
   const removedEntityIds = new Set<NodeId>([pointId]);
   for (const entity of Object.values(sketch.entities)) {
@@ -107,6 +110,9 @@ export function buildDeleteSelectedPointCommands(
           entity.midPointId === pointId)) ||
       (entity.kind === 'spline' && entity.controlPointIds.includes(pointId))
     ) {
+      if (entity.reference === true) {
+        return [];
+      }
       removedEntityIds.add(entity.id);
     }
   }

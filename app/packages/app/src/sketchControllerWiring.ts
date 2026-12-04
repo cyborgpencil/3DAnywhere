@@ -48,6 +48,7 @@ export function viewportModelFor(
   step2: ReturnType<typeof useStep2Controller>,
   ui: { readonly aux: { readonly hint: string | null } },
   moveIds: readonly string[],
+  referenceBroken = false,
 ) {
   return buildSketchViewportModel({
     doc: rt.doc,
@@ -65,6 +66,7 @@ export function viewportModelFor(
     showSketchDimensions: step2.showSketchDimensions,
     measureHint: ui.aux.hint,
     moveHighlightIds: moveIds,
+    referenceBroken,
   });
 }
 

@@ -374,4 +374,65 @@ describe('project archive', () => {
     const packedBad = packProjectArchive({ document: malformedDoc, savedAt: 1 });
     expect(() => unpackProjectArchive(packedBad)).toThrow(ImportSafetyError);
   });
+
+  it('round-trips reference sketch entities in .3da and rejects invalid reference flags', () => {
+    const doc = createDocument({ name: 'RefSketch.3da' });
+    const comp = doc.nodes[doc.activeComponentId];
+    const xyId = Object.values(doc.nodes).find((n) => n.kind === 'plane')?.id ?? '';
+    if (comp?.kind !== 'component') throw new Error('expected active component');
+    const sketchNode: SketchNode = {
+      id: 'sk-ref',
+      kind: 'sketch',
+      name: 'Sketch 2',
+      parentId: comp.id,
+      visible: true,
+      locked: false,
+      planeId: xyId,
+      entities: {
+        rp0: { id: 'rp0', kind: 'point', xMm: 0, yMm: 0, construction: false, reference: true },
+        rp1: { id: 'rp1', kind: 'point', xMm: 60, yMm: 0, construction: false, reference: true },
+        rl0: {
+          id: 'rl0',
+          kind: 'line',
+          startPointId: 'rp0',
+          endPointId: 'rp1',
+          construction: false,
+          reference: true,
+        },
+      },
+      dimensions: {},
+      constraints: {},
+    };
+    const next = {
+      ...doc,
+      nodes: { ...doc.nodes, [sketchNode.id]: sketchNode },
+    };
+    const packed = packProjectArchive({ document: next, savedAt: 1 });
+    const reopened = unpackProjectArchive(packed).document;
+    const reopenedSketch = reopened.nodes['sk-ref'];
+    expect(reopenedSketch?.kind).toBe('sketch');
+    if (reopenedSketch?.kind === 'sketch') {
+      expect(reopenedSketch.entities['rl0']).toMatchObject({ reference: true });
+      expect(reopenedSketch.entities['rp0']).toMatchObject({ reference: true });
+    }
+
+    const badDoc = {
+      ...next,
+      nodes: {
+        ...next.nodes,
+        'sk-ref': {
+          ...sketchNode,
+          entities: {
+            ...sketchNode.entities,
+            rl0: { ...sketchNode.entities.rl0, reference: 'yes' },
+          },
+        },
+      },
+    };
+    const packedBad = packProjectArchive({
+      document: badDoc as unknown as typeof next,
+      savedAt: 1,
+    });
+    expect(() => unpackProjectArchive(packedBad)).toThrow(ImportSafetyError);
+  });
 });

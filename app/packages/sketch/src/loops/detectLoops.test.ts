@@ -406,4 +406,69 @@ describe('closed-profile and open-path detection', () => {
       { id: 'outer60', depth: 0, holes: ['midHole'] },
     ]);
   });
+
+  it('skips reference entities when detecting closed profiles and open paths', () => {
+    const sketch: SketchNode = {
+      ...baseSketch(),
+      entities: {
+        rp0: { id: 'rp0', kind: 'point', xMm: 0, yMm: 0, construction: false, reference: true },
+        rp1: { id: 'rp1', kind: 'point', xMm: 60, yMm: 0, construction: false, reference: true },
+        rp2: { id: 'rp2', kind: 'point', xMm: 60, yMm: 40, construction: false, reference: true },
+        rp3: { id: 'rp3', kind: 'point', xMm: 0, yMm: 40, construction: false, reference: true },
+        rl0: {
+          id: 'rl0',
+          kind: 'line',
+          startPointId: 'rp0',
+          endPointId: 'rp1',
+          construction: false,
+          reference: true,
+        },
+        rl1: {
+          id: 'rl1',
+          kind: 'line',
+          startPointId: 'rp1',
+          endPointId: 'rp2',
+          construction: false,
+          reference: true,
+        },
+        rl2: {
+          id: 'rl2',
+          kind: 'line',
+          startPointId: 'rp2',
+          endPointId: 'rp3',
+          construction: false,
+          reference: true,
+        },
+        rl3: {
+          id: 'rl3',
+          kind: 'line',
+          startPointId: 'rp3',
+          endPointId: 'rp0',
+          construction: false,
+          reference: true,
+        },
+      },
+    };
+    const refOnly = detectSketchProfiles(sketch);
+    expect(refOnly.profiles).toHaveLength(0);
+    expect(refOnly.openPaths).toHaveLength(0);
+
+    const withCircle: SketchNode = {
+      ...sketch,
+      entities: {
+        ...sketch.entities,
+        cc: { id: 'cc', kind: 'point', xMm: 30, yMm: 20, construction: false },
+        cir: {
+          id: 'cir',
+          kind: 'circle',
+          centerPointId: 'cc',
+          diameterMm: 10,
+          construction: false,
+        },
+      },
+    };
+    const inner = detectSketchProfiles(withCircle);
+    expect(inner.profiles).toHaveLength(1);
+    expect(inner.profiles[0]?.kind).toBe('circle');
+  });
 });

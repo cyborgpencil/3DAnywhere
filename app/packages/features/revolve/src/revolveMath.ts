@@ -151,7 +151,7 @@ export function listSketchAxisLines(
   const lines: SketchAxisLineOption[] = [];
   let count = 0;
   for (const entity of Object.values(sketch.entities)) {
-    if (entity.kind !== 'line') continue;
+    if (entity.kind !== 'line' || entity.reference === true) continue;
     count += 1;
     const p0 = sketch.entities[entity.startPointId];
     const p1 = sketch.entities[entity.endPointId];

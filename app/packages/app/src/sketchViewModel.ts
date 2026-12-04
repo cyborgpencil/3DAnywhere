@@ -337,8 +337,8 @@ export type SketchViewportModelDeps = {
         readonly hoveredEntityId: string | null;
       }
     | undefined;
-  /** Entities picked for Move: drawn with the same highlight a tool preview uses. */
   readonly moveHighlightIds?: readonly NodeId[] | undefined;
+  readonly referenceBroken?: boolean | undefined;
 };
 
 function mergeHighlightIds(
@@ -382,6 +382,7 @@ export function buildSketchViewportModel(deps: SketchViewportModelDeps) {
     planeFrame,
     blocked.blockedEntityIds,
     blocked.blockedPointId,
+    deps.referenceBroken,
   );
   const preview = buildPreviewRenderables(toolSnapshot.preview, camera, projector.toScreen);
   const activeSnap = toolSnapshot.preview?.snap ?? idleNode.dragState?.snap ?? null;

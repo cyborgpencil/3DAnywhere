@@ -348,4 +348,41 @@ describe('applyMoveDelta as one undoable timeline command', () => {
       '2 objects',
     );
   });
+
+  it('refuses moving reference entities', () => {
+    const { store, xyId } = seed();
+    addRect(store, 'sk', xyId);
+    store.dispatch(
+      addSketchEntityCommand('sk', {
+        id: 'rp',
+        kind: 'point',
+        xMm: 0,
+        yMm: 0,
+        construction: false,
+        reference: true,
+      }),
+    );
+    store.dispatch(
+      addSketchEntityCommand('sk', {
+        id: 'rl',
+        kind: 'line',
+        startPointId: 'rp',
+        endPointId: 'p1',
+        construction: false,
+        reference: true,
+      }),
+    );
+    expect(
+      planEntityMove(store.getDocument(), 'sk', ['rp'], { x: 5, y: 0, z: 0 }, solver),
+    ).toMatchObject({
+      ok: false,
+      reason: 'locked',
+    });
+    expect(
+      planEntityMove(store.getDocument(), 'sk', ['rl'], { x: 5, y: 0, z: 0 }, solver),
+    ).toMatchObject({
+      ok: false,
+      reason: 'locked',
+    });
+  });
 });

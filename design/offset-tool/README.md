@@ -19,6 +19,8 @@ Guesses G1 to G5 are RESOLVED (the agent approves its own design guesses, owner 
 
 ## Build order
 
+Built: `offset-01` and `offset-04` (approach A, 2026-12-04). C (`offset-02`, `offset-03`) is next.
+
 1. **A:** reference entities in the sketch model (locked, excluded from profiles and export), created by sketch on face from the named planar face, rebuilt on upstream changes, fixed copy + warning chip when the face cannot be found.
 2. **C:** the Dimension tool accepts a reference edge or point as one side; the dimension is a driving planegcs constraint with the reference geometry fixed.
 

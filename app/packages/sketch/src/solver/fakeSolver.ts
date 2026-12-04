@@ -50,6 +50,7 @@ function collectInitialPositions(
 function computeTotalDof(entities: Readonly<Record<NodeId, SketchEntity>>): number {
   let dof = 0;
   for (const entity of Object.values(entities)) {
+    if (entity.reference === true) continue;
     if (entity.kind === 'point') {
       dof += 2;
     } else if (entity.kind === 'circle') {
@@ -100,12 +101,17 @@ function applyConstraintGeometry(
   if (!aPos || !bPos) {
     return;
   }
+  const aFixed = entities[aId]?.reference === true;
+  const bFixed = entities[bId]?.reference === true;
   if (constraint.kind === 'coincident') {
-    positions[bId] = { x: aPos.x, y: aPos.y };
+    if (!bFixed) positions[bId] = { x: aPos.x, y: aPos.y };
+    else if (!aFixed) positions[aId] = { x: bPos.x, y: bPos.y };
   } else if (constraint.kind === 'horizontal') {
-    positions[bId] = { x: bPos.x, y: aPos.y };
+    if (!bFixed) positions[bId] = { x: bPos.x, y: aPos.y };
+    else if (!aFixed) positions[aId] = { x: aPos.x, y: bPos.y };
   } else if (constraint.kind === 'vertical') {
-    positions[bId] = { x: aPos.x, y: bPos.y };
+    if (!bFixed) positions[bId] = { x: aPos.x, y: bPos.y };
+    else if (!aFixed) positions[aId] = { x: bPos.x, y: aPos.y };
   }
 }
 

@@ -8,17 +8,24 @@ export type ProjectedFaceSegment = {
   readonly y2: number;
 };
 
+export type ReferenceChipState = {
+  readonly status: 'linked' | 'fixed-copy';
+  readonly text: string;
+  readonly posPx: { readonly x: number; readonly y: number };
+};
+
 export type SketchFaceChromeProps = {
   readonly sourceLabel: string | null;
   readonly outlineSegments: readonly ProjectedFaceSegment[];
   readonly errorMessage: string | null;
+  readonly referenceChip?: ReferenceChipState | null | undefined;
   readonly onLookAtPlane: () => void;
   readonly onChangePlane?: (() => void) | undefined;
 };
 
-/** Renders the dashed reference outline and Sketch plane strip for face-based sketches. */
+/** Renders the dashed reference outline, reference chip, and Sketch plane strip for face-based sketches. */
 export function SketchFaceChrome(props: SketchFaceChromeProps): ReactElement | null {
-  if (props.sourceLabel === null && props.errorMessage === null) {
+  if (props.sourceLabel === null && props.errorMessage === null && !props.referenceChip) {
     return null;
   }
 
@@ -40,6 +47,20 @@ export function SketchFaceChrome(props: SketchFaceChromeProps): ReactElement | n
             />
           ))}
         </svg>
+      ) : null}
+
+      {props.referenceChip ? (
+        <div
+          className={`sketch-ref-chip${props.referenceChip.status === 'fixed-copy' ? ' sketch-ref-chip--warn' : ''}`}
+          data-testid="sketch-reference-chip"
+          data-status={props.referenceChip.status}
+          style={{
+            left: `${String(Math.round(props.referenceChip.posPx.x))}px`,
+            top: `${String(Math.round(props.referenceChip.posPx.y))}px`,
+          }}
+        >
+          {props.referenceChip.text}
+        </div>
       ) : null}
 
       {props.errorMessage !== null ? (

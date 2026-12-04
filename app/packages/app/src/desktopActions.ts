@@ -174,14 +174,21 @@ export function duplicateDesktopSelection(ctx: DesktopEditContext): boolean {
 
 function deleteSketchSelection(ctx: DesktopEditContext): boolean {
   const ids = sketchIds(ctx.runtime);
-  const sketchId = ctx.runtime.store.getDocument().activeSketchId;
+  const doc = ctx.runtime.store.getDocument();
+  const sketchId = doc.activeSketchId;
   if (!sketchId || ids.length === 0) return false;
-  const commands = buildDeleteSketchEntitiesCommands(
-    ctx.runtime.store.getDocument(),
-    sketchId,
-    ids,
-  );
-  const ok = commands.length > 0 && ctx.runtime.store.dispatchBatch('Delete selection', commands);
+  const sketch = doc.nodes[sketchId];
+  const hasRef =
+    sketch?.kind === 'sketch' && ids.some((id) => sketch.entities[id]?.reference === true);
+  const commands = buildDeleteSketchEntitiesCommands(doc, sketchId, ids);
+  if (commands.length === 0) {
+    if (hasRef) {
+      ctx.showToast('Reference geometry is locked and cannot be deleted', 'warn');
+      return true;
+    }
+    return false;
+  }
+  const ok = ctx.runtime.store.dispatchBatch('Delete selection', commands);
   if (ok) {
     ctx.runtime.sketchSelection.clear();
     ctx.runtime.idleNodeController.clearSelection();

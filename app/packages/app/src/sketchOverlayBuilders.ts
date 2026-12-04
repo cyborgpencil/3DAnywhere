@@ -75,6 +75,7 @@ function appendEntityRenderable(
   idleDrag: IdleNodeSnapshot['dragState'],
   highlightedIds: ReadonlySet<NodeId>,
   blockedEntityIds: ReadonlySet<NodeId>,
+  referenceBroken: boolean,
   pxPerMm: number,
   toScreen: (pt: Vec2Mm) => Point2D,
   out: {
@@ -85,6 +86,7 @@ function appendEntityRenderable(
 ): void {
   const highlighted = highlightedIds.has(ent.id);
   const blocked = blockedEntityIds.has(ent.id);
+  const refProps = ent.reference ? { reference: true as const, referenceBroken } : undefined;
   if (ent.kind === 'line') {
     const a = posMap.get(ent.startPointId);
     const b = posMap.get(ent.endPointId);
@@ -99,6 +101,7 @@ function appendEntityRenderable(
       startPx: toScreen(a),
       endPx: toScreen(b),
       construction: ent.construction,
+      ...refProps,
       dashed: isDragged,
       highlighted,
       blocked,
@@ -112,6 +115,7 @@ function appendEntityRenderable(
         centerPx: toScreen(c),
         radiusPx: (diameterMm / 2) * pxPerMm,
         construction: ent.construction,
+        ...refProps,
         highlighted,
         blocked,
       });
@@ -131,6 +135,7 @@ function appendEntityRenderable(
           sweepDeg: geom.sweepDeg,
           ccw: geom.ccw,
           construction: ent.construction,
+          ...refProps,
           highlighted,
           blocked,
         });
@@ -149,6 +154,7 @@ export function buildAppliedGeometry(
   planeFrame?: PlaneFrame,
   blockedEntityIds: ReadonlySet<NodeId> = new Set(),
   blockedPointId: NodeId | null = null,
+  referenceBroken = false,
 ) {
   const projector = createOverlayProjector({ camera, viewport, planeFrame });
   const pxPerMm = DEFAULT_BASE_PX_PER_MM * camera.zoom;
@@ -171,7 +177,7 @@ export function buildAppliedGeometry(
     const posMm = getEffectivePointPosition(ent.id, ent.xMm, ent.yMm, idleNode.dragState);
     posMap.set(ent.id, posMm);
     const posPx = projector.toScreen(posMm);
-    const isOpen = openEnds.has(ent.id) && idleNode.dragState?.pointId !== ent.id;
+    const isOpen = !ent.reference && openEnds.has(ent.id) && idleNode.dragState?.pointId !== ent.id;
     appliedPoints.push({
       id: ent.id,
       posPx,
@@ -179,6 +185,7 @@ export function buildAppliedGeometry(
       hovered: idleNode.hoveredPointId === ent.id,
       openEnd: isOpen,
       construction: ent.construction,
+      ...(ent.reference ? { reference: true as const, referenceBroken } : undefined),
       highlighted: highlightedIds.has(ent.id),
       blocked: blockedPointId === ent.id || blockedEntityIds.has(ent.id),
     });
@@ -197,6 +204,7 @@ export function buildAppliedGeometry(
       idleNode.dragState,
       highlightedIds,
       blockedEntityIds,
+      referenceBroken,
       pxPerMm,
       projector.toScreen,
       {

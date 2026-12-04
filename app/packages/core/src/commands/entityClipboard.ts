@@ -108,7 +108,9 @@ export function buildCloneSketchEntitiesCommands(
 ): ClonedEntities {
   const sketch = getSketchNode(doc, sourceSketchId);
   if (!sketch) return { commands: [], newIds: [] };
-  const ordered = closureIds(sketch, entityIds);
+  const cloneableIds = entityIds.filter((id) => sketch.entities[id]?.reference !== true);
+  if (cloneableIds.length === 0) return { commands: [], newIds: [] };
+  const ordered = closureIds(sketch, cloneableIds);
   const idMap = new Map<NodeId, NodeId>();
   for (const id of ordered) idMap.set(id, nextId());
   const commands: Command[] = [];
@@ -124,12 +126,21 @@ export function buildCloneSketchEntitiesCommands(
 }
 
 function expandDeleteIds(sketch: SketchNode, entityIds: readonly NodeId[]): Set<NodeId> {
+  const protectedPoints = new Set<NodeId>();
+  for (const entity of Object.values(sketch.entities)) {
+    if (entity.reference !== true) continue;
+    for (const pointId of pointIdsOf(entity)) protectedPoints.add(pointId);
+  }
   const remove = new Set<NodeId>();
   for (const id of entityIds) {
-    if (sketch.entities[id]) remove.add(id);
+    const entity = sketch.entities[id];
+    if (entity && entity.reference !== true && !protectedPoints.has(id)) remove.add(id);
   }
   for (const entity of Object.values(sketch.entities)) {
-    if (pointIdsOf(entity).some((id) => sketch.entities[id]?.kind === 'point' && remove.has(id))) {
+    if (
+      entity.reference !== true &&
+      pointIdsOf(entity).some((id) => sketch.entities[id]?.kind === 'point' && remove.has(id))
+    ) {
       remove.add(entity.id);
     }
   }

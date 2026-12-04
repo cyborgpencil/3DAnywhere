@@ -19,5 +19,6 @@ export {
 export {
   SketchFaceChrome,
   type ProjectedFaceSegment,
+  type ReferenceChipState,
   type SketchFaceChromeProps,
 } from './SketchFaceChrome';

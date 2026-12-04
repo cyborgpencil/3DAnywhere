@@ -313,3 +313,20 @@
   border-color: var(--color-accent);
   color: var(--color-accent);
 }
+
+.sketch-ref-chip {
+  position: absolute;
+  z-index: 12;
+  background: #1b1e21;
+  border: 1px solid #8b939b;
+  border-radius: 7px;
+  padding: 3px 8px;
+  font: 700 11.5px var(--font-sans, Inter, sans-serif);
+  color: #d9dde1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.sketch-ref-chip--warn {
+  border-color: #e3b341;
+}

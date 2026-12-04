@@ -19,6 +19,19 @@ export {
   type WorldBoundarySegment,
 } from './outline';
 export { buildCreateSketchOnFaceCommands, type CreatedFaceSketch } from './createSketchOnFace';
+export {
+  buildCanonicalFaceOutline2D,
+  matchReferenceEntitiesInPlace,
+  projectWorldToFacePlane,
+  type CanonicalOutline2D,
+  type CanonicalOutlineEdge,
+  type MatchedReferenceEntities,
+} from './outlineReferences';
+export {
+  planSyncSketchFaceReferences,
+  type FaceReferenceStatus,
+  type SyncFaceReferencesPlan,
+} from './syncReferences';
 export type {
   BuiltFaceResults,
   FaceMatchResult,

@@ -113,9 +113,27 @@ function validateRevolveFeature(feature: Record<string, unknown>): void {
   }
 }
 
-/** Validates feature-specific invariants (e.g. Hole, Revolve features) in an unpacked `.3da` document. */
+function validateSketchEntities(node: Record<string, unknown>): void {
+  if (!isRecord(node.entities)) {
+    throw new ImportSafetyError('corrupt', 'Sketch entities must be a record.');
+  }
+  for (const entity of Object.values(node.entities)) {
+    if (!isRecord(entity)) {
+      throw new ImportSafetyError('corrupt', 'Sketch entity is malformed.');
+    }
+    if (entity.reference !== undefined && typeof entity.reference !== 'boolean') {
+      throw new ImportSafetyError('corrupt', 'Sketch entity has an invalid reference flag.');
+    }
+  }
+}
+
+/** Validates feature-specific invariants (e.g. Hole, Revolve, sketch reference flags) in an unpacked `.3da` document. */
 export function validateDocumentFeatures(document: ProjectDocument): void {
   for (const node of Object.values(document.nodes)) {
+    if (isRecord(node) && node.kind === 'sketch') {
+      validateSketchEntities(node);
+      continue;
+    }
     if (!isRecord(node) || node.kind !== 'component') continue;
     if (!Array.isArray(node.features)) {
       throw new ImportSafetyError('corrupt', 'The project document has invalid features.');

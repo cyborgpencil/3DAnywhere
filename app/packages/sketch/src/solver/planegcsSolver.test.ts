@@ -514,4 +514,51 @@ describe('planegcsSketchSolver (real WASM)', () => {
     expect(updated.dimensions.dRef?.value).toBeCloseTo(75, 3);
     expect(measureDimensionValue(updated, requireDim(updated, 'dRef'))).toBeCloseTo(75, 3);
   });
+
+  it('fixes reference entity points in planegcs and FakeSolver while solving user geometry against them', () => {
+    const refSketch: SketchNode = {
+      id: 'sk-ref',
+      kind: 'sketch',
+      name: 'Sketch 2',
+      parentId: 'comp-1',
+      visible: true,
+      locked: false,
+      planeId: 'pl-xy',
+      entities: {
+        rp0: { ...pt('rp0', 0, 0), reference: true },
+        rp1: { ...pt('rp1', 0, 40), reference: true },
+        rl0: { ...line('rl0', 'rp0', 'rp1'), reference: true },
+        up0: pt('up0', 12, 0),
+        up1: pt('up1', 12, 30),
+        ul0: line('ul0', 'up0', 'up1'),
+      },
+      constraints: {
+        cv: con('cv', 'vertical', ['ul0']),
+        hy0: con('hy0', 'horizontal', ['rp0', 'up0']),
+      },
+      dimensions: {
+        dOff: dim('dOff', 'distance', ['up0', 'rl0'], 8),
+      },
+    };
+    const solved = solver.solve(refSketch);
+    expect(solved.ok).toBe(true);
+    expect(solved.positions.rp0).toEqual({ x: 0, y: 0 });
+    expect(solved.positions.rp1).toEqual({ x: 0, y: 40 });
+    expect(solved.positions.up0?.x).toBeCloseTo(8, 3);
+    expect(solved.positions.up1?.x).toBeCloseTo(8, 3);
+
+    // FakeSolver counts 0 DOF for reference points.
+    const fake = createFakeSolver();
+    const fakeRefOnly = fake.solve({
+      entities: {
+        rp0: { ...pt('rp0', 0, 0), reference: true },
+        rp1: { ...pt('rp1', 0, 40), reference: true },
+        rl0: { ...line('rl0', 'rp0', 'rp1'), reference: true },
+      },
+      constraints: {},
+      dimensions: {},
+    });
+    expect(fakeRefOnly.ok).toBe(true);
+    expect(fakeRefOnly.dof).toBe(0);
+  });
 });

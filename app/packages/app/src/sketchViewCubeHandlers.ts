@@ -34,6 +34,7 @@ import {
 import {
   buildCreateSketchOnFaceCommands,
   type SelectedFaceEvaluation,
+  type WorldBoundarySegment,
 } from '../../features/sketch-on-face/src/index';
 import type { AppRuntime } from './runtime';
 import { animateCameraTo, cancelCameraAnimation } from './cameraAnimation';
@@ -110,15 +111,15 @@ export function createSketchOnBasePlane(runtime: AppRuntime, plane: BasePlaneNam
 export function createSketchOnFace(
   runtime: AppRuntime,
   evaluation: Extract<SelectedFaceEvaluation, { readonly ok: true }>,
+  worldSegments?: readonly WorldBoundarySegment[],
 ): void {
   const created = buildCreateSketchOnFaceCommands(
     runtime.store.getDocument(),
     evaluation,
     runtime.nextId,
+    worldSegments,
   );
-  for (const cmd of created.commands) {
-    runtime.store.dispatch(cmd);
-  }
+  runtime.store.dispatchBatch('Create sketch on face', [...created.commands]);
   runtime.setLockedFace(null);
   lookAtActiveSketch(runtime);
 }

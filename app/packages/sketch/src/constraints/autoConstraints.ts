@@ -230,7 +230,7 @@ export function buildArcTangentAutoConstraints(input: {
     // Arc tangent at this point is perpendicular to the radius.
     const radial = (Math.atan2(at.y - input.centerMm.y, at.x - input.centerMm.x) * 180) / Math.PI;
     for (const ent of Object.values(sketch.entities)) {
-      if (ent.kind !== 'line' || ent.construction || added.has(ent.id)) continue;
+      if (ent.kind !== 'line' || ent.construction || ent.reference || added.has(ent.id)) continue;
       if (ent.startPointId !== ptId && ent.endPointId !== ptId) continue;
       const a = pointMm(ent.startPointId);
       const b = pointMm(ent.endPointId);
