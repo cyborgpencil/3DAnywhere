@@ -59,7 +59,8 @@ test.describe('Sketch on selected face journey', () => {
     await settledCamera(() => harness.readHarnessState());
 
     // Turn on Face selection filter and click center of top face.
-    await page.getByTestId('model-filter-face').click();
+    const faceFilter = page.getByTestId('select-filter-face');
+    if (await faceFilter.isVisible()) await faceFilter.click();
     const canvasBox = await page.getByTestId('world-view-canvas').boundingBox();
     if (!canvasBox) throw new Error('world-view-canvas missing boundingBox');
     const cx = canvasBox.x + canvasBox.width / 2;

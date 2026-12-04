@@ -61,7 +61,7 @@ function computeActiveFaceChrome(deps: SketchOnFaceDeps): ActiveFaceChromeState 
       errorMessage: status.message,
     };
   }
-  const featureName = deps.doc.nodes[plane.source.featureId]?.name ?? plane.source.featureId;
+  const featureName = featureNameFor(deps.doc, plane.source.featureId);
   const sourceLabel = formatFaceRoleLabel(plane.source.role, featureName, status.plane);
   const found = findFaceIdForPlane(deps.builtMeshes, plane.source.featureId, status.plane);
   if (!found) {
@@ -155,4 +155,21 @@ export function useSketchOnFace(deps: SketchOnFaceDeps) {
     faceChrome,
     facePlaneError: activeFaceChrome?.errorMessage ?? null,
   };
+}
+
+/** Timeline features live on their component, not in `doc.nodes`; fall back to the id. */
+function featureNameFor(
+  doc: { readonly nodes: Readonly<Record<string, unknown>> },
+  featureId: string,
+): string {
+  for (const node of Object.values(doc.nodes)) {
+    const n = node as {
+      readonly kind?: string;
+      readonly features?: readonly { readonly id: string; readonly name: string }[];
+    };
+    if (n.kind !== 'component' || n.features === undefined) continue;
+    const hit = n.features.find((f) => f.id === featureId);
+    if (hit !== undefined) return hit.name;
+  }
+  return featureId;
 }
