@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-04
 
+- **Fix: the perf frame-time probe dismisses the recovery prompt** (`e2e/perf/frameTime.perf.spec.ts`). From the second page load on, the autosave recovery prompt hid the 3D view, so the 100k row waited 120 s and failed; the probe now clicks Discard after each load. Test-only.
+  - _Why:_ the probe recorded only the 10k row. _Old files:_ none.
+
 - **Landing rule: the project agent lands and deploys its own PRs once every gate passes** (owner, 2026-12-04; docs only). `AGENTS.md` §6 and `DEV-WORKFLOW.md` §5: CI green on the exact head, privacy scan 0 hits, bundle caps, tests and frame-matched screenshots; then deploy every landed PR right away, verify the live site (including offline) and roll back to the last good deploy if a check fails. Outside PRs still need the owner's OK.
   - _Why:_ the owner's decision to stop asking for each landing. _Old files:_ none.
 

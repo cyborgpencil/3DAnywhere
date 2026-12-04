@@ -76,6 +76,12 @@ test('orbit frame time with an imported mesh at 10k, 100k and 500k triangles', a
   for (const target of PERF_TRIANGLE_COUNTS) {
     const mesh = makeSphereMesh(target);
     await page.goto('/');
+    // From the second load on, the autosave recovery prompt covers the app and hides the 3D view;
+    // dismiss it so each row starts clean (the 100k row timed out on it).
+    await page
+      .getByTestId('recovery-prompt-discard')
+      .click({ timeout: 3_000 })
+      .catch(() => undefined);
     const harness = createHarnessClient(page);
     await harness.reset({ deterministicIds: true, withActiveSketch: true });
     await page.getByTestId('file-open-input').setInputFiles({
