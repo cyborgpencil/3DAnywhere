@@ -251,9 +251,7 @@ function packModelWorkspace(deps: {
   return buildModelWorkspaceView({
     kernelStatus: s.kernelStatus,
     kernelError: s.kernelError,
-    onRetryKernel: () => {
-      void s.model.kernelHandle.init();
-    },
+    onRetryKernel: () => void s.model.kernelHandle.init(),
     draft: extrude.draft,
     openSketch: extrude.draft
       ? sketchIsOpen(runtime, extrude.draft.sketchId)
