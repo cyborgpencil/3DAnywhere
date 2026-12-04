@@ -147,6 +147,10 @@
   stroke-width: 2.2;
 }
 
+.vcube__chamfers {
+  pointer-events: none;
+}
+
 .vcube__label {
   font-family: var(--font-sans, Inter, sans-serif);
   font-weight: 800;

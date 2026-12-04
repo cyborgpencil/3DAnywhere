@@ -111,7 +111,14 @@ function renderOpenMenuPanel(props: SketchScreenProps): ReactElement | null {
     );
   }
   if (props.openMenu === 'settings') {
-    return <SettingsMenu {...props.fileMenu} projectName={props.projectName} />;
+    return (
+      <SettingsMenu
+        {...props.fileMenu}
+        projectName={props.projectName}
+        menuTransparency={props.menuTransparency}
+        onChangeMenuTransparency={props.onChangeMenuTransparency}
+      />
+    );
   }
   if (props.openMenu === 'files') {
     return <FilesMenu {...props.fileMenu} projectName={props.projectName} />;
@@ -280,6 +287,7 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
     <AppShell
       kernelStatus={props.kernelStatus}
       nodeSizeScale={props.sizeScale}
+      menuTransparency={props.menuTransparency}
       viewport={props.viewport}
       canvasCursor={props.canvasCursor}
       onPointerDevice={props.onPointerDevice}

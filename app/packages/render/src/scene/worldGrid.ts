@@ -19,7 +19,12 @@ const GRID = 0x3a4148;
 const GRID_MAJOR = 0x4c565e;
 const AXIS_X = 0xe5534b;
 const AXIS_Y = 0x57ab5a;
-const PIECES = 8;
+/** Minor lines reach this far (mm), capped to about 150 lines per side. */
+const MINOR_EXTENT = 240;
+/** Major lines and axes reach far past the menus and fade out toward the horizon (mm). */
+const MAJOR_EXTENT = 1500;
+/** Target length of one fade piece (mm), so long lines fade smoothly. */
+const PIECE_MM = 30;
 
 function pointAt(frame: GridFrame, step: number, i: number, j: number): Xyz {
   const { origin: o, xAxis: x, yAxis: y } = frame;
@@ -34,9 +39,9 @@ function mix(a: Xyz, b: Xyz, t: number): Xyz {
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t };
 }
 
-/** 0 at the origin, fading out by about 80% of the grid extent (mockup curve). */
+/** Full near the origin, easing out to 0 at the extent (toward the horizon). */
 function lineOpacity(distance: number, extent: number, major: boolean): number {
-  const fade = Math.max(0, 1 - (distance / extent) * 1.25);
+  const fade = Math.max(0, 1 - distance / extent) ** 1.6;
   return fade * (major ? 0.9 : 0.55);
 }
 
@@ -80,57 +85,81 @@ function splitLine(
   extent: number,
   major: boolean,
 ): void {
-  for (let k = 0; k < PIECES; k += 1) {
-    pushPiece(buckets, mix(a, b, k / PIECES), mix(a, b, (k + 1) / PIECES), origin, extent, major);
+  const length = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+  const pieces = Math.max(8, Math.ceil(length / PIECE_MM));
+  for (let k = 0; k < pieces; k += 1) {
+    pushPiece(buckets, mix(a, b, k / pieces), mix(a, b, (k + 1) / pieces), origin, extent, major);
   }
 }
 
-/** Sketch-plane grid that fades out with distance. No ground disc. */
-export function addFadingGrid(scene: Scene, frame: GridFrame, gridSizeMm: number): void {
-  const extent = 120;
-  const step = gridSizeMm > 0 ? gridSizeMm : 5;
-  const nSteps = Math.ceil(extent / step);
-  const minor = new Map<number, number[]>();
-  const major = new Map<number, number[]>();
-  for (let i = -nSteps; i <= nSteps; i += 1) {
-    if (i === 0) continue;
-    const onMajor = Math.abs(i * step) % 50 < 0.001;
-    const buckets = onMajor ? major : minor;
+function addLines(
+  buckets: Map<number, number[]>,
+  frame: GridFrame,
+  spacing: number,
+  extent: number,
+  major: boolean,
+  skip: (i: number) => boolean,
+): void {
+  const n = Math.floor(extent / spacing);
+  for (let i = -n; i <= n; i += 1) {
+    if (skip(i)) continue;
     splitLine(
       buckets,
-      pointAt(frame, step, i, -nSteps),
-      pointAt(frame, step, i, nSteps),
+      pointAt(frame, spacing, i, -n),
+      pointAt(frame, spacing, i, n),
       frame.origin,
       extent,
-      onMajor,
+      major,
     );
     splitLine(
       buckets,
-      pointAt(frame, step, -nSteps, i),
-      pointAt(frame, step, nSteps, i),
+      pointAt(frame, spacing, -n, i),
+      pointAt(frame, spacing, n, i),
       frame.origin,
       extent,
-      onMajor,
+      major,
     );
   }
+}
+
+/**
+ * Sketch-plane grid that fades out with distance. Minor lines stay near the work; major
+ * lines (every 50 mm) and the axes run on behind the menus and fade toward the horizon.
+ * No ground disc.
+ */
+export function addFadingGrid(scene: Scene, frame: GridFrame, gridSizeMm: number): void {
+  const step = gridSizeMm > 0 ? gridSizeMm : 5;
+  const minorExtent = Math.min(MINOR_EXTENT, step * 150);
+  const minor = new Map<number, number[]>();
+  const major = new Map<number, number[]>();
+  addLines(
+    minor,
+    frame,
+    step,
+    minorExtent,
+    false,
+    (i) => i === 0 || Math.abs(i * step) % 50 < 0.001,
+  );
+  addLines(major, frame, 50, MAJOR_EXTENT, true, (i) => i === 0);
   addBuckets(scene, minor, GRID);
   addBuckets(scene, major, GRID_MAJOR);
+  const n = Math.floor(MAJOR_EXTENT / 50);
   const xAxis = new Map<number, number[]>();
   const yAxis = new Map<number, number[]>();
   splitLine(
     xAxis,
-    pointAt(frame, step, -nSteps, 0),
-    pointAt(frame, step, nSteps, 0),
+    pointAt(frame, 50, -n, 0),
+    pointAt(frame, 50, n, 0),
     frame.origin,
-    extent,
+    MAJOR_EXTENT,
     true,
   );
   splitLine(
     yAxis,
-    pointAt(frame, step, 0, -nSteps),
-    pointAt(frame, step, 0, nSteps),
+    pointAt(frame, 50, 0, -n),
+    pointAt(frame, 50, 0, n),
     frame.origin,
-    extent,
+    MAJOR_EXTENT,
     true,
   );
   addBuckets(scene, xAxis, AXIS_X);

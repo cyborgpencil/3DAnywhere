@@ -23,6 +23,7 @@ export {
   type NamedView,
   type SketchPlaneId,
 } from './cube/views';
+export { CUBE_GRAB_RAD_PER_PX, cubeGrabOrbit } from './cube/cubeGrab';
 export {
   lookAtFace,
   lookAtPoint,

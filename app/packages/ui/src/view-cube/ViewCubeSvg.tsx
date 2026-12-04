@@ -1,5 +1,6 @@
 import { memo, type KeyboardEvent, type ReactElement } from 'react';
 import type { CameraState } from '@3da/core';
+import { projectCubeChamfers } from './cubeChamfer';
 import { CUBE_SVG_SIZE, projectCubeFaces, type ProjectedCubeFace } from './cubeProjection';
 import type { ViewCubeFaceId } from './viewCubeLayout';
 
@@ -25,7 +26,7 @@ function CubeFaceEdges(props: { readonly face: ProjectedCubeFace }): ReactElemen
           x2={edge.x2.toFixed(2)}
           y2={edge.y2.toFixed(2)}
           className={`vcube__edge vcube__edge--${edge.axis}`}
-          strokeWidth={1.5}
+          strokeWidth={1}
           strokeLinecap="round"
         />
       ))}
@@ -65,6 +66,7 @@ function CubeFaceGroup(props: {
       }}
       onKeyDown={handleKeyDown}
     >
+      <polygon className="vcube__face-hit" points={face.hitPoints} fill="transparent" />
       <polygon
         className="vcube__face-poly"
         points={face.points}
@@ -138,6 +140,18 @@ function ViewCubeSvgInner(props: ViewCubeSvgProps): ReactElement {
           onSelectFace={props.onSelectFace}
         />
       ))}
+      <g className="vcube__chamfers" aria-hidden="true">
+        {projectCubeChamfers(props.camera).map((facet) => (
+          <polygon
+            key={facet.key}
+            points={facet.points}
+            fill={facet.fill}
+            stroke={facet.fill}
+            strokeWidth={0.6}
+            strokeLinejoin="round"
+          />
+        ))}
+      </g>
       {lockedVisible ? (
         <LockBadge x={lockedVisible.badgePos.x} y={lockedVisible.badgePos.y} />
       ) : null}

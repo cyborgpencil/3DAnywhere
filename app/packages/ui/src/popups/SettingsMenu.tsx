@@ -1,56 +1,23 @@
 import { useRef, type ReactElement } from 'react';
+import {
+  DEFAULT_MENU_TRANSPARENCY,
+  MAX_MENU_TRANSPARENCY,
+  MIN_MENU_TRANSPARENCY,
+  clampMenuTransparency,
+} from '../shell/menuTransparency';
 import { handleMenuKeyDown, useDialogAutoFocus } from './dialogHooks';
 import { MenuActionItem, type FileActionsMenuProps } from './fileMenuTypes';
 import { SvgMenuItems } from './SvgMenuItems';
 import './popups.css';
 
-export type SettingsMenuProps = FileActionsMenuProps;
+export type SettingsMenuProps = FileActionsMenuProps & {
+  readonly menuTransparency?: number | undefined;
+  readonly onChangeMenuTransparency?: ((percent: number) => void) | undefined;
+};
 
-function RecentAndSnapshotsSections(props: FileActionsMenuProps): ReactElement {
+function ProjectMenuItems(props: FileActionsMenuProps): ReactElement {
   return (
     <>
-      {(props.recentProjects ?? []).length > 0 ? <div className="morem__hd">RECENT</div> : null}
-      {(props.recentProjects ?? []).map((project) => (
-        <MenuActionItem
-          key={project.id}
-          testId={`settings-recent-${project.id}`}
-          label={project.name}
-          onClick={() => {
-            props.onOpenRecent?.(project.id);
-          }}
-        />
-      ))}
-      {(props.snapshots ?? []).length > 0 ? <div className="morem__hd">SNAPSHOTS</div> : null}
-      {(props.snapshots ?? []).map((snapshot) => (
-        <MenuActionItem
-          key={snapshot.id}
-          testId={`settings-snapshot-${snapshot.id}`}
-          label={snapshot.label}
-          onClick={() => {
-            props.onRestoreSnapshot?.(snapshot.id);
-          }}
-        />
-      ))}
-    </>
-  );
-}
-
-/** Settings menu opened from the bottom-right rail button. */
-export function SettingsMenu({ appVersion = '0.0.0', ...props }: SettingsMenuProps): ReactElement {
-  const menuRef = useRef<HTMLElement>(null);
-  useDialogAutoFocus(menuRef);
-  return (
-    <section
-      ref={menuRef}
-      tabIndex={-1}
-      className="settingsm"
-      role="menu"
-      aria-label="Settings"
-      data-testid="settings-menu"
-      onKeyDown={(e) => {
-        handleMenuKeyDown(e, menuRef.current);
-      }}
-    >
       <div className="morem__hd">PROJECT</div>
       <MenuActionItem
         testId="settings-new-project"
@@ -83,6 +50,111 @@ export function SettingsMenu({ appVersion = '0.0.0', ...props }: SettingsMenuPro
         onClick={props.onExportStep}
       />
       <SvgMenuItems menu="settings" onImport={props.onImportSvg} onExport={props.onExportSvg} />
+    </>
+  );
+}
+
+function RecentAndSnapshotsSections(props: FileActionsMenuProps): ReactElement {
+  return (
+    <>
+      {(props.recentProjects ?? []).length > 0 ? <div className="morem__hd">RECENT</div> : null}
+      {(props.recentProjects ?? []).map((project) => (
+        <MenuActionItem
+          key={project.id}
+          testId={`settings-recent-${project.id}`}
+          label={project.name}
+          onClick={() => {
+            props.onOpenRecent?.(project.id);
+          }}
+        />
+      ))}
+      {(props.snapshots ?? []).length > 0 ? <div className="morem__hd">SNAPSHOTS</div> : null}
+      {(props.snapshots ?? []).map((snapshot) => (
+        <MenuActionItem
+          key={snapshot.id}
+          testId={`settings-snapshot-${snapshot.id}`}
+          label={snapshot.label}
+          onClick={() => {
+            props.onRestoreSnapshot?.(snapshot.id);
+          }}
+        />
+      ))}
+    </>
+  );
+}
+
+function SettingsAppearanceRow({
+  transparency,
+  onChange,
+}: {
+  readonly transparency?: number | undefined;
+  readonly onChange?: ((percent: number) => void) | undefined;
+}): ReactElement {
+  const value = clampMenuTransparency(transparency ?? DEFAULT_MENU_TRANSPARENCY);
+  return (
+    <div className="settingsm__appearance">
+      <div className="settingsm__appearance-hd">
+        <span>Appearance</span>
+        <button
+          type="button"
+          className="settingsm__reset"
+          data-testid="settings-menu-transparency-reset"
+          data-tooltip="Reset menu transparency to 20%"
+          onClick={() => {
+            onChange?.(DEFAULT_MENU_TRANSPARENCY);
+          }}
+        >
+          Reset to default
+        </button>
+      </div>
+      <label className="settingsm__slider-row">
+        <span className="settingsm__slider-head">
+          <span>Menu transparency</span>
+          <span className="morem__tag" data-testid="settings-menu-transparency-value">
+            {String(value)}%
+          </span>
+        </span>
+        <input
+          type="range"
+          min={MIN_MENU_TRANSPARENCY}
+          max={MAX_MENU_TRANSPARENCY}
+          step={1}
+          value={value}
+          aria-label="Menu transparency"
+          aria-valuetext={`${String(value)}%`}
+          className="settingsm__range"
+          data-testid="settings-menu-transparency"
+          onChange={(e) => {
+            onChange?.(Number(e.target.value));
+          }}
+        />
+      </label>
+    </div>
+  );
+}
+
+/** Settings menu opened from the bottom-right rail button. */
+export function SettingsMenu({
+  appVersion = '0.0.0',
+  menuTransparency,
+  onChangeMenuTransparency,
+  ...props
+}: SettingsMenuProps): ReactElement {
+  const menuRef = useRef<HTMLElement>(null);
+  useDialogAutoFocus(menuRef);
+  return (
+    <section
+      ref={menuRef}
+      tabIndex={-1}
+      className="settingsm"
+      role="menu"
+      aria-label="Settings"
+      data-testid="settings-menu"
+      onKeyDown={(e) => {
+        handleMenuKeyDown(e, menuRef.current);
+      }}
+    >
+      <ProjectMenuItems {...props} />
       <RecentAndSnapshotsSections {...props} />
       {props.onToggleUnits ? (
         <MenuActionItem
@@ -94,6 +166,7 @@ export function SettingsMenu({ appVersion = '0.0.0', ...props }: SettingsMenuPro
         />
       ) : null}
       <div className="morem__hd">APP</div>
+      <SettingsAppearanceRow transparency={menuTransparency} onChange={onChangeMenuTransparency} />
       <MenuActionItem
         testId="settings-command-search"
         label="Command search"

@@ -5,6 +5,7 @@ import {
   MIN_SNAP_RADIUS_PX,
   setSnapRadiusPx,
 } from '@3da/sketch';
+import { readMenuTransparency, writeMenuTransparency } from '@3da/ui';
 import type { AppRuntime } from './runtime';
 
 export const DISPLAY_SIZE_SCALE_KEY = '3da.ui.displaySizeScale.v1';
@@ -48,6 +49,9 @@ export function useDeviceUiSettings(runtime: AppRuntime) {
       DEFAULT_DISPLAY_SIZE_SCALE,
     ),
   );
+  const [menuTransparency, setMenuTransparencyState] = useState<number>(() =>
+    readMenuTransparency(),
+  );
   const snapSettings = useSyncExternalStore(
     runtime.snapSettings.subscribe,
     runtime.snapSettings.getSettings,
@@ -83,10 +87,16 @@ export function useDeviceUiSettings(runtime: AppRuntime) {
     [runtime],
   );
 
+  const setMenuTransparency = useCallback((next: number) => {
+    setMenuTransparencyState(writeMenuTransparency(next));
+  }, []);
+
   return {
     sizeScale,
     setSizeScale,
     snapStrengthPx: snapSettings.snapRadiusPx,
     setSnapStrengthPx,
+    menuTransparency,
+    setMenuTransparency,
   };
 }

@@ -56,8 +56,10 @@ export type AssembleSketchScreenDeps = {
   readonly showSketchDimensions: boolean;
   readonly sizeScale: number;
   readonly snapStrengthPx: number;
+  readonly menuTransparency: number;
   readonly onChangeSizeScale: (scale: number) => void;
   readonly onChangeSnapStrengthPx: (px: number) => void;
+  readonly onChangeMenuTransparency: (percent: number) => void;
   readonly onSelectIdle: () => void;
   readonly onSelectModeSketch: () => void;
   readonly onSelectModePart: () => void;
@@ -176,8 +178,10 @@ export function assembleSketchScreenProps(
     showSketchDimensions: deps.showSketchDimensions,
     sizeScale: deps.sizeScale,
     snapStrengthPx: deps.snapStrengthPx,
+    menuTransparency: deps.menuTransparency,
     onChangeSizeScale: deps.onChangeSizeScale,
     onChangeSnapStrengthPx: deps.onChangeSnapStrengthPx,
+    onChangeMenuTransparency: deps.onChangeMenuTransparency,
     canUndo: rt.history.sessionCanUndo || rt.history.canUndo,
     canRedo: rt.history.sessionCanRedo || rt.history.canRedo,
     canExtrude: vm.hasExtrudableGeometry,

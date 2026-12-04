@@ -17,6 +17,7 @@ import {
   defaultIsoCamera,
   fitCameraToScene,
   cameraWithProjection,
+  cubeGrabOrbit,
   lookAtPlaneFrame,
   lookAtTarget,
   resolveLookAtTarget,
@@ -165,15 +166,5 @@ export function applyOrbitDrag(
   runtime: AppRuntime,
   delta: { readonly x: number; readonly y: number },
 ): void {
-  setCam(
-    runtime,
-    applyViewGestureToCamera(runtime.store.getCamera(), {
-      kind: 'orbit',
-      delta,
-      position: { x: 0, y: 0 },
-      modifiers: NO_MODS,
-      timestampMs: 0,
-    }),
-    false,
-  );
+  setCam(runtime, cubeGrabOrbit(runtime.store.getCamera(), delta), false);
 }

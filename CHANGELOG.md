@@ -2,6 +2,11 @@
 
 Newest first. Each entry: date · what changed · why · where old files went.
 
+## 2026-12-04
+
+- **Hard-surface view cube, cube drag fix, menu transparency and a wider grid** (owner-approved desktop mockups of 2026-12-03). `packages/ui/src/view-cube`: faces are inset by a tight chamfer (`cubeProjection.ts`) and new `cubeChamfer.ts` draws the edge strips and corner facets in a dim metal with a toned-down highlight; the full face square stays the click target. `packages/features/view-cube/src/cube/cubeGrab.ts` (new): the cube drag now turns the camera so the cube follows the hand (it used to rotate about the wrong world axis, nearly the opposite way); `app/src/sketchViewCubeHandlers.ts` uses it, the canvas orbit is unchanged. Menus and panels are 20% transparent with a backdrop blur through one `--menu-opacity` variable; rails, tabs, the status pill and the cube fan stay opaque. `SettingsMenu` gains Appearance → Menu transparency (0 to 40%) with Reset to default, stored per device (`shell/menuTransparency.ts`). `packages/render/src/scene/worldGrid.ts`: major lines and axes run to 1,500 mm and fade toward the horizon. Unit tests for the drag mapping, chamfers and the transparency setting. Initial-load JS 509,236 → 510,688 B.
+  - _Why:_ the owner approved the frames and asked for the drag direction fix. _Old files:_ none.
+
 ## 2026-12-03
 
 - **Design folder for Mesh Mode** (design and docs only; no app code). New `design/mesh-mode` (6 desktop frames: the `Sketch / Part / Mesh` switch and empty state, vertex / edge / face selection, the Mesh tools rail with the Add menu, and Extrude face with its slide-out panel). The generator is `mockups/mesh_mode_v2.py`; PNGs are git-ignored. The frames are listed in `design/README.md` as approved (not built). `design/DESIGN.md` §15 lists the decided guesses and 16 open questions. `design/mesh-mode/README.md` holds the architecture notes and follow-ups.

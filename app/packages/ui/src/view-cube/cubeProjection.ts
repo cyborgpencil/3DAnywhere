@@ -22,6 +22,7 @@ export type ProjectedCubeFace = {
   readonly title: string;
   readonly fill: string;
   readonly points: string;
+  readonly hitPoints: string;
   readonly quad: CubeQuad;
   readonly edges: readonly ProjectedCubeEdge[];
   readonly labelTransform: string;
@@ -40,6 +41,8 @@ export const CUBE_SVG_SIZE = 128;
 export const CUBE_SVG_CENTER = 64;
 export const CUBE_SVG_SCALE = 36;
 export const CUBE_FACE_VISIBLE_DOT = 0.02;
+/** Edge chamfer as a fraction of the cube half extent (about 3.5% of an edge; guess). */
+export const CUBE_FACE_CHAMFER = 0.07;
 
 type FaceSpec = {
   readonly id: ViewCubeFaceId;
@@ -242,19 +245,31 @@ function projectCorner(
   };
 }
 
+/** Face corner pulled in along the face plane by the edge chamfer (see cubeChamfer.ts). */
+function insetCorner(corner: Vec3, normal: Vec3): Vec3 {
+  const k = 1 - CUBE_FACE_CHAMFER;
+  return {
+    x: normal.x === 0 ? corner.x * k : corner.x,
+    y: normal.y === 0 ? corner.y * k : corner.y,
+    z: normal.z === 0 ? corner.z * k : corner.z,
+  };
+}
+
 function projectFace(spec: FaceSpec, basis: CubeRotationBasis, depth: number): ProjectedCubeFace {
+  const inset = spec.corners.map((p) => projectCorner(insetCorner(p, spec.normal), basis));
   const [a, b, c, d] = [
     projectCorner(spec.corners[0], basis),
     projectCorner(spec.corners[1], basis),
     projectCorner(spec.corners[2], basis),
     projectCorner(spec.corners[3], basis),
   ];
-  const pts = [a, b, c, d] as const;
-  const points = pts.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ');
+  const fmt = (list: readonly CubePoint[]): string =>
+    list.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ');
+  const points = fmt(inset);
   const quad: CubeQuad = [a, b, c, d];
   const edges: ProjectedCubeEdge[] = spec.edgeAxes.map((axis, i) => {
-    const p1 = pts[i] ?? a;
-    const p2 = pts[(i + 1) % 4] ?? a;
+    const p1 = inset[i] ?? a;
+    const p2 = inset[(i + 1) % 4] ?? a;
     return { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, axis };
   });
   const ux = (b.x - a.x) / 2;
@@ -272,6 +287,7 @@ function projectFace(spec: FaceSpec, basis: CubeRotationBasis, depth: number): P
     title: spec.title,
     fill: spec.fill,
     points,
+    hitPoints: fmt(quad),
     quad,
     edges,
     labelTransform,

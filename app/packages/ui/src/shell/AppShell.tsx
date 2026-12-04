@@ -10,6 +10,7 @@ import './tokens.css';
 import './shell.css';
 import { DesktopTooltip } from './DesktopTooltip';
 import { computeShellScale, type ViewportSize } from './layout';
+import { DEFAULT_MENU_TRANSPARENCY, menuTransparencyToOpacity } from './menuTransparency';
 import { RecoveryPrompt, type RecoveryPromptProps } from './RecoveryPrompt';
 import { StorageFullBanner, type StorageFullBannerProps } from './StorageFullBanner';
 import { UpdatePrompt, type UpdatePromptProps } from './UpdatePrompt';
@@ -20,6 +21,7 @@ export type CanvasCursorKind = 'default' | 'crosshair' | 'grab' | 'grabbing';
 export type AppShellProps = {
   readonly kernelStatus?: 'idle' | 'loading' | 'ready' | 'error' | undefined;
   readonly nodeSizeScale?: number | undefined;
+  readonly menuTransparency?: number | undefined;
   readonly viewport?: ViewportSize | undefined;
   readonly canvasCursor?: CanvasCursorKind | undefined;
   readonly dragBlocked?: boolean | undefined;
@@ -38,6 +40,7 @@ export type AppShellProps = {
 export function AppShell({
   kernelStatus = 'idle',
   nodeSizeScale,
+  menuTransparency,
   viewport,
   canvasCursor = 'default',
   dragBlocked = false,
@@ -54,8 +57,10 @@ export function AppShell({
   const shellRef = useRef<HTMLElement>(null);
   const shellScale = viewport ? computeShellScale(viewport) : 1;
   const tooltip = useDesktopTooltip(shellRef, viewport);
+  const menuOpacity = menuTransparencyToOpacity(menuTransparency ?? DEFAULT_MENU_TRANSPARENCY);
   const shellStyle = {
     '--shell-scale': String(shellScale),
+    '--menu-opacity': String(menuOpacity),
     ...(nodeSizeScale !== undefined ? { '--node-size-scale': String(nodeSizeScale) } : {}),
   } as CSSProperties;
 

@@ -36,6 +36,18 @@ export {
   type TooltipPlacement,
   type ViewportSize,
 } from './layout';
+export {
+  DEFAULT_MENU_TRANSPARENCY,
+  MAX_MENU_TRANSPARENCY,
+  MENU_TRANSPARENCY_KEY,
+  MIN_MENU_TRANSPARENCY,
+  clampMenuTransparency,
+  menuTransparencyToOpacity,
+  parseMenuTransparency,
+  readMenuTransparency,
+  writeMenuTransparency,
+  type MenuTransparencyStorage,
+} from './menuTransparency';
 export { prefersReducedMotion } from './reducedMotion';
 export { RecoveryPrompt, type RecoveryPromptProps } from './RecoveryPrompt';
 export { SketchScreen, type ActiveToolPanelProps, type SketchScreenProps } from './SketchScreen';

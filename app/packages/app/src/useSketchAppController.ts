@@ -319,8 +319,10 @@ function useControllerScreenProps(deps: {
     showSketchDimensions: step2.showSketchDimensions,
     sizeScale: deps.deviceUi.sizeScale,
     snapStrengthPx: deps.deviceUi.snapStrengthPx,
+    menuTransparency: deps.deviceUi.menuTransparency,
     onChangeSizeScale: deps.deviceUi.setSizeScale,
     onChangeSnapStrengthPx: deps.deviceUi.setSnapStrengthPx,
+    onChangeMenuTransparency: deps.deviceUi.setMenuTransparency,
     ...deps.modeHandlers,
     ...desktopAssembleFields(modelUi, deps.showToast),
   });

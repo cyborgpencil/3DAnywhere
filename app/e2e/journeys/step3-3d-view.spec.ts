@@ -99,7 +99,8 @@ test.describe('step 3 3D view journey', () => {
           dx: Math.round(cube.x + cube.width / 2 - cx),
           dy: Math.round(cube.y + cube.height / 2 - cy),
         };
-        await driver.drag(from, { dx: from.dx + 80, dy: from.dy - 80 }, 10);
+        // Up-left tips the cube about 45° toward Front and Right; TOP stays visible to tap.
+        await driver.drag(from, { dx: from.dx - 30, dy: from.dy - 30 }, 10);
       };
 
       // Empty-space orbit leaves sketch-normal and a second drag still orbits.

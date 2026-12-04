@@ -115,12 +115,13 @@ test.describe('view cube parity with the earlier app', () => {
       await page.getByTestId('view-cube-fit').dispatchEvent('pointerup', { pointerId: 1 });
 
       // Dragging the cube orbits at bottom-right without moving the card and rotates visible cube faces.
+      // The cube follows the hand (one radian per 36 px): a short up-left drag from Top shows Front and Right.
       const cardBefore = await box(page, 'view-cube-card');
       expect(cardBefore.x).toBeGreaterThan(vp.width / 2);
       expect(cardBefore.y).toBeGreaterThan(vp.height / 2);
       const camBeforeCube = (await harness.readHarnessState()).camera;
       const cubeCenter = await canvasOffsetOf(page, 'view-cube');
-      await driver.drag(cubeCenter, { dx: cubeCenter.dx + 80, dy: cubeCenter.dy - 80 }, 10);
+      await driver.drag(cubeCenter, { dx: cubeCenter.dx - 20, dy: cubeCenter.dy - 20 }, 8);
       expect(await box(page, 'view-cube-card')).toEqual(cardBefore);
       const afterCubeDrag = (await harness.readHarnessState()).camera;
       expect(positionChanged(camBeforeCube, afterCubeDrag)).toBe(true);
@@ -166,7 +167,7 @@ test.describe('view cube parity with the earlier app', () => {
 
       // Cube drag while locked still rotates freely, stays Ortho, and keeps the lock.
       const camBeforeLockedCubeDrag = (await harness.readHarnessState()).camera;
-      await driver.drag(cubeCenter, { dx: cubeCenter.dx + 80, dy: cubeCenter.dy + 80 }, 10);
+      await driver.drag(cubeCenter, { dx: cubeCenter.dx + 16, dy: cubeCenter.dy + 16 }, 8);
       expect(
         positionChanged(camBeforeLockedCubeDrag, (await harness.readHarnessState()).camera),
       ).toBe(true);

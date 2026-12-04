@@ -3,7 +3,9 @@
   right: calc(var(--rail-inset) + var(--rail-w) + 40px);
   bottom: clamp(292px, 42vh, 326px);
   width: 206px;
-  background: var(--color-panel);
+  background: rgb(38 42 46 / var(--menu-opacity, 0.8));
+  -webkit-backdrop-filter: blur(8px) saturate(1.15);
+  backdrop-filter: blur(8px) saturate(1.15);
   border: 1px solid var(--color-line);
   border-radius: 12px;
   padding: 6px;

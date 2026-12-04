@@ -129,6 +129,7 @@ export type SketchScreenProps = Omit<
   readonly snapStrengthPx: number;
   readonly onChangeSizeScale: (scale: number) => void;
   readonly onChangeSnapStrengthPx: (px: number) => void;
+  readonly onChangeMenuTransparency?: ((percent: number) => void) | undefined;
   readonly fileMenu?: FileActionsMenuProps | undefined;
   readonly onSelectIdle: () => void;
   readonly onSelectTool: (toolId: string) => void;

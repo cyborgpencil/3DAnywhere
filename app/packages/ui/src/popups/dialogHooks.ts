@@ -239,6 +239,9 @@ export function handleMenuKeyDown(
     }
     return;
   }
+  if (e.target instanceof HTMLInputElement && e.target.type === 'range') {
+    return;
+  }
   const items = collectFocusableElements(container);
   if (items.length === 0) return;
   const idx = items.indexOf(document.activeElement as HTMLElement);

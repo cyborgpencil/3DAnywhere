@@ -3,7 +3,8 @@
   --color-canvas-bg: radial-gradient(ellipse at 50% 45%, #262b30 0%, #1b1e21 70%);
   --color-panel: #262a2e;
   --color-panel-2: #2f3439;
-  --color-popup-bg: rgba(38, 42, 46, 0.97);
+  --menu-opacity: 0.8;
+  --color-popup-bg: rgb(38 42 46 / var(--menu-opacity));
   --color-line: #3a4046;
   --color-popup-line: #41474f;
   --color-input-bg: #14161a;
