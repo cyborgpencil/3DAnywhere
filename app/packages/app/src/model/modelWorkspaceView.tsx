@@ -63,6 +63,7 @@ export type ModelViewBindings = {
   readonly displayUnit: DisplayUnit;
   readonly displayPrecision: number;
   readonly editingName?: string | undefined;
+  readonly applied: boolean;
   readonly canApply: boolean;
   readonly updateDraft: (patch: Partial<ExtrudeDraft>) => void;
   readonly applyDraft: () => void;
@@ -114,6 +115,7 @@ function createModelChromeRenderer(v: ModelViewBindings) {
       editingFieldKey={pad.editingFieldKey}
       editingBuffer={pad.editingBuffer}
       editingName={v.editingName}
+      applied={v.applied}
       canApply={v.canApply && !pad.padInvalid}
       engineStatus={v.kernelStatus}
       engineError={v.kernelError}
@@ -247,6 +249,7 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
     updateExtrudeDraft: v.updateDraft,
     applyExtrude: v.applyDraft,
     extrudeOpen: v.draft !== null,
+    extrudeToolActive: v.draft !== null && !v.applied,
     cancelExtrude: v.cancelDraft,
     moveGizmo: v.moveGizmo,
     booleanSession: v.booleanSession,

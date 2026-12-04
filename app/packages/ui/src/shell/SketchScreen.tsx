@@ -49,7 +49,7 @@ function renderStatusPill(props: SketchScreenProps): ReactElement {
       viewLabel={props.viewLabel}
       lockedFace={props.lockedFace}
       activeToolLabel={props.activeToolLabel}
-      extrudeOpen={props.extrudeOpen}
+      extrudeOpen={props.extrudeToolActive ?? props.extrudeOpen}
       booleanOpen={props.booleanAction?.active}
       booleanHint={props.booleanHint}
       moveOpen={props.moveUi?.open}
@@ -75,7 +75,7 @@ function SketchScreenChrome(props: SketchScreenProps): ReactElement {
         constraintIconsVisible={props.constraintIconsVisible}
         constraintIconsForcedOn={props.constraintIconsForcedOn}
         canExtrude={props.canExtrude}
-        extrudeOpen={props.extrudeOpen ?? false}
+        extrudeOpen={props.extrudeToolActive ?? props.extrudeOpen ?? false}
         booleanAction={props.booleanAction}
         featuresOpen={props.openMenu === 'features'}
         onSelectModeSketch={props.onSelectModeSketch}
@@ -91,7 +91,7 @@ function SketchScreenChrome(props: SketchScreenProps): ReactElement {
       <RightRail
         uiMode={props.uiMode}
         activeToolId={props.activeToolId}
-        extrudeOpen={props.extrudeOpen ?? false}
+        extrudeOpen={props.extrudeToolActive ?? props.extrudeOpen ?? false}
         snapEnabled={props.snapSettings.enabled}
         snapMenuOpen={props.openMenu === 'snap'}
         showMenuOpen={props.openMenu === 'show'}

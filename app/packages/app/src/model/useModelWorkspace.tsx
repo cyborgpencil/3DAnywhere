@@ -56,6 +56,8 @@ export type ModelWorkspace = {
   readonly updateExtrudeDraft: (patch: Partial<ExtrudeDraft>) => void;
   readonly applyExtrude: () => void;
   readonly extrudeOpen: boolean;
+  /** Extrude panel open and not yet applied: lights the Extrude rail button; otherwise Select is the tool. */
+  readonly extrudeToolActive: boolean;
   readonly cancelExtrude: () => void;
   readonly moveGizmo: MoveGizmoSession;
   readonly booleanSession: BooleanSession;
@@ -247,6 +249,7 @@ function packModelWorkspace(deps: {
     displayUnit: s.doc.units.displayUnit,
     displayPrecision: s.doc.units.precision,
     editingName: features.find((feature) => feature.id === extrude.editingFeatureId)?.name,
+    applied: extrude.applied,
     canApply:
       deps.hasExtrudeProfile && (extrude.draft?.distanceMm ?? 0) > 0 && s.kernelStatus === 'ready',
     updateDraft: extrude.updateDraft,

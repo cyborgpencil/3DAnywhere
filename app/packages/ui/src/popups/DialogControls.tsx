@@ -303,7 +303,11 @@ export function DialogActionButtons({
   readyGlow = false,
   cancelTestId,
   applyTestId,
+  cancelLabel = 'Cancel',
+  applyLabel = 'OK',
 }: {
+  readonly cancelLabel?: string | undefined;
+  readonly applyLabel?: string | undefined;
   readonly onCancel: () => void;
   readonly onApply: () => void;
   readonly applyDisabled?: boolean | undefined;
@@ -316,14 +320,14 @@ export function DialogActionButtons({
     <button
       type="button"
       className={`dlg-btn dlg-btn--ok${readyGlow && !applyDisabled ? ' dlg-btn--ok-glow' : ''}`}
-      data-tooltip={applyDisabled ? undefined : 'OK (Enter)'}
+      data-tooltip={applyDisabled ? undefined : `${applyLabel} (Enter)`}
       disabled={applyDisabled}
       aria-disabled={applyDisabled}
       onClick={onApply}
       data-testid={applyTestId}
     >
       <UiIcon name="check" size={14} strokeWidth={2.5} />
-      <span>OK</span>
+      <span>{applyLabel}</span>
     </button>
   );
   return (
@@ -331,12 +335,12 @@ export function DialogActionButtons({
       <button
         type="button"
         className="dlg-btn dlg-btn--no"
-        data-tooltip="Cancel (Esc)"
+        data-tooltip={`${cancelLabel} (Esc)`}
         onClick={onCancel}
         data-testid={cancelTestId}
       >
         <UiIcon name="x" size={14} strokeWidth={2.5} />
-        <span>Cancel</span>
+        <span>{cancelLabel}</span>
       </button>
       {applyDisabled ? (
         <span className="btn-tip-slot" data-tooltip={disabledTooltip}>

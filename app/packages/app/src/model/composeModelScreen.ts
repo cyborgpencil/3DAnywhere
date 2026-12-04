@@ -240,6 +240,7 @@ export function composeModelScreenProps(
     onRetryKernel: modelUi.onRetryKernel,
     hint: move.hint ?? (hasActiveModelDialog ? '' : assembled.hint),
     extrudeOpen: modelUi.extrudeOpen,
+    extrudeToolActive: modelUi.extrudeToolActive,
     booleanHint: modelUi.booleanSession.statusHint,
     booleanAction: buildBooleanRailAction(modelUi, pad, move, setOpenMenu),
     moveUi: buildMoveUiProp(modelUi, move, editingMovePad, pad, setOpenMenu),

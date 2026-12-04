@@ -53,6 +53,7 @@ export type ModelWorkspaceChromeProps = {
   readonly editingBuffer: string;
   readonly draft: ExtrudeDraft | null;
   readonly editingName?: string | undefined;
+  readonly applied?: boolean | undefined;
   readonly canApply: boolean;
   readonly engineStatus?: 'idle' | 'loading' | 'ready' | 'error' | undefined;
   readonly engineError?: string | null | undefined;
@@ -262,6 +263,7 @@ export function ModelWorkspaceChrome(props: ModelWorkspaceChromeProps): ReactEle
       engineError={props.engineError}
       onRetryEngine={props.onRetryEngine}
       editingName={props.editingName}
+      applied={props.applied}
       showKeypadButton={props.showKeypadButton}
       padVisible={props.padVisible}
       onTogglePad={props.onTogglePad}

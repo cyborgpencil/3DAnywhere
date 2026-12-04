@@ -672,6 +672,15 @@ describe('App shell, storage recovery, and update prompt', () => {
       });
     }
     enterKey();
+    // Owner decision 2026-12-04: Enter applies, the panel stays open on the feature, Select is the tool.
+    expect(findByTestId(h8.rootEl, 'extrude-panel')?.getAttribute('data-applied')).toBe('true');
+    expect(findByTestId(h8.rootEl, 'rail-select')?.getAttribute('aria-pressed')).toBe('true');
+    expect(findByTestId(h8.rootEl, 'rail-part-extrude')?.getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+    act(() => {
+      (findByTestId(h8.rootEl, 'extrude-cancel') as HTMLButtonElement).click();
+    });
     expect(findByTestId(h8.rootEl, 'extrude-panel')).toBeNull();
     const partComp =
       h8.runtime.store.getDocument().nodes[h8.runtime.store.getDocument().activeComponentId];
@@ -681,6 +690,15 @@ describe('App shell, storage recovery, and update prompt', () => {
     });
     expect(document.activeElement).toBe(findByTestId(h8.rootEl, 'extrude-distance'));
     enterKey();
+    // Owner decision 2026-12-04: Enter applies, the panel stays open on the feature, Select is the tool.
+    expect(findByTestId(h8.rootEl, 'extrude-panel')?.getAttribute('data-applied')).toBe('true');
+    expect(findByTestId(h8.rootEl, 'rail-select')?.getAttribute('aria-pressed')).toBe('true');
+    expect(findByTestId(h8.rootEl, 'rail-part-extrude')?.getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+    act(() => {
+      (findByTestId(h8.rootEl, 'extrude-cancel') as HTMLButtonElement).click();
+    });
     expect(findByTestId(h8.rootEl, 'extrude-panel')).toBeNull();
     const partComp2 =
       h8.runtime.store.getDocument().nodes[h8.runtime.store.getDocument().activeComponentId];

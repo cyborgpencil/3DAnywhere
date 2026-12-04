@@ -60,6 +60,8 @@ export type SketchScreenProps = Omit<
   readonly extrudeOpen?: boolean | undefined;
   readonly booleanAction?: LeftRailPartAction | undefined;
   readonly booleanHint?: string | undefined;
+  /** Extrude is the active tool (panel open, not yet applied). Defaults to `extrudeOpen`. */
+  readonly extrudeToolActive?: boolean | undefined;
   readonly popupCollapsed?: boolean | undefined;
   readonly onExpandPopup?: (() => void) | undefined;
   readonly canvasCursor?: CanvasCursorKind | undefined;
