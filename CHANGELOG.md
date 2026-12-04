@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-04
 
+- **Sketch solver worker plan recorded** (docs only). `ARCHITECTURE.md` §19.3 gains the plan for moving `planegcs` into its own worker (harness numbers first, an async solver interface beside the sync one, callers moved one at a time with the idle drag last, budget effect) as a guess; not started, because every solver caller is synchronous today and the roadmap ties it to harness numbers.
+  - _Why:_ refactor slice 7 was not safe to build without measurements. _Old files:_ none.
+
 - **Fix: the model kernel can start again after a failed start** (no reload needed). If the OCCT worker's `init` timed out (120 s) or the worker threw, `occtWorkerBridge.ts` kept the failed promise, so every later Extrude or kernel call failed until the page was reloaded. The bridge now clears it on any failure so the next Extrude retries, and the worker (`occt-worker/worker.ts`) shares one in-flight WASM load, so a retry after a slow first load joins it instead of starting a second 23 MB fetch. New `occtWorkerBridge.test.ts` (retry after timeout, worker error and error reply; one shared pending init). Initial-load JS 324,877 → 324,912 B (+35 B); total precached 520,449 → 520,487 B.
   - _Why:_ one production check after deploy 4 saw the engine stay at `Loading engine…` for 120 s; the hang did not repeat, but the app could not recover from it. _Old files:_ none.
 
