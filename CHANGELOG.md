@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-04
 
+- **Fix: the kernel worker spawns at launch again** (slice 5 regression). Slice 5 made the OCCT kernel client a lazy chunk but also moved `createOcctAppKernel()` (which spawns the worker) from launch to the first kernel use, so on production the worker started only at the first Extrude. That deferral is an open owner question, so `createModelKernel.ts` now imports the client chunk at once and spawns the worker as soon as it arrives; `init` (WASM load) still waits for the first Extrude, as before slice 5. New `createModelKernel.test.ts`. Initial-load JS 331,201 → 331,205 B (+4 B); total precached 518,840 → 518,852 B. `ARCHITECTURE.md` §18 guess corrected.
+  - _Why:_ keep the refactor behavior-preserving; found by checking network requests on the production deploy. _Old files:_ none.
+
 - **Plugin refactor progress recorded** (docs only). `ARCHITECTURE.md` §19.3 gains a progress table for slices 1 to 5 (chunk, trigger, initial-load JS after each) and what is left; §18 lists the guesses made while building the slices and one open question (start the kernel worker only on first use).
   - _Why:_ keep the refactor state and its guesses in one place. _Old files:_ none.
 

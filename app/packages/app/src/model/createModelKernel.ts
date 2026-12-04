@@ -89,6 +89,11 @@ function createLazyOcctHandle(
     },
   };
 
+  // Spawn the kernel worker at launch, as before the kernel client became a lazy chunk:
+  // the small client chunk is imported now and the worker starts as soon as it arrives.
+  // Deferring the worker until first use is an open owner question (ARCHITECTURE.md §18).
+  void getOcct().catch(() => undefined);
+
   return {
     kernel,
     init,
