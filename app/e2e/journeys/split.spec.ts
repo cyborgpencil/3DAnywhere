@@ -49,6 +49,20 @@ async function openSplit(page: Page, driver: InputDriver): Promise<void> {
   await expect(page.getByTestId('split-panel')).toBeVisible();
 }
 
+// The Extrude panel may stay open after apply (panel behaviour); close it with the Close button then.
+async function applyExtrudeAndClose(page: Page): Promise<void> {
+  const panel = page.getByTestId('extrude-panel');
+  await page.getByTestId('extrude-apply').click();
+  await expect
+    .poll(
+      async () =>
+        (await panel.count()) === 0 || (await panel.getAttribute('data-applied')) === 'true',
+    )
+    .toBe(true);
+  if ((await panel.count()) > 0) await page.getByTestId('extrude-cancel').click();
+  await expect(panel).toHaveCount(0);
+}
+
 test.describe('split body journey', () => {
   test('splits an extruded box by YZ + offset into two bodies in Outliner and undoes cleanly', async ({
     page,
@@ -71,8 +85,7 @@ test.describe('split body journey', () => {
       await page.getByTestId('mode-dropdown').click();
       await page.getByTestId('mode-part').click();
       await page.getByTestId('rail-part-extrude').click();
-      await page.getByTestId('extrude-apply').click();
-      await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+      await applyExtrudeAndClose(page);
       await expectShapeCountAndSum(harness, 1, 6000);
 
       // Open Split via X (desktop) or left rail button (touch/pen); default YZ + 0 misses the box.
