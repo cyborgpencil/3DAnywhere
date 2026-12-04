@@ -35,6 +35,7 @@ async function drawAndExtrudeRect(
   await driver.tap(p2);
   await page.getByTestId('tool-popup-apply').click();
   await page.getByTestId('rail-tool-sketch.rect').click();
+  await page.getByTestId('mode-dropdown').click();
   await page.getByTestId('mode-part').click();
   await page.getByTestId('rail-part-extrude').click();
   await expect(page.getByTestId('extrude-panel')).toBeVisible();
