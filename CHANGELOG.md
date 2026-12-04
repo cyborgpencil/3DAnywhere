@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-04
 
+- **Landing rule: the project agent lands and deploys its own PRs once every gate passes** (owner, 2026-12-04; docs only). `AGENTS.md` §6 and `DEV-WORKFLOW.md` §5: CI green on the exact head, privacy scan 0 hits, bundle caps, tests and frame-matched screenshots; then deploy every landed PR right away, verify the live site (including offline) and roll back to the last good deploy if a check fails. Outside PRs still need the owner's OK.
+  - _Why:_ the owner's decision to stop asking for each landing. _Old files:_ none.
+
 - **Extrude depth handle on the canvas** (owner-approved 2026-12-04, frames `design/panel-behaviour/` `pb-01`, `pb-02`). While the Extrude panel is open, a grip sits on the profile centre and points along the sketch normal (`model/extrudeHandle.ts`, lazy `ExtrudeDepthHandle`). Dragging it previews the new depth live, fills Depth (snapped to 0.1 mm, at least 0.1 mm; half reach for symmetric) and shows a value chip; Enter or ✓ OK applies. The grip turns amber while dragged. Tests: `extrudeHandle.test.ts`, e2e `extrude-depth-handle.spec.ts`.
   - _Why:_ the approved panel behaviour (drag the handle for a live preview). _Old files:_ none.
 

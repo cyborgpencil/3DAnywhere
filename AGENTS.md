@@ -1,6 +1,6 @@
 # AGENTS.md - 3DAnywhere
 
-Last updated: 2026-12-02
+Last updated: 2026-12-04
 
 Rules for any agent on 3DAnywhere, written to keep you on task and on the design. Rules and decisions live here. The specs stay in their own files (table below). When a rule changes, replace the old line; do not add a second one. Keep this file under 24,000 bytes (Antigravity truncates larger rule files and combines every `AGENTS.md` it finds; `app/AGENTS.md` is only a pointer).
 
@@ -94,8 +94,8 @@ The app must stay fast with large models, animation and CAM. Performance is a re
 
 - **Branches:** `feat/<design-folder>-<topic>`, `fix/`, `chore/`, `docs/`, `test/`. One topic per branch, one commit per PR on `main`. Commit subject: short, imperative, conventional prefix. No task or ticket ids in commits, PRs or docs.
 - **Landing method (never GitHub's merge button, never `gh pr merge`):** one commit with the GitHub no-reply author and committer (squash a branch with `git commit-tree`), fast-forward `main`, privacy scan, normal `git push origin main` (never forced), then delete the branch. Details: `DEV-WORKFLOW.md` §5.
-- **Who may land:** outside night ops **nothing lands without the owner's explicit OK**. **Night ops** is activated by the owner saying "go" for a run; it pre-approves landing everything in that run, after green CI and a clean privacy scan (that condition is an unconfirmed reading, §8). Never land anything that fails a gate.
-- **Night-ops deploy:** during night ops, after landing, deploy current `main` to production unless the owner says otherwise (owner, 2026-12-03).
+- **Who may land (owner, 2026-12-04):** the project agent **lands and deploys its own PRs without asking** once every gate passes: CI green on the exact PR head, privacy scan with 0 hits, bundle caps, tests, and screenshots matched to the cited design frames. After deploying it checks the live site (headers, `crossOriginIsolated`, an offline reload, the changed screens); if a check fails it **rolls back to the last good deploy** and reports. **Every landed PR is deployed right away** (owner, 2026-12-04, until the owner changes it), with the live checks and rollback above. The owner gets a short summary of what landed. **PRs from anyone else (outside contributors, other tools' PRs not opened by the project agent) still need the owner's explicit OK.** Never land anything that fails a gate.
+- **Deploy after landing:** after landing, deploy current `main` to production and verify it (who may land, above), unless the owner says otherwise (owner, 2026-12-03; extended to all self-landed PRs 2026-12-04).
 - **Privacy (public repo):** never commit machine names, IPs, local paths, machine or account ids, usernames, emails, quota or plan details, bot names, family names, or anything about a private device. Generic tech specs (for example 2256 × 2504 inner screen, 2560 × 1600 desktop) are fine. The scan covers file content, file names, commit messages (no trailers, no co-author lines) and PR titles and bodies. Cloud agents must not add co-author trailers.
 - **PR body:** what and why; **Docs read:**; design frame(s) or "guess:"; tests added; desktop screenshots (1280 × 720) beside the frame; guesses and open questions touched; docs updated.
 - **Gates (all must pass):** CI green (`npm run check` and `npm run test:e2e` in `app/`), bundle under the cap, privacy scan clean, desktop proof attached, frame check done.
@@ -127,7 +127,7 @@ The app must stay fast with large models, animation and CAM. Performance is a re
 
 Recorded here until the owner confirms. Everything else in §§2 to 6 is decided.
 
-- **Unconfirmed: night-ops landing condition.** The owner ticked both "after green CI and a clean privacy scan" and "no conditions". The stricter reading is used.
+- **Decided (owner, 2026-12-04): landing condition.** Every gate must pass before the project agent lands its own PRs (§6 who may land); this replaces the night-ops landing question.
 - **Unconfirmed: what moves into this file.** The owner ticked both "put everything here" and "keep specs separate". Rules and decisions are here; `DESIGN.md`, `ARCHITECTURE.md`, `TESTING.md` and `CHANGELOG.md` stay specs.
 - **Unconfirmed defaults** (skipped answers, §5): Assembly disabled with a reason; tags in 3D; Construct and Spline disabled with a reason; glyph tap-through while drawing; one panel for features and timeline; Files and Settings in More; v1 desktop questions in `DESIGN.md` §15 closed as superseded.
 - **Unconfirmed: the order of §2 steps 2 and 9** (the owner set the order of steps 3 to 7 on 2026-12-02); the per-feature byte allowance is replaced by lazy chunks and the budget split.

@@ -1,6 +1,6 @@
 # DEV-WORKFLOW.md - how 3DAnywhere gets built
 
-Last updated: 2026-12-02
+Last updated: 2026-12-04
 
 Who does the work, with which tools, and how a change moves from idea to merged code. **Building started 2026-11-28:** the repo is https://github.com/cyborgpencil/3DAnywhere and step 0 has started. The architecture is in `ARCHITECTURE.md`, tests in `TESTING.md`, design in `design\DESIGN.md`, project rules in `AGENTS.md`.
 
@@ -21,7 +21,7 @@ Who does the work, with which tools, and how a change moves from idea to merged 
   - Low quota: stay on the default model, defer Claude tasks, or fall back one step down the order and say so in the report.
 - **Headless runs** (how the project agent drives `agy`): `agy -p "<task>" --model "Orchestrator (Neon)" --mode auto --output-format json --print-timeout 60m` from the repo root, on the task's branch. Exit code `3` means the timeout cut the turn short. Machine-specific headless flags are in `AGENTS.local.md`. In Windows PowerShell 5.1 pass the prompt as one `"--print=$prompt"` argument with no double quotes inside the prompt (quoted words otherwise split into extra arguments). Never use `--dangerously-skip-permissions`. the project agent reviews the diff, then pushes and opens the PR with `gh`.
 - **Parallel agents:** Antigravity `/swarm` (preview since 2026-11-10) runs a coordinator, named workers and a verifier on one board; it shares the plan quota and burns it fast. Grok Build's `/multitask`, `/worktree` and `/best-of-n` (one worktree per model) do the same in the Grok Build app. **Not used by default**: only for a task that splits cleanly, with the owner's OK. Bugbot is not used; cloud agents only as below (`ARCHITECTURE.md` §18 Q9).
-- **No unattended agent swarm.** The old app merged PRs from an automated queue. Here, every change has a human-readable report. Landing follows §5: nothing lands without the owner's explicit OK, except in a night-ops run the owner starts.
+- **No unattended agent swarm.** The old app merged PRs from an automated queue. Here, every change has a human-readable report. Landing follows §5: the project agent lands its own PRs once every gate passes; outside PRs need the owner's explicit OK.
 
 ### Switching to a cloud agent (backup only, 2026-11-30)
 
@@ -69,10 +69,11 @@ Every feature follows these gates. Nothing skips one.
 ## 5. Merge policy (2026-11-28)
 
 - **Merge method (decided 2026-11-28):** never use GitHub's merge button or `gh pr merge` (they stamp the account's profile name and email on the commit). Instead: keep each step as one commit authored and committed with the GitHub no-reply identity; after checks are green, fast-forward `main` locally to that commit (squash a multi-commit branch with `git commit-tree` if needed, keeping the no-reply author and committer), run the privacy scan, then `git push origin main` (never force). Then delete the feature branch.
-- **Who may land (2026-12-02, owner):** outside night ops, **nothing lands without the owner's explicit OK**. **Night ops** is activated by the owner (for example by saying "go" for a run) and pre-approves landing everything in that run, after green CI and a clean privacy scan. _Open question (unconfirmed):_ whether night ops also needs both conditions or lands with no conditions; the stricter reading is used (`AGENTS.md` §8). A gate that fails stops the landing; it is never skipped.
+- **Who may land (2026-12-04, owner; replaces the 2026-12-02 rule):** the project agent lands and deploys **its own PRs** without asking once every gate below passes on the exact PR head. **Outside PRs** (opened by anyone other than the project agent) still need the owner's explicit OK. A gate that fails stops the landing; it is never skipped.
+- **After landing: deploy, verify, roll back.** **Every landed PR is deployed right away** (owner, 2026-12-04, until the owner changes it). Deploy `main` to production, then check the live site: COOP/COEP/CORP headers, `crossOriginIsolated`, an offline reload, and the screens the change touched, with `1280 × 720` screenshots. If any check fails, promote the last good deployment back to production (rollback), then fix forward in a new PR. The owner gets a short summary: what landed (SHAs), the deploy, the checks, and any rollback.
 - **Gates before any landing:** CI green on the PR head; the bundle under the cap (`ARCHITECTURE.md` §16); privacy scan clean over file content, file names, every commit message (author and committer on the no-reply identity, no trailers) and the PR title and body; desktop screenshot proof; the design frame check. The scan is run with `git log -p` over the range to land.
 - **Small fixes** (bug fixes with **no design or behavior change, no new dependency, and no file-format change**) follow the same landing rule. Anything else is a **feature** and its design folder must exist first. If unsure, treat it as a feature.
-- **Idle merges:** there is no auto-merge, no merge queue and no unattended landing; every landing is one commit pushed by the project agent after the owner's OK or inside a night-ops run.
+- **Idle merges:** there is no auto-merge and no merge queue; every landing is one commit pushed by the project agent after all gates pass (its own PRs) or after the owner's OK (outside PRs). Fetch `main` right before each landing; fast-forward only, never force-push `main`, and delete the branch after.
 
 ## 6. Build order, Phase 1 (each step ends with something that can be tried)
 
