@@ -4,6 +4,7 @@ export {
   CanvasContextMenu,
   CommandSearch,
   ConfirmFileDialog,
+  ExtrudeDepthHandle,
   ExtrudePanel,
   FeaturesPanel,
   FilesMenu,

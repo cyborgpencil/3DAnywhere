@@ -17,6 +17,7 @@ import {
   LazySelectionBar,
 } from '../panels/LazyPanels';
 import type { MoveGizmoSession } from './useMoveGizmoSession';
+import { ExtrudeHandleChrome, type ExtrudeHandleBinding } from './ExtrudeHandleChrome';
 import { getLoadedWorldView, loadWorldView, type WorldViewModule } from '../world/worldViewLoader';
 
 /** Part-mode selection bar (Body / Vertex / Edge / Face, X-ray), shown when selecting. */
@@ -81,6 +82,8 @@ type ModelSelectChromeProps = {
   readonly onSelectHits: (hits: readonly ModelSelectionRef[], mode: ModelSelectMode) => void;
   readonly onHoverHit?: ((hit: ModelSelectionRef | null) => void) | undefined;
   readonly moveGizmo?: MoveGizmoSession | undefined;
+  /** Extrude depth handle while the Extrude panel is open (frames `design/panel-behaviour/`). */
+  readonly extrudeHandle?: ExtrudeHandleBinding | null | undefined;
 };
 
 type ExtrudeDirection = ExtrudeDraft['direction'];
@@ -175,26 +178,36 @@ export function ModelSelectChrome(props: ModelSelectChromeProps): ReactElement |
       />
     );
   }
+  const handle = props.extrudeHandle ? (
+    <ExtrudeHandleChrome
+      binding={props.extrudeHandle}
+      camera={props.camera}
+      viewport={props.viewport}
+    />
+  ) : null;
   if (!props.selectEnabled) {
-    return null;
+    return handle;
   }
   return (
-    <LazyModelSelectLayer
-      enabled={props.selectEnabled}
-      multi={props.multi}
-      onHover={(point) => {
-        handleHoverPick(props, point);
-      }}
-      onHoverEnd={() => {
-        props.onHoverHit?.(null);
-      }}
-      onTap={(point, mode) => {
-        handleTapPick(props, point, mode);
-      }}
-      onBox={(box, mode) => {
-        handleBoxPick(props, box, mode);
-      }}
-    />
+    <>
+      <LazyModelSelectLayer
+        enabled={props.selectEnabled}
+        multi={props.multi}
+        onHover={(point) => {
+          handleHoverPick(props, point);
+        }}
+        onHoverEnd={() => {
+          props.onHoverHit?.(null);
+        }}
+        onTap={(point, mode) => {
+          handleTapPick(props, point, mode);
+        }}
+        onBox={(box, mode) => {
+          handleBoxPick(props, box, mode);
+        }}
+      />
+      {handle}
+    </>
   );
 }
 

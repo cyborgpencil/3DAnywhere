@@ -26,7 +26,7 @@ function boundsOf(points: readonly Vec2Mm[]): KernelProfile2D['boundsMm'] {
   return { minX, minY, maxX, maxY };
 }
 
-function frameForSketch(doc: ProjectDocument, sketch: SketchNode): PlaneFrame {
+export function frameForSketch(doc: ProjectDocument, sketch: SketchNode): PlaneFrame {
   const plane = doc.nodes[sketch.planeId];
   if (plane?.kind === 'plane') {
     return planeFrameFromNode(plane);

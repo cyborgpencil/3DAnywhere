@@ -7,6 +7,8 @@ export {
   computeSelectionPivot,
   pickGizmoHandle,
   pickWorldSolid,
+  projectRayOntoAxis,
+  projectWorldToScreen,
   resolveSnapStepMm,
   screenRayAt,
   type WorldViewCanvasProps,

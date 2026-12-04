@@ -34,6 +34,7 @@ export const LazyBlockedMovePrompt = makeLazyPanel('BlockedMovePrompt');
 export const LazyCanvasContextMenu = makeLazyPanel('CanvasContextMenu');
 export const LazyCommandSearch = makeLazyPanel('CommandSearch');
 export const LazyConfirmFileDialog = makeLazyPanel('ConfirmFileDialog');
+export const LazyExtrudeDepthHandle = makeLazyPanel('ExtrudeDepthHandle');
 export const LazyExtrudePanel = makeLazyPanel('ExtrudePanel');
 export const LazyFeaturesPanel = makeLazyPanel('FeaturesPanel');
 export const LazyFilesMenu = makeLazyPanel('FilesMenu');

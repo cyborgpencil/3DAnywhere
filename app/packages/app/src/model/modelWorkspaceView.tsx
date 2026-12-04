@@ -11,6 +11,7 @@ import type {
 } from '@3da/ui';
 import type { ReactElement } from 'react';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
+import type { ExtrudeHandleBinding } from './ExtrudeHandleChrome';
 import {
   ModelSelectionBar,
   ModelSelectChrome,
@@ -64,6 +65,7 @@ export type ModelViewBindings = {
   readonly displayPrecision: number;
   readonly editingName?: string | undefined;
   readonly applied: boolean;
+  readonly extrudeHandle: ExtrudeHandleBinding | null;
   readonly canApply: boolean;
   readonly updateDraft: (patch: Partial<ExtrudeDraft>) => void;
   readonly applyDraft: () => void;
@@ -172,6 +174,7 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
     <ModelSelectChrome
       selectEnabled={v.selectEnabled}
       moveGizmo={v.moveGizmo}
+      extrudeHandle={v.extrudeHandle}
       multi={pickingForBoolean ? false : v.multi}
       camera={v.camera}
       viewport={v.viewport}

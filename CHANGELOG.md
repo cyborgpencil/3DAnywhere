@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-04
 
+- **Extrude depth handle on the canvas** (owner-approved 2026-12-04, frames `design/panel-behaviour/` `pb-01`, `pb-02`). While the Extrude panel is open, a grip sits on the profile centre and points along the sketch normal (`model/extrudeHandle.ts`, lazy `ExtrudeDepthHandle`). Dragging it previews the new depth live, fills Depth (snapped to 0.1 mm, at least 0.1 mm; half reach for symmetric) and shows a value chip; Enter or ✓ OK applies. The grip turns amber while dragged. Tests: `extrudeHandle.test.ts`, e2e `extrude-depth-handle.spec.ts`.
+  - _Why:_ the approved panel behaviour (drag the handle for a live preview). _Old files:_ none.
+
 - **Panel behaviour: the Extrude panel stays open after OK and the tool goes back to Select** (owner-approved 2026-12-04). One click on Extrude opens its slide-out panel (unchanged). Enter or ✓ OK now applies and keeps the panel open on the applied feature: its buttons become ✗ Close / ✓ Update, further edits preview live and Update changes that feature, and an unchanged Update adds no undo step (`draftMatchesFeature`). After the first apply the right-rail Select is lit and the left-rail Extrude is not (`extrudeToolActive`). Frames: `design/panel-behaviour/` (`pb-01` to `pb-03`). The on-canvas depth handle in `pb-01`/`pb-02` is not built yet (next slice). Tests: `useExtrudeSession.test.ts`, `App.test.tsx`, and the Extrude e2e journeys now expect the panel to stay open and close it with ✗ Close.
   - _Why:_ the owner's Dec 3 idea, approved 2026-12-04 (card answer): edit a feature right after making it without reopening it from the timeline. _Old files:_ none.
 

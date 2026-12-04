@@ -1,3 +1,5 @@
+import type { ExtrudeHandleBinding } from './ExtrudeHandleChrome';
+import { extrudeHandleAxis } from './extrudeHandle';
 import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactElement } from 'react';
 import {
   reorderFeatureCommand,
@@ -250,6 +252,7 @@ function packModelWorkspace(deps: {
     displayPrecision: s.doc.units.precision,
     editingName: features.find((feature) => feature.id === extrude.editingFeatureId)?.name,
     applied: extrude.applied,
+    extrudeHandle: bindExtrudeHandle(s.doc, extrude),
     canApply:
       deps.hasExtrudeProfile && (extrude.draft?.distanceMm ?? 0) > 0 && s.kernelStatus === 'ready',
     updateDraft: extrude.updateDraft,
@@ -315,6 +318,25 @@ function useModelEngineStart(
       void kernelHandle.init();
     }
   }, [appMode, kernelHandle]);
+}
+
+function bindExtrudeHandle(
+  doc: ProjectDocument,
+  extrude: ReturnType<typeof useExtrudeSession>,
+): ExtrudeHandleBinding | null {
+  const draft = extrude.draft;
+  if (draft === null) return null;
+  const axis = extrudeHandleAxis(doc, draft);
+  if (axis === null) return null;
+  return {
+    axis,
+    distanceMm: draft.distanceMm,
+    direction: draft.direction,
+    displayUnit: doc.units.displayUnit,
+    onDepth: (distanceMm) => {
+      extrude.updateDraft({ distanceMm });
+    },
+  };
 }
 
 function useModelToolSessions(

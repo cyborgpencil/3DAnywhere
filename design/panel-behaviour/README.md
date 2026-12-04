@@ -6,4 +6,4 @@ Owner-approved 2026-12-04. Desktop frames (1280 × 720) in `mockups/`; source `m
 - `pb-02-drag-handle-live-preview`: dragging the handle previews live and fills Depth; nothing is saved until Enter or ✓ OK; Esc / ✗ drops the preview.
 - `pb-03-applied-select-panel-open`: Enter / ✓ OK applies (one undo step); the panel stays open on the new feature (✗ Close / ✓ Update) and the tool switches to Select.
 
-Built: Extrude panel stays open after apply, Close / Update, Select lit after the first apply. Not built yet: the depth handle (`pb-01`, `pb-02`). Guesses: `design/DESIGN.md` §15 "Panel behaviour guesses".
+Built: Extrude panel stays open after apply, Close / Update, Select lit after the first apply, and the on-canvas depth handle (`pb-01`, `pb-02`; 0.1 mm steps, at least 0.1 mm, half reach for symmetric). Guesses: `design/DESIGN.md` §15 "Panel behaviour guesses".
