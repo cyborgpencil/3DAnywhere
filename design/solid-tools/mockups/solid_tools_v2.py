@@ -1,0 +1,456 @@
+# Desktop 1280 x 720 mockups (2026-12-04): the solid tool set (Booleans, sketch on face, split body, fillet, pattern) and mesh Boolean.
+# Design only. Uses design/mockup-kit (read only) plus mesh_kit.py (vendored from the Mesh Mode frames). Writes HTML and PNG next to this file.
+# Usage: python3 solid_tools_v2.py
+import math, os, re, shutil, subprocess, sys
+
+from mesh_kit import *  # noqa: F401,F403  (kit, Mesh, mode_head, label, tip, seg, slide CSS, pg, note, CURSOR ...)
+from mesh_kit import (HERE, I, W, H, TQ, OR, OBLIQUE, cube_block, pg as _pg, note as _mnote, label, tip, mode_head, rail_mesh, rmesh, seg, bracket_dim,
+                      make_box, mesh_svg, vkey, ekey, fidx, counts, SLIDERS, tabs, pill, TRIAD, CURSOR, btn, proj, _rot, _shade, box, grid_svg, part_svg,
+                      BRACKET, LIT_BG, right_rail, left_rail, MESH_ITEMS, MESH_LATER, sk, P as _MP)
+
+# ---------- new icons ----------
+I.update(
+    create=I['m_add'],
+    sweep='<circle cx="6" cy="18" r="2.6"/><path d="M8.6 17c6 0 4-9 9-10"/><path d="M15 4l4 3-4 3"/>',
+    loft='<rect x="3" y="15" width="13" height="5" rx="1"/><ellipse cx="15" cy="7" rx="5" ry="3"/><path d="M3 15l7-7M16 15l3.5-5.5"/>',
+    draft='<path d="M4 20h16M8 20L9.5 5h5L16 20"/>',
+    split='<rect x="4" y="5" width="16" height="14" rx="1"/><path d="M12 2v20" stroke-dasharray="3 2.2"/>',
+    mirror='<path d="M12 3v18" stroke-dasharray="2.5 2"/><path d="M9 7L4 12l5 5zM15 7l5 5-5 5z"/>',
+    linpat='<rect x="2" y="9" width="5" height="6"/><rect x="9.5" y="9" width="5" height="6"/><rect x="17" y="9" width="5" height="6"/>',
+    circpat='<circle cx="12" cy="12" r="8" stroke-dasharray="2 3"/><circle cx="12" cy="4" r="2"/><circle cx="19" cy="14.5" r="2"/><circle cx="5" cy="14.5" r="2"/>',
+    m_bool='<circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/>')
+
+CSS2 = '''
+.newp{font-size:9px;font-weight:700;color:#0d1f20;background:var(--tq);border-radius:5px;padding:1px 4px;margin-left:6px;letter-spacing:.03em}
+.fgrp{position:absolute;top:96px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 8px 24px #0009;min-width:158px}
+.fgrp .gh{font-size:10.5px;font-weight:700;color:var(--dim);letter-spacing:.05em;padding:4px 8px 6px}
+.fgrp .fo2 span.nm{flex:1;display:flex;align-items:center}
+.fw{display:flex;margin:4px 0 8px}.fw div{flex:1;text-align:center;white-space:nowrap}
+.blk{font-size:11px;color:var(--dim);margin-top:6px}
+.pk{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;background:var(--bg);border:1px solid var(--line);font-size:12px;color:var(--txt);margin:3px 4px 0 0}
+.pk i{width:9px;height:9px;border-radius:5px;display:inline-block}
+.pk u{text-decoration:none;color:var(--dim);margin-left:3px}
+.pk.add{color:var(--dim);border-style:dashed}
+.chk{display:flex;gap:8px;align-items:center;font-size:11.5px;color:var(--dim);margin-top:3px}
+.chk b{color:var(--txt);font-weight:600}
+.slide{width:268px}
+.dimrow{opacity:.55}
+.menu-h{font-size:10.5px;font-weight:700;color:var(--dim);letter-spacing:.05em;height:26px}
+'''
+
+
+def pg(*parts, bg=LIT_BG):
+    return _pg(*parts, bg=bg).replace('</style>', CSS2 + '</style>', 1)
+
+
+def note(x, y, n, text, w=None):
+    return _mnote(x, y, n, text.replace('<b>', '<strong style="font-weight:700">').replace('</b>', '</strong>'), w)
+
+
+def label_c(x, y, html, color='var(--tq)', txt='var(--txt)'):
+    return (f'<div style="position:absolute;left:{x}px;top:{y}px;background:#0f1113;border:1px solid {color};border-radius:8px;padding:5px 9px;'
+            f'font-size:12px;color:{txt};white-space:nowrap;box-shadow:0 4px 12px #000a">{html}</div>')
+
+
+def fseg(items, sel):
+    return '<div class="seg fw">' + ''.join(f'<div class="sel">{t}</div>' if t == sel else f'<div>{t}</div>' for t in items) + '</div>'
+
+
+def pick(text, color, sub=''):
+    return f'<span class="pk"><i style="background:{color}"></i>{text}{("<u>" + sub + "</u>") if sub else ""} <u>✕</u></span>'
+
+
+def pick_add(text='+ pick'):
+    return f'<span class="pk add">{text}</span>'
+
+
+def panel(ctx_l, ctx_r, body, ok=True, top=62, left=84, w=None):
+    st = f'top:{top}px;left:{left}px' + (f';width:{w}px' if w else '')
+    return (f'<div class="slide" style="{st}"><div class="ctx"><span>{ctx_l}</span><span>{ctx_r}</span></div>{body}'
+            '<div class="dbtns"><div class="no">✗ Cancel</div><div class="ok">✓ OK</div></div></div>')
+
+
+def frow(label_, value, act=False):
+    return f'<div class="row">{label_}<div class="field{" act" if act else ""}">{value}</div></div>'
+
+
+# ---------- rails ----------
+GROUPS = [('create', 'Create'), ('fillet', 'Modify'), ('boolean', 'Combine'), ('pattern', 'Pattern')]
+
+
+def rail_part(on='', grp=''):
+    body = btn('extrude', 'Extrude', 'on' if on == 'Extrude' else '')
+    body += ''.join(sk.btn2(k, l, grp == l) for k, l in GROUPS)
+    return f'<div class="rail l">{mode_head("Part")}{body}<div class="spacer"></div><div class="sep"></div>{btn("feat", "Features")}</div>'
+
+
+def rail_sketch3(on=''):
+    return left_rail('sketch', on=on).replace('<div class="mode"><div class="sel">Sketch</div><div>Part</div></div>', mode_head('Sketch'))
+
+
+MESH_ITEMS2 = [('m_add', 'Add'), ('m_ext', 'Extrude'), ('m_sub', 'Subdivide'), ('m_mrg', 'Merge'), ('m_bool', 'Boolean'), ('m_del', 'Delete')]
+MESH_LATER2 = [('m_inset', 'Inset'), ('chamfer', 'Bevel'), ('m_loop', 'Loop cut')]
+
+
+def rail_mesh2(on='', enabled=('Add', 'Extrude', 'Subdivide', 'Merge', 'Boolean', 'Delete')):
+    body = ''.join(btn(k, l, 'on' if l == on else ('' if l in enabled else 'off')) for k, l in MESH_ITEMS2)
+    body += ''.join(btn(k, l, 'off') for k, l in MESH_LATER2)
+    return f'<div class="rail l">{mode_head("Mesh")}{body}<div class="spacer"></div><div class="sep"></div>{btn("feat", "Features")}</div>'
+
+
+def shell2(pill_text, left, right=None, *extra, tab='Part 1', extra_tabs=(), cube=OBLIQUE, slider_r=True):
+    sl = SLIDERS if slider_r else SLIDERS.replace('<div class="slider r">', '<div class="slider r" style="display:none">')
+    return (pill(pill_text), left, right or right_rail('part', on='Select', off=('Rotate', 'Scale')), sl, cube_block(cube, 'Persp'), TRIAD,
+            tabs(active=tab, extra=extra_tabs), *extra)
+
+
+def sel_part(active='Face', left=350):
+    segs = ''.join(f'<div class="{"sel" if n == active else ""}">{n}</div>' for n in ('Body', 'Face', 'Edge'))
+    return (f'<div class="panel" style="left:{left}px;top:62px;padding:8px 10px;display:flex;gap:10px;align-items:center">'
+            f'<span style="color:var(--dim);font-size:11px">Select</span><div class="seg">{segs}</div><div class="seg"><div>Multi</div></div></div>')
+
+
+# ---------- voxel solids (flat-faced bodies drawn as unit quads; feature edges only) ----------
+FACE_DIRS = [((1, 0, 0), 'x1'), ((-1, 0, 0), 'x0'), ((0, 1, 0), 'y1'), ((0, -1, 0), 'y0'), ((0, 0, 1), 'z1'), ((0, 0, -1), 'z0')]
+
+
+def vox_faces(cells, cell, org):
+    cs = set(cells); dx, dy, dz = cell; out = []
+    for (i, j, k) in cells:
+        x0, y0, z0 = org[0] + i * dx, org[1] + j * dy, org[2] + k * dz
+        x1, y1, z1 = x0 + dx, y0 + dy, z0 + dz
+        for n, t in FACE_DIRS:
+            if (i + n[0], j + n[1], k + n[2]) in cs:
+                continue
+            if t == 'x1': pts = [(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)]
+            elif t == 'x0': pts = [(x0, y0, z0), (x0, y1, z0), (x0, y1, z1), (x0, y0, z1)]
+            elif t == 'y1': pts = [(x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)]
+            elif t == 'y0': pts = [(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)]
+            elif t == 'z1': pts = [(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
+            else: pts = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0)]
+            out.append({'pts': pts, 'n': n, 'cell': (i, j, k)})
+    return out
+
+
+def _hex(h):
+    h = h.lstrip('#'); return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def blend(base, tint, a):
+    b, t = _hex(base), _hex(tint)
+    return '#%02x%02x%02x' % tuple(int(b[i] * (1 - a) + t[i] * a) for i in range(3))
+
+
+def vox_svg(cells, cell, org, s, c, wire=False, tri=False, tint=None, shadow=True, edge='#22272b', dim=1.0):
+    faces = vox_faces(cells, cell, org)
+    key = lambda p: tuple(round(v, 2) for v in p)
+    emap = {}
+    for f in faces:
+        for a in range(4):
+            e = frozenset((key(f['pts'][a]), key(f['pts'][(a + 1) % 4])))
+            emap.setdefault(e, set()).add(f['n'])
+    pr = lambda p: proj(p, OBLIQUE, s, c)
+    out = ['<defs><filter id="csv" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter></defs>']
+    if shadow and cells:
+        xs = [org[0] + i * cell[0] for i, _, _ in cells] + [org[0] + (i + 1) * cell[0] for i, _, _ in cells]
+        ys = [org[1] + j * cell[1] for _, j, _ in cells] + [org[1] + (j + 1) * cell[1] for _, j, _ in cells]
+        fp = [(min(xs) - 3, min(ys) - 1), (max(xs) + 1, min(ys) - 1), (max(xs) + 1, max(ys) + 5), (min(xs) - 3, max(ys) + 5)]
+        q = [pr((x - 2, y + 3, 0)) for x, y in fp]
+        out.append(f'<polygon points="{" ".join(f"{x:.1f},{y:.1f}" for x, y, _ in q)}" fill="#000" opacity=".5" filter="url(#csv)"/>')
+    vis = [f for f in faces if _rot(f['n'], OBLIQUE)[1] < -0.02]
+    items = []
+    for f in vis:
+        q = [pr(p) for p in f['pts']]
+        items.append((sum(t[2] for t in q) / 4, q, f))
+    items.sort(key=lambda t: -t[0])
+    for _, q, f in items:
+        fill = _shade(f['n'], 'lit')
+        if tint:
+            tc = tint(f['cell'])
+            if tc:
+                fill = blend(fill, tc[0], tc[1])
+        pts = ' '.join(f'{x:.1f},{y:.1f}' for x, y, _ in q)
+        out.append(f'<polygon points="{pts}" fill="{fill}" stroke="{fill}" stroke-width="0.8" stroke-linejoin="round"/>')
+        if tri:
+            out.append(f'<path d="M{q[0][0]:.1f} {q[0][1]:.1f}L{q[2][0]:.1f} {q[2][1]:.1f}" stroke="#1b1f23" stroke-opacity=".38" stroke-width=".8"/>')
+        for a in range(4):
+            e = frozenset((key(f['pts'][a]), key(f['pts'][(a + 1) % 4])))
+            p0, p1 = q[a], q[(a + 1) % 4]
+            if wire:
+                out.append(f'<path d="M{p0[0]:.1f} {p0[1]:.1f}L{p1[0]:.1f} {p1[1]:.1f}" stroke="#1b1f23" stroke-opacity=".55" stroke-width="1"/>')
+            elif len(emap[e]) > 1:
+                out.append(f'<path d="M{p0[0]:.1f} {p0[1]:.1f}L{p1[0]:.1f} {p1[1]:.1f}" stroke="{edge}" stroke-opacity=".8" stroke-width="1.3" stroke-linecap="round"/>')
+    return f'<svg style="position:absolute;left:0;top:0;opacity:{dim}" width="{W}" height="{H}" fill="none">{"".join(out)}</svg>'
+
+
+def ghost_box(b, s, c, color=OR, fa=.10, dash='5 4', sw=1.5):
+    x0, y0, z0, x1, y1, z1 = b
+    pr = lambda p: proj(p, OBLIQUE, s, c)
+    out = []
+    for ps, n in box(*b):
+        if _rot(n, OBLIQUE)[1] < -0.02:
+            q = [pr(p) for p in ps]
+            out.append(f'<polygon points="{" ".join(f"{x:.1f},{y:.1f}" for x, y, _ in q)}" fill="{color}" fill-opacity="{fa}"/>')
+    v = lambda i, j, k: pr(((x0, x1)[i], (y0, y1)[j], (z0, z1)[k]))
+    for a, b2 in [((0, 0, 0), (1, 0, 0)), ((0, 1, 0), (1, 1, 0)), ((0, 0, 1), (1, 0, 1)), ((0, 1, 1), (1, 1, 1)),
+                  ((0, 0, 0), (0, 1, 0)), ((1, 0, 0), (1, 1, 0)), ((0, 0, 1), (0, 1, 1)), ((1, 0, 1), (1, 1, 1)),
+                  ((0, 0, 0), (0, 0, 1)), ((1, 0, 0), (1, 0, 1)), ((0, 1, 0), (0, 1, 1)), ((1, 1, 0), (1, 1, 1))]:
+        p, q = v(*a), v(*b2)
+        out.append(f'<path d="M{p[0]:.1f} {p[1]:.1f}L{q[0]:.1f} {q[1]:.1f}" stroke="{color}" stroke-width="{sw}" stroke-dasharray="{dash}" stroke-linecap="round"/>')
+    return f'<svg style="position:absolute;left:0;top:0" width="{W}" height="{H}" fill="none">{"".join(out)}</svg>'
+
+
+def poly3(pts, s, c, fill, fa, stroke, sw=1.6, dash=None, extra=''):
+    q = [proj(p, OBLIQUE, s, c) for p in pts]
+    d = f' stroke-dasharray="{dash}"' if dash else ''
+    return (f'<svg style="position:absolute;left:0;top:0" width="{W}" height="{H}" fill="none"><polygon points="{" ".join(f"{x:.1f},{y:.1f}" for x, y, _ in q)}" '
+            f'fill="{fill}" fill-opacity="{fa}" stroke="{stroke}" stroke-width="{sw}"{d} stroke-linejoin="round"/>{extra}</svg>')
+
+
+def line3(a, b, s, c, color, sw=2.2, dash=None, arrow=False):
+    p, q = proj(a, OBLIQUE, s, c), proj(b, OBLIQUE, s, c)
+    d = f' stroke-dasharray="{dash}"' if dash else ''
+    out = f'<path d="M{p[0]:.1f} {p[1]:.1f}L{q[0]:.1f} {q[1]:.1f}" stroke="{color}" stroke-width="{sw}"{d} stroke-linecap="round"/>'
+    if arrow:
+        ang = math.atan2(q[1] - p[1], q[0] - p[0])
+        for da in (2.6, -2.6):
+            out += f'<path d="M{q[0]:.1f} {q[1]:.1f}L{q[0] - 11 * math.cos(ang + da / 5 * 1.0 + (0.5 if da > 0 else -0.5) - da / 5):.1f} {q[1] - 11 * math.sin(ang + (0.5 if da > 0 else -0.5)):.1f}" stroke="{color}" stroke-width="{sw}" stroke-linecap="round"/>'
+    return f'<svg style="position:absolute;left:0;top:0" width="{W}" height="{H}" fill="none">{out}</svg>'
+
+
+def grid(s, c, ext=170):
+    return f'<svg style="position:absolute;left:0;top:0" width="{W}" height="{H}" fill="none" stroke-width="1">{grid_svg("lit", OBLIQUE, s, c, 0.0, ext, 10)}</svg>'
+
+
+def at(p, s, c):
+    x, y, _ = proj(p, OBLIQUE, s, c)
+    return x, y
+
+
+FRAMES = {}
+
+# ================= 01: Part tools rail and the four group menus =================
+S1, C1 = 3.6, (960, 450)
+FLY = {
+    'Create': ('create', 96, [('revolve', 'Revolve', '', 0), ('sweep', 'Sweep', '', 1), ('loft', 'Loft', '', 1), ('hole', 'Hole', '', 0)]),
+    'Modify': ('fillet', 96, [('fillet', 'Fillet', 'Shift+F', 0), ('chamfer', 'Chamfer', 'Shift+C', 0), ('shell', 'Shell', '', 0), ('draft', 'Draft', '', 1)]),
+    'Combine': ('boolean', 96, [('boolean', 'Boolean', 'B', 0), ('split', 'Split body', 'X', 1)]),
+    'Pattern': ('pattern', 96, [('linpat', 'Linear pattern', '', 1), ('circpat', 'Circular pattern', '', 1), ('mirror', 'Mirror', '', 1)]),
+}
+cols = ''
+x = 116
+for name, (_, top, items) in FLY.items():
+    rows = ''.join(
+        f'<div class="fo2{" on" if (name, n) == ("Combine", "Boolean") else ""}"><svg viewBox="0 0 24 24">{I[k]}</svg><span class="nm">{n}{"<span class=newp>NEW</span>" if new else ""}</span>'
+        f'{("<span class=kbd>" + sc + "</span>") if sc else ""}</div>' for k, n, sc, new in items)
+    cols += f'<div class="fgrp" style="left:{x}px;top:{top}px"><div class="gh">{name.upper()} ▸</div>{rows}</div>'
+    x += 196
+leg = ('<div class="panel" style="left:116px;top:318px;width:738px;padding:10px 14px;font-size:11.5px;color:var(--dim);line-height:1.55">'
+       '<b style="color:var(--txt)">Where the tools come from</b> · <b style="color:var(--txt)">Built:</b> Extrude (also Cut and New through its Result row) · '
+       '<b style="color:var(--txt)">Placeholders already on today\'s rail:</b> Revolve, Fillet, Chamfer, Hole, Shell, Boolean, Pattern · '
+       '<span class="newp" style="margin:0 4px 0 0">NEW</span>added by this design: Sweep, Loft, Draft, Split body, Linear and Circular pattern, Mirror · '
+       'Face push/pull (<b style="color:var(--txt)">AGENTS §2 step 4</b>) is not redrawn. Keys are guesses.</div>')
+f1 = pg(grid(S1, C1), part_svg('lit', OBLIQUE, S1, C1, solids=BRACKET, grid=False), cols, leg,
+        *shell2('Bracket · Part · <b>Select</b> · 14 solid tools in 4 groups', rail_part(grp='Combine'), None,
+                note(116, 410, 1, 'The Part rail keeps <b>Extrude</b> one click away and folds the other 13 tools into four groups (Create, Modify, Combine, Pattern). Same flyout style as the sketch tools (Shapes, Modify).', 330),
+                note(480, 410, 2, 'Drawn together for review. In the app one group opens at a time, beside its rail button. Tools that need a selection are dimmed until you have one, with a tooltip that says why.', 300),
+                note(820, 410, 3, 'Mesh Mode gets its own Boolean button (frame 03). Solids and meshes are never mixed in one Boolean.', 250)))
+FRAMES['solid-01-part-tools-menu'] = f1
+
+# ================= 02: Boolean (Subtract) in progress, solid bodies =================
+S2, C2 = 4.2, (690, 440)
+CELL, ORG = (10, 10, 10), (-35, -25, 0)
+block = {(i, j, k) for i in range(7) for j in range(5) for k in range(3)}
+removed = {(i, j, k) for i in (4, 5, 6) for j in (2, 3, 4) for k in (1, 2)}
+res = block - removed
+TOOL = (5, -5, 10, 45, 35, 40)
+cnt_tgt = at((-30, -25, 30), S2, C2)
+tool_top = at((45, 35, 40), S2, C2)
+body = (
+    fseg(['Union', 'Subtract', 'Intersect'], 'Subtract')
+    + '<div class="blk">Target body</div>' + pick('Body 1', TQ)
+    + '<div class="blk">Tool bodies</div>' + pick('Body 2', OR) + pick_add('+ pick another')
+    + '<div class="row" style="margin-top:10px">Keep tools' + seg(['Off', 'On'], 'Off') + '</div>'
+    + f'<div class="res">Bodies <b>2 → 1</b> · Volume <b>{len(block)*1000:,} → {len(res)*1000:,} mm³</b><br>Removes <b>{len(removed)*1000:,} mm³</b> where Body 2 overlaps Body 1.</div>')
+f2 = pg(grid(S2, C2), vox_svg(res, CELL, ORG, S2, C2), ghost_box(TOOL, S2, C2),
+        label_c(int(cnt_tgt[0]) - 150, int(cnt_tgt[1]) + 8, '<span style="color:var(--tq);font-weight:700">Target</span> · Body 1', TQ),
+        label_c(int(tool_top[0]) + 18, int(tool_top[1]) - 20, '<span style="color:var(--orange,#ff8a3d);font-weight:700">Tool</span> · Body 2', OR),
+        panel('Part 1 · 2 bodies', 'Boolean 1', body),
+        *shell2('Bracket · Part · <b>Boolean</b> · Subtract · Body 1 − Body 2', rail_part(grp='Combine'), None,
+                note(116, 420, 1, 'No title in the card (house rule). The Operation row picks Union, Subtract or Intersect. Union also lets the tool bodies be several; Subtract and Intersect use the first target only.', 250),
+                note(900, 130, 2, 'Preview is the real result: Body 2 is drawn as an orange dashed ghost, and the notch it will cut is already in Body 1. Keep tools On leaves Body 2 after OK; Off consumes it.', 240),
+                note(900, 340, 3, 'One ✓ OK adds one <b>Boolean</b> row to the Features timeline (after the two bodies it reads). Extrude\'s Add / Cut / New row stays as the quick path.', 240),
+                slider_r=True, tab='Part 1'),
+        )
+FRAMES['solid-02-boolean-in-progress'] = f2
+
+# ================= 03: Mesh Boolean in Mesh Mode =================
+S3, C3 = 5.6, (672, 446)
+MC, MO = (16, 16, 16), (-24, -24, 0)
+mblock = {(i, j, k) for i in range(3) for j in range(3) for k in range(2)}
+mres = mblock - {(1, 1, 1)}
+mtool = (-8, -8, 16, 8, 8, 48)
+mt_top = at((8, 8, 48), S3, C3)
+mbody = (
+    fseg(['Union', 'Subtract', 'Intersect'], 'Subtract')
+    + '<div class="blk">Target mesh</div>' + pick('Mesh 1', TQ)
+    + '<div class="blk">Tool meshes</div>' + pick('Mesh 2', OR) + pick_add('+ pick another')
+    + '<div class="row" style="margin-top:10px">Keep tools' + seg(['Off', 'On'], 'Off') + '</div>'
+    + '<div class="chk"><b>Mesh 1</b> ✓ closed &nbsp;<b>Mesh 2</b> ✓ closed</div>'
+    + f'<div class="res">Triangles <b>{len(vox_faces(mblock, MC, MO))*2} → {len(vox_faces(mres, MC, MO))*2}</b> (preview, illustrative)<br>The result is all triangles. Coplanar faces are not merged back into quads.</div>')
+f3 = pg(grid(S3, C3), bracket_dim(.30, 4.2, (520, 440), (0, 0, 0)), vox_svg(mres, MC, MO, S3, C3, wire=True, tri=True), ghost_box(mtool, S3, C3),
+        label_c(int(mt_top[0]) + 16, int(mt_top[1]) - 24, '<span style="font-weight:700;color:#ff8a3d">Tool</span> · Mesh 2 · 16 × 16 × 32 mm', OR),
+        panel('Mesh 1, Mesh 2', 'Mesh Boolean', mbody),
+        *shell2('Bracket · Mesh · <b>Boolean</b> · Subtract · Mesh 1 − Mesh 2', rail_mesh2(on='Boolean'), rmesh(),
+                note(116, 450, 1, 'Same card as the solid Boolean, so one habit. It runs a mesh Boolean (Manifold, frame notes in GUESSES.txt) and is a destructive edit: one undo step, no timeline row.', 255),
+                note(900, 250, 2, 'The check line says whether both meshes are watertight (closed). A mesh with holes cannot be Boolean-ed: the card shows ✗ and the count of open edges instead.', 245),
+                note(900, 385, 3, 'Part 1 stays dimmed and locked: no Boolean between a mesh and a solid. Convert the solid to a mesh first (copy), as in the Mesh Mode frames.', 250),
+                slider_r=False))
+FRAMES['solid-03-mesh-boolean-in-progress'] = f3
+
+# ================= 04: sketch on a selected face (picker) =================
+S4, C4 = 4.2, (700, 400)
+face = [(-40, -25, 12), (40, -25, 12), (40, 13, 12), (-40, 13, 12)]
+fc = at((0, -6, 12), S4, C4)
+selface = poly3(face, S4, C4, TQ, .38, TQ, 2.6)
+dot = f'<svg style="position:absolute;left:0;top:0" width="{W}" height="{H}"><circle cx="{fc[0]:.1f}" cy="{fc[1]:.1f}" r="3.4" fill="#fff" stroke="{TQ}" stroke-width="1.5"/></svg>'
+picker = ('<div class="cmenu" style="left:100px;top:428px;width:268px">'
+          '<div class="menu-h" style="display:flex;align-items:center;padding:0 10px">NEW SKETCH ON</div>'
+          '<div>XY plane<span>Top</span></div><div>XZ plane<span>Front</span></div><div>YZ plane<span>Right</span></div><hr>'
+          '<div class="hov">Selected face<span>Extrude 1 · top face</span></div>'
+          '<div class="dis">Selected plane or sketch<span>none selected</span></div><hr>'
+          '<div class="dis">Add plane…<span>later (Construct)</span></div></div>')
+f4 = pg(grid(S4, C4), part_svg('lit', OBLIQUE, S4, C4, solids=BRACKET, grid=False), selface, dot,
+        label_c(int(fc[0]) - 120, int(fc[1]) - 62, 'Face · planar · 80 × 38 mm · <span class="kbd">S</span> sketches on it'),
+        sel_part('Face'), picker, CURSOR.format(122, 468),
+        *shell2('Bracket · Part · <b>Select</b> · Face · 1 selected', rail_part(), None,
+                note(400, 470, 1, 'The bottom <b>+</b> picker already lists XY, XZ and YZ. <b>Selected face</b> turns on when exactly one planar face is selected; it names the face. A curved face leaves it dimmed with the reason "pick a planar face".', 300),
+                note(900, 170, 2, 'Other ways in: right-click a face → <b>New sketch on face</b>, or press <span class="kbd">S</span> with a face, plane or sketch selected. A body alone is not enough: the card says "pick a face".', 270),
+                note(900, 330, 3, 'A selected plane (base or construction) or an existing sketch also works: the new sketch shares that plane. <b>Add plane…</b> stays later (Construct).', 250)))
+FRAMES['solid-04-sketch-on-face-pick'] = f4
+
+# ================= 05: sketch on the face is open (plane indicator, look-at) =================
+S5, C5 = 4.2, (700, 410)
+plane = [(-54, -38, 12), (54, -38, 12), (54, 13, 12), (-54, 13, 12)]
+dots = ''.join(f'<circle cx="{at((x, y, 12), S5, C5)[0]:.1f}" cy="{at((x, y, 12), S5, C5)[1]:.1f}" r="1" fill="#2ec4c6" fill-opacity=".55"/>'
+               for x in range(-50, 51, 10) for y in range(-35, 11, 10))
+pl = poly3(plane, S5, C5, TQ, .07, TQ, 1.4, extra=dots)
+outline = poly3(face, S5, C5, 'none', 0, '#e9ecef', 1.4, dash='6 4')
+rect = [(-22, -20, 12), (22, -20, 12), (22, -4, 12), (-22, -4, 12)]
+rq = [at(p, S5, C5) for p in rect]
+nodes = ''.join(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4.6" fill="{TQ}" stroke="#fff" stroke-width="1.4"/>' for x, y in rq)
+rsk = poly3(rect, S5, C5, TQ, .10, TQ, 2.4, extra=nodes)
+org = (0, -6, 12)
+ax = line3(org, (16, -6, 12), S5, C5, '#e5534b', 2.2) + line3(org, (0, 10, 12), S5, C5, '#57ab5a', 2.2)
+ptl = at((-54, -38, 12), S5, C5)
+pt_r = at((22, -12, 12), S5, C5)
+indic = ('<div class="panel" style="left:350px;top:62px;padding:8px 10px;display:flex;gap:10px;align-items:center;font-size:12px">'
+         '<span style="color:var(--dim);font-size:11px">Sketch plane</span>'
+         f'<span class="pk" style="margin:0"><i style="background:{TQ}"></i>Extrude 1 · top face</span>'
+         '<div class="seg"><div>Look at plane</div></div><div class="seg"><div>Change…</div></div></div>')
+f5 = pg(grid(S5, C5), part_svg('lit', OBLIQUE, S5, C5, solids=BRACKET, grid=False), pl, outline, ax, rsk,
+        label_c(int(ptl[0]) - 215, int(ptl[1]) - 6, 'Sketch 3 · on Extrude 1 · top face', TQ),
+        label_c(int(pt_r[0]) + 26, int(pt_r[1]) - 8, '<span style="color:var(--orange,#ff8a3d)">44.00 × 16.00 mm</span>'),
+        indic,
+        *shell2('Bracket · Sketch · <b>Rectangle</b> · Sketch 3 on a face · 3D view', rail_sketch3('Rectangle'), right_rail('sketch', on='Select'),
+                note(116, 420, 1, 'The plane is drawn as a tinted sheet with a dot grid, larger than the face it came from. A dashed white outline shows the face itself as read-only reference.', 250),
+                note(900, 150, 2, 'The strip under the pill names the plane. <b>Look at plane</b> turns the camera square-on to it (same as the fan\'s Look at… with the sketch as target). New sketches look at their plane automatically.', 270),
+                note(900, 330, 3, 'If the face later changes (an earlier feature is edited), the sketch follows it. If the face disappears the sketch shows an error and you pick a new plane.', 250),
+                extra_tabs=('Sketch 3',), tab='Sketch 3'))
+FRAMES['solid-05-sketch-on-face-active'] = f5
+
+# ================= 06: Split body by a plane =================
+S6, C6 = 4.2, (690, 430)
+O6 = (-40, -25, 0)
+bracket_cells = {(i, j, 0) for i in range(8) for j in range(5)} | {(i, 4, k) for i in range(8) for k in (1, 2, 3)}
+tintf = lambda cell: (TQ, .30) if cell[0] < 5 else (OR, .30)
+SPLIT_X = 10
+sp_plane = [(SPLIT_X, -34, -6), (SPLIT_X, 34, -6), (SPLIT_X, 34, 50), (SPLIT_X, -34, 50)]
+hn = at((SPLIT_X, 0, 22), S6, C6)
+hand = line3((SPLIT_X, 0, 22), (SPLIT_X + 22, 0, 22), S6, C6, OR, 2.4, arrow=False)
+lA = at((-22, -25, 10), S6, C6)
+lB = at((34, -25, 10), S6, C6)
+sbody = (
+    '<div class="blk">Body to split</div>' + pick('Body 1', TQ)
+    + '<div class="blk">Splitting tool</div>' + fseg(['Plane', 'Face', 'Body'], 'Plane')
+    + frow('Plane', 'YZ ▾') + frow('Offset', '10.00 mm', True)
+    + '<div class="row">Keep' + seg(['Both', 'A', 'B'], 'Both') + '</div>'
+    + f'<div class="res">Bodies <b>1 → 2</b><br><b style="color:#2ec4c6">A</b> {sum(1 for c_ in bracket_cells if c_[0] < 5)*1000:,} mm³ · <b style="color:#ff8a3d">B</b> {sum(1 for c_ in bracket_cells if c_[0] >= 5)*1000:,} mm³</div>')
+f6 = pg(grid(S6, C6), vox_svg(bracket_cells, CELL, O6, S6, C6, tint=tintf), poly3(sp_plane, S6, C6, TQ, .10, TQ, 1.6), hand,
+        label_c(int(hn[0]) + 40, int(hn[1]) - 40, '<span style="color:#ff8a3d;font-weight:700">10.00 mm</span> from YZ'),
+        label_c(int(lA[0]) - 90, int(lA[1]) + 12, 'Body 1 · <b style="color:#2ec4c6">A</b>'),
+        label_c(int(lB[0]) + 10, int(lB[1]) + 18, 'Body 1 · <b style="color:#ff8a3d">B</b>', OR),
+        panel('Part 1', 'Split 1', sbody),
+        *shell2('Bracket · Part · <b>Split body</b> · Plane · YZ + 10.00 mm', rail_part(grp='Combine'), None,
+                note(116, 450, 1, 'The tool can be a plane (base, construction or typed offset), a planar or curved face, or another body. Face and Body tools extend past their edge by default, with an Extend toggle in the card.', 255),
+                note(900, 190, 2, 'The two sides are tinted for the preview only: A turquoise, B orange. After ✓ OK both are ordinary bodies named Body 1 and Body 1 (2), listed in the Outliner.', 240),
+                note(900, 370, 3, 'Drag the orange arrow to move the plane, or type the offset. Keep A or B removes the other side instead (one undo step).', 235)))
+FRAMES['solid-06-split-body'] = f6
+
+# ================= 07: Fillet (Chamfer shares the panel) =================
+S7, C7 = 4.2, (700, 410)
+R = 6
+e_top = [(-40, -25, 12), (40, -25, 12)]
+band_top = [(-40, -25 + R, 12), (40, -25 + R, 12), (40, -25, 12 - R), (-40, -25, 12 - R)]
+band_l = [(-40 + R, -25, 0), (-40, -25 + R, 0), (-40, -25 + R, 12), (-40 + R, -25, 12)]
+band_r = [(40 - R, -25, 0), (40, -25 + R, 0), (40, -25 + R, 12), (40 - R, -25, 12)]
+bands = ''.join(poly3(b, S7, C7, TQ, .38, TQ, 1.2) for b in (band_top, band_l, band_r))
+hot = ''.join(line3(a, b, S7, C7, TQ, 3.6) for a, b in [e_top, ((-40, -25, 0), (-40, -25, 12)), ((40, -25, 0), (40, -25, 12))])
+hov = line3((40, -25, 12), (40, 13, 12), S7, C7, '#ffffff', 3.0)
+rl = at((0, -25, 12 - R), S7, C7)
+fbody = (
+    frow('Radius', '6.00 mm', True)
+    + '<div class="row">Type' + seg(['Constant', 'Variable'], 'Constant') + '</div>'
+    + '<div class="row">Tangent chain' + seg(['On', 'Off'], 'On') + '</div>'
+    + '<div class="res">Edges <b>3 picked</b> · <b>0</b> added by the tangent chain<br>Fails (and keeps the last good solid) if the radius is bigger than the faces it touches.</div>')
+f7 = pg(grid(S7, C7), part_svg('lit', OBLIQUE, S7, C7, solids=BRACKET, grid=False), bands, hot, hov,
+        label_c(int(rl[0]) - 30, int(rl[1]) + 20, '<span style="color:#ff8a3d;font-weight:700">R 6.00 mm</span>'),
+        panel('Part 1 · Extrude 1', 'Fillet 1', fbody),
+        sel_part('Edge', left=372),
+        *shell2('Bracket · Part · <b>Fillet</b> · 3 edges · type a radius', rail_part(grp='Modify'), None,
+                note(116, 405, 1, '<b>Chamfer</b> uses this same card: Distance instead of Radius, and a Type row: Equal, Two distances, Distance + angle. Shell, Draft and Hole follow the same pattern (see GUESSES.txt for their rows).', 255),
+                note(900, 190, 2, 'Pick edges with the Edge filter on (shown). Shift+click adds, Ctrl+click toggles. Picked edges are turquoise; the hovered edge is white. The tinted bands preview the rounds.', 250),
+                note(900, 340, 3, 'The fillet stores its edges as "feature + role" references. If an earlier edit makes one vanish, the Fillet row shows an error and you re-pick (AGENTS §2 step 4).', 250)))
+FRAMES['solid-07-fillet-panel'] = f7
+
+# ================= 08: Linear pattern =================
+S8, C8 = 4.2, (700, 420)
+boss = box(-34, -19, 12, -22, -7, 26)
+seed = part_svg('lit', OBLIQUE, S8, C8, solids=BRACKET, grid=False) + re.sub(r'<polygon[^>]*filter="url\(#cs\)"/>', '', part_svg('lit', OBLIQUE, S8, C8, solids=[boss], grid=False))
+ghosts = ''.join(ghost_box((-34 + 20 * n, -19, 12, -22 + 20 * n, -7, 26), S8, C8, TQ, .16, '5 4', 1.6) for n in (1, 2, 3))
+arr = line3((-28, -26, 26), (32, -26, 26), S8, C8, OR, 2.2, arrow=False)
+dl = at((-18, -26, 26), S8, C8)
+pbody = (
+    '<div class="blk">Objects</div>' + pick('Body 2', TQ)
+    + '<div class="row" style="margin-top:8px">Direction<div class="dirc">' + seg(['X axis ▾'], 'X axis ▾') + '<div class="flip">⇅</div></div></div>'
+    + frow('Count', '4', True)
+    + '<div class="row">Distance' + seg(['Spacing', 'Total'], 'Spacing') + '</div>'
+    + frow('Spacing', '20.00 mm')
+    + '<div class="row">Result' + seg(['Join', 'New bodies'], 'Join') + '</div>'
+    + '<div class="res">Copies <b>3</b> · all inside the plate<br>Overlapping copies are joined to the plate.</div>')
+f8 = pg(grid(S8, C8), seed, ghosts, arr,
+        label_c(int(dl[0]) - 8, int(dl[1]) - 50, '<span style="color:#ff8a3d;font-weight:700">20.00 mm</span> × 3'),
+        panel('Part 1', 'Linear pattern 1', pbody),
+        *shell2('Bracket · Part · <b>Linear pattern</b> · Body 2 × 4 along X', rail_part(grp='Pattern'), None,
+                note(116, 495, 1, 'v1 patterns <b>bodies</b>. Patterning a feature (for example a Hole) needs the feature to be replayed per copy: a later step, listed as an open question.', 255),
+                note(900, 200, 2, 'Seed is solid; the three copies are dashed turquoise ghosts. Count and Spacing update the ghosts live. A second direction can be added later.', 245),
+                note(900, 350, 3, '<b>Circular pattern</b> has Axis, Count and Angle (Full or Total) instead of Direction and Spacing. <b>Mirror</b> has a plane and Keep original.', 250)))
+FRAMES['solid-08-linear-pattern'] = f8
+
+
+def render():
+    CHROME = shutil.which('google-chrome') or shutil.which('chromium')
+    from PIL import Image
+    for name, html in FRAMES.items():
+        hp = os.path.join(HERE, name + '.html')
+        open(hp, 'w', encoding='utf-8').write(html)
+        png = os.path.join(HERE, name + '.png')
+        subprocess.run([CHROME, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', '--window-size=1280,720',
+                        f'--screenshot={png}', 'file://' + hp], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        im = Image.open(png).convert('RGB')
+        im.crop((0, 0, 1280, 720)).save(png)
+        print(name + '.png', Image.open(png).size)
+
+
+if __name__ == '__main__':
+    render()

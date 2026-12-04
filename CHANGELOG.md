@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-04
 
+- **Design: solid tools folder** (`design/solid-tools/`, docs and frame sources only, no app code). Eight desktop frames (`solid-01` to `-08`: Part tool groups, solid Boolean, mesh Boolean, sketch on face pick and active, split body, fillet, linear pattern) with their generator `solid_tools_v2.py` and `mesh_kit.py`; registry rows in `design/README.md`; the frames' guesses as open questions Q1 to Q24 in `DESIGN.md` §15; the topological naming strategy for sketch on face (`ARCHITECTURE.md` §18 item 28, guess) and the mesh Boolean library (item 29, guess); `AGENTS.md` §2 step 8 records the owner's build approval.
+  - _Why:_ the owner lifted the design-only hold on the solid tools on 2026-12-04; the frames are the working design for the builds that follow. _Old files:_ none.
+
 - **Measure tool visuals** (`ui/overlays/MeasureOverlay.tsx` + `measure.css`, `app/measure/` with `measureGeometry.ts`, `MeasureLayer.tsx`, `LazyMeasureLayer.tsx`, `measureChrome.ts`; frames `design/measure/`). Measure now draws amber nodes with a line between the two clicks, the distance on the line, dashed ΔX / ΔY legs, the angle from the X axis and an amber readout pill under the status pill. After the first click a dashed line follows the pointer with a live readout. The result stays until Esc or a new measure; it is never saved. The hint pill text gains the angle. Edge length, face area and line-to-line angle are drawn as later frames (they need edge and face picking). Unit tests: `measureGeometry.test.ts` (5), `MeasureOverlay.test.tsx` (2). The overlay is a lazy chunk; initial-load JS 325,077 → 325,651 B (+574).
   - _Why:_ owner idea 2026-12-03 (nodes with a line, info on top, measurements on the object, distinct from sketch tools), design-only hold lifted 2026-12-04. Guesses in `design/measure/README.md` and `design/DESIGN.md` §15. _Old files:_ none.
 

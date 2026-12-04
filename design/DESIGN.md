@@ -477,6 +477,35 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 
 ### Open questions
 
+- **Solid tools (2026-12-04; frames `solid-01` to `-08`, `design/solid-tools/`; the owner lifted the design-only hold on 2026-12-04 and asked for a build, so the defaults below are the working guesses until answered):**
+  - Card and preview guesses: Boolean shows the real result with the tool as an orange dashed ghost (turquoise = target); one OK adds one timeline row and one undo step; Extrude's Result row stays as the quick path; Union of non-touching bodies applies with a warning (compound result).
+  - **No Boolean between a mesh and a solid** (guess, matches the approved Mesh Mode rule); convert the solid to a mesh copy first.
+  - Keys are bound only when the tool is built and listed in §14 (Part mode only): `B` Boolean first.
+  - Q1. Group the 14 tools into Create / Modify / Combine / Pattern with Extrude direct? Default: yes.
+  - Q2. Group buttons keep a fixed icon, or show the last used tool's icon? Default: fixed.
+  - Q3. Keys: B Boolean, X Split, Shift+F Fillet, Shift+C Chamfer, S New sketch on selection; Hole and others via Command search only? Default: yes.
+  - Q4. Is a Boolean tool body consumed by default (Keep tools Off)? Default: yes, Fusion default.
+  - Q5. Union of bodies that do not touch: allow with a warning (compound), or block? Default: allow with a warning.
+  - Q6. Booleans take one target; should Subtract allow several targets later? Default: later.
+  - Q7. Mesh Boolean: use manifold-3d (Apache-2.0, lazy chunk in the Mesh module; the real gzipped size is measured in the PR that adds it) and add the Apache-2.0 licence entry? Default: yes.
+  - Q8. Mesh Boolean runs in a worker always, even on small meshes? Default: yes.
+  - Q9. A mesh that is not watertight cannot be Boolean-ed; offer Repair (fill holes, weld) in v1? Default: no, show open-edge count only.
+  - Q10. Merge coplanar triangles back after a mesh Boolean? Default: no, later.
+  - Q11. Sketch on face on faces of Boolean / Split / Fillet results: block, or match them to an earlier feature's face? Default (2026-12-04, guess): match a planar face by its plane to a role-tagged Extrude / Cut face and store that reference; block with "face has no stable reference yet" when nothing matches (`ARCHITECTURE.md` §18 item 28).
+  - Q12. A body alone selected: dimmed with "pick a face", or auto-pick the largest planar face? Default: dimmed.
+  - Q13. Auto Look at plane when a sketch starts, with a Settings toggle? Default: on, toggle later.
+  - Q14. Show the source face outline as read-only reference in the sketch? Default: yes, dashed white.
+  - Q15. Split: plane default, Face and Body tools extend past their edge by default? Default: yes.
+  - Q16. Split by a sketch curve (extrude-and-split): v1 or later? Default: later.
+  - Q17. Body ids after a split are "<feature id>.A / .B"? Default: yes.
+  - Q18. Pattern bodies only in v1; patterning features (Hole etc.) later? Default: yes.
+  - Q19. Fillet default radius 3.00 mm; Variable radius later? Default: yes.
+  - Q20. Chamfer shares the Fillet card with Equal / Two distances / Distance + angle? Default: yes.
+  - Q21. Build order in `design/solid-tools/README.md` (Boolean, Sketch on face, Fillet + Chamfer, Hole, Split, Shell + Draft, Pattern + Mirror, Revolve + Sweep + Loft, Mesh Boolean)? Default: yes.
+  - Q22. Design folder name `design/solid-tools/` and one feature module per tool (`features/boolean`, `features/fillet`, …)? Default: yes.
+  - Q23. Where does Hole get its placement points (click on face, or sketch points first)? Default: click on a face; sketch points later.
+  - Q24. Do these tools need 3MF / STEP changes? Default: no.
+
 - **Measure visuals (2026-12-04, guesses to confirm; frames `design/measure/`):** (1) amber `#f2c94c` for every measure mark; (2) the result stays until Esc or a new measure, never saved, no undo step; (3) the readout pill sits under the status pill (frames draw it in its place); (4) angle from the sketch X axis, −180° to 180°, one decimal, ΔX / ΔY legs hidden under 14 px; (5) edge length, face area and line-to-line angle wait for edge and face picking; (6) the overlay is a lazy chunk.
 - **Mode drop-down (2026-12-04, guesses to confirm; frames `design/mode-dropdown/`):** (1) Alt+1 / Alt+2 / Alt+3 switch Sketch / Part / Mesh (plain 1 / 2 / 3 stay free for Vertex / Edge / Face; some Linux browsers also use Alt+1..3 for tabs); (2) a small uppercase "Mode" label above the button; (3) Mesh listed but disabled with "Coming soon" and the tooltip "Mesh mode: coming soon (needs mesh selection first)"; (4) menu keys: Down / Up open, arrows skip disabled items, Home / End, Enter or Space picks, Esc or a click outside closes; (5) switching behaves exactly like the old toggle; (6) the menu (214 px) opens below the button over the canvas. The three-way switch drawn in `mesh-mode-01` is replaced by this drop-down.
 - **3D engine start wording (2026-12-04, guess, to confirm):** while the engine starts (first Part-mode entry or first kernel use) the status pill says `Starting 3D engine…` and the Extrude card shows `Starting 3D engine…` with a small spinner and OK disabled. If it fails: `3D engine is taking too long to start` (after the 120 s timeout) or `3D engine couldn't start` (any other failure), each with a `Retry` button in the pill and in the Extrude card; no error codes on screen. Chosen to follow desktop conventions: a short sentence, no codes, one action.

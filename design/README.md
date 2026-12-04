@@ -26,6 +26,7 @@
   | `mode-dropdown\mockups\` | `mode-dropdown-0N-*.png` (3, desktop) | `mode_dropdown_v2.py` (Mode drop-down: Sketch, Part, Mesh disabled until built) |
   | `measure\mockups\` | `measure-0N-*.png` (5, desktop) | `measure_v2.py` (measure visuals: point-to-point and live built; edge, face, line angle later) |
   | `mesh-mode\mockups\` | `mesh-mode-0N-*.png` (6, desktop) | `mesh_mode_v2.py` (approved, not built: Sketch / Part / Mesh switch, vertex / edge / face selection, mesh tools, Extrude face slide-out) |
+  | `solid-tools\mockups\` | `solid-0N-*.png` (8, desktop) | `solid_tools_v2.py` + `mesh_kit.py` (working design 2026-12-04, build approved: Part tool groups, solid and mesh Boolean, sketch on face, split body, fillet, linear pattern) |
   | `mockup-kit\` | — | `view_cube_kit.py`: the view cube + fan block shared by every frame (cube drawn with the frame's camera: FRONT, RIGHT, TOP in Part / 3D view, TOP only on the XY sketch plane); running it rewrites that block in the two `main-ui-inner-v2*.html` pages in place. `desktop_kit.py`: shared desktop 1280 × 720 frame parts for the frames (reads the shell CSS, desktop density and icons from the existing pages, so nothing is copied) and a small painter's renderer for the 3D part in today's flat look or the proposed lit look. `render_v2.py`: headless Chrome + Pillow. Inner screen: 868 × 964 CSS px at 2.6x, cropped to 2256 × 2504. Desktop: `--size 1280x720 --scale 1`. |
 - Inner-screen frames are one full app screen at the native size of the **inner screen**, **2256 × 2504 px** (unfolded and held upright like a book, fold top to bottom). The desktop frame is **1280 × 720 CSS px** (the `desktop-mouse` test size), following `DESIGN.md` §4 Desktop UI/UX rules.
 - `-v1` / `-v2` in a sketch frame name is the frame's revision inside the v2 set, not the old layout.
@@ -110,6 +111,14 @@ Every frame, what it shows, its build status (**built** / **partial** / **not bu
 | `mesh-mode\mockups\mesh-mode-04-select-face.png` | Face mode: face-centre dots, selected face (turquoise), hovered face, face info label. | not built | planned mesh selection |
 | `mesh-mode\mockups\mesh-mode-05-tools-add-primitive.png` | Mesh rail (Add, Extrude, Subdivide, Merge, Delete; Inset, Bevel, Loop cut, Bridge later) and the Add menu (Cube, Sphere, Cylinder, Plane) placing a sphere. | not built | planned Mesh tools |
 | `mesh-mode\mockups\mesh-mode-06-extrude-face-in-progress.png` | Extrude face: left slide-out panel (Distance, Direction, Faces, result counts, ✗ Cancel / ✓ OK), turquoise preview, orange distance arrow. | not built | planned Mesh Extrude |
+| `solid-tools\mockups\solid-01-part-tools-menu.png` | Part rail in 4 groups (Create, Modify, Combine, Pattern) with Extrude direct; Combine flyout open. | not built | planned Part rail groups |
+| `solid-tools\mockups\solid-02-boolean-in-progress.png` | Solid Boolean card (Union / Subtract / Intersect, Target, Tools, Keep tools); real result preview, tool as orange dashed ghost. | not built | planned `features/boolean` |
+| `solid-tools\mockups\solid-03-mesh-boolean-in-progress.png` | Mesh Boolean card in Mesh Mode with watertight checks; all-triangle result. | not built | planned mesh Boolean (after Mesh Mode) |
+| `solid-tools\mockups\solid-04-sketch-on-face-pick.png` | New sketch picker with Selected face on; right-click New sketch on face; key S. | not built | planned sketch on face |
+| `solid-tools\mockups\solid-05-sketch-on-face-active.png` | Sketch open on a face: plane sheet, dashed source outline, plane strip (Look at plane, Change…). | not built | planned sketch on face |
+| `solid-tools\mockups\solid-06-split-body.png` | Split body card (Plane / Face / Body tool, Offset, Keep Both / A / B); sides A and B tinted. | not built | planned `features/split` |
+| `solid-tools\mockups\solid-07-fillet-panel.png` | Fillet card (Radius, Type, Tangent chain) with picked edges and round preview. | not built | planned `features/fillet` |
+| `solid-tools\mockups\solid-08-linear-pattern.png` | Linear pattern card (Direction, Count, Spacing, Join / New bodies) with ghost copies. | not built | planned `features/pattern` |
 
 ## Outdated frames (not re-rendered)
 

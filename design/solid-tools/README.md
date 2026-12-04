@@ -1,0 +1,30 @@
+# design\solid-tools
+
+**Solid tools** (frames drawn 2026-12-04; the owner lifted the design-only hold on 2026-12-04 and asked for them to be built): the Part tool set (Create, Modify, Combine, Pattern groups), solid Boolean, mesh Boolean, sketch on a face or object, split body, fillet / chamfer and linear pattern. Frames: `solid-tools\mockups\` (desktop 1280 × 720). Source: `solid_tools_v2.py` (with `mesh_kit.py`, the Mesh Mode frame helpers, so the `Sketch / Part / Mesh` switch and mesh look match). PNGs are git-ignored; rebuild them with `python solid_tools_v2.py` (it writes the HTML and renders the PNGs with headless Chrome).
+
+These frames are the **working design**: every rule they show is a guess until the owner confirms it. The guesses are listed as open questions Q1 to Q24 in `DESIGN.md` §15 (single source). The topological naming strategy for sketch on face is `ARCHITECTURE.md` §18 item 28.
+
+## Frames
+
+| Frame | Shows |
+| --- | --- |
+| `solid-01-part-tools-menu` | The Part rail with 4 groups (Create: Revolve, Sweep, Loft, Hole; Modify: Fillet, Chamfer, Shell, Draft; Combine: Boolean, Split body; Pattern: Linear, Circular, Mirror), Extrude stays a direct button; the Combine flyout open. |
+| `solid-02-boolean-in-progress` | Solid Boolean card (Operation Union / Subtract / Intersect, Target body, Tool bodies, Keep tools, result line); the real result previewed with the tool as an orange dashed ghost. |
+| `solid-03-mesh-boolean-in-progress` | Mesh Boolean in Mesh Mode: the same card, a watertight check line per mesh, all-triangle result. |
+| `solid-04-sketch-on-face-pick` | New sketch picker with "Selected face" turned on by one planar face; right-click "New sketch on face"; key `S`. |
+| `solid-05-sketch-on-face-active` | A sketch open on a face: tinted plane sheet with dot grid, dashed source-face outline, plane strip with Look at plane and Change… |
+| `solid-06-split-body` | Split body card (Body, Splitting tool Plane / Face / Body, Offset, Keep Both / A / B); side A turquoise, side B orange. |
+| `solid-07-fillet-panel` | Fillet card (Radius 3.00 mm, Type Constant / Variable later, Tangent chain); picked edges with round preview bands. |
+| `solid-08-linear-pattern` | Linear pattern card (Objects, Direction, Count, Spacing / Total, Join / New bodies); copies as dashed ghosts. |
+
+Tools without a frame (Hole, Shell, Draft, Revolve, Sweep, Loft, Circular pattern, Mirror) get a frame here before they are built.
+
+## Build order (guess, Q21)
+
+Solid Boolean (`B`), sketch on a selected face or object (`S`), fillet and chamfer, hole, split body, then shell and draft, pattern and mirror, revolve / sweep / loft, and mesh Boolean (`manifold-3d`, Apache-2.0, as a lazy chunk once Mesh Mode exists). One feature per PR; each tool is its own lazy feature module (`app/packages/features/<tool>/`).
+
+## Architecture fit (notes for the build, not decisions)
+
+- Solid tools are timeline features replayed by the kernel worker (replicad / OCCT); one OK is one command and one undo step.
+- Extrude's Result row (Add / Cut / New) stays as the quick path; the Boolean tool is the general one.
+- Mesh Booleans are destructive mesh edits (undo only, no timeline row) and never mix a mesh with a solid.
