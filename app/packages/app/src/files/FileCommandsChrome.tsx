@@ -1,5 +1,9 @@
 import type { ChangeEvent, ReactElement, RefObject } from 'react';
-import { AboutDialog, ConfirmFileDialog, RenameProjectDialog } from '@3da/ui';
+import {
+  LazyAboutDialog,
+  LazyConfirmFileDialog,
+  LazyRenameProjectDialog,
+} from '../panels/LazyPanels';
 
 export type FileCommandsChromeProps = {
   readonly inputRef: RefObject<HTMLInputElement | null>;
@@ -32,38 +36,42 @@ export function FileCommandsChrome(props: FileCommandsChromeProps): ReactElement
         data-testid="file-open-input"
         onChange={props.onFileChange}
       />
-      <RenameProjectDialog
-        visible={props.renameOpen}
-        value={props.renameValue}
-        onChange={props.onRenameValue}
-        onApply={props.onApplyRename}
-        onCancel={props.onCancelRename}
-      />
-      <ConfirmFileDialog
-        visible={props.deleteOpen}
-        testId="file-delete-dialog"
-        title="Delete this project?"
-        body="The project is removed from this device. An exported .3da file is the durable backup."
-        confirmLabel="Delete"
-        confirmTestId="file-delete-confirm"
-        onConfirm={props.onConfirmDelete}
-        onCancel={props.onCancelDelete}
-      />
-      <ConfirmFileDialog
-        visible={props.restoreOpen}
-        testId="file-restore-dialog"
-        title="Restore this snapshot?"
-        body="The current document is replaced by the selected snapshot. Autosave still keeps recent work."
-        confirmLabel="Restore"
-        confirmTestId="file-restore-confirm"
-        onConfirm={props.onConfirmRestore}
-        onCancel={props.onCancelRestore}
-      />
-      <AboutDialog
-        visible={props.aboutOpen}
-        appVersion={props.appVersion}
-        onClose={props.onCloseAbout}
-      />
+      {props.renameOpen ? (
+        <LazyRenameProjectDialog
+          visible
+          value={props.renameValue}
+          onChange={props.onRenameValue}
+          onApply={props.onApplyRename}
+          onCancel={props.onCancelRename}
+        />
+      ) : null}
+      {props.deleteOpen ? (
+        <LazyConfirmFileDialog
+          visible
+          testId="file-delete-dialog"
+          title="Delete this project?"
+          body="The project is removed from this device. An exported .3da file is the durable backup."
+          confirmLabel="Delete"
+          confirmTestId="file-delete-confirm"
+          onConfirm={props.onConfirmDelete}
+          onCancel={props.onCancelDelete}
+        />
+      ) : null}
+      {props.restoreOpen ? (
+        <LazyConfirmFileDialog
+          visible
+          testId="file-restore-dialog"
+          title="Restore this snapshot?"
+          body="The current document is replaced by the selected snapshot. Autosave still keeps recent work."
+          confirmLabel="Restore"
+          confirmTestId="file-restore-confirm"
+          onConfirm={props.onConfirmRestore}
+          onCancel={props.onCancelRestore}
+        />
+      ) : null}
+      {props.aboutOpen ? (
+        <LazyAboutDialog visible appVersion={props.appVersion} onClose={props.onCloseAbout} />
+      ) : null}
     </>
   );
 }

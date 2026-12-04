@@ -51,6 +51,7 @@ export {
 export {
   BlockedMovePrompt,
   CanvasContextMenu,
+  CommandSearch,
   FilesMenu,
   LeaveAppDialog,
   LeaveToolDialog,
@@ -74,6 +75,8 @@ export {
   type BlockedMovePromptProps,
   type CanvasContextActions,
   type CanvasContextMenuProps,
+  type CommandSearchEntry,
+  type CommandSearchProps,
   type ConstrainGridItem,
   type ConstrainGridProps,
   type DialogFieldKeyOptions,

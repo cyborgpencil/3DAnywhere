@@ -5,7 +5,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
 } from 'react';
-import { OutlinerPanel } from '@3da/ui';
+import { LazyOutlinerPanel } from '../panels/LazyPanels';
 import { lookAtPlaneFrame } from '../../../features/view-cube/src/index';
 import {
   buildOutlinerRows,
@@ -135,7 +135,7 @@ export function useOutliner(runtime: AppRuntime): OutlinerWorkspace {
       ? effectiveSelectedId
       : null;
   const panel = open ? (
-    <OutlinerPanel
+    <LazyOutlinerPanel
       rows={rows}
       selectedId={effectiveSelectedId}
       search={search}

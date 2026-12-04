@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import { useDialogAutoFocus } from './dialogHooks';
+import './popups.css';
 
 export type CommandSearchEntry = {
   readonly id: string;

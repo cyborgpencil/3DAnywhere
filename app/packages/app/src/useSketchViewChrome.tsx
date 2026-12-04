@@ -2,13 +2,12 @@ import { useMemo, useRef, useSyncExternalStore, type ReactElement, type ReactNod
 import { formatLength, type CameraState, type NodeId, type ProjectDocument } from '@3da/core';
 import type { ModelSelectionRef, MoveGizmoRenderState, WorldSolidMesh } from '@3da/render';
 import {
-  NewSketchPanel,
-  ShortcutHelp,
   ViewCubeCluster,
   type OpenMenuKind,
   type ViewCubeFace,
   type ViewToolsProps,
 } from '@3da/ui';
+import { LazyNewSketchPanel, LazyShortcutHelp } from './panels/LazyPanels';
 import { cubePickFromUv, viewModeFromCamera } from '../../features/view-cube/src/index';
 import type { IdleNodeSnapshot } from '../../features/close-gap/src/index';
 import { cancelCameraAnimation } from './cameraAnimation';
@@ -98,7 +97,7 @@ function renderViewChrome(deps: {
         }}
       />
       {deps.newSketchOpen ? (
-        <NewSketchPanel
+        <LazyNewSketchPanel
           viewport={deps.viewport}
           top={96}
           onChooseBasePlane={deps.onCreateSketchOnPlane}
@@ -219,7 +218,7 @@ function withShortcutHelp(
   return (
     <>
       {viewChrome}
-      {openMenu === 'shortcut-help' ? <ShortcutHelp onClose={() => onClose?.()} /> : null}
+      {openMenu === 'shortcut-help' ? <LazyShortcutHelp onClose={() => onClose?.()} /> : null}
     </>
   );
 }

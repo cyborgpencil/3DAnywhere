@@ -164,6 +164,7 @@ export type SketchScreenProps = Omit<
   readonly onTapConstraintIcon?: ((constraintId: string) => void) | undefined;
   readonly onDeleteSelectedConstraint?: (() => void) | undefined;
   readonly onSwapSelectedConstraint?: (() => void) | undefined;
+  readonly panelOverlays?: ReactNode;
   readonly extraChildren?: ReactNode;
   readonly cursorReadout?: string | null | undefined;
   readonly contextActions?: CanvasContextActions | undefined;

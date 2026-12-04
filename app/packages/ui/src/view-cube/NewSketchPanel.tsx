@@ -3,6 +3,7 @@ import type { BasePlaneName } from '@3da/core';
 import { useDialogAutoFocus } from '../popups/dialogHooks';
 import type { ViewportSize } from '../shell/layout';
 import { POPUP_LEFT } from '../shell/layout';
+import '../popups/popups.css';
 import './viewcube.css';
 
 export type NewSketchPanelProps = {

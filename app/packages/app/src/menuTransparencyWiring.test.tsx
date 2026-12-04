@@ -6,6 +6,7 @@ import { createMemoryProjectStorage } from '@3da/io';
 import { MENU_TRANSPARENCY_KEY } from '@3da/ui';
 import { App } from './App';
 import { findByTestId } from './appTestChecks';
+import { loadLazyPanels } from './panels/panelsLoader';
 import { createPwaUpdateController, type RegisterSwFn } from './pwaUpdate';
 import { createAppRuntime } from './runtime';
 
@@ -73,6 +74,10 @@ describe('App menu transparency persistence and live update', () => {
 
     act(() => {
       (findByTestId(rootEl, 'rail-settings') as HTMLButtonElement).click();
+    });
+    await act(async () => {
+      await loadLazyPanels();
+      await Promise.resolve();
     });
 
     const slider = findByTestId(rootEl, 'settings-menu-transparency') as HTMLInputElement;

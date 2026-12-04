@@ -1,18 +1,15 @@
 import type { CameraState, DisplayUnit } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
-import {
-  ExtrudePanel,
-  ModelSelectLayer,
-  MoveGizmoOverlay,
-  MovePanel,
-  SelectionFilters,
-  type ModelSelectMode,
-  type MoveFieldKey,
-  type NumberPadKey,
-  type SelectionFilterState,
-} from '@3da/ui';
+import type { ModelSelectMode, MoveFieldKey, NumberPadKey, SelectionFilterState } from '@3da/ui';
 import type { ReactElement } from 'react';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
+import {
+  LazyExtrudePanel,
+  LazyModelSelectLayer,
+  LazyMoveGizmoOverlay,
+  LazyMovePanel,
+  LazySelectionFilters,
+} from '../panels/LazyPanels';
 import type { MoveGizmoSession } from './useMoveGizmoSession';
 import { getLoadedWorldView, loadWorldView, type WorldViewModule } from '../world/worldViewLoader';
 
@@ -27,7 +24,7 @@ export function ModelFilterRail(props: {
     return null;
   }
   return (
-    <SelectionFilters
+    <LazySelectionFilters
       filters={props.filters}
       multi={props.multi}
       onToggle={props.onToggle}
@@ -141,11 +138,11 @@ function handleBoxPick(
   }
 }
 
-export function ModelSelectChrome(props: ModelSelectChromeProps): ReactElement {
+export function ModelSelectChrome(props: ModelSelectChromeProps): ReactElement | null {
   const move = props.moveGizmo;
   if (move?.open) {
     return (
-      <MoveGizmoOverlay
+      <LazyMoveGizmoOverlay
         active
         hoveredHandle={move.hoveredHandle}
         activeHandle={move.activeHandle}
@@ -163,8 +160,11 @@ export function ModelSelectChrome(props: ModelSelectChromeProps): ReactElement {
       />
     );
   }
+  if (!props.selectEnabled) {
+    return null;
+  }
   return (
-    <ModelSelectLayer
+    <LazyModelSelectLayer
       enabled={props.selectEnabled}
       multi={props.multi}
       onHover={(point) => {
@@ -204,7 +204,7 @@ export function MovePanelChrome(props: {
     return <></>;
   }
   return (
-    <MovePanel
+    <LazyMovePanel
       deltaMm={props.move.deltaMm}
       snapMode={props.move.snapMode}
       displayUnit={props.displayUnit}
@@ -232,7 +232,7 @@ export function ModelWorkspaceChrome(props: ModelWorkspaceChromeProps): ReactEle
     return <></>;
   }
   return (
-    <ExtrudePanel
+    <LazyExtrudePanel
       distanceMm={props.draft.distanceMm}
       direction={props.draft.direction}
       operation={props.draft.operation}

@@ -1,6 +1,7 @@
 import { useRef, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import { DialogSegmentedRow, type DialogSegmentedOption } from './DialogControls';
 import { useDialogAutoFocus } from './dialogHooks';
+import './popups.css';
 
 export type SvgChoice = {
   readonly value: string;

@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { mmToDisplay, type UnitSettings } from '@3da/core';
-import { MovePanel, parseNumberPadValue, type NumberPadState } from '@3da/ui';
+import { parseNumberPadValue, type NumberPadState } from '@3da/ui';
+import { LazyMovePanel } from '../panels/LazyPanels';
 import type { useNumberPadControls } from '../useSketchNumberPad';
 import { isMoveAxisKey, type MoveDraft } from './useMoveDraft';
 
@@ -33,7 +34,7 @@ export function renderMovePanel(
   const padState = pad.padState;
   const editing = padState !== null && isMoveAxisKey(padState.fieldKey);
   return (
-    <MovePanel
+    <LazyMovePanel
       x={mmToDisplay(draft.x, units.displayUnit)}
       y={mmToDisplay(draft.y, units.displayUnit)}
       z={mmToDisplay(draft.z, units.displayUnit)}

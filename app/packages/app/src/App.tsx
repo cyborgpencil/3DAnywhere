@@ -9,6 +9,8 @@ import {
 import { attachCanvasInput } from '@3da/input';
 import { attachSvgCanvasDrop } from './files/svgSession';
 import { SketchScreen, type RecoveryPromptProps } from '@3da/ui';
+import { schedulePanelsPreload } from './panels/panelsLoader';
+import { SketchScreenPanels } from './panels/SketchScreenPanels';
 import type { PwaUpdateController } from './pwaUpdate';
 import { createAppRuntime, type AppRuntime } from './runtime';
 import { TestHarnessBridge } from './testHarness';
@@ -106,6 +108,8 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
     controller.start();
   }, [controller]);
 
+  useEffect(() => schedulePanelsPreload(), []);
+
   useEffect(() => {
     activeRuntime.launch.connect();
     return () => {
@@ -138,6 +142,7 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
           controller.dismissUpdate();
         },
       }}
+      panelOverlays={<SketchScreenPanels {...sketchUiProps} />}
       extraChildren={
         <>
           {viewChrome}

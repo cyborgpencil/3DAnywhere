@@ -22,6 +22,7 @@ import {
   type RegisterSwCallbacks,
   type RegisterSwFn,
 } from './pwaUpdate';
+import { loadLazyPanels } from './panels/panelsLoader';
 import { createAppRuntime } from './runtime';
 import {
   checkBlockedMovePromptBadges,
@@ -412,6 +413,10 @@ describe('App shell, storage recovery, and update prompt', () => {
     const pullRight = findByTestId(h8.rootEl, 'rail-pull-right') as HTMLButtonElement;
     act(() => {
       pullRight.click();
+    });
+    await act(async () => {
+      await loadLazyPanels();
+      await Promise.resolve();
     });
     expect(findByTestId(h8.rootEl, 'outliner-panel')).not.toBeNull();
     expect(findByTestId(h8.rootEl, 'rail-slider-str')).toBeNull();

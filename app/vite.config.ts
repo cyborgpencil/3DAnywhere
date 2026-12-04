@@ -43,7 +43,7 @@ export default defineConfig({
         // Pure re-export barrels so dynamic imports can split package exports (e.g. SVG) out of main.
         moduleSideEffects: [
           {
-            test: /[\\/]packages[\\/](?:io|ui|render)[\\/]src[\\/](?:index|popups[\\/]index)\.ts$/,
+            test: /[\\/]packages[\\/](?:io|ui|render)[\\/]src[\\/](?:(?:popups|model|files|outliner|view-cube|numberpad|shell)[\\/])?index\.ts$/,
             sideEffects: false,
           },
         ],
