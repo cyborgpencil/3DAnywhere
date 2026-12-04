@@ -1,0 +1,185 @@
+import { DoubleSide, Raycaster, Vector2, Vector3, type Camera } from 'three';
+import type { CameraState, Vec3 } from '@3da/core';
+import { createMatchedThreeCamera, syncThreeCamera } from '../camera/syncThreeCamera';
+import { faceIdForTriangle, solidPickIndex } from './solidPickIndex';
+import type { WorldSolidMesh } from './worldSolids';
+
+export type SolidElementKind = 'body' | 'face' | 'edge' | 'vertex';
+
+export type SolidElementFilters = {
+  readonly body: boolean;
+  readonly face: boolean;
+  readonly edge: boolean;
+  readonly vertex?: boolean | undefined;
+};
+
+/** The element under the pointer: vertex beats edge beats face beats body (when enabled). */
+export type SolidElementHit = {
+  readonly kind: SolidElementKind;
+  readonly handleId: string;
+  readonly faceId?: number | undefined;
+  readonly edgeId?: number | undefined;
+  /** Index into the body's B-rep vertex list (`solidPickIndex(mesh).verticesMm`). */
+  readonly vertexId?: number | undefined;
+  /** Surface point under the pointer, or the vertex position for a vertex hit (mm). */
+  readonly pointMm: Vec3;
+  /** Ray distance to the surface hit (mm). */
+  readonly distance: number;
+  readonly triangleIndex: number;
+};
+
+type Viewport = { readonly width: number; readonly height: number };
+
+/** Screen-space pick radius for vertices and edges (desktop guess). */
+export const ELEMENT_PICK_TOLERANCE_PX = 6;
+
+function cameraFor(view: CameraState, viewport: Viewport): Camera {
+  const camera = createMatchedThreeCamera(view);
+  syncThreeCamera(camera, view, viewport);
+  camera.updateMatrixWorld(true);
+  return camera;
+}
+
+type Projector = (x: number, y: number, z: number) => { x: number; y: number; depth: number };
+
+function projector(camera: Camera, viewport: Viewport, raycaster: Raycaster): Projector {
+  const v = new Vector3();
+  const { origin, direction } = raycaster.ray;
+  return (x, y, z) => {
+    v.set(x, y, z);
+    const depth =
+      (x - origin.x) * direction.x + (y - origin.y) * direction.y + (z - origin.z) * direction.z;
+    v.project(camera);
+    return {
+      x: ((v.x + 1) / 2) * viewport.width,
+      y: ((-v.y + 1) / 2) * viewport.height,
+      depth,
+    };
+  };
+}
+
+/** A point counts as visible when it is not much deeper than the surface under the pointer. */
+function visible(depth: number, hitDepth: number): boolean {
+  return depth <= hitDepth + Math.max(0.5, hitDepth * 0.01);
+}
+
+function nearestVertex(
+  verticesMm: Float32Array,
+  project: Projector,
+  pointer: { x: number; y: number },
+  hitDepth: number,
+  tolerancePx: number,
+): { index: number; point: Vec3 } | null {
+  let best: { index: number; point: Vec3; d: number } | null = null;
+  for (let i = 0; i + 2 < verticesMm.length; i += 3) {
+    const x = verticesMm[i] ?? 0;
+    const y = verticesMm[i + 1] ?? 0;
+    const z = verticesMm[i + 2] ?? 0;
+    const p = project(x, y, z);
+    const d = Math.hypot(p.x - pointer.x, p.y - pointer.y);
+    if (d > tolerancePx || !visible(p.depth, hitDepth)) continue;
+    if (!best || d < best.d) best = { index: i / 3, point: { x, y, z }, d };
+  }
+  return best ? { index: best.index, point: best.point } : null;
+}
+
+/** Pointer distance to a projected segment and the depth at the closest point. */
+function segmentDistance(
+  a: { x: number; y: number; depth: number },
+  b: { x: number; y: number; depth: number },
+  pointer: { x: number; y: number },
+): { d: number; depth: number } {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy;
+  const t =
+    len2 > 0
+      ? Math.min(1, Math.max(0, ((pointer.x - a.x) * dx + (pointer.y - a.y) * dy) / len2))
+      : 0;
+  const d = Math.hypot(a.x + t * dx - pointer.x, a.y + t * dy - pointer.y);
+  return { d, depth: a.depth + t * (b.depth - a.depth) };
+}
+
+function nearestEdge(
+  solid: WorldSolidMesh,
+  project: Projector,
+  pointer: { x: number; y: number },
+  hitDepth: number,
+  tolerancePx: number,
+): number | null {
+  const pos = solid.mesh.edgePositionsMm;
+  const groups = solid.mesh.edgeGroups;
+  if (pos === undefined || groups === undefined) return null;
+  let best: { edgeId: number; d: number } | null = null;
+  for (const group of groups) {
+    // Edge polylines are stored as segment pairs (the convention of the kernel edge data).
+    for (let i = 0; i + 1 < group.count; i += 2) {
+      const i0 = (group.start + i) * 3;
+      const a = project(pos[i0] ?? 0, pos[i0 + 1] ?? 0, pos[i0 + 2] ?? 0);
+      const b = project(pos[i0 + 3] ?? 0, pos[i0 + 4] ?? 0, pos[i0 + 5] ?? 0);
+      const s = segmentDistance(a, b, pointer);
+      if (s.d > tolerancePx || !visible(s.depth, hitDepth)) continue;
+      if (!best || s.d < best.d) best = { edgeId: group.edgeId, d: s.d };
+    }
+  }
+  return best ? best.edgeId : null;
+}
+
+/**
+ * Resolves the body, face, edge or vertex under a canvas pointer. The ray hit uses each
+ * body's BVH (`three-mesh-bvh`, built once per tessellation); vertices and edges of the hit
+ * body are then matched in screen space within `tolerancePx`, skipping ones hidden behind
+ * the surface under the pointer.
+ */
+export function pickSolidElement(args: {
+  readonly camera: CameraState;
+  readonly viewport: Viewport;
+  readonly pointerPx: { readonly x: number; readonly y: number };
+  readonly solids: readonly WorldSolidMesh[];
+  readonly filters: SolidElementFilters;
+  readonly tolerancePx?: number | undefined;
+}): SolidElementHit | null {
+  const { filters, viewport, pointerPx } = args;
+  if (args.solids.length === 0) return null;
+  if (!filters.body && !filters.face && !filters.edge && !filters.vertex) return null;
+  const camera = cameraFor(args.camera, viewport);
+  const raycaster = new Raycaster();
+  const ndc = new Vector2(
+    viewport.width > 0 ? (pointerPx.x / viewport.width) * 2 - 1 : 0,
+    viewport.height > 0 ? -(pointerPx.y / viewport.height) * 2 + 1 : 0,
+  );
+  raycaster.setFromCamera(ndc, camera);
+  let nearest: { solid: WorldSolidMesh; point: Vector3; distance: number; tri: number } | null =
+    null;
+  for (const solid of args.solids) {
+    const hit = solidPickIndex(solid.mesh).bvh.raycastFirst(raycaster.ray, DoubleSide);
+    if (hit && (!nearest || hit.distance < nearest.distance)) {
+      nearest = { solid, point: hit.point, distance: hit.distance, tri: hit.faceIndex ?? 0 };
+    }
+  }
+  if (!nearest) return null;
+  const { solid, distance, tri } = nearest;
+  const pointMm = { x: nearest.point.x, y: nearest.point.y, z: nearest.point.z };
+  const base = { handleId: solid.handleId, distance, triangleIndex: tri, pointMm };
+  const tolerance = args.tolerancePx ?? ELEMENT_PICK_TOLERANCE_PX;
+  const project = projector(camera, viewport, raycaster);
+  if (filters.vertex) {
+    const v = nearestVertex(
+      solidPickIndex(solid.mesh).verticesMm,
+      project,
+      pointerPx,
+      distance,
+      tolerance,
+    );
+    if (v) return { ...base, kind: 'vertex', vertexId: v.index, pointMm: v.point };
+  }
+  if (filters.edge) {
+    const edgeId = nearestEdge(solid, project, pointerPx, distance, tolerance);
+    if (edgeId !== null) return { ...base, kind: 'edge', edgeId };
+  }
+  if (filters.face) {
+    const faceId = faceIdForTriangle(solidPickIndex(solid.mesh).faceGroups, tri);
+    return { ...base, kind: 'face', faceId };
+  }
+  return filters.body ? { ...base, kind: 'body' } : null;
+}

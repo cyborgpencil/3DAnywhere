@@ -27,6 +27,6 @@ LGPL libraries are loaded as **separate, swappable WASM modules** (Vite `?url` a
 
 ## Other MIT (and similar) runtime libraries
 
-Pinned versions live in `app/package.json`. Notable runtime libraries: `three@0.187.0` (MIT), `fflate@0.8.3` (MIT), `vite-plugin-pwa` / Workbox (MIT). A full list is in the lockfile.
+Pinned versions live in `app/package.json`. Notable runtime libraries: `three@0.187.0` (MIT), `fflate@0.8.3` (MIT), `three-mesh-bvh 0.10.0` (MIT, picking), `vite-plugin-pwa` / Workbox (MIT). A full list is in the lockfile.
 
 OpenCascade 8.0's exact upstream licence terms were not independently re-checked beyond the npm package's LGPL-2.1 text. This is not legal advice.

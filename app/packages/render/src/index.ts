@@ -22,6 +22,13 @@ export {
   type WorldPickHit,
 } from './scene/worldPick';
 export {
+  ELEMENT_PICK_TOLERANCE_PX,
+  pickSolidElement,
+  type SolidElementFilters,
+  type SolidElementHit,
+  type SolidElementKind,
+} from './scene/solidElementPick';
+export {
   GIZMO_AXIS_DIRS,
   GIZMO_COLORS,
   GIZMO_PLANE_SPECS,

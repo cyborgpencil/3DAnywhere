@@ -1,6 +1,7 @@
-import { Raycaster, Vector2, Vector3, type Camera } from 'three';
+import { Vector3, type Camera } from 'three';
 import { createMatchedThreeCamera, syncThreeCamera } from '../camera/syncThreeCamera';
 import type { CameraState } from '@3da/core';
+import { pickSolidElement } from './solidElementPick';
 import type { WorldSolidMesh, ModelSelectionRef } from './worldSolids';
 
 export type WorldPickFilters = {
@@ -18,54 +19,6 @@ function cameraFor(view: CameraState, viewport: { width: number; height: number 
   syncThreeCamera(camera, view, viewport);
   camera.updateMatrixWorld(true);
   return camera;
-}
-
-function ndcFromPx(x: number, y: number, viewport: { width: number; height: number }): Vector2 {
-  const nx = viewport.width > 0 ? (x / viewport.width) * 2 - 1 : 0;
-  const ny = viewport.height > 0 ? -(y / viewport.height) * 2 + 1 : 0;
-  return new Vector2(nx, ny);
-}
-
-function faceIdForTriangle(solid: WorldSolidMesh, triangleIndex: number): number | undefined {
-  const groups = solid.mesh.faceGroups;
-  if (groups === undefined) {
-    return undefined;
-  }
-  for (const group of groups) {
-    if (triangleIndex >= group.start && triangleIndex < group.start + group.count) {
-      return group.faceId;
-    }
-  }
-  return undefined;
-}
-
-function closestEdge(
-  solid: WorldSolidMesh,
-  point: Vector3,
-): { edgeId: number; distance: number } | null {
-  const pos = solid.mesh.edgePositionsMm;
-  const groups = solid.mesh.edgeGroups;
-  if (pos === undefined || groups === undefined) {
-    return null;
-  }
-  let best: { edgeId: number; distance: number } | null = null;
-  for (const group of groups) {
-    for (let i = 0; i < group.count; i += 2) {
-      const i0 = (group.start + i) * 3;
-      const ax = pos[i0] ?? 0;
-      const ay = pos[i0 + 1] ?? 0;
-      const az = pos[i0 + 2] ?? 0;
-      const bx = pos[i0 + 3] ?? 0;
-      const by = pos[i0 + 4] ?? 0;
-      const bz = pos[i0 + 5] ?? 0;
-      const mid = new Vector3((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
-      const distance = mid.distanceTo(point);
-      if (best === null || distance < best.distance) {
-        best = { edgeId: group.edgeId, distance };
-      }
-    }
-  }
-  return best;
 }
 
 function projectToPixel(
@@ -94,7 +47,11 @@ function pointInBox(
   return px >= minX && px <= maxX && py >= minY && py <= maxY;
 }
 
-/** Ray-picks a body, face, or edge under a canvas pointer, honoring the active filters. */
+/**
+ * Ray-picks a body, face, or edge under a canvas pointer, honoring the active filters.
+ * Uses the per-body BVH (`solidElementPick.ts`); an edge wins when it is within
+ * `ELEMENT_PICK_TOLERANCE_PX` of the pointer on screen and not hidden.
+ */
 export function pickWorldSolid(args: {
   readonly camera: CameraState;
   readonly viewport: { readonly width: number; readonly height: number };
@@ -102,60 +59,15 @@ export function pickWorldSolid(args: {
   readonly solids: readonly WorldSolidMesh[];
   readonly filters: WorldPickFilters;
 }): WorldPickHit | null {
-  if (args.solids.length === 0) {
-    return null;
+  const hit = pickSolidElement({ ...args, filters: { ...args.filters, vertex: false } });
+  if (!hit) return null;
+  if (hit.kind === 'edge') {
+    return { kind: 'edge', handleId: hit.handleId, edgeId: hit.edgeId, distance: hit.distance };
   }
-  const camera = cameraFor(args.camera, args.viewport);
-  const raycaster = new Raycaster();
-  raycaster.setFromCamera(ndcFromPx(args.pointerPx.x, args.pointerPx.y, args.viewport), camera);
-  let best: WorldPickHit | null = null;
-  for (const solid of args.solids) {
-    const positions = solid.mesh.positionsMm;
-    const indices = solid.mesh.indices;
-    const a = new Vector3();
-    const b = new Vector3();
-    const c = new Vector3();
-    for (let t = 0; t + 2 < indices.length; t += 3) {
-      const ia = indices[t];
-      const ib = indices[t + 1];
-      const ic = indices[t + 2];
-      if (ia === undefined || ib === undefined || ic === undefined) {
-        continue;
-      }
-      a.set(positions[ia * 3] ?? 0, positions[ia * 3 + 1] ?? 0, positions[ia * 3 + 2] ?? 0);
-      b.set(positions[ib * 3] ?? 0, positions[ib * 3 + 1] ?? 0, positions[ib * 3 + 2] ?? 0);
-      c.set(positions[ic * 3] ?? 0, positions[ic * 3 + 1] ?? 0, positions[ic * 3 + 2] ?? 0);
-      const hit = raycaster.ray.intersectTriangle(a, b, c, false, new Vector3());
-      if (hit === null) {
-        continue;
-      }
-      const distance = hit.distanceTo(raycaster.ray.origin);
-      if (best !== null && distance >= best.distance) {
-        continue;
-      }
-      const triangleIndex = Math.floor(t / 3);
-      if (args.filters.edge) {
-        const edge = closestEdge(solid, hit);
-        if (edge !== null && edge.distance < 2.5) {
-          best = { kind: 'edge', handleId: solid.handleId, edgeId: edge.edgeId, distance };
-          continue;
-        }
-      }
-      if (args.filters.face) {
-        best = {
-          kind: 'face',
-          handleId: solid.handleId,
-          faceId: faceIdForTriangle(solid, triangleIndex),
-          distance,
-        };
-        continue;
-      }
-      if (args.filters.body) {
-        best = { kind: 'body', handleId: solid.handleId, distance };
-      }
-    }
+  if (hit.kind === 'face') {
+    return { kind: 'face', handleId: hit.handleId, faceId: hit.faceId, distance: hit.distance };
   }
-  return best;
+  return { kind: 'body', handleId: hit.handleId, distance: hit.distance };
 }
 
 function solidInBox(
