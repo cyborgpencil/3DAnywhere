@@ -76,13 +76,17 @@ test('orbit frame time with an imported mesh at 10k, 100k and 500k triangles', a
   for (const target of PERF_TRIANGLE_COUNTS) {
     const mesh = makeSphereMesh(target);
     await page.goto('/');
-    // From the second load on, the autosave recovery prompt covers the app and hides the 3D view;
-    // dismiss it so each row starts clean (the 100k row timed out on it).
-    await page
-      .getByTestId('recovery-prompt-discard')
-      .click({ timeout: 3_000 })
-      .catch(() => undefined);
     const harness = createHarnessClient(page);
+    // From the second load on, the autosave recovery prompt covers the app and hides the 3D view.
+    // It can appear well after load on slow CI runners, so wait for launch to settle first, then
+    // dismiss it so each row starts clean (the 100k row timed out on it).
+    await expect
+      .poll(async () => (await harness.readHarnessState()).launch.status, { timeout: 60_000 })
+      .toMatch(/^(ready|recovery-needed)$/);
+    if ((await harness.readHarnessState()).launch.status === 'recovery-needed') {
+      await page.getByTestId('recovery-prompt-discard').click();
+      await expect(page.getByTestId('recovery-prompt')).toHaveCount(0);
+    }
     await harness.reset({ deterministicIds: true, withActiveSketch: true });
     await page.getByTestId('file-open-input').setInputFiles({
       name: `perf-${String(mesh.triangleCount)}.stl`,

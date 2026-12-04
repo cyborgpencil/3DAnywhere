@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-04
 
+- **Fix: the perf frame-time probe waits for launch to settle before dismissing the recovery prompt** (`e2e/perf/frameTime.perf.spec.ts`). On CI the prompt appeared after the 3 s click window, so the 100k row still timed out; the probe now polls the harness launch status until it is `ready` or `recovery-needed` and clicks Discard only then. Test-only.
+  - _Why:_ the probe still recorded only the 10k row. _Old files:_ none.
+
 - **Fix: the perf frame-time probe dismisses the recovery prompt** (`e2e/perf/frameTime.perf.spec.ts`). From the second page load on, the autosave recovery prompt hid the 3D view, so the 100k row waited 120 s and failed; the probe now clicks Discard after each load. Test-only.
   - _Why:_ the probe recorded only the 10k row. _Old files:_ none.
 
