@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createHarnessClient, createInputDriver, type HarnessClient } from '../drivers';
-import { settledCamera } from '../drivers/cameraFrames';
 
 const KERNEL_WAIT_MS = 480_000;
 
@@ -51,20 +50,16 @@ test.describe('Sketch on selected face journey', () => {
     await page.getByTestId('extrude-apply').click();
     await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
     await expectTopZ(harness, 9.5);
+    await expect(page.getByTestId('world-view-canvas')).toBeVisible();
 
-    // Fit and look straight down from Top so canvas center hits the top planar face.
-    await page.getByTestId('view-cube-face-top').click();
-    await settledCamera(() => harness.readHarnessState());
-    await page.getByTestId('view-cube-fit').click();
-    await settledCamera(() => harness.readHarnessState());
-
+    // Keep the default oblique view (a locked Top view hides the 3D canvas); the top face sits just above center.
     // Turn on Face selection filter and click center of top face.
     const faceFilter = page.getByTestId('select-filter-face');
     if (await faceFilter.isVisible()) await faceFilter.click();
     const canvasBox = await page.getByTestId('world-view-canvas').boundingBox();
     if (!canvasBox) throw new Error('world-view-canvas missing boundingBox');
     const cx = canvasBox.x + canvasBox.width / 2;
-    const cy = canvasBox.y + canvasBox.height / 2;
+    const cy = canvasBox.y + canvasBox.height / 2 - 25;
     await page.mouse.click(cx, cy);
 
     // Check Selected face row in New sketch picker and right-click context menu.
