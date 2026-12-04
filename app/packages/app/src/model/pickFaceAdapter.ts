@@ -12,9 +12,9 @@ export type PickSolidElementArgs = {
 };
 
 /**
- * Adapter around solid element picking (currently `pickWorldSolid`, which resolves
- * face ids via `faceIdForTriangle` in `@3da/render`). Replace this call when BVH
- * `pickSolidElement` lands without changing tool or context-menu callers.
+ * Adapter around solid element picking. `pickWorldSolid` (world-view chunk) runs the
+ * BVH `pickSolidElement` from `@3da/render` and returns a model selection ref, so the
+ * face pick stays out of the initial load and tool / context-menu callers stay unchanged.
  */
 export function pickSolidElementAt(
   worldView: Pick<WorldViewModule, 'pickWorldSolid'>,
