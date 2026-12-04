@@ -4,6 +4,8 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-04
 
+- **Security: bump `cross-spawn` 7.1.0 → 7.1.2 in `app/package-lock.json` (plain `npm audit fix`, lockfile only).** Clears the new high advisory GHSA-w3gc-668g-rf8f that failed the `npm audit --audit-level=high` CI step on `main`. The 4 moderate `workbox-build` / `glob` / `minimatch` advisories are left alone (their only fix is a breaking `--force` downgrade).
+  - _Why:_ keep CI green on `main`. _Old files:_ none.
 - **Feature: Revolve solid tool** (frame `design/solid-tools/mockups/solid-10-revolve-panel.png`, Q28 to Q32 resolved at defaults).
   - _Core (`@3da/core`, `@3da/io`):_ added `RevolveFeature` (`kind: 'revolve'`), `RevolveBaseAxis`, `RevolveAxis`, `RevolveAngleMode`, `RevolveOperation`, `'tool.revolve'` action id, `updateFeatureCommand` revolve patch support, `treeDuplicate` and `entityClipboard` `entityId` remapping for sketch-line axes, and `.3da` manifest validation in `validateFeatures.ts` / `archive.ts`.
   - _Kernel (`occt-worker`, `rebuild`, `fake`):_ added shared `rebuild/revolveMath.ts` and `occt-worker/solidRevolve.ts` (`replicad` `revolution()` + Boolean `new-body`/`join`/`cut`), `cap:start` / `cap:end` planar end-cap role tagging for partial revolves (`faceTagging.ts`, `solidFaceTags.ts`), edge inspection (`inspectShapeEdges`), crossing-axis error rollback keeping the last good solid, and a mirrored `FakeKernel` implementation (`fake/revolveShape.ts`) without modifying `occtAppKernel.ts`, `occtWorkerBridge.ts`, worker init, or `packages/render`.
