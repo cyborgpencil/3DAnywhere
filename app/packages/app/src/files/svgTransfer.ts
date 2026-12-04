@@ -211,30 +211,3 @@ export async function saveSvgText(
   downloadFile(new File([svg], name, { type: 'image/svg+xml' }));
   return 'download';
 }
-
-type OpenHandle = { getFile: () => Promise<File> };
-
-type OpenWindow = Window & {
-  showOpenFilePicker?: (options: {
-    multiple: boolean;
-    types: { description: string; accept: Record<string, string[]> }[];
-  }) => Promise<OpenHandle[]>;
-};
-
-/** Opens the SVG file picker. Falls back to a hidden file input when the picker is unavailable. */
-export async function pickSvgFile(input: HTMLInputElement | null): Promise<File | null> {
-  const picker = (window as OpenWindow).showOpenFilePicker;
-  if (typeof picker === 'function') {
-    try {
-      const [handle] = await picker({
-        multiple: false,
-        types: [{ description: 'SVG', accept: { 'image/svg+xml': ['.svg'] } }],
-      });
-      return (await handle?.getFile()) ?? null;
-    } catch (error) {
-      if (isAbort(error)) return null;
-    }
-  }
-  input?.click();
-  return null;
-}

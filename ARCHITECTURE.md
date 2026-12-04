@@ -273,7 +273,7 @@ The Phase 0 gate numbers in `DEV-WORKFLOW.md` §6 (cold start, ten-feature rebui
 
 - The **initial-load cap is 512,000 B gzipped JS** (500 KiB) and stays. The budget split is built (2026-12-02): `tools/check-budgets.ts` measures initial-load JS from `dist/index.html` (entry script and `modulepreload` links), their static imports and the kernel worker script, and sums every chunk for the total cap, so lazy chunks count only toward the total.
 - Three trims are approved and kept: the FakeKernel stays out of production builds, the e2e test harness stays out of production builds (`import.meta.env` checks in `createModelKernel`, `App.tsx`, `runtime.ts`), and `tools/check-budgets.ts` does not count the spike diagnostics page's own entry (`spike-*.js`, about 6 KB gz; the app never loads it). The spike-entry exclusion is policy.
-- With the three trims the desktop build measured 511,816 B of JS in total. After the split, initial-load JS measured 509,236 B; after the owner-approved view cube, menu transparency and grid change (2026-12-04) it measures **510,688 B, 1,312 B under the cap**; the 2.6 KB that stopped counting is the lazy registration helper and stub chunks, not new room for features. **No new feature code lands until the plugin refactor, which now emits one lazy chunk per feature module, makes room.** The cap is never raised without the owner.
+- With the three trims the desktop build measured 511,816 B of JS in total. After the split, initial-load JS measured 509,236 B; after the owner-approved view cube, menu transparency and grid change (2026-12-04) it measured 510,688 B, and after the first plugin-refactor slice (SVG import/export moved to a lazy chunk, 2026-12-04) it measures **502,215 B, 9,785 B under the cap** (total precached 514,952 B); the 2.6 KB that stopped counting is the lazy registration helper and stub chunks, not new room for features. **No new feature code lands until the plugin refactor, which now emits one lazy chunk per feature module, makes room.** The cap is never raised without the owner.
 - **Everything is precached at install, CAM included** (owner, 2026-12-02). CAM is not an on-demand download. An "available offline" indicator is out of scope unless it is needed.
 
 ## 17. Diagnostics
@@ -566,7 +566,7 @@ Good foundation for editing; **not good enough yet for animation, simulation or 
 5. **Picking is brute force** in JS on the main thread: every triangle of every solid (`render/src/scene/worldPick.ts`); box select projects vertices.
 6. **One OCCT worker serialises everything**; cancel is only checked before and after an operation (`kernel/src/occt-worker/kernelDispatch.ts`), so a running WASM call cannot be interrupted. Hard cancel is `terminate()` plus re-init (spike: cold 1.3 s, warm 259 ms).
 7. **The sketch solver runs on the main thread** (`app/src/runtimeSolver.ts`).
-8. **No code splitting at all**, and the old budget summed every chunk including the kernel worker (the split in 19.3 step 2 is now built; nothing is lazy yet).
+8. **No code splitting at all**, and the old budget summed every chunk including the kernel worker (the split in 19.3 step 2 is now built; the first lazy feature chunk, SVG import/export, landed 2026-12-04).
 9. **Nothing in CI measures frame, pick or rebuild time**, and nothing asserts `crossOriginIsolated` after an offline reload.
 10. **The document has no time or pose concept**; Move is a kernel-replayed timeline feature.
 
@@ -594,7 +594,7 @@ Rough effort in project-agent sessions (S 1, M 2 to 4, L 5 or more). The owner s
 | --- | --- | --- | --- |
 | 1 | Perf harness in CI: frame-time probe, pick-time and scene-rebuild fixtures at 10k, 100k and 500k triangles; numbers recorded, no ratchet yet (built 2026-12-02, 19.9) | S–M | Proves everything after it |
 | 2 | Budget split in `tools/check-budgets.ts`: initial-load JS (512,000 B) and total precached JS (900,000 B, owner-approved 2026-12-03); WASM budgets (built 2026-12-02) | S | Lets lazy chunks count correctly |
-| 3 | Plugin refactor emitting one lazy chunk per feature module | M | The only way to create bundle headroom |
+| 3 | Plugin refactor emitting one lazy chunk per feature module (in progress: slice 1, SVG import/export, built 2026-12-04) | M | The only way to create bundle headroom |
 | 4 | Retained renderer: kernel edges, indexed geometry, dirty-flag loop | M–L | Before node, edge and face editing, which adds drag preview and per-face highlight |
 | 5 | BVH picking, per-body mesh versions, batched tessellation | M | Picking in C++ WASM or JS is open (§18 item 24) |
 | 6 | Node, edge and face editing | L | `AGENTS.md` §2 step 4 |

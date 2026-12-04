@@ -39,6 +39,15 @@ export default defineConfig({
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         spike: fileURLToPath(new URL('./spike.html', import.meta.url)),
       },
+      treeshake: {
+        // Pure re-export barrels so dynamic imports can split package exports (e.g. SVG) out of main.
+        moduleSideEffects: [
+          {
+            test: /[\\/]packages[\\/](?:io|ui)[\\/]src[\\/](?:index|popups[\\/]index)\.ts$/,
+            sideEffects: false,
+          },
+        ],
+      },
     },
   },
   plugins: [

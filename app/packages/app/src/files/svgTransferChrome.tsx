@@ -1,9 +1,20 @@
-import type { ReactElement, RefObject } from 'react';
+import { useSyncExternalStore, type ReactElement } from 'react';
 import type { SvgExportUnit } from '@3da/io';
 import { SvgDropOverlay, SvgExportDialog, SvgImportDialog } from '@3da/ui';
-import { describeImport, svgUnitChoices, type ImportDraft, type SvgPlace } from './svgTransfer';
+import type { AppRuntime } from '../runtime';
+import type { ShowToast } from './projectFileActions';
+import {
+  commitSvgExport,
+  commitSvgImport,
+  describeImport,
+  importTargetLabel,
+  saveSvgText,
+  svgUnitChoices,
+  type ImportDraft,
+  type SvgPlace,
+} from './svgTransfer';
 
-type ExportDraft = {
+export type ExportDraft = {
   readonly sketchId: string;
   readonly fileName: string;
   readonly unit: SvgExportUnit;
@@ -11,20 +22,38 @@ type ExportDraft = {
 };
 
 export type SvgChromeProps = {
-  readonly inputRef: RefObject<HTMLInputElement | null>;
-  readonly onFile: (file: File) => void;
+  readonly runtime: AppRuntime;
+  readonly showToast: ShowToast;
+  readonly partMode: boolean;
   readonly hoverName: string | null;
-  readonly targetLabel: string;
   readonly importDraft: ImportDraft | null;
+  readonly setImportDraft: (draft: ImportDraft | null) => void;
+  readonly exportDraft: ExportDraft | null;
+  readonly setExportDraft: (draft: ExportDraft | null) => void;
+};
+
+function closeAfterImport(
+  runtime: AppRuntime,
+  showToast: ShowToast,
+  draft: ImportDraft | null,
+  hasActive: boolean,
+): boolean {
+  if (!draft) return false;
+  try {
+    commitSvgImport(runtime, showToast, draft, hasActive);
+    return true;
+  } catch (error) {
+    showToast(error instanceof Error ? error.message : 'Import failed.', 'warn');
+    return false;
+  }
+}
+
+function ImportDialog(props: {
+  readonly draft: ImportDraft;
   readonly hasActive: boolean;
   readonly setImportDraft: (draft: ImportDraft | null) => void;
   readonly onApplyImport: () => void;
-  readonly exportDraft: ExportDraft | null;
-  readonly setExportDraft: (draft: ExportDraft | null) => void;
-  readonly onApplyExport: () => void;
-};
-
-function ImportDialog(props: SvgChromeProps & { readonly draft: ImportDraft }): ReactElement {
+}): ReactElement {
   const view = describeImport(props.draft, props.hasActive);
   return (
     <SvgImportDialog
@@ -63,7 +92,11 @@ function ImportDialog(props: SvgChromeProps & { readonly draft: ImportDraft }): 
   );
 }
 
-function ExportDialog(props: SvgChromeProps & { readonly draft: ExportDraft }): ReactElement {
+function ExportDialog(props: {
+  readonly draft: ExportDraft;
+  readonly setExportDraft: (draft: ExportDraft | null) => void;
+  readonly onApplyExport: () => void;
+}): ReactElement {
   const draft = props.draft;
   const update = (patch: Partial<ExportDraft>): void => {
     props.setExportDraft({ ...draft, ...patch });
@@ -95,27 +128,49 @@ function ExportDialog(props: SvgChromeProps & { readonly draft: ExportDraft }): 
   );
 }
 
-/** File input, drop overlay, and the import or export dialog. */
+/** Drop overlay and the SVG import or export dialog (lazy-loaded). */
 export function SvgTransferChrome(props: SvgChromeProps): ReactElement {
+  const doc = useSyncExternalStore(props.runtime.store.subscribe, props.runtime.store.getDocument);
+  const hasActive = doc.activeSketchId !== null;
+  const targetLabel = importTargetLabel(doc, props.partMode);
+
+  const applyImport = (): void => {
+    if (closeAfterImport(props.runtime, props.showToast, props.importDraft, hasActive)) {
+      props.setImportDraft(null);
+    }
+  };
+  const applyExport = (): void => {
+    const file = props.exportDraft ? commitSvgExport(props.runtime, props.exportDraft) : null;
+    if (!file) {
+      props.showToast('Open a sketch before exporting SVG.', 'warn');
+      return;
+    }
+    void saveSvgText(file.name, file.svg).then((result) => {
+      if (result !== 'abort') props.showToast(`Exported ${file.name}`);
+    });
+    props.setExportDraft(null);
+  };
+
   return (
     <>
-      <input
-        ref={props.inputRef}
-        type="file"
-        accept=".svg,image/svg+xml"
-        hidden
-        data-testid="svg-open-input"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          event.target.value = '';
-          if (file) props.onFile(file);
-        }}
-      />
       {props.hoverName ? (
-        <SvgDropOverlay fileName={props.hoverName} targetLabel={props.targetLabel} />
+        <SvgDropOverlay fileName={props.hoverName} targetLabel={targetLabel} />
       ) : null}
-      {props.importDraft ? <ImportDialog {...props} draft={props.importDraft} /> : null}
-      {props.exportDraft ? <ExportDialog {...props} draft={props.exportDraft} /> : null}
+      {props.importDraft ? (
+        <ImportDialog
+          draft={props.importDraft}
+          hasActive={hasActive}
+          setImportDraft={props.setImportDraft}
+          onApplyImport={applyImport}
+        />
+      ) : null}
+      {props.exportDraft ? (
+        <ExportDialog
+          draft={props.exportDraft}
+          setExportDraft={props.setExportDraft}
+          onApplyExport={applyExport}
+        />
+      ) : null}
     </>
   );
 }

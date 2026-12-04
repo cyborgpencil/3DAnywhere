@@ -5,30 +5,40 @@ import {
   useState,
   useSyncExternalStore,
   type ReactElement,
+  type RefObject,
 } from 'react';
-import type { SvgExportUnit } from '@3da/io';
 import type { AppRuntime } from '../runtime';
+import { LazySvgTransferChrome } from './LazySvgTransferChrome';
 import type { ShowToast } from './projectFileActions';
+import type { ExportDraft, ImportDraft } from './svgFeature';
+import { loadSvgFeature } from './svgLoader';
 import { getSvgHover, setSvgActions, subscribeSvgHover } from './svgSession';
-import { SvgTransferChrome } from './svgTransferChrome';
-import {
-  commitSvgExport,
-  commitSvgImport,
-  defaultSvgPlace,
-  detectedImportUnit,
-  exportSketchNow,
-  importTargetLabel,
-  pickSvgFile,
-  saveSvgText,
-  type ImportDraft,
-} from './svgTransfer';
 
-type ExportDraft = {
-  readonly sketchId: string;
-  readonly fileName: string;
-  readonly unit: SvgExportUnit;
-  readonly construction: 'omit' | 'dashed';
+type OpenHandle = { getFile: () => Promise<File> };
+
+type OpenWindow = Window & {
+  showOpenFilePicker?: (options: {
+    multiple: boolean;
+    types: { description: string; accept: Record<string, string[]> }[];
+  }) => Promise<OpenHandle[]>;
 };
+
+async function pickSvgFile(input: HTMLInputElement | null): Promise<File | null> {
+  const picker = (window as OpenWindow).showOpenFilePicker;
+  if (typeof picker === 'function') {
+    try {
+      const [handle] = await picker({
+        multiple: false,
+        types: [{ description: 'SVG', accept: { 'image/svg+xml': ['.svg'] } }],
+      });
+      return (await handle?.getFile()) ?? null;
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return null;
+    }
+  }
+  input?.click();
+  return null;
+}
 
 type SvgMode = 'sketch' | 'part';
 
@@ -39,19 +49,6 @@ function useSvgDrafts(
 ) {
   const [importDraft, setImportDraft] = useState<ImportDraft | null>(null);
   const [exportDraft, setExportDraft] = useState<ExportDraft | null>(null);
-  const openText = useCallback(
-    (text: string, fileName: string) => {
-      const doc = runtime.store.getDocument();
-      setImportDraft({
-        text,
-        fileName,
-        unit: detectedImportUnit(text),
-        scale: '100',
-        place: defaultSvgPlace(modeRef.current === 'part', doc.activeSketchId),
-      });
-    },
-    [modeRef, runtime],
-  );
   const acceptFile = useCallback(
     (file: File) => {
       const svg = file.name.toLowerCase().endsWith('.svg') || file.type === 'image/svg+xml';
@@ -61,35 +58,77 @@ function useSvgDrafts(
       }
       void file.text().then(
         (text) => {
-          openText(text, file.name);
+          void loadSvgFeature().then(
+            (mod) => {
+              const doc = runtime.store.getDocument();
+              setImportDraft({
+                text,
+                fileName: file.name,
+                unit: mod.detectedImportUnit(text),
+                scale: '100',
+                place: mod.defaultSvgPlace(modeRef.current === 'part', doc.activeSketchId),
+              });
+            },
+            () => {
+              showToast('SVG tools could not be loaded.', 'warn');
+            },
+          );
         },
         () => {
           showToast('The SVG file could not be read.', 'warn');
         },
       );
     },
-    [openText, showToast],
+    [modeRef, runtime, showToast],
   );
-  return { importDraft, setImportDraft, exportDraft, setExportDraft, openText, acceptFile };
+  return { importDraft, setImportDraft, exportDraft, setExportDraft, acceptFile };
 }
 
-function closeAfterImport(
-  runtime: AppRuntime,
-  showToast: ShowToast,
-  draft: ImportDraft | null,
-  hasActive: boolean,
-): boolean {
-  if (!draft) return false;
-  try {
-    commitSvgImport(runtime, showToast, draft, hasActive);
-    return true;
-  } catch (error) {
-    showToast(error instanceof Error ? error.message : 'Import failed.', 'warn');
-    return false;
-  }
+function renderSvgChrome(params: {
+  readonly inputRef: RefObject<HTMLInputElement | null>;
+  readonly acceptFile: (file: File) => void;
+  readonly runtime: AppRuntime;
+  readonly showToast: ShowToast;
+  readonly partMode: boolean;
+  readonly hoverName: string | null;
+  readonly importDraft: ImportDraft | null;
+  readonly setImportDraft: (draft: ImportDraft | null) => void;
+  readonly exportDraft: ExportDraft | null;
+  readonly setExportDraft: (draft: ExportDraft | null) => void;
+}): ReactElement {
+  const showLazyChrome =
+    params.hoverName !== null || params.importDraft !== null || params.exportDraft !== null;
+  return (
+    <>
+      <input
+        ref={params.inputRef}
+        type="file"
+        accept=".svg,image/svg+xml"
+        hidden
+        data-testid="svg-open-input"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (file) params.acceptFile(file);
+        }}
+      />
+      {showLazyChrome ? (
+        <LazySvgTransferChrome
+          runtime={params.runtime}
+          showToast={params.showToast}
+          partMode={params.partMode}
+          hoverName={params.hoverName}
+          importDraft={params.importDraft}
+          setImportDraft={params.setImportDraft}
+          exportDraft={params.exportDraft}
+          setExportDraft={params.setExportDraft}
+        />
+      ) : null}
+    </>
+  );
 }
 
-/** Desktop SVG import dialog, export dialog, file input, and canvas-drop overlay. */
+/** Desktop SVG import/export triggers, file input, and lazy-loaded dialog chrome. */
 export function useSvgTransfer(
   runtime: AppRuntime,
   showToast: ShowToast,
@@ -109,20 +148,27 @@ export function useSvgTransfer(
   const drafts = useSvgDrafts(runtime, showToast, modeRef);
   const { acceptFile, setExportDraft, setImportDraft } = drafts;
   const hoverName = useSyncExternalStore(subscribeSvgHover, getSvgHover);
-  const doc = useSyncExternalStore(runtime.store.subscribe, runtime.store.getDocument);
 
   const beginPicker = useCallback(() => {
+    void loadSvgFeature().catch(() => undefined);
     void pickSvgFile(inputRef.current).then((file) => {
       if (file) acceptFile(file);
     });
   }, [acceptFile]);
   const beginExport = useCallback(() => {
-    const sketch = exportSketchNow(runtime, selectedRef.current);
-    if (!sketch) {
-      showToast('Open a sketch before exporting SVG.', 'warn');
-      return;
-    }
-    setExportDraft({ ...sketch, unit: 'mm', construction: 'omit' });
+    void loadSvgFeature().then(
+      (mod) => {
+        const sketch = mod.exportSketchNow(runtime, selectedRef.current);
+        if (!sketch) {
+          showToast('Open a sketch before exporting SVG.', 'warn');
+          return;
+        }
+        setExportDraft({ ...sketch, unit: 'mm', construction: 'omit' });
+      },
+      () => {
+        showToast('SVG tools could not be loaded.', 'warn');
+      },
+    );
   }, [runtime, setExportDraft, showToast]);
 
   useEffect(() => {
@@ -136,41 +182,21 @@ export function useSvgTransfer(
     };
   }, [acceptFile, beginExport, beginPicker, desktop]);
 
-  const applyImport = (): void => {
-    if (closeAfterImport(runtime, showToast, drafts.importDraft, doc.activeSketchId !== null)) {
-      setImportDraft(null);
-    }
-  };
-  const applyExport = (): void => {
-    const file = drafts.exportDraft ? commitSvgExport(runtime, drafts.exportDraft) : null;
-    if (!file) {
-      showToast('Open a sketch before exporting SVG.', 'warn');
-      return;
-    }
-    void saveSvgText(file.name, file.svg).then((result) => {
-      if (result !== 'abort') showToast(`Exported ${file.name}`);
-    });
-    setExportDraft(null);
-  };
-
   if (!desktop) return { chrome: null, beginPicker, beginExport };
   return {
     beginPicker,
     beginExport,
-    chrome: (
-      <SvgTransferChrome
-        inputRef={inputRef}
-        onFile={acceptFile}
-        hoverName={hoverName}
-        targetLabel={importTargetLabel(doc, mode === 'part')}
-        importDraft={drafts.importDraft}
-        hasActive={doc.activeSketchId !== null}
-        setImportDraft={setImportDraft}
-        onApplyImport={applyImport}
-        exportDraft={drafts.exportDraft}
-        setExportDraft={setExportDraft}
-        onApplyExport={applyExport}
-      />
-    ),
+    chrome: renderSvgChrome({
+      inputRef,
+      acceptFile,
+      runtime,
+      showToast,
+      partMode: mode === 'part',
+      hoverName,
+      importDraft: drafts.importDraft,
+      setImportDraft,
+      exportDraft: drafts.exportDraft,
+      setExportDraft,
+    }),
   };
 }
