@@ -4,6 +4,10 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-04
 
+- **Design: Offset from the host face, approaches A and C** (new folder `design/offset-tool/`, frames `offset-01` to `-04`, source `offset_tool_v2.py`).
+  - A: a sketch on a face brings the face outline in as dashed, locked reference lines (linked on planar faces, fixed copy with a warning chip otherwise). C: the Dimension tool measures from a sketch line to a reference edge or point as a driving solver dimension.
+  - Updated `design/README.md` (new row) and `design/DESIGN.md` §15 (decision entry; guesses G1 to G5 RESOLVED).
+  - _Why:_ the owner picked approaches A then C for building. _Old files:_ none.
 - **Security: bump `cross-spawn` 7.1.0 → 7.1.2 in `app/package-lock.json` (plain `npm audit fix`, lockfile only).** Clears the new high advisory GHSA-w3gc-668g-rf8f that failed the `npm audit --audit-level=high` CI step on `main`. The 4 moderate `workbox-build` / `glob` / `minimatch` advisories are left alone (their only fix is a breaking `--force` downgrade).
   - _Why:_ keep CI green on `main`. _Old files:_ none.
 - **Feature: Revolve solid tool** (frame `design/solid-tools/mockups/solid-10-revolve-panel.png`, Q28 to Q32 resolved at defaults).
