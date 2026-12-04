@@ -1,11 +1,8 @@
 import { setDisplayUnitCommand } from '@3da/core';
 import type { FileActionsMenuProps } from '@3da/ui';
-import { shareOrDownloadFile } from '@3da/io';
 import type { AppRuntime } from '../runtime';
+import { requireFileTransfer } from './fileTransferLoader';
 import {
-  buildMeshExport,
-  buildProjectArchive,
-  buildStepExport,
   duplicateOpenProject,
   openStoredProject,
   startNewProject,
@@ -25,35 +22,6 @@ export type FileMenuDraft = {
   readonly onAbout: () => void;
 };
 
-async function exportArchive(
-  runtime: AppRuntime,
-  showToast: ShowToast,
-  shared: boolean,
-): Promise<void> {
-  const file = buildProjectArchive(runtime);
-  const mode = await shareOrDownloadFile(file);
-  await runtime.storage.markExported(runtime.store.getDocument().id);
-  if (shared) {
-    showToast(mode === 'share' ? 'Share sheet opened' : `Exported ${file.name}`);
-    return;
-  }
-  showToast(`Exported ${file.name}`);
-}
-
-async function exportMesh(
-  runtime: AppRuntime,
-  showToast: ShowToast,
-  format: 'stl' | '3mf',
-): Promise<void> {
-  const file = buildMeshExport(runtime, format);
-  if (!file) {
-    showToast('Nothing to export. Import or extrude a solid first.', 'warn');
-    return;
-  }
-  await shareOrDownloadFile(file);
-  showToast(`Exported ${file.name}`);
-}
-
 /** Builds Settings/Files menu file-command callbacks from session state. */
 export function buildFileMenu(draft: FileMenuDraft): FileActionsMenuProps {
   const { runtime, showToast, run } = draft;
@@ -70,33 +38,32 @@ export function buildFileMenu(draft: FileMenuDraft): FileActionsMenuProps {
     onOpenImport: draft.onOpenImport,
     onExportProject: () => {
       run(async () => {
-        await exportArchive(runtime, showToast, false);
+        const mod = await requireFileTransfer();
+        await mod.exportProjectArchive(runtime, showToast, false);
       }, 'Export failed.');
     },
     onShareProject: () => {
       run(async () => {
-        await exportArchive(runtime, showToast, true);
+        const mod = await requireFileTransfer();
+        await mod.exportProjectArchive(runtime, showToast, true);
       }, 'Share failed.');
     },
     onExportStl: () => {
       run(async () => {
-        await exportMesh(runtime, showToast, 'stl');
+        const mod = await requireFileTransfer();
+        await mod.exportMeshFile(runtime, showToast, 'stl');
       }, 'STL export failed.');
     },
     onExport3mf: () => {
       run(async () => {
-        await exportMesh(runtime, showToast, '3mf');
+        const mod = await requireFileTransfer();
+        await mod.exportMeshFile(runtime, showToast, '3mf');
       }, '3MF export failed.');
     },
     onExportStep: () => {
       run(async () => {
-        const file = await buildStepExport(runtime);
-        if (!file) {
-          showToast('STEP export needs a solid body (Extrude or imported STEP).', 'warn');
-          return;
-        }
-        await shareOrDownloadFile(file);
-        showToast(`Exported ${file.name}`);
+        const mod = await requireFileTransfer();
+        await mod.exportStepFile(runtime, showToast);
       }, 'STEP export failed.');
     },
     onRenameProject: draft.onRenameProject,

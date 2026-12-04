@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactElement } from 'react';
 import type { FileActionsMenuProps, FileMenuProject, FileMenuSnapshot } from '@3da/ui';
-import { ImportSafetyError, type ProjectIndexEntry, type SnapshotMeta } from '@3da/io';
+import type { ProjectIndexEntry, SnapshotMeta } from '@3da/io';
 import type { AppRuntime } from '../runtime';
 import { FileCommandsChrome } from './FileCommandsChrome';
 import { buildFileChromeProps } from './fileChromeProps';
 import { buildFileMenu } from './fileMenuBuilder';
-import { importBytes, type ShowToast } from './projectFileActions';
+import { loadFileTransfer, requireFileTransfer } from './fileTransferLoader';
+import type { ShowToast } from './projectFileActions';
 
 export type ProjectFilesWorkspace = {
   readonly fileMenu: FileActionsMenuProps;
@@ -18,7 +19,7 @@ function formatSnapshotLabel(meta: SnapshotMeta): string {
 }
 
 function asErrorMessage(error: unknown): string {
-  if (error instanceof ImportSafetyError || error instanceof Error) {
+  if (error instanceof Error) {
     return error.message;
   }
   return 'The file operation failed.';
@@ -71,7 +72,8 @@ export function useProjectFiles(runtime: AppRuntime, showToast: ShowToast): Proj
     event.target.value = '';
     if (file) {
       run(async () => {
-        await importBytes(runtime, file.name, new Uint8Array(await file.arrayBuffer()), showToast);
+        const [mod, buffer] = await Promise.all([requireFileTransfer(), file.arrayBuffer()]);
+        await mod.importBytes(runtime, file.name, new Uint8Array(buffer), showToast);
       }, 'Import failed.');
     }
   };
@@ -82,6 +84,7 @@ export function useProjectFiles(runtime: AppRuntime, showToast: ShowToast): Proj
     recent: lists.recent,
     snapshots: lists.snapshots,
     onOpenImport: () => {
+      void loadFileTransfer().catch(() => undefined);
       inputRef.current?.click();
     },
     onRenameProject: () => {

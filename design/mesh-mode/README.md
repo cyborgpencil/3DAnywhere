@@ -19,7 +19,7 @@ The frames keep today's look: opaque menus and the current view cube.
 
 ## Build dependency
 
-- **Mesh Mode cannot be built before the plugin refactor** (`ARCHITECTURE.md` §19.3 step 3, approved 2026-12-03 and queued). Initial-load JS has only 2,764 B of headroom, so Mesh Mode must ship as its own lazy chunk.
+- **Mesh Mode cannot be built before the plugin refactor** (`ARCHITECTURE.md` §19.3 step 3, approved 2026-12-03, in progress since 2026-12-04). Mesh Mode must ship as its own lazy chunk; initial-load headroom is in `AGENTS.md` (Bundle caps).
 - **It also needs these steps first:**
   - **The retained renderer (step 4):** a per-element highlight attribute and drag preview. A full scene rebuild is too slow for dragging vertices.
   - **BVH picking and per-body mesh versions (step 5):** vertex and edge picks need a screen-space nearest-element query on top of the BVH.
