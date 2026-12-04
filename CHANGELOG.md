@@ -4,6 +4,8 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-04
 
+- **Features timeline: row names no longer cut to "R." when the panel is narrow.** The name keeps at least 96 px and ends with an ellipsis if it is still too long; the Edit / Suppress / Rollback / Up / Down buttons sit in their own group and wrap below the name instead of squeezing it, and hovering the name shows the full name (plus the failure message on a failed row) in the desktop tooltip. New `timelineName.ts`, `TimelineStrip.test.tsx` (2).
+  - _Why:_ desktop conventions (ellipsis + tooltip, buttons never cover the start of the name); seen on deploy 16 as `R.` for `Revolve 1`. _Old files:_ none.
 - **Design: Offset from the host face, approaches A and C** (new folder `design/offset-tool/`, frames `offset-01` to `-04`, source `offset_tool_v2.py`).
   - A: a sketch on a face brings the face outline in as dashed, locked reference lines (linked on planar faces, fixed copy with a warning chip otherwise). C: the Dimension tool measures from a sketch line to a reference edge or point as a driving solver dimension.
   - Updated `design/README.md` (new row) and `design/DESIGN.md` §15 (decision entry; guesses G1 to G5 RESOLVED).

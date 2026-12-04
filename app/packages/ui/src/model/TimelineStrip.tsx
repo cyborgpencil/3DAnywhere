@@ -1,6 +1,7 @@
 import type { Feature, FeatureStatus, RollbackTarget } from '@3da/core';
 import type { ReactElement, MouseEvent } from 'react';
 import { UiIcon } from '../components/Icons';
+import { nameTooltip } from './timelineName';
 import './model-chrome.css';
 
 export type TimelineFeatureStatus = {
@@ -61,7 +62,7 @@ function TimelineActions(props: {
   };
   const { feature } = props;
   return (
-    <>
+    <div className="timeline-item__actions" data-testid={`timeline-actions-${feature.id}`}>
       {feature.kind === 'move' || feature.kind === 'split' ? null : (
         <button
           type="button"
@@ -124,7 +125,7 @@ function TimelineActions(props: {
       >
         Down
       </button>
-    </>
+    </div>
   );
 }
 
@@ -159,6 +160,8 @@ export function TimelineStrip(props: TimelineStripProps): ReactElement | null {
             <button
               type="button"
               className="timeline-item__name"
+              data-tooltip={nameTooltip(feature.name, failed ? featStatus.message : undefined)}
+              data-testid={`timeline-name-${feature.id}`}
               onClick={() => {
                 props.onSelect(feature.id);
               }}

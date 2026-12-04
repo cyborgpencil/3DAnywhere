@@ -107,6 +107,7 @@
 
 .timeline-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   width: 100%;
@@ -137,8 +138,10 @@
 }
 
 .timeline-item__name {
-  flex: 1;
-  min-width: 0;
+  /* The name keeps at least 96px; when the row is narrow the buttons wrap below it. */
+  flex: 1 1 96px;
+  min-width: 96px;
+  max-width: 100%;
   min-height: 24px;
   display: inline-flex;
   align-items: center;
@@ -164,6 +167,13 @@
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
+}
+
+.timeline-item__actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+  margin-left: auto;
 }
 
 .timeline-item__btn {
