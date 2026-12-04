@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-03
 
+- **Design folder for Mesh Mode** (design and docs only; no app code). New `design/mesh-mode` (6 desktop frames: the `Sketch / Part / Mesh` switch and empty state, vertex / edge / face selection, the Mesh tools rail with the Add menu, and Extrude face with its slide-out panel). The generator is `mockups/mesh_mode_v2.py`; PNGs are git-ignored. The frames are listed in `design/README.md` as approved (not built). `design/DESIGN.md` §15 lists the decided guesses and 16 open questions. `design/mesh-mode/README.md` holds the architecture notes and follow-ups.
+  - _Why:_ the owner approved the Mesh Mode frames and guesses; a design folder comes before code. The build waits for the plugin refactor (`ARCHITECTURE.md` §19.3 step 3, approved and queued), then the retained renderer and BVH picking. _Old files:_ none; the docs and frames that show the two-way `Sketch / Part` switch are unchanged until the build (follow-ups in the folder README).
+
 - **Owner decisions recorded** (docs only; no app change). `AGENTS.md` §6: during night ops, after landing, deploy current `main` to production unless the owner says otherwise. The 900,000 B total precached JS cap is owner-approved (the guess wording is removed in `AGENTS.md`, `ARCHITECTURE.md`, `DEV-WORKFLOW.md` and the `check-budgets.ts` comment). The 12 frames in `design/sketch-tools`, `design/svg-wider` and `design/motion` are approved with their stated guesses (Shapes and Modify rail flyouts, elliptical arcs imported as splines, offset with no live link, linear-only in-betweens); `design/DESIGN.md` §15 moves them from open questions to decisions and `design/README.md` lists them as not built.
   - _Why:_ the owner approved these on 2026-12-03. _Old files:_ none.
 

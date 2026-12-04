@@ -384,6 +384,47 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 
 ### Decided
 
+- **2026-12-03 (owner) — Mesh Mode (frames `mesh-mode-01` to `-06`, approved with every guess below; design only, built after the plugin refactor, `design/mesh-mode/README.md`):**
+  - **Mode:**
+    - **Switch:** a third segment, `Sketch / Part / Mesh`, in the same top-of-rail slot.
+    - **What it edits:** mesh bodies only: new primitives, imported STL / 3MF, and converted copies.
+    - **Solids:** shown dimmed (about 30%), locked and not pickable. No booleans between mesh and solid.
+    - **Leaving:** leaving with an unapplied tool asks Apply / Discard.
+    - **Status pill:** reads `<Project> · Mesh · <Tool>`.
+    - **Bodies:** a mesh body has no tab of its own; it is an Outliner row, not on the timeline.
+  - **Convert:** `Convert Part N to mesh…` (from the empty-state card, the Outliner row menu or the canvas menu) makes a mesh **copy** from the current tessellation. The solid is untouched. The copy cannot go back to a solid or export STEP.
+  - **Empty state:** a hint card (not a dialog) when no mesh body exists; only Add is live.
+  - **Select panel:**
+    - Sits under the status pill: `Body · Vertex (1) · Edge (2) · Face (3)` and an `X-ray` toggle (off by default; when off, only elements visible from the camera can be picked).
+    - The modes are exclusive (Part keeps its combinable filters). `Tab` toggles Body and the last sub-element mode.
+    - Switching mode converts the selection the Blender way.
+  - **Selecting:**
+    - Click selects, Shift+click adds, Ctrl/Cmd+click toggles, click on empty space clears, and Ctrl+A selects all in the current mode.
+    - Box select works as in Part mode.
+    - In Edge mode, Alt+click selects an edge loop and Shift+Alt+click adds one.
+    - Imported STL faces select as single triangles.
+  - **Looks:**
+    - **Selection:** turquoise; hover is white with a soft halo.
+    - **Vertex dots:** 3 px dark with a light ring; 5 px turquoise when selected.
+    - **Edges:** a selected edge is 3.6 px turquoise.
+    - **Faces:** a selected face has a turquoise fill (42%) and outline; face-centre dots mark the faces.
+    - **Wire overlay:** on by default.
+    - **Info label:** for example `Face N · quad · 256 mm² · normal +Z`, plus a count chip.
+  - **Move:** `G` moves the selected elements with the existing gizmo at the selection centre. Rotate and Scale stay disabled.
+  - **Tools:**
+    - **Left rail:** Add, Extrude, Subdivide, Merge, Delete. Inset, Bevel, Loop cut and Bridge are dimmed as coming later.
+    - **Enabled by selection:** Merge needs 2+ vertices, Extrude 1+ face, Subdivide a face or an edge. A disabled tool shows a tooltip, for example `Extrude: select a face first`.
+  - **Add (`Shift+A`):**
+    - Cube, Sphere (UV), Cylinder and Plane. Cone and Torus are later.
+    - Click the grid or a face to place, drag to size (type a number to set it). Segment counts are in the slide-out panel.
+    - Defaults: Sphere 16 × 8, Cylinder 16, Cube and Plane 1 × 1. The new body is `Mesh N`.
+  - **Extrude (`E`):**
+    - Panel: Distance, Direction `Normal | Z`, Faces `Region | Each`, and the result counts.
+    - Preview: turquoise for the moved face and the new walls; an orange drag arrow with the distance.
+  - **Subdivide (no key):** splits faces into 4, or splits edges at their midpoints. Panel field `Cuts` (default 1).
+  - **Merge (`Alt+M`; `M` stays Measure):** At centre, At first, or By distance (0.01 mm).
+  - **Delete:** a vertex or an edge removes its faces; a face removes only the face.
+  - **Mesh tool card:** a left slide-out panel with a context line, values and one ✗ Cancel / ✓ OK pair, and no tool-name heading. One ✓ OK is one undo step.
 - **2026-12-03 (owner) — Planned sketch tools, wider SVG and motion approved:** the 12 frames (`sketch-tools-01` to `-06`, `svg-wider-01` to `-03`, `motion-01` to `-03`) are approved with their stated guesses, including the Shapes and Modify rail flyouts, elliptical arcs imported as splines, offset with no live link, and linear-only in-betweens. Nothing is built yet; the details below are the approved design:
   - **Sketch tools** (`sketch-tools-01` to `-06`): two new left-rail groups, **Shapes** (Polygon `P`, Ellipse `E`, Spline `S`) and **Modify** (Offset `O`, Trim `T`, Mirror `M`), each a flyout on the rail button; the right-rail `Spline` button starts the same Spline tool. Every tool uses the §5 popup rules (size, location, options, ✗ Cancel and ✓ OK, the tool stays on).
     - **Polygon:** regular only, 3 to 64 sides (Up / Down changes them), made of lines with equal-length and on-circle constraints; Fit is Inscribed (radius to a corner) or Circumscribed.
@@ -432,6 +473,23 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 
 _The desktop and Step 2 to 7 guess lists below that the owner confirmed as built on 2026-12-02 are marked in the Decided list above; entries still tagged "to confirm" stay open until they are listed there._
 
+- **Mesh Mode (2026-12-03; the defaults below are the approved guesses and stay in place until answered):**
+  - Q1. Mesh as a third mode rather than a rail group inside Part? Default: third mode.
+  - Q2. Convert makes a copy and keeps the solid, rather than replacing it? Default: copy.
+  - Q3. Body / Vertex / Edge / Face exclusive? Default: exclusive.
+  - Q4. `1` / `2` / `3` for Vertex / Edge / Face and `Tab` for Body? Default: yes.
+  - Q5. X-ray off by default, with the toggle in the Select panel (or in the Show menu)? Default: off, panel.
+  - Q6. Add Inset or Bevel to the first tool set? Default: later.
+  - Q7. Merge on `Alt+M` because `M` is Measure? Default: yes.
+  - Q8. Mesh tools in a left slide-out panel or the floating card next to the rail? Default: the slide-out. Not designed yet: whether the panel stays open after ✓ OK, and whether the tool then switches to Select.
+  - Q9. `Select coplanar` for imported STL triangles in the first version? Default: later.
+  - Q10. Should context-disabled tools look different from coming-later tools? Default: same dimmed look plus a tooltip.
+  - Q11. Mesh ops on the feature timeline later (parametric)? Default: no; destructive edits with undo.
+  - Q12. Undo storage for mesh edits: copy-on-write versions or an op log with inverse deltas? Default: copy-on-write; revisit with the perf harness.
+  - Q13. New core-level package name (guess `@3da/mesh`) and feature folder `features/mesh-mode`? Default: yes.
+  - Q14. Mesh ops on the main thread up to about 50k triangles and in a worker above that? Default: yes, once the compute-worker contract exists.
+  - Q15. Does the `SIZE` slider scale vertex dots and edge width? Default: yes.
+  - Q16. Solids shown dimmed in Mesh Mode by default, with a Show toggle to hide them? Default: shown dimmed.
 - **Frames drawn 2026-12-02 (proposals; any guess below can be changed):**
   - **Extrude** (`extrude-01`, `-02`): `Enter` accepts and `Esc` cancels; the preview follows typing; no on-canvas depth arrow (unchanged); the dialog title shows the sketch and profile count.
   - **Selection** (`selection-01`, `-02`): hover lights the item under the cursor; the filter bar sits top left of the canvas; a chip shows the selected item and its area; window box (left to right) selects what is fully inside, crossing box (right to left) selects what it touches; Shift+click adds or removes.
