@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-04
 
+- **Docs: plane-only face naming and the solid tools defaults RESOLVED** (owner decision 2026-12-04). `ARCHITECTURE.md` §18 item 28 (plane-only face naming, approved for v1) and `DESIGN.md` §15 solid tools Q1 to Q27 (defaults kept) are marked RESOLVED.
+  - _Why:_ record the owner's decision. _Old files:_ none.
+
 - **Feature: sketch on a selected face** (plane-only persistent references, `ARCHITECTURE.md` §18 item 28).
   - *Kernel role tagging (`occt-worker` rebuild + `FakeKernel`):* propagates sketch segment `entityId` through `ProfileSegmentMm` (`packages/sketch`, `packages/kernel`); tags `Extrude` and `Cut` planar faces with `cap:start`, `cap:end`, and `side:<sketch entity id>` plus per-face plane (`originMm`, `normal`, `xAxis`) and normalized triangle-index `faceGroups` in `solidFaceTags.ts`, `solidRebuild.ts`, `solidIo.ts`, `rebuild/faceTagging.ts`, `fake/faceGeometry.ts`, `fake/featureShapes.ts`, and `fake/fakeKernel.ts` (no changes to `occtAppKernel.ts`, `occtWorkerBridge.ts`, worker init, or `packages/render`).
   - *Feature module (`app/packages/features/sketch-on-face`):* adds `resolveFacePlane`, `resolveFacePlaneStatus`, `matchPickedFace` (`1e-6` rad normal, `1e-4` mm offset, earliest history match including coplanar downstream Cut/Boolean results), `evaluateSelectedFaceForSketch` (enables 1 planar tagged face; dims body/curved/multi-selection as `"pick a planar face"` and untagged planar faces as `"face has no stable reference yet"`), `extractFaceBoundarySegments`, `findFaceIdForPlane`, and `buildCreateSketchOnFaceCommands`.

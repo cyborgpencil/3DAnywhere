@@ -482,7 +482,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 
 ### Open questions
 
-- **Solid tools (2026-12-04; frames `solid-01` to `-09`, `design/solid-tools/`; the owner lifted the design-only hold on 2026-12-04 and asked for a build, so the defaults below are the working guesses until answered):**
+- **Solid tools (2026-12-04; frames `solid-01` to `-09`, `design/solid-tools/`; the owner lifted the design-only hold on 2026-12-04 and asked for a build; **RESOLVED 2026-12-04: the owner kept the Q1 to Q27 defaults below**):**
   - Card and preview guesses: Boolean shows the real result with the tool as an orange dashed ghost (turquoise = target); one OK adds one timeline row and one undo step; Extrude's Result row stays as the quick path; Union of non-touching bodies applies with a warning (compound result).
   - **No Boolean between a mesh and a solid** (guess, matches the approved Mesh Mode rule); convert the solid to a mesh copy first.
   - Keys are bound only when the tool is built and listed in §14 (Part mode only): `B` Boolean first.
@@ -513,7 +513,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
   - Q25. Hole (frame `solid-09`): Type Simple first, with Counterbore and Countersink rows added in the same tool? Default: all three in v1, Simple selected.
   - Q26. Hole default diameter 6.40 mm (M6 clearance) and Depth Through all? Default: yes.
   - Q27. One Hole feature cuts all its points as one timeline row and one undo step, with the points stored in the face's plane? Default: yes.
-  - **Sketch on face guesses (2026-12-04, to confirm):** plane-only face naming (`1e-6` rad normal, `1e-4` mm offset) tagging `Extrude` and `Cut` planar faces with `cap:start`, `cap:end`, and `side:<sketch entity id>`; up to 4 rebuild convergence passes when upstream `Extrude` / `Cut` / `Move` changes shift downstream face-based sketch planes; key `S` creates a sketch on the selected face in Part mode only (unbound in Sketch mode / reserved for Spline); right-click `New sketch on face (S)` added on face selection; projected source boundary drawn as dashed white `#e9ecef` SVG reference outline; broken/suppressed/rolled-back source plane shows both the `Sketch plane` error strip and warning `StatusPill`; `Change…` plane re-pick UI deferred to a follow-up.
+  - **Sketch on face guesses (2026-12-04; plane-only face naming RESOLVED 2026-12-04, approved for v1; the rest to confirm):** plane-only face naming (`1e-6` rad normal, `1e-4` mm offset) tagging `Extrude` and `Cut` planar faces with `cap:start`, `cap:end`, and `side:<sketch entity id>`; up to 4 rebuild convergence passes when upstream `Extrude` / `Cut` / `Move` changes shift downstream face-based sketch planes; key `S` creates a sketch on the selected face in Part mode only (unbound in Sketch mode / reserved for Spline); right-click `New sketch on face (S)` added on face selection; projected source boundary drawn as dashed white `#e9ecef` SVG reference outline; broken/suppressed/rolled-back source plane shows both the `Sketch plane` error strip and warning `StatusPill`; `Change…` plane re-pick UI deferred to a follow-up.
 
   - **Solid Boolean build guesses (2026-12-04, `feat/solid-tools-boolean`):**
     - Default Boolean operation is `Union` (first segmented button) when opening the card (`Union | Subtract | Intersect`), and `Keep tools` defaults to `Off`.
