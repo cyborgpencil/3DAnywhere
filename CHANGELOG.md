@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-04
 
+- **Fix: Outliner constraint rows sit under their sketch** (owner-approved 2026-12-04). A sketch's constraint list (`horizontal ×`, `vertical ×`, …) floated at a fixed 28 px inset below the tree, looking like loose rows. It is now indented one level under the sketch row (lined up with a child row's name), labels are sentence case (`Horizontal`, `Vertical`), and the delete `×` is a 28 px icon button in the row-menu column with a `Delete <label>` tooltip (`ui/outliner/constraintRows.ts`, `OutlinerRowView.tsx`, `outliner.css`). Unit test `constraintRows.test.ts`. Initial-load JS 198,294 B, total precached 538,681 B (UI-only change, a few bytes).
+  - _Why:_ the rows read as stray entries not tied to any node. _Old files:_ none.
+
 - **Solid Boolean tool (`Union`, `Subtract`, `Intersect`)** (`app/packages/features/boolean/`, frame `solid-02`, Part mode).
   - **Core & project archive:** added `BooleanFeature` (`kind: 'boolean'`, `operation: 'union' | 'subtract' | 'intersect'`, `targetBodyId`, `toolBodyIds`, `keepTools`) to `@3da/core` (`document/types.ts`, `updateBooleanFeatureCommand`, `duplicateNodeCommand` target/tool remapping, `buildDuplicateBodyCommands` skip) and `.3da` validation in `packages/io/src/project/archive.ts`.
   - **Kernel replay:** replayed solid Booleans in both the OCCT worker (`solidBoolean.ts` / `solidRebuild.ts`, using `replicad` `fuse`/`cut`/`intersect`) and `FakeKernel` (`booleanShape.ts` / `fakeKernel.ts`). Results preserve `targetBodyId`, consume tools unless `keepTools` is `On`, succeed with a feature `'warning'` report on disjoint `Union` compounds (keeping `RebuildResult.status === 'ok'`), and roll back to last good solids on failure.

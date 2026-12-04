@@ -3,6 +3,7 @@ import type { NodeId } from '@3da/core';
 import type { OutlinerRow } from './types';
 import { UiIcon } from '../components/Icons';
 import { handleMenuKeyDown, useDialogAutoFocus } from '../popups/dialogHooks';
+import { constraintIndentPx, formatConstraintLabel } from './constraintRows';
 import type { OutlinerPanelProps } from './OutlinerPanel';
 
 type RowMenuAction = {
@@ -156,6 +157,43 @@ function RowName(props: {
   );
 }
 
+/** A sketch's constraint list, indented one level under the sketch row. */
+function ConstraintRows(props: {
+  readonly row: OutlinerRow;
+  readonly panel: OutlinerPanelProps;
+}): ReactElement | null {
+  const { row, panel } = props;
+  if (row.constraints.length === 0) return null;
+  return (
+    <ul
+      className="outliner-constraints"
+      style={{ paddingLeft: constraintIndentPx(row.depth) }}
+      data-testid={`outliner-constraints-${row.id}`}
+    >
+      {row.constraints.map((constraint) => {
+        const label = formatConstraintLabel(constraint.label);
+        return (
+          <li key={constraint.id} className="outliner-constraint">
+            <span className="outliner-constraint__label">{label}</span>
+            <button
+              type="button"
+              className="outliner-row__icon outliner-constraint__delete"
+              data-testid={`outliner-constraint-delete-${constraint.id}`}
+              aria-label={`Delete ${label}`}
+              title={`Delete ${label}`}
+              onClick={() => {
+                panel.onDeleteConstraint(row.id, constraint.id);
+              }}
+            >
+              ×
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** One Outliner row with visibility, lock, name, and a compact action menu. */
 export function OutlinerRowView(props: {
   readonly row: OutlinerRow;
@@ -215,25 +253,7 @@ export function OutlinerRowView(props: {
         </button>
       </div>
       {panel.menuId === row.id ? <RowMenu row={row} panel={panel} /> : null}
-      {row.constraints.length > 0 ? (
-        <ul className="outliner-constraints" data-testid={`outliner-constraints-${row.id}`}>
-          {row.constraints.map((constraint) => (
-            <li key={constraint.id}>
-              {constraint.label}
-              <button
-                type="button"
-                data-testid={`outliner-constraint-delete-${constraint.id}`}
-                aria-label={`Delete ${constraint.label}`}
-                onClick={() => {
-                  panel.onDeleteConstraint(row.id, constraint.id);
-                }}
-              >
-                ×
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <ConstraintRows row={row} panel={panel} />
     </div>
   );
 }
