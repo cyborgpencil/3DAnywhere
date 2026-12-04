@@ -10,9 +10,10 @@ import {
   type DocumentStore,
 } from '@3da/core';
 import { setGridShown, setSnapEnabled } from '@3da/sketch';
-import { pickWorldSolid, type ModelSelectionRef, type WorldSolidMesh } from '@3da/render';
+import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type { OpenMenuKind } from '@3da/ui';
 import type { AppRuntime } from './runtime';
+import { getLoadedWorldView, loadWorldView } from './world/worldViewLoader';
 
 type Clip =
   | { readonly kind: 'sketch'; readonly entityIds: readonly string[] }
@@ -285,7 +286,12 @@ export function classifyContextTarget(
     if (!ids.includes(hit)) ctx.runtime.sketchSelection.replace([hit]);
     return 'selection';
   }
-  const solidHit = pickWorldSolid({
+  const worldView = getLoadedWorldView();
+  if (!worldView) {
+    void loadWorldView().catch(() => undefined);
+    return 'canvas';
+  }
+  const solidHit = worldView.pickWorldSolid({
     camera: ctx.runtime.store.getCamera(),
     viewport: ctx.runtime.getCanvasSize(),
     pointerPx: position,

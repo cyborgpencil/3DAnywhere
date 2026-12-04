@@ -1,10 +1,5 @@
 import type { CameraState, DisplayUnit } from '@3da/core';
-import {
-  boxSelectWorldSolids,
-  pickWorldSolid,
-  type ModelSelectionRef,
-  type WorldSolidMesh,
-} from '@3da/render';
+import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import {
   ExtrudePanel,
   ModelSelectLayer,
@@ -19,6 +14,7 @@ import {
 import type { ReactElement } from 'react';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
 import type { MoveGizmoSession } from './useMoveGizmoSession';
+import { getLoadedWorldView, loadWorldView, type WorldViewModule } from '../world/worldViewLoader';
 
 export function ModelFilterRail(props: {
   readonly visible: boolean;
@@ -78,16 +74,71 @@ type ModelSelectChromeProps = {
 type ExtrudeDirection = ExtrudeDraft['direction'];
 
 function pickAt(
+  mod: WorldViewModule,
   props: ModelSelectChromeProps,
   point: { readonly x: number; readonly y: number },
 ): ModelSelectionRef | null {
-  return pickWorldSolid({
+  return mod.pickWorldSolid({
     camera: props.camera,
     viewport: props.viewport,
     pointerPx: point,
     solids: props.solids,
     filters: props.filters,
   });
+}
+
+function handleHoverPick(
+  props: ModelSelectChromeProps,
+  point: { readonly x: number; readonly y: number },
+): void {
+  const mod = getLoadedWorldView();
+  if (!mod) {
+    void loadWorldView().catch(() => undefined);
+    return;
+  }
+  props.onHoverHit?.(pickAt(mod, props, point));
+}
+
+function handleTapPick(
+  props: ModelSelectChromeProps,
+  point: { readonly x: number; readonly y: number },
+  mode: ModelSelectMode,
+): void {
+  const apply = (mod: WorldViewModule): void => {
+    const hit = pickAt(mod, props, point);
+    props.onSelectHits(hit === null ? [] : [hit], mode);
+  };
+  const mod = getLoadedWorldView();
+  if (mod) {
+    apply(mod);
+  } else {
+    void loadWorldView().then(apply, () => undefined);
+  }
+}
+
+function handleBoxPick(
+  props: ModelSelectChromeProps,
+  box: { readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number },
+  mode: ModelSelectMode,
+): void {
+  const apply = (mod: WorldViewModule): void => {
+    props.onSelectHits(
+      mod.boxSelectWorldSolids({
+        camera: props.camera,
+        viewport: props.viewport,
+        box,
+        solids: props.solids,
+        filters: props.filters,
+      }),
+      mode,
+    );
+  };
+  const mod = getLoadedWorldView();
+  if (mod) {
+    apply(mod);
+  } else {
+    void loadWorldView().then(apply, () => undefined);
+  }
 }
 
 export function ModelSelectChrome(props: ModelSelectChromeProps): ReactElement {
@@ -117,26 +168,16 @@ export function ModelSelectChrome(props: ModelSelectChromeProps): ReactElement {
       enabled={props.selectEnabled}
       multi={props.multi}
       onHover={(point) => {
-        props.onHoverHit?.(pickAt(props, point));
+        handleHoverPick(props, point);
       }}
       onHoverEnd={() => {
         props.onHoverHit?.(null);
       }}
       onTap={(point, mode) => {
-        const hit = pickAt(props, point);
-        props.onSelectHits(hit === null ? [] : [hit], mode);
+        handleTapPick(props, point, mode);
       }}
       onBox={(box, mode) => {
-        props.onSelectHits(
-          boxSelectWorldSolids({
-            camera: props.camera,
-            viewport: props.viewport,
-            box,
-            solids: props.solids,
-            filters: props.filters,
-          }),
-          mode,
-        );
+        handleBoxPick(props, box, mode);
       }}
     />
   );

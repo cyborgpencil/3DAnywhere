@@ -1,7 +1,6 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { CameraState, ProjectDocument, Vec3Mm } from '@3da/core';
 import {
-  computeGizmoScreenLayout,
   computeSelectionPivot,
   resolveSnapStepMm,
   type GizmoAxis,
@@ -19,6 +18,11 @@ import type {
   MoveReadoutOverlay,
 } from '@3da/ui';
 import type { AppRuntime } from '../runtime';
+import {
+  getLoadedWorldView,
+  loadWorldView,
+  subscribeWorldViewLoaded,
+} from '../world/worldViewLoader';
 import { applyMoveDelta } from './moveAdapter';
 import {
   axisForHandle,
@@ -176,6 +180,7 @@ function executeOpenMove(deps: MoveGizmoSessionDeps, st: MoveState, pivot: Vec3M
     return;
   }
   deps.onBeforeOpen();
+  void loadWorldView().catch(() => undefined);
   st.resetTransient();
   st.setPivotMm(pivot);
   st.setTargetHandleIds(handles);
@@ -256,13 +261,14 @@ function useMoveDerivedView(
   st: MoveState,
   currentPivotMm: Vec3Mm | null,
 ) {
+  const worldView = useSyncExternalStore(subscribeWorldViewLoaded, getLoadedWorldView);
   const snapStepMm = resolveSnapStepMm(st.snapMode, deps.gridSizeMm, st.modifiers);
   const layout = useMemo(
     () =>
-      st.open && currentPivotMm
-        ? computeGizmoScreenLayout(currentPivotMm, deps.camera, deps.viewport)
+      st.open && currentPivotMm && worldView
+        ? worldView.computeGizmoScreenLayout(currentPivotMm, deps.camera, deps.viewport)
         : null,
-    [currentPivotMm, deps.camera, deps.viewport, st.open],
+    [currentPivotMm, deps.camera, deps.viewport, st.open, worldView],
   );
   const hasNonZeroDelta =
     Math.abs(st.deltaMm.x) > 1e-6 || Math.abs(st.deltaMm.y) > 1e-6 || Math.abs(st.deltaMm.z) > 1e-6;

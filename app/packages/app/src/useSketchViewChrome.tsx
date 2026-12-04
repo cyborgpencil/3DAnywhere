@@ -1,11 +1,6 @@
 import { useMemo, useRef, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
 import { formatLength, type CameraState, type NodeId, type ProjectDocument } from '@3da/core';
-import {
-  WorldViewCanvas,
-  type ModelSelectionRef,
-  type MoveGizmoRenderState,
-  type WorldSolidMesh,
-} from '@3da/render';
+import type { ModelSelectionRef, MoveGizmoRenderState, WorldSolidMesh } from '@3da/render';
 import {
   NewSketchPanel,
   ShortcutHelp,
@@ -29,6 +24,7 @@ import {
   applySetProjection,
 } from './sketchViewCubeHandlers';
 import { buildWorldSketchModel } from './worldSketchBuilder';
+import { LazyWorldViewCanvas } from './world/LazyWorldViewCanvas';
 
 function buildViewTools(deps: {
   readonly runtime: AppRuntime;
@@ -122,6 +118,7 @@ export function useSketchViewChrome(deps: {
   readonly viewport: { readonly width: number; readonly height: number };
   readonly gridSizeMm: number;
   readonly viewMode: 'sketch' | '3d-view';
+  readonly uiMode?: 'sketch' | 'part' | undefined;
   readonly newSketchOpen: boolean;
   readonly onCreateSketchOnPlane: (plane: 'XY' | 'XZ' | 'YZ') => void;
   readonly onCloseNewSketch: () => void;
@@ -193,8 +190,9 @@ function renderWorldUnderlay(
 ): ReactElement {
   return (
     <>
-      <WorldViewCanvas
+      <LazyWorldViewCanvas
         visible={deps.viewMode === '3d-view'}
+        preloadNow={deps.uiMode === 'part'}
         camera={camera}
         viewport={viewport}
         frame={model.renderFrame}
@@ -286,6 +284,7 @@ export function useRailAndViewChrome(deps: {
   };
   readonly openMenu: OpenMenuKind;
   readonly setOpenMenu: (fn: OpenMenuKind | ((c: OpenMenuKind) => OpenMenuKind)) => void;
+  readonly uiMode?: 'sketch' | 'part' | undefined;
   readonly railCallbacks: {
     readonly onCreateSketchOnPlane: (plane: 'XY' | 'XZ' | 'YZ') => void;
   };
@@ -331,6 +330,7 @@ export function useRailAndViewChrome(deps: {
       deps.setOpenMenu('none');
     },
     viewMode,
+    uiMode: deps.uiMode,
     newSketchOpen: deps.openMenu === 'new-sketch',
     onCreateSketchOnPlane: deps.railCallbacks.onCreateSketchOnPlane,
     onCloseNewSketch: () => {

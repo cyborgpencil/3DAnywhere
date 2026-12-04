@@ -3,9 +3,7 @@ import { displayToMm, type CameraState, type ProjectDocument, type Vec3Mm } from
 import {
   computeGizmoDragDelta,
   computeGizmoHandleStartHit,
-  pickGizmoHandle,
   resolveSnapStepMm,
-  screenRayAt,
   type GizmoAxis,
   type GizmoHandleId,
   type GizmoModifiers,
@@ -14,6 +12,7 @@ import {
   type WorldSolidMesh,
 } from '@3da/render';
 import { parseNumberPadValue } from '@3da/ui';
+import { getLoadedWorldView, loadWorldView } from '../world/worldViewLoader';
 import { axisForHandle } from './moveGizmoFormat';
 
 export const ZERO_DELTA: Vec3Mm = { x: 0, y: 0, z: 0 };
@@ -109,6 +108,11 @@ export function useDragKeyboardCapture(args: {
       args.setModifiers(modifiers);
       const drag = args.dragRef.current;
       if (!drag || args.typedBufferRef.current !== null) return;
+      const mod = getLoadedWorldView();
+      if (!mod) {
+        void loadWorldView().catch(() => undefined);
+        return;
+      }
       const step = resolveSnapStepMm(args.snapMode, args.gridSizeMm, modifiers);
       args.setDeltaSync(
         computeGizmoDragDelta({
@@ -116,7 +120,7 @@ export function useDragKeyboardCapture(args: {
           startDeltaMm: drag.startDeltaMm,
           startHitWorldMm: drag.startHitWorldMm,
           pivotAtDragStartMm: drag.pivotAtDragStartMm,
-          currentRay: screenRayAt(drag.lastPointerPx, args.camera, args.viewport),
+          currentRay: mod.screenRayAt(drag.lastPointerPx, args.camera, args.viewport),
           camera: args.camera,
           snapStepMm: step,
         }),
@@ -199,7 +203,12 @@ function startGizmoDrag(
   mods: GizmoModifiers,
 ): boolean {
   if (!args.open || !args.currentPivotMm) return false;
-  const hit = pickGizmoHandle({
+  const mod = getLoadedWorldView();
+  if (!mod) {
+    void loadWorldView().catch(() => undefined);
+    return false;
+  }
+  const hit = mod.pickGizmoHandle({
     pointerPx: point,
     pivotMm: args.currentPivotMm,
     camera: args.camera,
@@ -208,7 +217,7 @@ function startGizmoDrag(
   if (!hit) return false;
   const startHit = computeGizmoHandleStartHit({
     handle: hit,
-    ray: screenRayAt(point, args.camera, args.viewport),
+    ray: mod.screenRayAt(point, args.camera, args.viewport),
     pivotMm: args.currentPivotMm,
     camera: args.camera,
   });
@@ -241,6 +250,11 @@ function updateGizmoDrag(
   args.setPointerPx(point);
   args.setModifiers(mods);
   if (args.typedBufferRef.current !== null) return;
+  const mod = getLoadedWorldView();
+  if (!mod) {
+    void loadWorldView().catch(() => undefined);
+    return;
+  }
   const step = resolveSnapStepMm(args.snapMode, args.gridSizeMm, mods);
   args.setDeltaSync(
     computeGizmoDragDelta({
@@ -248,7 +262,7 @@ function updateGizmoDrag(
       startDeltaMm: drag.startDeltaMm,
       startHitWorldMm: drag.startHitWorldMm,
       pivotAtDragStartMm: drag.pivotAtDragStartMm,
-      currentRay: screenRayAt(point, args.camera, args.viewport),
+      currentRay: mod.screenRayAt(point, args.camera, args.viewport),
       camera: args.camera,
       snapStepMm: step,
     }),
@@ -259,8 +273,13 @@ export function useMovePointerHandlers(args: MovePointerDeps) {
   const onHoverPointer = useCallback(
     (point: { x: number; y: number }) => {
       if (!args.open || !args.currentPivotMm || args.dragRef.current) return;
+      const mod = getLoadedWorldView();
+      if (!mod) {
+        void loadWorldView().catch(() => undefined);
+        return;
+      }
       args.setHoveredHandle(
-        pickGizmoHandle({
+        mod.pickGizmoHandle({
           pointerPx: point,
           pivotMm: args.currentPivotMm,
           camera: args.camera,

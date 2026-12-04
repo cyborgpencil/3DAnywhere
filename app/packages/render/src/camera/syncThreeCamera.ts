@@ -1,7 +1,8 @@
 import type { CameraState } from '@3da/core';
 import { OrthographicCamera, PerspectiveCamera, type Camera, type Vector3 } from 'three';
+import { WORLD_VIEW_FOV_DEG } from './constants';
 
-export const WORLD_VIEW_FOV_DEG = 50;
+export { WORLD_VIEW_FOV_DEG } from './constants';
 
 function copyVec(
   target: Vector3,

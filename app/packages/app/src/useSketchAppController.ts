@@ -291,6 +291,7 @@ function useControllerScreenProps(deps: {
     rt,
     openMenu: ui.openMenu,
     setOpenMenu: ui.setOpenMenu,
+    uiMode,
     railCallbacks,
     showToast: deps.showToast,
     solids: modelUi.solids,

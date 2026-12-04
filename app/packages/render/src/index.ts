@@ -1,8 +1,5 @@
-export {
-  syncThreeCamera,
-  createMatchedThreeCamera,
-  WORLD_VIEW_FOV_DEG,
-} from './camera/syncThreeCamera';
+export { WORLD_VIEW_FOV_DEG } from './camera/constants';
+export { syncThreeCamera, createMatchedThreeCamera } from './camera/syncThreeCamera';
 export {
   WorldViewCanvas,
   type WorldViewCanvasProps,
@@ -31,15 +28,11 @@ export {
   GIZMO_SCREEN_LENGTH_PX,
   computeGizmoDragDelta,
   computeGizmoHandleStartHit,
-  computeGizmoScreenLayout,
   computeGizmoWorldLength,
   computeSelectionPivot,
-  pickGizmoHandle,
   projectRayOntoAxis,
   projectRayOntoPlane,
-  projectWorldToScreen,
   resolveSnapStepMm,
-  screenRayAt,
   snapScalarMm,
   type GizmoAxis,
   type GizmoHandleId,
@@ -50,4 +43,10 @@ export {
   type GizmoScreenPoint,
   type GizmoSnapMode,
   type MoveGizmoRenderState,
+} from './gizmo/moveGizmoPure';
+export {
+  computeGizmoScreenLayout,
+  pickGizmoHandle,
+  projectWorldToScreen,
+  screenRayAt,
 } from './gizmo/moveGizmoMath';
