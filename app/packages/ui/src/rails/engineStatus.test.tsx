@@ -1,0 +1,128 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ExtrudePanel, type ExtrudePanelProps } from '../model/ExtrudePanel';
+import { StatusPill, type StatusPillProps } from './StatusPill';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+function byTestId(el: Element, testId: string): HTMLElement | null {
+  for (const child of Array.from(el.children)) {
+    if (child.getAttribute('data-testid') === testId) return child as HTMLElement;
+    const nested = byTestId(child, testId);
+    if (nested) return nested;
+  }
+  return null;
+}
+
+let root: Root | null = null;
+let host: HTMLDivElement | null = null;
+
+function mount(node: React.ReactElement): HTMLDivElement {
+  host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  act(() => {
+    root?.render(node);
+  });
+  return host;
+}
+
+afterEach(() => {
+  act(() => {
+    root?.unmount();
+  });
+  host?.remove();
+  root = null;
+  host = null;
+});
+
+const pillProps: StatusPillProps = {
+  projectName: 'Untitled',
+  contextName: 'Part',
+  uiMode: 'part',
+  viewMode: '3d-view',
+  viewLabel: 'Iso',
+  activeToolLabel: null,
+  hint: '',
+  toast: null,
+};
+
+const noop = (): void => undefined;
+const panelProps: ExtrudePanelProps = {
+  distanceMm: 10,
+  direction: 'positive',
+  operation: 'new',
+  hasExistingBody: false,
+  displayUnit: 'mm',
+  editingFieldKey: null,
+  editingBuffer: '',
+  canApply: false,
+  onOpenField: noop,
+  onPadKey: noop,
+  onPadNext: noop,
+  onPadDone: noop,
+  onDirection: noop,
+  onOperation: noop,
+  onApply: noop,
+  onCancel: noop,
+};
+
+describe('StatusPill 3D engine states', () => {
+  it('says the 3D engine is starting while it loads', () => {
+    const el = mount(<StatusPill {...pillProps} kernelStatus="loading" />);
+    expect(byTestId(el, 'kernel-loading')?.textContent).toBe('Starting 3D engine…');
+  });
+
+  it('shows the plain-words error with a working Retry button', () => {
+    const retry = vi.fn();
+    const el = mount(
+      <StatusPill
+        {...pillProps}
+        kernelStatus="error"
+        kernelError="3D engine is taking too long to start"
+        onRetryKernel={retry}
+      />,
+    );
+    expect(el.textContent).toContain('3D engine is taking too long to start');
+    expect(el.textContent).not.toMatch(/OCCT|120000|worker/);
+    const button = byTestId(el, 'kernel-retry');
+    expect(button?.textContent).toBe('Retry');
+    act(() => {
+      button?.click();
+    });
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ExtrudePanel 3D engine row', () => {
+  it('shows a visible wait while the engine starts', () => {
+    const el = mount(<ExtrudePanel {...panelProps} engineStatus="loading" />);
+    const row = byTestId(el, 'extrude-engine-status');
+    expect(row?.getAttribute('role')).toBe('status');
+    expect(row?.textContent).toContain('Starting 3D engine…');
+  });
+
+  it('offers Retry after a failure and nothing once ready', () => {
+    const retry = vi.fn();
+    const el = mount(
+      <ExtrudePanel
+        {...panelProps}
+        engineStatus="error"
+        engineError="3D engine couldn't start"
+        onRetryEngine={retry}
+      />,
+    );
+    const button = byTestId(el, 'extrude-engine-retry');
+    act(() => {
+      button?.click();
+    });
+    expect(retry).toHaveBeenCalledTimes(1);
+    act(() => {
+      root?.render(<ExtrudePanel {...panelProps} engineStatus="ready" canApply />);
+    });
+    expect(byTestId(el, 'extrude-engine-status')).toBeNull();
+    expect(byTestId(el, 'extrude-engine-retry')).toBeNull();
+  });
+});

@@ -23,6 +23,10 @@ export type ExtrudePanelProps = {
   readonly editingFieldKey: string | null;
   readonly editingBuffer: string;
   readonly canApply: boolean;
+  /** 3D engine state: OK waits for `ready`; the panel says so while it starts or after a failure. */
+  readonly engineStatus?: 'idle' | 'loading' | 'ready' | 'error' | undefined;
+  readonly engineError?: string | null | undefined;
+  readonly onRetryEngine?: (() => void) | undefined;
   readonly editingName?: string | undefined;
   readonly showKeypadButton?: boolean | undefined;
   readonly padVisible?: boolean | undefined;
@@ -194,6 +198,63 @@ function ExtrudeResultSection(props: ExtrudeResultSectionProps): ReactElement | 
   return <OpenSketchResultRows {...props} />;
 }
 
+function EngineStatusRow(props: {
+  readonly status: ExtrudePanelProps['engineStatus'];
+  readonly error: string | null | undefined;
+  readonly onRetry: (() => void) | undefined;
+}): ReactElement | null {
+  if (props.status === 'loading' || props.status === 'idle') {
+    return (
+      <p className="extrude-panel__engine" role="status" data-testid="extrude-engine-status">
+        <span className="extrude-panel__spinner" aria-hidden="true" />
+        Starting 3D engine…
+      </p>
+    );
+  }
+  if (props.status === 'error') {
+    return (
+      <p
+        className="extrude-panel__engine extrude-panel__engine--warn"
+        role="alert"
+        data-testid="extrude-engine-status"
+      >
+        {props.error ?? "3D engine couldn't start"}
+        {props.onRetry ? (
+          <button
+            type="button"
+            className="extrude-panel__retry"
+            data-testid="extrude-engine-retry"
+            onClick={props.onRetry}
+          >
+            Retry
+          </button>
+        ) : null}
+      </p>
+    );
+  }
+  return null;
+}
+
+function ExtrudePanelFooter(props: ExtrudePanelProps): ReactElement {
+  return (
+    <>
+      <EngineStatusRow
+        status={props.engineStatus}
+        error={props.engineError}
+        onRetry={props.onRetryEngine}
+      />
+      <DialogActionButtons
+        cancelTestId="extrude-cancel"
+        applyTestId="extrude-apply"
+        applyDisabled={!props.canApply}
+        readyGlow={props.canApply}
+        onCancel={props.onCancel}
+        onApply={props.onApply}
+      />
+    </>
+  );
+}
+
 /** Main UI v2 floating Extrude card using shared dialog row, segmented, and NumberPad controls. */
 export function ExtrudePanel(props: ExtrudePanelProps): ReactElement {
   const dialogRef = useRef<HTMLElement>(null);
@@ -267,14 +328,7 @@ export function ExtrudePanel(props: ExtrudePanelProps): ReactElement {
         onOperation={props.onOperation}
       />
 
-      <DialogActionButtons
-        cancelTestId="extrude-cancel"
-        applyTestId="extrude-apply"
-        applyDisabled={!props.canApply}
-        readyGlow={props.canApply}
-        onCancel={props.onCancel}
-        onApply={props.onApply}
-      />
+      <ExtrudePanelFooter {...props} />
     </section>
   );
 }

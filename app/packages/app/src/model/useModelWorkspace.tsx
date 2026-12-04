@@ -60,6 +60,7 @@ export type ModelWorkspace = {
   readonly hasExtrudeProfile: boolean;
   readonly kernelStatus: 'idle' | 'loading' | 'ready' | 'error';
   readonly kernelError: string | null;
+  readonly onRetryKernel: () => void;
 };
 
 function toWorldSolids(
@@ -186,6 +187,9 @@ function packModelWorkspace(deps: {
   return buildModelWorkspaceView({
     kernelStatus: s.kernelStatus,
     kernelError: s.kernelError,
+    onRetryKernel: () => {
+      void s.model.kernelHandle.init();
+    },
     draft: extrude.draft,
     openSketch: extrude.draft
       ? sketchIsOpen(runtime, extrude.draft.sketchId)
@@ -238,6 +242,25 @@ function packModelWorkspace(deps: {
   });
 }
 
+/** Loads the kernel client chunk outside sketches; starts the kernel worker on the first Part-mode entry. */
+function useModelEngineStart(
+  activeSketchId: NodeId | null,
+  appMode: 'sketch' | '3d-view' | 'model',
+  kernelHandle: { readonly init: () => Promise<void> },
+): void {
+  useEffect(() => {
+    if (activeSketchId === null) {
+      void loadModelEngine().catch(() => undefined);
+    }
+  }, [activeSketchId]);
+  // The kernel worker starts on the first Part-mode entry (or first kernel use), not at launch.
+  useEffect(() => {
+    if (appMode === 'model') {
+      void kernelHandle.init();
+    }
+  }, [appMode, kernelHandle]);
+}
+
 /** Subscribes to kernel rebuilds and drives Extrude, Move, timeline, and model selection chrome. */
 export function useModelWorkspace(
   runtime: AppRuntime,
@@ -251,11 +274,7 @@ export function useModelWorkspace(
   // Move rows alone never start the kernel: only extrude and cut features build solids.
   const geometryCount = features.filter((feature) => feature.kind !== 'move').length;
   useAutoRebuild(s.doc, s.model.rebuild, geometryCount);
-  useEffect(() => {
-    if (s.doc.activeSketchId === null) {
-      void loadModelEngine().catch(() => undefined);
-    }
-  }, [s.doc.activeSketchId]);
+  useModelEngineStart(s.doc.activeSketchId, s.appMode, s.model.kernelHandle);
 
   const imported = useSyncExternalStore(subscribeImportedBodies, getImportedBodies);
   const solids = useMemo(

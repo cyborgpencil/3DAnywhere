@@ -51,6 +51,7 @@ export type ExtrudePadBindings = {
 export type ModelViewBindings = {
   readonly kernelStatus: 'idle' | 'loading' | 'ready' | 'error';
   readonly kernelError: string | null;
+  readonly onRetryKernel: () => void;
   readonly draft: ExtrudeDraft | null;
   readonly openSketch: boolean;
   readonly hasExistingBody: boolean;
@@ -102,6 +103,9 @@ function createModelChromeRenderer(v: ModelViewBindings) {
       editingBuffer={pad.editingBuffer}
       editingName={v.editingName}
       canApply={v.canApply && !pad.padInvalid}
+      engineStatus={v.kernelStatus}
+      engineError={v.kernelError}
+      onRetryEngine={v.onRetryKernel}
       showKeypadButton={pad.showKeypadButton}
       padVisible={pad.padVisible}
       onTogglePad={pad.onTogglePad}
@@ -237,5 +241,6 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
     hasExtrudeProfile: v.hasExtrudeProfile,
     kernelStatus: v.kernelStatus,
     kernelError: v.kernelError,
+    onRetryKernel: v.onRetryKernel,
   };
 }

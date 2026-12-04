@@ -1,4 +1,5 @@
 import { createFakeKernel, type Kernel, type OcctAppKernel } from '@3da/kernel';
+import { describeKernelStartError } from './kernelErrorText';
 import { loadModelEngine } from './modelEngineLoader';
 
 export type ModelKernelStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -64,7 +65,8 @@ function createLazyOcctHandle(
         errorMessage = null;
       } catch (error) {
         status = 'error';
-        errorMessage = error instanceof Error ? error.message : 'Model kernel failed to start.';
+        errorMessage = describeKernelStartError(error);
+        console.warn('3D engine failed to start', error);
         initPromise = null;
       }
       notify();
@@ -72,14 +74,21 @@ function createLazyOcctHandle(
     return initPromise;
   };
 
+  // The worker starts on first use (owner-approved 2026-12-04): Part-mode entry calls `init`,
+  // and any kernel call starts `init` too so the status shows the engine loading.
+  const started = (): Promise<OcctAppKernel> => {
+    void init();
+    return getOcct();
+  };
+
   const kernel: Kernel = {
-    extrude: async (request, opts) => (await getOcct()).extrude(request, opts),
-    boolean: async (request, opts) => (await getOcct()).boolean(request, opts),
-    rebuild: async (request, opts) => (await getOcct()).rebuild(request, opts),
-    tessellate: async (request, opts) => (await getOcct()).tessellate(request, opts),
-    importStep: async (request, opts) => (await getOcct()).importStep(request, opts),
-    exportStep: async (request, opts) => (await getOcct()).exportStep(request, opts),
-    exportMesh: async (request, opts) => (await getOcct()).exportMesh(request, opts),
+    extrude: async (request, opts) => (await started()).extrude(request, opts),
+    boolean: async (request, opts) => (await started()).boolean(request, opts),
+    rebuild: async (request, opts) => (await started()).rebuild(request, opts),
+    tessellate: async (request, opts) => (await started()).tessellate(request, opts),
+    importStep: async (request, opts) => (await started()).importStep(request, opts),
+    exportStep: async (request, opts) => (await started()).exportStep(request, opts),
+    exportMesh: async (request, opts) => (await started()).exportMesh(request, opts),
     cancel: (requestId) => occt?.cancel(requestId) ?? false,
     cancelLane: (lane) => occt?.cancelLane(lane) ?? 0,
     getLastGoodRebuild: () => occt?.getLastGoodRebuild() ?? null,
@@ -88,11 +97,6 @@ function createLazyOcctHandle(
       occt?.dispose();
     },
   };
-
-  // Spawn the kernel worker at launch, as before the kernel client became a lazy chunk:
-  // the small client chunk is imported now and the worker starts as soon as it arrives.
-  // Deferring the worker until first use is an open owner question (ARCHITECTURE.md §18).
-  void getOcct().catch(() => undefined);
 
   return {
     kernel,

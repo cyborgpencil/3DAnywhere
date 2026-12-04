@@ -23,6 +23,7 @@ export type StatusPillProps = {
   readonly hoverHint?: string | null | undefined;
   readonly kernelStatus?: 'idle' | 'loading' | 'ready' | 'error' | undefined;
   readonly kernelError?: string | null | undefined;
+  readonly onRetryKernel?: (() => void) | undefined;
 };
 
 const LOCKED_FACE_LABELS: Readonly<Record<ViewCubeFace, string>> = {
@@ -77,6 +78,44 @@ function renderFormattedLine(text: string, max = 48): ReactElement {
   );
 }
 
+/** Status pill content while the 3D engine starts or after it failed (with a Retry action). */
+function renderKernelContent(props: StatusPillProps): {
+  readonly modClass: string;
+  readonly content: ReactElement;
+} {
+  if (props.kernelStatus === 'loading') {
+    return {
+      modClass: '',
+      content: (
+        <span data-testid="kernel-loading">
+          Starting <span className="status-pill__kw">3D engine…</span>
+        </span>
+      ),
+    };
+  }
+  return {
+    modClass: ' status-pill--warn status-pill--action',
+    content: (
+      <>
+        <span data-testid="toast-bar">
+          {shorten(props.kernelError ?? "3D engine couldn't start", 44)}
+        </span>
+        {props.onRetryKernel ? (
+          <button
+            type="button"
+            className="status-pill__action"
+            data-testid="kernel-retry"
+            title="Try starting the 3D engine again"
+            onClick={props.onRetryKernel}
+          >
+            Retry
+          </button>
+        ) : null}
+      </>
+    ),
+  };
+}
+
 /** Single top-center status/hint pill (main UI v2). */
 export function StatusPill(props: StatusPillProps): ReactElement {
   const dataMode = props.uiMode === 'part' ? 'part' : props.viewMode;
@@ -95,19 +134,10 @@ export function StatusPill(props: StatusPillProps): ReactElement {
   } else if (props.hoverHint) {
     modClass = ' status-pill--press';
     content = renderFormattedLine(props.hoverHint);
-  } else if (props.kernelStatus === 'loading') {
-    content = (
-      <>
-        Loading <span className="status-pill__kw">engine…</span>
-      </>
-    );
-  } else if (props.kernelStatus === 'error') {
-    modClass = ' status-pill--warn';
-    content = (
-      <span data-testid="toast-bar">
-        {renderFormattedLine(props.kernelError ?? 'Error · engine failed')}
-      </span>
-    );
+  } else if (props.kernelStatus === 'loading' || props.kernelStatus === 'error') {
+    const kernel = renderKernelContent(props);
+    modClass = kernel.modClass;
+    content = kernel.content;
   } else if (props.hint) {
     const isWarn = props.hint.startsWith('Conflict') || props.hint.startsWith('Blocked');
     if (isWarn) {

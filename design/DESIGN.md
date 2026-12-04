@@ -476,6 +476,8 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 
 ### Open questions
 
+- **3D engine start wording (2026-12-04, guess, to confirm):** while the engine starts (first Part-mode entry or first kernel use) the status pill says `Starting 3D engine…` and the Extrude card shows `Starting 3D engine…` with a small spinner and OK disabled. If it fails: `3D engine is taking too long to start` (after the 120 s timeout) or `3D engine couldn't start` (any other failure), each with a `Retry` button in the pill and in the Extrude card; no error codes on screen. Chosen to follow desktop conventions: a short sentence, no codes, one action.
+
 - **View cube, menus and grid guesses (2026-12-04, to confirm):** chamfer 0.07 of the half extent and the dim highlight cap (`#666e76` at most); drag rate one radian per 36 px and the turntable (world Z) sideways turn; the transparency applies to every floating menu and panel, including the outliner, number pad, constraint flyout and new-sketch panel; out-of-range stored values clamp to 0 to 40%, missing ones fall back to 20%; grid extents 240 mm (minor) and 1,500 mm (major and axes).
 _The desktop and Step 2 to 7 guess lists below that the owner confirmed as built on 2026-12-02 are marked in the Decided list above; entries still tagged "to confirm" stay open until they are listed there._
 

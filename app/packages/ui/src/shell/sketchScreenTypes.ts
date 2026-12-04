@@ -67,6 +67,7 @@ export type SketchScreenProps = Omit<
   readonly onCloseContextMenu?: (() => void) | undefined;
   readonly onFitAll?: (() => void) | undefined;
   readonly kernelError?: string | null | undefined;
+  readonly onRetryKernel?: (() => void) | undefined;
   readonly hint: string;
   readonly toast: ToastMessage | null;
   readonly buttonHint?: string | null | undefined;

@@ -59,6 +59,7 @@ function SketchScreenChrome(props: SketchScreenProps): ReactElement {
         hoverHint={props.buttonHint}
         kernelStatus={props.kernelStatus}
         kernelError={props.kernelError}
+        onRetryKernel={props.onRetryKernel}
       />
       <LeftRail
         uiMode={props.uiMode}

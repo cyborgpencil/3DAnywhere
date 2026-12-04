@@ -70,7 +70,7 @@ describe('initial-load graph', () => {
     expect(staticImportNames('await import(`./lazy-d.js`);import("./lazy-e.js")')).toEqual([]);
   });
 
-  it('counts the entry graph and the kernel worker toward initial load, lazy chunks only toward total', () => {
+  it('counts the entry graph toward initial load; the kernel worker and lazy chunks only toward total', () => {
     const sizes: AssetSize[] = [
       { name: 'main-a.js', rawBytes: 1, gzipBytes: 100, kind: 'js' },
       { name: 'src-b.js', rawBytes: 1, gzipBytes: 50, kind: 'js' },
@@ -91,8 +91,8 @@ describe('initial-load graph', () => {
       (name) => sources[name] ?? '',
       sizes,
     );
-    expect([...initial].sort()).toEqual(['deep-f.js', 'main-a.js', 'src-b.js', 'worker-w.js']);
-    expect(gzipSumOf(sizes, initial)).toBe(185);
+    expect([...initial].sort()).toEqual(['deep-f.js', 'main-a.js', 'src-b.js']);
+    expect(gzipSumOf(sizes, initial)).toBe(155);
     expect(jsGzipTotal(sizes)).toBe(385);
   });
 

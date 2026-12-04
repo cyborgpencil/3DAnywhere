@@ -185,6 +185,7 @@ export function composeModelScreenProps(
     ...assembled,
     kernelStatus: modelUi.kernelStatus,
     kernelError: modelUi.kernelError,
+    onRetryKernel: modelUi.onRetryKernel,
     hint: move.hint ?? (modelUi.extrudeOpen || modelUi.moveGizmo.open ? '' : assembled.hint),
     extrudeOpen: modelUi.extrudeOpen,
     moveUi: {

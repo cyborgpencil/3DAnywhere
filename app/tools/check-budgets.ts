@@ -3,8 +3,9 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
- * Initial-load gzipped JS cap from ARCHITECTURE.md §16: the entry chunk, every chunk it imports
- * statically, and the kernel worker script (500 KiB; never raised without the owner).
+ * Initial-load gzipped JS cap from ARCHITECTURE.md §16: the entry chunk and every chunk it imports
+ * statically (500 KiB; never raised without the owner). The kernel worker script counts toward the
+ * total only: it starts on the first Part-mode entry or kernel use (owner-approved 2026-12-04).
  */
 export const INITIAL_LOAD_GZIP_BUDGET_BYTES = 500 * 1024;
 
@@ -79,7 +80,7 @@ export function staticImportNames(source: string): readonly string[] {
   return [...new Set([...source.matchAll(pattern)].map((match) => match[1]))];
 }
 
-/** Initial-load JS names: HTML entries, their static import closure, and the kernel worker script. */
+/** Initial-load JS names: HTML entries and their static import closure (the kernel worker starts on first use). */
 export function initialLoadNames(
   htmlEntries: readonly string[],
   readSource: (name: string) => string,
@@ -87,10 +88,7 @@ export function initialLoadNames(
 ): ReadonlySet<string> {
   const known = new Set(sizes.map((item) => item.name));
   const seen = new Set<string>();
-  const queue = [
-    ...htmlEntries,
-    ...sizes.filter((item) => /^worker-[^/]+\.js$/.test(item.name)).map((item) => item.name),
-  ];
+  const queue = [...htmlEntries];
   for (let name = queue.pop(); name !== undefined; name = queue.pop()) {
     if (seen.has(name) || !known.has(name) || isSpikeEntry(name)) {
       continue;
@@ -151,7 +149,7 @@ function main(): void {
   const totalGzip = jsGzipTotal(sizes);
   const wasm = wasmTotals(sizes);
   process.stdout.write(
-    `initial-load gzipped JS (entry graph + kernel worker): ${String(initialGzip)} / ${String(INITIAL_LOAD_GZIP_BUDGET_BYTES)} bytes\n` +
+    `initial-load gzipped JS (entry graph; kernel worker starts on first use): ${String(initialGzip)} / ${String(INITIAL_LOAD_GZIP_BUDGET_BYTES)} bytes\n` +
       `total precached gzipped JS (no WASM, no spike page entry): ${String(totalGzip)} / ${String(TOTAL_JS_GZIP_BUDGET_BYTES)} bytes\n` +
       `WASM: largest ${String(wasm.maxRaw)} / ${String(WASM_RAW_BUDGET_BYTES)} raw bytes, total ${String(wasm.gzip)} / ${String(WASM_GZIP_BUDGET_BYTES)} gzipped bytes\n`,
   );
