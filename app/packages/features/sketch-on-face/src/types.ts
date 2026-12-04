@@ -63,7 +63,7 @@ export type PickedSolidMesh = {
 };
 
 export type PickedSolidRef = {
-  readonly kind: 'body' | 'face' | 'edge';
+  readonly kind: 'body' | 'face' | 'edge' | 'vertex';
   readonly handleId: string;
   readonly faceId?: number | undefined;
   readonly edgeId?: number | undefined;

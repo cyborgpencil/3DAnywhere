@@ -268,6 +268,20 @@ function railCallbacksFor(
   });
 }
 
+function faceRailArgs(sketchOnFace: ReturnType<typeof useSketchOnFace>) {
+  return {
+    selectedFace: sketchOnFace.selectedFaceOption,
+    onCreateSketchOnFace: sketchOnFace.onCreateSketchOnFace,
+  };
+}
+
+function visibleToolLabelFor(
+  activeTool: Tool | null,
+  rt: ReturnType<typeof useRuntimeSubscriptions>,
+): string | null {
+  return activeTool && activeTool.rail.group !== 'hidden' ? rt.toolSnapshot.activeToolLabel : null;
+}
+
 function useControllerScreenProps(deps: {
   readonly runtime: AppRuntime;
   readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
@@ -287,10 +301,8 @@ function useControllerScreenProps(deps: {
   readonly sketchOnFace: ReturnType<typeof useSketchOnFace>;
 }) {
   const { runtime, rt, activeTool, step2, ui, modelUi, outliner, files, uiMode, move } = deps;
-  const { sketchOnFace } = deps;
   const vm = viewportModelFor(rt, step2, ui, move.pickedIds);
-  const visibleToolLabel =
-    activeTool && activeTool.rail.group !== 'hidden' ? rt.toolSnapshot.activeToolLabel : null;
+  const visibleToolLabel = visibleToolLabelFor(activeTool, rt);
   const railCallbacks = railCallbacksFor(runtime, ui, step2, modelUi, move);
   const chrome = useRailAndViewChrome({
     runtime,
@@ -299,8 +311,7 @@ function useControllerScreenProps(deps: {
     setOpenMenu: ui.setOpenMenu,
     uiMode,
     railCallbacks,
-    selectedFace: sketchOnFace.selectedFaceOption,
-    onCreateSketchOnFace: sketchOnFace.onCreateSketchOnFace,
+    ...faceRailArgs(deps.sketchOnFace),
     showToast: deps.showToast,
     solids: modelUi.solids,
     selectedSolids: modelUi.selectedSolids,
@@ -337,7 +348,7 @@ function useControllerScreenProps(deps: {
     onChangeMenuTransparency: deps.deviceUi.setMenuTransparency,
     ...deps.modeHandlers,
     ...desktopAssembleFields(modelUi, deps.showToast),
-    sketchOnFaceContext: sketchOnFace.contextMenuOption,
+    sketchOnFaceContext: deps.sketchOnFace.contextMenuOption,
   });
   return composeModelScreenProps(
     { ...assembled, commandSearch: commandSearchFor(ui, rt.viewport.width >= 1000) },
@@ -347,9 +358,15 @@ function useControllerScreenProps(deps: {
     outliner,
     files,
     move,
-    sketchOnFace.faceChrome,
-    sketchOnFace.facePlaneError,
+    deps.sketchOnFace.faceChrome,
+    deps.sketchOnFace.facePlaneError,
   );
+}
+
+function uiModeFor(activeSketchId: NodeId | null, modelUi: ModelWorkspace): 'sketch' | 'part' {
+  return activeSketchId !== null && !modelUi.extrudeOpen && !modelUi.booleanSession.open
+    ? 'sketch'
+    : 'part';
 }
 
 function useSketchOnFaceFor(
@@ -411,10 +428,7 @@ export function useSketchAppController(
   const outliner = useOutliner(runtime, (id: NodeId) => {
     modelUi.booleanSession.pickBody(id);
   });
-  const uiMode: 'sketch' | 'part' =
-    rt.doc.activeSketchId !== null && !modelUi.extrudeOpen && !modelUi.booleanSession.open
-      ? 'sketch'
-      : 'part';
+  const uiMode = uiModeFor(rt.doc.activeSketchId, modelUi);
   const files = useFileWorkspace(runtime, showToast, outliner.selectedNodeId, uiMode);
   const move = useMoveFor(runtime, modelUi, outliner, showToast);
   const deviceUi = useDeviceUiSettings(runtime);
