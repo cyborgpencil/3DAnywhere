@@ -11,6 +11,7 @@ import type {
 import type { KernelWorkerRequestMessage, KernelWorkerResponseMessage } from '../protocol/types';
 import { buildBenchmarkPart10, runStepRoundTrip } from './benchmarkPart';
 import { dispatchKernelMessage } from './kernelDispatch';
+import { fetchWasmBytes } from './fetchWasm';
 
 type WorkerOutgoing = SpikeWorkerResponse | KernelWorkerResponseMessage;
 
@@ -82,11 +83,7 @@ async function loadOcct(): Promise<SpikeInitResult> {
   const startTotal = performance.now();
 
   const startFetch = performance.now();
-  const response = await fetch(opencascadeWasmUrl, { credentials: 'same-origin' });
-  if (!response.ok) {
-    throw new Error(`Failed to fetch OCCT WASM (${String(response.status)}): ${response.url}`);
-  }
-  const wasmBytesBuffer = await response.arrayBuffer();
+  const wasmBytesBuffer = await fetchWasmBytes(opencascadeWasmUrl);
   const fetchMs = performance.now() - startFetch;
 
   const startCompile = performance.now();

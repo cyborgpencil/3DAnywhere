@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-04
 
+- **Fix: the kernel worker retries the WASM download once** (`occt-worker/fetchWasm.ts`). On a first visit the worker's download of the 23 MB OCCT WASM can race the service worker precaching the same file; one production check after deploy 5 saw Chromium fail it with a cache write error (1 of about 12 fresh-profile runs), which put the engine in error until the next Extrude. A network-level failure, a failed body read or a 5xx is now retried once after 0.5 s; a 4xx is not. Unit tests in `fetchWasm.test.ts`. Initial-load JS 324,912 → 325,077 B (+165 B, in the worker); total precached 520,487 → 520,651 B.
+  - _Why:_ the first Extrude on a first visit should not fail on a transient download error. _Old files:_ none.
+
 - **Sketch solver worker plan recorded** (docs only). `ARCHITECTURE.md` §19.3 gains the plan for moving `planegcs` into its own worker (harness numbers first, an async solver interface beside the sync one, callers moved one at a time with the idle drag last, budget effect) as a guess; not started, because every solver caller is synchronous today and the roadmap ties it to harness numbers.
   - _Why:_ refactor slice 7 was not safe to build without measurements. _Old files:_ none.
 
