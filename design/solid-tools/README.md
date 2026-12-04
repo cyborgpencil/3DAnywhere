@@ -1,8 +1,8 @@
 # design\solid-tools
 
-**Solid tools** (9 frames drawn 2026-12-04; the owner lifted the design-only hold on 2026-12-04 and asked for them to be built): the Part tool set (Create, Modify, Combine, Pattern groups), solid Boolean, mesh Boolean, sketch on a face or object, split body, fillet / chamfer and linear pattern. Frames: `solid-tools\mockups\` (desktop 1280 × 720). Source: `solid_tools_v2.py` (with `mesh_kit.py`, the Mesh Mode frame helpers, so the `Sketch / Part / Mesh` switch and mesh look match). PNGs are git-ignored; rebuild them with `python solid_tools_v2.py` (it writes the HTML and renders the PNGs with headless Chrome).
+**Solid tools** (10 frames drawn 2026-12-04; the owner lifted the design-only hold on 2026-12-04 and asked for them to be built): the Part tool set (Create, Modify, Combine, Pattern groups), solid Boolean, mesh Boolean, sketch on a face or object, split body, fillet / chamfer, linear pattern, hole and revolve. Frames: `solid-tools\mockups\` (desktop 1280 × 720). Source: `solid_tools_v2.py` (with `mesh_kit.py`, the Mesh Mode frame helpers, so the `Sketch / Part / Mesh` switch and mesh look match). PNGs are git-ignored; rebuild them with `python solid_tools_v2.py` (it writes the HTML and renders the PNGs with headless Chrome).
 
-These frames are the **working design**: every rule they show is a guess until the owner confirms it. The guesses are listed as open questions Q1 to Q24 in `DESIGN.md` §15 (single source). The topological naming strategy for sketch on face is `ARCHITECTURE.md` §18 item 28.
+These frames are the **working design**: every rule they show is a guess until the owner confirms it. The guesses are listed as open questions Q1 to Q32 in `DESIGN.md` §15 (single source). The topological naming strategy for sketch on face is `ARCHITECTURE.md` §18 item 28.
 
 ## Frames
 
@@ -17,8 +17,9 @@ These frames are the **working design**: every rule they show is a guess until t
 | `solid-07-fillet-panel` | Fillet card (Radius 3.00 mm, Type Constant / Variable later, Tangent chain); picked edges with round preview bands. |
 | `solid-08-linear-pattern` | Linear pattern card (Objects, Direction, Count, Spacing / Total, Join / New bodies); copies as dashed ghosts. |
 | `solid-09-hole-panel` | Hole card (Type Simple / Counterbore / Countersink, Diameter, Depth Through all / Distance, Points); holes placed by clicking a planar face, white dashed hover preview with live X / Y. |
+| `solid-10-revolve-panel` | Revolve card (Profile, Axis line or X / Y / Z base axis chips, Angle 360.00° Full / One side / Two sides, Operation New body / Join / Cut); closed XZ profile next to an orange dashed axis with a live turquoise revolved preview. |
 
-Tools without a frame (Shell, Draft, Revolve, Sweep, Loft, Circular pattern, Mirror) get a frame here before they are built.
+Tools without a frame (Shell, Draft, Sweep, Loft, Circular pattern, Mirror) get a frame here before they are built.
 
 ## Build order (guess, Q21)
 

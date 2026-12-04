@@ -26,7 +26,7 @@
   | `mode-dropdown\mockups\` | `mode-dropdown-0N-*.png` (3, desktop) | `mode_dropdown_v2.py` (Mode drop-down: Sketch, Part, Mesh disabled until built) |
   | `measure\mockups\` | `measure-0N-*.png` (5, desktop) | `measure_v2.py` (measure visuals: point-to-point and live built; edge, face, line angle later) |
   | `mesh-mode\mockups\` | `mesh-mode-0N-*.png` (6, desktop) | `mesh_mode_v2.py` (approved, not built: Sketch / Part / Mesh switch, vertex / edge / face selection, mesh tools, Extrude face slide-out) |
-  | `solid-tools\mockups\` | `solid-0N-*.png` (9, desktop) | `solid_tools_v2.py` + `mesh_kit.py` (working design 2026-12-04, build approved: Part tool groups, solid and mesh Boolean, sketch on face, split body, fillet, linear pattern, hole) |
+  | `solid-tools\mockups\` | `solid-0N-*.png` (10, desktop) | `solid_tools_v2.py` + `mesh_kit.py` (working design 2026-12-04, build approved: Part tool groups, solid and mesh Boolean, sketch on face, split body, fillet, linear pattern, hole, revolve) |
   | `mockup-kit\` | — | `view_cube_kit.py`: the view cube + fan block shared by every frame (cube drawn with the frame's camera: FRONT, RIGHT, TOP in Part / 3D view, TOP only on the XY sketch plane); running it rewrites that block in the two `main-ui-inner-v2*.html` pages in place. `desktop_kit.py`: shared desktop 1280 × 720 frame parts for the frames (reads the shell CSS, desktop density and icons from the existing pages, so nothing is copied) and a small painter's renderer for the 3D part in today's flat look or the proposed lit look. `render_v2.py`: headless Chrome + Pillow. Inner screen: 868 × 964 CSS px at 2.6x, cropped to 2256 × 2504. Desktop: `--size 1280x720 --scale 1`. |
 - Inner-screen frames are one full app screen at the native size of the **inner screen**, **2256 × 2504 px** (unfolded and held upright like a book, fold top to bottom). The desktop frame is **1280 × 720 CSS px** (the `desktop-mouse` test size), following `DESIGN.md` §4 Desktop UI/UX rules.
 - `-v1` / `-v2` in a sketch frame name is the frame's revision inside the v2 set, not the old layout.
@@ -125,6 +125,7 @@ Every frame, what it shows, its build status (**built** / **partial** / **not bu
 | `solid-tools\mockups\solid-07-fillet-panel.png` | Fillet card (Radius, Type, Tangent chain) with picked edges and round preview. | partial | built in `features/fillet` (Variable radius disabled as coming later; `pickEdgeAdapter` switches to BVH `pickSolidElement` in a follow-up) |
 | `solid-tools\mockups\solid-08-linear-pattern.png` | Linear pattern card (Direction, Count, Spacing, Join / New bodies) with ghost copies. | not built | planned `features/pattern` |
 | `solid-tools\mockups\solid-09-hole-panel.png` | Hole card (Simple / Counterbore / Countersink, Diameter, Through all / Distance, Points) with holes clicked onto a face. | partial | `features/hole` (`HolePanel`, `applyHoleDraft`), `app/src/hole` (`useHoleSession`, `HoleCanvasOverlay`), `solidHole.ts`; gap: orange dashed bore wireframe lines replaced by live OCCT cut preview |
+| `solid-tools\mockups\solid-10-revolve-panel.png` | Revolve card (Profile, Axis line or X / Y / Z chips, Angle 360.00° Full / One side / Two sides, Operation New body / Join / Cut) with XZ profile, orange dashed axis and live turquoise preview. | not built | planned `features/revolve` |
 
 ## Outdated frames (not re-rendered)
 

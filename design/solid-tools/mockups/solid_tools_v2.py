@@ -2,6 +2,7 @@
 # Design only. Uses design/mockup-kit (read only) plus mesh_kit.py (vendored from the Mesh Mode frames). Writes HTML and PNG next to this file.
 # Usage: python3 solid_tools_v2.py
 import math, os, re, shutil, subprocess, sys
+from pathlib import Path
 
 from mesh_kit import *  # noqa: F401,F403  (kit, Mesh, mode_head, label, tip, seg, slide CSS, pg, note, CURSOR ...)
 from mesh_kit import (HERE, I, W, H, TQ, OR, OBLIQUE, cube_block, pg as _pg, note as _mnote, label, tip, mode_head, rail_mesh, rmesh, seg, bracket_dim,
@@ -469,19 +470,119 @@ f9 = pg(grid(S9, C9), part_svg('lit', OBLIQUE, S9, C9, solids=BRACKET, grid=Fals
                 note(900, 340, 3, 'The face is stored as feature + role (ARCHITECTURE §18 item 28); point positions are in that face\'s plane. One OK adds one Hole row (one cut of all holes).', 250)))
 FRAMES['solid-09-hole-panel'] = f9
 
-def render():
-    CHROME = shutil.which('google-chrome') or shutil.which('chromium')
+
+# ================= 10: Revolve (closed XZ profile + axis -> turquoise preview) =================
+def revolve_svg(profile_rz, s, c, segs=48):
+    pr = lambda p: proj(p, OBLIQUE, s, c)
+    out = ['<defs><filter id="csr" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter></defs>']
+    rmax = max(r for r, _ in profile_rz)
+    shadow_pts = [pr((-2 + (rmax + 1) * math.cos(2 * math.pi * k / 24), 3 + (rmax + 1) * math.sin(2 * math.pi * k / 24), 0)) for k in range(24)]
+    out.append(f'<polygon points="{" ".join(f"{x:.1f},{y:.1f}" for x, y, _ in shadow_pts)}" fill="#000" opacity=".48" filter="url(#csr)"/>')
+    faces = []
+    edge_vis = {}
+    n_pts = len(profile_rz)
+    for ei in range(n_pts):
+        r0, z0 = profile_rz[ei]
+        r1, z1 = profile_rz[(ei + 1) % n_pts]
+        dr, dz = r1 - r0, z1 - z0
+        ln = math.hypot(dr, dz) or 1.0
+        nr, nz = dz / ln, -dr / ln
+        for k in range(segs):
+            t0 = 2 * math.pi * k / segs
+            t1 = 2 * math.pi * (k + 1) / segs
+            tm = (t0 + t1) / 2
+            n3 = (nr * math.cos(tm), nr * math.sin(tm), nz)
+            is_vis = _rot(n3, OBLIQUE)[1] < -0.02
+            if is_vis:
+                edge_vis.setdefault((ei, k), True)
+                edge_vis.setdefault(((ei + 1) % n_pts, k), True)
+                pts3 = [(r0 * math.cos(t0), r0 * math.sin(t0), z0),
+                        (r1 * math.cos(t0), r1 * math.sin(t0), z1),
+                        (r1 * math.cos(t1), r1 * math.sin(t1), z1),
+                        (r0 * math.cos(t1), r0 * math.sin(t1), z0)]
+                q = [pr(p) for p in pts3]
+                faces.append((sum(t[2] for t in q) / 4, q, n3))
+    faces.sort(key=lambda f: -f[0])
+    out.append('<g opacity=".82">')
+    for _, q, n3 in faces:
+        fill = blend(_shade(n3, 'lit'), TQ, 0.52)
+        pts = ' '.join(f'{x:.1f},{y:.1f}' for x, y, _ in q)
+        out.append(f'<polygon points="{pts}" fill="{fill}" stroke="{fill}" stroke-width="0.9" stroke-linejoin="round"/>')
+    out.append('</g>')
+    for vi, (rv, zv) in enumerate(profile_rz):
+        for k in range(segs):
+            t0 = 2 * math.pi * k / segs
+            t1 = 2 * math.pi * (k + 1) / segs
+            p0 = pr((rv * math.cos(t0), rv * math.sin(t0), zv))
+            p1 = pr((rv * math.cos(t1), rv * math.sin(t1), zv))
+            if edge_vis.get((vi, k)):
+                out.append(f'<path d="M{p0[0]:.1f} {p0[1]:.1f}L{p1[0]:.1f} {p1[1]:.1f}" stroke="{TQ}" stroke-opacity=".9" stroke-width="1.35" stroke-linecap="round"/>')
+            else:
+                out.append(f'<path d="M{p0[0]:.1f} {p0[1]:.1f}L{p1[0]:.1f} {p1[1]:.1f}" stroke="{TQ}" stroke-opacity=".24" stroke-width="0.9" stroke-dasharray="3 3"/>')
+    return f'<svg style="position:absolute;left:0;top:0" width="{W}" height="{H}" fill="none">{"".join(out)}</svg>'
+
+
+S10, C10 = 4.4, (685, 445)
+prof_rz = [(10, 0), (32, 0), (32, 10), (21, 10), (21, 36), (10, 36)]
+vol_mm3 = round(math.pi * ((32**2 - 10**2) * 10 + (21**2 - 10**2) * 26))
+xz_plane = [(-10, 0, -4), (42, 0, -4), (42, 0, 44), (-10, 0, 44)]
+prof_3d = [(r, 0, z) for r, z in prof_rz]
+pq = [at(p, S10, C10) for p in prof_3d]
+pnodes = ''.join(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4.2" fill="{TQ}" stroke="#ffffff" stroke-width="1.4"/>' for x, y in pq)
+arc_pts = [at((9 * math.cos(a), 9 * math.sin(a), 49), S10, C10) for a in [math.radians(d) for d in range(-25, 250, 12)]]
+arc_d = 'M' + 'L'.join(f'{x:.1f} {y:.1f}' for x, y in arc_pts)
+ax_ang = math.atan2(arc_pts[-1][1] - arc_pts[-2][1], arc_pts[-1][0] - arc_pts[-2][0])
+ax_tip = arc_pts[-1]
+ah1 = (ax_tip[0] - 8 * math.cos(ax_ang - 0.55), ax_tip[1] - 8 * math.sin(ax_ang - 0.55))
+ah2 = (ax_tip[0] - 8 * math.cos(ax_ang + 0.55), ax_tip[1] - 8 * math.sin(ax_ang + 0.55))
+rev_arc = (f'<svg style="position:absolute;left:0;top:0" width="{W}" height="{H}" fill="none">'
+           f'<path d="{arc_d}" stroke="{OR}" stroke-width="2.0" stroke-linecap="round"/>'
+           f'<path d="M{ah1[0]:.1f} {ah1[1]:.1f}L{ax_tip[0]:.1f} {ax_tip[1]:.1f}L{ah2[0]:.1f} {ah2[1]:.1f}" stroke="{OR}" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>'
+           '</svg>')
+ax_top = at((0, 0, 55), S10, C10)
+pr_lbl = at((32, 0, 5), S10, C10)
+arc_lbl = at((9 * math.cos(math.radians(150)), 9 * math.sin(math.radians(150)), 49), S10, C10)
+rbody = (
+    '<div class="blk">Profile</div>' + pick('Profile 1', TQ, '1 picked') + pick_add('+ pick')
+    + '<div class="blk">Axis</div>'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:3px">'
+    + f'<span class="pk" style="margin:0"><i style="background:{OR}"></i>Line 1 <u>✕</u></span>'
+    + seg(['X', 'Y', 'Z'], '') + '</div>'
+    + frow('Angle', '360.00°', True)
+    + fseg(['Full', 'One side', 'Two sides'], 'Full')
+    + '<div class="blk">Operation</div>'
+    + fseg(['New body', 'Join', 'Cut'], 'New body')
+    + f'<div class="res">Body <b>New (Body 1)</b> · <b>360.00°</b> full revolve<br>Volume <b>{vol_mm3:,} mm³</b> · Sketch 1 on XZ</div>')
+f10 = pg(grid(S10, C10),
+         poly3(xz_plane, S10, C10, '#8b939b', .04, '#8b939b', 1.0, dash='4 4'),
+         revolve_svg(prof_rz, S10, C10),
+         poly3(prof_3d, S10, C10, TQ, .28, '#e9ecef', 2.4, extra=pnodes),
+         line3((0, 0, -14), (0, 0, 55), S10, C10, OR, 2.4, dash='7 4'),
+         rev_arc,
+         label_c(int(ax_top[0]) - 132, int(ax_top[1]) - 16, '<span style="color:#ff8a3d;font-weight:700">Axis</span> · Line 1 (Z)', OR),
+         label_c(int(arc_lbl[0]) + 42, int(arc_lbl[1]) - 16, '<span style="color:#ff8a3d;font-weight:700">360.00°</span> · Full', OR),
+         label_c(int(pr_lbl[0]) + 16, int(pr_lbl[1]) + 8, '<span style="color:#2ec4c6;font-weight:700">Profile</span> · Sketch 1 (XZ)', TQ),
+         *shell2('Bracket · Part · <b>Revolve</b> · Sketch 1 · 360.00°', rail_part(grp='Create'), None,
+                 note(116, 480, 1, 'In the <b>Create</b> group (no key; R stays Rectangle). Pick a closed profile, then a sketch/construction line or an <b>X / Y / Z</b> base axis chip. A profile cannot cross the axis.', 260),
+                 note(900, 150, 2, 'Angle defaults to <b>360.00° Full</b>. <b>One side</b> sweeps an angle with a flip; <b>Two sides</b> adds a second angle. Partial revolves get planar <b>cap:start</b> / <b>cap:end</b> roles; curved faces have no stable role yet.', 255),
+                 note(900, 315, 3, '<b>Operation</b> (New body, Join, Cut) matches Extrude. One ✓ OK adds one <b>Revolve N</b> row to the Features timeline and one undo step.', 255)),
+         panel('Part 1 · Sketch 1', 'Revolve 1', rbody))
+FRAMES['solid-10-revolve-panel'] = f10
+
+def render(names=None):
+    CHROME = os.environ.get('CHROME') or shutil.which('google-chrome') or shutil.which('chromium') or shutil.which('chrome')
     from PIL import Image
-    for name, html in FRAMES.items():
+    items = [(n, FRAMES[n]) for n in names] if names else FRAMES.items()
+    for name, html in items:
         hp = os.path.join(HERE, name + '.html')
         open(hp, 'w', encoding='utf-8').write(html)
         png = os.path.join(HERE, name + '.png')
         subprocess.run([CHROME, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', '--window-size=1280,720',
-                        f'--screenshot={png}', 'file://' + hp], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                        f'--screenshot={png}', Path(hp).as_uri()], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         im = Image.open(png).convert('RGB')
         im.crop((0, 0, 1280, 720)).save(png)
         print(name + '.png', Image.open(png).size)
 
 
 if __name__ == '__main__':
-    render()
+    render(sys.argv[1:] or None)
