@@ -593,7 +593,6 @@ describe('OcctWorkerKernel', () => {
     expect(badSub.status).toBe('rolled-back');
     expect(badSub.featureReports[2]).toMatchObject({ featureId: 'bool-1', status: 'failed' });
     expect(badSub.shapes[0]?.volumeMm3).toBeCloseTo(6000, 1);
-
     disposeSolidSession(session);
   }, 30_000);
 

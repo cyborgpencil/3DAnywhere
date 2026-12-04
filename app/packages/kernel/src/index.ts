@@ -27,6 +27,7 @@ export type {
   ImportStepResult,
   KernelErrorCode,
   KernelErrorPayload,
+  KernelEdgeInfo,
   KernelFaceInfo,
   KernelFacePlane,
   KernelHandleId,

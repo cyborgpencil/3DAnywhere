@@ -1,4 +1,5 @@
 import type { Tool, ToolEvent } from '@3da/core';
+import { isFilletPadInvalid } from './fillet/filletNumberPad';
 import { isExtrudePadInvalid } from './model/extrudeNumberPad';
 import { isHolePadInvalid } from './hole/holeNumberPad';
 import { buildMoveActionBindings } from './model/composeModelScreen';
@@ -25,6 +26,12 @@ function partToolOverlayHandlers(
   split: SplitSession,
   setOpenMenu: ReturnType<typeof useUiOverlayState>['setOpenMenu'],
 ) {
+  const clearTransient = () => {
+    pad.clearPad();
+    move.cancel();
+    split.cancelSplit();
+    setOpenMenu('none');
+  };
   return {
     applyExtrude: () => {
       pad.flushPad();
@@ -37,10 +44,7 @@ function partToolOverlayHandlers(
     applyBoolean: modelUi.booleanSession.applyBoolean,
     cancelBoolean: modelUi.booleanSession.cancelBoolean,
     onBooleanTap: () => {
-      pad.clearPad();
-      move.cancel();
-      split.cancelSplit();
-      setOpenMenu('none');
+      clearTransient();
       modelUi.booleanSession.openBoolean();
     },
     applyHole: () => {
@@ -52,11 +56,24 @@ function partToolOverlayHandlers(
       modelUi.hole.cancelDraft();
     },
     onHoleTap: () => {
-      pad.clearPad();
-      move.cancel();
-      split.cancelSplit();
-      setOpenMenu('none');
+      clearTransient();
       modelUi.onHoleTap();
+    },
+    applyFillet: () => {
+      pad.flushPad();
+      modelUi.fillet.applyDraft();
+    },
+    cancelFillet: () => {
+      pad.clearPad();
+      modelUi.fillet.cancelDraft();
+    },
+    onFilletTap: () => {
+      clearTransient();
+      modelUi.onFilletTap();
+    },
+    onChamferTap: () => {
+      clearTransient();
+      modelUi.onChamferTap();
     },
   };
 }
@@ -120,7 +137,7 @@ function blockedMoveFixHandlers(runtime: AppRuntime) {
   };
 }
 
-export function overlayActionArgs(input: {
+type OverlayActionInput = {
   readonly runtime: AppRuntime;
   readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
   readonly activeTool: Tool | null;
@@ -138,18 +155,19 @@ export function overlayActionArgs(input: {
   readonly aux: ReturnType<typeof useSketchAuxTools>;
   readonly move: MoveSession;
   readonly split: SplitSession;
-}) {
-  const { runtime, rt, activeTool, modelUi, outliner, uiState, pad, step2, handlers, aux } = input;
-  const extrudePadInvalid = isExtrudePadInvalid(pad.padState);
-  const holePadInvalid = isHolePadInvalid(pad.padState);
-  const desktop: DesktopEditContext = {
+};
+
+function buildDesktopEditContext(input: OverlayActionInput): DesktopEditContext {
+  const { runtime, rt, activeTool, modelUi, uiState, aux } = input;
+  return {
     runtime,
     sketchOpen:
       rt.doc.activeSketchId !== null &&
       !modelUi.extrudeOpen &&
       !modelUi.holeOpen &&
       !modelUi.booleanSession.open &&
-      !input.split.open,
+      !input.split.open &&
+      !modelUi.fillet.draft,
     toolBusy: activeTool !== null,
     solids: modelUi.solids,
     selectedSolids: modelUi.selectedSolids,
@@ -166,6 +184,14 @@ export function overlayActionArgs(input: {
       return true;
     },
   };
+}
+
+export function overlayActionArgs(input: OverlayActionInput) {
+  const { runtime, rt, activeTool, modelUi, outliner, uiState, pad, step2, handlers } = input;
+  const extrudePadInvalid = isExtrudePadInvalid(pad.padState);
+  const holePadInvalid = isHolePadInvalid(pad.padState);
+  const filletPadInvalid = isFilletPadInvalid(pad.padState);
+  const desktop = buildDesktopEditContext(input);
   return {
     runtime,
     activeTool,
@@ -186,6 +212,9 @@ export function overlayActionArgs(input: {
     holeOpen: modelUi.holeOpen,
     canHole: modelUi.canHole,
     canApplyHole: modelUi.hole.canApply && !holePadInvalid,
+    filletOpen: modelUi.fillet.draft !== null,
+    canApplyFillet: modelUi.fillet.canApply && !filletPadInvalid,
+    canFillet: modelUi.canFillet,
     hasSelectedConstraint: step2.effectiveSelectedConstraintId !== null,
     paramValues: rt.toolSnapshot.paramValues,
     preview: rt.toolSnapshot.preview,

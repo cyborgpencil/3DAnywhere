@@ -4,11 +4,18 @@ import { useBackNavigation, type OpenMenuKind, type SketchScreenProps } from '@3
 import { useDeviceUiSettings } from './deviceUiSettings';
 import { useFileWorkspace } from './files/useFileWorkspace';
 import type { ProjectFilesWorkspace } from './files/useProjectFiles';
+import { buildModelNumberPadBridges, composeModelScreenProps } from './model/composeModelScreen';
 import {
-  buildModelNumberPadBridges,
-  composeModelScreenProps,
-  routeMoveStart,
-} from './model/composeModelScreen';
+  cancelAnyMove,
+  desktopAssembleFields,
+  deviceUiFields,
+  dialogScopeKeyFor,
+  faceRailArgs,
+  numericKeysForTool,
+  railCallbacksFor,
+  viewportModelFor,
+  visibleToolLabelFor,
+} from './sketchControllerWiring';
 import { useMoveChromeSync, useMoveFor } from './move/moveWiring';
 import type { MoveSession } from './move/useMoveSession';
 import {
@@ -29,7 +36,6 @@ import type { AppRuntime } from './runtime';
 import {
   buildBlockedMovePromptProps,
   buildBottomTabItems,
-  buildRailAndMenuCallbacks,
   createBackActionExecutor,
   useIdleMergeToast,
   useLastEditedSketchTracker,
@@ -38,7 +44,7 @@ import {
   useUiOverlayState,
 } from './sketchControllerHelpers';
 import { assembleSketchScreenProps } from './sketchScreenAssembler';
-import { buildRailToolGroups, buildSketchViewportModel } from './sketchViewModel';
+import { buildRailToolGroups } from './sketchViewModel';
 import {
   useNumberPadControls,
   useRuntimeActionHooks,
@@ -47,30 +53,6 @@ import {
 import { useRailAndViewChrome } from './useSketchViewChrome';
 import { useStep2Controller } from './useStep2Controller';
 import { useSketchOnFace } from './sketch-on-face/useSketchOnFace';
-
-/** Closes the 3D gizmo or the Move card, whichever is open (true when one was open). */
-function cancelAnyMove(modelUi: ModelWorkspace, move: MoveSession): boolean {
-  const gizmoOpen = modelUi.moveGizmo.open;
-  if (gizmoOpen) modelUi.moveGizmo.cancelMove();
-  return move.cancel() || gizmoOpen;
-}
-
-function dialogScopeKeyFor(
-  modelUi: ModelWorkspace,
-  splitOpen: boolean,
-  moveOpen: boolean,
-  editingDimId: NodeId | undefined,
-  openMenu: OpenMenuKind,
-  activeToolId: string | null,
-): string {
-  if (modelUi.extrudeOpen) return 'extrude';
-  if (splitOpen) return 'split';
-  if (modelUi.holeOpen) return 'hole';
-  if (modelUi.moveGizmo.open || moveOpen) return 'move';
-  if (editingDimId) return `dim:${editingDimId}`;
-  if (openMenu === 'snap') return 'snap';
-  return activeToolId ?? 'none';
-}
 
 function useUiBridgesAndBackNav(deps: {
   readonly runtime: AppRuntime;
@@ -148,31 +130,6 @@ function useUiBridgesAndBackNav(deps: {
     ),
   });
   return { pad, handlers, backNav, blockedPromptOpen };
-}
-
-function viewportModelFor(
-  rt: ReturnType<typeof useRuntimeSubscriptions>,
-  step2: ReturnType<typeof useStep2Controller>,
-  ui: { readonly aux: { readonly hint: string | null } },
-  moveIds: readonly string[],
-) {
-  return buildSketchViewportModel({
-    doc: rt.doc,
-    camera: rt.camera,
-    viewport: rt.viewport,
-    gridSizeMm: rt.snapSettings.gridSizeMm,
-    showGrid: rt.snapSettings.showGrid,
-    sketchSelection: rt.sketchSelection,
-    toolSnapshot: rt.toolSnapshot,
-    idleNode: rt.idleNode,
-    lastInputDevice: rt.lastInputDevice,
-    constraintIconsVisible: step2.effectiveConstraintIconsVisible,
-    selectedConstraintId: step2.effectiveSelectedConstraintId,
-    editContext: step2.editContext,
-    showSketchDimensions: step2.showSketchDimensions,
-    measureHint: ui.aux.hint,
-    moveHighlightIds: moveIds,
-  });
 }
 
 function commandSearchFor(
@@ -255,70 +212,6 @@ function useUiOverlayWiring(
   return { ...uiState, pad, handlers, backNav, aux };
 }
 
-function desktopAssembleFields(
-  modelUi: ReturnType<typeof useModelWorkspace>,
-  showToast: (text: string, tone?: 'success' | 'warn') => void,
-) {
-  return {
-    showToast,
-    solids: modelUi.solids,
-    selectedSolids: modelUi.selectedSolids,
-    setSelectedSolids: modelUi.setSelectedSolids,
-    extrudeOpen: modelUi.extrudeOpen || modelUi.holeOpen,
-  };
-}
-
-/** Rail / menu callbacks; rail Move goes to the 3D gizmo or the Move card (see routeMoveStart). */
-function railCallbacksFor(
-  runtime: AppRuntime,
-  ui: ReturnType<typeof useUiOverlayWiring>,
-  step2: ReturnType<typeof useStep2Controller>,
-  modelUi: ReturnType<typeof useModelWorkspace>,
-  move: MoveSession,
-) {
-  return buildRailAndMenuCallbacks({
-    runtime,
-    setOpenMenu: ui.setOpenMenu,
-    pad: ui.pad,
-    step2,
-    handlers: ui.handlers,
-    solids: modelUi.solids,
-    onMeasure: ui.aux.startMeasure,
-    onConstruct: ui.aux.startConstruct,
-    measureActive: ui.aux.measureArmed,
-    constructActive: ui.aux.constructArmed,
-    onMove: () => {
-      routeMoveStart(modelUi, move);
-    },
-    moveActive: move.open || modelUi.moveGizmo.open,
-  });
-}
-
-function faceRailArgs(sketchOnFace: ReturnType<typeof useSketchOnFace>) {
-  return {
-    selectedFace: sketchOnFace.selectedFaceOption,
-    onCreateSketchOnFace: sketchOnFace.onCreateSketchOnFace,
-  };
-}
-
-function visibleToolLabelFor(
-  activeTool: Tool | null,
-  rt: ReturnType<typeof useRuntimeSubscriptions>,
-): string | null {
-  return activeTool && activeTool.rail.group !== 'hidden' ? rt.toolSnapshot.activeToolLabel : null;
-}
-
-function deviceUiFields(deviceUi: ReturnType<typeof useDeviceUiSettings>) {
-  return {
-    sizeScale: deviceUi.sizeScale,
-    snapStrengthPx: deviceUi.snapStrengthPx,
-    menuTransparency: deviceUi.menuTransparency,
-    onChangeSizeScale: deviceUi.setSizeScale,
-    onChangeSnapStrengthPx: deviceUi.setSnapStrengthPx,
-    onChangeMenuTransparency: deviceUi.setMenuTransparency,
-  };
-}
-
 function useControllerScreenProps(deps: {
   readonly runtime: AppRuntime;
   readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
@@ -359,7 +252,7 @@ function useControllerScreenProps(deps: {
     xray: modelUi.xray,
     moveGizmo: modelUi.moveGizmo.renderState,
     extrudeOpen: modelUi.extrudeOpen || modelUi.holeOpen,
-    booleanOpen: modelUi.booleanSession.open,
+    booleanOpen: modelUi.booleanSession.open || modelUi.fillet.draft !== null,
     outlinerSelectedNodeId: outliner.selectedNodeId,
     onButtonHint: ui.setButtonHint,
   });
@@ -413,7 +306,11 @@ function useSketchOnFaceFor(
     camera: rt.camera,
     viewport: rt.viewport,
     uiMode,
-    extrudeOpen: modelUi.extrudeOpen || modelUi.holeOpen,
+    extrudeOpen:
+      modelUi.extrudeOpen ||
+      modelUi.booleanSession.open ||
+      modelUi.holeOpen ||
+      modelUi.fillet.draft !== null,
     moveOpen: modelUi.moveGizmo.open || move.open,
     built: modelUi.lastRebuild ?? null,
     builtMeshes: modelUi.builtMeshes ?? [],
@@ -421,13 +318,6 @@ function useSketchOnFaceFor(
     setOpenMenu: ui.setOpenMenu,
     showToast,
   });
-}
-
-function numericKeysForTool(activeTool: Tool | null): readonly string[] {
-  return (
-    activeTool?.params.filter((p) => p.kind !== 'boolean' && p.kind !== 'enum').map((p) => p.key) ??
-    []
-  );
 }
 
 /** Coordinates main UI v2 sketch/part shell, number pad, back-order navigation, and runtime actions. */

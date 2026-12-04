@@ -100,6 +100,8 @@ export type AppActionId =
   | 'tool.extrude'
   | 'tool.boolean'
   | 'tool.hole'
+  | 'tool.fillet'
+  | 'tool.chamfer'
   | 'tool.move'
   | 'tool.split'
   | 'sketch.newOnFace'

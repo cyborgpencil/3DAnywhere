@@ -44,7 +44,7 @@ import {
 import type { FakeBooleanCacheEntry } from './booleanShape';
 import { fakeSkippedReport, replayFakeActiveFeature } from './fakeRebuildFeatures';
 import { runVolumeCheck } from './featureShapes';
-import { buildFakeExtrudeFaces } from './faceGeometry';
+import { buildFakeBoxEdges, buildFakeExtrudeFaces } from './faceGeometry';
 import {
   computeBooleanBox,
   computeExtrudeBox,
@@ -206,6 +206,7 @@ function performExtrude(state: FakeKernelState, request: ExtrudeRequest): Extrud
     },
     request.featureId,
   );
+  const extrudeFaces = buildFakeExtrudeFaces(request, box.boundingBoxMm, false);
   const shape: KernelShapeSummary = {
     handleId: allocHandleId(state),
     featureId: request.featureId ?? null,
@@ -213,7 +214,8 @@ function performExtrude(state: FakeKernelState, request: ExtrudeRequest): Extrud
     boundingBoxMm: box.boundingBoxMm,
     faceCount: box.faceCount,
     edgeCount: box.edgeCount,
-    faces: buildFakeExtrudeFaces(request, box.boundingBoxMm, false),
+    faces: extrudeFaces,
+    edges: buildFakeBoxEdges(extrudeFaces, request.featureId ?? null),
   };
   state.shapes.set(shape.handleId, shape);
   return { shape };
@@ -295,6 +297,7 @@ function performTessellate(state: FakeKernelState, request: TessellateRequest): 
       shape.boundingBoxMm,
       request.quality ?? 'standard',
       shape.faces,
+      shape.edges,
     ),
   };
 }

@@ -29,6 +29,7 @@ export function useSplitControllerFor(
       modelUi.cancelExtrude();
       modelUi.booleanSession.cancelBoolean();
       modelUi.hole.cancelDraft();
+      modelUi.fillet.cancelDraft();
       modelUi.moveGizmo.cancelMove();
       cancelMoveRef.current();
     },
@@ -60,6 +61,10 @@ export function resolveUiMode(
   split: SplitSession,
 ): 'sketch' | 'part' {
   const modalOpen =
-    modelUi.extrudeOpen || modelUi.booleanSession.open || modelUi.holeOpen || split.open;
+    modelUi.extrudeOpen ||
+    modelUi.booleanSession.open ||
+    modelUi.holeOpen ||
+    modelUi.fillet.draft !== null ||
+    split.open;
   return activeSketchId !== null && !modalOpen ? 'sketch' : 'part';
 }

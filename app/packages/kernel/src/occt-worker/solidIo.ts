@@ -45,6 +45,7 @@ export function tessellateStoredShape(
   const edges = shape.meshEdges({ tolerance, angularTolerance: tolerance });
   const triangleCount = Math.floor(mesh.triangles.length / 3);
   const faceById = new Map((summary?.faces ?? []).map((f) => [f.faceId, f]));
+  const edgeById = new Map((summary?.edges ?? []).map((e) => [e.edgeId, e]));
   const maxGroupEnd = mesh.faceGroups.reduce((m, g) => Math.max(m, g.start + g.count), 0);
   const groupDiv = maxGroupEnd > triangleCount ? 3 : 1;
   return {
@@ -66,7 +67,27 @@ export function tessellateStoredShape(
       };
     }),
     edgePositionsMm: new Float32Array(edges.lines),
-    edgeGroups: edges.edgeGroups.map((g) => ({ start: g.start, count: g.count, edgeId: g.edgeId })),
+    edgeGroups: edges.edgeGroups.map((g) => {
+      const info = edgeById.get(g.edgeId);
+      const ref =
+        info?.featureId !== undefined && info.roleA !== undefined && info.roleB !== undefined
+          ? { featureId: info.featureId, roleA: info.roleA, roleB: info.roleB }
+          : undefined;
+      const tangentChainRefs = (info?.tangentChainIds ?? [])
+        .map((id) => edgeById.get(id))
+        .filter(
+          (t): t is NonNullable<typeof t> & { featureId: string; roleA: string; roleB: string } =>
+            t?.featureId !== undefined && t.roleA !== undefined && t.roleB !== undefined,
+        )
+        .map((t) => ({ featureId: t.featureId, roleA: t.roleA, roleB: t.roleB }));
+      return {
+        start: g.start,
+        count: g.count,
+        edgeId: g.edgeId,
+        ...(ref !== undefined ? { ref } : {}),
+        ...(tangentChainRefs.length > 0 ? { tangentChainRefs } : {}),
+      };
+    }),
   };
 }
 

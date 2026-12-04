@@ -688,4 +688,70 @@ describe('createFakeKernel', () => {
     expect(broken.featureReports.find((r) => r.featureId === 'h-1')?.status).toBe('failed');
     expect(broken.shapes[0]?.volumeMm3).toBe(12_000);
   });
+
+  function makeFakeFilletFeature(
+    id: string,
+    mode: 'fillet' | 'chamfer',
+    edgeRef: { readonly featureId: string; readonly roleA: string; readonly roleB: string },
+    radiusMm: number,
+  ) {
+    return {
+      id,
+      name: mode === 'chamfer' ? 'Chamfer 1' : 'Fillet 1',
+      suppressed: false,
+      kind: 'fillet' as const,
+      mode,
+      edges: [edgeRef],
+      radiusMm,
+      ...(mode === 'chamfer'
+        ? { chamferType: 'distance-angle' as const, distanceMm: radiusMm, angleDeg: 30 }
+        : {}),
+      tangentChain: mode === 'fillet',
+    };
+  }
+
+  it('tags box edges, replays fillet/chamfer volume reduction, and rolls back oversized sizes', async () => {
+    const kernel = createFakeKernel();
+    const box = makeRectProfile('sk-box', 0, 0, 20, 20);
+    const ex = {
+      id: 'ex-1',
+      name: 'Extrude 1',
+      suppressed: false,
+      kind: 'extrude' as const,
+      sketchId: 'sk-box',
+      profileId: null,
+      distanceMm: 10,
+      direction: 'positive' as const,
+    };
+    const base = await kernel.rebuild({ profiles: { 'sk-box': box }, features: [ex] });
+    expect(base.shapes[0]?.edges).toHaveLength(12);
+    const mesh = await kernel.tessellate({
+      handleId: base.shapes[0]?.handleId ?? '',
+      quality: 'standard',
+    });
+    const edgeRef = mesh.mesh.edgeGroups?.[0]?.ref;
+    if (!edgeRef) throw new Error('expected fake box edge ref');
+
+    const filleted = await kernel.rebuild({
+      profiles: { 'sk-box': box },
+      features: [ex, makeFakeFilletFeature('fil-1', 'fillet', edgeRef, 2)],
+    });
+    expect(filleted.status).toBe('ok');
+    expect(filleted.shapes[0]?.volumeMm3).toBeLessThan(base.shapes[0]?.volumeMm3 ?? 0);
+
+    const chamfered = await kernel.rebuild({
+      profiles: { 'sk-box': box },
+      features: [ex, makeFakeFilletFeature('chm-1', 'chamfer', edgeRef, 2)],
+    });
+    expect(chamfered.status).toBe('ok');
+    expect(chamfered.shapes[0]?.volumeMm3).toBeLessThan(base.shapes[0]?.volumeMm3 ?? 0);
+
+    const tooBig = await kernel.rebuild({
+      profiles: { 'sk-box': box },
+      features: [ex, makeFakeFilletFeature('fil-bad', 'fillet', edgeRef, 50)],
+    });
+    expect(tooBig.status).toBe('rolled-back');
+    expect(tooBig.error?.featureId).toBe('fil-bad');
+    expect(tooBig.shapes[0]?.volumeMm3).toBe(chamfered.shapes[0]?.volumeMm3);
+  });
 });

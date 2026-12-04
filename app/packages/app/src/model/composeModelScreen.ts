@@ -7,6 +7,13 @@ import type { OutlinerWorkspace } from '../outliner/useOutliner';
 import type { SplitSession } from '../split/useSplitSession';
 import type { AppRuntime } from '../runtime';
 import type { CustomNumberPadBridge, useNumberPadControls } from '../useSketchNumberPad';
+import { createFilletNumberPadBridge, isFilletFieldKey } from '../fillet/filletNumberPad';
+import {
+  buildFilletChrome,
+  buildFilletTapActions,
+  chamferHasSecondField,
+  computeFilletPillHint,
+} from '../fillet/filletScreenHelpers';
 import {
   createExtrudeNumberPadBridge,
   EXTRUDE_DISTANCE_KEY,
@@ -56,6 +63,12 @@ export function buildModelNumberPadBridges(
       updateDraft: modelUi.hole.updateDraft,
       updatePointCoord: modelUi.hole.updatePointCoord,
     }),
+    createFilletNumberPadBridge({
+      isOpen: () => modelUi.fillet.draft !== null,
+      getDraft: () => modelUi.fillet.draft,
+      getUnits: () => runtime.store.getDocument().units,
+      updateDraft: modelUi.fillet.updateDraft,
+    }),
   ];
 }
 
@@ -66,14 +79,17 @@ function buildExtrudeAndMoveChrome(
 ): {
   readonly extrudeChrome: ReactElement;
   readonly moveChrome: ReactElement;
+  readonly filletChrome: ReactElement;
   readonly editingExtrudePad: boolean;
   readonly editingMovePad: boolean;
+  readonly editingFilletPad: boolean;
 } {
   const padState = pad.padState;
   const editingExtrudePad =
     padState !== null &&
     (padState.fieldKey === EXTRUDE_DISTANCE_KEY || padState.fieldKey === EXTRUDE_THICKNESS_KEY);
   const editingMovePad = padState !== null && isMoveFieldKey(padState.fieldKey);
+  const editingFilletPad = padState !== null && isFilletFieldKey(padState.fieldKey);
   const padInvalid =
     editingExtrudePad && parseNumberPadValue(padState.buffer, padState.min, padState.max) === null;
   const shared = {
@@ -89,6 +105,7 @@ function buildExtrudeAndMoveChrome(
   return {
     editingExtrudePad,
     editingMovePad,
+    editingFilletPad,
     extrudeChrome: modelUi.renderChrome({
       ...shared,
       padInvalid,
@@ -119,6 +136,7 @@ function buildExtrudeAndMoveChrome(
         modelUi.moveGizmo.cancelMove();
       },
     }),
+    filletChrome: buildFilletChrome(modelUi, pad, showToggleButton),
   };
 }
 
@@ -193,6 +211,7 @@ function buildBooleanRailAction(
       move.cancel();
       split.cancelSplit();
       modelUi.hole.cancelDraft();
+      modelUi.fillet.cancelDraft();
       setOpenMenu('none');
       modelUi.booleanSession.openBoolean();
     },
@@ -238,6 +257,7 @@ function buildMoveUiProp(
       modelUi.booleanSession.cancelBoolean();
       split.cancelSplit();
       modelUi.hole.cancelDraft();
+      modelUi.fillet.cancelDraft();
       setOpenMenu('none');
       routeMoveStart(modelUi, move);
     },
@@ -273,21 +293,85 @@ function buildPartTapActions(
       move.cancel();
       modelUi.booleanSession.cancelBoolean();
       modelUi.hole.cancelDraft();
+      modelUi.fillet.cancelDraft();
       setOpenMenu('none');
       split.openSplit();
     },
     ...buildHoleTapActions(modelUi, pad, move, split, setOpenMenu),
+    ...buildFilletTapActions(modelUi, pad, move, split, setOpenMenu),
   };
 }
 
-/** Merges Extrude, Move, timeline, kernel status, Outliner, and file-menu props onto SketchScreen props. */
+type AssembledModelScreenProps = Omit<
+  SketchScreenProps,
+  'canvasRef' | 'updatePrompt' | 'recoveryPrompt' | 'storageFullBanner' | 'extraChildren'
+> & { readonly viewChrome: ReactNode };
+
+function hasModelDialogOpen(modelUi: ModelWorkspace, split: SplitSession): boolean {
+  return (
+    modelUi.extrudeOpen ||
+    modelUi.booleanSession.open ||
+    modelUi.moveGizmo.open ||
+    split.open ||
+    modelUi.holeOpen ||
+    modelUi.fillet.draft !== null
+  );
+}
+
+function buildChromeAndPadFlags(
+  baseViewChrome: ReactNode,
+  modelUi: ModelWorkspace,
+  pad: ReturnType<typeof useNumberPadControls>,
+  baseHasNextField: boolean,
+  showToggleButton: boolean,
+  move: MoveSession,
+  split: SplitSession,
+  outliner: OutlinerWorkspace,
+  files: ProjectFilesWorkspace,
+  faceChrome: ReactNode,
+) {
+  const {
+    extrudeChrome,
+    moveChrome,
+    filletChrome,
+    editingExtrudePad,
+    editingMovePad,
+    editingFilletPad,
+  } = buildExtrudeAndMoveChrome(modelUi, pad, showToggleButton);
+  const { editingHolePad, holeChrome, holeHint } = buildHoleChromeAndHint(
+    modelUi,
+    pad,
+    showToggleButton,
+  );
+  const filletDraft = modelUi.fillet.draft;
+  return {
+    holeHint,
+    editingMovePad,
+    hasNextField:
+      baseHasNextField ||
+      (editingExtrudePad && modelUi.openSketch) ||
+      editingMovePad ||
+      editingHolePad ||
+      (editingFilletPad && chamferHasSecondField(filletDraft)),
+    viewChrome: buildModelViewChrome(
+      baseViewChrome,
+      modelUi.selectionBar,
+      faceChrome,
+      extrudeChrome,
+      modelUi.booleanSession.renderPanel(),
+      holeChrome,
+      filletChrome,
+      moveChrome,
+      move.renderPanel(pad, showToggleButton),
+      split.renderPanel(pad, showToggleButton),
+      outliner.panel,
+      files.chrome,
+    ),
+  };
+}
+
 export function composeModelScreenProps(
-  assembled: Omit<
-    SketchScreenProps,
-    'canvasRef' | 'updatePrompt' | 'recoveryPrompt' | 'storageFullBanner' | 'extraChildren'
-  > & {
-    readonly viewChrome: ReactNode;
-  },
+  assembled: AssembledModelScreenProps,
   modelUi: ModelWorkspace,
   pad: ReturnType<typeof useNumberPadControls>,
   setOpenMenu: (value: OpenMenuKind) => void,
@@ -297,23 +381,21 @@ export function composeModelScreenProps(
   split: SplitSession,
   faceChrome?: ReactNode,
   facePlaneError?: string | null,
-): typeof assembled {
-  const { extrudeChrome, moveChrome, editingExtrudePad, editingMovePad } =
-    buildExtrudeAndMoveChrome(modelUi, pad, assembled.numberPad.showToggleButton);
-  const { editingHolePad, holeChrome, holeHint } = buildHoleChromeAndHint(
+): AssembledModelScreenProps {
+  const showToggle = assembled.numberPad.showToggleButton;
+  const { holeHint, editingMovePad, hasNextField, viewChrome } = buildChromeAndPadFlags(
+    assembled.viewChrome,
     modelUi,
     pad,
-    assembled.numberPad.showToggleButton,
+    assembled.numberPad.hasNextField,
+    showToggle,
+    move,
+    split,
+    outliner,
+    files,
+    faceChrome,
   );
-  const movePanel = move.renderPanel(pad, assembled.numberPad.showToggleButton);
-  const splitPanel = split.renderPanel(pad, assembled.numberPad.showToggleButton);
-  const hasActiveModelDialog =
-    modelUi.extrudeOpen ||
-    modelUi.booleanSession.open ||
-    modelUi.moveGizmo.open ||
-    split.open ||
-    modelUi.holeOpen;
-
+  const filletDraft = modelUi.fillet.draft;
   return {
     ...assembled,
     kernelStatus: modelUi.kernelStatus,
@@ -322,38 +404,28 @@ export function composeModelScreenProps(
     hint:
       holeHint ??
       split.hint ??
-      resolveModelHint(move.hint, hasActiveModelDialog, false, assembled.hint, facePlaneError),
+      resolveModelHint(
+        move.hint,
+        hasModelDialogOpen(modelUi, split),
+        false,
+        assembled.hint,
+        facePlaneError,
+      ),
     extrudeOpen: modelUi.extrudeOpen,
     extrudeToolActive: modelUi.extrudeToolActive,
     booleanHint: modelUi.booleanSession.statusHint,
     booleanAction: buildBooleanRailAction(modelUi, pad, move, split, setOpenMenu),
     splitOpen: split.open,
     canSplit: split.canSplit,
+    filletMode: filletDraft?.mode ?? null,
+    filletHint: computeFilletPillHint(filletDraft),
+    canFillet: modelUi.canFillet,
     moveUi: buildMoveUiProp(modelUi, move, editingMovePad, pad, setOpenMenu, split),
     canExtrude: assembled.canExtrude || modelUi.hasExtrudeProfile,
     canvasInteractionLayer: modelUi.renderSelectLayer(),
-    numberPad: {
-      ...assembled.numberPad,
-      hasNextField:
-        assembled.numberPad.hasNextField ||
-        (editingExtrudePad && modelUi.openSketch) ||
-        editingMovePad ||
-        editingHolePad,
-    },
+    numberPad: { ...assembled.numberPad, hasNextField },
     ...buildPartTapActions(modelUi, pad, move, split, setOpenMenu),
-    viewChrome: buildModelViewChrome(
-      assembled.viewChrome,
-      modelUi.selectionBar,
-      faceChrome,
-      extrudeChrome,
-      modelUi.booleanSession.renderPanel(),
-      holeChrome,
-      moveChrome,
-      movePanel,
-      splitPanel,
-      outliner.panel,
-      files.chrome,
-    ),
+    viewChrome,
     onToggleOutliner: outliner.toggle,
     outlinerOpen: outliner.open,
     fileMenu: fileMenuWithSearch(files, setOpenMenu),

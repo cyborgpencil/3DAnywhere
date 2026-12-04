@@ -23,7 +23,8 @@ const ACTION_LABELS: Partial<Record<AppActionId, string>> = {
   'tool.extrude': 'Extrude',
   'tool.boolean': 'Boolean (Part mode)',
   'tool.split': 'Split body',
-
+  'tool.fillet': 'Fillet',
+  'tool.chamfer': 'Chamfer',
   'sketch.newOnFace': 'New sketch on face',
   'tool.construct': 'Construct',
   'tool.measure': 'Measure',

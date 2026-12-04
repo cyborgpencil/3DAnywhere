@@ -26,6 +26,8 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = [
   { key: 'd', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.dimension' },
   { key: 'e', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.extrude' },
   { key: 'b', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.boolean' },
+  { key: 'f', ctrlOrMeta: false, shift: true, alt: false, action: 'tool.fillet' },
+  { key: 'c', ctrlOrMeta: false, shift: true, alt: false, action: 'tool.chamfer' },
   { key: 'g', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.move' },
   { key: 'x', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.split' },
   { key: 'p', ctrlOrMeta: false, shift: false, alt: false, action: 'view.toggleProjection' },

@@ -19,9 +19,9 @@ import {
 import { applySolidBoolean } from './solidBoolean';
 import { extractTaggedFaces } from '../rebuild/faceTagging';
 import { recordFeatureLineage, shiftFeatureFacesForMove } from '../rebuild/holeHelpers';
-import { carryRolesAfterMove, tagExtrudeOrCutFaces } from './solidFaceTags';
+import { carryRolesAfterMove, inspectShapeEdges, tagExtrudeOrCutFaces } from './solidFaceTags';
 import { createExtrudedSolid, isSurfaceProfile } from './solidGeometry';
-import { rebuildHoleFeature, replaySolidSplit } from './solidRebuildFeatures';
+import { rebuildHoleFeature, replaySolidFillet, replaySolidSplit } from './solidRebuildFeatures';
 import { requireShape, summarizeShape, type SolidSession } from './solidSession';
 
 function getRequiredProfile(
@@ -134,9 +134,12 @@ function buildFeatureSolid(
       dropFailed(session, rawSummary.handleId);
       throw new KernelError('volume-check-failed', check.reason, feature.id);
     }
+    const faces = tagExtrudeOrCutFaces(extruded, feature, profile);
+    const edges = inspectShapeEdges(extruded, faces, feature.id);
     const summary: KernelShapeSummary = {
       ...rawSummary,
-      faces: tagExtrudeOrCutFaces(extruded, feature, profile),
+      faces,
+      edges,
     };
     session.summaries.set(summary.handleId, summary);
     return summary;
@@ -158,9 +161,12 @@ function buildFeatureSolid(
     dropFailed(session, rawSummary.handleId);
     throw new KernelError('volume-check-failed', check.reason, feature.id);
   }
+  const cutFaces = tagExtrudeOrCutFaces(cutShape, feature, profile, target.faces);
+  const cutEdges = inspectShapeEdges(cutShape, cutFaces, feature.id);
   const summary: KernelShapeSummary = {
     ...rawSummary,
-    faces: tagExtrudeOrCutFaces(cutShape, feature, profile),
+    faces: cutFaces,
+    edges: cutEdges,
   };
   session.summaries.set(summary.handleId, summary);
   return summary;
@@ -209,9 +215,12 @@ function applySolidMove(
     // replicad's translate() disposes `this`, so clone first to keep the cached upstream shape alive.
     const translated = shape.clone().translate(x, y, z);
     const rawSummary = summarizeShape(session, translated, source.featureId);
+    const movedFaces = carryRolesAfterMove(translated, source.faces, feature.deltaMm);
+    const movedEdges = inspectShapeEdges(translated, movedFaces, source.featureId);
     const summary: KernelShapeSummary = {
       ...rawSummary,
-      faces: carryRolesAfterMove(translated, source.faces, feature.deltaMm),
+      faces: movedFaces,
+      edges: movedEdges,
       // A surface keeps the 0 volume the extrude reported (OCCT's measure on a shell is not volume).
       ...(source.volumeMm3 === 0 ? { volumeMm3: 0 } : {}),
     };
@@ -307,6 +316,13 @@ function executeRebuild(
       const holeStep = rebuildHoleFeature(session, feature, built, featureFaces, lineage, prevHash);
       prevHash = holeStep.cacheKey;
       reports.push(holeStep.report);
+      onProgress?.((i + 1) / Math.max(1, active.length));
+      continue;
+    }
+    if (feature.kind === 'fillet') {
+      const filletStep = replaySolidFillet(session, feature, built, prevHash);
+      prevHash = filletStep.cacheKey;
+      reports.push(filletStep.report);
       onProgress?.((i + 1) / Math.max(1, active.length));
       continue;
     }

@@ -23,6 +23,7 @@ export function useModelSubscriptions(runtime: AppRuntime) {
     model.rebuild.subscribe,
     model.rebuild.getPreviewResult,
   );
+  const previewError = useSyncExternalStore(model.rebuild.subscribe, model.rebuild.getPreviewError);
   const lastInputDevice = useSyncExternalStore(
     runtime.subscribeInputDevice,
     runtime.getLastInputDevice,
@@ -55,6 +56,7 @@ export function useModelSubscriptions(runtime: AppRuntime) {
     preview,
     lastResult,
     previewResult,
+    previewError,
     lastInputDevice,
     doc,
     camera,

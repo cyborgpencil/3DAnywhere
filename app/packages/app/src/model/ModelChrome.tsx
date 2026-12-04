@@ -12,6 +12,7 @@ import type { ExtrudeDraft } from '../../../features/extrude/src/index';
 import { LazyHoleCanvasOverlay } from '../hole/LazyHolePanel';
 import type { HoleSession } from '../hole/useHoleSession';
 export { HolePanelChrome } from '../hole/HolePanelChrome';
+export { FilletPanelChrome } from '../fillet/FilletPanelChrome';
 import {
   LazyExtrudePanel,
   LazyModelSelectLayer,
@@ -21,7 +22,9 @@ import {
 } from '../panels/LazyPanels';
 import type { MoveGizmoSession } from './useMoveGizmoSession';
 import { ExtrudeHandleChrome, type ExtrudeHandleBinding } from './ExtrudeHandleChrome';
+import { pickFilletEdgeAt, type EdgePickResult } from './pickEdgeAdapter';
 import { pickSolidElementAt } from './pickFaceAdapter';
+import type { BodyMeshView } from './rebuildController';
 import { getLoadedWorldView, loadWorldView, type WorldViewModule } from '../world/worldViewLoader';
 
 /** Part-mode selection bar (Body / Vertex / Edge / Face, X-ray), shown when selecting. */
@@ -82,6 +85,7 @@ type ModelSelectChromeProps = {
   readonly camera: CameraState;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly solids: readonly WorldSolidMesh[];
+  readonly baseMeshes: readonly BodyMeshView[];
   readonly filters: SelectionFilterState;
   readonly displayUnit?: DisplayUnit | undefined;
   readonly displayPrecision?: number | undefined;
@@ -91,9 +95,37 @@ type ModelSelectChromeProps = {
   /** Extrude depth handle while the Extrude panel is open (frames `design/panel-behaviour/`). */
   readonly extrudeHandle?: ExtrudeHandleBinding | null | undefined;
   readonly hole?: HoleSession | undefined;
+  readonly filletActive?: boolean | undefined;
+  readonly onFilletHoverEdge?: ((result: EdgePickResult | null) => void) | undefined;
+  readonly onFilletPickEdge?:
+    ((result: EdgePickResult | null, mode: ModelSelectMode) => void) | undefined;
 };
 
 type ExtrudeDirection = ExtrudeDraft['direction'];
+
+function pickFilletWithMod(
+  mod: WorldViewModule,
+  props: ModelSelectChromeProps,
+  point: { readonly x: number; readonly y: number },
+): EdgePickResult | null {
+  const baseSolids: WorldSolidMesh[] = props.baseMeshes.map((m) => ({
+    handleId: m.handleId,
+    featureId: m.featureId,
+    mesh: m.mesh,
+  }));
+  return pickFilletEdgeAt(mod, {
+    camera: props.camera,
+    viewport: props.viewport,
+    point,
+    solids: baseSolids,
+    meshes: props.baseMeshes,
+  });
+}
+
+function edgeResultToRef(result: EdgePickResult | null): ModelSelectionRef | null {
+  if (!result) return null;
+  return { kind: 'edge', handleId: result.handleId, edgeId: result.edgeId };
+}
 
 function pickAt(
   mod: WorldViewModule,
@@ -118,6 +150,12 @@ function handleHoverPick(
     void loadWorldView().catch(() => undefined);
     return;
   }
+  if (props.filletActive) {
+    const result = pickFilletWithMod(mod, props, point);
+    props.onFilletHoverEdge?.(result);
+    props.onHoverHit?.(edgeResultToRef(result));
+    return;
+  }
   props.onHoverHit?.(pickAt(mod, props, point));
 }
 
@@ -127,6 +165,10 @@ function handleTapPick(
   mode: ModelSelectMode,
 ): void {
   const apply = (mod: WorldViewModule): void => {
+    if (props.filletActive && props.onFilletPickEdge) {
+      props.onFilletPickEdge(pickFilletWithMod(mod, props, point), mode);
+      return;
+    }
     const hit = pickAt(mod, props, point);
     props.onSelectHits(hit === null ? [] : [hit], mode);
   };
@@ -143,6 +185,7 @@ function handleBoxPick(
   box: { readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number },
   mode: ModelSelectMode,
 ): void {
+  if (props.filletActive) return;
   const apply = (mod: WorldViewModule): void => {
     props.onSelectHits(
       mod.boxSelectWorldSolids({

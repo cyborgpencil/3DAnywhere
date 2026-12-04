@@ -127,6 +127,15 @@
   opacity: 0.45;
 }
 
+.timeline-item--failed {
+  outline: 1px solid var(--color-accent-minor);
+  background: rgba(255, 138, 61, 0.14);
+}
+
+.timeline-item--failed .timeline-item__name {
+  color: var(--color-accent-minor);
+}
+
 .timeline-item__name {
   flex: 1;
   min-width: 0;

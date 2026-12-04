@@ -10,7 +10,7 @@ import { hashFeatureInput } from '../rebuild/helpers';
 import { recordFeatureLineage } from '../rebuild/holeHelpers';
 import { applyFakeBoolean, type FakeBooleanCacheEntry } from './booleanShape';
 import { rebuildFakeHoleFeature, rebuildFakeMoveFeature } from './fakeHole';
-import { buildFeatureShape, getRequiredProfile } from './featureShapes';
+import { applyFakeFillet, buildFeatureShape, getRequiredProfile } from './featureShapes';
 import { applyFakeSplit } from './splitShape';
 
 export type FakeRebuildFeatureState = {
@@ -151,6 +151,21 @@ export function replayFakeActiveFeature(args: {
       volumeCheck: state.volumeCheck,
       prevHash,
     });
+  }
+  if (feature.kind === 'fillet') {
+    const filletKey = `${feature.id}:${hashFeatureInput(feature, undefined, prevHash)}`;
+    const modified = applyFakeFillet(feature, builtShapes, state.rebuildCache, filletKey);
+    return {
+      cacheKey: filletKey,
+      report: {
+        featureId: feature.id,
+        status: 'ok',
+        skipped: false,
+        cached: false,
+        handleId: modified.handleId,
+        volumeMm3: modified.volumeMm3,
+      },
+    };
   }
   return rebuildFakeGeometryFeature({
     state,

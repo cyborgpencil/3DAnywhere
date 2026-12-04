@@ -1,14 +1,16 @@
-import type { CutFeature, ExtrudeFeature, MoveFeature, NodeId } from '@3da/core';
+import type { CutFeature, ExtrudeFeature, FilletFeature, MoveFeature, NodeId } from '@3da/core';
 import { KernelError, type VolumeCheckContext, type VolumeSanityCheck } from '../api/types';
 import type {
+  KernelEdgeInfo,
   KernelHandleId,
   KernelProfile2D,
   KernelShapeSummary,
   KernelTaggedFace,
 } from '../protocol/types';
+import { edgeRefKey, findEdgeInfoByRef } from '../rebuild/edgeTagging';
 import { extractTaggedFaces, translateFaceInfos } from '../rebuild/faceTagging';
 import { movedShapeIndexes } from '../rebuild/helpers';
-import { buildFakeExtrudeFaces } from './faceGeometry';
+import { buildFakeBoxEdges, buildFakeExtrudeFaces } from './faceGeometry';
 import { computeBooleanBox, computeExtrudeBox } from './geometry';
 
 /** The parts of the fake kernel state that building one feature shape needs. */
@@ -127,8 +129,9 @@ export function buildFeatureShape(
       feature.id,
     );
     const faces = buildFakeExtrudeFaces(toolReq, toolBox.boundingBoxMm, false);
+    const edges = buildFakeBoxEdges(faces, feature.id);
     return {
-      shape: { ...summarizeBox(handleId, feature.id, toolBox), faces },
+      shape: { ...summarizeBox(handleId, feature.id, toolBox), faces, edges },
       taggedFaces: extractTaggedFaces(faces),
     };
   }
@@ -148,6 +151,8 @@ export function buildFeatureShape(
     feature.id,
   );
   const cutFaces = buildFakeExtrudeFaces(toolReq, toolBox.boundingBoxMm, true);
+  const faces = target.faces;
+  const edges = faces ? buildFakeBoxEdges(faces, feature.id) : undefined;
   return {
     shape: {
       handleId,
@@ -156,7 +161,8 @@ export function buildFeatureShape(
       boundingBoxMm: cutResult.boundingBoxMm,
       faceCount: target.faceCount + 4,
       edgeCount: target.edgeCount + 8,
-      ...(target.faces ? { faces: target.faces } : {}),
+      ...(faces ? { faces } : {}),
+      ...(edges ? { edges } : {}),
     },
     taggedFaces: extractTaggedFaces(cutFaces),
   };
@@ -193,4 +199,123 @@ export function applyFakeMove(
     builtShapes[index] = moved;
   }
   return indexes.length;
+}
+
+function estimateFakeFilletReduction(
+  feature: FilletFeature,
+  edgeCount: number,
+  source: KernelShapeSummary,
+): number {
+  const { min, max } = source.boundingBoxMm;
+  const avgLen = (max.x - min.x + (max.y - min.y) + (max.z - min.z)) / 3;
+  if (feature.mode === 'fillet') {
+    const r = feature.radiusMm;
+    return edgeCount * (1 - Math.PI / 4) * r * r * Math.max(1, avgLen);
+  }
+  const d1 = feature.distanceMm ?? feature.radiusMm;
+  const cType = feature.chamferType ?? 'equal';
+  const d2 =
+    cType === 'two-distances'
+      ? (feature.distance2Mm ?? d1)
+      : cType === 'distance-angle'
+        ? d1 * Math.tan(((feature.angleDeg ?? 45) * Math.PI) / 180)
+        : d1;
+  return edgeCount * 0.5 * d1 * d2 * Math.max(1, avgLen);
+}
+
+function resolveFakeFilletTargets(
+  feature: FilletFeature,
+  builtShapes: readonly KernelShapeSummary[],
+): Map<number, Set<string>> {
+  const byShape = new Map<number, Set<string>>();
+  for (const ref of feature.edges) {
+    let matchedIdx = -1;
+    for (let i = 0; i < builtShapes.length; i += 1) {
+      const shape = builtShapes[i];
+      if (shape && findEdgeInfoByRef(shape.edges, ref)) {
+        matchedIdx = i;
+        break;
+      }
+    }
+    if (matchedIdx < 0) {
+      throw new KernelError(
+        'not-found',
+        `Edge reference (${ref.roleA} / ${ref.roleB}) no longer exists. Edit ${feature.name} to re-pick edges.`,
+        feature.id,
+      );
+    }
+    const set = byShape.get(matchedIdx) ?? new Set<string>();
+    set.add(edgeRefKey(ref));
+    byShape.set(matchedIdx, set);
+  }
+  return byShape;
+}
+
+/**
+ * Replays a Fillet or Chamfer feature in FakeKernel, validating references and size limits
+ * and returning the modified shape summary.
+ */
+export function applyFakeFillet(
+  feature: FilletFeature,
+  builtShapes: KernelShapeSummary[],
+  cache: Map<string, KernelShapeSummary>,
+  cacheKey: string,
+): KernelShapeSummary {
+  if (feature.edges.length === 0) {
+    throw new KernelError('invalid-input', 'Select at least one edge first.', feature.id);
+  }
+  const effectiveSize =
+    feature.mode === 'fillet' ? feature.radiusMm : (feature.distanceMm ?? feature.radiusMm);
+  if (!Number.isFinite(effectiveSize) || effectiveSize <= 0) {
+    throw new KernelError('invalid-input', 'Fillet/Chamfer size must be positive.', feature.id);
+  }
+  const byShape = resolveFakeFilletTargets(feature, builtShapes);
+  let lastModified: KernelShapeSummary | undefined;
+  for (const [idx, consumedKeys] of byShape) {
+    const source = builtShapes[idx];
+    if (!source) continue;
+    const key = `${cacheKey}>${source.handleId}`;
+    const cached = cache.get(key);
+    if (cached) {
+      builtShapes[idx] = cached;
+      lastModified = cached;
+      continue;
+    }
+    const { min, max } = source.boundingBoxMm;
+    const minSpan = Math.min(max.x - min.x, max.y - min.y, max.z - min.z);
+    if (effectiveSize >= minSpan / 2) {
+      const label = feature.mode === 'chamfer' ? 'Chamfer' : 'Fillet';
+      throw new KernelError(
+        'rebuild-failed',
+        `${label} failed — size may be too large for the selected edges.`,
+        feature.id,
+      );
+    }
+    const reduction = estimateFakeFilletReduction(feature, consumedKeys.size, source);
+    const volumeMm3 = Math.max(1e-3, source.volumeMm3 - reduction);
+    const nextEdges: KernelEdgeInfo[] = (source.edges ?? []).filter(
+      (e) =>
+        !(
+          e.featureId !== undefined &&
+          e.roleA !== undefined &&
+          e.roleB !== undefined &&
+          consumedKeys.has(edgeRefKey({ featureId: e.featureId, roleA: e.roleA, roleB: e.roleB }))
+        ),
+    );
+    const modified: KernelShapeSummary = {
+      ...source,
+      handleId: `fake-fillet-${feature.id}-${source.handleId}`,
+      volumeMm3,
+      faceCount: source.faceCount + consumedKeys.size,
+      edgeCount: source.edgeCount + consumedKeys.size * 2,
+      edges: nextEdges,
+    };
+    cache.set(key, modified);
+    builtShapes[idx] = modified;
+    lastModified = modified;
+  }
+  if (!lastModified) {
+    throw new KernelError('not-found', 'Fillet target solid not found.', feature.id);
+  }
+  return lastModified;
 }

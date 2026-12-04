@@ -36,12 +36,13 @@ function isRolled(
   return end >= 0 && index > end;
 }
 
-function itemClass(feature: Feature, selected: boolean, rolled: boolean): string {
+function itemClass(feature: Feature, selected: boolean, rolled: boolean, failed: boolean): string {
   return [
     'timeline-item',
     selected ? 'timeline-item--selected' : '',
     feature.suppressed ? 'timeline-item--suppressed' : '',
     rolled ? 'timeline-item--rolled' : '',
+    failed ? 'timeline-item--failed' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -137,6 +138,7 @@ export function TimelineStrip(props: TimelineStripProps): ReactElement | null {
       <div className="timeline-strip__title">Timeline</div>
       {props.features.map((feature) => {
         const featStatus = props.featureStatuses?.[feature.id];
+        const failed = featStatus?.status === 'failed';
         const statusTone =
           featStatus && (featStatus.status === 'warning' || featStatus.status === 'failed')
             ? featStatus
@@ -148,9 +150,11 @@ export function TimelineStrip(props: TimelineStripProps): ReactElement | null {
               feature,
               props.selectedFeatureId === feature.id,
               isRolled(feature.id, props.features, props.rollback),
+              failed,
             )}
+            data-status={featStatus?.status ?? 'ok'}
+            data-tooltip={failed ? featStatus.message : undefined}
             data-testid={`timeline-item-${feature.id}`}
-            data-status={featStatus?.status}
           >
             <button
               type="button"

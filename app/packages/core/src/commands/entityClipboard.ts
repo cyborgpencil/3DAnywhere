@@ -185,13 +185,14 @@ export function buildDuplicateBodyCommands(
   const component = doc.nodes[doc.activeComponentId];
   if (component?.kind !== 'component') return [];
   const feature = component.features.find((item) => item.id === featureId);
-  // Move, Boolean, Split, and Hole features have no sketch of their own; duplicating them is out of scope.
+  // Move, Boolean, Split, Hole, and Fillet features have no sketch of their own; duplicating them is out of scope.
   if (
     !feature ||
     feature.kind === 'move' ||
     feature.kind === 'boolean' ||
     feature.kind === 'split' ||
-    feature.kind === 'hole'
+    feature.kind === 'hole' ||
+    feature.kind === 'fillet'
   )
     return [];
   const sketch = getSketchNode(doc, feature.sketchId);

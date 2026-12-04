@@ -1,6 +1,11 @@
-import type { Shape3D } from 'replicad';
-import type { CutFeature, ExtrudeFeature, Vec3, Vec3Mm } from '@3da/core';
-import type { KernelFaceInfo, KernelFacePlane, KernelProfile2D } from '../protocol/types';
+import type { Edge, Shape3D } from 'replicad';
+import type { CutFeature, ExtrudeFeature, NodeId, Vec3, Vec3Mm } from '@3da/core';
+import type {
+  KernelEdgeInfo,
+  KernelFaceInfo,
+  KernelFacePlane,
+  KernelProfile2D,
+} from '../protocol/types';
 import {
   computeFaceXAxis,
   expectedExtrudeCandidates,
@@ -8,6 +13,11 @@ import {
   translateFaceInfos,
   type FaceRoleCandidate,
 } from '../rebuild/faceTagging';
+import {
+  canonicalEdgeRef,
+  computeTangentChains,
+  type EdgeTangentSample,
+} from '../rebuild/edgeTagging';
 
 function normalize(v: Vec3): Vec3 {
   const len = Math.hypot(v.x, v.y, v.z);
@@ -48,9 +58,14 @@ export function inspectShapeFaces(shape: Shape3D): KernelFaceInfo[] {
   return result;
 }
 
+type TaggedFaceCandidate = FaceRoleCandidate & {
+  readonly sourceFeatureId?: NodeId | undefined;
+};
+
 function assignRolesToFaces(
   faces: readonly KernelFaceInfo[],
-  candidates: readonly FaceRoleCandidate[],
+  candidates: readonly TaggedFaceCandidate[],
+  defaultSourceFeatureId?: NodeId,
 ): KernelFaceInfo[] {
   if (candidates.length === 0) return [...faces];
   const usedRoles = new Set<string>();
@@ -59,7 +74,50 @@ function assignRolesToFaces(
     const role = matchFaceToRole(f.plane, candidates, usedRoles);
     if (role !== undefined) {
       usedRoles.add(role);
-      return { ...f, role };
+      const matched = candidates.find((c) => c.role === role);
+      const sourceFeatureId = matched?.sourceFeatureId ?? defaultSourceFeatureId;
+      return {
+        ...f,
+        role,
+        ...(sourceFeatureId !== undefined ? { sourceFeatureId } : {}),
+      };
+    }
+    return f;
+  });
+}
+
+function assignCutFaces(
+  faces: readonly KernelFaceInfo[],
+  cutCandidates: readonly FaceRoleCandidate[],
+  cutFeatureId: NodeId,
+  targetFaces?: readonly KernelFaceInfo[],
+): KernelFaceInfo[] {
+  const usedCutRoles = new Set<string>();
+  const targetCandidates: TaggedFaceCandidate[] = [];
+  for (const tf of targetFaces ?? []) {
+    if (tf.planar && tf.role !== undefined && tf.plane !== undefined) {
+      targetCandidates.push({
+        role: `${tf.sourceFeatureId ?? ''}|${tf.role}`,
+        plane: tf.plane,
+        sourceFeatureId: tf.sourceFeatureId,
+      });
+    }
+  }
+  const usedTargetKeys = new Set<string>();
+  return faces.map((f) => {
+    if (!f.planar || !f.plane) return f;
+    const cutRole = matchFaceToRole(f.plane, cutCandidates, usedCutRoles);
+    if (cutRole !== undefined) {
+      usedCutRoles.add(cutRole);
+      return { ...f, role: cutRole, sourceFeatureId: cutFeatureId };
+    }
+    const targetKey = matchFaceToRole(f.plane, targetCandidates, usedTargetKeys);
+    if (targetKey !== undefined) {
+      usedTargetKeys.add(targetKey);
+      const sep = targetKey.indexOf('|');
+      const src = sep > 0 ? targetKey.slice(0, sep) : undefined;
+      const role = sep >= 0 ? targetKey.slice(sep + 1) : targetKey;
+      return { ...f, role, ...(src ? { sourceFeatureId: src } : {}) };
     }
     return f;
   });
@@ -70,6 +128,7 @@ export function tagExtrudeOrCutFaces(
   shape: Shape3D,
   feature: ExtrudeFeature | CutFeature,
   profile: KernelProfile2D,
+  targetFaces?: readonly KernelFaceInfo[],
 ): KernelFaceInfo[] {
   const faces = inspectShapeFaces(shape);
   if (profile.surface === true) return faces;
@@ -79,7 +138,10 @@ export function tagExtrudeOrCutFaces(
     feature.direction,
     feature.kind === 'cut',
   );
-  return assignRolesToFaces(faces, candidates);
+  if (feature.kind === 'cut' && targetFaces !== undefined) {
+    return assignCutFaces(faces, candidates, feature.id, targetFaces);
+  }
+  return assignRolesToFaces(faces, candidates, feature.id);
 }
 
 /** Re-maps role tags onto a translated OCCT shape (since `translate()` allocates new `hashCode`s). */
@@ -90,11 +152,145 @@ export function carryRolesAfterMove(
 ): KernelFaceInfo[] {
   const nextFaces = inspectShapeFaces(movedShape);
   const shifted = translateFaceInfos(prevFaces, deltaMm) ?? [];
-  const candidates: FaceRoleCandidate[] = [];
-  for (const f of shifted) {
-    if (f.planar && f.role !== undefined && f.plane !== undefined) {
-      candidates.push({ role: f.role, plane: f.plane });
+  const candidates: TaggedFaceCandidate[] = [];
+  const used = new Set<string>();
+  return nextFaces.map((f) => {
+    if (!f.planar || !f.plane) return f;
+    if (candidates.length === 0) {
+      for (const s of shifted) {
+        if (s.planar && s.role !== undefined && s.plane !== undefined) {
+          candidates.push({
+            role: `${s.sourceFeatureId ?? ''}|${s.role}`,
+            plane: s.plane,
+            sourceFeatureId: s.sourceFeatureId,
+          });
+        }
+      }
+    }
+    const key = matchFaceToRole(f.plane, candidates, used);
+    if (key === undefined) return f;
+    used.add(key);
+    const sep = key.indexOf('|');
+    const sourceFeatureId = sep > 0 ? key.slice(0, sep) : undefined;
+    const role = sep >= 0 ? key.slice(sep + 1) : key;
+    return { ...f, role, ...(sourceFeatureId ? { sourceFeatureId } : {}) };
+  });
+}
+
+/** Re-maps surviving planar role tags after a Fillet or Chamfer without tagging new fillet faces. */
+export function carryRolesAfterFillet(
+  nextShape: Shape3D,
+  prevFaces: readonly KernelFaceInfo[] | undefined,
+): KernelFaceInfo[] {
+  return carryRolesAfterMove(nextShape, prevFaces, { x: 0, y: 0, z: 0 });
+}
+
+type FaceTagEntry = { readonly featureId: NodeId; readonly role: string };
+
+function collectEdgeAdjacentFaceTags(
+  shape: Shape3D,
+  faces: readonly KernelFaceInfo[],
+  fallbackFeatureId: NodeId | null,
+): Map<number, FaceTagEntry[]> {
+  const faceTagById = new Map<number, FaceTagEntry>();
+  for (const f of faces) {
+    const featureId = f.sourceFeatureId ?? fallbackFeatureId;
+    if (f.role !== undefined && featureId !== null) {
+      faceTagById.set(f.faceId, { featureId, role: f.role });
     }
   }
-  return assignRolesToFaces(nextFaces, candidates);
+  const edgeTags = new Map<number, FaceTagEntry[]>();
+  const shapeFaces = shape.faces;
+  try {
+    for (const face of shapeFaces) {
+      const tag = faceTagById.get(face.hashCode);
+      if (!tag) continue;
+      const faceEdges = face.edges;
+      try {
+        for (const edge of faceEdges) {
+          const list = edgeTags.get(edge.hashCode) ?? [];
+          if (!list.some((t) => t.featureId === tag.featureId && t.role === tag.role)) {
+            list.push(tag);
+            edgeTags.set(edge.hashCode, list);
+          }
+        }
+      } finally {
+        for (const edge of faceEdges) edge.delete();
+      }
+    }
+  } finally {
+    for (const face of shapeFaces) face.delete();
+  }
+  return edgeTags;
+}
+
+function sampleEdgeTangent(edge: Edge): EdgeTangentSample | null {
+  let startVec: ReturnType<Edge['tangentAt']> | undefined;
+  let endVec: ReturnType<Edge['tangentAt']> | undefined;
+  let tanStart: ReturnType<Edge['tangentAt']> | undefined;
+  let tanEnd: ReturnType<Edge['tangentAt']> | undefined;
+  try {
+    startVec = edge.startPoint;
+    endVec = edge.endPoint;
+    tanStart = edge.tangentAt(0);
+    tanEnd = edge.tangentAt(1);
+    const s = startVec.toTuple();
+    const e = endVec.toTuple();
+    const ts = tanStart.toTuple();
+    const te = tanEnd.toTuple();
+    return {
+      edgeId: edge.hashCode,
+      start: { x: s[0], y: s[1], z: s[2] },
+      end: { x: e[0], y: e[1], z: e[2] },
+      startTan: { x: ts[0], y: ts[1], z: ts[2] },
+      endTan: { x: te[0], y: te[1], z: te[2] },
+    };
+  } catch {
+    return null;
+  } finally {
+    startVec?.delete();
+    endVec?.delete();
+    tanStart?.delete();
+    tanEnd?.delete();
+  }
+}
+
+/**
+ * Inspects every edge of an OCCT shape, tagging edges shared by two role-tagged faces of the
+ * same feature with `{ featureId, roleA, roleB }` and computing G1 tangent chains.
+ */
+export function inspectShapeEdges(
+  shape: Shape3D,
+  faces: readonly KernelFaceInfo[],
+  fallbackFeatureId: NodeId | null,
+): KernelEdgeInfo[] {
+  const edgeTags = collectEdgeAdjacentFaceTags(shape, faces, fallbackFeatureId);
+  const edges = shape.edges;
+  const edgeIds: number[] = [];
+  const samples: EdgeTangentSample[] = [];
+  try {
+    for (const edge of edges) {
+      edgeIds.push(edge.hashCode);
+      const sample = sampleEdgeTangent(edge);
+      if (sample !== null) samples.push(sample);
+    }
+  } finally {
+    for (const edge of edges) edge.delete();
+  }
+  const chains = computeTangentChains(samples);
+  return edgeIds.map((edgeId) => {
+    const tags = edgeTags.get(edgeId) ?? [];
+    const chainIds = chains.get(edgeId);
+    const base: KernelEdgeInfo = chainIds ? { edgeId, tangentChainIds: chainIds } : { edgeId };
+    if (
+      tags.length === 2 &&
+      tags[0] !== undefined &&
+      tags[1] !== undefined &&
+      tags[0].featureId === tags[1].featureId &&
+      tags[0].role !== tags[1].role
+    ) {
+      return { ...base, ...canonicalEdgeRef(tags[0].featureId, tags[0].role, tags[1].role) };
+    }
+    return base;
+  });
 }

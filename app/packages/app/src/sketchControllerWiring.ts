@@ -1,0 +1,142 @@
+import type { NodeId, Tool } from '@3da/core';
+import type { OpenMenuKind } from '@3da/ui';
+import type { useDeviceUiSettings } from './deviceUiSettings';
+import { routeMoveStart } from './model/composeModelScreen';
+import type { ModelWorkspace } from './model/useModelWorkspace';
+import type { MoveSession } from './move/useMoveSession';
+import type { AppRuntime } from './runtime';
+import type { useSketchOnFace } from './sketch-on-face/useSketchOnFace';
+import {
+  buildRailAndMenuCallbacks,
+  type useRuntimeSubscriptions,
+  type useUiOverlayState,
+} from './sketchControllerHelpers';
+import { buildSketchViewportModel } from './sketchViewModel';
+import type { useNumberPadControls } from './useSketchNumberPad';
+import type { useSketchAuxTools } from './sketchAux';
+import type { useStep2Controller } from './useStep2Controller';
+import type { SketchToolHandlers } from './sketchControllerHelpers';
+
+/** Closes the 3D gizmo or the Move card, whichever is open (true when one was open). */
+export function cancelAnyMove(modelUi: ModelWorkspace, move: MoveSession): boolean {
+  const gizmoOpen = modelUi.moveGizmo.open;
+  if (gizmoOpen) modelUi.moveGizmo.cancelMove();
+  return move.cancel() || gizmoOpen;
+}
+
+export function dialogScopeKeyFor(
+  modelUi: ModelWorkspace,
+  splitOpen: boolean,
+  moveOpen: boolean,
+  editingDimId: NodeId | undefined,
+  openMenu: OpenMenuKind,
+  activeToolId: string | null,
+): string {
+  if (modelUi.extrudeOpen) return 'extrude';
+  if (splitOpen) return 'split';
+  if (modelUi.holeOpen) return 'hole';
+  if (modelUi.fillet.draft) return `fillet:${modelUi.fillet.draft.mode}`;
+  if (modelUi.moveGizmo.open || moveOpen) return 'move';
+  if (editingDimId) return `dim:${editingDimId}`;
+  if (openMenu === 'snap') return 'snap';
+  return activeToolId ?? 'none';
+}
+
+export function viewportModelFor(
+  rt: ReturnType<typeof useRuntimeSubscriptions>,
+  step2: ReturnType<typeof useStep2Controller>,
+  ui: { readonly aux: { readonly hint: string | null } },
+  moveIds: readonly string[],
+) {
+  return buildSketchViewportModel({
+    doc: rt.doc,
+    camera: rt.camera,
+    viewport: rt.viewport,
+    gridSizeMm: rt.snapSettings.gridSizeMm,
+    showGrid: rt.snapSettings.showGrid,
+    sketchSelection: rt.sketchSelection,
+    toolSnapshot: rt.toolSnapshot,
+    idleNode: rt.idleNode,
+    lastInputDevice: rt.lastInputDevice,
+    constraintIconsVisible: step2.effectiveConstraintIconsVisible,
+    selectedConstraintId: step2.effectiveSelectedConstraintId,
+    editContext: step2.editContext,
+    showSketchDimensions: step2.showSketchDimensions,
+    measureHint: ui.aux.hint,
+    moveHighlightIds: moveIds,
+  });
+}
+
+export function desktopAssembleFields(
+  modelUi: ModelWorkspace,
+  showToast: (text: string, tone?: 'success' | 'warn') => void,
+) {
+  return {
+    showToast,
+    solids: modelUi.solids,
+    selectedSolids: modelUi.selectedSolids,
+    setSelectedSolids: modelUi.setSelectedSolids,
+    extrudeOpen: modelUi.extrudeOpen || modelUi.holeOpen || modelUi.fillet.draft !== null,
+  };
+}
+
+export function railCallbacksFor(
+  runtime: AppRuntime,
+  ui: ReturnType<typeof useUiOverlayState> & {
+    readonly pad: ReturnType<typeof useNumberPadControls>;
+    readonly handlers: SketchToolHandlers;
+    readonly aux: ReturnType<typeof useSketchAuxTools>;
+  },
+  step2: ReturnType<typeof useStep2Controller>,
+  modelUi: ModelWorkspace,
+  move: MoveSession,
+) {
+  return buildRailAndMenuCallbacks({
+    runtime,
+    setOpenMenu: ui.setOpenMenu,
+    pad: ui.pad,
+    step2,
+    handlers: ui.handlers,
+    solids: modelUi.solids,
+    onMeasure: ui.aux.startMeasure,
+    onConstruct: ui.aux.startConstruct,
+    measureActive: ui.aux.measureArmed,
+    constructActive: ui.aux.constructArmed,
+    onMove: () => {
+      routeMoveStart(modelUi, move);
+    },
+    moveActive: move.open || modelUi.moveGizmo.open,
+  });
+}
+
+export function faceRailArgs(sketchOnFace: ReturnType<typeof useSketchOnFace>) {
+  return {
+    selectedFace: sketchOnFace.selectedFaceOption,
+    onCreateSketchOnFace: sketchOnFace.onCreateSketchOnFace,
+  };
+}
+
+export function visibleToolLabelFor(
+  activeTool: Tool | null,
+  rt: ReturnType<typeof useRuntimeSubscriptions>,
+): string | null {
+  return activeTool && activeTool.rail.group !== 'hidden' ? rt.toolSnapshot.activeToolLabel : null;
+}
+
+export function deviceUiFields(deviceUi: ReturnType<typeof useDeviceUiSettings>) {
+  return {
+    sizeScale: deviceUi.sizeScale,
+    snapStrengthPx: deviceUi.snapStrengthPx,
+    menuTransparency: deviceUi.menuTransparency,
+    onChangeSizeScale: deviceUi.setSizeScale,
+    onChangeSnapStrengthPx: deviceUi.setSnapStrengthPx,
+    onChangeMenuTransparency: deviceUi.setMenuTransparency,
+  };
+}
+
+export function numericKeysForTool(activeTool: Tool | null): readonly string[] {
+  return (
+    activeTool?.params.filter((p) => p.kind !== 'boolean' && p.kind !== 'enum').map((p) => p.key) ??
+    []
+  );
+}

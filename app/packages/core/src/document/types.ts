@@ -125,10 +125,34 @@ export type HoleFeature = FeatureBase & {
   readonly countersinkAngleDeg?: number | undefined;
 };
 
+/** Stable reference to an edge shared by two role-tagged faces of the same Extrude or Cut. */
+export type EdgeRef = {
+  readonly featureId: NodeId;
+  readonly roleA: string;
+  readonly roleB: string;
+};
+
+export type FilletMode = 'fillet' | 'chamfer';
+
+export type ChamferType = 'equal' | 'two-distances' | 'distance-angle';
+
+export type FilletFeature = FeatureBase & {
+  readonly kind: 'fillet';
+  readonly mode: FilletMode;
+  readonly edges: readonly EdgeRef[];
+  readonly radiusMm: number;
+  readonly chamferType?: ChamferType | undefined;
+  readonly distanceMm?: number | undefined;
+  readonly distance2Mm?: number | undefined;
+  readonly angleDeg?: number | undefined;
+  readonly tangentChain: boolean;
+};
+
 /** Features that build geometry from a sketch (the kernel extrudes or cuts them). */
 export type GeometryFeature = ExtrudeFeature | CutFeature;
 
-export type Feature = GeometryFeature | MoveFeature | BooleanFeature | SplitFeature | HoleFeature;
+export type Feature =
+  GeometryFeature | MoveFeature | BooleanFeature | SplitFeature | HoleFeature | FilletFeature;
 
 export type RollbackTarget =
   | { readonly mode: 'end' }

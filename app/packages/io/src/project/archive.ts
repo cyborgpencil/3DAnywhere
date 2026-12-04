@@ -50,6 +50,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 const BOOLEAN_OPERATIONS = new Set(['union', 'subtract', 'intersect']);
 
+function isPositiveFinite(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0;
+}
 function validateBooleanFeature(feature: Record<string, unknown>): void {
   const validOp =
     typeof feature.operation === 'string' && BOOLEAN_OPERATIONS.has(feature.operation);
@@ -87,6 +94,48 @@ function validateSplitFeature(raw: Record<string, unknown>): void {
   }
 }
 
+function validateFilletEdgeRef(edge: unknown): boolean {
+  if (!isRecord(edge)) return false;
+  return (
+    isNonEmptyString(edge.featureId) && isNonEmptyString(edge.roleA) && isNonEmptyString(edge.roleB)
+  );
+}
+
+function validateFilletFeature(raw: Record<string, unknown>): void {
+  const modeOk = raw.mode === 'fillet' || raw.mode === 'chamfer';
+  const edgesOk = Array.isArray(raw.edges) && raw.edges.every(validateFilletEdgeRef);
+  const radiusOk = isPositiveFinite(raw.radiusMm);
+  const chainOk = typeof raw.tangentChain === 'boolean';
+  const chamferTypeOk =
+    raw.chamferType === undefined ||
+    raw.chamferType === 'equal' ||
+    raw.chamferType === 'two-distances' ||
+    raw.chamferType === 'distance-angle';
+  const dist1Ok = raw.distanceMm === undefined || isPositiveFinite(raw.distanceMm);
+  const dist2Ok = raw.distance2Mm === undefined || isPositiveFinite(raw.distance2Mm);
+  const angleOk =
+    raw.angleDeg === undefined ||
+    (typeof raw.angleDeg === 'number' &&
+      Number.isFinite(raw.angleDeg) &&
+      raw.angleDeg > 0 &&
+      raw.angleDeg < 90);
+  if (
+    !modeOk ||
+    !edgesOk ||
+    !radiusOk ||
+    !chainOk ||
+    !chamferTypeOk ||
+    !dist1Ok ||
+    !dist2Ok ||
+    !angleOk
+  ) {
+    throw new ImportSafetyError(
+      'corrupt',
+      'The project document contains an invalid fillet feature.',
+    );
+  }
+}
+
 function validateComponentFeatures(document: ProjectDocument): void {
   for (const node of Object.values(document.nodes)) {
     if (!isRecord(node) || node.kind !== 'component') continue;
@@ -105,6 +154,8 @@ function validateComponentFeatures(document: ProjectDocument): void {
         validateBooleanFeature(feature);
       } else if (feature.kind === 'split') {
         validateSplitFeature(feature);
+      } else if (feature.kind === 'fillet') {
+        validateFilletFeature(feature);
       }
     }
   }

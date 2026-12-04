@@ -62,6 +62,8 @@ export type SketchScreenProps = Omit<
   readonly booleanHint?: string | undefined;
   readonly splitOpen?: boolean | undefined;
   readonly holeOpen?: boolean | undefined;
+  readonly filletMode?: 'fillet' | 'chamfer' | null | undefined;
+  readonly filletHint?: string | undefined;
 
   /** Extrude is the active tool (panel open, not yet applied). Defaults to `extrudeOpen`. */
   readonly extrudeToolActive?: boolean | undefined;
@@ -90,6 +92,7 @@ export type SketchScreenProps = Omit<
   readonly canExtrude: boolean;
   readonly canSplit?: boolean | undefined;
   readonly canHole?: boolean | undefined;
+  readonly canFillet?: boolean | undefined;
   readonly canvasUnderlay?: ReactNode;
   readonly canvasInteractionLayer?: ReactNode;
   readonly snapSettings: {
@@ -164,6 +167,8 @@ export type SketchScreenProps = Omit<
   readonly onExtrudeTap: () => void;
   readonly onSplitTap?: (() => void) | undefined;
   readonly onHoleTap?: (() => void) | undefined;
+  readonly onFilletTap?: (() => void) | undefined;
+  readonly onChamferTap?: (() => void) | undefined;
   readonly onConstruct?: (() => void) | undefined;
   readonly constructActive?: boolean | undefined;
   readonly onMeasure?: (() => void) | undefined;

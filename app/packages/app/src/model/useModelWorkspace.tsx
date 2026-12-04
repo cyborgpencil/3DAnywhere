@@ -24,6 +24,9 @@ import {
   importedBodyToSolid,
   subscribeImportedBodies,
 } from '../files/importRegistry';
+import { loadFilletFeature } from '../fillet/filletLoader';
+import { buildFilletPackFields } from '../fillet/filletWorkspaceHelpers';
+import { type FilletSession } from '../fillet/useFilletSession';
 import type { AppRuntime } from '../runtime';
 import type { HoleSession } from '../hole/useHoleSession';
 import { setActiveBuiltResults } from '../sketchProjection';
@@ -31,15 +34,15 @@ import { loadModelEngine } from './modelEngineLoader';
 import {
   buildModelWorkspaceView,
   type ExtrudePadBindings,
+  type FilletPadBindings,
   type HolePadBindings,
   type MovePadBindings,
 } from './modelWorkspaceView';
 import type { BodyMeshView } from './rebuildController';
 import { rebuildSignature, shouldAutoRebuild, type RebuildTrigger } from './rebuildSignature';
-import { useExtrudeSession } from './useExtrudeSession';
 import { useModelSubscriptions } from './useModelSubscriptions';
 import { useMoveGizmoSession, type MoveGizmoSession } from './useMoveGizmoSession';
-import { usePartFeatureSessions } from './usePartFeatureSessions';
+import { useExtrudeAndFilletSessions, usePartFeatureSessions } from './usePartFeatureSessions';
 import {
   bindExtrudeHandle,
   buildFeatureStatusMap,
@@ -58,6 +61,7 @@ export type ModelWorkspace = {
   readonly renderChrome: (pad: ExtrudePadBindings) => ReactElement;
   readonly renderMovePanel: (pad: MovePadBindings) => ReactElement;
   readonly renderHolePanel: (pad: HolePadBindings) => ReactElement;
+  readonly renderFilletPanel: (pad: FilletPadBindings) => ReactElement;
   readonly renderSelectLayer: () => ReactElement;
   readonly timeline: TimelineStripProps;
   readonly draft: ExtrudeDraft | null;
@@ -69,6 +73,10 @@ export type ModelWorkspace = {
   /** Extrude panel open and not yet applied: lights the Extrude rail button; otherwise Select is the tool. */
   readonly extrudeToolActive: boolean;
   readonly cancelExtrude: () => void;
+  readonly fillet: FilletSession;
+  readonly canFillet: boolean;
+  readonly onFilletTap: () => void;
+  readonly onChamferTap: () => void;
   readonly moveGizmo: MoveGizmoSession;
   readonly booleanSession: BooleanSession;
   readonly bindMoveFieldOpener: (fn: (key: MoveFieldKey) => void) => void;
@@ -233,25 +241,19 @@ function packExtrudeBindings(deps: PackWorkspaceDeps) {
   };
 }
 
-function packModelWorkspace(deps: PackWorkspaceDeps): ModelWorkspace {
-  const { runtime, s, features, solids, committedSolids, hole, moveGizmo, booleanSession } = deps;
-  return buildModelWorkspaceView({
-    kernelStatus: s.kernelStatus,
-    kernelError: s.kernelError,
-    onRetryKernel: () => {
-      void s.model.kernelHandle.init();
-    },
-    displayUnit: s.doc.units.displayUnit,
-    displayPrecision: s.doc.units.precision,
-    features,
-    featureStatuses: buildFeatureStatusMap(s.lastResult),
-    rollback: s.component?.rollback ?? { mode: 'end' },
+function packModelSelectionProps(
+  s: ReturnType<typeof useModelSubscriptions>,
+  solids: readonly WorldSolidMesh[],
+  committedSolids: readonly WorldSolidMesh[],
+) {
+  return {
     selectEnabled: s.doc.activeSketchId === null && s.kernelStatus === 'ready',
     multi: s.multi,
     camera: s.camera,
     viewport: s.viewport,
     solids,
     committedSolids,
+    baseMeshes: s.meshes,
     selectedSolids: s.selectedSolids,
     hoveredSolids: s.hoveredSolids,
     setHoveredSolids: s.setHoveredSolids,
@@ -267,6 +269,34 @@ function packModelWorkspace(deps: PackWorkspaceDeps): ModelWorkspace {
     onToggleBodyMode: s.onToggleBodyMode,
     onToggleXray: s.onToggleXray,
     onToggleMulti: s.onToggleMulti,
+  };
+}
+
+function packModelWorkspace(deps: PackWorkspaceDeps): ModelWorkspace {
+  const {
+    runtime,
+    s,
+    features,
+    solids,
+    committedSolids,
+    extrude,
+    hole,
+    fillet,
+    moveGizmo,
+    booleanSession,
+  } = deps;
+  return buildModelWorkspaceView({
+    kernelStatus: s.kernelStatus,
+    kernelError: s.kernelError,
+    onRetryKernel: () => {
+      void s.model.kernelHandle.init();
+    },
+    displayUnit: s.doc.units.displayUnit,
+    displayPrecision: s.doc.units.precision,
+    features,
+    featureStatuses: buildFeatureStatusMap(s.lastResult),
+    rollback: s.component?.rollback ?? { mode: 'end' },
+    ...packModelSelectionProps(s, solids, committedSolids),
     canHole: deps.canHole,
     hole,
     filterVisible: s.doc.activeSketchId === null,
@@ -275,6 +305,15 @@ function packModelWorkspace(deps: PackWorkspaceDeps): ModelWorkspace {
     ...packExtrudeBindings(deps),
     ...bindTimeline(runtime, s.doc.activeComponentId, features.length),
     ...packWorkspaceActions(deps),
+    ...buildFilletPackFields(
+      s,
+      features,
+      extrude,
+      fillet,
+      moveGizmo,
+      booleanSession,
+      hole.cancelDraft,
+    ),
   });
 }
 
@@ -309,23 +348,14 @@ function useModelToolSessions(deps: {
 }) {
   const { runtime, s, features, solids, sketchId, hasExtrudeProfile, hasBodyExcept, showToast } =
     deps;
-  const extrude = useExtrudeSession({
+  const { extrude, fillet } = useExtrudeAndFilletSessions({
     runtime,
-    rebuild: s.model.rebuild,
-    features,
-    componentId: s.doc.activeComponentId,
+    s,
     sketchId,
     hasExtrudeProfile,
     hasBodyExcept,
     sketchHasProfile: (id) => sketchCanExtrude(runtime, id),
-    meshes: s.meshes,
-    selectedSolids: s.selectedSolids,
-    kernelReady: s.kernelStatus === 'ready',
     showToast,
-    setAppMode: s.setAppMode,
-    startKernel: () => {
-      void s.model.kernelHandle.init();
-    },
   });
   const snapSettings = useSyncExternalStore(
     runtime.snapSettings.subscribe,
@@ -348,6 +378,7 @@ function useModelToolSessions(deps: {
       extrude.cancelDraft();
       booleanSessionRef.current?.();
       holeCancelRef.current();
+      fillet.cancelDraft();
     },
     onOpenNumericField: (key) => {
       moveFieldOpenerRef.current?.(key);
@@ -360,11 +391,12 @@ function useModelToolSessions(deps: {
     solids,
     showToast,
     extrude,
+    fillet,
     moveGizmo,
     holeCancelRef,
   });
   booleanSessionRef.current = booleanSession.cancelBoolean;
-  return { extrude, hole, moveGizmo, booleanSession, moveFieldOpenerRef };
+  return { extrude, fillet, hole, moveGizmo, booleanSession, moveFieldOpenerRef };
 }
 
 /** Subscribes to kernel rebuilds and drives Extrude, Move, timeline, and model selection chrome. */
@@ -381,6 +413,11 @@ export function useModelWorkspace(
   const geometryCount = features.filter((feature) => feature.kind !== 'move').length;
   useAutoRebuild(s.doc, s.model.rebuild, geometryCount, s.lastResult);
   useModelEngineStart(s.doc.activeSketchId, s.appMode, s.model.kernelHandle);
+  useEffect(() => {
+    if (s.doc.activeSketchId === null) {
+      void loadFilletFeature().catch(() => undefined);
+    }
+  }, [s.doc.activeSketchId]);
 
   const imported = useSyncExternalStore(subscribeImportedBodies, getImportedBodies);
   const committedSolids = useMemo(

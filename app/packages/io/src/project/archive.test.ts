@@ -224,4 +224,92 @@ describe('project archive', () => {
     const badPacked = packProjectArchive({ document: badDoc, appVersion: '0.0.0', savedAt: 1 });
     expect(() => unpackProjectArchive(badPacked)).toThrow(ImportSafetyError);
   });
+
+  it('round-trips FilletFeature fillet & chamfer variants and rejects corrupt edge refs', () => {
+    const doc = createDocument({ name: 'FilletPart.3da' });
+    const comp = doc.nodes[doc.activeComponentId];
+    if (comp?.kind !== 'component') throw new Error('expected active component');
+    const next = {
+      ...doc,
+      nodes: {
+        ...doc.nodes,
+        [comp.id]: {
+          ...comp,
+          features: [
+            {
+              id: 'fil-1',
+              name: 'Fillet 1',
+              suppressed: false,
+              kind: 'fillet' as const,
+              mode: 'fillet' as const,
+              edges: [{ featureId: 'ex-1', roleA: 'cap:end', roleB: 'side:e1' }],
+              radiusMm: 3,
+              tangentChain: true,
+            },
+            {
+              id: 'chm-1',
+              name: 'Chamfer 1',
+              suppressed: false,
+              kind: 'fillet' as const,
+              mode: 'chamfer' as const,
+              edges: [{ featureId: 'ex-1', roleA: 'cap:start', roleB: 'side:e2' }],
+              radiusMm: 2,
+              chamferType: 'distance-angle' as const,
+              distanceMm: 2,
+              angleDeg: 35,
+              tangentChain: false,
+            },
+          ],
+        },
+      },
+    };
+    const packed = packProjectArchive({ document: next, appVersion: '0.0.0', savedAt: 1 });
+    const reopened = unpackProjectArchive(packed).document;
+    const reopenedComp = reopened.nodes[reopened.activeComponentId];
+    expect(reopenedComp?.kind).toBe('component');
+    if (reopenedComp?.kind === 'component') {
+      expect(reopenedComp.features).toHaveLength(2);
+      expect(reopenedComp.features[0]).toMatchObject({ id: 'fil-1', mode: 'fillet', radiusMm: 3 });
+      expect(reopenedComp.features[1]).toMatchObject({
+        id: 'chm-1',
+        mode: 'chamfer',
+        chamferType: 'distance-angle',
+        angleDeg: 35,
+      });
+    }
+
+    const corruptDoc = {
+      ...doc,
+      nodes: {
+        ...doc.nodes,
+        [comp.id]: {
+          ...comp,
+          features: [
+            {
+              id: 'fil-bad',
+              name: 'Fillet 1',
+              suppressed: false,
+              kind: 'fillet',
+              mode: 'fillet',
+              edges: [{ featureId: 'ex-1', roleA: '' }],
+              radiusMm: 3,
+              tangentChain: true,
+            },
+          ],
+        },
+      },
+    };
+    const corruptZip = zipSync({
+      'manifest.json': strToU8(
+        JSON.stringify({
+          format: '3da',
+          schemaVersion: CURRENT_SCHEMA_VERSION,
+          appVersion: '0.0.0',
+          savedAt: 1,
+          document: corruptDoc,
+        }),
+      ),
+    });
+    expect(() => unpackProjectArchive(corruptZip)).toThrow(ImportSafetyError);
+  });
 });

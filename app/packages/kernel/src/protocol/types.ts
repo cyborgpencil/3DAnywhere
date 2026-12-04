@@ -1,4 +1,5 @@
 import type {
+  EdgeRef,
   ExtrudeDirection,
   Feature,
   FeatureStatus,
@@ -93,9 +94,18 @@ export type KernelFacePlane = {
 
 export type KernelFaceInfo = {
   readonly faceId: number;
+  readonly sourceFeatureId?: NodeId | undefined;
   readonly role?: string | undefined;
   readonly planar: boolean;
   readonly plane?: KernelFacePlane | undefined;
+};
+
+export type KernelEdgeInfo = {
+  readonly edgeId: number;
+  readonly featureId?: NodeId | undefined;
+  readonly roleA?: string | undefined;
+  readonly roleB?: string | undefined;
+  readonly tangentChainIds?: readonly number[] | undefined;
 };
 
 export type KernelTaggedFace = {
@@ -111,6 +121,7 @@ export type KernelShapeSummary = {
   readonly faceCount: number;
   readonly edgeCount: number;
   readonly faces?: readonly KernelFaceInfo[] | undefined;
+  readonly edges?: readonly KernelEdgeInfo[] | undefined;
 };
 
 export type TessellationQuality = 'preview' | 'standard' | 'fine';
@@ -128,6 +139,8 @@ export type KernelMeshEdgeGroup = {
   readonly start: number;
   readonly count: number;
   readonly edgeId: number;
+  readonly ref?: EdgeRef | undefined;
+  readonly tangentChainRefs?: readonly EdgeRef[] | undefined;
 };
 
 export type KernelMeshData = {

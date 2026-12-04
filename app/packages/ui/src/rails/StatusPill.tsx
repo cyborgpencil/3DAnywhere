@@ -19,6 +19,8 @@ export type StatusPillProps = {
   readonly booleanOpen?: boolean | undefined;
   readonly booleanHint?: string | undefined;
   readonly holeOpen?: boolean | undefined;
+  readonly filletMode?: 'fillet' | 'chamfer' | null | undefined;
+  readonly filletHint?: string | undefined;
   readonly moveOpen?: boolean | undefined;
   readonly moveHint?: string | undefined;
   readonly hint: string;
@@ -119,10 +121,15 @@ function renderKernelContent(props: StatusPillProps): {
   };
 }
 
-function statusContextPrefix(props: StatusPillProps, max: number): string {
-  const projectText = props.projectName.trim().replace(/\.3da$/i, '') || 'Untitled';
-  const contextText =
-    props.contextName.trim() || (props.uiMode === 'sketch' ? 'Sketch 1' : 'Part 1');
+/** Single top-center status/hint pill (main UI v2). */
+function pillPrefix(
+  projectName: string,
+  contextName: string,
+  uiMode: StatusPillProps['uiMode'],
+  max: number,
+): string {
+  const projectText = projectName.trim().replace(/\.3da$/i, '') || 'Untitled';
+  const contextText = contextName.trim() || (uiMode === 'sketch' ? 'Sketch 1' : 'Part 1');
   return shorten(`${projectText} · ${contextText}`, max);
 }
 
@@ -131,19 +138,65 @@ function renderActiveSessionPill(
   label: string,
   hint?: string,
 ): ReactElement {
+  const prefix = pillPrefix(props.projectName, props.contextName, props.uiMode, 28);
   return (
     <>
-      {statusContextPrefix(props, 28)} · <span className="status-pill__kw">{label}</span>
+      {prefix} · <span className="status-pill__kw">{label}</span>
       {hint ? ` · ${hint}` : ''}
     </>
   );
 }
 
-/** Single top-center status/hint pill (main UI v2). */
+function renderStandardPillBody(
+  props: StatusPillProps,
+  filletLabel: string | null,
+  activeKeyword: string,
+): ReactElement {
+  if (props.booleanOpen) {
+    return renderActiveSessionPill(props, 'Boolean', props.booleanHint);
+  }
+  if (props.filletMode && filletLabel) {
+    return renderActiveSessionPill(props, filletLabel, props.filletHint);
+  }
+  if (props.moveOpen) {
+    return renderActiveSessionPill(props, 'Move', props.moveHint);
+  }
+  if (
+    props.lockedFace &&
+    !props.activeToolLabel &&
+    !props.extrudeOpen &&
+    !props.holeOpen &&
+    !props.filletMode
+  ) {
+    const projectText = props.projectName.trim().replace(/\.3da$/i, '') || 'Untitled';
+    const prefix = shorten(`${projectText} · ${LOCKED_FACE_LABELS[props.lockedFace]} locked`, 38);
+    return (
+      <>
+        {prefix} · <span className="status-pill__kw">Ortho</span>
+      </>
+    );
+  }
+  const prefix = pillPrefix(props.projectName, props.contextName, props.uiMode, 34);
+  return (
+    <>
+      {prefix} · <span className="status-pill__kw">{shorten(activeKeyword, 16)}</span>
+    </>
+  );
+}
+
 export function StatusPill(props: StatusPillProps): ReactElement {
   const dataMode = props.uiMode === 'part' ? 'part' : props.viewMode;
+  const filletLabel =
+    props.filletMode === 'chamfer' ? 'Chamfer' : props.filletMode === 'fillet' ? 'Fillet' : null;
   const rawTool =
-    props.activeToolLabel ?? (props.extrudeOpen ? 'Extrude' : props.holeOpen ? 'Hole' : 'Select');
+    props.activeToolLabel ??
+    (props.extrudeOpen
+      ? 'Extrude'
+      : props.booleanOpen
+        ? 'Boolean'
+        : props.holeOpen
+          ? 'Hole'
+          : (filletLabel ?? 'Select'));
   const activeKeyword = rawTool === 'Rect' ? 'Rectangle' : rawTool;
 
   let modClass = '';
@@ -171,25 +224,8 @@ export function StatusPill(props: StatusPillProps): ReactElement {
       modClass = ' status-pill--warn';
     }
     content = renderFormattedLine(props.hint, isWarn ? 76 : 48);
-  } else if (props.booleanOpen) {
-    content = renderActiveSessionPill(props, 'Boolean', props.booleanHint);
-  } else if (props.moveOpen) {
-    content = renderActiveSessionPill(props, 'Move', props.moveHint);
-  } else if (props.lockedFace && !props.activeToolLabel && !props.extrudeOpen && !props.holeOpen) {
-    const projectText = props.projectName.trim().replace(/\.3da$/i, '') || 'Untitled';
-    const prefix = shorten(`${projectText} · ${LOCKED_FACE_LABELS[props.lockedFace]} locked`, 38);
-    content = (
-      <>
-        {prefix} · <span className="status-pill__kw">Ortho</span>
-      </>
-    );
   } else {
-    content = (
-      <>
-        {statusContextPrefix(props, 34)} ·{' '}
-        <span className="status-pill__kw">{shorten(activeKeyword, 16)}</span>
-      </>
-    );
+    content = renderStandardPillBody(props, filletLabel, activeKeyword);
   }
 
   return (

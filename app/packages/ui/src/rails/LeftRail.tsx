@@ -33,6 +33,8 @@ export type LeftRailProps = {
   readonly splitOpen?: boolean | undefined;
   readonly canHole?: boolean | undefined;
   readonly holeOpen?: boolean | undefined;
+  readonly canFillet?: boolean | undefined;
+  readonly filletMode?: 'fillet' | 'chamfer' | null | undefined;
   readonly featuresOpen: boolean;
   readonly onSelectModeSketch: () => void;
   readonly onSelectModePart: () => void;
@@ -41,6 +43,8 @@ export type LeftRailProps = {
   readonly onExtrudeTap: () => void;
   readonly onSplitTap?: (() => void) | undefined;
   readonly onHoleTap?: (() => void) | undefined;
+  readonly onFilletTap?: (() => void) | undefined;
+  readonly onChamferTap?: (() => void) | undefined;
   readonly onToggleFeatures: () => void;
   readonly onConstruct?: (() => void) | undefined;
   readonly constructActive?: boolean | undefined;
@@ -64,14 +68,17 @@ const SKETCH_SHORTCUTS: Readonly<Record<string, string>> = {
   'dimensions.dimension': 'D',
 };
 
-const PART_COMING_LATER: readonly {
+const PART_COMING_LATER_TOP: readonly {
+  readonly id: string;
+  readonly label: string;
+  readonly icon: UiIconName;
+}[] = [{ id: 'revolve', label: 'Revolve', icon: 'revolve' }];
+
+const PART_COMING_LATER_BOTTOM: readonly {
   readonly id: string;
   readonly label: string;
   readonly icon: UiIconName;
 }[] = [
-  { id: 'revolve', label: 'Revolve', icon: 'revolve' },
-  { id: 'fillet', label: 'Fillet', icon: 'fillet' },
-  { id: 'chamfer', label: 'Chamfer', icon: 'chamfer' },
   { id: 'hole', label: 'Hole', icon: 'hole' },
   { id: 'shell', label: 'Shell', icon: 'shell' },
   { id: 'boolean', label: 'Boolean', icon: 'boolean' },
@@ -157,8 +164,8 @@ function renderPartBooleanButton(
   );
 }
 
-function renderPartItemButton(
-  item: (typeof PART_COMING_LATER)[number],
+function renderPartBottomItem(
+  item: { readonly id: string; readonly label: string; readonly icon: UiIconName },
   props: LeftRailProps,
 ): ReactElement {
   if (item.id === 'boolean' && props.booleanAction) {
@@ -198,6 +205,9 @@ function renderPartItemButton(
 function PartModeTools(props: LeftRailProps): ReactElement {
   const extrudeTip = props.canExtrude ? 'Extrude (E)' : 'Extrude: draw a sketch first';
   const splitTip = props.canSplit ? 'Split body (X)' : 'Split body: needs a body';
+  const canFillet = Boolean(props.canFillet);
+  const filletTip = canFillet ? 'Fillet (Shift+F)' : 'Fillet: create a solid first';
+  const chamferTip = canFillet ? 'Chamfer (Shift+C)' : 'Chamfer: create a solid first';
   return (
     <>
       <RailButton
@@ -211,8 +221,41 @@ function PartModeTools(props: LeftRailProps): ReactElement {
         onClick={props.onExtrudeTap}
         onButtonHint={props.onButtonHint}
       />
-      {PART_COMING_LATER.flatMap((item) => {
-        const button = renderPartItemButton(item, props);
+      {PART_COMING_LATER_TOP.map((item) => (
+        <RailButton
+          key={item.id}
+          testId={`rail-part-${item.id}`}
+          icon={item.icon}
+          label={item.label}
+          tooltip={`${item.label}: coming later`}
+          disabled
+          onButtonHint={props.onButtonHint}
+        />
+      ))}
+      <RailButton
+        testId="rail-part-fillet"
+        icon="fillet"
+        label="Fillet"
+        tooltip={filletTip}
+        active={props.filletMode === 'fillet'}
+        ariaPressed={props.filletMode === 'fillet'}
+        disabled={!canFillet || !props.onFilletTap}
+        onClick={props.onFilletTap}
+        onButtonHint={props.onButtonHint}
+      />
+      <RailButton
+        testId="rail-part-chamfer"
+        icon="chamfer"
+        label="Chamfer"
+        tooltip={chamferTip}
+        active={props.filletMode === 'chamfer'}
+        ariaPressed={props.filletMode === 'chamfer'}
+        disabled={!canFillet || !props.onChamferTap}
+        onClick={props.onChamferTap}
+        onButtonHint={props.onButtonHint}
+      />
+      {PART_COMING_LATER_BOTTOM.flatMap((item) => {
+        const button = renderPartBottomItem(item, props);
         if (item.id !== 'pattern') return [button];
         return [
           <RailButton

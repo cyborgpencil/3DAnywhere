@@ -1,4 +1,4 @@
-import type { HoleFeature, NodeId } from '@3da/core';
+import type { FilletFeature, HoleFeature, NodeId } from '@3da/core';
 import type {
   FeatureRebuildReport,
   KernelShapeSummary,
@@ -7,6 +7,7 @@ import type {
 } from '../protocol/types';
 import { hashFeatureInput } from '../rebuild/helpers';
 import { resolveHoleFaceAndTarget } from '../rebuild/holeHelpers';
+import { applyFilletFeature } from './solidFillet';
 import { applySolidHole } from './solidHole';
 import type { SolidSession } from './solidSession';
 import { applySolidSplit } from './solidSplit';
@@ -28,6 +29,27 @@ export function replaySolidSplit(
       cached,
       handleId: outputs[0]?.handleId ?? null,
       volumeMm3: outputs.reduce((sum, s) => sum + s.volumeMm3, 0),
+    },
+  };
+}
+
+export function replaySolidFillet(
+  session: SolidSession,
+  feature: FilletFeature,
+  built: KernelShapeSummary[],
+  prevHash: string,
+): { readonly cacheKey: string; readonly report: FeatureRebuildReport } {
+  const filletKey = `${feature.id}:${hashFeatureInput(feature, undefined, prevHash)}`;
+  const modified = applyFilletFeature(session, feature, built, filletKey);
+  return {
+    cacheKey: filletKey,
+    report: {
+      featureId: feature.id,
+      status: 'ok',
+      skipped: false,
+      cached: false,
+      handleId: modified.handleId,
+      volumeMm3: modified.volumeMm3,
     },
   };
 }

@@ -5,9 +5,11 @@ import type {
   BoundingBoxMm,
   ExportMeshFormat,
   ExtrudeRequest,
+  KernelEdgeInfo,
   KernelFaceInfo,
   KernelHandleId,
   KernelMeshData,
+  KernelMeshEdgeGroup,
   KernelMeshFaceGroup,
   KernelShapeSummary,
   ProfileContourMm,
@@ -16,7 +18,7 @@ import type {
   TessellationQuality,
 } from '../protocol/types';
 import { matchFaceToRole, type FaceRoleCandidate } from '../rebuild/faceTagging';
-import { boxFaceSpecs, faceSpecPlane } from './faceGeometry';
+import { BOX_EDGE_SPECS, boxFaceSpecs, faceSpecPlane } from './faceGeometry';
 
 export type BoxComputation = {
   readonly boundingBoxMm: BoundingBoxMm;
@@ -285,12 +287,47 @@ function lerpCorner(
   ];
 }
 
+function buildBoxEdgeData(
+  bbox: BoundingBoxMm,
+  edges?: readonly KernelEdgeInfo[],
+): { readonly edgePositionsMm: Float32Array; readonly edgeGroups: KernelMeshEdgeGroup[] } {
+  const edgePositionsMm = new Float32Array(BOX_EDGE_SPECS.length * 6);
+  const edgeGroups: KernelMeshEdgeGroup[] = [];
+  const byId = new Map((edges ?? []).map((e) => [e.edgeId, e]));
+  for (let i = 0; i < BOX_EDGE_SPECS.length; i += 1) {
+    const spec = BOX_EDGE_SPECS[i];
+    if (!spec) continue;
+    const p0 = spec.a(bbox);
+    const p1 = spec.b(bbox);
+    const base = i * 6;
+    edgePositionsMm[base] = p0[0];
+    edgePositionsMm[base + 1] = p0[1];
+    edgePositionsMm[base + 2] = p0[2];
+    edgePositionsMm[base + 3] = p1[0];
+    edgePositionsMm[base + 4] = p1[1];
+    edgePositionsMm[base + 5] = p1[2];
+    const info = byId.get(i);
+    const ref =
+      info?.featureId !== undefined && info.roleA !== undefined && info.roleB !== undefined
+        ? { featureId: info.featureId, roleA: info.roleA, roleB: info.roleB }
+        : undefined;
+    edgeGroups.push({
+      start: i * 2,
+      count: 2,
+      edgeId: i,
+      ...(ref !== undefined ? { ref } : {}),
+    });
+  }
+  return { edgePositionsMm, edgeGroups };
+}
+
 /** Tessellates an axis-aligned box into deterministic indexed triangles with faceGroups. */
 export function tessellateBox(
   handleId: KernelHandleId,
   bbox: BoundingBoxMm,
   quality: TessellationQuality,
   faces?: readonly KernelFaceInfo[],
+  edges?: readonly KernelEdgeInfo[],
 ): KernelMeshData {
   const segs = quality === 'fine' ? 4 : quality === 'standard' ? 2 : 1;
   const faceSpecs = boxFaceSpecs(bbox);
@@ -353,6 +390,7 @@ export function tessellateBox(
     });
   }
 
+  const { edgePositionsMm, edgeGroups } = buildBoxEdgeData(bbox, edges);
   return {
     handleId,
     positionsMm,
@@ -361,6 +399,8 @@ export function tessellateBox(
     triangleCount: totalTris,
     boundingBoxMm: bbox,
     faceGroups,
+    edgePositionsMm,
+    edgeGroups,
   };
 }
 

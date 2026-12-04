@@ -50,6 +50,21 @@ function featureSignature(feature: Feature) {
       countersinkAngleDeg: feature.countersinkAngleDeg ?? null,
     };
   }
+  if (feature.kind === 'fillet') {
+    return {
+      id: feature.id,
+      kind: feature.kind,
+      suppressed: feature.suppressed,
+      mode: feature.mode,
+      edges: feature.edges,
+      radiusMm: feature.radiusMm,
+      chamferType: feature.chamferType ?? 'equal',
+      distanceMm: feature.distanceMm ?? feature.radiusMm,
+      distance2Mm: feature.distance2Mm ?? null,
+      angleDeg: feature.angleDeg ?? null,
+      tangentChain: feature.tangentChain,
+    };
+  }
   return {
     id: feature.id,
     kind: feature.kind,

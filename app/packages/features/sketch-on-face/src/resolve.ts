@@ -87,6 +87,10 @@ function collectLineageFeatureIds(
       for (const tid of f.targetBodyIds) {
         stack.push(tid);
       }
+    } else if (f?.kind === 'fillet') {
+      for (const edge of f.edges) {
+        stack.push(edge.featureId);
+      }
     }
   }
   return lineage;
@@ -117,7 +121,7 @@ export function collectHistoryTaggedFaces(
   const out: TaggedFaceRecord[] = [];
   for (let i = 0; i <= limit; i += 1) {
     const f = active[i];
-    if (!f || f.suppressed || f.kind === 'move') continue;
+    if (!f || f.suppressed || f.kind === 'move' || f.kind === 'fillet') continue;
     if (lineage && !lineage.has(f.id)) continue;
     const report = reportByFeature.get(f.id);
     if (!report || report.skipped || !report.taggedFaces) continue;

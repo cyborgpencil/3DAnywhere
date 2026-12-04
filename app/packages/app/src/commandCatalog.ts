@@ -21,6 +21,8 @@ export const COMMAND_CATALOG: readonly CommandEntry[] = [
     shortcut: BOOLEAN_FEATURE_MANIFEST.key.label,
   },
   { id: 'tool.hole', label: 'Hole' },
+  { id: 'tool.fillet', label: 'Fillet', shortcut: 'Shift+F' },
+  { id: 'tool.chamfer', label: 'Chamfer', shortcut: 'Shift+C' },
   { id: 'tool.move', label: 'Move', shortcut: 'G' },
   { id: 'tool.split', label: 'Split body', shortcut: 'X' },
 

@@ -169,6 +169,16 @@ function cloneFeature(feature: Feature, idMap: ReadonlyMap<NodeId, NodeId>): Fea
       pointsMm: feature.pointsMm.map((pt) => ({ ...pt })),
     };
   }
+  if (feature.kind === 'fillet') {
+    return {
+      ...feature,
+      id,
+      edges: feature.edges.map((edge) => ({
+        ...edge,
+        featureId: remap(edge.featureId, idMap),
+      })),
+    };
+  }
   const sketchId = remap(feature.sketchId, idMap);
   const profileId = feature.profileId === null ? null : remap(feature.profileId, idMap);
   if (feature.kind === 'cut') {

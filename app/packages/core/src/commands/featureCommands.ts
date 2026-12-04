@@ -3,6 +3,7 @@ import type {
   BooleanFeature,
   ComponentNode,
   Feature,
+  FilletFeature,
   GeometryFeature,
   HoleFeature,
   ProjectDocument,
@@ -46,7 +47,8 @@ export type FeatureUpdatePatch =
   | (Partial<Omit<GeometryFeature, 'id' | 'kind'>> & {
       readonly targetBodyIds?: readonly NodeId[];
     })
-  | Partial<Omit<HoleFeature, 'id' | 'kind'>>;
+  | Partial<Omit<HoleFeature, 'id' | 'kind'>>
+  | Partial<Omit<FilletFeature, 'id' | 'kind'>>;
 
 function applyHolePatch(
   current: HoleFeature,
@@ -83,6 +85,18 @@ export function updateFeatureCommand(
     if (current.kind === 'hole') {
       const holePatch = patch as Partial<Omit<HoleFeature, 'id' | 'kind'>>;
       component.features[index] = castDraft(applyHolePatch(current, holePatch));
+      return;
+    }
+    if (current.kind === 'fillet') {
+      const filletPatch = patch as Partial<Omit<FilletFeature, 'id' | 'kind'>>;
+      const edges = filletPatch.edges ?? current.edges;
+      component.features[index] = {
+        ...current,
+        ...filletPatch,
+        id: current.id,
+        kind: 'fillet',
+        edges: edges.map((e) => ({ ...e })),
+      };
       return;
     }
     const geoPatch = patch as Partial<Omit<GeometryFeature, 'id' | 'kind'>> & {

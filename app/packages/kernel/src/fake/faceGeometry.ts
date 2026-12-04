@@ -1,12 +1,14 @@
-import type { Vec3, Vec3Mm } from '@3da/core';
+import type { NodeId, Vec3, Vec3Mm } from '@3da/core';
 import type {
   BoundingBoxMm,
   ExtrudeRequest,
+  KernelEdgeInfo,
   KernelFaceInfo,
   KernelFacePlane,
   ProfileContourMm,
   ProfileLoopMm,
 } from '../protocol/types';
+import { canonicalEdgeRef } from '../rebuild/edgeTagging';
 import {
   computeFaceXAxis,
   expectedExtrudeCandidates,
@@ -144,11 +146,18 @@ export function buildFakeExtrudeFaces(
         role = fallbackBoxSideRole(plane.normal);
       }
       if (role !== undefined) usedRoles.add(role);
-      return { faceId, planar: true, ...(role !== undefined ? { role } : {}), plane };
+      return {
+        faceId,
+        planar: true,
+        ...(request.featureId !== undefined ? { sourceFeatureId: request.featureId } : {}),
+        ...(role !== undefined ? { role } : {}),
+        plane,
+      };
     });
   }
   const out: KernelFaceInfo[] = candidates.map((c, idx) => ({
     faceId: idx,
+    ...(request.featureId !== undefined ? { sourceFeatureId: request.featureId } : {}),
     role: c.role,
     planar: true,
     plane: c.plane,
@@ -157,4 +166,109 @@ export function buildFakeExtrudeFaces(
     out.push({ faceId: out.length, planar: false });
   }
   return out;
+}
+
+type BoxEdgeSpec = {
+  readonly faceA: number;
+  readonly faceB: number;
+  readonly a: (b: BoundingBoxMm) => readonly [number, number, number];
+  readonly b: (b: BoundingBoxMm) => readonly [number, number, number];
+};
+
+export const BOX_EDGE_SPECS: readonly BoxEdgeSpec[] = [
+  {
+    faceA: 0,
+    faceB: 5,
+    a: (b) => [b.min.x, b.min.y, b.max.z],
+    b: (b) => [b.max.x, b.min.y, b.max.z],
+  },
+  {
+    faceA: 0,
+    faceB: 2,
+    a: (b) => [b.max.x, b.min.y, b.max.z],
+    b: (b) => [b.max.x, b.max.y, b.max.z],
+  },
+  {
+    faceA: 0,
+    faceB: 4,
+    a: (b) => [b.max.x, b.max.y, b.max.z],
+    b: (b) => [b.min.x, b.max.y, b.max.z],
+  },
+  {
+    faceA: 0,
+    faceB: 3,
+    a: (b) => [b.min.x, b.max.y, b.max.z],
+    b: (b) => [b.min.x, b.min.y, b.max.z],
+  },
+  {
+    faceA: 1,
+    faceB: 5,
+    a: (b) => [b.min.x, b.min.y, b.min.z],
+    b: (b) => [b.max.x, b.min.y, b.min.z],
+  },
+  {
+    faceA: 1,
+    faceB: 2,
+    a: (b) => [b.max.x, b.min.y, b.min.z],
+    b: (b) => [b.max.x, b.max.y, b.min.z],
+  },
+  {
+    faceA: 1,
+    faceB: 4,
+    a: (b) => [b.max.x, b.max.y, b.min.z],
+    b: (b) => [b.min.x, b.max.y, b.min.z],
+  },
+  {
+    faceA: 1,
+    faceB: 3,
+    a: (b) => [b.min.x, b.max.y, b.min.z],
+    b: (b) => [b.min.x, b.min.y, b.min.z],
+  },
+  {
+    faceA: 5,
+    faceB: 3,
+    a: (b) => [b.min.x, b.min.y, b.min.z],
+    b: (b) => [b.min.x, b.min.y, b.max.z],
+  },
+  {
+    faceA: 5,
+    faceB: 2,
+    a: (b) => [b.max.x, b.min.y, b.min.z],
+    b: (b) => [b.max.x, b.min.y, b.max.z],
+  },
+  {
+    faceA: 4,
+    faceB: 2,
+    a: (b) => [b.max.x, b.max.y, b.min.z],
+    b: (b) => [b.max.x, b.max.y, b.max.z],
+  },
+  {
+    faceA: 4,
+    faceB: 3,
+    a: (b) => [b.min.x, b.max.y, b.min.z],
+    b: (b) => [b.min.x, b.max.y, b.max.z],
+  },
+];
+
+/** Builds deterministic role-tagged box edges for FakeKernel extrusions. */
+export function buildFakeBoxEdges(
+  faces: readonly KernelFaceInfo[],
+  fallbackFeatureId: NodeId | null,
+): KernelEdgeInfo[] {
+  return BOX_EDGE_SPECS.map((spec, edgeId) => {
+    const fA = faces.find((f) => f.faceId === spec.faceA);
+    const fB = faces.find((f) => f.faceId === spec.faceB);
+    const featA = fA?.sourceFeatureId ?? fallbackFeatureId;
+    const featB = fB?.sourceFeatureId ?? fallbackFeatureId;
+    if (
+      fA?.role !== undefined &&
+      fB?.role !== undefined &&
+      featA !== null &&
+      featA === featB &&
+      fA.role !== fB.role
+    ) {
+      return { edgeId, ...canonicalEdgeRef(featA, fA.role, fB.role) };
+    }
+    return { edgeId };
+  });
 }

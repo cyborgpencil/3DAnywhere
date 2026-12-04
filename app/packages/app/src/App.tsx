@@ -12,6 +12,7 @@ import { SketchScreen, type RecoveryPromptProps } from '@3da/ui';
 import { scheduleHoleFeaturePreload } from './hole/holeFeatureLoader';
 import { scheduleModelEnginePreload } from './model/modelEngineLoader';
 import { scheduleBooleanFeaturePreload } from './boolean/booleanFeatureLoader';
+import { scheduleFilletFeaturePreload } from './fillet/filletLoader';
 import { scheduleSketchToolsPreload } from './sketch/lazySketchTools';
 import { scheduleMoveFeaturePreload } from './move/moveFeatureLoader';
 import { scheduleSplitFeaturePreload } from './split/splitFeatureLoader';
@@ -119,6 +120,7 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
   useEffect(() => scheduleBooleanFeaturePreload(), []);
   useEffect(() => scheduleModelEnginePreload(), []);
   useEffect(() => scheduleHoleFeaturePreload(), []);
+  useEffect(() => scheduleFilletFeaturePreload(), []);
   useEffect(() => scheduleSketchToolsPreload(), []);
   useEffect(() => scheduleSplitFeaturePreload(), []);
 

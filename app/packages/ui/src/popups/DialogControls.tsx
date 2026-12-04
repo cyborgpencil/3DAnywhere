@@ -283,6 +283,7 @@ export function DialogSegmentedRow({
                 className={`dlg-seg__opt${selected ? ' dlg-seg__opt--sel' : ''}`}
                 aria-pressed={selected}
                 disabled={opt.disabled}
+                data-tooltip={opt.tooltip}
                 onClick={() => {
                   onSelect?.(opt.value);
                 }}

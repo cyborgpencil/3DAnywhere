@@ -33,6 +33,7 @@ export type RebuildController = {
   readonly getLastResult: () => RebuildResult | null;
   readonly getLastPreviewResult: () => RebuildResult | null;
   readonly getErrorMessage: () => string | null;
+  readonly getPreviewError: () => string | null;
   readonly subscribe: (listener: () => void) => () => void;
   readonly dispose: () => void;
 };
@@ -69,6 +70,7 @@ type RebuildState = {
   previewResult: RebuildResult | null;
   lastResult: RebuildResult | null;
   errorMessage: string | null;
+  previewError: string | null;
   disposed: boolean;
   generation: number;
   previewGeneration: number;
@@ -206,6 +208,7 @@ async function previewRebuild(
   }
   state.previewResult = result;
   if (result.status === 'ok') {
+    state.previewError = null;
     const nextMeshes = await tessellateShapes(
       kernel,
       result.shapes,
@@ -219,6 +222,7 @@ async function previewRebuild(
   } else {
     state.previewMeshes = null;
     state.errorMessage = result.error?.message ?? state.errorMessage;
+    state.previewError = result.error?.message ?? 'Preview failed.';
   }
   notifyRebuild(state);
   return state.previewMeshes === null ? [] : state.previewMeshes;
@@ -233,6 +237,7 @@ export function createRebuildController(store: DocumentStore, kernel: Kernel): R
     previewResult: null,
     lastResult: null,
     errorMessage: null,
+    previewError: null,
     disposed: false,
     generation: 0,
     previewGeneration: 0,
@@ -248,11 +253,13 @@ export function createRebuildController(store: DocumentStore, kernel: Kernel): R
       state.previewGeneration += 1;
       state.previewMeshes = null;
       state.previewResult = null;
+      state.previewError = null;
       notifyRebuild(state);
     },
     getLastResult: () => state.lastResult,
     getLastPreviewResult: () => state.previewResult,
     getErrorMessage: () => state.errorMessage,
+    getPreviewError: () => state.previewError,
     subscribe: (listener) => {
       state.listeners.add(listener);
       return () => {

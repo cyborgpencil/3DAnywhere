@@ -256,7 +256,8 @@ export function prepareKernelInput(
       feature.kind === 'move' ||
       feature.kind === 'boolean' ||
       feature.kind === 'split' ||
-      feature.kind === 'hole'
+      feature.kind === 'hole' ||
+      feature.kind === 'fillet'
     ) {
       return feature;
     }

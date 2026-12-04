@@ -2,6 +2,8 @@ import type { NodeId, ProjectDocument } from '@3da/core';
 import type { WorldSolidMesh } from '@3da/render';
 import type { MoveFieldKey, TimelineFeatureStatus } from '@3da/ui';
 import type { BooleanSession } from '../boolean/useBooleanSession';
+import type { FilletSession } from '../fillet/useFilletSession';
+import { editWorkspaceFeature } from '../fillet/filletWorkspaceHelpers';
 import type { HoleSession } from '../hole/useHoleSession';
 import type { AppRuntime } from '../runtime';
 import type { ExtrudeHandleBinding } from './ExtrudeHandleChrome';
@@ -22,6 +24,7 @@ export type PackWorkspaceDeps = {
   readonly canHole: boolean;
   readonly extrude: ReturnType<typeof useExtrudeSession>;
   readonly hole: HoleSession;
+  readonly fillet: FilletSession;
   readonly moveGizmo: MoveGizmoSession;
   readonly booleanSession: BooleanSession;
   readonly moveFieldOpenerRef: { current: ((key: MoveFieldKey) => void) | null };
@@ -60,41 +63,38 @@ export function packWorkspaceActions(deps: {
   readonly features: ReturnType<typeof useModelSubscriptions>['features'];
   readonly extrude: ReturnType<typeof useExtrudeSession>;
   readonly hole: HoleSession;
+  readonly fillet: FilletSession;
   readonly booleanSession: BooleanSession;
   readonly moveGizmo: MoveGizmoSession;
   readonly moveFieldOpenerRef: { current: ((key: MoveFieldKey) => void) | null };
 }) {
-  const { features, extrude, hole, booleanSession, moveGizmo } = deps;
+  const { features, extrude, hole, fillet, booleanSession, moveGizmo } = deps;
   return {
     onEditFeature: (featureId: NodeId) => {
-      const feature = features.find((item) => item.id === featureId);
-      if (!feature || feature.kind === 'move' || feature.kind === 'split') return;
-      moveGizmo.cancelMove();
-      if (feature.kind === 'boolean') {
-        extrude.cancelDraft();
-        hole.cancelDraft();
-        booleanSession.openBoolean(feature);
-        return;
-      }
-      if (feature.kind === 'hole') {
-        extrude.cancelDraft();
-        booleanSession.cancelBoolean();
-        hole.openHole(feature);
-        return;
-      }
-      hole.cancelDraft();
-      booleanSession.cancelBoolean();
-      extrude.openExtrude(feature);
+      editWorkspaceFeature(
+        featureId,
+        features,
+        extrude,
+        moveGizmo,
+        booleanSession,
+        fillet,
+        (f) => {
+          hole.openHole(f);
+        },
+        hole.cancelDraft,
+      );
     },
     onExtrudeTap: () => {
       moveGizmo.cancelMove();
       hole.cancelDraft();
+      fillet.cancelDraft();
       booleanSession.cancelBoolean();
       extrude.openExtrude();
     },
     onHoleTap: () => {
       moveGizmo.cancelMove();
       extrude.cancelDraft();
+      fillet.cancelDraft();
       booleanSession.cancelBoolean();
       hole.openHole();
     },

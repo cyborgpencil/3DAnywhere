@@ -16,7 +16,10 @@ import type { ExtrudeDraft } from '../../../features/extrude/src/index';
 import type { ExtrudeHandleBinding } from './ExtrudeHandleChrome';
 import type { HoleFieldKey } from '../../../features/hole/src/index';
 import type { HoleSession } from '../hole/useHoleSession';
+import type { FilletFieldKey } from '../../../features/fillet/src/types';
+import type { FilletSession } from '../fillet/useFilletSession';
 import {
+  FilletPanelChrome,
   HolePanelChrome,
   ModelSelectionBar,
   ModelSelectChrome,
@@ -74,6 +77,21 @@ export type HolePadBindings = {
   readonly onCancelWithPad: () => void;
 };
 
+export type FilletPadBindings = {
+  readonly editingFieldKey: string | null;
+  readonly editingBuffer: string;
+  readonly padInvalid: boolean;
+  readonly showKeypadButton?: boolean | undefined;
+  readonly padVisible?: boolean | undefined;
+  readonly onTogglePad?: (() => void) | undefined;
+  readonly onOpenField: (key: FilletFieldKey) => void;
+  readonly onPadKey: (key: NumberPadKey) => void;
+  readonly onPadNext: () => void;
+  readonly onPadDone: () => void;
+  readonly onApplyWithPad: () => void;
+  readonly onCancelWithPad: () => void;
+};
+
 export type ModelViewBindings = {
   readonly kernelStatus: 'idle' | 'loading' | 'ready' | 'error';
   readonly kernelError: string | null;
@@ -105,6 +123,7 @@ export type ModelViewBindings = {
   readonly viewport: { readonly width: number; readonly height: number };
   readonly solids: readonly WorldSolidMesh[];
   readonly committedSolids: readonly WorldSolidMesh[];
+  readonly baseMeshes: readonly BodyMeshView[];
   readonly selectedSolids: readonly ModelSelectionRef[];
   readonly hoveredSolids: readonly ModelSelectionRef[];
   readonly setHoveredSolids: (next: ModelSelectionRef[]) => void;
@@ -129,6 +148,13 @@ export type ModelViewBindings = {
   readonly moveGizmo: MoveGizmoSession;
   readonly booleanSession: BooleanSession;
   readonly bindMoveFieldOpener: (fn: (key: MoveFieldKey) => void) => void;
+  readonly fillet: FilletSession;
+  readonly filletFeatureName: string;
+  readonly filletContextLabel: string;
+  readonly previewError: string | null;
+  readonly canFillet: boolean;
+  readonly onFilletTap: () => void;
+  readonly onChamferTap: () => void;
 };
 
 function createModelChromeRenderer(v: ModelViewBindings) {
@@ -201,10 +227,14 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
       moveGizmo={v.moveGizmo}
       extrudeHandle={v.extrudeHandle}
       hole={v.hole}
+      filletActive={v.fillet.draft !== null}
+      onFilletHoverEdge={v.fillet.onHoverEdge}
+      onFilletPickEdge={v.fillet.onPickEdge}
       multi={pickingForBoolean ? false : v.multi}
       camera={v.camera}
       viewport={v.viewport}
       solids={pickSolids}
+      baseMeshes={v.baseMeshes}
       filters={pickingForBoolean ? BODY_ONLY_FILTERS : v.filters}
       displayUnit={v.displayUnit}
       displayPrecision={v.displayPrecision}
@@ -268,14 +298,33 @@ function createMovePanelRenderer(v: ModelViewBindings) {
   );
 }
 
-/** Renders model chrome and packs the public ModelWorkspace view object. */
-export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
-  const renderChrome = createModelChromeRenderer(v);
-  const renderMovePanel = createMovePanelRenderer(v);
-  const renderHolePanel = createHolePanelRenderer(v);
-  const renderSelectLayer = createSelectLayerRenderer(v);
-  const barVisible = v.filterVisible && v.draft === null && !v.moveGizmo.open && !v.hole.open;
-  const timeline: TimelineStripProps = {
+function createFilletPanelRenderer(v: ModelViewBindings) {
+  return (pad: FilletPadBindings): ReactElement => (
+    <FilletPanelChrome
+      fillet={v.fillet}
+      featureName={v.filletFeatureName}
+      contextLabel={v.filletContextLabel}
+      displayUnit={v.displayUnit}
+      displayPrecision={v.displayPrecision}
+      editingFieldKey={pad.editingFieldKey}
+      editingBuffer={pad.editingBuffer}
+      padInvalid={pad.padInvalid}
+      previewError={v.previewError}
+      showKeypadButton={pad.showKeypadButton}
+      padVisible={pad.padVisible}
+      onTogglePad={pad.onTogglePad}
+      onOpenField={pad.onOpenField}
+      onPadKey={pad.onPadKey}
+      onPadNext={pad.onPadNext}
+      onPadDone={pad.onPadDone}
+      onApply={pad.onApplyWithPad}
+      onCancel={pad.onCancelWithPad}
+    />
+  );
+}
+
+function buildTimelineStrip(v: ModelViewBindings): TimelineStripProps {
+  return {
     features: v.features,
     rollback: v.rollback,
     selectedFeatureId: v.selectedFeatureId,
@@ -286,6 +335,16 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
     onRollbackAfter: v.onRollbackAfter,
     onMove: v.onMove,
   };
+}
+
+/** Renders model chrome and packs the public ModelWorkspace view object. */
+export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
+  const barVisible =
+    v.filterVisible &&
+    v.draft === null &&
+    !v.moveGizmo.open &&
+    !v.hole.open &&
+    v.fillet.draft === null;
   return {
     solids: v.solids,
     selectedSolids: v.selectedSolids,
@@ -293,11 +352,12 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
     hoveredSolids: v.hoveredSolids,
     appMode: v.appMode,
     setAppMode: v.setAppMode,
-    renderChrome,
-    renderMovePanel,
-    renderHolePanel,
-    renderSelectLayer,
-    timeline,
+    renderChrome: createModelChromeRenderer(v),
+    renderMovePanel: createMovePanelRenderer(v),
+    renderHolePanel: createHolePanelRenderer(v),
+    renderFilletPanel: createFilletPanelRenderer(v),
+    renderSelectLayer: createSelectLayerRenderer(v),
+    timeline: buildTimelineStrip(v),
     draft: v.draft,
     openSketch: v.openSketch,
     canApplyExtrude: v.canApply,
@@ -306,6 +366,10 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
     extrudeOpen: v.draft !== null,
     extrudeToolActive: v.draft !== null && !v.applied,
     cancelExtrude: v.cancelDraft,
+    fillet: v.fillet,
+    canFillet: v.canFillet,
+    onFilletTap: v.onFilletTap,
+    onChamferTap: v.onChamferTap,
     moveGizmo: v.moveGizmo,
     booleanSession: v.booleanSession,
     bindMoveFieldOpener: v.bindMoveFieldOpener,
@@ -339,7 +403,6 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
     kernelError: v.kernelError,
     builtMeshes: v.builtMeshes,
     lastRebuild: v.lastRebuild,
-
     onRetryKernel: v.onRetryKernel,
   };
 }

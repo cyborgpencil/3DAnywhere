@@ -38,6 +38,9 @@ type RuntimeActionHookDeps = {
   readonly holeOpen?: boolean | undefined;
   readonly canHole?: boolean | undefined;
   readonly canApplyHole?: boolean | undefined;
+  readonly filletOpen?: boolean | undefined;
+  readonly canApplyFillet?: boolean | undefined;
+  readonly canFillet?: boolean | undefined;
   readonly moveOpen?: boolean | undefined;
   readonly canApplyMove?: boolean | undefined;
   readonly splitOpen?: boolean | undefined;
@@ -66,6 +69,10 @@ type RuntimeActionHookDeps = {
   readonly applyHole?: (() => void) | undefined;
   readonly cancelHole?: (() => void) | undefined;
   readonly onHoleTap?: (() => void) | undefined;
+  readonly applyFillet?: (() => void) | undefined;
+  readonly cancelFillet?: (() => void) | undefined;
+  readonly onFilletTap?: (() => void) | undefined;
+  readonly onChamferTap?: (() => void) | undefined;
   readonly applyMove?: (() => void) | undefined;
   readonly cancelMove?: (() => void) | undefined;
   readonly onMoveTap?: (() => void) | undefined;
@@ -102,6 +109,7 @@ function handleEscapeAction(deps: RuntimeActionHookDeps): boolean {
   else if (deps.booleanOpen) deps.cancelBoolean?.();
   else if (deps.splitOpen) deps.cancelSplit?.();
   else if (deps.holeOpen) deps.cancelHole?.();
+  else if (deps.filletOpen) deps.cancelFillet?.();
   else if (deps.moveOpen) deps.cancelMove?.();
   else if (deps.hasSelectedConstraint) deps.clearConstraintSelection();
   else if (deps.openMenu !== 'none') deps.setOpenMenu('none');
@@ -158,6 +166,11 @@ function handleSessionKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
       deps.applyHole?.();
       return true;
     }
+    if (deps.filletOpen) {
+      if (!deps.canApplyFillet) return false;
+      deps.applyFillet?.();
+      return true;
+    }
     if (deps.moveOpen) {
       if (deps.canApplyMove === false) return false;
       deps.applyMove?.();
@@ -178,6 +191,7 @@ function handleSessionKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
     else if (deps.booleanOpen) deps.cancelBoolean?.();
     else if (deps.splitOpen) deps.cancelSplit?.();
     else if (deps.holeOpen) deps.cancelHole?.();
+    else if (deps.filletOpen) deps.cancelFillet?.();
     else if (deps.moveOpen) deps.cancelMove?.();
     else if (deps.activeTool !== null) deps.handleCancel();
     else return false;
@@ -193,6 +207,7 @@ function handlePartToolAction(deps: RuntimeActionHookDeps, action: AppActionId):
       !deps.booleanOpen &&
       !deps.holeOpen &&
       !deps.splitOpen &&
+      !deps.filletOpen &&
       !deps.moveOpen
       ? (deps.onSketchOnFace?.() ?? false)
       : false;
@@ -219,6 +234,14 @@ function handlePartToolAction(deps: RuntimeActionHookDeps, action: AppActionId):
     if (!deps.canHole || !deps.onHoleTap) return false;
     deps.dismissBlockedMoveFix?.();
     deps.onHoleTap();
+    return true;
+  }
+  if (action === 'tool.fillet' || action === 'tool.chamfer') {
+    if (deps.hasActiveSketch || !deps.canFillet) return false;
+    const handler = action === 'tool.chamfer' ? deps.onChamferTap : deps.onFilletTap;
+    if (!handler) return false;
+    deps.dismissBlockedMoveFix?.();
+    handler();
     return true;
   }
   if (action === 'tool.move') {
