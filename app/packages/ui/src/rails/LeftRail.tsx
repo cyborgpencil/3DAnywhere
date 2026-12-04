@@ -29,12 +29,15 @@ export type LeftRailProps = {
   readonly canExtrude: boolean;
   readonly extrudeOpen: boolean;
   readonly booleanAction?: LeftRailPartAction | undefined;
+  readonly canSplit?: boolean | undefined;
+  readonly splitOpen?: boolean | undefined;
   readonly featuresOpen: boolean;
   readonly onSelectModeSketch: () => void;
   readonly onSelectModePart: () => void;
   readonly onSelectTool: (toolId: string) => void;
   readonly onToggleConstraintIcons: () => void;
   readonly onExtrudeTap: () => void;
+  readonly onSplitTap?: (() => void) | undefined;
   readonly onToggleFeatures: () => void;
   readonly onConstruct?: (() => void) | undefined;
   readonly constructActive?: boolean | undefined;
@@ -129,9 +132,32 @@ function SketchModeTools(props: LeftRailProps): ReactElement {
   );
 }
 
+function renderPartBooleanButton(
+  bool: LeftRailPartAction,
+  onButtonHint: LeftRailProps['onButtonHint'],
+): ReactElement {
+  const disabled = !bool.enabled && !bool.active;
+  const tip = disabled ? bool.disabledReason : `${bool.label} (${bool.shortcut})`;
+  return (
+    <RailButton
+      key="boolean"
+      testId="rail-part-boolean"
+      icon={bool.icon}
+      label={bool.label}
+      tooltip={tip}
+      active={bool.active}
+      ariaPressed={bool.active}
+      disabled={disabled}
+      onClick={bool.onTap}
+      onButtonHint={onButtonHint}
+    />
+  );
+}
+
 function PartModeTools(props: LeftRailProps): ReactElement {
   const extrudeTip = props.canExtrude ? 'Extrude (E)' : 'Extrude: draw a sketch first';
   const bool = props.booleanAction;
+  const splitTip = props.canSplit ? 'Split body (X)' : 'Split body: needs a body';
   return (
     <>
       <RailButton
@@ -145,36 +171,37 @@ function PartModeTools(props: LeftRailProps): ReactElement {
         onClick={props.onExtrudeTap}
         onButtonHint={props.onButtonHint}
       />
-      {PART_COMING_LATER.map((item) => {
-        if (item.id === 'boolean' && bool) {
-          const disabled = !bool.enabled && !bool.active;
-          const tip = disabled ? bool.disabledReason : `${bool.label} (${bool.shortcut})`;
-          return (
+      {PART_COMING_LATER.flatMap((item) => {
+        const button =
+          item.id === 'boolean' && bool ? (
+            renderPartBooleanButton(bool, props.onButtonHint)
+          ) : (
             <RailButton
               key={item.id}
-              testId="rail-part-boolean"
-              icon={bool.icon}
-              label={bool.label}
-              tooltip={tip}
-              active={bool.active}
-              ariaPressed={bool.active}
-              disabled={disabled}
-              onClick={bool.onTap}
+              testId={`rail-part-${item.id}`}
+              icon={item.icon}
+              label={item.label}
+              tooltip={`${item.label}: coming later`}
+              disabled
               onButtonHint={props.onButtonHint}
             />
           );
-        }
-        return (
+        if (item.id !== 'pattern') return [button];
+        return [
           <RailButton
-            key={item.id}
-            testId={`rail-part-${item.id}`}
-            icon={item.icon}
-            label={item.label}
-            tooltip={`${item.label}: coming later`}
-            disabled
+            key="split"
+            testId="rail-part-split"
+            icon="split"
+            label="Split"
+            tooltip={splitTip}
+            active={props.splitOpen}
+            ariaPressed={props.splitOpen}
+            disabled={!props.canSplit}
+            onClick={props.onSplitTap}
             onButtonHint={props.onButtonHint}
-          />
-        );
+          />,
+          button,
+        ];
       })}
     </>
   );

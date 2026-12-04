@@ -1,0 +1,40 @@
+import type { BasePlaneName, NodeId, SplitKeep } from '@3da/core';
+
+export const SPLIT_TOOL_ID = 'split.body';
+export const SPLIT_ACTION_ID = 'tool.split';
+export const SPLIT_SHORTCUT = 'X';
+export const SPLIT_DISABLED_REASON = 'Split body: needs a body';
+
+export type SplitDraft = {
+  readonly bodyId: NodeId;
+  readonly plane: BasePlaneName;
+  readonly offsetMm: number;
+  readonly keep: SplitKeep;
+};
+
+export type SplitToolDescriptor = {
+  readonly id: typeof SPLIT_TOOL_ID;
+  readonly actionId: typeof SPLIT_ACTION_ID;
+  readonly label: 'Split body';
+  readonly shortLabel: 'Split';
+  readonly shortcut: typeof SPLIT_SHORTCUT;
+  readonly modes: readonly ['model'];
+  readonly rail: {
+    readonly group: 'left-part';
+    readonly icon: 'split';
+    readonly after: 'boolean';
+  };
+  readonly disabledReason: typeof SPLIT_DISABLED_REASON;
+};
+
+/** Eager Split body manifest (no UI, command, or kernel code). */
+export const SPLIT_TOOL_DESCRIPTOR: SplitToolDescriptor = {
+  id: SPLIT_TOOL_ID,
+  actionId: SPLIT_ACTION_ID,
+  label: 'Split body',
+  shortLabel: 'Split',
+  shortcut: SPLIT_SHORTCUT,
+  modes: ['model'],
+  rail: { group: 'left-part', icon: 'split', after: 'boolean' },
+  disabledReason: SPLIT_DISABLED_REASON,
+};

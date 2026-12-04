@@ -59,6 +59,9 @@ export function updateFeatureCommand(
     if (current.kind === 'move' || current.kind === 'boolean') {
       throw new Error('Use the dedicated updater for Move or Boolean features.');
     }
+    if (current.kind === 'split') {
+      throw new Error('A Split feature has no parameters to update.');
+    }
     if (current.kind === 'cut') {
       const targets = patch.targetBodyIds ?? current.targetBodyIds;
       component.features[index] = {

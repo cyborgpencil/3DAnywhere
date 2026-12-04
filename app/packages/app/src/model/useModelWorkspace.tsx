@@ -224,7 +224,7 @@ function editFeature(
     moveGizmo.cancelMove();
     extrude.cancelDraft();
     booleanSession.openBoolean(feature);
-  } else if (feature && feature.kind !== 'move') {
+  } else if (feature && (feature.kind === 'extrude' || feature.kind === 'cut')) {
     moveGizmo.cancelMove();
     booleanSession.cancelBoolean();
     extrude.openExtrude(feature);

@@ -252,7 +252,9 @@ export function prepareKernelInput(
 ): { readonly features: readonly Feature[]; readonly profiles: Record<string, KernelProfile2D> } {
   const profiles: Record<string, KernelProfile2D> = {};
   const mapped = features.map((feature) => {
-    if (feature.kind === 'move' || feature.kind === 'boolean') return feature;
+    if (feature.kind === 'move' || feature.kind === 'boolean' || feature.kind === 'split') {
+      return feature;
+    }
     const node = doc.nodes[feature.sketchId];
     if (node?.kind !== 'sketch') return feature;
     Object.assign(profiles, buildKernelProfiles(doc, node, built));

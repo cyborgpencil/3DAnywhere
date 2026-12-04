@@ -20,6 +20,7 @@ import { extractTaggedFaces } from '../rebuild/faceTagging';
 import { carryRolesAfterMove, tagExtrudeOrCutFaces } from './solidFaceTags';
 import { createExtrudedSolid, isSurfaceProfile } from './solidGeometry';
 import { requireShape, summarizeShape, type SolidSession } from './solidSession';
+import { applySolidSplit } from './solidSplit';
 
 function getRequiredProfile(
   profiles: RebuildRequest['profiles'],
@@ -214,6 +215,27 @@ function applySolidMove(
   return indexes.length;
 }
 
+function replaySolidSplit(
+  session: SolidSession,
+  feature: Extract<RebuildRequest['features'][number], { readonly kind: 'split' }>,
+  built: KernelShapeSummary[],
+  prevHash: string,
+): { readonly prevHash: string; readonly report: FeatureRebuildReport } {
+  const splitKey = `${feature.id}:${hashFeatureInput(feature, undefined, prevHash)}`;
+  const { outputs, cached } = applySolidSplit(session, feature, built, splitKey);
+  return {
+    prevHash: splitKey,
+    report: {
+      featureId: feature.id,
+      status: 'ok',
+      skipped: false,
+      cached,
+      handleId: outputs[0]?.handleId ?? null,
+      volumeMm3: outputs.reduce((sum, s) => sum + s.volumeMm3, 0),
+    },
+  };
+}
+
 function executeRebuild(
   session: SolidSession,
   request: RebuildRequest,
@@ -245,6 +267,13 @@ function executeRebuild(
       const outcome = applySolidBoolean(session, feature, built, prevHash);
       prevHash = outcome.nextHash;
       reports.push(outcome.report);
+      onProgress?.((i + 1) / Math.max(1, active.length));
+      continue;
+    }
+    if (feature.kind === 'split') {
+      const res = replaySolidSplit(session, feature, built, prevHash);
+      prevHash = res.prevHash;
+      reports.push(res.report);
       onProgress?.((i + 1) / Math.max(1, active.length));
       continue;
     }
@@ -306,8 +335,8 @@ function rollbackResult(session: SolidSession, error: KernelError): RebuildResul
     : lastGood.featureReports;
   return {
     ...lastGood,
-    featureReports,
     status: 'rolled-back',
+    featureReports,
     rolledBackToLastGood: true,
     error: error.toPayload(),
   };

@@ -6,7 +6,9 @@ export {
 } from './CanvasContextMenu';
 export {
   DialogActionButtons,
+  DialogNumericRow,
   DialogSegmentedRow,
+  type DialogNumericRowProps,
   type DialogSegmentedOption,
 } from './DialogControls';
 export {

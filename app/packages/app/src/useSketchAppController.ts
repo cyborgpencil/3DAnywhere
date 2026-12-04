@@ -11,6 +11,12 @@ import {
 } from './model/composeModelScreen';
 import { useMoveChromeSync, useMoveFor } from './move/moveWiring';
 import type { MoveSession } from './move/useMoveSession';
+import {
+  createExtrudeShortcutRunner,
+  resolveUiMode,
+  useSplitControllerFor,
+} from './split/splitControllerHelpers';
+import type { SplitSession } from './split/useSplitSession';
 import { useModelWorkspace, type ModelWorkspace } from './model/useModelWorkspace';
 import { COMMAND_CATALOG } from './commandCatalog';
 import { useModeAndTabHandlers } from './modeTabHandlers';
@@ -57,10 +63,11 @@ function useUiBridgesAndBackNav(deps: {
   readonly step2: ReturnType<typeof useStep2Controller>;
   readonly modelUi: ModelWorkspace;
   readonly move: MoveSession;
+  readonly split: SplitSession;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly uiState: ReturnType<typeof useUiOverlayState>;
 }) {
-  const { runtime, rt, numericFieldKeys, step2, modelUi, move, showToast, uiState } = deps;
+  const { runtime, rt, numericFieldKeys, step2, modelUi, move, split, showToast, uiState } = deps;
   const dimBridge = useMemo<CustomNumberPadBridge>(
     () => ({
       isActive: step2.isEditingDimension,
@@ -75,17 +82,19 @@ function useUiBridgesAndBackNav(deps: {
   );
   const dialogScopeKey = modelUi.extrudeOpen
     ? 'extrude'
-    : modelUi.moveGizmo.open || move.open
-      ? 'move'
-      : step2.effectiveEditingDim
-        ? `dim:${step2.effectiveEditingDim.dimId}`
-        : uiState.openMenu === 'snap'
-          ? 'snap'
-          : (rt.toolSnapshot.activeToolId ?? 'none');
+    : split.open
+      ? 'split'
+      : modelUi.moveGizmo.open || move.open
+        ? 'move'
+        : step2.effectiveEditingDim
+          ? `dim:${step2.effectiveEditingDim.dimId}`
+          : uiState.openMenu === 'snap'
+            ? 'snap'
+            : (rt.toolSnapshot.activeToolId ?? 'none');
   const pad = useNumberPadControls(
     runtime,
     numericFieldKeys,
-    [dimBridge, ...modelBridges, move.bridge],
+    [dimBridge, ...modelBridges, move.bridge, split.bridge],
     dialogScopeKey,
   );
   useEffect(() => {
@@ -93,7 +102,7 @@ function useUiBridgesAndBackNav(deps: {
       pad.openField(key);
     });
   }, [modelUi, pad]);
-  useMoveChromeSync(move.open, uiState.setOpenMenu, pad.clearPad);
+  useMoveChromeSync(move.open || split.open, uiState.setOpenMenu, pad.clearPad);
   const handlers = useSketchToolHandlers({
     runtime,
     pad,
@@ -186,6 +195,7 @@ function useUiOverlayWiring(
   onExtrudeShortcut: () => void,
   onSketchOnFace: () => boolean,
   move: MoveSession,
+  split: SplitSession,
 ) {
   const uiState = useUiOverlayState();
   const { setPopupCollapsed } = uiState;
@@ -202,6 +212,7 @@ function useUiOverlayWiring(
     step2,
     modelUi,
     move,
+    split,
     showToast,
     uiState,
   });
@@ -224,6 +235,7 @@ function useUiOverlayWiring(
       blockedPromptOpen,
       aux,
       move,
+      split,
     }),
   );
   return { ...uiState, pad, handlers, backNav, aux };
@@ -282,6 +294,17 @@ function visibleToolLabelFor(
   return activeTool && activeTool.rail.group !== 'hidden' ? rt.toolSnapshot.activeToolLabel : null;
 }
 
+function deviceUiFields(deviceUi: ReturnType<typeof useDeviceUiSettings>) {
+  return {
+    sizeScale: deviceUi.sizeScale,
+    snapStrengthPx: deviceUi.snapStrengthPx,
+    menuTransparency: deviceUi.menuTransparency,
+    onChangeSizeScale: deviceUi.setSizeScale,
+    onChangeSnapStrengthPx: deviceUi.setSnapStrengthPx,
+    onChangeMenuTransparency: deviceUi.setMenuTransparency,
+  };
+}
+
 function useControllerScreenProps(deps: {
   readonly runtime: AppRuntime;
   readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
@@ -299,8 +322,10 @@ function useControllerScreenProps(deps: {
   readonly modeHandlers: ReturnType<typeof useModeAndTabHandlers>;
   readonly move: MoveSession;
   readonly sketchOnFace: ReturnType<typeof useSketchOnFace>;
+  readonly split: SplitSession;
 }) {
-  const { runtime, rt, activeTool, step2, ui, modelUi, outliner, files, uiMode, move } = deps;
+  const { runtime, rt, activeTool, step2, ui, modelUi, outliner, files, uiMode, move, split } =
+    deps;
   const vm = viewportModelFor(rt, step2, ui, move.pickedIds);
   const visibleToolLabel = visibleToolLabelFor(activeTool, rt);
   const railCallbacks = railCallbacksFor(runtime, ui, step2, modelUi, move);
@@ -340,12 +365,7 @@ function useControllerScreenProps(deps: {
     uiMode,
     bottomTabs: buildBottomTabItems(rt.doc, uiMode),
     showSketchDimensions: step2.showSketchDimensions,
-    sizeScale: deps.deviceUi.sizeScale,
-    snapStrengthPx: deps.deviceUi.snapStrengthPx,
-    menuTransparency: deps.deviceUi.menuTransparency,
-    onChangeSizeScale: deps.deviceUi.setSizeScale,
-    onChangeSnapStrengthPx: deps.deviceUi.setSnapStrengthPx,
-    onChangeMenuTransparency: deps.deviceUi.setMenuTransparency,
+    ...deviceUiFields(deps.deviceUi),
     ...deps.modeHandlers,
     ...desktopAssembleFields(modelUi, deps.showToast),
     sketchOnFaceContext: deps.sketchOnFace.contextMenuOption,
@@ -358,15 +378,10 @@ function useControllerScreenProps(deps: {
     outliner,
     files,
     move,
+    split,
     deps.sketchOnFace.faceChrome,
     deps.sketchOnFace.facePlaneError,
   );
-}
-
-function uiModeFor(activeSketchId: NodeId | null, modelUi: ModelWorkspace): 'sketch' | 'part' {
-  return activeSketchId !== null && !modelUi.extrudeOpen && !modelUi.booleanSession.open
-    ? 'sketch'
-    : 'part';
 }
 
 function useSketchOnFaceFor(
@@ -394,17 +409,11 @@ function useSketchOnFaceFor(
   });
 }
 
-function runExtrudeShortcut(
-  runtime: AppRuntime,
-  modelUi: ModelWorkspace,
-  pad: { readonly clearPad: () => void },
-  setOpenMenu: (value: OpenMenuKind) => void,
-): void {
-  if (!modelUi.hasExtrudeProfile) return;
-  runtime.idleNodeController.dismissPendingBlockedFix();
-  pad.clearPad();
-  setOpenMenu('none');
-  modelUi.onExtrudeTap();
+function numericKeysForTool(activeTool: Tool | null): readonly string[] {
+  return (
+    activeTool?.params.filter((p) => p.kind !== 'boolean' && p.kind !== 'enum').map((p) => p.key) ??
+    []
+  );
 }
 
 /** Coordinates main UI v2 sketch/part shell, number pad, back-order navigation, and runtime actions. */
@@ -428,13 +437,13 @@ export function useSketchAppController(
   const outliner = useOutliner(runtime, (id: NodeId) => {
     modelUi.booleanSession.pickBody(id);
   });
-  const uiMode = uiModeFor(rt.doc.activeSketchId, modelUi);
+  const cancelMoveRef = useRef<() => boolean>(() => false);
+  const split = useSplitControllerFor(runtime, rt.doc, modelUi, outliner, showToast, cancelMoveRef);
+  const uiMode = resolveUiMode(rt.doc.activeSketchId, modelUi, split);
   const files = useFileWorkspace(runtime, showToast, outliner.selectedNodeId, uiMode);
   const move = useMoveFor(runtime, modelUi, outliner, showToast);
-  const deviceUi = useDeviceUiSettings(runtime);
-  const numericFieldKeys =
-    activeTool?.params.filter((p) => p.kind !== 'boolean' && p.kind !== 'enum').map((p) => p.key) ??
-    [];
+  cancelMoveRef.current = move.cancel;
+  const numericFieldKeys = numericKeysForTool(activeTool);
   const extrudeShortcutRef = useRef<() => void>(() => undefined);
   const sketchOnFaceShortcutRef = useRef<() => boolean>(() => false);
   const ui = useUiOverlayWiring(
@@ -452,10 +461,9 @@ export function useSketchAppController(
     },
     () => sketchOnFaceShortcutRef.current(),
     move,
+    split,
   );
-  extrudeShortcutRef.current = () => {
-    runExtrudeShortcut(runtime, modelUi, ui.pad, ui.setOpenMenu);
-  };
+  extrudeShortcutRef.current = createExtrudeShortcutRunner(runtime, modelUi, ui, split.cancelSplit);
   const sketchOnFace = useSketchOnFaceFor(runtime, rt, uiMode, modelUi, move, ui, showToast);
   sketchOnFaceShortcutRef.current = sketchOnFace.onCreateSketchOnFace;
   const lastEditedRef = useLastEditedSketchTracker(rt.doc.id, rt.doc.activeSketchId);
@@ -466,6 +474,7 @@ export function useSketchAppController(
     step2,
     ui,
     cancelMove: () => cancelAnyMove(modelUi, move),
+    cancelSplit: split.cancelSplit,
     lastEditedRef,
   });
   return useControllerScreenProps({
@@ -481,9 +490,10 @@ export function useSketchAppController(
     outliner,
     files,
     uiMode,
-    deviceUi,
+    deviceUi: useDeviceUiSettings(runtime),
     modeHandlers,
     sketchOnFace,
     move,
+    split,
   });
 }

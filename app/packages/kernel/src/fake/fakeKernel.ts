@@ -50,6 +50,8 @@ import {
   runVolumeCheck,
 } from './featureShapes';
 import { applyFakeBoolean, type FakeBooleanCacheEntry } from './booleanShape';
+import { applyFakeSplit } from './splitShape';
+
 import { buildFakeExtrudeFaces } from './faceGeometry';
 import {
   computeBooleanBox,
@@ -123,6 +125,27 @@ function skippedFeatureReport(featureId: string): FeatureRebuildReport {
   };
 }
 
+function replayFakeSplit(
+  feature: Extract<RebuildRequest['features'][number], { readonly kind: 'split' }>,
+  builtShapes: KernelShapeSummary[],
+  cache: Map<string, KernelShapeSummary>,
+  prevHash: string,
+): { readonly prevHash: string; readonly report: FeatureRebuildReport } {
+  const splitKey = `${feature.id}:${hashFeatureInput(feature, undefined, prevHash)}`;
+  const { outputs, cached } = applyFakeSplit(feature, builtShapes, cache, splitKey);
+  return {
+    prevHash: splitKey,
+    report: {
+      featureId: feature.id,
+      status: 'ok',
+      skipped: false,
+      cached,
+      handleId: outputs[0]?.handleId ?? null,
+      volumeMm3: outputs.reduce((sum, s) => sum + s.volumeMm3, 0),
+    },
+  };
+}
+
 function executeRebuildFeatures(
   state: FakeKernelState,
   request: RebuildRequest,
@@ -160,6 +183,13 @@ function executeRebuildFeatures(
       );
       prevHash = outcome.nextHash;
       reports.push(outcome.report);
+      ctx.reportProgress((i + 1) / Math.max(1, active.length));
+      continue;
+    }
+    if (feature.kind === 'split') {
+      const res = replayFakeSplit(feature, builtShapes, state.rebuildCache, prevHash);
+      prevHash = res.prevHash;
+      reports.push(res.report);
       ctx.reportProgress((i + 1) / Math.max(1, active.length));
       continue;
     }

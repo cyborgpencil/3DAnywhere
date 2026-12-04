@@ -46,6 +46,20 @@ function remap(id: NodeId, idMap: ReadonlyMap<NodeId, NodeId>): NodeId {
   return idMap.get(id) ?? id;
 }
 
+function remapBodyRef(id: NodeId, idMap: ReadonlyMap<NodeId, NodeId>): NodeId {
+  const direct = idMap.get(id);
+  if (direct !== undefined) {
+    return direct;
+  }
+  if (id.endsWith('.A') || id.endsWith('.B')) {
+    const base = idMap.get(id.slice(0, -2));
+    if (base !== undefined) {
+      return `${base}${id.slice(-2)}`;
+    }
+  }
+  return id;
+}
+
 function cloneEntity(entity: SketchEntity, idMap: ReadonlyMap<NodeId, NodeId>): SketchEntity {
   const id = remap(entity.id, idMap);
   if (entity.kind === 'point') {
@@ -132,8 +146,16 @@ function cloneFeature(feature: Feature, idMap: ReadonlyMap<NodeId, NodeId>): Fea
     return {
       ...feature,
       id,
-      targetBodyId: remap(feature.targetBodyId, idMap),
-      toolBodyIds: feature.toolBodyIds.map((bodyId) => remap(bodyId, idMap)),
+      targetBodyId: remapBodyRef(feature.targetBodyId, idMap),
+      toolBodyIds: feature.toolBodyIds.map((bodyId) => remapBodyRef(bodyId, idMap)),
+    };
+  }
+  if (feature.kind === 'split') {
+    return {
+      ...feature,
+      id,
+      bodyId: remapBodyRef(feature.bodyId, idMap),
+      tool: { ...feature.tool },
     };
   }
   const sketchId = remap(feature.sketchId, idMap);
@@ -201,7 +223,8 @@ function cloneNode(
   if (base.kind === 'body') {
     return {
       ...base,
-      sourceFeatureId: base.sourceFeatureId === null ? null : remap(base.sourceFeatureId, idMap),
+      sourceFeatureId:
+        base.sourceFeatureId === null ? null : remapBodyRef(base.sourceFeatureId, idMap),
     };
   }
   return base;

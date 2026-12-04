@@ -144,6 +144,15 @@
   color: var(--color-text);
 }
 
+.dlg-seg__opt:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.dlg-seg .btn-tip-slot {
+  display: flex;
+}
+
 .dlg-seg__opt--sel {
   background: var(--color-panel-2);
   color: var(--color-text);

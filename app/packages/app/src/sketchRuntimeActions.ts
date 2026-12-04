@@ -37,6 +37,8 @@ type RuntimeActionHookDeps = {
   readonly booleanOpen?: boolean | undefined;
   readonly moveOpen?: boolean | undefined;
   readonly canApplyMove?: boolean | undefined;
+  readonly splitOpen?: boolean | undefined;
+  readonly canApplySplit?: boolean | undefined;
   readonly hasSelectedConstraint: boolean;
   readonly paramValues: Readonly<Record<string, ParamFieldState>>;
   readonly preview: PreviewGeometry | null;
@@ -61,6 +63,9 @@ type RuntimeActionHookDeps = {
   readonly applyMove?: (() => void) | undefined;
   readonly cancelMove?: (() => void) | undefined;
   readonly onMoveTap?: (() => void) | undefined;
+  readonly applySplit?: (() => void) | undefined;
+  readonly cancelSplit?: (() => void) | undefined;
+  readonly onSplitTap?: (() => void) | undefined;
   readonly requestLeaveOrSwitch: (toolId: string | null) => void;
   readonly handleApply: () => void;
   readonly handleCancel: () => void;
@@ -89,6 +94,7 @@ function handleEscapeAction(deps: RuntimeActionHookDeps): boolean {
   else if (deps.editingDimActive) deps.cancelEditDimension();
   else if (deps.extrudeOpen) deps.cancelExtrude();
   else if (deps.booleanOpen) deps.cancelBoolean?.();
+  else if (deps.splitOpen) deps.cancelSplit?.();
   else if (deps.moveOpen) deps.cancelMove?.();
   else if (deps.hasSelectedConstraint) deps.clearConstraintSelection();
   else if (deps.openMenu !== 'none') deps.setOpenMenu('none');
@@ -135,6 +141,11 @@ function handleSessionKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
       deps.applyBoolean?.();
       return true;
     }
+    if (deps.splitOpen) {
+      if (deps.canApplySplit === false) return false;
+      deps.applySplit?.();
+      return true;
+    }
     if (deps.moveOpen) {
       if (deps.canApplyMove === false) return false;
       deps.applyMove?.();
@@ -153,6 +164,7 @@ function handleSessionKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
     if (deps.editingDimActive) deps.cancelEditDimension();
     else if (deps.extrudeOpen) deps.cancelExtrude();
     else if (deps.booleanOpen) deps.cancelBoolean?.();
+    else if (deps.splitOpen) deps.cancelSplit?.();
     else if (deps.moveOpen) deps.cancelMove?.();
     else if (deps.activeTool !== null) deps.handleCancel();
     else return false;
@@ -179,6 +191,12 @@ function handlePartToolAction(deps: RuntimeActionHookDeps, action: AppActionId):
     deps.onBooleanTap();
     return true;
   }
+  if (action === 'tool.split') {
+    if (deps.hasActiveSketch || !deps.onSplitTap) return false;
+    deps.dismissBlockedMoveFix?.();
+    deps.onSplitTap();
+    return true;
+  }
   if (action === 'tool.move') {
     if (!deps.onMoveTap) return false;
     deps.dismissBlockedMoveFix?.();
@@ -188,34 +206,7 @@ function handlePartToolAction(deps: RuntimeActionHookDeps, action: AppActionId):
   return false;
 }
 
-function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppActionId): boolean {
-  if (action === 'tool.leave') {
-    return handleEscapeAction(deps);
-  }
-  if (deps.padOpen) {
-    return false;
-  }
-  if (action === 'command.search') {
-    deps.onOpenCommandSearch();
-    return true;
-  }
-  if (action === 'svg.import' || action === 'svg.export') {
-    return runSvgShortcut(action);
-  }
-  if (action === 'tool.measure') {
-    deps.onMeasure();
-    return true;
-  }
-  if (action === 'tool.construct') {
-    deps.onConstruct();
-    return true;
-  }
-  if (action !== 'edit.delete' && deps.onDesktopAction(action)) {
-    return true;
-  }
-  if (handleViewKeyboardAction(deps, action)) {
-    return true;
-  }
+function handleToolAction(deps: RuntimeActionHookDeps, action: AppActionId): boolean | null {
   const mapped = ACTION_TO_TOOL_ID[action];
   if (mapped) {
     if (!deps.hasActiveSketch) return false;
@@ -228,6 +219,29 @@ function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
   if (handlePartToolAction(deps, action)) {
     return true;
   }
+  return null;
+}
+
+function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppActionId): boolean {
+  if (action === 'tool.leave') return handleEscapeAction(deps);
+  if (deps.padOpen) return false;
+  if (action === 'command.search') {
+    deps.onOpenCommandSearch();
+    return true;
+  }
+  if (action === 'svg.import' || action === 'svg.export') return runSvgShortcut(action);
+  if (action === 'tool.measure') {
+    deps.onMeasure();
+    return true;
+  }
+  if (action === 'tool.construct') {
+    deps.onConstruct();
+    return true;
+  }
+  if (action !== 'edit.delete' && deps.onDesktopAction(action)) return true;
+  if (handleViewKeyboardAction(deps, action)) return true;
+  const toolResult = handleToolAction(deps, action);
+  if (toolResult !== null) return toolResult;
   if (action === 'project.export') {
     if (!deps.onExportProject) return false;
     deps.onExportProject();

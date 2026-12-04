@@ -24,6 +24,7 @@ export type UiIconName =
   | 'hole'
   | 'shell'
   | 'boolean'
+  | 'split'
   | 'pattern'
   | 'features'
   | 'select'
@@ -87,6 +88,7 @@ const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
   shell:
     'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 8h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z',
   boolean: 'M4 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0M10 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0',
+  split: 'M12 3v18M4 7h5v10H4zM15 7h5v10h-5z',
   pattern: 'M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h6v6h-6z',
   features: 'M4 6h16M4 12h16M4 18h10',
   select: 'M5 3l12 8-5 1 3 6-2 1-3-6-4 3z',

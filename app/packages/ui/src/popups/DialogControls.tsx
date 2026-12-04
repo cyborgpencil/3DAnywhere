@@ -2,12 +2,14 @@ import { useEffect, useRef, type ReactElement, type ReactNode, type RefObject } 
 import { UiIcon } from '../components/Icons';
 import { formatNumericValue, type NumberPadKey } from '../numberpad';
 import { handleDialogClosedFieldKeyDown, handleDialogFieldKeyDown } from './dialogHooks';
+import './popups.css';
 
 export type DialogSegmentedOption = {
   readonly value: string;
   readonly label: string;
   readonly testId?: string | undefined;
   readonly disabled?: boolean | undefined;
+  readonly tooltip?: string | undefined;
 };
 
 function formatFieldDisplay(
@@ -61,6 +63,7 @@ type DialogEditingFieldProps = {
   readonly showKeypadButton?: boolean | undefined;
   readonly padVisible?: boolean | undefined;
   readonly dialogRef?: RefObject<HTMLElement | null> | undefined;
+  readonly buttonRef?: RefObject<HTMLButtonElement | null> | undefined;
   readonly applyDisabled?: boolean | undefined;
   readonly onApply?: (() => void) | undefined;
   readonly onOpenField?: ((key: string) => void) | undefined;
@@ -151,6 +154,7 @@ export type DialogNumericRowProps = {
   readonly showKeypadButton?: boolean | undefined;
   readonly padVisible?: boolean | undefined;
   readonly dialogRef?: RefObject<HTMLElement | null> | undefined;
+  readonly buttonRef?: RefObject<HTMLButtonElement | null> | undefined;
   readonly applyDisabled?: boolean | undefined;
   readonly onApply?: (() => void) | undefined;
   readonly onTogglePad?: (() => void) | undefined;
@@ -162,7 +166,8 @@ export type DialogNumericRowProps = {
 
 /** Shared label + right-aligned NumberPad field row for ToolPopup and ExtrudePanel. */
 export function DialogNumericRow(props: DialogNumericRowProps): ReactElement {
-  const buttonRef = useRef<HTMLButtonElement>(null);
+  const localButtonRef = useRef<HTMLButtonElement>(null);
+  const buttonRef = props.buttonRef ?? localButtonRef;
   const wasEditingRef = useRef(props.isEditing);
   useEffect(() => {
     if (wasEditingRef.current && !props.isEditing && props.showKeypadButton) {
@@ -172,7 +177,7 @@ export function DialogNumericRow(props: DialogNumericRowProps): ReactElement {
       }
     }
     wasEditingRef.current = props.isEditing;
-  }, [props.isEditing, props.showKeypadButton]);
+  }, [props.isEditing, props.showKeypadButton, buttonRef]);
 
   const fallbackZero = props.fallbackZero ?? true;
   const readOnly = props.readOnly ?? false;
@@ -271,7 +276,7 @@ export function DialogSegmentedRow({
                 </span>
               );
             }
-            return (
+            const btn = (
               <button
                 key={opt.value}
                 type="button"
@@ -286,6 +291,14 @@ export function DialogSegmentedRow({
                 {opt.label}
               </button>
             );
+            if (opt.disabled && opt.tooltip) {
+              return (
+                <span key={opt.value} className="btn-tip-slot" data-tooltip={opt.tooltip}>
+                  {btn}
+                </span>
+              );
+            }
+            return btn;
           })}
         </div>
         {trailing}
@@ -299,7 +312,8 @@ export function DialogActionButtons({
   onCancel,
   onApply,
   applyDisabled = false,
-  disabledTooltip = 'OK: resolve conflict first',
+  disabledTooltip,
+  disabledReason,
   readyGlow = false,
   cancelTestId,
   applyTestId,
@@ -312,10 +326,12 @@ export function DialogActionButtons({
   readonly onApply: () => void;
   readonly applyDisabled?: boolean | undefined;
   readonly disabledTooltip?: string | undefined;
+  readonly disabledReason?: string | undefined;
   readonly readyGlow?: boolean | undefined;
   readonly cancelTestId: string;
   readonly applyTestId: string;
 }): ReactElement {
+  const disabledTip = disabledTooltip ?? disabledReason ?? 'OK: resolve conflict first';
   const okBtn = (
     <button
       type="button"
@@ -343,7 +359,7 @@ export function DialogActionButtons({
         <span>{cancelLabel}</span>
       </button>
       {applyDisabled ? (
-        <span className="btn-tip-slot" data-tooltip={disabledTooltip}>
+        <span className="btn-tip-slot" data-tooltip={disabledTip}>
           {okBtn}
         </span>
       ) : (

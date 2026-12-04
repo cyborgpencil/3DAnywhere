@@ -88,10 +88,26 @@ export type BooleanFeature = FeatureBase & {
   readonly keepTools: boolean;
 };
 
+export type SplitTool = {
+  readonly kind: 'plane';
+  readonly plane: BasePlaneName;
+  readonly offsetMm: number;
+};
+
+export type SplitKeep = 'both' | 'a' | 'b';
+
+/** Splits one body by a plane, keeping both halves (`<id>.A`, `<id>.B`) or one side. */
+export type SplitFeature = FeatureBase & {
+  readonly kind: 'split';
+  readonly bodyId: NodeId;
+  readonly tool: SplitTool;
+  readonly keep: SplitKeep;
+};
+
 /** Features that build geometry from a sketch (the kernel extrudes or cuts them). */
 export type GeometryFeature = ExtrudeFeature | CutFeature;
 
-export type Feature = GeometryFeature | MoveFeature | BooleanFeature;
+export type Feature = GeometryFeature | MoveFeature | BooleanFeature | SplitFeature;
 
 export type RollbackTarget =
   | { readonly mode: 'end' }

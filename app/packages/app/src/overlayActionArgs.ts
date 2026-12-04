@@ -3,6 +3,8 @@ import { isExtrudePadInvalid } from './model/extrudeNumberPad';
 import { buildMoveActionBindings } from './model/composeModelScreen';
 import type { ModelWorkspace } from './model/useModelWorkspace';
 import type { MoveSession } from './move/useMoveSession';
+import { buildSplitActionBindings } from './split/splitWiring';
+import type { SplitSession } from './split/useSplitSession';
 import type { OutlinerWorkspace } from './outliner/useOutliner';
 import type { AppRuntime } from './runtime';
 import { runDesktopAction, type DesktopEditContext } from './desktopActions';
@@ -28,10 +30,11 @@ function overlayCommandHandlers(
     readonly step2: ReturnType<typeof useStep2Controller>;
     readonly aux: ReturnType<typeof useSketchAuxTools>;
     readonly move: MoveSession;
+    readonly split: SplitSession;
   },
   desktop: DesktopEditContext,
 ) {
-  const { modelUi, outliner, uiState, pad, step2, aux, move } = input;
+  const { modelUi, outliner, uiState, pad, step2, aux, move, split } = input;
   return {
     applyEditDimension: () => {
       pad.flushPad();
@@ -54,10 +57,12 @@ function overlayCommandHandlers(
     onBooleanTap: () => {
       pad.clearPad();
       move.cancel();
+      split.cancelSplit();
       uiState.setOpenMenu('none');
       modelUi.booleanSession.openBoolean();
     },
     ...buildMoveActionBindings(modelUi, pad, uiState.setOpenMenu, move),
+    ...buildSplitActionBindings(split, pad, uiState.setOpenMenu),
     onCloseOutliner: outliner.close,
     onExportProject: input.onExportProject,
     onExtrudeTap: input.onExtrudeShortcut,
@@ -104,6 +109,7 @@ export function overlayActionArgs(input: {
   readonly blockedPromptOpen: boolean;
   readonly aux: ReturnType<typeof useSketchAuxTools>;
   readonly move: MoveSession;
+  readonly split: SplitSession;
 }) {
   const { runtime, rt, activeTool, modelUi, outliner, uiState, pad, step2, handlers, aux } = input;
   const extrudePadInvalid = isExtrudePadInvalid(pad.padState);

@@ -23,6 +23,16 @@ function featureSignature(feature: Feature) {
       keepTools: feature.keepTools,
     };
   }
+  if (feature.kind === 'split') {
+    return {
+      id: feature.id,
+      kind: feature.kind,
+      suppressed: feature.suppressed,
+      bodyId: feature.bodyId,
+      tool: feature.tool,
+      keep: feature.keep,
+    };
+  }
   return {
     id: feature.id,
     kind: feature.kind,

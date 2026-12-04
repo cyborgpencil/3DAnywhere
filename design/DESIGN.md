@@ -353,6 +353,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 | L, R, C, A, N, D       | Line, Rect, Circle, Arc, Node, Dimension                     |
 | E                      | Extrude                                                      |
 | B                      | Boolean (Part mode; needs two bodies)                        |
+| X                      | Split body (Part mode)                                       |
 | P                      | Persp / Ortho projection toggle                              |
 | = or +                 | Zoom in around canvas centre (`Ctrl/Cmd+=` stays in browser) |
 | -                      | Zoom out around canvas centre (`Ctrl/Cmd+-` stays in browser)|
@@ -485,7 +486,14 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 - **Solid tools (2026-12-04; frames `solid-01` to `-09`, `design/solid-tools/`; the owner lifted the design-only hold on 2026-12-04 and asked for a build; **RESOLVED 2026-12-04: the owner kept the Q1 to Q27 defaults below**):**
   - Card and preview guesses: Boolean shows the real result with the tool as an orange dashed ghost (turquoise = target); one OK adds one timeline row and one undo step; Extrude's Result row stays as the quick path; Union of non-touching bodies applies with a warning (compound result).
   - **No Boolean between a mesh and a solid** (guess, matches the approved Mesh Mode rule); convert the solid to a mesh copy first.
-  - Keys are bound only when the tool is built and listed in §14 (Part mode only): `B` Boolean first.
+  - Keys are bound only when the tool is built and listed in §14 (Part mode only): `X` Split is built and bound; `B` Boolean and the rest are added when built.
+  - **Split v1 guesses (2026-12-04, built; frame `solid-06`):**
+    - Splitting tool supports `Plane` on the base planes `XY | XZ | YZ` (default `YZ`, offset `0 mm`); `Face` and `Body` segments stay dimmed ("coming later").
+    - One `Split` button sits on the Part left rail after `Boolean` until the four Part rail groups (`solid-01`) ship; disabled tooltip reads `Split body: needs a body`; shortcut `X` runs in Part mode only.
+    - Live preview runs through the existing `rebuild.preview` lane; side A/B turquoise/orange tinting, the translucent plane sheet, and the on-canvas orange drag arrow are deferred because they need `packages/render` changes.
+    - Result body ids are `<feature id>.A` (positive normal side) and `<feature id>.B` (negative normal side); `Keep` (`Both | A | B`) drops the unkept side in the same feature; applying Split replaces the consumed source `BodyNode` in the Outliner with `<name>` (`.A`) and `<name> (2)` (`.B`) (or one kept body) in one undo step and one `Split N` timeline row.
+    - A plane that misses the body reports `plane does not cross the body`, blocks `OK` (via both a synchronous AABB check and kernel validation), and keeps the last-good solid on rollback.
+    - In-place editing of an existing `Split N` timeline row is deferred (use Undo + re-split in v1).
   - Q1. Group the 14 tools into Create / Modify / Combine / Pattern with Extrude direct? Default: yes.
   - Q2. Group buttons keep a fixed icon, or show the last used tool's icon? Default: fixed.
   - Q3. Keys: B Boolean, X Split, Shift+F Fillet, Shift+C Chamfer, S New sketch on selection; Hole and others via Command search only? Default: yes.

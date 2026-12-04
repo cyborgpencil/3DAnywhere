@@ -31,6 +31,7 @@ export type RebuildController = {
   readonly getPreviewResult: () => RebuildResult | null;
   readonly clearPreview: () => void;
   readonly getLastResult: () => RebuildResult | null;
+  readonly getLastPreviewResult: () => RebuildResult | null;
   readonly getErrorMessage: () => string | null;
   readonly subscribe: (listener: () => void) => () => void;
   readonly dispose: () => void;
@@ -250,6 +251,7 @@ export function createRebuildController(store: DocumentStore, kernel: Kernel): R
       notifyRebuild(state);
     },
     getLastResult: () => state.lastResult,
+    getLastPreviewResult: () => state.previewResult,
     getErrorMessage: () => state.errorMessage,
     subscribe: (listener) => {
       state.listeners.add(listener);

@@ -61,7 +61,7 @@ function TimelineActions(props: {
   const { feature } = props;
   return (
     <>
-      {feature.kind === 'move' ? null : (
+      {feature.kind === 'move' || feature.kind === 'split' ? null : (
         <button
           type="button"
           className="timeline-item__btn"

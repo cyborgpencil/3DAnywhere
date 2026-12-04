@@ -49,6 +49,43 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 const BOOLEAN_OPERATIONS = new Set(['union', 'subtract', 'intersect']);
 
+function validateBooleanFeature(feature: Record<string, unknown>): void {
+  const validOp =
+    typeof feature.operation === 'string' && BOOLEAN_OPERATIONS.has(feature.operation);
+  const validTarget = typeof feature.targetBodyId === 'string';
+  const validTools =
+    Array.isArray(feature.toolBodyIds) &&
+    feature.toolBodyIds.length > 0 &&
+    feature.toolBodyIds.every((id) => typeof id === 'string');
+  const validKeep = typeof feature.keepTools === 'boolean';
+  if (!validOp || !validTarget || !validTools || !validKeep) {
+    throw new ImportSafetyError('corrupt', 'A Boolean feature has invalid fields.');
+  }
+}
+
+function validateSplitFeature(raw: Record<string, unknown>): void {
+  if (typeof raw.bodyId !== 'string' || raw.bodyId.length === 0) {
+    throw new ImportSafetyError(
+      'corrupt',
+      'The project document contains an invalid split feature.',
+    );
+  }
+  const tool = raw.tool;
+  const validPlane =
+    isRecord(tool) &&
+    tool.kind === 'plane' &&
+    (tool.plane === 'XY' || tool.plane === 'XZ' || tool.plane === 'YZ') &&
+    typeof tool.offsetMm === 'number' &&
+    Number.isFinite(tool.offsetMm);
+  const validKeep = raw.keep === 'both' || raw.keep === 'a' || raw.keep === 'b';
+  if (!validPlane || !validKeep) {
+    throw new ImportSafetyError(
+      'corrupt',
+      'The project document contains an invalid split feature.',
+    );
+  }
+}
+
 function validateComponentFeatures(document: ProjectDocument): void {
   for (const node of Object.values(document.nodes)) {
     if (!isRecord(node) || node.kind !== 'component') continue;
@@ -64,17 +101,9 @@ function validateComponentFeatures(document: ProjectDocument): void {
         throw new ImportSafetyError('corrupt', 'A timeline feature is malformed.');
       }
       if (feature.kind === 'boolean') {
-        const validOp =
-          typeof feature.operation === 'string' && BOOLEAN_OPERATIONS.has(feature.operation);
-        const validTarget = typeof feature.targetBodyId === 'string';
-        const validTools =
-          Array.isArray(feature.toolBodyIds) &&
-          feature.toolBodyIds.length > 0 &&
-          feature.toolBodyIds.every((id) => typeof id === 'string');
-        const validKeep = typeof feature.keepTools === 'boolean';
-        if (!validOp || !validTarget || !validTools || !validKeep) {
-          throw new ImportSafetyError('corrupt', 'A Boolean feature has invalid fields.');
-        }
+        validateBooleanFeature(feature);
+      } else if (feature.kind === 'split') {
+        validateSplitFeature(feature);
       }
     }
   }

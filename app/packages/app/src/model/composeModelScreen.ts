@@ -4,6 +4,7 @@ import { BOOLEAN_FEATURE_MANIFEST } from '../../../features/boolean/src/manifest
 import type { ProjectFilesWorkspace } from '../files/useProjectFiles';
 import type { MoveSession } from '../move/useMoveSession';
 import type { OutlinerWorkspace } from '../outliner/useOutliner';
+import type { SplitSession } from '../split/useSplitSession';
 import type { AppRuntime } from '../runtime';
 import type { CustomNumberPadBridge, useNumberPadControls } from '../useSketchNumberPad';
 import {
@@ -167,6 +168,7 @@ function buildBooleanRailAction(
   modelUi: ModelWorkspace,
   pad: ReturnType<typeof useNumberPadControls>,
   move: MoveSession,
+  split: SplitSession,
   setOpenMenu: (value: OpenMenuKind) => void,
 ) {
   return {
@@ -179,6 +181,7 @@ function buildBooleanRailAction(
     onTap: () => {
       pad.clearPad();
       move.cancel();
+      split.cancelSplit();
       setOpenMenu('none');
       modelUi.booleanSession.openBoolean();
     },
@@ -196,12 +199,17 @@ function resolveModelHint(
   return baseHint !== '' ? baseHint : (facePlaneError ?? '');
 }
 
+function buildModelViewChrome(...nodes: ReactNode[]): ReactElement {
+  return createElement(Fragment, null, ...nodes);
+}
+
 function buildMoveUiProp(
   modelUi: ModelWorkspace,
   move: MoveSession,
   editingMovePad: boolean,
   pad: ReturnType<typeof useNumberPadControls>,
   setOpenMenu: (value: OpenMenuKind) => void,
+  split: SplitSession,
 ) {
   return {
     open: modelUi.moveGizmo.open || move.open,
@@ -217,8 +225,43 @@ function buildMoveUiProp(
     onMove: () => {
       pad.clearPad();
       modelUi.booleanSession.cancelBoolean();
+      split.cancelSplit();
       setOpenMenu('none');
       routeMoveStart(modelUi, move);
+    },
+  };
+}
+
+function buildPartTapActions(
+  modelUi: ModelWorkspace,
+  pad: ReturnType<typeof useNumberPadControls>,
+  move: MoveSession,
+  split: SplitSession,
+  setOpenMenu: (value: OpenMenuKind) => void,
+) {
+  return {
+    timeline: {
+      ...modelUi.timeline,
+      onEdit: (featureId: string) => {
+        pad.clearPad();
+        split.cancelSplit();
+        setOpenMenu('none');
+        modelUi.timeline.onEdit(featureId);
+      },
+    },
+    onExtrudeTap: () => {
+      pad.clearPad();
+      move.cancel();
+      split.cancelSplit();
+      setOpenMenu('none');
+      modelUi.onExtrudeTap();
+    },
+    onSplitTap: () => {
+      pad.clearPad();
+      move.cancel();
+      modelUi.booleanSession.cancelBoolean();
+      setOpenMenu('none');
+      split.openSplit();
     },
   };
 }
@@ -237,26 +280,32 @@ export function composeModelScreenProps(
   outliner: OutlinerWorkspace,
   files: ProjectFilesWorkspace,
   move: MoveSession,
+  split: SplitSession,
   faceChrome?: ReactNode,
   facePlaneError?: string | null,
 ): typeof assembled {
   const { extrudeChrome, moveChrome, editingExtrudePad, editingMovePad } =
     buildExtrudeAndMoveChrome(modelUi, pad, assembled.numberPad.showToggleButton);
   const movePanel = move.renderPanel(pad, assembled.numberPad.showToggleButton);
+  const splitPanel = split.renderPanel(pad, assembled.numberPad.showToggleButton);
   const hasActiveModelDialog =
-    modelUi.extrudeOpen || modelUi.booleanSession.open || modelUi.moveGizmo.open;
+    modelUi.extrudeOpen || modelUi.booleanSession.open || modelUi.moveGizmo.open || split.open;
 
   return {
     ...assembled,
     kernelStatus: modelUi.kernelStatus,
     kernelError: modelUi.kernelError,
     onRetryKernel: modelUi.onRetryKernel,
-    hint: resolveModelHint(move.hint, hasActiveModelDialog, false, assembled.hint, facePlaneError),
+    hint:
+      split.hint ??
+      resolveModelHint(move.hint, hasActiveModelDialog, false, assembled.hint, facePlaneError),
     extrudeOpen: modelUi.extrudeOpen,
     extrudeToolActive: modelUi.extrudeToolActive,
     booleanHint: modelUi.booleanSession.statusHint,
-    booleanAction: buildBooleanRailAction(modelUi, pad, move, setOpenMenu),
-    moveUi: buildMoveUiProp(modelUi, move, editingMovePad, pad, setOpenMenu),
+    booleanAction: buildBooleanRailAction(modelUi, pad, move, split, setOpenMenu),
+    splitOpen: split.open,
+    canSplit: split.canSplit,
+    moveUi: buildMoveUiProp(modelUi, move, editingMovePad, pad, setOpenMenu, split),
     canExtrude: assembled.canExtrude || modelUi.hasExtrudeProfile,
     canvasInteractionLayer: modelUi.renderSelectLayer(),
     numberPad: {
@@ -266,17 +315,8 @@ export function composeModelScreenProps(
         (editingExtrudePad && modelUi.openSketch) ||
         editingMovePad,
     },
-    timeline: {
-      ...modelUi.timeline,
-      onEdit: (featureId) => {
-        pad.clearPad();
-        setOpenMenu('none');
-        modelUi.timeline.onEdit(featureId);
-      },
-    },
-    viewChrome: createElement(
-      Fragment,
-      null,
+    ...buildPartTapActions(modelUi, pad, move, split, setOpenMenu),
+    viewChrome: buildModelViewChrome(
       assembled.viewChrome,
       modelUi.selectionBar,
       faceChrome,
@@ -284,17 +324,12 @@ export function composeModelScreenProps(
       modelUi.booleanSession.renderPanel(),
       moveChrome,
       movePanel,
+      splitPanel,
       outliner.panel,
       files.chrome,
     ),
     onToggleOutliner: outliner.toggle,
     outlinerOpen: outliner.open,
     fileMenu: fileMenuWithSearch(files, setOpenMenu),
-    onExtrudeTap: () => {
-      pad.clearPad();
-      move.cancel();
-      setOpenMenu('none');
-      modelUi.onExtrudeTap();
-    },
   };
 }

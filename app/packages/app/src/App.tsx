@@ -13,6 +13,7 @@ import { scheduleModelEnginePreload } from './model/modelEngineLoader';
 import { scheduleBooleanFeaturePreload } from './boolean/booleanFeatureLoader';
 import { scheduleSketchToolsPreload } from './sketch/lazySketchTools';
 import { scheduleMoveFeaturePreload } from './move/moveFeatureLoader';
+import { scheduleSplitFeaturePreload } from './split/splitFeatureLoader';
 import { schedulePanelsPreload } from './panels/panelsLoader';
 import { SketchScreenPanels } from './panels/SketchScreenPanels';
 import type { PwaUpdateController } from './pwaUpdate';
@@ -117,6 +118,7 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
   useEffect(() => scheduleBooleanFeaturePreload(), []);
   useEffect(() => scheduleModelEnginePreload(), []);
   useEffect(() => scheduleSketchToolsPreload(), []);
+  useEffect(() => scheduleSplitFeaturePreload(), []);
 
   useEffect(() => {
     activeRuntime.launch.connect();

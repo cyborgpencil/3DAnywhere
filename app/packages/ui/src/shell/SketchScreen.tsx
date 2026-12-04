@@ -64,11 +64,9 @@ function renderStatusPill(props: SketchScreenProps): ReactElement {
   );
 }
 
-function SketchScreenChrome(props: SketchScreenProps): ReactElement {
+function SketchScreenRails(props: SketchScreenProps): ReactElement {
   return (
     <>
-      <AxisTriad />
-      {renderStatusPill(props)}
       <LeftRail
         uiMode={props.uiMode}
         tools={props.leftTools}
@@ -77,6 +75,8 @@ function SketchScreenChrome(props: SketchScreenProps): ReactElement {
         canExtrude={props.canExtrude}
         extrudeOpen={props.extrudeToolActive ?? props.extrudeOpen ?? false}
         booleanAction={props.booleanAction}
+        canSplit={props.canSplit}
+        splitOpen={props.splitOpen}
         featuresOpen={props.openMenu === 'features'}
         onSelectModeSketch={props.onSelectModeSketch}
         onSelectModePart={props.onSelectModePart}
@@ -85,6 +85,7 @@ function SketchScreenChrome(props: SketchScreenProps): ReactElement {
         onConstruct={props.onConstruct}
         constructActive={props.constructActive}
         onExtrudeTap={props.onExtrudeTap}
+        onSplitTap={props.onSplitTap}
         onToggleFeatures={props.onToggleFeaturesPanel}
         onButtonHint={props.onButtonHint}
       />
@@ -112,6 +113,16 @@ function SketchScreenChrome(props: SketchScreenProps): ReactElement {
         canMove={props.moveUi?.canMove}
         onButtonHint={props.onButtonHint}
       />
+    </>
+  );
+}
+
+function SketchScreenChrome(props: SketchScreenProps): ReactElement {
+  return (
+    <>
+      <AxisTriad />
+      {renderStatusPill(props)}
+      <SketchScreenRails {...props} />
       <SketchScreenSideControls {...props} />
       <BottomTabs
         tabs={props.bottomTabs}
