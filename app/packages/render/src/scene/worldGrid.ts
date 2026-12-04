@@ -3,7 +3,7 @@ import {
   Float32BufferAttribute,
   LineSegments,
   LineBasicMaterial,
-  type Scene,
+  type Object3D,
 } from 'three';
 
 type Xyz = { readonly x: number; readonly y: number; readonly z: number };
@@ -63,7 +63,7 @@ function pushPiece(
   buckets.set(key, list);
 }
 
-function addBuckets(scene: Scene, buckets: Map<number, number[]>, color: number): void {
+function addBuckets(scene: Object3D, buckets: Map<number, number[]>, color: number): void {
   for (const [opacity, positions] of buckets) {
     if (positions.length < 6) continue;
     const geom = new BufferGeometry();
@@ -127,7 +127,7 @@ function addLines(
  * lines (every 50 mm) and the axes run on behind the menus and fade toward the horizon.
  * No ground disc.
  */
-export function addFadingGrid(scene: Scene, frame: GridFrame, gridSizeMm: number): void {
+export function addFadingGrid(scene: Object3D, frame: GridFrame, gridSizeMm: number): void {
   const step = gridSizeMm > 0 ? gridSizeMm : 5;
   const minorExtent = Math.min(MINOR_EXTENT, step * 150);
   const minor = new Map<number, number[]>();

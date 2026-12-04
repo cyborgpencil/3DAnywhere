@@ -6,7 +6,7 @@ import {
   LineBasicMaterial,
   Mesh,
 } from 'three';
-import type { Scene } from 'three';
+import type { Object3D } from 'three';
 import type { Vec3Mm } from '@3da/core';
 import { addStudioRig, createFeatureEdges, createSolidMaterial } from './worldLook';
 
@@ -101,6 +101,56 @@ function paintTriangle(
   return SOLID_COLOR;
 }
 
+/** Non-indexed triangle positions for a body (three vertices per triangle). */
+export function solidTrianglePositions(solid: WorldSolidMesh): Float32Array {
+  const { positionsMm, indices } = solid.mesh;
+  const triCount = Math.floor(indices.length / 3);
+  const positions = new Float32Array(triCount * 9);
+  for (let t = 0; t < triCount; t += 1) {
+    const dest = t * 9;
+    for (let v = 0; v < 3; v += 1) {
+      const index = indices[t * 3 + v];
+      if (index === undefined) continue;
+      positions[dest + v * 3] = positionsMm[index * 3] ?? 0;
+      positions[dest + v * 3 + 1] = positionsMm[index * 3 + 1] ?? 0;
+      positions[dest + v * 3 + 2] = positionsMm[index * 3 + 2] ?? 0;
+    }
+  }
+  return positions;
+}
+
+/** Writes per-vertex highlight colors (selection over hover) into `colors` in place. */
+export function fillSolidColors(
+  colors: Float32Array,
+  solid: WorldSolidMesh,
+  selected: readonly ModelSelectionRef[],
+  hovered: readonly ModelSelectionRef[] = [],
+): void {
+  const triCount = Math.floor(solid.mesh.indices.length / 3);
+  const color = new Color();
+  for (let t = 0; t < triCount; t += 1) {
+    color.setHex(triangleColor(solid, selected, t, hovered));
+    const dest = t * 9;
+    for (let k = 0; k < 9; k += 3) {
+      colors[dest + k] = color.r;
+      colors[dest + k + 1] = color.g;
+      colors[dest + k + 2] = color.b;
+    }
+  }
+}
+
+/** True when an edge of this body is selected or hovered (the body's edge lines light up). */
+export function solidEdgeHighlighted(
+  solid: WorldSolidMesh,
+  selected: readonly ModelSelectionRef[],
+  hovered: readonly ModelSelectionRef[] = [],
+): boolean {
+  return (
+    selected.some((s) => s.handleId === solid.handleId && s.kind === 'edge') ||
+    hovered.some((s) => s.handleId === solid.handleId && s.kind === 'edge')
+  );
+}
+
 function coloredPositions(
   solid: WorldSolidMesh,
   selected: readonly ModelSelectionRef[],
@@ -109,40 +159,14 @@ function coloredPositions(
   readonly positions: Float32Array;
   readonly colors: Float32Array;
 } {
-  const { positionsMm, indices } = solid.mesh;
-  const triCount = Math.floor(indices.length / 3);
-  const positions = new Float32Array(triCount * 9);
-  const colors = new Float32Array(triCount * 9);
-  const color = new Color();
-  for (let t = 0; t < triCount; t += 1) {
-    const ia = indices[t * 3];
-    const ib = indices[t * 3 + 1];
-    const ic = indices[t * 3 + 2];
-    if (ia === undefined || ib === undefined || ic === undefined) {
-      continue;
-    }
-    color.setHex(triangleColor(solid, selected, t, hovered));
-    const dest = t * 9;
-    positions[dest] = positionsMm[ia * 3] ?? 0;
-    positions[dest + 1] = positionsMm[ia * 3 + 1] ?? 0;
-    positions[dest + 2] = positionsMm[ia * 3 + 2] ?? 0;
-    positions[dest + 3] = positionsMm[ib * 3] ?? 0;
-    positions[dest + 4] = positionsMm[ib * 3 + 1] ?? 0;
-    positions[dest + 5] = positionsMm[ib * 3 + 2] ?? 0;
-    positions[dest + 6] = positionsMm[ic * 3] ?? 0;
-    positions[dest + 7] = positionsMm[ic * 3 + 1] ?? 0;
-    positions[dest + 8] = positionsMm[ic * 3 + 2] ?? 0;
-    for (let k = 0; k < 9; k += 3) {
-      colors[dest + k] = color.r;
-      colors[dest + k + 1] = color.g;
-      colors[dest + k + 2] = color.b;
-    }
-  }
+  const positions = solidTrianglePositions(solid);
+  const colors = new Float32Array(positions.length);
+  fillSolidColors(colors, solid, selected, hovered);
   return { positions, colors };
 }
 
 function addSolidMesh(
-  scene: Scene,
+  scene: Object3D,
   solid: WorldSolidMesh,
   selected: readonly ModelSelectionRef[],
   hovered: readonly ModelSelectionRef[] = [],
@@ -162,9 +186,7 @@ function addSolidMesh(
     if (offset) featureEdges.position.set(offset.x, offset.y, offset.z);
     scene.add(featureEdges);
   }
-  const highlight =
-    selected.some((s) => s.handleId === solid.handleId && s.kind === 'edge') ||
-    hovered.some((s) => s.handleId === solid.handleId && s.kind === 'edge');
+  const highlight = solidEdgeHighlighted(solid, selected, hovered);
   const edges = solid.mesh.edgePositionsMm;
   if (highlight && edges !== undefined && edges.length >= 6) {
     const edgeGeom = new BufferGeometry();
@@ -175,7 +197,8 @@ function addSolidMesh(
   }
 }
 
-function offsetBoundsPositions(positions: Float32Array, delta: Vec3Mm): Float32Array {
+/** Copy of `positions` shifted by `delta` (bounds of a body being moved). */
+export function offsetBoundsPositions(positions: Float32Array, delta: Vec3Mm): Float32Array {
   const out = new Float32Array(positions.length);
   for (let i = 0; i + 2 < positions.length; i += 3) {
     out[i] = (positions[i] ?? 0) + delta.x;
@@ -187,7 +210,7 @@ function offsetBoundsPositions(positions: Float32Array, delta: Vec3Mm): Float32A
 
 /** Adds lighting and tessellated body meshes (committed or preview) to the world scene. */
 export function addWorldSolids(
-  scene: Scene,
+  scene: Object3D,
   solids: readonly WorldSolidMesh[],
   selected: readonly ModelSelectionRef[] = [],
   hovered: readonly ModelSelectionRef[] = [],

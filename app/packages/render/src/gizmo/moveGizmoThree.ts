@@ -15,7 +15,7 @@ import {
   MeshBasicMaterial,
   SphereGeometry,
   Uint32BufferAttribute,
-  type Scene,
+  type Object3D,
 } from 'three';
 import type { CameraState, Vec3Mm } from '@3da/core';
 import { EDGE_THRESHOLD_DEG } from '../scene/worldLook';
@@ -183,7 +183,7 @@ function activeAxisFromHandle(handle: GizmoHandleId | null): GizmoAxis | null {
 }
 
 function addAxisSnapGuide(
-  scene: Scene,
+  scene: Object3D,
   startPivotMm: Vec3Mm,
   currentPivotMm: Vec3Mm,
   axis: GizmoAxis,
@@ -244,7 +244,7 @@ function addAxisSnapGuide(
 
 /** Adds the constant-screen-size 3D translate gizmo (3 axes, 3 planes, center handle, snap guide). */
 export function addMoveGizmoToScene(
-  scene: Scene,
+  scene: Object3D,
   camera: CameraState,
   viewport: { readonly width: number; readonly height: number },
   gizmo: MoveGizmoRenderState,
@@ -285,7 +285,7 @@ export function addMoveGizmoToScene(
 
 /** Draws a dashed turquoise ghost wireframe at the original start position of moving solids. */
 export function addMoveGhostSolids(
-  scene: Scene,
+  scene: Object3D,
   solids: readonly WorldSolidMesh[],
   movingHandleIds: ReadonlySet<string>,
   pivotMm: Vec3Mm,

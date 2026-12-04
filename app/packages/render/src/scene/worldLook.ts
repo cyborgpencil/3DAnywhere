@@ -15,7 +15,7 @@ import {
   SRGBColorSpace,
   Uint32BufferAttribute,
   BufferGeometry,
-  type Scene,
+  type Object3D,
   type WebGLRenderer,
 } from 'three';
 
@@ -121,7 +121,7 @@ function placeKey(light: DirectionalLight, bounds: Aabb): number {
   return span;
 }
 
-function addLights(scene: Scene, bounds: Aabb): void {
+function addLights(scene: Object3D, bounds: Aabb): void {
   scene.add(new HemisphereLight(0xd7dde3, 0x2a3036, 1.05));
   const key = new DirectionalLight(0xfff4ea, 2.05);
   placeKey(key, bounds);
@@ -160,7 +160,7 @@ function contactBlobTexture(): CanvasTexture {
 }
 
 /** Soft footprint under the part, nudged away from the key (toward −X, +Y). */
-function addContactBlob(scene: Scene, bounds: Aabb): void {
+function addContactBlob(scene: Object3D, bounds: Aabb): void {
   const width = Math.max(bounds.maxX - bounds.minX, 8);
   const depth = Math.max(bounds.maxY - bounds.minY, 8);
   const mesh = new Mesh(
@@ -182,7 +182,7 @@ function addContactBlob(scene: Scene, bounds: Aabb): void {
 }
 
 /** Key, fill, hemisphere, and a soft contact-shadow catcher. No flat ambient. */
-export function addStudioRig(scene: Scene, positionSets: readonly Float32Array[]): void {
+export function addStudioRig(scene: Object3D, positionSets: readonly Float32Array[]): void {
   const bounds = boundsOf(positionSets);
   if (!bounds) return;
   addLights(scene, bounds);

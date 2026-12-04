@@ -1,0 +1,194 @@
+import type { CameraState, Vec3 } from '@3da/core';
+import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
+import type { ModelSelectionRef, WorldSolidMesh } from './worldSolids';
+
+/** Everything the retained world scene draws (the canvas props without `visible`). */
+export type WorldSceneInput = {
+  readonly camera: CameraState;
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly frame: {
+    readonly origin: Vec3;
+    readonly normal: Vec3;
+    readonly xAxis: Vec3;
+    readonly yAxis: Vec3;
+  };
+  readonly gridSizeMm: number;
+  readonly lines: readonly {
+    readonly start: Vec3;
+    readonly end: Vec3;
+    readonly preview?: boolean | undefined;
+  }[];
+  readonly polylines: readonly {
+    readonly points: readonly Vec3[];
+    readonly preview?: boolean | undefined;
+    readonly closed?: boolean | undefined;
+  }[];
+  readonly points: readonly { readonly position: Vec3; readonly selected?: boolean | undefined }[];
+  readonly solids?: readonly WorldSolidMesh[] | undefined;
+  readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
+  readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
+  readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
+  readonly showGrid?: boolean | undefined;
+};
+
+/** Scene layers, each rebuilt only when its own inputs change. */
+export type WorldSceneLayer = 'grid' | 'sketch' | 'solids' | 'overlay';
+
+export type WorldScenePlan = {
+  /** Layers whose objects must be rebuilt. */
+  readonly rebuild: readonly WorldSceneLayer[];
+  readonly cameraChanged: boolean;
+  readonly viewportChanged: boolean;
+  /** True when anything visible changed, so one frame must be drawn. */
+  readonly redraw: boolean;
+};
+
+const EMPTY_SOLIDS: readonly WorldSolidMesh[] = [];
+const EMPTY_REFS: readonly ModelSelectionRef[] = [];
+
+function vecEq(a: Vec3, b: Vec3): boolean {
+  return a === b || (a.x === b.x && a.y === b.y && a.z === b.z);
+}
+
+function listEq<T>(a: readonly T[], b: readonly T[], eq: (x: T, y: T) => boolean): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (!eq(a[i] as T, b[i] as T)) return false;
+  }
+  return true;
+}
+
+export function cameraEq(a: CameraState, b: CameraState): boolean {
+  return (
+    a === b ||
+    (vecEq(a.position, b.position) &&
+      vecEq(a.target, b.target) &&
+      vecEq(a.up, b.up) &&
+      a.projection === b.projection &&
+      a.zoom === b.zoom)
+  );
+}
+
+function gridEq(a: WorldSceneInput, b: WorldSceneInput): boolean {
+  return (
+    (a.showGrid !== false) === (b.showGrid !== false) &&
+    a.gridSizeMm === b.gridSizeMm &&
+    vecEq(a.frame.origin, b.frame.origin) &&
+    vecEq(a.frame.normal, b.frame.normal) &&
+    vecEq(a.frame.xAxis, b.frame.xAxis) &&
+    vecEq(a.frame.yAxis, b.frame.yAxis)
+  );
+}
+
+function sketchEq(a: WorldSceneInput, b: WorldSceneInput): boolean {
+  return (
+    listEq(
+      a.lines,
+      b.lines,
+      (x, y) =>
+        vecEq(x.start, y.start) && vecEq(x.end, y.end) && Boolean(x.preview) === Boolean(y.preview),
+    ) &&
+    listEq(
+      a.polylines,
+      b.polylines,
+      (x, y) =>
+        Boolean(x.preview) === Boolean(y.preview) &&
+        Boolean(x.closed) === Boolean(y.closed) &&
+        listEq(x.points, y.points, vecEq),
+    ) &&
+    listEq(
+      a.points,
+      b.points,
+      (x, y) => vecEq(x.position, y.position) && Boolean(x.selected) === Boolean(y.selected),
+    )
+  );
+}
+
+function refEq(a: ModelSelectionRef, b: ModelSelectionRef): boolean {
+  return (
+    a.kind === b.kind && a.handleId === b.handleId && a.faceId === b.faceId && a.edgeId === b.edgeId
+  );
+}
+
+function solidEq(a: WorldSolidMesh, b: WorldSolidMesh): boolean {
+  return (
+    a === b ||
+    (a.mesh === b.mesh &&
+      a.handleId === b.handleId &&
+      a.featureId === b.featureId &&
+      Boolean(a.preview) === Boolean(b.preview))
+  );
+}
+
+/** The part of the Move gizmo that changes the solids layer (bodies drawn at an offset). */
+function moveOffsetKey(gizmo: MoveGizmoRenderState | null | undefined): string {
+  if (!gizmo) return '';
+  const d = gizmo.deltaMm;
+  if (Math.hypot(d.x, d.y, d.z) <= 1e-6) return '';
+  return `${gizmo.movingHandleIds.join('|')}@${String(d.x)},${String(d.y)},${String(d.z)}`;
+}
+
+function solidsEq(a: WorldSceneInput, b: WorldSceneInput): boolean {
+  return (
+    listEq(a.solids ?? EMPTY_SOLIDS, b.solids ?? EMPTY_SOLIDS, solidEq) &&
+    listEq(a.selectedSolids ?? EMPTY_REFS, b.selectedSolids ?? EMPTY_REFS, refEq) &&
+    listEq(a.hoveredSolids ?? EMPTY_REFS, b.hoveredSolids ?? EMPTY_REFS, refEq) &&
+    moveOffsetKey(a.moveGizmo) === moveOffsetKey(b.moveGizmo)
+  );
+}
+
+function gizmoEq(
+  a: MoveGizmoRenderState | null | undefined,
+  b: MoveGizmoRenderState | null | undefined,
+): boolean {
+  if (!a || !b) return !a && !b;
+  return (
+    a === b ||
+    (vecEq(a.pivotMm, b.pivotMm) &&
+      vecEq(a.deltaMm, b.deltaMm) &&
+      listEq(a.movingHandleIds, b.movingHandleIds, (x, y) => x === y) &&
+      a.hoveredHandle === b.hoveredHandle &&
+      a.activeHandle === b.activeHandle &&
+      a.snapStepMm === b.snapStepMm)
+  );
+}
+
+/**
+ * Compares two inputs and says which layers to rebuild and whether to draw a frame.
+ * The Move overlay (gizmo and ghosts) is sized on screen, so it follows the camera too.
+ */
+export function planWorldSceneUpdate(
+  prev: WorldSceneInput | null,
+  next: WorldSceneInput,
+): WorldScenePlan {
+  if (!prev) {
+    return {
+      rebuild: ['grid', 'sketch', 'solids', 'overlay'],
+      cameraChanged: true,
+      viewportChanged: true,
+      redraw: true,
+    };
+  }
+  const cameraChanged = !cameraEq(prev.camera, next.camera);
+  const viewportChanged =
+    prev.viewport.width !== next.viewport.width || prev.viewport.height !== next.viewport.height;
+  const rebuild: WorldSceneLayer[] = [];
+  if (!gridEq(prev, next)) rebuild.push('grid');
+  if (!sketchEq(prev, next)) rebuild.push('sketch');
+  const solidsChanged = !solidsEq(prev, next);
+  if (solidsChanged) rebuild.push('solids');
+  const hasOverlay = Boolean(prev.moveGizmo) || Boolean(next.moveGizmo);
+  if (
+    hasOverlay &&
+    (!gizmoEq(prev.moveGizmo, next.moveGizmo) || solidsChanged || cameraChanged || viewportChanged)
+  ) {
+    rebuild.push('overlay');
+  }
+  return {
+    rebuild,
+    cameraChanged,
+    viewportChanged,
+    redraw: rebuild.length > 0 || cameraChanged || viewportChanged,
+  };
+}

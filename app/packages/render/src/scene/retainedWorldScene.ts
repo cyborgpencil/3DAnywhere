@@ -1,0 +1,193 @@
+import {
+  BufferGeometry,
+  Float32BufferAttribute,
+  Group,
+  Line,
+  LineBasicMaterial,
+  LineLoop,
+  Mesh,
+  MeshBasicMaterial,
+  SphereGeometry,
+  type Object3D,
+  type Scene,
+} from 'three';
+import type { Vec3 } from '@3da/core';
+import { addMoveGhostSolids, addMoveGizmoToScene } from '../gizmo/moveGizmoThree';
+import { disposeObject } from './disposeObject';
+import { createRetainedSolids } from './retainedSolids';
+import { addFadingGrid } from './worldGrid';
+import {
+  planWorldSceneUpdate,
+  type WorldSceneInput,
+  type WorldSceneLayer,
+  type WorldScenePlan,
+} from './worldSceneDiff';
+
+const SKETCH = 0xe9eef2;
+const PREVIEW = 0x1fd1c1;
+const LAYERS: readonly WorldSceneLayer[] = ['grid', 'sketch', 'solids', 'overlay'];
+
+type LayerBuild = (group: Object3D, input: WorldSceneInput) => void;
+
+/** A layer that keeps its own objects between updates (the solids layer). */
+export type RetainedLayer = {
+  readonly update: (input: WorldSceneInput) => void;
+  readonly dispose: () => void;
+};
+
+/**
+ * Layer builders, injected in tests (no WebGL or DOM needed). Grid, sketch and the Move
+ * overlay are cleared and rebuilt when their inputs change; solids update in place.
+ */
+export type WorldLayerBuilders = {
+  readonly grid: LayerBuild;
+  readonly sketch: LayerBuild;
+  readonly overlay: LayerBuild;
+  readonly solids: (group: Object3D) => RetainedLayer;
+};
+
+function addLine(group: Object3D, a: Vec3, b: Vec3, color: number, dashed: boolean): void {
+  const geom = new BufferGeometry();
+  geom.setAttribute('position', new Float32BufferAttribute([a.x, a.y, a.z, b.x, b.y, b.z], 3));
+  const mat = new LineBasicMaterial({
+    color,
+    linewidth: 1,
+    transparent: dashed,
+    opacity: dashed ? 0.85 : 1,
+  });
+  group.add(new Line(geom, mat));
+}
+
+function addLoop(group: Object3D, pts: readonly Vec3[], color: number, closed: boolean): void {
+  if (pts.length < 2) return;
+  const flat: number[] = [];
+  for (const p of pts) {
+    flat.push(p.x, p.y, p.z);
+  }
+  const geom = new BufferGeometry();
+  geom.setAttribute('position', new Float32BufferAttribute(flat, 3));
+  const mat = new LineBasicMaterial({ color });
+  group.add(closed ? new LineLoop(geom, mat) : new Line(geom, mat));
+}
+
+function buildSketch(group: Object3D, input: WorldSceneInput): void {
+  for (const seg of input.lines) {
+    addLine(group, seg.start, seg.end, seg.preview ? PREVIEW : SKETCH, Boolean(seg.preview));
+  }
+  for (const pl of input.polylines) {
+    addLoop(group, pl.points, pl.preview ? PREVIEW : SKETCH, Boolean(pl.closed));
+  }
+  for (const pt of input.points) {
+    const sph = new Mesh(
+      new SphereGeometry(pt.selected ? 1.2 : 0.8, 8, 8),
+      new MeshBasicMaterial({ color: pt.selected ? PREVIEW : SKETCH }),
+    );
+    sph.position.set(pt.position.x, pt.position.y, pt.position.z);
+    group.add(sph);
+  }
+}
+
+function movingOffset(input: WorldSceneInput) {
+  const gizmo = input.moveGizmo ?? null;
+  if (!gizmo) return null;
+  const d = gizmo.deltaMm;
+  if (Math.hypot(d.x, d.y, d.z) <= 1e-6) return null;
+  return { handleIds: new Set(gizmo.movingHandleIds), deltaMm: d };
+}
+
+function buildOverlay(group: Object3D, input: WorldSceneInput): void {
+  const gizmo = input.moveGizmo ?? null;
+  if (!gizmo) return;
+  const offset = movingOffset(input);
+  if (offset) {
+    addMoveGhostSolids(
+      group,
+      input.solids ?? [],
+      offset.handleIds,
+      gizmo.pivotMm,
+      input.camera,
+      input.viewport,
+    );
+  }
+  addMoveGizmoToScene(group, input.camera, input.viewport, gizmo);
+}
+
+export const DEFAULT_WORLD_LAYER_BUILDERS: WorldLayerBuilders = {
+  grid: (group, input) => {
+    if (input.showGrid !== false) addFadingGrid(group, input.frame, input.gridSizeMm);
+  },
+  sketch: buildSketch,
+  solids: (group) => {
+    const solids = createRetainedSolids(group);
+    return {
+      update: (input) => {
+        solids.update({
+          solids: input.solids ?? [],
+          selected: input.selectedSolids ?? [],
+          hovered: input.hoveredSolids ?? [],
+          moveOffset: movingOffset(input),
+        });
+      },
+      dispose: solids.dispose,
+    };
+  },
+  overlay: buildOverlay,
+};
+
+export type RetainedWorldScene = {
+  /** Rebuilds only the layers whose inputs changed; `redraw` says whether to draw a frame. */
+  readonly update: (input: WorldSceneInput) => WorldScenePlan;
+  readonly dispose: () => void;
+};
+
+/**
+ * Keeps the world scene between frames: one group per layer, in draw order, each rebuilt
+ * only when its inputs change (`worldSceneDiff.ts`). Camera-only changes rebuild nothing
+ * except the screen-sized Move overlay.
+ */
+export function createRetainedWorldScene(
+  scene: Scene,
+  builders: WorldLayerBuilders = DEFAULT_WORLD_LAYER_BUILDERS,
+): RetainedWorldScene {
+  const groups = new Map<WorldSceneLayer, Group>();
+  for (const layer of LAYERS) {
+    const group = new Group();
+    group.name = `world-${layer}`;
+    groups.set(layer, group);
+    scene.add(group);
+  }
+  const solidsGroup = groups.get('solids');
+  const solidsLayer = solidsGroup ? builders.solids(solidsGroup) : null;
+  let last: WorldSceneInput | null = null;
+  const clear = (group: Group): void => {
+    for (const child of [...group.children]) {
+      group.remove(child);
+      disposeObject(child);
+    }
+  };
+  return {
+    update: (input) => {
+      const plan = planWorldSceneUpdate(last, input);
+      for (const layer of plan.rebuild) {
+        if (layer === 'solids') {
+          solidsLayer?.update(input);
+          continue;
+        }
+        const group = groups.get(layer);
+        if (!group) continue;
+        clear(group);
+        builders[layer](group, input);
+      }
+      last = input;
+      return plan;
+    },
+    dispose: () => {
+      solidsLayer?.dispose();
+      for (const group of groups.values()) {
+        clear(group);
+        scene.remove(group);
+      }
+      last = null;
+    },
+  };
+}

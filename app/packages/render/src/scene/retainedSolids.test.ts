@@ -1,0 +1,122 @@
+import { describe, expect, it, vi } from 'vitest';
+import { Group, type BufferAttribute, type Line, type Mesh } from 'three';
+import { createRetainedSolids, type RetainedSolidsInput } from './retainedSolids';
+import { SOLID_HOVER, SOLID_SELECTED, type WorldSolidMesh } from './worldSolids';
+
+/** A unit square made of two triangles, face 1 = triangle 0, face 2 = triangle 1. */
+function square(handleId: string): WorldSolidMesh {
+  return {
+    handleId,
+    featureId: 'f',
+    mesh: {
+      positionsMm: new Float32Array([0, 0, 0, 10, 0, 0, 10, 10, 0, 0, 10, 0]),
+      normals: new Float32Array(12),
+      indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
+      triangleCount: 2,
+      faceGroups: [
+        { start: 0, count: 1, faceId: 1 },
+        { start: 1, count: 1, faceId: 2 },
+      ],
+      edgePositionsMm: new Float32Array([0, 0, 0, 10, 0, 0]),
+    },
+  };
+}
+
+function setup() {
+  const layer = new Group();
+  const rig = vi.fn();
+  const solids = createRetainedSolids(layer, rig);
+  const a = square('a');
+  const base: RetainedSolidsInput = { solids: [a], selected: [], hovered: [], moveOffset: null };
+  solids.update(base);
+  const root = layer.children[1] as Group;
+  const mesh = root.children[0] as Mesh;
+  return { layer, rig, solids, a, base, root, mesh };
+}
+
+function triangleRgb(mesh: Mesh, t: number): number[] {
+  const arr = mesh.geometry.getAttribute('color').array as Float32Array;
+  return [arr[t * 9] ?? -1, arr[t * 9 + 1] ?? -1, arr[t * 9 + 2] ?? -1];
+}
+
+describe('createRetainedSolids', () => {
+  it('builds a body once and keeps the rig first', () => {
+    const { layer, rig, root } = setup();
+    expect(layer.children[0]?.name).toBe('world-solids-rig');
+    expect(root.children.map((c) => c.type)).toEqual(['Mesh', 'LineSegments', 'Line']);
+    expect(rig).toHaveBeenCalledTimes(1);
+  });
+
+  it('hover and selection recolor in place: same mesh, no geometry rebuilt or disposed', () => {
+    const { solids, base, root, mesh, rig } = setup();
+    const dispose = vi.spyOn(mesh.geometry, 'dispose');
+    const colors = mesh.geometry.getAttribute('color') as BufferAttribute;
+    const plain = triangleRgb(mesh, 0);
+    const v0 = colors.version;
+    const stats = solids.update({ ...base, hovered: [{ kind: 'face', handleId: 'a', faceId: 1 }] });
+    expect(stats).toEqual({ created: 0, removed: 0, recolored: 1 });
+    expect(root.children[0]).toBe(mesh);
+    expect(mesh.geometry.getAttribute('color')).toBe(colors);
+    expect(colors.version).toBeGreaterThan(v0);
+    expect(triangleRgb(mesh, 0)).not.toEqual(plain);
+    expect(triangleRgb(mesh, 1)).toEqual(plain);
+    const hovered = triangleRgb(mesh, 0);
+    solids.update({ ...base, selected: [{ kind: 'face', handleId: 'a', faceId: 1 }] });
+    expect(triangleRgb(mesh, 0)).not.toEqual(hovered);
+    expect(dispose).not.toHaveBeenCalled();
+    expect(rig).toHaveBeenCalledTimes(1);
+    expect(SOLID_HOVER).not.toBe(SOLID_SELECTED);
+  });
+
+  it('an unchanged highlight does not touch the color attribute', () => {
+    const { solids, base, mesh } = setup();
+    const v0 = (mesh.geometry.getAttribute('color') as BufferAttribute).version;
+    expect(solids.update({ ...base, hovered: [] }).recolored).toBe(0);
+    expect((mesh.geometry.getAttribute('color') as BufferAttribute).version).toBe(v0);
+  });
+
+  it('edge highlight shows the prebuilt edge line instead of building one', () => {
+    const { solids, base, root } = setup();
+    const line = root.children[2] as Line;
+    expect(line.visible).toBe(false);
+    solids.update({ ...base, hovered: [{ kind: 'edge', handleId: 'a', edgeId: 0 }] });
+    expect(root.children[2]).toBe(line);
+    expect(line.visible).toBe(true);
+  });
+
+  it('Move sets the body position; the rig follows the moved bounds', () => {
+    const { solids, base, root, mesh, rig } = setup();
+    const moveOffset = { handleIds: new Set(['a']), deltaMm: { x: 5, y: 0, z: 0 } };
+    solids.update({ ...base, moveOffset });
+    expect(root.position.x).toBe(5);
+    expect(root.children[0]).toBe(mesh);
+    expect(rig).toHaveBeenCalledTimes(2);
+    solids.update({ ...base, moveOffset: null });
+    expect(root.position.x).toBe(0);
+  });
+
+  it('a new tessellation replaces the body and disposes the old geometry', () => {
+    const { solids, base, mesh, layer, a } = setup();
+    const dispose = vi.spyOn(mesh.geometry, 'dispose');
+    const stats = solids.update({ ...base, solids: [{ ...a, mesh: { ...a.mesh } }] });
+    expect(stats).toEqual({ created: 1, removed: 1, recolored: 0 });
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(layer.children).toHaveLength(2);
+  });
+
+  it('removes and disposes bodies that are gone, and keeps body order', () => {
+    const { solids, base, layer, mesh } = setup();
+    const b = square('b');
+    solids.update({ ...base, solids: [b, ...base.solids] });
+    const names = layer.children
+      .slice(1)
+      .map((g) => (g.children[0] as Mesh).userData.handleId as string);
+    expect(names).toEqual(['b', 'a']);
+    const dispose = vi.spyOn(mesh.geometry, 'dispose');
+    solids.update({ ...base, solids: [b] });
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(layer.children).toHaveLength(2);
+    solids.dispose();
+    expect(layer.children).toHaveLength(0);
+  });
+});

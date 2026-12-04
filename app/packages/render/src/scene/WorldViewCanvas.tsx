@@ -1,26 +1,12 @@
 import { useEffect, useRef, type ReactElement } from 'react';
 import './worldView.css';
 import type { CameraState, Vec3 } from '@3da/core';
-import {
-  BufferGeometry,
-  Float32BufferAttribute,
-  Line,
-  LineBasicMaterial,
-  LineLoop,
-  Mesh,
-  MeshBasicMaterial,
-  PerspectiveCamera,
-  Scene,
-  SphereGeometry,
-  WebGLRenderer,
-  type Camera,
-} from 'three';
+import { PerspectiveCamera, Scene, WebGLRenderer, type Camera } from 'three';
 import { createMatchedThreeCamera, syncThreeCamera } from '../camera/syncThreeCamera';
 import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
-import { addMoveGhostSolids, addMoveGizmoToScene } from '../gizmo/moveGizmoThree';
-import { addFadingGrid } from './worldGrid';
+import { createRetainedWorldScene, type RetainedWorldScene } from './retainedWorldScene';
 import { configureWorldRenderer, studioBackground } from './worldLook';
-import { addWorldSolids, type ModelSelectionRef, type WorldSolidMesh } from './worldSolids';
+import type { ModelSelectionRef, WorldSolidMesh } from './worldSolids';
 export type RenderPlaneFrame = {
   readonly origin: Vec3;
   readonly normal: Vec3;
@@ -61,103 +47,18 @@ export type WorldViewCanvasProps = {
   readonly showGrid?: boolean | undefined;
 };
 
-const SKETCH = 0xe9eef2;
-const PREVIEW = 0x1fd1c1;
-
-function disposeObj(root: { traverse: (fn: (o: object) => void) => void }): void {
-  root.traverse((obj) => {
-    const mesh = obj as {
-      geometry?: { dispose: () => void };
-      material?: { dispose: () => void } | Array<{ dispose: () => void }>;
-    };
-    const shadow = (obj as { shadow?: { dispose?: () => void } }).shadow;
-    if (typeof shadow?.dispose === 'function') shadow.dispose();
-    mesh.geometry?.dispose();
-    if (Array.isArray(mesh.material)) {
-      mesh.material.forEach((m) => {
-        m.dispose();
-      });
-    } else {
-      mesh.material?.dispose();
-    }
-  });
-}
-
-function addLine(scene: Scene, a: Vec3, b: Vec3, color: number, dashed = false): void {
-  const geom = new BufferGeometry();
-  geom.setAttribute('position', new Float32BufferAttribute([a.x, a.y, a.z, b.x, b.y, b.z], 3));
-  const mat = new LineBasicMaterial({
-    color,
-    linewidth: 1,
-    transparent: dashed,
-    opacity: dashed ? 0.85 : 1,
-  });
-  scene.add(new Line(geom, mat));
-}
-
-function addLoop(scene: Scene, pts: readonly Vec3[], color: number, closed: boolean): void {
-  if (pts.length < 2) return;
-  const flat: number[] = [];
-  for (const p of pts) {
-    flat.push(p.x, p.y, p.z);
-  }
-  const geom = new BufferGeometry();
-  geom.setAttribute('position', new Float32BufferAttribute(flat, 3));
-  const mat = new LineBasicMaterial({ color });
-  scene.add(closed ? new LineLoop(geom, mat) : new Line(geom, mat));
-}
-
-function buildSceneContent(props: WorldViewCanvasProps, scene: Scene): void {
-  scene.background = studioBackground();
-  if (props.showGrid !== false) addFadingGrid(scene, props.frame, props.gridSizeMm);
-
-  for (const seg of props.lines) {
-    addLine(scene, seg.start, seg.end, seg.preview ? PREVIEW : SKETCH, Boolean(seg.preview));
-  }
-  for (const pl of props.polylines) {
-    addLoop(scene, pl.points, pl.preview ? PREVIEW : SKETCH, Boolean(pl.closed));
-  }
-  for (const pt of props.points) {
-    const sph = new Mesh(
-      new SphereGeometry(pt.selected ? 1.2 : 0.8, 8, 8),
-      new MeshBasicMaterial({ color: pt.selected ? PREVIEW : SKETCH }),
-    );
-    sph.position.set(pt.position.x, pt.position.y, pt.position.z);
-    scene.add(sph);
-  }
-  const gizmo = props.moveGizmo ?? null;
-  const movingSet = gizmo ? new Set(gizmo.movingHandleIds) : null;
-  const hasDelta =
-    gizmo !== null && Math.hypot(gizmo.deltaMm.x, gizmo.deltaMm.y, gizmo.deltaMm.z) > 1e-6;
-  addWorldSolids(
-    scene,
-    props.solids ?? [],
-    props.selectedSolids ?? [],
-    props.hoveredSolids ?? [],
-    gizmo && movingSet && hasDelta ? { handleIds: movingSet, deltaMm: gizmo.deltaMm } : null,
-  );
-  if (gizmo) {
-    if (movingSet && hasDelta) {
-      addMoveGhostSolids(
-        scene,
-        props.solids ?? [],
-        movingSet,
-        gizmo.pivotMm,
-        props.camera,
-        props.viewport,
-      );
-    }
-    addMoveGizmoToScene(scene, props.camera, props.viewport, gizmo);
-  }
-}
-
-/** Three.js world view of the active sketch plane, grid, and sketched entities. */
+/**
+ * Three.js world view of the active sketch plane, grid, sketched entities and solids.
+ * Retained: the scene is kept between renders, only layers whose inputs changed are
+ * rebuilt, and a frame is drawn only when something visible changed.
+ */
 export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const storeRef = useRef<{
     renderer: WebGLRenderer;
-    scene: Scene;
     camera: Camera;
+    world: RetainedWorldScene;
+    scene: Scene;
   } | null>(null);
 
   useEffect(() => {
@@ -171,10 +72,19 @@ export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
     }
     configureWorldRenderer(renderer, window.devicePixelRatio || 1);
     const scene = new Scene();
+    scene.background = studioBackground();
     const camera = createMatchedThreeCamera(props.camera);
-    storeRef.current = { renderer, scene, camera };
+    const world = createRetainedWorldScene(scene);
+    storeRef.current = { renderer, scene, camera, world };
+    // three re-uploads the retained buffers after a context restore; draw the last frame again.
+    const onRestored = (): void => {
+      const store = storeRef.current;
+      if (store) store.renderer.render(store.scene, store.camera);
+    };
+    canvas.addEventListener('webglcontextrestored', onRestored);
     return () => {
-      disposeObj(scene);
+      canvas.removeEventListener('webglcontextrestored', onRestored);
+      world.dispose();
       renderer.dispose();
       storeRef.current = null;
     };
@@ -184,26 +94,18 @@ export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
 
   useEffect(() => {
     const store = storeRef.current;
-    const canvas = canvasRef.current;
-    if (!store || !canvas || !props.visible) return;
-    const { renderer, scene } = store;
-    let { camera } = store;
+    if (!store || !props.visible) return;
     const wantPersp = props.camera.projection === 'perspective';
-    const isPersp = camera instanceof PerspectiveCamera;
-    if (wantPersp !== isPersp) {
-      camera = createMatchedThreeCamera(props.camera);
-      store.camera = camera;
+    if (wantPersp !== store.camera instanceof PerspectiveCamera) {
+      store.camera = createMatchedThreeCamera(props.camera);
     }
-    while (scene.children.length > 0) {
-      const child = scene.children[0];
-      if (!child) break;
-      scene.remove(child);
-      disposeObj(child);
+    const plan = store.world.update(props);
+    if (!plan.redraw) return;
+    if (plan.viewportChanged) {
+      store.renderer.setSize(props.viewport.width, props.viewport.height, false);
     }
-    buildSceneContent(props, scene);
-    renderer.setSize(props.viewport.width, props.viewport.height, false);
-    syncThreeCamera(camera, props.camera, props.viewport);
-    renderer.render(scene, camera);
+    syncThreeCamera(store.camera, props.camera, props.viewport);
+    store.renderer.render(store.scene, store.camera);
   }, [props]);
 
   return (
