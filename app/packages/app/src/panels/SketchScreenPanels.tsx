@@ -114,7 +114,10 @@ function renderCanvasContextOverlay(props: SketchScreenPanelsProps): ReactElemen
         canUndo={props.canUndo}
         canRedo={props.canRedo}
         hasActiveTool={
-          props.activeToolId !== null || Boolean(props.extrudeOpen) || Boolean(props.moveUi?.open)
+          props.activeToolId !== null ||
+          Boolean(props.extrudeOpen) ||
+          Boolean(props.booleanAction?.active) ||
+          Boolean(props.moveUi?.open)
         }
         onUndo={props.onUndo}
         onRedo={props.onRedo}

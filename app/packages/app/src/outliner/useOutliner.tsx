@@ -14,7 +14,10 @@ export type OutlinerWorkspace = {
 };
 
 /** Owns Outliner open/dock state and renders the lazy-loaded Outliner panel when open. */
-export function useOutliner(runtime: AppRuntime): OutlinerWorkspace {
+export function useOutliner(
+  runtime: AppRuntime,
+  onBodyPick?: (featureId: NodeId) => void,
+): OutlinerWorkspace {
   const doc = useSyncExternalStore(runtime.store.subscribe, runtime.store.getDocument);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -42,6 +45,7 @@ export function useOutliner(runtime: AppRuntime): OutlinerWorkspace {
       menuId={menuId}
       renamingId={renamingId}
       renameValue={renameValue}
+      onBodyPick={onBodyPick}
       setSelectedId={setSelectedId}
       setSearch={setSearch}
       setDocked={setDocked}

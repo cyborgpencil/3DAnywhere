@@ -34,6 +34,7 @@ type RuntimeActionHookDeps = {
   readonly editingDimActive: boolean;
   readonly extrudeOpen: boolean;
   readonly canApplyExtrude: boolean;
+  readonly booleanOpen?: boolean | undefined;
   readonly moveOpen?: boolean | undefined;
   readonly canApplyMove?: boolean | undefined;
   readonly hasSelectedConstraint: boolean;
@@ -54,6 +55,9 @@ type RuntimeActionHookDeps = {
   readonly cancelEditDimension: () => void;
   readonly applyExtrude: () => void;
   readonly cancelExtrude: () => void;
+  readonly applyBoolean?: (() => void) | undefined;
+  readonly cancelBoolean?: (() => void) | undefined;
+  readonly onBooleanTap?: (() => void) | undefined;
   readonly applyMove?: (() => void) | undefined;
   readonly cancelMove?: (() => void) | undefined;
   readonly onMoveTap?: (() => void) | undefined;
@@ -83,6 +87,7 @@ function handleEscapeAction(deps: RuntimeActionHookDeps): boolean {
   else if (deps.padOpen) deps.cancelPad();
   else if (deps.editingDimActive) deps.cancelEditDimension();
   else if (deps.extrudeOpen) deps.cancelExtrude();
+  else if (deps.booleanOpen) deps.cancelBoolean?.();
   else if (deps.moveOpen) deps.cancelMove?.();
   else if (deps.hasSelectedConstraint) deps.clearConstraintSelection();
   else if (deps.openMenu !== 'none') deps.setOpenMenu('none');
@@ -125,6 +130,10 @@ function handleSessionKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
       deps.applyExtrude();
       return true;
     }
+    if (deps.booleanOpen) {
+      deps.applyBoolean?.();
+      return true;
+    }
     if (deps.moveOpen) {
       if (deps.canApplyMove === false) return false;
       deps.applyMove?.();
@@ -142,9 +151,32 @@ function handleSessionKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
   if (action === 'session.cancel') {
     if (deps.editingDimActive) deps.cancelEditDimension();
     else if (deps.extrudeOpen) deps.cancelExtrude();
+    else if (deps.booleanOpen) deps.cancelBoolean?.();
     else if (deps.moveOpen) deps.cancelMove?.();
     else if (deps.activeTool !== null) deps.handleCancel();
     else return false;
+    return true;
+  }
+  return false;
+}
+
+function handlePartToolAction(deps: RuntimeActionHookDeps, action: AppActionId): boolean {
+  if (action === 'tool.extrude') {
+    if (!deps.canExtrude || !deps.onExtrudeTap) return false;
+    deps.dismissBlockedMoveFix?.();
+    deps.onExtrudeTap();
+    return true;
+  }
+  if (action === 'tool.boolean') {
+    if (deps.hasActiveSketch || !deps.onBooleanTap) return false;
+    deps.dismissBlockedMoveFix?.();
+    deps.onBooleanTap();
+    return true;
+  }
+  if (action === 'tool.move') {
+    if (!deps.onMoveTap) return false;
+    deps.dismissBlockedMoveFix?.();
+    deps.onMoveTap();
     return true;
   }
   return false;
@@ -187,16 +219,7 @@ function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
     deps.requestLeaveOrSwitch(mapped);
     return true;
   }
-  if (action === 'tool.extrude') {
-    if (!deps.canExtrude || !deps.onExtrudeTap) return false;
-    deps.dismissBlockedMoveFix?.();
-    deps.onExtrudeTap();
-    return true;
-  }
-  if (action === 'tool.move') {
-    if (!deps.onMoveTap) return false;
-    deps.dismissBlockedMoveFix?.();
-    deps.onMoveTap();
+  if (handlePartToolAction(deps, action)) {
     return true;
   }
   if (action === 'project.export') {

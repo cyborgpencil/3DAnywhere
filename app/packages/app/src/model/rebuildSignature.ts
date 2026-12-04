@@ -12,6 +12,17 @@ function featureSignature(feature: Feature) {
       deltaMm: feature.deltaMm,
     };
   }
+  if (feature.kind === 'boolean') {
+    return {
+      id: feature.id,
+      kind: feature.kind,
+      suppressed: feature.suppressed,
+      operation: feature.operation,
+      targetBodyId: feature.targetBodyId,
+      toolBodyIds: feature.toolBodyIds,
+      keepTools: feature.keepTools,
+    };
+  }
   return {
     id: feature.id,
     kind: feature.kind,

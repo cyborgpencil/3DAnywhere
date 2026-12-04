@@ -1,0 +1,142 @@
+import { Compound, measureVolume, type Shape3D } from 'replicad';
+import type { BooleanFeature, BooleanOperation } from '@3da/core';
+import { DEFAULT_VOLUME_TOLERANCE_MM3, defaultVolumeSanityCheck, KernelError } from '../api/types';
+import type { FeatureRebuildReport, KernelShapeSummary } from '../protocol/types';
+import {
+  applyBooleanBuiltMutation,
+  hashFeatureInput,
+  mapBooleanOp,
+  resolveBooleanShapeIndexes,
+} from '../rebuild/helpers';
+import { requireShape, summarizeShape, type SolidSession } from './solidSession';
+
+function runStepBoolean(
+  operation: BooleanOperation,
+  current: Shape3D,
+  tool: Shape3D,
+  featureId: string,
+): Shape3D {
+  try {
+    if (operation === 'union') return current.fuse(tool);
+    if (operation === 'subtract') return current.cut(tool);
+    return current.intersect(tool);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Boolean operation failed.';
+    throw new KernelError('kernel-error', message, featureId);
+  }
+}
+
+function dropFailedBooleanShape(session: SolidSession, handleId: string): void {
+  const shape = session.shapes.get(handleId);
+  session.shapes.delete(handleId);
+  session.summaries.delete(handleId);
+  shape?.delete();
+}
+
+function detectCompoundWarning(operation: BooleanOperation, shape: Shape3D): string | undefined {
+  if (operation !== 'union' || !(shape instanceof Compound)) {
+    return undefined;
+  }
+  const solids = shape.solids;
+  const count = solids.length;
+  for (const solid of solids) {
+    solid.delete();
+  }
+  return count > 1 ? 'Bodies do not touch; created a compound body.' : undefined;
+}
+
+function executeBooleanShapes(
+  session: SolidSession,
+  feature: BooleanFeature,
+  target: KernelShapeSummary,
+  tools: readonly KernelShapeSummary[],
+): { readonly summary: KernelShapeSummary; readonly warningMessage?: string | undefined } {
+  let current = requireShape(session, target.handleId, 'as the boolean target');
+  let ownsCurrent = false;
+  const volumeBefore = measureVolume(current);
+
+  try {
+    for (const tool of tools) {
+      const toolShape = requireShape(session, tool.handleId, 'as a boolean tool');
+      const next = runStepBoolean(feature.operation, current, toolShape, feature.id);
+      if (ownsCurrent) current.delete();
+      current = next;
+      ownsCurrent = true;
+    }
+  } catch (error) {
+    if (ownsCurrent) current.delete();
+    throw error;
+  }
+
+  const summary = summarizeShape(session, current, target.featureId);
+  const check = defaultVolumeSanityCheck({
+    op: 'boolean',
+    booleanOp: mapBooleanOp(feature.operation),
+    featureId: feature.id,
+    volumeBeforeMm3: volumeBefore,
+    volumeAfterMm3: summary.volumeMm3,
+  });
+  if (!check.ok) {
+    dropFailedBooleanShape(session, summary.handleId);
+    throw new KernelError('volume-check-failed', check.reason, feature.id);
+  }
+  if (feature.operation === 'subtract' && summary.volumeMm3 <= DEFAULT_VOLUME_TOLERANCE_MM3) {
+    dropFailedBooleanShape(session, summary.handleId);
+    throw new KernelError(
+      'volume-check-failed',
+      'Subtract removed the entire target body.',
+      feature.id,
+    );
+  }
+  const warningMessage = detectCompoundWarning(feature.operation, current);
+  return { summary, warningMessage };
+}
+
+/** Replays a solid Boolean feature in OCCT and updates `built` in place (keeps target featureId). */
+export function applySolidBoolean(
+  session: SolidSession,
+  feature: BooleanFeature,
+  built: KernelShapeSummary[],
+  prevHash: string,
+): { readonly report: FeatureRebuildReport; readonly nextHash: string } {
+  const { targetIndex, toolIndexes } = resolveBooleanShapeIndexes(feature, built);
+  const target = built[targetIndex];
+  if (target === undefined) {
+    throw new KernelError(
+      'not-found',
+      `Boolean target "${feature.targetBodyId}" not found.`,
+      feature.id,
+    );
+  }
+  const tools = toolIndexes
+    .map((idx) => built[idx])
+    .filter((item): item is KernelShapeSummary => item !== undefined);
+  const handleSig = `${target.handleId}:${tools.map((t) => t.handleId).join(',')}`;
+  const cacheKey = `${feature.id}:${hashFeatureInput(feature, undefined, prevHash)}:${handleSig}`;
+  const cached = session.rebuildCache.get(cacheKey);
+  const builtOut =
+    cached !== undefined
+      ? { summary: cached.summary, warningMessage: cached.warningMessage }
+      : executeBooleanShapes(session, feature, target, tools);
+
+  if (cached === undefined) {
+    session.rebuildCache.set(cacheKey, {
+      handleId: builtOut.summary.handleId,
+      summary: builtOut.summary,
+      warningMessage: builtOut.warningMessage,
+    });
+  }
+  applyBooleanBuiltMutation(built, targetIndex, toolIndexes, builtOut.summary, feature.keepTools);
+  return {
+    nextHash: cacheKey,
+    report: {
+      featureId: feature.id,
+      status: builtOut.warningMessage ? 'warning' : 'ok',
+      skipped: false,
+      cached: cached !== undefined,
+      handleId: builtOut.summary.handleId,
+      volumeMm3: builtOut.summary.volumeMm3,
+      ...(builtOut.warningMessage ? { message: builtOut.warningMessage } : {}),
+    },
+  };
+}

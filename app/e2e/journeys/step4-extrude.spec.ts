@@ -19,7 +19,9 @@ async function waitForKernel(page: Page): Promise<void> {
 }
 
 function distanceOf(feature: Feature | undefined): number | undefined {
-  return feature !== undefined && feature.kind !== 'move' ? feature.distanceMm : undefined;
+  return feature !== undefined && (feature.kind === 'extrude' || feature.kind === 'cut')
+    ? feature.distanceMm
+    : undefined;
 }
 
 function featureCount(doc: ProjectDocument): number {

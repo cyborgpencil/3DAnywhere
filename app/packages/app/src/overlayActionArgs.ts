@@ -48,6 +48,14 @@ function overlayCommandHandlers(
       pad.clearPad();
       modelUi.cancelExtrude();
     },
+    applyBoolean: modelUi.booleanSession.applyBoolean,
+    cancelBoolean: modelUi.booleanSession.cancelBoolean,
+    onBooleanTap: () => {
+      pad.clearPad();
+      move.cancel();
+      uiState.setOpenMenu('none');
+      modelUi.booleanSession.openBoolean();
+    },
     ...buildMoveActionBindings(modelUi, pad, uiState.setOpenMenu, move),
     onCloseOutliner: outliner.close,
     onExportProject: input.onExportProject,
@@ -125,6 +133,7 @@ export function overlayActionArgs(input: {
     editingDimActive: step2.effectiveEditingDim !== null,
     extrudeOpen: modelUi.extrudeOpen,
     canApplyExtrude: modelUi.canApplyExtrude && !extrudePadInvalid,
+    booleanOpen: modelUi.booleanSession.open,
     hasSelectedConstraint: step2.effectiveSelectedConstraintId !== null,
     paramValues: rt.toolSnapshot.paramValues,
     preview: rt.toolSnapshot.preview,

@@ -5,6 +5,7 @@ import type {
   MoveFieldKey,
   NumberPadKey,
   SelectionFilterState,
+  TimelineFeatureStatus,
   TimelineStripProps,
 } from '@3da/ui';
 import type { ReactElement } from 'react';
@@ -15,8 +16,11 @@ import {
   ModelWorkspaceChrome,
   MovePanelChrome,
 } from './ModelChrome';
+import type { BooleanSession } from '../boolean/useBooleanSession';
 import type { MoveGizmoSession } from './useMoveGizmoSession';
 import type { ModelWorkspace } from './useModelWorkspace';
+
+const BODY_ONLY_FILTERS: SelectionFilterState = { body: true, face: false, edge: false };
 
 export type MovePadBindings = {
   readonly editingFieldKey: string | null;
@@ -63,6 +67,7 @@ export type ModelViewBindings = {
   readonly applyDraft: () => void;
   readonly cancelDraft: () => void;
   readonly features: readonly Feature[];
+  readonly featureStatuses?: Readonly<Record<string, TimelineFeatureStatus>> | undefined;
   readonly rollback: RollbackTarget;
   readonly selectedFeatureId: NodeId | null;
   readonly onSelectFeature: (id: NodeId | null) => void;
@@ -75,6 +80,7 @@ export type ModelViewBindings = {
   readonly camera: CameraState;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly solids: readonly WorldSolidMesh[];
+  readonly committedSolids: readonly WorldSolidMesh[];
   readonly selectedSolids: readonly ModelSelectionRef[];
   readonly hoveredSolids: readonly ModelSelectionRef[];
   readonly setHoveredSolids: (next: ModelSelectionRef[]) => void;
@@ -88,6 +94,7 @@ export type ModelViewBindings = {
   readonly hasExtrudeProfile: boolean;
   readonly filterVisible: boolean;
   readonly moveGizmo: MoveGizmoSession;
+  readonly booleanSession: BooleanSession;
   readonly bindMoveFieldOpener: (fn: (key: MoveFieldKey) => void) => void;
 };
 
@@ -148,19 +155,27 @@ function applySolidHits(
 }
 
 function createSelectLayerRenderer(v: ModelViewBindings) {
+  const pickingForBoolean = v.booleanSession.open;
+  const pickSolids = pickingForBoolean ? v.committedSolids : v.solids;
   return (): ReactElement => (
     <ModelSelectChrome
       selectEnabled={v.selectEnabled}
       moveGizmo={v.moveGizmo}
-      multi={v.multi}
+      multi={pickingForBoolean ? false : v.multi}
       camera={v.camera}
       viewport={v.viewport}
-      solids={v.solids}
-      filters={v.filters}
+      solids={pickSolids}
+      filters={pickingForBoolean ? BODY_ONLY_FILTERS : v.filters}
       onHoverHit={(hit) => {
         v.setHoveredSolids(hit ? [hit] : []);
       }}
       onSelectHits={(hits, mode) => {
+        if (pickingForBoolean) {
+          const hit = hits[0];
+          const solid = hit ? pickSolids.find((item) => item.handleId === hit.handleId) : undefined;
+          if (solid?.featureId) v.booleanSession.pickBody(solid.featureId);
+          return;
+        }
         v.setSelectedSolids((current) => applySolidHits(current, hits, mode));
       }}
     />
@@ -198,6 +213,7 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
     features: v.features,
     rollback: v.rollback,
     selectedFeatureId: v.selectedFeatureId,
+    featureStatuses: v.featureStatuses,
     onSelect: v.onSelectFeature,
     onEdit: v.onEditFeature,
     onSuppress: v.onSuppress,
@@ -223,6 +239,7 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
     extrudeOpen: v.draft !== null,
     cancelExtrude: v.cancelDraft,
     moveGizmo: v.moveGizmo,
+    booleanSession: v.booleanSession,
     bindMoveFieldOpener: v.bindMoveFieldOpener,
     filterRail: (
       <ModelFilterRail

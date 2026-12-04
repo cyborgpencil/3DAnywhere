@@ -1,4 +1,4 @@
-import type { CutFeature, ExtrudeFeature, MoveFeature } from '@3da/core';
+import type { BooleanFeature, CutFeature, ExtrudeFeature, MoveFeature } from '@3da/core';
 import { describe, expect, it, vi } from 'vitest';
 import type { KernelProfile2D } from '../protocol/types';
 import { filterActiveFeatures } from '../rebuild/helpers';
@@ -382,5 +382,98 @@ describe('createFakeKernel', () => {
       rollback: { mode: 'after', featureId: 'ex-1' },
     });
     expect(rolled.shapes[0]?.boundingBoxMm.min.x).toBe(0);
+  });
+
+  it('replays Boolean union, subtract, intersect, keepTools, disjoint compound warning, and rollback', async () => {
+    const kernel = createFakeKernel();
+    const profiles = {
+      'sk-a': makeRectProfile('sk-a', 0, 0, 20, 20),
+      'sk-b': makeRectProfile('sk-b', 10, 0, 30, 20),
+      'sk-far': makeRectProfile('sk-far', 50, 0, 60, 10),
+    };
+    const makeExtrude = (id: string, sketchId: string): ExtrudeFeature => ({
+      id,
+      name: id,
+      suppressed: false,
+      kind: 'extrude',
+      sketchId,
+      profileId: null,
+      distanceMm: 10,
+      direction: 'positive',
+    });
+    const exA = makeExtrude('ex-1', 'sk-a');
+    const exB = makeExtrude('ex-2', 'sk-b');
+    const exFar = makeExtrude('ex-far', 'sk-far');
+    const makeBool = (
+      operation: BooleanFeature['operation'],
+      toolId: string,
+      keepTools = false,
+    ): BooleanFeature => ({
+      id: 'bool-1',
+      name: 'Boolean 1',
+      suppressed: false,
+      kind: 'boolean',
+      operation,
+      targetBodyId: 'ex-1',
+      toolBodyIds: [toolId],
+      keepTools,
+    });
+
+    const unionRes = await kernel.rebuild({
+      profiles,
+      features: [exA, exB, makeBool('union', 'ex-2')],
+    });
+    expect(unionRes.status).toBe('ok');
+    expect(unionRes.shapes).toHaveLength(1);
+    expect(unionRes.shapes[0]?.featureId).toBe('ex-1');
+    expect(unionRes.shapes[0]?.volumeMm3).toBe(6000);
+
+    const subRes = await kernel.rebuild({
+      profiles,
+      features: [exA, exB, makeBool('subtract', 'ex-2')],
+    });
+    expect(subRes.status).toBe('ok');
+    expect(subRes.shapes).toHaveLength(1);
+    expect(subRes.shapes[0]?.volumeMm3).toBe(2000);
+
+    const intRes = await kernel.rebuild({
+      profiles,
+      features: [exA, exB, makeBool('intersect', 'ex-2')],
+    });
+    expect(intRes.status).toBe('ok');
+    expect(intRes.shapes).toHaveLength(1);
+    expect(intRes.shapes[0]?.volumeMm3).toBe(2000);
+
+    const keptRes = await kernel.rebuild({
+      profiles,
+      features: [exA, exB, makeBool('subtract', 'ex-2', true)],
+    });
+    expect(keptRes.status).toBe('ok');
+    expect(keptRes.shapes).toHaveLength(2);
+    expect(keptRes.shapes[0]?.volumeMm3).toBe(2000);
+    expect(keptRes.shapes[1]?.volumeMm3).toBe(4000);
+
+    const compoundRes = await kernel.rebuild({
+      profiles,
+      features: [exA, exFar, makeBool('union', 'ex-far')],
+    });
+    expect(compoundRes.status).toBe('ok');
+    expect(compoundRes.shapes).toHaveLength(1);
+    expect(compoundRes.shapes[0]?.volumeMm3).toBe(5000);
+    expect(compoundRes.featureReports[2]).toMatchObject({ featureId: 'bool-1', status: 'warning' });
+    expect(compoundRes.featureReports[2]?.message).toContain('compound');
+
+    await kernel.rebuild({ profiles, features: [exA, exB, makeBool('union', 'ex-2')] });
+    for (const badOp of ['subtract', 'intersect'] as const) {
+      const failed = await kernel.rebuild({
+        profiles,
+        features: [exA, exFar, makeBool(badOp, 'ex-far')],
+      });
+      expect(failed.status).toBe('rolled-back');
+      expect(failed.rolledBackToLastGood).toBe(true);
+      expect(failed.featureReports[2]).toMatchObject({ featureId: 'bool-1', status: 'failed' });
+      expect(failed.shapes).toHaveLength(1);
+      expect(failed.shapes[0]?.volumeMm3).toBe(6000);
+    }
   });
 });

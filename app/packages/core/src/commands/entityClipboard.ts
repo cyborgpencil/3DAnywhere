@@ -3,6 +3,7 @@ import { getSketchNode } from '../document/factory';
 import type {
   BodyNode,
   Feature,
+  GeometryFeature,
   ProjectDocument,
   SketchEntity,
   SketchNode,
@@ -166,11 +167,7 @@ export function findBodyForFeature(doc: ProjectDocument, featureId: NodeId): Bod
   return undefined;
 }
 
-function clonedFeature(
-  feature: Exclude<Feature, { readonly kind: 'move' }>,
-  id: NodeId,
-  sketchId: NodeId,
-): Feature {
+function clonedFeature(feature: GeometryFeature, id: NodeId, sketchId: NodeId): Feature {
   const name = `${feature.name} copy`;
   if (feature.kind === 'cut') {
     return { ...feature, id, name, sketchId, targetBodyIds: [...feature.targetBodyIds] };
@@ -188,8 +185,8 @@ export function buildDuplicateBodyCommands(
   const component = doc.nodes[doc.activeComponentId];
   if (component?.kind !== 'component') return [];
   const feature = component.features.find((item) => item.id === featureId);
-  // Move features have no sketch of their own; duplicating them is out of scope (merge guess).
-  if (!feature || feature.kind === 'move') return [];
+  // Move and Boolean features have no sketch of their own; duplicating them is out of scope.
+  if (!feature || feature.kind === 'move' || feature.kind === 'boolean') return [];
   const sketch = getSketchNode(doc, feature.sketchId);
   if (!sketch) return [];
   const sketchId = nextId();

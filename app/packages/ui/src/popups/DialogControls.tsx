@@ -299,6 +299,7 @@ export function DialogActionButtons({
   onCancel,
   onApply,
   applyDisabled = false,
+  disabledTooltip = 'OK: resolve conflict first',
   readyGlow = false,
   cancelTestId,
   applyTestId,
@@ -306,6 +307,7 @@ export function DialogActionButtons({
   readonly onCancel: () => void;
   readonly onApply: () => void;
   readonly applyDisabled?: boolean | undefined;
+  readonly disabledTooltip?: string | undefined;
   readonly readyGlow?: boolean | undefined;
   readonly cancelTestId: string;
   readonly applyTestId: string;
@@ -337,7 +339,7 @@ export function DialogActionButtons({
         <span>Cancel</span>
       </button>
       {applyDisabled ? (
-        <span className="btn-tip-slot" data-tooltip="OK: resolve conflict first">
+        <span className="btn-tip-slot" data-tooltip={disabledTooltip}>
           {okBtn}
         </span>
       ) : (

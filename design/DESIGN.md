@@ -349,6 +349,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 | Delete / Backspace     | Delete the selection                                         |
 | L, R, C, A, N, D       | Line, Rect, Circle, Arc, Node, Dimension                     |
 | E                      | Extrude                                                      |
+| B                      | Boolean (Part mode; needs two bodies)                        |
 | P                      | Persp / Ortho projection toggle                              |
 | = or +                 | Zoom in around canvas centre (`Ctrl/Cmd+=` stays in browser) |
 | -                      | Zoom out around canvas centre (`Ctrl/Cmd+-` stays in browser)|
@@ -508,6 +509,11 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
   - Q25. Hole (frame `solid-09`): Type Simple first, with Counterbore and Countersink rows added in the same tool? Default: all three in v1, Simple selected.
   - Q26. Hole default diameter 6.40 mm (M6 clearance) and Depth Through all? Default: yes.
   - Q27. One Hole feature cuts all its points as one timeline row and one undo step, with the points stored in the face's plane? Default: yes.
+  - **Solid Boolean build guesses (2026-12-04, `feat/solid-tools-boolean`):**
+    - Default Boolean operation is `Union` (first segmented button) when opening the card (`Union | Subtract | Intersect`), and `Keep tools` defaults to `Off`.
+    - Live preview runs the real kernel Boolean via the existing `rebuild.preview` lane (matching Extrude); the `#ff8a3d` orange dashed tool wireframe ghost and canvas `Target`/`Tool` badges from `solid-02` are deferred to later renderer work.
+    - Part-mode `LeftRail` replaces the dimmed `Boolean` placeholder with a single live `Boolean` button (`boolean: needs two bodies` when `< 2` solid bodies exist) until `Split`, `Shell`, and `Thicken` land to form the `solid-01` 4-group Combine flyout.
+    - Union of non-touching bodies succeeds as a compound body with `RebuildResult.status === 'ok'` and reports `FeatureRebuildReport.status === 'warning'`, showing an orange warning icon on the `Boolean N` timeline row in `Features`.
 
 - **Measure visuals (2026-12-04, guesses to confirm; frames `design/measure/`):** (1) amber `#f2c94c` for every measure mark; (2) the result stays until Esc or a new measure, never saved, no undo step; (3) the readout pill sits under the status pill (frames draw it in its place); (4) angle from the sketch X axis, −180° to 180°, one decimal, ΔX / ΔY legs hidden under 14 px; (5) edge length, face area and line-to-line angle wait for edge and face picking; (6) the overlay is a lazy chunk.
 - **Mode drop-down (2026-12-04, guesses to confirm; frames `design/mode-dropdown/`):** (1) Alt+1 / Alt+2 / Alt+3 switch Sketch / Part / Mesh (plain 1 / 2 / 3 stay free for Vertex / Edge / Face; some Linux browsers also use Alt+1..3 for tabs); (2) a small uppercase "Mode" label above the button; (3) Mesh listed but disabled with "Coming soon" and the tooltip "Mesh mode: coming soon (needs mesh selection first)"; (4) menu keys: Down / Up open, arrows skip disabled items, Home / End, Enter or Space picks, Esc or a click outside closes; (5) switching behaves exactly like the old toggle; (6) the menu (214 px) opens below the button over the canvas. The three-way switch drawn in `mesh-mode-01` is replaced by this drop-down.

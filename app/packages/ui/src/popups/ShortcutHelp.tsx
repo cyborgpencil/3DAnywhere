@@ -21,6 +21,7 @@ const ACTION_LABELS: Partial<Record<AppActionId, string>> = {
   'tool.node': 'Node',
   'tool.dimension': 'Dimension',
   'tool.extrude': 'Extrude',
+  'tool.boolean': 'Boolean (Part mode)',
   'tool.construct': 'Construct',
   'tool.measure': 'Measure',
   'command.search': 'Command search',

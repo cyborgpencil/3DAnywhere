@@ -98,6 +98,7 @@ export type AppActionId =
   | 'tool.dimension'
   | 'tool.constrain'
   | 'tool.extrude'
+  | 'tool.boolean'
   | 'tool.move'
   | 'command.search'
   | 'tool.measure'

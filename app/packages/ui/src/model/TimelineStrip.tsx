@@ -1,11 +1,18 @@
-import type { Feature, RollbackTarget } from '@3da/core';
+import type { Feature, FeatureStatus, RollbackTarget } from '@3da/core';
 import type { ReactElement, MouseEvent } from 'react';
+import { UiIcon } from '../components/Icons';
 import './model-chrome.css';
+
+export type TimelineFeatureStatus = {
+  readonly status: FeatureStatus;
+  readonly message?: string | undefined;
+};
 
 export type TimelineStripProps = {
   readonly features: readonly Feature[];
   readonly rollback: RollbackTarget;
   readonly selectedFeatureId: string | null;
+  readonly featureStatuses?: Readonly<Record<string, TimelineFeatureStatus>> | undefined;
   readonly onSelect: (featureId: string) => void;
   readonly onEdit: (featureId: string) => void;
   readonly onSuppress: (featureId: string, suppressed: boolean) => void;
@@ -128,34 +135,52 @@ export function TimelineStrip(props: TimelineStripProps): ReactElement | null {
   return (
     <div className="timeline-strip" data-testid="timeline-strip">
       <div className="timeline-strip__title">Timeline</div>
-      {props.features.map((feature) => (
-        <div
-          key={feature.id}
-          className={itemClass(
-            feature,
-            props.selectedFeatureId === feature.id,
-            isRolled(feature.id, props.features, props.rollback),
-          )}
-          data-testid={`timeline-item-${feature.id}`}
-        >
-          <button
-            type="button"
-            className="timeline-item__name"
-            onClick={() => {
-              props.onSelect(feature.id);
-            }}
+      {props.features.map((feature) => {
+        const featStatus = props.featureStatuses?.[feature.id];
+        const statusTone =
+          featStatus && (featStatus.status === 'warning' || featStatus.status === 'failed')
+            ? featStatus
+            : null;
+        return (
+          <div
+            key={feature.id}
+            className={itemClass(
+              feature,
+              props.selectedFeatureId === feature.id,
+              isRolled(feature.id, props.features, props.rollback),
+            )}
+            data-testid={`timeline-item-${feature.id}`}
+            data-status={featStatus?.status}
           >
-            {feature.name}
-          </button>
-          <TimelineActions
-            feature={feature}
-            onEdit={props.onEdit}
-            onSuppress={props.onSuppress}
-            onRollbackAfter={props.onRollbackAfter}
-            onMove={props.onMove}
-          />
-        </div>
-      ))}
+            <button
+              type="button"
+              className="timeline-item__name"
+              onClick={() => {
+                props.onSelect(feature.id);
+              }}
+            >
+              {feature.kind === 'boolean' ? <UiIcon name="boolean" size={13} /> : null}
+              <span className="timeline-item__label">{feature.name}</span>
+              {statusTone ? (
+                <span
+                  className="timeline-item__status"
+                  data-tooltip={statusTone.message ?? statusTone.status}
+                  aria-label={statusTone.message ?? statusTone.status}
+                >
+                  <UiIcon name="warning" size={12} color="#ff8a3d" />
+                </span>
+              ) : null}
+            </button>
+            <TimelineActions
+              feature={feature}
+              onEdit={props.onEdit}
+              onSuppress={props.onSuppress}
+              onRollbackAfter={props.onRollbackAfter}
+              onMove={props.onMove}
+            />
+          </div>
+        );
+      })}
       <button
         type="button"
         className="timeline-item__btn"

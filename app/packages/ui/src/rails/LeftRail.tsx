@@ -11,6 +11,16 @@ export type RailToolItem = {
   readonly shortcut?: string | undefined;
 };
 
+export type LeftRailPartAction = {
+  readonly label: string;
+  readonly icon: UiIconName;
+  readonly shortcut: string;
+  readonly disabledReason: string;
+  readonly enabled: boolean;
+  readonly active: boolean;
+  readonly onTap: () => void;
+};
+
 export type LeftRailProps = {
   readonly uiMode: 'sketch' | 'part';
   readonly tools: readonly RailToolItem[];
@@ -18,6 +28,7 @@ export type LeftRailProps = {
   readonly constraintIconsForcedOn?: boolean | undefined;
   readonly canExtrude: boolean;
   readonly extrudeOpen: boolean;
+  readonly booleanAction?: LeftRailPartAction | undefined;
   readonly featuresOpen: boolean;
   readonly onSelectModeSketch: () => void;
   readonly onSelectModePart: () => void;
@@ -120,6 +131,7 @@ function SketchModeTools(props: LeftRailProps): ReactElement {
 
 function PartModeTools(props: LeftRailProps): ReactElement {
   const extrudeTip = props.canExtrude ? 'Extrude (E)' : 'Extrude: draw a sketch first';
+  const bool = props.booleanAction;
   return (
     <>
       <RailButton
@@ -133,17 +145,37 @@ function PartModeTools(props: LeftRailProps): ReactElement {
         onClick={props.onExtrudeTap}
         onButtonHint={props.onButtonHint}
       />
-      {PART_COMING_LATER.map((item) => (
-        <RailButton
-          key={item.id}
-          testId={`rail-part-${item.id}`}
-          icon={item.icon}
-          label={item.label}
-          tooltip={`${item.label}: coming later`}
-          disabled
-          onButtonHint={props.onButtonHint}
-        />
-      ))}
+      {PART_COMING_LATER.map((item) => {
+        if (item.id === 'boolean' && bool) {
+          const disabled = !bool.enabled && !bool.active;
+          const tip = disabled ? bool.disabledReason : `${bool.label} (${bool.shortcut})`;
+          return (
+            <RailButton
+              key={item.id}
+              testId="rail-part-boolean"
+              icon={bool.icon}
+              label={bool.label}
+              tooltip={tip}
+              active={bool.active}
+              ariaPressed={bool.active}
+              disabled={disabled}
+              onClick={bool.onTap}
+              onButtonHint={props.onButtonHint}
+            />
+          );
+        }
+        return (
+          <RailButton
+            key={item.id}
+            testId={`rail-part-${item.id}`}
+            icon={item.icon}
+            label={item.label}
+            tooltip={`${item.label}: coming later`}
+            disabled
+            onButtonHint={props.onButtonHint}
+          />
+        );
+      })}
     </>
   );
 }

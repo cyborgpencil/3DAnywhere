@@ -17,6 +17,7 @@ import { createExtrudedSolid } from './solidGeometry';
 export type CachedRebuildShape = {
   readonly handleId: KernelHandleId;
   readonly summary: KernelShapeSummary;
+  readonly warningMessage?: string | undefined;
 };
 
 export type SolidSession = {

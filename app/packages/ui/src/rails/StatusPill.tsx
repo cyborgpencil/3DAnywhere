@@ -16,6 +16,8 @@ export type StatusPillProps = {
   readonly lockedFace?: ViewCubeFace | null | undefined;
   readonly activeToolLabel: string | null;
   readonly extrudeOpen?: boolean | undefined;
+  readonly booleanOpen?: boolean | undefined;
+  readonly booleanHint?: string | undefined;
   readonly moveOpen?: boolean | undefined;
   readonly moveHint?: string | undefined;
   readonly hint: string;
@@ -116,6 +118,26 @@ function renderKernelContent(props: StatusPillProps): {
   };
 }
 
+function formatModePrefix(props: StatusPillProps): string {
+  const projectText = props.projectName.trim().replace(/\.3da$/i, '') || 'Untitled';
+  const contextText =
+    props.contextName.trim() || (props.uiMode === 'sketch' ? 'Sketch 1' : 'Part 1');
+  return shorten(`${projectText} · ${contextText}`, 28);
+}
+
+function renderActiveSessionPill(
+  props: StatusPillProps,
+  label: string,
+  hint?: string,
+): ReactElement {
+  return (
+    <>
+      {formatModePrefix(props)} · <span className="status-pill__kw">{label}</span>
+      {hint ? ` · ${hint}` : ''}
+    </>
+  );
+}
+
 /** Single top-center status/hint pill (main UI v2). */
 export function StatusPill(props: StatusPillProps): ReactElement {
   const dataMode = props.uiMode === 'part' ? 'part' : props.viewMode;
@@ -144,17 +166,10 @@ export function StatusPill(props: StatusPillProps): ReactElement {
       modClass = ' status-pill--warn';
     }
     content = renderFormattedLine(props.hint, isWarn ? 76 : 48);
+  } else if (props.booleanOpen) {
+    content = renderActiveSessionPill(props, 'Boolean', props.booleanHint);
   } else if (props.moveOpen) {
-    const projectText = props.projectName.trim().replace(/\.3da$/i, '') || 'Untitled';
-    const contextText =
-      props.contextName.trim() || (props.uiMode === 'sketch' ? 'Sketch 1' : 'Part 1');
-    const prefix = shorten(`${projectText} · ${contextText}`, 28);
-    content = (
-      <>
-        {prefix} · <span className="status-pill__kw">Move</span>
-        {props.moveHint ? ` · ${props.moveHint}` : ''}
-      </>
-    );
+    content = renderActiveSessionPill(props, 'Move', props.moveHint);
   } else if (props.lockedFace && !props.activeToolLabel && !props.extrudeOpen) {
     const projectText = props.projectName.trim().replace(/\.3da$/i, '') || 'Untitled';
     const prefix = shorten(`${projectText} · ${LOCKED_FACE_LABELS[props.lockedFace]} locked`, 38);

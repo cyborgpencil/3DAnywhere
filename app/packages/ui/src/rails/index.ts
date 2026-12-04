@@ -1,7 +1,12 @@
 export { BottomTabs, type BottomTabItem, type BottomTabsProps } from './BottomTabs';
 export { ModeDropdown, type ModeDropdownProps } from './ModeDropdown';
 export { MODE_OPTIONS, MESH_COMING_SOON, type ModeId } from './modeDropdownModel';
-export { LeftRail, type LeftRailProps, type RailToolItem } from './LeftRail';
+export {
+  LeftRail,
+  type LeftRailPartAction,
+  type LeftRailProps,
+  type RailToolItem,
+} from './LeftRail';
 export { RailButton, type RailButtonProps } from './RailButton';
 export { RailPullTabs, type RailPullTabsProps } from './RailPullTabs';
 export { RailSliders, type RailSlidersProps } from './RailSliders';

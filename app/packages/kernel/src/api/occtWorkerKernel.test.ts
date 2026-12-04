@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { measureVolume, setOC } from 'replicad';
 import initOpenCascade from 'replicad-opencascadejs';
+import type { BooleanFeature, ExtrudeFeature } from '@3da/core';
 import type { KernelProfile2D } from '../protocol/types';
 import type { SpikeWorkerRequest, SpikeWorkerResponse } from '../protocol/spikeTypes';
 import { createExtrudedSolid } from '../occt-worker/solidGeometry';
@@ -368,6 +369,109 @@ describe('OcctWorkerKernel', () => {
     expect(
       tessellateStoredShape(session, upstreamHandle ?? '', 'standard').triangleCount,
     ).toBeGreaterThan(0);
+    disposeSolidSession(session);
+  }, 30_000);
+
+  it('replays Boolean union, subtract, intersect, keepTools, disjoint compound warning, and rollback in OCCT', async () => {
+    setOC(await initOpenCascade());
+    const session = createSolidSession();
+    const boxProfile = (id: string, minX: number, maxX: number, maxY = 20): KernelProfile2D => ({
+      id,
+      closed: true,
+      boundsMm: { minX, minY: 0, maxX, maxY },
+      loopsMm: [
+        {
+          pointsMm: [
+            { x: minX, y: 0 },
+            { x: maxX, y: 0 },
+            { x: maxX, y: maxY },
+            { x: minX, y: maxY },
+          ],
+        },
+      ],
+    });
+    const profiles = {
+      'sk-a': boxProfile('sk-a', 0, 20),
+      'sk-b': boxProfile('sk-b', 10, 30),
+      'sk-far': boxProfile('sk-far', 50, 60, 10),
+    };
+    const mkEx = (id: string, sketchId: string): ExtrudeFeature => ({
+      id,
+      name: id,
+      suppressed: false,
+      kind: 'extrude',
+      sketchId,
+      profileId: null,
+      distanceMm: 10,
+      direction: 'positive',
+    });
+    const exA = mkEx('ex-1', 'sk-a');
+    const exB = mkEx('ex-2', 'sk-b');
+    const exFar = mkEx('ex-far', 'sk-far');
+    const mkBool = (
+      op: BooleanFeature['operation'],
+      toolId: string,
+      keepTools = false,
+    ): BooleanFeature => ({
+      id: 'bool-1',
+      name: 'Boolean 1',
+      suppressed: false,
+      kind: 'boolean',
+      operation: op,
+      targetBodyId: 'ex-1',
+      toolBodyIds: [toolId],
+      keepTools,
+    });
+
+    const unionRes = runRebuild(session, {
+      profiles,
+      features: [exA, exB, mkBool('union', 'ex-2')],
+    });
+    expect(unionRes.status).toBe('ok');
+    expect(unionRes.shapes).toHaveLength(1);
+    expect(unionRes.shapes[0]?.featureId).toBe('ex-1');
+    expect(unionRes.shapes[0]?.volumeMm3).toBeCloseTo(6000, 1);
+
+    const subRes = runRebuild(session, {
+      profiles,
+      features: [exA, exB, mkBool('subtract', 'ex-2')],
+    });
+    expect(subRes.status).toBe('ok');
+    expect(subRes.shapes[0]?.volumeMm3).toBeCloseTo(2000, 1);
+
+    const intRes = runRebuild(session, {
+      profiles,
+      features: [exA, exB, mkBool('intersect', 'ex-2')],
+    });
+    expect(intRes.status).toBe('ok');
+    expect(intRes.shapes[0]?.volumeMm3).toBeCloseTo(2000, 1);
+
+    const keptRes = runRebuild(session, {
+      profiles,
+      features: [exA, exB, mkBool('subtract', 'ex-2', true)],
+    });
+    expect(keptRes.status).toBe('ok');
+    expect(keptRes.shapes).toHaveLength(2);
+    expect(keptRes.shapes[1]?.volumeMm3).toBeCloseTo(4000, 1);
+
+    const warnRes = runRebuild(session, {
+      profiles,
+      features: [exA, exFar, mkBool('union', 'ex-far')],
+    });
+    expect(warnRes.status).toBe('ok');
+    expect(warnRes.featureReports[2]).toMatchObject({ featureId: 'bool-1', status: 'warning' });
+    expect(warnRes.featureReports[2]?.message).toContain('compound');
+    expect(warnRes.shapes[0]?.volumeMm3).toBeCloseTo(5000, 1);
+
+    runRebuild(session, { profiles, features: [exA, exB, mkBool('union', 'ex-2')] });
+    const badSub = runRebuild(session, {
+      profiles,
+      features: [exA, exFar, mkBool('subtract', 'ex-far')],
+    });
+    expect(badSub.status).toBe('rolled-back');
+    expect(badSub.featureReports[2]).toMatchObject({ featureId: 'bool-1', status: 'failed' });
+    expect(badSub.shapes[0]?.volumeMm3).toBeCloseTo(6000, 1);
+
     disposeSolidSession(session);
   }, 30_000);
 });

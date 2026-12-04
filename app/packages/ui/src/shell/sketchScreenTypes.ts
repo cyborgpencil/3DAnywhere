@@ -13,7 +13,7 @@ import type {
   PopupPickItem,
   SnapTypeEntry,
 } from '../popups';
-import type { BottomTabItem, RailToolItem, ToastMessage } from '../rails';
+import type { BottomTabItem, LeftRailPartAction, RailToolItem, ToastMessage } from '../rails';
 import type { ViewCubeFace } from '../view-cube';
 import type { AppShellProps, CanvasCursorKind } from './AppShell';
 import type { OpenMenuKind } from './backController';
@@ -58,6 +58,8 @@ export type SketchScreenProps = Omit<
   readonly activeToolId: string | null;
   readonly activeToolLabel: string | null;
   readonly extrudeOpen?: boolean | undefined;
+  readonly booleanAction?: LeftRailPartAction | undefined;
+  readonly booleanHint?: string | undefined;
   readonly popupCollapsed?: boolean | undefined;
   readonly onExpandPopup?: (() => void) | undefined;
   readonly canvasCursor?: CanvasCursorKind | undefined;

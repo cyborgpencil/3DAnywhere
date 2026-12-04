@@ -1,3 +1,5 @@
+import { BOOLEAN_FEATURE_MANIFEST } from '../../features/boolean/src/manifest';
+
 export type CommandEntry = {
   readonly id: string;
   readonly label: string;
@@ -13,6 +15,11 @@ export const COMMAND_CATALOG: readonly CommandEntry[] = [
   { id: 'tool.node', label: 'Node', shortcut: 'N' },
   { id: 'tool.dimension', label: 'Dimension', shortcut: 'D' },
   { id: 'tool.extrude', label: 'Extrude', shortcut: 'E' },
+  {
+    id: BOOLEAN_FEATURE_MANIFEST.key.action,
+    label: BOOLEAN_FEATURE_MANIFEST.label,
+    shortcut: BOOLEAN_FEATURE_MANIFEST.key.label,
+  },
   { id: 'tool.move', label: 'Move', shortcut: 'G' },
   { id: 'tool.measure', label: 'Measure', shortcut: 'M' },
   { id: 'sketch.construct', label: 'Toggle construction', shortcut: 'K' },

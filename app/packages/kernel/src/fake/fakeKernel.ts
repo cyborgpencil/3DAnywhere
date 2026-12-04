@@ -48,6 +48,7 @@ import {
   getRequiredProfile,
   runVolumeCheck,
 } from './featureShapes';
+import { applyFakeBoolean, type FakeBooleanCacheEntry } from './booleanShape';
 import {
   computeBooleanBox,
   computeExtrudeBox,
@@ -73,6 +74,7 @@ type FakeKernelState = {
   readonly shapes: Map<KernelHandleId, KernelShapeSummary>;
   readonly lastGoodShapes: Map<KernelHandleId, KernelShapeSummary>;
   readonly rebuildCache: Map<string, KernelShapeSummary>;
+  readonly booleanCache: Map<string, FakeBooleanCacheEntry>;
   readonly lastGoodRebuild: KeepLastGoodState<RebuildResult>;
   readonly volumeCheck: VolumeSanityCheck;
   readonly queue: KernelRequestQueue;
@@ -107,6 +109,17 @@ function replaceOrAppendShape(
   builtShapes.push(nextShape);
 }
 
+function skippedFeatureReport(featureId: string): FeatureRebuildReport {
+  return {
+    featureId,
+    status: 'ok',
+    skipped: true,
+    cached: false,
+    handleId: null,
+    volumeMm3: null,
+  };
+}
+
 function executeRebuildFeatures(
   state: FakeKernelState,
   request: RebuildRequest,
@@ -120,18 +133,9 @@ function executeRebuildFeatures(
   for (let i = 0; i < active.length; i += 1) {
     ctx.throwIfCancelled();
     const feature = active[i];
-    if (!feature) {
-      continue;
-    }
+    if (!feature) continue;
     if (feature.suppressed) {
-      reports.push({
-        featureId: feature.id,
-        status: 'ok',
-        skipped: true,
-        cached: false,
-        handleId: null,
-        volumeMm3: null,
-      });
+      reports.push(skippedFeatureReport(feature.id));
       continue;
     }
     if (feature.kind === 'move') {
@@ -140,14 +144,20 @@ function executeRebuildFeatures(
       const moved = isSolidMove(feature)
         ? applyFakeMove(feature, builtShapes, state.rebuildCache, moveKey)
         : 0;
-      reports.push({
-        featureId: feature.id,
-        status: 'ok',
-        skipped: moved === 0,
-        cached: false,
-        handleId: null,
-        volumeMm3: null,
-      });
+      reports.push({ ...skippedFeatureReport(feature.id), skipped: moved === 0 });
+      continue;
+    }
+    if (feature.kind === 'boolean') {
+      const outcome = applyFakeBoolean(
+        feature,
+        builtShapes,
+        state.booleanCache,
+        prevHash,
+        state.volumeCheck,
+      );
+      prevHash = outcome.nextHash;
+      reports.push(outcome.report);
+      ctx.reportProgress((i + 1) / Math.max(1, active.length));
       continue;
     }
     const profile = getRequiredProfile(request.profiles, feature);
@@ -155,9 +165,7 @@ function executeRebuildFeatures(
     prevHash = cacheKey;
     const cachedShape = state.rebuildCache.get(cacheKey);
     const shape = cachedShape ?? buildFeatureShape(feature, profile, cacheKey, builtShapes, state);
-    if (!cachedShape) {
-      state.rebuildCache.set(cacheKey, shape);
-    }
+    if (!cachedShape) state.rebuildCache.set(cacheKey, shape);
     replaceOrAppendShape(builtShapes, feature, shape);
     reports.push({
       featureId: feature.id,
@@ -171,14 +179,7 @@ function executeRebuildFeatures(
   }
 
   for (const skipped of skippedAfterRollback) {
-    reports.push({
-      featureId: skipped.id,
-      status: 'ok',
-      skipped: true,
-      cached: false,
-      handleId: null,
-      volumeMm3: null,
-    });
+    reports.push(skippedFeatureReport(skipped.id));
   }
   return { builtShapes, reports };
 }
@@ -191,19 +192,27 @@ function createRollbackResult(state: FakeKernelState, error: KernelError): Rebui
       state.shapes.set(id, shape);
     }
   }
-  const featureReports: FeatureRebuildReport[] =
+  const failedReport: FeatureRebuildReport | null =
     error.featureId !== undefined
+      ? {
+          featureId: error.featureId,
+          status: 'failed',
+          skipped: false,
+          cached: false,
+          handleId: null,
+          volumeMm3: null,
+          message: error.message,
+        }
+      : null;
+  const featureReports: FeatureRebuildReport[] = lastGood
+    ? failedReport
       ? [
-          {
-            featureId: error.featureId,
-            status: 'failed',
-            skipped: false,
-            cached: false,
-            handleId: null,
-            volumeMm3: null,
-            message: error.message,
-          },
+          ...lastGood.featureReports.filter((r) => r.featureId !== failedReport.featureId),
+          failedReport,
         ]
+      : [...lastGood.featureReports]
+    : failedReport
+      ? [failedReport]
       : [];
   return {
     status: 'rolled-back',
@@ -390,6 +399,7 @@ export function createFakeKernel(options?: FakeKernelOptions): Kernel {
     shapes: new Map(),
     lastGoodShapes: new Map(),
     rebuildCache: new Map(),
+    booleanCache: new Map(),
     lastGoodRebuild: createKeepLastGoodState<RebuildResult>(),
     volumeCheck: options?.volumeSanityCheck ?? defaultVolumeSanityCheck,
     queue: createKernelRequestQueue(),

@@ -1,5 +1,12 @@
-import type { Feature, MoveFeature, RollbackTarget } from '@3da/core';
-import type { KernelProfile2D, KernelShapeSummary } from '../protocol/types';
+import type {
+  BooleanFeature,
+  BooleanOperation,
+  Feature,
+  MoveFeature,
+  RollbackTarget,
+} from '@3da/core';
+import { KernelError } from '../api/types';
+import type { BooleanOpKind, KernelProfile2D, KernelShapeSummary } from '../protocol/types';
 
 export type FilteredFeatures = {
   readonly active: readonly Feature[];
@@ -84,4 +91,84 @@ export function movedShapeIndexes(
     if (hit) indexes.push(index);
   });
   return indexes;
+}
+
+export type BooleanShapeResolution = {
+  readonly targetIndex: number;
+  readonly toolIndexes: readonly number[];
+};
+
+/** Maps a document BooleanOperation onto the kernel BooleanOpKind. */
+export function mapBooleanOp(operation: BooleanOperation): BooleanOpKind {
+  if (operation === 'subtract') return 'cut';
+  return operation;
+}
+
+function findShapeIndex(
+  built: readonly Pick<KernelShapeSummary, 'handleId' | 'featureId'>[],
+  id: string,
+): number {
+  return built.findIndex((shape) => shape.handleId === id || shape.featureId === id);
+}
+
+/** Resolves target and unique tool indices in `built`, validating solid volumes and distinctness. */
+export function resolveBooleanShapeIndexes(
+  feature: BooleanFeature,
+  built: readonly Pick<KernelShapeSummary, 'handleId' | 'featureId' | 'volumeMm3'>[],
+): BooleanShapeResolution {
+  const targetIndex = findShapeIndex(built, feature.targetBodyId);
+  const target = built[targetIndex];
+  if (targetIndex < 0 || !target) {
+    throw new KernelError(
+      'not-found',
+      `Boolean target body "${feature.targetBodyId}" not found.`,
+      feature.id,
+    );
+  }
+  if (feature.toolBodyIds.length === 0) {
+    throw new KernelError('invalid-input', 'Pick at least one tool body.', feature.id);
+  }
+  if (target.volumeMm3 <= 0) {
+    throw new KernelError('invalid-input', 'Boolean requires solid bodies.', feature.id);
+  }
+  const seenTools = new Set<number>();
+  const toolIndexes: number[] = [];
+  for (const toolId of feature.toolBodyIds) {
+    const index = findShapeIndex(built, toolId);
+    const tool = built[index];
+    if (index < 0 || !tool) {
+      throw new KernelError('not-found', `Boolean tool body "${toolId}" not found.`, feature.id);
+    }
+    if (index === targetIndex) {
+      throw new KernelError('invalid-input', 'Target and tool bodies must differ.', feature.id);
+    }
+    if (tool.volumeMm3 <= 0) {
+      throw new KernelError('invalid-input', 'Boolean requires solid bodies.', feature.id);
+    }
+    if (!seenTools.has(index)) {
+      seenTools.add(index);
+      toolIndexes.push(index);
+    }
+  }
+  return { targetIndex, toolIndexes };
+}
+
+/** Replaces the target entry in `built` and drops consumed tools unless `keepTools` is true. */
+export function applyBooleanBuiltMutation(
+  built: KernelShapeSummary[],
+  targetIndex: number,
+  toolIndexes: readonly number[],
+  nextShape: KernelShapeSummary,
+  keepTools: boolean,
+): void {
+  built[targetIndex] = nextShape;
+  if (keepTools || toolIndexes.length === 0) {
+    return;
+  }
+  const remove = new Set(toolIndexes);
+  for (let i = built.length - 1; i >= 0; i -= 1) {
+    if (remove.has(i)) {
+      built.splice(i, 1);
+    }
+  }
 }

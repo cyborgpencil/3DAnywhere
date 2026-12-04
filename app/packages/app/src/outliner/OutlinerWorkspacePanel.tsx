@@ -24,6 +24,7 @@ export type OutlinerWorkspacePanelProps = {
   readonly menuId: NodeId | null;
   readonly renamingId: NodeId | null;
   readonly renameValue: string;
+  readonly onBodyPick?: ((featureId: NodeId) => void) | undefined;
   readonly setSelectedId: (id: NodeId | null) => void;
   readonly setSearch: (value: string) => void;
   readonly setDocked: (value: boolean | ((current: boolean) => boolean)) => void;
@@ -35,8 +36,16 @@ export type OutlinerWorkspacePanelProps = {
   readonly setOpen: (value: boolean) => void;
 };
 
-function selectNode(runtime: AppRuntime, nodeId: NodeId): void {
+function selectNode(
+  runtime: AppRuntime,
+  nodeId: NodeId,
+  onBodyPick?: (featureId: NodeId) => void,
+): void {
   const node = runtime.store.getDocument().nodes[nodeId];
+  if (node?.kind === 'body' && node.sourceFeatureId && onBodyPick) {
+    onBodyPick(node.sourceFeatureId);
+    return;
+  }
   if (node?.kind === 'component') {
     runtime.store.dispatch(setActiveComponentCommand(nodeId));
     return;
@@ -115,7 +124,9 @@ export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): Reac
     renamingId: props.renamingId,
     setOpen: props.setOpen,
     setDocked: props.setDocked,
-    selectNode,
+    selectNode: (rt, id) => {
+      selectNode(rt, id, props.onBodyPick);
+    },
     onHeaderPointerDown: bindHeaderDrag(
       props.runtime,
       props.docked,

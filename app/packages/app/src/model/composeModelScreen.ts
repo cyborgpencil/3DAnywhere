@@ -1,5 +1,6 @@
 import { createElement, Fragment, type ReactElement, type ReactNode } from 'react';
 import { parseNumberPadValue, type OpenMenuKind, type SketchScreenProps } from '@3da/ui';
+import { BOOLEAN_FEATURE_MANIFEST } from '../../../features/boolean/src/manifest';
 import type { ProjectFilesWorkspace } from '../files/useProjectFiles';
 import type { MoveSession } from '../move/useMoveSession';
 import type { OutlinerWorkspace } from '../outliner/useOutliner';
@@ -162,6 +163,55 @@ export function buildMoveActionBindings(
   };
 }
 
+function buildBooleanRailAction(
+  modelUi: ModelWorkspace,
+  pad: ReturnType<typeof useNumberPadControls>,
+  move: MoveSession,
+  setOpenMenu: (value: OpenMenuKind) => void,
+) {
+  return {
+    label: BOOLEAN_FEATURE_MANIFEST.label,
+    icon: 'boolean' as const,
+    shortcut: BOOLEAN_FEATURE_MANIFEST.key.label,
+    disabledReason: BOOLEAN_FEATURE_MANIFEST.disabledReason,
+    enabled: modelUi.booleanSession.canOpen,
+    active: modelUi.booleanSession.open,
+    onTap: () => {
+      pad.clearPad();
+      move.cancel();
+      setOpenMenu('none');
+      modelUi.booleanSession.openBoolean();
+    },
+  };
+}
+
+function buildMoveUiProp(
+  modelUi: ModelWorkspace,
+  move: MoveSession,
+  editingMovePad: boolean,
+  pad: ReturnType<typeof useNumberPadControls>,
+  setOpenMenu: (value: OpenMenuKind) => void,
+) {
+  return {
+    open: modelUi.moveGizmo.open || move.open,
+    canMove: true,
+    hint: move.open
+      ? (move.hint ?? undefined)
+      : gizmoHint(
+          move.selectionName,
+          editingMovePad
+            ? 'type a distance · Tab next · Enter OK · Esc cancel'
+            : modelUi.moveGizmo.moveHint,
+        ),
+    onMove: () => {
+      pad.clearPad();
+      modelUi.booleanSession.cancelBoolean();
+      setOpenMenu('none');
+      routeMoveStart(modelUi, move);
+    },
+  };
+}
+
 /** Merges Extrude, Move, timeline, kernel status, Outliner, and file-menu props onto SketchScreen props. */
 export function composeModelScreenProps(
   assembled: Omit<
@@ -180,31 +230,19 @@ export function composeModelScreenProps(
   const { extrudeChrome, moveChrome, editingExtrudePad, editingMovePad } =
     buildExtrudeAndMoveChrome(modelUi, pad, assembled.numberPad.showToggleButton);
   const movePanel = move.renderPanel(pad, assembled.numberPad.showToggleButton);
+  const hasActiveModelDialog =
+    modelUi.extrudeOpen || modelUi.booleanSession.open || modelUi.moveGizmo.open;
 
   return {
     ...assembled,
     kernelStatus: modelUi.kernelStatus,
     kernelError: modelUi.kernelError,
     onRetryKernel: modelUi.onRetryKernel,
-    hint: move.hint ?? (modelUi.extrudeOpen || modelUi.moveGizmo.open ? '' : assembled.hint),
+    hint: move.hint ?? (hasActiveModelDialog ? '' : assembled.hint),
     extrudeOpen: modelUi.extrudeOpen,
-    moveUi: {
-      open: modelUi.moveGizmo.open || move.open,
-      canMove: true,
-      hint: move.open
-        ? (move.hint ?? undefined)
-        : gizmoHint(
-            move.selectionName,
-            editingMovePad
-              ? 'type a distance · Tab next · Enter OK · Esc cancel'
-              : modelUi.moveGizmo.moveHint,
-          ),
-      onMove: () => {
-        pad.clearPad();
-        setOpenMenu('none');
-        routeMoveStart(modelUi, move);
-      },
-    },
+    booleanHint: modelUi.booleanSession.statusHint,
+    booleanAction: buildBooleanRailAction(modelUi, pad, move, setOpenMenu),
+    moveUi: buildMoveUiProp(modelUi, move, editingMovePad, pad, setOpenMenu),
     canExtrude: assembled.canExtrude || modelUi.hasExtrudeProfile,
     canvasInteractionLayer: modelUi.renderSelectLayer(),
     numberPad: {
@@ -227,6 +265,7 @@ export function composeModelScreenProps(
       null,
       assembled.viewChrome,
       extrudeChrome,
+      modelUi.booleanSession.renderPanel(),
       moveChrome,
       movePanel,
       outliner.panel,

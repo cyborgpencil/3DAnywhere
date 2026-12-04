@@ -270,7 +270,7 @@ function formatCursorReadout(
   return `X ${fmt(point.x)}  Y ${fmt(point.y)} ${units.displayUnit}`;
 }
 
-export function useRailAndViewChrome(deps: {
+export type RailAndViewChromeDeps = {
   readonly runtime: AppRuntime;
   readonly rt: {
     readonly doc: ProjectDocument;
@@ -293,24 +293,32 @@ export function useRailAndViewChrome(deps: {
   readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
   readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
   readonly extrudeOpen?: boolean | undefined;
+  readonly booleanOpen?: boolean | undefined;
   readonly outlinerSelectedNodeId?: NodeId | null | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
-}): {
+};
+
+export type RailAndViewChromeResult = {
   readonly viewMode: 'sketch' | '3d-view';
   readonly canvasUnderlay: ReactNode;
   readonly viewChrome: ReactNode;
   readonly viewTools: ViewToolsProps;
   readonly cursorReadout: string | null;
-} {
+};
+
+export function useRailAndViewChrome(deps: RailAndViewChromeDeps): RailAndViewChromeResult {
   const viewMode = viewModeFromCamera(deps.rt.camera, getActivePlaneFrame(deps.rt.doc).normal);
   const live = useChromeLiveState(deps.runtime);
+  const hideCursor =
+    deps.openMenu !== 'none' ||
+    Boolean(deps.rt.toolSnapshot?.activeToolId) ||
+    Boolean(deps.extrudeOpen) ||
+    Boolean(deps.booleanOpen);
   const cursorReadout = formatCursorReadout(
     live.device,
     live.counts.lastHoverMm,
     deps.rt.doc.units,
-    deps.openMenu !== 'none' ||
-      Boolean(deps.rt.toolSnapshot?.activeToolId) ||
-      Boolean(deps.extrudeOpen),
+    hideCursor,
   );
   const chrome = useSketchViewChrome({
     runtime: deps.runtime,

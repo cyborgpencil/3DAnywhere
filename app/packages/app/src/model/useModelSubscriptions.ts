@@ -18,6 +18,15 @@ export function useModelSubscriptions(runtime: AppRuntime) {
   );
   const meshes = useSyncExternalStore(model.rebuild.subscribe, model.rebuild.getMeshes);
   const preview = useSyncExternalStore(model.rebuild.subscribe, model.rebuild.getPreviewMeshes);
+  const lastResult = useSyncExternalStore(model.rebuild.subscribe, model.rebuild.getLastResult);
+  const previewResult = useSyncExternalStore(
+    model.rebuild.subscribe,
+    model.rebuild.getPreviewResult,
+  );
+  const lastInputDevice = useSyncExternalStore(
+    runtime.subscribeInputDevice,
+    runtime.getLastInputDevice,
+  );
   const doc = useSyncExternalStore(runtime.store.subscribe, runtime.store.getDocument);
   const camera = useSyncExternalStore(runtime.store.subscribeCamera, runtime.store.getCamera);
   const viewport = useSyncExternalStore(runtime.subscribeCanvasSize, runtime.getCanvasSize);
@@ -37,6 +46,9 @@ export function useModelSubscriptions(runtime: AppRuntime) {
     kernelError,
     meshes,
     preview,
+    lastResult,
+    previewResult,
+    lastInputDevice,
     doc,
     camera,
     viewport,

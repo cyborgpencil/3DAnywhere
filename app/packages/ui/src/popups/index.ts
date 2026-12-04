@@ -5,11 +5,18 @@ export {
   type CanvasContextMenuProps,
 } from './CanvasContextMenu';
 export {
+  DialogActionButtons,
+  DialogSegmentedRow,
+  type DialogSegmentedOption,
+} from './DialogControls';
+export {
   collectFocusableElements,
   handleDialogClosedFieldKeyDown,
   handleDialogContainerKeyDown,
   handleDialogFieldKeyDown,
+  useDialogAutoFocus,
   type DialogFieldKeyOptions,
+  type DialogFocusOptions,
 } from './dialogHooks';
 export {
   LeaveAppDialog,

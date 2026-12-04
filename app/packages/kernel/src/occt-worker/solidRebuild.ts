@@ -15,6 +15,7 @@ import {
   isSolidMove,
   movedShapeIndexes,
 } from '../rebuild/helpers';
+import { applySolidBoolean } from './solidBoolean';
 import { createExtrudedSolid, isSurfaceProfile } from './solidGeometry';
 import { requireShape, summarizeShape, type SolidSession } from './solidSession';
 
@@ -224,6 +225,13 @@ function executeRebuild(
       );
       continue;
     }
+    if (feature.kind === 'boolean') {
+      const outcome = applySolidBoolean(session, feature, built, prevHash);
+      prevHash = outcome.nextHash;
+      reports.push(outcome.report);
+      onProgress?.((i + 1) / Math.max(1, active.length));
+      continue;
+    }
     const profile = getRequiredProfile(request.profiles, feature);
     const cacheKey = `${feature.id}:${hashFeatureInput(feature, profile, prevHash)}`;
     prevHash = cacheKey;
@@ -251,17 +259,36 @@ function executeRebuild(
 
 function rollbackResult(session: SolidSession, error: KernelError): RebuildResult {
   const lastGood = session.lastGoodRebuild.get();
+  const failedReport: FeatureRebuildReport | null =
+    error.featureId !== undefined
+      ? {
+          featureId: error.featureId,
+          status: 'failed',
+          skipped: false,
+          cached: false,
+          handleId: null,
+          volumeMm3: null,
+          message: error.message,
+        }
+      : null;
   if (lastGood === null) {
     return {
       status: 'rolled-back',
       shapes: [],
-      featureReports: [],
+      featureReports: failedReport ? [failedReport] : [],
       rolledBackToLastGood: false,
       error: error.toPayload(),
     };
   }
+  const featureReports = failedReport
+    ? [
+        ...lastGood.featureReports.filter((r) => r.featureId !== failedReport.featureId),
+        failedReport,
+      ]
+    : lastGood.featureReports;
   return {
     ...lastGood,
+    featureReports,
     status: 'rolled-back',
     rolledBackToLastGood: true,
     error: error.toPayload(),

@@ -1,0 +1,158 @@
+.boolean-panel {
+  position: absolute;
+  left: var(--popup-left);
+  top: 88px;
+  bottom: auto;
+  max-height: calc(100% - 150px);
+  overflow-y: auto;
+  width: 268px;
+  z-index: 30;
+}
+
+@media (min-width: 1000px) {
+  .boolean-panel {
+    top: calc(62px * var(--shell-scale, 1));
+    width: 268px;
+    transform: scale(var(--shell-scale, 1));
+    transform-origin: top left;
+  }
+}
+
+@media (max-height: 670px) {
+  .boolean-panel {
+    top: 52px;
+    max-height: 312px;
+  }
+}
+
+.bool-ctx {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: var(--color-text-muted);
+  margin-bottom: 8px;
+}
+
+.bool-seg-fw {
+  width: 100%;
+  margin: 4px 0 8px;
+}
+
+.bool-seg-fw .dlg-seg__opt {
+  flex: 1;
+  text-align: center;
+}
+
+.bool-blk {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  margin-top: 6px;
+}
+
+.bool-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.bool-pk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 8px;
+  min-height: 28px;
+  border-radius: 8px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  font-size: 12px;
+  color: var(--color-text);
+}
+
+.bool-pk__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+
+.bool-pk__dot--target {
+  background: var(--color-accent);
+}
+
+.bool-pk__dot--tool {
+  background: var(--color-accent-minor);
+}
+
+.bool-pk__rm {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bool-pk__rm:hover {
+  color: var(--color-text);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.bool-pk__add {
+  min-height: 28px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--color-bg);
+  border: 1px dashed var(--color-line);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.bool-pk__add:hover {
+  color: var(--color-text);
+  border-color: #535b63;
+}
+
+.bool-pk__add--active {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.bool-pk__rm:focus-visible,
+.bool-pk__add:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.bool-res {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--color-bg);
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+
+.bool-res b {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.bool-res__note {
+  margin-top: 2px;
+}
+
+.bool-res__note--warn {
+  color: var(--color-accent-minor);
+}

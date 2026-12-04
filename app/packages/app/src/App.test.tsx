@@ -46,7 +46,9 @@ function featureDistance(
   index: number,
 ): number {
   const feature = component?.kind === 'component' ? component.features?.[index] : undefined;
-  return feature !== undefined && feature.kind !== 'move' ? feature.distanceMm : 0;
+  return feature !== undefined && (feature.kind === 'extrude' || feature.kind === 'cut')
+    ? feature.distanceMm
+    : 0;
 }
 
 function pickMode(rootEl: Element, mode: 'sketch' | 'part'): void {

@@ -78,10 +78,20 @@ export type MoveFeature = FeatureBase & {
   readonly deltaMm: Vec3Mm;
 };
 
+export type BooleanOperation = 'union' | 'subtract' | 'intersect';
+
+export type BooleanFeature = FeatureBase & {
+  readonly kind: 'boolean';
+  readonly operation: BooleanOperation;
+  readonly targetBodyId: NodeId;
+  readonly toolBodyIds: readonly NodeId[];
+  readonly keepTools: boolean;
+};
+
 /** Features that build geometry from a sketch (the kernel extrudes or cuts them). */
 export type GeometryFeature = ExtrudeFeature | CutFeature;
 
-export type Feature = GeometryFeature | MoveFeature;
+export type Feature = GeometryFeature | MoveFeature | BooleanFeature;
 
 export type RollbackTarget =
   | { readonly mode: 'end' }

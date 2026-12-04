@@ -46,7 +46,7 @@ import {
   createIdleNodeController,
   type IdleNodeController,
 } from '../../features/close-gap/src/index';
-import { createFeatureTools } from './manifest';
+import { buildAppKeymap, createFeatureTools } from './manifest';
 import type { Kernel } from '@3da/kernel';
 import { clearDesktopClipboard } from './desktopActions';
 import { attachAppModel, type AppModelRuntime } from './model/attachAppModel';
@@ -396,6 +396,7 @@ function createRuntimeServices(
   });
   const viewLock = createViewLockStore(store);
   const normalizer = createInputNormalizer({
+    keymap: buildAppKeymap(),
     hasActiveTool: () => toolManager.getActiveTool() !== null,
     isViewLocked: () => viewLock.getLockedFace() !== null,
     canDragSelectionAt: (pt) => idleNodeController.canDragSelectionAt(pt),

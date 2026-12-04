@@ -128,6 +128,14 @@ function cloneFeature(feature: Feature, idMap: ReadonlyMap<NodeId, NodeId>): Fea
       sketchId: feature.sketchId === undefined ? undefined : remap(feature.sketchId, idMap),
     };
   }
+  if (feature.kind === 'boolean') {
+    return {
+      ...feature,
+      id,
+      targetBodyId: remap(feature.targetBodyId, idMap),
+      toolBodyIds: feature.toolBodyIds.map((bodyId) => remap(bodyId, idMap)),
+    };
+  }
   const sketchId = remap(feature.sketchId, idMap);
   const profileId = feature.profileId === null ? null : remap(feature.profileId, idMap);
   if (feature.kind === 'cut') {

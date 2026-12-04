@@ -1,5 +1,6 @@
 import type { NodeId } from '../document/ids';
 import type {
+  BooleanFeature,
   ComponentNode,
   Feature,
   GeometryFeature,
@@ -55,8 +56,8 @@ export function updateFeatureCommand(
     if (!current) {
       throw new Error(`Feature "${featureId}" is missing.`);
     }
-    if (current.kind === 'move') {
-      throw new Error('A Move feature has no parameters to update.');
+    if (current.kind === 'move' || current.kind === 'boolean') {
+      throw new Error('Use the dedicated updater for Move or Boolean features.');
     }
     if (current.kind === 'cut') {
       const targets = patch.targetBodyIds ?? current.targetBodyIds;
@@ -70,6 +71,30 @@ export function updateFeatureCommand(
       return;
     }
     component.features[index] = { ...current, ...patch, id: current.id, kind: 'extrude' };
+  });
+}
+
+/** Replaces parameters of an existing Boolean timeline feature, keeping its id and kind. */
+export function updateBooleanFeatureCommand(
+  componentId: NodeId,
+  featureId: NodeId,
+  patch: Partial<Omit<BooleanFeature, 'id' | 'kind'>>,
+): Command {
+  return createCommand('feature.updateBoolean', 'Update Boolean', (draft) => {
+    const component = requireComponent(draft, componentId);
+    const index = featureIndex(component, featureId);
+    const current = component.features[index];
+    if (current?.kind !== 'boolean') {
+      throw new Error(`Feature "${featureId}" is not a Boolean feature.`);
+    }
+    const tools = patch.toolBodyIds ?? current.toolBodyIds;
+    component.features[index] = {
+      ...current,
+      ...patch,
+      id: current.id,
+      kind: 'boolean',
+      toolBodyIds: [...tools],
+    };
   });
 }
 

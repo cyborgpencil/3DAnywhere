@@ -47,6 +47,39 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
+const BOOLEAN_OPERATIONS = new Set(['union', 'subtract', 'intersect']);
+
+function validateComponentFeatures(document: ProjectDocument): void {
+  for (const node of Object.values(document.nodes)) {
+    if (!isRecord(node) || node.kind !== 'component') continue;
+    if (!Array.isArray(node.features)) {
+      throw new ImportSafetyError('corrupt', 'Component features must be an array.');
+    }
+    for (const feature of node.features) {
+      if (
+        !isRecord(feature) ||
+        typeof feature.id !== 'string' ||
+        typeof feature.kind !== 'string'
+      ) {
+        throw new ImportSafetyError('corrupt', 'A timeline feature is malformed.');
+      }
+      if (feature.kind === 'boolean') {
+        const validOp =
+          typeof feature.operation === 'string' && BOOLEAN_OPERATIONS.has(feature.operation);
+        const validTarget = typeof feature.targetBodyId === 'string';
+        const validTools =
+          Array.isArray(feature.toolBodyIds) &&
+          feature.toolBodyIds.length > 0 &&
+          feature.toolBodyIds.every((id) => typeof id === 'string');
+        const validKeep = typeof feature.keepTools === 'boolean';
+        if (!validOp || !validTarget || !validTools || !validKeep) {
+          throw new ImportSafetyError('corrupt', 'A Boolean feature has invalid fields.');
+        }
+      }
+    }
+  }
+}
+
 function parseManifest(json: string): Omit<ProjectArchive, 'attachments'> {
   let raw: unknown;
   try {
@@ -68,6 +101,7 @@ function parseManifest(json: string): Omit<ProjectArchive, 'attachments'> {
   ) {
     throw new ImportSafetyError('corrupt', 'The project document is missing required fields.');
   }
+  validateComponentFeatures(document);
   const schemaVersion =
     typeof raw.schemaVersion === 'number' ? raw.schemaVersion : document.schemaVersion;
   const appVersion = typeof raw.appVersion === 'string' ? raw.appVersion : DEFAULT_APP_VERSION;

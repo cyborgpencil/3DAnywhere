@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
-import type { Tool } from '@3da/core';
+import type { NodeId, Tool } from '@3da/core';
 import { useBackNavigation, type OpenMenuKind, type SketchScreenProps } from '@3da/ui';
 import { useDeviceUiSettings } from './deviceUiSettings';
 import { useFileWorkspace } from './files/useFileWorkspace';
@@ -300,6 +300,7 @@ function useControllerScreenProps(deps: {
     hoveredSolids: modelUi.hoveredSolids,
     moveGizmo: modelUi.moveGizmo.renderState,
     extrudeOpen: modelUi.extrudeOpen,
+    booleanOpen: modelUi.booleanSession.open,
     outlinerSelectedNodeId: outliner.selectedNodeId,
     onButtonHint: ui.setButtonHint,
   });
@@ -339,6 +340,19 @@ function useControllerScreenProps(deps: {
   );
 }
 
+function runExtrudeShortcut(
+  runtime: AppRuntime,
+  modelUi: ModelWorkspace,
+  pad: { readonly clearPad: () => void },
+  setOpenMenu: (value: OpenMenuKind) => void,
+): void {
+  if (!modelUi.hasExtrudeProfile) return;
+  runtime.idleNodeController.dismissPendingBlockedFix();
+  pad.clearPad();
+  setOpenMenu('none');
+  modelUi.onExtrudeTap();
+}
+
 /** Coordinates main UI v2 sketch/part shell, number pad, back-order navigation, and runtime actions. */
 export function useSketchAppController(
   runtime: AppRuntime,
@@ -357,9 +371,13 @@ export function useSketchAppController(
     showToast,
   });
   const modelUi = useModelWorkspace(runtime, showToast);
-  const outliner = useOutliner(runtime);
+  const outliner = useOutliner(runtime, (id: NodeId) => {
+    modelUi.booleanSession.pickBody(id);
+  });
   const uiMode: 'sketch' | 'part' =
-    rt.doc.activeSketchId !== null && !modelUi.extrudeOpen ? 'sketch' : 'part';
+    rt.doc.activeSketchId !== null && !modelUi.extrudeOpen && !modelUi.booleanSession.open
+      ? 'sketch'
+      : 'part';
   const files = useFileWorkspace(runtime, showToast, outliner.selectedNodeId, uiMode);
   const move = useMoveFor(runtime, modelUi, outliner, showToast);
   const deviceUi = useDeviceUiSettings(runtime);
@@ -383,12 +401,7 @@ export function useSketchAppController(
     move,
   );
   extrudeShortcutRef.current = () => {
-    if (modelUi.hasExtrudeProfile) {
-      runtime.idleNodeController.dismissPendingBlockedFix();
-      ui.pad.clearPad();
-      ui.setOpenMenu('none');
-      modelUi.onExtrudeTap();
-    }
+    runExtrudeShortcut(runtime, modelUi, ui.pad, ui.setOpenMenu);
   };
   const lastEditedRef = useLastEditedSketchTracker(rt.doc.id, rt.doc.activeSketchId);
   const modeHandlers = useModeAndTabHandlers({

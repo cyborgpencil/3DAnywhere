@@ -25,4 +25,8 @@ export {
   type SelectionFilterState,
   type SelectionFiltersProps,
 } from './SelectionFilters';
-export { TimelineStrip, type TimelineStripProps } from './TimelineStrip';
+export {
+  TimelineStrip,
+  type TimelineFeatureStatus,
+  type TimelineStripProps,
+} from './TimelineStrip';

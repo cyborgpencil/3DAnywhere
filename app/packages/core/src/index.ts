@@ -24,6 +24,8 @@ export {
   type BaseNode,
   type BasePlaneName,
   type BodyNode,
+  type BooleanFeature,
+  type BooleanOperation,
   type CameraProjection,
   type CameraState,
   type ComponentNode,
@@ -217,5 +219,6 @@ export {
   reorderFeatureCommand,
   setRollbackCommand,
   suppressFeatureCommand,
+  updateBooleanFeatureCommand,
   updateFeatureCommand,
 } from './commands/featureCommands';

@@ -39,28 +39,36 @@ function SketchScreenSideControls(props: SketchScreenProps): ReactElement {
   );
 }
 
+function renderStatusPill(props: SketchScreenProps): ReactElement {
+  return (
+    <StatusPill
+      projectName={props.projectName}
+      contextName={props.contextName}
+      uiMode={props.uiMode}
+      viewMode={props.viewMode}
+      viewLabel={props.viewLabel}
+      lockedFace={props.lockedFace}
+      activeToolLabel={props.activeToolLabel}
+      extrudeOpen={props.extrudeOpen}
+      booleanOpen={props.booleanAction?.active}
+      booleanHint={props.booleanHint}
+      moveOpen={props.moveUi?.open}
+      moveHint={props.moveUi?.hint}
+      hint={props.hint}
+      toast={props.toast}
+      hoverHint={props.buttonHint}
+      kernelStatus={props.kernelStatus}
+      kernelError={props.kernelError}
+      onRetryKernel={props.onRetryKernel}
+    />
+  );
+}
+
 function SketchScreenChrome(props: SketchScreenProps): ReactElement {
   return (
     <>
       <AxisTriad />
-      <StatusPill
-        projectName={props.projectName}
-        contextName={props.contextName}
-        uiMode={props.uiMode}
-        viewMode={props.viewMode}
-        viewLabel={props.viewLabel}
-        lockedFace={props.lockedFace}
-        activeToolLabel={props.activeToolLabel}
-        extrudeOpen={props.extrudeOpen}
-        moveOpen={props.moveUi?.open}
-        moveHint={props.moveUi?.hint}
-        hint={props.hint}
-        toast={props.toast}
-        hoverHint={props.buttonHint}
-        kernelStatus={props.kernelStatus}
-        kernelError={props.kernelError}
-        onRetryKernel={props.onRetryKernel}
-      />
+      {renderStatusPill(props)}
       <LeftRail
         uiMode={props.uiMode}
         tools={props.leftTools}
@@ -68,6 +76,7 @@ function SketchScreenChrome(props: SketchScreenProps): ReactElement {
         constraintIconsForcedOn={props.constraintIconsForcedOn}
         canExtrude={props.canExtrude}
         extrudeOpen={props.extrudeOpen ?? false}
+        booleanAction={props.booleanAction}
         featuresOpen={props.openMenu === 'features'}
         onSelectModeSketch={props.onSelectModeSketch}
         onSelectModePart={props.onSelectModePart}

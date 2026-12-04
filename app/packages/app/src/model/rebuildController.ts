@@ -22,6 +22,7 @@ export type RebuildController = {
   ) => Promise<readonly BodyMeshView[]>;
   readonly getMeshes: () => readonly BodyMeshView[];
   readonly getPreviewMeshes: () => readonly BodyMeshView[] | null;
+  readonly getPreviewResult: () => RebuildResult | null;
   readonly clearPreview: () => void;
   readonly getLastResult: () => RebuildResult | null;
   readonly getErrorMessage: () => string | null;
@@ -58,6 +59,7 @@ type RebuildState = {
   listeners: Set<() => void>;
   meshes: BodyMeshView[];
   previewMeshes: BodyMeshView[] | null;
+  previewResult: RebuildResult | null;
   lastResult: RebuildResult | null;
   errorMessage: string | null;
   disposed: boolean;
@@ -146,6 +148,7 @@ async function previewRebuild(
   if (isStale(state, mine, 'preview')) {
     return state.previewMeshes ?? [];
   }
+  state.previewResult = result;
   if (result.status === 'ok') {
     const nextMeshes = await tessellateShapes(
       kernel,
@@ -158,6 +161,7 @@ async function previewRebuild(
     }
     state.previewMeshes = nextMeshes;
   } else {
+    state.previewMeshes = null;
     state.errorMessage = result.error?.message ?? state.errorMessage;
   }
   notifyRebuild(state);
@@ -170,6 +174,7 @@ export function createRebuildController(store: DocumentStore, kernel: Kernel): R
     listeners: new Set(),
     meshes: [],
     previewMeshes: null,
+    previewResult: null,
     lastResult: null,
     errorMessage: null,
     disposed: false,
@@ -182,9 +187,11 @@ export function createRebuildController(store: DocumentStore, kernel: Kernel): R
       previewRebuild(state, store, kernel, features, quality),
     getMeshes: () => state.meshes,
     getPreviewMeshes: () => state.previewMeshes,
+    getPreviewResult: () => state.previewResult,
     clearPreview: () => {
       state.previewGeneration += 1;
       state.previewMeshes = null;
+      state.previewResult = null;
       notifyRebuild(state);
     },
     getLastResult: () => state.lastResult,

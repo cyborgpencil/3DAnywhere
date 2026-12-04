@@ -10,6 +10,7 @@ import { attachCanvasInput } from '@3da/input';
 import { attachSvgCanvasDrop } from './files/svgSession';
 import { SketchScreen, type RecoveryPromptProps } from '@3da/ui';
 import { scheduleModelEnginePreload } from './model/modelEngineLoader';
+import { scheduleBooleanFeaturePreload } from './boolean/booleanFeatureLoader';
 import { scheduleSketchToolsPreload } from './sketch/lazySketchTools';
 import { scheduleMoveFeaturePreload } from './move/moveFeatureLoader';
 import { schedulePanelsPreload } from './panels/panelsLoader';
@@ -113,6 +114,7 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
 
   useEffect(() => schedulePanelsPreload(), []);
   useEffect(() => scheduleMoveFeaturePreload(), []);
+  useEffect(() => scheduleBooleanFeaturePreload(), []);
   useEffect(() => scheduleModelEnginePreload(), []);
   useEffect(() => scheduleSketchToolsPreload(), []);
 
