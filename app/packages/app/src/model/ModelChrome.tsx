@@ -13,6 +13,8 @@ import { LazyHoleCanvasOverlay } from '../hole/LazyHolePanel';
 import type { HoleSession } from '../hole/useHoleSession';
 export { HolePanelChrome } from '../hole/HolePanelChrome';
 export { FilletPanelChrome } from '../fillet/FilletPanelChrome';
+import { FilletCanvasOverlay } from '../fillet/FilletCanvasOverlay';
+import type { FilletDraft } from '../../../features/fillet/src/types';
 import {
   LazyExtrudePanel,
   LazyModelSelectLayer,
@@ -96,6 +98,8 @@ type ModelSelectChromeProps = {
   readonly extrudeHandle?: ExtrudeHandleBinding | null | undefined;
   readonly hole?: HoleSession | undefined;
   readonly filletActive?: boolean | undefined;
+  /** Fillet / Chamfer draft for the canvas bands and size label (frame `solid-07`). */
+  readonly filletDraft?: FilletDraft | null | undefined;
   readonly onFilletHoverEdge?: ((result: EdgePickResult | null) => void) | undefined;
   readonly onFilletPickEdge?:
     ((result: EdgePickResult | null, mode: ModelSelectMode) => void) | undefined;
@@ -206,6 +210,20 @@ function handleBoxPick(
   }
 }
 
+function filletOverlayFor(props: ModelSelectChromeProps): ReactElement | null {
+  if (!props.filletActive || !props.filletDraft) return null;
+  return (
+    <FilletCanvasOverlay
+      draft={props.filletDraft}
+      meshes={props.baseMeshes}
+      camera={props.camera}
+      viewport={props.viewport}
+      displayUnit={props.displayUnit ?? 'mm'}
+      displayPrecision={props.displayPrecision ?? 0.01}
+    />
+  );
+}
+
 export function ModelSelectChrome(props: ModelSelectChromeProps): ReactElement | null {
   const move = props.moveGizmo;
   if (move?.open) {
@@ -281,6 +299,7 @@ export function ModelSelectChrome(props: ModelSelectChromeProps): ReactElement |
           handleBoxPick(props, box, mode);
         }}
       />
+      {filletOverlayFor(props)}
       {handle}
     </>
   );

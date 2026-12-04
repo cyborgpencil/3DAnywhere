@@ -228,6 +228,7 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
       extrudeHandle={v.extrudeHandle}
       hole={v.hole}
       filletActive={v.fillet.draft !== null}
+      filletDraft={v.fillet.draft}
       onFilletHoverEdge={v.fillet.onHoverEdge}
       onFilletPickEdge={v.fillet.onPickEdge}
       multi={pickingForBoolean ? false : v.multi}
