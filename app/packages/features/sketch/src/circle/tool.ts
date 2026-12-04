@@ -1,3 +1,4 @@
+import { CIRCLE_TOOL_DESCRIPTOR } from '../manifest';
 import {
   addSketchConstraintCommand,
   addSketchDimensionCommand,
@@ -15,7 +16,6 @@ import {
 } from '@3da/core';
 import { buildPointSnapAutoConstraints } from '@3da/sketch';
 import { buildLockedDimension, getActiveSketch, projectAndSnap } from '../shared/helpers';
-import { CIRCLE_PARAMS } from './params';
 import {
   applyTypedCircleCenter,
   applyTypedCircleDiameter,
@@ -28,7 +28,7 @@ import {
   type CircleSessionState,
 } from './state';
 
-export const CIRCLE_TOOL_ID = 'sketch.circle';
+export { CIRCLE_TOOL_ID } from '../manifest';
 
 function buildCircleApplyCommands(ctx: ToolContext, state: CircleSessionState): readonly Command[] {
   const sketchId = ctx.getDocument().activeSketchId;
@@ -226,11 +226,7 @@ function createCircleSession(ctx: ToolContext): ToolSession {
 /** Creates the sketch.circle tool definition (Center + diameter). */
 export function createCircleTool(): Tool {
   return {
-    id: CIRCLE_TOOL_ID,
-    label: 'Circle',
-    modes: ['sketch'],
-    rail: { group: 'right-upper', icon: 'circle', order: 30 },
-    params: CIRCLE_PARAMS,
+    ...CIRCLE_TOOL_DESCRIPTOR,
     start: (ctx) => createCircleSession(ctx),
   };
 }

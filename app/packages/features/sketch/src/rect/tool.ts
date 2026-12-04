@@ -1,3 +1,4 @@
+import { RECT_TOOL_DESCRIPTOR } from '../manifest';
 import {
   addSketchConstraintCommand,
   addSketchDimensionCommand,
@@ -20,7 +21,6 @@ import {
   roundCoordMm,
 } from '@3da/sketch';
 import { buildLockedDimension, getActiveSketch, projectAndSnap } from '../shared/helpers';
-import { RECT_PARAMS } from './params';
 import {
   applyTypedRectSize,
   applyTypedRectStart,
@@ -32,7 +32,7 @@ import {
   type RectSessionState,
 } from './state';
 
-export const RECT_TOOL_ID = 'sketch.rect';
+export { RECT_TOOL_ID } from '../manifest';
 
 function pushRectPointCommands(
   sketchId: string,
@@ -318,11 +318,7 @@ function applyEndWithLocks(state: RectSessionState, targetMm: Vec2Mm): Vec2Mm {
 /** Creates the sketch.rect tool definition (2-point corner). */
 export function createRectTool(): Tool {
   return {
-    id: RECT_TOOL_ID,
-    label: 'Rectangle',
-    modes: ['sketch'],
-    rail: { group: 'right-upper', icon: 'rect', order: 20 },
-    params: RECT_PARAMS,
+    ...RECT_TOOL_DESCRIPTOR,
     start: (ctx) => createRectSession(ctx),
   };
 }

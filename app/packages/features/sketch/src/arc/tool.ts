@@ -1,3 +1,4 @@
+import { ARC_TOOL_DESCRIPTOR } from '../manifest';
 import {
   addSketchDimensionCommand,
   addSketchEntityCommand,
@@ -15,7 +16,6 @@ import {
 } from '@3da/core';
 import { buildArcTangentAutoConstraints, computeThreePointArc, distanceMm } from '@3da/sketch';
 import { buildLockedDimension, getActiveSketch, projectAndSnap } from '../shared/helpers';
-import { ARC_PARAMS } from './params';
 import {
   applyTypedArcRadius,
   applyTypedArcStart,
@@ -27,7 +27,7 @@ import {
   type ArcSessionState,
 } from './state';
 
-export const ARC_TOOL_ID = 'sketch.arc';
+export { ARC_TOOL_ID } from '../manifest';
 
 /** Reuses an existing point id, or adds a new point and returns its id. */
 function pushArcPoint(
@@ -253,11 +253,7 @@ function createArcSession(ctx: ToolContext): ToolSession {
 /** Creates the sketch.arc tool definition (3-point). */
 export function createArcTool(): Tool {
   return {
-    id: ARC_TOOL_ID,
-    label: 'Arc',
-    modes: ['sketch'],
-    rail: { group: 'right-lower', icon: 'arc', order: 20 },
-    params: ARC_PARAMS,
+    ...ARC_TOOL_DESCRIPTOR,
     start: (ctx) => createArcSession(ctx),
   };
 }

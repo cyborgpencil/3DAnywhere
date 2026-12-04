@@ -23,6 +23,7 @@ import {
   type RegisterSwFn,
 } from './pwaUpdate';
 import { loadLazyPanels } from './panels/panelsLoader';
+import { loadSketchTools } from './sketch/lazySketchTools';
 import { createAppRuntime } from './runtime';
 import {
   checkBlockedMovePromptBadges,
@@ -416,6 +417,7 @@ describe('App shell, storage recovery, and update prompt', () => {
     });
     await act(async () => {
       await loadLazyPanels();
+      await loadSketchTools();
       await Promise.resolve();
     });
     expect(findByTestId(h8.rootEl, 'outliner-panel')).not.toBeNull();

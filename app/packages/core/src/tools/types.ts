@@ -190,6 +190,8 @@ export type ToolSession = {
   readonly unlockParam?: ((key: string) => void) | undefined;
   readonly getParamValues?: (() => Readonly<Record<string, ParamFieldState>>) | undefined;
   readonly undoHandler?: SessionUndoHandler | undefined;
+  /** Tells the tool manager the session changed outside `onInput` (for example a lazily loaded tool caught up). */
+  readonly subscribe?: ((listener: () => void) => () => void) | undefined;
 };
 
 export type Tool = {

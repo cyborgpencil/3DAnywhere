@@ -1,3 +1,4 @@
+import { LINE_TOOL_DESCRIPTOR } from '../manifest';
 import {
   addSketchDimensionCommand,
   addSketchEntityCommand,
@@ -28,7 +29,7 @@ import {
   roundCoordMm,
 } from '@3da/sketch';
 import { buildLockedDimension, getActiveSketch, projectAndSnap } from '../shared/helpers';
-import { LINE_PARAMS, type LineTypeOption } from './params';
+import type { LineTypeOption } from './params';
 import {
   applyTypedLineStart,
   buildLineParamValues,
@@ -40,7 +41,7 @@ import {
   type LineSessionState,
 } from './state';
 
-export const LINE_TOOL_ID = 'sketch.line';
+export { LINE_TOOL_ID } from '../manifest';
 
 function buildLineSnapOptions(ctx: ToolContext, state: LineSessionState): SnapQueryOptions {
   const sketch = getActiveSketch(ctx);
@@ -407,11 +408,7 @@ function createLineSession(ctx: ToolContext): ToolSession {
 /** Creates the sketch.line tool definition. */
 export function createLineTool(): Tool {
   return {
-    id: LINE_TOOL_ID,
-    label: 'Line',
-    modes: ['sketch'],
-    rail: { group: 'right-upper', icon: 'line', order: 10 },
-    params: LINE_PARAMS,
+    ...LINE_TOOL_DESCRIPTOR,
     start: (ctx) => createLineSession(ctx),
   };
 }

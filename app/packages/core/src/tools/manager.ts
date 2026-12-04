@@ -75,6 +75,7 @@ type ManagerRuntime = {
   activeTool: Tool | null;
   activeSession: ToolSession | null;
   sessionUndoDetach: Unsubscribe | null;
+  sessionChangeDetach: Unsubscribe | null;
   snapshot: ToolManagerSnapshot;
 };
 
@@ -109,6 +110,8 @@ function notifyManager(rt: ManagerRuntime): void {
 function detachActiveSession(rt: ManagerRuntime): void {
   rt.sessionUndoDetach?.();
   rt.sessionUndoDetach = null;
+  rt.sessionChangeDetach?.();
+  rt.sessionChangeDetach = null;
   rt.activeSession = null;
   rt.activeTool = null;
 }
@@ -120,6 +123,10 @@ function startSessionForTool(rt: ManagerRuntime, tool: Tool): void {
   rt.sessionUndoDetach = session.undoHandler
     ? rt.store.attachSessionUndo(session.undoHandler)
     : null;
+  rt.sessionChangeDetach =
+    session.subscribe?.(() => {
+      if (rt.activeSession === session) notifyManager(rt);
+    }) ?? null;
 }
 
 function commitActiveSession(rt: ManagerRuntime): boolean {
@@ -222,6 +229,7 @@ export function createToolManager(options: ToolManagerOptions): ToolManager {
     activeTool: null,
     activeSession: null,
     sessionUndoDetach: null,
+    sessionChangeDetach: null,
     snapshot: EMPTY_SNAPSHOT,
   };
 

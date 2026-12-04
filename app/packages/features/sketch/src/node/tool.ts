@@ -1,3 +1,4 @@
+import { NODE_TOOL_DESCRIPTOR } from '../manifest';
 import {
   addSketchDimensionCommand,
   addSketchEntityCommand,
@@ -14,7 +15,7 @@ import {
 } from '@3da/core';
 import { buildPointSnapAutoConstraints } from '@3da/sketch';
 import { buildLockedDimension, getActiveSketch, projectAndSnap } from '../shared/helpers';
-import { NODE_PARAMS, type NodeTypeOption } from './params';
+import type { NodeTypeOption } from './params';
 import {
   applyNodePosition,
   applyTypedNodeCoordinate,
@@ -25,7 +26,7 @@ import {
   type NodeSessionState,
 } from './state';
 
-export const NODE_TOOL_ID = 'sketch.node';
+export { NODE_TOOL_ID } from '../manifest';
 
 function buildNodeApplyCommands(ctx: ToolContext, state: NodeSessionState): readonly Command[] {
   const sketchId = ctx.getDocument().activeSketchId;
@@ -160,11 +161,7 @@ function createNodeSession(ctx: ToolContext): ToolSession {
 /** Creates the sketch.node tool definition. */
 export function createNodeTool(): Tool {
   return {
-    id: NODE_TOOL_ID,
-    label: 'Node',
-    modes: ['sketch'],
-    rail: { group: 'right-lower', icon: 'node', order: 10 },
-    params: NODE_PARAMS,
+    ...NODE_TOOL_DESCRIPTOR,
     start: (ctx) => createNodeSession(ctx),
   };
 }
