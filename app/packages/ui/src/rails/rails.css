@@ -163,6 +163,12 @@
   margin-top: 4px;
 }
 
+/* The rail is its own stacking context (z-index 11), so the fixed menu cannot rise above open
+   tool cards (.pop, z-index 20) on its own. Lift the rail while the Mode menu is open. */
+.rail:has(.rail-mode-dd__menu) {
+  z-index: 41;
+}
+
 .rail-mode-dd__menu {
   position: fixed;
   z-index: 40;
