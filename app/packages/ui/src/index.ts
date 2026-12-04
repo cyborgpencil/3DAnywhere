@@ -200,6 +200,7 @@ export {
   type ProjectedCubeFace,
   type ProjectedFaceSegment,
   type ReferenceChipState,
+  type UpdatedChipState,
   type ViewCubeClusterProps,
   type ViewCubeCorner,
   type ViewCubeFace,

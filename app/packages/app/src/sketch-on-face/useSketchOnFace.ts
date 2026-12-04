@@ -1,5 +1,19 @@
-import { createElement, useCallback, useEffect, useMemo, useRef, type ReactElement } from 'react';
-import { getSketchNode, type CameraState, type ProjectDocument, type SketchNode } from '@3da/core';
+import {
+  createElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
+import {
+  getSketchNode,
+  type CameraState,
+  type NodeId,
+  type ProjectDocument,
+  type SketchNode,
+} from '@3da/core';
 import type { RebuildResult } from '@3da/kernel';
 import type { ModelSelectionRef } from '@3da/render';
 import type {
@@ -8,6 +22,7 @@ import type {
   ProjectedFaceSegment,
   ReferenceChipState,
   SelectedFaceOption,
+  UpdatedChipState,
 } from '@3da/ui';
 import {
   evaluateSelectedFaceForSketch,
@@ -185,11 +200,48 @@ function computeActiveFaceChrome(deps: SketchOnFaceDeps): ActiveFaceChromeState 
   };
 }
 
+function computeUpdatedChip(args: {
+  readonly doc: ProjectDocument;
+  readonly camera: CameraState;
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly updatedNotice: { readonly sketchId: NodeId; readonly featureName: string } | null;
+  readonly referenceStatus: FaceReferenceStatus | undefined;
+}): UpdatedChipState | null {
+  if (args.referenceStatus !== 'linked' || !args.updatedNotice) return null;
+  const activeId = args.doc.activeSketchId;
+  if (!activeId || args.updatedNotice.sketchId !== activeId) return null;
+  const sketch = getSketchNode(args.doc, activeId);
+  const plane = sketch ? args.doc.nodes[sketch.planeId] : undefined;
+  if (!sketch || plane?.kind !== 'plane') return null;
+  const refPoints = Object.values(sketch.entities).filter(
+    (e): e is Extract<SketchNode['entities'][string], { readonly kind: 'point' }> =>
+      e.kind === 'point' && e.reference === true,
+  );
+  if (refPoints.length === 0) return null;
+  const frame = planeFrameFromNode(plane);
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const pt of refPoints) {
+    const p = projectSketchToCanvas({ x: pt.xMm, y: pt.yMm }, args.viewport, args.camera, frame);
+    if (p.x > maxX) maxX = p.x;
+    if (p.y > maxY) maxY = p.y;
+  }
+  if (!Number.isFinite(maxX) || !Number.isFinite(maxY)) return null;
+  return {
+    text: `↻ updated from ${args.updatedNotice.featureName}`,
+    posPx: {
+      x: Math.max(88, Math.min(args.viewport.width - 360, maxX - 120)),
+      y: Math.max(92, Math.min(args.viewport.height - 84, maxY + 16)),
+    },
+  };
+}
+
 function useSyncFaceReferences(
   runtime: AppRuntime,
   doc: ProjectDocument,
   built: RebuildResult | null,
   builtMeshes: readonly BodyMeshView[],
+  onReferencesUpdated: (sketchId: NodeId, featureName: string) => void,
 ): void {
   const lastSyncedRef = useRef<{
     built: RebuildResult | null;
@@ -205,6 +257,7 @@ function useSyncFaceReferences(
       if (node.kind !== 'sketch') continue;
       const plane = doc.nodes[node.planeId];
       if (plane?.kind !== 'plane' || plane.source.kind !== 'face') continue;
+      const hadExistingRefs = Object.values(node.entities).some((e) => e.reference === true);
       const plan = planSyncSketchFaceReferences({
         doc,
         sketchId: node.id,
@@ -215,14 +268,44 @@ function useSyncFaceReferences(
       });
       if (plan?.changed && plan.commands.length > 0) {
         runtime.store.dispatchBatch('Update face references', [...plan.commands]);
+        if (hadExistingRefs && plan.featureName) {
+          onReferencesUpdated(node.id, plan.featureName);
+        }
       }
     }
-  }, [built, builtMeshes, doc, runtime]);
+  }, [built, builtMeshes, doc, onReferencesUpdated, runtime]);
+}
+
+function useUpdatedReferenceNotice() {
+  const [updatedNotice, setUpdatedNotice] = useState<{
+    readonly sketchId: NodeId;
+    readonly featureName: string;
+  } | null>(null);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    },
+    [],
+  );
+
+  const onReferencesUpdated = useCallback((sketchId: NodeId, featureName: string) => {
+    setUpdatedNotice({ sketchId, featureName });
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => {
+      setUpdatedNotice(null);
+      timerRef.current = null;
+    }, 4000);
+  }, []);
+
+  return { updatedNotice, onReferencesUpdated };
 }
 
 /** Coordinates face-based sketch creation, reference outline sync, and broken-source errors. */
 export function useSketchOnFace(deps: SketchOnFaceDeps) {
   const { runtime, doc, built, builtMeshes, selectedSolids, setOpenMenu, showToast } = deps;
+  const { updatedNotice, onReferencesUpdated } = useUpdatedReferenceNotice();
 
   const selectedFaceEval = useMemo(
     () =>
@@ -239,7 +322,7 @@ export function useSketchOnFace(deps: SketchOnFaceDeps) {
     ? { enabled: true, label: selectedFaceEval.label }
     : { enabled: false, reason: selectedFaceEval.reason };
 
-  useSyncFaceReferences(runtime, doc, built, builtMeshes);
+  useSyncFaceReferences(runtime, doc, built, builtMeshes, onReferencesUpdated);
 
   const onCreateSketchOnFace = useCallback((): boolean => {
     if (!selectedFaceEval.ok) {
@@ -274,12 +357,25 @@ export function useSketchOnFace(deps: SketchOnFaceDeps) {
       }
     : undefined;
 
+  const updatedChip = useMemo(
+    () =>
+      computeUpdatedChip({
+        doc,
+        camera: deps.camera,
+        viewport: deps.viewport,
+        updatedNotice,
+        referenceStatus: activeFaceChrome?.referenceStatus,
+      }),
+    [activeFaceChrome?.referenceStatus, deps.camera, deps.viewport, doc, updatedNotice],
+  );
+
   const faceChrome: ReactElement | null = activeFaceChrome
     ? createElement(LazySketchFaceChrome, {
         sourceLabel: activeFaceChrome.sourceLabel,
         outlineSegments: activeFaceChrome.outlineSegments,
         errorMessage: activeFaceChrome.errorMessage,
         referenceChip: activeFaceChrome.referenceChip,
+        updatedChip,
         onLookAtPlane: () => {
           lookAtActiveSketch(runtime);
         },

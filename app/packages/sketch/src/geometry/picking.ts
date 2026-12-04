@@ -117,6 +117,62 @@ const KIND_LABELS: Readonly<Record<SketchEntity['kind'], string>> = {
   spline: 'Spline',
 };
 
+function formatReferenceLineEdgeName(
+  sketch: SketchNode,
+  target: SketchEntity & { kind: 'line' },
+): string {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const ent of Object.values(sketch.entities)) {
+    if (ent.kind !== 'point' || ent.reference !== true) continue;
+    if (ent.xMm < minX) minX = ent.xMm;
+    if (ent.xMm > maxX) maxX = ent.xMm;
+    if (ent.yMm < minY) minY = ent.yMm;
+    if (ent.yMm > maxY) maxY = ent.yMm;
+  }
+  const a = getPointPos(sketch.entities, target.startPointId);
+  const b = getPointPos(sketch.entities, target.endPointId);
+  if (a && b && Number.isFinite(minX)) {
+    const tol = 1e-3;
+    if (Math.abs(a.x - b.x) <= tol) {
+      if (Math.abs(a.x - minX) <= tol) return 'Ref · left edge';
+      if (Math.abs(a.x - maxX) <= tol) return 'Ref · right edge';
+    }
+    if (Math.abs(a.y - b.y) <= tol) {
+      if (Math.abs(a.y - maxY) <= tol) return 'Ref · top edge';
+      if (Math.abs(a.y - minY) <= tol) return 'Ref · bottom edge';
+    }
+  }
+  let idx = 0;
+  for (const ent of Object.values(sketch.entities)) {
+    if (ent.kind === 'line' && ent.reference === true) {
+      idx += 1;
+      if (ent.id === target.id) return `Ref · edge ${String(idx)}`;
+    }
+  }
+  return 'Ref · edge 1';
+}
+
+function formatReferenceEntityName(sketch: SketchNode, target: SketchEntity): string {
+  if (target.kind === 'line') {
+    return formatReferenceLineEdgeName(sketch, target);
+  }
+  let idx = 0;
+  for (const ent of Object.values(sketch.entities)) {
+    if (ent.kind === target.kind && ent.reference === true) {
+      idx += 1;
+      if (ent.id === target.id) {
+        return target.kind === 'point'
+          ? `Ref · corner ${String(idx)}`
+          : `Ref · ${KIND_LABELS[target.kind]} ${String(idx)}`;
+      }
+    }
+  }
+  return target.kind === 'point' ? 'Ref · corner 1' : `Ref · ${KIND_LABELS[target.kind]} 1`;
+}
+
 /** Returns a deterministic human-readable label for a sketch entity (e.g. "Line 3", "Node 1"). */
 export function getEntityDisplayName(sketch: SketchNode | null, entityId: NodeId): string {
   if (!sketch) {
@@ -126,9 +182,12 @@ export function getEntityDisplayName(sketch: SketchNode | null, entityId: NodeId
   if (!target) {
     return entityId;
   }
+  if (target.reference === true) {
+    return formatReferenceEntityName(sketch, target);
+  }
   let index = 0;
   for (const entity of Object.values(sketch.entities)) {
-    if (entity.kind === target.kind) {
+    if (entity.kind === target.kind && entity.reference !== true) {
       index += 1;
       if (entity.id === entityId) {
         return `${KIND_LABELS[target.kind]} ${String(index)}`;

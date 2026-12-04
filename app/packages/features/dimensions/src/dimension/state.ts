@@ -22,6 +22,12 @@ import {
   type OverConstraintEvaluation,
 } from '@3da/sketch';
 import type { ArcShowOption, DimensionTypeOption } from './params';
+import {
+  buildReferenceParamFields,
+  buildReferencePreviewSegments,
+  isReferenceDimensionPair,
+  normalizeReferencePickOrder,
+} from './referenceTarget';
 
 export type DimensionSessionState = {
   readonly pick1Id: NodeId | null;
@@ -62,6 +68,9 @@ function resolveSinglePickTarget(
   sketch: SketchNode,
   e1: SketchNode['entities'][string],
 ): ResolvedDimensionTarget | null {
+  if (e1.reference === true) {
+    return null;
+  }
   if (e1.kind === 'line') {
     const val = measureDimensionValue(sketch, { kind: 'length', entityIds: [e1.id] });
     const geom = computeDimensionGeometry(sketch, {
@@ -134,11 +143,17 @@ export function resolveDimensionTarget(
   }
   const e2 = sketch.entities[pick2Id];
   if (!e2 || pick1Id === pick2Id) return null;
+  if (e1.reference === true && e2.reference === true) return null;
   const isP2P = e1.kind === 'point' && e2.kind === 'point';
   const isP2L =
     (e1.kind === 'point' && e2.kind === 'line') || (e1.kind === 'line' && e2.kind === 'point');
-  if (!isP2P && !isP2L) return null;
-  const entityIds = e1.kind === 'line' && e2.kind === 'point' ? [e2.id, e1.id] : [e1.id, e2.id];
+  const isL2L = isReferenceDimensionPair(e1, e2);
+  if (!isP2P && !isP2L && !isL2L) return null;
+  const entityIds = isL2L
+    ? normalizeReferencePickOrder(e1, e2)
+    : e1.kind === 'line' && e2.kind === 'point'
+      ? [e2.id, e1.id]
+      : [e1.id, e2.id];
   const val = measureDimensionValue(sketch, { kind: 'distance', entityIds });
   const geom = computeDimensionGeometry(sketch, {
     kind: 'distance',
@@ -168,8 +183,9 @@ export function applyDimensionPick(
   if (!picked || picked.kind === 'spline') return state;
 
   const existingFirst = state.pick1Id ? sketch.entities[state.pick1Id] : undefined;
-  if (existingFirst?.kind === 'point' && !state.pick2Id && entityId !== state.pick1Id) {
-    if (picked.kind === 'point' || picked.kind === 'line') {
+  const bothReference = existingFirst?.reference === true && picked.reference === true;
+  if (existingFirst && !state.pick2Id && !bothReference && entityId !== state.pick1Id) {
+    if (existingFirst.kind === 'point' && (picked.kind === 'point' || picked.kind === 'line')) {
       return {
         ...state,
         pick2Id: entityId,
@@ -180,23 +196,31 @@ export function applyDimensionPick(
         swapConflictDimId: null,
       };
     }
-  }
-  if (
-    existingFirst?.kind === 'line' &&
-    !state.pick2Id &&
-    !state.labelPlaced &&
-    picked.kind === 'point'
-  ) {
-    return {
-      ...state,
-      pick1Id: entityId,
-      pick2Id: existingFirst.id,
-      typedValueMm: null,
-      typedSweepDeg: null,
-      labelOffsetMm: null,
-      labelPlaced: false,
-      swapConflictDimId: null,
-    };
+    if (existingFirst.kind === 'line' && !state.labelPlaced && picked.kind === 'point') {
+      return {
+        ...state,
+        pick1Id: entityId,
+        pick2Id: existingFirst.id,
+        typedValueMm: null,
+        typedSweepDeg: null,
+        labelOffsetMm: null,
+        labelPlaced: false,
+        swapConflictDimId: null,
+      };
+    }
+    if (!state.labelPlaced && isReferenceDimensionPair(existingFirst, picked)) {
+      const [normPick1, normPick2] = normalizeReferencePickOrder(existingFirst, picked);
+      return {
+        ...state,
+        pick1Id: normPick1,
+        pick2Id: normPick2,
+        typedValueMm: null,
+        typedSweepDeg: null,
+        labelOffsetMm: null,
+        labelPlaced: false,
+        swapConflictDimId: null,
+      };
+    }
   }
   return {
     ...createInitialDimensionState(),
@@ -253,7 +277,9 @@ export function buildCandidateDimensions(
       id: nextId(),
       kind: target.kind,
       entityIds: target.entityIds,
-      value: roundCoordMm(state.typedValueMm ?? target.measuredPrimary),
+      value: roundCoordMm(
+        isRef ? target.measuredPrimary : (state.typedValueMm ?? target.measuredPrimary),
+      ),
       locked: !isRef,
       reference: isRef,
       labelOffsetMm: offset,
@@ -298,10 +324,20 @@ export function buildDimensionParamValues(
   const target = resolveDimensionTarget(sketch, state.pick1Id, state.pick2Id);
   const pick1Name = state.pick1Id ? getEntityDisplayName(sketch, state.pick1Id) : '—';
   const pick2Name = state.pick2Id ? getEntityDisplayName(sketch, state.pick2Id) : '—';
-  const primaryVal = target ? roundCoordMm(state.typedValueMm ?? target.measuredPrimary) : null;
+  const primaryVal = target
+    ? roundCoordMm(
+        state.dimType === 'reference'
+          ? target.measuredPrimary
+          : (state.typedValueMm ?? target.measuredPrimary),
+      )
+    : null;
   const sweepVal =
     target?.mode === 'arc' && target.measuredSweepDeg !== null
-      ? roundCoordMm(state.typedSweepDeg ?? target.measuredSweepDeg)
+      ? roundCoordMm(
+          state.dimType === 'reference'
+            ? target.measuredSweepDeg
+            : (state.typedSweepDeg ?? target.measuredSweepDeg),
+        )
       : null;
 
   return {
@@ -323,6 +359,7 @@ export function buildDimensionParamValues(
     pick1: { value: pick1Name, locked: false },
     pick2: { value: pick2Name, locked: false },
     mode: { value: target ? target.mode : 'none', locked: false },
+    ...buildReferenceParamFields(sketch, state.pick1Id, state.pick2Id, target?.entityIds ?? null),
   };
 }
 
@@ -376,7 +413,10 @@ function buildPreviewDimensionsForTarget(
     return dimensions;
   }
 
-  const val = state.typedValueMm ?? target.measuredPrimary;
+  const val =
+    state.dimType === 'reference'
+      ? target.measuredPrimary
+      : (state.typedValueMm ?? target.measuredPrimary);
   const geom = computeDimensionGeometry(sketch, {
     kind: target.kind,
     entityIds: target.entityIds,
@@ -416,5 +456,9 @@ export function buildDimensionPreview(
     target && sketch
       ? buildPreviewDimensionsForTarget(sketch, state, target, overConstraint, units)
       : [];
-  return { points: [], segments: [], dimensions, highlightedEntityIds, overConstraint };
+  const segments =
+    state.dimType === 'driving' && state.typedValueMm !== null
+      ? buildReferencePreviewSegments(sketch, target?.entityIds ?? null, evalResult)
+      : [];
+  return { points: [], segments, dimensions, highlightedEntityIds, overConstraint };
 }

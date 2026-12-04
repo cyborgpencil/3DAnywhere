@@ -9,6 +9,7 @@ import {
 import {
   buildApplySolveCommands,
   evaluateEditedDimension,
+  measureDimensionValue,
   roundCoordMm,
   type SolveFn,
 } from '@3da/sketch';
@@ -89,6 +90,22 @@ export function buildToggleDimensionLockAction(
   };
 }
 
+function buildSwapBaseSketch(sketch: SketchNode, swapConflictDimId: NodeId | null): SketchNode {
+  if (!swapConflictDimId || !sketch.dimensions[swapConflictDimId]) {
+    return sketch;
+  }
+  return {
+    ...sketch,
+    dimensions: {
+      ...sketch.dimensions,
+      [swapConflictDimId]: {
+        ...sketch.dimensions[swapConflictDimId],
+        locked: false,
+      },
+    },
+  };
+}
+
 /** Commits an "Edit later" change to an existing dimension (value, Driving/Reference, or swap). */
 export function buildEditDimensionCommitCommands(deps: {
   readonly sketch: SketchNode | null;
@@ -112,28 +129,21 @@ export function buildEditDimensionCommitCommands(deps: {
     };
 
   if (nextType === 'reference') {
+    const measured = measureDimensionValue(sketch, dim);
     return {
       ok: true,
       label: 'Set reference dimension',
       commands: [
-        updateSketchDimensionCommand(sketch.id, dim.id, { locked: false, reference: true }),
+        updateSketchDimensionCommand(sketch.id, dim.id, {
+          locked: false,
+          reference: true,
+          ...(measured !== null ? { value: measured } : {}),
+        }),
       ],
     };
   }
 
-  const baseSketch: SketchNode =
-    swapConflictDimId && sketch.dimensions[swapConflictDimId]
-      ? {
-          ...sketch,
-          dimensions: {
-            ...sketch.dimensions,
-            [swapConflictDimId]: {
-              ...sketch.dimensions[swapConflictDimId],
-              locked: false,
-            },
-          },
-        }
-      : sketch;
+  const baseSketch = buildSwapBaseSketch(sketch, swapConflictDimId);
 
   const roundedVal = roundCoordMm(nextValue);
   const evalRes = evaluateEditedDimension(

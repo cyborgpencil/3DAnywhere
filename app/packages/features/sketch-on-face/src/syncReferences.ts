@@ -24,6 +24,7 @@ export type SyncFaceReferencesPlan = {
   readonly commands: readonly Command[];
   readonly changed: boolean;
   readonly sourceLabel: string | null;
+  readonly featureName: string | null;
   readonly errorMessage: string | null;
 };
 
@@ -59,6 +60,23 @@ function hasNonReferenceConstraints(sketch: SketchNode): boolean {
   return Object.keys(sketch.constraints).length > 0 || Object.keys(sketch.dimensions).length > 0;
 }
 
+function buildSyncCommands(
+  sketch: SketchNode,
+  points: readonly SketchPointEntity[],
+  lines: readonly SketchLineEntity[],
+  solver?: SketchSolver,
+): Command[] {
+  const commands: Command[] = [syncSketchReferencesCommand(sketch.id, points, lines)];
+  if (solver && hasNonReferenceConstraints(sketch)) {
+    const trialSketch = buildTrialSketchAfterSync(sketch, points, lines);
+    const solved = solver.solve(trialSketch);
+    if (solved.ok) {
+      commands.push(...buildApplySolveCommands(trialSketch, solved));
+    }
+  }
+  return commands;
+}
+
 /** Plans in-place reference entity regeneration (and solver re-solve) for a face-based sketch. */
 export function planSyncSketchFaceReferences(input: {
   readonly doc: ProjectDocument;
@@ -74,6 +92,7 @@ export function planSyncSketchFaceReferences(input: {
   const plane = doc.nodes[sketch.planeId];
   if (plane?.kind !== 'plane' || plane.source.kind !== 'face') return null;
 
+  const featureName = findFeatureName(doc, plane.source.featureId);
   const status = resolveFacePlaneStatus(doc, built, plane.source);
   if (!status.ok) {
     return {
@@ -81,11 +100,11 @@ export function planSyncSketchFaceReferences(input: {
       commands: [],
       changed: false,
       sourceLabel: null,
+      featureName,
       errorMessage: status.message,
     };
   }
 
-  const featureName = findFeatureName(doc, plane.source.featureId);
   const sourceLabel = formatFaceRoleLabel(plane.source.role, featureName, status.plane);
   const found = findFaceIdForPlane(solids, plane.source.featureId, status.plane);
   if (!found) {
@@ -96,6 +115,7 @@ export function planSyncSketchFaceReferences(input: {
       commands: [],
       changed: false,
       sourceLabel,
+      featureName,
       errorMessage: waitingForMeshes ? null : 'Source face is not found or no longer planar.',
     };
   }
@@ -107,6 +127,7 @@ export function planSyncSketchFaceReferences(input: {
       commands: [],
       changed: false,
       sourceLabel,
+      featureName,
       errorMessage: 'Source face outline is unavailable.',
     };
   }
@@ -114,18 +135,23 @@ export function planSyncSketchFaceReferences(input: {
   const outline = buildCanonicalFaceOutline2D(worldSegs, status.plane);
   const matched = matchReferenceEntitiesInPlace(sketch, outline, nextId);
   if (!matched.changed) {
-    return { status: 'linked', commands: [], changed: false, sourceLabel, errorMessage: null };
+    return {
+      status: 'linked',
+      commands: [],
+      changed: false,
+      sourceLabel,
+      featureName,
+      errorMessage: null,
+    };
   }
 
-  const commands: Command[] = [
-    syncSketchReferencesCommand(sketchId, matched.points, matched.lines),
-  ];
-  if (solver && hasNonReferenceConstraints(sketch)) {
-    const trialSketch = buildTrialSketchAfterSync(sketch, matched.points, matched.lines);
-    const solved = solver.solve(trialSketch);
-    if (solved.ok) {
-      commands.push(...buildApplySolveCommands(trialSketch, solved));
-    }
-  }
-  return { status: 'linked', commands, changed: true, sourceLabel, errorMessage: null };
+  const commands = buildSyncCommands(sketch, matched.points, matched.lines, solver);
+  return {
+    status: 'linked',
+    commands,
+    changed: true,
+    sourceLabel,
+    featureName,
+    errorMessage: null,
+  };
 }

@@ -175,6 +175,10 @@ function applyDimensionParam(
     sessionUndo.push('Set dimension type', (draft) => {
       draft.dimType = nextType;
       draft.swapConflictDimId = null;
+      if (nextType === 'reference') {
+        draft.typedValueMm = null;
+        draft.typedSweepDeg = null;
+      }
     });
   } else if (key === 'precision' && typeof value === 'number' && value > 0 && value <= 1) {
     ctx.emit(setDisplayUnitCommand(ctx.getUnits().displayUnit, value));

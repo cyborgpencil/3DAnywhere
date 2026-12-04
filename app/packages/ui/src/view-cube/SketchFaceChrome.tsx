@@ -14,14 +14,67 @@ export type ReferenceChipState = {
   readonly posPx: { readonly x: number; readonly y: number };
 };
 
+export type UpdatedChipState = {
+  readonly text: string;
+  readonly posPx: { readonly x: number; readonly y: number };
+};
+
 export type SketchFaceChromeProps = {
   readonly sourceLabel: string | null;
   readonly outlineSegments: readonly ProjectedFaceSegment[];
   readonly errorMessage: string | null;
   readonly referenceChip?: ReferenceChipState | null | undefined;
+  readonly updatedChip?: UpdatedChipState | null | undefined;
   readonly onLookAtPlane: () => void;
   readonly onChangePlane?: (() => void) | undefined;
 };
+
+function renderSketchPlaneBar(props: SketchFaceChromeProps): ReactElement {
+  if (props.errorMessage !== null) {
+    return (
+      <div className="sketch-plane-error" role="status" data-testid="sketch-plane-error">
+        <span className="sketch-plane-error__msg">{props.errorMessage}</span>
+        <span className="btn-tip-slot" data-tooltip="Change plane comes in a follow-up">
+          <button
+            type="button"
+            className="sketch-plane-strip__btn"
+            disabled={!props.onChangePlane}
+            data-testid="sketch-plane-change"
+            onClick={props.onChangePlane}
+          >
+            Change…
+          </button>
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div className="sketch-plane-strip" data-testid="sketch-plane-strip">
+      <span className="sketch-plane-strip__label">
+        Sketch plane · <strong>{props.sourceLabel}</strong>
+      </span>
+      <button
+        type="button"
+        className="sketch-plane-strip__btn"
+        data-testid="sketch-plane-look-at"
+        onClick={props.onLookAtPlane}
+      >
+        Look at plane
+      </button>
+      <span className="btn-tip-slot" data-tooltip="Change plane comes in a follow-up">
+        <button
+          type="button"
+          className="sketch-plane-strip__btn"
+          disabled={!props.onChangePlane}
+          data-testid="sketch-plane-change"
+          onClick={props.onChangePlane}
+        >
+          Change…
+        </button>
+      </span>
+    </div>
+  );
+}
 
 /** Renders the dashed reference outline, reference chip, and Sketch plane strip for face-based sketches. */
 export function SketchFaceChrome(props: SketchFaceChromeProps): ReactElement | null {
@@ -63,47 +116,20 @@ export function SketchFaceChrome(props: SketchFaceChromeProps): ReactElement | n
         </div>
       ) : null}
 
-      {props.errorMessage !== null ? (
-        <div className="sketch-plane-error" role="status" data-testid="sketch-plane-error">
-          <span className="sketch-plane-error__msg">{props.errorMessage}</span>
-          <span className="btn-tip-slot" data-tooltip="Change plane comes in a follow-up">
-            <button
-              type="button"
-              className="sketch-plane-strip__btn"
-              disabled={!props.onChangePlane}
-              data-testid="sketch-plane-change"
-              onClick={props.onChangePlane}
-            >
-              Change…
-            </button>
-          </span>
+      {props.updatedChip ? (
+        <div
+          className="sketch-ref-chip sketch-ref-chip--updated"
+          data-testid="sketch-reference-updated-chip"
+          style={{
+            left: `${String(Math.round(props.updatedChip.posPx.x))}px`,
+            top: `${String(Math.round(props.updatedChip.posPx.y))}px`,
+          }}
+        >
+          {props.updatedChip.text}
         </div>
-      ) : (
-        <div className="sketch-plane-strip" data-testid="sketch-plane-strip">
-          <span className="sketch-plane-strip__label">
-            Sketch plane · <strong>{props.sourceLabel}</strong>
-          </span>
-          <button
-            type="button"
-            className="sketch-plane-strip__btn"
-            data-testid="sketch-plane-look-at"
-            onClick={props.onLookAtPlane}
-          >
-            Look at plane
-          </button>
-          <span className="btn-tip-slot" data-tooltip="Change plane comes in a follow-up">
-            <button
-              type="button"
-              className="sketch-plane-strip__btn"
-              disabled={!props.onChangePlane}
-              data-testid="sketch-plane-change"
-              onClick={props.onChangePlane}
-            >
-              Change…
-            </button>
-          </span>
-        </div>
-      )}
+      ) : null}
+
+      {renderSketchPlaneBar(props)}
     </>
   );
 }

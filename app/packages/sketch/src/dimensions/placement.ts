@@ -270,6 +270,43 @@ function buildArcDimGeometry(
   };
 }
 
+function computeDistanceGeometry(
+  sketch: SketchNode,
+  dim: Pick<SketchDimension, 'kind' | 'entityIds' | 'labelOffsetMm'>,
+  e0: SketchEntity,
+  e1: SketchEntity,
+): DimensionLeaderGeometry | null {
+  if (e0.kind === 'point' && e1.kind === 'point') {
+    const a = getPointPos(sketch.entities, e0.id);
+    const b = getPointPos(sketch.entities, e1.id);
+    return a && b ? buildLinearGeometry(a, b, dim.labelOffsetMm, 1) : null;
+  }
+  if (e0.kind === 'line' && e1.kind === 'line') {
+    const refLine =
+      e1.reference === true && e0.reference !== true
+        ? e1
+        : e0.reference === true && e1.reference !== true
+          ? e0
+          : e1;
+    const sketchLine = refLine === e1 ? e0 : e1;
+    const s1 = getPointPos(sketch.entities, sketchLine.startPointId);
+    const s2 = getPointPos(sketch.entities, sketchLine.endPointId);
+    const r1 = getPointPos(sketch.entities, refLine.startPointId);
+    const r2 = getPointPos(sketch.entities, refLine.endPointId);
+    if (!s1 || !s2 || !r1 || !r2) return null;
+    return buildPointToLineGeometry(midpointMm(s1, s2), r1, r2, dim.labelOffsetMm);
+  }
+  const pt = e0.kind === 'point' ? e0 : e1.kind === 'point' ? e1 : null;
+  const line = e0.kind === 'line' ? e0 : e1.kind === 'line' ? e1 : null;
+  if (pt && line) {
+    const p = getPointPos(sketch.entities, pt.id);
+    const a = getPointPos(sketch.entities, line.startPointId);
+    const b = getPointPos(sketch.entities, line.endPointId);
+    return p && a && b ? buildPointToLineGeometry(p, a, b, dim.labelOffsetMm) : null;
+  }
+  return null;
+}
+
 /** Computes pure sketch-space leader lines and label position for any SketchDimension. */
 export function computeDimensionGeometry(
   sketch: SketchNode,
@@ -308,19 +345,7 @@ export function computeDimensionGeometry(
       : null;
   }
   if (dim.kind === 'distance' && e1) {
-    if (e0.kind === 'point' && e1.kind === 'point') {
-      const a = getPointPos(sketch.entities, e0.id);
-      const b = getPointPos(sketch.entities, e1.id);
-      return a && b ? buildLinearGeometry(a, b, dim.labelOffsetMm, 1) : null;
-    }
-    const pt = e0.kind === 'point' ? e0 : e1.kind === 'point' ? e1 : null;
-    const line = e0.kind === 'line' ? e0 : e1.kind === 'line' ? e1 : null;
-    if (pt && line) {
-      const p = getPointPos(sketch.entities, pt.id);
-      const a = getPointPos(sketch.entities, line.startPointId);
-      const b = getPointPos(sketch.entities, line.endPointId);
-      return p && a && b ? buildPointToLineGeometry(p, a, b, dim.labelOffsetMm) : null;
-    }
+    return computeDistanceGeometry(sketch, dim, e0, e1);
   }
   if ((dim.kind === 'distance-x' || dim.kind === 'distance-y') && e0.kind === 'point') {
     const p = getPointPos(sketch.entities, e0.id);

@@ -227,4 +227,114 @@ describe('face outline reference generation, regeneration, and fixed-copy fallba
       solver.dispose();
     }
   });
+
+  it('re-solves line-to-reference-line driving distance and updates Reference dim value on upstream rebuild', async () => {
+    const { doc: baseDoc, built } = makeFaceDoc();
+    const store = createDocumentStore(baseDoc);
+    let seq = 0;
+    const nextId = () => `ref-${String(++seq)}`;
+    const segs = extractFaceBoundarySegments(makeQuadMesh(60, 40), 7);
+    const created = buildCreateSketchOnFaceCommands(
+      store.getDocument(),
+      {
+        ok: true,
+        label: 'Extrude 1 · top face',
+        featureId: 'ex-1',
+        role: 'cap:end',
+        plane: TOP_PLANE,
+      },
+      nextId,
+      segs,
+    );
+    expect(store.dispatchBatch('Create sketch on face', [...created.commands])).toBe(true);
+    const sk = getSketchNode(store.getDocument(), created.sketchId);
+    expect(sk).toBeDefined();
+    if (!sk) return;
+
+    const refLines = Object.values(sk.entities).filter((e) => e.kind === 'line' && e.reference);
+    const leftEdge = refLines.find((ln) => {
+      if (ln.kind !== 'line') return false;
+      const a = sk.entities[ln.startPointId];
+      const b = sk.entities[ln.endPointId];
+      return a?.kind === 'point' && b?.kind === 'point' && a.xMm === 0 && b.xMm === 0;
+    });
+    const rightEdge = refLines.find((ln) => {
+      if (ln.kind !== 'line') return false;
+      const a = sk.entities[ln.startPointId];
+      const b = sk.entities[ln.endPointId];
+      return a?.kind === 'point' && b?.kind === 'point' && a.xMm === 60 && b.xMm === 60;
+    });
+    expect(leftEdge).toBeDefined();
+    expect(rightEdge).toBeDefined();
+    if (!leftEdge || !rightEdge) return;
+
+    store.dispatchBatch('Add sketch line with line-to-line reference distance', [
+      addSketchEntityCommand(sk.id, {
+        id: 'up-a',
+        kind: 'point',
+        xMm: 52,
+        yMm: 10,
+        construction: false,
+      }),
+      addSketchEntityCommand(sk.id, {
+        id: 'up-b',
+        kind: 'point',
+        xMm: 52,
+        yMm: 30,
+        construction: false,
+      }),
+      addSketchEntityCommand(sk.id, {
+        id: 'ul-1',
+        kind: 'line',
+        startPointId: 'up-a',
+        endPointId: 'up-b',
+        construction: false,
+      }),
+      addSketchConstraintCommand(sk.id, { id: 'c-v', kind: 'vertical', entityIds: ['ul-1'] }),
+      addSketchDimensionCommand(sk.id, {
+        id: 'd-drive',
+        kind: 'distance',
+        entityIds: ['ul-1', rightEdge.id],
+        value: 8,
+        locked: true,
+        reference: false,
+        labelOffsetMm: { x: 56, y: 20 },
+      }),
+      addSketchDimensionCommand(sk.id, {
+        id: 'd-ref',
+        kind: 'distance',
+        entityIds: ['ul-1', leftEdge.id],
+        value: 52,
+        locked: false,
+        reference: true,
+        labelOffsetMm: { x: 26, y: 20 },
+      }),
+    ]);
+
+    const solver = await initPlanegcsSolver({ useDefaultLocateFile: true });
+    try {
+      const syncPlan = planSyncSketchFaceReferences({
+        doc: store.getDocument(),
+        sketchId: sk.id,
+        built,
+        solids: [makeQuadMesh(70, 40)],
+        nextId,
+        solver,
+      });
+      expect(syncPlan?.status).toBe('linked');
+      expect(syncPlan?.changed).toBe(true);
+      expect(syncPlan?.featureName).toBe('Extrude 1');
+      expect(store.dispatchBatch('Update face references', [...(syncPlan?.commands ?? [])])).toBe(
+        true,
+      );
+
+      const updated = getSketchNode(store.getDocument(), sk.id);
+      expect(updated?.entities['up-a']).toMatchObject({ xMm: 62 });
+      expect(updated?.entities['up-b']).toMatchObject({ xMm: 62 });
+      expect(updated?.dimensions['d-drive']?.value).toBe(8);
+      expect(updated?.dimensions['d-ref']?.value).toBeCloseTo(62, 2);
+    } finally {
+      solver.dispose();
+    }
+  });
 });

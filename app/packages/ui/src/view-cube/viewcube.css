@@ -330,3 +330,7 @@
 .sketch-ref-chip--warn {
   border-color: #e3b341;
 }
+
+.sketch-ref-chip--updated {
+  border-color: #2ec4c6;
+}

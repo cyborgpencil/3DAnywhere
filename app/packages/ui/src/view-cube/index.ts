@@ -21,4 +21,5 @@ export {
   type ProjectedFaceSegment,
   type ReferenceChipState,
   type SketchFaceChromeProps,
+  type UpdatedChipState,
 } from './SketchFaceChrome';

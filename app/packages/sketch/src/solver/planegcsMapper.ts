@@ -1,6 +1,14 @@
-import type { NodeId, SketchArcEntity, SketchDimension, SketchEntity, Vec2Mm } from '@3da/core';
+import type {
+  NodeId,
+  SketchArcEntity,
+  SketchConstraint,
+  SketchDimension,
+  SketchEntity,
+  Vec2Mm,
+} from '@3da/core';
 import type { SketchPrimitive } from '@salusoft89/planegcs';
 import { computeThreePointArc } from '../geometry/arcMath';
+import { isLineAlreadyParallelTo } from './lineParallelCheck';
 import { mapConstraintToPrimitives } from './planegcsConstraintMap';
 import type { SketchSolveInput } from './types';
 
@@ -173,11 +181,33 @@ function mapDistanceDimension(
   dim: SketchDimension,
   e0: SketchEntity,
   e1: SketchEntity | undefined,
+  entities: Readonly<Record<NodeId, SketchEntity>>,
+  constraints: Readonly<Record<NodeId, SketchConstraint>>,
   push: (p: SketchPrimitive) => void,
 ): boolean {
   if (dim.kind === 'distance') {
     if (e0.kind === 'point' && e1?.kind === 'point') {
       push({ id: baseId, type: 'p2p_distance', p1_id: e0.id, p2_id: e1.id, distance: dim.value });
+      return true;
+    }
+    if (e0.kind === 'line' && e1?.kind === 'line') {
+      const refLine =
+        e1.reference === true && e0.reference !== true
+          ? e1
+          : e0.reference === true && e1.reference !== true
+            ? e0
+            : e1;
+      const sketchLine = refLine === e1 ? e0 : e1;
+      push({
+        id: baseId,
+        type: 'p2l_distance',
+        p_id: sketchLine.startPointId,
+        l_id: refLine.id,
+        distance: dim.value,
+      });
+      if (!isLineAlreadyParallelTo(sketchLine, refLine, entities, constraints)) {
+        push({ id: `${baseId}:par`, type: 'parallel', l1_id: sketchLine.id, l2_id: refLine.id });
+      }
       return true;
     }
     const pt = e0.kind === 'point' ? e0 : e1?.kind === 'point' ? e1 : null;
@@ -213,6 +243,7 @@ function mapDistanceDimension(
 function mapDrivingDimensionToPrimitives(
   dim: SketchDimension,
   entities: Readonly<Record<NodeId, SketchEntity>>,
+  constraints: Readonly<Record<NodeId, SketchConstraint>>,
   push: (p: SketchPrimitive) => void,
 ): boolean {
   const e0 = dim.entityIds[0] ? entities[dim.entityIds[0]] : undefined;
@@ -248,7 +279,7 @@ function mapDrivingDimensionToPrimitives(
   if (dim.kind === 'angle') {
     return mapAngleDimension(baseId, dim.value, e0, e1, push);
   }
-  return mapDistanceDimension(baseId, dim, e0, e1, push);
+  return mapDistanceDimension(baseId, dim, e0, e1, entities, constraints, push);
 }
 
 function collectReferencePointIds(
@@ -360,7 +391,7 @@ export function buildPlanegcsModel(input: SketchSolveInput): MappedPlanegcsModel
 
   for (const dim of Object.values(input.dimensions)) {
     if (!dim.locked || dim.reference) continue;
-    const ok = mapDrivingDimensionToPrimitives(dim, input.entities, (p) => {
+    const ok = mapDrivingDimensionToPrimitives(dim, input.entities, input.constraints, (p) => {
       constraintRefs.set(p.id, { id: dim.id, source: 'dimension' });
       primitives.push(p);
     });

@@ -17,6 +17,7 @@ import {
   CONSTRAINT_DEFINITIONS,
   computeConstraintIconPlacements,
   computeDimensionGeometry,
+  formatDimensionDisplayValue,
   formatDimensionLabelText,
   type DimensionLeaderGeometry,
 } from '@3da/sketch';
@@ -188,6 +189,20 @@ function appendPreviewLeaders(
   }
 }
 
+function formatStaticDimensionText(
+  sketch: SketchNode,
+  dim: SketchNode['dimensions'][string],
+  effectiveVal: number,
+  units: UnitSettings,
+): string {
+  const hasRef = dim.entityIds.some((id) => sketch.entities[id]?.reference === true);
+  if (dim.kind === 'distance' && hasRef) {
+    const num = formatDimensionDisplayValue(dim.kind, effectiveVal, units);
+    return dim.reference ? `(${num} ${units.displayUnit})` : `${num} ${units.displayUnit}`;
+  }
+  return formatDimensionLabelText(dim.kind, effectiveVal, units, dim.reference);
+}
+
 /** Builds SVG dimension leaders and HTML dimension labels for applied dims and Dimension preview. */
 export function buildDimensionLeadersAndLabels(deps: {
   readonly sketch: SketchNode | null;
@@ -249,7 +264,7 @@ export function buildDimensionLeadersAndLabels(deps: {
     if (posPx) {
       staticDimensions.push({
         id: dim.id,
-        text: formatDimensionLabelText(dim.kind, effectiveVal, deps.units, dim.reference),
+        text: formatStaticDimensionText(deps.sketch, dim, effectiveVal, deps.units),
         posPx,
         locked: dim.locked,
         reference: dim.reference,
@@ -349,6 +364,9 @@ function buildDimensionPanelExtras(activeTool: Tool, toolSnapshot: ToolManagerSn
   const dimType = typeof pv.dimType?.value === 'string' ? pv.dimType.value : 'driving';
   const pick1 = typeof pv.pick1?.value === 'string' ? pv.pick1.value : '—';
   const pick2 = typeof pv.pick2?.value === 'string' ? pv.pick2.value : '—';
+  const isRefTarget = pv.isReferenceTarget?.value === 'true';
+  const fromPick = typeof pv.fromPick?.value === 'string' ? pv.fromPick.value : '—';
+  const toPick = typeof pv.toPick?.value === 'string' ? pv.toPick.value : '—';
 
   const visibleKeys = new Set<string>(['precision', 'dimType']);
   if (mode === 'arc') {
@@ -358,11 +376,22 @@ function buildDimensionPanelExtras(activeTool: Tool, toolSnapshot: ToolManagerSn
   } else {
     visibleKeys.add('value');
   }
-  const params = activeTool.params.filter((p) => visibleKeys.has(p.key));
-  const picks: PopupPickItem[] = [{ label: 'Pick 1', value: pick1 }];
-  if (pick2 !== '—' || pick1.startsWith('Node ')) {
-    picks.push({ label: 'Pick 2', value: pick2 });
-  }
+  const params = isRefTarget
+    ? activeTool.params
+        .filter((p) => p.key === 'value' || p.key === 'dimType')
+        .map((p) => ({ ...p, label: p.key === 'value' ? 'Distance' : 'Kind' }))
+    : activeTool.params.filter((p) => visibleKeys.has(p.key));
+  const picks: PopupPickItem[] = isRefTarget
+    ? [
+        { label: 'From', value: fromPick },
+        { label: 'To', value: toPick },
+      ]
+    : pick2 !== '—' || pick1.startsWith('Node ')
+      ? [
+          { label: 'Pick 1', value: pick1 },
+          { label: 'Pick 2', value: pick2 },
+        ]
+      : [{ label: 'Pick 1', value: pick1 }];
   const readOnlyFieldKeys =
     dimType === 'reference' ? new Set<string>(['value', 'radius', 'sweep']) : undefined;
   const title =

@@ -31,7 +31,13 @@ const EDIT_DIM_TYPE_PARAM: ParamSchema[number] = {
   ],
 };
 
-function buildEditDimParams(dim: SketchDimension): ParamSchema {
+function buildEditDimParams(dim: SketchDimension, hasRef: boolean): ParamSchema {
+  if (hasRef) {
+    return [
+      { key: 'value', label: 'Distance', kind: 'length', defaultValue: dim.value, min: 0.01 },
+      { ...EDIT_DIM_TYPE_PARAM, label: 'Kind' },
+    ];
+  }
   return [
     dim.kind === 'angle'
       ? { key: 'value', label: 'Angle', kind: 'angle', defaultValue: dim.value, min: 1, max: 359 }
@@ -49,6 +55,15 @@ function buildEditDimParams(dim: SketchDimension): ParamSchema {
 }
 
 function buildEditDimPicks(sketch: SketchNode, dim: SketchDimension): readonly PopupPickItem[] {
+  const hasRef = dim.entityIds.some((id) => sketch.entities[id]?.reference === true);
+  if (hasRef) {
+    const refId = dim.entityIds.find((id) => sketch.entities[id]?.reference === true);
+    const sketchId = dim.entityIds.find((id) => sketch.entities[id]?.reference !== true);
+    return [
+      { label: 'From', value: sketchId ? getEntityDisplayName(sketch, sketchId) : '—' },
+      { label: 'To', value: refId ? `🔒 ${getEntityDisplayName(sketch, refId)}` : '—' },
+    ];
+  }
   const picks: PopupPickItem[] = [];
   if (dim.entityIds[0]) {
     picks.push({ label: 'Pick 1', value: getEntityDisplayName(sketch, dim.entityIds[0]) });
@@ -121,6 +136,7 @@ export function buildEditDimPanel(deps: {
   if (!dim) {
     return null;
   }
+  const hasRef = dim.entityIds.some((id) => deps.sketch?.entities[id]?.reference === true);
   const picks = buildEditDimPicks(deps.sketch, dim);
   const displayVal =
     dim.kind === 'angle'
@@ -134,7 +150,7 @@ export function buildEditDimPanel(deps: {
   const over = deps.edit.overConstraint;
   return {
     title: picks[0] ? `Dimension · ${picks[0].value}` : 'Dimension',
-    params: buildEditDimParams(dim),
+    params: buildEditDimParams(dim, hasRef),
     paramValues,
     readyToApply: true,
     displayUnit: deps.units.displayUnit,

@@ -4,6 +4,12 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-04
 
+- **Feature: Dimension from a sketch line to a reference edge or point (Offset approach C)** (frames `design/offset-tool/mockups/offset-02-dimension-to-reference.png`, `offset-03-linked-after-change.png`; guess G2 RESOLVED).
+  - _Dimension tool (`features/dimensions`, `@3da/app`):_ references from a sketch on face are now pickable by Dimension (either pick order); `referenceTarget.ts` builds the dialog's `From` (sketch line) and `To` (🔒 reference) rows, `Kind Driving | Reference`, and a live solved preview of the sketch line.
+  - _Solver (`@3da/sketch`):_ a distance between a sketch line and a reference line maps to a planegcs point-to-line distance from the sketch line plus a parallel constraint when the two are not already parallel (`lineParallelCheck.ts`); the reference side stays fixed, so only the sketch line moves. A distance to a reference point is a point-to-line distance. Saved in `.3da` files.
+  - _Linked:_ when the face references are regenerated after an upstream rebuild (same ids), the solver re-solves and the distance holds; the face chip shows `updated from <feature>` for a moment.
+  - _Tests:_ `referenceDimension.test.ts`, reference cases in `referenceSync.test.ts` and `archive.test.ts`; journey `offset-dimension.spec.ts` (`desktop-mouse`, draws a rectangle on the face because a single Line on a face-plane sketch does not commit yet).
+  - _Why:_ second build step of the Offset design (A, then C). _Old files:_ none.
 - **Feature: face outline as locked reference in a sketch on face (Offset approach A)** (frames `design/offset-tool/mockups/offset-01-face-outline.png`, `offset-04-fixed-copy-warning.png`; guesses G1, G4 and G5 RESOLVED).
   - _Core and sketch:_ optional `reference` flag on sketch points, lines, circles, arcs and splines; reference entities are refused by delete, move, construct and the clipboard, fixed in the solver (`planegcsMapper`, fake solvers), and skipped by loop detection, auto constraints, kernel profiles and SVG export; `.3da` validation accepts the flag.
   - _Sketch on face:_ `outlineReferences.ts` copies the host planar face outline into the new sketch as reference lines and points; `syncReferences.ts` regenerates them when the named face is rebuilt and keeps a fixed copy (amber, `Fixed copy · face not found · not linked` chip) when the face cannot be found. References draw dashed `#e9ecef` with grey corner points and a `Reference · <feature> · <face> · linked` chip.

@@ -435,4 +435,81 @@ describe('project archive', () => {
     });
     expect(() => unpackProjectArchive(packedBad)).toThrow(ImportSafetyError);
   });
+
+  it('round-trips driving and reference dimensions targeting face reference lines and points in .3da archives', () => {
+    const doc = createDocument({ name: 'RefDimArchive' });
+    const comp = doc.nodes[doc.activeComponentId];
+    const xyId = Object.values(doc.nodes).find((n) => n.kind === 'plane')?.id ?? '';
+    if (comp?.kind !== 'component') throw new Error('expected active component');
+    const sketchNode: SketchNode = {
+      id: 'sk-ref-dim',
+      kind: 'sketch',
+      name: 'Sketch 2',
+      parentId: comp.id,
+      visible: true,
+      locked: false,
+      planeId: xyId,
+      entities: {
+        rp0: { id: 'rp0', kind: 'point', xMm: 0, yMm: 0, construction: false, reference: true },
+        rp1: { id: 'rp1', kind: 'point', xMm: 0, yMm: 40, construction: false, reference: true },
+        rl0: {
+          id: 'rl0',
+          kind: 'line',
+          startPointId: 'rp0',
+          endPointId: 'rp1',
+          construction: false,
+          reference: true,
+        },
+        up0: { id: 'up0', kind: 'point', xMm: 8, yMm: 5, construction: false },
+        up1: { id: 'up1', kind: 'point', xMm: 8, yMm: 35, construction: false },
+        ul0: {
+          id: 'ul0',
+          kind: 'line',
+          startPointId: 'up0',
+          endPointId: 'up1',
+          construction: false,
+        },
+      },
+      dimensions: {
+        dLine: {
+          id: 'dLine',
+          kind: 'distance',
+          entityIds: ['ul0', 'rl0'],
+          value: 8,
+          locked: true,
+          reference: false,
+          labelOffsetMm: { x: 4, y: 20 },
+        },
+        dPoint: {
+          id: 'dPoint',
+          kind: 'distance',
+          entityIds: ['rp0', 'ul0'],
+          value: 8,
+          locked: true,
+          reference: false,
+          labelOffsetMm: { x: 4, y: 2 },
+        },
+        dRefOnly: {
+          id: 'dRefOnly',
+          kind: 'distance',
+          entityIds: ['ul0', 'rl0'],
+          value: 8,
+          locked: false,
+          reference: true,
+          labelOffsetMm: { x: 4, y: 25 },
+        },
+      },
+      constraints: {},
+    };
+    const next = { ...doc, nodes: { ...doc.nodes, [sketchNode.id]: sketchNode } };
+    const packed = packProjectArchive({ document: next, savedAt: 1 });
+    const reopened = unpackProjectArchive(packed).document;
+    const reopenedSketch = reopened.nodes['sk-ref-dim'];
+    expect(reopenedSketch?.kind).toBe('sketch');
+    if (reopenedSketch?.kind === 'sketch') {
+      expect(reopenedSketch.dimensions.dLine).toEqual(sketchNode.dimensions.dLine);
+      expect(reopenedSketch.dimensions.dPoint).toEqual(sketchNode.dimensions.dPoint);
+      expect(reopenedSketch.dimensions.dRefOnly).toEqual(sketchNode.dimensions.dRefOnly);
+    }
+  });
 });

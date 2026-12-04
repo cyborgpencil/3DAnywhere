@@ -97,6 +97,22 @@ function measureDistanceKinds(
       const b = resolvePoint(sketch.entities, e1.id, positions);
       return a && b ? roundCoordMm(distanceMm(a, b)) : null;
     }
+    if (e0.kind === 'line' && e1.kind === 'line') {
+      const refLine =
+        e1.reference === true && e0.reference !== true
+          ? e1
+          : e0.reference === true && e1.reference !== true
+            ? e0
+            : e1;
+      const sketchLine = refLine === e1 ? e0 : e1;
+      const s1 = resolvePoint(sketch.entities, sketchLine.startPointId, positions);
+      const s2 = resolvePoint(sketch.entities, sketchLine.endPointId, positions);
+      const r1 = resolvePoint(sketch.entities, refLine.startPointId, positions);
+      const r2 = resolvePoint(sketch.entities, refLine.endPointId, positions);
+      if (!s1 || !s2 || !r1 || !r2) return null;
+      const mid = { x: (s1.x + s2.x) / 2, y: (s1.y + s2.y) / 2 };
+      return roundCoordMm(pointToLineDistanceMm(mid, r1, r2));
+    }
     const pt = e0.kind === 'point' ? e0 : e1.kind === 'point' ? e1 : null;
     const ln = e0.kind === 'line' ? e0 : e1.kind === 'line' ? e1 : null;
     if (pt && ln) {

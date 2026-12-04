@@ -53,6 +53,7 @@ import {
 import { useRailAndViewChrome } from './useSketchViewChrome';
 import { useStep2Controller } from './useStep2Controller';
 import { useSketchOnFace } from './sketch-on-face/useSketchOnFace';
+import { DIMENSION_TOOL_ID } from '../../features/dimensions/src/index';
 
 function useUiBridgesAndBackNav(deps: {
   readonly runtime: AppRuntime;
@@ -99,6 +100,7 @@ function useUiBridgesAndBackNav(deps: {
     });
   }, [modelUi, pad]);
   useMoveChromeSync(move.open || split.open, uiState.setOpenMenu, pad.clearPad);
+  useReferenceDimensionAutoOpen(rt, pad);
   const handlers = useSketchToolHandlers({
     runtime,
     pad,
@@ -151,6 +153,33 @@ function commandSearchFor(
       ui.setOpenMenu('none');
     },
   };
+}
+
+function useReferenceDimensionAutoOpen(
+  rt: ReturnType<typeof useRuntimeSubscriptions>,
+  pad: ReturnType<typeof useNumberPadControls>,
+): void {
+  const isDimActive = rt.toolSnapshot.activeToolId === DIMENSION_TOOL_ID;
+  const dimType = rt.toolSnapshot.paramValues.dimType?.value;
+  const refPairKey =
+    isDimActive &&
+    dimType !== 'reference' &&
+    typeof rt.toolSnapshot.paramValues.refPairKey?.value === 'string'
+      ? rt.toolSnapshot.paramValues.refPairKey.value
+      : '';
+  const lastPairRef = useRef('');
+
+  useEffect(() => {
+    if (isDimActive && dimType === 'reference' && pad.padState?.fieldKey === 'value') {
+      pad.clearPad();
+    }
+    if (refPairKey && refPairKey !== lastPairRef.current) {
+      lastPairRef.current = refPairKey;
+      pad.openField('value');
+    } else if (!refPairKey) {
+      lastPairRef.current = '';
+    }
+  }, [dimType, isDimActive, pad, refPairKey]);
 }
 
 function useUiOverlayWiring(
