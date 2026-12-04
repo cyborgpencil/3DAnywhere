@@ -132,24 +132,29 @@ function initWorker(
   }
   state.nextId += 1;
   const requestId = `occt-init-${String(state.nextId)}`;
-  state.initPromise = (async () => {
+  const attempt = (async () => {
     const message: SpikeWorkerRequest = { kind: 'request', requestId, op: 'init' };
     state.worker.postMessage(message);
     const response = await waitFor(state, requestId, timeoutMs);
     if (response.kind === 'error') {
-      state.initPromise = null;
       if ('message' in response) {
         throw new Error(`OCCT worker init failed: ${response.message}`);
       }
       throw toKernelError(response);
     }
     if (response.kind !== 'result' || response.op !== 'init') {
-      state.initPromise = null;
       throw new Error('Unexpected OCCT worker init response');
     }
     return response.payload;
   })();
-  return state.initPromise;
+  // Any failure (error reply, timeout, worker error) clears the cached promise so the next
+  // Extrude or kernel call retries init instead of failing until a reload.
+  const guarded: Promise<SpikeInitResult> = attempt.catch((error: unknown) => {
+    if (state.initPromise === guarded) state.initPromise = null;
+    throw error;
+  });
+  state.initPromise = guarded;
+  return guarded;
 }
 
 function sendOp<Op extends KernelOpKind>(

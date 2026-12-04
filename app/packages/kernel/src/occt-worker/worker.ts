@@ -62,7 +62,19 @@ function readWasmMemoryBytes(): number {
   return wasmMemory.buffer.byteLength;
 }
 
-async function handleInit(): Promise<SpikeInitResult> {
+let initInFlight: Promise<SpikeInitResult> | null = null;
+
+/** Shares one WASM load between init requests (a retry after a slow first load joins it). */
+function handleInit(): Promise<SpikeInitResult> {
+  if (initInFlight === null) {
+    initInFlight = loadOcct().finally(() => {
+      initInFlight = null;
+    });
+  }
+  return initInFlight;
+}
+
+async function loadOcct(): Promise<SpikeInitResult> {
   if (initialized) {
     return { totalMs: 0, fetchMs: 0, compileMs: 0, initMs: 0, wasmBytes: 0 };
   }
