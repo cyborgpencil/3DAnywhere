@@ -1,23 +1,8 @@
-import {
-  useMemo,
-  useState,
-  useSyncExternalStore,
-  type PointerEvent as ReactPointerEvent,
-  type ReactElement,
-} from 'react';
-import { LazyOutlinerPanel } from '../panels/LazyPanels';
-import { lookAtPlaneFrame } from '../../../features/view-cube/src/index';
-import {
-  buildOutlinerRows,
-  setActiveComponentCommand,
-  setActiveSketchCommand,
-} from '../../../features/3d-view/src/outliner';
-import { buildOutlinerActions } from './outlinerActions';
-import type { AppRuntime } from '../runtime';
-import { getActivePlaneFrame } from '../sketchProjection';
+import { useState, useSyncExternalStore, type ReactElement } from 'react';
 import type { NodeId } from '@3da/core';
-
-const FOLD_X = 376;
+import { LazyOutlinerWorkspacePanel } from '../panels/LazyPanels';
+import { loadLazyPanels } from '../panels/panelsLoader';
+import type { AppRuntime } from '../runtime';
 
 export type OutlinerWorkspace = {
   readonly open: boolean;
@@ -28,73 +13,7 @@ export type OutlinerWorkspace = {
   readonly panel: ReactElement | null;
 };
 
-function selectNode(runtime: AppRuntime, nodeId: NodeId): void {
-  const node = runtime.store.getDocument().nodes[nodeId];
-  if (node?.kind === 'component') {
-    runtime.store.dispatch(setActiveComponentCommand(nodeId));
-    return;
-  }
-  if (node?.kind === 'sketch') {
-    runtime.store.dispatch(setActiveSketchCommand(nodeId));
-    runtime.setLockedFace(null);
-    const camera = runtime.store.getCamera();
-    runtime.store.setCamera(
-      lookAtPlaneFrame(camera, getActivePlaneFrame(runtime.store.getDocument())),
-    );
-  }
-}
-
-function bindHeaderDrag(
-  runtime: AppRuntime,
-  docked: boolean,
-  floatLeft: number,
-  floatTop: number,
-  setDocked: (value: boolean) => void,
-  setFloatLeft: (value: number) => void,
-  setFloatTop: (value: number) => void,
-): (event: ReactPointerEvent<HTMLDivElement>) => void {
-  return (event) => {
-    if (event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    const startX = event.clientX;
-    const startY = event.clientY;
-    const canvasWidth = runtime.getCanvasSize().width;
-    const originLeft = docked ? Math.max(16, canvasWidth - 86 - 276) : floatLeft;
-    const originTop = docked ? 56 : floatTop;
-    const cleanup = (): void => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('keydown', onKeyDown, true);
-    };
-    const move = (ev: PointerEvent): void => {
-      setDocked(false);
-      setFloatLeft(Math.max(0, originLeft + ev.clientX - startX));
-      setFloatTop(Math.max(0, originTop + ev.clientY - startY));
-    };
-    const up = (ev: PointerEvent): void => {
-      cleanup();
-      if (ev.clientX > FOLD_X) {
-        setDocked(true);
-      }
-    };
-    const onKeyDown = (ev: KeyboardEvent): void => {
-      if (ev.key !== 'Escape') return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      cleanup();
-      setDocked(docked);
-      setFloatLeft(floatLeft);
-      setFloatTop(floatTop);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('keydown', onKeyDown, true);
-  };
-}
-
-/** Owns Outliner open/dock state and maps tree actions onto the document store. */
+/** Owns Outliner open/dock state and renders the lazy-loaded Outliner panel when open. */
 export function useOutliner(runtime: AppRuntime): OutlinerWorkspace {
   const doc = useSyncExternalStore(runtime.store.subscribe, runtime.store.getDocument);
   const [open, setOpen] = useState(false);
@@ -107,46 +26,31 @@ export function useOutliner(runtime: AppRuntime): OutlinerWorkspace {
   const [menuId, setMenuId] = useState<NodeId | null>(null);
   const [renamingId, setRenamingId] = useState<NodeId | null>(null);
   const [renameValue, setRenameValue] = useState('');
-  const rows = useMemo(() => buildOutlinerRows(doc, search), [doc, search]);
-  const actions = buildOutlinerActions({
-    runtime,
-    selectedId: effectiveSelectedId,
-    setSelectedId,
-    setMenuId,
-    setRenamingId,
-    setRenameValue,
-    renameValue,
-    renamingId,
-    setOpen,
-    setDocked,
-    selectNode,
-    onHeaderPointerDown: bindHeaderDrag(
-      runtime,
-      docked,
-      floatLeft,
-      floatTop,
-      setDocked,
-      setFloatLeft,
-      setFloatTop,
-    ),
-  });
   const selectedSketchId =
     effectiveSelectedId !== null && doc.nodes[effectiveSelectedId]?.kind === 'sketch'
       ? effectiveSelectedId
       : null;
   const panel = open ? (
-    <LazyOutlinerPanel
-      rows={rows}
+    <LazyOutlinerWorkspacePanel
+      runtime={runtime}
+      doc={doc}
       selectedId={effectiveSelectedId}
       search={search}
       docked={docked}
       floatLeft={floatLeft}
       floatTop={floatTop}
+      menuId={menuId}
       renamingId={renamingId}
       renameValue={renameValue}
-      menuId={menuId}
-      onSearch={setSearch}
-      {...actions}
+      setSelectedId={setSelectedId}
+      setSearch={setSearch}
+      setDocked={setDocked}
+      setFloatLeft={setFloatLeft}
+      setFloatTop={setFloatTop}
+      setMenuId={setMenuId}
+      setRenamingId={setRenamingId}
+      setRenameValue={setRenameValue}
+      setOpen={setOpen}
     />
   ) : null;
   return {
@@ -154,7 +58,11 @@ export function useOutliner(runtime: AppRuntime): OutlinerWorkspace {
     selectedNodeId: effectiveSelectedId,
     selectedSketchId,
     toggle: () => {
-      setOpen((value) => !value);
+      setOpen((value) => {
+        const next = !value;
+        if (next) void loadLazyPanels().catch(() => undefined);
+        return next;
+      });
     },
     close: () => {
       setOpen(false);

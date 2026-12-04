@@ -8,25 +8,9 @@ import {
   type GizmoSnapMode,
 } from '@3da/render';
 import type { MoveAxisLabelOverlay, MoveGizmoHandleAnchors, MoveReadoutOverlay } from '@3da/ui';
+import { axisForHandle, primaryAxisFromDelta } from './moveGizmoAxis';
 
-export function axisForHandle(handle: GizmoHandleId | null): GizmoAxis | null {
-  if (handle === 'axis-x' || handle === 'plane-xy') return 'x';
-  if (handle === 'axis-y' || handle === 'plane-yz') return 'y';
-  if (handle === 'axis-z' || handle === 'plane-zx') return 'z';
-  return null;
-}
-
-export function primaryAxisFromDelta(
-  handle: GizmoHandleId | null,
-  deltaMm: Vec3Mm,
-): GizmoAxis | null {
-  const fromHandle = axisForHandle(handle);
-  if (fromHandle) return fromHandle;
-  if (Math.abs(deltaMm.x) > 1e-6) return 'x';
-  if (Math.abs(deltaMm.y) > 1e-6) return 'y';
-  if (Math.abs(deltaMm.z) > 1e-6) return 'z';
-  return null;
-}
+export { axisForHandle, primaryAxisFromDelta };
 
 function formatSignedValue(valueMm: number, units: UnitSettings): string {
   const display = mmToDisplay(valueMm, units.displayUnit);

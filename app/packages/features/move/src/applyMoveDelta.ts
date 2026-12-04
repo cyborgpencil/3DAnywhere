@@ -8,6 +8,7 @@ import {
 } from '@3da/core';
 import { isZeroDelta } from './geometry';
 import { planEntityMove, planPlaneMove, planSketchMove, planSolidMove } from './planners';
+import { isEmptyMoveSelection } from './selection';
 import {
   failure,
   type MoveEnv,
@@ -16,22 +17,6 @@ import {
   type MoveSelection,
   type MoveStep,
 } from './types';
-
-export const EMPTY_MOVE_SELECTION: MoveSelection = {
-  solids: [],
-  sketches: [],
-  planes: [],
-  entities: null,
-};
-
-export function isEmptyMoveSelection(selection: MoveSelection): boolean {
-  return (
-    selection.solids.length === 0 &&
-    selection.sketches.length === 0 &&
-    selection.planes.length === 0 &&
-    (selection.entities === null || selection.entities.entityIds.length === 0)
-  );
-}
 
 function plansFor(doc: ProjectDocument, selection: MoveSelection, delta: Vec3Mm, env: MoveEnv) {
   const plans: MovePlan[] = [];

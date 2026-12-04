@@ -6,7 +6,7 @@ import {
   type ProjectDocument,
 } from '@3da/core';
 import type { Kernel, KernelMeshData, RebuildResult, TessellationQuality } from '@3da/kernel';
-import { prepareKernelInput } from './buildKernelProfiles';
+import { getLoadedModelEngine, loadModelEngine } from './modelEngineLoader';
 
 export type BodyMeshView = {
   readonly handleId: string;
@@ -69,6 +69,12 @@ function notifyRebuild(state: RebuildState): void {
   for (const listener of [...state.listeners]) listener();
 }
 
+function isStale(state: RebuildState, mine: number, kind: 'commit' | 'preview'): boolean {
+  return (
+    state.disposed || mine !== (kind === 'commit' ? state.generation : state.previewGeneration)
+  );
+}
+
 async function committedRebuild(
   state: RebuildState,
   store: DocumentStore,
@@ -76,15 +82,26 @@ async function committedRebuild(
   quality: TessellationQuality,
 ): Promise<RebuildResult> {
   const mine = (state.generation += 1);
+  const engine = getLoadedModelEngine() ?? (await loadModelEngine());
+  if (isStale(state, mine, 'commit')) {
+    return (
+      state.lastResult ?? {
+        status: 'ok',
+        shapes: [],
+        featureReports: [],
+        rolledBackToLastGood: false,
+      }
+    );
+  }
   const doc = store.getDocument();
   const component = getComponentNode(doc, doc.activeComponentId);
   const features = activeFeatures(doc);
-  const input = prepareKernelInput(doc, features);
+  const input = engine.prepareKernelInput(doc, features);
   const result = await kernel.rebuild(
     { features: input.features, profiles: input.profiles, rollback: component?.rollback },
     { lane: 'commit' },
   );
-  if (state.disposed || mine !== state.generation) return result;
+  if (isStale(state, mine, 'commit')) return result;
   state.lastResult = result;
   state.errorMessage = result.error?.message ?? null;
   if (result.shapes.length > 0) {
@@ -115,14 +132,18 @@ async function previewRebuild(
   quality: TessellationQuality,
 ): Promise<readonly BodyMeshView[]> {
   const mine = (state.previewGeneration += 1);
+  const engine = getLoadedModelEngine() ?? (await loadModelEngine());
+  if (isStale(state, mine, 'preview')) {
+    return state.previewMeshes ?? [];
+  }
   const doc = store.getDocument();
   const component = getComponentNode(doc, doc.activeComponentId);
-  const input = prepareKernelInput(doc, features);
+  const input = engine.prepareKernelInput(doc, features);
   const result = await kernel.rebuild(
     { features: input.features, profiles: input.profiles, rollback: component?.rollback },
     { lane: 'preview' },
   );
-  if (state.disposed || mine !== state.previewGeneration) {
+  if (isStale(state, mine, 'preview')) {
     return state.previewMeshes ?? [];
   }
   if (result.status === 'ok') {

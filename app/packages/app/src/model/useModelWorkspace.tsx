@@ -8,7 +8,7 @@ import {
 } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type { MoveFieldKey, SelectionFilterState, TimelineStripProps } from '@3da/ui';
-import { detectSketchProfiles } from '@3da/sketch';
+import { detectOpenChainPolylinesMm, detectSketchProfiles } from '@3da/sketch';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
 import { findSketchForExtrude } from '../../../features/extrude/src/index';
 import { isNodeShown } from '../../../features/3d-view/src/outliner';
@@ -18,13 +18,13 @@ import {
   subscribeImportedBodies,
 } from '../files/importRegistry';
 import type { AppRuntime } from '../runtime';
+import { loadModelEngine } from './modelEngineLoader';
 import {
   buildModelWorkspaceView,
   type ExtrudePadBindings,
   type MovePadBindings,
 } from './modelWorkspaceView';
 import type { BodyMeshView } from './rebuildController';
-import { sketchHasOpenChains } from './buildKernelProfiles';
 import { rebuildSignature, shouldAutoRebuild, type RebuildTrigger } from './rebuildSignature';
 import { useExtrudeSession } from './useExtrudeSession';
 import { useModelSubscriptions } from './useModelSubscriptions';
@@ -103,7 +103,10 @@ export function sketchCanExtrude(runtime: AppRuntime, sketchId: NodeId | null): 
   if (sketchId === null) return false;
   const sketch = runtime.store.getDocument().nodes[sketchId];
   if (sketch?.kind !== 'sketch') return false;
-  return detectSketchProfiles(sketch).profiles.length > 0 || sketchHasOpenChains(sketch);
+  return (
+    detectSketchProfiles(sketch).profiles.length > 0 ||
+    detectOpenChainPolylinesMm(sketch).length > 0
+  );
 }
 
 /** True when the sketch is open: no closed profile but at least one open chain. */
@@ -248,6 +251,11 @@ export function useModelWorkspace(
   // Move rows alone never start the kernel: only extrude and cut features build solids.
   const geometryCount = features.filter((feature) => feature.kind !== 'move').length;
   useAutoRebuild(s.doc, s.model.rebuild, geometryCount);
+  useEffect(() => {
+    if (s.doc.activeSketchId === null) {
+      void loadModelEngine().catch(() => undefined);
+    }
+  }, [s.doc.activeSketchId]);
 
   const imported = useSyncExternalStore(subscribeImportedBodies, getImportedBodies);
   const solids = useMemo(

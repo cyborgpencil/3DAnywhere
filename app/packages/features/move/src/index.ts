@@ -1,4 +1,5 @@
-export { EMPTY_MOVE_SELECTION, applyMoveDelta, isEmptyMoveSelection } from './applyMoveDelta';
+export { applyMoveDelta } from './applyMoveDelta';
+export { EMPTY_MOVE_SELECTION, isEmptyMoveSelection } from './selection';
 export { describeMoveSelection } from './describe';
 export { collectMovedPointIds } from './entityMove';
 export {

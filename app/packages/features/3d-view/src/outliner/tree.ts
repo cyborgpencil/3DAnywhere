@@ -21,22 +21,6 @@ export type OutlinerRow = {
 
 const DUPLICATABLE = new Set(['component', 'folder', 'sketch']);
 
-export function isNodeShown(doc: ProjectDocument, nodeId: NodeId): boolean {
-  let current = doc.nodes[nodeId];
-  const seen = new Set<NodeId>();
-  while (current) {
-    if (!current.visible) {
-      return false;
-    }
-    if (current.parentId === null || seen.has(current.id)) {
-      return true;
-    }
-    seen.add(current.id);
-    current = doc.nodes[current.parentId];
-  }
-  return false;
-}
-
 function canDeleteNode(doc: ProjectDocument, node: DocumentNode): boolean {
   if (node.locked || node.parentId === null) {
     return false;

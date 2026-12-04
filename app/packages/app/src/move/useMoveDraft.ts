@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { displayToMm, mmToDisplay, type Vec3Mm } from '@3da/core';
+import { displayToMm, mmToDisplay } from '@3da/core';
 import type { NumberPadFieldSpec } from '@3da/ui';
-import { planeToWorldDelta, sketchPlane } from '../../../features/move/src/index';
 import type { AppRuntime } from '../runtime';
 import type { CustomNumberPadBridge } from '../useSketchNumberPad';
 
@@ -22,13 +21,6 @@ const LABEL_OF: Readonly<Record<AxisKey, string>> = {
 
 export function isMoveAxisKey(key: string): key is AxisKey {
   return key === 'move-x' || key === 'move-y' || key === 'move-z';
-}
-
-/** The typed distance as a world vector: sketch-plane X / Y inside a sketch, X / Y / Z outside. */
-export function draftToWorldDelta(runtime: AppRuntime, draft: MoveDraft): Vec3Mm {
-  const doc = runtime.store.getDocument();
-  const plane = doc.activeSketchId === null ? null : sketchPlane(doc, doc.activeSketchId);
-  return plane === null ? draft : planeToWorldDelta(plane, { x: draft.x, y: draft.y });
 }
 
 export function isZeroDraft(draft: MoveDraft, inSketch: boolean): boolean {

@@ -1,19 +1,16 @@
 import { useCallback, useEffect } from 'react';
 import { displayToMm, type CameraState, type ProjectDocument, type Vec3Mm } from '@3da/core';
-import {
-  computeGizmoDragDelta,
-  computeGizmoHandleStartHit,
-  resolveSnapStepMm,
-  type GizmoAxis,
-  type GizmoHandleId,
-  type GizmoModifiers,
-  type GizmoSnapMode,
-  type ModelSelectionRef,
-  type WorldSolidMesh,
+import type {
+  GizmoAxis,
+  GizmoHandleId,
+  GizmoModifiers,
+  GizmoSnapMode,
+  ModelSelectionRef,
+  WorldSolidMesh,
 } from '@3da/render';
 import { parseNumberPadValue } from '@3da/ui';
 import { getLoadedWorldView, loadWorldView } from '../world/worldViewLoader';
-import { axisForHandle } from './moveGizmoFormat';
+import { axisForHandle } from './moveGizmoAxis';
 
 export const ZERO_DELTA: Vec3Mm = { x: 0, y: 0, z: 0 };
 export const NO_MODS: GizmoModifiers = { ctrl: false, shift: false };
@@ -113,9 +110,9 @@ export function useDragKeyboardCapture(args: {
         void loadWorldView().catch(() => undefined);
         return;
       }
-      const step = resolveSnapStepMm(args.snapMode, args.gridSizeMm, modifiers);
+      const step = mod.resolveSnapStepMm(args.snapMode, args.gridSizeMm, modifiers);
       args.setDeltaSync(
-        computeGizmoDragDelta({
+        mod.computeGizmoDragDelta({
           handle: drag.handle,
           startDeltaMm: drag.startDeltaMm,
           startHitWorldMm: drag.startHitWorldMm,
@@ -215,7 +212,7 @@ function startGizmoDrag(
     viewport: args.viewport,
   });
   if (!hit) return false;
-  const startHit = computeGizmoHandleStartHit({
+  const startHit = mod.computeGizmoHandleStartHit({
     handle: hit,
     ray: mod.screenRayAt(point, args.camera, args.viewport),
     pivotMm: args.currentPivotMm,
@@ -255,9 +252,9 @@ function updateGizmoDrag(
     void loadWorldView().catch(() => undefined);
     return;
   }
-  const step = resolveSnapStepMm(args.snapMode, args.gridSizeMm, mods);
+  const step = mod.resolveSnapStepMm(args.snapMode, args.gridSizeMm, mods);
   args.setDeltaSync(
-    computeGizmoDragDelta({
+    mod.computeGizmoDragDelta({
       handle: drag.handle,
       startDeltaMm: drag.startDeltaMm,
       startHitWorldMm: drag.startHitWorldMm,

@@ -137,7 +137,14 @@ describe('worldViewLoader', () => {
     expect(typeof mod.pickWorldSolid).toBe('function');
     expect(typeof mod.boxSelectWorldSolids).toBe('function');
     expect(typeof mod.computeGizmoScreenLayout).toBe('function');
+    expect(typeof mod.computeGizmoDragDelta).toBe('function');
+    expect(typeof mod.computeGizmoHandleStartHit).toBe('function');
+    expect(typeof mod.computeSelectionPivot).toBe('function');
+    expect(typeof mod.resolveSnapStepMm).toBe('function');
     expect(typeof mod.pickGizmoHandle).toBe('function');
     expect(typeof mod.screenRayAt).toBe('function');
+    expect(typeof mod.buildGizmoAnchors).toBe('function');
+    expect(typeof mod.buildGizmoLabels).toBe('function');
+    expect(typeof mod.buildMoveReadout).toBe('function');
   });
 });

@@ -24,3 +24,4 @@ export {
   ToolPill,
   ToolPopup,
 } from '@3da/ui';
+export { OutlinerWorkspacePanel } from '../outliner/OutlinerWorkspacePanel';

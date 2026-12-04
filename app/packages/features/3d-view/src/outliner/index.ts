@@ -1,11 +1,11 @@
 export {
   buildOutlinerRows,
   canReparentKind,
-  isNodeShown,
   addTargetId,
   type OutlinerRow,
   type OutlinerConstraintRow,
 } from './tree';
+export { isNodeShown } from './visibility';
 export {
   addFolder,
   addComponent,

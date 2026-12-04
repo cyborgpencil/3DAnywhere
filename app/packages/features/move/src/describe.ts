@@ -1,5 +1,4 @@
 import type { ProjectDocument } from '@3da/core';
-import { collectMovedPointIds } from './entityMove';
 import type { MoveSelection } from './types';
 
 function nameOf(doc: ProjectDocument, id: string): string | null {
@@ -33,6 +32,3 @@ export function describeMoveSelection(doc: ProjectDocument, selection: MoveSelec
   const [first] = names;
   return names.length === 1 && first !== undefined ? first : `${String(names.length)} objects`;
 }
-
-/** Points that a set of entity ids moves (lines, arcs and circles bring their points along). */
-export { collectMovedPointIds };

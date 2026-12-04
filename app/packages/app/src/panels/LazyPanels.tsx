@@ -45,6 +45,7 @@ export const LazyMovePanel = makeLazyPanel('MovePanel');
 export const LazyNewSketchPanel = makeLazyPanel('NewSketchPanel');
 export const LazyNumberPad = makeLazyPanel('NumberPad');
 export const LazyOutlinerPanel = makeLazyPanel('OutlinerPanel');
+export const LazyOutlinerWorkspacePanel = makeLazyPanel('OutlinerWorkspacePanel');
 export const LazyRenameProjectDialog = makeLazyPanel('RenameProjectDialog');
 export const LazySelectionFilters = makeLazyPanel('SelectionFilters');
 export const LazySettingsMenu = makeLazyPanel('SettingsMenu');

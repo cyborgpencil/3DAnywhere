@@ -9,6 +9,8 @@ import {
 import { attachCanvasInput } from '@3da/input';
 import { attachSvgCanvasDrop } from './files/svgSession';
 import { SketchScreen, type RecoveryPromptProps } from '@3da/ui';
+import { scheduleModelEnginePreload } from './model/modelEngineLoader';
+import { scheduleMoveFeaturePreload } from './move/moveFeatureLoader';
 import { schedulePanelsPreload } from './panels/panelsLoader';
 import { SketchScreenPanels } from './panels/SketchScreenPanels';
 import type { PwaUpdateController } from './pwaUpdate';
@@ -109,6 +111,8 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
   }, [controller]);
 
   useEffect(() => schedulePanelsPreload(), []);
+  useEffect(() => scheduleMoveFeaturePreload(), []);
+  useEffect(() => scheduleModelEnginePreload(), []);
 
   useEffect(() => {
     activeRuntime.launch.connect();

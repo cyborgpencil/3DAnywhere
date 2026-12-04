@@ -159,6 +159,7 @@ describe('panelsLoader and LazyPanels', () => {
     expect(typeof mod.MovePanel).toBe('function');
     expect(typeof mod.FeaturesPanel).toBe('function');
     expect(typeof mod.OutlinerPanel).toBe('function');
+    expect(typeof mod.OutlinerWorkspacePanel).toBe('function');
     expect(typeof mod.SettingsMenu).toBe('function');
     expect(typeof mod.FilesMenu).toBe('function');
     expect(typeof mod.ShowMenu).toBe('function');

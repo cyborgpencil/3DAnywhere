@@ -16,7 +16,8 @@ import {
   type NodeId,
   type ProjectDocument,
 } from '@3da/core';
-import { addTargetId, canReparentKind, isNodeShown } from './tree';
+import { addTargetId, canReparentKind } from './tree';
+import { isNodeShown } from './visibility';
 
 function uniqueName(doc: ProjectDocument, parentId: NodeId, prefix: string): string {
   const parent = doc.nodes[parentId];

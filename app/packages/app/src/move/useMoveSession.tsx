@@ -9,7 +9,6 @@ import {
 import { getSketchNode, type NodeId, type ProjectDocument, type ToolEvent } from '@3da/core';
 import { describeBlockedMove } from '../../../features/close-gap/src/index';
 import {
-  applyMoveDelta,
   describeMoveSelection,
   isEmptyMoveSelection,
   type MoveFailure,
@@ -17,15 +16,10 @@ import {
 } from '../../../features/move/src/index';
 import type { AppRuntime } from '../runtime';
 import type { CustomNumberPadBridge, useNumberPadControls } from '../useSketchNumberPad';
+import { getLoadedMoveFeature, loadMoveFeature, type MoveFeatureModule } from './moveFeatureLoader';
 import { readMoveSelection, type MoveSelectionSources } from './moveSelection';
 import { renderMovePanel } from './renderMovePanel';
-import {
-  ZERO_DRAFT,
-  draftToWorldDelta,
-  isZeroDraft,
-  useMoveDraft,
-  type MoveDraft,
-} from './useMoveDraft';
+import { ZERO_DRAFT, isZeroDraft, useMoveDraft, type MoveDraft } from './useMoveDraft';
 import { useMoveEntityPicks } from './useMoveEntityPicks';
 
 export type MoveSession = {
@@ -75,6 +69,7 @@ function moveHint(doc: ProjectDocument, selection: MoveSelection, inSketch: bool
 
 type Lifecycle = {
   readonly openRef: { current: boolean };
+  readonly applyingRef: { current: boolean };
   readonly setOpen: (open: boolean) => void;
   readonly setBlocked: (hint: string | null) => void;
   readonly setEntityIds: (ids: readonly NodeId[]) => void;
@@ -83,17 +78,80 @@ type Lifecycle = {
   readonly selectionRef: { readonly current: MoveSelection };
 };
 
+function commitMoveWithModule(
+  mod: MoveFeatureModule,
+  runtime: AppRuntime,
+  draft: MoveDraft,
+  selection: MoveSelection,
+  close: () => void,
+  setBlocked: (hint: string | null) => void,
+  showToast: (text: string, tone?: 'success' | 'warn') => void,
+): void {
+  const env = { store: runtime.store, solver: runtime.solver, nextId: runtime.nextId };
+  const delta = mod.draftToWorldDelta(runtime, draft);
+  const result = mod.applyMoveDelta(selection, delta, env);
+  if (result.ok) {
+    showToast(`Moved · ${describeMoveSelection(runtime.store.getDocument(), selection)}`);
+    close();
+    return;
+  }
+  const detail = blockedHint(runtime, result);
+  setBlocked(detail);
+  showToast(detail, 'warn');
+}
+
+function executeMoveApply(deps: UseMoveSessionDeps, state: Lifecycle, close: () => void): void {
+  const { runtime, showToast } = deps;
+  const { openRef, applyingRef, setBlocked, draftRef, selectionRef } = state;
+  if (!openRef.current) return;
+  const loaded = getLoadedMoveFeature();
+  if (loaded) {
+    commitMoveWithModule(
+      loaded,
+      runtime,
+      draftRef.current,
+      selectionRef.current,
+      close,
+      setBlocked,
+      showToast,
+    );
+    return;
+  }
+  if (applyingRef.current) return;
+  applyingRef.current = true;
+  void loadMoveFeature().then(
+    (mod) => {
+      applyingRef.current = false;
+      if (!openRef.current) return;
+      commitMoveWithModule(
+        mod,
+        runtime,
+        draftRef.current,
+        selectionRef.current,
+        close,
+        setBlocked,
+        showToast,
+      );
+    },
+    () => {
+      applyingRef.current = false;
+      showToast('Move tool could not be loaded', 'warn');
+    },
+  );
+}
+
 /** Start, apply and cancel for the Move card (all read the latest selection and draft by ref). */
 function useMoveLifecycle(deps: UseMoveSessionDeps, state: Lifecycle) {
   const { runtime, showToast } = deps;
-  const { openRef, setOpen, setBlocked, setEntityIds, setDraft } = state;
+  const { openRef, applyingRef, setOpen, setBlocked, setEntityIds, setDraft } = state;
   const close = useCallback(() => {
     openRef.current = false;
+    applyingRef.current = false;
     setOpen(false);
     setBlocked(null);
     setEntityIds([]);
     setDraft(ZERO_DRAFT);
-  }, [openRef, setBlocked, setDraft, setEntityIds, setOpen]);
+  }, [applyingRef, openRef, setBlocked, setDraft, setEntityIds, setOpen]);
 
   const start = useCallback(() => {
     if (openRef.current) return;
@@ -109,6 +167,7 @@ function useMoveLifecycle(deps: UseMoveSessionDeps, state: Lifecycle) {
       showToast('Select something to move', 'warn');
       return;
     }
+    void loadMoveFeature().catch(() => undefined);
     setEntityIds(seed);
     setDraft(ZERO_DRAFT);
     setBlocked(null);
@@ -117,20 +176,8 @@ function useMoveLifecycle(deps: UseMoveSessionDeps, state: Lifecycle) {
   }, [deps, openRef, runtime, setBlocked, setDraft, setEntityIds, setOpen, showToast]);
 
   const apply = useCallback(() => {
-    if (!openRef.current) return;
-    const env = { store: runtime.store, solver: runtime.solver, nextId: runtime.nextId };
-    const delta = draftToWorldDelta(runtime, state.draftRef.current);
-    const selection = state.selectionRef.current;
-    const result = applyMoveDelta(selection, delta, env);
-    if (result.ok) {
-      showToast(`Moved · ${describeMoveSelection(runtime.store.getDocument(), selection)}`);
-      close();
-      return;
-    }
-    const detail = blockedHint(runtime, result);
-    setBlocked(detail);
-    showToast(detail, 'warn');
-  }, [close, openRef, runtime, setBlocked, showToast, state.draftRef, state.selectionRef]);
+    executeMoveApply(deps, state, close);
+  }, [close, deps, state]);
 
   const cancel = useCallback((): boolean => {
     if (!openRef.current) return false;
@@ -152,6 +199,7 @@ export function useMoveSession(deps: UseMoveSessionDeps): MoveSession {
   const [open, setOpen] = useState(false);
   const [blocked, setBlocked] = useState<string | null>(null);
   const openRef = useRef(false);
+  const applyingRef = useRef(false);
   const inSketch = doc.activeSketchId !== null;
   const inSketchRef = useRef(inSketch);
   inSketchRef.current = inSketch;
@@ -167,6 +215,7 @@ export function useMoveSession(deps: UseMoveSessionDeps): MoveSession {
   selectionRef.current = selection;
   const { start, apply, cancel } = useMoveLifecycle(deps, {
     openRef,
+    applyingRef,
     setOpen,
     setBlocked,
     setEntityIds: picks.setEntityIds,
