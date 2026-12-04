@@ -13,7 +13,7 @@ from sketch_tools_kit import note as _note, EXTRA_CSS
 
 TQ, OR = '#2ec4c6', '#ff8a3d'
 
-# ---------- guesses used by the drawing (all listed in GUESSES.txt) ----------
+# ---------- guesses used by the drawing (all listed in DESIGN.md §15, Solid tools) ----------
 S, C = 5.6, (672, 436)           # mesh frames zoom a little closer than the 4.2 px/mm of the Part frames
 BOX = (3, 3, 2, 48, 48, 32)      # Mesh 1: 3 x 3 x 2 segments, 48 x 48 x 32 mm, 16 mm cells
 BRACKET_OFF = (-104, 4, 0)       # the Part 1 bracket sits to the left, dimmed (locked) in Mesh Mode

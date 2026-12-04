@@ -477,7 +477,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 
 ### Open questions
 
-- **Solid tools (2026-12-04; frames `solid-01` to `-08`, `design/solid-tools/`; the owner lifted the design-only hold on 2026-12-04 and asked for a build, so the defaults below are the working guesses until answered):**
+- **Solid tools (2026-12-04; frames `solid-01` to `-09`, `design/solid-tools/`; the owner lifted the design-only hold on 2026-12-04 and asked for a build, so the defaults below are the working guesses until answered):**
   - Card and preview guesses: Boolean shows the real result with the tool as an orange dashed ghost (turquoise = target); one OK adds one timeline row and one undo step; Extrude's Result row stays as the quick path; Union of non-touching bodies applies with a warning (compound result).
   - **No Boolean between a mesh and a solid** (guess, matches the approved Mesh Mode rule); convert the solid to a mesh copy first.
   - Keys are bound only when the tool is built and listed in §14 (Part mode only): `B` Boolean first.
@@ -505,6 +505,9 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
   - Q22. Design folder name `design/solid-tools/` and one feature module per tool (`features/boolean`, `features/fillet`, …)? Default: yes.
   - Q23. Where does Hole get its placement points (click on face, or sketch points first)? Default: click on a face; sketch points later.
   - Q24. Do these tools need 3MF / STEP changes? Default: no.
+  - Q25. Hole (frame `solid-09`): Type Simple first, with Counterbore and Countersink rows added in the same tool? Default: all three in v1, Simple selected.
+  - Q26. Hole default diameter 6.40 mm (M6 clearance) and Depth Through all? Default: yes.
+  - Q27. One Hole feature cuts all its points as one timeline row and one undo step, with the points stored in the face's plane? Default: yes.
 
 - **Measure visuals (2026-12-04, guesses to confirm; frames `design/measure/`):** (1) amber `#f2c94c` for every measure mark; (2) the result stays until Esc or a new measure, never saved, no undo step; (3) the readout pill sits under the status pill (frames draw it in its place); (4) angle from the sketch X axis, −180° to 180°, one decimal, ΔX / ΔY legs hidden under 14 px; (5) edge length, face area and line-to-line angle wait for edge and face picking; (6) the overlay is a lazy chunk.
 - **Mode drop-down (2026-12-04, guesses to confirm; frames `design/mode-dropdown/`):** (1) Alt+1 / Alt+2 / Alt+3 switch Sketch / Part / Mesh (plain 1 / 2 / 3 stay free for Vertex / Edge / Face; some Linux browsers also use Alt+1..3 for tabs); (2) a small uppercase "Mode" label above the button; (3) Mesh listed but disabled with "Coming soon" and the tooltip "Mesh mode: coming soon (needs mesh selection first)"; (4) menu keys: Down / Up open, arrows skip disabled items, Home / End, Enter or Space picks, Esc or a click outside closes; (5) switching behaves exactly like the old toggle; (6) the menu (214 px) opens below the button over the canvas. The three-way switch drawn in `mesh-mode-01` is replaced by this drop-down.

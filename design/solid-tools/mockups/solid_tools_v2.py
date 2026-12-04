@@ -302,7 +302,7 @@ f3 = pg(grid(S3, C3), bracket_dim(.30, 4.2, (520, 440), (0, 0, 0)), vox_svg(mres
         label_c(int(mt_top[0]) + 16, int(mt_top[1]) - 24, '<span style="font-weight:700;color:#ff8a3d">Tool</span> · Mesh 2 · 16 × 16 × 32 mm', OR),
         panel('Mesh 1, Mesh 2', 'Mesh Boolean', mbody),
         *shell2('Bracket · Mesh · <b>Boolean</b> · Subtract · Mesh 1 − Mesh 2', rail_mesh2(on='Boolean'), rmesh(),
-                note(116, 450, 1, 'Same card as the solid Boolean, so one habit. It runs a mesh Boolean (Manifold, frame notes in GUESSES.txt) and is a destructive edit: one undo step, no timeline row.', 255),
+                note(116, 450, 1, 'Same card as the solid Boolean, so one habit. It runs a mesh Boolean (Manifold; guesses in DESIGN §15) and is a destructive edit: one undo step, no timeline row.', 255),
                 note(900, 250, 2, 'The check line says whether both meshes are watertight (closed). A mesh with holes cannot be Boolean-ed: the card shows ✗ and the count of open edges instead.', 245),
                 note(900, 385, 3, 'Part 1 stays dimmed and locked: no Boolean between a mesh and a solid. Convert the solid to a mesh first (copy), as in the Mesh Mode frames.', 250),
                 slider_r=False))
@@ -408,7 +408,7 @@ f7 = pg(grid(S7, C7), part_svg('lit', OBLIQUE, S7, C7, solids=BRACKET, grid=Fals
         panel('Part 1 · Extrude 1', 'Fillet 1', fbody),
         sel_part('Edge', left=372),
         *shell2('Bracket · Part · <b>Fillet</b> · 3 edges · type a radius', rail_part(grp='Modify'), None,
-                note(116, 405, 1, '<b>Chamfer</b> uses this same card: Distance instead of Radius, and a Type row: Equal, Two distances, Distance + angle. Shell, Draft and Hole follow the same pattern (see GUESSES.txt for their rows).', 255),
+                note(116, 405, 1, '<b>Chamfer</b> uses this same card: Distance instead of Radius, and a Type row: Equal, Two distances, Distance + angle. Shell and Draft follow the same pattern; Hole has its own frame (solid-09).', 255),
                 note(900, 190, 2, 'Pick edges with the Edge filter on (shown). Shift+click adds, Ctrl+click toggles. Picked edges are turquoise; the hovered edge is white. The tinted bands preview the rounds.', 250),
                 note(900, 340, 3, 'The fillet stores its edges as "feature + role" references. If an earlier edit makes one vanish, the Fillet row shows an error and you re-pick (AGENTS §2 step 4).', 250)))
 FRAMES['solid-07-fillet-panel'] = f7
@@ -437,6 +437,37 @@ f8 = pg(grid(S8, C8), seed, ghosts, arr,
                 note(900, 350, 3, '<b>Circular pattern</b> has Axis, Count and Angle (Full or Total) instead of Direction and Spacing. <b>Mirror</b> has a plane and Keep original.', 250)))
 FRAMES['solid-08-linear-pattern'] = f8
 
+
+# ================= 09: Hole (click points on a planar face) =================
+S9, C9 = 4.2, (700, 410)
+def circ3(cx, cy, z, r, n=36):
+    return [(cx + r * math.cos(2 * math.pi * k / n), cy + r * math.sin(2 * math.pi * k / n), z) for k in range(n)]
+HZ = 12
+holes = [(-20, -8), (20, -8)]
+hsvg = ''
+for i, (hx, hy) in enumerate(holes):
+    hsvg += poly3(circ3(hx, hy, HZ, 3.2), S9, C9, '#15181b', .92, TQ, 2.0)
+    hsvg += poly3(circ3(hx, hy, HZ - 12, 3.2), S9, C9, OR, .0, OR, 1.2, dash='4 3')
+    hsvg += line3((hx - 3.2, hy, HZ), (hx - 3.2, hy, 0), S9, C9, OR, 1.2, dash='4 3') + line3((hx + 3.2, hy, HZ), (hx + 3.2, hy, 0), S9, C9, OR, 1.2, dash='4 3')
+hov9 = poly3(circ3(0, 4, HZ, 3.2), S9, C9, '#ffffff', .10, '#ffffff', 1.4, dash='3 3')
+hl = at((-20, -8, HZ), S9, C9)
+cur = at((0, 4, HZ), S9, C9)
+hbody = (
+    '<div class="row">Type' + seg(['Simple', 'Counterbore', 'Countersink'], 'Simple') + '</div>'
+    + frow('Diameter', '6.40 mm', True)
+    + '<div class="row">Depth' + seg(['Through all', 'Distance'], 'Through all') + '</div>'
+    + '<div class="row">Points<div style="flex:1;text-align:right">' + pick('Point 1', TQ) + pick('Point 2', TQ) + pick_add('+ click face') + '</div></div>'
+    + '<div class="res">Holes <b>2</b> on <b>Extrude 1 top face</b> · Ø 6.40 mm through<br>Click more points on the same face; type X / Y in the point chip to place exactly.</div>')
+f9 = pg(grid(S9, C9), part_svg('lit', OBLIQUE, S9, C9, solids=BRACKET, grid=False), hsvg, hov9,
+        label_c(int(hl[0]) - 70, int(hl[1]) - 48, '<span style="color:#ff8a3d;font-weight:700">Ø 6.40 mm</span> · through'),
+        label_c(int(cur[0]) - 10, int(cur[1]) - 44, 'X 0.00 · Y 4.00 mm', color='#ffffff'),
+        panel('Part 1 · Extrude 1', 'Hole 1', hbody),
+        sel_part('Face', left=372),
+        *shell2('Bracket · Part · <b>Hole</b> · click points on a planar face', rail_part(grp='Create'), None,
+                note(116, 450, 1, 'Hole is in the <b>Create</b> group with no key (H is Hide). Click points on one planar face; each click adds a hole there. Counterbore and Countersink add their own size rows.', 255),
+                note(900, 190, 2, 'Placed holes show turquoise rims and an orange dashed bore. The hovered spot shows a white dashed preview with live X / Y on the face.', 250),
+                note(900, 340, 3, 'The face is stored as feature + role (ARCHITECTURE §18 item 28); point positions are in that face\'s plane. One OK adds one Hole row (one cut of all holes).', 250)))
+FRAMES['solid-09-hole-panel'] = f9
 
 def render():
     CHROME = shutil.which('google-chrome') or shutil.which('chromium')
