@@ -1,0 +1,84 @@
+/* Part-mode selection bar (design/mesh-mode/mockups/mesh-mode-02..04 frames). */
+.selection-bar {
+  position: absolute;
+  left: 350px;
+  top: 62px;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  box-shadow: 0 8px 24px #0009;
+  color: var(--color-text);
+  font-size: 12.5px;
+  pointer-events: auto;
+}
+
+.selection-bar__label {
+  color: var(--color-dim);
+  font-size: 11px;
+}
+
+.selection-bar__seg {
+  display: flex;
+  background: var(--color-bg);
+  border-radius: 8px;
+  padding: 2px;
+}
+
+.selection-bar__seg button {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.selection-bar__seg button.is-sel {
+  background: var(--color-panel-2);
+  color: var(--color-text);
+}
+
+.selection-bar__kb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  margin-left: 5px;
+  padding: 0 4px;
+  border: 1px solid var(--color-line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  font-size: 10px;
+  background: var(--color-bg);
+  box-sizing: border-box;
+}
+
+/* Multi stands in for Shift+click on touch; mouse and pen users have Shift. */
+.selection-bar__seg button.selection-bar__multi {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .selection-bar__seg button.selection-bar__multi {
+    display: inline-flex;
+  }
+}
+
+/* Narrow screens: centre the bar under the status pill. */
+@media (max-width: 900px) {
+  .selection-bar {
+    left: 50%;
+    top: 52px;
+    transform: translateX(-50%);
+  }
+}

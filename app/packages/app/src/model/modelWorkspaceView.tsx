@@ -4,6 +4,7 @@ import type {
   ModelSelectMode,
   MoveFieldKey,
   NumberPadKey,
+  SelectionBarMode,
   SelectionFilterState,
   TimelineFeatureStatus,
   TimelineStripProps,
@@ -11,7 +12,7 @@ import type {
 import type { ReactElement } from 'react';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
 import {
-  ModelFilterRail,
+  ModelSelectionBar,
   ModelSelectChrome,
   ModelWorkspaceChrome,
   MovePanelChrome,
@@ -85,10 +86,14 @@ export type ModelViewBindings = {
   readonly hoveredSolids: readonly ModelSelectionRef[];
   readonly setHoveredSolids: (next: ModelSelectionRef[]) => void;
   readonly filters: SelectionFilterState;
+  readonly selectMode: SelectionBarMode;
+  readonly xray: boolean;
   readonly setSelectedSolids: (fn: (current: ModelSelectionRef[]) => ModelSelectionRef[]) => void;
   readonly appMode: 'sketch' | '3d-view' | 'model';
   readonly setAppMode: (mode: 'sketch' | '3d-view' | 'model') => void;
-  readonly onToggleFilter: (key: keyof SelectionFilterState) => void;
+  readonly onSelectMode: (mode: SelectionBarMode) => void;
+  readonly onToggleBodyMode: () => void;
+  readonly onToggleXray: () => void;
   readonly onToggleMulti: () => void;
   readonly onExtrudeTap: () => void;
   readonly hasExtrudeProfile: boolean;
@@ -134,7 +139,11 @@ function createModelChromeRenderer(v: ModelViewBindings) {
 
 function sameSolidRef(a: ModelSelectionRef, b: ModelSelectionRef): boolean {
   return (
-    a.kind === b.kind && a.handleId === b.handleId && a.faceId === b.faceId && a.edgeId === b.edgeId
+    a.kind === b.kind &&
+    a.handleId === b.handleId &&
+    a.faceId === b.faceId &&
+    a.edgeId === b.edgeId &&
+    a.vertexId === b.vertexId
   );
 }
 
@@ -209,6 +218,7 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
   const renderChrome = createModelChromeRenderer(v);
   const renderMovePanel = createMovePanelRenderer(v);
   const renderSelectLayer = createSelectLayerRenderer(v);
+  const barVisible = v.filterVisible && v.draft === null && !v.moveGizmo.open;
   const timeline: TimelineStripProps = {
     features: v.features,
     rollback: v.rollback,
@@ -241,18 +251,25 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
     moveGizmo: v.moveGizmo,
     booleanSession: v.booleanSession,
     bindMoveFieldOpener: v.bindMoveFieldOpener,
-    filterRail: (
-      <ModelFilterRail
-        visible={v.filterVisible}
-        filters={v.filters}
+    selectionBarVisible: barVisible,
+    selectionBar: (
+      <ModelSelectionBar
+        visible={barVisible}
+        mode={v.selectMode}
+        xray={v.xray}
         multi={v.multi}
-        onToggle={v.onToggleFilter}
+        onMode={v.onSelectMode}
+        onToggleXray={v.onToggleXray}
         onToggleMulti={v.onToggleMulti}
       />
     ),
     filters: v.filters,
+    selectMode: v.selectMode,
+    xray: v.xray,
     multi: v.multi,
-    onToggleFilter: v.onToggleFilter,
+    onSelectMode: v.onSelectMode,
+    onToggleBodyMode: v.onToggleBodyMode,
+    onToggleXray: v.onToggleXray,
     onToggleMulti: v.onToggleMulti,
     onExtrudeTap: v.onExtrudeTap,
     hasExtrudeProfile: v.hasExtrudeProfile,

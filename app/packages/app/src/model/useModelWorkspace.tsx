@@ -10,6 +10,7 @@ import {
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type {
   MoveFieldKey,
+  SelectionBarMode,
   SelectionFilterState,
   TimelineFeatureStatus,
   TimelineStripProps,
@@ -36,7 +37,7 @@ import { rebuildSignature, shouldAutoRebuild, type RebuildTrigger } from './rebu
 import { useExtrudeSession } from './useExtrudeSession';
 import { useModelSubscriptions } from './useModelSubscriptions';
 import { useMoveGizmoSession, type MoveGizmoSession } from './useMoveGizmoSession';
-export { toggleFilter } from './selectionFilters';
+export { filtersForMode } from './selectionFilters';
 
 export type ModelWorkspace = {
   readonly solids: readonly WorldSolidMesh[];
@@ -59,10 +60,17 @@ export type ModelWorkspace = {
   readonly moveGizmo: MoveGizmoSession;
   readonly booleanSession: BooleanSession;
   readonly bindMoveFieldOpener: (fn: (key: MoveFieldKey) => void) => void;
-  readonly filterRail: ReactElement | null;
+  /** Part-mode selection bar, or null while sketching or in an Extrude / Move panel. */
+  readonly selectionBar: ReactElement | null;
+  /** True when the bar shows (Part mode, no Extrude or Move panel open); keys 1/2/3 act then. */
+  readonly selectionBarVisible: boolean;
   readonly filters: SelectionFilterState;
+  readonly selectMode: SelectionBarMode;
+  readonly xray: boolean;
   readonly multi: boolean;
-  readonly onToggleFilter: (key: keyof SelectionFilterState) => void;
+  readonly onSelectMode: (mode: SelectionBarMode) => void;
+  readonly onToggleBodyMode: () => void;
+  readonly onToggleXray: () => void;
   readonly onToggleMulti: () => void;
   readonly onExtrudeTap: () => void;
   readonly hasExtrudeProfile: boolean;
@@ -263,10 +271,14 @@ function packModelWorkspace(deps: {
     hoveredSolids: s.hoveredSolids,
     setHoveredSolids: s.setHoveredSolids,
     filters: s.filters,
+    selectMode: s.selectMode,
+    xray: s.xray,
     setSelectedSolids: s.setSelectedSolids,
     appMode: s.appMode,
     setAppMode: s.setAppMode,
-    onToggleFilter: s.onToggleFilter,
+    onSelectMode: s.onSelectMode,
+    onToggleBodyMode: s.onToggleBodyMode,
+    onToggleXray: s.onToggleXray,
     onToggleMulti: s.onToggleMulti,
     onExtrudeTap: () => {
       moveGizmo.cancelMove();

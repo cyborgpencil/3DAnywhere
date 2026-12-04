@@ -1,6 +1,11 @@
 import { useMemo, useRef, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
 import { formatLength, type CameraState, type NodeId, type ProjectDocument } from '@3da/core';
-import type { ModelSelectionRef, MoveGizmoRenderState, WorldSolidMesh } from '@3da/render';
+import type {
+  ModelSelectionRef,
+  MoveGizmoRenderState,
+  SelectMode,
+  WorldSolidMesh,
+} from '@3da/render';
 import {
   ViewCubeCluster,
   type OpenMenuKind,
@@ -126,6 +131,8 @@ export function useSketchViewChrome(deps: {
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
   readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
   readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
+  readonly selectMode?: SelectMode | undefined;
+  readonly xray?: boolean | undefined;
   readonly showGrid?: boolean | undefined;
   readonly cursorReadout?: string | null | undefined;
   readonly openMenu?: OpenMenuKind | undefined;
@@ -203,6 +210,8 @@ function renderWorldUnderlay(
         selectedSolids={deps.selectedSolids}
         moveGizmo={deps.moveGizmo}
         hoveredSolids={deps.hoveredSolids}
+        selectMode={deps.selectMode}
+        xray={deps.xray}
         showGrid={deps.showGrid}
       />
       {sketchSelectBox(deps.selectBox ?? null)}
@@ -292,6 +301,8 @@ export type RailAndViewChromeDeps = {
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
   readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
   readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
+  readonly selectMode?: SelectMode | undefined;
+  readonly xray?: boolean | undefined;
   readonly extrudeOpen?: boolean | undefined;
   readonly booleanOpen?: boolean | undefined;
   readonly outlinerSelectedNodeId?: NodeId | null | undefined;
@@ -330,6 +341,8 @@ export function useRailAndViewChrome(deps: RailAndViewChromeDeps): RailAndViewCh
     gridSizeMm: deps.rt.snapSettings.gridSizeMm,
     showGrid: deps.rt.snapSettings.showGrid,
     hoveredSolids: deps.hoveredSolids,
+    selectMode: deps.selectMode,
+    xray: deps.xray,
     cursorReadout,
     openMenu: deps.openMenu,
     selectBox: live.selection.box,

@@ -15,6 +15,7 @@ import type { Vec3 } from '@3da/core';
 import { addMoveGhostSolids, addMoveGizmoToScene } from '../gizmo/moveGizmoThree';
 import { disposeObject } from './disposeObject';
 import { createRetainedSolids } from './retainedSolids';
+import { buildSelectionMarks, resizeSelectionMarks } from './selectionMarks';
 import { addFadingGrid } from './worldGrid';
 import {
   planWorldSceneUpdate,
@@ -25,7 +26,7 @@ import {
 
 const SKETCH = 0xe9eef2;
 const PREVIEW = 0x1fd1c1;
-const LAYERS: readonly WorldSceneLayer[] = ['grid', 'sketch', 'solids', 'overlay'];
+const LAYERS: readonly WorldSceneLayer[] = ['grid', 'sketch', 'solids', 'marks', 'overlay'];
 
 type LayerBuild = (group: Object3D, input: WorldSceneInput) => void;
 
@@ -43,6 +44,8 @@ export type WorldLayerBuilders = {
   readonly grid: LayerBuild;
   readonly sketch: LayerBuild;
   readonly overlay: LayerBuild;
+  /** Vertex dots and edge / face highlight marks (small, rebuilt on hover or selection). */
+  readonly marks: LayerBuild;
   readonly solids: (group: Object3D) => RetainedLayer;
 };
 
@@ -126,12 +129,25 @@ export const DEFAULT_WORLD_LAYER_BUILDERS: WorldLayerBuilders = {
           selected: input.selectedSolids ?? [],
           hovered: input.hoveredSolids ?? [],
           moveOffset: movingOffset(input),
+          xray: Boolean(input.xray),
         });
       },
       dispose: solids.dispose,
     };
   },
   overlay: buildOverlay,
+  marks: (group, input) => {
+    buildSelectionMarks(group, {
+      solids: input.solids ?? [],
+      selected: input.selectedSolids ?? [],
+      hovered: input.hoveredSolids ?? [],
+      mode: input.selectMode ?? 'body',
+      xray: Boolean(input.xray),
+      viewport: input.viewport,
+      pixelRatio: input.pixelRatio ?? 1,
+      moveOffset: movingOffset(input),
+    });
+  },
 };
 
 export type RetainedWorldScene = {
@@ -177,6 +193,10 @@ export function createRetainedWorldScene(
         if (!group) continue;
         clear(group);
         builders[layer](group, input);
+      }
+      const marks = groups.get('marks');
+      if (marks && plan.viewportChanged && !plan.rebuild.includes('marks')) {
+        resizeSelectionMarks(marks, input.viewport);
       }
       last = input;
       return plan;

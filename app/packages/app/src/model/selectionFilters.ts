@@ -1,12 +1,15 @@
-import type { SelectionFilterState } from '@3da/ui';
+import type { SelectionBarMode, SelectionFilterState } from '@3da/ui';
 
-export function toggleFilter(
-  current: SelectionFilterState,
-  key: keyof SelectionFilterState,
-): SelectionFilterState {
-  const next = { ...current, [key]: !current[key] };
-  if (!next.body && !next.face && !next.edge) {
-    return { ...next, body: true };
-  }
-  return next;
+/**
+ * Pick filters for one selection-bar mode: one sub-element kind at a time (Body picks whole
+ * bodies). X-ray lets vertices and edges on the far side be picked.
+ */
+export function filtersForMode(mode: SelectionBarMode, xray = false): SelectionFilterState {
+  return {
+    body: mode === 'body',
+    face: mode === 'face',
+    edge: mode === 'edge',
+    vertex: mode === 'vertex',
+    xray,
+  };
 }

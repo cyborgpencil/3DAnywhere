@@ -1,5 +1,6 @@
 import type { CameraState, Vec3 } from '@3da/core';
 import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
+import type { SelectMode } from './selectionMarksData';
 import type { ModelSelectionRef, WorldSolidMesh } from './worldSolids';
 
 /** Everything the retained world scene draws (the canvas props without `visible`). */
@@ -29,10 +30,16 @@ export type WorldSceneInput = {
   readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
   readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
   readonly showGrid?: boolean | undefined;
+  /** Part-mode select mode (selection bar); Vertex mode shows every vertex as a dot. */
+  readonly selectMode?: SelectMode | undefined;
+  /** X-ray: see-through bodies; far-side vertex and edge marks show. */
+  readonly xray?: boolean | undefined;
+  /** Device pixel ratio the canvas draws at (screen-size dots); defaults to 1. */
+  readonly pixelRatio?: number | undefined;
 };
 
 /** Scene layers, each rebuilt only when its own inputs change. */
-export type WorldSceneLayer = 'grid' | 'sketch' | 'solids' | 'overlay';
+export type WorldSceneLayer = 'grid' | 'sketch' | 'solids' | 'marks' | 'overlay';
 
 export type WorldScenePlan = {
   /** Layers whose objects must be rebuilt. */
@@ -107,7 +114,11 @@ function sketchEq(a: WorldSceneInput, b: WorldSceneInput): boolean {
 
 function refEq(a: ModelSelectionRef, b: ModelSelectionRef): boolean {
   return (
-    a.kind === b.kind && a.handleId === b.handleId && a.faceId === b.faceId && a.edgeId === b.edgeId
+    a.kind === b.kind &&
+    a.handleId === b.handleId &&
+    a.faceId === b.faceId &&
+    a.edgeId === b.edgeId &&
+    a.vertexId === b.vertexId
   );
 }
 
@@ -134,7 +145,16 @@ function solidsEq(a: WorldSceneInput, b: WorldSceneInput): boolean {
     listEq(a.solids ?? EMPTY_SOLIDS, b.solids ?? EMPTY_SOLIDS, solidEq) &&
     listEq(a.selectedSolids ?? EMPTY_REFS, b.selectedSolids ?? EMPTY_REFS, refEq) &&
     listEq(a.hoveredSolids ?? EMPTY_REFS, b.hoveredSolids ?? EMPTY_REFS, refEq) &&
-    moveOffsetKey(a.moveGizmo) === moveOffsetKey(b.moveGizmo)
+    moveOffsetKey(a.moveGizmo) === moveOffsetKey(b.moveGizmo) &&
+    Boolean(a.xray) === Boolean(b.xray)
+  );
+}
+
+/** Marks follow the solids layer plus the select mode (resizes update them in place). */
+function marksEq(a: WorldSceneInput, b: WorldSceneInput): boolean {
+  return (
+    (a.selectMode ?? 'body') === (b.selectMode ?? 'body') &&
+    (a.pixelRatio ?? 1) === (b.pixelRatio ?? 1)
   );
 }
 
@@ -164,7 +184,7 @@ export function planWorldSceneUpdate(
 ): WorldScenePlan {
   if (!prev) {
     return {
-      rebuild: ['grid', 'sketch', 'solids', 'overlay'],
+      rebuild: ['grid', 'sketch', 'solids', 'marks', 'overlay'],
       cameraChanged: true,
       viewportChanged: true,
       redraw: true,
@@ -178,6 +198,7 @@ export function planWorldSceneUpdate(
   if (!sketchEq(prev, next)) rebuild.push('sketch');
   const solidsChanged = !solidsEq(prev, next);
   if (solidsChanged) rebuild.push('solids');
+  if (solidsChanged || !marksEq(prev, next)) rebuild.push('marks');
   const hasOverlay = Boolean(prev.moveGizmo) || Boolean(next.moveGizmo);
   if (
     hasOverlay &&

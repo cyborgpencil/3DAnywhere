@@ -116,6 +116,12 @@ export function overlayActionArgs(input: {
     showToast: input.showToast,
     setOpenMenu: uiState.setOpenMenu,
     onConstruct: aux.startConstruct,
+    onSelectMode: (mode) => {
+      if (!modelUi.selectionBarVisible) return false;
+      if (mode === 'toggle') modelUi.onToggleBodyMode();
+      else modelUi.onSelectMode(mode);
+      return true;
+    },
   };
   return {
     runtime,

@@ -21,10 +21,11 @@ export {
   type ModelSelectMode,
 } from './ModelSelectLayer';
 export {
-  SelectionFilters,
+  SelectionBar,
+  type SelectionBarMode,
+  type SelectionBarProps,
   type SelectionFilterState,
-  type SelectionFiltersProps,
-} from './SelectionFilters';
+} from './SelectionBar';
 export {
   TimelineStrip,
   type TimelineFeatureStatus,

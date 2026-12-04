@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactElement } from 'react';
 import './worldView.css';
+import type { SelectMode } from './selectionMarksData';
 import type { CameraState, Vec3 } from '@3da/core';
 import { PerspectiveCamera, Scene, WebGLRenderer, type Camera } from 'three';
 import { createMatchedThreeCamera, syncThreeCamera } from '../camera/syncThreeCamera';
@@ -45,6 +46,10 @@ export type WorldViewCanvasProps = {
   readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
   readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
   readonly showGrid?: boolean | undefined;
+  /** Part-mode select mode from the selection bar (Vertex mode shows vertex dots). */
+  readonly selectMode?: SelectMode | undefined;
+  /** X-ray: see-through bodies; far-side vertex and edge marks show. */
+  readonly xray?: boolean | undefined;
 };
 
 /**
@@ -99,7 +104,7 @@ export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
     if (wantPersp !== store.camera instanceof PerspectiveCamera) {
       store.camera = createMatchedThreeCamera(props.camera);
     }
-    const plan = store.world.update(props);
+    const plan = store.world.update({ ...props, pixelRatio: store.renderer.getPixelRatio() });
     if (!plan.redraw) return;
     if (plan.viewportChanged) {
       store.renderer.setSize(props.viewport.width, props.viewport.height, false);
@@ -114,6 +119,9 @@ export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
       className={`world-view${props.visible ? ' world-view--active' : ''}`}
       data-testid="world-view-canvas"
       data-solid-count={props.solids?.length ?? 0}
+      data-select-mode={props.selectMode ?? 'body'}
+      data-hover-kind={props.hoveredSolids?.[0]?.kind ?? ''}
+      data-selected-count={props.selectedSolids?.length ?? 0}
       width={Math.max(1, Math.floor(props.viewport.width))}
       height={Math.max(1, Math.floor(props.viewport.height))}
       hidden={!props.visible}

@@ -8,6 +8,9 @@ export type WorldPickFilters = {
   readonly body: boolean;
   readonly face: boolean;
   readonly edge: boolean;
+  readonly vertex?: boolean | undefined;
+  /** X-ray: vertices and edges on the far side can be picked too. */
+  readonly xray?: boolean | undefined;
 };
 
 export type WorldPickHit = ModelSelectionRef & {
@@ -48,7 +51,7 @@ function pointInBox(
 }
 
 /**
- * Ray-picks a body, face, or edge under a canvas pointer, honoring the active filters.
+ * Ray-picks a body, face, edge or vertex under a canvas pointer, honoring the active filters.
  * Uses the per-body BVH (`solidElementPick.ts`); an edge wins when it is within
  * `ELEMENT_PICK_TOLERANCE_PX` of the pointer on screen and not hidden.
  */
@@ -59,8 +62,17 @@ export function pickWorldSolid(args: {
   readonly solids: readonly WorldSolidMesh[];
   readonly filters: WorldPickFilters;
 }): WorldPickHit | null {
-  const hit = pickSolidElement({ ...args, filters: { ...args.filters, vertex: false } });
+  const hit = pickSolidElement({ ...args, xray: args.filters.xray === true });
   if (!hit) return null;
+  if (hit.kind === 'vertex') {
+    return {
+      kind: 'vertex',
+      handleId: hit.handleId,
+      vertexId: hit.vertexId,
+      pointMm: hit.pointMm,
+      distance: hit.distance,
+    };
+  }
   if (hit.kind === 'edge') {
     return { kind: 'edge', handleId: hit.handleId, edgeId: hit.edgeId, distance: hit.distance };
   }

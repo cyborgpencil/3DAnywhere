@@ -1,6 +1,12 @@
 import type { CameraState, DisplayUnit } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
-import type { ModelSelectMode, MoveFieldKey, NumberPadKey, SelectionFilterState } from '@3da/ui';
+import type {
+  ModelSelectMode,
+  MoveFieldKey,
+  NumberPadKey,
+  SelectionBarMode,
+  SelectionFilterState,
+} from '@3da/ui';
 import type { ReactElement } from 'react';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
 import {
@@ -8,26 +14,31 @@ import {
   LazyModelSelectLayer,
   LazyMoveGizmoOverlay,
   LazyMovePanel,
-  LazySelectionFilters,
+  LazySelectionBar,
 } from '../panels/LazyPanels';
 import type { MoveGizmoSession } from './useMoveGizmoSession';
 import { getLoadedWorldView, loadWorldView, type WorldViewModule } from '../world/worldViewLoader';
 
-export function ModelFilterRail(props: {
+/** Part-mode selection bar (Body / Vertex / Edge / Face, X-ray), shown when selecting. */
+export function ModelSelectionBar(props: {
   readonly visible: boolean;
-  readonly filters: SelectionFilterState;
+  readonly mode: SelectionBarMode;
+  readonly xray: boolean;
   readonly multi: boolean;
-  readonly onToggle: (key: keyof SelectionFilterState) => void;
+  readonly onMode: (mode: SelectionBarMode) => void;
+  readonly onToggleXray: () => void;
   readonly onToggleMulti: () => void;
 }): ReactElement | null {
   if (!props.visible) {
     return null;
   }
   return (
-    <LazySelectionFilters
-      filters={props.filters}
+    <LazySelectionBar
+      mode={props.mode}
+      xray={props.xray}
+      onMode={props.onMode}
+      onToggleXray={props.onToggleXray}
       multi={props.multi}
-      onToggle={props.onToggle}
       onToggleMulti={props.onToggleMulti}
     />
   );

@@ -138,6 +138,8 @@ export function pickSolidElement(args: {
   readonly solids: readonly WorldSolidMesh[];
   readonly filters: SolidElementFilters;
   readonly tolerancePx?: number | undefined;
+  /** X-ray: skip the hidden-behind-the-surface test for vertices and edges. */
+  readonly xray?: boolean | undefined;
 }): SolidElementHit | null {
   const { filters, viewport, pointerPx } = args;
   if (args.solids.length === 0) return null;
@@ -163,18 +165,19 @@ export function pickSolidElement(args: {
   const base = { handleId: solid.handleId, distance, triangleIndex: tri, pointMm };
   const tolerance = args.tolerancePx ?? ELEMENT_PICK_TOLERANCE_PX;
   const project = projector(camera, viewport, raycaster);
+  const depthLimit = args.xray ? Number.POSITIVE_INFINITY : distance;
   if (filters.vertex) {
     const v = nearestVertex(
       solidPickIndex(solid.mesh).verticesMm,
       project,
       pointerPx,
-      distance,
+      depthLimit,
       tolerance,
     );
     if (v) return { ...base, kind: 'vertex', vertexId: v.index, pointMm: v.point };
   }
   if (filters.edge) {
-    const edgeId = nearestEdge(solid, project, pointerPx, distance, tolerance);
+    const edgeId = nearestEdge(solid, project, pointerPx, depthLimit, tolerance);
     if (edgeId !== null) return { ...base, kind: 'edge', edgeId };
   }
   if (filters.face) {

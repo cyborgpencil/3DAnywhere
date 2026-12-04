@@ -50,6 +50,16 @@ export type DesktopEditContext = {
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly setOpenMenu: (menu: OpenMenuKind) => void;
   readonly onConstruct: () => void;
+  /** Sets the Part-mode selection-bar mode; false when the bar is not showing. */
+  readonly onSelectMode?: ((mode: 'vertex' | 'edge' | 'face' | 'toggle') => boolean) | undefined;
+};
+
+/** Keys 1/2/3 pick a mode; Tab toggles Body and the last sub-element mode. */
+const SELECT_MODE_ACTIONS: Partial<Record<AppActionId, 'vertex' | 'edge' | 'face' | 'toggle'>> = {
+  'select.vertex': 'vertex',
+  'select.edge': 'edge',
+  'select.face': 'face',
+  'select.toggleBody': 'toggle',
 };
 
 function sketchIds(runtime: AppRuntime): readonly string[] {
@@ -246,6 +256,8 @@ export function promptDesktopMove(ctx: DesktopEditContext): void {
 
 /** Keyboard actions added for desktop edit, view, and shortcut help. */
 export function runDesktopAction(ctx: DesktopEditContext, action: AppActionId): boolean {
+  const selectMode = SELECT_MODE_ACTIONS[action];
+  if (selectMode) return !ctx.toolBusy && (ctx.onSelectMode?.(selectMode) ?? false);
   switch (action) {
     case 'edit.duplicate':
       return duplicateDesktopSelection(ctx);

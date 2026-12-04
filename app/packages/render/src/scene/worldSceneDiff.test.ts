@@ -47,7 +47,7 @@ const gizmo: MoveGizmoRenderState = {
 describe('planWorldSceneUpdate', () => {
   it('builds every layer and draws on the first update', () => {
     const plan = planWorldSceneUpdate(null, base);
-    expect(plan.rebuild).toEqual(['grid', 'sketch', 'solids', 'overlay']);
+    expect(plan.rebuild).toEqual(['grid', 'sketch', 'solids', 'marks', 'overlay']);
     expect(plan.redraw).toBe(true);
   });
 
@@ -93,11 +93,24 @@ describe('planWorldSceneUpdate', () => {
     expect(
       planWorldSceneUpdate(base, { ...base, hoveredSolids: [{ kind: 'body', handleId: 'h1' }] })
         .rebuild,
-    ).toEqual(['solids']);
+    ).toEqual(['solids', 'marks']);
     expect(
       planWorldSceneUpdate(base, { ...base, solids: [{ ...solid, mesh: { ...solid.mesh } }] })
         .rebuild,
-    ).toEqual(['solids']);
+    ).toEqual(['solids', 'marks']);
+    expect(planWorldSceneUpdate(base, { ...base, selectMode: 'vertex' }).rebuild).toEqual([
+      'marks',
+    ]);
+    expect(planWorldSceneUpdate(base, { ...base, xray: true }).rebuild).toEqual([
+      'solids',
+      'marks',
+    ]);
+    expect(
+      planWorldSceneUpdate(
+        { ...base, hoveredSolids: [{ kind: 'vertex', handleId: 'h1', vertexId: 1 }] },
+        { ...base, hoveredSolids: [{ kind: 'vertex', handleId: 'h1', vertexId: 2 }] },
+      ).rebuild,
+    ).toEqual(['solids', 'marks']);
   });
 
   it('rebuilds the screen-sized Move overlay with the camera, and solids only when moved', () => {
@@ -117,7 +130,7 @@ describe('planWorldSceneUpdate', () => {
         ...withGizmo,
         moveGizmo: { ...gizmo, deltaMm: v(5, 0, 0) },
       }).rebuild,
-    ).toEqual(['solids', 'overlay']);
+    ).toEqual(['solids', 'marks', 'overlay']);
     expect(planWorldSceneUpdate(withGizmo, { ...withGizmo, moveGizmo: { ...gizmo } }).redraw).toBe(
       false,
     );

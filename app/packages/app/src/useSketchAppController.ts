@@ -298,6 +298,8 @@ function useControllerScreenProps(deps: {
     solids: modelUi.solids,
     selectedSolids: modelUi.selectedSolids,
     hoveredSolids: modelUi.hoveredSolids,
+    selectMode: modelUi.selectMode,
+    xray: modelUi.xray,
     moveGizmo: modelUi.moveGizmo.renderState,
     extrudeOpen: modelUi.extrudeOpen,
     booleanOpen: modelUi.booleanSession.open,

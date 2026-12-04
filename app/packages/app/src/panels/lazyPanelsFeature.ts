@@ -16,7 +16,7 @@ export {
   NumberPad,
   OutlinerPanel,
   RenameProjectDialog,
-  SelectionFilters,
+  SelectionBar,
   SettingsMenu,
   ShortcutHelp,
   ShowMenu,

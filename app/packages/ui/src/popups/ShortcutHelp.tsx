@@ -33,6 +33,10 @@ const ACTION_LABELS: Partial<Record<AppActionId, string>> = {
   'view.toggleGrid': 'Toggle grid',
   'view.toggleSnap': 'Toggle snap',
   'help.shortcuts': 'Shortcut help',
+  'select.vertex': 'Select vertices (Part)',
+  'select.edge': 'Select edges (Part)',
+  'select.face': 'Select faces (Part)',
+  'select.toggleBody': 'Body / last select mode (Part)',
 };
 
 function formatKey(binding: KeyBinding): string {

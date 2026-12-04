@@ -22,10 +22,12 @@ export type LookAtSolid = {
 };
 
 export type LookAtSelectionRef = {
-  readonly kind: 'body' | 'face' | 'edge';
+  readonly kind: 'body' | 'face' | 'edge' | 'vertex';
   readonly handleId: string;
   readonly faceId?: number | undefined;
   readonly edgeId?: number | undefined;
+  readonly vertexId?: number | undefined;
+  readonly pointMm?: Vec3 | undefined;
 };
 
 export type LookAtTarget =
@@ -246,6 +248,10 @@ function resolveSingleModelRef(
   const solid = solids.find((s) => s.handleId === ref.handleId);
   if (!solid) return null;
   const bounds = createBounds();
+  if (ref.kind === 'vertex' && ref.pointMm) {
+    const label = ref.vertexId !== undefined ? `Vertex ${String(ref.vertexId + 1)}` : 'Vertex';
+    return { kind: 'point', center: roundVec(ref.pointMm), label };
+  }
   if (ref.kind === 'face') {
     const normal = addFaceRefToBounds(solid, ref.faceId, bounds);
     const center = boundsCenter(bounds);
@@ -272,6 +278,10 @@ function resolveMultiModelRefs(
   for (const ref of refs) {
     const solid = solids.find((s) => s.handleId === ref.handleId);
     if (!solid) continue;
+    if (ref.kind === 'vertex' && ref.pointMm) {
+      addPoint(bounds, ref.pointMm.x, ref.pointMm.y, ref.pointMm.z);
+      continue;
+    }
     if (ref.kind === 'face') {
       if (addFaceRefToBounds(solid, ref.faceId, bounds)) continue;
     } else if (ref.kind === 'edge' && addEdgeRefToBounds(solid, ref.edgeId, bounds)) {

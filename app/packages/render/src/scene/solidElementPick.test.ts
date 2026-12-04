@@ -167,6 +167,35 @@ describe('pickSolidElement', () => {
     expect(hit?.kind).not.toBe('vertex');
   });
 
+  it('X-ray picks that hidden back corner', () => {
+    const hit = pickSolidElement({
+      camera,
+      viewport,
+      pointerPx: px(camera, 0, 20, 0),
+      solids: [cube()],
+      filters: { body: true, face: true, edge: false, vertex: true },
+      xray: true,
+    });
+    expect(hit?.kind).toBe('vertex');
+    expect(hit?.pointMm).toEqual({ x: 0, y: 20, z: 0 });
+  });
+
+  it('pickWorldSolid returns a vertex ref with its point in Vertex mode', () => {
+    const hit = pickWorldSolid({
+      camera,
+      viewport,
+      pointerPx: px(camera, 20, 0, 20),
+      solids: [cube()],
+      filters: { body: false, face: false, edge: false, vertex: true },
+    });
+    expect(hit).toMatchObject({
+      kind: 'vertex',
+      handleId: 'cube',
+      pointMm: { x: 20, y: 0, z: 20 },
+    });
+    expect(hit?.vertexId).toBeTypeOf('number');
+  });
+
   it('returns the nearest of two bodies, and null on empty space', () => {
     const near = cube('near', 0);
     const far = cube('far', 0);

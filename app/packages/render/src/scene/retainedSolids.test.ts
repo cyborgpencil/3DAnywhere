@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Group, type BufferAttribute, type Line, type Mesh } from 'three';
-import { createRetainedSolids, type RetainedSolidsInput } from './retainedSolids';
+import { Group, type BufferAttribute, type Mesh, type MeshStandardMaterial } from 'three';
+import { createRetainedSolids, XRAY_OPACITY, type RetainedSolidsInput } from './retainedSolids';
 import { SOLID_HOVER, SOLID_SELECTED, type WorldSolidMesh } from './worldSolids';
 
 /** A unit square made of two triangles, face 1 = triangle 0, face 2 = triangle 1. */
@@ -43,7 +43,7 @@ describe('createRetainedSolids', () => {
   it('builds a body once and keeps the rig first', () => {
     const { layer, rig, root } = setup();
     expect(layer.children[0]?.name).toBe('world-solids-rig');
-    expect(root.children.map((c) => c.type)).toEqual(['Mesh', 'LineSegments', 'Line']);
+    expect(root.children.map((c) => c.type)).toEqual(['Mesh', 'LineSegments']);
     expect(rig).toHaveBeenCalledTimes(1);
   });
 
@@ -75,13 +75,33 @@ describe('createRetainedSolids', () => {
     expect((mesh.geometry.getAttribute('color') as BufferAttribute).version).toBe(v0);
   });
 
-  it('edge highlight shows the prebuilt edge line instead of building one', () => {
-    const { solids, base, root } = setup();
-    const line = root.children[2] as Line;
-    expect(line.visible).toBe(false);
-    solids.update({ ...base, hovered: [{ kind: 'edge', handleId: 'a', edgeId: 0 }] });
-    expect(root.children[2]).toBe(line);
-    expect(line.visible).toBe(true);
+  it('edge and vertex hover leave the body alone (their looks are marks)', () => {
+    const { solids, base, root, mesh } = setup();
+    const before = [...root.children];
+    const v0 = (mesh.geometry.getAttribute('color') as BufferAttribute).version;
+    const stats = solids.update({
+      ...base,
+      hovered: [
+        { kind: 'edge', handleId: 'a', edgeId: 0 },
+        { kind: 'vertex', handleId: 'a', vertexId: 0 },
+      ],
+    });
+    expect(stats.recolored).toBe(0);
+    expect(root.children).toEqual(before);
+    expect((mesh.geometry.getAttribute('color') as BufferAttribute).version).toBe(v0);
+  });
+
+  it('X-ray makes the body see-through in place and back', () => {
+    const { solids, base, mesh } = setup();
+    const material = mesh.material as MeshStandardMaterial;
+    solids.update({ ...base, xray: true });
+    expect(mesh.material).toBe(material);
+    expect(material.transparent).toBe(true);
+    expect(material.opacity).toBe(XRAY_OPACITY);
+    expect(material.depthWrite).toBe(false);
+    solids.update({ ...base, xray: false });
+    expect(material.opacity).toBe(1);
+    expect(material.depthWrite).toBe(true);
   });
 
   it('Move sets the body position; the rig follows the moved bounds', () => {

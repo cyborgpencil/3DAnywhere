@@ -7,7 +7,7 @@ import {
   Mesh,
 } from 'three';
 import type { Object3D } from 'three';
-import type { Vec3Mm } from '@3da/core';
+import type { Vec3, Vec3Mm } from '@3da/core';
 import { addStudioRig, createFeatureEdges, createSolidMaterial } from './worldLook';
 
 export type SolidMoveOffset = {
@@ -19,6 +19,10 @@ export const SOLID_COLOR = 0xc8ced4;
 export const SOLID_PREVIEW = 0x1fd1c1;
 export const SOLID_SELECTED = 0x1fd1c1;
 export const SOLID_HOVER = 0x3d9c9e;
+/** Selected face: body grey mixed 42% toward the accent #2ec4c6 (design/mesh-mode/ frames). */
+export const FACE_SELECTED = 0x87cace;
+/** Hovered face: body grey mixed 22% toward white (design/mesh-mode/ frames). */
+export const FACE_HOVER = 0xd4d9dd;
 
 export type WorldMeshFaceGroup = {
   readonly start: number;
@@ -50,10 +54,14 @@ export type WorldSolidMesh = {
 };
 
 export type ModelSelectionRef = {
-  readonly kind: 'body' | 'face' | 'edge';
+  readonly kind: 'body' | 'face' | 'edge' | 'vertex';
   readonly handleId: string;
   readonly faceId?: number | undefined;
   readonly edgeId?: number | undefined;
+  /** Index into the body's B-rep vertex list (edge polyline end points, `solidPickIndex.ts`). */
+  readonly vertexId?: number | undefined;
+  /** World point of a picked vertex, so consumers need not rebuild the vertex list. */
+  readonly pointMm?: Vec3 | undefined;
 };
 
 function bodySelected(selected: readonly ModelSelectionRef[], handleId: string): boolean {
@@ -76,24 +84,25 @@ function triangleColor(
   triangleIndex: number,
   hovered: readonly ModelSelectionRef[] = [],
 ): number {
-  const painted = paintTriangle(solid, selected, triangleIndex, SOLID_SELECTED);
+  const painted = paintTriangle(solid, selected, triangleIndex, SOLID_SELECTED, FACE_SELECTED);
   if (painted !== SOLID_COLOR || hovered.length === 0) return painted;
-  return paintTriangle(solid, hovered, triangleIndex, SOLID_HOVER);
+  return paintTriangle(solid, hovered, triangleIndex, SOLID_HOVER, FACE_HOVER);
 }
 
 function paintTriangle(
   solid: WorldSolidMesh,
   refs: readonly ModelSelectionRef[],
   triangleIndex: number,
-  hitColor: number,
+  bodyColor: number,
+  faceColor: number,
 ): number {
   if (solid.preview) return SOLID_PREVIEW;
-  if (bodySelected(refs, solid.handleId)) return hitColor;
+  if (bodySelected(refs, solid.handleId)) return bodyColor;
   const groups = solid.mesh.faceGroups;
   if (groups !== undefined) {
     for (const group of groups) {
       if (triangleIndex >= group.start && triangleIndex < group.start + group.count) {
-        if (faceSelected(refs, solid.handleId, group.faceId)) return hitColor;
+        if (faceSelected(refs, solid.handleId, group.faceId)) return faceColor;
         break;
       }
     }

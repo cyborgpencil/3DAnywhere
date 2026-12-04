@@ -2,9 +2,8 @@ import {
   BufferGeometry,
   Float32BufferAttribute,
   Group,
-  Line,
-  LineBasicMaterial,
   Mesh,
+  type MeshStandardMaterial,
   type Object3D,
 } from 'three';
 import type { Vec3Mm } from '@3da/core';
@@ -13,9 +12,7 @@ import { addStudioRig, createFeatureEdges, createSolidMaterial } from './worldLo
 import {
   fillSolidColors,
   offsetBoundsPositions,
-  solidEdgeHighlighted,
   solidTrianglePositions,
-  SOLID_SELECTED,
   type ModelSelectionRef,
   type WorldSolidMesh,
   type WorldSolidMeshData,
@@ -27,7 +24,12 @@ export type RetainedSolidsInput = {
   readonly hovered: readonly ModelSelectionRef[];
   /** Bodies drawn at an offset while Move drags them (null when nothing moves). */
   readonly moveOffset: { readonly handleIds: ReadonlySet<string>; readonly deltaMm: Vec3Mm } | null;
+  /** X-ray: bodies drawn see-through so far-side vertices and edges show. */
+  readonly xray?: boolean | undefined;
 };
+
+/** Body opacity in X-ray (a guess; the frames only name the toggle). */
+export const XRAY_OPACITY = 0.35;
 
 export type RetainedSolidsStats = {
   readonly created: number;
@@ -45,14 +47,16 @@ type BodyEntry = {
   readonly preview: boolean;
   readonly root: Group;
   readonly colors: Float32BufferAttribute;
-  readonly edgeLine: Line | null;
+  readonly material: MeshStandardMaterial;
   colorKey: string;
+  xray: boolean;
 };
 
 function highlightKey(solid: WorldSolidMesh, input: RetainedSolidsInput): string {
   const mine = (refs: readonly ModelSelectionRef[]) =>
     refs
-      .filter((r) => r.handleId === solid.handleId)
+      // Only body and face refs change body colors; vertex and edge looks are marks.
+      .filter((r) => r.handleId === solid.handleId && (r.kind === 'body' || r.kind === 'face'))
       .map((r) => `${r.kind}:${String(r.faceId ?? '')}:${String(r.edgeId ?? '')}`)
       .join(',');
   return `${mine(input.selected)}|${mine(input.hovered)}`;
@@ -68,29 +72,33 @@ function createBody(solid: WorldSolidMesh, input: RetainedSolidsInput): BodyEntr
   const colors = new Float32BufferAttribute(colorArray, 3);
   geom.setAttribute('color', colors);
   geom.computeVertexNormals();
-  const mesh = new Mesh(geom, createSolidMaterial(Boolean(solid.preview)));
+  const material = createSolidMaterial(Boolean(solid.preview));
+  const mesh = new Mesh(geom, material);
   mesh.userData = { handleId: solid.handleId, featureId: solid.featureId, kind: 'body' };
   root.add(mesh);
   const featureEdges = createFeatureEdges(solid.mesh.positionsMm, solid.mesh.indices);
   if (featureEdges) root.add(featureEdges);
-  // The edge highlight line is built once and only shown or hidden afterwards.
-  const edges = solid.mesh.edgePositionsMm;
-  let edgeLine: Line | null = null;
-  if (edges !== undefined && edges.length >= 6) {
-    const edgeGeom = new BufferGeometry();
-    edgeGeom.setAttribute('position', new Float32BufferAttribute(edges, 3));
-    edgeLine = new Line(edgeGeom, new LineBasicMaterial({ color: SOLID_SELECTED }));
-    edgeLine.visible = solidEdgeHighlighted(solid, input.selected, input.hovered);
-    root.add(edgeLine);
-  }
-  return {
+  const entry: BodyEntry = {
     data: solid.mesh,
     preview: Boolean(solid.preview),
     root,
     colors,
-    edgeLine,
+    material,
     colorKey: highlightKey(solid, input),
+    xray: false,
   };
+  applyXray(entry, Boolean(input.xray));
+  return entry;
+}
+
+/** Switches a body's material in and out of X-ray in place (no geometry change). */
+function applyXray(entry: BodyEntry, xray: boolean): void {
+  if (entry.xray === xray || entry.preview) return;
+  entry.xray = xray;
+  entry.material.transparent = xray;
+  entry.material.opacity = xray ? XRAY_OPACITY : 1;
+  entry.material.depthWrite = !xray;
+  entry.material.needsUpdate = true;
 }
 
 function offsetKey(input: RetainedSolidsInput): string {
@@ -106,9 +114,6 @@ function recolorBody(entry: BodyEntry, solid: WorldSolidMesh, input: RetainedSol
   if (key === entry.colorKey) return false;
   fillSolidColors(entry.colors.array as Float32Array, solid, input.selected, input.hovered);
   entry.colors.needsUpdate = true;
-  if (entry.edgeLine) {
-    entry.edgeLine.visible = solidEdgeHighlighted(solid, input.selected, input.hovered);
-  }
   entry.colorKey = key;
   return true;
 }
@@ -156,7 +161,7 @@ function rebuildRig(
 /**
  * Per-body retained solids layer. A body's geometry is built once per tessellation
  * (`mesh` identity) and kept: hover and selection rewrite its color attribute in place
- * and show or hide its edge line; Move sets the body's position. The light rig is rebuilt
+ * (vertex and edge looks are separate marks, `selectionMarks.ts`); Move sets the body's position. The light rig is rebuilt
  * only when bodies come or go or their moved bounds change.
  */
 export function createRetainedSolids(
@@ -199,6 +204,7 @@ export function createRetainedSolids(
         created += 1;
       } else {
         if (recolorBody(entry, solid, input)) recolored += 1;
+        applyXray(entry, Boolean(input.xray));
       }
       const d = input.moveOffset?.handleIds.has(solid.handleId) ? input.moveOffset.deltaMm : null;
       entry.root.position.set(d?.x ?? 0, d?.y ?? 0, d?.z ?? 0);

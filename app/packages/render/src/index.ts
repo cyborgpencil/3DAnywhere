@@ -28,6 +28,7 @@ export {
   type SolidElementHit,
   type SolidElementKind,
 } from './scene/solidElementPick';
+export { type SelectMode } from './scene/selectionMarksData';
 export {
   GIZMO_AXIS_DIRS,
   GIZMO_COLORS,

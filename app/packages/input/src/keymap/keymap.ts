@@ -49,6 +49,11 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = [
   { key: 'F1', ctrlOrMeta: false, shift: false, alt: false, action: 'help.shortcuts' },
   { key: 'g', ctrlOrMeta: false, shift: true, alt: false, action: 'view.toggleGrid' },
   { key: 's', ctrlOrMeta: false, shift: true, alt: false, action: 'view.toggleSnap' },
+  // Part-mode selection bar (mesh-mode frames). Alt+1/2/3 stay free for Mode switching.
+  { key: '1', ctrlOrMeta: false, shift: false, alt: false, action: 'select.vertex' },
+  { key: '2', ctrlOrMeta: false, shift: false, alt: false, action: 'select.edge' },
+  { key: '3', ctrlOrMeta: false, shift: false, alt: false, action: 'select.face' },
+  { key: 'Tab', ctrlOrMeta: false, shift: false, alt: false, action: 'select.toggleBody' },
 ];
 
 function matchesKey(bindingKey: string, sampleKey: string): boolean {

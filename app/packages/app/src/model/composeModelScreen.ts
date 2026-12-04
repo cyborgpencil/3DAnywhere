@@ -264,6 +264,7 @@ export function composeModelScreenProps(
       Fragment,
       null,
       assembled.viewChrome,
+      modelUi.selectionBar,
       extrudeChrome,
       modelUi.booleanSession.renderPanel(),
       moveChrome,

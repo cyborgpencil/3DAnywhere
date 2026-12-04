@@ -1,9 +1,9 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { getComponentNode } from '@3da/core';
 import type { ModelSelectionRef } from '@3da/render';
-import type { SelectionFilterState } from '@3da/ui';
+import type { SelectionBarMode } from '@3da/ui';
 import type { AppRuntime } from '../runtime';
-import { toggleFilter } from './selectionFilters';
+import { filtersForMode } from './selectionFilters';
 
 /** Subscribes to kernel, document, camera, and selection-filter state for the model workspace. */
 export function useModelSubscriptions(runtime: AppRuntime) {
@@ -33,13 +33,20 @@ export function useModelSubscriptions(runtime: AppRuntime) {
   const [appMode, setAppMode] = useState<'sketch' | '3d-view' | 'model'>('sketch');
   const [selectedSolids, setSelectedSolids] = useState<ModelSelectionRef[]>([]);
   const [hoveredSolids, setHoveredSolids] = useState<ModelSelectionRef[]>([]);
-  const [filters, setFilters] = useState<SelectionFilterState>({
-    body: true,
-    face: false,
-    edge: false,
-  });
+  const [selectMode, setSelectMode] = useState<SelectionBarMode>('body');
+  const [xray, setXray] = useState(false);
+  // Last sub-element mode, for Tab (Face until another is used: a guess).
+  const [lastSubMode, setLastSubMode] = useState<SelectionBarMode>('face');
+  const filters = useMemo(() => filtersForMode(selectMode, xray), [selectMode, xray]);
   const [multi, setMulti] = useState(false);
   const component = getComponentNode(doc, doc.activeComponentId);
+  const onSelectMode = (mode: SelectionBarMode): void => {
+    if (mode === selectMode) return;
+    if (mode !== 'body') setLastSubMode(mode);
+    setSelectMode(mode);
+    setSelectedSolids([]);
+    setHoveredSolids([]);
+  };
   return {
     model,
     kernelStatus,
@@ -59,13 +66,20 @@ export function useModelSubscriptions(runtime: AppRuntime) {
     hoveredSolids,
     setHoveredSolids,
     filters,
-    setFilters,
+    selectMode,
+    xray,
     multi,
     setMulti,
     component,
     features: component?.features ?? [],
-    onToggleFilter: (key: keyof SelectionFilterState) => {
-      setFilters((current) => toggleFilter(current, key));
+    /** Switches the selection-bar mode; a new mode starts with nothing picked. */
+    onSelectMode,
+    /** Tab: Body ↔ the last sub-element mode. */
+    onToggleBodyMode: () => {
+      onSelectMode(selectMode === 'body' ? lastSubMode : 'body');
+    },
+    onToggleXray: () => {
+      setXray((current) => !current);
     },
     onToggleMulti: () => {
       setMulti((current) => !current);

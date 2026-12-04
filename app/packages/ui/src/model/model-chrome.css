@@ -197,45 +197,6 @@
   }
 }
 
-.selection-filters {
-  display: flex;
-  gap: 4px;
-  margin: 8px 6px 0;
-}
-
-.selection-filters button {
-  flex: 1;
-  border: 1px solid var(--color-line);
-  border-radius: 6px;
-  padding: 5px 0;
-  background: transparent;
-  color: inherit;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.selection-filters button.is-on {
-  background: rgba(46, 196, 198, 0.22);
-  color: var(--color-accent);
-}
-
-.selection-filters__multi {
-  margin: 4px 6px 0;
-  width: calc(100% - 12px);
-  border: 1px solid var(--color-line);
-  border-radius: 6px;
-  padding: 5px 0;
-  background: transparent;
-  color: inherit;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.selection-filters__multi.is-on {
-  background: rgba(46, 196, 198, 0.22);
-  color: var(--color-accent);
-}
-
 .model-select-box {
   position: absolute;
   border: 1px solid var(--color-accent);

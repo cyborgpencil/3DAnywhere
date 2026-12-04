@@ -113,6 +113,10 @@ export type AppActionId =
   | 'view.toggleGrid'
   | 'view.toggleSnap'
   | 'help.shortcuts'
+  | 'select.vertex'
+  | 'select.edge'
+  | 'select.face'
+  | 'select.toggleBody'
   | 'session.apply'
   | 'session.cancel';
 
