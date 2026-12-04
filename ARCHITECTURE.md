@@ -260,7 +260,7 @@ Treat every imported STL, 3MF and STEP file as untrusted. The figures below are 
 The Phase 0 gate numbers in `DEV-WORKFLOW.md` §6 (cold start, ten-feature rebuild, worker memory) stay the first bar. This section is the **only place budget numbers are stated**. Figures marked _(guess)_ are replaced by numbers measured by the CI perf harness (section 19, step 1), then **ratcheted down** in CI, never relaxed without the owner.
 
 - **Responsiveness:** INP ≤ 200 ms (p75). **Desktop (owner, 2026-12-02): 60 fps at 100k triangles, p95 frame time ≤ 16.7 ms** for orbit, pan and playback. **Inner screen: 30 fps at 50k triangles** _(guess; open until a real-device run)_.
-- **Load, two caps:** **initial-load JS ≤ 512,000 B gzipped** (unchanged; never raised without the owner) and **total precached JS ≤ 900,000 B gzipped** _(guess)_. Initial-load JS is the entry chunk, every chunk it imports statically, and the kernel worker script (it starts at launch) _(guess: counting the worker keeps the cap from being loosened)_. Dynamic imports are lazy and count only toward the total. Today the entry graph plus the worker measures **509,236 B** and the total **511,816 B** (the 2.6 KB difference is the dynamically imported service-worker registration helper and two stub chunks). The spike diagnostics page's own entry (`spike-*.js`) is counted in neither (§18 item 22).
+- **Load, two caps:** **initial-load JS ≤ 512,000 B gzipped** (unchanged; never raised without the owner) and **total precached JS ≤ 900,000 B gzipped** (owner-approved 2026-12-03). Initial-load JS is the entry chunk, every chunk it imports statically, and the kernel worker script (it starts at launch) _(guess: counting the worker keeps the cap from being loosened)_. Dynamic imports are lazy and count only toward the total. Today the entry graph plus the worker measures **509,236 B** and the total **511,816 B** (the 2.6 KB difference is the dynamically imported service-worker registration helper and two stub chunks). The spike diagnostics page's own entry (`spike-*.js`) is counted in neither (§18 item 22).
 - **WASM:** each file stays under 24 MiB raw (hosting rule, §18 item 23); total WASM ≤ **12 MB gzipped** _(guess)_. Today about 7.4 MB gzipped.
 - **Rebuild and pick:** scene rebuild after one feature edit ≤ **100 ms** main-thread time at 50k triangles; pick or hover ≤ **4 ms** per query at 200k triangles; no main-thread task longer than 50 ms during playback or simulation _(all guesses)_.
 - **Mesh:** warn at **500k** triangles; hard cap **2 million** (same as the import cap) _(guess)_. Drop tessellation quality before hitting the memory ceiling.
@@ -327,7 +327,7 @@ The Phase 0 gate numbers in `DEV-WORKFLOW.md` §6 (cold start, ten-feature rebui
 1. **Hold order** after Extrude: fillet/chamfer, hole, combine in that order, or another?
 2. **File format container** (zip vs a single JSON) and the older-file / newer-file policy in section 14: OK?
 3. **Import safety caps** in section 15: OK, or different numbers?
-4. **Performance budgets** in section 16 (besides the Phase 0 gate): the guesses stay until the CI perf harness has recorded numbers; the ratchet starts only after the owner confirms them. Open guesses: the 900,000 B total precached JS cap, counting the kernel worker in initial-load JS, the inner-screen frame targets (30 fps at 50k triangles), and the rebuild, pick, memory and WASM figures.
+4. **Performance budgets** in section 16 (besides the Phase 0 gate): the guesses stay until the CI perf harness has recorded numbers; the ratchet starts only after the owner confirms them. Open guesses: counting the kernel worker in initial-load JS, the inner-screen frame targets (30 fps at 50k triangles), and the rebuild, pick, memory and WASM figures.
 5. **Stamp the app version in the project file?** SemVer, shown in Settings › About, is decided (2026-11-28). Stamping it in the file was not chosen yet. (Guess: yes.)
 6. **Opening a `.3da` from the phone share sheet** in Phase 1 (Web Share Target), or a file-open picker only? (Guess: file picker in Phase 1.)
 7. **No `.cadmvp` import** (assumption): old-app projects are not imported. OK, or is an importer wanted later?
@@ -593,7 +593,7 @@ Rough effort in project-agent sessions (S 1, M 2 to 4, L 5 or more). The owner s
 | # | Step | Effort | Note |
 | --- | --- | --- | --- |
 | 1 | Perf harness in CI: frame-time probe, pick-time and scene-rebuild fixtures at 10k, 100k and 500k triangles; numbers recorded, no ratchet yet (built 2026-12-02, 19.9) | S–M | Proves everything after it |
-| 2 | Budget split in `tools/check-budgets.ts`: initial-load JS (512,000 B) and total precached JS (900,000 B, guess); WASM budgets (built 2026-12-02) | S | Lets lazy chunks count correctly |
+| 2 | Budget split in `tools/check-budgets.ts`: initial-load JS (512,000 B) and total precached JS (900,000 B, owner-approved 2026-12-03); WASM budgets (built 2026-12-02) | S | Lets lazy chunks count correctly |
 | 3 | Plugin refactor emitting one lazy chunk per feature module | M | The only way to create bundle headroom |
 | 4 | Retained renderer: kernel edges, indexed geometry, dirty-flag loop | M–L | Before node, edge and face editing, which adds drag preview and per-face highlight |
 | 5 | BVH picking, per-body mesh versions, batched tessellation | M | Picking in C++ WASM or JS is open (§18 item 24) |

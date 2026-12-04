@@ -2,6 +2,11 @@
 
 Newest first. Each entry: date · what changed · why · where old files went.
 
+## 2026-12-03
+
+- **Owner decisions recorded** (docs only; no app change). `AGENTS.md` §6: during night ops, after landing, deploy current `main` to production unless the owner says otherwise. The 900,000 B total precached JS cap is owner-approved (the guess wording is removed in `AGENTS.md`, `ARCHITECTURE.md`, `DEV-WORKFLOW.md` and the `check-budgets.ts` comment). The 12 frames in `design/sketch-tools`, `design/svg-wider` and `design/motion` are approved with their stated guesses (Shapes and Modify rail flyouts, elliptical arcs imported as splines, offset with no live link, linear-only in-betweens); `design/DESIGN.md` §15 moves them from open questions to decisions and `design/README.md` lists them as not built.
+  - _Why:_ the owner approved these on 2026-12-03. _Old files:_ none.
+
 ## 2026-12-02
 
 - **Design folders for the planned sketch tools, wider SVG and motion** (design and docs only; no app code). New `design/sketch-tools` (6 desktop frames: Polygon, Ellipse, Spline, Offset, Trim, Mirror, with the Shapes and Modify rail groups), `design/svg-wider` (3 frames: wider import options, import report, richer export) and `design/motion` (3 frames: playback panel, Joint tool, pose and keys). Each has a generator in its `mockups` folder (PNGs are git-ignored and rebuilt with `mockup-kit/render_v2.py`); shared helpers are in `design/mockup-kit/sketch_tools_kit.py`. All 12 frames are listed in `design/README.md` as proposed, and `design/DESIGN.md` §15 lists every guess.

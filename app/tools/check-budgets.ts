@@ -8,7 +8,7 @@ import { join } from 'node:path';
  */
 export const INITIAL_LOAD_GZIP_BUDGET_BYTES = 500 * 1024;
 
-/** Total precached gzipped JS cap from ARCHITECTURE.md §16 (guess; no WASM, no source maps). */
+/** Total precached gzipped JS cap from ARCHITECTURE.md §16 (owner-approved 2026-12-03; no WASM, no source maps). */
 export const TOTAL_JS_GZIP_BUDGET_BYTES = 900_000;
 
 /** One WASM file stays under 24 MiB raw (ARCHITECTURE.md §16, hosting rule). */
