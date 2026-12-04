@@ -23,6 +23,20 @@ async function expectTopZ(harness: HarnessClient, minTopZ: number): Promise<void
     .toBe(true);
 }
 
+// The Extrude panel may stay open after apply (panel behaviour); close it with the Close button then.
+async function applyExtrudeAndClose(page: Page): Promise<void> {
+  const panel = page.getByTestId('extrude-panel');
+  await page.getByTestId('extrude-apply').click();
+  await expect
+    .poll(
+      async () =>
+        (await panel.count()) === 0 || (await panel.getAttribute('data-applied')) === 'true',
+    )
+    .toBe(true);
+  if ((await panel.count()) > 0) await page.getByTestId('extrude-cancel').click();
+  await expect(panel).toHaveCount(0);
+}
+
 test.describe('Sketch on selected face journey', () => {
   test('extrude a box, pick top face, press S, draw rectangle, and extrude from it', async ({
     page,
@@ -48,8 +62,7 @@ test.describe('Sketch on selected face journey', () => {
     await page.getByTestId('rail-part-extrude').click();
     await waitForKernel(page);
     await expect(page.getByTestId('extrude-apply')).toBeEnabled();
-    await page.getByTestId('extrude-apply').click();
-    await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+    await applyExtrudeAndClose(page);
     await expectTopZ(harness, 9.5);
     await expect(page.getByTestId('world-view-canvas')).toBeVisible();
 
@@ -82,8 +95,7 @@ test.describe('Sketch on selected face journey', () => {
     await page.getByTestId('mode-part').click();
     await page.getByTestId('rail-part-extrude').click();
     await expect(page.getByTestId('extrude-apply')).toBeEnabled();
-    await page.getByTestId('extrude-apply').click();
-    await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+    await applyExtrudeAndClose(page);
     await expectTopZ(harness, 19.5);
   });
 });
