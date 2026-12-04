@@ -27,6 +27,7 @@ async function openExtrudeAndApply(
   page: Page,
   opts: { readonly thicknessMm?: number; readonly inputKind?: InputKind } = {},
 ): Promise<void> {
+  await page.getByTestId('mode-dropdown').click();
   await page.getByTestId('mode-part').click();
   await expect(page.getByTestId('rail-part-extrude')).toBeEnabled();
   await page.getByTestId('rail-part-extrude').click();

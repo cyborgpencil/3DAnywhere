@@ -79,10 +79,12 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
       await waitForKernel(page);
 
       // With nothing to move the Move rail button says so and does not open the card.
+      await page.getByTestId('mode-dropdown').click();
       await page.getByTestId('mode-part').click();
       await page.getByTestId('rail-move').click();
       await expect(page.getByTestId('move-panel')).toHaveCount(0);
       await expect(page.getByTestId('status-pill')).toContainText('Select something to move');
+      await page.getByTestId('mode-dropdown').click();
       await page.getByTestId('mode-sketch').click();
 
       // A 30 x 20 mm rectangle extruded 10 mm.
@@ -91,6 +93,7 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
       await driver.tap({ dx: 120, dy: -80 });
       await page.getByTestId('tool-popup-apply').click();
       await page.getByTestId('rail-tool-sketch.rect').click();
+      await page.getByTestId('mode-dropdown').click();
       await page.getByTestId('mode-part').click();
       await page.getByTestId('rail-part-extrude').click();
       await page.getByTestId('extrude-apply').click();
@@ -153,6 +156,7 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
       // Sketch entity: clear the solid selection, go back to the sketch, pick the corner node and
       // move it 5 mm in X in the plane.
       await driver.tap({ dx: -200, dy: 150 });
+      await page.getByTestId('mode-dropdown').click();
       await page.getByTestId('mode-sketch').click();
       await page.getByTestId('view-cube-look-at').click();
       await settledCamera(() => harness.readHarnessState());
@@ -192,6 +196,7 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
       const moved = afterSketch.nodes[afterSketch.activeSketchId ?? ''];
       const plane = moved?.kind === 'sketch' ? afterSketch.nodes[moved.planeId] : undefined;
       expect(plane?.kind === 'plane' ? plane.originMm : null).toEqual({ x: 0, y: 10, z: 0 });
+      await page.getByTestId('mode-dropdown').click();
       await page.getByTestId('mode-part').click();
       await expect
         .poll(async () => {

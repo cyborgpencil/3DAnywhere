@@ -27,6 +27,7 @@ async function setup(
 }
 
 async function extrudeApply(page: Page): Promise<void> {
+  await page.getByTestId('mode-dropdown').click();
   await page.getByTestId('mode-part').click();
   await page.getByTestId('rail-part-extrude').click();
   await expect(page.getByTestId('extrude-panel')).toBeVisible();
@@ -203,6 +204,8 @@ test.describe('sketch to extruded solid', () => {
       await drawTriangle(page, driver);
       await extrudeApply(page);
       await expectVolumes(harness, [0.5 * 40 * 30 * 10]);
+
+      await page.getByTestId('mode-dropdown').click();
 
       await page.getByTestId('mode-sketch').click();
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Top/);

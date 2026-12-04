@@ -402,6 +402,7 @@ test.describe('close-gap Option A drag-merge and solver-driven node drag journey
       await expect(page.getByTestId('status-pill')).toContainText('Shape closed');
       await expect(page.getByTestId('canvas-overlays')).toContainText('Profile 1 · closed');
       expect(await harness.readDocument()).toEqual(EXPECTED_CLOSED_BY_DRAG_DOC);
+      await page.getByTestId('mode-dropdown').click();
       await page.getByTestId('mode-part').click();
       await expect(page.getByTestId('rail-part-extrude')).toBeEnabled();
 

@@ -49,6 +49,15 @@ function featureDistance(
   return feature !== undefined && feature.kind !== 'move' ? feature.distanceMm : 0;
 }
 
+function pickMode(rootEl: Element, mode: 'sketch' | 'part'): void {
+  act(() => {
+    (findByTestId(rootEl, 'mode-dropdown') as HTMLButtonElement).click();
+  });
+  act(() => {
+    (findByTestId(rootEl, `mode-${mode}`) as HTMLButtonElement).click();
+  });
+}
+
 describe('App shell, storage recovery, and update prompt', () => {
   let container: HTMLDivElement | null = null;
   let root: Root | null = null;
@@ -428,11 +437,7 @@ describe('App shell, storage recovery, and update prompt', () => {
     });
     expect(findByTestId(h8.rootEl, 'outliner-panel')).toBeNull();
     expect(findByTestId(h8.rootEl, 'rail-slider-str')).not.toBeNull();
-
-    const partBtn = findByTestId(h8.rootEl, 'mode-part') as HTMLButtonElement;
-    act(() => {
-      partBtn.click();
-    });
+    pickMode(h8.rootEl, 'part');
     expect(pill?.textContent).toBe('Untitled · Part 1 · Select');
     expect(cubeCard?.getAttribute('data-view-locked')).toBe('none');
     expect(findByTestId(h8.rootEl, 'view-cube-face-front')?.textContent).toBe('FRONT');
@@ -448,19 +453,11 @@ describe('App shell, storage recovery, and update prompt', () => {
     expect(pill?.textContent).toBe('Untitled · Top locked · Ortho');
     expect(findByTestId(h8.rootEl, 'rail-select')?.getAttribute('aria-pressed')).toBe('true');
     expect(findByTestId(h8.rootEl, 'rail-part-extrude')?.hasAttribute('disabled')).toBe(true);
-
-    const sketchBtn = findByTestId(h8.rootEl, 'mode-sketch') as HTMLButtonElement;
-    act(() => {
-      sketchBtn.click();
-    });
+    pickMode(h8.rootEl, 'sketch');
     expect(cubeCard?.getAttribute('data-view-locked')).toBe('none');
-    act(() => {
-      partBtn.click();
-    });
+    pickMode(h8.rootEl, 'part');
     expect(cubeCard?.getAttribute('data-view-locked')).toBe('top');
-    act(() => {
-      sketchBtn.click();
-    });
+    pickMode(h8.rootEl, 'sketch');
     const rectBtn = findByTestId(h8.rootEl, 'rail-tool-sketch.rect') as HTMLButtonElement;
     expect(rectBtn.textContent).toContain('Rectangle');
     act(() => {
@@ -643,9 +640,7 @@ describe('App shell, storage recovery, and update prompt', () => {
       (findByTestId(h8.rootEl, 'tool-popup-cancel') as HTMLButtonElement).click();
     });
     // ExtrudePanel desktop Tab/Shift+Tab walk and single-Enter apply (editing & closed button).
-    act(() => {
-      partBtn.click();
-    });
+    pickMode(h8.rootEl, 'part');
     act(() => {
       (findByTestId(h8.rootEl, 'rail-part-extrude') as HTMLButtonElement).click();
     });
@@ -688,9 +683,7 @@ describe('App shell, storage recovery, and update prompt', () => {
     const partComp2 =
       h8.runtime.store.getDocument().nodes[h8.runtime.store.getDocument().activeComponentId];
     expect(featureDistance(partComp2, 1)).toBe(10);
-    act(() => {
-      sketchBtn.click();
-    });
+    pickMode(h8.rootEl, 'sketch');
     await flushMicrotasks();
     act(() => {
       (findByTestId(h8.rootEl, 'rail-tool-sketch.rect') as HTMLButtonElement).click();

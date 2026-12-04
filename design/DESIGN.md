@@ -355,6 +355,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 | F or Home              | Fit all                                                      |
 | G                      | Move: 3D gizmo for selected solids, else the Move card       |
 | Ctrl+S                 | Export a `.3da` project file                                 |
+| Alt+1, Alt+2, Alt+3    | Mode: Sketch, Part, Mesh (Mesh disabled until built; guess)  |
 | M                      | Measure sketch-plane distance (hint shows distance, ΔX, ΔY) |
 | K                      | Toggle construction on the selection, or the next click     |
 | / or Ctrl+K            | Command search                                               |
@@ -476,6 +477,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 
 ### Open questions
 
+- **Mode drop-down (2026-12-04, guesses to confirm; frames `design/mode-dropdown/`):** (1) Alt+1 / Alt+2 / Alt+3 switch Sketch / Part / Mesh (plain 1 / 2 / 3 stay free for Vertex / Edge / Face; some Linux browsers also use Alt+1..3 for tabs); (2) a small uppercase "Mode" label above the button; (3) Mesh listed but disabled with "Coming soon" and the tooltip "Mesh mode: coming soon (needs mesh selection first)"; (4) menu keys: Down / Up open, arrows skip disabled items, Home / End, Enter or Space picks, Esc or a click outside closes; (5) switching behaves exactly like the old toggle; (6) the menu (214 px) opens below the button over the canvas. The three-way switch drawn in `mesh-mode-01` is replaced by this drop-down.
 - **3D engine start wording (2026-12-04, guess, to confirm):** while the engine starts (first Part-mode entry or first kernel use) the status pill says `Starting 3D engine…` and the Extrude card shows `Starting 3D engine…` with a small spinner and OK disabled. If it fails: `3D engine is taking too long to start` (after the 120 s timeout) or `3D engine couldn't start` (any other failure), each with a `Retry` button in the pill and in the Extrude card; no error codes on screen. Chosen to follow desktop conventions: a short sentence, no codes, one action.
 
 - **View cube, menus and grid guesses (2026-12-04, to confirm):** chamfer 0.07 of the half extent and the dim highlight cap (`#666e76` at most); drag rate one radian per 36 px and the turntable (world Z) sideways turn; the transparency applies to every floating menu and panel, including the outliner, number pad, constraint flyout and new-sketch panel; out-of-range stored values clamp to 0 to 40%, missing ones fall back to 20%; grid extents 240 mm (minor) and 1,500 mm (major and axes).

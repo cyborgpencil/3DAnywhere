@@ -193,6 +193,7 @@ test.describe('sketch.rect input parity journey', () => {
       await expect(page.getByTestId('canvas-overlays')).toContainText('Profile 1 · closed');
 
       expect(await harness.readDocument()).toEqual(EXPECTED_RECT_DOC);
+      await page.getByTestId('mode-dropdown').click();
       await page.getByTestId('mode-part').click();
       await expect(page.getByTestId('rail-part-extrude')).toBeEnabled();
     } finally {

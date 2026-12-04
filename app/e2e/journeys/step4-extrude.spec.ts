@@ -166,6 +166,8 @@ test.describe('step 4 extrude and timeline journey', () => {
       await page.getByTestId('tool-popup-apply').click();
       await page.getByTestId('rail-tool-sketch.rect').click();
 
+      await page.getByTestId('mode-dropdown').click();
+
       await page.getByTestId('mode-part').click();
       await page.getByTestId('rail-part-extrude').click();
       await expect(page.getByTestId('extrude-panel')).toBeVisible();
@@ -267,6 +269,7 @@ test.describe('step 4 extrude and timeline journey', () => {
       }
 
       // Back to Sketch hides the 3D view; Look at… keeps it hidden; Part mode brings it back.
+      await page.getByTestId('mode-dropdown').click();
       await page.getByTestId('mode-sketch').click();
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Top/);
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
@@ -274,6 +277,7 @@ test.describe('step 4 extrude and timeline journey', () => {
       await page.getByTestId('view-cube-look-at').click();
       await expect(page.getByTestId('status-pill')).toContainText('Looking at origin');
       await expect(page.getByTestId('world-view-canvas')).toBeHidden();
+      await page.getByTestId('mode-dropdown').click();
       await page.getByTestId('mode-part').click();
       await expect(page.getByTestId('world-view-canvas')).toBeVisible();
       await expect(page.getByTestId('view-cube-face-front')).toHaveText('FRONT');

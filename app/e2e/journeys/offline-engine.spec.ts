@@ -88,6 +88,7 @@ test('offline after one online visit: the engine loads and Extrude makes a solid
       await driver.tap({ dx: 0, dy: 0 });
       await driver.tap({ dx: 120, dy: -80 });
       await page.getByTestId('tool-popup-apply').click();
+      await page.getByTestId('mode-dropdown').click();
       await page.getByTestId('mode-part').click();
       await page.getByTestId('rail-part-extrude').click();
       await expect(page.getByTestId('extrude-panel')).toBeVisible();

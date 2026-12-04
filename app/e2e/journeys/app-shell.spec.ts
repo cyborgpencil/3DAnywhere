@@ -360,15 +360,19 @@ test('loads the built PWA app shell with v2 chrome, About/licence, and desktop l
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('features-panel')).toHaveCount(0);
 
+    await page.getByTestId('mode-dropdown').click();
+
     await page.getByTestId('mode-part').click();
-    await expect(page.getByTestId('mode-part')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('mode-dropdown')).toHaveText('Part');
     await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'part');
     await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Part 1 · Select');
     await expect(page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('rail-part-extrude')).toBeVisible();
 
+    await page.getByTestId('mode-dropdown').click();
+
     await page.getByTestId('mode-sketch').click();
-    await expect(page.getByTestId('mode-sketch')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('mode-dropdown')).toHaveText('Sketch');
     await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
     await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Sketch 1 · Select');
 

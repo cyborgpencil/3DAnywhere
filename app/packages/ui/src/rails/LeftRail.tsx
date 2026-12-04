@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import type { UiIconName } from '../components/Icons';
+import { ModeDropdown } from './ModeDropdown';
 import { RailButton } from './RailButton';
 
 export type RailToolItem = {
@@ -59,68 +60,6 @@ const PART_COMING_LATER: readonly {
   { id: 'boolean', label: 'Boolean', icon: 'boolean' },
   { id: 'pattern', label: 'Pattern', icon: 'pattern' },
 ];
-
-function ModeSegmentedToggle(props: {
-  readonly uiMode: 'sketch' | 'part';
-  readonly onSelectModeSketch: () => void;
-  readonly onSelectModePart: () => void;
-  readonly onButtonHint?: ((hint: string | null) => void) | undefined;
-}): ReactElement {
-  return (
-    <div className="rail-mode" role="group" aria-label="Mode">
-      <button
-        type="button"
-        className={`rail-mode__opt${props.uiMode === 'sketch' ? ' rail-mode__opt--on' : ''}`}
-        aria-pressed={props.uiMode === 'sketch'}
-        data-tooltip="Sketch mode"
-        onClick={() => {
-          props.onButtonHint?.(null);
-          props.onSelectModeSketch();
-        }}
-        onPointerEnter={() => {
-          props.onButtonHint?.('Sketch mode');
-        }}
-        onPointerLeave={() => {
-          props.onButtonHint?.(null);
-        }}
-        onPointerDown={() => {
-          props.onButtonHint?.('Sketch mode');
-        }}
-        onPointerUp={() => {
-          props.onButtonHint?.(null);
-        }}
-        data-testid="mode-sketch"
-      >
-        Sketch
-      </button>
-      <button
-        type="button"
-        className={`rail-mode__opt${props.uiMode === 'part' ? ' rail-mode__opt--on' : ''}`}
-        aria-pressed={props.uiMode === 'part'}
-        data-tooltip="Part mode"
-        onClick={() => {
-          props.onButtonHint?.(null);
-          props.onSelectModePart();
-        }}
-        onPointerEnter={() => {
-          props.onButtonHint?.('Part mode');
-        }}
-        onPointerLeave={() => {
-          props.onButtonHint?.(null);
-        }}
-        onPointerDown={() => {
-          props.onButtonHint?.('Part mode');
-        }}
-        onPointerUp={() => {
-          props.onButtonHint?.(null);
-        }}
-        data-testid="mode-part"
-      >
-        Part
-      </button>
-    </div>
-  );
-}
 
 function SketchModeTools(props: LeftRailProps): ReactElement {
   const ordered = SKETCH_RAIL_ORDER.map((id) => props.tools.find((t) => t.id === id)).filter(
@@ -209,11 +148,11 @@ function PartModeTools(props: LeftRailProps): ReactElement {
   );
 }
 
-/** Main UI v2 left rail: Sketch/Part toggle, mode tools, and Features button. */
+/** Main UI v2 left rail: Mode drop-down, mode tools, and Features button. */
 export function LeftRail(props: LeftRailProps): ReactElement {
   return (
     <nav className="rail rail--left" aria-label="Mode and creation tools">
-      <ModeSegmentedToggle
+      <ModeDropdown
         uiMode={props.uiMode}
         onSelectModeSketch={props.onSelectModeSketch}
         onSelectModePart={props.onSelectModePart}

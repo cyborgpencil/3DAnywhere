@@ -61,6 +61,7 @@ test.describe('sketch.arc input parity journey', () => {
       await expect(page.getByTestId('open-path-tag')).toContainText('open path');
       expect(await harness.readDocument()).toEqual(EXPECTED_ARC_DOC);
       // An open sketch can still be extruded (surface at 0 mm, solid with a thickness; DESIGN.md §8).
+      await page.getByTestId('mode-dropdown').click();
       await page.getByTestId('mode-part').click();
       await expect(page.getByTestId('rail-part-extrude')).toBeEnabled();
     } finally {

@@ -142,6 +142,8 @@ test.describe('sketch.line input parity journey', () => {
       await expect(page.getByTestId('tool-popup')).toHaveCount(0);
       expect(await harness.readDocument()).toEqual(EXPECTED_LINE_LOOP_DOC);
 
+      await page.getByTestId('mode-dropdown').click();
+
       await page.getByTestId('mode-part').click();
       await expect(page.getByTestId('rail-part-extrude')).toBeEnabled();
 

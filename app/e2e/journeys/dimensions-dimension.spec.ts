@@ -104,6 +104,8 @@ test.describe('dimensions.dimension journey', () => {
         Math.abs(afterOrbit.x - beforeOrbit.x) > 2 || Math.abs(afterOrbit.y - beforeOrbit.y) > 2;
       expect(moved).toBe(true);
 
+      await page.getByTestId('mode-dropdown').click();
+
       await page.getByTestId('mode-part').click();
       await expect(labels).toHaveCount(0);
 

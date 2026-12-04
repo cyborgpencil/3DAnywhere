@@ -277,11 +277,13 @@ test.describe('view cube parity with the earlier app', () => {
       await expect(page.getByTestId('status-pill')).toContainText('Looking at Sketch 1');
 
       // Entering Part mode uses default iso-se (FRONT, RIGHT, TOP visible).
+      await page.getByTestId('mode-dropdown').click();
       await page.getByTestId('mode-part').click();
       await expect(page.getByTestId('view-cube-face-front')).toHaveText('FRONT');
       await expect(page.getByTestId('view-cube-face-right')).toHaveText('RIGHT');
       await expect(page.getByTestId('view-cube-face-top')).toHaveText('TOP');
       await expect(page.getByTestId('view-cube-face-back')).toHaveCount(0);
+      await page.getByTestId('mode-dropdown').click();
       await page.getByTestId('mode-sketch').click();
 
       const fanIds = [
@@ -358,6 +360,8 @@ test.describe('view cube parity with the earlier app', () => {
         expect(homeFitCam.target.x).toBeCloseTo(fanFitCam.target.x, 3);
         expect(homeFitCam.target.y).toBeCloseTo(fanFitCam.target.y, 3);
 
+        await page.getByTestId('mode-dropdown').click();
+
         await page.getByTestId('mode-part').click();
         await page.waitForTimeout(350);
         await page.getByTestId('view-cube-fit').click();
@@ -374,6 +378,7 @@ test.describe('view cube parity with the earlier app', () => {
         expect(partKeyFit.target.x).toBeCloseTo(partFanFit.target.x, 3);
         expect(partKeyFit.target.y).toBeCloseTo(partFanFit.target.y, 3);
         expect(partKeyFit.target.z).toBeCloseTo(partFanFit.target.z, 3);
+        await page.getByTestId('mode-dropdown').click();
         await page.getByTestId('mode-sketch').click();
       }
     } finally {

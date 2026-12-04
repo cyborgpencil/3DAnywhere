@@ -83,6 +83,7 @@ test('orbit frame time with an imported mesh at 10k, 100k and 500k triangles', a
       mimeType: 'model/stl',
       buffer: Buffer.from(toBinaryStl(mesh)),
     });
+    await page.getByTestId('mode-dropdown').click();
     await page.getByTestId('mode-part').click();
     await expect(page.getByTestId('world-view-canvas')).not.toHaveAttribute(
       'data-solid-count',

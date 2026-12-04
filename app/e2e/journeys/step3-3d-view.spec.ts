@@ -209,6 +209,7 @@ test.describe('step 3 3D view journey', () => {
       await expectOverlaysWithinTolerance(page, harness, 3);
 
       // Switch to Part mode: glyphs, profile tags, open-end tags, and selected-node tag hide even with Show dims on.
+      await page.getByTestId('mode-dropdown').click();
       await page.getByTestId('mode-part').click();
       await expect(page.getByTestId('rail-part-extrude')).toBeEnabled();
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'part');
