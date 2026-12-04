@@ -1,0 +1,194 @@
+import {
+  addFeatureCommand,
+  type DocumentStore,
+  type FacePlaneSource,
+  type HoleFeature,
+  type IdGenerator,
+  type NodeId,
+  type ProjectDocument,
+  type Vec2Mm,
+} from '@3da/core';
+import { HOLE_DEFAULTS } from './manifest';
+import type { HoleDraft, HoleFacePlane, HoleValidationResult } from './types';
+
+/** Returns the next chronological `Hole N` name in the active component. */
+export function nextHoleFeatureName(doc: ProjectDocument): string {
+  const component = doc.nodes[doc.activeComponentId];
+  const count =
+    component?.kind === 'component'
+      ? component.features.filter((feature) => feature.kind === 'hole').length + 1
+      : 1;
+  return `Hole ${String(count)}`;
+}
+
+/** Creates a default Hole draft (Simple, Ø 6.40 mm, Through all), optionally pre-bound to a face. */
+export function defaultHoleDraft(initialFace?: {
+  readonly face: FacePlaneSource;
+  readonly targetBodyId: NodeId | null;
+  readonly faceLabel: string;
+  readonly facePlane: HoleFacePlane;
+}): HoleDraft {
+  return {
+    face: initialFace?.face ?? null,
+    targetBodyId: initialFace?.targetBodyId ?? null,
+    faceLabel: initialFace?.faceLabel ?? '',
+    facePlane: initialFace?.facePlane ?? null,
+    pointsMm: [],
+    holeType: HOLE_DEFAULTS.holeType,
+    diameterMm: HOLE_DEFAULTS.diameterMm,
+    depthMode: HOLE_DEFAULTS.depthMode,
+    distanceDepthMm: HOLE_DEFAULTS.distanceDepthMm,
+    counterboreDiameterMm: HOLE_DEFAULTS.counterboreDiameterMm,
+    counterboreDepthMm: HOLE_DEFAULTS.counterboreDepthMm,
+    countersinkDiameterMm: HOLE_DEFAULTS.countersinkDiameterMm,
+    countersinkAngleDeg: HOLE_DEFAULTS.countersinkAngleDeg,
+  };
+}
+
+/** Hydrates an editable Hole draft from an existing timeline HoleFeature. */
+export function draftFromHoleFeature(
+  feature: HoleFeature,
+  faceLabel: string,
+  facePlane: HoleFacePlane | null,
+): HoleDraft {
+  return {
+    face: feature.face,
+    targetBodyId: feature.targetBodyId ?? feature.face.featureId,
+    faceLabel,
+    facePlane,
+    pointsMm: feature.pointsMm.map((pt) => ({ ...pt })),
+    holeType: feature.holeType,
+    diameterMm: feature.diameterMm,
+    depthMode: feature.depth === 'through' ? 'through' : 'distance',
+    distanceDepthMm:
+      typeof feature.depth === 'number' ? feature.depth : HOLE_DEFAULTS.distanceDepthMm,
+    counterboreDiameterMm: feature.counterboreDiameterMm ?? HOLE_DEFAULTS.counterboreDiameterMm,
+    counterboreDepthMm: feature.counterboreDepthMm ?? HOLE_DEFAULTS.counterboreDepthMm,
+    countersinkDiameterMm: feature.countersinkDiameterMm ?? HOLE_DEFAULTS.countersinkDiameterMm,
+    countersinkAngleDeg: feature.countersinkAngleDeg ?? HOLE_DEFAULTS.countersinkAngleDeg,
+  };
+}
+
+/** Validates a Hole draft before preview or commit. */
+export function validateHoleDraft(draft: HoleDraft): HoleValidationResult {
+  if (!draft.face) {
+    return { ok: false, reason: 'Click a planar face to place a hole.' };
+  }
+  if (draft.pointsMm.length === 0) {
+    return { ok: false, reason: 'Click a point on the face to place a hole.' };
+  }
+  if (!Number.isFinite(draft.diameterMm) || draft.diameterMm <= 0) {
+    return { ok: false, reason: 'Diameter must be greater than 0.' };
+  }
+  if (
+    draft.depthMode === 'distance' &&
+    (!Number.isFinite(draft.distanceDepthMm) || draft.distanceDepthMm <= 0)
+  ) {
+    return { ok: false, reason: 'Depth must be greater than 0.' };
+  }
+  if (draft.holeType === 'counterbore') {
+    if (
+      !Number.isFinite(draft.counterboreDiameterMm) ||
+      draft.counterboreDiameterMm <= draft.diameterMm
+    ) {
+      return { ok: false, reason: 'Counterbore diameter must exceed hole diameter.' };
+    }
+    if (!Number.isFinite(draft.counterboreDepthMm) || draft.counterboreDepthMm <= 0) {
+      return { ok: false, reason: 'Counterbore depth must be greater than 0.' };
+    }
+  }
+  if (draft.holeType === 'countersink') {
+    if (
+      !Number.isFinite(draft.countersinkDiameterMm) ||
+      draft.countersinkDiameterMm <= draft.diameterMm
+    ) {
+      return { ok: false, reason: 'Countersink diameter must exceed hole diameter.' };
+    }
+    if (
+      !Number.isFinite(draft.countersinkAngleDeg) ||
+      draft.countersinkAngleDeg <= 0 ||
+      draft.countersinkAngleDeg >= 180
+    ) {
+      return { ok: false, reason: 'Countersink angle must be between 0° and 180°.' };
+    }
+  }
+  return { ok: true };
+}
+
+function copyPoints(points: readonly Vec2Mm[]): Vec2Mm[] {
+  return points.map((pt) => ({ x: pt.x, y: pt.y }));
+}
+
+/** Builds a serializable `HoleFeature` from a valid `HoleDraft`. */
+export function buildHoleFeature(draft: HoleDraft, id: NodeId, name: string): HoleFeature {
+  if (!draft.face) {
+    throw new Error('Cannot build HoleFeature without a face reference.');
+  }
+  const base = {
+    id,
+    name,
+    suppressed: false,
+    kind: 'hole' as const,
+    face: { ...draft.face },
+    ...(draft.targetBodyId ? { targetBodyId: draft.targetBodyId } : {}),
+    pointsMm: copyPoints(draft.pointsMm),
+    holeType: draft.holeType,
+    diameterMm: draft.diameterMm,
+    depth: draft.depthMode === 'through' ? ('through' as const) : draft.distanceDepthMm,
+  };
+  if (draft.holeType === 'counterbore') {
+    return {
+      ...base,
+      counterboreDiameterMm: draft.counterboreDiameterMm,
+      counterboreDepthMm: draft.counterboreDepthMm,
+    };
+  }
+  if (draft.holeType === 'countersink') {
+    return {
+      ...base,
+      countersinkDiameterMm: draft.countersinkDiameterMm,
+      countersinkAngleDeg: draft.countersinkAngleDeg,
+    };
+  }
+  return base;
+}
+
+/** Builds the patch object passed to `updateFeatureCommand` when editing an existing Hole. */
+export function buildHoleUpdatePatch(draft: HoleDraft): Partial<Omit<HoleFeature, 'id' | 'kind'>> {
+  const depth: HoleFeature['depth'] =
+    draft.depthMode === 'through' ? 'through' : draft.distanceDepthMm;
+  return {
+    ...(draft.face ? { face: { ...draft.face } } : {}),
+    ...(draft.targetBodyId ? { targetBodyId: draft.targetBodyId } : {}),
+    pointsMm: copyPoints(draft.pointsMm),
+    holeType: draft.holeType,
+    diameterMm: draft.diameterMm,
+    depth,
+    counterboreDiameterMm:
+      draft.holeType === 'counterbore' ? draft.counterboreDiameterMm : undefined,
+    counterboreDepthMm: draft.holeType === 'counterbore' ? draft.counterboreDepthMm : undefined,
+    countersinkDiameterMm:
+      draft.holeType === 'countersink' ? draft.countersinkDiameterMm : undefined,
+    countersinkAngleDeg: draft.holeType === 'countersink' ? draft.countersinkAngleDeg : undefined,
+  };
+}
+
+/** Commits a new Hole feature as a single command (one undo step, one timeline row). */
+export function applyHoleDraft(
+  store: DocumentStore,
+  draft: HoleDraft,
+  nextId: IdGenerator,
+): { readonly featureId: NodeId; readonly name: string } | null {
+  if (!validateHoleDraft(draft).ok) {
+    return null;
+  }
+  const doc = store.getDocument();
+  const featureId = nextId();
+  const name = nextHoleFeatureName(doc);
+  const feature = buildHoleFeature(draft, featureId, name);
+  const ok = store.dispatch(addFeatureCommand(doc.activeComponentId, feature));
+  if (!ok) {
+    return null;
+  }
+  return { featureId, name };
+}

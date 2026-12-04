@@ -158,6 +158,17 @@ function cloneFeature(feature: Feature, idMap: ReadonlyMap<NodeId, NodeId>): Fea
       tool: { ...feature.tool },
     };
   }
+  if (feature.kind === 'hole') {
+    return {
+      ...feature,
+      id,
+      face: { ...feature.face, featureId: remap(feature.face.featureId, idMap) },
+      ...(feature.targetBodyId !== undefined
+        ? { targetBodyId: remap(feature.targetBodyId, idMap) }
+        : {}),
+      pointsMm: feature.pointsMm.map((pt) => ({ ...pt })),
+    };
+  }
   const sketchId = remap(feature.sketchId, idMap);
   const profileId = feature.profileId === null ? null : remap(feature.profileId, idMap);
   if (feature.kind === 'cut') {

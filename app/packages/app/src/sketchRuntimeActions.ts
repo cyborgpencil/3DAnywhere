@@ -35,6 +35,9 @@ type RuntimeActionHookDeps = {
   readonly extrudeOpen: boolean;
   readonly canApplyExtrude: boolean;
   readonly booleanOpen?: boolean | undefined;
+  readonly holeOpen?: boolean | undefined;
+  readonly canHole?: boolean | undefined;
+  readonly canApplyHole?: boolean | undefined;
   readonly moveOpen?: boolean | undefined;
   readonly canApplyMove?: boolean | undefined;
   readonly splitOpen?: boolean | undefined;
@@ -60,6 +63,9 @@ type RuntimeActionHookDeps = {
   readonly applyBoolean?: (() => void) | undefined;
   readonly cancelBoolean?: (() => void) | undefined;
   readonly onBooleanTap?: (() => void) | undefined;
+  readonly applyHole?: (() => void) | undefined;
+  readonly cancelHole?: (() => void) | undefined;
+  readonly onHoleTap?: (() => void) | undefined;
   readonly applyMove?: (() => void) | undefined;
   readonly cancelMove?: (() => void) | undefined;
   readonly onMoveTap?: (() => void) | undefined;
@@ -95,6 +101,7 @@ function handleEscapeAction(deps: RuntimeActionHookDeps): boolean {
   else if (deps.extrudeOpen) deps.cancelExtrude();
   else if (deps.booleanOpen) deps.cancelBoolean?.();
   else if (deps.splitOpen) deps.cancelSplit?.();
+  else if (deps.holeOpen) deps.cancelHole?.();
   else if (deps.moveOpen) deps.cancelMove?.();
   else if (deps.hasSelectedConstraint) deps.clearConstraintSelection();
   else if (deps.openMenu !== 'none') deps.setOpenMenu('none');
@@ -146,6 +153,11 @@ function handleSessionKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
       deps.applySplit?.();
       return true;
     }
+    if (deps.holeOpen) {
+      if (!deps.canApplyHole) return false;
+      deps.applyHole?.();
+      return true;
+    }
     if (deps.moveOpen) {
       if (deps.canApplyMove === false) return false;
       deps.applyMove?.();
@@ -165,6 +177,7 @@ function handleSessionKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
     else if (deps.extrudeOpen) deps.cancelExtrude();
     else if (deps.booleanOpen) deps.cancelBoolean?.();
     else if (deps.splitOpen) deps.cancelSplit?.();
+    else if (deps.holeOpen) deps.cancelHole?.();
     else if (deps.moveOpen) deps.cancelMove?.();
     else if (deps.activeTool !== null) deps.handleCancel();
     else return false;
@@ -175,7 +188,12 @@ function handleSessionKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
 
 function handlePartToolAction(deps: RuntimeActionHookDeps, action: AppActionId): boolean {
   if (action === 'sketch.newOnFace') {
-    return !deps.hasActiveSketch && !deps.extrudeOpen && !deps.moveOpen
+    return !deps.hasActiveSketch &&
+      !deps.extrudeOpen &&
+      !deps.booleanOpen &&
+      !deps.holeOpen &&
+      !deps.splitOpen &&
+      !deps.moveOpen
       ? (deps.onSketchOnFace?.() ?? false)
       : false;
   }
@@ -195,6 +213,12 @@ function handlePartToolAction(deps: RuntimeActionHookDeps, action: AppActionId):
     if (deps.hasActiveSketch || !deps.onSplitTap) return false;
     deps.dismissBlockedMoveFix?.();
     deps.onSplitTap();
+    return true;
+  }
+  if (action === 'tool.hole') {
+    if (!deps.canHole || !deps.onHoleTap) return false;
+    deps.dismissBlockedMoveFix?.();
+    deps.onHoleTap();
     return true;
   }
   if (action === 'tool.move') {

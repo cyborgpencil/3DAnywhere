@@ -14,7 +14,10 @@ import type {
 import type { ReactElement } from 'react';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
 import type { ExtrudeHandleBinding } from './ExtrudeHandleChrome';
+import type { HoleFieldKey } from '../../../features/hole/src/index';
+import type { HoleSession } from '../hole/useHoleSession';
 import {
+  HolePanelChrome,
   ModelSelectionBar,
   ModelSelectChrome,
   ModelWorkspaceChrome,
@@ -49,6 +52,21 @@ export type ExtrudePadBindings = {
   readonly padVisible?: boolean | undefined;
   readonly onTogglePad?: (() => void) | undefined;
   readonly onOpenField: (key: 'extrude-distance' | 'extrude-thickness') => void;
+  readonly onPadKey: (key: NumberPadKey) => void;
+  readonly onPadNext: () => void;
+  readonly onPadDone: () => void;
+  readonly onApplyWithPad: () => void;
+  readonly onCancelWithPad: () => void;
+};
+
+export type HolePadBindings = {
+  readonly editingFieldKey: string | null;
+  readonly editingBuffer: string;
+  readonly padInvalid: boolean;
+  readonly showKeypadButton?: boolean | undefined;
+  readonly padVisible?: boolean | undefined;
+  readonly onTogglePad?: (() => void) | undefined;
+  readonly onOpenField: (key: HoleFieldKey) => void;
   readonly onPadKey: (key: NumberPadKey) => void;
   readonly onPadNext: () => void;
   readonly onPadDone: () => void;
@@ -104,6 +122,9 @@ export type ModelViewBindings = {
   readonly onToggleMulti: () => void;
   readonly onExtrudeTap: () => void;
   readonly hasExtrudeProfile: boolean;
+  readonly canHole: boolean;
+  readonly onHoleTap: () => void;
+  readonly hole: HoleSession;
   readonly filterVisible: boolean;
   readonly moveGizmo: MoveGizmoSession;
   readonly booleanSession: BooleanSession;
@@ -179,11 +200,14 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
       selectEnabled={v.selectEnabled}
       moveGizmo={v.moveGizmo}
       extrudeHandle={v.extrudeHandle}
+      hole={v.hole}
       multi={pickingForBoolean ? false : v.multi}
       camera={v.camera}
       viewport={v.viewport}
       solids={pickSolids}
       filters={pickingForBoolean ? BODY_ONLY_FILTERS : v.filters}
+      displayUnit={v.displayUnit}
+      displayPrecision={v.displayPrecision}
       onHoverHit={(hit) => {
         v.setHoveredSolids(hit ? [hit] : []);
       }}
@@ -196,6 +220,28 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
         }
         v.setSelectedSolids((current) => applySolidHits(current, hits, mode));
       }}
+    />
+  );
+}
+
+function createHolePanelRenderer(v: ModelViewBindings) {
+  return (pad: HolePadBindings): ReactElement => (
+    <HolePanelChrome
+      hole={v.hole}
+      displayUnit={v.displayUnit}
+      displayPrecision={v.displayPrecision}
+      editingFieldKey={pad.editingFieldKey}
+      editingBuffer={pad.editingBuffer}
+      canApply={v.hole.canApply && !pad.padInvalid}
+      showKeypadButton={pad.showKeypadButton}
+      padVisible={pad.padVisible}
+      onTogglePad={pad.onTogglePad}
+      onOpenField={pad.onOpenField}
+      onPadKey={pad.onPadKey}
+      onPadNext={pad.onPadNext}
+      onPadDone={pad.onPadDone}
+      onApply={pad.onApplyWithPad}
+      onCancel={pad.onCancelWithPad}
     />
   );
 }
@@ -226,8 +272,9 @@ function createMovePanelRenderer(v: ModelViewBindings) {
 export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
   const renderChrome = createModelChromeRenderer(v);
   const renderMovePanel = createMovePanelRenderer(v);
+  const renderHolePanel = createHolePanelRenderer(v);
   const renderSelectLayer = createSelectLayerRenderer(v);
-  const barVisible = v.filterVisible && v.draft === null && !v.moveGizmo.open;
+  const barVisible = v.filterVisible && v.draft === null && !v.moveGizmo.open && !v.hole.open;
   const timeline: TimelineStripProps = {
     features: v.features,
     rollback: v.rollback,
@@ -248,6 +295,7 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
     setAppMode: v.setAppMode,
     renderChrome,
     renderMovePanel,
+    renderHolePanel,
     renderSelectLayer,
     timeline,
     draft: v.draft,
@@ -283,6 +331,10 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
     onToggleMulti: v.onToggleMulti,
     onExtrudeTap: v.onExtrudeTap,
     hasExtrudeProfile: v.hasExtrudeProfile,
+    canHole: v.canHole,
+    onHoleTap: v.onHoleTap,
+    holeOpen: v.hole.open,
+    hole: v.hole,
     kernelStatus: v.kernelStatus,
     kernelError: v.kernelError,
     builtMeshes: v.builtMeshes,

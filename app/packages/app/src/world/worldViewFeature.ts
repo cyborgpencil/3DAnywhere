@@ -8,6 +8,7 @@ export {
   pickGizmoHandle,
   pickWorldSolid,
   projectRayOntoAxis,
+  projectRayOntoPlane,
   projectWorldToScreen,
   resolveSnapStepMm,
   screenRayAt,

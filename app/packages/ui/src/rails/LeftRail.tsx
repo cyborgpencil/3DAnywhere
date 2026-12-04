@@ -31,6 +31,8 @@ export type LeftRailProps = {
   readonly booleanAction?: LeftRailPartAction | undefined;
   readonly canSplit?: boolean | undefined;
   readonly splitOpen?: boolean | undefined;
+  readonly canHole?: boolean | undefined;
+  readonly holeOpen?: boolean | undefined;
   readonly featuresOpen: boolean;
   readonly onSelectModeSketch: () => void;
   readonly onSelectModePart: () => void;
@@ -38,6 +40,7 @@ export type LeftRailProps = {
   readonly onToggleConstraintIcons: () => void;
   readonly onExtrudeTap: () => void;
   readonly onSplitTap?: (() => void) | undefined;
+  readonly onHoleTap?: (() => void) | undefined;
   readonly onToggleFeatures: () => void;
   readonly onConstruct?: (() => void) | undefined;
   readonly constructActive?: boolean | undefined;
@@ -154,9 +157,46 @@ function renderPartBooleanButton(
   );
 }
 
+function renderPartItemButton(
+  item: (typeof PART_COMING_LATER)[number],
+  props: LeftRailProps,
+): ReactElement {
+  if (item.id === 'boolean' && props.booleanAction) {
+    return renderPartBooleanButton(props.booleanAction, props.onButtonHint);
+  }
+  if (item.id === 'hole') {
+    const holeEnabled = Boolean(props.canHole && props.onHoleTap);
+    const holeTip = holeEnabled ? 'Hole' : 'Hole: create a body first';
+    return (
+      <RailButton
+        key={item.id}
+        testId="rail-part-hole"
+        icon={item.icon}
+        label={item.label}
+        tooltip={holeTip}
+        active={props.holeOpen}
+        ariaPressed={props.holeOpen}
+        disabled={!holeEnabled}
+        onClick={props.onHoleTap}
+        onButtonHint={props.onButtonHint}
+      />
+    );
+  }
+  return (
+    <RailButton
+      key={item.id}
+      testId={`rail-part-${item.id}`}
+      icon={item.icon}
+      label={item.label}
+      tooltip={`${item.label}: coming later`}
+      disabled
+      onButtonHint={props.onButtonHint}
+    />
+  );
+}
+
 function PartModeTools(props: LeftRailProps): ReactElement {
   const extrudeTip = props.canExtrude ? 'Extrude (E)' : 'Extrude: draw a sketch first';
-  const bool = props.booleanAction;
   const splitTip = props.canSplit ? 'Split body (X)' : 'Split body: needs a body';
   return (
     <>
@@ -172,20 +212,7 @@ function PartModeTools(props: LeftRailProps): ReactElement {
         onButtonHint={props.onButtonHint}
       />
       {PART_COMING_LATER.flatMap((item) => {
-        const button =
-          item.id === 'boolean' && bool ? (
-            renderPartBooleanButton(bool, props.onButtonHint)
-          ) : (
-            <RailButton
-              key={item.id}
-              testId={`rail-part-${item.id}`}
-              icon={item.icon}
-              label={item.label}
-              tooltip={`${item.label}: coming later`}
-              disabled
-              onButtonHint={props.onButtonHint}
-            />
-          );
+        const button = renderPartItemButton(item, props);
         if (item.id !== 'pattern') return [button];
         return [
           <RailButton

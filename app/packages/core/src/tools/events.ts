@@ -99,6 +99,7 @@ export type AppActionId =
   | 'tool.constrain'
   | 'tool.extrude'
   | 'tool.boolean'
+  | 'tool.hole'
   | 'tool.move'
   | 'tool.split'
   | 'sketch.newOnFace'

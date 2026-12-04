@@ -12,6 +12,8 @@ import {
   EXTRUDE_DISTANCE_KEY,
   EXTRUDE_THICKNESS_KEY,
 } from './extrudeNumberPad';
+import { createHoleNumberPadBridge } from '../hole/holeNumberPad';
+import { buildHoleChromeAndHint, buildHoleTapActions } from '../hole/holeScreenHelpers';
 import { createMoveNumberPadBridge, isMoveFieldKey, isMovePadInvalid } from './moveNumberPad';
 import type { ModelWorkspace } from './useModelWorkspace';
 
@@ -45,6 +47,14 @@ export function buildModelNumberPadBridges(
       getDeltaMm: modelUi.moveGizmo.getDeltaMm,
       getUnits: () => runtime.store.getDocument().units,
       updateDeltaMm: modelUi.moveGizmo.updateDeltaMm,
+    }),
+    createHoleNumberPadBridge({
+      isOpen: () => modelUi.holeOpen,
+      getDraft: () => modelUi.hole.draft,
+      getSelectedPointIndex: () => modelUi.hole.selectedPointIndex,
+      getUnits: () => runtime.store.getDocument().units,
+      updateDraft: modelUi.hole.updateDraft,
+      updatePointCoord: modelUi.hole.updatePointCoord,
     }),
   ];
 }
@@ -182,6 +192,7 @@ function buildBooleanRailAction(
       pad.clearPad();
       move.cancel();
       split.cancelSplit();
+      modelUi.hole.cancelDraft();
       setOpenMenu('none');
       modelUi.booleanSession.openBoolean();
     },
@@ -226,6 +237,7 @@ function buildMoveUiProp(
       pad.clearPad();
       modelUi.booleanSession.cancelBoolean();
       split.cancelSplit();
+      modelUi.hole.cancelDraft();
       setOpenMenu('none');
       routeMoveStart(modelUi, move);
     },
@@ -260,9 +272,11 @@ function buildPartTapActions(
       pad.clearPad();
       move.cancel();
       modelUi.booleanSession.cancelBoolean();
+      modelUi.hole.cancelDraft();
       setOpenMenu('none');
       split.openSplit();
     },
+    ...buildHoleTapActions(modelUi, pad, move, split, setOpenMenu),
   };
 }
 
@@ -286,10 +300,19 @@ export function composeModelScreenProps(
 ): typeof assembled {
   const { extrudeChrome, moveChrome, editingExtrudePad, editingMovePad } =
     buildExtrudeAndMoveChrome(modelUi, pad, assembled.numberPad.showToggleButton);
+  const { editingHolePad, holeChrome, holeHint } = buildHoleChromeAndHint(
+    modelUi,
+    pad,
+    assembled.numberPad.showToggleButton,
+  );
   const movePanel = move.renderPanel(pad, assembled.numberPad.showToggleButton);
   const splitPanel = split.renderPanel(pad, assembled.numberPad.showToggleButton);
   const hasActiveModelDialog =
-    modelUi.extrudeOpen || modelUi.booleanSession.open || modelUi.moveGizmo.open || split.open;
+    modelUi.extrudeOpen ||
+    modelUi.booleanSession.open ||
+    modelUi.moveGizmo.open ||
+    split.open ||
+    modelUi.holeOpen;
 
   return {
     ...assembled,
@@ -297,6 +320,7 @@ export function composeModelScreenProps(
     kernelError: modelUi.kernelError,
     onRetryKernel: modelUi.onRetryKernel,
     hint:
+      holeHint ??
       split.hint ??
       resolveModelHint(move.hint, hasActiveModelDialog, false, assembled.hint, facePlaneError),
     extrudeOpen: modelUi.extrudeOpen,
@@ -313,7 +337,8 @@ export function composeModelScreenProps(
       hasNextField:
         assembled.numberPad.hasNextField ||
         (editingExtrudePad && modelUi.openSketch) ||
-        editingMovePad,
+        editingMovePad ||
+        editingHolePad,
     },
     ...buildPartTapActions(modelUi, pad, move, split, setOpenMenu),
     viewChrome: buildModelViewChrome(
@@ -322,6 +347,7 @@ export function composeModelScreenProps(
       faceChrome,
       extrudeChrome,
       modelUi.booleanSession.renderPanel(),
+      holeChrome,
       moveChrome,
       movePanel,
       splitPanel,

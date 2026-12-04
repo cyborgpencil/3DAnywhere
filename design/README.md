@@ -124,7 +124,7 @@ Every frame, what it shows, its build status (**built** / **partial** / **not bu
 | `solid-tools\mockups\solid-06-split-body.png` | Split body card (Plane / Face / Body tool, Offset, Keep Both / A / B); sides A and B tinted. | not built | planned `features/split` |
 | `solid-tools\mockups\solid-07-fillet-panel.png` | Fillet card (Radius, Type, Tangent chain) with picked edges and round preview. | not built | planned `features/fillet` |
 | `solid-tools\mockups\solid-08-linear-pattern.png` | Linear pattern card (Direction, Count, Spacing, Join / New bodies) with ghost copies. | not built | planned `features/pattern` |
-| `solid-tools\mockups\solid-09-hole-panel.png` | Hole card (Simple / Counterbore / Countersink, Diameter, Through all / Distance, Points) with holes clicked onto a face. | not built | planned `features/hole` |
+| `solid-tools\mockups\solid-09-hole-panel.png` | Hole card (Simple / Counterbore / Countersink, Diameter, Through all / Distance, Points) with holes clicked onto a face. | partial | `features/hole` (`HolePanel`, `applyHoleDraft`), `app/src/hole` (`useHoleSession`, `HoleCanvasOverlay`), `solidHole.ts`; gap: orange dashed bore wireframe lines replaced by live OCCT cut preview |
 
 ## Outdated frames (not re-rendered)
 

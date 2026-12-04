@@ -1,0 +1,164 @@
+import type { CutFeature, ExtrudeFeature, NodeId } from '@3da/core';
+import type { VolumeSanityCheck } from '../api/types';
+import type {
+  FeatureRebuildReport,
+  KernelShapeSummary,
+  KernelTaggedFace,
+  RebuildRequest,
+} from '../protocol/types';
+import { hashFeatureInput } from '../rebuild/helpers';
+import { recordFeatureLineage } from '../rebuild/holeHelpers';
+import { applyFakeBoolean, type FakeBooleanCacheEntry } from './booleanShape';
+import { rebuildFakeHoleFeature, rebuildFakeMoveFeature } from './fakeHole';
+import { buildFeatureShape, getRequiredProfile } from './featureShapes';
+import { applyFakeSplit } from './splitShape';
+
+export type FakeRebuildFeatureState = {
+  readonly shapes: Map<string, KernelShapeSummary>;
+  readonly rebuildCache: Map<string, KernelShapeSummary>;
+  readonly booleanCache: Map<string, FakeBooleanCacheEntry>;
+  readonly taggedCache: Map<string, readonly KernelTaggedFace[] | undefined>;
+  readonly volumeCheck: VolumeSanityCheck;
+};
+
+function replaceOrAppendShape(
+  builtShapes: KernelShapeSummary[],
+  feature: ExtrudeFeature | CutFeature,
+  nextShape: KernelShapeSummary,
+): void {
+  if (feature.kind === 'cut') {
+    const target = builtShapes.findIndex(
+      (s) =>
+        feature.targetBodyIds.includes(s.handleId) ||
+        (s.featureId !== null && feature.targetBodyIds.includes(s.featureId)),
+    );
+    if (target >= 0) {
+      builtShapes[target] = nextShape;
+      return;
+    }
+    if (builtShapes.length > 0) {
+      builtShapes[builtShapes.length - 1] = nextShape;
+      return;
+    }
+  }
+  builtShapes.push(nextShape);
+}
+
+export function fakeSkippedReport(featureId: NodeId): FeatureRebuildReport {
+  return { featureId, status: 'ok', skipped: true, cached: false, handleId: null, volumeMm3: null };
+}
+
+function replayFakeSplit(
+  feature: Extract<RebuildRequest['features'][number], { readonly kind: 'split' }>,
+  builtShapes: KernelShapeSummary[],
+  cache: Map<string, KernelShapeSummary>,
+  prevHash: string,
+): { readonly cacheKey: string; readonly report: FeatureRebuildReport } {
+  const splitKey = `${feature.id}:${hashFeatureInput(feature, undefined, prevHash)}`;
+  const { outputs, cached } = applyFakeSplit(feature, builtShapes, cache, splitKey);
+  return {
+    cacheKey: splitKey,
+    report: {
+      featureId: feature.id,
+      status: 'ok',
+      skipped: false,
+      cached,
+      handleId: outputs[0]?.handleId ?? null,
+      volumeMm3: outputs.reduce((sum, s) => sum + s.volumeMm3, 0),
+    },
+  };
+}
+
+function rebuildFakeGeometryFeature(args: {
+  readonly state: FakeRebuildFeatureState;
+  readonly feature: ExtrudeFeature | CutFeature;
+  readonly profiles: RebuildRequest['profiles'];
+  readonly builtShapes: KernelShapeSummary[];
+  readonly featureFaces: Map<NodeId, readonly KernelTaggedFace[]>;
+  readonly lineage: Map<NodeId, Set<NodeId>>;
+  readonly prevHash: string;
+}): { readonly report: FeatureRebuildReport; readonly cacheKey: string } {
+  const { state, feature, profiles, builtShapes, featureFaces, lineage, prevHash } = args;
+  const profile = getRequiredProfile(profiles, feature);
+  const cacheKey = `${feature.id}:${hashFeatureInput(feature, profile, prevHash)}`;
+  const cachedShape = state.rebuildCache.get(cacheKey);
+  const built = cachedShape
+    ? { shape: cachedShape, taggedFaces: state.taggedCache.get(cacheKey) }
+    : buildFeatureShape(feature, profile, cacheKey, builtShapes, state);
+  if (!cachedShape) {
+    state.rebuildCache.set(cacheKey, built.shape);
+    state.taggedCache.set(cacheKey, built.taggedFaces);
+  }
+  replaceOrAppendShape(builtShapes, feature, built.shape);
+  if (built.taggedFaces) featureFaces.set(feature.id, built.taggedFaces);
+  recordFeatureLineage(lineage, feature.id, feature.kind === 'cut' ? feature.targetBodyIds : []);
+  return {
+    cacheKey,
+    report: {
+      featureId: feature.id,
+      status: 'ok',
+      skipped: false,
+      cached: cachedShape !== undefined,
+      handleId: built.shape.handleId,
+      volumeMm3: built.shape.volumeMm3,
+      ...(built.taggedFaces && built.taggedFaces.length > 0
+        ? { taggedFaces: built.taggedFaces }
+        : {}),
+    },
+  };
+}
+
+export function replayFakeActiveFeature(args: {
+  readonly state: FakeRebuildFeatureState;
+  readonly feature: RebuildRequest['features'][number];
+  readonly profiles: RebuildRequest['profiles'];
+  readonly builtShapes: KernelShapeSummary[];
+  readonly featureFaces: Map<NodeId, readonly KernelTaggedFace[]>;
+  readonly lineage: Map<NodeId, Set<NodeId>>;
+  readonly prevHash: string;
+}): { readonly cacheKey: string; readonly report: FeatureRebuildReport } {
+  const { state, feature, profiles, builtShapes, featureFaces, lineage, prevHash } = args;
+  if (feature.kind === 'boolean') {
+    const outcome = applyFakeBoolean(
+      feature,
+      builtShapes,
+      state.booleanCache,
+      prevHash,
+      state.volumeCheck,
+    );
+    return { cacheKey: outcome.nextHash, report: outcome.report };
+  }
+  if (feature.kind === 'split') {
+    return replayFakeSplit(feature, builtShapes, state.rebuildCache, prevHash);
+  }
+  if (feature.kind === 'move') {
+    return rebuildFakeMoveFeature({
+      feature,
+      builtShapes,
+      rebuildCache: state.rebuildCache,
+      featureFaces,
+      lineage,
+      prevHash,
+    });
+  }
+  if (feature.kind === 'hole') {
+    return rebuildFakeHoleFeature({
+      feature,
+      builtShapes,
+      rebuildCache: state.rebuildCache,
+      featureFaces,
+      lineage,
+      volumeCheck: state.volumeCheck,
+      prevHash,
+    });
+  }
+  return rebuildFakeGeometryFeature({
+    state,
+    feature,
+    profiles,
+    builtShapes,
+    featureFaces,
+    lineage,
+    prevHash,
+  });
+}

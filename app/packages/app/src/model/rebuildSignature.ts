@@ -33,6 +33,23 @@ function featureSignature(feature: Feature) {
       keep: feature.keep,
     };
   }
+  if (feature.kind === 'hole') {
+    return {
+      id: feature.id,
+      kind: feature.kind,
+      suppressed: feature.suppressed,
+      face: feature.face,
+      targetBodyId: feature.targetBodyId ?? null,
+      pointsMm: feature.pointsMm,
+      holeType: feature.holeType,
+      diameterMm: feature.diameterMm,
+      depth: feature.depth,
+      counterboreDiameterMm: feature.counterboreDiameterMm ?? null,
+      counterboreDepthMm: feature.counterboreDepthMm ?? null,
+      countersinkDiameterMm: feature.countersinkDiameterMm ?? null,
+      countersinkAngleDeg: feature.countersinkAngleDeg ?? null,
+    };
+  }
   return {
     id: feature.id,
     kind: feature.kind,

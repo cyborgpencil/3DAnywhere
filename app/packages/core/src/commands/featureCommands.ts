@@ -4,6 +4,7 @@ import type {
   ComponentNode,
   Feature,
   GeometryFeature,
+  HoleFeature,
   ProjectDocument,
   RollbackTarget,
 } from '../document/types';
@@ -41,13 +42,30 @@ export function addFeatureCommand(componentId: NodeId, feature: Feature): Comman
   });
 }
 
+export type FeatureUpdatePatch =
+  | (Partial<Omit<GeometryFeature, 'id' | 'kind'>> & {
+      readonly targetBodyIds?: readonly NodeId[];
+    })
+  | Partial<Omit<HoleFeature, 'id' | 'kind'>>;
+
+function applyHolePatch(
+  current: HoleFeature,
+  patch: Partial<Omit<HoleFeature, 'id' | 'kind'>>,
+): HoleFeature {
+  return {
+    ...current,
+    ...patch,
+    id: current.id,
+    kind: 'hole',
+    pointsMm: patch.pointsMm ? patch.pointsMm.map((pt) => ({ ...pt })) : current.pointsMm,
+  };
+}
+
 /** Replaces parameters of an existing timeline feature, keeping its id and kind. */
 export function updateFeatureCommand(
   componentId: NodeId,
   featureId: NodeId,
-  patch: Partial<Omit<GeometryFeature, 'id' | 'kind'>> & {
-    readonly targetBodyIds?: readonly NodeId[];
-  },
+  patch: FeatureUpdatePatch,
 ): Command {
   return createCommand('feature.update', 'Update feature', (draft) => {
     const component = requireComponent(draft, componentId);
@@ -62,18 +80,26 @@ export function updateFeatureCommand(
     if (current.kind === 'split') {
       throw new Error('A Split feature has no parameters to update.');
     }
+    if (current.kind === 'hole') {
+      const holePatch = patch as Partial<Omit<HoleFeature, 'id' | 'kind'>>;
+      component.features[index] = castDraft(applyHolePatch(current, holePatch));
+      return;
+    }
+    const geoPatch = patch as Partial<Omit<GeometryFeature, 'id' | 'kind'>> & {
+      readonly targetBodyIds?: readonly NodeId[];
+    };
     if (current.kind === 'cut') {
-      const targets = patch.targetBodyIds ?? current.targetBodyIds;
+      const targets = geoPatch.targetBodyIds ?? current.targetBodyIds;
       component.features[index] = {
         ...current,
-        ...patch,
+        ...geoPatch,
         id: current.id,
         kind: 'cut',
         targetBodyIds: [...targets],
       };
       return;
     }
-    component.features[index] = { ...current, ...patch, id: current.id, kind: 'extrude' };
+    component.features[index] = { ...current, ...geoPatch, id: current.id, kind: 'extrude' };
   });
 }
 

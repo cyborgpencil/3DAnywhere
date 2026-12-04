@@ -1,5 +1,6 @@
 import type { Tool, ToolEvent } from '@3da/core';
 import { isExtrudePadInvalid } from './model/extrudeNumberPad';
+import { isHolePadInvalid } from './hole/holeNumberPad';
 import { buildMoveActionBindings } from './model/composeModelScreen';
 import type { ModelWorkspace } from './model/useModelWorkspace';
 import type { MoveSession } from './move/useMoveSession';
@@ -16,6 +17,49 @@ import {
 import type { useSketchAuxTools } from './sketchAux';
 import type { useNumberPadControls } from './useSketchNumberPad';
 import type { useStep2Controller } from './useStep2Controller';
+
+function partToolOverlayHandlers(
+  modelUi: ModelWorkspace,
+  pad: ReturnType<typeof useNumberPadControls>,
+  move: MoveSession,
+  split: SplitSession,
+  setOpenMenu: ReturnType<typeof useUiOverlayState>['setOpenMenu'],
+) {
+  return {
+    applyExtrude: () => {
+      pad.flushPad();
+      modelUi.applyExtrude();
+    },
+    cancelExtrude: () => {
+      pad.clearPad();
+      modelUi.cancelExtrude();
+    },
+    applyBoolean: modelUi.booleanSession.applyBoolean,
+    cancelBoolean: modelUi.booleanSession.cancelBoolean,
+    onBooleanTap: () => {
+      pad.clearPad();
+      move.cancel();
+      split.cancelSplit();
+      setOpenMenu('none');
+      modelUi.booleanSession.openBoolean();
+    },
+    applyHole: () => {
+      pad.flushPad();
+      modelUi.hole.applyDraft();
+    },
+    cancelHole: () => {
+      pad.clearPad();
+      modelUi.hole.cancelDraft();
+    },
+    onHoleTap: () => {
+      pad.clearPad();
+      move.cancel();
+      split.cancelSplit();
+      setOpenMenu('none');
+      modelUi.onHoleTap();
+    },
+  };
+}
 
 function overlayCommandHandlers(
   input: {
@@ -44,23 +88,7 @@ function overlayCommandHandlers(
       pad.clearPad();
       step2.cancelEditDimension();
     },
-    applyExtrude: () => {
-      pad.flushPad();
-      modelUi.applyExtrude();
-    },
-    cancelExtrude: () => {
-      pad.clearPad();
-      modelUi.cancelExtrude();
-    },
-    applyBoolean: modelUi.booleanSession.applyBoolean,
-    cancelBoolean: modelUi.booleanSession.cancelBoolean,
-    onBooleanTap: () => {
-      pad.clearPad();
-      move.cancel();
-      split.cancelSplit();
-      uiState.setOpenMenu('none');
-      modelUi.booleanSession.openBoolean();
-    },
+    ...partToolOverlayHandlers(modelUi, pad, move, split, uiState.setOpenMenu),
     ...buildMoveActionBindings(modelUi, pad, uiState.setOpenMenu, move),
     ...buildSplitActionBindings(split, pad, uiState.setOpenMenu),
     onCloseOutliner: outliner.close,
@@ -113,9 +141,15 @@ export function overlayActionArgs(input: {
 }) {
   const { runtime, rt, activeTool, modelUi, outliner, uiState, pad, step2, handlers, aux } = input;
   const extrudePadInvalid = isExtrudePadInvalid(pad.padState);
+  const holePadInvalid = isHolePadInvalid(pad.padState);
   const desktop: DesktopEditContext = {
     runtime,
-    sketchOpen: rt.doc.activeSketchId !== null && !modelUi.extrudeOpen,
+    sketchOpen:
+      rt.doc.activeSketchId !== null &&
+      !modelUi.extrudeOpen &&
+      !modelUi.holeOpen &&
+      !modelUi.booleanSession.open &&
+      !input.split.open,
     toolBusy: activeTool !== null,
     solids: modelUi.solids,
     selectedSolids: modelUi.selectedSolids,
@@ -149,6 +183,9 @@ export function overlayActionArgs(input: {
     extrudeOpen: modelUi.extrudeOpen,
     canApplyExtrude: modelUi.canApplyExtrude && !extrudePadInvalid,
     booleanOpen: modelUi.booleanSession.open,
+    holeOpen: modelUi.holeOpen,
+    canHole: modelUi.canHole,
+    canApplyHole: modelUi.hole.canApply && !holePadInvalid,
     hasSelectedConstraint: step2.effectiveSelectedConstraintId !== null,
     paramValues: rt.toolSnapshot.paramValues,
     preview: rt.toolSnapshot.preview,

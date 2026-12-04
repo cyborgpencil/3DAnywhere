@@ -1,11 +1,12 @@
 import { measureVolume } from 'replicad';
-import type { CutFeature, ExtrudeFeature, MoveFeature } from '@3da/core';
+import type { CutFeature, ExtrudeFeature, MoveFeature, NodeId } from '@3da/core';
 import { defaultVolumeSanityCheck, KernelError } from '../api/types';
 import type {
   FeatureRebuildReport,
   KernelHandleId,
   KernelProfile2D,
   KernelShapeSummary,
+  KernelTaggedFace,
   RebuildRequest,
   RebuildResult,
 } from '../protocol/types';
@@ -17,10 +18,11 @@ import {
 } from '../rebuild/helpers';
 import { applySolidBoolean } from './solidBoolean';
 import { extractTaggedFaces } from '../rebuild/faceTagging';
+import { recordFeatureLineage, shiftFeatureFacesForMove } from '../rebuild/holeHelpers';
 import { carryRolesAfterMove, tagExtrudeOrCutFaces } from './solidFaceTags';
 import { createExtrudedSolid, isSurfaceProfile } from './solidGeometry';
+import { rebuildHoleFeature, replaySolidSplit } from './solidRebuildFeatures';
 import { requireShape, summarizeShape, type SolidSession } from './solidSession';
-import { applySolidSplit } from './solidSplit';
 
 function getRequiredProfile(
   profiles: RebuildRequest['profiles'],
@@ -186,12 +188,17 @@ function applySolidMove(
   feature: MoveFeature,
   built: KernelShapeSummary[],
   moveKey: string,
+  featureFaces: Map<NodeId, readonly KernelTaggedFace[]>,
+  lineage: ReadonlyMap<NodeId, ReadonlySet<NodeId>>,
 ): number {
   const indexes = movedShapeIndexes(feature, built);
   const { x, y, z } = feature.deltaMm;
   for (const index of indexes) {
     const source = built[index];
     if (source === undefined) continue;
+    if (source.featureId !== null) {
+      shiftFeatureFacesForMove(featureFaces, lineage, source.featureId, feature.deltaMm);
+    }
     const key = `${moveKey}>${source.handleId}`;
     const cached = session.rebuildCache.get(key);
     if (cached !== undefined) {
@@ -215,23 +222,38 @@ function applySolidMove(
   return indexes.length;
 }
 
-function replaySolidSplit(
+function rebuildGeometryFeature(
   session: SolidSession,
-  feature: Extract<RebuildRequest['features'][number], { readonly kind: 'split' }>,
+  feature: ExtrudeFeature | CutFeature,
+  profiles: RebuildRequest['profiles'],
   built: KernelShapeSummary[],
+  featureFaces: Map<NodeId, readonly KernelTaggedFace[]>,
+  lineage: Map<NodeId, Set<NodeId>>,
   prevHash: string,
-): { readonly prevHash: string; readonly report: FeatureRebuildReport } {
-  const splitKey = `${feature.id}:${hashFeatureInput(feature, undefined, prevHash)}`;
-  const { outputs, cached } = applySolidSplit(session, feature, built, splitKey);
+): { readonly cacheKey: string; readonly report: FeatureRebuildReport } {
+  const profile = getRequiredProfile(profiles, feature);
+  const cacheKey = `${feature.id}:${hashFeatureInput(feature, profile, prevHash)}`;
+  const cached = session.rebuildCache.get(cacheKey);
+  const shape = cached?.summary ?? buildFeatureSolid(session, feature, profile, built);
+  if (cached === undefined) {
+    session.rebuildCache.set(cacheKey, { handleId: shape.handleId, summary: shape });
+  }
+  replaceOrAppend(built, feature, shape);
+  const taggedFaces = extractTaggedFaces(shape.faces);
+  if (taggedFaces) {
+    featureFaces.set(feature.id, taggedFaces);
+  }
+  recordFeatureLineage(lineage, feature.id, feature.kind === 'cut' ? feature.targetBodyIds : []);
   return {
-    prevHash: splitKey,
+    cacheKey,
     report: {
       featureId: feature.id,
       status: 'ok',
       skipped: false,
-      cached,
-      handleId: outputs[0]?.handleId ?? null,
-      volumeMm3: outputs.reduce((sum, s) => sum + s.volumeMm3, 0),
+      cached: cached !== undefined,
+      handleId: shape.handleId,
+      volumeMm3: shape.volumeMm3,
+      ...(taggedFaces && taggedFaces.length > 0 ? { taggedFaces } : {}),
     },
   };
 }
@@ -244,6 +266,8 @@ function executeRebuild(
   const { active, skippedAfterRollback } = filterActiveFeatures(request.features, request.rollback);
   const built: KernelShapeSummary[] = [];
   const reports: FeatureRebuildReport[] = [];
+  const featureFaces = new Map<NodeId, readonly KernelTaggedFace[]>();
+  const lineage = new Map<NodeId, Set<NodeId>>();
   let prevHash = 'root';
   for (let i = 0; i < active.length; i += 1) {
     const feature = active[i];
@@ -257,7 +281,9 @@ function executeRebuild(
     if (feature.kind === 'move') {
       const moveKey = `${feature.id}:${hashFeatureInput(feature, undefined, prevHash)}`;
       prevHash = moveKey;
-      const moved = isSolidMove(feature) ? applySolidMove(session, feature, built, moveKey) : 0;
+      const moved = isSolidMove(feature)
+        ? applySolidMove(session, feature, built, moveKey, featureFaces, lineage)
+        : 0;
       reports.push(
         moved === 0 ? skippedReport(feature.id) : { ...skippedReport(feature.id), skipped: false },
       );
@@ -271,31 +297,30 @@ function executeRebuild(
       continue;
     }
     if (feature.kind === 'split') {
-      const res = replaySolidSplit(session, feature, built, prevHash);
-      prevHash = res.prevHash;
-      reports.push(res.report);
+      const splitStep = replaySolidSplit(session, feature, built, prevHash);
+      prevHash = splitStep.cacheKey;
+      reports.push(splitStep.report);
       onProgress?.((i + 1) / Math.max(1, active.length));
       continue;
     }
-    const profile = getRequiredProfile(request.profiles, feature);
-    const cacheKey = `${feature.id}:${hashFeatureInput(feature, profile, prevHash)}`;
-    prevHash = cacheKey;
-    const cached = session.rebuildCache.get(cacheKey);
-    const shape = cached?.summary ?? buildFeatureSolid(session, feature, profile, built);
-    if (cached === undefined) {
-      session.rebuildCache.set(cacheKey, { handleId: shape.handleId, summary: shape });
+    if (feature.kind === 'hole') {
+      const holeStep = rebuildHoleFeature(session, feature, built, featureFaces, lineage, prevHash);
+      prevHash = holeStep.cacheKey;
+      reports.push(holeStep.report);
+      onProgress?.((i + 1) / Math.max(1, active.length));
+      continue;
     }
-    replaceOrAppend(built, feature, shape);
-    const taggedFaces = extractTaggedFaces(shape.faces);
-    reports.push({
-      featureId: feature.id,
-      status: 'ok',
-      skipped: false,
-      cached: cached !== undefined,
-      handleId: shape.handleId,
-      volumeMm3: shape.volumeMm3,
-      ...(taggedFaces && taggedFaces.length > 0 ? { taggedFaces } : {}),
-    });
+    const geoStep = rebuildGeometryFeature(
+      session,
+      feature,
+      request.profiles,
+      built,
+      featureFaces,
+      lineage,
+      prevHash,
+    );
+    prevHash = geoStep.cacheKey;
+    reports.push(geoStep.report);
     onProgress?.((i + 1) / Math.max(1, active.length));
   }
   for (const skipped of skippedAfterRollback) {

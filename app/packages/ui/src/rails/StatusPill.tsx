@@ -18,6 +18,7 @@ export type StatusPillProps = {
   readonly extrudeOpen?: boolean | undefined;
   readonly booleanOpen?: boolean | undefined;
   readonly booleanHint?: string | undefined;
+  readonly holeOpen?: boolean | undefined;
   readonly moveOpen?: boolean | undefined;
   readonly moveHint?: string | undefined;
   readonly hint: string;
@@ -118,11 +119,11 @@ function renderKernelContent(props: StatusPillProps): {
   };
 }
 
-function formatModePrefix(props: StatusPillProps): string {
+function statusContextPrefix(props: StatusPillProps, max: number): string {
   const projectText = props.projectName.trim().replace(/\.3da$/i, '') || 'Untitled';
   const contextText =
     props.contextName.trim() || (props.uiMode === 'sketch' ? 'Sketch 1' : 'Part 1');
-  return shorten(`${projectText} · ${contextText}`, 28);
+  return shorten(`${projectText} · ${contextText}`, max);
 }
 
 function renderActiveSessionPill(
@@ -132,7 +133,7 @@ function renderActiveSessionPill(
 ): ReactElement {
   return (
     <>
-      {formatModePrefix(props)} · <span className="status-pill__kw">{label}</span>
+      {statusContextPrefix(props, 28)} · <span className="status-pill__kw">{label}</span>
       {hint ? ` · ${hint}` : ''}
     </>
   );
@@ -141,7 +142,8 @@ function renderActiveSessionPill(
 /** Single top-center status/hint pill (main UI v2). */
 export function StatusPill(props: StatusPillProps): ReactElement {
   const dataMode = props.uiMode === 'part' ? 'part' : props.viewMode;
-  const rawTool = props.activeToolLabel ?? (props.extrudeOpen ? 'Extrude' : 'Select');
+  const rawTool =
+    props.activeToolLabel ?? (props.extrudeOpen ? 'Extrude' : props.holeOpen ? 'Hole' : 'Select');
   const activeKeyword = rawTool === 'Rect' ? 'Rectangle' : rawTool;
 
   let modClass = '';
@@ -173,7 +175,7 @@ export function StatusPill(props: StatusPillProps): ReactElement {
     content = renderActiveSessionPill(props, 'Boolean', props.booleanHint);
   } else if (props.moveOpen) {
     content = renderActiveSessionPill(props, 'Move', props.moveHint);
-  } else if (props.lockedFace && !props.activeToolLabel && !props.extrudeOpen) {
+  } else if (props.lockedFace && !props.activeToolLabel && !props.extrudeOpen && !props.holeOpen) {
     const projectText = props.projectName.trim().replace(/\.3da$/i, '') || 'Untitled';
     const prefix = shorten(`${projectText} · ${LOCKED_FACE_LABELS[props.lockedFace]} locked`, 38);
     content = (
@@ -182,13 +184,10 @@ export function StatusPill(props: StatusPillProps): ReactElement {
       </>
     );
   } else {
-    const projectText = props.projectName.trim().replace(/\.3da$/i, '') || 'Untitled';
-    const contextText =
-      props.contextName.trim() || (props.uiMode === 'sketch' ? 'Sketch 1' : 'Part 1');
-    const prefix = shorten(`${projectText} · ${contextText}`, 34);
     content = (
       <>
-        {prefix} · <span className="status-pill__kw">{shorten(activeKeyword, 16)}</span>
+        {statusContextPrefix(props, 34)} ·{' '}
+        <span className="status-pill__kw">{shorten(activeKeyword, 16)}</span>
       </>
     );
   }

@@ -20,6 +20,7 @@ export const COMMAND_CATALOG: readonly CommandEntry[] = [
     label: BOOLEAN_FEATURE_MANIFEST.label,
     shortcut: BOOLEAN_FEATURE_MANIFEST.key.label,
   },
+  { id: 'tool.hole', label: 'Hole' },
   { id: 'tool.move', label: 'Move', shortcut: 'G' },
   { id: 'tool.split', label: 'Split body', shortcut: 'X' },
 

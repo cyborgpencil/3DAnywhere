@@ -9,6 +9,9 @@ import type {
 } from '@3da/ui';
 import type { ReactElement } from 'react';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
+import { LazyHoleCanvasOverlay } from '../hole/LazyHolePanel';
+import type { HoleSession } from '../hole/useHoleSession';
+export { HolePanelChrome } from '../hole/HolePanelChrome';
 import {
   LazyExtrudePanel,
   LazyModelSelectLayer,
@@ -80,11 +83,14 @@ type ModelSelectChromeProps = {
   readonly viewport: { readonly width: number; readonly height: number };
   readonly solids: readonly WorldSolidMesh[];
   readonly filters: SelectionFilterState;
+  readonly displayUnit?: DisplayUnit | undefined;
+  readonly displayPrecision?: number | undefined;
   readonly onSelectHits: (hits: readonly ModelSelectionRef[], mode: ModelSelectMode) => void;
   readonly onHoverHit?: ((hit: ModelSelectionRef | null) => void) | undefined;
   readonly moveGizmo?: MoveGizmoSession | undefined;
   /** Extrude depth handle while the Extrude panel is open (frames `design/panel-behaviour/`). */
   readonly extrudeHandle?: ExtrudeHandleBinding | null | undefined;
+  readonly hole?: HoleSession | undefined;
 };
 
 type ExtrudeDirection = ExtrudeDraft['direction'];
@@ -186,6 +192,31 @@ export function ModelSelectChrome(props: ModelSelectChromeProps): ReactElement |
       viewport={props.viewport}
     />
   ) : null;
+  const hole = props.hole;
+  if (hole?.open && hole.draft) {
+    return (
+      <>
+        <LazyHoleCanvasOverlay
+          draft={hole.draft}
+          hover={hole.hoverState}
+          camera={props.camera}
+          viewport={props.viewport}
+          displayUnit={props.displayUnit ?? 'mm'}
+          displayPrecision={props.displayPrecision ?? 0.01}
+        />
+        <LazyModelSelectLayer
+          enabled
+          multi={false}
+          onHover={hole.onCanvasHover}
+          onHoverEnd={hole.onCanvasHoverEnd}
+          onTap={(point) => {
+            hole.onCanvasClick(point);
+          }}
+          onBox={() => undefined}
+        />
+      </>
+    );
+  }
   if (!props.selectEnabled) {
     return handle;
   }

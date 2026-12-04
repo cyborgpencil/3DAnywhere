@@ -28,6 +28,7 @@ export function useSplitControllerFor(
       runtime.toolManager.deactivate({ force: 'discard' });
       modelUi.cancelExtrude();
       modelUi.booleanSession.cancelBoolean();
+      modelUi.hole.cancelDraft();
       modelUi.moveGizmo.cancelMove();
       cancelMoveRef.current();
     },
@@ -58,6 +59,7 @@ export function resolveUiMode(
   modelUi: ModelWorkspace,
   split: SplitSession,
 ): 'sketch' | 'part' {
-  const modalOpen = modelUi.extrudeOpen || modelUi.booleanSession.open || split.open;
+  const modalOpen =
+    modelUi.extrudeOpen || modelUi.booleanSession.open || modelUi.holeOpen || split.open;
   return activeSketchId !== null && !modalOpen ? 'sketch' : 'part';
 }

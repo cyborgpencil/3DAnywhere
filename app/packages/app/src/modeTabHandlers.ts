@@ -53,6 +53,7 @@ export function useModeAndTabHandlers(deps: {
     step2.clearSelection();
     modelUi.cancelExtrude();
     modelUi.booleanSession.cancelBoolean();
+    modelUi.hole.cancelDraft();
     modelUi.moveGizmo.cancelMove();
     ui.setOpenMenu('none');
     const target = resolveSketchToReopen(runtime, outliner.selectedSketchId, lastEditedRef.current);
@@ -79,6 +80,7 @@ export function useModeAndTabHandlers(deps: {
     cancelSplit?.();
     modelUi.cancelExtrude();
     modelUi.booleanSession.cancelBoolean();
+    modelUi.hole.cancelDraft();
     modelUi.moveGizmo.cancelMove();
     ui.handlers.requestLeaveOrSwitch(null);
   }, [cancelMove, cancelSplit, modelUi, runtime, ui.handlers]);

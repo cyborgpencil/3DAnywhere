@@ -31,6 +31,12 @@ export type PlaneSource =
     }
   | { readonly kind: 'face'; readonly featureId: NodeId; readonly role: string };
 
+export type FacePlaneSource = Extract<PlaneSource, { readonly kind: 'face' }>;
+
+export type HoleType = 'simple' | 'counterbore' | 'countersink';
+
+export type HoleDepth = 'through' | number;
+
 export type FeatureStatus = 'ok' | 'warning' | 'failed';
 
 export type ExtrudeDirection = 'positive' | 'negative' | 'symmetric';
@@ -104,10 +110,25 @@ export type SplitFeature = FeatureBase & {
   readonly keep: SplitKeep;
 };
 
+export type HoleFeature = FeatureBase & {
+  readonly kind: 'hole';
+  readonly face: FacePlaneSource;
+  /** Optional target body feature id (falls back to `face.featureId` / lineage). */
+  readonly targetBodyId?: NodeId | undefined;
+  readonly pointsMm: readonly Vec2Mm[];
+  readonly holeType: HoleType;
+  readonly diameterMm: number;
+  readonly depth: HoleDepth;
+  readonly counterboreDiameterMm?: number | undefined;
+  readonly counterboreDepthMm?: number | undefined;
+  readonly countersinkDiameterMm?: number | undefined;
+  readonly countersinkAngleDeg?: number | undefined;
+};
+
 /** Features that build geometry from a sketch (the kernel extrudes or cuts them). */
 export type GeometryFeature = ExtrudeFeature | CutFeature;
 
-export type Feature = GeometryFeature | MoveFeature | BooleanFeature | SplitFeature;
+export type Feature = GeometryFeature | MoveFeature | BooleanFeature | SplitFeature | HoleFeature;
 
 export type RollbackTarget =
   | { readonly mode: 'end' }

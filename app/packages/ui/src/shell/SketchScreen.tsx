@@ -52,6 +52,7 @@ function renderStatusPill(props: SketchScreenProps): ReactElement {
       extrudeOpen={props.extrudeToolActive ?? props.extrudeOpen}
       booleanOpen={props.booleanAction?.active}
       booleanHint={props.booleanHint}
+      holeOpen={props.holeOpen}
       moveOpen={props.moveUi?.open}
       moveHint={props.moveUi?.hint}
       hint={props.hint}
@@ -77,6 +78,8 @@ function SketchScreenRails(props: SketchScreenProps): ReactElement {
         booleanAction={props.booleanAction}
         canSplit={props.canSplit}
         splitOpen={props.splitOpen}
+        canHole={props.canHole}
+        holeOpen={props.holeOpen}
         featuresOpen={props.openMenu === 'features'}
         onSelectModeSketch={props.onSelectModeSketch}
         onSelectModePart={props.onSelectModePart}
@@ -86,6 +89,7 @@ function SketchScreenRails(props: SketchScreenProps): ReactElement {
         constructActive={props.constructActive}
         onExtrudeTap={props.onExtrudeTap}
         onSplitTap={props.onSplitTap}
+        onHoleTap={props.onHoleTap}
         onToggleFeatures={props.onToggleFeaturesPanel}
         onButtonHint={props.onButtonHint}
       />

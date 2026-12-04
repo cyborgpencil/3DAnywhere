@@ -6,6 +6,7 @@ import {
   assertSafeZipPath,
   assertUnzippedBudget,
 } from '../safety/caps';
+import { validateDocumentFeatures } from './validateFeatures';
 
 export const PROJECT_ARCHIVE_FORMAT = '3da';
 export const DEFAULT_APP_VERSION = '0.0.0';
@@ -135,12 +136,14 @@ function parseManifest(json: string): Omit<ProjectArchive, 'attachments'> {
     typeof raw.schemaVersion === 'number' ? raw.schemaVersion : document.schemaVersion;
   const appVersion = typeof raw.appVersion === 'string' ? raw.appVersion : DEFAULT_APP_VERSION;
   const savedAt = typeof raw.savedAt === 'number' ? raw.savedAt : 0;
+  const migrated = migrateDocument({ ...document, schemaVersion: document.schemaVersion });
+  validateDocumentFeatures(migrated);
   return {
     format: PROJECT_ARCHIVE_FORMAT,
     schemaVersion,
     appVersion,
     savedAt,
-    document: migrateDocument({ ...document, schemaVersion: document.schemaVersion }),
+    document: migrated,
   };
 }
 

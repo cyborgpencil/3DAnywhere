@@ -596,4 +596,178 @@ describe('OcctWorkerKernel', () => {
 
     disposeSolidSession(session);
   }, 30_000);
+
+  it('replays simple, counterbore, countersink, and side-face holes in OCCT and keeps last-good on broken ref', async () => {
+    setOC(await initOpenCascade());
+    const session = createSolidSession();
+    const boxProfile: KernelProfile2D = {
+      id: 'sk-hole-box',
+      closed: true,
+      boundsMm: { minX: 0, minY: 0, maxX: 40, maxY: 30 },
+      planeOriginMm: { x: 0, y: 0, z: 0 },
+      planeNormal: { x: 0, y: 0, z: 1 },
+      planeXAxis: { x: 1, y: 0, z: 0 },
+      loopsMm: [
+        {
+          pointsMm: [
+            { x: 0, y: 0 },
+            { x: 40, y: 0 },
+            { x: 40, y: 30 },
+            { x: 0, y: 30 },
+          ],
+          startMm: { x: 0, y: 0 },
+          segmentsMm: [
+            { kind: 'line', endMm: { x: 40, y: 0 }, entityId: 'e-bottom' },
+            { kind: 'line', endMm: { x: 40, y: 30 }, entityId: 'e-right' },
+            { kind: 'line', endMm: { x: 0, y: 30 }, entityId: 'e-top' },
+            { kind: 'line', endMm: { x: 0, y: 0 }, entityId: 'e-left' },
+          ],
+        },
+      ],
+    };
+    const baseBox = {
+      id: 'ex-1',
+      name: 'Extrude 1',
+      suppressed: false,
+      kind: 'extrude' as const,
+      sketchId: 'sk-hole-box',
+      profileId: null,
+      distanceMm: 10,
+      direction: 'positive' as const,
+    };
+
+    // 1. Two simple through holes (Ø6.40 mm) in one HoleFeature.
+    const resSimple = runRebuild(session, {
+      profiles: { 'sk-hole-box': boxProfile },
+      features: [
+        baseBox,
+        {
+          id: 'hole-1',
+          name: 'Hole 1',
+          suppressed: false,
+          kind: 'hole',
+          face: { kind: 'face', featureId: 'ex-1', role: 'cap:end' },
+          pointsMm: [
+            { x: -10, y: 0 },
+            { x: 10, y: 0 },
+          ],
+          holeType: 'simple',
+          diameterMm: 6.4,
+          depth: 'through',
+        },
+      ],
+    });
+    expect(resSimple.status).toBe('ok');
+    expect(resSimple.shapes).toHaveLength(1);
+    const simpleVol = 12_000 - 2 * Math.PI * 3.2 * 3.2 * 10;
+    expect(resSimple.shapes[0]?.volumeMm3).toBeCloseTo(simpleVol, 0);
+    const simpleMesh = tessellateStoredShape(
+      session,
+      resSimple.shapes[0]?.handleId ?? '',
+      'standard',
+    );
+    const topGroup = simpleMesh.faceGroups?.find((g) => g.role === 'cap:end');
+    expect(topGroup?.planar).toBe(true);
+
+    // 2. Blind counterbore (Ø6.40 × 8 mm, cb Ø11 × 4 mm).
+    const resCb = runRebuild(session, {
+      profiles: { 'sk-hole-box': boxProfile },
+      features: [
+        baseBox,
+        {
+          id: 'hole-cb',
+          name: 'Hole 1',
+          suppressed: false,
+          kind: 'hole',
+          face: { kind: 'face', featureId: 'ex-1', role: 'cap:end' },
+          pointsMm: [{ x: 0, y: 0 }],
+          holeType: 'counterbore',
+          diameterMm: 6.4,
+          depth: 8,
+          counterboreDiameterMm: 11,
+          counterboreDepthMm: 4,
+        },
+      ],
+    });
+    expect(resCb.status).toBe('ok');
+    const cbVol = 12_000 - (Math.PI * 5.5 * 5.5 * 4 + Math.PI * 3.2 * 3.2 * 4);
+    expect(resCb.shapes[0]?.volumeMm3).toBeCloseTo(cbVol, 0);
+
+    // 3. Through countersink (Ø6.40, cs Ø12 × 90°).
+    const resCs = runRebuild(session, {
+      profiles: { 'sk-hole-box': boxProfile },
+      features: [
+        baseBox,
+        {
+          id: 'hole-cs',
+          name: 'Hole 1',
+          suppressed: false,
+          kind: 'hole',
+          face: { kind: 'face', featureId: 'ex-1', role: 'cap:end' },
+          pointsMm: [{ x: 0, y: 0 }],
+          holeType: 'countersink',
+          diameterMm: 6.4,
+          depth: 'through',
+          countersinkDiameterMm: 12,
+          countersinkAngleDeg: 90,
+        },
+      ],
+    });
+    expect(resCs.status).toBe('ok');
+    const rBore = 3.2;
+    const rCs = 6;
+    const csDepth = rCs - rBore; // tan(45°) = 1
+    const csRemoved =
+      ((Math.PI * csDepth) / 3) * (rCs * rCs + rCs * rBore + rBore * rBore) +
+      Math.PI * rBore * rBore * (10 - csDepth);
+    expect(resCs.shapes[0]?.volumeMm3).toBeCloseTo(12_000 - csRemoved, 0);
+
+    // 4. Side-face hole on side:e-right (origin at mid-height z=5, mid-y=15).
+    const resSide = runRebuild(session, {
+      profiles: { 'sk-hole-box': boxProfile },
+      features: [
+        baseBox,
+        {
+          id: 'hole-side',
+          name: 'Hole 1',
+          suppressed: false,
+          kind: 'hole',
+          face: { kind: 'face', featureId: 'ex-1', role: 'side:e-right' },
+          pointsMm: [{ x: 0, y: 0 }],
+          holeType: 'simple',
+          diameterMm: 4,
+          depth: 10,
+        },
+      ],
+    });
+    expect(resSide.status).toBe('ok');
+    expect(resSide.shapes[0]?.volumeMm3).toBeCloseTo(12_000 - Math.PI * 2 * 2 * 10, 0);
+
+    // 5. Broken face reference rolls back to last good and reports a clear failure.
+    const resBroken = runRebuild(session, {
+      profiles: { 'sk-hole-box': boxProfile },
+      features: [
+        baseBox,
+        {
+          id: 'hole-bad',
+          name: 'Hole 1',
+          suppressed: false,
+          kind: 'hole',
+          face: { kind: 'face', featureId: 'ex-1', role: 'side:missing' },
+          pointsMm: [{ x: 0, y: 0 }],
+          holeType: 'simple',
+          diameterMm: 4,
+          depth: 5,
+        },
+      ],
+    });
+    expect(resBroken.status).toBe('rolled-back');
+    expect(resBroken.rolledBackToLastGood).toBe(true);
+    expect(resBroken.error?.code).toBe('not-found');
+    expect(resBroken.error?.message).toContain('face reference no longer resolves');
+    expect(resBroken.shapes[0]?.volumeMm3).toBeCloseTo(12_000 - Math.PI * 2 * 2 * 10, 0);
+    expect(resBroken.featureReports.find((r) => r.featureId === 'hole-bad')?.status).toBe('failed');
+
+    disposeSolidSession(session);
+  }, 30_000);
 });

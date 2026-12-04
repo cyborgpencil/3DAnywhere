@@ -61,6 +61,7 @@ export type SketchScreenProps = Omit<
   readonly booleanAction?: LeftRailPartAction | undefined;
   readonly booleanHint?: string | undefined;
   readonly splitOpen?: boolean | undefined;
+  readonly holeOpen?: boolean | undefined;
 
   /** Extrude is the active tool (panel open, not yet applied). Defaults to `extrudeOpen`. */
   readonly extrudeToolActive?: boolean | undefined;
@@ -88,6 +89,7 @@ export type SketchScreenProps = Omit<
   readonly canRedo: boolean;
   readonly canExtrude: boolean;
   readonly canSplit?: boolean | undefined;
+  readonly canHole?: boolean | undefined;
   readonly canvasUnderlay?: ReactNode;
   readonly canvasInteractionLayer?: ReactNode;
   readonly snapSettings: {
@@ -161,6 +163,7 @@ export type SketchScreenProps = Omit<
   readonly onRedo: () => void;
   readonly onExtrudeTap: () => void;
   readonly onSplitTap?: (() => void) | undefined;
+  readonly onHoleTap?: (() => void) | undefined;
   readonly onConstruct?: (() => void) | undefined;
   readonly constructActive?: boolean | undefined;
   readonly onMeasure?: (() => void) | undefined;

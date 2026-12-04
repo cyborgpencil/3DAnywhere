@@ -5,6 +5,7 @@ import {
   createDocument,
   createDocumentStore,
   type BooleanFeature,
+  type HoleFeature,
   type PlaneNode,
   type SketchNode,
 } from '@3da/core';
@@ -147,5 +148,80 @@ describe('project archive', () => {
     if (sketch?.kind === 'sketch') {
       expect(sketch.planeId).toBe('plane-face-1');
     }
+  });
+
+  it('round-trips HoleFeature and rejects invalid HoleFeature definitions on open', () => {
+    const doc = createDocument({ name: 'Holes.3da' });
+    const comp = doc.nodes[doc.activeComponentId];
+    if (comp?.kind !== 'component') throw new Error('expected active component');
+    const holes: HoleFeature[] = [
+      {
+        id: 'hole-1',
+        name: 'Hole 1',
+        suppressed: false,
+        kind: 'hole',
+        face: { kind: 'face', featureId: 'ex-1', role: 'cap:end' },
+        pointsMm: [
+          { x: 10, y: 15 },
+          { x: 25, y: 15 },
+        ],
+        holeType: 'simple',
+        diameterMm: 6.4,
+        depth: 'through',
+      },
+      {
+        id: 'hole-2',
+        name: 'Hole 2',
+        suppressed: false,
+        kind: 'hole',
+        face: { kind: 'face', featureId: 'ex-1', role: 'cap:end' },
+        pointsMm: [{ x: 15, y: 8 }],
+        holeType: 'counterbore',
+        diameterMm: 6.4,
+        depth: 8,
+        counterboreDiameterMm: 11,
+        counterboreDepthMm: 4,
+      },
+      {
+        id: 'hole-3',
+        name: 'Hole 3',
+        suppressed: false,
+        kind: 'hole',
+        face: { kind: 'face', featureId: 'ex-1', role: 'cap:end' },
+        pointsMm: [{ x: 5, y: 5 }],
+        holeType: 'countersink',
+        diameterMm: 6.4,
+        depth: 'through',
+        countersinkDiameterMm: 12,
+        countersinkAngleDeg: 90,
+      },
+    ];
+    const withHoles = {
+      ...doc,
+      nodes: {
+        ...doc.nodes,
+        [comp.id]: { ...comp, features: holes },
+      },
+    };
+    const packed = packProjectArchive({ document: withHoles, appVersion: '0.0.0', savedAt: 1 });
+    const reopened = unpackProjectArchive(packed).document;
+    const reopenedComp = reopened.nodes[reopened.activeComponentId];
+    expect(reopenedComp?.kind).toBe('component');
+    if (reopenedComp?.kind === 'component') {
+      expect(reopenedComp.features).toEqual(holes);
+    }
+
+    const badDoc = {
+      ...doc,
+      nodes: {
+        ...doc.nodes,
+        [comp.id]: {
+          ...comp,
+          features: [{ ...holes[0], diameterMm: -2 } as unknown as HoleFeature],
+        },
+      },
+    };
+    const badPacked = packProjectArchive({ document: badDoc, appVersion: '0.0.0', savedAt: 1 });
+    expect(() => unpackProjectArchive(badPacked)).toThrow(ImportSafetyError);
   });
 });

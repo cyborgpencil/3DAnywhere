@@ -55,6 +55,23 @@ function cancelAnyMove(modelUi: ModelWorkspace, move: MoveSession): boolean {
   return move.cancel() || gizmoOpen;
 }
 
+function dialogScopeKeyFor(
+  modelUi: ModelWorkspace,
+  splitOpen: boolean,
+  moveOpen: boolean,
+  editingDimId: NodeId | undefined,
+  openMenu: OpenMenuKind,
+  activeToolId: string | null,
+): string {
+  if (modelUi.extrudeOpen) return 'extrude';
+  if (splitOpen) return 'split';
+  if (modelUi.holeOpen) return 'hole';
+  if (modelUi.moveGizmo.open || moveOpen) return 'move';
+  if (editingDimId) return `dim:${editingDimId}`;
+  if (openMenu === 'snap') return 'snap';
+  return activeToolId ?? 'none';
+}
+
 function useUiBridgesAndBackNav(deps: {
   readonly runtime: AppRuntime;
   readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
@@ -80,17 +97,14 @@ function useUiBridgesAndBackNav(deps: {
     () => buildModelNumberPadBridges(modelUi, runtime),
     [modelUi, runtime],
   );
-  const dialogScopeKey = modelUi.extrudeOpen
-    ? 'extrude'
-    : split.open
-      ? 'split'
-      : modelUi.moveGizmo.open || move.open
-        ? 'move'
-        : step2.effectiveEditingDim
-          ? `dim:${step2.effectiveEditingDim.dimId}`
-          : uiState.openMenu === 'snap'
-            ? 'snap'
-            : (rt.toolSnapshot.activeToolId ?? 'none');
+  const dialogScopeKey = dialogScopeKeyFor(
+    modelUi,
+    split.open,
+    move.open,
+    step2.effectiveEditingDim?.dimId,
+    uiState.openMenu,
+    rt.toolSnapshot.activeToolId,
+  );
   const pad = useNumberPadControls(
     runtime,
     numericFieldKeys,
@@ -250,7 +264,7 @@ function desktopAssembleFields(
     solids: modelUi.solids,
     selectedSolids: modelUi.selectedSolids,
     setSelectedSolids: modelUi.setSelectedSolids,
-    extrudeOpen: modelUi.extrudeOpen,
+    extrudeOpen: modelUi.extrudeOpen || modelUi.holeOpen,
   };
 }
 
@@ -344,7 +358,7 @@ function useControllerScreenProps(deps: {
     selectMode: modelUi.selectMode,
     xray: modelUi.xray,
     moveGizmo: modelUi.moveGizmo.renderState,
-    extrudeOpen: modelUi.extrudeOpen,
+    extrudeOpen: modelUi.extrudeOpen || modelUi.holeOpen,
     booleanOpen: modelUi.booleanSession.open,
     outlinerSelectedNodeId: outliner.selectedNodeId,
     onButtonHint: ui.setButtonHint,
@@ -399,7 +413,7 @@ function useSketchOnFaceFor(
     camera: rt.camera,
     viewport: rt.viewport,
     uiMode,
-    extrudeOpen: modelUi.extrudeOpen,
+    extrudeOpen: modelUi.extrudeOpen || modelUi.holeOpen,
     moveOpen: modelUi.moveGizmo.open || move.open,
     built: modelUi.lastRebuild ?? null,
     builtMeshes: modelUi.builtMeshes ?? [],

@@ -1,4 +1,10 @@
-import type { BooleanFeature, CutFeature, ExtrudeFeature, MoveFeature } from '@3da/core';
+import type {
+  BooleanFeature,
+  CutFeature,
+  ExtrudeFeature,
+  HoleFeature,
+  MoveFeature,
+} from '@3da/core';
 import { describe, expect, it, vi } from 'vitest';
 import type { KernelProfile2D } from '../protocol/types';
 import { filterActiveFeatures } from '../rebuild/helpers';
@@ -567,5 +573,119 @@ describe('createFakeKernel', () => {
       expect(failed.shapes).toHaveLength(1);
       expect(failed.shapes[0]?.volumeMm3).toBe(6000);
     }
+  });
+
+  it('replays simple, counterbore, countersink holes and rolls back on broken face ref in FakeKernel', async () => {
+    const kernel = createFakeKernel();
+    const boxProfile: KernelProfile2D = {
+      id: 'sk-hole',
+      closed: true,
+      boundsMm: { minX: 0, minY: 0, maxX: 40, maxY: 30 },
+      planeOriginMm: { x: 0, y: 0, z: 0 },
+      planeNormal: { x: 0, y: 0, z: 1 },
+      planeXAxis: { x: 1, y: 0, z: 0 },
+      loopsMm: [
+        {
+          pointsMm: [
+            { x: 0, y: 0 },
+            { x: 40, y: 0 },
+            { x: 40, y: 30 },
+            { x: 0, y: 30 },
+          ],
+          startMm: { x: 0, y: 0 },
+          segmentsMm: [
+            { kind: 'line', endMm: { x: 40, y: 0 }, entityId: 'l-1' },
+            { kind: 'line', endMm: { x: 40, y: 30 }, entityId: 'l-2' },
+            { kind: 'line', endMm: { x: 0, y: 30 }, entityId: 'l-3' },
+            { kind: 'line', endMm: { x: 0, y: 0 }, entityId: 'l-4' },
+          ],
+        },
+      ],
+    };
+    const base: ExtrudeFeature = {
+      id: 'ex-1',
+      name: 'Extrude 1',
+      suppressed: false,
+      kind: 'extrude',
+      sketchId: 'sk-hole',
+      profileId: null,
+      distanceMm: 10,
+      direction: 'positive',
+    };
+    const simpleHole: HoleFeature = {
+      id: 'h-1',
+      name: 'Hole 1',
+      suppressed: false,
+      kind: 'hole',
+      face: { kind: 'face', featureId: 'ex-1', role: 'cap:end' },
+      pointsMm: [
+        { x: -10, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      holeType: 'simple',
+      diameterMm: 6.4,
+      depth: 'through',
+    };
+
+    const r1 = await kernel.rebuild({
+      profiles: { 'sk-hole': boxProfile },
+      features: [base, simpleHole],
+    });
+    expect(r1.status).toBe('ok');
+    expect(r1.shapes).toHaveLength(1);
+    expect(r1.shapes[0]?.featureId).toBe('ex-1');
+    expect(r1.shapes[0]?.volumeMm3).toBeCloseTo(12_000 - 2 * Math.PI * 3.2 * 3.2 * 10, 3);
+
+    const cbHole: HoleFeature = {
+      ...simpleHole,
+      holeType: 'counterbore',
+      depth: 8,
+      counterboreDiameterMm: 11,
+      counterboreDepthMm: 4,
+      pointsMm: [{ x: 0, y: 0 }],
+    };
+    const rCb = await kernel.rebuild({
+      profiles: { 'sk-hole': boxProfile },
+      features: [base, cbHole],
+    });
+    expect(rCb.status).toBe('ok');
+    expect(rCb.shapes[0]?.volumeMm3).toBeCloseTo(
+      12_000 - (Math.PI * 5.5 * 5.5 * 4 + Math.PI * 3.2 * 3.2 * 4),
+      3,
+    );
+
+    const csHole: HoleFeature = {
+      ...simpleHole,
+      holeType: 'countersink',
+      depth: 'through',
+      countersinkDiameterMm: 12,
+      countersinkAngleDeg: 90,
+      pointsMm: [{ x: 0, y: 0 }],
+    };
+    const rCs = await kernel.rebuild({
+      profiles: { 'sk-hole': boxProfile },
+      features: [base, csHole],
+    });
+    expect(rCs.status).toBe('ok');
+    expect(rCs.shapes[0]?.volumeMm3).toBeLessThan(12_000 - Math.PI * 3.2 * 3.2 * 10);
+
+    const suppressed = await kernel.rebuild({
+      profiles: { 'sk-hole': boxProfile },
+      features: [base, { ...simpleHole, suppressed: true }],
+    });
+    expect(suppressed.shapes[0]?.volumeMm3).toBe(12_000);
+
+    const broken = await kernel.rebuild({
+      profiles: { 'sk-hole': boxProfile },
+      features: [
+        base,
+        { ...simpleHole, face: { kind: 'face', featureId: 'ex-1', role: 'side:missing' } },
+      ],
+    });
+    expect(broken.status).toBe('rolled-back');
+    expect(broken.rolledBackToLastGood).toBe(true);
+    expect(broken.error?.code).toBe('not-found');
+    expect(broken.featureReports.find((r) => r.featureId === 'h-1')?.status).toBe('failed');
+    expect(broken.shapes[0]?.volumeMm3).toBe(12_000);
   });
 });

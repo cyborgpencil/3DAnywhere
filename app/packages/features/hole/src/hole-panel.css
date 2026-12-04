@@ -1,0 +1,143 @@
+.hole-panel {
+  position: absolute;
+  left: var(--popup-left);
+  top: 88px;
+  bottom: auto;
+  max-height: calc(100% - 144px);
+  overflow-y: auto;
+  width: 268px;
+  z-index: 30;
+}
+
+@media (min-width: 1000px) {
+  .hole-panel {
+    top: calc(62px * var(--shell-scale, 1));
+    width: 274px;
+    max-height: calc(100% - 120px);
+    transform: scale(var(--shell-scale, 1));
+    transform-origin: top left;
+  }
+}
+
+@media (max-height: 670px) {
+  .hole-panel {
+    top: 52px;
+    max-height: calc(100% - 110px);
+  }
+}
+
+.hole-ctx {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: var(--color-text-muted);
+  margin-bottom: 6px;
+}
+
+.hole-points {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.hole-pk {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 2px 6px 2px 8px;
+  border-radius: 8px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  font-size: 11.5px;
+  color: var(--color-text);
+}
+
+.hole-pk--sel {
+  border-color: var(--color-accent);
+}
+
+.hole-pk__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  flex-shrink: 0;
+}
+
+.hole-pk__pick {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  min-height: 22px;
+  cursor: pointer;
+}
+
+.hole-pk__rm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.hole-pk__rm:hover {
+  color: var(--color-text);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.hole-pk--add {
+  padding: 2px 8px;
+  color: var(--color-text-muted);
+  border-style: dashed;
+}
+
+.hole-res {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--color-bg);
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+  line-height: 1.45;
+}
+
+.hole-res b {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.hole-res--warn {
+  color: #ffb074;
+}
+
+.hole-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 7;
+}
+
+.hole-hover-chip {
+  position: absolute;
+  background: #0f1113;
+  border: 1px solid #ffffff;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  color: var(--color-text);
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+}
