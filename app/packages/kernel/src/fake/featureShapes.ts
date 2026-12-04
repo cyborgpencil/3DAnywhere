@@ -1,4 +1,11 @@
-import type { CutFeature, ExtrudeFeature, FilletFeature, MoveFeature, NodeId } from '@3da/core';
+import type {
+  ExtrudeDirection,
+  FilletFeature,
+  GeometryFeature,
+  MoveFeature,
+  NodeId,
+  Vec3Mm,
+} from '@3da/core';
 import { KernelError, type VolumeCheckContext, type VolumeSanityCheck } from '../api/types';
 import type {
   KernelEdgeInfo,
@@ -12,6 +19,7 @@ import { extractTaggedFaces, translateFaceInfos } from '../rebuild/faceTagging';
 import { movedShapeIndexes } from '../rebuild/helpers';
 import { buildFakeBoxEdges, buildFakeExtrudeFaces } from './faceGeometry';
 import { computeBooleanBox, computeExtrudeBox } from './geometry';
+import { buildFakeRevolveShape } from './revolveShape';
 
 /** The parts of the fake kernel state that building one feature shape needs. */
 export type FeatureShapeState = {
@@ -32,7 +40,7 @@ export function runVolumeCheck(
 
 export function getRequiredProfile(
   profiles: Readonly<Record<NodeId, KernelProfile2D>>,
-  feature: ExtrudeFeature | CutFeature,
+  feature: GeometryFeature,
 ): KernelProfile2D {
   const key = feature.profileId ?? feature.sketchId;
   const profile = profiles[key] ?? profiles[feature.sketchId];
@@ -46,12 +54,14 @@ export function getRequiredProfile(
   return profile;
 }
 
-function resolveCutTarget(
-  feature: CutFeature,
+function resolveTargetBody(
+  targetBodyIds: readonly NodeId[],
+  featureId: NodeId,
+  opLabel: string,
   builtShapes: readonly KernelShapeSummary[],
   liveShapes: ReadonlyMap<KernelHandleId, KernelShapeSummary>,
 ): KernelShapeSummary {
-  for (const targetId of feature.targetBodyIds) {
+  for (const targetId of targetBodyIds) {
     const inBuilt = builtShapes.find((s) => s.handleId === targetId || s.featureId === targetId);
     if (inBuilt) {
       return inBuilt;
@@ -65,8 +75,8 @@ function resolveCutTarget(
   if (!latest) {
     throw new KernelError(
       'not-found',
-      `Cut feature "${feature.id}" has no target body.`,
-      feature.id,
+      `${opLabel} feature "${featureId}" has no target body.`,
+      featureId,
     );
   }
   return latest;
@@ -87,8 +97,63 @@ function summarizeBox(
   };
 }
 
+function buildFakeCutShape(
+  feature: Extract<GeometryFeature, { readonly kind: 'cut' }>,
+  toolReq: {
+    readonly profile: KernelProfile2D;
+    readonly distanceMm: number;
+    readonly direction: ExtrudeDirection;
+    readonly featureId: NodeId;
+    readonly planeOriginMm?: Vec3Mm | undefined;
+  },
+  toolBox: ReturnType<typeof computeExtrudeBox>,
+  handleId: KernelHandleId,
+  builtShapes: readonly KernelShapeSummary[],
+  state: FeatureShapeState,
+): {
+  readonly shape: KernelShapeSummary;
+  readonly taggedFaces?: readonly KernelTaggedFace[] | undefined;
+} {
+  const target = resolveTargetBody(
+    feature.targetBodyIds,
+    feature.id,
+    'Cut',
+    builtShapes,
+    state.shapes,
+  );
+  const toolSummary = summarizeBox(`${handleId}-tool`, feature.id, toolBox);
+  const cutResult = computeBooleanBox('cut', target, toolSummary);
+  runVolumeCheck(
+    state.volumeCheck,
+    {
+      op: 'boolean',
+      booleanOp: 'cut',
+      featureId: feature.id,
+      volumeBeforeMm3: target.volumeMm3,
+      volumeAfterMm3: cutResult.volumeMm3,
+    },
+    feature.id,
+  );
+  const cutFaces = buildFakeExtrudeFaces(toolReq, toolBox.boundingBoxMm, true);
+  const faces = target.faces;
+  const edges = faces ? buildFakeBoxEdges(faces, feature.id) : undefined;
+  return {
+    shape: {
+      handleId,
+      featureId: feature.id,
+      volumeMm3: cutResult.volumeMm3,
+      boundingBoxMm: cutResult.boundingBoxMm,
+      faceCount: target.faceCount + 4,
+      edgeCount: target.edgeCount + 8,
+      ...(faces ? { faces } : {}),
+      ...(edges ? { edges } : {}),
+    },
+    taggedFaces: extractTaggedFaces(cutFaces),
+  };
+}
+
 export function buildFeatureShape(
-  feature: ExtrudeFeature | CutFeature,
+  feature: GeometryFeature,
   profile: KernelProfile2D,
   cacheKey: string,
   builtShapes: readonly KernelShapeSummary[],
@@ -98,6 +163,9 @@ export function buildFeatureShape(
   readonly taggedFaces?: readonly KernelTaggedFace[] | undefined;
 } {
   const handleId = `fake-rebuild-${feature.id}-${cacheKey.slice(-8)}`;
+  if (feature.kind === 'revolve') {
+    return buildFakeRevolveShape(feature, profile, handleId, builtShapes, state, resolveTargetBody);
+  }
   const toolReq = {
     profile,
     distanceMm: feature.distanceMm,
@@ -135,37 +203,7 @@ export function buildFeatureShape(
       taggedFaces: extractTaggedFaces(faces),
     };
   }
-
-  const target = resolveCutTarget(feature, builtShapes, state.shapes);
-  const toolSummary = summarizeBox(`${handleId}-tool`, feature.id, toolBox);
-  const cutResult = computeBooleanBox('cut', target, toolSummary);
-  runVolumeCheck(
-    state.volumeCheck,
-    {
-      op: 'boolean',
-      booleanOp: 'cut',
-      featureId: feature.id,
-      volumeBeforeMm3: target.volumeMm3,
-      volumeAfterMm3: cutResult.volumeMm3,
-    },
-    feature.id,
-  );
-  const cutFaces = buildFakeExtrudeFaces(toolReq, toolBox.boundingBoxMm, true);
-  const faces = target.faces;
-  const edges = faces ? buildFakeBoxEdges(faces, feature.id) : undefined;
-  return {
-    shape: {
-      handleId,
-      featureId: feature.id,
-      volumeMm3: cutResult.volumeMm3,
-      boundingBoxMm: cutResult.boundingBoxMm,
-      faceCount: target.faceCount + 4,
-      edgeCount: target.edgeCount + 8,
-      ...(faces ? { faces } : {}),
-      ...(edges ? { edges } : {}),
-    },
-    taggedFaces: extractTaggedFaces(cutFaces),
-  };
+  return buildFakeCutShape(feature, toolReq, toolBox, handleId, builtShapes, state);
 }
 
 /**

@@ -94,18 +94,8 @@ function cloneEntity(entity: SketchEntity, idMap: ReadonlyMap<NodeId, NodeId>): 
 
 function cloneSketchContents(
   sketch: SketchNode,
-  nextId: IdGenerator,
+  idMap: ReadonlyMap<NodeId, NodeId>,
 ): Pick<SketchNode, 'entities' | 'dimensions' | 'constraints'> {
-  const idMap = new Map<NodeId, NodeId>();
-  for (const id of Object.keys(sketch.entities)) {
-    idMap.set(id, nextId());
-  }
-  for (const id of Object.keys(sketch.dimensions)) {
-    idMap.set(id, nextId());
-  }
-  for (const id of Object.keys(sketch.constraints)) {
-    idMap.set(id, nextId());
-  }
   const entities: Record<NodeId, SketchEntity> = {};
   for (const entity of Object.values(sketch.entities)) {
     const cloned = cloneEntity(entity, idMap);
@@ -190,6 +180,21 @@ function cloneFeature(feature: Feature, idMap: ReadonlyMap<NodeId, NodeId>): Fea
       targetBodyIds: feature.targetBodyIds.map((bodyId) => remap(bodyId, idMap)),
     };
   }
+  if (feature.kind === 'revolve') {
+    return {
+      ...feature,
+      id,
+      sketchId,
+      profileId,
+      axis:
+        feature.axis.kind === 'line'
+          ? { kind: 'line', entityId: remap(feature.axis.entityId, idMap) }
+          : feature.axis,
+      ...(feature.targetBodyIds !== undefined
+        ? { targetBodyIds: feature.targetBodyIds.map((bodyId) => remapBodyRef(bodyId, idMap)) }
+        : {}),
+    };
+  }
   return { ...feature, id, sketchId, profileId };
 }
 
@@ -215,7 +220,6 @@ function subtreeIds(nodes: Draft<ProjectDocument>['nodes'], rootId: NodeId): Nod
 function cloneNode(
   node: DocumentNode,
   idMap: ReadonlyMap<NodeId, NodeId>,
-  nextId: IdGenerator,
   copyName: string,
   rootId: NodeId,
 ): DocumentNode {
@@ -239,7 +243,7 @@ function cloneNode(
     return { ...base, childIds };
   }
   if (base.kind === 'sketch') {
-    return { ...base, ...cloneSketchContents(base, nextId), planeId: remap(base.planeId, idMap) };
+    return { ...base, ...cloneSketchContents(base, idMap), planeId: remap(base.planeId, idMap) };
   }
   if (base.kind === 'body') {
     return {
@@ -283,6 +287,10 @@ export function duplicateNodeCommand(nodeId: NodeId, nextId: IdGenerator): Comma
         for (const feature of node.features) {
           idMap.set(feature.id, nextId());
         }
+      } else if (node?.kind === 'sketch') {
+        for (const entityId of Object.keys(node.entities)) idMap.set(entityId, nextId());
+        for (const dimId of Object.keys(node.dimensions)) idMap.set(dimId, nextId());
+        for (const conId of Object.keys(node.constraints)) idMap.set(conId, nextId());
       }
     }
     const copyName = nextCopyName(source.name, siblingNames(draft, parentId));
@@ -291,7 +299,7 @@ export function duplicateNodeCommand(nodeId: NodeId, nextId: IdGenerator): Comma
       if (!node) {
         continue;
       }
-      const cloned = cloneNode(node, idMap, nextId, copyName, nodeId);
+      const cloned = cloneNode(node, idMap, copyName, nodeId);
       draft.nodes[cloned.id] = cloned as Draft<DocumentNode>;
     }
     const newId = remap(nodeId, idMap);

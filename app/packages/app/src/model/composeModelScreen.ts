@@ -22,6 +22,13 @@ import {
 import { createHoleNumberPadBridge } from '../hole/holeNumberPad';
 import { buildHoleChromeAndHint, buildHoleTapActions } from '../hole/holeScreenHelpers';
 import { createMoveNumberPadBridge, isMoveFieldKey, isMovePadInvalid } from './moveNumberPad';
+import {
+  buildRevolveChrome,
+  buildRevolveTapActions,
+  isEditingRevolvePad,
+  revolveHasSecondField,
+} from '../revolve/revolveScreenHelpers';
+import { createRevolveNumberPadBridge } from '../revolve/revolveNumberPad';
 import type { ModelWorkspace } from './useModelWorkspace';
 
 function fileMenuWithSearch(
@@ -36,7 +43,7 @@ function fileMenuWithSearch(
   };
 }
 
-/** Builds Extrude and Move custom NumberPad bridges for the active model workspace. */
+/** Builds Extrude, Revolve, and Move custom NumberPad bridges for the active model workspace. */
 export function buildModelNumberPadBridges(
   modelUi: ModelWorkspace,
   runtime: AppRuntime,
@@ -48,6 +55,11 @@ export function buildModelNumberPadBridges(
       isOpenSketch: () => modelUi.openSketch,
       getUnits: () => runtime.store.getDocument().units,
       updateDraft: modelUi.updateExtrudeDraft,
+    }),
+    createRevolveNumberPadBridge({
+      isOpen: () => modelUi.revolveOpen,
+      getDraft: () => modelUi.revolveDraft,
+      updateDraft: modelUi.updateRevolveDraft,
     }),
     createMoveNumberPadBridge({
       isOpen: () => modelUi.moveGizmo.open,
@@ -72,27 +84,13 @@ export function buildModelNumberPadBridges(
   ];
 }
 
-function buildExtrudeAndMoveChrome(
-  modelUi: ModelWorkspace,
+function buildModelPadShared(
   pad: ReturnType<typeof useNumberPadControls>,
   showToggleButton: boolean,
-): {
-  readonly extrudeChrome: ReactElement;
-  readonly moveChrome: ReactElement;
-  readonly filletChrome: ReactElement;
-  readonly editingExtrudePad: boolean;
-  readonly editingMovePad: boolean;
-  readonly editingFilletPad: boolean;
-} {
+) {
   const padState = pad.padState;
-  const editingExtrudePad =
-    padState !== null &&
-    (padState.fieldKey === EXTRUDE_DISTANCE_KEY || padState.fieldKey === EXTRUDE_THICKNESS_KEY);
-  const editingMovePad = padState !== null && isMoveFieldKey(padState.fieldKey);
-  const editingFilletPad = padState !== null && isFilletFieldKey(padState.fieldKey);
-  const padInvalid =
-    editingExtrudePad && parseNumberPadValue(padState.buffer, padState.min, padState.max) === null;
-  const shared = {
+  return {
+    padState,
     editingFieldKey: padState?.fieldKey ?? null,
     editingBuffer: padState?.buffer ?? '',
     showKeypadButton: showToggleButton,
@@ -102,8 +100,25 @@ function buildExtrudeAndMoveChrome(
     onPadNext: pad.handlePadNext,
     onPadDone: pad.handlePadDone,
   };
+}
+
+function buildExtrudeAndMoveChrome(
+  modelUi: ModelWorkspace,
+  pad: ReturnType<typeof useNumberPadControls>,
+  showToggleButton: boolean,
+) {
+  const { padState, ...shared } = buildModelPadShared(pad, showToggleButton);
+  const editingExtrudePad =
+    padState !== null &&
+    (padState.fieldKey === EXTRUDE_DISTANCE_KEY || padState.fieldKey === EXTRUDE_THICKNESS_KEY);
+  const editingRevolvePad = padState !== null && isEditingRevolvePad(padState.fieldKey);
+  const editingMovePad = padState !== null && isMoveFieldKey(padState.fieldKey);
+  const editingFilletPad = padState !== null && isFilletFieldKey(padState.fieldKey);
+  const padInvalid =
+    editingExtrudePad && parseNumberPadValue(padState.buffer, padState.min, padState.max) === null;
   return {
     editingExtrudePad,
+    editingRevolvePad,
     editingMovePad,
     editingFilletPad,
     extrudeChrome: modelUi.renderChrome({
@@ -121,6 +136,7 @@ function buildExtrudeAndMoveChrome(
         modelUi.cancelExtrude();
       },
     }),
+    revolveChrome: buildRevolveChrome(modelUi, pad, showToggleButton),
     moveChrome: modelUi.renderMovePanel({
       ...shared,
       padInvalid: isMovePadInvalid(padState),
@@ -212,6 +228,7 @@ function buildBooleanRailAction(
       split.cancelSplit();
       modelUi.hole.cancelDraft();
       modelUi.fillet.cancelDraft();
+      modelUi.cancelRevolve();
       setOpenMenu('none');
       modelUi.booleanSession.openBoolean();
     },
@@ -258,6 +275,7 @@ function buildMoveUiProp(
       split.cancelSplit();
       modelUi.hole.cancelDraft();
       modelUi.fillet.cancelDraft();
+      modelUi.cancelRevolve();
       setOpenMenu('none');
       routeMoveStart(modelUi, move);
     },
@@ -294,9 +312,11 @@ function buildPartTapActions(
       modelUi.booleanSession.cancelBoolean();
       modelUi.hole.cancelDraft();
       modelUi.fillet.cancelDraft();
+      modelUi.cancelRevolve();
       setOpenMenu('none');
       split.openSplit();
     },
+    ...buildRevolveTapActions(modelUi, pad, move, split, setOpenMenu),
     ...buildHoleTapActions(modelUi, pad, move, split, setOpenMenu),
     ...buildFilletTapActions(modelUi, pad, move, split, setOpenMenu),
   };
@@ -310,6 +330,7 @@ type AssembledModelScreenProps = Omit<
 function hasModelDialogOpen(modelUi: ModelWorkspace, split: SplitSession): boolean {
   return (
     modelUi.extrudeOpen ||
+    modelUi.revolveOpen ||
     modelUi.booleanSession.open ||
     modelUi.moveGizmo.open ||
     split.open ||
@@ -332,9 +353,11 @@ function buildChromeAndPadFlags(
 ) {
   const {
     extrudeChrome,
+    revolveChrome,
     moveChrome,
     filletChrome,
     editingExtrudePad,
+    editingRevolvePad,
     editingMovePad,
     editingFilletPad,
   } = buildExtrudeAndMoveChrome(modelUi, pad, showToggleButton);
@@ -350,6 +373,7 @@ function buildChromeAndPadFlags(
     hasNextField:
       baseHasNextField ||
       (editingExtrudePad && modelUi.openSketch) ||
+      (editingRevolvePad && revolveHasSecondField(modelUi.revolveDraft)) ||
       editingMovePad ||
       editingHolePad ||
       (editingFilletPad && chamferHasSecondField(filletDraft)),
@@ -358,6 +382,7 @@ function buildChromeAndPadFlags(
       modelUi.selectionBar,
       faceChrome,
       extrudeChrome,
+      revolveChrome,
       modelUi.booleanSession.renderPanel(),
       holeChrome,
       filletChrome,
@@ -370,6 +395,7 @@ function buildChromeAndPadFlags(
   };
 }
 
+/** Merges Extrude, Revolve, Move, timeline, kernel status, Outliner, and file-menu props onto SketchScreen props. */
 export function composeModelScreenProps(
   assembled: AssembledModelScreenProps,
   modelUi: ModelWorkspace,
@@ -413,6 +439,7 @@ export function composeModelScreenProps(
       ),
     extrudeOpen: modelUi.extrudeOpen,
     extrudeToolActive: modelUi.extrudeToolActive,
+    revolveOpen: modelUi.revolveOpen,
     booleanHint: modelUi.booleanSession.statusHint,
     booleanAction: buildBooleanRailAction(modelUi, pad, move, split, setOpenMenu),
     splitOpen: split.open,
@@ -422,6 +449,7 @@ export function composeModelScreenProps(
     canFillet: modelUi.canFillet,
     moveUi: buildMoveUiProp(modelUi, move, editingMovePad, pad, setOpenMenu, split),
     canExtrude: assembled.canExtrude || modelUi.hasExtrudeProfile,
+    canRevolve: modelUi.hasRevolveProfile,
     canvasInteractionLayer: modelUi.renderSelectLayer(),
     numberPad: { ...assembled.numberPad, hasNextField },
     ...buildPartTapActions(modelUi, pad, move, split, setOpenMenu),

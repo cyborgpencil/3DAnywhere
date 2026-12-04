@@ -72,12 +72,19 @@ export type ProfileLoopMm = ProfileContourMm & {
   readonly holesMm?: readonly ProfileHoleMm[] | undefined;
 };
 
+export type ProfileAxisLineMm = {
+  readonly startMm: Vec2Mm;
+  readonly endMm: Vec2Mm;
+};
+
 export type KernelProfile2D = {
   readonly id: NodeId;
   readonly closed: boolean;
   readonly boundsMm: ProfileBounds2DMm;
   readonly areaMm2?: number | undefined;
   readonly loopsMm?: readonly ProfileLoopMm[] | undefined;
+  /** Non-degenerate sketch lines (including construction) available as revolve axes. */
+  readonly axisLinesMm?: Readonly<Record<NodeId, ProfileAxisLineMm>> | undefined;
   /** Surface profile (open sketch at 0 mm thickness): open polylines extruded into a surface. */
   readonly surface?: boolean | undefined;
   readonly openPolylinesMm?: readonly ProfileLoopMm[] | undefined;

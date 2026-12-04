@@ -9,7 +9,12 @@ import {
   thickenOpenPolylineMm,
   type ClosedProfile,
 } from '@3da/sketch';
-import type { KernelProfile2D, ProfileContourMm, ProfileLoopMm } from '@3da/kernel';
+import type {
+  KernelProfile2D,
+  ProfileAxisLineMm,
+  ProfileContourMm,
+  ProfileLoopMm,
+} from '@3da/kernel';
 import {
   resolveFacePlane,
   type BuiltFaceResults,
@@ -64,6 +69,22 @@ function contourFromProfile(profile: ClosedProfile): ProfileContourMm {
   };
 }
 
+function collectAxisLinesMm(sketch: SketchNode): Record<string, ProfileAxisLineMm> {
+  const out: Record<string, ProfileAxisLineMm> = {};
+  for (const entity of Object.values(sketch.entities)) {
+    if (entity.kind !== 'line') continue;
+    const p0 = sketch.entities[entity.startPointId];
+    const p1 = sketch.entities[entity.endPointId];
+    if (p0?.kind !== 'point' || p1?.kind !== 'point') continue;
+    if (Math.hypot(p1.xMm - p0.xMm, p1.yMm - p0.yMm) <= 1e-6) continue;
+    out[entity.id] = {
+      startMm: { x: p0.xMm, y: p0.yMm },
+      endMm: { x: p1.xMm, y: p1.yMm },
+    };
+  }
+  return out;
+}
+
 /** Builds kernel profiles (outer loops with holes + plane) for every region in a sketch. */
 export function buildKernelProfiles(
   doc: ProjectDocument,
@@ -71,6 +92,7 @@ export function buildKernelProfiles(
   built?: BuiltFaceResults | null,
 ): Record<string, KernelProfile2D> {
   const frame = frameForSketch(doc, sketch, built);
+  const axisLinesMm = collectAxisLinesMm(sketch);
   const analysis = detectSketchProfiles(sketch);
   const regions = buildProfileRegions(analysis.profiles);
   const records: Record<string, KernelProfile2D> = {};
@@ -94,12 +116,16 @@ export function buildKernelProfiles(
       ),
       areaMm2: region.netAreaMm2,
       loopsMm: [loop],
+      axisLinesMm,
       planeOriginMm: frame.origin,
       planeNormal: frame.normal,
       planeXAxis: frame.xAxis,
     };
   }
-  records[sketch.id] = combineSketchProfile(sketch.id, Object.values(records), frame.normal);
+  records[sketch.id] = {
+    ...combineSketchProfile(sketch.id, Object.values(records), frame.normal),
+    axisLinesMm,
+  };
   return records;
 }
 
@@ -264,6 +290,7 @@ export function prepareKernelInput(
     const node = doc.nodes[feature.sketchId];
     if (node?.kind !== 'sketch') return feature;
     Object.assign(profiles, buildKernelProfiles(doc, node, built));
+    if (feature.kind === 'revolve') return feature;
     const t = feature.thicknessMm ?? 0;
     const closedProfile = profiles[node.id]?.closed === true;
     if (!closedProfile) {

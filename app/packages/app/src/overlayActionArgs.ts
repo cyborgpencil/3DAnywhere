@@ -2,6 +2,7 @@ import type { Tool, ToolEvent } from '@3da/core';
 import { isFilletPadInvalid } from './fillet/filletNumberPad';
 import { isExtrudePadInvalid } from './model/extrudeNumberPad';
 import { isHolePadInvalid } from './hole/holeNumberPad';
+import { isRevolvePadInvalid } from './revolve/revolveNumberPad';
 import { buildMoveActionBindings } from './model/composeModelScreen';
 import type { ModelWorkspace } from './model/useModelWorkspace';
 import type { MoveSession } from './move/useMoveSession';
@@ -40,6 +41,18 @@ function partToolOverlayHandlers(
     cancelExtrude: () => {
       pad.clearPad();
       modelUi.cancelExtrude();
+    },
+    applyRevolve: () => {
+      pad.flushPad();
+      modelUi.applyRevolve();
+    },
+    cancelRevolve: () => {
+      pad.clearPad();
+      modelUi.cancelRevolve();
+    },
+    onRevolveTap: () => {
+      clearTransient();
+      modelUi.onRevolveTap();
     },
     applyBoolean: modelUi.booleanSession.applyBoolean,
     cancelBoolean: modelUi.booleanSession.cancelBoolean,
@@ -164,6 +177,7 @@ function buildDesktopEditContext(input: OverlayActionInput): DesktopEditContext 
     sketchOpen:
       rt.doc.activeSketchId !== null &&
       !modelUi.extrudeOpen &&
+      !modelUi.revolveOpen &&
       !modelUi.holeOpen &&
       !modelUi.booleanSession.open &&
       !input.split.open &&
@@ -189,6 +203,7 @@ function buildDesktopEditContext(input: OverlayActionInput): DesktopEditContext 
 export function overlayActionArgs(input: OverlayActionInput) {
   const { runtime, rt, activeTool, modelUi, outliner, uiState, pad, step2, handlers } = input;
   const extrudePadInvalid = isExtrudePadInvalid(pad.padState);
+  const revolvePadInvalid = isRevolvePadInvalid(pad.padState);
   const holePadInvalid = isHolePadInvalid(pad.padState);
   const filletPadInvalid = isFilletPadInvalid(pad.padState);
   const desktop = buildDesktopEditContext(input);
@@ -208,6 +223,8 @@ export function overlayActionArgs(input: OverlayActionInput) {
     editingDimActive: step2.effectiveEditingDim !== null,
     extrudeOpen: modelUi.extrudeOpen,
     canApplyExtrude: modelUi.canApplyExtrude && !extrudePadInvalid,
+    revolveOpen: modelUi.revolveOpen,
+    canApplyRevolve: modelUi.canApplyRevolve && !revolvePadInvalid,
     booleanOpen: modelUi.booleanSession.open,
     holeOpen: modelUi.holeOpen,
     canHole: modelUi.canHole,

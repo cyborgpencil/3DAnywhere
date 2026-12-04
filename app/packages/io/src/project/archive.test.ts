@@ -7,6 +7,7 @@ import {
   type BooleanFeature,
   type HoleFeature,
   type PlaneNode,
+  type RevolveFeature,
   type SketchNode,
 } from '@3da/core';
 import { zipSync, strToU8 } from 'fflate';
@@ -311,5 +312,66 @@ describe('project archive', () => {
       ),
     });
     expect(() => unpackProjectArchive(corruptZip)).toThrow(ImportSafetyError);
+  });
+
+  it('round-trips Revolve features in .3da archives and rejects malformed Revolve data', () => {
+    const doc = createDocument({ name: 'Revolve.3da' });
+    const comp = doc.nodes[doc.activeComponentId];
+    if (comp?.kind !== 'component') throw new Error('expected active component');
+    const revBase: RevolveFeature = {
+      id: 'rev-1',
+      name: 'Revolve 1',
+      suppressed: false,
+      kind: 'revolve',
+      sketchId: 'sk-1',
+      profileId: null,
+      axis: { kind: 'base', axis: 'y' },
+      angleMode: 'two-sides',
+      angleDeg: 120,
+      angle2Deg: 45,
+      flip: true,
+      operation: 'new-body',
+    };
+    const revLine: RevolveFeature = {
+      id: 'rev-2',
+      name: 'Revolve 2',
+      suppressed: false,
+      kind: 'revolve',
+      sketchId: 'sk-1',
+      profileId: null,
+      axis: { kind: 'line', entityId: 'line-1' },
+      angleMode: 'one-side',
+      angleDeg: 180,
+      flip: false,
+      operation: 'cut',
+      targetBodyIds: ['rev-1'],
+    };
+    const next = {
+      ...doc,
+      nodes: {
+        ...doc.nodes,
+        [comp.id]: { ...comp, features: [revBase, revLine] },
+      },
+    };
+    const packed = packProjectArchive({ document: next, appVersion: '0.0.0', savedAt: 1 });
+    const reopened = unpackProjectArchive(packed).document;
+    const reopenedComp = reopened.nodes[reopened.activeComponentId];
+    expect(reopenedComp?.kind).toBe('component');
+    if (reopenedComp?.kind === 'component') {
+      expect(reopenedComp.features).toEqual([revBase, revLine]);
+    }
+
+    const malformedDoc = {
+      ...doc,
+      nodes: {
+        ...doc.nodes,
+        [comp.id]: {
+          ...comp,
+          features: [{ ...revBase, angleDeg: 999 }],
+        },
+      },
+    };
+    const packedBad = packProjectArchive({ document: malformedDoc, savedAt: 1 });
+    expect(() => unpackProjectArchive(packedBad)).toThrow(ImportSafetyError);
   });
 });

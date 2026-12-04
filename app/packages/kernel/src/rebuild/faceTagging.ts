@@ -1,4 +1,4 @@
-import type { ExtrudeDirection, Vec2Mm, Vec3, Vec3Mm } from '@3da/core';
+import type { ExtrudeDirection, RevolveFeature, Vec2Mm, Vec3, Vec3Mm } from '@3da/core';
 import type {
   KernelFaceInfo,
   KernelFacePlane,
@@ -6,6 +6,12 @@ import type {
   KernelTaggedFace,
   ProfileContourMm,
 } from '../protocol/types';
+import {
+  resolveRevolveAxis3D,
+  resolveRevolveSweep,
+  rotatePointAroundAxis,
+  rotateVectorAroundAxis,
+} from './revolveMath';
 
 export type FaceRoleCandidate = {
   readonly role: string;
@@ -234,6 +240,40 @@ export function translateFaceInfos(
         }
       : f,
   );
+}
+
+/** Expected planar end-cap candidates (`cap:start`, `cap:end`) for partial revolves (< 360 deg). */
+export function expectedRevolveCandidates(
+  feature: RevolveFeature,
+  profile: KernelProfile2D,
+  invertNormals = false,
+): FaceRoleCandidate[] {
+  const sweep = resolveRevolveSweep(feature);
+  if (sweep.isFull) return [];
+  const axis = resolveRevolveAxis3D(feature, profile);
+  const startRad = (sweep.startOffsetDeg * Math.PI) / 180;
+  const endRad = ((sweep.startOffsetDeg + sweep.totalSweepDeg) * Math.PI) / 180;
+  const pStart = rotatePointAroundAxis(axis.centroid3D, axis.origin3D, axis.effDir, startRad);
+  const pEnd = rotatePointAroundAxis(axis.centroid3D, axis.origin3D, axis.effDir, endRad);
+  const baseTangent = normalize(cross(axis.effDir, sub(axis.centroid3D, axis.origin3D)));
+  const startTangent = normalize(rotateVectorAroundAxis(baseTangent, axis.effDir, startRad));
+  const endTangent = normalize(rotateVectorAroundAxis(baseTangent, axis.effDir, endRad));
+  const startNormal = invertNormals ? startTangent : scale(startTangent, -1);
+  const endNormal = invertNormals ? scale(endTangent, -1) : endTangent;
+  return [
+    {
+      role: 'cap:start',
+      plane: { originMm: pStart, normal: startNormal, xAxis: computeFaceXAxis(startNormal) },
+      segStart: pStart,
+      segEnd: pStart,
+    },
+    {
+      role: 'cap:end',
+      plane: { originMm: pEnd, normal: endNormal, xAxis: computeFaceXAxis(endNormal) },
+      segStart: pEnd,
+      segEnd: pEnd,
+    },
+  ];
 }
 
 /** Extracts role-tagged planar face entries for `FeatureRebuildReport.taggedFaces`. */

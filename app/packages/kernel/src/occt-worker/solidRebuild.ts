@@ -1,5 +1,5 @@
 import { measureVolume } from 'replicad';
-import type { CutFeature, ExtrudeFeature, MoveFeature, NodeId } from '@3da/core';
+import type { GeometryFeature, MoveFeature, NodeId } from '@3da/core';
 import { defaultVolumeSanityCheck, KernelError } from '../api/types';
 import type {
   FeatureRebuildReport,
@@ -22,11 +22,12 @@ import { recordFeatureLineage, shiftFeatureFacesForMove } from '../rebuild/holeH
 import { carryRolesAfterMove, inspectShapeEdges, tagExtrudeOrCutFaces } from './solidFaceTags';
 import { createExtrudedSolid, isSurfaceProfile } from './solidGeometry';
 import { rebuildHoleFeature, replaySolidFillet, replaySolidSplit } from './solidRebuildFeatures';
+import { buildRevolveFeatureSolid } from './solidRevolve';
 import { requireShape, summarizeShape, type SolidSession } from './solidSession';
 
 function getRequiredProfile(
   profiles: RebuildRequest['profiles'],
-  feature: ExtrudeFeature | CutFeature,
+  feature: GeometryFeature,
 ): KernelProfile2D {
   const key = feature.profileId ?? feature.sketchId;
   const profile = profiles[key] ?? profiles[feature.sketchId];
@@ -40,12 +41,14 @@ function getRequiredProfile(
   return profile;
 }
 
-function resolveCutTarget(
-  feature: CutFeature,
+function resolveTargetBody(
+  targetBodyIds: readonly string[],
+  featureId: string,
+  opLabel: string,
   built: readonly KernelShapeSummary[],
   summaries: ReadonlyMap<KernelHandleId, KernelShapeSummary>,
 ): KernelShapeSummary {
-  for (const targetId of feature.targetBodyIds) {
+  for (const targetId of targetBodyIds) {
     const inBuilt = built.find((s) => s.handleId === targetId || s.featureId === targetId);
     if (inBuilt !== undefined) {
       return inBuilt;
@@ -59,27 +62,35 @@ function resolveCutTarget(
   if (latest === undefined) {
     throw new KernelError(
       'not-found',
-      `Cut feature "${feature.id}" has no target body.`,
-      feature.id,
+      `${opLabel} feature "${featureId}" has no target body.`,
+      featureId,
     );
   }
   return latest;
 }
 
+function usesExistingBodyTarget(feature: GeometryFeature): readonly string[] | null {
+  if (feature.kind === 'cut') return feature.targetBodyIds;
+  if (feature.kind === 'revolve' && feature.operation !== 'new-body') {
+    return feature.targetBodyIds ?? [];
+  }
+  return null;
+}
+
 function replaceOrAppend(
   built: KernelShapeSummary[],
-  feature: ExtrudeFeature | CutFeature,
+  feature: GeometryFeature,
   next: KernelShapeSummary,
 ): void {
-  if (feature.kind !== 'cut') {
+  const targetBodyIds = usesExistingBodyTarget(feature);
+  if (targetBodyIds === null) {
     built.push(next);
     return;
   }
-  const cut = feature;
   const target = built.findIndex(
     (s) =>
-      cut.targetBodyIds.includes(s.handleId) ||
-      (s.featureId !== null && cut.targetBodyIds.includes(s.featureId)),
+      targetBodyIds.includes(s.handleId) ||
+      (s.featureId !== null && targetBodyIds.includes(s.featureId)),
   );
   if (target >= 0) {
     built[target] = next;
@@ -99,12 +110,63 @@ function dropFailed(session: SolidSession, handleId: KernelHandleId): void {
   shape?.delete();
 }
 
+function applyExtrudeCut(
+  session: SolidSession,
+  feature: Extract<GeometryFeature, { kind: 'cut' }>,
+  profile: KernelProfile2D,
+  extruded: ReturnType<typeof createExtrudedSolid>,
+  built: readonly KernelShapeSummary[],
+): KernelShapeSummary {
+  const target = resolveTargetBody(
+    feature.targetBodyIds,
+    feature.id,
+    'Cut',
+    built,
+    session.summaries,
+  );
+  const targetShape = requireShape(session, target.handleId, 'as the cut target');
+  const volumeBefore = measureVolume(targetShape);
+  const cutShape = targetShape.cut(extruded);
+  extruded.delete();
+  const rawSummary = summarizeShape(session, cutShape, feature.id);
+  const check = defaultVolumeSanityCheck({
+    op: 'boolean',
+    booleanOp: 'cut',
+    featureId: feature.id,
+    volumeBeforeMm3: volumeBefore,
+    volumeAfterMm3: rawSummary.volumeMm3,
+  });
+  if (!check.ok) {
+    dropFailed(session, rawSummary.handleId);
+    throw new KernelError('volume-check-failed', check.reason, feature.id);
+  }
+  const cutFaces = tagExtrudeOrCutFaces(cutShape, feature, profile, target.faces);
+  const cutEdges = inspectShapeEdges(cutShape, cutFaces, feature.id);
+  const summary: KernelShapeSummary = {
+    ...rawSummary,
+    faces: cutFaces,
+    edges: cutEdges,
+  };
+  session.summaries.set(summary.handleId, summary);
+  return summary;
+}
+
 function buildFeatureSolid(
   session: SolidSession,
-  feature: ExtrudeFeature | CutFeature,
+  feature: GeometryFeature,
   profile: KernelProfile2D,
   built: readonly KernelShapeSummary[],
 ): KernelShapeSummary {
+  if (feature.kind === 'revolve') {
+    return buildRevolveFeatureSolid(
+      session,
+      feature,
+      profile,
+      built,
+      resolveTargetBody,
+      dropFailed,
+    );
+  }
   if (feature.kind === 'cut' && isSurfaceProfile(profile)) {
     throw new KernelError(
       'invalid-input',
@@ -144,32 +206,7 @@ function buildFeatureSolid(
     session.summaries.set(summary.handleId, summary);
     return summary;
   }
-  const target = resolveCutTarget(feature, built, session.summaries);
-  const targetShape = requireShape(session, target.handleId, 'as the cut target');
-  const volumeBefore = measureVolume(targetShape);
-  const cutShape = targetShape.cut(extruded);
-  extruded.delete();
-  const rawSummary = summarizeShape(session, cutShape, feature.id);
-  const check = defaultVolumeSanityCheck({
-    op: 'boolean',
-    booleanOp: 'cut',
-    featureId: feature.id,
-    volumeBeforeMm3: volumeBefore,
-    volumeAfterMm3: rawSummary.volumeMm3,
-  });
-  if (!check.ok) {
-    dropFailed(session, rawSummary.handleId);
-    throw new KernelError('volume-check-failed', check.reason, feature.id);
-  }
-  const cutFaces = tagExtrudeOrCutFaces(cutShape, feature, profile, target.faces);
-  const cutEdges = inspectShapeEdges(cutShape, cutFaces, feature.id);
-  const summary: KernelShapeSummary = {
-    ...rawSummary,
-    faces: cutFaces,
-    edges: cutEdges,
-  };
-  session.summaries.set(summary.handleId, summary);
-  return summary;
+  return applyExtrudeCut(session, feature, profile, extruded, built);
 }
 
 export type RebuildProgress = (fraction: number) => void;
@@ -233,7 +270,7 @@ function applySolidMove(
 
 function rebuildGeometryFeature(
   session: SolidSession,
-  feature: ExtrudeFeature | CutFeature,
+  feature: GeometryFeature,
   profiles: RebuildRequest['profiles'],
   built: KernelShapeSummary[],
   featureFaces: Map<NodeId, readonly KernelTaggedFace[]>,
@@ -252,7 +289,7 @@ function rebuildGeometryFeature(
   if (taggedFaces) {
     featureFaces.set(feature.id, taggedFaces);
   }
-  recordFeatureLineage(lineage, feature.id, feature.kind === 'cut' ? feature.targetBodyIds : []);
+  recordFeatureLineage(lineage, feature.id, usesExistingBodyTarget(feature) ?? []);
   return {
     cacheKey,
     report: {

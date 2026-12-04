@@ -3,6 +3,7 @@ import type { WorldSolidMesh } from '@3da/render';
 import { useBooleanSession } from '../boolean/useBooleanSession';
 import { useFilletSession, type FilletSession } from '../fillet/useFilletSession';
 import { useHoleSession } from '../hole/useHoleSession';
+import { useRevolveSession } from '../revolve/useRevolveSession';
 import type { AppRuntime } from '../runtime';
 import { useExtrudeSession } from './useExtrudeSession';
 import type { useModelSubscriptions } from './useModelSubscriptions';
@@ -58,20 +59,98 @@ export function useExtrudeAndFilletSessions(deps: {
   return { extrude, fillet };
 }
 
-/** Wires Boolean and Hole part-mode tool sessions with mutual cancellation. */
-export function usePartFeatureSessions(deps: {
+function useRevolveForPart(deps: {
+  readonly runtime: AppRuntime;
+  readonly s: ReturnType<typeof useModelSubscriptions>;
+  readonly features: readonly Feature[];
+  readonly hasRevolveProfile: boolean;
+  readonly hasBodyExcept: (id: NodeId | null) => boolean;
+  readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+  readonly setSelectedFeatureId: (id: NodeId | null) => void;
+  readonly onBeforeOpen: () => void;
+}) {
+  const { runtime, s, features, hasRevolveProfile, hasBodyExcept, showToast } = deps;
+  return useRevolveSession({
+    runtime,
+    doc: s.doc,
+    rebuild: s.model.rebuild,
+    features,
+    componentId: s.doc.activeComponentId,
+    hasRevolveProfile,
+    hasBodyExcept,
+    meshes: s.meshes,
+    selectedSolids: s.selectedSolids,
+    kernelStatus: s.kernelStatus,
+    kernelError: s.kernelError,
+    onRetryKernel: () => {
+      void s.model.kernelHandle.init();
+    },
+    setSelectedFeatureId: deps.setSelectedFeatureId,
+    showToast,
+    setAppMode: s.setAppMode,
+    startKernel: () => {
+      void s.model.kernelHandle.init();
+    },
+    onBeforeOpen: deps.onBeforeOpen,
+  });
+}
+
+function useHoleForPart(deps: {
   readonly runtime: AppRuntime;
   readonly s: ReturnType<typeof useModelSubscriptions>;
   readonly features: readonly Feature[];
   readonly solids: readonly WorldSolidMesh[];
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+}) {
+  const { runtime, s, features, solids, showToast } = deps;
+  return useHoleSession({
+    runtime,
+    doc: s.doc,
+    camera: s.camera,
+    viewport: s.viewport,
+    rebuild: s.model.rebuild,
+    features,
+    componentId: s.doc.activeComponentId,
+    solids,
+    meshes: s.preview ?? s.meshes,
+    selectedSolids: s.selectedSolids,
+    lastRebuild: s.lastResult,
+    kernelStatus: s.kernelStatus,
+    showToast,
+    setAppMode: s.setAppMode,
+    startKernel: () => {
+      void s.model.kernelHandle.init();
+    },
+  });
+}
+
+/** Wires Boolean, Hole, and Revolve part-mode tool sessions with mutual cancellation. */
+export function usePartFeatureSessions(deps: {
+  readonly runtime: AppRuntime;
+  readonly s: ReturnType<typeof useModelSubscriptions>;
+  readonly features: readonly Feature[];
+  readonly solids: readonly WorldSolidMesh[];
+  readonly hasRevolveProfile: boolean;
+  readonly hasBodyExcept: (id: NodeId | null) => boolean;
+  readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly extrude: ReturnType<typeof useExtrudeSession>;
   readonly fillet: FilletSession;
   readonly moveGizmo: MoveGizmoSession;
   readonly holeCancelRef: { current: () => void };
+  readonly revolveCancelRef: { current: () => void };
 }) {
-  const { runtime, s, features, solids, showToast, extrude, fillet, moveGizmo, holeCancelRef } =
-    deps;
+  const {
+    runtime,
+    s,
+    features,
+    solids,
+    showToast,
+    extrude,
+    fillet,
+    moveGizmo,
+    holeCancelRef,
+    revolveCancelRef,
+  } = deps;
   const booleanSession = useBooleanSession({
     runtime,
     doc: s.doc,
@@ -92,28 +171,28 @@ export function usePartFeatureSessions(deps: {
       fillet.cancelDraft();
       moveGizmo.cancelMove();
       holeCancelRef.current();
+      revolveCancelRef.current();
     },
     onSelectFeature: extrude.setSelectedFeatureId,
   });
-  const hole = useHoleSession({
+  const hole = useHoleForPart({ runtime, s, features, solids, showToast });
+  holeCancelRef.current = hole.cancelDraft;
+  const revolve = useRevolveForPart({
     runtime,
-    doc: s.doc,
-    camera: s.camera,
-    viewport: s.viewport,
-    rebuild: s.model.rebuild,
+    s,
     features,
-    componentId: s.doc.activeComponentId,
-    solids,
-    meshes: s.preview ?? s.meshes,
-    selectedSolids: s.selectedSolids,
-    lastRebuild: s.lastResult,
-    kernelStatus: s.kernelStatus,
+    hasRevolveProfile: deps.hasRevolveProfile,
+    hasBodyExcept: deps.hasBodyExcept,
     showToast,
-    setAppMode: s.setAppMode,
-    startKernel: () => {
-      void s.model.kernelHandle.init();
+    setSelectedFeatureId: extrude.setSelectedFeatureId,
+    onBeforeOpen: () => {
+      extrude.cancelDraft();
+      fillet.cancelDraft();
+      moveGizmo.cancelMove();
+      hole.cancelDraft();
+      booleanSession.cancelBoolean();
     },
   });
-  holeCancelRef.current = hole.cancelDraft;
-  return { booleanSession, hole };
+  revolveCancelRef.current = revolve.cancelDraft;
+  return { booleanSession, hole, revolve };
 }

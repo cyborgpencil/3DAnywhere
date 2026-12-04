@@ -91,6 +91,10 @@ function collectLineageFeatureIds(
       for (const edge of f.edges) {
         stack.push(edge.featureId);
       }
+    } else if (f?.kind === 'revolve' && f.operation !== 'new-body' && f.targetBodyIds) {
+      for (const tid of f.targetBodyIds) {
+        stack.push(tid);
+      }
     }
   }
   return lineage;

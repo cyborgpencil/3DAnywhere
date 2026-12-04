@@ -17,6 +17,15 @@ type ModeUi = {
   readonly handlers: { readonly requestLeaveOrSwitch: (toolId: string | null) => void };
 };
 
+function cancelActivePartTools(modelUi: ModelWorkspace): void {
+  modelUi.cancelExtrude();
+  modelUi.cancelRevolve();
+  modelUi.booleanSession.cancelBoolean();
+  modelUi.hole.cancelDraft();
+  modelUi.fillet.cancelDraft();
+  modelUi.moveGizmo.cancelMove();
+}
+
 /** Sketch / Part mode switches and the bottom-tab handler. */
 export function useModeAndTabHandlers(deps: {
   readonly runtime: AppRuntime;
@@ -51,10 +60,8 @@ export function useModeAndTabHandlers(deps: {
     cancelSplit?.();
     step2.cancelEditDimension();
     step2.clearSelection();
-    modelUi.cancelExtrude();
-    modelUi.booleanSession.cancelBoolean();
-    modelUi.hole.cancelDraft();
-    modelUi.fillet.cancelDraft();
+    cancelActivePartTools(modelUi);
+    ui.setOpenMenu('none');
     const target = resolveSketchToReopen(runtime, outliner.selectedSketchId, lastEditedRef.current);
     if (target) {
       activateSketchView(runtime, target);
@@ -77,11 +84,7 @@ export function useModeAndTabHandlers(deps: {
     runtime.idleNodeController.dismissPendingBlockedFix();
     cancelMove();
     cancelSplit?.();
-    modelUi.cancelExtrude();
-    modelUi.booleanSession.cancelBoolean();
-    modelUi.hole.cancelDraft();
-    modelUi.fillet.cancelDraft();
-    modelUi.moveGizmo.cancelMove();
+    cancelActivePartTools(modelUi);
     ui.handlers.requestLeaveOrSwitch(null);
   }, [cancelMove, cancelSplit, modelUi, runtime, ui.handlers]);
 

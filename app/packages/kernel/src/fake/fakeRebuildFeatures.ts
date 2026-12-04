@@ -1,4 +1,4 @@
-import type { CutFeature, ExtrudeFeature, NodeId } from '@3da/core';
+import type { GeometryFeature, NodeId } from '@3da/core';
 import type { VolumeSanityCheck } from '../api/types';
 import type {
   FeatureRebuildReport,
@@ -23,14 +23,20 @@ export type FakeRebuildFeatureState = {
 
 function replaceOrAppendShape(
   builtShapes: KernelShapeSummary[],
-  feature: ExtrudeFeature | CutFeature,
+  feature: GeometryFeature,
   nextShape: KernelShapeSummary,
 ): void {
-  if (feature.kind === 'cut') {
+  const targetBodyIds =
+    feature.kind === 'cut'
+      ? feature.targetBodyIds
+      : feature.kind === 'revolve' && feature.operation !== 'new-body'
+        ? (feature.targetBodyIds ?? [])
+        : null;
+  if (targetBodyIds !== null) {
     const target = builtShapes.findIndex(
       (s) =>
-        feature.targetBodyIds.includes(s.handleId) ||
-        (s.featureId !== null && feature.targetBodyIds.includes(s.featureId)),
+        targetBodyIds.includes(s.handleId) ||
+        (s.featureId !== null && targetBodyIds.includes(s.featureId)),
     );
     if (target >= 0) {
       builtShapes[target] = nextShape;
@@ -71,7 +77,7 @@ function replayFakeSplit(
 
 function rebuildFakeGeometryFeature(args: {
   readonly state: FakeRebuildFeatureState;
-  readonly feature: ExtrudeFeature | CutFeature;
+  readonly feature: GeometryFeature;
   readonly profiles: RebuildRequest['profiles'];
   readonly builtShapes: KernelShapeSummary[];
   readonly featureFaces: Map<NodeId, readonly KernelTaggedFace[]>;
@@ -91,7 +97,13 @@ function rebuildFakeGeometryFeature(args: {
   }
   replaceOrAppendShape(builtShapes, feature, built.shape);
   if (built.taggedFaces) featureFaces.set(feature.id, built.taggedFaces);
-  recordFeatureLineage(lineage, feature.id, feature.kind === 'cut' ? feature.targetBodyIds : []);
+  const targets =
+    feature.kind === 'cut'
+      ? feature.targetBodyIds
+      : feature.kind === 'revolve' && feature.operation !== 'new-body'
+        ? (feature.targetBodyIds ?? [])
+        : [];
+  recordFeatureLineage(lineage, feature.id, targets);
   return {
     cacheKey,
     report: {

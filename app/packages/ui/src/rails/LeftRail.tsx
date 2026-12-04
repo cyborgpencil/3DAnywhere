@@ -28,6 +28,8 @@ export type LeftRailProps = {
   readonly constraintIconsForcedOn?: boolean | undefined;
   readonly canExtrude: boolean;
   readonly extrudeOpen: boolean;
+  readonly canRevolve?: boolean | undefined;
+  readonly revolveOpen?: boolean | undefined;
   readonly booleanAction?: LeftRailPartAction | undefined;
   readonly canSplit?: boolean | undefined;
   readonly splitOpen?: boolean | undefined;
@@ -41,6 +43,7 @@ export type LeftRailProps = {
   readonly onSelectTool: (toolId: string) => void;
   readonly onToggleConstraintIcons: () => void;
   readonly onExtrudeTap: () => void;
+  readonly onRevolveTap?: (() => void) | undefined;
   readonly onSplitTap?: (() => void) | undefined;
   readonly onHoleTap?: (() => void) | undefined;
   readonly onFilletTap?: (() => void) | undefined;
@@ -67,12 +70,6 @@ const SKETCH_SHORTCUTS: Readonly<Record<string, string>> = {
   'sketch.rect': 'R',
   'dimensions.dimension': 'D',
 };
-
-const PART_COMING_LATER_TOP: readonly {
-  readonly id: string;
-  readonly label: string;
-  readonly icon: UiIconName;
-}[] = [{ id: 'revolve', label: 'Revolve', icon: 'revolve' }];
 
 const PART_COMING_LATER_BOTTOM: readonly {
   readonly id: string;
@@ -204,6 +201,8 @@ function renderPartBottomItem(
 
 function PartModeTools(props: LeftRailProps): ReactElement {
   const extrudeTip = props.canExtrude ? 'Extrude (E)' : 'Extrude: draw a sketch first';
+  const revolveEnabled = Boolean(props.canRevolve) && Boolean(props.onRevolveTap);
+  const revolveTip = revolveEnabled ? 'Revolve' : 'Revolve: draw a closed sketch first';
   const splitTip = props.canSplit ? 'Split body (X)' : 'Split body: needs a body';
   const canFillet = Boolean(props.canFillet);
   const filletTip = canFillet ? 'Fillet (Shift+F)' : 'Fillet: create a solid first';
@@ -221,17 +220,17 @@ function PartModeTools(props: LeftRailProps): ReactElement {
         onClick={props.onExtrudeTap}
         onButtonHint={props.onButtonHint}
       />
-      {PART_COMING_LATER_TOP.map((item) => (
-        <RailButton
-          key={item.id}
-          testId={`rail-part-${item.id}`}
-          icon={item.icon}
-          label={item.label}
-          tooltip={`${item.label}: coming later`}
-          disabled
-          onButtonHint={props.onButtonHint}
-        />
-      ))}
+      <RailButton
+        testId="rail-part-revolve"
+        icon="revolve"
+        label="Revolve"
+        tooltip={revolveTip}
+        active={props.revolveOpen}
+        ariaPressed={props.revolveOpen}
+        disabled={!revolveEnabled}
+        onClick={props.onRevolveTap}
+        onButtonHint={props.onButtonHint}
+      />
       <RailButton
         testId="rail-part-fillet"
         icon="fillet"

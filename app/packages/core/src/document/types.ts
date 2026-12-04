@@ -148,8 +148,31 @@ export type FilletFeature = FeatureBase & {
   readonly tangentChain: boolean;
 };
 
-/** Features that build geometry from a sketch (the kernel extrudes or cuts them). */
-export type GeometryFeature = ExtrudeFeature | CutFeature;
+export type RevolveBaseAxis = 'x' | 'y' | 'z';
+
+export type RevolveAxis =
+  | { readonly kind: 'line'; readonly entityId: NodeId }
+  | { readonly kind: 'base'; readonly axis: RevolveBaseAxis };
+
+export type RevolveAngleMode = 'full' | 'one-side' | 'two-sides';
+
+export type RevolveOperation = 'new-body' | 'join' | 'cut';
+
+export type RevolveFeature = FeatureBase & {
+  readonly kind: 'revolve';
+  readonly sketchId: NodeId;
+  readonly profileId: NodeId | null;
+  readonly axis: RevolveAxis;
+  readonly angleMode: RevolveAngleMode;
+  readonly angleDeg: number;
+  readonly angle2Deg?: number | undefined;
+  readonly flip: boolean;
+  readonly operation: RevolveOperation;
+  readonly targetBodyIds?: readonly NodeId[] | undefined;
+};
+
+/** Features that build geometry from a sketch (the kernel extrudes, cuts, or revolves them). */
+export type GeometryFeature = ExtrudeFeature | CutFeature | RevolveFeature;
 
 export type Feature =
   GeometryFeature | MoveFeature | BooleanFeature | SplitFeature | HoleFeature | FilletFeature;

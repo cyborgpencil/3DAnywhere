@@ -55,6 +55,11 @@ export {
   type PlaneNode,
   type PlaneSource,
   type ProjectDocument,
+  type RevolveAngleMode,
+  type RevolveAxis,
+  type RevolveBaseAxis,
+  type RevolveFeature,
+  type RevolveOperation,
   type RollbackTarget,
   type SketchArcEntity,
   type SketchCircleEntity,
@@ -233,4 +238,5 @@ export {
   updateBooleanFeatureCommand,
   updateFeatureCommand,
   type FeatureUpdatePatch,
+  type GeometryFeaturePatch,
 } from './commands/featureCommands';

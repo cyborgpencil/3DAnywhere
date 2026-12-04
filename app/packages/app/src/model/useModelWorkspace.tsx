@@ -17,6 +17,7 @@ import type {
 import { detectOpenChainPolylinesMm, detectSketchProfiles } from '@3da/sketch';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
 import { findSketchForExtrude } from '../../../features/extrude/src/index';
+import type { RevolveDraft } from '../../../features/revolve/src/index';
 import { isNodeShown } from '../../../features/3d-view/src/outliner';
 import type { BooleanSession } from '../boolean/useBooleanSession';
 import {
@@ -40,12 +41,14 @@ import {
 } from './modelWorkspaceView';
 import type { BodyMeshView } from './rebuildController';
 import { rebuildSignature, shouldAutoRebuild, type RebuildTrigger } from './rebuildSignature';
+import type { RevolvePadBindings } from '../revolve/useRevolveSession';
 import { useModelSubscriptions } from './useModelSubscriptions';
 import { useMoveGizmoSession, type MoveGizmoSession } from './useMoveGizmoSession';
 import { useExtrudeAndFilletSessions, usePartFeatureSessions } from './usePartFeatureSessions';
 import {
-  bindExtrudeHandle,
   buildFeatureStatusMap,
+  packExtrudeBindings,
+  packModelSelectionProps,
   packWorkspaceActions,
   type PackWorkspaceDeps,
 } from './workspacePackHelpers';
@@ -59,6 +62,7 @@ export type ModelWorkspace = {
   readonly appMode: 'sketch' | '3d-view' | 'model';
   readonly setAppMode: (mode: 'sketch' | '3d-view' | 'model') => void;
   readonly renderChrome: (pad: ExtrudePadBindings) => ReactElement;
+  readonly renderRevolveChrome: (pad: RevolvePadBindings) => ReactElement | null;
   readonly renderMovePanel: (pad: MovePadBindings) => ReactElement;
   readonly renderHolePanel: (pad: HolePadBindings) => ReactElement;
   readonly renderFilletPanel: (pad: FilletPadBindings) => ReactElement;
@@ -77,6 +81,14 @@ export type ModelWorkspace = {
   readonly canFillet: boolean;
   readonly onFilletTap: () => void;
   readonly onChamferTap: () => void;
+  readonly revolveDraft: RevolveDraft | null;
+  readonly revolveOpen: boolean;
+  readonly canApplyRevolve: boolean;
+  readonly hasRevolveProfile: boolean;
+  readonly onRevolveTap: () => void;
+  readonly updateRevolveDraft: (patch: Partial<RevolveDraft>) => void;
+  readonly applyRevolve: () => void;
+  readonly cancelRevolve: () => void;
   readonly moveGizmo: MoveGizmoSession;
   readonly booleanSession: BooleanSession;
   readonly bindMoveFieldOpener: (fn: (key: MoveFieldKey) => void) => void;
@@ -139,6 +151,19 @@ export function sketchHasClosedProfile(runtime: AppRuntime, sketchId: NodeId | n
     return false;
   }
   return detectSketchProfiles(sketch).profiles.length > 0;
+}
+
+/** True when any sketch in the active component has at least one closed profile. */
+export function componentHasClosedSketch(doc: ProjectDocument): boolean {
+  const comp = doc.nodes[doc.activeComponentId];
+  if (comp?.kind !== 'component') return false;
+  for (const id of comp.childIds) {
+    const node = doc.nodes[id];
+    if (node?.kind === 'sketch' && detectSketchProfiles(node).profiles.length > 0) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** True when Extrude can use the sketch: a closed profile or an open chain (DESIGN.md §8). */
@@ -219,59 +244,6 @@ function componentHasBodyExcept(
   );
 }
 
-function packExtrudeBindings(deps: PackWorkspaceDeps) {
-  const { runtime, s, features, extrude } = deps;
-  return {
-    draft: extrude.draft,
-    openSketch: extrude.draft
-      ? sketchIsOpen(runtime, extrude.draft.sketchId)
-      : deps.draftSketchOpen,
-    hasExistingBody: deps.hasBodyExcept(extrude.editingFeatureId),
-    editingName: features.find((feature) => feature.id === extrude.editingFeatureId)?.name,
-    applied: extrude.applied,
-    extrudeHandle: bindExtrudeHandle(s.doc, extrude),
-    canApply:
-      deps.hasExtrudeProfile && (extrude.draft?.distanceMm ?? 0) > 0 && s.kernelStatus === 'ready',
-    updateDraft: extrude.updateDraft,
-    applyDraft: extrude.applyDraft,
-    cancelDraft: extrude.cancelDraft,
-    selectedFeatureId: extrude.selectedFeatureId,
-    onSelectFeature: extrude.setSelectedFeatureId,
-    hasExtrudeProfile: deps.hasExtrudeProfile,
-  };
-}
-
-function packModelSelectionProps(
-  s: ReturnType<typeof useModelSubscriptions>,
-  solids: readonly WorldSolidMesh[],
-  committedSolids: readonly WorldSolidMesh[],
-) {
-  return {
-    selectEnabled: s.doc.activeSketchId === null && s.kernelStatus === 'ready',
-    multi: s.multi,
-    camera: s.camera,
-    viewport: s.viewport,
-    solids,
-    committedSolids,
-    baseMeshes: s.meshes,
-    selectedSolids: s.selectedSolids,
-    hoveredSolids: s.hoveredSolids,
-    setHoveredSolids: s.setHoveredSolids,
-    filters: s.filters,
-    selectMode: s.selectMode,
-    xray: s.xray,
-    setSelectedSolids: s.setSelectedSolids,
-    builtMeshes: s.preview ?? s.meshes,
-    lastRebuild: s.lastResult,
-    appMode: s.appMode,
-    setAppMode: s.setAppMode,
-    onSelectMode: s.onSelectMode,
-    onToggleBodyMode: s.onToggleBodyMode,
-    onToggleXray: s.onToggleXray,
-    onToggleMulti: s.onToggleMulti,
-  };
-}
-
 function packModelWorkspace(deps: PackWorkspaceDeps): ModelWorkspace {
   const {
     runtime,
@@ -280,6 +252,7 @@ function packModelWorkspace(deps: PackWorkspaceDeps): ModelWorkspace {
     solids,
     committedSolids,
     extrude,
+    revolve,
     hole,
     fillet,
     moveGizmo,
@@ -293,6 +266,8 @@ function packModelWorkspace(deps: PackWorkspaceDeps): ModelWorkspace {
     },
     displayUnit: s.doc.units.displayUnit,
     displayPrecision: s.doc.units.precision,
+    revolve,
+    hasRevolveProfile: deps.hasRevolveProfile,
     features,
     featureStatuses: buildFeatureStatusMap(s.lastResult),
     rollback: s.component?.rollback ?? { mode: 'end' },
@@ -302,7 +277,7 @@ function packModelWorkspace(deps: PackWorkspaceDeps): ModelWorkspace {
     filterVisible: s.doc.activeSketchId === null,
     moveGizmo,
     booleanSession,
-    ...packExtrudeBindings(deps),
+    ...packExtrudeBindings(deps, sketchIsOpen),
     ...bindTimeline(runtime, s.doc.activeComponentId, features.length),
     ...packWorkspaceActions(deps),
     ...buildFilletPackFields(
@@ -313,6 +288,7 @@ function packModelWorkspace(deps: PackWorkspaceDeps): ModelWorkspace {
       moveGizmo,
       booleanSession,
       hole.cancelDraft,
+      revolve.cancelDraft,
     ),
   });
 }
@@ -343,11 +319,21 @@ function useModelToolSessions(deps: {
   readonly solids: readonly WorldSolidMesh[];
   readonly sketchId: NodeId | null;
   readonly hasExtrudeProfile: boolean;
+  readonly hasRevolveProfile: boolean;
   readonly hasBodyExcept: (id: NodeId | null) => boolean;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
 }) {
-  const { runtime, s, features, solids, sketchId, hasExtrudeProfile, hasBodyExcept, showToast } =
-    deps;
+  const {
+    runtime,
+    s,
+    features,
+    solids,
+    sketchId,
+    hasExtrudeProfile,
+    hasRevolveProfile,
+    hasBodyExcept,
+    showToast,
+  } = deps;
   const { extrude, fillet } = useExtrudeAndFilletSessions({
     runtime,
     s,
@@ -362,6 +348,7 @@ function useModelToolSessions(deps: {
     runtime.snapSettings.getSettings,
   );
   const holeCancelRef = useRef<() => void>(() => undefined);
+  const revolveCancelRef = useRef<() => void>(() => undefined);
   const moveFieldOpenerRef = useRef<((key: MoveFieldKey) => void) | null>(null);
   const booleanSessionRef = useRef<(() => void) | null>(null);
   const moveGizmo = useMoveGizmoSession({
@@ -376,6 +363,7 @@ function useModelToolSessions(deps: {
     showToast,
     onBeforeOpen: () => {
       extrude.cancelDraft();
+      revolveCancelRef.current();
       booleanSessionRef.current?.();
       holeCancelRef.current();
       fillet.cancelDraft();
@@ -384,22 +372,25 @@ function useModelToolSessions(deps: {
       moveFieldOpenerRef.current?.(key);
     },
   });
-  const { booleanSession, hole } = usePartFeatureSessions({
+  const { booleanSession, hole, revolve } = usePartFeatureSessions({
     runtime,
     s,
     features,
     solids,
+    hasRevolveProfile,
+    hasBodyExcept,
     showToast,
     extrude,
     fillet,
     moveGizmo,
     holeCancelRef,
+    revolveCancelRef,
   });
   booleanSessionRef.current = booleanSession.cancelBoolean;
-  return { extrude, fillet, hole, moveGizmo, booleanSession, moveFieldOpenerRef };
+  return { extrude, revolve, fillet, hole, moveGizmo, booleanSession, moveFieldOpenerRef };
 }
 
-/** Subscribes to kernel rebuilds and drives Extrude, Move, timeline, and model selection chrome. */
+/** Subscribes to kernel rebuilds and drives Extrude, Revolve, Move, timeline, and model selection chrome. */
 export function useModelWorkspace(
   runtime: AppRuntime,
   showToast: (text: string, tone?: 'success' | 'warn') => void,
@@ -408,6 +399,7 @@ export function useModelWorkspace(
   const features = useMemo(() => s.features, [s.features]);
   const sketchId = findSketchForExtrude(s.doc, s.doc.activeSketchId);
   const hasExtrudeProfile = sketchCanExtrude(runtime, sketchId);
+  const hasRevolveProfile = componentHasClosedSketch(s.doc);
   const draftSketchOpen = sketchIsOpen(runtime, sketchId);
   // Move rows alone never start the kernel: only geometry, boolean, and hole features build solids.
   const geometryCount = features.filter((feature) => feature.kind !== 'move').length;
@@ -437,12 +429,15 @@ export function useModelWorkspace(
     solids,
     sketchId,
     hasExtrudeProfile,
+    hasRevolveProfile,
     hasBodyExcept,
     showToast,
   });
   const canHole =
     solids.some((solid) => solid.featureId !== null) ||
-    features.some((f) => !f.suppressed && (f.kind === 'extrude' || f.kind === 'cut'));
+    features.some(
+      (f) => !f.suppressed && (f.kind === 'extrude' || f.kind === 'cut' || f.kind === 'revolve'),
+    );
   return packModelWorkspace({
     runtime,
     s,
@@ -450,6 +445,7 @@ export function useModelWorkspace(
     solids,
     committedSolids,
     hasExtrudeProfile,
+    hasRevolveProfile,
     draftSketchOpen,
     hasBodyExcept,
     canHole,

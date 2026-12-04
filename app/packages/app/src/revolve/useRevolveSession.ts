@@ -1,0 +1,409 @@
+import { createElement, useCallback, useRef, useState, type ReactElement } from 'react';
+import {
+  setActiveSketchCommand,
+  updateFeatureCommand,
+  type Feature,
+  type NodeId,
+  type ProjectDocument,
+  type RevolveAngleMode,
+  type RevolveFeature,
+  type RevolveOperation,
+} from '@3da/core';
+import type { ModelSelectionRef } from '@3da/render';
+import type { NumberPadKey } from '@3da/ui';
+import { defaultIsoCamera } from '../../../features/view-cube/src/index';
+import type { RevolveDraft } from '../../../features/revolve/src/index';
+import type { BodyMeshView, RebuildController } from '../model/rebuildController';
+import type { AppRuntime } from '../runtime';
+import {
+  getLoadedRevolveFeature,
+  loadRevolveFeature,
+  type RevolveFeatureModule,
+} from './revolveLoader';
+import { LazyRevolvePanel } from './LazyRevolvePanel';
+import { isRevolvePadInvalid } from './revolveNumberPad';
+
+export type RevolvePadBindings = {
+  readonly editingFieldKey: string | null;
+  readonly editingBuffer: string;
+  readonly padInvalid: boolean;
+  readonly showKeypadButton?: boolean | undefined;
+  readonly padVisible?: boolean | undefined;
+  readonly onTogglePad?: (() => void) | undefined;
+  readonly onOpenField: (key: 'revolve-angle' | 'revolve-angle2') => void;
+  readonly onPadKey: (key: NumberPadKey) => void;
+  readonly onPadNext: () => void;
+  readonly onPadDone: () => void;
+  readonly onApplyWithPad: () => void;
+  readonly onCancelWithPad: () => void;
+};
+
+export type RevolveSessionDeps = {
+  readonly runtime: AppRuntime;
+  readonly doc: ProjectDocument;
+  readonly rebuild: RebuildController;
+  readonly features: readonly Feature[];
+  readonly componentId: NodeId;
+  readonly hasRevolveProfile: boolean;
+  readonly hasBodyExcept: (featureId: NodeId | null) => boolean;
+  readonly meshes: readonly BodyMeshView[];
+  readonly selectedSolids: readonly ModelSelectionRef[];
+  readonly kernelStatus: 'idle' | 'loading' | 'ready' | 'error';
+  readonly kernelError: string | null;
+  readonly onRetryKernel: () => void;
+  readonly setSelectedFeatureId: (id: NodeId | null) => void;
+  readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+  readonly setAppMode: (mode: 'model') => void;
+  readonly startKernel: () => void;
+  readonly onBeforeOpen: () => void;
+};
+
+function selectedBodyIds(
+  selected: readonly ModelSelectionRef[],
+  meshes: readonly BodyMeshView[],
+): NodeId[] {
+  const ids: NodeId[] = [];
+  for (const item of selected) {
+    if (item.kind !== 'body') continue;
+    const mesh = meshes.find((view) => view.handleId === item.handleId);
+    if (mesh?.featureId) ids.push(mesh.featureId);
+  }
+  return ids;
+}
+
+function buildPreviewList(
+  features: readonly Feature[],
+  editingFeatureId: NodeId | null,
+  preview: RevolveFeature,
+): Feature[] {
+  if (!editingFeatureId) return [...features, preview];
+  return features.map((f) =>
+    f.id === editingFeatureId ? { ...preview, id: f.id, name: f.name } : f,
+  );
+}
+
+function commitRevolveDraft(
+  deps: RevolveSessionDeps,
+  mod: RevolveFeatureModule,
+  draft: RevolveDraft,
+  editingFeatureId: NodeId | null,
+  clear: () => void,
+): void {
+  const valid = mod.validateRevolveDraft(deps.doc, draft, deps.hasBodyExcept(editingFeatureId));
+  if (!valid.ok) {
+    deps.showToast(valid.reason, 'warn');
+    return;
+  }
+  try {
+    if (editingFeatureId) {
+      if (draft.sketchId === null || draft.axis === null) return;
+      deps.runtime.store.dispatch(
+        updateFeatureCommand(deps.componentId, editingFeatureId, {
+          sketchId: draft.sketchId,
+          profileId: draft.profileId,
+          axis: draft.axis,
+          angleMode: draft.angleMode,
+          angleDeg: draft.angleMode === 'full' ? 360 : draft.angleDeg,
+          angle2Deg: draft.angleMode === 'two-sides' ? draft.angle2Deg : undefined,
+          flip: draft.flip,
+          operation: draft.operation,
+          ...(draft.operation !== 'new-body' ? { targetBodyIds: draft.targetBodyIds } : {}),
+        }),
+      );
+    } else {
+      const applied = mod.applyRevolveDraft(deps.runtime.store, draft, deps.runtime.nextId);
+      if (applied === null) {
+        deps.showToast('Revolve could not be applied', 'warn');
+        return;
+      }
+      deps.setSelectedFeatureId(applied.featureId);
+    }
+  } catch (error) {
+    deps.showToast(error instanceof Error ? error.message : 'Revolve could not be applied', 'warn');
+    return;
+  }
+  clear();
+  deps.showToast('Revolve applied');
+}
+
+function computePanelState(
+  deps: RevolveSessionDeps,
+  mod: RevolveFeatureModule,
+  draft: RevolveDraft,
+  editingFeatureId: NodeId | null,
+) {
+  const hasExistingBody = deps.hasBodyExcept(editingFeatureId);
+  const candidates = mod.listRevolveSketchCandidates(deps.doc);
+  const currentCand = candidates.find((c) => c.sketchId === draft.sketchId) ?? null;
+  const axisLines =
+    draft.sketchId !== null ? mod.listSketchAxisLines(deps.doc, draft.sketchId) : [];
+  const baseAxes =
+    draft.sketchId !== null ? mod.availableBaseAxesForSketch(deps.doc, draft.sketchId) : [];
+  const validation = mod.validateRevolveDraft(deps.doc, draft, hasExistingBody);
+  const compName = deps.doc.nodes[deps.doc.activeComponentId]?.name ?? 'Part 1';
+  const featureLabel = editingFeatureId
+    ? (deps.features.find((f) => f.id === editingFeatureId)?.name ?? 'Revolve')
+    : mod.nextRevolveName(deps.doc);
+  return {
+    hasExistingBody,
+    candidates,
+    currentCand,
+    axisLines,
+    baseAxes,
+    validation,
+    contextLabel: currentCand ? `${compName} · ${currentCand.sketchName}` : compName,
+    featureLabel,
+  };
+}
+
+function buildPanelCallbacks(args: {
+  readonly deps: RevolveSessionDeps;
+  readonly mod: RevolveFeatureModule;
+  readonly draft: RevolveDraft;
+  readonly st: ReturnType<typeof computePanelState>;
+  readonly updateDraft: (patch: Partial<RevolveDraft>) => void;
+}) {
+  const { deps, mod, draft, st, updateDraft } = args;
+  return {
+    onClearProfile: () => {
+      updateDraft({ sketchId: null });
+    },
+    onCycleProfile: () => {
+      if (st.candidates.length === 0) return;
+      const idx = st.candidates.findIndex((c) => c.sketchId === draft.sketchId);
+      const next = st.candidates[(idx + 1) % st.candidates.length];
+      if (!next) return;
+      updateDraft({ sketchId: next.sketchId, axis: mod.pickDefaultAxis(deps.doc, next.sketchId) });
+    },
+    onSelectAxis: (axis: RevolveDraft['axis']) => {
+      updateDraft({ axis });
+    },
+    onCycleAxisLine: () => {
+      if (st.axisLines.length === 0) return;
+      const curId = draft.axis?.kind === 'line' ? draft.axis.entityId : null;
+      const idx = st.axisLines.findIndex((l) => l.entityId === curId);
+      const next = st.axisLines[(idx + 1) % st.axisLines.length];
+      if (next) updateDraft({ axis: { kind: 'line', entityId: next.entityId } });
+    },
+    onAngleMode: (mode: RevolveAngleMode) => {
+      updateDraft({
+        angleMode: mode,
+        angleDeg: mode === 'full' ? 360 : draft.angleMode === 'full' ? 180 : draft.angleDeg,
+      });
+    },
+    onFlip: () => {
+      updateDraft({ flip: !draft.flip });
+    },
+    onOperation: (operation: RevolveOperation) => {
+      updateDraft({ operation });
+    },
+  };
+}
+
+function buildPanelElement(args: {
+  readonly deps: RevolveSessionDeps;
+  readonly mod: RevolveFeatureModule;
+  readonly draft: RevolveDraft;
+  readonly editingFeatureId: NodeId | null;
+  readonly pad: RevolvePadBindings;
+  readonly canApply: boolean;
+  readonly updateDraft: (patch: Partial<RevolveDraft>) => void;
+}): ReactElement {
+  const { deps, mod, draft, editingFeatureId, pad, canApply, updateDraft } = args;
+  const st = computePanelState(deps, mod, draft, editingFeatureId);
+  const cbs = buildPanelCallbacks({ deps, mod, draft, st, updateDraft });
+  return createElement(LazyRevolvePanel, {
+    draft,
+    contextLabel: st.contextLabel,
+    featureLabel: st.featureLabel,
+    profileLabel: st.currentCand ? st.currentCand.sketchName : null,
+    profileSubLabel: st.currentCand ? `${String(st.currentCand.profileCount)} picked` : null,
+    canPickProfile: st.candidates.length > 0,
+    axisLines: st.axisLines,
+    baseAxes: st.baseAxes,
+    hasExistingBody: st.hasExistingBody,
+    estimatedVolumeMm3: st.validation.ok ? st.validation.estimatedVolumeMm3 : null,
+    previewVolumeMm3: null,
+    validationError: st.validation.ok ? null : st.validation.reason,
+    previewError: null,
+    planeSummary: st.currentCand
+      ? `${st.currentCand.sketchName} on ${st.currentCand.planeLabel}`
+      : '',
+    nextBodyName: st.featureLabel,
+    editingFieldKey: pad.editingFieldKey,
+    editingBuffer: pad.editingBuffer,
+    canApply: canApply && !pad.padInvalid,
+    engineStatus: deps.kernelStatus,
+    engineError: deps.kernelError,
+    onRetryEngine: deps.onRetryKernel,
+    showKeypadButton: pad.showKeypadButton,
+    padVisible: pad.padVisible,
+    onTogglePad: pad.onTogglePad,
+    onOpenField: pad.onOpenField,
+    onPadKey: pad.onPadKey,
+    onPadNext: pad.onPadNext,
+    onPadDone: pad.onPadDone,
+    ...cbs,
+    onApply: pad.onApplyWithPad,
+    onCancel: pad.onCancelWithPad,
+  });
+}
+
+function resolveCanApply(
+  deps: RevolveSessionDeps,
+  mod: RevolveFeatureModule | null,
+  draft: RevolveDraft | null,
+  editingFeatureId: NodeId | null,
+): boolean {
+  if (!mod || !draft || deps.kernelStatus !== 'ready') return false;
+  return mod.validateRevolveDraft(deps.doc, draft, deps.hasBodyExcept(editingFeatureId)).ok;
+}
+
+function resolveOpenDraft(
+  deps: RevolveSessionDeps,
+  mod: RevolveFeatureModule,
+  feature?: RevolveFeature,
+): RevolveDraft | null {
+  const targetSketch =
+    feature?.sketchId ?? mod.findSketchForRevolve(deps.doc, deps.doc.activeSketchId);
+  if (targetSketch === null) {
+    deps.showToast('Draw a closed profile before Revolve', 'warn');
+    return null;
+  }
+  deps.onBeforeOpen();
+  deps.startKernel();
+  deps.runtime.toolManager.deactivate({ force: 'discard' });
+  if (deps.runtime.store.getDocument().activeSketchId !== null) {
+    deps.runtime.store.dispatch(setActiveSketchCommand(null));
+  }
+  deps.runtime.store.setCamera(defaultIsoCamera(deps.runtime.store.getCamera()));
+  deps.setAppMode('model');
+  const targetIds = selectedBodyIds(deps.selectedSolids, deps.meshes);
+  return feature
+    ? mod.draftFromRevolveFeature(feature, targetIds)
+    : mod.defaultRevolveDraft(deps.doc, targetSketch, targetIds);
+}
+
+function useRevolveOpeners(
+  deps: RevolveSessionDeps,
+  draftRef: { current: RevolveDraft | null },
+  setDraft: (next: RevolveDraft | null) => void,
+  setEditingFeatureId: (id: NodeId | null) => void,
+) {
+  const runPreview = useCallback(
+    (mod: RevolveFeatureModule, next: RevolveDraft, editId: NodeId | null) => {
+      const valid = mod.validateRevolveDraft(deps.doc, next, deps.hasBodyExcept(editId));
+      const previewFeature = valid.ok ? mod.buildRevolvePreviewFeature(next) : null;
+      if (!previewFeature) {
+        deps.rebuild.clearPreview();
+        return;
+      }
+      void deps.rebuild
+        .preview(buildPreviewList(deps.features, editId, previewFeature), 'preview')
+        .catch(() => undefined);
+    },
+    [deps],
+  );
+  const openWithModule = useCallback(
+    (mod: RevolveFeatureModule, feature?: RevolveFeature) => {
+      const next = resolveOpenDraft(deps, mod, feature);
+      if (next === null) return;
+      const editId = feature?.id ?? null;
+      setEditingFeatureId(editId);
+      draftRef.current = next;
+      setDraft(next);
+      runPreview(mod, next, editId);
+    },
+    [deps, draftRef, runPreview, setDraft, setEditingFeatureId],
+  );
+  const openRevolve = useCallback(
+    (feature?: RevolveFeature) => {
+      if (!feature && !deps.hasRevolveProfile) {
+        deps.showToast('Draw a closed profile before Revolve', 'warn');
+        return;
+      }
+      const loaded = getLoadedRevolveFeature();
+      if (loaded) {
+        openWithModule(loaded, feature);
+        return;
+      }
+      void loadRevolveFeature().then(
+        (mod) => {
+          openWithModule(mod, feature);
+        },
+        () => {
+          deps.showToast('Could not load Revolve tool', 'warn');
+        },
+      );
+    },
+    [deps, openWithModule],
+  );
+  return { runPreview, openRevolve };
+}
+
+export function useRevolveSession(deps: RevolveSessionDeps) {
+  const [draft, setDraft] = useState<RevolveDraft | null>(null);
+  const draftRef = useRef<RevolveDraft | null>(null);
+  const [editingFeatureId, setEditingFeatureId] = useState<NodeId | null>(null);
+  const { runPreview, openRevolve } = useRevolveOpeners(
+    deps,
+    draftRef,
+    setDraft,
+    setEditingFeatureId,
+  );
+
+  const updateDraft = useCallback(
+    (patch: Partial<RevolveDraft>) => {
+      const current = draftRef.current;
+      if (current === null) return;
+      const next: RevolveDraft = { ...current, ...patch };
+      draftRef.current = next;
+      setDraft(next);
+      const mod = getLoadedRevolveFeature();
+      if (mod) runPreview(mod, next, editingFeatureId);
+    },
+    [editingFeatureId, runPreview],
+  );
+
+  const applyDraft = useCallback(() => {
+    const current = draftRef.current;
+    const mod = getLoadedRevolveFeature();
+    if (current === null || !mod) return;
+    commitRevolveDraft(deps, mod, current, editingFeatureId, () => {
+      deps.rebuild.clearPreview();
+      draftRef.current = null;
+      setDraft(null);
+      setEditingFeatureId(null);
+    });
+  }, [deps, editingFeatureId]);
+
+  const cancelDraft = useCallback(() => {
+    if (draftRef.current === null) return;
+    deps.rebuild.clearPreview();
+    draftRef.current = null;
+    setDraft(null);
+    setEditingFeatureId(null);
+  }, [deps.rebuild]);
+
+  const mod = getLoadedRevolveFeature();
+  const canApply = resolveCanApply(deps, mod, draft, editingFeatureId);
+
+  const renderPanel = (pad: RevolvePadBindings): ReactElement | null => {
+    if (draft === null || !mod) return null;
+    return buildPanelElement({ deps, mod, draft, editingFeatureId, pad, canApply, updateDraft });
+  };
+
+  return {
+    open: draft !== null,
+    draft,
+    canApply,
+    openRevolve,
+    updateDraft,
+    applyDraft,
+    cancelDraft,
+    renderPanel,
+  };
+}
+
+export type RevolveSession = ReturnType<typeof useRevolveSession>;
+export { isRevolvePadInvalid };

@@ -5,6 +5,7 @@ import type { BooleanSession } from '../boolean/useBooleanSession';
 import type { FilletSession } from '../fillet/useFilletSession';
 import { editWorkspaceFeature } from '../fillet/filletWorkspaceHelpers';
 import type { HoleSession } from '../hole/useHoleSession';
+import type { RevolveSession } from '../revolve/useRevolveSession';
 import type { AppRuntime } from '../runtime';
 import type { ExtrudeHandleBinding } from './ExtrudeHandleChrome';
 import { extrudeHandleAxis } from './extrudeHandle';
@@ -19,10 +20,12 @@ export type PackWorkspaceDeps = {
   readonly solids: readonly WorldSolidMesh[];
   readonly committedSolids: readonly WorldSolidMesh[];
   readonly hasExtrudeProfile: boolean;
+  readonly hasRevolveProfile: boolean;
   readonly draftSketchOpen: boolean;
   readonly hasBodyExcept: (id: NodeId | null) => boolean;
   readonly canHole: boolean;
   readonly extrude: ReturnType<typeof useExtrudeSession>;
+  readonly revolve: RevolveSession;
   readonly hole: HoleSession;
   readonly fillet: FilletSession;
   readonly moveGizmo: MoveGizmoSession;
@@ -59,22 +62,80 @@ export function bindExtrudeHandle(
   };
 }
 
+export function packExtrudeBindings(
+  deps: PackWorkspaceDeps,
+  sketchIsOpenFn: (runtime: AppRuntime, sketchId: NodeId | null) => boolean,
+) {
+  const { runtime, s, features, extrude } = deps;
+  return {
+    draft: extrude.draft,
+    openSketch: extrude.draft
+      ? sketchIsOpenFn(runtime, extrude.draft.sketchId)
+      : deps.draftSketchOpen,
+    hasExistingBody: deps.hasBodyExcept(extrude.editingFeatureId),
+    editingName: features.find((feature) => feature.id === extrude.editingFeatureId)?.name,
+    applied: extrude.applied,
+    extrudeHandle: bindExtrudeHandle(s.doc, extrude),
+    canApply:
+      deps.hasExtrudeProfile && (extrude.draft?.distanceMm ?? 0) > 0 && s.kernelStatus === 'ready',
+    updateDraft: extrude.updateDraft,
+    applyDraft: extrude.applyDraft,
+    cancelDraft: extrude.cancelDraft,
+    selectedFeatureId: extrude.selectedFeatureId,
+    onSelectFeature: extrude.setSelectedFeatureId,
+    hasExtrudeProfile: deps.hasExtrudeProfile,
+  };
+}
+
+export function packModelSelectionProps(
+  s: ReturnType<typeof useModelSubscriptions>,
+  solids: readonly WorldSolidMesh[],
+  committedSolids: readonly WorldSolidMesh[],
+) {
+  return {
+    selectEnabled: s.doc.activeSketchId === null && s.kernelStatus === 'ready',
+    multi: s.multi,
+    camera: s.camera,
+    viewport: s.viewport,
+    solids,
+    committedSolids,
+    baseMeshes: s.meshes,
+    selectedSolids: s.selectedSolids,
+    hoveredSolids: s.hoveredSolids,
+    setHoveredSolids: s.setHoveredSolids,
+    filters: s.filters,
+    selectMode: s.selectMode,
+    xray: s.xray,
+    setSelectedSolids: s.setSelectedSolids,
+    builtMeshes: s.preview ?? s.meshes,
+    lastRebuild: s.lastResult,
+    appMode: s.appMode,
+    setAppMode: s.setAppMode,
+    onSelectMode: s.onSelectMode,
+    onToggleBodyMode: s.onToggleBodyMode,
+    onToggleXray: s.onToggleXray,
+    onToggleMulti: s.onToggleMulti,
+  };
+}
+
 export function packWorkspaceActions(deps: {
   readonly features: ReturnType<typeof useModelSubscriptions>['features'];
   readonly extrude: ReturnType<typeof useExtrudeSession>;
+  readonly revolve: RevolveSession;
   readonly hole: HoleSession;
   readonly fillet: FilletSession;
   readonly booleanSession: BooleanSession;
   readonly moveGizmo: MoveGizmoSession;
   readonly moveFieldOpenerRef: { current: ((key: MoveFieldKey) => void) | null };
 }) {
-  const { features, extrude, hole, fillet, booleanSession, moveGizmo } = deps;
+  const { features, extrude, revolve, hole, fillet, booleanSession, moveGizmo } = deps;
   return {
     onEditFeature: (featureId: NodeId) => {
       editWorkspaceFeature(
         featureId,
         features,
         extrude,
+        revolve,
         moveGizmo,
         booleanSession,
         fillet,
@@ -86,14 +147,24 @@ export function packWorkspaceActions(deps: {
     },
     onExtrudeTap: () => {
       moveGizmo.cancelMove();
+      revolve.cancelDraft();
       hole.cancelDraft();
       fillet.cancelDraft();
       booleanSession.cancelBoolean();
       extrude.openExtrude();
     },
+    onRevolveTap: () => {
+      moveGizmo.cancelMove();
+      extrude.cancelDraft();
+      hole.cancelDraft();
+      fillet.cancelDraft();
+      booleanSession.cancelBoolean();
+      revolve.openRevolve();
+    },
     onHoleTap: () => {
       moveGizmo.cancelMove();
       extrude.cancelDraft();
+      revolve.cancelDraft();
       fillet.cancelDraft();
       booleanSession.cancelBoolean();
       hole.openHole();

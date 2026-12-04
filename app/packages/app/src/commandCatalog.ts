@@ -1,4 +1,5 @@
 import { BOOLEAN_FEATURE_MANIFEST } from '../../features/boolean/src/manifest';
+import { REVOLVE_TOOL_DESCRIPTOR } from '../../features/revolve/src/manifest';
 
 export type CommandEntry = {
   readonly id: string;
@@ -20,6 +21,7 @@ export const COMMAND_CATALOG: readonly CommandEntry[] = [
     label: BOOLEAN_FEATURE_MANIFEST.label,
     shortcut: BOOLEAN_FEATURE_MANIFEST.key.label,
   },
+  { id: REVOLVE_TOOL_DESCRIPTOR.actionId, label: REVOLVE_TOOL_DESCRIPTOR.label },
   { id: 'tool.hole', label: 'Hole' },
   { id: 'tool.fillet', label: 'Fillet', shortcut: 'Shift+F' },
   { id: 'tool.chamfer', label: 'Chamfer', shortcut: 'Shift+C' },

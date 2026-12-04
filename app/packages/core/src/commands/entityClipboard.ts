@@ -94,6 +94,7 @@ function offsetEntity(
 export type ClonedEntities = {
   readonly commands: readonly Command[];
   readonly newIds: readonly NodeId[];
+  readonly idMap?: ReadonlyMap<NodeId, NodeId>;
 };
 
 /** Copies sketch entities (and the points they use) by a sketch-plane offset. */
@@ -119,7 +120,7 @@ export function buildCloneSketchEntitiesCommands(
     commands.push(addSketchEntityCommand(targetSketchId, cloned));
     newIds.push(cloned.id);
   }
-  return { commands, newIds };
+  return { commands, newIds, idMap };
 }
 
 function expandDeleteIds(sketch: SketchNode, entityIds: readonly NodeId[]): Set<NodeId> {
@@ -167,10 +168,28 @@ export function findBodyForFeature(doc: ProjectDocument, featureId: NodeId): Bod
   return undefined;
 }
 
-function clonedFeature(feature: GeometryFeature, id: NodeId, sketchId: NodeId): Feature {
+function clonedFeature(
+  feature: GeometryFeature,
+  id: NodeId,
+  sketchId: NodeId,
+  idMap: ReadonlyMap<NodeId, NodeId>,
+): Feature {
   const name = `${feature.name} copy`;
   if (feature.kind === 'cut') {
     return { ...feature, id, name, sketchId, targetBodyIds: [...feature.targetBodyIds] };
+  }
+  if (feature.kind === 'revolve') {
+    return {
+      ...feature,
+      id,
+      name,
+      sketchId,
+      axis:
+        feature.axis.kind === 'line'
+          ? { kind: 'line', entityId: remapId(feature.axis.entityId, idMap) }
+          : feature.axis,
+      ...(feature.targetBodyIds !== undefined ? { targetBodyIds: [...feature.targetBodyIds] } : {}),
+    };
   }
   return { ...feature, id, name, sketchId };
 }
@@ -208,7 +227,7 @@ export function buildDuplicateBodyCommands(
     offset,
     sketchId,
   );
-  const nextFeature = clonedFeature(feature, nextFeatureId, sketchId);
+  const nextFeature = clonedFeature(feature, nextFeatureId, sketchId, copy.idMap ?? new Map());
   const body: BodyNode = {
     id: bodyId,
     kind: 'body',

@@ -50,6 +50,7 @@ function renderStatusPill(props: SketchScreenProps): ReactElement {
       lockedFace={props.lockedFace}
       activeToolLabel={props.activeToolLabel}
       extrudeOpen={props.extrudeToolActive ?? props.extrudeOpen}
+      revolveOpen={props.revolveOpen}
       booleanOpen={props.booleanAction?.active}
       booleanHint={props.booleanHint}
       holeOpen={props.holeOpen}
@@ -77,6 +78,8 @@ function SketchScreenRails(props: SketchScreenProps): ReactElement {
         constraintIconsForcedOn={props.constraintIconsForcedOn}
         canExtrude={props.canExtrude}
         extrudeOpen={props.extrudeToolActive ?? props.extrudeOpen ?? false}
+        canRevolve={props.canRevolve}
+        revolveOpen={props.revolveOpen}
         booleanAction={props.booleanAction}
         canSplit={props.canSplit}
         splitOpen={props.splitOpen}
@@ -92,6 +95,7 @@ function SketchScreenRails(props: SketchScreenProps): ReactElement {
         onConstruct={props.onConstruct}
         constructActive={props.constructActive}
         onExtrudeTap={props.onExtrudeTap}
+        onRevolveTap={props.onRevolveTap}
         onSplitTap={props.onSplitTap}
         onHoleTap={props.onHoleTap}
         onFilletTap={props.onFilletTap}
@@ -102,7 +106,9 @@ function SketchScreenRails(props: SketchScreenProps): ReactElement {
       <RightRail
         uiMode={props.uiMode}
         activeToolId={props.activeToolId}
-        extrudeOpen={props.extrudeToolActive ?? props.extrudeOpen ?? false}
+        extrudeOpen={
+          Boolean(props.extrudeToolActive ?? props.extrudeOpen) || Boolean(props.revolveOpen)
+        }
         snapEnabled={props.snapSettings.enabled}
         snapMenuOpen={props.openMenu === 'snap'}
         showMenuOpen={props.openMenu === 'show'}

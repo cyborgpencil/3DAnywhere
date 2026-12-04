@@ -27,6 +27,7 @@ export function useSplitControllerFor(
       runtime.idleNodeController.dismissPendingBlockedFix();
       runtime.toolManager.deactivate({ force: 'discard' });
       modelUi.cancelExtrude();
+      modelUi.cancelRevolve();
       modelUi.booleanSession.cancelBoolean();
       modelUi.hole.cancelDraft();
       modelUi.fillet.cancelDraft();
@@ -62,6 +63,7 @@ export function resolveUiMode(
 ): 'sketch' | 'part' {
   const modalOpen =
     modelUi.extrudeOpen ||
+    modelUi.revolveOpen ||
     modelUi.booleanSession.open ||
     modelUi.holeOpen ||
     modelUi.fillet.draft !== null ||

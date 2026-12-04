@@ -16,6 +16,7 @@ export type StatusPillProps = {
   readonly lockedFace?: ViewCubeFace | null | undefined;
   readonly activeToolLabel: string | null;
   readonly extrudeOpen?: boolean | undefined;
+  readonly revolveOpen?: boolean | undefined;
   readonly booleanOpen?: boolean | undefined;
   readonly booleanHint?: string | undefined;
   readonly holeOpen?: boolean | undefined;
@@ -165,6 +166,7 @@ function renderStandardPillBody(
     props.lockedFace &&
     !props.activeToolLabel &&
     !props.extrudeOpen &&
+    !props.revolveOpen &&
     !props.holeOpen &&
     !props.filletMode
   ) {
@@ -192,11 +194,13 @@ export function StatusPill(props: StatusPillProps): ReactElement {
     props.activeToolLabel ??
     (props.extrudeOpen
       ? 'Extrude'
-      : props.booleanOpen
-        ? 'Boolean'
-        : props.holeOpen
-          ? 'Hole'
-          : (filletLabel ?? 'Select'));
+      : props.revolveOpen
+        ? 'Revolve'
+        : props.booleanOpen
+          ? 'Boolean'
+          : props.holeOpen
+            ? 'Hole'
+            : (filletLabel ?? 'Select'));
   const activeKeyword = rawTool === 'Rect' ? 'Rectangle' : rawTool;
 
   let modClass = '';

@@ -33,6 +33,7 @@ export function dialogScopeKeyFor(
   activeToolId: string | null,
 ): string {
   if (modelUi.extrudeOpen) return 'extrude';
+  if (modelUi.revolveOpen) return 'revolve';
   if (splitOpen) return 'split';
   if (modelUi.holeOpen) return 'hole';
   if (modelUi.fillet.draft) return `fillet:${modelUi.fillet.draft.mode}`;
@@ -76,7 +77,11 @@ export function desktopAssembleFields(
     solids: modelUi.solids,
     selectedSolids: modelUi.selectedSolids,
     setSelectedSolids: modelUi.setSelectedSolids,
-    extrudeOpen: modelUi.extrudeOpen || modelUi.holeOpen || modelUi.fillet.draft !== null,
+    extrudeOpen:
+      modelUi.extrudeOpen ||
+      modelUi.revolveOpen ||
+      modelUi.holeOpen ||
+      modelUi.fillet.draft !== null,
   };
 }
 

@@ -49,14 +49,14 @@ function boundsLoop(profile: KernelProfile2D): ProfileLoopMm {
   };
 }
 
-function profileLoops(profile: KernelProfile2D): readonly ProfileLoopMm[] {
+export function profileLoops(profile: KernelProfile2D): readonly ProfileLoopMm[] {
   if (profile.loopsMm !== undefined && profile.loopsMm.length > 0) {
     return profile.loopsMm;
   }
   return [boundsLoop(profile)];
 }
 
-function resolvePlane(profile: KernelProfile2D, originOverride?: Vec3): Plane {
+export function resolvePlane(profile: KernelProfile2D, originOverride?: Vec3): Plane {
   const origin = originOverride ?? profile.planeOriginMm ?? { x: 0, y: 0, z: 0 };
   const xAxis = profile.planeXAxis ?? { x: 1, y: 0, z: 0 };
   const normal = profile.planeNormal ?? { x: 0, y: 0, z: 1 };
@@ -105,7 +105,7 @@ function isSketchWithFaceAndDelete(value: unknown): value is SketchWithFaceAndDe
   );
 }
 
-function extractSketches(value: unknown): SketchWithFaceAndDelete[] {
+export function extractSketches(value: unknown): SketchWithFaceAndDelete[] {
   if (isSketchWithFaceAndDelete(value)) {
     return [value];
   }
@@ -139,7 +139,7 @@ function isPointList(hole: ProfileHoleMm): hole is readonly Vec2Mm[] {
   return Array.isArray(hole);
 }
 
-function normalizeHole(hole: ProfileHoleMm): ProfileContourMm {
+export function normalizeHole(hole: ProfileHoleMm): ProfileContourMm {
   return isPointList(hole) ? { pointsMm: hole } : hole;
 }
 
@@ -171,7 +171,7 @@ function appendSegment(
   return { pen, cur };
 }
 
-function drawingFromClosedContour(contour: ProfileContourMm): Drawing {
+export function drawingFromClosedContour(contour: ProfileContourMm): Drawing {
   const segs = contour.segmentsMm;
   if (segs && segs.length > 0) {
     const firstSeg = segs[0];
@@ -280,7 +280,7 @@ export function extrudeLoopSolid(
   }
 }
 
-function fuseAll(solids: Shape3D[]): Shape3D {
+export function fuseAll(solids: Shape3D[]): Shape3D {
   const first = solids[0];
   if (first === undefined) {
     throw new KernelError('invalid-input', 'No solid was produced from the profile.');

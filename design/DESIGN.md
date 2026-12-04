@@ -344,35 +344,35 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 - Already decided: **Esc** leaves a tool; for the mouse, middle-drag orbits, wheel zooms, Shift+middle pans.
 - **Starter shortcut map** (2026-11-28, updated 2026-12-01):
 
-| Key                    | Action                                                       |
-| ---------------------- | ------------------------------------------------------------ |
-| Esc                    | Leave the tool / cancel drag / close menu                    |
-| Ctrl+Z                 | Undo                                                         |
-| Ctrl+Y or Ctrl+Shift+Z | Redo                                                         |
-| Delete / Backspace     | Delete the selection                                         |
-| L, R, C, A, N, D       | Line, Rect, Circle, Arc, Node, Dimension                     |
-| E                      | Extrude                                                      |
-| B                      | Boolean (Part mode; needs two bodies)                        |
-| X                      | Split body (Part mode)                                       |
-| P                      | Persp / Ortho projection toggle                              |
-| = or +                 | Zoom in around canvas centre (`Ctrl/Cmd+=` stays in browser) |
-| -                      | Zoom out around canvas centre (`Ctrl/Cmd+-` stays in browser)|
-| F or Home              | Fit all                                                      |
-| G                      | Move: 3D gizmo for selected solids, else the Move card       |
-| Ctrl+S                 | Export a `.3da` project file                                 |
-| Alt+1, Alt+2, Alt+3    | Mode: Sketch, Part, Mesh (Mesh disabled until built; guess)  |
+| Key                    | Action                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------- |
+| Esc                    | Leave the tool / cancel drag / close menu                                       |
+| Ctrl+Z                 | Undo                                                                            |
+| Ctrl+Y or Ctrl+Shift+Z | Redo                                                                            |
+| Delete / Backspace     | Delete the selection                                                            |
+| L, R, C, A, N, D       | Line, Rect, Circle, Arc, Node, Dimension                                        |
+| E                      | Extrude                                                                         |
+| B                      | Boolean (Part mode; needs two bodies)                                           |
+| X                      | Split body (Part mode)                                                          |
+| P                      | Persp / Ortho projection toggle                                                 |
+| = or +                 | Zoom in around canvas centre (`Ctrl/Cmd+=` stays in browser)                    |
+| -                      | Zoom out around canvas centre (`Ctrl/Cmd+-` stays in browser)                   |
+| F or Home              | Fit all                                                                         |
+| G                      | Move: 3D gizmo for selected solids, else the Move card                          |
+| Ctrl+S                 | Export a `.3da` project file                                                    |
+| Alt+1, Alt+2, Alt+3    | Mode: Sketch, Part, Mesh (Mesh disabled until built; guess)                     |
 | M                      | Measure: two clicks on the sketch plane; amber line, distance, ΔX, ΔY and angle |
-| K                      | Toggle construction on the selection, or the next click     |
-| / or Ctrl+K            | Command search                                               |
-| ? or Shift+/ or F1     | Shortcut help                                                |
-| Ctrl+A                 | Select all in the current mode                               |
-| Ctrl+D                 | Duplicate the selection                                      |
-| Ctrl+C / Ctrl+V        | Copy / paste inside the app                                  |
-| Shift+G                | Toggle the drawn grid and grid snap                          |
-| Shift+S                | Toggle snapping                                              |
-| S                      | New sketch on selected face (Part mode; Spline when Sketch)  |
-| Shift+F                | Fillet (Part mode)                                           |
-| Shift+C                | Chamfer (Part mode)                                          |
+| K                      | Toggle construction on the selection, or the next click                         |
+| / or Ctrl+K            | Command search                                                                  |
+| ? or Shift+/ or F1     | Shortcut help                                                                   |
+| Ctrl+A                 | Select all in the current mode                                                  |
+| Ctrl+D                 | Duplicate the selection                                                         |
+| Ctrl+C / Ctrl+V        | Copy / paste inside the app                                                     |
+| Shift+G                | Toggle the drawn grid and grid snap                                             |
+| Shift+S                | Toggle snapping                                                                 |
+| S                      | New sketch on selected face (Part mode; Spline when Sketch)                     |
+| Shift+F                | Fillet (Part mode)                                                              |
+| Shift+C                | Chamfer (Part mode)                                                             |
 
 - **Desktop SVG shortcuts (guess, 2026-12-01):** `Ctrl+I` imports an SVG into the active sketch, or a new XY sketch when none is active or Extrude is open. `Ctrl+Shift+E` exports the active sketch, or the Outliner selection when that is a sketch. Plain `E` stays Extrude. These two shortcuts and their menu rows are desktop only. Details are in §15.
 - **Command search:** a box that filters tools and commands by name. It opens from `/` or `Ctrl+K` and from **Settings**. Arrow keys move the highlight; Enter runs the highlighted command; Escape closes the box.
@@ -529,6 +529,12 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
   - Q31. Face roles for revolved faces under the approved plane-only naming (`ARCHITECTURE.md` §18 item 28): planar end caps of a partial revolve (`< 360°`) get `cap:start` and `cap:end`, while curved revolved faces get no stable face role yet (sketch-on-face dims with "face has no stable reference yet")? Default: yes.
   - Q32. Revolve Operation (`New body | Join | Cut`, matching Extrude), closed profiles only in v1 (open-profile thin/surface revolve later), and one ✓ OK adds one `Revolve N` timeline row and one undo step? Default: yes.
 
+  - **Revolve build guesses (2026-12-04; RESOLVED):**
+    - Axis selection & crossing check: when a sketch opens Revolve, default axis picks the first non-perpendicular construction line, else first eligible `X / Y / Z` base axis (`Z` preferred on `XZ`/`YZ`, `Y` on `XY`), else first sketch line; axis lines or base axes must lie coplanar with the sketch plane (within `1e-4` mm / `1e-6` rad) and cannot cross the profile bounds; profiles touching the axis on an edge or vertex are allowed.
+    - Angle modes & partial caps: typing a value `< 360°` while `Full` is active automatically switches to `One side`; `Flip` reverses sweep sign; `Two sides` keeps `angleDeg` and `angle2Deg` independent; partial revolves tag planar start/end cap faces `cap:start` and `cap:end` (disambiguating coplanar `180°` caps by nearest centroid) while curved faces carry no stable role.
+    - Operation defaults & live preview: `Operation` defaults to `New body`, disabling `Join` and `Cut` until at least one existing solid body exists; live volume estimates use Pappus's theorem locally alongside `rebuild.preview`, keeping the last good solid on failure.
+    - Packaging: `features/revolve` (`RevolvePanel`, `applyRevolve`, math) builds into its own lazy `revolveFeature` chunk and is preloaded idle (`1800 ms`) alongside `Extrude`, keeping initial-load JS well below `512,000 B`.
+
   - **Sketch on face guesses (2026-12-04; plane-only face naming RESOLVED 2026-12-04, approved for v1; the rest to confirm):** plane-only face naming (`1e-6` rad normal, `1e-4` mm offset) tagging `Extrude` and `Cut` planar faces with `cap:start`, `cap:end`, and `side:<sketch entity id>`; up to 4 rebuild convergence passes when upstream `Extrude` / `Cut` / `Move` changes shift downstream face-based sketch planes; key `S` creates a sketch on the selected face in Part mode only (unbound in Sketch mode / reserved for Spline); right-click `New sketch on face (S)` added on face selection; projected source boundary drawn as dashed white `#e9ecef` SVG reference outline; broken/suppressed/rolled-back source plane shows both the `Sketch plane` error strip and warning `StatusPill`; `Change…` plane re-pick UI deferred to a follow-up.
   - **Hole guesses (2026-12-04; RESOLVED 2026-12-04, the owner approves the builder's guesses):** `Simple` / `Counterbore` / `Countersink` defaults: diameter `6.40 mm`, depth `Through all` (fallback `Distance` `10.00 mm`), counterbore `11.00 × 6.00 mm`, countersink `12.00 mm × 90°`; if a single tagged planar face is already selected when opening Hole it pre-fills the face, and clicking any tagged planar face before placing the first point switches to that face while subsequent clicks must stay on the same face (removing all points unlocks the face again); placed point chips (`Point N`) toggle inline `Point X` / `Point Y` numeric fields for exact entry alongside live canvas hover `X / Y` readout and white dashed circle preview; `solidHole.ts` uses `makeCylinder` + `revolution` (`0.25 mm` over-cut above the entry face, `bboxDiag + 20 mm` min `50 mm` for `Through all`) and modifies the target solid in place keeping `target.featureId` and carrying planar face roles; Hole enables on the Part rail and in Command search (no shortcut) whenever at least one solid/extrude exists, and loads `HolePanel`, `HoleCanvasOverlay`, and apply logic from a separate lazy `holeFeature` chunk preloaded after `1.8 s` idle (live real OCCT cut preview replaces the frame's orange dashed bore lines).
   - **Fillet and Chamfer guesses (2026-12-04; RESOLVED 2026-12-04, the owner approves the builder's guesses; the orange `R` canvas label and turquoise preview bands from `solid-07` were added 2026-12-04 (Chamfer shows `D` plus the second distance or angle)):** the Fillet `Variable` radius toggle renders disabled with tooltip (`"Variable radius: coming later"`); Chamfer shares the card (`Equal`, `2 dist.`, `Dist. + ∠`) and resolves asymmetric distances and angles against `roleA`'s tagged face; tangent-chain continuation uses a `1°` G1 tangent check with a `1e-4 mm` shared-vertex tolerance across the solid's edges; edges without two adjacent role-tagged faces show as unpickable with tooltip/warning `"Edge has no stable reference yet"`; `Shift+F` (Fillet) and `Shift+C` (Chamfer) are bound in Part mode only; editing a `Fillet` or `Chamfer` timeline row reopens its card; failed rebuilds keep the last good solid and mark the failed timeline row with a warning state and message while keeping `FakeKernel` volume-delta estimation aligned with the OCCT worker.
@@ -545,7 +551,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 - **3D engine start wording (2026-12-04, guess, to confirm):** while the engine starts (first Part-mode entry or first kernel use) the status pill says `Starting 3D engine…` and the Extrude card shows `Starting 3D engine…` with a small spinner and OK disabled. If it fails: `3D engine is taking too long to start` (after the 120 s timeout) or `3D engine couldn't start` (any other failure), each with a `Retry` button in the pill and in the Extrude card; no error codes on screen. Chosen to follow desktop conventions: a short sentence, no codes, one action.
 
 - **View cube, menus and grid guesses (2026-12-04, to confirm):** chamfer 0.07 of the half extent and the dim highlight cap (`#666e76` at most); drag rate one radian per 36 px and the turntable (world Z) sideways turn; the transparency applies to every floating menu and panel, including the outliner, number pad, constraint flyout and new-sketch panel; out-of-range stored values clamp to 0 to 40%, missing ones fall back to 20%; grid extents 240 mm (minor) and 1,500 mm (major and axes).
-_The desktop and Step 2 to 7 guess lists below that the owner confirmed as built on 2026-12-02 are marked in the Decided list above; entries still tagged "to confirm" stay open until they are listed there._
+  _The desktop and Step 2 to 7 guess lists below that the owner confirmed as built on 2026-12-02 are marked in the Decided list above; entries still tagged "to confirm" stay open until they are listed there._
 
 - **Mesh Mode (2026-12-03; the defaults below are the approved guesses and stay in place until answered):**
   - Q1. Mesh as a third mode rather than a rail group inside Part? Default: third mode.

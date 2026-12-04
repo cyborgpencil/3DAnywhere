@@ -1,17 +1,8 @@
 import { getComponentNode, type Feature, type ProjectDocument } from '@3da/core';
 
-function featureSignature(feature: Feature) {
-  if (feature.kind === 'move') {
-    return {
-      id: feature.id,
-      kind: feature.kind,
-      suppressed: feature.suppressed,
-      targetKind: feature.targetKind,
-      targets: feature.targetIds,
-      sketchId: feature.sketchId ?? null,
-      deltaMm: feature.deltaMm,
-    };
-  }
+function modifierFeatureSignature(
+  feature: Extract<Feature, { readonly kind: 'boolean' | 'split' | 'hole' | 'fillet' }>,
+) {
   if (feature.kind === 'boolean') {
     return {
       id: feature.id,
@@ -50,19 +41,55 @@ function featureSignature(feature: Feature) {
       countersinkAngleDeg: feature.countersinkAngleDeg ?? null,
     };
   }
-  if (feature.kind === 'fillet') {
+  return {
+    id: feature.id,
+    kind: feature.kind,
+    suppressed: feature.suppressed,
+    mode: feature.mode,
+    edges: feature.edges,
+    radiusMm: feature.radiusMm,
+    chamferType: feature.chamferType ?? 'equal',
+    distanceMm: feature.distanceMm ?? feature.radiusMm,
+    distance2Mm: feature.distance2Mm ?? null,
+    angleDeg: feature.angleDeg ?? null,
+    tangentChain: feature.tangentChain,
+  };
+}
+
+function featureSignature(feature: Feature) {
+  if (feature.kind === 'move') {
     return {
       id: feature.id,
       kind: feature.kind,
       suppressed: feature.suppressed,
-      mode: feature.mode,
-      edges: feature.edges,
-      radiusMm: feature.radiusMm,
-      chamferType: feature.chamferType ?? 'equal',
-      distanceMm: feature.distanceMm ?? feature.radiusMm,
-      distance2Mm: feature.distance2Mm ?? null,
-      angleDeg: feature.angleDeg ?? null,
-      tangentChain: feature.tangentChain,
+      targetKind: feature.targetKind,
+      targets: feature.targetIds,
+      sketchId: feature.sketchId ?? null,
+      deltaMm: feature.deltaMm,
+    };
+  }
+  if (
+    feature.kind === 'boolean' ||
+    feature.kind === 'split' ||
+    feature.kind === 'hole' ||
+    feature.kind === 'fillet'
+  ) {
+    return modifierFeatureSignature(feature);
+  }
+  if (feature.kind === 'revolve') {
+    return {
+      id: feature.id,
+      kind: feature.kind,
+      suppressed: feature.suppressed,
+      sketchId: feature.sketchId,
+      profileId: feature.profileId,
+      axis: feature.axis,
+      angleMode: feature.angleMode,
+      angleDeg: feature.angleDeg,
+      angle2Deg: feature.angle2Deg ?? 0,
+      flip: feature.flip,
+      operation: feature.operation,
+      targets: feature.targetBodyIds ?? [],
     };
   }
   return {

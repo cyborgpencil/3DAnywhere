@@ -251,7 +251,7 @@ function useControllerScreenProps(deps: {
     selectMode: modelUi.selectMode,
     xray: modelUi.xray,
     moveGizmo: modelUi.moveGizmo.renderState,
-    extrudeOpen: modelUi.extrudeOpen || modelUi.holeOpen,
+    extrudeOpen: modelUi.extrudeOpen || modelUi.revolveOpen || modelUi.holeOpen,
     booleanOpen: modelUi.booleanSession.open || modelUi.fillet.draft !== null,
     outlinerSelectedNodeId: outliner.selectedNodeId,
     onButtonHint: ui.setButtonHint,
@@ -308,6 +308,7 @@ function useSketchOnFaceFor(
     uiMode,
     extrudeOpen:
       modelUi.extrudeOpen ||
+      modelUi.revolveOpen ||
       modelUi.booleanSession.open ||
       modelUi.holeOpen ||
       modelUi.fillet.draft !== null,

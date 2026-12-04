@@ -58,6 +58,7 @@ export type SketchScreenProps = Omit<
   readonly activeToolId: string | null;
   readonly activeToolLabel: string | null;
   readonly extrudeOpen?: boolean | undefined;
+  readonly revolveOpen?: boolean | undefined;
   readonly booleanAction?: LeftRailPartAction | undefined;
   readonly booleanHint?: string | undefined;
   readonly splitOpen?: boolean | undefined;
@@ -90,6 +91,7 @@ export type SketchScreenProps = Omit<
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   readonly canExtrude: boolean;
+  readonly canRevolve?: boolean | undefined;
   readonly canSplit?: boolean | undefined;
   readonly canHole?: boolean | undefined;
   readonly canFillet?: boolean | undefined;
@@ -165,6 +167,7 @@ export type SketchScreenProps = Omit<
   readonly onUndo: () => void;
   readonly onRedo: () => void;
   readonly onExtrudeTap: () => void;
+  readonly onRevolveTap?: (() => void) | undefined;
   readonly onSplitTap?: (() => void) | undefined;
   readonly onHoleTap?: (() => void) | undefined;
   readonly onFilletTap?: (() => void) | undefined;

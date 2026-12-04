@@ -61,7 +61,59 @@ function isValidHoleFeature(feature: unknown): boolean {
   return isValidHoleSubtype(feature, feature.diameterMm);
 }
 
-/** Validates feature-specific invariants (e.g. Hole features) in an unpacked `.3da` document. */
+function isStringArray(value: unknown): value is readonly string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
+}
+
+function isValidRevolveAxis(axis: unknown): boolean {
+  if (!isRecord(axis)) return false;
+  if (axis.kind === 'base') {
+    return axis.axis === 'x' || axis.axis === 'y' || axis.axis === 'z';
+  }
+  return axis.kind === 'line' && isNonEmptyString(axis.entityId);
+}
+
+function validateRevolveFeature(feature: Record<string, unknown>): void {
+  if (!isNonEmptyString(feature.sketchId)) {
+    throw new ImportSafetyError('corrupt', 'Revolve feature is missing a sketchId.');
+  }
+  if (feature.profileId !== null && typeof feature.profileId !== 'string') {
+    throw new ImportSafetyError('corrupt', 'Revolve feature has an invalid profileId.');
+  }
+  if (!isValidRevolveAxis(feature.axis)) {
+    throw new ImportSafetyError('corrupt', 'Revolve feature has an invalid axis.');
+  }
+  const modeValid =
+    feature.angleMode === 'full' ||
+    feature.angleMode === 'one-side' ||
+    feature.angleMode === 'two-sides';
+  const angleOk =
+    typeof feature.angleDeg === 'number' &&
+    Number.isFinite(feature.angleDeg) &&
+    feature.angleDeg > 0 &&
+    feature.angleDeg <= 360;
+  const angle2Ok =
+    feature.angle2Deg === undefined ||
+    (typeof feature.angle2Deg === 'number' &&
+      Number.isFinite(feature.angle2Deg) &&
+      feature.angle2Deg >= 0 &&
+      feature.angle2Deg <= 360);
+  const opValid =
+    feature.operation === 'new-body' || feature.operation === 'join' || feature.operation === 'cut';
+  const targetsOk = feature.targetBodyIds === undefined || isStringArray(feature.targetBodyIds);
+  if (
+    !modeValid ||
+    !angleOk ||
+    !angle2Ok ||
+    typeof feature.flip !== 'boolean' ||
+    !opValid ||
+    !targetsOk
+  ) {
+    throw new ImportSafetyError('corrupt', 'Revolve feature has invalid parameters.');
+  }
+}
+
+/** Validates feature-specific invariants (e.g. Hole, Revolve features) in an unpacked `.3da` document. */
 export function validateDocumentFeatures(document: ProjectDocument): void {
   for (const node of Object.values(document.nodes)) {
     if (!isRecord(node) || node.kind !== 'component') continue;
@@ -74,6 +126,9 @@ export function validateDocumentFeatures(document: ProjectDocument): void {
           'corrupt',
           'The project document contains an invalid Hole feature.',
         );
+      }
+      if (isRecord(feature) && feature.kind === 'revolve') {
+        validateRevolveFeature(feature);
       }
     }
   }

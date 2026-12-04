@@ -16,6 +16,7 @@ import { scheduleFilletFeaturePreload } from './fillet/filletLoader';
 import { scheduleSketchToolsPreload } from './sketch/lazySketchTools';
 import { scheduleMoveFeaturePreload } from './move/moveFeatureLoader';
 import { scheduleSplitFeaturePreload } from './split/splitFeatureLoader';
+import { scheduleRevolveFeaturePreload } from './revolve/revolveLoader';
 import { schedulePanelsPreload } from './panels/panelsLoader';
 import { SketchScreenPanels } from './panels/SketchScreenPanels';
 import type { PwaUpdateController } from './pwaUpdate';
@@ -118,6 +119,7 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
   useEffect(() => schedulePanelsPreload(), []);
   useEffect(() => scheduleMoveFeaturePreload(), []);
   useEffect(() => scheduleBooleanFeaturePreload(), []);
+  useEffect(() => scheduleRevolveFeaturePreload(), []);
   useEffect(() => scheduleModelEnginePreload(), []);
   useEffect(() => scheduleHoleFeaturePreload(), []);
   useEffect(() => scheduleFilletFeaturePreload(), []);

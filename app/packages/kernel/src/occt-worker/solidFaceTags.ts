@@ -1,5 +1,5 @@
 import type { Edge, Shape3D } from 'replicad';
-import type { CutFeature, ExtrudeFeature, NodeId, Vec3, Vec3Mm } from '@3da/core';
+import type { CutFeature, ExtrudeFeature, NodeId, RevolveFeature, Vec3, Vec3Mm } from '@3da/core';
 import type {
   KernelEdgeInfo,
   KernelFaceInfo,
@@ -9,6 +9,7 @@ import type {
 import {
   computeFaceXAxis,
   expectedExtrudeCandidates,
+  expectedRevolveCandidates,
   matchFaceToRole,
   translateFaceInfos,
   type FaceRoleCandidate,
@@ -141,6 +142,17 @@ export function tagExtrudeOrCutFaces(
   if (feature.kind === 'cut' && targetFaces !== undefined) {
     return assignCutFaces(faces, candidates, feature.id, targetFaces);
   }
+  return assignRolesToFaces(faces, candidates, feature.id);
+}
+
+/** Tags planar end caps (`cap:start`, `cap:end`) of partial revolves; curved faces stay untagged. */
+export function tagRevolveFaces(
+  shape: Shape3D,
+  feature: RevolveFeature,
+  profile: KernelProfile2D,
+): KernelFaceInfo[] {
+  const faces = inspectShapeFaces(shape);
+  const candidates = expectedRevolveCandidates(feature, profile, feature.operation === 'cut');
   return assignRolesToFaces(faces, candidates, feature.id);
 }
 

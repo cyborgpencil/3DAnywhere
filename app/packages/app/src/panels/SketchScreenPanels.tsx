@@ -116,6 +116,7 @@ function renderCanvasContextOverlay(props: SketchScreenPanelsProps): ReactElemen
         hasActiveTool={
           props.activeToolId !== null ||
           Boolean(props.extrudeOpen) ||
+          Boolean(props.revolveOpen) ||
           Boolean(props.booleanAction?.active) ||
           Boolean(props.moveUi?.open)
         }

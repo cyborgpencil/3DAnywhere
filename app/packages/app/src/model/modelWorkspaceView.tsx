@@ -27,6 +27,7 @@ import {
   MovePanelChrome,
 } from './ModelChrome';
 import type { BooleanSession } from '../boolean/useBooleanSession';
+import type { RevolvePadBindings, RevolveSession } from '../revolve/useRevolveSession';
 import type { MoveGizmoSession } from './useMoveGizmoSession';
 import type { ModelWorkspace } from './useModelWorkspace';
 
@@ -108,6 +109,10 @@ export type ModelViewBindings = {
   readonly updateDraft: (patch: Partial<ExtrudeDraft>) => void;
   readonly applyDraft: () => void;
   readonly cancelDraft: () => void;
+  readonly revolve: RevolveSession;
+  readonly hasRevolveProfile: boolean;
+  readonly onRevolveTap: () => void;
+  readonly renderRevolveChrome?: ((pad: RevolvePadBindings) => ReactElement | null) | undefined;
   readonly features: readonly Feature[];
   readonly featureStatuses?: Readonly<Record<string, TimelineFeatureStatus>> | undefined;
   readonly rollback: RollbackTarget;
@@ -343,6 +348,7 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
   const barVisible =
     v.filterVisible &&
     v.draft === null &&
+    !v.revolve.open &&
     !v.moveGizmo.open &&
     !v.hole.open &&
     v.fillet.draft === null;
@@ -354,6 +360,7 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
     appMode: v.appMode,
     setAppMode: v.setAppMode,
     renderChrome: createModelChromeRenderer(v),
+    renderRevolveChrome: v.revolve.renderPanel,
     renderMovePanel: createMovePanelRenderer(v),
     renderHolePanel: createHolePanelRenderer(v),
     renderFilletPanel: createFilletPanelRenderer(v),
@@ -367,6 +374,14 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
     extrudeOpen: v.draft !== null,
     extrudeToolActive: v.draft !== null && !v.applied,
     cancelExtrude: v.cancelDraft,
+    revolveDraft: v.revolve.draft,
+    revolveOpen: v.revolve.open,
+    canApplyRevolve: v.revolve.canApply,
+    hasRevolveProfile: v.hasRevolveProfile,
+    onRevolveTap: v.onRevolveTap,
+    updateRevolveDraft: v.revolve.updateDraft,
+    applyRevolve: v.revolve.applyDraft,
+    cancelRevolve: v.revolve.cancelDraft,
     fillet: v.fillet,
     canFillet: v.canFillet,
     onFilletTap: v.onFilletTap,

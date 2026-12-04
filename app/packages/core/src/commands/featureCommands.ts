@@ -2,11 +2,13 @@ import type { NodeId } from '../document/ids';
 import type {
   BooleanFeature,
   ComponentNode,
+  CutFeature,
+  ExtrudeFeature,
   Feature,
   FilletFeature,
-  GeometryFeature,
   HoleFeature,
   ProjectDocument,
+  RevolveFeature,
   RollbackTarget,
 } from '../document/types';
 import { createCommand } from './createCommand';
@@ -43,9 +45,14 @@ export function addFeatureCommand(componentId: NodeId, feature: Feature): Comman
   });
 }
 
+export type GeometryFeaturePatch =
+  | Partial<Omit<ExtrudeFeature, 'id' | 'kind'>>
+  | Partial<Omit<CutFeature, 'id' | 'kind'>>
+  | Partial<Omit<RevolveFeature, 'id' | 'kind'>>;
+
 export type FeatureUpdatePatch =
-  | (Partial<Omit<GeometryFeature, 'id' | 'kind'>> & {
-      readonly targetBodyIds?: readonly NodeId[];
+  | (GeometryFeaturePatch & {
+      readonly targetBodyIds?: readonly NodeId[] | undefined;
     })
   | Partial<Omit<HoleFeature, 'id' | 'kind'>>
   | Partial<Omit<FilletFeature, 'id' | 'kind'>>;
@@ -61,6 +68,44 @@ function applyHolePatch(
     kind: 'hole',
     pointsMm: patch.pointsMm ? patch.pointsMm.map((pt) => ({ ...pt })) : current.pointsMm,
   };
+}
+
+function applyFilletPatch(
+  current: FilletFeature,
+  patch: Partial<Omit<FilletFeature, 'id' | 'kind'>>,
+): FilletFeature {
+  const edges = patch.edges ?? current.edges;
+  return {
+    ...current,
+    ...patch,
+    id: current.id,
+    kind: 'fillet',
+    edges: edges.map((e) => ({ ...e })),
+  };
+}
+
+function applyGeometryPatch(
+  current: ExtrudeFeature | CutFeature | RevolveFeature,
+  patch: GeometryFeaturePatch & { readonly targetBodyIds?: readonly NodeId[] | undefined },
+): ExtrudeFeature | CutFeature | RevolveFeature {
+  if (current.kind === 'cut') {
+    const cutPatch = patch as Partial<Omit<CutFeature, 'id' | 'kind'>>;
+    const targets = cutPatch.targetBodyIds ?? current.targetBodyIds;
+    return { ...current, ...cutPatch, id: current.id, kind: 'cut', targetBodyIds: [...targets] };
+  }
+  if (current.kind === 'revolve') {
+    const revPatch = patch as Partial<Omit<RevolveFeature, 'id' | 'kind'>>;
+    const targets = revPatch.targetBodyIds ?? current.targetBodyIds;
+    return {
+      ...current,
+      ...revPatch,
+      id: current.id,
+      kind: 'revolve',
+      ...(targets !== undefined ? { targetBodyIds: [...targets] } : {}),
+    };
+  }
+  const extPatch = patch as Partial<Omit<ExtrudeFeature, 'id' | 'kind'>>;
+  return { ...current, ...extPatch, id: current.id, kind: 'extrude' };
 }
 
 /** Replaces parameters of an existing timeline feature, keeping its id and kind. */
@@ -83,37 +128,23 @@ export function updateFeatureCommand(
       throw new Error('A Split feature has no parameters to update.');
     }
     if (current.kind === 'hole') {
-      const holePatch = patch as Partial<Omit<HoleFeature, 'id' | 'kind'>>;
-      component.features[index] = castDraft(applyHolePatch(current, holePatch));
+      component.features[index] = castDraft(
+        applyHolePatch(current, patch as Partial<Omit<HoleFeature, 'id' | 'kind'>>),
+      );
       return;
     }
     if (current.kind === 'fillet') {
-      const filletPatch = patch as Partial<Omit<FilletFeature, 'id' | 'kind'>>;
-      const edges = filletPatch.edges ?? current.edges;
-      component.features[index] = {
-        ...current,
-        ...filletPatch,
-        id: current.id,
-        kind: 'fillet',
-        edges: edges.map((e) => ({ ...e })),
-      };
+      component.features[index] = castDraft(
+        applyFilletPatch(current, patch as Partial<Omit<FilletFeature, 'id' | 'kind'>>),
+      );
       return;
     }
-    const geoPatch = patch as Partial<Omit<GeometryFeature, 'id' | 'kind'>> & {
-      readonly targetBodyIds?: readonly NodeId[];
-    };
-    if (current.kind === 'cut') {
-      const targets = geoPatch.targetBodyIds ?? current.targetBodyIds;
-      component.features[index] = {
-        ...current,
-        ...geoPatch,
-        id: current.id,
-        kind: 'cut',
-        targetBodyIds: [...targets],
-      };
-      return;
-    }
-    component.features[index] = { ...current, ...geoPatch, id: current.id, kind: 'extrude' };
+    component.features[index] = castDraft(
+      applyGeometryPatch(
+        current,
+        patch as GeometryFeaturePatch & { readonly targetBodyIds?: readonly NodeId[] | undefined },
+      ),
+    );
   });
 }
 

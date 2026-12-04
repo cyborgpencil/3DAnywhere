@@ -2,9 +2,10 @@ import { useCallback, useRef, useState } from 'react';
 import {
   setActiveSketchCommand,
   updateFeatureCommand,
+  type CutFeature,
   type ExtrudeDirection,
+  type ExtrudeFeature,
   type Feature,
-  type GeometryFeature,
   type NodeId,
 } from '@3da/core';
 import type { ModelSelectionRef } from '@3da/render';
@@ -64,7 +65,7 @@ function previewFeature(next: ExtrudeDraft): Feature {
 }
 
 function draftFromFeature(
-  feature: GeometryFeature,
+  feature: ExtrudeFeature | CutFeature,
   selected: readonly ModelSelectionRef[],
   meshes: readonly BodyMeshView[],
 ): ExtrudeDraft {
@@ -106,7 +107,7 @@ export type ExtrudeSession = {
   readonly applied: boolean;
   readonly selectedFeatureId: NodeId | null;
   readonly setSelectedFeatureId: (id: NodeId | null) => void;
-  readonly openExtrude: (feature?: GeometryFeature) => void;
+  readonly openExtrude: (feature?: ExtrudeFeature | CutFeature) => void;
   readonly updateDraft: (patch: Partial<ExtrudeDraft>) => void;
   readonly applyDraft: () => void;
   readonly cancelDraft: () => void;
@@ -210,7 +211,7 @@ function applyDraftPatch(
 
 function resolveExtrudeOpenDraft(
   deps: ExtrudeSessionDeps,
-  feature?: GeometryFeature,
+  feature?: ExtrudeFeature | CutFeature,
 ): ExtrudeDraft | null {
   const targetSketch = feature?.sketchId ?? deps.sketchId;
   if (targetSketch === null || !deps.sketchHasProfile(targetSketch)) {
@@ -252,7 +253,7 @@ export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
   );
 
   const openExtrude = useCallback(
-    (feature?: GeometryFeature) => {
+    (feature?: ExtrudeFeature | CutFeature) => {
       const next = resolveExtrudeOpenDraft(deps, feature);
       if (next === null) return;
       setEditingFeatureId(feature?.id ?? null);

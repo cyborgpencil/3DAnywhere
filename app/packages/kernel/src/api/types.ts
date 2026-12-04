@@ -54,7 +54,7 @@ export type KernelCallOptions = {
 };
 
 export type VolumeCheckContext = {
-  readonly op: 'extrude' | 'boolean';
+  readonly op: 'extrude' | 'revolve' | 'boolean';
   readonly booleanOp?: BooleanOpKind | undefined;
   readonly featureId: NodeId | null;
   readonly volumeBeforeMm3: number;
@@ -71,9 +71,13 @@ export function defaultVolumeSanityCheck(ctx: VolumeCheckContext): VolumeCheckRe
   if (!Number.isFinite(ctx.volumeAfterMm3) || ctx.volumeAfterMm3 < 0) {
     return { ok: false, reason: 'Result volume is invalid or negative.' };
   }
-  if (ctx.op === 'extrude') {
+  if (ctx.op === 'extrude' || ctx.op === 'revolve') {
     if (ctx.volumeAfterMm3 <= DEFAULT_VOLUME_TOLERANCE_MM3) {
-      return { ok: false, reason: 'Extrude produced zero volume.' };
+      return {
+        ok: false,
+        reason:
+          ctx.op === 'revolve' ? 'Revolve produced zero volume.' : 'Extrude produced zero volume.',
+      };
     }
     return { ok: true };
   }

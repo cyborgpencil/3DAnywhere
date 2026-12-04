@@ -37,6 +37,7 @@ export type {
   KernelOpKind,
   KernelProfile2D,
   KernelTaggedFace,
+  ProfileAxisLineMm,
   ProfileContourMm,
   ProfileHoleMm,
   ProfileLoopMm,

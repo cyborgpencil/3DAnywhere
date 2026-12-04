@@ -3,6 +3,7 @@ import type { BooleanSession } from '../boolean/useBooleanSession';
 import type { useExtrudeSession } from '../model/useExtrudeSession';
 import type { useModelSubscriptions } from '../model/useModelSubscriptions';
 import type { MoveGizmoSession } from '../model/useMoveGizmoSession';
+import type { RevolveSession } from '../revolve/useRevolveSession';
 import type { FilletSession } from './useFilletSession';
 
 export function filletLabels(
@@ -37,6 +38,7 @@ export function buildFilletPackFields(
   moveGizmo: MoveGizmoSession,
   booleanSession: BooleanSession,
   cancelHole: () => void,
+  cancelRevolve: () => void,
 ) {
   const labels = filletLabels(s.doc, features, fillet);
   return {
@@ -50,6 +52,7 @@ export function buildFilletPackFields(
       extrude.cancelDraft();
       booleanSession.cancelBoolean();
       cancelHole();
+      cancelRevolve();
       fillet.openFillet('fillet');
     },
     onChamferTap: () => {
@@ -57,16 +60,18 @@ export function buildFilletPackFields(
       extrude.cancelDraft();
       booleanSession.cancelBoolean();
       cancelHole();
+      cancelRevolve();
       fillet.openFillet('chamfer');
     },
   };
 }
 
-/** Opens the matching edit card for a timeline row (Boolean, Hole, Fillet/Chamfer, or Extrude card). */
+/** Opens the matching edit card for a timeline row (Boolean, Hole, Fillet/Chamfer, Revolve, or Extrude card). */
 export function editWorkspaceFeature(
   featureId: NodeId,
   features: readonly Feature[],
   extrude: ReturnType<typeof useExtrudeSession>,
+  revolve: RevolveSession,
   moveGizmo: MoveGizmoSession,
   booleanSession: BooleanSession,
   fillet: FilletSession,
@@ -78,6 +83,7 @@ export function editWorkspaceFeature(
   moveGizmo.cancelMove();
   if (feature.kind === 'boolean') {
     extrude.cancelDraft();
+    revolve.cancelDraft();
     fillet.cancelDraft();
     cancelHole();
     booleanSession.openBoolean(feature);
@@ -86,6 +92,7 @@ export function editWorkspaceFeature(
   booleanSession.cancelBoolean();
   if (feature.kind === 'hole') {
     extrude.cancelDraft();
+    revolve.cancelDraft();
     fillet.cancelDraft();
     openHole(feature);
     return;
@@ -93,9 +100,16 @@ export function editWorkspaceFeature(
   cancelHole();
   if (feature.kind === 'fillet') {
     extrude.cancelDraft();
+    revolve.cancelDraft();
     fillet.openFillet(feature.mode, feature);
     return;
   }
   fillet.cancelDraft();
+  if (feature.kind === 'revolve') {
+    extrude.cancelDraft();
+    revolve.openRevolve(feature);
+    return;
+  }
+  revolve.cancelDraft();
   extrude.openExtrude(feature);
 }
