@@ -13,6 +13,8 @@ import { LazyHoleCanvasOverlay } from '../hole/LazyHolePanel';
 import type { HoleSession } from '../hole/useHoleSession';
 export { HolePanelChrome } from '../hole/HolePanelChrome';
 export { FilletPanelChrome } from '../fillet/FilletPanelChrome';
+import { RevolveCanvasOverlay } from '../revolve/RevolveCanvasOverlay';
+import type { RevolveDraft } from '../../../features/revolve/src/index';
 import { FilletCanvasOverlay } from '../fillet/FilletCanvasOverlay';
 import type { FilletDraft } from '../../../features/fillet/src/types';
 import {
@@ -100,6 +102,7 @@ type ModelSelectChromeProps = {
   readonly filletActive?: boolean | undefined;
   /** Fillet / Chamfer draft for the canvas bands and size label (frame `solid-07`). */
   readonly filletDraft?: FilletDraft | null | undefined;
+  readonly revolveDraft?: RevolveDraft | null | undefined;
   readonly onFilletHoverEdge?: ((result: EdgePickResult | null) => void) | undefined;
   readonly onFilletPickEdge?:
     ((result: EdgePickResult | null, mode: ModelSelectMode) => void) | undefined;
@@ -224,6 +227,33 @@ function filletOverlayFor(props: ModelSelectChromeProps): ReactElement | null {
   );
 }
 
+function revolveOverlayFor(props: ModelSelectChromeProps): ReactElement | null {
+  if (!props.revolveDraft) return null;
+  return (
+    <RevolveCanvasOverlay
+      draft={props.revolveDraft}
+      meshes={props.baseMeshes}
+      camera={props.camera}
+      viewport={props.viewport}
+    />
+  );
+}
+
+function handleChromeFor(props: ModelSelectChromeProps): ReactElement {
+  return (
+    <>
+      {revolveOverlayFor(props)}
+      {props.extrudeHandle ? (
+        <ExtrudeHandleChrome
+          binding={props.extrudeHandle}
+          camera={props.camera}
+          viewport={props.viewport}
+        />
+      ) : null}
+    </>
+  );
+}
+
 export function ModelSelectChrome(props: ModelSelectChromeProps): ReactElement | null {
   const move = props.moveGizmo;
   if (move?.open) {
@@ -246,13 +276,7 @@ export function ModelSelectChrome(props: ModelSelectChromeProps): ReactElement |
       />
     );
   }
-  const handle = props.extrudeHandle ? (
-    <ExtrudeHandleChrome
-      binding={props.extrudeHandle}
-      camera={props.camera}
-      viewport={props.viewport}
-    />
-  ) : null;
+  const handle = handleChromeFor(props);
   const hole = props.hole;
   if (hole?.open && hole.draft) {
     return (

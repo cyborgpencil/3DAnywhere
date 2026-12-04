@@ -234,6 +234,7 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
       hole={v.hole}
       filletActive={v.fillet.draft !== null}
       filletDraft={v.fillet.draft}
+      revolveDraft={v.revolve.open ? v.revolve.draft : null}
       onFilletHoverEdge={v.fillet.onHoverEdge}
       onFilletPickEdge={v.fillet.onPickEdge}
       multi={pickingForBoolean ? false : v.multi}

@@ -4,6 +4,8 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-04
 
+- **Revolve canvas look (frame `solid-10`):** while the Revolve card is open the canvas shows the picked base axis as an orange dashed line, an `Axis · Y axis` label at its top end, and an angle pill (`360.00° · Full`, `180.00° · One side`, `a° / b° · Two sides`) under it. A sketch-line axis shows the two pills at the top of the bodies. New `revolve/revolveOverlayGeometry.ts`, `revolve/RevolveCanvasOverlay.tsx`, `revolveOverlayGeometry.test.ts` (4).
+  - _Why:_ close the canvas gap left against `solid-10` when Revolve landed (#82). _Old files:_ none.
 - **Features timeline: row names no longer cut to "R." when the panel is narrow.** The name keeps at least 96 px and ends with an ellipsis if it is still too long; the Edit / Suppress / Rollback / Up / Down buttons sit in their own group and wrap below the name instead of squeezing it, and hovering the name shows the full name (plus the failure message on a failed row) in the desktop tooltip. New `timelineName.ts`, `TimelineStrip.test.tsx` (2).
   - _Why:_ desktop conventions (ellipsis + tooltip, buttons never cover the start of the name); seen on deploy 16 as `R.` for `Revolve 1`. _Old files:_ none.
 - **Design: Offset from the host face, approaches A and C** (new folder `design/offset-tool/`, frames `offset-01` to `-04`, source `offset_tool_v2.py`).
