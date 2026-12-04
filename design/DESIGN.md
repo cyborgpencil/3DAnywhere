@@ -299,8 +299,8 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 ## 12. Model selection (planned, no frames yet)
 
 - In Part mode (`Select` on the right rail) you can select **faces, edges and bodies**, and you can **box-select** (2026-11-28).
-- Selection filters (**Face / Edge / Body**; more than one can be on, default Body) and a **Multi** toggle appear in Part mode.
-  - _Built 2026-12-04 (owner rule: designed means approved to build; brief: the mesh-mode select bar for solids in Part mode first):_ Part mode now shows the mesh-mode **Select** bar (`Body · Vertex 1 · Edge 2 · Face 3` and `X-ray`, frames `mesh-mode-02`…`04`) instead of the combinable filter row, which had not been on screen since the main UI v2 rebuild. This **differs from §14 Mesh mode** ("Part keeps its combinable filters"); owner to confirm. Looks follow the frames: hovered face white 22% with a light outline, selected face turquoise 42% with a turquoise outline, edges 6.5 px white 55% on hover and 3.6 px turquoise when selected with end dots, vertex dots with the hover halo and the turquoise selected dot.
+- ~~Selection filters (Face / Edge / Body, combinable)~~ replaced by the one-mode **Select** bar below (owner decision 2026-12-04); a **Multi** toggle stays for touch.
+  - _Built 2026-12-04 (owner rule: designed means approved to build; brief: the mesh-mode select bar for solids in Part mode first):_ Part mode now shows the mesh-mode **Select** bar (`Body · Vertex 1 · Edge 2 · Face 3` and `X-ray`, frames `mesh-mode-02`…`04`) instead of the combinable filter row, which had not been on screen since the main UI v2 rebuild. Owner decision 2026-12-04: Part keeps this one-mode bar (§14 updated; the combinable filters are retired). Looks follow the frames: hovered face white 22% with a light outline, selected face turquoise 42% with a turquoise outline, edges 6.5 px white 55% on hover and 3.6 px turquoise when selected with end dots, vertex dots with the hover halo and the turquoise selected dot.
   - _Guesses:_ switching mode clears the selection (the Blender-way conversion in §14 is not built); `Tab` starts from Face until a sub-element mode is used; X-ray draws bodies at 35% opacity and lets far-side vertices and edges be picked; the bar shows only when no sketch, Extrude or Move panel is open; Multi shows in the bar only on touch (coarse pointer); right-click keeps picking bodies, faces and edges whatever the mode.
 - Tap to select; tap empty space to clear. A second tap on another item replaces the selection; Shift on a keyboard, or the **Multi** toggle on touch, adds to the selection.
 - **Box select:** drag a rectangle in Part mode (`Select` active). Dragging left to right selects only items fully inside the box; right to left selects items the box crosses.
@@ -405,7 +405,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
   - **Empty state:** a hint card (not a dialog) when no mesh body exists; only Add is live.
   - **Select panel:**
     - Sits under the status pill: `Body · Vertex (1) · Edge (2) · Face (3)` and an `X-ray` toggle (off by default; when off, only elements visible from the camera can be picked).
-    - The modes are exclusive (Part keeps its combinable filters). `Tab` toggles Body and the last sub-element mode.
+    - The modes are exclusive, in Mesh mode and in Part mode alike (Part uses the same one-mode bar; owner decision 2026-12-04). `Tab` toggles Body and the last sub-element mode.
     - Switching mode converts the selection the Blender way.
   - **Selecting:**
     - Click selects, Shift+click adds, Ctrl/Cmd+click toggles, click on empty space clears, and Ctrl+A selects all in the current mode.
