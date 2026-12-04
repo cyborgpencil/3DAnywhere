@@ -4,6 +4,9 @@ Newest first. Each entry: date · what changed · why · where old files went.
 
 ## 2026-12-04
 
+- **Plugin refactor progress recorded** (docs only). `ARCHITECTURE.md` §19.3 gains a progress table for slices 1 to 5 (chunk, trigger, initial-load JS after each) and what is left; §18 lists the guesses made while building the slices and one open question (start the kernel worker only on first use).
+  - _Why:_ keep the refactor state and its guesses in one place. _Old files:_ none.
+
 - **Plugin refactor, slice 5: feature code behind loaders where it is safe** (behavior unchanged). Tool activation, shortcuts, pointer handlers and every-render hooks stay synchronous and eager (sketch, dimensions, close-gap, view cube, extrude, constrain). Moved: the Move apply and planning code (`app/src/move/moveFeature.ts`, loaded on Move start or gizmo open, idle preload about 1.5 s), the outliner tree and actions (into the lazy panels chunk via `OutlinerWorkspacePanel.tsx`), the gizmo drag and pivot math and readout formatting (into the 3D view chunk), and the OCCT kernel client and kernel input preparation (`app/src/model/modelEngineFeature.ts`, loaded when the kernel starts, on entering Part mode, or about 2 s after launch). Small pure helpers were split so the eager code needs no lazy module (`features/move/src/selection.ts`, `features/3d-view/src/outliner/visibility.ts`, `app/src/model/moveGizmoAxis.ts`). Unit tests for the new loaders. Initial-load JS 341,602 → 331,201 B (−10,401 B); total precached 519,114 → 518,840 B.
   - _Why:_ the approved plugin refactor (`ARCHITECTURE.md` §19.3 step 3). _Old files:_ none removed; code moved between modules as listed.
 
