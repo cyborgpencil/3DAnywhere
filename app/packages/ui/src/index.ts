@@ -234,3 +234,4 @@ export {
   type ConfirmFileDialogProps,
   type RenameProjectDialogProps,
 } from './files';
+export { MeasureOverlay, type MeasureOverlayModelUi } from './overlays/MeasureOverlay';

@@ -10,6 +10,7 @@ import {
   type Vec2Mm,
 } from '@3da/core';
 import { pickSketchEntity } from '@3da/sketch';
+import { measureAngleDeg, type MeasureView } from './measure/measureGeometry';
 import type { AppRuntime } from './runtime';
 import { CANVAS_PX_PER_MM } from './sketchProjection';
 
@@ -30,7 +31,8 @@ export function formatMeasureHint(
   const precision = units?.precision;
   const fmt = (mm: number): string =>
     formatLength(mm, unit, precision === undefined ? undefined : { precision });
-  return `Distance: ${fmt(Math.hypot(dx, dy))} · ΔX ${fmt(dx)} · ΔY ${fmt(dy)}`;
+  const angle = a && b ? measureAngleDeg(a, b) : 0;
+  return `Distance: ${fmt(Math.hypot(dx, dy))} · ΔX ${fmt(dx)} · ΔY ${fmt(dy)} · ∠ ${angle.toFixed(1)}°`;
 }
 
 function toggleEntity(runtime: AppRuntime, sketchId: string, entityId: string): boolean {
@@ -72,6 +74,7 @@ type AuxTapRefs = {
   readonly constructRef: { current: boolean };
   readonly setHint: (hint: string | null) => void;
   readonly setMeasureArmed: (armed: boolean) => void;
+  readonly setMeasureView: (view: MeasureView | null) => void;
   readonly setConstructArmed: (armed: boolean) => void;
 };
 
@@ -82,6 +85,7 @@ function finishMeasure(
   point: Vec2Mm,
 ): boolean {
   refs.setHint(formatMeasureHint('done', runtime.store.getDocument().units, first, point));
+  refs.setMeasureView({ a: first, b: point });
   refs.measureRef.current = null;
   refs.setMeasureArmed(false);
   return true;
@@ -93,6 +97,7 @@ function applyMeasureTap(runtime: AppRuntime, position: Point2D, refs: AuxTapRef
   const point = runtime.projectToSketch(position);
   if (!measure.first) {
     refs.measureRef.current = { first: point };
+    refs.setMeasureView({ a: point, b: null });
     refs.setHint(formatMeasureHint('second'));
     return true;
   }
@@ -118,31 +123,46 @@ function applyAuxTap(runtime: AppRuntime, event: ToolEvent, refs: AuxTapRefs): b
   return applyConstructTap(runtime, event.position, refs);
 }
 
+/** The measured points drawn by the measure overlay (kept until Esc or a new measure). */
+function useMeasureViewState() {
+  const [measureView, setMeasureView] = useState<MeasureView | null>(null);
+  const measureViewRef = useRef<MeasureView | null>(null);
+  const showMeasure = useCallback((view: MeasureView | null) => {
+    measureViewRef.current = view;
+    setMeasureView(view);
+  }, []);
+  return { measureView, measureViewRef, showMeasure };
+}
+
 /** Measure (two sketch-plane clicks) and construction toggle, armed from the rails or command search. */
 export function useSketchAuxTools(runtime: AppRuntime) {
   const measureRef = useRef<MeasureArm | null>(null);
   const constructRef = useRef(false);
   const [hint, setHint] = useState<string | null>(null);
   const [measureArmed, setMeasureArmed] = useState(false);
+  const { measureView, measureViewRef, showMeasure } = useMeasureViewState();
   const [constructArmed, setConstructArmed] = useState(false);
 
   const cancel = useCallback((): boolean => {
-    const armed = measureRef.current !== null || constructRef.current;
+    const armed =
+      measureRef.current !== null || constructRef.current || measureViewRef.current !== null;
     measureRef.current = null;
+    showMeasure(null);
     constructRef.current = false;
     setMeasureArmed(false);
     setConstructArmed(false);
     setHint(null);
     return armed;
-  }, []);
+  }, [measureViewRef, showMeasure]);
 
   const startMeasure = useCallback(() => {
     measureRef.current = { first: null };
+    showMeasure(null);
     constructRef.current = false;
     setConstructArmed(false);
     setMeasureArmed(true);
     setHint(formatMeasureHint('first'));
-  }, []);
+  }, [showMeasure]);
 
   const startConstruct = useCallback(() => {
     if (toggleSelection(runtime)) {
@@ -167,9 +187,10 @@ export function useSketchAuxTools(runtime: AppRuntime) {
         constructRef,
         setHint,
         setMeasureArmed,
+        setMeasureView: showMeasure,
         setConstructArmed,
       }),
-    [runtime],
+    [runtime, showMeasure],
   );
 
   const runCommand = useCallback(
@@ -190,6 +211,7 @@ export function useSketchAuxTools(runtime: AppRuntime) {
   return {
     hint,
     measureArmed,
+    measureView,
     constructArmed,
     startMeasure,
     startConstruct,

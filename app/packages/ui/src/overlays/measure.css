@@ -1,0 +1,89 @@
+/* Measure visuals: amber, apart from turquoise sketch geometry (design/measure). */
+.measure-layer {
+  --measure: #f2c94c;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9;
+  overflow: hidden;
+}
+
+.measure-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.measure-line {
+  stroke: var(--measure);
+  stroke-width: 2;
+}
+
+.measure-line--live {
+  stroke-dasharray: 6 4;
+}
+
+.measure-legs line {
+  stroke: var(--measure);
+  stroke-opacity: 0.55;
+  stroke-width: 1.2;
+  stroke-dasharray: 3 4;
+}
+
+.measure-arc {
+  fill: none;
+  stroke: var(--measure);
+  stroke-width: 1.5;
+}
+
+.measure-node {
+  fill: var(--measure);
+  stroke: var(--measure);
+  stroke-width: 2;
+}
+
+.measure-node--open {
+  fill: var(--color-bg);
+}
+
+.measure-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--measure);
+  background: var(--color-bg);
+  color: var(--measure);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.measure-pill {
+  position: absolute;
+  left: 50%;
+  top: 56px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--measure);
+  background: var(--color-panel);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+
+.measure-pill b {
+  color: var(--measure);
+}
+
+.measure-pill__k {
+  color: var(--color-text-muted);
+}

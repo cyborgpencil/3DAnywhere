@@ -15,6 +15,7 @@ import { useModelWorkspace, type ModelWorkspace } from './model/useModelWorkspac
 import { COMMAND_CATALOG } from './commandCatalog';
 import { useModeAndTabHandlers } from './modeTabHandlers';
 import { overlayActionArgs } from './overlayActionArgs';
+import { withMeasureLayer } from './measure/measureChrome';
 import { useSketchAuxTools } from './sketchAux';
 import { useSketchToolHandlers } from './sketchToolHandlers';
 import { useOutliner, type OutlinerWorkspace } from './outliner/useOutliner';
@@ -314,7 +315,7 @@ function useControllerScreenProps(deps: {
     visibleToolLabel,
     leftTools: buildRailToolGroups(runtime.registry.list(), rt.toolSnapshot.activeToolId),
     railCallbacks,
-    chrome,
+    chrome: withMeasureLayer(chrome, runtime, rt, ui.aux.measureView),
     uiMode,
     bottomTabs: buildBottomTabItems(rt.doc, uiMode),
     showSketchDimensions: step2.showSketchDimensions,

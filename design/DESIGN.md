@@ -356,7 +356,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 | G                      | Move: 3D gizmo for selected solids, else the Move card       |
 | Ctrl+S                 | Export a `.3da` project file                                 |
 | Alt+1, Alt+2, Alt+3    | Mode: Sketch, Part, Mesh (Mesh disabled until built; guess)  |
-| M                      | Measure sketch-plane distance (hint shows distance, ΔX, ΔY) |
+| M                      | Measure: two clicks on the sketch plane; amber line, distance, ΔX, ΔY and angle |
 | K                      | Toggle construction on the selection, or the next click     |
 | / or Ctrl+K            | Command search                                               |
 | ? or Shift+/ or F1     | Shortcut help                                                |
@@ -477,6 +477,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 
 ### Open questions
 
+- **Measure visuals (2026-12-04, guesses to confirm; frames `design/measure/`):** (1) amber `#f2c94c` for every measure mark; (2) the result stays until Esc or a new measure, never saved, no undo step; (3) the readout pill sits under the status pill (frames draw it in its place); (4) angle from the sketch X axis, −180° to 180°, one decimal, ΔX / ΔY legs hidden under 14 px; (5) edge length, face area and line-to-line angle wait for edge and face picking; (6) the overlay is a lazy chunk.
 - **Mode drop-down (2026-12-04, guesses to confirm; frames `design/mode-dropdown/`):** (1) Alt+1 / Alt+2 / Alt+3 switch Sketch / Part / Mesh (plain 1 / 2 / 3 stay free for Vertex / Edge / Face; some Linux browsers also use Alt+1..3 for tabs); (2) a small uppercase "Mode" label above the button; (3) Mesh listed but disabled with "Coming soon" and the tooltip "Mesh mode: coming soon (needs mesh selection first)"; (4) menu keys: Down / Up open, arrows skip disabled items, Home / End, Enter or Space picks, Esc or a click outside closes; (5) switching behaves exactly like the old toggle; (6) the menu (214 px) opens below the button over the canvas. The three-way switch drawn in `mesh-mode-01` is replaced by this drop-down.
 - **3D engine start wording (2026-12-04, guess, to confirm):** while the engine starts (first Part-mode entry or first kernel use) the status pill says `Starting 3D engine…` and the Extrude card shows `Starting 3D engine…` with a small spinner and OK disabled. If it fails: `3D engine is taking too long to start` (after the 120 s timeout) or `3D engine couldn't start` (any other failure), each with a `Retry` button in the pill and in the Extrude card; no error codes on screen. Chosen to follow desktop conventions: a short sentence, no codes, one action.
 
