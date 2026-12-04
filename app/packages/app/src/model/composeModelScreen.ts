@@ -185,6 +185,17 @@ function buildBooleanRailAction(
   };
 }
 
+function resolveModelHint(
+  moveHint: string | null | undefined,
+  extrudeOpen: boolean,
+  moveGizmoOpen: boolean,
+  assembledHint: string,
+  facePlaneError: string | null | undefined,
+): string {
+  const baseHint = moveHint ?? (extrudeOpen || moveGizmoOpen ? '' : assembledHint);
+  return baseHint !== '' ? baseHint : (facePlaneError ?? '');
+}
+
 function buildMoveUiProp(
   modelUi: ModelWorkspace,
   move: MoveSession,
@@ -226,6 +237,8 @@ export function composeModelScreenProps(
   outliner: OutlinerWorkspace,
   files: ProjectFilesWorkspace,
   move: MoveSession,
+  faceChrome?: ReactNode,
+  facePlaneError?: string | null,
 ): typeof assembled {
   const { extrudeChrome, moveChrome, editingExtrudePad, editingMovePad } =
     buildExtrudeAndMoveChrome(modelUi, pad, assembled.numberPad.showToggleButton);
@@ -238,7 +251,13 @@ export function composeModelScreenProps(
     kernelStatus: modelUi.kernelStatus,
     kernelError: modelUi.kernelError,
     onRetryKernel: modelUi.onRetryKernel,
-    hint: move.hint ?? (hasActiveModelDialog ? '' : assembled.hint),
+    hint: resolveModelHint(
+      move.hint,
+      hasActiveModelDialog,
+      false,
+      assembled.hint,
+      facePlaneError,
+    ),
     extrudeOpen: modelUi.extrudeOpen,
     extrudeToolActive: modelUi.extrudeToolActive,
     booleanHint: modelUi.booleanSession.statusHint,
@@ -266,6 +285,7 @@ export function composeModelScreenProps(
       null,
       assembled.viewChrome,
       modelUi.selectionBar,
+      faceChrome,
       extrudeChrome,
       modelUi.booleanSession.renderPanel(),
       moveChrome,

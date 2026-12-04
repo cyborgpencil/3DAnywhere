@@ -30,6 +30,7 @@ import type {
   KernelRequestId,
   KernelRequestLane,
   KernelShapeSummary,
+  KernelTaggedFace,
   RebuildRequest,
   RebuildResult,
   TessellateRequest,
@@ -49,6 +50,7 @@ import {
   runVolumeCheck,
 } from './featureShapes';
 import { applyFakeBoolean, type FakeBooleanCacheEntry } from './booleanShape';
+import { buildFakeExtrudeFaces } from './faceGeometry';
 import {
   computeBooleanBox,
   computeExtrudeBox,
@@ -75,6 +77,7 @@ type FakeKernelState = {
   readonly lastGoodShapes: Map<KernelHandleId, KernelShapeSummary>;
   readonly rebuildCache: Map<string, KernelShapeSummary>;
   readonly booleanCache: Map<string, FakeBooleanCacheEntry>;
+  readonly taggedCache: Map<string, readonly KernelTaggedFace[] | undefined>;
   readonly lastGoodRebuild: KeepLastGoodState<RebuildResult>;
   readonly volumeCheck: VolumeSanityCheck;
   readonly queue: KernelRequestQueue;
@@ -164,16 +167,24 @@ function executeRebuildFeatures(
     const cacheKey = `${feature.id}:${hashFeatureInput(feature, profile, prevHash)}`;
     prevHash = cacheKey;
     const cachedShape = state.rebuildCache.get(cacheKey);
-    const shape = cachedShape ?? buildFeatureShape(feature, profile, cacheKey, builtShapes, state);
-    if (!cachedShape) state.rebuildCache.set(cacheKey, shape);
-    replaceOrAppendShape(builtShapes, feature, shape);
+    const built = cachedShape
+      ? { shape: cachedShape, taggedFaces: state.taggedCache.get(cacheKey) }
+      : buildFeatureShape(feature, profile, cacheKey, builtShapes, state);
+    if (!cachedShape) {
+      state.rebuildCache.set(cacheKey, built.shape);
+      state.taggedCache.set(cacheKey, built.taggedFaces);
+    }
+    replaceOrAppendShape(builtShapes, feature, built.shape);
     reports.push({
       featureId: feature.id,
       status: 'ok',
       skipped: false,
       cached: cachedShape !== undefined,
-      handleId: shape.handleId,
-      volumeMm3: shape.volumeMm3,
+      handleId: built.shape.handleId,
+      volumeMm3: built.shape.volumeMm3,
+      ...(built.taggedFaces && built.taggedFaces.length > 0
+        ? { taggedFaces: built.taggedFaces }
+        : {}),
     });
     ctx.reportProgress((i + 1) / Math.max(1, active.length));
   }
@@ -272,6 +283,7 @@ function performExtrude(state: FakeKernelState, request: ExtrudeRequest): Extrud
     boundingBoxMm: box.boundingBoxMm,
     faceCount: box.faceCount,
     edgeCount: box.edgeCount,
+    faces: buildFakeExtrudeFaces(request, box.boundingBoxMm, false),
   };
   state.shapes.set(shape.handleId, shape);
   return { shape };
@@ -348,7 +360,12 @@ function performTessellate(state: FakeKernelState, request: TessellateRequest): 
     throw new KernelError('not-found', `Shape "${request.handleId}" not found.`);
   }
   return {
-    mesh: tessellateBox(shape.handleId, shape.boundingBoxMm, request.quality ?? 'standard'),
+    mesh: tessellateBox(
+      shape.handleId,
+      shape.boundingBoxMm,
+      request.quality ?? 'standard',
+      shape.faces,
+    ),
   };
 }
 
@@ -400,6 +417,7 @@ export function createFakeKernel(options?: FakeKernelOptions): Kernel {
     lastGoodShapes: new Map(),
     rebuildCache: new Map(),
     booleanCache: new Map(),
+    taggedCache: new Map(),
     lastGoodRebuild: createKeepLastGoodState<RebuildResult>(),
     volumeCheck: options?.volumeSanityCheck ?? defaultVolumeSanityCheck,
     queue: createKernelRequestQueue(),
@@ -429,6 +447,7 @@ export function createFakeKernel(options?: FakeKernelOptions): Kernel {
       state.shapes.clear();
       state.lastGoodShapes.clear();
       state.rebuildCache.clear();
+      state.taggedCache.clear();
       state.lastGoodRebuild.clear();
     },
   };

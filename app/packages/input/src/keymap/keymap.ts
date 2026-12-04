@@ -54,6 +54,7 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = [
   { key: '2', ctrlOrMeta: false, shift: false, alt: false, action: 'select.edge' },
   { key: '3', ctrlOrMeta: false, shift: false, alt: false, action: 'select.face' },
   { key: 'Tab', ctrlOrMeta: false, shift: false, alt: false, action: 'select.toggleBody' },
+  { key: 's', ctrlOrMeta: false, shift: false, alt: false, action: 'sketch.newOnFace' },
 ];
 
 function matchesKey(bindingKey: string, sampleKey: string): boolean {

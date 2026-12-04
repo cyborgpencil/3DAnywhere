@@ -12,6 +12,7 @@ import {
 import { setGridShown, setSnapEnabled } from '@3da/sketch';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type { OpenMenuKind } from '@3da/ui';
+import { pickSolidElementAt } from './model/pickFaceAdapter';
 import type { AppRuntime } from './runtime';
 import { getLoadedWorldView, loadWorldView } from './world/worldViewLoader';
 
@@ -303,10 +304,10 @@ export function classifyContextTarget(
     void loadWorldView().catch(() => undefined);
     return 'canvas';
   }
-  const solidHit = worldView.pickWorldSolid({
+  const solidHit = pickSolidElementAt(worldView, {
     camera: ctx.runtime.store.getCamera(),
     viewport: ctx.runtime.getCanvasSize(),
-    pointerPx: position,
+    point: position,
     solids: ctx.solids,
     filters: { body: true, face: true, edge: true },
   });

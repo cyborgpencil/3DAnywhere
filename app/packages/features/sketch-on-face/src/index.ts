@@ -1,0 +1,35 @@
+export {
+  FACE_NORMAL_TOL_RAD,
+  FACE_OFFSET_TOL_MM,
+  computeFaceXAxis,
+  formatFaceRoleLabel,
+  planesMatch,
+  translateFacePlane,
+} from './planeMath';
+export {
+  collectHistoryTaggedFaces,
+  matchPickedFace,
+  resolveFacePlane,
+  resolveFacePlaneStatus,
+} from './resolve';
+export { evaluateSelectedFaceForSketch } from './selection';
+export {
+  extractFaceBoundarySegments,
+  findFaceIdForPlane,
+  type WorldBoundarySegment,
+} from './outline';
+export { buildCreateSketchOnFaceCommands, type CreatedFaceSketch } from './createSketchOnFace';
+export type {
+  BuiltFaceResults,
+  FaceMatchResult,
+  FacePlane,
+  FacePlaneBrokenReason,
+  FacePlaneSource,
+  FeatureTaggedFaces,
+  PickedSolidFaceGroup,
+  PickedSolidMesh,
+  PickedSolidRef,
+  ResolvedFacePlane,
+  SelectedFaceEvaluation,
+  TaggedFaceRecord,
+} from './types';

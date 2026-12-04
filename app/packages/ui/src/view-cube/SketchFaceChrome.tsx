@@ -1,0 +1,88 @@
+import type { ReactElement } from 'react';
+import './viewcube.css';
+
+export type ProjectedFaceSegment = {
+  readonly x1: number;
+  readonly y1: number;
+  readonly x2: number;
+  readonly y2: number;
+};
+
+export type SketchFaceChromeProps = {
+  readonly sourceLabel: string | null;
+  readonly outlineSegments: readonly ProjectedFaceSegment[];
+  readonly errorMessage: string | null;
+  readonly onLookAtPlane: () => void;
+  readonly onChangePlane?: (() => void) | undefined;
+};
+
+/** Renders the dashed reference outline and Sketch plane strip for face-based sketches. */
+export function SketchFaceChrome(props: SketchFaceChromeProps): ReactElement | null {
+  if (props.sourceLabel === null && props.errorMessage === null) {
+    return null;
+  }
+
+  return (
+    <>
+      {props.outlineSegments.length > 0 && props.errorMessage === null ? (
+        <svg className="sketch-face-outline" aria-hidden="true" data-testid="sketch-face-outline">
+          {props.outlineSegments.map((seg, index) => (
+            <line
+              key={index}
+              x1={seg.x1}
+              y1={seg.y1}
+              x2={seg.x2}
+              y2={seg.y2}
+              stroke="#e9ecef"
+              strokeOpacity={0.85}
+              strokeWidth={1.5}
+              strokeDasharray="6 4"
+            />
+          ))}
+        </svg>
+      ) : null}
+
+      {props.errorMessage !== null ? (
+        <div className="sketch-plane-error" role="status" data-testid="sketch-plane-error">
+          <span className="sketch-plane-error__msg">{props.errorMessage}</span>
+          <span className="btn-tip-slot" data-tooltip="Change plane comes in a follow-up">
+            <button
+              type="button"
+              className="sketch-plane-strip__btn"
+              disabled={!props.onChangePlane}
+              data-testid="sketch-plane-change"
+              onClick={props.onChangePlane}
+            >
+              Change…
+            </button>
+          </span>
+        </div>
+      ) : (
+        <div className="sketch-plane-strip" data-testid="sketch-plane-strip">
+          <span className="sketch-plane-strip__label">
+            Sketch plane · <strong>{props.sourceLabel}</strong>
+          </span>
+          <button
+            type="button"
+            className="sketch-plane-strip__btn"
+            data-testid="sketch-plane-look-at"
+            onClick={props.onLookAtPlane}
+          >
+            Look at plane
+          </button>
+          <span className="btn-tip-slot" data-tooltip="Change plane comes in a follow-up">
+            <button
+              type="button"
+              className="sketch-plane-strip__btn"
+              disabled={!props.onChangePlane}
+              data-testid="sketch-plane-change"
+              onClick={props.onChangePlane}
+            >
+              Change…
+            </button>
+          </span>
+        </div>
+      )}
+    </>
+  );
+}

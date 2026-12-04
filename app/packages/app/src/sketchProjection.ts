@@ -15,16 +15,46 @@ import {
   projectScreenToPlane,
   type PlaneFrame,
 } from '../../features/view-cube/src/index';
+import { resolveFacePlane, type BuiltFaceResults } from '../../features/sketch-on-face/src/index';
 
 export const CANVAS_PX_PER_MM = 4;
 
+let activeBuiltResults: BuiltFaceResults | null = null;
+
+/** Updates the built-feature cache used to resolve face-based sketch planes synchronously. */
+export function setActiveBuiltResults(built: BuiltFaceResults | null): void {
+  activeBuiltResults = built;
+}
+
+/** Resolves a plane node's live frame, including face-based planes from built feature output. */
+export function resolvePlaneNodeFrame(
+  doc: ProjectDocument,
+  planeId: string,
+  built?: BuiltFaceResults | null,
+): PlaneFrame {
+  const node = doc.nodes[planeId];
+  if (node?.kind !== 'plane') return XY_PLANE_FRAME;
+  if (node.source.kind === 'face') {
+    const resolved = resolveFacePlane(doc, built ?? activeBuiltResults, node.source);
+    if (resolved !== null) {
+      return planeFrameFromNode({
+        originMm: resolved.originMm,
+        normal: resolved.normal,
+        xAxis: resolved.xAxis,
+      });
+    }
+  }
+  return planeFrameFromNode(node);
+}
+
 /** Plane frame of the open sketch, or the XY origin frame when none is open. */
-export function getActivePlaneFrame(doc: ProjectDocument): PlaneFrame {
+export function getActivePlaneFrame(
+  doc: ProjectDocument,
+  built?: BuiltFaceResults | null,
+): PlaneFrame {
   const sketch = doc.activeSketchId !== null ? getSketchNode(doc, doc.activeSketchId) : undefined;
   if (!sketch) return XY_PLANE_FRAME;
-  const node = doc.nodes[sketch.planeId];
-  if (node?.kind !== 'plane') return XY_PLANE_FRAME;
-  return planeFrameFromNode(node);
+  return resolvePlaneNodeFrame(doc, sketch.planeId, built);
 }
 
 export function isActiveSketchNormal(camera: CameraState, doc: ProjectDocument): boolean {
@@ -40,7 +70,8 @@ function isDefaultXyFrame(frame: PlaneFrame): boolean {
     frame.xAxis.y === 0 &&
     frame.xAxis.z === 0 &&
     frame.origin.x === 0 &&
-    frame.origin.y === 0
+    frame.origin.y === 0 &&
+    frame.origin.z === 0
   );
 }
 

@@ -5,14 +5,18 @@ import type {
   BoundingBoxMm,
   ExportMeshFormat,
   ExtrudeRequest,
+  KernelFaceInfo,
   KernelHandleId,
   KernelMeshData,
+  KernelMeshFaceGroup,
   KernelShapeSummary,
   ProfileContourMm,
   ProfileHoleMm,
   ProfileLoopMm,
   TessellationQuality,
 } from '../protocol/types';
+import { matchFaceToRole, type FaceRoleCandidate } from '../rebuild/faceTagging';
+import { boxFaceSpecs, faceSpecPlane } from './faceGeometry';
 
 export type BoxComputation = {
   readonly boundingBoxMm: BoundingBoxMm;
@@ -262,76 +266,6 @@ export function computeBooleanBox(
   };
 }
 
-type FaceSpec = {
-  readonly normal: readonly [number, number, number];
-  readonly corners: readonly [
-    readonly [number, number, number],
-    readonly [number, number, number],
-    readonly [number, number, number],
-    readonly [number, number, number],
-  ];
-};
-
-function boxFaceSpecs(bbox: BoundingBoxMm): readonly FaceSpec[] {
-  const { min, max } = bbox;
-  return [
-    {
-      normal: [0, 0, 1],
-      corners: [
-        [min.x, min.y, max.z],
-        [max.x, min.y, max.z],
-        [max.x, max.y, max.z],
-        [min.x, max.y, max.z],
-      ],
-    },
-    {
-      normal: [0, 0, -1],
-      corners: [
-        [max.x, min.y, min.z],
-        [min.x, min.y, min.z],
-        [min.x, max.y, min.z],
-        [max.x, max.y, min.z],
-      ],
-    },
-    {
-      normal: [1, 0, 0],
-      corners: [
-        [max.x, min.y, max.z],
-        [max.x, min.y, min.z],
-        [max.x, max.y, min.z],
-        [max.x, max.y, max.z],
-      ],
-    },
-    {
-      normal: [-1, 0, 0],
-      corners: [
-        [min.x, min.y, min.z],
-        [min.x, min.y, max.z],
-        [min.x, max.y, max.z],
-        [min.x, max.y, min.z],
-      ],
-    },
-    {
-      normal: [0, 1, 0],
-      corners: [
-        [min.x, max.y, max.z],
-        [max.x, max.y, max.z],
-        [max.x, max.y, min.z],
-        [min.x, max.y, min.z],
-      ],
-    },
-    {
-      normal: [0, -1, 0],
-      corners: [
-        [min.x, min.y, min.z],
-        [max.x, min.y, min.z],
-        [max.x, min.y, max.z],
-        [min.x, min.y, max.z],
-      ],
-    },
-  ];
-}
-
 function lerpCorner(
   c00: readonly [number, number, number],
   c10: readonly [number, number, number],
@@ -351,24 +285,36 @@ function lerpCorner(
   ];
 }
 
-/** Tessellates an axis-aligned box into deterministic indexed triangles. */
+/** Tessellates an axis-aligned box into deterministic indexed triangles with faceGroups. */
 export function tessellateBox(
   handleId: KernelHandleId,
   bbox: BoundingBoxMm,
   quality: TessellationQuality,
+  faces?: readonly KernelFaceInfo[],
 ): KernelMeshData {
   const segs = quality === 'fine' ? 4 : quality === 'standard' ? 2 : 1;
-  const faces = boxFaceSpecs(bbox);
+  const faceSpecs = boxFaceSpecs(bbox);
+  const trisPerFace = segs * segs * 2;
   const vertsPerFace = (segs + 1) * (segs + 1);
-  const totalVerts = faces.length * vertsPerFace;
-  const totalTris = faces.length * segs * segs * 2;
+  const totalVerts = faceSpecs.length * vertsPerFace;
+  const totalTris = faceSpecs.length * trisPerFace;
   const positionsMm = new Float32Array(totalVerts * 3);
   const normals = new Float32Array(totalVerts * 3);
   const indices = new Uint32Array(totalTris * 3);
+  const faceGroups: KernelMeshFaceGroup[] = [];
+  const candidates: FaceRoleCandidate[] = [];
+  for (const f of faces ?? []) {
+    if (f.planar && f.role !== undefined && f.plane !== undefined) {
+      candidates.push({ role: f.role, plane: f.plane });
+    }
+  }
+  const usedRoles = new Set<string>();
 
   let vOffset = 0;
   let iOffset = 0;
-  for (const face of faces) {
+  for (let faceId = 0; faceId < faceSpecs.length; faceId += 1) {
+    const face = faceSpecs[faceId];
+    if (!face) continue;
     const faceBaseVertex = vOffset;
     const [c00, c10, c11, c01] = face.corners;
     for (let iy = 0; iy <= segs; iy += 1) {
@@ -390,6 +336,21 @@ export function tessellateBox(
         iOffset += 6;
       }
     }
+    const specInfo = faces?.find((f) => f.faceId === faceId);
+    const plane = specInfo?.plane ?? faceSpecPlane(face);
+    let role = specInfo?.role;
+    if (role === undefined && candidates.length > 0) {
+      role = matchFaceToRole(plane, candidates, usedRoles);
+      if (role !== undefined) usedRoles.add(role);
+    }
+    faceGroups.push({
+      start: faceId * trisPerFace,
+      count: trisPerFace,
+      faceId,
+      planar: specInfo?.planar ?? true,
+      ...(role !== undefined ? { role } : {}),
+      plane,
+    });
   }
 
   return {
@@ -399,6 +360,7 @@ export function tessellateBox(
     indices,
     triangleCount: totalTris,
     boundingBoxMm: bbox,
+    faceGroups,
   };
 }
 

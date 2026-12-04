@@ -53,7 +53,7 @@ export function rebuildSignature(doc: ProjectDocument): string {
   // Plane frames feed every profile, so moving a sketch plane rebuilds the extrudes built on it.
   const planes = Object.values(doc.nodes)
     .filter((node) => node.kind === 'plane')
-    .map((node) => [node.id, node.originMm, node.normal, node.xAxis]);
+    .map((node) => [node.id, node.originMm, node.normal, node.xAxis, node.source]);
   return JSON.stringify({
     active: doc.activeComponentId,
     rollback: component?.rollback ?? null,

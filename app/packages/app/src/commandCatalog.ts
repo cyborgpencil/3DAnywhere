@@ -21,6 +21,7 @@ export const COMMAND_CATALOG: readonly CommandEntry[] = [
     shortcut: BOOLEAN_FEATURE_MANIFEST.key.label,
   },
   { id: 'tool.move', label: 'Move', shortcut: 'G' },
+  { id: 'sketch.newOnFace', label: 'New sketch on face', shortcut: 'S' },
   { id: 'tool.measure', label: 'Measure', shortcut: 'M' },
   { id: 'sketch.construct', label: 'Toggle construction', shortcut: 'K' },
   { id: 'view.fitAll', label: 'Fit all', shortcut: 'F' },

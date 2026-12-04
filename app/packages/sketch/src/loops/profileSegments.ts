@@ -1,9 +1,9 @@
-import type { Vec2Mm } from '@3da/core';
+import type { NodeId, Vec2Mm } from '@3da/core';
 import { computeThreePointArc } from '../geometry/arcMath';
 import { roundCoordMm } from '../geometry/primitives';
 
 export type ProfileSegmentMm =
-  | { readonly kind: 'line'; readonly endMm: Vec2Mm }
+  | { readonly kind: 'line'; readonly endMm: Vec2Mm; readonly entityId?: NodeId | undefined }
   | { readonly kind: 'arc'; readonly midMm: Vec2Mm; readonly endMm: Vec2Mm }
   | { readonly kind: 'circle'; readonly centerMm: Vec2Mm; readonly radiusMm: number };
 
@@ -18,6 +18,7 @@ export type WalkSegmentEdge = {
   readonly endMm: Vec2Mm;
   readonly midMm?: Vec2Mm | undefined;
   readonly reversed: boolean;
+  readonly entityId?: NodeId | undefined;
 };
 
 const COLLINEAR_EPS = 1e-6;
@@ -54,7 +55,11 @@ export function buildSegmentsFromWalk(walk: readonly WalkSegmentEdge[]): Profile
         continue;
       }
     }
-    segmentsMm.push({ kind: 'line', endMm: travEnd });
+    segmentsMm.push({
+      kind: 'line',
+      endMm: travEnd,
+      ...(edge.entityId !== undefined ? { entityId: edge.entityId } : {}),
+    });
   }
   return { startMm, segmentsMm };
 }

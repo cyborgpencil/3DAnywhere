@@ -1,7 +1,6 @@
 import { useMemo, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react';
 import type { NodeId, ProjectDocument } from '@3da/core';
 import { OutlinerPanel } from '@3da/ui';
-import { lookAtPlaneFrame } from '../../../features/view-cube/src/index';
 import {
   buildOutlinerRows,
   setActiveComponentCommand,
@@ -9,6 +8,7 @@ import {
 } from '../../../features/3d-view/src/outliner';
 import type { AppRuntime } from '../runtime';
 import { getActivePlaneFrame } from '../sketchProjection';
+import { lookAtSketchFrame } from '../sketchViewCubeHandlers';
 import { buildOutlinerActions } from './outlinerActions';
 
 const FOLD_X = 376;
@@ -53,10 +53,9 @@ function selectNode(
   if (node?.kind === 'sketch') {
     runtime.store.dispatch(setActiveSketchCommand(nodeId));
     runtime.setLockedFace(null);
+    const nextDoc = runtime.store.getDocument();
     const camera = runtime.store.getCamera();
-    runtime.store.setCamera(
-      lookAtPlaneFrame(camera, getActivePlaneFrame(runtime.store.getDocument())),
-    );
+    runtime.store.setCamera(lookAtSketchFrame(camera, nextDoc, getActivePlaneFrame(nextDoc)));
   }
 }
 

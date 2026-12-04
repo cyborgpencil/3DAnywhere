@@ -22,6 +22,7 @@ function overlayCommandHandlers(
     readonly onExportProject: (() => void) | undefined;
     readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
     readonly onExtrudeShortcut: () => void;
+    readonly onSketchOnFace: () => boolean;
     readonly uiState: ReturnType<typeof useUiOverlayState>;
     readonly pad: ReturnType<typeof useNumberPadControls>;
     readonly step2: ReturnType<typeof useStep2Controller>;
@@ -67,6 +68,7 @@ function overlayCommandHandlers(
     },
     onMeasure: aux.startMeasure,
     onConstruct: aux.startConstruct,
+    onSketchOnFace: input.onSketchOnFace,
     onDesktopAction: (action: Parameters<typeof runDesktopAction>[1]) =>
       runDesktopAction(desktop, action),
     onAuxTap: (event: ToolEvent) => aux.onTap(event) || move.onTap(event),
@@ -94,6 +96,7 @@ export function overlayActionArgs(input: {
   readonly onExportProject: (() => void) | undefined;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly onExtrudeShortcut: () => void;
+  readonly onSketchOnFace: () => boolean;
   readonly uiState: ReturnType<typeof useUiOverlayState>;
   readonly pad: ReturnType<typeof useNumberPadControls>;
   readonly step2: ReturnType<typeof useStep2Controller>;

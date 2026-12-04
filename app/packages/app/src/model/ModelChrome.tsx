@@ -18,6 +18,7 @@ import {
 } from '../panels/LazyPanels';
 import type { MoveGizmoSession } from './useMoveGizmoSession';
 import { ExtrudeHandleChrome, type ExtrudeHandleBinding } from './ExtrudeHandleChrome';
+import { pickSolidElementAt } from './pickFaceAdapter';
 import { getLoadedWorldView, loadWorldView, type WorldViewModule } from '../world/worldViewLoader';
 
 /** Part-mode selection bar (Body / Vertex / Edge / Face, X-ray), shown when selecting. */
@@ -93,10 +94,10 @@ function pickAt(
   props: ModelSelectChromeProps,
   point: { readonly x: number; readonly y: number },
 ): ModelSelectionRef | null {
-  return mod.pickWorldSolid({
+  return pickSolidElementAt(mod, {
     camera: props.camera,
     viewport: props.viewport,
-    pointerPx: point,
+    point,
     solids: props.solids,
     filters: props.filters,
   });

@@ -384,6 +384,98 @@ describe('createFakeKernel', () => {
     expect(rolled.shapes[0]?.boundingBoxMm.min.x).toBe(0);
   });
 
+  it('tags cap and side planar faces for box extrude and marks curved cylinder faces non-planar', async () => {
+    const kernel = createFakeKernel();
+    const boxProfile: KernelProfile2D = {
+      id: 'sk-box',
+      closed: true,
+      boundsMm: { minX: 0, minY: 0, maxX: 20, maxY: 10 },
+      areaMm2: 200,
+      planeOriginMm: { x: 0, y: 0, z: 0 },
+      planeNormal: { x: 0, y: 0, z: 1 },
+      planeXAxis: { x: 1, y: 0, z: 0 },
+      loopsMm: [
+        {
+          pointsMm: [
+            { x: 0, y: 0 },
+            { x: 20, y: 0 },
+            { x: 20, y: 10 },
+            { x: 0, y: 10 },
+          ],
+          startMm: { x: 0, y: 0 },
+          segmentsMm: [
+            { kind: 'line', endMm: { x: 20, y: 0 }, entityId: 'l-1' },
+            { kind: 'line', endMm: { x: 20, y: 10 }, entityId: 'l-2' },
+            { kind: 'line', endMm: { x: 0, y: 10 }, entityId: 'l-3' },
+            { kind: 'line', endMm: { x: 0, y: 0 }, entityId: 'l-4' },
+          ],
+        },
+      ],
+    };
+    const circleProfile: KernelProfile2D = {
+      id: 'sk-cyl',
+      closed: true,
+      boundsMm: { minX: 0, minY: 0, maxX: 20, maxY: 20 },
+      areaMm2: 314,
+      planeOriginMm: { x: 0, y: 0, z: 0 },
+      planeNormal: { x: 0, y: 0, z: 1 },
+      planeXAxis: { x: 1, y: 0, z: 0 },
+      loopsMm: [
+        {
+          pointsMm: [
+            { x: 20, y: 10 },
+            { x: 10, y: 20 },
+            { x: 0, y: 10 },
+            { x: 10, y: 0 },
+          ],
+          startMm: { x: 20, y: 10 },
+          segmentsMm: [{ kind: 'circle', centerMm: { x: 10, y: 10 }, radiusMm: 10 }],
+        },
+      ],
+    };
+    const res = await kernel.rebuild({
+      profiles: { 'sk-box': boxProfile, 'sk-cyl': circleProfile },
+      features: [
+        {
+          id: 'ex-box',
+          name: 'Extrude 1',
+          suppressed: false,
+          kind: 'extrude',
+          sketchId: 'sk-box',
+          profileId: null,
+          distanceMm: 10,
+          direction: 'positive',
+        },
+        {
+          id: 'ex-cyl',
+          name: 'Extrude 2',
+          suppressed: false,
+          kind: 'extrude',
+          sketchId: 'sk-cyl',
+          profileId: null,
+          distanceMm: 10,
+          direction: 'positive',
+        },
+      ],
+    });
+    const boxRoles = res.featureReports[0]?.taggedFaces?.map((f) => f.role) ?? [];
+    expect([...boxRoles].sort()).toEqual([
+      'cap:end',
+      'cap:start',
+      'side:l-1',
+      'side:l-2',
+      'side:l-3',
+      'side:l-4',
+    ]);
+    const cylRoles = res.featureReports[1]?.taggedFaces?.map((f) => f.role) ?? [];
+    expect(cylRoles).toEqual(['cap:start', 'cap:end']);
+
+    const cylHandle = res.shapes[1]?.handleId ?? '';
+    const cylMesh = await kernel.tessellate({ handleId: cylHandle, quality: 'standard' });
+    expect(cylMesh.mesh.faceGroups?.some((g) => g.planar === false)).toBe(true);
+    expect(cylMesh.mesh.faceGroups?.find((g) => g.role === 'cap:end')?.planar).toBe(true);
+  });
+
   it('replays Boolean union, subtract, intersect, keepTools, disjoint compound warning, and rollback', async () => {
     const kernel = createFakeKernel();
     const profiles = {

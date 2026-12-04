@@ -21,6 +21,7 @@ export {
   SettingsMenu,
   ShortcutHelp,
   ShowMenu,
+  SketchFaceChrome,
   SnapMenu,
   ToolPill,
   ToolPopup,

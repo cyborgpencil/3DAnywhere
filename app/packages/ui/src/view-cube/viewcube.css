@@ -241,3 +241,75 @@
     font-size: 11px;
   }
 }
+
+.new-sketch-panel__face-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-height: 40px;
+  height: auto !important;
+  padding: 6px 8px;
+  text-align: left;
+}
+
+.new-sketch-panel__reason {
+  font: 500 11px/1.2 var(--font-sans, Inter, sans-serif);
+  color: var(--color-text-muted);
+}
+
+.sketch-face-outline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.sketch-plane-strip,
+.sketch-plane-error {
+  position: absolute;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: var(--color-popup, rgba(28, 31, 36, 0.92));
+  border: 1px solid var(--color-line, #3a3f46);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  font: 500 11.5px var(--font-sans, Inter, sans-serif);
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.sketch-plane-error {
+  border-color: var(--color-warn, #f59f00);
+  color: var(--color-warn, #ffd43b);
+}
+
+.sketch-plane-strip__btn {
+  min-height: 24px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--color-line, #3a3f46);
+  background: var(--color-input-bg, #1a1d21);
+  color: var(--color-text);
+  font: 600 11px var(--font-sans, Inter, sans-serif);
+  cursor: pointer;
+}
+
+.sketch-plane-strip__btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.sketch-plane-strip__btn:not(:disabled):hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}

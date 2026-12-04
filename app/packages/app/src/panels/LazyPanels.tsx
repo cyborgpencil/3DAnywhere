@@ -52,6 +52,7 @@ export const LazySelectionBar = makeLazyPanel('SelectionBar');
 export const LazySettingsMenu = makeLazyPanel('SettingsMenu');
 export const LazyShortcutHelp = makeLazyPanel('ShortcutHelp');
 export const LazyShowMenu = makeLazyPanel('ShowMenu');
+export const LazySketchFaceChrome = makeLazyPanel('SketchFaceChrome');
 export const LazySnapMenu = makeLazyPanel('SnapMenu');
 export const LazyToolPill = makeLazyPanel('ToolPill');
 export const LazyToolPopup = makeLazyPanel('ToolPopup');

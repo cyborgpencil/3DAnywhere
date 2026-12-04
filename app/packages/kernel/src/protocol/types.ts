@@ -54,7 +54,7 @@ export type ProfileBounds2DMm = {
 };
 
 export type ProfileSegmentMm =
-  | { readonly kind: 'line'; readonly endMm: Vec2Mm }
+  | { readonly kind: 'line'; readonly endMm: Vec2Mm; readonly entityId?: NodeId | undefined }
   | { readonly kind: 'arc'; readonly midMm: Vec2Mm; readonly endMm: Vec2Mm }
   | { readonly kind: 'circle'; readonly centerMm: Vec2Mm; readonly radiusMm: number };
 
@@ -85,6 +85,24 @@ export type KernelProfile2D = {
   readonly planeXAxis?: Vec3 | undefined;
 };
 
+export type KernelFacePlane = {
+  readonly originMm: Vec3Mm;
+  readonly normal: Vec3;
+  readonly xAxis: Vec3;
+};
+
+export type KernelFaceInfo = {
+  readonly faceId: number;
+  readonly role?: string | undefined;
+  readonly planar: boolean;
+  readonly plane?: KernelFacePlane | undefined;
+};
+
+export type KernelTaggedFace = {
+  readonly role: string;
+  readonly plane: KernelFacePlane;
+};
+
 export type KernelShapeSummary = {
   readonly handleId: KernelHandleId;
   readonly featureId: NodeId | null;
@@ -92,6 +110,7 @@ export type KernelShapeSummary = {
   readonly boundingBoxMm: BoundingBoxMm;
   readonly faceCount: number;
   readonly edgeCount: number;
+  readonly faces?: readonly KernelFaceInfo[] | undefined;
 };
 
 export type TessellationQuality = 'preview' | 'standard' | 'fine';
@@ -100,6 +119,9 @@ export type KernelMeshFaceGroup = {
   readonly start: number;
   readonly count: number;
   readonly faceId: number;
+  readonly role?: string | undefined;
+  readonly planar?: boolean | undefined;
+  readonly plane?: KernelFacePlane | undefined;
 };
 
 export type KernelMeshEdgeGroup = {
@@ -161,6 +183,7 @@ export type FeatureRebuildReport = {
   readonly handleId: KernelHandleId | null;
   readonly volumeMm3: number | null;
   readonly message?: string | undefined;
+  readonly taggedFaces?: readonly KernelTaggedFace[] | undefined;
 };
 
 export type RebuildResult = {

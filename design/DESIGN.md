@@ -369,6 +369,7 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 | Ctrl+C / Ctrl+V        | Copy / paste inside the app                                  |
 | Shift+G                | Toggle the drawn grid and grid snap                          |
 | Shift+S                | Toggle snapping                                              |
+| S                      | New sketch on selected face (Part mode; Spline when Sketch)  |
 
 - **Desktop SVG shortcuts (guess, 2026-12-01):** `Ctrl+I` imports an SVG into the active sketch, or a new XY sketch when none is active or Extrude is open. `Ctrl+Shift+E` exports the active sketch, or the Outliner selection when that is a sketch. Plain `E` stays Extrude. These two shortcuts and their menu rows are desktop only. Details are in §15.
 - **Command search:** a box that filters tools and commands by name. It opens from `/` or `Ctrl+K` and from **Settings**. Arrow keys move the highlight; Enter runs the highlighted command; Escape closes the box.
@@ -512,6 +513,8 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
   - Q25. Hole (frame `solid-09`): Type Simple first, with Counterbore and Countersink rows added in the same tool? Default: all three in v1, Simple selected.
   - Q26. Hole default diameter 6.40 mm (M6 clearance) and Depth Through all? Default: yes.
   - Q27. One Hole feature cuts all its points as one timeline row and one undo step, with the points stored in the face's plane? Default: yes.
+  - **Sketch on face guesses (2026-12-04, to confirm):** plane-only face naming (`1e-6` rad normal, `1e-4` mm offset) tagging `Extrude` and `Cut` planar faces with `cap:start`, `cap:end`, and `side:<sketch entity id>`; up to 4 rebuild convergence passes when upstream `Extrude` / `Cut` / `Move` changes shift downstream face-based sketch planes; key `S` creates a sketch on the selected face in Part mode only (unbound in Sketch mode / reserved for Spline); right-click `New sketch on face (S)` added on face selection; projected source boundary drawn as dashed white `#e9ecef` SVG reference outline; broken/suppressed/rolled-back source plane shows both the `Sketch plane` error strip and warning `StatusPill`; `Change…` plane re-pick UI deferred to a follow-up.
+
   - **Solid Boolean build guesses (2026-12-04, `feat/solid-tools-boolean`):**
     - Default Boolean operation is `Union` (first segmented button) when opening the card (`Union | Subtract | Intersect`), and `Keep tools` defaults to `Off`.
     - Live preview runs the real kernel Boolean via the existing `rebuild.preview` lane (matching Extrude); the `#ff8a3d` orange dashed tool wireframe ghost and canvas `Target`/`Tool` badges from `solid-02` are deferred to later renderer work.

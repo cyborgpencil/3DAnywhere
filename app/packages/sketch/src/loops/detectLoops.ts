@@ -294,6 +294,7 @@ export function extractPolygonProfiles(twoCoreEdges: readonly EdgeRecord[]): {
         endMm: item.edge.endMm,
         midMm: item.edge.arcMidMm,
         reversed: item.reversed,
+        entityId: item.edgeId,
       })),
     );
     const exactSignedArea = computeProfileSignedAreaMm2(pathSegments);

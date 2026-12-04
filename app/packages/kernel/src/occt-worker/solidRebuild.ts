@@ -16,6 +16,8 @@ import {
   movedShapeIndexes,
 } from '../rebuild/helpers';
 import { applySolidBoolean } from './solidBoolean';
+import { extractTaggedFaces } from '../rebuild/faceTagging';
+import { carryRolesAfterMove, tagExtrudeOrCutFaces } from './solidFaceTags';
 import { createExtrudedSolid, isSurfaceProfile } from './solidGeometry';
 import { requireShape, summarizeShape, type SolidSession } from './solidSession';
 
@@ -114,21 +116,26 @@ function buildFeatureSolid(
     featureId: feature.id,
   });
   if (feature.kind === 'extrude') {
-    const summary = summarizeShape(session, extruded, feature.id);
+    const rawSummary = summarizeShape(session, extruded, feature.id);
     if (isSurfaceProfile(profile)) {
       // A surface (open sketch at 0 mm) encloses no volume; OCCT's measure on a shell is meaningless.
-      return { ...summary, volumeMm3: 0 };
+      return { ...rawSummary, volumeMm3: 0 };
     }
     const check = defaultVolumeSanityCheck({
       op: 'extrude',
       featureId: feature.id,
       volumeBeforeMm3: 0,
-      volumeAfterMm3: summary.volumeMm3,
+      volumeAfterMm3: rawSummary.volumeMm3,
     });
     if (!check.ok) {
-      dropFailed(session, summary.handleId);
+      dropFailed(session, rawSummary.handleId);
       throw new KernelError('volume-check-failed', check.reason, feature.id);
     }
+    const summary: KernelShapeSummary = {
+      ...rawSummary,
+      faces: tagExtrudeOrCutFaces(extruded, feature, profile),
+    };
+    session.summaries.set(summary.handleId, summary);
     return summary;
   }
   const target = resolveCutTarget(feature, built, session.summaries);
@@ -136,18 +143,23 @@ function buildFeatureSolid(
   const volumeBefore = measureVolume(targetShape);
   const cutShape = targetShape.cut(extruded);
   extruded.delete();
-  const summary = summarizeShape(session, cutShape, feature.id);
+  const rawSummary = summarizeShape(session, cutShape, feature.id);
   const check = defaultVolumeSanityCheck({
     op: 'boolean',
     booleanOp: 'cut',
     featureId: feature.id,
     volumeBeforeMm3: volumeBefore,
-    volumeAfterMm3: summary.volumeMm3,
+    volumeAfterMm3: rawSummary.volumeMm3,
   });
   if (!check.ok) {
-    dropFailed(session, summary.handleId);
+    dropFailed(session, rawSummary.handleId);
     throw new KernelError('volume-check-failed', check.reason, feature.id);
   }
+  const summary: KernelShapeSummary = {
+    ...rawSummary,
+    faces: tagExtrudeOrCutFaces(cutShape, feature, profile),
+  };
+  session.summaries.set(summary.handleId, summary);
   return summary;
 }
 
@@ -186,12 +198,16 @@ function applySolidMove(
       continue;
     }
     const shape = requireShape(session, source.handleId, 'to move');
-    const summary = {
-      // replicad's translate() disposes `this`, so clone first to keep the cached upstream shape alive.
-      ...summarizeShape(session, shape.clone().translate(x, y, z), source.featureId),
+    // replicad's translate() disposes `this`, so clone first to keep the cached upstream shape alive.
+    const translated = shape.clone().translate(x, y, z);
+    const rawSummary = summarizeShape(session, translated, source.featureId);
+    const summary: KernelShapeSummary = {
+      ...rawSummary,
+      faces: carryRolesAfterMove(translated, source.faces, feature.deltaMm),
       // A surface keeps the 0 volume the extrude reported (OCCT's measure on a shell is not volume).
       ...(source.volumeMm3 === 0 ? { volumeMm3: 0 } : {}),
     };
+    session.summaries.set(summary.handleId, summary);
     session.rebuildCache.set(key, { handleId: summary.handleId, summary });
     built[index] = summary;
   }
@@ -241,6 +257,7 @@ function executeRebuild(
       session.rebuildCache.set(cacheKey, { handleId: shape.handleId, summary: shape });
     }
     replaceOrAppend(built, feature, shape);
+    const taggedFaces = extractTaggedFaces(shape.faces);
     reports.push({
       featureId: feature.id,
       status: 'ok',
@@ -248,6 +265,7 @@ function executeRebuild(
       cached: cached !== undefined,
       handleId: shape.handleId,
       volumeMm3: shape.volumeMm3,
+      ...(taggedFaces && taggedFaces.length > 0 ? { taggedFaces } : {}),
     });
     onProgress?.((i + 1) / Math.max(1, active.length));
   }

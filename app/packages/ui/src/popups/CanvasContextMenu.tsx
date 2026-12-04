@@ -29,6 +29,13 @@ export type CanvasContextActions = {
   readonly onDelete: () => void;
   readonly onToggleGrid: () => void;
   readonly onToggleSnap: () => void;
+  readonly sketchOnFace?:
+    | {
+        readonly enabled: boolean;
+        readonly reason?: string | undefined;
+        readonly onSketchOnFace: () => void;
+      }
+    | undefined;
 };
 
 function ContextMenuButton({
@@ -36,6 +43,7 @@ function ContextMenuButton({
   label,
   shortcut,
   disabled,
+  tooltip,
   onClose,
   onSelect,
 }: {
@@ -43,6 +51,7 @@ function ContextMenuButton({
   readonly label: string;
   readonly shortcut?: string | undefined;
   readonly disabled?: boolean | undefined;
+  readonly tooltip?: string | undefined;
   readonly onClose: () => void;
   readonly onSelect: () => void;
 }): ReactElement {
@@ -52,6 +61,7 @@ function ContextMenuButton({
       role="menuitem"
       className="cmenu__item"
       disabled={disabled}
+      title={tooltip}
       data-testid={testId}
       onClick={() => {
         onClose();
@@ -86,9 +96,10 @@ export function CanvasContextMenu(props: CanvasContextMenuProps): ReactElement {
     };
   }, [props]);
 
+  const selectionHeight = props.contextActions?.sketchOnFace ? 316 : 280;
   const pos = clampContextMenuPosition(
     props.position,
-    { width: 220, height: props.contextActions?.target === 'selection' ? 280 : 248 },
+    { width: 220, height: props.contextActions?.target === 'selection' ? selectionHeight : 248 },
     props.viewport,
   );
 
@@ -194,6 +205,19 @@ function SelectionContextItems(props: {
   const { actions } = props;
   return (
     <>
+      {actions.sketchOnFace ? (
+        <ContextMenuButton
+          testId="canvas-ctx-sketch-on-face"
+          label="New sketch on face"
+          shortcut="S"
+          disabled={!actions.sketchOnFace.enabled}
+          tooltip={
+            actions.sketchOnFace.enabled ? 'New sketch on face (S)' : actions.sketchOnFace.reason
+          }
+          onClose={props.onClose}
+          onSelect={actions.sketchOnFace.onSketchOnFace}
+        />
+      ) : null}
       <ContextMenuButton
         testId="canvas-ctx-move"
         label="Move"

@@ -11,4 +11,13 @@ export {
   type ProjectedCubeEdge,
   type ProjectedCubeFace,
 } from './cubeProjection';
-export { NewSketchPanel, type NewSketchPanelProps } from './NewSketchPanel';
+export {
+  NewSketchPanel,
+  type NewSketchPanelProps,
+  type SelectedFaceOption,
+} from './NewSketchPanel';
+export {
+  SketchFaceChrome,
+  type ProjectedFaceSegment,
+  type SketchFaceChromeProps,
+} from './SketchFaceChrome';

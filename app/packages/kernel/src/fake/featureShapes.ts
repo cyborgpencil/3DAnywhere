@@ -1,7 +1,14 @@
 import type { CutFeature, ExtrudeFeature, MoveFeature, NodeId } from '@3da/core';
 import { KernelError, type VolumeCheckContext, type VolumeSanityCheck } from '../api/types';
-import type { KernelHandleId, KernelProfile2D, KernelShapeSummary } from '../protocol/types';
+import type {
+  KernelHandleId,
+  KernelProfile2D,
+  KernelShapeSummary,
+  KernelTaggedFace,
+} from '../protocol/types';
+import { extractTaggedFaces, translateFaceInfos } from '../rebuild/faceTagging';
 import { movedShapeIndexes } from '../rebuild/helpers';
+import { buildFakeExtrudeFaces } from './faceGeometry';
 import { computeBooleanBox, computeExtrudeBox } from './geometry';
 
 /** The parts of the fake kernel state that building one feature shape needs. */
@@ -84,21 +91,28 @@ export function buildFeatureShape(
   cacheKey: string,
   builtShapes: readonly KernelShapeSummary[],
   state: FeatureShapeState,
-): KernelShapeSummary {
+): {
+  readonly shape: KernelShapeSummary;
+  readonly taggedFaces?: readonly KernelTaggedFace[] | undefined;
+} {
   const handleId = `fake-rebuild-${feature.id}-${cacheKey.slice(-8)}`;
-  const toolBox = computeExtrudeBox({
+  const toolReq = {
     profile,
     distanceMm: feature.distanceMm,
     direction: feature.direction,
     featureId: feature.id,
-  });
+    ...(profile.planeOriginMm ? { planeOriginMm: profile.planeOriginMm } : {}),
+  };
+  const toolBox = computeExtrudeBox(toolReq);
   if (feature.kind === 'extrude' && profile.surface === true) {
     // Open-sketch extrude at 0 mm thickness: a surface with no volume.
     return {
-      ...summarizeBox(handleId, feature.id, toolBox),
-      volumeMm3: 0,
-      faceCount: 1,
-      edgeCount: 4,
+      shape: {
+        ...summarizeBox(handleId, feature.id, toolBox),
+        volumeMm3: 0,
+        faceCount: 1,
+        edgeCount: 4,
+      },
     };
   }
   if (feature.kind === 'extrude') {
@@ -112,7 +126,11 @@ export function buildFeatureShape(
       },
       feature.id,
     );
-    return summarizeBox(handleId, feature.id, toolBox);
+    const faces = buildFakeExtrudeFaces(toolReq, toolBox.boundingBoxMm, false);
+    return {
+      shape: { ...summarizeBox(handleId, feature.id, toolBox), faces },
+      taggedFaces: extractTaggedFaces(faces),
+    };
   }
 
   const target = resolveCutTarget(feature, builtShapes, state.shapes);
@@ -129,13 +147,18 @@ export function buildFeatureShape(
     },
     feature.id,
   );
+  const cutFaces = buildFakeExtrudeFaces(toolReq, toolBox.boundingBoxMm, true);
   return {
-    handleId,
-    featureId: feature.id,
-    volumeMm3: cutResult.volumeMm3,
-    boundingBoxMm: cutResult.boundingBoxMm,
-    faceCount: target.faceCount + 4,
-    edgeCount: target.edgeCount + 8,
+    shape: {
+      handleId,
+      featureId: feature.id,
+      volumeMm3: cutResult.volumeMm3,
+      boundingBoxMm: cutResult.boundingBoxMm,
+      faceCount: target.faceCount + 4,
+      edgeCount: target.edgeCount + 8,
+      ...(target.faces ? { faces: target.faces } : {}),
+    },
+    taggedFaces: extractTaggedFaces(cutFaces),
   };
 }
 
@@ -156,6 +179,7 @@ export function applyFakeMove(
     if (source === undefined) continue;
     const key = `${cacheKey}>${source.handleId}`;
     const { min, max } = source.boundingBoxMm;
+    const movedFaces = translateFaceInfos(source.faces, feature.deltaMm);
     const moved: KernelShapeSummary = cache.get(key) ?? {
       ...source,
       handleId: `fake-move-${feature.id}-${source.handleId}`,
@@ -163,6 +187,7 @@ export function applyFakeMove(
         min: { x: min.x + x, y: min.y + y, z: min.z + z },
         max: { x: max.x + x, y: max.y + y, z: max.z + z },
       },
+      ...(movedFaces ? { faces: movedFaces } : {}),
     };
     cache.set(key, moved);
     builtShapes[index] = moved;

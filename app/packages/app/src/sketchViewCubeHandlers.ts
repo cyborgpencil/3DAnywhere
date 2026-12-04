@@ -5,8 +5,10 @@ import {
   setActiveSketchCommand,
   type BasePlaneName,
   type CameraProjection,
+  type CameraState,
   type InputModifiers,
   type NodeId,
+  type ProjectDocument,
 } from '@3da/core';
 import {
   applyFaceTapLock,
@@ -27,7 +29,12 @@ import {
   type LookAtSelectionRef,
   type LookAtSolid,
   type LookAtTarget,
+  type PlaneFrame,
 } from '../../features/view-cube/src/index';
+import {
+  buildCreateSketchOnFaceCommands,
+  type SelectedFaceEvaluation,
+} from '../../features/sketch-on-face/src/index';
 import type { AppRuntime } from './runtime';
 import { animateCameraTo, cancelCameraAnimation } from './cameraAnimation';
 import { CANVAS_PX_PER_MM, getActivePlaneFrame } from './sketchProjection';
@@ -47,13 +54,40 @@ function setCam(
   runtime.store.setCamera(next);
 }
 
+/** Looks at an active sketch frame, centering on the plane origin when face-based. */
+export function lookAtSketchFrame(
+  camera: CameraState,
+  doc: ProjectDocument,
+  frame: PlaneFrame,
+): CameraState {
+  const sketch = doc.activeSketchId !== null ? doc.nodes[doc.activeSketchId] : undefined;
+  const plane = sketch?.kind === 'sketch' ? doc.nodes[sketch.planeId] : undefined;
+  if (plane?.kind === 'plane' && plane.source.kind === 'face') {
+    const dx = camera.position.x - camera.target.x;
+    const dy = camera.position.y - camera.target.y;
+    const dz = camera.position.z - camera.target.z;
+    const centered: CameraState = {
+      ...camera,
+      target: frame.origin,
+      position: {
+        x: frame.origin.x + dx,
+        y: frame.origin.y + dy,
+        z: frame.origin.z + dz,
+      },
+    };
+    return lookAtPlaneFrame(centered, frame);
+  }
+  return lookAtPlaneFrame(camera, frame);
+}
+
 export function lookAtActiveSketch(runtime: AppRuntime): void {
   const cam = cameraWithProjection(
     runtime.store.getCamera(),
     'orthographic',
     runtime.getCanvasSize(),
   );
-  setCam(runtime, lookAtPlaneFrame(cam, getActivePlaneFrame(runtime.store.getDocument())));
+  const doc = runtime.store.getDocument();
+  setCam(runtime, lookAtSketchFrame(cam, doc, getActivePlaneFrame(doc)));
 }
 
 export function finishActiveSketch(runtime: AppRuntime): void {
@@ -68,6 +102,23 @@ export function createSketchOnBasePlane(runtime: AppRuntime, plane: BasePlaneNam
   if (!planeId) return;
   const id = runtime.nextId();
   runtime.store.dispatch(createSketchCommand({ id, planeId }));
+  runtime.setLockedFace(null);
+  lookAtActiveSketch(runtime);
+}
+
+/** Creates a sketch attached to a resolved planar solid face and looks at it. */
+export function createSketchOnFace(
+  runtime: AppRuntime,
+  evaluation: Extract<SelectedFaceEvaluation, { readonly ok: true }>,
+): void {
+  const created = buildCreateSketchOnFaceCommands(
+    runtime.store.getDocument(),
+    evaluation,
+    runtime.nextId,
+  );
+  for (const cmd of created.commands) {
+    runtime.store.dispatch(cmd);
+  }
   runtime.setLockedFace(null);
   lookAtActiveSketch(runtime);
 }

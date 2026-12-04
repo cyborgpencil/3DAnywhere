@@ -8,11 +8,8 @@ import type {
 } from '@3da/core';
 import type { SketchTopologyAnalysis } from '@3da/sketch';
 import type { RenderDimensionLeader, StaticDimensionOverlay, ViewportRect } from '@3da/ui';
-import {
-  XY_PLANE_FRAME,
-  planeFrameFromNode,
-  type PlaneFrame,
-} from '../../features/view-cube/src/index';
+import { XY_PLANE_FRAME, type PlaneFrame } from '../../features/view-cube/src/index';
+import { resolvePlaneNodeFrame } from './sketchProjection';
 import {
   buildConstraintIconOverlays,
   buildDimensionLeadersAndLabels,
@@ -40,8 +37,7 @@ export function constraintGlyphsInteractive(activeToolId: string | null): boolea
 }
 
 function planeFrameForSketch(doc: ProjectDocument, sketch: SketchNode): PlaneFrame {
-  const node = doc.nodes[sketch.planeId];
-  return node?.kind === 'plane' ? planeFrameFromNode(node) : XY_PLANE_FRAME;
+  return resolvePlaneNodeFrame(doc, sketch.planeId);
 }
 
 /** Active sketch while editing; every sketch when the "show dimensions" toggle is on. */

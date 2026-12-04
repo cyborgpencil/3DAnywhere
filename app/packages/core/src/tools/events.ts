@@ -100,6 +100,7 @@ export type AppActionId =
   | 'tool.extrude'
   | 'tool.boolean'
   | 'tool.move'
+  | 'sketch.newOnFace'
   | 'command.search'
   | 'tool.measure'
   | 'tool.construct'

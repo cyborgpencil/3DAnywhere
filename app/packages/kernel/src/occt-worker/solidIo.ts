@@ -43,14 +43,28 @@ export function tessellateStoredShape(
   const tolerance = deflectionMm(quality, linearDeflectionMm);
   const mesh = shape.mesh({ tolerance, angularTolerance: tolerance });
   const edges = shape.meshEdges({ tolerance, angularTolerance: tolerance });
+  const triangleCount = Math.floor(mesh.triangles.length / 3);
+  const faceById = new Map((summary?.faces ?? []).map((f) => [f.faceId, f]));
+  const maxGroupEnd = mesh.faceGroups.reduce((m, g) => Math.max(m, g.start + g.count), 0);
+  const groupDiv = maxGroupEnd > triangleCount ? 3 : 1;
   return {
     handleId,
     positionsMm: new Float32Array(mesh.vertices),
     normals: new Float32Array(mesh.normals),
     indices: new Uint32Array(mesh.triangles),
-    triangleCount: Math.floor(mesh.triangles.length / 3),
+    triangleCount,
     boundingBoxMm: summary?.boundingBoxMm ?? boxFromShape(shape),
-    faceGroups: mesh.faceGroups.map((g) => ({ start: g.start, count: g.count, faceId: g.faceId })),
+    faceGroups: mesh.faceGroups.map((g) => {
+      const info = faceById.get(g.faceId);
+      return {
+        start: Math.floor(g.start / groupDiv),
+        count: Math.floor(g.count / groupDiv),
+        faceId: g.faceId,
+        ...(info?.role !== undefined ? { role: info.role } : {}),
+        ...(info !== undefined ? { planar: info.planar } : {}),
+        ...(info?.plane !== undefined ? { plane: info.plane } : {}),
+      };
+    }),
     edgePositionsMm: new Float32Array(edges.lines),
     edgeGroups: edges.edgeGroups.map((g) => ({ start: g.start, count: g.count, edgeId: g.edgeId })),
   };

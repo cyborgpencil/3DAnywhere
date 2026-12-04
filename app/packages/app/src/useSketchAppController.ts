@@ -40,6 +40,7 @@ import {
 } from './useSketchNumberPad';
 import { useRailAndViewChrome } from './useSketchViewChrome';
 import { useStep2Controller } from './useStep2Controller';
+import { useSketchOnFace } from './sketch-on-face/useSketchOnFace';
 
 /** Closes the 3D gizmo or the Move card, whichever is open (true when one was open). */
 function cancelAnyMove(modelUi: ModelWorkspace, move: MoveSession): boolean {
@@ -183,6 +184,7 @@ function useUiOverlayWiring(
   onExportProject: (() => void) | undefined,
   showToast: (text: string, tone?: 'success' | 'warn') => void,
   onExtrudeShortcut: () => void,
+  onSketchOnFace: () => boolean,
   move: MoveSession,
 ) {
   const uiState = useUiOverlayState();
@@ -214,6 +216,7 @@ function useUiOverlayWiring(
       onExportProject,
       showToast,
       onExtrudeShortcut,
+      onSketchOnFace,
       uiState,
       pad,
       step2,
@@ -281,8 +284,10 @@ function useControllerScreenProps(deps: {
   readonly deviceUi: ReturnType<typeof useDeviceUiSettings>;
   readonly modeHandlers: ReturnType<typeof useModeAndTabHandlers>;
   readonly move: MoveSession;
+  readonly sketchOnFace: ReturnType<typeof useSketchOnFace>;
 }) {
   const { runtime, rt, activeTool, step2, ui, modelUi, outliner, files, uiMode, move } = deps;
+  const { sketchOnFace } = deps;
   const vm = viewportModelFor(rt, step2, ui, move.pickedIds);
   const visibleToolLabel =
     activeTool && activeTool.rail.group !== 'hidden' ? rt.toolSnapshot.activeToolLabel : null;
@@ -294,6 +299,8 @@ function useControllerScreenProps(deps: {
     setOpenMenu: ui.setOpenMenu,
     uiMode,
     railCallbacks,
+    selectedFace: sketchOnFace.selectedFaceOption,
+    onCreateSketchOnFace: sketchOnFace.onCreateSketchOnFace,
     showToast: deps.showToast,
     solids: modelUi.solids,
     selectedSolids: modelUi.selectedSolids,
@@ -330,6 +337,7 @@ function useControllerScreenProps(deps: {
     onChangeMenuTransparency: deps.deviceUi.setMenuTransparency,
     ...deps.modeHandlers,
     ...desktopAssembleFields(modelUi, deps.showToast),
+    sketchOnFaceContext: sketchOnFace.contextMenuOption,
   });
   return composeModelScreenProps(
     { ...assembled, commandSearch: commandSearchFor(ui, rt.viewport.width >= 1000) },
@@ -339,7 +347,34 @@ function useControllerScreenProps(deps: {
     outliner,
     files,
     move,
+    sketchOnFace.faceChrome,
+    sketchOnFace.facePlaneError,
   );
+}
+
+function useSketchOnFaceFor(
+  runtime: AppRuntime,
+  rt: ReturnType<typeof useRuntimeSubscriptions>,
+  uiMode: 'sketch' | 'part',
+  modelUi: ModelWorkspace,
+  move: MoveSession,
+  ui: ReturnType<typeof useUiOverlayWiring>,
+  showToast: (text: string, tone?: 'success' | 'warn') => void,
+) {
+  return useSketchOnFace({
+    runtime,
+    doc: rt.doc,
+    camera: rt.camera,
+    viewport: rt.viewport,
+    uiMode,
+    extrudeOpen: modelUi.extrudeOpen,
+    moveOpen: modelUi.moveGizmo.open || move.open,
+    built: modelUi.lastRebuild ?? null,
+    builtMeshes: modelUi.builtMeshes ?? [],
+    selectedSolids: modelUi.selectedSolids,
+    setOpenMenu: ui.setOpenMenu,
+    showToast,
+  });
 }
 
 function runExtrudeShortcut(
@@ -387,6 +422,7 @@ export function useSketchAppController(
     activeTool?.params.filter((p) => p.kind !== 'boolean' && p.kind !== 'enum').map((p) => p.key) ??
     [];
   const extrudeShortcutRef = useRef<() => void>(() => undefined);
+  const sketchOnFaceShortcutRef = useRef<() => boolean>(() => false);
   const ui = useUiOverlayWiring(
     runtime,
     rt,
@@ -400,11 +436,14 @@ export function useSketchAppController(
     () => {
       extrudeShortcutRef.current();
     },
+    () => sketchOnFaceShortcutRef.current(),
     move,
   );
   extrudeShortcutRef.current = () => {
     runExtrudeShortcut(runtime, modelUi, ui.pad, ui.setOpenMenu);
   };
+  const sketchOnFace = useSketchOnFaceFor(runtime, rt, uiMode, modelUi, move, ui, showToast);
+  sketchOnFaceShortcutRef.current = sketchOnFace.onCreateSketchOnFace;
   const lastEditedRef = useLastEditedSketchTracker(rt.doc.id, rt.doc.activeSketchId);
   const modeHandlers = useModeAndTabHandlers({
     runtime,
@@ -430,6 +469,7 @@ export function useSketchAppController(
     uiMode,
     deviceUi,
     modeHandlers,
+    sketchOnFace,
     move,
   });
 }

@@ -5,7 +5,13 @@ import {
   type NodeId,
   type ProjectDocument,
 } from '@3da/core';
-import type { Kernel, KernelMeshData, RebuildResult, TessellationQuality } from '@3da/kernel';
+import type {
+  Kernel,
+  KernelMeshData,
+  KernelProfile2D,
+  RebuildResult,
+  TessellationQuality,
+} from '@3da/kernel';
 import { getLoadedModelEngine, loadModelEngine } from './modelEngineLoader';
 
 export type BodyMeshView = {
@@ -77,6 +83,45 @@ function isStale(state: RebuildState, mine: number, kind: 'commit' | 'preview'):
   );
 }
 
+function profilesPlaneSignature(profiles: Readonly<Record<string, KernelProfile2D>>): string {
+  return JSON.stringify(
+    Object.entries(profiles)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([id, p]) => [id, p.planeOriginMm, p.planeNormal, p.planeXAxis]),
+  );
+}
+
+async function runConvergedRebuild(args: {
+  readonly engine: NonNullable<ReturnType<typeof getLoadedModelEngine>>;
+  readonly kernel: Kernel;
+  readonly doc: ProjectDocument;
+  readonly features: readonly Feature[];
+  readonly rollback: Parameters<Kernel['rebuild']>[0]['rollback'];
+  readonly initialBuilt: RebuildResult | null;
+  readonly lane: 'commit' | 'preview';
+  readonly isStaleNow: () => boolean;
+}): Promise<RebuildResult> {
+  let input = args.engine.prepareKernelInput(args.doc, args.features, args.initialBuilt);
+  let prevSig = profilesPlaneSignature(input.profiles);
+  let result = await args.kernel.rebuild(
+    { features: input.features, profiles: input.profiles, rollback: args.rollback },
+    { lane: args.lane },
+  );
+  for (let pass = 0; pass < 3; pass += 1) {
+    if (args.isStaleNow() || result.status !== 'ok') break;
+    const nextInput = args.engine.prepareKernelInput(args.doc, args.features, result);
+    const nextSig = profilesPlaneSignature(nextInput.profiles);
+    if (nextSig === prevSig) break;
+    input = nextInput;
+    prevSig = nextSig;
+    result = await args.kernel.rebuild(
+      { features: input.features, profiles: input.profiles, rollback: args.rollback },
+      { lane: args.lane },
+    );
+  }
+  return result;
+}
+
 async function committedRebuild(
   state: RebuildState,
   store: DocumentStore,
@@ -98,11 +143,16 @@ async function committedRebuild(
   const doc = store.getDocument();
   const component = getComponentNode(doc, doc.activeComponentId);
   const features = activeFeatures(doc);
-  const input = engine.prepareKernelInput(doc, features);
-  const result = await kernel.rebuild(
-    { features: input.features, profiles: input.profiles, rollback: component?.rollback },
-    { lane: 'commit' },
-  );
+  const result = await runConvergedRebuild({
+    engine,
+    kernel,
+    doc,
+    features,
+    rollback: component?.rollback,
+    initialBuilt: state.lastResult,
+    lane: 'commit',
+    isStaleNow: () => isStale(state, mine, 'commit'),
+  });
   if (isStale(state, mine, 'commit')) return result;
   state.lastResult = result;
   state.errorMessage = result.error?.message ?? null;
@@ -140,11 +190,16 @@ async function previewRebuild(
   }
   const doc = store.getDocument();
   const component = getComponentNode(doc, doc.activeComponentId);
-  const input = engine.prepareKernelInput(doc, features);
-  const result = await kernel.rebuild(
-    { features: input.features, profiles: input.profiles, rollback: component?.rollback },
-    { lane: 'preview' },
-  );
+  const result = await runConvergedRebuild({
+    engine,
+    kernel,
+    doc,
+    features,
+    rollback: component?.rollback,
+    initialBuilt: state.lastResult,
+    lane: 'preview',
+    isStaleNow: () => isStale(state, mine, 'preview'),
+  });
   if (isStale(state, mine, 'preview')) {
     return state.previewMeshes ?? [];
   }

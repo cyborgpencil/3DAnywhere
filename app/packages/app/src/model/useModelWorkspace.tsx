@@ -9,6 +9,7 @@ import {
   type NodeId,
   type ProjectDocument,
 } from '@3da/core';
+import type { RebuildResult } from '@3da/kernel';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type {
   MoveFieldKey,
@@ -28,6 +29,7 @@ import {
   subscribeImportedBodies,
 } from '../files/importRegistry';
 import type { AppRuntime } from '../runtime';
+import { setActiveBuiltResults } from '../sketchProjection';
 import { loadModelEngine } from './modelEngineLoader';
 import {
   buildModelWorkspaceView,
@@ -81,6 +83,8 @@ export type ModelWorkspace = {
   readonly kernelStatus: 'idle' | 'loading' | 'ready' | 'error';
   readonly kernelError: string | null;
   readonly onRetryKernel: () => void;
+  readonly builtMeshes?: readonly BodyMeshView[] | undefined;
+  readonly lastRebuild?: RebuildResult | null | undefined;
 };
 
 function toWorldSolids(
@@ -164,6 +168,7 @@ function useAutoRebuild(
   doc: ProjectDocument,
   rebuild: { readonly rebuild: (lane: 'standard') => Promise<unknown> },
   featureCount: number,
+  lastRebuild: RebuildResult | null,
 ): void {
   const last = useRef<RebuildTrigger>({ signature: '', featureCount: 0 });
   useEffect(() => {
@@ -172,6 +177,12 @@ function useAutoRebuild(
     last.current = next;
     if (run) void rebuild.rebuild('standard');
   }, [doc, rebuild, featureCount]);
+  useEffect(() => {
+    setActiveBuiltResults(lastRebuild);
+    return () => {
+      setActiveBuiltResults(null);
+    };
+  }, [lastRebuild]);
 }
 
 function componentHasBodyExcept(
@@ -280,6 +291,8 @@ function packModelWorkspace(deps: {
     selectMode: s.selectMode,
     xray: s.xray,
     setSelectedSolids: s.setSelectedSolids,
+    builtMeshes: s.preview ?? s.meshes,
+    lastRebuild: s.lastResult,
     appMode: s.appMode,
     setAppMode: s.setAppMode,
     onSelectMode: s.onSelectMode,
@@ -428,7 +441,7 @@ export function useModelWorkspace(
   const draftSketchOpen = sketchIsOpen(runtime, sketchId);
   // Move rows alone never start the kernel: only extrude and cut features build solids.
   const geometryCount = features.filter((feature) => feature.kind !== 'move').length;
-  useAutoRebuild(s.doc, s.model.rebuild, geometryCount);
+  useAutoRebuild(s.doc, s.model.rebuild, geometryCount, s.lastResult);
   useModelEngineStart(s.doc.activeSketchId, s.appMode, s.model.kernelHandle);
 
   const imported = useSyncExternalStore(subscribeImportedBodies, getImportedBodies);

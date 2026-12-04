@@ -161,7 +161,10 @@ export function StatusPill(props: StatusPillProps): ReactElement {
     modClass = kernel.modClass;
     content = kernel.content;
   } else if (props.hint) {
-    const isWarn = props.hint.startsWith('Conflict') || props.hint.startsWith('Blocked');
+    const isWarn =
+      props.hint.startsWith('Conflict') ||
+      props.hint.startsWith('Blocked') ||
+      props.hint.startsWith('Sketch plane');
     if (isWarn) {
       modClass = ' status-pill--warn';
     }

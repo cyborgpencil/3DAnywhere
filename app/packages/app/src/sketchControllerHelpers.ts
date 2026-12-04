@@ -15,18 +15,14 @@ import type {
   ToastMessage,
   useBackNavigation,
 } from '@3da/ui';
-import {
-  defaultIsoCamera,
-  lookAtPlaneFrame,
-  type LookAtSolid,
-} from '../../features/view-cube/src/index';
+import { defaultIsoCamera, type LookAtSolid } from '../../features/view-cube/src/index';
 import { describeBlockedMove, type IdleNodeSnapshot } from '../../features/close-gap/src/index';
 import { findSketchForExtrude } from '../../features/extrude/src/index';
 import { jumpCameraTo } from './cameraAnimation';
 import type { AppRuntime } from './runtime';
 import { getActiveSketchFromDoc } from './sketchOverlayBuilders';
 import { getActivePlaneFrame } from './sketchProjection';
-import { applyFitAll, createSketchOnBasePlane } from './sketchViewCubeHandlers';
+import { applyFitAll, createSketchOnBasePlane, lookAtSketchFrame } from './sketchViewCubeHandlers';
 import { buildActiveToolPanelProps } from './sketchViewModel';
 import type { PendingLeave, useNumberPadControls } from './useSketchNumberPad';
 import type { useStep2Controller } from './useStep2Controller';
@@ -317,7 +313,10 @@ export function activateSketchView(runtime: AppRuntime, sketchId: NodeId): void 
   }
   runtime.setLockedFace(null);
   const nextDoc = runtime.store.getDocument();
-  jumpCameraTo(runtime, lookAtPlaneFrame(runtime.store.getCamera(), getActivePlaneFrame(nextDoc)));
+  jumpCameraTo(
+    runtime,
+    lookAtSketchFrame(runtime.store.getCamera(), nextDoc, getActivePlaneFrame(nextDoc)),
+  );
 }
 
 function buildResolvedActivePanel(deps: {

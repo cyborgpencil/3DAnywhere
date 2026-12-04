@@ -13,14 +13,8 @@ import {
   computeDimensionGeometry,
   detectSketchProfiles,
 } from '@3da/sketch';
-import {
-  XY_PLANE_FRAME,
-  cameraBasis,
-  planeFrameFromNode,
-  sketchToWorld,
-  type PlaneFrame,
-} from '../../features/view-cube/src/index';
-import { CANVAS_PX_PER_MM, projectSketchToCanvas } from './sketchProjection';
+import { cameraBasis, sketchToWorld, type PlaneFrame } from '../../features/view-cube/src/index';
+import { CANVAS_PX_PER_MM, projectSketchToCanvas, resolvePlaneNodeFrame } from './sketchProjection';
 
 export type HarnessOverlayAnchor = {
   readonly id: string;
@@ -45,8 +39,7 @@ const EMPTY_OVERLAYS: HarnessOverlaySnapshot = {
 };
 
 function planeFrameForSketch(doc: ProjectDocument, sketch: SketchNode): PlaneFrame {
-  const node = doc.nodes[sketch.planeId];
-  return node?.kind === 'plane' ? planeFrameFromNode(node) : XY_PLANE_FRAME;
+  return resolvePlaneNodeFrame(doc, sketch.planeId);
 }
 
 function dotVec(a: Vec3, b: Vec3): number {

@@ -9,6 +9,7 @@ import type {
 import {
   ViewCubeCluster,
   type OpenMenuKind,
+  type SelectedFaceOption,
   type ViewCubeFace,
   type ViewToolsProps,
 } from '@3da/ui';
@@ -69,7 +70,9 @@ function renderViewChrome(deps: {
   readonly viewport: { readonly width: number; readonly height: number };
   readonly viewTools: ViewToolsProps;
   readonly newSketchOpen: boolean;
+  readonly selectedFace?: SelectedFaceOption | undefined;
   readonly onCreateSketchOnPlane: (plane: 'XY' | 'XZ' | 'YZ') => void;
+  readonly onCreateSketchOnFace?: (() => void) | undefined;
   readonly onCloseNewSketch: () => void;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
   readonly cubeDragCameraRef: { current: CameraState | null };
@@ -105,7 +108,9 @@ function renderViewChrome(deps: {
         <LazyNewSketchPanel
           viewport={deps.viewport}
           top={96}
+          selectedFace={deps.selectedFace}
           onChooseBasePlane={deps.onCreateSketchOnPlane}
+          onChooseSelectedFace={deps.onCreateSketchOnFace}
           onCancel={deps.onCloseNewSketch}
         />
       ) : null}
@@ -124,7 +129,9 @@ export function useSketchViewChrome(deps: {
   readonly viewMode: 'sketch' | '3d-view';
   readonly uiMode?: 'sketch' | 'part' | undefined;
   readonly newSketchOpen: boolean;
+  readonly selectedFace?: SelectedFaceOption | undefined;
   readonly onCreateSketchOnPlane: (plane: 'XY' | 'XZ' | 'YZ') => void;
+  readonly onCreateSketchOnFace?: (() => void) | undefined;
   readonly onCloseNewSketch: () => void;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly solids?: readonly WorldSolidMesh[] | undefined;
@@ -172,7 +179,9 @@ export function useSketchViewChrome(deps: {
     viewport,
     viewTools,
     newSketchOpen: deps.newSketchOpen,
+    selectedFace: deps.selectedFace,
     onCreateSketchOnPlane: deps.onCreateSketchOnPlane,
+    onCreateSketchOnFace: deps.onCreateSketchOnFace,
     onCloseNewSketch: deps.onCloseNewSketch,
     onButtonHint: deps.onButtonHint,
     cubeDragCameraRef,
@@ -296,6 +305,8 @@ export type RailAndViewChromeDeps = {
   readonly railCallbacks: {
     readonly onCreateSketchOnPlane: (plane: 'XY' | 'XZ' | 'YZ') => void;
   };
+  readonly selectedFace?: SelectedFaceOption | undefined;
+  readonly onCreateSketchOnFace?: (() => void) | undefined;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly solids?: readonly WorldSolidMesh[] | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
@@ -331,6 +342,9 @@ export function useRailAndViewChrome(deps: RailAndViewChromeDeps): RailAndViewCh
     deps.rt.doc.units,
     hideCursor,
   );
+  const closeMenu = () => {
+    deps.setOpenMenu('none');
+  };
   const chrome = useSketchViewChrome({
     runtime: deps.runtime,
     doc: deps.rt.doc,
@@ -346,16 +360,14 @@ export function useRailAndViewChrome(deps: RailAndViewChromeDeps): RailAndViewCh
     cursorReadout,
     openMenu: deps.openMenu,
     selectBox: live.selection.box,
-    onCloseMenu: () => {
-      deps.setOpenMenu('none');
-    },
+    onCloseMenu: closeMenu,
     viewMode,
     uiMode: deps.uiMode,
     newSketchOpen: deps.openMenu === 'new-sketch',
+    selectedFace: deps.selectedFace,
     onCreateSketchOnPlane: deps.railCallbacks.onCreateSketchOnPlane,
-    onCloseNewSketch: () => {
-      deps.setOpenMenu('none');
-    },
+    onCreateSketchOnFace: deps.onCreateSketchOnFace,
+    onCloseNewSketch: closeMenu,
     showToast: deps.showToast,
     solids: deps.solids,
     selectedSolids: deps.selectedSolids,
@@ -365,9 +377,9 @@ export function useRailAndViewChrome(deps: RailAndViewChromeDeps): RailAndViewCh
   });
   return {
     viewMode,
+    cursorReadout,
     canvasUnderlay: chrome.canvasUnderlay,
     viewChrome: chrome.viewChrome,
     viewTools: chrome.viewTools,
-    cursorReadout: chrome.cursorReadout,
   };
 }

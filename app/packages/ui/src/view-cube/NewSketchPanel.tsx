@@ -6,10 +6,16 @@ import { POPUP_LEFT } from '../shell/layout';
 import '../popups/popups.css';
 import './viewcube.css';
 
+export type SelectedFaceOption =
+  | { readonly enabled: true; readonly label: string }
+  | { readonly enabled: false; readonly reason: string };
+
 export type NewSketchPanelProps = {
   readonly viewport: ViewportSize;
   readonly top: number;
+  readonly selectedFace?: SelectedFaceOption | undefined;
   readonly onChooseBasePlane: (plane: BasePlaneName) => void;
+  readonly onChooseSelectedFace?: (() => void) | undefined;
   readonly onCancel: () => void;
 };
 
@@ -45,9 +51,27 @@ export function NewSketchPanel(props: NewSketchPanelProps): ReactElement {
       </div>
       <div className="new-sketch-panel__sec">FACE OR PLANE</div>
       <div className="new-sketch-panel__row">
-        <span className="btn-tip-slot" data-tooltip="Use selected face: coming later">
-          <button type="button" disabled data-testid="new-sketch-use-face">
-            Use selected face
+        <span
+          className="btn-tip-slot"
+          data-tooltip={
+            props.selectedFace?.enabled
+              ? `Sketch on ${props.selectedFace.label} (S)`
+              : `Selected face: ${props.selectedFace?.reason ?? 'pick a planar face'}`
+          }
+        >
+          <button
+            type="button"
+            className="new-sketch-panel__face-btn"
+            disabled={!props.selectedFace?.enabled}
+            data-testid="new-sketch-use-face"
+            onClick={props.onChooseSelectedFace}
+          >
+            <span>Selected face</span>
+            <span className="new-sketch-panel__reason">
+              {props.selectedFace?.enabled
+                ? props.selectedFace.label
+                : (props.selectedFace?.reason ?? 'pick a planar face')}
+            </span>
           </button>
         </span>
       </div>
@@ -59,8 +83,8 @@ export function NewSketchPanel(props: NewSketchPanelProps): ReactElement {
         </span>
       </div>
       <p className="new-sketch-panel__note">
-        Use selected face and Add plane (offset / at angle / 3 nodes) come later, once a face or
-        plane can be picked. Fillet, chamfer, hole, and combine stay held.
+        Pick a planar face on a solid or choose a base plane. Add plane (offset / at angle / 3
+        nodes) comes later.
       </p>
     </div>
   );

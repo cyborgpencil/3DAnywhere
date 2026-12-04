@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Tool } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
-import type { BottomTabItem, RailToolItem, SketchScreenProps } from '@3da/ui';
+import type { BottomTabItem, CanvasContextActions, RailToolItem, SketchScreenProps } from '@3da/ui';
 import {
   classifyContextTarget,
   clipboardHasItems,
@@ -69,6 +69,7 @@ export type AssembleSketchScreenDeps = {
   readonly selectedSolids: readonly ModelSelectionRef[];
   readonly setSelectedSolids: (fn: (current: ModelSelectionRef[]) => ModelSelectionRef[]) => void;
   readonly extrudeOpen: boolean;
+  readonly sketchOnFaceContext?: CanvasContextActions['sketchOnFace'] | undefined;
 };
 
 function canvasContextBindings(
@@ -117,6 +118,7 @@ function canvasContextBindings(
       onToggleSnap: () => {
         toggleDesktopSnap(deps.runtime);
       },
+      sketchOnFace: deps.sketchOnFaceContext,
     },
   };
 }

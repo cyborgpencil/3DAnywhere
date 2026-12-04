@@ -85,7 +85,7 @@ describe('resolveKeyAction', () => {
       { key: 'F1', mods: NO_MODS, editable: false, expected: 'help.shortcuts' },
       { key: 'g', mods: { ...NO_MODS, shift: true }, editable: false, expected: 'view.toggleGrid' },
       { key: 's', mods: { ...NO_MODS, shift: true }, editable: false, expected: 'view.toggleSnap' },
-      { key: 's', mods: NO_MODS, editable: false, expected: null },
+      { key: 's', mods: NO_MODS, editable: false, expected: 'sketch.newOnFace' },
       { key: 'c', mods: { ...NO_MODS, ctrl: true }, editable: true, expected: null },
       { key: 'F1', mods: NO_MODS, editable: true, expected: null },
       { key: 'k', mods: NO_MODS, editable: true, expected: null },

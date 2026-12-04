@@ -372,6 +372,128 @@ describe('OcctWorkerKernel', () => {
     disposeSolidSession(session);
   }, 30_000);
 
+  it('tags planar cap and side faces on real OCCT Extrude and Cut shapes', async () => {
+    setOC(await initOpenCascade());
+    const session = createSolidSession();
+    const boxProfile: KernelProfile2D = {
+      id: 'sk-box',
+      closed: true,
+      boundsMm: { minX: 0, minY: 0, maxX: 40, maxY: 30 },
+      planeOriginMm: { x: 0, y: 0, z: 0 },
+      planeNormal: { x: 0, y: 0, z: 1 },
+      planeXAxis: { x: 1, y: 0, z: 0 },
+      loopsMm: [
+        {
+          pointsMm: [
+            { x: 0, y: 0 },
+            { x: 40, y: 0 },
+            { x: 40, y: 30 },
+            { x: 0, y: 30 },
+          ],
+          startMm: { x: 0, y: 0 },
+          segmentsMm: [
+            { kind: 'line', endMm: { x: 40, y: 0 }, entityId: 'e-bottom' },
+            { kind: 'line', endMm: { x: 40, y: 30 }, entityId: 'e-right' },
+            { kind: 'line', endMm: { x: 0, y: 30 }, entityId: 'e-top' },
+            { kind: 'line', endMm: { x: 0, y: 0 }, entityId: 'e-left' },
+          ],
+        },
+      ],
+    };
+    const cutProfile: KernelProfile2D = {
+      id: 'sk-cut',
+      closed: true,
+      boundsMm: { minX: 10, minY: 10, maxX: 30, maxY: 20 },
+      planeOriginMm: { x: 0, y: 0, z: 10 },
+      planeNormal: { x: 0, y: 0, z: 1 },
+      planeXAxis: { x: 1, y: 0, z: 0 },
+      loopsMm: [
+        {
+          pointsMm: [
+            { x: 10, y: 10 },
+            { x: 30, y: 10 },
+            { x: 30, y: 20 },
+            { x: 10, y: 20 },
+          ],
+          startMm: { x: 10, y: 10 },
+          segmentsMm: [
+            { kind: 'line', endMm: { x: 30, y: 10 }, entityId: 'c-1' },
+            { kind: 'line', endMm: { x: 30, y: 20 }, entityId: 'c-2' },
+            { kind: 'line', endMm: { x: 10, y: 20 }, entityId: 'c-3' },
+            { kind: 'line', endMm: { x: 10, y: 10 }, entityId: 'c-4' },
+          ],
+        },
+      ],
+    };
+    const res1 = runRebuild(session, {
+      profiles: { 'sk-box': boxProfile },
+      features: [
+        {
+          id: 'ex-1',
+          name: 'Extrude 1',
+          suppressed: false,
+          kind: 'extrude',
+          sketchId: 'sk-box',
+          profileId: null,
+          distanceMm: 10,
+          direction: 'positive',
+        },
+      ],
+    });
+    expect(res1.status).toBe('ok');
+    const roles1 = res1.featureReports[0]?.taggedFaces?.map((f) => f.role) ?? [];
+    expect(roles1).toContain('cap:start');
+    expect(roles1).toContain('cap:end');
+    expect(roles1).toContain('side:e-bottom');
+    expect(roles1).toContain('side:e-right');
+    expect(roles1).toContain('side:e-top');
+    expect(roles1).toContain('side:e-left');
+
+    const handle1 = res1.shapes[0]?.handleId ?? '';
+    const mesh1 = tessellateStoredShape(session, handle1, 'standard');
+    const endGroup = mesh1.faceGroups?.find((g) => g.role === 'cap:end');
+    expect(endGroup?.planar).toBe(true);
+    expect(endGroup?.plane?.originMm.z).toBeCloseTo(10, 4);
+    expect(endGroup?.plane?.normal).toEqual({ x: 0, y: 0, z: 1 });
+    const maxGroupEnd = (mesh1.faceGroups ?? []).reduce(
+      (acc, g) => Math.max(acc, g.start + g.count),
+      0,
+    );
+    expect(maxGroupEnd).toBeLessThanOrEqual(mesh1.triangleCount);
+
+    const res2 = runRebuild(session, {
+      profiles: { 'sk-box': boxProfile, 'sk-cut': cutProfile },
+      features: [
+        {
+          id: 'ex-1',
+          name: 'Extrude 1',
+          suppressed: false,
+          kind: 'extrude',
+          sketchId: 'sk-box',
+          profileId: null,
+          distanceMm: 10,
+          direction: 'positive',
+        },
+        {
+          id: 'cut-1',
+          name: 'Cut 1',
+          suppressed: false,
+          kind: 'cut',
+          sketchId: 'sk-cut',
+          profileId: null,
+          distanceMm: 4,
+          direction: 'negative',
+          targetBodyIds: ['ex-1'],
+        },
+      ],
+    });
+    expect(res2.status).toBe('ok');
+    const cutRoles = res2.featureReports[1]?.taggedFaces?.map((f) => f.role) ?? [];
+    expect(cutRoles).toContain('cap:end');
+    expect(cutRoles).toContain('side:c-1');
+    disposeSolidSession(session);
+  }, 30_000);
+
   it('replays Boolean union, subtract, intersect, keepTools, disjoint compound warning, and rollback in OCCT', async () => {
     setOC(await initOpenCascade());
     const session = createSolidSession();

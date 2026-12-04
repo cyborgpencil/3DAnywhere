@@ -10,6 +10,10 @@ import {
   type ClosedProfile,
 } from '@3da/sketch';
 import type { KernelProfile2D, ProfileContourMm, ProfileLoopMm } from '@3da/kernel';
+import {
+  resolveFacePlane,
+  type BuiltFaceResults,
+} from '../../../features/sketch-on-face/src/index';
 import { planeFrameFromNode, type PlaneFrame } from '../../../features/view-cube/src/index';
 
 function boundsOf(points: readonly Vec2Mm[]): KernelProfile2D['boundsMm'] {
@@ -26,9 +30,23 @@ function boundsOf(points: readonly Vec2Mm[]): KernelProfile2D['boundsMm'] {
   return { minX, minY, maxX, maxY };
 }
 
-export function frameForSketch(doc: ProjectDocument, sketch: SketchNode): PlaneFrame {
+export function frameForSketch(
+  doc: ProjectDocument,
+  sketch: SketchNode,
+  built?: BuiltFaceResults | null,
+): PlaneFrame {
   const plane = doc.nodes[sketch.planeId];
   if (plane?.kind === 'plane') {
+    if (plane.source.kind === 'face' && built) {
+      const resolved = resolveFacePlane(doc, built, plane.source);
+      if (resolved !== null) {
+        return planeFrameFromNode({
+          originMm: resolved.originMm,
+          normal: resolved.normal,
+          xAxis: resolved.xAxis,
+        });
+      }
+    }
     return planeFrameFromNode(plane);
   }
   return planeFrameFromNode({
@@ -50,8 +68,9 @@ function contourFromProfile(profile: ClosedProfile): ProfileContourMm {
 export function buildKernelProfiles(
   doc: ProjectDocument,
   sketch: SketchNode,
+  built?: BuiltFaceResults | null,
 ): Record<string, KernelProfile2D> {
-  const frame = frameForSketch(doc, sketch);
+  const frame = frameForSketch(doc, sketch, built);
   const analysis = detectSketchProfiles(sketch);
   const regions = buildProfileRegions(analysis.profiles);
   const records: Record<string, KernelProfile2D> = {};
@@ -165,8 +184,9 @@ export function buildThinKernelProfile(
   doc: ProjectDocument,
   sketch: SketchNode,
   thicknessMm: number,
+  built?: BuiltFaceResults | null,
 ): KernelProfile2D | null {
-  const frame = frameForSketch(doc, sketch);
+  const frame = frameForSketch(doc, sketch, built);
   const loops: ProfileLoopMm[] = [];
   let area = 0;
   for (const chain of detectOpenChainPolylinesMm(sketch)) {
@@ -198,10 +218,11 @@ export function surfaceProfileKey(sketchId: string): string {
 export function buildSurfaceKernelProfile(
   doc: ProjectDocument,
   sketch: SketchNode,
+  built?: BuiltFaceResults | null,
 ): KernelProfile2D | null {
   const chains = detectOpenChainPaths(sketch);
   if (chains.length === 0) return null;
-  const frame = frameForSketch(doc, sketch);
+  const frame = frameForSketch(doc, sketch, built);
   return {
     id: surfaceProfileKey(sketch.id),
     closed: false,
@@ -227,18 +248,21 @@ export function buildSurfaceKernelProfile(
 export function prepareKernelInput(
   doc: ProjectDocument,
   features: readonly Feature[],
+  built?: BuiltFaceResults | null,
 ): { readonly features: readonly Feature[]; readonly profiles: Record<string, KernelProfile2D> } {
   const profiles: Record<string, KernelProfile2D> = {};
   const mapped = features.map((feature) => {
     if (feature.kind === 'move' || feature.kind === 'boolean') return feature;
     const node = doc.nodes[feature.sketchId];
     if (node?.kind !== 'sketch') return feature;
-    Object.assign(profiles, buildKernelProfiles(doc, node));
+    Object.assign(profiles, buildKernelProfiles(doc, node, built));
     const t = feature.thicknessMm ?? 0;
     const closedProfile = profiles[node.id]?.closed === true;
     if (!closedProfile) {
       const open =
-        t > 0 ? buildThinKernelProfile(doc, node, t) : buildSurfaceKernelProfile(doc, node);
+        t > 0
+          ? buildThinKernelProfile(doc, node, t, built)
+          : buildSurfaceKernelProfile(doc, node, built);
       if (open) {
         profiles[open.id] = open;
         return { ...feature, profileId: open.id };

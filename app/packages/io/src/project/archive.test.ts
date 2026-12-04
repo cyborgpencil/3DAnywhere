@@ -5,6 +5,8 @@ import {
   createDocument,
   createDocumentStore,
   type BooleanFeature,
+  type PlaneNode,
+  type SketchNode,
 } from '@3da/core';
 import { zipSync, strToU8 } from 'fflate';
 import { ImportSafetyError } from '../safety/caps';
@@ -88,5 +90,62 @@ describe('project archive', () => {
     expect(() => unpackProjectArchive(packedFuture)).toThrow(ImportSafetyError);
     const empty = zipSync({ 'readme.txt': strToU8('nope') });
     expect(() => unpackProjectArchive(empty)).toThrow(ImportSafetyError);
+  });
+
+  it('round-trips a face-based sketch plane source in .3da archive', () => {
+    const doc = createDocument({ name: 'FaceSketch.3da' });
+    const comp = doc.nodes[doc.activeComponentId];
+    if (comp?.kind !== 'component') throw new Error('expected active component');
+    const planeNode: PlaneNode = {
+      id: 'plane-face-1',
+      kind: 'plane',
+      name: 'Extrude 1 · top face',
+      parentId: comp.id,
+      visible: false,
+      locked: false,
+      originMm: { x: 0, y: 0, z: 10 },
+      normal: { x: 0, y: 0, z: 1 },
+      xAxis: { x: 1, y: 0, z: 0 },
+      source: { kind: 'face', featureId: 'ex-1', role: 'cap:end' },
+    };
+    const sketchNode: SketchNode = {
+      id: 'sk-face-1',
+      kind: 'sketch',
+      name: 'Sketch 2',
+      parentId: comp.id,
+      visible: true,
+      locked: false,
+      planeId: planeNode.id,
+      entities: {},
+      dimensions: {},
+      constraints: {},
+    };
+    const next = {
+      ...doc,
+      activeSketchId: sketchNode.id,
+      nodes: {
+        ...doc.nodes,
+        [comp.id]: { ...comp, childIds: [...comp.childIds, sketchNode.id] },
+        [planeNode.id]: planeNode,
+        [sketchNode.id]: sketchNode,
+      },
+    };
+
+    const packed = packProjectArchive({ document: next, appVersion: '0.0.0', savedAt: 1 });
+    const reopened = unpackProjectArchive(packed).document;
+    const plane = reopened.nodes['plane-face-1'];
+    expect(plane?.kind).toBe('plane');
+    if (plane?.kind === 'plane') {
+      expect(plane.visible).toBe(false);
+      expect(plane.originMm).toEqual({ x: 0, y: 0, z: 10 });
+      expect(plane.normal).toEqual({ x: 0, y: 0, z: 1 });
+      expect(plane.xAxis).toEqual({ x: 1, y: 0, z: 0 });
+      expect(plane.source).toEqual({ kind: 'face', featureId: 'ex-1', role: 'cap:end' });
+    }
+    const sketch = reopened.nodes['sk-face-1'];
+    expect(sketch?.kind).toBe('sketch');
+    if (sketch?.kind === 'sketch') {
+      expect(sketch.planeId).toBe('plane-face-1');
+    }
   });
 });

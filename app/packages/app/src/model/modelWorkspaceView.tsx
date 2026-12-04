@@ -1,5 +1,7 @@
 import type { CameraState, DisplayUnit, Feature, NodeId, RollbackTarget } from '@3da/core';
+import type { RebuildResult } from '@3da/kernel';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
+import type { BodyMeshView } from './rebuildController';
 import type {
   ModelSelectMode,
   MoveFieldKey,
@@ -92,6 +94,8 @@ export type ModelViewBindings = {
   readonly selectMode: SelectionBarMode;
   readonly xray: boolean;
   readonly setSelectedSolids: (fn: (current: ModelSelectionRef[]) => ModelSelectionRef[]) => void;
+  readonly builtMeshes?: readonly BodyMeshView[] | undefined;
+  readonly lastRebuild?: RebuildResult | null | undefined;
   readonly appMode: 'sketch' | '3d-view' | 'model';
   readonly setAppMode: (mode: 'sketch' | '3d-view' | 'model') => void;
   readonly onSelectMode: (mode: SelectionBarMode) => void;
@@ -281,6 +285,9 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
     hasExtrudeProfile: v.hasExtrudeProfile,
     kernelStatus: v.kernelStatus,
     kernelError: v.kernelError,
+    builtMeshes: v.builtMeshes,
+    lastRebuild: v.lastRebuild,
+
     onRetryKernel: v.onRetryKernel,
   };
 }

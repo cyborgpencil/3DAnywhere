@@ -74,6 +74,7 @@ type RuntimeActionHookDeps = {
   readonly onOpenCommandSearch: () => void;
   readonly onMeasure: () => void;
   readonly onConstruct: () => void;
+  readonly onSketchOnFace?: (() => boolean) | undefined;
   readonly onDesktopAction: (action: AppActionId) => boolean;
   readonly onAuxTap: (event: ToolEvent) => boolean;
   readonly onCancelAux: () => boolean;
@@ -161,6 +162,11 @@ function handleSessionKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
 }
 
 function handlePartToolAction(deps: RuntimeActionHookDeps, action: AppActionId): boolean {
+  if (action === 'sketch.newOnFace') {
+    return !deps.hasActiveSketch && !deps.extrudeOpen && !deps.moveOpen
+      ? (deps.onSketchOnFace?.() ?? false)
+      : false;
+  }
   if (action === 'tool.extrude') {
     if (!deps.canExtrude || !deps.onExtrudeTap) return false;
     deps.dismissBlockedMoveFix?.();
