@@ -43,6 +43,7 @@ test.describe('Sketch on selected face journey', () => {
     await page.getByTestId('tool-popup-apply').click();
 
     // Extrude it 10 mm into Extrude 1.
+    await page.getByTestId('mode-dropdown').click();
     await page.getByTestId('mode-part').click();
     await page.getByTestId('rail-part-extrude').click();
     await waitForKernel(page);
@@ -77,6 +78,7 @@ test.describe('Sketch on selected face journey', () => {
     await driver.tap({ dx: 24, dy: -16 });
     await page.getByTestId('tool-popup-apply').click();
 
+    await page.getByTestId('mode-dropdown').click();
     await page.getByTestId('mode-part').click();
     await page.getByTestId('rail-part-extrude').click();
     await expect(page.getByTestId('extrude-apply')).toBeEnabled();
