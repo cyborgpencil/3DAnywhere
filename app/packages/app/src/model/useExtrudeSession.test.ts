@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { Feature } from '@3da/core';
+import {
+  addSketchEntityCommand,
+  createDocument,
+  createDocumentStore,
+  createSketchCommand,
+  type Feature,
+} from '@3da/core';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
+import { prepareKernelInput } from './buildKernelProfiles';
 import { draftMatchesFeature, toolPreviewFeature } from './useExtrudeSession';
 
 const extrude: Feature = {
@@ -55,6 +62,77 @@ describe('draftMatchesFeature (re-editing existing feature)', () => {
 
   it('never matches a missing or non-geometry feature', () => {
     expect(draftMatchesFeature(draft, undefined)).toBe(false);
+  });
+
+  it('compares picked profileIds when regionMode is pick', () => {
+    const feat: Feature = { ...extrude, profileIds: ['profile-1'] };
+    const pickedDraft: ExtrudeDraft = {
+      ...draft,
+      regionMode: 'pick',
+      profileIds: ['profile-1'],
+    };
+    expect(draftMatchesFeature(pickedDraft, feat)).toBe(true);
+    expect(
+      draftMatchesFeature({ ...pickedDraft, profileIds: ['profile-1', 'profile-2'] }, feat),
+    ).toBe(false);
+    expect(
+      draftMatchesFeature({ ...draft, regionMode: 'all', profileIds: ['profile-1'] }, feat),
+    ).toBe(false);
+  });
+
+  it('prepares a combined kernel profile for a subset of picked profileIds', () => {
+    const store = createDocumentStore(createDocument());
+    store.dispatchBatch('Two circles', [
+      createSketchCommand({ id: 'sk-1', activate: true }),
+      addSketchEntityCommand('sk-1', {
+        id: 'p1',
+        kind: 'point',
+        xMm: 0,
+        yMm: 0,
+        construction: false,
+      }),
+      addSketchEntityCommand('sk-1', {
+        id: 'c1',
+        kind: 'circle',
+        centerPointId: 'p1',
+        diameterMm: 10,
+        construction: false,
+      }),
+      addSketchEntityCommand('sk-1', {
+        id: 'p2',
+        kind: 'point',
+        xMm: 30,
+        yMm: 0,
+        construction: false,
+      }),
+      addSketchEntityCommand('sk-1', {
+        id: 'c2',
+        kind: 'circle',
+        centerPointId: 'p2',
+        diameterMm: 20,
+        construction: false,
+      }),
+    ]);
+    const pickedFeature: Feature = {
+      id: 'ext-1',
+      name: 'Extrude 1',
+      suppressed: false,
+      kind: 'extrude',
+      sketchId: 'sk-1',
+      profileId: null,
+      profileIds: ['profile-1'],
+      distanceMm: 10,
+      direction: 'positive',
+    };
+    const input = prepareKernelInput(store.getDocument(), [pickedFeature]);
+    const mapped = input.features[0];
+    expect(mapped?.kind).toBe('extrude');
+    if (mapped?.kind !== 'extrude') return;
+    expect(mapped.profileId).toBe('sk-1::pick:profile-1');
+    const prof = mapped.profileId ? input.profiles[mapped.profileId] : undefined;
+    expect(prof?.closed).toBe(true);
+    expect(prof?.loopsMm).toHaveLength(1);
+    expect(prof?.areaMm2).toBeCloseTo(Math.PI * 25, 1);
   });
 });
 

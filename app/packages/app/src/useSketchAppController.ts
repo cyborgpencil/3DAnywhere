@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { NodeId, Tool } from '@3da/core';
-import { useBackNavigation, type OpenMenuKind, type SketchScreenProps } from '@3da/ui';
+import { useBackNavigation, type SketchScreenProps } from '@3da/ui';
 import { useDeviceUiSettings } from './deviceUiSettings';
 import { useFileWorkspace } from './files/useFileWorkspace';
 import type { ProjectFilesWorkspace } from './files/useProjectFiles';
 import { buildModelNumberPadBridges, composeModelScreenProps } from './model/composeModelScreen';
 import {
   cancelAnyMove,
+  commandSearchFor,
   desktopAssembleFields,
   deviceUiFields,
   dialogScopeKeyFor,
@@ -25,7 +26,6 @@ import {
 } from './split/splitControllerHelpers';
 import type { SplitSession } from './split/useSplitSession';
 import { useModelWorkspace, type ModelWorkspace } from './model/useModelWorkspace';
-import { COMMAND_CATALOG } from './commandCatalog';
 import { useModeAndTabHandlers } from './modeTabHandlers';
 import { overlayActionArgs } from './overlayActionArgs';
 import { withMeasureLayer } from './measure/measureChrome';
@@ -134,27 +134,6 @@ function useUiBridgesAndBackNav(deps: {
     ),
   });
   return { pad, handlers, backNav, blockedPromptOpen };
-}
-
-function commandSearchFor(
-  ui: {
-    readonly setOpenMenu: (menu: OpenMenuKind) => void;
-    readonly aux: { readonly runCommand: (id: string) => void };
-  },
-  desktop: boolean,
-) {
-  return {
-    commands: desktop
-      ? COMMAND_CATALOG
-      : COMMAND_CATALOG.filter((command) => !command.id.startsWith('svg.')),
-    onRun: (id: string) => {
-      ui.setOpenMenu('none');
-      ui.aux.runCommand(id);
-    },
-    onClose: () => {
-      ui.setOpenMenu('none');
-    },
-  };
 }
 
 function useReferenceDimensionAutoOpen(
@@ -402,7 +381,11 @@ function useControllerWorkspaces(
   const cancelMoveRef = useRef<() => boolean>(() => false);
   const split = useSplitControllerFor(runtime, rt.doc, modelUi, outliner, showToast, cancelMoveRef);
   const uiMode = resolveUiMode(rt.doc.activeSketchId, modelUi, split);
-  const files = useFileWorkspace(runtime, showToast, outliner.selectedNodeId, uiMode);
+  const files = useFileWorkspace(runtime, showToast, outliner.selectedNodeId, uiMode, (target) => {
+    split.cancelSplit();
+    cancelMoveRef.current();
+    modelUi.onExtrudeSvgSketch(target);
+  });
   const machineExport = useMachineExport(
     runtime,
     rt.doc,

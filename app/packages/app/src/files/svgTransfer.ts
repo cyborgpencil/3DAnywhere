@@ -1,4 +1,5 @@
 import { getSketchNode, type NodeId, type ProjectDocument } from '@3da/core';
+import { summarizeSketchRegions } from '../../../features/svg-outputs/src/index';
 import {
   DEFAULT_SVG_STROKE_WIDTH_MM,
   commandsForSvgImport,
@@ -276,6 +277,10 @@ export function commitSvgImport(
     }
   }
   showToast(formatSvgImportToast(built.imported, parsed.skipped));
+  const sketch = built.sketchId
+    ? getSketchNode(runtime.store.getDocument(), built.sketchId)
+    : undefined;
+  const summary = sketch ? summarizeSketchRegions(sketch) : null;
   return {
     fileName: draft.fileName,
     totalEntities: built.counts.total,
@@ -286,6 +291,11 @@ export function commitSvgImport(
     ellipses: built.counts.ellipses,
     skippedItems: parsed.skippedItems,
     notRead: parsed.notRead,
+    sketchId: built.sketchId,
+    sketchName: sketch?.name,
+    regionCount: summary?.regionCount ?? 0,
+    holeCount: summary?.holeCount ?? 0,
+    leftOutText: summary?.leftOutItems ?? '',
   };
 }
 

@@ -37,6 +37,11 @@ export type SvgImportReportData = {
   readonly ellipses: number;
   readonly skippedItems: Readonly<Record<string, number>>;
   readonly notRead: SvgNotReadCounts;
+  readonly sketchId?: string | null | undefined;
+  readonly sketchName?: string | undefined;
+  readonly regionCount?: number | undefined;
+  readonly holeCount?: number | undefined;
+  readonly leftOutText?: string | undefined;
 };
 
 export type SvgFoundLines = {
@@ -119,10 +124,14 @@ export function formatSvgFoundLines(
 export function formatSvgImportReportText(report: SvgImportReportData): string {
   const skipped = formatSvgSkippedSummary(report.skippedItems) || 'none';
   const notRead = formatSvgNotReadSummary(report.notRead) || 'none';
-  return [
+  const lines = [
     `Imported ${String(report.totalEntities)} ${report.totalEntities === 1 ? 'entity' : 'entities'} (${report.fileName})`,
     `Lines: ${String(report.lines)}, Arcs: ${String(report.arcs)}, Circles: ${String(report.circles)}, Splines: ${String(report.splines)}, Ellipses: ${String(report.ellipses)}`,
     `Skipped: ${skipped}`,
     `Not read: ${notRead}`,
-  ].join('\n');
+  ];
+  if (report.leftOutText) {
+    lines.push(`Left out: ${report.leftOutText}`);
+  }
+  return lines.join('\n');
 }

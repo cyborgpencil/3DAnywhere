@@ -91,7 +91,20 @@ function applyGeometryPatch(
   if (current.kind === 'cut') {
     const cutPatch = patch as Partial<Omit<CutFeature, 'id' | 'kind'>>;
     const targets = cutPatch.targetBodyIds ?? current.targetBodyIds;
-    return { ...current, ...cutPatch, id: current.id, kind: 'cut', targetBodyIds: [...targets] };
+    const profileIds =
+      'profileIds' in cutPatch
+        ? cutPatch.profileIds
+          ? [...cutPatch.profileIds]
+          : undefined
+        : current.profileIds;
+    return {
+      ...current,
+      ...cutPatch,
+      id: current.id,
+      kind: 'cut',
+      targetBodyIds: [...targets],
+      profileIds,
+    };
   }
   if (current.kind === 'revolve') {
     const revPatch = patch as Partial<Omit<RevolveFeature, 'id' | 'kind'>>;
@@ -105,7 +118,13 @@ function applyGeometryPatch(
     };
   }
   const extPatch = patch as Partial<Omit<ExtrudeFeature, 'id' | 'kind'>>;
-  return { ...current, ...extPatch, id: current.id, kind: 'extrude' };
+  const profileIds =
+    'profileIds' in extPatch
+      ? extPatch.profileIds
+        ? [...extPatch.profileIds]
+        : undefined
+      : current.profileIds;
+  return { ...current, ...extPatch, id: current.id, kind: 'extrude', profileIds };
 }
 
 /** Replaces parameters of an existing timeline feature, keeping its id and kind. */

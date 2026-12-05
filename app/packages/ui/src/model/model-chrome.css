@@ -216,6 +216,17 @@
   }
 }
 
+.extrude-panel--svg {
+  max-height: 360px;
+}
+
+.extrude-panel__sub {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  line-height: 1.35;
+  margin: 0 0 6px;
+}
+
 .model-select-box {
   position: absolute;
   border: 1px solid var(--color-accent);

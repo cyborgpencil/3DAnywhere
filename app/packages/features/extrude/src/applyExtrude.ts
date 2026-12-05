@@ -19,6 +19,10 @@ export type ExtrudeDraft = {
   readonly targetBodyIds: readonly NodeId[];
   /** Open sketches: wall thickness in mm (0 = surface). */
   readonly thicknessMm?: number | undefined;
+  /** Optional subset of outer region profile ids to extrude (when `regionMode === 'pick'`). */
+  readonly profileIds?: readonly NodeId[] | undefined;
+  readonly regionMode?: 'all' | 'pick' | undefined;
+  readonly svgFileName?: string | undefined;
 };
 
 function nextFeatureName(doc: ProjectDocument, kind: 'extrude' | 'cut'): string {
@@ -67,12 +71,17 @@ export function applyExtrudeDraft(
   }
   const featureId = nextId();
   const bodyId = nextId();
+  const pickedIds =
+    draft.regionMode === 'pick' && draft.profileIds && draft.profileIds.length > 0
+      ? [...draft.profileIds]
+      : undefined;
   const base = {
     id: featureId,
     name: nextFeatureName(doc, draft.operation === 'cut' ? 'cut' : 'extrude'),
     suppressed: false,
     sketchId,
     profileId: null,
+    ...(pickedIds ? { profileIds: pickedIds } : {}),
     distanceMm: draft.distanceMm,
     direction: draft.direction,
     ...(draft.thicknessMm !== undefined && draft.thicknessMm > 0

@@ -1109,6 +1109,11 @@
   color: var(--color-accent-minor);
 }
 
+.svg-report .dlg-btn {
+  white-space: nowrap;
+  padding: 0 10px;
+}
+
 .svg-dialog__error {
   margin: 0 0 8px;
   color: #ff8a3d;

@@ -18,7 +18,7 @@ The five uses: (1) SVG and sketches to G-code paths for pen plotters and laser e
 ## Build order (one feature per PR, Ship Loop)
 
 1. **Layers + Export for machine (laser and pen plotter G-code) — BUILT (2026-12-05):** layer model on sketch entities (`SketchNode.layers`, `activeLayerId`, `SketchEntity.layerId`), `SketchLayersSection` in `FeaturesPanel`, `Files › Export for machine…` and Command search (`Export for machine…`, no default shortcut), GRBL / Smoothie / Marlin / LinuxCNC posts, M4 dynamic and M3 constant laser power, Z lift and servo pen lift, inside-first order, numbered order and travel preview in lazy `features/svg-outputs`. Kerf row omitted until step 4 brings offsets.
-2. **SVG to extrude:** Extrude regions button in the import report; Extrude opens with all closed regions picked.
+2. **SVG to extrude — BUILT (2026-12-05):** `Left out` row and `Extrude regions` button in `SvgImportReport`; opens Extrude on the imported sketch with header subtitle and `Regions: All closed | Pick` (`ExtrudeRegionsOverlay`, `ExtrudeFeature.profileIds`).
 3. **Artwork tools:** Hatch fill, Stroke to outline, Combine regions (Union, Subtract, Intersect).
 4. **Offsets and drag knife:** 2D offsets (kerf, tool radius) and drag-knife output (HPGL and G-code, blade offset, swivel), DXF for cutters.
 5. **CNC router toolpaths:** Profile, Pocket, Engrave, step-down, climb, tabs, a small tool list.
@@ -58,3 +58,12 @@ All RESOLVED by the project agent (owner rule 2026-12-04: the agent approves its
 - **Layer colour tinting scope:** canvas strokes keep default colours while sketching and tint by layer colour only while `Export for machine` is open.
 - **Sketch Y up & origin:** G-code keeps sketch Y up with machine origin at sketch `(0, 0)` and outputs `G21` / `G90` in mm.
 - **Controller defaults:** GRBL / Smoothie / LinuxCNC scale laser power `S0–1000` and emit `G2`/`G3` arcs (circles as two `G3` arcs); Marlin scales `S0–255` and flattens arcs/circles/splines at `0.01 mm` chord tolerance. Pen servo emits `M3 S<n>` (GRBL / LinuxCNC), `M280 S<n>` (Smoothie), and `M280 P0 S<n>` (Marlin).
+
+## Step 2 resolved build guesses (2026-12-05)
+
+- **Left out wording:** single-segment open lines count as `open line` and multi-segment chains/arcs/splines count as `open path`; omitted when nothing is left out.
+- **Extrude regions action:** shown next to `Copy report` as the primary turquoise button when at least one closed region was imported; clicking it closes the report and opens Extrude on that sketch in Part mode.
+- **Minimal ExtrudePanel additions:** adds only the optional header subtitle (`Sketch N · R regions (H holes) · from <file name>`) and `Regions: All closed | Pick` row (default `All closed`), leaving normal Extrude panels unchanged.
+- **Picked region storage:** `Pick` mode stores outer region ids in optional `ExtrudeFeature.profileIds` / `CutFeature.profileIds` (combined in `prepareKernelInput`); `All closed` leaves `profileIds` unset (`profileId: null`).
+- **Even-odd holes & overlaps:** holes come from `buildProfileRegions` (even-odd nesting); overlapping loops keep Extrude's existing separate-outer-region fuse and warning behavior.
+- **Canvas region picking:** `ExtrudeRegionsOverlay` projects even-odd region fills on the 3D canvas while `ModelSelectLayer` routes hover and click-to-toggle in `Pick` mode.
