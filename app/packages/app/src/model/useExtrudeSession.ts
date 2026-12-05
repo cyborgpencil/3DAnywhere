@@ -37,7 +37,19 @@ function selectedBodyIds(
   return ids;
 }
 
+/** Picked region ids when the draft extrudes a subset (ghost profile or SVG Pick), else undefined. */
+function pickedProfileIds(next: ExtrudeDraft): NodeId[] | undefined {
+  return next.regionMode === 'pick' && next.profileIds && next.profileIds.length > 0
+    ? [...next.profileIds]
+    : undefined;
+}
+
+/**
+ * The tool-body ghost (turquoise Add, red Cut). It extrudes the same profiles the applied feature
+ * will: only the picked ones in Pick mode, so the preview matches the result.
+ */
 export function toolPreviewFeature(next: ExtrudeDraft): Feature {
+  const pickedIds = pickedProfileIds(next);
   return {
     id: 'preview-tool',
     name: 'Preview Tool',
@@ -45,6 +57,7 @@ export function toolPreviewFeature(next: ExtrudeDraft): Feature {
     kind: 'extrude',
     sketchId: next.sketchId,
     profileId: null,
+    ...(pickedIds ? { profileIds: pickedIds } : {}),
     distanceMm: next.distanceMm,
     direction: next.direction,
     thicknessMm: next.thicknessMm ?? 0,
@@ -52,10 +65,7 @@ export function toolPreviewFeature(next: ExtrudeDraft): Feature {
 }
 
 function previewFeature(next: ExtrudeDraft): Feature {
-  const pickedIds =
-    next.regionMode === 'pick' && next.profileIds && next.profileIds.length > 0
-      ? [...next.profileIds]
-      : undefined;
+  const pickedIds = pickedProfileIds(next);
   if (next.operation === 'cut') {
     return {
       id: 'preview-extrude',

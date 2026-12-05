@@ -80,3 +80,28 @@ export function addToolPreviewSolids(
     group.add(edges);
   }
 }
+
+/**
+ * The tool preview's footprint, `"<x>x<y>"` in mm (one decimal), or `""` with no preview. Shown
+ * on the canvas as `data-tool-preview-extent` so journeys and live checks can tell that the ghost
+ * covers only the picked profiles.
+ */
+export function toolPreviewExtent(spec: ToolPreviewSpec | null | undefined): string {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const mesh of spec?.meshes ?? []) {
+    const p = mesh.positionsMm;
+    for (let i = 0; i + 2 < p.length; i += 3) {
+      const x = p[i] ?? 0;
+      const y = p[i + 1] ?? 0;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  }
+  if (minX > maxX) return '';
+  return `${(maxX - minX).toFixed(1)}x${(maxY - minY).toFixed(1)}`;
+}

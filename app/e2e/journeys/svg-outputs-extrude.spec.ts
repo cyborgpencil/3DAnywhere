@@ -53,6 +53,13 @@ test.describe('SVG outputs step 2: SVG to extrude', () => {
       },
     );
 
+    // The tool ghost covers the picked region only (the 60 x 36 mm plate).
+    await expect(page.getByTestId('world-view-canvas')).toHaveAttribute(
+      'data-tool-preview-extent',
+      /^(59\.9|60\.0|60\.1)x(35\.9|36\.0|36\.1)$/,
+      { timeout: 60_000 },
+    );
+
     const shot = testInfo.outputPath('svg-out-04-built.png');
     await page.screenshot({ path: shot });
     await testInfo.attach('svg-out-04-built.png', { path: shot, contentType: 'image/png' });
@@ -69,6 +76,11 @@ test.describe('SVG outputs step 2: SVG to extrude', () => {
       'Sketch 1 · 0 regions (0 holes) · from plate-holes-open.svg',
     );
     await expect(page.getByTestId('extrude-apply')).toBeDisabled();
+    // Nothing picked: no tool ghost at all.
+    await expect(page.getByTestId('world-view-canvas')).toHaveAttribute(
+      'data-tool-preview-extent',
+      '',
+    );
 
     await page.getByTestId('extrude-regions-all').click();
     await expect(page.getByTestId('extrude-regions-all')).toHaveAttribute('aria-pressed', 'true');

@@ -159,3 +159,65 @@ describe('toolPreviewFeature', () => {
     });
   });
 });
+
+describe('tool preview matches the picked profiles (regression: the ghost showed every profile)', () => {
+  const base: ExtrudeDraft = {
+    distanceMm: 10,
+    direction: 'positive',
+    operation: 'cut',
+    sketchId: 'sk-1',
+    targetBodyIds: [],
+  };
+
+  it('carries the picked profile ids in Pick mode and none for All closed', () => {
+    const picked = { ...base, regionMode: 'pick' as const, profileIds: ['profile-2'] };
+    expect(toolPreviewFeature(picked)).toMatchObject({ profileIds: ['profile-2'] });
+    const all = { ...base, regionMode: 'all' as const, profileIds: ['profile-1', 'profile-2'] };
+    expect(toolPreviewFeature(all)).not.toHaveProperty('profileIds');
+    expect(toolPreviewFeature({ ...base, regionMode: 'pick', profileIds: [] })).not.toHaveProperty(
+      'profileIds',
+    );
+  });
+
+  it('builds the tool body from only the picked circle, like the applied Cut', () => {
+    const store = createDocumentStore(createDocument());
+    store.dispatchBatch('Two circles', [
+      createSketchCommand({ id: 'sk-1', activate: true }),
+      addSketchEntityCommand('sk-1', {
+        id: 'p1',
+        kind: 'point',
+        xMm: 0,
+        yMm: 0,
+        construction: false,
+      }),
+      addSketchEntityCommand('sk-1', {
+        id: 'c1',
+        kind: 'circle',
+        centerPointId: 'p1',
+        diameterMm: 10,
+        construction: false,
+      }),
+      addSketchEntityCommand('sk-1', {
+        id: 'p2',
+        kind: 'point',
+        xMm: 30,
+        yMm: 0,
+        construction: false,
+      }),
+      addSketchEntityCommand('sk-1', {
+        id: 'c2',
+        kind: 'circle',
+        centerPointId: 'p2',
+        diameterMm: 20,
+        construction: false,
+      }),
+    ]);
+    const tool = toolPreviewFeature({ ...base, regionMode: 'pick', profileIds: ['profile-1'] });
+    const input = prepareKernelInput(store.getDocument(), [tool]);
+    const mapped = input.features[0];
+    if (mapped?.kind !== 'extrude') throw new Error('expected an extrude tool feature');
+    const prof = mapped.profileId ? input.profiles[mapped.profileId] : undefined;
+    expect(prof?.loopsMm).toHaveLength(1);
+    expect(prof?.areaMm2).toBeCloseTo(Math.PI * 25, 1);
+  });
+});

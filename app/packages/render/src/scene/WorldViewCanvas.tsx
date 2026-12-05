@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, type ReactElement } from 'react';
 import './worldView.css';
 import type { SelectMode } from './selectionMarksData';
 import type { CameraState, Vec3 } from '@3da/core';
@@ -6,7 +6,7 @@ import { PerspectiveCamera, Scene, WebGLRenderer, type Camera } from 'three';
 import { createMatchedThreeCamera, syncThreeCamera } from '../camera/syncThreeCamera';
 import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
 import { createRetainedWorldScene, type RetainedWorldScene } from './retainedWorldScene';
-import type { ToolPreviewSpec } from './toolPreviewSolids';
+import { toolPreviewExtent, type ToolPreviewSpec } from './toolPreviewSolids';
 import { configureWorldRenderer, studioBackground } from './worldLook';
 import type { ModelSelectionRef, WorldSolidMesh } from './worldSolids';
 export type RenderPlaneFrame = {
@@ -126,6 +126,8 @@ export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
     store.renderer.render(store.scene, store.camera);
   }, [props]);
 
+  const previewExtent = useMemo(() => toolPreviewExtent(props.toolPreview), [props.toolPreview]);
+
   return (
     <canvas
       ref={canvasRef}
@@ -139,6 +141,7 @@ export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
       }
       data-tool-preview={props.toolPreview?.tone ?? 'none'}
       data-tool-preview-meshes={props.toolPreview?.meshes.length ?? 0}
+      data-tool-preview-extent={previewExtent}
       data-select-mode={props.selectMode ?? 'body'}
       data-hover-kind={props.hoveredSolids?.[0]?.kind ?? ''}
       data-selected-count={props.selectedSolids?.length ?? 0}

@@ -6,6 +6,7 @@ import {
   TOOL_PREVIEW_EDGE_RENDER_ORDER,
   TOOL_PREVIEW_RENDER_ORDER,
   TOOL_PREVIEW_STYLE,
+  toolPreviewExtent,
 } from './toolPreviewSolids';
 import type { WorldSolidMeshData } from './worldSolids';
 
@@ -64,5 +65,18 @@ describe('addToolPreviewSolids', () => {
     expect(mat.opacity).toBe(TOOL_PREVIEW_STYLE.remove.opacity);
     expect(edgeMat.color.getHex()).toBe(TOOL_PREVIEW_STYLE.remove.color);
     expect(edgeMat.opacity).toBe(TOOL_PREVIEW_EDGE_OPACITY);
+  });
+});
+
+describe('toolPreviewExtent', () => {
+  it('is empty without a preview and spans every mesh otherwise', () => {
+    expect(toolPreviewExtent(null)).toBe('');
+    expect(toolPreviewExtent({ meshes: [], tone: 'remove' })).toBe('');
+    expect(toolPreviewExtent({ meshes: [BOX_MESH], tone: 'remove' })).toBe('10.0x10.0');
+    const shifted = {
+      ...BOX_MESH,
+      positionsMm: BOX_MESH.positionsMm.map((v, i) => (i % 3 === 0 ? v + 20 : v)),
+    };
+    expect(toolPreviewExtent({ meshes: [BOX_MESH, shifted], tone: 'add' })).toBe('30.0x10.0');
   });
 });

@@ -27,6 +27,12 @@ function sketchWidthMm(doc: ProjectDocument, id: string): number {
   return Math.max(...xs) - Math.min(...xs);
 }
 
+/** X width of the tool ghost from `data-tool-preview-extent` (`"<x>x<y>"`), or -1 with none. */
+function extentX(extent: string | null): number {
+  const x = Number((extent ?? '').split('x')[0]);
+  return extent && Number.isFinite(x) ? x : -1;
+}
+
 async function drawAndExtrude(page: Page, driver: InputDriver): Promise<void> {
   await page.getByTestId('rail-tool-sketch.rect').click();
   await expect(page.getByTestId('tool-popup')).toBeVisible();
@@ -113,6 +119,13 @@ test.describe('Extrude takes a ghosted sketch profile (frame mt-06)', () => {
       1,
     );
     await page.getByTestId('extrude-op-cut').click();
+    // The red tool ghost covers the picked circle only, not both (regression: it drew every profile).
+    await expect(canvas).toHaveAttribute('data-tool-preview', 'remove');
+    await expect
+      .poll(async () => extentX(await canvas.getAttribute('data-tool-preview-extent')), {
+        timeout: 60_000,
+      })
+      .toBeCloseTo(diameterMm, 0);
     await page.screenshot({ path: testInfo.outputPath('mt06-ghost-profile-picked.png') });
     await page.getByTestId('extrude-apply').click();
     await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
