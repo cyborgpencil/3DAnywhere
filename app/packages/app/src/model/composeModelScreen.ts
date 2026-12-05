@@ -476,6 +476,7 @@ export function composeModelScreenProps(
     canvasInteractionLayer: modelUi.renderSelectLayer({
       allowBodyDoubleClick: !hasModelDialogOpen(modelUi, split) && !move.open,
       onEditFeature: createFeatureEditor(modelUi, pad, split, setOpenMenu),
+      suppressed: assembled.openMenu === 'canvas-context',
     }),
     numberPad: { ...assembled.numberPad, hasNextField },
     ...buildPartTapActions(modelUi, pad, move, split, setOpenMenu),

@@ -164,4 +164,78 @@ describe('attachCanvasInput', () => {
     btn.remove();
     canvas2.remove();
   });
+
+  it('fires longPress on touch hold, suppresses lift tap and native touch contextmenu, and leaves mouse right-click intact', () => {
+    vi.useFakeTimers();
+    try {
+      const canvas = document.createElement('div');
+      canvas.getBoundingClientRect = () => ({
+        left: 0,
+        top: 0,
+        width: 752,
+        height: 835,
+        right: 752,
+        bottom: 835,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      });
+      document.body.appendChild(canvas);
+
+      const intents: NormalizedIntent[] = [];
+      const longPressEvents: { x: number; y: number }[] = [];
+      const feedbacks: boolean[] = [];
+
+      const detach = attachCanvasInput({
+        element: canvas,
+        normalizer: createInputNormalizer({ hasActiveTool: () => false }),
+        onIntent: (intent) => {
+          intents.push(intent);
+          return undefined;
+        },
+        longPress: {
+          isToolActive: () => false,
+          onFeedbackChange: (fb) => feedbacks.push(fb !== null),
+          onLongPress: (ev) => longPressEvents.push(ev.position),
+        },
+      });
+
+      dispatchPointer(canvas, 'pointerdown', {
+        pointerId: 5,
+        pointerType: 'touch',
+        clientX: 200,
+        clientY: 300,
+        button: 0,
+        buttons: 1,
+      });
+      vi.advanceTimersByTime(450);
+      expect(longPressEvents).toEqual([{ x: 200, y: 300 }]);
+      expect(feedbacks).toEqual([true, false]);
+
+      const touchContextMenu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      Object.defineProperty(touchContextMenu, 'pointerType', { value: 'touch' });
+      canvas.dispatchEvent(touchContextMenu);
+      expect(touchContextMenu.defaultPrevented).toBe(true);
+
+      dispatchPointer(canvas, 'pointerup', {
+        pointerId: 5,
+        pointerType: 'touch',
+        clientX: 200,
+        clientY: 300,
+        button: 0,
+        buttons: 0,
+      });
+      expect(intents).toEqual([]);
+
+      const mouseContextMenu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      Object.defineProperty(mouseContextMenu, 'pointerType', { value: 'mouse' });
+      canvas.dispatchEvent(mouseContextMenu);
+      expect(mouseContextMenu.defaultPrevented).toBe(false);
+
+      detach();
+      canvas.remove();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

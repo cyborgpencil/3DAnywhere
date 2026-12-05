@@ -14,6 +14,8 @@ export {
   BOTTOM_TABS_HEIGHT,
   DESKTOP_MIN_WIDTH,
   FOLD_CREASE_MARGIN,
+  COARSE_MENU_OFFSET_Y,
+  FOLD_BREAKPOINT_WIDTH,
   FOLD_CREASE_X,
   HINT_MAX_WIDTH,
   INNER_SCREEN_HEIGHT,
@@ -28,6 +30,7 @@ export {
   TOP_CLEAR_Y,
   clampContextMenuPosition,
   clampPopupPosition,
+  computeCoarseContextMenuPosition,
   computeShellScale,
   computeTooltipPosition,
   getBlockedMovePromptRect,
@@ -37,6 +40,7 @@ export {
   getInnerSelectionBarBounds,
   intersectsFoldCrease,
   type FoldCreaseZone,
+  type CoarseContextMenuPlacement,
   type LayoutRect,
   type LayoutRegions,
   type SelectionBarBounds,
@@ -57,6 +61,11 @@ export {
 } from './menuTransparency';
 export { prefersReducedMotion } from './reducedMotion';
 export { RecoveryPrompt, type RecoveryPromptProps } from './RecoveryPrompt';
-export { SketchScreen, type ActiveToolPanelProps, type SketchScreenProps } from './SketchScreen';
+export {
+  SketchScreen,
+  type ActiveToolPanelProps,
+  type ContextMenuAnchor,
+  type SketchScreenProps,
+} from './SketchScreen';
 export { StorageFullBanner, type StorageFullBannerProps } from './StorageFullBanner';
 export { UpdatePrompt, type UpdatePromptProps } from './UpdatePrompt';

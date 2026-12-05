@@ -2,11 +2,12 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
   type ReactElement,
   type RefObject,
 } from 'react';
-import { attachCanvasInput } from '@3da/input';
+import { attachCanvasInput, type LongPressEvent, type LongPressFeedback } from '@3da/input';
 import { attachSvgCanvasDrop } from './files/svgSession';
 import { SketchScreen, type RecoveryPromptProps } from '@3da/ui';
 import { scheduleHoleFeaturePreload } from './hole/holeFeatureLoader';
@@ -34,7 +35,16 @@ function formatSnapshotTime(createdAt: number): string {
   return new Date(createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-function useCanvasWiring(canvasRef: RefObject<HTMLDivElement | null>, runtime: AppRuntime): void {
+function useCanvasWiring(
+  canvasRef: RefObject<HTMLDivElement | null>,
+  runtime: AppRuntime,
+  longPressHandlers: {
+    readonly isToolActiveRef: RefObject<boolean>;
+    readonly onFeedbackChange: (feedback: LongPressFeedback | null) => void;
+    readonly onLongPressRef: RefObject<(event: LongPressEvent) => void>;
+  },
+): void {
+  const { isToolActiveRef, onFeedbackChange, onLongPressRef } = longPressHandlers;
   useEffect(() => {
     const canvasEl = canvasRef.current;
     if (!canvasEl) {
@@ -62,14 +72,22 @@ function useCanvasWiring(canvasRef: RefObject<HTMLDivElement | null>, runtime: A
       keyTarget: window,
       onPointerFrame: updateSize,
       onDeviceChange: runtime.setLastInputDevice,
+      longPress: {
+        isToolActive: () => isToolActiveRef.current,
+        onFeedbackChange,
+        onLongPress: (event) => {
+          onLongPressRef.current(event);
+        },
+      },
     });
     const detachDrop = attachSvgCanvasDrop(canvasEl);
     return () => {
       observer?.disconnect();
       detach();
       detachDrop();
+      onFeedbackChange(null);
     };
-  }, [canvasRef, runtime]);
+  }, [canvasRef, runtime, isToolActiveRef, onFeedbackChange, onLongPressRef]);
 }
 
 function buildRecoveryPromptProps(runtime: AppRuntime): RecoveryPromptProps {
@@ -99,6 +117,46 @@ function buildRecoveryPromptProps(runtime: AppRuntime): RecoveryPromptProps {
 const HARNESS_BUILD =
   import.meta.env.DEV || import.meta.env.MODE === 'test' || Boolean(import.meta.env.VITEST);
 
+type SketchUiControllerProps = Omit<ReturnType<typeof useSketchAppController>, 'viewChrome'>;
+
+function isLongPressToolActive(props: SketchUiControllerProps): boolean {
+  return (
+    props.activeToolId !== null ||
+    Boolean(props.extrudeToolActive) ||
+    Boolean(props.revolveOpen) ||
+    Boolean(props.booleanAction?.active) ||
+    Boolean(props.holeOpen) ||
+    props.filletMode != null ||
+    Boolean(props.splitOpen) ||
+    Boolean(props.moveUi?.open) ||
+    Boolean(props.measureActive) ||
+    Boolean(props.constructActive)
+  );
+}
+
+function useLongPressCanvasHandlers(sketchUiProps: SketchUiControllerProps) {
+  const [longPressFeedback, setLongPressFeedback] = useState<LongPressFeedback | null>(null);
+  const isToolActiveRef = useRef(false);
+  const onLongPressRef = useRef<(event: LongPressEvent) => void>(() => undefined);
+  useEffect(() => {
+    isToolActiveRef.current = isLongPressToolActive(sketchUiProps);
+    onLongPressRef.current = (event) => {
+      sketchUiProps.onCanvasContextMenu?.(event.position, true);
+    };
+  });
+  return {
+    longPressFeedback,
+    handlers: useMemo(
+      () => ({
+        isToolActiveRef,
+        onFeedbackChange: setLongPressFeedback,
+        onLongPressRef,
+      }),
+      [],
+    ),
+  };
+}
+
 export function App({ controller, runtime, enableTestHarness }: AppProps): ReactElement {
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -111,6 +169,8 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
     activeRuntime.launch.getSnapshot,
   );
   const { viewChrome, ...sketchUiProps } = useSketchAppController(activeRuntime);
+  const { longPressFeedback, handlers: longPressHandlers } =
+    useLongPressCanvasHandlers(sketchUiProps);
 
   useEffect(() => {
     controller.start();
@@ -133,11 +193,12 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
     };
   }, [activeRuntime]);
 
-  useCanvasWiring(canvasRef, activeRuntime);
+  useCanvasWiring(canvasRef, activeRuntime, longPressHandlers);
 
   return (
     <SketchScreen
       {...sketchUiProps}
+      longPressFeedback={longPressFeedback}
       canvasRef={canvasRef}
       storageFullBanner={{
         visible: launchState.storageFull !== null,

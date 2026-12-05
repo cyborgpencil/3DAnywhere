@@ -1,5 +1,11 @@
 import type { ReactElement } from 'react';
-import { AxisTriad, CanvasOverlays, OffAxisSketchOverlay, SketchCanvas } from '../overlays';
+import {
+  AxisTriad,
+  CanvasOverlays,
+  LongPressRing,
+  OffAxisSketchOverlay,
+  SketchCanvas,
+} from '../overlays';
 import { BottomTabs, LeftRail, RailPullTabs, RailSliders, RightRail, StatusPill } from '../rails';
 import '../rails/rails.css';
 import { AppShell } from './AppShell';
@@ -7,6 +13,7 @@ import type { SketchScreenProps } from './sketchScreenTypes';
 
 export type {
   ActiveToolPanelProps,
+  ContextMenuAnchor,
   MoveUiChromeState,
   SketchScreenProps,
 } from './sketchScreenTypes';
@@ -169,6 +176,8 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
       dragBlockerIds={props.dragBlockerIds}
       onCanvasContextMenu={(event) => {
         event.preventDefault();
+        const native = event.nativeEvent as MouseEvent & { readonly pointerType?: string };
+        if (native.pointerType === 'touch' || native.pointerType === 'pen') return;
         if (!props.onCanvasContextMenu) return;
         const rect = event.currentTarget.getBoundingClientRect();
         props.onCanvasContextMenu({
@@ -211,6 +220,7 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
         onDeleteSelectedConstraint={props.onDeleteSelectedConstraint}
         onSwapSelectedConstraint={props.onSwapSelectedConstraint}
       />
+      <LongPressRing feedback={props.longPressFeedback ?? null} />
       <SketchScreenChrome {...props} />
       {props.panelOverlays}
       {props.extraChildren}

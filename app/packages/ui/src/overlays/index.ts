@@ -27,6 +27,7 @@ export {
   type DimensionStyleKind,
   type RenderDimensionLeader,
 } from './DimensionLeaders';
+export { LongPressRing, type LongPressRingProps } from './LongPressRing';
 export { OffAxisSketchOverlay, type OffAxisSketchOverlayProps } from './OffAxisSketchOverlay';
 export { type RenderSpline } from './sketchStrokeStyle';
 export {

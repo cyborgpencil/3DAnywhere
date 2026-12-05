@@ -13,6 +13,7 @@ import {
   TOP_CLEAR_Y,
   clampContextMenuPosition,
   clampPopupPosition,
+  computeCoarseContextMenuPosition,
   computeShellScale,
   computeTooltipPosition,
   getBlockedMovePromptRect,
@@ -221,5 +222,64 @@ describe('main UI v2 layout helpers', () => {
       minLeft: 458,
       maxWidth: 356,
     });
+  });
+
+  it('places coarse-pointer context menus above/below, centered, fold-safe, and rail-safe', () => {
+    const innerVp = { width: INNER_SCREEN_WIDTH, height: INNER_SCREEN_HEIGHT };
+    const size = { width: 196, height: 280 };
+
+    // Left half: centered, bottom edge 56 px above press point, clear of left rail and crease.
+    const left = computeCoarseContextMenuPosition({ x: 236, y: 520 }, size, innerVp);
+    expect(left.placement).toBe('above');
+    expect(left.x).toBe(138);
+    expect(left.y).toBe(520 - 56 - 280);
+    expect(left.x + size.width).toBeLessThanOrEqual(FOLD_CREASE_X - 8);
+    expect(left.x).toBeGreaterThanOrEqual(86);
+
+    // Near crease on left half clamps 8 px left of crease.
+    const nearCreaseLeft = computeCoarseContextMenuPosition({ x: 360, y: 500 }, size, innerVp);
+    expect(nearCreaseLeft.x + size.width).toBe(FOLD_CREASE_X - 8);
+
+    // Near left rail clamps 8 px right of left rail (78 + 8 = 86).
+    const nearLeftRail = computeCoarseContextMenuPosition({ x: 90, y: 500 }, size, innerVp);
+    expect(nearLeftRail.x).toBe(86);
+
+    // Right half: clear of crease (376 + 8 = 384) and right rail (752 - 78 - 8 = 666).
+    const nearCreaseRight = computeCoarseContextMenuPosition({ x: 400, y: 500 }, size, innerVp);
+    expect(nearCreaseRight.x).toBe(FOLD_CREASE_X + 8);
+    const nearRightRail = computeCoarseContextMenuPosition({ x: 650, y: 500 }, size, innerVp);
+    expect(nearRightRail.x + size.width).toBe(INNER_SCREEN_WIDTH - 78 - 8);
+
+    // Exact above boundary (56 + 280 + 8 = 344).
+    expect(computeCoarseContextMenuPosition({ x: 236, y: 344 }, size, innerVp).placement).toBe(
+      'above',
+    );
+    const flipped = computeCoarseContextMenuPosition({ x: 236, y: 343 }, size, innerVp);
+    expect(flipped.placement).toBe('below');
+    expect(flipped.y).toBe(343 + 56);
+
+    // Near bottom when flipped below clamps inside window.
+    const tightY = computeCoarseContextMenuPosition(
+      { x: 236, y: 200 },
+      { width: 196, height: 600 },
+      innerVp,
+    );
+    expect(tightY.placement).toBe('below');
+    expect(tightY.y + 600).toBeLessThanOrEqual(innerVp.height - 8);
+
+    // Narrow non-752 viewport uses half width as fold crease.
+    const narrow = computeCoarseContextMenuPosition({ x: 420, y: 500 }, size, {
+      width: 900,
+      height: 800,
+    });
+    expect(narrow.x + size.width).toBeLessThanOrEqual(450 - 8);
+
+    // >= 1000 px wide has no fold crease constraint.
+    const wide = computeCoarseContextMenuPosition({ x: 640, y: 500 }, size, {
+      width: 1280,
+      height: 720,
+    });
+    expect(wide.x).toBe(640 - 98);
+    expect(wide.placement).toBe('above');
   });
 });
