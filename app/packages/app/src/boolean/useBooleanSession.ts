@@ -1,6 +1,5 @@
 import { createElement, useCallback, useMemo, useRef, useState, type ReactElement } from 'react';
 import {
-  findBodyForFeature,
   setActiveSketchCommand,
   type BooleanFeature,
   type BooleanOperation,
@@ -9,7 +8,7 @@ import {
   type ProjectDocument,
 } from '@3da/core';
 import type { RebuildResult } from '@3da/kernel';
-import type { ModelSelectionRef } from '@3da/render';
+import type { ModelSelectionRef, ToolPreviewTone } from '@3da/render';
 import { defaultIsoCamera } from '../../../features/view-cube/src/index';
 import type {
   BooleanBodyOption,
@@ -24,6 +23,18 @@ import {
   loadBooleanFeature,
   type BooleanFeatureModule,
 } from './booleanFeatureLoader';
+import {
+  booleanDraftMatchesFeature,
+  booleanPreviewError,
+  booleanToolPreviewTone,
+  buildPreviewFeatures,
+  collectAvailableBodies,
+  computePreviewStats,
+  EMPTY_PREVIEW_STATS,
+  activeContextName,
+  formatFallbackHint,
+  preselectedFeatureIds,
+} from './booleanSessionHelpers';
 import { LazyBooleanPanel } from './LazyBooleanPanel';
 
 export type BooleanSessionDeps = {
@@ -51,165 +62,37 @@ export type BooleanSession = {
   readonly pickBody: (featureId: NodeId) => void;
   readonly applyBoolean: () => void;
   readonly cancelBoolean: () => void;
+  /** The Boolean row being re-edited, or null for a new Boolean. */
+  readonly editingFeatureId: NodeId | null;
+  /** Tone of the whole-result ghost while the draft can preview, else null. */
+  readonly toolPreviewTone: ToolPreviewTone | null;
   readonly renderPanel: () => ReactElement | null;
 };
-
-function bodyDisplayName(
-  doc: ProjectDocument,
-  features: readonly Feature[],
-  featureId: NodeId,
-): string {
-  const body = findBodyForFeature(doc, featureId);
-  if (body) return body.name;
-  return features.find((f) => f.id === featureId)?.name ?? featureId;
-}
-
-function collectAvailableBodies(
-  doc: ProjectDocument,
-  features: readonly Feature[],
-  meshes: readonly BodyMeshView[],
-  lastResult: RebuildResult | null,
-  editingFeature: BooleanFeature | null,
-): BooleanBodyOption[] {
-  const shapes = lastResult?.shapes ?? [];
-  const list: BooleanBodyOption[] = [];
-  const seen = new Set<NodeId>();
-  const add = (featureId: NodeId, volumeMm3: number) => {
-    if (seen.has(featureId)) return;
-    seen.add(featureId);
-    list.push({ featureId, name: bodyDisplayName(doc, features, featureId), volumeMm3 });
-  };
-  for (const shape of shapes) {
-    if (shape.featureId && shape.volumeMm3 > 0) add(shape.featureId, shape.volumeMm3);
-  }
-  if (list.length === 0) {
-    for (const view of meshes) {
-      if (view.featureId) add(view.featureId, 1);
-    }
-  }
-  if (editingFeature) {
-    for (const id of [editingFeature.targetBodyId, ...editingFeature.toolBodyIds]) {
-      if (!seen.has(id)) add(id, 0);
-    }
-  }
-  return list;
-}
-
-function preselectedFeatureIds(
-  selected: readonly ModelSelectionRef[],
-  meshes: readonly BodyMeshView[],
-): NodeId[] {
-  const ids: NodeId[] = [];
-  for (const item of selected) {
-    const view = meshes.find((m) => m.handleId === item.handleId);
-    if (view?.featureId && !ids.includes(view.featureId)) {
-      ids.push(view.featureId);
-    }
-  }
-  return ids;
-}
-
-function buildPreviewFeatures(
-  features: readonly Feature[],
-  editingFeatureId: NodeId | null,
-  previewFeature: BooleanFeature,
-): Feature[] {
-  if (!editingFeatureId) return [...features, previewFeature];
-  return features.map((f) =>
-    f.id === editingFeatureId ? { ...f, ...previewFeature, id: f.id, name: f.name } : f,
-  );
-}
-
-function computePreviewStats(
-  draft: BooleanDraft,
-  bodies: readonly BooleanBodyOption[],
-  previewResult: RebuildResult | null,
-  editingFeatureId: NodeId | null,
-): BooleanPreviewStats {
-  const beforeCount = bodies.length;
-  const targetVol = bodies.find((b) => b.featureId === draft.targetBodyId)?.volumeMm3 ?? null;
-  if (draft.targetBodyId === null || draft.toolBodyIds.length === 0) {
-    return {
-      status: 'incomplete',
-      bodyCountBefore: beforeCount,
-      bodyCountAfter: beforeCount,
-      volumeBeforeMm3: targetVol,
-      volumeAfterMm3: null,
-      message:
-        draft.targetBodyId === null ? 'Pick a target body.' : 'Pick one or more tool bodies.',
-    };
-  }
-  const expectedAfter = draft.keepTools
-    ? beforeCount
-    : Math.max(1, beforeCount - draft.toolBodyIds.length);
-  const previewId = editingFeatureId ?? 'preview-boolean';
-  const report = previewResult?.featureReports.find((r) => r.featureId === previewId);
-  if (previewResult?.status === 'rolled-back' || report?.status === 'failed') {
-    return {
-      status: 'error',
-      bodyCountBefore: beforeCount,
-      bodyCountAfter: beforeCount,
-      volumeBeforeMm3: targetVol,
-      volumeAfterMm3: null,
-      message: report?.message ?? previewResult?.error?.message ?? 'Boolean operation failed.',
-    };
-  }
-  if (previewResult?.status === 'ok' && report) {
-    const resultShape = previewResult.shapes.find((s) => s.featureId === draft.targetBodyId);
-    return {
-      status: report.status === 'warning' ? 'warning' : 'ok',
-      bodyCountBefore: beforeCount,
-      bodyCountAfter: previewResult.shapes.length,
-      volumeBeforeMm3: targetVol,
-      volumeAfterMm3: resultShape?.volumeMm3 ?? report.volumeMm3,
-      message: report.message ?? null,
-    };
-  }
-  return {
-    status: 'ok',
-    bodyCountBefore: beforeCount,
-    bodyCountAfter: expectedAfter,
-    volumeBeforeMm3: targetVol,
-    volumeAfterMm3: null,
-    message: null,
-  };
-}
-
-function formatFallbackHint(draft: BooleanDraft, bodies: readonly BooleanBodyOption[]): string {
-  const op =
-    draft.operation === 'union'
-      ? 'Union'
-      : draft.operation === 'subtract'
-        ? 'Subtract'
-        : 'Intersect';
-  const nameOf = (id: NodeId): string => bodies.find((b) => b.featureId === id)?.name ?? id;
-  if (!draft.targetBodyId) return `${op} · pick target`;
-  if (draft.toolBodyIds.length === 0) return `${op} · ${nameOf(draft.targetBodyId)} · pick tool`;
-  const sym = draft.operation === 'union' ? '+' : draft.operation === 'subtract' ? '−' : '∩';
-  return `${op} · ${nameOf(draft.targetBodyId)} ${sym} ${String(draft.toolBodyIds.length)} tool`;
-}
-
-function activeContextName(doc: ProjectDocument): string {
-  const comp = doc.nodes[doc.activeComponentId];
-  const raw = comp?.kind === 'component' ? comp.name : 'Part 1';
-  const match = /^Component (\d+)$/.exec(raw);
-  return match?.[1] ? `Part ${match[1]}` : raw;
-}
 
 function syncDraftPreview(
   mod: BooleanFeatureModule,
   deps: BooleanSessionDeps,
   next: BooleanDraft,
   editingId: NodeId | null,
+  pendingRef: { current: Promise<void> | null },
 ): void {
   const previewFeat = mod.buildBooleanPreviewFeature(next, editingId);
   if (previewFeat === null) {
+    pendingRef.current = null;
     deps.rebuild.clearPreview();
     return;
   }
-  void deps.rebuild
-    .preview(buildPreviewFeatures(deps.features, editingId, previewFeat), 'preview')
-    .catch(() => undefined);
+  const list = buildPreviewFeatures(deps.features, editingId, previewFeat);
+  void deps.rebuild.toolPreview(list, 'preview').catch(() => undefined);
+  const pending: Promise<void> = deps.rebuild
+    .preview(list, 'preview')
+    .then(() => {
+      if (pendingRef.current === pending) pendingRef.current = null;
+    })
+    .catch(() => {
+      if (pendingRef.current === pending) pendingRef.current = null;
+    });
+  pendingRef.current = pending;
 }
 
 function prepareOpenContext(deps: BooleanSessionDeps): void {
@@ -240,12 +123,14 @@ function useBooleanLifecycle(
   setDraft: (next: BooleanDraft | null) => void,
 ) {
   const openTokenRef = useRef(0);
+  /** The latest in-flight preview rebuild, so OK can wait for it before checking the result. */
+  const pendingRef = useRef<Promise<void> | null>(null);
 
   const commitDraftState = useCallback(
     (mod: BooleanFeatureModule, next: BooleanDraft, editingId: NodeId | null) => {
       draftRef.current = next;
       setDraft(next);
-      syncDraftPreview(mod, deps, next, editingId);
+      syncDraftPreview(mod, deps, next, editingId, pendingRef);
     },
     [deps, draftRef, setDraft],
   );
@@ -277,6 +162,7 @@ function useBooleanLifecycle(
 
   const cancelBoolean = useCallback(() => {
     openTokenRef.current += 1;
+    pendingRef.current = null;
     deps.rebuild.clearPreview();
     draftRef.current = null;
     setDraft(null);
@@ -308,7 +194,7 @@ function useBooleanLifecycle(
     [activePickSlot, draftRef, setActivePickSlot, withDraft],
   );
 
-  return { openBoolean, cancelBoolean, withDraft, pickBody };
+  return { openBoolean, cancelBoolean, withDraft, pickBody, pendingRef };
 }
 
 type BuildBooleanPanelArgs = {
@@ -362,46 +248,60 @@ function buildBooleanPanelElement(args: BuildBooleanPanelArgs): ReactElement | n
   });
 }
 
-const EMPTY_PREVIEW_STATS = (bodyCount: number): BooleanPreviewStats => ({
-  status: 'incomplete',
-  bodyCountBefore: bodyCount,
-  bodyCountAfter: bodyCount,
-  volumeBeforeMm3: null,
-  volumeAfterMm3: null,
-  message: null,
-});
-
 function useBooleanCommit(
   deps: BooleanSessionDeps,
   draftRef: { readonly current: BooleanDraft | null },
+  pendingRef: { readonly current: Promise<void> | null },
   canApply: boolean,
   editingFeatureId: NodeId | null,
   previewStats: BooleanPreviewStats,
   cancelBoolean: () => void,
 ): () => void {
   return useCallback(() => {
-    const current = draftRef.current;
-    if (!current || !canApply) return;
-    runWithBooleanMod((mod) => {
-      const applied = mod.applyBooleanDraft(
-        deps.runtime.store,
-        current,
-        deps.runtime.nextId,
+    if (!draftRef.current || !canApply) return;
+    const commit = (): void => {
+      const current = draftRef.current;
+      if (!current) return;
+      const failed = booleanPreviewError(
+        deps.rebuild.getLastPreviewResult(),
         editingFeatureId,
+        current.operation,
       );
-      if (!applied) {
-        deps.showToast('Boolean could not be applied', 'warn');
+      if (failed !== null) {
+        deps.showToast(failed, 'warn');
         return;
       }
-      deps.onSelectFeature(applied.featureId);
-      cancelBoolean();
-      if (previewStats.status === 'warning' && previewStats.message) {
-        deps.showToast(previewStats.message, 'warn');
-      } else {
-        deps.showToast(`${applied.name} applied`);
-      }
-    });
-  }, [canApply, cancelBoolean, deps, draftRef, editingFeatureId, previewStats]);
+      runWithBooleanMod((mod) => {
+        const stored = deps.features.find((f) => f.id === editingFeatureId);
+        if (stored?.kind === 'boolean' && booleanDraftMatchesFeature(current, stored)) {
+          // OK with no change: close like Esc, no undo step.
+          deps.onSelectFeature(stored.id);
+          cancelBoolean();
+          return;
+        }
+        const applied = mod.applyBooleanDraft(
+          deps.runtime.store,
+          current,
+          deps.runtime.nextId,
+          editingFeatureId,
+        );
+        if (!applied) {
+          deps.showToast('Boolean could not be applied', 'warn');
+          return;
+        }
+        deps.onSelectFeature(applied.featureId);
+        cancelBoolean();
+        if (previewStats.status === 'warning' && previewStats.message) {
+          deps.showToast(previewStats.message, 'warn');
+        } else {
+          deps.showToast(`${applied.name} applied`);
+        }
+      });
+    };
+    const pending = pendingRef.current;
+    if (pending) void pending.then(commit);
+    else commit();
+  }, [canApply, cancelBoolean, deps, draftRef, editingFeatureId, pendingRef, previewStats]);
 }
 
 /** Coordinates the lazy Part-mode Boolean card, body picking, live preview, and commit. */
@@ -419,7 +319,7 @@ export function useBooleanSession(deps: BooleanSessionDeps): BooleanSession {
       collectAvailableBodies(deps.doc, deps.features, deps.meshes, deps.lastResult, editingFeature),
     [deps.doc, deps.features, deps.meshes, deps.lastResult, editingFeature],
   );
-  const { openBoolean, cancelBoolean, withDraft, pickBody } = useBooleanLifecycle(
+  const { openBoolean, cancelBoolean, withDraft, pickBody, pendingRef } = useBooleanLifecycle(
     deps,
     bodies,
     editingFeatureId,
@@ -445,11 +345,13 @@ export function useBooleanSession(deps: BooleanSessionDeps): BooleanSession {
   const applyBoolean = useBooleanCommit(
     deps,
     draftRef,
+    pendingRef,
     canApply,
     editingFeatureId,
     previewStats,
     cancelBoolean,
   );
+  const toolPreviewTone = booleanToolPreviewTone(draft, previewStats);
   const statusHint = useMemo(() => {
     if (!draft) return '';
     const loaded = getLoadedBooleanFeature();
@@ -478,6 +380,8 @@ export function useBooleanSession(deps: BooleanSessionDeps): BooleanSession {
     pickBody,
     applyBoolean,
     cancelBoolean,
+    editingFeatureId,
+    toolPreviewTone,
     renderPanel: () => buildBooleanPanelElement(panelArgs),
   };
 }

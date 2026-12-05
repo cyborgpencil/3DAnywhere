@@ -596,6 +596,55 @@ describe('OcctWorkerKernel', () => {
     disposeSolidSession(session);
   }, 30_000);
 
+  it('rolls an Intersect of bodies with no shared volume back with a plain message, in OCCT', async () => {
+    setOC(await initOpenCascade());
+    const session = createSolidSession();
+    const boxProfile = (id: string, minX: number, maxX: number): KernelProfile2D => ({
+      id,
+      closed: true,
+      boundsMm: { minX, minY: 0, maxX, maxY: 20 },
+      loopsMm: [
+        {
+          pointsMm: [
+            { x: minX, y: 0 },
+            { x: maxX, y: 0 },
+            { x: maxX, y: 20 },
+            { x: minX, y: 20 },
+          ],
+        },
+      ],
+    });
+    const profiles = { 'sk-a': boxProfile('sk-a', 0, 20), 'sk-far': boxProfile('sk-far', 50, 70) };
+    const mkEx = (id: string, sketchId: string): ExtrudeFeature => ({
+      id,
+      name: id,
+      suppressed: false,
+      kind: 'extrude',
+      sketchId,
+      profileId: null,
+      distanceMm: 10,
+      direction: 'positive',
+    });
+    const bool: BooleanFeature = {
+      id: 'bool-1',
+      name: 'Boolean 1',
+      suppressed: false,
+      kind: 'boolean',
+      operation: 'intersect',
+      targetBodyId: 'ex-1',
+      toolBodyIds: ['ex-far'],
+      keepTools: false,
+    };
+    const res = runRebuild(session, {
+      profiles,
+      features: [mkEx('ex-1', 'sk-a'), mkEx('ex-far', 'sk-far'), bool],
+    });
+    expect(res.status).toBe('rolled-back');
+    expect(res.featureReports[0]).toMatchObject({ featureId: 'bool-1', status: 'failed' });
+    expect(res.error?.message).toBe('Intersect produced zero volume.');
+    disposeSolidSession(session);
+  }, 30_000);
+
   it('replays simple, counterbore, countersink, and side-face holes in OCCT and keeps last-good on broken ref', async () => {
     setOC(await initOpenCascade());
     const session = createSolidSession();

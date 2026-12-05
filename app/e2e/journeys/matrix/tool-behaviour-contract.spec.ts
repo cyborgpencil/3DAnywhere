@@ -21,12 +21,6 @@ type PartTool = {
   readonly cells: Readonly<Record<Behaviour, Cell>>;
 };
 
-const NEXT: Readonly<Record<Behaviour, Cell>> = {
-  'live-preview': 'next',
-  'apply-closes-select': 'next',
-  'esc-cancels': 'next',
-};
-
 async function toPart(page: Page): Promise<void> {
   await page.getByTestId('mode-dropdown').click();
   await page.getByTestId('mode-part').click();
@@ -143,7 +137,7 @@ const PART_TOOLS: readonly PartTool[] = [
       await page.getByTestId(`outliner-name-${ids[1] ?? ''}`).click();
       await expect(page.getByTestId('boolean-apply')).toBeEnabled();
     },
-    cells: NEXT,
+    cells: { 'live-preview': 'built', 'apply-closes-select': 'built', 'esc-cancels': 'built' },
   },
 ];
 

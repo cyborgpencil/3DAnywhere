@@ -44,6 +44,7 @@ import {
 import type { BodyMeshView } from './rebuildController';
 import {
   activeToolPreviewFromPartSessions,
+  partSessionsPreviewInput,
   buildToolPreviewSpec,
   resolveDisplaySolids,
   type PartToolSessionsPreviewInput,
@@ -486,14 +487,7 @@ export function useModelWorkspace(
     imported,
     committedSolids,
     previewSolids,
-    {
-      ...sessions,
-      split: {
-        open: s.externalToolPreview !== null,
-        editingFeatureId: s.externalToolPreview?.editingFeatureId ?? null,
-        toolPreviewTone: s.externalToolPreview?.tone ?? null,
-      },
-    },
+    partSessionsPreviewInput(sessions, s.externalToolPreview),
   );
   const canHole =
     solids.some((solid) => solid.featureId !== null) ||

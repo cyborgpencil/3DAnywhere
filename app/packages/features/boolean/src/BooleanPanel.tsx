@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type ReactElement } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type ReactElement } from 'react';
 import type { BooleanOperation, NodeId } from '@3da/core';
 import {
   DialogActionButtons,
@@ -230,6 +230,14 @@ export function BooleanPanel(props: BooleanPanelProps): ReactElement {
     trapFocus: props.isDesktopInput,
     onEscape: props.onCancel,
   });
+  // Picking a body in the Outliner or on the canvas moves focus away; bring it back so Enter applies and Esc discards.
+  const pickKey = `${props.draft.targetBodyId ?? ''}|${props.draft.toolBodyIds.join(',')}`;
+  useEffect(() => {
+    const el = dialogRef.current;
+    if (props.isDesktopInput && el && !el.contains(document.activeElement)) {
+      el.focus({ preventScroll: true });
+    }
+  }, [pickKey, props.isDesktopInput]);
   const applyDisabled = !props.canApply;
   const disabledTooltip =
     props.previewStats.status === 'error' && props.previewStats.message

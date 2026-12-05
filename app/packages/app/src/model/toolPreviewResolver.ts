@@ -1,5 +1,6 @@
 import type { NodeId, ProjectDocument } from '@3da/core';
 import type { ToolPreviewSpec, ToolPreviewTone, WorldSolidMesh } from '@3da/render';
+import type { ExternalToolPreviewSession } from './externalToolPreviewStore';
 import type { BodyMeshView } from './rebuildController';
 
 export type ToolPreviewSessionState = {
@@ -34,7 +35,41 @@ export type PartToolSessionsPreviewInput = {
     readonly editingFeatureId: NodeId | null;
     readonly toolPreviewTone: ToolPreviewTone | null;
   };
+  readonly boolean: {
+    readonly open: boolean;
+    readonly editingFeatureId: NodeId | null;
+    readonly toolPreviewTone: ToolPreviewTone | null;
+  };
 };
+
+/** Adds the Split (external store) and Boolean overlay states to the in-workspace tool sessions. */
+export function partSessionsPreviewInput(
+  sessions: Omit<PartToolSessionsPreviewInput, 'split' | 'boolean'> & {
+    readonly booleanSession: {
+      readonly open: boolean;
+      readonly editingFeatureId: NodeId | null;
+      readonly toolPreviewTone: ToolPreviewTone | null;
+    };
+  },
+  externalToolPreview: ExternalToolPreviewSession | null,
+): PartToolSessionsPreviewInput {
+  return {
+    extrude: sessions.extrude,
+    revolve: sessions.revolve,
+    fillet: sessions.fillet,
+    hole: sessions.hole,
+    split: {
+      open: externalToolPreview !== null,
+      editingFeatureId: externalToolPreview?.editingFeatureId ?? null,
+      toolPreviewTone: externalToolPreview?.tone ?? null,
+    },
+    boolean: {
+      open: sessions.booleanSession.open,
+      editingFeatureId: sessions.booleanSession.editingFeatureId,
+      toolPreviewTone: sessions.booleanSession.toolPreviewTone,
+    },
+  };
+}
 
 /** Returns the first active tool-preview session (at most one Part panel is open at a time). */
 export function findActiveToolPreviewSession(
@@ -72,6 +107,11 @@ export function activeToolPreviewFromPartSessions(
       open: sessions.split.open,
       editingFeatureId: sessions.split.editingFeatureId,
       tone: sessions.split.toolPreviewTone,
+    },
+    {
+      open: sessions.boolean.open,
+      editingFeatureId: sessions.boolean.editingFeatureId,
+      tone: sessions.boolean.toolPreviewTone,
     },
   ]);
 }

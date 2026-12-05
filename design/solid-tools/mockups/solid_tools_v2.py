@@ -247,7 +247,7 @@ FRAMES = {}
 S1, C1 = 3.6, (960, 450)
 leg_rows = [
     ('Extrude', 'built, panel v2', ''), ('Revolve', 'built, panel v2', ''), ('Fillet', 'built, panel v2', 'Shift+F'), ('Chamfer', 'built, panel v2', 'Shift+C'),
-    ('Hole', 'built, panel v2', ''), ('Boolean', 'built, v2 next', 'B'), ('Split', 'built, v2 next', 'X'), ('Shell', 'disabled, coming later', ''), ('Pattern', 'disabled, designed in solid-08', ''),
+    ('Hole', 'built, panel v2', ''), ('Boolean', 'built, panel v2', 'B'), ('Split', 'built, panel v2', 'X'), ('Shell', 'disabled, coming later', ''), ('Pattern', 'disabled, designed in solid-08', ''),
 ]
 leg_html = ''.join(f'<tr><td style="padding:3px 14px 3px 0;color:var(--txt);font-weight:600">{n}</td><td style="padding:3px 14px 3px 0;color:var(--dim)">{st}</td>'
                    f'<td style="padding:3px 0;color:var(--dim)">{kb}</td></tr>' for n, st, kb in leg_rows)
@@ -267,23 +267,20 @@ CELL, ORG = (10, 10, 10), (-35, -25, 0)
 block = {(i, j, k) for i in range(7) for j in range(5) for k in range(3)}
 removed = {(i, j, k) for i in (4, 5, 6) for j in (2, 3, 4) for k in (1, 2)}
 res = block - removed
-TOOL = (5, -5, 10, 45, 35, 40)
-cnt_tgt = at((-30, -25, 30), S2, C2)
-tool_top = at((45, 35, 40), S2, C2)
+tool_cells = {(i, j, k) for i in range(4, 8) for j in range(2, 6) for k in range(1, 4)}
 body = (
     fseg(['Union', 'Subtract', 'Intersect'], 'Subtract')
     + '<div class="blk">Target body</div>' + pick('Body 1', TQ)
     + '<div class="blk">Tool bodies</div>' + pick('Body 2', OR) + pick_add('+ pick another')
     + '<div class="row" style="margin-top:10px">Keep tools' + seg(['Off', 'On'], 'Off') + '</div>'
     + f'<div class="res">Bodies <b>2 → 1</b> · Volume <b>{len(block)*1000:,} → {len(res)*1000:,} mm³</b><br>Removes <b>{len(removed)*1000:,} mm³</b> where Body 2 overlaps Body 1.</div>')
-f2 = pg(grid(S2, C2), vox_svg(res, CELL, ORG, S2, C2), ghost_box(TOOL, S2, C2),
-        label_c(int(cnt_tgt[0]) - 150, int(cnt_tgt[1]) + 8, '<span style="color:var(--tq);font-weight:700">Target</span> · Body 1', TQ),
-        label_c(int(tool_top[0]) + 18, int(tool_top[1]) - 20, '<span style="color:var(--orange,#ff8a3d);font-weight:700">Tool</span> · Body 2', OR),
+f2 = pg(grid(S2, C2), vox_svg(block, CELL, ORG, S2, C2), vox_svg(tool_cells, CELL, ORG, S2, C2),
+        vox_svg(res, CELL, ORG, S2, C2, tint=lambda cell: (TQ, .30)),
         panel('Part 1 · 2 bodies', 'Boolean 1', body),
         *shell2('Bracket · Part · <b>Boolean</b> · Subtract · Body 1 − Body 2', rail_part(on='Boolean'), None,
-                note(116, 420, 1, 'No title in the card (house rule). The Operation row picks Union, Subtract or Intersect. Union also lets the tool bodies be several; Subtract and Intersect use the first target only.', 250),
-                note(900, 130, 2, 'Preview is the real result: Body 2 is drawn as an orange dashed ghost, and the notch it will cut is already in Body 1. Keep tools On leaves Body 2 after OK; Off consumes it.', 240),
-                note(900, 340, 3, 'One ✓ OK adds one <b>Boolean</b> row to the Features timeline (after the two bodies it reads). Extrude\'s Add / Cut / New row stays as the quick path.', 240),
+                note(116, 420, 1, 'No title in the card (house rule). The Operation row picks Union, Subtract or Intersect; one target body and one or more tool bodies, each applied in turn (Intersect keeps only what every body shares). Pick bodies in the Outliner or on the canvas.', 250),
+                note(900, 130, 2, 'The whole result previews as one translucent turquoise ghost over the two unchanged bodies, the notch already cut. Bodies that share no volume under Intersect show "No shared volume", no ghost, and OK stays off.', 240),
+                note(900, 340, 3, 'Enter / OK applies one <b>Boolean</b> row and returns to Select; Esc discards with no row. Double-click the row or the result body to edit it again. Keep tools On leaves Body 2 after OK; Off consumes it.', 240),
                 slider_r=True, tab='Part 1'),
         )
 FRAMES['solid-02-boolean-in-progress'] = f2

@@ -53,6 +53,7 @@ describe('toolPreviewResolver', () => {
         fillet: { draft: null, editingFeatureId: null, toolPreviewTone: null },
         hole: { draft: null, editingFeatureId: null, toolPreviewTone: null },
         split: { open: false, editingFeatureId: null, toolPreviewTone: null },
+        boolean: { open: false, editingFeatureId: null, toolPreviewTone: null },
       }),
     ).toEqual({ open: true, editingFeatureId: 'rev-2', tone: 'add' });
 
@@ -63,6 +64,7 @@ describe('toolPreviewResolver', () => {
         fillet: { draft: {}, editingFeatureId: 'fil-1', toolPreviewTone: 'add' },
         hole: { draft: null, editingFeatureId: null, toolPreviewTone: null },
         split: { open: false, editingFeatureId: null, toolPreviewTone: null },
+        boolean: { open: false, editingFeatureId: null, toolPreviewTone: null },
       }),
     ).toEqual({ open: true, editingFeatureId: 'fil-1', tone: 'add' });
 
@@ -73,6 +75,7 @@ describe('toolPreviewResolver', () => {
         fillet: { draft: null, editingFeatureId: null, toolPreviewTone: null },
         hole: { draft: {}, editingFeatureId: 'hole-1', toolPreviewTone: 'add' },
         split: { open: false, editingFeatureId: null, toolPreviewTone: null },
+        boolean: { open: false, editingFeatureId: null, toolPreviewTone: null },
       }),
     ).toEqual({ open: true, editingFeatureId: 'hole-1', tone: 'add' });
 
@@ -83,8 +86,20 @@ describe('toolPreviewResolver', () => {
         fillet: { draft: null, editingFeatureId: null, toolPreviewTone: null },
         hole: { draft: null, editingFeatureId: null, toolPreviewTone: null },
         split: { open: true, editingFeatureId: 'split-1', toolPreviewTone: 'add' },
+        boolean: { open: false, editingFeatureId: null, toolPreviewTone: null },
       }),
     ).toEqual({ open: true, editingFeatureId: 'split-1', tone: 'add' });
+
+    expect(
+      activeToolPreviewFromPartSessions({
+        extrude: { draft: null, editingFeatureId: null, toolPreviewTone: null },
+        revolve: { open: false, editingFeatureId: null, toolPreviewTone: null },
+        fillet: { draft: null, editingFeatureId: null, toolPreviewTone: null },
+        hole: { draft: null, editingFeatureId: null, toolPreviewTone: null },
+        split: { open: false, editingFeatureId: null, toolPreviewTone: null },
+        boolean: { open: true, editingFeatureId: 'bool-1', toolPreviewTone: 'add' },
+      }),
+    ).toEqual({ open: true, editingFeatureId: 'bool-1', tone: 'add' });
   });
 
   it('builds a ToolPreviewSpec only when active and tone is non-null', () => {

@@ -266,4 +266,28 @@ describe('pickBodyFeatureIdAt (body double-click mapping)', () => {
       ]),
     ).toBe('sp-1.A');
   });
+
+  it('resolves the result body of a Boolean (the target body id) to the Boolean row, not the Extrude', () => {
+    const boolean: Feature = {
+      id: 'bo-1',
+      name: 'Boolean 1',
+      suppressed: false,
+      kind: 'boolean',
+      operation: 'union',
+      targetBodyId: 'ex-1',
+      toolBodyIds: ['ex-2'],
+      keepTools: false,
+    };
+    expect(resolveBodyEditFeatureId({ handleId: 'h-1', featureId: 'ex-1' }, [boolean])).toBe(
+      'bo-1',
+    );
+    expect(
+      resolveBodyEditFeatureId({ handleId: 'h-1', featureId: 'ex-1' }, [
+        { ...boolean, suppressed: true },
+      ]),
+    ).toBe('ex-1');
+    expect(resolveBodyEditFeatureId({ handleId: 'h-3', featureId: 'ex-3' }, [boolean])).toBe(
+      'ex-3',
+    );
+  });
 });

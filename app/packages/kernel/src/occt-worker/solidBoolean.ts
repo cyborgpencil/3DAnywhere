@@ -68,7 +68,22 @@ function executeBooleanShapes(
     throw error;
   }
 
-  const summary = summarizeShape(session, current, target.featureId);
+  let summary: KernelShapeSummary;
+  try {
+    summary = summarizeShape(session, current, target.featureId);
+  } catch (error) {
+    // Bodies with nothing in common give an empty shape that cannot be measured.
+    if (ownsCurrent) current.delete();
+    throw new KernelError(
+      'volume-check-failed',
+      feature.operation === 'intersect'
+        ? 'Intersect produced zero volume.'
+        : error instanceof Error
+          ? error.message
+          : 'Boolean operation failed.',
+      feature.id,
+    );
+  }
   const check = defaultVolumeSanityCheck({
     op: 'boolean',
     booleanOp: mapBooleanOp(feature.operation),
