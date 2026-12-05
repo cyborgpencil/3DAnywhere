@@ -12,16 +12,8 @@ async function waitForKernel(page: Page): Promise<void> {
 }
 
 async function applyExtrudeAndClose(page: Page): Promise<void> {
-  const panel = page.getByTestId('extrude-panel');
   await page.getByTestId('extrude-apply').click();
-  await expect
-    .poll(
-      async () =>
-        (await panel.count()) === 0 || (await panel.getAttribute('data-applied')) === 'true',
-    )
-    .toBe(true);
-  if ((await panel.count()) > 0) await page.getByTestId('extrude-cancel').click();
-  await expect(panel).toHaveCount(0);
+  await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
 }
 
 async function extrudeInitialBox(

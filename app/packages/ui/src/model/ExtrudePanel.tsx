@@ -28,8 +28,6 @@ export type ExtrudePanelProps = {
   readonly engineError?: string | null | undefined;
   readonly onRetryEngine?: (() => void) | undefined;
   readonly editingName?: string | undefined;
-  /** After the first apply the panel stays open on the feature: ✗ Close / ✓ Update (DESIGN.md §8). */
-  readonly applied?: boolean | undefined;
   readonly showKeypadButton?: boolean | undefined;
   readonly padVisible?: boolean | undefined;
   readonly onTogglePad?: (() => void) | undefined;
@@ -250,8 +248,6 @@ function ExtrudePanelFooter(props: ExtrudePanelProps): ReactElement {
         applyTestId="extrude-apply"
         applyDisabled={!props.canApply}
         readyGlow={props.canApply}
-        cancelLabel={props.applied ? 'Close' : 'Cancel'}
-        applyLabel={props.applied ? 'Update' : 'OK'}
         onCancel={props.onCancel}
         onApply={props.onApply}
       />
@@ -281,7 +277,6 @@ export function ExtrudePanel(props: ExtrudePanelProps): ReactElement {
       aria-label={props.editingName ? `${props.editingName} options` : 'Extrude options'}
       className="dlg-card extrude-panel"
       data-testid="extrude-panel"
-      data-applied={props.applied ? 'true' : undefined}
       onKeyDown={(e) => {
         handleDialogContainerKeyDown(e, applyDisabled, props.onApply);
       }}

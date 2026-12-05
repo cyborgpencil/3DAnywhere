@@ -4,6 +4,7 @@ import type {
   ModelSelectionRef,
   MoveGizmoRenderState,
   SelectMode,
+  ToolPreviewSpec,
   WorldSolidMesh,
 } from '@3da/render';
 import {
@@ -135,6 +136,7 @@ export function useSketchViewChrome(deps: {
   readonly onCloseNewSketch: () => void;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly solids?: readonly WorldSolidMesh[] | undefined;
+  readonly toolPreview?: ToolPreviewSpec | null | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
   readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
   readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
@@ -216,6 +218,7 @@ function renderWorldUnderlay(
         polylines={model.polylines}
         points={model.points}
         solids={deps.solids}
+        toolPreview={deps.toolPreview}
         selectedSolids={deps.selectedSolids}
         moveGizmo={deps.moveGizmo}
         hoveredSolids={deps.hoveredSolids}
@@ -309,6 +312,7 @@ export type RailAndViewChromeDeps = {
   readonly onCreateSketchOnFace?: (() => void) | undefined;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly solids?: readonly WorldSolidMesh[] | undefined;
+  readonly toolPreview?: ToolPreviewSpec | null | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
   readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
   readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
@@ -370,6 +374,7 @@ export function useRailAndViewChrome(deps: RailAndViewChromeDeps): RailAndViewCh
     onCloseNewSketch: closeMenu,
     showToast: deps.showToast,
     solids: deps.solids,
+    toolPreview: deps.toolPreview,
     selectedSolids: deps.selectedSolids,
     moveGizmo: deps.moveGizmo,
     outlinerSelectedNodeId: deps.outlinerSelectedNodeId,

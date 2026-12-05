@@ -5,9 +5,7 @@ import type { SelectionBarMode } from '@3da/ui';
 import type { AppRuntime } from '../runtime';
 import { filtersForMode } from './selectionFilters';
 
-/** Subscribes to kernel, document, camera, and selection-filter state for the model workspace. */
-export function useModelSubscriptions(runtime: AppRuntime) {
-  const model = runtime.model;
+function useModelRebuildState(model: AppRuntime['model']) {
   const kernelStatus = useSyncExternalStore(
     model.kernelHandle.subscribe,
     model.kernelHandle.getStatus,
@@ -18,12 +16,32 @@ export function useModelSubscriptions(runtime: AppRuntime) {
   );
   const meshes = useSyncExternalStore(model.rebuild.subscribe, model.rebuild.getMeshes);
   const preview = useSyncExternalStore(model.rebuild.subscribe, model.rebuild.getPreviewMeshes);
+  const toolPreview = useSyncExternalStore(
+    model.rebuild.subscribe,
+    model.rebuild.getToolPreviewMeshes,
+  );
   const lastResult = useSyncExternalStore(model.rebuild.subscribe, model.rebuild.getLastResult);
   const previewResult = useSyncExternalStore(
     model.rebuild.subscribe,
     model.rebuild.getPreviewResult,
   );
   const previewError = useSyncExternalStore(model.rebuild.subscribe, model.rebuild.getPreviewError);
+  return {
+    kernelStatus,
+    kernelError,
+    meshes,
+    preview,
+    toolPreview,
+    lastResult,
+    previewResult,
+    previewError,
+  };
+}
+
+/** Subscribes to kernel, document, camera, and selection-filter state for the model workspace. */
+export function useModelSubscriptions(runtime: AppRuntime) {
+  const model = runtime.model;
+  const rebuildState = useModelRebuildState(model);
   const lastInputDevice = useSyncExternalStore(
     runtime.subscribeInputDevice,
     runtime.getLastInputDevice,
@@ -50,13 +68,7 @@ export function useModelSubscriptions(runtime: AppRuntime) {
   };
   return {
     model,
-    kernelStatus,
-    kernelError,
-    meshes,
-    preview,
-    lastResult,
-    previewResult,
-    previewError,
+    ...rebuildState,
     lastInputDevice,
     doc,
     camera,

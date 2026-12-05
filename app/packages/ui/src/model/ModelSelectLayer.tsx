@@ -20,6 +20,7 @@ export type ModelSelectLayerProps = {
   readonly onTap: (point: { x: number; y: number }, mode: ModelSelectMode) => void;
   readonly multi: boolean;
   readonly onBox: (box: ModelSelectBox, mode: ModelSelectMode) => void;
+  readonly onDoubleClick?: ((point: { x: number; y: number }) => void) | undefined;
   readonly onHover?: ((point: { x: number; y: number }) => void) | undefined;
   readonly onHoverEnd?: (() => void) | undefined;
 };
@@ -112,6 +113,14 @@ export function ModelSelectLayer(props: ModelSelectLayerProps): ReactElement | n
         }
         setStart(null);
         setBox(null);
+      }}
+      onDoubleClick={(event) => {
+        if (!props.onDoubleClick || event.button !== 0) {
+          return;
+        }
+        const rect = event.currentTarget.getBoundingClientRect();
+        event.stopPropagation();
+        props.onDoubleClick({ x: event.clientX - rect.left, y: event.clientY - rect.top });
       }}
     >
       {box !== null ? (

@@ -1,4 +1,4 @@
-import type { CameraState, Vec3Mm } from '@3da/core';
+import type { CameraState, NodeId, Vec3Mm } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type { SelectionFilterState } from '@3da/ui';
 import type { WorldViewModule } from '../world/worldViewLoader';
@@ -58,4 +58,22 @@ export function pickFacePointAt(
       z: ray.origin.z + ray.dir.z * hit.distance,
     },
   };
+}
+
+/** Picks the solid body under `point` and returns its originating featureId (or null). */
+export function pickBodyFeatureIdAt(
+  worldView: Pick<WorldViewModule, 'pickWorldSolid'>,
+  args: Omit<PickSolidElementArgs, 'filters'>,
+): NodeId | null {
+  const hit = worldView.pickWorldSolid({
+    camera: args.camera,
+    viewport: args.viewport,
+    pointerPx: args.point,
+    solids: args.solids,
+    filters: { body: true, face: false, edge: false },
+  });
+  if (!hit) {
+    return null;
+  }
+  return args.solids.find((solid) => solid.handleId === hit.handleId)?.featureId ?? null;
 }

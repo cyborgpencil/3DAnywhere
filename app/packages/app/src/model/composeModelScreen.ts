@@ -282,6 +282,20 @@ function buildMoveUiProp(
   };
 }
 
+function createFeatureEditor(
+  modelUi: ModelWorkspace,
+  pad: ReturnType<typeof useNumberPadControls>,
+  split: SplitSession,
+  setOpenMenu: (value: OpenMenuKind) => void,
+) {
+  return (featureId: string) => {
+    pad.clearPad();
+    split.cancelSplit();
+    setOpenMenu('none');
+    modelUi.timeline.onEdit(featureId);
+  };
+}
+
 function buildPartTapActions(
   modelUi: ModelWorkspace,
   pad: ReturnType<typeof useNumberPadControls>,
@@ -292,12 +306,7 @@ function buildPartTapActions(
   return {
     timeline: {
       ...modelUi.timeline,
-      onEdit: (featureId: string) => {
-        pad.clearPad();
-        split.cancelSplit();
-        setOpenMenu('none');
-        modelUi.timeline.onEdit(featureId);
-      },
+      onEdit: createFeatureEditor(modelUi, pad, split, setOpenMenu),
     },
     onExtrudeTap: () => {
       pad.clearPad();
@@ -450,7 +459,10 @@ export function composeModelScreenProps(
     moveUi: buildMoveUiProp(modelUi, move, editingMovePad, pad, setOpenMenu, split),
     canExtrude: assembled.canExtrude || modelUi.hasExtrudeProfile,
     canRevolve: modelUi.hasRevolveProfile,
-    canvasInteractionLayer: modelUi.renderSelectLayer(),
+    canvasInteractionLayer: modelUi.renderSelectLayer({
+      allowBodyDoubleClick: !hasModelDialogOpen(modelUi, split) && !move.open,
+      onEditFeature: createFeatureEditor(modelUi, pad, split, setOpenMenu),
+    }),
     numberPad: { ...assembled.numberPad, hasNextField },
     ...buildPartTapActions(modelUi, pad, move, split, setOpenMenu),
     viewChrome,

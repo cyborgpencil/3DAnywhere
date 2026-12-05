@@ -36,7 +36,8 @@ test('dragging the Extrude depth handle changes Depth live and OK applies it', a
   await page.mouse.up();
   await expect(page.getByTestId('extrude-distance')).not.toContainText('10.00');
   await page.getByTestId('extrude-apply').click();
-  await expect(page.getByTestId('extrude-panel')).toHaveAttribute('data-applied', 'true');
+  await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+  await expect(page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'true');
   const doc = await harness.readDocument();
   const comp = doc.nodes[doc.activeComponentId];
   const first = comp?.kind === 'component' ? comp.features[0] : undefined;

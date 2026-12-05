@@ -7,7 +7,7 @@ import {
   type ProjectDocument,
 } from '@3da/core';
 import type { RebuildResult } from '@3da/kernel';
-import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
+import type { ModelSelectionRef, ToolPreviewSpec, WorldSolidMesh } from '@3da/render';
 import type {
   MoveFieldKey,
   SelectionBarMode,
@@ -38,6 +38,7 @@ import {
   type FilletPadBindings,
   type HolePadBindings,
   type MovePadBindings,
+  type SelectLayerOptions,
 } from './modelWorkspaceView';
 import type { BodyMeshView } from './rebuildController';
 import { rebuildSignature, shouldAutoRebuild, type RebuildTrigger } from './rebuildSignature';
@@ -56,6 +57,7 @@ export { filtersForMode } from './selectionFilters';
 
 export type ModelWorkspace = {
   readonly solids: readonly WorldSolidMesh[];
+  readonly toolPreview: ToolPreviewSpec | null;
   readonly selectedSolids: readonly ModelSelectionRef[];
   readonly setSelectedSolids: (fn: (current: ModelSelectionRef[]) => ModelSelectionRef[]) => void;
   readonly hoveredSolids: readonly ModelSelectionRef[];
@@ -66,7 +68,7 @@ export type ModelWorkspace = {
   readonly renderMovePanel: (pad: MovePadBindings) => ReactElement;
   readonly renderHolePanel: (pad: HolePadBindings) => ReactElement;
   readonly renderFilletPanel: (pad: FilletPadBindings) => ReactElement;
-  readonly renderSelectLayer: () => ReactElement;
+  readonly renderSelectLayer: (options?: SelectLayerOptions) => ReactElement;
   readonly timeline: TimelineStripProps;
   readonly draft: ExtrudeDraft | null;
   readonly openSketch: boolean;
@@ -74,7 +76,7 @@ export type ModelWorkspace = {
   readonly updateExtrudeDraft: (patch: Partial<ExtrudeDraft>) => void;
   readonly applyExtrude: () => void;
   readonly extrudeOpen: boolean;
-  /** Extrude panel open and not yet applied: lights the Extrude rail button; otherwise Select is the tool. */
+  /** Extrude panel open: lights the Extrude rail button; otherwise Select is the tool. */
   readonly extrudeToolActive: boolean;
   readonly cancelExtrude: () => void;
   readonly fillet: FilletSession;
@@ -250,6 +252,7 @@ function packModelWorkspace(deps: PackWorkspaceDeps): ModelWorkspace {
     s,
     features,
     solids,
+    toolPreview,
     committedSolids,
     extrude,
     revolve,
@@ -271,7 +274,7 @@ function packModelWorkspace(deps: PackWorkspaceDeps): ModelWorkspace {
     features,
     featureStatuses: buildFeatureStatusMap(s.lastResult),
     rollback: s.component?.rollback ?? { mode: 'end' },
-    ...packModelSelectionProps(s, solids, committedSolids),
+    ...packModelSelectionProps(s, solids, toolPreview, committedSolids),
     canHole: deps.canHole,
     hole,
     filterVisible: s.doc.activeSketchId === null,
@@ -390,6 +393,54 @@ function useModelToolSessions(deps: {
   return { extrude, revolve, fillet, hole, moveGizmo, booleanSession, moveFieldOpenerRef };
 }
 
+function resolveDisplaySolids(
+  doc: ProjectDocument,
+  preview: readonly BodyMeshView[] | null,
+  imported: ReturnType<typeof getImportedBodies>,
+  committedSolids: readonly WorldSolidMesh[],
+  previewSolids: readonly WorldSolidMesh[],
+  extrudeOpen: boolean,
+  editingFeatureId: NodeId | null,
+): readonly WorldSolidMesh[] {
+  if (!extrudeOpen) return previewSolids;
+  if (editingFeatureId !== null && preview) {
+    return toWorldSolids(doc, preview, false, imported);
+  }
+  return committedSolids;
+}
+
+function useDisplayWorldSolids(
+  s: ReturnType<typeof useModelSubscriptions>,
+  imported: ReturnType<typeof getImportedBodies>,
+  committedSolids: readonly WorldSolidMesh[],
+  previewSolids: readonly WorldSolidMesh[],
+  extrudeOpen: boolean,
+  editingFeatureId: NodeId | null,
+  toolPreviewTone: ToolPreviewSpec['tone'] | null,
+) {
+  const solids = useMemo(
+    () =>
+      resolveDisplaySolids(
+        s.doc,
+        s.preview,
+        imported,
+        committedSolids,
+        previewSolids,
+        extrudeOpen,
+        editingFeatureId,
+      ),
+    [s.doc, s.preview, imported, committedSolids, previewSolids, extrudeOpen, editingFeatureId],
+  );
+  const toolPreview = useMemo<ToolPreviewSpec | null>(
+    () =>
+      toolPreviewTone === null
+        ? null
+        : { meshes: (s.toolPreview ?? []).map((view) => view.mesh), tone: toolPreviewTone },
+    [toolPreviewTone, s.toolPreview],
+  );
+  return { solids, toolPreview };
+}
+
 /** Subscribes to kernel rebuilds and drives Extrude, Revolve, Move, timeline, and model selection chrome. */
 export function useModelWorkspace(
   runtime: AppRuntime,
@@ -416,7 +467,7 @@ export function useModelWorkspace(
     () => toWorldSolids(s.doc, s.meshes, false, imported),
     [s.doc, s.meshes, imported],
   );
-  const solids = useMemo(
+  const previewSolids = useMemo(
     () => (s.preview ? toWorldSolids(s.doc, s.preview, true, imported) : committedSolids),
     [s.doc, s.preview, imported, committedSolids],
   );
@@ -426,13 +477,22 @@ export function useModelWorkspace(
     runtime,
     s,
     features,
-    solids,
+    solids: previewSolids,
     sketchId,
     hasExtrudeProfile,
     hasRevolveProfile,
     hasBodyExcept,
     showToast,
   });
+  const { solids, toolPreview } = useDisplayWorldSolids(
+    s,
+    imported,
+    committedSolids,
+    previewSolids,
+    sessions.extrude.draft !== null,
+    sessions.extrude.editingFeatureId,
+    sessions.extrude.toolPreviewTone,
+  );
   const canHole =
     solids.some((solid) => solid.featureId !== null) ||
     features.some(
@@ -443,6 +503,7 @@ export function useModelWorkspace(
     s,
     features,
     solids,
+    toolPreview,
     committedSolids,
     hasExtrudeProfile,
     hasRevolveProfile,

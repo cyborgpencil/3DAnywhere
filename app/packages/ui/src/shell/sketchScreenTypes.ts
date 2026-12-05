@@ -66,7 +66,7 @@ export type SketchScreenProps = Omit<
   readonly filletMode?: 'fillet' | 'chamfer' | null | undefined;
   readonly filletHint?: string | undefined;
 
-  /** Extrude is the active tool (panel open, not yet applied). Defaults to `extrudeOpen`. */
+  /** Extrude is the active tool (panel open). Defaults to `extrudeOpen`. */
   readonly extrudeToolActive?: boolean | undefined;
   readonly popupCollapsed?: boolean | undefined;
   readonly onExpandPopup?: (() => void) | undefined;

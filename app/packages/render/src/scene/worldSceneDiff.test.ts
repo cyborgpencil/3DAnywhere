@@ -135,4 +135,24 @@ describe('planWorldSceneUpdate', () => {
       false,
     );
   });
+
+  it('rebuilds overlay only when toolPreview changes, not on camera moves', () => {
+    const addSpec = { tone: 'add' as const, meshes: [solid.mesh] };
+    expect(planWorldSceneUpdate(base, { ...base, toolPreview: addSpec }).rebuild).toEqual([
+      'overlay',
+    ]);
+    const withPreview = { ...base, toolPreview: addSpec };
+    expect(
+      planWorldSceneUpdate(withPreview, { ...withPreview, camera: { ...camera, zoom: 2 } }),
+    ).toEqual({ rebuild: [], cameraChanged: true, viewportChanged: false, redraw: true });
+    expect(
+      planWorldSceneUpdate(withPreview, {
+        ...withPreview,
+        toolPreview: { ...addSpec, tone: 'remove' },
+      }).rebuild,
+    ).toEqual(['overlay']);
+    expect(
+      planWorldSceneUpdate(withPreview, { ...withPreview, toolPreview: null }).rebuild,
+    ).toEqual(['overlay']);
+  });
 });

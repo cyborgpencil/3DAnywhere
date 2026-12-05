@@ -23,18 +23,10 @@ export function ownEntityCounts(doc: ProjectDocument): Record<string, number> {
   return counts;
 }
 
-/** The Extrude panel stays open after OK (panel behaviour); close it with ✗ then. */
+/** Applies Extrude and waits for the panel to close. */
 export async function applyExtrudeAndClose(page: Page): Promise<void> {
-  const panel = page.getByTestId('extrude-panel');
   await page.getByTestId('extrude-apply').click();
-  await expect
-    .poll(
-      async () =>
-        (await panel.count()) === 0 || (await panel.getAttribute('data-applied')) === 'true',
-    )
-    .toBe(true);
-  if ((await panel.count()) > 0) await page.getByTestId('extrude-cancel').click();
-  await expect(panel).toHaveCount(0);
+  await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
 }
 
 export async function solidCount(page: Page): Promise<string | null> {
