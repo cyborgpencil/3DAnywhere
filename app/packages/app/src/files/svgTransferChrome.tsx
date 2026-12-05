@@ -43,6 +43,8 @@ export type SvgChromeProps = {
   readonly setImportReport: (report: SvgImportReportData | null) => void;
   readonly exportDraft: ExportDraft | null;
   readonly setExportDraft: (draft: ExportDraft | null) => void;
+  readonly onExtrudeSketch?:
+    ((target: { readonly sketchId: NodeId; readonly fileName: string }) => void) | undefined;
 };
 
 function closeAfterImport(
@@ -200,6 +202,48 @@ function ExportDialog(props: {
   );
 }
 
+function ImportReportCard(props: {
+  readonly report: SvgImportReportData;
+  readonly showToast: ShowToast;
+  readonly setImportReport: (report: SvgImportReportData | null) => void;
+  readonly onExtrudeSketch?:
+    ((target: { readonly sketchId: NodeId; readonly fileName: string }) => void) | undefined;
+}): ReactElement {
+  const { report } = props;
+  const skippedText = formatSvgSkippedSummary(report.skippedItems);
+  const notReadText = formatSvgNotReadSummary(report.notRead);
+  return (
+    <SvgImportReport
+      fileName={report.fileName}
+      totalEntities={report.totalEntities}
+      lines={report.lines}
+      arcs={report.arcs}
+      circles={report.circles}
+      splines={report.splines}
+      ellipses={report.ellipses}
+      skippedText={skippedText}
+      hasSkipped={skippedText !== ''}
+      notReadText={notReadText}
+      leftOutText={report.leftOutText}
+      canExtrudeRegions={
+        (report.regionCount ?? 0) > 0 && Boolean(report.sketchId) && Boolean(props.onExtrudeSketch)
+      }
+      onExtrudeRegions={() => {
+        if (!report.sketchId || !props.onExtrudeSketch) return;
+        const target = { sketchId: report.sketchId, fileName: report.fileName };
+        props.setImportReport(null);
+        props.onExtrudeSketch(target);
+      }}
+      onCopy={() => {
+        copySvgImportReport(report, props.showToast);
+      }}
+      onDone={() => {
+        props.setImportReport(null);
+      }}
+    />
+  );
+}
+
 /** Drop overlay, SVG import/export dialogs, and post-import report (lazy-loaded). */
 export function SvgTransferChrome(props: SvgChromeProps): ReactElement {
   const doc = useSyncExternalStore(props.runtime.store.subscribe, props.runtime.store.getDocument);
@@ -233,11 +277,6 @@ export function SvgTransferChrome(props: SvgChromeProps): ReactElement {
     props.setExportDraft(null);
   };
 
-  const skippedText = props.importReport
-    ? formatSvgSkippedSummary(props.importReport.skippedItems)
-    : '';
-  const notReadText = props.importReport ? formatSvgNotReadSummary(props.importReport.notRead) : '';
-
   return (
     <>
       {props.hoverName ? (
@@ -253,23 +292,11 @@ export function SvgTransferChrome(props: SvgChromeProps): ReactElement {
         />
       ) : null}
       {props.importReport ? (
-        <SvgImportReport
-          fileName={props.importReport.fileName}
-          totalEntities={props.importReport.totalEntities}
-          lines={props.importReport.lines}
-          arcs={props.importReport.arcs}
-          circles={props.importReport.circles}
-          splines={props.importReport.splines}
-          ellipses={props.importReport.ellipses}
-          skippedText={skippedText}
-          hasSkipped={skippedText !== ''}
-          notReadText={notReadText}
-          onCopy={() => {
-            if (props.importReport) copySvgImportReport(props.importReport, props.showToast);
-          }}
-          onDone={() => {
-            props.setImportReport(null);
-          }}
+        <ImportReportCard
+          report={props.importReport}
+          showToast={props.showToast}
+          setImportReport={props.setImportReport}
+          onExtrudeSketch={props.onExtrudeSketch}
         />
       ) : null}
       {props.exportDraft ? (

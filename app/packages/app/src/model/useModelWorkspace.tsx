@@ -20,6 +20,7 @@ import { findSketchForExtrude } from '../../../features/extrude/src/index';
 import type { RevolveDraft } from '../../../features/revolve/src/index';
 import { isNodeShown } from '../../../features/3d-view/src/outliner';
 import type { BooleanSession } from '../boolean/useBooleanSession';
+import { useHoveredRegionState, type SvgExtrudeTarget } from './extrudeRegionPick';
 import {
   getImportedBodies,
   importedBodyToSolid,
@@ -107,6 +108,7 @@ export type ModelWorkspace = {
   readonly onToggleXray: () => void;
   readonly onToggleMulti: () => void;
   readonly onExtrudeTap: () => void;
+  readonly onExtrudeSvgSketch: (target: SvgExtrudeTarget) => void;
   readonly hasExtrudeProfile: boolean;
   readonly canHole: boolean;
   readonly onHoleTap: () => void;
@@ -282,7 +284,7 @@ function packModelWorkspace(deps: PackWorkspaceDeps): ModelWorkspace {
     booleanSession,
     ...packExtrudeBindings(deps, sketchIsOpen),
     ...bindTimeline(runtime, s.doc.activeComponentId, features.length),
-    ...packWorkspaceActions(deps),
+    ...packWorkspaceActions({ doc: s.doc, ...deps }),
     ...buildFilletPackFields(
       s,
       features,
@@ -471,8 +473,9 @@ export function useModelWorkspace(
     () => (s.preview ? toWorldSolids(s.doc, s.preview, true, imported) : committedSolids),
     [s.doc, s.preview, imported, committedSolids],
   );
-  const hasBodyExcept = (excludeFeatureId: NodeId | null): boolean =>
-    componentHasBodyExcept(s.doc, imported.length, excludeFeatureId);
+  const [hoveredRegionId, setHoveredRegionId] = useHoveredRegionState();
+  const hasBodyExcept = (id: NodeId | null): boolean =>
+    componentHasBodyExcept(s.doc, imported.length, id);
   const sessions = useModelToolSessions({
     runtime,
     s,
@@ -506,10 +509,13 @@ export function useModelWorkspace(
     toolPreview,
     committedSolids,
     hasExtrudeProfile,
+    sketchHasProfile: (id) => sketchCanExtrude(runtime, id),
     hasRevolveProfile,
     draftSketchOpen,
     hasBodyExcept,
     canHole,
+    hoveredRegionId,
+    setHoveredRegionId,
     ...sessions,
   });
 }

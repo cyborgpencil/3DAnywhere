@@ -22,11 +22,18 @@ export const EXTRUDE_HANDLE_MIN_MM = 0.1;
 /** Handle axis for a draft, or null when the sketch has no closed profile to centre on. */
 export function extrudeHandleAxis(
   doc: ProjectDocument,
-  draft: Pick<ExtrudeDraft, 'sketchId' | 'direction'>,
+  draft: Pick<ExtrudeDraft, 'sketchId' | 'direction' | 'profileIds' | 'regionMode'>,
 ): ExtrudeHandleAxis | null {
   const sketch = doc.nodes[draft.sketchId];
   if (sketch?.kind !== 'sketch') return null;
-  const profiles = Object.values(getSketchKernelProfiles(doc, draft.sketchId));
+  const allProfiles = getSketchKernelProfiles(doc, draft.sketchId);
+  const pickedSet =
+    draft.regionMode === 'pick' && draft.profileIds && draft.profileIds.length > 0
+      ? new Set(draft.profileIds)
+      : null;
+  const profiles = pickedSet
+    ? Object.values(allProfiles).filter((profile) => pickedSet.has(profile.id))
+    : Object.values(allProfiles);
   if (profiles.length === 0) return null;
   let minX = Infinity;
   let minY = Infinity;

@@ -590,6 +590,14 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
     - Controller posts: GRBL, Smoothieware, and LinuxCNC scale laser power `S0–1000` and emit `G2`/`G3` arcs (circles as two `G3` arcs); Marlin scales `S0–255` and flattens arcs/circles/splines at `0.01 mm` chord tolerance. Pen plotter servo commands use `M3 S<n>` (GRBL/LinuxCNC), `M280 S<n>` (Smoothie), and `M280 P0 S<n>` (Marlin).
     - Settings are saved on `ProjectDocument.machineExport` via an undoable command; the last used machine kind persists on-device in `localStorage` (`3da.ui.lastMachineKind`).
 
+  - **SVG outputs step 2 build guesses (2026-12-05; RESOLVED, built, frame `svg-out-04`):**
+    - `Left out` row in `SvgImportReport` and `Copy report` text distinguishes standalone single-segment lines (`open line`) from multi-segment chains/arcs/splines (`open path`), omitted when nothing is left out — keeps the report clean for closed-only imports while naming open geometry accurately.
+    - `Extrude regions` sits next to `Copy report` as the primary turquoise action when at least one closed region exists (and `Done` turns secondary) — highlights the direct SVG-to-3D path without adding extra dialogs.
+    - `ExtrudePanel` adds only an optional header subtitle (`Sketch N · R regions (H holes) · from <file name>`) and a `Regions` row (`All closed | Pick`, default `All closed`) when opened from an SVG import — leaves standard Extrude layout untouched.
+    - Optional `profileIds?: NodeId[]` on `ExtrudeFeature`/`CutFeature` stores picked outer region ids only in `Pick` mode and is omitted in `All closed` (`profileId: null`) — preserves `.3da` schema v1 compatibility and existing Extrude behavior.
+    - `prepareKernelInput` combines `profileIds` into a single `KernelProfile2D` and overlapping loops keep Extrude's existing separate-outer-region fuse and kernel warning behavior — reuses existing even-odd nesting and OCCT paths without duplicating solid logic.
+    - `ExtrudeRegionsOverlay` draws even-odd projected region fills on the canvas and routes `Pick` clicks/hover through `ModelSelectLayer` — reuses existing canvas projection and keeps `ExtrudeDepthHandle` draggable.
+
   - **Solid Boolean build guesses (2026-12-04; RESOLVED, built):**
     - Default Boolean operation is `Union` (first segmented button) when opening the card (`Union | Subtract | Intersect`), and `Keep tools` defaults to `Off`.
     - Live preview runs the real kernel Boolean via the existing `rebuild.preview` lane (matching Extrude); the `#ff8a3d` orange dashed tool wireframe ghost and canvas `Target`/`Tool` badges from `solid-02` are deferred to later renderer work.

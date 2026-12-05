@@ -1,5 +1,6 @@
 import type { NodeId, Tool } from '@3da/core';
 import type { OpenMenuKind } from '@3da/ui';
+import { COMMAND_CATALOG } from './commandCatalog';
 import type { useDeviceUiSettings } from './deviceUiSettings';
 import { routeMoveStart } from './model/composeModelScreen';
 import type { ModelWorkspace } from './model/useModelWorkspace';
@@ -140,6 +141,27 @@ export function deviceUiFields(deviceUi: ReturnType<typeof useDeviceUiSettings>)
     onChangeSizeScale: deviceUi.setSizeScale,
     onChangeSnapStrengthPx: deviceUi.setSnapStrengthPx,
     onChangeMenuTransparency: deviceUi.setMenuTransparency,
+  };
+}
+
+export function commandSearchFor(
+  ui: {
+    readonly setOpenMenu: (menu: OpenMenuKind) => void;
+    readonly aux: { readonly runCommand: (id: string) => void };
+  },
+  desktop: boolean,
+) {
+  return {
+    commands: desktop
+      ? COMMAND_CATALOG
+      : COMMAND_CATALOG.filter((command) => !command.id.startsWith('svg.')),
+    onRun: (id: string) => {
+      ui.setOpenMenu('none');
+      ui.aux.runCommand(id);
+    },
+    onClose: () => {
+      ui.setOpenMenu('none');
+    },
   };
 }
 

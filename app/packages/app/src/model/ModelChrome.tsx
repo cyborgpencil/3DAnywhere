@@ -26,6 +26,8 @@ import {
 } from '../panels/LazyPanels';
 import type { MoveGizmoSession } from './useMoveGizmoSession';
 import { ExtrudeHandleChrome, type ExtrudeHandleBinding } from './ExtrudeHandleChrome';
+import { pickExtrudeRegionAt, type ExtrudeRegionPickBinding } from './extrudeRegionPick';
+import { ExtrudeRegionsOverlay } from './ExtrudeRegionsOverlay';
 import { pickFilletEdgeAt, type EdgePickResult } from './pickEdgeAdapter';
 import { pickBodyFeatureIdAt, pickSolidElementAt } from './pickFaceAdapter';
 import type { BodyMeshView } from './rebuildController';
@@ -65,6 +67,9 @@ export type ModelWorkspaceChromeProps = {
   readonly editingBuffer: string;
   readonly draft: ExtrudeDraft | null;
   readonly editingName?: string | undefined;
+  readonly headerSubtitle?: string | undefined;
+  readonly regionMode?: 'all' | 'pick' | undefined;
+  readonly onRegionMode?: ((mode: 'all' | 'pick') => void) | undefined;
   readonly canApply: boolean;
   readonly engineStatus?: 'idle' | 'loading' | 'ready' | 'error' | undefined;
   readonly engineError?: string | null | undefined;
@@ -98,6 +103,7 @@ type ModelSelectChromeProps = {
   readonly moveGizmo?: MoveGizmoSession | undefined;
   /** Extrude depth handle while the Extrude panel is open (frames `design/panel-behaviour/`). */
   readonly extrudeHandle?: ExtrudeHandleBinding | null | undefined;
+  readonly extrudeRegionPick?: ExtrudeRegionPickBinding | null | undefined;
   readonly hole?: HoleSession | undefined;
   readonly filletActive?: boolean | undefined;
   /** Fillet / Chamfer draft for the canvas bands and size label (frame `solid-07`). */
@@ -152,6 +158,12 @@ function handleHoverPick(
   props: ModelSelectChromeProps,
   point: { readonly x: number; readonly y: number },
 ): void {
+  if (props.extrudeRegionPick?.active) {
+    props.extrudeRegionPick.onHoverRegion(
+      pickExtrudeRegionAt(props.extrudeRegionPick, point, props.camera, props.viewport),
+    );
+    return;
+  }
   const mod = getLoadedWorldView();
   if (!mod) {
     void loadWorldView().catch(() => undefined);
@@ -171,6 +183,11 @@ function handleTapPick(
   point: { readonly x: number; readonly y: number },
   mode: ModelSelectMode,
 ): void {
+  if (props.extrudeRegionPick?.active) {
+    const hitId = pickExtrudeRegionAt(props.extrudeRegionPick, point, props.camera, props.viewport);
+    if (hitId) props.extrudeRegionPick.onToggleRegion(hitId);
+    return;
+  }
   const apply = (mod: WorldViewModule): void => {
     if (props.filletActive && props.onFilletPickEdge) {
       props.onFilletPickEdge(pickFilletWithMod(mod, props, point), mode);
@@ -192,7 +209,7 @@ function handleBoxPick(
   box: { readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number },
   mode: ModelSelectMode,
 ): void {
-  if (props.filletActive) return;
+  if (props.filletActive || props.extrudeRegionPick?.active) return;
   const apply = (mod: WorldViewModule): void => {
     props.onSelectHits(
       mod.boxSelectWorldSolids({
@@ -268,6 +285,13 @@ function handleChromeFor(props: ModelSelectChromeProps): ReactElement {
   return (
     <>
       {revolveOverlayFor(props)}
+      {props.extrudeRegionPick ? (
+        <ExtrudeRegionsOverlay
+          binding={props.extrudeRegionPick}
+          camera={props.camera}
+          viewport={props.viewport}
+        />
+      ) : null}
       {props.extrudeHandle ? (
         <ExtrudeHandleChrome
           binding={props.extrudeHandle}
@@ -346,6 +370,7 @@ export function ModelSelectChrome(props: ModelSelectChromeProps): ReactElement |
           handleHoverPick(props, point);
         }}
         onHoverEnd={() => {
+          props.extrudeRegionPick?.onHoverRegion(null);
           props.onHoverHit?.(null);
         }}
         onTap={(point, mode) => {
@@ -433,6 +458,9 @@ export function ModelWorkspaceChrome(props: ModelWorkspaceChromeProps): ReactEle
       engineError={props.engineError}
       onRetryEngine={props.onRetryEngine}
       editingName={props.editingName}
+      headerSubtitle={props.headerSubtitle}
+      regionMode={props.regionMode}
+      onRegionMode={props.onRegionMode}
       showKeypadButton={props.showKeypadButton}
       padVisible={props.padVisible}
       onTogglePad={props.onTogglePad}
