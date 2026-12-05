@@ -1,4 +1,5 @@
 import { useRef, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
+import { UiIcon } from '../components/Icons';
 import { DialogSegmentedRow, type DialogSegmentedOption } from './DialogControls';
 import { useDialogAutoFocus } from './dialogHooks';
 import './popups.css';
@@ -8,13 +9,16 @@ export type SvgChoice = {
   readonly label: string;
   readonly testId?: string | undefined;
   readonly disabled?: boolean | undefined;
+  readonly tooltip?: string | undefined;
 };
 
 type FrameProps = {
   readonly testId: string;
   readonly title: string;
-  readonly subtitle: string;
-  readonly wide: boolean;
+  readonly subtitle?: string | undefined;
+  readonly headerRight?: string | undefined;
+  readonly headerRightTestId?: string | undefined;
+  readonly variant?: 'default' | 'wide' | 'export' | undefined;
   readonly applyLabel: string;
   readonly applyTestId: string;
   readonly cancelTestId: string;
@@ -34,41 +38,66 @@ function stopDialogKey(event: KeyboardEvent<HTMLElement>): void {
 function SvgDialogFrame(props: FrameProps): ReactElement {
   const dialogRef = useRef<HTMLElement>(null);
   useDialogAutoFocus(dialogRef, { trapFocus: true, onEscape: props.onCancel });
+  const variantClass =
+    props.variant === 'wide'
+      ? ' svg-dialog--wide'
+      : props.variant === 'export'
+        ? ' svg-dialog--export'
+        : '';
   return (
     <section
       ref={dialogRef}
       tabIndex={-1}
-      className={`dlg-card svg-dialog${props.wide ? ' svg-dialog--wide' : ''}`}
+      className={`dlg-card svg-dialog${variantClass}`}
       role="dialog"
       aria-modal="true"
       aria-label={props.title}
       data-testid={props.testId}
       onKeyDown={(event) => {
         if (event.key === 'Enter') {
+          if (event.target instanceof HTMLButtonElement) {
+            event.stopPropagation();
+            const native = event.nativeEvent as { stopPropagation?: () => void };
+            native.stopPropagation?.();
+            return;
+          }
           stopDialogKey(event);
           if (!props.applyDisabled) props.onApply();
         }
       }}
     >
-      <h2 className="svg-dialog__title">{props.title}</h2>
-      <p className="svg-dialog__sub">{props.subtitle}</p>
+      {props.headerRight ? (
+        <div className="svg-dialog__head">
+          <h2 className="svg-dialog__title">{props.title}</h2>
+          <span className="svg-dialog__count" data-testid={props.headerRightTestId}>
+            {props.headerRight}
+          </span>
+        </div>
+      ) : (
+        <h2 className="svg-dialog__title">{props.title}</h2>
+      )}
+      {props.subtitle ? <p className="svg-dialog__sub">{props.subtitle}</p> : null}
       {props.children}
       <div className="dlg-btns">
         <button
           type="button"
           className="dlg-btn dlg-btn--no"
+          data-tooltip="Cancel (Esc)"
           data-testid={props.cancelTestId}
           onClick={props.onCancel}
         >
+          <UiIcon name="x" size={14} strokeWidth={2.5} />
           <span>Cancel</span>
         </button>
         <button
           type="button"
           className="dlg-btn dlg-btn--ok"
+          data-tooltip={props.applyDisabled ? undefined : `${props.applyLabel} (Enter)`}
           data-testid={props.applyTestId}
           disabled={props.applyDisabled}
           onClick={props.onApply}
         >
+          <UiIcon name="check" size={14} strokeWidth={2.5} />
           <span>{props.applyLabel}</span>
         </button>
       </div>
@@ -82,6 +111,7 @@ function asOptions(choices: readonly SvgChoice[]): DialogSegmentedOption[] {
     label: choice.label,
     ...(choice.testId !== undefined ? { testId: choice.testId } : {}),
     ...(choice.disabled !== undefined ? { disabled: choice.disabled } : {}),
+    ...(choice.tooltip !== undefined ? { tooltip: choice.tooltip } : {}),
   }));
 }
 
@@ -110,7 +140,7 @@ export function SvgImportDialog(props: SvgImportDialogProps): ReactElement {
       testId="svg-import-dialog"
       title="Import SVG"
       subtitle={props.subtitle}
-      wide
+      variant="wide"
       applyLabel="Import"
       applyTestId="svg-import-apply"
       cancelTestId="svg-import-cancel"
@@ -170,35 +200,46 @@ export function SvgImportDialog(props: SvgImportDialogProps): ReactElement {
 }
 
 export type SvgExportDialogProps = {
+  readonly summary: string;
+  readonly scopes: readonly SvgChoice[];
+  readonly scope: string;
   readonly fileName: string;
   readonly units: readonly SvgChoice[];
   readonly unit: string;
+  readonly curves: string;
   readonly construction: string;
+  readonly layers: string;
+  readonly strokeWidth: string;
+  readonly error?: string | undefined;
+  readonly onScope: (value: string) => void;
   readonly onFileName: (value: string) => void;
   readonly onUnit: (value: string) => void;
+  readonly onCurves: (value: string) => void;
   readonly onConstruction: (value: string) => void;
+  readonly onLayers: (value: string) => void;
+  readonly onStrokeWidth: (value: string) => void;
   readonly onCancel: () => void;
   readonly onApply: () => void;
 };
 
-/** Export options. The view box fits the geometry plus 2 mm. */
-export function SvgExportDialog(props: SvgExportDialogProps): ReactElement {
+function SvgExportOptionRows(props: SvgExportDialogProps): ReactElement {
   return (
-    <SvgDialogFrame
-      testId="svg-export-dialog"
-      title="Export sketch as SVG"
-      subtitle="View box fits the geometry + 2 mm"
-      wide={false}
-      applyLabel="Export"
-      applyTestId="svg-export-apply"
-      cancelTestId="svg-export-cancel"
-      onCancel={props.onCancel}
-      onApply={props.onApply}
-    >
+    <>
+      <DialogSegmentedRow
+        label="What"
+        options={asOptions(props.scopes)}
+        selectedValue={props.scope}
+        testId="svg-export-what"
+        onSelect={props.onScope}
+      />
       <div className="dlg-row">
-        <span className="dlg-row__label">File</span>
+        <label className="dlg-row__label" htmlFor="svg-export-name-input">
+          File name
+        </label>
         <input
-          className="dlg-field svg-dialog__scale"
+          id="svg-export-name-input"
+          className="dlg-field svg-dialog__name"
+          aria-label="File name"
           data-testid="svg-export-name"
           value={props.fileName}
           onChange={(event) => {
@@ -214,15 +255,91 @@ export function SvgExportDialog(props: SvgExportDialogProps): ReactElement {
         onSelect={props.onUnit}
       />
       <DialogSegmentedRow
+        label="Curves"
+        options={asOptions([
+          { value: 'native', label: 'Native', testId: 'svg-export-curves-native' },
+          { value: 'polylines', label: 'Polylines', testId: 'svg-export-curves-polylines' },
+        ])}
+        selectedValue={props.curves}
+        testId="svg-export-curves"
+        onSelect={props.onCurves}
+      />
+      <DialogSegmentedRow
         label="Construction"
         options={asOptions([
           { value: 'omit', label: 'Omit', testId: 'svg-export-omit' },
           { value: 'dashed', label: 'Dashed', testId: 'svg-export-dashed' },
+          { value: 'layer', label: 'Own layer', testId: 'svg-export-layer' },
         ])}
         selectedValue={props.construction}
         testId="svg-export-construction"
         onSelect={props.onConstruction}
       />
+      <DialogSegmentedRow
+        label="Layers"
+        options={asOptions([
+          {
+            value: 'per-sketch',
+            label: 'One group per sketch',
+            testId: 'svg-export-layers-per-sketch',
+          },
+          { value: 'flat', label: 'Flat', testId: 'svg-export-layers-flat' },
+        ])}
+        selectedValue={props.layers}
+        testId="svg-export-layers"
+        onSelect={props.onLayers}
+      />
+    </>
+  );
+}
+
+/** Wider SVG export dialog matching design/svg-wider/mockups/svg-wider-03-export-dialog.html. */
+export function SvgExportDialog(props: SvgExportDialogProps): ReactElement {
+  return (
+    <SvgDialogFrame
+      testId="svg-export-dialog"
+      title="Export SVG"
+      headerRight={props.summary}
+      headerRightTestId="svg-export-summary"
+      variant="export"
+      applyLabel="Export"
+      applyTestId="svg-export-apply"
+      cancelTestId="svg-export-cancel"
+      applyDisabled={props.error !== undefined}
+      onCancel={props.onCancel}
+      onApply={props.onApply}
+    >
+      <SvgExportOptionRows {...props} />
+      <div className="dlg-row">
+        <label className="dlg-row__label" htmlFor="svg-export-stroke-input">
+          Stroke width
+        </label>
+        <div className="dlg-field">
+          <input
+            id="svg-export-stroke-input"
+            className="dlg-field__input svg-dialog__stroke"
+            aria-label="Stroke width"
+            inputMode="decimal"
+            data-testid="svg-export-stroke"
+            value={props.strokeWidth}
+            onChange={(event) => {
+              props.onStrokeWidth(event.target.value);
+            }}
+          />
+          <span className="dlg-field__unit">mm</span>
+        </div>
+      </div>
+      {props.error ? (
+        <p className="svg-dialog__error" data-testid="svg-export-error">
+          {props.error}
+        </p>
+      ) : null}
+      <div className="dlg-row">
+        <span className="dlg-row__label">View box</span>
+        <span className="svg-dialog__val" data-testid="svg-export-viewbox">
+          fit to geometry + 2 mm
+        </span>
+      </div>
     </SvgDialogFrame>
   );
 }

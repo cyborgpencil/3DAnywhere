@@ -1,175 +1,56 @@
-import { getSketchNode, type NodeId, type ProjectDocument, type SketchNode } from '@3da/core';
+import {
+  getSketchNode,
+  isContainerNode,
+  type NodeId,
+  type ProjectDocument,
+  type SketchNode,
+} from '@3da/core';
 import type { ParsedSvgShape } from './svgImport';
-import type { SketchPrimitive } from './svgCurves';
-import { circleThrough, type SvgPt } from './svgMath';
+import {
+  escapeXmlAttr,
+  fmtSvgNum,
+  primitivePieces,
+  sketchEntityPieces,
+  toSafeSvgId,
+  type ExportPiece,
+  type SvgConstructionMode,
+  type SvgExportCurves,
+} from './svgExportGeometry';
 import { MM_PER_SVG_UNIT } from './svgUnits';
 
+export type { SvgConstructionMode, SvgExportCurves } from './svgExportGeometry';
+
+export type SvgExportScope = 'active' | 'visible' | 'selection';
 export type SvgExportUnit = 'mm' | 'in' | 'px';
-export type SvgConstructionMode = 'omit' | 'dashed';
+export type SvgExportLayers = 'per-sketch' | 'flat';
+
+export const DEFAULT_SVG_STROKE_WIDTH_MM = 0.25;
 
 export type SvgExportOptions = {
   readonly unit?: SvgExportUnit | undefined;
+  readonly curves?: SvgExportCurves | undefined;
   readonly construction?: SvgConstructionMode | undefined;
+  readonly layers?: SvgExportLayers | undefined;
+  readonly strokeWidthMm?: number | undefined;
   readonly paddingMm?: number | undefined;
+  readonly entityIds?: ReadonlySet<NodeId> | undefined;
+};
+
+export type SvgExportTargets = {
+  readonly sketches: readonly SketchNode[];
+  readonly entityIds?: ReadonlySet<NodeId> | undefined;
+  readonly sketchCount: number;
+  readonly entityCount: number;
 };
 
 const EXPORT_PAD_MM = 2;
 
-function fmt(value: number): string {
-  if (!Number.isFinite(value)) return '0';
-  const rounded = Math.round(value * 1e6) / 1e6;
-  return String(rounded);
-}
-
-function flip(point: { readonly xMm: number; readonly yMm: number } | SvgPt): SvgPt {
-  if ('xMm' in point) return { x: point.xMm, y: -point.yMm };
-  return { x: point.x, y: -point.y };
-}
-
-function arcSamples(start: SvgPt, mid: SvgPt, end: SvgPt): SvgPt[] {
-  const circle = circleThrough(start, mid, end);
-  if (!circle) return [start, end];
-  const ang = (p: SvgPt): number => Math.atan2(p.y - circle.c.y, p.x - circle.c.x);
-  const startAng = ang(start);
-  const turn = Math.PI * 2;
-  const rel = (p: SvgPt): number => {
-    const mod = (ang(p) - startAng) % turn;
-    return mod < 0 ? mod + turn : mod;
-  };
-  const endRel = rel(end);
-  const delta = rel(mid) <= endRel + 1e-9 ? endRel : endRel - turn;
-  const points = [start];
-  for (let i = 1; i <= 8; i += 1) {
-    const t = startAng + (delta * i) / 8;
-    points.push({
-      x: circle.c.x + circle.r * Math.cos(t),
-      y: circle.c.y + circle.r * Math.sin(t),
-    });
-  }
-  return points;
-}
-
-function arcPath(start: SvgPt, mid: SvgPt, end: SvgPt, unit: number): string {
-  const circle = circleThrough(start, mid, end);
-  if (!circle || !(circle.r > 1e-6)) {
-    return `<line x1="${fmt(start.x / unit)}" y1="${fmt(start.y / unit)}" x2="${fmt(end.x / unit)}" y2="${fmt(end.y / unit)}"/>`;
-  }
-  const ang = (p: SvgPt): number => Math.atan2(p.y - circle.c.y, p.x - circle.c.x);
-  const turn = Math.PI * 2;
-  const rel = (from: number, to: number): number => {
-    const mod = (to - from) % turn;
-    return mod < 0 ? mod + turn : mod;
-  };
-  const startAng = ang(start);
-  const endRel = rel(startAng, ang(end));
-  const sweep = rel(startAng, ang(mid)) <= endRel + 1e-9 ? 1 : 0;
-  const chosen = sweep === 1 ? endRel : turn - endRel;
-  const large = chosen > Math.PI ? 1 : 0;
-  const r = fmt(circle.r / unit);
-  return `<path d="M ${fmt(start.x / unit)} ${fmt(start.y / unit)} A ${r} ${r} 0 ${String(large)} ${String(sweep)} ${fmt(end.x / unit)} ${fmt(end.y / unit)}"/>`;
-}
-
-type ExportPiece = {
-  readonly markup: string;
-  readonly points: readonly SvgPt[];
-  readonly dashed: boolean;
-};
-
-function linePiece(a: SvgPt, b: SvgPt, dashed: boolean, unit: number): ExportPiece {
-  return {
-    dashed,
-    points: [a, b],
-    markup: `<line x1="${fmt(a.x / unit)}" y1="${fmt(a.y / unit)}" x2="${fmt(b.x / unit)}" y2="${fmt(b.y / unit)}"/>`,
-  };
-}
-
-function pointOf(sketch: SketchNode, id: NodeId): { xMm: number; yMm: number } | null {
-  const entity = sketch.entities[id];
-  return entity?.kind === 'point' ? { xMm: entity.xMm, yMm: entity.yMm } : null;
-}
-
-function entityPieces(sketch: SketchNode, dashed: boolean, unit: number): ExportPiece[] {
-  const pieces: ExportPiece[] = [];
-  for (const entity of Object.values(sketch.entities)) {
-    if (entity.kind === 'line') {
-      const a = pointOf(sketch, entity.startPointId);
-      const b = pointOf(sketch, entity.endPointId);
-      if (a && b) pieces.push(linePiece(flip(a), flip(b), dashed, unit));
-    } else if (entity.kind === 'circle') {
-      const c = pointOf(sketch, entity.centerPointId);
-      if (!c) continue;
-      const svgC = flip(c);
-      const r = entity.diameterMm / 2;
-      pieces.push({
-        dashed,
-        points: [
-          { x: svgC.x - r, y: svgC.y - r },
-          { x: svgC.x + r, y: svgC.y + r },
-        ],
-        markup: `<circle cx="${fmt(svgC.x / unit)}" cy="${fmt(svgC.y / unit)}" r="${fmt(r / unit)}"/>`,
-      });
-    } else if (entity.kind === 'arc') {
-      const start = pointOf(sketch, entity.startPointId);
-      const mid = pointOf(sketch, entity.midPointId);
-      const end = pointOf(sketch, entity.endPointId);
-      if (!start || !mid || !end) continue;
-      const s = flip(start);
-      const m = flip(mid);
-      const e = flip(end);
-      pieces.push({ dashed, points: arcSamples(s, m, e), markup: arcPath(s, m, e, unit) });
-    } else if (entity.kind === 'spline') {
-      const pts = entity.controlPointIds.flatMap((id) => {
-        const point = pointOf(sketch, id);
-        return point ? [flip(point)] : [];
-      });
-      for (let i = 1; i < pts.length; i += 1) {
-        const a = pts[i - 1];
-        const b = pts[i];
-        if (a && b) pieces.push(linePiece(a, b, dashed, unit));
-      }
-    }
-  }
-  return pieces;
-}
-
-function primitivePieces(primitive: SketchPrimitive, unit: number): ExportPiece[] {
-  if (primitive.kind === 'line')
-    return [linePiece(flip(primitive.a), flip(primitive.b), false, unit)];
-  if (primitive.kind === 'circle') {
-    const c = flip(primitive.c);
-    return [
-      {
-        dashed: false,
-        points: [
-          { x: c.x - primitive.r, y: c.y - primitive.r },
-          { x: c.x + primitive.r, y: c.y + primitive.r },
-        ],
-        markup: `<circle cx="${fmt(c.x / unit)}" cy="${fmt(c.y / unit)}" r="${fmt(primitive.r / unit)}"/>`,
-      },
-    ];
-  }
-  if (primitive.kind === 'arc') {
-    const s = flip(primitive.start);
-    const m = flip(primitive.mid);
-    const e = flip(primitive.end);
-    return [{ dashed: false, points: arcSamples(s, m, e), markup: arcPath(s, m, e, unit) }];
-  }
-  const pieces: ExportPiece[] = [];
-  const pts = primitive.points.map((point) => flip(point));
-  for (let i = 1; i < pts.length; i += 1) {
-    const a = pts[i - 1];
-    const b = pts[i];
-    if (a && b) pieces.push(linePiece(a, b, false, unit));
-  }
-  return pieces;
-}
-
-function wrapSvg(
-  pieces: readonly ExportPiece[],
-  unitName: SvgExportUnit,
-  unit: number,
-  padMm: number,
-): string {
+function computeBounds(pieces: readonly ExportPiece[]): {
+  readonly minX: number;
+  readonly minY: number;
+  readonly maxX: number;
+  readonly maxY: number;
+} {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -182,75 +63,209 @@ function wrapSvg(
       maxY = Math.max(maxY, point.y);
     }
   }
-  if (!Number.isFinite(minX)) {
-    minX = 0;
-    minY = 0;
-    maxX = 10;
-    maxY = 10;
-  }
-  const pad = padMm;
-  const x = (minX - pad) / unit;
-  const y = (minY - pad) / unit;
-  const w = Math.max((maxX - minX + pad * 2) / unit, 1e-6);
-  const h = Math.max((maxY - minY + pad * 2) / unit, 1e-6);
-  const solid = pieces.filter((piece) => !piece.dashed).map((piece) => piece.markup);
-  const dashed = pieces.filter((piece) => piece.dashed).map((piece) => piece.markup);
-  const body = [
-    ...solid,
-    dashed.length > 0 ? `<g stroke-dasharray="1 0.6">${dashed.join('')}</g>` : '',
-  ].join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${fmt(w)}${unitName}" height="${fmt(h)}${unitName}" viewBox="${fmt(x)} ${fmt(y)} ${fmt(w)} ${fmt(h)}" fill="none" stroke="#14181f" stroke-width="${fmt(0.2 / unit)}">${body}</svg>`;
+  if (!Number.isFinite(minX)) return { minX: 0, minY: 0, maxX: 10, maxY: 10 };
+  return { minX, minY, maxX, maxY };
 }
 
-function piecesForEntity(
-  sketch: SketchNode,
-  entityId: string,
-  dashed: boolean,
+function formatSvgRoot(
+  body: string,
+  allPieces: readonly ExportPiece[],
+  unitName: SvgExportUnit,
   unit: number,
-): ExportPiece[] {
-  const only: SketchNode = { ...sketch, entities: {} };
-  const entity = sketch.entities[entityId];
-  if (!entity) return [];
-  const withPoints: SketchNode = {
-    ...only,
-    entities: { ...pointEntities(sketch, entity), [entity.id]: entity },
-  };
-  return entityPieces(withPoints, dashed, unit);
+  padMm: number,
+  strokeWidthMm: number,
+): string {
+  const { minX, minY, maxX, maxY } = computeBounds(allPieces);
+  const x = (minX - padMm) / unit;
+  const y = (minY - padMm) / unit;
+  const w = Math.max((maxX - minX + padMm * 2) / unit, 1e-6);
+  const h = Math.max((maxY - minY + padMm * 2) / unit, 1e-6);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${fmtSvgNum(w)}${unitName}" height="${fmtSvgNum(h)}${unitName}" viewBox="${fmtSvgNum(x)} ${fmtSvgNum(y)} ${fmtSvgNum(w)} ${fmtSvgNum(h)}" fill="none" stroke="#14181f" stroke-width="${fmtSvgNum(strokeWidthMm / unit)}">${body}</svg>`;
 }
 
-function pointEntities(
-  sketch: SketchNode,
-  entity: SketchNode['entities'][string],
-): SketchNode['entities'] {
-  const ids =
-    entity.kind === 'line'
-      ? [entity.startPointId, entity.endPointId]
-      : entity.kind === 'circle'
-        ? [entity.centerPointId]
-        : entity.kind === 'arc'
-          ? [entity.startPointId, entity.endPointId, entity.midPointId]
-          : entity.kind === 'spline'
-            ? [...entity.controlPointIds]
-            : [];
-  const entities: Record<string, SketchNode['entities'][string]> = {};
-  for (const id of ids) {
-    const point = sketch.entities[id];
-    if (point) entities[id] = point;
+function dashAttr(unit: number): string {
+  return `${fmtSvgNum(1 / unit)} ${fmtSvgNum(0.6 / unit)}`;
+}
+
+function buildBody(
+  groups: readonly { readonly sketch: SketchNode; readonly pieces: readonly ExportPiece[] }[],
+  construction: SvgConstructionMode,
+  layers: SvgExportLayers,
+  unit: number,
+): string {
+  const dash = dashAttr(unit);
+  const usedIds = new Set<string>(construction === 'layer' ? ['construction'] : []);
+  const layerDashed: string[] = [];
+  const out: string[] = [];
+  const flatSolid: string[] = [];
+  const flatDashed: string[] = [];
+
+  for (const group of groups) {
+    const solid = group.pieces.filter((piece) => !piece.dashed).map((piece) => piece.markup);
+    const dashed = group.pieces.filter((piece) => piece.dashed).map((piece) => piece.markup);
+    if (construction === 'layer') layerDashed.push(...dashed);
+    if (layers === 'per-sketch') {
+      const inner = [
+        ...solid,
+        construction === 'dashed' && dashed.length > 0
+          ? `<g stroke-dasharray="${dash}">${dashed.join('')}</g>`
+          : '',
+      ].join('');
+      if (inner.length > 0) {
+        const safeId = toSafeSvgId(group.sketch.name, usedIds);
+        out.push(`<g id="${safeId}" data-name="${escapeXmlAttr(group.sketch.name)}">${inner}</g>`);
+      }
+    } else {
+      flatSolid.push(...solid);
+      if (construction === 'dashed') flatDashed.push(...dashed);
+    }
   }
-  return entities;
+  if (layers === 'flat') {
+    out.push(...flatSolid);
+    if (flatDashed.length > 0) out.push(`<g stroke-dasharray="${dash}">${flatDashed.join('')}</g>`);
+  }
+  if (construction === 'layer' && layerDashed.length > 0) {
+    out.push(
+      `<g id="construction" display="none" stroke-dasharray="${dash}">${layerDashed.join('')}</g>`,
+    );
+  }
+  return out.join('');
 }
 
-/** Exports a sketch to SVG. Construction is omitted or dashed. Y is flipped back to SVG down. */
-export function sketchToSvg(sketch: SketchNode, options: SvgExportOptions = {}): string {
+/** True when a sketch and every ancestor container up to root are visible. */
+export function isSketchVisible(doc: ProjectDocument, sketchId: NodeId): boolean {
+  let current = doc.nodes[sketchId];
+  const seen = new Set<NodeId>();
+  while (current) {
+    if (!current.visible) return false;
+    if (current.parentId === null || seen.has(current.id)) return true;
+    seen.add(current.id);
+    current = doc.nodes[current.parentId];
+  }
+  return false;
+}
+
+/** Visible sketches in document tree order (pre-order from rootAssemblyId). */
+export function getVisibleSketches(doc: ProjectDocument): readonly SketchNode[] {
+  const result: SketchNode[] = [];
+  const visited = new Set<NodeId>();
+  const walk = (nodeId: NodeId): void => {
+    if (visited.has(nodeId)) return;
+    visited.add(nodeId);
+    const node = doc.nodes[nodeId];
+    if (!node || !node.visible) return;
+    if (node.kind === 'sketch') {
+      result.push(node);
+      return;
+    }
+    if (isContainerNode(node)) {
+      for (const childId of node.childIds) walk(childId);
+    }
+  };
+  walk(doc.rootAssemblyId);
+  for (const node of Object.values(doc.nodes)) {
+    if (node.kind === 'sketch' && !visited.has(node.id) && isSketchVisible(doc, node.id)) {
+      result.push(node);
+    }
+  }
+  return result;
+}
+
+/** Selected sketch entity IDs eligible for export (excludes points and reference outlines). */
+export function exportableSelectedEntityIds(
+  sketch: SketchNode | null,
+  selectedEntityIds: readonly NodeId[],
+): readonly NodeId[] {
+  if (!sketch) return [];
+  return selectedEntityIds.filter((id) => {
+    const entity = sketch.entities[id];
+    return entity !== undefined && entity.kind !== 'point' && entity.reference !== true;
+  });
+}
+
+/** Active sketch default when 1 sketch is visible, otherwise All visible sketches. */
+export function defaultExportScope(
+  doc: ProjectDocument,
+  selectedNodeId: NodeId | null,
+): SvgExportScope {
+  const visible = getVisibleSketches(doc);
+  const active = resolveExportSketch(doc, selectedNodeId);
+  if (visible.length > 1) return 'visible';
+  if (active !== null) return 'active';
+  if (visible.length > 0) return 'visible';
+  return 'active';
+}
+
+/** Resolves sketches, selection filter, and exportable counts for the Export SVG dialog. */
+export function resolveExportTargets(
+  doc: ProjectDocument,
+  params: {
+    readonly scope: SvgExportScope;
+    readonly selectedNodeId: NodeId | null;
+    readonly selectedEntityIds: readonly NodeId[];
+    readonly construction: SvgConstructionMode;
+  },
+): SvgExportTargets {
+  const active = resolveExportSketch(doc, params.selectedNodeId);
+  const selectionIds = exportableSelectedEntityIds(active, params.selectedEntityIds);
+  let sketches: readonly SketchNode[] = [];
+  let entityIds: ReadonlySet<NodeId> | undefined;
+  if (params.scope === 'visible') {
+    sketches = getVisibleSketches(doc);
+  } else if (params.scope === 'selection') {
+    if (active && selectionIds.length > 0) {
+      sketches = [active];
+      entityIds = new Set(selectionIds);
+    }
+  } else if (active) {
+    sketches = [active];
+  }
+
+  let entityCount = 0;
+  for (const sketch of sketches) {
+    for (const entity of Object.values(sketch.entities)) {
+      if (entity.kind === 'point' || entity.reference === true) continue;
+      if (entityIds && !entityIds.has(entity.id)) continue;
+      if (entity.construction && params.construction === 'omit') continue;
+      entityCount += 1;
+    }
+  }
+  return { sketches, entityIds, sketchCount: sketches.length, entityCount };
+}
+
+/** Exports one or more sketches in their own 2D coordinates to SVG. */
+export function sketchesToSvg(
+  sketches: readonly SketchNode[],
+  options: SvgExportOptions = {},
+): string {
   const unitName = options.unit ?? 'mm';
   const unit = MM_PER_SVG_UNIT[unitName];
-  const omit = (options.construction ?? 'omit') === 'omit';
-  const pieces: ExportPiece[] = [];
-  for (const entity of Object.values(sketch.entities)) {
-    if (entity.kind === 'point' || entity.reference || (entity.construction && omit)) continue;
-    pieces.push(...piecesForEntity(sketch, entity.id, entity.construction, unit));
-  }
-  return wrapSvg(pieces, unitName, unit, options.paddingMm ?? EXPORT_PAD_MM);
+  const curves = options.curves ?? 'native';
+  const construction = options.construction ?? 'omit';
+  const layers = options.layers ?? 'per-sketch';
+  const strokeWidthMm =
+    options.strokeWidthMm !== undefined && options.strokeWidthMm > 0
+      ? options.strokeWidthMm
+      : DEFAULT_SVG_STROKE_WIDTH_MM;
+  const padMm = options.paddingMm ?? EXPORT_PAD_MM;
+
+  const groups = sketches.map((sketch) => ({
+    sketch,
+    pieces: sketchEntityPieces(sketch, {
+      curves,
+      construction,
+      unit,
+      entityIds: options.entityIds,
+    }),
+  }));
+  const allPieces = groups.flatMap((group) => group.pieces);
+  const body = buildBody(groups, construction, layers, unit);
+  return formatSvgRoot(body, allPieces, unitName, unit, padMm, strokeWidthMm);
+}
+
+/** Exports a single sketch to flat SVG by default (legacy signature). */
+export function sketchToSvg(sketch: SketchNode, options: SvgExportOptions = {}): string {
+  return sketchesToSvg([sketch], { layers: 'flat', ...options });
 }
 
 /** Small safe preview of imported primitives (no user-supplied markup). */
@@ -258,7 +273,8 @@ export function shapesToPreviewSvg(shapes: readonly ParsedSvgShape[]): string {
   const pieces = shapes.flatMap((shape) =>
     shape.primitives.flatMap((primitive) => primitivePieces(primitive, 1)),
   );
-  return wrapSvg(pieces, 'mm', 1, EXPORT_PAD_MM);
+  const body = pieces.map((piece) => piece.markup).join('');
+  return formatSvgRoot(body, pieces, 'mm', 1, EXPORT_PAD_MM, 0.2);
 }
 
 /** Outliner selection when it is a sketch, otherwise the active sketch. */

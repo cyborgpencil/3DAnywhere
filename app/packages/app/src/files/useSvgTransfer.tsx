@@ -158,12 +158,12 @@ export function useSvgTransfer(
   const beginExport = useCallback(() => {
     void loadSvgFeature().then(
       (mod) => {
-        const sketch = mod.exportSketchNow(runtime, selectedRef.current);
-        if (!sketch) {
+        const draft = mod.exportSketchNow(runtime, selectedRef.current);
+        if (!draft) {
           showToast('Open a sketch before exporting SVG.', 'warn');
           return;
         }
-        setExportDraft({ ...sketch, unit: 'mm', construction: 'omit' });
+        setExportDraft(draft);
       },
       () => {
         showToast('SVG tools could not be loaded.', 'warn');
