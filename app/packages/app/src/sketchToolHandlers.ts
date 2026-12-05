@@ -16,6 +16,7 @@ export function useSketchToolHandlers(deps: {
   readonly pad: ReturnType<typeof useNumberPadControls>;
   readonly step2: ReturnType<typeof useStep2Controller>;
   readonly cancelMove: () => boolean;
+  readonly cancelHatch?: (() => boolean) | undefined;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly setOpenMenu: (m: OpenMenuKind) => void;
   readonly setPopupCollapsed: (v: boolean) => void;
@@ -26,6 +27,7 @@ export function useSketchToolHandlers(deps: {
     pad,
     step2,
     cancelMove,
+    cancelHatch,
     showToast,
     setOpenMenu,
     setPopupCollapsed,
@@ -36,6 +38,7 @@ export function useSketchToolHandlers(deps: {
     (nextToolId: string | null) => {
       pad.clearPad();
       cancelMove();
+      cancelHatch?.();
       step2.cancelEditDimension();
       step2.clearSelection();
       runtime.idleNodeController.dismissPendingBlockedFix();
@@ -54,7 +57,7 @@ export function useSketchToolHandlers(deps: {
         return;
       }
     },
-    [cancelMove, pad, runtime, setOpenMenu, setPendingLeave, setPopupCollapsed, step2],
+    [cancelHatch, cancelMove, pad, runtime, setOpenMenu, setPendingLeave, setPopupCollapsed, step2],
   );
 
   const handleApply = useCallback(() => {
@@ -76,21 +79,19 @@ export function useSketchToolHandlers(deps: {
     }
   }, [pad, runtime, setPopupCollapsed, showToast]);
 
-  return {
-    requestLeaveOrSwitch,
-    handleApply,
-    handleCancel: useCallback(() => {
-      pad.clearPad();
-      setPopupCollapsed(false);
-      runtime.toolManager.cancel();
-    }, [pad, runtime, setPopupCollapsed]),
-    handleUndo: useCallback(() => {
-      pad.clearPad();
-      runtime.toolManager.stepBack();
-    }, [pad, runtime]),
-    handleRedo: useCallback(() => {
-      pad.clearPad();
-      runtime.toolManager.stepForward();
-    }, [pad, runtime]),
-  };
+  const handleCancel = useCallback(() => {
+    pad.clearPad();
+    setPopupCollapsed(false);
+    runtime.toolManager.cancel();
+  }, [pad, runtime, setPopupCollapsed]);
+  const handleUndo = useCallback(() => {
+    pad.clearPad();
+    runtime.toolManager.stepBack();
+  }, [pad, runtime]);
+  const handleRedo = useCallback(() => {
+    pad.clearPad();
+    runtime.toolManager.stepForward();
+  }, [pad, runtime]);
+
+  return { requestLeaveOrSwitch, handleApply, handleCancel, handleUndo, handleRedo };
 }

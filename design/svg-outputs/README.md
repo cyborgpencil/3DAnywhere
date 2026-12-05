@@ -19,7 +19,7 @@ The five uses: (1) SVG and sketches to G-code paths for pen plotters and laser e
 
 1. **Layers + Export for machine (laser and pen plotter G-code) — BUILT (2026-12-05):** layer model on sketch entities (`SketchNode.layers`, `activeLayerId`, `SketchEntity.layerId`), `SketchLayersSection` in `FeaturesPanel`, `Files › Export for machine…` and Command search (`Export for machine…`, no default shortcut), GRBL / Smoothie / Marlin / LinuxCNC posts, M4 dynamic and M3 constant laser power, Z lift and servo pen lift, inside-first order, numbered order and travel preview in lazy `features/svg-outputs`. Kerf row omitted until step 4 brings offsets.
 2. **SVG to extrude — BUILT (2026-12-05):** `Left out` row and `Extrude regions` button in `SvgImportReport`; opens Extrude on the imported sketch with header subtitle and `Regions: All closed | Pick` (`ExtrudeRegionsOverlay`, `ExtrudeFeature.profileIds`).
-3. **Artwork tools:** Hatch fill, Stroke to outline, Combine regions (Union, Subtract, Intersect).
+3. **Artwork tools:** **Hatch fill (and the `Modify` rail group) — BUILT (2026-12-05)** (`features/svg-outputs` Hatch panel, overlay and math in a lazy chunk, `ui/rails/ModifyFlyout`; the flyout lists only built tools); Stroke to outline and Combine regions are queued.
 4. **Offsets and drag knife:** 2D offsets (kerf, tool radius) and drag-knife output (HPGL and G-code, blade offset, swivel), DXF for cutters.
 5. **CNC router toolpaths:** Profile, Pocket, Engrave, step-down, climb, tabs, a small tool list.
 6. **2.5D simulation:** heightfield of the stock in a compute worker, reading the exported G-code back.

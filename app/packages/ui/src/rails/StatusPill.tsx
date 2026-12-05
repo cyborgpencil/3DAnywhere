@@ -24,6 +24,7 @@ export type StatusPillProps = {
   readonly filletHint?: string | undefined;
   readonly moveOpen?: boolean | undefined;
   readonly moveHint?: string | undefined;
+  readonly hatchOpen?: boolean | undefined;
   readonly hint: string;
   readonly toast: ToastMessage | null;
   readonly hoverHint?: string | null | undefined;
@@ -162,6 +163,9 @@ function renderStandardPillBody(
   if (props.moveOpen) {
     return renderActiveSessionPill(props, 'Move', props.moveHint);
   }
+  if (props.hatchOpen) {
+    return renderActiveSessionPill(props, 'Hatch fill', 'click a closed region · Enter applies');
+  }
   if (
     props.lockedFace &&
     !props.activeToolLabel &&
@@ -200,7 +204,9 @@ export function StatusPill(props: StatusPillProps): ReactElement {
           ? 'Boolean'
           : props.holeOpen
             ? 'Hole'
-            : (filletLabel ?? 'Select'));
+            : props.hatchOpen
+              ? 'Hatch fill'
+              : (filletLabel ?? 'Select'));
   const activeKeyword = rawTool === 'Rect' ? 'Rectangle' : rawTool;
 
   let modClass = '';

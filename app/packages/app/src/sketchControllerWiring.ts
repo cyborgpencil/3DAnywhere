@@ -1,5 +1,7 @@
+import { useEffect, useRef } from 'react';
 import type { NodeId, Tool } from '@3da/core';
 import type { OpenMenuKind } from '@3da/ui';
+import { DIMENSION_TOOL_ID } from '../../features/dimensions/src/index';
 import { COMMAND_CATALOG } from './commandCatalog';
 import type { useDeviceUiSettings } from './deviceUiSettings';
 import { routeMoveStart } from './model/composeModelScreen';
@@ -32,6 +34,7 @@ export function dialogScopeKeyFor(
   editingDimId: NodeId | undefined,
   openMenu: OpenMenuKind,
   activeToolId: string | null,
+  hatchOpen = false,
 ): string {
   if (modelUi.extrudeOpen) return 'extrude';
   if (modelUi.revolveOpen) return 'revolve';
@@ -39,6 +42,7 @@ export function dialogScopeKeyFor(
   if (modelUi.holeOpen) return 'hole';
   if (modelUi.fillet.draft) return `fillet:${modelUi.fillet.draft.mode}`;
   if (modelUi.moveGizmo.open || moveOpen) return 'move';
+  if (hatchOpen) return 'hatch';
   if (editingDimId) return `dim:${editingDimId}`;
   if (openMenu === 'snap') return 'snap';
   return activeToolId ?? 'none';
@@ -51,6 +55,7 @@ export function viewportModelFor(
   moveIds: readonly string[],
   referenceBroken = false,
   tintByLayer = false,
+  suppressIdleHover = false,
 ) {
   return buildSketchViewportModel({
     doc: rt.doc,
@@ -70,6 +75,7 @@ export function viewportModelFor(
     moveHighlightIds: moveIds,
     referenceBroken,
     tintByLayer,
+    suppressIdleHover,
   });
 }
 
@@ -170,4 +176,31 @@ export function numericKeysForTool(activeTool: Tool | null): readonly string[] {
     activeTool?.params.filter((p) => p.kind !== 'boolean' && p.kind !== 'enum').map((p) => p.key) ??
     []
   );
+}
+
+export function useReferenceDimensionAutoOpen(
+  rt: ReturnType<typeof useRuntimeSubscriptions>,
+  pad: ReturnType<typeof useNumberPadControls>,
+): void {
+  const isDimActive = rt.toolSnapshot.activeToolId === DIMENSION_TOOL_ID;
+  const dimType = rt.toolSnapshot.paramValues.dimType?.value;
+  const refPairKey =
+    isDimActive &&
+    dimType !== 'reference' &&
+    typeof rt.toolSnapshot.paramValues.refPairKey?.value === 'string'
+      ? rt.toolSnapshot.paramValues.refPairKey.value
+      : '';
+  const lastPairRef = useRef('');
+
+  useEffect(() => {
+    if (isDimActive && dimType === 'reference' && pad.padState?.fieldKey === 'value') {
+      pad.clearPad();
+    }
+    if (refPairKey && refPairKey !== lastPairRef.current) {
+      lastPairRef.current = refPairKey;
+      pad.openField('value');
+    } else if (!refPairKey) {
+      lastPairRef.current = '';
+    }
+  }, [dimType, isDimActive, pad, refPairKey]);
 }

@@ -178,6 +178,7 @@ export {
 export {
   addSketchConstraintCommand,
   addSketchDimensionCommand,
+  addSketchEntitiesCommand,
   addSketchEntityCommand,
   createSketchCommand,
   deleteSketchConstraintCommand,

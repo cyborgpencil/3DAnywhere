@@ -124,6 +124,28 @@ export function addSketchEntityCommand(sketchId: NodeId, entity: SketchEntity): 
   });
 }
 
+/** Adds multiple geometry entities to a sketch in a single command. */
+export function addSketchEntitiesCommand(
+  sketchId: NodeId,
+  entities: readonly SketchEntity[],
+): Command {
+  return createCommand('sketch.addEntities', 'Add sketch entities', (draft) => {
+    const sketch = requireSketchDraft(draft, sketchId);
+    for (const entity of entities) {
+      if (sketch.entities[entity.id]) {
+        throw new Error(`Entity "${entity.id}" already exists in sketch "${sketchId}".`);
+      }
+      const nextEntity =
+        entity.layerId === undefined &&
+        entity.reference !== true &&
+        sketch.activeLayerId !== undefined
+          ? { ...entity, layerId: sketch.activeLayerId }
+          : entity;
+      sketch.entities[entity.id] = castDraft(nextEntity);
+    }
+  });
+}
+
 /** Updates a sketch point's coordinates in millimetres. */
 export function updateSketchPointCommand(
   sketchId: NodeId,

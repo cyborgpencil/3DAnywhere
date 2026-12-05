@@ -335,6 +335,7 @@ export type SketchViewportModelDeps = {
   readonly moveHighlightIds?: readonly NodeId[] | undefined;
   readonly referenceBroken?: boolean | undefined;
   readonly tintByLayer?: boolean | undefined;
+  readonly suppressIdleHover?: boolean | undefined;
 };
 
 function mergeHighlightIds(
@@ -398,7 +399,10 @@ export function buildSketchViewportModel(deps: SketchViewportModelDeps) {
     activeSnap,
     blockedIds: blocked.blockedIds,
   });
-  const hoveredProfileId = toolSnapshot.activeToolId === null ? idleNode.hoveredProfileId : null;
+  const hoveredProfileId =
+    toolSnapshot.activeToolId === null && !deps.suppressIdleHover
+      ? idleNode.hoveredProfileId
+      : null;
   const scene = assembleViewportScene({
     viewport,
     camera,

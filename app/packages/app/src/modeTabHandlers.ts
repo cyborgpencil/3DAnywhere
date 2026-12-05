@@ -26,6 +26,23 @@ function cancelActivePartTools(modelUi: ModelWorkspace): void {
   modelUi.moveGizmo.cancelMove();
 }
 
+function clearTransientSessions(
+  runtime: AppRuntime,
+  ui: ModeUi,
+  step2: ReturnType<typeof useStep2Controller>,
+  cancelMove: () => boolean,
+  cancelSplit?: () => boolean,
+  cancelHatch?: () => boolean,
+): void {
+  runtime.idleNodeController.dismissPendingBlockedFix();
+  ui.pad.clearPad();
+  cancelMove();
+  cancelSplit?.();
+  cancelHatch?.();
+  step2.cancelEditDimension();
+  step2.clearSelection();
+}
+
 /** Sketch / Part mode switches and the bottom-tab handler. */
 export function useModeAndTabHandlers(deps: {
   readonly runtime: AppRuntime;
@@ -35,31 +52,32 @@ export function useModeAndTabHandlers(deps: {
   readonly ui: ModeUi;
   readonly cancelMove: () => boolean;
   readonly cancelSplit?: (() => boolean) | undefined;
+  readonly cancelHatch?: (() => boolean) | undefined;
   readonly lastEditedRef: {
     readonly current: { readonly docId: NodeId; readonly sketchId: NodeId | null };
   };
 }) {
-  const { runtime, modelUi, outliner, step2, ui, cancelMove, cancelSplit, lastEditedRef } = deps;
+  const {
+    runtime,
+    modelUi,
+    outliner,
+    step2,
+    ui,
+    cancelMove,
+    cancelSplit,
+    cancelHatch,
+    lastEditedRef,
+  } = deps;
 
   const onSelectModePart = useCallback(() => {
-    runtime.idleNodeController.dismissPendingBlockedFix();
-    ui.pad.clearPad();
-    cancelMove();
-    cancelSplit?.();
-    step2.cancelEditDimension();
-    step2.clearSelection();
+    clearTransientSessions(runtime, ui, step2, cancelMove, cancelSplit, cancelHatch);
     ui.setOpenMenu('none');
     activatePartMode(runtime);
     modelUi.setAppMode('model');
-  }, [cancelMove, cancelSplit, modelUi, runtime, step2, ui]);
+  }, [cancelHatch, cancelMove, cancelSplit, modelUi, runtime, step2, ui]);
 
   const onSelectModeSketch = useCallback(() => {
-    runtime.idleNodeController.dismissPendingBlockedFix();
-    ui.pad.clearPad();
-    cancelMove();
-    cancelSplit?.();
-    step2.cancelEditDimension();
-    step2.clearSelection();
+    clearTransientSessions(runtime, ui, step2, cancelMove, cancelSplit, cancelHatch);
     cancelActivePartTools(modelUi);
     ui.setOpenMenu('none');
     const target = resolveSketchToReopen(runtime, outliner.selectedSketchId, lastEditedRef.current);
@@ -70,6 +88,7 @@ export function useModeAndTabHandlers(deps: {
       ui.setOpenMenu('new-sketch');
     }
   }, [
+    cancelHatch,
     cancelMove,
     cancelSplit,
     lastEditedRef,
@@ -81,12 +100,10 @@ export function useModeAndTabHandlers(deps: {
   ]);
 
   const onSelectIdle = useCallback(() => {
-    runtime.idleNodeController.dismissPendingBlockedFix();
-    cancelMove();
-    cancelSplit?.();
+    clearTransientSessions(runtime, ui, step2, cancelMove, cancelSplit, cancelHatch);
     cancelActivePartTools(modelUi);
     ui.handlers.requestLeaveOrSwitch(null);
-  }, [cancelMove, cancelSplit, modelUi, runtime, ui.handlers]);
+  }, [cancelHatch, cancelMove, cancelSplit, modelUi, runtime, step2, ui]);
 
   const onSelectBottomTab = useCallback(
     (tab: BottomTabItem) => {

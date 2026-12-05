@@ -3,7 +3,6 @@ import type { NodeId, Tool } from '@3da/core';
 import { useBackNavigation, type SketchScreenProps } from '@3da/ui';
 import { useDeviceUiSettings } from './deviceUiSettings';
 import { useFileWorkspace } from './files/useFileWorkspace';
-import type { ProjectFilesWorkspace } from './files/useProjectFiles';
 import { buildModelNumberPadBridges, composeModelScreenProps } from './model/composeModelScreen';
 import {
   cancelAnyMove,
@@ -14,6 +13,7 @@ import {
   faceRailArgs,
   numericKeysForTool,
   railCallbacksFor,
+  useReferenceDimensionAutoOpen,
   viewportModelFor,
   visibleToolLabelFor,
 } from './sketchControllerWiring';
@@ -31,6 +31,8 @@ import { overlayActionArgs } from './overlayActionArgs';
 import { withMeasureLayer } from './measure/measureChrome';
 import { useSketchAuxTools } from './sketchAux';
 import { buildSketchLayersProps } from './sketch/useSketchLayers';
+import { withHatchScreenProps } from './machine/hatchWiring';
+import { useHatchSession, type HatchSession } from './machine/useHatchSession';
 import { useMachineExport, type MachineExportSession } from './machine/useMachineExport';
 import { useSketchToolHandlers } from './sketchToolHandlers';
 import { useOutliner, type OutlinerWorkspace } from './outliner/useOutliner';
@@ -55,7 +57,6 @@ import {
 import { useRailAndViewChrome } from './useSketchViewChrome';
 import { useStep2Controller } from './useStep2Controller';
 import { useSketchOnFace } from './sketch-on-face/useSketchOnFace';
-import { DIMENSION_TOOL_ID } from '../../features/dimensions/src/index';
 
 function useUiBridgesAndBackNav(deps: {
   readonly runtime: AppRuntime;
@@ -66,10 +67,12 @@ function useUiBridgesAndBackNav(deps: {
   readonly modelUi: ModelWorkspace;
   readonly move: MoveSession;
   readonly split: SplitSession;
+  readonly hatch: HatchSession;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly uiState: ReturnType<typeof useUiOverlayState>;
 }) {
-  const { runtime, rt, numericFieldKeys, step2, modelUi, move, split, showToast, uiState } = deps;
+  const { runtime, rt, numericFieldKeys, step2, modelUi, move, split, hatch, showToast, uiState } =
+    deps;
   const dimBridge = useMemo<CustomNumberPadBridge>(
     () => ({
       isActive: step2.isEditingDimension,
@@ -89,25 +92,25 @@ function useUiBridgesAndBackNav(deps: {
     step2.effectiveEditingDim?.dimId,
     uiState.openMenu,
     rt.toolSnapshot.activeToolId,
+    hatch.open,
   );
   const pad = useNumberPadControls(
     runtime,
     numericFieldKeys,
-    [dimBridge, ...modelBridges, move.bridge, split.bridge],
+    [dimBridge, ...modelBridges, move.bridge, split.bridge, hatch.bridge],
     dialogScopeKey,
   );
   useEffect(() => {
-    modelUi.bindMoveFieldOpener((key) => {
-      pad.openField(key);
-    });
+    modelUi.bindMoveFieldOpener(pad.openField);
   }, [modelUi, pad]);
-  useMoveChromeSync(move.open || split.open, uiState.setOpenMenu, pad.clearPad);
+  useMoveChromeSync(move.open || split.open || hatch.open, uiState.setOpenMenu, pad.clearPad);
   useReferenceDimensionAutoOpen(rt, pad);
   const handlers = useSketchToolHandlers({
     runtime,
     pad,
     step2,
     cancelMove: () => cancelAnyMove(modelUi, move),
+    cancelHatch: hatch.cancelHatch,
     showToast,
     ...uiState,
   });
@@ -136,33 +139,6 @@ function useUiBridgesAndBackNav(deps: {
   return { pad, handlers, backNav, blockedPromptOpen };
 }
 
-function useReferenceDimensionAutoOpen(
-  rt: ReturnType<typeof useRuntimeSubscriptions>,
-  pad: ReturnType<typeof useNumberPadControls>,
-): void {
-  const isDimActive = rt.toolSnapshot.activeToolId === DIMENSION_TOOL_ID;
-  const dimType = rt.toolSnapshot.paramValues.dimType?.value;
-  const refPairKey =
-    isDimActive &&
-    dimType !== 'reference' &&
-    typeof rt.toolSnapshot.paramValues.refPairKey?.value === 'string'
-      ? rt.toolSnapshot.paramValues.refPairKey.value
-      : '';
-  const lastPairRef = useRef('');
-
-  useEffect(() => {
-    if (isDimActive && dimType === 'reference' && pad.padState?.fieldKey === 'value') {
-      pad.clearPad();
-    }
-    if (refPairKey && refPairKey !== lastPairRef.current) {
-      lastPairRef.current = refPairKey;
-      pad.openField('value');
-    } else if (!refPairKey) {
-      lastPairRef.current = '';
-    }
-  }, [dimType, isDimActive, pad, refPairKey]);
-}
-
 function useUiOverlayWiring(
   runtime: AppRuntime,
   rt: ReturnType<typeof useRuntimeSubscriptions>,
@@ -178,6 +154,7 @@ function useUiOverlayWiring(
   move: MoveSession,
   split: SplitSession,
   machineExport: MachineExportSession,
+  hatch: HatchSession,
 ) {
   const uiState = useUiOverlayState();
   const { setPopupCollapsed } = uiState;
@@ -195,6 +172,7 @@ function useUiOverlayWiring(
     modelUi,
     move,
     split,
+    hatch,
     showToast,
     uiState,
   });
@@ -218,6 +196,7 @@ function useUiOverlayWiring(
       aux,
       move,
       split,
+      hatch,
       machineExportOpen: machineExport.open,
       onOpenMachineExport: machineExport.openExportMachine,
       onCloseMachineExport: machineExport.closeExportMachine,
@@ -263,44 +242,49 @@ function useRailChromeFor(
   });
 }
 
-function useControllerScreenProps(deps: {
+function useBaseScreenProps(deps: {
   readonly runtime: AppRuntime;
   readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
   readonly toast: ReturnType<typeof useToastNotifier>['toast'];
   readonly showToast: ReturnType<typeof useToastNotifier>['showToast'];
   readonly activeTool: Tool | null;
-  readonly numericFieldKeys: readonly string[];
-  readonly step2: ReturnType<typeof useStep2Controller>;
   readonly ui: ReturnType<typeof useUiOverlayWiring>;
-  readonly modelUi: ReturnType<typeof useModelWorkspace>;
-  readonly outliner: ReturnType<typeof useOutliner>;
-  readonly files: ProjectFilesWorkspace;
-  readonly uiMode: 'sketch' | 'part';
+  readonly ws: ReturnType<typeof useControllerWorkspaces>;
   readonly deviceUi: ReturnType<typeof useDeviceUiSettings>;
   readonly modeHandlers: ReturnType<typeof useModeAndTabHandlers>;
-  readonly move: MoveSession;
   readonly sketchOnFace: ReturnType<typeof useSketchOnFace>;
-  readonly split: SplitSession;
-  readonly machineExport: MachineExportSession;
 }) {
-  const { runtime, rt, activeTool, step2, ui, modelUi, outliner, files, uiMode, move, split } =
-    deps;
+  const { runtime, rt, activeTool, ui, ws } = deps;
+  const { step2, modelUi, outliner, uiMode, move, hatch, machineExport } = ws;
   const vm = viewportModelFor(
     rt,
     step2,
     ui,
     move.pickedIds,
     deps.sketchOnFace.referenceBroken,
-    deps.machineExport.open,
+    machineExport.open,
+    hatch.open || machineExport.open,
   );
   const railCallbacks = railCallbacksFor(runtime, ui, step2, modelUi, move);
-  const chrome = useRailChromeFor(deps, railCallbacks);
-  const assembled = assembleSketchScreenProps({
+  const chrome = useRailChromeFor(
+    {
+      runtime,
+      rt,
+      showToast: deps.showToast,
+      ui,
+      modelUi,
+      outliner,
+      uiMode,
+      sketchOnFace: deps.sketchOnFace,
+    },
+    railCallbacks,
+  );
+  return assembleSketchScreenProps({
     runtime,
     rt,
     toast: deps.toast,
     activeTool,
-    numericFieldKeys: deps.numericFieldKeys,
+    numericFieldKeys: ws.numericFieldKeys,
     step2,
     ui,
     vm,
@@ -317,19 +301,25 @@ function useControllerScreenProps(deps: {
     sketchOnFaceContext: deps.sketchOnFace.contextMenuOption,
     sketchLayers: buildSketchLayersProps(runtime, rt),
   });
-  return composeModelScreenProps(
+}
+
+function useControllerScreenProps(deps: Parameters<typeof useBaseScreenProps>[0]) {
+  const { rt, ui, ws, sketchOnFace } = deps;
+  const assembled = useBaseScreenProps(deps);
+  const modelProps = composeModelScreenProps(
     { ...assembled, commandSearch: commandSearchFor(ui, rt.viewport.width >= 1000) },
-    modelUi,
+    ws.modelUi,
     ui.pad,
     ui.setOpenMenu,
-    outliner,
-    files,
-    move,
-    split,
-    deps.sketchOnFace.faceChrome,
-    deps.sketchOnFace.facePlaneError,
-    deps.machineExport,
+    ws.outliner,
+    ws.files,
+    ws.move,
+    ws.split,
+    sketchOnFace.faceChrome,
+    sketchOnFace.facePlaneError,
+    ws.machineExport,
   );
+  return withHatchScreenProps(modelProps, ws.hatch, ui.pad);
 }
 
 function useSketchOnFaceFor(
@@ -379,11 +369,13 @@ function useControllerWorkspaces(
     modelUi.booleanSession.pickBody(id);
   });
   const cancelMoveRef = useRef<() => boolean>(() => false);
+  const cancelHatchRef = useRef<() => boolean>(() => false);
   const split = useSplitControllerFor(runtime, rt.doc, modelUi, outliner, showToast, cancelMoveRef);
   const uiMode = resolveUiMode(rt.doc.activeSketchId, modelUi, split);
   const files = useFileWorkspace(runtime, showToast, outliner.selectedNodeId, uiMode, (target) => {
     split.cancelSplit();
     cancelMoveRef.current();
+    cancelHatchRef.current();
     modelUi.onExtrudeSvgSketch(target);
   });
   const machineExport = useMachineExport(
@@ -393,9 +385,25 @@ function useControllerWorkspaces(
     rt.viewport,
     outliner.selectedNodeId,
     showToast,
+    () => {
+      cancelHatchRef.current();
+    },
   );
   const move = useMoveFor(runtime, modelUi, outliner, showToast);
   cancelMoveRef.current = move.cancel;
+  const hatch = useHatchSession({
+    runtime,
+    doc: rt.doc,
+    camera: rt.camera,
+    viewport: rt.viewport,
+    showToast,
+    onBeforeOpen: () => {
+      split.cancelSplit();
+      cancelMoveRef.current();
+      machineExport.closeExportMachine();
+    },
+  });
+  cancelHatchRef.current = hatch.cancelHatch;
   const numericFieldKeys = numericKeysForTool(activeTool);
   return {
     step2,
@@ -406,6 +414,7 @@ function useControllerWorkspaces(
     files,
     machineExport,
     move,
+    hatch,
     numericFieldKeys,
   };
 }
@@ -441,6 +450,7 @@ export function useSketchAppController(
     ws.move,
     ws.split,
     ws.machineExport,
+    ws.hatch,
   );
   extrudeShortcutRef.current = createExtrudeShortcutRunner(
     runtime,
@@ -467,26 +477,20 @@ export function useSketchAppController(
     ui,
     cancelMove: () => cancelAnyMove(ws.modelUi, ws.move),
     cancelSplit: ws.split.cancelSplit,
+    cancelHatch: ws.hatch.cancelHatch,
     lastEditedRef,
   });
+  const deviceUi = useDeviceUiSettings(runtime);
   return useControllerScreenProps({
     runtime,
     rt,
     toast,
     showToast,
     activeTool,
-    numericFieldKeys: ws.numericFieldKeys,
-    step2: ws.step2,
     ui,
-    modelUi: ws.modelUi,
-    outliner: ws.outliner,
-    files: ws.files,
-    uiMode: ws.uiMode,
-    deviceUi: useDeviceUiSettings(runtime),
+    ws,
+    deviceUi,
     modeHandlers,
     sketchOnFace,
-    move: ws.move,
-    split: ws.split,
-    machineExport: ws.machineExport,
   });
 }

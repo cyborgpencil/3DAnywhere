@@ -41,6 +41,7 @@ export function useMachineExport(
   viewport: ViewportRect,
   selectedNodeId: NodeId | null,
   showToast: ShowToast,
+  onBeforeOpen?: () => void,
 ): MachineExportSession {
   const [open, setOpen] = useState(false);
 
@@ -51,8 +52,9 @@ export function useMachineExport(
       return;
     }
     void loadMachineExportFeature().catch(() => undefined);
+    onBeforeOpen?.();
     setOpen(true);
-  }, [runtime, selectedNodeId, showToast]);
+  }, [onBeforeOpen, runtime, selectedNodeId, showToast]);
 
   const closeExportMachine = useCallback(() => {
     setOpen(false);

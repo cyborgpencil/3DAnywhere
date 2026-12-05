@@ -106,6 +106,7 @@ export type AppActionId =
   | 'tool.chamfer'
   | 'tool.move'
   | 'tool.split'
+  | 'tool.hatch'
   | 'sketch.newOnFace'
   | 'command.search'
   | 'tool.measure'

@@ -47,6 +47,8 @@ type RuntimeActionHookDeps = {
   readonly canApplyMove?: boolean | undefined;
   readonly splitOpen?: boolean | undefined;
   readonly canApplySplit?: boolean | undefined;
+  readonly hatchOpen?: boolean | undefined;
+  readonly canApplyHatch?: boolean | undefined;
   readonly hasSelectedConstraint: boolean;
   readonly paramValues: Readonly<Record<string, ParamFieldState>>;
   readonly preview: PreviewGeometry | null;
@@ -84,6 +86,9 @@ type RuntimeActionHookDeps = {
   readonly applySplit?: (() => void) | undefined;
   readonly cancelSplit?: (() => void) | undefined;
   readonly onSplitTap?: (() => void) | undefined;
+  readonly applyHatch?: (() => void) | undefined;
+  readonly cancelHatch?: (() => void) | undefined;
+  readonly onOpenHatch?: (() => void) | undefined;
   readonly requestLeaveOrSwitch: (toolId: string | null) => void;
   readonly handleApply: () => void;
   readonly handleCancel: () => void;
@@ -120,6 +125,7 @@ function handleEscapeAction(deps: RuntimeActionHookDeps): boolean {
   else if (deps.holeOpen) deps.cancelHole?.();
   else if (deps.filletOpen) deps.cancelFillet?.();
   else if (deps.moveOpen) deps.cancelMove?.();
+  else if (deps.hatchOpen) deps.cancelHatch?.();
   else if (deps.machineExportOpen) deps.onCloseMachineExport?.();
   else if (deps.hasSelectedConstraint) deps.clearConstraintSelection();
   else if (deps.openMenu !== 'none') deps.setOpenMenu('none');
@@ -191,6 +197,11 @@ function handleSessionKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
       deps.applyMove?.();
       return true;
     }
+    if (deps.hatchOpen) {
+      if (!deps.canApplyHatch) return false;
+      deps.applyHatch?.();
+      return true;
+    }
     if (
       !deps.activeTool ||
       !isSessionReadyToApply(deps.activeTool.id, deps.paramValues, deps.preview)
@@ -209,6 +220,7 @@ function handleSessionKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
     else if (deps.holeOpen) deps.cancelHole?.();
     else if (deps.filletOpen) deps.cancelFillet?.();
     else if (deps.moveOpen) deps.cancelMove?.();
+    else if (deps.hatchOpen) deps.cancelHatch?.();
     else if (deps.activeTool !== null) deps.handleCancel();
     else return false;
     return true;
@@ -301,6 +313,10 @@ function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
   }
   if (action === 'machine.export') {
     deps.onOpenMachineExport?.();
+    return true;
+  }
+  if (action === 'tool.hatch') {
+    deps.onOpenHatch?.();
     return true;
   }
   if (action === 'svg.import' || action === 'svg.export') return runSvgShortcut(action);

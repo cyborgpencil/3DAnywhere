@@ -164,8 +164,9 @@
 }
 
 /* The rail is its own stacking context (z-index 11), so the fixed menu cannot rise above open
-   tool cards (.pop, z-index 20) on its own. Lift the rail while the Mode menu is open. */
-.rail:has(.rail-mode-dd__menu) {
+   tool cards (.pop, z-index 20) on its own. Lift the rail while the Mode or Modify menu is open. */
+.rail:has(.rail-mode-dd__menu),
+.rail:has(.rail-flyout__menu) {
   z-index: 41;
 }
 
@@ -307,6 +308,65 @@
   border-radius: 50%;
   background: var(--color-snap);
   box-shadow: 0 0 6px var(--color-snap);
+}
+
+.rb__flyout-corner {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 0;
+  height: 0;
+  border: 4px solid transparent;
+  border-right-color: currentColor;
+  border-bottom-color: currentColor;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.rail-flyout__menu {
+  position: fixed;
+  z-index: 42;
+  min-width: 158px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+}
+
+.rail-flyout__item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 32px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rail-flyout__item:hover,
+.rail-flyout__item:focus-visible {
+  background: rgba(255, 255, 255, 0.06);
+  outline: none;
+}
+
+.rail-flyout__item:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.rail-flyout__item--on {
+  background: var(--color-panel-2);
+  box-shadow: inset 3px 0 0 var(--color-accent);
 }
 
 .bottom-tabs {

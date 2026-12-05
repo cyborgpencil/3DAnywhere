@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import type { UiIconName } from '../components/Icons';
 import { ModeDropdown } from './ModeDropdown';
+import { ModifyFlyout } from './ModifyFlyout';
 import { RailButton } from './RailButton';
 
 export type RailToolItem = {
@@ -51,6 +52,8 @@ export type LeftRailProps = {
   readonly onToggleFeatures: () => void;
   readonly onConstruct?: (() => void) | undefined;
   readonly constructActive?: boolean | undefined;
+  readonly hatchOpen?: boolean | undefined;
+  readonly onOpenHatch?: (() => void) | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
 
@@ -135,6 +138,13 @@ function SketchModeTools(props: LeftRailProps): ReactElement {
         onClick={props.onToggleConstraintIcons}
         onButtonHint={props.onButtonHint}
       />
+      {props.onOpenHatch ? (
+        <ModifyFlyout
+          hatchOpen={Boolean(props.hatchOpen)}
+          onSelectHatch={props.onOpenHatch}
+          onButtonHint={props.onButtonHint}
+        />
+      ) : null}
     </>
   );
 }

@@ -598,6 +598,12 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
     - `prepareKernelInput` combines `profileIds` into a single `KernelProfile2D` and overlapping loops keep Extrude's existing separate-outer-region fuse and kernel warning behavior — reuses existing even-odd nesting and OCCT paths without duplicating solid logic.
     - `ExtrudeRegionsOverlay` draws even-odd projected region fills on the canvas and routes `Pick` clicks/hover through `ModelSelectLayer` — reuses existing canvas projection and keeps `ExtrudeDepthHandle` draggable.
 
+  - **SVG outputs step 3 build guesses (Hatch fill; 2026-12-05; RESOLVED, built, frame `svg-out-03`):**
+    - A `Modify` button joins the sketch left rail and opens a flyout listing only built tools (`Hatch fill` now; Offset, Trim, Mirror, Stroke to outline and Combine regions appear when built, no inert entries). No single-key shortcut; `Hatch fill` is in command search.
+    - Hatch fill picks closed regions of the active sketch by hover and click (click again to unpick, several allowed; holes by even-odd nesting). Spacing defaults to `1.50 mm` (minimum `0.10`), Angle `45°`, Cross-hatch `Off` (`On` adds a set at angle + 90°), Outline `Keep`, Put on `Same layer`.
+    - Hatch lines clip against regions flattened at `0.05 mm`, preview live in turquoise, and are added as plain line entities in one undoable command. `Outline: Remove` deletes the picked region's boundary only where it is not shared with another region. `Put on: New layer` makes a layer `Hatch` with intent `Engrave`.
+    - Over `20,000` segments an inline warning shows and `OK` is disabled (a guard against freezing the canvas).
+
   - **Solid Boolean build guesses (2026-12-04; RESOLVED, built):**
     - Default Boolean operation is `Union` (first segmented button) when opening the card (`Union | Subtract | Intersect`), and `Keep tools` defaults to `Off`.
     - Live preview runs the real kernel Boolean via the existing `rebuild.preview` lane (matching Extrude); the `#ff8a3d` orange dashed tool wireframe ghost and canvas `Target`/`Tool` badges from `solid-02` are deferred to later renderer work.

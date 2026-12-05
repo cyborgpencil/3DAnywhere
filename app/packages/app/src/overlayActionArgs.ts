@@ -6,6 +6,7 @@ import { isRevolvePadInvalid } from './revolve/revolveNumberPad';
 import { buildMoveActionBindings } from './model/composeModelScreen';
 import type { ModelWorkspace } from './model/useModelWorkspace';
 import type { MoveSession } from './move/useMoveSession';
+import type { HatchSession } from './machine/useHatchSession';
 import { buildSplitActionBindings } from './split/splitWiring';
 import type { SplitSession } from './split/useSplitSession';
 import type { OutlinerWorkspace } from './outliner/useOutliner';
@@ -105,6 +106,7 @@ function overlayCommandHandlers(
     readonly aux: ReturnType<typeof useSketchAuxTools>;
     readonly move: MoveSession;
     readonly split: SplitSession;
+    readonly hatch?: HatchSession | undefined;
     readonly machineExportOpen?: boolean | undefined;
     readonly onOpenMachineExport?: (() => void) | undefined;
     readonly onCloseMachineExport?: (() => void) | undefined;
@@ -135,12 +137,20 @@ function overlayCommandHandlers(
     machineExportOpen: input.machineExportOpen,
     onOpenMachineExport: input.onOpenMachineExport,
     onCloseMachineExport: input.onCloseMachineExport,
+    hatchOpen: input.hatch?.open,
+    canApplyHatch: input.hatch?.canApply,
+    applyHatch: input.hatch?.applyHatch,
+    cancelHatch: input.hatch?.cancelHatch,
+    onOpenHatch: input.hatch?.openHatch,
     onMeasure: aux.startMeasure,
     onConstruct: aux.startConstruct,
     onSketchOnFace: input.onSketchOnFace,
     onDesktopAction: (action: Parameters<typeof runDesktopAction>[1]) =>
       runDesktopAction(desktop, action),
-    onAuxTap: (event: ToolEvent) => aux.onTap(event) || move.onTap(event),
+    onAuxTap: (event: ToolEvent) =>
+      aux.onTap(event) ||
+      move.onTap(event) ||
+      (uiState.openMenu === 'none' && (input.hatch?.onTap(event) ?? false)),
     onCancelAux: aux.cancel,
   };
 }
@@ -174,6 +184,7 @@ type OverlayActionInput = {
   readonly aux: ReturnType<typeof useSketchAuxTools>;
   readonly move: MoveSession;
   readonly split: SplitSession;
+  readonly hatch?: HatchSession | undefined;
   readonly machineExportOpen?: boolean | undefined;
   readonly onOpenMachineExport?: (() => void) | undefined;
   readonly onCloseMachineExport?: (() => void) | undefined;
