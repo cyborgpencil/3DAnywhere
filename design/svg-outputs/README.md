@@ -18,7 +18,7 @@ The five uses: (1) SVG and sketches to G-code paths for pen plotters and laser e
 | `svg-out-11-offset` | Offset: Modify flyout with the tool active; panel (Distance with its number-pad button, Side Outside / Inside, Corners Round / Sharp, Original, Put on) over a picked region with its grown outer loop and shrunk hole loop previewed in turquoise. |
 | `svg-out-04-svg-to-extrude` | Extrude opened from an SVG import with every closed region picked (holes by nesting), live turquoise preview, Regions All closed / Pick.                                                                                                                                                      |
 | `svg-out-05-cnc-toolpaths`  | Export for machine on CNC router (Carvera Air profile): Stock, per-layer Operation (Profile outside, Pocket, Engrave), Depth, Tool; Step-down · stepover, Climb, Tabs, Feed / plunge / rpm, Safe Z; tool-centre paths and tabs over the dashed stock.                                                                                         |
-| `svg-out-06-cnc-simulation` | 2.5D simulation: the stock with the profile and pocket cut, the tool, a player (Play, step, speed, time, G-code line) and a checks panel.                                                                                                                                                     |
+| `svg-out-06-cnc-simulation` | 2.5D simulation (top view over the sketch, opened by Simulate): the stock with the pocket and part of the profile cut, the tool marker, a player (Play, step, speeds 1× to 300×, scrub, time, G-code line) and a checks panel (material removed, cut time, runs below the stock bottom, rapids inside material).                                                                                                                                                     |
 
 ## Build order (one feature per PR, Ship Loop)
 
@@ -27,7 +27,7 @@ The five uses: (1) SVG and sketches to G-code paths for pen plotters and laser e
 3. **Artwork tools:** **Hatch fill (and the `Modify` rail group) — BUILT (2026-12-05)** (`features/svg-outputs` Hatch panel, overlay and math in a lazy chunk, `ui/rails/ModifyFlyout`; the flyout lists only built tools); **Stroke to outline — BUILT (2026-12-05)** (frame `svg-out-07`; offsetting with `clipper2-ts` in the same lazy chunk); **Combine regions — BUILT (2026-12-05)** (frame `svg-out-08`; Clipper2 booleans in the same lazy chunk). Step 3 is complete.
 4. **Offsets and drag knife — BUILT (2026-12-05)** (frame `svg-out-09`; Laser `Kerf` offset and the Drag knife machine with G-code or HPGL, blade offset, swivel and overcut, Clipper2 in the same lazy chunk). **DXF for cutters** (frame `svg-out-10`; Drag knife and Laser Format `DXF`, release 12) and the **Offset tool** (frame `svg-out-11`; tool-radius offsets by Clipper2, `Modify` flyout) are **BUILT (2026-12-05)** in the follow-up PR. Step 4 is complete.
 5. **CNC router toolpaths — BUILT (2026-12-05)** (frame `svg-out-05`; the `CNC router` machine with the Makera Carvera Air profile: per-layer Profile outside or inside, Pocket and Engrave, a fixed three-tool list, step-down, climb, tabs, `.nc` G-code and a tool-centre preview; Clipper2 in the same lazy chunk). Frames `svg-out-10` and `svg-out-11` were redrawn to match the build in the same PR.
-6. **2.5D simulation:** heightfield of the stock in a compute worker, reading the exported G-code back.
+6. **2.5D simulation — BUILT (2026-12-05)** (frame `svg-out-06`; `Simulate` in Export for machine on the CNC router reads the exported `.nc` text back into a top-view stock heightfield with a player and cut checks; runs on the main thread in short chunks, the compute worker is a follow-up). The SVG outputs build order is complete.
 
 ## Step 4 resolved build guesses: Laser kerf and Drag knife (2026-12-05)
 
@@ -51,8 +51,17 @@ The five uses: (1) SVG and sketches to G-code paths for pen plotters and laser e
 - **Profile:** `Carvera Air` is the only profile (300 × 200 × 130 mm, 3,000 to 13,000 rpm, quick tool changer, `.nc`, millimetres), shown as a one-option select. Work zero is the sketch origin in X and Y and the stock top in Z; the stock is the sketch bounds plus a margin (default `5` mm) with a Z thickness (default `6` mm).
 - **Defaults:** Cut is Profile outside at stock Z + 0.2 mm with T1, Engrave is Engrave at 0.3 mm with T3, Score, Draw and Extrude are Off; step-down `1` mm, stepover `40` %, feed `800`, plunge `300`, `12000` rpm, safe Z `5` mm.
 - **Order and output:** per tool T1 to T3; pockets, then engraves, then profiles (holes first); `G1`-only G-code with `M6 Tn` and `M3 S`; ends `M5`, `G0 Z`, `G0 X0 Y0`, `M30`.
-- **Warnings:** outside the work area, a depth well below the stock, and dropped regions are notes, never blocks (SV21). No Simulate button until the simulation is built.
+- **Warnings:** outside the work area, a depth well below the stock, and dropped regions are notes, never blocks (SV21). The Simulate button (step 7) is next to Export.
 - **Frames:** `svg-out-10` lists only the sketch's own layers; `svg-out-11` has the number-pad button on Distance; the Machine rows list `CNC router`.
+
+## Step 7 resolved build guesses: 2.5D simulation (2026-12-05)
+
+- **Entry:** `Simulate` between Cancel and Export (CNC router only); `Back` or `Esc` returns, `Space` plays; `Export` in the panel writes the same file.
+- **View:** top view over the sketch (no 3D scene); the stock heightfield cell is `max(0.25, sqrt(area / 300000))` mm; flat T1 and T2, 60° V-bit T3.
+- **Player:** speeds `1×`, `10×`, `60×` (default), `300×`; scrub bar; time and line; cut time = cut length over feed + rapids at `4000 mm/min` + `15 s` per tool change.
+- **Checks:** below the stock bottom is a note up to `0.5 mm` and a warning beyond (the default through cut is `0.20 mm`); a rapid inside material is a warning with a red cross; runs of lines are listed (12 at most), a click jumps there; never a block.
+- **Limits:** 200,000 moves; main thread in 20,000-move chunks; `G2` and `G3` counted as skipped.
+- **Frames:** `svg-out-05` has Simulate; `svg-out-06` redrawn as the top-view panel.
 
 ## Resolved guesses (SV1 to SV22)
 
@@ -69,7 +78,7 @@ All RESOLVED by the project agent (owner rule 2026-12-04: the agent approves its
 - **SV9:** laser defaults: M4 dynamic power, kerf offset toward the waste, holes before outlines.
 - **SV10:** drag knife: swivel arc at corners sharper than 30°, blade offset 0.25 mm by default, editable.
 - **SV11:** CNC: the app writes tool-centre paths (no G41 / G42), climb by default, tabs on profiles.
-- **SV12:** the 2.5D simulation is a heightfield in the compute worker, reading the app's own G-code back; preview data only, never saved in the document or undo.
+- **SV12:** the 2.5D simulation is a top-view heightfield reading the app's own G-code back (main thread in short chunks for now, compute worker later); preview data only, never saved in the document or undo.
 - **SV13:** an SVG colour becomes a layer label, never a cut width.
 - **SV14:** raster photo engraving and image tracing are out of this design (vector only).
 - **SV15:** frames live in `design/svg-outputs/`.
@@ -78,7 +87,7 @@ All RESOLVED by the project agent (owner rule 2026-12-04: the agent approves its
 - **SV18:** artwork tools join the Modify group without single-key shortcuts; results are plain sketch geometry, live-previewed, one undo step.
 - **SV19:** the import report gains **Extrude regions**; open paths are left out and named in the report.
 - **SV20:** CNC operations are chosen per layer (Profile outside or inside, Pocket, Engrave); tools come from a small list (flat end mill, V-bit); default tabs 4 × 3.0 × 1.0 mm.
-- **SV21:** simulation checks (rapid into stock, outside travel) are warnings, never blocks; Export stays available.
+- **SV21:** simulation checks (a rapid move inside material, cuts below the stock bottom) are warnings or notes, never blocks; Export stays available. Outside-travel is not checked (the machine origin is not known).
 - **SV22:** machine settings (controller, per-layer power and speed, tools) are saved with the document; the last used machine is remembered on the device.
 
 ## Step 1 resolved build guesses (2026-12-05)

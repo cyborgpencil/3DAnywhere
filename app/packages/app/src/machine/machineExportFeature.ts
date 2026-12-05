@@ -1,4 +1,5 @@
 export {
+  CncSimulationWorkspace,
   ExportMachineDialog,
   ExportMachineOverlay,
   generateDragKnifeHpgl,

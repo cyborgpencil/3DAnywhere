@@ -181,3 +181,59 @@ export {
 } from './offsetCommands';
 export { OffsetPanel, type OffsetPanelProps } from './OffsetPanel';
 export { OffsetOverlay, type OffsetOverlayProps } from './OffsetOverlay';
+export {
+  CNC_SIM_DEFAULT_CUT_FEED_MM_PER_MIN,
+  CNC_SIM_RAPID_FEED_MM_PER_MIN,
+  CNC_SIM_TOOL_CHANGE_SEC,
+  parseGcode,
+  type GcodeMove,
+  type GcodePoint3Mm,
+  type GcodeToolNumber,
+  type ParsedGcode,
+} from './gcodeReader';
+export {
+  CNC_SIM_COLLISION_EPS_MM,
+  CNC_SIM_MAX_CELLS,
+  CNC_SIM_MIN_CELL_MM,
+  collidesToolPoint,
+  computeSimCellSizeMm,
+  createSimHeightfield,
+  findRapidCollision,
+  measureHeightfield,
+  renderHeightfieldToRgba,
+  resetSimHeightfield,
+  stampCutSegment,
+  stampToolPoint,
+  toolProfileOffsetMm,
+  toolRadiusMm,
+  type SimHeightfield,
+} from './cncSimHeightfield';
+export {
+  CNC_SIM_BELOW_BOTTOM_EPS_MM,
+  CNC_SIM_CHUNK_SIZE,
+  CNC_SIM_MAX_LISTED_FLAGS,
+  CNC_SIM_MAX_MOVES,
+  analyzeCncGcode,
+  analyzeCncGcodeAsync,
+  buildSimTimeline,
+  createSimPlaybackEngine,
+  formatCutTimeLabel,
+  formatMmSs,
+  type CncSimState,
+  type CncSimulationAnalysis,
+  type SimFlagKind,
+  type SimFlagSeverity,
+  type SimPlaybackEngine,
+  type SimRunFlag,
+  type SimTimelineMove,
+} from './cncSimulation';
+export {
+  useCncSimulation,
+  type SimShowMode,
+  type SimSpeed,
+  type UseCncSimulationResult,
+} from './useCncSimulation';
+export { CncSimulationCanvas, type CncSimulationCanvasProps } from './CncSimulationCanvas';
+export { CncSimulationPanel, type CncSimulationPanelProps } from './CncSimulationPanel';
+export { CncSimulationPlayer, type CncSimulationPlayerProps } from './CncSimulationPlayer';
+export { CncSimulationWorkspace, type CncSimulationWorkspaceProps } from './CncSimulationWorkspace';

@@ -87,6 +87,9 @@ test.describe('SVG outputs step 6: CNC router toolpaths (Carvera Air)', () => {
       await page.getByTestId(`machine-cnc-depth-${engraveLayer.id}`).fill('2');
       await page.getByTestId(`machine-cnc-tool-${engraveLayer.id}`).selectOption('t1');
 
+      await expect(page.getByTestId('machine-simulate')).toBeVisible();
+      await expect(page.getByTestId('machine-simulate')).toBeEnabled();
+
       const shot = testInfo.outputPath('svg-out-05-built.png');
       await page.screenshot({ path: shot });
       await testInfo.attach('svg-out-05-built.png', { path: shot, contentType: 'image/png' });
