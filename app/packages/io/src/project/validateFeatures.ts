@@ -70,7 +70,11 @@ function isValidRevolveAxis(axis: unknown): boolean {
   if (axis.kind === 'base') {
     return axis.axis === 'x' || axis.axis === 'y' || axis.axis === 'z';
   }
-  return axis.kind === 'line' && isNonEmptyString(axis.entityId);
+  return (
+    axis.kind === 'line' &&
+    isNonEmptyString(axis.entityId) &&
+    (axis.sketchId === undefined || isNonEmptyString(axis.sketchId))
+  );
 }
 
 function validateRevolveFeature(feature: Record<string, unknown>): void {
@@ -101,7 +105,9 @@ function validateRevolveFeature(feature: Record<string, unknown>): void {
   const opValid =
     feature.operation === 'new-body' || feature.operation === 'join' || feature.operation === 'cut';
   const targetsOk = feature.targetBodyIds === undefined || isStringArray(feature.targetBodyIds);
+  const profilesOk = feature.profileIds === undefined || isStringArray(feature.profileIds);
   if (
+    !profilesOk ||
     !modeValid ||
     !angleOk ||
     !angle2Ok ||

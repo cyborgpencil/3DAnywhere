@@ -162,7 +162,12 @@ export type FilletFeature = FeatureBase & {
 export type RevolveBaseAxis = 'x' | 'y' | 'z';
 
 export type RevolveAxis =
-  | { readonly kind: 'line'; readonly entityId: NodeId }
+  | {
+      readonly kind: 'line';
+      readonly entityId: NodeId;
+      /** Set when the axis line belongs to another (ghosted) sketch than the profile's. */
+      readonly sketchId?: NodeId | undefined;
+    }
   | { readonly kind: 'base'; readonly axis: RevolveBaseAxis };
 
 export type RevolveAngleMode = 'full' | 'one-side' | 'two-sides';
@@ -173,6 +178,8 @@ export type RevolveFeature = FeatureBase & {
   readonly kind: 'revolve';
   readonly sketchId: NodeId;
   readonly profileId: NodeId | null;
+  /** Picked closed profiles (region ids) of the sketch; absent = every closed profile. */
+  readonly profileIds?: readonly NodeId[] | undefined;
   readonly axis: RevolveAxis;
   readonly angleMode: RevolveAngleMode;
   readonly angleDeg: number;

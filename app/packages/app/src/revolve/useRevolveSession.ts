@@ -22,6 +22,7 @@ import {
 } from './revolveLoader';
 import { LazyRevolvePanel } from './LazyRevolvePanel';
 import { isRevolvePadInvalid } from './revolveNumberPad';
+import { ghostAxisLabel } from './revolveGhostBinding';
 import {
   revolveDraftMatchesFeature,
   revolveToolPreviewFeature,
@@ -113,6 +114,7 @@ function commitRevolveDraft(
         updateFeatureCommand(deps.componentId, editingFeatureId, {
           sketchId: draft.sketchId,
           profileId: draft.profileId,
+          profileIds: draft.profileIds ? [...draft.profileIds] : undefined,
           axis: draft.axis,
           angleMode: draft.angleMode,
           angleDeg: draft.angleMode === 'full' ? 360 : draft.angleDeg,
@@ -148,8 +150,19 @@ function computePanelState(
   const hasExistingBody = deps.hasBodyExcept(editingFeatureId);
   const candidates = mod.listRevolveSketchCandidates(deps.doc);
   const currentCand = candidates.find((c) => c.sketchId === draft.sketchId) ?? null;
-  const axisLines =
+  const ownAxisLines =
     draft.sketchId !== null ? mod.listSketchAxisLines(deps.doc, draft.sketchId) : [];
+  // A ghost line of another sketch used as the axis shows as `Sketch 2 · Line 1` (frame mt-15).
+  const axis = draft.axis;
+  const foreign =
+    axis?.kind === 'line' && axis.sketchId !== undefined && axis.sketchId !== draft.sketchId
+      ? mod.listSketchAxisLines(deps.doc, axis.sketchId).find((l) => l.entityId === axis.entityId)
+      : undefined;
+  const foreignName = axis?.kind === 'line' ? deps.doc.nodes[axis.sketchId ?? '']?.name : undefined;
+  const axisLines =
+    foreign && foreignName
+      ? [{ ...foreign, label: ghostAxisLabel(foreignName, foreign.label) }, ...ownAxisLines]
+      : ownAxisLines;
   const baseAxes =
     draft.sketchId !== null ? mod.availableBaseAxesForSketch(deps.doc, draft.sketchId) : [];
   const validation = mod.validateRevolveDraft(deps.doc, draft, hasExistingBody);
@@ -162,6 +175,7 @@ function computePanelState(
     candidates,
     currentCand,
     axisLines,
+    ownAxisLines,
     baseAxes,
     validation,
     contextLabel: currentCand ? `${compName} · ${currentCand.sketchName}` : compName,
@@ -179,23 +193,31 @@ function buildPanelCallbacks(args: {
   const { deps, mod, draft, st, updateDraft } = args;
   return {
     onClearProfile: () => {
-      updateDraft({ sketchId: null });
+      updateDraft({ sketchId: null, profileIds: undefined, ghostPick: undefined });
     },
     onCycleProfile: () => {
       if (st.candidates.length === 0) return;
       const idx = st.candidates.findIndex((c) => c.sketchId === draft.sketchId);
       const next = st.candidates[(idx + 1) % st.candidates.length];
       if (!next) return;
-      updateDraft({ sketchId: next.sketchId, axis: mod.pickDefaultAxis(deps.doc, next.sketchId) });
+      updateDraft({
+        sketchId: next.sketchId,
+        profileIds: undefined,
+        ghostPick: undefined,
+        axis: mod.pickDefaultAxis(deps.doc, next.sketchId),
+      });
     },
     onSelectAxis: (axis: RevolveDraft['axis']) => {
       updateDraft({ axis });
     },
     onCycleAxisLine: () => {
-      if (st.axisLines.length === 0) return;
-      const curId = draft.axis?.kind === 'line' ? draft.axis.entityId : null;
-      const idx = st.axisLines.findIndex((l) => l.entityId === curId);
-      const next = st.axisLines[(idx + 1) % st.axisLines.length];
+      if (st.ownAxisLines.length === 0) return;
+      const curId =
+        draft.axis?.kind === 'line' && draft.axis.sketchId === undefined
+          ? draft.axis.entityId
+          : null;
+      const idx = st.ownAxisLines.findIndex((l) => l.entityId === curId);
+      const next = st.ownAxisLines[(idx + 1) % st.ownAxisLines.length];
       if (next) updateDraft({ axis: { kind: 'line', entityId: next.entityId } });
     },
     onAngleMode: (mode: RevolveAngleMode) => {
@@ -230,7 +252,11 @@ function buildPanelElement(args: {
     contextLabel: st.contextLabel,
     featureLabel: st.featureLabel,
     profileLabel: st.currentCand ? st.currentCand.sketchName : null,
-    profileSubLabel: st.currentCand ? `${String(st.currentCand.profileCount)} picked` : null,
+    profileSubLabel: st.currentCand
+      ? draft.profileIds
+        ? `${String(draft.profileIds.length)} of ${String(st.currentCand.profileCount)}`
+        : `${String(st.currentCand.profileCount)} picked`
+      : null,
     canPickProfile: st.candidates.length > 0,
     axisLines: st.axisLines,
     baseAxes: st.baseAxes,
@@ -262,13 +288,19 @@ function buildPanelElement(args: {
   });
 }
 
+/** Opens on a ghost sketch picked in Select (frame mt-12): every closed profile of it is on. */
+export type RevolveOpenOptions = { readonly sketchId: NodeId; readonly ghostPick: true };
+
 function resolveOpenDraft(
   deps: RevolveSessionDeps,
   mod: RevolveFeatureModule,
   feature?: RevolveFeature,
+  options?: RevolveOpenOptions,
 ): RevolveDraft | null {
   const targetSketch =
-    feature?.sketchId ?? mod.findSketchForRevolve(deps.doc, deps.doc.activeSketchId);
+    feature?.sketchId ??
+    options?.sketchId ??
+    mod.findSketchForRevolve(deps.doc, deps.doc.activeSketchId);
   if (targetSketch === null) {
     deps.showToast('Draw a closed profile before Revolve', 'warn');
     return null;
@@ -282,9 +314,13 @@ function resolveOpenDraft(
   deps.runtime.store.setCamera(defaultIsoCamera(deps.runtime.store.getCamera()));
   deps.setAppMode('model');
   const targetIds = selectedBodyIds(deps.selectedSolids, deps.meshes);
-  return feature
-    ? mod.draftFromRevolveFeature(feature, targetIds)
-    : mod.defaultRevolveDraft(deps.doc, targetSketch, targetIds);
+  if (feature) return mod.draftFromRevolveFeature(feature, targetIds);
+  const base = mod.defaultRevolveDraft(deps.doc, targetSketch, targetIds);
+  if (!options) return base;
+  const regions = mod
+    .listRevolveSketchCandidates(deps.doc)
+    .find((c) => c.sketchId === targetSketch);
+  return { ...base, profileIds: (regions?.regions ?? []).map((r) => r.outer.id), ghostPick: true };
 }
 
 function useRevolveOpeners(
@@ -310,8 +346,8 @@ function useRevolveOpeners(
     [deps],
   );
   const openWithModule = useCallback(
-    (mod: RevolveFeatureModule, feature?: RevolveFeature) => {
-      const next = resolveOpenDraft(deps, mod, feature);
+    (mod: RevolveFeatureModule, feature?: RevolveFeature, options?: RevolveOpenOptions) => {
+      const next = resolveOpenDraft(deps, mod, feature, options);
       if (next === null) return;
       const editId = feature?.id ?? null;
       setEditingFeatureId(editId);
@@ -322,19 +358,19 @@ function useRevolveOpeners(
     [deps, draftRef, runPreview, setDraft, setEditingFeatureId],
   );
   const openRevolve = useCallback(
-    (feature?: RevolveFeature) => {
+    (feature?: RevolveFeature, options?: RevolveOpenOptions) => {
       if (!feature && !deps.hasRevolveProfile) {
         deps.showToast('Draw a closed profile before Revolve', 'warn');
         return;
       }
       const loaded = getLoadedRevolveFeature();
       if (loaded) {
-        openWithModule(loaded, feature);
+        openWithModule(loaded, feature, options);
         return;
       }
       void loadRevolveFeature().then(
         (mod) => {
-          openWithModule(mod, feature);
+          openWithModule(mod, feature, options);
         },
         () => {
           deps.showToast('Could not load Revolve tool', 'warn');

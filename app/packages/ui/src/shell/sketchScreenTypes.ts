@@ -83,6 +83,8 @@ export type SketchScreenProps = Omit<
   readonly extrudeToolActive?: boolean | undefined;
   /** Extrude open with ghost sketch profiles to pick (mt-06): the pill's hint. */
   readonly extrudeProfileHint?: string | undefined;
+  /** Revolve open with ghost sketch profiles or axis lines to pick (frame `mt-15`). */
+  readonly revolveProfileHint?: string | undefined;
   readonly popupCollapsed?: boolean | undefined;
   readonly onExpandPopup?: (() => void) | undefined;
   readonly canvasCursor?: CanvasCursorKind | undefined;

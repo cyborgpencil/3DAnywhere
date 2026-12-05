@@ -83,6 +83,7 @@ function featureSignature(feature: Feature) {
       suppressed: feature.suppressed,
       sketchId: feature.sketchId,
       profileId: feature.profileId,
+      ...(feature.profileIds ? { profileIds: feature.profileIds } : {}),
       axis: feature.axis,
       angleMode: feature.angleMode,
       angleDeg: feature.angleDeg,

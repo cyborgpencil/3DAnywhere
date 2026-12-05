@@ -110,11 +110,18 @@ function applyGeometryPatch(
   if (current.kind === 'revolve') {
     const revPatch = patch as Partial<Omit<RevolveFeature, 'id' | 'kind'>>;
     const targets = revPatch.targetBodyIds ?? current.targetBodyIds;
+    const profileIds =
+      'profileIds' in revPatch
+        ? revPatch.profileIds
+          ? [...revPatch.profileIds]
+          : undefined
+        : current.profileIds;
     return {
       ...current,
       ...revPatch,
       id: current.id,
       kind: 'revolve',
+      profileIds,
       ...(targets !== undefined ? { targetBodyIds: [...targets] } : {}),
     };
   }

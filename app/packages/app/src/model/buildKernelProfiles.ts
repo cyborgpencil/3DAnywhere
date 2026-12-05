@@ -1,4 +1,4 @@
-import type { Feature, ProjectDocument, SketchNode, Vec2Mm, Vec3 } from '@3da/core';
+import type { Feature, ProjectDocument, RevolveFeature, SketchNode, Vec2Mm, Vec3 } from '@3da/core';
 import {
   buildProfileRegions,
   computeProfileBoundsMm,
@@ -19,7 +19,11 @@ import {
   resolveFacePlane,
   type BuiltFaceResults,
 } from '../../../features/sketch-on-face/src/index';
-import { planeFrameFromNode, type PlaneFrame } from '../../../features/view-cube/src/index';
+import {
+  planeFrameFromNode,
+  sketchToWorld,
+  type PlaneFrame,
+} from '../../../features/view-cube/src/index';
 
 function boundsOf(points: readonly Vec2Mm[]): KernelProfile2D['boundsMm'] {
   let minX = points[0]?.x ?? 0;
@@ -69,7 +73,7 @@ function contourFromProfile(profile: ClosedProfile): ProfileContourMm {
   };
 }
 
-function collectAxisLinesMm(sketch: SketchNode): Record<string, ProfileAxisLineMm> {
+export function collectAxisLinesMm(sketch: SketchNode): Record<string, ProfileAxisLineMm> {
   const out: Record<string, ProfileAxisLineMm> = {};
   for (const entity of Object.values(sketch.entities)) {
     if (entity.kind !== 'line' || entity.reference === true) continue;
@@ -270,7 +274,7 @@ export function buildSurfaceKernelProfile(
 function resolvePickedSketchProfile(
   doc: ProjectDocument,
   node: SketchNode,
-  feature: Extract<Feature, { readonly kind: 'extrude' | 'cut' }>,
+  feature: Extract<Feature, { readonly kind: 'extrude' | 'cut' | 'revolve' }>,
   profiles: Record<string, KernelProfile2D>,
   built?: BuiltFaceResults | null,
 ): Feature {
@@ -287,6 +291,51 @@ function resolvePickedSketchProfile(
     axisLinesMm: profiles[node.id]?.axisLinesMm ?? {},
   };
   return { ...feature, profileId: pickedKey };
+}
+
+const dot3 = (a: Vec3, b: Vec3): number => a.x * b.x + a.y * b.y + a.z * b.z;
+
+/**
+ * Revolve input: the picked profiles become one kernel profile (like Extrude), and an axis line
+ * of another (ghosted) sketch is mapped into the profile sketch's plane under a derived key so the
+ * kernel finds it in `axisLinesMm`. A line that is not coplanar is left unresolved (kernel error).
+ */
+function resolveRevolveInput(
+  doc: ProjectDocument,
+  node: SketchNode,
+  feature: RevolveFeature,
+  profiles: Record<string, KernelProfile2D>,
+  built?: BuiltFaceResults | null,
+): Feature {
+  const picked =
+    feature.profileIds && feature.profileIds.length > 0
+      ? (resolvePickedSketchProfile(doc, node, feature, profiles, built) as RevolveFeature)
+      : feature;
+  const axis = picked.axis;
+  if (axis.kind !== 'line' || !axis.sketchId || axis.sketchId === node.id) return picked;
+  const axisSketch = doc.nodes[axis.sketchId];
+  const base = profiles[picked.profileId ?? node.id];
+  const line = axisSketch?.kind === 'sketch' ? collectAxisLinesMm(axisSketch)[axis.entityId] : null;
+  if (axisSketch?.kind !== 'sketch' || !base || !line) return picked;
+  const from = frameForSketch(doc, axisSketch, built);
+  const to = frameForSketch(doc, node, built);
+  const local = (pt: Vec2Mm): Vec2Mm | null => {
+    const w = sketchToWorld(pt, from);
+    const d = { x: w.x - to.origin.x, y: w.y - to.origin.y, z: w.z - to.origin.z };
+    if (Math.abs(dot3(d, to.normal)) > 1e-4) return null;
+    return { x: dot3(d, to.xAxis), y: dot3(d, to.yAxis) };
+  };
+  const startMm = local(line.startMm);
+  const endMm = local(line.endMm);
+  if (!startMm || !endMm) return picked;
+  const lineKey = `${axis.sketchId}:${axis.entityId}`;
+  const derivedKey = `${picked.profileId ?? node.id}::axis:${lineKey}`;
+  profiles[derivedKey] = {
+    ...base,
+    id: derivedKey,
+    axisLinesMm: { ...base.axisLinesMm, [lineKey]: { startMm, endMm } },
+  };
+  return { ...picked, profileId: derivedKey, axis: { kind: 'line', entityId: lineKey } };
 }
 
 /**
@@ -312,7 +361,7 @@ export function prepareKernelInput(
     const node = doc.nodes[feature.sketchId];
     if (node?.kind !== 'sketch') return feature;
     Object.assign(profiles, buildKernelProfiles(doc, node, built));
-    if (feature.kind === 'revolve') return feature;
+    if (feature.kind === 'revolve') return resolveRevolveInput(doc, node, feature, profiles, built);
     if (feature.profileIds && feature.profileIds.length > 0) {
       return resolvePickedSketchProfile(doc, node, feature, profiles, built);
     }

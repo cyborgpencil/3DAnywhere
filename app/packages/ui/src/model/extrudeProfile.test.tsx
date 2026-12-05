@@ -94,4 +94,15 @@ describe('Extrude from a ghosted sketch profile (mt-06)', () => {
     });
     expect(el.textContent).not.toContain('pick a profile');
   });
+
+  it('puts the pick hint on the pill while Revolve is open (frame mt-15)', () => {
+    const el = mount(
+      <StatusPill {...pillProps} revolveOpen revolveProfileHint="pick a profile or axis" />,
+    );
+    expect(el.textContent).toBe('Untitled · Part · Revolve · pick a profile or axis');
+    act(() => {
+      root?.render(<StatusPill {...pillProps} revolveOpen />);
+    });
+    expect(el.textContent).not.toContain('pick a profile');
+  });
 });

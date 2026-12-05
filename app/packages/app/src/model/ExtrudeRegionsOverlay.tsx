@@ -3,6 +3,7 @@ import type { CameraState, Vec2Mm } from '@3da/core';
 import type { ProfileRegion } from '@3da/sketch';
 import { projectSketchToCanvas } from '../sketchProjection';
 import type { ExtrudeRegionPickBinding } from './extrudeRegionPick';
+import type { GhostAxisPickBinding } from './ghostAxisPick';
 import type { GhostProfilePickBinding } from './ghostProfilePick';
 
 function ringToSvgPath(
@@ -34,7 +35,10 @@ export function ExtrudeRegionsOverlay(props: {
 }): ReactElement | null {
   const { binding, camera, viewport } = props;
   const ghostSources = binding.ghosts?.sources ?? [];
-  if (binding.regions.length === 0 && ghostSources.length === 0) return null;
+  const axisSources = binding.axes?.sources ?? [];
+  if (binding.regions.length === 0 && ghostSources.length === 0 && axisSources.length === 0) {
+    return null;
+  }
   const pickedSet = new Set(binding.pickedIds);
   const project = (pt: Vec2Mm) => projectSketchToCanvas(pt, viewport, camera, binding.frame);
   return (
@@ -78,6 +82,9 @@ export function ExtrudeRegionsOverlay(props: {
       {binding.ghosts ? (
         <GhostProfilePaths ghosts={binding.ghosts} camera={camera} viewport={viewport} />
       ) : null}
+      {binding.axes ? (
+        <GhostAxisPaths axes={binding.axes} camera={camera} viewport={viewport} />
+      ) : null}
     </svg>
   );
 }
@@ -116,6 +123,50 @@ function GhostProfilePaths(props: {
           );
         });
       })}
+    </g>
+  );
+}
+
+const AXIS_COLOR = '#ff8a3d';
+
+/**
+ * Ghost sketch lines pickable as the Revolve axis (frame `mt-15`): invisible until hovered, then
+ * orange; the line already used as the axis stays orange and dashed. Paths carry test ids so
+ * journeys can aim at them.
+ */
+function GhostAxisPaths(props: {
+  readonly axes: GhostAxisPickBinding;
+  readonly camera: CameraState;
+  readonly viewport: { readonly width: number; readonly height: number };
+}): ReactElement {
+  const { axes, camera, viewport } = props;
+  return (
+    <g data-testid="ghost-axes">
+      {axes.sources.flatMap((source) =>
+        source.lines.map((line) => {
+          const a = projectSketchToCanvas(line.startMm, viewport, camera, source.frame);
+          const b = projectSketchToCanvas(line.endMm, viewport, camera, source.frame);
+          const hovered =
+            axes.hovered?.sketchId === source.sketchId && axes.hovered.entityId === line.entityId;
+          const picked =
+            axes.picked?.sketchId === source.sketchId && axes.picked.entityId === line.entityId;
+          return (
+            <path
+              key={`${source.sketchId}:${line.entityId}`}
+              data-testid="ghost-axis"
+              data-sketch-id={source.sketchId}
+              data-entity-id={line.entityId}
+              data-hovered={hovered ? 'true' : 'false'}
+              data-picked={picked ? 'true' : 'false'}
+              d={`M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}`}
+              fill="none"
+              stroke={hovered || picked ? AXIS_COLOR : 'none'}
+              strokeWidth={hovered ? 3 : 2}
+              strokeDasharray={picked && !hovered ? '8 6' : undefined}
+            />
+          );
+        }),
+      )}
     </g>
   );
 }

@@ -12,6 +12,8 @@ import type { BooleanSession } from '../boolean/useBooleanSession';
 import type { FilletSession } from '../fillet/useFilletSession';
 import { editWorkspaceFeature } from '../fillet/filletWorkspaceHelpers';
 import type { HoleSession } from '../hole/useHoleSession';
+import { getLoadedRevolveFeature } from '../revolve/revolveLoader';
+import { buildRevolvePickState } from '../revolve/revolveGhostBinding';
 import type { RevolveSession } from '../revolve/useRevolveSession';
 import type { AppRuntime } from '../runtime';
 import { frameForSketch } from './buildKernelProfiles';
@@ -201,6 +203,17 @@ export function packExtrudeBindings(
 ) {
   const { runtime, s, features, extrude } = deps;
   const regionState = buildExtrudeRegionState(deps);
+  const revolvePick = buildRevolvePickState({
+    doc: s.doc,
+    draft: deps.revolve.draft,
+    editingFeatureId: deps.revolve.editingFeatureId,
+    updateDraft: deps.revolve.updateDraft,
+    mod: getLoadedRevolveFeature(),
+    ghostSketchIds: deps.ghostSketchIds,
+    built: s.lastResult,
+    hoveredKey: deps.hoveredRegionId,
+    setHoveredKey: deps.setHoveredRegionId,
+  });
   const draftHasProfile = extrude.draft
     ? deps.sketchHasProfile(extrude.draft.sketchId)
     : deps.hasExtrudeProfile;
@@ -214,7 +227,8 @@ export function packExtrudeBindings(
     extrudeHeaderSubtitle: regionState.headerSubtitle,
     extrudeRegionMode: regionState.regionMode,
     onExtrudeRegionMode: regionState.onRegionMode,
-    extrudeRegionPick: regionState.regionPick,
+    extrudeRegionPick: revolvePick.binding ?? regionState.regionPick,
+    revolveProfileHint: revolvePick.hint,
     extrudeProfileLabel: regionState.profileLabel,
     extrudeProfileHint: regionState.profileHint,
     extrudeHandle: bindExtrudeHandle(s.doc, extrude),
@@ -347,7 +361,7 @@ export function packWorkspaceActions(deps: {
     onRevolveTap: () => {
       extrude.cancelDraft();
       cancelOtherTools('revolve');
-      revolve.openRevolve();
+      revolve.openRevolve(undefined, ghostPickOpenOptions(deps));
     },
     onHoleTap: () => {
       extrude.cancelDraft();

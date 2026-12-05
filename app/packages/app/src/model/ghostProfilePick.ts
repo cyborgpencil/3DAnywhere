@@ -70,9 +70,24 @@ export function ghostProfileSources(args: {
 }): GhostProfileSource[] {
   const { doc, ghostSketchIds, draft, editing, built } = args;
   if (editing || draft.svgFileName) return [];
+  const skipSketchId = draft.regionMode === 'pick' ? draft.sketchId : null;
+  return ghostRegionSources(doc, ghostSketchIds, skipSketchId, built);
+}
+
+/**
+ * Closed profiles of every eye-on sketch, as pick sources. `skipSketchId` leaves out the sketch a
+ * tool already takes its profiles from (its own region overlay handles those). Shared by Extrude
+ * and Revolve.
+ */
+export function ghostRegionSources(
+  doc: ProjectDocument,
+  ghostSketchIds: readonly NodeId[],
+  skipSketchId: NodeId | null,
+  built: BuiltFaceResults,
+): GhostProfileSource[] {
   const out: GhostProfileSource[] = [];
   for (const sketchId of ghostSketchIds) {
-    if (sketchId === draft.sketchId && draft.regionMode === 'pick') continue;
+    if (sketchId === skipSketchId) continue;
     const sketch = doc.nodes[sketchId];
     if (sketch?.kind !== 'sketch') continue;
     const regions = sketchRegions(doc, sketchId);

@@ -111,6 +111,7 @@ export type ModelViewBindings = {
   readonly extrudeRegionPick?: ExtrudeRegionPickBinding | null | undefined;
   readonly extrudeProfileLabel?: string | undefined;
   readonly extrudeProfileHint?: string | undefined;
+  readonly revolveProfileHint?: string | undefined;
   readonly extrudeHandle: ExtrudeHandleBinding | null;
   readonly canApply: boolean;
   readonly updateDraft: (patch: Partial<ExtrudeDraft>) => void;
@@ -435,6 +436,7 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
     extrudeOpen: v.draft !== null,
     extrudeToolActive: v.draft !== null,
     extrudeProfileHint: v.extrudeProfileHint,
+    revolveProfileHint: v.revolveProfileHint,
     cancelExtrude: v.cancelDraft,
     revolveDraft: v.revolve.draft,
     revolveOpen: v.revolve.open,

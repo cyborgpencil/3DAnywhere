@@ -94,10 +94,17 @@ function toWorld(pt: Vec2Mm, basis: Basis): Vec3Mm {
   return add(basis.origin, add(scale(basis.xAxis, pt.x), scale(basis.yAxis, pt.y)));
 }
 
-function analyzeSketch(doc: ProjectDocument, sketch: SketchNode): RevolveSketchCandidate | null {
+function analyzeSketch(
+  doc: ProjectDocument,
+  sketch: SketchNode,
+  profileIds?: readonly NodeId[],
+): RevolveSketchCandidate | null {
   const analysis = detectSketchProfiles(sketch);
   if (analysis.profiles.length === 0) return null;
-  const regions = buildProfileRegions(analysis.profiles);
+  const all = buildProfileRegions(analysis.profiles);
+  // A picked subset (ghost profile picking) revolves only those regions.
+  const regions = profileIds ? all.filter((r) => profileIds.includes(r.outer.id)) : all;
+  if (regions.length === 0) return null;
   const netAreaMm2 = regions.reduce((sum, r) => sum + r.netAreaMm2, 0);
   if (netAreaMm2 <= 1e-9) return null;
   return {
@@ -252,10 +259,20 @@ function resolveAxisInPlane(
     }
     return { origin3D: { x: 0, y: 0, z: 0 }, dir3D };
   }
-  const line = listSketchAxisLines(doc, sketch.id).find((l) => l.entityId === axis.entityId);
-  if (!line) return { error: 'Revolve axis line was not found in the sketch.' };
-  const a = toWorld(line.startMm, basis);
-  const b = toWorld(line.endMm, basis);
+  const axisSketchId = axis.sketchId ?? sketch.id;
+  const axisSketch = doc.nodes[axisSketchId];
+  const line = listSketchAxisLines(doc, axisSketchId).find((l) => l.entityId === axis.entityId);
+  if (axisSketch?.kind !== 'sketch' || !line) {
+    return { error: 'Revolve axis line was not found in the sketch.' };
+  }
+  const axisBasis = sketchBasis(doc, axisSketch);
+  const a = toWorld(line.startMm, axisBasis);
+  const b = toWorld(line.endMm, axisBasis);
+  const offPlane = Math.max(
+    Math.abs(dot(sub(a, basis.origin), basis.normal)),
+    Math.abs(dot(sub(b, basis.origin), basis.normal)),
+  );
+  if (offPlane > 1e-4) return { error: 'Revolve axis line must lie in the profile plane.' };
   return { origin3D: a, dir3D: normalize(sub(b, a)) };
 }
 
@@ -341,6 +358,7 @@ export function validateRevolveDraft(
   doc: ProjectDocument,
   draft: {
     readonly sketchId: NodeId | null;
+    readonly profileIds?: readonly NodeId[] | undefined;
     readonly axis: RevolveAxis | null;
     readonly angleMode: RevolveAngleMode;
     readonly angleDeg: number;
@@ -352,8 +370,15 @@ export function validateRevolveDraft(
   if (!draft.sketchId) return { ok: false, reason: 'Pick a closed profile first.' };
   const sketch = doc.nodes[draft.sketchId];
   if (sketch?.kind !== 'sketch') return { ok: false, reason: 'Selected sketch is missing.' };
-  const analyzed = analyzeSketch(doc, sketch);
-  if (!analyzed) return { ok: false, reason: 'Draw a closed profile before Revolve.' };
+  const analyzed = analyzeSketch(doc, sketch, draft.profileIds);
+  if (!analyzed) {
+    return {
+      ok: false,
+      reason: draft.profileIds
+        ? 'Pick a closed profile first.'
+        : 'Draw a closed profile before Revolve.',
+    };
+  }
   if (!draft.axis) return { ok: false, reason: 'Pick a revolve axis or X / Y / Z.' };
   const resolved = resolveAxisInPlane(doc, sketch, draft.axis);
   if ('error' in resolved) return { ok: false, reason: resolved.error };

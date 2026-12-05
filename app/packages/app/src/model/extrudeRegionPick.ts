@@ -3,6 +3,7 @@ import type { CameraState, NodeId } from '@3da/core';
 import { findProfileRegionAtPoint, type ProfileRegion } from '@3da/sketch';
 import type { PlaneFrame } from '../../../features/view-cube/src/index';
 import { projectCanvasToSketch } from '../sketchProjection';
+import { pickGhostAxisAt, type GhostAxisPickBinding } from './ghostAxisPick';
 import { pickGhostProfileAt, type GhostProfilePickBinding } from './ghostProfilePick';
 
 export type ExtrudeRegionPickBinding = {
@@ -15,6 +16,8 @@ export type ExtrudeRegionPickBinding = {
   readonly onToggleRegion: (id: NodeId) => void;
   /** Profiles of eye-on (ghosted) sketches pickable as the Extrude profile (frame `mt-06`). */
   readonly ghosts?: GhostProfilePickBinding | undefined;
+  /** Lines of eye-on sketches pickable as the Revolve axis (frame `mt-15`); Revolve only. */
+  readonly axes?: GhostAxisPickBinding | undefined;
 };
 
 /** Maps a canvas pointer position onto the Extrude sketch plane and returns the hit region id. */
@@ -43,12 +46,18 @@ type PickHost = {
 };
 
 /**
- * Pointer move while Extrude is open: lights a region of the draft sketch (Pick mode) or a ghost
- * sketch profile. Returns true when the Select layer should not handle the move.
+ * Pointer move while Extrude or Revolve is open: lights a ghost axis line (Revolve), a region of
+ * the draft sketch (Pick mode) or a ghost sketch profile. Returns true when the Select layer
+ * should not handle the move.
  */
 export function hoverExtrudePick(host: PickHost, point: Point): boolean {
   const { extrudeRegionPick: binding, camera, viewport } = host;
   if (!binding) return false;
+  const axis = binding.axes ? pickGhostAxisAt(binding.axes.sources, point, camera, viewport) : null;
+  if (axis !== null && binding.axes) {
+    binding.axes.onHover(axis);
+    return true;
+  }
   const own = binding.active ? pickExtrudeRegionAt(binding, point, camera, viewport) : null;
   if (own !== null) {
     binding.onHoverRegion(own);
@@ -58,14 +67,19 @@ export function hoverExtrudePick(host: PickHost, point: Point): boolean {
     ? pickGhostProfileAt(binding.ghosts.sources, point, camera, viewport)
     : null;
   if (binding.ghosts) binding.ghosts.onHover(ghost);
-  else if (binding.active) binding.onHoverRegion(null);
+  else if (binding.active || binding.axes) binding.onHoverRegion(null);
   return binding.active || ghost !== null;
 }
 
-/** Click while Extrude is open; returns true when the click was used (or Pick mode swallows it). */
+/** Click while Extrude or Revolve is open; returns true when the click was used (or Pick mode swallows it). */
 export function tapExtrudePick(host: PickHost, point: Point): boolean {
   const { extrudeRegionPick: binding, camera, viewport } = host;
   if (!binding) return false;
+  const axis = binding.axes ? pickGhostAxisAt(binding.axes.sources, point, camera, viewport) : null;
+  if (axis !== null && binding.axes) {
+    binding.axes.onPick(axis);
+    return true;
+  }
   const own = binding.active ? pickExtrudeRegionAt(binding, point, camera, viewport) : null;
   if (own !== null) {
     binding.onToggleRegion(own);

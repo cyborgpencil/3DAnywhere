@@ -58,6 +58,7 @@ function renderStatusPill(props: SketchScreenProps): ReactElement {
       activeToolLabel={props.activeToolLabel}
       extrudeOpen={props.extrudeToolActive ?? props.extrudeOpen}
       extrudeProfileHint={props.extrudeProfileHint}
+      revolveProfileHint={props.revolveProfileHint}
       revolveOpen={props.revolveOpen}
       booleanOpen={props.booleanAction?.active}
       booleanHint={props.booleanHint}

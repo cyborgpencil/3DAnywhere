@@ -16,6 +16,10 @@ export function revolveToolPreviewFeature(draft: RevolveDraft): RevolveFeature |
     kind: 'revolve',
     sketchId: draft.sketchId,
     profileId: draft.profileId,
+    // Only the picked profiles: the ghost must match the applied result (same as Extrude).
+    ...(draft.profileIds && draft.profileIds.length > 0
+      ? { profileIds: [...draft.profileIds] }
+      : {}),
     axis: draft.axis,
     angleMode: draft.angleMode,
     angleDeg: draft.angleMode === 'full' ? 360 : draft.angleDeg,
@@ -38,7 +42,10 @@ function sameAxis(a: RevolveAxis | null, b: RevolveAxis): boolean {
   if (!a || a.kind !== b.kind) return false;
   return a.kind === 'base' && b.kind === 'base'
     ? a.axis === b.axis
-    : a.kind === 'line' && b.kind === 'line' && a.entityId === b.entityId;
+    : a.kind === 'line' &&
+        b.kind === 'line' &&
+        a.entityId === b.entityId &&
+        (a.sketchId ?? null) === (b.sketchId ?? null);
 }
 
 function sameIdList(a: readonly NodeId[], b: readonly NodeId[] | undefined): boolean {
@@ -53,6 +60,7 @@ export function revolveDraftMatchesFeature(
 ): boolean {
   if (!feature || feature.kind !== 'revolve') return false;
   if (draft.sketchId !== feature.sketchId || draft.profileId !== feature.profileId) return false;
+  if (!sameIdList(draft.profileIds ?? [], feature.profileIds)) return false;
   if (!sameAxis(draft.axis, feature.axis)) return false;
   if (draft.angleMode !== feature.angleMode || draft.flip !== feature.flip) return false;
   if (draft.operation !== feature.operation) return false;

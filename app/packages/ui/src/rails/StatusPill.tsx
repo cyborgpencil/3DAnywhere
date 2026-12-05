@@ -19,6 +19,8 @@ export type StatusPillProps = {
   /** Extrude open with ghost sketch profiles to pick (frame `mt-06`). */
   readonly extrudeProfileHint?: string | undefined;
   readonly revolveOpen?: boolean | undefined;
+  /** Revolve open with ghost sketch profiles or axis lines to pick (frame `mt-15`). */
+  readonly revolveProfileHint?: string | undefined;
   readonly booleanOpen?: boolean | undefined;
   readonly booleanHint?: string | undefined;
   readonly holeOpen?: boolean | undefined;
@@ -165,6 +167,9 @@ function renderStandardPillBody(
   }
   if (props.extrudeOpen && props.extrudeProfileHint) {
     return renderActiveSessionPill(props, 'Extrude', props.extrudeProfileHint);
+  }
+  if (props.revolveOpen && props.revolveProfileHint) {
+    return renderActiveSessionPill(props, 'Revolve', props.revolveProfileHint);
   }
   if (props.filletMode && filletLabel) {
     return renderActiveSessionPill(props, filletLabel, props.filletHint);

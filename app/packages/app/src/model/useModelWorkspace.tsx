@@ -92,6 +92,8 @@ export type ModelWorkspace = {
   readonly extrudeToolActive: boolean;
   /** Pill hint while ghost sketch profiles can be picked for Extrude (mt-06). */
   readonly extrudeProfileHint?: string | undefined;
+  /** Pill hint while ghost sketch profiles or axis lines can be picked for Revolve (mt-15). */
+  readonly revolveProfileHint?: string | undefined;
   readonly cancelExtrude: () => void;
   readonly fillet: FilletSession;
   readonly canFillet: boolean;

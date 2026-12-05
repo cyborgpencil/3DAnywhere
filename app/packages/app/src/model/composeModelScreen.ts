@@ -497,6 +497,7 @@ export function composeModelScreenProps(
     extrudeOpen: modelUi.extrudeOpen,
     extrudeToolActive: modelUi.extrudeToolActive,
     extrudeProfileHint: modelUi.extrudeProfileHint,
+    revolveProfileHint: modelUi.revolveProfileHint,
     revolveOpen: modelUi.revolveOpen,
     booleanHint: modelUi.booleanSession.statusHint,
     booleanAction: buildBooleanRailAction(modelUi, pad, move, split, setOpenMenu),

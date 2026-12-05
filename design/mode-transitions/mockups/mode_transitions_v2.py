@@ -2,8 +2,8 @@
 # an object turned back on is drawn ghosted (about 30%, no shading, edges kept, not pickable with plain Select), and
 # cross-mode picking like Fusion: Project (Shift+P) in Sketch (linked reference or copy) and sketch profiles picked in Part.
 # Every frame is drawn with the built Outliner (flat rows: grip, eye, lock, name, tag, menu) and the built names (Extrude 1,
-# Sketch 2). BUILT: mt-01 to mt-06, mt-10 to mt-14 (hover to select, Select other, Project / Copy, Extrude from a ghost sketch
-# profile); mt-07 to mt-09 (tool previews) are built with the panel apply rule. Every Sketch frame shows the built Project
+# Sketch 2). BUILT: mt-01 to mt-06, mt-10 to mt-15 (hover to select, Select other, Project / Copy, Extrude and Revolve taking a
+# ghost sketch profile or axis); mt-07 to mt-09 (tool previews) are built with the panel apply rule. Every Sketch frame shows the built Project
 # rail button (under Show cons.).
 # Usage: python mode_transitions_v2.py, then python ../../mockup-kit/render_v2.py --size 1280x720 --scale 1 mt-0*.html
 import os, sys
@@ -43,6 +43,15 @@ CSS_X = EXTRA_CSS + '''
 .brow.sel{background:#1fd1c129}
 .brow .tag{flex:none;font-size:9.5px;line-height:14px;padding:0 5px;margin-right:2px;border:1px solid #8b939b80;border-radius:6px;color:#8b939b;white-space:nowrap}
 .brow .tag.g{color:#cfd5da;border-color:#5d656c}
+.blk{font-size:11px;color:var(--dim);margin-top:6px}
+.pk{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;background:var(--bg);border:1px solid var(--line);font-size:12px;color:var(--txt);margin:3px 4px 0 0}
+.pk i{width:9px;height:9px;border-radius:5px;display:inline-block}
+.pk u{text-decoration:none;color:var(--dim);margin-left:3px}
+.pk.add{color:var(--dim);border-style:dashed}
+.axrow{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:3px}
+.fw{display:flex;margin:4px 0 8px}.fw div{flex:1;text-align:center;white-space:nowrap}
+.res{margin-top:8px;font-size:11.5px;line-height:1.5;color:var(--dim);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 9px}
+.res b{color:var(--txt);font-weight:600}
 .chipx{position:absolute;font-size:11px;padding:4px 8px;border-radius:8px;background:#0d0f11e6;border:1px solid var(--line);color:var(--txt);white-space:nowrap}
 '''
 
@@ -358,3 +367,50 @@ f13 = pg(svg(grid_svg('lit', s=S, c=C)), tint_svg(BRACKET, HOVER, .16, edge_op=.
          note(120, 120, 1, 'Right-click (or long-press on touch) opens the canvas menu; its first item, Select other…, lists everything under the pointer: objects of the active mode first, then ghosts front to back (up to 12). Up / Down cycle and each row lights its object; Enter or a click picks it, Esc closes.', 300),
          note(640, 560, 2, 'In Part the list holds bodies, faces, edges and vertices, then ghost sketches. Hidden objects are never listed. Picking a ghost body here is how a ghost is selected from Sketch.', 280))
 write(HERE, 'mt-13-select-other-stack', f13)
+
+# 15: Part mode, Revolve taking a ghosted sketch's profile and axis (built 2026-12-05): Sketch 2 (two circles) and Sketch 3 (a
+# vertical line) are ghosted; the picked circle is the Profile (`Sketch 2 · 1 of 2`), the ghost line is the Axis
+# (`Sketch 3 · Line 1`, orange dashed) and the turquoise ring previews only the picked circle revolved about it.
+OR = '#ff8a3d'
+AX_X, TUBE_R, TUBE_X = -18, 5, 12
+
+
+def torus_faces(nt=40, nu=14):
+    R = TUBE_X - AX_X
+    faces = []
+    for i in range(nt):
+        for j in range(nu):
+            def pt(ti, uj):
+                t, u = 2 * _m.pi * ti / nt, 2 * _m.pi * uj / nu
+                rad = R + TUBE_R * _m.cos(u)
+                return (AX_X + rad * _m.cos(t), TUBE_R * _m.sin(u), rad * _m.sin(t))
+            tm, um = 2 * _m.pi * (i + .5) / nt, 2 * _m.pi * (j + .5) / nu
+            faces.append(([pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1)],
+                          (_m.cos(um) * _m.cos(tm), _m.sin(um), _m.cos(um) * _m.sin(tm))))
+    return faces
+
+
+rows15 = [brow('Assembly 1', 0), brow('Component 1', 1), brow('XY Plane', 2), brow('XZ Plane', 2), brow('YZ Plane', 2),
+          brow('Sketch 1', 2, False, 'auto-hidden'), brow('Sketch 2', 2, True, 'ghosted'), brow('Sketch 3', 2, True, 'ghosted')]
+card15 = ('<div class="dialog" style="top:62px;width:268px"><div class="ph">Revolve <span>Revolve 1</span></div>'
+          '<div class="blk">Profile</div>'
+          f'<span class="pk"><i style="background:#2ec4c6"></i>Sketch 2<u>1 of 2</u> <u>✕</u></span><span class="pk add">+ pick</span>'
+          '<div class="blk">Axis</div>'
+          f'<div class="axrow"><span class="pk" style="margin:0"><i style="background:{OR}"></i>Sketch 3 · Line 1 <u>✕</u></span>' + seg(['X', 'Y', 'Z'], '') + '</div>'
+          '<div class="row">Angle<div class="field act">360.00°</div></div>'
+          '<div class="seg fw"><div class="sel">Full</div><div>One side</div><div>Two sides</div></div>'
+          '<div class="blk">Operation</div><div class="seg fw"><div class="sel">New body</div><div>Join</div><div>Cut</div></div>'
+          '<div class="res">Body <b>New (Revolve 1)</b> · <b>360.00°</b> full revolve<br>Volume <b>14,804 mm³</b> · Sketch 2 on XY</div>'
+          '<div class="dbtns"><div class="no">✗ Cancel</div><div class="ok">✓ OK</div></div></div>')
+ax0, ax1 = P((AX_X, -34, 0)), P((AX_X, 34, 0))
+axlbl = P((AX_X, 34, 0))
+f15 = pg(svg(grid_svg('lit', s=S, c=C)),
+         tint_svg([torus_faces(36, 12)], '#2ec4c6', .4, edge_op=.3, edge_w=.7),
+         svg(circle3(TUBE_X, 0, 0, TUBE_R, '#2ec4c6', 2.4, fill='#2ec4c633') + circle3(48, 0, 0, 9, '#c9ced3', 1.3, op=.45)
+             + poly3([(AX_X, -34, 0), (AX_X, 34, 0)], col=OR, w=2.4, dash='8 6', closed=False, nodes=False)),
+         f'<div style="position:absolute;left:{ax1[0] + 10:.0f}px;top:{ax1[1] - 30:.0f}px;background:#0f1113;border:1px solid {OR};border-radius:8px;padding:5px 9px;font-size:12px;color:var(--txt);white-space:nowrap;box-shadow:0 4px 12px #000a"><span style="color:{OR};font-weight:700">Axis</span> · Sketch line</div>',
+         card15, bpanel(rows15),
+         pill('Part 1 · <b>Revolve</b> · pick a profile or axis'), *common('Part', 'Revolve'), tabs(),
+         note(380, 70, 1, 'Sketch 2 and Sketch 3 have their eyes on, so both show ghosted. With Revolve open, a closed profile of any ghost sketch can be picked: hover fills it turquoise, a click makes it the Profile (Sketch 2 · 1 of 2).', 300),
+         note(330, 590, 2, 'A ghost line in the profile’s plane is the Axis: hover lights it orange, a click takes it (Sketch 3 · Line 1). The ring previews only the picked profile about that line, the same as the applied Revolve.', 300))
+write(HERE, 'mt-15-part-revolve-pick-ghost', f15)

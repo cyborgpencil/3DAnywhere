@@ -16,6 +16,10 @@ import { findSketchForRevolve, pickDefaultAxis } from './revolveMath';
 export type RevolveDraft = {
   readonly sketchId: NodeId | null;
   readonly profileId: NodeId | null;
+  /** Picked closed profiles (region ids); undefined = every closed profile of the sketch. */
+  readonly profileIds?: readonly NodeId[] | undefined;
+  /** True once a ghost sketch's profile or axis line was picked on the canvas (frame `mt-15`). */
+  readonly ghostPick?: boolean | undefined;
   readonly axis: RevolveAxis | null;
   readonly angleMode: RevolveAngleMode;
   readonly angleDeg: number;
@@ -59,6 +63,7 @@ export function draftFromRevolveFeature(
   return {
     sketchId: feature.sketchId,
     profileId: feature.profileId,
+    ...(feature.profileIds ? { profileIds: [...feature.profileIds], ghostPick: true } : {}),
     axis: feature.axis,
     angleMode: feature.angleMode,
     angleDeg: feature.angleDeg,
@@ -84,6 +89,7 @@ export function buildRevolvePreviewFeature(
     kind: 'revolve',
     sketchId: draft.sketchId,
     profileId: draft.profileId,
+    ...(draft.profileIds ? { profileIds: [...draft.profileIds] } : {}),
     axis: draft.axis,
     angleMode: draft.angleMode,
     angleDeg: draft.angleMode === 'full' ? 360 : draft.angleDeg,
@@ -114,6 +120,7 @@ export function applyRevolveDraft(
     kind: 'revolve',
     sketchId,
     profileId: draft.profileId,
+    ...(draft.profileIds ? { profileIds: [...draft.profileIds] } : {}),
     axis: draft.axis,
     angleMode: draft.angleMode,
     angleDeg: draft.angleMode === 'full' ? 360 : draft.angleDeg,
