@@ -90,7 +90,7 @@ test.describe('Offset Approach C: dimension to a reference edge', () => {
     );
     await expect(refLinesSvg).toHaveCount(4);
 
-    // Draw a rectangle inside the face (a single Line on a face-plane sketch does not commit yet; tracked separately).
+    // Draw a rectangle inside the face; its left side is the line to dimension.
     // The face (30 x 20 mm) is centred on the sketch origin at 4 px/mm: its left edge is at dx -60, the rectangle's at dx -48.
     await page.getByTestId('rail-tool-sketch.rect').click();
     await driver.tap({ dx: -48, dy: 24 });

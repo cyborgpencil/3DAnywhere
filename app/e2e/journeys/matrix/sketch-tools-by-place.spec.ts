@@ -1,0 +1,131 @@
+// Table-driven journey: every sketch tool on every place you can sketch.
+// Add a tool to SKETCH_TOOLS or a place to PLACES (places.ts) and the matrix grows by itself.
+import { expect, test, type Page } from '@playwright/test';
+import { createHarnessClient, createInputDriver, type InputDriver } from '../../drivers';
+import { PLACES, ownEntityCounts } from './places';
+
+type SketchTool = {
+  readonly id: string;
+  readonly label: string;
+  /** Draws one shape with the tool, near the canvas center, and presses OK. */
+  readonly draw: (page: Page, driver: InputDriver) => Promise<void>;
+  /** Entities by kind that the shape must add to the active sketch (at least). */
+  readonly adds: Readonly<Record<string, number>>;
+};
+
+const SKETCH_TOOLS: readonly SketchTool[] = [
+  {
+    id: 'line',
+    label: 'Line (2 clicks, OK)',
+    draw: async (page, driver) => {
+      await page.getByTestId('rail-tool-sketch.line').click();
+      await driver.tap({ dx: -30, dy: 10 });
+      await driver.tap({ dx: 30, dy: 10 });
+      await page.getByTestId('tool-popup-apply').click();
+    },
+    adds: { line: 1 },
+  },
+  {
+    id: 'line-vertical',
+    label: 'Line, vertical (2 clicks, OK)',
+    draw: async (page, driver) => {
+      await page.getByTestId('rail-tool-sketch.line').click();
+      await driver.tap({ dx: -40, dy: 24 });
+      await driver.tap({ dx: -40, dy: -24 });
+      await page.getByTestId('tool-popup-apply').click();
+    },
+    adds: { line: 1 },
+  },
+  {
+    id: 'line-diagonal',
+    label: 'Line, slanted (2 clicks, OK)',
+    draw: async (page, driver) => {
+      await page.getByTestId('rail-tool-sketch.line').click();
+      await driver.tap({ dx: -20, dy: 20 });
+      await driver.tap({ dx: 25, dy: -15 });
+      await page.getByTestId('tool-popup-apply').click();
+    },
+    adds: { line: 1 },
+  },
+  {
+    id: 'rect',
+    label: 'Rectangle',
+    draw: async (page, driver) => {
+      await page.getByTestId('rail-tool-sketch.rect').click();
+      await driver.tap({ dx: -24, dy: 16 });
+      await driver.tap({ dx: 24, dy: -16 });
+      await page.getByTestId('tool-popup-apply').click();
+    },
+    adds: { line: 4 },
+  },
+  {
+    id: 'circle',
+    label: 'Circle',
+    draw: async (page, driver) => {
+      await page.getByTestId('rail-tool-sketch.circle').click();
+      await driver.tap({ dx: 0, dy: 0 });
+      await driver.tap({ dx: 20, dy: 0 });
+      await page.getByTestId('tool-popup-apply').click();
+    },
+    adds: { circle: 1 },
+  },
+  {
+    id: 'arc',
+    label: 'Arc (3 points)',
+    draw: async (page, driver) => {
+      await page.getByTestId('rail-tool-sketch.arc').click();
+      await driver.tap({ dx: -30, dy: 0 });
+      await driver.tap({ dx: 30, dy: 0 });
+      await driver.tap({ dx: 0, dy: -24 });
+      await page.getByTestId('tool-popup-apply').click();
+    },
+    adds: { arc: 1 },
+  },
+  {
+    id: 'node',
+    label: 'Node',
+    draw: async (page, driver) => {
+      await page.getByTestId('rail-node').click();
+      await driver.tap({ dx: 36, dy: -28 });
+      await page.getByTestId('tool-popup-apply').click();
+    },
+    adds: { point: 1 },
+  },
+];
+
+test.describe('sketch tools x places matrix', () => {
+  for (const place of PLACES) {
+    for (const tool of SKETCH_TOOLS) {
+      test(`${tool.label} on ${place.label}`, async ({ page }, testInfo) => {
+        test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse matrix.');
+        test.setTimeout(place.needsKernel ? 540_000 : 90_000);
+
+        await page.goto('/');
+        const harness = createHarnessClient(page);
+        const driver = await createInputDriver(page, testInfo);
+        try {
+          await harness.reset({ deterministicIds: true, withActiveSketch: true });
+          await place.enter(page, driver, harness);
+
+          const before = ownEntityCounts(await harness.readDocument());
+          await tool.draw(page, driver);
+
+          for (const [kind, n] of Object.entries(tool.adds)) {
+            await expect
+              .poll(
+                async () => {
+                  const after = ownEntityCounts(await harness.readDocument());
+                  return (after[kind] ?? 0) - (before[kind] ?? 0);
+                },
+                { message: `${tool.id} on ${place.id}: new ${kind} entities` },
+              )
+              .toBeGreaterThanOrEqual(n);
+          }
+          await page.screenshot({ path: testInfo.outputPath(`${place.id}-${tool.id}.png`) });
+        } finally {
+          await driver.dispose();
+        }
+      });
+    }
+  }
+});

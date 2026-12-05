@@ -311,6 +311,44 @@ function getLiveFieldOffsetPx(toolId: string | null, label: string): Point2D {
   return label === '∠' ? { x: 0, y: 26 } : { x: 0, y: -24 };
 }
 
+// Live Line fields sit beside the segment, never on it. A fixed vertical offset put the
+// L field on top of a steep or vertical line's live end point, so the click meant to place
+// that point hit the field instead (it opened the Length editor) and OK committed nothing.
+const LINE_FIELD_HALF_W_PX = 46; // half of the 68 px min-width field + 12 px gap
+const LINE_FIELD_HALF_H_PX = { L: 24, '∠': 26 } as const;
+
+/** Screen offset for a Line tool field: along the segment's normal, L above/left, angle opposite. */
+export function lineFieldOffsetPx(
+  toolSnapshot: ToolManagerSnapshot,
+  projector: OverlayProjector,
+  dimIndex: number,
+  dimCount: number,
+  label: 'L' | '∠',
+): Point2D {
+  const fallback = label === '∠' ? { x: 0, y: 26 } : { x: 0, y: -24 };
+  const segments = toolSnapshot.preview?.segments ?? [];
+  // Line previews push one dimension per segment, in the same order.
+  const seg = segments[segments.length - dimCount + dimIndex];
+  if (!seg) return fallback;
+  const a = projector.projectAnchor(seg.startMm);
+  const b = projector.projectAnchor(seg.endMm);
+  if (!a || !b) return fallback;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-6) return fallback;
+  // Unit normal pointing up (screen -y), or left when the segment is exactly vertical.
+  let nx = -dy / len;
+  let ny = dx / len;
+  if (ny > 1e-9 || (Math.abs(ny) <= 1e-9 && nx > 0)) {
+    nx = -nx;
+    ny = -ny;
+  }
+  const dist = Math.abs(nx) * LINE_FIELD_HALF_W_PX + Math.abs(ny) * LINE_FIELD_HALF_H_PX[label];
+  const sign = label === 'L' ? 1 : -1;
+  return { x: sign * nx * dist + 0, y: sign * ny * dist + 0 };
+}
+
 function buildLiveFields(
   toolSnapshot: ToolManagerSnapshot,
   projector: OverlayProjector,
@@ -327,7 +365,10 @@ function buildLiveFields(
     if (!basePx) {
       return;
     }
-    const offset = getLiveFieldOffsetPx(toolSnapshot.activeToolId, dim.label);
+    const offset =
+      toolSnapshot.activeToolId === 'sketch.line'
+        ? lineFieldOffsetPx(toolSnapshot, projector, index, dims.length, 'L')
+        : getLiveFieldOffsetPx(toolSnapshot.activeToolId, dim.label);
     liveFields.push({
       id: `live-${paramKey}-${String(index)}`,
       paramKey,
@@ -348,6 +389,7 @@ function buildLiveFields(
     const lastDim = dims[dims.length - 1];
     const basePx = lastDim ? projector.projectAnchor(lastDim.positionMm) : null;
     if (basePx) {
+      const offset = lineFieldOffsetPx(toolSnapshot, projector, dims.length - 1, dims.length, '∠');
       liveFields.push({
         id: 'live-angle',
         paramKey: 'angle',
@@ -355,7 +397,7 @@ function buildLiveFields(
         valueText: formatNumericValue(toolSnapshot.paramValues.angle.value),
         unit: '°',
         locked: toolSnapshot.paramValues.angle.locked,
-        posPx: { x: basePx.x, y: basePx.y + 26 },
+        posPx: { x: basePx.x + offset.x, y: basePx.y + offset.y },
       });
     }
   }
