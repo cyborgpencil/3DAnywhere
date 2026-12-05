@@ -14,6 +14,7 @@ import type {
 import type { ReactElement } from 'react';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
 import type { ExtrudeHandleBinding } from './ExtrudeHandleChrome';
+import type { ExtrudeRegionPickBinding } from './extrudeRegionPick';
 import type { HoleFieldKey } from '../../../features/hole/src/index';
 import type { HoleSession } from '../hole/useHoleSession';
 import type { FilletFieldKey } from '../../../features/fillet/src/types';
@@ -104,6 +105,10 @@ export type ModelViewBindings = {
   readonly displayPrecision: number;
   readonly editingName?: string | undefined;
   readonly applied: boolean;
+  readonly extrudeHeaderSubtitle?: string | undefined;
+  readonly extrudeRegionMode?: 'all' | 'pick' | undefined;
+  readonly onExtrudeRegionMode?: ((mode: 'all' | 'pick') => void) | undefined;
+  readonly extrudeRegionPick?: ExtrudeRegionPickBinding | null | undefined;
   readonly extrudeHandle: ExtrudeHandleBinding | null;
   readonly canApply: boolean;
   readonly updateDraft: (patch: Partial<ExtrudeDraft>) => void;
@@ -145,6 +150,10 @@ export type ModelViewBindings = {
   readonly onToggleXray: () => void;
   readonly onToggleMulti: () => void;
   readonly onExtrudeTap: () => void;
+  readonly onExtrudeSvgSketch: (target: {
+    readonly sketchId: NodeId;
+    readonly fileName: string;
+  }) => void;
   readonly hasExtrudeProfile: boolean;
   readonly canHole: boolean;
   readonly onHoleTap: () => void;
@@ -174,6 +183,9 @@ function createModelChromeRenderer(v: ModelViewBindings) {
       editingBuffer={pad.editingBuffer}
       editingName={v.editingName}
       applied={v.applied}
+      headerSubtitle={v.extrudeHeaderSubtitle}
+      regionMode={v.extrudeRegionMode}
+      onRegionMode={v.onExtrudeRegionMode}
       canApply={v.canApply && !pad.padInvalid}
       engineStatus={v.kernelStatus}
       engineError={v.kernelError}
@@ -231,6 +243,7 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
       selectEnabled={v.selectEnabled}
       moveGizmo={v.moveGizmo}
       extrudeHandle={v.extrudeHandle}
+      extrudeRegionPick={v.extrudeRegionPick}
       hole={v.hole}
       filletActive={v.fillet.draft !== null}
       filletDraft={v.fillet.draft}
@@ -411,6 +424,7 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
     onToggleXray: v.onToggleXray,
     onToggleMulti: v.onToggleMulti,
     onExtrudeTap: v.onExtrudeTap,
+    onExtrudeSvgSketch: v.onExtrudeSvgSketch,
     hasExtrudeProfile: v.hasExtrudeProfile,
     canHole: v.canHole,
     onHoleTap: v.onHoleTap,

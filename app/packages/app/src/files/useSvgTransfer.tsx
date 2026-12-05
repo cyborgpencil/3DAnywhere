@@ -7,6 +7,7 @@ import {
   type ReactElement,
   type RefObject,
 } from 'react';
+import type { NodeId } from '@3da/core';
 import type { AppRuntime } from '../runtime';
 import { LazySvgTransferChrome } from './LazySvgTransferChrome';
 import type { ShowToast } from './projectFileActions';
@@ -110,6 +111,8 @@ function renderSvgChrome(params: {
   readonly setImportReport: (report: SvgImportReportData | null) => void;
   readonly exportDraft: ExportDraft | null;
   readonly setExportDraft: (draft: ExportDraft | null) => void;
+  readonly onExtrudeSketch?:
+    ((target: { readonly sketchId: NodeId; readonly fileName: string }) => void) | undefined;
 }): ReactElement {
   const showLazyChrome =
     params.hoverName !== null ||
@@ -142,6 +145,7 @@ function renderSvgChrome(params: {
           setImportReport={params.setImportReport}
           exportDraft={params.exportDraft}
           setExportDraft={params.setExportDraft}
+          onExtrudeSketch={params.onExtrudeSketch}
         />
       ) : null}
     </>
@@ -155,6 +159,7 @@ export function useSvgTransfer(
   desktop: boolean,
   mode: SvgMode,
   selectedNodeId: string | null,
+  onExtrudeSketch?: (target: { readonly sketchId: NodeId; readonly fileName: string }) => void,
 ): {
   readonly chrome: ReactElement | null;
   readonly beginPicker: () => void;
@@ -219,6 +224,7 @@ export function useSvgTransfer(
       setImportReport,
       exportDraft: drafts.exportDraft,
       setExportDraft,
+      onExtrudeSketch,
     }),
   };
 }

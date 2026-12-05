@@ -53,6 +53,7 @@ export type ExtrudeFeature = FeatureBase & {
   readonly kind: 'extrude';
   readonly sketchId: NodeId;
   readonly profileId: NodeId | null;
+  readonly profileIds?: readonly NodeId[] | undefined;
   readonly distanceMm: number;
   readonly direction: ExtrudeDirection;
   /** Open-sketch Extrude only: wall thickness in mm (0 or absent = surface). DESIGN.md §8. */
@@ -63,6 +64,7 @@ export type CutFeature = FeatureBase & {
   readonly kind: 'cut';
   readonly sketchId: NodeId;
   readonly profileId: NodeId | null;
+  readonly profileIds?: readonly NodeId[] | undefined;
   readonly distanceMm: number;
   readonly direction: ExtrudeDirection;
   readonly thicknessMm?: number | undefined;

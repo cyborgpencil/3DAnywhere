@@ -101,6 +101,7 @@ function featureSignature(feature: Feature) {
     thicknessMm: feature.thicknessMm ?? 0,
     sketchId: feature.sketchId,
     profileId: feature.profileId,
+    ...(feature.profileIds ? { profileIds: feature.profileIds } : {}),
     targets: feature.kind === 'cut' ? feature.targetBodyIds : [],
   };
 }

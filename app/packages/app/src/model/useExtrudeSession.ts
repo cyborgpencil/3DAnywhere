@@ -37,6 +37,10 @@ function selectedBodyIds(
 }
 
 function previewFeature(next: ExtrudeDraft): Feature {
+  const pickedIds =
+    next.regionMode === 'pick' && next.profileIds && next.profileIds.length > 0
+      ? [...next.profileIds]
+      : undefined;
   if (next.operation === 'cut') {
     return {
       id: 'preview-extrude',
@@ -45,6 +49,7 @@ function previewFeature(next: ExtrudeDraft): Feature {
       kind: 'cut',
       sketchId: next.sketchId,
       profileId: null,
+      ...(pickedIds ? { profileIds: pickedIds } : {}),
       distanceMm: next.distanceMm,
       direction: next.direction,
       thicknessMm: next.thicknessMm ?? 0,
@@ -58,6 +63,7 @@ function previewFeature(next: ExtrudeDraft): Feature {
     kind: 'extrude',
     sketchId: next.sketchId,
     profileId: null,
+    ...(pickedIds ? { profileIds: pickedIds } : {}),
     distanceMm: next.distanceMm,
     direction: next.direction,
     thicknessMm: next.thicknessMm ?? 0,
@@ -70,6 +76,7 @@ function draftFromFeature(
   meshes: readonly BodyMeshView[],
 ): ExtrudeDraft {
   const isCut = feature.kind === 'cut';
+  const hasPicked = Boolean(feature.profileIds && feature.profileIds.length > 0);
   return {
     distanceMm: feature.distanceMm,
     direction: feature.direction,
@@ -77,6 +84,9 @@ function draftFromFeature(
     operation: isCut ? 'cut' : 'add',
     sketchId: feature.sketchId,
     targetBodyIds: isCut ? feature.targetBodyIds : selectedBodyIds(selected, meshes),
+    ...(hasPicked && feature.profileIds
+      ? { regionMode: 'pick' as const, profileIds: [...feature.profileIds] }
+      : {}),
   };
 }
 
@@ -97,6 +107,12 @@ export type ExtrudeSessionDeps = {
   readonly startKernel: () => void;
 };
 
+export type OpenExtrudeOptions = {
+  readonly sketchId?: NodeId | undefined;
+  readonly svgFileName?: string | undefined;
+  readonly allRegionIds?: readonly NodeId[] | undefined;
+};
+
 export type ExtrudeSession = {
   readonly draft: ExtrudeDraft | null;
   readonly editingFeatureId: NodeId | null;
@@ -107,7 +123,10 @@ export type ExtrudeSession = {
   readonly applied: boolean;
   readonly selectedFeatureId: NodeId | null;
   readonly setSelectedFeatureId: (id: NodeId | null) => void;
-  readonly openExtrude: (feature?: ExtrudeFeature | CutFeature) => void;
+  readonly openExtrude: (
+    feature?: ExtrudeFeature | CutFeature,
+    options?: OpenExtrudeOptions,
+  ) => void;
   readonly updateDraft: (patch: Partial<ExtrudeDraft>) => void;
   readonly applyDraft: () => void;
   readonly cancelDraft: () => void;
@@ -123,6 +142,11 @@ export function draftMatchesFeature(draft: ExtrudeDraft, feature: Feature | unde
     const b = feature.targetBodyIds;
     if (a.length !== b.length || a.some((id, i) => id !== b[i])) return false;
   }
+  const draftPids = draft.regionMode === 'pick' ? (draft.profileIds ?? []) : [];
+  const featPids = feature.profileIds ?? [];
+  if (draftPids.length !== featPids.length || draftPids.some((id, i) => id !== featPids[i])) {
+    return false;
+  }
   return (
     feature.distanceMm === draft.distanceMm &&
     feature.direction === draft.direction &&
@@ -136,8 +160,12 @@ function commitDraft(
   draft: ExtrudeDraft,
   editingFeatureId: NodeId | null,
 ): NodeId | null {
-  if (!deps.hasExtrudeProfile) {
+  if (!deps.sketchHasProfile(draft.sketchId)) {
     deps.showToast('Draw something before Extrude', 'warn');
+    return null;
+  }
+  if (draft.regionMode === 'pick' && (draft.profileIds?.length ?? 0) === 0) {
+    deps.showToast('Pick at least one region', 'warn');
     return null;
   }
   let featureId = editingFeatureId;
@@ -151,11 +179,14 @@ function commitDraft(
         distanceMm: number;
         direction: ExtrudeDirection;
         thicknessMm?: number;
+        profileIds?: readonly NodeId[] | undefined;
         targetBodyIds?: readonly NodeId[];
       } = {
         distanceMm: draft.distanceMm,
         direction: draft.direction,
         thicknessMm: draft.thicknessMm ?? 0,
+        profileIds:
+          draft.regionMode === 'pick' && draft.profileIds ? [...draft.profileIds] : undefined,
       };
       if (draft.operation === 'cut') {
         patch.targetBodyIds = draft.targetBodyIds;
@@ -212,8 +243,9 @@ function applyDraftPatch(
 function resolveExtrudeOpenDraft(
   deps: ExtrudeSessionDeps,
   feature?: ExtrudeFeature | CutFeature,
+  options?: OpenExtrudeOptions,
 ): ExtrudeDraft | null {
-  const targetSketch = feature?.sketchId ?? deps.sketchId;
+  const targetSketch = feature?.sketchId ?? options?.sketchId ?? deps.sketchId;
   if (targetSketch === null || !deps.sketchHasProfile(targetSketch)) {
     deps.showToast('Draw something before Extrude', 'warn');
     return null;
@@ -225,13 +257,21 @@ function resolveExtrudeOpenDraft(
   }
   deps.runtime.store.setCamera(defaultIsoCamera(deps.runtime.store.getCamera()));
   deps.setAppMode('model');
-  return feature
-    ? draftFromFeature(feature, deps.selectedSolids, deps.meshes)
-    : defaultExtrudeDraft(
-        targetSketch,
-        selectedBodyIds(deps.selectedSolids, deps.meshes),
-        deps.hasBodyExcept(null),
-      );
+  if (feature) {
+    return draftFromFeature(feature, deps.selectedSolids, deps.meshes);
+  }
+  const base = defaultExtrudeDraft(
+    targetSketch,
+    selectedBodyIds(deps.selectedSolids, deps.meshes),
+    deps.hasBodyExcept(null),
+  );
+  if (!options?.svgFileName) return base;
+  return {
+    ...base,
+    regionMode: 'all',
+    ...(options.allRegionIds ? { profileIds: [...options.allRegionIds] } : {}),
+    svgFileName: options.svgFileName,
+  };
 }
 
 export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
@@ -243,18 +283,21 @@ export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
 
   const runPreview = useCallback(
     (next: ExtrudeDraft) => {
-      if (deps.hasExtrudeProfile) {
-        void deps.rebuild
-          .preview(buildPreviewFeatures(deps.features, editingFeatureId, next), 'preview')
-          .catch(() => undefined);
+      if (!deps.sketchHasProfile(next.sketchId)) return;
+      if (next.regionMode === 'pick' && (next.profileIds?.length ?? 0) === 0) {
+        deps.rebuild.clearPreview();
+        return;
       }
+      void deps.rebuild
+        .preview(buildPreviewFeatures(deps.features, editingFeatureId, next), 'preview')
+        .catch(() => undefined);
     },
     [deps, editingFeatureId],
   );
 
   const openExtrude = useCallback(
-    (feature?: ExtrudeFeature | CutFeature) => {
-      const next = resolveExtrudeOpenDraft(deps, feature);
+    (feature?: ExtrudeFeature | CutFeature, options?: OpenExtrudeOptions) => {
+      const next = resolveExtrudeOpenDraft(deps, feature, options);
       if (next === null) return;
       setEditingFeatureId(feature?.id ?? null);
       setApplied(false);

@@ -19,3 +19,12 @@ export { GCODE_POSTS } from './gcodePosts';
 export { generateMachineGcode, scaleLaserPower } from './gcodeWriter';
 export { ExportMachineDialog, type ExportMachineDialogProps } from './ExportMachineDialog';
 export { ExportMachineOverlay, type ExportMachineOverlayProps } from './ExportMachineOverlay';
+export {
+  countPickedRegionsAndHoles,
+  formatLeftOutItems,
+  formatLeftOutLine,
+  formatSvgExtrudeSubtitle,
+  summarizeSketchRegions,
+  toggleRegionId,
+  type SvgExtrudeRegionSummary,
+} from './extrudeRegions';

@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactElement } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactElement,
+} from 'react';
 import {
   reorderFeatureCommand,
   setRollbackCommand,
@@ -105,6 +112,10 @@ export type ModelWorkspace = {
   readonly onToggleXray: () => void;
   readonly onToggleMulti: () => void;
   readonly onExtrudeTap: () => void;
+  readonly onExtrudeSvgSketch: (target: {
+    readonly sketchId: NodeId;
+    readonly fileName: string;
+  }) => void;
   readonly hasExtrudeProfile: boolean;
   readonly canHole: boolean;
   readonly onHoleTap: () => void;
@@ -279,7 +290,7 @@ function packModelWorkspace(deps: PackWorkspaceDeps): ModelWorkspace {
     booleanSession,
     ...packExtrudeBindings(deps, sketchIsOpen),
     ...bindTimeline(runtime, s.doc.activeComponentId, features.length),
-    ...packWorkspaceActions(deps),
+    ...packWorkspaceActions({ doc: s.doc, ...deps }),
     ...buildFilletPackFields(
       s,
       features,
@@ -420,6 +431,7 @@ export function useModelWorkspace(
     () => (s.preview ? toWorldSolids(s.doc, s.preview, true, imported) : committedSolids),
     [s.doc, s.preview, imported, committedSolids],
   );
+  const [hoveredRegionId, setHoveredRegionId] = useState<NodeId | null>(null);
   const hasBodyExcept = (excludeFeatureId: NodeId | null): boolean =>
     componentHasBodyExcept(s.doc, imported.length, excludeFeatureId);
   const sessions = useModelToolSessions({
@@ -445,10 +457,13 @@ export function useModelWorkspace(
     solids,
     committedSolids,
     hasExtrudeProfile,
+    sketchHasProfile: (id) => sketchCanExtrude(runtime, id),
     hasRevolveProfile,
     draftSketchOpen,
     hasBodyExcept,
     canHole,
+    hoveredRegionId,
+    setHoveredRegionId,
     ...sessions,
   });
 }

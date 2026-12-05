@@ -267,6 +267,28 @@ export function buildSurfaceKernelProfile(
   };
 }
 
+function resolvePickedSketchProfile(
+  doc: ProjectDocument,
+  node: SketchNode,
+  feature: Extract<Feature, { readonly kind: 'extrude' | 'cut' }>,
+  profiles: Record<string, KernelProfile2D>,
+  built?: BuiltFaceResults | null,
+): Feature {
+  const pickedIds = feature.profileIds;
+  if (!pickedIds || pickedIds.length === 0) return feature;
+  const matched = pickedIds
+    .map((id) => profiles[id])
+    .filter((p): p is KernelProfile2D => p !== undefined);
+  if (matched.length === 0) return feature;
+  const pickedKey = `${node.id}::pick:${pickedIds.join(',')}`;
+  const frame = frameForSketch(doc, node, built);
+  profiles[pickedKey] = {
+    ...combineSketchProfile(pickedKey, matched, frame.normal),
+    axisLinesMm: profiles[node.id]?.axisLinesMm ?? {},
+  };
+  return { ...feature, profileId: pickedKey };
+}
+
 /**
  * Kernel input for a feature list: every sketch profile, plus a thickened profile for each
  * open-sketch feature with a thickness (its profileId is pointed at that profile).
@@ -291,6 +313,9 @@ export function prepareKernelInput(
     if (node?.kind !== 'sketch') return feature;
     Object.assign(profiles, buildKernelProfiles(doc, node, built));
     if (feature.kind === 'revolve') return feature;
+    if (feature.profileIds && feature.profileIds.length > 0) {
+      return resolvePickedSketchProfile(doc, node, feature, profiles, built);
+    }
     const t = feature.thicknessMm ?? 0;
     const closedProfile = profiles[node.id]?.closed === true;
     if (!closedProfile) {

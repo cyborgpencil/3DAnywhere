@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore, type ReactElement } from 'react';
+import type { NodeId } from '@3da/core';
 import type { AppRuntime } from '../runtime';
 import type { ShowToast } from './projectFileActions';
 import { syncSvgContext } from './svgSession';
@@ -11,11 +12,12 @@ export function useFileWorkspace(
   showToast: ShowToast,
   selectedNodeId: string | null,
   mode: 'sketch' | 'part',
+  onExtrudeSvgSketch?: (target: { readonly sketchId: NodeId; readonly fileName: string }) => void,
 ): ProjectFilesWorkspace {
   const files = useProjectFiles(runtime, showToast);
   const canvas = useSyncExternalStore(runtime.subscribeCanvasSize, runtime.getCanvasSize);
   const desktop = canvas.width >= 1000;
-  const svg = useSvgTransfer(runtime, showToast, desktop, mode, selectedNodeId);
+  const svg = useSvgTransfer(runtime, showToast, desktop, mode, selectedNodeId, onExtrudeSvgSketch);
   useEffect(() => {
     syncSvgContext({ partMode: mode === 'part', selectedNodeId, desktop });
   }, [desktop, mode, selectedNodeId]);

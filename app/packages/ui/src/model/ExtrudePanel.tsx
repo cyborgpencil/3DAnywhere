@@ -30,6 +30,9 @@ export type ExtrudePanelProps = {
   readonly editingName?: string | undefined;
   /** After the first apply the panel stays open on the feature: ✗ Close / ✓ Update (DESIGN.md §8). */
   readonly applied?: boolean | undefined;
+  readonly headerSubtitle?: string | undefined;
+  readonly regionMode?: 'all' | 'pick' | undefined;
+  readonly onRegionMode?: ((mode: 'all' | 'pick') => void) | undefined;
   readonly showKeypadButton?: boolean | undefined;
   readonly padVisible?: boolean | undefined;
   readonly onTogglePad?: (() => void) | undefined;
@@ -57,6 +60,11 @@ const CLOSED_RESULT_OPTIONS = [
 const OPEN_RESULT_OPTIONS = [
   { value: 'surface', label: 'Surface' },
   { value: 'solid', label: 'Solid' },
+] as const;
+
+const REGION_MODE_OPTIONS = [
+  { value: 'all', label: 'All closed', testId: 'extrude-regions-all' },
+  { value: 'pick', label: 'Pick', testId: 'extrude-regions-pick' },
 ] as const;
 
 function DirectionRow({
@@ -259,6 +267,25 @@ function ExtrudePanelFooter(props: ExtrudePanelProps): ReactElement {
   );
 }
 
+function ExtrudeRegionsRow(props: {
+  readonly regionMode?: 'all' | 'pick' | undefined;
+  readonly onRegionMode?: ((mode: 'all' | 'pick') => void) | undefined;
+}): ReactElement | null {
+  if (!props.regionMode || !props.onRegionMode) return null;
+  const onSelect = props.onRegionMode;
+  return (
+    <DialogSegmentedRow
+      label="Regions"
+      testId="extrude-regions"
+      options={REGION_MODE_OPTIONS}
+      selectedValue={props.regionMode}
+      onSelect={(val) => {
+        onSelect(val === 'pick' ? 'pick' : 'all');
+      }}
+    />
+  );
+}
+
 /** Main UI v2 floating Extrude card using shared dialog row, segmented, and NumberPad controls. */
 export function ExtrudePanel(props: ExtrudePanelProps): ReactElement {
   const dialogRef = useRef<HTMLElement>(null);
@@ -279,13 +306,18 @@ export function ExtrudePanel(props: ExtrudePanelProps): ReactElement {
       tabIndex={-1}
       role="dialog"
       aria-label={props.editingName ? `${props.editingName} options` : 'Extrude options'}
-      className="dlg-card extrude-panel"
+      className={`dlg-card extrude-panel${props.headerSubtitle ? ' extrude-panel--svg' : ''}`}
       data-testid="extrude-panel"
       data-applied={props.applied ? 'true' : undefined}
       onKeyDown={(e) => {
         handleDialogContainerKeyDown(e, applyDisabled, props.onApply);
       }}
     >
+      {props.headerSubtitle ? (
+        <div className="extrude-panel__sub" data-testid="extrude-header-subtitle">
+          {props.headerSubtitle}
+        </div>
+      ) : null}
       <DialogNumericRow
         fieldKey="extrude-distance"
         label="Depth"
@@ -308,9 +340,7 @@ export function ExtrudePanel(props: ExtrudePanelProps): ReactElement {
         onPadNext={props.onPadNext}
         onPadDone={props.onPadDone}
       />
-
       <DirectionRow direction={props.direction} onDirection={props.onDirection} />
-
       <ExtrudeResultSection
         openSketch={props.openSketch ?? false}
         thicknessMm={thicknessMm}
@@ -332,7 +362,7 @@ export function ExtrudePanel(props: ExtrudePanelProps): ReactElement {
         onPadDone={props.onPadDone}
         onOperation={props.onOperation}
       />
-
+      <ExtrudeRegionsRow regionMode={props.regionMode} onRegionMode={props.onRegionMode} />
       <ExtrudePanelFooter {...props} />
     </section>
   );

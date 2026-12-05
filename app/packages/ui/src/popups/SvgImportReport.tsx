@@ -13,6 +13,9 @@ export type SvgImportReportProps = {
   readonly skippedText: string;
   readonly hasSkipped: boolean;
   readonly notReadText: string;
+  readonly leftOutText?: string | undefined;
+  readonly canExtrudeRegions?: boolean | undefined;
+  readonly onExtrudeRegions?: (() => void) | undefined;
   readonly onCopy: () => void;
   readonly onDone: () => void;
 };
@@ -47,6 +50,12 @@ function SvgReportRows(props: SvgImportReportProps): ReactElement {
           {props.notReadText || 'None'}
         </span>
       </div>
+      {props.leftOutText ? (
+        <div className="dlg-row svg-report__row--warn">
+          <span>Left out</span>
+          <span data-testid="svg-report-left-out">{props.leftOutText}</span>
+        </div>
+      ) : null}
     </>
   );
 }
@@ -79,6 +88,7 @@ export function SvgImportReport(props: SvgImportReportProps): ReactElement {
 
   const entityLabel = props.totalEntities === 1 ? 'entity' : 'entities';
 
+  const showExtrude = Boolean(props.canExtrudeRegions && props.onExtrudeRegions);
   return (
     <section
       ref={panelRef}
@@ -106,10 +116,20 @@ export function SvgImportReport(props: SvgImportReportProps): ReactElement {
         >
           <span>Copy report</span>
         </button>
+        {showExtrude ? (
+          <button
+            type="button"
+            className="dlg-btn dlg-btn--ok"
+            data-testid="svg-report-extrude"
+            onClick={props.onExtrudeRegions}
+          >
+            <span>Extrude regions</span>
+          </button>
+        ) : null}
         <button
           ref={doneRef}
           type="button"
-          className="dlg-btn dlg-btn--ok"
+          className={`dlg-btn ${showExtrude ? 'dlg-btn--no' : 'dlg-btn--ok'}`}
           data-testid="svg-report-done"
           onClick={props.onDone}
         >
