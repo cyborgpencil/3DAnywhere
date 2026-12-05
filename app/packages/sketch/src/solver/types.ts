@@ -10,6 +10,12 @@ export type SketchSolveInput = {
   readonly constraints: Readonly<Record<NodeId, SketchConstraint>>;
   readonly dimensions: Readonly<Record<NodeId, SketchDimension>>;
   readonly dragTarget?: SketchSolveDragTarget | undefined;
+  /**
+   * Live drag moves set this: the blocked-move check then runs at most once per 50 ms and only
+   * when the target changed, reusing the last blocker ids in between. Drag end and every other
+   * caller leave it off and get an exact search.
+   */
+  readonly throttleBlockerSearch?: boolean | undefined;
 };
 
 export type SketchSolveStatus = 'solved' | 'under-constrained' | 'over-constrained' | 'failed';
@@ -46,6 +52,8 @@ export type PlanegcsSolverOptions = {
   readonly convergenceThreshold?: number | undefined;
   readonly timeoutMs?: number | undefined;
   readonly now?: (() => number) | undefined;
+  /** Minimum time between two blocked-move searches for the same drag (default 50 ms). */
+  readonly blockerSearchIntervalMs?: number | undefined;
 };
 
 export type PlanegcsSketchSolver = SketchSolver & {
