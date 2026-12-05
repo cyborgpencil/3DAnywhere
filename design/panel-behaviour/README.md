@@ -1,9 +1,9 @@
 # design/panel-behaviour
 
-Owner-approved 2026-12-04. Desktop frames (1280 × 720) in `mockups/`; source `mockups/panel_behaviour_v2.py` (render with `../../mockup-kit/render_v2.py --size 1280x720 --scale 1`).
+Panel behaviour **v2** (owner decision 2026-12-05; replaces the 2026-12-04 rule where the panel stayed open with Close / Update). Desktop frames (1280 × 720) in `mockups/`; source `mockups/panel_behaviour_v2.py` (render with `../../mockup-kit/render_v2.py --size 1280x720 --scale 1`).
 
-- `pb-01-one-click-opens-panel`: one click on a tool opens its slide-out panel with a ghost preview and an on-canvas depth handle.
-- `pb-02-drag-handle-live-preview`: dragging the handle previews live and fills Depth; nothing is saved until Enter or ✓ OK; Esc / ✗ drops the preview.
-- `pb-03-applied-select-panel-open`: Enter / ✓ OK applies (one undo step); the panel stays open on the new feature (✗ Close / ✓ Update) and the tool switches to Select.
+- `pb-01-one-click-opens-panel`: one click on a tool opens its slide-out panel; the tool body previews at once as a translucent turquoise body over the unchanged original, with the on-canvas depth handle.
+- `pb-02-drag-handle-live-preview`: dragging the handle or changing any field updates the preview live (red for Cut); nothing is saved until Enter or ✓ OK; Esc / ✗ Cancel discards it and closes the panel.
+- `pb-03-applied-panel-closed-select`: Enter / ✓ OK applies one undo step, turns the preview into the real solid, closes the panel and Select is active; double-click the feature (Features row or its body) to edit it again.
 
-Built: Extrude panel stays open after apply, Close / Update, Select lit after the first apply, and the on-canvas depth handle (`pb-01`, `pb-02`; 0.1 mm steps, at least 0.1 mm, half reach for symmetric). Guesses: `design/DESIGN.md` §15 "Panel behaviour guesses".
+Built: Extrude (2026-12-05). Next, one PR each: Revolve, Fillet, Chamfer, Hole, Split, Boolean; then Move and the Mesh tools. Sketch tools stay active after ✓ OK. Rules and guesses: `design/DESIGN.md` §8 "Panel behaviour v2" and §15 "Panel behaviour v2 guesses".
