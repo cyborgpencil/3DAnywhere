@@ -30,6 +30,7 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = [
   { key: 'c', ctrlOrMeta: false, shift: true, alt: false, action: 'tool.chamfer' },
   { key: 'g', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.move' },
   { key: 'x', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.split' },
+  { key: 'p', ctrlOrMeta: false, shift: true, alt: false, action: 'tool.project' },
   { key: 'p', ctrlOrMeta: false, shift: false, alt: false, action: 'view.toggleProjection' },
   { key: '=', ctrlOrMeta: false, alt: false, action: 'view.zoomIn' },
   { key: '+', ctrlOrMeta: false, alt: false, action: 'view.zoomIn' },

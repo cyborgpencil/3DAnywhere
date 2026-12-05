@@ -11,6 +11,7 @@ import type {
   SketchPointEntity,
   Vec2Mm,
 } from '../document/types';
+import { isFaceOutlineReference } from '../document/types';
 import { createCommand } from './createCommand';
 import { castDraft, type Draft } from './immer';
 import type { Command } from './types';
@@ -392,7 +393,7 @@ function referencesMatchExisting(
   const nextIds = new Set<NodeId>([...points.map((p) => p.id), ...lines.map((l) => l.id)]);
   let existingCount = 0;
   for (const entity of Object.values(sketch.entities)) {
-    if (entity.reference !== true) continue;
+    if (!isFaceOutlineReference(entity)) continue;
     existingCount += 1;
     if (!nextIds.has(entity.id)) return false;
   }
@@ -434,7 +435,7 @@ export function syncSketchReferencesCommand(
     const nextIds = new Set<NodeId>([...points.map((p) => p.id), ...lines.map((l) => l.id)]);
     const removedIds = new Set<NodeId>();
     for (const [id, entity] of Object.entries(sketch.entities)) {
-      if (entity.reference === true && !nextIds.has(id)) {
+      if (isFaceOutlineReference(entity) && !nextIds.has(id)) {
         removedIds.add(id);
         Reflect.deleteProperty(sketch.entities, id);
       }
@@ -456,6 +457,39 @@ export function syncSketchReferencesCommand(
     }
     for (const ln of lines) {
       sketch.entities[ln.id] = castDraft({ ...ln, construction: false, reference: true });
+    }
+  });
+}
+
+/** One point of a linked projection that follows its body edge to a new place. */
+export type ProjectionPointMove = {
+  readonly pointId: NodeId;
+  readonly xMm: number;
+  readonly yMm: number;
+};
+
+/** Marks a linked projected entity fixed (its edge is gone) or linked again. */
+export type ProjectionStaleFlag = { readonly entityId: NodeId; readonly stale: boolean };
+
+/** Moves linked projected points and flips their fixed-copy flag after a rebuild. */
+export function syncSketchProjectionsCommand(
+  sketchId: NodeId,
+  moves: readonly ProjectionPointMove[],
+  flags: readonly ProjectionStaleFlag[],
+): Command {
+  return createCommand('sketch.syncProjections', 'Update projected geometry', (draft) => {
+    const sketch = requireSketchDraft(draft, sketchId);
+    for (const move of moves) {
+      const point = sketch.entities[move.pointId];
+      if (point?.kind !== 'point') continue;
+      point.xMm = move.xMm;
+      point.yMm = move.yMm;
+    }
+    for (const flag of flags) {
+      const entity = sketch.entities[flag.entityId];
+      if (entity?.kind !== 'point' && entity?.kind !== 'line') continue;
+      if (entity.projectedFrom === undefined) continue;
+      entity.projectedFrom.stale = flag.stale;
     }
   });
 }

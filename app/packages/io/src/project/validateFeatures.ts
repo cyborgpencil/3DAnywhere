@@ -279,6 +279,24 @@ function validateSketchEntities(node: Record<string, unknown>): void {
     if (entity.layerId !== undefined && !isNonEmptyString(entity.layerId)) {
       throw new ImportSafetyError('corrupt', 'Sketch entity has an invalid layerId.');
     }
+    validateProjectedFrom(entity.projectedFrom);
+  }
+}
+
+/** A linked projection names the body edge it follows (feature id and the two face roles). */
+function validateProjectedFrom(value: unknown): void {
+  if (value === undefined) return;
+  const rec = isRecord(value) ? value : null;
+  const ref = rec !== null && isRecord(rec.ref) ? rec.ref : null;
+  const stale = rec?.stale;
+  const ok =
+    ref !== null &&
+    isNonEmptyString(ref.featureId) &&
+    isNonEmptyString(ref.roleA) &&
+    isNonEmptyString(ref.roleB) &&
+    (stale === undefined || typeof stale === 'boolean');
+  if (!ok) {
+    throw new ImportSafetyError('corrupt', 'Sketch entity has an invalid projectedFrom.');
   }
 }
 

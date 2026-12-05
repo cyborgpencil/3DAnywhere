@@ -67,6 +67,11 @@ function getEffectivePointPosition(
   return { x: xMm, y: yMm };
 }
 
+/** A projected line or point whose body edge is gone: drawn as a fixed copy (amber). */
+function isStaleProjection(ent: SketchNode['entities'][string]): boolean {
+  return (ent.kind === 'line' || ent.kind === 'point') && ent.projectedFrom?.stale === true;
+}
+
 type EntityStyle = {
   readonly reference?: true;
   readonly referenceBroken?: boolean;
@@ -135,7 +140,9 @@ function appendEntityRenderable(
 ): void {
   const highlighted = highlightedIds.has(ent.id);
   const blocked = blockedEntityIds.has(ent.id);
-  const refProps = ent.reference ? { reference: true as const, referenceBroken } : undefined;
+  const refProps = ent.reference
+    ? { reference: true as const, referenceBroken: referenceBroken || isStaleProjection(ent) }
+    : undefined;
   const layerColor =
     tintByLayer && !ent.reference && !ent.construction
       ? resolveEntityLayer(sketch, ent).color
@@ -198,7 +205,9 @@ function collectAppliedPoints(
       hovered: idleNode.hoveredPointId === ent.id,
       openEnd: isOpen,
       construction: ent.construction,
-      ...(ent.reference ? { reference: true as const, referenceBroken } : undefined),
+      ...(ent.reference
+        ? { reference: true as const, referenceBroken: referenceBroken || isStaleProjection(ent) }
+        : undefined),
       highlighted: highlightedIds.has(ent.id),
       blocked: blockedPointId === ent.id || blockedEntityIds.has(ent.id),
     });

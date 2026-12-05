@@ -439,6 +439,76 @@ describe('project archive', () => {
     expect(() => unpackProjectArchive(packedBad)).toThrow(ImportSafetyError);
   });
 
+  it('round-trips linked projections (projectedFrom) in .3da and rejects a malformed link', () => {
+    const doc = createDocument({ name: 'Projected.3da' });
+    const comp = doc.nodes[doc.activeComponentId];
+    const xyId = Object.values(doc.nodes).find((n) => n.kind === 'plane')?.id ?? '';
+    if (comp?.kind !== 'component') throw new Error('expected active component');
+    const projectedFrom = { ref: { featureId: 'f-1', roleA: 'top', roleB: 'front' }, stale: true };
+    const sketchNode: SketchNode = {
+      id: 'sk-proj',
+      kind: 'sketch',
+      name: 'Sketch 2',
+      parentId: comp.id,
+      visible: true,
+      locked: false,
+      planeId: xyId,
+      entities: {
+        pp0: {
+          id: 'pp0',
+          kind: 'point',
+          xMm: 0,
+          yMm: 0,
+          construction: false,
+          reference: true,
+          projectedFrom,
+        },
+        pp1: {
+          id: 'pp1',
+          kind: 'point',
+          xMm: 60,
+          yMm: 0,
+          construction: false,
+          reference: true,
+          projectedFrom,
+        },
+        pl0: {
+          id: 'pl0',
+          kind: 'line',
+          startPointId: 'pp0',
+          endPointId: 'pp1',
+          construction: false,
+          reference: true,
+          projectedFrom,
+        },
+      },
+      dimensions: {},
+      constraints: {},
+    };
+    const next = { ...doc, nodes: { ...doc.nodes, [sketchNode.id]: sketchNode } };
+    const reopened = unpackProjectArchive(
+      packProjectArchive({ document: next, savedAt: 1 }),
+    ).document;
+    const back = reopened.nodes['sk-proj'];
+    expect(back?.kind === 'sketch' && back.entities['pl0']).toMatchObject({ projectedFrom });
+
+    const bad = {
+      ...next,
+      nodes: {
+        ...next.nodes,
+        'sk-proj': {
+          ...sketchNode,
+          entities: {
+            ...sketchNode.entities,
+            pl0: { ...sketchNode.entities.pl0, projectedFrom: { ref: { featureId: '' } } },
+          },
+        },
+      },
+    };
+    const packedBad = packProjectArchive({ document: bad as unknown as typeof next, savedAt: 1 });
+    expect(() => unpackProjectArchive(packedBad)).toThrow(ImportSafetyError);
+  });
+
   it('round-trips driving and reference dimensions targeting face reference lines and points in .3da archives', () => {
     const doc = createDocument({ name: 'RefDimArchive' });
     const comp = doc.nodes[doc.activeComponentId];

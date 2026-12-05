@@ -1,9 +1,10 @@
 # Mode transitions on the desktop (1280 x 720): other-mode objects auto-hide through the Outliner eyes (default for now),
 # an object turned back on is drawn ghosted (about 30%, no shading, edges kept, not pickable with plain Select), and
-# cross-mode picking like Fusion: Project (P) in Sketch (linked reference or copy) and sketch profiles picked in Part.
+# cross-mode picking like Fusion: Project (Shift+P) in Sketch (linked reference or copy) and sketch profiles picked in Part.
 # Every frame is drawn with the built Outliner (flat rows: grip, eye, lock, name, tag, menu) and the built names (Extrude 1,
-# Sketch 2). BUILT: mt-01 to mt-03, mt-10 to mt-14 (hover to select, Select other). Next-up designs: mt-04, mt-05 (Project,
-# the only frames that show the Project tool), mt-06 (profile picking) and mt-07 to mt-09 (tool previews).
+# Sketch 2). BUILT: mt-01 to mt-05, mt-10 to mt-14 (hover to select, Select other, Project / Copy). Next-up designs: mt-06
+# (profile picking); mt-07 to mt-09 (tool previews) are built with the panel apply rule. Every Sketch frame shows the built Project
+# rail button (under Show cons.).
 # Usage: python mode_transitions_v2.py, then python ../../mockup-kit/render_v2.py --size 1280x720 --scale 1 mt-0*.html
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -77,9 +78,9 @@ def built_rows(mode, ghost=False):
     return head + [brow('Sketch 1', 2), brow('Sketch 2', 2), brow('Sketch 3', 2), body]
 
 
-def rail(mode, on='', project=True):
+def rail(mode, on=''):
     r = left_rail('part' if mode == 'Part' else 'sketch', on=on, off=OFF if mode == 'Part' else ())
-    if mode == 'Sketch' and project:  # the new Project tool (P) sits under Construct on the Sketch rail
+    if mode == 'Sketch':  # the Project tool (Shift+P) sits under Show cons. on the Sketch rail
         pb = f'<div class="btn{" on" if on == "Project" else ""}"><svg viewBox="0 0 24 24"><path d="M4 18l8 3 8-3"/><path d="M12 4v11M8 11l4 4 4-4"/></svg>Project</div>'
         r = r.replace('<div class="spacer">', pb + '<div class="spacer">', 1)
     a = r.index('<div class="mode">'); b = r.index('</div></div>', a) + len('</div></div>')
@@ -131,7 +132,7 @@ def pg(*parts):
     return page(*parts, bg=LIT_BG).replace('</style>', CSS_X + '</style>', 1)
 
 
-common = lambda mode, on_left, on_right='Select', project=False: (rail(mode, on_left, project), right_rail('part' if mode == 'Part' else 'sketch', on=on_right),
+common = lambda mode, on_left, on_right='Select': (rail(mode, on_left), right_rail('part' if mode == 'Part' else 'sketch', on=on_right),
                                                     SLIDERS, cube_block(OBLIQUE, 'Persp'), TRIAD)
 
 # Sketch 2 lives on XY (z = 0) under the bracket: a rectangle and a circle drawn by the user.
@@ -139,7 +140,7 @@ SK2 = poly3([(-30, -18, 0), (-8, -18, 0), (-8, 2, 0), (-30, 2, 0)]) + circle3(18
 SK2_FAINT = circle3(18, -6, 0, 0.6)  # centre mark
 # 01: Part mode: bodies shaded, every sketch auto-hidden (Outliner eyes off, "auto-hidden" tags)
 f1 = pg(part_svg('lit', s=S, c=C, solids=BRACKET),
-        bpanel(built_rows('Part')), pill('Part 1 · <b>Part</b> · 3 sketches auto-hidden'), *common('Part', '', project=False), tabs(),
+        bpanel(built_rows('Part')), pill('Part 1 · <b>Part</b> · 3 sketches auto-hidden'), *common('Part', ''), tabs(),
         note(120, 120, 1, 'Switching to Part hides every sketch: their Outliner eyes turn off and the rows read “auto-hidden”.', 250),
         note(660, 540, 2, 'Turn an eye back on to see a sketch again, drawn ghosted over the bodies (frame 14). Nothing is saved or added to undo.', 250),
         note(300, 610, 3, 'Switching to Sketch hides the bodies the same way, and any eye you turned on goes back to auto-hidden.', 330))
@@ -147,7 +148,7 @@ write(HERE, 'mt-01-part-sketches-auto-hidden', f1)
 
 # 02: Sketch mode: bodies auto-hidden, only the open sketch is drawn
 f2 = pg(svg(grid_svg('lit', s=S, c=C)), svg(plane_outline() + SK2 + SK2_FAINT),
-        bpanel(built_rows('Sketch')), pill('Sketch 2 on XY · <b>Sketch</b> · Extrude 1 auto-hidden'), *common('Sketch', '', project=False),
+        bpanel(built_rows('Sketch')), pill('Sketch 2 on XY · <b>Sketch</b> · Extrude 1 auto-hidden'), *common('Sketch', ''),
         tabs(active='Sketch 2', extra=('Sketch 2',)),
         note(120, 120, 1, 'Switching to Sketch hides every body: Extrude 1’s Outliner eye turns off (“auto-hidden”).', 250),
         note(660, 540, 2, 'Only the sketch being edited is drawn.', 240))
@@ -155,7 +156,7 @@ write(HERE, 'mt-02-sketch-bodies-auto-hidden', f2)
 
 # 03: Sketch mode with the body turned back on: ghosted behind the sketch (shown once the view is orbited)
 f3 = pg(svg(grid_svg('lit', s=S, c=C)), ghost_svg(BRACKET), svg(plane_outline() + SK2 + SK2_FAINT),
-        bpanel(built_rows('Sketch', True)), pill('Sketch 2 on XY · <b>Sketch</b> · Extrude 1 ghosted'), *common('Sketch', '', project=False),
+        bpanel(built_rows('Sketch', True)), pill('Sketch 2 on XY · <b>Sketch</b> · Extrude 1 ghosted'), *common('Sketch', ''),
         tabs(active='Sketch 2', extra=('Sketch 2',)),
         note(120, 120, 1, 'Extrude 1’s eye turned back on in the Outliner: it shows ghosted, about 30%, no shading, edges kept.', 250),
         note(640, 560, 2, 'The sketch is always drawn on top. Hovering it lights it with a label (frame 10) and Select other… picks it (frame 13); Project (P, next) will use it. The face-on 2D view has no solids layer, so the ghost appears once you orbit.', 260))
@@ -164,39 +165,39 @@ write(HERE, 'mt-03-sketch-body-ghosted', f3)
 # 14: Part mode with a sketch turned back on: ghosted lines drawn over the bodies
 f14 = pg(part_svg('lit', s=S, c=C, solids=BRACKET),
          svg(poly3([(-30, -18, 0), (-8, -18, 0), (-8, 2, 0), (-30, 2, 0)], w=1.6, nodes=False, op=.38) + circle3(18, -6, 0, 8, w=1.6, op=.38)),
-         bpanel(built_rows('Part', True)), pill('Part 1 · <b>Part</b> · Sketch 3 ghosted'), *common('Part', '', project=False), tabs(),
+         bpanel(built_rows('Part', True)), pill('Part 1 · <b>Part</b> · Sketch 3 ghosted'), *common('Part', ''), tabs(),
          note(120, 120, 1, 'Sketch 3’s eye turned back on: its lines show faint (about 38%), no node dots, drawn over the bodies.', 250),
          note(660, 540, 2, 'Hover lights the whole sketch and a click selects it (frames 11, 12); profile picking for Part tools is next (frame 06).', 250))
 write(HERE, 'mt-14-part-sketch-ghosted', f14)
 
 
-# 04: Project (P): pick ghosted body edges; Link on makes violet linked reference geometry
+# 04: Project (Shift+P): pick ghosted body edges; the preview is the picks dropped flat on the sketch plane (dashed violet)
 FRONT = ((-40, -25, 12), (40, -25, 12)); LEFT = ((-40, -25, 12), (-40, 13, 12)); RIGHT = ((40, -25, 12), (40, 13, 12))
 WALLTOP = ((-40, 25, 62), (40, 25, 62))
-proj_dialog = ('<div class="dialog" style="top:62px"><div class="ph">Project <span>Sketch 2 · P</span></div>'
+proj_dialog = ('<div class="dialog" style="top:62px"><div class="ph">Project <span>Sketch 2 · Shift+P</span></div>'
                + srow('Pick', ['Edges', 'Faces', 'Points', 'Body'], 'Edges') + srow('Result', ['Link', 'Copy'], 'Link')
-               + '<div class="row" style="color:var(--dim);font-size:11px">3 edges from Extrude 1 · onto the sketch plane</div>'
+               + '<div class="row" style="color:var(--dim);font-size:11px">3 edges from Extrude 1 onto Sketch 2</div>'
                '<div class="dbtns"><div class="no">✗ Cancel</div><div class="ok">✓ OK</div></div></div>')
-prev = poly3([(-40, 13, 0), (-40, -25, 0), (40, -25, 0), (40, 13, 0)], LINK, 2.2, dash='6 4', closed=False, nodes=False)
-f4 = pg(svg(grid_svg('lit', s=S, c=C)), ghost_svg(BRACKET, hl=(WALLTOP,), picked=(FRONT, LEFT, RIGHT)), svg(plane_outline() + SK2 + prev),
+prev = poly3([(-40, 13, 0), (-40, -25, 0), (40, -25, 0), (40, 13, 0)], LINK, 1.8, dash='6 4', closed=False, nodes=False)
+f4 = pg(svg(grid_svg('lit', s=S, c=C)), ghost_svg(BRACKET, hl=(FRONT, LEFT, RIGHT)), svg(plane_outline() + SK2 + prev),
         proj_dialog, bpanel(built_rows('Sketch', True)), pill('Sketch 2 · <b>Project</b> · pick body edges, faces or points · Enter applies'),
-        *common('Sketch', 'Project', '', project=True), tabs(active='Sketch 2', extra=('Sketch 2',)),
-        f'<div class="chipx" style="left:{P(WALLTOP[1])[0] - 40:.0f}px;top:{P(WALLTOP[1])[1] - 30:.0f}px">hover · Extrude 1 edge</div>',
-        note(330, 250, 1, 'Project (P) picks edges, faces, points or a whole body on a ghosted object. Picked edges turn orange.', 250),
-        note(480, 590, 2, 'The preview drops them flat onto the sketch plane (dashed violet). Result: Link or Copy.', 260))
+        *common('Sketch', 'Project', ''), tabs(active='Sketch 2', extra=('Sketch 2',)),
+        f'<div class="chipx" style="left:{P(WALLTOP[1])[0] - 40:.0f}px;top:{P(WALLTOP[1])[1] - 30:.0f}px">Extrude 1 · edge</div>',
+        note(330, 250, 1, 'Project (Shift+P, or the Project button under Show cons.) picks edges, faces, points or a whole body on a ghosted object. Picks turn turquoise; the hover label follows the pointer.', 270),
+        note(480, 590, 2, 'The preview drops the picks flat onto the sketch plane (dashed violet). Result: Link or Copy. Edges square to the plane are skipped and the card says so.', 270))
 write(HERE, 'mt-04-project-pick-ghosted-edge', f4)
 
-# 05: result: linked (violet, locked, follows Extrude 1) next to a copy (ordinary sketch lines, editable, not linked)
-linked = poly3([(-40, 13, 0), (-40, -25, 0), (40, -25, 0), (40, 13, 0)], LINK, 2.2, closed=False)
+# 05: after OK: linked lines (reference style, locked, follow Extrude 1) next to a copy (ordinary sketch lines); amber = edge gone
+linked = poly3([(-40, 13, 0), (-40, -25, 0), (40, -25, 0)], GEO, 1.8, dash='8 5', closed=False, nodes=False)
+stale = poly3([(40, -25, 0), (40, 13, 0)], '#e3b341', 1.8, dash='8 5', closed=False, nodes=False)
 copied = poly3([(-40, 13, 0), (40, 13, 0), (40, 25, 0), (-40, 25, 0)])
-lk, cp = P((-40, -25, 0)), P((40, 25, 0))
-f5 = pg(svg(grid_svg('lit', s=S, c=C)), ghost_svg(BRACKET), svg(plane_outline() + SK2 + linked + copied),
-        bpanel(built_rows('Sketch', True)), pill('Sketch 2 · <b>Select</b> · 3 linked edges · 4 copied lines'), *common('Sketch', '', project=True),
-        tabs(active='Sketch 2', extra=('Sketch 2',)),
-        f'<div class="chipx" style="left:{lk[0] - 150:.0f}px;top:{lk[1] + 8:.0f}px;border-color:{LINK}">🔒 Linked · Extrude 1 · updates with it</div>',
-        f'<div class="chipx" style="left:{cp[0] - 30:.0f}px;top:{cp[1] - 34:.0f}px">Copied · editable · not linked</div>',
-        note(120, 120, 1, 'Link: violet, locked lines that rebuild when Extrude 1 changes. Usable for snaps, dimensions and profiles.', 250),
-        note(700, 560, 2, 'Copy: ordinary sketch lines with nodes, free to edit. Right-click a linked line → Break link turns it into a copy.', 240))
+cp = P((40, 25, 0))
+f5 = pg(svg(grid_svg('lit', s=S, c=C)), ghost_svg(BRACKET), svg(plane_outline() + SK2 + linked + stale + copied),
+        bpanel(built_rows('Sketch', True)), pill('Project · 3 linked, 4 copied added'),
+        *common('Sketch', ''), tabs(active='Sketch 2', extra=('Sketch 2',)),
+        f'<div class="chipx" style="left:{cp[0] - 30:.0f}px;top:{cp[1] - 34:.0f}px">Copied · ordinary lines</div>',
+        note(120, 120, 1, 'Link: locked reference lines (white dashed, like face outlines) that follow Extrude 1 when it changes; dimensions and constraints on them hold.', 260),
+        note(700, 560, 2, 'Copy: ordinary sketch lines with nodes, free to edit. A linked line whose edge is gone turns amber: a fixed copy that links again if the edge returns. One undo step undoes the whole Project.', 280))
 write(HERE, 'mt-05-linked-vs-copied', f5)
 
 # 06: Part mode, Extrude picking a ghosted sketch profile as its reference

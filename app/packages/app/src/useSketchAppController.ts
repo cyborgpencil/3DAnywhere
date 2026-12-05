@@ -398,6 +398,7 @@ function useControllerWorkspaces(
     camera: rt.camera,
     viewport: rt.viewport,
     showToast,
+    model: modelUi,
     onBeforeOpen: () => {
       split.cancelSplit();
       cancelMoveRef.current();

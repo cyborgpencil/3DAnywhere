@@ -9,6 +9,7 @@ import {
 } from 'react';
 import {
   getSketchNode,
+  isFaceOutlineReference,
   type CameraState,
   type NodeId,
   type ProjectDocument,
@@ -91,7 +92,7 @@ function computeReferenceChip(args: {
 }): ReferenceChipState | null {
   const refPoints = Object.values(args.sketch.entities).filter(
     (e): e is Extract<SketchNode['entities'][string], { readonly kind: 'point' }> =>
-      e.kind === 'point' && e.reference === true,
+      e.kind === 'point' && isFaceOutlineReference(e),
   );
   if (refPoints.length === 0) return null;
   let minX = Infinity;
@@ -181,7 +182,7 @@ function computeActiveFaceChrome(deps: SketchOnFaceDeps): ActiveFaceChromeState 
       referenceStatus,
     };
   }
-  const hasRefEntities = Object.values(sketch.entities).some((e) => e.reference === true);
+  const hasRefEntities = Object.values(sketch.entities).some((e) => isFaceOutlineReference(e));
   const worldSegs = hasRefEntities ? [] : extractFaceBoundarySegments(found.solid, found.faceId);
   const outlineSegments = projectOutlineSegments(worldSegs, frame, deps.viewport, deps.camera);
   return {
@@ -215,7 +216,7 @@ function computeUpdatedChip(args: {
   if (!sketch || plane?.kind !== 'plane') return null;
   const refPoints = Object.values(sketch.entities).filter(
     (e): e is Extract<SketchNode['entities'][string], { readonly kind: 'point' }> =>
-      e.kind === 'point' && e.reference === true,
+      e.kind === 'point' && isFaceOutlineReference(e),
   );
   if (refPoints.length === 0) return null;
   const frame = planeFrameFromNode(plane);
@@ -257,7 +258,7 @@ function useSyncFaceReferences(
       if (node.kind !== 'sketch') continue;
       const plane = doc.nodes[node.planeId];
       if (plane?.kind !== 'plane' || plane.source.kind !== 'face') continue;
-      const hadExistingRefs = Object.values(node.entities).some((e) => e.reference === true);
+      const hadExistingRefs = Object.values(node.entities).some((e) => isFaceOutlineReference(e));
       const plan = planSyncSketchFaceReferences({
         doc,
         sketchId: node.id,

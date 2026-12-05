@@ -32,6 +32,22 @@ export {
   type FaceReferenceStatus,
   type SyncFaceReferencesPlan,
 } from './syncReferences';
+export {
+  buildProjectEntities,
+  expandPicks,
+  planProjectionSync,
+  projectPickKey,
+  projectSource,
+  togglePick,
+  type ProjectBody,
+  type ProjectEntities,
+  type ProjectPickItem,
+  type ProjectPickKind,
+  type ProjectResult,
+  type ProjectSource,
+  type ProjectedGeometry,
+  type ProjectionSyncPlan,
+} from './projectEdges';
 export type {
   BuiltFaceResults,
   FaceMatchResult,
