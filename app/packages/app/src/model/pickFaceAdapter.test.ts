@@ -165,4 +165,70 @@ describe('pickBodyFeatureIdAt (body double-click mapping)', () => {
       ),
     ).toBe('fil-1');
   });
+
+  it('resolves a Hole on a body via featureReports and the targetBodyId fallback', () => {
+    const extrude: Feature = {
+      id: 'ex-1',
+      name: 'Extrude 1',
+      suppressed: false,
+      kind: 'extrude',
+      sketchId: 'sk-1',
+      profileId: null,
+      distanceMm: 10,
+      direction: 'positive',
+    };
+    const hole: Feature = {
+      id: 'hole-1',
+      name: 'Hole 1',
+      suppressed: false,
+      kind: 'hole',
+      face: { kind: 'face', featureId: 'ex-1', role: 'cap:end' },
+      targetBodyId: 'ex-1',
+      pointsMm: [{ x: 1, y: 2 }],
+      holeType: 'simple',
+      diameterMm: 6,
+      depth: 'through',
+    };
+    const move: Feature = {
+      id: 'mv-1',
+      name: 'Move 1',
+      suppressed: false,
+      kind: 'move',
+      targetKind: 'solid',
+      targetIds: ['ex-1'],
+      deltaMm: { x: 5, y: 0, z: 0 },
+    };
+    const report = (featureId: string, handleId: string | null): FeatureRebuildReport => ({
+      featureId,
+      status: 'ok',
+      skipped: false,
+      cached: false,
+      handleId,
+      volumeMm3: 1000,
+    });
+    // The Hole produced the body handle, so double-click opens Hole 1, not Extrude 1.
+    expect(
+      resolveBodyEditFeatureId(
+        { handleId: 'h-hole', featureId: 'ex-1' },
+        [extrude, hole],
+        [report('ex-1', 'h-ex'), report('hole-1', 'h-hole')],
+      ),
+    ).toBe('hole-1');
+    // A Move after the Hole changes the handle; the Hole is still found through targetBodyId.
+    expect(
+      resolveBodyEditFeatureId(
+        { handleId: 'h-moved', featureId: 'ex-1' },
+        [extrude, hole, move],
+        [report('ex-1', 'h-ex'), report('hole-1', 'h-hole'), report('mv-1', null)],
+      ),
+    ).toBe('hole-1');
+    // A suppressed Hole falls back to the Extrude.
+    expect(
+      resolveBodyEditFeatureId(
+        { handleId: 'h-ex', featureId: 'ex-1' },
+        [extrude, { ...hole, suppressed: true }],
+        [report('ex-1', 'h-ex')],
+      ),
+    ).toBe('ex-1');
+  });
 });
