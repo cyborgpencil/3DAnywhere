@@ -3,12 +3,17 @@ import {
   Float32BufferAttribute,
   Group,
   Mesh,
-  type MeshStandardMaterial,
+  type Material,
   type Object3D,
 } from 'three';
 import type { Vec3Mm } from '@3da/core';
 import { disposeObject } from './disposeObject';
-import { addStudioRig, createFeatureEdges, createSolidMaterial } from './worldLook';
+import {
+  addStudioRig,
+  createFeatureEdges,
+  createGhostSolidMaterial,
+  createSolidMaterial,
+} from './worldLook';
 import {
   fillSolidColors,
   offsetBoundsPositions,
@@ -45,9 +50,10 @@ export type RetainedSolids = {
 type BodyEntry = {
   readonly data: WorldSolidMeshData;
   readonly preview: boolean;
+  readonly ghost: boolean;
   readonly root: Group;
   readonly colors: Float32BufferAttribute;
-  readonly material: MeshStandardMaterial;
+  readonly material: Material;
   colorKey: string;
   xray: boolean;
 };
@@ -72,15 +78,17 @@ function createBody(solid: WorldSolidMesh, input: RetainedSolidsInput): BodyEntr
   const colors = new Float32BufferAttribute(colorArray, 3);
   geom.setAttribute('color', colors);
   geom.computeVertexNormals();
-  const material = createSolidMaterial(Boolean(solid.preview));
+  const ghost = Boolean(solid.ghost);
+  const material = ghost ? createGhostSolidMaterial() : createSolidMaterial(Boolean(solid.preview));
   const mesh = new Mesh(geom, material);
   mesh.userData = { handleId: solid.handleId, featureId: solid.featureId, kind: 'body' };
   root.add(mesh);
-  const featureEdges = createFeatureEdges(solid.mesh.positionsMm, solid.mesh.indices);
+  const featureEdges = createFeatureEdges(solid.mesh.positionsMm, solid.mesh.indices, ghost);
   if (featureEdges) root.add(featureEdges);
   const entry: BodyEntry = {
     data: solid.mesh,
     preview: Boolean(solid.preview),
+    ghost,
     root,
     colors,
     material,
@@ -93,7 +101,7 @@ function createBody(solid: WorldSolidMesh, input: RetainedSolidsInput): BodyEntr
 
 /** Switches a body's material in and out of X-ray in place (no geometry change). */
 function applyXray(entry: BodyEntry, xray: boolean): void {
-  if (entry.xray === xray || entry.preview) return;
+  if (entry.xray === xray || entry.preview || entry.ghost) return;
   entry.xray = xray;
   entry.material.transparent = xray;
   entry.material.opacity = xray ? XRAY_OPACITY : 1;
@@ -193,7 +201,12 @@ export function createRetainedSolids(
     }
     for (const solid of input.solids) {
       let entry = bodies.get(solid.handleId);
-      if (entry && (entry.data !== solid.mesh || entry.preview !== Boolean(solid.preview))) {
+      if (
+        entry &&
+        (entry.data !== solid.mesh ||
+          entry.preview !== Boolean(solid.preview) ||
+          entry.ghost !== Boolean(solid.ghost))
+      ) {
         removeBody(solid.handleId, entry);
         removed += 1;
         entry = undefined;

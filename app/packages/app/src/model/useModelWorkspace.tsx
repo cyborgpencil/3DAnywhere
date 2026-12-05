@@ -135,22 +135,24 @@ function toWorldSolids(
   preview: boolean,
   imported: ReturnType<typeof getImportedBodies>,
 ): WorldSolidMesh[] {
-  const fromFeatures = views
-    .filter((view) => {
-      const body = Object.values(doc.nodes).find(
-        (node) => node.kind === 'body' && node.sourceFeatureId === view.featureId,
-      );
-      return body === undefined || isNodeShown(doc, body.id);
-    })
-    .map((view) => ({
-      handleId: view.handleId,
-      featureId: view.featureId,
-      mesh: view.mesh,
-      preview,
-    }));
+  const fromFeatures = views.flatMap((view) => {
+    const body = Object.values(doc.nodes).find(
+      (node) => node.kind === 'body' && node.sourceFeatureId === view.featureId,
+    );
+    if (body !== undefined && !isNodeShown(doc, body.id)) return [];
+    return [
+      {
+        handleId: view.handleId,
+        featureId: view.featureId,
+        mesh: view.mesh,
+        preview,
+        bodyId: body?.id,
+      },
+    ];
+  });
   const fromImports = imported
     .filter((record) => isNodeShown(doc, record.bodyId))
-    .map(importedBodyToSolid);
+    .map((record) => ({ ...importedBodyToSolid(record), bodyId: record.bodyId }));
   return [...fromFeatures, ...fromImports];
 }
 

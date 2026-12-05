@@ -255,6 +255,10 @@ test.describe('sketch to extruded solid', () => {
       expect(sk(after)).toEqual(sk(before));
       // The solid comes from a fresh rebuild of the reopened file, not from leftover meshes.
       await expectVolumes(harness, [0.5 * 60 * 30 * 10]);
+      // Sketch mode auto-hides bodies (mode transitions), so the drawn solid is checked in Part.
+      await expectSolidCount(page, 0);
+      await page.getByTestId('mode-dropdown').click();
+      await page.getByTestId('mode-part').click();
       await expectSolidCount(page, 1);
 
       await verifyRectWithCircleHole(

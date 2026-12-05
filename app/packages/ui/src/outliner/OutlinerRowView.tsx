@@ -204,7 +204,7 @@ export function OutlinerRowView(props: {
   return (
     <div>
       <div
-        className={`outliner-row${selected ? ' is-selected' : ''}${row.locked ? ' outliner-row--locked' : ''}`}
+        className={`outliner-row${selected ? ' is-selected' : ''}${row.locked ? ' outliner-row--locked' : ''}${row.modeTag === 'auto-hidden' ? ' outliner-row--auto-hidden' : ''}`}
         style={{ paddingLeft: 4 + row.depth * 14 }}
         data-testid={`outliner-row-${row.id}`}
         data-kind={row.kind}
@@ -240,6 +240,14 @@ export function OutlinerRowView(props: {
           <UiIcon name={row.locked ? 'lock' : 'unlock'} size={13} />
         </button>
         <RowName row={row} panel={panel} />
+        {row.modeTag ? (
+          <span
+            className={`outliner-row__tag outliner-row__tag--${row.modeTag}`}
+            data-testid={`outliner-tag-${row.id}`}
+          >
+            {row.modeTag === 'ghosted' ? 'ghosted' : 'auto-hidden'}
+          </span>
+        ) : null}
         <button
           type="button"
           className="outliner-row__icon"

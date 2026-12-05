@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore, type ReactElement } from 'react';
 import { setDisplayUnitCommand, type DisplayUnit, type LeaveToolForce } from '@3da/core';
 import type { SnapshotReason } from '@3da/io';
+import { isCameraAnimating, subscribeCameraAnimation } from './cameraAnimation';
 import type { AppRuntime, ResetForTestOptions } from './runtime';
 import { buildHarnessOverlayAnchors } from './testHarnessOverlays';
 
@@ -99,6 +100,7 @@ function summarizeIdleDrag(idleNode: ReturnType<AppRuntime['idleNodeController']
 export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactElement {
   const doc = useSyncExternalStore(runtime.store.subscribe, runtime.store.getSnapshot);
   const camera = useSyncExternalStore(runtime.store.subscribeCamera, runtime.store.getCamera);
+  const cameraAnimating = useSyncExternalStore(subscribeCameraAnimation, isCameraAnimating);
   const viewport = useSyncExternalStore(runtime.subscribeCanvasSize, runtime.getCanvasSize);
   const idleNode = useSyncExternalStore(
     runtime.idleNodeController.subscribe,
@@ -145,6 +147,7 @@ export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactEle
       <pre data-testid="test-harness-state">
         {JSON.stringify({
           camera,
+          cameraAnimating,
           viewport,
           tool,
           counts,

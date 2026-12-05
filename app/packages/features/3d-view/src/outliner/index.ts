@@ -7,6 +7,16 @@ export {
 } from './tree';
 export { isNodeShown } from './visibility';
 export {
+  ghostNodeIds,
+  isNodeDrawn,
+  isOtherModeNode,
+  modeViewTag,
+  otherModeKind,
+  type ModeView,
+  type ModeViewMode,
+  type ModeViewTag,
+} from './modeView';
+export {
   addFolder,
   addComponent,
   isolateNode,

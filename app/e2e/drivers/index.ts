@@ -31,6 +31,8 @@ export type HarnessOverlayAnchor = {
 
 export type HarnessSnapshot = {
   readonly camera: CameraState;
+  /** True while a view snap (view cube, Look at, Fit) is still running. */
+  readonly cameraAnimating?: boolean;
   readonly viewport?: { readonly width: number; readonly height: number };
   readonly tool: {
     readonly activeToolId: string | null;

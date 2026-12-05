@@ -50,19 +50,22 @@ export async function recordCameraFrames(
   });
 }
 
-/** Polls the harness until the camera stops moving (a running snap has finished). */
+/**
+ * Waits until the app says no view snap is running (`cameraAnimating` in the harness state),
+ * then returns the camera. The flag turns on in the same event that starts a snap, so a read
+ * right after a click can't mistake "not started yet" for "finished", which comparing two
+ * camera reads could when a busy machine delayed the first animation frame.
+ */
 export async function settledCamera(
-  read: () => Promise<{ readonly camera: CameraState }>,
+  read: () => Promise<{ readonly camera: CameraState; readonly cameraAnimating?: boolean }>,
   timeoutMs = 3000,
 ): Promise<CameraState> {
   const started = Date.now();
-  let previous = (await read()).camera;
   for (;;) {
-    await new Promise((resolve) => setTimeout(resolve, 60));
-    const current = (await read()).camera;
-    if (JSON.stringify(current) === JSON.stringify(previous)) return current;
+    const state = await read();
+    if (state.cameraAnimating === false) return state.camera;
     if (Date.now() - started > timeoutMs) throw new Error('Camera did not settle.');
-    previous = current;
+    await new Promise((resolve) => setTimeout(resolve, 30));
   }
 }
 

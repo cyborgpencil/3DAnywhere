@@ -17,4 +17,6 @@ export type OutlinerRow = {
   readonly canDelete: boolean;
   readonly canReparent: boolean;
   readonly constraints: readonly OutlinerConstraintRow[];
+  /** Other-mode object state: `auto-hidden` (eye off) or `ghosted` (eye on, drawn faint). */
+  readonly modeTag?: 'auto-hidden' | 'ghosted' | null | undefined;
 };

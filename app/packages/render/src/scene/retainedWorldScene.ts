@@ -27,6 +27,8 @@ import {
 
 const SKETCH = 0xe9eef2;
 const PREVIEW = 0x1fd1c1;
+/** Opacity of another sketch's ghost linework (Part mode, eye turned on); drawn over bodies. */
+const GHOST_LINE_OPACITY = 0.38;
 const LAYERS: readonly WorldSceneLayer[] = ['grid', 'sketch', 'solids', 'marks', 'overlay'];
 
 type LayerBuild = (group: Object3D, input: WorldSceneInput) => void;
@@ -50,19 +52,34 @@ export type WorldLayerBuilders = {
   readonly solids: (group: Object3D) => RetainedLayer;
 };
 
-function addLine(group: Object3D, a: Vec3, b: Vec3, color: number, dashed: boolean): void {
+function addLine(
+  group: Object3D,
+  a: Vec3,
+  b: Vec3,
+  color: number,
+  dashed: boolean,
+  ghost = false,
+): void {
   const geom = new BufferGeometry();
   geom.setAttribute('position', new Float32BufferAttribute([a.x, a.y, a.z, b.x, b.y, b.z], 3));
   const mat = new LineBasicMaterial({
     color,
     linewidth: 1,
-    transparent: dashed,
-    opacity: dashed ? 0.85 : 1,
+    transparent: dashed || ghost,
+    opacity: ghost ? GHOST_LINE_OPACITY : dashed ? 0.85 : 1,
+    depthWrite: !ghost,
+    depthTest: !ghost,
   });
   group.add(new Line(geom, mat));
 }
 
-function addLoop(group: Object3D, pts: readonly Vec3[], color: number, closed: boolean): void {
+function addLoop(
+  group: Object3D,
+  pts: readonly Vec3[],
+  color: number,
+  closed: boolean,
+  ghost = false,
+): void {
   if (pts.length < 2) return;
   const flat: number[] = [];
   for (const p of pts) {
@@ -70,16 +87,29 @@ function addLoop(group: Object3D, pts: readonly Vec3[], color: number, closed: b
   }
   const geom = new BufferGeometry();
   geom.setAttribute('position', new Float32BufferAttribute(flat, 3));
-  const mat = new LineBasicMaterial({ color });
+  const mat = new LineBasicMaterial({
+    color,
+    transparent: ghost,
+    opacity: ghost ? GHOST_LINE_OPACITY : 1,
+    depthWrite: !ghost,
+    depthTest: !ghost,
+  });
   group.add(closed ? new LineLoop(geom, mat) : new Line(geom, mat));
 }
 
 function buildSketch(group: Object3D, input: WorldSceneInput): void {
   for (const seg of input.lines) {
-    addLine(group, seg.start, seg.end, seg.preview ? PREVIEW : SKETCH, Boolean(seg.preview));
+    addLine(
+      group,
+      seg.start,
+      seg.end,
+      seg.preview ? PREVIEW : SKETCH,
+      Boolean(seg.preview),
+      Boolean(seg.ghost),
+    );
   }
   for (const pl of input.polylines) {
-    addLoop(group, pl.points, pl.preview ? PREVIEW : SKETCH, Boolean(pl.closed));
+    addLoop(group, pl.points, pl.preview ? PREVIEW : SKETCH, Boolean(pl.closed), Boolean(pl.ghost));
   }
   for (const pt of input.points) {
     const sph = new Mesh(

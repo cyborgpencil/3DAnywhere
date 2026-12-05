@@ -31,6 +31,8 @@ import {
 } from './sketchViewCubeHandlers';
 import { buildWorldSketchModel } from './worldSketchBuilder';
 import { LazyWorldViewCanvas } from './world/LazyWorldViewCanvas';
+import type { ghostSketchLinework } from './modeView/modeViewScene';
+import { useModeScene } from './modeView/useModeView';
 
 function buildViewTools(deps: {
   readonly runtime: AppRuntime;
@@ -160,15 +162,16 @@ export function useSketchViewChrome(deps: {
   readonly viewTools: ViewToolsProps;
   readonly cursorReadout: string | null;
 } {
-  const { runtime, doc, idleDrag, camera, viewport, gridSizeMm } = deps;
+  const { runtime, doc, idleDrag, camera, viewport } = deps;
   const model = useMemo(() => buildWorldSketchModel(doc, idleDrag), [doc, idleDrag]);
+  const { solids, ghostSketches } = useModeScene(runtime, doc, deps.solids, deps.uiMode);
   const cubeDragCameraRef = useRef<CameraState | null>(null);
-  const canvasUnderlay = renderWorldUnderlay(deps, model, camera, viewport, gridSizeMm);
+  const canvasUnderlay = renderWorldUnderlay(deps, { model, solids, ghostSketches });
 
   const viewTools = buildViewTools({
     runtime,
     camera,
-    solids: deps.solids ?? [],
+    solids: solids ?? [],
     selectedSolids: deps.selectedSolids ?? [],
     outlinerSelectedNodeId: deps.outlinerSelectedNodeId ?? null,
     showToast: deps.showToast,
@@ -200,11 +203,14 @@ export function useSketchViewChrome(deps: {
 
 function renderWorldUnderlay(
   deps: Parameters<typeof useSketchViewChrome>[0],
-  model: ReturnType<typeof buildWorldSketchModel>,
-  camera: CameraState,
-  viewport: { readonly width: number; readonly height: number },
-  gridSizeMm: number,
+  scene: {
+    readonly model: ReturnType<typeof buildWorldSketchModel>;
+    readonly solids: readonly WorldSolidMesh[] | undefined;
+    readonly ghostSketches: ReturnType<typeof ghostSketchLinework>;
+  },
 ): ReactElement {
+  const { model } = scene;
+  const { camera, viewport, gridSizeMm } = deps;
   return (
     <>
       <LazyWorldViewCanvas
@@ -214,10 +220,14 @@ function renderWorldUnderlay(
         viewport={viewport}
         frame={model.renderFrame}
         gridSizeMm={gridSizeMm}
-        lines={model.lines}
-        polylines={model.polylines}
+        lines={scene.ghostSketches ? [...model.lines, ...scene.ghostSketches.lines] : model.lines}
+        polylines={
+          scene.ghostSketches
+            ? [...model.polylines, ...scene.ghostSketches.polylines]
+            : model.polylines
+        }
         points={model.points}
-        solids={deps.solids}
+        solids={scene.solids}
         toolPreview={deps.toolPreview}
         selectedSolids={deps.selectedSolids}
         moveGizmo={deps.moveGizmo}

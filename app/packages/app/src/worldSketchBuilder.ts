@@ -4,7 +4,7 @@ import type { WorldLineSeg, WorldPointMark, WorldPolyline, RenderPlaneFrame } fr
 import type { IdleNodeSnapshot } from '../../features/close-gap/src/index';
 import { sketchToWorld, type PlaneFrame } from '../../features/view-cube/src/index';
 import { buildIdleDragPreviewSketch, getActiveSketchFromDoc } from './sketchOverlayBuilders';
-import { getActivePlaneFrame } from './sketchProjection';
+import { getActivePlaneFrame, resolvePlaneNodeFrame } from './sketchProjection';
 
 const CIRCLE_SEGS = 64;
 
@@ -69,20 +69,14 @@ function toRenderFrame(frame: PlaneFrame): RenderPlaneFrame {
   return { origin: frame.origin, normal: frame.normal, xAxis: frame.xAxis, yAxis: frame.yAxis };
 }
 
-/** Converts the active sketch (and optional idle drag preview) into world-space linework. */
-export function buildWorldSketchModel(
-  doc: ProjectDocument,
-  idleDrag?: IdleNodeSnapshot['dragState'],
-): WorldSketchModel {
-  const frame = getActivePlaneFrame(doc);
-  const sketch = buildIdleDragPreviewSketch(getActiveSketchFromDoc(doc), idleDrag ?? null);
+type SketchLinework = Omit<WorldSketchModel, 'frame' | 'renderFrame'>;
+
+/** Converts one sketch's entities into world-space linework on the given plane frame. */
+function buildSketchLinework(sketch: SketchNode, frame: PlaneFrame): SketchLinework {
   const lines: WorldLineSeg[] = [];
   const polylines: WorldPolyline[] = [];
   const points: WorldPointMark[] = [];
   const sketchPointsMm: Vec2Mm[] = [];
-  if (!sketch) {
-    return { frame, renderFrame: toRenderFrame(frame), lines, polylines, points, sketchPointsMm };
-  }
   const pts = pointMap(sketch);
   for (const p of pts.values()) {
     sketchPointsMm.push(p);
@@ -118,5 +112,38 @@ export function buildWorldSketchModel(
       }
     }
   }
-  return { frame, renderFrame: toRenderFrame(frame), lines, polylines, points, sketchPointsMm };
+  return { lines, polylines, points, sketchPointsMm };
+}
+
+/** Converts the active sketch (and optional idle drag preview) into world-space linework. */
+export function buildWorldSketchModel(
+  doc: ProjectDocument,
+  idleDrag?: IdleNodeSnapshot['dragState'],
+): WorldSketchModel {
+  const frame = getActivePlaneFrame(doc);
+  const sketch = buildIdleDragPreviewSketch(getActiveSketchFromDoc(doc), idleDrag ?? null);
+  const work: SketchLinework = sketch
+    ? buildSketchLinework(sketch, frame)
+    : { lines: [], polylines: [], points: [], sketchPointsMm: [] };
+  return { frame, renderFrame: toRenderFrame(frame), ...work };
+}
+
+/**
+ * Faint ghost linework of other sketches (Part mode, eye turned on): their lines, circles, arcs
+ * and splines on their own planes, no node dots, never picked.
+ */
+export function buildGhostSketchLinework(
+  doc: ProjectDocument,
+  sketchIds: readonly string[],
+): { readonly lines: readonly WorldLineSeg[]; readonly polylines: readonly WorldPolyline[] } {
+  const lines: WorldLineSeg[] = [];
+  const polylines: WorldPolyline[] = [];
+  for (const id of sketchIds) {
+    const sketch = doc.nodes[id];
+    if (sketch?.kind !== 'sketch') continue;
+    const work = buildSketchLinework(sketch, resolvePlaneNodeFrame(doc, sketch.planeId));
+    for (const line of work.lines) lines.push({ ...line, ghost: true });
+    for (const poly of work.polylines) polylines.push({ ...poly, ghost: true });
+  }
+  return { lines, polylines };
 }

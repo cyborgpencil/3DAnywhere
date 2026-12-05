@@ -203,10 +203,29 @@ export function createSolidMaterial(preview: boolean): MeshStandardMaterial {
   });
 }
 
+/** Opacity of an other-mode body the user turned back on (about 30%, design/mode-transitions). */
+export const GHOST_SOLID_OPACITY = 0.3;
+const GHOST_EDGE_COLOR = 0xb9c1c8;
+const GHOST_EDGE_OPACITY = 0.6;
+
+/** Unshaded, see-through body for a ghost: no lighting, no depth write. */
+export function createGhostSolidMaterial(): MeshBasicMaterial {
+  return new MeshBasicMaterial({
+    vertexColors: true,
+    color: 0xffffff,
+    side: DoubleSide,
+    transparent: true,
+    opacity: GHOST_SOLID_OPACITY,
+    depthWrite: false,
+    fog: false,
+  });
+}
+
 /** Silhouette / feature edges from the indexed solid. Rebuilt with the mesh. */
 export function createFeatureEdges(
   positionsMm: Float32Array,
   indices: Uint32Array,
+  ghost = false,
 ): LineSegments | null {
   if (indices.length < 3 || positionsMm.length < 9) return null;
   const geom = new BufferGeometry();
@@ -220,9 +239,9 @@ export function createFeatureEdges(
     return null;
   }
   const mat = new LineBasicMaterial({
-    color: 0x22272b,
+    color: ghost ? GHOST_EDGE_COLOR : 0x22272b,
     transparent: true,
-    opacity: EDGE_OPACITY,
+    opacity: ghost ? GHOST_EDGE_OPACITY : EDGE_OPACITY,
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,

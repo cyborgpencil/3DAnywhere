@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Group, type BufferAttribute, type Mesh, type MeshStandardMaterial } from 'three';
 import { createRetainedSolids, XRAY_OPACITY, type RetainedSolidsInput } from './retainedSolids';
+import { GHOST_SOLID_OPACITY } from './worldLook';
 import { SOLID_HOVER, SOLID_SELECTED, type WorldSolidMesh } from './worldSolids';
 
 /** A unit square made of two triangles, face 1 = triangle 0, face 2 = triangle 1. */
@@ -138,5 +139,26 @@ describe('createRetainedSolids', () => {
     expect(layer.children).toHaveLength(2);
     solids.dispose();
     expect(layer.children).toHaveLength(0);
+  });
+
+  it('draws a ghost body faint, unshaded and without depth write, and rebuilds it when it flips', () => {
+    const { solids, base, layer } = setup();
+    const a = { ...base.solids[0], ghost: true } as WorldSolidMesh;
+    const stats = solids.update({ ...base, solids: [a] });
+    expect(stats).toEqual({ created: 1, removed: 1, recolored: 0 });
+    const mesh = (layer.children[1] as Group).children[0] as Mesh;
+    const material = mesh.material as {
+      opacity: number;
+      transparent: boolean;
+      depthWrite: boolean;
+    };
+    expect(material.transparent).toBe(true);
+    expect(material.opacity).toBe(GHOST_SOLID_OPACITY);
+    expect(material.depthWrite).toBe(false);
+    // X-ray never changes a ghost's look.
+    solids.update({ ...base, solids: [a], xray: true });
+    expect(material.opacity).toBe(GHOST_SOLID_OPACITY);
+    const back = solids.update({ ...base });
+    expect(back).toEqual({ created: 1, removed: 1, recolored: 0 });
   });
 });

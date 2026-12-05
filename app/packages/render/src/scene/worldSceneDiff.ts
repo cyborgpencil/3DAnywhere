@@ -19,11 +19,13 @@ export type WorldSceneInput = {
     readonly start: Vec3;
     readonly end: Vec3;
     readonly preview?: boolean | undefined;
+    readonly ghost?: boolean | undefined;
   }[];
   readonly polylines: readonly {
     readonly points: readonly Vec3[];
     readonly preview?: boolean | undefined;
     readonly closed?: boolean | undefined;
+    readonly ghost?: boolean | undefined;
   }[];
   readonly points: readonly { readonly position: Vec3; readonly selected?: boolean | undefined }[];
   readonly solids?: readonly WorldSolidMesh[] | undefined;
@@ -96,13 +98,17 @@ function sketchEq(a: WorldSceneInput, b: WorldSceneInput): boolean {
       a.lines,
       b.lines,
       (x, y) =>
-        vecEq(x.start, y.start) && vecEq(x.end, y.end) && Boolean(x.preview) === Boolean(y.preview),
+        vecEq(x.start, y.start) &&
+        vecEq(x.end, y.end) &&
+        Boolean(x.preview) === Boolean(y.preview) &&
+        Boolean(x.ghost) === Boolean(y.ghost),
     ) &&
     listEq(
       a.polylines,
       b.polylines,
       (x, y) =>
         Boolean(x.preview) === Boolean(y.preview) &&
+        Boolean(x.ghost) === Boolean(y.ghost) &&
         Boolean(x.closed) === Boolean(y.closed) &&
         listEq(x.points, y.points, vecEq),
     ) &&
@@ -130,7 +136,8 @@ function solidEq(a: WorldSolidMesh, b: WorldSolidMesh): boolean {
     (a.mesh === b.mesh &&
       a.handleId === b.handleId &&
       a.featureId === b.featureId &&
-      Boolean(a.preview) === Boolean(b.preview))
+      Boolean(a.preview) === Boolean(b.preview) &&
+      Boolean(a.ghost) === Boolean(b.ghost))
   );
 }
 

@@ -51,6 +51,10 @@ export type WorldSolidMesh = {
   readonly featureId: string | null;
   readonly mesh: WorldSolidMeshData;
   readonly preview?: boolean | undefined;
+  /** Document body node this mesh draws (lets the mode view hide or ghost it). */
+  readonly bodyId?: string | undefined;
+  /** Drawn as a faint ghost (an other-mode body the user turned back on); never picked. */
+  readonly ghost?: boolean | undefined;
 };
 
 export type ModelSelectionRef = {

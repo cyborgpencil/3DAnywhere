@@ -9,6 +9,7 @@ import {
 import type { AppRuntime } from '../runtime';
 import { getActivePlaneFrame } from '../sketchProjection';
 import { lookAtSketchFrame } from '../sketchViewCubeHandlers';
+import { useModeView } from '../modeView/useModeView';
 import { buildOutlinerActions } from './outlinerActions';
 
 export type OutlinerWorkspacePanelProps = {
@@ -111,7 +112,11 @@ function bindHeaderDrag(
 
 /** Lazy-loaded Outliner panel wired to document tree rows and actions. */
 export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): ReactElement {
-  const rows = useMemo(() => buildOutlinerRows(props.doc, props.search), [props.doc, props.search]);
+  const modeView = useModeView(props.runtime);
+  const rows = useMemo(
+    () => buildOutlinerRows(props.doc, props.search, modeView),
+    [props.doc, props.search, modeView],
+  );
   const actions = buildOutlinerActions({
     runtime: props.runtime,
     selectedId: props.selectedId,

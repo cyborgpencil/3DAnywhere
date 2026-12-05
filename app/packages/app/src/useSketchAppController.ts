@@ -363,6 +363,9 @@ function useControllerWorkspaces(
   const cancelHatchRef = useRef<() => boolean>(() => false);
   const split = useSplitControllerFor(runtime, rt.doc, modelUi, outliner, showToast, cancelMoveRef);
   const uiMode = resolveUiMode(rt.doc.activeSketchId, modelUi, split);
+  useEffect(() => {
+    runtime.modeView.setMode(uiMode);
+  }, [runtime, uiMode]);
   const files = useFileWorkspace(runtime, showToast, outliner.selectedNodeId, uiMode, (target) => {
     split.cancelSplit();
     cancelMoveRef.current();

@@ -20,12 +20,15 @@ export type WorldLineSeg = {
   readonly start: Vec3;
   readonly end: Vec3;
   readonly preview?: boolean | undefined;
+  /** Faint ghost line of an other-mode sketch the user turned back on. */
+  readonly ghost?: boolean | undefined;
 };
 
 export type WorldPolyline = {
   readonly points: readonly Vec3[];
   readonly preview?: boolean | undefined;
   readonly closed?: boolean | undefined;
+  readonly ghost?: boolean | undefined;
 };
 
 export type WorldPointMark = {
@@ -121,6 +124,11 @@ export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
       className={`world-view${props.visible ? ' world-view--active' : ''}`}
       data-testid="world-view-canvas"
       data-solid-count={props.solids?.length ?? 0}
+      data-ghost-solids={props.solids?.filter((solid) => solid.ghost).length ?? 0}
+      data-ghost-lines={
+        props.lines.filter((line) => line.ghost).length +
+        props.polylines.filter((poly) => poly.ghost).length
+      }
       data-tool-preview={props.toolPreview?.tone ?? 'none'}
       data-tool-preview-meshes={props.toolPreview?.meshes.length ?? 0}
       data-select-mode={props.selectMode ?? 'body'}

@@ -9,13 +9,32 @@ import type { AppRuntime } from './runtime';
 
 let generation = 0;
 let frame = 0;
+const listeners = new Set<() => void>();
+
+function notify(): void {
+  for (const listener of [...listeners]) listener();
+}
+
+/** True from the moment a view snap is scheduled until its last frame (or a cancel). */
+export function isCameraAnimating(): boolean {
+  return frame !== 0;
+}
+
+/** Notified when a snap starts or ends; the test harness publishes it as `cameraAnimating`. */
+export function subscribeCameraAnimation(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
 
 /** Stops an in-flight view snap so a new gesture can take over immediately. */
 export function cancelCameraAnimation(): void {
   generation += 1;
-  if (frame !== 0 && typeof cancelAnimationFrame === 'function') {
-    cancelAnimationFrame(frame);
+  if (frame !== 0) {
+    if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
     frame = 0;
+    notify();
   }
 }
 
@@ -43,8 +62,10 @@ export function animateCameraTo(runtime: AppRuntime, target: CameraState): void 
       return;
     }
     frame = 0;
+    notify();
   };
   frame = requestAnimationFrame(step);
+  notify();
 }
 
 /** Sets the camera at once and stops any in-flight snap, so the snap can't overwrite it later. */

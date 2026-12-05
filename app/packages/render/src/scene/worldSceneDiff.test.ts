@@ -155,4 +155,14 @@ describe('planWorldSceneUpdate', () => {
       planWorldSceneUpdate(withPreview, { ...withPreview, toolPreview: null }).rebuild,
     ).toEqual(['overlay']);
   });
+
+  it('rebuilds the sketch layer when a line turns into a ghost, and solids when a body does', () => {
+    const line = base.lines[0] as (typeof base.lines)[number];
+    expect(
+      planWorldSceneUpdate(base, { ...base, lines: [{ ...line, ghost: true }] }).rebuild,
+    ).toEqual(['sketch']);
+    expect(
+      planWorldSceneUpdate(base, { ...base, solids: [{ ...solid, ghost: true }] }).rebuild,
+    ).toContain('solids');
+  });
 });

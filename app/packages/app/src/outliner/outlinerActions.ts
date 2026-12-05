@@ -6,6 +6,7 @@ import {
   addFolder,
   deleteSketchConstraintCommand,
   duplicateNodeCommand,
+  isOtherModeNode,
   isolateNode,
   moveNode,
   removeNodeCommand,
@@ -50,6 +51,24 @@ function toggleFlag(
   }
 }
 
+/**
+ * Eye on an other-mode object (a sketch in Part, a body in Sketch) ghosts or auto-hides it for
+ * this session only; the document keeps its own `visible` flag, so a user-hidden object is turned
+ * back on first. Returns true when the click was handled here.
+ */
+function toggleOtherModeEye(runtime: AppRuntime, id: NodeId): boolean {
+  const view = runtime.modeView.getSnapshot();
+  const node = runtime.store.getDocument().nodes[id];
+  if (!node || !isOtherModeNode(node, view.mode)) return false;
+  if (!node.visible) {
+    runtime.store.dispatch(setNodeVisibilityCommand(id, true));
+    runtime.modeView.setShown(id, true);
+    return true;
+  }
+  runtime.modeView.setShown(id, !view.shown.has(id));
+  return true;
+}
+
 type OutlinerActions = Pick<
   OutlinerPanelProps,
   | 'onSelect'
@@ -82,6 +101,7 @@ export function buildOutlinerActions(state: OutlinerActionState): OutlinerAction
       state.selectNode(runtime, id);
     },
     onToggleVisible: (id) => {
+      if (toggleOtherModeEye(runtime, id)) return;
       toggleFlag(runtime, id, 'visible', (nodeId, value) => {
         runtime.store.dispatch(setNodeVisibilityCommand(nodeId, value));
       });

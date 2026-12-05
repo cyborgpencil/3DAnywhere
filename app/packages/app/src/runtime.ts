@@ -58,7 +58,9 @@ import {
 import { createRuntimeSolverBridge, type RuntimeSolverState } from './runtimeSolver';
 import { CANVAS_PX_PER_MM, getActivePlaneFrame, projectCanvasToSketch } from './sketchProjection';
 import { createSketchSelection, type SketchSelection } from './sketchSelection';
+import { createModeViewStore, type ModeViewStore } from './modeView/modeViewStore';
 import { cancelCameraAnimation } from './cameraAnimation';
+import { createSequentialIdGenerator } from './sequentialIds';
 import { createViewLockStore } from './viewLockStore';
 
 export { CANVAS_PX_PER_MM, projectCanvasToSketch } from './sketchProjection';
@@ -89,6 +91,8 @@ export type AppRuntime = {
   readonly snapSettings: SnapSettingsStore;
   readonly idleNodeController: IdleNodeController;
   readonly sketchSelection: SketchSelection;
+  /** Other-mode objects the user ghosted with the Outliner eye (session only). */
+  readonly modeView: ModeViewStore;
   readonly solver: ManagedSketchSolver;
   readonly getSolverState: () => RuntimeSolverState;
   readonly subscribeSolverState: (listener: () => void) => Unsubscribe;
@@ -122,14 +126,6 @@ export type CreateAppRuntimeOptions = {
   readonly kernel?: Kernel | undefined;
   readonly useFakeKernel?: boolean | undefined;
 };
-
-function createSequentialIdGenerator(): IdGenerator {
-  let counter = 0;
-  return () => {
-    counter += 1;
-    return `id-${String(counter)}`;
-  };
-}
 
 export const ACTION_TO_TOOL_ID: Readonly<Partial<Record<AppActionId, string>>> = {
   'tool.line': 'sketch.line',
@@ -475,6 +471,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     deleteSelectedIdleNode: deleteIdle,
   });
   const model = attachAppModel(svc.store, options);
+  const modeView = createModeViewStore();
   return {
     store: svc.store,
     registry: svc.registry,
@@ -485,6 +482,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     snapSettings: svc.snapSettings,
     idleNodeController: svc.idleNodeController,
     sketchSelection,
+    modeView,
     solver: svc.solverBridge.solver,
     getSolverState: svc.solverBridge.getState,
     subscribeSolverState: svc.solverBridge.subscribe,
@@ -514,6 +512,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     nextId: () => idGenRef.current(),
     model,
     resetForTest: (resetOptions) => {
+      modeView.reset();
       resetRuntimeForTest(svc, sketchSelection, idGenRef, tracker, resetOptions);
     },
   };

@@ -1,4 +1,5 @@
 import { isContainerNode, type DocumentNode, type NodeId, type ProjectDocument } from '@3da/core';
+import { modeViewTag, type ModeView, type ModeViewTag } from './modeView';
 
 export type OutlinerConstraintRow = {
   readonly id: NodeId;
@@ -17,6 +18,8 @@ export type OutlinerRow = {
   readonly canDelete: boolean;
   readonly canReparent: boolean;
   readonly constraints: readonly OutlinerConstraintRow[];
+  /** `auto-hidden` / `ghosted` for other-mode objects (sketches in Part, bodies in Sketch). */
+  readonly modeTag: ModeViewTag | null;
 };
 
 const DUPLICATABLE = new Set(['component', 'folder', 'sketch']);
@@ -59,6 +62,7 @@ function walkRows(
   parentId: NodeId,
   depth: number,
   rows: OutlinerRow[],
+  view: ModeView | undefined,
 ): void {
   const parent = doc.nodes[parentId];
   if (!parent || !isContainerNode(parent)) {
@@ -74,22 +78,27 @@ function walkRows(
       name: node.name,
       kind: node.kind,
       depth,
-      visible: node.visible,
+      visible: node.visible && modeViewTag(doc, node.id, view) !== 'auto-hidden',
       locked: node.locked,
       parentId: node.parentId,
       canDuplicate: DUPLICATABLE.has(node.kind) && !node.locked,
       canDelete: canDeleteNode(doc, node),
       canReparent: !node.locked && node.parentId !== null,
       constraints: constraintRows(node),
+      modeTag: modeViewTag(doc, node.id, view),
     });
     if (isContainerNode(node)) {
-      walkRows(doc, node.id, depth + 1, rows);
+      walkRows(doc, node.id, depth + 1, rows, view);
     }
   }
 }
 
 /** Flattens the document tree for the Outliner, optionally filtered by name search. */
-export function buildOutlinerRows(doc: ProjectDocument, search = ''): readonly OutlinerRow[] {
+export function buildOutlinerRows(
+  doc: ProjectDocument,
+  search = '',
+  view?: ModeView,
+): readonly OutlinerRow[] {
   const rows: OutlinerRow[] = [];
   const root = doc.nodes[doc.rootAssemblyId];
   if (root) {
@@ -105,8 +114,9 @@ export function buildOutlinerRows(doc: ProjectDocument, search = ''): readonly O
       canDelete: false,
       canReparent: false,
       constraints: [],
+      modeTag: null,
     });
-    walkRows(doc, root.id, 1, rows);
+    walkRows(doc, root.id, 1, rows, view);
   }
   const query = search.trim().toLowerCase();
   if (query.length === 0) {

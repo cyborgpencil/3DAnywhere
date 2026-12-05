@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import type { WorldSolidMesh } from '@3da/render';
+import { applyModeViewToSolids, modeViewFor } from './modeViewScene';
+
+function solid(handleId: string, bodyId: string | undefined, preview = false): WorldSolidMesh {
+  return {
+    handleId,
+    featureId: null,
+    mesh: {
+      positionsMm: new Float32Array(9),
+      normals: new Float32Array(9),
+      indices: new Uint32Array([0, 1, 2]),
+      triangleCount: 1,
+    },
+    preview,
+    bodyId,
+  };
+}
+
+describe('modeViewScene', () => {
+  const a = solid('ha', 'body-a');
+  const b = solid('hb', 'body-b');
+
+  it('draws every body in Part', () => {
+    const view = { mode: 'part', shown: new Set<string>() } as const;
+    expect(applyModeViewToSolids([a, b], view)).toEqual([a, b]);
+  });
+
+  it('auto-hides bodies in Sketch and draws only ghosted ones, marked ghost', () => {
+    const none = applyModeViewToSolids([a, b], { mode: 'sketch', shown: new Set() });
+    expect(none).toEqual([]);
+    const one = applyModeViewToSolids([a, b], { mode: 'sketch', shown: new Set(['body-b']) });
+    expect(one).toHaveLength(1);
+    expect(one[0]).toMatchObject({ handleId: 'hb', ghost: true });
+  });
+
+  it('keeps tool previews and drops bodies without a node in Sketch', () => {
+    const preview = solid('hp', undefined, true);
+    const orphan = solid('ho', undefined);
+    const out = applyModeViewToSolids([preview, orphan, a], {
+      mode: 'sketch',
+      shown: new Set(['body-a']),
+    });
+    expect(out.map((s) => s.handleId)).toEqual(['hp', 'ha']);
+    expect(out[0]?.ghost).toBeUndefined();
+  });
+
+  it('ignores ghosts left over from the other mode', () => {
+    const stale = { mode: 'part', shown: new Set(['x']) } as const;
+    expect(modeViewFor(stale, 'sketch').shown.size).toBe(0);
+    expect(modeViewFor(stale, 'part')).toBe(stale);
+  });
+});
