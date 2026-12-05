@@ -237,6 +237,8 @@ function applySolidHits(
 export type SelectLayerOptions = {
   readonly allowBodyDoubleClick?: boolean | undefined;
   readonly onEditFeature?: ((featureId: NodeId) => void) | undefined;
+  /** Hides selection hover and picks while the canvas context menu is open. */
+  readonly suppressed?: boolean | undefined;
 };
 
 function createSelectLayerRenderer(v: ModelViewBindings) {
@@ -254,6 +256,7 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
     return (
       <ModelSelectChrome
         selectEnabled={v.selectEnabled}
+        suppressed={options?.suppressed ?? false}
         moveGizmo={v.moveGizmo}
         extrudeHandle={v.extrudeHandle}
         extrudeRegionPick={v.extrudeRegionPick}

@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from 'react';
 import type { ParamFieldState, ParamSchema } from '@3da/core';
+import type { LongPressFeedback } from '@3da/input';
 import type { TimelineStripProps } from '../model';
 import type { SketchLayersSectionProps } from '../model/SketchLayersSection';
 import type { NumberPadKey, NumberPadState } from '../numberpad';
@@ -35,6 +36,12 @@ export type ActiveToolPanelProps = {
   readonly onCancel: () => void;
   readonly onOpenField: (key: string) => void;
   readonly onSelectOption?: ((key: string, value: string) => void) | undefined;
+};
+
+export type ContextMenuAnchor = {
+  readonly x: number;
+  readonly y: number;
+  readonly coarse?: boolean | undefined;
 };
 
 export type MoveUiChromeState = {
@@ -73,9 +80,10 @@ export type SketchScreenProps = Omit<
   readonly popupCollapsed?: boolean | undefined;
   readonly onExpandPopup?: (() => void) | undefined;
   readonly canvasCursor?: CanvasCursorKind | undefined;
-  readonly contextMenuPos?: { readonly x: number; readonly y: number } | null | undefined;
+  readonly contextMenuPos?: ContextMenuAnchor | null | undefined;
   readonly onCanvasContextMenu?:
-    ((pos: { readonly x: number; readonly y: number }) => void) | undefined;
+    ((pos: { readonly x: number; readonly y: number }, coarse?: boolean) => void) | undefined;
+  readonly longPressFeedback?: LongPressFeedback | null | undefined;
   readonly onCloseContextMenu?: (() => void) | undefined;
   readonly onFitAll?: (() => void) | undefined;
   readonly kernelError?: string | null | undefined;

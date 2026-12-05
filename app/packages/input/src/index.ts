@@ -6,7 +6,24 @@ export type {
   RawWheelSample,
 } from './pointer/types';
 
-export { attachCanvasInput, type AttachCanvasInputOptions } from './pointer/attachInput';
+export {
+  attachCanvasInput,
+  type AttachCanvasInputOptions,
+  type AttachCanvasLongPressOptions,
+} from './pointer/attachInput';
+
+export {
+  LONG_PRESS_CONTEXTMENU_SUPPRESS_MS,
+  LONG_PRESS_FEEDBACK_DELAY_MS,
+  LONG_PRESS_HOLD_MS,
+  LONG_PRESS_MAX_TRAVEL_PX,
+  createLongPressRecognizer,
+  type LongPressEvent,
+  type LongPressFeedback,
+  type LongPressRecognizer,
+  type LongPressRecognizerOptions,
+  type LongPressTimerApi,
+} from './gestures/longPress';
 
 export {
   DEFAULT_DOUBLE_TAP_DISTANCE_PX,

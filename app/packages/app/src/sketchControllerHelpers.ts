@@ -10,6 +10,7 @@ import { setGridShown, setSnapEnabled, toggleSnapType, type SnapTypeKey } from '
 import type {
   BackAction,
   BottomTabItem,
+  ContextMenuAnchor,
   OpenMenuKind,
   SketchScreenProps,
   ToastMessage,
@@ -457,10 +458,7 @@ export function buildPanelAndDialogProps(deps: {
 export function useUiOverlayState() {
   const [openMenu, setOpenMenu] = useState<OpenMenuKind>('none');
   const [popupCollapsed, setPopupCollapsed] = useState(false);
-  const [contextMenuPos, setContextMenuPos] = useState<{
-    readonly x: number;
-    readonly y: number;
-  } | null>(null);
+  const [contextMenuPos, setContextMenuPos] = useState<ContextMenuAnchor | null>(null);
   const [pendingLeave, setPendingLeave] = useState<PendingLeave>(null);
   const [leaveAppPromptOpen, setLeaveAppPromptOpen] = useState(false);
   const [buttonHint, setButtonHint] = useState<string | null>(null);

@@ -52,6 +52,11 @@ export type LayoutRegions = {
 
 export type TooltipPlacement = 'left' | 'right' | 'top' | 'bottom';
 
+export const COARSE_MENU_OFFSET_Y = 56;
+export const FOLD_BREAKPOINT_WIDTH = 1000;
+
+export type CoarseContextMenuPlacement = 'above' | 'below';
+
 function clampNumber(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
@@ -78,6 +83,49 @@ export function clampContextMenuPosition(
     x: Math.round(clampNumber(pos.x, margin, maxX)),
     y: Math.round(clampNumber(pos.y, margin, maxY)),
   };
+}
+
+/**
+ * Places a coarse-pointer (touch/pen) context menu 56 px above the press point (or 56 px below
+ * when there is no room above), centred horizontally, clamped inside the press half of the fold
+ * crease (< 1000 px wide), 8 px clear of both side rails (78 px) and the window edges.
+ */
+export function computeCoarseContextMenuPosition(
+  press: { readonly x: number; readonly y: number },
+  size: { readonly width: number; readonly height: number },
+  viewport: ViewportSize,
+): { readonly x: number; readonly y: number; readonly placement: CoarseContextMenuPlacement } {
+  const margin = 8;
+  const railEndX = RAIL_EDGE_INSET + RAIL_WIDTH;
+  const leftBound = railEndX + margin;
+  const rightBound = viewport.width - railEndX - margin;
+  const windowMaxX = Math.max(margin, viewport.width - size.width - margin);
+  const desiredX = press.x - size.width / 2;
+
+  let minX = Math.min(windowMaxX, leftBound);
+  let maxX = Math.max(minX, Math.min(windowMaxX, rightBound - size.width));
+
+  if (viewport.width < FOLD_BREAKPOINT_WIDTH) {
+    const creaseX = viewport.width / 2;
+    if (press.x < creaseX) {
+      const halfMax = Math.min(windowMaxX, creaseX - margin - size.width);
+      minX = Math.min(leftBound, Math.max(margin, halfMax));
+      maxX = Math.max(minX, halfMax);
+    } else {
+      const halfMin = Math.min(windowMaxX, creaseX + margin);
+      minX = halfMin;
+      maxX = Math.max(minX, Math.min(windowMaxX, rightBound - size.width));
+    }
+  }
+
+  const x = Math.round(clampNumber(desiredX, minX, maxX));
+  const maxY = Math.max(margin, viewport.height - size.height - margin);
+  const aboveY = press.y - COARSE_MENU_OFFSET_Y - size.height;
+  if (aboveY >= margin) {
+    return { x, y: Math.round(clampNumber(aboveY, margin, maxY)), placement: 'above' };
+  }
+  const belowY = press.y + COARSE_MENU_OFFSET_Y;
+  return { x, y: Math.round(clampNumber(belowY, margin, maxY)), placement: 'below' };
 }
 
 /** Places a desktop tooltip beside rail buttons or above/below other controls within the window. */

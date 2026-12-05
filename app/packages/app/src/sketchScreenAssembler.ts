@@ -86,12 +86,12 @@ function canvasContextBindings(
   chrome: AssembleSketchScreenDeps['chrome'],
 ): Pick<SketchScreenProps, 'onCanvasContextMenu' | 'cursorReadout' | 'contextActions'> {
   return {
-    onCanvasContextMenu: (pos) => {
+    onCanvasContextMenu: (pos, coarse = false) => {
       deps.runtime.idleNodeController.dismissPendingBlockedFix();
       ui.setButtonHint(null);
       deps.step2.clearSelection();
       ui.setContextTarget(classifyContextTarget(desktop, pos));
-      ui.setContextMenuPos(pos);
+      ui.setContextMenuPos(coarse ? { ...pos, coarse: true } : pos);
       ui.setOpenMenu('canvas-context');
     },
     cursorReadout: chrome.cursorReadout,

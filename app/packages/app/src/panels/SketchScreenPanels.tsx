@@ -111,6 +111,7 @@ function renderCanvasContextOverlay(props: SketchScreenPanelsProps): ReactElemen
       <LazyCanvasContextMenu
         position={props.contextMenuPos}
         viewport={props.viewport}
+        coarse={props.contextMenuPos.coarse}
         canUndo={props.canUndo}
         canRedo={props.canRedo}
         hasActiveTool={

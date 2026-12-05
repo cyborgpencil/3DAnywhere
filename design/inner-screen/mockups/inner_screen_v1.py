@@ -39,17 +39,16 @@ page('inner-01-part-select', 'inner-01-part-select.base.png',
      f'<div class="card selbar" data-frame="selection-bar"><div class="seg">{seg1}</div><div class="seg">{seg2}</div></div>')
 
 # inner-02: long-press (450 ms, at most 8 px travel) on the canvas with no drawing tool = right-click.
-# The ring closes around the finger, then the menu opens above the finger, centred on it and kept inside
-# the finger's half of the fold (crease + 8 px to the rail - 8 px). Shortcut hints are hidden on touch.
+# The ring closes around the finger while it is held (from 150 ms) and clears when the menu opens; the frame
+# shows the open state: the menu above the finger, centred on it and kept inside the finger's half of the fold
+# (crease + 8 px to the rail - 8 px), the finger still down. Shortcut hints are hidden on touch.
 fx, fy = 560, 500
 mw, mh = 220, 6 * 44 + 2 * 9 + 12
 mx = max(CREASE + 8, min(W - 86 - mw, fx - mw // 2))
 my = fy - 56 - mh
-items = ['<div class="mi">Undo</div>', '<div class="mi dis">Redo</div>', '<div class="mi">Fit all</div>', '<div class="sep"></div>',
+items = ['<div class="mi dis">Undo</div>', '<div class="mi dis">Redo</div>', '<div class="mi">Fit all</div>', '<div class="sep"></div>',
          '<div class="mi dis">Paste</div>', '<div class="sep"></div>', '<div class="mi">Toggle grid</div>', '<div class="mi">Toggle snap</div>']
 finger = f'''<svg style="position:absolute;inset:0" width="{W}" height="{H}">
-<circle cx="{fx}" cy="{fy}" r="30" fill="none" stroke="#2ec4c6" stroke-width="3"/>
-<circle cx="{fx}" cy="{fy}" r="30" fill="#2ec4c614"/>
 <ellipse cx="{fx + 6}" cy="{fy + 18}" rx="26" ry="32" fill="#ffffff14" stroke="#ffffff40" stroke-width="1.5"/></svg>'''
 page('inner-02-long-press-menu', 'inner-02-long-press-menu.base.png',
      finger + f'<div class="card menu" style="left:{mx}px;top:{my}px">{"".join(items)}</div>')

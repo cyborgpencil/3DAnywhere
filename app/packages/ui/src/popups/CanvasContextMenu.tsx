@@ -1,11 +1,23 @@
-import { useEffect, useRef, type ReactElement } from 'react';
-import { clampContextMenuPosition, type ViewportSize } from '../shell/layout';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type RefObject,
+} from 'react';
+import {
+  clampContextMenuPosition,
+  computeCoarseContextMenuPosition,
+  type ViewportSize,
+} from '../shell/layout';
 import { handleMenuKeyDown, useDialogAutoFocus } from './dialogHooks';
 import './popups.css';
 
 export type CanvasContextMenuProps = {
   readonly position: { readonly x: number; readonly y: number };
   readonly viewport: ViewportSize;
+  readonly coarse?: boolean | undefined;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   readonly hasActiveTool: boolean;
@@ -42,6 +54,7 @@ function ContextMenuButton({
   testId,
   label,
   shortcut,
+  hideShortcut,
   disabled,
   tooltip,
   onClose,
@@ -50,6 +63,7 @@ function ContextMenuButton({
   readonly testId: string;
   readonly label: string;
   readonly shortcut?: string | undefined;
+  readonly hideShortcut?: boolean | undefined;
   readonly disabled?: boolean | undefined;
   readonly tooltip?: string | undefined;
   readonly onClose: () => void;
@@ -69,15 +83,50 @@ function ContextMenuButton({
       }}
     >
       <span>{label}</span>
-      {shortcut ? <span>{shortcut}</span> : null}
+      {shortcut && !hideShortcut ? <span>{shortcut}</span> : null}
     </button>
   );
 }
 
-/** Desktop empty-canvas context menu (Undo, Redo, Fit all, and Leave tool while a tool is on). */
+function estimateCoarseMenuSize(props: CanvasContextMenuProps): {
+  readonly width: number;
+  readonly height: number;
+} {
+  if (props.contextActions?.target === 'selection') {
+    const rows = props.contextActions.sketchOnFace ? 8 : 7;
+    return { width: 196, height: rows * 44 + 10 };
+  }
+  const rows = 3 + (props.contextActions ? 3 : 0) + (props.hasActiveTool ? 1 : 0);
+  const seps = 1 + (props.hasActiveTool ? 1 : 0);
+  return { width: 196, height: rows * 44 + seps * 7 + 10 };
+}
+
+function useCoarseMenuSize(
+  menuRef: RefObject<HTMLDivElement | null>,
+  props: CanvasContextMenuProps,
+): { readonly width: number; readonly height: number } {
+  const [measured, setMeasured] = useState<{
+    readonly width: number;
+    readonly height: number;
+  } | null>(null);
+  useLayoutEffect(() => {
+    if (!props.coarse || !menuRef.current) return;
+    const width = menuRef.current.offsetWidth;
+    const height = menuRef.current.offsetHeight;
+    if (width > 0 && height > 0) {
+      setMeasured((prev) =>
+        prev?.width === width && prev.height === height ? prev : { width, height },
+      );
+    }
+  }, [menuRef, props.coarse, props.hasActiveTool, props.contextActions?.target]);
+  return measured ?? estimateCoarseMenuSize(props);
+}
+
+/** Canvas context menu (mouse right-click or touch/pen long-press). */
 export function CanvasContextMenu(props: CanvasContextMenuProps): ReactElement {
   const menuRef = useRef<HTMLDivElement>(null);
   useDialogAutoFocus(menuRef, { onEscape: props.onClose });
+  const coarseSize = useCoarseMenuSize(menuRef, props);
 
   useEffect(() => {
     const onOutsidePointerDown = (event: PointerEvent): void => {
@@ -97,11 +146,16 @@ export function CanvasContextMenu(props: CanvasContextMenuProps): ReactElement {
   }, [props]);
 
   const selectionHeight = props.contextActions?.sketchOnFace ? 316 : 280;
-  const pos = clampContextMenuPosition(
-    props.position,
-    { width: 220, height: props.contextActions?.target === 'selection' ? selectionHeight : 248 },
-    props.viewport,
-  );
+  const pos = props.coarse
+    ? computeCoarseContextMenuPosition(props.position, coarseSize, props.viewport)
+    : clampContextMenuPosition(
+        props.position,
+        {
+          width: 220,
+          height: props.contextActions?.target === 'selection' ? selectionHeight : 248,
+        },
+        props.viewport,
+      );
 
   return (
     <div
@@ -109,7 +163,8 @@ export function CanvasContextMenu(props: CanvasContextMenuProps): ReactElement {
       role="menu"
       aria-label="Canvas actions"
       tabIndex={-1}
-      className="cmenu"
+      className={`cmenu${props.coarse ? ' cmenu--coarse' : ''}`}
+      data-coarse={props.coarse ? 'true' : undefined}
       style={{ left: `${String(pos.x)}px`, top: `${String(pos.y)}px` }}
       data-testid="canvas-context-menu"
       onContextMenu={(e) => {
@@ -120,15 +175,21 @@ export function CanvasContextMenu(props: CanvasContextMenuProps): ReactElement {
       }}
     >
       {props.contextActions?.target === 'selection' ? (
-        <SelectionContextItems {...props} actions={props.contextActions} />
+        <SelectionContextItems
+          onClose={props.onClose}
+          actions={props.contextActions}
+          hideShortcuts={props.coarse}
+        />
       ) : (
-        <CanvasContextItems {...props} />
+        <CanvasContextItems {...props} hideShortcuts={props.coarse} />
       )}
     </div>
   );
 }
 
-function CanvasContextItems(props: CanvasContextMenuProps): ReactElement {
+function CanvasContextItems(
+  props: CanvasContextMenuProps & { readonly hideShortcuts?: boolean | undefined },
+): ReactElement {
   const actions = props.contextActions;
   return (
     <>
@@ -136,6 +197,7 @@ function CanvasContextItems(props: CanvasContextMenuProps): ReactElement {
         testId="canvas-ctx-undo"
         label="Undo"
         shortcut="Ctrl+Z"
+        hideShortcut={props.hideShortcuts}
         disabled={!props.canUndo}
         onClose={props.onClose}
         onSelect={props.onUndo}
@@ -144,6 +206,7 @@ function CanvasContextItems(props: CanvasContextMenuProps): ReactElement {
         testId="canvas-ctx-redo"
         label="Redo"
         shortcut="Ctrl+Y"
+        hideShortcut={props.hideShortcuts}
         disabled={!props.canRedo}
         onClose={props.onClose}
         onSelect={props.onRedo}
@@ -153,6 +216,7 @@ function CanvasContextItems(props: CanvasContextMenuProps): ReactElement {
         testId="canvas-ctx-fit-all"
         label="Fit all"
         shortcut="F"
+        hideShortcut={props.hideShortcuts}
         onClose={props.onClose}
         onSelect={props.onFitAll}
       />
@@ -162,6 +226,7 @@ function CanvasContextItems(props: CanvasContextMenuProps): ReactElement {
             testId="canvas-ctx-paste"
             label="Paste"
             shortcut="Ctrl+V"
+            hideShortcut={props.hideShortcuts}
             disabled={!actions.canPaste}
             onClose={props.onClose}
             onSelect={actions.onPaste}
@@ -170,6 +235,7 @@ function CanvasContextItems(props: CanvasContextMenuProps): ReactElement {
             testId="canvas-ctx-toggle-grid"
             label="Toggle grid"
             shortcut="Shift+G"
+            hideShortcut={props.hideShortcuts}
             onClose={props.onClose}
             onSelect={actions.onToggleGrid}
           />
@@ -177,6 +243,7 @@ function CanvasContextItems(props: CanvasContextMenuProps): ReactElement {
             testId="canvas-ctx-toggle-snap"
             label="Toggle snap"
             shortcut="Shift+S"
+            hideShortcut={props.hideShortcuts}
             onClose={props.onClose}
             onSelect={actions.onToggleSnap}
           />
@@ -189,6 +256,7 @@ function CanvasContextItems(props: CanvasContextMenuProps): ReactElement {
             testId="canvas-ctx-leave-tool"
             label="Leave tool"
             shortcut="Esc"
+            hideShortcut={props.hideShortcuts}
             onClose={props.onClose}
             onSelect={props.onLeaveTool}
           />
@@ -201,8 +269,9 @@ function CanvasContextItems(props: CanvasContextMenuProps): ReactElement {
 function SelectionContextItems(props: {
   readonly onClose: () => void;
   readonly actions: CanvasContextActions;
+  readonly hideShortcuts?: boolean | undefined;
 }): ReactElement {
-  const { actions } = props;
+  const { actions, hideShortcuts } = props;
   return (
     <>
       {actions.sketchOnFace ? (
@@ -210,6 +279,7 @@ function SelectionContextItems(props: {
           testId="canvas-ctx-sketch-on-face"
           label="New sketch on face"
           shortcut="S"
+          hideShortcut={hideShortcuts}
           disabled={!actions.sketchOnFace.enabled}
           tooltip={
             actions.sketchOnFace.enabled ? 'New sketch on face (S)' : actions.sketchOnFace.reason
@@ -221,6 +291,7 @@ function SelectionContextItems(props: {
       <ContextMenuButton
         testId="canvas-ctx-move"
         label="Move"
+        hideShortcut={hideShortcuts}
         onClose={props.onClose}
         onSelect={actions.onMove}
       />
@@ -228,6 +299,7 @@ function SelectionContextItems(props: {
         testId="canvas-ctx-duplicate"
         label="Duplicate"
         shortcut="Ctrl+D"
+        hideShortcut={hideShortcuts}
         onClose={props.onClose}
         onSelect={actions.onDuplicate}
       />
@@ -235,6 +307,7 @@ function SelectionContextItems(props: {
         testId="canvas-ctx-copy"
         label="Copy"
         shortcut="Ctrl+C"
+        hideShortcut={hideShortcuts}
         onClose={props.onClose}
         onSelect={actions.onCopy}
       />
@@ -242,6 +315,7 @@ function SelectionContextItems(props: {
         testId="canvas-ctx-paste"
         label="Paste"
         shortcut="Ctrl+V"
+        hideShortcut={hideShortcuts}
         disabled={!actions.canPaste}
         onClose={props.onClose}
         onSelect={actions.onPaste}
@@ -250,12 +324,14 @@ function SelectionContextItems(props: {
         testId="canvas-ctx-construct"
         label="Construct"
         shortcut="K"
+        hideShortcut={hideShortcuts}
         onClose={props.onClose}
         onSelect={actions.onConstruct}
       />
       <ContextMenuButton
         testId="canvas-ctx-hide"
         label="Hide"
+        hideShortcut={hideShortcuts}
         onClose={props.onClose}
         onSelect={actions.onHide}
       />
@@ -263,6 +339,7 @@ function SelectionContextItems(props: {
         testId="canvas-ctx-delete"
         label="Delete"
         shortcut="Del"
+        hideShortcut={hideShortcuts}
         onClose={props.onClose}
         onSelect={actions.onDelete}
       />

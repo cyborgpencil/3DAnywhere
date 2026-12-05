@@ -124,6 +124,21 @@ export async function createTouchDriver(page: Page): Promise<InputDriver> {
       const center = await resolveCanvasPoint(page, centerOffset);
       await dispatchTwoFingerPinch(cdp, center, scaleOut);
     },
+    longPress: async (offset: CanvasOffset, holdMs = 520) => {
+      const pt = await resolveCanvasPoint(page, offset);
+      await dispatchTouch(cdp, 'touchStart', [{ x: pt.x, y: pt.y, id: 4 }]);
+      await page.waitForTimeout(holdMs);
+      await dispatchTouch(cdp, 'touchEnd', []);
+    },
+    pressMoveHold: async (from: CanvasOffset, to: CanvasOffset, holdMs = 520) => {
+      const start = await resolveCanvasPoint(page, from);
+      const end = await resolveCanvasPoint(page, to);
+      await dispatchTouch(cdp, 'touchStart', [{ x: start.x, y: start.y, id: 5 }]);
+      await page.waitForTimeout(60);
+      await dispatchTouch(cdp, 'touchMove', [{ x: end.x, y: end.y, id: 5 }]);
+      await page.waitForTimeout(holdMs);
+      await dispatchTouch(cdp, 'touchEnd', []);
+    },
     dispose: async () => {
       await cdp.detach();
     },
