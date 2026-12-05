@@ -262,7 +262,8 @@ The Phase 0 gate numbers in `DEV-WORKFLOW.md` §6 (cold start, ten-feature rebui
 - **Responsiveness:** INP ≤ 200 ms (p75). **Desktop (owner, 2026-12-02): 60 fps at 100k triangles, p95 frame time ≤ 16.7 ms** for orbit, pan and playback. **Inner screen: 30 fps at 50k triangles** _(guess; open until a real-device run)_.
 - **Load, two caps:** **initial-load JS ≤ 512,000 B gzipped** (unchanged; raising it needs a reason recorded in the PR) and **total precached JS ≤ 900,000 B gzipped** (owner-approved 2026-12-03). Initial-load JS is the entry chunk and every chunk it imports statically; the kernel worker script (about 127 KB) starts on the first Part-mode entry or kernel use (owner-approved 2026-12-04), so it counts only toward the total. Dynamic imports are lazy and count only toward the total. On 2026-12-02 the entry graph plus the worker measured 509,236 B and the total 511,816 B (the 2.6 KB difference was the dynamically imported service-worker registration helper and two stub chunks); after plugin-refactor slices 1 to 6 (2026-12-04) they measured 325,077 B and 520,651 B, and with the kernel worker started on first use they measure **198,292 B** and **521,180 B** (§16 has the history). The spike diagnostics page's own entry (`spike-*.js`) is counted in neither (§18 item 22).
 - **WASM:** each file stays under 24 MiB raw (hosting rule, §18 item 23); total WASM ≤ **12 MB gzipped** _(guess)_. Today about 7.4 MB gzipped.
-- **Rebuild and pick:** scene rebuild after one feature edit ≤ **100 ms** main-thread time at 50k triangles; pick or hover ≤ **4 ms** per query at 200k triangles; no main-thread task longer than 50 ms during playback or simulation _(all guesses)_.
+- **Sketch solver on the main thread (set 2026-12-05, §19.3 and §19.9):** a solve that runs on every pointer move stays under **30% of the frame (5 ms) median and 60% (10 ms) p95** on the reference phone, or the solver moves to a worker. Measured on the VM: ordinary drag solve 1.9 ms median at 250 entities; blocked-move check 4.6 ms at 100 entities and 14 ms at 250 _(guess, not enforced in CI)_.
+- **Rebuild and pick:** scene rebuild after one feature edit ≤ **100 ms** main-thread time at 50k triangles; pick or hover ≤ **4 ms** per query at 200k triangles (measured 0.17 ms at 500k with BVH picking, 2026-12-05); no main-thread task longer than 50 ms during playback or simulation _(all guesses)_.
 - **Mesh:** warn at **500k** triangles; hard cap **2 million** (same as the import cap) _(guess)_. Drop tessellation quality before hitting the memory ceiling.
 - **Memory:** the OCCT worker stays under the Phase 0 figure (under about 300 MiB; confirmed, `DEV-WORKFLOW.md` §6). A compute worker (CAM, simulation) stays under 150 MiB and the whole tab under 600 MiB _(guesses)_. If the tab is close to being killed, keep last-good geometry, show the out-of-memory error, and offer to export.
 - **Cancel latency** of a compute-worker job ≤ 100 ms _(guess)_.
@@ -570,7 +571,7 @@ Good foundation for editing; **not good enough yet for animation, simulation or 
 6. **One OCCT worker serialises everything**; cancel is only checked before and after an operation (`kernel/src/occt-worker/kernelDispatch.ts`), so a running WASM call cannot be interrupted. Hard cancel is `terminate()` plus re-init (spike: cold 1.3 s, warm 259 ms).
 7. **The sketch solver runs on the main thread** (`app/src/runtimeSolver.ts`).
 8. **No code splitting at all**, and the old budget summed every chunk including the kernel worker (the split in 19.3 step 2 is now built; the first lazy feature chunk, SVG import/export, landed 2026-12-04).
-9. **Nothing in CI measures frame, pick or rebuild time**, and nothing asserts `crossOriginIsolated` after an offline reload.
+9. **Nothing in CI measured frame, pick or rebuild time at this review (the harness in §19.9 now does)**, and nothing asserts `crossOriginIsolated` after an offline reload.
 10. **The document has no time or pose concept**; Move is a kernel-replayed timeline feature.
 
 **Bundle composition (measured gzip, `5704000`):** `main` 275,551 B (three.js is the largest part, plus app code, UI, io, fflate); `src` 106,773 B (react-dom, sketch, planegcs glue, core, immer); kernel `worker` 126,912 B (replicad and OCCT glue); about 2.6 KB of helpers; total 511,816 B. WASM: OCCT 22.9 MB raw, 7.26 MB gzipped; planegcs 484 KB raw, 174 KB gzipped.
@@ -626,7 +627,7 @@ What is left in the entry graph is what must run synchronously or at first paint
 3. Callers moved one at a time: committed-document solves first (they can land a frame later), then tool previews (show the last good preview until the reply), then the idle drag last (it needs latest-wins coalescing per frame and must keep the blocked-move check exact).
 4. The worker script would count toward initial-load JS if it starts at launch, so the 82 KB does not disappear from the budget unless the solver starts on first sketch use, which is a startup-timing change for the owner, as the kernel worker's move to first use was (owner-approved 2026-12-04).
 
-Guess: worth doing only if the harness shows drag solves taking a real share of the 16.7 ms frame on the reference phones (threshold to set with the owner); until then the solver stays on the main thread.
+**Threshold (set 2026-12-05 from the §19.9 numbers, guess approved by the project agent; numbers in §16):** the solver moves to a worker when a solve that runs on every pointer move takes more than **30% of the 16.7 ms frame (5 ms) median or 60% (10 ms) p95** on the reference phone. **Result today:** ordinary solves and drags stay on the main thread (about 12% of a frame at 250 entities on the VM; the phone is guessed at 2 to 3 times slower, which is still under the line). The blocked-move check is over the line from about 100 entities, so its first fix is to run the blocker search at most once per 50 ms and only when the target changed (latest wins), then re-measure; build the worker only if the throttled search still crosses the threshold on the phone. A phone run of `npm run perf:fixtures` replaces the 2 to 3 times guess.
 
 ### 19.4 Languages and heavy compute (owner, 2026-12-02)
 
@@ -657,15 +658,25 @@ No GPU or phone run of the app (the harness numbers in 19.9 use software WebGL o
 - three.js `WebGPURenderer`: https://threejs.org/manual/pages/webgpurenderer ; `BatchedMesh`: https://threejs.org/docs/pages/BatchedMesh.html ; instancing versus batching measurement: https://3d-asset.com/guides/instancedmesh-vs-merged-geometry-vs-batchedmesh/ ; BVH picking: https://github.com/gkjohnson/three-mesh-bvh/
 - OpenCAMLib: https://github.com/aewallin/opencamlib ; Manifold: https://manifoldcad.org/docs/jsapi/documents/Using_Manifold.html ; Clipper WASM port: https://github.com/xaviergonz/js-angusj-clipper/
 
-### 19.9 First recorded harness numbers (2026-12-02)
+### 19.9 Recorded harness numbers (2026-12-05)
 
-Headless Chromium with software WebGL and Node 24 on a shared 8-core Linux VM, so these are for trend and comparison only; a real GPU and a phone will differ. Recorded by `npm run perf:fixtures` and `npm run perf:frame`; nothing is enforced.
+Headless Chromium with software WebGL and Node 24 on a shared 8-core Linux VM (load average about 4 from other jobs, so these are upper bounds), at `main` `c57d577`. Each cell is the median of three runs of `npm run perf:fixtures` and `npm run perf:frame`. A real GPU and a phone will differ, so the numbers serve for trend and comparison; nothing is enforced.
 
-| Triangles | Scene rebuild, CPU only | Pick (centre, face filter) | Box select | Orbit frame, median / p95 (software WebGL) |
+| Triangles | Full scene rebuild, CPU only | Pick (centre, face filter) | Box select | Orbit frame, median / p95 (software WebGL) | Long tasks per 90 moves |
+| --- | --- | --- | --- | --- | --- |
+| 10k | 18 ms | 0.10 ms | 0.19 ms | 50 ms / 67 ms | 2 to 53 (noisy) |
+| 100k | 251 ms | 0.11 ms | 0.51 ms | 83 ms / 117 ms | 90 to 91 |
+| 500k | 1,555 ms | 0.17 ms | 8.7 ms | 233 ms / 367 ms | 92 |
+
+Reading: BVH picking is flat at under 0.2 ms up to 500k triangles (the 4 ms at 200k guess in §16 is met by a wide margin). A full rebuild now happens only when a mesh changes (the retained renderer draws unchanged bodies from cache), and it grows linearly. Software rasterization dominates the frame numbers, so use them for growth and for the long-task counts: at 100k and above almost every orbit move still produces a long task (about 77 ms each at 100k, about 214 ms at 500k); how much of that is software WebGL and how much is app JavaScript is not yet separated.
+
+**Sketch solver timing** (`app/e2e/perf/solverTime.perf.test.ts`, run by `npm run perf:fixtures`; real `planegcs` on the main thread in Node, a rectangle grid with horizontal and vertical constraints and locked dimensions; share of the 16.7 ms frame in brackets):
+
+| Entities | Plain solve, median | Drag solve, median / p95 | Blocked drag (blocker search), median / p95 | Worker round trip, `structuredClone` of input and result |
 | --- | --- | --- | --- | --- |
-| 10k | 35 ms | 0.7 ms | 0.2 ms | 150 ms / 183 ms |
-| 100k | 344 ms | 4.0 ms | 0.6 ms | 383 ms / 433 ms |
-| 500k | 2,097 ms | 20 ms | 3.6 ms | 1,850 ms / 2,033 ms |
+| 12 | 0.25 ms (1.5%) | 0.22 ms / 0.5 ms (1.3%) | 0.87 ms / 5.5 ms (5%) | 0.02 ms |
+| 41 | 0.33 ms (2%) | 0.34 ms / 0.5 ms (2%) | 1.88 ms / 2.4 ms (11%) | 0.06 ms |
+| 100 | 0.60 ms (3.6%) | 0.63 ms / 1.0 ms (3.8%) | 4.56 ms / 6.0 ms (27%) | 0.12 ms |
+| 249 | 1.99 ms (12%) | 1.94 ms / 2.6 ms (11.6%) | 14.1 ms / 19.6 ms (84%) | 0.32 ms |
 
-Reading: the scene rebuild dominates (it runs on every camera tick), which confirms bottleneck 1. Brute-force picking is cheaper than first estimated (roughly 8 ms at 200k triangles by interpolation, under one frame) but still above the 4 ms guess at 200k and grows linearly. The frame numbers include software rasterization, so only their growth with triangle count and the long-task counts (about one per pointer move) matter now.
-
+Reading: an ordinary solve, even during a drag, costs about 12% of a frame at 250 entities. The expensive path is the blocked-move check (`findFirstDragBlocker` re-solves the sketch several times each time the drag is blocked): about 27% of a frame at 100 entities and about 84% at 250. The data copy a worker would add is 2% of a frame at most, so a worker would not make a solve slower, but it adds up to one frame of latency per reply.

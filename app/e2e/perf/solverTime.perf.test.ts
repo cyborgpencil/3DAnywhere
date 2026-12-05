@@ -1,0 +1,284 @@
+// @vitest-environment node
+/// <reference types="node" />
+// Perf harness, sketch solver timing fixture (ARCHITECTURE.md section 19, step 1; run with
+// `npm run perf:fixtures`). Measures the real planegcs WASM solver on the main thread (plain,
+// incremental drag, blocked drag via findFirstDragBlocker) plus a structuredClone worker
+// round-trip baseline. Node on a shared VM, numbers recorded, nothing enforced.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { SketchConstraint, SketchDimension, SketchEntity, Vec2Mm } from '@3da/core';
+import {
+  initPlanegcsSolver,
+  type PlanegcsSketchSolver,
+  type SketchSolveInput,
+  type SketchSolveResult,
+} from '@3da/sketch';
+
+const FRAME_BUDGET_MS = 16.7;
+const CELL_W = 20;
+const CELL_H = 15;
+const PLAIN_RUNS = 20;
+const DRAG_RUNS = 60;
+const BLOCKED_RUNS = 15;
+const CLONE_RUNS = 40;
+
+type SketchSpec = {
+  readonly targetEntities: number;
+  readonly rows: number;
+  readonly cols: number;
+  readonly circles: number;
+};
+
+const SKETCH_SPECS: readonly SketchSpec[] = [
+  { targetEntities: 10, rows: 1, cols: 1, circles: 2 },
+  { targetEntities: 40, rows: 2, cols: 4, circles: 2 },
+  { targetEntities: 100, rows: 5, cols: 5, circles: 2 },
+  { targetEntities: 250, rows: 7, cols: 10, circles: 2 },
+];
+
+type TimingStats = {
+  readonly samples: number;
+  readonly medianMs: number;
+  readonly p95Ms: number;
+  readonly maxMs: number;
+  readonly medianFramePct: number;
+  readonly p95FramePct: number;
+};
+
+const round2 = (n: number): number => Math.round(n * 100) / 100;
+const round3 = (n: number): number => Math.round(n * 1000) / 1000;
+const framePct = (ms: number): number => Math.round((ms / FRAME_BUDGET_MS) * 1000) / 10;
+const percentile = (sorted: readonly number[], q: number): number =>
+  sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0;
+
+function measureRuns<T>(
+  runs: number,
+  warmup: () => T,
+  iter: (i: number) => T,
+): { readonly stats: TimingStats; readonly lastResult: T; readonly medianRawMs: number } {
+  let lastResult = warmup();
+  const samples: number[] = [];
+  for (let i = 0; i < runs; i += 1) {
+    const start = performance.now();
+    lastResult = iter(i);
+    samples.push(performance.now() - start);
+  }
+  const sorted = [...samples].sort((a, b) => a - b);
+  const med = percentile(sorted, 0.5);
+  const p95 = percentile(sorted, 0.95);
+  const max = sorted[sorted.length - 1] ?? 0;
+  return {
+    stats: {
+      samples: sorted.length,
+      medianMs: round2(med),
+      p95Ms: round2(p95),
+      maxMs: round2(max),
+      medianFramePct: framePct(med),
+      p95FramePct: framePct(p95),
+    },
+    lastResult,
+    medianRawMs: med,
+  };
+}
+
+function buildGridSketch(spec: SketchSpec): {
+  readonly input: SketchSolveInput;
+  readonly entityCount: number;
+  readonly freeCornerId: string;
+  readonly freeOrigin: Vec2Mm;
+  readonly freeStep: Vec2Mm;
+  readonly blockedCornerId: string;
+  readonly blockedOrigin: Vec2Mm;
+} {
+  const entities: Record<string, SketchEntity> = {};
+  const constraints: Record<string, SketchConstraint> = {};
+  const dimensions: Record<string, SketchDimension> = {};
+  const addLine = (
+    id: string,
+    startPointId: string,
+    endPointId: string,
+    conId: string,
+    kind: 'horizontal' | 'vertical',
+  ): void => {
+    entities[id] = { id, kind: 'line', startPointId, endPointId, construction: false };
+    constraints[conId] = { id: conId, kind, entityIds: [id] };
+  };
+  const addDim = (
+    id: string,
+    kind: 'length' | 'diameter',
+    entityId: string,
+    value: number,
+  ): void => {
+    dimensions[id] = {
+      id,
+      kind,
+      entityIds: [entityId],
+      value,
+      locked: true,
+      reference: false,
+      labelOffsetMm: { x: 0, y: 0 },
+    };
+  };
+
+  for (let r = 0; r <= spec.rows; r += 1) {
+    for (let c = 0; c <= spec.cols; c += 1) {
+      const id = `p_${String(r)}_${String(c)}`;
+      entities[id] = { id, kind: 'point', xMm: c * CELL_W, yMm: r * CELL_H, construction: false };
+    }
+  }
+  for (let r = 0; r <= spec.rows; r += 1) {
+    for (let c = 0; c < spec.cols; c += 1) {
+      addLine(
+        `h_${String(r)}_${String(c)}`,
+        `p_${String(r)}_${String(c)}`,
+        `p_${String(r)}_${String(c + 1)}`,
+        `ch_${String(r)}_${String(c)}`,
+        'horizontal',
+      );
+    }
+  }
+  for (let r = 0; r < spec.rows; r += 1) {
+    for (let c = 0; c <= spec.cols; c += 1) {
+      addLine(
+        `v_${String(r)}_${String(c)}`,
+        `p_${String(r)}_${String(c)}`,
+        `p_${String(r + 1)}_${String(c)}`,
+        `cv_${String(r)}_${String(c)}`,
+        'vertical',
+      );
+    }
+  }
+  constraints.cf_origin = { id: 'cf_origin', kind: 'fix', entityIds: ['p_0_0'] };
+
+  for (let k = 0; k < spec.circles; k += 1) {
+    const cPtId = `cc_${String(k)}`;
+    const cirId = `cir_${String(k)}`;
+    const diam = 10 - k * 2;
+    entities[cPtId] = { id: cPtId, kind: 'point', xMm: -20, yMm: 10 + k * 20, construction: false };
+    entities[cirId] = {
+      id: cirId,
+      kind: 'circle',
+      centerPointId: cPtId,
+      diameterMm: diam,
+      construction: false,
+    };
+    constraints[`cf_c_${String(k)}`] = { id: `cf_c_${String(k)}`, kind: 'fix', entityIds: [cPtId] };
+    addDim(`d_cir_${String(k)}`, 'diameter', cirId, diam);
+  }
+  if (spec.rows >= 2) addDim('d_h0', 'length', 'v_0_0', CELL_H);
+  if (spec.cols >= 3) addDim('d_w1', 'length', 'h_0_1', CELL_W);
+  if (spec.rows >= 3) addDim('d_h1', 'length', 'v_1_0', CELL_H);
+  addDim('d_w0', 'length', 'h_0_0', CELL_W);
+
+  return {
+    input: { entities, constraints, dimensions },
+    entityCount: Object.keys(entities).length,
+    freeCornerId: `p_${String(spec.rows)}_${String(spec.cols)}`,
+    freeOrigin: { x: spec.cols * CELL_W, y: spec.rows * CELL_H },
+    freeStep: spec.rows === 1 ? { x: 0, y: 0.5 } : { x: 0.4, y: 0.3 },
+    blockedCornerId: 'p_1_1',
+    blockedOrigin: { x: CELL_W, y: CELL_H },
+  };
+}
+
+describe('perf solver fixtures (numbers only)', () => {
+  let solver: PlanegcsSketchSolver;
+
+  beforeAll(async () => {
+    solver = await initPlanegcsSolver({ useDefaultLocateFile: true });
+  });
+
+  afterAll(() => {
+    solver.dispose();
+  });
+
+  it('records plain, drag, blocked-drag and worker-clone solver timings across sketch sizes', () => {
+    const rows = SKETCH_SPECS.map((spec) => {
+      const built = buildGridSketch(spec);
+      const plain = measureRuns<SketchSolveResult>(
+        PLAIN_RUNS,
+        () => solver.solve(built.input),
+        () => solver.solve(built.input),
+      );
+      expect(plain.lastResult.ok).toBe(true);
+      expect(plain.lastResult.status).not.toBe('failed');
+
+      const dragInputAt = (stepIdx: number): SketchSolveInput => ({
+        ...built.input,
+        dragTarget: {
+          pointId: built.freeCornerId,
+          targetMm: {
+            x: built.freeOrigin.x + (stepIdx + 1) * built.freeStep.x,
+            y: built.freeOrigin.y + (stepIdx + 1) * built.freeStep.y,
+          },
+        },
+      });
+      const drag = measureRuns<SketchSolveResult>(
+        DRAG_RUNS,
+        () => solver.solve(dragInputAt(0)),
+        (i) => solver.solve(dragInputAt(i)),
+      );
+      expect(drag.lastResult.ok).toBe(true);
+      expect(drag.lastResult.status).not.toBe('failed');
+      expect(drag.lastResult.blockerIds ?? []).toEqual([]);
+
+      const blockedInputAt = (stepIdx: number): SketchSolveInput => ({
+        ...built.input,
+        dragTarget: {
+          pointId: built.blockedCornerId,
+          targetMm: {
+            x: built.blockedOrigin.x + 5 + stepIdx * 0.5,
+            y: built.blockedOrigin.y,
+          },
+        },
+      });
+      const blocked = measureRuns<SketchSolveResult>(
+        BLOCKED_RUNS,
+        () => solver.solve(blockedInputAt(0)),
+        (i) => solver.solve(blockedInputAt(i)),
+      );
+      expect(blocked.lastResult.ok).toBe(true);
+      expect(blocked.lastResult.status).not.toBe('failed');
+      expect((blocked.lastResult.blockerIds ?? []).length).toBeGreaterThan(0);
+
+      const sampleInput = dragInputAt(0);
+      const sampleResult = drag.lastResult;
+      const cloneOnce = (): number => {
+        const ci = structuredClone(sampleInput);
+        const cr = structuredClone(sampleResult);
+        return Object.keys(ci.entities).length + Object.keys(cr.positions).length;
+      };
+      const cloneRun = measureRuns<number>(CLONE_RUNS, cloneOnce, cloneOnce);
+      expect(cloneRun.lastResult).toBeGreaterThan(0);
+
+      const row = {
+        targetEntities: spec.targetEntities,
+        entities: built.entityCount,
+        constraints: Object.keys(built.input.constraints).length,
+        dimensions: Object.keys(built.input.dimensions).length,
+        plain: plain.stats,
+        drag: drag.stats,
+        blockedDrag: blocked.stats,
+        workerCloneMedianMs: round3(cloneRun.medianRawMs),
+        workerCloneFramePct: framePct(cloneRun.medianRawMs),
+      };
+      process.stdout.write(`perf-solver ${JSON.stringify(row)}\n`);
+      return row;
+    });
+
+    expect(rows).toHaveLength(SKETCH_SPECS.length);
+    mkdirSync('perf-results', { recursive: true });
+    writeFileSync(
+      'perf-results/solver-time.json',
+      `${JSON.stringify(
+        {
+          note: 'Node on a shared VM, real planegcs WASM on main thread; numbers are recorded, nothing enforced',
+          frameBudgetMs: FRAME_BUDGET_MS,
+          rows,
+        },
+        null,
+        2,
+      )}\n`,
+    );
+  });
+});
