@@ -249,11 +249,10 @@ function buildBooleanRailAction(
 function resolveModelHint(
   moveHint: string | null | undefined,
   extrudeOpen: boolean,
-  moveGizmoOpen: boolean,
   assembledHint: string,
   facePlaneError: string | null | undefined,
 ): string {
-  const baseHint = moveHint ?? (extrudeOpen || moveGizmoOpen ? '' : assembledHint);
+  const baseHint = moveHint ?? (extrudeOpen ? '' : assembledHint);
   return baseHint !== '' ? baseHint : (facePlaneError ?? '');
 }
 
@@ -492,12 +491,12 @@ export function composeModelScreenProps(
       resolveModelHint(
         move.hint,
         hasModelDialogOpen(modelUi, split),
-        false,
         assembled.hint,
         facePlaneError,
       ),
     extrudeOpen: modelUi.extrudeOpen,
     extrudeToolActive: modelUi.extrudeToolActive,
+    extrudeProfileHint: modelUi.extrudeProfileHint,
     revolveOpen: modelUi.revolveOpen,
     booleanHint: modelUi.booleanSession.statusHint,
     booleanAction: buildBooleanRailAction(modelUi, pad, move, split, setOpenMenu),

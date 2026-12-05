@@ -32,6 +32,8 @@ export type ExtrudePanelProps = {
   readonly headerSubtitle?: string | undefined;
   readonly regionMode?: 'all' | 'pick' | undefined;
   readonly onRegionMode?: ((mode: 'all' | 'pick') => void) | undefined;
+  /** Profile picked from a ghosted sketch (mt-06): `Sketch 3 · 1 of 2` or `pick a profile`. */
+  readonly profileLabel?: string | undefined;
   readonly showKeypadButton?: boolean | undefined;
   readonly padVisible?: boolean | undefined;
   readonly onTogglePad?: (() => void) | undefined;
@@ -283,6 +285,23 @@ function ExtrudeRegionsRow(props: {
   );
 }
 
+/** Read-only Profile field for a ghost-picked profile; picking happens on the canvas. */
+function ExtrudeProfileRow(props: { readonly label: string | undefined }): ReactElement | null {
+  if (props.label === undefined) return null;
+  const empty = props.label === 'pick a profile';
+  return (
+    <div className="dlg-row">
+      <span className="dlg-row__label">Profile</span>
+      <div
+        className={`dlg-field ${empty ? 'dlg-field--empty' : 'dlg-field--act'}`}
+        data-testid="extrude-profile"
+      >
+        <span>{props.label}</span>
+      </div>
+    </div>
+  );
+}
+
 /** Main UI v2 floating Extrude card using shared dialog row, segmented, and NumberPad controls. */
 export function ExtrudePanel(props: ExtrudePanelProps): ReactElement {
   const dialogRef = useRef<HTMLElement>(null);
@@ -314,6 +333,7 @@ export function ExtrudePanel(props: ExtrudePanelProps): ReactElement {
           {props.headerSubtitle}
         </div>
       ) : null}
+      <ExtrudeProfileRow label={props.profileLabel} />
       <DialogNumericRow
         fieldKey="extrude-distance"
         label="Depth"

@@ -28,7 +28,11 @@ import {
 } from '../panels/LazyPanels';
 import type { MoveGizmoSession } from './useMoveGizmoSession';
 import { ExtrudeHandleChrome, type ExtrudeHandleBinding } from './ExtrudeHandleChrome';
-import { pickExtrudeRegionAt, type ExtrudeRegionPickBinding } from './extrudeRegionPick';
+import {
+  hoverExtrudePick,
+  tapExtrudePick,
+  type ExtrudeRegionPickBinding,
+} from './extrudeRegionPick';
 import { ExtrudeRegionsOverlay } from './ExtrudeRegionsOverlay';
 import { pickFilletEdgeAt, type EdgePickResult } from './pickEdgeAdapter';
 import { pickBodyFeatureIdAt, pickSolidElementAt } from './pickFaceAdapter';
@@ -71,6 +75,7 @@ export type ModelWorkspaceChromeProps = {
   readonly editingName?: string | undefined;
   readonly headerSubtitle?: string | undefined;
   readonly regionMode?: 'all' | 'pick' | undefined;
+  readonly profileLabel?: string | undefined;
   readonly onRegionMode?: ((mode: 'all' | 'pick') => void) | undefined;
   readonly canApply: boolean;
   readonly engineStatus?: 'idle' | 'loading' | 'ready' | 'error' | undefined;
@@ -181,10 +186,8 @@ function handleHoverPick(
   point: { readonly x: number; readonly y: number },
   source: 'pointer' | 'touch' = 'pointer',
 ): void {
-  if (props.extrudeRegionPick?.active) {
-    props.extrudeRegionPick.onHoverRegion(
-      pickExtrudeRegionAt(props.extrudeRegionPick, point, props.camera, props.viewport),
-    );
+  if (hoverExtrudePick(props, point)) {
+    props.onHoverHit?.(null);
     return;
   }
   const mod = getLoadedWorldView();
@@ -212,11 +215,7 @@ function handleTapPick(
   point: { readonly x: number; readonly y: number },
   mode: ModelSelectMode,
 ): void {
-  if (props.extrudeRegionPick?.active) {
-    const hitId = pickExtrudeRegionAt(props.extrudeRegionPick, point, props.camera, props.viewport);
-    if (hitId) props.extrudeRegionPick.onToggleRegion(hitId);
-    return;
-  }
+  if (tapExtrudePick(props, point)) return;
   const apply = (mod: WorldViewModule): void => {
     if (props.filletActive && props.onFilletPickEdge) {
       props.onFilletPickEdge(pickFilletWithMod(mod, props, point), mode);
@@ -503,6 +502,7 @@ export function ModelWorkspaceChrome(props: ModelWorkspaceChromeProps): ReactEle
       editingName={props.editingName}
       headerSubtitle={props.headerSubtitle}
       regionMode={props.regionMode}
+      profileLabel={props.profileLabel}
       onRegionMode={props.onRegionMode}
       showKeypadButton={props.showKeypadButton}
       padVisible={props.padVisible}

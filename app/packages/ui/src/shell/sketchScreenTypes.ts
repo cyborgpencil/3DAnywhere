@@ -81,6 +81,8 @@ export type SketchScreenProps = Omit<
 
   /** Extrude is the active tool (panel open). Defaults to `extrudeOpen`. */
   readonly extrudeToolActive?: boolean | undefined;
+  /** Extrude open with ghost sketch profiles to pick (mt-06): the pill's hint. */
+  readonly extrudeProfileHint?: string | undefined;
   readonly popupCollapsed?: boolean | undefined;
   readonly onExpandPopup?: (() => void) | undefined;
   readonly canvasCursor?: CanvasCursorKind | undefined;

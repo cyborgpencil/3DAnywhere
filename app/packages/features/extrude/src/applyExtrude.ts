@@ -23,6 +23,8 @@ export type ExtrudeDraft = {
   readonly profileIds?: readonly NodeId[] | undefined;
   readonly regionMode?: 'all' | 'pick' | undefined;
   readonly svgFileName?: string | undefined;
+  /** The profile came from a ghosted (eye-on) sketch picked in Part mode (frame `mt-06`). */
+  readonly ghostPick?: boolean | undefined;
 };
 
 function nextFeatureName(doc: ProjectDocument, kind: 'extrude' | 'cut'): string {

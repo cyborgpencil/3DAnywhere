@@ -2,8 +2,8 @@
 # an object turned back on is drawn ghosted (about 30%, no shading, edges kept, not pickable with plain Select), and
 # cross-mode picking like Fusion: Project (Shift+P) in Sketch (linked reference or copy) and sketch profiles picked in Part.
 # Every frame is drawn with the built Outliner (flat rows: grip, eye, lock, name, tag, menu) and the built names (Extrude 1,
-# Sketch 2). BUILT: mt-01 to mt-05, mt-10 to mt-14 (hover to select, Select other, Project / Copy). Next-up designs: mt-06
-# (profile picking); mt-07 to mt-09 (tool previews) are built with the panel apply rule. Every Sketch frame shows the built Project
+# Sketch 2). BUILT: mt-01 to mt-06, mt-10 to mt-14 (hover to select, Select other, Project / Copy, Extrude from a ghost sketch
+# profile); mt-07 to mt-09 (tool previews) are built with the panel apply rule. Every Sketch frame shows the built Project
 # rail button (under Show cons.).
 # Usage: python mode_transitions_v2.py, then python ../../mockup-kit/render_v2.py --size 1280x720 --scale 1 mt-0*.html
 import os, sys
@@ -159,7 +159,7 @@ f3 = pg(svg(grid_svg('lit', s=S, c=C)), ghost_svg(BRACKET), svg(plane_outline() 
         bpanel(built_rows('Sketch', True)), pill('Sketch 2 on XY · <b>Sketch</b> · Extrude 1 ghosted'), *common('Sketch', ''),
         tabs(active='Sketch 2', extra=('Sketch 2',)),
         note(120, 120, 1, 'Extrude 1’s eye turned back on in the Outliner: it shows ghosted, about 30%, no shading, edges kept.', 250),
-        note(640, 560, 2, 'The sketch is always drawn on top. Hovering it lights it with a label (frame 10) and Select other… picks it (frame 13); Project (P, next) will use it. The face-on 2D view has no solids layer, so the ghost appears once you orbit.', 260))
+        note(640, 560, 2, 'The sketch is always drawn on top. Hovering it lights it with a label (frame 10) and Select other… picks it (frame 13); Project (Shift+P, frame 04) uses it. The face-on 2D view has no solids layer, so the ghost appears once you orbit.', 260))
 write(HERE, 'mt-03-sketch-body-ghosted', f3)
 
 # 14: Part mode with a sketch turned back on: ghosted lines drawn over the bodies
@@ -167,7 +167,7 @@ f14 = pg(part_svg('lit', s=S, c=C, solids=BRACKET),
          svg(poly3([(-30, -18, 0), (-8, -18, 0), (-8, 2, 0), (-30, 2, 0)], w=1.6, nodes=False, op=.38) + circle3(18, -6, 0, 8, w=1.6, op=.38)),
          bpanel(built_rows('Part', True)), pill('Part 1 · <b>Part</b> · Sketch 3 ghosted'), *common('Part', ''), tabs(),
          note(120, 120, 1, 'Sketch 3’s eye turned back on: its lines show faint (about 38%), no node dots, drawn over the bodies.', 250),
-         note(660, 540, 2, 'Hover lights the whole sketch and a click selects it (frames 11, 12); profile picking for Part tools is next (frame 06).', 250))
+         note(660, 540, 2, 'Hover lights the whole sketch and a click selects it (frames 11, 12); Extrude picks its profiles (frame 06).', 250))
 write(HERE, 'mt-14-part-sketch-ghosted', f14)
 
 
@@ -200,17 +200,18 @@ f5 = pg(svg(grid_svg('lit', s=S, c=C)), ghost_svg(BRACKET), svg(plane_outline() 
         note(700, 560, 2, 'Copy: ordinary sketch lines with nodes, free to edit. A linked line whose edge is gone turns amber: a fixed copy that links again if the edge returns. One undo step undoes the whole Project.', 280))
 write(HERE, 'mt-05-linked-vs-copied', f5)
 
-# 06: Part mode, Extrude picking a ghosted sketch profile as its reference
+# 06: Part mode, Extrude picking a ghosted sketch profile (built 2026-12-05: Profile field, turquoise hover, pill hint)
 SK3 = (-0, -6, 12, 9)
 f6 = pg(part_svg('lit', s=S, c=C, solids=BRACKET),
         svg(circle3(-10, -6, 12, 9, '#2ec4c6', 2.4, fill='#2ec4c633') + circle3(22, -8, 12, 6, '#c9ced3', 1.3, op=.45)),
-        sk_dialog := ('<div class="dialog" style="top:62px"><div class="ph">Extrude <span>pick a profile</span></div>'
+        sk_dialog := ('<div class="dialog" style="top:62px">'
                       '<div class="row">Profile<div class="field act">Sketch 3 · 1 of 2</div></div>'
-                      '<div class="row">Depth<div class="field">10.00 mm</div></div>' + srow('Result', ['Add', 'Cut', 'New'], 'Cut')
+                      '<div class="row">Depth<div class="field">10.00 mm</div></div>' + srow('Direction', ['One side', 'Both'], 'One side')
+                      + srow('Result', ['Add', 'Cut', 'New'], 'Cut')
                       + '<div class="dbtns"><div class="no">✗ Cancel</div><div class="ok">✓ OK</div></div></div>'),
-        bpanel(built_rows('Part', True)), pill('Part 1 · <b>Extrude</b> · pick a profile, path or axis'), *common('Part', 'Extrude'), tabs(),
-        note(330, 260, 1, 'Sketch 3’s eye is on, so it shows ghosted on the top face. Part tools can pick its profiles, curves or lines as references.', 260),
-        note(600, 520, 2, 'Hovered profile fills turquoise; a click picks it (profile for Extrude, path or axis for Revolve). Hidden sketches cannot be picked.', 280))
+        bpanel(built_rows('Part', True)), pill('Part 1 · <b>Extrude</b> · pick a profile'), *common('Part', 'Extrude'), tabs(),
+        note(330, 260, 1, 'Sketch 3’s eye is on, so it shows ghosted on the top face. With Extrude open its closed profiles can be picked.', 260),
+        note(600, 520, 2, 'Hovered profile fills turquoise; a click makes it the Extrude profile (more of the same sketch toggle on). Hidden sketches cannot be picked.', 280))
 write(HERE, 'mt-06-part-pick-sketch-profile', f6)
 
 
@@ -339,7 +340,7 @@ write(HERE, 'mt-11-hover-ghost-sketch-in-part', f11)
 f12 = pg(part_svg('lit', s=S, c=C, solids=BRACKET), svg(SK3_LINES('#2ec4c6', 3, .95)),
          bpanel(built_rows('Part', True)), pill('Part 1 · <b>Select</b>'), *common('Part', ''), tabs(),
          note(120, 330, 1, 'Clicking a ghost sketch selects it: its lines turn turquoise, and the bodies are deselected. Shift (or Multi) adds another ghost, Ctrl / Cmd toggles, a plain click on empty space clears.', 280),
-         note(640, 560, 2, 'Selection is session-only (not saved, not on undo) and clears when the mode changes. Part tools taking it as a reference comes next, with profile picking (frame 06).', 280))
+         note(640, 560, 2, 'Selection is session-only (not saved, not on undo) and clears when the mode changes. Extrude opens on a picked ghost sketch with every profile on (frame 06).', 280))
 write(HERE, 'mt-12-ghost-selected-as-reference', f12)
 
 # 13: Select other (BUILT): right-click or long-press, then “Select other…”: the stack under the pointer, ghosts included

@@ -109,6 +109,8 @@ export type ModelViewBindings = {
   readonly extrudeRegionMode?: 'all' | 'pick' | undefined;
   readonly onExtrudeRegionMode?: ((mode: 'all' | 'pick') => void) | undefined;
   readonly extrudeRegionPick?: ExtrudeRegionPickBinding | null | undefined;
+  readonly extrudeProfileLabel?: string | undefined;
+  readonly extrudeProfileHint?: string | undefined;
   readonly extrudeHandle: ExtrudeHandleBinding | null;
   readonly canApply: boolean;
   readonly updateDraft: (patch: Partial<ExtrudeDraft>) => void;
@@ -185,6 +187,7 @@ function createModelChromeRenderer(v: ModelViewBindings) {
       editingName={v.editingName}
       headerSubtitle={v.extrudeHeaderSubtitle}
       regionMode={v.extrudeRegionMode}
+      profileLabel={v.extrudeProfileLabel}
       onRegionMode={v.onExtrudeRegionMode}
       canApply={v.canApply && !pad.padInvalid}
       engineStatus={v.kernelStatus}
@@ -431,6 +434,7 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
     applyExtrude: v.applyDraft,
     extrudeOpen: v.draft !== null,
     extrudeToolActive: v.draft !== null,
+    extrudeProfileHint: v.extrudeProfileHint,
     cancelExtrude: v.cancelDraft,
     revolveDraft: v.revolve.draft,
     revolveOpen: v.revolve.open,

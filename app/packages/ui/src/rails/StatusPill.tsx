@@ -16,6 +16,8 @@ export type StatusPillProps = {
   readonly lockedFace?: ViewCubeFace | null | undefined;
   readonly activeToolLabel: string | null;
   readonly extrudeOpen?: boolean | undefined;
+  /** Extrude open with ghost sketch profiles to pick (frame `mt-06`). */
+  readonly extrudeProfileHint?: string | undefined;
   readonly revolveOpen?: boolean | undefined;
   readonly booleanOpen?: boolean | undefined;
   readonly booleanHint?: string | undefined;
@@ -160,6 +162,9 @@ function renderStandardPillBody(
 ): ReactElement {
   if (props.booleanOpen) {
     return renderActiveSessionPill(props, 'Boolean', props.booleanHint);
+  }
+  if (props.extrudeOpen && props.extrudeProfileHint) {
+    return renderActiveSessionPill(props, 'Extrude', props.extrudeProfileHint);
   }
   if (props.filletMode && filletLabel) {
     return renderActiveSessionPill(props, filletLabel, props.filletHint);

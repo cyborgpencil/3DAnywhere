@@ -21,6 +21,8 @@ import type { RevolveDraft } from '../../../features/revolve/src/index';
 import { isNodeShown } from '../../../features/3d-view/src/outliner';
 import type { BooleanSession } from '../boolean/useBooleanSession';
 import { useHoveredRegionState, type SvgExtrudeTarget } from './extrudeRegionPick';
+import { partGhostSketchIds } from './ghostProfilePick';
+import { useModeView } from '../modeView/useModeView';
 import {
   getImportedBodies,
   importedBodyToSolid,
@@ -88,6 +90,8 @@ export type ModelWorkspace = {
   readonly extrudeOpen: boolean;
   /** Extrude panel open: lights the Extrude rail button; otherwise Select is the tool. */
   readonly extrudeToolActive: boolean;
+  /** Pill hint while ghost sketch profiles can be picked for Extrude (mt-06). */
+  readonly extrudeProfileHint?: string | undefined;
   readonly cancelExtrude: () => void;
   readonly fillet: FilletSession;
   readonly canFillet: boolean;
@@ -472,6 +476,8 @@ export function useModelWorkspace(
     [s.doc, s.preview, imported, committedSolids],
   );
   const [hoveredRegionId, setHoveredRegionId] = useHoveredRegionState();
+  const modeView = useModeView(runtime);
+  const ghostSketchIds = useMemo(() => partGhostSketchIds(s.doc, modeView), [s.doc, modeView]);
   const hasBodyExcept = (id: NodeId | null): boolean =>
     componentHasBodyExcept(s.doc, imported.length, id);
   const sessions = useModelToolSessions({
@@ -512,6 +518,7 @@ export function useModelWorkspace(
     canHole,
     hoveredRegionId,
     setHoveredRegionId,
+    ghostSketchIds,
     ...sessions,
   });
 }

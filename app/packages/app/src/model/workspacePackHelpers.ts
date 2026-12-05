@@ -18,6 +18,15 @@ import { frameForSketch } from './buildKernelProfiles';
 import type { ExtrudeHandleBinding } from './ExtrudeHandleChrome';
 import { extrudeHandleAxis } from './extrudeHandle';
 import type { ExtrudeRegionPickBinding } from './extrudeRegionPick';
+import {
+  draftPatchForGhostPick,
+  ghostHoverKey,
+  ghostProfileLabel,
+  ghostProfileSources,
+  parseGhostHoverKey,
+  pickedGhostSketchForExtrude,
+  type GhostProfilePickBinding,
+} from './ghostProfilePick';
 import type { useExtrudeSession } from './useExtrudeSession';
 import type { useModelSubscriptions } from './useModelSubscriptions';
 import type { MoveGizmoSession } from './useMoveGizmoSession';
@@ -38,6 +47,8 @@ export type PackWorkspaceDeps = {
   readonly extrude: ReturnType<typeof useExtrudeSession>;
   readonly hoveredRegionId: NodeId | null;
   readonly setHoveredRegionId: (id: NodeId | null) => void;
+  /** Sketches drawn ghosted in Part mode (Outliner eye on); their profiles are pickable. */
+  readonly ghostSketchIds: readonly NodeId[];
   readonly revolve: RevolveSession;
   readonly hole: HoleSession;
   readonly fillet: FilletSession;
@@ -75,34 +86,72 @@ export function bindExtrudeHandle(
   };
 }
 
-function buildExtrudeRegionState(deps: PackWorkspaceDeps): {
+type ExtrudeRegionState = {
   readonly headerSubtitle: string | undefined;
   readonly regionMode: 'all' | 'pick' | undefined;
   readonly onRegionMode: ((mode: 'all' | 'pick') => void) | undefined;
   readonly regionPick: ExtrudeRegionPickBinding | null;
   readonly hasPickedRegion: boolean;
-} {
+  readonly profileLabel: string | undefined;
+  readonly profileHint: string | undefined;
+};
+
+const NO_REGION_STATE: ExtrudeRegionState = {
+  headerSubtitle: undefined,
+  regionMode: undefined,
+  onRegionMode: undefined,
+  regionPick: null,
+  hasPickedRegion: true,
+  profileLabel: undefined,
+  profileHint: undefined,
+};
+
+function buildGhostBinding(deps: PackWorkspaceDeps): GhostProfilePickBinding | undefined {
   const { s, extrude, hoveredRegionId, setHoveredRegionId } = deps;
   const draft = extrude.draft;
-  const regionMode = draft?.regionMode;
-  if (!draft || !regionMode) {
-    return {
-      headerSubtitle: undefined,
-      regionMode: undefined,
-      onRegionMode: undefined,
-      regionPick: null,
-      hasPickedRegion: true,
-    };
-  }
+  if (!draft) return undefined;
+  const sources = ghostProfileSources({
+    doc: s.doc,
+    ghostSketchIds: deps.ghostSketchIds,
+    draft,
+    editing: extrude.editingFeatureId !== null,
+    built: s.lastResult,
+  });
+  if (sources.length === 0) return undefined;
+  return {
+    sources,
+    hovered: parseGhostHoverKey(hoveredRegionId),
+    onHover: (hit) => {
+      setHoveredRegionId(hit ? ghostHoverKey(hit) : null);
+    },
+    onPick: (hit) => {
+      setHoveredRegionId(null);
+      extrude.updateDraft(draftPatchForGhostPick(hit));
+    },
+  };
+}
+
+function buildExtrudeRegionState(deps: PackWorkspaceDeps): ExtrudeRegionState {
+  const { s, extrude, hoveredRegionId, setHoveredRegionId } = deps;
+  const draft = extrude.draft;
+  if (!draft) return NO_REGION_STATE;
+  const ghosts = buildGhostBinding(deps);
+  const profileHint = ghosts || draft.ghostPick ? 'pick a profile' : undefined;
   const sketch = s.doc.nodes[draft.sketchId];
-  if (sketch?.kind !== 'sketch') {
-    return {
-      headerSubtitle: undefined,
-      regionMode: undefined,
-      onRegionMode: undefined,
-      regionPick: null,
-      hasPickedRegion: true,
+  const regionMode = draft.regionMode;
+  if (!regionMode || sketch?.kind !== 'sketch') {
+    if (!ghosts || sketch?.kind !== 'sketch') return { ...NO_REGION_STATE, profileHint };
+    const regionPick: ExtrudeRegionPickBinding = {
+      active: false,
+      frame: frameForSketch(s.doc, sketch, s.lastResult),
+      regions: [],
+      pickedIds: [],
+      hoveredRegionId: null,
+      onHoverRegion: setHoveredRegionId,
+      onToggleRegion: () => undefined,
+      ghosts,
     };
+    return { ...NO_REGION_STATE, regionPick, profileHint };
   }
   const regions = buildProfileRegions(detectSketchProfiles(sketch).profiles);
   const allIds = regions.map((r) => r.outer.id);
@@ -130,13 +179,19 @@ function buildExtrudeRegionState(deps: PackWorkspaceDeps): {
       if (regionMode !== 'pick') return;
       extrude.updateDraft({ profileIds: toggleRegionId(pickedIds, id, allIds) });
     },
+    ghosts,
   };
   return {
     headerSubtitle,
     regionMode,
-    onRegionMode,
+    // A ghost-picked profile shows the read-only Profile field instead of All closed / Pick.
+    onRegionMode: draft.ghostPick ? undefined : onRegionMode,
     regionPick,
     hasPickedRegion: regionMode !== 'pick' || pickedIds.length > 0,
+    profileLabel: draft.ghostPick
+      ? ghostProfileLabel(sketch.name, pickedIds.length, allIds.length)
+      : undefined,
+    profileHint,
   };
 }
 
@@ -160,6 +215,8 @@ export function packExtrudeBindings(
     extrudeRegionMode: regionState.regionMode,
     onExtrudeRegionMode: regionState.onRegionMode,
     extrudeRegionPick: regionState.regionPick,
+    extrudeProfileLabel: regionState.profileLabel,
+    extrudeProfileHint: regionState.profileHint,
     extrudeHandle: bindExtrudeHandle(s.doc, extrude),
     canApply:
       draftHasProfile &&
@@ -208,8 +265,24 @@ export function packModelSelectionProps(
   };
 }
 
+/** A picked ghost sketch (mt-12) becomes the Extrude's profile source, all its profiles on. */
+function ghostPickOpenOptions(deps: {
+  readonly doc: ProjectDocument;
+  readonly runtime: AppRuntime;
+  readonly ghostSketchIds: readonly NodeId[];
+}): { readonly sketchId: NodeId; readonly ghostPick: true } | undefined {
+  const picked = pickedGhostSketchForExtrude(
+    deps.doc,
+    deps.runtime.pickState.getSnapshot().pickedSketchIds,
+    deps.ghostSketchIds,
+  );
+  return picked ? { sketchId: picked, ghostPick: true } : undefined;
+}
+
 export function packWorkspaceActions(deps: {
   readonly doc: ProjectDocument;
+  readonly runtime: AppRuntime;
+  readonly ghostSketchIds: readonly NodeId[];
   readonly features: ReturnType<typeof useModelSubscriptions>['features'];
   readonly extrude: ReturnType<typeof useExtrudeSession>;
   readonly setHoveredRegionId: (id: NodeId | null) => void;
@@ -257,7 +330,7 @@ export function packWorkspaceActions(deps: {
     onExtrudeTap: () => {
       cancelOtherTools();
       setHoveredRegionId(null);
-      extrude.openExtrude();
+      extrude.openExtrude(undefined, ghostPickOpenOptions(deps));
     },
     onExtrudeSvgSketch: (target: { readonly sketchId: NodeId; readonly fileName: string }) => {
       cancelOtherTools();

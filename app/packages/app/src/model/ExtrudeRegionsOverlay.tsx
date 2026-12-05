@@ -3,6 +3,7 @@ import type { CameraState, Vec2Mm } from '@3da/core';
 import type { ProfileRegion } from '@3da/sketch';
 import { projectSketchToCanvas } from '../sketchProjection';
 import type { ExtrudeRegionPickBinding } from './extrudeRegionPick';
+import type { GhostProfilePickBinding } from './ghostProfilePick';
 
 function ringToSvgPath(
   ring: readonly Vec2Mm[],
@@ -32,7 +33,8 @@ export function ExtrudeRegionsOverlay(props: {
   readonly viewport: { readonly width: number; readonly height: number };
 }): ReactElement | null {
   const { binding, camera, viewport } = props;
-  if (binding.regions.length === 0) return null;
+  const ghostSources = binding.ghosts?.sources ?? [];
+  if (binding.regions.length === 0 && ghostSources.length === 0) return null;
   const pickedSet = new Set(binding.pickedIds);
   const project = (pt: Vec2Mm) => projectSketchToCanvas(pt, viewport, camera, binding.frame);
   return (
@@ -73,6 +75,47 @@ export function ExtrudeRegionsOverlay(props: {
           />
         );
       })}
+      {binding.ghosts ? (
+        <GhostProfilePaths ghosts={binding.ghosts} camera={camera} viewport={viewport} />
+      ) : null}
     </svg>
+  );
+}
+
+/**
+ * Ghost sketch profiles (frame `mt-06`): invisible until hovered, then filled turquoise; the
+ * ghost linework itself is drawn by the scene. Paths carry test ids so journeys can aim at them.
+ */
+function GhostProfilePaths(props: {
+  readonly ghosts: GhostProfilePickBinding;
+  readonly camera: CameraState;
+  readonly viewport: { readonly width: number; readonly height: number };
+}): ReactElement {
+  const { ghosts, camera, viewport } = props;
+  return (
+    <g data-testid="ghost-profiles">
+      {ghosts.sources.flatMap((source) => {
+        const project = (pt: Vec2Mm) => projectSketchToCanvas(pt, viewport, camera, source.frame);
+        return source.regions.map((region) => {
+          const hovered =
+            ghosts.hovered?.sketchId === source.sketchId &&
+            ghosts.hovered.regionId === region.outer.id;
+          return (
+            <path
+              key={`${source.sketchId}:${region.outer.id}`}
+              data-testid="ghost-profile"
+              data-sketch-id={source.sketchId}
+              data-region-id={region.outer.id}
+              data-hovered={hovered ? 'true' : 'false'}
+              d={regionToSvgPath(region, project)}
+              fill={hovered ? 'rgba(46, 196, 198, 0.2)' : 'none'}
+              fillRule="evenodd"
+              stroke={hovered ? '#2ec4c6' : 'none'}
+              strokeWidth={2.4}
+            />
+          );
+        });
+      })}
+    </g>
   );
 }

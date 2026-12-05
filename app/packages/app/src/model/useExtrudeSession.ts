@@ -16,6 +16,7 @@ import {
   type ExtrudeDraft,
 } from '../../../features/extrude/src/index';
 import type { AppRuntime } from '../runtime';
+import { sketchRegions } from './ghostProfilePick';
 import type { BodyMeshView } from './rebuildController';
 import type { RebuildController } from './rebuildController';
 
@@ -127,6 +128,8 @@ export type OpenExtrudeOptions = {
   readonly sketchId?: NodeId | undefined;
   readonly svgFileName?: string | undefined;
   readonly allRegionIds?: readonly NodeId[] | undefined;
+  /** Open on a picked ghost sketch (mt-06): every closed profile picked, Profile field shown. */
+  readonly ghostPick?: boolean | undefined;
 };
 
 export type ExtrudeSession = {
@@ -252,6 +255,10 @@ function applyDraftPatch(
   return merged;
 }
 
+function ghostSketchRegionIds(deps: ExtrudeSessionDeps, sketchId: NodeId): NodeId[] {
+  return sketchRegions(deps.runtime.store.getDocument(), sketchId).map((r) => r.outer.id);
+}
+
 function resolveExtrudeOpenDraft(
   deps: ExtrudeSessionDeps,
   feature?: ExtrudeFeature | CutFeature,
@@ -277,6 +284,14 @@ function resolveExtrudeOpenDraft(
     selectedBodyIds(deps.selectedSolids, deps.meshes),
     deps.hasBodyExcept(null),
   );
+  if (options?.ghostPick) {
+    return {
+      ...base,
+      regionMode: 'pick',
+      profileIds: ghostSketchRegionIds(deps, targetSketch),
+      ghostPick: true,
+    };
+  }
   if (!options?.svgFileName) return base;
   return {
     ...base,
