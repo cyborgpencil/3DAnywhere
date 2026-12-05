@@ -13,6 +13,8 @@ import './cnc-simulation.css';
 export type CncSimulationPanelProps = {
   readonly fileName: string;
   readonly loading: boolean;
+  readonly progress: number;
+  readonly error: string | null;
   readonly analysis: CncSimulationAnalysis | null;
   readonly simState: CncSimState | null;
   readonly showMode: SimShowMode;
@@ -114,16 +116,40 @@ function SimulationChecksRows(props: {
 
 function SimulationPanelBody(props: {
   readonly loading: boolean;
+  readonly progress: number;
+  readonly error: string | null;
   readonly analysis: CncSimulationAnalysis | null;
   readonly removedRounded: number;
   readonly listedFlags: readonly SimRunFlag[];
   readonly onJumpToMove: (moveIndex: number) => void;
 }): ReactElement | null {
-  const { loading, analysis, removedRounded, listedFlags, onJumpToMove } = props;
-  if (loading) {
+  const { loading, progress, error, analysis, removedRounded, listedFlags, onJumpToMove } = props;
+  if (error) {
     return (
-      <div className="machine-sim__info" data-testid="machine-sim-loading">
-        Reading the file...
+      <div className="machine-sim__info machine-sim__info--error" data-testid="machine-sim-error">
+        {error}
+      </div>
+    );
+  }
+  if (loading) {
+    const clampedProgress = Math.max(0, Math.min(100, Math.round(progress)));
+    return (
+      <div className="machine-sim__info">
+        <div data-testid="machine-sim-loading">Reading the file...</div>
+        <div
+          className="machine-sim__progress"
+          role="progressbar"
+          aria-label="Reading G-code"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={clampedProgress}
+          data-testid="machine-sim-progress"
+        >
+          <div
+            className="machine-sim__progress-fill"
+            style={{ width: `${String(clampedProgress)}%` }}
+          />
+        </div>
       </div>
     );
   }
@@ -168,9 +194,48 @@ function SimulationPanelBody(props: {
   );
 }
 
+function SimulationPanelActions(props: {
+  readonly onBack: () => void;
+  readonly onExport: () => void;
+}): ReactElement {
+  return (
+    <div className="dlg-btns">
+      <button
+        type="button"
+        className="dlg-btn dlg-btn--no"
+        data-tooltip="Back (Esc)"
+        data-testid="machine-sim-back"
+        onClick={props.onBack}
+      >
+        <span>Back</span>
+      </button>
+      <button
+        type="button"
+        className="dlg-btn dlg-btn--ok dlg-btn--ok-glow"
+        data-tooltip="Export .nc file"
+        data-testid="machine-sim-export"
+        onClick={props.onExport}
+      >
+        <UiIcon name="check" size={14} strokeWidth={2.5} />
+        <span>Export</span>
+      </button>
+    </div>
+  );
+}
+
 /** 2.5D CNC simulation status and checks panel matching frame svg-out-06. */
 export function CncSimulationPanel(props: CncSimulationPanelProps): ReactElement {
-  const { fileName, loading, analysis, simState, showMode, onShowModeChange, onJumpToMove } = props;
+  const {
+    fileName,
+    loading,
+    progress,
+    error,
+    analysis,
+    simState,
+    showMode,
+    onShowModeChange,
+    onJumpToMove,
+  } = props;
   const panelRef = useRef<HTMLElement>(null);
   useDialogAutoFocus(panelRef, {
     initialFocusRef: panelRef,
@@ -198,6 +263,8 @@ export function CncSimulationPanel(props: CncSimulationPanelProps): ReactElement
       </div>
       <SimulationPanelBody
         loading={loading}
+        progress={progress}
+        error={error}
         analysis={analysis}
         removedRounded={removedRounded}
         listedFlags={listedFlags}
@@ -216,27 +283,7 @@ export function CncSimulationPanel(props: CncSimulationPanelProps): ReactElement
           onShowModeChange(val as SimShowMode);
         }}
       />
-      <div className="dlg-btns">
-        <button
-          type="button"
-          className="dlg-btn dlg-btn--no"
-          data-tooltip="Back (Esc)"
-          data-testid="machine-sim-back"
-          onClick={props.onBack}
-        >
-          <span>Back</span>
-        </button>
-        <button
-          type="button"
-          className="dlg-btn dlg-btn--ok dlg-btn--ok-glow"
-          data-tooltip="Export .nc file"
-          data-testid="machine-sim-export"
-          onClick={props.onExport}
-        >
-          <UiIcon name="check" size={14} strokeWidth={2.5} />
-          <span>Export</span>
-        </button>
-      </div>
+      <SimulationPanelActions onBack={props.onBack} onExport={props.onExport} />
     </section>
   );
 }

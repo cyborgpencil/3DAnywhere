@@ -1,12 +1,27 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Worker as PwWorker } from '@playwright/test';
 import { createHarnessClient, createInputDriver } from '../drivers';
 
+function isSimWorker(worker: PwWorker): boolean {
+  return worker.url().includes('cncSimulation.worker');
+}
+
 test.describe('SVG outputs step 7: 2.5D CNC simulation', () => {
-  test('simulates Carvera Air .nc output, checks below-bottom note and rapid checks, scrubs, plays, jumps, returns Back, and exports', async ({
+  test('simulates Carvera Air .nc output in a dedicated worker, checks below-bottom note and rapid checks, scrubs, plays, jumps, closes worker on Back/Esc, and exports', async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse only journey.');
     test.setTimeout(120_000);
+
+    const simWorkers: PwWorker[] = [];
+    const closedWorkers = new Set<PwWorker>();
+    const onWorker = (worker: PwWorker): void => {
+      if (!isSimWorker(worker)) return;
+      simWorkers.push(worker);
+      worker.on('close', () => {
+        closedWorkers.add(worker);
+      });
+    };
+    page.on('worker', onWorker);
 
     await page.goto('/');
     const driver = await createInputDriver(page, testInfo);
@@ -61,9 +76,11 @@ test.describe('SVG outputs step 7: 2.5D CNC simulation', () => {
       await page.getByTestId(`machine-cnc-depth-${engraveLayer.id}`).fill('2');
       await page.getByTestId(`machine-cnc-tool-${engraveLayer.id}`).selectOption('t1');
 
-      // Click Simulate and wait for async reading to finish.
+      // Click Simulate and wait for the dedicated simulation worker to spawn and finish.
+      expect(page.workers().filter(isSimWorker)).toHaveLength(0);
       await expect(page.getByTestId('machine-simulate')).toBeEnabled();
       await page.getByTestId('machine-simulate').click();
+      await expect.poll(() => simWorkers.length).toBe(1);
       await expect(page.getByTestId('machine-sim-panel')).toBeVisible();
       await expect(page.getByTestId('machine-sim-play')).toBeEnabled();
 
@@ -112,23 +129,54 @@ test.describe('SVG outputs step 7: 2.5D CNC simulation', () => {
         .poll(async () => await page.getByTestId('machine-sim-time').textContent())
         .not.toBe(beforeTime);
 
-      // Click Back and verify Export dialog reopens with CNC router still selected.
+      // Click Back and verify Export dialog reopens and the first simulation worker closed.
       await page.getByTestId('machine-sim-back').click();
       await expect(page.getByTestId('export-machine-dialog')).toBeVisible();
       await expect(page.getByTestId('machine-kind-cnc-router')).toHaveAttribute(
         'aria-pressed',
         'true',
       );
+      await expect
+        .poll(() => {
+          const w = simWorkers[0];
+          return w ? closedWorkers.has(w) : false;
+        })
+        .toBe(true);
+      await expect.poll(() => page.workers().filter(isSimWorker).length).toBe(0);
 
-      // Open Simulate again and click Export in the simulation panel.
+      // Second pass: open Simulate, press Esc, verify dialog reopens and the worker closed.
       await page.getByTestId('machine-simulate').click();
+      await expect.poll(() => simWorkers.length).toBe(2);
+      await expect(page.getByTestId('machine-sim-panel')).toBeVisible();
+      await expect(page.getByTestId('machine-sim-play')).toBeEnabled();
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('export-machine-dialog')).toBeVisible();
+      await expect
+        .poll(() => {
+          const w = simWorkers[1];
+          return w ? closedWorkers.has(w) : false;
+        })
+        .toBe(true);
+      await expect.poll(() => page.workers().filter(isSimWorker).length).toBe(0);
+
+      // Open Simulate again, click Export, and verify the third worker closes too.
+      await page.getByTestId('machine-simulate').click();
+      await expect.poll(() => simWorkers.length).toBe(3);
       await expect(page.getByTestId('machine-sim-panel')).toBeVisible();
       await expect(page.getByTestId('machine-sim-play')).toBeEnabled();
       const downloadPromise = page.waitForEvent('download');
       await page.getByTestId('machine-sim-export').click();
       const download = await downloadPromise;
       expect(download.suggestedFilename()).toBe('untitled.nc');
+      await expect
+        .poll(() => {
+          const w = simWorkers[2];
+          return w ? closedWorkers.has(w) : false;
+        })
+        .toBe(true);
+      await expect.poll(() => page.workers().filter(isSimWorker).length).toBe(0);
     } finally {
+      page.off('worker', onWorker);
       await driver.dispose();
     }
   });

@@ -29,7 +29,10 @@ export function CncSimulationWorkspace(props: CncSimulationWorkspaceProps): Reac
 
   const listedFlags = sim.analysis ? sim.analysis.flags.slice(0, CNC_SIM_MAX_LISTED_FLAGS) : [];
   const playerDisabled =
-    sim.loading || Boolean(sim.analysis?.tooLong) || (sim.analysis?.timeline.length ?? 0) === 0;
+    sim.loading ||
+    Boolean(sim.error) ||
+    Boolean(sim.analysis?.tooLong) ||
+    (sim.analysis?.timeline.length ?? 0) === 0;
 
   return (
     <>
@@ -46,6 +49,8 @@ export function CncSimulationWorkspace(props: CncSimulationWorkspaceProps): Reac
       <CncSimulationPanel
         fileName={props.fileName}
         loading={sim.loading}
+        progress={sim.progress}
+        error={sim.error}
         analysis={sim.analysis}
         simState={sim.simState}
         showMode={sim.showMode}

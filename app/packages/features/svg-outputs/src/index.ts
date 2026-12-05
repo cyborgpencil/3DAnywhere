@@ -213,12 +213,14 @@ export {
   CNC_SIM_CHUNK_SIZE,
   CNC_SIM_MAX_LISTED_FLAGS,
   CNC_SIM_MAX_MOVES,
+  DEFAULT_CNC_DEPTH_WARNING_SLACK_MM,
   analyzeCncGcode,
   analyzeCncGcodeAsync,
   buildSimTimeline,
   createSimPlaybackEngine,
   formatCutTimeLabel,
   formatMmSs,
+  type AnalyzeCncGcodeAsyncOptions,
   type CncSimState,
   type CncSimulationAnalysis,
   type SimFlagKind,
@@ -228,6 +230,14 @@ export {
   type SimTimelineMove,
 } from './cncSimulation';
 export {
+  createCncSimJobRunner,
+  type CncSimJobRunner,
+  type CncSimJobRunnerOptions,
+  type CncSimWorkerRequest,
+  type CncSimWorkerResponse,
+} from './cncSimulationJob';
+export {
+  CNC_SIM_START_ERROR,
   useCncSimulation,
   type SimShowMode,
   type SimSpeed,

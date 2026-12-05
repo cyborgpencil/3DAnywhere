@@ -1,18 +1,23 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { CNC_DEPTH_WARNING_SLACK_MM } from '@3da/core';
 import {
-  analyzeCncGcodeAsync,
   createSimPlaybackEngine,
   type CncSimState,
   type CncSimulationAnalysis,
   type SimPlaybackEngine,
 } from './cncSimulation';
+import type { CncSimWorkerRequest, CncSimWorkerResponse } from './cncSimulationJob';
 import type { CncStockBounds } from './types';
+
+export const CNC_SIM_START_ERROR = 'Simulation could not start';
 
 export type SimSpeed = 1 | 10 | 60 | 300;
 export type SimShowMode = 'stock' | 'paths' | 'both';
 
 export type UseCncSimulationResult = {
   readonly loading: boolean;
+  readonly progress: number;
+  readonly error: string | null;
   readonly analysis: CncSimulationAnalysis | null;
   readonly simState: CncSimState | null;
   readonly isPlaying: boolean;
@@ -39,36 +44,138 @@ function computeScrubValue(timeSec: number, totalCutTimeSec: number): number {
   return Math.round(Math.max(0, Math.min(1000, (timeSec / totalCutTimeSec) * 1000)));
 }
 
-function useSimAsyncAnalysis(
+function computeProgressPercent(done: number, total: number): number {
+  if (total <= 0) return 0;
+  return Math.round(Math.max(0, Math.min(100, (done / total) * 100)));
+}
+
+type SimWorkerHandlersContext = {
+  readonly worker: Worker;
+  readonly requestId: number;
+  readonly requestIdRef: RefObject<number>;
+  readonly engineRef: RefObject<SimPlaybackEngine | null>;
+  readonly currentTimeRef: RefObject<number>;
+  readonly isActive: () => boolean;
+  readonly setProgress: (next: number) => void;
+  readonly setError: (next: string | null) => void;
+  readonly setAnalysis: (next: CncSimulationAnalysis | null) => void;
+  readonly setSimState: (next: CncSimState | null) => void;
+};
+
+function attachSimWorkerHandlers(ctx: SimWorkerHandlersContext): void {
+  const isCurrent = (): boolean => ctx.isActive() && ctx.requestIdRef.current === ctx.requestId;
+
+  ctx.worker.onmessage = (event: MessageEvent<CncSimWorkerResponse>): void => {
+    const msg = event.data;
+    if (!isCurrent() || msg.id !== ctx.requestId) return;
+    if (msg.kind === 'progress') {
+      ctx.setProgress(computeProgressPercent(msg.done, msg.total));
+      return;
+    }
+    if (msg.kind === 'error') {
+      ctx.setError(CNC_SIM_START_ERROR);
+      return;
+    }
+    const engine = createSimPlaybackEngine(msg.analysis);
+    ctx.engineRef.current = engine;
+    ctx.currentTimeRef.current = 0;
+    ctx.setProgress(100);
+    ctx.setAnalysis(msg.analysis);
+    ctx.setSimState(engine.stateAt(0));
+  };
+
+  ctx.worker.onerror = (): void => {
+    if (isCurrent()) ctx.setError(CNC_SIM_START_ERROR);
+  };
+
+  ctx.worker.onmessageerror = (): void => {
+    if (isCurrent()) ctx.setError(CNC_SIM_START_ERROR);
+  };
+}
+
+function useSimWorkerAnalysis(
   gcode: string,
   stock: CncStockBounds,
+  requestIdRef: RefObject<number>,
   engineRef: RefObject<SimPlaybackEngine | null>,
   currentTimeRef: RefObject<number>,
   setAnalysis: (next: CncSimulationAnalysis | null) => void,
   setSimState: (next: CncSimState | null) => void,
   setIsPlaying: (playing: boolean) => void,
+  setProgress: (next: number) => void,
+  setError: (next: string | null) => void,
 ): void {
   useEffect(() => {
-    const controller = new AbortController();
+    requestIdRef.current += 1;
+    const requestId = requestIdRef.current;
+    let active = true;
+
     setAnalysis(null);
     setSimState(null);
     setIsPlaying(false);
+    setProgress(0);
+    setError(null);
     engineRef.current = null;
     currentTimeRef.current = 0;
 
-    void analyzeCncGcodeAsync(gcode, stock, { signal: controller.signal }).then((result) => {
-      if (!result || controller.signal.aborted) return;
-      const engine = createSimPlaybackEngine(result);
-      engineRef.current = engine;
-      currentTimeRef.current = 0;
-      setAnalysis(result);
-      setSimState(engine.stateAt(0));
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL('./cncSimulation.worker.ts', import.meta.url), {
+        type: 'module',
+      });
+    } catch {
+      setError(CNC_SIM_START_ERROR);
+      return undefined;
+    }
+
+    attachSimWorkerHandlers({
+      worker,
+      requestId,
+      requestIdRef,
+      engineRef,
+      currentTimeRef,
+      isActive: () => active,
+      setProgress,
+      setError,
+      setAnalysis,
+      setSimState,
     });
 
+    try {
+      worker.postMessage({
+        kind: 'analyze',
+        id: requestId,
+        gcode,
+        stock,
+        depthSlackMm: CNC_DEPTH_WARNING_SLACK_MM,
+      } satisfies CncSimWorkerRequest);
+    } catch {
+      setError(CNC_SIM_START_ERROR);
+      worker.terminate();
+      return undefined;
+    }
+
     return () => {
-      controller.abort();
+      active = false;
+      try {
+        worker.postMessage({ kind: 'cancel', id: requestId } satisfies CncSimWorkerRequest);
+      } catch {
+        // Worker may already be closed.
+      }
+      worker.terminate();
     };
-  }, [gcode, stock, engineRef, currentTimeRef, setAnalysis, setSimState, setIsPlaying]);
+  }, [
+    gcode,
+    stock,
+    requestIdRef,
+    engineRef,
+    currentTimeRef,
+    setAnalysis,
+    setSimState,
+    setIsPlaying,
+    setProgress,
+    setError,
+  ]);
 }
 
 function useSimPlaybackLoop(
@@ -224,7 +331,7 @@ function useSimControls(
   return { togglePlay, scrubTo, stepMove, jumpToMove };
 }
 
-/** Manages async G-code analysis, incremental playback state, and Space/Esc shortcuts. */
+/** Manages worker G-code analysis, incremental playback state, and Space/Esc shortcuts. */
 export function useCncSimulation(options: {
   readonly gcode: string;
   readonly stock: CncStockBounds;
@@ -234,9 +341,12 @@ export function useCncSimulation(options: {
   const [analysis, setAnalysis] = useState<CncSimulationAnalysis | null>(null);
   const [simState, setSimState] = useState<CncSimState | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [error, setError] = useState<string | null>(null);
   const [speed, setSpeed] = useState<SimSpeed>(60);
   const [showMode, setShowMode] = useState<SimShowMode>('both');
 
+  const requestIdRef = useRef(0);
   const engineRef = useRef<SimPlaybackEngine | null>(null);
   const currentTimeRef = useRef(0);
   const speedRef = useRef(speed);
@@ -244,14 +354,17 @@ export function useCncSimulation(options: {
   const onBackRef = useRef(onBack);
   onBackRef.current = onBack;
 
-  useSimAsyncAnalysis(
+  useSimWorkerAnalysis(
     gcode,
     stock,
+    requestIdRef,
     engineRef,
     currentTimeRef,
     setAnalysis,
     setSimState,
     setIsPlaying,
+    setProgress,
+    setError,
   );
   useSimPlaybackLoop(
     isPlaying,
@@ -277,7 +390,9 @@ export function useCncSimulation(options: {
     analysis && simState ? computeScrubValue(simState.timeSec, analysis.totalCutTimeSec) : 0;
 
   return {
-    loading: analysis === null,
+    loading: analysis === null && error === null,
+    progress,
+    error,
     analysis,
     simState,
     isPlaying,

@@ -7,7 +7,8 @@
   },
   "include": [
     "packages/kernel/src/occt-worker/**/*",
-    "packages/sketch/src/solver/planegcs-worker/**/*"
+    "packages/sketch/src/solver/planegcs-worker/**/*",
+    "packages/features/svg-outputs/src/cncSimulation.worker.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }

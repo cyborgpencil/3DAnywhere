@@ -115,10 +115,15 @@ export function wasmTotals(sizes: readonly AssetSize[]): { maxRaw: number; gzip:
   };
 }
 
-/** Engine files that must be precached for offline modeling: every WASM and the kernel worker. */
+/** Built worker scripts (kernel `worker-*.js` and dedicated feature `*.worker-*.js` workers). */
+export function isWorkerAsset(name: string): boolean {
+  return /^(?:worker|[^/]+\.worker)-[^/]+\.js$/.test(name);
+}
+
+/** Engine and worker files that must be precached for offline modeling and simulation: every WASM and worker script. */
 export function engineAssetNames(sizes: readonly AssetSize[]): readonly string[] {
   return sizes
-    .filter((item) => item.kind === 'wasm' || /^worker-[^/]+\.js$/.test(item.name))
+    .filter((item) => item.kind === 'wasm' || isWorkerAsset(item.name))
     .map((item) => item.name);
 }
 

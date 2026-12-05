@@ -33,11 +33,17 @@ describe('bundle budgets', () => {
     const swSizes: AssetSize[] = [
       { name: 'main-a1.js', rawBytes: 1, gzipBytes: 1, kind: 'js' },
       { name: 'worker-b2.js', rawBytes: 1, gzipBytes: 1, kind: 'js' },
+      { name: 'cncSimulation.worker-e5.js', rawBytes: 1, gzipBytes: 1, kind: 'js' },
       { name: 'replicad_single-c3.wasm', rawBytes: 1, gzipBytes: 1, kind: 'wasm' },
       { name: 'planegcs-d4.wasm', rawBytes: 1, gzipBytes: 1, kind: 'wasm' },
     ];
     const engine = engineAssetNames(swSizes);
-    expect(engine).toEqual(['worker-b2.js', 'replicad_single-c3.wasm', 'planegcs-d4.wasm']);
+    expect(engine).toEqual([
+      'worker-b2.js',
+      'cncSimulation.worker-e5.js',
+      'replicad_single-c3.wasm',
+      'planegcs-d4.wasm',
+    ]);
     const full = engine.map((name) => `{url:"assets/${name}",revision:null}`).join(',');
     expect(() => {
       assertEngineInPrecache(full, engine);
@@ -46,6 +52,10 @@ describe('bundle budgets', () => {
     expect(() => {
       assertEngineInPrecache(noOcct, engine);
     }).toThrow(/replicad_single-c3\.wasm/);
+    const noSimWorker = full.replace('"assets/cncSimulation.worker-e5.js"', '"x"');
+    expect(() => {
+      assertEngineInPrecache(noSimWorker, engine);
+    }).toThrow(/cncSimulation\.worker-e5\.js/);
     expect(() => {
       assertEngineInPrecache(full, []);
     }).toThrow(/all engine files/);
@@ -70,12 +80,13 @@ describe('initial-load graph', () => {
     expect(staticImportNames('await import(`./lazy-d.js`);import("./lazy-e.js")')).toEqual([]);
   });
 
-  it('counts the entry graph toward initial load; the kernel worker and lazy chunks only toward total', () => {
+  it('counts the entry graph toward initial load; workers and lazy chunks only toward total', () => {
     const sizes: AssetSize[] = [
       { name: 'main-a.js', rawBytes: 1, gzipBytes: 100, kind: 'js' },
       { name: 'src-b.js', rawBytes: 1, gzipBytes: 50, kind: 'js' },
       { name: 'deep-f.js', rawBytes: 1, gzipBytes: 5, kind: 'js' },
       { name: 'worker-w.js', rawBytes: 1, gzipBytes: 30, kind: 'js' },
+      { name: 'cncSimulation.worker-e5.js', rawBytes: 1, gzipBytes: 15, kind: 'js' },
       { name: 'lazy-d.js', rawBytes: 1, gzipBytes: 200, kind: 'js' },
       { name: 'spike-s.js', rawBytes: 1, gzipBytes: 7, kind: 'js' },
     ];
@@ -84,6 +95,7 @@ describe('initial-load graph', () => {
       'src-b.js': 'import"./deep-f.js";',
       'deep-f.js': '',
       'worker-w.js': '',
+      'cncSimulation.worker-e5.js': '',
       'lazy-d.js': '',
     };
     const initial = initialLoadNames(
@@ -93,7 +105,7 @@ describe('initial-load graph', () => {
     );
     expect([...initial].sort()).toEqual(['deep-f.js', 'main-a.js', 'src-b.js']);
     expect(gzipSumOf(sizes, initial)).toBe(155);
-    expect(jsGzipTotal(sizes)).toBe(385);
+    expect(jsGzipTotal(sizes)).toBe(400);
   });
 
   it('reports the largest raw WASM file and the gzipped WASM total', () => {

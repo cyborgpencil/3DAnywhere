@@ -1,4 +1,3 @@
-import { CNC_DEPTH_WARNING_SLACK_MM } from '@3da/core';
 import {
   CNC_SIM_RAPID_FEED_MM_PER_MIN,
   CNC_SIM_TOOL_CHANGE_SEC,
@@ -22,6 +21,7 @@ export const CNC_SIM_MAX_MOVES = 200_000;
 export const CNC_SIM_CHUNK_SIZE = 20_000;
 export const CNC_SIM_MAX_LISTED_FLAGS = 12;
 export const CNC_SIM_BELOW_BOTTOM_EPS_MM = 0.001;
+export const DEFAULT_CNC_DEPTH_WARNING_SLACK_MM = 0.5;
 
 export type SimFlagKind = 'below-bottom' | 'rapid-in-material';
 export type SimFlagSeverity = 'note' | 'warning';
@@ -129,18 +129,19 @@ type MutableRun = {
 type AnalysisRunner = {
   readonly hf: SimHeightfield;
   readonly bottomLimitZ: number;
+  readonly depthSlackMm: number;
   readonly flags: SimRunFlag[];
   activeBelow: MutableRun | null;
   activeRapid: MutableRun | null;
   deepestBelowMm: number;
 };
 
-function flushRun(run: MutableRun | null, out: SimRunFlag[]): null {
+function flushRun(run: MutableRun | null, out: SimRunFlag[], depthSlackMm: number): null {
   if (!run) return null;
   const severity: SimFlagSeverity =
     run.kind === 'rapid-in-material'
       ? 'warning'
-      : run.worstValue <= CNC_DEPTH_WARNING_SLACK_MM + 1e-6
+      : run.worstValue <= depthSlackMm + 1e-6
         ? 'note'
         : 'warning';
   out.push({
@@ -196,7 +197,7 @@ function stepRunnerMove(runner: AnalysisRunner, move: GcodeMove, moveIndex: numb
       pos,
     );
   } else {
-    runner.activeBelow = flushRun(runner.activeBelow, runner.flags);
+    runner.activeBelow = flushRun(runner.activeBelow, runner.flags, runner.depthSlackMm);
   }
 
   if (move.kind === 'rapid') {
@@ -211,18 +212,23 @@ function stepRunnerMove(runner: AnalysisRunner, move: GcodeMove, moveIndex: numb
         hit,
       );
     } else {
-      runner.activeRapid = flushRun(runner.activeRapid, runner.flags);
+      runner.activeRapid = flushRun(runner.activeRapid, runner.flags, runner.depthSlackMm);
     }
   } else {
-    runner.activeRapid = flushRun(runner.activeRapid, runner.flags);
+    runner.activeRapid = flushRun(runner.activeRapid, runner.flags, runner.depthSlackMm);
     stampCutSegment(runner.hf, move.from, move.to, move.tool, 1);
   }
 }
 
-function createRunner(stock: CncStockBounds, cellSizeOverrideMm?: number): AnalysisRunner {
+function createRunner(
+  stock: CncStockBounds,
+  cellSizeOverrideMm?: number,
+  depthSlackMm = DEFAULT_CNC_DEPTH_WARNING_SLACK_MM,
+): AnalysisRunner {
   return {
     hf: createSimHeightfield(stock, cellSizeOverrideMm),
     bottomLimitZ: -stock.thicknessMm - CNC_SIM_BELOW_BOTTOM_EPS_MM,
+    depthSlackMm,
     flags: [],
     activeBelow: null,
     activeRapid: null,
@@ -237,8 +243,8 @@ function finalizeAnalysis(
   totalCutTimeSec: number,
   runner: AnalysisRunner,
 ): CncSimulationAnalysis {
-  runner.activeBelow = flushRun(runner.activeBelow, runner.flags);
-  runner.activeRapid = flushRun(runner.activeRapid, runner.flags);
+  runner.activeBelow = flushRun(runner.activeBelow, runner.flags, runner.depthSlackMm);
+  runner.activeRapid = flushRun(runner.activeRapid, runner.flags, runner.depthSlackMm);
   runner.flags.sort((a, b) => a.moveIndex - b.moveIndex);
 
   let belowBottomCount = 0;
@@ -250,7 +256,7 @@ function finalizeAnalysis(
   const belowBottomSeverity: SimFlagSeverity | null =
     belowBottomCount === 0
       ? null
-      : runner.deepestBelowMm <= CNC_DEPTH_WARNING_SLACK_MM + 1e-6
+      : runner.deepestBelowMm <= runner.depthSlackMm + 1e-6
         ? 'note'
         : 'warning';
   const finalMeasure = measureHeightfield(runner.hf);
@@ -291,13 +297,14 @@ export function analyzeCncGcode(
   gcode: string,
   stock: CncStockBounds,
   cellSizeOverrideMm?: number,
+  depthSlackMm = DEFAULT_CNC_DEPTH_WARNING_SLACK_MM,
 ): CncSimulationAnalysis {
   const parsed = parseGcode(gcode);
   if (parsed.moves.length > CNC_SIM_MAX_MOVES) {
     return emptyTooLongAnalysis(parsed, stock);
   }
   const { timeline, totalCutTimeSec } = buildSimTimeline(parsed);
-  const runner = createRunner(stock, cellSizeOverrideMm);
+  const runner = createRunner(stock, cellSizeOverrideMm, depthSlackMm);
   for (let i = 0; i < parsed.moves.length; i += 1) {
     const move = parsed.moves[i];
     if (move) stepRunnerMove(runner, move, i);
@@ -305,48 +312,55 @@ export function analyzeCncGcode(
   return finalizeAnalysis(parsed, stock, timeline, totalCutTimeSec, runner);
 }
 
+export type AnalyzeCncGcodeAsyncOptions = {
+  readonly depthSlackMm?: number | undefined;
+  readonly chunkSize?: number | undefined;
+  readonly cellSizeOverrideMm?: number | undefined;
+  readonly isCancelled?: (() => boolean) | undefined;
+  readonly onProgress?: ((done: number, total: number) => void) | undefined;
+};
+
 function yieldSlice(): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, 0);
   });
 }
 
-/** Runs chunked G-code simulation analysis with setTimeout(0) yields to keep the UI responsive. */
+/** Runs chunked G-code simulation analysis with setTimeout(0) yields for cooperative worker cancellation. */
 export async function analyzeCncGcodeAsync(
   gcode: string,
   stock: CncStockBounds,
-  options?: {
-    readonly signal?: AbortSignal | undefined;
-    readonly chunkSize?: number | undefined;
-    readonly maxSliceMs?: number | undefined;
-    readonly cellSizeOverrideMm?: number | undefined;
-  },
+  options?: AnalyzeCncGcodeAsyncOptions,
 ): Promise<CncSimulationAnalysis | null> {
   const parsed = parseGcode(gcode);
-  if (options?.signal?.aborted) return null;
+  if (options?.isCancelled?.()) return null;
   if (parsed.moves.length > CNC_SIM_MAX_MOVES) {
     return emptyTooLongAnalysis(parsed, stock);
   }
   const { timeline, totalCutTimeSec } = buildSimTimeline(parsed);
-  const runner = createRunner(stock, options?.cellSizeOverrideMm);
-  const chunkSize = Math.max(100, options?.chunkSize ?? CNC_SIM_CHUNK_SIZE);
-  const maxSliceMs = Math.max(10, options?.maxSliceMs ?? 40);
+  const total = parsed.moves.length;
+  options?.onProgress?.(0, total);
+  if (options?.isCancelled?.()) return null;
+  if (total > 0) {
+    await yieldSlice();
+    if (options?.isCancelled?.()) return null;
+  }
 
-  let idx = 0;
-  while (idx < parsed.moves.length) {
-    const sliceStart = performance.now();
-    const chunkEnd = Math.min(parsed.moves.length, idx + chunkSize);
+  const runner = createRunner(stock, options?.cellSizeOverrideMm, options?.depthSlackMm);
+  const chunkSize = Math.max(1, Math.floor(options?.chunkSize ?? CNC_SIM_CHUNK_SIZE));
+
+  for (let idx = 0; idx < total;) {
+    const chunkEnd = Math.min(total, idx + chunkSize);
     while (idx < chunkEnd) {
       const move = parsed.moves[idx];
       if (move) stepRunnerMove(runner, move, idx);
       idx += 1;
-      if (idx % 512 === 0 && performance.now() - sliceStart >= maxSliceMs) {
-        break;
-      }
     }
-    if (idx < parsed.moves.length) {
+    options?.onProgress?.(idx, total);
+    if (options?.isCancelled?.()) return null;
+    if (idx < total) {
       await yieldSlice();
-      if (options?.signal?.aborted) return null;
+      if (options?.isCancelled?.()) return null;
     }
   }
 
