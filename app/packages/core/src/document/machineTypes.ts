@@ -1,10 +1,12 @@
+import type { CncExportSettings } from './cncTypes';
+import { createDefaultCncSettings, reconcileCncSettings } from './cncTypes';
 import type { NodeId } from './ids';
 import type { SketchLayer, SketchLayerIntent } from './layers';
 
-export type MachineKind = 'laser' | 'pen-plotter' | 'drag-knife';
+export type MachineKind = 'laser' | 'pen-plotter' | 'drag-knife' | 'cnc-router';
 export type DragKnifeFormat = 'gcode' | 'hpgl' | 'dxf';
 export type LaserFormat = 'gcode' | 'dxf';
-export type MachineFileExtension = '.gcode' | '.plt' | '.dxf';
+export type MachineFileExtension = '.gcode' | '.plt' | '.dxf' | '.nc';
 export type ExportFileExtension = MachineFileExtension | '.svg';
 export type MachineController = 'grbl' | 'smoothie' | 'marlin' | 'linuxcnc';
 export type LaserPowerMode = 'm4' | 'm3';
@@ -53,6 +55,7 @@ export type MachineExportSettings = {
   readonly order: MachineCutOrder;
   readonly fileName?: string | undefined;
   readonly layers: Readonly<Record<NodeId, MachineLayerSetting>>;
+  readonly cnc?: CncExportSettings | undefined;
 };
 
 /** Default per-layer machine parameters derived from a layer's intent and machine type. */
@@ -73,6 +76,14 @@ export function defaultLayerSettingFor(
       enabled: intent === 'cut',
       powerPercent: 0,
       speedMmPerMin: DRAG_KNIFE_FEED_MM_PER_MIN,
+      passes: 1,
+    };
+  }
+  if (machine === 'cnc-router') {
+    return {
+      enabled: intent === 'cut' || intent === 'engrave',
+      powerPercent: 0,
+      speedMmPerMin: 800,
       passes: 1,
     };
   }
@@ -116,6 +127,7 @@ export function machineFileExtension(
   knifeFormat: DragKnifeFormat = 'gcode',
   laserFormat: LaserFormat = 'gcode',
 ): MachineFileExtension {
+  if (machine === 'cnc-router') return '.nc';
   if (machine === 'drag-knife') {
     if (knifeFormat === 'hpgl') return '.plt';
     if (knifeFormat === 'dxf') return '.dxf';
@@ -125,7 +137,7 @@ export function machineFileExtension(
   return '.gcode';
 }
 
-const KNOWN_EXPORT_EXT_RE = /(?:\.(?:3da|gcode|plt|dxf|svg))+$/i;
+const KNOWN_EXPORT_EXT_RE = /(?:\.(?:3da|gcode|plt|dxf|nc|svg))+$/i;
 
 /** Sanitizes a project or sketch name into a default export filename with `ext`. */
 export function defaultExportFileName(
@@ -147,7 +159,7 @@ export function defaultGcodeFileName(name?: string): string {
   return defaultExportFileName(name, '.gcode');
 }
 
-/** Replaces `.gcode`/`.plt`/`.dxf`/`.3da` on a filename with `ext` (falling back to sanitized `fallbackName`). */
+/** Replaces `.gcode`/`.plt`/`.dxf`/`.nc`/`.3da` on a filename with `ext` (falling back to sanitized `fallbackName`). */
 export function swapMachineFileExtension(
   fileName: string | undefined,
   ext: MachineFileExtension,
@@ -155,7 +167,7 @@ export function swapMachineFileExtension(
 ): string {
   const trimmed = (fileName ?? '').trim();
   if (!trimmed) return defaultExportFileName(fallbackName, ext);
-  const stem = trimmed.replace(/(?:\.(?:3da|gcode|plt|dxf))+$/i, '') || 'bracket';
+  const stem = trimmed.replace(/(?:\.(?:3da|gcode|plt|dxf|nc))+$/i, '') || 'bracket';
   return `${stem}${ext}`;
 }
 
@@ -186,8 +198,9 @@ export function createDefaultMachineExportSettings(
     knifeDownZMm: DEFAULT_KNIFE_DOWN_Z_MM,
     knifeUpZMm: DEFAULT_KNIFE_UP_Z_MM,
     order: 'inside-first',
-    fileName: defaultExportFileName(projectName, '.gcode'),
+    fileName: defaultExportFileName(projectName, machineFileExtension(machine)),
     layers: layerMap,
+    cnc: createDefaultCncSettings(layers),
   };
 }
 
@@ -221,5 +234,6 @@ export function reconcileMachineExportSettings(
     knifeUpZMm: saved.knifeUpZMm ?? base.knifeUpZMm,
     fileName: typedFile ?? defaultExportFileName(projectName, ext),
     layers: nextLayers,
+    cnc: reconcileCncSettings(saved.cnc, layers),
   };
 }

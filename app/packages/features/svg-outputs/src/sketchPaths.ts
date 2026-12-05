@@ -2,6 +2,7 @@ import {
   defaultLayerSettingFor,
   getSketchLayers,
   isMachineDxfFormat,
+  reconcileCncSettings,
   resolveEntityLayer,
   type MachineExportSettings,
   type NodeId,
@@ -18,6 +19,7 @@ import {
   type ClosedProfile,
   type ProfileSegmentMm,
 } from '@3da/sketch';
+import { planCncToolpaths } from './cncToolpaths';
 import { DRAG_KNIFE_FLATTEN_TOLERANCE_MM, applyDragKnifeToPaths } from './dragKnife';
 import { applyLaserKerfToPaths } from './kerfOffset';
 import { DEFAULT_CHORD_TOLERANCE_MM, flattenSplineControlPoints } from './splineFlatten';
@@ -281,10 +283,26 @@ export function planMachineExport(
   sketch: SketchNode,
   settings: MachineExportSettings,
 ): MachineExportPlan {
+  const layers = getSketchLayers(sketch);
+  if (settings.machine === 'cnc-router') {
+    const cnc = reconcileCncSettings(settings.cnc, layers);
+    const cncPlan = planCncToolpaths(sketch, { ...settings, cnc });
+    const activeLayerCount = layers.filter((l) => {
+      const op = cnc.layers[l.id];
+      return op !== undefined && op.operation !== 'off';
+    }).length;
+    return {
+      paths: [],
+      travels: [],
+      totalPaths: cncPlan.totalPaths,
+      activeLayerCount,
+      collapsedHoleCount: 0,
+      cnc: cncPlan,
+    };
+  }
   const analysis = detectSketchProfiles(sketch);
   const depths = profileNestingDepths(analysis.profiles);
   const orderMap = entityOrderMap(sketch);
-  const layers = getSketchLayers(sketch);
   const layerOrder = new Map<NodeId, number>(layers.map((layer, idx) => [layer.id, idx]));
 
   const isDxf = isMachineDxfFormat(settings);

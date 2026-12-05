@@ -4,6 +4,7 @@ import {
   type SketchNode,
   type Vec2Mm,
 } from '@3da/core';
+import { generateCncGcode } from './cncGcode';
 import { generateMachineDxf } from './dxfWriter';
 import { generateMachineGcode } from './gcodeWriter';
 import { planMachineExport } from './sketchPaths';
@@ -64,11 +65,15 @@ export function generateDragKnifeHpgl(
   return { content, extension: '.plt', plan };
 }
 
-/** Generates the active machine's output file content (`.dxf`, `.plt`, or `.gcode`). */
+/** Generates the active machine's output file content (`.nc`, `.dxf`, `.plt`, or `.gcode`). */
 export function generateMachineOutput(
   sketch: SketchNode,
   settings: MachineExportSettings,
+  projectName?: string,
 ): MachineOutputResult {
+  if (settings.machine === 'cnc-router') {
+    return generateCncGcode(sketch, settings, projectName);
+  }
   if (isMachineDxfFormat(settings)) {
     return generateMachineDxf(sketch, settings);
   }

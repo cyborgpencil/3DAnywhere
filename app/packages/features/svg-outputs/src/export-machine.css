@@ -2,7 +2,7 @@
   position: absolute;
   left: var(--popup-left);
   top: 66px;
-  width: 470px;
+  width: 492px;
   max-width: calc(100% - 172px);
   max-height: calc(100% - 130px);
   overflow-y: auto;
@@ -70,6 +70,11 @@
   grid-template-columns: 56px;
 }
 
+.machine-dlg__cols-right--cnc {
+  grid-template-columns: 118px 62px 108px;
+  text-align: left;
+}
+
 .machine-dlg__export-pill {
   min-width: 48px;
   height: 26px;
@@ -126,9 +131,20 @@
 
 .machine-dlg__layer-btn:focus-visible,
 .machine-dlg__num:focus-visible,
-.machine-dlg__text:focus-visible {
+.machine-dlg__text:focus-visible,
+.machine-dlg__select:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 1px;
+}
+
+.machine-dlg__layer-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 26px;
+  padding: 2px 4px;
+  font-weight: 600;
+  color: var(--color-text);
 }
 
 .machine-dlg__swatch {
@@ -151,6 +167,54 @@
 
 .machine-dlg__layer-fields--knife {
   grid-template-columns: 48px;
+}
+
+.machine-dlg__layer-fields--cnc {
+  grid-template-columns: 118px 62px 108px;
+}
+
+.machine-dlg__select {
+  height: 26px;
+  min-height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--color-line);
+  border-radius: 7px;
+  background: var(--color-input-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  width: 100%;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+
+.machine-dlg__select:hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+
+.machine-dlg__select:disabled,
+.machine-dlg__num:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.machine-dlg__select--profile {
+  width: 170px;
+}
+
+.machine-dlg__cnc-pair,
+.machine-dlg__cnc-triple {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.machine-dlg__cnc-pair .machine-dlg__num {
+  width: 66px;
+}
+
+.machine-dlg__cnc-triple .machine-dlg__num {
+  width: 66px;
 }
 
 .machine-dlg__num,

@@ -1,4 +1,4 @@
-# SVG outputs: one sketch, many outputs (desktop 1280 x 720). Layers with an intent, Export for machine (laser, pen, drag knife; CNC router when built),
+# SVG outputs: one sketch, many outputs (desktop 1280 x 720). Layers with an intent, Export for machine (laser, pen, drag knife, CNC router for the Carvera Air),
 # artwork tools (hatch, outline, combine), stroke to outline (07), combine regions (08), drag knife (09), DXF export (10), offset (11), SVG to extrude, CNC toolpaths and the 2.5D simulation. Guesses SV1-SV22 are in ../README.md.
 # Usage: python svg_outputs_v2.py, then python ../../mockup-kit/render_v2.py --size 1280x720 --scale 1 svg-out-0*.html
 import os, sys
@@ -66,7 +66,7 @@ write(HERE, 'svg-out-01-layers', f1)
 
 # 02 Export for machine: laser, with order and travel preview
 mach = panel(110, 66, 470, 'Export for machine', 'Sketch 1 · 4 layers · 6 paths',
-             srow('Machine', ['Laser', 'Pen plotter', 'Drag knife'], 'Laser'),
+             srow('Machine', ['Laser', 'Pen plotter', 'Drag knife', 'CNC router'], 'Laser'),
              srow('Format', ['G-code', 'DXF'], 'G-code'), srow('Controller', ['GRBL', 'Smoothie', 'Marlin', 'LinuxCNC'], 'GRBL'),
              '<div class="row" style="font-size:11px">Layer<span style="display:flex;gap:26px"><span>Power</span><span>Speed</span><span>Passes</span></span></div>',
              lrow('Cut', RD, '80 % · 600 · 2', '') .replace(' ▾', ''), lrow('Engrave', OR, '30 % · 3000 · 1', '').replace(' ▾', ''),
@@ -76,7 +76,7 @@ mach = panel(110, 66, 470, 'Export for machine', 'Sketch 1 · 4 layers · 6 path
 f2 = sk_shell('Bracket · Sketch 1 · <b>Export for machine</b> · Enter exports · Esc cancels', plate(sx=46, order=True, travel=True), mach,
               note(880, 70, 1, 'Files › Export for machine… or command search (no default shortcut). Files only: nothing is sent to a machine from the browser.', 300),
               note(880, 170, 2, 'Preview on the canvas: numbered cut order (holes before the outline), grey dashed travel moves. Kerf offsets each cut toward the waste.', 300),
-              note(880, 260, 3, 'Pen plotter uses pen up and down (Z or servo) per layer; Drag knife writes HPGL or G-code with a blade offset (0.25 mm) and a swivel at corners sharper than 30°; CNC router joins the Machine row when built and opens the toolpath rows (frame 05). Laser and Drag knife can also write DXF (frame 10).', 300))
+              note(880, 260, 3, 'Pen plotter uses pen up and down (Z or servo) per layer; Drag knife writes HPGL or G-code with a blade offset (0.25 mm) and a swivel at corners sharper than 30°; CNC router (Carvera Air profile) opens the toolpath rows (frame 05). Laser and Drag knife can also write DXF (frame 10).', 300))
 write(HERE, 'svg-out-02-export-machine', f2)
 
 # 03 artwork tools: Modify flyout + hatch fill panel
@@ -147,7 +147,7 @@ def knife_canvas(sx=0, sy=0):
 
 
 knife = panel(110, 66, 470, 'Export for machine', 'Sketch 1 · 4 layers · 6 paths',
-              srow('Machine', ['Laser', 'Pen plotter', 'Drag knife'], 'Drag knife'),
+              srow('Machine', ['Laser', 'Pen plotter', 'Drag knife', 'CNC router'], 'Drag knife'),
               srow('Format', ['G-code', 'HPGL', 'DXF'], 'G-code'), srow('Controller', ['GRBL', 'Smoothie', 'Marlin', 'LinuxCNC'], 'GRBL'),
               '<div class="row" style="font-size:11px">Layer<span style="display:flex;gap:26px"><span>Cut</span><span>Passes</span></span></div>',
               lrow('Cut', RD, 'On · 1', '').replace(' ▾', ''), lrow('Engrave', OR, 'Off', '').replace(' ▾', ''),
@@ -156,22 +156,27 @@ knife = panel(110, 66, 470, 'Export for machine', 'Sketch 1 · 4 layers · 6 pat
               row('Knife down · up', '-0.60 · 2.00', False, 'mm'), srow('Order', ['Inside first', 'As drawn'], 'Inside first'),
               row('File', 'bracket.gcode'), ok='✓ Export')
 f9 = sk_shell('Bracket · Sketch 1 · <b>Export for machine</b> · Drag knife · Enter exports · Esc cancels', knife_canvas(sx=46), knife, 
-              note(880, 70, 1, 'Drag knife is a Machine choice next to Laser and Pen plotter. Format G-code (GRBL, Smoothie, Marlin, LinuxCNC), HPGL or DXF (frame 10) for cutters; Cut layers only. CNC router joins the Machine row when it is built.', 300),
+              note(880, 70, 1, 'Drag knife is a Machine choice next to Laser and Pen plotter. Format G-code (GRBL, Smoothie, Marlin, LinuxCNC), HPGL or DXF (frame 10) for cutters; Cut layers only.', 300),
               note(880, 170, 2, 'The blade trails the tool by the Blade offset. Corners sharper than Swivel above get a small turquoise swivel loop around the corner so the blade turns before it cuts on.', 300),
               note(880, 280, 3, 'Laser gains a Kerf row: the path is offset by half the kerf toward the waste (outer cuts out, holes in).', 300), on='Files')
 write(HERE, 'svg-out-09-drag-knife', f9)
 
 # 10 Export for machine with Format DXF: raw cut geometry on named DXF layers for cutter software (Drag knife or Laser)
-dxf = panel(110, 66, 470, 'Export for machine', 'Sketch 1 · 4 layers · 6 paths',
-            srow('Machine', ['Laser', 'Pen plotter', 'Drag knife'], 'Drag knife'),
+def two_shapes(sx=0, sy=0):
+    return (f'<svg style="position:absolute;inset:0" width="{W}" height="{H}" fill="none" stroke-width="2">'
+            f'<rect x="{X(sx)}" y="{Y(sy+36)}" width="{60*PPM}" height="{36*PPM}" stroke="{RD}" fill="{TQ}" fill-opacity=".10"/>'
+            f'<circle cx="{X(sx+30)}" cy="{Y(sy+18)}" r="{8*PPM}" stroke="{RD}"/></svg>')
+
+
+dxf = panel(110, 66, 470, 'Export for machine', 'Sketch 1 · 1 layer · 2 paths',
+            srow('Machine', ['Laser', 'Pen plotter', 'Drag knife', 'CNC router'], 'Drag knife'),
             srow('Format', ['G-code', 'HPGL', 'DXF'], 'DXF'),
             '<div class="row" style="font-size:11px">Layer<span style="display:flex;gap:26px"><span>Export</span></span></div>',
-            lrow('Cut', RD, 'On', '').replace(' ▾', ''), lrow('Engrave', OR, 'Off', '').replace(' ▾', ''),
-            lrow('Score', YE, 'Off', '').replace(' ▾', ''), lrow('Draw', VI, 'Off', '').replace(' ▾', ''),
+            lrow('Cut', RD, 'On', '').replace(' ▾', ''),
             row('File', 'bracket.dxf'), ok='✓ Export')
-f10 = sk_shell('Bracket · Sketch 1 · <b>Export for machine</b> · Drag knife · DXF · Enter exports · Esc cancels', plate(sx=46), dxf,
+f10 = sk_shell('Bracket · Sketch 1 · <b>Export for machine</b> · Drag knife · DXF · Enter exports · Esc cancels', two_shapes(sx=46), dxf,
                note(880, 70, 1, 'DXF is a Format next to G-code and HPGL on Drag knife and Laser: plain geometry for Cricut, Silhouette and laser software (millimetres, one DXF layer per sketch layer named like it). Arcs and circles stay arcs and circles.', 300),
-               note(880, 200, 2, 'No Blade offset, Swivel or Controller rows: the cutter software adds the blade compensation. Laser DXF keeps the Kerf offset. Only layers set to On are written; the file ends .dxf.', 300), on='Files')
+               note(880, 200, 2, 'No Blade offset, Swivel or Controller rows: the cutter software adds the blade compensation. Laser DXF keeps the Kerf offset. The dialog lists only the layers the sketch has; only layers set to On are written; the file ends .dxf.', 300), on='Files')
 write(HERE, 'svg-out-10-dxf-export', f10)
 
 # 11 Offset: a picked closed region is offset by a distance (outside or inside), live turquoise preview; tool radius for CNC paths
@@ -182,12 +187,12 @@ def off_canvas():
             f'<rect x="{X(7)}" y="{Y(33)}" width="{48*PPM}" height="{30*PPM}" rx="{3*PPM}" stroke="{TQ}" stroke-width="2.4"/>'
             f'<circle cx="{X(31)}" cy="{Y(18)}" r="{4*PPM}" stroke="{TQ}" stroke-width="2.4"/></svg>')
 ofs = panel(870, 66, 300, 'Offset', '1 region · Cut',
-            row('Distance', '3.00', True, 'mm'), srow('Side', ['Outside', 'Inside'], 'Outside'), srow('Corners', ['Round', 'Sharp'], 'Round'),
+            '<div class="row">Distance<span style="display:flex;gap:6px;align-items:center"><div class="field act">3.00 mm</div><span style="border:1px solid var(--line);border-radius:8px;padding:5px 9px;color:var(--dim);font-size:12px">⠿</span></span></div>', srow('Side', ['Outside', 'Inside'], 'Outside'), srow('Corners', ['Round', 'Sharp'], 'Round'),
             srow('Original', ['Keep', 'Remove'], 'Keep'), srow('Put on', ['Same layer', 'New layer'], 'Same layer'))
 f11 = sk_shell('Bracket · Sketch 1 · <b>Offset</b> · click closed regions · Enter applies', off_canvas(),
                flyout(398, [('offset', 'Offset', ''), ('trim', 'Trim', 'T'), ('mirror', 'Mirror', 'M'), ('hatch', 'Hatch fill', ''),
                             ('outline', 'Stroke to outline', ''), ('combine', 'Combine regions', '')], 'Offset'), ofs,
-               note(400, 470, 1, 'Click closed regions to pick them. Outside grows the outer boundary and shrinks holes; Inside does the opposite. Use the cutter radius as the Distance for a tool-radius path.', 320),
+               note(400, 470, 1, 'Click closed regions to pick them. Outside grows the outer boundary and shrinks holes; Inside does the opposite. Use the cutter radius as the Distance for a tool-radius path; the number-pad button beside the field opens the number pad.', 320),
                note(400, 580, 2, 'The turquoise loops are the result at the Distance (round or sharp corners). Enter adds them as closed loops of lines in one undo step; a region that collapses shows Nothing left.', 340), on='Modify')
 write(HERE, 'svg-out-11-offset', f11)
 
@@ -203,26 +208,49 @@ f4 = page2(part_svg('lit', solids=ghost, ghost=True), pill('Bracket · Part 1 ·
            note(860, 220, 2, 'Open paths and lines are left out and named in the report; Regions › Pick lets you click regions on or off. Then STL or 3MF export for a print.', 320))
 write(HERE, 'svg-out-04-svg-to-extrude', f4)
 
-# 05 CNC router toolpaths (top view of the sketch with tool-centre paths)
-cnc = panel(110, 66, 480, 'Export for machine', 'CNC router · GRBL · stock 70 × 46 × 6 mm',
-            '<div class="row" style="font-size:11px">Layer<span style="display:flex;gap:30px"><span>Operation</span><span>Depth</span><span>Tool</span></span></div>',
-            lrow('Cut', RD, 'Profile outside · 6.2 · ⌀3.175', ''), lrow('Engrave', OR, 'Pocket · 1.0 · ⌀3.175', ''),
-            lrow('Score', YE, 'Engrave · 0.3 · V 60°', ''), lrow('Draw', VI, 'Off', ''),
-            row('Step-down', '1.50', True, 'mm'), srow('Direction', ['Climb', 'Conventional'], 'Climb'), row('Tabs', '4 × 3.0 × 1.0 mm'),
-            row('Feed · plunge · rpm', '800 · 300 · 18000'), ok='▶ Simulate', no='✓ Export')
-tp = [f'<svg style="position:absolute;inset:0;transform:translate(150px,0)" width="{W}" height="{H}" fill="none">',
-      f'<rect x="{X(2)}" y="{Y(41)}" width="{70*PPM}" height="{46*PPM}" fill="#2a2f34" stroke="#5f666c" stroke-dasharray="4 4"/>',
-      f'<rect x="{X(6.4)}" y="{Y(37.6)}" width="{63.2*PPM}" height="{39.2*PPM}" rx="12" stroke="{TQ}" stroke-width="1.6"/>',
-      f'<circle cx="{X(18)}" cy="{Y(26)}" r="10" stroke="{TQ}" stroke-width="1.6"/>']
-for i in range(4):
-    tp.append(f'<path d="M{X(30)+i*7} {Y(16)-i*4} l{20-i*7} {-36+i*12} l{20-i*7} {36-i*12} z" stroke="{TQ}" stroke-width="1.2" opacity=".8"/>')
-for tx, ty in [(38, 37.6), (38, -1.6), (6.4, 18), (69.6, 18)]:
-    tp.append(f'<rect x="{X(tx)-6}" y="{Y(ty)-6}" width="12" height="12" fill="{OR}"/>')
-tp.append('</svg>')
-f5 = sk_shell('Bracket · Sketch 1 · <b>CNC router</b> · tool-centre paths · Enter exports', ''.join(tp), cnc,
-              note(890, 70, 1, 'The CNC router rows map each layer to an operation: Profile (outside or inside), Pocket or Engrave, with depth and tool from a small tool list (end mill, V-bit).', 300),
-              note(890, 200, 2, 'Turquoise lines are tool-centre paths (the app does the radius offset; no G41/G42). Orange squares are tabs that hold the part.', 300),
-              note(890, 310, 3, 'Simulate opens the 2.5D preview (frame 06) before you export.', 300))
+# 05 CNC router (Carvera Air profile): per-layer operation, depth and tool; tool-centre paths, tabs and the stock over the sketch
+def ff(txt, w=0, act=False, unit=''):
+    st = f' style="min-width:{w}px;text-align:right"' if w else ''
+    return f'<span class="field{" act" if act else ""}"{st}>{txt}</span>' + (f'<span style="color:var(--dim)">{unit}</span>' if unit else '')
+
+
+def frow(label, *fields):
+    return f'<div class="row">{label}<span style="display:flex;gap:6px;align-items:center">{"".join(fields)}</span></div>'
+
+
+def clrow(name, c, op, depth, tool):
+    return frow(f'<span style="color:var(--txt)">{chipc(c)}{name}</span>', ff(op + ' ▾', 0), ff(depth, 34, False), ff(tool + ' ▾', 0))
+
+
+cnc = panel(110, 66, 480, 'Export for machine', 'Sketch 1 · 2 layers · 8 paths',
+            srow('Machine', ['Laser', 'Pen plotter', 'Drag knife', 'CNC router'], 'CNC router'),
+            row('Profile', 'Carvera Air ▾', False),
+            frow('Stock', '<span style="color:var(--dim)">Z</span>', ff('6', 34), '<span style="color:var(--dim)">Margin</span>', ff('5', 34), '<span style="color:var(--dim)">mm</span>'),
+            '<div class="row" style="font-size:11px">Layer<span style="display:flex;gap:42px"><span>Operation</span><span>Depth</span><span>Tool</span></span></div>',
+            clrow('Cut', RD, 'Profile outside', '6.2', 'T1 · 3.175 mm'), clrow('Engrave', OR, 'Pocket', '2', 'T1 · 3.175 mm'),
+            frow('Step-down · stepover', ff('1', 40), '<span style="color:var(--dim)">mm</span>', ff('40', 40), '<span style="color:var(--dim)">%</span>'),
+            srow('Direction', ['Climb', 'Conventional'], 'Climb'),
+            srow('Tabs', ['Off', 'On'], 'On'),
+            frow('Feed · plunge · rpm', ff('800', 46), ff('300', 46), ff('12000', 54)),
+            frow('Safe Z', ff('5', 46), '<span style="color:var(--dim)">mm</span>'),
+            row('File', 'untitled.nc'), ok='✓ Export')
+def cnc_canvas(sx=46, sy=0):
+    r = 1.6 * PPM
+    t = [f'<svg style="position:absolute;inset:0" width="{W}" height="{H}" fill="none">',
+         f'<rect x="{X(sx-5)}" y="{Y(sy+41)}" width="{70*PPM}" height="{46*PPM}" fill="#2a2f34" stroke="#5f666c" stroke-dasharray="4 4"/>',
+         f'<rect x="{X(sx)}" y="{Y(sy+36)}" width="{60*PPM}" height="{36*PPM}" stroke="{RD}" stroke-width="2"/>',
+         f'<circle cx="{X(sx+30)}" cy="{Y(sy+18)}" r="{8*PPM}" stroke="{RD}" stroke-width="2"/>',
+         f'<rect x="{X(sx)-r}" y="{Y(sy+36)-r}" width="{60*PPM+2*r}" height="{36*PPM+2*r}" stroke="{TQ}" stroke-width="1.6"/>']
+    for k in range(4):
+        t.append(f'<circle cx="{X(sx+30)}" cy="{Y(sy+18)}" r="{max(8*PPM - r - k*1.3*PPM, 1)}" stroke="{TQ}" stroke-width="1.2" opacity=".85"/>')
+    for tx, ty in [(sx+30, sy+36), (sx+30, sy), (sx, sy+18), (sx+60, sy+18)]:
+        t.append(f'<rect x="{X(tx)-6}" y="{Y(ty)-6}" width="12" height="12" fill="{OR}"/>')
+    t.append('</svg>')
+    return ''.join(t)
+f5 = sk_shell('Bracket · Sketch 1 · <b>CNC router</b> · Carvera Air · tool-centre paths · Enter exports', cnc_canvas(), cnc,
+              note(880, 70, 1, 'CNC router starts with one machine profile, the Makera Carvera Air (300 × 200 × 130 mm, 3,000 to 13,000 rpm, quick tool changer, G-code in a .nc file, millimetres). Work zero: sketch origin in X and Y, stock top in Z.', 300),
+              note(880, 215, 2, 'Each layer gets an Operation (Profile outside or inside, Pocket, Engrave, Off), a Depth and a Tool from the small list: T1 flat 3.175 mm, T2 flat 6 mm, T3 V-bit 60°.', 300),
+              note(880, 330, 3, 'Turquoise lines are tool-centre paths (the app does the radius offset; no G41/G42). Orange squares are tabs on the outside profile. The dashed rectangle is the stock (sketch bounds plus the margin).', 300), on='Files')
 write(HERE, 'svg-out-05-cnc-toolpaths', f5)
 
 # 06 2.5D simulation: stock heightfield with the pocket and profile cut, bottom player
@@ -243,7 +271,7 @@ over = (f'<svg style="position:absolute;inset:0" width="{W}" height="{H}"><polyg
 player = ('<div class="panel" style="left:240px;top:600px;width:800px;padding:10px 14px"><div class="row" style="margin:0">'
           f'<span style="color:var(--txt)">▶ Play · ⏸ · ⏮ ⏭ · 1× · 2× · 8×</span><span style="flex:1;margin:0 14px;height:6px;border-radius:3px;background:linear-gradient(90deg,{TQ} 0 62%,#353b41 62%)"></span>'
           '<span style="color:var(--txt)">03:41 / 05:58 · line 1,204 of 1,930</span></div></div>')
-warn = panel(110, 66, 330, '2.5D simulation', 'bracket.gcode · GRBL',
+warn = panel(110, 66, 330, '2.5D simulation', 'untitled.nc · Carvera Air',
              '<div class="row">Material removed<div style="color:var(--txt)">2,914 mm³</div></div>',
              '<div class="row">Cut time<div style="color:var(--txt)">5 min 58 s</div></div>',
              f'<div class="row" style="color:{TQ}">Checks<div>✓ no rapid into stock · ✓ inside travel</div></div>',

@@ -1,4 +1,9 @@
 export type {
+  CncPlan,
+  CncStockBounds,
+  CncTabSpan,
+  CncToolGroup,
+  CncToolpathOperation,
   GcodePostConfig,
   GcodeWriteResult,
   MachineExportPlan,
@@ -7,6 +12,15 @@ export type {
   PlannedCutPath,
   TravelMove,
 } from './types';
+export {
+  CNC_FLATTEN_TOLERANCE_MM,
+  buildCncTabs,
+  computeDepthPasses,
+  orientLoop,
+  signedAreaMm2,
+} from './cncGeometry';
+export { planCncToolpaths } from './cncToolpaths';
+export { fmtNc, generateCncGcode } from './cncGcode';
 export {
   DEFAULT_CHORD_TOLERANCE_MM,
   evaluateCubicBezier,
