@@ -106,12 +106,10 @@ function useTooltipTimers(shellRef: RefObject<HTMLElement | null>) {
         keyboardNavRef.current = true;
       }
       if (event.key === 'Escape') {
+        // Esc hides a tooltip but still reaches the app, so one Esc also cancels the open tool
+        // (tool behaviour contract, design/DESIGN.md §4).
         clearTimer();
-        if (tipVisibleRef.current) {
-          event.preventDefault();
-          event.stopPropagation();
-          setTip(null);
-        }
+        if (tipVisibleRef.current) setTip(null);
       }
     };
     window.addEventListener('keydown', onKeyDown, true);

@@ -44,9 +44,6 @@ async function openExtrudeAndApply(
   await expect(page.getByTestId('extrude-apply')).toBeEnabled();
   await page.getByTestId('extrude-apply').click();
   await expect(page.getByTestId('status-pill')).toContainText('Extrude applied');
-  // Owner decision 2026-12-04: the panel stays open after apply and Select is the tool.
-  await expect(page.getByTestId('extrude-panel')).toHaveAttribute('data-applied', 'true');
-  await page.getByTestId('extrude-cancel').click();
   await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
 }
 
@@ -228,9 +225,6 @@ test.describe('final tests: five extruded shapes', () => {
       await setExtrudeThickness(page, 2, driver.kind);
       await expect(page.getByTestId('extrude-result')).toHaveAttribute('data-result', 'solid');
       await page.getByTestId('extrude-apply').click();
-      // Owner decision 2026-12-04: the panel stays open after apply and Select is the tool.
-      await expect(page.getByTestId('extrude-panel')).toHaveAttribute('data-applied', 'true');
-      await page.getByTestId('extrude-cancel').click();
       await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
       const solid = await readSolid(harness, 2 * (40 + 20) * DEPTH_MM);
       // Centred wall, square ends: the corner adds half the wall (1 mm) on the outside.

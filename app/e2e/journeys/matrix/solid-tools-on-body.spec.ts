@@ -1,23 +1,20 @@
 // Table-driven journey: every solid tool used on a body (desktop mouse).
 // Add a row to SOLID_TOOLS and it runs with the same setup, apply and timeline checks.
 import { expect, test, type Page } from '@playwright/test';
-import type { ProjectDocument } from '@3da/core';
-import {
-  createHarnessClient,
-  createInputDriver,
-  type HarnessClient,
-  type InputDriver,
-} from '../../drivers';
+import { createHarnessClient, createInputDriver } from '../../drivers';
 import {
   applyExtrudeAndClose,
-  makeBox,
+  bodyNodeIds,
+  type MatrixCtx,
+  pickAnEdge,
   pickTopFace,
+  setupScene,
   solidCount,
   topFacePoint,
   waitForKernel,
 } from './places';
 
-type Ctx = { readonly page: Page; readonly driver: InputDriver; readonly harness: HarnessClient };
+type Ctx = MatrixCtx;
 
 type SolidTool = {
   readonly id: string;
@@ -31,27 +28,6 @@ type SolidTool = {
   /** Solid count after the tool, when it changes. */
   readonly solidsAfter?: string;
 };
-
-function bodyNodeIds(doc: ProjectDocument): readonly string[] {
-  const comp = doc.nodes[doc.activeComponentId];
-  if (comp?.kind !== 'component') return [];
-  return comp.childIds.filter((id) => doc.nodes[id]?.kind === 'body');
-}
-
-/** Clicks across the body until the panel's OK turns on (an edge is picked). */
-async function pickAnEdge(page: Page, applyTestId: string): Promise<void> {
-  const box = await page.getByTestId('world-view-canvas').boundingBox();
-  if (!box) throw new Error('world-view-canvas missing boundingBox');
-  const cx = box.x + box.width / 2;
-  const cy = box.y + box.height / 2;
-  for (let dy = -160; dy <= 160; dy += 6) {
-    for (let dx = -320; dx <= 320; dx += 20) {
-      await page.mouse.click(cx + dx, cy + dy);
-      if (await page.getByTestId(applyTestId).isEnabled()) return;
-    }
-  }
-  throw new Error(`no edge picked for ${applyTestId}`);
-}
 
 async function edgeTool(page: Page, shortcut: string): Promise<void> {
   await page.getByTestId('view-cube-fit').click();
@@ -196,44 +172,6 @@ const SOLID_TOOLS: readonly SolidTool[] = [
   },
 ];
 
-async function drawRect(c: Ctx, p1: { dx: number; dy: number }, p2: { dx: number; dy: number }) {
-  await c.page.getByTestId('rail-tool-sketch.rect').click();
-  await c.driver.tap(p1);
-  await c.driver.tap(p2);
-  await c.page.getByTestId('tool-popup-apply').click();
-}
-
-async function setup(c: Ctx, kind: SolidTool['setup']): Promise<void> {
-  const { page } = c;
-  if (kind === 'box') {
-    await makeBox(page, c.driver, c.harness);
-    return;
-  }
-  if (kind === 'profile') {
-    await drawRect(c, { dx: 40, dy: 40 }, { dx: 120, dy: -40 });
-    return;
-  }
-  // Two overlapping boxes, the second as a new body.
-  await drawRect(c, { dx: 0, dy: 0 }, { dx: 120, dy: -80 });
-  await page.getByTestId('mode-dropdown').click();
-  await page.getByTestId('mode-part').click();
-  await page.getByTestId('rail-part-extrude').click();
-  await waitForKernel(page);
-  await applyExtrudeAndClose(page);
-  await expect.poll(() => solidCount(page), { timeout: 60_000 }).toBe('1');
-  await page.getByTestId('bottom-tab-add').click();
-  await page.getByTestId('new-sketch-plane-xy').click();
-  await expect(page.getByTestId('new-sketch-panel')).toHaveCount(0);
-  await drawRect(c, { dx: 60, dy: 0 }, { dx: 180, dy: -80 });
-  await page.getByTestId('mode-dropdown').click();
-  await page.getByTestId('mode-part').click();
-  await page.getByTestId('rail-part-extrude').click();
-  await expect(page.getByTestId('extrude-panel')).toBeVisible();
-  await page.getByTestId('extrude-op-new').click();
-  await applyExtrudeAndClose(page);
-  await expect.poll(() => solidCount(page), { timeout: 60_000 }).toBe('2');
-}
-
 test.describe('solid tools on a body matrix', () => {
   for (const tool of SOLID_TOOLS) {
     test(tool.label, async ({ page }, testInfo) => {
@@ -246,7 +184,7 @@ test.describe('solid tools on a body matrix', () => {
       try {
         await harness.reset({ deterministicIds: true, withActiveSketch: true });
         await harness.startKernel();
-        await setup(c, tool.setup);
+        await setupScene(c, tool.setup);
         await tool.run(c);
         if (tool.solidsAfter) {
           await expect.poll(() => solidCount(page), { timeout: 60_000 }).toBe(tool.solidsAfter);

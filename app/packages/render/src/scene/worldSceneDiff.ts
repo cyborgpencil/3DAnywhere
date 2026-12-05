@@ -1,6 +1,7 @@
 import type { CameraState, Vec3 } from '@3da/core';
 import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
 import type { SelectMode } from './selectionMarksData';
+import type { ToolPreviewSpec } from './toolPreviewSolids';
 import type { ModelSelectionRef, WorldSolidMesh } from './worldSolids';
 
 /** Everything the retained world scene draws (the canvas props without `visible`). */
@@ -26,6 +27,7 @@ export type WorldSceneInput = {
   }[];
   readonly points: readonly { readonly position: Vec3; readonly selected?: boolean | undefined }[];
   readonly solids?: readonly WorldSolidMesh[] | undefined;
+  readonly toolPreview?: ToolPreviewSpec | null | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
   readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
   readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
@@ -158,6 +160,14 @@ function marksEq(a: WorldSceneInput, b: WorldSceneInput): boolean {
   );
 }
 
+function toolPreviewEq(
+  a: ToolPreviewSpec | null | undefined,
+  b: ToolPreviewSpec | null | undefined,
+): boolean {
+  if (!a || !b) return !a && !b;
+  return a === b || (a.tone === b.tone && listEq(a.meshes, b.meshes, (x, y) => x === y));
+}
+
 function gizmoEq(
   a: MoveGizmoRenderState | null | undefined,
   b: MoveGizmoRenderState | null | undefined,
@@ -199,11 +209,12 @@ export function planWorldSceneUpdate(
   const solidsChanged = !solidsEq(prev, next);
   if (solidsChanged) rebuild.push('solids');
   if (solidsChanged || !marksEq(prev, next)) rebuild.push('marks');
+  const toolPreviewChanged = !toolPreviewEq(prev.toolPreview, next.toolPreview);
   const hasOverlay = Boolean(prev.moveGizmo) || Boolean(next.moveGizmo);
-  if (
+  const gizmoNeedsRebuild =
     hasOverlay &&
-    (!gizmoEq(prev.moveGizmo, next.moveGizmo) || solidsChanged || cameraChanged || viewportChanged)
-  ) {
+    (!gizmoEq(prev.moveGizmo, next.moveGizmo) || solidsChanged || cameraChanged || viewportChanged);
+  if (toolPreviewChanged || gizmoNeedsRebuild) {
     rebuild.push('overlay');
   }
   return {

@@ -16,6 +16,15 @@ export {
   type SolidMoveOffset,
 } from './scene/worldSolids';
 export {
+  addToolPreviewSolids,
+  TOOL_PREVIEW_EDGE_OPACITY,
+  TOOL_PREVIEW_EDGE_RENDER_ORDER,
+  TOOL_PREVIEW_RENDER_ORDER,
+  TOOL_PREVIEW_STYLE,
+  type ToolPreviewSpec,
+  type ToolPreviewTone,
+} from './scene/toolPreviewSolids';
+export {
   pickWorldSolid,
   boxSelectWorldSolids,
   type WorldPickFilters,

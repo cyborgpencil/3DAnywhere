@@ -271,6 +271,7 @@ function useRailChromeFor(
     ...faceRailArgs(deps.sketchOnFace),
     showToast: deps.showToast,
     solids: modelUi.solids,
+    toolPreview: modelUi.toolPreview,
     selectedSolids: modelUi.selectedSolids,
     hoveredSolids: modelUi.hoveredSolids,
     selectMode: modelUi.selectMode,

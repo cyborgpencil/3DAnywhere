@@ -97,9 +97,6 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
       await page.getByTestId('mode-part').click();
       await page.getByTestId('rail-part-extrude').click();
       await page.getByTestId('extrude-apply').click();
-      // Owner decision 2026-12-04: the panel stays open after apply and Select is the tool.
-      await expect(page.getByTestId('extrude-panel')).toHaveAttribute('data-applied', 'true');
-      await page.getByTestId('extrude-cancel').click();
       await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
       await expectMinX(harness, 0);
 

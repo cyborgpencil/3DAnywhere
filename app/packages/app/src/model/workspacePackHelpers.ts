@@ -1,5 +1,5 @@
 import type { NodeId, ProjectDocument } from '@3da/core';
-import type { WorldSolidMesh } from '@3da/render';
+import type { ToolPreviewSpec, WorldSolidMesh } from '@3da/render';
 import type { MoveFieldKey, TimelineFeatureStatus } from '@3da/ui';
 import type { BooleanSession } from '../boolean/useBooleanSession';
 import type { FilletSession } from '../fillet/useFilletSession';
@@ -18,6 +18,7 @@ export type PackWorkspaceDeps = {
   readonly s: ReturnType<typeof useModelSubscriptions>;
   readonly features: ReturnType<typeof useModelSubscriptions>['features'];
   readonly solids: readonly WorldSolidMesh[];
+  readonly toolPreview: ToolPreviewSpec | null;
   readonly committedSolids: readonly WorldSolidMesh[];
   readonly hasExtrudeProfile: boolean;
   readonly hasRevolveProfile: boolean;
@@ -74,7 +75,6 @@ export function packExtrudeBindings(
       : deps.draftSketchOpen,
     hasExistingBody: deps.hasBodyExcept(extrude.editingFeatureId),
     editingName: features.find((feature) => feature.id === extrude.editingFeatureId)?.name,
-    applied: extrude.applied,
     extrudeHandle: bindExtrudeHandle(s.doc, extrude),
     canApply:
       deps.hasExtrudeProfile && (extrude.draft?.distanceMm ?? 0) > 0 && s.kernelStatus === 'ready',
@@ -90,6 +90,7 @@ export function packExtrudeBindings(
 export function packModelSelectionProps(
   s: ReturnType<typeof useModelSubscriptions>,
   solids: readonly WorldSolidMesh[],
+  toolPreview: ToolPreviewSpec | null,
   committedSolids: readonly WorldSolidMesh[],
 ) {
   return {
@@ -98,6 +99,7 @@ export function packModelSelectionProps(
     camera: s.camera,
     viewport: s.viewport,
     solids,
+    toolPreview,
     committedSolids,
     baseMeshes: s.meshes,
     selectedSolids: s.selectedSolids,

@@ -37,29 +37,40 @@ describe('TimelineStrip row name', () => {
     root = null;
   });
 
-  function render(statusMessage?: string): HTMLDivElement {
+  function renderFeatures(
+    features: Feature[],
+    statusMessage?: string,
+  ): {
+    el: HTMLDivElement;
+    onEdit: ReturnType<typeof vi.fn<(featureId: string) => void>>;
+  } {
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
+    const onEdit = vi.fn<(featureId: string) => void>();
     const statuses = statusMessage
       ? { f1: { status: 'failed' as const, message: statusMessage } }
       : undefined;
     act(() => {
       root?.render(
         <TimelineStrip
-          features={[feature]}
+          features={features}
           rollback={{ mode: 'end' }}
           selectedFeatureId={null}
           featureStatuses={statuses}
           onSelect={vi.fn()}
-          onEdit={vi.fn()}
+          onEdit={onEdit}
           onSuppress={vi.fn()}
           onRollbackAfter={vi.fn()}
           onMove={vi.fn()}
         />,
       );
     });
-    return container;
+    return { el: container, onEdit };
+  }
+
+  function render(statusMessage?: string): HTMLDivElement {
+    return renderFeatures([feature], statusMessage).el;
   }
 
   it('puts the full name in a tooltip and keeps the buttons in their own group after the name', () => {
@@ -83,5 +94,30 @@ describe('TimelineStrip row name', () => {
     const el = render('Profile crosses the axis');
     const name = byTestId(el, 'timeline-name-f1');
     expect(name?.getAttribute('data-tooltip')).toBe('Revolve 1: Profile crosses the axis');
+  });
+
+  it('re-edits editable rows on double-click and ignores move/split rows and action buttons', () => {
+    const features = [
+      { id: 'ex-1', kind: 'extrude', name: 'Extrude 1', suppressed: false },
+      { id: 'cut-1', kind: 'cut', name: 'Cut 1', suppressed: false },
+      { id: 'mv-1', kind: 'move', name: 'Move 1', suppressed: false },
+      { id: 'sp-1', kind: 'split', name: 'Split 1', suppressed: false },
+    ] as unknown as Feature[];
+    const { el, onEdit } = renderFeatures(features);
+    const dblClick = (elTarget: HTMLElement | null) => {
+      act(() => {
+        elTarget?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      });
+    };
+    dblClick(byTestId(el, 'timeline-item-ex-1'));
+    expect(onEdit).toHaveBeenCalledWith('ex-1');
+    dblClick(byTestId(el, 'timeline-name-cut-1'));
+    expect(onEdit).toHaveBeenCalledWith('cut-1');
+    expect(onEdit).toHaveBeenCalledTimes(2);
+
+    dblClick(byTestId(el, 'timeline-item-mv-1'));
+    dblClick(byTestId(el, 'timeline-item-sp-1'));
+    dblClick(byTestId(el, 'timeline-suppress-ex-1'));
+    expect(onEdit).toHaveBeenCalledTimes(2);
   });
 });

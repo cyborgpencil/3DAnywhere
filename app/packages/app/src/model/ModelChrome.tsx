@@ -1,4 +1,4 @@
-import type { CameraState, DisplayUnit } from '@3da/core';
+import type { CameraState, DisplayUnit, NodeId } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type {
   ModelSelectMode,
@@ -27,7 +27,7 @@ import {
 import type { MoveGizmoSession } from './useMoveGizmoSession';
 import { ExtrudeHandleChrome, type ExtrudeHandleBinding } from './ExtrudeHandleChrome';
 import { pickFilletEdgeAt, type EdgePickResult } from './pickEdgeAdapter';
-import { pickSolidElementAt } from './pickFaceAdapter';
+import { pickBodyFeatureIdAt, pickSolidElementAt } from './pickFaceAdapter';
 import type { BodyMeshView } from './rebuildController';
 import { getLoadedWorldView, loadWorldView, type WorldViewModule } from '../world/worldViewLoader';
 
@@ -65,7 +65,6 @@ export type ModelWorkspaceChromeProps = {
   readonly editingBuffer: string;
   readonly draft: ExtrudeDraft | null;
   readonly editingName?: string | undefined;
-  readonly applied?: boolean | undefined;
   readonly canApply: boolean;
   readonly engineStatus?: 'idle' | 'loading' | 'ready' | 'error' | undefined;
   readonly engineError?: string | null | undefined;
@@ -94,6 +93,7 @@ type ModelSelectChromeProps = {
   readonly displayUnit?: DisplayUnit | undefined;
   readonly displayPrecision?: number | undefined;
   readonly onSelectHits: (hits: readonly ModelSelectionRef[], mode: ModelSelectMode) => void;
+  readonly onDoubleClickBody?: ((featureId: NodeId) => void) | undefined;
   readonly onHoverHit?: ((hit: ModelSelectionRef | null) => void) | undefined;
   readonly moveGizmo?: MoveGizmoSession | undefined;
   /** Extrude depth handle while the Extrude panel is open (frames `design/panel-behaviour/`). */
@@ -213,6 +213,31 @@ function handleBoxPick(
   }
 }
 
+function handleDoubleClickPick(
+  props: ModelSelectChromeProps,
+  point: { readonly x: number; readonly y: number },
+): void {
+  const onDoubleClickBody = props.onDoubleClickBody;
+  if (!onDoubleClickBody || props.filletActive) return;
+  const apply = (mod: WorldViewModule): void => {
+    const featureId = pickBodyFeatureIdAt(mod, {
+      camera: props.camera,
+      viewport: props.viewport,
+      point,
+      solids: props.solids,
+    });
+    if (featureId !== null) {
+      onDoubleClickBody(featureId);
+    }
+  };
+  const mod = getLoadedWorldView();
+  if (mod) {
+    apply(mod);
+  } else {
+    void loadWorldView().then(apply, () => undefined);
+  }
+}
+
 function filletOverlayFor(props: ModelSelectChromeProps): ReactElement | null {
   if (!props.filletActive || !props.filletDraft) return null;
   return (
@@ -254,27 +279,34 @@ function handleChromeFor(props: ModelSelectChromeProps): ReactElement {
   );
 }
 
+function renderMoveGizmoOverlay(
+  move: MoveGizmoSession,
+  viewport: ModelSelectChromeProps['viewport'],
+): ReactElement {
+  return (
+    <LazyMoveGizmoOverlay
+      active
+      hoveredHandle={move.hoveredHandle}
+      activeHandle={move.activeHandle}
+      labels={move.labels}
+      readout={move.readout}
+      anchors={move.anchors}
+      deltaMm={move.deltaMm}
+      viewport={viewport}
+      onHoverPointer={move.onHoverPointer}
+      onHoverEnd={move.onHoverEnd}
+      onDragStart={move.onDragStart}
+      onDragMove={move.onDragMove}
+      onDragEnd={move.onDragEnd}
+      onRightClickCancel={move.onRightClickCancel}
+    />
+  );
+}
+
 export function ModelSelectChrome(props: ModelSelectChromeProps): ReactElement | null {
   const move = props.moveGizmo;
   if (move?.open) {
-    return (
-      <LazyMoveGizmoOverlay
-        active
-        hoveredHandle={move.hoveredHandle}
-        activeHandle={move.activeHandle}
-        labels={move.labels}
-        readout={move.readout}
-        anchors={move.anchors}
-        deltaMm={move.deltaMm}
-        viewport={props.viewport}
-        onHoverPointer={move.onHoverPointer}
-        onHoverEnd={move.onHoverEnd}
-        onDragStart={move.onDragStart}
-        onDragMove={move.onDragMove}
-        onDragEnd={move.onDragEnd}
-        onRightClickCancel={move.onRightClickCancel}
-      />
-    );
+    return renderMoveGizmoOverlay(move, props.viewport);
   }
   const handle = handleChromeFor(props);
   const hole = props.hole;
@@ -322,6 +354,13 @@ export function ModelSelectChrome(props: ModelSelectChromeProps): ReactElement |
         onBox={(box, mode) => {
           handleBoxPick(props, box, mode);
         }}
+        onDoubleClick={
+          props.onDoubleClickBody
+            ? (point) => {
+                handleDoubleClickPick(props, point);
+              }
+            : undefined
+        }
       />
       {filletOverlayFor(props)}
       {handle}
@@ -394,7 +433,6 @@ export function ModelWorkspaceChrome(props: ModelWorkspaceChromeProps): ReactEle
       engineError={props.engineError}
       onRetryEngine={props.onRetryEngine}
       editingName={props.editingName}
-      applied={props.applied}
       showKeypadButton={props.showKeypadButton}
       padVisible={props.padVisible}
       onTogglePad={props.onTogglePad}

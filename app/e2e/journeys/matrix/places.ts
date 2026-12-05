@@ -3,6 +3,12 @@ import { expect, type Page } from '@playwright/test';
 import type { ProjectDocument } from '@3da/core';
 import type { HarnessClient, InputDriver } from '../../drivers';
 
+export type MatrixCtx = {
+  readonly page: Page;
+  readonly driver: InputDriver;
+  readonly harness: HarnessClient;
+};
+
 export const KERNEL_WAIT_MS = 480_000;
 
 export async function waitForKernel(page: Page): Promise<void> {
@@ -23,18 +29,10 @@ export function ownEntityCounts(doc: ProjectDocument): Record<string, number> {
   return counts;
 }
 
-/** The Extrude panel stays open after OK (panel behaviour); close it with ✗ then. */
+/** Applies Extrude and waits for the panel to close. */
 export async function applyExtrudeAndClose(page: Page): Promise<void> {
-  const panel = page.getByTestId('extrude-panel');
   await page.getByTestId('extrude-apply').click();
-  await expect
-    .poll(
-      async () =>
-        (await panel.count()) === 0 || (await panel.getAttribute('data-applied')) === 'true',
-    )
-    .toBe(true);
-  if ((await panel.count()) > 0) await page.getByTestId('extrude-cancel').click();
-  await expect(panel).toHaveCount(0);
+  await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
 }
 
 export async function solidCount(page: Page): Promise<string | null> {
@@ -135,3 +133,69 @@ export const PLACES: readonly Place[] = [
     },
   },
 ];
+
+export function bodyNodeIds(doc: ProjectDocument): readonly string[] {
+  const comp = doc.nodes[doc.activeComponentId];
+  if (comp?.kind !== 'component') return [];
+  return comp.childIds.filter((id) => doc.nodes[id]?.kind === 'body');
+}
+
+/** Clicks across the body until the panel's OK turns on (an edge is picked). */
+export async function pickAnEdge(page: Page, applyTestId: string): Promise<void> {
+  const box = await page.getByTestId('world-view-canvas').boundingBox();
+  if (!box) throw new Error('world-view-canvas missing boundingBox');
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  for (let dy = -160; dy <= 160; dy += 6) {
+    for (let dx = -320; dx <= 320; dx += 20) {
+      await page.mouse.click(cx + dx, cy + dy);
+      if (await page.getByTestId(applyTestId).isEnabled()) return;
+    }
+  }
+  throw new Error(`no edge picked for ${applyTestId}`);
+}
+
+async function drawRect(
+  c: MatrixCtx,
+  p1: { dx: number; dy: number },
+  p2: { dx: number; dy: number },
+) {
+  await c.page.getByTestId('rail-tool-sketch.rect').click();
+  await c.driver.tap(p1);
+  await c.driver.tap(p2);
+  await c.page.getByTestId('tool-popup-apply').click();
+}
+
+export async function setupScene(
+  c: MatrixCtx,
+  kind: 'box' | 'two-boxes' | 'profile',
+): Promise<void> {
+  const { page } = c;
+  if (kind === 'box') {
+    await makeBox(page, c.driver, c.harness);
+    return;
+  }
+  if (kind === 'profile') {
+    await drawRect(c, { dx: 40, dy: 40 }, { dx: 120, dy: -40 });
+    return;
+  }
+  // Two overlapping boxes, the second as a new body.
+  await drawRect(c, { dx: 0, dy: 0 }, { dx: 120, dy: -80 });
+  await page.getByTestId('mode-dropdown').click();
+  await page.getByTestId('mode-part').click();
+  await page.getByTestId('rail-part-extrude').click();
+  await waitForKernel(page);
+  await applyExtrudeAndClose(page);
+  await expect.poll(() => solidCount(page), { timeout: 60_000 }).toBe('1');
+  await page.getByTestId('bottom-tab-add').click();
+  await page.getByTestId('new-sketch-plane-xy').click();
+  await expect(page.getByTestId('new-sketch-panel')).toHaveCount(0);
+  await drawRect(c, { dx: 60, dy: 0 }, { dx: 180, dy: -80 });
+  await page.getByTestId('mode-dropdown').click();
+  await page.getByTestId('mode-part').click();
+  await page.getByTestId('rail-part-extrude').click();
+  await expect(page.getByTestId('extrude-panel')).toBeVisible();
+  await page.getByTestId('extrude-op-new').click();
+  await applyExtrudeAndClose(page);
+  await expect.poll(() => solidCount(page), { timeout: 60_000 }).toBe('2');
+}

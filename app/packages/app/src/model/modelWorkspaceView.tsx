@@ -1,6 +1,6 @@
 import type { CameraState, DisplayUnit, Feature, NodeId, RollbackTarget } from '@3da/core';
 import type { RebuildResult } from '@3da/kernel';
-import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
+import type { ModelSelectionRef, ToolPreviewSpec, WorldSolidMesh } from '@3da/render';
 import type { BodyMeshView } from './rebuildController';
 import type {
   ModelSelectMode,
@@ -103,7 +103,6 @@ export type ModelViewBindings = {
   readonly displayUnit: DisplayUnit;
   readonly displayPrecision: number;
   readonly editingName?: string | undefined;
-  readonly applied: boolean;
   readonly extrudeHandle: ExtrudeHandleBinding | null;
   readonly canApply: boolean;
   readonly updateDraft: (patch: Partial<ExtrudeDraft>) => void;
@@ -127,6 +126,7 @@ export type ModelViewBindings = {
   readonly camera: CameraState;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly solids: readonly WorldSolidMesh[];
+  readonly toolPreview: ToolPreviewSpec | null;
   readonly committedSolids: readonly WorldSolidMesh[];
   readonly baseMeshes: readonly BodyMeshView[];
   readonly selectedSolids: readonly ModelSelectionRef[];
@@ -173,7 +173,6 @@ function createModelChromeRenderer(v: ModelViewBindings) {
       editingFieldKey={pad.editingFieldKey}
       editingBuffer={pad.editingBuffer}
       editingName={v.editingName}
-      applied={v.applied}
       canApply={v.canApply && !pad.padInvalid}
       engineStatus={v.kernelStatus}
       engineError={v.kernelError}
@@ -223,42 +222,62 @@ function applySolidHits(
   return next;
 }
 
+export type SelectLayerOptions = {
+  readonly allowBodyDoubleClick?: boolean | undefined;
+  readonly onEditFeature?: ((featureId: NodeId) => void) | undefined;
+};
+
 function createSelectLayerRenderer(v: ModelViewBindings) {
   const pickingForBoolean = v.booleanSession.open;
   const pickSolids = pickingForBoolean ? v.committedSolids : v.solids;
-  return (): ReactElement => (
-    <ModelSelectChrome
-      selectEnabled={v.selectEnabled}
-      moveGizmo={v.moveGizmo}
-      extrudeHandle={v.extrudeHandle}
-      hole={v.hole}
-      filletActive={v.fillet.draft !== null}
-      filletDraft={v.fillet.draft}
-      revolveDraft={v.revolve.open ? v.revolve.draft : null}
-      onFilletHoverEdge={v.fillet.onHoverEdge}
-      onFilletPickEdge={v.fillet.onPickEdge}
-      multi={pickingForBoolean ? false : v.multi}
-      camera={v.camera}
-      viewport={v.viewport}
-      solids={pickSolids}
-      baseMeshes={v.baseMeshes}
-      filters={pickingForBoolean ? BODY_ONLY_FILTERS : v.filters}
-      displayUnit={v.displayUnit}
-      displayPrecision={v.displayPrecision}
-      onHoverHit={(hit) => {
-        v.setHoveredSolids(hit ? [hit] : []);
-      }}
-      onSelectHits={(hits, mode) => {
-        if (pickingForBoolean) {
-          const hit = hits[0];
-          const solid = hit ? pickSolids.find((item) => item.handleId === hit.handleId) : undefined;
-          if (solid?.featureId) v.booleanSession.pickBody(solid.featureId);
-          return;
+  return (options?: SelectLayerOptions): ReactElement => {
+    const noModelPanelOpen =
+      v.draft === null &&
+      !v.revolve.open &&
+      !v.moveGizmo.open &&
+      !v.hole.open &&
+      v.fillet.draft === null &&
+      !v.booleanSession.open;
+    const canDoubleClickBody = noModelPanelOpen && (options?.allowBodyDoubleClick ?? true);
+    return (
+      <ModelSelectChrome
+        selectEnabled={v.selectEnabled}
+        moveGizmo={v.moveGizmo}
+        extrudeHandle={v.extrudeHandle}
+        hole={v.hole}
+        filletActive={v.fillet.draft !== null}
+        filletDraft={v.fillet.draft}
+        revolveDraft={v.revolve.open ? v.revolve.draft : null}
+        onFilletHoverEdge={v.fillet.onHoverEdge}
+        onFilletPickEdge={v.fillet.onPickEdge}
+        multi={pickingForBoolean ? false : v.multi}
+        camera={v.camera}
+        viewport={v.viewport}
+        solids={pickSolids}
+        baseMeshes={v.baseMeshes}
+        filters={pickingForBoolean ? BODY_ONLY_FILTERS : v.filters}
+        displayUnit={v.displayUnit}
+        displayPrecision={v.displayPrecision}
+        onHoverHit={(hit) => {
+          v.setHoveredSolids(hit ? [hit] : []);
+        }}
+        onSelectHits={(hits, mode) => {
+          if (pickingForBoolean) {
+            const hit = hits[0];
+            const solid = hit
+              ? pickSolids.find((item) => item.handleId === hit.handleId)
+              : undefined;
+            if (solid?.featureId) v.booleanSession.pickBody(solid.featureId);
+            return;
+          }
+          v.setSelectedSolids((current) => applySolidHits(current, hits, mode));
+        }}
+        onDoubleClickBody={
+          canDoubleClickBody ? (options?.onEditFeature ?? v.onEditFeature) : undefined
         }
-        v.setSelectedSolids((current) => applySolidHits(current, hits, mode));
-      }}
-    />
-  );
+      />
+    );
+  };
 }
 
 function createHolePanelRenderer(v: ModelViewBindings) {
@@ -355,6 +374,7 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
     v.fillet.draft === null;
   return {
     solids: v.solids,
+    toolPreview: v.toolPreview,
     selectedSolids: v.selectedSolids,
     setSelectedSolids: v.setSelectedSolids,
     hoveredSolids: v.hoveredSolids,
@@ -373,7 +393,7 @@ export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
     updateExtrudeDraft: v.updateDraft,
     applyExtrude: v.applyDraft,
     extrudeOpen: v.draft !== null,
-    extrudeToolActive: v.draft !== null && !v.applied,
+    extrudeToolActive: v.draft !== null,
     cancelExtrude: v.cancelDraft,
     revolveDraft: v.revolve.draft,
     revolveOpen: v.revolve.open,

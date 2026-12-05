@@ -212,14 +212,10 @@ test.describe('step 4 extrude and timeline journey', () => {
         await page.getByTestId('extrude-apply').click();
       }
       await expect(page.getByTestId('status-pill')).toContainText('Extrude applied');
-      // Owner decision 2026-12-04: the panel stays open after apply and Select is the tool.
-      await expect(page.getByTestId('extrude-panel')).toHaveAttribute('data-applied', 'true');
+      // Owner decision 2026-12-05: Enter / OK applies, closes the panel, and Select is active.
+      await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
       await expect(page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByTestId('rail-part-extrude')).toHaveAttribute('aria-pressed', 'false');
-      await expect(page.getByTestId('extrude-apply')).toContainText('Update');
-      await expect(page.getByTestId('extrude-cancel')).toContainText('Close');
-      await page.getByTestId('extrude-cancel').click();
-      await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
 
       const afterApply = await harness.readDocument();
       const component = afterApply.nodes[afterApply.activeComponentId];
@@ -328,9 +324,7 @@ test.describe('step 4 extrude and timeline journey', () => {
         await setExtrudeDepth(page, 20, driver.kind);
         await page.getByTestId('extrude-apply').click();
       }
-      // Owner decision 2026-12-04: the panel stays open after apply and Select is the tool.
-      await expect(page.getByTestId('extrude-panel')).toHaveAttribute('data-applied', 'true');
-      await page.getByTestId('extrude-cancel').click();
+      // Owner decision 2026-12-05: Enter / OK applies, closes the panel, and Select is active.
       await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
       const afterEdit = await harness.readDocument();
       const edited = afterEdit.nodes[afterEdit.activeComponentId];

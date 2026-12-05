@@ -1,5 +1,5 @@
 import type { Feature, FeatureStatus, RollbackTarget } from '@3da/core';
-import type { ReactElement, MouseEvent } from 'react';
+import type { ReactElement } from 'react';
 import { UiIcon } from '../components/Icons';
 import { nameTooltip } from './timelineName';
 import './model-chrome.css';
@@ -49,6 +49,26 @@ function itemClass(feature: Feature, selected: boolean, rolled: boolean, failed:
     .join(' ');
 }
 
+function ActionButton(props: {
+  readonly testId: string;
+  readonly label: string;
+  readonly onAction: () => void;
+}): ReactElement {
+  return (
+    <button
+      type="button"
+      className="timeline-item__btn"
+      data-testid={props.testId}
+      onClick={(event) => {
+        event.stopPropagation();
+        props.onAction();
+      }}
+    >
+      {props.label}
+    </button>
+  );
+}
+
 function TimelineActions(props: {
   readonly feature: Feature;
   readonly onEdit: TimelineStripProps['onEdit'];
@@ -56,75 +76,52 @@ function TimelineActions(props: {
   readonly onRollbackAfter: TimelineStripProps['onRollbackAfter'];
   readonly onMove: TimelineStripProps['onMove'];
 }): ReactElement {
-  const stop = (event: MouseEvent<HTMLButtonElement>, fn: () => void): void => {
-    event.stopPropagation();
-    fn();
-  };
   const { feature } = props;
   return (
-    <div className="timeline-item__actions" data-testid={`timeline-actions-${feature.id}`}>
+    <div
+      className="timeline-item__actions"
+      data-testid={`timeline-actions-${feature.id}`}
+      onDoubleClick={(event) => {
+        event.stopPropagation();
+      }}
+    >
       {feature.kind === 'move' || feature.kind === 'split' ? null : (
-        <button
-          type="button"
-          className="timeline-item__btn"
-          data-testid={`timeline-edit-${feature.id}`}
-          onClick={(event) => {
-            stop(event, () => {
-              props.onEdit(feature.id);
-            });
+        <ActionButton
+          testId={`timeline-edit-${feature.id}`}
+          label="Edit"
+          onAction={() => {
+            props.onEdit(feature.id);
           }}
-        >
-          Edit
-        </button>
+        />
       )}
-      <button
-        type="button"
-        className="timeline-item__btn"
-        data-testid={`timeline-suppress-${feature.id}`}
-        onClick={(event) => {
-          stop(event, () => {
-            props.onSuppress(feature.id, !feature.suppressed);
-          });
+      <ActionButton
+        testId={`timeline-suppress-${feature.id}`}
+        label={feature.suppressed ? 'Unhide' : 'Suppress'}
+        onAction={() => {
+          props.onSuppress(feature.id, !feature.suppressed);
         }}
-      >
-        {feature.suppressed ? 'Unhide' : 'Suppress'}
-      </button>
-      <button
-        type="button"
-        className="timeline-item__btn"
-        data-testid={`timeline-rollback-${feature.id}`}
-        onClick={(event) => {
-          stop(event, () => {
-            props.onRollbackAfter(feature.id);
-          });
+      />
+      <ActionButton
+        testId={`timeline-rollback-${feature.id}`}
+        label="Rollback"
+        onAction={() => {
+          props.onRollbackAfter(feature.id);
         }}
-      >
-        Rollback
-      </button>
-      <button
-        type="button"
-        className="timeline-item__btn"
-        data-testid={`timeline-up-${feature.id}`}
-        onClick={(event) => {
-          stop(event, () => {
-            props.onMove(feature.id, -1);
-          });
+      />
+      <ActionButton
+        testId={`timeline-up-${feature.id}`}
+        label="Up"
+        onAction={() => {
+          props.onMove(feature.id, -1);
         }}
-      >
-        Up
-      </button>
-      <button
-        type="button"
-        className="timeline-item__btn"
-        data-testid={`timeline-down-${feature.id}`}
-        onClick={(event) => {
-          stop(event, () => {
-            props.onMove(feature.id, 1);
-          });
+      />
+      <ActionButton
+        testId={`timeline-down-${feature.id}`}
+        label="Down"
+        onAction={() => {
+          props.onMove(feature.id, 1);
         }}
-      >
-        Down
-      </button>
+      />
     </div>
   );
 }
@@ -144,6 +141,7 @@ export function TimelineStrip(props: TimelineStripProps): ReactElement | null {
           featStatus && (featStatus.status === 'warning' || featStatus.status === 'failed')
             ? featStatus
             : null;
+        const editable = feature.kind !== 'move' && feature.kind !== 'split';
         return (
           <div
             key={feature.id}
@@ -156,6 +154,13 @@ export function TimelineStrip(props: TimelineStripProps): ReactElement | null {
             data-status={featStatus?.status ?? 'ok'}
             data-tooltip={failed ? featStatus.message : undefined}
             data-testid={`timeline-item-${feature.id}`}
+            onDoubleClick={
+              editable
+                ? () => {
+                    props.onEdit(feature.id);
+                  }
+                : undefined
+            }
           >
             <button
               type="button"

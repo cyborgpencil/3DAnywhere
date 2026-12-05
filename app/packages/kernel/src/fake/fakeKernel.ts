@@ -273,6 +273,10 @@ function performRebuild(
         state.lastGoodShapes.set(shape.handleId, shape);
       }
       state.lastGoodRebuild.commit(result);
+    } else {
+      for (const shape of builtShapes) {
+        state.shapes.set(shape.handleId, shape);
+      }
     }
     return result;
   } catch (err) {

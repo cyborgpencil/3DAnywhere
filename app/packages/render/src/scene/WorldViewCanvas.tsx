@@ -6,6 +6,7 @@ import { PerspectiveCamera, Scene, WebGLRenderer, type Camera } from 'three';
 import { createMatchedThreeCamera, syncThreeCamera } from '../camera/syncThreeCamera';
 import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
 import { createRetainedWorldScene, type RetainedWorldScene } from './retainedWorldScene';
+import type { ToolPreviewSpec } from './toolPreviewSolids';
 import { configureWorldRenderer, studioBackground } from './worldLook';
 import type { ModelSelectionRef, WorldSolidMesh } from './worldSolids';
 export type RenderPlaneFrame = {
@@ -42,6 +43,7 @@ export type WorldViewCanvasProps = {
   readonly polylines: readonly WorldPolyline[];
   readonly points: readonly WorldPointMark[];
   readonly solids?: readonly WorldSolidMesh[] | undefined;
+  readonly toolPreview?: ToolPreviewSpec | null | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
   readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
   readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
@@ -119,6 +121,8 @@ export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
       className={`world-view${props.visible ? ' world-view--active' : ''}`}
       data-testid="world-view-canvas"
       data-solid-count={props.solids?.length ?? 0}
+      data-tool-preview={props.toolPreview?.tone ?? 'none'}
+      data-tool-preview-meshes={props.toolPreview?.meshes.length ?? 0}
       data-select-mode={props.selectMode ?? 'body'}
       data-hover-kind={props.hoveredSolids?.[0]?.kind ?? ''}
       data-selected-count={props.selectedSolids?.length ?? 0}

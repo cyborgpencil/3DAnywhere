@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Feature } from '@3da/core';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
-import { draftMatchesFeature } from './useExtrudeSession';
+import { draftMatchesFeature, toolPreviewFeature } from './useExtrudeSession';
 
 const extrude: Feature = {
   id: 'f1',
@@ -24,8 +24,8 @@ const draft: ExtrudeDraft = {
   targetBodyIds: [],
 };
 
-describe('draftMatchesFeature (panel stays open after apply)', () => {
-  it('treats an unchanged draft as a no-op so a repeated Enter adds no undo step', () => {
+describe('draftMatchesFeature (re-editing existing feature)', () => {
+  it('treats an unchanged draft as a no-op so OK adds no undo step', () => {
     expect(draftMatchesFeature(draft, extrude)).toBe(true);
   });
 
@@ -55,5 +55,29 @@ describe('draftMatchesFeature (panel stays open after apply)', () => {
 
   it('never matches a missing or non-geometry feature', () => {
     expect(draftMatchesFeature(draft, undefined)).toBe(false);
+  });
+});
+
+describe('toolPreviewFeature', () => {
+  it('always builds an extrude feature with id preview-tool even when operation is cut', () => {
+    const cutDraft: ExtrudeDraft = {
+      distanceMm: 14,
+      direction: 'symmetric',
+      thicknessMm: 2,
+      operation: 'cut',
+      sketchId: 'sk-9',
+      targetBodyIds: ['body-1'],
+    };
+    expect(toolPreviewFeature(cutDraft)).toEqual({
+      id: 'preview-tool',
+      name: 'Preview Tool',
+      suppressed: false,
+      kind: 'extrude',
+      sketchId: 'sk-9',
+      profileId: null,
+      distanceMm: 14,
+      direction: 'symmetric',
+      thicknessMm: 2,
+    });
   });
 });

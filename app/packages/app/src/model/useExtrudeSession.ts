@@ -36,6 +36,20 @@ function selectedBodyIds(
   return ids;
 }
 
+export function toolPreviewFeature(next: ExtrudeDraft): Feature {
+  return {
+    id: 'preview-tool',
+    name: 'Preview Tool',
+    suppressed: false,
+    kind: 'extrude',
+    sketchId: next.sketchId,
+    profileId: null,
+    distanceMm: next.distanceMm,
+    direction: next.direction,
+    thicknessMm: next.thicknessMm ?? 0,
+  };
+}
+
 function previewFeature(next: ExtrudeDraft): Feature {
   if (next.operation === 'cut') {
     return {
@@ -97,14 +111,12 @@ export type ExtrudeSessionDeps = {
   readonly startKernel: () => void;
 };
 
+export type ExtrudeToolPreviewTone = 'add' | 'remove';
+
 export type ExtrudeSession = {
   readonly draft: ExtrudeDraft | null;
   readonly editingFeatureId: NodeId | null;
-  /**
-   * True after the first Enter / OK (owner decision 2026-12-04): the panel stays open on the applied
-   * feature for more edits and the active tool is back to Select.
-   */
-  readonly applied: boolean;
+  readonly toolPreviewTone: ExtrudeToolPreviewTone | null;
   readonly selectedFeatureId: NodeId | null;
   readonly setSelectedFeatureId: (id: NodeId | null) => void;
   readonly openExtrude: (feature?: ExtrudeFeature | CutFeature) => void;
@@ -113,7 +125,7 @@ export type ExtrudeSession = {
   readonly cancelDraft: () => void;
 };
 
-/** True when the draft would not change the stored feature (a repeated Enter adds no undo step). */
+/** True when the draft would not change the stored feature (re-editing unchanged values adds no undo step). */
 export function draftMatchesFeature(draft: ExtrudeDraft, feature: Feature | undefined): boolean {
   if (!feature || (feature.kind !== 'extrude' && feature.kind !== 'cut')) {
     return false;
@@ -136,7 +148,7 @@ function commitDraft(
   draft: ExtrudeDraft,
   editingFeatureId: NodeId | null,
 ): NodeId | null {
-  if (!deps.hasExtrudeProfile) {
+  if (!deps.sketchHasProfile(draft.sketchId)) {
     deps.showToast('Draw something before Extrude', 'warn');
     return null;
   }
@@ -239,28 +251,28 @@ export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
   const draftRef = useRef<ExtrudeDraft | null>(null);
   const [editingFeatureId, setEditingFeatureId] = useState<NodeId | null>(null);
   const [selectedFeatureId, setSelectedFeatureId] = useState<NodeId | null>(null);
-  const [applied, setApplied] = useState(false);
 
   const runPreview = useCallback(
-    (next: ExtrudeDraft) => {
-      if (deps.hasExtrudeProfile) {
+    (next: ExtrudeDraft, editId: NodeId | null) => {
+      if (deps.sketchHasProfile(next.sketchId)) {
         void deps.rebuild
-          .preview(buildPreviewFeatures(deps.features, editingFeatureId, next), 'preview')
+          .preview(buildPreviewFeatures(deps.features, editId, next), 'preview')
           .catch(() => undefined);
+        void deps.rebuild.toolPreview([toolPreviewFeature(next)], 'preview').catch(() => undefined);
       }
     },
-    [deps, editingFeatureId],
+    [deps],
   );
 
   const openExtrude = useCallback(
     (feature?: ExtrudeFeature | CutFeature) => {
       const next = resolveExtrudeOpenDraft(deps, feature);
       if (next === null) return;
-      setEditingFeatureId(feature?.id ?? null);
-      setApplied(false);
+      const editId = feature?.id ?? null;
+      setEditingFeatureId(editId);
       draftRef.current = next;
       setDraft(next);
-      runPreview(next);
+      runPreview(next, editId);
     },
     [deps, runPreview],
   );
@@ -270,7 +282,7 @@ export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
       const next = applyDraftPatch(draftRef.current, patch, deps.hasBodyExcept(editingFeatureId));
       if (next !== null) {
         draftRef.current = next;
-        runPreview(next);
+        runPreview(next, editingFeatureId);
       }
       setDraft(next);
     },
@@ -286,11 +298,12 @@ export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
     if (featureId === null) {
       return;
     }
-    // Panel stays open on the applied feature; the tool switches back to Select (DESIGN.md §8).
+    // Owner decision 2026-12-05: OK / Enter commits, clears preview, closes panel, selects feature.
     deps.rebuild.clearPreview();
+    draftRef.current = null;
+    setDraft(null);
+    setEditingFeatureId(null);
     setSelectedFeatureId(featureId);
-    setEditingFeatureId(featureId);
-    setApplied(true);
   }, [deps, editingFeatureId]);
 
   const cancelDraft = useCallback(() => {
@@ -298,13 +311,15 @@ export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
     draftRef.current = null;
     setDraft(null);
     setEditingFeatureId(null);
-    setApplied(false);
   }, [deps.rebuild]);
+
+  const toolPreviewTone: ExtrudeToolPreviewTone | null =
+    draft === null ? null : draft.operation === 'cut' ? 'remove' : 'add';
 
   return {
     draft,
     editingFeatureId,
-    applied,
+    toolPreviewTone,
     selectedFeatureId,
     setSelectedFeatureId,
     openExtrude,

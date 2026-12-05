@@ -16,6 +16,7 @@ import { addMoveGhostSolids, addMoveGizmoToScene } from '../gizmo/moveGizmoThree
 import { disposeObject } from './disposeObject';
 import { createRetainedSolids } from './retainedSolids';
 import { buildSelectionMarks, resizeSelectionMarks } from './selectionMarks';
+import { addToolPreviewSolids } from './toolPreviewSolids';
 import { addFadingGrid } from './worldGrid';
 import {
   planWorldSceneUpdate,
@@ -99,6 +100,7 @@ function movingOffset(input: WorldSceneInput) {
 }
 
 function buildOverlay(group: Object3D, input: WorldSceneInput): void {
+  addToolPreviewSolids(group, input.toolPreview);
   const gizmo = input.moveGizmo ?? null;
   if (!gizmo) return;
   const offset = movingOffset(input);

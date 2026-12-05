@@ -305,4 +305,140 @@ describe('kernel profiles, rebuildController, and rebuildSignature', () => {
     expect(holedRebuild.shapes[0]?.faceCount).toBe(7);
     holedCtrl.dispose();
   });
+
+  it('toolPreview stores meshes and clearPreview clears both preview slots', async () => {
+    const { store, sketchId } = seedRectSketch();
+    const ctrl = createRebuildController(store, createFakeKernel());
+    const toolFeat = {
+      id: 'preview-tool',
+      name: 'Preview Tool',
+      suppressed: false,
+      kind: 'extrude' as const,
+      sketchId,
+      profileId: null,
+      distanceMm: 15,
+      direction: 'positive' as const,
+    };
+    const meshes = await ctrl.toolPreview([toolFeat]);
+    expect(meshes).toHaveLength(1);
+    expect(ctrl.getToolPreviewMeshes()).toHaveLength(1);
+    expect(ctrl.getPreviewMeshes()).toBeNull();
+    ctrl.clearPreview();
+    expect(ctrl.getToolPreviewMeshes()).toBeNull();
+    expect(ctrl.getPreviewMeshes()).toBeNull();
+    ctrl.dispose();
+  });
+
+  it('drops stale toolPreview results when a newer toolPreview or clearPreview happens in-flight', async () => {
+    const { store, sketchId } = seedRectSketch();
+    const baseKernel = createFakeKernel();
+    let releaseFirst!: () => void;
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    let rebuildCount = 0;
+    const gatedKernel: typeof baseKernel = {
+      ...baseKernel,
+      rebuild: async (req, opts) => {
+        rebuildCount += 1;
+        if (rebuildCount === 1) {
+          await firstGate;
+        }
+        return baseKernel.rebuild(req, opts);
+      },
+    };
+    const ctrl = createRebuildController(store, gatedKernel);
+    const feat = (distanceMm: number) => ({
+      id: 'preview-tool',
+      name: 'Preview Tool',
+      suppressed: false,
+      kind: 'extrude' as const,
+      sketchId,
+      profileId: null,
+      distanceMm,
+      direction: 'positive' as const,
+    });
+    const notifications: number[] = [];
+    ctrl.subscribe(() => {
+      notifications.push(ctrl.getToolPreviewMeshes()?.length ?? -1);
+    });
+    const firstCall = ctrl.toolPreview([feat(10)]);
+    // Yield a microtask so firstCall enters gatedKernel.rebuild and awaits firstGate.
+    await Promise.resolve();
+    const secondCall = ctrl.toolPreview([feat(25)]);
+    releaseFirst();
+    await Promise.all([firstCall, secondCall]);
+    expect(notifications).toEqual([1]);
+    const finalMeshes = ctrl.getToolPreviewMeshes();
+    expect(finalMeshes).toHaveLength(1);
+    const maxZ = Math.max(
+      ...Array.from(finalMeshes?.[0]?.mesh.positionsMm ?? []).filter((_, i) => i % 3 === 2),
+    );
+    expect(maxZ).toBeCloseTo(25, 3);
+
+    // clearPreview while an in-flight toolPreview is pending drops its result
+    rebuildCount = 0;
+    let releaseClearGate!: () => void;
+    const clearGate = new Promise<void>((resolve) => {
+      releaseClearGate = resolve;
+    });
+    const gatedClearKernel: typeof baseKernel = {
+      ...baseKernel,
+      rebuild: async (req, opts) => {
+        rebuildCount += 1;
+        if (rebuildCount === 1) await clearGate;
+        return baseKernel.rebuild(req, opts);
+      },
+    };
+    const clearCtrl = createRebuildController(store, gatedClearKernel);
+    const pendingTool = clearCtrl.toolPreview([feat(30)]);
+    await Promise.resolve();
+    clearCtrl.clearPreview();
+    releaseClearGate();
+    await pendingTool;
+    expect(clearCtrl.getToolPreviewMeshes()).toBeNull();
+    clearCtrl.dispose();
+    ctrl.dispose();
+  });
+
+  it('preview and toolPreview do not cancel each other when called together', async () => {
+    const { store, sketchId } = seedRectSketch();
+    const ctrl = createRebuildController(store, createFakeKernel());
+    const previewFeat = {
+      id: 'preview-extrude',
+      name: 'Preview',
+      suppressed: false,
+      kind: 'extrude' as const,
+      sketchId,
+      profileId: null,
+      distanceMm: 10,
+      direction: 'positive' as const,
+    };
+    const toolFeat = {
+      id: 'preview-tool',
+      name: 'Preview Tool',
+      suppressed: false,
+      kind: 'extrude' as const,
+      sketchId,
+      profileId: null,
+      distanceMm: 22,
+      direction: 'positive' as const,
+    };
+    const [prevMeshes, toolMeshes] = await Promise.all([
+      ctrl.preview([previewFeat]),
+      ctrl.toolPreview([toolFeat]),
+    ]);
+    expect(prevMeshes).toHaveLength(1);
+    expect(toolMeshes).toHaveLength(1);
+    expect(ctrl.getPreviewMeshes()).toHaveLength(1);
+    expect(ctrl.getToolPreviewMeshes()).toHaveLength(1);
+    const maxZ = (meshes: typeof prevMeshes) =>
+      Math.max(...Array.from(meshes[0]?.mesh.positionsMm ?? []).filter((_, i) => i % 3 === 2));
+    expect(maxZ(prevMeshes)).toBeCloseTo(10, 3);
+    expect(maxZ(toolMeshes)).toBeCloseTo(22, 3);
+    ctrl.clearPreview();
+    expect(ctrl.getPreviewMeshes()).toBeNull();
+    expect(ctrl.getToolPreviewMeshes()).toBeNull();
+    ctrl.dispose();
+  });
 });

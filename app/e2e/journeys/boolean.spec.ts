@@ -43,9 +43,6 @@ async function drawAndExtrudeRect(
     await page.getByTestId('extrude-op-new').click();
   }
   await page.getByTestId('extrude-apply').click();
-  // Owner decision 2026-12-04: the panel stays open after apply and Select is the tool.
-  await expect(page.getByTestId('extrude-panel')).toHaveAttribute('data-applied', 'true');
-  await page.getByTestId('extrude-cancel').click();
   await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
 }
 

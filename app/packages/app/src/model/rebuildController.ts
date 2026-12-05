@@ -26,8 +26,13 @@ export type RebuildController = {
     features: readonly Feature[],
     quality?: TessellationQuality,
   ) => Promise<readonly BodyMeshView[]>;
+  readonly toolPreview: (
+    features: readonly Feature[],
+    quality?: TessellationQuality,
+  ) => Promise<readonly BodyMeshView[]>;
   readonly getMeshes: () => readonly BodyMeshView[];
   readonly getPreviewMeshes: () => readonly BodyMeshView[] | null;
+  readonly getToolPreviewMeshes: () => readonly BodyMeshView[] | null;
   readonly getPreviewResult: () => RebuildResult | null;
   readonly clearPreview: () => void;
   readonly getLastResult: () => RebuildResult | null;
@@ -63,10 +68,13 @@ async function tessellateShapes(
   return nextMeshes;
 }
 
+type PreviewSlot = 'preview' | 'toolPreview';
+
 type RebuildState = {
   listeners: Set<() => void>;
   meshes: BodyMeshView[];
   previewMeshes: BodyMeshView[] | null;
+  toolPreviewMeshes: BodyMeshView[] | null;
   previewResult: RebuildResult | null;
   lastResult: RebuildResult | null;
   errorMessage: string | null;
@@ -74,16 +82,21 @@ type RebuildState = {
   disposed: boolean;
   generation: number;
   previewGeneration: number;
+  toolPreviewGeneration: number;
+  previewChain: Promise<void>;
 };
 
 function notifyRebuild(state: RebuildState): void {
   for (const listener of [...state.listeners]) listener();
 }
 
-function isStale(state: RebuildState, mine: number, kind: 'commit' | 'preview'): boolean {
-  return (
-    state.disposed || mine !== (kind === 'commit' ? state.generation : state.previewGeneration)
-  );
+function generationFor(state: RebuildState, kind: 'commit' | PreviewSlot): number {
+  if (kind === 'commit') return state.generation;
+  return kind === 'preview' ? state.previewGeneration : state.toolPreviewGeneration;
+}
+
+function isStale(state: RebuildState, mine: number, kind: 'commit' | PreviewSlot): boolean {
+  return state.disposed || mine !== generationFor(state, kind);
 }
 
 function profilesPlaneSignature(profiles: Readonly<Record<string, KernelProfile2D>>): string {
@@ -179,53 +192,72 @@ async function committedRebuild(
   return result;
 }
 
-async function previewRebuild(
+function slotMeshes(state: RebuildState, slot: PreviewSlot): readonly BodyMeshView[] {
+  const current = slot === 'preview' ? state.previewMeshes : state.toolPreviewMeshes;
+  return current ?? [];
+}
+
+function enqueuePreviewWork<T>(state: RebuildState, task: () => Promise<T>): Promise<T> {
+  const run = state.previewChain.then(task);
+  state.previewChain = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
+function applySlotFailure(state: RebuildState, slot: PreviewSlot, result: RebuildResult): void {
+  if (slot === 'preview') {
+    state.previewMeshes = null;
+    state.errorMessage = result.error?.message ?? state.errorMessage;
+    state.previewError = result.error?.message ?? 'Preview failed.';
+  } else {
+    state.toolPreviewMeshes = null;
+  }
+}
+
+async function previewSlotRebuild(
   state: RebuildState,
   store: DocumentStore,
   kernel: Kernel,
   features: readonly Feature[],
   quality: TessellationQuality,
+  slot: PreviewSlot,
 ): Promise<readonly BodyMeshView[]> {
-  const mine = (state.previewGeneration += 1);
-  const engine = getLoadedModelEngine() ?? (await loadModelEngine());
-  if (isStale(state, mine, 'preview')) {
-    return state.previewMeshes ?? [];
-  }
-  const doc = store.getDocument();
-  const component = getComponentNode(doc, doc.activeComponentId);
-  const result = await runConvergedRebuild({
-    engine,
-    kernel,
-    doc,
-    features,
-    rollback: component?.rollback,
-    initialBuilt: state.lastResult,
-    lane: 'preview',
-    isStaleNow: () => isStale(state, mine, 'preview'),
-  });
-  if (isStale(state, mine, 'preview')) {
-    return state.previewMeshes ?? [];
-  }
-  state.previewResult = result;
-  if (result.status === 'ok') {
-    state.previewError = null;
-    const nextMeshes = await tessellateShapes(
+  const mine =
+    slot === 'preview' ? (state.previewGeneration += 1) : (state.toolPreviewGeneration += 1);
+  return enqueuePreviewWork(state, async () => {
+    if (isStale(state, mine, slot)) return slotMeshes(state, slot);
+    const engine = getLoadedModelEngine() ?? (await loadModelEngine());
+    if (isStale(state, mine, slot)) return slotMeshes(state, slot);
+    const doc = store.getDocument();
+    const component = getComponentNode(doc, doc.activeComponentId);
+    const result = await runConvergedRebuild({
+      engine,
       kernel,
-      result.shapes,
-      quality,
-      () => state.disposed || mine !== state.previewGeneration,
-    );
-    if (nextMeshes === null) {
-      return state.previewMeshes === null ? [] : state.previewMeshes;
+      doc,
+      features,
+      rollback: slot === 'preview' ? component?.rollback : undefined,
+      initialBuilt: state.lastResult,
+      lane: 'preview',
+      isStaleNow: () => isStale(state, mine, slot),
+    });
+    if (isStale(state, mine, slot)) return slotMeshes(state, slot);
+    if (slot === 'preview') state.previewResult = result;
+    if (result.status === 'ok') {
+      if (slot === 'preview') state.previewError = null;
+      const nextMeshes = await tessellateShapes(kernel, result.shapes, quality, () =>
+        isStale(state, mine, slot),
+      );
+      if (nextMeshes === null) return slotMeshes(state, slot);
+      if (slot === 'preview') state.previewMeshes = nextMeshes;
+      else state.toolPreviewMeshes = nextMeshes;
+    } else {
+      applySlotFailure(state, slot, result);
     }
-    state.previewMeshes = nextMeshes;
-  } else {
-    state.previewMeshes = null;
-    state.errorMessage = result.error?.message ?? state.errorMessage;
-    state.previewError = result.error?.message ?? 'Preview failed.';
-  }
-  notifyRebuild(state);
-  return state.previewMeshes === null ? [] : state.previewMeshes;
+    notifyRebuild(state);
+    return slotMeshes(state, slot);
+  });
 }
 
 /** Runs kernel rebuild + tessellation for the active component and keeps last-good meshes. */
@@ -234,6 +266,7 @@ export function createRebuildController(store: DocumentStore, kernel: Kernel): R
     listeners: new Set(),
     meshes: [],
     previewMeshes: null,
+    toolPreviewMeshes: null,
     previewResult: null,
     lastResult: null,
     errorMessage: null,
@@ -241,17 +274,24 @@ export function createRebuildController(store: DocumentStore, kernel: Kernel): R
     disposed: false,
     generation: 0,
     previewGeneration: 0,
+    toolPreviewGeneration: 0,
+    previewChain: Promise.resolve(),
   };
   return {
     rebuild: (quality = 'standard') => committedRebuild(state, store, kernel, quality),
     preview: (features, quality = 'preview') =>
-      previewRebuild(state, store, kernel, features, quality),
+      previewSlotRebuild(state, store, kernel, features, quality, 'preview'),
+    toolPreview: (features, quality = 'preview') =>
+      previewSlotRebuild(state, store, kernel, features, quality, 'toolPreview'),
     getMeshes: () => state.meshes,
     getPreviewMeshes: () => state.previewMeshes,
+    getToolPreviewMeshes: () => state.toolPreviewMeshes,
     getPreviewResult: () => state.previewResult,
     clearPreview: () => {
       state.previewGeneration += 1;
+      state.toolPreviewGeneration += 1;
       state.previewMeshes = null;
+      state.toolPreviewMeshes = null;
       state.previewResult = null;
       state.previewError = null;
       notifyRebuild(state);
