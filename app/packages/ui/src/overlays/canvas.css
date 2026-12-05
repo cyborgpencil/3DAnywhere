@@ -233,7 +233,7 @@
   align-items: stretch;
   padding: 8px;
   gap: 6px;
-  transform: translate(-50%, calc(-100% - 16px));
+  transform: translate(calc(-50% + var(--cb2-shift-x, 0px)), calc(-100% - 16px));
 }
 
 .cb2__row {
@@ -360,5 +360,25 @@
   .long-press-ring__stroke {
     animation: none;
     stroke-dashoffset: 0;
+  }
+}
+
+/* Touch and pen (inner screen): 44 px hit areas for glyphs and the hold menu buttons. */
+@media (pointer: coarse) {
+  .ci--interactive::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: calc(44px / var(--node-size-scale, 1));
+    height: calc(44px / var(--node-size-scale, 1));
+    transform: translate(-50%, -50%);
+  }
+
+  .cb2__del,
+  .cb2__swap {
+    height: 44px;
+    min-width: 44px;
+    justify-content: center;
   }
 }

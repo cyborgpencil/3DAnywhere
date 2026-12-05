@@ -86,6 +86,41 @@ export function clampContextMenuPosition(
 }
 
 /**
+ * Left edge for a coarse-pointer menu of `width` centred on `pressX`: 8 px clear of both side
+ * rails and the window, and (< 1000 px wide) wholly inside the press half of the fold crease.
+ */
+export function computeCoarseMenuLeft(
+  pressX: number,
+  width: number,
+  viewportWidth: number,
+): number {
+  const margin = 8;
+  const railEndX = RAIL_EDGE_INSET + RAIL_WIDTH;
+  const leftBound = railEndX + margin;
+  const rightBound = viewportWidth - railEndX - margin;
+  const windowMaxX = Math.max(margin, viewportWidth - width - margin);
+  const desiredX = pressX - width / 2;
+
+  let minX = Math.min(windowMaxX, leftBound);
+  let maxX = Math.max(minX, Math.min(windowMaxX, rightBound - width));
+
+  if (viewportWidth < FOLD_BREAKPOINT_WIDTH) {
+    const creaseX = viewportWidth / 2;
+    if (pressX < creaseX) {
+      const halfMax = Math.min(windowMaxX, creaseX - margin - width);
+      minX = Math.min(leftBound, Math.max(margin, halfMax));
+      maxX = Math.max(minX, halfMax);
+    } else {
+      const halfMin = Math.min(windowMaxX, creaseX + margin);
+      minX = halfMin;
+      maxX = Math.max(minX, Math.min(windowMaxX, rightBound - width));
+    }
+  }
+
+  return Math.round(clampNumber(desiredX, minX, maxX));
+}
+
+/**
  * Places a coarse-pointer (touch/pen) context menu 56 px above the press point (or 56 px below
  * when there is no room above), centred horizontally, clamped inside the press half of the fold
  * crease (< 1000 px wide), 8 px clear of both side rails (78 px) and the window edges.
@@ -96,29 +131,7 @@ export function computeCoarseContextMenuPosition(
   viewport: ViewportSize,
 ): { readonly x: number; readonly y: number; readonly placement: CoarseContextMenuPlacement } {
   const margin = 8;
-  const railEndX = RAIL_EDGE_INSET + RAIL_WIDTH;
-  const leftBound = railEndX + margin;
-  const rightBound = viewport.width - railEndX - margin;
-  const windowMaxX = Math.max(margin, viewport.width - size.width - margin);
-  const desiredX = press.x - size.width / 2;
-
-  let minX = Math.min(windowMaxX, leftBound);
-  let maxX = Math.max(minX, Math.min(windowMaxX, rightBound - size.width));
-
-  if (viewport.width < FOLD_BREAKPOINT_WIDTH) {
-    const creaseX = viewport.width / 2;
-    if (press.x < creaseX) {
-      const halfMax = Math.min(windowMaxX, creaseX - margin - size.width);
-      minX = Math.min(leftBound, Math.max(margin, halfMax));
-      maxX = Math.max(minX, halfMax);
-    } else {
-      const halfMin = Math.min(windowMaxX, creaseX + margin);
-      minX = halfMin;
-      maxX = Math.max(minX, Math.min(windowMaxX, rightBound - size.width));
-    }
-  }
-
-  const x = Math.round(clampNumber(desiredX, minX, maxX));
+  const x = computeCoarseMenuLeft(press.x, size.width, viewport.width);
   const maxY = Math.max(margin, viewport.height - size.height - margin);
   const aboveY = press.y - COARSE_MENU_OFFSET_Y - size.height;
   if (aboveY >= margin) {

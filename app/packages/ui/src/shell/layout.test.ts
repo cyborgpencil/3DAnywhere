@@ -14,6 +14,7 @@ import {
   clampContextMenuPosition,
   clampPopupPosition,
   computeCoarseContextMenuPosition,
+  computeCoarseMenuLeft,
   computeShellScale,
   computeTooltipPosition,
   getBlockedMovePromptRect,
@@ -249,6 +250,10 @@ describe('main UI v2 layout helpers', () => {
     expect(nearCreaseRight.x).toBe(FOLD_CREASE_X + 8);
     const nearRightRail = computeCoarseContextMenuPosition({ x: 650, y: 500 }, size, innerVp);
     expect(nearRightRail.x + size.width).toBe(INNER_SCREEN_WIDTH - 78 - 8);
+
+    // The glyph hold menu uses the same left edge: a 212 px menu on a glyph at x 456 starts at 384.
+    expect(computeCoarseMenuLeft(456, 212, INNER_SCREEN_WIDTH)).toBe(FOLD_CREASE_X + 8);
+    expect(computeCoarseMenuLeft(300, 212, INNER_SCREEN_WIDTH) + 212).toBe(FOLD_CREASE_X - 8);
 
     // Exact above boundary (56 + 280 + 8 = 344).
     expect(computeCoarseContextMenuPosition({ x: 236, y: 344 }, size, innerVp).placement).toBe(
