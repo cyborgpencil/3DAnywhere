@@ -274,7 +274,11 @@ export function shapesToPreviewSvg(shapes: readonly ParsedSvgShape[]): string {
     shape.primitives.flatMap((primitive) => primitivePieces(primitive, 1)),
   );
   const body = pieces.map((piece) => piece.markup).join('');
-  return formatSvgRoot(body, pieces, 'mm', 1, EXPORT_PAD_MM, 0.2);
+  // Turquoise strokes so the preview reads on the dark dialog (the export default is near-black).
+  return formatSvgRoot(body, pieces, 'mm', 1, EXPORT_PAD_MM, 0.6).replace(
+    'stroke="#14181f"',
+    'stroke="#2ec4c6"',
+  );
 }
 
 /** Outliner selection when it is a sketch, otherwise the active sketch. */

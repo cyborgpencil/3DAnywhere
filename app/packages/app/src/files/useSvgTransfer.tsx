@@ -10,7 +10,7 @@ import {
 import type { AppRuntime } from '../runtime';
 import { LazySvgTransferChrome } from './LazySvgTransferChrome';
 import type { ShowToast } from './projectFileActions';
-import type { ExportDraft, ImportDraft } from './svgFeature';
+import type { ExportDraft, ImportDraft, SvgImportReportData } from './svgFeature';
 import { loadSvgFeature } from './svgLoader';
 import { getSvgHover, setSvgActions, subscribeSvgHover } from './svgSession';
 
@@ -48,6 +48,7 @@ function useSvgDrafts(
   modeRef: { readonly current: SvgMode },
 ) {
   const [importDraft, setImportDraft] = useState<ImportDraft | null>(null);
+  const [importReport, setImportReport] = useState<SvgImportReportData | null>(null);
   const [exportDraft, setExportDraft] = useState<ExportDraft | null>(null);
   const acceptFile = useCallback(
     (file: File) => {
@@ -61,12 +62,16 @@ function useSvgDrafts(
           void loadSvgFeature().then(
             (mod) => {
               const doc = runtime.store.getDocument();
+              setImportReport(null);
               setImportDraft({
                 text,
                 fileName: file.name,
                 unit: mod.detectedImportUnit(text),
                 scale: '100',
                 place: mod.defaultSvgPlace(modeRef.current === 'part', doc.activeSketchId),
+                curves: 'auto',
+                ellipses: 'spline',
+                useCopies: 'expand',
               });
             },
             () => {
@@ -81,7 +86,15 @@ function useSvgDrafts(
     },
     [modeRef, runtime, showToast],
   );
-  return { importDraft, setImportDraft, exportDraft, setExportDraft, acceptFile };
+  return {
+    importDraft,
+    setImportDraft,
+    importReport,
+    setImportReport,
+    exportDraft,
+    setExportDraft,
+    acceptFile,
+  };
 }
 
 function renderSvgChrome(params: {
@@ -93,11 +106,16 @@ function renderSvgChrome(params: {
   readonly hoverName: string | null;
   readonly importDraft: ImportDraft | null;
   readonly setImportDraft: (draft: ImportDraft | null) => void;
+  readonly importReport: SvgImportReportData | null;
+  readonly setImportReport: (report: SvgImportReportData | null) => void;
   readonly exportDraft: ExportDraft | null;
   readonly setExportDraft: (draft: ExportDraft | null) => void;
 }): ReactElement {
   const showLazyChrome =
-    params.hoverName !== null || params.importDraft !== null || params.exportDraft !== null;
+    params.hoverName !== null ||
+    params.importDraft !== null ||
+    params.importReport !== null ||
+    params.exportDraft !== null;
   return (
     <>
       <input
@@ -120,6 +138,8 @@ function renderSvgChrome(params: {
           hoverName={params.hoverName}
           importDraft={params.importDraft}
           setImportDraft={params.setImportDraft}
+          importReport={params.importReport}
+          setImportReport={params.setImportReport}
           exportDraft={params.exportDraft}
           setExportDraft={params.setExportDraft}
         />
@@ -146,7 +166,7 @@ export function useSvgTransfer(
   const selectedRef = useRef(selectedNodeId);
   selectedRef.current = selectedNodeId;
   const drafts = useSvgDrafts(runtime, showToast, modeRef);
-  const { acceptFile, setExportDraft, setImportDraft } = drafts;
+  const { acceptFile, setExportDraft, setImportDraft, setImportReport } = drafts;
   const hoverName = useSyncExternalStore(subscribeSvgHover, getSvgHover);
 
   const beginPicker = useCallback(() => {
@@ -195,6 +215,8 @@ export function useSvgTransfer(
       hoverName,
       importDraft: drafts.importDraft,
       setImportDraft,
+      importReport: drafts.importReport,
+      setImportReport,
       exportDraft: drafts.exportDraft,
       setExportDraft,
     }),

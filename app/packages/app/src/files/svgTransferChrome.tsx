@@ -1,19 +1,26 @@
 import { useSyncExternalStore, type ReactElement } from 'react';
-import type { NodeId, ProjectDocument } from '@3da/core';
-import type {
-  SvgConstructionMode,
-  SvgExportCurves,
-  SvgExportLayers,
-  SvgExportScope,
-  SvgExportUnit,
+import { getSketchNode, type NodeId, type ProjectDocument } from '@3da/core';
+import {
+  formatSvgNotReadSummary,
+  formatSvgSkippedSummary,
+  type SvgConstructionMode,
+  type SvgCurveMode,
+  type SvgEllipseMode,
+  type SvgExportCurves,
+  type SvgExportLayers,
+  type SvgExportScope,
+  type SvgExportUnit,
+  type SvgImportReportData,
+  type SvgUseMode,
 } from '@3da/io';
-import { SvgDropOverlay, SvgExportDialog, SvgImportDialog } from '@3da/ui';
+import { SvgDropOverlay, SvgExportDialog, SvgImportDialog, SvgImportReport } from '@3da/ui';
 import type { AppRuntime } from '../runtime';
 import type { ShowToast } from './projectFileActions';
 import {
   commitSvgExport,
   commitSvgImport,
   describeExport,
+  copySvgImportReport,
   describeImport,
   importTargetLabel,
   saveSvgText,
@@ -32,6 +39,8 @@ export type SvgChromeProps = {
   readonly hoverName: string | null;
   readonly importDraft: ImportDraft | null;
   readonly setImportDraft: (draft: ImportDraft | null) => void;
+  readonly importReport: SvgImportReportData | null;
+  readonly setImportReport: (report: SvgImportReportData | null) => void;
   readonly exportDraft: ExportDraft | null;
   readonly setExportDraft: (draft: ExportDraft | null) => void;
 };
@@ -41,20 +50,21 @@ function closeAfterImport(
   showToast: ShowToast,
   draft: ImportDraft | null,
   hasActive: boolean,
-): boolean {
-  if (!draft) return false;
+): { readonly ok: boolean; readonly report: SvgImportReportData | null } {
+  if (!draft) return { ok: false, report: null };
   try {
-    commitSvgImport(runtime, showToast, draft, hasActive);
-    return true;
+    const report = commitSvgImport(runtime, showToast, draft, hasActive);
+    return { ok: report !== null, report };
   } catch (error) {
     showToast(error instanceof Error ? error.message : 'Import failed.', 'warn');
-    return false;
+    return { ok: false, report: null };
   }
 }
 
 function ImportDialog(props: {
   readonly draft: ImportDraft;
   readonly hasActive: boolean;
+  readonly activeSketchName: string;
   readonly setImportDraft: (draft: ImportDraft | null) => void;
   readonly onApplyImport: () => void;
 }): ReactElement {
@@ -64,6 +74,7 @@ function ImportDialog(props: {
       fileName={props.draft.fileName}
       subtitle={view.subtitle}
       previewUrl={view.previewUrl}
+      found={view.found}
       units={svgUnitChoices(props.draft.unit)}
       unit={props.draft.unit}
       scale={props.draft.scale}
@@ -71,13 +82,17 @@ function ImportDialog(props: {
       places={[
         {
           value: 'active',
-          label: 'Active sketch',
+          label: props.activeSketchName,
           testId: 'svg-place-active',
           disabled: !props.hasActive,
         },
         { value: 'new-xy', label: 'New sketch on XY', testId: 'svg-place-new' },
       ]}
       place={view.place}
+      curves={props.draft.curves}
+      ellipses={props.draft.ellipses}
+      useCopies={props.draft.useCopies}
+      joinLabel="0.01 mm"
       error={view.error}
       onUnit={(unit) => {
         props.setImportDraft({ ...props.draft, unit: unit as ImportDraft['unit'] });
@@ -87,6 +102,15 @@ function ImportDialog(props: {
       }}
       onPlace={(place) => {
         props.setImportDraft({ ...props.draft, place: place as SvgPlace });
+      }}
+      onCurves={(curves) => {
+        props.setImportDraft({ ...props.draft, curves: curves as SvgCurveMode });
+      }}
+      onEllipses={(ellipses) => {
+        props.setImportDraft({ ...props.draft, ellipses: ellipses as SvgEllipseMode });
+      }}
+      onUseCopies={(useCopies) => {
+        props.setImportDraft({ ...props.draft, useCopies: useCopies as SvgUseMode });
       }}
       onCancel={() => {
         props.setImportDraft(null);
@@ -176,7 +200,7 @@ function ExportDialog(props: {
   );
 }
 
-/** Drop overlay and the SVG import or export dialog (lazy-loaded). */
+/** Drop overlay, SVG import/export dialogs, and post-import report (lazy-loaded). */
 export function SvgTransferChrome(props: SvgChromeProps): ReactElement {
   const doc = useSyncExternalStore(props.runtime.store.subscribe, props.runtime.store.getDocument);
   const selection = useSyncExternalStore(
@@ -184,11 +208,15 @@ export function SvgTransferChrome(props: SvgChromeProps): ReactElement {
     props.runtime.sketchSelection.getSnapshot,
   );
   const hasActive = doc.activeSketchId !== null;
+  const activeSketchName =
+    (doc.activeSketchId ? getSketchNode(doc, doc.activeSketchId)?.name : null) ?? 'Active sketch';
   const targetLabel = importTargetLabel(doc, props.partMode);
 
   const applyImport = (): void => {
-    if (closeAfterImport(props.runtime, props.showToast, props.importDraft, hasActive)) {
+    const res = closeAfterImport(props.runtime, props.showToast, props.importDraft, hasActive);
+    if (res.ok) {
       props.setImportDraft(null);
+      props.setImportReport(res.report);
     }
   };
   const applyExport = (): void => {
@@ -205,6 +233,11 @@ export function SvgTransferChrome(props: SvgChromeProps): ReactElement {
     props.setExportDraft(null);
   };
 
+  const skippedText = props.importReport
+    ? formatSvgSkippedSummary(props.importReport.skippedItems)
+    : '';
+  const notReadText = props.importReport ? formatSvgNotReadSummary(props.importReport.notRead) : '';
+
   return (
     <>
       {props.hoverName ? (
@@ -214,8 +247,29 @@ export function SvgTransferChrome(props: SvgChromeProps): ReactElement {
         <ImportDialog
           draft={props.importDraft}
           hasActive={hasActive}
+          activeSketchName={activeSketchName}
           setImportDraft={props.setImportDraft}
           onApplyImport={applyImport}
+        />
+      ) : null}
+      {props.importReport ? (
+        <SvgImportReport
+          fileName={props.importReport.fileName}
+          totalEntities={props.importReport.totalEntities}
+          lines={props.importReport.lines}
+          arcs={props.importReport.arcs}
+          circles={props.importReport.circles}
+          splines={props.importReport.splines}
+          ellipses={props.importReport.ellipses}
+          skippedText={skippedText}
+          hasSkipped={skippedText !== ''}
+          notReadText={notReadText}
+          onCopy={() => {
+            if (props.importReport) copySvgImportReport(props.importReport, props.showToast);
+          }}
+          onDone={() => {
+            props.setImportReport(null);
+          }}
         />
       ) : null}
       {props.exportDraft ? (

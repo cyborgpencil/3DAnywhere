@@ -5,7 +5,8 @@ import { coordToUser } from './svgUnits';
 
 export type UserShape =
   | { readonly kind: 'curves'; readonly curves: readonly UserCurve[]; readonly closed: boolean }
-  | { readonly kind: 'circle'; readonly c: SvgPt; readonly r: number };
+  | { readonly kind: 'circle'; readonly c: SvgPt; readonly r: number }
+  | { readonly kind: 'ellipse'; readonly c: SvgPt; readonly rx: number; readonly ry: number };
 
 function num(el: Element, name: string, fallback: number, mmPerUser: number): number {
   return coordToUser(el.getAttribute(name), fallback, mmPerUser);
@@ -49,12 +50,6 @@ function rectangle(el: Element, sx: number, sy: number): UserShape | null {
     cornerArc({ x, y: y + ry }, rx, ry, { x: x + rx, y }),
   ];
   return { kind: 'curves', curves: arcs, closed: true };
-}
-
-function ellipseArcs(cx: number, cy: number, rx: number, ry: number): UserCurve[] {
-  const right = { x: cx + rx, y: cy };
-  const left = { x: cx - rx, y: cy };
-  return [cornerArc(right, rx, ry, left), cornerArc(left, rx, ry, right)];
 }
 
 function parsePoints(raw: string | null): SvgPt[] {
@@ -110,7 +105,7 @@ export function elementToShapes(el: Element, sx: number, sy: number): UserShape[
     if (!(rx > 0) || !(ry > 0)) return [];
     const c = { x: num(el, 'cx', 0, sx), y: num(el, 'cy', 0, sy) };
     if (Math.abs(rx - ry) <= 1e-6) return [{ kind: 'circle', c, r: (rx + ry) / 2 }];
-    return [{ kind: 'curves', curves: ellipseArcs(c.x, c.y, rx, ry), closed: true }];
+    return [{ kind: 'ellipse', c, rx, ry }];
   }
   if (tag === 'line') {
     return [
@@ -139,21 +134,32 @@ export function isSvgGraphic(el: Element): boolean {
   return GRAPHIC.has(el.localName);
 }
 
-const SKIP_COUNTED = new Set(['text', 'tspan', 'textPath', 'image', 'use', 'foreignObject']);
+const SKIP_COUNTED = new Set([
+  'text',
+  'tspan',
+  'textPath',
+  'image',
+  'foreignObject',
+  'clipPath',
+  'mask',
+]);
 
 export function isSkippedGraphic(el: Element): boolean {
   return SKIP_COUNTED.has(el.localName);
 }
 
+export function skippedTagName(el: Element): string {
+  const tag = el.localName;
+  if (tag === 'tspan' || tag === 'textPath') return 'text';
+  return tag;
+}
+
 const SILENT = new Set([
   'defs',
   'symbol',
-  'clipPath',
-  'mask',
   'pattern',
   'marker',
   'metadata',
-  'style',
   'script',
   'title',
   'desc',

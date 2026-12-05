@@ -58,6 +58,7 @@ export function detectOpenChainPaths(sketch: SketchNode): readonly OpenChainPath
         startMm: edge.startMm,
         endMm: edge.endMm,
         midMm: edge.arcMidMm,
+        ...(edge.kind === 'spline' ? { pointsMm: edge.forwardPoints } : {}),
         reversed: !forward,
       });
       at = forward ? edge.endPointId : edge.startPointId;

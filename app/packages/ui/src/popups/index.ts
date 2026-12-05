@@ -50,7 +50,9 @@ export {
   type SvgChoice,
   type SvgExportDialogProps,
   type SvgImportDialogProps,
+  type SvgImportFoundSummary,
 } from './SvgDialogs';
+export { SvgImportReport, type SvgImportReportProps } from './SvgImportReport';
 export { ShortcutHelp } from './ShortcutHelp';
 export { ShowMenu, type ShowMenuProps } from './ShowMenu';
 export { SnapMenu, type SnapMenuProps } from './SnapMenu';

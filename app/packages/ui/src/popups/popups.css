@@ -1017,7 +1017,16 @@
 }
 
 .svg-dialog--wide {
-  width: 480px;
+  width: 520px;
+  max-height: calc(100% - 88px);
+}
+
+.svg-dialog__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
 }
 
 .svg-dialog--export {
@@ -1045,8 +1054,8 @@
 }
 
 .svg-dialog__title {
-  margin: 0 0 2px;
-  font-size: 14px;
+  margin: 0;
+  font-size: 13px;
   font-weight: 700;
   color: var(--color-text);
 }
@@ -1057,6 +1066,47 @@
   color: var(--color-text-muted);
   font-size: 11px;
   line-height: 1.35;
+}
+
+.svg-dialog__head .svg-dialog__sub {
+  margin: 0;
+}
+
+.svg-dialog__found {
+  align-items: flex-start;
+}
+
+.svg-dialog__found-val {
+  color: var(--color-text);
+  text-align: right;
+  line-height: 1.45;
+  font-size: 12px;
+}
+
+.svg-dialog__val {
+  color: var(--color-text);
+}
+
+.svg-dialog__tag--tq {
+  color: var(--color-accent);
+}
+
+.svg-dialog__tag--warn {
+  color: var(--color-accent-minor);
+}
+
+.svg-report {
+  position: absolute;
+  left: 50%;
+  bottom: 58px;
+  transform: translateX(-50%);
+  z-index: 36;
+  width: 420px;
+  max-width: calc(100% - 180px);
+}
+
+.svg-report__row--warn {
+  color: var(--color-accent-minor);
 }
 
 .svg-dialog__error {

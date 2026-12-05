@@ -9,18 +9,17 @@ import type {
 import { computeThreePointArc, sampleArcPoints } from '../geometry/arcMath';
 import { distanceMm, roundCoordMm } from '../geometry/primitives';
 import { buildCoincidentPointMap } from './coincidentGroups';
+import { buildSegmentsFromWalk, computeProfileSignedAreaMm2 } from './profileSegments';
 import {
-  buildCircleProfileSegments,
-  buildSegmentsFromWalk,
-  computeProfileAreaMm2,
-  computeProfileSignedAreaMm2,
-  sampleCirclePolygonMm,
-} from './profileSegments';
+  collectSplineEdges,
+  extractCircleProfiles,
+  extractClosedSplineProfiles,
+} from './splineLoops';
 import type { ClosedProfile, OpenPath, SketchTopologyAnalysis } from './types';
 
 export type EdgeRecord = {
   readonly id: NodeId;
-  readonly kind: 'line' | 'arc';
+  readonly kind: 'line' | 'arc' | 'spline';
   readonly startPointId: NodeId;
   readonly endPointId: NodeId;
   readonly startMm: Vec2Mm;
@@ -106,6 +105,7 @@ export function collectEdges(sketch: SketchNode): EdgeRecord[] {
       forwardPoints: sampled.length >= 2 ? sampled : [sPt, ePt],
     });
   }
+  edges.push(...collectSplineEdges(sketch, canonical));
   return edges;
 }
 
@@ -297,6 +297,7 @@ export function extractPolygonProfiles(twoCoreEdges: readonly EdgeRecord[]): {
         startMm: item.edge.startMm,
         endMm: item.edge.endMm,
         midMm: item.edge.arcMidMm,
+        ...(item.edge.kind === 'spline' ? { pointsMm: item.edge.forwardPoints } : {}),
         reversed: item.reversed,
         entityId: item.edgeId,
       })),
@@ -321,37 +322,6 @@ export function extractPolygonProfiles(twoCoreEdges: readonly EdgeRecord[]): {
     });
   }
   return { profiles, closedEdgeIds };
-}
-
-function extractCircleProfiles(sketch: SketchNode): RawClosedProfile[] {
-  const circles: RawClosedProfile[] = [];
-  for (const entity of Object.values(sketch.entities)) {
-    if (
-      entity.kind !== 'circle' ||
-      entity.construction ||
-      entity.reference ||
-      entity.diameterMm <= 0
-    ) {
-      continue;
-    }
-    const center = getPointEntity(sketch.entities, entity.centerPointId);
-    if (!center) {
-      continue;
-    }
-    const radius = entity.diameterMm / 2;
-    const centerMm = { x: center.xMm, y: center.yMm };
-    const pathSegments = buildCircleProfileSegments(centerMm, radius);
-    circles.push({
-      kind: 'circle',
-      entityIds: [entity.id],
-      pointIds: [center.id],
-      polygonMm: sampleCirclePolygonMm(centerMm, radius),
-      segmentsMm: pathSegments.segmentsMm,
-      areaMm2: roundCoordMm(computeProfileAreaMm2(pathSegments)),
-      centroidMm: centerMm,
-    });
-  }
-  return circles;
 }
 
 function buildFullDegreeMap(edges: readonly EdgeRecord[]): Map<NodeId, number> {
@@ -464,8 +434,9 @@ export function detectSketchProfiles(sketch: SketchNode): SketchTopologyAnalysis
   const twoCore = pruneToTwoCore(edges);
   const { profiles: polygonProfiles, closedEdgeIds } = extractPolygonProfiles(twoCore);
   const circleProfiles = extractCircleProfiles(sketch);
+  const splineProfiles = extractClosedSplineProfiles(sketch, buildCoincidentPointMap(sketch));
 
-  const combined = [...polygonProfiles, ...circleProfiles].sort((a, b) =>
+  const combined = [...polygonProfiles, ...circleProfiles, ...splineProfiles].sort((a, b) =>
     (a.entityIds[0] ?? '').localeCompare(b.entityIds[0] ?? ''),
   );
   const profiles: ClosedProfile[] = combined.map((item, idx) => ({

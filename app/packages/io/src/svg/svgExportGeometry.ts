@@ -281,5 +281,10 @@ export function primitivePieces(primitive: SketchPrimitive, unit: number): Expor
     const b = pts[i];
     if (a && b) pieces.push(linePiece(a, b, false, unit));
   }
+  if (primitive.closed && pts.length >= 2) {
+    const first = pts[0];
+    const last = pts[pts.length - 1];
+    if (first && last) pieces.push(linePiece(last, first, false, unit));
+  }
   return pieces;
 }

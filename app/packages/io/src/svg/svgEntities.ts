@@ -12,6 +12,7 @@ import {
 import type { SketchPrimitive } from './svgCurves';
 import type { ParsedSvg, ParsedSvgShape } from './svgImport';
 import { svgDistance, type SvgPt } from './svgMath';
+import type { SvgImportCounts } from './svgReport';
 
 export const SVG_JOIN_MM = 0.01;
 
@@ -21,6 +22,8 @@ export type SvgImportBuild = {
   readonly commands: readonly Command[];
   readonly sketchId: NodeId | null;
   readonly imported: number;
+  readonly entityIds: readonly NodeId[];
+  readonly counts: SvgImportCounts;
 };
 
 type PointRec = { readonly id: NodeId; readonly x: number; readonly y: number };
@@ -110,10 +113,66 @@ function addPoly(bag: BuildBag, points: readonly SvgPt[], closed: boolean): bool
   return added;
 }
 
+function addSpline(bag: BuildBag, rawPoints: readonly SvgPt[], closed: boolean): boolean {
+  const filtered: SvgPt[] = [];
+  for (const pt of rawPoints) {
+    const prev = filtered[filtered.length - 1];
+    if (!prev || svgDistance(prev, pt) > 1e-6) filtered.push(pt);
+  }
+  if (closed) {
+    const first = filtered[0];
+    const last = filtered[filtered.length - 1];
+    if (first && last && filtered.length > 1 && svgDistance(first, last) <= bag.joinMm) {
+      filtered.pop();
+    }
+    if (filtered.length < 3) return false;
+    const ptIds = filtered.map((pt) => {
+      const id = bag.ids();
+      bag.points.push({ id, x: pt.x, y: pt.y });
+      bag.used.add(id);
+      return id;
+    });
+    const firstId = ptIds[0];
+    if (!firstId) return false;
+    bag.entities.push({
+      id: bag.ids(),
+      kind: 'spline',
+      controlPointIds: [...ptIds, firstId],
+      construction: false,
+    });
+    return true;
+  }
+  if (filtered.length < 2) return false;
+  const firstPt = filtered[0];
+  const lastPt = filtered[filtered.length - 1];
+  if (!firstPt || !lastPt) return false;
+  const startId = intern(bag, firstPt);
+  const endId = intern(bag, lastPt);
+  if (filtered.length === 2 && startId === endId) return false;
+  const ptIds: NodeId[] = [startId];
+  for (let i = 1; i < filtered.length - 1; i += 1) {
+    const pt = filtered[i];
+    if (!pt) continue;
+    const id = bag.ids();
+    bag.points.push({ id, x: pt.x, y: pt.y });
+    ptIds.push(id);
+  }
+  ptIds.push(endId);
+  for (const id of ptIds) bag.used.add(id);
+  bag.entities.push({
+    id: bag.ids(),
+    kind: 'spline',
+    controlPointIds: ptIds,
+    construction: false,
+  });
+  return true;
+}
+
 function addPrimitive(bag: BuildBag, primitive: SketchPrimitive): boolean {
   if (primitive.kind === 'line') return addLine(bag, primitive.a, primitive.b);
   if (primitive.kind === 'circle') return addCircle(bag, primitive);
   if (primitive.kind === 'arc') return addArc(bag, primitive);
+  if (primitive.kind === 'spline') return addSpline(bag, primitive.points, primitive.closed);
   return addPoly(bag, primitive.points, primitive.closed);
 }
 
@@ -128,6 +187,20 @@ function addShape(bag: BuildBag, shape: ParsedSvgShape): boolean {
 function targetSketchId(doc: ProjectDocument, place: SvgImportPlace): NodeId | null {
   if (place !== 'active' || doc.activeSketchId === null) return null;
   return getSketchNode(doc, doc.activeSketchId)?.id ?? null;
+}
+
+function countEntities(entities: readonly SketchEntity[]): SvgImportCounts {
+  let lines = 0;
+  let arcs = 0;
+  let circles = 0;
+  let splines = 0;
+  for (const entity of entities) {
+    if (entity.kind === 'line') lines += 1;
+    else if (entity.kind === 'arc') arcs += 1;
+    else if (entity.kind === 'circle') circles += 1;
+    else if (entity.kind === 'spline') splines += 1;
+  }
+  return { total: entities.length, lines, arcs, circles, splines, ellipses: 0 };
 }
 
 /** One undo step: merge endpoints, then add points and edges to the active or a new XY sketch. */
@@ -151,8 +224,15 @@ export function commandsForSvgImport(
   for (const shape of parsed.shapes) {
     if (addShape(bag, shape)) imported += 1;
   }
-  if (imported === 0)
-    return { commands: [], sketchId: targetSketchId(doc, options?.place ?? 'active'), imported: 0 };
+  if (imported === 0) {
+    return {
+      commands: [],
+      sketchId: targetSketchId(doc, options?.place ?? 'active'),
+      imported: 0,
+      entityIds: [],
+      counts: { total: 0, lines: 0, arcs: 0, circles: 0, splines: 0, ellipses: 0 },
+    };
+  }
   const existing = targetSketchId(doc, options?.place ?? 'active');
   const sketchId = existing ?? bag.ids();
   const commands: Command[] = [];
@@ -170,5 +250,11 @@ export function commandsForSvgImport(
     );
   }
   for (const entity of bag.entities) commands.push(addSketchEntityCommand(sketchId, entity));
-  return { commands, sketchId, imported };
+  return {
+    commands,
+    sketchId,
+    imported,
+    entityIds: bag.entities.map((entity) => entity.id),
+    counts: countEntities(bag.entities),
+  };
 }

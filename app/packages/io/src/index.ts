@@ -101,6 +101,19 @@ export {
   type SvgImportBuild,
   type SvgImportPlace,
 } from './svg/svgEntities';
+export type { SvgCurveMode, SvgEllipseMode } from './svg/svgCurves';
+export {
+  formatSvgFoundLines,
+  formatSvgImportReportText,
+  formatSvgNotReadSummary,
+  formatSvgSkippedSummary,
+  type SvgFoundCounts,
+  type SvgFoundLines,
+  type SvgImportCounts,
+  type SvgImportReportData,
+  type SvgNotReadCounts,
+  type SvgUseMode,
+} from './svg/svgReport';
 export {
   parseSvgMarkup,
   parsedSvgSize,

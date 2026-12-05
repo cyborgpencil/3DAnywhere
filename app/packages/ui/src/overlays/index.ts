@@ -28,6 +28,7 @@ export {
   type RenderDimensionLeader,
 } from './DimensionLeaders';
 export { OffAxisSketchOverlay, type OffAxisSketchOverlayProps } from './OffAxisSketchOverlay';
+export { type RenderSpline } from './sketchStrokeStyle';
 export {
   SketchCanvas,
   type RenderArc,

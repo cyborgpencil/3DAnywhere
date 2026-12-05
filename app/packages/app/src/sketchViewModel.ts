@@ -292,6 +292,7 @@ function assembleViewportScene(deps: {
     appliedLines: deps.applied.appliedLines,
     appliedCircles: deps.applied.appliedCircles,
     appliedArcs: deps.applied.appliedArcs,
+    appliedSplines: deps.applied.appliedSplines,
     appliedPoints: deps.applied.appliedPoints,
     previewLines: deps.preview.previewLines,
     previewCircles: deps.preview.previewCircles,

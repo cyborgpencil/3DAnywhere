@@ -112,6 +112,10 @@ export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactEle
     runtime.model.rebuild.subscribe,
     runtime.model.rebuild.getLastResult,
   );
+  const sketchSelection = useSyncExternalStore(
+    runtime.sketchSelection.subscribe,
+    runtime.sketchSelection.getSnapshot,
+  );
   const [storageActionCount, setStorageActionCount] = useState(0);
 
   useEffect(() => {
@@ -148,6 +152,7 @@ export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactEle
           solver: solverState,
           overlays: buildHarnessOverlayAnchors(doc, camera, viewport, idleNode.selectedPointId),
           idleDrag: summarizeIdleDrag(idleNode),
+          sketchSelection: { entityIds: sketchSelection.entityIds },
           model: lastRebuild
             ? {
                 status: lastRebuild.status,

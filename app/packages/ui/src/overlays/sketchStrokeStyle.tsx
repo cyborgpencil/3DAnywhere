@@ -2,6 +2,16 @@ import type { ReactElement } from 'react';
 import type { Point2D } from '@3da/core';
 import type { GridLineDescriptor, ViewportRect } from './canvasGeometry';
 
+export type RenderSpline = {
+  readonly id: string;
+  readonly pointsPx: readonly Point2D[];
+  readonly construction?: boolean | undefined;
+  readonly reference?: boolean | undefined;
+  readonly referenceBroken?: boolean | undefined;
+  readonly highlighted?: boolean | undefined;
+  readonly blocked?: boolean | undefined;
+};
+
 export type StrokeStyleItem = {
   readonly blocked?: boolean | undefined;
   readonly highlighted?: boolean | undefined;
@@ -26,6 +36,50 @@ export function appliedStrokeStyle(item: StrokeStyleItem) {
     stroke: glowColor ?? (item.construction ? '#8d939b' : '#dde5ec'),
     strokeWidth: glowColor ? 2.8 : item.construction ? 1.6 : 2.4,
   };
+}
+
+export function renderAppliedSplines(
+  splines: readonly RenderSpline[] | undefined,
+): ReactElement | null {
+  if (!splines || splines.length === 0) return null;
+  return (
+    <>
+      {splines.map((spline) => {
+        if (spline.pointsPx.length < 2) return null;
+        const d = spline.pointsPx
+          .map((p, idx) => `${idx === 0 ? 'M' : 'L'}${p.x.toFixed(2)} ${p.y.toFixed(2)}`)
+          .join(' ');
+        const s = appliedStrokeStyle(spline);
+        const dash = spline.reference ? '8 5' : spline.construction ? '6 5' : undefined;
+        return (
+          <g
+            key={spline.id}
+            data-entity-kind="spline"
+            data-highlighted={spline.highlighted ? 'true' : undefined}
+            data-blocked={spline.blocked ? 'true' : undefined}
+            data-reference={spline.reference ? 'true' : undefined}
+          >
+            {s.glowColor ? (
+              <path
+                d={d}
+                fill="none"
+                stroke={s.glowColor}
+                strokeWidth={7}
+                strokeOpacity={s.glowOpacity}
+              />
+            ) : null}
+            <path
+              d={d}
+              fill="none"
+              stroke={s.stroke}
+              strokeWidth={s.strokeWidth}
+              strokeDasharray={dash}
+            />
+          </g>
+        );
+      })}
+    </>
+  );
 }
 
 export function renderSketchGridAndAxes(

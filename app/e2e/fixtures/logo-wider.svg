@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96mm" height="24mm" viewBox="0 0 96 24" fill="none" stroke="#2ec4c6" stroke-width="0.6">
+  <defs>
+    <style>.note { transform: scale(1); }</style>
+    <clipPath id="clip-badge"><rect x="0" y="0" width="96" height="24" /></clipPath>
+    <symbol id="pin" viewBox="0 0 10 10"><circle cx="5" cy="5" r="3" /></symbol>
+  </defs>
+  <path d="M 4 20 L 14 4 L 24 20 Z M 28 20 C 31 4, 41 4, 44 20 M 46 20 A 6 6 0 0 1 58 20" />
+  <circle cx="66" cy="12" r="5" />
+  <ellipse cx="80" cy="12" rx="6" ry="4" />
+  <polygon points="88,20 90,4 95,10 94,20" />
+  <use href="#pin" x="2" y="2" width="6" height="6" />
+  <text x="4" y="23">3DA</text>
+</svg>

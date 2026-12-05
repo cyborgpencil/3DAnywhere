@@ -12,6 +12,13 @@ export type SvgChoice = {
   readonly tooltip?: string | undefined;
 };
 
+export type SvgImportFoundSummary = {
+  readonly geometry: string;
+  readonly useLabel: string | null;
+  readonly useExpanded: boolean;
+  readonly skippedLabel: string | null;
+};
+
 type FrameProps = {
   readonly testId: string;
   readonly title: string;
@@ -66,17 +73,16 @@ function SvgDialogFrame(props: FrameProps): ReactElement {
         }
       }}
     >
-      {props.headerRight ? (
-        <div className="svg-dialog__head">
-          <h2 className="svg-dialog__title">{props.title}</h2>
+      <div className="svg-dialog__head">
+        <h2 className="svg-dialog__title">{props.title}</h2>
+        {props.headerRight ? (
           <span className="svg-dialog__count" data-testid={props.headerRightTestId}>
             {props.headerRight}
           </span>
-        </div>
-      ) : (
-        <h2 className="svg-dialog__title">{props.title}</h2>
-      )}
-      {props.subtitle ? <p className="svg-dialog__sub">{props.subtitle}</p> : null}
+        ) : props.subtitle ? (
+          <span className="svg-dialog__sub">{props.subtitle}</span>
+        ) : null}
+      </div>
       {props.children}
       <div className="dlg-btns">
         <button
@@ -119,21 +125,117 @@ export type SvgImportDialogProps = {
   readonly fileName: string;
   readonly subtitle: string;
   readonly previewUrl?: string | undefined;
+  readonly found: SvgImportFoundSummary;
   readonly units: readonly SvgChoice[];
   readonly unit: string;
   readonly scale: string;
   readonly sizeLabel: string;
   readonly places: readonly SvgChoice[];
   readonly place: string;
+  readonly curves: string;
+  readonly ellipses: string;
+  readonly useCopies: string;
+  readonly joinLabel: string;
   readonly error?: string | undefined;
   readonly onUnit: (value: string) => void;
   readonly onScale: (value: string) => void;
   readonly onPlace: (value: string) => void;
+  readonly onCurves: (value: string) => void;
+  readonly onEllipses: (value: string) => void;
+  readonly onUseCopies: (value: string) => void;
   readonly onCancel: () => void;
   readonly onApply: () => void;
 };
 
-/** Import options. Curves that are not exact circles become polylines; splines stay off. */
+function FoundSummaryRow({ found }: { readonly found: SvgImportFoundSummary }): ReactElement {
+  return (
+    <div className="dlg-row svg-dialog__found">
+      <span className="dlg-row__label">Found</span>
+      <div className="svg-dialog__found-val" data-testid="svg-import-found">
+        <div>{found.geometry}</div>
+        {found.useLabel || found.skippedLabel ? (
+          <div>
+            {found.useLabel ? (
+              <span>
+                {found.useLabel}{' '}
+                <span
+                  className={found.useExpanded ? 'svg-dialog__tag--tq' : 'svg-dialog__tag--warn'}
+                >
+                  {found.useExpanded ? '(expanded)' : '(skipped)'}
+                </span>
+              </span>
+            ) : null}
+            {found.useLabel && found.skippedLabel ? ' · ' : null}
+            {found.skippedLabel ? (
+              <span>
+                {found.skippedLabel} <span className="svg-dialog__tag--warn">(skipped)</span>
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function SvgImportOptionsRows(props: SvgImportDialogProps): ReactElement {
+  return (
+    <>
+      <DialogSegmentedRow
+        label="Place on"
+        options={asOptions(props.places)}
+        selectedValue={props.place}
+        testId="svg-import-place"
+        onSelect={props.onPlace}
+      />
+      <DialogSegmentedRow
+        label="Curves"
+        options={asOptions([
+          { value: 'arcs', label: 'Arcs + lines', testId: 'svg-curves-arcs' },
+          { value: 'splines', label: 'Splines', testId: 'svg-curves-splines' },
+          { value: 'auto', label: 'Auto', testId: 'svg-curves-auto' },
+        ])}
+        selectedValue={props.curves}
+        testId="svg-import-curves"
+        onSelect={props.onCurves}
+      />
+      <DialogSegmentedRow
+        label="Ellipses"
+        options={asOptions([
+          {
+            value: 'ellipse',
+            label: 'Ellipse',
+            testId: 'svg-ellipses-ellipse',
+            disabled: true,
+            tooltip: 'Needs the Ellipse sketch tool',
+          },
+          { value: 'spline', label: 'Spline', testId: 'svg-ellipses-spline' },
+        ])}
+        selectedValue={props.ellipses}
+        testId="svg-import-ellipses"
+        onSelect={props.onEllipses}
+      />
+      <DialogSegmentedRow
+        label="<use> copies"
+        options={asOptions([
+          { value: 'expand', label: 'Expand', testId: 'svg-use-expand' },
+          { value: 'skip', label: 'Skip', testId: 'svg-use-skip' },
+        ])}
+        selectedValue={props.useCopies}
+        testId="svg-import-use"
+        onSelect={props.onUseCopies}
+      />
+      <div className="dlg-row">
+        <span className="dlg-row__label">Join ends closer than</span>
+        <span className="svg-dialog__val" data-testid="svg-import-join">
+          {props.joinLabel}
+        </span>
+      </div>
+    </>
+  );
+}
+
+/** Import options with Found summary, curve mode, ellipse handling, and <use> expansion. */
 export function SvgImportDialog(props: SvgImportDialogProps): ReactElement {
   return (
     <SvgDialogFrame
@@ -152,6 +254,7 @@ export function SvgImportDialog(props: SvgImportDialogProps): ReactElement {
         <img className="svg-dialog__preview" alt="" src={props.previewUrl} />
       ) : null}
       {props.error ? <p className="svg-dialog__error">{props.error}</p> : null}
+      <FoundSummaryRow found={props.found} />
       <DialogSegmentedRow
         label="Units in file"
         options={asOptions(props.units)}
@@ -161,40 +264,27 @@ export function SvgImportDialog(props: SvgImportDialogProps): ReactElement {
       />
       <div className="dlg-row">
         <span className="dlg-row__label">Scale</span>
-        <input
-          className="dlg-field svg-dialog__scale"
-          data-testid="svg-import-scale"
-          inputMode="decimal"
-          value={props.scale}
-          onChange={(event) => {
-            props.onScale(event.target.value);
-          }}
-        />
+        <div className="dlg-field svg-dialog__scale">
+          <input
+            aria-label="Scale"
+            className="dlg-field__input"
+            data-testid="svg-import-scale"
+            inputMode="decimal"
+            value={props.scale}
+            onChange={(event) => {
+              props.onScale(event.target.value);
+            }}
+          />
+          <span className="dlg-field__unit">%</span>
+        </div>
       </div>
       <div className="dlg-row">
         <span className="dlg-row__label">Size</span>
-        <span data-testid="svg-import-size">{props.sizeLabel}</span>
+        <span className="svg-dialog__val" data-testid="svg-import-size">
+          {props.sizeLabel}
+        </span>
       </div>
-      <DialogSegmentedRow
-        label="Place on"
-        options={asOptions(props.places)}
-        selectedValue={props.place}
-        testId="svg-import-place"
-        onSelect={props.onPlace}
-      />
-      <DialogSegmentedRow
-        label="Curves"
-        options={asOptions([
-          { value: 'arcs', label: 'Arcs + lines', testId: 'svg-curves-arcs' },
-          { value: 'splines', label: 'Splines', testId: 'svg-curves-splines', disabled: true },
-        ])}
-        selectedValue="arcs"
-        testId="svg-import-curves"
-      />
-      <p className="svg-dialog__note">
-        {props.fileName}: circular curves become arcs. Other curves become polylines. Join ends
-        closer than 0.01 mm.
-      </p>
+      <SvgImportOptionsRows {...props} />
     </SvgDialogFrame>
   );
 }
