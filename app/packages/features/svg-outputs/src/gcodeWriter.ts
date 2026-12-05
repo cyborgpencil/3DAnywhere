@@ -1,4 +1,11 @@
-import type { MachineExportSettings, SketchNode, Vec2Mm } from '@3da/core';
+import {
+  DEFAULT_KNIFE_DOWN_Z_MM,
+  DEFAULT_KNIFE_UP_Z_MM,
+  DRAG_KNIFE_FEED_MM_PER_MIN,
+  type MachineExportSettings,
+  type SketchNode,
+  type Vec2Mm,
+} from '@3da/core';
 import { GCODE_POSTS } from './gcodePosts';
 import { planMachineExport } from './sketchPaths';
 import { DEFAULT_CHORD_TOLERANCE_MM, flattenArcMm, flattenCircleMm } from './splineFlatten';
@@ -30,6 +37,10 @@ function emitToolOff(
     lines.push('M5');
     return;
   }
+  if (settings.machine === 'drag-knife') {
+    lines.push(`G0 Z${fmt(settings.knifeUpZMm ?? DEFAULT_KNIFE_UP_Z_MM)}`);
+    return;
+  }
   if (settings.penLiftMode === 'z') {
     lines.push(`G0 Z${fmt(settings.penUpZMm)}`);
   } else {
@@ -48,6 +59,10 @@ function emitToolOn(
     const sVal = scaleLaserPower(path.layerSetting.powerPercent, post.maxPowerS);
     const cmd = settings.powerMode === 'm4' ? 'M4' : 'M3';
     lines.push(`${cmd} S${String(sVal)}`);
+    return;
+  }
+  if (settings.machine === 'drag-knife') {
+    lines.push(`G1 Z${fmt(settings.knifeDownZMm ?? DEFAULT_KNIFE_DOWN_Z_MM)} F${String(feed)}`);
     return;
   }
   if (settings.penLiftMode === 'z') {
@@ -131,7 +146,13 @@ function emitPassSegments(
   }
 }
 
-/** Generates G-code for Laser or Pen plotter from a sketch and its machine export settings. */
+function machineLabel(machine: MachineExportSettings['machine']): string {
+  if (machine === 'laser') return 'Laser';
+  if (machine === 'drag-knife') return 'Drag knife';
+  return 'Pen plotter';
+}
+
+/** Generates G-code for Laser, Pen plotter, or Drag knife from a sketch and its machine settings. */
 export function generateMachineGcode(
   sketch: SketchNode,
   settings: MachineExportSettings,
@@ -140,7 +161,7 @@ export function generateMachineGcode(
   const plan = planMachineExport(sketch, settings);
   const lines: string[] = [
     post.formatComment(
-      `3DAnywhere · ${sketch.name} · ${settings.machine === 'laser' ? 'Laser' : 'Pen plotter'} · ${post.label}`,
+      `3DAnywhere · ${sketch.name} · ${machineLabel(settings.machine)} · ${post.label}`,
     ),
     'G21',
     'G90',
@@ -149,14 +170,17 @@ export function generateMachineGcode(
   emitToolOff(lines, settings, post);
 
   plan.paths.forEach((path, index) => {
-    const feed = Math.max(1, Math.round(path.layerSetting.speedMmPerMin));
+    const feed =
+      settings.machine === 'drag-knife'
+        ? DRAG_KNIFE_FEED_MM_PER_MIN
+        : Math.max(1, Math.round(path.layerSetting.speedMmPerMin));
     const passes = Math.max(1, Math.round(path.layerSetting.passes));
     lines.push(
       post.formatComment(
         `Path ${String(index + 1)} · ${path.layerName} · ${String(passes)}x @ F${String(feed)}`,
       ),
     );
-    if (path.closed) {
+    if (path.closed && settings.machine !== 'drag-knife') {
       lines.push(`G0 X${fmt(path.startMm.x)} Y${fmt(path.startMm.y)}`);
       emitToolOn(lines, settings, post, path, feed);
       for (let pass = 0; pass < passes; pass += 1) {

@@ -622,6 +622,13 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
     - Operation `Union` (default), `Subtract` (region 1 minus every later region) or `Intersect` (the common area), by Clipper2 even-odd booleans. Original `Keep`, Put on `Same layer`; `Remove` deletes only boundaries not shared with an unpicked region, and `New layer` makes a layer `Combined` with intent `Cut`.
     - The result is closed loops of short line entities (curves flattened at `0.01 mm`, holes as inner loops) in one undoable command. An empty result shows `Nothing left` and disables `OK`; over `20,000` segments an inline warning shows and `OK` is disabled.
 
+  - **SVG outputs step 4 build guesses (Laser kerf and Drag knife; 2026-12-05; RESOLVED, built, frame `svg-out-09`):**
+    - `Laser` gains a `Kerf` row (`0` to `2 mm`, default `0` = no offset). Each closed path is offset by half the kerf toward the waste: outer loops outward, holes inward; a hole that collapses is left out and the dialog says how many.
+    - `Drag knife` joins `Laser` and `Pen plotter` in the Machine row (`CNC router` stays hidden until built). `Format` is `G-code` (default, with the Controller row) or `HPGL` (cutters; `.plt`, 40 units per mm, no Controller or Knife down/up rows). Layers are `Cut` only by default, with `Passes`.
+    - `Blade offset` defaults to `0.25 mm` (`0.05` to `2`), `Swivel above` to `30°` (`5` to `90`), `Knife down · up` to `-0.60 · 2.00 mm`. Corners sharper than the threshold get a short swivel arc (steps of at most `10°`) so the blade turns before it cuts on; closed loops are overcut by the blade offset; curves are flattened at `0.05 mm`. Knife G-code has no spindle or laser words, feeds at `F1500` and ends with `M2`.
+    - The preview draws the real swivel loops at true scale (a `0.25 mm` blade gives loops too small to see at the default zoom; the frame enlarges them for clarity). DXF for cutters stays queued in the build order.
+    - Combine regions pick badges draw in their own top-stacked layer above the constraint glyphs (an `elementFromPoint` check in the journey), and a click on a badge unpicks its region.
+
   - **Solid Boolean build guesses (2026-12-04; RESOLVED, built):**
     - Default Boolean operation is `Union` (first segmented button) when opening the card (`Union | Subtract | Intersect`), and `Keep tools` defaults to `Off`.
     - Live preview runs the real kernel Boolean via the existing `rebuild.preview` lane (matching Extrude); the `#ff8a3d` orange dashed tool wireframe ghost and canvas `Target`/`Tool` badges from `solid-02` are deferred to later renderer work.

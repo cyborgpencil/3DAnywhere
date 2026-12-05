@@ -1,11 +1,28 @@
 import type { NodeId } from './ids';
 import type { SketchLayer, SketchLayerIntent } from './layers';
 
-export type MachineKind = 'laser' | 'pen-plotter';
+export type MachineKind = 'laser' | 'pen-plotter' | 'drag-knife';
+export type DragKnifeFormat = 'gcode' | 'hpgl';
 export type MachineController = 'grbl' | 'smoothie' | 'marlin' | 'linuxcnc';
 export type LaserPowerMode = 'm4' | 'm3';
 export type PenLiftMode = 'z' | 'servo';
 export type MachineCutOrder = 'inside-first' | 'as-drawn';
+
+export const DEFAULT_LASER_KERF_MM = 0;
+export const MIN_LASER_KERF_MM = 0;
+export const MAX_LASER_KERF_MM = 2;
+
+export const DEFAULT_KNIFE_OFFSET_MM = 0.25;
+export const MIN_KNIFE_OFFSET_MM = 0.05;
+export const MAX_KNIFE_OFFSET_MM = 2;
+
+export const DEFAULT_KNIFE_SWIVEL_DEG = 30;
+export const MIN_KNIFE_SWIVEL_DEG = 5;
+export const MAX_KNIFE_SWIVEL_DEG = 90;
+
+export const DEFAULT_KNIFE_DOWN_Z_MM = -0.6;
+export const DEFAULT_KNIFE_UP_Z_MM = 2;
+export const DRAG_KNIFE_FEED_MM_PER_MIN = 1500;
 
 export type MachineLayerSetting = {
   readonly enabled: boolean;
@@ -18,11 +35,17 @@ export type MachineExportSettings = {
   readonly machine: MachineKind;
   readonly controller: MachineController;
   readonly powerMode: LaserPowerMode;
+  readonly kerfMm?: number | undefined;
   readonly penLiftMode: PenLiftMode;
   readonly penUpZMm: number;
   readonly penDownZMm: number;
   readonly penUpServo: number;
   readonly penDownServo: number;
+  readonly knifeFormat?: DragKnifeFormat | undefined;
+  readonly knifeOffsetMm?: number | undefined;
+  readonly knifeSwivelDeg?: number | undefined;
+  readonly knifeDownZMm?: number | undefined;
+  readonly knifeUpZMm?: number | undefined;
   readonly order: MachineCutOrder;
   readonly fileName?: string | undefined;
   readonly layers: Readonly<Record<NodeId, MachineLayerSetting>>;
@@ -41,6 +64,14 @@ export function defaultLayerSettingFor(
       passes: 1,
     };
   }
+  if (machine === 'drag-knife') {
+    return {
+      enabled: intent === 'cut',
+      powerPercent: 0,
+      speedMmPerMin: DRAG_KNIFE_FEED_MM_PER_MIN,
+      passes: 1,
+    };
+  }
   switch (intent) {
     case 'cut':
       return { enabled: true, powerPercent: 80, speedMmPerMin: 600, passes: 2 };
@@ -55,6 +86,14 @@ export function defaultLayerSettingFor(
   }
 }
 
+/** Returns the output file extension for the selected machine and drag-knife format. */
+export function machineFileExtension(
+  machine: MachineKind,
+  knifeFormat: DragKnifeFormat = 'gcode',
+): '.gcode' | '.plt' {
+  return machine === 'drag-knife' && knifeFormat === 'hpgl' ? '.plt' : '.gcode';
+}
+
 /** Sanitizes a project or sketch name into a default `.gcode` filename. */
 export function defaultGcodeFileName(name?: string): string {
   const cleaned = (name ?? '')
@@ -63,6 +102,18 @@ export function defaultGcodeFileName(name?: string): string {
     .toLowerCase();
   const base = cleaned || 'bracket';
   return base.endsWith('.gcode') ? base : `${base}.gcode`;
+}
+
+/** Replaces `.gcode`/`.plt` on a filename with `ext` (falling back to sanitized `fallbackName`). */
+export function swapMachineFileExtension(
+  fileName: string | undefined,
+  ext: '.gcode' | '.plt',
+  fallbackName?: string,
+): string {
+  const trimmed = (fileName ?? '').trim();
+  const seed = trimmed || defaultGcodeFileName(fallbackName);
+  const stem = seed.replace(/\.(?:gcode|plt)$/i, '') || 'bracket';
+  return `${stem}${ext}`;
 }
 
 /** Builds default machine export settings for a sketch's layers. */
@@ -79,11 +130,17 @@ export function createDefaultMachineExportSettings(
     machine,
     controller: 'grbl',
     powerMode: 'm4',
+    kerfMm: DEFAULT_LASER_KERF_MM,
     penLiftMode: 'z',
     penUpZMm: 5,
     penDownZMm: 0,
     penUpServo: 90,
     penDownServo: 30,
+    knifeFormat: 'gcode',
+    knifeOffsetMm: DEFAULT_KNIFE_OFFSET_MM,
+    knifeSwivelDeg: DEFAULT_KNIFE_SWIVEL_DEG,
+    knifeDownZMm: DEFAULT_KNIFE_DOWN_Z_MM,
+    knifeUpZMm: DEFAULT_KNIFE_UP_Z_MM,
     order: 'inside-first',
     fileName: defaultGcodeFileName(projectName),
     layers: layerMap,
@@ -104,10 +161,18 @@ export function reconcileMachineExportSettings(
   for (const layer of layers) {
     nextLayers[layer.id] = saved.layers[layer.id] ?? defaultLayerSettingFor(layer.intent, machine);
   }
+  const knifeFormat = saved.knifeFormat ?? base.knifeFormat;
+  const ext = machineFileExtension(machine, knifeFormat);
   return {
     ...base,
     ...saved,
-    fileName: saved.fileName || base.fileName,
+    kerfMm: saved.kerfMm ?? base.kerfMm,
+    knifeFormat,
+    knifeOffsetMm: saved.knifeOffsetMm ?? base.knifeOffsetMm,
+    knifeSwivelDeg: saved.knifeSwivelDeg ?? base.knifeSwivelDeg,
+    knifeDownZMm: saved.knifeDownZMm ?? base.knifeDownZMm,
+    knifeUpZMm: saved.knifeUpZMm ?? base.knifeUpZMm,
+    fileName: saved.fileName || swapMachineFileExtension(base.fileName, ext, projectName),
     layers: nextLayers,
   };
 }

@@ -150,12 +150,32 @@ function validateMachineLayerSetting(setting: unknown): boolean {
   );
 }
 
+function isFiniteInRange(value: unknown, min: number, max: number): boolean {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+}
+
+function validateOptionalMachineFields(raw: Record<string, unknown>): boolean {
+  const kerfOk = raw.kerfMm === undefined || isFiniteInRange(raw.kerfMm, 0, 2);
+  const formatOk =
+    raw.knifeFormat === undefined || raw.knifeFormat === 'gcode' || raw.knifeFormat === 'hpgl';
+  const offsetOk = raw.knifeOffsetMm === undefined || isFiniteInRange(raw.knifeOffsetMm, 0.05, 2);
+  const swivelOk = raw.knifeSwivelDeg === undefined || isFiniteInRange(raw.knifeSwivelDeg, 5, 90);
+  const downZOk =
+    raw.knifeDownZMm === undefined ||
+    (typeof raw.knifeDownZMm === 'number' && Number.isFinite(raw.knifeDownZMm));
+  const upZOk =
+    raw.knifeUpZMm === undefined ||
+    (typeof raw.knifeUpZMm === 'number' && Number.isFinite(raw.knifeUpZMm));
+  return kerfOk && formatOk && offsetOk && swivelOk && downZOk && upZOk;
+}
+
 function validateMachineExport(raw: unknown): void {
   if (raw === undefined) return;
   if (!isRecord(raw)) {
     throw new ImportSafetyError('corrupt', 'Machine export settings are malformed.');
   }
-  const machineOk = raw.machine === 'laser' || raw.machine === 'pen-plotter';
+  const machineOk =
+    raw.machine === 'laser' || raw.machine === 'pen-plotter' || raw.machine === 'drag-knife';
   const ctrlOk =
     raw.controller === 'grbl' ||
     raw.controller === 'smoothie' ||
@@ -176,7 +196,17 @@ function validateMachineExport(raw: unknown): void {
   const fileOk = raw.fileName === undefined || typeof raw.fileName === 'string';
   const layersOk =
     isRecord(raw.layers) && Object.values(raw.layers).every(validateMachineLayerSetting);
-  if (!machineOk || !ctrlOk || !powerOk || !liftOk || !orderOk || !numsOk || !fileOk || !layersOk) {
+  if (
+    !machineOk ||
+    !ctrlOk ||
+    !powerOk ||
+    !liftOk ||
+    !orderOk ||
+    !numsOk ||
+    !fileOk ||
+    !layersOk ||
+    !validateOptionalMachineFields(raw)
+  ) {
     throw new ImportSafetyError('corrupt', 'Machine export settings contain invalid fields.');
   }
 }

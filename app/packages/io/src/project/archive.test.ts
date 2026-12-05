@@ -562,7 +562,10 @@ describe('project archive', () => {
       dimensions: {},
       constraints: {},
     };
-    const machineExport = createDefaultMachineExportSettings(layers, 'laser', 'LaserPlate');
+    const machineExport = {
+      ...createDefaultMachineExportSettings(layers, 'laser', 'LaserPlate'),
+      kerfMm: 0.1,
+    };
     const next = {
       ...doc,
       activeSketchId: sketchNode.id,
@@ -583,5 +586,52 @@ describe('project archive', () => {
       expect(reopenedSketch.activeLayerId).toBe('layer-eng');
       expect(reopenedSketch.entities.cir?.layerId).toBe('layer-eng');
     }
+
+    const knifeExport = {
+      ...createDefaultMachineExportSettings(layers, 'drag-knife', 'KnifePlate'),
+      knifeFormat: 'hpgl' as const,
+      knifeOffsetMm: 0.35,
+      knifeSwivelDeg: 25,
+      knifeDownZMm: -0.8,
+      knifeUpZMm: 3,
+      fileName: 'knifeplate.plt',
+    };
+    const knifePacked = packProjectArchive({
+      document: { ...next, machineExport: knifeExport },
+      savedAt: 1,
+    });
+    expect(unpackProjectArchive(knifePacked).document.machineExport).toEqual(knifeExport);
+
+    // Old archive without kerfMm or knife* fields still loads cleanly
+    const legacyMachineExport = {
+      machine: 'laser' as const,
+      controller: 'grbl' as const,
+      powerMode: 'm4' as const,
+      penLiftMode: 'z' as const,
+      penUpZMm: 5,
+      penDownZMm: 0,
+      penUpServo: 90,
+      penDownServo: 30,
+      order: 'inside-first' as const,
+      fileName: 'legacy.gcode',
+      layers: machineExport.layers,
+    };
+    const legacyPacked = packProjectArchive({
+      document: { ...next, machineExport: legacyMachineExport },
+      savedAt: 1,
+    });
+    expect(unpackProjectArchive(legacyPacked).document.machineExport).toEqual(legacyMachineExport);
+
+    // Invalid kerf / knife fields are rejected
+    const badKerfPacked = packProjectArchive({
+      document: { ...next, machineExport: { ...machineExport, kerfMm: 3 } },
+      savedAt: 1,
+    });
+    expect(() => unpackProjectArchive(badKerfPacked)).toThrow(ImportSafetyError);
+    const badKnifePacked = packProjectArchive({
+      document: { ...next, machineExport: { ...knifeExport, knifeOffsetMm: 0.01 } },
+      savedAt: 1,
+    });
+    expect(() => unpackProjectArchive(badKnifePacked)).toThrow(ImportSafetyError);
   });
 });

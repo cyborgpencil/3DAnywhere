@@ -27,6 +27,8 @@ export type PlannedCutPath = {
   readonly endMm: Vec2Mm;
   readonly labelPosMm: Vec2Mm;
   readonly segments: readonly MachinePathSegment[];
+  readonly kerfOffset?: boolean | undefined;
+  readonly swivelLoops?: readonly (readonly Vec2Mm[])[] | undefined;
 };
 
 export type TravelMove = {
@@ -39,6 +41,7 @@ export type MachineExportPlan = {
   readonly travels: readonly TravelMove[];
   readonly totalPaths: number;
   readonly activeLayerCount: number;
+  readonly collapsedHoleCount: number;
 };
 
 export type GcodePostConfig = {
@@ -53,5 +56,11 @@ export type GcodePostConfig = {
 
 export type GcodeWriteResult = {
   readonly gcode: string;
+  readonly plan: MachineExportPlan;
+};
+
+export type MachineOutputResult = {
+  readonly content: string;
+  readonly extension: '.gcode' | '.plt';
   readonly plan: MachineExportPlan;
 };

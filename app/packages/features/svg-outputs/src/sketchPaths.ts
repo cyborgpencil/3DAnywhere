@@ -17,6 +17,8 @@ import {
   type ClosedProfile,
   type ProfileSegmentMm,
 } from '@3da/sketch';
+import { DRAG_KNIFE_FLATTEN_TOLERANCE_MM, applyDragKnifeToPaths } from './dragKnife';
+import { applyLaserKerfToPaths } from './kerfOffset';
 import { DEFAULT_CHORD_TOLERANCE_MM, flattenSplineControlPoints } from './splineFlatten';
 import type { MachineExportPlan, MachinePathSegment, PlannedCutPath, TravelMove } from './types';
 
@@ -197,6 +199,7 @@ function collectOpenAndSplineCandidates(
   profiles: readonly ClosedProfile[],
   orderMap: ReadonlyMap<NodeId, number>,
   settings: MachineExportSettings,
+  splineToleranceMm: number,
 ): PlannedCutPath[] {
   const out: PlannedCutPath[] = [];
   const chains = detectOpenChainPaths(sketch);
@@ -236,7 +239,7 @@ function collectOpenAndSplineCandidates(
       const pt = sketch.entities[ptId];
       if (pt?.kind === 'point') controls.push({ x: pt.xMm, y: pt.yMm });
     }
-    const pts = flattenSplineControlPoints(controls, DEFAULT_CHORD_TOLERANCE_MM);
+    const pts = flattenSplineControlPoints(controls, splineToleranceMm);
     const startPt = pts[0];
     const endPt = pts[pts.length - 1];
     if (pts.length < 2 || !startPt || !endPt) continue;
@@ -260,6 +263,18 @@ function collectOpenAndSplineCandidates(
   return out;
 }
 
+/** Clamps a numeric input string into `[min, max]`, falling back on NaN. */
+export function parseMachineNumber(
+  raw: string,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
 /** Plans ordered cut paths and rapid travel moves for a sketch under the active machine settings. */
 export function planMachineExport(
   sketch: SketchNode,
@@ -271,9 +286,19 @@ export function planMachineExport(
   const layers = getSketchLayers(sketch);
   const layerOrder = new Map<NodeId, number>(layers.map((layer, idx) => [layer.id, idx]));
 
+  const splineToleranceMm =
+    settings.machine === 'drag-knife'
+      ? DRAG_KNIFE_FLATTEN_TOLERANCE_MM
+      : DEFAULT_CHORD_TOLERANCE_MM;
   const candidates = [
     ...collectClosedCandidates(sketch, analysis.profiles, depths, orderMap, settings),
-    ...collectOpenAndSplineCandidates(sketch, analysis.profiles, orderMap, settings),
+    ...collectOpenAndSplineCandidates(
+      sketch,
+      analysis.profiles,
+      orderMap,
+      settings,
+      splineToleranceMm,
+    ),
   ];
 
   const sorted = [...candidates].sort((a, b) => {
@@ -288,9 +313,19 @@ export function planMachineExport(
     return a.drawOrder - b.drawOrder;
   });
 
+  let finalPaths: readonly PlannedCutPath[] = sorted;
+  let collapsedHoleCount = 0;
+  if (settings.machine === 'laser') {
+    const kerfed = applyLaserKerfToPaths(sorted, settings.kerfMm);
+    finalPaths = kerfed.paths;
+    collapsedHoleCount = kerfed.collapsedHoleCount;
+  } else if (settings.machine === 'drag-knife') {
+    finalPaths = applyDragKnifeToPaths(sorted, settings.knifeOffsetMm, settings.knifeSwivelDeg);
+  }
+
   const travels: TravelMove[] = [];
   let cursor: Vec2Mm = { x: 0, y: 0 };
-  for (const path of sorted) {
+  for (const path of finalPaths) {
     if (Math.hypot(path.startMm.x - cursor.x, path.startMm.y - cursor.y) > 1e-4) {
       travels.push({ fromMm: cursor, toMm: path.startMm });
     }
@@ -303,9 +338,10 @@ export function planMachineExport(
   }).length;
 
   return {
-    paths: sorted,
+    paths: finalPaths,
     travels,
-    totalPaths: sorted.length,
+    totalPaths: finalPaths.length,
     activeLayerCount: activeLayers,
+    collapsedHoleCount,
   };
 }
