@@ -15,7 +15,7 @@ import {
   type SketchLayer,
 } from '@3da/core';
 import { DialogActionButtons, DialogSegmentedRow, useDialogAutoFocus } from '@3da/ui';
-import { ExportMachineCncRows } from './ExportMachineCncRows';
+import { CncDialogActionButtons, ExportMachineCncRows } from './ExportMachineCncRows';
 import { MachineBottomRows } from './ExportMachineModeRows';
 import { parseMachineNumber } from './sketchPaths';
 import type { MachineExportPlan } from './types';
@@ -28,6 +28,7 @@ export type ExportMachineDialogProps = {
   readonly plan: MachineExportPlan;
   readonly onChange: (next: MachineExportSettings) => void;
   readonly onCancel: () => void;
+  readonly onSimulate?: (() => void) | undefined;
   readonly onExport: () => void;
 };
 
@@ -393,12 +394,47 @@ function buildSwitchedMachineSettings(
   };
 }
 
+function MachineDialogActions(props: {
+  readonly isCnc: boolean;
+  readonly simulateDisabled: boolean;
+  readonly exportDisabled: boolean;
+  readonly onCancel: () => void;
+  readonly onSimulate?: (() => void) | undefined;
+  readonly onExport: () => void;
+}): ReactElement {
+  if (props.isCnc) {
+    return (
+      <CncDialogActionButtons
+        simulateDisabled={props.simulateDisabled}
+        exportDisabled={props.exportDisabled}
+        onCancel={props.onCancel}
+        onSimulate={props.onSimulate}
+        onExport={props.onExport}
+      />
+    );
+  }
+  return (
+    <DialogActionButtons
+      cancelLabel="Cancel"
+      applyLabel="Export"
+      cancelTestId="machine-export-cancel"
+      applyTestId="machine-export-apply"
+      applyDisabled={props.exportDisabled}
+      disabledReason="Enable at least one layer with exportable geometry"
+      readyGlow
+      onCancel={props.onCancel}
+      onApply={props.onExport}
+    />
+  );
+}
+
 /** Export for machine dialog (frames svg-out-02, 05, 09, 10): Laser, Pen plotter, Drag knife, and CNC router. */
 export function ExportMachineDialog(props: ExportMachineDialogProps): ReactElement {
   const dialogRef = useRef<HTMLElement>(null);
   useDialogAutoFocus(dialogRef, { trapFocus: true, onEscape: props.onCancel });
   const { settings, layers, plan, onChange } = props;
   const exportDisabled = plan.totalPaths === 0 || (settings.fileName ?? '').trim().length === 0;
+  const simulateDisabled = plan.totalPaths === 0 || !plan.cnc?.stock;
   const ext = machineFileExtension(
     settings.machine,
     settings.knifeFormat ?? 'gcode',
@@ -453,16 +489,13 @@ export function ExportMachineDialog(props: ExportMachineDialogProps): ReactEleme
           />
         </>
       )}
-      <DialogActionButtons
-        cancelLabel="Cancel"
-        applyLabel="Export"
-        cancelTestId="machine-export-cancel"
-        applyTestId="machine-export-apply"
-        applyDisabled={exportDisabled}
-        disabledReason="Enable at least one layer with exportable geometry"
-        readyGlow
+      <MachineDialogActions
+        isCnc={settings.machine === 'cnc-router'}
+        simulateDisabled={simulateDisabled}
+        exportDisabled={exportDisabled}
         onCancel={props.onCancel}
-        onApply={props.onExport}
+        onSimulate={props.onSimulate}
+        onExport={props.onExport}
       />
     </section>
   );

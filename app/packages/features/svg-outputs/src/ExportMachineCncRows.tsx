@@ -29,7 +29,7 @@ import {
   type MachineExportSettings,
   type SketchLayer,
 } from '@3da/core';
-import { DialogSegmentedRow } from '@3da/ui';
+import { DialogSegmentedRow, UiIcon } from '@3da/ui';
 import { parseMachineNumber } from './sketchPaths';
 import type { CncPlan } from './types';
 
@@ -403,5 +403,77 @@ export function ExportMachineCncRows(props: {
         />
       </div>
     </>
+  );
+}
+
+/** Action bar for CNC router with Cancel, Simulate, and Export buttons. */
+export function CncDialogActionButtons(props: {
+  readonly simulateDisabled: boolean;
+  readonly exportDisabled: boolean;
+  readonly onCancel: () => void;
+  readonly onSimulate?: (() => void) | undefined;
+  readonly onExport: () => void;
+}): ReactElement {
+  const { simulateDisabled, exportDisabled, onCancel, onSimulate, onExport } = props;
+  const simBtn = (
+    <button
+      type="button"
+      className="dlg-btn dlg-btn--no"
+      data-tooltip={simulateDisabled ? undefined : '2.5D simulation'}
+      disabled={simulateDisabled}
+      aria-disabled={simulateDisabled}
+      onClick={onSimulate}
+      data-testid="machine-simulate"
+    >
+      <span>▶ Simulate</span>
+    </button>
+  );
+  const okBtn = (
+    <button
+      type="button"
+      className={`dlg-btn dlg-btn--ok${!exportDisabled ? ' dlg-btn--ok-glow' : ''}`}
+      data-tooltip={exportDisabled ? undefined : 'Export (Enter)'}
+      disabled={exportDisabled}
+      aria-disabled={exportDisabled}
+      onClick={onExport}
+      data-testid="machine-export-apply"
+    >
+      <UiIcon name="check" size={14} strokeWidth={2.5} />
+      <span>Export</span>
+    </button>
+  );
+  return (
+    <div className="dlg-btns">
+      <button
+        type="button"
+        className="dlg-btn dlg-btn--no"
+        data-tooltip="Cancel (Esc)"
+        onClick={onCancel}
+        data-testid="machine-export-cancel"
+      >
+        <UiIcon name="x" size={14} strokeWidth={2.5} />
+        <span>Cancel</span>
+      </button>
+      {simulateDisabled ? (
+        <span
+          className="btn-tip-slot"
+          data-tooltip="Enable at least one layer with exportable geometry"
+        >
+          {simBtn}
+        </span>
+      ) : (
+        simBtn
+      )}
+      {exportDisabled ? (
+        <span
+          className="btn-tip-slot"
+          data-tooltip="Enable at least one layer with exportable geometry"
+        >
+          {okBtn}
+        </span>
+      ) : (
+        okBtn
+      )}
+    </div>
   );
 }

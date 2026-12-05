@@ -64,19 +64,20 @@ export type LazyExportMachineChromeProps = {
   readonly onClose: () => void;
 };
 
-/** Loads the Export for machine chunk on demand and renders the dialog + canvas order overlay. */
-export function LazyExportMachineChrome(props: LazyExportMachineChromeProps): ReactElement | null {
-  const [mod, setMod] = useState<MachineExportModule | null>(() => getLoadedMachineExportFeature());
-  const layers = useMemo(() => getSketchLayers(props.sketch), [props.sketch]);
-  const [settings, setSettings] = useState<MachineExportSettings>(() =>
-    reconcileMachineExportSettings(
-      props.doc.machineExport,
-      layers,
-      readLastMachineKind(),
-      props.doc.name,
-    ),
-  );
+type PlannedCnc = NonNullable<ReturnType<MachineExportModule['planMachineExport']>['cnc']>;
 
+type SimSessionState = {
+  readonly gcode: string;
+  readonly fileName: string;
+  readonly stock: NonNullable<PlannedCnc['stock']>;
+  readonly cncPlan: PlannedCnc;
+};
+
+function useMachineExportModule(
+  showToast: ShowToast,
+  onClose: () => void,
+): MachineExportModule | null {
+  const [mod, setMod] = useState<MachineExportModule | null>(() => getLoadedMachineExportFeature());
   useEffect(() => {
     let alive = true;
     if (!mod) {
@@ -86,8 +87,8 @@ export function LazyExportMachineChrome(props: LazyExportMachineChromeProps): Re
         },
         () => {
           if (alive) {
-            props.showToast('Machine export tools could not be loaded.', 'warn');
-            props.onClose();
+            showToast('Machine export tools could not be loaded.', 'warn');
+            onClose();
           }
         },
       );
@@ -95,7 +96,52 @@ export function LazyExportMachineChrome(props: LazyExportMachineChromeProps): Re
     return () => {
       alive = false;
     };
-  }, [mod, props]);
+  }, [mod, showToast, onClose]);
+  return mod;
+}
+
+function buildExportHandlers(
+  mod: MachineExportModule,
+  props: LazyExportMachineChromeProps,
+  settings: MachineExportSettings,
+  setSimSession: (next: SimSessionState | null) => void,
+): { readonly handleExport: () => void; readonly handleSimulate: () => void } {
+  const handleExport = (): void => {
+    const fileName = normalizedMachineFileName(settings);
+    const saved: MachineExportSettings = { ...settings, fileName };
+    const result = mod.generateMachineOutput(props.sketch, saved, props.doc.name);
+    props.runtime.store.dispatch(setMachineExportSettingsCommand(saved));
+    writeLastMachineKind(saved.machine);
+    mod.downloadFile(new File([result.content], fileName, { type: 'text/plain;charset=utf-8' }));
+    props.showToast(`Exported ${fileName}`);
+    props.onClose();
+  };
+
+  const handleSimulate = (): void => {
+    const fileName = normalizedMachineFileName(settings);
+    const saved: MachineExportSettings = { ...settings, fileName };
+    const result = mod.generateMachineOutput(props.sketch, saved, props.doc.name);
+    const cncPlan = result.plan.cnc;
+    if (!cncPlan?.stock) return;
+    setSimSession({ gcode: result.content, fileName, stock: cncPlan.stock, cncPlan });
+  };
+
+  return { handleExport, handleSimulate };
+}
+
+/** Loads the Export for machine chunk on demand and renders the dialog + canvas order overlay. */
+export function LazyExportMachineChrome(props: LazyExportMachineChromeProps): ReactElement | null {
+  const mod = useMachineExportModule(props.showToast, props.onClose);
+  const layers = useMemo(() => getSketchLayers(props.sketch), [props.sketch]);
+  const [settings, setSettings] = useState<MachineExportSettings>(() =>
+    reconcileMachineExportSettings(
+      props.doc.machineExport,
+      layers,
+      readLastMachineKind(),
+      props.doc.name,
+    ),
+  );
+  const [simSession, setSimSession] = useState<SimSessionState | null>(null);
 
   useEffect(() => {
     setSettings((prev) =>
@@ -116,18 +162,26 @@ export function LazyExportMachineChrome(props: LazyExportMachineChromeProps): Re
   if (!mod) return null;
 
   const plan = mod.planMachineExport(props.sketch, settings);
-  const { ExportMachineDialog, ExportMachineOverlay } = mod;
+  const { CncSimulationWorkspace, ExportMachineDialog, ExportMachineOverlay } = mod;
+  const { handleExport, handleSimulate } = buildExportHandlers(mod, props, settings, setSimSession);
 
-  const handleExport = (): void => {
-    const fileName = normalizedMachineFileName(settings);
-    const saved: MachineExportSettings = { ...settings, fileName };
-    const result = mod.generateMachineOutput(props.sketch, saved, props.doc.name);
-    props.runtime.store.dispatch(setMachineExportSettingsCommand(saved));
-    writeLastMachineKind(saved.machine);
-    mod.downloadFile(new File([result.content], fileName, { type: 'text/plain;charset=utf-8' }));
-    props.showToast(`Exported ${fileName}`);
-    props.onClose();
-  };
+  if (simSession) {
+    return (
+      <CncSimulationWorkspace
+        width={props.viewport.width}
+        height={props.viewport.height}
+        fileName={simSession.fileName}
+        gcode={simSession.gcode}
+        stock={simSession.stock}
+        cncPlan={simSession.cncPlan}
+        toScreen={projector.toScreen}
+        onBack={() => {
+          setSimSession(null);
+        }}
+        onExport={handleExport}
+      />
+    );
+  }
 
   return (
     <>
@@ -144,6 +198,7 @@ export function LazyExportMachineChrome(props: LazyExportMachineChromeProps): Re
         plan={plan}
         onChange={setSettings}
         onCancel={props.onClose}
+        onSimulate={handleSimulate}
         onExport={handleExport}
       />
     </>

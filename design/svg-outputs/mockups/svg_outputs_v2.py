@@ -11,9 +11,9 @@ TQ, OR, RD, VI, YE = '#2ec4c6', '#ff8a3d', '#e5534b', '#a371f7', '#e3b341'
 LAYERS = [('Cut', RD, 'cut'), ('Engrave', OR, 'engrave'), ('Score', YE, 'score'), ('Draw', VI, 'draw')]
 
 
-def panel(left, top, width, head, sub, *rows, ok='✓ OK', no='✗ Cancel'):
+def panel(left, top, width, head, sub, *rows, ok='✓ OK', no='✗ Cancel', mid=''):
     return (f'<div class="panel" style="left:{left}px;top:{top}px;width:{width}px"><div class="ph">{head}<span>{sub}</span></div>' + ''.join(rows)
-            + f'<div class="dbtns"><div class="no">{no}</div><div class="ok">{ok}</div></div></div>')
+            + f'<div class="dbtns"><div class="no">{no}</div>{mid}<div class="ok">{ok}</div></div></div>')
 
 
 def chipc(c):
@@ -233,7 +233,7 @@ cnc = panel(110, 66, 480, 'Export for machine', 'Sketch 1 · 2 layers · 8 paths
             srow('Tabs', ['Off', 'On'], 'On'),
             frow('Feed · plunge · rpm', ff('800', 46), ff('300', 46), ff('12000', 54)),
             frow('Safe Z', ff('5', 46), '<span style="color:var(--dim)">mm</span>'),
-            row('File', 'untitled.nc'), ok='✓ Export')
+            row('File', 'untitled.nc'), ok='✓ Export', mid='<div class="no">▶ Simulate</div>')
 def cnc_canvas(sx=46, sy=0):
     r = 1.6 * PPM
     t = [f'<svg style="position:absolute;inset:0" width="{W}" height="{H}" fill="none">',
@@ -248,36 +248,46 @@ def cnc_canvas(sx=46, sy=0):
     t.append('</svg>')
     return ''.join(t)
 f5 = sk_shell('Bracket · Sketch 1 · <b>CNC router</b> · Carvera Air · tool-centre paths · Enter exports', cnc_canvas(), cnc,
-              note(880, 70, 1, 'CNC router starts with one machine profile, the Makera Carvera Air (300 × 200 × 130 mm, 3,000 to 13,000 rpm, quick tool changer, G-code in a .nc file, millimetres). Work zero: sketch origin in X and Y, stock top in Z.', 300),
+              note(880, 70, 1, 'CNC router starts with one machine profile, the Makera Carvera Air (300 × 200 × 130 mm, 3,000 to 13,000 rpm, quick tool changer, G-code in a .nc file, millimetres). Work zero: sketch origin in X and Y, stock top in Z. Simulate (frame 06) plays the file back over the stock.', 300),
               note(880, 215, 2, 'Each layer gets an Operation (Profile outside or inside, Pocket, Engrave, Off), a Depth and a Tool from the small list: T1 flat 3.175 mm, T2 flat 6 mm, T3 V-bit 60°.', 300),
               note(880, 330, 3, 'Turquoise lines are tool-centre paths (the app does the radius offset; no G41/G42). Orange squares are tabs on the outside profile. The dashed rectangle is the stock (sketch bounds plus the margin).', 300), on='Files')
 write(HERE, 'svg-out-05-cnc-toolpaths', f5)
 
-# 06 2.5D simulation: stock heightfield with the pocket and profile cut, bottom player
-stock = [box(-35, -23, 0, 35, 23, 6)]
-cut = []
-for (x, y) in [(-17, 3)]:
-    cut.append(box(x - 5, y - 5, 5.95, x + 5, y + 5, 6.05))
-sim = part_svg('lit', solids=stock)
-pts = [proj(p, OBLIQUE, 4.2, (640, 400)) for p in [(-32, -20, 6), (32, -20, 6), (32, 20, 6), (-32, 20, 6)]]
-groove = ' '.join(f'{x:.1f},{y:.1f}' for x, y, _ in pts)
-pk = [proj(p, OBLIQUE, 4.2, (640, 400)) for p in [(-8, -12, 6), (8, -12, 6), (0, 6, 6)]]
-pocket = ' '.join(f'{x:.1f},{y:.1f}' for x, y, _ in pk)
-hc = proj((-20, 6, 6), OBLIQUE, 4.2, (640, 400))
-over = (f'<svg style="position:absolute;inset:0" width="{W}" height="{H}"><polygon points="{groove}" fill="none" stroke="#11151a" stroke-width="7" stroke-linejoin="round"/>'
-        f'<polygon points="{pocket}" fill="#3b4248" stroke="#11151a" stroke-width="2"/>'
-        f'<ellipse cx="{hc[0]:.1f}" cy="{hc[1]:.1f}" rx="22" ry="13" fill="#15191d"/>'
-        f'<path d="M{pk[2][0]:.1f} {pk[2][1]:.1f} l0 -46" stroke="#cfd6dc" stroke-width="6"/><path d="M{pk[2][0]:.1f} {pk[2][1]-46:.1f} l0 -40" stroke="#8b939b" stroke-width="12"/></svg>')
-player = ('<div class="panel" style="left:240px;top:600px;width:800px;padding:10px 14px"><div class="row" style="margin:0">'
-          f'<span style="color:var(--txt)">▶ Play · ⏸ · ⏮ ⏭ · 1× · 2× · 8×</span><span style="flex:1;margin:0 14px;height:6px;border-radius:3px;background:linear-gradient(90deg,{TQ} 0 62%,#353b41 62%)"></span>'
-          '<span style="color:var(--txt)">03:41 / 05:58 · line 1,204 of 1,930</span></div></div>')
-warn = panel(110, 66, 330, '2.5D simulation', 'untitled.nc · Carvera Air',
-             '<div class="row">Material removed<div style="color:var(--txt)">2,914 mm³</div></div>',
-             '<div class="row">Cut time<div style="color:var(--txt)">5 min 58 s</div></div>',
-             f'<div class="row" style="color:{TQ}">Checks<div>✓ no rapid into stock · ✓ inside travel</div></div>',
+# 06 2.5D simulation (top view over the sketch): the exported .nc is read back and cut into a stock heightfield; player at the bottom
+def sim_canvas(sx=46, sy=0):
+    r = 1.6 * PPM
+    bw = 3.175 * PPM
+    sw, sh = 60 * PPM + 2 * r, 36 * PPM + 2 * r
+    x0, y0 = X(sx) - r, Y(sy + 36) - r
+    t = [f'<svg style="position:absolute;inset:0" width="{W}" height="{H}" fill="none">',
+         f'<rect x="{X(sx-5)}" y="{Y(sy+41)}" width="{70*PPM}" height="{46*PPM}" fill="#c9b79a" stroke="#5f666c" stroke-dasharray="4 4"/>',
+         # pocket (Engrave layer set to Pocket): the circle cleared by rings
+         f'<circle cx="{X(sx+30)}" cy="{Y(sy+18)}" r="{8*PPM - r}" fill="#4a3c2c"/><circle cx="{X(sx+30)}" cy="{Y(sy+18)}" r="9" fill="#c9b79a"/>',
+         # profile kerf, 40 % done (the cut band is the tool width on the tool-centre path)
+         f'<rect x="{x0}" y="{y0}" width="{sw}" height="{sh}" stroke="#2a2118" stroke-width="{bw}" pathLength="100" stroke-dasharray="40 60"/>',
+         f'<rect x="{x0}" y="{y0}" width="{sw}" height="{sh}" stroke="{TQ}" stroke-width="1" pathLength="100" stroke-dasharray="1.4 1.4" opacity=".6"/>']
+    for tx, ty in [(sx+30, sy+36), (sx+30, sy), (sx, sy+18), (sx+60, sy+18)]:
+        t.append(f'<rect x="{X(tx)-6}" y="{Y(ty)-6}" width="12" height="12" fill="#c9b79a"/>')
+    cx, cy = X(sx + 60) + r, Y(sy + 36) - r + 75
+    t.append(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="#ffffff22" stroke="#fff" stroke-width="1.5"/><path d="M{cx-9} {cy}h18M{cx} {cy-9}v18" stroke="#fff" stroke-width="1.2"/>')
+    t.append('</svg>')
+    return ''.join(t)
+
+
+player = ('<div class="panel" style="left:180px;top:598px;width:640px;padding:10px 14px"><div class="row" style="margin:0">'
+          '<span style="color:var(--txt)">▶ Play · ⏮ ⏭ · 1× · 10× · <b style="color:' + TQ + '">60×</b> · 300×</span>'
+          f'<span style="flex:1;margin:0 14px;height:6px;border-radius:3px;background:linear-gradient(90deg,{TQ} 0 60%,#353b41 60%)"></span>'
+          '<span style="color:var(--txt)">01:17 / 02:08 · line 618 / 788</span></div></div>')
+flagrow = lambda col, txt: f'<div class="row" style="font-size:11px;color:{col}">{txt}</div>'
+warn = panel(110, 66, 400, '2.5D simulation', 'untitled.nc · Carvera Air',
+             '<div class="row">Material removed<div style="color:var(--txt)">2,375 mm³</div></div>',
+             '<div class="row">Cut time<div style="color:var(--txt)">2 min 8 s</div></div>',
+             f'<div class="row" style="color:{YE}">Cut below stock bottom<div>⚠ note · 0.20 mm</div></div>',
+             *[flagrow(YE, f'Lines {a}–{b} · through cut, 0.20 mm into the spoilboard') for a, b in [(447, 519), (735, 743), (745, 755), (757, 767), (769, 779), (781, 784)]],
+             f'<div class="row" style="color:{TQ}">Rapid inside material<div>✓ none</div></div>',
              srow('Show', ['Stock', 'Paths', 'Both'], 'Both'), ok='✓ Export', no='Back')
-f6 = page2(sim, over, pill('Bracket · <b>2.5D simulation</b> · Space plays · Esc goes back'), warn, player, left_rail('part'), right_rail('part'), SLIDERS,
-           tabs(active='Part 1', extra=('Sketch 1',)),
-           note(880, 80, 1, 'The simulation reads the exported G-code back and cuts a heightfield of the stock in a worker (no second OCCT); it is a preview, never saved in the document.', 320),
-           note(880, 210, 2, 'Rapids that hit stock or moves outside the machine area show as red marks and a red check line; Export still works (a warning, not a block).', 320))
+f6 = sk_shell('Bracket · Sketch 1 · <b>2.5D simulation</b> · Space plays · Esc goes back', sim_canvas(), warn, player,
+              note(880, 70, 1, 'Simulate (button in Export for machine, CNC router only) reads the .nc text back, the same text Export writes, and cuts a top-view heightfield of the stock in 0.5 mm cells. It is a preview, never saved in the document; Back returns to the dialog.', 320),
+              note(880, 195, 2, 'Checks list every run of lines (up to 12) that cuts below the stock bottom (a note up to 0.5 mm, a red warning beyond) or makes a rapid move inside material (a red warning with a red cross on the canvas). Click a line run to jump there. Export still works (a warning, never a block).', 320),
+              note(880, 340, 3, 'The player has Play, step back and forward by one move, speeds 1×, 10×, 60× and 300×, a scrub bar, the time and the G-code line. Show: Stock, Paths (tool-centre paths) or Both.', 320), on='Files')
 write(HERE, 'svg-out-06-cnc-simulation', f6)

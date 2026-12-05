@@ -47,6 +47,7 @@ describe('ExportMachineDialog', () => {
     expect(html).toContain('machine-laser-format-dxf');
     expect(html).toContain('data-testid="machine-kerf"');
     expect(html).toContain('1 hole too small for the kerf');
+    expect(html).not.toContain('machine-simulate');
   });
 
   it('renders Drag knife rows for G-code and hides Controller + Knife Z rows for HPGL', () => {
@@ -90,6 +91,7 @@ describe('ExportMachineDialog', () => {
     expect(hpglHtml).not.toContain('machine-controller-row');
     expect(hpglHtml).not.toContain('machine-knife-z-row');
     expect(hpglHtml).toContain('value="bracket.plt"');
+    expect(hpglHtml).not.toContain('machine-simulate');
   });
 
   it('hides controller, power, order, and knife rows for DXF while keeping Export column and Laser Kerf', () => {
@@ -137,9 +139,10 @@ describe('ExportMachineDialog', () => {
     expect(laserDxfHtml).toContain('data-testid="machine-kerf"');
     expect(laserDxfHtml).toContain('1 hole too small for the kerf');
     expect(laserDxfHtml).toContain('value="untitled.dxf"');
+    expect(laserDxfHtml).not.toContain('machine-simulate');
   });
 
-  it('renders CNC router rows (Carvera Air), hides laser/knife/controller/order rows, and omits Simulate', () => {
+  it('renders CNC router rows (Carvera Air), hides laser/knife/controller/order rows, and shows Simulate', () => {
     const cncSettings = createDefaultMachineExportSettings(layers, 'cnc-router', 'Untitled.3da');
     const cncPlan: MachineExportPlan = {
       ...makePlan(0),
@@ -199,6 +202,22 @@ describe('ExportMachineDialog', () => {
     expect(cncHtml).not.toContain('machine-kerf-row');
     expect(cncHtml).not.toContain('machine-order-row');
     expect(cncHtml).not.toContain('machine-knife-offset-row');
-    expect(cncHtml).not.toContain('Simulate');
+    expect(cncHtml).toContain('data-testid="machine-simulate"');
+    expect(cncHtml).toContain('▶ Simulate');
+
+    const disabledHtml = renderToStaticMarkup(
+      <ExportMachineDialog
+        sketchName="Sketch 1"
+        layers={layers}
+        settings={cncSettings}
+        plan={{ ...cncPlan, totalPaths: 0 }}
+        onChange={vi.fn()}
+        onCancel={vi.fn()}
+        onExport={vi.fn()}
+      />,
+    );
+    expect(disabledHtml).toContain(
+      'disabled="" aria-disabled="true" data-testid="machine-simulate"',
+    );
   });
 });

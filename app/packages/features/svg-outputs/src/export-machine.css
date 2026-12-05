@@ -294,3 +294,17 @@
   z-index: 12;
   pointer-events: none;
 }
+
+.machine-dlg .dlg-btns .btn-tip-slot {
+  flex: 1;
+  display: flex;
+}
+
+.machine-dlg .dlg-btns .btn-tip-slot .dlg-btn {
+  width: 100%;
+}
+
+.machine-dlg .dlg-btn--no:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
