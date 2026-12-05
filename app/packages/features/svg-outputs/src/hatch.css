@@ -59,3 +59,15 @@
   z-index: 6;
   pointer-events: none;
 }
+
+.combine-badges-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.combine-badges-overlay__badge {
+  pointer-events: auto;
+  cursor: pointer;
+}

@@ -18,6 +18,8 @@ describe('machineExportLoader', () => {
     expect(typeof mod.ExportMachineOverlay).toBe('function');
     expect(typeof mod.planMachineExport).toBe('function');
     expect(typeof mod.generateMachineGcode).toBe('function');
+    expect(typeof mod.generateDragKnifeHpgl).toBe('function');
+    expect(typeof mod.generateMachineOutput).toBe('function');
     expect(loader.getLoaded()).toBe(mod);
 
     const second = await loader.load();

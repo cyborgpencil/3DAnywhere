@@ -1,5 +1,5 @@
 # SVG outputs: one sketch, many outputs (desktop 1280 x 720). Layers with an intent, Export for machine (laser, pen, drag knife, CNC router),
-# artwork tools (hatch, outline, combine), stroke to outline (07), combine regions (08), SVG to extrude, CNC toolpaths and the 2.5D simulation. Guesses SV1-SV22 are in ../README.md.
+# artwork tools (hatch, outline, combine), stroke to outline (07), combine regions (08), drag knife (09), SVG to extrude, CNC toolpaths and the 2.5D simulation. Guesses SV1-SV22 are in ../README.md.
 # Usage: python svg_outputs_v2.py, then python ../../mockup-kit/render_v2.py --size 1280x720 --scale 1 svg-out-0*.html
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -129,6 +129,36 @@ f8 = sk_shell('Bracket · Sketch 1 · <b>Combine regions</b> · click closed reg
               note(400, 470, 1, 'Click closed regions to pick them; the badge shows the pick order. Subtract removes every later region from region 1. Holes follow even-odd nesting.', 320),
               note(400, 570, 2, 'The turquoise outline is the combined shape of the Operation. Enter adds it as closed loops of lines in one undo step; Original Remove deletes the picked regions.', 340), on='Modify')
 write(HERE, 'svg-out-08-combine-regions', f8)
+
+# 09 Export for machine on Drag knife: HPGL or G-code, blade offset, swivel arcs at sharp corners
+def knife_canvas(sx=0, sy=0):
+    x0, y0 = X(sx), Y(sy + 36)
+    w, h = 60 * PPM, 36 * PPM
+    parts = [f'<svg style="position:absolute;inset:0" width="{W}" height="{H}" fill="none" stroke-width="2">',
+             f'<rect x="{x0}" y="{y0}" width="{w}" height="{h}" rx="10" stroke="{RD}"/>',
+             f'<circle cx="{X(sx+10)}" cy="{Y(sy+26)}" r="14" stroke="{RD}"/>',
+             f'<path d="M{X(sx+20)} {Y(sy+16)} l20 -36 l20 36 z" stroke="{OR}"/>']
+    # swivel arcs: a small loop past each sharp corner of the triangle (blade turns around the corner)
+    for (cx, cy, ax, ay) in [(X(sx+20), Y(sy+16), -9, 5), (X(sx+20)+20, Y(sy+16)-36, 0, -10), (X(sx+20)+40, Y(sy+16), 9, 5)]:
+        parts.append(f'<circle cx="{cx+ax}" cy="{cy+ay}" r="7" stroke="{TQ}" stroke-width="1.6"/>')
+        parts.append(f'<circle cx="{cx}" cy="{cy}" r="3" fill="{TQ}" stroke="none"/>')
+    return ''.join(parts) + '</svg>'
+
+
+knife = panel(110, 66, 470, 'Export for machine', 'Sketch 1 · 4 layers · 6 paths',
+              srow('Machine', ['Laser', 'Pen plotter', 'Drag knife', 'CNC router'], 'Drag knife'),
+              srow('Format', ['G-code', 'HPGL'], 'G-code'), srow('Controller', ['GRBL', 'Smoothie', 'Marlin', 'LinuxCNC'], 'GRBL'),
+              '<div class="row" style="font-size:11px">Layer<span style="display:flex;gap:26px"><span>Cut</span><span>Passes</span></span></div>',
+              lrow('Cut', RD, 'On · 1', '').replace(' ▾', ''), lrow('Engrave', OR, 'Off', '').replace(' ▾', ''),
+              lrow('Score', YE, 'Off', '').replace(' ▾', ''), lrow('Draw', VI, 'Off', '').replace(' ▾', ''),
+              row('Blade offset', '0.25', True, 'mm'), row('Swivel above', '30', False, '°'),
+              row('Knife down · up', '-0.60 · 2.00', False, 'mm'), srow('Order', ['Inside first', 'As drawn'], 'Inside first'),
+              row('File', 'bracket.gcode'), ok='✓ Export')
+f9 = sk_shell('Bracket · Sketch 1 · <b>Export for machine</b> · Drag knife · Enter exports · Esc cancels', knife_canvas(sx=46), knife, 
+              note(880, 70, 1, 'Drag knife is a Machine choice next to Laser and Pen plotter. Format G-code (GRBL, Smoothie, Marlin, LinuxCNC) or HPGL (cutters); Cut layers only.', 300),
+              note(880, 170, 2, 'The blade trails the tool by the Blade offset. Corners sharper than Swivel above get a small turquoise swivel loop around the corner so the blade turns before it cuts on.', 300),
+              note(880, 280, 3, 'Laser gains a Kerf row: the path is offset by half the kerf toward the waste (outer cuts out, holes in).', 300), on='Files')
+write(HERE, 'svg-out-09-drag-knife', f9)
 
 # 04 SVG to extrude: import report gets "Extrude regions", Extrude opens with the regions picked
 ghost = [box(-30, -18, 0, 30, 18, 6)]

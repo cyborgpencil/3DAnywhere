@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import {
   getSketchLayers,
+  machineFileExtension,
   reconcileMachineExportSettings,
   setMachineExportSettingsCommand,
+  swapMachineFileExtension,
   type CameraState,
   type MachineExportSettings,
   type MachineKind,
@@ -25,7 +27,8 @@ const LAST_MACHINE_STORAGE_KEY = '3da.ui.lastMachineKind';
 function readLastMachineKind(): MachineKind {
   try {
     const val = window.localStorage.getItem(LAST_MACHINE_STORAGE_KEY);
-    return val === 'pen-plotter' ? 'pen-plotter' : 'laser';
+    if (val === 'pen-plotter' || val === 'drag-knife') return val;
+    return 'laser';
   } catch {
     return 'laser';
   }
@@ -39,9 +42,12 @@ function writeLastMachineKind(machine: MachineKind): void {
   }
 }
 
-function normalizedGcodeName(raw: string | undefined): string {
-  const trimmed = (raw ?? '').trim() || 'bracket.gcode';
-  return trimmed.toLowerCase().endsWith('.gcode') ? trimmed : `${trimmed}.gcode`;
+function normalizedMachineFileName(settings: MachineExportSettings): string {
+  const ext = machineFileExtension(settings.machine, settings.knifeFormat ?? 'gcode');
+  const trimmed = (settings.fileName ?? '').trim();
+  if (!trimmed) return `bracket${ext}`;
+  if (trimmed.toLowerCase().endsWith(ext)) return trimmed;
+  return swapMachineFileExtension(trimmed, ext);
 }
 
 export type LazyExportMachineChromeProps = {
@@ -109,12 +115,12 @@ export function LazyExportMachineChrome(props: LazyExportMachineChromeProps): Re
   const { ExportMachineDialog, ExportMachineOverlay } = mod;
 
   const handleExport = (): void => {
-    const fileName = normalizedGcodeName(settings.fileName);
+    const fileName = normalizedMachineFileName(settings);
     const saved: MachineExportSettings = { ...settings, fileName };
-    const result = mod.generateMachineGcode(props.sketch, saved);
+    const result = mod.generateMachineOutput(props.sketch, saved);
     props.runtime.store.dispatch(setMachineExportSettingsCommand(saved));
     writeLastMachineKind(saved.machine);
-    mod.downloadFile(new File([result.gcode], fileName, { type: 'text/plain;charset=utf-8' }));
+    mod.downloadFile(new File([result.content], fileName, { type: 'text/plain;charset=utf-8' }));
     props.showToast(`Exported ${fileName}`);
     props.onClose();
   };

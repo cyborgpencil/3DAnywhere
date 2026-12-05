@@ -74,6 +74,19 @@ test.describe('SVG outputs step 3: Combine regions', () => {
       );
       await expect(page.getByTestId('combine-regions-apply')).toBeEnabled();
 
+      // Verify both numbered pick badges draw topmost above constraint glyphs and overlays.
+      for (const badgeTestId of ['combine-region-badge-1', 'combine-region-badge-2']) {
+        const badge = page.getByTestId(badgeTestId);
+        const isTopmost = await badge.evaluate((el) => {
+          const rect = el.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const top = document.elementFromPoint(cx, cy);
+          return top !== null && (top === el || el.contains(top));
+        });
+        expect(isTopmost).toBe(true);
+      }
+
       // Switch Operation to Subtract and back to Union.
       await page.getByTestId('combine-op-subtract').click();
       await expect(page.getByTestId('combine-regions-preview')).toHaveAttribute(

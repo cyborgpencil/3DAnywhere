@@ -1,6 +1,6 @@
 # design\svg-outputs
 
-**SVG outputs: one sketch, many outputs** (8 desktop frames drawn 2026-12-05; approved for build by the project agent under the owner's self-approve rule, after the owner lifted the SVG and CAM hold on 2026-12-05). Frames: `svg-outputs\mockups\` (desktop 1280 × 720). Source: `svg_outputs_v2.py` (uses `design\mockup-kit\sketch_tools_kit.py`, so rails, panels and colours match the sketch tool frames). PNGs are git-ignored; rebuild them with `python svg_outputs_v2.py`, then `python ../../mockup-kit/render_v2.py --size 1280x720 --scale 1 svg-out-0*.html`. Wider SVG import and export (`design\svg-wider`) is the input and file side; this folder is everything a sketch can be turned into.
+**SVG outputs: one sketch, many outputs** (9 desktop frames drawn 2026-12-05; approved for build by the project agent under the owner's self-approve rule, after the owner lifted the SVG and CAM hold on 2026-12-05). Frames: `svg-outputs\mockups\` (desktop 1280 × 720). Source: `svg_outputs_v2.py` (uses `design\mockup-kit\sketch_tools_kit.py`, so rails, panels and colours match the sketch tool frames). PNGs are git-ignored; rebuild them with `python svg_outputs_v2.py`, then `python ../../mockup-kit/render_v2.py --size 1280x720 --scale 1 svg-out-0*.html`. Wider SVG import and export (`design\svg-wider`) is the input and file side; this folder is everything a sketch can be turned into.
 
 The five uses: (1) SVG and sketches to G-code paths for pen plotters and laser engraving, (2) artwork (hatch fill, stroke to outline, 2D booleans, layers), (3) SVG to extrude for simple 3D prints, (4) 2.5D CNC simulation, (5) toolpaths for CNC routers, lasers and drag-knife or vinyl cutters (export only). All five read the same sketch: the sketch tools stay the only way to draw, and there is no second drawing system.
 
@@ -13,6 +13,7 @@ The five uses: (1) SVG and sketches to G-code paths for pen plotters and laser e
 | `svg-out-03-artwork-hatch`  | Modify flyout with Hatch fill, Stroke to outline and Combine regions; Hatch fill panel (Spacing, Angle, Cross-hatch, Outline Keep, Put on) with the hatch previewed in a region.                                                                                                              |
 | `svg-out-07-stroke-outline` | Stroke to outline: the Modify flyout with the tool active; panel (Width, Join, Caps, Original, Put on) over a picked open path with its turquoise closed-outline preview. |
 | `svg-out-08-combine-regions` | Combine regions: Modify flyout with the tool active; panel (Operation Union / Subtract / Intersect, Original, Put on) over two picked, numbered regions with the combined outline previewed in turquoise. |
+| `svg-out-09-drag-knife` | Export for machine on Drag knife: Machine Laser / Pen plotter / Drag knife / CNC router, Format G-code / HPGL, Controller, per-layer Cut and Passes, Blade offset, Swivel above, Knife down · up, Order, File; turquoise swivel loops at the corners of a triangle and a Laser Kerf note. |
 | `svg-out-04-svg-to-extrude` | Extrude opened from an SVG import with every closed region picked (holes by nesting), live turquoise preview, Regions All closed / Pick.                                                                                                                                                      |
 | `svg-out-05-cnc-toolpaths`  | Export for machine on CNC router: per-layer Operation (Profile outside, Pocket, Engrave), Depth, Tool; Step-down, Climb, Tabs, Feed / plunge / rpm; tool-centre paths and tabs over the dashed stock.                                                                                         |
 | `svg-out-06-cnc-simulation` | 2.5D simulation: the stock with the profile and pocket cut, the tool, a player (Play, step, speed, time, G-code line) and a checks panel.                                                                                                                                                     |
@@ -22,9 +23,17 @@ The five uses: (1) SVG and sketches to G-code paths for pen plotters and laser e
 1. **Layers + Export for machine (laser and pen plotter G-code) — BUILT (2026-12-05):** layer model on sketch entities (`SketchNode.layers`, `activeLayerId`, `SketchEntity.layerId`), `SketchLayersSection` in `FeaturesPanel`, `Files › Export for machine…` and Command search (`Export for machine…`, no default shortcut), GRBL / Smoothie / Marlin / LinuxCNC posts, M4 dynamic and M3 constant laser power, Z lift and servo pen lift, inside-first order, numbered order and travel preview in lazy `features/svg-outputs`. Kerf row omitted until step 4 brings offsets.
 2. **SVG to extrude — BUILT (2026-12-05):** `Left out` row and `Extrude regions` button in `SvgImportReport`; opens Extrude on the imported sketch with header subtitle and `Regions: All closed | Pick` (`ExtrudeRegionsOverlay`, `ExtrudeFeature.profileIds`).
 3. **Artwork tools:** **Hatch fill (and the `Modify` rail group) — BUILT (2026-12-05)** (`features/svg-outputs` Hatch panel, overlay and math in a lazy chunk, `ui/rails/ModifyFlyout`; the flyout lists only built tools); **Stroke to outline — BUILT (2026-12-05)** (frame `svg-out-07`; offsetting with `clipper2-ts` in the same lazy chunk); **Combine regions — BUILT (2026-12-05)** (frame `svg-out-08`; Clipper2 booleans in the same lazy chunk). Step 3 is complete.
-4. **Offsets and drag knife:** 2D offsets (kerf, tool radius) and drag-knife output (HPGL and G-code, blade offset, swivel), DXF for cutters.
+4. **Offsets and drag knife — BUILT (2026-12-05)** (frame `svg-out-09`; Laser `Kerf` offset and the Drag knife machine with G-code or HPGL, blade offset, swivel and overcut, Clipper2 in the same lazy chunk). **DXF for cutters and tool-radius offsets stay queued** (tool radius arrives with step 5).
 5. **CNC router toolpaths:** Profile, Pocket, Engrave, step-down, climb, tabs, a small tool list.
 6. **2.5D simulation:** heightfield of the stock in a compute worker, reading the exported G-code back.
+
+## Step 4 resolved build guesses: Laser kerf and Drag knife (2026-12-05)
+
+- **Kerf:** `Laser` gets a `Kerf` row (`0` to `2 mm`, default `0`); closed paths are offset by half the kerf (outer outward, holes inward) and holes that collapse are reported, not exported.
+- **Drag knife:** third Machine choice (`CNC router` hidden until built). Format `G-code` (default; controller posts apply) or `HPGL` (`.plt`, `IN;SP1;` … `PU;SP0;`, 40 units per mm, passes repeat the path). Cut layers only by default.
+- **Blade rules:** Blade offset `0.25 mm`, Swivel above `30°`, Knife down · up `-0.60 · 2.00 mm`; swivel arc at sharp corners in steps of at most `10°`, overcut of one blade offset on closed loops, flattening at `0.05 mm`, `F1500`, no `S` words.
+- **Preview:** true-scale swivel loops (tiny at default zoom); the frame enlarges them.
+- **Not in this step:** DXF for cutters (queued).
 
 ## Resolved guesses (SV1 to SV22)
 

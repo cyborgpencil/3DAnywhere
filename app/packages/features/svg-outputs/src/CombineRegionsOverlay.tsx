@@ -16,29 +16,50 @@ export type CombineRegionsOverlayProps = {
   readonly segmentCount: number;
   readonly exceededCap: boolean;
   readonly toScreen: (ptMm: Vec2Mm) => Point2D;
+  readonly onToggleRegion?: ((regionId: NodeId) => void) | undefined;
 };
 
 const BADGE_LIFT_PX = 26;
 
-function CombineRegionBadges(props: {
+function CombineRegionBadgesLayer(props: {
+  readonly width: number;
+  readonly height: number;
   readonly sketch: SketchNode;
   readonly pickedRegions: readonly ProfileRegion[];
   readonly toScreen: (ptMm: Vec2Mm) => Point2D;
+  readonly onToggleRegion?: ((regionId: NodeId) => void) | undefined;
 }): ReactElement {
+  const { width, height, sketch, pickedRegions, toScreen, onToggleRegion } = props;
   return (
-    <>
-      {props.pickedRegions.map((region, idx) => {
+    <svg
+      className="combine-badges-overlay"
+      width={width}
+      height={height}
+      viewBox={`0 0 ${String(width)} ${String(height)}`}
+      data-testid="combine-regions-badges-overlay"
+      aria-hidden="true"
+    >
+      {pickedRegions.map((region, idx) => {
         const id = region.outer.id;
         const num = idx + 1;
-        const anchorPx = props.toScreen(computeRegionBadgeAnchorMm(props.sketch, region));
+        const anchorPx = toScreen(computeRegionBadgeAnchorMm(sketch, region));
         // Lifted above the anchor so it clears the sketch's own 'Profile N · closed' label.
         const posPx = { x: anchorPx.x, y: anchorPx.y - BADGE_LIFT_PX };
         return (
           <g
             key={`badge-${id}`}
+            className="combine-badges-overlay__badge"
             data-testid={`combine-region-badge-${String(num)}`}
             data-region-id={id}
             data-pick-order={num}
+            onClick={
+              onToggleRegion
+                ? (e) => {
+                    e.stopPropagation();
+                    onToggleRegion(id);
+                  }
+                : undefined
+            }
           >
             <circle
               cx={posPx.x}
@@ -62,32 +83,34 @@ function CombineRegionBadges(props: {
           </g>
         );
       })}
-    </>
+    </svg>
   );
 }
 
-/** Renders hovered/picked region highlights, numbered pick badges, and live Combine preview loops. */
-export function CombineRegionsOverlay(props: CombineRegionsOverlayProps): ReactElement {
+function CombineRegionsShapesLayer(props: {
+  readonly width: number;
+  readonly height: number;
+  readonly sketch: SketchNode;
+  readonly regions: readonly ProfileRegion[];
+  readonly pickOrderById: ReadonlyMap<NodeId, number>;
+  readonly hoveredRegionId: NodeId | null;
+  readonly previewPath: string;
+  readonly loopCount: number;
+  readonly segmentCount: number;
+  readonly toScreen: (ptMm: Vec2Mm) => Point2D;
+}): ReactElement {
   const {
     width,
     height,
     sketch,
     regions,
-    pickedRegions,
+    pickOrderById,
     hoveredRegionId,
-    loops,
+    previewPath,
+    loopCount,
     segmentCount,
-    exceededCap,
     toScreen,
   } = props;
-  const pickOrderById = new Map<NodeId, number>(
-    pickedRegions.map((region, idx) => [region.outer.id, idx + 1]),
-  );
-  const previewPath =
-    !exceededCap && loops.length > 0
-      ? loops.map((loop) => ringToSvgPath(loop, toScreen)).join(' ')
-      : '';
-
   return (
     <svg
       className="hatch-overlay"
@@ -126,7 +149,7 @@ export function CombineRegionsOverlay(props: CombineRegionsOverlayProps): ReactE
       {previewPath !== '' ? (
         <path
           data-testid="combine-regions-preview"
-          data-loop-count={loops.length}
+          data-loop-count={loopCount}
           data-segment-count={segmentCount}
           d={previewPath}
           fill="rgba(46, 196, 198, 0.2)"
@@ -136,7 +159,55 @@ export function CombineRegionsOverlay(props: CombineRegionsOverlayProps): ReactE
           strokeLinejoin="round"
         />
       ) : null}
-      <CombineRegionBadges sketch={sketch} pickedRegions={pickedRegions} toScreen={toScreen} />
     </svg>
+  );
+}
+
+/** Renders hovered/picked region highlights, live Combine preview loops, and top-stacked pick badges. */
+export function CombineRegionsOverlay(props: CombineRegionsOverlayProps): ReactElement {
+  const {
+    width,
+    height,
+    sketch,
+    regions,
+    pickedRegions,
+    hoveredRegionId,
+    loops,
+    segmentCount,
+    exceededCap,
+    toScreen,
+    onToggleRegion,
+  } = props;
+  const pickOrderById = new Map<NodeId, number>(
+    pickedRegions.map((region, idx) => [region.outer.id, idx + 1]),
+  );
+  const previewPath =
+    !exceededCap && loops.length > 0
+      ? loops.map((loop) => ringToSvgPath(loop, toScreen)).join(' ')
+      : '';
+
+  return (
+    <>
+      <CombineRegionsShapesLayer
+        width={width}
+        height={height}
+        sketch={sketch}
+        regions={regions}
+        pickOrderById={pickOrderById}
+        hoveredRegionId={hoveredRegionId}
+        previewPath={previewPath}
+        loopCount={loops.length}
+        segmentCount={segmentCount}
+        toScreen={toScreen}
+      />
+      <CombineRegionBadgesLayer
+        width={width}
+        height={height}
+        sketch={sketch}
+        pickedRegions={pickedRegions}
+        toScreen={toScreen}
+        onToggleRegion={onToggleRegion}
+      />
+    </>
   );
 }

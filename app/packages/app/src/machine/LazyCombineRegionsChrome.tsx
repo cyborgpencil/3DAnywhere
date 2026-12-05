@@ -124,6 +124,14 @@ export function LazyCombineRegionsChrome(
         segmentCount={generation.segmentCount}
         exceededCap={generation.exceededCap}
         toScreen={projector.toScreen}
+        onToggleRegion={(regionId) => {
+          const exists = draft.pickedRegionIds.includes(regionId);
+          props.onUpdateDraft({
+            pickedRegionIds: exists
+              ? draft.pickedRegionIds.filter((id) => id !== regionId)
+              : [...draft.pickedRegionIds, regionId],
+          });
+        }}
       />
       <CombineRegionsPanel
         subtitle={mod.formatCombineRegionsSubtitle(sketch, pickedRegions)}

@@ -2,6 +2,7 @@ export type {
   GcodePostConfig,
   GcodeWriteResult,
   MachineExportPlan,
+  MachineOutputResult,
   MachinePathSegment,
   PlannedCutPath,
   TravelMove,
@@ -14,6 +15,23 @@ export {
   flattenCubicBezier,
   flattenSplineControlPoints,
 } from './splineFlatten';
+export { KERF_ARC_TOLERANCE_MM, applyLaserKerfToPaths, clampLaserKerfMm } from './kerfOffset';
+export {
+  DRAG_KNIFE_FLATTEN_TOLERANCE_MM,
+  DRAG_KNIFE_SWIVEL_MAX_STEP_DEG,
+  applyDragKnifeToPath,
+  applyDragKnifeToPaths,
+  applyDragKnifeToPolyline,
+  clampKnifeOffsetMm,
+  clampKnifeSwivelDeg,
+} from './dragKnife';
+export {
+  HPGL_UNITS_PER_MM,
+  formatHpglPaths,
+  generateDragKnifeHpgl,
+  generateMachineOutput,
+  mmToHpglUnit,
+} from './hpglWriter';
 export { planMachineExport } from './sketchPaths';
 export { GCODE_POSTS } from './gcodePosts';
 export { generateMachineGcode, scaleLaserPower } from './gcodeWriter';
