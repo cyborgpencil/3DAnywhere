@@ -8,7 +8,7 @@ import {
   type Feature,
   type NodeId,
 } from '@3da/core';
-import type { ModelSelectionRef } from '@3da/render';
+import type { ModelSelectionRef, ToolPreviewTone } from '@3da/render';
 import { defaultIsoCamera } from '../../../features/view-cube/src/index';
 import {
   applyExtrudeDraft,
@@ -121,7 +121,7 @@ export type ExtrudeSessionDeps = {
   readonly startKernel: () => void;
 };
 
-export type ExtrudeToolPreviewTone = 'add' | 'remove';
+export type ExtrudeToolPreviewTone = ToolPreviewTone;
 
 export type OpenExtrudeOptions = {
   readonly sketchId?: NodeId | undefined;

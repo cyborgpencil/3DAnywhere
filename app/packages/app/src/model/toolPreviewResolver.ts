@@ -1,0 +1,86 @@
+import type { NodeId, ProjectDocument } from '@3da/core';
+import type { ToolPreviewSpec, ToolPreviewTone, WorldSolidMesh } from '@3da/render';
+import type { BodyMeshView } from './rebuildController';
+
+export type ToolPreviewSessionState = {
+  readonly open: boolean;
+  readonly editingFeatureId: NodeId | null;
+  readonly tone: ToolPreviewTone | null;
+};
+
+export type PartToolSessionsPreviewInput = {
+  readonly extrude: {
+    readonly draft: object | null;
+    readonly editingFeatureId: NodeId | null;
+    readonly toolPreviewTone: ToolPreviewTone | null;
+  };
+  readonly revolve: {
+    readonly open: boolean;
+    readonly editingFeatureId: NodeId | null;
+    readonly toolPreviewTone: ToolPreviewTone | null;
+  };
+};
+
+/** Returns the first active tool-preview session (at most one Part panel is open at a time). */
+export function findActiveToolPreviewSession(
+  sessions: readonly ToolPreviewSessionState[],
+): ToolPreviewSessionState | null {
+  return sessions.find((session) => session.open) ?? null;
+}
+
+/** Collects tool-preview states from Part tool sessions and returns the active one, if any. */
+export function activeToolPreviewFromPartSessions(
+  sessions: PartToolSessionsPreviewInput,
+): ToolPreviewSessionState | null {
+  return findActiveToolPreviewSession([
+    {
+      open: sessions.extrude.draft !== null,
+      editingFeatureId: sessions.extrude.editingFeatureId,
+      tone: sessions.extrude.toolPreviewTone,
+    },
+    {
+      open: sessions.revolve.open,
+      editingFeatureId: sessions.revolve.editingFeatureId,
+      tone: sessions.revolve.toolPreviewTone,
+    },
+  ]);
+}
+
+/** Builds the translucent overlay spec for the active tool-preview session, or null when closed/invalid. */
+export function buildToolPreviewSpec(
+  active: ToolPreviewSessionState | null,
+  toolPreviewMeshes: readonly BodyMeshView[] | null,
+): ToolPreviewSpec | null {
+  if (!active || active.tone === null) return null;
+  return {
+    meshes: (toolPreviewMeshes ?? []).map((view) => view.mesh),
+    tone: active.tone,
+  };
+}
+
+/**
+ * Resolves the opaque world solids to render alongside the optional tool-body overlay:
+ * - No v2 tool open: show `previewSolids` (legacy Part tools keep existing preview behaviour).
+ * - Re-editing an existing feature with a ready preview: show the rebuilt opaque preview.
+ * - Creating a new feature (or waiting for re-edit preview): keep `committedSolids` unchanged.
+ */
+export function resolveDisplaySolids<TImported>(args: {
+  readonly doc: ProjectDocument;
+  readonly preview: readonly BodyMeshView[] | null;
+  readonly imported: TImported;
+  readonly committedSolids: readonly WorldSolidMesh[];
+  readonly previewSolids: readonly WorldSolidMesh[];
+  readonly activeToolPreview: ToolPreviewSessionState | null;
+  readonly toSolids: (
+    doc: ProjectDocument,
+    views: readonly BodyMeshView[],
+    preview: boolean,
+    imported: TImported,
+  ) => WorldSolidMesh[];
+}): readonly WorldSolidMesh[] {
+  if (!args.activeToolPreview) return args.previewSolids;
+  if (args.activeToolPreview.editingFeatureId !== null && args.preview) {
+    return args.toSolids(args.doc, args.preview, false, args.imported);
+  }
+  return args.committedSolids;
+}
