@@ -32,7 +32,7 @@ export const TOOL_PREVIEW_RENDER_ORDER = 10;
 export const TOOL_PREVIEW_EDGE_RENDER_ORDER = 11;
 
 /**
- * Draws proposed Extrude/Cut tool bodies as translucent unlit overlays with tinted feature edges.
+ * Draws proposed tool bodies (Extrude, Revolve, Cut, etc.) as translucent unlit overlays with tinted feature edges.
  * Never pickable or selectable (`userData.pickable = false`, omitted from pick solid lists).
  */
 export function addToolPreviewSolids(
