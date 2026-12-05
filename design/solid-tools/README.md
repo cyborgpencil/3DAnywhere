@@ -1,6 +1,6 @@
 # design\solid-tools
 
-**Solid tools** (10 frames drawn 2026-12-04; the owner approved the build on 2026-12-04): the Part tool set (Create, Modify, Combine, Pattern groups), solid Boolean, mesh Boolean, sketch on a face or object, split body, fillet / chamfer, linear pattern, hole and revolve. Frames: `solid-tools\mockups\` (desktop 1280 × 720). Source: `solid_tools_v2.py` (with `mesh_kit.py`, the Mesh Mode frame helpers, so the `Sketch / Part / Mesh` switch and mesh look match). PNGs are git-ignored; rebuild them with `python solid_tools_v2.py` (it writes the HTML and renders the PNGs with headless Chrome).
+**Solid tools** (10 frames drawn 2026-12-04; the owner approved the build on 2026-12-04): the Part rail and tool set, solid Boolean, mesh Boolean, sketch on a face or object, split body, fillet / chamfer, linear pattern, hole and revolve. Frames: `solid-tools\mockups\` (desktop 1280 × 720). Source: `solid_tools_v2.py` (with `mesh_kit.py`, the Mesh Mode frame helpers, so the mesh look matches; rails redrawn 2026-12-05 to the built flat rail under the Mode drop-down). PNGs are git-ignored; rebuild them with `python solid_tools_v2.py` (it writes the HTML and renders the PNGs with headless Chrome).
 
 These frames are the **approved design**: the guesses Q1 to Q32 in `DESIGN.md` §15 (single source) are RESOLVED (the owner kept the Q1 to Q27 defaults on 2026-12-04; Q28 to Q32 resolved at defaults). The topological naming strategy for sketch on face is `ARCHITECTURE.md` §18 item 28.
 
@@ -8,7 +8,7 @@ These frames are the **approved design**: the guesses Q1 to Q32 in `DESIGN.md` �
 
 | Frame | Shows |
 | --- | --- |
-| `solid-01-part-tools-menu` | The Part rail with 4 groups (Create: Revolve, Sweep, Loft, Hole; Modify: Fillet, Chamfer, Shell, Draft; Combine: Boolean, Split body; Pattern: Linear, Circular, Mirror), Extrude stays a direct button; the Combine flyout open. |
+| `solid-01-part-rail` | The flat Part rail under the Mode drop-down (Extrude, Revolve, Fillet, Chamfer, Hole, Boolean, Split live; Shell and Pattern disabled) and a table of each tool's status and key. |
 | `solid-02-boolean-in-progress` | Solid Boolean card (Operation Union / Subtract / Intersect, Target body, Tool bodies, Keep tools, result line); the real result previewed with the tool as an orange dashed ghost. |
 | `solid-03-mesh-boolean-in-progress` | Mesh Boolean in Mesh Mode: the same card, a watertight check line per mesh, all-triangle result. |
 | `solid-04-sketch-on-face-pick` | New sketch picker with "Selected face" turned on by one planar face; right-click "New sketch on face"; key `S`. |
@@ -16,7 +16,7 @@ These frames are the **approved design**: the guesses Q1 to Q32 in `DESIGN.md` �
 | `solid-06-split-body` | Split body card (Body, Splitting tool Plane / Face / Body, Offset, Keep Both / A / B); side A turquoise, side B orange. |
 | `solid-07-fillet-panel` | Fillet card (Radius 3.00 mm, Type Constant / Variable later, Tangent chain); picked edges; the whole filleted body previews translucent turquoise over the unchanged original, with bands marking the rounds (panel v2). |
 | `solid-08-linear-pattern` | Linear pattern card (Objects, Direction, Count, Spacing / Total, Join / New bodies); copies as dashed ghosts. |
-| `solid-09-hole-panel` | Hole card (Type Simple / Counterbore / Countersink, Diameter, Depth Through all / Distance, Points); holes placed by clicking a planar face, white dashed hover preview with live X / Y. |
+| `solid-09-hole-panel` | Hole card (Type Simple / Counterbore / Countersink, Diameter, Depth Through all / Distance, Points); holes placed by clicking a planar face, white dashed hover preview with live X / Y; the whole holed body previews translucent turquoise over the unchanged original (panel v2). |
 | `solid-10-revolve-panel` | Revolve card (Profile, Axis line or X / Y / Z base axis chips, Angle 360.00° Full / One side / Two sides, Operation New body / Join / Cut); closed XZ profile next to an orange dashed axis with a live turquoise revolved preview. |
 
 Tools without a frame (Shell, Draft, Sweep, Loft, Circular pattern, Mirror) get a frame here before they are built.

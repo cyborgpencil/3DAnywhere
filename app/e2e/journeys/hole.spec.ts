@@ -122,4 +122,98 @@ test.describe('Hole tool journey', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('hole-panel')).toHaveCount(0);
   });
+
+  test('panel v2: whole-body preview, Esc discards, Enter applies and returns to Select, double-click re-edits the Hole', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse only journey.');
+    test.setTimeout(540_000);
+
+    await page.goto('/');
+    const harness = createHarnessClient(page);
+    const driver = await createInputDriver(page, testInfo);
+    await harness.reset({ deterministicIds: true, withActiveSketch: true });
+    await harness.startKernel();
+
+    await page.getByTestId('rail-tool-sketch.rect').click();
+    await driver.tap({ dx: -80, dy: 60 });
+    await driver.tap({ dx: 80, dy: -60 });
+    await page.getByTestId('tool-popup-apply').click();
+    await page.getByTestId('mode-dropdown').click();
+    await page.getByTestId('mode-part').click();
+    await page.getByTestId('rail-part-extrude').click();
+    await waitForKernel(page);
+    await expect(page.getByTestId('extrude-apply')).toBeEnabled();
+    await applyExtrudeAndClose(page);
+    await expectVolumeBetween(harness, 11_990, 12_010);
+
+    const canvas = page.getByTestId('world-view-canvas');
+    const canvasBox = await canvas.boundingBox();
+    if (!canvasBox) throw new Error('world-view-canvas missing boundingBox');
+    const cx = canvasBox.x + canvasBox.width / 2;
+    const cy = canvasBox.y + canvasBox.height / 2 - 25;
+    const featureNames = async (): Promise<string[]> => {
+      const doc = await harness.readDocument();
+      const comp = doc.nodes[doc.activeComponentId];
+      return comp?.kind === 'component' ? comp.features.map((f) => f.name) : [];
+    };
+    const oneHoleVol = 12_000 - Math.PI * 3.2 * 3.2 * 10;
+
+    // No tool open: no overlay. Opening Hole and clicking a point previews the whole holed body see-through.
+    await expect(canvas).toHaveAttribute('data-tool-preview', 'none');
+    await page.getByTestId('rail-part-hole').click();
+    await expect(page.getByTestId('hole-panel')).toBeVisible();
+    await page.mouse.click(cx - 30, cy);
+    await expect(page.getByTestId('hole-apply')).toBeEnabled();
+    await expect(canvas).toHaveAttribute('data-tool-preview', 'add', { timeout: 60_000 });
+    await expect(canvas).toHaveAttribute('data-tool-preview-meshes', '1', { timeout: 60_000 });
+
+    // Esc discards: panel closes, overlay gone, no timeline row, volume unchanged.
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('hole-panel')).toHaveCount(0);
+    await expect(canvas).toHaveAttribute('data-tool-preview', 'none');
+    await expect(canvas).toHaveAttribute('data-tool-preview-meshes', '0');
+    expect(await featureNames()).toEqual(['Extrude 1']);
+    await expectVolumeBetween(harness, 11_990, 12_010);
+
+    // Enter applies one Hole, closes the panel and Select is the active tool.
+    await page.getByTestId('rail-part-hole').click();
+    await page.mouse.click(cx - 30, cy);
+    await expect(canvas).toHaveAttribute('data-tool-preview', 'add', { timeout: 60_000 });
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('hole-panel')).toHaveCount(0, { timeout: 60_000 });
+    await expect(page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'true');
+    await expect(canvas).toHaveAttribute('data-tool-preview', 'none');
+    await expectVolumeBetween(harness, oneHoleVol - 25, oneHoleVol + 25);
+    expect(await featureNames()).toEqual(['Extrude 1', 'Hole 1']);
+
+    // Double-click the Hole row re-edits Hole 1 (not the Extrude); the see-through preview returns; Esc keeps the row.
+    const doc = await harness.readDocument();
+    const comp = doc.nodes[doc.activeComponentId];
+    const holeId = comp?.kind === 'component' ? comp.features[1]?.id : undefined;
+    if (!holeId) throw new Error('missing Hole 1');
+    await page
+      .getByTestId('rail-features')
+      .click()
+      .catch(() => undefined);
+    await page.getByTestId(`timeline-item-${holeId}`).dblclick();
+    await expect(page.getByTestId('hole-panel')).toBeVisible();
+    await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+    await expect(canvas).toHaveAttribute('data-tool-preview', 'add', { timeout: 60_000 });
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('hole-panel')).toHaveCount(0);
+    await expect(canvas).toHaveAttribute('data-tool-preview', 'none');
+    expect(await featureNames()).toEqual(['Extrude 1', 'Hole 1']);
+
+    // Double-click on the body in the 3D view opens Hole 1 too; an OK with no change adds no undo step.
+    await page.mouse.dblclick(cx + 30, cy);
+    await expect(page.getByTestId('hole-panel')).toBeVisible();
+    await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+    await page.getByTestId('hole-apply').click();
+    await expect(page.getByTestId('hole-panel')).toHaveCount(0, { timeout: 60_000 });
+    expect(await featureNames()).toEqual(['Extrude 1', 'Hole 1']);
+    await page.keyboard.press('Control+z');
+    await expectVolumeBetween(harness, 11_990, 12_010);
+    expect(await featureNames()).toEqual(['Extrude 1']);
+  });
 });

@@ -115,7 +115,7 @@ const PART_TOOLS: readonly PartTool[] = [
       await page.mouse.click(pt.x + 20, pt.y);
       await expect(page.getByTestId('hole-apply')).toBeEnabled();
     },
-    cells: NEXT,
+    cells: { 'live-preview': 'built', 'apply-closes-select': 'built', 'esc-cancels': 'built' },
   },
   {
     id: 'split',

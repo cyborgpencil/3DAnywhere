@@ -8,7 +8,7 @@ import {
   type ProjectDocument,
 } from '@3da/core';
 import type { RebuildResult } from '@3da/kernel';
-import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
+import type { ModelSelectionRef, ToolPreviewTone, WorldSolidMesh } from '@3da/render';
 import type { HoleDraft } from '../../../features/hole/src/index';
 import type { BodyMeshView, RebuildController } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
@@ -16,12 +16,13 @@ import type { HoleHoverState } from './HoleCanvasOverlay';
 import { getLoadedHoleFeature, loadHoleFeature } from './holeFeatureLoader';
 import {
   buildHoleMeta,
-  buildPreviewHoleFeature,
+  buildHolePreviewFeatureList,
   commitHoleWithModule,
   createInitialHoleDraft,
   draftFromExistingHole,
   handleHoleCanvasClick,
   handleHoleCanvasHover,
+  holeToolPreviewTone,
   holeValidationError,
 } from './holeSessionHelpers';
 
@@ -47,6 +48,7 @@ export type HoleSession = {
   readonly open: boolean;
   readonly draft: HoleDraft | null;
   readonly editingFeatureId: NodeId | null;
+  readonly toolPreviewTone: ToolPreviewTone | null;
   readonly selectedPointIndex: number | null;
   readonly setSelectedPointIndex: (index: number | null) => void;
   readonly hoverState: HoleHoverState | null;
@@ -131,12 +133,9 @@ function useHoleLifecycle(
         deps.rebuild.clearPreview();
         return;
       }
-      const temp = buildPreviewHoleFeature(next);
-      const editId = editingIdRef.current;
-      const list = editId
-        ? deps.features.map((f) => (f.id === editId ? { ...temp, id: f.id, name: f.name } : f))
-        : [...deps.features, temp];
+      const list = buildHolePreviewFeatureList(deps.features, editingIdRef.current, next);
       void deps.rebuild.preview(list, 'preview').catch(() => undefined);
+      void deps.rebuild.toolPreview(list, 'preview').catch(() => undefined);
     },
     [deps.features, deps.rebuild, draftRef, editingIdRef, setDraft],
   );
@@ -169,6 +168,7 @@ function useHoleLifecycle(
     ],
   );
   const cancelDraft = useCallback(() => {
+    if (draftRef.current === null) return;
     deps.rebuild.clearPreview();
     draftRef.current = null;
     editingIdRef.current = null;
@@ -225,14 +225,15 @@ export function useHoleSession(deps: HoleSessionDeps): HoleSession {
       deps.showToast(err ?? 'Hole could not be applied', 'warn');
       return;
     }
+    const storedHole = () => deps.features.find((f) => f.id === editingIdRef.current);
     const loaded = getLoadedHoleFeature();
     if (loaded) {
-      commitHoleWithModule(deps, loaded, current, editingIdRef.current, cancelDraft);
+      commitHoleWithModule(deps, loaded, current, editingIdRef.current, cancelDraft, storedHole());
       return;
     }
     void loadHoleFeature().then(
       (mod) => {
-        commitHoleWithModule(deps, mod, current, editingIdRef.current, cancelDraft);
+        commitHoleWithModule(deps, mod, current, editingIdRef.current, cancelDraft, storedHole());
       },
       () => {
         deps.showToast('Hole module failed to load', 'warn');
@@ -246,6 +247,7 @@ export function useHoleSession(deps: HoleSessionDeps): HoleSession {
     open: draft !== null,
     draft,
     editingFeatureId,
+    toolPreviewTone: holeToolPreviewTone(draft),
     selectedPointIndex,
     setSelectedPointIndex,
     hoverState,
