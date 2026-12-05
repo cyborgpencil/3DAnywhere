@@ -50,8 +50,17 @@ describe('toolPreviewResolver', () => {
       activeToolPreviewFromPartSessions({
         extrude: { draft: null, editingFeatureId: null, toolPreviewTone: null },
         revolve: { open: true, editingFeatureId: 'rev-2', toolPreviewTone: 'add' },
+        fillet: { draft: null, editingFeatureId: null, toolPreviewTone: null },
       }),
     ).toEqual({ open: true, editingFeatureId: 'rev-2', tone: 'add' });
+
+    expect(
+      activeToolPreviewFromPartSessions({
+        extrude: { draft: null, editingFeatureId: null, toolPreviewTone: null },
+        revolve: { open: false, editingFeatureId: null, toolPreviewTone: null },
+        fillet: { draft: {}, editingFeatureId: 'fil-1', toolPreviewTone: 'add' },
+      }),
+    ).toEqual({ open: true, editingFeatureId: 'fil-1', tone: 'add' });
   });
 
   it('builds a ToolPreviewSpec only when active and tone is non-null', () => {

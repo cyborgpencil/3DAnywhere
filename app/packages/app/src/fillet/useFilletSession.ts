@@ -7,7 +7,7 @@ import {
   type FilletMode,
   type NodeId,
 } from '@3da/core';
-import type { ModelSelectionRef } from '@3da/render';
+import type { ModelSelectionRef, ToolPreviewTone } from '@3da/render';
 import type { ModelSelectMode, SelectionBarMode } from '@3da/ui';
 import {
   DEFAULT_CHAMFER_ANGLE_DEG,
@@ -25,6 +25,11 @@ import {
 import type { BodyMeshView, RebuildController } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
 import { getLoadedFilletFeature, loadFilletFeature } from './filletLoader';
+import {
+  buildFilletPreviewFeatureList,
+  filletDraftMatchesFeature,
+  filletToolPreviewTone,
+} from './filletSessionHelpers';
 
 export type FilletSessionDeps = {
   readonly runtime: AppRuntime;
@@ -46,6 +51,7 @@ export type FilletSessionDeps = {
 export type FilletSession = {
   readonly draft: FilletDraft | null;
   readonly editingFeatureId: NodeId | null;
+  readonly toolPreviewTone: ToolPreviewTone | null;
   readonly unpickableReason: string | null;
   readonly tangentAddedCount: number;
   readonly canApply: boolean;
@@ -98,35 +104,6 @@ function isValidDraftValues(draft: FilletDraft | null): boolean {
   return true;
 }
 
-function buildPreviewFeatureList(
-  features: readonly Feature[],
-  editingFeatureId: NodeId | null,
-  draft: FilletDraft,
-): Feature[] {
-  const previewItem: FilletFeature = {
-    id: editingFeatureId ?? 'preview-fillet',
-    name: draft.mode === 'chamfer' ? 'Chamfer Preview' : 'Fillet Preview',
-    suppressed: false,
-    kind: 'fillet',
-    mode: draft.mode,
-    edges: draft.edges,
-    radiusMm: draft.mode === 'fillet' ? draft.radiusMm : draft.distanceMm,
-    ...(draft.mode === 'chamfer'
-      ? {
-          chamferType: draft.chamferType,
-          distanceMm: draft.distanceMm,
-          ...(draft.chamferType === 'two-distances' ? { distance2Mm: draft.distance2Mm } : {}),
-          ...(draft.chamferType === 'distance-angle' ? { angleDeg: draft.angleDeg } : {}),
-        }
-      : {}),
-    tangentChain: draft.tangentChain,
-  };
-  if (!editingFeatureId) return [...features, previewItem];
-  return features.map((f) =>
-    f.id === editingFeatureId ? { ...previewItem, id: f.id, name: f.name } : f,
-  );
-}
-
 /** Manages Fillet / Chamfer tool state, edge picking, live preview, and single-undo commit. */
 function buildOpenedFilletDraft(
   mode: FilletMode,
@@ -157,6 +134,16 @@ function commitFilletModuleDraft(
   closeSession: () => void,
 ): void {
   const label = current.mode === 'chamfer' ? 'Chamfer' : 'Fillet';
+  if (editingFeatureId !== null) {
+    const stored = deps.features.find((f) => f.id === editingFeatureId);
+    if (filletDraftMatchesFeature(current, stored)) {
+      deps.setSelectedFeatureId(editingFeatureId);
+      deps.setSelectedSolids(() => []);
+      closeSession();
+      deps.showToast(`${stored?.name ?? label} applied`);
+      return;
+    }
+  }
   const applied = mod.applyFilletDraft(
     deps.runtime.store,
     current,
@@ -193,9 +180,9 @@ function useFilletPreviewAndClose(
         deps.rebuild.clearPreview();
         return;
       }
-      void deps.rebuild
-        .preview(buildPreviewFeatureList(deps.features, editId, next), 'preview')
-        .catch(() => undefined);
+      const list = buildFilletPreviewFeatureList(deps.features, editId, next);
+      void deps.rebuild.preview(list, 'preview').catch(() => undefined);
+      void deps.rebuild.toolPreview(list, 'preview').catch(() => undefined);
     },
     [deps.features, deps.rebuild],
   );
@@ -213,6 +200,7 @@ function useFilletPreviewAndClose(
   );
 
   const closeSession = useCallback(() => {
+    if (draftRef.current === null) return;
     deps.rebuild.clearPreview();
     draftRef.current = null;
     setDraft(null);
@@ -357,9 +345,11 @@ export function useFilletSession(deps: FilletSessionDeps): FilletSession {
   }, [closeSession, deps, editingFeatureId]);
 
   const valid = isValidDraftValues(draft);
+  const toolPreviewTone = filletToolPreviewTone(draft, valid, deps.previewError);
   return {
     draft,
     editingFeatureId,
+    toolPreviewTone,
     unpickableReason,
     tangentAddedCount,
     canApply: valid && deps.kernelStatus === 'ready',
