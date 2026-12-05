@@ -62,10 +62,11 @@ const PART_TOOLS: readonly PartTool[] = [
       await toPart(page);
       await page.getByTestId('rail-part-revolve').click();
       await waitForKernel(page);
+      await expect(page.getByTestId('revolve-panel')).toBeVisible();
       await page.getByTestId('revolve-axis-y').click();
       await expect(page.getByTestId('revolve-apply')).toBeEnabled();
     },
-    cells: NEXT,
+    cells: { 'live-preview': 'built', 'apply-closes-select': 'built', 'esc-cancels': 'built' },
   },
   {
     id: 'fillet',

@@ -121,9 +121,9 @@ Every UI change and PR review walks this checklist against the cited frames (`DE
 
 Every tool follows this list; the e2e matrix checks each Part tool against it (`tool × behaviour` row). Status per item: **built** or **next** (Notion tracker).
 
-- **Live preview:** every field or handle change previews the result at once in the see-through style (translucent turquoise for add / new, faint red for removed volume) over the unchanged original. _Built: Extrude; next: Revolve, Fillet, Chamfer, Hole, Split, Boolean._
-- **Apply closes:** Enter / `✓ OK` applies one undo step, closes the panel, and **Select** becomes the active tool. _Built: Extrude; next: the other Part tools._
-- **Esc cancels:** Esc / `✗ Cancel` discards the preview, adds nothing to undo, and closes the panel; with the Features panel also open, Esc cancels the tool first and a second Esc closes the Features panel. _Built: Extrude._
+- **Live preview:** every field or handle change previews the result at once in the see-through style (translucent turquoise for add / new, faint red for removed volume) over the unchanged original. _Built: Extrude, Revolve; next: Fillet, Chamfer, Hole, Split, Boolean._
+- **Apply closes:** Enter / `✓ OK` applies one undo step, closes the panel, and **Select** becomes the active tool. _Built: Extrude, Revolve; next: the other Part tools._
+- **Esc cancels:** Esc / `✗ Cancel` discards the preview, adds nothing to undo, and closes the panel; with the Features panel also open, Esc cancels the tool first and a second Esc closes the Features panel. _Built: Extrude, Revolve._
 - **Sketch tools stay on:** after `✓ OK` a sketch tool stays active for the next shape. _Built._
 - **Auto-hide the other mode:** entering Part hides sketches and entering Sketch hides bodies (Outliner eyes off). _Next._
 - **Hover highlights, click selects:** hover pre-highlights the single topmost element under the pointer (§12); a click selects exactly that element. _Next._

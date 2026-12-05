@@ -22,6 +22,11 @@ import {
 } from './revolveLoader';
 import { LazyRevolvePanel } from './LazyRevolvePanel';
 import { isRevolvePadInvalid } from './revolveNumberPad';
+import {
+  revolveDraftMatchesFeature,
+  revolveToolPreviewFeature,
+  revolveToolPreviewTone,
+} from './revolveSessionHelpers';
 
 export type RevolvePadBindings = {
   readonly editingFieldKey: string | null;
@@ -97,6 +102,13 @@ function commitRevolveDraft(
   try {
     if (editingFeatureId) {
       if (draft.sketchId === null || draft.axis === null) return;
+      const stored = deps.features.find((f) => f.id === editingFeatureId);
+      if (revolveDraftMatchesFeature(draft, stored)) {
+        deps.setSelectedFeatureId(editingFeatureId);
+        clear();
+        deps.showToast('Revolve applied');
+        return;
+      }
       deps.runtime.store.dispatch(
         updateFeatureCommand(deps.componentId, editingFeatureId, {
           sketchId: draft.sketchId,
@@ -110,6 +122,7 @@ function commitRevolveDraft(
           ...(draft.operation !== 'new-body' ? { targetBodyIds: draft.targetBodyIds } : {}),
         }),
       );
+      deps.setSelectedFeatureId(editingFeatureId);
     } else {
       const applied = mod.applyRevolveDraft(deps.runtime.store, draft, deps.runtime.nextId);
       if (applied === null) {
@@ -249,16 +262,6 @@ function buildPanelElement(args: {
   });
 }
 
-function resolveCanApply(
-  deps: RevolveSessionDeps,
-  mod: RevolveFeatureModule | null,
-  draft: RevolveDraft | null,
-  editingFeatureId: NodeId | null,
-): boolean {
-  if (!mod || !draft || deps.kernelStatus !== 'ready') return false;
-  return mod.validateRevolveDraft(deps.doc, draft, deps.hasBodyExcept(editingFeatureId)).ok;
-}
-
 function resolveOpenDraft(
   deps: RevolveSessionDeps,
   mod: RevolveFeatureModule,
@@ -294,13 +297,15 @@ function useRevolveOpeners(
     (mod: RevolveFeatureModule, next: RevolveDraft, editId: NodeId | null) => {
       const valid = mod.validateRevolveDraft(deps.doc, next, deps.hasBodyExcept(editId));
       const previewFeature = valid.ok ? mod.buildRevolvePreviewFeature(next) : null;
-      if (!previewFeature) {
+      const toolFeature = valid.ok ? revolveToolPreviewFeature(next) : null;
+      if (!previewFeature || !toolFeature) {
         deps.rebuild.clearPreview();
         return;
       }
       void deps.rebuild
         .preview(buildPreviewList(deps.features, editId, previewFeature), 'preview')
         .catch(() => undefined);
+      void deps.rebuild.toolPreview([toolFeature], 'preview').catch(() => undefined);
     },
     [deps],
   );
@@ -386,7 +391,12 @@ export function useRevolveSession(deps: RevolveSessionDeps) {
   }, [deps.rebuild]);
 
   const mod = getLoadedRevolveFeature();
-  const canApply = resolveCanApply(deps, mod, draft, editingFeatureId);
+  const isDraftValid =
+    mod !== null &&
+    draft !== null &&
+    mod.validateRevolveDraft(deps.doc, draft, deps.hasBodyExcept(editingFeatureId)).ok;
+  const canApply = deps.kernelStatus === 'ready' && isDraftValid;
+  const toolPreviewTone = revolveToolPreviewTone(draft, isDraftValid);
 
   const renderPanel = (pad: RevolvePadBindings): ReactElement | null => {
     if (draft === null || !mod) return null;
@@ -396,6 +406,8 @@ export function useRevolveSession(deps: RevolveSessionDeps) {
   return {
     open: draft !== null,
     draft,
+    editingFeatureId,
+    toolPreviewTone,
     canApply,
     openRevolve,
     updateDraft,
