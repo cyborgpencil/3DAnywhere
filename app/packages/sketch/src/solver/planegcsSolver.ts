@@ -3,6 +3,7 @@ import { Algorithm, make_gcs_wrapper, SolveStatus, type GcsWrapper } from '@salu
 import planegcsWasmUrl from '@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm?url';
 import { roundCoordMm } from '../geometry/primitives';
 import { createFakeSolver } from './fakeSolver';
+import { createBlockerSearchThrottle, type BlockerSearchThrottle } from './blockerThrottle';
 import { findFirstDragBlocker } from './dragBlockers';
 import {
   buildPlanegcsModel,
@@ -344,6 +345,7 @@ function solveWithPlanegcsWrapper(
   wrapper: GcsWrapper,
   input: SketchSolveInput,
   options: PlanegcsSolverOptions | undefined,
+  blockerThrottle: BlockerSearchThrottle,
 ): SketchSolveResult {
   const primary = solveSinglePass(wrapper, input, options);
   const dragTarget = input.dragTarget;
@@ -358,12 +360,16 @@ function solveWithPlanegcsWrapper(
   if (!primary.ok && firstConflict) {
     return { ...primary, reachedMm, blockerIds: [firstConflict.id] };
   }
+  const search = (): readonly NodeId[] =>
+    findFirstDragBlocker(input, reachedMm, (candInput) => {
+      const res = solveSinglePass(wrapper, candInput, options);
+      return { ok: res.ok, reachedMm: res.positions[dragTarget.pointId] };
+    });
   const blockerIds = primary.timedOut
     ? []
-    : findFirstDragBlocker(input, reachedMm, (candInput) => {
-        const res = solveSinglePass(wrapper, candInput, options);
-        return { ok: res.ok, reachedMm: res.positions[dragTarget.pointId] };
-      });
+    : input.throttleBlockerSearch === true
+      ? blockerThrottle.run(input, reachedMm, search)
+      : search();
   return { ...primary, reachedMm, blockerIds };
 }
 
@@ -373,6 +379,10 @@ export function createPlanegcsSolverFromWrapper(
   options?: PlanegcsSolverOptions,
 ): PlanegcsSketchSolver {
   let disposed = false;
+  const blockerThrottle = createBlockerSearchThrottle(
+    options?.now ?? (() => performance.now()),
+    options?.blockerSearchIntervalMs,
+  );
   return {
     solve: (input: SketchSolveInput): SketchSolveResult => {
       if (disposed) {
@@ -392,7 +402,7 @@ export function createPlanegcsSolverFromWrapper(
           error: 'planegcs solver has been disposed.',
         };
       }
-      return solveWithPlanegcsWrapper(wrapper, input, options);
+      return solveWithPlanegcsWrapper(wrapper, input, options, blockerThrottle);
     },
     dispose: () => {
       if (!disposed) {
