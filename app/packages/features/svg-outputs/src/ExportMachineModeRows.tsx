@@ -11,6 +11,9 @@ import {
   MIN_KNIFE_OFFSET_MM,
   MIN_KNIFE_SWIVEL_DEG,
   MIN_LASER_KERF_MM,
+  defaultExportFileName,
+  isMachineDxfFormat,
+  machineFileExtension,
   type LaserPowerMode,
   type MachineCutOrder,
   type MachineExportSettings,
@@ -21,25 +24,28 @@ import { parseMachineNumber } from './sketchPaths';
 
 function LaserModeRows(props: {
   readonly settings: MachineExportSettings;
+  readonly isDxf: boolean;
   readonly collapsedHoleCount: number;
   readonly onChange: (next: MachineExportSettings) => void;
 }): ReactElement {
-  const { settings, collapsedHoleCount, onChange } = props;
+  const { settings, isDxf, collapsedHoleCount, onChange } = props;
   const kerfMm = settings.kerfMm ?? DEFAULT_LASER_KERF_MM;
   return (
     <>
-      <DialogSegmentedRow
-        label="Power mode"
-        testId="machine-power-mode-row"
-        selectedValue={settings.powerMode}
-        options={[
-          { value: 'm4', label: 'M4 dynamic', testId: 'machine-power-m4' },
-          { value: 'm3', label: 'M3 constant', testId: 'machine-power-m3' },
-        ]}
-        onSelect={(val) => {
-          onChange({ ...settings, powerMode: val as LaserPowerMode });
-        }}
-      />
+      {!isDxf ? (
+        <DialogSegmentedRow
+          label="Power mode"
+          testId="machine-power-mode-row"
+          selectedValue={settings.powerMode}
+          options={[
+            { value: 'm4', label: 'M4 dynamic', testId: 'machine-power-m4' },
+            { value: 'm3', label: 'M3 constant', testId: 'machine-power-m3' },
+          ]}
+          onSelect={(val) => {
+            onChange({ ...settings, powerMode: val as LaserPowerMode });
+          }}
+        />
+      ) : null}
       <div className="dlg-row" data-testid="machine-kerf-row">
         <span className="dlg-row__label">Kerf</span>
         <span className="machine-dlg__unit-field">
@@ -286,31 +292,43 @@ export function MachineBottomRows(props: {
   readonly onChange: (next: MachineExportSettings) => void;
 }): ReactElement {
   const { settings, collapsedHoleCount, onChange } = props;
+  const isDxf = isMachineDxfFormat(settings);
+  const fallbackFile = defaultExportFileName(
+    undefined,
+    machineFileExtension(
+      settings.machine,
+      settings.knifeFormat ?? 'gcode',
+      settings.laserFormat ?? 'gcode',
+    ),
+  );
   return (
     <>
       {settings.machine === 'laser' ? (
         <LaserModeRows
           settings={settings}
+          isDxf={isDxf}
           collapsedHoleCount={collapsedHoleCount}
           onChange={onChange}
         />
       ) : settings.machine === 'pen-plotter' ? (
         <PenLiftRows settings={settings} onChange={onChange} />
-      ) : (
+      ) : !isDxf ? (
         <DragKnifeRows settings={settings} onChange={onChange} />
-      )}
-      <DialogSegmentedRow
-        label="Order"
-        testId="machine-order-row"
-        selectedValue={settings.order}
-        options={[
-          { value: 'inside-first', label: 'Inside first', testId: 'machine-order-inside-first' },
-          { value: 'as-drawn', label: 'As drawn', testId: 'machine-order-as-drawn' },
-        ]}
-        onSelect={(val) => {
-          onChange({ ...settings, order: val as MachineCutOrder });
-        }}
-      />
+      ) : null}
+      {!isDxf ? (
+        <DialogSegmentedRow
+          label="Order"
+          testId="machine-order-row"
+          selectedValue={settings.order}
+          options={[
+            { value: 'inside-first', label: 'Inside first', testId: 'machine-order-inside-first' },
+            { value: 'as-drawn', label: 'As drawn', testId: 'machine-order-as-drawn' },
+          ]}
+          onSelect={(val) => {
+            onChange({ ...settings, order: val as MachineCutOrder });
+          }}
+        />
+      ) : null}
       <div className="dlg-row">
         <span className="dlg-row__label">File</span>
         <input
@@ -318,7 +336,7 @@ export function MachineBottomRows(props: {
           aria-label="Output file name"
           data-testid="machine-file-name"
           className="machine-dlg__text"
-          value={settings.fileName ?? 'bracket.gcode'}
+          value={settings.fileName ?? fallbackFile}
           onChange={(e) => {
             onChange({ ...settings, fileName: e.target.value });
           }}

@@ -156,8 +156,18 @@ function isFiniteInRange(value: unknown, min: number, max: number): boolean {
 
 function validateOptionalMachineFields(raw: Record<string, unknown>): boolean {
   const kerfOk = raw.kerfMm === undefined || isFiniteInRange(raw.kerfMm, 0, 2);
-  const formatOk =
-    raw.knifeFormat === undefined || raw.knifeFormat === 'gcode' || raw.knifeFormat === 'hpgl';
+  if (raw.laserFormat !== undefined) {
+    if (typeof raw.laserFormat !== 'string') return false;
+    if (raw.laserFormat !== 'gcode' && raw.laserFormat !== 'dxf') {
+      raw.laserFormat = 'gcode';
+    }
+  }
+  if (raw.knifeFormat !== undefined) {
+    if (typeof raw.knifeFormat !== 'string') return false;
+    if (raw.knifeFormat !== 'gcode' && raw.knifeFormat !== 'hpgl' && raw.knifeFormat !== 'dxf') {
+      raw.knifeFormat = 'gcode';
+    }
+  }
   const offsetOk = raw.knifeOffsetMm === undefined || isFiniteInRange(raw.knifeOffsetMm, 0.05, 2);
   const swivelOk = raw.knifeSwivelDeg === undefined || isFiniteInRange(raw.knifeSwivelDeg, 5, 90);
   const downZOk =
@@ -166,7 +176,7 @@ function validateOptionalMachineFields(raw: Record<string, unknown>): boolean {
   const upZOk =
     raw.knifeUpZMm === undefined ||
     (typeof raw.knifeUpZMm === 'number' && Number.isFinite(raw.knifeUpZMm));
-  return kerfOk && formatOk && offsetOk && swivelOk && downZOk && upZOk;
+  return kerfOk && offsetOk && swivelOk && downZOk && upZOk;
 }
 
 function validateMachineExport(raw: unknown): void {

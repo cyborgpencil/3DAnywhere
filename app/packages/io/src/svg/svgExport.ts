@@ -1,4 +1,5 @@
 import {
+  defaultExportFileName,
   getSketchNode,
   isContainerNode,
   type NodeId,
@@ -294,8 +295,7 @@ export function resolveExportSketch(
   return getSketchNode(doc, doc.activeSketchId) ?? null;
 }
 
-/** File name for an SVG download. Falls back when the sketch name has no usable characters. */
+/** File name for an SVG download. Falls back when the project or sketch name has no usable characters. */
 export function svgFileName(sketchName: string): string {
-  const cleaned = sketchName.replace(/[^\w .-]+/g, '').trim() || 'sketch';
-  return cleaned.toLowerCase().endsWith('.svg') ? cleaned : `${cleaned}.svg`;
+  return defaultExportFileName(sketchName, '.svg');
 }

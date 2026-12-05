@@ -23,6 +23,7 @@ import {
   resolveExportTargets,
   sketchesToSvg,
   sketchToSvg,
+  svgFileName,
 } from '@3da/io';
 import { describe, expect, it } from 'vitest';
 
@@ -425,5 +426,12 @@ describe('wider svg export', () => {
     if (!reSketch) return;
 
     expect(countKinds(reSketch)).toEqual({ line: 4, circle: 1, arc: 1 });
+  });
+
+  it('derives clean .svg default filenames without doubling .3da or .svg', () => {
+    expect(svgFileName('Untitled.3da')).toBe('untitled.svg');
+    expect(svgFileName('My Bracket.3da')).toBe('my-bracket.svg');
+    expect(svgFileName('')).toBe('bracket.svg');
+    expect(svgFileName('plate.svg')).toBe('plate.svg');
   });
 });

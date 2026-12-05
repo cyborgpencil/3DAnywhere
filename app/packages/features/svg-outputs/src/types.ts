@@ -61,6 +61,6 @@ export type GcodeWriteResult = {
 
 export type MachineOutputResult = {
   readonly content: string;
-  readonly extension: '.gcode' | '.plt';
+  readonly extension: '.gcode' | '.plt' | '.dxf';
   readonly plan: MachineExportPlan;
 };

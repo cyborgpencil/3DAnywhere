@@ -24,6 +24,7 @@ export type StatusPillProps = {
   readonly filletHint?: string | undefined;
   readonly moveOpen?: boolean | undefined;
   readonly moveHint?: string | undefined;
+  readonly offsetOpen?: boolean | undefined;
   readonly hatchOpen?: boolean | undefined;
   readonly strokeOutlineOpen?: boolean | undefined;
   readonly combineRegionsOpen?: boolean | undefined;
@@ -165,6 +166,9 @@ function renderStandardPillBody(
   if (props.moveOpen) {
     return renderActiveSessionPill(props, 'Move', props.moveHint);
   }
+  if (props.offsetOpen) {
+    return renderActiveSessionPill(props, 'Offset', 'click closed regions · Enter applies');
+  }
   if (props.hatchOpen) {
     return renderActiveSessionPill(props, 'Hatch fill', 'click a closed region · Enter applies');
   }
@@ -220,18 +224,20 @@ export function StatusPill(props: StatusPillProps): ReactElement {
           ? 'Boolean'
           : props.holeOpen
             ? 'Hole'
-            : props.hatchOpen
-              ? 'Hatch fill'
-              : props.strokeOutlineOpen
-                ? 'Stroke to outline'
-                : props.combineRegionsOpen
-                  ? 'Combine regions'
-                  : (filletLabel ?? 'Select'));
+            : props.offsetOpen
+              ? 'Offset'
+              : props.hatchOpen
+                ? 'Hatch fill'
+                : props.strokeOutlineOpen
+                  ? 'Stroke to outline'
+                  : props.combineRegionsOpen
+                    ? 'Combine regions'
+                    : (filletLabel ?? 'Select'));
   const activeKeyword = rawTool === 'Rect' ? 'Rectangle' : rawTool;
 
   // The passive open-shape tip yields to an open artwork tool, whose own hint matters more.
   const artworkSessionOpen = Boolean(
-    props.hatchOpen || props.strokeOutlineOpen || props.combineRegionsOpen,
+    props.offsetOpen || props.hatchOpen || props.strokeOutlineOpen || props.combineRegionsOpen,
   );
   let modClass = '';
   let content: ReactElement;

@@ -26,6 +26,17 @@ export {
   clampKnifeSwivelDeg,
 } from './dragKnife';
 export {
+  DXF_MAX_LAYER_NAME_LEN,
+  buildDxfLayerEntries,
+  computeArcBulge,
+  dxfLayerColorForIntent,
+  fmtDxf,
+  formatDxfDocument,
+  generateMachineDxf,
+  sanitizeDxfLayerName,
+  type DxfLayerEntry,
+} from './dxfWriter';
+export {
   HPGL_UNITS_PER_MM,
   formatHpglPaths,
   generateDragKnifeHpgl,
@@ -132,3 +143,27 @@ export {
 } from './combineRegionsCommands';
 export { CombineRegionsPanel, type CombineRegionsPanelProps } from './CombineRegionsPanel';
 export { CombineRegionsOverlay, type CombineRegionsOverlayProps } from './CombineRegionsOverlay';
+export {
+  OFFSET_DEFAULT_DISTANCE_MM,
+  OFFSET_FLATTEN_TOLERANCE_MM,
+  OFFSET_MAX_DISTANCE_MM,
+  OFFSET_MAX_SEGMENTS,
+  OFFSET_MIN_DISTANCE_MM,
+  OFFSET_MITER_LIMIT,
+  OFFSET_NEW_LAYER_COLOR,
+  OFFSET_NEW_LAYER_NAME,
+  type OffsetCorners,
+  type OffsetGenerationResult,
+  type OffsetLayerTarget,
+  type OffsetOptions,
+  type OffsetOriginalMode,
+  type OffsetSide,
+} from './offsetTypes';
+export { clampOffsetDistanceMm, formatOffsetSubtitle, offsetProfileRegions } from './offsetMath';
+export {
+  applyOffsetRegions,
+  buildOffsetApplyCommands,
+  type OffsetBuildResult,
+} from './offsetCommands';
+export { OffsetPanel, type OffsetPanelProps } from './OffsetPanel';
+export { OffsetOverlay, type OffsetOverlayProps } from './OffsetOverlay';

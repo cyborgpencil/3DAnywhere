@@ -321,6 +321,7 @@ function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
     return true;
   }
   if (
+    action === 'tool.offset' ||
     action === 'tool.hatch' ||
     action === 'tool.strokeOutline' ||
     action === 'tool.combineRegions'

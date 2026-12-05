@@ -1,9 +1,11 @@
 import { useRef, type KeyboardEvent, type ReactElement } from 'react';
 import {
   defaultLayerSettingFor,
+  isMachineDxfFormat,
   machineFileExtension,
   swapMachineFileExtension,
   type DragKnifeFormat,
+  type LaserFormat,
   type MachineController,
   type MachineExportSettings,
   type MachineKind,
@@ -33,7 +35,27 @@ function stopEnter(event: KeyboardEvent<HTMLElement>): void {
   native.stopPropagation?.();
 }
 
-function MachineLayerFields(props: {
+function MachineDxfExportToggle(props: {
+  readonly layerName: string;
+  readonly layerId: string;
+  readonly enabled: boolean;
+  readonly onToggle: () => void;
+}): ReactElement {
+  return (
+    <button
+      type="button"
+      className={`machine-dlg__export-pill${props.enabled ? ' machine-dlg__export-pill--on' : ''}`}
+      aria-pressed={props.enabled}
+      aria-label={`${props.layerName} export`}
+      data-testid={`machine-layer-export-${props.layerId}`}
+      onClick={props.onToggle}
+    >
+      {props.enabled ? 'On' : 'Off'}
+    </button>
+  );
+}
+
+function MachineLayerNumericInputs(props: {
   readonly layerName: string;
   readonly layerId: string;
   readonly setting: MachineLayerSetting;
@@ -41,13 +63,6 @@ function MachineLayerFields(props: {
   readonly onPatch: (patch: Partial<MachineLayerSetting>) => void;
 }): ReactElement {
   const { layerName, layerId, setting, machine, onPatch } = props;
-  if (!setting.enabled) {
-    return (
-      <span className="machine-dlg__off" data-testid={`machine-layer-off-${layerId}`}>
-        Off
-      </span>
-    );
-  }
   const fieldsModifier =
     machine === 'drag-knife'
       ? ' machine-dlg__layer-fields--knife'
@@ -109,14 +124,53 @@ function MachineLayerFields(props: {
   );
 }
 
+function MachineLayerFields(props: {
+  readonly layerName: string;
+  readonly layerId: string;
+  readonly setting: MachineLayerSetting;
+  readonly machine: MachineKind;
+  readonly isDxf: boolean;
+  readonly onToggle: () => void;
+  readonly onPatch: (patch: Partial<MachineLayerSetting>) => void;
+}): ReactElement {
+  const { layerName, layerId, setting, machine, isDxf, onToggle, onPatch } = props;
+  if (isDxf) {
+    return (
+      <MachineDxfExportToggle
+        layerName={layerName}
+        layerId={layerId}
+        enabled={setting.enabled}
+        onToggle={onToggle}
+      />
+    );
+  }
+  if (!setting.enabled) {
+    return (
+      <span className="machine-dlg__off" data-testid={`machine-layer-off-${layerId}`}>
+        Off
+      </span>
+    );
+  }
+  return (
+    <MachineLayerNumericInputs
+      layerName={layerName}
+      layerId={layerId}
+      setting={setting}
+      machine={machine}
+      onPatch={onPatch}
+    />
+  );
+}
+
 function MachineLayerRow(props: {
   readonly layer: SketchLayer;
   readonly setting: MachineLayerSetting;
   readonly machine: MachineKind;
+  readonly isDxf: boolean;
   readonly onToggle: () => void;
   readonly onPatch: (patch: Partial<MachineLayerSetting>) => void;
 }): ReactElement {
-  const { layer, setting, machine } = props;
+  const { layer, setting, machine, isDxf } = props;
   return (
     <div className="machine-dlg__layer" data-testid={`machine-layer-row-${layer.id}`}>
       <button
@@ -137,10 +191,71 @@ function MachineLayerRow(props: {
         layerId={layer.id}
         setting={setting}
         machine={machine}
+        isDxf={isDxf}
+        onToggle={props.onToggle}
         onPatch={props.onPatch}
       />
     </div>
   );
+}
+
+function MachineFormatRow(props: {
+  readonly settings: MachineExportSettings;
+  readonly onChange: (next: MachineExportSettings) => void;
+}): ReactElement | null {
+  const { settings, onChange } = props;
+  if (settings.machine === 'laser') {
+    const laserFormat = settings.laserFormat ?? 'gcode';
+    return (
+      <DialogSegmentedRow
+        label="Format"
+        testId="machine-laser-format-row"
+        selectedValue={laserFormat}
+        options={[
+          { value: 'gcode', label: 'G-code', testId: 'machine-laser-format-gcode' },
+          { value: 'dxf', label: 'DXF', testId: 'machine-laser-format-dxf' },
+        ]}
+        onSelect={(val) => {
+          const nextFormat = val as LaserFormat;
+          const ext = machineFileExtension('laser', settings.knifeFormat ?? 'gcode', nextFormat);
+          onChange({
+            ...settings,
+            laserFormat: nextFormat,
+            fileName: swapMachineFileExtension(settings.fileName, ext),
+          });
+        }}
+      />
+    );
+  }
+  if (settings.machine === 'drag-knife') {
+    const knifeFormat = settings.knifeFormat ?? 'gcode';
+    return (
+      <DialogSegmentedRow
+        label="Format"
+        testId="machine-knife-format-row"
+        selectedValue={knifeFormat}
+        options={[
+          { value: 'gcode', label: 'G-code', testId: 'machine-knife-format-gcode' },
+          { value: 'hpgl', label: 'HPGL', testId: 'machine-knife-format-hpgl' },
+          { value: 'dxf', label: 'DXF', testId: 'machine-knife-format-dxf' },
+        ]}
+        onSelect={(val) => {
+          const nextFormat = val as DragKnifeFormat;
+          const ext = machineFileExtension(
+            'drag-knife',
+            nextFormat,
+            settings.laserFormat ?? 'gcode',
+          );
+          onChange({
+            ...settings,
+            knifeFormat: nextFormat,
+            fileName: swapMachineFileExtension(settings.fileName, ext),
+          });
+        }}
+      />
+    );
+  }
+  return null;
 }
 
 function MachineTopRows(props: {
@@ -150,7 +265,8 @@ function MachineTopRows(props: {
 }): ReactElement {
   const { settings, onSwitchMachine, onChange } = props;
   const knifeFormat = settings.knifeFormat ?? 'gcode';
-  const showController = !(settings.machine === 'drag-knife' && knifeFormat === 'hpgl');
+  const showController =
+    !isMachineDxfFormat(settings) && !(settings.machine === 'drag-knife' && knifeFormat === 'hpgl');
   return (
     <>
       <DialogSegmentedRow
@@ -166,26 +282,7 @@ function MachineTopRows(props: {
           onSwitchMachine(val as MachineKind);
         }}
       />
-      {settings.machine === 'drag-knife' ? (
-        <DialogSegmentedRow
-          label="Format"
-          testId="machine-knife-format-row"
-          selectedValue={knifeFormat}
-          options={[
-            { value: 'gcode', label: 'G-code', testId: 'machine-knife-format-gcode' },
-            { value: 'hpgl', label: 'HPGL', testId: 'machine-knife-format-hpgl' },
-          ]}
-          onSelect={(val) => {
-            const nextFormat = val as DragKnifeFormat;
-            const ext = machineFileExtension('drag-knife', nextFormat);
-            onChange({
-              ...settings,
-              knifeFormat: nextFormat,
-              fileName: swapMachineFileExtension(settings.fileName, ext),
-            });
-          }}
-        />
-      ) : null}
+      <MachineFormatRow settings={settings} onChange={onChange} />
       {showController ? (
         <DialogSegmentedRow
           label="Controller"
@@ -213,8 +310,10 @@ function MachineLayersSection(props: {
 }): ReactElement {
   const { layers, settings, onChange } = props;
   const { machine } = settings;
-  const colsModifier =
-    machine === 'drag-knife'
+  const isDxf = isMachineDxfFormat(settings);
+  const colsModifier = isDxf
+    ? ' machine-dlg__cols-right--export'
+    : machine === 'drag-knife'
       ? ' machine-dlg__cols-right--knife'
       : machine === 'pen-plotter'
         ? ' machine-dlg__cols-right--pen'
@@ -228,11 +327,20 @@ function MachineLayersSection(props: {
     <>
       <div className="machine-dlg__cols">
         <span>Layer</span>
-        <span className={`machine-dlg__cols-right${colsModifier}`}>
-          {machine === 'laser' ? <span>Power %</span> : null}
-          {machine !== 'drag-knife' ? <span>Speed</span> : null}
-          <span>Passes</span>
-        </span>
+        {isDxf ? (
+          <span
+            className={`machine-dlg__cols-right${colsModifier}`}
+            data-testid="machine-layers-export-col"
+          >
+            <span>Export</span>
+          </span>
+        ) : (
+          <span className={`machine-dlg__cols-right${colsModifier}`}>
+            {machine === 'laser' ? <span>Power %</span> : null}
+            {machine !== 'drag-knife' ? <span>Speed</span> : null}
+            <span>Passes</span>
+          </span>
+        )}
       </div>
       {layers.map((layer) => {
         const setting = settings.layers[layer.id] ?? defaultLayerSettingFor(layer.intent, machine);
@@ -242,6 +350,7 @@ function MachineLayersSection(props: {
             layer={layer}
             setting={setting}
             machine={machine}
+            isDxf={isDxf}
             onToggle={() => {
               patchLayer(layer.id, { enabled: !setting.enabled });
             }}
@@ -267,7 +376,11 @@ export function ExportMachineDialog(props: ExportMachineDialogProps): ReactEleme
     for (const layer of layers) {
       nextLayers[layer.id] = defaultLayerSettingFor(layer.intent, machine);
     }
-    const ext = machineFileExtension(machine, settings.knifeFormat ?? 'gcode');
+    const ext = machineFileExtension(
+      machine,
+      settings.knifeFormat ?? 'gcode',
+      settings.laserFormat ?? 'gcode',
+    );
     onChange({
       ...settings,
       machine,

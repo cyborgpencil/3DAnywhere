@@ -1,4 +1,10 @@
-import type { MachineExportSettings, SketchNode, Vec2Mm } from '@3da/core';
+import {
+  isMachineDxfFormat,
+  type MachineExportSettings,
+  type SketchNode,
+  type Vec2Mm,
+} from '@3da/core';
+import { generateMachineDxf } from './dxfWriter';
 import { generateMachineGcode } from './gcodeWriter';
 import { planMachineExport } from './sketchPaths';
 import type { MachineOutputResult, PlannedCutPath } from './types';
@@ -58,11 +64,14 @@ export function generateDragKnifeHpgl(
   return { content, extension: '.plt', plan };
 }
 
-/** Generates the active machine's output file content (`.plt` for drag-knife HPGL, else `.gcode`). */
+/** Generates the active machine's output file content (`.dxf`, `.plt`, or `.gcode`). */
 export function generateMachineOutput(
   sketch: SketchNode,
   settings: MachineExportSettings,
 ): MachineOutputResult {
+  if (isMachineDxfFormat(settings)) {
+    return generateMachineDxf(sketch, settings);
+  }
   if (settings.machine === 'drag-knife' && (settings.knifeFormat ?? 'gcode') === 'hpgl') {
     return generateDragKnifeHpgl(sketch, settings);
   }

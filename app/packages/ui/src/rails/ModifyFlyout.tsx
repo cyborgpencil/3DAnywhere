@@ -9,9 +9,11 @@ import {
 import { UiIcon, type UiIconName } from '../components/Icons';
 
 export type ModifyFlyoutProps = {
+  readonly offsetOpen?: boolean | undefined;
   readonly hatchOpen: boolean;
   readonly strokeOutlineOpen?: boolean | undefined;
   readonly combineRegionsOpen?: boolean | undefined;
+  readonly onSelectOffset?: (() => void) | undefined;
   readonly onSelectHatch: () => void;
   readonly onSelectStrokeOutline?: (() => void) | undefined;
   readonly onSelectCombineRegions?: (() => void) | undefined;
@@ -29,6 +31,7 @@ type FlyoutEntry = {
 
 function useFlyoutState(
   onSelectHatch: () => void,
+  onSelectOffset?: () => void,
   onSelectStrokeOutline?: () => void,
   onSelectCombineRegions?: () => void,
   onButtonHint?: (hint: string | null) => void,
@@ -81,6 +84,9 @@ function useFlyoutState(
     itemRefs,
     openMenu,
     closeMenu,
+    chooseOffset: useCallback(() => {
+      choose(onSelectOffset);
+    }, [choose, onSelectOffset]),
     chooseHatch: useCallback(() => {
       choose(onSelectHatch);
     }, [choose, onSelectHatch]),
@@ -163,16 +169,25 @@ function buildModifyFlyoutEntries(
   props: ModifyFlyoutProps,
   fly: ReturnType<typeof useFlyoutState>,
 ): FlyoutEntry[] {
-  const entries: FlyoutEntry[] = [
-    {
-      key: 'hatch',
-      label: 'Hatch fill',
-      icon: 'hatch',
-      testId: 'modify-hatch',
-      active: props.hatchOpen,
-      onChoose: fly.chooseHatch,
-    },
-  ];
+  const entries: FlyoutEntry[] = [];
+  if (props.onSelectOffset) {
+    entries.push({
+      key: 'offset',
+      label: 'Offset',
+      icon: 'modify',
+      testId: 'modify-offset',
+      active: Boolean(props.offsetOpen),
+      onChoose: fly.chooseOffset,
+    });
+  }
+  entries.push({
+    key: 'hatch',
+    label: 'Hatch fill',
+    icon: 'hatch',
+    testId: 'modify-hatch',
+    active: props.hatchOpen,
+    onChoose: fly.chooseHatch,
+  });
   if (props.onSelectStrokeOutline) {
     entries.push({
       key: 'stroke-outline',
@@ -199,9 +214,11 @@ function buildModifyFlyoutEntries(
 /** Sketch left-rail Modify button with flyout menu listing built Modify/artwork tools. */
 export function ModifyFlyout(props: ModifyFlyoutProps): ReactElement {
   const {
+    offsetOpen = false,
     hatchOpen,
     strokeOutlineOpen = false,
     combineRegionsOpen = false,
+    onSelectOffset,
     onSelectHatch,
     onSelectStrokeOutline,
     onSelectCombineRegions,
@@ -209,6 +226,7 @@ export function ModifyFlyout(props: ModifyFlyoutProps): ReactElement {
   } = props;
   const fly = useFlyoutState(
     onSelectHatch,
+    onSelectOffset,
     onSelectStrokeOutline,
     onSelectCombineRegions,
     onButtonHint,
@@ -226,7 +244,7 @@ export function ModifyFlyout(props: ModifyFlyoutProps): ReactElement {
       <button
         ref={fly.triggerRef}
         type="button"
-        className={`rb${fly.open || hatchOpen || strokeOutlineOpen || combineRegionsOpen ? ' rb--active' : ''}`}
+        className={`rb${fly.open || offsetOpen || hatchOpen || strokeOutlineOpen || combineRegionsOpen ? ' rb--active' : ''}`}
         data-testid="rail-modify"
         data-tooltip="Modify"
         aria-label="Modify"

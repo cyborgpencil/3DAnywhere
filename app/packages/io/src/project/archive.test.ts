@@ -633,5 +633,35 @@ describe('project archive', () => {
       savedAt: 1,
     });
     expect(() => unpackProjectArchive(badKnifePacked)).toThrow(ImportSafetyError);
+
+    // DXF formats round-trip and unknown format strings fall back to 'gcode' on load
+    const dxfLaserExport = { ...machineExport, laserFormat: 'dxf' as const, fileName: 'plate.dxf' };
+    const dxfLaserPacked = packProjectArchive({
+      document: { ...next, machineExport: dxfLaserExport },
+      savedAt: 1,
+    });
+    expect(unpackProjectArchive(dxfLaserPacked).document.machineExport).toEqual(dxfLaserExport);
+
+    const dxfKnifeExport = { ...knifeExport, knifeFormat: 'dxf' as const, fileName: 'knife.dxf' };
+    const dxfKnifePacked = packProjectArchive({
+      document: { ...next, machineExport: dxfKnifeExport },
+      savedAt: 1,
+    });
+    expect(unpackProjectArchive(dxfKnifePacked).document.machineExport).toEqual(dxfKnifeExport);
+
+    const unknownFormatsPacked = packProjectArchive({
+      document: {
+        ...next,
+        machineExport: {
+          ...machineExport,
+          laserFormat: 'svg' as unknown as 'gcode',
+          knifeFormat: 'plt' as unknown as 'gcode',
+        },
+      },
+      savedAt: 1,
+    });
+    const reopenedUnknown = unpackProjectArchive(unknownFormatsPacked).document.machineExport;
+    expect(reopenedUnknown?.laserFormat).toBe('gcode');
+    expect(reopenedUnknown?.knifeFormat).toBe('gcode');
   });
 });

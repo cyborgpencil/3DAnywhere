@@ -65,6 +65,7 @@ function renderStatusPill(props: SketchScreenProps): ReactElement {
       filletHint={props.filletHint}
       moveOpen={props.moveUi?.open}
       moveHint={props.moveUi?.hint}
+      offsetOpen={props.offsetOpen}
       hatchOpen={props.hatchOpen}
       strokeOutlineOpen={props.strokeOutlineOpen}
       combineRegionsOpen={props.combineRegionsOpen}
@@ -104,6 +105,8 @@ function SketchScreenRails(props: SketchScreenProps): ReactElement {
         onToggleConstraintIcons={props.onToggleConstraintIcons}
         onConstruct={props.onConstruct}
         constructActive={props.constructActive}
+        offsetOpen={props.offsetOpen}
+        onOpenOffset={props.onOpenOffset}
         hatchOpen={props.hatchOpen}
         onOpenHatch={props.onOpenHatch}
         strokeOutlineOpen={props.strokeOutlineOpen}

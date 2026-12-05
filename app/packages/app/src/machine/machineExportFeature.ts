@@ -2,6 +2,7 @@ export {
   ExportMachineDialog,
   ExportMachineOverlay,
   generateDragKnifeHpgl,
+  generateMachineDxf,
   generateMachineGcode,
   generateMachineOutput,
   planMachineExport,

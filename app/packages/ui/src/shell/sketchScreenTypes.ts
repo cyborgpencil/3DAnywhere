@@ -73,6 +73,7 @@ export type SketchScreenProps = Omit<
   readonly holeOpen?: boolean | undefined;
   readonly filletMode?: 'fillet' | 'chamfer' | null | undefined;
   readonly filletHint?: string | undefined;
+  readonly offsetOpen?: boolean | undefined;
   readonly hatchOpen?: boolean | undefined;
   readonly strokeOutlineOpen?: boolean | undefined;
   readonly combineRegionsOpen?: boolean | undefined;
@@ -187,6 +188,7 @@ export type SketchScreenProps = Omit<
   readonly onChamferTap?: (() => void) | undefined;
   readonly onConstruct?: (() => void) | undefined;
   readonly constructActive?: boolean | undefined;
+  readonly onOpenOffset?: (() => void) | undefined;
   readonly onOpenHatch?: (() => void) | undefined;
   readonly onOpenStrokeOutline?: (() => void) | undefined;
   readonly onOpenCombineRegions?: (() => void) | undefined;
