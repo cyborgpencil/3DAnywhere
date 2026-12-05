@@ -99,7 +99,10 @@ export function solveNodeDrag(
   pointId: NodeId,
   targetMm: Vec2Mm,
   solver: SketchSolver,
-  options?: { readonly omitConstraintIds?: ReadonlySet<NodeId> | undefined },
+  options?: {
+    readonly omitConstraintIds?: ReadonlySet<NodeId> | undefined;
+    readonly throttleBlockerSearch?: boolean | undefined;
+  },
 ): SolvedDragResult {
   const fallback = collectFallbackPositions(sketch);
   const currentPt = fallback.positions[pointId] ?? targetMm;
@@ -119,6 +122,7 @@ export function solveNodeDrag(
     constraints,
     dimensions: sketch.dimensions,
     dragTarget: { pointId, targetMm },
+    ...(options?.throttleBlockerSearch === true ? { throttleBlockerSearch: true } : {}),
   });
 
   const positions = res.ok ? res.positions : fallback.positions;
@@ -148,6 +152,7 @@ export function evaluateIdleDrag(
   pointId: NodeId,
   snap: SnapResult,
   solver: SketchSolver,
+  live = false,
 ): EvaluatedIdleDrag {
   if (snap.kind === 'point' && snap.targetId && snap.closesLoop) {
     const targetEnt = sketch.entities[snap.targetId];
@@ -156,6 +161,7 @@ export function evaluateIdleDrag(
       const brokenIds = findConstraintsBrokenByMove(sketch, pointId, targetPos);
       const mergeSolve = solveNodeDrag(sketch, pointId, targetPos, solver, {
         omitConstraintIds: new Set(brokenIds),
+        throttleBlockerSearch: live,
       });
       const solvedTargetPos = mergeSolve.positions[snap.targetId] ?? targetPos;
       const canMerge =
@@ -172,7 +178,9 @@ export function evaluateIdleDrag(
   }
 
   return {
-    solved: solveNodeDrag(sketch, pointId, snap.positionMm, solver),
+    solved: solveNodeDrag(sketch, pointId, snap.positionMm, solver, {
+      throttleBlockerSearch: live,
+    }),
     canMerge: false,
     mergeTargetId: null,
   };

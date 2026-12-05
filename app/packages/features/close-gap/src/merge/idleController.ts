@@ -139,7 +139,8 @@ function buildDragState(
   snap: SnapResult,
   solver: SketchSolver,
 ): IdleNodeDragState {
-  const evaluated = evaluateIdleDrag(sketch, pointId, snap, solver);
+  // Live move: the blocked-move check is throttled (drag end below stays exact).
+  const evaluated = evaluateIdleDrag(sketch, pointId, snap, solver, true);
   return {
     pointId,
     currentMm: evaluated.solved.reachedMm,
