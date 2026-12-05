@@ -43,7 +43,11 @@ function writeLastMachineKind(machine: MachineKind): void {
 }
 
 function normalizedMachineFileName(settings: MachineExportSettings): string {
-  const ext = machineFileExtension(settings.machine, settings.knifeFormat ?? 'gcode');
+  const ext = machineFileExtension(
+    settings.machine,
+    settings.knifeFormat ?? 'gcode',
+    settings.laserFormat ?? 'gcode',
+  );
   const trimmed = (settings.fileName ?? '').trim();
   if (!trimmed) return `bracket${ext}`;
   if (trimmed.toLowerCase().endsWith(ext)) return trimmed;

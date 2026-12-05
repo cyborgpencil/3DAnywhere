@@ -53,6 +53,7 @@ test.describe('wider SVG export', () => {
       await expect(page.getByTestId('svg-export-viewbox')).toContainText('fit to geometry + 2 mm');
 
       await page.getByTestId('svg-export-what-visible').click();
+      await expect(page.getByTestId('svg-export-name')).toHaveValue('untitled.svg');
       await page.getByTestId('svg-export-curves-native').click();
       await page.getByTestId('svg-export-dashed').click();
       await page.getByTestId('svg-export-layers-per-sketch').click();
@@ -70,6 +71,7 @@ test.describe('wider SVG export', () => {
       const downloadPromise = page.waitForEvent('download');
       await page.getByTestId('svg-export-apply').click();
       const download = await downloadPromise;
+      expect(download.suggestedFilename()).toBe('untitled.svg');
       await expect(page.getByTestId('svg-export-dialog')).toHaveCount(0);
 
       const svgPath = testInfo.outputPath('exported.svg');

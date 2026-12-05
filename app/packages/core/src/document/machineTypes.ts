@@ -2,7 +2,10 @@ import type { NodeId } from './ids';
 import type { SketchLayer, SketchLayerIntent } from './layers';
 
 export type MachineKind = 'laser' | 'pen-plotter' | 'drag-knife';
-export type DragKnifeFormat = 'gcode' | 'hpgl';
+export type DragKnifeFormat = 'gcode' | 'hpgl' | 'dxf';
+export type LaserFormat = 'gcode' | 'dxf';
+export type MachineFileExtension = '.gcode' | '.plt' | '.dxf';
+export type ExportFileExtension = MachineFileExtension | '.svg';
 export type MachineController = 'grbl' | 'smoothie' | 'marlin' | 'linuxcnc';
 export type LaserPowerMode = 'm4' | 'm3';
 export type PenLiftMode = 'z' | 'servo';
@@ -35,6 +38,7 @@ export type MachineExportSettings = {
   readonly machine: MachineKind;
   readonly controller: MachineController;
   readonly powerMode: LaserPowerMode;
+  readonly laserFormat?: LaserFormat | undefined;
   readonly kerfMm?: number | undefined;
   readonly penLiftMode: PenLiftMode;
   readonly penUpZMm: number;
@@ -86,33 +90,72 @@ export function defaultLayerSettingFor(
   }
 }
 
-/** Returns the output file extension for the selected machine and drag-knife format. */
+/** Normalizes a laser export format value to `gcode` or `dxf`. */
+export function normalizeLaserFormat(value: unknown): LaserFormat {
+  return value === 'dxf' ? 'dxf' : 'gcode';
+}
+
+/** Normalizes a drag-knife export format value to `gcode`, `hpgl`, or `dxf`. */
+export function normalizeDragKnifeFormat(value: unknown): DragKnifeFormat {
+  if (value === 'hpgl' || value === 'dxf') return value;
+  return 'gcode';
+}
+
+/** Returns true when the active machine and format produce DXF output. */
+export function isMachineDxfFormat(
+  settings: Pick<MachineExportSettings, 'machine' | 'laserFormat' | 'knifeFormat'>,
+): boolean {
+  if (settings.machine === 'drag-knife') return settings.knifeFormat === 'dxf';
+  if (settings.machine === 'laser') return settings.laserFormat === 'dxf';
+  return false;
+}
+
+/** Returns the output file extension for the selected machine and format. */
 export function machineFileExtension(
   machine: MachineKind,
   knifeFormat: DragKnifeFormat = 'gcode',
-): '.gcode' | '.plt' {
-  return machine === 'drag-knife' && knifeFormat === 'hpgl' ? '.plt' : '.gcode';
+  laserFormat: LaserFormat = 'gcode',
+): MachineFileExtension {
+  if (machine === 'drag-knife') {
+    if (knifeFormat === 'hpgl') return '.plt';
+    if (knifeFormat === 'dxf') return '.dxf';
+    return '.gcode';
+  }
+  if (machine === 'laser' && laserFormat === 'dxf') return '.dxf';
+  return '.gcode';
+}
+
+const KNOWN_EXPORT_EXT_RE = /(?:\.(?:3da|gcode|plt|dxf|svg))+$/i;
+
+/** Sanitizes a project or sketch name into a default export filename with `ext`. */
+export function defaultExportFileName(
+  projectName: string | undefined,
+  ext: ExportFileExtension,
+): string {
+  const stripped = (projectName ?? '').trim().replace(KNOWN_EXPORT_EXT_RE, '');
+  const cleaned = stripped
+    .replace(/[^\w.-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .replace(/\.+$/g, '')
+    .toLowerCase();
+  const base = cleaned || 'bracket';
+  return `${base}${ext}`;
 }
 
 /** Sanitizes a project or sketch name into a default `.gcode` filename. */
 export function defaultGcodeFileName(name?: string): string {
-  const cleaned = (name ?? '')
-    .replace(/[^\w.-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .toLowerCase();
-  const base = cleaned || 'bracket';
-  return base.endsWith('.gcode') ? base : `${base}.gcode`;
+  return defaultExportFileName(name, '.gcode');
 }
 
-/** Replaces `.gcode`/`.plt` on a filename with `ext` (falling back to sanitized `fallbackName`). */
+/** Replaces `.gcode`/`.plt`/`.dxf`/`.3da` on a filename with `ext` (falling back to sanitized `fallbackName`). */
 export function swapMachineFileExtension(
   fileName: string | undefined,
-  ext: '.gcode' | '.plt',
+  ext: MachineFileExtension,
   fallbackName?: string,
 ): string {
   const trimmed = (fileName ?? '').trim();
-  const seed = trimmed || defaultGcodeFileName(fallbackName);
-  const stem = seed.replace(/\.(?:gcode|plt)$/i, '') || 'bracket';
+  if (!trimmed) return defaultExportFileName(fallbackName, ext);
+  const stem = trimmed.replace(/(?:\.(?:3da|gcode|plt|dxf))+$/i, '') || 'bracket';
   return `${stem}${ext}`;
 }
 
@@ -130,6 +173,7 @@ export function createDefaultMachineExportSettings(
     machine,
     controller: 'grbl',
     powerMode: 'm4',
+    laserFormat: 'gcode',
     kerfMm: DEFAULT_LASER_KERF_MM,
     penLiftMode: 'z',
     penUpZMm: 5,
@@ -142,7 +186,7 @@ export function createDefaultMachineExportSettings(
     knifeDownZMm: DEFAULT_KNIFE_DOWN_Z_MM,
     knifeUpZMm: DEFAULT_KNIFE_UP_Z_MM,
     order: 'inside-first',
-    fileName: defaultGcodeFileName(projectName),
+    fileName: defaultExportFileName(projectName, '.gcode'),
     layers: layerMap,
   };
 }
@@ -161,18 +205,21 @@ export function reconcileMachineExportSettings(
   for (const layer of layers) {
     nextLayers[layer.id] = saved.layers[layer.id] ?? defaultLayerSettingFor(layer.intent, machine);
   }
-  const knifeFormat = saved.knifeFormat ?? base.knifeFormat;
-  const ext = machineFileExtension(machine, knifeFormat);
+  const laserFormat = normalizeLaserFormat(saved.laserFormat);
+  const knifeFormat = normalizeDragKnifeFormat(saved.knifeFormat);
+  const ext = machineFileExtension(machine, knifeFormat, laserFormat);
+  const typedFile = saved.fileName && saved.fileName.trim() !== '' ? saved.fileName : undefined;
   return {
     ...base,
     ...saved,
     kerfMm: saved.kerfMm ?? base.kerfMm,
+    laserFormat,
     knifeFormat,
     knifeOffsetMm: saved.knifeOffsetMm ?? base.knifeOffsetMm,
     knifeSwivelDeg: saved.knifeSwivelDeg ?? base.knifeSwivelDeg,
     knifeDownZMm: saved.knifeDownZMm ?? base.knifeDownZMm,
     knifeUpZMm: saved.knifeUpZMm ?? base.knifeUpZMm,
-    fileName: saved.fileName || swapMachineFileExtension(base.fileName, ext, projectName),
+    fileName: typedFile ?? defaultExportFileName(projectName, ext),
     layers: nextLayers,
   };
 }

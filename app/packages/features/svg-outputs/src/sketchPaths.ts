@@ -1,6 +1,7 @@
 import {
   defaultLayerSettingFor,
   getSketchLayers,
+  isMachineDxfFormat,
   resolveEntityLayer,
   type MachineExportSettings,
   type NodeId,
@@ -286,8 +287,9 @@ export function planMachineExport(
   const layers = getSketchLayers(sketch);
   const layerOrder = new Map<NodeId, number>(layers.map((layer, idx) => [layer.id, idx]));
 
+  const isDxf = isMachineDxfFormat(settings);
   const splineToleranceMm =
-    settings.machine === 'drag-knife'
+    settings.machine === 'drag-knife' && !isDxf
       ? DRAG_KNIFE_FLATTEN_TOLERANCE_MM
       : DEFAULT_CHORD_TOLERANCE_MM;
   const candidates = [
@@ -319,7 +321,7 @@ export function planMachineExport(
     const kerfed = applyLaserKerfToPaths(sorted, settings.kerfMm);
     finalPaths = kerfed.paths;
     collapsedHoleCount = kerfed.collapsedHoleCount;
-  } else if (settings.machine === 'drag-knife') {
+  } else if (settings.machine === 'drag-knife' && !isDxf) {
     finalPaths = applyDragKnifeToPaths(sorted, settings.knifeOffsetMm, settings.knifeSwivelDeg);
   }
 

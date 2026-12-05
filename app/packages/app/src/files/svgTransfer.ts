@@ -328,7 +328,12 @@ export function commitSvgExport(
   if (view.error || strokeWidthMm === null) return null;
   const fallback =
     view.targets.sketches.length > 1 ? doc.name : (view.targets.sketches[0]?.name ?? 'sketch');
-  const name = svgFileName(draft.fileName.trim() || fallback);
+  const typed = draft.fileName.trim();
+  const name = typed
+    ? typed.toLowerCase().endsWith('.svg')
+      ? typed
+      : `${typed}.svg`
+    : svgFileName(fallback);
   const svg = sketchesToSvg(view.targets.sketches, {
     unit: draft.unit,
     curves: draft.curves,
