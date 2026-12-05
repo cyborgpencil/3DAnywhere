@@ -112,12 +112,23 @@ export {
   type SvgImportOptions,
 } from './svg/svgImport';
 export {
+  DEFAULT_SVG_STROKE_WIDTH_MM,
+  defaultExportScope,
+  exportableSelectedEntityIds,
+  getVisibleSketches,
+  isSketchVisible,
   resolveExportSketch,
+  resolveExportTargets,
   shapesToPreviewSvg,
+  sketchesToSvg,
   sketchToSvg,
   svgFileName,
   type SvgConstructionMode,
+  type SvgExportCurves,
+  type SvgExportLayers,
   type SvgExportOptions,
+  type SvgExportScope,
+  type SvgExportTargets,
   type SvgExportUnit,
 } from './svg/svgExport';
 export { parseSvgPath, type UserCurve, type UserSubpath } from './svg/svgPath';

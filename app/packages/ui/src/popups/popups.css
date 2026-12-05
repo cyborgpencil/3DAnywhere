@@ -1020,6 +1020,30 @@
   width: 480px;
 }
 
+.svg-dialog--export {
+  width: 456px;
+  max-width: calc(100% - 160px);
+}
+
+.svg-dialog__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.svg-dialog__head .svg-dialog__title {
+  margin: 0;
+}
+
+.svg-dialog__count {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
 .svg-dialog__title {
   margin: 0 0 2px;
   font-size: 14px;
@@ -1055,6 +1079,22 @@
 .svg-dialog__scale {
   width: 148px;
   text-align: right;
+}
+
+.svg-dialog__name {
+  width: 176px;
+  text-align: right;
+  cursor: text;
+  user-select: text;
+}
+
+.svg-dialog__stroke {
+  width: 56px;
+}
+
+.svg-dialog__val {
+  color: var(--color-text);
+  font-size: 12px;
 }
 
 .svg-drop {

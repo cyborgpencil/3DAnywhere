@@ -1,19 +1,29 @@
-import { getSketchNode, type ProjectDocument } from '@3da/core';
+import { getSketchNode, type NodeId, type ProjectDocument } from '@3da/core';
 import {
+  DEFAULT_SVG_STROKE_WIDTH_MM,
   commandsForSvgImport,
+  defaultExportScope,
   downloadFile,
+  exportableSelectedEntityIds,
+  getVisibleSketches,
   parseSvgMarkup,
   parsedSvgSize,
   resolveExportSketch,
+  resolveExportTargets,
   shapesToPreviewSvg,
-  sketchToSvg,
+  sketchesToSvg,
   svgFileName,
+  type SvgConstructionMode,
+  type SvgExportCurves,
+  type SvgExportLayers,
+  type SvgExportScope,
+  type SvgExportTargets,
   type SvgExportUnit,
   type SvgUnitName,
 } from '@3da/io';
+import type { SvgChoice } from '@3da/ui';
 import type { AppRuntime } from '../runtime';
 import type { ShowToast } from './projectFileActions';
-import type { SvgChoice } from '@3da/ui';
 
 export type SvgPlace = 'active' | 'new-xy';
 
@@ -23,6 +33,17 @@ export type ImportDraft = {
   readonly unit: SvgUnitName;
   readonly scale: string;
   readonly place: SvgPlace;
+};
+
+export type ExportDraft = {
+  readonly scope: SvgExportScope;
+  readonly selectedNodeId: string | null;
+  readonly fileName: string;
+  readonly unit: SvgExportUnit;
+  readonly curves: SvgExportCurves;
+  readonly construction: SvgConstructionMode;
+  readonly layers: SvgExportLayers;
+  readonly strokeWidth: string;
 };
 
 const UNIT_CHOICES: readonly SvgUnitName[] = ['px', 'mm', 'in', 'pt'];
@@ -128,6 +149,67 @@ export function describeImport(draft: ImportDraft, hasActiveSketch: boolean): Im
   }
 }
 
+export type ExportView = {
+  readonly scope: SvgExportScope;
+  readonly hasActive: boolean;
+  readonly hasVisible: boolean;
+  readonly hasSelection: boolean;
+  readonly targets: SvgExportTargets;
+  readonly summary: string;
+  readonly error: string | undefined;
+};
+
+export function parseStrokeWidthMm(raw: string): number | null {
+  const cleaned = raw
+    .trim()
+    .replace(/\s*mm$/i, '')
+    .trim();
+  if (cleaned === '') return null;
+  const value = Number(cleaned);
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/** Computes resolved targets, summary counts, and validation for the Export SVG dialog. */
+export function describeExport(
+  doc: ProjectDocument,
+  draft: ExportDraft,
+  selectedEntityIds: readonly NodeId[],
+): ExportView {
+  const active = resolveExportSketch(doc, draft.selectedNodeId);
+  const visible = getVisibleSketches(doc);
+  const hasActive = active !== null;
+  const hasVisible = visible.length > 0;
+  const hasSelection = exportableSelectedEntityIds(active, selectedEntityIds).length > 0;
+
+  let scope = draft.scope;
+  if (scope === 'selection' && !hasSelection) {
+    scope = hasActive ? 'active' : 'visible';
+  } else if (scope === 'active' && !hasActive && hasVisible) {
+    scope = 'visible';
+  } else if (scope === 'visible' && !hasVisible && hasActive) {
+    scope = 'active';
+  }
+
+  const targets = resolveExportTargets(doc, {
+    scope,
+    selectedNodeId: draft.selectedNodeId,
+    selectedEntityIds,
+    construction: draft.construction,
+  });
+  const sketchWord = targets.sketchCount === 1 ? 'sketch' : 'sketches';
+  const entityWord = targets.entityCount === 1 ? 'entity' : 'entities';
+  const summary = `${String(targets.sketchCount)} ${sketchWord} · ${String(targets.entityCount)} ${entityWord}`;
+  const strokeWidthMm = parseStrokeWidthMm(draft.strokeWidth);
+  const error =
+    strokeWidthMm === null
+      ? 'Stroke width must be a positive number.'
+      : targets.sketchCount === 0
+        ? 'No sketch available to export.'
+        : undefined;
+
+  return { scope, hasActive, hasVisible, hasSelection, targets, summary, error };
+}
+
 type SaveHandle = {
   createWritable: () => Promise<{
     write: (data: string) => Promise<void>;
@@ -162,26 +244,50 @@ export function commitSvgImport(
 
 export function commitSvgExport(
   runtime: AppRuntime,
-  draft: {
-    readonly sketchId: string;
-    readonly fileName: string;
-    readonly unit: SvgExportUnit;
-    readonly construction: 'omit' | 'dashed';
-  },
+  draft: ExportDraft,
+  selectedEntityIds: readonly NodeId[] = [],
 ): { readonly name: string; readonly svg: string } | null {
-  const sketch = getSketchNode(runtime.store.getDocument(), draft.sketchId);
-  if (!sketch) return null;
-  const name = draft.fileName.trim() || svgFileName(sketch.name);
-  return { name, svg: sketchToSvg(sketch, { unit: draft.unit, construction: draft.construction }) };
+  const doc = runtime.store.getDocument();
+  const view = describeExport(doc, draft, selectedEntityIds);
+  const strokeWidthMm = parseStrokeWidthMm(draft.strokeWidth);
+  if (view.error || strokeWidthMm === null) return null;
+  const fallback =
+    view.targets.sketches.length > 1 ? doc.name : (view.targets.sketches[0]?.name ?? 'sketch');
+  const name = svgFileName(draft.fileName.trim() || fallback);
+  const svg = sketchesToSvg(view.targets.sketches, {
+    unit: draft.unit,
+    curves: draft.curves,
+    construction: draft.construction,
+    layers: draft.layers,
+    strokeWidthMm,
+    entityIds: view.targets.entityIds,
+  });
+  return { name, svg };
 }
 
 export function exportSketchNow(
   runtime: AppRuntime,
   selectedNodeId: string | null,
-): { readonly sketchId: string; readonly fileName: string } | null {
-  const sketch = resolveExportSketch(runtime.store.getDocument(), selectedNodeId);
-  if (!sketch) return null;
-  return { sketchId: sketch.id, fileName: svgFileName(sketch.name) };
+): ExportDraft | null {
+  const doc = runtime.store.getDocument();
+  const active = resolveExportSketch(doc, selectedNodeId);
+  const visible = getVisibleSketches(doc);
+  if (!active && visible.length === 0) return null;
+  const scope = defaultExportScope(doc, selectedNodeId);
+  const baseName =
+    scope === 'visible' && visible.length > 1
+      ? doc.name
+      : ((active ?? visible[0])?.name ?? 'sketch');
+  return {
+    scope,
+    selectedNodeId,
+    fileName: svgFileName(baseName),
+    unit: 'mm',
+    curves: 'native',
+    construction: 'omit',
+    layers: 'per-sketch',
+    strokeWidth: String(DEFAULT_SVG_STROKE_WIDTH_MM),
+  };
 }
 
 function isAbort(error: unknown): boolean {
