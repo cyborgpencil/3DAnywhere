@@ -69,16 +69,42 @@
 }
 
 @media (pointer: coarse) {
+  .selection-bar__label,
+  .selection-bar__kb {
+    display: none;
+  }
+
+  .selection-bar__seg button {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 0 8px;
+  }
+
   .selection-bar__seg button.selection-bar__multi {
     display: inline-flex;
   }
 }
 
-/* Narrow screens: centre the bar under the status pill. */
-@media (max-width: 900px) {
+/* Inner-screen layout (< 1000 px, frame inner-01): right half, top 52 px, 8 px left of the right rail,
+   off the fold crease, in two right-aligned rows (filters, then X-ray and Multi). */
+@media (max-width: 999px) {
   .selection-bar {
-    left: 50%;
+    left: auto;
+    right: calc(var(--rail-inset) + var(--rail-w) + 8px);
     top: 52px;
-    transform: translateX(-50%);
+    transform: none;
+    max-width: calc(
+      100% - var(--fold-x, 50%) - var(--fold-margin, 8px) - var(--rail-inset) - var(--rail-w) - 8px
+    );
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    padding: 4px;
+  }
+
+  .selection-bar__seg {
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 }
