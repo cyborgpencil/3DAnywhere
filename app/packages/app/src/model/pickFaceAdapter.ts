@@ -83,7 +83,7 @@ function activeFeatureIds(
   return active;
 }
 
-/** Resolves the most recent editable feature that produced `solid` (handles Fillet/Chamfer on an Extrude body). */
+/** Resolves the most recent editable feature that produced `solid` (handles Fillet, Chamfer and Hole on an Extrude body). */
 export function resolveBodyEditFeatureId(
   solid: Pick<WorldSolidMesh, 'handleId' | 'featureId'>,
   features?: readonly Feature[],
@@ -112,9 +112,11 @@ export function resolveBodyEditFeatureId(
       const feature = features[i];
       if (
         feature &&
-        feature.kind === 'fillet' &&
         active.has(feature.id) &&
-        feature.edges.some((edge) => edge.featureId === solid.featureId)
+        ((feature.kind === 'fillet' &&
+          feature.edges.some((edge) => edge.featureId === solid.featureId)) ||
+          (feature.kind === 'hole' &&
+            (feature.targetBodyId ?? feature.face.featureId) === solid.featureId))
       ) {
         return feature.id;
       }
