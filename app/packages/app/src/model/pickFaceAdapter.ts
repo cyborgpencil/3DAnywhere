@@ -1,4 +1,5 @@
-import type { CameraState, NodeId, Vec3Mm } from '@3da/core';
+import type { CameraState, Feature, NodeId, Vec3Mm } from '@3da/core';
+import type { FeatureRebuildReport } from '@3da/kernel';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type { SelectionFilterState } from '@3da/ui';
 import type { WorldViewModule } from '../world/worldViewLoader';
@@ -60,10 +61,75 @@ export function pickFacePointAt(
   };
 }
 
+function isEditableFeature(features: readonly Feature[] | undefined, id: NodeId): boolean {
+  if (!features) return true;
+  const feature = features.find((item) => item.id === id);
+  return feature !== undefined && feature.kind !== 'move' && feature.kind !== 'split';
+}
+
+function activeFeatureIds(
+  features: readonly Feature[],
+  featureReports?: readonly FeatureRebuildReport[],
+): Set<NodeId> {
+  if (!featureReports) {
+    return new Set(features.filter((f) => !f.suppressed).map((f) => f.id));
+  }
+  const active = new Set<NodeId>();
+  for (const report of featureReports) {
+    if (!report.skipped && report.status !== 'failed') {
+      active.add(report.featureId);
+    }
+  }
+  return active;
+}
+
+/** Resolves the most recent editable feature that produced `solid` (handles Fillet/Chamfer on an Extrude body). */
+export function resolveBodyEditFeatureId(
+  solid: Pick<WorldSolidMesh, 'handleId' | 'featureId'>,
+  features?: readonly Feature[],
+  featureReports?: readonly FeatureRebuildReport[],
+): NodeId | null {
+  if (solid.featureId === null) {
+    return null;
+  }
+  if (featureReports) {
+    for (let i = featureReports.length - 1; i >= 0; i -= 1) {
+      const report = featureReports[i];
+      if (
+        report &&
+        !report.skipped &&
+        report.status !== 'failed' &&
+        report.handleId === solid.handleId &&
+        isEditableFeature(features, report.featureId)
+      ) {
+        return report.featureId;
+      }
+    }
+  }
+  if (features) {
+    const active = activeFeatureIds(features, featureReports);
+    for (let i = features.length - 1; i >= 0; i -= 1) {
+      const feature = features[i];
+      if (
+        feature &&
+        feature.kind === 'fillet' &&
+        active.has(feature.id) &&
+        feature.edges.some((edge) => edge.featureId === solid.featureId)
+      ) {
+        return feature.id;
+      }
+    }
+  }
+  return solid.featureId;
+}
+
 /** Picks the solid body under `point` and returns its originating featureId (or null). */
 export function pickBodyFeatureIdAt(
   worldView: Pick<WorldViewModule, 'pickWorldSolid'>,
-  args: Omit<PickSolidElementArgs, 'filters'>,
+  args: Omit<PickSolidElementArgs, 'filters'> & {
+    readonly features?: readonly Feature[] | undefined;
+    readonly featureReports?: readonly FeatureRebuildReport[] | undefined;
+  },
 ): NodeId | null {
   const hit = worldView.pickWorldSolid({
     camera: args.camera,
@@ -75,5 +141,9 @@ export function pickBodyFeatureIdAt(
   if (!hit) {
     return null;
   }
-  return args.solids.find((solid) => solid.handleId === hit.handleId)?.featureId ?? null;
+  const solid = args.solids.find((item) => item.handleId === hit.handleId);
+  if (!solid) {
+    return null;
+  }
+  return resolveBodyEditFeatureId(solid, args.features, args.featureReports);
 }

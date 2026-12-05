@@ -398,19 +398,22 @@ band_r = [(40 - R, -25, 0), (40, -25 + R, 0), (40, -25 + R, 12), (40 - R, -25, 1
 bands = ''.join(poly3(b, S7, C7, TQ, .38, TQ, 1.2) for b in (band_top, band_l, band_r))
 hot = ''.join(line3(a, b, S7, C7, TQ, 3.6) for a, b in [e_top, ((-40, -25, 0), (-40, -25, 12)), ((40, -25, 0), (40, -25, 12))])
 hov = line3((40, -25, 12), (40, 13, 12), S7, C7, '#ffffff', 3.0)
+# Panel behaviour v2 (2026-12-05): a fillet changes the existing body, so the live preview is the WHOLE filleted body,
+# translucent turquoise, drawn over the unchanged original (a self-approved guess, DESIGN.md section 15).
+body_tint = ''.join(poly3(ps, S7, C7, TQ, .22, TQ, 1.1) for b in BRACKET for ps, n in b)
 rl = at((0, -25, 12 - R), S7, C7)
 fbody = (
     frow('Radius', '6.00 mm', True)
     + '<div class="row">Type' + seg(['Constant', 'Variable'], 'Constant') + '</div>'
     + '<div class="row">Tangent chain' + seg(['On', 'Off'], 'On') + '</div>'
     + '<div class="res">Edges <b>3 picked</b> · <b>0</b> added by the tangent chain<br>Fails (and keeps the last good solid) if the radius is bigger than the faces it touches.</div>')
-f7 = pg(grid(S7, C7), part_svg('lit', OBLIQUE, S7, C7, solids=BRACKET, grid=False), bands, hot, hov,
+f7 = pg(grid(S7, C7), part_svg('lit', OBLIQUE, S7, C7, solids=BRACKET, grid=False), body_tint, bands, hot, hov,
         label_c(int(rl[0]) - 30, int(rl[1]) + 20, '<span style="color:#ff8a3d;font-weight:700">R 6.00 mm</span>'),
         panel('Part 1 · Extrude 1', 'Fillet 1', fbody),
         sel_part('Edge', left=372),
         *shell2('Bracket · Part · <b>Fillet</b> · 3 edges · type a radius', rail_part(grp='Modify'), None,
                 note(116, 405, 1, '<b>Chamfer</b> uses this same card: Distance instead of Radius, and a Type row: Equal, Two distances, Distance + angle. Shell and Draft follow the same pattern; Hole has its own frame (solid-09).', 255),
-                note(900, 190, 2, 'Pick edges with the Edge filter on (shown). Shift+click adds, Ctrl+click toggles. Picked edges are turquoise; the hovered edge is white. The tinted bands preview the rounds.', 250),
+                note(900, 190, 2, 'Pick edges with the Edge filter on (shown). Shift+click adds, Ctrl+click toggles. Picked edges are turquoise; the hovered edge is white. The whole filleted body previews translucent turquoise over the unchanged original; the bands mark the rounds. Enter / OK applies, Esc cancels.', 250),
                 note(900, 340, 3, 'The fillet stores its edges as "feature + role" references. If an earlier edit makes one vanish, the Fillet row shows an error and you re-pick (AGENTS §2 step 4).', 250)))
 FRAMES['solid-07-fillet-panel'] = f7
 
