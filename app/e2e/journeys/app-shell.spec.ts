@@ -76,6 +76,44 @@ async function verifyDesktopEditExtras(page: Page, harness: HarnessClient): Prom
   expect(afterCount).toBeGreaterThan(beforeCount);
 }
 
+/** Mirrors `computeShellScale` in packages/ui/src/shell/layout.ts. */
+function shellScaleFor(vp: { width: number; height: number }): string {
+  if (vp.width <= 1600 || vp.height <= 960) return '1';
+  const raw = Math.min(vp.width / 1600, vp.height / 960);
+  return String(Math.round(Math.min(1.5, Math.max(1, raw)) * 100) / 100);
+}
+
+type NamedBox = { id: string; box: { x: number; y: number; width: number; height: number } | null };
+
+/**
+ * Bounding boxes of the named test ids after a viewport change has fully landed. The shell scale
+ * comes from a ResizeObserver, so it re-renders a frame or more after `setViewportSize` (on a slow
+ * runner at 2560x1600 the first frame is still blank ~90 ms later); reading the boxes straight away
+ * measured that half-applied layout and flaked. Wait for the scale to match the viewport, then for
+ * two identical reads in a row.
+ */
+async function settledBoxes(page: Page, ids: string[], scale: string): Promise<NamedBox[]> {
+  await expect(page.getByTestId('app-shell')).toHaveAttribute('data-shell-scale', scale);
+  const read = async (): Promise<NamedBox[]> =>
+    Promise.all(ids.map(async (id) => ({ id, box: await page.getByTestId(id).boundingBox() })));
+  let prev = JSON.stringify(await read());
+  let latest: NamedBox[] = [];
+  await expect
+    .poll(
+      async () => {
+        await page.waitForTimeout(100);
+        latest = await read();
+        const now = JSON.stringify(latest);
+        const same = now === prev;
+        prev = now;
+        return same;
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(true);
+  return latest;
+}
+
 async function verifyDesktopShell(
   page: Page,
   driver: InputDriver,
@@ -227,9 +265,7 @@ async function verifyDesktopShell(
   ]) {
     await page.setViewportSize(vp);
     const vpLabel = `${String(vp.width)}x${String(vp.height)}`;
-    const boxes = await Promise.all(
-      checkBoxes.map(async (id) => ({ id, box: await page.getByTestId(id).boundingBox() })),
-    );
+    const boxes = await settledBoxes(page, checkBoxes, shellScaleFor(vp));
     for (let i = 0; i < boxes.length; i += 1) {
       const a = boxes[i];
       expect(a?.box).not.toBeNull();
