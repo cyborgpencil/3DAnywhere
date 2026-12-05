@@ -231,4 +231,39 @@ describe('pickBodyFeatureIdAt (body double-click mapping)', () => {
       ),
     ).toBe('ex-1');
   });
+
+  it('resolves a Split result body (.A or .B) to the Split row, and a suppressed Split to the result id', () => {
+    const split: Feature = {
+      id: 'sp-1',
+      name: 'Split 1',
+      suppressed: false,
+      kind: 'split',
+      bodyId: 'ex-1',
+      tool: { kind: 'plane', plane: 'YZ', offsetMm: 10 },
+      keep: 'both',
+    };
+    const report = (featureId: string, handleId: string | null): FeatureRebuildReport => ({
+      featureId,
+      status: 'ok',
+      skipped: false,
+      cached: false,
+      handleId,
+      volumeMm3: 1000,
+    });
+    expect(
+      resolveBodyEditFeatureId(
+        { handleId: 'h-a', featureId: 'sp-1.A' },
+        [split],
+        [report('sp-1', 'h-x')],
+      ),
+    ).toBe('sp-1');
+    expect(resolveBodyEditFeatureId({ handleId: 'h-b', featureId: 'sp-1.B' }, [split])).toBe(
+      'sp-1',
+    );
+    expect(
+      resolveBodyEditFeatureId({ handleId: 'h-a', featureId: 'sp-1.A' }, [
+        { ...split, suppressed: true },
+      ]),
+    ).toBe('sp-1.A');
+  });
 });

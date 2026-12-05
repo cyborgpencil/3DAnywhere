@@ -20,6 +20,10 @@ function useModelRebuildState(model: AppRuntime['model']) {
     model.rebuild.subscribe,
     model.rebuild.getToolPreviewMeshes,
   );
+  const externalToolPreview = useSyncExternalStore(
+    model.externalToolPreview.subscribe,
+    model.externalToolPreview.get,
+  );
   const lastResult = useSyncExternalStore(model.rebuild.subscribe, model.rebuild.getLastResult);
   const previewResult = useSyncExternalStore(
     model.rebuild.subscribe,
@@ -32,6 +36,7 @@ function useModelRebuildState(model: AppRuntime['model']) {
     meshes,
     preview,
     toolPreview,
+    externalToolPreview,
     lastResult,
     previewResult,
     previewError,

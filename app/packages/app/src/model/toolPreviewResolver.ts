@@ -29,6 +29,11 @@ export type PartToolSessionsPreviewInput = {
     readonly editingFeatureId: NodeId | null;
     readonly toolPreviewTone: ToolPreviewTone | null;
   };
+  readonly split: {
+    readonly open: boolean;
+    readonly editingFeatureId: NodeId | null;
+    readonly toolPreviewTone: ToolPreviewTone | null;
+  };
 };
 
 /** Returns the first active tool-preview session (at most one Part panel is open at a time). */
@@ -62,6 +67,11 @@ export function activeToolPreviewFromPartSessions(
       open: sessions.hole.draft !== null,
       editingFeatureId: sessions.hole.editingFeatureId,
       tone: sessions.hole.toolPreviewTone,
+    },
+    {
+      open: sessions.split.open,
+      editingFeatureId: sessions.split.editingFeatureId,
+      tone: sessions.split.toolPreviewTone,
     },
   ]);
 }

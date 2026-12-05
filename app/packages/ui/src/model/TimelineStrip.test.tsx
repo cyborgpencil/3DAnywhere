@@ -96,7 +96,7 @@ describe('TimelineStrip row name', () => {
     expect(name?.getAttribute('data-tooltip')).toBe('Revolve 1: Profile crosses the axis');
   });
 
-  it('re-edits editable rows on double-click and ignores move/split rows and action buttons', () => {
+  it('re-edits editable rows (including Split) on double-click and ignores move rows and action buttons', () => {
     const features = [
       { id: 'ex-1', kind: 'extrude', name: 'Extrude 1', suppressed: false },
       { id: 'cut-1', kind: 'cut', name: 'Cut 1', suppressed: false },
@@ -116,8 +116,11 @@ describe('TimelineStrip row name', () => {
     expect(onEdit).toHaveBeenCalledTimes(2);
 
     dblClick(byTestId(el, 'timeline-item-mv-1'));
-    dblClick(byTestId(el, 'timeline-item-sp-1'));
     dblClick(byTestId(el, 'timeline-suppress-ex-1'));
     expect(onEdit).toHaveBeenCalledTimes(2);
+
+    dblClick(byTestId(el, 'timeline-item-sp-1'));
+    expect(onEdit).toHaveBeenCalledWith('sp-1');
+    expect(onEdit).toHaveBeenCalledTimes(3);
   });
 });

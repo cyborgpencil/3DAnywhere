@@ -64,7 +64,7 @@ export function pickFacePointAt(
 function isEditableFeature(features: readonly Feature[] | undefined, id: NodeId): boolean {
   if (!features) return true;
   const feature = features.find((item) => item.id === id);
-  return feature !== undefined && feature.kind !== 'move' && feature.kind !== 'split';
+  return feature !== undefined && feature.kind !== 'move';
 }
 
 function activeFeatureIds(
@@ -83,7 +83,7 @@ function activeFeatureIds(
   return active;
 }
 
-/** Resolves the most recent editable feature that produced `solid` (handles Fillet, Chamfer and Hole on an Extrude body). */
+/** Resolves the most recent editable feature that produced `solid` (handles Fillet, Chamfer, Hole and Split on an Extrude body). */
 export function resolveBodyEditFeatureId(
   solid: Pick<WorldSolidMesh, 'handleId' | 'featureId'>,
   features?: readonly Feature[],
@@ -113,8 +113,10 @@ export function resolveBodyEditFeatureId(
       if (
         feature &&
         active.has(feature.id) &&
-        ((feature.kind === 'fillet' &&
-          feature.edges.some((edge) => edge.featureId === solid.featureId)) ||
+        ((feature.kind === 'split' &&
+          (solid.featureId === `${feature.id}.A` || solid.featureId === `${feature.id}.B`)) ||
+          (feature.kind === 'fillet' &&
+            feature.edges.some((edge) => edge.featureId === solid.featureId)) ||
           (feature.kind === 'hole' &&
             (feature.targetBodyId ?? feature.face.featureId) === solid.featureId))
       ) {

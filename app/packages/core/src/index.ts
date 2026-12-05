@@ -279,6 +279,7 @@ export {
   suppressFeatureCommand,
   updateBooleanFeatureCommand,
   updateFeatureCommand,
+  updateSplitFeatureCommand,
   type FeatureUpdatePatch,
   type GeometryFeaturePatch,
 } from './commands/featureCommands';

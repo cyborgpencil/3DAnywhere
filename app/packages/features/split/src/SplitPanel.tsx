@@ -40,6 +40,8 @@ export type SplitPanelProps = {
   readonly editingFieldKey: string | null;
   readonly editingBuffer: string;
   readonly canApply: boolean;
+  /** Re-editing an existing Split: the body and Keep side are fixed, only plane and offset change. */
+  readonly editing?: boolean | undefined;
   readonly showKeypadButton?: boolean | undefined;
   readonly padVisible?: boolean | undefined;
   readonly onTogglePad?: (() => void) | undefined;
@@ -84,6 +86,12 @@ const KEEP_OPTIONS: readonly DialogSegmentedOption[] = [
   { value: 'b', label: 'B', testId: 'split-keep-b' },
 ];
 
+const KEEP_OPTIONS_LOCKED: readonly DialogSegmentedOption[] = KEEP_OPTIONS.map((opt) => ({
+  ...opt,
+  disabled: true,
+  tooltip: 'Keep: fixed after Split',
+}));
+
 function formatVolMm3(volumeMm3: number | null): string {
   if (volumeMm3 === null || !Number.isFinite(volumeMm3)) {
     return '—';
@@ -94,10 +102,12 @@ function formatVolMm3(volumeMm3: number | null): string {
 function BodyPickerRow({
   bodies,
   bodyId,
+  locked,
   onSelectBody,
 }: {
   readonly bodies: readonly SplitBodyOption[];
   readonly bodyId: NodeId;
+  readonly locked: boolean;
   readonly onSelectBody: (id: NodeId) => void;
 }): ReactElement {
   return (
@@ -112,6 +122,7 @@ function BodyPickerRow({
               type="button"
               className={`split-pk${selected ? ' split-pk--sel' : ''}`}
               aria-pressed={selected}
+              disabled={locked}
               data-testid={`split-body-${body.id}`}
               onClick={() => {
                 onSelectBody(body.id);
@@ -270,6 +281,7 @@ export function SplitPanel(props: SplitPanelProps): ReactElement {
       <BodyPickerRow
         bodies={props.bodies}
         bodyId={props.bodyId}
+        locked={Boolean(props.editing)}
         onSelectBody={props.onSelectBody}
       />
       <div className="split-blk">Splitting tool</div>
@@ -293,7 +305,7 @@ export function SplitPanel(props: SplitPanelProps): ReactElement {
       <DialogSegmentedRow
         label="Keep"
         testId="split-keep"
-        options={KEEP_OPTIONS}
+        options={props.editing ? KEEP_OPTIONS_LOCKED : KEEP_OPTIONS}
         selectedValue={props.keep}
         onSelect={(val) => {
           if (val === 'both' || val === 'a' || val === 'b') props.onKeep(val);

@@ -85,7 +85,7 @@ function TimelineActions(props: {
         event.stopPropagation();
       }}
     >
-      {feature.kind === 'move' || feature.kind === 'split' ? null : (
+      {feature.kind === 'move' ? null : (
         <ActionButton
           testId={`timeline-edit-${feature.id}`}
           label="Edit"
@@ -141,7 +141,7 @@ export function TimelineStrip(props: TimelineStripProps): ReactElement | null {
           featStatus && (featStatus.status === 'warning' || featStatus.status === 'failed')
             ? featStatus
             : null;
-        const editable = feature.kind !== 'move' && feature.kind !== 'split';
+        const editable = feature.kind !== 'move';
         return (
           <div
             key={feature.id}

@@ -119,4 +119,121 @@ test.describe('split body journey', () => {
       await driver.dispose();
     }
   });
+
+  test('panel v2: whole-body preview, Esc discards, Enter applies and returns to Select, double-click re-edits the Split', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse only journey.');
+    test.setTimeout(540_000);
+    await page.goto('/');
+    const driver = await createInputDriver(page, testInfo);
+    const harness = createHarnessClient(page);
+    try {
+      await harness.reset({ deterministicIds: true, withActiveSketch: true });
+      await harness.startKernel();
+      await waitForKernel(page);
+
+      // A 40 x 30 x 10 mm box (12000 mm^3) centred on the origin, so the default YZ + 0 plane cuts it.
+      await page.getByTestId('rail-tool-sketch.rect').click();
+      await driver.tap({ dx: -80, dy: 60 });
+      await driver.tap({ dx: 80, dy: -60 });
+      await page.getByTestId('tool-popup-apply').click();
+      await page.getByTestId('mode-dropdown').click();
+      await page.getByTestId('mode-part').click();
+      await page.getByTestId('rail-part-extrude').click();
+      await applyExtrudeAndClose(page);
+      await expectShapeCountAndSum(harness, 1, 12_000);
+
+      const canvas = page.getByTestId('world-view-canvas');
+      const featureNames = async (): Promise<string[]> => {
+        const doc = await harness.readDocument();
+        const comp = doc.nodes[doc.activeComponentId];
+        return comp?.kind === 'component' ? comp.features.map((f) => f.name) : [];
+      };
+      const volumes = async (): Promise<number[]> =>
+        ((await harness.readHarnessState()).model?.shapes ?? [])
+          .map((s) => Math.round(s.volumeMm3))
+          .sort((a, b) => a - b);
+
+      // No tool open: no overlay. Opening Split previews the whole result (both pieces) see-through.
+      await expect(canvas).toHaveAttribute('data-tool-preview', 'none');
+      await page.keyboard.press('x');
+      await expect(page.getByTestId('split-panel')).toBeVisible();
+      await expect(page.getByTestId('split-apply')).toBeEnabled();
+      await expect(canvas).toHaveAttribute('data-tool-preview', 'add', { timeout: 60_000 });
+      await expect(canvas).toHaveAttribute('data-tool-preview-meshes', '2', { timeout: 60_000 });
+
+      // Esc discards: panel closes, overlay gone, no Split row, still one 12000 mm^3 solid.
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('split-panel')).toHaveCount(0);
+      await expect(canvas).toHaveAttribute('data-tool-preview', 'none');
+      await expect(canvas).toHaveAttribute('data-tool-preview-meshes', '0');
+      expect(await featureNames()).toEqual(['Extrude 1']);
+      await expectShapeCountAndSum(harness, 1, 12_000);
+
+      // Offset 5 + Enter applies one Split, closes the panel, and Select is the active tool.
+      await page.keyboard.press('x');
+      await page.getByTestId('split-offset').click();
+      await enterNumericValue(page, 'mouse', '5', 'apply');
+      await expect(page.getByTestId('split-panel')).toHaveCount(0, { timeout: 60_000 });
+      await expect(page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'true');
+      await expect(canvas).toHaveAttribute('data-tool-preview', 'none');
+      await expectShapeCountAndSum(harness, 2, 12_000);
+      expect(await volumes()).toEqual([4500, 7500]);
+      expect(await featureNames()).toEqual(['Extrude 1', 'Split 1']);
+
+      // Double-click the Split row re-edits it: Body and Keep are fixed, the preview returns, Esc keeps the row.
+      const doc = await harness.readDocument();
+      const comp = doc.nodes[doc.activeComponentId];
+      const splitId = comp?.kind === 'component' ? comp.features[1]?.id : undefined;
+      if (!splitId) throw new Error('missing Split 1');
+      const openRow = async (): Promise<void> => {
+        if (!(await page.getByTestId('timeline-strip').isVisible())) {
+          await page.getByTestId('rail-features').click();
+        }
+        await page.getByTestId(`timeline-item-${splitId}`).dblclick();
+        await expect(page.getByTestId('split-panel')).toBeVisible();
+      };
+      await openRow();
+      await expect(page.getByTestId('split-keep-a')).toBeDisabled();
+      await expect(page.getByTestId('split-offset')).toContainText('5');
+      await expect(canvas).toHaveAttribute('data-tool-preview', 'add', { timeout: 60_000 });
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('split-panel')).toHaveCount(0);
+      await expect(canvas).toHaveAttribute('data-tool-preview', 'none');
+      expect(await featureNames()).toEqual(['Extrude 1', 'Split 1']);
+      expect(await volumes()).toEqual([4500, 7500]);
+
+      // Double-click a piece in the 3D view re-edits the Split too (not the Extrude under it).
+      const canvasBox = await canvas.boundingBox();
+      if (!canvasBox) throw new Error('world-view-canvas missing boundingBox');
+      await page.mouse.dblclick(
+        canvasBox.x + canvasBox.width / 2 + 30,
+        canvasBox.y + canvasBox.height / 2 - 25,
+      );
+      await expect(page.getByTestId('split-panel')).toBeVisible();
+      await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('split-panel')).toHaveCount(0);
+      expect(await featureNames()).toEqual(['Extrude 1', 'Split 1']);
+
+      // Re-edit the offset to 10: one update (no new row), the pieces become 3000 + 9000 mm^3.
+      await openRow();
+      await page.getByTestId('split-offset').click();
+      await enterNumericValue(page, 'mouse', '10', 'apply');
+      await expect(page.getByTestId('split-panel')).toHaveCount(0, { timeout: 60_000 });
+      expect(await featureNames()).toEqual(['Extrude 1', 'Split 1']);
+      await expectShapeCountAndSum(harness, 2, 12_000);
+      expect(await volumes()).toEqual([3000, 9000]);
+
+      // Undo reverts only the offset edit (back to 4500 + 7500), then the Split itself.
+      await page.keyboard.press('Control+z');
+      await expect.poll(volumes, { timeout: 60_000 }).toEqual([4500, 7500]);
+      await page.keyboard.press('Control+z');
+      await expectShapeCountAndSum(harness, 1, 12_000);
+      expect(await featureNames()).toEqual(['Extrude 1']);
+    } finally {
+      await driver.dispose();
+    }
+  });
 });

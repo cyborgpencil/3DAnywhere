@@ -302,6 +302,11 @@ function createFeatureEditor(
     pad.clearPad();
     split.cancelSplit();
     setOpenMenu('none');
+    const feature = modelUi.timeline.features.find((item) => item.id === featureId);
+    if (feature?.kind === 'split') {
+      split.openSplit(feature);
+      return;
+    }
     modelUi.timeline.onEdit(featureId);
   };
 }

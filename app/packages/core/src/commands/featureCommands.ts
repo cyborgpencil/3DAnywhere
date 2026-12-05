@@ -7,6 +7,7 @@ import type {
   Feature,
   FilletFeature,
   HoleFeature,
+  SplitFeature,
   ProjectDocument,
   RevolveFeature,
   RollbackTarget,
@@ -188,6 +189,23 @@ export function updateBooleanFeatureCommand(
       kind: 'boolean',
       toolBodyIds: [...tools],
     };
+  });
+}
+
+/** Replaces the plane of an existing Split feature; the body and Keep side stay fixed (they decide the result bodies). */
+export function updateSplitFeatureCommand(
+  componentId: NodeId,
+  featureId: NodeId,
+  patch: { readonly tool: SplitFeature['tool'] },
+): Command {
+  return createCommand('feature.updateSplit', 'Update Split', (draft) => {
+    const component = requireComponent(draft, componentId);
+    const index = featureIndex(component, featureId);
+    const current = component.features[index];
+    if (current?.kind !== 'split') {
+      throw new Error(`Feature "${featureId}" is not a Split feature.`);
+    }
+    component.features[index] = { ...current, tool: { ...patch.tool } };
   });
 }
 

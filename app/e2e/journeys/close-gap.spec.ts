@@ -405,6 +405,11 @@ test.describe('close-gap Option A drag-merge and solver-driven node drag journey
       await page.getByTestId('mode-dropdown').click();
       await page.getByTestId('mode-part').click();
       await expect(page.getByTestId('rail-part-extrude')).toBeEnabled();
+      // The 3D engine starts on entering Part and owns the status pill until it is ready; the drag
+      // checks below read the pill, so wait for the engine (slow on a loaded machine).
+      await expect(page.getByTestId('app-shell')).toHaveAttribute('data-kernel-status', 'ready', {
+        timeout: 120_000,
+      });
 
       const isDesktopMouse = testInfo.project.name === 'desktop-mouse';
       await verifyRectangleCornerDrag(page, driver, harness, isDesktopMouse);

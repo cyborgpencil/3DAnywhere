@@ -11,6 +11,7 @@ import {
   type ProjectDocument,
   type SplitFeature,
   type SplitKeep,
+  updateSplitFeatureCommand,
 } from '@3da/core';
 import type { SplitDraft } from './manifest';
 
@@ -112,4 +113,19 @@ export function applySplitDraft(
   });
   const ok = store.dispatchBatch(`Add ${name}`, commands);
   return ok ? { featureId, bodyNodeIds, resultIds } : null;
+}
+
+/** Updates the plane and offset of an existing Split in one undoable step; body and Keep stay fixed. */
+export function applySplitEdit(
+  store: DocumentStore,
+  featureId: NodeId,
+  draft: SplitDraft,
+): boolean {
+  if (!Number.isFinite(draft.offsetMm)) return false;
+  const doc = store.getDocument();
+  return store.dispatch(
+    updateSplitFeatureCommand(doc.activeComponentId, featureId, {
+      tool: { kind: 'plane', plane: draft.plane, offsetMm: draft.offsetMm },
+    }),
+  );
 }

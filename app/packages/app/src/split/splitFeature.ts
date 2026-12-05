@@ -1,6 +1,7 @@
 export {
   SplitPanel,
   applySplitDraft,
+  applySplitEdit,
   buildSplitFeature,
   defaultSplitDraft,
   type SplitBodyOption,

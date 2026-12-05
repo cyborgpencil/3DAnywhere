@@ -367,28 +367,19 @@ FRAMES['solid-05-sketch-on-face-active'] = f5
 S6, C6 = 4.2, (690, 430)
 O6 = (-40, -25, 0)
 bracket_cells = {(i, j, 0) for i in range(8) for j in range(5)} | {(i, 4, k) for i in range(8) for k in (1, 2, 3)}
-tintf = lambda cell: (TQ, .30) if cell[0] < 5 else (OR, .30)
-SPLIT_X = 10
-sp_plane = [(SPLIT_X, -34, -6), (SPLIT_X, 34, -6), (SPLIT_X, 34, 50), (SPLIT_X, -34, 50)]
-hn = at((SPLIT_X, 0, 22), S6, C6)
-hand = line3((SPLIT_X, 0, 22), (SPLIT_X + 22, 0, 22), S6, C6, OR, 2.4, arrow=False)
-lA = at((-22, -25, 10), S6, C6)
-lB = at((34, -25, 10), S6, C6)
+tintf = lambda cell: (TQ, .30)  # built: one whole-result tone, A and B alike
 sbody = (
     '<div class="blk">Body to split</div>' + pick('Body 1', TQ)
     + '<div class="blk">Splitting tool</div>' + fseg(['Plane', 'Face', 'Body'], 'Plane')
     + frow('Plane', 'YZ ▾') + frow('Offset', '10.00 mm', True)
     + '<div class="row">Keep' + seg(['Both', 'A', 'B'], 'Both') + '</div>'
     + f'<div class="res">Bodies <b>1 → 2</b><br><b style="color:#2ec4c6">A</b> {sum(1 for c_ in bracket_cells if c_[0] < 5)*1000:,} mm³ · <b style="color:#ff8a3d">B</b> {sum(1 for c_ in bracket_cells if c_[0] >= 5)*1000:,} mm³</div>')
-f6 = pg(grid(S6, C6), vox_svg(bracket_cells, CELL, O6, S6, C6, tint=tintf), poly3(sp_plane, S6, C6, TQ, .10, TQ, 1.6), hand,
-        label_c(int(hn[0]) + 40, int(hn[1]) - 40, '<span style="color:#ff8a3d;font-weight:700">10.00 mm</span> from YZ'),
-        label_c(int(lA[0]) - 90, int(lA[1]) + 12, 'Body 1 · <b style="color:#2ec4c6">A</b>'),
-        label_c(int(lB[0]) + 10, int(lB[1]) + 18, 'Body 1 · <b style="color:#ff8a3d">B</b>', OR),
+f6 = pg(grid(S6, C6), vox_svg(bracket_cells, CELL, O6, S6, C6, tint=tintf),
         panel('Part 1', 'Split 1', sbody),
         *shell2('Bracket · Part · <b>Split body</b> · Plane · YZ + 10.00 mm', rail_part(on='Split'), None,
-                note(116, 450, 1, 'The tool can be a plane (base, construction or typed offset), a planar or curved face, or another body. Face and Body tools extend past their edge by default, with an Extend toggle in the card.', 255),
-                note(900, 190, 2, 'The two sides are tinted for the preview only: A turquoise, B orange. After ✓ OK both are ordinary bodies named Body 1 and Body 1 (2), listed in the Outliner.', 240),
-                note(900, 370, 3, 'Drag the orange arrow to move the plane, or type the offset. Keep A or B removes the other side instead (one undo step).', 235)))
+                note(116, 450, 1, 'Plane is built (base planes XY / XZ / YZ plus a typed offset); Face and Body stay dimmed (coming later). A plane that misses the body shows an error and blocks OK.', 255),
+                note(900, 190, 2, 'Both pieces preview together as a translucent turquoise ghost over the unchanged body. After ✓ OK both are ordinary bodies named Body 1 and Body 1 (2), listed in the Outliner. Enter / OK applies and returns to Select; Esc discards with no timeline row.', 240),
+                note(900, 370, 3, 'Type the offset. Keep A or B removes the other side instead (one undo step). Double-click the Split row or a piece to edit it again: only Plane and Offset change; Body and Keep are fixed.', 235)))
 FRAMES['solid-06-split-body'] = f6
 
 # ================= 07: Fillet (Chamfer shares the panel) =================

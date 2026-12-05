@@ -365,7 +365,11 @@ test('loads the built PWA app shell with v2 chrome, About/licence, and desktop l
     await page.getByTestId('mode-part').click();
     await expect(page.getByTestId('mode-dropdown')).toHaveText('Part');
     await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'part');
-    await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Part 1 · Select');
+    // Entering Part starts the 3D engine; the pill reads "Starting 3D engine…" until it is up, which
+    // can take far longer than 5 s on a loaded machine (the default-workers flake), so wait for it.
+    await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Part 1 · Select', {
+      timeout: 120_000,
+    });
     await expect(page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('rail-part-extrude')).toBeVisible();
 

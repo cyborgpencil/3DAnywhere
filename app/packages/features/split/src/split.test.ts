@@ -26,7 +26,7 @@ import {
   loadSplitFeature,
   type SplitFeatureModule,
 } from '../../../app/src/split/splitFeatureLoader';
-import { applySplitDraft, defaultSplitDraft } from './index';
+import { applySplitDraft, applySplitEdit, defaultSplitDraft } from './index';
 
 function makeIdGen(prefix = 'id') {
   let n = 0;
@@ -228,6 +228,31 @@ describe('Split body feature', () => {
     expect(keepB?.resultIds).toEqual([`${keepB?.featureId ?? ''}.B`]);
     expect(applySplitDraft(store, defaultSplitDraft('', 'YZ', 10), nextId)).toBeNull();
     expect(applySplitDraft(store, defaultSplitDraft('ex-1', 'YZ', Number.NaN), nextId)).toBeNull();
+  });
+
+  it('re-edits a Split plane and offset in one undo step without touching its bodies', () => {
+    const { store, componentId, nextId } = seedBoxDoc();
+    const draft = { bodyId: 'ex-1', plane: 'YZ' as const, offsetMm: 10, keep: 'both' as const };
+    const applied = applySplitDraft(store, draft, nextId);
+    const featureId = applied?.featureId ?? '';
+    const bodiesBefore = bodiesIn(store.getDocument()).map((b) => b.id);
+    const depth = store.getHistorySnapshot().undoDepth;
+
+    expect(applySplitEdit(store, featureId, { ...draft, plane: 'XZ', offsetMm: 5 })).toBe(true);
+    expect(store.getHistorySnapshot().undoDepth).toBe(depth + 1);
+    const row = getComponentNode(store.getDocument(), componentId)?.features.find(
+      (f): f is SplitFeature => f.id === featureId,
+    );
+    expect(row?.tool).toEqual({ kind: 'plane', plane: 'XZ', offsetMm: 5 });
+    expect(row?.keep).toBe('both');
+    expect(bodiesIn(store.getDocument()).map((b) => b.id)).toEqual(bodiesBefore);
+
+    expect(store.undo()).toBe('document');
+    const undone = getComponentNode(store.getDocument(), componentId)?.features.find(
+      (f): f is SplitFeature => f.id === featureId,
+    );
+    expect(undone?.tool).toEqual({ kind: 'plane', plane: 'YZ', offsetMm: 10 });
+    expect(applySplitEdit(store, featureId, { ...draft, offsetMm: Number.NaN })).toBe(false);
   });
 
   it('replays FakeKernel splits (A + B = original, .A/.B ids, keep a/b, miss error, suppress)', async () => {

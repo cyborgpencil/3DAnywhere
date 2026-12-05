@@ -486,7 +486,14 @@ export function useModelWorkspace(
     imported,
     committedSolids,
     previewSolids,
-    sessions,
+    {
+      ...sessions,
+      split: {
+        open: s.externalToolPreview !== null,
+        editingFeatureId: s.externalToolPreview?.editingFeatureId ?? null,
+        toolPreviewTone: s.externalToolPreview?.tone ?? null,
+      },
+    },
   );
   const canHole =
     solids.some((solid) => solid.featureId !== null) ||

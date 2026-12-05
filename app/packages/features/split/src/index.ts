@@ -8,6 +8,7 @@ export {
 } from './manifest';
 export {
   applySplitDraft,
+  applySplitEdit,
   buildSplitFeature,
   defaultSplitDraft,
   nextSplitFeatureName,

@@ -2,10 +2,16 @@ import type { DocumentStore } from '@3da/core';
 import type { Kernel } from '@3da/kernel';
 import { createRebuildController, type RebuildController } from './rebuildController';
 import { createModelKernel, type ModelKernelHandle } from './createModelKernel';
+import {
+  createExternalToolPreviewStore,
+  type ExternalToolPreviewStore,
+} from './externalToolPreviewStore';
 
 export type AppModelRuntime = {
   readonly kernelHandle: ModelKernelHandle;
   readonly rebuild: RebuildController;
+  /** Tool-body overlay request from Part tools that live outside the model workspace (Split). */
+  readonly externalToolPreview: ExternalToolPreviewStore;
 };
 
 export type AttachAppModelOptions = {
@@ -25,5 +31,6 @@ export function attachAppModel(
   return {
     kernelHandle,
     rebuild: createRebuildController(store, kernelHandle.kernel),
+    externalToolPreview: createExternalToolPreviewStore(),
   };
 }

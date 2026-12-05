@@ -127,7 +127,7 @@ const PART_TOOLS: readonly PartTool[] = [
       await page.keyboard.press('x');
       await expect(page.getByTestId('split-apply')).toBeEnabled();
     },
-    cells: NEXT,
+    cells: { 'live-preview': 'built', 'apply-closes-select': 'built', 'esc-cancels': 'built' },
   },
   {
     id: 'boolean',
