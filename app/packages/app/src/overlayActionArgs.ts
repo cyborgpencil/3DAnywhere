@@ -6,7 +6,7 @@ import { isRevolvePadInvalid } from './revolve/revolveNumberPad';
 import { buildMoveActionBindings } from './model/composeModelScreen';
 import type { ModelWorkspace } from './model/useModelWorkspace';
 import type { MoveSession } from './move/useMoveSession';
-import type { HatchSession } from './machine/useHatchSession';
+import type { ArtworkSessions } from './machine/artworkSessions';
 import { buildSplitActionBindings } from './split/splitWiring';
 import type { SplitSession } from './split/useSplitSession';
 import type { OutlinerWorkspace } from './outliner/useOutliner';
@@ -106,7 +106,7 @@ function overlayCommandHandlers(
     readonly aux: ReturnType<typeof useSketchAuxTools>;
     readonly move: MoveSession;
     readonly split: SplitSession;
-    readonly hatch?: HatchSession | undefined;
+    readonly artwork?: ArtworkSessions | undefined;
     readonly machineExportOpen?: boolean | undefined;
     readonly onOpenMachineExport?: (() => void) | undefined;
     readonly onCloseMachineExport?: (() => void) | undefined;
@@ -137,11 +137,16 @@ function overlayCommandHandlers(
     machineExportOpen: input.machineExportOpen,
     onOpenMachineExport: input.onOpenMachineExport,
     onCloseMachineExport: input.onCloseMachineExport,
-    hatchOpen: input.hatch?.open,
-    canApplyHatch: input.hatch?.canApply,
-    applyHatch: input.hatch?.applyHatch,
-    cancelHatch: input.hatch?.cancelHatch,
-    onOpenHatch: input.hatch?.openHatch,
+    hatchOpen: input.artwork?.hatch.open,
+    canApplyHatch: input.artwork?.hatch.canApply,
+    applyHatch: input.artwork?.hatch.applyHatch,
+    cancelHatch: input.artwork?.hatch.cancelHatch,
+    onOpenHatch: input.artwork?.hatch.openHatch,
+    strokeOutlineOpen: input.artwork?.strokeOutline.open,
+    canApplyStrokeOutline: input.artwork?.strokeOutline.canApply,
+    applyStrokeOutline: input.artwork?.strokeOutline.applyStrokeOutline,
+    cancelStrokeOutline: input.artwork?.strokeOutline.cancelStrokeOutline,
+    onOpenStrokeOutline: input.artwork?.strokeOutline.openStrokeOutline,
     onMeasure: aux.startMeasure,
     onConstruct: aux.startConstruct,
     onSketchOnFace: input.onSketchOnFace,
@@ -150,7 +155,7 @@ function overlayCommandHandlers(
     onAuxTap: (event: ToolEvent) =>
       aux.onTap(event) ||
       move.onTap(event) ||
-      (uiState.openMenu === 'none' && (input.hatch?.onTap(event) ?? false)),
+      (uiState.openMenu === 'none' && (input.artwork?.onTap(event) ?? false)),
     onCancelAux: aux.cancel,
   };
 }
@@ -184,7 +189,7 @@ type OverlayActionInput = {
   readonly aux: ReturnType<typeof useSketchAuxTools>;
   readonly move: MoveSession;
   readonly split: SplitSession;
-  readonly hatch?: HatchSession | undefined;
+  readonly artwork?: ArtworkSessions | undefined;
   readonly machineExportOpen?: boolean | undefined;
   readonly onOpenMachineExport?: (() => void) | undefined;
   readonly onCloseMachineExport?: (() => void) | undefined;

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { NodeId, Tool } from '@3da/core';
-import type { OpenMenuKind } from '@3da/ui';
+import { useBackNavigation, type OpenMenuKind } from '@3da/ui';
 import { DIMENSION_TOOL_ID } from '../../features/dimensions/src/index';
 import { COMMAND_CATALOG } from './commandCatalog';
 import type { useDeviceUiSettings } from './deviceUiSettings';
@@ -10,7 +10,9 @@ import type { MoveSession } from './move/useMoveSession';
 import type { AppRuntime } from './runtime';
 import type { useSketchOnFace } from './sketch-on-face/useSketchOnFace';
 import {
+  buildBlockedMovePromptProps,
   buildRailAndMenuCallbacks,
+  createBackActionExecutor,
   type useRuntimeSubscriptions,
   type useUiOverlayState,
 } from './sketchControllerHelpers';
@@ -35,6 +37,7 @@ export function dialogScopeKeyFor(
   openMenu: OpenMenuKind,
   activeToolId: string | null,
   hatchOpen = false,
+  strokeOutlineOpen = false,
 ): string {
   if (modelUi.extrudeOpen) return 'extrude';
   if (modelUi.revolveOpen) return 'revolve';
@@ -43,6 +46,7 @@ export function dialogScopeKeyFor(
   if (modelUi.fillet.draft) return `fillet:${modelUi.fillet.draft.mode}`;
   if (modelUi.moveGizmo.open || moveOpen) return 'move';
   if (hatchOpen) return 'hatch';
+  if (strokeOutlineOpen) return 'stroke-outline';
   if (editingDimId) return `dim:${editingDimId}`;
   if (openMenu === 'snap') return 'snap';
   return activeToolId ?? 'none';
@@ -203,4 +207,37 @@ export function useReferenceDimensionAutoOpen(
       lastPairRef.current = '';
     }
   }, [dimType, isDimActive, pad, refPairKey]);
+}
+
+export function useBackNavFor(deps: {
+  readonly runtime: AppRuntime;
+  readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
+  readonly pad: ReturnType<typeof useNumberPadControls>;
+  readonly uiState: ReturnType<typeof useUiOverlayState>;
+  readonly handlers: SketchToolHandlers;
+}) {
+  const { runtime, rt, pad, uiState, handlers } = deps;
+  const blockedPromptOpen = Boolean(
+    buildBlockedMovePromptProps(rt.doc, rt.toolSnapshot.activeToolId, rt.idleNode, runtime),
+  );
+  const backNav = useBackNavigation({
+    getState: () => ({
+      leaveAppPromptOpen: uiState.leaveAppPromptOpen,
+      leaveToolPromptOpen: uiState.pendingLeave !== null,
+      blockedMovePromptOpen: blockedPromptOpen,
+      numberPadOpen: pad.padState !== null,
+      openMenu: uiState.openMenu,
+      activeToolId: rt.toolSnapshot.activeToolId,
+      canLeave: rt.toolSnapshot.canLeave,
+    }),
+    onAction: createBackActionExecutor(
+      uiState.setLeaveAppPromptOpen,
+      uiState.setPendingLeave,
+      runtime.idleNodeController.dismissPendingBlockedFix,
+      pad.clearPad,
+      uiState.setOpenMenu,
+      handlers.requestLeaveOrSwitch,
+    ),
+  });
+  return { backNav, blockedPromptOpen };
 }

@@ -74,6 +74,7 @@ export type SketchScreenProps = Omit<
   readonly filletMode?: 'fillet' | 'chamfer' | null | undefined;
   readonly filletHint?: string | undefined;
   readonly hatchOpen?: boolean | undefined;
+  readonly strokeOutlineOpen?: boolean | undefined;
 
   /** Extrude is the active tool (panel open). Defaults to `extrudeOpen`. */
   readonly extrudeToolActive?: boolean | undefined;
@@ -186,6 +187,7 @@ export type SketchScreenProps = Omit<
   readonly onConstruct?: (() => void) | undefined;
   readonly constructActive?: boolean | undefined;
   readonly onOpenHatch?: (() => void) | undefined;
+  readonly onOpenStrokeOutline?: (() => void) | undefined;
   readonly onMeasure?: (() => void) | undefined;
   readonly measureActive?: boolean | undefined;
   readonly moveUi?: MoveUiChromeState | undefined;

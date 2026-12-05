@@ -25,6 +25,13 @@ LGPL libraries are loaded as **separate, swappable WASM modules** (Vite `?url` a
 - Source: https://github.com/sgenoud/replicad
 - Used for: TypeScript API over the OpenCascade WASM module
 
+## clipper2-ts
+
+- Package: `clipper2-ts@3.0.0`
+- Licence: BSL-1.0 (https://www.boost.org/LICENSE_1_0.txt)
+- Source: https://github.com/countertype/clipper2-ts
+- Used for: 2D path offsetting (Stroke to outline)
+
 ## Other MIT (and similar) runtime libraries
 
 Pinned versions live in `app/package.json`. Notable runtime libraries: `three@0.187.0` (MIT), `fflate@0.8.3` (MIT), `three-mesh-bvh 0.10.0` (MIT, picking), `vite-plugin-pwa` / Workbox (MIT). A full list is in the lockfile.

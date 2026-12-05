@@ -63,7 +63,8 @@ export type UiIconName =
   | 'keypad'
   | 'warning'
   | 'modify'
-  | 'hatch';
+  | 'hatch'
+  | 'strokeOutline';
 
 const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
   construct: 'M5 19l3-3M10.5 13.5l3-3M16 8l3-3',
@@ -135,6 +136,7 @@ const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
   modify: 'M4 20V8a4 4 0 0 1 4-4h12M9 20v-8a3 3 0 0 1 3-3h8',
   hatch:
     'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM4 12l8-8M4 20l16-16M12 20l8-8',
+  strokeOutline: 'M4 16c4-9 12-9 16 0M6.5 18.5c3-6.5 8-6.5 11 0M4 16l2.5 2.5M20 16l-2.5 2.5',
 };
 
 export type UiIconProps = {

@@ -49,6 +49,8 @@ type RuntimeActionHookDeps = {
   readonly canApplySplit?: boolean | undefined;
   readonly hatchOpen?: boolean | undefined;
   readonly canApplyHatch?: boolean | undefined;
+  readonly strokeOutlineOpen?: boolean | undefined;
+  readonly canApplyStrokeOutline?: boolean | undefined;
   readonly hasSelectedConstraint: boolean;
   readonly paramValues: Readonly<Record<string, ParamFieldState>>;
   readonly preview: PreviewGeometry | null;
@@ -87,8 +89,11 @@ type RuntimeActionHookDeps = {
   readonly cancelSplit?: (() => void) | undefined;
   readonly onSplitTap?: (() => void) | undefined;
   readonly applyHatch?: (() => void) | undefined;
-  readonly cancelHatch?: (() => void) | undefined;
+  readonly cancelHatch?: (() => boolean) | undefined;
   readonly onOpenHatch?: (() => void) | undefined;
+  readonly applyStrokeOutline?: (() => void) | undefined;
+  readonly cancelStrokeOutline?: (() => boolean) | undefined;
+  readonly onOpenStrokeOutline?: (() => void) | undefined;
   readonly requestLeaveOrSwitch: (toolId: string | null) => void;
   readonly handleApply: () => void;
   readonly handleCancel: () => void;
@@ -126,6 +131,7 @@ function handleEscapeAction(deps: RuntimeActionHookDeps): boolean {
   else if (deps.filletOpen) deps.cancelFillet?.();
   else if (deps.moveOpen) deps.cancelMove?.();
   else if (deps.hatchOpen) deps.cancelHatch?.();
+  else if (deps.strokeOutlineOpen) deps.cancelStrokeOutline?.();
   else if (deps.machineExportOpen) deps.onCloseMachineExport?.();
   else if (deps.hasSelectedConstraint) deps.clearConstraintSelection();
   else if (deps.openMenu !== 'none') deps.setOpenMenu('none');
@@ -153,78 +159,88 @@ function handleViewKeyboardAction(deps: RuntimeActionHookDeps, action: AppAction
   }
 }
 
+function handleSessionApplyAction(deps: RuntimeActionHookDeps): boolean {
+  if (deps.blockedMovePromptOpen) {
+    deps.applyBlockedMoveFix?.();
+    return true;
+  }
+  if (deps.editingDimActive) {
+    deps.applyEditDimension();
+    return true;
+  }
+  if (deps.extrudeOpen) {
+    if (!deps.canApplyExtrude) return false;
+    deps.applyExtrude();
+    return true;
+  }
+  if (deps.revolveOpen) {
+    if (!deps.canApplyRevolve) return false;
+    deps.applyRevolve?.();
+    return true;
+  }
+  if (deps.booleanOpen) {
+    deps.applyBoolean?.();
+    return true;
+  }
+  if (deps.splitOpen) {
+    if (deps.canApplySplit === false) return false;
+    deps.applySplit?.();
+    return true;
+  }
+  if (deps.holeOpen) {
+    if (!deps.canApplyHole) return false;
+    deps.applyHole?.();
+    return true;
+  }
+  if (deps.filletOpen) {
+    if (!deps.canApplyFillet) return false;
+    deps.applyFillet?.();
+    return true;
+  }
+  if (deps.moveOpen) {
+    if (deps.canApplyMove === false) return false;
+    deps.applyMove?.();
+    return true;
+  }
+  if (deps.hatchOpen) {
+    if (!deps.canApplyHatch) return false;
+    deps.applyHatch?.();
+    return true;
+  }
+  if (deps.strokeOutlineOpen) {
+    if (!deps.canApplyStrokeOutline) return false;
+    deps.applyStrokeOutline?.();
+    return true;
+  }
+  if (
+    !deps.activeTool ||
+    !isSessionReadyToApply(deps.activeTool.id, deps.paramValues, deps.preview)
+  ) {
+    return false;
+  }
+  deps.handleApply();
+  return true;
+}
+
+function handleSessionCancelAction(deps: RuntimeActionHookDeps): boolean {
+  if (deps.editingDimActive) deps.cancelEditDimension();
+  else if (deps.extrudeOpen) deps.cancelExtrude();
+  else if (deps.revolveOpen) deps.cancelRevolve?.();
+  else if (deps.booleanOpen) deps.cancelBoolean?.();
+  else if (deps.splitOpen) deps.cancelSplit?.();
+  else if (deps.holeOpen) deps.cancelHole?.();
+  else if (deps.filletOpen) deps.cancelFillet?.();
+  else if (deps.moveOpen) deps.cancelMove?.();
+  else if (deps.hatchOpen) deps.cancelHatch?.();
+  else if (deps.strokeOutlineOpen) deps.cancelStrokeOutline?.();
+  else if (deps.activeTool !== null) deps.handleCancel();
+  else return false;
+  return true;
+}
+
 function handleSessionKeyboardAction(deps: RuntimeActionHookDeps, action: AppActionId): boolean {
-  if (action === 'session.apply') {
-    if (deps.blockedMovePromptOpen) {
-      deps.applyBlockedMoveFix?.();
-      return true;
-    }
-    if (deps.editingDimActive) {
-      deps.applyEditDimension();
-      return true;
-    }
-    if (deps.extrudeOpen) {
-      if (!deps.canApplyExtrude) return false;
-      deps.applyExtrude();
-      return true;
-    }
-    if (deps.revolveOpen) {
-      if (!deps.canApplyRevolve) return false;
-      deps.applyRevolve?.();
-      return true;
-    }
-    if (deps.booleanOpen) {
-      deps.applyBoolean?.();
-      return true;
-    }
-    if (deps.splitOpen) {
-      if (deps.canApplySplit === false) return false;
-      deps.applySplit?.();
-      return true;
-    }
-    if (deps.holeOpen) {
-      if (!deps.canApplyHole) return false;
-      deps.applyHole?.();
-      return true;
-    }
-    if (deps.filletOpen) {
-      if (!deps.canApplyFillet) return false;
-      deps.applyFillet?.();
-      return true;
-    }
-    if (deps.moveOpen) {
-      if (deps.canApplyMove === false) return false;
-      deps.applyMove?.();
-      return true;
-    }
-    if (deps.hatchOpen) {
-      if (!deps.canApplyHatch) return false;
-      deps.applyHatch?.();
-      return true;
-    }
-    if (
-      !deps.activeTool ||
-      !isSessionReadyToApply(deps.activeTool.id, deps.paramValues, deps.preview)
-    ) {
-      return false;
-    }
-    deps.handleApply();
-    return true;
-  }
-  if (action === 'session.cancel') {
-    if (deps.editingDimActive) deps.cancelEditDimension();
-    else if (deps.extrudeOpen) deps.cancelExtrude();
-    else if (deps.revolveOpen) deps.cancelRevolve?.();
-    else if (deps.booleanOpen) deps.cancelBoolean?.();
-    else if (deps.splitOpen) deps.cancelSplit?.();
-    else if (deps.holeOpen) deps.cancelHole?.();
-    else if (deps.filletOpen) deps.cancelFillet?.();
-    else if (deps.moveOpen) deps.cancelMove?.();
-    else if (deps.hatchOpen) deps.cancelHatch?.();
-    else if (deps.activeTool !== null) deps.handleCancel();
-    else return false;
-    return true;
-  }
+  if (action === 'session.apply') return handleSessionApplyAction(deps);
+  if (action === 'session.cancel') return handleSessionCancelAction(deps);
   return false;
 }
 
@@ -317,6 +333,10 @@ function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
   }
   if (action === 'tool.hatch') {
     deps.onOpenHatch?.();
+    return true;
+  }
+  if (action === 'tool.strokeOutline') {
+    deps.onOpenStrokeOutline?.();
     return true;
   }
   if (action === 'svg.import' || action === 'svg.export') return runSvgShortcut(action);

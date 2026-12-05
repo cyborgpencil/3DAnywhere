@@ -22,6 +22,7 @@ describe('licence gate', () => {
     const violations = checkLockfile({
       '': { license: 'MIT' },
       'node_modules/good': { license: 'MIT' },
+      'node_modules/boost': { license: 'BSL-1.0' },
       'node_modules/dual': { license: '(MIT OR CC0-1.0)' },
       'node_modules/gpl': { license: 'GPL-3.0-only' },
       'node_modules/agpl': { license: 'AGPL-3.0-or-later' },

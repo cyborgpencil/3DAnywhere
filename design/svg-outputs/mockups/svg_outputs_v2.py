@@ -1,5 +1,5 @@
 # SVG outputs: one sketch, many outputs (desktop 1280 x 720). Layers with an intent, Export for machine (laser, pen, drag knife, CNC router),
-# artwork tools (hatch, outline, combine), SVG to extrude, CNC toolpaths and the 2.5D simulation. Guesses SV1-SV22 are in ../README.md.
+# artwork tools (hatch, outline, combine), stroke to outline (07), SVG to extrude, CNC toolpaths and the 2.5D simulation. Guesses SV1-SV22 are in ../README.md.
 # Usage: python svg_outputs_v2.py, then python ../../mockup-kit/render_v2.py --size 1280x720 --scale 1 svg-out-0*.html
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -92,6 +92,24 @@ f3 = sk_shell('Bracket · Sketch 1 · <b>Hatch fill</b> · click a closed region
               note(400, 470, 1, 'Artwork tools sit in the Modify group: Hatch fill (lines clipped to a region, for pen and laser fill), Stroke to outline (a stroke becomes a closed shape of its width) and Combine regions (Union, Subtract, Intersect for 2D shapes).', 300),
               note(400, 590, 2, 'Results are plain sketch geometry on a layer, live-previewed while you change values; one undo step.', 360), on='Modify')
 write(HERE, 'svg-out-03-artwork-hatch', f3)
+
+# 07 Stroke to outline: a picked open path becomes a closed shape of its width (live turquoise preview)
+sig = lambda sx, sy: f'M{X(sx+36)} {Y(sy+28)} c10 -14 18 8 28 -4 s14 6 22 -2'
+rim = (f'<svg style="position:absolute;inset:0" width="{W}" height="{H}" fill="none" stroke-linejoin="round">'
+       f'<defs><mask id="rim"><rect width="{W}" height="{H}" fill="#000"/><path d="{sig(0, 0)}" stroke="#fff" stroke-width="16" stroke-linecap="butt"/>'
+       f'<path d="{sig(0, 0)}" stroke="#000" stroke-width="13" stroke-linecap="butt"/></mask></defs>'
+       f'<path d="{sig(0, 0)}" stroke="{TQ}" stroke-width="16" stroke-linecap="butt" opacity=".22"/>'
+       f'<rect width="{W}" height="{H}" fill="{TQ}" mask="url(#rim)"/>'
+       f'<path d="{sig(0, 0)}" stroke="{VI}" stroke-width="2"/></svg>')
+sto = panel(870, 66, 300, 'Stroke to outline', '1 path · Draw',
+            row('Width', '1.00', True, 'mm'), srow('Join', ['Round', 'Miter', 'Bevel'], 'Round'),
+            srow('Caps', ['Butt', 'Round', 'Square'], 'Butt'), srow('Original', ['Keep', 'Remove'], 'Keep'),
+            srow('Put on', ['Same layer', 'New layer'], 'Same layer'))
+f7 = sk_shell('Bracket · Sketch 1 · <b>Stroke to outline</b> · click a line or path · Enter applies', plate(), rim, flyout(398, [('offset', 'Offset', 'O'), ('trim', 'Trim', 'T'), ('mirror', 'Mirror', 'M'), ('hatch', 'Hatch fill', ''),
+                   ('outline', 'Stroke to outline', ''), ('combine', 'Combine regions', '')], 'Stroke to outline'), sto,
+              note(400, 470, 1, 'Click a line, arc or path to pick it with everything joined to it (click again to unpick; several allowed). Closed loops give an outer and an inner outline.', 300),
+              note(400, 570, 2, 'The turquoise preview is the closed shape of the stroke at the Width. Join and Caps are the corner and end styles; curves become short lines (0.01 mm), capped at 20,000 segments.', 330), on='Modify')
+write(HERE, 'svg-out-07-stroke-outline', f7)
 
 # 04 SVG to extrude: import report gets "Extrude regions", Extrude opens with the regions picked
 ghost = [box(-30, -18, 0, 30, 18, 6)]

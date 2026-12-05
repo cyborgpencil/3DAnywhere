@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { NodeId, Tool } from '@3da/core';
-import { useBackNavigation, type SketchScreenProps } from '@3da/ui';
+import type { SketchScreenProps } from '@3da/ui';
 import { useDeviceUiSettings } from './deviceUiSettings';
 import { useFileWorkspace } from './files/useFileWorkspace';
 import { buildModelNumberPadBridges, composeModelScreenProps } from './model/composeModelScreen';
@@ -13,6 +13,7 @@ import {
   faceRailArgs,
   numericKeysForTool,
   railCallbacksFor,
+  useBackNavFor,
   useReferenceDimensionAutoOpen,
   viewportModelFor,
   visibleToolLabelFor,
@@ -31,16 +32,17 @@ import { overlayActionArgs } from './overlayActionArgs';
 import { withMeasureLayer } from './measure/measureChrome';
 import { useSketchAuxTools } from './sketchAux';
 import { buildSketchLayersProps } from './sketch/useSketchLayers';
-import { withHatchScreenProps } from './machine/hatchWiring';
-import { useHatchSession, type HatchSession } from './machine/useHatchSession';
+import {
+  useArtworkSessions,
+  withArtworkScreenProps,
+  type ArtworkSessions,
+} from './machine/artworkSessions';
 import { useMachineExport, type MachineExportSession } from './machine/useMachineExport';
 import { useSketchToolHandlers } from './sketchToolHandlers';
 import { useOutliner, type OutlinerWorkspace } from './outliner/useOutliner';
 import type { AppRuntime } from './runtime';
 import {
-  buildBlockedMovePromptProps,
   buildBottomTabItems,
-  createBackActionExecutor,
   useIdleMergeToast,
   useLastEditedSketchTracker,
   useRuntimeSubscriptions,
@@ -67,12 +69,22 @@ function useUiBridgesAndBackNav(deps: {
   readonly modelUi: ModelWorkspace;
   readonly move: MoveSession;
   readonly split: SplitSession;
-  readonly hatch: HatchSession;
+  readonly artwork: ArtworkSessions;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly uiState: ReturnType<typeof useUiOverlayState>;
 }) {
-  const { runtime, rt, numericFieldKeys, step2, modelUi, move, split, hatch, showToast, uiState } =
-    deps;
+  const {
+    runtime,
+    rt,
+    numericFieldKeys,
+    step2,
+    modelUi,
+    move,
+    split,
+    artwork,
+    showToast,
+    uiState,
+  } = deps;
   const dimBridge = useMemo<CustomNumberPadBridge>(
     () => ({
       isActive: step2.isEditingDimension,
@@ -92,50 +104,30 @@ function useUiBridgesAndBackNav(deps: {
     step2.effectiveEditingDim?.dimId,
     uiState.openMenu,
     rt.toolSnapshot.activeToolId,
-    hatch.open,
+    artwork.hatch.open,
+    artwork.strokeOutline.open,
   );
   const pad = useNumberPadControls(
     runtime,
     numericFieldKeys,
-    [dimBridge, ...modelBridges, move.bridge, split.bridge, hatch.bridge],
+    [dimBridge, ...modelBridges, move.bridge, split.bridge, ...artwork.bridges],
     dialogScopeKey,
   );
   useEffect(() => {
     modelUi.bindMoveFieldOpener(pad.openField);
   }, [modelUi, pad]);
-  useMoveChromeSync(move.open || split.open || hatch.open, uiState.setOpenMenu, pad.clearPad);
+  useMoveChromeSync(move.open || split.open || artwork.anyOpen, uiState.setOpenMenu, pad.clearPad);
   useReferenceDimensionAutoOpen(rt, pad);
   const handlers = useSketchToolHandlers({
     runtime,
     pad,
     step2,
     cancelMove: () => cancelAnyMove(modelUi, move),
-    cancelHatch: hatch.cancelHatch,
+    cancelHatch: artwork.cancelAll,
     showToast,
     ...uiState,
   });
-  const blockedPromptOpen = Boolean(
-    buildBlockedMovePromptProps(rt.doc, rt.toolSnapshot.activeToolId, rt.idleNode, runtime),
-  );
-  const backNav = useBackNavigation({
-    getState: () => ({
-      leaveAppPromptOpen: uiState.leaveAppPromptOpen,
-      leaveToolPromptOpen: uiState.pendingLeave !== null,
-      blockedMovePromptOpen: blockedPromptOpen,
-      numberPadOpen: pad.padState !== null,
-      openMenu: uiState.openMenu,
-      activeToolId: rt.toolSnapshot.activeToolId,
-      canLeave: rt.toolSnapshot.canLeave,
-    }),
-    onAction: createBackActionExecutor(
-      uiState.setLeaveAppPromptOpen,
-      uiState.setPendingLeave,
-      runtime.idleNodeController.dismissPendingBlockedFix,
-      pad.clearPad,
-      uiState.setOpenMenu,
-      handlers.requestLeaveOrSwitch,
-    ),
-  });
+  const { backNav, blockedPromptOpen } = useBackNavFor({ runtime, rt, pad, uiState, handlers });
   return { pad, handlers, backNav, blockedPromptOpen };
 }
 
@@ -154,7 +146,7 @@ function useUiOverlayWiring(
   move: MoveSession,
   split: SplitSession,
   machineExport: MachineExportSession,
-  hatch: HatchSession,
+  artwork: ArtworkSessions,
 ) {
   const uiState = useUiOverlayState();
   const { setPopupCollapsed } = uiState;
@@ -172,7 +164,7 @@ function useUiOverlayWiring(
     modelUi,
     move,
     split,
-    hatch,
+    artwork,
     showToast,
     uiState,
   });
@@ -196,7 +188,7 @@ function useUiOverlayWiring(
       aux,
       move,
       split,
-      hatch,
+      artwork,
       machineExportOpen: machineExport.open,
       onOpenMachineExport: machineExport.openExportMachine,
       onCloseMachineExport: machineExport.closeExportMachine,
@@ -255,7 +247,7 @@ function useBaseScreenProps(deps: {
   readonly sketchOnFace: ReturnType<typeof useSketchOnFace>;
 }) {
   const { runtime, rt, activeTool, ui, ws } = deps;
-  const { step2, modelUi, outliner, uiMode, move, hatch, machineExport } = ws;
+  const { step2, modelUi, outliner, uiMode, move, artwork, machineExport } = ws;
   const vm = viewportModelFor(
     rt,
     step2,
@@ -263,7 +255,7 @@ function useBaseScreenProps(deps: {
     move.pickedIds,
     deps.sketchOnFace.referenceBroken,
     machineExport.open,
-    hatch.open || machineExport.open,
+    artwork.anyOpen || machineExport.open,
   );
   const railCallbacks = railCallbacksFor(runtime, ui, step2, modelUi, move);
   const chrome = useRailChromeFor(
@@ -319,7 +311,7 @@ function useControllerScreenProps(deps: Parameters<typeof useBaseScreenProps>[0]
     sketchOnFace.facePlaneError,
     ws.machineExport,
   );
-  return withHatchScreenProps(modelProps, ws.hatch, ui.pad);
+  return withArtworkScreenProps(modelProps, ws.artwork, ui.pad);
 }
 
 function useSketchOnFaceFor(
@@ -391,7 +383,7 @@ function useControllerWorkspaces(
   );
   const move = useMoveFor(runtime, modelUi, outliner, showToast);
   cancelMoveRef.current = move.cancel;
-  const hatch = useHatchSession({
+  const artwork = useArtworkSessions({
     runtime,
     doc: rt.doc,
     camera: rt.camera,
@@ -403,7 +395,7 @@ function useControllerWorkspaces(
       machineExport.closeExportMachine();
     },
   });
-  cancelHatchRef.current = hatch.cancelHatch;
+  cancelHatchRef.current = artwork.cancelAll;
   const numericFieldKeys = numericKeysForTool(activeTool);
   return {
     step2,
@@ -414,7 +406,7 @@ function useControllerWorkspaces(
     files,
     machineExport,
     move,
-    hatch,
+    artwork,
     numericFieldKeys,
   };
 }
@@ -450,7 +442,7 @@ export function useSketchAppController(
     ws.move,
     ws.split,
     ws.machineExport,
-    ws.hatch,
+    ws.artwork,
   );
   extrudeShortcutRef.current = createExtrudeShortcutRunner(
     runtime,
@@ -477,7 +469,7 @@ export function useSketchAppController(
     ui,
     cancelMove: () => cancelAnyMove(ws.modelUi, ws.move),
     cancelSplit: ws.split.cancelSplit,
-    cancelHatch: ws.hatch.cancelHatch,
+    cancelHatch: ws.artwork.cancelAll,
     lastEditedRef,
   });
   const deviceUi = useDeviceUiSettings(runtime);

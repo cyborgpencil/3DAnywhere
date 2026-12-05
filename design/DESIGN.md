@@ -606,10 +606,16 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
     - `ExtrudeRegionsOverlay` draws even-odd projected region fills on the canvas and routes `Pick` clicks/hover through `ModelSelectLayer` — reuses existing canvas projection and keeps `ExtrudeDepthHandle` draggable.
 
   - **SVG outputs step 3 build guesses (Hatch fill; 2026-12-05; RESOLVED, built, frame `svg-out-03`):**
-    - A `Modify` button joins the sketch left rail and opens a flyout listing only built tools (`Hatch fill` now; Offset, Trim, Mirror, Stroke to outline and Combine regions appear when built, no inert entries). No single-key shortcut; `Hatch fill` is in command search.
+    - A `Modify` button joins the sketch left rail and opens a flyout listing only built tools (`Hatch fill` and `Stroke to outline` now; Offset, Trim, Mirror and Combine regions appear when built, no inert entries). No single-key shortcut; `Hatch fill` is in command search.
     - Hatch fill picks closed regions of the active sketch by hover and click (click again to unpick, several allowed; holes by even-odd nesting). Spacing defaults to `1.50 mm` (minimum `0.10`), Angle `45°`, Cross-hatch `Off` (`On` adds a set at angle + 90°), Outline `Keep`, Put on `Same layer`.
     - Hatch lines clip against regions flattened at `0.05 mm`, preview live in turquoise, and are added as plain line entities in one undoable command. `Outline: Remove` deletes the picked region's boundary only where it is not shared with another region. `Put on: New layer` makes a layer `Hatch` with intent `Engrave`.
     - Over `20,000` segments an inline warning shows and `OK` is disabled (a guard against freezing the canvas).
+  - **SVG outputs step 3 build guesses (Stroke to outline; 2026-12-05; RESOLVED, built, frame `svg-out-07`):**
+    - `Stroke to outline` joins the `Modify` flyout after Hatch fill (no shortcut; in command search). Hover highlights a whole chain of the active sketch (entities joined end to end within `0.01 mm`; a circle or closed chain is one loop); click picks or unpicks, several allowed.
+    - Width defaults to `1.00 mm` (minimum `0.05`), Join `Round` (miter limit 2), Caps `Butt` (no effect on closed loops), Original `Keep`, Put on `Same layer`. `Put on: New layer` makes a layer `Outline` with intent `Cut`.
+    - The result is closed loops of short line entities (curves flattened at `0.01 mm`) in one undoable command: an open chain gives one loop, a closed chain an outer and an inner loop. Over `20,000` segments an inline warning shows and `OK` is disabled.
+    - Offsetting uses `clipper2-ts` `3.0.0` (BSL-1.0, SV5 and SV6), pinned and imported only in the lazy `features/svg-outputs` chunk; the licence check allows `BSL-1.0`.
+    - While Hatch fill or Stroke to outline is open, the passive `Open shape · drag end to close` pill tip gives way to the tool's own hint.
 
   - **Solid Boolean build guesses (2026-12-04; RESOLVED, built):**
     - Default Boolean operation is `Union` (first segmented button) when opening the card (`Union | Subtract | Intersect`), and `Keep tools` defaults to `Off`.

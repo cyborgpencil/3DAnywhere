@@ -19,6 +19,7 @@ export const ALLOWED: ReadonlySet<string> = new Set([
   'Unlicense',
   'Zlib',
   'Python-2.0',
+  'BSL-1.0',
 ]);
 
 /** Allowed only when the package is a dev dependency (build and test tools, never shipped). */

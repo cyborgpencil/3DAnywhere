@@ -25,6 +25,7 @@ export type StatusPillProps = {
   readonly moveOpen?: boolean | undefined;
   readonly moveHint?: string | undefined;
   readonly hatchOpen?: boolean | undefined;
+  readonly strokeOutlineOpen?: boolean | undefined;
   readonly hint: string;
   readonly toast: ToastMessage | null;
   readonly hoverHint?: string | null | undefined;
@@ -166,6 +167,13 @@ function renderStandardPillBody(
   if (props.hatchOpen) {
     return renderActiveSessionPill(props, 'Hatch fill', 'click a closed region · Enter applies');
   }
+  if (props.strokeOutlineOpen) {
+    return renderActiveSessionPill(
+      props,
+      'Stroke to outline',
+      'click a line or path · Enter applies',
+    );
+  }
   if (
     props.lockedFace &&
     !props.activeToolLabel &&
@@ -206,9 +214,13 @@ export function StatusPill(props: StatusPillProps): ReactElement {
             ? 'Hole'
             : props.hatchOpen
               ? 'Hatch fill'
-              : (filletLabel ?? 'Select'));
+              : props.strokeOutlineOpen
+                ? 'Stroke to outline'
+                : (filletLabel ?? 'Select'));
   const activeKeyword = rawTool === 'Rect' ? 'Rectangle' : rawTool;
 
+  // The passive open-shape tip yields to an open artwork tool, whose own hint matters more.
+  const artworkSessionOpen = Boolean(props.hatchOpen || props.strokeOutlineOpen);
   let modClass = '';
   let content: ReactElement;
 
@@ -225,7 +237,7 @@ export function StatusPill(props: StatusPillProps): ReactElement {
     const kernel = renderKernelContent(props);
     modClass = kernel.modClass;
     content = kernel.content;
-  } else if (props.hint) {
+  } else if (props.hint && !(artworkSessionOpen && props.hint.startsWith('Open shape'))) {
     const isWarn =
       props.hint.startsWith('Conflict') ||
       props.hint.startsWith('Blocked') ||

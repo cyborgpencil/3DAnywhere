@@ -58,3 +58,35 @@ export {
 } from './hatchCommands';
 export { HatchPanel, type HatchPanelProps } from './HatchPanel';
 export { HatchOverlay, type HatchOverlayProps } from './HatchOverlay';
+export {
+  STROKE_DEFAULT_WIDTH_MM,
+  STROKE_FLATTEN_TOLERANCE_MM,
+  STROKE_JOIN_TOLERANCE_MM,
+  STROKE_MAX_SEGMENTS,
+  STROKE_MIN_WIDTH_MM,
+  STROKE_MITER_LIMIT,
+  STROKE_NEW_LAYER_COLOR,
+  STROKE_NEW_LAYER_NAME,
+  type SketchPathChain,
+  type StrokeCapStyle,
+  type StrokeJoinStyle,
+  type StrokeLayerTarget,
+  type StrokeOriginalMode,
+  type StrokeOutlineChainResult,
+  type StrokeOutlineGenerationResult,
+  type StrokeOutlineOptions,
+} from './strokeOutlineTypes';
+export {
+  extractSketchChains,
+  findChainAtPoint,
+  formatStrokeOutlineSubtitle,
+} from './strokeOutlineChains';
+export { clampStrokeWidthMm, generateStrokeOutlines } from './strokeOutlineMath';
+export {
+  applyStrokeToOutline,
+  buildStrokeOutlineApplyCommands,
+  collectRemovableChainEntityIds,
+  type StrokeOutlineBuildResult,
+} from './strokeOutlineCommands';
+export { StrokeOutlinePanel, type StrokeOutlinePanelProps } from './StrokeOutlinePanel';
+export { StrokeOutlineOverlay, type StrokeOutlineOverlayProps } from './StrokeOutlineOverlay';
