@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactElement,
+} from 'react';
+import { measureCreaseSafeShiftX } from '../shell/creaseSafeShift';
 import { UiIcon } from '../components/Icons';
 import type { ConstraintIconOverlay } from './CanvasOverlays';
 import { CONSTRAINT_HOLD_MS, constraintSwapLabel } from './constraintGlyphs';
@@ -93,13 +101,26 @@ function GlyphMenu(props: {
 }): ReactElement {
   const { selected } = props;
   const swapLabel = constraintSwapLabel(selected.kind);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const [shiftX, setShiftX] = useState(0);
+  useLayoutEffect(() => {
+    const el = menuRef.current;
+    if (!el) return;
+    // Inner screen: keep the hold menu off the fold crease and the rails.
+    el.style.setProperty('--cb2-shift-x', '0px');
+    setShiftX(measureCreaseSafeShiftX(el));
+  }, [selected.posPx.x, selected.posPx.y, selected.id]);
   return (
     <div
+      ref={menuRef}
       className="cb2 cb2--menu"
-      style={{
-        left: `${selected.posPx.x.toFixed(1)}px`,
-        top: `${selected.posPx.y.toFixed(1)}px`,
-      }}
+      style={
+        {
+          left: `${selected.posPx.x.toFixed(1)}px`,
+          top: `${selected.posPx.y.toFixed(1)}px`,
+          '--cb2-shift-x': `${String(shiftX)}px`,
+        } as CSSProperties
+      }
       onPointerDown={(e) => {
         e.stopPropagation();
       }}
