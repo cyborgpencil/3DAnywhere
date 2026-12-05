@@ -18,6 +18,6 @@ Use the Step 7 preview (or production after merge) in Chrome on the inner screen
 
 Phase 0 gates already met on the inner-screen device (2026-11-28): kernel cold start 3 s or less, ten-feature rebuild 1 s or less, worker memory under about 300 MiB, STEP volume round-trip within tolerance, no crash after repeated rebuilds. Gzipped app JS (no WASM) is checked in CI against 500 KiB.
 
-## Guesses to confirm (Steps 1–7)
+## Guesses (Steps 1–7)
 
 The single live list of open design questions and guesses is in `design\DESIGN.md` §15, and the code/architecture guesses are in `ARCHITECTURE.md` §18. Review those two sections alongside this checklist and note anything to change.
