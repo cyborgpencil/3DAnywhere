@@ -1,6 +1,7 @@
 import type { ReactNode, Ref } from 'react';
 import type { ParamFieldState, ParamSchema } from '@3da/core';
 import type { TimelineStripProps } from '../model';
+import type { SketchLayersSectionProps } from '../model/SketchLayersSection';
 import type { NumberPadKey, NumberPadState } from '../numberpad';
 import type { CanvasOverlaysProps, SketchSceneData } from '../overlays';
 import type {
@@ -139,6 +140,7 @@ export type SketchScreenProps = Omit<
   };
   readonly blockedMovePrompt?: BlockedMovePromptProps | undefined;
   readonly timeline?: TimelineStripProps | undefined;
+  readonly sketchLayers?: SketchLayersSectionProps | undefined;
   readonly outlinerOpen?: boolean | undefined;
   readonly sizeScale: number;
   readonly snapStrengthPx: number;

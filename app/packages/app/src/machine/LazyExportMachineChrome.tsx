@@ -1,0 +1,141 @@
+import { useEffect, useMemo, useState, type ReactElement } from 'react';
+import {
+  getSketchLayers,
+  reconcileMachineExportSettings,
+  setMachineExportSettingsCommand,
+  type CameraState,
+  type MachineExportSettings,
+  type MachineKind,
+  type ProjectDocument,
+  type SketchNode,
+} from '@3da/core';
+import type { ViewportRect } from '@3da/ui';
+import type { ShowToast } from '../files/projectFileActions';
+import { createOverlayProjector } from '../overlayProjector';
+import type { AppRuntime } from '../runtime';
+import { getActivePlaneFrame } from '../sketchProjection';
+import {
+  getLoadedMachineExportFeature,
+  loadMachineExportFeature,
+  type MachineExportModule,
+} from './machineExportLoader';
+
+const LAST_MACHINE_STORAGE_KEY = '3da.ui.lastMachineKind';
+
+function readLastMachineKind(): MachineKind {
+  try {
+    const val = window.localStorage.getItem(LAST_MACHINE_STORAGE_KEY);
+    return val === 'pen-plotter' ? 'pen-plotter' : 'laser';
+  } catch {
+    return 'laser';
+  }
+}
+
+function writeLastMachineKind(machine: MachineKind): void {
+  try {
+    window.localStorage.setItem(LAST_MACHINE_STORAGE_KEY, machine);
+  } catch {
+    // Ignore storage errors in private/restricted modes.
+  }
+}
+
+function normalizedGcodeName(raw: string | undefined): string {
+  const trimmed = (raw ?? '').trim() || 'bracket.gcode';
+  return trimmed.toLowerCase().endsWith('.gcode') ? trimmed : `${trimmed}.gcode`;
+}
+
+export type LazyExportMachineChromeProps = {
+  readonly runtime: AppRuntime;
+  readonly doc: ProjectDocument;
+  readonly sketch: SketchNode;
+  readonly camera: CameraState;
+  readonly viewport: ViewportRect;
+  readonly showToast: ShowToast;
+  readonly onClose: () => void;
+};
+
+/** Loads the Export for machine chunk on demand and renders the dialog + canvas order overlay. */
+export function LazyExportMachineChrome(props: LazyExportMachineChromeProps): ReactElement | null {
+  const [mod, setMod] = useState<MachineExportModule | null>(() => getLoadedMachineExportFeature());
+  const layers = useMemo(() => getSketchLayers(props.sketch), [props.sketch]);
+  const [settings, setSettings] = useState<MachineExportSettings>(() =>
+    reconcileMachineExportSettings(
+      props.doc.machineExport,
+      layers,
+      readLastMachineKind(),
+      props.doc.name,
+    ),
+  );
+
+  useEffect(() => {
+    let alive = true;
+    if (!mod) {
+      void loadMachineExportFeature().then(
+        (loaded) => {
+          if (alive) setMod(loaded);
+        },
+        () => {
+          if (alive) {
+            props.showToast('Machine export tools could not be loaded.', 'warn');
+            props.onClose();
+          }
+        },
+      );
+    }
+    return () => {
+      alive = false;
+    };
+  }, [mod, props]);
+
+  useEffect(() => {
+    setSettings((prev) =>
+      reconcileMachineExportSettings(prev, layers, prev.machine, props.doc.name),
+    );
+  }, [layers, props.doc.name]);
+
+  const projector = useMemo(
+    () =>
+      createOverlayProjector({
+        camera: props.camera,
+        viewport: props.viewport,
+        planeFrame: getActivePlaneFrame(props.doc),
+      }),
+    [props.camera, props.doc, props.viewport],
+  );
+
+  if (!mod) return null;
+
+  const plan = mod.planMachineExport(props.sketch, settings);
+  const { ExportMachineDialog, ExportMachineOverlay } = mod;
+
+  const handleExport = (): void => {
+    const fileName = normalizedGcodeName(settings.fileName);
+    const saved: MachineExportSettings = { ...settings, fileName };
+    const result = mod.generateMachineGcode(props.sketch, saved);
+    props.runtime.store.dispatch(setMachineExportSettingsCommand(saved));
+    writeLastMachineKind(saved.machine);
+    mod.downloadFile(new File([result.gcode], fileName, { type: 'text/plain;charset=utf-8' }));
+    props.showToast(`Exported ${fileName}`);
+    props.onClose();
+  };
+
+  return (
+    <>
+      <ExportMachineOverlay
+        width={props.viewport.width}
+        height={props.viewport.height}
+        plan={plan}
+        toScreen={projector.toScreen}
+      />
+      <ExportMachineDialog
+        sketchName={props.sketch.name}
+        layers={layers}
+        settings={settings}
+        plan={plan}
+        onChange={setSettings}
+        onCancel={props.onClose}
+        onExport={handleExport}
+      />
+    </>
+  );
+}

@@ -15,6 +15,7 @@ export type OpenChainPathMm = {
   readonly pointsMm: readonly Vec2Mm[];
   readonly startMm: Vec2Mm;
   readonly segmentsMm: readonly ProfileSegmentMm[];
+  readonly entityIds?: readonly NodeId[] | undefined;
 };
 
 function buildOpenChainPointMap(open: readonly EdgeRecord[]): Map<NodeId, EdgeRecord[]> {
@@ -46,10 +47,12 @@ export function detectOpenChainPaths(sketch: SketchNode): readonly OpenChainPath
   const walk = (startPoint: NodeId, first: EdgeRecord): OpenChainPathMm | null => {
     const pts: Vec2Mm[] = [];
     const walkEdges: WalkSegmentEdge[] = [];
+    const entityIds: NodeId[] = [];
     let at = startPoint;
     let edge: EdgeRecord | undefined = first;
     while (edge && !used.has(edge.id)) {
       used.add(edge.id);
+      entityIds.push(edge.id);
       const forward = edge.startPointId === at;
       const seg = forward ? edge.forwardPoints : [...edge.forwardPoints].reverse();
       pts.push(...(pts.length === 0 ? seg : seg.slice(1)));
@@ -58,6 +61,7 @@ export function detectOpenChainPaths(sketch: SketchNode): readonly OpenChainPath
         startMm: edge.startMm,
         endMm: edge.endMm,
         midMm: edge.arcMidMm,
+        ...(edge.kind === 'spline' ? { pointsMm: edge.forwardPoints } : {}),
         reversed: !forward,
       });
       at = forward ? edge.endPointId : edge.startPointId;
@@ -66,7 +70,7 @@ export function detectOpenChainPaths(sketch: SketchNode): readonly OpenChainPath
     }
     const built = buildSegmentsFromWalk(walkEdges);
     if (pts.length < 2 || !built.startMm) return null;
-    return { pointsMm: pts, startMm: built.startMm, segmentsMm: built.segmentsMm };
+    return { pointsMm: pts, startMm: built.startMm, segmentsMm: built.segmentsMm, entityIds };
   };
 
   for (const p of [...byPoint.keys()].filter((pt) => degree(pt) !== 2)) {

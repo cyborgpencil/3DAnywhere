@@ -111,6 +111,7 @@ export type AppActionId =
   | 'tool.measure'
   | 'tool.construct'
   | 'project.export'
+  | 'machine.export'
   | 'svg.import'
   | 'svg.export'
   | 'view.toggleProjection'

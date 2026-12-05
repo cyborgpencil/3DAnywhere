@@ -6,6 +6,9 @@ import {
   downloadFile,
   exportableSelectedEntityIds,
   getVisibleSketches,
+  formatSvgFoundLines,
+  formatSvgImportReportText,
+  formatSvgSkippedSummary,
   parseSvgMarkup,
   parsedSvgSize,
   resolveExportSketch,
@@ -18,8 +21,13 @@ import {
   type SvgExportLayers,
   type SvgExportScope,
   type SvgExportTargets,
+  type SvgCurveMode,
+  type SvgEllipseMode,
   type SvgExportUnit,
+  type SvgFoundLines,
+  type SvgImportReportData,
   type SvgUnitName,
+  type SvgUseMode,
 } from '@3da/io';
 import type { SvgChoice } from '@3da/ui';
 import type { AppRuntime } from '../runtime';
@@ -33,6 +41,9 @@ export type ImportDraft = {
   readonly unit: SvgUnitName;
   readonly scale: string;
   readonly place: SvgPlace;
+  readonly curves: SvgCurveMode;
+  readonly ellipses: SvgEllipseMode;
+  readonly useCopies: SvgUseMode;
 };
 
 export type ExportDraft = {
@@ -89,10 +100,18 @@ export type ImportView = {
   readonly subtitle: string;
   readonly previewUrl: string | undefined;
   readonly sizeLabel: string;
+  readonly found: SvgFoundLines;
   readonly error: string | undefined;
   readonly place: SvgPlace;
   readonly parsedShapes: number;
   readonly skipped: number;
+};
+
+const EMPTY_FOUND: SvgFoundLines = {
+  geometry: 'No shapes',
+  useLabel: null,
+  useExpanded: true,
+  skippedLabel: null,
 };
 
 function scalePercent(raw: string): number | null {
@@ -110,6 +129,7 @@ export function describeImport(draft: ImportDraft, hasActiveSketch: boolean): Im
       subtitle: draft.fileName,
       previewUrl: undefined,
       sizeLabel: '—',
+      found: EMPTY_FOUND,
       error: 'Scale must be a non-zero number.',
       place,
       parsedShapes: 0,
@@ -121,15 +141,20 @@ export function describeImport(draft: ImportDraft, hasActiveSketch: boolean): Im
       sourceName: draft.fileName,
       unitOverride: draft.unit,
       scalePercent: scale,
+      curves: draft.curves,
+      ellipses: draft.ellipses,
+      useCopies: draft.useCopies,
     });
     const size = parsedSvgSize(parsed);
     const shapes =
       parsed.shapes.length === 1 ? '1 shape' : `${String(parsed.shapes.length)} shapes`;
-    const skipped = parsed.skipped === 1 ? '1 skipped' : `${String(parsed.skipped)} skipped`;
+    const skippedSummary = formatSvgSkippedSummary(parsed.skippedItems);
+    const skipped = skippedSummary ? `${skippedSummary} skipped` : '0 skipped';
     return {
       subtitle: `${draft.fileName} · ${shapes} · ${skipped}`,
       previewUrl: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(shapesToPreviewSvg(parsed.shapes))}`,
       sizeLabel: size ? `${size.width.toFixed(2)} × ${size.height.toFixed(2)} mm` : '—',
+      found: formatSvgFoundLines(parsed.found, parsed.skippedItems),
       error: undefined,
       place,
       parsedShapes: parsed.shapes.length,
@@ -141,6 +166,7 @@ export function describeImport(draft: ImportDraft, hasActiveSketch: boolean): Im
       subtitle: draft.fileName,
       previewUrl: undefined,
       sizeLabel: '—',
+      found: EMPTY_FOUND,
       error: message,
       place,
       parsedShapes: 0,
@@ -229,17 +255,56 @@ export function commitSvgImport(
   showToast: ShowToast,
   draft: ImportDraft,
   hasActiveSketch: boolean,
-): void {
+): SvgImportReportData | null {
   const view = describeImport(draft, hasActiveSketch);
-  if (view.error) return;
+  if (view.error) return null;
   const parsed = parseSvgMarkup(draft.text, {
     sourceName: draft.fileName,
     unitOverride: draft.unit,
     scalePercent: Number(draft.scale),
+    curves: draft.curves,
+    ellipses: draft.ellipses,
+    useCopies: draft.useCopies,
   });
   const built = commandsForSvgImport(runtime.store.getDocument(), parsed, { place: view.place });
-  if (built.commands.length > 0) runtime.store.dispatchBatch('Import SVG', built.commands);
+  runtime.toolManager.deactivate({ force: 'discard' });
+  if (built.commands.length > 0) {
+    const ok = runtime.store.dispatchBatch('Import SVG', built.commands);
+    if (ok) {
+      runtime.idleNodeController.clearSelection();
+      runtime.sketchSelection.replace(built.entityIds);
+    }
+  }
   showToast(formatSvgImportToast(built.imported, parsed.skipped));
+  return {
+    fileName: draft.fileName,
+    totalEntities: built.counts.total,
+    lines: built.counts.lines,
+    arcs: built.counts.arcs,
+    circles: built.counts.circles,
+    splines: built.counts.splines,
+    ellipses: built.counts.ellipses,
+    skippedItems: parsed.skippedItems,
+    notRead: parsed.notRead,
+  };
+}
+
+/** Copies the plain-text SVG import report to the clipboard. */
+export function copySvgImportReport(report: SvgImportReportData, showToast: ShowToast): void {
+  const text = formatSvgImportReportText(report);
+  const clip = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
+  if (!clip || typeof clip.writeText !== 'function') {
+    showToast('Clipboard is not available.', 'warn');
+    return;
+  }
+  void clip.writeText(text).then(
+    () => {
+      showToast('Report copied');
+    },
+    () => {
+      showToast('Copy failed.', 'warn');
+    },
+  );
 }
 
 export function commitSvgExport(

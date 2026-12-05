@@ -95,6 +95,9 @@ type RuntimeActionHookDeps = {
   readonly solids?: readonly LookAtSolid[] | undefined;
   readonly showToast?: ((text: string, tone?: 'success' | 'warn') => void) | undefined;
   readonly onOpenCommandSearch: () => void;
+  readonly machineExportOpen?: boolean | undefined;
+  readonly onOpenMachineExport?: (() => void) | undefined;
+  readonly onCloseMachineExport?: (() => void) | undefined;
   readonly onMeasure: () => void;
   readonly onConstruct: () => void;
   readonly onSketchOnFace?: (() => boolean) | undefined;
@@ -117,6 +120,7 @@ function handleEscapeAction(deps: RuntimeActionHookDeps): boolean {
   else if (deps.holeOpen) deps.cancelHole?.();
   else if (deps.filletOpen) deps.cancelFillet?.();
   else if (deps.moveOpen) deps.cancelMove?.();
+  else if (deps.machineExportOpen) deps.onCloseMachineExport?.();
   else if (deps.hasSelectedConstraint) deps.clearConstraintSelection();
   else if (deps.openMenu !== 'none') deps.setOpenMenu('none');
   else if (deps.onCancelAux()) return true;
@@ -293,6 +297,10 @@ function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
   if (deps.padOpen) return false;
   if (action === 'command.search') {
     deps.onOpenCommandSearch();
+    return true;
+  }
+  if (action === 'machine.export') {
+    deps.onOpenMachineExport?.();
     return true;
   }
   if (action === 'svg.import' || action === 'svg.export') return runSvgShortcut(action);

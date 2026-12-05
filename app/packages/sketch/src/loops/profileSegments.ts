@@ -13,10 +13,11 @@ export type ProfilePathSegmentsMm = {
 };
 
 export type WalkSegmentEdge = {
-  readonly kind: 'line' | 'arc';
+  readonly kind: 'line' | 'arc' | 'spline';
   readonly startMm: Vec2Mm;
   readonly endMm: Vec2Mm;
   readonly midMm?: Vec2Mm | undefined;
+  readonly pointsMm?: readonly Vec2Mm[] | undefined;
   readonly reversed: boolean;
   readonly entityId?: NodeId | undefined;
 };
@@ -48,6 +49,21 @@ export function buildSegmentsFromWalk(walk: readonly WalkSegmentEdge[]): Profile
   for (const edge of walk) {
     const travStart = edge.reversed ? edge.endMm : edge.startMm;
     const travEnd = edge.reversed ? edge.startMm : edge.endMm;
+    if (edge.kind === 'spline' && edge.pointsMm && edge.pointsMm.length >= 2) {
+      const pts = edge.reversed ? [...edge.pointsMm].reverse() : edge.pointsMm;
+      let prev = pts[0] ?? travStart;
+      for (let i = 1; i < pts.length; i += 1) {
+        const pt = pts[i];
+        if (!pt || Math.hypot(pt.x - prev.x, pt.y - prev.y) <= 1e-9) continue;
+        segmentsMm.push({
+          kind: 'line',
+          endMm: pt,
+          ...(edge.entityId !== undefined ? { entityId: edge.entityId } : {}),
+        });
+        prev = pt;
+      }
+      continue;
+    }
     if (edge.kind === 'arc' && edge.midMm !== undefined) {
       const geom = computeThreePointArc(travStart, travEnd, edge.midMm);
       if (!geom.isCollinear && geom.radiusMm > COLLINEAR_EPS) {

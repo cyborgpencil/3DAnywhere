@@ -100,6 +100,7 @@ export type HarnessSnapshot = {
     }[];
   } | null;
   readonly storageActionCount: number;
+  readonly sketchSelection?: { readonly entityIds: readonly string[] };
 };
 
 export type HarnessClient = {

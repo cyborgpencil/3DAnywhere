@@ -1,5 +1,7 @@
 import type { UnitSettings } from '../units/units';
 import type { NodeId } from './ids';
+import type { SketchLayer } from './layers';
+import type { MachineExportSettings } from './machineTypes';
 
 export const CURRENT_SCHEMA_VERSION = 1;
 
@@ -189,6 +191,7 @@ export type SketchPointEntity = {
   readonly yMm: number;
   readonly construction: boolean;
   readonly reference?: boolean | undefined;
+  readonly layerId?: NodeId | undefined;
 };
 
 export type SketchLineEntity = {
@@ -198,6 +201,7 @@ export type SketchLineEntity = {
   readonly endPointId: NodeId;
   readonly construction: boolean;
   readonly reference?: boolean | undefined;
+  readonly layerId?: NodeId | undefined;
 };
 
 export type SketchCircleEntity = {
@@ -207,6 +211,7 @@ export type SketchCircleEntity = {
   readonly diameterMm: number;
   readonly construction: boolean;
   readonly reference?: boolean | undefined;
+  readonly layerId?: NodeId | undefined;
 };
 
 export type SketchArcEntity = {
@@ -217,6 +222,7 @@ export type SketchArcEntity = {
   readonly midPointId: NodeId;
   readonly construction: boolean;
   readonly reference?: boolean | undefined;
+  readonly layerId?: NodeId | undefined;
 };
 
 export type SketchSplineEntity = {
@@ -225,6 +231,7 @@ export type SketchSplineEntity = {
   readonly controlPointIds: readonly NodeId[];
   readonly construction: boolean;
   readonly reference?: boolean | undefined;
+  readonly layerId?: NodeId | undefined;
 };
 
 export type SketchEntity =
@@ -314,6 +321,8 @@ export type BodyNode = BaseNode & {
 export type SketchNode = BaseNode & {
   readonly kind: 'sketch';
   readonly planeId: NodeId;
+  readonly layers?: readonly SketchLayer[] | undefined;
+  readonly activeLayerId?: NodeId | undefined;
   readonly entities: Readonly<Record<NodeId, SketchEntity>>;
   readonly dimensions: Readonly<Record<NodeId, SketchDimension>>;
   readonly constraints: Readonly<Record<NodeId, SketchConstraint>>;
@@ -333,6 +342,7 @@ export type ProjectDocument = {
   readonly activeComponentId: NodeId;
   readonly activeSketchId: NodeId | null;
   readonly nodes: Readonly<Record<NodeId, DocumentNode>>;
+  readonly machineExport?: MachineExportSettings | undefined;
 };
 
 export type CameraProjection = 'orthographic' | 'perspective';

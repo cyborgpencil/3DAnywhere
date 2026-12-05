@@ -2,6 +2,7 @@ import { createElement, Fragment, type ReactElement, type ReactNode } from 'reac
 import { parseNumberPadValue, type OpenMenuKind, type SketchScreenProps } from '@3da/ui';
 import { BOOLEAN_FEATURE_MANIFEST } from '../../../features/boolean/src/manifest';
 import type { ProjectFilesWorkspace } from '../files/useProjectFiles';
+import type { MachineExportSession } from '../machine/useMachineExport';
 import type { MoveSession } from '../move/useMoveSession';
 import type { OutlinerWorkspace } from '../outliner/useOutliner';
 import type { SplitSession } from '../split/useSplitSession';
@@ -34,9 +35,18 @@ import type { ModelWorkspace } from './useModelWorkspace';
 function fileMenuWithSearch(
   files: ProjectFilesWorkspace,
   setOpenMenu: (value: OpenMenuKind) => void,
+  onExportMachine?: () => void,
 ): ProjectFilesWorkspace['fileMenu'] {
   return {
     ...files.fileMenu,
+    ...(onExportMachine
+      ? {
+          onExportMachine: () => {
+            setOpenMenu('none');
+            onExportMachine();
+          },
+        }
+      : {}),
     onCommandSearch: () => {
       setOpenMenu('command-search');
     },
@@ -359,6 +369,7 @@ function buildChromeAndPadFlags(
   outliner: OutlinerWorkspace,
   files: ProjectFilesWorkspace,
   faceChrome: ReactNode,
+  machineChrome: ReactNode,
 ) {
   const {
     extrudeChrome,
@@ -400,6 +411,7 @@ function buildChromeAndPadFlags(
       split.renderPanel(pad, showToggleButton),
       outliner.panel,
       files.chrome,
+      machineChrome,
     ),
   };
 }
@@ -416,6 +428,7 @@ export function composeModelScreenProps(
   split: SplitSession,
   faceChrome?: ReactNode,
   facePlaneError?: string | null,
+  machineExport?: MachineExportSession,
 ): AssembledModelScreenProps {
   const showToggle = assembled.numberPad.showToggleButton;
   const { holeHint, editingMovePad, hasNextField, viewChrome } = buildChromeAndPadFlags(
@@ -429,6 +442,7 @@ export function composeModelScreenProps(
     outliner,
     files,
     faceChrome,
+    machineExport?.chrome ?? null,
   );
   const filletDraft = modelUi.fillet.draft;
   return {
@@ -468,6 +482,6 @@ export function composeModelScreenProps(
     viewChrome,
     onToggleOutliner: outliner.toggle,
     outlinerOpen: outliner.open,
-    fileMenu: fileMenuWithSearch(files, setOpenMenu),
+    fileMenu: fileMenuWithSearch(files, setOpenMenu, machineExport?.openExportMachine),
   };
 }

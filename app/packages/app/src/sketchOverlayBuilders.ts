@@ -1,13 +1,13 @@
-import type {
-  CameraState,
-  NodeId,
-  Point2D,
-  ProjectDocument,
-  SketchNode,
-  SnapResult,
-  ToolManagerSnapshot,
-  UnitSettings,
-  Vec2Mm,
+import {
+  resolveEntityLayer,
+  type CameraState,
+  type NodeId,
+  type Point2D,
+  type ProjectDocument,
+  type SketchNode,
+  type SnapResult,
+  type ToolManagerSnapshot,
+  type Vec2Mm,
 } from '@3da/core';
 import {
   applySolveResultToSketch,
@@ -24,17 +24,15 @@ import {
   type RenderCircle,
   type RenderLine,
   type RenderPoint,
+  type RenderSpline,
   type ViewportRect,
 } from '@3da/ui';
-import {
-  collectBlockedEntityIds,
-  describeBlockedMove,
-  type IdleNodeSnapshot,
-} from '../../features/close-gap/src/index';
 import { DIMENSION_TOOL_ID } from '../../features/dimensions/src/index';
+import type { IdleNodeSnapshot } from '../../features/close-gap/src/index';
 import type { PlaneFrame } from '../../features/view-cube/src/index';
 import { createOverlayProjector, type OverlayProjector } from './overlayProjector';
 import { mapPreviewStyleToUi } from './sketchDimOverlayBuilders';
+export { resolveBlockedVisuals } from './sketchBlockedVisuals';
 
 /** Builds a transient preview SketchNode using solved idle-drag positions and unlocked dims. */
 export function buildIdleDragPreviewSketch(
@@ -69,30 +67,84 @@ function getEffectivePointPosition(
   return { x: xMm, y: yMm };
 }
 
+type EntityStyle = {
+  readonly reference?: true;
+  readonly referenceBroken?: boolean;
+  readonly highlighted: boolean;
+  readonly blocked: boolean;
+  readonly layerColor: string | undefined;
+};
+
+function appendArcOrSpline(
+  ent: SketchNode['entities'][string],
+  posMap: ReadonlyMap<string, Vec2Mm>,
+  style: EntityStyle,
+  pxPerMm: number,
+  toScreen: (pt: Vec2Mm) => Point2D,
+  out: { appliedArcs: RenderArc[]; appliedSplines: RenderSpline[] },
+): void {
+  if (ent.kind === 'arc') {
+    const s = posMap.get(ent.startPointId);
+    const e = posMap.get(ent.endPointId);
+    const m = posMap.get(ent.midPointId);
+    if (!s || !e || !m) return;
+    const geom = computeThreePointArc(s, e, m);
+    if (geom.isCollinear) return;
+    out.appliedArcs.push({
+      id: ent.id,
+      startPx: toScreen(s),
+      endPx: toScreen(e),
+      radiusPx: geom.radiusMm * pxPerMm,
+      sweepDeg: geom.sweepDeg,
+      ccw: geom.ccw,
+      construction: ent.construction,
+      ...style,
+    });
+  } else if (ent.kind === 'spline') {
+    const pointsPx = ent.controlPointIds
+      .map((id) => posMap.get(id))
+      .filter((pt): pt is Vec2Mm => pt !== undefined)
+      .map(toScreen);
+    if (pointsPx.length < 2) return;
+    out.appliedSplines.push({
+      id: ent.id,
+      pointsPx,
+      construction: ent.construction,
+      ...style,
+    });
+  }
+}
+
 function appendEntityRenderable(
+  sketch: SketchNode,
   ent: SketchNode['entities'][string],
   posMap: ReadonlyMap<string, Vec2Mm>,
   idleDrag: IdleNodeSnapshot['dragState'],
   highlightedIds: ReadonlySet<NodeId>,
   blockedEntityIds: ReadonlySet<NodeId>,
   referenceBroken: boolean,
+  tintByLayer: boolean,
   pxPerMm: number,
   toScreen: (pt: Vec2Mm) => Point2D,
   out: {
     appliedLines: RenderLine[];
     appliedCircles: RenderCircle[];
     appliedArcs: RenderArc[];
+    appliedSplines: RenderSpline[];
   },
 ): void {
   const highlighted = highlightedIds.has(ent.id);
   const blocked = blockedEntityIds.has(ent.id);
   const refProps = ent.reference ? { reference: true as const, referenceBroken } : undefined;
+  const layerColor =
+    tintByLayer && !ent.reference && !ent.construction
+      ? resolveEntityLayer(sketch, ent).color
+      : undefined;
+  const style: EntityStyle = { ...refProps, highlighted, blocked, layerColor };
   if (ent.kind === 'line') {
     const a = posMap.get(ent.startPointId);
     const b = posMap.get(ent.endPointId);
-    if (!a || !b) {
-      return;
-    }
+    if (!a || !b) return;
     const isDragged =
       idleDrag !== null &&
       (ent.startPointId === idleDrag.pointId || ent.endPointId === idleDrag.pointId);
@@ -101,79 +153,40 @@ function appendEntityRenderable(
       startPx: toScreen(a),
       endPx: toScreen(b),
       construction: ent.construction,
-      ...refProps,
+      ...style,
       dashed: isDragged,
-      highlighted,
-      blocked,
     });
   } else if (ent.kind === 'circle') {
     const c = posMap.get(ent.centerPointId);
-    if (c) {
-      const diameterMm = idleDrag?.solvedCircleDiameters?.[ent.id] ?? ent.diameterMm;
-      out.appliedCircles.push({
-        id: ent.id,
-        centerPx: toScreen(c),
-        radiusPx: (diameterMm / 2) * pxPerMm,
-        construction: ent.construction,
-        ...refProps,
-        highlighted,
-        blocked,
-      });
-    }
-  } else if (ent.kind === 'arc') {
-    const s = posMap.get(ent.startPointId);
-    const e = posMap.get(ent.endPointId);
-    const m = posMap.get(ent.midPointId);
-    if (s && e && m) {
-      const geom = computeThreePointArc(s, e, m);
-      if (!geom.isCollinear) {
-        out.appliedArcs.push({
-          id: ent.id,
-          startPx: toScreen(s),
-          endPx: toScreen(e),
-          radiusPx: geom.radiusMm * pxPerMm,
-          sweepDeg: geom.sweepDeg,
-          ccw: geom.ccw,
-          construction: ent.construction,
-          ...refProps,
-          highlighted,
-          blocked,
-        });
-      }
-    }
+    if (!c) return;
+    const diameterMm = idleDrag?.solvedCircleDiameters?.[ent.id] ?? ent.diameterMm;
+    out.appliedCircles.push({
+      id: ent.id,
+      centerPx: toScreen(c),
+      radiusPx: (diameterMm / 2) * pxPerMm,
+      construction: ent.construction,
+      ...style,
+    });
+  } else {
+    appendArcOrSpline(ent, posMap, style, pxPerMm, toScreen, out);
   }
 }
 
-export function buildAppliedGeometry(
-  sketch: SketchNode | null,
-  analysis: SketchTopologyAnalysis | null,
+function collectAppliedPoints(
+  sketch: SketchNode,
   idleNode: IdleNodeSnapshot,
-  camera: CameraState,
-  viewport: ViewportRect,
-  highlightedIds: ReadonlySet<NodeId> = new Set(),
-  planeFrame?: PlaneFrame,
-  blockedEntityIds: ReadonlySet<NodeId> = new Set(),
-  blockedPointId: NodeId | null = null,
-  referenceBroken = false,
+  openEnds: ReadonlySet<NodeId>,
+  highlightedIds: ReadonlySet<NodeId>,
+  blockedEntityIds: ReadonlySet<NodeId>,
+  blockedPointId: NodeId | null,
+  referenceBroken: boolean,
+  projector: OverlayProjector,
 ) {
-  const projector = createOverlayProjector({ camera, viewport, planeFrame });
-  const pxPerMm = DEFAULT_BASE_PX_PER_MM * camera.zoom;
-  const openEnds = new Set(analysis?.openEndPointIds ?? []);
-  const appliedLines: RenderLine[] = [];
-  const appliedCircles: RenderCircle[] = [];
-  const appliedArcs: RenderArc[] = [];
+  const posMap = new Map<string, Vec2Mm>();
   const appliedPoints: RenderPoint[] = [];
   const openEndBadges: OpenEndBadgeOverlay[] = [];
-
-  if (!sketch) {
-    return { appliedLines, appliedCircles, appliedArcs, appliedPoints, openEndBadges };
-  }
-
-  const posMap = new Map<string, Vec2Mm>();
   for (const ent of Object.values(sketch.entities)) {
-    if (ent.kind !== 'point') {
-      continue;
-    }
+    if (ent.kind !== 'point') continue;
     const posMm = getEffectivePointPosition(ent.id, ent.xMm, ent.yMm, idleNode.dragState);
     posMap.set(ent.id, posMm);
     const posPx = projector.toScreen(posMm);
@@ -191,31 +204,75 @@ export function buildAppliedGeometry(
     });
     if (isOpen) {
       const badgePosPx = projector.projectAnchor(posMm);
-      if (badgePosPx) {
-        openEndBadges.push({ id: ent.id, posPx: badgePosPx });
-      }
+      if (badgePosPx) openEndBadges.push({ id: ent.id, posPx: badgePosPx });
     }
   }
+  return { posMap, appliedPoints, openEndBadges };
+}
 
+export function buildAppliedGeometry(
+  sketch: SketchNode | null,
+  analysis: SketchTopologyAnalysis | null,
+  idleNode: IdleNodeSnapshot,
+  camera: CameraState,
+  viewport: ViewportRect,
+  highlightedIds: ReadonlySet<NodeId> = new Set(),
+  planeFrame?: PlaneFrame,
+  blockedEntityIds: ReadonlySet<NodeId> = new Set(),
+  blockedPointId: NodeId | null = null,
+  referenceBroken = false,
+  tintByLayer = false,
+) {
+  const projector = createOverlayProjector({ camera, viewport, planeFrame });
+  const pxPerMm = DEFAULT_BASE_PX_PER_MM * camera.zoom;
+  const openEnds = new Set(analysis?.openEndPointIds ?? []);
+  const appliedLines: RenderLine[] = [];
+  const appliedCircles: RenderCircle[] = [];
+  const appliedArcs: RenderArc[] = [];
+  const appliedSplines: RenderSpline[] = [];
+  if (!sketch) {
+    return {
+      appliedLines,
+      appliedCircles,
+      appliedArcs,
+      appliedSplines,
+      appliedPoints: [] as RenderPoint[],
+      openEndBadges: [] as OpenEndBadgeOverlay[],
+    };
+  }
+  const { posMap, appliedPoints, openEndBadges } = collectAppliedPoints(
+    sketch,
+    idleNode,
+    openEnds,
+    highlightedIds,
+    blockedEntityIds,
+    blockedPointId,
+    referenceBroken,
+    projector,
+  );
   for (const ent of Object.values(sketch.entities)) {
     appendEntityRenderable(
+      sketch,
       ent,
       posMap,
       idleNode.dragState,
       highlightedIds,
       blockedEntityIds,
       referenceBroken,
+      tintByLayer,
       pxPerMm,
       projector.toScreen,
-      {
-        appliedLines,
-        appliedCircles,
-        appliedArcs,
-      },
+      { appliedLines, appliedCircles, appliedArcs, appliedSplines },
     );
   }
-
-  return { appliedLines, appliedCircles, appliedArcs, appliedPoints, openEndBadges };
+  return {
+    appliedLines,
+    appliedCircles,
+    appliedArcs,
+    appliedSplines,
+    appliedPoints,
+    openEndBadges,
+  };
 }
 
 function buildProfileAndPathTags(
@@ -311,10 +368,7 @@ function getLiveFieldOffsetPx(toolId: string | null, label: string): Point2D {
   return label === '∠' ? { x: 0, y: 26 } : { x: 0, y: -24 };
 }
 
-// Live Line fields sit beside the segment, never on it. A fixed vertical offset put the
-// L field on top of a steep or vertical line's live end point, so the click meant to place
-// that point hit the field instead (it opened the Length editor) and OK committed nothing.
-const LINE_FIELD_HALF_W_PX = 46; // half of the 68 px min-width field + 12 px gap
+const LINE_FIELD_HALF_W_PX = 46;
 const LINE_FIELD_HALF_H_PX = { L: 24, '∠': 26 } as const;
 
 /** Screen offset for a Line tool field: along the segment's normal, L above/left, angle opposite. */
@@ -449,51 +503,4 @@ export function getActiveSketchFromDoc(doc: ProjectDocument): SketchNode | null 
   }
   const node = doc.nodes[doc.activeSketchId];
   return node?.kind === 'sketch' ? node : null;
-}
-
-/** Resolves orange blocked-move highlights, hint text, and dashed drag indicator anchors. */
-export function resolveBlockedVisuals(
-  activeSketch: SketchNode | null,
-  idleNode: IdleNodeSnapshot,
-  activeToolId: string | null,
-  units: UnitSettings,
-  projector: OverlayProjector,
-) {
-  const drag = idleNode.dragState;
-  const pending =
-    activeSketch &&
-    activeToolId === null &&
-    idleNode.pendingBlockedFix?.sketchId === activeSketch.id
-      ? idleNode.pendingBlockedFix
-      : null;
-  const active = drag?.blocked
-    ? {
-        pointId: drag.pointId,
-        reachedMm: drag.currentMm,
-        targetMm: drag.targetMm,
-        blockerIds: drag.blockerIds,
-      }
-    : pending;
-  const blockedIds = new Set(active?.blockerIds ?? []);
-  const blockedEntityIds = collectBlockedEntityIds(activeSketch, active?.blockerIds ?? []);
-  const blockedHint =
-    active && active.blockerIds.length > 0
-      ? describeBlockedMove(activeSketch, active.blockerIds, units).hintText
-      : null;
-  const blockedDrag =
-    active &&
-    projector.isInFrontOfCamera(active.reachedMm) &&
-    projector.isInFrontOfCamera(active.targetMm)
-      ? {
-          nodePosPx: projector.toScreen(active.reachedMm),
-          targetPosPx: projector.toScreen(active.targetMm),
-        }
-      : null;
-  return {
-    blockedIds,
-    blockedEntityIds,
-    blockedPointId: active?.pointId ?? null,
-    blockedHint,
-    blockedDrag,
-  };
 }

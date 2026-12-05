@@ -12,7 +12,12 @@ import {
   type RenderDimensionLeader,
 } from './DimensionLeaders';
 import { BlockedDragIndicator, type RenderBlockedDrag } from './BlockedDragIndicator';
-import { appliedStrokeStyle, renderSketchGridAndAxes } from './sketchStrokeStyle';
+import {
+  appliedStrokeStyle,
+  renderAppliedSplines,
+  renderSketchGridAndAxes,
+  type RenderSpline,
+} from './sketchStrokeStyle';
 import './canvas.css';
 
 export type { RenderBlockedDrag } from './BlockedDragIndicator';
@@ -41,6 +46,7 @@ export type RenderLine = {
   readonly preview?: boolean | undefined;
   readonly highlighted?: boolean | undefined;
   readonly blocked?: boolean | undefined;
+  readonly layerColor?: string | undefined;
 };
 
 export type RenderCircle = {
@@ -55,6 +61,7 @@ export type RenderCircle = {
   readonly fillClosed?: boolean | undefined;
   readonly highlighted?: boolean | undefined;
   readonly blocked?: boolean | undefined;
+  readonly layerColor?: string | undefined;
 };
 
 export type RenderArc = {
@@ -71,6 +78,7 @@ export type RenderArc = {
   readonly preview?: boolean | undefined;
   readonly highlighted?: boolean | undefined;
   readonly blocked?: boolean | undefined;
+  readonly layerColor?: string | undefined;
 };
 
 export type RenderProfileRegion = {
@@ -89,6 +97,7 @@ export type SketchSceneData = {
   readonly appliedLines: readonly RenderLine[];
   readonly appliedCircles: readonly RenderCircle[];
   readonly appliedArcs: readonly RenderArc[];
+  readonly appliedSplines?: readonly RenderSpline[] | undefined;
   readonly appliedPoints: readonly RenderPoint[];
   readonly previewLines: readonly RenderLine[];
   readonly previewCircles: readonly RenderCircle[];
@@ -258,6 +267,7 @@ function renderPointsAndLines(scene: SketchSceneData): ReactElement {
       })}
 
       {renderAppliedCirclesAndArcs(scene)}
+      {renderAppliedSplines(scene.appliedSplines)}
     </>
   );
 }

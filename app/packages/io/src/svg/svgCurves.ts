@@ -11,11 +11,15 @@ import type { UserScale } from './svgUnits';
 
 /** Sketch-millimetre geometry. Y is already flipped (SVG down → sketch −Y). */
 
+export type SvgCurveMode = 'auto' | 'arcs' | 'splines';
+export type SvgEllipseMode = 'ellipse' | 'spline';
+
 export type SketchPrimitive =
   | { readonly kind: 'line'; readonly a: SvgPt; readonly b: SvgPt }
   | { readonly kind: 'circle'; readonly c: SvgPt; readonly r: number }
   | { readonly kind: 'arc'; readonly start: SvgPt; readonly mid: SvgPt; readonly end: SvgPt }
-  | { readonly kind: 'poly'; readonly points: readonly SvgPt[]; readonly closed: boolean };
+  | { readonly kind: 'poly'; readonly points: readonly SvgPt[]; readonly closed: boolean }
+  | { readonly kind: 'spline'; readonly points: readonly SvgPt[]; readonly closed: boolean };
 
 const CHORD_MM = 0.05;
 
@@ -65,7 +69,11 @@ function flattenQuad(a: SvgPt, c: SvgPt, b: SvgPt, out: SvgPt[], depth: number):
   flattenQuad(mid, cb, b, out, depth + 1);
 }
 
-function asLineOrPoly(start: SvgPt, points: readonly SvgPt[]): SketchPrimitive[] {
+function asLineOrPoly(
+  start: SvgPt,
+  points: readonly SvgPt[],
+  curveMode: SvgCurveMode,
+): SketchPrimitive[] {
   const all = [start, ...points];
   const end = all[all.length - 1] ?? start;
   const straight = all.every((point) => distToChord(point, start, end) <= CHORD_MM);
@@ -73,7 +81,7 @@ function asLineOrPoly(start: SvgPt, points: readonly SvgPt[]): SketchPrimitive[]
     if (svgDistance(start, end) <= 1e-6) return [];
     return [{ kind: 'line', a: start, b: end }];
   }
-  return [{ kind: 'poly', points: all, closed: false }];
+  return [{ kind: curveMode === 'arcs' ? 'poly' : 'spline', points: all, closed: false }];
 }
 
 /** Exact circular arcs only: radial error within 0.01% of the radius (or 0.001 mm). */
@@ -96,12 +104,26 @@ function asArc(points: readonly SvgPt[]): SketchPrimitive | null {
   };
 }
 
-function fromSamples(start: SvgPt, samples: readonly SvgPt[]): SketchPrimitive[] {
+function fromSamples(
+  start: SvgPt,
+  samples: readonly SvgPt[],
+  curveMode: SvgCurveMode,
+): SketchPrimitive[] {
   const points = [start, ...samples];
-  return asArc(points) ? [asArc(points) as SketchPrimitive] : asLineOrPoly(start, samples);
+  if (curveMode === 'splines') {
+    const hasSpan = points.some((point) => svgDistance(point, start) > 1e-6);
+    return hasSpan ? [{ kind: 'spline', points, closed: false }] : [];
+  }
+  const arc = asArc(points);
+  if (arc) return [arc];
+  return asLineOrPoly(start, samples, curveMode);
 }
 
-function curveSamples(curve: UserCurve, map: (p: SvgPt) => SvgPt): SketchPrimitive[] {
+function curveSamples(
+  curve: UserCurve,
+  map: (p: SvgPt) => SvgPt,
+  curveMode: SvgCurveMode,
+): SketchPrimitive[] {
   if (curve.kind === 'line') {
     const a = map(curve.a);
     const b = map(curve.b);
@@ -112,15 +134,15 @@ function curveSamples(curve: UserCurve, map: (p: SvgPt) => SvgPt): SketchPrimiti
     const a = map(curve.a);
     const samples: SvgPt[] = [];
     flattenCubic(a, map(curve.c1), map(curve.c2), map(curve.b), samples, 0);
-    return fromSamples(a, samples);
+    return fromSamples(a, samples, curveMode);
   }
   if (curve.kind === 'quad') {
     const a = map(curve.a);
     const samples: SvgPt[] = [];
     flattenQuad(a, map(curve.c), map(curve.b), samples, 0);
-    return fromSamples(a, samples);
+    return fromSamples(a, samples, curveMode);
   }
-  return sampleEllipticalArc(curve, map);
+  return sampleEllipticalArc(curve, map, curveMode);
 }
 
 function arcCenter(
@@ -179,6 +201,7 @@ function pointOnEllipse(
 function sampleEllipticalArc(
   curve: Extract<UserCurve, { kind: 'earc' }>,
   map: (p: SvgPt) => SvgPt,
+  curveMode: SvgCurveMode,
 ): SketchPrimitive[] {
   const center = arcCenter(curve);
   if (!center) {
@@ -193,7 +216,7 @@ function sampleEllipticalArc(
     const theta = center.t1 + (center.dt * i) / steps;
     samples.push(map(pointOnEllipse(center.cx, center.cy, center.rx, center.ry, phi, theta)));
   }
-  return fromSamples(map(curve.a), samples);
+  return fromSamples(map(curve.a), samples, curveMode);
 }
 
 /** Converts user-space curves into sketch primitives (mm, Y flipped). */
@@ -202,33 +225,53 @@ export function curvesToPrimitives(
   matrix: SvgMat,
   scale: UserScale,
   factor: number,
+  curveMode: SvgCurveMode = 'auto',
 ): SketchPrimitive[] {
   const map = (point: SvgPt): SvgPt => toSketch(point, matrix, scale, factor);
-  return curves.flatMap((curve) => curveSamples(curve, map));
+  return curves.flatMap((curve) => curveSamples(curve, map, curveMode));
 }
 
-/** A circle element. Non-uniform scale becomes a sampled closed polyline. */
+/** An ellipse element. Circular cases become a circle; others become a closed spline or polyline. */
+export function ellipsePrimitive(
+  center: SvgPt,
+  rxInput: number,
+  ryInput: number,
+  matrix: SvgMat,
+  scale: UserScale,
+  factor: number,
+  curveMode: SvgCurveMode = 'auto',
+  ellipseMode: SvgEllipseMode = 'spline',
+): SketchPrimitive[] {
+  if (!(rxInput > 0) || !(ryInput > 0)) return [];
+  const map = (point: SvgPt): SvgPt => toSketch(point, matrix, scale, factor);
+  const c = map(center);
+  const px = map({ x: center.x + rxInput, y: center.y });
+  const py = map({ x: center.x, y: center.y + ryInput });
+  const vx = { x: px.x - c.x, y: px.y - c.y };
+  const vy = { x: py.x - c.x, y: py.y - c.y };
+  const rx = Math.hypot(vx.x, vx.y);
+  const ry = Math.hypot(vy.x, vy.y);
+  const dot = Math.abs(vx.x * vy.x + vx.y * vy.y);
+  if (rx > 1e-6 && Math.abs(rx - ry) <= Math.max(0.001, rx * 0.0001) && dot <= rx * ry * 1e-4) {
+    return [{ kind: 'circle', c, r: (rx + ry) / 2 }];
+  }
+  const points: SvgPt[] = [];
+  for (let i = 0; i < 32; i += 1) {
+    const t = (i / 32) * Math.PI * 2;
+    points.push(map({ x: center.x + rxInput * Math.cos(t), y: center.y + ryInput * Math.sin(t) }));
+  }
+  const kind = curveMode === 'arcs' || ellipseMode !== 'spline' ? 'poly' : 'spline';
+  return [{ kind, points, closed: true }];
+}
+
+/** A circle element. Non-uniform scale becomes a sampled closed spline or polyline. */
 export function circlePrimitive(
   center: SvgPt,
   radius: number,
   matrix: SvgMat,
   scale: UserScale,
   factor: number,
+  curveMode: SvgCurveMode = 'auto',
 ): SketchPrimitive[] {
-  if (!(radius > 0)) return [];
-  const map = (point: SvgPt): SvgPt => toSketch(point, matrix, scale, factor);
-  const c = map(center);
-  const right = map({ x: center.x + radius, y: center.y });
-  const up = map({ x: center.x, y: center.y + radius });
-  const rx = svgDistance(c, right);
-  const ry = svgDistance(c, up);
-  if (Math.abs(rx - ry) <= Math.max(0.001, rx * 0.0001)) {
-    return [{ kind: 'circle', c, r: (rx + ry) / 2 }];
-  }
-  const points: SvgPt[] = [];
-  for (let i = 0; i < 32; i += 1) {
-    const t = (i / 32) * Math.PI * 2;
-    points.push(map({ x: center.x + radius * Math.cos(t), y: center.y + radius * Math.sin(t) }));
-  }
-  return [{ kind: 'poly', points, closed: true }];
+  return ellipsePrimitive(center, radius, radius, matrix, scale, factor, curveMode);
 }

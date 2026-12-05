@@ -32,6 +32,7 @@ export type FileActionsMenuProps = {
   readonly onCommandSearch?: (() => void) | undefined;
   readonly onImportSvg?: (() => void) | undefined;
   readonly onExportSvg?: (() => void) | undefined;
+  readonly onExportMachine?: (() => void) | undefined;
   readonly displayUnit?: 'mm' | 'in' | undefined;
   readonly onToggleUnits?: (() => void) | undefined;
 };

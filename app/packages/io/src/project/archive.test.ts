@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   CURRENT_SCHEMA_VERSION,
   addFeatureCommand,
+  createDefaultMachineExportSettings,
   createDocument,
   createDocumentStore,
+  getSketchLayers,
+  resolveEntityLayerId,
   type BooleanFeature,
   type HoleFeature,
   type PlaneNode,
@@ -510,6 +513,75 @@ describe('project archive', () => {
       expect(reopenedSketch.dimensions.dLine).toEqual(sketchNode.dimensions.dLine);
       expect(reopenedSketch.dimensions.dPoint).toEqual(sketchNode.dimensions.dPoint);
       expect(reopenedSketch.dimensions.dRefOnly).toEqual(sketchNode.dimensions.dRefOnly);
+      // Old sketches without layers/layerId/machineExport load unchanged and default to Cut
+      expect(getSketchLayers(reopenedSketch)[0]?.name).toBe('Cut');
+      const ul0 = reopenedSketch.entities.ul0;
+      expect(ul0).toBeDefined();
+      if (ul0) expect(resolveEntityLayerId(reopenedSketch, ul0)).toBe('layer-cut');
+    }
+    expect(reopened.machineExport).toBeUndefined();
+  });
+
+  it('round-trips sketch layers, entity layerId, activeLayerId, and machineExport in .3da archives', () => {
+    const doc = createDocument({ name: 'LaserPlate' });
+    const comp = doc.nodes[doc.activeComponentId];
+    const xyId = Object.values(doc.nodes).find((n) => n.kind === 'plane')?.id ?? '';
+    if (comp?.kind !== 'component') throw new Error('expected active component');
+    const layers = [
+      { id: 'layer-cut', name: 'Cut', color: '#e5534b', intent: 'cut' as const },
+      { id: 'layer-eng', name: 'Engrave', color: '#ff8a3d', intent: 'engrave' as const },
+    ];
+    const sketchNode: SketchNode = {
+      id: 'sk-layers',
+      kind: 'sketch',
+      name: 'Sketch 1',
+      parentId: comp.id,
+      visible: true,
+      locked: false,
+      planeId: xyId,
+      layers,
+      activeLayerId: 'layer-eng',
+      entities: {
+        c0: {
+          id: 'c0',
+          kind: 'point',
+          xMm: 10,
+          yMm: 10,
+          construction: false,
+          layerId: 'layer-eng',
+        },
+        cir: {
+          id: 'cir',
+          kind: 'circle',
+          centerPointId: 'c0',
+          diameterMm: 8,
+          construction: false,
+          layerId: 'layer-eng',
+        },
+      },
+      dimensions: {},
+      constraints: {},
+    };
+    const machineExport = createDefaultMachineExportSettings(layers, 'laser', 'LaserPlate');
+    const next = {
+      ...doc,
+      activeSketchId: sketchNode.id,
+      machineExport,
+      nodes: {
+        ...doc.nodes,
+        [comp.id]: { ...comp, childIds: [...comp.childIds, sketchNode.id] },
+        [sketchNode.id]: sketchNode,
+      },
+    };
+    const packed = packProjectArchive({ document: next, savedAt: 1 });
+    const reopened = unpackProjectArchive(packed).document;
+    expect(reopened.machineExport).toEqual(machineExport);
+    const reopenedSketch = reopened.nodes['sk-layers'];
+    expect(reopenedSketch?.kind).toBe('sketch');
+    if (reopenedSketch?.kind === 'sketch') {
+      expect(reopenedSketch.layers).toEqual(layers);
+      expect(reopenedSketch.activeLayerId).toBe('layer-eng');
+      expect(reopenedSketch.entities.cir?.layerId).toBe('layer-eng');
     }
   });
 });

@@ -60,6 +60,20 @@ function curveDistanceMm(sketch: SketchNode, entity: SketchEntity, pointMm: Vec2
     const nearest = nearestPointOnArc(pointMm, geom, s, e);
     return nearest ? distanceMm(pointMm, nearest) : null;
   }
+  if (entity.kind === 'spline') {
+    const pts = entity.controlPointIds
+      .map((id) => getPointPos(sketch.entities, id))
+      .filter((pt): pt is Vec2Mm => pt !== null);
+    if (pts.length < 2) return null;
+    let best = Infinity;
+    for (let i = 1; i < pts.length; i += 1) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      if (!a || !b) continue;
+      best = Math.min(best, distanceMm(pointMm, nearestPointOnSegment(pointMm, a, b)));
+    }
+    return Number.isFinite(best) ? best : null;
+  }
   return null;
 }
 
@@ -95,7 +109,7 @@ export function pickSketchEntity(
   let bestCurveId: NodeId | null = null;
   let bestCurveDist = pickRadiusPx / scale;
   for (const entity of Object.values(sketch.entities)) {
-    if (entity.kind === 'point' || entity.kind === 'spline') {
+    if (entity.kind === 'point') {
       continue;
     }
     const d = curveDistanceMm(sketch, entity, pointMm);

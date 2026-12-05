@@ -105,6 +105,9 @@ function overlayCommandHandlers(
     readonly aux: ReturnType<typeof useSketchAuxTools>;
     readonly move: MoveSession;
     readonly split: SplitSession;
+    readonly machineExportOpen?: boolean | undefined;
+    readonly onOpenMachineExport?: (() => void) | undefined;
+    readonly onCloseMachineExport?: (() => void) | undefined;
   },
   desktop: DesktopEditContext,
 ) {
@@ -129,6 +132,9 @@ function overlayCommandHandlers(
     onOpenCommandSearch: () => {
       uiState.setOpenMenu('command-search');
     },
+    machineExportOpen: input.machineExportOpen,
+    onOpenMachineExport: input.onOpenMachineExport,
+    onCloseMachineExport: input.onCloseMachineExport,
     onMeasure: aux.startMeasure,
     onConstruct: aux.startConstruct,
     onSketchOnFace: input.onSketchOnFace,
@@ -168,6 +174,9 @@ type OverlayActionInput = {
   readonly aux: ReturnType<typeof useSketchAuxTools>;
   readonly move: MoveSession;
   readonly split: SplitSession;
+  readonly machineExportOpen?: boolean | undefined;
+  readonly onOpenMachineExport?: (() => void) | undefined;
+  readonly onCloseMachineExport?: (() => void) | undefined;
 };
 
 function buildDesktopEditContext(input: OverlayActionInput): DesktopEditContext {

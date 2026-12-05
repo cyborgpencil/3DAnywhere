@@ -17,7 +17,7 @@ The five uses: (1) SVG and sketches to G-code paths for pen plotters and laser e
 
 ## Build order (one feature per PR, Ship Loop)
 
-1. **Layers + Export for machine (laser and pen plotter G-code):** layer model on sketch entities, Layers section, GRBL / Smoothie / Marlin / LinuxCNC posts, M4 dynamic power, inside-first order, numbered order and travel preview. Kerf 0 until step 4 brings offsets.
+1. **Layers + Export for machine (laser and pen plotter G-code) — BUILT (2026-12-05):** layer model on sketch entities (`SketchNode.layers`, `activeLayerId`, `SketchEntity.layerId`), `SketchLayersSection` in `FeaturesPanel`, `Files › Export for machine…` and Command search (`Export for machine…`, no default shortcut), GRBL / Smoothie / Marlin / LinuxCNC posts, M4 dynamic and M3 constant laser power, Z lift and servo pen lift, inside-first order, numbered order and travel preview in lazy `features/svg-outputs`. Kerf row omitted until step 4 brings offsets.
 2. **SVG to extrude:** Extrude regions button in the import report; Extrude opens with all closed regions picked.
 3. **Artwork tools:** Hatch fill, Stroke to outline, Combine regions (Union, Subtract, Intersect).
 4. **Offsets and drag knife:** 2D offsets (kerf, tool radius) and drag-knife output (HPGL and G-code, blade offset, swivel), DXF for cutters.
@@ -50,3 +50,11 @@ All RESOLVED by the project agent (owner rule 2026-12-04: the agent approves its
 - **SV20:** CNC operations are chosen per layer (Profile outside or inside, Pocket, Engrave); tools come from a small list (flat end mill, V-bit); default tabs 4 × 3.0 × 1.0 mm.
 - **SV21:** simulation checks (rapid into stock, outside travel) are warnings, never blocks; Export stays available.
 - **SV22:** machine settings (controller, per-layer power and speed, tools) are saved with the document; the last used machine is remembered on the device.
+
+## Step 1 resolved build guesses (2026-12-05)
+
+- **Only built machines shown:** `Export for machine` Machine segment shows `Laser` and `Pen plotter` only (`Drag knife` and `CNC router` appear when built in steps 4–5; no inert buttons).
+- **Kerf row omitted until step 4:** no Kerf row is shown until 2D offsets exist in step 4.
+- **Layer colour tinting scope:** canvas strokes keep default colours while sketching and tint by layer colour only while `Export for machine` is open.
+- **Sketch Y up & origin:** G-code keeps sketch Y up with machine origin at sketch `(0, 0)` and outputs `G21` / `G90` in mm.
+- **Controller defaults:** GRBL / Smoothie / LinuxCNC scale laser power `S0–1000` and emit `G2`/`G3` arcs (circles as two `G3` arcs); Marlin scales `S0–255` and flattens arcs/circles/splines at `0.01 mm` chord tolerance. Pen servo emits `M3 S<n>` (GRBL / LinuxCNC), `M280 S<n>` (Smoothie), and `M280 P0 S<n>` (Marlin).

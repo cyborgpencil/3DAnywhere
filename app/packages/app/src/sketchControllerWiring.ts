@@ -49,6 +49,7 @@ export function viewportModelFor(
   ui: { readonly aux: { readonly hint: string | null } },
   moveIds: readonly string[],
   referenceBroken = false,
+  tintByLayer = false,
 ) {
   return buildSketchViewportModel({
     doc: rt.doc,
@@ -67,6 +68,7 @@ export function viewportModelFor(
     measureHint: ui.aux.hint,
     moveHighlightIds: moveIds,
     referenceBroken,
+    tintByLayer,
   });
 }
 
