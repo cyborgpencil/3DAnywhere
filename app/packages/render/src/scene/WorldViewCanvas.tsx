@@ -22,13 +22,21 @@ export type WorldLineSeg = {
   readonly preview?: boolean | undefined;
   /** Faint ghost line of an other-mode sketch the user turned back on. */
   readonly ghost?: boolean | undefined;
+  /** Sketch this ghost line belongs to (lets hover and picking name it). */
+  readonly sketchId?: string | undefined;
+  /** Ghost line under the pointer (`hover`) or picked (`selected`): drawn brighter. */
+  readonly emphasis?: GhostEmphasis | undefined;
 };
+
+export type GhostEmphasis = 'hover' | 'selected';
 
 export type WorldPolyline = {
   readonly points: readonly Vec3[];
   readonly preview?: boolean | undefined;
   readonly closed?: boolean | undefined;
   readonly ghost?: boolean | undefined;
+  readonly sketchId?: string | undefined;
+  readonly emphasis?: GhostEmphasis | undefined;
 };
 
 export type WorldPointMark = {

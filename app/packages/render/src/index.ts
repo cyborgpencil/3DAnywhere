@@ -3,6 +3,7 @@ export { syncThreeCamera, createMatchedThreeCamera } from './camera/syncThreeCam
 export {
   WorldViewCanvas,
   type WorldViewCanvasProps,
+  type GhostEmphasis,
   type WorldLineSeg,
   type WorldPolyline,
   type WorldPointMark,
@@ -26,6 +27,7 @@ export {
 } from './scene/toolPreviewSolids';
 export {
   pickWorldSolid,
+  pickWorldSolidStack,
   boxSelectWorldSolids,
   type WorldPickFilters,
   type WorldPickHit,
@@ -33,10 +35,13 @@ export {
 export {
   ELEMENT_PICK_TOLERANCE_PX,
   pickSolidElement,
+  pickSolidStack,
+  SELECT_OTHER_MAX_ENTRIES,
   type SolidElementFilters,
   type SolidElementHit,
   type SolidElementKind,
 } from './scene/solidElementPick';
+export { pickGhostLines, type GhostLineHit } from './scene/ghostLinePick';
 export { type SelectMode } from './scene/selectionMarksData';
 export {
   GIZMO_AXIS_DIRS,

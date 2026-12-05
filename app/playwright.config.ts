@@ -14,9 +14,13 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  reporter: [['list'], ['html', { open: 'never' }]],
+  // CI also annotates the PR with failures and flaky (failed-then-passed) tests.
+  reporter: process.env.CI
+    ? [['list'], ['github'], ['html', { open: 'never' }]]
+    : [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: 'http://127.0.0.1:4173',
+    // Kept for every failed attempt, including a first attempt that passes on the CI retry.
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

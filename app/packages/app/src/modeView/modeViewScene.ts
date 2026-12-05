@@ -5,7 +5,7 @@ import {
   type ModeView,
   type ModeViewMode,
 } from '../../../features/3d-view/src/outliner';
-import { buildGhostSketchLinework } from '../worldSketchBuilder';
+import { buildGhostSketchLinework, type GhostSketchEmphasis } from '../worldSketchBuilder';
 
 const NO_SHOWN: ModeView['shown'] = new Set();
 
@@ -31,9 +31,13 @@ export function applyModeViewToSolids(
 }
 
 /** Ghost linework of the sketches the user turned back on in Part mode. */
-export function ghostSketchLinework(doc: ProjectDocument, view: ModeView) {
+export function ghostSketchLinework(
+  doc: ProjectDocument,
+  view: ModeView,
+  emphasis?: GhostSketchEmphasis,
+) {
   if (view.mode !== 'part' || view.shown.size === 0) return null;
   const ids = ghostNodeIds(doc, view).filter((id) => doc.nodes[id]?.kind === 'sketch');
   if (ids.length === 0) return null;
-  return buildGhostSketchLinework(doc, ids);
+  return buildGhostSketchLinework(doc, ids, emphasis);
 }

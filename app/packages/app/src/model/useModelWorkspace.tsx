@@ -70,6 +70,7 @@ export type ModelWorkspace = {
   readonly selectedSolids: readonly ModelSelectionRef[];
   readonly setSelectedSolids: (fn: (current: ModelSelectionRef[]) => ModelSelectionRef[]) => void;
   readonly hoveredSolids: readonly ModelSelectionRef[];
+  readonly setHoveredSolids: (next: ModelSelectionRef[]) => void;
   readonly appMode: 'sketch' | '3d-view' | 'model';
   readonly setAppMode: (mode: 'sketch' | '3d-view' | 'model') => void;
   readonly renderChrome: (pad: ExtrudePadBindings) => ReactElement;

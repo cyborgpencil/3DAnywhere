@@ -57,13 +57,17 @@ jobs:
           name: perf-results
           path: app/perf-results
           if-no-files-found: ignore
+      # Always uploaded: with one CI retry a flaky test passes on retry, and the trace of its
+      # failed first attempt (trace: retain-on-failure) is the only evidence of the flake.
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: always()
         with:
           name: playwright-results
           path: |
             app/test-results
             app/playwright-report
+          if-no-files-found: ignore
+          retention-days: 14
       - run: npm audit --audit-level=high
       # npm run build also runs the gzipped-JS budget check (ARCHITECTURE.md §16).
 

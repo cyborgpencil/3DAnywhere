@@ -20,12 +20,14 @@ export type WorldSceneInput = {
     readonly end: Vec3;
     readonly preview?: boolean | undefined;
     readonly ghost?: boolean | undefined;
+    readonly emphasis?: 'hover' | 'selected' | undefined;
   }[];
   readonly polylines: readonly {
     readonly points: readonly Vec3[];
     readonly preview?: boolean | undefined;
     readonly closed?: boolean | undefined;
     readonly ghost?: boolean | undefined;
+    readonly emphasis?: 'hover' | 'selected' | undefined;
   }[];
   readonly points: readonly { readonly position: Vec3; readonly selected?: boolean | undefined }[];
   readonly solids?: readonly WorldSolidMesh[] | undefined;
@@ -101,7 +103,8 @@ function sketchEq(a: WorldSceneInput, b: WorldSceneInput): boolean {
         vecEq(x.start, y.start) &&
         vecEq(x.end, y.end) &&
         Boolean(x.preview) === Boolean(y.preview) &&
-        Boolean(x.ghost) === Boolean(y.ghost),
+        Boolean(x.ghost) === Boolean(y.ghost) &&
+        x.emphasis === y.emphasis,
     ) &&
     listEq(
       a.polylines,
@@ -109,6 +112,7 @@ function sketchEq(a: WorldSceneInput, b: WorldSceneInput): boolean {
       (x, y) =>
         Boolean(x.preview) === Boolean(y.preview) &&
         Boolean(x.ghost) === Boolean(y.ghost) &&
+        x.emphasis === y.emphasis &&
         Boolean(x.closed) === Boolean(y.closed) &&
         listEq(x.points, y.points, vecEq),
     ) &&

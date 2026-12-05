@@ -27,6 +27,13 @@ export {
   type ModelSelectMode,
 } from './ModelSelectLayer';
 export {
+  PickChipView,
+  SelectOtherMenu,
+  type PickChipViewProps,
+  type SelectOtherMenuProps,
+  type SelectOtherRow,
+} from './SelectOtherMenu';
+export {
   SelectionBar,
   type SelectionBarMode,
   type SelectionBarProps,

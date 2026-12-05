@@ -30,6 +30,7 @@ import {
   revolveHasSecondField,
 } from '../revolve/revolveScreenHelpers';
 import { createRevolveNumberPadBridge } from '../revolve/revolveNumberPad';
+import type { GhostPickBinding } from './ghostPick';
 import type { ModelWorkspace } from './useModelWorkspace';
 
 function fileMenuWithSearch(
@@ -351,7 +352,7 @@ type AssembledModelScreenProps = Omit<
   'canvasRef' | 'updatePrompt' | 'recoveryPrompt' | 'storageFullBanner' | 'extraChildren'
 > & { readonly viewChrome: ReactNode };
 
-function hasModelDialogOpen(modelUi: ModelWorkspace, split: SplitSession): boolean {
+export function hasModelDialogOpen(modelUi: ModelWorkspace, split: SplitSession): boolean {
   return (
     modelUi.extrudeOpen ||
     modelUi.revolveOpen ||
@@ -421,6 +422,35 @@ function buildChromeAndPadFlags(
   };
 }
 
+type SelectOtherLayer = {
+  readonly ghost: GhostPickBinding | undefined;
+  readonly overlay: ReactNode;
+  readonly isTouch: () => boolean;
+};
+
+function buildInteractionLayer(
+  modelUi: ModelWorkspace,
+  pad: ReturnType<typeof useNumberPadControls>,
+  move: MoveSession,
+  split: SplitSession,
+  setOpenMenu: (value: OpenMenuKind) => void,
+  suppressed: boolean,
+  selectOther: SelectOtherLayer | undefined,
+): ReactNode {
+  return createElement(
+    Fragment,
+    null,
+    modelUi.renderSelectLayer({
+      allowBodyDoubleClick: !hasModelDialogOpen(modelUi, split) && !move.open,
+      onEditFeature: createFeatureEditor(modelUi, pad, split, setOpenMenu),
+      suppressed,
+      pick: selectOther?.ghost,
+      isTouch: selectOther?.isTouch,
+    }),
+    selectOther?.overlay,
+  );
+}
+
 /** Merges Extrude, Revolve, Move, timeline, kernel status, Outliner, and file-menu props onto SketchScreen props. */
 export function composeModelScreenProps(
   assembled: AssembledModelScreenProps,
@@ -434,6 +464,7 @@ export function composeModelScreenProps(
   faceChrome?: ReactNode,
   facePlaneError?: string | null,
   machineExport?: MachineExportSession,
+  selectOther?: SelectOtherLayer,
 ): AssembledModelScreenProps {
   const showToggle = assembled.numberPad.showToggleButton;
   const { holeHint, editingMovePad, hasNextField, viewChrome } = buildChromeAndPadFlags(
@@ -478,11 +509,15 @@ export function composeModelScreenProps(
     moveUi: buildMoveUiProp(modelUi, move, editingMovePad, pad, setOpenMenu, split),
     canExtrude: assembled.canExtrude || modelUi.hasExtrudeProfile,
     canRevolve: modelUi.hasRevolveProfile,
-    canvasInteractionLayer: modelUi.renderSelectLayer({
-      allowBodyDoubleClick: !hasModelDialogOpen(modelUi, split) && !move.open,
-      onEditFeature: createFeatureEditor(modelUi, pad, split, setOpenMenu),
-      suppressed: assembled.openMenu === 'canvas-context',
-    }),
+    canvasInteractionLayer: buildInteractionLayer(
+      modelUi,
+      pad,
+      move,
+      split,
+      setOpenMenu,
+      assembled.openMenu === 'canvas-context',
+      selectOther,
+    ),
     numberPad: { ...assembled.numberPad, hasNextField },
     ...buildPartTapActions(modelUi, pad, move, split, setOpenMenu),
     viewChrome,

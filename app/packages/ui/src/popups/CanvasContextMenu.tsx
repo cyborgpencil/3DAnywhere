@@ -48,6 +48,14 @@ export type CanvasContextActions = {
         readonly onSketchOnFace: () => void;
       }
     | undefined;
+  /** Opens the Select other list at the menu's position (right-click, or long-press on touch). */
+  readonly selectOther?:
+    | {
+        readonly enabled: boolean;
+        readonly reason?: string | undefined;
+        readonly onOpen: (position: { readonly x: number; readonly y: number }) => void;
+      }
+    | undefined;
 };
 
 function ContextMenuButton({
@@ -92,12 +100,13 @@ function estimateCoarseMenuSize(props: CanvasContextMenuProps): {
   readonly width: number;
   readonly height: number;
 } {
+  const other = props.contextActions?.selectOther ? 1 : 0;
   if (props.contextActions?.target === 'selection') {
-    const rows = props.contextActions.sketchOnFace ? 8 : 7;
+    const rows = (props.contextActions.sketchOnFace ? 8 : 7) + other;
     return { width: 196, height: rows * 44 + 10 };
   }
-  const rows = 3 + (props.contextActions ? 3 : 0) + (props.hasActiveTool ? 1 : 0);
-  const seps = 1 + (props.hasActiveTool ? 1 : 0);
+  const rows = 3 + (props.contextActions ? 3 : 0) + (props.hasActiveTool ? 1 : 0) + other;
+  const seps = 1 + (props.hasActiveTool ? 1 : 0) + other;
   return { width: 196, height: rows * 44 + seps * 7 + 10 };
 }
 
@@ -145,14 +154,15 @@ export function CanvasContextMenu(props: CanvasContextMenuProps): ReactElement {
     };
   }, [props]);
 
-  const selectionHeight = props.contextActions?.sketchOnFace ? 316 : 280;
+  const extra = props.contextActions?.selectOther ? 36 : 0;
+  const selectionHeight = (props.contextActions?.sketchOnFace ? 316 : 280) + extra;
   const pos = props.coarse
     ? computeCoarseContextMenuPosition(props.position, coarseSize, props.viewport)
     : clampContextMenuPosition(
         props.position,
         {
           width: 220,
-          height: props.contextActions?.target === 'selection' ? selectionHeight : 248,
+          height: props.contextActions?.target === 'selection' ? selectionHeight : 248 + extra,
         },
         props.viewport,
       );
@@ -174,6 +184,14 @@ export function CanvasContextMenu(props: CanvasContextMenuProps): ReactElement {
         handleMenuKeyDown(e, menuRef.current, props.onClose);
       }}
     >
+      {props.contextActions ? (
+        <SelectOtherItem
+          actions={props.contextActions}
+          position={props.position}
+          hideShortcuts={props.coarse}
+          onClose={props.onClose}
+        />
+      ) : null}
       {props.contextActions?.target === 'selection' ? (
         <SelectionContextItems
           onClose={props.onClose}
@@ -184,6 +202,32 @@ export function CanvasContextMenu(props: CanvasContextMenuProps): ReactElement {
         <CanvasContextItems {...props} hideShortcuts={props.coarse} />
       )}
     </div>
+  );
+}
+
+function SelectOtherItem(props: {
+  readonly actions: CanvasContextActions;
+  readonly position: { readonly x: number; readonly y: number };
+  readonly hideShortcuts?: boolean | undefined;
+  readonly onClose: () => void;
+}): ReactElement | null {
+  const other = props.actions.selectOther;
+  if (!other) return null;
+  return (
+    <>
+      <ContextMenuButton
+        testId="canvas-ctx-select-other"
+        label="Select other…"
+        hideShortcut={props.hideShortcuts}
+        disabled={!other.enabled}
+        tooltip={other.enabled ? 'Pick what is under the pointer, ghosts included' : other.reason}
+        onClose={props.onClose}
+        onSelect={() => {
+          other.onOpen(props.position);
+        }}
+      />
+      <hr className="cmenu__sep" />
+    </>
   );
 }
 

@@ -1,8 +1,9 @@
 # Mode transitions on the desktop (1280 x 720): other-mode objects auto-hide through the Outliner eyes (default for now),
 # an object turned back on is drawn ghosted (about 30%, no shading, edges kept, not pickable with plain Select), and
 # cross-mode picking like Fusion: Project (P) in Sketch (linked reference or copy) and sketch profiles picked in Part.
-# Frames mt-01, mt-02, mt-03 and mt-14 are BUILT and drawn with the built Outliner (flat rows: grip, eye, lock, name, tag,
-# menu); mt-04 to mt-13 are next-up designs and still use the earlier tree-style Outliner sketch until each is built.
+# Every frame is drawn with the built Outliner (flat rows: grip, eye, lock, name, tag, menu) and the built names (Extrude 1,
+# Sketch 2). BUILT: mt-01 to mt-03, mt-10 to mt-14 (hover to select, Select other). Next-up designs: mt-04, mt-05 (Project,
+# the only frames that show the Project tool), mt-06 (profile picking) and mt-07 to mt-09 (tool previews).
 # Usage: python mode_transitions_v2.py, then python ../../mockup-kit/render_v2.py --size 1280x720 --scale 1 mt-0*.html
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -21,13 +22,6 @@ CSS_X = EXTRA_CSS + '''
 .mlabel{font-size:9.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--dim);font-weight:700;margin:2px 0 2px 4px;align-self:flex-start}
 .mdd{width:62px;height:30px;border-radius:9px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 6px 0 8px;box-sizing:border-box;font-size:11.5px;font-weight:700;color:var(--txt);margin-bottom:4px}
 .mdd i{border:4px solid transparent;border-top-color:var(--dim);margin-top:4px}
-.outl{display:block;right:84px;top:62px;width:262px}
-.orow{height:34px}
-.orow .tag{font-size:9.5px;color:var(--dim);border:1px solid var(--line);border-radius:6px;padding:0 5px;margin-right:2px;white-space:nowrap}
-.orow .tag.g{color:#cfd5da;border-color:#5d656c}
-.orow.act .onm{color:var(--tq);font-weight:700}
-.ic.offe{stroke:#5d656c}
-.oi i.sk{background:none;border:1.5px solid #8b939b;border-radius:3px;width:11px;height:10px}
 .mi{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;font-size:12.5px;color:var(--txt)}
 .mi .ck{width:12px;color:var(--tq);font-weight:700}
 .mi span.n{flex:1}
@@ -50,23 +44,6 @@ CSS_X = EXTRA_CSS + '''
 .brow .tag.g{color:#cfd5da;border-color:#5d656c}
 .chipx{position:absolute;font-size:11px;padding:4px 8px;border-radius:8px;background:#0d0f11e6;border:1px solid var(--line);color:var(--txt);white-space:nowrap}
 '''
-
-EYE = '<svg class="ic" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12"/><circle cx="12" cy="12" r="2.5"/></svg>'
-EYE_OFF = ('<svg class="ic offe" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12"/>'
-           '<circle cx="12" cy="12" r="2.5"/><path d="M4 4l16 16"/></svg>')
-LOCK = '<svg class="ic" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>'
-
-
-def orow(name, depth, kind, eye=True, car='', tag='', cls=''):
-    t = f'<span class="tag{" g" if tag.startswith("ghost") else ""}">{tag}</span>' if tag else ''
-    hid = '' if eye else ' hid'
-    return (f'<div class="orow{hid} {cls}" style="padding-left:{8 + 16 * depth}px"><span class="car">{car}</span>'
-            f'<span class="oi"><i class="{kind}"></i></span><span class="onm">{name}</span>{t}{LOCK}{EYE if eye else EYE_OFF}</div>')
-
-
-def outliner(rows):
-    return f'<div class="outl"><div class="oh">Outliner<span style="font-size:10px;text-transform:none">Part 1</span></div>{"".join(rows)}</div>'
-
 
 MENU = '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>'
 UNLOCK = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>'
@@ -154,24 +131,12 @@ def pg(*parts):
     return page(*parts, bg=LIT_BG).replace('</style>', CSS_X + '</style>', 1)
 
 
-common = lambda mode, on_left, on_right='Select', project=True: (rail(mode, on_left, project), right_rail('part' if mode == 'Part' else 'sketch', on=on_right),
+common = lambda mode, on_left, on_right='Select', project=False: (rail(mode, on_left, project), right_rail('part' if mode == 'Part' else 'sketch', on=on_right),
                                                     SLIDERS, cube_block(OBLIQUE, 'Persp'), TRIAD)
 
 # Sketch 2 lives on XY (z = 0) under the bracket: a rectangle and a circle drawn by the user.
 SK2 = poly3([(-30, -18, 0), (-8, -18, 0), (-8, 2, 0), (-30, 2, 0)]) + circle3(18, -6, 0, 8)
 SK2_FAINT = circle3(18, -6, 0, 0.6)  # centre mark
-ROWS_PART_SKETCHES_OFF = lambda s3=False: [
-    orow('Origin', 0, 'fo', car='▸'), orow('Bodies', 0, 'fo', car='▾'), orow('Body 1', 1, 'bo'),
-    orow('Sketches', 0, 'fo', car='▾', eye=s3),
-    orow('Sketch 1', 1, 'sk', eye=False, tag='auto-hidden'),
-    orow('Sketch 2', 1, 'sk', eye=False, tag='auto-hidden'),
-    orow('Sketch 3', 1, 'sk', eye=s3, tag='ghosted' if s3 else 'auto-hidden')]
-ROWS_SKETCH = lambda body_on=False: [
-    orow('Origin', 0, 'fo', car='▸'), orow('Bodies', 0, 'fo', car='▾', eye=body_on),
-    orow('Body 1', 1, 'bo', eye=body_on, tag='ghosted' if body_on else 'auto-hidden'),
-    orow('Sketches', 0, 'fo', car='▾'), orow('Sketch 1', 1, 'sk', eye=False, tag='auto-hidden'),
-    orow('Sketch 2', 1, 'sk', tag='editing', cls='act'), orow('Sketch 3', 1, 'sk', eye=False, tag='auto-hidden')]
-
 # 01: Part mode: bodies shaded, every sketch auto-hidden (Outliner eyes off, "auto-hidden" tags)
 f1 = pg(part_svg('lit', s=S, c=C, solids=BRACKET),
         bpanel(built_rows('Part')), pill('Part 1 · <b>Part</b> · 3 sketches auto-hidden'), *common('Part', '', project=False), tabs(),
@@ -193,7 +158,7 @@ f3 = pg(svg(grid_svg('lit', s=S, c=C)), ghost_svg(BRACKET), svg(plane_outline() 
         bpanel(built_rows('Sketch', True)), pill('Sketch 2 on XY · <b>Sketch</b> · Extrude 1 ghosted'), *common('Sketch', '', project=False),
         tabs(active='Sketch 2', extra=('Sketch 2',)),
         note(120, 120, 1, 'Extrude 1’s eye turned back on in the Outliner: it shows ghosted, about 30%, no shading, edges kept.', 250),
-        note(640, 560, 2, 'The sketch is always drawn on top. Plain Select passes through the ghost; Project (P, next) will pick it. The face-on 2D view has no solids layer, so the ghost appears once you orbit.', 260))
+        note(640, 560, 2, 'The sketch is always drawn on top. Hovering it lights it with a label (frame 10) and Select other… picks it (frame 13); Project (P, next) will use it. The face-on 2D view has no solids layer, so the ghost appears once you orbit.', 260))
 write(HERE, 'mt-03-sketch-body-ghosted', f3)
 
 # 14: Part mode with a sketch turned back on: ghosted lines drawn over the bodies
@@ -201,7 +166,7 @@ f14 = pg(part_svg('lit', s=S, c=C, solids=BRACKET),
          svg(poly3([(-30, -18, 0), (-8, -18, 0), (-8, 2, 0), (-30, 2, 0)], w=1.6, nodes=False, op=.38) + circle3(18, -6, 0, 8, w=1.6, op=.38)),
          bpanel(built_rows('Part', True)), pill('Part 1 · <b>Part</b> · Sketch 3 ghosted'), *common('Part', '', project=False), tabs(),
          note(120, 120, 1, 'Sketch 3’s eye turned back on: its lines show faint (about 38%), no node dots, drawn over the bodies.', 250),
-         note(660, 540, 2, 'Ghost lines are not picked yet; Part tools will pick their profiles in the hover-to-select PR (frame 06).', 250))
+         note(660, 540, 2, 'Hover lights the whole sketch and a click selects it (frames 11, 12); profile picking for Part tools is next (frame 06).', 250))
 write(HERE, 'mt-14-part-sketch-ghosted', f14)
 
 
@@ -210,27 +175,27 @@ FRONT = ((-40, -25, 12), (40, -25, 12)); LEFT = ((-40, -25, 12), (-40, 13, 12));
 WALLTOP = ((-40, 25, 62), (40, 25, 62))
 proj_dialog = ('<div class="dialog" style="top:62px"><div class="ph">Project <span>Sketch 2 · P</span></div>'
                + srow('Pick', ['Edges', 'Faces', 'Points', 'Body'], 'Edges') + srow('Result', ['Link', 'Copy'], 'Link')
-               + '<div class="row" style="color:var(--dim);font-size:11px">3 edges from Body 1 · onto the sketch plane</div>'
+               + '<div class="row" style="color:var(--dim);font-size:11px">3 edges from Extrude 1 · onto the sketch plane</div>'
                '<div class="dbtns"><div class="no">✗ Cancel</div><div class="ok">✓ OK</div></div></div>')
 prev = poly3([(-40, 13, 0), (-40, -25, 0), (40, -25, 0), (40, 13, 0)], LINK, 2.2, dash='6 4', closed=False, nodes=False)
 f4 = pg(svg(grid_svg('lit', s=S, c=C)), ghost_svg(BRACKET, hl=(WALLTOP,), picked=(FRONT, LEFT, RIGHT)), svg(plane_outline() + SK2 + prev),
-        proj_dialog, outliner(ROWS_SKETCH(True)), pill('Sketch 2 · <b>Project</b> · pick body edges, faces or points · Enter applies'),
-        *common('Sketch', 'Project', ''), tabs(active='Sketch 2', extra=('Sketch 2',)),
-        f'<div class="chipx" style="left:{P(WALLTOP[1])[0] - 40:.0f}px;top:{P(WALLTOP[1])[1] - 30:.0f}px">hover · Body 1 edge</div>',
+        proj_dialog, bpanel(built_rows('Sketch', True)), pill('Sketch 2 · <b>Project</b> · pick body edges, faces or points · Enter applies'),
+        *common('Sketch', 'Project', '', project=True), tabs(active='Sketch 2', extra=('Sketch 2',)),
+        f'<div class="chipx" style="left:{P(WALLTOP[1])[0] - 40:.0f}px;top:{P(WALLTOP[1])[1] - 30:.0f}px">hover · Extrude 1 edge</div>',
         note(330, 250, 1, 'Project (P) picks edges, faces, points or a whole body on a ghosted object. Picked edges turn orange.', 250),
         note(480, 590, 2, 'The preview drops them flat onto the sketch plane (dashed violet). Result: Link or Copy.', 260))
 write(HERE, 'mt-04-project-pick-ghosted-edge', f4)
 
-# 05: result: linked (violet, locked, follows Body 1) next to a copy (ordinary sketch lines, editable, not linked)
+# 05: result: linked (violet, locked, follows Extrude 1) next to a copy (ordinary sketch lines, editable, not linked)
 linked = poly3([(-40, 13, 0), (-40, -25, 0), (40, -25, 0), (40, 13, 0)], LINK, 2.2, closed=False)
 copied = poly3([(-40, 13, 0), (40, 13, 0), (40, 25, 0), (-40, 25, 0)])
 lk, cp = P((-40, -25, 0)), P((40, 25, 0))
 f5 = pg(svg(grid_svg('lit', s=S, c=C)), ghost_svg(BRACKET), svg(plane_outline() + SK2 + linked + copied),
-        outliner(ROWS_SKETCH(True)), pill('Sketch 2 · <b>Select</b> · 3 linked edges · 4 copied lines'), *common('Sketch', ''),
+        bpanel(built_rows('Sketch', True)), pill('Sketch 2 · <b>Select</b> · 3 linked edges · 4 copied lines'), *common('Sketch', '', project=True),
         tabs(active='Sketch 2', extra=('Sketch 2',)),
-        f'<div class="chipx" style="left:{lk[0] - 150:.0f}px;top:{lk[1] + 8:.0f}px;border-color:{LINK}">🔒 Linked · Body 1 · updates with it</div>',
+        f'<div class="chipx" style="left:{lk[0] - 150:.0f}px;top:{lk[1] + 8:.0f}px;border-color:{LINK}">🔒 Linked · Extrude 1 · updates with it</div>',
         f'<div class="chipx" style="left:{cp[0] - 30:.0f}px;top:{cp[1] - 34:.0f}px">Copied · editable · not linked</div>',
-        note(120, 120, 1, 'Link: violet, locked lines that rebuild when Body 1 changes. Usable for snaps, dimensions and profiles.', 250),
+        note(120, 120, 1, 'Link: violet, locked lines that rebuild when Extrude 1 changes. Usable for snaps, dimensions and profiles.', 250),
         note(700, 560, 2, 'Copy: ordinary sketch lines with nodes, free to edit. Right-click a linked line → Break link turns it into a copy.', 240))
 write(HERE, 'mt-05-linked-vs-copied', f5)
 
@@ -242,7 +207,7 @@ f6 = pg(part_svg('lit', s=S, c=C, solids=BRACKET),
                       '<div class="row">Profile<div class="field act">Sketch 3 · 1 of 2</div></div>'
                       '<div class="row">Depth<div class="field">10.00 mm</div></div>' + srow('Result', ['Add', 'Cut', 'New'], 'Cut')
                       + '<div class="dbtns"><div class="no">✗ Cancel</div><div class="ok">✓ OK</div></div></div>'),
-        outliner(ROWS_PART_SKETCHES_OFF(True)), pill('Part 1 · <b>Extrude</b> · pick a profile, path or axis'), *common('Part', 'Extrude'), tabs(),
+        bpanel(built_rows('Part', True)), pill('Part 1 · <b>Extrude</b> · pick a profile, path or axis'), *common('Part', 'Extrude'), tabs(),
         note(330, 260, 1, 'Sketch 3’s eye is on, so it shows ghosted on the top face. Part tools can pick its profiles, curves or lines as references.', 260),
         note(600, 520, 2, 'Hovered profile fills turquoise; a click picks it (profile for Extrude, path or axis for Revolve). Hidden sketches cannot be picked.', 280))
 write(HERE, 'mt-06-part-pick-sketch-profile', f6)
@@ -329,7 +294,7 @@ mv = 28
 f9 = pg(part_svg('lit', s=S, c=C, solids=[PLATE]), tint_svg(blk, '#9aa3ab', 0.0, dash='5 4', edge_op=.55, edge_w=1.2),
         tint_svg(blk, PREV_MOVE, .42, offset=(mv, 0, 0)), gizmo_svg((mv, 0, 34), c=C, active='x'),
         chip(P((mv + 30, 0, 34))[0], P((mv + 30, 0, 34))[1] - 24, 'ΔX 28.00 mm'),
-        move_dialog(x='28.00', y='0.00', z='0.00', act='x', top=62, title_rows='<div class="ph">Move <span>Body 2</span></div>'),
+        move_dialog(x='28.00', y='0.00', z='0.00', act='x', top=62, title_rows='<div class="ph">Move <span>Extrude 2</span></div>'),
         pill('Part 1 · <b>Move</b> · live preview · Enter applies and closes'), *common('Part', 'Move'), tabs(),
         note(120, 400, 1, 'Move works the same way: the body follows the gizmo as a translucent turquoise preview. Its start position stays as a faint dashed outline.', 280),
         note(640, 590, 2, 'Sketch entity moves are already drawn live on the sketch, so they need no ghost; Move on a whole sketch previews the same way.', 290))
@@ -346,60 +311,48 @@ def hover_chip(x, y, text, kbd=''):
     return f'<div class="chipx" style="left:{x:.0f}px;top:{y:.0f}px;background:#0f1113;border-color:{HOVER}">{text}{k}</div>'
 
 
-def outliner_hover(rows, hover_name):
-    return rows
-
-
 TOPFACE = [(-40, -25, 12), (40, -25, 12), (40, 13, 12), (-40, 13, 12)]
 cx, cy, _ = P((12, -4, 12))
-h_rows = lambda: [
-    orow('Origin', 0, 'fo', car='▸'), orow('Bodies', 0, 'fo', car='▾'),
-    orow('Body 1', 1, 'bo', tag='ghosted', cls='sel'), orow('Sketches', 0, 'fo', car='▾'),
-    orow('Sketch 1', 1, 'sk', eye=False, tag='auto-hidden'), orow('Sketch 2', 1, 'sk', tag='editing', cls='act'),
-    orow('Sketch 3', 1, 'sk', eye=False, tag='auto-hidden')]
-
-# 10: Sketch mode, hovering a ghosted body: its top face pre-highlights (the sketch is still drawn on top)
-f10 = pg(svg(grid_svg('lit', s=S, c=C)), ghost_svg(BRACKET),
-         svg(poly3(TOPFACE, HOVER, 2.2, closed=True, nodes=False, fill='#e9ecef2e') + plane_outline() + SK2),
-         outliner(h_rows()), pill('Sketch 2 on XY · <b>Sketch</b> · hovering Body 1 · top face'), *common('Sketch', ''),
+# 10: Sketch mode, hovering a ghosted body (BUILT): the body lights white and a label follows the pointer; the sketch stays on top
+f10 = pg(svg(grid_svg('lit', s=S, c=C)), tint_svg(BRACKET, HOVER, .16, edge_op=.9, edge_w=1.4),
+         svg(plane_outline() + SK2),
+         bpanel(built_rows('Sketch', True)), pill('Sketch 2 on XY · <b>Sketch</b> · Extrude 1 ghosted'), *common('Sketch', ''),
          tabs(active='Sketch 2', extra=('Sketch 2',)), cursor(cx, cy),
-         hover_chip(cx + 22, cy + 14, 'Body 1 · top face · click to select', 'P'),
-         note(120, 120, 1, 'Hovering a ghost pre-highlights what a click would pick (face, or an edge when the pointer is on one), same as Fusion. The Outliner row lights too.', 270),
-         note(640, 560, 2, 'Any visible (eye-on) ghost can be hovered. Hidden objects never can. Click selects it as a reference; P projects it into the sketch.', 280))
+         hover_chip(cx + 18, cy + 16, 'Extrude 1'),
+         note(120, 120, 1, 'Hovering a ghosted body (eye on) lights it white and a label with its name follows the pointer, at the Select level in use (Body here; Auto shows “Extrude 1 · top face”). The view is orbited, as in frame 03.', 280),
+         note(640, 560, 2, 'A click does not pick it: in Sketch the sketch wins. To pick the ghost, right-click (or long-press) and choose Select other… (frame 13). Hidden objects are never lit.', 280))
 write(HERE, 'mt-10-hover-ghost-body-in-sketch', f10)
 
-# 11: Part mode, hovering a ghosted sketch: its profile pre-highlights
-f11 = pg(part_svg('lit', s=S, c=C, solids=BRACKET),
-         svg(circle3(-10, -6, 12, 9, HOVER, 2.6, fill='#e9ecef33') + circle3(22, -8, 12, 6, '#c9ced3', 1.3, op=.45)),
-         outliner(ROWS_PART_SKETCHES_OFF(True)), pill('Part 1 · <b>Select</b> · hovering Sketch 3 · profile 1'),
-         *common('Part', ''), tabs(), cursor(*P((-10, -6, 12))[:2]),
-         hover_chip(P((-10, -6, 12))[0] + 22, P((-10, -6, 12))[1] + 14, 'Sketch 3 · profile 1 · click to select', '2×'),
-         note(120, 330, 1, 'In Part mode a ghosted sketch pre-highlights its profile (or a curve) under the pointer. Bodies in the active mode win where they overlap a ghost.', 280),
-         note(640, 560, 2, 'Double-click opens the sketch in Sketch mode for editing.', 250))
+# 11: Part mode, hovering a ghosted sketch (BUILT): every line of that sketch lights white, a label names it
+SK3_LINES = lambda col, w, op=1: circle3(-10, -6, 12, 9, col, w, op=op) + circle3(22, -8, 12, 6, col, w, op=op)
+hx, hy = P((-10, -6, 12))[:2]
+f11 = pg(part_svg('lit', s=S, c=C, solids=BRACKET), svg(SK3_LINES(HOVER, 2.6)),
+         bpanel(built_rows('Part', True)), pill('Part 1 · <b>Select</b>'),
+         *common('Part', ''), tabs(), cursor(hx + 9, hy),
+         hover_chip(hx + 28, hy + 14, 'Sketch 3 · sketch'),
+         note(120, 330, 1, 'In Part a ghosted sketch is hit by its lines (within a few px of one), not its inside, so the body under it stays pickable. The whole sketch lights white and the label names it.', 280),
+         note(640, 560, 2, 'A line wins over the body’s face under it; a body vertex or edge wins over a line. Double-clicking to edit the sketch is not built; use Edit sketch in the Outliner row menu.', 280))
 write(HERE, 'mt-11-hover-ghost-sketch-in-part', f11)
 
-# 12: the clicked ghost is selected (turquoise selection colour) and ready to be used as a reference
-f12 = pg(part_svg('lit', s=S, c=C, solids=BRACKET),
-         svg(circle3(-10, -6, 12, 9, '#2ec4c6', 3, fill='#2ec4c655') + circle3(22, -8, 12, 6, '#c9ced3', 1.3, op=.45)),
-         outliner(ROWS_PART_SKETCHES_OFF(True)).replace('class="orow  "', 'class="orow  "', 1),
-         pill('Part 1 · <b>Select</b> · Sketch 3 · profile 1 selected'), *common('Part', ''), tabs(),
-         hover_chip(P((-10, -6, 12))[0] + 18, P((-10, -6, 12))[1] - 40, 'Selected · Sketch 3 · profile 1'),
-         note(120, 330, 1, 'The clicked ghost turns turquoise (the selection colour). Extrude, Revolve and the other Part tools can now take it as a reference.', 280),
-         note(640, 560, 2, 'Double-click it, or Edit sketch in the Outliner row menu, to open Sketch 3 in Sketch mode.', 260))
+# 12: the clicked ghost sketch is selected (BUILT): its lines turn turquoise, the selection colour
+f12 = pg(part_svg('lit', s=S, c=C, solids=BRACKET), svg(SK3_LINES('#2ec4c6', 3, .95)),
+         bpanel(built_rows('Part', True)), pill('Part 1 · <b>Select</b>'), *common('Part', ''), tabs(),
+         note(120, 330, 1, 'Clicking a ghost sketch selects it: its lines turn turquoise, and the bodies are deselected. Shift (or Multi) adds another ghost, Ctrl / Cmd toggles, a plain click on empty space clears.', 280),
+         note(640, 560, 2, 'Selection is session-only (not saved, not on undo) and clears when the mode changes. Part tools taking it as a reference comes next, with profile picking (frame 06).', 280))
 write(HERE, 'mt-12-ghost-selected-as-reference', f12)
 
-# 13: Select other (long-press or right-click): the stack under the pointer, ghosts included; Up / Down cycle, hover lights each pick
+# 13: Select other (BUILT): right-click or long-press, then “Select other…”: the stack under the pointer, ghosts included
 sx, sy, _ = P((12, -4, 12))
 menu_rows = ''.join(f'<div class="mi{" on" if i == 1 else ""}"><span class="ck">{"›" if i == 1 else ""}</span><span class="n">{t}</span>'
-                    f'<span class="soon">{g}</span></div>' for i, (t, g) in enumerate(
-                        [('Sketch 2 · rectangle', 'editing'), ('Body 1 · top face', 'ghost'), ('Body 1', 'ghost')]))
+                    + (f'<span class="soon">{g}</span>' if g else '') + '</div>' for i, (t, g) in enumerate(
+                        [('Sketch 2 · line', ''), ('Extrude 1 · top face', 'ghost'), ('Extrude 1', 'ghost')]))
 select_other = (f'<div style="position:absolute;left:{sx + 26:.0f}px;top:{sy - 8:.0f}px;width:230px;background:var(--panel);border:1px solid var(--line);'
                 f'border-radius:12px;padding:6px;box-shadow:0 8px 24px #0009"><div style="font-size:10px;letter-spacing:.5px;text-transform:uppercase;color:var(--dim);'
-                f'padding:3px 8px 5px">Select other · ↑ ↓ cycle</div>{menu_rows}</div>').replace('class="mi', 'class="mi')
-f13 = pg(svg(grid_svg('lit', s=S, c=C)), ghost_svg(BRACKET),
-         svg(poly3(TOPFACE, HOVER, 2.2, closed=True, nodes=False, fill='#e9ecef2e') + plane_outline() + SK2),
-         outliner(h_rows()), pill('Sketch 2 on XY · <b>Sketch</b> · Select other'), *common('Sketch', ''),
+                f'padding:3px 8px 5px">Select other · ↑ ↓ cycle</div>{menu_rows}</div>')
+f13 = pg(svg(grid_svg('lit', s=S, c=C)), tint_svg(BRACKET, HOVER, .16, edge_op=.9, edge_w=1.4),
+         svg(plane_outline() + SK2),
+         bpanel(built_rows('Sketch', True)), pill('Sketch 2 on XY · <b>Sketch</b> · Select other'), *common('Sketch', ''),
          tabs(active='Sketch 2', extra=('Sketch 2',)), cursor(sx, sy), select_other,
-         note(120, 120, 1, 'Long-press or right-click opens Select other: everything under the pointer, objects in the active mode first, then ghosts front to back. Up / Down cycle; each row lights its object.', 280),
-         note(640, 560, 2, 'Hidden objects are never listed. Plain hover still picks the object in the active mode first.', 260))
+         note(120, 120, 1, 'Right-click (or long-press on touch) opens the canvas menu; its first item, Select other…, lists everything under the pointer: objects of the active mode first, then ghosts front to back (up to 12). Up / Down cycle and each row lights its object; Enter or a click picks it, Esc closes.', 300),
+         note(640, 560, 2, 'In Part the list holds bodies, faces, edges and vertices, then ghost sketches. Hidden objects are never listed. Picking a ghost body here is how a ghost is selected from Sketch.', 280))
 write(HERE, 'mt-13-select-other-stack', f13)

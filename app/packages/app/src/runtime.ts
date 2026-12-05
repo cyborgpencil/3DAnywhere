@@ -19,7 +19,6 @@ import {
   type ToolManager,
   type ToolRegistry,
   type Unsubscribe,
-  applyViewGestureToCamera,
   type Vec2Mm,
 } from '@3da/core';
 import { createInputNormalizer, type InputNormalizer, type RawPointerDevice } from '@3da/input';
@@ -36,12 +35,7 @@ import {
   type ManagedSketchSolver,
   type SnapSettingsStore,
 } from '@3da/sketch';
-import { computePanCamera, computeZoomAtCursor } from '@3da/ui';
-import {
-  panCameraInViewPlane,
-  viewModeFromCamera,
-  type CubeFace,
-} from '../../features/view-cube/src/index';
+import { type CubeFace } from '../../features/view-cube/src/index';
 import {
   createIdleNodeController,
   type IdleNodeController,
@@ -59,11 +53,13 @@ import { createRuntimeSolverBridge, type RuntimeSolverState } from './runtimeSol
 import { CANVAS_PX_PER_MM, getActivePlaneFrame, projectCanvasToSketch } from './sketchProjection';
 import { createSketchSelection, type SketchSelection } from './sketchSelection';
 import { createModeViewStore, type ModeViewStore } from './modeView/modeViewStore';
-import { cancelCameraAnimation } from './cameraAnimation';
+import { createPickStore, type PickStore } from './modeView/pickStore';
+import { createRuntimeDispatcher, createRuntimeHooks } from './runtimeDispatch';
 import { createSequentialIdGenerator } from './sequentialIds';
 import { createViewLockStore } from './viewLockStore';
 
 export { CANVAS_PX_PER_MM, projectCanvasToSketch } from './sketchProjection';
+export { ACTION_TO_TOOL_ID } from './runtimeDispatch';
 
 export type CanvasSize = {
   readonly width: number;
@@ -93,6 +89,8 @@ export type AppRuntime = {
   readonly sketchSelection: SketchSelection;
   /** Other-mode objects the user ghosted with the Outliner eye (session only). */
   readonly modeView: ModeViewStore;
+  /** Session-only ghost hover / pick and the hover label (cleared with the mode view). */
+  readonly pickState: PickStore;
   readonly solver: ManagedSketchSolver;
   readonly getSolverState: () => RuntimeSolverState;
   readonly subscribeSolverState: (listener: () => void) => Unsubscribe;
@@ -108,6 +106,8 @@ export type AppRuntime = {
   readonly setActionHandler: (handler: ((action: AppActionId) => boolean) | null) => void;
   readonly runAction: (action: AppActionId) => boolean;
   readonly setTapInterceptor: (handler: ((event: ToolEvent) => boolean) | null) => void;
+  /** Sees idle (no tool) hover and hover-end events after the sketch handlers: lights ghosts in 3D. */
+  readonly setHoverObserver: (handler: ((event: ToolEvent) => void) | null) => void;
   readonly deleteSelectedIdleNode: () => boolean;
   readonly dispatchIntent: (intent: NormalizedIntent) => boolean;
   readonly projectToSketch: (pt: Point2D) => Vec2Mm;
@@ -126,50 +126,6 @@ export type CreateAppRuntimeOptions = {
   readonly kernel?: Kernel | undefined;
   readonly useFakeKernel?: boolean | undefined;
 };
-
-export const ACTION_TO_TOOL_ID: Readonly<Partial<Record<AppActionId, string>>> = {
-  'tool.line': 'sketch.line',
-  'tool.rect': 'sketch.rect',
-  'tool.circle': 'sketch.circle',
-  'tool.arc': 'sketch.arc',
-  'tool.node': 'sketch.node',
-  'tool.dimension': 'dimensions.dimension',
-  'tool.constrain': '3d-view.constrain',
-};
-
-function handleDefaultActionIntent(
-  toolManager: ToolManager,
-  idleNodeController: IdleNodeController,
-  deleteSelected: () => boolean,
-  action: AppActionId,
-): boolean {
-  const mappedToolId = ACTION_TO_TOOL_ID[action];
-  if (mappedToolId && toolManager.getActiveTool()?.id !== mappedToolId) {
-    idleNodeController.clearSelection();
-    toolManager.activate(mappedToolId);
-    return true;
-  }
-  switch (action) {
-    case 'edit.undo':
-      return toolManager.stepBack() !== 'noop';
-    case 'edit.redo':
-      return toolManager.stepForward() !== 'noop';
-    case 'edit.delete':
-      return deleteSelected();
-    case 'session.apply':
-      return toolManager.apply();
-    case 'session.cancel':
-      if (toolManager.getActiveTool() === null) return false;
-      toolManager.cancel();
-      return true;
-    case 'tool.leave':
-      if (toolManager.getActiveTool() === null) return false;
-      toolManager.deactivate();
-      return true;
-    default:
-      return false;
-  }
-}
 
 function createSnapAdapter(
   store: DocumentStore,
@@ -245,91 +201,6 @@ function createReactiveValue<T>(initial: T, equals: (a: T, b: T) => boolean = (a
         listeners.delete(listener);
       };
     },
-  };
-}
-
-function applyViewIntent(
-  store: DocumentStore,
-  event: Extract<NormalizedIntent, { channel: 'view' }>['event'],
-  canvasSize: CanvasSize,
-): void {
-  cancelCameraAnimation();
-  const cam = store.getCamera();
-  const inSketch =
-    viewModeFromCamera(cam, getActivePlaneFrame(store.getDocument()).normal) === 'sketch';
-  if (event.kind === 'orbit') {
-    store.setCamera(applyViewGestureToCamera(cam, event));
-    return;
-  }
-  if (inSketch && event.kind === 'pan') {
-    store.setCamera(computePanCamera(cam, event.delta, CANVAS_PX_PER_MM));
-    return;
-  }
-  if (inSketch && event.kind === 'zoom') {
-    store.setCamera(
-      computeZoomAtCursor(cam, event.scaleFactor, event.center, canvasSize, CANVAS_PX_PER_MM),
-    );
-    return;
-  }
-  if (event.kind === 'pan') {
-    store.setCamera(panCameraInViewPlane(cam, event.delta, CANVAS_PX_PER_MM));
-    return;
-  }
-  store.setCamera(applyViewGestureToCamera(cam, event));
-}
-
-function createRuntimeDispatcher(deps: {
-  readonly store: DocumentStore;
-  readonly toolManager: ToolManager;
-  readonly idleNodeController: IdleNodeController;
-  readonly sketchSelection: SketchSelection;
-  readonly projectToSketch: (pt: Point2D) => Vec2Mm;
-  readonly getCanvasSize: () => CanvasSize;
-  readonly tracker: ReturnType<typeof createHarnessTracker>;
-  readonly getActionHandler: () => ((action: AppActionId) => boolean) | null;
-  readonly getTapInterceptor: () => ((event: ToolEvent) => boolean) | null;
-  readonly deleteSelectedIdleNode: () => boolean;
-}): (intent: NormalizedIntent) => boolean {
-  return (intent) => {
-    if (intent.channel === 'tool') {
-      if (intent.event.kind === 'tap' && deps.getTapInterceptor()?.(intent.event)) {
-        deps.tracker.recordToolEvent(undefined);
-        return true;
-      }
-      if (deps.toolManager.getActiveTool() !== null) {
-        deps.sketchSelection.clear();
-        deps.toolManager.handleInput(intent.event);
-      } else {
-        const consumed = deps.sketchSelection.handle(intent.event);
-        if (!consumed) {
-          deps.idleNodeController.handleInput(intent.event);
-          if (intent.event.kind === 'tap') deps.sketchSelection.syncTap(intent.event.position);
-        }
-      }
-      const nextHover =
-        intent.event.kind === 'hover'
-          ? deps.projectToSketch(intent.event.position)
-          : intent.event.kind === 'hoverEnd'
-            ? null
-            : undefined;
-      deps.tracker.recordToolEvent(nextHover);
-      return true;
-    }
-    if (intent.channel === 'view') {
-      applyViewIntent(deps.store, intent.event, deps.getCanvasSize());
-      deps.tracker.recordViewEvent();
-      return true;
-    }
-    const handler = deps.getActionHandler();
-    if (handler) {
-      return handler(intent.action);
-    }
-    return handleDefaultActionIntent(
-      deps.toolManager,
-      deps.idleNodeController,
-      deps.deleteSelectedIdleNode,
-      intent.action,
-    );
   };
 }
 
@@ -447,8 +318,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
   const deviceState = createReactiveValue<RawPointerDevice>('mouse');
   const tracker = createHarnessTracker();
   const svc = createRuntimeServices(options, idGenRef, canvasSizeState);
-  let actionHandler: ((action: AppActionId) => boolean) | null = null;
-  let tapInterceptor: ((event: ToolEvent) => boolean) | null = null;
+  const hooks = createRuntimeHooks();
   const sketchSelection = createSketchSelection({
     getDocument: () => svc.store.getDocument(),
     getCamera: () => svc.store.getCamera(),
@@ -466,12 +336,12 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     projectToSketch: svc.projectToSketch,
     getCanvasSize: canvasSizeState.get,
     tracker,
-    getActionHandler: () => actionHandler,
-    getTapInterceptor: () => tapInterceptor,
+    ...hooks,
     deleteSelectedIdleNode: deleteIdle,
   });
   const model = attachAppModel(svc.store, options);
   const modeView = createModeViewStore();
+  const pickState = createPickStore();
   return {
     store: svc.store,
     registry: svc.registry,
@@ -483,6 +353,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     idleNodeController: svc.idleNodeController,
     sketchSelection,
     modeView,
+    pickState,
     solver: svc.solverBridge.solver,
     getSolverState: svc.solverBridge.getState,
     subscribeSolverState: svc.solverBridge.subscribe,
@@ -497,13 +368,10 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     getLockedFace: svc.viewLock.getLockedFace,
     setLockedFace: svc.viewLock.setLockedFace,
     subscribeLockedFace: svc.viewLock.subscribe,
-    setActionHandler: (handler) => {
-      actionHandler = handler;
-    },
-    runAction: (action) => actionHandler?.(action) ?? false,
-    setTapInterceptor: (handler) => {
-      tapInterceptor = handler;
-    },
+    setActionHandler: hooks.setActionHandler,
+    runAction: hooks.runAction,
+    setTapInterceptor: hooks.setTapInterceptor,
+    setHoverObserver: hooks.setHoverObserver,
     deleteSelectedIdleNode: deleteIdle,
     dispatchIntent,
     projectToSketch: svc.projectToSketch,
@@ -513,6 +381,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     model,
     resetForTest: (resetOptions) => {
       modeView.reset();
+      pickState.reset();
       resetRuntimeForTest(svc, sketchSelection, idGenRef, tracker, resetOptions);
     },
   };

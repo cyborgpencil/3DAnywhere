@@ -1,7 +1,7 @@
 import { Vector3, type Camera } from 'three';
 import { createMatchedThreeCamera, syncThreeCamera } from '../camera/syncThreeCamera';
 import type { CameraState } from '@3da/core';
-import { pickSolidElement } from './solidElementPick';
+import { pickSolidElement, pickSolidStack } from './solidElementPick';
 import type { WorldSolidMesh, ModelSelectionRef } from './worldSolids';
 
 export type WorldPickFilters = {
@@ -80,6 +80,34 @@ export function pickWorldSolid(args: {
     return { kind: 'face', handleId: hit.handleId, faceId: hit.faceId, distance: hit.distance };
   }
   return { kind: 'body', handleId: hit.handleId, distance: hit.distance };
+}
+
+/** Every element under the pointer, front to back (Select other); includes ghost bodies. */
+export function pickWorldSolidStack(args: {
+  readonly camera: CameraState;
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly pointerPx: { readonly x: number; readonly y: number };
+  readonly solids: readonly WorldSolidMesh[];
+  readonly xray?: boolean | undefined;
+}): WorldPickHit[] {
+  return pickSolidStack(args).map((hit) => {
+    if (hit.kind === 'vertex') {
+      return {
+        kind: 'vertex',
+        handleId: hit.handleId,
+        vertexId: hit.vertexId,
+        pointMm: hit.pointMm,
+        distance: hit.distance,
+      };
+    }
+    if (hit.kind === 'edge') {
+      return { kind: 'edge', handleId: hit.handleId, edgeId: hit.edgeId, distance: hit.distance };
+    }
+    if (hit.kind === 'face') {
+      return { kind: 'face', handleId: hit.handleId, faceId: hit.faceId, distance: hit.distance };
+    }
+    return { kind: 'body', handleId: hit.handleId, distance: hit.distance };
+  });
 }
 
 function solidInBox(

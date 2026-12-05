@@ -76,6 +76,7 @@ export type AssembleSketchScreenDeps = {
   readonly setSelectedSolids: (fn: (current: ModelSelectionRef[]) => ModelSelectionRef[]) => void;
   readonly extrudeOpen: boolean;
   readonly sketchOnFaceContext?: CanvasContextActions['sketchOnFace'] | undefined;
+  readonly selectOtherContext?: CanvasContextActions['selectOther'] | undefined;
   readonly sketchLayers?: SketchLayersSectionProps | undefined;
 };
 
@@ -126,6 +127,7 @@ function canvasContextBindings(
         toggleDesktopSnap(deps.runtime);
       },
       sketchOnFace: deps.sketchOnFaceContext,
+      selectOther: deps.selectOtherContext,
     },
   };
 }

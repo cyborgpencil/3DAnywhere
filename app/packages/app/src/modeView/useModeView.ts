@@ -21,6 +21,7 @@ export function useModeScene(
   readonly ghostSketches: ReturnType<typeof ghostSketchLinework>;
 } {
   const snapshot = useModeView(runtime);
+  const pick = useSyncExternalStore(runtime.pickState.subscribe, runtime.pickState.getSnapshot);
   const solids = useMemo(
     () =>
       uiMode !== undefined && rawSolids !== undefined
@@ -29,8 +30,14 @@ export function useModeScene(
     [rawSolids, uiMode, snapshot],
   );
   const ghostSketches = useMemo(
-    () => (uiMode !== undefined ? ghostSketchLinework(doc, modeViewFor(snapshot, uiMode)) : null),
-    [doc, uiMode, snapshot],
+    () =>
+      uiMode !== undefined
+        ? ghostSketchLinework(doc, modeViewFor(snapshot, uiMode), {
+            hover: pick.hoverSketchId,
+            picked: pick.pickedSketchIds,
+          })
+        : null,
+    [doc, uiMode, snapshot, pick.hoverSketchId, pick.pickedSketchIds],
   );
   return { solids, ghostSketches };
 }

@@ -1,8 +1,11 @@
 import type { ReactElement } from 'react';
 import './selection-bar.css';
 
-/** What a click picks in Part mode: whole bodies, or one kind of sub-element. */
-export type SelectionBarMode = 'body' | 'vertex' | 'edge' | 'face';
+/**
+ * What a click picks in Part mode: `auto` lights and picks the single topmost vertex, edge or
+ * face under the pointer; the others pick whole bodies or one kind of sub-element.
+ */
+export type SelectionBarMode = 'auto' | 'body' | 'vertex' | 'edge' | 'face';
 
 /** Pick filters derived from the bar (`filtersForMode` in the app). */
 export type SelectionFilterState = {
@@ -28,6 +31,7 @@ const MODES: readonly {
   readonly label: string;
   readonly key?: string;
 }[] = [
+  { mode: 'auto', label: 'Auto' },
   { mode: 'body', label: 'Body' },
   { mode: 'vertex', label: 'Vertex', key: '1' },
   { mode: 'edge', label: 'Edge', key: '2' },
@@ -35,7 +39,7 @@ const MODES: readonly {
 ];
 
 /**
- * Part-mode selection bar from the approved mesh-mode frames: Select [Body | Vertex 1 |
+ * Part-mode selection bar from the approved mesh-mode frames: Select [Auto | Body | Vertex 1 |
  * Edge 2 | Face 3] [X-ray]. One mode at a time; keys 1, 2 and 3 pick the sub-element modes.
  */
 export function SelectionBar(props: SelectionBarProps): ReactElement {

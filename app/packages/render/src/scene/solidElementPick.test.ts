@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import type { CameraState } from '@3da/core';
 import { createMatchedThreeCamera, syncThreeCamera } from '../camera/syncThreeCamera';
-import { pickSolidElement } from './solidElementPick';
+import { pickSolidElement, pickSolidStack } from './solidElementPick';
 import { brepVerticesFromEdges, faceIdForTriangle, solidPickIndex } from './solidPickIndex';
 import { pickWorldSolid } from './worldPick';
 import type { WorldSolidMesh } from './worldSolids';
@@ -254,5 +254,33 @@ describe('pickWorldSolid (BVH backed)', () => {
       filters: { body: true, face: false, edge: false },
     });
     expect(body).toMatchObject({ kind: 'body', handleId: 'cube' });
+  });
+});
+
+describe('pickSolidStack (Select other)', () => {
+  it('lists face then body for the nearest body, then the bodies behind it, front to back', () => {
+    const front = cube('front');
+    const behind = cube('behind', 0);
+    const at = px(camera, 10, 10, 20); // centre of the top face
+    const stack = pickSolidStack({ camera, viewport, pointerPx: at, solids: [front, behind] });
+    const kinds = stack.map((hit) => `${hit.handleId}:${hit.kind}`);
+    // Both cubes overlap exactly: equal distances keep the input order, each lists face then body.
+    expect(kinds).toEqual(['front:face', 'front:body', 'behind:face', 'behind:body']);
+    expect(stack[0]?.faceId).toBe(11);
+  });
+
+  it('puts a vertex or an edge within tolerance ahead of the face', () => {
+    const corner = px(camera, 20, 0, 20);
+    const stack = pickSolidStack({ camera, viewport, pointerPx: corner, solids: [cube()] });
+    expect(stack.map((hit) => hit.kind)).toEqual(['vertex', 'edge', 'face', 'body']);
+    const edgeMid = px(camera, 10, 0, 20);
+    const onEdge = pickSolidStack({ camera, viewport, pointerPx: edgeMid, solids: [cube()] });
+    expect(onEdge.map((hit) => hit.kind)).toEqual(['edge', 'face', 'body']);
+  });
+
+  it('is empty over empty space and caps the list', () => {
+    expect(
+      pickSolidStack({ camera, viewport, pointerPx: { x: 2, y: 2 }, solids: [cube()] }),
+    ).toEqual([]);
   });
 });

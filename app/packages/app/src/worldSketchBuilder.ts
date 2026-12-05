@@ -128,13 +128,20 @@ export function buildWorldSketchModel(
   return { frame, renderFrame: toRenderFrame(frame), ...work };
 }
 
+/** Which ghost sketch the pointer is over and which ones the user picked (session only). */
+export type GhostSketchEmphasis = {
+  readonly hover: string | null;
+  readonly picked: ReadonlySet<string>;
+};
+
 /**
  * Faint ghost linework of other sketches (Part mode, eye turned on): their lines, circles, arcs
- * and splines on their own planes, no node dots, never picked.
+ * and splines on their own planes, no node dots. Hover and picking name them through `sketchId`; `emphasis` draws the hovered or picked ones brighter.
  */
 export function buildGhostSketchLinework(
   doc: ProjectDocument,
   sketchIds: readonly string[],
+  emphasis?: GhostSketchEmphasis,
 ): { readonly lines: readonly WorldLineSeg[]; readonly polylines: readonly WorldPolyline[] } {
   const lines: WorldLineSeg[] = [];
   const polylines: WorldPolyline[] = [];
@@ -142,8 +149,17 @@ export function buildGhostSketchLinework(
     const sketch = doc.nodes[id];
     if (sketch?.kind !== 'sketch') continue;
     const work = buildSketchLinework(sketch, resolvePlaneNodeFrame(doc, sketch.planeId));
-    for (const line of work.lines) lines.push({ ...line, ghost: true });
-    for (const poly of work.polylines) polylines.push({ ...poly, ghost: true });
+    const tag = {
+      ghost: true,
+      sketchId: id,
+      emphasis: emphasis?.picked.has(id)
+        ? 'selected'
+        : emphasis?.hover === id
+          ? 'hover'
+          : undefined,
+    } as const;
+    for (const line of work.lines) lines.push({ ...line, ...tag });
+    for (const poly of work.polylines) polylines.push({ ...poly, ...tag });
   }
   return { lines, polylines };
 }

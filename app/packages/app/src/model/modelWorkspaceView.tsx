@@ -27,6 +27,7 @@ import {
   ModelWorkspaceChrome,
   MovePanelChrome,
 } from './ModelChrome';
+import type { GhostPickBinding } from './ghostPick';
 import type { BooleanSession } from '../boolean/useBooleanSession';
 import type { RevolvePadBindings, RevolveSession } from '../revolve/useRevolveSession';
 import type { MoveGizmoSession } from './useMoveGizmoSession';
@@ -218,18 +219,24 @@ function sameSolidRef(a: ModelSelectionRef, b: ModelSelectionRef): boolean {
   );
 }
 
-function applySolidHits(
+/**
+ * Replace, add or toggle `hits` in the selection. A click with Shift (or Multi on touch) adds an
+ * element, or removes it when it is already selected; Ctrl / Cmd+click always toggles. A box
+ * with Shift only ever adds, so boxing over a selected body never drops it.
+ */
+export function applySolidHits(
   current: readonly ModelSelectionRef[],
   hits: readonly ModelSelectionRef[],
   mode: ModelSelectMode,
+  fromBox = false,
 ): ModelSelectionRef[] {
   if (mode === 'replace') return [...hits];
   if (hits.length === 0) return [...current];
   const next = [...current];
   for (const hit of hits) {
     const index = next.findIndex((item) => sameSolidRef(item, hit));
-    if (mode === 'toggle' && index >= 0) next.splice(index, 1);
-    else if (index < 0) next.push(hit);
+    if (index < 0) next.push(hit);
+    else if (mode === 'toggle' || !fromBox) next.splice(index, 1);
   }
   return next;
 }
@@ -239,6 +246,10 @@ export type SelectLayerOptions = {
   readonly onEditFeature?: ((featureId: NodeId) => void) | undefined;
   /** Hides selection hover and picks while the canvas context menu is open. */
   readonly suppressed?: boolean | undefined;
+  /** Ghost sketch picking and the hover label (Part mode). */
+  readonly pick?: GhostPickBinding | undefined;
+  /** True while the last input came from a finger (touch hover). */
+  readonly isTouch?: (() => boolean) | undefined;
 };
 
 function createSelectLayerRenderer(v: ModelViewBindings) {
@@ -257,6 +268,8 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
       <ModelSelectChrome
         selectEnabled={v.selectEnabled}
         suppressed={options?.suppressed ?? false}
+        pick={options?.pick}
+        isTouch={options?.isTouch}
         moveGizmo={v.moveGizmo}
         extrudeHandle={v.extrudeHandle}
         extrudeRegionPick={v.extrudeRegionPick}
@@ -279,7 +292,7 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
         onHoverHit={(hit) => {
           v.setHoveredSolids(hit ? [hit] : []);
         }}
-        onSelectHits={(hits, mode) => {
+        onSelectHits={(hits, mode, fromBox) => {
           if (pickingForBoolean) {
             const hit = hits[0];
             const solid = hit
@@ -288,7 +301,7 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
             if (solid?.featureId) v.booleanSession.pickBody(solid.featureId);
             return;
           }
-          v.setSelectedSolids((current) => applySolidHits(current, hits, mode));
+          v.setSelectedSolids((current) => applySolidHits(current, hits, mode, fromBox));
         }}
         onDoubleClickBody={
           canDoubleClickBody ? (options?.onEditFeature ?? v.onEditFeature) : undefined
@@ -381,21 +394,27 @@ function buildTimelineStrip(v: ModelViewBindings): TimelineStripProps {
   };
 }
 
-/** Renders model chrome and packs the public ModelWorkspace view object. */
-export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
-  const barVisible =
+function selectionBarShown(v: ModelViewBindings): boolean {
+  return (
     v.filterVisible &&
     v.draft === null &&
     !v.revolve.open &&
     !v.moveGizmo.open &&
     !v.hole.open &&
-    v.fillet.draft === null;
+    v.fillet.draft === null
+  );
+}
+
+/** Renders model chrome and packs the public ModelWorkspace view object. */
+export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
+  const barVisible = selectionBarShown(v);
   return {
     solids: v.solids,
     toolPreview: v.toolPreview,
     selectedSolids: v.selectedSolids,
     setSelectedSolids: v.setSelectedSolids,
     hoveredSolids: v.hoveredSolids,
+    setHoveredSolids: v.setHoveredSolids,
     appMode: v.appMode,
     setAppMode: v.setAppMode,
     renderChrome: createModelChromeRenderer(v),

@@ -4,6 +4,7 @@ import type { SketchScreenProps } from '@3da/ui';
 import { useDeviceUiSettings } from './deviceUiSettings';
 import { useFileWorkspace } from './files/useFileWorkspace';
 import { buildModelNumberPadBridges, composeModelScreenProps } from './model/composeModelScreen';
+import { useSelectOtherFor, type SelectOtherWiring } from './selectOther/useSelectOther';
 import {
   cancelAnyMove,
   commandSearchFor,
@@ -244,6 +245,7 @@ function useBaseScreenProps(deps: {
   readonly deviceUi: ReturnType<typeof useDeviceUiSettings>;
   readonly modeHandlers: ReturnType<typeof useModeAndTabHandlers>;
   readonly sketchOnFace: ReturnType<typeof useSketchOnFace>;
+  readonly selectOther: SelectOtherWiring;
 }) {
   const { runtime, rt, activeTool, ui, ws } = deps;
   const { step2, modelUi, outliner, uiMode, move, artwork, machineExport } = ws;
@@ -290,13 +292,17 @@ function useBaseScreenProps(deps: {
     ...deps.modeHandlers,
     ...desktopAssembleFields(modelUi, deps.showToast),
     sketchOnFaceContext: deps.sketchOnFace.contextMenuOption,
+    selectOtherContext: deps.selectOther.contextOption,
     sketchLayers: buildSketchLayersProps(runtime, rt),
   });
 }
 
-function useControllerScreenProps(deps: Parameters<typeof useBaseScreenProps>[0]) {
+function useControllerScreenProps(
+  deps: Omit<Parameters<typeof useBaseScreenProps>[0], 'selectOther'>,
+) {
   const { rt, ui, ws, sketchOnFace } = deps;
-  const assembled = useBaseScreenProps(deps);
+  const selectOther = useSelectOtherFor(deps.runtime, rt, ws, deps.showToast);
+  const assembled = useBaseScreenProps({ ...deps, selectOther });
   const modelProps = composeModelScreenProps(
     { ...assembled, commandSearch: commandSearchFor(ui, rt.viewport.width >= 1000) },
     ws.modelUi,
@@ -309,6 +315,7 @@ function useControllerScreenProps(deps: Parameters<typeof useBaseScreenProps>[0]
     sketchOnFace.faceChrome,
     sketchOnFace.facePlaneError,
     ws.machineExport,
+    selectOther,
   );
   return withArtworkScreenProps(modelProps, ws.artwork, ui.pad);
 }

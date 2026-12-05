@@ -3,6 +3,7 @@ import {
   useRef,
   useState,
   type ReactElement,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import './model-chrome.css';
@@ -23,7 +24,14 @@ export type ModelSelectLayerProps = {
   readonly multi: boolean;
   readonly onBox: (box: ModelSelectBox, mode: ModelSelectMode) => void;
   readonly onDoubleClick?: ((point: { x: number; y: number }) => void) | undefined;
-  readonly onHover?: ((point: { x: number; y: number }) => void) | undefined;
+  /**
+   * Pointer over the canvas. `source` is `touch` while a finger is held on the canvas (touch
+   * hover): the element under the finger lights until it moves off or lifts.
+   */
+  readonly onHover?:
+    ((point: { x: number; y: number }, source?: 'pointer' | 'touch') => void) | undefined;
+  /** True while the last input came from a finger (touch hover under a held finger). */
+  readonly isTouch?: (() => boolean) | undefined;
   readonly onHoverEnd?: (() => void) | undefined;
 };
 
@@ -62,6 +70,32 @@ function localPoint(event: ReactPointerEvent<HTMLDivElement>): { x: number; y: n
   return { x: event.clientX - rect.left, y: event.clientY - rect.top };
 }
 
+/**
+ * Touch hover: while a finger is held on the canvas (and has not moved past the slop) the
+ * element under it lights, as it does under a mouse or stylus; lifting picks it, moving off
+ * turns the hold into a box drag.
+ */
+function useHoldHover(props: ModelSelectLayerProps) {
+  const held = useRef(false);
+  return {
+    begin: (point: { x: number; y: number }): void => {
+      held.current = props.isTouch?.() === true;
+      if (held.current) props.onHover?.(point, 'touch');
+    },
+    hold: (point: { x: number; y: number }): void => {
+      if (held.current) props.onHover?.(point, 'touch');
+    },
+    end: (): void => {
+      if (!held.current) return;
+      held.current = false;
+      props.onHoverEnd?.();
+    },
+  };
+}
+
+/** Movement (px) a held finger may drift before the hold becomes a box drag. */
+const HOLD_SLOP_PX = 8;
+
 function ModelSelectBoxView({ box }: { readonly box: ModelSelectBox }): ReactElement {
   return (
     <div
@@ -78,11 +112,22 @@ function ModelSelectBoxView({ box }: { readonly box: ModelSelectBox }): ReactEle
   );
 }
 
+function handleDoubleClick(
+  props: ModelSelectLayerProps,
+  event: ReactMouseEvent<HTMLDivElement>,
+): void {
+  if (!props.onDoubleClick || event.button !== 0) return;
+  const rect = event.currentTarget.getBoundingClientRect();
+  event.stopPropagation();
+  props.onDoubleClick({ x: event.clientX - rect.left, y: event.clientY - rect.top });
+}
+
 /** Full-canvas pointer layer for model tap and box-select (used when no sketch is open). */
 export function ModelSelectLayer(props: ModelSelectLayerProps): ReactElement | null {
   const [start, setStart] = useState<{ x: number; y: number } | null>(null);
   const [box, setBox] = useState<ModelSelectBox | null>(null);
   const activePointerIdRef = useRef<number | null>(null);
+  const hold = useHoldHover(props);
   useEscapeClearsBox(start !== null, setStart, setBox);
 
   useEffect(() => {
@@ -117,16 +162,22 @@ export function ModelSelectLayer(props: ModelSelectLayerProps): ReactElement | n
         activePointerIdRef.current = event.pointerId;
         setStart(point);
         setBox(null);
+        // Touch has no hover: a finger held on the canvas lights what a lift would pick.
+        hold.begin(point);
         event.currentTarget.setPointerCapture(event.pointerId);
         event.stopPropagation();
       }}
       onPointerMove={(event) => {
         if (start === null || activePointerIdRef.current !== event.pointerId) {
-          if (start === null) props.onHover?.(localPoint(event));
+          if (start === null) props.onHover?.(localPoint(event), 'pointer');
           return;
         }
         const now = localPoint(event);
-        if (Math.hypot(now.x - start.x, now.y - start.y) < 8 && box === null) return;
+        if (Math.hypot(now.x - start.x, now.y - start.y) < HOLD_SLOP_PX && box === null) {
+          hold.hold(now);
+          return;
+        }
+        hold.end();
         event.stopPropagation();
         event.preventDefault();
         setBox({ x1: start.x, y1: start.y, x2: now.x, y2: now.y });
@@ -135,7 +186,10 @@ export function ModelSelectLayer(props: ModelSelectLayerProps): ReactElement | n
         props.onHoverEnd?.();
       }}
       onPointerCancel={(event) => {
-        if (activePointerIdRef.current === event.pointerId) clearDrag();
+        if (activePointerIdRef.current === event.pointerId) {
+          hold.end();
+          clearDrag();
+        }
       }}
       onPointerUp={(event) => {
         if (start === null || activePointerIdRef.current !== event.pointerId) return;
@@ -143,15 +197,11 @@ export function ModelSelectLayer(props: ModelSelectLayerProps): ReactElement | n
         const mode = selectMode(event, props.multi);
         if (box !== null) props.onBox({ ...box, x2: now.x, y2: now.y }, mode);
         else props.onTap(now, mode);
+        hold.end();
         clearDrag();
       }}
       onDoubleClick={(event) => {
-        if (!props.onDoubleClick || event.button !== 0) {
-          return;
-        }
-        const rect = event.currentTarget.getBoundingClientRect();
-        event.stopPropagation();
-        props.onDoubleClick({ x: event.clientX - rect.left, y: event.clientY - rect.top });
+        handleDoubleClick(props, event);
       }}
     >
       {box !== null ? <ModelSelectBoxView box={box} /> : null}

@@ -186,3 +186,69 @@ export function pickSolidElement(args: {
   }
   return filters.body ? { ...base, kind: 'body' } : null;
 }
+
+/** Most entries the Select other stack lists for one pointer position. */
+export const SELECT_OTHER_MAX_ENTRIES = 12;
+
+function nearestHits(
+  solids: readonly WorldSolidMesh[],
+  ray: Raycaster['ray'],
+): { solid: WorldSolidMesh; distance: number; tri: number; point: Vector3 }[] {
+  const out: { solid: WorldSolidMesh; distance: number; tri: number; point: Vector3 }[] = [];
+  for (const solid of solids) {
+    const hit = solidPickIndex(solid.mesh).bvh.raycastFirst(ray, DoubleSide);
+    if (hit) {
+      out.push({ solid, distance: hit.distance, tri: hit.faceIndex ?? 0, point: hit.point });
+    }
+  }
+  return out.sort((a, b) => a.distance - b.distance);
+}
+
+/**
+ * Everything a click could pick under the pointer, front to back (the Select other stack):
+ * for each body the ray reaches, the vertex or edge within `tolerancePx`, the face, then the
+ * body itself; bodies are ordered by hit distance. Hit-tests every body in `solids`, so the
+ * caller decides whether ghosts are included.
+ */
+export function pickSolidStack(args: {
+  readonly camera: CameraState;
+  readonly viewport: Viewport;
+  readonly pointerPx: { readonly x: number; readonly y: number };
+  readonly solids: readonly WorldSolidMesh[];
+  readonly tolerancePx?: number | undefined;
+  readonly xray?: boolean | undefined;
+}): SolidElementHit[] {
+  const { viewport, pointerPx } = args;
+  if (args.solids.length === 0) return [];
+  const camera = cameraFor(args.camera, viewport);
+  const raycaster = new Raycaster();
+  raycaster.setFromCamera(
+    new Vector2(
+      viewport.width > 0 ? (pointerPx.x / viewport.width) * 2 - 1 : 0,
+      viewport.height > 0 ? -(pointerPx.y / viewport.height) * 2 + 1 : 0,
+    ),
+    camera,
+  );
+  const project = projector(camera, viewport, raycaster);
+  const tolerance = args.tolerancePx ?? ELEMENT_PICK_TOLERANCE_PX;
+  const out: SolidElementHit[] = [];
+  for (const { solid, distance, tri, point } of nearestHits(args.solids, raycaster.ray)) {
+    const pointMm = { x: point.x, y: point.y, z: point.z };
+    const base = { handleId: solid.handleId, distance, triangleIndex: tri, pointMm };
+    const depthLimit = args.xray ? Number.POSITIVE_INFINITY : distance;
+    const index = solidPickIndex(solid.mesh);
+    const vertex = nearestVertex(index.verticesMm, project, pointerPx, depthLimit, tolerance);
+    if (vertex) {
+      out.push({ ...base, kind: 'vertex', vertexId: vertex.index, pointMm: vertex.point });
+    }
+    const edgeId = nearestEdge(solid, project, pointerPx, depthLimit, tolerance);
+    if (edgeId !== null) out.push({ ...base, kind: 'edge', edgeId });
+    out.push({
+      ...base,
+      kind: 'face',
+      faceId: faceIdForTriangle(index.faceGroups, tri),
+    });
+    out.push({ ...base, kind: 'body' });
+  }
+  return out.slice(0, SELECT_OTHER_MAX_ENTRIES);
+}

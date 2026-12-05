@@ -2,7 +2,7 @@ import { solidPickIndex } from './solidPickIndex';
 import type { ModelSelectionRef, WorldSolidMesh } from './worldSolids';
 
 /** Which kind of element a click picks in Part mode (the selection bar). */
-export type SelectMode = 'body' | 'vertex' | 'edge' | 'face';
+export type SelectMode = 'auto' | 'body' | 'vertex' | 'edge' | 'face';
 
 /** Flat xyz point lists and segment-pair lists for one body's selection marks. */
 export type BodySelectionMarks = {

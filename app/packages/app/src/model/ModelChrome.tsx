@@ -1,5 +1,6 @@
 import type { CameraState, DisplayUnit, Feature, NodeId } from '@3da/core';
 import type { FeatureRebuildReport } from '@3da/kernel';
+import { hoverChipFor, resolveTopmost, type GhostPickBinding } from './ghostPick';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type {
   ModelSelectMode,
@@ -88,7 +89,12 @@ export type ModelWorkspaceChromeProps = {
   readonly onCancel: () => void;
 };
 
+export type { GhostPickBinding } from './ghostPick';
+
 type ModelSelectChromeProps = {
+  readonly pick?: GhostPickBinding | undefined;
+  /** True while the last input came from a finger (touch hover under a held finger). */
+  readonly isTouch?: (() => boolean) | undefined;
   readonly selectEnabled: boolean;
   readonly suppressed?: boolean | undefined;
   readonly multi: boolean;
@@ -101,7 +107,11 @@ type ModelSelectChromeProps = {
   readonly filters: SelectionFilterState;
   readonly displayUnit?: DisplayUnit | undefined;
   readonly displayPrecision?: number | undefined;
-  readonly onSelectHits: (hits: readonly ModelSelectionRef[], mode: ModelSelectMode) => void;
+  readonly onSelectHits: (
+    hits: readonly ModelSelectionRef[],
+    mode: ModelSelectMode,
+    fromBox?: boolean,
+  ) => void;
   readonly onDoubleClickBody?: ((featureId: NodeId) => void) | undefined;
   readonly onHoverHit?: ((hit: ModelSelectionRef | null) => void) | undefined;
   readonly moveGizmo?: MoveGizmoSession | undefined;
@@ -158,9 +168,18 @@ function pickAt(
   });
 }
 
+function resolvePick(
+  mod: WorldViewModule,
+  props: ModelSelectChromeProps,
+  point: { readonly x: number; readonly y: number },
+) {
+  return resolveTopmost(mod, props, point, pickAt(mod, props, point), props.pick);
+}
+
 function handleHoverPick(
   props: ModelSelectChromeProps,
   point: { readonly x: number; readonly y: number },
+  source: 'pointer' | 'touch' = 'pointer',
 ): void {
   if (props.extrudeRegionPick?.active) {
     props.extrudeRegionPick.onHoverRegion(
@@ -179,7 +198,13 @@ function handleHoverPick(
     props.onHoverHit?.(edgeResultToRef(result));
     return;
   }
-  props.onHoverHit?.(pickAt(mod, props, point));
+  const resolved = resolvePick(mod, props, point);
+  props.onHoverHit?.(resolved.solid);
+  const pick = props.pick;
+  if (pick) {
+    pick.store.setHoverSketch(resolved.ghostSketchId);
+    pick.store.setChip(hoverChipFor(pick, props.solids, resolved, point, source));
+  }
 }
 
 function handleTapPick(
@@ -197,8 +222,15 @@ function handleTapPick(
       props.onFilletPickEdge(pickFilletWithMod(mod, props, point), mode);
       return;
     }
-    const hit = pickAt(mod, props, point);
-    props.onSelectHits(hit === null ? [] : [hit], mode);
+    const resolved = resolvePick(mod, props, point);
+    const pick = props.pick;
+    if (pick && resolved.ghostSketchId !== null) {
+      pick.store.pickSketch(resolved.ghostSketchId, mode);
+      if (mode === 'replace') props.onSelectHits([], 'replace');
+      return;
+    }
+    if (pick && mode === 'replace') pick.store.clearPicked();
+    props.onSelectHits(resolved.solid === null ? [] : [resolved.solid], mode);
   };
   const mod = getLoadedWorldView();
   if (mod) {
@@ -224,6 +256,7 @@ function handleBoxPick(
         filters: props.filters,
       }),
       mode,
+      true,
     );
   };
   const mod = getLoadedWorldView();
@@ -373,12 +406,15 @@ export function ModelSelectChrome(props: ModelSelectChromeProps): ReactElement |
         enabled={props.selectEnabled}
         suppressed={props.suppressed}
         multi={props.multi}
-        onHover={(point) => {
-          handleHoverPick(props, point);
+        onHover={(point, source) => {
+          handleHoverPick(props, point, source);
         }}
+        isTouch={props.isTouch}
         onHoverEnd={() => {
           props.extrudeRegionPick?.onHoverRegion(null);
           props.onHoverHit?.(null);
+          props.pick?.store.setHoverSketch(null);
+          props.pick?.store.setChip(null);
         }}
         onTap={(point, mode) => {
           handleTapPick(props, point, mode);

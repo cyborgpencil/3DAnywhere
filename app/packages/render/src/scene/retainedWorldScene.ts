@@ -12,6 +12,7 @@ import {
   type Scene,
 } from 'three';
 import type { Vec3 } from '@3da/core';
+import type { GhostEmphasis } from './WorldViewCanvas';
 import { addMoveGhostSolids, addMoveGizmoToScene } from '../gizmo/moveGizmoThree';
 import { disposeObject } from './disposeObject';
 import { createRetainedSolids } from './retainedSolids';
@@ -29,6 +30,19 @@ const SKETCH = 0xe9eef2;
 const PREVIEW = 0x1fd1c1;
 /** Opacity of another sketch's ghost linework (Part mode, eye turned on); drawn over bodies. */
 const GHOST_LINE_OPACITY = 0.38;
+/** Picked ghost lines use the selection turquoise; hovered ones the hover white, both near opaque. */
+const GHOST_HOVER_OPACITY = 0.95;
+const GHOST_HOVER = 0xffffff;
+const GHOST_SELECTED = 0x2ec4c6;
+
+function ghostLook(
+  emphasis: GhostEmphasis | undefined,
+  color: number,
+): { color: number; opacity: number } {
+  if (emphasis === 'hover') return { color: GHOST_HOVER, opacity: GHOST_HOVER_OPACITY };
+  if (emphasis === 'selected') return { color: GHOST_SELECTED, opacity: GHOST_HOVER_OPACITY };
+  return { color, opacity: GHOST_LINE_OPACITY };
+}
 const LAYERS: readonly WorldSceneLayer[] = ['grid', 'sketch', 'solids', 'marks', 'overlay'];
 
 type LayerBuild = (group: Object3D, input: WorldSceneInput) => void;
@@ -59,14 +73,16 @@ function addLine(
   color: number,
   dashed: boolean,
   ghost = false,
+  emphasis?: GhostEmphasis,
 ): void {
+  const look = ghostLook(emphasis, color);
   const geom = new BufferGeometry();
   geom.setAttribute('position', new Float32BufferAttribute([a.x, a.y, a.z, b.x, b.y, b.z], 3));
   const mat = new LineBasicMaterial({
-    color,
+    color: ghost ? look.color : color,
     linewidth: 1,
     transparent: dashed || ghost,
-    opacity: ghost ? GHOST_LINE_OPACITY : dashed ? 0.85 : 1,
+    opacity: ghost ? look.opacity : dashed ? 0.85 : 1,
     depthWrite: !ghost,
     depthTest: !ghost,
   });
@@ -79,8 +95,10 @@ function addLoop(
   color: number,
   closed: boolean,
   ghost = false,
+  emphasis?: GhostEmphasis,
 ): void {
   if (pts.length < 2) return;
+  const look = ghostLook(emphasis, color);
   const flat: number[] = [];
   for (const p of pts) {
     flat.push(p.x, p.y, p.z);
@@ -88,9 +106,9 @@ function addLoop(
   const geom = new BufferGeometry();
   geom.setAttribute('position', new Float32BufferAttribute(flat, 3));
   const mat = new LineBasicMaterial({
-    color,
+    color: ghost ? look.color : color,
     transparent: ghost,
-    opacity: ghost ? GHOST_LINE_OPACITY : 1,
+    opacity: ghost ? look.opacity : 1,
     depthWrite: !ghost,
     depthTest: !ghost,
   });
@@ -106,10 +124,18 @@ function buildSketch(group: Object3D, input: WorldSceneInput): void {
       seg.preview ? PREVIEW : SKETCH,
       Boolean(seg.preview),
       Boolean(seg.ghost),
+      seg.emphasis,
     );
   }
   for (const pl of input.polylines) {
-    addLoop(group, pl.points, pl.preview ? PREVIEW : SKETCH, Boolean(pl.closed), Boolean(pl.ghost));
+    addLoop(
+      group,
+      pl.points,
+      pl.preview ? PREVIEW : SKETCH,
+      Boolean(pl.closed),
+      Boolean(pl.ghost),
+      pl.emphasis,
+    );
   }
   for (const pt of input.points) {
     const sph = new Mesh(
