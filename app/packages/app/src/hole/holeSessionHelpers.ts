@@ -1,6 +1,7 @@
 import {
   updateFeatureCommand,
   type FacePlaneSource,
+  type Feature,
   type HoleFeature,
   type NodeId,
   type ProjectDocument,
@@ -8,7 +9,7 @@ import {
   type Vec3Mm,
 } from '@3da/core';
 import type { RebuildResult } from '@3da/kernel';
-import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
+import type { ModelSelectionRef, ToolPreviewTone, WorldSolidMesh } from '@3da/render';
 import { HOLE_DEFAULTS } from '../../../features/hole/src/manifest';
 import type { HoleDraft, HoleFacePlane } from '../../../features/hole/src/index';
 import {
@@ -118,6 +119,52 @@ export function buildPreviewHoleFeature(draft: HoleDraft): HoleFeature {
         }
       : {}),
   };
+}
+
+/** Builds the preview feature list with the draft Hole inserted or replacing the edited row. */
+export function buildHolePreviewFeatureList(
+  features: readonly Feature[],
+  editingFeatureId: NodeId | null,
+  draft: HoleDraft,
+): Feature[] {
+  const temp = buildPreviewHoleFeature(draft);
+  if (!editingFeatureId) return [...features, temp];
+  return features.map((f) => (f.id === editingFeatureId ? { ...temp, id: f.id, name: f.name } : f));
+}
+
+/** Tool-body overlay tone: the whole changed body previews as `add` while the draft is valid, else `null`. */
+export function holeToolPreviewTone(draft: HoleDraft | null): ToolPreviewTone | null {
+  return holeValidationError(draft) === undefined ? 'add' : null;
+}
+
+function holeSignature(feature: HoleFeature): string {
+  return JSON.stringify([
+    feature.face.featureId,
+    feature.face.role,
+    feature.targetBodyId ?? null,
+    feature.pointsMm.map((pt) => [pt.x, pt.y]),
+    feature.holeType,
+    feature.diameterMm,
+    feature.depth,
+    feature.counterboreDiameterMm ?? null,
+    feature.counterboreDepthMm ?? null,
+    feature.countersinkDiameterMm ?? null,
+    feature.countersinkAngleDeg ?? null,
+  ]);
+}
+
+/** True when the draft would not change the stored feature (re-editing unchanged values adds no undo step). */
+export function holeDraftMatchesFeature(draft: HoleDraft, feature: Feature | undefined): boolean {
+  if (!feature || feature.kind !== 'hole' || !draft.face) return false;
+  const stored: HoleFeature = {
+    ...feature,
+    targetBodyId: feature.targetBodyId ?? feature.face.featureId,
+  };
+  const next: HoleFeature = {
+    ...buildPreviewHoleFeature(draft),
+    targetBodyId: draft.targetBodyId ?? draft.face.featureId,
+  };
+  return holeSignature(stored) === holeSignature(next);
 }
 
 export function findFeatureName(doc: ProjectDocument, featureId: NodeId): string | undefined {
@@ -300,7 +347,13 @@ export function commitHoleWithModule(
   current: HoleDraft,
   editId: NodeId | null,
   onSuccess: () => void,
+  storedFeature?: Feature,
 ): void {
+  if (editId && holeDraftMatchesFeature(current, storedFeature)) {
+    onSuccess();
+    deps.showToast('Hole applied');
+    return;
+  }
   try {
     if (editId) {
       deps.runtime.store.dispatch(

@@ -1,4 +1,4 @@
-# Desktop 1280 x 720 mockups (2026-12-04): the solid tool set (Booleans, sketch on face, split body, fillet, pattern) and mesh Boolean.
+# Desktop 1280 x 720 mockups (2026-12-04, rail redrawn 2026-12-05): the solid tool set (Booleans, sketch on face, split body, fillet, pattern) and mesh Boolean.
 # Design only. Uses design/mockup-kit (read only) plus mesh_kit.py (vendored from the Mesh Mode frames). Writes HTML and PNG next to this file.
 # Usage: python3 solid_tools_v2.py
 import math, os, re, shutil, subprocess, sys
@@ -75,18 +75,31 @@ def frow(label_, value, act=False):
     return f'<div class="row">{label_}<div class="field{" act" if act else ""}">{value}</div></div>'
 
 
-# ---------- rails ----------
-GROUPS = [('create', 'Create'), ('fillet', 'Modify'), ('boolean', 'Combine'), ('pattern', 'Pattern')]
+# ---------- rails (the built rails: Mode drop-down, flat Part rail; same look as design/panel-behaviour) ----------
+DD_CSS = ('<style>.mlabel{font-size:9.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--dim);font-weight:700;margin:2px 0 2px 4px;align-self:flex-start}'
+          '.mdd{width:62px;height:30px;border-radius:9px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;'
+          'padding:0 6px 0 8px;box-sizing:border-box;font-size:11.5px;font-weight:700;color:var(--txt);margin-bottom:4px}'
+          '.mdd i{border:4px solid transparent;border-top-color:var(--dim);margin-top:4px}</style>')
 
 
-def rail_part(on='', grp=''):
-    body = btn('extrude', 'Extrude', 'on' if on == 'Extrude' else '')
-    body += ''.join(sk.btn2(k, l, grp == l) for k, l in GROUPS)
-    return f'<div class="rail l">{mode_head("Part")}{body}<div class="spacer"></div><div class="sep"></div>{btn("feat", "Features")}</div>'
+def mode_dd(label_):
+    return f'<div class="mlabel">Mode</div><div class="mdd">{label_}<i></i></div>'
+
+
+def dd_rail(mode, on='', off=()):
+    r = left_rail(mode, on=on, off=off)
+    a = r.index('<div class="mode">')
+    b = r.index('</div></div>', a) + len('</div></div>')
+    return DD_CSS + r[:a] + mode_dd(mode.title()) + r[b:]
+
+
+def rail_part(on=''):
+    """Flat Part rail as built: Extrude, Revolve, Fillet, Chamfer, Hole, Boolean, Split live; Shell and Pattern disabled (Pattern is drawn live in solid-08)."""
+    return dd_rail('part', on=on, off=('Shell',) if on == 'Pattern' else ('Shell', 'Pattern'))
 
 
 def rail_sketch3(on=''):
-    return left_rail('sketch', on=on).replace('<div class="mode"><div class="sel">Sketch</div><div>Part</div></div>', mode_head('Sketch'))
+    return dd_rail('sketch', on=on)
 
 
 MESH_ITEMS2 = [('m_add', 'Add'), ('m_ext', 'Extrude'), ('m_sub', 'Subdivide'), ('m_mrg', 'Merge'), ('m_bool', 'Boolean'), ('m_del', 'Delete')]
@@ -96,7 +109,7 @@ MESH_LATER2 = [('m_inset', 'Inset'), ('chamfer', 'Bevel'), ('m_loop', 'Loop cut'
 def rail_mesh2(on='', enabled=('Add', 'Extrude', 'Subdivide', 'Merge', 'Boolean', 'Delete')):
     body = ''.join(btn(k, l, 'on' if l == on else ('' if l in enabled else 'off')) for k, l in MESH_ITEMS2)
     body += ''.join(btn(k, l, 'off') for k, l in MESH_LATER2)
-    return f'<div class="rail l">{mode_head("Mesh")}{body}<div class="spacer"></div><div class="sep"></div>{btn("feat", "Features")}</div>'
+    return f'{DD_CSS}<div class="rail l">{mode_dd("Mesh")}{body}<div class="spacer"></div><div class="sep"></div>{btn("feat", "Features")}</div>'
 
 
 def shell2(pill_text, left, right=None, *extra, tab='Part 1', extra_tabs=(), cube=OBLIQUE, slider_r=True):
@@ -230,33 +243,23 @@ def at(p, s, c):
 
 FRAMES = {}
 
-# ================= 01: Part tools rail and the four group menus =================
+# ================= 01: the Part rail (flat, under the Mode drop-down) =================
 S1, C1 = 3.6, (960, 450)
-FLY = {
-    'Create': ('create', 96, [('revolve', 'Revolve', '', 0), ('sweep', 'Sweep', '', 1), ('loft', 'Loft', '', 1), ('hole', 'Hole', '', 0)]),
-    'Modify': ('fillet', 96, [('fillet', 'Fillet', 'Shift+F', 0), ('chamfer', 'Chamfer', 'Shift+C', 0), ('shell', 'Shell', '', 0), ('draft', 'Draft', '', 1)]),
-    'Combine': ('boolean', 96, [('boolean', 'Boolean', 'B', 0), ('split', 'Split body', 'X', 1)]),
-    'Pattern': ('pattern', 96, [('linpat', 'Linear pattern', '', 1), ('circpat', 'Circular pattern', '', 1), ('mirror', 'Mirror', '', 1)]),
-}
-cols = ''
-x = 116
-for name, (_, top, items) in FLY.items():
-    rows = ''.join(
-        f'<div class="fo2{" on" if (name, n) == ("Combine", "Boolean") else ""}"><svg viewBox="0 0 24 24">{I[k]}</svg><span class="nm">{n}{"<span class=newp>NEW</span>" if new else ""}</span>'
-        f'{("<span class=kbd>" + sc + "</span>") if sc else ""}</div>' for k, n, sc, new in items)
-    cols += f'<div class="fgrp" style="left:{x}px;top:{top}px"><div class="gh">{name.upper()} ▸</div>{rows}</div>'
-    x += 196
-leg = ('<div class="panel" style="left:116px;top:318px;width:738px;padding:10px 14px;font-size:11.5px;color:var(--dim);line-height:1.55">'
-       '<b style="color:var(--txt)">Where the tools come from</b> · <b style="color:var(--txt)">Built:</b> Extrude (also Cut and New through its Result row) · '
-       '<b style="color:var(--txt)">Placeholders already on today\'s rail:</b> Revolve, Fillet, Chamfer, Hole, Shell, Boolean, Pattern · '
-       '<span class="newp" style="margin:0 4px 0 0">NEW</span>added by this design: Sweep, Loft, Draft, Split body, Linear and Circular pattern, Mirror · '
-       'Face push/pull (<b style="color:var(--txt)">AGENTS §2 step 4</b>) is not redrawn. Keys are guesses.</div>')
-f1 = pg(grid(S1, C1), part_svg('lit', OBLIQUE, S1, C1, solids=BRACKET, grid=False), cols, leg,
-        *shell2('Bracket · Part · <b>Select</b> · 14 solid tools in 4 groups', rail_part(grp='Combine'), None,
-                note(116, 410, 1, 'The Part rail keeps <b>Extrude</b> one click away and folds the other 13 tools into four groups (Create, Modify, Combine, Pattern). Same flyout style as the sketch tools (Shapes, Modify).', 330),
-                note(480, 410, 2, 'Drawn together for review. In the app one group opens at a time, beside its rail button. Tools that need a selection are dimmed until you have one, with a tooltip that says why.', 300),
-                note(820, 410, 3, 'Mesh Mode gets its own Boolean button (frame 03). Solids and meshes are never mixed in one Boolean.', 250)))
-FRAMES['solid-01-part-tools-menu'] = f1
+leg_rows = [
+    ('Extrude', 'built, panel v2', ''), ('Revolve', 'built, panel v2', ''), ('Fillet', 'built, panel v2', 'Shift+F'), ('Chamfer', 'built, panel v2', 'Shift+C'),
+    ('Hole', 'built, panel v2', ''), ('Boolean', 'built, v2 next', 'B'), ('Split', 'built, v2 next', 'X'), ('Shell', 'disabled, coming later', ''), ('Pattern', 'disabled, designed in solid-08', ''),
+]
+leg_html = ''.join(f'<tr><td style="padding:3px 14px 3px 0;color:var(--txt);font-weight:600">{n}</td><td style="padding:3px 14px 3px 0;color:var(--dim)">{st}</td>'
+                   f'<td style="padding:3px 0;color:var(--dim)">{kb}</td></tr>' for n, st, kb in leg_rows)
+leg = ('<div class="panel" style="left:116px;top:96px;width:430px;padding:12px 16px;font-size:12px">'
+       '<div style="font-size:10.5px;font-weight:700;color:var(--dim);letter-spacing:.05em;padding-bottom:6px">PART RAIL, TOP TO BOTTOM</div>'
+       f'<table style="border-collapse:collapse">{leg_html}</table></div>')
+f1 = pg(grid(S1, C1), part_svg('lit', OBLIQUE, S1, C1, solids=BRACKET, grid=False), leg,
+        *shell2('Bracket · Part · <b>Select</b> · the Part rail', rail_part(), None,
+                note(116, 400, 1, 'One flat rail under the <b>Mode</b> drop-down (Sketch, Part, Mesh). Every Part tool is one click: no groups or flyouts. Tools that need a selection are dimmed until you have one, with a tooltip that says why.', 330),
+                note(480, 400, 2, 'A tool opens its slide-out panel with a live see-through preview; Enter or OK applies and returns to Select, Esc cancels (frames pb-01 to pb-03).', 300),
+                note(820, 400, 3, 'Mesh Mode gets its own Boolean button (solid-03). Solids and meshes are never mixed in one Boolean.', 250)))
+FRAMES['solid-01-part-rail'] = f1
 
 # ================= 02: Boolean (Subtract) in progress, solid bodies =================
 S2, C2 = 4.2, (690, 440)
@@ -277,7 +280,7 @@ f2 = pg(grid(S2, C2), vox_svg(res, CELL, ORG, S2, C2), ghost_box(TOOL, S2, C2),
         label_c(int(cnt_tgt[0]) - 150, int(cnt_tgt[1]) + 8, '<span style="color:var(--tq);font-weight:700">Target</span> · Body 1', TQ),
         label_c(int(tool_top[0]) + 18, int(tool_top[1]) - 20, '<span style="color:var(--orange,#ff8a3d);font-weight:700">Tool</span> · Body 2', OR),
         panel('Part 1 · 2 bodies', 'Boolean 1', body),
-        *shell2('Bracket · Part · <b>Boolean</b> · Subtract · Body 1 − Body 2', rail_part(grp='Combine'), None,
+        *shell2('Bracket · Part · <b>Boolean</b> · Subtract · Body 1 − Body 2', rail_part(on='Boolean'), None,
                 note(116, 420, 1, 'No title in the card (house rule). The Operation row picks Union, Subtract or Intersect. Union also lets the tool bodies be several; Subtract and Intersect use the first target only.', 250),
                 note(900, 130, 2, 'Preview is the real result: Body 2 is drawn as an orange dashed ghost, and the notch it will cut is already in Body 1. Keep tools On leaves Body 2 after OK; Off consumes it.', 240),
                 note(900, 340, 3, 'One ✓ OK adds one <b>Boolean</b> row to the Features timeline (after the two bodies it reads). Extrude\'s Add / Cut / New row stays as the quick path.', 240),
@@ -382,7 +385,7 @@ f6 = pg(grid(S6, C6), vox_svg(bracket_cells, CELL, O6, S6, C6, tint=tintf), poly
         label_c(int(lA[0]) - 90, int(lA[1]) + 12, 'Body 1 · <b style="color:#2ec4c6">A</b>'),
         label_c(int(lB[0]) + 10, int(lB[1]) + 18, 'Body 1 · <b style="color:#ff8a3d">B</b>', OR),
         panel('Part 1', 'Split 1', sbody),
-        *shell2('Bracket · Part · <b>Split body</b> · Plane · YZ + 10.00 mm', rail_part(grp='Combine'), None,
+        *shell2('Bracket · Part · <b>Split body</b> · Plane · YZ + 10.00 mm', rail_part(on='Split'), None,
                 note(116, 450, 1, 'The tool can be a plane (base, construction or typed offset), a planar or curved face, or another body. Face and Body tools extend past their edge by default, with an Extend toggle in the card.', 255),
                 note(900, 190, 2, 'The two sides are tinted for the preview only: A turquoise, B orange. After ✓ OK both are ordinary bodies named Body 1 and Body 1 (2), listed in the Outliner.', 240),
                 note(900, 370, 3, 'Drag the orange arrow to move the plane, or type the offset. Keep A or B removes the other side instead (one undo step).', 235)))
@@ -411,8 +414,8 @@ f7 = pg(grid(S7, C7), part_svg('lit', OBLIQUE, S7, C7, solids=BRACKET, grid=Fals
         label_c(int(rl[0]) - 30, int(rl[1]) + 20, '<span style="color:#ff8a3d;font-weight:700">R 6.00 mm</span>'),
         panel('Part 1 · Extrude 1', 'Fillet 1', fbody),
         sel_part('Edge', left=372),
-        *shell2('Bracket · Part · <b>Fillet</b> · 3 edges · type a radius', rail_part(grp='Modify'), None,
-                note(116, 405, 1, '<b>Chamfer</b> uses this same card: Distance instead of Radius, and a Type row: Equal, Two distances, Distance + angle. Shell and Draft follow the same pattern; Hole has its own frame (solid-09).', 255),
+        *shell2('Bracket · Part · <b>Fillet</b> · 3 edges · type a radius', rail_part(on='Fillet'), None,
+                note(116, 405, 1, '<b>Chamfer</b> uses this same card: Distance instead of Radius, and a Type row: Equal, Two distances, Distance + angle. Shell follows the same pattern; Hole has its own frame (solid-09).', 255),
                 note(900, 190, 2, 'Pick edges with the Edge filter on (shown). Shift+click adds, Ctrl+click toggles. Picked edges are turquoise; the hovered edge is white. The whole filleted body previews translucent turquoise over the unchanged original; the bands mark the rounds. Enter / OK applies, Esc cancels.', 250),
                 note(900, 340, 3, 'The fillet stores its edges as "feature + role" references. If an earlier edit makes one vanish, the Fillet row shows an error and you re-pick (AGENTS §2 step 4).', 250)))
 FRAMES['solid-07-fillet-panel'] = f7
@@ -435,7 +438,7 @@ pbody = (
 f8 = pg(grid(S8, C8), seed, ghosts, arr,
         label_c(int(dl[0]) - 8, int(dl[1]) - 50, '<span style="color:#ff8a3d;font-weight:700">20.00 mm</span> × 3'),
         panel('Part 1', 'Linear pattern 1', pbody),
-        *shell2('Bracket · Part · <b>Linear pattern</b> · Body 2 × 4 along X', rail_part(grp='Pattern'), None,
+        *shell2('Bracket · Part · <b>Linear pattern</b> · Body 2 × 4 along X', rail_part(on='Pattern'), None,
                 note(116, 495, 1, 'v1 patterns <b>bodies</b>. Patterning a feature (for example a Hole) needs the feature to be replayed per copy: a later step, listed as an open question.', 255),
                 note(900, 200, 2, 'Seed is solid; the three copies are dashed turquoise ghosts. Count and Spacing update the ghosts live. A second direction can be added later.', 245),
                 note(900, 350, 3, '<b>Circular pattern</b> has Axis, Count and Angle (Full or Total) instead of Direction and Spacing. <b>Mirror</b> has a plane and Keep original.', 250)))
@@ -454,6 +457,9 @@ for i, (hx, hy) in enumerate(holes):
     hsvg += poly3(circ3(hx, hy, HZ - 12, 3.2), S9, C9, OR, .0, OR, 1.2, dash='4 3')
     hsvg += line3((hx - 3.2, hy, HZ), (hx - 3.2, hy, 0), S9, C9, OR, 1.2, dash='4 3') + line3((hx + 3.2, hy, HZ), (hx + 3.2, hy, 0), S9, C9, OR, 1.2, dash='4 3')
 hov9 = poly3(circ3(0, 4, HZ, 3.2), S9, C9, '#ffffff', .10, '#ffffff', 1.4, dash='3 3')
+# Panel behaviour v2 (2026-12-05): a hole changes the existing body, so the live preview is the WHOLE holed body,
+# translucent turquoise over the unchanged original (self-approved guess, DESIGN.md section 15).
+body_tint9 = ''.join(poly3(ps, S9, C9, TQ, .22, TQ, 1.1) for b in BRACKET for ps, n in b)
 hl = at((-20, -8, HZ), S9, C9)
 cur = at((0, 4, HZ), S9, C9)
 hbody = (
@@ -462,14 +468,14 @@ hbody = (
     + '<div class="row">Depth' + seg(['Through all', 'Distance'], 'Through all') + '</div>'
     + '<div class="row">Points<div style="flex:1;text-align:right">' + pick('Point 1', TQ) + pick('Point 2', TQ) + pick_add('+ click face') + '</div></div>'
     + '<div class="res">Holes <b>2</b> on <b>Extrude 1 top face</b> · Ø 6.40 mm through<br>Click more points on the same face; type X / Y in the point chip to place exactly.</div>')
-f9 = pg(grid(S9, C9), part_svg('lit', OBLIQUE, S9, C9, solids=BRACKET, grid=False), hsvg, hov9,
+f9 = pg(grid(S9, C9), part_svg('lit', OBLIQUE, S9, C9, solids=BRACKET, grid=False), body_tint9, hsvg, hov9,
         label_c(int(hl[0]) - 70, int(hl[1]) - 48, '<span style="color:#ff8a3d;font-weight:700">Ø 6.40 mm</span> · through'),
         label_c(int(cur[0]) - 10, int(cur[1]) - 44, 'X 0.00 · Y 4.00 mm', color='#ffffff'),
         panel('Part 1 · Extrude 1', 'Hole 1', hbody),
         sel_part('Face', left=372),
-        *shell2('Bracket · Part · <b>Hole</b> · click points on a planar face', rail_part(grp='Create'), None,
-                note(116, 450, 1, 'Hole is in the <b>Create</b> group with no key (H is Hide). Click points on one planar face; each click adds a hole there. Counterbore and Countersink add their own size rows.', 255),
-                note(900, 190, 2, 'Placed holes show turquoise rims and an orange dashed bore. The hovered spot shows a white dashed preview with live X / Y on the face.', 250),
+        *shell2('Bracket · Part · <b>Hole</b> · click points on a planar face', rail_part(on='Hole'), None,
+                note(116, 450, 1, 'Hole is on the Part rail after Chamfer, with no key (H is Hide). Click points on one planar face; each click adds a hole there. Counterbore and Countersink add their own size rows.', 255),
+                note(900, 190, 2, 'The whole holed body previews translucent turquoise over the unchanged original; placed holes show turquoise rims and an orange dashed bore. The hovered spot shows a white dashed ring with live X / Y. Enter / OK applies and returns to Select, Esc cancels.', 250),
                 note(900, 340, 3, 'The face is stored as feature + role (ARCHITECTURE §18 item 28); point positions are in that face\'s plane. One OK adds one Hole row (one cut of all holes).', 250)))
 FRAMES['solid-09-hole-panel'] = f9
 
@@ -565,8 +571,8 @@ f10 = pg(grid(S10, C10),
          label_c(int(ax_top[0]) - 132, int(ax_top[1]) - 16, '<span style="color:#ff8a3d;font-weight:700">Axis</span> · Line 1 (Z)', OR),
          label_c(int(arc_lbl[0]) + 42, int(arc_lbl[1]) - 16, '<span style="color:#ff8a3d;font-weight:700">360.00°</span> · Full', OR),
          label_c(int(pr_lbl[0]) + 16, int(pr_lbl[1]) + 8, '<span style="color:#2ec4c6;font-weight:700">Profile</span> · Sketch 1 (XZ)', TQ),
-         *shell2('Bracket · Part · <b>Revolve</b> · Sketch 1 · 360.00°', rail_part(grp='Create'), None,
-                 note(116, 480, 1, 'In the <b>Create</b> group (no key; R stays Rectangle). Pick a closed profile, then a sketch/construction line or an <b>X / Y / Z</b> base axis chip. A profile cannot cross the axis.', 260),
+         *shell2('Bracket · Part · <b>Revolve</b> · Sketch 1 · 360.00°', rail_part(on='Revolve'), None,
+                 note(116, 480, 1, 'On the Part rail after Extrude (no key; R stays Rectangle). Pick a closed profile, then a sketch/construction line or an <b>X / Y / Z</b> base axis chip. A profile cannot cross the axis.', 260),
                  note(900, 150, 2, 'Angle defaults to <b>360.00° Full</b>. <b>One side</b> sweeps an angle with a flip; <b>Two sides</b> adds a second angle. Partial revolves get planar <b>cap:start</b> / <b>cap:end</b> roles; curved faces have no stable role yet.', 255),
                  note(900, 315, 3, '<b>Operation</b> (New body, Join, Cut) matches Extrude. One ✓ OK adds one <b>Revolve N</b> row to the Features timeline and one undo step.', 255)),
          panel('Part 1 · Sketch 1', 'Revolve 1', rbody))
