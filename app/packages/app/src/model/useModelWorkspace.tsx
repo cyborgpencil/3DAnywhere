@@ -42,6 +42,13 @@ import {
   type SelectLayerOptions,
 } from './modelWorkspaceView';
 import type { BodyMeshView } from './rebuildController';
+import {
+  activeToolPreviewFromPartSessions,
+  buildToolPreviewSpec,
+  resolveDisplaySolids,
+  type PartToolSessionsPreviewInput,
+  type ToolPreviewSessionState,
+} from './toolPreviewResolver';
 import { rebuildSignature, shouldAutoRebuild, type RebuildTrigger } from './rebuildSignature';
 import type { RevolvePadBindings } from '../revolve/useRevolveSession';
 import { useModelSubscriptions } from './useModelSubscriptions';
@@ -395,50 +402,37 @@ function useModelToolSessions(deps: {
   return { extrude, revolve, fillet, hole, moveGizmo, booleanSession, moveFieldOpenerRef };
 }
 
-function resolveDisplaySolids(
-  doc: ProjectDocument,
-  preview: readonly BodyMeshView[] | null,
-  imported: ReturnType<typeof getImportedBodies>,
-  committedSolids: readonly WorldSolidMesh[],
-  previewSolids: readonly WorldSolidMesh[],
-  extrudeOpen: boolean,
-  editingFeatureId: NodeId | null,
-): readonly WorldSolidMesh[] {
-  if (!extrudeOpen) return previewSolids;
-  if (editingFeatureId !== null && preview) {
-    return toWorldSolids(doc, preview, false, imported);
-  }
-  return committedSolids;
-}
-
 function useDisplayWorldSolids(
   s: ReturnType<typeof useModelSubscriptions>,
   imported: ReturnType<typeof getImportedBodies>,
   committedSolids: readonly WorldSolidMesh[],
   previewSolids: readonly WorldSolidMesh[],
-  extrudeOpen: boolean,
-  editingFeatureId: NodeId | null,
-  toolPreviewTone: ToolPreviewSpec['tone'] | null,
+  sessions: PartToolSessionsPreviewInput,
 ) {
+  const rawActive = activeToolPreviewFromPartSessions(sessions);
+  const activeOpen = rawActive !== null;
+  const activeEditId = rawActive?.editingFeatureId ?? null;
+  const activeTone = rawActive?.tone ?? null;
+  const activeToolPreview = useMemo<ToolPreviewSessionState | null>(
+    () => (activeOpen ? { open: true, editingFeatureId: activeEditId, tone: activeTone } : null),
+    [activeOpen, activeEditId, activeTone],
+  );
   const solids = useMemo(
     () =>
-      resolveDisplaySolids(
-        s.doc,
-        s.preview,
+      resolveDisplaySolids({
+        doc: s.doc,
+        preview: s.preview,
         imported,
         committedSolids,
         previewSolids,
-        extrudeOpen,
-        editingFeatureId,
-      ),
-    [s.doc, s.preview, imported, committedSolids, previewSolids, extrudeOpen, editingFeatureId],
+        activeToolPreview,
+        toSolids: toWorldSolids,
+      }),
+    [s.doc, s.preview, imported, committedSolids, previewSolids, activeToolPreview],
   );
-  const toolPreview = useMemo<ToolPreviewSpec | null>(
-    () =>
-      toolPreviewTone === null
-        ? null
-        : { meshes: (s.toolPreview ?? []).map((view) => view.mesh), tone: toolPreviewTone },
-    [toolPreviewTone, s.toolPreview],
+  const toolPreview = useMemo(
+    () => buildToolPreviewSpec(activeToolPreview, s.toolPreview),
+    [activeToolPreview, s.toolPreview],
   );
   return { solids, toolPreview };
 }
@@ -492,9 +486,7 @@ export function useModelWorkspace(
     imported,
     committedSolids,
     previewSolids,
-    sessions.extrude.draft !== null,
-    sessions.extrude.editingFeatureId,
-    sessions.extrude.toolPreviewTone,
+    sessions,
   );
   const canHole =
     solids.some((solid) => solid.featureId !== null) ||
