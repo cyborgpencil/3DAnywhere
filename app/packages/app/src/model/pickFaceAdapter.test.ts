@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { CameraState } from '@3da/core';
+import type { CameraState, Feature } from '@3da/core';
+import type { FeatureRebuildReport } from '@3da/kernel';
 import type { WorldSolidMesh } from '@3da/render';
-import { pickBodyFeatureIdAt } from './pickFaceAdapter';
+import { pickBodyFeatureIdAt, resolveBodyEditFeatureId } from './pickFaceAdapter';
 
 const CAMERA: CameraState = {
   position: { x: 100, y: -100, z: 100 },
@@ -71,5 +72,97 @@ describe('pickBodyFeatureIdAt (body double-click mapping)', () => {
       },
     );
     expect(importedHit).toBeNull();
+  });
+
+  it('resolves Fillet/Chamfer on a body via featureReports and fallback while skipping suppressed/move rows', () => {
+    const extrude: Feature = {
+      id: 'ex-1',
+      name: 'Extrude 1',
+      suppressed: false,
+      kind: 'extrude',
+      sketchId: 'sk-1',
+      profileId: null,
+      distanceMm: 10,
+      direction: 'positive',
+    };
+    const fillet: Feature = {
+      id: 'fil-1',
+      name: 'Fillet 1',
+      suppressed: false,
+      kind: 'fillet',
+      mode: 'fillet',
+      edges: [{ featureId: 'ex-1', roleA: 'cap:end', roleB: 'side:l0' }],
+      radiusMm: 2,
+      tangentChain: true,
+    };
+    const chamfer: Feature = {
+      id: 'chm-1',
+      name: 'Chamfer 1',
+      suppressed: false,
+      kind: 'fillet',
+      mode: 'chamfer',
+      edges: [{ featureId: 'ex-1', roleA: 'cap:end', roleB: 'side:l1' }],
+      radiusMm: 3,
+      chamferType: 'equal',
+      distanceMm: 3,
+      tangentChain: true,
+    };
+    const move: Feature = {
+      id: 'mv-1',
+      name: 'Move 1',
+      suppressed: false,
+      kind: 'move',
+      targetKind: 'solid',
+      targetIds: ['ex-1'],
+      deltaMm: { x: 5, y: 0, z: 0 },
+    };
+    const report = (
+      featureId: string,
+      handleId: string | null,
+      skipped = false,
+    ): FeatureRebuildReport => ({
+      featureId,
+      status: 'ok',
+      skipped,
+      cached: false,
+      handleId,
+      volumeMm3: 1000,
+    });
+
+    // Active Fillet on body resolves to fil-1 instead of ex-1.
+    expect(
+      resolveBodyEditFeatureId(
+        { handleId: 'h-fil', featureId: 'ex-1' },
+        [extrude, fillet],
+        [report('ex-1', 'h-ex'), report('fil-1', 'h-fil')],
+      ),
+    ).toBe('fil-1');
+
+    // Fillet followed by Chamfer resolves to chm-1.
+    expect(
+      resolveBodyEditFeatureId(
+        { handleId: 'h-chm', featureId: 'ex-1' },
+        [extrude, fillet, chamfer],
+        [report('ex-1', 'h-ex'), report('fil-1', 'h-fil'), report('chm-1', 'h-chm')],
+      ),
+    ).toBe('chm-1');
+
+    // Suppressed / rolled-back Fillet falls back to ex-1.
+    expect(
+      resolveBodyEditFeatureId(
+        { handleId: 'h-ex', featureId: 'ex-1' },
+        [extrude, { ...fillet, suppressed: true }],
+        [report('ex-1', 'h-ex'), report('fil-1', null, true)],
+      ),
+    ).toBe('ex-1');
+
+    // Move after Fillet changes handleId; non-editable Move is skipped and fallback returns fil-1.
+    expect(
+      resolveBodyEditFeatureId(
+        { handleId: 'h-moved', featureId: 'ex-1' },
+        [extrude, fillet, move],
+        [report('ex-1', 'h-ex'), report('fil-1', 'h-fil'), report('mv-1', null)],
+      ),
+    ).toBe('fil-1');
   });
 });

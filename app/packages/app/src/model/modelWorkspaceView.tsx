@@ -271,6 +271,8 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
         viewport={v.viewport}
         solids={pickSolids}
         baseMeshes={v.baseMeshes}
+        features={v.features}
+        featureReports={v.lastRebuild?.featureReports}
         filters={pickingForBoolean ? BODY_ONLY_FILTERS : v.filters}
         displayUnit={v.displayUnit}
         displayPrecision={v.displayPrecision}

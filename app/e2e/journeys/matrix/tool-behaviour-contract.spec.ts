@@ -2,15 +2,10 @@
 // (design/DESIGN.md §4 "Tool behaviour contract"). A cell marked 'next' is not built yet and is
 // listed as fixme; the PR that builds it flips the cell to 'built' so the check runs.
 import { expect, test, type Page } from '@playwright/test';
+import { projectWorldToScreen } from '@3da/render';
 import { createHarnessClient, createInputDriver } from '../../drivers';
-import {
-  bodyNodeIds,
-  type MatrixCtx,
-  pickAnEdge,
-  setupScene,
-  topFacePoint,
-  waitForKernel,
-} from './places';
+import { settledCamera } from '../../drivers/cameraFrames';
+import { bodyNodeIds, type MatrixCtx, setupScene, topFacePoint, waitForKernel } from './places';
 
 type Behaviour = 'live-preview' | 'apply-closes-select' | 'esc-cancels';
 type Cell = 'built' | 'next';
@@ -35,6 +30,27 @@ const NEXT: Readonly<Record<Behaviour, Cell>> = {
 async function toPart(page: Page): Promise<void> {
   await page.getByTestId('mode-dropdown').click();
   await page.getByTestId('mode-part').click();
+}
+
+async function openFilletOrChamfer(c: MatrixCtx, shortcut: 'Shift+F' | 'Shift+C'): Promise<void> {
+  const { page, harness } = c;
+  await page.getByTestId('view-cube-fit').click();
+  await settledCamera(() => harness.readHarnessState());
+  await page.keyboard.press(shortcut);
+  await expect(page.getByTestId('fillet-panel')).toBeVisible();
+  await settledCamera(() => harness.readHarnessState());
+  const snap = await harness.readHarnessState();
+  const shape = snap.model?.shapes[0];
+  const canvasBox = await page.getByTestId('world-view-canvas').boundingBox();
+  if (!shape || !canvasBox) throw new Error('missing box or world-view-canvas');
+  const b = shape.boundingBoxMm;
+  const screen = projectWorldToScreen(
+    { x: b.max.x, y: (b.min.y + b.max.y) / 2, z: b.max.z },
+    snap.camera,
+    { width: canvasBox.width, height: canvasBox.height },
+  );
+  await page.mouse.click(canvasBox.x + screen.x, canvasBox.y + screen.y);
+  await expect(page.getByTestId('fillet-apply')).toBeEnabled();
 }
 
 const PART_TOOLS: readonly PartTool[] = [
@@ -74,12 +90,8 @@ const PART_TOOLS: readonly PartTool[] = [
     panel: 'fillet-panel',
     apply: 'fillet-apply',
     timelineRow: 'Fillet 1',
-    open: async ({ page }) => {
-      await page.getByTestId('view-cube-fit').click();
-      await page.keyboard.press('Shift+F');
-      await pickAnEdge(page, 'fillet-apply');
-    },
-    cells: NEXT,
+    open: (c) => openFilletOrChamfer(c, 'Shift+F'),
+    cells: { 'live-preview': 'built', 'apply-closes-select': 'built', 'esc-cancels': 'built' },
   },
   {
     id: 'chamfer',
@@ -87,12 +99,8 @@ const PART_TOOLS: readonly PartTool[] = [
     panel: 'fillet-panel',
     apply: 'fillet-apply',
     timelineRow: 'Chamfer 1',
-    open: async ({ page }) => {
-      await page.getByTestId('view-cube-fit').click();
-      await page.keyboard.press('Shift+C');
-      await pickAnEdge(page, 'fillet-apply');
-    },
-    cells: NEXT,
+    open: (c) => openFilletOrChamfer(c, 'Shift+C'),
+    cells: { 'live-preview': 'built', 'apply-closes-select': 'built', 'esc-cancels': 'built' },
   },
   {
     id: 'hole',

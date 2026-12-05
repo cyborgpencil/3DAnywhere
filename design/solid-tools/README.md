@@ -14,7 +14,7 @@ These frames are the **approved design**: the guesses Q1 to Q32 in `DESIGN.md` �
 | `solid-04-sketch-on-face-pick` | New sketch picker with "Selected face" turned on by one planar face; right-click "New sketch on face"; key `S`. |
 | `solid-05-sketch-on-face-active` | A sketch open on a face: tinted plane sheet with dot grid, dashed source-face outline, plane strip with Look at plane and Change… |
 | `solid-06-split-body` | Split body card (Body, Splitting tool Plane / Face / Body, Offset, Keep Both / A / B); side A turquoise, side B orange. |
-| `solid-07-fillet-panel` | Fillet card (Radius 3.00 mm, Type Constant / Variable later, Tangent chain); picked edges with round preview bands. |
+| `solid-07-fillet-panel` | Fillet card (Radius 3.00 mm, Type Constant / Variable later, Tangent chain); picked edges; the whole filleted body previews translucent turquoise over the unchanged original, with bands marking the rounds (panel v2). |
 | `solid-08-linear-pattern` | Linear pattern card (Objects, Direction, Count, Spacing / Total, Join / New bodies); copies as dashed ghosts. |
 | `solid-09-hole-panel` | Hole card (Type Simple / Counterbore / Countersink, Diameter, Depth Through all / Distance, Points); holes placed by clicking a planar face, white dashed hover preview with live X / Y. |
 | `solid-10-revolve-panel` | Revolve card (Profile, Axis line or X / Y / Z base axis chips, Angle 360.00° Full / One side / Two sides, Operation New body / Join / Cut); closed XZ profile next to an orange dashed axis with a live turquoise revolved preview. |

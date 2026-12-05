@@ -1,4 +1,5 @@
-import type { CameraState, DisplayUnit, NodeId } from '@3da/core';
+import type { CameraState, DisplayUnit, Feature, NodeId } from '@3da/core';
+import type { FeatureRebuildReport } from '@3da/kernel';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type {
   ModelSelectMode,
@@ -95,6 +96,8 @@ type ModelSelectChromeProps = {
   readonly viewport: { readonly width: number; readonly height: number };
   readonly solids: readonly WorldSolidMesh[];
   readonly baseMeshes: readonly BodyMeshView[];
+  readonly features?: readonly Feature[] | undefined;
+  readonly featureReports?: readonly FeatureRebuildReport[] | undefined;
   readonly filters: SelectionFilterState;
   readonly displayUnit?: DisplayUnit | undefined;
   readonly displayPrecision?: number | undefined;
@@ -243,6 +246,8 @@ function handleDoubleClickPick(
       viewport: props.viewport,
       point,
       solids: props.solids,
+      features: props.features,
+      featureReports: props.featureReports,
     });
     if (featureId !== null) {
       onDoubleClickBody(featureId);
