@@ -1,6 +1,6 @@
 import { useMemo, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react';
 import type { NodeId, ProjectDocument } from '@3da/core';
-import { OutlinerPanel } from '@3da/ui';
+import { OutlinerPanel, getFoldCreaseZone } from '@3da/ui';
 import {
   buildOutlinerRows,
   setActiveComponentCommand,
@@ -10,8 +10,6 @@ import type { AppRuntime } from '../runtime';
 import { getActivePlaneFrame } from '../sketchProjection';
 import { lookAtSketchFrame } from '../sketchViewCubeHandlers';
 import { buildOutlinerActions } from './outlinerActions';
-
-const FOLD_X = 376;
 
 export type OutlinerWorkspacePanelProps = {
   readonly runtime: AppRuntime;
@@ -75,8 +73,8 @@ function bindHeaderDrag(
     event.preventDefault();
     const startX = event.clientX;
     const startY = event.clientY;
-    const canvasWidth = runtime.getCanvasSize().width;
-    const originLeft = docked ? Math.max(16, canvasWidth - 86 - 276) : floatLeft;
+    const canvasSize = runtime.getCanvasSize();
+    const originLeft = docked ? Math.max(16, canvasSize.width - 86 - 276) : floatLeft;
     const originTop = docked ? 56 : floatTop;
     const cleanup = (): void => {
       window.removeEventListener('pointermove', move);
@@ -90,7 +88,9 @@ function bindHeaderDrag(
     };
     const up = (ev: PointerEvent): void => {
       cleanup();
-      if (ev.clientX > FOLD_X) {
+      const crease = getFoldCreaseZone(canvasSize);
+      const redockX = crease ? crease.right : canvasSize.width / 2;
+      if (ev.clientX > redockX) {
         setDocked(true);
       }
     };

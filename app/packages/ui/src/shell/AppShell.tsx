@@ -9,7 +9,7 @@ import {
 import './tokens.css';
 import './shell.css';
 import { DesktopTooltip } from './DesktopTooltip';
-import { computeShellScale, type ViewportSize } from './layout';
+import { computeShellScale, getFoldCreaseZone, type ViewportSize } from './layout';
 import { DEFAULT_MENU_TRANSPARENCY, menuTransparencyToOpacity } from './menuTransparency';
 import { RecoveryPrompt, type RecoveryPromptProps } from './RecoveryPrompt';
 import { StorageFullBanner, type StorageFullBannerProps } from './StorageFullBanner';
@@ -56,11 +56,18 @@ export function AppShell({
 }: AppShellProps): ReactElement {
   const shellRef = useRef<HTMLElement>(null);
   const shellScale = viewport ? computeShellScale(viewport) : 1;
+  const foldCrease = viewport ? getFoldCreaseZone(viewport) : null;
   const tooltip = useDesktopTooltip(shellRef, viewport);
   const menuOpacity = menuTransparencyToOpacity(menuTransparency ?? DEFAULT_MENU_TRANSPARENCY);
   const shellStyle = {
     '--shell-scale': String(shellScale),
     '--menu-opacity': String(menuOpacity),
+    ...(foldCrease !== null
+      ? {
+          '--fold-x': `${String(foldCrease.x)}px`,
+          '--fold-margin': `${String(foldCrease.margin)}px`,
+        }
+      : {}),
     ...(nodeSizeScale !== undefined ? { '--node-size-scale': String(nodeSizeScale) } : {}),
   } as CSSProperties;
 

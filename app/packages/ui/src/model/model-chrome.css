@@ -539,3 +539,46 @@
 .layers-select--move {
   min-width: 96px;
 }
+
+@media (pointer: coarse) {
+  .layers-list {
+    gap: 6px;
+  }
+
+  .layers-chip {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .layers-name,
+  .layers-name-input,
+  .layers-select,
+  .layers-new {
+    min-height: 44px;
+  }
+
+  .features-panel__close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .features-panel__outliner {
+    min-height: 44px;
+  }
+
+  .timeline-item__name {
+    min-height: 44px;
+  }
+
+  .timeline-item__actions {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .timeline-item__btn,
+  .extrude-panel__retry {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 6px 10px;
+  }
+}

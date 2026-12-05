@@ -318,7 +318,7 @@ The Phase 0 gate numbers in `DEV-WORKFLOW.md` §6 (cold start, ten-feature rebui
 
 **Decided (2026-12-02, owner): process and landing:**
 
-- **Desktop first is the one live process** (mockups 1280 × 720, desktop proof first, phone work back in scope since 2026-12-05). One live document per topic; no backup copies.
+- **Desktop and inner screen are both live** (desktop mockups 1280 × 720; inner-screen mockups 752 × 835 in `design/inner-screen`, phone back in scope 2026-12-05; inner-screen rules apply only below 1000 px wide or on a coarse pointer). One live document per topic; no backup copies.
 - **Landing, the Ship Loop (replaced by the owner 2026-12-04):** the project agent lands and deploys its own PRs once every gate passes and deploys every landed PR right away, with live checks and rollback; outside PRs go through the same gates, with no owner gate (owner, 2026-12-05) (`AGENTS.md` §6). Method: `DEV-WORKFLOW.md` §5.
 - **Privacy:** the scan covers commit messages and PR text; `main` history is accepted as is (not rewritten); the rule wording is "generic specs are fine".
 - **Mockup rule:** an `AGENTS.md` rule plus a PR template line naming the frame or the stated guess; no CI check.

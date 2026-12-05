@@ -12,6 +12,8 @@ export {
 export {
   BOTTOM_CLEARANCE,
   BOTTOM_TABS_HEIGHT,
+  DESKTOP_MIN_WIDTH,
+  FOLD_CREASE_MARGIN,
   FOLD_CREASE_X,
   HINT_MAX_WIDTH,
   INNER_SCREEN_HEIGHT,
@@ -30,9 +32,14 @@ export {
   computeTooltipPosition,
   getBlockedMovePromptRect,
   getDefaultLayoutRegions,
+  getFoldCreaseX,
+  getFoldCreaseZone,
+  getInnerSelectionBarBounds,
   intersectsFoldCrease,
+  type FoldCreaseZone,
   type LayoutRect,
   type LayoutRegions,
+  type SelectionBarBounds,
   type TooltipPlacement,
   type ViewportSize,
 } from './layout';

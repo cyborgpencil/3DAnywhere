@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   BOTTOM_TABS_HEIGHT,
+  DESKTOP_MIN_WIDTH,
+  FOLD_CREASE_MARGIN,
   FOLD_CREASE_X,
   INNER_SCREEN_HEIGHT,
   INNER_SCREEN_WIDTH,
@@ -15,6 +17,9 @@ import {
   computeTooltipPosition,
   getBlockedMovePromptRect,
   getDefaultLayoutRegions,
+  getFoldCreaseX,
+  getFoldCreaseZone,
+  getInnerSelectionBarBounds,
   intersectsFoldCrease,
 } from './layout';
 import { CARD_SIZE, getViewCubeLayout } from '../view-cube/viewCubeLayout';
@@ -146,5 +151,75 @@ describe('main UI v2 layout helpers', () => {
       expect(promptRect.y + promptRect.height).toBeLessThanOrEqual(r.bottomTabs.y);
       expect(vc.cubeX + CARD_SIZE.width).toBeGreaterThan(promptRect.x + promptRect.width);
     }
+  });
+
+  it('computes viewport-aware fold crease zones, margin checks, popup crease snapping, and selection bar bounds', () => {
+    expect(FOLD_CREASE_X).toBe(376);
+    expect(FOLD_CREASE_MARGIN).toBe(8);
+    expect(DESKTOP_MIN_WIDTH).toBe(1000);
+
+    expect(getFoldCreaseX({ width: INNER_SCREEN_WIDTH, height: INNER_SCREEN_HEIGHT })).toBe(376);
+    expect(getFoldCreaseX({ width: 900, height: 800 })).toBe(450);
+    expect(getFoldCreaseX({ width: 999, height: 800 })).toBe(499.5);
+    expect(getFoldCreaseX({ width: 1000, height: 720 })).toBeNull();
+    expect(getFoldCreaseX({ width: 1280, height: 720 })).toBeNull();
+
+    expect(getFoldCreaseZone({ width: INNER_SCREEN_WIDTH, height: INNER_SCREEN_HEIGHT })).toEqual({
+      x: 376,
+      margin: 8,
+      left: 368,
+      right: 384,
+    });
+    expect(getFoldCreaseZone({ width: 1280, height: 720 })).toBeNull();
+
+    // Margin-aware crease intersection checks
+    expect(intersectsFoldCrease({ x: 370, y: 0, width: 12, height: 40 }, null, 8)).toBe(false);
+    expect(intersectsFoldCrease({ x: 369, y: 0, width: 5, height: 40 }, 376, 8)).toBe(true);
+    expect(intersectsFoldCrease({ x: 380, y: 0, width: 10, height: 40 }, 376, 8)).toBe(true);
+    expect(intersectsFoldCrease({ x: 384, y: 0, width: 40, height: 40 }, 376, 8)).toBe(false);
+    expect(intersectsFoldCrease({ x: 320, y: 0, width: 48, height: 40 }, 376, 8)).toBe(false);
+
+    // Popup clamping avoids crease ± 8 px on inner viewports (< 1000 px), not on desktop (>= 1000 px)
+    const clamped752 = clampPopupPosition(
+      { x: 260, y: 200 },
+      { width: 212, height: 240 },
+      { width: 752, height: 835 },
+    );
+    expect(
+      intersectsFoldCrease({ ...clamped752, width: 212, height: 240 }, 376, FOLD_CREASE_MARGIN),
+    ).toBe(false);
+
+    const clamped900 = clampPopupPosition(
+      { x: 320, y: 200 },
+      { width: 212, height: 240 },
+      { width: 900, height: 800 },
+    );
+    expect(
+      intersectsFoldCrease({ ...clamped900, width: 212, height: 240 }, 450, FOLD_CREASE_MARGIN),
+    ).toBe(false);
+
+    const desktopPopup = clampPopupPosition(
+      { x: 500, y: 200 },
+      { width: 248, height: 240 },
+      { width: 1280, height: 720 },
+    );
+    expect(desktopPopup).toEqual({ x: 500, y: 200 });
+
+    // Selection bar bounds: right half, top 52, 8 px left of right rail, never left of crease + 8 px
+    expect(getInnerSelectionBarBounds({ width: 1280, height: 720 })).toBeNull();
+    expect(
+      getInnerSelectionBarBounds({ width: INNER_SCREEN_WIDTH, height: INNER_SCREEN_HEIGHT }),
+    ).toEqual({
+      top: 52,
+      right: 666,
+      minLeft: 384,
+      maxWidth: 282,
+    });
+    expect(getInnerSelectionBarBounds({ width: 900, height: 800 })).toEqual({
+      top: 52,
+      right: 814,
+      minLeft: 458,
+      maxWidth: 356,
+    });
   });
 });
