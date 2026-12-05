@@ -1,0 +1,157 @@
+# SVG outputs: one sketch, many outputs (desktop 1280 x 720). Layers with an intent, Export for machine (laser, pen, drag knife, CNC router),
+# artwork tools (hatch, outline, combine), SVG to extrude, CNC toolpaths and the 2.5D simulation. Guesses SV1-SV22 are in ../README.md.
+# Usage: python svg_outputs_v2.py, then python ../../mockup-kit/render_v2.py --size 1280x720 --scale 1 svg-out-0*.html
+import os, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'mockup-kit'))
+from sketch_tools_kit import *  # noqa: F401,F403
+from desktop_kit import part_svg, box, OBLIQUE, proj
+
+TQ, OR, RD, VI, YE = '#2ec4c6', '#ff8a3d', '#e5534b', '#a371f7', '#e3b341'
+LAYERS = [('Cut', RD, 'cut'), ('Engrave', OR, 'engrave'), ('Score', YE, 'score'), ('Draw', VI, 'draw')]
+
+
+def panel(left, top, width, head, sub, *rows, ok='✓ OK', no='✗ Cancel'):
+    return (f'<div class="panel" style="left:{left}px;top:{top}px;width:{width}px"><div class="ph">{head}<span>{sub}</span></div>' + ''.join(rows)
+            + f'<div class="dbtns"><div class="no">{no}</div><div class="ok">{ok}</div></div></div>')
+
+
+def chipc(c):
+    return f'<span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:{c};margin-right:6px"></span>'
+
+
+def lrow(name, c, intent, extra):
+    return (f'<div class="row"><span style="color:var(--txt)">{chipc(c)}{name}</span><span style="display:flex;gap:10px;align-items:center">'
+            f'<span style="color:var(--dim)">{extra}</span><span class="field">{intent} ▾</span></span></div>')
+
+
+# The drawing used by most frames: a 60 x 36 mm plate (cut), a hole and a slot (cut), a logo (engrave), a fold line (score), a signature (draw).
+def plate(sx=0, sy=0, hatch=False, order=False, travel=False):
+    x0, y0 = X(sx), Y(sy + 36)
+    s = [f'<svg style="position:absolute;inset:0" width="{W}" height="{H}" fill="none" stroke-width="2">',
+         f'<rect x="{x0}" y="{y0}" width="{60*PPM}" height="{36*PPM}" rx="10" stroke="{RD}"/>',
+         f'<circle cx="{X(sx+10)}" cy="{Y(sy+26)}" r="14" stroke="{RD}"/>',
+         f'<rect x="{X(sx+40)}" y="{Y(sy+12)}" width="{14*PPM}" height="{6*PPM}" rx="12" stroke="{RD}"/>',
+         f'<path d="M{X(sx+20)} {Y(sy+16)} l20 -36 l20 36 z M{X(sx+30)} {Y(sy+16)}" stroke="{OR}"/>',
+         f'<path d="M{X(sx+30)} {Y(sy+36)}V{Y(sy)}" stroke="{YE}" stroke-dasharray="7 5"/>',
+         f'<path d="M{X(sx+36)} {Y(sy+28)} c10 -14 18 8 28 -4 s14 6 22 -2" stroke="{VI}"/>']
+    if hatch:
+        for i in range(-6, 14):
+            xa = X(sx + 20) + i * 6
+            s.append(f'<path d="M{xa} {Y(sy+16)} l30 -30" stroke="{OR}" stroke-width="1" opacity=".55" clip-path="url(#tri)"/>')
+        s.insert(1, f'<defs><clipPath id="tri"><path d="M{X(sx+20)} {Y(sy+16)} l20 -36 l20 36 z"/></clipPath></defs>')
+    if travel:
+        s.append(f'<path d="M{X(sx-12)} {Y(sy-8)}L{X(sx+10)} {Y(sy+22.5)}M{X(sx+13.5)} {Y(sy+26)}L{X(sx+40)} {Y(sy+9)}M{X(sx+54)} {Y(sy+9)}L{X(sx+2.5)} {Y(sy+36)}" '
+                 f'stroke="#8b939b" stroke-width="1.2" stroke-dasharray="3 4"/>')
+    if order:
+        for n, (mx, my) in enumerate([(10, 26), (47, 9), (30, 40)], 1):
+            s.append(f'<circle cx="{X(sx+mx)}" cy="{Y(sy+my)}" r="9" fill="#111" stroke="{TQ}" stroke-width="1.5"/>'
+                     f'<text x="{X(sx+mx)}" y="{Y(sy+my)+4}" fill="{TQ}" font-size="11" font-weight="700" text-anchor="middle" font-family="Inter,sans-serif">{n}</text>')
+    return ''.join(s) + '</svg>'
+
+
+sk_shell = lambda txt, *p, on='', right='Select': page2(GRID, *p, pill(txt), rail_sketch(on), right_rail('sketch', on=right), SLIDERS,
+                                                         cube_block(TOP, 'Ortho'), tabs(active='Sketch 1', extra=('Sketch 1',)))
+
+# 01 layers with an intent (Features panel section)
+lay = ('<div class="panel" style="left:110px;top:66px;width:300px"><div class="ph">Layers<span>Sketch 1 · 4 layers</span></div>'
+       + lrow('Cut', RD, 'Cut', '3 loops') + lrow('Engrave', OR, 'Engrave', '1 loop') + lrow('Score', YE, 'Score', '1 line')
+       + lrow('Draw', VI, 'Draw', '1 path') + '<div class="row" style="color:var(--tq)">＋ New layer</div>'
+       + '<div class="row">Selection → layer<div class="field act">Engrave ▾</div></div></div>')
+f1 = sk_shell('Bracket · Sketch 1 · <b>Layers</b> · click a layer chip to move the selection to it', plate(), lay,
+              note(840, 70, 1, 'A layer is a name, a colour and an intent: Cut, Engrave, Score, Draw or Extrude. Every output (SVG, G-code, HPGL, extrude) reads the same sketch and its layers; there is no second drawing system.', 300),
+              note(840, 210, 2, 'New sketch geometry goes on the active layer (first layer is Cut). SVG import makes one layer per stroke colour, named by the colour; the colour is a label, never a cut width.', 300),
+              note(840, 340, 3, 'Closed loops nest into regions with holes (even-odd), the same rule Extrude already uses.', 300), on='Features')
+write(HERE, 'svg-out-01-layers', f1)
+
+# 02 Export for machine: laser, with order and travel preview
+mach = panel(110, 66, 470, 'Export for machine', 'Sketch 1 · 4 layers · 6 paths',
+             srow('Machine', ['Laser', 'Pen plotter', 'Drag knife', 'CNC router'], 'Laser'),
+             srow('Controller', ['GRBL', 'Smoothie', 'Marlin', 'LinuxCNC'], 'GRBL'),
+             '<div class="row" style="font-size:11px">Layer<span style="display:flex;gap:26px"><span>Power</span><span>Speed</span><span>Passes</span></span></div>',
+             lrow('Cut', RD, '80 % · 600 · 2', '') .replace(' ▾', ''), lrow('Engrave', OR, '30 % · 3000 · 1', '').replace(' ▾', ''),
+             lrow('Score', YE, '15 % · 2400 · 1', '').replace(' ▾', ''), lrow('Draw', VI, 'Off', '').replace(' ▾', ''),
+             srow('Power mode', ['M4 dynamic', 'M3 constant'], 'M4 dynamic'), row('Kerf', '0.10 mm', True),
+             srow('Order', ['Inside first', 'As drawn'], 'Inside first'), row('File', 'bracket.gcode'), ok='✓ Export')
+f2 = sk_shell('Bracket · Sketch 1 · <b>Export for machine</b> · Enter exports · Esc cancels', plate(sx=46, order=True, travel=True), mach,
+              note(880, 70, 1, 'Files › Export for machine… or command search (no default shortcut). Files only: nothing is sent to a machine from the browser.', 300),
+              note(880, 170, 2, 'Preview on the canvas: numbered cut order (holes before the outline), grey dashed travel moves. Kerf offsets each cut toward the waste.', 300),
+              note(880, 260, 3, 'Pen plotter uses pen up and down (Z or servo) per layer; Drag knife writes HPGL or G-code with a blade offset (0.25 mm) and a swivel at corners sharper than 30°; CNC router opens the toolpath rows (frame 05).', 300))
+write(HERE, 'svg-out-02-export-machine', f2)
+
+# 03 artwork tools: Modify flyout + hatch fill panel
+I.update(hatch='<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12l8-8M4 20l16-16M12 20l8-8"/>',
+         outline='<path d="M4 18c4-10 12-10 16 0" stroke-width="5" opacity=".35"/><path d="M4 18c4-10 12-10 16 0"/>',
+         combine='<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>')
+fly = flyout(398, [('offset', 'Offset', 'O'), ('trim', 'Trim', 'T'), ('mirror', 'Mirror', 'M'), ('hatch', 'Hatch fill', ''),
+                   ('outline', 'Stroke to outline', ''), ('combine', 'Combine regions', '')], 'Hatch fill')
+hat = panel(870, 66, 300, 'Hatch fill', '1 region · Engrave',
+            row('Spacing', '1.50', True, 'mm'), row('Angle', '45', False, '°'), srow('Cross-hatch', ['Off', 'On'], 'Off'),
+            srow('Outline', ['Keep', 'Remove'], 'Keep'), srow('Put on', ['Same layer', 'New layer'], 'Same layer'))
+f3 = sk_shell('Bracket · Sketch 1 · <b>Hatch fill</b> · click a closed region · Enter applies', plate(hatch=True), fly, hat,
+              note(400, 470, 1, 'Artwork tools sit in the Modify group: Hatch fill (lines clipped to a region, for pen and laser fill), Stroke to outline (a stroke becomes a closed shape of its width) and Combine regions (Union, Subtract, Intersect for 2D shapes).', 300),
+              note(400, 590, 2, 'Results are plain sketch geometry on a layer, live-previewed while you change values; one undo step.', 360), on='Modify')
+write(HERE, 'svg-out-03-artwork-hatch', f3)
+
+# 04 SVG to extrude: import report gets "Extrude regions", Extrude opens with the regions picked
+ghost = [box(-30, -18, 0, 30, 18, 6)]
+reg = panel(110, 66, 340, 'Extrude', 'Sketch 1 · 3 regions (2 holes) · from logo.svg',
+            row('Distance', '6.00', True, 'mm'), srow('Direction', ['One side', 'Symmetric', 'Two sides'], 'One side'),
+            srow('Operation', ['New body', 'Join', 'Cut'], 'New body'), srow('Regions', ['All closed', 'Pick'], 'All closed'))
+f4 = page2(part_svg('lit', solids=ghost, ghost=True), pill('Bracket · Part 1 · <b>Extrude</b> · from an SVG import · Enter applies'), reg,
+           left_rail('part', on='Extrude'), right_rail('part'), SLIDERS,
+           tabs(active='Part 1', extra=('Sketch 1',)),
+           note(860, 80, 1, 'The import report (svg-wider-02) gains an Extrude regions button: it opens Extrude on the imported sketch with every closed region picked (holes by nesting).', 320),
+           note(860, 220, 2, 'Open paths and lines are left out and named in the report; Regions › Pick lets you click regions on or off. Then STL or 3MF export for a print.', 320))
+write(HERE, 'svg-out-04-svg-to-extrude', f4)
+
+# 05 CNC router toolpaths (top view of the sketch with tool-centre paths)
+cnc = panel(110, 66, 480, 'Export for machine', 'CNC router · GRBL · stock 70 × 46 × 6 mm',
+            '<div class="row" style="font-size:11px">Layer<span style="display:flex;gap:30px"><span>Operation</span><span>Depth</span><span>Tool</span></span></div>',
+            lrow('Cut', RD, 'Profile outside · 6.2 · ⌀3.175', ''), lrow('Engrave', OR, 'Pocket · 1.0 · ⌀3.175', ''),
+            lrow('Score', YE, 'Engrave · 0.3 · V 60°', ''), lrow('Draw', VI, 'Off', ''),
+            row('Step-down', '1.50', True, 'mm'), srow('Direction', ['Climb', 'Conventional'], 'Climb'), row('Tabs', '4 × 3.0 × 1.0 mm'),
+            row('Feed · plunge · rpm', '800 · 300 · 18000'), ok='▶ Simulate', no='✓ Export')
+tp = [f'<svg style="position:absolute;inset:0;transform:translate(150px,0)" width="{W}" height="{H}" fill="none">',
+      f'<rect x="{X(2)}" y="{Y(41)}" width="{70*PPM}" height="{46*PPM}" fill="#2a2f34" stroke="#5f666c" stroke-dasharray="4 4"/>',
+      f'<rect x="{X(6.4)}" y="{Y(37.6)}" width="{63.2*PPM}" height="{39.2*PPM}" rx="12" stroke="{TQ}" stroke-width="1.6"/>',
+      f'<circle cx="{X(18)}" cy="{Y(26)}" r="10" stroke="{TQ}" stroke-width="1.6"/>']
+for i in range(4):
+    tp.append(f'<path d="M{X(30)+i*7} {Y(16)-i*4} l{20-i*7} {-36+i*12} l{20-i*7} {36-i*12} z" stroke="{TQ}" stroke-width="1.2" opacity=".8"/>')
+for tx, ty in [(38, 37.6), (38, -1.6), (6.4, 18), (69.6, 18)]:
+    tp.append(f'<rect x="{X(tx)-6}" y="{Y(ty)-6}" width="12" height="12" fill="{OR}"/>')
+tp.append('</svg>')
+f5 = sk_shell('Bracket · Sketch 1 · <b>CNC router</b> · tool-centre paths · Enter exports', ''.join(tp), cnc,
+              note(890, 70, 1, 'The CNC router rows map each layer to an operation: Profile (outside or inside), Pocket or Engrave, with depth and tool from a small tool list (end mill, V-bit).', 300),
+              note(890, 200, 2, 'Turquoise lines are tool-centre paths (the app does the radius offset; no G41/G42). Orange squares are tabs that hold the part.', 300),
+              note(890, 310, 3, 'Simulate opens the 2.5D preview (frame 06) before you export.', 300))
+write(HERE, 'svg-out-05-cnc-toolpaths', f5)
+
+# 06 2.5D simulation: stock heightfield with the pocket and profile cut, bottom player
+stock = [box(-35, -23, 0, 35, 23, 6)]
+cut = []
+for (x, y) in [(-17, 3)]:
+    cut.append(box(x - 5, y - 5, 5.95, x + 5, y + 5, 6.05))
+sim = part_svg('lit', solids=stock)
+pts = [proj(p, OBLIQUE, 4.2, (640, 400)) for p in [(-32, -20, 6), (32, -20, 6), (32, 20, 6), (-32, 20, 6)]]
+groove = ' '.join(f'{x:.1f},{y:.1f}' for x, y, _ in pts)
+pk = [proj(p, OBLIQUE, 4.2, (640, 400)) for p in [(-8, -12, 6), (8, -12, 6), (0, 6, 6)]]
+pocket = ' '.join(f'{x:.1f},{y:.1f}' for x, y, _ in pk)
+hc = proj((-20, 6, 6), OBLIQUE, 4.2, (640, 400))
+over = (f'<svg style="position:absolute;inset:0" width="{W}" height="{H}"><polygon points="{groove}" fill="none" stroke="#11151a" stroke-width="7" stroke-linejoin="round"/>'
+        f'<polygon points="{pocket}" fill="#3b4248" stroke="#11151a" stroke-width="2"/>'
+        f'<ellipse cx="{hc[0]:.1f}" cy="{hc[1]:.1f}" rx="22" ry="13" fill="#15191d"/>'
+        f'<path d="M{pk[2][0]:.1f} {pk[2][1]:.1f} l0 -46" stroke="#cfd6dc" stroke-width="6"/><path d="M{pk[2][0]:.1f} {pk[2][1]-46:.1f} l0 -40" stroke="#8b939b" stroke-width="12"/></svg>')
+player = ('<div class="panel" style="left:240px;top:600px;width:800px;padding:10px 14px"><div class="row" style="margin:0">'
+          f'<span style="color:var(--txt)">▶ Play · ⏸ · ⏮ ⏭ · 1× · 2× · 8×</span><span style="flex:1;margin:0 14px;height:6px;border-radius:3px;background:linear-gradient(90deg,{TQ} 0 62%,#353b41 62%)"></span>'
+          '<span style="color:var(--txt)">03:41 / 05:58 · line 1,204 of 1,930</span></div></div>')
+warn = panel(110, 66, 330, '2.5D simulation', 'bracket.gcode · GRBL',
+             '<div class="row">Material removed<div style="color:var(--txt)">2,914 mm³</div></div>',
+             '<div class="row">Cut time<div style="color:var(--txt)">5 min 58 s</div></div>',
+             f'<div class="row" style="color:{TQ}">Checks<div>✓ no rapid into stock · ✓ inside travel</div></div>',
+             srow('Show', ['Stock', 'Paths', 'Both'], 'Both'), ok='✓ Export', no='Back')
+f6 = page2(sim, over, pill('Bracket · <b>2.5D simulation</b> · Space plays · Esc goes back'), warn, player, left_rail('part'), right_rail('part'), SLIDERS,
+           tabs(active='Part 1', extra=('Sketch 1',)),
+           note(880, 80, 1, 'The simulation reads the exported G-code back and cuts a heightfield of the stock in a worker (no second OCCT); it is a preview, never saved in the document.', 320),
+           note(880, 210, 2, 'Rapids that hit stock or moves outside the machine area show as red marks and a red check line; Export still works (a warning, not a block).', 320))
+write(HERE, 'svg-out-06-cnc-simulation', f6)

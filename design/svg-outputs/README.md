@@ -1,0 +1,52 @@
+# design\svg-outputs
+
+**SVG outputs: one sketch, many outputs** (6 desktop frames drawn 2026-12-05; approved for build by the project agent under the owner's self-approve rule, after the owner lifted the SVG and CAM hold on 2026-12-05). Frames: `svg-outputs\mockups\` (desktop 1280 × 720). Source: `svg_outputs_v2.py` (uses `design\mockup-kit\sketch_tools_kit.py`, so rails, panels and colours match the sketch tool frames). PNGs are git-ignored; rebuild them with `python svg_outputs_v2.py`, then `python ../../mockup-kit/render_v2.py --size 1280x720 --scale 1 svg-out-0*.html`. Wider SVG import and export (`design\svg-wider`) is the input and file side; this folder is everything a sketch can be turned into.
+
+The five uses: (1) SVG and sketches to G-code paths for pen plotters and laser engraving, (2) artwork (hatch fill, stroke to outline, 2D booleans, layers), (3) SVG to extrude for simple 3D prints, (4) 2.5D CNC simulation, (5) toolpaths for CNC routers, lasers and drag-knife or vinyl cutters (export only). All five read the same sketch: the sketch tools stay the only way to draw, and there is no second drawing system.
+
+## Frames
+
+| Frame                       | Shows                                                                                                                                                                                                                                                                                         |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `svg-out-01-layers`         | Layers section in the Features panel: Cut (red), Engrave (orange), Score (yellow), Draw (violet), each with an intent and a count; New layer; Selection → layer.                                                                                                                              |
+| `svg-out-02-export-machine` | Files › Export for machine: Machine Laser / Pen plotter / Drag knife / CNC router, Controller GRBL / Smoothie / Marlin / LinuxCNC, one row per layer (power, speed, passes), Power mode M4 dynamic, Kerf, Order Inside first, File; numbered cut order and dashed travel moves on the canvas. |
+| `svg-out-03-artwork-hatch`  | Modify flyout with Hatch fill, Stroke to outline and Combine regions; Hatch fill panel (Spacing, Angle, Cross-hatch, Outline Keep, Put on) with the hatch previewed in a region.                                                                                                              |
+| `svg-out-04-svg-to-extrude` | Extrude opened from an SVG import with every closed region picked (holes by nesting), live turquoise preview, Regions All closed / Pick.                                                                                                                                                      |
+| `svg-out-05-cnc-toolpaths`  | Export for machine on CNC router: per-layer Operation (Profile outside, Pocket, Engrave), Depth, Tool; Step-down, Climb, Tabs, Feed / plunge / rpm; tool-centre paths and tabs over the dashed stock.                                                                                         |
+| `svg-out-06-cnc-simulation` | 2.5D simulation: the stock with the profile and pocket cut, the tool, a player (Play, step, speed, time, G-code line) and a checks panel.                                                                                                                                                     |
+
+## Build order (one feature per PR, Ship Loop)
+
+1. **Layers + Export for machine (laser and pen plotter G-code):** layer model on sketch entities, Layers section, GRBL / Smoothie / Marlin / LinuxCNC posts, M4 dynamic power, inside-first order, numbered order and travel preview. Kerf 0 until step 4 brings offsets.
+2. **SVG to extrude:** Extrude regions button in the import report; Extrude opens with all closed regions picked.
+3. **Artwork tools:** Hatch fill, Stroke to outline, Combine regions (Union, Subtract, Intersect).
+4. **Offsets and drag knife:** 2D offsets (kerf, tool radius) and drag-knife output (HPGL and G-code, blade offset, swivel), DXF for cutters.
+5. **CNC router toolpaths:** Profile, Pocket, Engrave, step-down, climb, tabs, a small tool list.
+6. **2.5D simulation:** heightfield of the stock in a compute worker, reading the exported G-code back.
+
+## Resolved guesses (SV1 to SV22)
+
+All RESOLVED by the project agent (owner rule 2026-12-04: the agent approves its own design guesses); any can be reopened. Also listed in `DESIGN.md` §15.
+
+- **SV1:** one shared 2D path model read from the sketch; no second drawing system.
+- **SV2:** millimetres inside; SVG export writes width and height in mm with a matching viewBox; px-only imports read at 96 dpi with the existing units override.
+- **SV3:** holes by nesting depth (even-odd), the rule Extrude already uses; overlaps get a warning.
+- **SV4:** arcs are kept to the last step; G-code flattens at 0.01 mm, or writes G2 / G3 where the controller allows.
+- **SV5:** toolpath offsets and 2D booleans use Clipper2 (`clipper2-ts`, BSL-1.0) in its own lazy chunk; exact sketch offsets stay on OCCT.
+- **SV6:** only MIT, Apache, BSD, BSL or LGPL-as-module code ships; GPL and AGPL tools are references only.
+- **SV7:** files only; no machine streaming from the browser (no WebSerial).
+- **SV8:** controllers GRBL, Smoothieware, Marlin and LinuxCNC; HPGL for cutters; DXF and SVG for Cricut and Silhouette style cutters.
+- **SV9:** laser defaults: M4 dynamic power, kerf offset toward the waste, holes before outlines.
+- **SV10:** drag knife: swivel arc at corners sharper than 30°, blade offset 0.25 mm by default, editable.
+- **SV11:** CNC: the app writes tool-centre paths (no G41 / G42), climb by default, tabs on profiles.
+- **SV12:** the 2.5D simulation is a heightfield in the compute worker, reading the app's own G-code back; preview data only, never saved in the document or undo.
+- **SV13:** an SVG colour becomes a layer label, never a cut width.
+- **SV14:** raster photo engraving and image tracing are out of this design (vector only).
+- **SV15:** frames live in `design/svg-outputs/`.
+- **SV16:** the entry is Files › **Export for machine…** and command search; no default shortcut (browsers reserve most Ctrl+Shift letters).
+- **SV17:** layers belong to a sketch and are listed in a Layers section of the Features panel; the first layer is Cut; new geometry goes on the active layer; intents are Cut, Engrave, Score, Draw and Extrude.
+- **SV18:** artwork tools join the Modify group without single-key shortcuts; results are plain sketch geometry, live-previewed, one undo step.
+- **SV19:** the import report gains **Extrude regions**; open paths are left out and named in the report.
+- **SV20:** CNC operations are chosen per layer (Profile outside or inside, Pocket, Engrave); tools come from a small list (flat end mill, V-bit); default tabs 4 × 3.0 × 1.0 mm.
+- **SV21:** simulation checks (rapid into stock, outside travel) are warnings, never blocks; Export stays available.
+- **SV22:** machine settings (controller, per-layer power and speed, tools) are saved with the document; the last used machine is remembered on the device.
