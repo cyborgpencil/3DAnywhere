@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useRef,
   useState,
   type ReactElement,
   type PointerEvent as ReactPointerEvent,
@@ -17,6 +18,7 @@ export type ModelSelectMode = 'replace' | 'add' | 'toggle';
 
 export type ModelSelectLayerProps = {
   readonly enabled: boolean;
+  readonly suppressed?: boolean | undefined;
   readonly onTap: (point: { x: number; y: number }, mode: ModelSelectMode) => void;
   readonly multi: boolean;
   readonly onBox: (box: ModelSelectBox, mode: ModelSelectMode) => void;
@@ -60,39 +62,71 @@ function localPoint(event: ReactPointerEvent<HTMLDivElement>): { x: number; y: n
   return { x: event.clientX - rect.left, y: event.clientY - rect.top };
 }
 
+function ModelSelectBoxView({ box }: { readonly box: ModelSelectBox }): ReactElement {
+  return (
+    <div
+      className={`model-select-box${box.x2 < box.x1 ? ' model-select-box--crossing' : ''}`}
+      data-testid="model-select-box"
+      data-mode={box.x2 < box.x1 ? 'crossing' : 'inside'}
+      style={{
+        left: Math.min(box.x1, box.x2),
+        top: Math.min(box.y1, box.y2),
+        width: Math.abs(box.x2 - box.x1),
+        height: Math.abs(box.y2 - box.y1),
+      }}
+    />
+  );
+}
+
 /** Full-canvas pointer layer for model tap and box-select (used when no sketch is open). */
 export function ModelSelectLayer(props: ModelSelectLayerProps): ReactElement | null {
   const [start, setStart] = useState<{ x: number; y: number } | null>(null);
   const [box, setBox] = useState<ModelSelectBox | null>(null);
+  const activePointerIdRef = useRef<number | null>(null);
   useEscapeClearsBox(start !== null, setStart, setBox);
+
+  useEffect(() => {
+    if (!props.enabled || props.suppressed) {
+      activePointerIdRef.current = null;
+      setStart(null);
+      setBox(null);
+    }
+  }, [props.enabled, props.suppressed]);
 
   if (!props.enabled) {
     return null;
   }
+
+  const clearDrag = (): void => {
+    activePointerIdRef.current = null;
+    setStart(null);
+    setBox(null);
+  };
 
   return (
     <div
       className="model-select-layer"
       data-testid="model-select-layer"
       onPointerDown={(event) => {
-        if (event.button !== 0) {
+        if (event.button !== 0 || props.suppressed) return;
+        if (activePointerIdRef.current !== null && activePointerIdRef.current !== event.pointerId) {
+          clearDrag();
           return;
         }
         const point = localPoint(event);
+        activePointerIdRef.current = event.pointerId;
         setStart(point);
         setBox(null);
         event.currentTarget.setPointerCapture(event.pointerId);
         event.stopPropagation();
       }}
       onPointerMove={(event) => {
-        if (start === null) {
-          props.onHover?.(localPoint(event));
+        if (start === null || activePointerIdRef.current !== event.pointerId) {
+          if (start === null) props.onHover?.(localPoint(event));
           return;
         }
         const now = localPoint(event);
-        if (Math.hypot(now.x - start.x, now.y - start.y) < 8 && box === null) {
-          return;
-        }
+        if (Math.hypot(now.x - start.x, now.y - start.y) < 8 && box === null) return;
         event.stopPropagation();
         event.preventDefault();
         setBox({ x1: start.x, y1: start.y, x2: now.x, y2: now.y });
@@ -100,19 +134,16 @@ export function ModelSelectLayer(props: ModelSelectLayerProps): ReactElement | n
       onPointerLeave={() => {
         props.onHoverEnd?.();
       }}
+      onPointerCancel={(event) => {
+        if (activePointerIdRef.current === event.pointerId) clearDrag();
+      }}
       onPointerUp={(event) => {
-        if (start === null) {
-          return;
-        }
+        if (start === null || activePointerIdRef.current !== event.pointerId) return;
         const now = localPoint(event);
         const mode = selectMode(event, props.multi);
-        if (box !== null) {
-          props.onBox({ ...box, x2: now.x, y2: now.y }, mode);
-        } else {
-          props.onTap(now, mode);
-        }
-        setStart(null);
-        setBox(null);
+        if (box !== null) props.onBox({ ...box, x2: now.x, y2: now.y }, mode);
+        else props.onTap(now, mode);
+        clearDrag();
       }}
       onDoubleClick={(event) => {
         if (!props.onDoubleClick || event.button !== 0) {
@@ -123,19 +154,7 @@ export function ModelSelectLayer(props: ModelSelectLayerProps): ReactElement | n
         props.onDoubleClick({ x: event.clientX - rect.left, y: event.clientY - rect.top });
       }}
     >
-      {box !== null ? (
-        <div
-          className={`model-select-box${box.x2 < box.x1 ? ' model-select-box--crossing' : ''}`}
-          data-testid="model-select-box"
-          data-mode={box.x2 < box.x1 ? 'crossing' : 'inside'}
-          style={{
-            left: Math.min(box.x1, box.x2),
-            top: Math.min(box.y1, box.y2),
-            width: Math.abs(box.x2 - box.x1),
-            height: Math.abs(box.y2 - box.y1),
-          }}
-        />
-      ) : null}
+      {box !== null ? <ModelSelectBoxView box={box} /> : null}
     </div>
   );
 }

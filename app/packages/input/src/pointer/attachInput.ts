@@ -1,5 +1,12 @@
 import type { InputModifiers, NormalizedIntent, Unsubscribe } from '@3da/core';
+import {
+  createLongPressRecognizer,
+  type LongPressEvent,
+  type LongPressFeedback,
+  type LongPressRecognizer,
+} from '../gestures/longPress';
 import type { InputNormalizer } from '../gestures/normalizer';
+import { DEFAULT_PALM_REJECTION_COOLDOWN_MS } from '../profiles/profiles';
 import type {
   RawKeySample,
   RawPointerDevice,
@@ -8,6 +15,12 @@ import type {
   RawWheelSample,
 } from './types';
 
+export type AttachCanvasLongPressOptions = {
+  readonly isToolActive?: (() => boolean) | undefined;
+  readonly onFeedbackChange?: ((feedback: LongPressFeedback | null) => void) | undefined;
+  readonly onLongPress: (event: LongPressEvent) => void;
+};
+
 export type AttachCanvasInputOptions = {
   readonly element: HTMLElement;
   readonly normalizer: InputNormalizer;
@@ -15,6 +28,7 @@ export type AttachCanvasInputOptions = {
   readonly keyTarget?: Window | HTMLElement | undefined;
   readonly onPointerFrame?: ((rect: DOMRect) => void) | undefined;
   readonly onDeviceChange?: ((device: RawPointerDevice) => void) | undefined;
+  readonly longPress?: AttachCanvasLongPressOptions | undefined;
 };
 
 function toRawDevice(pointerType: string): RawPointerDevice {
@@ -124,6 +138,109 @@ function handleCanvasKeyDown(
   }
 }
 
+function isNonHoverGestureIntent(intent: NormalizedIntent): boolean {
+  if (intent.channel === 'view') return true;
+  return (
+    intent.channel === 'tool' && intent.event.kind !== 'hover' && intent.event.kind !== 'hoverEnd'
+  );
+}
+
+function createCanvasLongPressBridge(
+  element: HTMLElement,
+  normalizer: InputNormalizer,
+  dispatchIntents: (intents: readonly NormalizedIntent[]) => boolean,
+  options: AttachCanvasLongPressOptions | undefined,
+): {
+  readonly recognizer: LongPressRecognizer | null;
+  readonly trackSample: (sample: RawPointerSample) => void;
+} {
+  if (!options) {
+    return { recognizer: null, trackSample: () => undefined };
+  }
+  const activeSamples = new Map<number, RawPointerSample>();
+  const recognizer = createLongPressRecognizer({
+    palmRejectionCooldownMs: DEFAULT_PALM_REJECTION_COOLDOWN_MS,
+    isToolActive: options.isToolActive,
+    onFeedbackChange: options.onFeedbackChange,
+    onLongPress: (event) => {
+      for (const [pointerId, downSample] of activeSamples) {
+        dispatchIntents(
+          normalizer.handlePointer({
+            ...downSample,
+            phase: 'cancel',
+            timestampMs: event.timestampMs,
+          }),
+        );
+        tryReleasePointerCapture(element, pointerId);
+      }
+      activeSamples.clear();
+      options.onLongPress(event);
+    },
+  });
+  return {
+    recognizer,
+    trackSample: (sample) => {
+      if (sample.phase === 'down') {
+        activeSamples.set(sample.pointerId, sample);
+      } else if (sample.phase === 'up' || sample.phase === 'cancel' || sample.phase === 'leave') {
+        activeSamples.delete(sample.pointerId);
+      }
+    },
+  };
+}
+
+function contextMenuPointerType(event: MouseEvent): string | undefined {
+  return 'pointerType' in event && typeof event.pointerType === 'string'
+    ? event.pointerType
+    : undefined;
+}
+
+function bindCanvasListeners(
+  element: HTMLElement,
+  keyTarget: Window | HTMLElement | undefined,
+  handlers: {
+    readonly onCaptureMove: (e: PointerEvent) => void;
+    readonly onCaptureUp: (e: PointerEvent) => void;
+    readonly onCaptureCancel: (e: PointerEvent) => void;
+    readonly onPointerDown: (e: PointerEvent) => void;
+    readonly onPointerMove: (e: PointerEvent) => void;
+    readonly onPointerUp: (e: PointerEvent) => void;
+    readonly onPointerCancel: (e: PointerEvent) => void;
+    readonly onPointerLeave: (e: PointerEvent) => void;
+    readonly onWheel: (e: WheelEvent) => void;
+    readonly onContextMenuCapture: (e: MouseEvent) => void;
+    readonly onKeyDown: (e: Event) => void;
+  },
+  resetLongPress: () => void,
+): Unsubscribe {
+  element.addEventListener('pointermove', handlers.onCaptureMove, true);
+  element.addEventListener('pointerup', handlers.onCaptureUp, true);
+  element.addEventListener('pointercancel', handlers.onCaptureCancel, true);
+  element.addEventListener('pointerdown', handlers.onPointerDown);
+  element.addEventListener('pointermove', handlers.onPointerMove);
+  element.addEventListener('pointerup', handlers.onPointerUp);
+  element.addEventListener('pointercancel', handlers.onPointerCancel);
+  element.addEventListener('pointerleave', handlers.onPointerLeave);
+  element.addEventListener('wheel', handlers.onWheel, { passive: false });
+  element.addEventListener('contextmenu', handlers.onContextMenuCapture, true);
+  keyTarget?.addEventListener('keydown', handlers.onKeyDown);
+
+  return () => {
+    resetLongPress();
+    element.removeEventListener('pointermove', handlers.onCaptureMove, true);
+    element.removeEventListener('pointerup', handlers.onCaptureUp, true);
+    element.removeEventListener('pointercancel', handlers.onCaptureCancel, true);
+    element.removeEventListener('pointerdown', handlers.onPointerDown);
+    element.removeEventListener('pointermove', handlers.onPointerMove);
+    element.removeEventListener('pointerup', handlers.onPointerUp);
+    element.removeEventListener('pointercancel', handlers.onPointerCancel);
+    element.removeEventListener('pointerleave', handlers.onPointerLeave);
+    element.removeEventListener('wheel', handlers.onWheel);
+    element.removeEventListener('contextmenu', handlers.onContextMenuCapture, true);
+    keyTarget?.removeEventListener('keydown', handlers.onKeyDown);
+  };
+}
+
 /** Attaches Pointer Events, wheel, and keyboard listeners to a canvas element. */
 export function attachCanvasInput(options: AttachCanvasInputOptions): Unsubscribe {
   const { element, normalizer, onIntent, keyTarget, onPointerFrame, onDeviceChange } = options;
@@ -131,63 +248,78 @@ export function attachCanvasInput(options: AttachCanvasInputOptions): Unsubscrib
   const dispatchIntents = (intents: readonly NormalizedIntent[]): boolean => {
     let handled = false;
     for (const intent of intents) {
-      if (onIntent(intent) !== false) {
-        handled = true;
-      }
+      if (onIntent(intent) !== false) handled = true;
     }
     return handled;
+  };
+
+  const lpBridge = createCanvasLongPressBridge(
+    element,
+    normalizer,
+    dispatchIntents,
+    options.longPress,
+  );
+  const longPress = lpBridge.recognizer;
+
+  const handleConsumedCapture = (phase: RawPointerPhase) => (event: PointerEvent) => {
+    if (!longPress?.isPointerConsumed(event.pointerId)) return;
+    longPress.handlePointer(toPointerSample(event, phase, element.getBoundingClientRect()));
+    if (phase === 'up' || phase === 'cancel') tryReleasePointerCapture(element, event.pointerId);
+    event.stopPropagation();
+    event.preventDefault();
   };
 
   const handlePointer = (phase: RawPointerPhase) => (event: PointerEvent) => {
     const rect = element.getBoundingClientRect();
     onPointerFrame?.(rect);
     const device = toRawDevice(event.pointerType);
-    if (phase === 'down' || phase === 'move') {
-      onDeviceChange?.(device);
-    }
+    if (phase === 'down' || phase === 'move') onDeviceChange?.(device);
     if (phase === 'down') {
-      if (event.button === 1) {
-        event.preventDefault();
-      }
+      if (event.button === 1) event.preventDefault();
       trySetPointerCapture(element, event.pointerId);
     } else if (phase === 'up' || phase === 'cancel') {
       tryReleasePointerCapture(element, event.pointerId);
     }
-    dispatchIntents(normalizer.handlePointer(toPointerSample(event, phase, rect)));
+    const sample = toPointerSample(event, phase, rect);
+    lpBridge.trackSample(sample);
+    if (longPress?.handlePointer(sample)) return;
+    const intents = normalizer.handlePointer(sample);
+    if (longPress && phase === 'move' && intents.some(isNonHoverGestureIntent)) longPress.cancel();
+    dispatchIntents(intents);
   };
 
-  const onPointerDown = handlePointer('down');
-  const onPointerMove = handlePointer('move');
-  const onPointerUp = handlePointer('up');
-  const onPointerCancel = handlePointer('cancel');
-  const onPointerLeave = handlePointer('leave');
-
-  const onWheel = (event: WheelEvent): void => {
-    event.preventDefault();
-    const rect = element.getBoundingClientRect();
-    onPointerFrame?.(rect);
-    dispatchIntents(normalizer.handleWheel(buildWheelSample(event, rect)));
-  };
-
-  const onKeyDown = (event: Event): void => {
-    handleCanvasKeyDown(event, normalizer, dispatchIntents);
-  };
-
-  element.addEventListener('pointerdown', onPointerDown);
-  element.addEventListener('pointermove', onPointerMove);
-  element.addEventListener('pointerup', onPointerUp);
-  element.addEventListener('pointercancel', onPointerCancel);
-  element.addEventListener('pointerleave', onPointerLeave);
-  element.addEventListener('wheel', onWheel, { passive: false });
-  keyTarget?.addEventListener('keydown', onKeyDown);
-
-  return () => {
-    element.removeEventListener('pointerdown', onPointerDown);
-    element.removeEventListener('pointermove', onPointerMove);
-    element.removeEventListener('pointerup', onPointerUp);
-    element.removeEventListener('pointercancel', onPointerCancel);
-    element.removeEventListener('pointerleave', onPointerLeave);
-    element.removeEventListener('wheel', onWheel);
-    keyTarget?.removeEventListener('keydown', onKeyDown);
-  };
+  return bindCanvasListeners(
+    element,
+    keyTarget,
+    {
+      onCaptureMove: handleConsumedCapture('move'),
+      onCaptureUp: handleConsumedCapture('up'),
+      onCaptureCancel: handleConsumedCapture('cancel'),
+      onPointerDown: handlePointer('down'),
+      onPointerMove: handlePointer('move'),
+      onPointerUp: handlePointer('up'),
+      onPointerCancel: handlePointer('cancel'),
+      onPointerLeave: handlePointer('leave'),
+      onWheel: (event: WheelEvent) => {
+        longPress?.cancel();
+        event.preventDefault();
+        const rect = element.getBoundingClientRect();
+        onPointerFrame?.(rect);
+        dispatchIntents(normalizer.handleWheel(buildWheelSample(event, rect)));
+      },
+      onKeyDown: (event: Event) => {
+        if (event instanceof KeyboardEvent && event.key === 'Escape') longPress?.cancel();
+        handleCanvasKeyDown(event, normalizer, dispatchIntents);
+      },
+      onContextMenuCapture: (event: MouseEvent) => {
+        if (longPress?.shouldSuppressContextMenu(contextMenuPointerType(event))) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      },
+    },
+    () => {
+      longPress?.reset();
+    },
+  );
 }

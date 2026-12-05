@@ -89,6 +89,7 @@ export type ModelWorkspaceChromeProps = {
 
 type ModelSelectChromeProps = {
   readonly selectEnabled: boolean;
+  readonly suppressed?: boolean | undefined;
   readonly multi: boolean;
   readonly camera: CameraState;
   readonly viewport: { readonly width: number; readonly height: number };
@@ -365,6 +366,7 @@ export function ModelSelectChrome(props: ModelSelectChromeProps): ReactElement |
     <>
       <LazyModelSelectLayer
         enabled={props.selectEnabled}
+        suppressed={props.suppressed}
         multi={props.multi}
         onHover={(point) => {
           handleHoverPick(props, point);

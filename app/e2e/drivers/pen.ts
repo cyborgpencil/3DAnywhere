@@ -92,6 +92,25 @@ export async function createPenDriver(page: Page): Promise<InputDriver> {
       const center = await resolveCanvasPoint(page, centerOffset);
       await dispatchTwoFingerPinch(cdp, center, scaleOut);
     },
+    longPress: async (offset: CanvasOffset, holdMs = 520) => {
+      const pt = await resolveCanvasPoint(page, offset);
+      await dispatchPenMouseEvent(cdp, 'mouseMoved', pt, 'none', 0);
+      await dispatchPenMouseEvent(cdp, 'mousePressed', pt, 'left', 1, 1);
+      await page.waitForTimeout(holdMs);
+      await dispatchPenMouseEvent(cdp, 'mouseReleased', pt, 'left', 0, 1);
+      markPen();
+    },
+    pressMoveHold: async (from: CanvasOffset, to: CanvasOffset, holdMs = 520) => {
+      const start = await resolveCanvasPoint(page, from);
+      const end = await resolveCanvasPoint(page, to);
+      await dispatchPenMouseEvent(cdp, 'mouseMoved', start, 'none', 0);
+      await dispatchPenMouseEvent(cdp, 'mousePressed', start, 'left', 1, 1);
+      await page.waitForTimeout(60);
+      await dispatchPenMouseEvent(cdp, 'mouseMoved', end, 'left', 1);
+      await page.waitForTimeout(holdMs);
+      await dispatchPenMouseEvent(cdp, 'mouseReleased', end, 'left', 0, 1);
+      markPen();
+    },
     sendPalmTouch: async (offset: CanvasOffset) => {
       const pt = await resolveCanvasPoint(page, offset);
       await dispatchSingleTouchTap(cdp, pt, 77);

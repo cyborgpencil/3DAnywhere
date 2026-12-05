@@ -333,3 +333,32 @@
     font-size: 11px;
   }
 }
+
+.long-press-ring {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 44;
+  display: block;
+}
+
+@keyframes long-press-ring-close {
+  from {
+    stroke-dashoffset: var(--lp-circumference, 188.5);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.long-press-ring__stroke {
+  stroke-dashoffset: var(--lp-circumference, 188.5);
+  animation: long-press-ring-close var(--lp-duration, 300ms) linear forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .long-press-ring__stroke {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
