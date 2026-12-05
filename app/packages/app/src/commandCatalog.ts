@@ -27,6 +27,7 @@ export const COMMAND_CATALOG: readonly CommandEntry[] = [
   { id: 'tool.chamfer', label: 'Chamfer', shortcut: 'Shift+C' },
   { id: 'tool.move', label: 'Move', shortcut: 'G' },
   { id: 'tool.split', label: 'Split body', shortcut: 'X' },
+  { id: 'tool.project', label: 'Project', shortcut: 'Shift+P' },
   { id: 'tool.offset', label: 'Offset' },
   { id: 'tool.hatch', label: 'Hatch fill' },
   { id: 'tool.strokeOutline', label: 'Stroke to outline' },

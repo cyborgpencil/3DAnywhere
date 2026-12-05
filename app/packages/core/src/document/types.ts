@@ -136,6 +136,13 @@ export type EdgeRef = {
   readonly roleB: string;
 };
 
+/** The body edge a linked projected sketch entity follows (Project with Link, `mt-05`). */
+export type ProjectedFrom = {
+  readonly ref: EdgeRef;
+  /** The edge is gone after a rebuild: the entity stays where it was as a fixed copy (amber). */
+  readonly stale?: boolean | undefined;
+};
+
 export type FilletMode = 'fillet' | 'chamfer';
 
 export type ChamferType = 'equal' | 'two-distances' | 'distance-angle';
@@ -193,6 +200,8 @@ export type SketchPointEntity = {
   readonly yMm: number;
   readonly construction: boolean;
   readonly reference?: boolean | undefined;
+  /** Set on linked projections (locked references that follow a body edge). */
+  readonly projectedFrom?: ProjectedFrom | undefined;
   readonly layerId?: NodeId | undefined;
 };
 
@@ -203,6 +212,8 @@ export type SketchLineEntity = {
   readonly endPointId: NodeId;
   readonly construction: boolean;
   readonly reference?: boolean | undefined;
+  /** Set on linked projections (locked references that follow a body edge). */
+  readonly projectedFrom?: ProjectedFrom | undefined;
   readonly layerId?: NodeId | undefined;
 };
 
@@ -239,9 +250,15 @@ export type SketchSplineEntity = {
 export type SketchEntity =
   SketchPointEntity | SketchLineEntity | SketchCircleEntity | SketchArcEntity | SketchSplineEntity;
 
-/** True when a sketch entity is a locked face-outline reference. */
+/** True when a sketch entity is a locked reference (a face outline or a linked projection). */
 export function isReferenceEntity(entity: SketchEntity | undefined): boolean {
   return entity?.reference === true;
+}
+
+/** True for the locked face-outline references of a sketch on a face (not linked projections). */
+export function isFaceOutlineReference(entity: SketchEntity | undefined): boolean {
+  if (entity?.reference !== true) return false;
+  return (entity.kind !== 'point' && entity.kind !== 'line') || entity.projectedFrom === undefined;
 }
 
 export type SketchDimensionKind =

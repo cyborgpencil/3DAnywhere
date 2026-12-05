@@ -52,6 +52,8 @@ export type LeftRailProps = {
   readonly onToggleFeatures: () => void;
   readonly onConstruct?: (() => void) | undefined;
   readonly constructActive?: boolean | undefined;
+  readonly projectOpen?: boolean | undefined;
+  readonly onOpenProject?: (() => void) | undefined;
   readonly offsetOpen?: boolean | undefined;
   readonly onOpenOffset?: (() => void) | undefined;
   readonly hatchOpen?: boolean | undefined;
@@ -144,6 +146,18 @@ function SketchModeTools(props: LeftRailProps): ReactElement {
         onClick={props.onToggleConstraintIcons}
         onButtonHint={props.onButtonHint}
       />
+      {props.onOpenProject ? (
+        <RailButton
+          testId="rail-project"
+          icon="project"
+          label="Project"
+          tooltip="Project body edges onto the sketch (Shift+P)"
+          active={props.projectOpen}
+          ariaPressed={props.projectOpen}
+          onClick={props.onOpenProject}
+          onButtonHint={props.onButtonHint}
+        />
+      ) : null}
       {props.onOpenHatch ? (
         <ModifyFlyout
           offsetOpen={Boolean(props.offsetOpen)}

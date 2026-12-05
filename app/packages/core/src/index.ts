@@ -117,6 +117,7 @@ export {
 
 export {
   CURRENT_SCHEMA_VERSION,
+  isFaceOutlineReference,
   isReferenceEntity,
   type AssemblyNode,
   type AxisNode,
@@ -153,6 +154,7 @@ export {
   type FolderNode,
   type PlaneNode,
   type PlaneSource,
+  type ProjectedFrom,
   type ProjectDocument,
   type RevolveAngleMode,
   type RevolveAxis,
@@ -256,6 +258,9 @@ export {
   removeSketchEntityCommand,
   setEntityConstructionCommand,
   syncSketchReferencesCommand,
+  syncSketchProjectionsCommand,
+  type ProjectionPointMove,
+  type ProjectionStaleFlag,
   updateSketchCircleCommand,
   updateSketchDimensionCommand,
   updateSketchPointCommand,
@@ -352,3 +357,4 @@ export {
   type FeatureUpdatePatch,
   type GeometryFeaturePatch,
 } from './commands/featureCommands';
+export { canonicalizeEdgeRef, edgeRefKey } from './document/edgeRefs';

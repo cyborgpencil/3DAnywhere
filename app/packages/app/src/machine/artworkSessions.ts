@@ -1,4 +1,4 @@
-import { createElement, Fragment, useCallback, useRef, type ReactNode } from 'react';
+import { createElement, Fragment, useRef, type ReactNode } from 'react';
 import type { CameraState, ProjectDocument, ToolEvent } from '@3da/core';
 import type { ViewportRect } from '@3da/ui';
 import type { ShowToast } from '../files/projectFileActions';
@@ -7,18 +7,20 @@ import type { CustomNumberPadBridge, useNumberPadControls } from '../useSketchNu
 import { isEditingHatchPad } from './hatchWiring';
 import { useCombineRegionsSession, type CombineRegionsSession } from './useCombineRegionsSession';
 import { useHatchSession, type HatchSession } from './useHatchSession';
+import { useProjectSession, type ProjectModel, type ProjectSession } from './useProjectSession';
 import { useOffsetSession, type OffsetSession } from './useOffsetSession';
 import { useStrokeOutlineSession, type StrokeOutlineSession } from './useStrokeOutlineSession';
 
 export type ArtworkToolActionId =
-  'tool.offset' | 'tool.hatch' | 'tool.strokeOutline' | 'tool.combineRegions';
-export type ArtworkScopeKey = 'offset' | 'hatch' | 'stroke-outline' | 'combine-regions';
+  'tool.offset' | 'tool.hatch' | 'tool.strokeOutline' | 'tool.combineRegions' | 'tool.project';
+export type ArtworkScopeKey = 'offset' | 'hatch' | 'stroke-outline' | 'combine-regions' | 'project';
 
 export type ArtworkSessions = {
   readonly offset: OffsetSession;
   readonly hatch: HatchSession;
   readonly strokeOutline: StrokeOutlineSession;
   readonly combineRegions: CombineRegionsSession;
+  readonly project: ProjectSession;
   readonly anyOpen: boolean;
   readonly activeScopeKey: ArtworkScopeKey | null;
   readonly canApplyActive: boolean;
@@ -29,63 +31,80 @@ export type ArtworkSessions = {
   readonly onTap: (event: ToolEvent) => boolean;
 };
 
-function resolveArtworkState(
-  offset: OffsetSession,
-  hatch: HatchSession,
-  strokeOutline: StrokeOutlineSession,
-  combineRegions: CombineRegionsSession,
-): { readonly activeScopeKey: ArtworkScopeKey | null; readonly canApplyActive: boolean } {
-  if (offset.open) return { activeScopeKey: 'offset', canApplyActive: offset.canApply };
-  if (hatch.open) return { activeScopeKey: 'hatch', canApplyActive: hatch.canApply };
-  if (strokeOutline.open) {
-    return { activeScopeKey: 'stroke-outline', canApplyActive: strokeOutline.canApply };
-  }
-  if (combineRegions.open) {
-    return { activeScopeKey: 'combine-regions', canApplyActive: combineRegions.canApply };
-  }
-  return { activeScopeKey: null, canApplyActive: false };
-}
+type ArtworkEntry = {
+  readonly key: ArtworkScopeKey;
+  readonly toolId: ArtworkToolActionId;
+  readonly open: boolean;
+  readonly canApply: boolean;
+  readonly cancel: () => boolean;
+  readonly apply: () => void;
+  readonly openTool: () => void;
+  readonly onTap: (event: ToolEvent) => boolean;
+};
 
-function useArtworkCoordinators(
-  offset: OffsetSession,
-  hatch: HatchSession,
-  strokeOutline: StrokeOutlineSession,
-  combineRegions: CombineRegionsSession,
-) {
-  const cancelAll = useCallback((): boolean => {
-    const o = offset.cancelOffset();
-    const a = hatch.cancelHatch();
-    const b = strokeOutline.cancelStrokeOutline();
-    const c = combineRegions.cancelCombineRegions();
-    return o || a || b || c;
-  }, [combineRegions, hatch, offset, strokeOutline]);
-  const applyActive = useCallback((): void => {
-    if (offset.open) offset.applyOffset();
-    else if (hatch.open) hatch.applyHatch();
-    else if (strokeOutline.open) strokeOutline.applyStrokeOutline();
-    else if (combineRegions.open) combineRegions.applyCombineRegions();
-  }, [combineRegions, hatch, offset, strokeOutline]);
-  const openTool = useCallback(
-    (action: ArtworkToolActionId): void => {
-      if (action === 'tool.offset') offset.openOffset();
-      else if (action === 'tool.hatch') hatch.openHatch();
-      else if (action === 'tool.strokeOutline') strokeOutline.openStrokeOutline();
-      else combineRegions.openCombineRegions();
+function artworkEntries(a: {
+  readonly offset: OffsetSession;
+  readonly hatch: HatchSession;
+  readonly strokeOutline: StrokeOutlineSession;
+  readonly combineRegions: CombineRegionsSession;
+  readonly project: ProjectSession;
+}): readonly ArtworkEntry[] {
+  const { offset, hatch, strokeOutline, combineRegions, project } = a;
+  return [
+    {
+      key: 'offset',
+      toolId: 'tool.offset',
+      open: offset.open,
+      canApply: offset.canApply,
+      cancel: offset.cancelOffset,
+      apply: offset.applyOffset,
+      openTool: offset.openOffset,
+      onTap: offset.onTap,
     },
-    [combineRegions, hatch, offset, strokeOutline],
-  );
-  const onTap = useCallback(
-    (event: ToolEvent): boolean =>
-      offset.onTap(event) ||
-      hatch.onTap(event) ||
-      strokeOutline.onTap(event) ||
-      combineRegions.onTap(event),
-    [combineRegions, hatch, offset, strokeOutline],
-  );
-  return { cancelAll, applyActive, openTool, onTap };
+    {
+      key: 'hatch',
+      toolId: 'tool.hatch',
+      open: hatch.open,
+      canApply: hatch.canApply,
+      cancel: hatch.cancelHatch,
+      apply: hatch.applyHatch,
+      openTool: hatch.openHatch,
+      onTap: hatch.onTap,
+    },
+    {
+      key: 'stroke-outline',
+      toolId: 'tool.strokeOutline',
+      open: strokeOutline.open,
+      canApply: strokeOutline.canApply,
+      cancel: strokeOutline.cancelStrokeOutline,
+      apply: strokeOutline.applyStrokeOutline,
+      openTool: strokeOutline.openStrokeOutline,
+      onTap: strokeOutline.onTap,
+    },
+    {
+      key: 'combine-regions',
+      toolId: 'tool.combineRegions',
+      open: combineRegions.open,
+      canApply: combineRegions.canApply,
+      cancel: combineRegions.cancelCombineRegions,
+      apply: combineRegions.applyCombineRegions,
+      openTool: combineRegions.openCombineRegions,
+      onTap: combineRegions.onTap,
+    },
+    {
+      key: 'project',
+      toolId: 'tool.project',
+      open: project.open,
+      canApply: project.canApply,
+      cancel: project.cancelProject,
+      apply: project.applyProject,
+      openTool: project.openProject,
+      onTap: project.onTap,
+    },
+  ];
 }
 
-/** Coordinates mutually exclusive Modify artwork sessions (Offset, Hatch fill, Stroke to outline, Combine regions). */
+/** Coordinates mutually exclusive artwork sessions (Offset, Hatch fill, Stroke to outline, Combine regions, Project). */
 export function useArtworkSessions(deps: {
   readonly runtime: AppRuntime;
   readonly doc: ProjectDocument;
@@ -93,69 +112,56 @@ export function useArtworkSessions(deps: {
   readonly viewport: ViewportRect;
   readonly showToast: ShowToast;
   readonly onBeforeOpen: () => void;
+  readonly model: ProjectModel;
 }): ArtworkSessions {
-  const cancelOffsetRef = useRef<() => boolean>(() => false);
-  const cancelHatchRef = useRef<() => boolean>(() => false);
-  const cancelStrokeRef = useRef<() => boolean>(() => false);
-  const cancelCombineRef = useRef<() => boolean>(() => false);
-  const offset = useOffsetSession({
-    ...deps,
-    onBeforeOpen: () => {
-      cancelHatchRef.current();
-      cancelStrokeRef.current();
-      cancelCombineRef.current();
-      deps.onBeforeOpen();
-    },
+  const cancels = useRef<Record<ArtworkScopeKey, () => boolean>>({
+    offset: () => false,
+    hatch: () => false,
+    'stroke-outline': () => false,
+    'combine-regions': () => false,
+    project: () => false,
   });
-  cancelOffsetRef.current = offset.cancelOffset;
-  const hatch = useHatchSession({
-    ...deps,
-    onBeforeOpen: () => {
-      cancelOffsetRef.current();
-      cancelStrokeRef.current();
-      cancelCombineRef.current();
-      deps.onBeforeOpen();
-    },
-  });
-  cancelHatchRef.current = hatch.cancelHatch;
+  const before = (key: ArtworkScopeKey) => () => {
+    for (const other of Object.keys(cancels.current) as ArtworkScopeKey[]) {
+      if (other !== key) cancels.current[other]();
+    }
+    deps.onBeforeOpen();
+  };
+  const offset = useOffsetSession({ ...deps, onBeforeOpen: before('offset') });
+  const hatch = useHatchSession({ ...deps, onBeforeOpen: before('hatch') });
   const strokeOutline = useStrokeOutlineSession({
     ...deps,
-    onBeforeOpen: () => {
-      cancelOffsetRef.current();
-      cancelHatchRef.current();
-      cancelCombineRef.current();
-      deps.onBeforeOpen();
-    },
+    onBeforeOpen: before('stroke-outline'),
   });
-  cancelStrokeRef.current = strokeOutline.cancelStrokeOutline;
   const combineRegions = useCombineRegionsSession({
     ...deps,
-    onBeforeOpen: () => {
-      cancelOffsetRef.current();
-      cancelHatchRef.current();
-      cancelStrokeRef.current();
-      deps.onBeforeOpen();
-    },
+    onBeforeOpen: before('combine-regions'),
   });
-  cancelCombineRef.current = combineRegions.cancelCombineRegions;
-  const coordinators = useArtworkCoordinators(offset, hatch, strokeOutline, combineRegions);
-  const { activeScopeKey, canApplyActive } = resolveArtworkState(
-    offset,
-    hatch,
-    strokeOutline,
-    combineRegions,
-  );
-
+  const project = useProjectSession({ ...deps, onBeforeOpen: before('project') });
+  const all = { offset, hatch, strokeOutline, combineRegions, project };
+  const entries = artworkEntries(all);
+  cancels.current.offset = offset.cancelOffset;
+  cancels.current.hatch = hatch.cancelHatch;
+  cancels.current['stroke-outline'] = strokeOutline.cancelStrokeOutline;
+  cancels.current['combine-regions'] = combineRegions.cancelCombineRegions;
+  cancels.current.project = project.cancelProject;
+  const active = entries.find((e) => e.open) ?? null;
+  const cancelAll = (): boolean => entries.map((e) => e.cancel()).some(Boolean);
+  const openTool = (action: ArtworkToolActionId): void => {
+    entries.find((e) => e.toolId === action)?.openTool();
+  };
   return {
-    offset,
-    hatch,
-    strokeOutline,
-    combineRegions,
-    anyOpen: activeScopeKey !== null,
-    activeScopeKey,
-    canApplyActive,
+    ...all,
+    anyOpen: active !== null,
+    activeScopeKey: active?.key ?? null,
+    canApplyActive: active?.canApply ?? false,
     bridges: [offset.bridge, hatch.bridge, strokeOutline.bridge],
-    ...coordinators,
+    openTool,
+    applyActive: () => {
+      active?.apply();
+    },
+    cancelAll,
+    onTap: (event) => entries.some((e) => e.onTap(event)),
   };
 }
 
@@ -178,6 +184,8 @@ export function withArtworkScreenProps<
   readonly onOpenStrokeOutline: () => void;
   readonly combineRegionsOpen: boolean;
   readonly onOpenCombineRegions: () => void;
+  readonly projectOpen: boolean;
+  readonly onOpenProject: () => void;
 } {
   const offsetChrome = artwork.offset.renderChrome(pad, assembled.numberPad.showToggleButton);
   const hatchChrome = artwork.hatch.renderChrome(pad, assembled.numberPad.showToggleButton);
@@ -186,8 +194,9 @@ export function withArtworkScreenProps<
     assembled.numberPad.showToggleButton,
   );
   const combineChrome = artwork.combineRegions.renderChrome(assembled.numberPad.showToggleButton);
+  const projectChrome = artwork.project.renderChrome();
   const viewChrome =
-    offsetChrome || hatchChrome || strokeChrome || combineChrome
+    offsetChrome || hatchChrome || strokeChrome || combineChrome || projectChrome
       ? createElement(
           Fragment,
           null,
@@ -196,6 +205,7 @@ export function withArtworkScreenProps<
           hatchChrome,
           strokeChrome,
           combineChrome,
+          projectChrome,
         )
       : assembled.viewChrome;
   return {
@@ -208,6 +218,8 @@ export function withArtworkScreenProps<
     onOpenStrokeOutline: artwork.strokeOutline.openStrokeOutline,
     combineRegionsOpen: artwork.combineRegions.open,
     onOpenCombineRegions: artwork.combineRegions.openCombineRegions,
+    projectOpen: artwork.project.open,
+    onOpenProject: artwork.project.openProject,
     numberPad: {
       ...assembled.numberPad,
       hasNextField: assembled.numberPad.hasNextField || isEditingHatchPad(pad),
