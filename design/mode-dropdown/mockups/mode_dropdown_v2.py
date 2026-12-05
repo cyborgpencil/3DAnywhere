@@ -1,6 +1,6 @@
 # Mode drop-down on the desktop (1280 x 720): replaces the Sketch / Part toggle at the top of the left rail
 # (and the three-way Sketch / Part / Mesh switch in mesh-mode-01) with one drop-down: Sketch, Part, Mesh.
-# Drawn 2026-12-04 (owner lifted the design-only hold); guesses are in ../README.md and design/DESIGN.md section 15.
+# Drawn 2026-12-04; guesses are in ../README.md and design/DESIGN.md section 15.
 # Usage: python mode_dropdown_v2.py, then python ../../mockup-kit/render_v2.py --size 1280x720 --scale 1 mode-dropdown-0*.html
 import os, sys
 

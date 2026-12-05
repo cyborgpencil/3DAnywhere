@@ -1,6 +1,6 @@
 # Mode drop-down (desktop, 1280 × 720)
 
-Replaces the two-way **Sketch / Part** toggle at the top of the left rail, and the three-way **Sketch / Part / Mesh** switch drawn in `mesh-mode-01`, with one **Mode** drop-down: **Sketch**, **Part**, **Mesh**. Drawn 2026-12-04 after the owner lifted the design-only hold. Status: **built** (landed 2026-12-04).
+Replaces the two-way **Sketch / Part** toggle at the top of the left rail, and the three-way **Sketch / Part / Mesh** switch drawn in `mesh-mode-01`, with one **Mode** drop-down: **Sketch**, **Part**, **Mesh**. Drawn 2026-12-04. Status: **built** (landed 2026-12-04).
 
 | Frame | Shows |
 | --- | --- |

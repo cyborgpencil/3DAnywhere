@@ -59,5 +59,5 @@ The frames keep today's look: opaque menus and the current view cube.
 - **Mode switch:** replaced 2026-12-04 by the Mode drop-down (`design/mode-dropdown`); when Mesh Mode is built, its Mesh row turns on. Older frames that still show the two-way toggle (`main-ui-inner-v2*`, `desk-01-sketch-main`, `selection-*`, `extrude-*`, `move-*`) are refreshed when a decision touches them.
 - **`AppMode`:** the `AppMode` list in the `ARCHITECTURE.md` §6 `Tool` interface is stale and needs `mesh`.
 - **Architecture docs:** move the data model, the new package and the undo storage into `ARCHITECTURE.md` (§4 layers, §11 folders, §14 file format, §18 open questions).
-- **Parked phone item:** the Mode drop-down on the inner screen, and a touch hit radius of about 44 px for vertices.
+- **Phone item:** the Mode drop-down on the inner screen, and a touch hit radius of about 44 px for vertices.
 - **No app code until the plugin refactor lands.**

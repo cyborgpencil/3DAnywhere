@@ -77,9 +77,22 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '26'
-      - name: Scan commit messages and PR text
+      - name: Scan commit messages, PR text, file names and added file content
         working-directory: app
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
+          # Optional repository secret: private regexes (machine names, usernames), one per line.
+          PRIVACY_LOCAL_PATTERNS: ${{ secrets.PRIVACY_LOCAL_PATTERNS }}
         run: node tools/privacy-scan.ts "origin/${{ github.base_ref }}..${{ github.event.pull_request.head.sha }}"
+
+  licenses:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - name: Check dependency licences against the allow-list
+        working-directory: app
+        run: npm run license-check

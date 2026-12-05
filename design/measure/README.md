@@ -1,6 +1,6 @@
 # Measure tool visuals (desktop, 1280 × 720)
 
-Visuals for the measure tool (`M`, right-rail Measure). Before this, Measure only wrote distance, ΔX and ΔY into the hint pill. Drawn 2026-12-04 after the owner lifted the design-only hold, from the owner's 2026-12-03 idea: simple nodes with a line between, the info readout on top, measurements on the object, distinct from sketch tools.
+Visuals for the measure tool (`M`, right-rail Measure). Before this, Measure only wrote distance, ΔX and ΔY into the hint pill. Drawn 2026-12-04, from the owner's 2026-12-03 idea: simple nodes with a line between, the info readout on top, measurements on the object, distinct from sketch tools.
 
 | Frame | Shows | Status |
 | --- | --- | --- |

@@ -1,5 +1,5 @@
 # Measure tool visuals on the desktop (1280 x 720): nodes, dimension line, label on the geometry, live readout pill.
-# Drawn 2026-12-04 (owner lifted the design-only hold). Frames 01, 02 and 05 (angle from the X axis) are built;
+# Drawn 2026-12-04. Frames 01, 02 and 05 (angle from the X axis) are built;
 # 03 (edge length), 04 (face area) and 05's line-to-line angle are later. Guesses: ../README.md and design/DESIGN.md section 15.
 # Usage: python measure_v2.py, then python ../../mockup-kit/render_v2.py --size 1280x720 --scale 1 measure-0*.html
 import math, os, sys

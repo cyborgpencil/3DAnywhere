@@ -33,4 +33,4 @@
 
 ## Docs updated
 
-<!-- List docs updated (CHANGELOG.md, DESIGN.md, ARCHITECTURE.md, TEST-COVERAGE.md, design/README.md, etc.). Live documents (AGENTS.md §0): if this PR changes behaviour or status, AGENTS.md, the design docs and the affected mockups are updated (frames redrawn) in this PR. -->
+<!-- List docs updated (DESIGN.md, ARCHITECTURE.md, TEST-COVERAGE.md, design/README.md, etc.). Live documents (AGENTS.md §0): if this PR changes behaviour or status, AGENTS.md, the design docs and the affected mockups are updated (frames redrawn) in this PR. -->
