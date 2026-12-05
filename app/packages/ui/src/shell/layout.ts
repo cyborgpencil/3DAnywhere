@@ -1,6 +1,8 @@
 export const INNER_SCREEN_WIDTH = 752;
 export const INNER_SCREEN_HEIGHT = 835;
 export const FOLD_CREASE_X = 376;
+export const FOLD_CREASE_MARGIN = 8;
+export const DESKTOP_MIN_WIDTH = 1000;
 export const TOP_CLEAR_Y = 48;
 export const BOTTOM_TABS_HEIGHT = 40;
 export const BOTTOM_CLEARANCE = 56;
@@ -23,6 +25,20 @@ export type LayoutRect = {
 export type ViewportSize = {
   readonly width: number;
   readonly height: number;
+};
+
+export type FoldCreaseZone = {
+  readonly x: number;
+  readonly margin: number;
+  readonly left: number;
+  readonly right: number;
+};
+
+export type SelectionBarBounds = {
+  readonly top: number;
+  readonly right: number;
+  readonly minLeft: number;
+  readonly maxWidth: number;
 };
 
 export type LayoutRegions = {
@@ -100,9 +116,53 @@ export function computeTooltipPosition(
   };
 }
 
-/** Returns true when a rectangle spans across the vertical fold crease. */
-export function intersectsFoldCrease(rect: LayoutRect, creaseX = FOLD_CREASE_X): boolean {
-  return rect.x < creaseX && rect.x + rect.width > creaseX;
+/** Returns the fold crease x-coordinate for inner-screen viewports (< 1000 px), or null on desktop. */
+export function getFoldCreaseX(viewport: ViewportSize): number | null {
+  return viewport.width < DESKTOP_MIN_WIDTH ? viewport.width / 2 : null;
+}
+
+/** Returns the fold crease x and ±margin exclusion band for inner-screen viewports, or null on desktop. */
+export function getFoldCreaseZone(
+  viewport: ViewportSize,
+  margin = FOLD_CREASE_MARGIN,
+): FoldCreaseZone | null {
+  const x = getFoldCreaseX(viewport);
+  if (x === null) {
+    return null;
+  }
+  return {
+    x,
+    margin,
+    left: x - margin,
+    right: x + margin,
+  };
+}
+
+/** Returns inner-screen placement bounds for the Part-mode selection bar right of the fold crease, or null on desktop. */
+export function getInnerSelectionBarBounds(viewport: ViewportSize): SelectionBarBounds | null {
+  const crease = getFoldCreaseZone(viewport);
+  if (crease === null) {
+    return null;
+  }
+  const right = viewport.width - (RAIL_EDGE_INSET + RAIL_WIDTH + 8);
+  return {
+    top: 52,
+    right,
+    minLeft: crease.right,
+    maxWidth: Math.max(0, right - crease.right),
+  };
+}
+
+/** Returns true when a rectangle spans across the vertical fold crease (plus optional margin). */
+export function intersectsFoldCrease(
+  rect: LayoutRect,
+  creaseX: number | null = FOLD_CREASE_X,
+  margin = 0,
+): boolean {
+  if (creaseX === null) {
+    return false;
+  }
+  return rect.x < creaseX + margin && rect.x + rect.width > creaseX - margin;
 }
 
 /** Computes the default main UI v2 layout regions for a given viewport. */
@@ -158,11 +218,23 @@ export function clampPopupPosition(
   let nextX = clampNumber(pos.x, minX, maxX);
   const nextY = clampNumber(pos.y, minY, maxY);
 
-  if (viewport.width <= 800 && intersectsFoldCrease({ x: nextX, y: nextY, ...size })) {
-    const leftChoice = clampNumber(FOLD_CREASE_X - size.width - 8, minX, maxX);
-    const rightChoice = clampNumber(FOLD_CREASE_X + 8, minX, maxX);
-    const canRight = !intersectsFoldCrease({ x: rightChoice, y: nextY, ...size });
-    const canLeft = !intersectsFoldCrease({ x: leftChoice, y: nextY, ...size });
+  const crease = getFoldCreaseZone(viewport);
+  if (
+    crease !== null &&
+    intersectsFoldCrease({ x: nextX, y: nextY, ...size }, crease.x, crease.margin)
+  ) {
+    const leftChoice = clampNumber(crease.left - size.width, minX, maxX);
+    const rightChoice = clampNumber(crease.right, minX, maxX);
+    const canRight = !intersectsFoldCrease(
+      { x: rightChoice, y: nextY, ...size },
+      crease.x,
+      crease.margin,
+    );
+    const canLeft = !intersectsFoldCrease(
+      { x: leftChoice, y: nextY, ...size },
+      crease.x,
+      crease.margin,
+    );
     if (canLeft && canRight) {
       nextX =
         Math.abs(nextX - leftChoice) <= Math.abs(nextX - rightChoice) ? leftChoice : rightChoice;

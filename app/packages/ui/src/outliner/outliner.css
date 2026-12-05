@@ -173,3 +173,49 @@
 .outliner-constraint__delete:hover {
   opacity: 1;
 }
+
+@media (pointer: coarse) {
+  .outliner-header button,
+  .outliner-toolbar button,
+  .outliner-row__icon {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .outliner-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .outliner-toolbar button {
+    padding: 0 8px;
+  }
+
+  .outliner-search input,
+  .outliner-row input {
+    min-height: 44px;
+  }
+
+  .outliner-row {
+    min-height: 44px;
+  }
+
+  .outliner-row__name {
+    min-height: 44px;
+    min-width: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .outliner-row__menu button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .outliner-constraint {
+    min-height: 44px;
+  }
+}

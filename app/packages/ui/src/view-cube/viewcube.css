@@ -334,3 +334,42 @@
 .sketch-ref-chip--updated {
   border-color: #2ec4c6;
 }
+
+@media (pointer: coarse) {
+  .vc-seg__btn {
+    position: relative;
+  }
+
+  .vc-seg__btn::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 44px;
+    transform: translateY(-50%);
+    pointer-events: auto;
+  }
+
+  .vc-fan__btn {
+    z-index: 1;
+  }
+
+  .vc-fan__btn::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    pointer-events: auto;
+  }
+
+  .new-sketch-panel button,
+  .sketch-plane-strip__btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
