@@ -216,6 +216,7 @@ export type {
   ToolSolverFacade,
 } from './tools/types';
 
+export { CANVAS_ORBIT_RAD_PER_PX, orbitCameraWithPointer } from './tools/orbitTurn';
 export { createToolRegistry, type ToolRegistry } from './tools/registry';
 
 export {
