@@ -20,6 +20,10 @@ const CELL_H = 15;
 const PLAIN_RUNS = 20;
 const DRAG_RUNS = 60;
 const BLOCKED_RUNS = 15;
+const LIVE_MOVES = 60;
+const FRAME_MS = 16.7;
+// Perf assertion (ARCHITECTURE.md section 16): a live blocked drag stays under 30% of the frame.
+const LIVE_BLOCKED_MEDIAN_CAP_MS = FRAME_BUDGET_MS * 0.3;
 const CLONE_RUNS = 40;
 
 type SketchSpec = {
@@ -183,13 +187,21 @@ function buildGridSketch(spec: SketchSpec): {
 
 describe('perf solver fixtures (numbers only)', () => {
   let solver: PlanegcsSketchSolver;
+  // Live drags use a pointer clock: one move per 16.7 ms frame, so the throttle sees real spacing.
+  let pointerClockMs = 0;
+  let liveSolver: PlanegcsSketchSolver;
 
   beforeAll(async () => {
     solver = await initPlanegcsSolver({ useDefaultLocateFile: true });
+    liveSolver = await initPlanegcsSolver({
+      useDefaultLocateFile: true,
+      now: () => pointerClockMs,
+    });
   });
 
   afterAll(() => {
     solver.dispose();
+    liveSolver.dispose();
   });
 
   it('records plain, drag, blocked-drag and worker-clone solver timings across sketch sizes', () => {
@@ -237,6 +249,16 @@ describe('perf solver fixtures (numbers only)', () => {
         () => solver.solve(blockedInputAt(0)),
         (i) => solver.solve(blockedInputAt(i)),
       );
+      // Same blocked drag as a live pointer drag: throttled blocked-move check, one move per frame.
+      const liveBlocked = measureRuns<SketchSolveResult>(
+        LIVE_MOVES,
+        () => liveSolver.solve({ ...blockedInputAt(0), throttleBlockerSearch: true }),
+        (i) => {
+          pointerClockMs += FRAME_MS;
+          return liveSolver.solve({ ...blockedInputAt(i + 1), throttleBlockerSearch: true });
+        },
+      );
+      expect((liveBlocked.lastResult.blockerIds ?? []).length).toBeGreaterThan(0);
       expect(blocked.lastResult.ok).toBe(true);
       expect(blocked.lastResult.status).not.toBe('failed');
       expect((blocked.lastResult.blockerIds ?? []).length).toBeGreaterThan(0);
@@ -259,6 +281,7 @@ describe('perf solver fixtures (numbers only)', () => {
         plain: plain.stats,
         drag: drag.stats,
         blockedDrag: blocked.stats,
+        liveBlockedDrag: liveBlocked.stats,
         workerCloneMedianMs: round3(cloneRun.medianRawMs),
         workerCloneFramePct: framePct(cloneRun.medianRawMs),
       };
@@ -280,5 +303,9 @@ describe('perf solver fixtures (numbers only)', () => {
         2,
       )}\n`,
     );
+    // Asserted after the numbers are written, so a failing run still records them.
+    for (const row of rows.filter((r) => r.entities >= 100)) {
+      expect(row.liveBlockedDrag.medianMs).toBeLessThanOrEqual(LIVE_BLOCKED_MEDIAN_CAP_MS);
+    }
   });
 });
