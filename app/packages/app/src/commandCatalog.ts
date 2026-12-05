@@ -29,6 +29,7 @@ export const COMMAND_CATALOG: readonly CommandEntry[] = [
   { id: 'tool.split', label: 'Split body', shortcut: 'X' },
   { id: 'tool.hatch', label: 'Hatch fill' },
   { id: 'tool.strokeOutline', label: 'Stroke to outline' },
+  { id: 'tool.combineRegions', label: 'Combine regions' },
 
   { id: 'sketch.newOnFace', label: 'New sketch on face', shortcut: 'S' },
   { id: 'tool.measure', label: 'Measure', shortcut: 'M' },

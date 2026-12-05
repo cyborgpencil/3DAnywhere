@@ -108,6 +108,7 @@ export type AppActionId =
   | 'tool.split'
   | 'tool.hatch'
   | 'tool.strokeOutline'
+  | 'tool.combineRegions'
   | 'sketch.newOnFace'
   | 'command.search'
   | 'tool.measure'

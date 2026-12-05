@@ -53,10 +53,10 @@ test.describe('SVG outputs step 3: Hatch fill', () => {
       ).length;
       expect(baselineLineCount).toBe(4);
 
-      // Open Modify flyout (only built tools listed: Hatch fill, Stroke to outline).
+      // Open Modify flyout (only built tools listed: Hatch fill, Stroke to outline, Combine regions).
       await page.getByTestId('rail-modify').click();
       await expect(page.getByTestId('modify-flyout')).toBeVisible();
-      await expect(page.getByTestId('modify-flyout').getByRole('menuitem')).toHaveCount(2);
+      await expect(page.getByTestId('modify-flyout').getByRole('menuitem')).toHaveCount(3);
       await expect(page.getByTestId('modify-hatch')).toHaveText('Hatch fill');
       await page.getByTestId('modify-hatch').click();
 

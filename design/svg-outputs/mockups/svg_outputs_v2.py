@@ -1,5 +1,5 @@
 # SVG outputs: one sketch, many outputs (desktop 1280 x 720). Layers with an intent, Export for machine (laser, pen, drag knife, CNC router),
-# artwork tools (hatch, outline, combine), stroke to outline (07), SVG to extrude, CNC toolpaths and the 2.5D simulation. Guesses SV1-SV22 are in ../README.md.
+# artwork tools (hatch, outline, combine), stroke to outline (07), combine regions (08), SVG to extrude, CNC toolpaths and the 2.5D simulation. Guesses SV1-SV22 are in ../README.md.
 # Usage: python svg_outputs_v2.py, then python ../../mockup-kit/render_v2.py --size 1280x720 --scale 1 svg-out-0*.html
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -110,6 +110,25 @@ f7 = sk_shell('Bracket · Sketch 1 · <b>Stroke to outline</b> · click a line o
               note(400, 470, 1, 'Click a line, arc or path to pick it with everything joined to it (click again to unpick; several allowed). Closed loops give an outer and an inner outline.', 300),
               note(400, 570, 2, 'The turquoise preview is the closed shape of the stroke at the Width. Join and Caps are the corner and end styles; curves become short lines (0.01 mm), capped at 20,000 segments.', 330), on='Modify')
 write(HERE, 'svg-out-07-stroke-outline', f7)
+
+# 08 Combine regions: two picked closed regions become one (Union, Subtract, Intersect), live turquoise preview
+cmb_cv = (f'<svg style="position:absolute;inset:0" width="{W}" height="{H}" fill="none" stroke-linejoin="round">'
+          f'<defs><clipPath id="c1"><rect x="{X(6)}" y="{Y(30)}" width="{40*PPM}" height="{26*PPM}" rx="8"/></clipPath></defs>'
+          f'<rect x="{X(6)}" y="{Y(30)}" width="{40*PPM}" height="{26*PPM}" rx="8" stroke="{RD}" fill="{TQ}" fill-opacity=".10"/>'
+          f'<circle cx="{X(46)}" cy="{Y(17)}" r="{15*PPM}" stroke="{RD}" fill="{TQ}" fill-opacity=".10"/>'
+          f'<path d="M{X(14)} {Y(30)}H{X(38)}A{8*PPM} {8*PPM} 0 0 1 {X(44.2)} {Y(28)}A{15*PPM} {15*PPM} 0 1 1 {X(44.2)} {Y(6)}A{8*PPM} {8*PPM} 0 0 1 {X(38)} {Y(4)}H{X(14)}A{8*PPM} {8*PPM} 0 0 1 {X(6)} {Y(12)}V{Y(22)}A{8*PPM} {8*PPM} 0 0 1 {X(14)} {Y(30)}Z" stroke="{TQ}" stroke-width="2.4"/>'
+          + ''.join(f'<circle cx="{X(cx)}" cy="{Y(cy)}" r="10" fill="#111" stroke="{TQ}" stroke-width="1.5"/>'
+                    f'<text x="{X(cx)}" y="{Y(cy)+4}" fill="{TQ}" font-size="11" font-weight="700" text-anchor="middle" font-family="Inter,sans-serif">{n}</text>'
+                    for n, cx, cy in [(1, 18, 17), (2, 52, 17)])
+          + '</svg>')
+cmb = panel(870, 66, 300, 'Combine regions', '2 regions · Cut',
+            srow('Operation', ['Union', 'Subtract', 'Intersect'], 'Union'), srow('Original', ['Keep', 'Remove'], 'Keep'),
+            srow('Put on', ['Same layer', 'New layer'], 'Same layer'))
+f8 = sk_shell('Bracket · Sketch 1 · <b>Combine regions</b> · click closed regions · Enter applies', cmb_cv, flyout(398, [('offset', 'Offset', 'O'), ('trim', 'Trim', 'T'), ('mirror', 'Mirror', 'M'), ('hatch', 'Hatch fill', ''),
+                   ('outline', 'Stroke to outline', ''), ('combine', 'Combine regions', '')], 'Combine regions'), cmb,
+              note(400, 470, 1, 'Click closed regions to pick them; the badge shows the pick order. Subtract removes every later region from region 1. Holes follow even-odd nesting.', 320),
+              note(400, 570, 2, 'The turquoise outline is the combined shape of the Operation. Enter adds it as closed loops of lines in one undo step; Original Remove deletes the picked regions.', 340), on='Modify')
+write(HERE, 'svg-out-08-combine-regions', f8)
 
 # 04 SVG to extrude: import report gets "Extrude regions", Extrude opens with the regions picked
 ghost = [box(-30, -18, 0, 30, 18, 6)]

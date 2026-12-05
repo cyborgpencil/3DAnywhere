@@ -11,11 +11,9 @@ import {
   type ProjectDocument,
   type SketchEntity,
   type SketchLayer,
-  type SketchLineEntity,
   type SketchNode,
-  type SketchPointEntity,
-  type Vec2Mm,
 } from '@3da/core';
+import { buildClosedLoopEntities, nextUniqueLayerName } from './artworkShared';
 import { extractSketchChains } from './strokeOutlineChains';
 import { generateStrokeOutlines } from './strokeOutlineMath';
 import {
@@ -70,56 +68,6 @@ export function collectRemovableChainEntityIds(
   return [...removableCurves, ...removablePoints];
 }
 
-function nextOutlineLayerName(existing: readonly SketchLayer[]): string {
-  const used = new Set(existing.map((layer) => layer.name.trim().toLowerCase()));
-  if (!used.has(STROKE_NEW_LAYER_NAME.toLowerCase())) return STROKE_NEW_LAYER_NAME;
-  let idx = 2;
-  while (used.has(`${STROKE_NEW_LAYER_NAME.toLowerCase()} ${String(idx)}`)) {
-    idx += 1;
-  }
-  return `${STROKE_NEW_LAYER_NAME} ${String(idx)}`;
-}
-
-function buildClosedLoopEntities(
-  loops: readonly (readonly Vec2Mm[])[],
-  layerId: NodeId,
-  nextId: IdGenerator,
-): SketchEntity[] {
-  const entities: SketchEntity[] = [];
-  for (const loop of loops) {
-    if (loop.length < 3) continue;
-    const pointIds: NodeId[] = [];
-    for (const pt of loop) {
-      const pid = nextId();
-      pointIds.push(pid);
-      const pointEntity: SketchPointEntity = {
-        id: pid,
-        kind: 'point',
-        xMm: pt.x,
-        yMm: pt.y,
-        construction: false,
-        layerId,
-      };
-      entities.push(pointEntity);
-    }
-    for (let i = 0; i < pointIds.length; i += 1) {
-      const startPointId = pointIds[i];
-      const endPointId = pointIds[(i + 1) % pointIds.length];
-      if (!startPointId || !endPointId) continue;
-      const lineEntity: SketchLineEntity = {
-        id: nextId(),
-        kind: 'line',
-        startPointId,
-        endPointId,
-        construction: false,
-        layerId,
-      };
-      entities.push(lineEntity);
-    }
-  }
-  return entities;
-}
-
 export type StrokeOutlineBuildResult = {
   readonly commands: readonly Command[];
   readonly loopCount: number;
@@ -163,7 +111,7 @@ export function buildStrokeOutlineApplyCommands(
     newLayerId = nextId();
     const newLayer: SketchLayer = {
       id: newLayerId,
-      name: nextOutlineLayerName(getSketchLayers(sketch)),
+      name: nextUniqueLayerName(getSketchLayers(sketch), STROKE_NEW_LAYER_NAME),
       color: STROKE_NEW_LAYER_COLOR,
       intent: 'cut',
     };

@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useMemo, useRef, type ReactElement } from 'react';
 import { getSketchNode, type CameraState, type ProjectDocument, type ToolEvent } from '@3da/core';
-import { buildProfileRegions, detectSketchProfiles, findProfileRegionAtPoint } from '@3da/sketch';
 import type { ViewportRect } from '@3da/ui';
 import type { ShowToast } from '../files/projectFileActions';
 import type { AppRuntime } from '../runtime';
 import type { CustomNumberPadBridge, useNumberPadControls } from '../useSketchNumberPad';
+import {
+  prepareArtworkToolOpen,
+  togglePickedSketchRegionAtTap,
+  useArtworkDraftState,
+} from './artworkSessionHelpers';
 import { getLoadedHatchFeature, loadHatchFeature, type HatchFeatureModule } from './hatchLoader';
 import { createHatchNumberPadBridge, type HatchDraft } from './hatchNumberPad';
 import { LazyHatchChrome } from './LazyHatchChrome';
@@ -61,26 +65,6 @@ function commitHatchWithModule(
   showToast(`Hatch fill · ${String(result.segmentCount)} lines added`);
 }
 
-function togglePickedRegionAtTap(
-  runtime: AppRuntime,
-  curr: HatchDraft,
-  event: ToolEvent,
-  updateDraft: (patch: Partial<HatchDraft>) => void,
-): boolean {
-  if (event.kind !== 'tap') return false;
-  const sketch = getSketchNode(runtime.store.getDocument(), curr.sketchId);
-  if (!sketch) return true;
-  const regions = buildProfileRegions(detectSketchProfiles(sketch).profiles);
-  const hit = findProfileRegionAtPoint(runtime.projectToSketch(event.position), regions);
-  if (!hit) return true;
-  const hitId = hit.outer.id;
-  const nextPicked = curr.pickedRegionIds.includes(hitId)
-    ? curr.pickedRegionIds.filter((id) => id !== hitId)
-    : [...curr.pickedRegionIds, hitId];
-  updateDraft({ pickedRegionIds: nextPicked });
-  return true;
-}
-
 function useHatchActions(deps: {
   readonly runtime: AppRuntime;
   readonly showToast: ShowToast;
@@ -93,16 +77,14 @@ function useHatchActions(deps: {
   const applyingRef = useRef(false);
 
   const openHatch = useCallback(() => {
-    const sketchId = runtime.store.getDocument().activeSketchId;
-    if (!sketchId) {
-      showToast('Open a sketch before using Hatch fill.', 'warn');
-      return;
-    }
-    void loadHatchFeature().catch(() => undefined);
-    onBeforeOpen();
-    runtime.toolManager.deactivate({ force: 'discard' });
-    runtime.sketchSelection.clear();
-    runtime.idleNodeController.clearSelection();
+    const sketchId = prepareArtworkToolOpen({
+      runtime,
+      preload: loadHatchFeature,
+      missingSketchMessage: 'Open a sketch before using Hatch fill.',
+      showToast,
+      onBeforeOpen,
+    });
+    if (!sketchId) return;
     const next = createInitialHatchDraft(sketchId);
     draftRef.current = next;
     setDraft(next);
@@ -184,31 +166,6 @@ function buildHatchChromeElement(deps: {
   );
 }
 
-function useHatchDraftState(activeSketchId: string | null) {
-  const [draft, setDraft] = useState<HatchDraft | null>(null);
-  const draftRef = useRef<HatchDraft | null>(null);
-  const [canApply, setCanApply] = useState(false);
-
-  const clear = useCallback(() => {
-    draftRef.current = null;
-    setDraft(null);
-    setCanApply(false);
-  }, []);
-  useEffect(() => {
-    if (draft && activeSketchId !== draft.sketchId) clear();
-  }, [activeSketchId, clear, draft]);
-
-  const updateDraft = useCallback((patch: Partial<HatchDraft>) => {
-    const curr = draftRef.current;
-    if (!curr) return;
-    const next: HatchDraft = { ...curr, ...patch };
-    draftRef.current = next;
-    setDraft(next);
-  }, []);
-
-  return { draft, setDraft, draftRef, canApply, setCanApply, clear, updateDraft };
-}
-
 /** Eager session controller for Modify > Hatch fill; UI and math load lazily via hatchLoader. */
 export function useHatchSession(deps: {
   readonly runtime: AppRuntime;
@@ -220,7 +177,7 @@ export function useHatchSession(deps: {
 }): HatchSession {
   const { runtime, doc, camera, viewport, showToast, onBeforeOpen } = deps;
   const { draft, setDraft, draftRef, canApply, setCanApply, clear, updateDraft } =
-    useHatchDraftState(doc.activeSketchId);
+    useArtworkDraftState<HatchDraft>(doc.activeSketchId);
   const { openHatch, applyHatch } = useHatchActions({
     runtime,
     showToast,
@@ -237,7 +194,7 @@ export function useHatchSession(deps: {
   const onTap = useCallback(
     (event: ToolEvent): boolean =>
       draftRef.current
-        ? togglePickedRegionAtTap(runtime, draftRef.current, event, updateDraft)
+        ? togglePickedSketchRegionAtTap(runtime, draftRef.current, event, updateDraft)
         : false,
     [draftRef, runtime, updateDraft],
   );

@@ -75,6 +75,7 @@ export type SketchScreenProps = Omit<
   readonly filletHint?: string | undefined;
   readonly hatchOpen?: boolean | undefined;
   readonly strokeOutlineOpen?: boolean | undefined;
+  readonly combineRegionsOpen?: boolean | undefined;
 
   /** Extrude is the active tool (panel open). Defaults to `extrudeOpen`. */
   readonly extrudeToolActive?: boolean | undefined;
@@ -188,6 +189,7 @@ export type SketchScreenProps = Omit<
   readonly constructActive?: boolean | undefined;
   readonly onOpenHatch?: (() => void) | undefined;
   readonly onOpenStrokeOutline?: (() => void) | undefined;
+  readonly onOpenCombineRegions?: (() => void) | undefined;
   readonly onMeasure?: (() => void) | undefined;
   readonly measureActive?: boolean | undefined;
   readonly moveUi?: MoveUiChromeState | undefined;

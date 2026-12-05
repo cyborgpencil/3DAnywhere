@@ -90,3 +90,27 @@ export {
 } from './strokeOutlineCommands';
 export { StrokeOutlinePanel, type StrokeOutlinePanelProps } from './StrokeOutlinePanel';
 export { StrokeOutlineOverlay, type StrokeOutlineOverlayProps } from './StrokeOutlineOverlay';
+export {
+  COMBINE_FLATTEN_TOLERANCE_MM,
+  COMBINE_MAX_SEGMENTS,
+  COMBINE_NEW_LAYER_COLOR,
+  COMBINE_NEW_LAYER_NAME,
+  type CombineLayerTarget,
+  type CombineOperation,
+  type CombineOriginalMode,
+  type CombineRegionsOptions,
+  type CombineRegionsResult,
+} from './combineRegionsTypes';
+export {
+  combineProfileRegions,
+  computeRegionBadgeAnchorMm,
+  formatCombineRegionsSubtitle,
+  regionToPathsD,
+} from './combineRegionsMath';
+export {
+  applyCombineRegions,
+  buildCombineRegionsApplyCommands,
+  type CombineRegionsBuildResult,
+} from './combineRegionsCommands';
+export { CombineRegionsPanel, type CombineRegionsPanelProps } from './CombineRegionsPanel';
+export { CombineRegionsOverlay, type CombineRegionsOverlayProps } from './CombineRegionsOverlay';

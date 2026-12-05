@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useMemo, useRef, type ReactElement } from 'react';
 import { getSketchNode, type CameraState, type ProjectDocument, type ToolEvent } from '@3da/core';
 import type { ViewportRect } from '@3da/ui';
 import type { ShowToast } from '../files/projectFileActions';
 import type { AppRuntime } from '../runtime';
 import { CANVAS_PX_PER_MM } from '../sketchProjection';
 import type { CustomNumberPadBridge, useNumberPadControls } from '../useSketchNumberPad';
+import { prepareArtworkToolOpen, useArtworkDraftState } from './artworkSessionHelpers';
 import { LazyStrokeOutlineChrome } from './LazyStrokeOutlineChrome';
 import {
   getLoadedStrokeOutlineFeature,
@@ -102,16 +103,14 @@ function useStrokeOutlineActions(deps: {
   const applyingRef = useRef(false);
 
   const openStrokeOutline = useCallback(() => {
-    const sketchId = runtime.store.getDocument().activeSketchId;
-    if (!sketchId) {
-      showToast('Open a sketch before using Stroke to outline.', 'warn');
-      return;
-    }
-    void loadStrokeOutlineFeature().catch(() => undefined);
-    onBeforeOpen();
-    runtime.toolManager.deactivate({ force: 'discard' });
-    runtime.sketchSelection.clear();
-    runtime.idleNodeController.clearSelection();
+    const sketchId = prepareArtworkToolOpen({
+      runtime,
+      preload: loadStrokeOutlineFeature,
+      missingSketchMessage: 'Open a sketch before using Stroke to outline.',
+      showToast,
+      onBeforeOpen,
+    });
+    if (!sketchId) return;
     const next = createInitialStrokeOutlineDraft(sketchId);
     draftRef.current = next;
     setDraft(next);
@@ -194,31 +193,6 @@ function buildStrokeOutlineChromeElement(deps: {
   );
 }
 
-function useStrokeOutlineDraftState(activeSketchId: string | null) {
-  const [draft, setDraft] = useState<StrokeOutlineDraft | null>(null);
-  const draftRef = useRef<StrokeOutlineDraft | null>(null);
-  const [canApply, setCanApply] = useState(false);
-
-  const clear = useCallback(() => {
-    draftRef.current = null;
-    setDraft(null);
-    setCanApply(false);
-  }, []);
-  useEffect(() => {
-    if (draft && activeSketchId !== draft.sketchId) clear();
-  }, [activeSketchId, clear, draft]);
-
-  const updateDraft = useCallback((patch: Partial<StrokeOutlineDraft>) => {
-    const curr = draftRef.current;
-    if (!curr) return;
-    const next: StrokeOutlineDraft = { ...curr, ...patch };
-    draftRef.current = next;
-    setDraft(next);
-  }, []);
-
-  return { draft, setDraft, draftRef, canApply, setCanApply, clear, updateDraft };
-}
-
 /** Eager session controller for Modify > Stroke to outline; UI and math load lazily. */
 export function useStrokeOutlineSession(deps: {
   readonly runtime: AppRuntime;
@@ -230,7 +204,7 @@ export function useStrokeOutlineSession(deps: {
 }): StrokeOutlineSession {
   const { runtime, doc, camera, viewport, showToast, onBeforeOpen } = deps;
   const { draft, setDraft, draftRef, canApply, setCanApply, clear, updateDraft } =
-    useStrokeOutlineDraftState(doc.activeSketchId);
+    useArtworkDraftState<StrokeOutlineDraft>(doc.activeSketchId);
   const { openStrokeOutline, applyStrokeOutline } = useStrokeOutlineActions({
     runtime,
     showToast,

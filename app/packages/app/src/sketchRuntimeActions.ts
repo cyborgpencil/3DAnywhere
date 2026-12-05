@@ -11,6 +11,7 @@ import { type OpenMenuKind } from '@3da/ui';
 import { type LookAtSolid } from '../../features/view-cube/src/index';
 import { runSvgShortcut } from './files/svgSession';
 import { ACTION_TO_TOOL_ID, type AppRuntime } from './runtime';
+import type { ArtworkToolActionId } from './machine/artworkSessions';
 import { applyClusterZoom, applyFitAll, applyToggleProjection } from './sketchViewCubeHandlers';
 import { canShrinkOnEmptyTap, isSessionReadyToApply } from './sketchViewModel';
 import { type PendingLeave } from './useSketchNumberPad';
@@ -47,10 +48,8 @@ type RuntimeActionHookDeps = {
   readonly canApplyMove?: boolean | undefined;
   readonly splitOpen?: boolean | undefined;
   readonly canApplySplit?: boolean | undefined;
-  readonly hatchOpen?: boolean | undefined;
-  readonly canApplyHatch?: boolean | undefined;
-  readonly strokeOutlineOpen?: boolean | undefined;
-  readonly canApplyStrokeOutline?: boolean | undefined;
+  readonly artworkOpen?: boolean | undefined;
+  readonly canApplyArtwork?: boolean | undefined;
   readonly hasSelectedConstraint: boolean;
   readonly paramValues: Readonly<Record<string, ParamFieldState>>;
   readonly preview: PreviewGeometry | null;
@@ -88,12 +87,9 @@ type RuntimeActionHookDeps = {
   readonly applySplit?: (() => void) | undefined;
   readonly cancelSplit?: (() => void) | undefined;
   readonly onSplitTap?: (() => void) | undefined;
-  readonly applyHatch?: (() => void) | undefined;
-  readonly cancelHatch?: (() => boolean) | undefined;
-  readonly onOpenHatch?: (() => void) | undefined;
-  readonly applyStrokeOutline?: (() => void) | undefined;
-  readonly cancelStrokeOutline?: (() => boolean) | undefined;
-  readonly onOpenStrokeOutline?: (() => void) | undefined;
+  readonly applyArtwork?: (() => void) | undefined;
+  readonly cancelArtwork?: (() => boolean) | undefined;
+  readonly onOpenArtworkTool?: ((action: ArtworkToolActionId) => void) | undefined;
   readonly requestLeaveOrSwitch: (toolId: string | null) => void;
   readonly handleApply: () => void;
   readonly handleCancel: () => void;
@@ -130,8 +126,7 @@ function handleEscapeAction(deps: RuntimeActionHookDeps): boolean {
   else if (deps.holeOpen) deps.cancelHole?.();
   else if (deps.filletOpen) deps.cancelFillet?.();
   else if (deps.moveOpen) deps.cancelMove?.();
-  else if (deps.hatchOpen) deps.cancelHatch?.();
-  else if (deps.strokeOutlineOpen) deps.cancelStrokeOutline?.();
+  else if (deps.artworkOpen) deps.cancelArtwork?.();
   else if (deps.machineExportOpen) deps.onCloseMachineExport?.();
   else if (deps.hasSelectedConstraint) deps.clearConstraintSelection();
   else if (deps.openMenu !== 'none') deps.setOpenMenu('none');
@@ -202,14 +197,9 @@ function handleSessionApplyAction(deps: RuntimeActionHookDeps): boolean {
     deps.applyMove?.();
     return true;
   }
-  if (deps.hatchOpen) {
-    if (!deps.canApplyHatch) return false;
-    deps.applyHatch?.();
-    return true;
-  }
-  if (deps.strokeOutlineOpen) {
-    if (!deps.canApplyStrokeOutline) return false;
-    deps.applyStrokeOutline?.();
+  if (deps.artworkOpen) {
+    if (!deps.canApplyArtwork) return false;
+    deps.applyArtwork?.();
     return true;
   }
   if (
@@ -231,8 +221,7 @@ function handleSessionCancelAction(deps: RuntimeActionHookDeps): boolean {
   else if (deps.holeOpen) deps.cancelHole?.();
   else if (deps.filletOpen) deps.cancelFillet?.();
   else if (deps.moveOpen) deps.cancelMove?.();
-  else if (deps.hatchOpen) deps.cancelHatch?.();
-  else if (deps.strokeOutlineOpen) deps.cancelStrokeOutline?.();
+  else if (deps.artworkOpen) deps.cancelArtwork?.();
   else if (deps.activeTool !== null) deps.handleCancel();
   else return false;
   return true;
@@ -331,12 +320,12 @@ function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
     deps.onOpenMachineExport?.();
     return true;
   }
-  if (action === 'tool.hatch') {
-    deps.onOpenHatch?.();
-    return true;
-  }
-  if (action === 'tool.strokeOutline') {
-    deps.onOpenStrokeOutline?.();
+  if (
+    action === 'tool.hatch' ||
+    action === 'tool.strokeOutline' ||
+    action === 'tool.combineRegions'
+  ) {
+    deps.onOpenArtworkTool?.(action);
     return true;
   }
   if (action === 'svg.import' || action === 'svg.export') return runSvgShortcut(action);

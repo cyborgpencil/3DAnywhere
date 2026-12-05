@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import type { NodeId, Point2D, SketchNode, Vec2Mm } from '@3da/core';
 import type { ProfileRegion } from '@3da/sketch';
-import { flattenProfileRingMm } from './hatchMath';
+import { regionToSvgPath } from './artworkShared';
 import type { HatchSegmentMm } from './hatchTypes';
 import './hatch.css';
 
@@ -16,27 +16,6 @@ export type HatchOverlayProps = {
   readonly exceededCap: boolean;
   readonly toScreen: (ptMm: Vec2Mm) => Point2D;
 };
-
-function ringToSvgPath(ring: readonly Vec2Mm[], toScreen: (ptMm: Vec2Mm) => Point2D): string {
-  if (ring.length === 0) return '';
-  const cmds = ring.map((pt, idx) => {
-    const px = toScreen(pt);
-    return `${idx === 0 ? 'M' : 'L'}${px.x.toFixed(1)} ${px.y.toFixed(1)}`;
-  });
-  return `${cmds.join('')}Z`;
-}
-
-function regionToSvgPath(
-  sketch: SketchNode,
-  region: ProfileRegion,
-  toScreen: (ptMm: Vec2Mm) => Point2D,
-): string {
-  const outer = ringToSvgPath(flattenProfileRingMm(sketch, region.outer), toScreen);
-  const holes = region.holes
-    .map((hole) => ringToSvgPath(flattenProfileRingMm(sketch, hole), toScreen))
-    .join(' ');
-  return holes === '' ? outer : `${outer} ${holes}`;
-}
 
 function segmentsToSvgPath(
   segments: readonly HatchSegmentMm[],

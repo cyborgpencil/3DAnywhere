@@ -6,31 +6,42 @@ import {
   type KeyboardEvent,
   type ReactElement,
 } from 'react';
-import { UiIcon } from '../components/Icons';
+import { UiIcon, type UiIconName } from '../components/Icons';
 
 export type ModifyFlyoutProps = {
   readonly hatchOpen: boolean;
   readonly strokeOutlineOpen?: boolean | undefined;
+  readonly combineRegionsOpen?: boolean | undefined;
   readonly onSelectHatch: () => void;
   readonly onSelectStrokeOutline?: (() => void) | undefined;
+  readonly onSelectCombineRegions?: (() => void) | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
+};
+
+type FlyoutEntry = {
+  readonly key: string;
+  readonly label: string;
+  readonly icon: UiIconName;
+  readonly testId: string;
+  readonly active: boolean;
+  readonly onChoose: () => void;
 };
 
 function useFlyoutState(
   onSelectHatch: () => void,
   onSelectStrokeOutline?: () => void,
+  onSelectCombineRegions?: () => void,
   onButtonHint?: (hint: string | null) => void,
 ) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState({ left: 82, top: 398 });
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const hatchItemRef = useRef<HTMLButtonElement>(null);
-  const strokeOutlineItemRef = useRef<HTMLButtonElement>(null);
+  const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
     if (!open) return undefined;
-    hatchItemRef.current?.focus();
+    itemRefs.current[0]?.focus();
     const onDown = (e: PointerEvent): void => {
       if (rootRef.current && e.target instanceof Node && !rootRef.current.contains(e.target)) {
         setOpen(false);
@@ -53,42 +64,40 @@ function useFlyoutState(
     if (refocus) triggerRef.current?.focus();
   }, []);
 
-  const chooseHatch = useCallback(() => {
-    setOpen(false);
-    onButtonHint?.(null);
-    onSelectHatch();
-  }, [onButtonHint, onSelectHatch]);
-
-  const chooseStrokeOutline = useCallback(() => {
-    setOpen(false);
-    onButtonHint?.(null);
-    onSelectStrokeOutline?.();
-  }, [onButtonHint, onSelectStrokeOutline]);
+  const choose = useCallback(
+    (cb?: () => void) => {
+      setOpen(false);
+      onButtonHint?.(null);
+      cb?.();
+    },
+    [onButtonHint],
+  );
 
   return {
     open,
     pos,
     rootRef,
     triggerRef,
-    hatchItemRef,
-    strokeOutlineItemRef,
+    itemRefs,
     openMenu,
     closeMenu,
-    chooseHatch,
-    chooseStrokeOutline,
+    chooseHatch: useCallback(() => {
+      choose(onSelectHatch);
+    }, [choose, onSelectHatch]),
+    chooseStrokeOutline: useCallback(() => {
+      choose(onSelectStrokeOutline);
+    }, [choose, onSelectStrokeOutline]),
+    chooseCombineRegions: useCallback(() => {
+      choose(onSelectCombineRegions);
+    }, [choose, onSelectCombineRegions]),
   };
 }
 
 function ModifyFlyoutMenu(props: {
   readonly pos: { readonly left: number; readonly top: number };
-  readonly hatchOpen: boolean;
-  readonly strokeOutlineOpen: boolean;
-  readonly hasStrokeOutline: boolean;
-  readonly hatchItemRef: { readonly current: HTMLButtonElement | null };
-  readonly strokeOutlineItemRef: { readonly current: HTMLButtonElement | null };
+  readonly entries: readonly FlyoutEntry[];
+  readonly itemRefs: { readonly current: (HTMLButtonElement | null)[] };
   readonly onClose: (refocus: boolean) => void;
-  readonly onChooseHatch: () => void;
-  readonly onChooseStrokeOutline: () => void;
 }): ReactElement {
   const onMenuKey = (e: KeyboardEvent<HTMLDivElement>): void => {
     if (e.key === 'Escape') {
@@ -101,9 +110,9 @@ function ModifyFlyoutMenu(props: {
       props.onClose(false);
       return;
     }
-    const items = [props.hatchItemRef.current, props.strokeOutlineItemRef.current].filter(
-      (el): el is HTMLButtonElement => el !== null,
-    );
+    const items = props.itemRefs.current
+      .slice(0, props.entries.length)
+      .filter((el): el is HTMLButtonElement => el !== null);
     if (items.length <= 1) return;
     const idx = items.indexOf(e.target as HTMLButtonElement);
     if (e.key === 'ArrowDown') {
@@ -120,6 +129,7 @@ function ModifyFlyoutMenu(props: {
       items[items.length - 1]?.focus();
     }
   };
+
   return (
     <div
       className="rail-flyout__menu"
@@ -129,32 +139,61 @@ function ModifyFlyoutMenu(props: {
       style={{ left: props.pos.left, top: props.pos.top }}
       onKeyDown={onMenuKey}
     >
-      <button
-        ref={props.hatchItemRef}
-        type="button"
-        role="menuitem"
-        className={`rail-flyout__item${props.hatchOpen ? ' rail-flyout__item--on' : ''}`}
-        data-testid="modify-hatch"
-        onClick={props.onChooseHatch}
-      >
-        <UiIcon name="hatch" size={18} />
-        <span>Hatch fill</span>
-      </button>
-      {props.hasStrokeOutline ? (
+      {props.entries.map((entry, idx) => (
         <button
-          ref={props.strokeOutlineItemRef}
+          key={entry.key}
+          ref={(el) => {
+            props.itemRefs.current[idx] = el;
+          }}
           type="button"
           role="menuitem"
-          className={`rail-flyout__item${props.strokeOutlineOpen ? ' rail-flyout__item--on' : ''}`}
-          data-testid="modify-stroke-outline"
-          onClick={props.onChooseStrokeOutline}
+          className={`rail-flyout__item${entry.active ? ' rail-flyout__item--on' : ''}`}
+          data-testid={entry.testId}
+          onClick={entry.onChoose}
         >
-          <UiIcon name="strokeOutline" size={18} />
-          <span>Stroke to outline</span>
+          <UiIcon name={entry.icon} size={18} />
+          <span>{entry.label}</span>
         </button>
-      ) : null}
+      ))}
     </div>
   );
+}
+
+function buildModifyFlyoutEntries(
+  props: ModifyFlyoutProps,
+  fly: ReturnType<typeof useFlyoutState>,
+): FlyoutEntry[] {
+  const entries: FlyoutEntry[] = [
+    {
+      key: 'hatch',
+      label: 'Hatch fill',
+      icon: 'hatch',
+      testId: 'modify-hatch',
+      active: props.hatchOpen,
+      onChoose: fly.chooseHatch,
+    },
+  ];
+  if (props.onSelectStrokeOutline) {
+    entries.push({
+      key: 'stroke-outline',
+      label: 'Stroke to outline',
+      icon: 'strokeOutline',
+      testId: 'modify-stroke-outline',
+      active: Boolean(props.strokeOutlineOpen),
+      onChoose: fly.chooseStrokeOutline,
+    });
+  }
+  if (props.onSelectCombineRegions) {
+    entries.push({
+      key: 'combine-regions',
+      label: 'Combine regions',
+      icon: 'boolean',
+      testId: 'modify-combine-regions',
+      active: Boolean(props.combineRegionsOpen),
+      onChoose: fly.chooseCombineRegions,
+    });
+  }
+  return entries;
 }
 
 /** Sketch left-rail Modify button with flyout menu listing built Modify/artwork tools. */
@@ -162,23 +201,32 @@ export function ModifyFlyout(props: ModifyFlyoutProps): ReactElement {
   const {
     hatchOpen,
     strokeOutlineOpen = false,
+    combineRegionsOpen = false,
     onSelectHatch,
     onSelectStrokeOutline,
+    onSelectCombineRegions,
     onButtonHint,
   } = props;
-  const fly = useFlyoutState(onSelectHatch, onSelectStrokeOutline, onButtonHint);
+  const fly = useFlyoutState(
+    onSelectHatch,
+    onSelectStrokeOutline,
+    onSelectCombineRegions,
+    onButtonHint,
+  );
   const showHint = (): void => {
     onButtonHint?.('Modify');
   };
   const hideHint = (): void => {
     onButtonHint?.(null);
   };
+  const entries = buildModifyFlyoutEntries(props, fly);
+
   return (
     <div className="rb-slot" ref={fly.rootRef}>
       <button
         ref={fly.triggerRef}
         type="button"
-        className={`rb${fly.open || hatchOpen || strokeOutlineOpen ? ' rb--active' : ''}`}
+        className={`rb${fly.open || hatchOpen || strokeOutlineOpen || combineRegionsOpen ? ' rb--active' : ''}`}
         data-testid="rail-modify"
         data-tooltip="Modify"
         aria-label="Modify"
@@ -210,14 +258,9 @@ export function ModifyFlyout(props: ModifyFlyoutProps): ReactElement {
       {fly.open ? (
         <ModifyFlyoutMenu
           pos={fly.pos}
-          hatchOpen={hatchOpen}
-          strokeOutlineOpen={strokeOutlineOpen}
-          hasStrokeOutline={Boolean(onSelectStrokeOutline)}
-          hatchItemRef={fly.hatchItemRef}
-          strokeOutlineItemRef={fly.strokeOutlineItemRef}
+          entries={entries}
+          itemRefs={fly.itemRefs}
           onClose={fly.closeMenu}
-          onChooseHatch={fly.chooseHatch}
-          onChooseStrokeOutline={fly.chooseStrokeOutline}
         />
       ) : null}
     </div>

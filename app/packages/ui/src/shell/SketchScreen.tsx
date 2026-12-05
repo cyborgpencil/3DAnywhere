@@ -67,6 +67,7 @@ function renderStatusPill(props: SketchScreenProps): ReactElement {
       moveHint={props.moveUi?.hint}
       hatchOpen={props.hatchOpen}
       strokeOutlineOpen={props.strokeOutlineOpen}
+      combineRegionsOpen={props.combineRegionsOpen}
       hint={props.hint}
       toast={props.toast}
       hoverHint={props.buttonHint}
@@ -107,6 +108,8 @@ function SketchScreenRails(props: SketchScreenProps): ReactElement {
         onOpenHatch={props.onOpenHatch}
         strokeOutlineOpen={props.strokeOutlineOpen}
         onOpenStrokeOutline={props.onOpenStrokeOutline}
+        combineRegionsOpen={props.combineRegionsOpen}
+        onOpenCombineRegions={props.onOpenCombineRegions}
         onExtrudeTap={props.onExtrudeTap}
         onRevolveTap={props.onRevolveTap}
         onSplitTap={props.onSplitTap}

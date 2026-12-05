@@ -104,8 +104,7 @@ function useUiBridgesAndBackNav(deps: {
     step2.effectiveEditingDim?.dimId,
     uiState.openMenu,
     rt.toolSnapshot.activeToolId,
-    artwork.hatch.open,
-    artwork.strokeOutline.open,
+    artwork.activeScopeKey,
   );
   const pad = useNumberPadControls(
     runtime,

@@ -1,11 +1,16 @@
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactElement } from 'react';
-import type { CameraState, NodeId, ProjectDocument, SketchNode } from '@3da/core';
+import { useEffect, useMemo, useSyncExternalStore, type ReactElement } from 'react';
+import type { CameraState, ProjectDocument, SketchNode } from '@3da/core';
 import { buildProfileRegions, detectSketchProfiles, findProfileRegionAtPoint } from '@3da/sketch';
 import type { NumberPadKey, NumberPadState, ViewportRect } from '@3da/ui';
 import type { ShowToast } from '../files/projectFileActions';
 import { createOverlayProjector } from '../overlayProjector';
 import type { AppRuntime } from '../runtime';
 import { getActivePlaneFrame } from '../sketchProjection';
+import {
+  resolveRegionsInPickOrder,
+  useLazyFeatureModule,
+  type LazyFeatureLoader,
+} from './artworkSessionHelpers';
 import { getLoadedHatchFeature, loadHatchFeature, type HatchFeatureModule } from './hatchLoader';
 import { isHatchPadInvalid, type HatchDraft } from './hatchNumberPad';
 
@@ -31,29 +36,10 @@ export type LazyHatchChromeProps = {
   readonly onCanApplyChange: (canApply: boolean) => void;
 };
 
-function useLazyHatchModule(showToast: ShowToast, onCancel: () => void): HatchFeatureModule | null {
-  const [mod, setMod] = useState<HatchFeatureModule | null>(() => getLoadedHatchFeature());
-  useEffect(() => {
-    let alive = true;
-    if (!mod) {
-      void loadHatchFeature().then(
-        (loaded) => {
-          if (alive) setMod(loaded);
-        },
-        () => {
-          if (alive) {
-            showToast('Hatch fill tool could not be loaded.', 'warn');
-            onCancel();
-          }
-        },
-      );
-    }
-    return () => {
-      alive = false;
-    };
-  }, [mod, onCancel, showToast]);
-  return mod;
-}
+const hatchLoader: LazyFeatureLoader<HatchFeatureModule> = {
+  load: loadHatchFeature,
+  getLoaded: getLoadedHatchFeature,
+};
 
 function useHatchPreviewState(
   runtime: AppRuntime,
@@ -67,10 +53,10 @@ function useHatchPreviewState(
     () => buildProfileRegions(detectSketchProfiles(sketch).profiles),
     [sketch],
   );
-  const pickedRegions = useMemo(() => {
-    const pickedSet = new Set<NodeId>(draft.pickedRegionIds);
-    return regions.filter((region) => pickedSet.has(region.outer.id));
-  }, [draft.pickedRegionIds, regions]);
+  const pickedRegions = useMemo(
+    () => resolveRegionsInPickOrder(regions, draft.pickedRegionIds),
+    [draft.pickedRegionIds, regions],
+  );
   const hoveredRegionId = useMemo(() => {
     if (!counts.lastHoverMm) return null;
     return findProfileRegionAtPoint(counts.lastHoverMm, regions)?.outer.id ?? null;
@@ -98,7 +84,12 @@ function useHatchPreviewState(
 /** Loads the lazy Hatch fill chunk on demand and renders the canvas overlay + panel. */
 export function LazyHatchChrome(props: LazyHatchChromeProps): ReactElement | null {
   const { runtime, doc, sketch, camera, viewport, draft, padState, onCanApplyChange } = props;
-  const mod = useLazyHatchModule(props.showToast, props.onCancel);
+  const mod = useLazyFeatureModule(
+    hatchLoader,
+    'Hatch fill tool could not be loaded.',
+    props.showToast,
+    props.onCancel,
+  );
   const { regions, pickedRegions, hoveredRegionId, generation, canApply } = useHatchPreviewState(
     runtime,
     sketch,

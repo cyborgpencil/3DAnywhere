@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactElement } from 'react';
+import { useEffect, useMemo, useSyncExternalStore, type ReactElement } from 'react';
 import type { CameraState, ProjectDocument, SketchNode } from '@3da/core';
 import type { NumberPadKey, NumberPadState, ViewportRect } from '@3da/ui';
 import type { ShowToast } from '../files/projectFileActions';
 import { createOverlayProjector } from '../overlayProjector';
 import type { AppRuntime } from '../runtime';
 import { CANVAS_PX_PER_MM, getActivePlaneFrame } from '../sketchProjection';
+import { useLazyFeatureModule, type LazyFeatureLoader } from './artworkSessionHelpers';
 import {
   getLoadedStrokeOutlineFeature,
   loadStrokeOutlineFeature,
@@ -34,34 +35,10 @@ export type LazyStrokeOutlineChromeProps = {
   readonly onCanApplyChange: (canApply: boolean) => void;
 };
 
-function useLazyStrokeOutlineModule(
-  showToast: ShowToast,
-  onCancel: () => void,
-): StrokeOutlineFeatureModule | null {
-  const [mod, setMod] = useState<StrokeOutlineFeatureModule | null>(() =>
-    getLoadedStrokeOutlineFeature(),
-  );
-  useEffect(() => {
-    let alive = true;
-    if (!mod) {
-      void loadStrokeOutlineFeature().then(
-        (loaded) => {
-          if (alive) setMod(loaded);
-        },
-        () => {
-          if (alive) {
-            showToast('Stroke to outline tool could not be loaded.', 'warn');
-            onCancel();
-          }
-        },
-      );
-    }
-    return () => {
-      alive = false;
-    };
-  }, [mod, onCancel, showToast]);
-  return mod;
-}
+const strokeOutlineLoader: LazyFeatureLoader<StrokeOutlineFeatureModule> = {
+  load: loadStrokeOutlineFeature,
+  getLoaded: getLoadedStrokeOutlineFeature,
+};
 
 function useStrokeOutlinePreviewState(
   runtime: AppRuntime,
@@ -107,7 +84,12 @@ function useStrokeOutlinePreviewState(
 /** Loads the lazy Stroke to outline chunk on demand and renders overlay + panel. */
 export function LazyStrokeOutlineChrome(props: LazyStrokeOutlineChromeProps): ReactElement | null {
   const { runtime, doc, sketch, camera, viewport, draft, padState, onCanApplyChange } = props;
-  const mod = useLazyStrokeOutlineModule(props.showToast, props.onCancel);
+  const mod = useLazyFeatureModule(
+    strokeOutlineLoader,
+    'Stroke to outline tool could not be loaded.',
+    props.showToast,
+    props.onCancel,
+  );
   const { chains, pickedChains, hoveredChainId, generation, canApply } =
     useStrokeOutlinePreviewState(runtime, sketch, camera.zoom, draft, mod, padState);
   useEffect(() => {

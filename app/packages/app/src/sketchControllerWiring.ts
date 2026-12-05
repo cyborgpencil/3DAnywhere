@@ -36,8 +36,7 @@ export function dialogScopeKeyFor(
   editingDimId: NodeId | undefined,
   openMenu: OpenMenuKind,
   activeToolId: string | null,
-  hatchOpen = false,
-  strokeOutlineOpen = false,
+  artworkScopeKey: string | null = null,
 ): string {
   if (modelUi.extrudeOpen) return 'extrude';
   if (modelUi.revolveOpen) return 'revolve';
@@ -45,8 +44,7 @@ export function dialogScopeKeyFor(
   if (modelUi.holeOpen) return 'hole';
   if (modelUi.fillet.draft) return `fillet:${modelUi.fillet.draft.mode}`;
   if (modelUi.moveGizmo.open || moveOpen) return 'move';
-  if (hatchOpen) return 'hatch';
-  if (strokeOutlineOpen) return 'stroke-outline';
+  if (artworkScopeKey) return artworkScopeKey;
   if (editingDimId) return `dim:${editingDimId}`;
   if (openMenu === 'snap') return 'snap';
   return activeToolId ?? 'none';

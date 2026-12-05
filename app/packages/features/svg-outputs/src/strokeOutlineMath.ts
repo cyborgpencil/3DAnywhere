@@ -1,6 +1,6 @@
 import { EndType, JoinType, inflatePathsD, type PathD } from 'clipper2-ts';
 import type { Vec2Mm } from '@3da/core';
-import { roundCoordMm } from '@3da/sketch';
+import { cleanClipperLoop, CLIPPER_PRECISION_DIGITS } from './clipperHelpers';
 import {
   STROKE_DEFAULT_WIDTH_MM,
   STROKE_FLATTEN_TOLERANCE_MM,
@@ -14,9 +14,6 @@ import {
   type StrokeOutlineGenerationResult,
   type StrokeOutlineOptions,
 } from './strokeOutlineTypes';
-
-const CLIPPER_PRECISION_DIGITS = 4;
-const DUPLICATE_EPS_MM = 1e-6;
 
 /** Clamps stroke width to the 0.05 mm minimum. */
 export function clampStrokeWidthMm(widthMm: number): number {
@@ -34,23 +31,6 @@ function mapCapEndType(caps: StrokeCapStyle): EndType {
   if (caps === 'round') return EndType.Round;
   if (caps === 'square') return EndType.Square;
   return EndType.Butt;
-}
-
-function cleanOutputLoop(raw: PathD): readonly Vec2Mm[] {
-  const cleaned: Vec2Mm[] = [];
-  for (const pt of raw) {
-    const next = { x: roundCoordMm(pt.x), y: roundCoordMm(pt.y) };
-    const prev = cleaned[cleaned.length - 1];
-    if (prev && Math.hypot(next.x - prev.x, next.y - prev.y) <= DUPLICATE_EPS_MM) continue;
-    cleaned.push(next);
-  }
-  while (cleaned.length >= 2) {
-    const first = cleaned[0];
-    const last = cleaned[cleaned.length - 1];
-    if (!first || !last || Math.hypot(last.x - first.x, last.y - first.y) > DUPLICATE_EPS_MM) break;
-    cleaned.pop();
-  }
-  return cleaned;
 }
 
 /** Offsets picked open and closed chains by half `widthMm` using Clipper2 `inflatePathsD`. */
@@ -85,7 +65,7 @@ export function generateStrokeOutlines(
     );
     const cleanedLoops: (readonly Vec2Mm[])[] = [];
     for (const rawLoop of rawLoops) {
-      const cleaned = cleanOutputLoop(rawLoop);
+      const cleaned = cleanClipperLoop(rawLoop);
       if (cleaned.length < 3) continue;
       segmentCount += cleaned.length;
       if (segmentCount > maxSegments) {

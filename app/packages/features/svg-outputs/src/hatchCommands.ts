@@ -21,6 +21,7 @@ import {
   type ClosedProfile,
   type ProfileRegion,
 } from '@3da/sketch';
+import { nextUniqueLayerName } from './artworkShared';
 import { generateHatchForRegions, resolveRegionOutlineLayer } from './hatchMath';
 import {
   HATCH_NEW_LAYER_COLOR,
@@ -90,16 +91,6 @@ export function collectRemovableOutlineEntityIds(
     }
   }
   return [...removableCurves, ...removablePoints];
-}
-
-function nextHatchLayerName(existing: readonly SketchLayer[]): string {
-  const used = new Set(existing.map((layer) => layer.name.trim().toLowerCase()));
-  if (!used.has(HATCH_NEW_LAYER_NAME.toLowerCase())) return HATCH_NEW_LAYER_NAME;
-  let idx = 2;
-  while (used.has(`${HATCH_NEW_LAYER_NAME.toLowerCase()} ${String(idx)}`)) {
-    idx += 1;
-  }
-  return `${HATCH_NEW_LAYER_NAME} ${String(idx)}`;
 }
 
 function buildHatchSegmentEntities(
@@ -182,7 +173,7 @@ export function buildHatchApplyCommands(
     const newLayerId = nextId();
     const newLayer: SketchLayer = {
       id: newLayerId,
-      name: nextHatchLayerName(getSketchLayers(sketch)),
+      name: nextUniqueLayerName(getSketchLayers(sketch), HATCH_NEW_LAYER_NAME),
       color: HATCH_NEW_LAYER_COLOR,
       intent: 'engrave',
     };
