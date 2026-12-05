@@ -1,8 +1,10 @@
 import { useRef, type KeyboardEvent, type ReactElement } from 'react';
 import {
+  defaultExportFileName,
   defaultLayerSettingFor,
   isMachineDxfFormat,
   machineFileExtension,
+  reconcileCncSettings,
   swapMachineFileExtension,
   type DragKnifeFormat,
   type LaserFormat,
@@ -13,6 +15,7 @@ import {
   type SketchLayer,
 } from '@3da/core';
 import { DialogActionButtons, DialogSegmentedRow, useDialogAutoFocus } from '@3da/ui';
+import { ExportMachineCncRows } from './ExportMachineCncRows';
 import { MachineBottomRows } from './ExportMachineModeRows';
 import { parseMachineNumber } from './sketchPaths';
 import type { MachineExportPlan } from './types';
@@ -266,7 +269,9 @@ function MachineTopRows(props: {
   const { settings, onSwitchMachine, onChange } = props;
   const knifeFormat = settings.knifeFormat ?? 'gcode';
   const showController =
-    !isMachineDxfFormat(settings) && !(settings.machine === 'drag-knife' && knifeFormat === 'hpgl');
+    settings.machine !== 'cnc-router' &&
+    !isMachineDxfFormat(settings) &&
+    !(settings.machine === 'drag-knife' && knifeFormat === 'hpgl');
   return (
     <>
       <DialogSegmentedRow
@@ -277,6 +282,7 @@ function MachineTopRows(props: {
           { value: 'laser', label: 'Laser', testId: 'machine-kind-laser' },
           { value: 'pen-plotter', label: 'Pen plotter', testId: 'machine-kind-pen-plotter' },
           { value: 'drag-knife', label: 'Drag knife', testId: 'machine-kind-drag-knife' },
+          { value: 'cnc-router', label: 'CNC router', testId: 'machine-kind-cnc-router' },
         ]}
         onSelect={(val) => {
           onSwitchMachine(val as MachineKind);
@@ -364,30 +370,40 @@ function MachineLayersSection(props: {
   );
 }
 
-/** Export for machine dialog (frames svg-out-02, svg-out-09): Laser, Pen plotter, and Drag knife. */
+function buildSwitchedMachineSettings(
+  settings: MachineExportSettings,
+  layers: readonly SketchLayer[],
+  machine: MachineKind,
+): MachineExportSettings {
+  const nextLayers: Record<string, MachineLayerSetting> = {};
+  for (const layer of layers) {
+    nextLayers[layer.id] = defaultLayerSettingFor(layer.intent, machine);
+  }
+  const ext = machineFileExtension(
+    machine,
+    settings.knifeFormat ?? 'gcode',
+    settings.laserFormat ?? 'gcode',
+  );
+  return {
+    ...settings,
+    machine,
+    fileName: swapMachineFileExtension(settings.fileName, ext),
+    layers: nextLayers,
+    cnc: reconcileCncSettings(settings.cnc, layers),
+  };
+}
+
+/** Export for machine dialog (frames svg-out-02, 05, 09, 10): Laser, Pen plotter, Drag knife, and CNC router. */
 export function ExportMachineDialog(props: ExportMachineDialogProps): ReactElement {
   const dialogRef = useRef<HTMLElement>(null);
   useDialogAutoFocus(dialogRef, { trapFocus: true, onEscape: props.onCancel });
   const { settings, layers, plan, onChange } = props;
   const exportDisabled = plan.totalPaths === 0 || (settings.fileName ?? '').trim().length === 0;
-
-  const switchMachine = (machine: MachineKind): void => {
-    const nextLayers: Record<string, MachineLayerSetting> = {};
-    for (const layer of layers) {
-      nextLayers[layer.id] = defaultLayerSettingFor(layer.intent, machine);
-    }
-    const ext = machineFileExtension(
-      machine,
-      settings.knifeFormat ?? 'gcode',
-      settings.laserFormat ?? 'gcode',
-    );
-    onChange({
-      ...settings,
-      machine,
-      fileName: swapMachineFileExtension(settings.fileName, ext),
-      layers: nextLayers,
-    });
-  };
+  const ext = machineFileExtension(
+    settings.machine,
+    settings.knifeFormat ?? 'gcode',
+    settings.laserFormat ?? 'gcode',
+  );
 
   return (
     <section
@@ -412,13 +428,31 @@ export function ExportMachineDialog(props: ExportMachineDialogProps): ReactEleme
           {plan.totalPaths} {plan.totalPaths === 1 ? 'path' : 'paths'}
         </span>
       </div>
-      <MachineTopRows settings={settings} onSwitchMachine={switchMachine} onChange={onChange} />
-      <MachineLayersSection layers={layers} settings={settings} onChange={onChange} />
-      <MachineBottomRows
+      <MachineTopRows
         settings={settings}
-        collapsedHoleCount={plan.collapsedHoleCount}
+        onSwitchMachine={(machine) => {
+          onChange(buildSwitchedMachineSettings(settings, layers, machine));
+        }}
         onChange={onChange}
       />
+      {settings.machine === 'cnc-router' ? (
+        <ExportMachineCncRows
+          layers={layers}
+          settings={settings}
+          cncPlan={plan.cnc}
+          fallbackFile={defaultExportFileName(undefined, ext)}
+          onChange={onChange}
+        />
+      ) : (
+        <>
+          <MachineLayersSection layers={layers} settings={settings} onChange={onChange} />
+          <MachineBottomRows
+            settings={settings}
+            collapsedHoleCount={plan.collapsedHoleCount}
+            onChange={onChange}
+          />
+        </>
+      )}
       <DialogActionButtons
         cancelLabel="Cancel"
         applyLabel="Export"

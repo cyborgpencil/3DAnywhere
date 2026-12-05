@@ -663,5 +663,30 @@ describe('project archive', () => {
     const reopenedUnknown = unpackProjectArchive(unknownFormatsPacked).document.machineExport;
     expect(reopenedUnknown?.laserFormat).toBe('gcode');
     expect(reopenedUnknown?.knifeFormat).toBe('gcode');
+
+    // CNC router settings round-trip and invalid CNC settings are rejected
+    const cncExport = {
+      ...createDefaultMachineExportSettings(layers, 'cnc-router', 'CncPlate'),
+      fileName: 'cncplate.nc',
+    };
+    const cncPacked = packProjectArchive({
+      document: { ...next, machineExport: cncExport },
+      savedAt: 1,
+    });
+    expect(unpackProjectArchive(cncPacked).document.machineExport).toEqual(cncExport);
+
+    const baseCnc = cncExport.cnc;
+    if (!baseCnc) throw new Error('expected cnc defaults');
+    const badCncPacked = packProjectArchive({
+      document: {
+        ...next,
+        machineExport: {
+          ...cncExport,
+          cnc: { ...baseCnc, spindleRpm: 25000 },
+        },
+      },
+      savedAt: 1,
+    });
+    expect(() => unpackProjectArchive(badCncPacked)).toThrow(ImportSafetyError);
   });
 });

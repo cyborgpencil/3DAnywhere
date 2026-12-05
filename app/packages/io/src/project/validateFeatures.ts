@@ -154,6 +154,45 @@ function isFiniteInRange(value: unknown, min: number, max: number): boolean {
   return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
 }
 
+const CNC_OPERATIONS = new Set(['off', 'profile-outside', 'profile-inside', 'pocket', 'engrave']);
+const CNC_TOOLS = new Set(['t1', 't2', 't3']);
+
+function validateCncLayerOp(raw: unknown): boolean {
+  if (!isRecord(raw)) return false;
+  return (
+    typeof raw.operation === 'string' &&
+    CNC_OPERATIONS.has(raw.operation) &&
+    isFiniteInRange(raw.depthMm, 0.05, 130) &&
+    typeof raw.tool === 'string' &&
+    CNC_TOOLS.has(raw.tool)
+  );
+}
+
+function validateCncExportSettings(raw: unknown): boolean {
+  if (raw === undefined) return true;
+  if (!isRecord(raw)) return false;
+  if (typeof raw.profile !== 'string') return false;
+  if (raw.profile !== 'carvera-air') {
+    raw.profile = 'carvera-air';
+  }
+  const rangesOk =
+    isFiniteInRange(raw.stockZMm, 0.5, 130) &&
+    isFiniteInRange(raw.stockMarginMm, 0, 50) &&
+    isFiniteInRange(raw.stepDownMm, 0.05, 20) &&
+    isFiniteInRange(raw.stepoverPercent, 5, 90) &&
+    typeof raw.climb === 'boolean' &&
+    typeof raw.tabsEnabled === 'boolean' &&
+    isFiniteInRange(raw.feedMmPerMin, 1, 6000) &&
+    isFiniteInRange(raw.plungeMmPerMin, 1, 6000) &&
+    isFiniteInRange(raw.spindleRpm, 3000, 13000) &&
+    isFiniteInRange(raw.safeZMm, 1, 50);
+  const tabCountOk = raw.tabCount === undefined || isFiniteInRange(raw.tabCount, 1, 100);
+  const tabWidthOk = raw.tabWidthMm === undefined || isFiniteInRange(raw.tabWidthMm, 0.1, 50);
+  const tabHeightOk = raw.tabHeightMm === undefined || isFiniteInRange(raw.tabHeightMm, 0.05, 50);
+  const layersOk = isRecord(raw.layers) && Object.values(raw.layers).every(validateCncLayerOp);
+  return rangesOk && tabCountOk && tabWidthOk && tabHeightOk && layersOk;
+}
+
 function validateOptionalMachineFields(raw: Record<string, unknown>): boolean {
   const kerfOk = raw.kerfMm === undefined || isFiniteInRange(raw.kerfMm, 0, 2);
   if (raw.laserFormat !== undefined) {
@@ -176,7 +215,8 @@ function validateOptionalMachineFields(raw: Record<string, unknown>): boolean {
   const upZOk =
     raw.knifeUpZMm === undefined ||
     (typeof raw.knifeUpZMm === 'number' && Number.isFinite(raw.knifeUpZMm));
-  return kerfOk && offsetOk && swivelOk && downZOk && upZOk;
+  const cncOk = validateCncExportSettings(raw.cnc);
+  return kerfOk && offsetOk && swivelOk && downZOk && upZOk && cncOk;
 }
 
 function validateMachineExport(raw: unknown): void {
@@ -185,7 +225,10 @@ function validateMachineExport(raw: unknown): void {
     throw new ImportSafetyError('corrupt', 'Machine export settings are malformed.');
   }
   const machineOk =
-    raw.machine === 'laser' || raw.machine === 'pen-plotter' || raw.machine === 'drag-knife';
+    raw.machine === 'laser' ||
+    raw.machine === 'pen-plotter' ||
+    raw.machine === 'drag-knife' ||
+    raw.machine === 'cnc-router';
   const ctrlOk =
     raw.controller === 'grbl' ||
     raw.controller === 'smoothie' ||

@@ -27,7 +27,7 @@ const LAST_MACHINE_STORAGE_KEY = '3da.ui.lastMachineKind';
 function readLastMachineKind(): MachineKind {
   try {
     const val = window.localStorage.getItem(LAST_MACHINE_STORAGE_KEY);
-    if (val === 'pen-plotter' || val === 'drag-knife') return val;
+    if (val === 'pen-plotter' || val === 'drag-knife' || val === 'cnc-router') return val;
     return 'laser';
   } catch {
     return 'laser';
@@ -121,7 +121,7 @@ export function LazyExportMachineChrome(props: LazyExportMachineChromeProps): Re
   const handleExport = (): void => {
     const fileName = normalizedMachineFileName(settings);
     const saved: MachineExportSettings = { ...settings, fileName };
-    const result = mod.generateMachineOutput(props.sketch, saved);
+    const result = mod.generateMachineOutput(props.sketch, saved, props.doc.name);
     props.runtime.store.dispatch(setMachineExportSettingsCommand(saved));
     writeLastMachineKind(saved.machine);
     mod.downloadFile(new File([result.content], fileName, { type: 'text/plain;charset=utf-8' }));

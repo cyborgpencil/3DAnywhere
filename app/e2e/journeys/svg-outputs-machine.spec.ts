@@ -65,8 +65,8 @@ test.describe('SVG outputs step 1: sketch layers and Export for machine', () => 
       await page.getByTestId('files-export-machine').click();
       await expect(page.getByTestId('export-machine-dialog')).toBeVisible();
 
-      // Built machines (Laser, Pen plotter, Drag knife) are shown; CNC router stays hidden.
-      await expect(page.getByTestId('machine-kind-row').locator('button')).toHaveCount(3);
+      // Built machines (Laser, Pen plotter, Drag knife, CNC router) are shown.
+      await expect(page.getByTestId('machine-kind-row').locator('button')).toHaveCount(4);
       await expect(page.getByTestId('machine-kind-laser')).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByTestId('machine-ctrl-grbl')).toHaveAttribute('aria-pressed', 'true');
 

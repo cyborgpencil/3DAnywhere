@@ -34,10 +34,11 @@ test.describe('SVG outputs step 5: DXF export for cutters and laser', () => {
       await expect(page.getByTestId('export-machine-dialog')).toBeVisible();
 
       const machineBtns = page.getByTestId('machine-kind-row').locator('button');
-      await expect(machineBtns).toHaveCount(3);
+      await expect(machineBtns).toHaveCount(4);
       await expect(machineBtns.nth(0)).toHaveText('Laser');
       await expect(machineBtns.nth(1)).toHaveText('Pen plotter');
       await expect(machineBtns.nth(2)).toHaveText('Drag knife');
+      await expect(machineBtns.nth(3)).toHaveText('CNC router');
 
       // Choose Drag knife -> untitled.gcode; Format HPGL -> untitled.plt.
       await page.getByTestId('machine-kind-drag-knife').click();

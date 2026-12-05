@@ -25,7 +25,7 @@ describe('ExportMachineDialog', () => {
     { id: 'layer-eng', name: 'Engrave', color: '#ff8a3d', intent: 'engrave' },
   ];
 
-  it('lists Laser, Pen plotter, and Drag knife (without CNC router) and shows laser kerf + collapsed hole warning', () => {
+  it('lists all four machines (Laser, Pen plotter, Drag knife, CNC router) and shows laser kerf + collapsed hole warning', () => {
     const settings = createDefaultMachineExportSettings(layers, 'laser', 'Bracket');
     const html = renderToStaticMarkup(
       <ExportMachineDialog
@@ -41,7 +41,7 @@ describe('ExportMachineDialog', () => {
     expect(html).toContain('machine-kind-laser');
     expect(html).toContain('machine-kind-pen-plotter');
     expect(html).toContain('machine-kind-drag-knife');
-    expect(html).not.toContain('CNC router');
+    expect(html).toContain('machine-kind-cnc-router');
     expect(html).toContain('machine-laser-format-row');
     expect(html).toContain('machine-laser-format-gcode');
     expect(html).toContain('machine-laser-format-dxf');
@@ -137,5 +137,68 @@ describe('ExportMachineDialog', () => {
     expect(laserDxfHtml).toContain('data-testid="machine-kerf"');
     expect(laserDxfHtml).toContain('1 hole too small for the kerf');
     expect(laserDxfHtml).toContain('value="untitled.dxf"');
+  });
+
+  it('renders CNC router rows (Carvera Air), hides laser/knife/controller/order rows, and omits Simulate', () => {
+    const cncSettings = createDefaultMachineExportSettings(layers, 'cnc-router', 'Untitled.3da');
+    const cncPlan: MachineExportPlan = {
+      ...makePlan(0),
+      cnc: {
+        stock: {
+          minX: -5,
+          minY: -5,
+          maxX: 65,
+          maxY: 45,
+          widthMm: 70,
+          heightMm: 50,
+          thicknessMm: 6,
+        },
+        toolGroups: [],
+        allPaths: [],
+        tabs: [],
+        totalPaths: 1,
+        droppedCount: 0,
+        stockExceedsWorkArea: false,
+        depthExceedsStockBottom: false,
+        warnings: ['1 pocket or profile was dropped because the tool does not fit.'],
+      },
+    };
+    const cncHtml = renderToStaticMarkup(
+      <ExportMachineDialog
+        sketchName="Sketch 1"
+        layers={layers}
+        settings={cncSettings}
+        plan={cncPlan}
+        onChange={vi.fn()}
+        onCancel={vi.fn()}
+        onExport={vi.fn()}
+      />,
+    );
+    expect(cncHtml).toContain('machine-cnc-profile');
+    expect(cncHtml).toContain('Carvera Air');
+    expect(cncHtml).toContain('machine-cnc-stock-z');
+    expect(cncHtml).toContain('machine-cnc-margin');
+    expect(cncHtml).toContain('machine-cnc-op-layer-cut');
+    expect(cncHtml).toContain('machine-cnc-depth-layer-cut');
+    expect(cncHtml).toContain('machine-cnc-tool-layer-cut');
+    expect(cncHtml).toContain('machine-cnc-stepdown');
+    expect(cncHtml).toContain('machine-cnc-stepover');
+    expect(cncHtml).toContain('machine-cnc-direction-climb');
+    expect(cncHtml).toContain('machine-cnc-direction-conventional');
+    expect(cncHtml).toContain('machine-cnc-tabs-off');
+    expect(cncHtml).toContain('machine-cnc-tabs-on');
+    expect(cncHtml).toContain('machine-cnc-feed');
+    expect(cncHtml).toContain('machine-cnc-plunge');
+    expect(cncHtml).toContain('machine-cnc-rpm');
+    expect(cncHtml).toContain('machine-cnc-safez');
+    expect(cncHtml).toContain('value="untitled.nc"');
+    expect(cncHtml).toContain('machine-cnc-warning');
+    expect(cncHtml).not.toContain('machine-controller-row');
+    expect(cncHtml).not.toContain('machine-laser-format-row');
+    expect(cncHtml).not.toContain('machine-power-mode-row');
+    expect(cncHtml).not.toContain('machine-kerf-row');
+    expect(cncHtml).not.toContain('machine-order-row');
+    expect(cncHtml).not.toContain('machine-knife-offset-row');
+    expect(cncHtml).not.toContain('Simulate');
   });
 });

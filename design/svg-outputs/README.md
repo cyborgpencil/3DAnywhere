@@ -9,15 +9,15 @@ The five uses: (1) SVG and sketches to G-code paths for pen plotters and laser e
 | Frame                       | Shows                                                                                                                                                                                                                                                                                         |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `svg-out-01-layers`         | Layers section in the Features panel: Cut (red), Engrave (orange), Score (yellow), Draw (violet), each with an intent and a count; New layer; Selection → layer.                                                                                                                              |
-| `svg-out-02-export-machine` | Files › Export for machine: Machine Laser / Pen plotter / Drag knife (CNC router joins when built), Format G-code / DXF, Controller GRBL / Smoothie / Marlin / LinuxCNC, one row per layer (power, speed, passes), Power mode M4 dynamic, Kerf, Order Inside first, File; numbered cut order and dashed travel moves on the canvas. |
+| `svg-out-02-export-machine` | Files › Export for machine: Machine Laser / Pen plotter / Drag knife / CNC router, Format G-code / DXF, Controller GRBL / Smoothie / Marlin / LinuxCNC, one row per layer (power, speed, passes), Power mode M4 dynamic, Kerf, Order Inside first, File; numbered cut order and dashed travel moves on the canvas. |
 | `svg-out-03-artwork-hatch`  | Modify flyout with Hatch fill, Stroke to outline and Combine regions; Hatch fill panel (Spacing, Angle, Cross-hatch, Outline Keep, Put on) with the hatch previewed in a region.                                                                                                              |
 | `svg-out-07-stroke-outline` | Stroke to outline: the Modify flyout with the tool active; panel (Width, Join, Caps, Original, Put on) over a picked open path with its turquoise closed-outline preview. |
 | `svg-out-08-combine-regions` | Combine regions: Modify flyout with the tool active; panel (Operation Union / Subtract / Intersect, Original, Put on) over two picked, numbered regions (badge 1 drawn on top of a constraint glyph) with the combined outline previewed in turquoise. |
-| `svg-out-09-drag-knife` | Export for machine on Drag knife: Machine Laser / Pen plotter / Drag knife, Format G-code / HPGL / DXF, Controller, per-layer Cut and Passes, Blade offset, Swivel above, Knife down · up, Order, File; turquoise swivel loops at the corners of a triangle and a Laser Kerf note. |
-| `svg-out-10-dxf-export` | Export for machine with Format DXF on Drag knife: one Export On/Off per layer and File `bracket.dxf`; no Controller, Blade offset, Swivel or Knife rows (the cutter software adds the blade compensation). |
-| `svg-out-11-offset` | Offset: Modify flyout with the tool active; panel (Distance, Side Outside / Inside, Corners Round / Sharp, Original, Put on) over a picked region with its grown outer loop and shrunk hole loop previewed in turquoise. |
+| `svg-out-09-drag-knife` | Export for machine on Drag knife: Machine Laser / Pen plotter / Drag knife / CNC router, Format G-code / HPGL / DXF, Controller, per-layer Cut and Passes, Blade offset, Swivel above, Knife down · up, Order, File; turquoise swivel loops at the corners of a triangle and a Laser Kerf note. |
+| `svg-out-10-dxf-export` | Export for machine with Format DXF on Drag knife: one Export On/Off per layer of the sketch (only its own layers) and File `bracket.dxf`; no Controller, Blade offset, Swivel or Knife rows (the cutter software adds the blade compensation). |
+| `svg-out-11-offset` | Offset: Modify flyout with the tool active; panel (Distance with its number-pad button, Side Outside / Inside, Corners Round / Sharp, Original, Put on) over a picked region with its grown outer loop and shrunk hole loop previewed in turquoise. |
 | `svg-out-04-svg-to-extrude` | Extrude opened from an SVG import with every closed region picked (holes by nesting), live turquoise preview, Regions All closed / Pick.                                                                                                                                                      |
-| `svg-out-05-cnc-toolpaths`  | Export for machine on CNC router: per-layer Operation (Profile outside, Pocket, Engrave), Depth, Tool; Step-down, Climb, Tabs, Feed / plunge / rpm; tool-centre paths and tabs over the dashed stock.                                                                                         |
+| `svg-out-05-cnc-toolpaths`  | Export for machine on CNC router (Carvera Air profile): Stock, per-layer Operation (Profile outside, Pocket, Engrave), Depth, Tool; Step-down · stepover, Climb, Tabs, Feed / plunge / rpm, Safe Z; tool-centre paths and tabs over the dashed stock.                                                                                         |
 | `svg-out-06-cnc-simulation` | 2.5D simulation: the stock with the profile and pocket cut, the tool, a player (Play, step, speed, time, G-code line) and a checks panel.                                                                                                                                                     |
 
 ## Build order (one feature per PR, Ship Loop)
@@ -26,13 +26,13 @@ The five uses: (1) SVG and sketches to G-code paths for pen plotters and laser e
 2. **SVG to extrude — BUILT (2026-12-05):** `Left out` row and `Extrude regions` button in `SvgImportReport`; opens Extrude on the imported sketch with header subtitle and `Regions: All closed | Pick` (`ExtrudeRegionsOverlay`, `ExtrudeFeature.profileIds`).
 3. **Artwork tools:** **Hatch fill (and the `Modify` rail group) — BUILT (2026-12-05)** (`features/svg-outputs` Hatch panel, overlay and math in a lazy chunk, `ui/rails/ModifyFlyout`; the flyout lists only built tools); **Stroke to outline — BUILT (2026-12-05)** (frame `svg-out-07`; offsetting with `clipper2-ts` in the same lazy chunk); **Combine regions — BUILT (2026-12-05)** (frame `svg-out-08`; Clipper2 booleans in the same lazy chunk). Step 3 is complete.
 4. **Offsets and drag knife — BUILT (2026-12-05)** (frame `svg-out-09`; Laser `Kerf` offset and the Drag knife machine with G-code or HPGL, blade offset, swivel and overcut, Clipper2 in the same lazy chunk). **DXF for cutters** (frame `svg-out-10`; Drag knife and Laser Format `DXF`, release 12) and the **Offset tool** (frame `svg-out-11`; tool-radius offsets by Clipper2, `Modify` flyout) are **BUILT (2026-12-05)** in the follow-up PR. Step 4 is complete.
-5. **CNC router toolpaths:** Profile, Pocket, Engrave, step-down, climb, tabs, a small tool list.
+5. **CNC router toolpaths — BUILT (2026-12-05)** (frame `svg-out-05`; the `CNC router` machine with the Makera Carvera Air profile: per-layer Profile outside or inside, Pocket and Engrave, a fixed three-tool list, step-down, climb, tabs, `.nc` G-code and a tool-centre preview; Clipper2 in the same lazy chunk). Frames `svg-out-10` and `svg-out-11` were redrawn to match the build in the same PR.
 6. **2.5D simulation:** heightfield of the stock in a compute worker, reading the exported G-code back.
 
 ## Step 4 resolved build guesses: Laser kerf and Drag knife (2026-12-05)
 
 - **Kerf:** `Laser` gets a `Kerf` row (`0` to `2 mm`, default `0`); closed paths are offset by half the kerf (outer outward, holes inward) and holes that collapse are reported, not exported.
-- **Drag knife:** third Machine choice (`CNC router` hidden until built). Format `G-code` (default; controller posts apply) or `HPGL` (`.plt`, `IN;SP1;` … `PU;SP0;`, 40 units per mm, passes repeat the path). Cut layers only by default.
+- **Drag knife:** third Machine choice. Format `G-code` (default; controller posts apply) or `HPGL` (`.plt`, `IN;SP1;` … `PU;SP0;`, 40 units per mm, passes repeat the path). Cut layers only by default.
 - **Blade rules:** Blade offset `0.25 mm`, Swivel above `30°`, Knife down · up `-0.60 · 2.00 mm`; swivel arc at sharp corners in steps of at most `10°`, overcut of one blade offset on closed loops, flattening at `0.05 mm`, `F1500`, no `S` words.
 - **Preview:** true-scale swivel loops (tiny at default zoom); the frame enlarges them.
 
@@ -41,7 +41,18 @@ The five uses: (1) SVG and sketches to G-code paths for pen plotters and laser e
 - **DXF:** a Format on Drag knife and on Laser (new Format row G-code | DXF). ASCII DXF release 12 (`AC1009`, millimetres), one DXF layer per exported sketch layer, circles as `CIRCLE`, other paths as `POLYLINE` with arc bulges. Drag knife DXF is raw geometry (no swivel, no overcut); Laser DXF keeps the Kerf. With DXF the Controller, Power mode, Order and knife rows hide and each layer has one Export On/Off.
 - **Offset:** closed regions picked like Combine regions; Distance `1.00 mm`, Side Outside | Inside, Corners Round | Sharp (miter limit 3), Original Keep | Remove, Put on Same layer | New layer (`Offset`, Cut); Outside grows outer boundaries and shrinks holes, Inside the reverse. The cutter radius is typed as the Distance.
 - **File names:** a trailing `.3da` and any export extension are dropped from the project name for default names (`untitled.gcode`, `.plt`, `.dxf`, `.svg`).
-- **Frames:** Machine rows show only built machines; frame 08 shows badge 1 over a V glyph.
+- **Frames:** frame 08 shows badge 1 over a V glyph.
+
+## Step 6 resolved build guesses: CNC toolpaths on the Carvera Air (2026-12-05)
+
+- **SV11 built:** tool-centre paths from Clipper2 offsets (round joins), no `G41` / `G42`; climb by default (outside paths counter-clockwise, holes clockwise); tabs on outside profiles only.
+- **SV20 built:** the operation is chosen per layer (`Off`, `Profile outside`, `Profile inside`, `Pocket`, `Engrave`); fixed tools T1 flat 3.175 mm, T2 flat 6 mm, T3 V-bit 60°; tabs 4 × 3.0 × 1.0 mm.
+- **SV22 built:** the CNC settings (stock, step-down, stepover, direction, tabs, feed, plunge, rpm, safe Z, per-layer operations) are saved in the document; old documents open with the intent defaults.
+- **Profile:** `Carvera Air` is the only profile (300 × 200 × 130 mm, 3,000 to 13,000 rpm, quick tool changer, `.nc`, millimetres), shown as a one-option select. Work zero is the sketch origin in X and Y and the stock top in Z; the stock is the sketch bounds plus a margin (default `5` mm) with a Z thickness (default `6` mm).
+- **Defaults:** Cut is Profile outside at stock Z + 0.2 mm with T1, Engrave is Engrave at 0.3 mm with T3, Score, Draw and Extrude are Off; step-down `1` mm, stepover `40` %, feed `800`, plunge `300`, `12000` rpm, safe Z `5` mm.
+- **Order and output:** per tool T1 to T3; pockets, then engraves, then profiles (holes first); `G1`-only G-code with `M6 Tn` and `M3 S`; ends `M5`, `G0 Z`, `G0 X0 Y0`, `M30`.
+- **Warnings:** outside the work area, a depth well below the stock, and dropped regions are notes, never blocks (SV21). No Simulate button until the simulation is built.
+- **Frames:** `svg-out-10` lists only the sketch's own layers; `svg-out-11` has the number-pad button on Distance; the Machine rows list `CNC router`.
 
 ## Resolved guesses (SV1 to SV22)
 
@@ -72,7 +83,7 @@ All RESOLVED by the project agent (owner rule 2026-12-04: the agent approves its
 
 ## Step 1 resolved build guesses (2026-12-05)
 
-- **Only built machines shown:** `Export for machine` Machine segment shows `Laser` and `Pen plotter` only (`Drag knife` and `CNC router` appear when built in steps 4–5; no inert buttons).
+- **Only built machines shown:** the `Export for machine` Machine segment lists only built machines (no inert buttons); all four (`Laser`, `Pen plotter`, `Drag knife`, `CNC router`) are built.
 - **Kerf row omitted until step 4:** no Kerf row is shown until 2D offsets exist in step 4.
 - **Layer colour tinting scope:** canvas strokes keep default colours while sketching and tint by layer colour only while `Export for machine` is open.
 - **Sketch Y up & origin:** G-code keeps sketch Y up with machine origin at sketch `(0, 0)` and outputs `G21` / `G90` in mm.
