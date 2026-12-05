@@ -54,7 +54,7 @@ Every gate below runs in CI on every PR (`npm run check` runs them locally). **A
 6. **Build:** production build succeeds, with a bundle-size report, and **fails if the initial-load or total precached gzipped JS budget, or a WASM budget, in `ARCHITECTURE.md` §16 is exceeded** (`npm run budget`). Other §16 figures stay guesses until measured on the inner-screen device.
 7. **Playwright:** all kept journeys in `TEST-COVERAGE.md`, all three projects.
 8. **Boundary fixture test:** a deliberately bad import must make lint fail (proves the rules are alive).
-   Before a merge also: the PR has the test triple for every new or changed tool, screenshots at the inner screen size and on the desktop (§4), a `CHANGELOG.md` entry, and no open question hidden in the code (guesses are listed). Steps 2–6 are squash-merged after green checks without a mid-roadmap review PR. Only the step 7 hardening/acceptance PR is left open for the owner's approval (`DEV-WORKFLOW.md` §6).
+   Before a merge also: the PR has the test triple for every new or changed tool, desktop screenshots at 1280 × 720 (§4; phone screenshots only once the owner unparks phone), a `CHANGELOG.md` entry, and no open question hidden in the code (guesses are listed). Steps 2–6 are squash-merged after green checks without a mid-roadmap review PR. Every PR by the project agent lands under the self-land rule (`DEV-WORKFLOW.md` §5); Phase 1 acceptance is the owner's walk (`DEV-WORKFLOW.md` §6 step 7).
 
 ## 7. Recovery, import-safety, budget, and acceptance policy
 

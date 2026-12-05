@@ -1,6 +1,6 @@
 # Phase 1 hardening and acceptance (Step 7)
 
-This folder holds the acceptance checklist for the inner-screen device. Fillet, chamfer, hole, and combine stay out of Phase 1 until the owner says otherwise. Design specs and control layout live in `design\DESIGN.md` §4, and the live test inventory lives in `TEST-COVERAGE.md`.
+This folder holds the acceptance checklist for the inner-screen device. Fillet, chamfer, hole and combine joined the build on 2026-12-04 (the owner lifted the hold; `design/solid-tools/`). Design specs and control layout live in `design\DESIGN.md` §4, and the live test inventory lives in `TEST-COVERAGE.md`.
 
 ## Inner-screen device test steps
 

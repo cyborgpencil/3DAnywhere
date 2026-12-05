@@ -1,6 +1,6 @@
 # design\mesh-mode
 
-**Mesh Mode** (approved by the owner 2026-12-03; design only, nothing built): a third mode next to Sketch and Part for editing polygon meshes. It covers vertex, edge and face selection and a small set of mesh tools. Frames: `mesh-mode\mockups\` (desktop 1280 × 720). Source: `mesh_mode_v2.py`. PNGs are git-ignored; rebuild them with `python mesh_mode_v2.py`, then `python ../../mockup-kit/render_v2.py --size 1280x720 --scale 1 mesh-mode-0*.html`.
+**Mesh Mode** (approved by the owner 2026-12-03; not built yet, in the build queue: designed means build, owner 2026-12-04): a third mode next to Sketch and Part for editing polygon meshes. It covers vertex, edge and face selection and a small set of mesh tools. Frames: `mesh-mode\mockups\` (desktop 1280 × 720). Source: `mesh_mode_v2.py`. PNGs are git-ignored; rebuild them with `python mesh_mode_v2.py`, then `python ../../mockup-kit/render_v2.py --size 1280x720 --scale 1 mesh-mode-0*.html`.
 
 Decisions and open questions live in `DESIGN.md` §15 (single source). This file covers the frames, the architecture fit, the build dependency and the follow-ups.
 
@@ -23,7 +23,7 @@ The frames keep today's look: opaque menus and the current view cube.
 - **It also needs these steps first:**
   - **The retained renderer (step 4):** a per-element highlight attribute and drag preview. A full scene rebuild is too slow for dragging vertices.
   - **BVH picking and per-body mesh versions (step 5):** vertex and edge picks need a screen-space nearest-element query on top of the BVH.
-- **Vertex, edge and face selection is built after the plugin refactor.** It shares its sub-element highlight and picking code with node, edge and face editing (step 6; `AGENTS.md` §2 step 4, "imported meshes with the same editing as solids"), so plan the two together.
+- **Vertex, edge and face selection is built first** (its own lazy chunk; BVH picking is built). It shares its sub-element highlight and picking code with node, edge and face editing (step 6; `AGENTS.md` §2 step 4, "imported meshes with the same editing as solids"), so plan the two together.
 
 ## Architecture fit (notes for the build, not decisions)
 

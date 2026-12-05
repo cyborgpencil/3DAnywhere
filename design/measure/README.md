@@ -6,13 +6,13 @@ Visuals for the measure tool (`M`, right-rail Measure). Before this, Measure onl
 | --- | --- | --- |
 | `mockups/measure-01-point-to-point.png` | Two clicks: amber nodes, solid line, distance on the line, dashed ΔX / ΔY legs, angle from the X axis, readout pill. | built (PR open) |
 | `mockups/measure-02-live-readout.png` | After the first click: dashed line follows the pointer with a live distance; the pill updates live. | built (PR open) |
-| `mockups/measure-03-edge-length-later.png` | Part mode: click one edge for its length. | not built (needs edge picking) |
-| `mockups/measure-04-face-area-later.png` | Part mode: click a face for area and perimeter. | not built (needs face picking) |
+| `mockups/measure-03-edge-length-later.png` | Part mode: click one edge for its length. | not built (unblocked: BVH edge picking is built; build queue) |
+| `mockups/measure-04-face-area-later.png` | Part mode: click a face for area and perimeter. | not built (unblocked: BVH face picking is built; build queue) |
 | `mockups/measure-05-angle.png` | Angle between two lines (Shift+click), amber arc at the meeting point. | partly built: the angle from the X axis on every point-to-point result; line-to-line later |
 
 Render: `python measure_v2.py`, then `python ../../mockup-kit/render_v2.py --size 1280x720 --scale 1 measure-0*.html` (PNGs are git-ignored).
 
-## Guesses (open questions until the owner confirms; also in `design/DESIGN.md` §15)
+## Guesses (RESOLVED 2026-12-04 by the agent under the owner's self-approve rule; also in `design/DESIGN.md` §15)
 
 1. **Amber (`#f2c94c`)** for all measure visuals, so they never look like turquoise sketch geometry or the orange Move arrow.
 2. **The result stays** after the second click until Esc, a new Measure, or the next first click; it is never saved and adds no undo step.

@@ -22,6 +22,6 @@ Decided behavior and product guesses for project files, mesh/CAD import and expo
 - STL and 3MF import create a mesh body under the active component (`sourceFeatureId` is null). Imported mesh bodies are listed in the Outliner, not on the feature timeline.
 - STEP import goes through the kernel after safety checks, creates a body (or one body per imported shape) under the active component, and keeps the source bytes so the solid can be re-exported as STEP.
 - Export STL and 3MF includes every visible body (tessellated kernel solids plus imported meshes), in millimetres. Export STEP includes kernel solids only (Extrude / imported STEP). A mesh-only project cannot export STEP; the user is told to use STL or 3MF.
-- Fillet, chamfer, hole, and combine are held until Extrude is solid.
+- Fillet, chamfer, hole, and combine: hold lifted by the owner 2026-12-04; built from `design/solid-tools/`.
 
-Desktop frames (proposed 2026-12-02, owner to confirm): `project-files\mockups\` (project-files-01-files-menu, project-files-02-restore-and-import-rejected); sources in the `*_v2.py` there. Guesses are listed in `design\DESIGN.md` §15.
+Desktop frames (drawn 2026-12-02; approved 2026-12-04 under the owner's self-approve rule): `project-files\mockups\` (project-files-01-files-menu, project-files-02-restore-and-import-rejected); sources in the `*_v2.py` there. Guesses are listed in `design\DESIGN.md` §15.

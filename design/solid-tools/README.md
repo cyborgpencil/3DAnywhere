@@ -2,7 +2,7 @@
 
 **Solid tools** (10 frames drawn 2026-12-04; the owner lifted the design-only hold on 2026-12-04 and asked for them to be built): the Part tool set (Create, Modify, Combine, Pattern groups), solid Boolean, mesh Boolean, sketch on a face or object, split body, fillet / chamfer, linear pattern, hole and revolve. Frames: `solid-tools\mockups\` (desktop 1280 × 720). Source: `solid_tools_v2.py` (with `mesh_kit.py`, the Mesh Mode frame helpers, so the `Sketch / Part / Mesh` switch and mesh look match). PNGs are git-ignored; rebuild them with `python solid_tools_v2.py` (it writes the HTML and renders the PNGs with headless Chrome).
 
-These frames are the **working design**: every rule they show is a guess until the owner confirms it. The guesses are listed as open questions Q1 to Q32 in `DESIGN.md` §15 (single source). The topological naming strategy for sketch on face is `ARCHITECTURE.md` §18 item 28.
+These frames are the **approved design**: the guesses Q1 to Q32 in `DESIGN.md` §15 (single source) are RESOLVED (the owner kept the Q1 to Q27 defaults on 2026-12-04; Q28 to Q32 resolved at defaults). The topological naming strategy for sketch on face is `ARCHITECTURE.md` §18 item 28.
 
 ## Frames
 

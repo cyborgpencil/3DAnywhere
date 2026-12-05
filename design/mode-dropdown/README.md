@@ -1,6 +1,6 @@
 # Mode drop-down (desktop, 1280 × 720)
 
-Replaces the two-way **Sketch / Part** toggle at the top of the left rail, and the three-way **Sketch / Part / Mesh** switch drawn in `mesh-mode-01`, with one **Mode** drop-down: **Sketch**, **Part**, **Mesh**. Drawn 2026-12-04 after the owner lifted the design-only hold. Status: **proposed, built in the same change** (owner OK needed before landing).
+Replaces the two-way **Sketch / Part** toggle at the top of the left rail, and the three-way **Sketch / Part / Mesh** switch drawn in `mesh-mode-01`, with one **Mode** drop-down: **Sketch**, **Part**, **Mesh**. Drawn 2026-12-04 after the owner lifted the design-only hold. Status: **built** (landed 2026-12-04).
 
 | Frame | Shows |
 | --- | --- |
@@ -10,7 +10,7 @@ Replaces the two-way **Sketch / Part** toggle at the top of the left rail, and t
 
 Render: `python mode_dropdown_v2.py`, then `python ../../mockup-kit/render_v2.py --size 1280x720 --scale 1 mode-dropdown-0*.html` (PNGs are git-ignored).
 
-## Guesses (open questions until the owner confirms; also in `design/DESIGN.md` §15)
+## Guesses (RESOLVED 2026-12-04 by the agent under the owner's self-approve rule; also in `design/DESIGN.md` §15)
 
 1. **Shortcuts Alt+1 / Alt+2 / Alt+3** for Sketch / Part / Mesh. Plain 1 / 2 / 3 stay free for Vertex / Edge / Face in Mesh Mode (`mesh-mode-02`); Ctrl+1..3 are browser tab keys. On some Linux browsers Alt+1..3 also switch tabs; the app takes the key while it has focus.
 2. **Small "Mode" label** above the button (owner idea 2026-12-03), uppercase 9.5 px, dim.
