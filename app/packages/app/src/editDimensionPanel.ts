@@ -17,7 +17,6 @@ export type EditingDimensionState = {
   readonly draftValue: number;
   readonly draftType: DimensionTypeOption;
   readonly overConstraint: PreviewOverConstraint | null;
-  readonly swapConflictDimId: NodeId | null;
 };
 
 const EDIT_DIM_TYPE_PARAM: ParamSchema[number] = {

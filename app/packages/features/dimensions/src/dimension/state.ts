@@ -38,7 +38,6 @@ export type DimensionSessionState = {
   readonly typedSweepDeg: number | null;
   readonly labelOffsetMm: Vec2Mm | null;
   readonly labelPlaced: boolean;
-  readonly swapConflictDimId: NodeId | null;
 };
 
 export type ResolvedDimensionTarget = {
@@ -60,7 +59,6 @@ export function createInitialDimensionState(): DimensionSessionState {
     typedSweepDeg: null,
     labelOffsetMm: null,
     labelPlaced: false,
-    swapConflictDimId: null,
   };
 }
 
@@ -193,7 +191,6 @@ export function applyDimensionPick(
         typedSweepDeg: null,
         labelOffsetMm: null,
         labelPlaced: false,
-        swapConflictDimId: null,
       };
     }
     if (existingFirst.kind === 'line' && !state.labelPlaced && picked.kind === 'point') {
@@ -205,7 +202,6 @@ export function applyDimensionPick(
         typedSweepDeg: null,
         labelOffsetMm: null,
         labelPlaced: false,
-        swapConflictDimId: null,
       };
     }
     if (!state.labelPlaced && isReferenceDimensionPair(existingFirst, picked)) {
@@ -218,7 +214,6 @@ export function applyDimensionPick(
         typedSweepDeg: null,
         labelOffsetMm: null,
         labelPlaced: false,
-        swapConflictDimId: null,
       };
     }
   }
@@ -302,18 +297,7 @@ export function evaluateDimensionSession(
   });
   if (candidates.length === 0) return null;
 
-  const swapDim = state.swapConflictDimId ? sketch.dimensions[state.swapConflictDimId] : undefined;
-  const baseSketch: SketchNode = swapDim
-    ? {
-        ...sketch,
-        dimensions: {
-          ...sketch.dimensions,
-          [swapDim.id]: { ...swapDim, locked: false },
-        },
-      }
-    : sketch;
-
-  return evaluateCandidateDimensions(baseSketch, candidates, solver.solveInput, units);
+  return evaluateCandidateDimensions(sketch, candidates, solver.solveInput, units);
 }
 
 export function buildDimensionParamValues(

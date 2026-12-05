@@ -52,7 +52,6 @@ function performStartEditDimension(
     draftValue: dim.value,
     draftType,
     overConstraint: null,
-    swapConflictDimId: null,
   });
   return dim.reference
     ? null
@@ -111,7 +110,6 @@ function performSelectEditDimOption(
       ...curr,
       draftType: 'reference',
       overConstraint: null,
-      swapConflictDimId: null,
     });
     return;
   }
@@ -130,28 +128,24 @@ function performSelectEditDimOption(
     ...curr,
     draftType: 'driving',
     overConstraint: evalRes?.overConstrained ? evalRes.overConstraint : null,
-    swapConflictDimId: null,
   });
 }
 
 function performCommitEditDimension(
   runtime: AppRuntime,
   curr: EditingDimensionState | null,
-  swapOverride: NodeId | null | undefined,
   setEditingDimSynced: (next: EditingDimensionState | null) => void,
   showToast: (text: string, tone?: 'success' | 'warn') => void,
 ): boolean {
   if (!curr) return false;
   const currentDoc = runtime.store.getDocument();
   const sketch = getActiveSketchFromDoc(currentDoc);
-  const swapId = swapOverride !== undefined ? swapOverride : curr.swapConflictDimId;
   const effectiveType: DimensionTypeOption = curr.draftType;
   const outcome = buildEditDimensionCommitCommands({
     sketch,
     dimensionId: curr.dimId,
     nextValue: curr.draftValue,
     nextType: effectiveType,
-    swapConflictDimId: swapId,
     solve: toSolveFn(runtime.solver),
     units: currentDoc.units,
   });
@@ -195,7 +189,6 @@ function performToggleDimensionLock(
       draftValue: sketch.dimensions[dimId].value,
       draftType: 'driving',
       overConstraint: outcome.overConstraint,
-      swapConflictDimId: null,
     });
   }
 }
@@ -233,14 +226,8 @@ function useEditDimensionHandlers(deps: {
       [editingDimRef, runtime, setEditingDimSynced],
     ),
     commitEditDimension: useCallback(
-      (swapOverride?: NodeId | null) =>
-        performCommitEditDimension(
-          runtime,
-          editingDimRef.current,
-          swapOverride,
-          setEditingDimSynced,
-          showToast,
-        ),
+      () =>
+        performCommitEditDimension(runtime, editingDimRef.current, setEditingDimSynced, showToast),
       [editingDimRef, runtime, setEditingDimSynced, showToast],
     ),
     onToggleDimensionLock: useCallback(

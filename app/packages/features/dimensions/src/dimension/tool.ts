@@ -3,7 +3,6 @@ import {
   createSessionUndoStack,
   getSketchNode,
   setDisplayUnitCommand,
-  updateSketchDimensionCommand,
   type Command,
   type ParamValue,
   type SketchNode,
@@ -12,7 +11,7 @@ import {
   type ToolEvent,
   type ToolSession,
 } from '@3da/core';
-import { applySolveResultToSketch, buildApplySolveCommands } from '@3da/sketch';
+import { buildApplySolveCommands } from '@3da/sketch';
 import { DIMENSION_PARAMS, type ArcShowOption, type DimensionTypeOption } from './params';
 import {
   applyDimensionPick,
@@ -40,16 +39,11 @@ function buildDimensionApplyCommands(
   if (!sketch) return [];
   const units = ctx.getUnits();
   const evalResult = evaluateDimensionSession(sketch, state, ctx.solver, units);
-  const isOver = Boolean(evalResult?.overConstrained && state.swapConflictDimId === null);
+  const isOver = Boolean(evalResult?.overConstrained);
   const dims = buildCandidateDimensions(sketch, state, ctx.nextId, isOver);
   if (dims.length === 0) return [];
 
   const commands: Command[] = [];
-  if (state.swapConflictDimId && sketch.dimensions[state.swapConflictDimId]) {
-    commands.push(
-      updateSketchDimensionCommand(sketch.id, state.swapConflictDimId, { locked: false }),
-    );
-  }
   for (const dim of dims) {
     commands.push(addSketchDimensionCommand(sketch.id, dim));
   }
@@ -57,12 +51,6 @@ function buildDimensionApplyCommands(
   // Solve & apply updated point/circle positions when adding a driving dimension.
   if (!isOver && state.dimType === 'driving' && ctx.solver?.solveInput) {
     const nextDims = { ...sketch.dimensions };
-    if (state.swapConflictDimId && nextDims[state.swapConflictDimId]) {
-      const existing = nextDims[state.swapConflictDimId];
-      if (existing) {
-        nextDims[state.swapConflictDimId] = { ...existing, locked: false };
-      }
-    }
     for (const dim of dims) {
       nextDims[dim.id] = dim;
     }
@@ -71,19 +59,6 @@ function buildDimensionApplyCommands(
     if (solved.ok) {
       const skipIds = new Set(dims.map((d) => d.id));
       commands.push(...buildApplySolveCommands(trialSketch, solved, skipIds));
-      // Sync newly unlocked swapped dimension if geometry shifted.
-      if (state.swapConflictDimId) {
-        const updatedPreview = applySolveResultToSketch(trialSketch, solved);
-        const swapped = updatedPreview.dimensions[state.swapConflictDimId];
-        const orig = sketch.dimensions[state.swapConflictDimId];
-        if (swapped && orig && Math.abs(swapped.value - orig.value) > 1e-4) {
-          commands.push(
-            updateSketchDimensionCommand(sketch.id, state.swapConflictDimId, {
-              value: swapped.value,
-            }),
-          );
-        }
-      }
     }
   }
   return commands;
@@ -174,7 +149,6 @@ function applyDimensionParam(
     const nextType: DimensionTypeOption = value;
     sessionUndo.push('Set dimension type', (draft) => {
       draft.dimType = nextType;
-      draft.swapConflictDimId = null;
       if (nextType === 'reference') {
         draft.typedValueMm = null;
         draft.typedSweepDeg = null;
@@ -182,11 +156,6 @@ function applyDimensionParam(
     });
   } else if (key === 'precision' && typeof value === 'number' && value > 0 && value <= 1) {
     ctx.emit(setDisplayUnitCommand(ctx.getUnits().displayUnit, value));
-  } else if (key === 'swapOverConstraint' && typeof value === 'string' && value.length > 0) {
-    sessionUndo.push('Swap driving dimension', (draft) => {
-      draft.swapConflictDimId = value;
-      draft.dimType = 'driving';
-    });
   }
 }
 

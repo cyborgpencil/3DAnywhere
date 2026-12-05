@@ -316,7 +316,6 @@ describe('dimensions.dimension state machine', () => {
         dimensionId: newDriving.id,
         nextValue: 80,
         nextType: 'driving',
-        swapConflictDimId: null,
         solve: toSolveFn(solver),
         units: store.getDocument().units,
       });
@@ -331,6 +330,12 @@ describe('dimensions.dimension state machine', () => {
       expect(p2?.kind === 'point' ? p2.xMm : 0).toBeCloseTo(80, 2);
       // Unlocked bottom edge dim synced automatically to 80
       expect(skAfterEdit?.dimensions.dw?.value).toBeCloseTo(80, 2);
+      // Edit later changes only the edited dimension's lock: no other dimension is unlocked
+      // (the old swap-on-commit path is gone).
+      for (const [id, before] of Object.entries(skBeforeEdit?.dimensions ?? {})) {
+        if (id === newDriving.id) continue;
+        expect(skAfterEdit?.dimensions[id]?.locked).toBe(before.locked);
+      }
     } finally {
       solver.dispose();
     }

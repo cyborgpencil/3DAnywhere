@@ -90,33 +90,16 @@ export function buildToggleDimensionLockAction(
   };
 }
 
-function buildSwapBaseSketch(sketch: SketchNode, swapConflictDimId: NodeId | null): SketchNode {
-  if (!swapConflictDimId || !sketch.dimensions[swapConflictDimId]) {
-    return sketch;
-  }
-  return {
-    ...sketch,
-    dimensions: {
-      ...sketch.dimensions,
-      [swapConflictDimId]: {
-        ...sketch.dimensions[swapConflictDimId],
-        locked: false,
-      },
-    },
-  };
-}
-
-/** Commits an "Edit later" change to an existing dimension (value, Driving/Reference, or swap). */
+/** Commits an "Edit later" change to an existing dimension (value or Driving/Reference). */
 export function buildEditDimensionCommitCommands(deps: {
   readonly sketch: SketchNode | null;
   readonly dimensionId: NodeId;
   readonly nextValue: number;
   readonly nextType: DimensionTypeOption;
-  readonly swapConflictDimId: NodeId | null;
   readonly solve: SolveFn;
   readonly units: UnitSettings;
 }): EditDimensionCommitOutcome {
-  const { sketch, dimensionId, nextValue, nextType, swapConflictDimId, solve, units } = deps;
+  const { sketch, dimensionId, nextValue, nextType, solve, units } = deps;
   if (!sketch)
     return { ok: false, overConstrained: false, overConstraint: null, reason: 'No active sketch.' };
   const dim = sketch.dimensions[dimensionId];
@@ -143,11 +126,9 @@ export function buildEditDimensionCommitCommands(deps: {
     };
   }
 
-  const baseSketch = buildSwapBaseSketch(sketch, swapConflictDimId);
-
   const roundedVal = roundCoordMm(nextValue);
   const evalRes = evaluateEditedDimension(
-    baseSketch,
+    sketch,
     dim.id,
     { value: roundedVal, locked: true, reference: false },
     solve,
@@ -163,16 +144,13 @@ export function buildEditDimensionCommitCommands(deps: {
   }
 
   const trialSketch: SketchNode = {
-    ...baseSketch,
+    ...sketch,
     dimensions: {
-      ...baseSketch.dimensions,
+      ...sketch.dimensions,
       [dim.id]: { ...dim, value: roundedVal, locked: true, reference: false },
     },
   };
   const commands: Command[] = [];
-  if (swapConflictDimId && sketch.dimensions[swapConflictDimId]) {
-    commands.push(updateSketchDimensionCommand(sketch.id, swapConflictDimId, { locked: false }));
-  }
   commands.push(
     updateSketchDimensionCommand(sketch.id, dim.id, {
       value: roundedVal,

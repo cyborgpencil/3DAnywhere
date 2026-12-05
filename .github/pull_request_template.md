@@ -29,8 +29,8 @@
 
 ## Guesses / open questions touched
 
-<!-- List any guesses made. Any guess that departs from a cited frame must name the frame and include an expiry date, and be added to design/DESIGN.md §15 and the gap column in design/README.md. -->
+<!-- List any guesses made. Any guess that departs from a cited frame names the frame, is recorded as RESOLVED in design/DESIGN.md §15 by the project agent, and the frame is redrawn in this PR. -->
 
 ## Docs updated
 
-<!-- List docs updated (CHANGELOG.md, DESIGN.md, ARCHITECTURE.md, TEST-COVERAGE.md, design/README.md, etc.). -->
+<!-- List docs updated (CHANGELOG.md, DESIGN.md, ARCHITECTURE.md, TEST-COVERAGE.md, design/README.md, etc.). Live documents (AGENTS.md §0): if this PR changes behaviour or status, AGENTS.md, the design docs and the affected mockups are updated (frames redrawn) in this PR. -->
