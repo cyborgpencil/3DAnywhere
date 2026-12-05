@@ -113,10 +113,79 @@ function validateRevolveFeature(feature: Record<string, unknown>): void {
   }
 }
 
+const SKETCH_LAYER_INTENTS = new Set(['cut', 'engrave', 'score', 'draw', 'extrude']);
+
+function validateSketchLayers(node: Record<string, unknown>): void {
+  if (node.activeLayerId !== undefined && !isNonEmptyString(node.activeLayerId)) {
+    throw new ImportSafetyError('corrupt', 'Sketch activeLayerId is invalid.');
+  }
+  if (node.layers === undefined) return;
+  if (!Array.isArray(node.layers)) {
+    throw new ImportSafetyError('corrupt', 'Sketch layers must be an array.');
+  }
+  for (const layer of node.layers) {
+    if (
+      !isRecord(layer) ||
+      !isNonEmptyString(layer.id) ||
+      !isNonEmptyString(layer.name) ||
+      !isNonEmptyString(layer.color) ||
+      typeof layer.intent !== 'string' ||
+      !SKETCH_LAYER_INTENTS.has(layer.intent)
+    ) {
+      throw new ImportSafetyError('corrupt', 'Sketch layer is malformed.');
+    }
+  }
+}
+
+function validateMachineLayerSetting(setting: unknown): boolean {
+  if (!isRecord(setting)) return false;
+  return (
+    typeof setting.enabled === 'boolean' &&
+    typeof setting.powerPercent === 'number' &&
+    Number.isFinite(setting.powerPercent) &&
+    typeof setting.speedMmPerMin === 'number' &&
+    Number.isFinite(setting.speedMmPerMin) &&
+    typeof setting.passes === 'number' &&
+    Number.isFinite(setting.passes)
+  );
+}
+
+function validateMachineExport(raw: unknown): void {
+  if (raw === undefined) return;
+  if (!isRecord(raw)) {
+    throw new ImportSafetyError('corrupt', 'Machine export settings are malformed.');
+  }
+  const machineOk = raw.machine === 'laser' || raw.machine === 'pen-plotter';
+  const ctrlOk =
+    raw.controller === 'grbl' ||
+    raw.controller === 'smoothie' ||
+    raw.controller === 'marlin' ||
+    raw.controller === 'linuxcnc';
+  const powerOk = raw.powerMode === 'm4' || raw.powerMode === 'm3';
+  const liftOk = raw.penLiftMode === 'z' || raw.penLiftMode === 'servo';
+  const orderOk = raw.order === 'inside-first' || raw.order === 'as-drawn';
+  const numsOk =
+    typeof raw.penUpZMm === 'number' &&
+    Number.isFinite(raw.penUpZMm) &&
+    typeof raw.penDownZMm === 'number' &&
+    Number.isFinite(raw.penDownZMm) &&
+    typeof raw.penUpServo === 'number' &&
+    Number.isFinite(raw.penUpServo) &&
+    typeof raw.penDownServo === 'number' &&
+    Number.isFinite(raw.penDownServo);
+  const fileOk = raw.fileName === undefined || typeof raw.fileName === 'string';
+  const layersOk =
+    isRecord(raw.layers) && Object.values(raw.layers).every(validateMachineLayerSetting);
+  if (!machineOk || !ctrlOk || !powerOk || !liftOk || !orderOk || !numsOk || !fileOk || !layersOk) {
+    throw new ImportSafetyError('corrupt', 'Machine export settings contain invalid fields.');
+  }
+}
+
 function validateSketchEntities(node: Record<string, unknown>): void {
   if (!isRecord(node.entities)) {
     throw new ImportSafetyError('corrupt', 'Sketch entities must be a record.');
   }
+  validateSketchLayers(node);
   for (const entity of Object.values(node.entities)) {
     if (!isRecord(entity)) {
       throw new ImportSafetyError('corrupt', 'Sketch entity is malformed.');
@@ -124,11 +193,15 @@ function validateSketchEntities(node: Record<string, unknown>): void {
     if (entity.reference !== undefined && typeof entity.reference !== 'boolean') {
       throw new ImportSafetyError('corrupt', 'Sketch entity has an invalid reference flag.');
     }
+    if (entity.layerId !== undefined && !isNonEmptyString(entity.layerId)) {
+      throw new ImportSafetyError('corrupt', 'Sketch entity has an invalid layerId.');
+    }
   }
 }
 
-/** Validates feature-specific invariants (e.g. Hole, Revolve, sketch reference flags) in an unpacked `.3da` document. */
+/** Validates feature-specific invariants (e.g. Hole, Revolve, sketch reference flags & layers) in an unpacked `.3da` document. */
 export function validateDocumentFeatures(document: ProjectDocument): void {
+  validateMachineExport((document as Record<string, unknown>).machineExport);
   for (const node of Object.values(document.nodes)) {
     if (isRecord(node) && node.kind === 'sketch') {
       validateSketchEntities(node);

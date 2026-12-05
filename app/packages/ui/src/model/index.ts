@@ -2,6 +2,11 @@ export { ExtrudePanel, type ExtrudePanelProps } from './ExtrudePanel';
 export { ExtrudeDepthHandle, type ExtrudeDepthHandleProps } from './ExtrudeDepthHandle';
 export { FeaturesPanel, type FeaturesPanelProps } from './FeaturesPanel';
 export {
+  SketchLayersSection,
+  type SketchLayersSectionProps,
+  type SketchLayerView,
+} from './SketchLayersSection';
+export {
   MoveGizmoOverlay,
   type MoveAxisLabelOverlay,
   type MoveGizmoHandleAnchors,

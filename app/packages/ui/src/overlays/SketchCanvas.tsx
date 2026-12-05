@@ -46,6 +46,7 @@ export type RenderLine = {
   readonly preview?: boolean | undefined;
   readonly highlighted?: boolean | undefined;
   readonly blocked?: boolean | undefined;
+  readonly layerColor?: string | undefined;
 };
 
 export type RenderCircle = {
@@ -60,6 +61,7 @@ export type RenderCircle = {
   readonly fillClosed?: boolean | undefined;
   readonly highlighted?: boolean | undefined;
   readonly blocked?: boolean | undefined;
+  readonly layerColor?: string | undefined;
 };
 
 export type RenderArc = {
@@ -76,6 +78,7 @@ export type RenderArc = {
   readonly preview?: boolean | undefined;
   readonly highlighted?: boolean | undefined;
   readonly blocked?: boolean | undefined;
+  readonly layerColor?: string | undefined;
 };
 
 export type RenderProfileRegion = {

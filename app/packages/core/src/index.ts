@@ -18,6 +18,35 @@ export {
 export { createId, type IdGenerator, type NodeId } from './document/ids';
 
 export {
+  DEFAULT_SKETCH_LAYER_COLOR,
+  DEFAULT_SKETCH_LAYER_ID,
+  SKETCH_LAYER_INTENTS,
+  SKETCH_LAYER_PALETTE,
+  createDefaultSketchLayer,
+  getActiveSketchLayerId,
+  getSketchLayers,
+  nextDefaultLayerSpec,
+  resolveEntityLayer,
+  resolveEntityLayerId,
+  type SketchLayer,
+  type SketchLayerIntent,
+} from './document/layers';
+
+export {
+  createDefaultMachineExportSettings,
+  defaultGcodeFileName,
+  defaultLayerSettingFor,
+  reconcileMachineExportSettings,
+  type LaserPowerMode,
+  type MachineController,
+  type MachineCutOrder,
+  type MachineExportSettings,
+  type MachineKind,
+  type MachineLayerSetting,
+  type PenLiftMode,
+} from './document/machineTypes';
+
+export {
   CURRENT_SCHEMA_VERSION,
   isReferenceEntity,
   type AssemblyNode,
@@ -136,6 +165,15 @@ export {
 } from './commands/entityClipboard';
 export { setSketchPlaneCommand, translatePlaneCommand } from './commands/moveCommands';
 export { renameProjectCommand } from './commands/projectCommands';
+export {
+  addSketchLayerCommand,
+  ensureSketchLayers,
+  moveEntitiesToLayerCommand,
+  setActiveSketchLayerCommand,
+  setMachineExportSettingsCommand,
+  updateSketchLayerCommand,
+  type SketchLayerPatch,
+} from './commands/layerCommands';
 
 export {
   addSketchConstraintCommand,

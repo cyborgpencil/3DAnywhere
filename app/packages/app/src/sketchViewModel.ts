@@ -138,15 +138,9 @@ export function resolveCanvasCursor(
   activeToolId: string | null,
   idleNode: IdleNodeSnapshot,
 ): CanvasCursorKind {
-  if (activeToolId !== null) {
-    return 'crosshair';
-  }
-  if (idleNode.dragState !== null) {
-    return 'grabbing';
-  }
-  if (idleNode.hoveredPointId !== null) {
-    return 'grab';
-  }
+  if (activeToolId !== null) return 'crosshair';
+  if (idleNode.dragState !== null) return 'grabbing';
+  if (idleNode.hoveredPointId !== null) return 'grab';
   return 'default';
 }
 
@@ -340,6 +334,7 @@ export type SketchViewportModelDeps = {
     | undefined;
   readonly moveHighlightIds?: readonly NodeId[] | undefined;
   readonly referenceBroken?: boolean | undefined;
+  readonly tintByLayer?: boolean | undefined;
 };
 
 function mergeHighlightIds(
@@ -352,6 +347,20 @@ function mergeHighlightIds(
   const hover = selection?.hoveredEntityId;
   if (hover && sketch?.entities[hover]?.kind !== 'point') ids.add(hover);
   return ids;
+}
+
+function buildHighlightSet(
+  deps: SketchViewportModelDeps,
+  activeSketch: ReturnType<typeof buildIdleDragPreviewSketch>,
+): Set<string> {
+  if (deps.tintByLayer) return new Set();
+  const highlightedIds = mergeHighlightIds(
+    deps.toolSnapshot.preview?.highlightedEntityIds,
+    deps.sketchSelection,
+    activeSketch,
+  );
+  for (const id of deps.moveHighlightIds ?? []) highlightedIds.add(id);
+  return highlightedIds;
 }
 
 export function buildSketchViewportModel(deps: SketchViewportModelDeps) {
@@ -367,23 +376,18 @@ export function buildSketchViewportModel(deps: SketchViewportModelDeps) {
     doc.units,
     projector,
   );
-  const highlightedIds = mergeHighlightIds(
-    toolSnapshot.preview?.highlightedEntityIds,
-    deps.sketchSelection,
-    activeSketch,
-  );
-  for (const id of deps.moveHighlightIds ?? []) highlightedIds.add(id);
   const applied = buildAppliedGeometry(
     activeSketch,
     analysis,
     idleNode,
     camera,
     viewport,
-    highlightedIds,
+    buildHighlightSet(deps, activeSketch),
     planeFrame,
     blocked.blockedEntityIds,
     blocked.blockedPointId,
     deps.referenceBroken,
+    deps.tintByLayer,
   );
   const preview = buildPreviewRenderables(toolSnapshot.preview, camera, projector.toScreen);
   const activeSnap = toolSnapshot.preview?.snap ?? idleNode.dragState?.snap ?? null;
@@ -411,14 +415,14 @@ export function buildSketchViewportModel(deps: SketchViewportModelDeps) {
     blockedDrag: blocked.blockedDrag,
   });
   const selectedConstraintLabel = constraintIcons.find((ic) => ic.selected)?.description ?? null;
+  const hasClosedProfile = (analysis?.profiles.length ?? 0) > 0;
   return {
     sketchName: activeSketch?.name ?? 'Sketch 1',
-    hasClosedProfile: (analysis?.profiles.length ?? 0) > 0,
-    hasExtrudableGeometry:
-      (analysis?.profiles.length ?? 0) > 0 || (analysis?.openPaths.length ?? 0) > 0,
+    hasClosedProfile,
+    hasExtrudableGeometry: hasClosedProfile || (analysis?.openPaths.length ?? 0) > 0,
     scene,
     overlays: {
-      ...overlays,
+      ...(deps.tintByLayer ? { ...overlays, profileTags: [] } : overlays),
       staticDimensions: dimRender.staticDimensions,
       constraintIcons,
       openEndBadges: applied.openEndBadges,

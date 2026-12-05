@@ -1,11 +1,13 @@
 import { useRef, type ReactElement } from 'react';
 import { UiIcon } from '../components/Icons';
 import { useDialogAutoFocus } from '../popups/dialogHooks';
+import { SketchLayersSection, type SketchLayersSectionProps } from './SketchLayersSection';
 import { TimelineStrip, type TimelineStripProps } from './TimelineStrip';
 import './model-chrome.css';
 
 export type FeaturesPanelProps = TimelineStripProps & {
   readonly outlinerOpen: boolean;
+  readonly sketchLayers?: SketchLayersSectionProps | undefined;
   readonly onToggleOutliner: () => void;
   readonly onClose: () => void;
 };
@@ -47,6 +49,7 @@ export function FeaturesPanel(props: FeaturesPanelProps): ReactElement {
         <span className="features-panel__outliner-tag">{props.outlinerOpen ? 'Open' : 'Tree'}</span>
       </button>
       <div className="features-panel__body">
+        {props.sketchLayers ? <SketchLayersSection {...props.sketchLayers} /> : null}
         {props.features.length === 0 ? (
           <p className="features-panel__empty">No features yet</p>
         ) : (

@@ -45,6 +45,14 @@ export function FilesMenu(props: FilesMenuProps): ReactElement {
       <MenuActionItem testId="files-export-3mf" label="Export 3MF" onClick={props.onExport3mf} />
       <MenuActionItem testId="files-export-step" label="Export STEP" onClick={props.onExportStep} />
       <SvgMenuItems menu="files" onImport={props.onImportSvg} onExport={props.onExportSvg} />
+      {props.onExportMachine ? (
+        <MenuActionItem
+          testId="files-export-machine"
+          label="Export for machine…"
+          tooltip="Export sketch as G-code for laser or pen plotter"
+          onClick={props.onExportMachine}
+        />
+      ) : null}
       {(props.recentProjects ?? []).length > 0 ? <div className="morem__hd">RECENT</div> : null}
       {(props.recentProjects ?? []).map((project) => (
         <MenuActionItem

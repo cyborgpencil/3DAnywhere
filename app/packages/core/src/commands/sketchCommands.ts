@@ -1,5 +1,6 @@
 import type { NodeId } from '../document/ids';
 import { isContainerNode } from '../document/factory';
+import { DEFAULT_SKETCH_LAYER_ID, createDefaultSketchLayer } from '../document/layers';
 import type {
   ProjectDocument,
   SketchConstraint,
@@ -92,6 +93,8 @@ export function createSketchCommand(options: CreateSketchCommandOptions): Comman
       visible: true,
       locked: false,
       planeId,
+      layers: [createDefaultSketchLayer()],
+      activeLayerId: DEFAULT_SKETCH_LAYER_ID,
       entities: {},
       dimensions: {},
       constraints: {},
@@ -111,7 +114,13 @@ export function addSketchEntityCommand(sketchId: NodeId, entity: SketchEntity): 
     if (sketch.entities[entity.id]) {
       throw new Error(`Entity "${entity.id}" already exists in sketch "${sketchId}".`);
     }
-    sketch.entities[entity.id] = castDraft(entity);
+    const nextEntity =
+      entity.layerId === undefined &&
+      entity.reference !== true &&
+      sketch.activeLayerId !== undefined
+        ? { ...entity, layerId: sketch.activeLayerId }
+        : entity;
+    sketch.entities[entity.id] = castDraft(nextEntity);
   });
 }
 

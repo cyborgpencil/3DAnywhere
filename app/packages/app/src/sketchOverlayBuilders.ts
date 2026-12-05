@@ -1,12 +1,13 @@
-import type {
-  CameraState,
-  NodeId,
-  Point2D,
-  ProjectDocument,
-  SketchNode,
-  SnapResult,
-  ToolManagerSnapshot,
-  Vec2Mm,
+import {
+  resolveEntityLayer,
+  type CameraState,
+  type NodeId,
+  type Point2D,
+  type ProjectDocument,
+  type SketchNode,
+  type SnapResult,
+  type ToolManagerSnapshot,
+  type Vec2Mm,
 } from '@3da/core';
 import {
   applySolveResultToSketch,
@@ -66,12 +67,18 @@ function getEffectivePointPosition(
   return { x: xMm, y: yMm };
 }
 
+type EntityStyle = {
+  readonly reference?: true;
+  readonly referenceBroken?: boolean;
+  readonly highlighted: boolean;
+  readonly blocked: boolean;
+  readonly layerColor: string | undefined;
+};
+
 function appendArcOrSpline(
   ent: SketchNode['entities'][string],
   posMap: ReadonlyMap<string, Vec2Mm>,
-  refProps: { readonly reference: true; readonly referenceBroken: boolean } | undefined,
-  highlighted: boolean,
-  blocked: boolean,
+  style: EntityStyle,
   pxPerMm: number,
   toScreen: (pt: Vec2Mm) => Point2D,
   out: { appliedArcs: RenderArc[]; appliedSplines: RenderSpline[] },
@@ -91,9 +98,7 @@ function appendArcOrSpline(
       sweepDeg: geom.sweepDeg,
       ccw: geom.ccw,
       construction: ent.construction,
-      ...refProps,
-      highlighted,
-      blocked,
+      ...style,
     });
   } else if (ent.kind === 'spline') {
     const pointsPx = ent.controlPointIds
@@ -105,20 +110,20 @@ function appendArcOrSpline(
       id: ent.id,
       pointsPx,
       construction: ent.construction,
-      ...refProps,
-      highlighted,
-      blocked,
+      ...style,
     });
   }
 }
 
 function appendEntityRenderable(
+  sketch: SketchNode,
   ent: SketchNode['entities'][string],
   posMap: ReadonlyMap<string, Vec2Mm>,
   idleDrag: IdleNodeSnapshot['dragState'],
   highlightedIds: ReadonlySet<NodeId>,
   blockedEntityIds: ReadonlySet<NodeId>,
   referenceBroken: boolean,
+  tintByLayer: boolean,
   pxPerMm: number,
   toScreen: (pt: Vec2Mm) => Point2D,
   out: {
@@ -131,6 +136,11 @@ function appendEntityRenderable(
   const highlighted = highlightedIds.has(ent.id);
   const blocked = blockedEntityIds.has(ent.id);
   const refProps = ent.reference ? { reference: true as const, referenceBroken } : undefined;
+  const layerColor =
+    tintByLayer && !ent.reference && !ent.construction
+      ? resolveEntityLayer(sketch, ent).color
+      : undefined;
+  const style: EntityStyle = { ...refProps, highlighted, blocked, layerColor };
   if (ent.kind === 'line') {
     const a = posMap.get(ent.startPointId);
     const b = posMap.get(ent.endPointId);
@@ -143,10 +153,8 @@ function appendEntityRenderable(
       startPx: toScreen(a),
       endPx: toScreen(b),
       construction: ent.construction,
-      ...refProps,
+      ...style,
       dashed: isDragged,
-      highlighted,
-      blocked,
     });
   } else if (ent.kind === 'circle') {
     const c = posMap.get(ent.centerPointId);
@@ -157,12 +165,10 @@ function appendEntityRenderable(
       centerPx: toScreen(c),
       radiusPx: (diameterMm / 2) * pxPerMm,
       construction: ent.construction,
-      ...refProps,
-      highlighted,
-      blocked,
+      ...style,
     });
   } else {
-    appendArcOrSpline(ent, posMap, refProps, highlighted, blocked, pxPerMm, toScreen, out);
+    appendArcOrSpline(ent, posMap, style, pxPerMm, toScreen, out);
   }
 }
 
@@ -215,6 +221,7 @@ export function buildAppliedGeometry(
   blockedEntityIds: ReadonlySet<NodeId> = new Set(),
   blockedPointId: NodeId | null = null,
   referenceBroken = false,
+  tintByLayer = false,
 ) {
   const projector = createOverlayProjector({ camera, viewport, planeFrame });
   const pxPerMm = DEFAULT_BASE_PX_PER_MM * camera.zoom;
@@ -245,12 +252,14 @@ export function buildAppliedGeometry(
   );
   for (const ent of Object.values(sketch.entities)) {
     appendEntityRenderable(
+      sketch,
       ent,
       posMap,
       idleNode.dragState,
       highlightedIds,
       blockedEntityIds,
       referenceBroken,
+      tintByLayer,
       pxPerMm,
       projector.toScreen,
       { appliedLines, appliedCircles, appliedArcs, appliedSplines },

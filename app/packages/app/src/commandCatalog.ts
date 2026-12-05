@@ -50,6 +50,7 @@ export const COMMAND_CATALOG: readonly CommandEntry[] = [
   { id: 'select.face', label: 'Select faces', shortcut: '3' },
   { id: 'select.toggleBody', label: 'Select bodies / last mode', shortcut: 'Tab' },
   { id: 'project.export', label: 'Export .3da', shortcut: 'Ctrl+S' },
+  { id: 'machine.export', label: 'Export for machine…' },
   { id: 'svg.import', label: 'Import SVG…', shortcut: 'Ctrl+I' },
   { id: 'svg.export', label: 'Export sketch as SVG…', shortcut: 'Ctrl+Shift+E' },
 ];

@@ -10,6 +10,7 @@ export type RenderSpline = {
   readonly referenceBroken?: boolean | undefined;
   readonly highlighted?: boolean | undefined;
   readonly blocked?: boolean | undefined;
+  readonly layerColor?: string | undefined;
 };
 
 export type StrokeStyleItem = {
@@ -18,6 +19,7 @@ export type StrokeStyleItem = {
   readonly construction?: boolean | undefined;
   readonly reference?: boolean | undefined;
   readonly referenceBroken?: boolean | undefined;
+  readonly layerColor?: string | undefined;
 };
 
 export function appliedStrokeStyle(item: StrokeStyleItem) {
@@ -33,7 +35,7 @@ export function appliedStrokeStyle(item: StrokeStyleItem) {
   return {
     glowColor,
     glowOpacity: item.blocked ? 0.45 : 0.35,
-    stroke: glowColor ?? (item.construction ? '#8d939b' : '#dde5ec'),
+    stroke: glowColor ?? (item.construction ? '#8d939b' : (item.layerColor ?? '#dde5ec')),
     strokeWidth: glowColor ? 2.8 : item.construction ? 1.6 : 2.4,
   };
 }

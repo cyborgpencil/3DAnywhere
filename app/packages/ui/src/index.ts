@@ -221,6 +221,7 @@ export {
   MoveGizmoOverlay,
   MovePanel,
   SelectionBar,
+  SketchLayersSection,
   TimelineStrip,
   type ExtrudePanelProps,
   type FeaturesPanelProps,
@@ -239,6 +240,8 @@ export {
   type SelectionBarMode,
   type SelectionBarProps,
   type SelectionFilterState,
+  type SketchLayerView,
+  type SketchLayersSectionProps,
   type TimelineFeatureStatus,
   type TimelineStripProps,
 } from './model';
