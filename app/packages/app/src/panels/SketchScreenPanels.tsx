@@ -165,6 +165,14 @@ function renderOpenMenuPanel(props: SketchScreenPanelsProps): ReactElement | nul
         outlinerOpen={props.outlinerOpen ?? false}
         onToggleOutliner={props.onToggleOutliner}
         onClose={props.onCloseFeaturesPanel}
+        escapeCloses={
+          !(
+            Boolean(props.extrudeOpen) ||
+            Boolean(props.revolveOpen) ||
+            Boolean(props.booleanAction?.active) ||
+            Boolean(props.moveUi?.open)
+          )
+        }
       />
     );
   }

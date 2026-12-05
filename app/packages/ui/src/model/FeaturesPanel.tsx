@@ -8,12 +8,19 @@ export type FeaturesPanelProps = TimelineStripProps & {
   readonly outlinerOpen: boolean;
   readonly onToggleOutliner: () => void;
   readonly onClose: () => void;
+  /**
+   * False while a tool panel is open: Esc then cancels the tool first (tool behaviour contract,
+   * design/DESIGN.md §4) instead of closing the Features panel. Defaults to true.
+   */
+  readonly escapeCloses?: boolean | undefined;
 };
 
 /** Left slide-out Features panel holding the timeline and an Outliner entry (main UI v2). */
 export function FeaturesPanel(props: FeaturesPanelProps): ReactElement {
   const panelRef = useRef<HTMLElement>(null);
-  useDialogAutoFocus(panelRef, { onEscape: props.onClose });
+  useDialogAutoFocus(panelRef, {
+    onEscape: props.escapeCloses === false ? undefined : props.onClose,
+  });
   return (
     <section
       ref={panelRef}
