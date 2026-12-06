@@ -1,12 +1,13 @@
 import { useEffect, useRef } from 'react';
 import type { NodeId, Tool } from '@3da/core';
-import { useBackNavigation, type OpenMenuKind } from '@3da/ui';
+import { useBackNavigation, type OpenMenuKind, type RenderGhostFlatBody } from '@3da/ui';
 import { DIMENSION_TOOL_ID } from '../../features/dimensions/src/index';
 import { COMMAND_CATALOG } from './commandCatalog';
 import type { useDeviceUiSettings } from './deviceUiSettings';
 import { routeMoveStart } from './model/composeModelScreen';
 import type { ModelWorkspace } from './model/useModelWorkspace';
 import type { MoveSession } from './move/useMoveSession';
+import { useGhostFlatBodies } from './modeView/useModeView';
 import type { AppRuntime } from './runtime';
 import type { useSketchOnFace } from './sketch-on-face/useSketchOnFace';
 import {
@@ -80,8 +81,9 @@ export function viewportModelFor(
   tintByLayer = false,
   suppressIdleHover = false,
   moveEntityPreview?: Parameters<typeof buildSketchViewportModel>[0]['moveEntityPreview'],
+  ghostFlat?: { readonly bodies: readonly RenderGhostFlatBody[]; readonly transform: string },
 ) {
-  return buildSketchViewportModel({
+  const vm = buildSketchViewportModel({
     doc: rt.doc,
     camera: rt.camera,
     viewport: rt.viewport,
@@ -102,6 +104,53 @@ export function viewportModelFor(
     tintByLayer,
     suppressIdleHover,
   });
+  if (!ghostFlat) return vm;
+  return {
+    ...vm,
+    scene: {
+      ...vm.scene,
+      ghostFlatBodies: ghostFlat.bodies,
+      ghostFlatTransform: ghostFlat.transform,
+    },
+  };
+}
+
+export function useViewportModelFor(
+  runtime: AppRuntime,
+  rt: ReturnType<typeof useRuntimeSubscriptions>,
+  step2: ReturnType<typeof useStep2Controller>,
+  ui: {
+    readonly aux: { readonly hint: string | null };
+    readonly partMeasure?: { readonly hint: string | null } | undefined;
+  },
+  uiMode: 'sketch' | 'part',
+  modelUi: ModelWorkspace,
+  moveIds: readonly string[],
+  referenceBroken: boolean,
+  machineOpen: boolean,
+  artworkOpen: boolean,
+  moveEntityPreview?: Parameters<typeof buildSketchViewportModel>[0]['moveEntityPreview'],
+) {
+  const ghostFlat = useGhostFlatBodies(
+    runtime,
+    rt.doc,
+    rt.camera,
+    rt.viewport,
+    uiMode,
+    modelUi.solids,
+    modelUi.lastRebuild,
+  );
+  return viewportModelFor(
+    rt,
+    step2,
+    ui,
+    moveIds,
+    referenceBroken,
+    machineOpen,
+    artworkOpen || machineOpen,
+    moveEntityPreview,
+    ghostFlat,
+  );
 }
 
 export function desktopAssembleFields(

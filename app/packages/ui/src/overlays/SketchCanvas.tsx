@@ -12,6 +12,7 @@ import {
   type RenderDimensionLeader,
 } from './DimensionLeaders';
 import { BlockedDragIndicator, type RenderBlockedDrag } from './BlockedDragIndicator';
+import { GhostFlatLayer, type RenderGhostFlatBody } from './GhostFlatLayer';
 import {
   appliedStrokeStyle,
   renderAppliedSplines,
@@ -94,6 +95,8 @@ export type SketchSceneData = {
   readonly gridLines: readonly GridLineDescriptor[];
   readonly closedRegionsPx: readonly RenderProfileRegion[];
   readonly previewPolygonPx: readonly Point2D[] | null;
+  readonly ghostFlatBodies?: readonly RenderGhostFlatBody[] | undefined;
+  readonly ghostFlatTransform?: string | undefined;
   readonly appliedLines: readonly RenderLine[];
   readonly appliedCircles: readonly RenderCircle[];
   readonly appliedArcs: readonly RenderArc[];
@@ -478,6 +481,7 @@ export function SketchCanvas({
       </defs>
 
       {renderSketchGridAndAxes(scene.viewport, scene.originPx, scene.gridLines)}
+      <GhostFlatLayer bodies={scene.ghostFlatBodies} transform={scene.ghostFlatTransform} />
       {renderPointsAndLines(scene)}
       {scene.dimensionLeaders && scene.dimensionLeaders.length > 0 ? (
         <DimensionLeaderGroup leaders={scene.dimensionLeaders} />

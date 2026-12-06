@@ -5,7 +5,9 @@ import {
   type ModeView,
   type ModeViewMode,
 } from '../../../features/3d-view/src/outliner';
+import type { PlaneFrame } from '../../../features/view-cube/src/index';
 import { buildGhostSketchLinework, type GhostSketchEmphasis } from '../worldSketchBuilder';
+import { buildGhostFlatOutlines, type GhostFlatBodyOutline } from './ghostFlatOutline';
 
 const NO_SHOWN: ModeView['shown'] = new Set();
 
@@ -40,4 +42,18 @@ export function ghostSketchLinework(
   const ids = ghostNodeIds(doc, view).filter((id) => doc.nodes[id]?.kind === 'sketch');
   if (ids.length === 0) return null;
   return buildGhostSketchLinework(doc, ids, emphasis);
+}
+
+/**
+ * Projected 2D outlines of eye-on ghost bodies for the face-on Sketch canvas view.
+ * Returns `[]` outside Sketch mode or for imported meshes without feature edges.
+ */
+export function ghostFlatBodyOutlines(
+  solids: readonly WorldSolidMesh[],
+  view: ModeView,
+  plane: PlaneFrame,
+  cache?: Map<string, GhostFlatBodyOutline>,
+): readonly GhostFlatBodyOutline[] {
+  if (view.mode !== 'sketch' || view.shown.size === 0) return [];
+  return buildGhostFlatOutlines(applyModeViewToSolids(solids, view), plane, cache);
 }

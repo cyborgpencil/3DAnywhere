@@ -27,6 +27,11 @@ export {
   type DimensionStyleKind,
   type RenderDimensionLeader,
 } from './DimensionLeaders';
+export {
+  GhostFlatLayer,
+  type GhostFlatLayerProps,
+  type RenderGhostFlatBody,
+} from './GhostFlatLayer';
 export { LongPressRing, type LongPressRingProps } from './LongPressRing';
 export { OffAxisSketchOverlay, type OffAxisSketchOverlayProps } from './OffAxisSketchOverlay';
 export { type RenderSpline } from './sketchStrokeStyle';

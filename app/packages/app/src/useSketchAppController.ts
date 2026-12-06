@@ -17,7 +17,7 @@ import {
   useBackNavFor,
   useRailChromeFor,
   useReferenceDimensionAutoOpen,
-  viewportModelFor,
+  useViewportModelFor,
   visibleToolLabelFor,
 } from './sketchControllerWiring';
 import { useMoveChromeSync, useMoveFor } from './move/moveWiring';
@@ -227,10 +227,13 @@ function useBaseScreenProps(deps: {
 }) {
   const { runtime, rt, activeTool, ui, ws } = deps;
   const { step2, modelUi, outliner, uiMode, move, artwork, machineExport } = ws;
-  const vm = viewportModelFor(
+  const vm = useViewportModelFor(
+    runtime,
     rt,
     step2,
     ui,
+    uiMode,
+    modelUi,
     move.pickedIds,
     deps.sketchOnFace.referenceBroken,
     machineExport.open,

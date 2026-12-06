@@ -2,16 +2,16 @@
 # an object turned back on is drawn ghosted (about 30%, no shading, edges kept, not pickable with plain Select), and
 # cross-mode picking like Fusion: Project (Shift+P) in Sketch (linked reference or copy) and sketch profiles picked in Part.
 # Every frame is drawn with the built Outliner (flat rows: grip, eye, lock, name, tag, menu) and the built names (Extrude 1,
-# Sketch 2). BUILT: mt-01 to mt-06, mt-10 to mt-15 (hover to select, Select other, Project / Copy, Extrude and Revolve taking a
+# Sketch 2). BUILT: mt-01 to mt-16 (auto-hide, 2D/3D ghost, hover to select, Select other, Project / Copy, Extrude and Revolve taking a
 # ghost sketch profile or axis); mt-07 to mt-09 (tool previews) are built with the panel apply rule. Every Sketch frame shows the built Project
 # rail button (under Show cons.).
-# Usage: python mode_transitions_v2.py, then python ../../mockup-kit/render_v2.py --size 1280x720 --scale 1 mt-0*.html
+# Usage: python mode_transitions_v2.py, then python ../../mockup-kit/render_v2.py --size 1280x720 --scale 1 mt-*.html
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'mockup-kit'))
 from desktop_kit import *  # noqa: F401,F403
 from desktop_kit import _rot  # noqa: E402
-from sketch_tools_kit import note, seg, row, srow, EXTRA_CSS  # noqa: E402
+from sketch_tools_kit import note, seg, row, srow, GRID, X, Y, TOP, EXTRA_CSS  # noqa: E402
 
 S, C = 4.2, (560, 410)
 LINK = '#b18cff'   # linked reference geometry (violet), distinct from sketch lines and the grey face-outline references
@@ -168,7 +168,7 @@ f3 = pg(svg(grid_svg('lit', s=S, c=C)), ghost_svg(BRACKET), svg(plane_outline() 
         bpanel(built_rows('Sketch', True)), pill('Sketch 2 on XY · <b>Sketch</b> · Extrude 1 ghosted'), *common('Sketch', ''),
         tabs(active='Sketch 2', extra=('Sketch 2',)),
         note(120, 120, 1, 'Extrude 1’s eye turned back on in the Outliner: it shows ghosted, about 30%, no shading, edges kept.', 250),
-        note(640, 560, 2, 'The sketch is always drawn on top. Hovering it lights it with a label (frame 10) and Select other… picks it (frame 13); Project (Shift+P, frame 04) uses it. The face-on 2D view has no solids layer, so the ghost appears once you orbit.', 260))
+        note(640, 560, 2, 'The sketch is always drawn on top. Hovering it lights it with a label (frame 10) and Select other… picks it (frame 13); Project (Shift+P, frame 04) uses it. The face-on 2D view draws a flat outline of the ghost (frame 16); orbiting shows the 3D ghost.', 260))
 write(HERE, 'mt-03-sketch-body-ghosted', f3)
 
 # 14: Part mode with a sketch turned back on: ghosted lines drawn over the bodies
@@ -425,3 +425,24 @@ f15 = pg(svg(grid_svg('lit', s=S, c=C)),
          note(380, 70, 1, 'Sketch 2 and Sketch 3 have their eyes on, so both show ghosted. With Revolve open, a closed profile of any ghost sketch can be picked: hover fills it turquoise, a click makes it the Profile (Sketch 2 · 1 of 2).', 300),
          note(330, 590, 2, 'A ghost line in the profile’s plane is the Axis: hover lights it orange, a click takes it (Sketch 3 · Line 1). The ring previews only the picked profile about that line, the same as the applied Revolve.', 300))
 write(HERE, 'mt-15-part-revolve-pick-ghost', f15)
+
+# 16: Sketch mode face-on 2D view with a ghosted body turned back on: flat 2D outline under the sketch
+g16_pts = [(-36, -24), (36, -24), (36, 24), (-8, 24), (-8, 4), (-36, 4)]
+g16_d = 'M ' + ' L '.join(f'{X(x):.1f} {Y(y):.1f}' for x, y in g16_pts) + ' Z'
+g16_svg = (f'<path d="{g16_d}" fill="#d9dde1" fill-opacity=".06" fill-rule="nonzero" '
+           f'stroke="#d9dde1" stroke-opacity=".30" stroke-width="1.5" stroke-linejoin="round"/>')
+sk16_pts = [(-50, 12), (52, 12)]
+sk16_rect = [(-22, -16), (20, -16), (20, -2), (-22, -2)]
+sk16_svg = (
+    f'<polygon points="{" ".join(f"{X(x):.1f},{Y(y):.1f}" for x, y in sk16_rect)}" fill="none" stroke="{GEO}" stroke-width="2" stroke-linejoin="round"/>'
+    + ''.join(f'<circle cx="{X(x):.1f}" cy="{Y(y):.1f}" r="3.4" fill="#1b1e21" stroke="{GEO}" stroke-width="1.6"/>' for x, y in sk16_rect)
+    + f'<line x1="{X(sk16_pts[0][0]):.1f}" y1="{Y(sk16_pts[0][1]):.1f}" x2="{X(sk16_pts[1][0]):.1f}" y2="{Y(sk16_pts[1][1]):.1f}" stroke="{GEO}" stroke-width="2"/>'
+    + ''.join(f'<circle cx="{X(x):.1f}" cy="{Y(y):.1f}" r="3.4" fill="#1b1e21" stroke="#ff8a3d" stroke-width="1.8"/>' for x, y in sk16_pts)
+)
+f16 = pg(GRID, svg(g16_svg), svg(sk16_svg),
+         bpanel(built_rows('Sketch', True)), pill('Sketch 2 on XY · <b>Sketch</b> · Extrude 1 ghosted'),
+         rail('Sketch', ''), right_rail('sketch', on='Select'), SLIDERS, cube_block(TOP, 'Ortho'), TRIAD,
+         tabs(active='Sketch 2', extra=('Sketch 2',)),
+         note(120, 115, 1, 'In the face-on 2D Sketch view, an eye-on ghost body projects onto the active plane as one light outline (#d9dde1, 30% edge, 6% faint fill, no node dots) directly under the sketch lines.', 310),
+         note(560, 560, 2, 'The 2D ghost is read-only (no hover, click or snap). Orbiting away swaps back to the 3D ghost (frame 03); turning the Outliner eye off clears it.', 290))
+write(HERE, 'mt-16-sketch-face-on-ghost', f16)

@@ -1,9 +1,19 @@
-import { useMemo, useSyncExternalStore } from 'react';
-import type { ProjectDocument } from '@3da/core';
+import { useMemo, useRef, useSyncExternalStore } from 'react';
+import type { CameraState, ProjectDocument } from '@3da/core';
 import type { WorldSolidMesh } from '@3da/render';
+import type { RenderGhostFlatBody, ViewportRect } from '@3da/ui';
 import type { ModeView } from '../../../features/3d-view/src/outliner';
+import type { BuiltFaceResults } from '../../../features/sketch-on-face/src/index';
+import { viewModeFromCamera } from '../../../features/view-cube/src/index';
 import type { AppRuntime } from '../runtime';
-import { applyModeViewToSolids, ghostSketchLinework, modeViewFor } from './modeViewScene';
+import { getActivePlaneFrame, projectSketchToCanvas } from '../sketchProjection';
+import { computeGhostFlatSvgTransform, type GhostFlatBodyOutline } from './ghostFlatOutline';
+import {
+  applyModeViewToSolids,
+  ghostFlatBodyOutlines,
+  ghostSketchLinework,
+  modeViewFor,
+} from './modeViewScene';
 
 /** The current Part / Sketch mode view (which other-mode objects are ghosted). */
 export function useModeView(runtime: AppRuntime): ModeView {
@@ -40,4 +50,41 @@ export function useModeScene(
     [doc, uiMode, snapshot, pick.hoverSketchId, pick.pickedSketchIds],
   );
   return { solids, ghostSketches };
+}
+
+/**
+ * Memoised 2D ghost outlines for eye-on ghost bodies when the Sketch 2D view is face-on.
+ * Returns `undefined` when off-axis (3D ghost draws instead) or outside Sketch mode.
+ */
+export function useGhostFlatBodies(
+  runtime: AppRuntime,
+  doc: ProjectDocument,
+  camera: CameraState,
+  viewport: ViewportRect,
+  uiMode: 'sketch' | 'part',
+  solids: readonly WorldSolidMesh[] | undefined,
+  built?: BuiltFaceResults | null,
+): { readonly bodies: readonly RenderGhostFlatBody[]; readonly transform: string } | undefined {
+  const snapshot = useModeView(runtime);
+  const cacheRef = useRef<Map<string, GhostFlatBodyOutline>>(new Map());
+  const plane = useMemo(() => getActivePlaneFrame(doc, built), [doc, built]);
+  const isFaceOn = uiMode === 'sketch' && viewModeFromCamera(camera, plane.normal) === 'sketch';
+
+  const bodies = useMemo(() => {
+    if (!isFaceOn || !solids || solids.length === 0) {
+      return undefined;
+    }
+    const view = modeViewFor(snapshot, 'sketch');
+    if (view.shown.size === 0) return undefined;
+    const out = ghostFlatBodyOutlines(solids, view, plane, cacheRef.current);
+    return out.length > 0 ? out : undefined;
+  }, [isFaceOn, snapshot, solids, plane]);
+
+  if (!bodies) return undefined;
+  return {
+    bodies,
+    transform: computeGhostFlatSvgTransform((pt) =>
+      projectSketchToCanvas(pt, viewport, camera, plane),
+    ),
+  };
 }
