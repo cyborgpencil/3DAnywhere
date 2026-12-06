@@ -561,4 +561,68 @@ describe('planegcsSketchSolver (real WASM)', () => {
     expect(fakeRefOnly.ok).toBe(true);
     expect(fakeRefOnly.dof).toBe(0);
   });
+
+  it('solves regular N-gon (6-gon and 100-gon) with coincident(point, circle) + equal(line, line)', () => {
+    const buildPolygon = (n: number, r = 25): SketchSolveInput => {
+      const entities: Record<string, SketchEntity> = {
+        c: pt('c', 30, 10),
+        cir: { ...circle('cir', 'c', r * 2), construction: true },
+      };
+      const constraints: Record<string, SketchConstraint> = {};
+      for (let i = 0; i < n; i += 1) {
+        const idx = String(i);
+        const a = (2 * Math.PI * i) / n;
+        entities[`v${idx}`] = pt(`v${idx}`, 30 + r * Math.cos(a), 10 + r * Math.sin(a));
+        constraints[`on${idx}`] = con(`on${idx}`, 'coincident', [`v${idx}`, 'cir']);
+      }
+      for (let i = 0; i < n; i += 1) {
+        const idx = String(i);
+        const nextIdx = String((i + 1) % n);
+        entities[`l${idx}`] = line(`l${idx}`, `v${idx}`, `v${nextIdx}`);
+        if (i > 0) {
+          constraints[`eq${idx}`] = con(`eq${idx}`, 'equal', ['l0', `l${idx}`]);
+        }
+      }
+      return {
+        entities,
+        constraints,
+        dimensions: {
+          dcir: dim('dcir', 'diameter', ['cir'], r * 2),
+        },
+      };
+    };
+
+    const hex = solver.solve(buildPolygon(6, 25));
+    expect(hex.ok).toBe(true);
+    expect(hex.dof).toBe(3); // center X, center Y, rotation angle
+
+    const hexInscribedRadius: SketchSolveInput = {
+      ...buildPolygon(6, 25),
+      dimensions: { dcir: dim('dcir', 'radius', ['cir'], 25) },
+    };
+    const hexRad = solver.solve(hexInscribedRadius);
+    expect(hexRad.ok).toBe(true);
+    expect(hexRad.dof).toBe(3);
+    expect(createFakeSolver().solve(hexInscribedRadius).ok).toBe(true);
+    expect(createFakeSolver().solve(hexInscribedRadius).dof).toBe(3);
+
+    const rCirc6 = 25 / Math.cos(Math.PI / 6);
+    const circHexInput = buildPolygon(6, rCirc6);
+    const hexCircumscribed: SketchSolveInput = {
+      ...circHexInput,
+      dimensions: { dApothem: dim('dApothem', 'distance', ['c', 'l0'], 25) },
+    };
+    const hexCircum = solver.solve(hexCircumscribed);
+    expect(hexCircum.ok).toBe(true);
+    expect(hexCircum.dof).toBe(3);
+    expect(createFakeSolver().solve(hexCircumscribed).ok).toBe(true);
+    expect(createFakeSolver().solve(hexCircumscribed).dof).toBe(3);
+
+    const t0 = performance.now();
+    const n100 = solver.solve(buildPolygon(100, 25));
+    const dt = performance.now() - t0;
+    expect(n100.ok).toBe(true);
+    expect(n100.dof).toBe(3);
+    expect(dt).toBeLessThan(500);
+  });
 });

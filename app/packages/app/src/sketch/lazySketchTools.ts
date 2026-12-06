@@ -47,9 +47,17 @@ const defaultLoader = createSketchToolsLoader(() => import('./sketchToolsFeature
 
 export const loadSketchTools = defaultLoader.load;
 
-/** Preloads the sketch tools chunk once idle (after `delayMs`) with a setTimeout fallback. */
+export const polygonToolLoader = createSketchToolsLoader(() =>
+  import('./polygonToolFeature').then((mod) => ({
+    createStep1SketchTools: () => [mod.createPolygonTool()],
+  })),
+);
+
+export const loadPolygonTool = polygonToolLoader.load;
+
+/** Preloads the sketch tools chunks once idle (after `delayMs`) with a setTimeout fallback. */
 export function scheduleSketchToolsPreload(
-  preload: () => Promise<unknown> = loadSketchTools,
+  preload: () => Promise<unknown> = () => Promise.all([loadSketchTools(), loadPolygonTool()]),
   delayMs = SKETCH_TOOLS_IDLE_PRELOAD_DELAY_MS,
   host: IdlePreloadHost = globalThis,
 ): () => void {

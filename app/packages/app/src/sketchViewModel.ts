@@ -79,6 +79,8 @@ export function isSessionReadyToApply(
         typeof paramValues.sweep?.value === 'number' &&
         paramValues.sweep.value > 0
       );
+    case 'sketch.polygon':
+      return typeof paramValues.radius?.value === 'number' && paramValues.radius.value > 0;
     case 'sketch.line':
       return (preview?.segments.length ?? 0) > 0;
     case DIMENSION_TOOL_ID:
@@ -114,6 +116,8 @@ export function canShrinkOnEmptyTap(
       );
     case 'sketch.arc':
       return (preview.arcs?.length ?? 0) > 0 && (preview.arcs?.every((a) => !a.dashed) ?? false);
+    case 'sketch.polygon':
+      return preview.segments.length > 0 && preview.segments.some((s) => !s.dashed);
     case 'sketch.line':
       return Boolean(preview.closedPolygonMm);
     default:

@@ -23,6 +23,7 @@ import {
   type DesktopEditContext,
 } from './desktopActions';
 import { formatViewLabel } from '../../features/view-cube/src/index';
+import { POLYGON_TOOL_ID } from '../../features/sketch/src/polygon/manifest';
 import { buildPartRailActions } from './manifest';
 import type { AppRuntime } from './runtime';
 import {
@@ -151,6 +152,22 @@ function desktopContext(deps: AssembleSketchScreenDeps): DesktopEditContext {
   };
 }
 
+function buildShapesItems(deps: AssembleSketchScreenDeps) {
+  if (deps.uiMode !== 'sketch') return undefined;
+  return [
+    {
+      id: POLYGON_TOOL_ID,
+      label: 'Polygon',
+      icon: 'polygon' as const,
+      testId: 'shapes-polygon',
+      active: deps.rt.toolSnapshot.activeToolId === POLYGON_TOOL_ID,
+      onChoose: () => {
+        deps.ui.handlers.requestLeaveOrSwitch(POLYGON_TOOL_ID);
+      },
+    },
+  ];
+}
+
 /** Assembles the flat props object consumed by SketchScreen and composeModelScreenProps. */
 export function assembleSketchScreenProps(
   deps: AssembleSketchScreenDeps,
@@ -188,6 +205,7 @@ export function assembleSketchScreenProps(
     constraintIconsVisible: deps.step2.effectiveConstraintIconsVisible,
     constraintIconsForcedOn: deps.step2.constraintIconsForcedOn,
     leftTools: deps.leftTools,
+    shapesItems: buildShapesItems(deps),
     partActions: buildPartRailActions({}),
     bottomTabs: deps.bottomTabs,
     showSketchDimensions: deps.showSketchDimensions,

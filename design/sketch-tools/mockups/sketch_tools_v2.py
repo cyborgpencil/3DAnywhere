@@ -6,8 +6,8 @@ sys.path.insert(0, os.path.join(HERE, '..', '..', 'mockup-kit'))
 from sketch_tools_kit import *  # noqa: F401,F403
 
 TQ, OR, TXT = '#2ec4c6', '#ff8a3d', '#e9ecef'
-SHAPES = [('polygon', 'Polygon', 'P'), ('ellipse', 'Ellipse', 'E'), ('spl', 'Spline', 'S')]
-MODIFY = [('offset', 'Offset', 'O'), ('trim', 'Trim', 'T'), ('mirror', 'Mirror', 'M')]
+SHAPES = [('polygon', 'Polygon', ''), ('ellipse', 'Ellipse', ''), ('spl', 'Spline', 'S')]
+MODIFY = [('offset', 'Offset', ''), ('trim', 'Trim', 'T'), ('mirror', 'Mirror', '')]
 dot = lambda x, y, c=TQ, r=4.5: f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r}" fill="#1b1e21" stroke="{c}" stroke-width="2.2"/>'
 svg = lambda *p: f'<svg style="position:absolute;inset:0" width="{W}" height="{H}" fill="none" stroke-linecap="round" stroke-linejoin="round">{"".join(p)}</svg>'
 chip2 = lambda x, y, t, c=TQ: (f'<div style="position:absolute;left:{x}px;top:{y}px;background:#1b1e21;border:1px solid {c};border-radius:7px;padding:3px 8px;'
@@ -25,7 +25,7 @@ f1 = sketch_page2('Bracket · Sketch 1 · <b>Polygon</b> · 6 sides · drag sets
                   *[glyph(x, y, '═') for x, y in mids[:3]], flyout(440, SHAPES, 'Polygon', left=142),
                   dialog(row('Radius', '25.00', True, 'mm'), row('Sides', '6'), row('Center X', '30.00', unit='mm'), row('Center Y', '10.00', unit='mm'),
                          srow('Fit', ['Inscribed', 'Circumscribed'], 'Inscribed'), srow('Type', ['Sketch', 'Construction'], 'Sketch'), top=62),
-                  note(560, 560, 1, 'Shapes and Modify are two new rail groups (flyouts); P, E, S, O, T, M are the shortcuts.', 300),
+                  note(560, 560, 1, 'Shapes and Modify are two rail groups (flyouts); Spline (S) and Trim (T) take single keys, while Polygon uses the Shapes flyout and Command search.', 310),
                   note(740, 150, 2, 'A regular polygon is N lines with equal-length and on-circle constraints (═ glyphs); Up / Down changes the sides (3 to 64).', 280),
                   on='Shapes')
 write(HERE, 'sketch-tools-01-polygon', f1)

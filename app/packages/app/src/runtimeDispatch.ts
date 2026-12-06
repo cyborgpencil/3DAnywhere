@@ -21,6 +21,7 @@ export const ACTION_TO_TOOL_ID: Readonly<Partial<Record<AppActionId, string>>> =
   'tool.rect': 'sketch.rect',
   'tool.circle': 'sketch.circle',
   'tool.arc': 'sketch.arc',
+  'tool.polygon': 'sketch.polygon',
   'tool.node': 'sketch.node',
   'tool.dimension': 'dimensions.dimension',
   'tool.constrain': '3d-view.constrain',

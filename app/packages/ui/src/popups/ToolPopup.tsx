@@ -52,6 +52,7 @@ const SIZE_KEYS = new Set([
   'height',
   'diameter',
   'radius',
+  'sides',
   'sweep',
 ]);
 const LOCATION_KEYS = new Set(['x', 'y', 'startX', 'startY', 'centerX', 'centerY']);
@@ -126,7 +127,7 @@ function PopupFieldList({
             locked={Boolean(state?.locked)}
             readOnly={Boolean(readOnlyFieldKeys?.has(p.key))}
             fallbackZero
-            formatRaw={p.key === 'precision'}
+            formatRaw={p.kind === 'number'}
             isEditing={editingFieldKey === p.key}
             editingBuffer={editingBuffer}
             testId={`popup-field-${p.key}`}

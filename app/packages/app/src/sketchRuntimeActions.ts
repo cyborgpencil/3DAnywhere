@@ -9,6 +9,7 @@ import {
 } from '@3da/core';
 import { type OpenMenuKind } from '@3da/ui';
 import { type LookAtSolid } from '../../features/view-cube/src/index';
+import { POLYGON_TOOL_ID } from '../../features/sketch/src/polygon/manifest';
 import { runSvgShortcut } from './files/svgSession';
 import { ACTION_TO_TOOL_ID, type AppRuntime } from './runtime';
 import type { ArtworkToolActionId } from './machine/artworkSessions';
@@ -371,7 +372,39 @@ function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
 }
 
 /** Connects keyboard actions and empty-canvas-tap popup shrinking to the runtime. */
+function usePolygonArrowKeys(deps: RuntimeActionHookDeps): void {
+  const active = deps.activeTool?.id === POLYGON_TOOL_ID;
+  const openMenu = deps.openMenu;
+  const sides = deps.paramValues.sides?.value;
+  const runtime = deps.runtime;
+  const clearPad = deps.clearPad;
+
+  useEffect(() => {
+    if (!active || openMenu !== 'none') return undefined;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target?.closest('[role="menu"], select, textarea')) return;
+      const current = typeof sides === 'number' && Number.isFinite(sides) ? Math.round(sides) : 6;
+      const next = Math.min(64, Math.max(3, current + (event.key === 'ArrowUp' ? 1 : -1)));
+      event.preventDefault();
+      if (next !== current) {
+        if (target?.getAttribute('data-dialog-field-key') === 'sides') {
+          clearPad();
+        }
+        runtime.toolManager.setParam('sides', next);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [active, openMenu, sides, runtime, clearPad]);
+}
+
 export function useRuntimeActionHooks(deps: RuntimeActionHookDeps): void {
+  usePolygonArrowKeys(deps);
   useEffect(() => {
     deps.runtime.setActionHandler((action) => handleRuntimeKeyboardAction(deps, action));
     return () => {

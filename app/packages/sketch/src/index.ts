@@ -77,6 +77,17 @@ export {
 } from './geometry/arcMath';
 
 export {
+  POLYGON_DEFAULT_SIDES,
+  POLYGON_MAX_SIDES,
+  POLYGON_MIN_SIDES,
+  clampPolygonSides,
+  computePolygonApothemMm,
+  computePolygonVertexRadiusMm,
+  computeRegularPolygonVertices,
+  type PolygonFitMode,
+} from './geometry/polygonMath';
+
+export {
   DEFAULT_ENTITY_PICK_RADIUS_PX,
   DEFAULT_POINT_PICK_RADIUS_PX,
   getEntityDisplayName,

@@ -308,4 +308,73 @@ describe('perf solver fixtures (numbers only)', () => {
       expect(row.liveBlockedDrag.medianMs).toBeLessThanOrEqual(LIVE_BLOCKED_MEDIAN_CAP_MS);
     }
   });
+
+  it('solves a 100-side regular polygon (100 coincident-on-circle + 99 equal constraints) within budget', () => {
+    const n = 100;
+    const radius = 25;
+    const entities: Record<string, SketchEntity> = {
+      c: { id: 'c', kind: 'point', xMm: 0, yMm: 0, construction: false },
+      cir: {
+        id: 'cir',
+        kind: 'circle',
+        centerPointId: 'c',
+        diameterMm: radius * 2,
+        construction: true,
+      },
+    };
+    const constraints: Record<string, SketchConstraint> = {};
+    for (let i = 0; i < n; i += 1) {
+      const idx = String(i);
+      const a = (2 * Math.PI * i) / n;
+      entities[`v${idx}`] = {
+        id: `v${idx}`,
+        kind: 'point',
+        xMm: radius * Math.cos(a),
+        yMm: radius * Math.sin(a),
+        construction: false,
+      };
+      constraints[`on${idx}`] = {
+        id: `on${idx}`,
+        kind: 'coincident',
+        entityIds: [`v${idx}`, 'cir'],
+      };
+    }
+    for (let i = 0; i < n; i += 1) {
+      const idx = String(i);
+      const nextIdx = String((i + 1) % n);
+      entities[`l${idx}`] = {
+        id: `l${idx}`,
+        kind: 'line',
+        startPointId: `v${idx}`,
+        endPointId: `v${nextIdx}`,
+        construction: false,
+      };
+      if (i > 0) {
+        constraints[`eq${idx}`] = { id: `eq${idx}`, kind: 'equal', entityIds: ['l0', `l${idx}`] };
+      }
+    }
+    const input: SketchSolveInput = {
+      entities,
+      constraints,
+      dimensions: {
+        dr: {
+          id: 'dr',
+          kind: 'radius',
+          entityIds: ['cir'],
+          value: radius,
+          locked: true,
+          reference: false,
+          labelOffsetMm: { x: 0, y: 0 },
+        },
+      },
+    };
+    const run = measureRuns<SketchSolveResult>(
+      5,
+      () => solver.solve(input),
+      () => solver.solve(input),
+    );
+    expect(run.lastResult.ok).toBe(true);
+    expect(run.lastResult.dof).toBe(3);
+    process.stdout.write(`perf-solver-polygon100 ${JSON.stringify(run.stats)}\n`);
+  });
 });

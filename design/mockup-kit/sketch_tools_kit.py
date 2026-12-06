@@ -57,7 +57,7 @@ def btn2(key, label, on):
 def flyout(top, items, active, left=84):
     """Small menu that opens to the right of a rail button: items = [(icon key, name, shortcut)]."""
     rows = ''.join(
-        f'<div class="fo2{" on" if n == active else ""}"><svg viewBox="0 0 24 24">{I[k]}</svg><span>{n}</span><span class="kbd">{s}</span></div>'
+        f'<div class="fo2{" on" if n == active else ""}"><svg viewBox="0 0 24 24">{I[k]}</svg><span>{n}</span>{f"<span class=\\\"kbd\\\">{s}</span>" if s else ""}</div>'
         for k, n, s in items)
     return f'<div class="cmenu flym" style="left:{left}px;top:{top}px;min-width:150px">{rows}</div>'
 

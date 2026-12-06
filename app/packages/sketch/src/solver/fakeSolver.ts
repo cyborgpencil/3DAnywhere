@@ -31,6 +31,20 @@ const CONSTRAINT_DOF_COST: Readonly<Record<SketchConstraintKind, number>> = {
   equal: 1,
 };
 
+function getConstraintDofCost(
+  constraint: SketchConstraint,
+  entities: Readonly<Record<NodeId, SketchEntity>>,
+): number {
+  if (constraint.kind === 'coincident' && constraint.entityIds.length >= 2) {
+    const a = constraint.entityIds[0] ? entities[constraint.entityIds[0]] : undefined;
+    const b = constraint.entityIds[1] ? entities[constraint.entityIds[1]] : undefined;
+    if (a && b && (a.kind !== 'point' || b.kind !== 'point')) {
+      return 1;
+    }
+  }
+  return CONSTRAINT_DOF_COST[constraint.kind];
+}
+
 function canonicalPairKey(ids: readonly NodeId[]): string {
   return [...ids].sort().join('|');
 }
@@ -170,7 +184,7 @@ function evaluateConstraints(
     }
 
     applyConstraintGeometry(constraint, input.entities, positions);
-    removedDof += CONSTRAINT_DOF_COST[constraint.kind];
+    removedDof += getConstraintDofCost(constraint, input.entities);
   }
   return removedDof;
 }
@@ -247,7 +261,7 @@ function collectExcessDofConflicts(
         relatedIds: [...c.entityIds],
       });
       existingIds.add(c.id);
-      remainingExcess -= CONSTRAINT_DOF_COST[c.kind];
+      remainingExcess -= getConstraintDofCost(c, input.entities);
     }
   }
 }

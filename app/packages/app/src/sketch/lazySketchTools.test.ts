@@ -11,9 +11,11 @@ import {
 } from '@3da/core';
 import type { SketchToolDescriptor } from '../../../features/sketch/src/manifest';
 import { STEP1_SKETCH_TOOL_DESCRIPTORS } from '../../../features/sketch/src/manifest';
+import { POLYGON_TOOL_DESCRIPTOR } from '../../../features/sketch/src/polygon/manifest';
 import {
   createLazySketchTools,
   createSketchToolsLoader,
+  loadPolygonTool,
   loadSketchTools,
   type SketchToolsLoader,
   type SketchToolsModule,
@@ -177,5 +179,12 @@ describe('lazySketchTools', () => {
   it('loads the real Step 1 sketch tools chunk', async () => {
     const tools = await loadSketchTools();
     expect([...tools.keys()]).toEqual(STEP1_SKETCH_TOOL_DESCRIPTORS.map((d) => d.id));
+  });
+
+  it('keeps Polygon in its own lazy chunk separate from Step 1 tools', async () => {
+    const eager = createLazySketchTools([POLYGON_TOOL_DESCRIPTOR]);
+    expect(eager.map((t) => t.id)).toEqual(['sketch.polygon']);
+    const loaded = await loadPolygonTool();
+    expect([...loaded.keys()]).toEqual(['sketch.polygon']);
   });
 });

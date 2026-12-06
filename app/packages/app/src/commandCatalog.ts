@@ -21,6 +21,7 @@ export const COMMAND_CATALOG: readonly CommandEntry[] = [
   { id: 'tool.rect', label: 'Rectangle', shortcut: 'R' },
   { id: 'tool.circle', label: 'Circle', shortcut: 'C' },
   { id: 'tool.arc', label: 'Arc', shortcut: 'A' },
+  { id: 'tool.polygon', label: 'Polygon' },
   { id: 'tool.node', label: 'Node', shortcut: 'N' },
   { id: 'tool.dimension', label: 'Dimension', shortcut: 'D' },
   ...PART_COMMAND_ENTRIES,

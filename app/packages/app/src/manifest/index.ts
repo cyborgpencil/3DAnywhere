@@ -11,9 +11,10 @@ import {
 } from '../../../features/fillet/src/manifest';
 import { HOLE_FEATURE_MANIFEST } from '../../../features/hole/src/manifest';
 import { REVOLVE_FEATURE_MANIFEST } from '../../../features/revolve/src/manifest';
+import { POLYGON_TOOL_DESCRIPTOR } from '../../../features/sketch/src/polygon/manifest';
 import { STEP1_SKETCH_TOOL_DESCRIPTORS } from '../../../features/sketch/src/manifest';
 import { SPLIT_FEATURE_MANIFEST } from '../../../features/split/src/manifest';
-import { createLazySketchTools } from '../sketch/lazySketchTools';
+import { createLazySketchTools, polygonToolLoader } from '../sketch/lazySketchTools';
 import { toUiIcon } from './toUiIcon';
 
 export type PartRailActionBinding = {
@@ -113,6 +114,7 @@ export function buildAppKeymap(): readonly KeyBinding[] {
 export function createFeatureTools(): readonly Tool[] {
   return [
     ...createLazySketchTools(STEP1_SKETCH_TOOL_DESCRIPTORS),
+    ...createLazySketchTools([POLYGON_TOOL_DESCRIPTOR], polygonToolLoader),
     createDimensionTool(),
     createConstrainTool(),
   ];

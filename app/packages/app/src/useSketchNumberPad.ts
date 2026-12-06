@@ -88,7 +88,7 @@ function buildNumberPadSpec(
     key: param.key,
     label: param.label,
     unit: param.kind === 'length' ? units.displayUnit : '',
-    precision: units.precision,
+    precision: param.key === 'sides' ? 1 : units.precision,
     allowNegative: param.min === undefined || param.min < 0,
     min: minVal,
     max: maxVal,

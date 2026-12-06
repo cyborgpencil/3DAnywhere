@@ -27,8 +27,8 @@ test.describe('rails audit, flyout, and Select-pressed contract (C)', () => {
       await harness.reset({ deterministicIds: true, withActiveSketch: true });
       await harness.deactivateTool('discard');
 
-      // Sketch left rail order, no empty Shapes button, Select pressed when idle.
-      await expect(page.getByTestId('rail-shapes')).toHaveCount(0);
+      // Sketch left rail order (Shapes flyout appears once Polygon exists), Select pressed when idle.
+      await expect(page.getByTestId('rail-shapes')).toHaveCount(1);
       const sketchLeftIds = await page
         .locator('nav.rail--left [data-testid^="rail-"]')
         .evaluateAll((els) => els.map((el) => el.getAttribute('data-testid')));
@@ -42,6 +42,7 @@ test.describe('rails audit, flyout, and Select-pressed contract (C)', () => {
         'rail-construct',
         'rail-show-constraints',
         'rail-project',
+        'rail-shapes',
         'rail-modify',
         'rail-features',
       ]);
