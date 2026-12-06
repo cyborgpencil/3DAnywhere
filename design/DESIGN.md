@@ -341,7 +341,7 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
 - **Box select:** drag a rectangle in Part mode (`Select` active). Dragging left to right selects only items fully inside the box; right to left selects items the box crosses.
 - Selection is turquoise, matching §3.
 - Used for Cut targets, "use selected face" as a sketch plane, and later measures.
-- Design folder before code: `design\selection\` _(guess of the name)_.
+- Design folder before code: `design\selection\` _(guess of the name)_. Part-mode empty state, single-body context actions, and multi-body selection summary are in `design\part-mode\` (`part-01` to `part-03`).
 
 ## 13. Errors, empty states and diagnostics (frames: `design/errors`, drawn 2026-12-06)
 
@@ -567,6 +567,12 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
   - **SC3 (Recent commands):** When the query is empty, Command search pins up to 3 recently executed commands under `RECENT` (session-only in memory, never saved in `.3da`).
   - **SC4 (Disabled commands with reasons):** Context-disabled and coming-soon commands remain searchable with their shortcut badge and disabled reason (`Needs 2 solid bodies`, `Select a body in Part mode`, `Coming soon`); `Enter` or click on a disabled row keeps the palette open without running it.
   - **SC5 (Empty state):** Unmatched queries display `"No matching commands"` inside the palette while keeping focus on the search input.
+
+- **Part-mode screens guesses (2026-12-06; RESOLVED by the project agent under the owner's self-approve rule; frames `design/part-mode/` `part-01` to `part-03`):**
+  - **PM1 (Part empty state):** Entering Part mode with no bodies shows a non-blocking hint card (`Switch to Sketch` / `Open / Import…`) over the grid and dims body-dependent rail tools with tooltips explaining why (`Boolean: needs two solid bodies`, etc.).
+  - **PM2 (Single-body actions):** `Body` stays the default `Select` bar level; clicking a solid highlights it turquoise, enables single-body Part tools, and right-click opens `Move`, `Duplicate`, `Copy`, `Paste`, `Construct` (disabled on solids), `Hide`, and `Delete`.
+  - **PM3 (Multi-body selection summary):** Selecting 2+ bodies (`Shift+click`, `Ctrl+click`, or box select) shows the count and combined volume in the selection chip/pill and enables `Boolean (B)` and `Move (G)`.
+  - **PM4 (Flat Part rail):** Left rail stays flat under `Mode: Part` (`Extrude`, `Revolve`, `Fillet`, `Chamfer`, `Hole`, `Boolean`, `Split` enabled by context; `Shell` and `Pattern` disabled until built).
 
 - **Wider SVG export guesses (2026-12-05, built; frame `svg-wider-03`):**
   - Sketches on faces or offset planes export in their own 2D sketch coordinates (`xMm, yMm`, Y flipped to SVG down) rather than projecting 3D planes, keeping 2D profiles undistorted for laser/vector workflows.
