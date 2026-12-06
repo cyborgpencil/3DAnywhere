@@ -148,6 +148,7 @@ function SketchScreenRails(props: SketchScreenProps): ReactElement {
         onToggleSettingsMenu={props.onToggleSettingsMenu}
         onMeasure={props.onMeasure}
         measureActive={props.measureActive}
+        measureTooltip={props.measureTooltip}
         onMove={props.moveUi?.onMove}
         moveActive={props.moveUi?.open}
         canMove={props.moveUi?.canMove}

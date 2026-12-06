@@ -254,6 +254,11 @@ export type SelectLayerOptions = {
   readonly pick?: GhostPickBinding | undefined;
   /** True while the last input came from a finger (touch hover). */
   readonly isTouch?: (() => boolean) | undefined;
+  readonly measureActive?: boolean | undefined;
+  readonly onMeasureHover?: ((hit: ModelSelectionRef | null) => void) | undefined;
+  readonly onMeasurePick?:
+    | ((hit: ModelSelectionRef | null, point: { readonly x: number; readonly y: number }) => void)
+    | undefined;
 };
 
 function createSelectLayerRenderer(v: ModelViewBindings) {
@@ -267,13 +272,17 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
       !v.hole.open &&
       v.fillet.draft === null &&
       !v.booleanSession.open;
-    const canDoubleClickBody = noModelPanelOpen && (options?.allowBodyDoubleClick ?? true);
+    const canDoubleClickBody =
+      noModelPanelOpen && !options?.measureActive && (options?.allowBodyDoubleClick ?? true);
     return (
       <ModelSelectChrome
         selectEnabled={v.selectEnabled}
         suppressed={options?.suppressed ?? false}
         pick={options?.pick}
         isTouch={options?.isTouch}
+        measureActive={options?.measureActive}
+        onMeasureHover={options?.onMeasureHover}
+        onMeasurePick={options?.onMeasurePick}
         moveGizmo={v.moveGizmo}
         extrudeHandle={v.extrudeHandle}
         extrudeRegionPick={v.extrudeRegionPick}

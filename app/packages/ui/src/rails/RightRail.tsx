@@ -20,6 +20,7 @@ export type RightRailProps = {
   readonly onToggleSettingsMenu: () => void;
   readonly onMeasure?: (() => void) | undefined;
   readonly measureActive?: boolean | undefined;
+  readonly measureTooltip?: string | undefined;
   readonly onMove?: (() => void) | undefined;
   readonly moveActive?: boolean | undefined;
   readonly canMove?: boolean | undefined;
@@ -66,7 +67,9 @@ function RightRailTransformButtons(props: RightRailProps): ReactElement {
         testId="rail-measure"
         icon="measure"
         label="Measure"
-        tooltip={props.onMeasure ? 'Measure (M)' : 'Measure: coming later'}
+        tooltip={
+          props.measureTooltip ?? (props.onMeasure ? 'Measure (M)' : 'Measure: coming later')
+        }
         active={props.measureActive}
         ariaPressed={props.measureActive}
         disabled={!props.onMeasure}

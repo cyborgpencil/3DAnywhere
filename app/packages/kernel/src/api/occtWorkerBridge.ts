@@ -23,6 +23,7 @@ export const DEFAULT_LANE: Record<KernelOpKind, KernelRequestLane> = {
   importStep: 'job',
   exportStep: 'job',
   exportMesh: 'job',
+  measureElement: 'job',
 };
 
 type PendingEntry = {

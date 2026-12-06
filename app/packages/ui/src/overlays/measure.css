@@ -87,3 +87,29 @@
 .measure-pill__k {
   color: var(--color-text-muted);
 }
+
+.measure-edge-line {
+  stroke: var(--measure);
+  stroke-width: 2.8;
+  stroke-linecap: round;
+}
+
+.measure-edge-line--hover {
+  stroke-opacity: 0.85;
+  stroke-width: 3.2;
+}
+
+.measure-face-outline {
+  stroke: var(--measure);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.measure-face-outline--hover {
+  stroke-opacity: 0.85;
+}
+
+.measure-face-tint {
+  fill: rgba(242, 201, 76, 0.1);
+  stroke: none;
+}

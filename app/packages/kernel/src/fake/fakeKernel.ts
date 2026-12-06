@@ -31,6 +31,8 @@ import type {
   KernelRequestLane,
   KernelShapeSummary,
   KernelTaggedFace,
+  MeasureElementRequest,
+  MeasureElementResult,
   RebuildRequest,
   RebuildResult,
   TessellateRequest,
@@ -45,6 +47,7 @@ import type { FakeBooleanCacheEntry } from './booleanShape';
 import { fakeSkippedReport, replayFakeActiveFeature } from './fakeRebuildFeatures';
 import { runVolumeCheck } from './featureShapes';
 import { buildFakeBoxEdges, buildFakeExtrudeFaces } from './faceGeometry';
+import { measureElementFromTessellation } from '../rebuild/measureTessellation';
 import {
   computeBooleanBox,
   computeExtrudeBox,
@@ -346,6 +349,25 @@ function performExportMesh(state: FakeKernelState, request: ExportMeshRequest): 
   return { format: request.format, bytes: encoded.bytes, triangleCount: encoded.triangleCount };
 }
 
+function performMeasureElement(
+  state: FakeKernelState,
+  request: MeasureElementRequest,
+): MeasureElementResult {
+  const shape = state.shapes.get(request.handleId);
+  if (!shape) {
+    throw new KernelError('not-found', `Shape "${request.handleId}" not found for measurement.`);
+  }
+  const mesh = tessellateBox(
+    shape.handleId,
+    shape.boundingBoxMm,
+    'standard',
+    shape.faces,
+    shape.edges,
+  );
+  const measured = measureElementFromTessellation(mesh, request);
+  return { ...measured, approximate: false };
+}
+
 /** Creates an instant, deterministic stand-in Kernel implementation for tool and UI tests. */
 export function createFakeKernel(options?: FakeKernelOptions): Kernel {
   const state: FakeKernelState = {
@@ -376,6 +398,8 @@ export function createFakeKernel(options?: FakeKernelOptions): Kernel {
       runKernelOp(state, 'job', 'exportStep', opts, () => performExportStep(state, req)),
     exportMesh: (req, opts) =>
       runKernelOp(state, 'job', 'exportMesh', opts, () => performExportMesh(state, req)),
+    measureElement: (req, opts) =>
+      runKernelOp(state, 'job', 'measureElement', opts, () => performMeasureElement(state, req)),
     cancel: (requestId) => state.queue.cancel(requestId),
     cancelLane: (lane) => state.queue.cancelLane(lane),
     getLastGoodRebuild: () => state.lastGoodRebuild.get(),

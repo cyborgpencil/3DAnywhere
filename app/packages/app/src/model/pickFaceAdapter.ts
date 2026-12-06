@@ -152,3 +152,17 @@ export function pickBodyFeatureIdAt(
   }
   return resolveBodyEditFeatureId(solid, args.features, args.featureReports);
 }
+
+/** Picks an edge or face (Auto priority: edge beats face) for Part-mode Measure. */
+export function pickMeasureElementAt(
+  worldView: Pick<WorldViewModule, 'pickWorldSolid'>,
+  args: Omit<PickSolidElementArgs, 'filters'> & { readonly xray?: boolean | undefined },
+): ModelSelectionRef | null {
+  return pickSolidElementAt(worldView, {
+    camera: args.camera,
+    viewport: args.viewport,
+    point: args.point,
+    solids: args.solids,
+    filters: { body: false, edge: true, face: true, xray: args.xray },
+  });
+}

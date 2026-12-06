@@ -103,17 +103,21 @@ function finishMeasure(
   return true;
 }
 
-function applyMeasureTap(runtime: AppRuntime, position: Point2D, refs: AuxTapRefs): boolean {
-  const measure = refs.measureRef.current;
-  if (!measure) return false;
+function applyMeasurePointAt(runtime: AppRuntime, position: Point2D, refs: AuxTapRefs): boolean {
   const point = runtime.projectToSketch(position);
-  if (!measure.first) {
+  const first = refs.measureRef.current?.first ?? null;
+  if (!first) {
     refs.measureRef.current = { first: point };
     refs.setMeasureView({ a: point, b: null });
     refs.setHint(formatMeasureHint('second'));
     return true;
   }
-  return finishMeasure(runtime, refs, measure.first, point);
+  return finishMeasure(runtime, refs, first, point);
+}
+
+function applyMeasureTap(runtime: AppRuntime, position: Point2D, refs: AuxTapRefs): boolean {
+  if (!refs.measureRef.current) return false;
+  return applyMeasurePointAt(runtime, position, refs);
 }
 
 function applyConstructTap(runtime: AppRuntime, position: Point2D, refs: AuxTapRefs): boolean {
@@ -155,6 +159,21 @@ function useMeasureViewState() {
   return { measureView, measureViewRef, showMeasure };
 }
 
+function useAuxCommandRunner(
+  runtime: AppRuntime,
+  startConstruct: () => void,
+  startMeasure: () => void,
+) {
+  return useCallback(
+    (id: string) => {
+      if (id === 'sketch.construct') startConstruct();
+      else if (id === 'tool.measure') startMeasure();
+      else runtime.runAction(id as AppActionId);
+    },
+    [runtime, startConstruct, startMeasure],
+  );
+}
+
 /** Measure (two sketch-plane clicks) and construction toggle, armed from the rails or command search. */
 export function useSketchAuxTools(runtime: AppRuntime) {
   const measureRef = useRef<MeasureArm | null>(null);
@@ -187,48 +206,32 @@ export function useSketchAuxTools(runtime: AppRuntime) {
 
   const startConstruct = useCallback(() => {
     const selResult = toggleSelection(runtime);
+    measureRef.current = null;
+    setMeasureArmed(false);
     if (selResult !== 'empty') {
-      measureRef.current = null;
       constructRef.current = false;
-      setMeasureArmed(false);
       setConstructArmed(false);
       setHint(selResult === 'locked' ? 'Reference geometry is locked' : null);
       return;
     }
-    measureRef.current = null;
     constructRef.current = true;
-    setMeasureArmed(false);
     setConstructArmed(true);
     setHint('Construct: click a sketch entity');
   }, [runtime]);
 
-  const onTap = useCallback(
-    (event: ToolEvent): boolean =>
-      applyAuxTap(runtime, event, {
-        measureRef,
-        constructRef,
-        setHint,
-        setMeasureArmed,
-        setMeasureView: showMeasure,
-        setConstructArmed,
-      }),
-    [runtime, showMeasure],
-  );
-
-  const runCommand = useCallback(
-    (id: string) => {
-      if (id === 'sketch.construct') {
-        startConstruct();
-        return;
-      }
-      if (id === 'tool.measure') {
-        startMeasure();
-        return;
-      }
-      runtime.runAction(id as AppActionId);
-    },
-    [runtime, startConstruct, startMeasure],
-  );
+  const refs = {
+    measureRef,
+    constructRef,
+    setHint,
+    setMeasureArmed,
+    setMeasureView: showMeasure,
+    setConstructArmed,
+  };
+  const onTap = (event: ToolEvent): boolean => applyAuxTap(runtime, event, refs);
+  const measurePointTap = (position: Point2D): void => {
+    applyMeasurePointAt(runtime, position, refs);
+  };
+  const runCommand = useAuxCommandRunner(runtime, startConstruct, startMeasure);
 
   return {
     hint,
@@ -237,6 +240,7 @@ export function useSketchAuxTools(runtime: AppRuntime) {
     constructArmed,
     startMeasure,
     startConstruct,
+    measurePointTap,
     onTap,
     runCommand,
     cancel,

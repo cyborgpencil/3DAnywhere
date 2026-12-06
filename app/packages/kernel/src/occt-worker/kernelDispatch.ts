@@ -7,6 +7,7 @@ import type {
   KernelWorkerResponseMessage,
 } from '../protocol/types';
 import { runRebuild } from './solidRebuild';
+import { runMeasureElement } from './solidMeasure';
 import { runBoolean, runExtrude, createSolidSession, disposeSolidSession } from './solidSession';
 import { runExportMesh, runExportStep, runImportStep, runTessellate } from './solidIo';
 
@@ -121,6 +122,13 @@ async function executeOp(
         requestId: request.requestId,
         op: 'exportMesh',
         payload: runExportMesh(session, request.payload),
+      };
+    case 'measureElement':
+      return {
+        kind: 'result',
+        requestId: request.requestId,
+        op: 'measureElement',
+        payload: runMeasureElement(session, request.payload),
       };
   }
 }

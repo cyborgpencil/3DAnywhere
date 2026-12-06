@@ -207,6 +207,7 @@ type RailMenuDeps = {
   readonly onMeasure?: (() => void) | undefined;
   readonly onConstruct?: (() => void) | undefined;
   readonly measureActive?: boolean | undefined;
+  readonly measureTooltip?: string | undefined;
   readonly constructActive?: boolean | undefined;
   readonly onMove?: (() => void) | undefined;
   readonly moveActive?: boolean | undefined;
@@ -217,6 +218,7 @@ function railAuxFields(deps: RailMenuDeps) {
     onMeasure: deps.onMeasure,
     onConstruct: deps.onConstruct,
     measureActive: deps.measureActive,
+    measureTooltip: deps.measureTooltip,
     constructActive: deps.constructActive,
     onMove: deps.onMove,
     moveActive: deps.moveActive,

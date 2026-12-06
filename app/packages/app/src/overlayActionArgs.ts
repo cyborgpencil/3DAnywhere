@@ -18,6 +18,7 @@ import {
   type useUiOverlayState,
 } from './sketchControllerHelpers';
 import type { useSketchAuxTools } from './sketchAux';
+import type { PartMeasureSession } from './measure/useMeasureElements';
 import type { useNumberPadControls } from './useSketchNumberPad';
 import type { useStep2Controller } from './useStep2Controller';
 
@@ -104,6 +105,8 @@ function overlayCommandHandlers(
     readonly pad: ReturnType<typeof useNumberPadControls>;
     readonly step2: ReturnType<typeof useStep2Controller>;
     readonly aux: ReturnType<typeof useSketchAuxTools>;
+    readonly partMeasure?: PartMeasureSession | undefined;
+    readonly isPartMode?: boolean | undefined;
     readonly move: MoveSession;
     readonly split: SplitSession;
     readonly artwork?: ArtworkSessions | undefined;
@@ -142,7 +145,15 @@ function overlayCommandHandlers(
     applyArtwork: input.artwork?.applyActive,
     cancelArtwork: input.artwork?.cancelAll,
     onOpenArtworkTool: input.artwork?.openTool,
-    onMeasure: aux.startMeasure,
+    onMeasure: () => {
+      if (input.isPartMode) {
+        aux.cancel();
+        input.partMeasure?.start();
+      } else {
+        input.partMeasure?.cancel();
+        aux.startMeasure();
+      }
+    },
     onConstruct: aux.startConstruct,
     onSketchOnFace: input.onSketchOnFace,
     onDesktopAction: (action: Parameters<typeof runDesktopAction>[1]) =>
@@ -151,7 +162,11 @@ function overlayCommandHandlers(
       aux.onTap(event) ||
       move.onTap(event) ||
       (uiState.openMenu === 'none' && (input.artwork?.onTap(event) ?? false)),
-    onCancelAux: aux.cancel,
+    onCancelAux: () => {
+      const cancelledPart = input.partMeasure?.cancel() ?? false;
+      const cancelledAux = aux.cancel();
+      return cancelledPart || cancelledAux;
+    },
   };
 }
 
@@ -182,6 +197,7 @@ type OverlayActionInput = {
   readonly handlers: SketchToolHandlers;
   readonly blockedPromptOpen: boolean;
   readonly aux: ReturnType<typeof useSketchAuxTools>;
+  readonly partMeasure?: PartMeasureSession | undefined;
   readonly move: MoveSession;
   readonly split: SplitSession;
   readonly artwork?: ArtworkSessions | undefined;
@@ -261,7 +277,7 @@ export function overlayActionArgs(input: OverlayActionInput) {
     hidePadOnly: pad.hidePadOnly,
     clearConstraintSelection: step2.clearSelection,
     deleteSelectedConstraint: step2.onDeleteSelectedConstraint,
-    ...overlayCommandHandlers(input, desktop),
+    ...overlayCommandHandlers({ ...input, isPartMode: rt.doc.activeSketchId === null }, desktop),
     ...handlers,
   };
 }

@@ -23,6 +23,27 @@ function shouldUseFakeKernel(explicit?: boolean): boolean {
   return import.meta.env.VITEST === true || import.meta.env.VITEST === 'true';
 }
 
+function wrapOcctKernel(
+  started: () => Promise<OcctAppKernel>,
+  getOcctRef: () => OcctAppKernel | null,
+  onDispose: () => void,
+): Kernel {
+  return {
+    extrude: async (request, opts) => (await started()).extrude(request, opts),
+    boolean: async (request, opts) => (await started()).boolean(request, opts),
+    rebuild: async (request, opts) => (await started()).rebuild(request, opts),
+    tessellate: async (request, opts) => (await started()).tessellate(request, opts),
+    importStep: async (request, opts) => (await started()).importStep(request, opts),
+    exportStep: async (request, opts) => (await started()).exportStep(request, opts),
+    exportMesh: async (request, opts) => (await started()).exportMesh(request, opts),
+    measureElement: async (request, opts) => (await started()).measureElement(request, opts),
+    cancel: (requestId) => getOcctRef()?.cancel(requestId) ?? false,
+    cancelLane: (lane) => getOcctRef()?.cancelLane(lane) ?? 0,
+    getLastGoodRebuild: () => getOcctRef()?.getLastGoodRebuild() ?? null,
+    dispose: onDispose,
+  };
+}
+
 function createLazyOcctHandle(
   subscribe: (listener: () => void) => () => void,
   notify: () => void,
@@ -81,33 +102,18 @@ function createLazyOcctHandle(
     return getOcct();
   };
 
-  const kernel: Kernel = {
-    extrude: async (request, opts) => (await started()).extrude(request, opts),
-    boolean: async (request, opts) => (await started()).boolean(request, opts),
-    rebuild: async (request, opts) => (await started()).rebuild(request, opts),
-    tessellate: async (request, opts) => (await started()).tessellate(request, opts),
-    importStep: async (request, opts) => (await started()).importStep(request, opts),
-    exportStep: async (request, opts) => (await started()).exportStep(request, opts),
-    exportMesh: async (request, opts) => (await started()).exportMesh(request, opts),
-    cancel: (requestId) => occt?.cancel(requestId) ?? false,
-    cancelLane: (lane) => occt?.cancelLane(lane) ?? 0,
-    getLastGoodRebuild: () => occt?.getLastGoodRebuild() ?? null,
-    dispose: () => {
-      disposed = true;
-      occt?.dispose();
-    },
+  const dispose = (): void => {
+    disposed = true;
+    occt?.dispose();
   };
 
   return {
-    kernel,
+    kernel: wrapOcctKernel(started, () => occt, dispose),
     init,
     getStatus: () => status,
     getErrorMessage: () => errorMessage,
     subscribe,
-    dispose: () => {
-      disposed = true;
-      occt?.dispose();
-    },
+    dispose,
   };
 }
 

@@ -2,7 +2,11 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
-import { MeasureOverlay, type MeasureOverlayModelUi } from './MeasureOverlay';
+import {
+  MeasureOverlay,
+  type MeasureElementOverlayModelUi,
+  type MeasureOverlayModelUi,
+} from './MeasureOverlay';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -66,5 +70,64 @@ describe('MeasureOverlay', () => {
     expect(el.getElementsByClassName('measure-legs')).toHaveLength(0);
     expect(findByTestId(el, 'measure-label-angle')).toBeNull();
     expect(findByTestId(el, 'measure-readout')?.textContent).toContain('second point');
+  });
+
+  it('draws amber edge hover without readout, and edge/face readouts once measured', () => {
+    const edgeHover: MeasureElementOverlayModelUi = {
+      kind: 'edge',
+      hoverOnly: true,
+      segmentsPx: [{ x1: 100, y1: 200, x2: 280, y2: 200 }],
+      polygonsPx: [],
+      endNodesPx: [
+        { x: 100, y: 200 },
+        { x: 280, y: 200 },
+      ],
+      anchorPx: null,
+      labelText: null,
+      readout: null,
+    };
+    const elHover = render(edgeHover);
+    expect(elHover.getElementsByClassName('measure-edge-line')).toHaveLength(1);
+    expect(elHover.getElementsByClassName('measure-node')).toHaveLength(2);
+    expect(findByTestId(elHover, 'measure-readout')).toBeNull();
+    act(() => root?.unmount());
+
+    const edgeDone: MeasureElementOverlayModelUi = {
+      ...edgeHover,
+      hoverOnly: false,
+      anchorPx: { x: 190, y: 200 },
+      labelText: 'Edge 60.00 mm',
+      readout: { kind: 'edge', lengthText: '60.00 mm' },
+    };
+    const elEdge = render(edgeDone);
+    expect(findByTestId(elEdge, 'measure-label-element')?.textContent).toBe('Edge 60.00 mm');
+    const edgePill = findByTestId(elEdge, 'measure-readout')?.textContent ?? '';
+    expect(edgePill).toContain('Edge length');
+    expect(edgePill).toContain('60.00 mm');
+    expect(edgePill).toContain('Esc clears');
+    act(() => root?.unmount());
+
+    const faceDone: MeasureElementOverlayModelUi = {
+      kind: 'face',
+      hoverOnly: false,
+      segmentsPx: [
+        { x1: 100, y1: 100, x2: 200, y2: 100 },
+        { x1: 200, y1: 100, x2: 200, y2: 200 },
+      ],
+      polygonsPx: ['100,100 200,100 200,200'],
+      endNodesPx: [],
+      anchorPx: { x: 150, y: 150 },
+      labelText: 'Face 2,400.00 mm²',
+      readout: { kind: 'face', areaText: '2,400.00 mm²', perimeterText: '200.00 mm' },
+    };
+    const elFace = render(faceDone);
+    expect(elFace.getElementsByClassName('measure-face-outline')).toHaveLength(2);
+    expect(elFace.getElementsByClassName('measure-face-tint')).toHaveLength(1);
+    expect(findByTestId(elFace, 'measure-label-element')?.textContent).toBe('Face 2,400.00 mm²');
+    const facePill = findByTestId(elFace, 'measure-readout')?.textContent ?? '';
+    expect(facePill).toContain('Area');
+    expect(facePill).toContain('2,400.00 mm²');
+    expect(facePill).toContain('Perimeter');
+    expect(facePill).toContain('200.00 mm');
   });
 });

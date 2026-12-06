@@ -17,7 +17,14 @@ export type KernelRequestId = string;
 export type KernelHandleId = string;
 
 export type KernelOpKind =
-  'extrude' | 'boolean' | 'rebuild' | 'tessellate' | 'importStep' | 'exportStep' | 'exportMesh';
+  | 'extrude'
+  | 'boolean'
+  | 'rebuild'
+  | 'tessellate'
+  | 'importStep'
+  | 'exportStep'
+  | 'exportMesh'
+  | 'measureElement';
 
 export type KernelErrorCode =
   | 'cancelled'
@@ -255,6 +262,23 @@ export type ExportMeshResult = {
   readonly triangleCount: number;
 };
 
+export type MeasureElementKind = 'edge' | 'face';
+
+export type MeasureElementRequest = {
+  readonly handleId: KernelHandleId;
+  readonly kind: MeasureElementKind;
+  readonly edgeId?: number | undefined;
+  readonly faceId?: number | undefined;
+};
+
+export type MeasureElementResult = {
+  readonly kind: MeasureElementKind;
+  readonly approximate: boolean;
+  readonly lengthMm?: number | undefined;
+  readonly areaMm2?: number | undefined;
+  readonly perimeterMm?: number | undefined;
+};
+
 export type KernelWorkerRequestMessage =
   | {
       readonly kind: 'request';
@@ -306,6 +330,13 @@ export type KernelWorkerRequestMessage =
       readonly payload: ExportMeshRequest;
     }
   | {
+      readonly kind: 'request';
+      readonly requestId: KernelRequestId;
+      readonly lane: KernelRequestLane;
+      readonly op: 'measureElement';
+      readonly payload: MeasureElementRequest;
+    }
+  | {
       readonly kind: 'cancel';
       readonly requestId: KernelRequestId;
     };
@@ -352,6 +383,12 @@ export type KernelWorkerResponseMessage =
       readonly requestId: KernelRequestId;
       readonly op: 'exportMesh';
       readonly payload: ExportMeshResult;
+    }
+  | {
+      readonly kind: 'result';
+      readonly requestId: KernelRequestId;
+      readonly op: 'measureElement';
+      readonly payload: MeasureElementResult;
     }
   | {
       readonly kind: 'error';

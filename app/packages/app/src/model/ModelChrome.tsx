@@ -10,17 +10,16 @@ import type {
   SelectionFilterState,
 } from '@3da/ui';
 import type { ReactElement } from 'react';
-import type { ExtrudeDraft } from '../../../features/extrude/src/index';
-import { LazyHoleCanvasOverlay } from '../hole/LazyHolePanel';
-import type { HoleSession } from '../hole/useHoleSession';
 export { HolePanelChrome } from '../hole/HolePanelChrome';
 export { FilletPanelChrome } from '../fillet/FilletPanelChrome';
+export { ModelWorkspaceChrome, type ModelWorkspaceChromeProps } from './ModelWorkspaceChrome';
+import { LazyHoleCanvasOverlay } from '../hole/LazyHolePanel';
+import type { HoleSession } from '../hole/useHoleSession';
 import { RevolveCanvasOverlay } from '../revolve/RevolveCanvasOverlay';
 import type { RevolveDraft } from '../../../features/revolve/src/index';
 import { FilletCanvasOverlay } from '../fillet/FilletCanvasOverlay';
 import type { FilletDraft } from '../../../features/fillet/src/types';
 import {
-  LazyExtrudePanel,
   LazyModelSelectLayer,
   LazyMoveGizmoOverlay,
   LazyMovePanel,
@@ -35,7 +34,7 @@ import {
 } from './extrudeRegionPick';
 import { ExtrudeRegionsOverlay } from './ExtrudeRegionsOverlay';
 import { pickFilletEdgeAt, type EdgePickResult } from './pickEdgeAdapter';
-import { pickBodyFeatureIdAt, pickSolidElementAt } from './pickFaceAdapter';
+import { pickBodyFeatureIdAt, pickMeasureElementAt, pickSolidElementAt } from './pickFaceAdapter';
 import type { BodyMeshView } from './rebuildController';
 import { getLoadedWorldView, loadWorldView, type WorldViewModule } from '../world/worldViewLoader';
 
@@ -63,36 +62,6 @@ export function ModelSelectionBar(props: {
     />
   );
 }
-
-export type ModelWorkspaceChromeProps = {
-  readonly openSketch?: boolean | undefined;
-  readonly hasExistingBody: boolean;
-  readonly displayUnit: DisplayUnit;
-  readonly displayPrecision: number;
-  readonly editingFieldKey: string | null;
-  readonly editingBuffer: string;
-  readonly draft: ExtrudeDraft | null;
-  readonly editingName?: string | undefined;
-  readonly headerSubtitle?: string | undefined;
-  readonly regionMode?: 'all' | 'pick' | undefined;
-  readonly profileLabel?: string | undefined;
-  readonly onRegionMode?: ((mode: 'all' | 'pick') => void) | undefined;
-  readonly canApply: boolean;
-  readonly engineStatus?: 'idle' | 'loading' | 'ready' | 'error' | undefined;
-  readonly engineError?: string | null | undefined;
-  readonly onRetryEngine?: (() => void) | undefined;
-  readonly showKeypadButton?: boolean | undefined;
-  readonly padVisible?: boolean | undefined;
-  readonly onTogglePad?: (() => void) | undefined;
-  readonly onOpenField: (key: 'extrude-distance' | 'extrude-thickness') => void;
-  readonly onPadKey: (key: NumberPadKey) => void;
-  readonly onPadNext: () => void;
-  readonly onPadDone: () => void;
-  readonly onDirection: (value: ExtrudeDirection) => void;
-  readonly onOperation: (value: 'add' | 'cut' | 'new') => void;
-  readonly onApply: () => void;
-  readonly onCancel: () => void;
-};
 
 export type { GhostPickBinding } from './ghostPick';
 
@@ -131,9 +100,12 @@ type ModelSelectChromeProps = {
   readonly onFilletHoverEdge?: ((result: EdgePickResult | null) => void) | undefined;
   readonly onFilletPickEdge?:
     ((result: EdgePickResult | null, mode: ModelSelectMode) => void) | undefined;
+  readonly measureActive?: boolean | undefined;
+  readonly onMeasureHover?: ((hit: ModelSelectionRef | null) => void) | undefined;
+  readonly onMeasurePick?:
+    | ((hit: ModelSelectionRef | null, point: { readonly x: number; readonly y: number }) => void)
+    | undefined;
 };
-
-type ExtrudeDirection = ExtrudeDraft['direction'];
 
 function pickFilletWithMod(
   mod: WorldViewModule,
@@ -201,6 +173,21 @@ function handleHoverPick(
     props.onHoverHit?.(edgeResultToRef(result));
     return;
   }
+  if (props.measureActive) {
+    props.onMeasureHover?.(
+      pickMeasureElementAt(mod, {
+        camera: props.camera,
+        viewport: props.viewport,
+        point,
+        solids: props.solids,
+        xray: props.filters.xray,
+      }),
+    );
+    props.onHoverHit?.(null);
+    props.pick?.store.setHoverSketch(null);
+    props.pick?.store.setChip(null);
+    return;
+  }
   const resolved = resolvePick(mod, props, point);
   props.onHoverHit?.(resolved.solid);
   const pick = props.pick;
@@ -219,6 +206,19 @@ function handleTapPick(
   const apply = (mod: WorldViewModule): void => {
     if (props.filletActive && props.onFilletPickEdge) {
       props.onFilletPickEdge(pickFilletWithMod(mod, props, point), mode);
+      return;
+    }
+    if (props.measureActive && props.onMeasurePick) {
+      props.onMeasurePick(
+        pickMeasureElementAt(mod, {
+          camera: props.camera,
+          viewport: props.viewport,
+          point,
+          solids: props.solids,
+          xray: props.filters.xray,
+        }),
+        point,
+      );
       return;
     }
     const resolved = resolvePick(mod, props, point);
@@ -244,7 +244,7 @@ function handleBoxPick(
   box: { readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number },
   mode: ModelSelectMode,
 ): void {
-  if (props.filletActive || props.extrudeRegionPick?.active) return;
+  if (props.filletActive || props.measureActive || props.extrudeRegionPick?.active) return;
   const apply = (mod: WorldViewModule): void => {
     props.onSelectHits(
       mod.boxSelectWorldSolids({
@@ -396,13 +396,13 @@ export function ModelSelectChrome(props: ModelSelectChromeProps): ReactElement |
       </>
     );
   }
-  if (!props.selectEnabled) {
+  if (!props.selectEnabled && !props.measureActive) {
     return handle;
   }
   return (
     <>
       <LazyModelSelectLayer
-        enabled={props.selectEnabled}
+        enabled={props.selectEnabled || Boolean(props.measureActive)}
         suppressed={props.suppressed}
         multi={props.multi}
         onHover={(point, source) => {
@@ -411,6 +411,7 @@ export function ModelSelectChrome(props: ModelSelectChromeProps): ReactElement |
         isTouch={props.isTouch}
         onHoverEnd={() => {
           props.extrudeRegionPick?.onHoverRegion(null);
+          props.onMeasureHover?.(null);
           props.onHoverHit?.(null);
           props.pick?.store.setHoverSketch(null);
           props.pick?.store.setChip(null);
@@ -473,46 +474,6 @@ export function MovePanelChrome(props: {
       onPadNext={props.onPadNext}
       onPadDone={props.onPadDone}
       onSnapMode={props.move.setSnapMode}
-      onApply={props.onApply}
-      onCancel={props.onCancel}
-    />
-  );
-}
-
-export function ModelWorkspaceChrome(props: ModelWorkspaceChromeProps): ReactElement {
-  if (props.draft === null) {
-    return <></>;
-  }
-  return (
-    <LazyExtrudePanel
-      distanceMm={props.draft.distanceMm}
-      direction={props.draft.direction}
-      operation={props.draft.operation}
-      hasExistingBody={props.hasExistingBody}
-      openSketch={props.openSketch}
-      thicknessMm={props.draft.thicknessMm ?? 0}
-      displayUnit={props.displayUnit}
-      displayPrecision={props.displayPrecision}
-      editingFieldKey={props.editingFieldKey}
-      editingBuffer={props.editingBuffer}
-      canApply={props.canApply}
-      engineStatus={props.engineStatus}
-      engineError={props.engineError}
-      onRetryEngine={props.onRetryEngine}
-      editingName={props.editingName}
-      headerSubtitle={props.headerSubtitle}
-      regionMode={props.regionMode}
-      profileLabel={props.profileLabel}
-      onRegionMode={props.onRegionMode}
-      showKeypadButton={props.showKeypadButton}
-      padVisible={props.padVisible}
-      onTogglePad={props.onTogglePad}
-      onOpenField={props.onOpenField}
-      onPadKey={props.onPadKey}
-      onPadNext={props.onPadNext}
-      onPadDone={props.onPadDone}
-      onDirection={props.onDirection}
-      onOperation={props.onOperation}
       onApply={props.onApply}
       onCancel={props.onCancel}
     />

@@ -2,7 +2,8 @@ import type { ReactElement } from 'react';
 import type { Point2D } from '@3da/core';
 import './measure.css';
 
-export type MeasureOverlayModelUi = {
+export type MeasurePointOverlayModelUi = {
+  readonly kind?: 'points' | undefined;
   readonly aPx: Point2D;
   readonly bPx: Point2D;
   readonly cornerPx: Point2D;
@@ -14,6 +15,31 @@ export type MeasureOverlayModelUi = {
     readonly angle: string;
   };
 };
+
+export type MeasureSegmentPx = {
+  readonly x1: number;
+  readonly y1: number;
+  readonly x2: number;
+  readonly y2: number;
+};
+
+export type MeasureElementReadoutUi =
+  | { readonly kind: 'edge'; readonly lengthText: string }
+  | { readonly kind: 'face'; readonly areaText: string; readonly perimeterText: string }
+  | { readonly kind: 'pending'; readonly label: string };
+
+export type MeasureElementOverlayModelUi = {
+  readonly kind: 'edge' | 'face';
+  readonly hoverOnly: boolean;
+  readonly segmentsPx: readonly MeasureSegmentPx[];
+  readonly polygonsPx: readonly string[];
+  readonly endNodesPx: readonly Point2D[];
+  readonly anchorPx: Point2D | null;
+  readonly labelText: string | null;
+  readonly readout: MeasureElementReadoutUi | null;
+};
+
+export type MeasureOverlayModelUi = MeasurePointOverlayModelUi | MeasureElementOverlayModelUi;
 
 const ARC_R = 30;
 const MIN_LEG_PX = 14;
@@ -48,7 +74,7 @@ function Label(props: {
   );
 }
 
-function Legs(props: { readonly m: MeasureOverlayModelUi }): ReactElement | null {
+function Legs(props: { readonly m: MeasurePointOverlayModelUi }): ReactElement | null {
   const { aPx, bPx, cornerPx } = props.m;
   const showX = Math.abs(cornerPx.x - aPx.x) + Math.abs(cornerPx.y - aPx.y) > MIN_LEG_PX;
   const showY = Math.abs(bPx.x - cornerPx.x) + Math.abs(bPx.y - cornerPx.y) > MIN_LEG_PX;
@@ -61,12 +87,89 @@ function Legs(props: { readonly m: MeasureOverlayModelUi }): ReactElement | null
   );
 }
 
+function isElementModel(model: MeasureOverlayModelUi): model is MeasureElementOverlayModelUi {
+  return model.kind === 'edge' || model.kind === 'face';
+}
+
+function renderElementReadout(readout: MeasureElementReadoutUi | null): ReactElement | null {
+  if (!readout) return null;
+  if (readout.kind === 'pending') {
+    return (
+      <div className="measure-pill" data-testid="measure-readout" role="status">
+        <span className="measure-pill__k">{readout.label}</span>
+      </div>
+    );
+  }
+  if (readout.kind === 'edge') {
+    return (
+      <div className="measure-pill" data-testid="measure-readout" role="status">
+        <span className="measure-pill__k">Measure · edge</span>
+        <span>
+          Edge length <b>{readout.lengthText}</b>
+        </span>
+        <span className="measure-pill__k">Esc clears</span>
+      </div>
+    );
+  }
+  return (
+    <div className="measure-pill" data-testid="measure-readout" role="status">
+      <span className="measure-pill__k">Measure · face</span>
+      <span>
+        Area <b>{readout.areaText}</b>
+      </span>
+      <span>Perimeter {readout.perimeterText}</span>
+      <span className="measure-pill__k">Esc clears</span>
+    </div>
+  );
+}
+
+function ElementMeasureOverlay(props: { readonly m: MeasureElementOverlayModelUi }): ReactElement {
+  const { m } = props;
+  const lineClass =
+    m.kind === 'edge'
+      ? `measure-edge-line${m.hoverOnly ? ' measure-edge-line--hover' : ''}`
+      : `measure-face-outline${m.hoverOnly ? ' measure-face-outline--hover' : ''}`;
+  return (
+    <div
+      className="measure-layer"
+      data-testid="measure-overlay"
+      data-element-kind={m.kind}
+      data-hover-only={m.hoverOnly}
+    >
+      <svg className="measure-svg" aria-hidden="true">
+        {m.polygonsPx.map((pts, i) => (
+          <polygon key={`p${String(i)}`} className="measure-face-tint" points={pts} />
+        ))}
+        {m.segmentsPx.map((seg, i) => (
+          <line
+            key={`s${String(i)}`}
+            className={lineClass}
+            x1={seg.x1}
+            y1={seg.y1}
+            x2={seg.x2}
+            y2={seg.y2}
+          />
+        ))}
+        {m.endNodesPx.map((pt, i) => (
+          <circle key={`n${String(i)}`} className="measure-node" cx={pt.x} cy={pt.y} r={5} />
+        ))}
+      </svg>
+      {m.anchorPx && m.labelText ? (
+        <Label at={m.anchorPx} text={m.labelText} testId="measure-label-element" dy={-18} />
+      ) : null}
+      {renderElementReadout(m.readout)}
+    </div>
+  );
+}
+
 /**
- * Measure visuals (design/measure frames 01, 02, 05): amber nodes, a solid (or dashed while live)
- * line, the distance on the line, ΔX / ΔY legs, the angle from the X axis and a readout pill.
- * Not part of the sketch and never saved.
+ * Measure visuals (design/measure frames 01-05): amber nodes/edges/face outline and readout pill.
+ * Not part of the sketch or model and never saved.
  */
 export function MeasureOverlay(props: { readonly model: MeasureOverlayModelUi }): ReactElement {
+  if (isElementModel(props.model)) {
+    return <ElementMeasureOverlay m={props.model} />;
+  }
   const m = props.model;
   const mid = { x: (m.aPx.x + m.bPx.x) / 2, y: (m.aPx.y + m.bPx.y) / 2 };
   const arc = m.live ? null : angleArcPath(m.aPx, m.bPx);

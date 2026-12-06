@@ -21,6 +21,10 @@ import type { useNumberPadControls } from './useSketchNumberPad';
 import type { useSketchAuxTools } from './sketchAux';
 import type { useStep2Controller } from './useStep2Controller';
 import type { SketchToolHandlers } from './sketchControllerHelpers';
+import type { PartMeasureSession } from './measure/useMeasureElements';
+import type { useOutliner } from './outliner/useOutliner';
+import type { useToastNotifier } from './sketchControllerHelpers';
+import { useRailAndViewChrome } from './useSketchViewChrome';
 
 /** Closes the 3D gizmo or the Move card, whichever is open (true when one was open). */
 export function cancelAnyMove(modelUi: ModelWorkspace, move: MoveSession): boolean {
@@ -53,7 +57,10 @@ export function dialogScopeKeyFor(
 export function viewportModelFor(
   rt: ReturnType<typeof useRuntimeSubscriptions>,
   step2: ReturnType<typeof useStep2Controller>,
-  ui: { readonly aux: { readonly hint: string | null } },
+  ui: {
+    readonly aux: { readonly hint: string | null };
+    readonly partMeasure?: { readonly hint: string | null } | undefined;
+  },
   moveIds: readonly string[],
   referenceBroken = false,
   tintByLayer = false,
@@ -73,7 +80,7 @@ export function viewportModelFor(
     selectedConstraintId: step2.effectiveSelectedConstraintId,
     editContext: step2.editContext,
     showSketchDimensions: step2.showSketchDimensions,
-    measureHint: ui.aux.hint,
+    measureHint: ui.partMeasure?.hint ?? ui.aux.hint,
     moveHighlightIds: moveIds,
     referenceBroken,
     tintByLayer,
@@ -98,16 +105,59 @@ export function desktopAssembleFields(
   };
 }
 
+export function useRailChromeFor(
+  deps: {
+    readonly runtime: AppRuntime;
+    readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
+    readonly showToast: ReturnType<typeof useToastNotifier>['showToast'];
+    readonly ui: {
+      readonly openMenu: OpenMenuKind;
+      readonly setOpenMenu: (fn: OpenMenuKind | ((c: OpenMenuKind) => OpenMenuKind)) => void;
+      readonly setButtonHint: (hint: string | null) => void;
+    };
+    readonly modelUi: ModelWorkspace;
+    readonly outliner: ReturnType<typeof useOutliner>;
+    readonly uiMode: 'sketch' | 'part';
+    readonly sketchOnFace: ReturnType<typeof useSketchOnFace>;
+  },
+  railCallbacks: ReturnType<typeof railCallbacksFor>,
+) {
+  const { runtime, rt, ui, modelUi, outliner, uiMode } = deps;
+  return useRailAndViewChrome({
+    runtime,
+    rt,
+    openMenu: ui.openMenu,
+    setOpenMenu: ui.setOpenMenu,
+    uiMode,
+    railCallbacks,
+    ...faceRailArgs(deps.sketchOnFace),
+    showToast: deps.showToast,
+    solids: modelUi.solids,
+    toolPreview: modelUi.toolPreview,
+    selectedSolids: modelUi.selectedSolids,
+    hoveredSolids: modelUi.hoveredSolids,
+    selectMode: modelUi.selectMode,
+    xray: modelUi.xray,
+    moveGizmo: modelUi.moveGizmo.renderState,
+    extrudeOpen: modelUi.extrudeOpen || modelUi.revolveOpen || modelUi.holeOpen,
+    booleanOpen: modelUi.booleanSession.open || modelUi.fillet.draft !== null,
+    outlinerSelectedNodeId: outliner.selectedNodeId,
+    onButtonHint: ui.setButtonHint,
+  });
+}
+
 export function railCallbacksFor(
   runtime: AppRuntime,
   ui: ReturnType<typeof useUiOverlayState> & {
     readonly pad: ReturnType<typeof useNumberPadControls>;
     readonly handlers: SketchToolHandlers;
     readonly aux: ReturnType<typeof useSketchAuxTools>;
+    readonly partMeasure: PartMeasureSession;
   },
   step2: ReturnType<typeof useStep2Controller>,
   modelUi: ModelWorkspace,
   move: MoveSession,
+  uiMode: 'sketch' | 'part',
 ) {
   return buildRailAndMenuCallbacks({
     runtime,
@@ -116,9 +166,18 @@ export function railCallbacksFor(
     step2,
     handlers: ui.handlers,
     solids: modelUi.solids,
-    onMeasure: ui.aux.startMeasure,
+    onMeasure: () => {
+      if (uiMode === 'part') {
+        ui.aux.cancel();
+        ui.partMeasure.start();
+      } else {
+        ui.partMeasure.cancel();
+        ui.aux.startMeasure();
+      }
+    },
     onConstruct: ui.aux.startConstruct,
-    measureActive: ui.aux.measureArmed,
+    measureActive: uiMode === 'part' ? ui.partMeasure.armed : ui.aux.measureArmed,
+    measureTooltip: ui.partMeasure.tooltip,
     constructActive: ui.aux.constructArmed,
     onMove: () => {
       routeMoveStart(modelUi, move);

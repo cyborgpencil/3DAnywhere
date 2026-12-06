@@ -200,6 +200,7 @@ export type SketchScreenProps = Omit<
   readonly onOpenCombineRegions?: (() => void) | undefined;
   readonly onMeasure?: (() => void) | undefined;
   readonly measureActive?: boolean | undefined;
+  readonly measureTooltip?: string | undefined;
   readonly moveUi?: MoveUiChromeState | undefined;
   readonly commandSearch?: CommandSearchProps | undefined;
   readonly onOpenCanvasField: (key: string) => void;

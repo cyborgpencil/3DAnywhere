@@ -11,10 +11,10 @@ import {
   desktopAssembleFields,
   deviceUiFields,
   dialogScopeKeyFor,
-  faceRailArgs,
   numericKeysForTool,
   railCallbacksFor,
   useBackNavFor,
+  useRailChromeFor,
   useReferenceDimensionAutoOpen,
   viewportModelFor,
   visibleToolLabelFor,
@@ -30,7 +30,12 @@ import type { SplitSession } from './split/useSplitSession';
 import { useModelWorkspace, type ModelWorkspace } from './model/useModelWorkspace';
 import { useModeAndTabHandlers } from './modeTabHandlers';
 import { overlayActionArgs } from './overlayActionArgs';
-import { withMeasureLayer } from './measure/measureChrome';
+import {
+  cancelBothMeasures,
+  usePartMeasureForController,
+  withMeasureLayer,
+  withPartMeasureModelUi,
+} from './measure/measureChrome';
 import { useSketchAuxTools } from './sketchAux';
 import { buildSketchLayersProps } from './sketch/useSketchLayers';
 import {
@@ -57,7 +62,6 @@ import {
   useRuntimeActionHooks,
   type CustomNumberPadBridge,
 } from './useSketchNumberPad';
-import { useRailAndViewChrome } from './useSketchViewChrome';
 import { useStep2Controller } from './useStep2Controller';
 import { useSketchOnFace } from './sketch-on-face/useSketchOnFace';
 import { useWorkspacePersistence } from './workspaceState/useWorkspacePersistence';
@@ -148,6 +152,7 @@ function useUiOverlayWiring(
   split: SplitSession,
   machineExport: MachineExportSession,
   artwork: ArtworkSessions,
+  uiMode: 'sketch' | 'part',
 ) {
   const uiState = useUiOverlayState();
   const { setPopupCollapsed } = uiState;
@@ -170,6 +175,13 @@ function useUiOverlayWiring(
     uiState,
   });
   const aux = useSketchAuxTools(runtime);
+  const partMeasure = usePartMeasureForController({
+    runtime,
+    modelUi,
+    uiMode,
+    splitOpen: split.open,
+    onClearPointMeasure: aux.cancel,
+  });
   useRuntimeActionHooks(
     overlayActionArgs({
       runtime,
@@ -187,6 +199,7 @@ function useUiOverlayWiring(
       handlers,
       blockedPromptOpen,
       aux,
+      partMeasure,
       move,
       split,
       artwork,
@@ -195,44 +208,7 @@ function useUiOverlayWiring(
       onCloseMachineExport: machineExport.closeExportMachine,
     }),
   );
-  return { ...uiState, pad, handlers, backNav, aux };
-}
-
-function useRailChromeFor(
-  deps: {
-    readonly runtime: AppRuntime;
-    readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
-    readonly showToast: ReturnType<typeof useToastNotifier>['showToast'];
-    readonly ui: ReturnType<typeof useUiOverlayWiring>;
-    readonly modelUi: ReturnType<typeof useModelWorkspace>;
-    readonly outliner: ReturnType<typeof useOutliner>;
-    readonly uiMode: 'sketch' | 'part';
-    readonly sketchOnFace: ReturnType<typeof useSketchOnFace>;
-  },
-  railCallbacks: ReturnType<typeof railCallbacksFor>,
-) {
-  const { runtime, rt, ui, modelUi, outliner, uiMode } = deps;
-  return useRailAndViewChrome({
-    runtime,
-    rt,
-    openMenu: ui.openMenu,
-    setOpenMenu: ui.setOpenMenu,
-    uiMode,
-    railCallbacks,
-    ...faceRailArgs(deps.sketchOnFace),
-    showToast: deps.showToast,
-    solids: modelUi.solids,
-    toolPreview: modelUi.toolPreview,
-    selectedSolids: modelUi.selectedSolids,
-    hoveredSolids: modelUi.hoveredSolids,
-    selectMode: modelUi.selectMode,
-    xray: modelUi.xray,
-    moveGizmo: modelUi.moveGizmo.renderState,
-    extrudeOpen: modelUi.extrudeOpen || modelUi.revolveOpen || modelUi.holeOpen,
-    booleanOpen: modelUi.booleanSession.open || modelUi.fillet.draft !== null,
-    outlinerSelectedNodeId: outliner.selectedNodeId,
-    onButtonHint: ui.setButtonHint,
-  });
+  return { ...uiState, pad, handlers, backNav, aux, partMeasure };
 }
 
 function useBaseScreenProps(deps: {
@@ -259,7 +235,7 @@ function useBaseScreenProps(deps: {
     machineExport.open,
     artwork.anyOpen || machineExport.open,
   );
-  const railCallbacks = railCallbacksFor(runtime, ui, step2, modelUi, move);
+  const railCallbacks = railCallbacksFor(runtime, ui, step2, modelUi, move, uiMode);
   const chrome = useRailChromeFor(
     {
       runtime,
@@ -285,7 +261,14 @@ function useBaseScreenProps(deps: {
     visibleToolLabel: visibleToolLabelFor(activeTool, rt),
     leftTools: buildRailToolGroups(runtime.registry.list(), rt.toolSnapshot.activeToolId),
     railCallbacks,
-    chrome: withMeasureLayer(chrome, runtime, rt, ui.aux.measureView),
+    chrome: withMeasureLayer(
+      chrome,
+      runtime,
+      rt,
+      ui.aux.measureView,
+      ui.partMeasure,
+      modelUi.solids,
+    ),
     uiMode,
     bottomTabs: buildBottomTabItems(rt.doc, uiMode),
     showSketchDimensions: step2.showSketchDimensions,
@@ -306,7 +289,7 @@ function useControllerScreenProps(
   const assembled = useBaseScreenProps({ ...deps, selectOther });
   const modelProps = composeModelScreenProps(
     { ...assembled, commandSearch: commandSearchFor(ui, rt.viewport.width >= 1000) },
-    ws.modelUi,
+    withPartMeasureModelUi(ws.modelUi, ui.partMeasure, ui.aux.measurePointTap),
     ui.pad,
     ui.setOpenMenu,
     ws.outliner,
@@ -454,6 +437,7 @@ export function useSketchAppController(
     ws.split,
     ws.machineExport,
     ws.artwork,
+    ws.uiMode,
   );
   extrudeShortcutRef.current = createExtrudeShortcutRunner(
     runtime,
@@ -481,6 +465,7 @@ export function useSketchAppController(
     cancelMove: () => cancelAnyMove(ws.modelUi, ws.move),
     cancelSplit: ws.split.cancelSplit,
     cancelHatch: ws.artwork.cancelAll,
+    cancelMeasure: () => cancelBothMeasures(ui.partMeasure, ui.aux.cancel),
     lastEditedRef,
   });
   const deviceUi = useDeviceUiSettings(runtime);

@@ -16,6 +16,8 @@ import type {
   KernelProgressEvent,
   KernelRequestId,
   KernelRequestLane,
+  MeasureElementRequest,
+  MeasureElementResult,
   RebuildRequest,
   RebuildResult,
   TessellateRequest,
@@ -129,6 +131,10 @@ export type Kernel = {
     request: ExportMeshRequest,
     options?: KernelCallOptions,
   ) => Promise<ExportMeshResult>;
+  readonly measureElement: (
+    request: MeasureElementRequest,
+    options?: KernelCallOptions,
+  ) => Promise<MeasureElementResult>;
   readonly cancel: (requestId: KernelRequestId) => boolean;
   readonly cancelLane: (lane: KernelRequestLane) => number;
   readonly getLastGoodRebuild: () => RebuildResult | null;

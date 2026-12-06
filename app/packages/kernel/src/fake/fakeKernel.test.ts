@@ -754,4 +754,56 @@ describe('createFakeKernel', () => {
     expect(tooBig.error?.featureId).toBe('fil-bad');
     expect(tooBig.shapes[0]?.volumeMm3).toBe(chamfered.shapes[0]?.volumeMm3);
   });
+
+  it('measures edge length and face area/perimeter on the job lane', async () => {
+    const kernel = createFakeKernel();
+    const box = makeRectProfile('sk-measure', 0, 0, 60, 40);
+    const rebuild = await kernel.rebuild({
+      profiles: { 'sk-measure': box },
+      features: [
+        {
+          id: 'ex-1',
+          name: 'Extrude 1',
+          suppressed: false,
+          kind: 'extrude',
+          sketchId: 'sk-measure',
+          profileId: null,
+          distanceMm: 10,
+          direction: 'positive',
+        },
+      ],
+    });
+    const handleId = rebuild.shapes[0]?.handleId ?? '';
+    const mesh = await kernel.tessellate({ handleId, quality: 'standard' });
+    const edgeId = mesh.mesh.edgeGroups?.[0]?.edgeId;
+    const capFace = mesh.mesh.faceGroups?.find((g) => g.role === 'cap:end');
+    expect(edgeId).toBeDefined();
+    expect(capFace).toBeDefined();
+
+    const edgeRes = await kernel.measureElement(
+      { handleId, kind: 'edge', edgeId },
+      { lane: 'job' },
+    );
+    expect(edgeRes.kind).toBe('edge');
+    expect(edgeRes.approximate).toBe(false);
+    expect([10, 40, 60]).toContain(Math.round(edgeRes.lengthMm ?? 0));
+
+    const faceRes = await kernel.measureElement(
+      { handleId, kind: 'face', faceId: capFace?.faceId },
+      { lane: 'job' },
+    );
+    expect(faceRes).toEqual({
+      kind: 'face',
+      approximate: false,
+      areaMm2: 2400,
+      perimeterMm: 200,
+    });
+
+    await expect(
+      kernel.measureElement({ handleId: 'missing', kind: 'edge', edgeId: 0 }, { lane: 'job' }),
+    ).rejects.toThrow(/not found/i);
+    await expect(
+      kernel.measureElement({ handleId, kind: 'face', faceId: 999999 }, { lane: 'job' }),
+    ).rejects.toThrow(/not found/i);
+  });
 });
