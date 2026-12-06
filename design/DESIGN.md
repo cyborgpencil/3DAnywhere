@@ -231,7 +231,14 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
 
 - **Rotating while sketching** (orbit, or a cube face/edge/corner that leaves the sketch's normal view) switches the view to **3D view**. The sketch stays open and editable in 3D and stays on its plane.
 - **Sketch planes:** you can **add a new plane**, or **use a selected face or plane** as the sketch plane.
-- **Mode switch (v2; since 2026-12-04 the Mode drop-down, `design/mode-dropdown`):** the **Mode** drop-down (Sketch, Part, Mesh disabled until built) at the top of the left rail swaps the left rail between Sketch tools and Part tools (`Extrude`, `Revolve`, `Fillet`, `Chamfer`, `Hole`, `Split` and `Boolean` live; `Shell` and `Pattern` disabled / coming later; updated 2026-12-04, the toggle is now the Mode drop-down, `design/mode-dropdown`). In Part mode, **Select** stays active on the right rail when no other right-rail tool is active. Tapping **`+`** on the bottom tabs opens the New sketch picker (**XY**, **XZ**, **YZ**; **Use selected face** live since 2026-12-04; **Add plane** disabled / coming later until its design folder is built). _Open question (§15):_ where Assembly lives with the `Sketch / Part` toggle.
+- **Mode switch (v2; since 2026-12-04 the Mode drop-down, `design/mode-dropdown`):** the **Mode** drop-down (Sketch, Part, Mesh disabled until built) at the top of the left rail swaps the left rail between Sketch tools and Part tools (`Extrude`, `Revolve`, `Fillet`, `Chamfer`, `Hole`, `Split` and `Boolean` live; `Shell` and `Pattern` disabled / coming later; updated 2026-12-04, the toggle is now the Mode drop-down, `design/mode-dropdown`). In Part mode, **Select** stays active on the right rail when no other right-rail tool is active. Tapping **`+`** on the bottom tabs opens the New sketch picker (**XY**, **XZ**, **YZ**; **Use selected face** live since 2026-12-04; **Add plane…** designed in `design/add-plane/` and queued to build). _Open question (§15):_ where Assembly lives with the `Sketch / Part` toggle.
+
+### Add plane _(designed 2026-12-06; frames `design/add-plane/` `plane-01` to `plane-04`)_
+
+- **Offset mode (`plane-01`):** slide-out panel (`panel v2` style) picks `From` (`XY`, `XZ`, `YZ`, an existing construction plane, or `Selected face`), `Offset` distance with flip (`⇅`), and `Name`; previews a faint turquoise dot-grid plane sheet with an offset arrow and value chip, and adds the `PlaneNode` in one undo step.
+- **Angle mode (`plane-02`):** picks a reference plane or planar face, a coplanar `Hinge` (solid edge, sketch line, or `X`/`Y`/`Z` base axis), and `Angle` in degrees with flip; previews the tilted turquoise sheet and orange angle arc live.
+- **Outliner & sketching (`plane-03`):** added planes live in the Outliner as document nodes (not timeline rows) with eye, lock, source badge (`offset 20 mm · XY`, `face +10 mm`, etc.), `Move` (`G`), and row menu. New sketch (`+`) opens directly on a selected plane and lists live `Add plane…` (superseding the old "coming later" state in `sketch-16`).
+- **Rebuild & export (`plane-04`):** planes anchored to planar faces follow upstream rebuilds; if the source face is deleted, suppressed, or stops being planar, the plane keeps its last pose in amber with `⚠ Fixed placement · face not found · not linked` (`offset-04` style). Construction planes never export. Construction axes and points ("Construct beyond `K`") remain separate and get their own design folder later.
 
 ### Outliner _(decided 2026-11-27; v2 right slide-out `main-ui-inner-v2-outliner`)_
 
@@ -529,6 +536,15 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
   - **PI6 (Two-point scale):** Click two points on the image and type the real distance; one undo step; sets `mmPerPixel` for that image only.
   - **PI7 (Isolation & lock):** Images never export (SVG, STL, 3MF, STEP, G-code) and never participate in profiles or snapping; they can be picked for Scale or Remove only when unlocked.
   - **PI8 (Missing bytes):** Opening a project whose image bytes are missing or undecodable keeps the node with an amber `Image missing` row while the rest of the model still opens.
+
+- **Add plane guesses (2026-12-06; RESOLVED by the project agent under the owner's self-approve rule; frames `design/add-plane/` `plane-01` to `plane-04`):**
+  - **AP1 (Scope):** Add plane ships first in `design/add-plane/`; construction axes and points ("Construct beyond `K`") remain separate in a later design folder.
+  - **AP2 (Document nodes):** Added planes are document `PlaneNode`s (like `XY`, `XZ`, `YZ`), not timeline feature rows; creation is one undo step.
+  - **AP3 (Angle mode):** `PlaneSource` gains an `angle` source referencing a plane or planar face, a coplanar hinge (solid edge, sketch line, or `X`/`Y`/`Z` base axis), and `angleDeg` with flip.
+  - **AP4 (Face rebuilds & warning):** Planes anchored to a planar face follow upstream rebuilds (plane-only face naming); if the face vanishes, is suppressed, or stops being planar, the plane keeps its last pose as an amber `⚠ Fixed placement · face not found · not linked` (`offset-04` style) and recovers if the face returns.
+  - **AP5 (Entry points):** New sketch `+` picker (`Add plane…`), Outliner `+ Plane` action, and Command search (`Add plane`); no rail button.
+  - **AP6 (Move):** Existing `Move` (`G`) moves construction planes and keeps/updates their pose cleanly.
+  - **AP7 (No export):** Construction planes are visual/sketching aids only and never export (SVG, STL, 3MF, STEP, G-code).
 
 - **Wider SVG export guesses (2026-12-05, built; frame `svg-wider-03`):**
   - Sketches on faces or offset planes export in their own 2D sketch coordinates (`xMm, yMm`, Y flipped to SVG down) rather than projecting 3D planes, keeping 2D profiles undistorted for laser/vector workflows.
