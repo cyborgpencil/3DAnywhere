@@ -343,13 +343,13 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
 - Used for Cut targets, "use selected face" as a sketch plane, and later measures.
 - Design folder before code: `design\selection\` _(guess of the name)_.
 
-## 13. Errors, empty states and diagnostics (planned, no frames yet)
+## 13. Errors, empty states and diagnostics (frames: `design/errors`, drawn 2026-12-06)
 
-- **Empty (first launch):** the empty canvas, grid and rails, ready to sketch. No tutorial overlay, no sample project (2026-11-28). _Guess:_ the one-line hint in §10.
-- **Rebuild failed:** keep the last good geometry; mark the failed feature on the timeline (orange); dependents that cannot run are blocked; a banner names the feature and the cause, with **Retry**.
-- **Kernel crash or timeout, out of memory, import rejected, file corrupt, storage full:** a banner or popup with the cause, what is still safe, and a recovery action (Retry, Export project, Open a snapshot, Dismiss).
-- **Diagnostics** (2026-11-28): a **local log only** (no remote reporting). On an error, a popup shows a **screenshot and the log**, with a way to **share** them (the phone share sheet, or copy / download on the desktop) so they can be sent to the project agent.
-- Design folder before code: `design\errors\` _(guess of the name)_.
+- **Empty (first launch):** the empty canvas, grid and rails, ready to sketch. No tutorial overlay, no sample project (2026-11-28). _Guess:_ the one-line hint in §10 (`"Pick a tool to start"`).
+- **Rebuild failed (`err-01`):** keep the last good geometry; mark the failed feature on the timeline (orange with cause); dependents that cannot run are marked **Blocked** and skipped; a top banner names the feature and the cause, with **Retry**, **Edit**, and **Diagnostics…**.
+- **Kernel crash or timeout (`err-02`), storage full (`err-03`), file corrupt / import rejected (`err-04`):** a banner or popup states the cause in plain words (no raw error codes or stack traces on the main surface), states what is still safe (open project unchanged, latest snapshot intact), and offers direct recovery actions (**Retry engine**, **Export .3da**, **Open a snapshot**, **Manage snapshots…**, **Try another file…**, **Dismiss**). Storage full leads with `.3da` backup export; corrupt or unsafe imports leave the active project untouched and refresh the `project-files-02` import-rejected toast.
+- **Diagnostics (`err-05`):** a **local log only** (never uploaded, no telemetry). The Diagnostics modal shows a **canvas-only screenshot** (strictly canvas pixels — never rails, menus, project names, file names, or paths) and a scrubbed **OPFS ring-buffer log** (`<= 200 entries / 64 KiB`, persisted across reloads), with **Copy log**, **Download .json**, and **Share…** (`navigator.share` when supported).
+- Design folder: `design\errors\` (`err-01` to `err-05`).
 
 ## 14. System back, settings, shortcuts and stylus (built in part: Settings menu, command search, shortcut help; frames still to draw)
 
@@ -546,6 +546,13 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
   - **AP5 (Entry points):** New sketch `+` picker (`Add plane…`), Outliner `+ Plane` action, and Command search (`Add plane`); no rail button.
   - **AP6 (Move):** Existing `Move` (`G`) moves construction planes and keeps/updates their pose cleanly.
   - **AP7 (No export):** Construction planes are visual/sketching aids only and never export (SVG, STL, 3MF, STEP, G-code).
+
+- **Errors and diagnostics guesses (2026-12-06; RESOLVED by the project agent under the owner's self-approve rule; frames `design/errors/` `err-01` to `err-05`):**
+  - **ER1 (Canvas-only screenshot):** Diagnostics screenshots capture only the 3D/2D canvas pixels (never shell chrome, menus, project names, file names, or paths) so shared screenshots stay privacy-safe.
+  - **ER2 (Log cap & OPFS persistence):** The local diagnostics log is a ring buffer capped at **200 entries / 64 KiB**, persisted in OPFS (`diagnostics.log`) across reloads so crash logs survive a restart without exhausting browser storage.
+  - **ER3 (Plain wording):** Error banners and popups state the cause in plain sentences without raw error codes or stack traces on the main surface; scrubbed details live in Diagnostics.
+  - **ER4 (Non-destructive recovery):** Failed rebuilds keep the last-good solid and mark dependents blocked; corrupt or unsafe files leave the open project untouched; storage-full keeps the in-memory model intact and leads with `.3da` export.
+  - **ER5 (Local-only sharing):** Zero telemetry or background uploads; sharing happens only when the user clicks `Copy log`, `Download .json`, or `Share…` (`navigator.share` when supported).
 
 - **Wider SVG export guesses (2026-12-05, built; frame `svg-wider-03`):**
   - Sketches on faces or offset planes export in their own 2D sketch coordinates (`xMm, yMm`, Y flipped to SVG down) rather than projecting 3D planes, keeping 2D profiles undistorted for laser/vector workflows.
