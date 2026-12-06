@@ -111,6 +111,7 @@ export type AppActionId =
   | 'tool.strokeOutline'
   | 'tool.combineRegions'
   | 'tool.project'
+  | 'tool.break-link'
   | 'sketch.newOnFace'
   | 'command.search'
   | 'tool.measure'

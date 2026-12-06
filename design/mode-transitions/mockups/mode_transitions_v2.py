@@ -196,17 +196,28 @@ f4 = pg(svg(grid_svg('lit', s=S, c=C)), ghost_svg(BRACKET, hl=(FRONT, LEFT, RIGH
         note(480, 590, 2, 'The preview drops the picks flat onto the sketch plane (dashed violet). Result: Link or Copy. Edges square to the plane are skipped and the card says so.', 270))
 write(HERE, 'mt-04-project-pick-ghosted-edge', f4)
 
-# 05: after OK: linked lines (reference style, locked, follow Extrude 1) next to a copy (ordinary sketch lines); amber = edge gone
-linked = poly3([(-40, 13, 0), (-40, -25, 0), (40, -25, 0)], GEO, 1.8, dash='8 5', closed=False, nodes=False)
+# 05: after OK: linked lines (reference style, locked, follow Extrude 1) next to a copy (ordinary sketch lines); amber = edge gone;
+# right-click / long-press selection menu on a linked line shows Break link
+linked = poly3([(-40, 13, 0), (-40, -25, 0)], GEO, 1.8, dash='8 5', closed=False, nodes=False)
+linked_sel = (poly3([(-40, -25, 0), (40, -25, 0)], '#2ec4c6', 6.0, closed=False, nodes=False, op=.25)
+              + poly3([(-40, -25, 0), (40, -25, 0)], '#2ec4c6', 2.2, dash='8 5', closed=False, nodes=False))
 stale = poly3([(40, -25, 0), (40, 13, 0)], '#e3b341', 1.8, dash='8 5', closed=False, nodes=False)
 copied = poly3([(-40, 13, 0), (40, 13, 0), (40, 25, 0), (-40, 25, 0)])
 cp = P((40, 25, 0))
-f5 = pg(svg(grid_svg('lit', s=S, c=C)), ghost_svg(BRACKET), svg(plane_outline() + SK2 + linked + stale + copied),
+mp = P((-6, -25, 0))
+cmenu5 = (f'<div class="cmenu" style="left:{mp[0] - 224:.0f}px;top:{mp[1] - 245:.0f}px;width:210px">'
+          '<div>Select other…</div><hr>'
+          '<div class="hov">Break link</div>'
+          '<div>Move</div><div>Duplicate<span>Ctrl+D</span></div>'
+          '<div>Copy<span>Ctrl+C</span></div><div>Paste<span>Ctrl+V</span></div>'
+          '<div>Construct<span>K</span></div><div>Hide</div><div>Delete<span>Del</span></div></div>')
+f5 = pg(svg(grid_svg('lit', s=S, c=C)), ghost_svg(BRACKET), svg(plane_outline() + SK2 + linked + linked_sel + stale + copied),
         bpanel(built_rows('Sketch', True)), pill('Project · 3 linked, 4 copied added'),
         *common('Sketch', ''), tabs(active='Sketch 2', extra=('Sketch 2',)),
+        cmenu5, CURSOR.format(round(mp[0]), round(mp[1])),
         f'<div class="chipx" style="left:{cp[0] - 30:.0f}px;top:{cp[1] - 34:.0f}px">Copied · ordinary lines</div>',
-        note(120, 120, 1, 'Link: locked reference lines (white dashed, like face outlines) that follow Extrude 1 when it changes; dimensions and constraints on them hold.', 260),
-        note(700, 560, 2, 'Copy: ordinary sketch lines with nodes, free to edit. A linked line whose edge is gone turns amber: a fixed copy that links again if the edge returns. One undo step undoes the whole Project.', 280))
+        note(115, 75, 1, 'Link: locked reference lines (white dashed) that follow Extrude 1; amber when the edge is gone. Right-click or long-press a linked line for Break link.', 260),
+        note(660, 560, 2, 'Break link turns a linked (or amber) line and its endpoints into ordinary editable copies in one undo step; Undo restores the link. Copy: ordinary lines from the start.', 290))
 write(HERE, 'mt-05-linked-vs-copied', f5)
 
 # 06: Part mode, Extrude picking a ghosted sketch profile (built 2026-12-05: Profile field, turquoise hover, pill hint)

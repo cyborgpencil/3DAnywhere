@@ -9,6 +9,7 @@ import type {
   SketchScreenProps,
 } from '@3da/ui';
 import {
+  buildBreakLinkAction,
   classifyContextTarget,
   clipboardHasItems,
   copyDesktopSelection,
@@ -128,6 +129,7 @@ function canvasContextBindings(
       },
       sketchOnFace: deps.sketchOnFaceContext,
       selectOther: deps.selectOtherContext,
+      breakLink: buildBreakLinkAction(desktop),
     },
   };
 }

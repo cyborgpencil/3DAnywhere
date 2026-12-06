@@ -251,6 +251,7 @@ export {
   addSketchDimensionCommand,
   addSketchEntitiesCommand,
   addSketchEntityCommand,
+  breakProjectionLinkCommand,
   createSketchCommand,
   deleteSketchConstraintCommand,
   mergeSketchPointsCommand,
@@ -267,6 +268,7 @@ export {
   type CreateSketchCommandOptions,
   type SketchDimensionPatch,
 } from './commands/sketchCommands';
+export { findBreakLinkTargets, type BreakLinkTargets } from './commands/projectionLink';
 
 export {
   createSessionUndoStack,

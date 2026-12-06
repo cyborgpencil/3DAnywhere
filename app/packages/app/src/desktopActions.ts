@@ -1,17 +1,20 @@
 import {
   PASTE_OFFSET_MM,
+  breakProjectionLinkCommand,
   buildCloneSketchEntitiesCommands,
   buildDeleteBodyCommands,
   buildDeleteSketchEntitiesCommands,
   buildDuplicateBodyCommands,
   findBodyForFeature,
+  findBreakLinkTargets,
+  getSketchNode,
   setNodeVisibilityCommand,
   type AppActionId,
   type DocumentStore,
 } from '@3da/core';
 import { setGridShown, setSnapEnabled } from '@3da/sketch';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
-import type { OpenMenuKind } from '@3da/ui';
+import type { CanvasContextActions, OpenMenuKind } from '@3da/ui';
 import { pickSolidElementAt } from './model/pickFaceAdapter';
 import type { AppRuntime } from './runtime';
 import { getLoadedWorldView, loadWorldView } from './world/worldViewLoader';
@@ -65,6 +68,58 @@ const SELECT_MODE_ACTIONS: Partial<Record<AppActionId, 'vertex' | 'edge' | 'face
 
 function sketchIds(runtime: AppRuntime): readonly string[] {
   return runtime.sketchSelection.getSnapshot().entityIds;
+}
+
+function selectedSketchEntityIds(runtime: AppRuntime): readonly string[] {
+  const ids = sketchIds(runtime);
+  if (ids.length > 0) return ids;
+  const pointId = runtime.idleNodeController.getSnapshot().selectedPointId;
+  return pointId ? [pointId] : [];
+}
+
+function resolveBreakLinkInfo(ctx: DesktopEditContext): {
+  readonly sketchId: string;
+  readonly entityIds: readonly string[];
+  readonly count: number;
+} | null {
+  if (!ctx.sketchOpen || ctx.toolBusy) return null;
+  const doc = ctx.runtime.store.getDocument();
+  const sketchId = doc.activeSketchId;
+  if (!sketchId) return null;
+  const sketch = getSketchNode(doc, sketchId);
+  if (!sketch) return null;
+  const entityIds = selectedSketchEntityIds(ctx.runtime);
+  if (entityIds.length === 0) return null;
+  const targets = findBreakLinkTargets(sketch, entityIds);
+  const count = targets.lineIds.length > 0 ? targets.lineIds.length : targets.pointIds.length;
+  return count > 0 ? { sketchId, entityIds, count } : null;
+}
+
+/** Breaks projection links on selected linked lines and their endpoints in one undo step. */
+export function breakDesktopLink(ctx: DesktopEditContext): boolean {
+  if (ctx.toolBusy) return false;
+  const info = resolveBreakLinkInfo(ctx);
+  if (!info) {
+    ctx.showToast('Select a linked line to break its link', 'warn');
+    return false;
+  }
+  const ok = ctx.runtime.store.dispatch(breakProjectionLinkCommand(info.sketchId, info.entityIds));
+  if (!ok) return false;
+  const noun = info.count === 1 ? 'line is' : 'lines are';
+  ctx.showToast(`Break link \u00b7 ${String(info.count)} ${noun} now ordinary`);
+  return true;
+}
+
+/** Selection context-menu payload for Break link; undefined when no linked entity is selected. */
+export function buildBreakLinkAction(ctx: DesktopEditContext): CanvasContextActions['breakLink'] {
+  const info = resolveBreakLinkInfo(ctx);
+  if (!info) return undefined;
+  return {
+    count: info.count,
+    onBreak: () => {
+      breakDesktopLink(ctx);
+    },
+  };
 }
 
 function selectedFeatureIds(
@@ -286,6 +341,8 @@ export function runDesktopAction(ctx: DesktopEditContext, action: AppActionId): 
     case 'help.shortcuts':
       ctx.setOpenMenu('shortcut-help');
       return true;
+    case 'tool.break-link':
+      return breakDesktopLink(ctx);
     default:
       return false;
   }

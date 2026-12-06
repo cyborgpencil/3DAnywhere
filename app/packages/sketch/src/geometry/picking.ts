@@ -91,15 +91,20 @@ export function pickSketchEntity(
   const pointRadiusMm = Math.min(DEFAULT_POINT_PICK_RADIUS_PX, pickRadiusPx) / scale;
   let bestPointId: NodeId | null = null;
   let bestPointDist = pointRadiusMm;
+  let bestPointIsRef = false;
 
   for (const entity of Object.values(sketch.entities)) {
     if (entity.kind !== 'point') {
       continue;
     }
     const d = distanceMm(pointMm, { x: entity.xMm, y: entity.yMm });
-    if (d <= bestPointDist) {
+    const isRef = entity.reference === true;
+    const tied = bestPointId !== null && Math.abs(d - bestPointDist) <= 1e-6;
+    const wins = tied ? bestPointIsRef || !isRef : d <= bestPointDist;
+    if (wins) {
       bestPointDist = d;
       bestPointId = entity.id;
+      bestPointIsRef = isRef;
     }
   }
   if (bestPointId !== null) {

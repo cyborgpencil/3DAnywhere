@@ -56,6 +56,13 @@ export type CanvasContextActions = {
         readonly onOpen: (position: { readonly x: number; readonly y: number }) => void;
       }
     | undefined;
+  /** Breaks projection links on selected linked lines/points, turning them into ordinary copies. */
+  readonly breakLink?:
+    | {
+        readonly count: number;
+        readonly onBreak: () => void;
+      }
+    | undefined;
 };
 
 function ContextMenuButton({
@@ -102,7 +109,11 @@ function estimateCoarseMenuSize(props: CanvasContextMenuProps): {
 } {
   const other = props.contextActions?.selectOther ? 1 : 0;
   if (props.contextActions?.target === 'selection') {
-    const rows = (props.contextActions.sketchOnFace ? 8 : 7) + other;
+    const rows =
+      7 +
+      (props.contextActions.sketchOnFace ? 1 : 0) +
+      (props.contextActions.breakLink ? 1 : 0) +
+      other;
     return { width: 196, height: rows * 44 + 10 };
   }
   const rows = 3 + (props.contextActions ? 3 : 0) + (props.hasActiveTool ? 1 : 0) + other;
@@ -118,6 +129,9 @@ function useCoarseMenuSize(
     readonly width: number;
     readonly height: number;
   } | null>(null);
+  const hasSketchOnFace = Boolean(props.contextActions?.sketchOnFace);
+  const hasBreakLink = Boolean(props.contextActions?.breakLink);
+  const hasSelectOther = Boolean(props.contextActions?.selectOther);
   useLayoutEffect(() => {
     if (!props.coarse || !menuRef.current) return;
     const width = menuRef.current.offsetWidth;
@@ -127,7 +141,15 @@ function useCoarseMenuSize(
         prev?.width === width && prev.height === height ? prev : { width, height },
       );
     }
-  }, [menuRef, props.coarse, props.hasActiveTool, props.contextActions?.target]);
+  }, [
+    menuRef,
+    props.coarse,
+    props.hasActiveTool,
+    props.contextActions?.target,
+    hasSketchOnFace,
+    hasBreakLink,
+    hasSelectOther,
+  ]);
   return measured ?? estimateCoarseMenuSize(props);
 }
 
@@ -155,7 +177,9 @@ export function CanvasContextMenu(props: CanvasContextMenuProps): ReactElement {
   }, [props]);
 
   const extra = props.contextActions?.selectOther ? 36 : 0;
-  const selectionHeight = (props.contextActions?.sketchOnFace ? 316 : 280) + extra;
+  const selectionExtra =
+    (props.contextActions?.sketchOnFace ? 36 : 0) + (props.contextActions?.breakLink ? 36 : 0);
+  const selectionHeight = 280 + selectionExtra + extra;
   const pos = props.coarse
     ? computeCoarseContextMenuPosition(props.position, coarseSize, props.viewport)
     : clampContextMenuPosition(
@@ -310,7 +334,7 @@ function CanvasContextItems(
   );
 }
 
-function SelectionContextItems(props: {
+function SelectionLeadingItems(props: {
   readonly onClose: () => void;
   readonly actions: CanvasContextActions;
   readonly hideShortcuts?: boolean | undefined;
@@ -332,6 +356,37 @@ function SelectionContextItems(props: {
           onSelect={actions.sketchOnFace.onSketchOnFace}
         />
       ) : null}
+      {actions.breakLink ? (
+        <ContextMenuButton
+          testId="canvas-ctx-break-link"
+          label="Break link"
+          hideShortcut={hideShortcuts}
+          tooltip={
+            actions.breakLink.count === 1
+              ? 'Turn linked line into an ordinary copy'
+              : `Turn ${String(actions.breakLink.count)} linked lines into ordinary copies`
+          }
+          onClose={props.onClose}
+          onSelect={actions.breakLink.onBreak}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function SelectionContextItems(props: {
+  readonly onClose: () => void;
+  readonly actions: CanvasContextActions;
+  readonly hideShortcuts?: boolean | undefined;
+}): ReactElement {
+  const { actions, hideShortcuts } = props;
+  return (
+    <>
+      <SelectionLeadingItems
+        onClose={props.onClose}
+        actions={actions}
+        hideShortcuts={hideShortcuts}
+      />
       <ContextMenuButton
         testId="canvas-ctx-move"
         label="Move"

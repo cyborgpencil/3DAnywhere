@@ -14,6 +14,7 @@ import type {
 import { isFaceOutlineReference } from '../document/types';
 import { createCommand } from './createCommand';
 import { castDraft, type Draft } from './immer';
+import { findBreakLinkTargets } from './projectionLink';
 import type { Command } from './types';
 
 export type CreateSketchCommandOptions = {
@@ -490,6 +491,24 @@ export function syncSketchProjectionsCommand(
       if (entity?.kind !== 'point' && entity?.kind !== 'line') continue;
       if (entity.projectedFrom === undefined) continue;
       entity.projectedFrom.stale = flag.stale;
+    }
+  });
+}
+
+/** Turns linked projected lines (and their two endpoints) into ordinary editable copies. */
+export function breakProjectionLinkCommand(
+  sketchId: NodeId,
+  entityIds: readonly NodeId[],
+): Command {
+  return createCommand('sketch.breakProjectionLink', 'Break link', (draft) => {
+    const sketch = requireSketchDraft(draft, sketchId);
+    const { lineIds, pointIds } = findBreakLinkTargets(sketch, entityIds);
+    if (lineIds.length === 0 && pointIds.length === 0) return;
+    for (const id of [...lineIds, ...pointIds]) {
+      const ent = sketch.entities[id];
+      if (ent?.kind !== 'line' && ent?.kind !== 'point') continue;
+      Reflect.deleteProperty(ent, 'projectedFrom');
+      Reflect.deleteProperty(ent, 'reference');
     }
   });
 }
