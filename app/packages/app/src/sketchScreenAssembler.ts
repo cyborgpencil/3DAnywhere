@@ -23,6 +23,7 @@ import {
   type DesktopEditContext,
 } from './desktopActions';
 import { formatViewLabel } from '../../features/view-cube/src/index';
+import { buildPartRailActions } from './manifest';
 import type { AppRuntime } from './runtime';
 import {
   buildPanelAndDialogProps,
@@ -187,6 +188,7 @@ export function assembleSketchScreenProps(
     constraintIconsVisible: deps.step2.effectiveConstraintIconsVisible,
     constraintIconsForcedOn: deps.step2.constraintIconsForcedOn,
     leftTools: deps.leftTools,
+    partActions: buildPartRailActions({}),
     bottomTabs: deps.bottomTabs,
     showSketchDimensions: deps.showSketchDimensions,
     sizeScale: deps.sizeScale,

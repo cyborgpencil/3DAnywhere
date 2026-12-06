@@ -8,7 +8,7 @@ These frames are the **approved design**: the guesses Q1 to Q32 in `DESIGN.md` Â
 
 | Frame | Shows |
 | --- | --- |
-| `solid-01-part-rail` | The flat Part rail under the Mode drop-down (Extrude, Revolve, Fillet, Chamfer, Hole, Boolean, Split live; Shell and Pattern disabled) and a table of each tool's status and key. |
+| `solid-01-part-rail` | The flat Part rail under the Mode drop-down (Extrude `E`, Revolve, Fillet `Shift+F`, Chamfer `Shift+C`, Hole, Boolean `B`, Split `X` live; Shell and Pattern disabled) and a table of each tool's status and key (matches `PART_FEATURE_MANIFESTS` order). |
 | `solid-02-boolean-in-progress` | Solid Boolean card (Operation Union / Subtract / Intersect, Target body, Tool bodies, Keep tools, result line); the whole result previewed as one translucent turquoise ghost over the two unchanged bodies; Enter / OK applies and returns to Select, Esc discards, double-click re-edits; Intersect with nothing in common shows "No shared volume". |
 | `solid-03-mesh-boolean-in-progress` | Mesh Boolean in Mesh Mode: the same card, a watertight check line per mesh, all-triangle result. |
 | `solid-04-sketch-on-face-pick` | New sketch picker with "Selected face" turned on by one planar face; right-click "New sketch on face"; key `S`. |

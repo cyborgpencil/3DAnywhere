@@ -12,9 +12,9 @@ css += f'''
 /* desktop density: same rails, smaller buttons; labels stay at least 11 px */
 .rail{{top:10px;bottom:52px;width:66px;padding:6px 0;gap:2px;border-radius:14px}}
 .rail.l{{left:8px}}.rail.r{{right:8px}}
-.btn{{width:62px;height:46px;font-size:11px;gap:2px;border-radius:10px;white-space:nowrap;letter-spacing:-.1px}}
+.btn{{width:62px;height:46px;font-size:11px;gap:2px;border-radius:10px;white-space:nowrap;letter-spacing:-.1px;position:relative}}
 .btn svg{{width:18px;height:18px}}
-.mode div{{height:24px;font-size:11px}}
+.mdd{{width:58px;height:24px;font-size:11px;border-radius:8px;margin-bottom:2px}}
 .tabs{{left:8px;right:8px;bottom:6px;height:38px}}
 .slider{{top:330px;height:190px}}.slider.l{{left:80px}}.slider.r{{right:80px}}
 .pill{{position:absolute;top:12px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--txt);background:#262a2ef0;border:1px solid var(--line);padding:6px 14px;border-radius:12px;white-space:nowrap}}
@@ -22,7 +22,7 @@ css += f'''
 .dialog{{left:84px;top:62px;width:236px}}
 .tip{{position:absolute;background:#0f1113;border:1px solid var(--line);color:var(--txt);font-size:12px;padding:5px 9px;border-radius:7px;box-shadow:0 4px 12px #000a;white-space:nowrap}}
 .tip kbd{{font-family:inherit;color:var(--dim);margin-left:6px}}
-.cmenu{{position:absolute;width:196px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 22px #000b;font-size:12.5px}}
+.cmenu{{position:absolute;width:206px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 22px #000b;font-size:12.5px}}
 .cmenu div{{height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;border-radius:6px}}
 .cmenu div span{{color:var(--dim);font-size:11.5px}}
 .cmenu .hov{{background:#2ec4c622;color:var(--tq)}}
@@ -36,6 +36,8 @@ I = dict(
  circle='<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1"/>', rect='<rect x="4" y="6" width="16" height="12" rx="1"/>',
  dim='<path d="M4 8v8M20 8v8M4 12h16M7 9l-3 3 3 3M17 9l3 3-3 3"/>', constrain='<path d="M6 18L18 6M8 6h-2v2M16 18h2v-2"/><path d="M4 12h3M17 12h3"/>',
  cons='<path d="M5 19L19 5" stroke-dasharray="3 3"/>', glyph='<path d="M4 7h7M4 7l3-3M13 17h7M20 17l-3 3"/><circle cx="12" cy="12" r="2"/>',
+ project='<path d="M5 17h14M8 7l4 6 4-6"/><path d="M12 3v10" stroke-dasharray="2 2"/>',
+ modify='<path d="M4 20V8a4 4 0 0 1 4-4h12"/><path d="M9 20v-8a3 3 0 0 1 3-3h8"/>',
  feat='<path d="M4 6h16M4 12h16M4 18h10"/>', sel='<path d="M5 3l12 8-5 1 3 6-2 1-3-6-4 3z"/>',
  node='<circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="8" stroke-dasharray="2 3"/>', spl='<path d="M3 18c3-9 7-1 10-7s5-6 8-6"/>',
  move='<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M21 12l-3-3M21 12l-3 3"/>', rot='<path d="M20 12a8 8 0 1 1-3-6.2M20 4v5h-5"/>',
@@ -43,12 +45,13 @@ I = dict(
  snap='<circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>', show='<path d="M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/>',
  undo='<path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/>', redo='<path d="M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3"/>',
  gear='<circle cx="12" cy="12" r="3"/><path d="M12 2l1.5 3 3.3-.8.8 3.3 3 1.5-1.8 2.9 1.8 2.9-3 1.5-.8 3.3-3.3-.8L12 22l-1.5-3-3.3.8-.8-3.3-3-1.5L5.2 12 3.4 9.1l3-1.5.8-3.3 3.3.8z"/>')
-left = ('<div class="rail l"><div class="mode"><div class="sel">Sketch</div><div>Part</div></div>'
+left = ('<div class="rail l"><div class="mlabel">Mode</div><div class="mdd">Sketch<i></i></div>'
         + btn(I['line'], 'Line') + btn(I['arc'], 'Arc') + btn(I['circle'], 'Circle') + btn(I['rect'], 'Rectangle', 'on')
         + btn(I['dim'], 'Dimension') + btn(I['constrain'], 'Constrain') + btn(I['cons'], 'Construct') + btn(I['glyph'], 'Show cons.', 'on')
+        + btn(I['project'], 'Project') + f'<div class="btn"><svg viewBox="0 0 24 24">{I["modify"]}</svg>Modify<i class="flyc"></i></div>'
         + '<div class="spacer"></div><div class="sep"></div>' + btn(I['feat'], 'Features') + '</div>')
-right = ('<div class="rail r">' + btn(I['sel'], 'Select') + btn(I['node'], 'Node') + btn(I['spl'], 'Spline').replace('class="btn ', 'style="opacity:.45" class="btn ')
-         + btn(I['move'], 'Move') + btn(I['rot'], 'Rotate') + btn(I['scale'], 'Scale') + btn(I['meas'], 'Measure') + '<div class="sep"></div>'
+right = ('<div class="rail r">' + btn(I['sel'], 'Select') + btn(I['node'], 'Node') + btn(I['spl'], 'Spline', 'off')
+         + btn(I['move'], 'Move') + btn(I['rot'], 'Rotate', 'off') + btn(I['scale'], 'Scale', 'off') + btn(I['meas'], 'Measure') + '<div class="sep"></div>'
          + btn(I['snap'], 'Snap') + btn(I['show'], 'Show') + '<div class="spacer"></div><div class="sep"></div>'
          + btn(I['undo'], 'Undo') + btn(I['redo'], 'Redo') + '<div class="sep"></div>' + btn(I['gear'], 'Settings') + '</div>')
 sliders = re.search(r'(<!-- SLIDERS.*?</div></div>\n<div class="slider r">.*?</div></div>\n)', v2, re.S).group(1)
@@ -77,9 +80,9 @@ dialog = '''<div class="dialog">
  <div class="row">Type<div class="seg"><div class="sel">2-point corner</div><div>Center</div></div></div>
  <div class="dbtns"><div class="no">✗ Cancel</div><div class="ok">✓ OK</div></div>
 </div>'''
-tip = '<div class="tip" style="right:80px;top:322px">Measure: coming later</div>'
-cmenu = '''<div class="cmenu" style="left:862px;top:300px">
- <div>Undo<span>Ctrl+Z</span></div><div>Redo<span>Ctrl+Y</span></div><hr><div class="hov">Fit all</div><hr><div>Leave tool<span>Esc</span></div></div>'''
+tip = '<div class="tip" style="right:80px;top:156px">Spline: coming later</div>'
+cmenu = '''<div class="cmenu" style="left:836px;top:198px">
+ <div>Undo<span>Ctrl+Z</span></div><div>Redo<span>Ctrl+Y</span></div><div>Paste<span>Ctrl+V</span></div><hr><div>Toggle grid<span>Shift+G</span></div><div>Toggle snap<span>Shift+S</span></div><hr><div class="hov">Fit all<span>F</span></div><hr><div>Leave tool<span>Esc</span></div></div>'''
 pill = '<div class="pill">Bracket · Sketch 1 · <b>Rectangle</b></div>'
 html = f'''<!doctype html><html><head><meta charset="utf-8"><style>{css}</style></head><body><div class="canvas">{grid}{pill}
 {left}{right}{sliders}{dialog}{tip}{cmenu}{cube}{tabs}</div></body></html>'''

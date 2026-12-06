@@ -175,7 +175,7 @@ test.describe('step 4 extrude and timeline journey', () => {
       await expect(page.getByTestId('extrude-panel')).toBeVisible();
       await waitForKernel(page);
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'part');
-      await expect(page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'false');
       await expect(page.getByTestId('rail-part-extrude')).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Part 1 · Extrude', {
         timeout: 5000,

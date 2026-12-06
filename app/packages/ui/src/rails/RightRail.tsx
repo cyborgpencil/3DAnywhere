@@ -4,7 +4,7 @@ import { RailButton } from './RailButton';
 export type RightRailProps = {
   readonly uiMode: 'sketch' | 'part';
   readonly activeToolId: string | null;
-  readonly extrudeOpen: boolean;
+  readonly toolPanelOpen?: boolean | undefined;
   readonly snapEnabled: boolean;
   readonly snapMenuOpen: boolean;
   readonly showMenuOpen: boolean;
@@ -24,6 +24,8 @@ export type RightRailProps = {
   readonly onMove?: (() => void) | undefined;
   readonly moveActive?: boolean | undefined;
   readonly canMove?: boolean | undefined;
+  readonly onSpline?: (() => void) | undefined;
+  readonly splineActive?: boolean | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
 
@@ -81,12 +83,9 @@ function RightRailTransformButtons(props: RightRailProps): ReactElement {
 }
 
 function RightRailTopGroup(props: RightRailProps): ReactElement {
-  const otherRightActive = Boolean(props.moveActive) || Boolean(props.measureActive);
-  const selectActive =
-    !otherRightActive &&
-    (props.uiMode === 'part'
-      ? props.activeToolId === null || props.activeToolId !== 'sketch.node'
-      : props.activeToolId === null && !props.extrudeOpen);
+  const otherRightActive =
+    Boolean(props.moveActive) || Boolean(props.measureActive) || Boolean(props.splineActive);
+  const selectActive = !otherRightActive && !props.toolPanelOpen && props.activeToolId === null;
   return (
     <>
       <RailButton
@@ -117,8 +116,11 @@ function RightRailTopGroup(props: RightRailProps): ReactElement {
             testId="rail-spline"
             icon="spline"
             label="Spline"
-            tooltip="Spline: coming later"
-            disabled
+            tooltip={props.onSpline ? 'Spline (S)' : 'Spline: coming later'}
+            active={props.splineActive}
+            ariaPressed={props.splineActive}
+            disabled={!props.onSpline}
+            onClick={props.onSpline}
             onButtonHint={props.onButtonHint}
           />
         </>

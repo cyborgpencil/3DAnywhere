@@ -95,7 +95,11 @@ def dd_rail(mode, on='', off=()):
 
 def rail_part(on=''):
     """Flat Part rail as built: Extrude, Revolve, Fillet, Chamfer, Hole, Boolean, Split live; Shell and Pattern disabled (Pattern is drawn live in solid-08)."""
-    return dd_rail('part', on=on, off=('Shell',) if on == 'Pattern' else ('Shell', 'Pattern'))
+    off = ('Shell',) if on == 'Pattern' else ('Shell', 'Pattern')
+    items = [('extrude', 'Extrude'), ('revolve', 'Revolve'), ('fillet', 'Fillet'), ('chamfer', 'Chamfer'),
+             ('hole', 'Hole'), ('boolean', 'Boolean'), ('split', 'Split'), ('shell', 'Shell'), ('pattern', 'Pattern')]
+    body = ''.join(btn(k, l, 'on' if l == on else ('off' if l in off else '')) for k, l in items)
+    return f'{DD_CSS}<div class="rail l">{mode_dd("Part")}{body}<div class="spacer"></div><div class="sep"></div>{btn("feat", "Features")}</div>'
 
 
 def rail_sketch3(on=''):
@@ -246,7 +250,7 @@ FRAMES = {}
 # ================= 01: the Part rail (flat, under the Mode drop-down) =================
 S1, C1 = 3.6, (960, 450)
 leg_rows = [
-    ('Extrude', 'built, panel v2', ''), ('Revolve', 'built, panel v2', ''), ('Fillet', 'built, panel v2', 'Shift+F'), ('Chamfer', 'built, panel v2', 'Shift+C'),
+    ('Extrude', 'built, panel v2', 'E'), ('Revolve', 'built, panel v2', ''), ('Fillet', 'built, panel v2', 'Shift+F'), ('Chamfer', 'built, panel v2', 'Shift+C'),
     ('Hole', 'built, panel v2', ''), ('Boolean', 'built, panel v2', 'B'), ('Split', 'built, panel v2', 'X'), ('Shell', 'disabled, coming later', ''), ('Pattern', 'disabled, designed in solid-08', ''),
 ]
 leg_html = ''.join(f'<tr><td style="padding:3px 14px 3px 0;color:var(--txt);font-weight:600">{n}</td><td style="padding:3px 14px 3px 0;color:var(--dim)">{st}</td>'

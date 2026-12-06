@@ -1,6 +1,5 @@
 import { createElement, Fragment, type ReactElement, type ReactNode } from 'react';
 import { parseNumberPadValue, type OpenMenuKind, type SketchScreenProps } from '@3da/ui';
-import { BOOLEAN_FEATURE_MANIFEST } from '../../../features/boolean/src/manifest';
 import type { ProjectFilesWorkspace } from '../files/useProjectFiles';
 import type { MachineExportSession } from '../machine/useMachineExport';
 import type { MoveSession } from '../move/useMoveSession';
@@ -12,7 +11,6 @@ import type { CustomNumberPadBridge, useNumberPadControls } from '../useSketchNu
 import { createFilletNumberPadBridge, isFilletFieldKey } from '../fillet/filletNumberPad';
 import {
   buildFilletChrome,
-  buildFilletTapActions,
   chamferHasSecondField,
   computeFilletPillHint,
 } from '../fillet/filletScreenHelpers';
@@ -22,15 +20,15 @@ import {
   EXTRUDE_THICKNESS_KEY,
 } from './extrudeNumberPad';
 import { createHoleNumberPadBridge } from '../hole/holeNumberPad';
-import { buildHoleChromeAndHint, buildHoleTapActions } from '../hole/holeScreenHelpers';
+import { buildHoleChromeAndHint } from '../hole/holeScreenHelpers';
 import { createMoveNumberPadBridge, isMoveFieldKey, isMovePadInvalid } from './moveNumberPad';
 import {
   buildRevolveChrome,
-  buildRevolveTapActions,
   isEditingRevolvePad,
   revolveHasSecondField,
 } from '../revolve/revolveScreenHelpers';
 import { createRevolveNumberPadBridge } from '../revolve/revolveNumberPad';
+import { buildModelPartActions } from './modelPartActions';
 import type { GhostPickBinding } from './ghostPick';
 import type { ModelWorkspace } from './useModelWorkspace';
 
@@ -207,33 +205,6 @@ export function buildMoveActionBindings(
   };
 }
 
-function buildBooleanRailAction(
-  modelUi: ModelWorkspace,
-  pad: ReturnType<typeof useNumberPadControls>,
-  move: MoveSession,
-  split: SplitSession,
-  setOpenMenu: (value: OpenMenuKind) => void,
-) {
-  return {
-    label: BOOLEAN_FEATURE_MANIFEST.label,
-    icon: 'boolean' as const,
-    shortcut: BOOLEAN_FEATURE_MANIFEST.key.label,
-    disabledReason: BOOLEAN_FEATURE_MANIFEST.disabledReason,
-    enabled: modelUi.booleanSession.canOpen,
-    active: modelUi.booleanSession.open,
-    onTap: () => {
-      pad.clearPad();
-      move.cancel();
-      split.cancelSplit();
-      modelUi.hole.cancelDraft();
-      modelUi.fillet.cancelDraft();
-      modelUi.cancelRevolve();
-      setOpenMenu('none');
-      modelUi.booleanSession.openBoolean();
-    },
-  };
-}
-
 function resolveModelHint(
   moveHint: string | null | undefined,
   extrudeOpen: boolean,
@@ -277,60 +248,6 @@ function buildMoveUiProp(
       setOpenMenu('none');
       routeMoveStart(modelUi, move);
     },
-  };
-}
-
-function createFeatureEditor(
-  modelUi: ModelWorkspace,
-  pad: ReturnType<typeof useNumberPadControls>,
-  split: SplitSession,
-  setOpenMenu: (value: OpenMenuKind) => void,
-) {
-  return (featureId: string) => {
-    pad.clearPad();
-    split.cancelSplit();
-    setOpenMenu('none');
-    const feature = modelUi.timeline.features.find((item) => item.id === featureId);
-    if (feature?.kind === 'split') {
-      split.openSplit(feature);
-      return;
-    }
-    modelUi.timeline.onEdit(featureId);
-  };
-}
-
-function buildPartTapActions(
-  modelUi: ModelWorkspace,
-  pad: ReturnType<typeof useNumberPadControls>,
-  move: MoveSession,
-  split: SplitSession,
-  setOpenMenu: (value: OpenMenuKind) => void,
-) {
-  return {
-    timeline: {
-      ...modelUi.timeline,
-      onEdit: createFeatureEditor(modelUi, pad, split, setOpenMenu),
-    },
-    onExtrudeTap: () => {
-      pad.clearPad();
-      move.cancel();
-      split.cancelSplit();
-      setOpenMenu('none');
-      modelUi.onExtrudeTap();
-    },
-    onSplitTap: () => {
-      pad.clearPad();
-      move.cancel();
-      modelUi.booleanSession.cancelBoolean();
-      modelUi.hole.cancelDraft();
-      modelUi.fillet.cancelDraft();
-      modelUi.cancelRevolve();
-      setOpenMenu('none');
-      split.openSplit();
-    },
-    ...buildRevolveTapActions(modelUi, pad, move, split, setOpenMenu),
-    ...buildHoleTapActions(modelUi, pad, move, split, setOpenMenu),
-    ...buildFilletTapActions(modelUi, pad, move, split, setOpenMenu),
   };
 }
 
@@ -417,10 +334,9 @@ type SelectOtherLayer = {
 
 function buildInteractionLayer(
   modelUi: ModelWorkspace,
-  pad: ReturnType<typeof useNumberPadControls>,
+  editFeature: (featureId: string) => void,
   move: MoveSession,
   split: SplitSession,
-  setOpenMenu: (value: OpenMenuKind) => void,
   suppressed: boolean,
   selectOther: SelectOtherLayer | undefined,
 ): ReactNode {
@@ -429,13 +345,36 @@ function buildInteractionLayer(
     null,
     modelUi.renderSelectLayer({
       allowBodyDoubleClick: !hasModelDialogOpen(modelUi, split) && !move.open,
-      onEditFeature: createFeatureEditor(modelUi, pad, split, setOpenMenu),
+      onEditFeature: editFeature,
       suppressed,
       pick: selectOther?.ghost,
       isTouch: selectOther?.isTouch,
     }),
     selectOther?.overlay,
   );
+}
+
+function modelToolStateFields(
+  modelUi: ModelWorkspace,
+  split: SplitSession,
+  canSketchExtrude: boolean,
+) {
+  const filletDraft = modelUi.fillet.draft;
+  return {
+    extrudeOpen: modelUi.extrudeOpen,
+    extrudeToolActive: modelUi.extrudeToolActive,
+    extrudeProfileHint: modelUi.extrudeProfileHint,
+    revolveProfileHint: modelUi.revolveProfileHint,
+    revolveOpen: modelUi.revolveOpen,
+    booleanHint: modelUi.booleanSession.statusHint,
+    splitOpen: split.open,
+    canSplit: split.canSplit,
+    filletMode: filletDraft?.mode ?? null,
+    filletHint: computeFilletPillHint(filletDraft),
+    canFillet: modelUi.canFillet,
+    canExtrude: canSketchExtrude || modelUi.hasExtrudeProfile,
+    canRevolve: modelUi.hasRevolveProfile,
+  };
 }
 
 /** Merges Extrude, Revolve, Move, timeline, kernel status, Outliner, and file-menu props onto SketchScreen props. */
@@ -453,13 +392,12 @@ export function composeModelScreenProps(
   machineExport?: MachineExportSession,
   selectOther?: SelectOtherLayer,
 ): AssembledModelScreenProps {
-  const showToggle = assembled.numberPad.showToggleButton;
-  const { holeHint, editingMovePad, hasNextField, viewChrome } = buildChromeAndPadFlags(
+  const chrome = buildChromeAndPadFlags(
     assembled.viewChrome,
     modelUi,
     pad,
     assembled.numberPad.hasNextField,
-    showToggle,
+    assembled.numberPad.showToggleButton,
     move,
     split,
     outliner,
@@ -467,48 +405,39 @@ export function composeModelScreenProps(
     faceChrome,
     machineExport?.chrome ?? null,
   );
-  const filletDraft = modelUi.fillet.draft;
+  const { tap, booleanAction, partActions, editFeature } = buildModelPartActions(
+    assembled.canExtrude,
+    modelUi,
+    pad,
+    move,
+    split,
+    setOpenMenu,
+  );
+  const hint =
+    chrome.holeHint ??
+    split.hint ??
+    resolveModelHint(move.hint, hasModelDialogOpen(modelUi, split), assembled.hint, facePlaneError);
   return {
     ...assembled,
+    ...modelToolStateFields(modelUi, split, assembled.canExtrude),
     kernelStatus: modelUi.kernelStatus,
     kernelError: modelUi.kernelError,
     onRetryKernel: modelUi.onRetryKernel,
-    hint:
-      holeHint ??
-      split.hint ??
-      resolveModelHint(
-        move.hint,
-        hasModelDialogOpen(modelUi, split),
-        assembled.hint,
-        facePlaneError,
-      ),
-    extrudeOpen: modelUi.extrudeOpen,
-    extrudeToolActive: modelUi.extrudeToolActive,
-    extrudeProfileHint: modelUi.extrudeProfileHint,
-    revolveProfileHint: modelUi.revolveProfileHint,
-    revolveOpen: modelUi.revolveOpen,
-    booleanHint: modelUi.booleanSession.statusHint,
-    booleanAction: buildBooleanRailAction(modelUi, pad, move, split, setOpenMenu),
-    splitOpen: split.open,
-    canSplit: split.canSplit,
-    filletMode: filletDraft?.mode ?? null,
-    filletHint: computeFilletPillHint(filletDraft),
-    canFillet: modelUi.canFillet,
-    moveUi: buildMoveUiProp(modelUi, move, editingMovePad, pad, setOpenMenu, split),
-    canExtrude: assembled.canExtrude || modelUi.hasExtrudeProfile,
-    canRevolve: modelUi.hasRevolveProfile,
+    hint,
+    partActions,
+    booleanAction,
+    moveUi: buildMoveUiProp(modelUi, move, chrome.editingMovePad, pad, setOpenMenu, split),
     canvasInteractionLayer: buildInteractionLayer(
       modelUi,
-      pad,
+      editFeature,
       move,
       split,
-      setOpenMenu,
       assembled.openMenu === 'canvas-context',
       selectOther,
     ),
-    numberPad: { ...assembled.numberPad, hasNextField },
-    ...buildPartTapActions(modelUi, pad, move, split, setOpenMenu),
-    viewChrome,
+    numberPad: { ...assembled.numberPad, hasNextField: chrome.hasNextField },
+    ...tap,
+    viewChrome: chrome.viewChrome,
     onToggleOutliner: outliner.toggle,
     outlinerOpen: outliner.open,
     fileMenu: fileMenuWithSearch(files, setOpenMenu, machineExport?.openExportMachine),

@@ -82,25 +82,36 @@ function renderStatusPill(props: SketchScreenProps): ReactElement {
   );
 }
 
+function hasToolPanelOpen(props: SketchScreenProps): boolean {
+  const anyPartActionOpen = Boolean(props.partActions?.some((action) => action.active));
+  return (
+    anyPartActionOpen ||
+    Boolean(props.extrudeToolActive ?? props.extrudeOpen) ||
+    Boolean(props.revolveOpen) ||
+    Boolean(props.booleanAction?.active) ||
+    Boolean(props.holeOpen) ||
+    props.filletMode != null ||
+    Boolean(props.splitOpen) ||
+    Boolean(props.projectOpen) ||
+    Boolean(props.offsetOpen) ||
+    Boolean(props.hatchOpen) ||
+    Boolean(props.strokeOutlineOpen) ||
+    Boolean(props.combineRegionsOpen) ||
+    Boolean(props.constructActive)
+  );
+}
+
 function SketchScreenRails(props: SketchScreenProps): ReactElement {
   return (
     <>
       <LeftRail
         uiMode={props.uiMode}
         tools={props.leftTools}
+        partActions={props.partActions ?? []}
+        meshActions={props.meshActions}
+        shapesItems={props.shapesItems}
         constraintIconsVisible={props.constraintIconsVisible}
         constraintIconsForcedOn={props.constraintIconsForcedOn}
-        canExtrude={props.canExtrude}
-        extrudeOpen={props.extrudeToolActive ?? props.extrudeOpen ?? false}
-        canRevolve={props.canRevolve}
-        revolveOpen={props.revolveOpen}
-        booleanAction={props.booleanAction}
-        canSplit={props.canSplit}
-        splitOpen={props.splitOpen}
-        canHole={props.canHole}
-        holeOpen={props.holeOpen}
-        canFillet={props.canFillet}
-        filletMode={props.filletMode}
         featuresOpen={props.openMenu === 'features'}
         onSelectModeSketch={props.onSelectModeSketch}
         onSelectModePart={props.onSelectModePart}
@@ -118,21 +129,13 @@ function SketchScreenRails(props: SketchScreenProps): ReactElement {
         onOpenStrokeOutline={props.onOpenStrokeOutline}
         combineRegionsOpen={props.combineRegionsOpen}
         onOpenCombineRegions={props.onOpenCombineRegions}
-        onExtrudeTap={props.onExtrudeTap}
-        onRevolveTap={props.onRevolveTap}
-        onSplitTap={props.onSplitTap}
-        onHoleTap={props.onHoleTap}
-        onFilletTap={props.onFilletTap}
-        onChamferTap={props.onChamferTap}
         onToggleFeatures={props.onToggleFeaturesPanel}
         onButtonHint={props.onButtonHint}
       />
       <RightRail
         uiMode={props.uiMode}
         activeToolId={props.activeToolId}
-        extrudeOpen={
-          Boolean(props.extrudeToolActive ?? props.extrudeOpen) || Boolean(props.revolveOpen)
-        }
+        toolPanelOpen={hasToolPanelOpen(props)}
         snapEnabled={props.snapSettings.enabled}
         snapMenuOpen={props.openMenu === 'snap'}
         showMenuOpen={props.openMenu === 'show'}
@@ -152,6 +155,8 @@ function SketchScreenRails(props: SketchScreenProps): ReactElement {
         onMove={props.moveUi?.onMove}
         moveActive={props.moveUi?.open}
         canMove={props.moveUi?.canMove}
+        onSpline={props.onSpline}
+        splineActive={props.splineActive}
         onButtonHint={props.onButtonHint}
       />
     </>

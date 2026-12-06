@@ -1,4 +1,4 @@
-import type { AppActionId, IconId } from '@3da/core';
+import type { AppActionId, IconId, PartRailDescriptor } from '@3da/core';
 
 export const REVOLVE_TOOL_ID = 'part.revolve';
 export const REVOLVE_ACTION_ID: AppActionId = 'tool.revolve';
@@ -16,4 +16,14 @@ export const REVOLVE_TOOL_DESCRIPTOR: RevolveToolDescriptor = {
   actionId: REVOLVE_ACTION_ID,
   label: 'Revolve',
   icon: 'revolve',
+};
+
+export const REVOLVE_FEATURE_MANIFEST: PartRailDescriptor = {
+  id: REVOLVE_TOOL_ID,
+  actionId: REVOLVE_ACTION_ID,
+  railId: 'revolve',
+  label: 'Revolve',
+  modes: ['model'],
+  rail: { group: 'left-part', icon: 'revolve', order: 20 },
+  disabledReason: 'Revolve: draw a closed sketch first',
 };

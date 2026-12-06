@@ -236,6 +236,7 @@ test.describe('tool x behaviour contract matrix', () => {
           const before = await featureCount(c);
           await t.open(c);
           await expect(c.page.getByTestId(t.panel)).toBeVisible();
+          await expect(c.page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'false');
           await CHECKS[b](c, t, before);
         },
         t.cells[b] !== 'built',

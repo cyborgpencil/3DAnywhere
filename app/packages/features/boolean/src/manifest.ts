@@ -1,34 +1,21 @@
-import type { AppActionId, AppMode, IconId } from '@3da/core';
+import type { AppActionId, PartRailDescriptor, PartRailKeyBinding } from '@3da/core';
 
 export const BOOLEAN_TOOL_ID = 'part.boolean';
 export const BOOLEAN_ACTION_ID: AppActionId = 'tool.boolean';
 
-export type PartFeatureManifest = {
-  readonly id: string;
-  readonly label: string;
-  readonly modes: readonly AppMode[];
-  readonly rail: {
-    readonly group: 'left-lower';
-    readonly icon: IconId;
-    readonly order: number;
-  };
-  readonly key: {
-    readonly key: string;
-    readonly ctrlOrMeta: boolean;
-    readonly shift: boolean;
-    readonly alt: boolean;
-    readonly action: AppActionId;
-    readonly label: string;
-  };
-  readonly disabledReason: string;
+export type PartFeatureManifest = PartRailDescriptor & {
+  readonly key: PartRailKeyBinding;
 };
 
 /** Eager metadata for the solid Boolean tool (UI & apply logic live in the lazy session chunk). */
 export const BOOLEAN_FEATURE_MANIFEST: PartFeatureManifest = {
   id: BOOLEAN_TOOL_ID,
+  actionId: BOOLEAN_ACTION_ID,
+  railId: 'boolean',
   label: 'Boolean',
   modes: ['model'],
-  rail: { group: 'left-lower', icon: 'boolean', order: 60 },
+  rail: { group: 'left-part', icon: 'boolean', order: 60 },
+  shortcut: 'B',
   key: {
     key: 'b',
     ctrlOrMeta: false,

@@ -1,7 +1,7 @@
-import type { BasePlaneName, NodeId, SplitKeep } from '@3da/core';
+import type { AppActionId, BasePlaneName, NodeId, PartRailDescriptor, SplitKeep } from '@3da/core';
 
 export const SPLIT_TOOL_ID = 'split.body';
-export const SPLIT_ACTION_ID = 'tool.split';
+export const SPLIT_ACTION_ID: AppActionId = 'tool.split';
 export const SPLIT_SHORTCUT = 'X';
 export const SPLIT_DISABLED_REASON = 'Split body: needs a body';
 
@@ -36,5 +36,25 @@ export const SPLIT_TOOL_DESCRIPTOR: SplitToolDescriptor = {
   shortcut: SPLIT_SHORTCUT,
   modes: ['model'],
   rail: { group: 'left-part', icon: 'split', after: 'boolean' },
+  disabledReason: SPLIT_DISABLED_REASON,
+};
+
+export const SPLIT_FEATURE_MANIFEST: PartRailDescriptor = {
+  id: SPLIT_TOOL_ID,
+  actionId: SPLIT_ACTION_ID,
+  railId: 'split',
+  label: 'Split',
+  tooltipLabel: 'Split body',
+  modes: ['model'],
+  rail: { group: 'left-part', icon: 'split', order: 70 },
+  shortcut: SPLIT_SHORTCUT,
+  key: {
+    key: 'x',
+    ctrlOrMeta: false,
+    shift: false,
+    alt: false,
+    action: SPLIT_ACTION_ID,
+    label: SPLIT_SHORTCUT,
+  },
   disabledReason: SPLIT_DISABLED_REASON,
 };

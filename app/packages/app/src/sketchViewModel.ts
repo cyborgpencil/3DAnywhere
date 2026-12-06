@@ -31,7 +31,6 @@ import {
   type RenderPoint,
   type RenderProfileRegion,
   type SketchSceneData,
-  type UiIconName,
   type ViewportRect,
 } from '@3da/ui';
 import { CONSTRAIN_TOOL_ID } from '../../features/3d-view/src/index';
@@ -51,22 +50,10 @@ import {
   resolveBlockedVisuals,
   type MoveEntityPreview,
 } from './sketchOverlayBuilders';
+import { toUiIcon } from './manifest/toUiIcon';
 import { getActivePlaneFrame } from './sketchProjection';
 
-const ICON_MAP: Readonly<Record<string, UiIconName>> = {
-  line: 'line',
-  rect: 'rect',
-  circle: 'circle',
-  node: 'node',
-  point: 'node',
-  arc: 'arc',
-  dim: 'dim',
-  constraint: 'constraint',
-};
-
-export function toUiIcon(icon: string): UiIconName {
-  return ICON_MAP[icon] ?? 'node';
-}
+export { toUiIcon };
 
 export function isSessionReadyToApply(
   toolId: string | null,

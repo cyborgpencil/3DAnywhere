@@ -8,6 +8,7 @@ export {
   type RailToolItem,
 } from './LeftRail';
 export { RailButton, type RailButtonProps } from './RailButton';
+export { RailFlyout, type RailFlyoutItem, type RailFlyoutProps } from './RailFlyout';
 export { RailPullTabs, type RailPullTabsProps } from './RailPullTabs';
 export { RailSliders, type RailSlidersProps } from './RailSliders';
 export { RightRail, type RightRailProps } from './RightRail';

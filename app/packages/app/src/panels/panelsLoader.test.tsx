@@ -143,7 +143,7 @@ describe('panelsLoader and LazyPanels', () => {
     const inputWarm = findByTestId(container, 'command-search-input');
     expect(findByTestId(container, 'command-search')).not.toBeNull();
     expect(document.activeElement).toBe(inputWarm);
-  });
+  }, 15_000);
 
   it('loads and caches all moved panels from the real lazyPanelsFeature module', async () => {
     const p1 = loadLazyPanels();

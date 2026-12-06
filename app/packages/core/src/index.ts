@@ -326,6 +326,8 @@ export type {
   ParamFieldState,
   ParamSchema,
   ParamValue,
+  PartRailDescriptor,
+  PartRailKeyBinding,
   PickResult,
   PreviewArc,
   PreviewCircle,

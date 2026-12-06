@@ -1,11 +1,19 @@
-import { BOOLEAN_FEATURE_MANIFEST } from '../../features/boolean/src/manifest';
-import { REVOLVE_TOOL_DESCRIPTOR } from '../../features/revolve/src/manifest';
+import { PART_FEATURE_MANIFESTS } from './manifest';
 
 export type CommandEntry = {
   readonly id: string;
   readonly label: string;
   readonly shortcut?: string | undefined;
 };
+
+const PART_COMMAND_ENTRIES: readonly CommandEntry[] = PART_FEATURE_MANIFESTS.map((manifest) => {
+  const shortcut = manifest.shortcut ?? manifest.key?.label;
+  return {
+    id: manifest.actionId,
+    label: manifest.tooltipLabel ?? manifest.label,
+    ...(shortcut ? { shortcut } : {}),
+  };
+});
 
 /** Tools and view commands the desktop command search box can run. */
 export const COMMAND_CATALOG: readonly CommandEntry[] = [
@@ -15,18 +23,8 @@ export const COMMAND_CATALOG: readonly CommandEntry[] = [
   { id: 'tool.arc', label: 'Arc', shortcut: 'A' },
   { id: 'tool.node', label: 'Node', shortcut: 'N' },
   { id: 'tool.dimension', label: 'Dimension', shortcut: 'D' },
-  { id: 'tool.extrude', label: 'Extrude', shortcut: 'E' },
-  {
-    id: BOOLEAN_FEATURE_MANIFEST.key.action,
-    label: BOOLEAN_FEATURE_MANIFEST.label,
-    shortcut: BOOLEAN_FEATURE_MANIFEST.key.label,
-  },
-  { id: REVOLVE_TOOL_DESCRIPTOR.actionId, label: REVOLVE_TOOL_DESCRIPTOR.label },
-  { id: 'tool.hole', label: 'Hole' },
-  { id: 'tool.fillet', label: 'Fillet', shortcut: 'Shift+F' },
-  { id: 'tool.chamfer', label: 'Chamfer', shortcut: 'Shift+C' },
+  ...PART_COMMAND_ENTRIES,
   { id: 'tool.move', label: 'Move', shortcut: 'G' },
-  { id: 'tool.split', label: 'Split body', shortcut: 'X' },
   { id: 'tool.project', label: 'Project', shortcut: 'Shift+P' },
   { id: 'tool.break-link', label: 'Break link' },
   { id: 'tool.offset', label: 'Offset' },

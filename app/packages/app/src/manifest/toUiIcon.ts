@@ -1,0 +1,33 @@
+import type { UiIconName } from '@3da/ui';
+
+const ICON_MAP: Readonly<Record<string, UiIconName>> = {
+  line: 'line',
+  rect: 'rect',
+  circle: 'circle',
+  node: 'node',
+  point: 'node',
+  arc: 'arc',
+  spline: 'spline',
+  polygon: 'polygon',
+  dim: 'dim',
+  constraint: 'constraint',
+  extrude: 'extrude',
+  revolve: 'revolve',
+  fillet: 'fillet',
+  chamfer: 'chamfer',
+  hole: 'hole',
+  boolean: 'boolean',
+  split: 'split',
+  shell: 'shell',
+  pattern: 'pattern',
+  modify: 'modify',
+  hatch: 'hatch',
+  strokeOutline: 'strokeOutline',
+  project: 'project',
+  cube: 'cube',
+};
+
+/** Maps a manifest/tool IconId string to a built UiIconName (fallback: 'node'). */
+export function toUiIcon(icon: string): UiIconName {
+  return ICON_MAP[icon] ?? 'node';
+}

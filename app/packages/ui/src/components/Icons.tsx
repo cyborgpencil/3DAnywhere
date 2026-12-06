@@ -65,7 +65,8 @@ export type UiIconName =
   | 'modify'
   | 'hatch'
   | 'strokeOutline'
-  | 'project';
+  | 'project'
+  | 'polygon';
 
 const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
   construct: 'M5 19l3-3M10.5 13.5l3-3M16 8l3-3',
@@ -81,6 +82,7 @@ const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
   node: 'M12 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4zM12 3v4M12 17v4M3 12h4M17 12h4',
   arc: 'M4 18A10 10 0 0 1 20 10',
   spline: 'M3 17C7 3 11 21 21 7',
+  polygon: 'M12 3l8 6-3 11H7L4 9z',
   dim: 'M4 8v8M20 8v8M4 12h16M7 9l-3 3 3 3M17 9l3 3-3 3',
   constraint: 'M6 18L18 6M8 6H6v2M16 18h2v-2M4 12h3M17 12h3',
   glyph: 'M4 7h7M4 7l3-3M13 17h7M20 17l-3 3M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0',

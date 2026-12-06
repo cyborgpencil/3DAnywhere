@@ -15,7 +15,13 @@ import type {
   PopupPickItem,
   SnapTypeEntry,
 } from '../popups';
-import type { BottomTabItem, LeftRailPartAction, RailToolItem, ToastMessage } from '../rails';
+import type {
+  BottomTabItem,
+  LeftRailPartAction,
+  RailFlyoutItem,
+  RailToolItem,
+  ToastMessage,
+} from '../rails';
 import type { ViewCubeFace } from '../view-cube';
 import type { AppShellProps, CanvasCursorKind } from './AppShell';
 import type { OpenMenuKind } from './backController';
@@ -105,6 +111,9 @@ export type SketchScreenProps = Omit<
   readonly constraintIconsForcedOn?: boolean | undefined;
   readonly showSketchDimensions: boolean;
   readonly leftTools: readonly RailToolItem[];
+  readonly partActions?: readonly LeftRailPartAction[] | undefined;
+  readonly meshActions?: readonly LeftRailPartAction[] | undefined;
+  readonly shapesItems?: readonly RailFlyoutItem[] | undefined;
   readonly bottomTabs: readonly BottomTabItem[];
   readonly canUndo: boolean;
   readonly canRedo: boolean;
@@ -201,6 +210,8 @@ export type SketchScreenProps = Omit<
   readonly onMeasure?: (() => void) | undefined;
   readonly measureActive?: boolean | undefined;
   readonly measureTooltip?: string | undefined;
+  readonly onSpline?: (() => void) | undefined;
+  readonly splineActive?: boolean | undefined;
   readonly moveUi?: MoveUiChromeState | undefined;
   readonly commandSearch?: CommandSearchProps | undefined;
   readonly onOpenCanvasField: (key: string) => void;

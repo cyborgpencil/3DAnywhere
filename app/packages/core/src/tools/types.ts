@@ -3,7 +3,7 @@ import type { IdGenerator, NodeId } from '../document/ids';
 import type { ProjectDocument, SketchDimensionKind, SketchNode, Vec2Mm } from '../document/types';
 import type { SessionUndoHandler } from '../store/sessionUndo';
 import type { UnitSettings } from '../units/units';
-import type { Point2D, ToolEvent } from './events';
+import type { AppActionId, Point2D, ToolEvent } from './events';
 
 export type AppMode = 'sketch' | '3d-view' | 'model' | 'assembly';
 
@@ -205,4 +205,30 @@ export type Tool = {
   };
   readonly params: ParamSchema;
   readonly start: (ctx: ToolContext) => ToolSession;
+};
+
+export type PartRailKeyBinding = {
+  readonly key: string;
+  readonly ctrlOrMeta: boolean;
+  readonly shift: boolean;
+  readonly alt: boolean;
+  readonly action: AppActionId;
+  readonly label: string;
+};
+
+export type PartRailDescriptor = {
+  readonly id: string;
+  readonly actionId: AppActionId;
+  readonly railId: string;
+  readonly label: string;
+  readonly tooltipLabel?: string | undefined;
+  readonly modes: readonly AppMode[];
+  readonly rail: {
+    readonly group: 'left-part' | 'left-lower';
+    readonly icon: IconId;
+    readonly order: number;
+  };
+  readonly key?: PartRailKeyBinding | undefined;
+  readonly shortcut?: string | undefined;
+  readonly disabledReason: string;
 };
