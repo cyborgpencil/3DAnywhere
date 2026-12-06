@@ -23,6 +23,7 @@ Built: `offset-01` and `offset-04` (approach A, 2026-12-04); `offset-02` and `of
 
 1. **A:** reference entities in the sketch model (locked, excluded from profiles and export), created by sketch on face from the named planar face, rebuilt on upstream changes, fixed copy + warning chip when the face cannot be found.
 2. **C:** the Dimension tool accepts a reference edge or point as one side; the dimension is a driving planegcs constraint with the reference geometry fixed.
+3. **Cross-reference (`design/mode-transitions` `mt-04`, `mt-05`, `mt-17`):** `Project` (`Shift+P`, `Faces` mode) reuses this same `EdgeRef` link model for every tagged straight bounding edge of a picked planar face; untagged/curved boundary chords and non-planar faces (`geomType !== 'PLANE'` in `solidFaceTags.ts`) fall back to ordinary copied lines with a clear reason note in the Project card.
 
 ## Mesh mode
 
