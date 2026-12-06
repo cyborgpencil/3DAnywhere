@@ -1,6 +1,6 @@
 # DESIGN.md - 3DAnywhere design and UX/UI
 
-Last updated: 2026-12-05
+Last updated: 2026-12-06
 
 **Main UI v2 (2026-11-29; confirmed as the complete shell replacement 2026-11-30):** the inner-screen layout is **side rails only, with no top bar** (inspired by Nomad Sculpt's vertical tool columns on both edges, size/strength sliders by the thumb, and floating quick buttons on the canvas, and Onshape's feature list panel, Sketch/Part mode switch, typed feature dialog, and bottom tabs). It replaces the old top rail and thumb-rail layout completely across §§2, 4, and 8. The frame registry is in `README.md`.
 
@@ -236,7 +236,7 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
 ### Outliner _(decided 2026-11-27; v2 right slide-out `main-ui-inner-v2-outliner`)_
 
 - **Slides out from the right** (v2, 2026-11-29), mirroring `Features` on the left. Opens from the pull tab on the inner edge of the right rail or from **Features → Outliner**, and starts closed. While it is open, the right `STR` slider hides.
-- **Holds** the earlier app's **Origin, Bodies and Sketches** folders, plus groups, rename, show/hide, and a **lock** option (orange when on) (2026-11-29).
+- **Holds** the earlier app's **Origin, Bodies and Sketches** folders, plus a built-in **Images** folder (`design/project-images`), groups, rename, show/hide, and a **lock** option (orange when on) (2026-11-29).
 - **Tap a row** selects the item in 3D; **long press** (or right-click on desktop) opens actions (rename, hide, lock, delete and more) (2026-11-29). The bottom tabs stay for quick part/sketch switching.
 - **Tools:** show/hide (eye), isolate, lock, rename / delete / duplicate, drag to reorder or regroup, search and filter. Eye and lock sit on each row, a ⋮⋮ handle drags the row, and Isolate · Rename · Duplicate · Delete · Move up / down are in the row menu.
 - Each sketch lists its **constraints** under it.
@@ -300,6 +300,15 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
 - **Project name and file commands:** the project name shows in the idle **status pill** (`<Project> · <Part or Sketch> · <Tool>`) and in **Files** on the bottom tabs (`Files · <Project>`). File commands (New project, Open / Import `.3da` / STL / 3MF / STEP, Recent, Snapshots, Rename, Duplicate, Delete with confirm, Export `.3da`, Share `.3da`, Export STL / 3MF / STEP) live in **Files** (bottom tabs) and **Settings** (bottom of the right rail).
 - New project starts an empty canvas. Snapshots already cover the previous project, so nothing is lost; Delete always asks.
 - Design folder before code: `design\project-files\` _(guess of the name)_.
+
+### Project images (frames: `design/project-images`)
+
+- **Document-level reference images (`pi-01`):** images are project nodes (`kind: 'image'`) under a built-in **Images** folder in the Outliner, independent of sketches, SVG tools or Trace. Each row displays a thumbnail, name, eye, lock and `…` menu (`Rename`, `Scale…`, `Opacity`, `Go to image`, `Remove`); the folder row has **`+ Add image`**. Missing or undecodable bytes on project open keep the node with an amber `Image missing` row without blocking the model.
+- **Entry points and safety limits (`pi-05`):** add via canvas drag-and-drop, `Files › Import › Image…`, `+ Add image` on the `Images` folder row, or Command search (`Place image`); no rail button is added. Only **PNG, JPEG and WebP** are accepted (SVG is rejected as an image and routed to `Import SVG…`; magic-byte sniff rejects disguised files). EXIF and other metadata blocks are stripped on import. Caps: **25 MiB** per image, **50 megapixels** decoded, **24 images** per project, and **150 MiB** `.3da` archive cap when carrying images (bytes stored as `images/<id>.<ext>` and OPFS attachments). Violations show an import-rejected toast and leave the project unchanged.
+- **Place (`pi-02`):** slide-out Place card (`panel v2` style) shows the image name and pixel size, `Place on` (`XY`, `XZ`, `YZ`, offset planes, `Selected face`), `Offset`, `Opacity` slider (default **60%**), `Lock after placing`, and default physical size at **96 dpi** until scaled. The image draws under the plane in 3D with a faint border. Planar face sources follow rebuilds; if the face vanishes or stops being planar, an amber `Fixed placement` chip marks the image at its last pose.
+- **Two-point scale (`pi-03`):** pick two amber points on the image, type the real-world distance (`mm` or display unit), read the live scale (`1 px = … mm`), and apply with `✓ Apply scale` in one undo step (updates `mmPerPixel` for that image only).
+- **Under sketches & locking (`pi-04`):** in 2D and 3D views the image draws beneath sketch geometry at its opacity, never exports (SVG, STL, 3MF, STEP, G-code), and never takes part in profiles or snapping. Locking in the Outliner (orange padlock) prevents picking the image for Scale or Remove so clicks pass through to sketch tools.
+- **Remove (`pi-05`):** prompts with `"Removes <name> and its placement. Undo brings it back until you close the project."`; image bytes stay in memory until project close so `Ctrl+Z` restores both node and image.
 
 ## 11. Timeline (frames: `design/timeline`)
 
@@ -510,6 +519,16 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
   - **Empty-canvas tap after last point:** shrinks the v2 tool dialog to a pill (`×` / `✓` / expand) while keeping the tool active; tapping the pill reopens it (`sketch-10-empty-tap-pill-v1.png`).
 
 ### Resolved guesses (built or approved; the project agent approves its own guesses, owner 2026-12-04)
+
+- **Project images guesses (2026-12-06; RESOLVED by the project agent under the owner's self-approve rule; frames `design/project-images/` `pi-01` to `pi-05`):**
+  - **PI1 (Outliner nodes):** Images are document nodes (`kind: 'image'`) under a built-in `Images` folder in the Outliner, reusing eye, lock, rename, undo and selection machinery; not tied to SVG tools, Trace or a single sketch.
+  - **PI2 (Storage & formats):** Image bytes are stored unchanged in the `.3da` zip as `images/<id>.<ext>` (and OPFS attachments), PNG / JPEG / WebP only. SVG is rejected as an image (scripts; use `Import SVG…`), and EXIF / metadata blocks are stripped on import.
+  - **PI3 (Caps):** 25 MiB per image, 50 megapixels decoded, 24 images per project; the `.3da` archive cap rises from 50 MiB to 150 MiB when it carries images.
+  - **PI4 (Placement & defaults):** Place on any base plane, offset plane or planar face (planar face sources follow rebuilds; a vanished or non-planar face switches the chip to amber `Fixed placement`). Default size uses 96 dpi until scaled; default opacity is 60%.
+  - **PI5 (Entry points):** Canvas drag-and-drop, `Files › Import › Image…`, `+ Add image` on the `Images` folder row, and Command search (`Place image`); no rail button.
+  - **PI6 (Two-point scale):** Click two points on the image and type the real distance; one undo step; sets `mmPerPixel` for that image only.
+  - **PI7 (Isolation & lock):** Images never export (SVG, STL, 3MF, STEP, G-code) and never participate in profiles or snapping; they can be picked for Scale or Remove only when unlocked.
+  - **PI8 (Missing bytes):** Opening a project whose image bytes are missing or undecodable keeps the node with an amber `Image missing` row while the rest of the model still opens.
 
 - **Wider SVG export guesses (2026-12-05, built; frame `svg-wider-03`):**
   - Sketches on faces or offset planes export in their own 2D sketch coordinates (`xMm, yMm`, Y flipped to SVG down) rather than projecting 3D planes, keeping 2D profiles undistorted for laser/vector workflows.
