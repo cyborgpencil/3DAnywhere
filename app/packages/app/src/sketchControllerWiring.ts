@@ -19,6 +19,8 @@ import {
 } from './sketchControllerHelpers';
 import { buildSketchViewportModel } from './sketchViewModel';
 import type { MoveEntityPreview } from './sketchOverlayBuilders';
+import { buildSketchImageRenderables } from './images/imageProjection';
+import { getActivePlaneFrame } from './sketchProjection';
 import type { useNumberPadControls } from './useSketchNumberPad';
 import type { useSketchAuxTools } from './sketchAux';
 import type { useStep2Controller } from './useStep2Controller';
@@ -103,6 +105,13 @@ export function viewportModelFor(
     referenceBroken,
     tintByLayer,
     suppressIdleHover,
+    images: buildSketchImageRenderables(
+      rt.doc,
+      getActivePlaneFrame(rt.doc),
+      rt.camera,
+      rt.viewport,
+      rt.imageEntries,
+    ),
   });
   if (!ghostFlat) return vm;
   return {

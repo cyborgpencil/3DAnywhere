@@ -8,6 +8,8 @@ import {
 export type FileCommandsChromeProps = {
   readonly inputRef: RefObject<HTMLInputElement | null>;
   readonly onFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  readonly imageInputRef: RefObject<HTMLInputElement | null>;
+  readonly onImageFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
   readonly renameOpen: boolean;
   readonly renameValue: string;
   readonly onRenameValue: (value: string) => void;
@@ -32,9 +34,17 @@ export function FileCommandsChrome(props: FileCommandsChromeProps): ReactElement
         ref={props.inputRef}
         type="file"
         hidden
-        accept=".3da,.stl,.3mf,.step,.stp"
+        accept=".3da,.stl,.3mf,.step,.stp,.png,.jpg,.jpeg,.webp"
         data-testid="file-open-input"
         onChange={props.onFileChange}
+      />
+      <input
+        ref={props.imageInputRef}
+        type="file"
+        hidden
+        accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+        data-testid="image-import-input"
+        onChange={props.onImageFileChange}
       />
       {props.renameOpen ? (
         <LazyRenameProjectDialog

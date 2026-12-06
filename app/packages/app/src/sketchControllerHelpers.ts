@@ -19,6 +19,7 @@ import type {
 import { defaultIsoCamera, type LookAtSolid } from '../../features/view-cube/src/index';
 import { describeBlockedMove, type IdleNodeSnapshot } from '../../features/close-gap/src/index';
 import { findSketchForExtrude } from '../../features/extrude/src/index';
+import { getImageEntriesSnapshot, subscribeImages } from './images/imageRegistry';
 import { jumpCameraTo } from './cameraAnimation';
 import type { AppRuntime } from './runtime';
 import { getActiveSketchFromDoc } from './sketchOverlayBuilders';
@@ -53,6 +54,7 @@ export function useRuntimeSubscriptions(runtime: AppRuntime) {
     runtime.sketchSelection.subscribe,
     runtime.sketchSelection.getSnapshot,
   );
+  const imageEntries = useSyncExternalStore(subscribeImages, getImageEntriesSnapshot);
   const [history, setHistory] = useState(() => runtime.store.getHistorySnapshot());
   useEffect(() => {
     setHistory(runtime.store.getHistorySnapshot());
@@ -68,6 +70,7 @@ export function useRuntimeSubscriptions(runtime: AppRuntime) {
     lastInputDevice,
     lockedFace,
     sketchSelection,
+    imageEntries,
     history,
   };
 }

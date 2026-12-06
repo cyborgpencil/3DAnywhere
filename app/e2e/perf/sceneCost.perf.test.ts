@@ -10,7 +10,9 @@ import type { CameraState } from '@3da/core';
 import {
   addWorldSolids,
   boxSelectWorldSolids,
+  createRetainedImages,
   pickWorldSolid,
+  type WorldImageQuad,
   type WorldSolidMesh,
 } from '@3da/render';
 import { PERF_TRIANGLE_COUNTS, makeSphereMesh } from './meshFixture';
@@ -86,5 +88,32 @@ describe('perf fixtures (numbers only)', () => {
       process.stdout.write(`perf ${JSON.stringify(row)}\n`);
       expect(row.sceneRebuildCpuMs).toBeGreaterThan(0);
     }
+
+    // 10 large (4096x4096) reference images retained update + opacity update + dispose
+    const largeQuads: WorldImageQuad[] = Array.from({ length: 10 }, (_, idx) => ({
+      id: `img-${String(idx)}`,
+      sourceKey: `img-${String(idx)}:v1`,
+      bitmap: { width: 4096, height: 4096 } as unknown as ImageBitmap,
+      widthMm: 400,
+      heightMm: 400,
+      originMm: { x: idx * 10, y: 0, z: 0 },
+      normal: { x: 0, y: 0, z: 1 },
+      xAxis: { x: 1, y: 0, z: 0 },
+      rotationDeg: 0,
+      opacity: 0.6,
+      locked: false,
+    }));
+    const imageLayer = createRetainedImages(new Scene());
+    const imageCreateMs = timeMs(3, () => {
+      imageLayer.update([]);
+      imageLayer.update(largeQuads);
+    });
+    const imageOpacityMs = timeMs(5, () => {
+      imageLayer.update(largeQuads.map((q) => ({ ...q, opacity: 0.4 })));
+    });
+    imageLayer.dispose();
+    process.stdout.write(
+      `perf-images ${JSON.stringify({ count: 10, maxSidePx: 4096, imageCreateMs, imageOpacityMs })}\n`,
+    );
   });
 });

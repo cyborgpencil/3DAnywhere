@@ -2,6 +2,7 @@ import type { CameraState, Vec3 } from '@3da/core';
 import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
 import type { WorldPlanePreview } from './planePreview';
 import type { SelectMode } from './selectionMarksData';
+import type { WorldImageQuad } from './retainedImages';
 import type { ToolPreviewSpec } from './toolPreviewSolids';
 import type { ModelSelectionRef, WorldSolidMesh } from './worldSolids';
 
@@ -32,6 +33,7 @@ export type WorldSceneInput = {
   }[];
   readonly points: readonly { readonly position: Vec3; readonly selected?: boolean | undefined }[];
   readonly solids?: readonly WorldSolidMesh[] | undefined;
+  readonly images?: readonly WorldImageQuad[] | undefined;
   readonly toolPreview?: ToolPreviewSpec | null | undefined;
   readonly previewPlanes?: readonly WorldPlanePreview[] | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
@@ -47,7 +49,7 @@ export type WorldSceneInput = {
 };
 
 /** Scene layers, each rebuilt only when its own inputs change. */
-export type WorldSceneLayer = 'grid' | 'sketch' | 'solids' | 'marks' | 'overlay';
+export type WorldSceneLayer = 'grid' | 'images' | 'sketch' | 'solids' | 'marks' | 'overlay';
 
 export type WorldScenePlan = {
   /** Layers whose objects must be rebuilt. */
@@ -60,6 +62,23 @@ export type WorldScenePlan = {
 
 const EMPTY_SOLIDS: readonly WorldSolidMesh[] = [];
 const EMPTY_REFS: readonly ModelSelectionRef[] = [];
+const EMPTY_IMAGES: readonly WorldImageQuad[] = [];
+
+function imageEq(a: WorldImageQuad, b: WorldImageQuad): boolean {
+  return (
+    a === b ||
+    (a.id === b.id &&
+      a.sourceKey === b.sourceKey &&
+      a.widthMm === b.widthMm &&
+      a.heightMm === b.heightMm &&
+      vecEq(a.originMm, b.originMm) &&
+      vecEq(a.normal, b.normal) &&
+      vecEq(a.xAxis, b.xAxis) &&
+      a.rotationDeg === b.rotationDeg &&
+      a.opacity === b.opacity &&
+      Boolean(a.locked) === Boolean(b.locked))
+  );
+}
 
 function vecEq(a: Vec3, b: Vec3): boolean {
   return a === b || (a.x === b.x && a.y === b.y && a.z === b.z);
@@ -227,7 +246,7 @@ export function planWorldSceneUpdate(
 ): WorldScenePlan {
   if (!prev) {
     return {
-      rebuild: ['grid', 'sketch', 'solids', 'marks', 'overlay'],
+      rebuild: ['grid', 'images', 'sketch', 'solids', 'marks', 'overlay'],
       cameraChanged: true,
       viewportChanged: true,
       redraw: true,
@@ -238,6 +257,9 @@ export function planWorldSceneUpdate(
     prev.viewport.width !== next.viewport.width || prev.viewport.height !== next.viewport.height;
   const rebuild: WorldSceneLayer[] = [];
   if (!gridEq(prev, next)) rebuild.push('grid');
+  if (!listEq(prev.images ?? EMPTY_IMAGES, next.images ?? EMPTY_IMAGES, imageEq)) {
+    rebuild.push('images');
+  }
   if (!sketchEq(prev, next)) rebuild.push('sketch');
   const solidsChanged = !solidsEq(prev, next);
   if (solidsChanged) rebuild.push('solids');

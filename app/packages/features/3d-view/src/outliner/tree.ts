@@ -10,6 +10,7 @@ export type OutlinerRow = {
   readonly id: NodeId;
   readonly name: string;
   readonly kind: DocumentNode['kind'];
+  readonly role?: 'images' | undefined;
   readonly depth: number;
   readonly visible: boolean;
   readonly locked: boolean;
@@ -26,6 +27,12 @@ const DUPLICATABLE = new Set(['component', 'folder', 'sketch']);
 
 function canDeleteNode(doc: ProjectDocument, node: DocumentNode): boolean {
   if (node.locked || node.parentId === null) {
+    return false;
+  }
+  if (node.kind === 'folder' && node.role === 'images') {
+    return false;
+  }
+  if (node.kind === 'image') {
     return false;
   }
   if (node.kind !== 'component') {
@@ -73,17 +80,20 @@ function walkRows(
     if (!node) {
       continue;
     }
+    const isImagesFolder = node.kind === 'folder' && node.role === 'images';
+    const isImage = node.kind === 'image';
     rows.push({
       id: node.id,
       name: node.name,
       kind: node.kind,
+      ...(isImagesFolder ? { role: 'images' as const } : {}),
       depth,
       visible: node.visible && modeViewTag(doc, node.id, view) !== 'auto-hidden',
       locked: node.locked,
       parentId: node.parentId,
-      canDuplicate: DUPLICATABLE.has(node.kind) && !node.locked,
+      canDuplicate: DUPLICATABLE.has(node.kind) && !node.locked && !isImagesFolder,
       canDelete: canDeleteNode(doc, node),
-      canReparent: !node.locked && node.parentId !== null,
+      canReparent: !node.locked && node.parentId !== null && !isImagesFolder && !isImage,
       constraints: constraintRows(node),
       modeTag: modeViewTag(doc, node.id, view),
     });

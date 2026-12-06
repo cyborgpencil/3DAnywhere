@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createDefaultWorkspace, createDocument, createDocumentStore } from '@3da/core';
+import {
+  CURRENT_SCHEMA_VERSION,
+  createDefaultWorkspace,
+  createDocument,
+  createDocumentStore,
+} from '@3da/core';
 import {
   createLaunchController,
   createMemoryFileBackend,
@@ -71,14 +76,14 @@ describe('workspace section storage (schema 2)', () => {
     );
 
     const loaded = await storage.loadProject(doc.id);
-    expect(loaded?.document.schemaVersion).toBe(2);
+    expect(loaded?.document.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     expect(await storage.listSnapshots(doc.id)).toHaveLength(0);
 
     await storage.saveProject({ ...doc, name: 'Old (upgraded)' });
     const snaps = await storage.listSnapshots(doc.id);
     expect(snaps).toHaveLength(1);
     expect(snaps[0]?.reason).toBe('pre-migration');
-    expect(snaps[0]?.label).toBe('Before format 2 upgrade');
+    expect(snaps[0]?.label).toBe(`Before format ${String(CURRENT_SCHEMA_VERSION)} upgrade`);
     const kept = JSON.parse(
       (await files.readText(`projects/${doc.id}/snapshots/${snaps[0]?.id ?? ''}.json`)) ?? '{}',
     ) as { readonly document: { readonly schemaVersion: number } };

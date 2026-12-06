@@ -8,6 +8,7 @@ import {
   type ComponentNode,
   type ContainerNode,
   type DocumentNode,
+  type ImageNode,
   type PlaneNode,
   type ProjectDocument,
   type SketchNode,
@@ -163,6 +164,11 @@ export function getComponentNode(
 ): ComponentNode | undefined {
   const node = doc.nodes[componentId];
   return node?.kind === 'component' ? node : undefined;
+}
+
+/** Returns all image nodes in the document in tree/record order. */
+export function getImageNodes(doc: ProjectDocument): readonly ImageNode[] {
+  return Object.values(doc.nodes).filter((node): node is ImageNode => node.kind === 'image');
 }
 
 /** Finds a base plane node ID under the specified (or active) component. */

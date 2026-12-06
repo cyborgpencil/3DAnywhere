@@ -5,10 +5,22 @@ export type OutlinerConstraintRow = {
   readonly label: string;
 };
 
+export type OutlinerMenuAction = {
+  readonly key: string;
+  readonly label: string;
+  readonly testId: string;
+  readonly disabled?: boolean | undefined;
+  readonly danger?: boolean | undefined;
+  readonly tooltip?: string | undefined;
+  readonly run: () => void;
+};
+
 export type OutlinerRow = {
   readonly id: NodeId;
   readonly name: string;
-  readonly kind: 'assembly' | 'component' | 'folder' | 'body' | 'sketch' | 'plane' | 'axis';
+  readonly kind:
+    'assembly' | 'component' | 'folder' | 'body' | 'sketch' | 'plane' | 'axis' | 'image';
+  readonly role?: 'images' | undefined;
   readonly depth: number;
   readonly visible: boolean;
   readonly locked: boolean;
@@ -19,4 +31,14 @@ export type OutlinerRow = {
   readonly constraints: readonly OutlinerConstraintRow[];
   /** Other-mode object state: `auto-hidden` (eye off) or `ghosted` (eye on, drawn faint). */
   readonly modeTag?: 'auto-hidden' | 'ghosted' | null | undefined;
+  readonly thumbnailUrl?: string | undefined;
+  readonly statusTag?: { readonly text: string; readonly tone: 'warn' | 'muted' } | undefined;
+  readonly extraButton?:
+    | {
+        readonly label: string;
+        readonly testId: string;
+        readonly onClick: () => void;
+      }
+    | undefined;
+  readonly menuActions?: readonly OutlinerMenuAction[] | undefined;
 };

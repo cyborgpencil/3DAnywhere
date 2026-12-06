@@ -3,8 +3,8 @@ import type { NodeId } from './ids';
 import type { SketchLayer } from './layers';
 import type { MachineExportSettings } from './machineTypes';
 
-/** Schema 2 (2026-12-05) adds the workspace section next to the document (`ARCHITECTURE.md` §14). */
-export const CURRENT_SCHEMA_VERSION = 2;
+/** Schema 3 (2026-12-06) adds project-level `ImageNode` reference images (`design/project-images/`). */
+export const CURRENT_SCHEMA_VERSION = 3;
 
 export type Vec2Mm = {
   readonly x: number;
@@ -323,6 +323,7 @@ export type ComponentNode = BaseNode & {
 
 export type FolderNode = BaseNode & {
   readonly kind: 'folder';
+  readonly role?: 'images' | undefined;
   readonly childIds: readonly NodeId[];
 };
 
@@ -355,8 +356,39 @@ export type SketchNode = BaseNode & {
   readonly constraints: Readonly<Record<NodeId, SketchConstraint>>;
 };
 
+export type ImageMime = 'image/png' | 'image/jpeg' | 'image/webp';
+
+export type ImagePlacement = {
+  readonly planeSource: PlaneSource;
+  readonly originMm: Vec3Mm;
+  readonly rotationDeg: number;
+  readonly offsetMm: number;
+  readonly normal: Vec3;
+  readonly xAxis: Vec3;
+  readonly fixedPlacement?: boolean | undefined;
+};
+
+export type ImageNode = BaseNode & {
+  readonly kind: 'image';
+  readonly fileName: string;
+  readonly mime: ImageMime;
+  readonly byteLength: number;
+  readonly pixelWidth: number;
+  readonly pixelHeight: number;
+  readonly mmPerPixel: number | null;
+  readonly placement: ImagePlacement;
+  readonly opacity: number;
+};
+
 export type DocumentNode =
-  AssemblyNode | ComponentNode | FolderNode | PlaneNode | AxisNode | BodyNode | SketchNode;
+  | AssemblyNode
+  | ComponentNode
+  | FolderNode
+  | PlaneNode
+  | AxisNode
+  | BodyNode
+  | SketchNode
+  | ImageNode;
 
 export type ContainerNode = AssemblyNode | ComponentNode | FolderNode;
 

@@ -47,7 +47,7 @@ const gizmo: MoveGizmoRenderState = {
 describe('planWorldSceneUpdate', () => {
   it('builds every layer and draws on the first update', () => {
     const plan = planWorldSceneUpdate(null, base);
-    expect(plan.rebuild).toEqual(['grid', 'sketch', 'solids', 'marks', 'overlay']);
+    expect(plan.rebuild).toEqual(['grid', 'images', 'sketch', 'solids', 'marks', 'overlay']);
     expect(plan.redraw).toBe(true);
   });
 
