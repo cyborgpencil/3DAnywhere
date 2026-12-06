@@ -357,12 +357,12 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
 - The Android back swipe or Back button **asks before leaving the app** (2026-11-28).
 - **Order** (2026-11-28): (1) close an open popup, menu or panel; (2) if a tool is active, leave it (with the existing Apply / Discard prompt when there is unapplied work); (3) only then, a confirm prompt before leaving the app. Edge swipes still do not leave a tool by themselves (§5). The side rails get a **small inset** from the screen edges so a rail tap is not a back swipe (2026-11-28). Needs a real-device check.
 
-### Settings
+### Settings _(frames: `design/settings`, drawn 2026-12-06)_
 
-- **Settings** sits at the bottom of the **right rail** (`SettingsMenu`, replacing the old More menu; decided 2026-11-30). It holds project/file commands, `About` (app version and licence summary), and `Command search` (`/` or `Ctrl+K`).
-- _Guess (2026-12-01, updated 2026-12-05):_ on desktop, Settings and Files also list **Import SVG…** (`Ctrl+I`) and **Export sketch as SVG…** (`Ctrl+Shift+E`). Files and Command search also list **Export for machine…** (no default shortcut, SV16). The phone inner screen does not show the SVG rows.
+- **Settings** sits at the bottom of the **right rail** (`SettingsMenu`, replacing the old More menu; decided 2026-11-30; frame `set-01`). It holds project/file commands, `Units: mm | in`, `Appearance` (`Menu transparency` 0–40%, default 20%, on-device only), `Storage & diagnostics…`, `Command search` (`/` or `Ctrl+K`), `Keyboard shortcuts` (`?`), and `About` (SemVer version and licence summary).
+- On desktop, Settings and Files also list **Import SVG…** (`Ctrl+I`) and **Export sketch as SVG…** (`Ctrl+Shift+E`). Files and Command search also list **Export for machine…** (no default shortcut, SV16). The inner screen does not show the SVG rows.
 - **Units** (2026-11-28): millimetres are the default; **inches** are a display setting (details in §7).
-- _Guess of other settings:_ storage status (used / available, last export); a way to export the diagnostics log. Snap defaults stay in the Snap menu.
+- **Storage & diagnostics (`set-02`):** shows device storage used / available (`navigator.storage.estimate()`), project/snapshot counts, the active project's last `.3da` export timestamp, `Manage snapshots…`, direct `Export log (.json)` (from the scrubbed OPFS ring buffer), and `Open Diagnostics…` (`err-05`). Snap defaults stay in the Snap menu.
 
 ### Undo and redo
 
@@ -416,9 +416,9 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
 
 - Covered in §5: hover previews and palm rejection are on (2026-11-28); **no side-button action** and pressure is ignored (2026-11-28). Otherwise the pen stays simple (tap, drag, hover).
 
-### Update available _(guess)_
+### Update available _(frame: `set-03`)_
 
-- When a new app version is ready, show "Update available". Never reload in the middle of an edit. Accepting the update saves first, then reloads.
+- When a new app version is ready (`registerType: 'prompt'`), show a non-blocking `"Update available"` prompt (`Later` | `Save & update`). Never reload in the middle of an edit. `Save & update` flushes autosave and writes a snapshot first, then reloads.
 
 ### Accessibility baseline _(guess)_
 
@@ -545,6 +545,12 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
   - **AP5 (Entry points):** New sketch `+` picker (`Add plane…`), Outliner `+ Plane` action, and Command search (`Add plane`); no rail button.
   - **AP6 (Move):** Existing `Move` (`G`) moves construction planes and keeps/updates their pose cleanly.
   - **AP7 (No export):** Construction planes are visual/sketching aids only and never export (SVG, STL, 3MF, STEP, G-code).
+
+- **Settings guesses (2026-12-06; RESOLVED by the project agent under the owner's self-approve rule; frames `design/settings/` `set-01` to `set-03`):**
+  - **ST1 (Storage & last export):** `Settings › Storage & diagnostics…` reads `navigator.storage.estimate()` (used / available) and shows the open project's last `.3da` export timestamp (stored locally on-device, never synced).
+  - **ST2 (Diagnostics log export):** `Storage & diagnostics` offers both `Open Diagnostics…` (`err-05`) and direct `Export log (.json)` from the scrubbed OPFS ring buffer (no telemetry).
+  - **ST3 (Preference split):** `Menu transparency` (0–40%, default 20%, on-device) and `Units` (`mm | in`) live in Settings; snap defaults stay in the right-rail `Snap` menu.
+  - **ST4 (Update available prompt):** Under `registerType: 'prompt'`, a ready service worker shows a non-blocking `Update available` prompt (`Later` | `Save & update`) that never reloads mid-edit and flushes autosave/snapshot before reloading.
 
 - **Wider SVG export guesses (2026-12-05, built; frame `svg-wider-03`):**
   - Sketches on faces or offset planes export in their own 2D sketch coordinates (`xMm, yMm`, Y flipped to SVG down) rather than projecting 3D planes, keeping 2D profiles undistorted for laser/vector workflows.
