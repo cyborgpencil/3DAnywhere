@@ -13,15 +13,15 @@ Reference images are project-level document nodes (`kind: 'image'`) stored in a 
 
 | Frame | Shows | Status |
 | --- | --- | --- |
-| `pi-01-images-folder` | Outliner (right slide-out) with the built-in `Images` folder (`+ Add image` on the folder row), two image rows with thumbnail, name, eye, lock and `…` menu (`Rename`, `Scale…`, `Opacity`, `Go to image`, `Remove`). | not built |
-| `pi-02-place-image` | Place card (panel v2 style): Image (file name and pixel size), `Place on` (`XY`, `XZ`, `YZ`, user planes, `Selected face`), `Offset`, `Opacity` slider (default 60%), `Lock after placing`; image drawn under the plane in 3D with a faint border. | not built |
-| `pi-03-scale-two-points` | Scale by two points: two amber pick nodes on the image, typed distance field (`120.00 mm`), live scale readout (`1 px = 0.31 mm`), `✓ Apply scale` / `✗ Cancel`. | not built |
-| `pi-04-image-under-sketch` | Face-on 2D sketch with the image drawn under sketch lines at 50% opacity; locked image shown in the Outliner with an orange padlock and not pickable. | not built |
-| `pi-05-remove-and-limits` | Remove confirm ("Removes the image and its placement. Undo brings it back until you close the project") and the import-rejected toast (too large, unsupported type, too many pixels / images). | not built |
+| `pi-01-images-folder` | Outliner (right slide-out) with the built-in `Images` folder (`+ Add image` on the folder row), two image rows with thumbnail, name, eye, lock and `…` menu (`Rename`, `Scale…`, `Opacity`, `Go to image`, `Remove`). | D3a built (2026-12-06; `Rename` + `Remove` wired, `Scale…`/`Opacity`/`Go to image` in D3b) |
+| `pi-02-place-image` | Place card (panel v2 style): Image (file name and pixel size), `Place on` (`XY`, `XZ`, `YZ`, user planes, `Selected face`), `Offset`, `Opacity` slider (default 60%), `Lock after placing`; image drawn under the plane in 3D with a faint border. | not built (D3b) |
+| `pi-03-scale-two-points` | Scale by two points: two amber pick nodes on the image, typed distance field (`120.00 mm`), live scale readout (`1 px = 0.31 mm`), `✓ Apply scale` / `✗ Cancel`. | not built (D3b) |
+| `pi-04-image-under-sketch` | Face-on 2D sketch with the image drawn under sketch lines at 50% opacity; locked image shown in the Outliner with an orange padlock and not pickable. | D3a built (2026-12-06) |
+| `pi-05-remove-and-limits` | Remove confirm ("Removes the image and its placement. Undo brings it back until you close the project") and the import-rejected toast (too large, unsupported type, too many pixels / images). | D3a built (2026-12-06) |
 
 ## Planned build order
 
-1. **D3a (model, storage, Outliner, remove):** `ImageNode` (`schemaVersion: 3` with 2-to-3 migration), `images/<id>.<ext>` archive & OPFS attachments, `imageSafety` checks (magic-byte sniff, caps, EXIF/metadata strip), Outliner `Images` folder, row menu, Remove + single-step Undo, missing-bytes handling, textured 3D / 2D image layer.
+1. **D3a (model, storage, Outliner, remove) — built 2026-12-06:** `ImageNode` (`schemaVersion: 3` with 2-to-3 migration and golden), `images/<id>.<ext>` archive & OPFS attachments, `imageSafety` checks (magic-byte sniff, caps, EXIF/metadata strip), `imageDecode.worker.ts` (texture clamp 4,096 px), Outliner `Images` folder (`+ Add image`, thumbnail, eye, lock, `Rename`, `Remove` confirm + single-step Undo), missing-bytes `Image missing` handling, retained 3D / 2D image layers.
 2. **D3b (place and scale):** Place card (live preview, Enter/OK applies, Esc cancels), plane / planar face source (`Fixed placement` fallback when face is gone or non-planar), Opacity slider, two-point Scale tool, `Go to image` camera framing, and workspace persistence adapter.
 
 ## Resolved guesses (PI1 to PI8)

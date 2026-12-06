@@ -30,6 +30,7 @@ import {
   type RenderLine,
   type RenderPoint,
   type RenderProfileRegion,
+  type RenderSketchImage,
   type SketchSceneData,
   type ViewportRect,
 } from '@3da/ui';
@@ -257,6 +258,7 @@ function assembleViewportScene(deps: {
   readonly lastInputDevice: RawPointerDevice;
   readonly blockedDrag: RenderBlockedDrag | null;
   readonly showGrid?: boolean | undefined;
+  readonly images?: readonly RenderSketchImage[] | undefined;
 }): SketchSceneData {
   const snapPosPx =
     deps.activeSnap && deps.activeSnap.kind !== 'none'
@@ -288,6 +290,7 @@ function assembleViewportScene(deps: {
     snap: snapPosPx && deps.activeSnap ? { posPx: snapPosPx, result: deps.activeSnap } : null,
     loupeTargetPx,
     blockedDrag: deps.blockedDrag,
+    images: deps.images,
   };
 }
 
@@ -319,16 +322,13 @@ export type SketchViewportModelDeps = {
   readonly measureHint?: string | null | undefined;
   readonly showGrid?: boolean | undefined;
   readonly sketchSelection?:
-    | {
-        readonly entityIds: readonly string[];
-        readonly hoveredEntityId: string | null;
-      }
-    | undefined;
+    { readonly entityIds: readonly string[]; readonly hoveredEntityId: string | null } | undefined;
   readonly moveHighlightIds?: readonly NodeId[] | undefined;
   readonly moveEntityPreview?: MoveEntityPreview | null | undefined;
   readonly referenceBroken?: boolean | undefined;
   readonly tintByLayer?: boolean | undefined;
   readonly suppressIdleHover?: boolean | undefined;
+  readonly images?: readonly RenderSketchImage[] | undefined;
 };
 
 function buildHighlightSet(
@@ -408,6 +408,7 @@ export function buildSketchViewportModel(deps: SketchViewportModelDeps) {
     idleNode,
     lastInputDevice: deps.lastInputDevice,
     blockedDrag: blocked.blockedDrag,
+    images: deps.images,
   });
   const selectedConstraintLabel = constraintIcons.find((ic) => ic.selected)?.description ?? null;
   const hasClosedProfile = (analysis?.profiles.length ?? 0) > 0;

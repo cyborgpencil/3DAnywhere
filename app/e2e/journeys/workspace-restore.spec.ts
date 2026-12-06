@@ -141,11 +141,11 @@ test('reopen restores mode, Extrude panel value, Outliner, view lock and camera 
     await page.getByTestId('bottom-files').click();
     const warning = page.getByTestId('files-schema-warning');
     await expect(warning).toBeVisible();
-    await expect(warning).toContainText('schema 2');
+    await expect(warning).toContainText('schema 3');
     await page.screenshot({ path: testInfo.outputPath('files-menu-schema-warning.png') });
     await warning.hover();
     await expect(page.getByTestId('desktop-tooltip')).toContainText(
-      'Older app versions cannot open schema 2 files.',
+      'Older app versions cannot open schema 3 files.',
       { timeout: 2_000 },
     );
     await page.keyboard.press('Escape');

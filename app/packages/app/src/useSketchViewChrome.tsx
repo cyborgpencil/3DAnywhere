@@ -20,6 +20,8 @@ import type { MovePreview } from '../../features/move/src/index';
 import { cubePickFromUv, viewModeFromCamera } from '../../features/view-cube/src/index';
 import type { IdleNodeSnapshot } from '../../features/close-gap/src/index';
 import { cancelCameraAnimation } from './cameraAnimation';
+import { buildWorldImageQuads } from './images/imageProjection';
+import { getImageEntriesSnapshot, subscribeImages } from './images/imageRegistry';
 import type { AppRuntime } from './runtime';
 import { getActivePlaneFrame } from './sketchProjection';
 import {
@@ -171,6 +173,11 @@ function useMovePreviewLayers(
   return { model, movedSketches, previewPlanes };
 }
 
+function useWorldImages(doc: ProjectDocument) {
+  const imageEntries = useSyncExternalStore(subscribeImages, getImageEntriesSnapshot);
+  return useMemo(() => buildWorldImageQuads(doc, imageEntries), [doc, imageEntries]);
+}
+
 export type SketchViewChromeDeps = {
   readonly runtime: AppRuntime;
   readonly doc: ProjectDocument;
@@ -226,6 +233,7 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
     idleDrag,
     deps.movePreview,
   );
+  const worldImages = useWorldImages(doc);
   const { solids, ghostSketches } = useModeScene(runtime, doc, deps.solids, deps.uiMode);
   const cubeDragCameraRef = useRef<CameraState | null>(null);
   const canvasUnderlay = renderWorldUnderlay(deps, {
@@ -234,6 +242,7 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
     ghostSketches,
     movedSketches,
     previewPlanes,
+    worldImages,
   });
 
   const viewTools = buildViewTools({
@@ -282,6 +291,7 @@ function renderWorldUnderlay(
     readonly ghostSketches: ReturnType<typeof ghostSketchLinework>;
     readonly movedSketches: ReturnType<typeof buildMovedSketchPreviewLinework> | null;
     readonly previewPlanes: ReturnType<typeof buildMovedPlanePreviews> | undefined;
+    readonly worldImages: ReturnType<typeof buildWorldImageQuads>;
   },
 ): ReactElement {
   const { model } = scene;
@@ -306,6 +316,7 @@ function renderWorldUnderlay(
         }
         points={model.points}
         solids={deps.changePlaneOpen ? deps.solids : scene.solids}
+        images={scene.worldImages}
         toolPreview={deps.toolPreview}
         previewPlanes={scene.previewPlanes}
         selectedSolids={deps.selectedSolids}

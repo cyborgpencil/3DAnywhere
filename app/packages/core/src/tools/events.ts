@@ -121,6 +121,7 @@ export type AppActionId =
   | 'machine.export'
   | 'svg.import'
   | 'svg.export'
+  | 'image.place'
   | 'view.toggleProjection'
   | 'view.zoomIn'
   | 'view.zoomOut'

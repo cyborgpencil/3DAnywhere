@@ -10,7 +10,7 @@ import {
 } from './archive';
 
 /** One golden `.3da` per schema version (`ARCHITECTURE.md` §14, `TESTING.md`). */
-function goldenArchive(version: 1 | 2): Uint8Array {
+function goldenArchive(version: 1 | 2 | 3): Uint8Array {
   const url = new URL(`./golden/schema-${String(version)}.project.json`, import.meta.url);
   return zipSync({ 'project.json': strToU8(readFileSync(url, 'utf8')) });
 }
@@ -25,9 +25,10 @@ describe('project file schema versions (golden per version)', () => {
     expect(opened.workspace).toBeNull();
   });
 
-  it('opens the schema 2 golden file with its workspace section', () => {
+  it('opens the schema 2 golden file, migrates to schema 3, and preserves its workspace section', () => {
     const opened = unpackProjectArchive(goldenArchive(2));
-    expect(opened.document.schemaVersion).toBe(2);
+    expect(opened.schemaVersion).toBe(2);
+    expect(opened.document.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     expect(opened.workspace?.mode).toBe('sketch');
     expect(opened.workspace?.sketchTool).toEqual({
       id: 'sketch.rect',
@@ -42,6 +43,19 @@ describe('project file schema versions (golden per version)', () => {
     expect(opened.workspace?.viewLock).toBe('top');
     expect(opened.workspace?.selection.sketchEntityIds).toEqual(['p1']);
     expect(opened.workspace?.selection.xray).toBe(true);
+  });
+
+  it('opens the schema 3 golden file with its ImageNode and workspace section', () => {
+    const opened = unpackProjectArchive(goldenArchive(3));
+    expect(opened.schemaVersion).toBe(3);
+    expect(opened.document.schemaVersion).toBe(3);
+    const img = opened.document.nodes['img-1'];
+    expect(img?.kind).toBe('image');
+    if (img?.kind === 'image') {
+      expect(img.mime).toBe('image/png');
+      expect(img.pixelWidth).toBe(800);
+    }
+    expect(opened.workspace?.selection.outlinerNodeId).toBe('img-1');
   });
 
   it('refuses a file from a newer schema and an invalid one', () => {

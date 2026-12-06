@@ -16,6 +16,7 @@ export type FileMenuDraft = {
   readonly recent: FileActionsMenuProps['recentProjects'];
   readonly snapshots: FileActionsMenuProps['snapshots'];
   readonly onOpenImport: () => void;
+  readonly onImportImage?: (() => void) | undefined;
   readonly onRenameProject: () => void;
   readonly onDeleteProject: () => void;
   readonly onRestoreSnapshot: (id: string) => void;
@@ -37,6 +38,7 @@ export function buildFileMenu(draft: FileMenuDraft): FileActionsMenuProps {
       }, 'Could not create a new project.');
     },
     onOpenImport: draft.onOpenImport,
+    onImportImage: draft.onImportImage,
     onExportProject: () => {
       run(async () => {
         const mod = await requireFileTransfer();

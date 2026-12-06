@@ -161,6 +161,9 @@ export {
   type HoleDepth,
   type HoleFeature,
   type HoleType,
+  type ImageMime,
+  type ImageNode,
+  type ImagePlacement,
   type MoveFeature,
   type MoveTargetKind,
   type SplitFeature,
@@ -200,6 +203,7 @@ export {
   createDocument,
   findBasePlaneId,
   getComponentNode,
+  getImageNodes,
   getNode,
   getNodeChildren,
   getSketchNode,
@@ -378,4 +382,25 @@ export {
   type FeatureUpdatePatch,
   type GeometryFeaturePatch,
 } from './commands/featureCommands';
+export {
+  DEFAULT_IMAGE_DPI,
+  DEFAULT_IMAGE_OPACITY,
+  DEFAULT_MM_PER_PIXEL,
+  IMAGE_MAX_BYTES,
+  IMAGE_MAX_COUNT,
+  IMAGE_MAX_PIXELS,
+  IMAGE_VALID_MIMES,
+  assertValidImageNode,
+  resolveImageSizeMm,
+  validateDocumentNodes,
+} from './document/imageValidation';
+export {
+  IMAGES_FOLDER_NAME,
+  addImageCommand,
+  ensureImagesFolderCommand,
+  findImagesFolder,
+  removeImageCommand,
+  updateImageCommand,
+  type UpdateImagePatch,
+} from './commands/imageCommands';
 export { canonicalizeEdgeRef, edgeRefKey } from './document/edgeRefs';

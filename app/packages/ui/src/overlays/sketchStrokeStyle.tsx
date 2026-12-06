@@ -1,6 +1,8 @@
 import type { ReactElement } from 'react';
 import type { Point2D } from '@3da/core';
 import type { GridLineDescriptor, ViewportRect } from './canvasGeometry';
+import { GhostFlatLayer, type RenderGhostFlatBody } from './GhostFlatLayer';
+import { SketchImagesLayer, type RenderSketchImage } from './SketchImagesLayer';
 
 export type RenderSpline = {
   readonly id: string;
@@ -142,5 +144,22 @@ export function renderSketchGridAndAxes(
         strokeWidth={1.6}
       />
     </g>
+  );
+}
+
+export function renderSketchUnderlays(input: {
+  readonly viewport: ViewportRect;
+  readonly originPx: Point2D;
+  readonly gridLines: readonly GridLineDescriptor[];
+  readonly images?: readonly RenderSketchImage[] | undefined;
+  readonly ghostFlatBodies?: readonly RenderGhostFlatBody[] | undefined;
+  readonly ghostFlatTransform?: string | undefined;
+}): ReactElement {
+  return (
+    <>
+      {renderSketchGridAndAxes(input.viewport, input.originPx, input.gridLines)}
+      <SketchImagesLayer images={input.images} />
+      <GhostFlatLayer bodies={input.ghostFlatBodies} transform={input.ghostFlatTransform} />
+    </>
   );
 }

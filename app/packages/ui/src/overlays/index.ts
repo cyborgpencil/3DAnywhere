@@ -35,6 +35,7 @@ export {
 export { LongPressRing, type LongPressRingProps } from './LongPressRing';
 export { OffAxisSketchOverlay, type OffAxisSketchOverlayProps } from './OffAxisSketchOverlay';
 export { type RenderSpline } from './sketchStrokeStyle';
+export { type RenderSketchImage } from './SketchImagesLayer';
 export {
   SketchCanvas,
   type RenderArc,

@@ -1,6 +1,7 @@
+import { sniffImageMime } from '../images/imageSafety';
 import { ImportSafetyError } from '../safety/caps';
 
-export type ImportFileKind = '3da' | 'stl' | '3mf' | 'step';
+export type ImportFileKind = '3da' | 'stl' | '3mf' | 'step' | 'image';
 
 function hasPrefix(bytes: Uint8Array, text: string): boolean {
   const head = new TextDecoder('latin1').decode(bytes.subarray(0, Math.min(bytes.byteLength, 80)));
@@ -21,6 +22,15 @@ export function detectImportKind(fileName: string, bytes: Uint8Array): ImportFil
   }
   if (lower.endsWith('.step') || lower.endsWith('.stp')) {
     return 'step';
+  }
+  if (
+    lower.endsWith('.png') ||
+    lower.endsWith('.jpg') ||
+    lower.endsWith('.jpeg') ||
+    lower.endsWith('.webp') ||
+    sniffImageMime(bytes) !== null
+  ) {
+    return 'image';
   }
   if (bytes.length >= 2 && bytes[0] === 0x50 && bytes[1] === 0x4b) {
     const asText = new TextDecoder('latin1').decode(bytes);

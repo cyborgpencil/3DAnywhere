@@ -1,4 +1,5 @@
 import { PART_FEATURE_MANIFESTS } from './manifest';
+import { PROJECT_IMAGES_MANIFEST } from '../../features/project-images/src/manifest';
 
 export type CommandEntry = {
   readonly id: string;
@@ -58,6 +59,7 @@ export const COMMAND_CATALOG: readonly CommandEntry[] = [
   { id: 'machine.export', label: 'Export for machine…' },
   { id: 'svg.import', label: 'Import SVG…', shortcut: 'Ctrl+I' },
   { id: 'svg.export', label: 'Export sketch as SVG…', shortcut: 'Ctrl+Shift+E' },
+  { id: PROJECT_IMAGES_MANIFEST.actionId, label: PROJECT_IMAGES_MANIFEST.label },
 ];
 
 /** Case-insensitive name filter. An empty query returns every command. */

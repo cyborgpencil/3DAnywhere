@@ -64,7 +64,7 @@ export function FilesMenu(props: FilesMenuProps): ReactElement {
           className="filesm__warn"
           role="status"
           data-testid="files-schema-warning"
-          data-tooltip="Older app versions cannot open schema 2 files."
+          data-tooltip="Older app versions cannot open schema 3 files."
         >
           {props.schemaWarning}
         </div>
@@ -72,6 +72,14 @@ export function FilesMenu(props: FilesMenuProps): ReactElement {
       <div className="morem__hd">FILES</div>
       <MenuActionItem testId="files-new-project" label="New project" onClick={props.onNewProject} />
       <MenuActionItem testId="files-open" label="Open / Import…" onClick={props.onOpenImport} />
+      {props.onImportImage ? (
+        <MenuActionItem
+          testId="files-import-image"
+          label="Import image…"
+          tooltip="Import PNG, JPEG, or WebP reference image"
+          onClick={props.onImportImage}
+        />
+      ) : null}
       <MenuActionItem testId="files-rename" label="Rename…" onClick={props.onRenameProject} />
       <MenuActionItem
         testId="files-duplicate"

@@ -1,23 +1,18 @@
 import { useRef, type ReactElement } from 'react';
 import type { NodeId } from '@3da/core';
-import type { OutlinerRow } from './types';
+import type { OutlinerMenuAction, OutlinerRow } from './types';
 import { UiIcon } from '../components/Icons';
 import { handleMenuKeyDown, useDialogAutoFocus } from '../popups/dialogHooks';
 import { constraintIndentPx, formatConstraintLabel } from './constraintRows';
 import type { OutlinerPanelProps } from './OutlinerPanel';
 
-type RowMenuAction = {
-  readonly key: string;
-  readonly label: string;
-  readonly testId: string;
-  readonly disabled?: boolean | undefined;
-  readonly run: () => void;
-};
-
 function buildRowMenuActions(
   row: OutlinerRow,
   panel: OutlinerPanelProps,
-): readonly RowMenuAction[] {
+): readonly OutlinerMenuAction[] {
+  if (row.menuActions) {
+    return row.menuActions;
+  }
   return [
     {
       key: 'isolate',
@@ -104,8 +99,10 @@ function RowMenu(props: {
           key={action.key}
           type="button"
           role="menuitem"
+          className={action.danger ? 'is-danger' : undefined}
           disabled={action.disabled}
           data-testid={action.testId}
+          data-tooltip={action.tooltip}
           onClick={() => {
             action.run();
             panel.onToggleMenu(null);
@@ -194,6 +191,91 @@ function ConstraintRows(props: {
   );
 }
 
+function RowLockOrFolder({
+  row,
+  panel,
+}: {
+  readonly row: OutlinerRow;
+  readonly panel: OutlinerPanelProps;
+}): ReactElement {
+  if (row.role === 'images') {
+    return (
+      <span className="outliner-row__folder-icon" aria-hidden="true">
+        <UiIcon name="folder" size={13} />
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="outliner-row__icon"
+      data-testid={`outliner-lock-${row.id}`}
+      data-locked={row.locked ? 'true' : 'false'}
+      aria-label={row.locked ? 'Unlock' : 'Lock'}
+      onClick={() => {
+        panel.onToggleLock(row.id);
+      }}
+    >
+      <UiIcon name={row.locked ? 'lock' : 'unlock'} size={13} />
+    </button>
+  );
+}
+
+function RowTrailingControls({
+  row,
+  panel,
+}: {
+  readonly row: OutlinerRow;
+  readonly panel: OutlinerPanelProps;
+}): ReactElement {
+  return (
+    <>
+      {row.statusTag ? (
+        <span
+          className={`outliner-row__tag outliner-row__tag--${row.statusTag.tone}`}
+          data-testid={`outliner-status-${row.id}`}
+        >
+          {row.statusTag.text}
+        </span>
+      ) : null}
+      {row.modeTag ? (
+        <span
+          className={`outliner-row__tag outliner-row__tag--${row.modeTag}`}
+          data-testid={`outliner-tag-${row.id}`}
+        >
+          {row.modeTag === 'ghosted' ? 'ghosted' : 'auto-hidden'}
+        </span>
+      ) : null}
+      {row.extraButton ? (
+        <button
+          type="button"
+          className="outliner-row__add-img"
+          data-testid={row.extraButton.testId}
+          onClick={(e) => {
+            e.stopPropagation();
+            row.extraButton?.onClick();
+          }}
+        >
+          {row.extraButton.label}
+        </button>
+      ) : null}
+      {row.role === 'images' ? null : (
+        <button
+          type="button"
+          className="outliner-row__icon"
+          data-testid={`outliner-more-${row.id}`}
+          aria-label="Row actions"
+          onClick={() => {
+            panel.onToggleMenu(panel.menuId === row.id ? null : row.id);
+          }}
+        >
+          <UiIcon name="menu" size={13} />
+        </button>
+      )}
+    </>
+  );
+}
+
 /** One Outliner row with visibility, lock, name, and a compact action menu. */
 export function OutlinerRowView(props: {
   readonly row: OutlinerRow;
@@ -228,37 +310,14 @@ export function OutlinerRowView(props: {
         >
           <UiIcon name={row.visible ? 'eye' : 'eyeOff'} size={13} />
         </button>
-        <button
-          type="button"
-          className="outliner-row__icon"
-          data-testid={`outliner-lock-${row.id}`}
-          aria-label={row.locked ? 'Unlock' : 'Lock'}
-          onClick={() => {
-            panel.onToggleLock(row.id);
-          }}
-        >
-          <UiIcon name={row.locked ? 'lock' : 'unlock'} size={13} />
-        </button>
-        <RowName row={row} panel={panel} />
-        {row.modeTag ? (
-          <span
-            className={`outliner-row__tag outliner-row__tag--${row.modeTag}`}
-            data-testid={`outliner-tag-${row.id}`}
-          >
-            {row.modeTag === 'ghosted' ? 'ghosted' : 'auto-hidden'}
+        <RowLockOrFolder row={row} panel={panel} />
+        {row.kind === 'image' ? (
+          <span className="outliner-row__thumb" data-testid={`outliner-thumb-${row.id}`}>
+            {row.thumbnailUrl ? <img src={row.thumbnailUrl} alt="" /> : null}
           </span>
         ) : null}
-        <button
-          type="button"
-          className="outliner-row__icon"
-          data-testid={`outliner-more-${row.id}`}
-          aria-label="Row actions"
-          onClick={() => {
-            panel.onToggleMenu(panel.menuId === row.id ? null : row.id);
-          }}
-        >
-          <UiIcon name="menu" size={13} />
-        </button>
+        <RowName row={row} panel={panel} />
+        <RowTrailingControls row={row} panel={panel} />
       </div>
       {panel.menuId === row.id ? <RowMenu row={row} panel={panel} /> : null}
       <ConstraintRows row={row} panel={panel} />

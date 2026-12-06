@@ -16,6 +16,7 @@ import type { GhostEmphasis } from './WorldViewCanvas';
 import { addMoveGhostSolids, addMoveGizmoToScene } from '../gizmo/moveGizmoThree';
 import { disposeObject } from './disposeObject';
 import { addPreviewPlanes } from './planePreview';
+import { createRetainedImages } from './retainedImages';
 import { createRetainedSolids } from './retainedSolids';
 import { buildSelectionMarks, resizeSelectionMarks } from './selectionMarks';
 import { addToolPreviewSolids } from './toolPreviewSolids';
@@ -44,7 +45,14 @@ function ghostLook(
   if (emphasis === 'selected') return { color: GHOST_SELECTED, opacity: GHOST_HOVER_OPACITY };
   return { color, opacity: GHOST_LINE_OPACITY };
 }
-const LAYERS: readonly WorldSceneLayer[] = ['grid', 'sketch', 'solids', 'marks', 'overlay'];
+const LAYERS: readonly WorldSceneLayer[] = [
+  'grid',
+  'images',
+  'sketch',
+  'solids',
+  'marks',
+  'overlay',
+];
 
 type LayerBuild = (group: Object3D, input: WorldSceneInput) => void;
 
@@ -60,6 +68,7 @@ export type RetainedLayer = {
  */
 export type WorldLayerBuilders = {
   readonly grid: LayerBuild;
+  readonly images: (group: Object3D) => RetainedLayer;
   readonly sketch: LayerBuild;
   readonly overlay: LayerBuild;
   /** Vertex dots and edge / face highlight marks (small, rebuilt on hover or selection). */
@@ -179,6 +188,15 @@ export const DEFAULT_WORLD_LAYER_BUILDERS: WorldLayerBuilders = {
   grid: (group, input) => {
     if (input.showGrid !== false) addFadingGrid(group, input.frame, input.gridSizeMm);
   },
+  images: (group) => {
+    const images = createRetainedImages(group);
+    return {
+      update: (input) => {
+        images.update(input.images ?? []);
+      },
+      dispose: images.dispose,
+    };
+  },
   sketch: buildSketch,
   solids: (group) => {
     const solids = createRetainedSolids(group);
@@ -232,6 +250,8 @@ export function createRetainedWorldScene(
   }
   const solidsGroup = groups.get('solids');
   const solidsLayer = solidsGroup ? builders.solids(solidsGroup) : null;
+  const imagesGroup = groups.get('images');
+  const imagesLayer = imagesGroup ? builders.images(imagesGroup) : null;
   let last: WorldSceneInput | null = null;
   const clear = (group: Group): void => {
     for (const child of [...group.children]) {
@@ -243,6 +263,10 @@ export function createRetainedWorldScene(
     update: (input) => {
       const plan = planWorldSceneUpdate(last, input);
       for (const layer of plan.rebuild) {
+        if (layer === 'images') {
+          imagesLayer?.update(input);
+          continue;
+        }
         if (layer === 'solids') {
           solidsLayer?.update(input);
           continue;
@@ -260,6 +284,7 @@ export function createRetainedWorldScene(
       return plan;
     },
     dispose: () => {
+      imagesLayer?.dispose();
       solidsLayer?.dispose();
       for (const group of groups.values()) {
         clear(group);

@@ -5,11 +5,12 @@ type Migration = (document: ProjectDocument) => ProjectDocument;
 
 /**
  * One migration per schema version (`ARCHITECTURE.md` §14): the key is the version a file was
- * saved with, the function lifts it one version up. Schema 2 only adds the workspace section,
- * which lives beside the document, so the document itself carries over unchanged.
+ * saved with, the function lifts it one version up. Schema 2 adds the workspace section beside
+ * the document; schema 3 adds optional `ImageNode` entries in `document.nodes`.
  */
 const MIGRATIONS: Readonly<Record<number, Migration>> = {
   1: (document) => ({ ...document, schemaVersion: 2 }),
+  2: (document) => ({ ...document, schemaVersion: 3 }),
 };
 
 /** True when a stored or opened document is older than this app's schema. */

@@ -9,6 +9,9 @@ import {
 } from 'react';
 import { attachCanvasInput, type LongPressEvent, type LongPressFeedback } from '@3da/input';
 import { attachSvgCanvasDrop } from './files/svgSession';
+import { attachImageCanvasDrop } from './images/imageTransfer';
+import { triggerImageFileDrop } from './images/imageUiBridge';
+import { scheduleProjectImagesPreload } from './images/projectImagesLoader';
 import { SketchScreen, type RecoveryPromptProps } from '@3da/ui';
 import { scheduleHoleFeaturePreload } from './hole/holeFeatureLoader';
 import { scheduleModelEnginePreload } from './model/modelEngineLoader';
@@ -81,10 +84,12 @@ function useCanvasWiring(
       },
     });
     const detachDrop = attachSvgCanvasDrop(canvasEl);
+    const detachImageDrop = attachImageCanvasDrop(canvasEl, triggerImageFileDrop);
     return () => {
       observer?.disconnect();
       detach();
       detachDrop();
+      detachImageDrop();
       onFeedbackChange(null);
     };
   }, [canvasRef, runtime, isToolActiveRef, onFeedbackChange, onLongPressRef]);
@@ -185,6 +190,7 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
   useEffect(() => scheduleFilletFeaturePreload(), []);
   useEffect(() => scheduleSketchToolsPreload(), []);
   useEffect(() => scheduleSplitFeaturePreload(), []);
+  useEffect(() => scheduleProjectImagesPreload(), []);
 
   useEffect(() => {
     activeRuntime.launch.connect();

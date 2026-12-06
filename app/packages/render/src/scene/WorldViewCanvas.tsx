@@ -7,6 +7,7 @@ import { createMatchedThreeCamera, syncThreeCamera } from '../camera/syncThreeCa
 import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
 import { createRetainedWorldScene, type RetainedWorldScene } from './retainedWorldScene';
 import type { WorldPlanePreview } from './planePreview';
+import type { WorldImageQuad } from './retainedImages';
 import { toolPreviewExtent, type ToolPreviewSpec } from './toolPreviewSolids';
 import { configureWorldRenderer, studioBackground } from './worldLook';
 import type { ModelSelectionRef, WorldSolidMesh } from './worldSolids';
@@ -55,6 +56,7 @@ export type WorldViewCanvasProps = {
   readonly polylines: readonly WorldPolyline[];
   readonly points: readonly WorldPointMark[];
   readonly solids?: readonly WorldSolidMesh[] | undefined;
+  readonly images?: readonly WorldImageQuad[] | undefined;
   readonly toolPreview?: ToolPreviewSpec | null | undefined;
   readonly previewPlanes?: readonly WorldPlanePreview[] | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
@@ -66,6 +68,29 @@ export type WorldViewCanvasProps = {
   /** X-ray: see-through bodies; far-side vertex and edge marks show. */
   readonly xray?: boolean | undefined;
 };
+
+function worldCanvasDataAttrs(props: WorldViewCanvasProps, previewExtent: string) {
+  const previewOffset = props.toolPreview?.offsetMm;
+  const previewOffsetAttr = previewOffset
+    ? `${previewOffset.x.toFixed(1)},${previewOffset.y.toFixed(1)},${previewOffset.z.toFixed(1)}`
+    : '';
+  return {
+    'data-image-count': props.images?.length ?? 0,
+    'data-solid-count': props.solids?.length ?? 0,
+    'data-ghost-solids': props.solids?.filter((solid) => solid.ghost).length ?? 0,
+    'data-ghost-lines':
+      props.lines.filter((line) => line.ghost).length +
+      props.polylines.filter((poly) => poly.ghost).length,
+    'data-tool-preview': props.toolPreview?.tone ?? 'none',
+    'data-tool-preview-meshes': props.toolPreview?.meshes.length ?? 0,
+    'data-tool-preview-extent': previewExtent,
+    'data-tool-preview-offset': previewOffsetAttr,
+    'data-preview-planes': props.previewPlanes?.length ?? 0,
+    'data-select-mode': props.selectMode ?? 'body',
+    'data-hover-kind': props.hoveredSolids?.[0]?.kind ?? '',
+    'data-selected-count': props.selectedSolids?.length ?? 0,
+  };
+}
 
 /**
  * Three.js world view of the active sketch plane, grid, sketched entities and solids.
@@ -129,30 +154,14 @@ export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
   }, [props]);
 
   const previewExtent = useMemo(() => toolPreviewExtent(props.toolPreview), [props.toolPreview]);
-  const previewOffset = props.toolPreview?.offsetMm;
-  const previewOffsetAttr = previewOffset
-    ? `${previewOffset.x.toFixed(1)},${previewOffset.y.toFixed(1)},${previewOffset.z.toFixed(1)}`
-    : '';
+  const dataAttrs = worldCanvasDataAttrs(props, previewExtent);
 
   return (
     <canvas
       ref={canvasRef}
       className={`world-view${props.visible ? ' world-view--active' : ''}`}
       data-testid="world-view-canvas"
-      data-solid-count={props.solids?.length ?? 0}
-      data-ghost-solids={props.solids?.filter((solid) => solid.ghost).length ?? 0}
-      data-ghost-lines={
-        props.lines.filter((line) => line.ghost).length +
-        props.polylines.filter((poly) => poly.ghost).length
-      }
-      data-tool-preview={props.toolPreview?.tone ?? 'none'}
-      data-tool-preview-meshes={props.toolPreview?.meshes.length ?? 0}
-      data-tool-preview-extent={previewExtent}
-      data-tool-preview-offset={previewOffsetAttr}
-      data-preview-planes={props.previewPlanes?.length ?? 0}
-      data-select-mode={props.selectMode ?? 'body'}
-      data-hover-kind={props.hoveredSolids?.[0]?.kind ?? ''}
-      data-selected-count={props.selectedSolids?.length ?? 0}
+      {...dataAttrs}
       width={Math.max(1, Math.floor(props.viewport.width))}
       height={Math.max(1, Math.floor(props.viewport.height))}
       hidden={!props.visible}

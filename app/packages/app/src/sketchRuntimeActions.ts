@@ -11,6 +11,7 @@ import { type OpenMenuKind } from '@3da/ui';
 import { type LookAtSolid } from '../../features/view-cube/src/index';
 import { POLYGON_TOOL_ID } from '../../features/sketch/src/polygon/manifest';
 import { runSvgShortcut } from './files/svgSession';
+import { triggerImageImportPicker } from './images/imageUiBridge';
 import { ACTION_TO_TOOL_ID, type AppRuntime } from './runtime';
 import type { ArtworkToolActionId } from './machine/artworkSessions';
 import { applyClusterZoom, applyFitAll, applyToggleProjection } from './sketchViewCubeHandlers';
@@ -332,6 +333,7 @@ function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
     return true;
   }
   if (action === 'svg.import' || action === 'svg.export') return runSvgShortcut(action);
+  if (action === 'image.place') return triggerImageImportPicker();
   if (action === 'tool.measure') {
     deps.onMeasure();
     return true;

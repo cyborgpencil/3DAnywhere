@@ -81,6 +81,8 @@ export {
   IMPORT_MAX_UNZIPPED_BYTES,
   IMPORT_TIMEOUT_MS,
   ImportSafetyError,
+  PROJECT_WITH_IMAGES_MAX_INPUT_BYTES,
+  PROJECT_WITH_IMAGES_MAX_UNZIPPED_BYTES,
   assertInputSize,
   assertSafeXml,
   assertSafeZipPath,
@@ -159,3 +161,11 @@ export { detectedSvgUnit, MM_PER_SVG_UNIT, parseSvgLength, type SvgUnitName } fr
 
 export { downloadFile, shareOrDownloadFile, type ShareOrDownloadResult } from './project/share';
 export { detectImportKind, fileNameWithExtension, type ImportFileKind } from './project/detectKind';
+export {
+  imageAttachmentPath,
+  imageExtensionForMime,
+  inspectAndStripImage,
+  sniffImageMime,
+  type InspectImageOptions,
+  type InspectedImage,
+} from './images/imageSafety';

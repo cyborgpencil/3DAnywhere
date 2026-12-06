@@ -49,6 +49,7 @@ export {
   type RenderLine,
   type RenderPoint,
   type RenderProfileRegion,
+  type RenderSketchImage,
   type RenderSpline,
   type SketchSceneData,
   type StaticDimensionOverlay,
@@ -273,6 +274,7 @@ export {
 } from './model';
 export {
   OutlinerPanel,
+  type OutlinerMenuAction,
   type OutlinerPanelProps,
   type OutlinerRow,
   type OutlinerConstraintRow,

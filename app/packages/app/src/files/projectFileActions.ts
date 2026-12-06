@@ -6,6 +6,8 @@ import {
   type ProjectDocument,
 } from '@3da/core';
 import type { AppRuntime } from '../runtime';
+import { clearImageRegistry, getLiveImageAttachments } from '../images/imageRegistry';
+import { reloadProjectImages } from '../images/imageTransfer';
 import { requireFileTransfer } from './fileTransferLoader';
 import { getImportedBodies, setImportedBodies } from './importRegistry';
 
@@ -35,6 +37,7 @@ export async function startNewProject(runtime: AppRuntime): Promise<void> {
   runtime.workspace.requestRestore(next.id, createDefaultWorkspace());
   runtime.store.replaceDocument(next, 'New project');
   setImportedBodies([]);
+  clearImageRegistry();
   await runtime.storage.saveProject(next);
 }
 
@@ -55,6 +58,7 @@ export async function duplicateOpenProject(runtime: AppRuntime): Promise<void> {
   const workspace = runtime.workspace.capture(current.id);
   runtime.store.replaceDocument(copy, 'Duplicate project');
   const attachments = getImportedBodies();
+  const imageAttachments = getLiveImageAttachments(current);
   setImportedBodies(attachments);
   await runtime.storage.saveProject(copy);
   if (workspace) await runtime.storage.writeWorkspace(copy.id, workspace);
@@ -65,6 +69,10 @@ export async function duplicateOpenProject(runtime: AppRuntime): Promise<void> {
       record.sourceBytes,
     );
   }
+  for (const [path, bytes] of Object.entries(imageAttachments)) {
+    await runtime.storage.writeAttachment(copy.id, path, bytes);
+  }
+  await reloadProjectImages(runtime.storage, copy);
 }
 
 export async function deleteOpenProject(runtime: AppRuntime): Promise<void> {
@@ -75,6 +83,7 @@ export async function deleteOpenProject(runtime: AppRuntime): Promise<void> {
   runtime.workspace.requestRestore(next.id, createDefaultWorkspace());
   runtime.store.replaceDocument(next, 'New project');
   setImportedBodies([]);
+  clearImageRegistry();
   await runtime.storage.saveProject(next);
 }
 
@@ -92,6 +101,7 @@ export async function openStoredProject(runtime: AppRuntime, projectId: NodeId):
   );
   runtime.store.replaceDocument(stored.document, 'Open project');
   await reloadAttachments(runtime, stored.document);
+  await reloadProjectImages(runtime.storage, stored.document);
 }
 
 export async function restoreSnapshot(runtime: AppRuntime, snapshotId: string): Promise<void> {
@@ -108,6 +118,7 @@ export async function restoreSnapshot(runtime: AppRuntime, snapshotId: string): 
   runtime.store.replaceDocument(snapshot.document, 'Restore snapshot');
   await runtime.storage.saveProject(snapshot.document);
   await reloadAttachments(runtime, snapshot.document);
+  await reloadProjectImages(runtime.storage, snapshot.document);
 }
 
 async function reloadAttachments(runtime: AppRuntime, doc: ProjectDocument): Promise<void> {
