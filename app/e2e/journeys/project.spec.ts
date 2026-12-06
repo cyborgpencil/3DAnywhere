@@ -319,4 +319,143 @@ test.describe('Project / Copy (frames mt-04, mt-05)', () => {
       await driver.dispose();
     }
   });
+
+  test('mouse: planar face Project links tagged edges that follow depth edits, while curved face/edge copy with reason note', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse journey.');
+    test.setTimeout(120_000);
+    const driver = await createInputDriver(page, testInfo);
+    const harness = await newSketchOverGhostBody(page, driver, 'xz');
+    await page.getByTestId('outliner-close').click();
+    await expect(page.getByTestId('outliner-panel')).toHaveCount(0);
+
+    // Pick Faces on the box's front planar face: links all 4 straight tagged edges cleanly.
+    await page.keyboard.press('Shift+P');
+    await expect(page.getByTestId('project-panel')).toBeVisible();
+    await page.getByTestId('project-pick-faces').click();
+    const xzCenter = await resolveCanvasPoint(page, { dx: 60, dy: 20 });
+    await page.mouse.click(xzCenter.x, xzCenter.y);
+    await expect(page.getByTestId('project-summary')).toContainText('1 face');
+    await expect(page.getByTestId('project-summary')).toContainText('4 linked');
+    await expect(page.getByTestId('project-note')).toHaveCount(0);
+    await expect(page.getByTestId('project-overlay')).toHaveAttribute('data-segment-count', '4');
+    await page.screenshot({ path: testInfo.outputPath('mt-04-faces-link-built.png') });
+
+    await page.getByTestId('project-apply').click();
+    await expect(page.getByTestId('project-panel')).toHaveCount(0);
+    const refLines = page.locator('g[data-reference="true"][data-entity-kind="line"]');
+    await expect(refLines).toHaveCount(4);
+
+    // Edit Extrude 1 depth 10 -> 20 mm and verify the planar-face linked lines follow to 20 mm.
+    const docBeforeEdit = await harness.readDocument();
+    const comp = docBeforeEdit.nodes[docBeforeEdit.activeComponentId];
+    const extrudeId = comp?.kind === 'component' ? (comp.features[0]?.id ?? '') : '';
+    await page.getByTestId('mode-dropdown').click();
+    await page.getByTestId('mode-part').click();
+    await page.getByTestId('rail-features').click();
+    await expect(page.getByTestId('features-panel')).toBeVisible();
+    await page.getByTestId(`timeline-edit-${extrudeId}`).click();
+    await expect(page.getByTestId('extrude-panel')).toBeVisible();
+    await page.getByTestId('extrude-distance').click();
+    await page.keyboard.type('20');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+
+    await page.getByTestId('mode-dropdown').click();
+    await page.getByTestId('mode-sketch').click();
+    await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
+    await expect
+      .poll(async () => {
+        const sk = lastSketch(await harness.readDocument());
+        const ptYs = linesOf(sk)
+          .filter((l) => l.reference === true)
+          .flatMap((l) => [sk.entities[l.startPointId], sk.entities[l.endPointId]])
+          .map((e) => (e?.kind === 'point' ? Math.abs(e.yMm) : 0));
+        return Math.max(...ptYs);
+      })
+      .toBeCloseTo(20, 1);
+    await page.screenshot({ path: testInfo.outputPath('mt-05-faces-linked-built.png') });
+
+    // Create a second cylinder body (circle on XY extruded New) to test curved face/edge Copy fallback.
+    await page.getByTestId('bottom-tab-add').click();
+    await page.getByTestId('new-sketch-plane-xy').click();
+    await expect(page.getByTestId('new-sketch-panel')).toHaveCount(0);
+    await page.getByTestId('rail-tool-sketch.circle').click();
+    await expect(page.getByTestId('tool-popup')).toBeVisible();
+    await driver.tap({ dx: -120, dy: -40 });
+    await driver.tap({ dx: -60, dy: -40 });
+    await page.getByTestId('tool-popup-apply').click();
+    await page.getByTestId('rail-tool-sketch.circle').click();
+    await page.getByTestId('mode-dropdown').click();
+    await page.getByTestId('mode-part').click();
+    await page.getByTestId('rail-part-extrude').click();
+    await expect(page.getByTestId('extrude-panel')).toBeVisible();
+    await page.getByTestId('extrude-op-new').click();
+    await page.getByTestId('extrude-apply').click();
+    await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+    await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-solid-count', '2', {
+      timeout: 60_000,
+    });
+
+    // Open an XZ sketch, unhide the cylinder body, and pick its curved cylindrical face in Faces mode.
+    await page.getByTestId('bottom-tab-add').click();
+    await page.getByTestId('new-sketch-plane-xz').click();
+    await expect(page.getByTestId('new-sketch-panel')).toHaveCount(0);
+    await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
+    await page.getByTestId('rail-pull-right').click();
+    await expect(page.getByTestId('outliner-panel')).toBeVisible();
+    const cylBodyId = childIds(await harness.readDocument(), 'body')[1] ?? '';
+    await page.getByTestId(`outliner-vis-${cylBodyId}`).click();
+    await page.getByTestId('outliner-close').click();
+    await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-ghost-solids', '1');
+
+    await page.keyboard.press('Shift+P');
+    await page.getByTestId('project-pick-faces').click();
+    const cylSideAt = await resolveCanvasPoint(page, { dx: -120, dy: 20 });
+    await page.mouse.click(cylSideAt.x, cylSideAt.y);
+    await expect(page.getByTestId('project-summary')).toContainText('copied');
+    await expect(page.getByTestId('project-note')).toContainText(
+      'curved face copied (non-planar faces have no stable tag)',
+    );
+    await page.screenshot({ path: testInfo.outputPath('mt-17-curved-face-copy-built.png') });
+
+    // Switch to Body pick on the cylinder -> curved edges copied with untagged curved reason note.
+    await page.getByTestId('project-pick-body').click();
+    await page.mouse.click(cylSideAt.x, cylSideAt.y);
+    await expect(page.getByTestId('project-summary')).toContainText('copied');
+    await expect(page.getByTestId('project-note')).toContainText(
+      'curved kernel faces are untagged',
+    );
+    await page.getByTestId('project-apply').click();
+    await expect(page.getByTestId('project-panel')).toHaveCount(0);
+    const afterCylCopy = lastSketch(await harness.readDocument());
+    expect(linesOf(afterCylCopy).some((l) => !l.reference)).toBe(true);
+  });
+
+  test('touch: Faces pick in Project shows linked count inside ProjectPanel', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'inner-screen-touch', 'Inner-screen touch journey.');
+    test.setTimeout(600_000);
+    const driver = await createInputDriver(page, testInfo);
+    try {
+      await newSketchOverGhostBody(page, driver, 'xz');
+      await page.getByTestId('outliner-close').click();
+      await expect(page.getByTestId('outliner-panel')).toHaveCount(0);
+
+      await page.getByTestId('rail-project').click();
+      await expect(page.getByTestId('project-panel')).toBeVisible();
+      await page.getByTestId('project-pick-faces').click();
+      await driver.tap({ dx: 60, dy: 20 });
+      await expect(page.getByTestId('project-summary')).toContainText('1 face');
+      await expect(page.getByTestId('project-summary')).toContainText('4 linked');
+      await page.getByTestId('project-apply').click();
+      await expect(page.locator('g[data-reference="true"][data-entity-kind="line"]')).toHaveCount(
+        4,
+      );
+    } finally {
+      await driver.dispose();
+    }
+  });
 });

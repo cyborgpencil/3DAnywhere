@@ -6,7 +6,12 @@ import type { BodyMeshView } from '../model/rebuildController';
 import { createOverlayProjector } from '../overlayProjector';
 import { getActivePlaneFrame } from '../sketchProjection';
 import { useLazyFeatureModule, type LazyFeatureLoader } from './artworkSessionHelpers';
-import { computeProjection, projectSummary, type ProjectDraft } from './projectCompute';
+import {
+  computeProjection,
+  projectNoteFor,
+  projectSummary,
+  type ProjectDraft,
+} from './projectCompute';
 import {
   getLoadedProjectFeature,
   loadProjectFeature,
@@ -33,24 +38,6 @@ const projectLoader: LazyFeatureLoader<ProjectFeatureModule> = {
   load: loadProjectFeature,
   getLoaded: getLoadedProjectFeature,
 };
-
-function noteFor(
-  props: LazyProjectChromeProps,
-  geometry: { readonly skipped: number; readonly segments: readonly { readonly ref: unknown }[] },
-): string | null {
-  if (!props.hasGhostBodies) return 'Turn on a body\u2019s eye in the Outliner, then pick from it.';
-  if (geometry.skipped > 0) {
-    const n = geometry.skipped;
-    return `${String(n)} ${n === 1 ? 'edge stands' : 'edges stand'} square to the plane and ${n === 1 ? 'is' : 'are'} skipped.`;
-  }
-  if (props.draft.result === 'link') {
-    const loose = geometry.segments.filter((s) => s.ref === null).length;
-    if (loose > 0) {
-      return `${String(loose)} ${loose === 1 ? 'line has' : 'lines have'} no straight edge to follow and will be copied.`;
-    }
-  }
-  return null;
-}
 
 /** Loads the lazy Project chunk on demand and renders the projected preview and the card. */
 export function LazyProjectChrome(props: LazyProjectChromeProps): ReactElement | null {
@@ -88,8 +75,8 @@ export function LazyProjectChrome(props: LazyProjectChromeProps): ReactElement |
         sketchName={sketch.name}
         pick={draft.pick}
         result={draft.result}
-        summary={projectSummary(draft, sketch, props.bodyName)}
-        note={noteFor(props, geometry)}
+        summary={projectSummary(draft, sketch, props.bodyName, geometry)}
+        note={projectNoteFor(props.hasGhostBodies, props.draft.result, geometry)}
         canApply={canApply}
         disabledReason={
           draft.picks.length === 0

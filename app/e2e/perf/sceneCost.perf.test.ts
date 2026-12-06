@@ -6,13 +6,17 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { Scene } from 'three';
 import { describe, expect, it } from 'vitest';
-import type { CameraState } from '@3da/core';
+import type { CameraState, EdgeRef, NodeId, SketchEntity, SketchNode } from '@3da/core';
 import {
   addWorldSolids,
   boxSelectWorldSolids,
   pickWorldSolid,
   type WorldSolidMesh,
 } from '@3da/render';
+import {
+  planProjectionSync,
+  type ProjectBody,
+} from '../../packages/features/sketch-on-face/src/projectEdges';
 import { PERF_TRIANGLE_COUNTS, makeSphereMesh } from './meshFixture';
 
 const VIEWPORT = { width: 1280, height: 720 } as const;
@@ -46,6 +50,84 @@ function solidOf(triangles: number): WorldSolidMesh {
   return { handleId: 'perf', featureId: null, mesh };
 }
 
+function makeLinkedProjectionFixture(count: number): {
+  readonly sketch: SketchNode;
+  readonly body: ProjectBody;
+} {
+  const entities: Record<NodeId, SketchEntity> = {};
+  const edgePositions = new Float32Array(count * 6);
+  const edgeGroups: { start: number; count: number; edgeId: number; ref: EdgeRef }[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const ref: EdgeRef = { featureId: 'ex1', roleA: 'cap:end', roleB: `side:e-${String(i)}` };
+    const y = i * 2;
+    const p0: NodeId = `p0-${String(i)}`;
+    const p1: NodeId = `p1-${String(i)}`;
+    const lId: NodeId = `l-${String(i)}`;
+    entities[p0] = {
+      id: p0,
+      kind: 'point',
+      xMm: 0,
+      yMm: y,
+      construction: false,
+      reference: true,
+      projectedFrom: { ref },
+    };
+    entities[p1] = {
+      id: p1,
+      kind: 'point',
+      xMm: 10,
+      yMm: y,
+      construction: false,
+      reference: true,
+      projectedFrom: { ref },
+    };
+    entities[lId] = {
+      id: lId,
+      kind: 'line',
+      startPointId: p0,
+      endPointId: p1,
+      construction: false,
+      reference: true,
+      projectedFrom: { ref },
+    };
+    const base = i * 6;
+    edgePositions[base] = 2;
+    edgePositions[base + 1] = y;
+    edgePositions[base + 2] = 0;
+    edgePositions[base + 3] = 12;
+    edgePositions[base + 4] = y;
+    edgePositions[base + 5] = 0;
+    edgeGroups.push({ start: i * 2, count: 2, edgeId: i + 1, ref });
+  }
+  const sketch = {
+    id: 'sk-perf',
+    kind: 'sketch',
+    name: 'Sketch Perf',
+    planeId: 'xy',
+    entities,
+    dimensions: {},
+    constraints: {},
+  } as unknown as SketchNode;
+  const body: ProjectBody = {
+    handleId: 'b-perf',
+    featureId: 'ex1',
+    mesh: {
+      positionsMm: new Float32Array(0),
+      indices: new Uint32Array(0),
+      triangleCount: 0,
+      edgePositionsMm: edgePositions,
+      edgeGroups,
+    },
+  };
+  return { sketch, body };
+}
+
+const XY_PLANE = {
+  originMm: { x: 0, y: 0, z: 0 },
+  normal: { x: 0, y: 0, z: 1 },
+  xAxis: { x: 1, y: 0, z: 0 },
+} as const;
+
 describe('perf fixtures (numbers only)', () => {
   it('records scene rebuild, pick and box-select cost', () => {
     HTMLCanvasElement.prototype.getContext = (): null => null; // jsdom has no 2D canvas
@@ -77,14 +159,20 @@ describe('perf fixtures (numbers only)', () => {
         }),
       };
     });
+    const syncFixture = makeLinkedProjectionFixture(200);
+    const projectionSync200Ms = timeMs(5, () => {
+      planProjectionSync(syncFixture.sketch, [syncFixture.body], XY_PLANE);
+    });
     mkdirSync('perf-results', { recursive: true });
     writeFileSync(
       'perf-results/fixtures.json',
-      `${JSON.stringify({ note: 'CPU only, no GPU upload; numbers are recorded, not enforced', rows }, null, 2)}\n`,
+      `${JSON.stringify({ note: 'CPU only, no GPU upload; numbers are recorded, not enforced', rows, projectionSync200Ms }, null, 2)}\n`,
     );
     for (const row of rows) {
       process.stdout.write(`perf ${JSON.stringify(row)}\n`);
       expect(row.sceneRebuildCpuMs).toBeGreaterThan(0);
     }
+    process.stdout.write(`perf ${JSON.stringify({ projectionSync200Ms })}\n`);
+    expect(projectionSync200Ms).toBeGreaterThan(0);
   });
 });

@@ -192,3 +192,143 @@ function shifted(body: ProjectBody, dx: number): ProjectBody {
   for (let i = 0; i < pos.length; i += 3) pos[i] = (pos[i] ?? 0) + dx;
   return { ...body, mesh: { ...body.mesh, edgePositionsMm: pos } };
 }
+
+function boxWithFacesBody(options?: { readonly curvedHole?: boolean }): ProjectBody {
+  // Top face z = 5: corners (0,0,5), (20,0,5), (20,10,5), (0,10,5) -> 2 triangles
+  // Bottom/curved test face z = 0: 4 corners -> 2 triangles
+  const verts = [0, 0, 5, 20, 0, 5, 20, 10, 5, 0, 10, 5, 0, 0, 0, 20, 0, 0, 20, 10, 0, 0, 10, 0];
+  const indices = [0, 1, 2, 0, 2, 3];
+  const base = boxBody();
+  const edgeFlat = Array.from(base.mesh.edgePositionsMm ?? []);
+  const edgeGroups = [...(base.mesh.edgeGroups ?? [])];
+  let face200Start = 2;
+  if (options?.curvedHole) {
+    const startVert = edgeFlat.length / 3;
+    const segments = 8;
+    for (let i = 0; i < segments; i += 1) {
+      const a0 = (i / segments) * Math.PI * 2;
+      const a1 = ((i + 1) / segments) * Math.PI * 2;
+      const p0 = [10 + Math.cos(a0) * 3, 5 + Math.sin(a0) * 3, 5] as const;
+      const p1 = [10 + Math.cos(a1) * 3, 5 + Math.sin(a1) * 3, 5] as const;
+      edgeFlat.push(...p0, ...p1);
+    }
+    edgeGroups.push({ start: startVert, count: segments * 2, edgeId: 99 });
+    const baseV = verts.length / 3;
+    for (let i = 0; i < segments; i += 1) {
+      const a = (i / segments) * Math.PI * 2;
+      verts.push(10 + Math.cos(a) * 3, 5 + Math.sin(a) * 3, 5);
+    }
+    indices.push(baseV, baseV + 1, baseV + 2);
+    face200Start = 3;
+  }
+  indices.push(4, 5, 6, 4, 6, 7);
+  return {
+    ...base,
+    mesh: {
+      ...base.mesh,
+      positionsMm: new Float32Array(verts),
+      indices: new Uint32Array(indices),
+      triangleCount: indices.length / 3,
+      faceGroups: [
+        {
+          start: 0,
+          count: options?.curvedHole ? 3 : 2,
+          faceId: 100,
+          planar: true,
+          role: 'cap:end',
+        },
+        { start: face200Start, count: 2, faceId: 200, planar: false },
+      ],
+      edgePositionsMm: new Float32Array(edgeFlat),
+      edgeGroups,
+    },
+  };
+}
+
+describe('Project: planar face linking & curved fallback reasons', () => {
+  it('links straight tagged boundary edges when picking a planar face', () => {
+    const body = boxWithFacesBody();
+    const source = expandPicks([{ kind: 'face', handleId: 'body-1', faceId: 100 }], [body]);
+    const geom = projectSource(source, XY);
+    const built = buildProjectEntities(geom, 'link', nextId);
+    expect(built.linked).toBe(4);
+    expect(built.copied).toBe(0);
+    expect(geom.copyReasons).toEqual({ curvedEdges: 0, curvedFaces: 0, untaggedSegments: 0 });
+  });
+
+  it('links tagged straight edges and copies untagged curved chords on the same planar face', () => {
+    const body = boxWithFacesBody({ curvedHole: true });
+    const geom = projectSource(
+      expandPicks([{ kind: 'face', handleId: 'body-1', faceId: 100 }], [body]),
+      XY,
+    );
+    const built = buildProjectEntities(geom, 'link', nextId);
+    expect(built.linked).toBe(4);
+    expect(built.copied).toBeGreaterThan(0);
+    expect(geom.copyReasons.curvedEdges).toBe(1);
+    expect(geom.copyReasons.curvedFaces).toBe(0);
+  });
+
+  it('keeps a non-planar (curved) face as Copy and records curvedFaces reason', () => {
+    const body = boxWithFacesBody();
+    const geom = projectSource(
+      expandPicks([{ kind: 'face', handleId: 'body-1', faceId: 200 }], [body]),
+      XY,
+    );
+    const built = buildProjectEntities(geom, 'link', nextId);
+    expect(built.linked).toBe(0);
+    expect(built.copied).toBe(4);
+    expect(geom.copyReasons).toEqual({ curvedEdges: 0, curvedFaces: 1, untaggedSegments: 0 });
+  });
+
+  it('counts a curved multi-segment edge once in copyReasons and distinct from untagged straight seams', () => {
+    const body = boxWithFacesBody({ curvedHole: true });
+    const curvedGeom = projectSource(
+      expandPicks([{ kind: 'edge', handleId: 'body-1', edgeId: 99 }], [body]),
+      XY,
+    );
+    expect(curvedGeom.segments.every((s) => s.ref === null)).toBe(true);
+    expect(curvedGeom.copyReasons.curvedEdges).toBe(1);
+
+    const untaggedGeom = projectSource(
+      expandPicks([{ kind: 'edge', handleId: 'body-1', edgeId: 0 }], [boxBody(0, false)]),
+      XY,
+    );
+    expect(untaggedGeom.copyReasons).toEqual({
+      curvedEdges: 0,
+      curvedFaces: 0,
+      untaggedSegments: 1,
+    });
+  });
+
+  it('linked planar-face lines follow rebuilds and turn stale when a face edge disappears', () => {
+    const body = boxWithFacesBody();
+    const geom = projectSource(
+      expandPicks([{ kind: 'face', handleId: 'body-1', faceId: 100 }], [body]),
+      XY,
+    );
+    const built = buildProjectEntities(geom, 'link', nextId);
+    const sketch = {
+      id: 's-face',
+      kind: 'sketch',
+      name: 'Sketch 2',
+      planeId: 'xy',
+      entities: Object.fromEntries(built.entities.map((e) => [e.id, e])),
+      dimensions: {},
+      constraints: {},
+    } as unknown as SketchNode;
+    const planMove = planProjectionSync(sketch, [shifted(body, 5)], XY);
+    expect(planMove?.flags).toEqual([]);
+    expect(planMove?.moves.length).toBeGreaterThan(0);
+
+    const reducedBody: ProjectBody = {
+      ...body,
+      mesh: {
+        ...body.mesh,
+        edgeGroups: (body.mesh.edgeGroups ?? []).filter((g) => g.edgeId !== 4),
+      },
+    };
+    const planStale = planProjectionSync(sketch, [reducedBody], XY);
+    expect(planStale?.flags.filter((f) => f.stale)).toHaveLength(3); // 1 line + 2 points
+  });
+});

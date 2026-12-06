@@ -49,10 +49,17 @@ export type ProjectBody = PickedSolidMesh & {
 
 export type WorldSegment = { readonly a: Vec3; readonly b: Vec3; readonly ref: EdgeRef | null };
 
+export type ProjectCopyReasons = {
+  readonly curvedEdges: number;
+  readonly curvedFaces: number;
+  readonly untaggedSegments: number;
+};
+
 /** The picked elements as world segments and loose points. */
 export type ProjectSource = {
   readonly segments: readonly WorldSegment[];
   readonly vertices: readonly Vec3[];
+  readonly copyReasons?: ProjectCopyReasons | undefined;
 };
 
 export type ProjectedSegment = {
@@ -69,6 +76,8 @@ export type ProjectedGeometry = {
   readonly strayPoints: readonly Vec2Mm[];
   /** Segments dropped because the edge stands square to the sketch plane (it projects to a point). */
   readonly skipped: number;
+  /** Why some segments fall back to Copy under Link mode (curved faces/edges or untagged seams). */
+  readonly copyReasons: ProjectCopyReasons;
 };
 
 const WELD_MM = 1e-3;
@@ -118,6 +127,107 @@ function edgeSegments(body: ProjectBody, edgeId: number): readonly WorldSegment[
   return out;
 }
 
+function quantKey3D(p: Vec3): string {
+  return `${String(Math.round(p.x / WELD_MM))}:${String(Math.round(p.y / WELD_MM))}:${String(Math.round(p.z / WELD_MM))}`;
+}
+
+function quantSegKey3D(a: Vec3, b: Vec3): string {
+  const ka = quantKey3D(a);
+  const kb = quantKey3D(b);
+  return ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
+}
+
+type BodyEdgeIndex = {
+  readonly straightTaggedByKey: ReadonlyMap<string, EdgeRef>;
+  readonly curvedEdgeByChordKey: ReadonlyMap<string, number>;
+};
+
+function indexBodyEdges(body: ProjectBody): BodyEdgeIndex {
+  const pos = body.mesh.edgePositionsMm;
+  const straightTaggedByKey = new Map<string, EdgeRef>();
+  const curvedEdgeByChordKey = new Map<string, number>();
+  if (!pos) return { straightTaggedByKey, curvedEdgeByChordKey };
+  for (const group of body.mesh.edgeGroups ?? []) {
+    const pairs = Math.floor(group.count / 2);
+    if (pairs === 1 && group.ref) {
+      const i0 = group.start * 3;
+      const a: Vec3 = { x: pos[i0] ?? 0, y: pos[i0 + 1] ?? 0, z: pos[i0 + 2] ?? 0 };
+      const b: Vec3 = { x: pos[i0 + 3] ?? 0, y: pos[i0 + 4] ?? 0, z: pos[i0 + 5] ?? 0 };
+      straightTaggedByKey.set(quantSegKey3D(a, b), canonicalizeEdgeRef(group.ref));
+    } else if (pairs > 1) {
+      for (let i = 0; i + 1 < group.count; i += 2) {
+        const i0 = (group.start + i) * 3;
+        const a: Vec3 = { x: pos[i0] ?? 0, y: pos[i0 + 1] ?? 0, z: pos[i0 + 2] ?? 0 };
+        const b: Vec3 = { x: pos[i0 + 3] ?? 0, y: pos[i0 + 4] ?? 0, z: pos[i0 + 5] ?? 0 };
+        curvedEdgeByChordKey.set(quantSegKey3D(a, b), group.edgeId);
+      }
+    }
+  }
+  return { straightTaggedByKey, curvedEdgeByChordKey };
+}
+
+type ExpandReasonState = {
+  readonly curvedEdgeKeys: Set<string>;
+  curvedFaces: number;
+  untaggedSegments: number;
+};
+
+function pushEdgeSegments(
+  body: ProjectBody,
+  edgeId: number,
+  segments: WorldSegment[],
+  state: ExpandReasonState,
+): void {
+  const group = body.mesh.edgeGroups?.find((g) => g.edgeId === edgeId);
+  if (!group) return;
+  const segs = edgeSegments(body, edgeId);
+  segments.push(...segs);
+  const pairs = Math.floor(group.count / 2);
+  if (pairs > 1) {
+    state.curvedEdgeKeys.add(`${body.handleId}:${String(group.edgeId)}`);
+  } else if (pairs === 1 && !group.ref) {
+    state.untaggedSegments += 1;
+  }
+}
+
+function pushFaceBoundarySegments(
+  body: ProjectBody,
+  faceId: number,
+  segments: WorldSegment[],
+  state: ExpandReasonState,
+  edgeIndexCache: Map<string, BodyEdgeIndex>,
+): void {
+  const faceGroup = body.mesh.faceGroups?.find((g) => g.faceId === faceId);
+  const boundary = extractFaceBoundarySegments(body, faceId);
+  if (faceGroup?.planar === false) {
+    state.curvedFaces += 1;
+    for (const seg of boundary) {
+      segments.push({ a: seg.a, b: seg.b, ref: null });
+    }
+    return;
+  }
+  let idx = edgeIndexCache.get(body.handleId);
+  if (!idx) {
+    idx = indexBodyEdges(body);
+    edgeIndexCache.set(body.handleId, idx);
+  }
+  for (const seg of boundary) {
+    const key = quantSegKey3D(seg.a, seg.b);
+    const ref = idx.straightTaggedByKey.get(key) ?? null;
+    if (ref !== null) {
+      segments.push({ a: seg.a, b: seg.b, ref });
+      continue;
+    }
+    const curvedId = idx.curvedEdgeByChordKey.get(key);
+    if (curvedId !== undefined) {
+      state.curvedEdgeKeys.add(`${body.handleId}:${String(curvedId)}`);
+    } else {
+      state.untaggedSegments += 1;
+    }
+    segments.push({ a: seg.a, b: seg.b, ref: null });
+  }
+}
+
 /** Expands the picks into world segments and points (a face gives its outline, a body all edges). */
 export function expandPicks(
   picks: readonly ProjectPickItem[],
@@ -125,21 +235,36 @@ export function expandPicks(
 ): ProjectSource {
   const segments: WorldSegment[] = [];
   const vertices: Vec3[] = [];
+  const state: ExpandReasonState = {
+    curvedEdgeKeys: new Set<string>(),
+    curvedFaces: 0,
+    untaggedSegments: 0,
+  };
+  const edgeIndexCache = new Map<string, BodyEdgeIndex>();
   for (const pick of picks) {
     const body = bodies.find((b) => b.handleId === pick.handleId);
     if (!body) continue;
-    if (pick.kind === 'edge') segments.push(...edgeSegments(body, pick.edgeId));
-    else if (pick.kind === 'body') {
+    if (pick.kind === 'edge') {
+      pushEdgeSegments(body, pick.edgeId, segments, state);
+    } else if (pick.kind === 'body') {
       for (const group of body.mesh.edgeGroups ?? []) {
-        segments.push(...edgeSegments(body, group.edgeId));
+        pushEdgeSegments(body, group.edgeId, segments, state);
       }
     } else if (pick.kind === 'face') {
-      for (const seg of extractFaceBoundarySegments(body, pick.faceId)) {
-        segments.push({ a: seg.a, b: seg.b, ref: null });
-      }
-    } else vertices.push(pick.pointMm);
+      pushFaceBoundarySegments(body, pick.faceId, segments, state, edgeIndexCache);
+    } else {
+      vertices.push(pick.pointMm);
+    }
   }
-  return { segments, vertices };
+  return {
+    segments,
+    vertices,
+    copyReasons: {
+      curvedEdges: state.curvedEdgeKeys.size,
+      curvedFaces: state.curvedFaces,
+      untaggedSegments: state.untaggedSegments,
+    },
+  };
 }
 
 function weldKey(p: Vec2Mm): string {
@@ -187,7 +312,13 @@ export function projectSource(source: ProjectSource, plane: FacePlane): Projecte
     if (index.has(weldKey(p)) || stray.some((s) => weldKey(s) === weldKey(p))) continue;
     stray.push(p);
   }
-  return { points, segments, strayPoints: stray, skipped };
+  return {
+    points,
+    segments,
+    strayPoints: stray,
+    skipped,
+    copyReasons: source.copyReasons ?? { curvedEdges: 0, curvedFaces: 0, untaggedSegments: 0 },
+  };
 }
 
 export type ProjectEntities = {
