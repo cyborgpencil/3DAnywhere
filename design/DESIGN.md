@@ -408,9 +408,10 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
 | Shift+C                | Chamfer (Part mode)                                                             |
 | Shift+P                | Project (Sketch mode; plain `P` stays Ortho / Persp)                            |
 
-- **Keys for the planned sketch tools (RESOLVED 2026-12-06):** `T` Trim and `S` Spline (Sketch mode) are taken when those tools are built; Polygon, Ellipse, Mirror and Offset have no single key (flyout and command search). The table above lists a key only once its tool exists.
+- **Keys for the planned sketch tools (RESOLVED 2026-12-06):** `T` Trim and `S` Spline (Sketch mode) are taken when those tools are built (`Alt+M` for Mesh Merge, `Shift+A` for Mesh Add primitive); Polygon, Ellipse, Mirror and Offset have no single key (flyout and command search). The table above lists a key only once its tool exists.
+- **Shortcut help (`design/shortcuts`, frame `short-01-help`):** `?`, `Shift+/`, or `F1` opens the four-column shortcut overlay covering the §14 map plus planned keys tagged `planned` until built; `Esc` closes. Phase 1 uses one non-remappable map, so `short-02-conflict-note` is skipped (`SC1`).
 - **Desktop SVG shortcuts (guess, 2026-12-01):** `Ctrl+I` imports an SVG into the active sketch, or a new XY sketch when none is active or Extrude is open. `Ctrl+Shift+E` exports the active sketch, or the Outliner selection when that is a sketch. Plain `E` stays Extrude. These two shortcuts and their menu rows are desktop only. Details are in §15.
-- **Command search:** a box that filters tools and commands by name. It opens from `/` or `Ctrl+K` and from **Settings**. Arrow keys move the highlight; Enter runs the highlighted command; Escape closes the box.
+- **Command search (`design/command-search`, frames `cmd-01-search`, `cmd-02-search-results-disabled`):** a box that filters tools and commands by name, pinning up to 3 session-only `RECENT` commands when empty. It opens from `/` or `Ctrl+K` and from **Settings**. Arrow keys move the highlight; Enter runs the highlighted enabled command; disabled and coming-soon commands stay visible with their shortcut badge and disabled reason (`Needs 2 solid bodies`, `Coming soon`, etc.) and cannot be executed; empty queries show `"No matching commands"`; Escape closes the box.
 
 ### stylus
 
@@ -545,6 +546,13 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
   - **AP5 (Entry points):** New sketch `+` picker (`Add plane…`), Outliner `+ Plane` action, and Command search (`Add plane`); no rail button.
   - **AP6 (Move):** Existing `Move` (`G`) moves construction planes and keeps/updates their pose cleanly.
   - **AP7 (No export):** Construction planes are visual/sketching aids only and never export (SVG, STL, 3MF, STEP, G-code).
+
+- **Shortcuts and Command search guesses (2026-12-06; RESOLVED by the project agent under the owner's self-approve rule; frames `design/shortcuts/` `short-01-help` and `design/command-search/` `cmd-01`, `cmd-02`):**
+  - **SC1 (No key remapping):** Phase 1 uses the single non-remappable `DEFAULT_KEYMAP` (§14), so `short-02-conflict-note` is skipped; build-time manifest checks prevent key collisions.
+  - **SC2 (Planned keys in help):** `short-01-help` displays built §14 bindings alongside the resolved planned tool keys (`S` Spline in Sketch, `T` Trim, `Alt+M` Mesh Merge, `Shift+A` Mesh Add primitive) tagged `planned`; runtime keys stay unbound until each tool ships.
+  - **SC3 (Recent commands):** When the query is empty, Command search pins up to 3 recently executed commands under `RECENT` (session-only in memory, never saved in `.3da`).
+  - **SC4 (Disabled commands with reasons):** Context-disabled and coming-soon commands remain searchable with their shortcut badge and disabled reason (`Needs 2 solid bodies`, `Select a body in Part mode`, `Coming soon`); `Enter` or click on a disabled row keeps the palette open without running it.
+  - **SC5 (Empty state):** Unmatched queries display `"No matching commands"` inside the palette while keeping focus on the search input.
 
 - **Wider SVG export guesses (2026-12-05, built; frame `svg-wider-03`):**
   - Sketches on faces or offset planes export in their own 2D sketch coordinates (`xMm, yMm`, Y flipped to SVG down) rather than projecting 3D planes, keeping 2D profiles undistorted for laser/vector workflows.
