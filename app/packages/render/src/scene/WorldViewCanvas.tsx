@@ -6,6 +6,7 @@ import { PerspectiveCamera, Scene, WebGLRenderer, type Camera } from 'three';
 import { createMatchedThreeCamera, syncThreeCamera } from '../camera/syncThreeCamera';
 import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
 import { createRetainedWorldScene, type RetainedWorldScene } from './retainedWorldScene';
+import type { WorldPlanePreview } from './planePreview';
 import { toolPreviewExtent, type ToolPreviewSpec } from './toolPreviewSolids';
 import { configureWorldRenderer, studioBackground } from './worldLook';
 import type { ModelSelectionRef, WorldSolidMesh } from './worldSolids';
@@ -55,6 +56,7 @@ export type WorldViewCanvasProps = {
   readonly points: readonly WorldPointMark[];
   readonly solids?: readonly WorldSolidMesh[] | undefined;
   readonly toolPreview?: ToolPreviewSpec | null | undefined;
+  readonly previewPlanes?: readonly WorldPlanePreview[] | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
   readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
   readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
@@ -127,6 +129,10 @@ export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
   }, [props]);
 
   const previewExtent = useMemo(() => toolPreviewExtent(props.toolPreview), [props.toolPreview]);
+  const previewOffset = props.toolPreview?.offsetMm;
+  const previewOffsetAttr = previewOffset
+    ? `${previewOffset.x.toFixed(1)},${previewOffset.y.toFixed(1)},${previewOffset.z.toFixed(1)}`
+    : '';
 
   return (
     <canvas
@@ -142,6 +148,8 @@ export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
       data-tool-preview={props.toolPreview?.tone ?? 'none'}
       data-tool-preview-meshes={props.toolPreview?.meshes.length ?? 0}
       data-tool-preview-extent={previewExtent}
+      data-tool-preview-offset={previewOffsetAttr}
+      data-preview-planes={props.previewPlanes?.length ?? 0}
       data-select-mode={props.selectMode ?? 'body'}
       data-hover-kind={props.hoveredSolids?.[0]?.kind ?? ''}
       data-selected-count={props.selectedSolids?.length ?? 0}

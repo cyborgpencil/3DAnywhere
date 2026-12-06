@@ -15,9 +15,25 @@ describe('externalToolPreviewStore', () => {
     store.set({ editingFeatureId: 'split-1', tone: 'add' });
     expect(listener).toHaveBeenCalledTimes(2);
     expect(store.get()).toEqual({ editingFeatureId: 'split-1', tone: 'add' });
+    const meshes = [
+      {
+        mesh: {
+          positionsMm: new Float32Array(0),
+          normals: new Float32Array(0),
+          indices: new Uint32Array(0),
+          triangleCount: 0,
+        },
+      },
+    ];
+    store.set({ editingFeatureId: null, tone: 'add', meshes, offsetMm: { x: 10, y: 0, z: 0 } });
+    expect(listener).toHaveBeenCalledTimes(3);
+    store.set({ editingFeatureId: null, tone: 'add', meshes, offsetMm: { x: 10, y: 0, z: 0 } });
+    expect(listener).toHaveBeenCalledTimes(3);
+    store.set({ editingFeatureId: null, tone: 'add', meshes, offsetMm: { x: 12, y: 0, z: 0 } });
+    expect(listener).toHaveBeenCalledTimes(4);
     off();
     store.set(null);
-    expect(listener).toHaveBeenCalledTimes(2);
+    expect(listener).toHaveBeenCalledTimes(4);
     expect(store.get()).toBeNull();
   });
 });

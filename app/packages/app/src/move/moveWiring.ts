@@ -8,6 +8,23 @@ import type { useSketchAuxTools } from '../sketchAux';
 import type { useNumberPadControls } from '../useSketchNumberPad';
 import { useMoveSession, type MoveSession } from './useMoveSession';
 
+/**
+ * One Move entry point: with solids selected in Part / 3D view (no active sketch) `G` / rail Move
+ * opens the 3D gizmo; anything else opens the Move card. Both commit through `applyMoveDelta`.
+ */
+export function routeMoveStart(modelUi: ModelWorkspace, move: MoveSession): void {
+  if (modelUi.moveGizmo.open) {
+    modelUi.moveGizmo.cancelMove();
+    return;
+  }
+  if (move.open) {
+    move.cancel();
+    return;
+  }
+  if (modelUi.moveGizmo.canMove) modelUi.moveGizmo.toggleMove();
+  else move.start();
+}
+
 /** Builds the Move tool from the model workspace (solids, Features row) and the Outliner row. */
 export function useMoveFor(
   runtime: AppRuntime,

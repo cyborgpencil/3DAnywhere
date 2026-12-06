@@ -107,6 +107,7 @@ export type EntityMoveSolution =
   | {
       readonly ok: true;
       readonly commands: readonly Command[];
+      readonly positions: Readonly<Record<NodeId, Vec2Mm>>;
     }
   | { readonly ok: false; readonly blockerIds: readonly NodeId[] };
 
@@ -225,7 +226,11 @@ function commandsFor(
   for (const [id, entity] of Object.entries(entities)) {
     if (entity.kind === 'point') positions[id] = { x: entity.xMm, y: entity.yMm };
   }
-  return { ok: true, commands: buildApplySolveCommands(sketch, { ok: true, positions }) };
+  return {
+    ok: true,
+    commands: buildApplySolveCommands(sketch, { ok: true, positions }),
+    positions,
+  };
 }
 
 /**

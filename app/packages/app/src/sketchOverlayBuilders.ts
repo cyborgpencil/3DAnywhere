@@ -34,19 +34,29 @@ import { createOverlayProjector, type OverlayProjector } from './overlayProjecto
 import { mapPreviewStyleToUi } from './sketchDimOverlayBuilders';
 export { resolveBlockedVisuals } from './sketchBlockedVisuals';
 
-/** Builds a transient preview SketchNode using solved idle-drag positions and unlocked dims. */
+export type MoveEntityPreview = {
+  readonly sketchId: NodeId;
+  readonly positions?: Readonly<Record<NodeId, Vec2Mm>> | undefined;
+  readonly blockerIds?: readonly NodeId[] | undefined;
+};
+
+/** Builds a transient preview SketchNode using solved idle-drag or Move-card entity positions. */
 export function buildIdleDragPreviewSketch(
   sketch: SketchNode | null,
   idleDrag: IdleNodeSnapshot['dragState'],
+  movePositions?: MoveEntityPreview | null,
 ): SketchNode | null {
-  if (!sketch || !idleDrag) {
-    return sketch;
-  }
+  if (!sketch) return null;
+  const trial =
+    movePositions?.positions && movePositions.sketchId === sketch.id
+      ? applySolveResultToSketch(sketch, { ok: true, positions: movePositions.positions })
+      : sketch;
+  if (!idleDrag) return trial;
   const positions =
     idleDrag.solvedPositions[idleDrag.pointId] !== undefined
       ? idleDrag.solvedPositions
       : { ...idleDrag.solvedPositions, [idleDrag.pointId]: idleDrag.currentMm };
-  return applySolveResultToSketch(sketch, {
+  return applySolveResultToSketch(trial, {
     ok: true,
     positions,
     circleDiameters: idleDrag.solvedCircleDiameters,

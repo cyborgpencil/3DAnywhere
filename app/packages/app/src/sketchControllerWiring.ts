@@ -17,6 +17,7 @@ import {
   type useUiOverlayState,
 } from './sketchControllerHelpers';
 import { buildSketchViewportModel } from './sketchViewModel';
+import type { MoveEntityPreview } from './sketchOverlayBuilders';
 import type { useNumberPadControls } from './useSketchNumberPad';
 import type { useSketchAuxTools } from './sketchAux';
 import type { useStep2Controller } from './useStep2Controller';
@@ -54,6 +55,19 @@ export function dialogScopeKeyFor(
   return activeToolId ?? 'none';
 }
 
+export function moveEntityPreviewFor(
+  activeSketchId: NodeId | null,
+  move: MoveSession,
+): MoveEntityPreview | null {
+  return move.open && activeSketchId !== null
+    ? {
+        sketchId: activeSketchId,
+        positions: move.preview?.entities?.positions,
+        blockerIds: move.previewBlockerIds,
+      }
+    : null;
+}
+
 export function viewportModelFor(
   rt: ReturnType<typeof useRuntimeSubscriptions>,
   step2: ReturnType<typeof useStep2Controller>,
@@ -65,6 +79,7 @@ export function viewportModelFor(
   referenceBroken = false,
   tintByLayer = false,
   suppressIdleHover = false,
+  moveEntityPreview?: Parameters<typeof buildSketchViewportModel>[0]['moveEntityPreview'],
 ) {
   return buildSketchViewportModel({
     doc: rt.doc,
@@ -82,6 +97,7 @@ export function viewportModelFor(
     showSketchDimensions: step2.showSketchDimensions,
     measureHint: ui.partMeasure?.hint ?? ui.aux.hint,
     moveHighlightIds: moveIds,
+    moveEntityPreview,
     referenceBroken,
     tintByLayer,
     suppressIdleHover,
@@ -119,6 +135,7 @@ export function useRailChromeFor(
     readonly outliner: ReturnType<typeof useOutliner>;
     readonly uiMode: 'sketch' | 'part';
     readonly sketchOnFace: ReturnType<typeof useSketchOnFace>;
+    readonly movePreview: MoveSession['preview'];
   },
   railCallbacks: ReturnType<typeof railCallbacksFor>,
 ) {
@@ -134,6 +151,7 @@ export function useRailChromeFor(
     showToast: deps.showToast,
     solids: modelUi.solids,
     toolPreview: modelUi.toolPreview,
+    movePreview: deps.movePreview,
     selectedSolids: modelUi.selectedSolids,
     hoveredSolids: modelUi.hoveredSolids,
     selectMode: modelUi.selectMode,

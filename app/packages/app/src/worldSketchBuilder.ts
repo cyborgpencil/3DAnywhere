@@ -1,6 +1,12 @@
-import type { ProjectDocument, SketchNode, Vec2Mm, Vec3 } from '@3da/core';
-import { computeThreePointArc } from '@3da/sketch';
-import type { WorldLineSeg, WorldPointMark, WorldPolyline, RenderPlaneFrame } from '@3da/render';
+import type { NodeId, ProjectDocument, SketchNode, Vec2Mm, Vec3, Vec3Mm } from '@3da/core';
+import { applySolveResultToSketch, computeThreePointArc } from '@3da/sketch';
+import type {
+  RenderPlaneFrame,
+  WorldLineSeg,
+  WorldPlanePreview,
+  WorldPointMark,
+  WorldPolyline,
+} from '@3da/render';
 import type { IdleNodeSnapshot } from '../../features/close-gap/src/index';
 import { sketchToWorld, type PlaneFrame } from '../../features/view-cube/src/index';
 import { buildIdleDragPreviewSketch, getActiveSketchFromDoc } from './sketchOverlayBuilders';
@@ -115,13 +121,22 @@ function buildSketchLinework(sketch: SketchNode, frame: PlaneFrame): SketchLinew
   return { lines, polylines, points, sketchPointsMm };
 }
 
-/** Converts the active sketch (and optional idle drag preview) into world-space linework. */
+/** Converts the active sketch (and optional idle drag or trial entity move preview) into world-space linework. */
 export function buildWorldSketchModel(
   doc: ProjectDocument,
   idleDrag?: IdleNodeSnapshot['dragState'],
+  entityPreview?: {
+    readonly sketchId: NodeId;
+    readonly positions: Readonly<Record<NodeId, Vec2Mm>>;
+  } | null,
 ): WorldSketchModel {
   const frame = getActivePlaneFrame(doc);
-  const sketch = buildIdleDragPreviewSketch(getActiveSketchFromDoc(doc), idleDrag ?? null);
+  const active = getActiveSketchFromDoc(doc);
+  const trial =
+    active && entityPreview && entityPreview.sketchId === active.id
+      ? applySolveResultToSketch(active, { ok: true, positions: entityPreview.positions })
+      : active;
+  const sketch = buildIdleDragPreviewSketch(trial, idleDrag ?? null);
   const work: SketchLinework = sketch
     ? buildSketchLinework(sketch, frame)
     : { lines: [], polylines: [], points: [], sketchPointsMm: [] };
@@ -162,4 +177,49 @@ export function buildGhostSketchLinework(
     for (const poly of work.polylines) polylines.push({ ...poly, ...tag });
   }
   return { lines, polylines };
+}
+
+function shiftFrame(frame: PlaneFrame, delta: Vec3Mm): PlaneFrame {
+  return {
+    ...frame,
+    origin: {
+      x: frame.origin.x + delta.x,
+      y: frame.origin.y + delta.y,
+      z: frame.origin.z + delta.z,
+    },
+  };
+}
+
+/** Builds ghost linework at the offset for whole sketches being previewed in the Move card. */
+export function buildMovedSketchPreviewLinework(
+  doc: ProjectDocument,
+  sketches: readonly { readonly sketchId: NodeId; readonly deltaMm: Vec3Mm }[],
+): { readonly lines: readonly WorldLineSeg[]; readonly polylines: readonly WorldPolyline[] } {
+  const lines: WorldLineSeg[] = [];
+  const polylines: WorldPolyline[] = [];
+  for (const item of sketches) {
+    const sketch = doc.nodes[item.sketchId];
+    if (sketch?.kind !== 'sketch') continue;
+    const baseFrame = resolvePlaneNodeFrame(doc, sketch.planeId);
+    const work = buildSketchLinework(sketch, shiftFrame(baseFrame, item.deltaMm));
+    const tag = { ghost: true, sketchId: item.sketchId, emphasis: 'selected' } as const;
+    for (const line of work.lines) lines.push({ ...line, ...tag });
+    for (const poly of work.polylines) polylines.push({ ...poly, ...tag });
+  }
+  return { lines, polylines };
+}
+
+/** Builds faint original + turquoise offset plane sheets for planes previewed in the Move card. */
+export function buildMovedPlanePreviews(
+  doc: ProjectDocument,
+  planes: readonly { readonly planeId: NodeId; readonly deltaMm: Vec3Mm }[],
+): readonly WorldPlanePreview[] {
+  const out: WorldPlanePreview[] = [];
+  for (const item of planes) {
+    if (doc.nodes[item.planeId]?.kind !== 'plane') continue;
+    const base = resolvePlaneNodeFrame(doc, item.planeId);
+    out.push({ frame: toRenderFrame(base), ghost: true });
+    out.push({ frame: toRenderFrame(shiftFrame(base, item.deltaMm)), ghost: false });
+  }
+  return out;
 }

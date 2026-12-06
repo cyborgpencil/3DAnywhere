@@ -139,6 +139,25 @@ const PART_TOOLS: readonly PartTool[] = [
     },
     cells: { 'live-preview': 'built', 'apply-closes-select': 'built', 'esc-cancels': 'built' },
   },
+  {
+    id: 'move',
+    setup: 'box',
+    panel: 'move-panel',
+    apply: 'move-apply',
+    timelineRow: 'Move 1',
+    open: async ({ page, driver, harness }) => {
+      await page.getByTestId('view-cube-fit').click();
+      await settledCamera(() => harness.readHarnessState());
+      await driver.tap({ dx: 0, dy: 0 });
+      await page.keyboard.press('g');
+      await expect(page.getByTestId('move-panel')).toBeVisible();
+      await page.getByTestId('move-x').click();
+      await page.keyboard.type('20');
+      await page.keyboard.press('Shift+Tab');
+      await expect(page.getByTestId('move-apply')).toBeEnabled();
+    },
+    cells: { 'live-preview': 'built', 'apply-closes-select': 'built', 'esc-cancels': 'built' },
+  },
 ];
 
 async function timelineText(page: Page): Promise<string> {

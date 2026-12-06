@@ -1,0 +1,89 @@
+import {
+  getSketchNode,
+  type DocumentStore,
+  type IdGenerator,
+  type NodeId,
+  type ProjectDocument,
+} from '@3da/core';
+import type { SketchSolver } from '@3da/sketch';
+import { describeBlockedMove } from '../../../features/close-gap/src/index';
+import {
+  isEmptyMoveSelection,
+  type MoveFailure,
+  type MovePreview,
+  type MoveSelection,
+} from '../../../features/move/src/index';
+import type { MoveFeatureModule } from './moveFeatureLoader';
+import { isZeroDraft, type MoveDraft } from './useMoveDraft';
+
+export type MoveCardPreviewState = {
+  readonly status: 'closed' | 'zero' | 'ready' | 'blocked';
+  readonly canApply: boolean;
+  readonly preview: MovePreview | null;
+  readonly blockedHint: string | null;
+  readonly blockerIds: readonly NodeId[];
+};
+
+const CLOSED_STATE: MoveCardPreviewState = {
+  status: 'closed',
+  canApply: false,
+  preview: null,
+  blockedHint: null,
+  blockerIds: [],
+};
+
+const ZERO_STATE: MoveCardPreviewState = {
+  status: 'zero',
+  canApply: false,
+  preview: null,
+  blockedHint: null,
+  blockerIds: [],
+};
+
+export function blockedMoveFailureHint(doc: ProjectDocument, failure: MoveFailure): string {
+  if (failure.reason !== 'blocked') return failure.message;
+  const id = failure.sketchId;
+  const sketch = id === undefined ? null : (getSketchNode(doc, id) ?? null);
+  return describeBlockedMove(sketch, failure.blockerIds, doc.units).hintText;
+}
+
+/**
+ * Evaluates the live preview for the Move card (`previewMove`) without mutating `store`,
+ * returning trial positions/offsets on success or the live `describeBlockedMove` pill hint +
+ * disabled OK flag while blocked or zero-delta.
+ */
+export function computeMoveCardPreview(
+  open: boolean,
+  inSketch: boolean,
+  draft: MoveDraft,
+  selection: MoveSelection,
+  store: DocumentStore,
+  solver: SketchSolver,
+  nextId: IdGenerator,
+  mod: MoveFeatureModule | null,
+): MoveCardPreviewState {
+  if (!open || isEmptyMoveSelection(selection)) return CLOSED_STATE;
+  if (isZeroDraft(draft, inSketch)) return ZERO_STATE;
+  if (mod === null) {
+    return { status: 'ready', canApply: true, preview: null, blockedHint: null, blockerIds: [] };
+  }
+  const doc = store.getDocument();
+  const delta = mod.draftToWorldDeltaForDoc(doc, draft);
+  const res = mod.previewMove(selection, delta, { store, solver, nextId });
+  if (!res.ok) {
+    return {
+      status: 'blocked',
+      canApply: false,
+      preview: null,
+      blockedHint: blockedMoveFailureHint(doc, res),
+      blockerIds: res.blockerIds,
+    };
+  }
+  return {
+    status: 'ready',
+    canApply: true,
+    preview: res,
+    blockedHint: null,
+    blockerIds: [],
+  };
+}

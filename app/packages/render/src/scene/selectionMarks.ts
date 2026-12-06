@@ -10,7 +10,6 @@ import {
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
-import type { Vec3Mm } from '@3da/core';
 import { bodySelectionMarks, marksEmpty, type SelectMode } from './selectionMarksData';
 import type { ModelSelectionRef, WorldSolidMesh } from './worldSolids';
 
@@ -129,7 +128,6 @@ export type SelectionMarksInput = {
   readonly xray: boolean;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly pixelRatio: number;
-  readonly moveOffset: { readonly handleIds: ReadonlySet<string>; readonly deltaMm: Vec3Mm } | null;
 };
 
 /** Round, ringed screen-size dots (no textures, so no DOM is needed). */
@@ -222,8 +220,6 @@ export function buildSelectionMarks(group: Object3D, input: SelectionMarksInput)
     if (marksEmpty(m)) continue;
     const body = new Group();
     body.name = `marks-${solid.handleId}`;
-    const d = input.moveOffset?.handleIds.has(solid.handleId) ? input.moveOffset.deltaMm : null;
-    if (d) body.position.set(d.x, d.y, d.z);
     const { pixelRatio: pr, viewport: vp, xray } = input;
     const lines: [Float32Array, LineStyle][] = [
       [m.hoveredFaceOutline, LINE_STYLES.faceHovered],

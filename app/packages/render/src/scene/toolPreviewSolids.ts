@@ -10,6 +10,7 @@ import {
   Uint32BufferAttribute,
   type Object3D,
 } from 'three';
+import type { Vec3Mm } from '@3da/core';
 import { EDGE_THRESHOLD_DEG } from './worldLook';
 import type { WorldSolidMeshData } from './worldSolids';
 
@@ -18,6 +19,8 @@ export type ToolPreviewTone = 'add' | 'remove';
 export type ToolPreviewSpec = {
   readonly meshes: readonly WorldSolidMeshData[];
   readonly tone: ToolPreviewTone;
+  /** Optional world-space translation applied via Three.js object position without copying buffers. */
+  readonly offsetMm?: Vec3Mm | undefined;
 };
 
 export const TOOL_PREVIEW_STYLE: Readonly<
@@ -59,6 +62,9 @@ export function addToolPreviewSolids(
     );
     fill.renderOrder = TOOL_PREVIEW_RENDER_ORDER;
     fill.userData = { kind: 'tool-preview', pickable: false };
+    if (spec.offsetMm) {
+      fill.position.set(spec.offsetMm.x, spec.offsetMm.y, spec.offsetMm.z);
+    }
     group.add(fill);
 
     const edgesGeom = new EdgesGeometry(geom, EDGE_THRESHOLD_DEG);
@@ -77,6 +83,9 @@ export function addToolPreviewSolids(
     );
     edges.renderOrder = TOOL_PREVIEW_EDGE_RENDER_ORDER;
     edges.userData = { kind: 'tool-preview', pickable: false };
+    if (spec.offsetMm) {
+      edges.position.set(spec.offsetMm.x, spec.offsetMm.y, spec.offsetMm.z);
+    }
     group.add(edges);
   }
 }

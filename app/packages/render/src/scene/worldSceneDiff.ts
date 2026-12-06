@@ -1,5 +1,6 @@
 import type { CameraState, Vec3 } from '@3da/core';
 import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
+import type { WorldPlanePreview } from './planePreview';
 import type { SelectMode } from './selectionMarksData';
 import type { ToolPreviewSpec } from './toolPreviewSolids';
 import type { ModelSelectionRef, WorldSolidMesh } from './worldSolids';
@@ -32,6 +33,7 @@ export type WorldSceneInput = {
   readonly points: readonly { readonly position: Vec3; readonly selected?: boolean | undefined }[];
   readonly solids?: readonly WorldSolidMesh[] | undefined;
   readonly toolPreview?: ToolPreviewSpec | null | undefined;
+  readonly previewPlanes?: readonly WorldPlanePreview[] | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
   readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
   readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
@@ -145,20 +147,11 @@ function solidEq(a: WorldSolidMesh, b: WorldSolidMesh): boolean {
   );
 }
 
-/** The part of the Move gizmo that changes the solids layer (bodies drawn at an offset). */
-function moveOffsetKey(gizmo: MoveGizmoRenderState | null | undefined): string {
-  if (!gizmo) return '';
-  const d = gizmo.deltaMm;
-  if (Math.hypot(d.x, d.y, d.z) <= 1e-6) return '';
-  return `${gizmo.movingHandleIds.join('|')}@${String(d.x)},${String(d.y)},${String(d.z)}`;
-}
-
 function solidsEq(a: WorldSceneInput, b: WorldSceneInput): boolean {
   return (
     listEq(a.solids ?? EMPTY_SOLIDS, b.solids ?? EMPTY_SOLIDS, solidEq) &&
     listEq(a.selectedSolids ?? EMPTY_REFS, b.selectedSolids ?? EMPTY_REFS, refEq) &&
     listEq(a.hoveredSolids ?? EMPTY_REFS, b.hoveredSolids ?? EMPTY_REFS, refEq) &&
-    moveOffsetKey(a.moveGizmo) === moveOffsetKey(b.moveGizmo) &&
     Boolean(a.xray) === Boolean(b.xray)
   );
 }
@@ -171,12 +164,41 @@ function marksEq(a: WorldSceneInput, b: WorldSceneInput): boolean {
   );
 }
 
+function optionalVecEq(a: Vec3 | undefined, b: Vec3 | undefined): boolean {
+  if (!a || !b) return !a && !b;
+  return vecEq(a, b);
+}
+
 function toolPreviewEq(
   a: ToolPreviewSpec | null | undefined,
   b: ToolPreviewSpec | null | undefined,
 ): boolean {
   if (!a || !b) return !a && !b;
-  return a === b || (a.tone === b.tone && listEq(a.meshes, b.meshes, (x, y) => x === y));
+  return (
+    a === b ||
+    (a.tone === b.tone &&
+      optionalVecEq(a.offsetMm, b.offsetMm) &&
+      listEq(a.meshes, b.meshes, (x, y) => x === y))
+  );
+}
+
+function planeEq(a: WorldPlanePreview, b: WorldPlanePreview): boolean {
+  return (
+    a === b ||
+    (Boolean(a.ghost) === Boolean(b.ghost) &&
+      a.sizeMm === b.sizeMm &&
+      vecEq(a.frame.origin, b.frame.origin) &&
+      vecEq(a.frame.normal, b.frame.normal) &&
+      vecEq(a.frame.xAxis, b.frame.xAxis) &&
+      vecEq(a.frame.yAxis, b.frame.yAxis))
+  );
+}
+
+function previewPlanesEq(
+  a: readonly WorldPlanePreview[] | undefined,
+  b: readonly WorldPlanePreview[] | undefined,
+): boolean {
+  return listEq(a ?? [], b ?? [], planeEq);
 }
 
 function gizmoEq(
@@ -220,7 +242,9 @@ export function planWorldSceneUpdate(
   const solidsChanged = !solidsEq(prev, next);
   if (solidsChanged) rebuild.push('solids');
   if (solidsChanged || !marksEq(prev, next)) rebuild.push('marks');
-  const toolPreviewChanged = !toolPreviewEq(prev.toolPreview, next.toolPreview);
+  const toolPreviewChanged =
+    !toolPreviewEq(prev.toolPreview, next.toolPreview) ||
+    !previewPlanesEq(prev.previewPlanes, next.previewPlanes);
   const hasOverlay = Boolean(prev.moveGizmo) || Boolean(next.moveGizmo);
   const gizmoNeedsRebuild =
     hasOverlay &&

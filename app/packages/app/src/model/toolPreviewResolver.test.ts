@@ -116,6 +116,18 @@ describe('toolPreviewResolver', () => {
         VIEW_B,
       ]),
     ).toEqual({ meshes: [DUMMY_MESH, DUMMY_MESH], tone: 'remove' });
+    expect(
+      buildToolPreviewSpec(
+        {
+          open: true,
+          editingFeatureId: null,
+          tone: 'add',
+          meshes: [VIEW_A],
+          offsetMm: { x: 15, y: 0, z: 0 },
+        },
+        [VIEW_B],
+      ),
+    ).toEqual({ meshes: [DUMMY_MESH], tone: 'add', offsetMm: { x: 15, y: 0, z: 0 } });
   });
 
   it('resolves display solids for closed, new-feature, and re-edit tool states', () => {

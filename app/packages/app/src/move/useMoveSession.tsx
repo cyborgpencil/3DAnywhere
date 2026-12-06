@@ -1,30 +1,36 @@
 import {
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
   type ReactElement,
 } from 'react';
-import { getSketchNode, type NodeId, type ProjectDocument, type ToolEvent } from '@3da/core';
-import { describeBlockedMove } from '../../../features/close-gap/src/index';
+import { type NodeId, type ProjectDocument, type ToolEvent } from '@3da/core';
+import type { WorldSolidMesh } from '@3da/render';
 import {
   describeMoveSelection,
   isEmptyMoveSelection,
   type MoveFailure,
+  type MovePreview,
   type MoveSelection,
 } from '../../../features/move/src/index';
 import type { AppRuntime } from '../runtime';
 import type { CustomNumberPadBridge, useNumberPadControls } from '../useSketchNumberPad';
 import { getLoadedMoveFeature, loadMoveFeature, type MoveFeatureModule } from './moveFeatureLoader';
+import { blockedMoveFailureHint, computeMoveCardPreview } from './movePreviewState';
 import { readMoveSelection, type MoveSelectionSources } from './moveSelection';
 import { renderMovePanel } from './renderMovePanel';
-import { ZERO_DRAFT, isZeroDraft, useMoveDraft, type MoveDraft } from './useMoveDraft';
+import { ZERO_DRAFT, useMoveDraft, type MoveDraft } from './useMoveDraft';
 import { useMoveEntityPicks } from './useMoveEntityPicks';
 
 export type MoveSession = {
   readonly open: boolean;
+  readonly canApply: boolean;
   readonly draft: MoveDraft | null;
+  readonly preview: MovePreview | null;
+  readonly previewBlockerIds: readonly NodeId[];
   readonly start: () => void;
   readonly updateDraft: (patch: Partial<MoveDraft>) => void;
   /** Closes the card; true when it was open (so Esc knows it was handled). */
@@ -46,7 +52,7 @@ export type MoveSession = {
 
 export type UseMoveSessionDeps = {
   readonly runtime: AppRuntime;
-  readonly solids: MoveSelectionSources['solids'];
+  readonly solids: readonly WorldSolidMesh[];
   readonly selectedSolids: MoveSelectionSources['selectedSolids'];
   readonly outlinerNodeId: NodeId | null;
   readonly timelineFeatureId: NodeId | null;
@@ -56,11 +62,7 @@ export type UseMoveSessionDeps = {
 const NO_IDS: readonly NodeId[] = [];
 
 function blockedHint(runtime: AppRuntime, failure: MoveFailure): string {
-  if (failure.reason !== 'blocked') return failure.message;
-  const doc = runtime.store.getDocument();
-  const id = failure.sketchId;
-  const sketch = id === undefined ? null : (getSketchNode(doc, id) ?? null);
-  return describeBlockedMove(sketch, failure.blockerIds, doc.units).hintText;
+  return blockedMoveFailureHint(runtime.store.getDocument(), failure);
 }
 
 function moveHint(doc: ProjectDocument, selection: MoveSelection, inSketch: boolean): string {
@@ -189,6 +191,109 @@ function useMoveLifecycle(deps: UseMoveSessionDeps, state: Lifecycle) {
   return { start, apply, cancel };
 }
 
+function usePublishMoveCardSolidPreview(
+  runtime: AppRuntime,
+  open: boolean,
+  solids: readonly WorldSolidMesh[],
+  solidPreview: MovePreview['solid'],
+): void {
+  const publishedRef = useRef(false);
+  const delta = solidPreview?.deltaMm ?? null;
+  const movingSolids = useMemo(() => {
+    if (
+      !open ||
+      !solidPreview ||
+      Math.hypot(solidPreview.deltaMm.x, solidPreview.deltaMm.y, solidPreview.deltaMm.z) <= 1e-6
+    ) {
+      return [];
+    }
+    const wanted = new Set(solidPreview.featureIds);
+    return solids.filter((s) => s.featureId !== null && wanted.has(s.featureId));
+  }, [open, solidPreview, solids]);
+  useEffect(() => {
+    const store = runtime.model.externalToolPreview;
+    if (delta && movingSolids.length > 0) {
+      publishedRef.current = true;
+      store.set({ editingFeatureId: null, tone: 'add', meshes: movingSolids, offsetMm: delta });
+    } else if (publishedRef.current) {
+      publishedRef.current = false;
+      store.set(null);
+    }
+  }, [delta, movingSolids, runtime]);
+  useEffect(
+    () => () => {
+      if (publishedRef.current) {
+        publishedRef.current = false;
+        runtime.model.externalToolPreview.set(null);
+      }
+    },
+    [runtime],
+  );
+}
+
+function useLoadedMoveModule(open: boolean): MoveFeatureModule | null {
+  const [loadedMod, setLoadedMod] = useState<MoveFeatureModule | null>(() =>
+    getLoadedMoveFeature(),
+  );
+  useEffect(() => {
+    if (!open || loadedMod !== null) return;
+    void loadMoveFeature().then(
+      (mod) => {
+        setLoadedMod(mod);
+      },
+      () => undefined,
+    );
+  }, [loadedMod, open]);
+  return loadedMod ?? getLoadedMoveFeature();
+}
+
+function useMoveCardDerived(
+  deps: UseMoveSessionDeps,
+  open: boolean,
+  inSketch: boolean,
+  doc: ProjectDocument,
+  draft: MoveDraft,
+  selection: MoveSelection,
+  blocked: string | null,
+  modForPreview: MoveFeatureModule | null,
+) {
+  const { runtime } = deps;
+  const cardPreview = useMemo(
+    () =>
+      computeMoveCardPreview(
+        open,
+        inSketch,
+        draft,
+        selection,
+        runtime.store,
+        runtime.solver,
+        runtime.nextId,
+        modForPreview,
+      ),
+    [draft, inSketch, modForPreview, open, runtime, selection],
+  );
+  usePublishMoveCardSolidPreview(runtime, open, deps.solids, cardPreview.preview?.solid ?? null);
+  const canApply = open && cardPreview.canApply && blocked === null;
+  const hint = open
+    ? (blocked ?? cardPreview.blockedHint ?? moveHint(doc, selection, inSketch))
+    : null;
+  const selectionName = isEmptyMoveSelection(selection)
+    ? ''
+    : describeMoveSelection(doc, selection);
+  const renderPanel =
+    (apply: () => void, cancel: () => boolean): MoveSession['renderPanel'] =>
+    (pad, showKeypadButton) =>
+      open
+        ? renderMovePanel(
+            { draft, inSketch, targetName: selectionName, canApply, units: doc.units },
+            pad,
+            showKeypadButton,
+            { apply, cancel: () => void cancel() },
+          )
+        : null;
+  return { cardPreview, canApply, hint, selectionName, renderPanel };
+}
+
 /**
  * The one Move tool for every object type. `G` and the right-rail Move start it for the current
  * selection; the card takes an exact X / Y / Z distance (in a sketch only X and Y, in the sketch
@@ -205,6 +310,7 @@ export function useMoveSession(deps: UseMoveSessionDeps): MoveSession {
   const inSketch = doc.activeSketchId !== null;
   const inSketchRef = useRef(inSketch);
   inSketchRef.current = inSketch;
+  const modForPreview = useLoadedMoveModule(open);
   const isOpen = useCallback(() => openRef.current, []);
   const isInSketch = useCallback(() => inSketchRef.current, []);
   const { draft, draftRef, setDraft, bridge } = useMoveDraft(runtime, isOpen, isInSketch);
@@ -225,37 +331,40 @@ export function useMoveSession(deps: UseMoveSessionDeps): MoveSession {
     draftRef,
     selectionRef,
   });
-  const canApply = open && !isEmptyMoveSelection(selection) && !isZeroDraft(draft, inSketch);
-  const renderPanel: MoveSession['renderPanel'] = (pad, showKeypadButton) => {
-    const targetName = describeMoveSelection(doc, selection);
-    const data = { draft, inSketch, targetName, canApply, units: doc.units };
-    const handlers = { apply, cancel: () => void cancel() };
-    return open ? renderMovePanel(data, pad, showKeypadButton, handlers) : null;
-  };
-  const hint = open ? (blocked ?? moveHint(doc, selection, inSketch)) : null;
+  const derived = useMoveCardDerived(
+    deps,
+    open,
+    inSketch,
+    doc,
+    draft,
+    selection,
+    blocked,
+    modForPreview,
+  );
   const pickedIds = open && inSketch ? picks.entityIds : NO_IDS;
-  const selectionName = isEmptyMoveSelection(selection)
-    ? ''
-    : describeMoveSelection(doc, selection);
   const updateDraft = useCallback(
     (patch: Partial<MoveDraft>) => {
       if (!openRef.current) return;
+      setBlocked(null);
       setDraft({ ...draftRef.current, ...patch });
     },
     [draftRef, openRef, setDraft],
   );
   return {
     open,
+    canApply: derived.canApply,
     draft: open ? draft : null,
+    preview: open ? derived.cardPreview.preview : null,
+    previewBlockerIds: open ? derived.cardPreview.blockerIds : NO_IDS,
     start,
     updateDraft,
     cancel,
     apply,
-    hint,
-    selectionName,
+    hint: derived.hint,
+    selectionName: derived.selectionName,
     pickedIds,
     bridge,
     onTap: picks.onTap,
-    renderPanel,
+    renderPanel: derived.renderPanel(apply, cancel),
   };
 }

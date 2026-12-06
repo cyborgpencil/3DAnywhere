@@ -354,7 +354,10 @@ function createMovePanelRenderer(v: ModelViewBindings) {
       displayPrecision={v.displayPrecision}
       editingFieldKey={pad.editingFieldKey}
       editingBuffer={pad.editingBuffer}
-      canApply={!pad.padInvalid}
+      canApply={
+        !pad.padInvalid &&
+        Math.hypot(v.moveGizmo.deltaMm.x, v.moveGizmo.deltaMm.y, v.moveGizmo.deltaMm.z) > 1e-6
+      }
       showKeypadButton={pad.showKeypadButton}
       padVisible={pad.padVisible}
       onTogglePad={pad.onTogglePad}

@@ -100,22 +100,39 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
       await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
       await expectMinX(harness, 0);
 
-      // Solid: the new Extrude is selected (canvas picks feed the same tool), G, type 20, Enter.
+      // Solid: select the Extrude, G (or rail Move), verify zero-delta OK is disabled, enter 20 and
+      // check the live turquoise preview ghost while the original solid stays at minX 0 before Apply.
       await page.getByTestId('view-cube-fit').click();
+      await settledCamera(() => harness.readHarnessState());
       await driver.tap({ dx: 0, dy: 0 });
       await startMove(page, driver, true);
       await expect(page.getByTestId('rail-move')).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'false');
       await expect(page.getByTestId('status-pill')).toContainText('Extrude 1 · Move');
+      await expect(page.getByTestId('move-apply')).toBeDisabled();
       const before = await harness.readDocument();
+      const canvas = page.getByTestId('world-view-canvas');
       if (driver.kind === 'mouse') {
         await expect(page.getByTestId('move-x')).toBeFocused();
         await page.keyboard.type('20');
+        await page.keyboard.press('Tab');
+        await expect(canvas).toHaveAttribute('data-tool-preview', 'add');
+        await expect(canvas).toHaveAttribute('data-tool-preview-meshes', '1');
+        await expect(canvas).toHaveAttribute('data-tool-preview-offset', '20.0,0.0,0.0');
+        await expectMinX(harness, 0);
+        await expect(page.getByTestId('move-apply')).toBeEnabled();
         await page.keyboard.press('Enter');
         await expect(page.getByTestId('move-panel')).toHaveCount(0);
       } else {
-        await typeDistance(page, driver, 'x', '20');
+        await page.getByTestId('move-x').click();
+        await enterNumericValue(page, driver.kind, '20', 'done');
+        await expect(canvas).toHaveAttribute('data-tool-preview', 'add');
+        await expect(canvas).toHaveAttribute('data-tool-preview-offset', '20.0,0.0,0.0');
+        await page.getByTestId('move-apply').click();
+        await expect(page.getByTestId('move-panel')).toHaveCount(0);
       }
+      await expect(page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'true');
+      await expect(canvas).toHaveAttribute('data-tool-preview', 'none');
       await expectMinX(harness, 20);
       const afterSolid = moveRows(await harness.readDocument());
       expect(afterSolid.length).toBe(1);
@@ -138,7 +155,24 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
         await expectMinX(harness, 20);
       }
 
-      // The Features list feeds the same tool: pick the Extrude row, open Move, Esc closes it.
+      // Features open + Esc order: with Move and Features both open, first Esc cancels Move
+      // (0 undo entries, Features stays visible), second Esc closes Features.
+      const docBeforeEsc = await harness.readDocument();
+      if (driver.kind === 'mouse') {
+        await page.getByTestId('view-cube-fit').click();
+        await settledCamera(() => harness.readHarnessState());
+        await driver.tap({ dx: 0, dy: 0 });
+        await page.keyboard.press('g');
+        await expect(page.getByTestId('move-panel')).toBeVisible();
+        await page.getByTestId('rail-features').click();
+        await expect(page.getByTestId('features-panel')).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(page.getByTestId('move-panel')).toHaveCount(0);
+        await expect(page.getByTestId('features-panel')).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(page.getByTestId('features-panel')).toHaveCount(0);
+        expect(await harness.readDocument()).toEqual(docBeforeEsc);
+      }
       await page.getByTestId('rail-features').click();
       const rows = await harness.readDocument();
       const comp = rows.nodes[rows.activeComponentId];
@@ -183,11 +217,36 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
       ]);
       expect(moveRows(afterEntity)[1]).toMatchObject({ targetKind: 'entity' });
 
-      // Whole sketch: nothing picked, so Move takes the sketch plane; the extrude rebuilds.
+      // Locked entity: placing a node with fixed X/Y at (0, 0) blocks Move live in status pill + keeps OK disabled.
+      await page.getByTestId('rail-node').click();
+      await driver.tap({ dx: 0, dy: 0 });
+      await page.getByTestId('popup-field-x').click();
+      await enterNumericValue(page, driver.kind, '0', 'next');
+      await enterNumericValue(page, driver.kind, '0', 'done');
+      await page.getByTestId('tool-popup-apply').click();
+      await page.getByTestId('rail-node').click();
+      await driver.tap({ dx: 0, dy: 0 });
+      await startMove(page, driver, true);
+      await page.getByTestId('move-x').click();
+      await enterNumericValue(page, driver.kind, '10', 'done');
+      await expect(page.getByTestId('status-pill')).toContainText('Blocked:');
+      await expect(page.getByTestId('move-apply')).toBeDisabled();
+      await page.getByTestId('move-cancel').click();
+      await expect(page.getByTestId('move-panel')).toHaveCount(0);
+      await page.getByTestId('rail-undo').click();
+
+      // Whole sketch: nothing picked, so Move takes the sketch plane and previews ghost lines;
+      // typing Y = 10 shows ghost lines before OK, and OK rebuilds the extrude.
       await driver.tap({ dx: -200, dy: 150 });
       await startMove(page, driver, true);
       await expect(page.getByTestId('status-pill')).toContainText('in the sketch plane');
-      await typeDistance(page, driver, 'y', '10');
+      await page.getByTestId('move-y').click();
+      await enterNumericValue(page, driver.kind === 'mouse' ? 'mouse' : driver.kind, '10', 'done');
+      await expect
+        .poll(async () => Number(await canvas.getAttribute('data-ghost-lines')))
+        .toBeGreaterThan(0);
+      await page.getByTestId('move-apply').click();
+      await expect(page.getByTestId('move-panel')).toHaveCount(0);
       const afterSketch = await harness.readDocument();
       const names = moveRows(afterSketch).map((r) => r.name);
       expect(names.length).toBe(3);

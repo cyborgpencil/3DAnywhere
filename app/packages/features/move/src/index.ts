@@ -1,4 +1,5 @@
 export { applyMoveDelta } from './applyMoveDelta';
+export { previewMove, type MovePreview, type MovePreviewResult } from './previewMove';
 export { EMPTY_MOVE_SELECTION, isEmptyMoveSelection } from './selection';
 export { describeMoveSelection } from './describe';
 export { collectMovedPointIds } from './entityMove';

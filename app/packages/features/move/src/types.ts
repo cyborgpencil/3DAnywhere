@@ -4,6 +4,7 @@ import type {
   IdGenerator,
   MoveTargetKind,
   NodeId,
+  Vec2Mm,
   Vec3Mm,
 } from '@3da/core';
 import type { SketchSolver } from '@3da/sketch';
@@ -59,6 +60,7 @@ export type MoveStep = {
   readonly sketchId?: NodeId | undefined;
   readonly deltaMm: Vec3Mm;
   readonly commands: readonly Command[];
+  readonly solvedPositions?: Readonly<Record<NodeId, Vec2Mm>> | undefined;
   /** Name of what moved ("Sketch 2", "4 entities") for the timeline row and the pill. */
   readonly description: string;
 };

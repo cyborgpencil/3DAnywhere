@@ -15,6 +15,7 @@ import type { Vec3 } from '@3da/core';
 import type { GhostEmphasis } from './WorldViewCanvas';
 import { addMoveGhostSolids, addMoveGizmoToScene } from '../gizmo/moveGizmoThree';
 import { disposeObject } from './disposeObject';
+import { addPreviewPlanes } from './planePreview';
 import { createRetainedSolids } from './retainedSolids';
 import { buildSelectionMarks, resizeSelectionMarks } from './selectionMarks';
 import { addToolPreviewSolids } from './toolPreviewSolids';
@@ -157,6 +158,7 @@ function movingOffset(input: WorldSceneInput) {
 
 function buildOverlay(group: Object3D, input: WorldSceneInput): void {
   addToolPreviewSolids(group, input.toolPreview);
+  addPreviewPlanes(group, input.previewPlanes);
   const gizmo = input.moveGizmo ?? null;
   if (!gizmo) return;
   const offset = movingOffset(input);
@@ -186,7 +188,6 @@ export const DEFAULT_WORLD_LAYER_BUILDERS: WorldLayerBuilders = {
           solids: input.solids ?? [],
           selected: input.selectedSolids ?? [],
           hovered: input.hoveredSolids ?? [],
-          moveOffset: movingOffset(input),
           xray: Boolean(input.xray),
         });
       },
@@ -203,7 +204,6 @@ export const DEFAULT_WORLD_LAYER_BUILDERS: WorldLayerBuilders = {
       xray: Boolean(input.xray),
       viewport: input.viewport,
       pixelRatio: input.pixelRatio ?? 1,
-      moveOffset: movingOffset(input),
     });
   },
 };

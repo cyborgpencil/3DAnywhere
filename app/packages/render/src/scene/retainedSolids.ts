@@ -6,7 +6,6 @@ import {
   type Material,
   type Object3D,
 } from 'three';
-import type { Vec3Mm } from '@3da/core';
 import { disposeObject } from './disposeObject';
 import {
   addStudioRig,
@@ -16,7 +15,6 @@ import {
 } from './worldLook';
 import {
   fillSolidColors,
-  offsetBoundsPositions,
   solidTrianglePositions,
   type ModelSelectionRef,
   type WorldSolidMesh,
@@ -27,8 +25,6 @@ export type RetainedSolidsInput = {
   readonly solids: readonly WorldSolidMesh[];
   readonly selected: readonly ModelSelectionRef[];
   readonly hovered: readonly ModelSelectionRef[];
-  /** Bodies drawn at an offset while Move drags them (null when nothing moves). */
-  readonly moveOffset: { readonly handleIds: ReadonlySet<string>; readonly deltaMm: Vec3Mm } | null;
   /** X-ray: bodies drawn see-through so far-side vertices and edges show. */
   readonly xray?: boolean | undefined;
 };
@@ -109,13 +105,6 @@ function applyXray(entry: BodyEntry, xray: boolean): void {
   entry.material.needsUpdate = true;
 }
 
-function offsetKey(input: RetainedSolidsInput): string {
-  const m = input.moveOffset;
-  if (!m) return '';
-  const d = m.deltaMm;
-  return `${[...m.handleIds].join('|')}@${String(d.x)},${String(d.y)},${String(d.z)}`;
-}
-
 /** Rewrites a kept body's colors when its highlight changed; true when it did. */
 function recolorBody(entry: BodyEntry, solid: WorldSolidMesh, input: RetainedSolidsInput): boolean {
   const key = highlightKey(solid, input);
@@ -155,22 +144,17 @@ function rebuildRig(
     disposeObject(child);
   }
   if (input.solids.length === 0) return;
-  const m = input.moveOffset;
   addRig(
     rig,
-    input.solids.map((solid) =>
-      m?.handleIds.has(solid.handleId)
-        ? offsetBoundsPositions(solid.mesh.positionsMm, m.deltaMm)
-        : solid.mesh.positionsMm,
-    ),
+    input.solids.map((solid) => solid.mesh.positionsMm),
   );
 }
 
 /**
  * Per-body retained solids layer. A body's geometry is built once per tessellation
  * (`mesh` identity) and kept: hover and selection rewrite its color attribute in place
- * (vertex and edge looks are separate marks, `selectionMarks.ts`); Move sets the body's position. The light rig is rebuilt
- * only when bodies come or go or their moved bounds change.
+ * (vertex and edge looks are separate marks, `selectionMarks.ts`). The light rig is rebuilt
+ * only when bodies come or go.
  */
 export function createRetainedSolids(
   layer: Object3D,
@@ -180,7 +164,6 @@ export function createRetainedSolids(
   const rig = new Group();
   rig.name = 'world-solids-rig';
   layer.add(rig);
-  let rigKey: string | null = null;
 
   const removeBody = (handleId: string, entry: BodyEntry): void => {
     layer.remove(entry.root);
@@ -219,8 +202,6 @@ export function createRetainedSolids(
         if (recolorBody(entry, solid, input)) recolored += 1;
         applyXray(entry, Boolean(input.xray));
       }
-      const d = input.moveOffset?.handleIds.has(solid.handleId) ? input.moveOffset.deltaMm : null;
-      entry.root.position.set(d?.x ?? 0, d?.y ?? 0, d?.z ?? 0);
     }
     return { created, removed, recolored };
   };
@@ -229,9 +210,7 @@ export function createRetainedSolids(
     update: (input) => {
       const stats = syncBodies(input);
       orderLayer(layer, rig, bodies, input.solids);
-      const key = offsetKey(input);
-      if (stats.created > 0 || stats.removed > 0 || key !== rigKey) {
-        rigKey = key;
+      if (stats.created > 0 || stats.removed > 0) {
         rebuildRig(rig, input, addRig);
       }
       return stats;

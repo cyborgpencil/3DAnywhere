@@ -11,6 +11,7 @@ import {
   desktopAssembleFields,
   deviceUiFields,
   dialogScopeKeyFor,
+  moveEntityPreviewFor,
   numericKeysForTool,
   railCallbacksFor,
   useBackNavFor,
@@ -234,6 +235,7 @@ function useBaseScreenProps(deps: {
     deps.sketchOnFace.referenceBroken,
     machineExport.open,
     artwork.anyOpen || machineExport.open,
+    moveEntityPreviewFor(rt.doc.activeSketchId, move),
   );
   const railCallbacks = railCallbacksFor(runtime, ui, step2, modelUi, move, uiMode);
   const chrome = useRailChromeFor(
@@ -246,6 +248,7 @@ function useBaseScreenProps(deps: {
       outliner,
       uiMode,
       sketchOnFace: deps.sketchOnFace,
+      movePreview: move.preview,
     },
     railCallbacks,
   );

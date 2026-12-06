@@ -15,6 +15,7 @@ import {
   type ViewToolsProps,
 } from '@3da/ui';
 import { LazyNewSketchPanel, LazyShortcutHelp } from './panels/LazyPanels';
+import type { MovePreview } from '../../features/move/src/index';
 import { cubePickFromUv, viewModeFromCamera } from '../../features/view-cube/src/index';
 import type { IdleNodeSnapshot } from '../../features/close-gap/src/index';
 import { cancelCameraAnimation } from './cameraAnimation';
@@ -29,7 +30,11 @@ import {
   applyRoll,
   applySetProjection,
 } from './sketchViewCubeHandlers';
-import { buildWorldSketchModel } from './worldSketchBuilder';
+import {
+  buildMovedPlanePreviews,
+  buildMovedSketchPreviewLinework,
+  buildWorldSketchModel,
+} from './worldSketchBuilder';
 import { LazyWorldViewCanvas } from './world/LazyWorldViewCanvas';
 import type { ghostSketchLinework } from './modeView/modeViewScene';
 import { useModeScene } from './modeView/useModeView';
@@ -121,7 +126,37 @@ function renderViewChrome(deps: {
   );
 }
 
-export function useSketchViewChrome(deps: {
+function useMovePreviewLayers(
+  doc: ProjectDocument,
+  idleDrag: IdleNodeSnapshot['dragState'] | undefined,
+  movePreview: MovePreview | null | undefined,
+) {
+  const moveEnt = movePreview?.entities;
+  const model = useMemo(
+    () =>
+      buildWorldSketchModel(
+        doc,
+        idleDrag,
+        moveEnt ? { sketchId: moveEnt.sketchId, positions: moveEnt.positions } : null,
+      ),
+    [doc, idleDrag, moveEnt],
+  );
+  const movedSketches = useMemo(
+    () =>
+      movePreview?.sketches.length
+        ? buildMovedSketchPreviewLinework(doc, movePreview.sketches)
+        : null,
+    [doc, movePreview?.sketches],
+  );
+  const previewPlanes = useMemo(
+    () =>
+      movePreview?.planes.length ? buildMovedPlanePreviews(doc, movePreview.planes) : undefined,
+    [doc, movePreview?.planes],
+  );
+  return { model, movedSketches, previewPlanes };
+}
+
+export type SketchViewChromeDeps = {
   readonly runtime: AppRuntime;
   readonly doc: ProjectDocument;
   readonly idleDrag?: IdleNodeSnapshot['dragState'] | undefined;
@@ -139,6 +174,7 @@ export function useSketchViewChrome(deps: {
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly solids?: readonly WorldSolidMesh[] | undefined;
   readonly toolPreview?: ToolPreviewSpec | null | undefined;
+  readonly movePreview?: MovePreview | null | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
   readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
   readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
@@ -156,17 +192,29 @@ export function useSketchViewChrome(deps: {
   } | null;
   readonly outlinerSelectedNodeId?: NodeId | null | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
-}): {
+};
+
+export function useSketchViewChrome(deps: SketchViewChromeDeps): {
   readonly canvasUnderlay: ReactNode;
   readonly viewChrome: ReactNode;
   readonly viewTools: ViewToolsProps;
   readonly cursorReadout: string | null;
 } {
   const { runtime, doc, idleDrag, camera, viewport } = deps;
-  const model = useMemo(() => buildWorldSketchModel(doc, idleDrag), [doc, idleDrag]);
+  const { model, movedSketches, previewPlanes } = useMovePreviewLayers(
+    doc,
+    idleDrag,
+    deps.movePreview,
+  );
   const { solids, ghostSketches } = useModeScene(runtime, doc, deps.solids, deps.uiMode);
   const cubeDragCameraRef = useRef<CameraState | null>(null);
-  const canvasUnderlay = renderWorldUnderlay(deps, { model, solids, ghostSketches });
+  const canvasUnderlay = renderWorldUnderlay(deps, {
+    model,
+    solids,
+    ghostSketches,
+    movedSketches,
+    previewPlanes,
+  });
 
   const viewTools = buildViewTools({
     runtime,
@@ -207,10 +255,17 @@ function renderWorldUnderlay(
     readonly model: ReturnType<typeof buildWorldSketchModel>;
     readonly solids: readonly WorldSolidMesh[] | undefined;
     readonly ghostSketches: ReturnType<typeof ghostSketchLinework>;
+    readonly movedSketches: ReturnType<typeof buildMovedSketchPreviewLinework> | null;
+    readonly previewPlanes: ReturnType<typeof buildMovedPlanePreviews> | undefined;
   },
 ): ReactElement {
   const { model } = scene;
   const { camera, viewport, gridSizeMm } = deps;
+  const extraLines = [...(scene.ghostSketches?.lines ?? []), ...(scene.movedSketches?.lines ?? [])];
+  const extraPolylines = [
+    ...(scene.ghostSketches?.polylines ?? []),
+    ...(scene.movedSketches?.polylines ?? []),
+  ];
   return (
     <>
       <LazyWorldViewCanvas
@@ -220,15 +275,14 @@ function renderWorldUnderlay(
         viewport={viewport}
         frame={model.renderFrame}
         gridSizeMm={gridSizeMm}
-        lines={scene.ghostSketches ? [...model.lines, ...scene.ghostSketches.lines] : model.lines}
+        lines={extraLines.length > 0 ? [...model.lines, ...extraLines] : model.lines}
         polylines={
-          scene.ghostSketches
-            ? [...model.polylines, ...scene.ghostSketches.polylines]
-            : model.polylines
+          extraPolylines.length > 0 ? [...model.polylines, ...extraPolylines] : model.polylines
         }
         points={model.points}
         solids={scene.solids}
         toolPreview={deps.toolPreview}
+        previewPlanes={scene.previewPlanes}
         selectedSolids={deps.selectedSolids}
         moveGizmo={deps.moveGizmo}
         hoveredSolids={deps.hoveredSolids}
@@ -323,6 +377,7 @@ export type RailAndViewChromeDeps = {
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly solids?: readonly WorldSolidMesh[] | undefined;
   readonly toolPreview?: ToolPreviewSpec | null | undefined;
+  readonly movePreview?: MovePreview | null | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
   readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
   readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
@@ -385,6 +440,7 @@ export function useRailAndViewChrome(deps: RailAndViewChromeDeps): RailAndViewCh
     showToast: deps.showToast,
     solids: deps.solids,
     toolPreview: deps.toolPreview,
+    movePreview: deps.movePreview,
     selectedSolids: deps.selectedSolids,
     moveGizmo: deps.moveGizmo,
     outlinerSelectedNodeId: deps.outlinerSelectedNodeId,

@@ -1,10 +1,14 @@
-import type { NodeId } from '@3da/core';
-import type { ToolPreviewTone } from '@3da/render';
+import type { NodeId, Vec3Mm } from '@3da/core';
+import type { ToolPreviewTone, WorldSolidMesh } from '@3da/render';
 
-/** A Part tool session that lives outside the model workspace (Split) and still wants the tool-body overlay. */
+/** A Part tool session outside the model workspace (Split, Move) that drives the tool-body overlay. */
 export type ExternalToolPreviewSession = {
   readonly editingFeatureId: NodeId | null;
   readonly tone: ToolPreviewTone | null;
+  /** Optional pre-tessellated solid meshes (Move ghost reuses body geometry without copying buffers). */
+  readonly meshes?: readonly { readonly mesh: WorldSolidMesh['mesh'] }[] | undefined;
+  /** Optional world-space offset applied on the preview mesh transform. */
+  readonly offsetMm?: Vec3Mm | undefined;
 };
 
 export type ExternalToolPreviewStore = {
@@ -13,7 +17,21 @@ export type ExternalToolPreviewStore = {
   readonly subscribe: (listener: () => void) => () => void;
 };
 
-/** Small external store so the model workspace can show Split's whole-body ghost without a hook cycle. */
+function meshesEqual(
+  a: ExternalToolPreviewSession['meshes'],
+  b: ExternalToolPreviewSession['meshes'],
+): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  return a.every((item, i) => item.mesh === b[i]?.mesh);
+}
+
+function offsetsEqual(a: Vec3Mm | undefined, b: Vec3Mm | undefined): boolean {
+  if (!a || !b) return !a && !b;
+  return a.x === b.x && a.y === b.y && a.z === b.z;
+}
+
+/** Small external store so the model workspace can show Split and Move ghosts without a hook cycle. */
 export function createExternalToolPreviewStore(): ExternalToolPreviewStore {
   let current: ExternalToolPreviewSession | null = null;
   const listeners = new Set<() => void>();
@@ -25,7 +43,9 @@ export function createExternalToolPreviewStore(): ExternalToolPreviewStore {
         (next !== null &&
           current !== null &&
           next.editingFeatureId === current.editingFeatureId &&
-          next.tone === current.tone);
+          next.tone === current.tone &&
+          meshesEqual(next.meshes, current.meshes) &&
+          offsetsEqual(next.offsetMm, current.offsetMm));
       if (same) return;
       current = next;
       for (const listener of listeners) listener();

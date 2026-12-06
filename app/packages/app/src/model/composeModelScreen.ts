@@ -4,6 +4,7 @@ import { BOOLEAN_FEATURE_MANIFEST } from '../../../features/boolean/src/manifest
 import type { ProjectFilesWorkspace } from '../files/useProjectFiles';
 import type { MachineExportSession } from '../machine/useMachineExport';
 import type { MoveSession } from '../move/useMoveSession';
+import { routeMoveStart } from '../move/moveWiring';
 import type { OutlinerWorkspace } from '../outliner/useOutliner';
 import type { SplitSession } from '../split/useSplitSession';
 import type { AppRuntime } from '../runtime';
@@ -172,23 +173,7 @@ function gizmoHint(selectionName: string, detail: string): string {
   return selectionName === '' ? `Move · ${detail}` : `${selectionName} · Move · ${detail}`;
 }
 
-/**
- * One Move entry point (merge guess): with solids selected in Part / 3D view (no active
- * sketch) `G` / rail Move opens the 3D gizmo; anything else (whole sketches, sketch entities,
- * planes, Outliner / Features picks) opens the Move card. Both commit through `applyMoveDelta`.
- */
-export function routeMoveStart(modelUi: ModelWorkspace, move: MoveSession): void {
-  if (modelUi.moveGizmo.open) {
-    modelUi.moveGizmo.cancelMove();
-    return;
-  }
-  if (move.open) {
-    move.cancel();
-    return;
-  }
-  if (modelUi.moveGizmo.canMove) modelUi.moveGizmo.toggleMove();
-  else move.start();
-}
+export { routeMoveStart };
 
 /** Builds Move keyboard/shortcut action hooks for useRuntimeActionHooks (gizmo or Move card). */
 export function buildMoveActionBindings(
@@ -198,9 +183,12 @@ export function buildMoveActionBindings(
   move: MoveSession,
 ) {
   const gizmoOpen = modelUi.moveGizmo.open;
+  const d = modelUi.moveGizmo.deltaMm;
   return {
     moveOpen: gizmoOpen || move.open,
-    canApplyMove: !isMovePadInvalid(pad.padState),
+    canApplyMove:
+      !isMovePadInvalid(pad.padState) &&
+      (gizmoOpen ? Math.hypot(d.x, d.y, d.z) > 1e-6 : move.canApply),
     applyMove: () => {
       pad.flushPad();
       if (gizmoOpen) modelUi.moveGizmo.applyMove();

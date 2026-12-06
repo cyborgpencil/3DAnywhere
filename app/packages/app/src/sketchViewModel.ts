@@ -49,6 +49,7 @@ import {
   buildIdleDragPreviewSketch,
   getActiveSketchFromDoc,
   resolveBlockedVisuals,
+  type MoveEntityPreview,
 } from './sketchOverlayBuilders';
 import { getActivePlaneFrame } from './sketchProjection';
 
@@ -333,40 +334,32 @@ export type SketchViewportModelDeps = {
       }
     | undefined;
   readonly moveHighlightIds?: readonly NodeId[] | undefined;
+  readonly moveEntityPreview?: MoveEntityPreview | null | undefined;
   readonly referenceBroken?: boolean | undefined;
   readonly tintByLayer?: boolean | undefined;
   readonly suppressIdleHover?: boolean | undefined;
 };
-
-function mergeHighlightIds(
-  previewIds: readonly string[] | undefined,
-  selection: SketchViewportModelDeps['sketchSelection'],
-  sketch: { readonly entities: Readonly<Record<string, { readonly kind: string }>> } | null,
-): Set<string> {
-  const ids = new Set(previewIds ?? []);
-  for (const id of selection?.entityIds ?? []) ids.add(id);
-  const hover = selection?.hoveredEntityId;
-  if (hover && sketch?.entities[hover]?.kind !== 'point') ids.add(hover);
-  return ids;
-}
 
 function buildHighlightSet(
   deps: SketchViewportModelDeps,
   activeSketch: ReturnType<typeof buildIdleDragPreviewSketch>,
 ): Set<string> {
   if (deps.tintByLayer) return new Set();
-  const highlightedIds = mergeHighlightIds(
-    deps.toolSnapshot.preview?.highlightedEntityIds,
-    deps.sketchSelection,
-    activeSketch,
-  );
-  for (const id of deps.moveHighlightIds ?? []) highlightedIds.add(id);
-  return highlightedIds;
+  const ids = new Set(deps.toolSnapshot.preview?.highlightedEntityIds ?? []);
+  for (const id of deps.sketchSelection?.entityIds ?? []) ids.add(id);
+  const hover = deps.sketchSelection?.hoveredEntityId;
+  if (hover && activeSketch?.entities[hover]?.kind !== 'point') ids.add(hover);
+  for (const id of deps.moveHighlightIds ?? []) ids.add(id);
+  return ids;
 }
 
-export function buildSketchViewportModel(deps: SketchViewportModelDeps) {
+function resolveSketchContext(deps: SketchViewportModelDeps) {
   const { doc, camera, viewport, toolSnapshot, idleNode } = deps;
-  const activeSketch = buildIdleDragPreviewSketch(getActiveSketchFromDoc(doc), idleNode.dragState);
+  const activeSketch = buildIdleDragPreviewSketch(
+    getActiveSketchFromDoc(doc),
+    idleNode.dragState,
+    deps.moveEntityPreview,
+  );
   const analysis = activeSketch ? detectSketchProfiles(activeSketch) : null;
   const planeFrame = getActivePlaneFrame(doc);
   const projector = createOverlayProjector({ camera, viewport, planeFrame });
@@ -376,7 +369,14 @@ export function buildSketchViewportModel(deps: SketchViewportModelDeps) {
     toolSnapshot.activeToolId,
     doc.units,
     projector,
+    deps.moveEntityPreview?.blockerIds,
   );
+  return { activeSketch, analysis, planeFrame, projector, blocked };
+}
+
+export function buildSketchViewportModel(deps: SketchViewportModelDeps) {
+  const { camera, viewport, toolSnapshot, idleNode } = deps;
+  const { activeSketch, analysis, planeFrame, projector, blocked } = resolveSketchContext(deps);
   const applied = buildAppliedGeometry(
     activeSketch,
     analysis,

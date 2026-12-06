@@ -28,7 +28,7 @@ function setup() {
   const rig = vi.fn();
   const solids = createRetainedSolids(layer, rig);
   const a = square('a');
-  const base: RetainedSolidsInput = { solids: [a], selected: [], hovered: [], moveOffset: null };
+  const base: RetainedSolidsInput = { solids: [a], selected: [], hovered: [] };
   solids.update(base);
   const root = layer.children[1] as Group;
   const mesh = root.children[0] as Mesh;
@@ -105,15 +105,12 @@ describe('createRetainedSolids', () => {
     expect(material.depthWrite).toBe(true);
   });
 
-  it('Move sets the body position; the rig follows the moved bounds', () => {
-    const { solids, base, root, mesh, rig } = setup();
-    const moveOffset = { handleIds: new Set(['a']), deltaMm: { x: 5, y: 0, z: 0 } };
-    solids.update({ ...base, moveOffset });
-    expect(root.position.x).toBe(5);
-    expect(root.children[0]).toBe(mesh);
-    expect(rig).toHaveBeenCalledTimes(2);
-    solids.update({ ...base, moveOffset: null });
+  it('keeps stationary body at origin and only rebuilds rig when bodies change', () => {
+    const { root, rig } = setup();
     expect(root.position.x).toBe(0);
+    expect(root.position.y).toBe(0);
+    expect(root.position.z).toBe(0);
+    expect(rig).toHaveBeenCalledTimes(1);
   });
 
   it('a new tessellation replaces the body and disposes the old geometry', () => {

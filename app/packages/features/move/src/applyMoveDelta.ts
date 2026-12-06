@@ -12,11 +12,30 @@ import { isEmptyMoveSelection } from './selection';
 import {
   failure,
   type MoveEnv,
+  type MoveFailure,
   type MovePlan,
   type MoveResult,
   type MoveSelection,
   type MoveStep,
 } from './types';
+
+/** Validates a move selection + delta and builds the ordered per-type steps (or a typed failure). */
+export function collectMoveSteps(
+  doc: ProjectDocument,
+  selection: MoveSelection,
+  delta: Vec3Mm,
+  env: MoveEnv,
+): { readonly ok: true; readonly steps: readonly MoveStep[] } | MoveFailure {
+  if (isEmptyMoveSelection(selection)) return failure('empty', 'Select something to move.');
+  if (isZeroDelta(delta)) return failure('rejected', 'Enter a distance to move.');
+  const plans = plansFor(doc, selection, delta, env);
+  const steps: MoveStep[] = [];
+  for (const plan of plans) {
+    if (!plan.ok) return plan;
+    steps.push(plan.step);
+  }
+  return { ok: true, steps };
+}
 
 function plansFor(doc: ProjectDocument, selection: MoveSelection, delta: Vec3Mm, env: MoveEnv) {
   const plans: MovePlan[] = [];
@@ -63,14 +82,9 @@ function featureFor(step: MoveStep, number: number, id: NodeId): MoveFeature {
  */
 export function applyMoveDelta(selection: MoveSelection, delta: Vec3Mm, env: MoveEnv): MoveResult {
   const doc = env.store.getDocument();
-  if (isEmptyMoveSelection(selection)) return failure('empty', 'Select something to move.');
-  if (isZeroDelta(delta)) return failure('rejected', 'Enter a distance to move.');
-  const plans = plansFor(doc, selection, delta, env);
-  const steps: MoveStep[] = [];
-  for (const plan of plans) {
-    if (!plan.ok) return plan;
-    steps.push(plan.step);
-  }
+  const collected = collectMoveSteps(doc, selection, delta, env);
+  if (!collected.ok) return collected;
+  const { steps } = collected;
   const first = nextMoveNumber(doc);
   const commands: Command[] = [];
   const featureIds: NodeId[] = [];

@@ -10,12 +10,8 @@ export {
   type RenderPlaneFrame,
 } from './scene/WorldViewCanvas';
 
-export {
-  addWorldSolids,
-  type WorldSolidMesh,
-  type ModelSelectionRef,
-  type SolidMoveOffset,
-} from './scene/worldSolids';
+export { addWorldSolids, type WorldSolidMesh, type ModelSelectionRef } from './scene/worldSolids';
+export { type WorldPlanePreview } from './scene/planePreview';
 export {
   addToolPreviewSolids,
   TOOL_PREVIEW_EDGE_OPACITY,

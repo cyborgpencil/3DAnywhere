@@ -1,12 +1,16 @@
-import type { NodeId, ProjectDocument } from '@3da/core';
+import type { NodeId, ProjectDocument, Vec3Mm } from '@3da/core';
 import type { ToolPreviewSpec, ToolPreviewTone, WorldSolidMesh } from '@3da/render';
 import type { ExternalToolPreviewSession } from './externalToolPreviewStore';
 import type { BodyMeshView } from './rebuildController';
+
+export type ToolPreviewMeshSource = { readonly mesh: WorldSolidMesh['mesh'] };
 
 export type ToolPreviewSessionState = {
   readonly open: boolean;
   readonly editingFeatureId: NodeId | null;
   readonly tone: ToolPreviewTone | null;
+  readonly meshes?: readonly ToolPreviewMeshSource[] | undefined;
+  readonly offsetMm?: Vec3Mm | undefined;
 };
 
 export type PartToolSessionsPreviewInput = {
@@ -34,6 +38,8 @@ export type PartToolSessionsPreviewInput = {
     readonly open: boolean;
     readonly editingFeatureId: NodeId | null;
     readonly toolPreviewTone: ToolPreviewTone | null;
+    readonly meshes?: readonly ToolPreviewMeshSource[] | undefined;
+    readonly offsetMm?: Vec3Mm | undefined;
   };
   readonly boolean: {
     readonly open: boolean;
@@ -62,6 +68,8 @@ export function partSessionsPreviewInput(
       open: externalToolPreview !== null,
       editingFeatureId: externalToolPreview?.editingFeatureId ?? null,
       toolPreviewTone: externalToolPreview?.tone ?? null,
+      meshes: externalToolPreview?.meshes,
+      offsetMm: externalToolPreview?.offsetMm,
     },
     boolean: {
       open: sessions.booleanSession.open,
@@ -107,6 +115,8 @@ export function activeToolPreviewFromPartSessions(
       open: sessions.split.open,
       editingFeatureId: sessions.split.editingFeatureId,
       tone: sessions.split.toolPreviewTone,
+      meshes: sessions.split.meshes,
+      offsetMm: sessions.split.offsetMm,
     },
     {
       open: sessions.boolean.open,
@@ -122,9 +132,11 @@ export function buildToolPreviewSpec(
   toolPreviewMeshes: readonly BodyMeshView[] | null,
 ): ToolPreviewSpec | null {
   if (!active || active.tone === null) return null;
+  const views = active.meshes ?? toolPreviewMeshes ?? [];
   return {
-    meshes: (toolPreviewMeshes ?? []).map((view) => view.mesh),
+    meshes: views.map((view) => view.mesh),
     tone: active.tone,
+    ...(active.offsetMm ? { offsetMm: active.offsetMm } : {}),
   };
 }
 

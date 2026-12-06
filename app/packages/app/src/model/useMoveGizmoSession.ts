@@ -408,6 +408,45 @@ function buildPointerHandlerArgs(
   };
 }
 
+function usePublishMoveGizmoPreview(
+  runtime: AppRuntime,
+  open: boolean,
+  solids: readonly WorldSolidMesh[],
+  targetHandleIds: readonly string[],
+  deltaMm: Vec3Mm,
+): void {
+  const publishedRef = useRef(false);
+  const hasDelta = Math.hypot(deltaMm.x, deltaMm.y, deltaMm.z) > 1e-6;
+  const movingSolids = useMemo(
+    () =>
+      open && hasDelta
+        ? targetHandleIds
+            .map((id) => solids.find((s) => s.handleId === id))
+            .filter((s): s is WorldSolidMesh => s !== undefined)
+        : [],
+    [hasDelta, open, solids, targetHandleIds],
+  );
+  useEffect(() => {
+    const store = runtime.model.externalToolPreview;
+    if (open && hasDelta && movingSolids.length > 0) {
+      publishedRef.current = true;
+      store.set({ editingFeatureId: null, tone: 'add', meshes: movingSolids, offsetMm: deltaMm });
+    } else if (publishedRef.current) {
+      publishedRef.current = false;
+      store.set(null);
+    }
+  }, [deltaMm, hasDelta, movingSolids, open, runtime]);
+  useEffect(
+    () => () => {
+      if (publishedRef.current) {
+        publishedRef.current = false;
+        runtime.model.externalToolPreview.set(null);
+      }
+    },
+    [runtime],
+  );
+}
+
 /** Coordinates 3D move gizmo hover, axis/plane/view-plane drag, snapping, typing, and commit. */
 export function useMoveGizmoSession(deps: MoveGizmoSessionDeps): MoveGizmoSession {
   const st = useMoveSessionState();
@@ -450,6 +489,7 @@ export function useMoveGizmoSession(deps: MoveGizmoSessionDeps): MoveGizmoSessio
     buildPointerHandlerArgs(deps, st, currentPivotMm, actions.cancelDrag),
   );
   const derived = useMoveDerivedView(deps, st, currentPivotMm, worldView);
+  usePublishMoveGizmoPreview(deps.runtime, st.open, deps.solids, st.targetHandleIds, st.deltaMm);
   return {
     open: st.open,
     canMove: st.open || selectedPivot !== null,

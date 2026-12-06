@@ -205,6 +205,7 @@ export function planEntityMove(
       sketchId,
       deltaMm: { x: local.x, y: local.y, z: 0 },
       commands: solved.commands,
+      solvedPositions: solved.positions,
       description: `${String(present.length)} ${present.length === 1 ? 'entity' : 'entities'}`,
     },
   };

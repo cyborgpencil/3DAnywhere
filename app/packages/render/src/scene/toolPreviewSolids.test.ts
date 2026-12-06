@@ -66,6 +66,21 @@ describe('addToolPreviewSolids', () => {
     expect(edgeMat.color.getHex()).toBe(TOOL_PREVIEW_STYLE.remove.color);
     expect(edgeMat.opacity).toBe(TOOL_PREVIEW_EDGE_OPACITY);
   });
+
+  it('positions fill mesh and edges at offsetMm without copying vertex buffers', () => {
+    const group = new Group();
+    addToolPreviewSolids(group, {
+      meshes: [BOX_MESH],
+      tone: 'add',
+      offsetMm: { x: 20, y: -5, z: 3 },
+    });
+    expect(group.children).toHaveLength(2);
+    const mesh = group.children[0] as Mesh;
+    const edges = group.children[1] as LineSegments;
+    expect(mesh.position).toMatchObject({ x: 20, y: -5, z: 3 });
+    expect(edges.position).toMatchObject({ x: 20, y: -5, z: 3 });
+    expect(mesh.geometry.getAttribute('position').array[0]).toBe(0);
+  });
 });
 
 describe('toolPreviewExtent', () => {

@@ -1,4 +1,4 @@
-import type { SketchNode, UnitSettings } from '@3da/core';
+import type { NodeId, SketchNode, UnitSettings } from '@3da/core';
 import {
   collectBlockedEntityIds,
   describeBlockedMove,
@@ -13,6 +13,7 @@ export function resolveBlockedVisuals(
   activeToolId: string | null,
   units: UnitSettings,
   projector: OverlayProjector,
+  extraBlockerIds?: readonly NodeId[],
 ) {
   const drag = idleNode.dragState;
   const pending =
@@ -29,8 +30,9 @@ export function resolveBlockedVisuals(
         blockerIds: drag.blockerIds,
       }
     : pending;
-  const blockedIds = new Set(active?.blockerIds ?? []);
-  const blockedEntityIds = collectBlockedEntityIds(activeSketch, active?.blockerIds ?? []);
+  const blockerList = active ? active.blockerIds : (extraBlockerIds ?? []);
+  const blockedIds = new Set(blockerList);
+  const blockedEntityIds = collectBlockedEntityIds(activeSketch, blockerList);
   const blockedHint =
     active && active.blockerIds.length > 0
       ? describeBlockedMove(activeSketch, active.blockerIds, units).hintText

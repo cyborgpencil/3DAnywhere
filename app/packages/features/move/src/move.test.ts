@@ -26,6 +26,7 @@ import {
   planPlaneMove,
   planSketchMove,
   planSolidMove,
+  previewMove,
   type MoveEnv,
   type MoveSelection,
 } from './index';
@@ -384,5 +385,112 @@ describe('applyMoveDelta as one undoable timeline command', () => {
       ok: false,
       reason: 'locked',
     });
+  });
+
+  it('previewMove returns solid, sketch, plane and entity offsets matching applyMoveDelta without mutating the store', () => {
+    const { store, env, xyId } = seed();
+    addRect(store, 'sk', xyId, 'Sketch 2');
+    addExtrude(store, 'sk', 'ex-1');
+    const customPlane: PlaneNode = {
+      id: 'pl-1',
+      kind: 'plane',
+      name: 'Offset Plane',
+      parentId: store.getDocument().activeComponentId,
+      visible: true,
+      locked: false,
+      originMm: { x: 0, y: 0, z: 12 },
+      normal: { x: 0, y: 0, z: 1 },
+      xAxis: { x: 1, y: 0, z: 0 },
+      source: { kind: 'offset', referencePlaneId: xyId, offsetMm: 12 },
+    };
+    store.dispatch(addNodeCommand(customPlane));
+    const docBefore = store.getDocument();
+
+    const solidPreview = previewMove(sel({ solids: ['ex-1'] }), { x: 15, y: 0, z: 0 }, env);
+    expect(solidPreview).toEqual({
+      ok: true,
+      solid: { featureIds: ['ex-1'], deltaMm: { x: 15, y: 0, z: 0 } },
+      sketches: [],
+      planes: [],
+      entities: null,
+    });
+
+    const sketchPreview = previewMove(sel({ sketches: ['sk'] }), { x: 0, y: 10, z: 0 }, env);
+    expect(sketchPreview).toEqual({
+      ok: true,
+      solid: null,
+      sketches: [{ sketchId: 'sk', deltaMm: { x: 0, y: 10, z: 0 } }],
+      planes: [],
+      entities: null,
+    });
+
+    const planePreview = previewMove(sel({ planes: ['pl-1'] }), { x: 0, y: 0, z: 5 }, env);
+    expect(planePreview).toEqual({
+      ok: true,
+      solid: null,
+      sketches: [],
+      planes: [{ planeId: 'pl-1', deltaMm: { x: 0, y: 0, z: 5 } }],
+      entities: null,
+    });
+
+    expect(previewMove(EMPTY_MOVE_SELECTION, { x: 1, y: 0, z: 0 }, env)).toMatchObject({
+      ok: false,
+      reason: 'empty',
+    });
+    expect(previewMove(sel({ solids: ['ex-1'] }), { x: 0, y: 0, z: 0 }, env)).toMatchObject({
+      ok: false,
+      reason: 'rejected',
+    });
+    expect(store.getDocument()).toBe(docBefore);
+
+    const entSel = sel({ entities: { sketchId: 'sk', entityIds: ['p0'] } });
+    const entPreview = previewMove(entSel, { x: 5, y: 3, z: 9 }, env);
+    expect(entPreview.ok).toBe(true);
+    if (!entPreview.ok || !entPreview.entities) throw new Error('expected entity preview');
+    expect(entPreview.entities.sketchId).toBe('sk');
+    expect(entPreview.entities.deltaMm).toEqual({ x: 5, y: 3 });
+    expect(entPreview.entities.positions.p0).toEqual({ x: 5, y: 3 });
+
+    const applied = applyMoveDelta(entSel, { x: 5, y: 3, z: 9 }, env);
+    expect(applied.ok).toBe(true);
+    const skAfter = store.getDocument().nodes.sk as SketchNode;
+    for (const [ptId, pos] of Object.entries(entPreview.entities.positions)) {
+      const ent = skAfter.entities[ptId];
+      expect(ent?.kind).toBe('point');
+      if (ent?.kind === 'point') {
+        expect(ent.xMm).toBeCloseTo(pos.x, 5);
+        expect(ent.yMm).toBeCloseTo(pos.y, 5);
+      }
+    }
+  });
+
+  it('previewMove returns blocked MoveFailure and blockerIds matching applyMoveDelta', () => {
+    const { store, env, xyId } = seed();
+    addRect(store, 'sk', xyId);
+    store.dispatch(
+      addSketchConstraintCommand('sk', {
+        id: 'fix-p0',
+        kind: 'fix',
+        entityIds: ['p0'],
+      }),
+    );
+    store.dispatch(
+      addSketchDimensionCommand('sk', {
+        id: 'dim-w',
+        kind: 'length',
+        entityIds: ['l0'],
+        value: 30,
+        locked: true,
+        reference: false,
+        labelOffsetMm: { x: 0, y: 0 },
+      }),
+    );
+    const blockedSel = sel({ entities: { sketchId: 'sk', entityIds: ['p1'] } });
+    const prev = previewMove(blockedSel, { x: 10, y: 0, z: 0 }, env);
+    const app = applyMoveDelta(blockedSel, { x: 10, y: 0, z: 0 }, env);
+    expect(prev).toEqual(app);
+    expect(prev).toMatchObject({ ok: false, reason: 'blocked', sketchId: 'sk' });
+    if (prev.ok) throw new Error('expected blocked');
+    expect(prev.blockerIds.length).toBeGreaterThan(0);
   });
 });

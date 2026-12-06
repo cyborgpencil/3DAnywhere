@@ -389,9 +389,20 @@ function useDisplayWorldSolids(
   const activeOpen = rawActive !== null;
   const activeEditId = rawActive?.editingFeatureId ?? null;
   const activeTone = rawActive?.tone ?? null;
+  const activeMeshes = rawActive?.meshes;
+  const activeOffset = rawActive?.offsetMm;
   const activeToolPreview = useMemo<ToolPreviewSessionState | null>(
-    () => (activeOpen ? { open: true, editingFeatureId: activeEditId, tone: activeTone } : null),
-    [activeOpen, activeEditId, activeTone],
+    () =>
+      activeOpen
+        ? {
+            open: true,
+            editingFeatureId: activeEditId,
+            tone: activeTone,
+            meshes: activeMeshes,
+            offsetMm: activeOffset,
+          }
+        : null,
+    [activeOpen, activeEditId, activeTone, activeMeshes, activeOffset],
   );
   const solids = useMemo(
     () =>

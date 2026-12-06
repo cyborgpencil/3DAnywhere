@@ -41,7 +41,6 @@ const base: SelectionMarksInput = {
   xray: false,
   viewport: { width: 1280, height: 720 },
   pixelRatio: 1,
-  moveOffset: null,
 };
 
 describe('bodySelectionMarks', () => {
@@ -140,16 +139,15 @@ describe('buildSelectionMarks', () => {
     expect(lines?.[0]?.material.resolution.x).toBe(640);
   });
 
-  it('follows a Move offset and turns depth testing off in X-ray', () => {
+  it('turns depth testing off in X-ray', () => {
     const group = new Group();
     buildSelectionMarks(group, {
       ...base,
       xray: true,
       selected: [{ kind: 'edge', handleId: 'a', edgeId: 0 }],
-      moveOffset: { handleIds: new Set(['a']), deltaMm: { x: 3, y: 0, z: 0 } },
     });
     const body = group.children[0];
-    expect(body?.position.x).toBe(3);
+    expect(body?.position.x).toBe(0);
     const line = body?.children[0] as LineSegments2;
     expect(line.material.depthTest).toBe(false);
   });

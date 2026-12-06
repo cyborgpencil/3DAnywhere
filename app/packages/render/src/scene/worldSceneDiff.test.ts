@@ -113,7 +113,7 @@ describe('planWorldSceneUpdate', () => {
     ).toEqual(['solids', 'marks']);
   });
 
-  it('rebuilds the screen-sized Move overlay with the camera, and solids only when moved', () => {
+  it('rebuilds only the screen-sized Move overlay when the gizmo or camera moves (solids stay stationary)', () => {
     const withGizmo = { ...base, moveGizmo: gizmo };
     expect(planWorldSceneUpdate(base, withGizmo).rebuild).toEqual(['overlay']);
     expect(
@@ -130,13 +130,13 @@ describe('planWorldSceneUpdate', () => {
         ...withGizmo,
         moveGizmo: { ...gizmo, deltaMm: v(5, 0, 0) },
       }).rebuild,
-    ).toEqual(['solids', 'marks', 'overlay']);
+    ).toEqual(['overlay']);
     expect(planWorldSceneUpdate(withGizmo, { ...withGizmo, moveGizmo: { ...gizmo } }).redraw).toBe(
       false,
     );
   });
 
-  it('rebuilds overlay only when toolPreview changes, not on camera moves', () => {
+  it('rebuilds overlay when toolPreview offsetMm or previewPlanes change, not on camera moves', () => {
     const addSpec = { tone: 'add' as const, meshes: [solid.mesh] };
     expect(planWorldSceneUpdate(base, { ...base, toolPreview: addSpec }).rebuild).toEqual([
       'overlay',
@@ -148,12 +148,28 @@ describe('planWorldSceneUpdate', () => {
     expect(
       planWorldSceneUpdate(withPreview, {
         ...withPreview,
+        toolPreview: { ...addSpec, offsetMm: v(10, 0, 0) },
+      }).rebuild,
+    ).toEqual(['overlay']);
+    expect(
+      planWorldSceneUpdate(withPreview, {
+        ...withPreview,
         toolPreview: { ...addSpec, tone: 'remove' },
       }).rebuild,
     ).toEqual(['overlay']);
     expect(
       planWorldSceneUpdate(withPreview, { ...withPreview, toolPreview: null }).rebuild,
     ).toEqual(['overlay']);
+
+    const planePreview = {
+      frame: { origin: v(0, 0, 10), normal: v(0, 0, 1), xAxis: v(1, 0, 0), yAxis: v(0, 1, 0) },
+      ghost: false,
+    };
+    const withPlane = { ...base, previewPlanes: [planePreview] };
+    expect(planWorldSceneUpdate(base, withPlane).rebuild).toEqual(['overlay']);
+    expect(
+      planWorldSceneUpdate(withPlane, { ...withPlane, camera: { ...camera, zoom: 2 } }).rebuild,
+    ).toEqual([]);
   });
 
   it('rebuilds the sketch layer when a line turns into a ghost, and solids when a body does', () => {
