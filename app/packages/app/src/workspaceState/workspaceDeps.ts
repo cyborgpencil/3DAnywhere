@@ -6,6 +6,7 @@ import type { MoveSession } from '../move/useMoveSession';
 import type { OutlinerWorkspace } from '../outliner/useOutliner';
 import type { AppRuntime } from '../runtime';
 import type { useRuntimeSubscriptions } from '../sketchControllerHelpers';
+import type { ProjectImageSessions } from '../images/useProjectImageSessions';
 import type { SplitSession } from '../split/useSplitSession';
 import { buildExtraToolAdapters } from './extraToolAdapters';
 import {
@@ -22,6 +23,7 @@ export type WorkspacePersistenceDeps = {
   readonly split: SplitSession;
   readonly move: MoveSession;
   readonly artwork: ArtworkSessions;
+  readonly projectImages?: ProjectImageSessions | undefined;
   readonly machineExportOpen: boolean;
   readonly uiMode: 'sketch' | 'part';
   readonly openMenu: OpenMenuKind;
@@ -46,7 +48,7 @@ export function toolPanelSessionsFor(
 
 /** The adapters of every Part, Move and artwork tool panel for the live sessions. */
 export function toolPanelAdaptersFor(
-  deps: Pick<WorkspacePersistenceDeps, 'modelUi' | 'split' | 'move' | 'artwork'>,
+  deps: Pick<WorkspacePersistenceDeps, 'modelUi' | 'split' | 'move' | 'artwork' | 'projectImages'>,
 ): readonly ToolPanelAdapter[] {
   return [
     ...buildToolPanelAdapters(toolPanelSessionsFor(deps.modelUi, deps.split)),
@@ -58,6 +60,7 @@ export function toolPanelAdaptersFor(
       strokeOutline: deps.artwork.strokeOutline,
       combineRegions: deps.artwork.combineRegions,
       project: deps.artwork.project,
+      projectImages: deps.projectImages,
     }),
   ];
 }

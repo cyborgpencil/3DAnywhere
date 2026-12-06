@@ -10,6 +10,7 @@ import {
   reopenToolPanel,
 } from './toolPanelState';
 import { buildExtraToolAdapters } from './extraToolAdapters';
+import type { PlaceImageDraft, ScaleImageDraft } from '../images/imageSessionHelpers';
 
 function input(over: Partial<WorkspaceCaptureInput>): WorkspaceCaptureInput {
   return {
@@ -291,5 +292,125 @@ describe('tool panel capture and restore', () => {
 
     expect(hasToolPanelAdapter(adapters, 'offset')).toBe(true);
     expect(hasToolPanelAdapter(adapters, 'export-machine')).toBe(false);
+  });
+
+  it('captures, reopens, and restores image-place and image-scale drafts safely', () => {
+    let placeDraft: PlaceImageDraft | null = {
+      imageId: 'img-1',
+      placement: {
+        planeSource: { kind: 'base', plane: 'XZ' },
+        originMm: { x: 0, y: 0, z: 0 },
+        normal: { x: 0, y: -1, z: 0 },
+        xAxis: { x: 1, y: 0, z: 0 },
+        offsetMm: 12.5,
+        rotationDeg: 0,
+      },
+      opacity: 0.45,
+      locked: true,
+      pickingFace: true,
+      selectedFaceLabel: 'Extrude 1 · Top',
+      focusOpacity: false,
+    };
+    let scaleDraft: ScaleImageDraft | null = null;
+    const getScaleDraft = (): ScaleImageDraft | null => scaleDraft;
+    const openPlace = vi.fn((imageId: string) => {
+      placeDraft = {
+        imageId,
+        placement: {
+          planeSource: { kind: 'base', plane: 'XY' },
+          originMm: { x: 0, y: 0, z: 0 },
+          normal: { x: 0, y: 0, z: 1 },
+          xAxis: { x: 1, y: 0, z: 0 },
+          offsetMm: 0,
+          rotationDeg: 0,
+        },
+        opacity: 0.65,
+        locked: false,
+        pickingFace: false,
+        selectedFaceLabel: null,
+        focusOpacity: false,
+      };
+    });
+    const openScale = vi.fn((imageId: string) => {
+      scaleDraft = { imageId, point1: null, point2: null, distanceMm: 50 };
+    });
+    const adapters = buildExtraToolAdapters({
+      move: { open: false, draft: null, selectionName: '', start: vi.fn(), updateDraft: vi.fn() },
+      moveGizmo: {
+        open: false,
+        canMove: false,
+        deltaMm: { x: 0, y: 0, z: 0 },
+        snapMode: 'off',
+        openMove: vi.fn(),
+        updateDeltaMm: vi.fn(),
+        setSnapMode: vi.fn(),
+      },
+      offset: { draft: null, openOffset: vi.fn(), updateDraft: vi.fn() },
+      hatch: { draft: null, openHatch: vi.fn(), updateDraft: vi.fn() },
+      strokeOutline: { draft: null, openStrokeOutline: vi.fn(), updateDraft: vi.fn() },
+      combineRegions: { draft: null, openCombineRegions: vi.fn(), updateDraft: vi.fn() },
+      project: { draft: null, openProject: vi.fn(), updateDraft: vi.fn() },
+      projectImages: {
+        get placeDraft() {
+          return placeDraft;
+        },
+        get scaleDraft() {
+          return scaleDraft;
+        },
+        openPlace,
+        openScale,
+        updatePlaceDraft: (patch) => {
+          if (placeDraft) placeDraft = { ...placeDraft, ...patch };
+        },
+        updateScaleDraft: (patch) => {
+          if (scaleDraft) scaleDraft = { ...scaleDraft, ...patch };
+        },
+      },
+    });
+
+    const capturedPlace = captureToolPanel(adapters);
+    expect(capturedPlace?.tool).toBe('image-place');
+    if (!capturedPlace) throw new Error('Expected captured image-place panel');
+    placeDraft = null;
+    expect(reopenToolPanel(adapters, capturedPlace, [])).toBe(true);
+    expect(openPlace).toHaveBeenCalledWith('img-1');
+    expect(applyToolPanelDraft(adapters, capturedPlace)).toBe(true);
+    expect(placeDraft).toMatchObject({
+      imageId: 'img-1',
+      opacity: 0.45,
+      locked: true,
+      pickingFace: false,
+      placement: { planeSource: { kind: 'base', plane: 'XZ' }, offsetMm: 12.5 },
+    });
+
+    placeDraft = null;
+    scaleDraft = {
+      imageId: 'img-1',
+      point1: { planeMm: { x: 0, y: 0 }, pixel: { x: 100, y: 200 } },
+      point2: { planeMm: { x: 30, y: 0 }, pixel: { x: 250, y: 200 } },
+      distanceMm: 120,
+    };
+    const capturedScale = captureToolPanel(adapters);
+    expect(capturedScale?.tool).toBe('image-scale');
+    if (!capturedScale) throw new Error('Expected captured image-scale panel');
+    scaleDraft = null;
+    expect(reopenToolPanel(adapters, capturedScale, [])).toBe(true);
+    expect(openScale).toHaveBeenCalledWith('img-1');
+    expect(applyToolPanelDraft(adapters, capturedScale)).toBe(true);
+    expect(scaleDraft).toMatchObject({
+      imageId: 'img-1',
+      distanceMm: 120,
+      point1: { pixel: { x: 100, y: 200 } },
+      point2: { pixel: { x: 250, y: 200 } },
+    });
+
+    expect(
+      applyToolPanelDraft(adapters, {
+        tool: 'image-scale',
+        draft: { imageId: 'img-1', distanceMm: -5, point1: 'bad' },
+        editingFeatureId: null,
+      }),
+    ).toBe(true);
+    expect(getScaleDraft()?.distanceMm).toBe(120);
   });
 });

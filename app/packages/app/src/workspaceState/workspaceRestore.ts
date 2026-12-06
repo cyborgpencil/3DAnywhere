@@ -46,6 +46,7 @@ function cancelOpenPanels(deps: WorkspacePersistenceDeps): void {
   split.cancelSplit();
   move.cancel();
   artwork.cancelAll();
+  deps.projectImages?.cancel();
 }
 
 /** Steps that apply at once: mode, panels, selection level and the sketch tool. */
@@ -106,7 +107,12 @@ function stepPanel(deps: WorkspacePersistenceDeps, ws: ProjectWorkspace, p: Prog
     return;
   }
   const inSketch = deps.runtime.store.getDocument().activeSketchId !== null;
-  if (panel.tool !== 'move' && inSketch !== SKETCH_PANELS.has(panel.tool)) {
+  if (
+    panel.tool !== 'move' &&
+    panel.tool !== 'image-place' &&
+    panel.tool !== 'image-scale' &&
+    inSketch !== SKETCH_PANELS.has(panel.tool)
+  ) {
     p.panelDone = true;
     return;
   }

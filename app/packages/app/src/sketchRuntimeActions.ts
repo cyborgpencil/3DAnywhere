@@ -11,7 +11,7 @@ import { type OpenMenuKind } from '@3da/ui';
 import { type LookAtSolid } from '../../features/view-cube/src/index';
 import { POLYGON_TOOL_ID } from '../../features/sketch/src/polygon/manifest';
 import { runSvgShortcut } from './files/svgSession';
-import { triggerImageImportPicker } from './images/imageUiBridge';
+import { triggerPlaceImageCommand } from './images/imageUiBridge';
 import { ACTION_TO_TOOL_ID, type AppRuntime } from './runtime';
 import type { ArtworkToolActionId } from './machine/artworkSessions';
 import { applyClusterZoom, applyFitAll, applyToggleProjection } from './sketchViewCubeHandlers';
@@ -52,6 +52,8 @@ type RuntimeActionHookDeps = {
   readonly canApplySplit?: boolean | undefined;
   readonly artworkOpen?: boolean | undefined;
   readonly canApplyArtwork?: boolean | undefined;
+  readonly projectImagesOpen?: boolean | undefined;
+  readonly canApplyProjectImages?: boolean | undefined;
   readonly hasSelectedConstraint: boolean;
   readonly paramValues: Readonly<Record<string, ParamFieldState>>;
   readonly preview: PreviewGeometry | null;
@@ -92,6 +94,8 @@ type RuntimeActionHookDeps = {
   readonly applyArtwork?: (() => void) | undefined;
   readonly cancelArtwork?: (() => boolean) | undefined;
   readonly onOpenArtworkTool?: ((action: ArtworkToolActionId) => void) | undefined;
+  readonly applyProjectImages?: (() => boolean) | undefined;
+  readonly cancelProjectImages?: (() => boolean) | undefined;
   readonly requestLeaveOrSwitch: (toolId: string | null) => void;
   readonly handleApply: () => void;
   readonly handleCancel: () => void;
@@ -129,6 +133,7 @@ function handleEscapeAction(deps: RuntimeActionHookDeps): boolean {
   else if (deps.filletOpen) deps.cancelFillet?.();
   else if (deps.moveOpen) deps.cancelMove?.();
   else if (deps.artworkOpen) deps.cancelArtwork?.();
+  else if (deps.projectImagesOpen) deps.cancelProjectImages?.();
   else if (deps.machineExportOpen) deps.onCloseMachineExport?.();
   else if (deps.hasSelectedConstraint) deps.clearConstraintSelection();
   else if (deps.openMenu !== 'none') deps.setOpenMenu('none');
@@ -204,6 +209,11 @@ function handleSessionApplyAction(deps: RuntimeActionHookDeps): boolean {
     deps.applyArtwork?.();
     return true;
   }
+  if (deps.projectImagesOpen) {
+    if (!deps.canApplyProjectImages) return false;
+    deps.applyProjectImages?.();
+    return true;
+  }
   if (
     !deps.activeTool ||
     !isSessionReadyToApply(deps.activeTool.id, deps.paramValues, deps.preview)
@@ -224,6 +234,7 @@ function handleSessionCancelAction(deps: RuntimeActionHookDeps): boolean {
   else if (deps.filletOpen) deps.cancelFillet?.();
   else if (deps.moveOpen) deps.cancelMove?.();
   else if (deps.artworkOpen) deps.cancelArtwork?.();
+  else if (deps.projectImagesOpen) deps.cancelProjectImages?.();
   else if (deps.activeTool !== null) deps.handleCancel();
   else return false;
   return true;
@@ -333,7 +344,7 @@ function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
     return true;
   }
   if (action === 'svg.import' || action === 'svg.export') return runSvgShortcut(action);
-  if (action === 'image.place') return triggerImageImportPicker();
+  if (action === 'image.place') return triggerPlaceImageCommand();
   if (action === 'tool.measure') {
     deps.onMeasure();
     return true;

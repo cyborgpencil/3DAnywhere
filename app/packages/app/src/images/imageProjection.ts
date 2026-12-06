@@ -26,21 +26,33 @@ function effectiveOrigin(img: ImageNode): Vec3 {
   };
 }
 
-function visibleDocumentImages(doc: ProjectDocument): readonly ImageNode[] {
+function visibleDocumentImages(
+  doc: ProjectDocument,
+  previewOverride?: ImageNode | null,
+): readonly ImageNode[] {
   const folder = findImagesFolder(doc);
-  if (folder && !folder.visible) {
-    return [];
+  const folderHidden = Boolean(folder && !folder.visible);
+  const out: ImageNode[] = [];
+  for (const img of getImageNodes(doc)) {
+    if (previewOverride && previewOverride.id === img.id) {
+      out.push({ ...previewOverride, visible: true });
+      continue;
+    }
+    if (!folderHidden && img.visible) {
+      out.push(img);
+    }
   }
-  return getImageNodes(doc).filter((img) => img.visible);
+  return out;
 }
 
 /** Builds retained 3D world quads for all visible loaded reference images. */
 export function buildWorldImageQuads(
   doc: ProjectDocument,
   entries: Readonly<Record<string, ImageRuntimeRecord>>,
+  previewOverride?: ImageNode | null,
 ): readonly WorldImageQuad[] {
   const quads: WorldImageQuad[] = [];
-  for (const img of visibleDocumentImages(doc)) {
+  for (const img of visibleDocumentImages(doc, previewOverride)) {
     const entry = entries[img.id];
     if (!entry || entry.status !== 'ready') {
       continue;
@@ -58,6 +70,7 @@ export function buildWorldImageQuads(
       rotationDeg: img.placement.rotationDeg,
       opacity: img.opacity,
       locked: img.locked,
+      preview: previewOverride?.id === img.id,
     });
   }
   return quads;
@@ -70,9 +83,10 @@ export function buildSketchImageRenderables(
   camera: CameraState,
   viewport: ViewportRect,
   entries: Readonly<Record<string, ImageRuntimeRecord>>,
+  previewOverride?: ImageNode | null,
 ): readonly RenderSketchImage[] {
   const out: RenderSketchImage[] = [];
-  for (const img of visibleDocumentImages(doc)) {
+  for (const img of visibleDocumentImages(doc, previewOverride)) {
     const entry = entries[img.id];
     if (!entry || entry.status !== 'ready' || !entry.objectUrl) {
       continue;

@@ -97,7 +97,8 @@ function hasToolPanelOpen(props: SketchScreenProps): boolean {
     Boolean(props.hatchOpen) ||
     Boolean(props.strokeOutlineOpen) ||
     Boolean(props.combineRegionsOpen) ||
-    Boolean(props.constructActive)
+    Boolean(props.constructActive) ||
+    Boolean(props.toolPanelOpen)
   );
 }
 

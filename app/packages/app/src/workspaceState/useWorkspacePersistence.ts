@@ -19,12 +19,15 @@ function useCurrentWorkspace(deps: WorkspacePersistenceDeps): ProjectWorkspace {
     split,
     move,
     artwork,
+    projectImages,
     machineExportOpen,
     uiMode,
     openMenu,
   } = deps;
   const modeView = useSyncExternalStore(runtime.modeView.subscribe, runtime.modeView.getSnapshot);
-  const capturedPanel = captureToolPanel(toolPanelAdaptersFor({ modelUi, split, move, artwork }));
+  const capturedPanel = captureToolPanel(
+    toolPanelAdaptersFor({ modelUi, split, move, artwork, projectImages }),
+  );
   const toolPanel =
     capturedPanel ??
     (machineExportOpen ? { tool: 'export-machine', draft: null, editingFeatureId: null } : null);
@@ -63,7 +66,7 @@ export function useWorkspacePersistence(
   rt: WorkspacePersistenceDeps['rt'],
   ws: Pick<
     WorkspacePersistenceDeps,
-    'modelUi' | 'outliner' | 'split' | 'move' | 'artwork' | 'uiMode'
+    'modelUi' | 'outliner' | 'split' | 'move' | 'artwork' | 'projectImages' | 'uiMode'
   > & { readonly machineExport: { readonly open: boolean } },
   ui: Pick<WorkspacePersistenceDeps, 'openMenu' | 'setOpenMenu'> & {
     readonly handlers: { readonly requestLeaveOrSwitch: (toolId: string | null) => void };
@@ -78,6 +81,7 @@ export function useWorkspacePersistence(
     split: ws.split,
     move: ws.move,
     artwork: ws.artwork,
+    projectImages: ws.projectImages,
     machineExportOpen: ws.machineExport.open,
     uiMode: ws.uiMode,
     openMenu: ui.openMenu,
