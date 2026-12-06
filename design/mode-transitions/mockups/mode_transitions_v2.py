@@ -2,9 +2,9 @@
 # an object turned back on is drawn ghosted (about 30%, no shading, edges kept, not pickable with plain Select), and
 # cross-mode picking like Fusion: Project (Shift+P) in Sketch (linked reference or copy) and sketch profiles picked in Part.
 # Every frame is drawn with the built Outliner (flat rows: grip, eye, lock, name, tag, menu) and the built names (Extrude 1,
-# Sketch 2). BUILT: mt-01 to mt-16 (auto-hide, 2D/3D ghost, hover to select, Select other, Project / Copy, Extrude and Revolve taking a
-# ghost sketch profile or axis); mt-07 to mt-09 (tool previews) are built with the panel apply rule. Every Sketch frame shows the built Project
-# rail button (under Show cons.).
+# Sketch 2). BUILT: mt-01 to mt-17 (auto-hide, 2D/3D ghost, hover to select, Select other, Project / Copy with planar-face
+# linking & curved copy notes, Break link, Extrude and Revolve taking a ghost sketch profile or axis); mt-07 to mt-09
+# (tool previews) are built with the panel apply rule. Every Sketch frame shows the built Project rail button (under Show cons.).
 # Usage: python mode_transitions_v2.py, then python ../../mockup-kit/render_v2.py --size 1280x720 --scale 1 mt-*.html
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -185,15 +185,15 @@ FRONT = ((-40, -25, 12), (40, -25, 12)); LEFT = ((-40, -25, 12), (-40, 13, 12));
 WALLTOP = ((-40, 25, 62), (40, 25, 62))
 proj_dialog = ('<div class="dialog" style="top:62px"><div class="ph">Project <span>Sketch 2 · Shift+P</span></div>'
                + srow('Pick', ['Edges', 'Faces', 'Points', 'Body'], 'Edges') + srow('Result', ['Link', 'Copy'], 'Link')
-               + '<div class="row" style="color:var(--dim);font-size:11px">3 edges from Extrude 1 onto Sketch 2</div>'
+               + '<div class="row" style="color:var(--dim);font-size:11px">3 edges from Extrude 1 onto Sketch 2 · 3 linked</div>'
                '<div class="dbtns"><div class="no">✗ Cancel</div><div class="ok">✓ OK</div></div></div>')
 prev = poly3([(-40, 13, 0), (-40, -25, 0), (40, -25, 0), (40, 13, 0)], LINK, 1.8, dash='6 4', closed=False, nodes=False)
 f4 = pg(svg(grid_svg('lit', s=S, c=C)), ghost_svg(BRACKET, hl=(FRONT, LEFT, RIGHT)), svg(plane_outline() + SK2 + prev),
         proj_dialog, bpanel(built_rows('Sketch', True)), pill('Sketch 2 · <b>Project</b> · pick body edges, faces or points · Enter applies'),
         *common('Sketch', 'Project', ''), tabs(active='Sketch 2', extra=('Sketch 2',)),
         f'<div class="chipx" style="left:{P(WALLTOP[1])[0] - 40:.0f}px;top:{P(WALLTOP[1])[1] - 30:.0f}px">Extrude 1 · edge</div>',
-        note(330, 250, 1, 'Project (Shift+P, or the Project button under Show cons.) picks edges, faces, points or a whole body on a ghosted object. Picks turn turquoise; the hover label follows the pointer.', 270),
-        note(480, 590, 2, 'The preview drops the picks flat onto the sketch plane (dashed violet). Result: Link or Copy. Edges square to the plane are skipped and the card says so.', 270))
+        note(330, 260, 1, 'Project (Shift+P, or Project under Show cons.) picks edges, planar faces, points or a whole body. Straight tagged edges and planar faces link live; picks turn turquoise.', 270),
+        note(480, 590, 2, 'The preview drops flat onto the sketch plane (dashed violet) and the card shows live linked / copied counts. Edges square to the plane are skipped; curved faces/edges explain why they copy (frame 17).', 290))
 write(HERE, 'mt-04-project-pick-ghosted-edge', f4)
 
 # 05: after OK: linked lines (reference style, locked, follow Extrude 1) next to a copy (ordinary sketch lines); amber = edge gone;
@@ -216,8 +216,8 @@ f5 = pg(svg(grid_svg('lit', s=S, c=C)), ghost_svg(BRACKET), svg(plane_outline() 
         *common('Sketch', ''), tabs(active='Sketch 2', extra=('Sketch 2',)),
         cmenu5, CURSOR.format(round(mp[0]), round(mp[1])),
         f'<div class="chipx" style="left:{cp[0] - 30:.0f}px;top:{cp[1] - 34:.0f}px">Copied · ordinary lines</div>',
-        note(115, 75, 1, 'Link: locked reference lines (white dashed) that follow Extrude 1; amber when the edge is gone. Right-click or long-press a linked line for Break link.', 260),
-        note(660, 560, 2, 'Break link turns a linked (or amber) line and its endpoints into ordinary editable copies in one undo step; Undo restores the link. Copy: ordinary lines from the start.', 290))
+        note(115, 75, 1, 'Link: locked reference lines (white dashed) from straight edges or planar faces that follow Extrude 1; amber when the edge disappears or turns curved. Right-click or long-press for Break link.', 260),
+        note(660, 560, 2, 'Break link turns a linked (or amber) line and its endpoints into ordinary editable copies in one undo step; Undo restores the link. Copy (or untagged/curved picks): ordinary lines from the start.', 290))
 write(HERE, 'mt-05-linked-vs-copied', f5)
 
 # 06: Part mode, Extrude picking a ghosted sketch profile (built 2026-12-05: Profile field, turquoise hover, pill hint)
@@ -446,3 +446,23 @@ f16 = pg(GRID, svg(g16_svg), svg(sk16_svg),
          note(120, 115, 1, 'In the face-on 2D Sketch view, an eye-on ghost body projects onto the active plane as one light outline (#d9dde1, 30% edge, 6% faint fill, no node dots) directly under the sketch lines.', 310),
          note(560, 560, 2, 'The 2D ghost is read-only (no hover, click or snap). Orbiting away swaps back to the 3D ghost (frame 03); turning the Outliner eye off clears it.', 290))
 write(HERE, 'mt-16-sketch-face-on-ghost', f16)
+
+# 17: Project (Shift+P) on a non-planar curved face or circular edge: falls back to Copy and explains why in the card
+CYL17 = [prism(8, -2, 0, 26, 20, n=36)]
+rows17 = ([brow('Assembly 1', 0), brow('Component 1', 1), brow('XY Plane', 2), brow('XZ Plane', 2), brow('YZ Plane', 2),
+           brow('Sketch 1', 2), brow('Sketch 2', 2), brow('Extrude 1', 2, True, 'ghosted')])
+proj17 = ('<div class="dialog" style="top:62px"><div class="ph">Project <span>Sketch 2 · Shift+P</span></div>'
+          + srow('Pick', ['Edges', 'Faces', 'Points', 'Body'], 'Faces') + srow('Result', ['Link', 'Copy'], 'Link')
+          + '<div class="row" style="color:var(--dim);font-size:11px">1 face from Extrude 1 onto Sketch 2 · 36 copied</div>'
+          '<div style="margin:6px 0 8px;padding:6px 8px;border-radius:7px;background:#e3b3411a;border:1px solid #e3b34166;color:#f2cc60;font-size:11px;line-height:1.35">'
+          '1 curved face copied (non-planar faces have no stable tag).</div>'
+          '<div class="dbtns"><div class="no">✗ Cancel</div><div class="ok">✓ OK</div></div></div>')
+prev17 = poly3([(8 + 20 * _m.cos(2 * _m.pi * i / 36), -2 + 20 * _m.sin(2 * _m.pi * i / 36), 0) for i in range(36)],
+               LINK, 1.8, dash='6 4', closed=True, nodes=False)
+f17 = pg(svg(grid_svg('lit', s=S, c=C)), ghost_svg(CYL17),
+         svg(plane_outline() + prev17), proj17, bpanel(rows17),
+         pill('Sketch 2 · <b>Project</b> · pick body edges, faces or points · Enter applies'),
+         *common('Sketch', 'Project', ''), tabs(active='Sketch 2', extra=('Sketch 2',)),
+         note(330, 285, 1, 'Non-planar faces and curved kernel edges (circle/arc Extrude rims: geomType !== PLANE in solidFaceTags) have no EdgeRef yet, so Link copies them as ordinary editable chords.', 290),
+         note(515, 585, 2, 'The Project card shows live linked / copied counts and states the exact copy reason. Planar faces link every tagged straight edge while still copying any untagged curved boundary chords.', 295))
+write(HERE, 'mt-17-project-curved-face-copy', f17)
