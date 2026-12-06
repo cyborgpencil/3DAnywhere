@@ -7,6 +7,7 @@ import { buildMoveActionBindings } from './model/composeModelScreen';
 import type { ModelWorkspace } from './model/useModelWorkspace';
 import type { MoveSession } from './move/useMoveSession';
 import type { ArtworkSessions } from './machine/artworkSessions';
+import type { ProjectImageSessions } from './images/useProjectImageSessions';
 import { buildSplitActionBindings } from './split/splitWiring';
 import type { SplitSession } from './split/useSplitSession';
 import type { OutlinerWorkspace } from './outliner/useOutliner';
@@ -93,30 +94,21 @@ function partToolOverlayHandlers(
   };
 }
 
-function overlayCommandHandlers(
-  input: {
-    readonly modelUi: ModelWorkspace;
-    readonly outliner: OutlinerWorkspace;
-    readonly onExportProject: (() => void) | undefined;
-    readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
-    readonly onExtrudeShortcut: () => void;
-    readonly onSketchOnFace: () => boolean;
-    readonly onChangePlaneTap?: ((event: ToolEvent) => boolean) | undefined;
-    readonly uiState: ReturnType<typeof useUiOverlayState>;
-    readonly pad: ReturnType<typeof useNumberPadControls>;
-    readonly step2: ReturnType<typeof useStep2Controller>;
-    readonly aux: ReturnType<typeof useSketchAuxTools>;
-    readonly partMeasure?: PartMeasureSession | undefined;
-    readonly isPartMode?: boolean | undefined;
-    readonly move: MoveSession;
-    readonly split: SplitSession;
-    readonly artwork?: ArtworkSessions | undefined;
-    readonly machineExportOpen?: boolean | undefined;
-    readonly onOpenMachineExport?: (() => void) | undefined;
-    readonly onCloseMachineExport?: (() => void) | undefined;
-  },
-  desktop: DesktopEditContext,
-) {
+function imageOverlayCommandProps(input: OverlayActionInput) {
+  return {
+    artworkOpen: input.artwork?.anyOpen,
+    canApplyArtwork: input.artwork?.canApplyActive,
+    applyArtwork: input.artwork?.applyActive,
+    cancelArtwork: input.artwork?.cancelAll,
+    onOpenArtworkTool: input.artwork?.openTool,
+    projectImagesOpen: input.projectImages?.anyOpen,
+    canApplyProjectImages: input.projectImages?.canApply,
+    applyProjectImages: input.projectImages?.applyActive,
+    cancelProjectImages: input.projectImages?.cancel,
+  };
+}
+
+function overlayCommandHandlers(input: OverlayActionInput, desktop: DesktopEditContext) {
   const { modelUi, outliner, uiState, pad, step2, aux, move, split } = input;
   return {
     applyEditDimension: () => {
@@ -141,11 +133,7 @@ function overlayCommandHandlers(
     machineExportOpen: input.machineExportOpen,
     onOpenMachineExport: input.onOpenMachineExport,
     onCloseMachineExport: input.onCloseMachineExport,
-    artworkOpen: input.artwork?.anyOpen,
-    canApplyArtwork: input.artwork?.canApplyActive,
-    applyArtwork: input.artwork?.applyActive,
-    cancelArtwork: input.artwork?.cancelAll,
-    onOpenArtworkTool: input.artwork?.openTool,
+    ...imageOverlayCommandProps(input),
     onMeasure: () => {
       if (input.isPartMode) {
         aux.cancel();
@@ -163,7 +151,11 @@ function overlayCommandHandlers(
       (input.onChangePlaneTap?.(event) ?? false) ||
       aux.onTap(event) ||
       move.onTap(event) ||
-      (uiState.openMenu === 'none' && (input.artwork?.onTap(event) ?? false)),
+      (uiState.openMenu === 'none' && (input.artwork?.onTap(event) ?? false)) ||
+      (uiState.openMenu === 'none' &&
+        !input.isPartMode &&
+        event.kind === 'tap' &&
+        (input.projectImages?.onCanvasTap(event.position) ?? false)),
     onCancelAux: () => {
       const cancelledPart = input.partMeasure?.cancel() ?? false;
       const cancelledAux = aux.cancel();
@@ -201,9 +193,11 @@ type OverlayActionInput = {
   readonly blockedPromptOpen: boolean;
   readonly aux: ReturnType<typeof useSketchAuxTools>;
   readonly partMeasure?: PartMeasureSession | undefined;
+  readonly isPartMode?: boolean | undefined;
   readonly move: MoveSession;
   readonly split: SplitSession;
   readonly artwork?: ArtworkSessions | undefined;
+  readonly projectImages?: ProjectImageSessions | undefined;
   readonly machineExportOpen?: boolean | undefined;
   readonly onOpenMachineExport?: (() => void) | undefined;
   readonly onCloseMachineExport?: (() => void) | undefined;

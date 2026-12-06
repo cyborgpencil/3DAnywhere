@@ -1,6 +1,7 @@
 // Tool x behaviour matrix: every Part tool checked against the tool behaviour contract
 // (design/DESIGN.md §4 "Tool behaviour contract"). A cell marked 'next' is not built yet and is
 // listed as fixme; the PR that builds it flips the cell to 'built' so the check runs.
+import { deflateSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 import { projectWorldToScreen } from '@3da/render';
 import { createHarnessClient, createInputDriver } from '../../drivers';
@@ -254,6 +255,94 @@ test.describe('tool x behaviour contract matrix', () => {
         'aria-pressed',
         'true',
       );
+    },
+    false,
+  );
+  function makeMinimalPng(size = 8): Buffer {
+    const crc = (buf: Uint8Array): number => {
+      let c = 0xffffffff;
+      for (const b of buf) {
+        c ^= b;
+        for (let k = 0; k < 8; k += 1) c = (c >>> 1) ^ ((c & 1) !== 0 ? 0xedb88320 : 0);
+      }
+      return (c ^ 0xffffffff) >>> 0;
+    };
+    const chunk = (type: string, data: Uint8Array): Uint8Array => {
+      const out = new Uint8Array(12 + data.byteLength);
+      const dv = new DataView(out.buffer);
+      dv.setUint32(0, data.byteLength, false);
+      for (let i = 0; i < 4; i += 1) out[4 + i] = type.charCodeAt(i);
+      out.set(data, 8);
+      dv.setUint32(8 + data.byteLength, crc(out.subarray(4, 8 + data.byteLength)), false);
+      return out;
+    };
+    const raw = new Uint8Array((1 + size * 4) * size).fill(200);
+    for (let y = 0; y < size; y += 1) raw[y * (1 + size * 4)] = 0;
+    const ihdr = new Uint8Array(13);
+    const dv = new DataView(ihdr.buffer);
+    dv.setUint32(0, size, false);
+    dv.setUint32(4, size, false);
+    ihdr[8] = 8;
+    ihdr[9] = 6;
+    return Buffer.concat([
+      new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      chunk('IHDR', ihdr),
+      chunk('IDAT', deflateSync(raw)),
+      chunk('IEND', new Uint8Array(0)),
+    ]);
+  }
+
+  run(
+    'place-image x live-preview / apply-closes-select / esc-cancels',
+    async ({ page, harness }) => {
+      await page.getByTestId('mode-dropdown').click();
+      await page.getByTestId('mode-part').click();
+      await page.getByTestId('rail-pull-right').click();
+      await page.getByTestId('image-import-input').setInputFiles({
+        name: 'contract-ref.png',
+        mimeType: 'image/png',
+        buffer: makeMinimalPng(16),
+      });
+      await expect(page.getByTestId('toast-bar')).toContainText('Added contract-ref.png');
+      const img = Object.values((await harness.readDocument()).nodes).find(
+        (n) => n.kind === 'image',
+      );
+      if (!img) throw new Error('expected imported image');
+
+      await page.getByTestId(`outliner-more-${img.id}`).click();
+      await page.getByTestId(`outliner-place-${img.id}`).click();
+      await expect(page.getByTestId('place-image-panel')).toBeVisible();
+      await expect(page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'false');
+      await expect(page.getByTestId('world-view-canvas')).toHaveAttribute(
+        'data-image-preview',
+        'true',
+      );
+      await expect(page.getByTestId('place-image-overlay')).toBeVisible();
+
+      await page.getByTestId('place-image-plane-xz').click();
+      await page.getByTestId('place-image-apply').click();
+      await expect(page.getByTestId('place-image-panel')).toHaveCount(0);
+      await expect(page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('world-view-canvas')).toHaveAttribute(
+        'data-image-preview',
+        'false',
+      );
+      const afterApply = (await harness.readDocument()).nodes[img.id];
+      expect(afterApply?.kind === 'image' ? afterApply.placement.planeSource : null).toEqual({
+        kind: 'base',
+        plane: 'XZ',
+      });
+
+      await page.getByTestId(`outliner-more-${img.id}`).click();
+      await page.getByTestId(`outliner-place-${img.id}`).click();
+      await page.getByTestId('place-image-plane-yz').click();
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('place-image-panel')).toHaveCount(0);
+      const afterEsc = (await harness.readDocument()).nodes[img.id];
+      expect(afterEsc?.kind === 'image' ? afterEsc.placement.planeSource : null).toEqual({
+        kind: 'base',
+        plane: 'XZ',
+      });
     },
     false,
   );

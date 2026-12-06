@@ -76,6 +76,7 @@ function worldCanvasDataAttrs(props: WorldViewCanvasProps, previewExtent: string
     : '';
   return {
     'data-image-count': props.images?.length ?? 0,
+    'data-image-preview': props.images?.some((img) => img.preview) ? 'true' : 'false',
     'data-solid-count': props.solids?.length ?? 0,
     'data-ghost-solids': props.solids?.filter((solid) => solid.ghost).length ?? 0,
     'data-ghost-lines':

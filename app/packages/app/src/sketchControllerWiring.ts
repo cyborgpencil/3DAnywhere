@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { NodeId, Tool } from '@3da/core';
 import { useBackNavigation, type OpenMenuKind, type RenderGhostFlatBody } from '@3da/ui';
 import { DIMENSION_TOOL_ID } from '../../features/dimensions/src/index';
@@ -17,11 +17,18 @@ import {
   type useRuntimeSubscriptions,
   type useUiOverlayState,
 } from './sketchControllerHelpers';
+import { buildModelNumberPadBridges } from './model/composeModelScreen';
+import { useSketchToolHandlers } from './sketchToolHandlers';
+import { useMoveChromeSync } from './move/moveWiring';
+import type { SplitSession } from './split/useSplitSession';
+import type { ArtworkSessions } from './machine/artworkSessions';
+import type { ProjectImageSessions } from './images/useProjectImageSessions';
 import { buildSketchViewportModel } from './sketchViewModel';
 import type { MoveEntityPreview } from './sketchOverlayBuilders';
 import { buildSketchImageRenderables } from './images/imageProjection';
+import { getPreviewImageOverride, subscribeImagePreview } from './images/imageRegistry';
 import { getActivePlaneFrame } from './sketchProjection';
-import type { useNumberPadControls } from './useSketchNumberPad';
+import { useNumberPadControls, type CustomNumberPadBridge } from './useSketchNumberPad';
 import type { useSketchAuxTools } from './sketchAux';
 import type { useStep2Controller } from './useStep2Controller';
 import type { SketchToolHandlers } from './sketchControllerHelpers';
@@ -45,6 +52,7 @@ export function dialogScopeKeyFor(
   openMenu: OpenMenuKind,
   activeToolId: string | null,
   artworkScopeKey: string | null = null,
+  imageScopeKey: string | null = null,
 ): string {
   if (modelUi.extrudeOpen) return 'extrude';
   if (modelUi.revolveOpen) return 'revolve';
@@ -53,6 +61,7 @@ export function dialogScopeKeyFor(
   if (modelUi.fillet.draft) return `fillet:${modelUi.fillet.draft.mode}`;
   if (modelUi.moveGizmo.open || moveOpen) return 'move';
   if (artworkScopeKey) return artworkScopeKey;
+  if (imageScopeKey) return imageScopeKey;
   if (editingDimId) return `dim:${editingDimId}`;
   if (openMenu === 'snap') return 'snap';
   return activeToolId ?? 'none';
@@ -84,6 +93,7 @@ export function viewportModelFor(
   suppressIdleHover = false,
   moveEntityPreview?: Parameters<typeof buildSketchViewportModel>[0]['moveEntityPreview'],
   ghostFlat?: { readonly bodies: readonly RenderGhostFlatBody[]; readonly transform: string },
+  imagePreview: Parameters<typeof buildSketchImageRenderables>[5] = null,
 ) {
   const vm = buildSketchViewportModel({
     doc: rt.doc,
@@ -111,6 +121,7 @@ export function viewportModelFor(
       rt.camera,
       rt.viewport,
       rt.imageEntries,
+      imagePreview,
     ),
   });
   if (!ghostFlat) return vm;
@@ -149,6 +160,7 @@ export function useViewportModelFor(
     modelUi.solids,
     modelUi.lastRebuild,
   );
+  const imagePreview = useSyncExternalStore(subscribeImagePreview, getPreviewImageOverride);
   return viewportModelFor(
     rt,
     step2,
@@ -159,6 +171,7 @@ export function useViewportModelFor(
     artworkOpen || machineOpen,
     moveEntityPreview,
     ghostFlat,
+    imagePreview,
   );
 }
 
@@ -377,4 +390,81 @@ export function useBackNavFor(deps: {
     ),
   });
   return { backNav, blockedPromptOpen };
+}
+
+export function useUiBridgesAndBackNav(deps: {
+  readonly runtime: AppRuntime;
+  readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
+  readonly activeTool: Tool | null;
+  readonly numericFieldKeys: readonly string[];
+  readonly step2: ReturnType<typeof useStep2Controller>;
+  readonly modelUi: ModelWorkspace;
+  readonly move: MoveSession;
+  readonly split: SplitSession;
+  readonly artwork: ArtworkSessions;
+  readonly projectImages: ProjectImageSessions;
+  readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+  readonly uiState: ReturnType<typeof useUiOverlayState>;
+}) {
+  const dimBridge = useMemo<CustomNumberPadBridge>(
+    () => ({
+      isActive: deps.step2.isEditingDimension,
+      getSpec: deps.step2.getEditDimFieldSpec,
+      applyValue: deps.step2.updateEditDimFieldValue,
+    }),
+    [deps.step2],
+  );
+  const modelBridges = useMemo(
+    () => buildModelNumberPadBridges(deps.modelUi, deps.runtime),
+    [deps.modelUi, deps.runtime],
+  );
+  const dialogScopeKey = dialogScopeKeyFor(
+    deps.modelUi,
+    deps.split.open,
+    deps.move.open,
+    deps.step2.effectiveEditingDim?.dimId,
+    deps.uiState.openMenu,
+    deps.rt.toolSnapshot.activeToolId,
+    deps.artwork.activeScopeKey,
+    deps.projectImages.scopeKey,
+  );
+  const pad = useNumberPadControls(
+    deps.runtime,
+    deps.numericFieldKeys,
+    [
+      dimBridge,
+      ...modelBridges,
+      deps.move.bridge,
+      deps.split.bridge,
+      ...deps.artwork.bridges,
+      deps.projectImages.bridge,
+    ],
+    dialogScopeKey,
+  );
+  useEffect(() => {
+    deps.modelUi.bindMoveFieldOpener(pad.openField);
+  }, [deps.modelUi, pad]);
+  useMoveChromeSync(
+    deps.move.open || deps.split.open || deps.artwork.anyOpen || deps.projectImages.anyOpen,
+    deps.uiState.setOpenMenu,
+    pad.clearPad,
+  );
+  useReferenceDimensionAutoOpen(deps.rt, pad);
+  const handlers = useSketchToolHandlers({
+    runtime: deps.runtime,
+    pad,
+    step2: deps.step2,
+    cancelMove: () => cancelAnyMove(deps.modelUi, deps.move),
+    cancelHatch: deps.artwork.cancelAll,
+    showToast: deps.showToast,
+    ...deps.uiState,
+  });
+  const { backNav, blockedPromptOpen } = useBackNavFor({
+    runtime: deps.runtime,
+    rt: deps.rt,
+    pad,
+    uiState: deps.uiState,
+    handlers,
+  });
+  return { pad, handlers, backNav, blockedPromptOpen };
 }

@@ -1,4 +1,12 @@
-import { toWorkspaceJson, type WorkspaceJson, type WorkspaceToolPanel } from '@3da/core';
+import {
+  toWorkspaceJson,
+  type ImagePlacement,
+  type PlaneSource,
+  type Vec3,
+  type WorkspaceJson,
+  type WorkspaceToolPanel,
+} from '@3da/core';
+import type { ScaleImagePoint } from '../../../features/project-images/src/index';
 import type { GizmoSnapMode } from '@3da/render';
 import type { CombineRegionsSession } from '../machine/useCombineRegionsSession';
 import type { HatchSession } from '../machine/useHatchSession';
@@ -7,6 +15,7 @@ import type { ProjectSession } from '../machine/useProjectSession';
 import type { StrokeOutlineSession } from '../machine/useStrokeOutlineSession';
 import type { MoveGizmoSession } from '../model/useMoveGizmoSession';
 import type { MoveSession } from '../move/useMoveSession';
+import type { ProjectImageSessions } from '../images/useProjectImageSessions';
 import { restoreDraft, type ToolPanelAdapter } from './toolPanelState';
 
 export type ExtraToolSessions = {
@@ -23,6 +32,17 @@ export type ExtraToolSessions = {
     'draft' | 'openCombineRegions' | 'updateDraft'
   >;
   readonly project: Pick<ProjectSession, 'draft' | 'openProject' | 'updateDraft'>;
+  readonly projectImages?:
+    | Pick<
+        ProjectImageSessions,
+        | 'placeDraft'
+        | 'scaleDraft'
+        | 'openPlace'
+        | 'openScale'
+        | 'updatePlaceDraft'
+        | 'updateScaleDraft'
+      >
+    | undefined;
 };
 
 type ArtworkDraftSession<D extends { readonly sketchId: string }> = {
@@ -129,7 +149,157 @@ function moveGizmoAdapter(moveGizmo: ExtraToolSessions['moveGizmo']): ToolPanelA
   };
 }
 
-/** Adapters for Move (card + 3D gizmo) and Modify / Project sketch artwork tools. */
+function parseVec3(value: WorkspaceJson | undefined): Vec3 | null {
+  if (!isJsonRecord(value)) return null;
+  if (
+    typeof value.x !== 'number' ||
+    !Number.isFinite(value.x) ||
+    typeof value.y !== 'number' ||
+    !Number.isFinite(value.y) ||
+    typeof value.z !== 'number' ||
+    !Number.isFinite(value.z)
+  ) {
+    return null;
+  }
+  return { x: value.x, y: value.y, z: value.z };
+}
+
+function parsePlaneSource(value: WorkspaceJson | undefined): PlaneSource | null {
+  if (!isJsonRecord(value) || typeof value.kind !== 'string') return null;
+  if (
+    value.kind === 'base' &&
+    (value.plane === 'XY' || value.plane === 'XZ' || value.plane === 'YZ')
+  ) {
+    return { kind: 'base', plane: value.plane };
+  }
+  if (
+    value.kind === 'offset' &&
+    typeof value.referencePlaneId === 'string' &&
+    typeof value.offsetMm === 'number' &&
+    Number.isFinite(value.offsetMm)
+  ) {
+    return {
+      kind: 'offset',
+      referencePlaneId: value.referencePlaneId,
+      offsetMm: value.offsetMm,
+    };
+  }
+  if (
+    value.kind === 'face' &&
+    typeof value.featureId === 'string' &&
+    typeof value.role === 'string'
+  ) {
+    return { kind: 'face', featureId: value.featureId, role: value.role };
+  }
+  return null;
+}
+
+function parsePlacePlacement(
+  raw: WorkspaceJson | undefined,
+  fallback: ImagePlacement,
+): ImagePlacement {
+  if (!isJsonRecord(raw)) return fallback;
+  const restored = restoreDraft(
+    raw,
+    fallback,
+    new Set(['planeSource', 'originMm', 'normal', 'xAxis']),
+  ) as ImagePlacement;
+  const planeSource = parsePlaneSource(raw.planeSource) ?? restored.planeSource;
+  const originMm = parseVec3(raw.originMm) ?? restored.originMm;
+  const normal = parseVec3(raw.normal) ?? restored.normal;
+  const xAxis = parseVec3(raw.xAxis) ?? restored.xAxis;
+  return { ...restored, planeSource, originMm, normal, xAxis };
+}
+
+function parseScalePoint(value: WorkspaceJson | undefined): ScaleImagePoint | null {
+  if (!isJsonRecord(value) || !isJsonRecord(value.planeMm) || !isJsonRecord(value.pixel)) {
+    return null;
+  }
+  const { x: mx, y: my } = value.planeMm;
+  const { x: px, y: py } = value.pixel;
+  if (
+    typeof mx !== 'number' ||
+    !Number.isFinite(mx) ||
+    typeof my !== 'number' ||
+    !Number.isFinite(my) ||
+    typeof px !== 'number' ||
+    !Number.isFinite(px) ||
+    typeof py !== 'number' ||
+    !Number.isFinite(py)
+  ) {
+    return null;
+  }
+  return { planeMm: { x: mx, y: my }, pixel: { x: px, y: py } };
+}
+
+function imagePlaceAdapter(
+  images: NonNullable<ExtraToolSessions['projectImages']>,
+): ToolPanelAdapter {
+  return {
+    tools: ['image-place'],
+    capture: () =>
+      images.placeDraft === null
+        ? null
+        : {
+            tool: 'image-place',
+            draft: toWorkspaceJson(images.placeDraft),
+            editingFeatureId: null,
+          },
+    reopen: (_tool, _feature, panel) => {
+      if (!isJsonRecord(panel?.draft) || typeof panel.draft.imageId !== 'string') return false;
+      images.openPlace(panel.draft.imageId);
+      return true;
+    },
+    applyDraft: (panel) => {
+      const current = images.placeDraft;
+      if (!isJsonRecord(panel.draft)) return true;
+      if (current === null) return false;
+      const patched = restoreDraft(panel.draft, current, new Set(['imageId', 'pickingFace']));
+      const placement = parsePlacePlacement(panel.draft.placement, current.placement);
+      images.updatePlaceDraft({ ...patched, placement, pickingFace: false });
+      return true;
+    },
+  };
+}
+
+function imageScaleAdapter(
+  images: NonNullable<ExtraToolSessions['projectImages']>,
+): ToolPanelAdapter {
+  return {
+    tools: ['image-scale'],
+    capture: () =>
+      images.scaleDraft === null
+        ? null
+        : {
+            tool: 'image-scale',
+            draft: toWorkspaceJson(images.scaleDraft),
+            editingFeatureId: null,
+          },
+    reopen: (_tool, _feature, panel) => {
+      if (!isJsonRecord(panel?.draft) || typeof panel.draft.imageId !== 'string') return false;
+      images.openScale(panel.draft.imageId);
+      return true;
+    },
+    applyDraft: (panel) => {
+      const current = images.scaleDraft;
+      if (!isJsonRecord(panel.draft)) return true;
+      if (current === null) return false;
+      const dist = panel.draft.distanceMm;
+      const p1 = parseScalePoint(panel.draft.point1);
+      const p2 = parseScalePoint(panel.draft.point2);
+      images.updateScaleDraft({
+        ...(typeof dist === 'number' && Number.isFinite(dist) && dist > 0
+          ? { distanceMm: dist }
+          : {}),
+        ...(p1 ? { point1: p1 } : {}),
+        ...(p2 ? { point2: p2 } : {}),
+      });
+      return true;
+    },
+  };
+}
+
+/** Adapters for Move (card + 3D gizmo), Modify / Project sketch artwork tools, and image Place/Scale. */
 export function buildExtraToolAdapters(sessions: ExtraToolSessions): readonly ToolPanelAdapter[] {
   return [
     moveGizmoAdapter(sessions.moveGizmo),
@@ -160,5 +330,8 @@ export function buildExtraToolAdapters(sessions: ExtraToolSessions): readonly To
       open: sessions.project.openProject,
       omitKeys: ['picks'],
     }),
+    ...(sessions.projectImages
+      ? [imagePlaceAdapter(sessions.projectImages), imageScaleAdapter(sessions.projectImages)]
+      : []),
   ];
 }
