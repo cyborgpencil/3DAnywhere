@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createHarnessClient, createInputDriver, type HarnessClient } from '../drivers';
+import { runOffset03Scenario, runOffset04Scenario } from '../frame-check/scenarios/offset.ts';
 
 const KERNEL_WAIT_MS = 480_000;
 
@@ -152,6 +153,50 @@ test.describe('Offset Approach A: face outline as locked reference', () => {
       const widthY = upperSolid.boundingBoxMm.max.y - upperSolid.boundingBoxMm.min.y;
       expect(widthX).toBeLessThan(15);
       expect(widthY).toBeLessThan(15);
+    }
+  });
+
+  test('follows an upstream Extrude rebuild while keeping 8.00 mm offset and updated chip (offset-03)', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse only journey.');
+    test.setTimeout(540_000);
+
+    await page.goto('/');
+    const harness = createHarnessClient(page);
+    const driver = await createInputDriver(page, testInfo);
+    try {
+      await runOffset03Scenario({ page, harness, driver });
+      const shotPath = testInfo.outputPath('offset-03-linked-after-change.png');
+      await page.screenshot({ path: shotPath });
+      await testInfo.attach('offset-03-linked-after-change.png', {
+        path: shotPath,
+        contentType: 'image/png',
+      });
+    } finally {
+      await driver.dispose();
+    }
+  });
+
+  test('turns references amber and shows Fixed copy warning when host feature is suppressed (offset-04)', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse only journey.');
+    test.setTimeout(540_000);
+
+    await page.goto('/');
+    const harness = createHarnessClient(page);
+    const driver = await createInputDriver(page, testInfo);
+    try {
+      await runOffset04Scenario({ page, harness, driver });
+      const shotPath = testInfo.outputPath('offset-04-fixed-copy-warning.png');
+      await page.screenshot({ path: shotPath });
+      await testInfo.attach('offset-04-fixed-copy-warning.png', {
+        path: shotPath,
+        contentType: 'image/png',
+      });
+    } finally {
+      await driver.dispose();
     }
   });
 });
