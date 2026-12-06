@@ -340,7 +340,7 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
 - **Box select:** drag a rectangle in Part mode (`Select` active). Dragging left to right selects only items fully inside the box; right to left selects items the box crosses.
 - Selection is turquoise, matching §3.
 - Used for Cut targets, "use selected face" as a sketch plane, and later measures.
-- Design folder before code: `design\selection\` _(guess of the name)_.
+- Design folder before code: `design\selection\` _(guess of the name)_. Part-mode empty state, single-body context actions, and multi-body selection summary are in `design\part-mode\` (`part-01` to `part-03`).
 
 ## 13. Errors, empty states and diagnostics (planned, no frames yet)
 
@@ -545,6 +545,12 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
   - **AP5 (Entry points):** New sketch `+` picker (`Add plane…`), Outliner `+ Plane` action, and Command search (`Add plane`); no rail button.
   - **AP6 (Move):** Existing `Move` (`G`) moves construction planes and keeps/updates their pose cleanly.
   - **AP7 (No export):** Construction planes are visual/sketching aids only and never export (SVG, STL, 3MF, STEP, G-code).
+
+- **Part-mode screens guesses (2026-12-06; RESOLVED by the project agent under the owner's self-approve rule; frames `design/part-mode/` `part-01` to `part-03`):**
+  - **PM1 (Part empty state):** Entering Part mode with no bodies shows a non-blocking hint card (`Switch to Sketch` / `Open / Import…`) over the grid and dims body-dependent rail tools with tooltips explaining why (`Boolean: needs two solid bodies`, etc.).
+  - **PM2 (Single-body actions):** `Body` stays the default `Select` bar level; clicking a solid highlights it turquoise, enables single-body Part tools, and right-click opens `Move`, `Duplicate`, `Copy`, `Paste`, `Construct` (disabled on solids), `Hide`, and `Delete`.
+  - **PM3 (Multi-body selection summary):** Selecting 2+ bodies (`Shift+click`, `Ctrl+click`, or box select) shows the count and combined volume in the selection chip/pill and enables `Boolean (B)` and `Move (G)`.
+  - **PM4 (Flat Part rail):** Left rail stays flat under `Mode: Part` (`Extrude`, `Revolve`, `Fillet`, `Chamfer`, `Hole`, `Boolean`, `Split` enabled by context; `Shell` and `Pattern` disabled until built).
 
 - **Wider SVG export guesses (2026-12-05, built; frame `svg-wider-03`):**
   - Sketches on faces or offset planes export in their own 2D sketch coordinates (`xMm, yMm`, Y flipped to SVG down) rather than projecting 3D planes, keeping 2D profiles undistorted for laser/vector workflows.
