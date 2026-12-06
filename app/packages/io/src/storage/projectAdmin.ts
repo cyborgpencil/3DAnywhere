@@ -22,8 +22,16 @@ function importsDir(projectId: NodeId): string {
   return `projects/${projectId}/imports`;
 }
 
+function imagesDir(projectId: NodeId): string {
+  return `projects/${projectId}/images`;
+}
+
 function attachmentPath(projectId: NodeId, name: string): string {
-  const fileName = name.replaceAll('\\', '/').split('/').pop() ?? name;
+  const normalized = name.replaceAll('\\', '/');
+  const fileName = normalized.split('/').pop() ?? name;
+  if (normalized.startsWith('images/')) {
+    return `${imagesDir(projectId)}/${fileName}`;
+  }
   return `${importsDir(projectId)}/${fileName}`;
 }
 
@@ -67,6 +75,7 @@ export async function deleteStoredProject(
       await deps.files.remove(`projects/${projectId}/snapshots/manifest.json`);
     }
     await removeDirFiles(deps.files, importsDir(projectId));
+    await removeDirFiles(deps.files, imagesDir(projectId));
     await deps.files.remove(`projects/${projectId}/project.json`);
     await deps.files.remove(`projects/${projectId}/workspace.json`).catch(() => undefined);
     await deps.index.deleteProject(projectId);
@@ -125,10 +134,14 @@ export async function readProjectAttachment(
   return base64ToBytes(raw);
 }
 
-/** Lists attachment file names stored under the project imports folder. */
+/** Lists attachment file names stored under the project imports and images folders. */
 export async function listProjectAttachments(
   deps: ProjectAdminDeps,
   projectId: NodeId,
 ): Promise<readonly string[]> {
-  return deps.files.list(importsDir(projectId));
+  const [importsList, imagesList] = await Promise.all([
+    deps.files.list(importsDir(projectId)),
+    deps.files.list(imagesDir(projectId)),
+  ]);
+  return [...importsList, ...imagesList.map((name) => `images/${name}`)];
 }

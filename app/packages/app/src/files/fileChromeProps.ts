@@ -11,6 +11,8 @@ import {
 export type FileChromeState = {
   readonly inputRef: RefObject<HTMLInputElement | null>;
   readonly onFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  readonly imageInputRef: RefObject<HTMLInputElement | null>;
+  readonly onImageFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
   readonly renameOpen: boolean;
   readonly renameValue: string;
   readonly setRenameOpen: (value: boolean) => void;
@@ -31,6 +33,8 @@ export function buildFileChromeProps(state: FileChromeState): FileCommandsChrome
   return {
     inputRef: state.inputRef,
     onFileChange: state.onFileChange,
+    imageInputRef: state.imageInputRef,
+    onImageFileChange: state.onImageFileChange,
     renameOpen: state.renameOpen,
     renameValue: state.renameValue,
     onRenameValue: state.setRenameValue,

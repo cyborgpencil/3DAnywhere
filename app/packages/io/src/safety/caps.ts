@@ -1,7 +1,9 @@
 /** Import-safety caps and checks for untrusted STL, 3MF, STEP, and `.3da` files. */
 
 export const IMPORT_MAX_INPUT_BYTES = 50 * 1024 * 1024;
+export const PROJECT_WITH_IMAGES_MAX_INPUT_BYTES = 150 * 1024 * 1024;
 export const IMPORT_MAX_UNZIPPED_BYTES = 200 * 1024 * 1024;
+export const PROJECT_WITH_IMAGES_MAX_UNZIPPED_BYTES = 300 * 1024 * 1024;
 export const IMPORT_MAX_COMPRESSION_RATIO = 20;
 export const IMPORT_MAX_TRIANGLES = 2_000_000;
 export const IMPORT_MAX_3MF_NESTING = 16;
@@ -30,11 +32,15 @@ export class ImportSafetyError extends Error {
 }
 
 /** Rejects an input buffer that exceeds the raw file-size cap. */
-export function assertInputSize(bytes: Uint8Array, label = 'file'): void {
-  if (bytes.byteLength > IMPORT_MAX_INPUT_BYTES) {
+export function assertInputSize(
+  bytes: Uint8Array,
+  label = 'file',
+  maxBytes: number = IMPORT_MAX_INPUT_BYTES,
+): void {
+  if (bytes.byteLength > maxBytes) {
     throw new ImportSafetyError(
       'too-large',
-      `The ${label} is larger than the ${String(IMPORT_MAX_INPUT_BYTES / (1024 * 1024))} MiB import limit.`,
+      `The ${label} is larger than the ${String(maxBytes / (1024 * 1024))} MiB import limit.`,
     );
   }
 }
@@ -69,11 +75,12 @@ export function assertUnzippedBudget(
   inputBytes: number,
   unzippedBytes: number,
   label = 'archive',
+  maxUnzippedBytes: number = IMPORT_MAX_UNZIPPED_BYTES,
 ): void {
-  if (unzippedBytes > IMPORT_MAX_UNZIPPED_BYTES) {
+  if (unzippedBytes > maxUnzippedBytes) {
     throw new ImportSafetyError(
       'zip-bomb',
-      `The ${label} unpacks to more than the ${String(IMPORT_MAX_UNZIPPED_BYTES / (1024 * 1024))} MiB limit.`,
+      `The ${label} unpacks to more than the ${String(maxUnzippedBytes / (1024 * 1024))} MiB limit.`,
     );
   }
   const ratio = unzippedBytes / Math.max(inputBytes, 1);

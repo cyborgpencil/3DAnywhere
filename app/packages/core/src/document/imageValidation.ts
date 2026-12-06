@@ -1,0 +1,172 @@
+import type {
+  ImageMime,
+  ImageNode,
+  ImagePlacement,
+  PlaneSource,
+  ProjectDocument,
+  Vec3,
+} from './types';
+
+export const IMAGE_VALID_MIMES: readonly ImageMime[] = [
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+] as const;
+
+export const IMAGE_MAX_BYTES = 25 * 1024 * 1024;
+export const IMAGE_MAX_PIXELS = 50_000_000;
+export const IMAGE_MAX_COUNT = 24;
+export const DEFAULT_IMAGE_OPACITY = 0.6;
+export const DEFAULT_IMAGE_DPI = 96;
+export const DEFAULT_MM_PER_PIXEL = 25.4 / DEFAULT_IMAGE_DPI;
+
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const IMAGE_MIME_SET = new Set<string>(IMAGE_VALID_MIMES);
+
+function isFiniteVec3(value: unknown): value is Vec3 {
+  if (typeof value !== 'object' || value === null) return false;
+  const rec = value as Record<string, unknown>;
+  return (
+    typeof rec.x === 'number' &&
+    Number.isFinite(rec.x) &&
+    typeof rec.y === 'number' &&
+    Number.isFinite(rec.y) &&
+    typeof rec.z === 'number' &&
+    Number.isFinite(rec.z)
+  );
+}
+
+function isValidPlaneSource(source: unknown): source is PlaneSource {
+  if (typeof source !== 'object' || source === null) return false;
+  const s = source as Record<string, unknown>;
+  if (s.kind === 'base') {
+    return s.plane === 'XY' || s.plane === 'XZ' || s.plane === 'YZ';
+  }
+  if (s.kind === 'offset') {
+    return (
+      typeof s.referencePlaneId === 'string' &&
+      s.referencePlaneId.length > 0 &&
+      typeof s.offsetMm === 'number' &&
+      Number.isFinite(s.offsetMm)
+    );
+  }
+  if (s.kind === 'face') {
+    return (
+      typeof s.featureId === 'string' &&
+      s.featureId.length > 0 &&
+      typeof s.role === 'string' &&
+      s.role.length > 0
+    );
+  }
+  return false;
+}
+
+function isValidPlacement(placement: unknown): placement is ImagePlacement {
+  if (typeof placement !== 'object' || placement === null) return false;
+  const p = placement as Record<string, unknown>;
+  return (
+    isValidPlaneSource(p.planeSource) &&
+    isFiniteVec3(p.originMm) &&
+    isFiniteVec3(p.normal) &&
+    isFiniteVec3(p.xAxis) &&
+    typeof p.rotationDeg === 'number' &&
+    Number.isFinite(p.rotationDeg) &&
+    typeof p.offsetMm === 'number' &&
+    Number.isFinite(p.offsetMm) &&
+    (p.fixedPlacement === undefined || typeof p.fixedPlacement === 'boolean')
+  );
+}
+
+/** Validates every field on an ImageNode; throws an Error on corrupt or hostile values. */
+export function assertValidImageNode(node: ImageNode): void {
+  if (typeof node.id !== 'string' || node.id.length === 0 || FORBIDDEN_KEYS.has(node.id)) {
+    throw new Error('Image node has an invalid id.');
+  }
+  if (typeof node.name !== 'string' || node.name.length === 0) {
+    throw new Error('Image node has an invalid name.');
+  }
+  if (typeof node.fileName !== 'string' || node.fileName.length === 0) {
+    throw new Error('Image node has an invalid fileName.');
+  }
+  if (!IMAGE_MIME_SET.has(node.mime)) {
+    throw new Error(`Image node has unsupported mime "${node.mime}".`);
+  }
+  if (
+    typeof node.byteLength !== 'number' ||
+    !Number.isInteger(node.byteLength) ||
+    node.byteLength <= 0 ||
+    node.byteLength > IMAGE_MAX_BYTES
+  ) {
+    throw new Error('Image node has an invalid byteLength.');
+  }
+  if (
+    typeof node.pixelWidth !== 'number' ||
+    typeof node.pixelHeight !== 'number' ||
+    !Number.isInteger(node.pixelWidth) ||
+    !Number.isInteger(node.pixelHeight) ||
+    node.pixelWidth <= 0 ||
+    node.pixelHeight <= 0 ||
+    node.pixelWidth * node.pixelHeight > IMAGE_MAX_PIXELS
+  ) {
+    throw new Error('Image node has invalid pixel dimensions.');
+  }
+  if (
+    node.mmPerPixel !== null &&
+    (typeof node.mmPerPixel !== 'number' ||
+      !Number.isFinite(node.mmPerPixel) ||
+      node.mmPerPixel <= 0)
+  ) {
+    throw new Error('Image node has an invalid mmPerPixel scale.');
+  }
+  if (
+    typeof node.opacity !== 'number' ||
+    !Number.isFinite(node.opacity) ||
+    node.opacity < 0 ||
+    node.opacity > 1
+  ) {
+    throw new Error('Image node has an invalid opacity.');
+  }
+  if (typeof node.visible !== 'boolean' || typeof node.locked !== 'boolean') {
+    throw new Error('Image node visibility flags must be booleans.');
+  }
+  if (!isValidPlacement(node.placement)) {
+    throw new Error('Image node has an invalid placement.');
+  }
+}
+
+/** Validates document node map structure and all persisted ImageNodes. */
+export function validateDocumentNodes(doc: ProjectDocument): void {
+  let imageCount = 0;
+  for (const [key, node] of Object.entries(doc.nodes)) {
+    if (FORBIDDEN_KEYS.has(key)) {
+      throw new Error('Document nodes contain an invalid key.');
+    }
+    const raw: unknown = node;
+    if (typeof raw !== 'object' || raw === null) {
+      throw new Error('Document contains a malformed node.');
+    }
+    if (node.kind === 'image') {
+      imageCount += 1;
+      if (imageCount > IMAGE_MAX_COUNT) {
+        throw new Error(`Project exceeds the ${String(IMAGE_MAX_COUNT)}-image limit.`);
+      }
+      assertValidImageNode(node);
+    }
+  }
+}
+
+/** Physical size in millimetres of a placed reference image (defaults to 96 dpi). */
+export function resolveImageSizeMm(
+  image: Pick<ImageNode, 'pixelWidth' | 'pixelHeight' | 'mmPerPixel'>,
+): {
+  readonly widthMm: number;
+  readonly heightMm: number;
+  readonly mmPerPixel: number;
+} {
+  const mmPerPixel = image.mmPerPixel ?? DEFAULT_MM_PER_PIXEL;
+  return {
+    widthMm: image.pixelWidth * mmPerPixel,
+    heightMm: image.pixelHeight * mmPerPixel,
+    mmPerPixel,
+  };
+}

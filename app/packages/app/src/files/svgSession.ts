@@ -58,6 +58,9 @@ function dragSvgName(dt: DataTransfer | null): string | null {
   if (file) return file.name.toLowerCase().endsWith('.svg') ? file.name : null;
   for (const item of Array.from(dt.items)) {
     if (item.kind !== 'file') continue;
+    if (item.type === 'image/png' || item.type === 'image/jpeg' || item.type === 'image/webp') {
+      return null;
+    }
     if (
       item.type === 'image/svg+xml' ||
       item.type === '' ||

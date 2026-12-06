@@ -1,5 +1,6 @@
+import { ensureImagesFolderCommand, type NodeId } from '@3da/core';
 import type { OutlinerPanelProps } from '@3da/ui';
-import type { NodeId } from '@3da/core';
+import { SYNTHETIC_IMAGES_FOLDER_ID } from '../images/projectImagesFeature';
 import type { AppRuntime } from '../runtime';
 import {
   addComponent,
@@ -101,6 +102,10 @@ export function buildOutlinerActions(state: OutlinerActionState): OutlinerAction
       state.selectNode(runtime, id);
     },
     onToggleVisible: (id) => {
+      if (id === SYNTHETIC_IMAGES_FOLDER_ID) {
+        runtime.store.dispatch(ensureImagesFolderCommand(runtime.nextId(), { visible: false }));
+        return;
+      }
       if (toggleOtherModeEye(runtime, id)) return;
       toggleFlag(runtime, id, 'visible', (nodeId, value) => {
         runtime.store.dispatch(setNodeVisibilityCommand(nodeId, value));

@@ -1,3 +1,5 @@
+import { clearImageRegistry } from './images/imageRegistry';
+import { reloadProjectImages } from './images/imageTransfer';
 import { createWorkspaceBridge, type WorkspaceBridge } from './workspaceState/workspaceBridge';
 import {
   createDefaultCamera,
@@ -7,6 +9,7 @@ import {
   createId,
   createToolManager,
   createToolRegistry,
+  getImageNodes,
   getSketchNode,
   type AppActionId,
   type DocumentStore,
@@ -220,6 +223,14 @@ function createPickAdapter(
   };
 }
 
+function syncOpenedImages(
+  storage: ProjectStorage,
+  doc: ReturnType<typeof createInitialSketchDocument>,
+): void {
+  if (getImageNodes(doc).length > 0) void reloadProjectImages(storage, doc);
+  else clearImageRegistry();
+}
+
 function createRuntimeServices(
   options: CreateAppRuntimeOptions | undefined,
   idGenRef: { current: IdGenerator },
@@ -241,6 +252,7 @@ function createRuntimeServices(
       if (event.migratedFromSchema !== undefined && event.migratedFromSchema !== null) {
         workspace.setSchemaMigrationNotice(event.document.id, event.migratedFromSchema);
       }
+      syncOpenedImages(storage, event.document);
     },
   });
   const snapSettings = createSnapSettingsStore();

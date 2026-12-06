@@ -1,7 +1,16 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import { parseWorkspace, type ProjectDocument, type ProjectWorkspace } from '@3da/core';
 import {
+  parseWorkspace,
+  validateDocumentNodes,
+  type ProjectDocument,
+  type ProjectWorkspace,
+} from '@3da/core';
+import {
+  IMPORT_MAX_INPUT_BYTES,
+  IMPORT_MAX_UNZIPPED_BYTES,
   ImportSafetyError,
+  PROJECT_WITH_IMAGES_MAX_INPUT_BYTES,
+  PROJECT_WITH_IMAGES_MAX_UNZIPPED_BYTES,
   assertInputSize,
   assertSafeZipPath,
   assertUnzippedBudget,
@@ -177,6 +186,14 @@ function parseManifest(json: string): Omit<ProjectArchive, 'attachments'> {
   const appVersion = typeof raw.appVersion === 'string' ? raw.appVersion : DEFAULT_APP_VERSION;
   const savedAt = typeof raw.savedAt === 'number' ? raw.savedAt : 0;
   const migrated = migrateDocument({ ...document, schemaVersion: document.schemaVersion });
+  try {
+    validateDocumentNodes(migrated);
+  } catch (error) {
+    throw new ImportSafetyError(
+      'corrupt',
+      error instanceof Error ? error.message : 'The project document contains invalid nodes.',
+    );
+  }
   validateDocumentFeatures(migrated);
   return {
     format: PROJECT_ARCHIVE_FORMAT,
@@ -215,7 +232,7 @@ export function packProjectArchive(input: PackProjectArchiveInput): Uint8Array {
 
 /** Unpacks and migrates a `.3da` zip, applying the same safety caps as CAD imports. */
 export function unpackProjectArchive(bytes: Uint8Array): ProjectArchive {
-  assertInputSize(bytes, 'project');
+  assertInputSize(bytes, 'project', PROJECT_WITH_IMAGES_MAX_INPUT_BYTES);
   let files: Record<string, Uint8Array>;
   try {
     files = unzipSync(bytes);
@@ -223,18 +240,31 @@ export function unpackProjectArchive(bytes: Uint8Array): ProjectArchive {
     throw new ImportSafetyError('corrupt', 'The project archive could not be read.');
   }
   let unzipped = 0;
+  let hasImages = false;
   const attachments: Record<string, Uint8Array> = {};
   let manifestJson: string | null = null;
   for (const [path, data] of Object.entries(files)) {
     const name = path.replaceAll('\\', '/');
     assertSafeZipPath(name);
     unzipped += data.byteLength;
-    assertUnzippedBudget(bytes.byteLength, unzipped, 'project');
+    assertUnzippedBudget(
+      bytes.byteLength,
+      unzipped,
+      'project',
+      PROJECT_WITH_IMAGES_MAX_UNZIPPED_BYTES,
+    );
     if (name === 'project.json' || name.endsWith('/project.json')) {
       manifestJson = strFromU8(data);
     } else if (name.startsWith('imports/')) {
       attachments[name] = data;
+    } else if (name.startsWith('images/')) {
+      hasImages = true;
+      attachments[name] = data;
     }
+  }
+  if (!hasImages) {
+    assertInputSize(bytes, 'project', IMPORT_MAX_INPUT_BYTES);
+    assertUnzippedBudget(bytes.byteLength, unzipped, 'project', IMPORT_MAX_UNZIPPED_BYTES);
   }
   if (manifestJson === null) {
     throw new ImportSafetyError('corrupt', 'The project archive has no project.json.');

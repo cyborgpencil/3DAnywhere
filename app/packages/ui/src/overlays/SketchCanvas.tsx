@@ -12,11 +12,12 @@ import {
   type RenderDimensionLeader,
 } from './DimensionLeaders';
 import { BlockedDragIndicator, type RenderBlockedDrag } from './BlockedDragIndicator';
-import { GhostFlatLayer, type RenderGhostFlatBody } from './GhostFlatLayer';
+import { type RenderGhostFlatBody } from './GhostFlatLayer';
+import { type RenderSketchImage } from './SketchImagesLayer';
 import {
   appliedStrokeStyle,
   renderAppliedSplines,
-  renderSketchGridAndAxes,
+  renderSketchUnderlays,
   type RenderSpline,
 } from './sketchStrokeStyle';
 import './canvas.css';
@@ -110,6 +111,7 @@ export type SketchSceneData = {
   readonly snap: { readonly posPx: Point2D; readonly result: SnapResult } | null;
   readonly loupeTargetPx: Point2D | null;
   readonly blockedDrag?: RenderBlockedDrag | null | undefined;
+  readonly images?: readonly RenderSketchImage[] | undefined;
 };
 
 function renderAppliedCirclesAndArcs(scene: SketchSceneData): ReactElement {
@@ -480,8 +482,7 @@ export function SketchCanvas({
         ) : null}
       </defs>
 
-      {renderSketchGridAndAxes(scene.viewport, scene.originPx, scene.gridLines)}
-      <GhostFlatLayer bodies={scene.ghostFlatBodies} transform={scene.ghostFlatTransform} />
+      {renderSketchUnderlays(scene)}
       {renderPointsAndLines(scene)}
       {scene.dimensionLeaders && scene.dimensionLeaders.length > 0 ? (
         <DimensionLeaderGroup leaders={scene.dimensionLeaders} />

@@ -1,0 +1,122 @@
+{
+  "format": "3da",
+  "schemaVersion": 3,
+  "appVersion": "0.3.0",
+  "savedAt": 1765000000000,
+  "document": {
+    "schemaVersion": 3,
+    "id": "golden-doc-3",
+    "name": "Golden Schema 3",
+    "units": {
+      "displayUnit": "mm",
+      "precision": 0.01
+    },
+    "rootAssemblyId": "asm",
+    "activeComponentId": "cmp",
+    "activeSketchId": "sk1",
+    "nodes": {
+      "asm": {
+        "id": "asm",
+        "name": "Assembly 1",
+        "parentId": null,
+        "visible": true,
+        "locked": false,
+        "kind": "assembly",
+        "childIds": ["cmp", "img-folder"]
+      },
+      "cmp": {
+        "id": "cmp",
+        "name": "Component 1",
+        "parentId": "asm",
+        "visible": true,
+        "locked": false,
+        "kind": "component",
+        "childIds": ["xy", "sk1"],
+        "features": [],
+        "rollback": {
+          "mode": "end"
+        }
+      },
+      "xy": {
+        "id": "xy",
+        "name": "XY Plane",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": false,
+        "kind": "plane",
+        "originMm": { "x": 0, "y": 0, "z": 0 },
+        "normal": { "x": 0, "y": 0, "z": 1 },
+        "xAxis": { "x": 1, "y": 0, "z": 0 },
+        "source": { "kind": "base", "plane": "XY" }
+      },
+      "sk1": {
+        "id": "sk1",
+        "name": "Sketch 1",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": false,
+        "kind": "sketch",
+        "planeId": "xy",
+        "entities": {},
+        "dimensions": {},
+        "constraints": {}
+      },
+      "img-folder": {
+        "id": "img-folder",
+        "name": "Images",
+        "role": "images",
+        "parentId": "asm",
+        "visible": true,
+        "locked": false,
+        "kind": "folder",
+        "childIds": ["img-1"]
+      },
+      "img-1": {
+        "id": "img-1",
+        "name": "bracket-ref.png",
+        "parentId": "img-folder",
+        "visible": true,
+        "locked": false,
+        "kind": "image",
+        "fileName": "bracket-ref.png",
+        "mime": "image/png",
+        "byteLength": 128,
+        "pixelWidth": 800,
+        "pixelHeight": 600,
+        "mmPerPixel": null,
+        "placement": {
+          "planeSource": { "kind": "base", "plane": "XY" },
+          "originMm": { "x": 0, "y": 0, "z": 0 },
+          "rotationDeg": 0,
+          "offsetMm": 0,
+          "normal": { "x": 0, "y": 0, "z": 1 },
+          "xAxis": { "x": 1, "y": 0, "z": 0 }
+        },
+        "opacity": 0.6
+      }
+    }
+  },
+  "workspace": {
+    "version": 1,
+    "mode": "sketch",
+    "sketchTool": { "id": null, "lockedParams": {} },
+    "toolPanel": null,
+    "panels": { "outliner": true, "outlinerDocked": true, "features": false },
+    "camera": {
+      "position": { "x": 0, "y": 0, "z": 200 },
+      "target": { "x": 0, "y": 0, "z": 0 },
+      "up": { "x": 0, "y": 1, "z": 0 },
+      "projection": "orthographic",
+      "zoom": 1
+    },
+    "viewLock": null,
+    "selection": {
+      "level": "body",
+      "xray": false,
+      "bodyFeatureIds": [],
+      "sketchEntityIds": [],
+      "outlinerNodeId": "img-1"
+    },
+    "ghostedIds": []
+  }
+}

@@ -12,6 +12,7 @@ export {
 
 export { addWorldSolids, type WorldSolidMesh, type ModelSelectionRef } from './scene/worldSolids';
 export { type WorldPlanePreview } from './scene/planePreview';
+export { createRetainedImages, type WorldImageQuad } from './scene/retainedImages';
 export {
   addToolPreviewSolids,
   TOOL_PREVIEW_EDGE_OPACITY,

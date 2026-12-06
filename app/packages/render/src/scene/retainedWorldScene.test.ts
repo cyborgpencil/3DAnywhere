@@ -27,7 +27,14 @@ const input: WorldSceneInput = {
 };
 
 function countingBuilders(): { builders: WorldLayerBuilders; calls: Record<string, number> } {
-  const calls: Record<string, number> = { grid: 0, sketch: 0, solids: 0, marks: 0, overlay: 0 };
+  const calls: Record<string, number> = {
+    grid: 0,
+    images: 0,
+    sketch: 0,
+    solids: 0,
+    marks: 0,
+    overlay: 0,
+  };
   const make =
     (name: string) =>
     (group: Object3D): void => {
@@ -37,6 +44,13 @@ function countingBuilders(): { builders: WorldLayerBuilders; calls: Record<strin
   return {
     builders: {
       grid: make('grid'),
+      images: (group) => ({
+        update: () => {
+          calls.images = (calls.images ?? 0) + 1;
+          if (group.children.length === 0) group.add(new Scene());
+        },
+        dispose: () => undefined,
+      }),
       sketch: make('sketch'),
       solids: (group) => ({
         update: () => {
@@ -58,6 +72,7 @@ describe('createRetainedWorldScene', () => {
     createRetainedWorldScene(scene, countingBuilders().builders);
     expect(scene.children.map((c) => c.name)).toEqual([
       'world-grid',
+      'world-images',
       'world-sketch',
       'world-solids',
       'world-marks',
@@ -75,7 +90,7 @@ describe('createRetainedWorldScene', () => {
     expect(world.update({ ...input, camera: { ...camera, zoom: 2 } }).redraw).toBe(true);
     expect(world.update({ ...input, camera: { ...camera, zoom: 2 } }).redraw).toBe(false);
     world.update({ ...input, camera: { ...camera, zoom: 2 }, gridSizeMm: 10 });
-    expect(calls).toEqual({ grid: 2, sketch: 1, solids: 1, marks: 1, overlay: 1 });
+    expect(calls).toEqual({ grid: 2, images: 1, sketch: 1, solids: 1, marks: 1, overlay: 1 });
     expect(scene.getObjectByName('world-sketch')?.children[0]).toBe(sketchChild);
     expect(scene.getObjectByName('world-grid')?.children[0]).not.toBe(gridChild);
     expect(scene.getObjectByName('world-grid')?.children).toHaveLength(1);

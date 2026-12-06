@@ -20,6 +20,8 @@ import {
   writeThreeMf,
   type ImportedMesh,
 } from '@3da/io';
+import { clearImageRegistry, getLiveImageAttachments } from '../images/imageRegistry';
+import { importImageBytes, reloadProjectImages } from '../images/imageTransfer';
 import type { AppRuntime } from '../runtime';
 import {
   getImportedBodies,
@@ -113,9 +115,15 @@ async function importProjectArchive(
     opened.schemaVersion < CURRENT_SCHEMA_VERSION ? opened.schemaVersion : null,
   );
   runtime.store.replaceDocument(opened.document, 'Open project');
+  clearImageRegistry();
   const imported: ImportedBodyRecord[] = [];
   for (const [path, data] of Object.entries(opened.attachments)) {
-    const base = path.replaceAll('\\', '/').split('/').pop() ?? path;
+    const normalized = path.replaceAll('\\', '/');
+    if (normalized.startsWith('images/')) {
+      await runtime.storage.writeAttachment(opened.document.id, normalized, data);
+      continue;
+    }
+    const base = normalized.split('/').pop() ?? path;
     const bodyId = base.split('.')[0] as NodeId;
     const ext = base.includes('.') ? base.slice(base.lastIndexOf('.') + 1) : '';
     if ((ext === 'stl' || ext === '3mf') && opened.document.nodes[bodyId]?.kind === 'body') {
@@ -125,6 +133,7 @@ async function importProjectArchive(
     }
   }
   setImportedBodies(imported);
+  await reloadProjectImages(runtime.storage, opened.document);
   await runtime.storage.saveProject(opened.document);
   if (opened.workspace) await runtime.storage.writeWorkspace(opened.document.id, opened.workspace);
   showToast(`Opened ${opened.document.name}`);
@@ -183,13 +192,19 @@ export async function importBytes(
     showToast(`Imported ${fileName}`);
     return;
   }
+  if (kind === 'image') {
+    await importImageBytes(runtime, fileName, bytes, showToast);
+    return;
+  }
   await importStepFile(runtime, fileName, bytes, showToast);
 }
 
 /** Packs the active project and imported attachments into a `.3da` File. */
 export function buildProjectArchive(runtime: AppRuntime): File {
   const doc = runtime.store.getDocument();
-  const attachments: Record<string, Uint8Array> = {};
+  const attachments: Record<string, Uint8Array> = {
+    ...getLiveImageAttachments(doc),
+  };
   for (const record of getImportedBodies()) {
     attachments[`imports/${record.bodyId}.${record.format}`] = record.sourceBytes;
   }

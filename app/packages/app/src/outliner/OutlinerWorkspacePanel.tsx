@@ -1,11 +1,25 @@
-import { useMemo, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react';
-import type { NodeId, ProjectDocument } from '@3da/core';
-import { OutlinerPanel, getFoldCreaseZone } from '@3da/ui';
+import {
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type PointerEvent as ReactPointerEvent,
+  type ReactElement,
+} from 'react';
+import { removeImageCommand, type NodeId, type ProjectDocument } from '@3da/core';
+import { OutlinerPanel, getFoldCreaseZone, type OutlinerRow } from '@3da/ui';
 import {
   buildOutlinerRows,
   setActiveComponentCommand,
   setActiveSketchCommand,
 } from '../../../features/3d-view/src/outliner';
+import { getImageEntriesSnapshot, subscribeImages } from '../images/imageRegistry';
+import { triggerImageImportPicker } from '../images/imageUiBridge';
+import {
+  getLoadedProjectImagesFeature,
+  loadProjectImagesFeature,
+  type ProjectImagesFeatureModule,
+} from '../images/projectImagesLoader';
 import type { AppRuntime } from '../runtime';
 import { getActivePlaneFrame } from '../sketchProjection';
 import { lookAtSketchFrame } from '../sketchViewCubeHandlers';
@@ -110,14 +124,28 @@ function bindHeaderDrag(
   };
 }
 
-/** Lazy-loaded Outliner panel wired to document tree rows and actions. */
-export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): ReactElement {
-  const modeView = useModeView(props.runtime);
-  const rows = useMemo(
-    () => buildOutlinerRows(props.doc, props.search, modeView),
-    [props.doc, props.search, modeView],
+function useOutlinerImageFeature(): ProjectImagesFeatureModule | null {
+  const [imagesMod, setImagesMod] = useState<ProjectImagesFeatureModule | null>(() =>
+    getLoadedProjectImagesFeature(),
   );
-  const actions = buildOutlinerActions({
+  useEffect(() => {
+    if (imagesMod) return undefined;
+    let active = true;
+    void loadProjectImagesFeature().then(
+      (mod) => {
+        if (active) setImagesMod(mod);
+      },
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, [imagesMod]);
+  return imagesMod;
+}
+
+function buildWorkspaceOutlinerActions(props: OutlinerWorkspacePanelProps) {
+  return buildOutlinerActions({
     runtime: props.runtime,
     selectedId: props.selectedId,
     setSelectedId: props.setSelectedId,
@@ -141,19 +169,70 @@ export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): Reac
       props.setFloatTop,
     ),
   });
+}
+
+/** Lazy-loaded Outliner panel wired to document tree rows and actions. */
+export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): ReactElement {
+  const modeView = useModeView(props.runtime);
+  const imageEntries = useSyncExternalStore(subscribeImages, getImageEntriesSnapshot);
+  const imagesMod = useOutlinerImageFeature();
+  const [removeImageId, setRemoveImageId] = useState<NodeId | null>(null);
+  const baseRows = useMemo(
+    () => buildOutlinerRows(props.doc, props.search, modeView) as readonly OutlinerRow[],
+    [props.doc, props.search, modeView],
+  );
+  const { setRenamingId, setRenameValue } = props;
+  const rows = useMemo((): readonly OutlinerRow[] => {
+    if (!imagesMod) return baseRows;
+    return imagesMod.buildProjectImageOutlinerRows(
+      props.doc,
+      baseRows,
+      props.search,
+      imageEntries,
+      {
+        onAddImage: () => {
+          triggerImageImportPicker();
+        },
+        onStartRename: (id, name) => {
+          setRenamingId(id);
+          setRenameValue(name);
+        },
+        onRequestRemove: setRemoveImageId,
+      },
+    );
+  }, [baseRows, imagesMod, props.doc, props.search, imageEntries, setRenamingId, setRenameValue]);
+
+  const actions = buildWorkspaceOutlinerActions(props);
+  const removingNode = removeImageId ? props.doc.nodes[removeImageId] : undefined;
   return (
-    <OutlinerPanel
-      rows={rows}
-      selectedId={props.selectedId}
-      search={props.search}
-      docked={props.docked}
-      floatLeft={props.floatLeft}
-      floatTop={props.floatTop}
-      renamingId={props.renamingId}
-      renameValue={props.renameValue}
-      menuId={props.menuId}
-      onSearch={props.setSearch}
-      {...actions}
-    />
+    <>
+      <OutlinerPanel
+        rows={rows}
+        selectedId={props.selectedId}
+        search={props.search}
+        docked={props.docked}
+        floatLeft={props.floatLeft}
+        floatTop={props.floatTop}
+        renamingId={props.renamingId}
+        renameValue={props.renameValue}
+        menuId={props.menuId}
+        onSearch={props.setSearch}
+        {...actions}
+      />
+      {imagesMod && removingNode?.kind === 'image' ? (
+        <imagesMod.RemoveImageDialog
+          visible
+          imageName={removingNode.name}
+          onConfirm={() => {
+            props.runtime.store.dispatch(removeImageCommand(removingNode.id));
+            if (props.selectedId === removingNode.id) props.setSelectedId(null);
+            setRemoveImageId(null);
+          }}
+          onCancel={() => {
+            setRemoveImageId(null);
+          }}
+        />
+      ) : null}
+    </>
   );
 }
