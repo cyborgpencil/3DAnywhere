@@ -19,9 +19,11 @@ import {
 
 export type StrokeOutlineSession = {
   readonly open: boolean;
+  readonly draft: StrokeOutlineDraft | null;
   readonly canApply: boolean;
   readonly bridge: CustomNumberPadBridge;
   readonly openStrokeOutline: () => void;
+  readonly updateDraft: (patch: Partial<StrokeOutlineDraft>) => void;
   readonly applyStrokeOutline: () => void;
   readonly cancelStrokeOutline: () => boolean;
   readonly onTap: (event: ToolEvent) => boolean;
@@ -252,9 +254,11 @@ export function useStrokeOutlineSession(deps: {
     });
   return {
     open: draft !== null,
+    draft,
     canApply,
     bridge,
     openStrokeOutline,
+    updateDraft,
     applyStrokeOutline,
     cancelStrokeOutline,
     onTap,

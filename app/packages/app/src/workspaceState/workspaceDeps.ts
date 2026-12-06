@@ -1,0 +1,63 @@
+import type { OpenMenuKind } from '@3da/ui';
+import type { ShowToast } from '../files/projectFileActions';
+import type { ArtworkSessions } from '../machine/artworkSessions';
+import type { ModelWorkspace } from '../model/useModelWorkspace';
+import type { MoveSession } from '../move/useMoveSession';
+import type { OutlinerWorkspace } from '../outliner/useOutliner';
+import type { AppRuntime } from '../runtime';
+import type { useRuntimeSubscriptions } from '../sketchControllerHelpers';
+import type { SplitSession } from '../split/useSplitSession';
+import { buildExtraToolAdapters } from './extraToolAdapters';
+import {
+  buildToolPanelAdapters,
+  type ToolPanelAdapter,
+  type ToolPanelSessions,
+} from './toolPanelState';
+
+export type WorkspacePersistenceDeps = {
+  readonly runtime: AppRuntime;
+  readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
+  readonly modelUi: ModelWorkspace;
+  readonly outliner: OutlinerWorkspace;
+  readonly split: SplitSession;
+  readonly move: MoveSession;
+  readonly artwork: ArtworkSessions;
+  readonly machineExportOpen: boolean;
+  readonly uiMode: 'sketch' | 'part';
+  readonly openMenu: OpenMenuKind;
+  readonly setOpenMenu: (menu: OpenMenuKind) => void;
+  readonly switchSketchTool: (toolId: string | null) => void;
+  readonly showToast: ShowToast;
+};
+
+export function toolPanelSessionsFor(
+  modelUi: ModelWorkspace,
+  split: SplitSession,
+): ToolPanelSessions {
+  return {
+    extrude: modelUi.toolSessions.extrude,
+    revolve: modelUi.toolSessions.revolve,
+    hole: modelUi.hole,
+    fillet: modelUi.fillet,
+    booleanSession: modelUi.booleanSession,
+    split,
+  };
+}
+
+/** The adapters of every Part, Move and artwork tool panel for the live sessions. */
+export function toolPanelAdaptersFor(
+  deps: Pick<WorkspacePersistenceDeps, 'modelUi' | 'split' | 'move' | 'artwork'>,
+): readonly ToolPanelAdapter[] {
+  return [
+    ...buildToolPanelAdapters(toolPanelSessionsFor(deps.modelUi, deps.split)),
+    ...buildExtraToolAdapters({
+      move: deps.move,
+      moveGizmo: deps.modelUi.moveGizmo,
+      offset: deps.artwork.offset,
+      hatch: deps.artwork.hatch,
+      strokeOutline: deps.artwork.strokeOutline,
+      combineRegions: deps.artwork.combineRegions,
+      project: deps.artwork.project,
+    }),
+  ];
+}

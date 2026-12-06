@@ -60,6 +60,7 @@ import {
 import { useRailAndViewChrome } from './useSketchViewChrome';
 import { useStep2Controller } from './useStep2Controller';
 import { useSketchOnFace } from './sketch-on-face/useSketchOnFace';
+import { useWorkspacePersistence } from './workspaceState/useWorkspacePersistence';
 
 function useUiBridgesAndBackNav(deps: {
   readonly runtime: AppRuntime;
@@ -483,6 +484,7 @@ export function useSketchAppController(
     lastEditedRef,
   });
   const deviceUi = useDeviceUiSettings(runtime);
+  useWorkspacePersistence(runtime, rt, ws, ui, showToast);
   return useControllerScreenProps({
     runtime,
     rt,

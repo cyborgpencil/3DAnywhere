@@ -17,8 +17,10 @@ import { LazyCombineRegionsChrome, type CombineRegionsDraft } from './LazyCombin
 
 export type CombineRegionsSession = {
   readonly open: boolean;
+  readonly draft: CombineRegionsDraft | null;
   readonly canApply: boolean;
   readonly openCombineRegions: () => void;
+  readonly updateDraft: (patch: Partial<CombineRegionsDraft>) => void;
   readonly applyCombineRegions: () => void;
   readonly cancelCombineRegions: () => boolean;
   readonly onTap: (event: ToolEvent) => boolean;
@@ -172,8 +174,10 @@ export function useCombineRegionsSession(deps: {
   };
   return {
     open: draft !== null,
+    draft,
     canApply,
     openCombineRegions,
+    updateDraft,
     applyCombineRegions,
     cancelCombineRegions,
     onTap,

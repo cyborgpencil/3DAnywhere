@@ -20,6 +20,7 @@ export type FileMenuDraft = {
   readonly onDeleteProject: () => void;
   readonly onRestoreSnapshot: (id: string) => void;
   readonly onAbout: () => void;
+  readonly schemaWarning?: string | undefined;
 };
 
 /** Builds Settings/Files menu file-command callbacks from session state. */
@@ -87,5 +88,6 @@ export function buildFileMenu(draft: FileMenuDraft): FileActionsMenuProps {
       const unit = runtime.store.getDocument().units.displayUnit;
       runtime.store.dispatch(setDisplayUnitCommand(unit === 'mm' ? 'in' : 'mm'));
     },
+    schemaWarning: draft.schemaWarning,
   };
 }

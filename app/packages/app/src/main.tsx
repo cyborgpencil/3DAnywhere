@@ -21,7 +21,10 @@ const enableTestHarness = import.meta.env.DEV || import.meta.env.MODE === 'test'
 const runtime = createAppRuntime({ enableTestHarness });
 const controller = createPwaUpdateController({
   registerSW,
-  saveBeforeReload: () => runtime.launch.saveBeforeReload(),
+  saveBeforeReload: async () => {
+    await runtime.workspace.flush();
+    await runtime.launch.saveBeforeReload();
+  },
   reload: () => {
     window.location.reload();
   },

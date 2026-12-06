@@ -1,4 +1,11 @@
-import { addNodeCommand, type BodyNode, type NodeId, type ProjectDocument } from '@3da/core';
+import {
+  CURRENT_SCHEMA_VERSION,
+  addNodeCommand,
+  createDefaultWorkspace,
+  type BodyNode,
+  type NodeId,
+  type ProjectDocument,
+} from '@3da/core';
 import {
   DEFAULT_APP_VERSION,
   detectImportKind,
@@ -94,7 +101,17 @@ async function importProjectArchive(
   showToast: ShowToast,
 ): Promise<void> {
   await runtime.launch.flushAutosave('manual');
+  await runtime.workspace.flush();
   const opened = unpackProjectArchive(bytes);
+  runtime.workspace.requestRestore(
+    opened.document.id,
+    opened.workspace ??
+      createDefaultWorkspace(opened.document.activeSketchId !== null ? 'sketch' : 'part'),
+  );
+  runtime.workspace.setSchemaMigrationNotice(
+    opened.document.id,
+    opened.schemaVersion < CURRENT_SCHEMA_VERSION ? opened.schemaVersion : null,
+  );
   runtime.store.replaceDocument(opened.document, 'Open project');
   const imported: ImportedBodyRecord[] = [];
   for (const [path, data] of Object.entries(opened.attachments)) {
@@ -109,6 +126,7 @@ async function importProjectArchive(
   }
   setImportedBodies(imported);
   await runtime.storage.saveProject(opened.document);
+  if (opened.workspace) await runtime.storage.writeWorkspace(opened.document.id, opened.workspace);
   showToast(`Opened ${opened.document.name}`);
 }
 
@@ -178,6 +196,7 @@ export function buildProjectArchive(runtime: AppRuntime): File {
   const bytes = packProjectArchive({
     document: doc,
     appVersion: APP_VERSION,
+    workspace: runtime.workspace.capture(doc.id),
     attachments,
   });
   const copy = new Uint8Array(bytes.byteLength);
@@ -193,7 +212,9 @@ export async function exportProjectArchive(
 ): Promise<void> {
   const file = buildProjectArchive(runtime);
   const mode = await shareOrDownloadFile(file);
-  await runtime.storage.markExported(runtime.store.getDocument().id);
+  const docId = runtime.store.getDocument().id;
+  await runtime.storage.markExported(docId);
+  runtime.workspace.dismissSchemaMigrationNotice(docId);
   if (shared) {
     showToast(mode === 'share' ? 'Share sheet opened' : `Exported ${file.name}`);
     return;

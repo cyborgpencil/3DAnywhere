@@ -15,9 +15,11 @@ import { LazyHatchChrome } from './LazyHatchChrome';
 
 export type HatchSession = {
   readonly open: boolean;
+  readonly draft: HatchDraft | null;
   readonly canApply: boolean;
   readonly bridge: CustomNumberPadBridge;
   readonly openHatch: () => void;
+  readonly updateDraft: (patch: Partial<HatchDraft>) => void;
   readonly applyHatch: () => void;
   readonly cancelHatch: () => boolean;
   readonly onTap: (event: ToolEvent) => boolean;
@@ -225,9 +227,11 @@ export function useHatchSession(deps: {
     });
   return {
     open: draft !== null,
+    draft,
     canApply,
     bridge,
     openHatch,
+    updateDraft,
     applyHatch,
     cancelHatch,
     onTap,

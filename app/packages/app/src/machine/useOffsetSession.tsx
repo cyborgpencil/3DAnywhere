@@ -19,9 +19,11 @@ import { createOffsetNumberPadBridge, type OffsetDraft } from './offsetNumberPad
 
 export type OffsetSession = {
   readonly open: boolean;
+  readonly draft: OffsetDraft | null;
   readonly canApply: boolean;
   readonly bridge: CustomNumberPadBridge;
   readonly openOffset: () => void;
+  readonly updateDraft: (patch: Partial<OffsetDraft>) => void;
   readonly applyOffset: () => void;
   readonly cancelOffset: () => boolean;
   readonly onTap: (event: ToolEvent) => boolean;
@@ -235,9 +237,11 @@ export function useOffsetSession(deps: {
     });
   return {
     open: draft !== null,
+    draft,
     canApply,
     bridge,
     openOffset,
+    updateDraft,
     applyOffset,
     cancelOffset,
     onTap,

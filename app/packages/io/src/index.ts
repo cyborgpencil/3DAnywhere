@@ -26,7 +26,10 @@ export {
   type StorageWriteOperation,
   type StoredProjectFile,
   type StoredSnapshot,
+  type StoredWorkspaceFile,
   type VisibilityTarget,
+  type WorkspaceSource,
+  type ProjectOpenedEvent,
 } from './storage/types';
 
 export {
@@ -62,6 +65,12 @@ export {
 
 export { createAutosaveController } from './storage/autosave';
 
+export {
+  createWorkspaceAutosave,
+  type WorkspaceAutosave,
+  type WorkspaceAutosaveOptions,
+} from './storage/workspaceAutosave';
+
 export { createLaunchController } from './storage/launchController';
 
 export {
@@ -89,6 +98,7 @@ export {
   DEFAULT_APP_VERSION,
   PROJECT_ARCHIVE_FORMAT,
   migrateDocument,
+  needsMigration,
   packProjectArchive,
   unpackProjectArchive,
   type PackProjectArchiveInput,

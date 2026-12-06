@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type ChangeEvent, type ReactElement } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ChangeEvent,
+  type ReactElement,
+} from 'react';
+import { CURRENT_SCHEMA_VERSION } from '@3da/core';
 import type { FileActionsMenuProps, FileMenuProject, FileMenuSnapshot } from '@3da/ui';
 import type { ProjectIndexEntry, SnapshotMeta } from '@3da/io';
 import type { AppRuntime } from '../runtime';
@@ -61,7 +69,16 @@ export function useProjectFiles(runtime: AppRuntime, showToast: ShowToast): Proj
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [restoreId, setRestoreId] = useState<string | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
-  const lists = useFileLists(runtime, runtime.store.getDocument().id, renameOpen || deleteOpen);
+  const docId = runtime.store.getDocument().id;
+  const schemaNotice = useSyncExternalStore(
+    runtime.workspace.subscribe,
+    runtime.workspace.getSchemaMigrationNotice,
+  );
+  const schemaWarning =
+    schemaNotice && schemaNotice.docId === docId
+      ? `Opened schema ${String(schemaNotice.fromSchema)} file. Saving writes schema ${String(CURRENT_SCHEMA_VERSION)}, which older apps refuse.`
+      : undefined;
+  const lists = useFileLists(runtime, docId, renameOpen || deleteOpen);
   const run = (work: () => Promise<void>, fallback: string): void => {
     void work().catch((error: unknown) => {
       showToast(asErrorMessage(error) || fallback, 'warn');
@@ -98,6 +115,7 @@ export function useProjectFiles(runtime: AppRuntime, showToast: ShowToast): Proj
     onAbout: () => {
       setAboutOpen(true);
     },
+    schemaWarning,
   });
   const chrome = (
     <FileCommandsChrome

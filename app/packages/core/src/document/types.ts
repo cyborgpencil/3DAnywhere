@@ -3,7 +3,8 @@ import type { NodeId } from './ids';
 import type { SketchLayer } from './layers';
 import type { MachineExportSettings } from './machineTypes';
 
-export const CURRENT_SCHEMA_VERSION = 1;
+/** Schema 2 (2026-12-05) adds the workspace section next to the document (`ARCHITECTURE.md` §14). */
+export const CURRENT_SCHEMA_VERSION = 2;
 
 export type Vec2Mm = {
   readonly x: number;

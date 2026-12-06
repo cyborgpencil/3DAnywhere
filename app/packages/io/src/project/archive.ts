@@ -1,12 +1,15 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import { CURRENT_SCHEMA_VERSION, type ProjectDocument } from '@3da/core';
+import { parseWorkspace, type ProjectDocument, type ProjectWorkspace } from '@3da/core';
 import {
   ImportSafetyError,
   assertInputSize,
   assertSafeZipPath,
   assertUnzippedBudget,
 } from '../safety/caps';
+import { migrateDocument } from './migrations';
 import { validateDocumentFeatures } from './validateFeatures';
+
+export { migrateDocument, needsMigration } from './migrations';
 
 export const PROJECT_ARCHIVE_FORMAT = '3da';
 export const DEFAULT_APP_VERSION = '0.0.0';
@@ -17,6 +20,8 @@ export type ProjectArchive = {
   readonly appVersion: string;
   readonly savedAt: number;
   readonly document: ProjectDocument;
+  /** Schema 2 workspace section; null for schema 1 files or when the section is missing. */
+  readonly workspace: ProjectWorkspace | null;
   readonly attachments: Readonly<Record<string, Uint8Array>>;
 };
 
@@ -24,25 +29,9 @@ export type PackProjectArchiveInput = {
   readonly document: ProjectDocument;
   readonly appVersion?: string | undefined;
   readonly savedAt?: number | undefined;
+  readonly workspace?: ProjectWorkspace | null | undefined;
   readonly attachments?: Readonly<Record<string, Uint8Array>> | undefined;
 };
-
-/** Migrates an opened document to the current schema, or refuses a newer file. */
-export function migrateDocument(document: ProjectDocument): ProjectDocument {
-  if (document.schemaVersion > CURRENT_SCHEMA_VERSION) {
-    throw new ImportSafetyError(
-      'unsupported',
-      `This project was saved with schema ${String(document.schemaVersion)} and needs a newer app.`,
-    );
-  }
-  if (document.schemaVersion < 1) {
-    throw new ImportSafetyError('corrupt', 'The project file has an invalid schema version.');
-  }
-  if (document.schemaVersion === CURRENT_SCHEMA_VERSION) {
-    return document;
-  }
-  return { ...document, schemaVersion: CURRENT_SCHEMA_VERSION };
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -195,6 +184,7 @@ function parseManifest(json: string): Omit<ProjectArchive, 'attachments'> {
     appVersion,
     savedAt,
     document: migrated,
+    workspace: document.schemaVersion >= 2 ? parseWorkspace(raw.workspace) : null,
   };
 }
 
@@ -208,6 +198,7 @@ export function packProjectArchive(input: PackProjectArchiveInput): Uint8Array {
     appVersion,
     savedAt,
     document: input.document,
+    ...(input.workspace ? { workspace: input.workspace } : {}),
   };
   const files: Record<string, Uint8Array> = {
     'project.json': strToU8(`${JSON.stringify(manifest, null, 2)}\n`),

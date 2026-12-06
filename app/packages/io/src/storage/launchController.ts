@@ -11,6 +11,7 @@ import type {
 type LaunchRuntime = {
   state: LaunchState;
   startPromise: Promise<void> | null;
+  migratedFromSchema: number | null;
   readonly listeners: Set<() => void>;
 };
 
@@ -47,7 +48,19 @@ async function runLaunchStart(rt: LaunchRuntime, options: LaunchControllerOption
       });
       return;
     }
+    const workspace =
+      result.kind === 'opened'
+        ? await options.storage.readWorkspace(result.project.projectId)
+        : null;
+    rt.migratedFromSchema = result.migratedFromSchema ?? null;
     options.store.replaceDocument(result.project.document, 'Load stored project');
+    if (result.kind === 'opened') {
+      options.onProjectOpened?.({
+        document: result.project.document,
+        workspace,
+        ...(rt.migratedFromSchema !== null ? { migratedFromSchema: rt.migratedFromSchema } : {}),
+      });
+    }
     if (result.kind === 'recovery-needed') {
       publishState(rt, {
         ...rt.state,
@@ -89,10 +102,19 @@ async function resolveRecoveryAction(
       mode === 'restore'
         ? await options.storage.restoreRecovery(candidate.projectId, candidate.snapshot.meta.id)
         : await options.storage.discardRecovery(candidate.projectId);
+    const workspace =
+      mode === 'restore'
+        ? (candidate.snapshot.workspace ?? (await options.storage.readWorkspace(doc.id)))
+        : await options.storage.readWorkspace(doc.id);
     options.store.replaceDocument(
       doc,
       mode === 'restore' ? 'Restore recovery snapshot' : 'Discard recovery snapshot',
     );
+    options.onProjectOpened?.({
+      document: doc,
+      workspace,
+      ...(rt.migratedFromSchema !== null ? { migratedFromSchema: rt.migratedFromSchema } : {}),
+    });
     publishState(rt, {
       ...rt.state,
       status: 'ready',
@@ -115,6 +137,7 @@ export function createLaunchController(options: LaunchControllerOptions): Launch
   const rt: LaunchRuntime = {
     state: createInitialState(),
     startPromise: null,
+    migratedFromSchema: null,
     listeners: new Set<() => void>(),
   };
 

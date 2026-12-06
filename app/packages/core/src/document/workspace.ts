@@ -1,0 +1,247 @@
+import type { NodeId } from './ids';
+import type { CameraState, Vec3 } from './types';
+
+/**
+ * The workspace section of a project file (schema 2, `ARCHITECTURE.md` §14): the screen state that
+ * comes back when the project is reopened. It is never part of the document or undo history, and a
+ * damaged or unknown field is dropped on open rather than refusing the project.
+ */
+export const WORKSPACE_VERSION = 1;
+export const MAX_WORKSPACE_BYTES = 256 * 1024;
+export const MAX_WORKSPACE_STRING = 200;
+
+export type WorkspaceMode = 'sketch' | 'part';
+
+/** Scalar values a tool panel or sketch tool field can hold. */
+export type WorkspaceValue = number | string | boolean | null;
+
+/** JSON-safe draft of an open tool panel (numbers, strings, booleans, nulls, arrays, objects). */
+export type WorkspaceJson =
+  WorkspaceValue | readonly WorkspaceJson[] | { readonly [key: string]: WorkspaceJson };
+
+/** The active sketch tool and the field values the user locked (typed) in its popup. */
+export type WorkspaceSketchTool = {
+  readonly id: string;
+  readonly lockedParams: Readonly<Record<string, number | string | boolean>>;
+};
+
+/** An open Part or artwork tool panel, with its draft when the tool can restore one. */
+export type WorkspaceToolPanel = {
+  readonly tool: string;
+  readonly draft: WorkspaceJson;
+  readonly editingFeatureId: NodeId | null;
+};
+
+export type WorkspacePanels = {
+  readonly outliner: boolean;
+  readonly outlinerDocked: boolean;
+  readonly features: boolean;
+};
+
+export type WorkspaceSelection = {
+  /** Selection bar level (`body`, `face`, `edge`, `vertex`, `auto`). */
+  readonly level: string;
+  readonly xray: boolean;
+  /** Selected bodies by the feature that made them (kernel handles change on every launch). */
+  readonly bodyFeatureIds: readonly NodeId[];
+  readonly sketchEntityIds: readonly NodeId[];
+  readonly outlinerNodeId: NodeId | null;
+};
+
+export type ProjectWorkspace = {
+  readonly version: number;
+  readonly mode: WorkspaceMode;
+  readonly sketchTool: WorkspaceSketchTool | null;
+  readonly toolPanel: WorkspaceToolPanel | null;
+  readonly panels: WorkspacePanels;
+  readonly camera: CameraState | null;
+  /** View cube face the view is locked to, per the active tab (null = not locked). */
+  readonly viewLock: string | null;
+  readonly selection: WorkspaceSelection;
+  /** Other-mode objects whose Outliner eye the user turned on (drawn ghosted). */
+  readonly ghostedIds: readonly NodeId[];
+};
+
+export function createDefaultWorkspace(mode: WorkspaceMode = 'sketch'): ProjectWorkspace {
+  return {
+    version: WORKSPACE_VERSION,
+    mode,
+    sketchTool: null,
+    toolPanel: null,
+    panels: { outliner: false, outlinerDocked: true, features: false },
+    camera: null,
+    viewLock: null,
+    selection: {
+      level: 'body',
+      xray: false,
+      bodyFeatureIds: [],
+      sketchEntityIds: [],
+      outlinerNodeId: null,
+    },
+    ghostedIds: [],
+  };
+}
+
+type Raw = Record<string, unknown>;
+
+function isRecord(value: unknown): value is Raw {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function stringOr(value: unknown, fallback: string): string {
+  return typeof value === 'string' && value.length > 0 && value.length <= MAX_WORKSPACE_STRING
+    ? value
+    : fallback;
+}
+
+function idList(value: unknown): NodeId[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(
+      (id): id is string =>
+        typeof id === 'string' && id.length > 0 && id.length <= MAX_WORKSPACE_STRING,
+    )
+    .slice(0, 500);
+}
+
+function vec3(value: unknown): Vec3 | null {
+  if (!isRecord(value)) return null;
+  const { x, y, z } = value;
+  return isFiniteNumber(x) && isFiniteNumber(y) && isFiniteNumber(z) ? { x, y, z } : null;
+}
+
+function parseCamera(value: unknown): CameraState | null {
+  if (!isRecord(value)) return null;
+  const position = vec3(value.position);
+  const target = vec3(value.target);
+  const up = vec3(value.up);
+  const projection = value.projection;
+  const zoom = value.zoom;
+  if (!position || !target || !up || !isFiniteNumber(zoom) || zoom <= 0) return null;
+  if (projection !== 'orthographic' && projection !== 'perspective') return null;
+  return { position, target, up, projection, zoom };
+}
+
+const MAX_JSON_DEPTH = 8;
+const BLOCKED_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
+
+/**
+ * A plain JSON copy of any value: finite numbers, strings, booleans, nulls, arrays (at most 1,000
+ * items) and objects, nested at most 8 deep. Functions, undefined fields, non-finite numbers and
+ * prototype keys are dropped, so the result is safe to store and to read back.
+ */
+export function toWorkspaceJson(value: unknown, depth = 0): WorkspaceJson {
+  if (value === null || typeof value === 'boolean') return value;
+  if (typeof value === 'string') {
+    return value.length > MAX_WORKSPACE_STRING ? value.slice(0, MAX_WORKSPACE_STRING) : value;
+  }
+  if (isFiniteNumber(value)) return value;
+  if (depth >= MAX_JSON_DEPTH) return null;
+  if (Array.isArray(value)) {
+    return value.slice(0, 1000).map((item: unknown) => toWorkspaceJson(item, depth + 1));
+  }
+  if (isRecord(value)) {
+    const out: Record<string, WorkspaceJson> = {};
+    for (const [key, item] of Object.entries(value)) {
+      if (item === undefined || BLOCKED_KEYS.has(key) || key.length > MAX_WORKSPACE_STRING)
+        continue;
+      out[key] = toWorkspaceJson(item, depth + 1);
+    }
+    return out;
+  }
+  return null;
+}
+
+function parseSketchTool(value: unknown): WorkspaceSketchTool | null {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== 'string' ||
+    value.id.length === 0 ||
+    value.id.length > MAX_WORKSPACE_STRING
+  ) {
+    return null;
+  }
+  const lockedParams: Record<string, number | string | boolean> = {};
+  if (isRecord(value.lockedParams)) {
+    for (const [key, item] of Object.entries(value.lockedParams)) {
+      if (BLOCKED_KEYS.has(key) || key.length > MAX_WORKSPACE_STRING) continue;
+      if (isFiniteNumber(item) || typeof item === 'boolean') {
+        lockedParams[key] = item;
+      } else if (typeof item === 'string') {
+        lockedParams[key] = item.slice(0, MAX_WORKSPACE_STRING);
+      }
+    }
+  }
+  return { id: value.id, lockedParams };
+}
+
+function parseToolPanel(value: unknown): WorkspaceToolPanel | null {
+  if (
+    !isRecord(value) ||
+    typeof value.tool !== 'string' ||
+    value.tool.length === 0 ||
+    value.tool.length > MAX_WORKSPACE_STRING
+  ) {
+    return null;
+  }
+  const editing = value.editingFeatureId;
+  return {
+    tool: value.tool,
+    draft: toWorkspaceJson(value.draft),
+    editingFeatureId:
+      typeof editing === 'string' && editing.length > 0 && editing.length <= MAX_WORKSPACE_STRING
+        ? editing
+        : null,
+  };
+}
+
+function parsePanels(value: unknown, fallback: WorkspacePanels): WorkspacePanels {
+  if (!isRecord(value)) return fallback;
+  return {
+    outliner: value.outliner === true,
+    outlinerDocked: value.outlinerDocked !== false,
+    features: value.features === true,
+  };
+}
+
+function parseSelection(value: unknown, fallback: WorkspaceSelection): WorkspaceSelection {
+  if (!isRecord(value)) return fallback;
+  const node = value.outlinerNodeId;
+  return {
+    level: stringOr(value.level, fallback.level),
+    xray: value.xray === true,
+    bodyFeatureIds: idList(value.bodyFeatureIds),
+    sketchEntityIds: idList(value.sketchEntityIds),
+    outlinerNodeId:
+      typeof node === 'string' && node.length > 0 && node.length <= MAX_WORKSPACE_STRING
+        ? node
+        : null,
+  };
+}
+
+/**
+ * Reads a stored or imported workspace section. Unknown or damaged fields fall back to defaults,
+ * so a bad workspace never blocks opening the model. Returns null when there is no section.
+ */
+export function parseWorkspace(raw: unknown): ProjectWorkspace | null {
+  if (!isRecord(raw)) return null;
+  const base = createDefaultWorkspace(raw.mode === 'part' ? 'part' : 'sketch');
+  const lock = raw.viewLock;
+  return {
+    ...base,
+    sketchTool: parseSketchTool(raw.sketchTool),
+    toolPanel: parseToolPanel(raw.toolPanel),
+    panels: parsePanels(raw.panels, base.panels),
+    camera: parseCamera(raw.camera),
+    viewLock:
+      typeof lock === 'string' && lock.length > 0 && lock.length <= MAX_WORKSPACE_STRING
+        ? lock
+        : null,
+    selection: parseSelection(raw.selection, base.selection),
+    ghostedIds: idList(raw.ghostedIds),
+  };
+}

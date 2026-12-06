@@ -1,4 +1,5 @@
-import type { NodeId, ProjectDocument } from '@3da/core';
+import { CURRENT_SCHEMA_VERSION, type NodeId, type ProjectDocument } from '@3da/core';
+import { migrateDocument, needsMigration } from '../project/migrations';
 import { createIndexedDbIndexBackend, isIndexedDbSupported } from './indexedDbIndex';
 import { createMemoryFileBackend, createMemoryIndexBackend } from './memoryBackend';
 import { createOpfsFileBackend, isOpfsSupported } from './opfsBackend';
@@ -20,7 +21,9 @@ import {
   type StorageWriteOperation,
   type StoredProjectFile,
   type StoredSnapshot,
+  type WorkspaceSource,
 } from './types';
+import { readProjectWorkspace, writeProjectWorkspace } from './workspaceStorage';
 import {
   deleteStoredProject,
   listProjectAttachments,
@@ -137,6 +140,7 @@ type StorageContext = {
   readonly maxSnapshots: number;
   readonly now: () => number;
   readonly nextNonce: () => string;
+  readonly getWorkspaceSource: () => WorkspaceSource | null;
   readonly runWrite: <T>(
     projectId: NodeId | null,
     operation: StorageWriteOperation,
@@ -149,6 +153,7 @@ async function saveProjectImpl(
   doc: ProjectDocument,
 ): Promise<StoredProjectFile> {
   return ctx.runWrite(doc.id, 'save-project', async () => {
+    await keepPreMigrationSnapshot(ctx, doc.id);
     const manifest = await readManifest(ctx.files, doc.id);
     const latestSeq = manifest.snapshots[manifest.snapshots.length - 1]?.sequence ?? 0;
     const savedAt = ctx.now();
@@ -167,6 +172,46 @@ async function saveProjectImpl(
     await upsertProjectIndex(ctx.index, doc, savedAt);
     return record;
   });
+}
+
+/**
+ * Before a stored project written by an older schema is overwritten, keep it as a snapshot
+ * (`ARCHITECTURE.md` §14; it counts toward the 10). Returns that snapshot's sequence, or 0.
+ */
+async function keepPreMigrationSnapshot(ctx: StorageContext, projectId: NodeId): Promise<number> {
+  const existing = await readJsonFile<StoredProjectFile>(ctx.files, projectFilePath(projectId));
+  if (!existing || !needsMigration(existing.document)) return 0;
+  const meta = await writeSnapshotImpl(
+    ctx,
+    existing.document,
+    'pre-migration',
+    undefined,
+    `Before format ${String(CURRENT_SCHEMA_VERSION)} upgrade`,
+  );
+  return meta.sequence;
+}
+
+function migrateProjectFile(project: StoredProjectFile): StoredProjectFile {
+  const document = migrateDocument(project.document);
+  return document === project.document ? project : { ...project, document };
+}
+
+function migrateSnapshot(snapshot: StoredSnapshot): StoredSnapshot {
+  const document = migrateDocument(snapshot.document);
+  return document === snapshot.document ? snapshot : { ...snapshot, document };
+}
+
+async function loadProjectFile(files: RawFileBackend, projectId: NodeId) {
+  const project = await readJsonFile<StoredProjectFile>(files, projectFilePath(projectId));
+  return project ? migrateProjectFile(project) : null;
+}
+
+async function loadSnapshotFile(files: RawFileBackend, projectId: NodeId, snapshotId: string) {
+  const snapshot = await readJsonFile<StoredSnapshot>(
+    files,
+    snapshotFilePath(projectId, snapshotId),
+  );
+  return snapshot ? migrateSnapshot(snapshot) : null;
 }
 
 async function writeSnapshotImpl(
@@ -208,7 +253,9 @@ async function writeSnapshotImpl(
       reason,
       ...(label !== undefined ? { label } : {}),
     };
-    const snapshot: StoredSnapshot = { meta, document: doc };
+    const workspace =
+      reason === 'pre-migration' ? null : (ctx.getWorkspaceSource()?.(doc.id) ?? null);
+    const snapshot: StoredSnapshot = { meta, document: doc, ...(workspace ? { workspace } : {}) };
     await writeTextAtomic(
       ctx.files,
       snapshotFilePath(doc.id, id),
@@ -248,12 +295,14 @@ async function restoreRecoveryImpl(
     if (!snapshot) {
       throw new Error(`Snapshot ${snapshotId} not found for project ${projectId}`);
     }
+    const document = migrateDocument(snapshot.document);
+    const preMigrationSequence = await keepPreMigrationSnapshot(ctx, projectId);
     const savedAt = ctx.now();
     const record: StoredProjectFile = {
       projectId,
       savedAt,
-      acknowledgedSequence: snapshot.meta.sequence,
-      document: snapshot.document,
+      acknowledgedSequence: Math.max(snapshot.meta.sequence, preMigrationSequence),
+      document,
     };
     await writeTextAtomic(
       ctx.files,
@@ -261,8 +310,8 @@ async function restoreRecoveryImpl(
       JSON.stringify(record),
       ctx.nextNonce(),
     );
-    await upsertProjectIndex(ctx.index, snapshot.document, savedAt);
-    return snapshot.document;
+    await upsertProjectIndex(ctx.index, document, savedAt);
+    return document;
   });
 }
 
@@ -288,8 +337,9 @@ async function discardRecoveryImpl(
     for (const stale of discarded) {
       await ctx.files.remove(snapshotFilePath(projectId, stale.id)).catch(() => undefined);
     }
-    await upsertProjectIndex(ctx.index, project.document, ctx.now());
-    return project.document;
+    const document = migrateDocument(project.document);
+    await upsertProjectIndex(ctx.index, document, ctx.now());
+    return document;
   });
 }
 
@@ -317,22 +367,32 @@ async function launchProjectImpl(deps: LaunchDeps): Promise<LaunchResult> {
   if (targetId === null) {
     return { kind: 'first-launch', persisted };
   }
-  const project = await readJsonFile<StoredProjectFile>(deps.files, projectFilePath(targetId));
-  if (!project) {
+  const storedProject = await readJsonFile<StoredProjectFile>(
+    deps.files,
+    projectFilePath(targetId),
+  );
+  if (!storedProject) {
     return { kind: 'first-launch', persisted };
   }
+  const migratedFromSchema =
+    storedProject.document.schemaVersion < CURRENT_SCHEMA_VERSION
+      ? storedProject.document.schemaVersion
+      : null;
+  const project = migrateProjectFile(storedProject);
   const manifest = await readManifest(deps.files, targetId);
   const latestMeta = manifest.snapshots[manifest.snapshots.length - 1];
   if (latestMeta && latestMeta.sequence > project.acknowledgedSequence) {
-    const snapshot = await readJsonFile<StoredSnapshot>(
+    const storedSnapshot = await readJsonFile<StoredSnapshot>(
       deps.files,
       snapshotFilePath(targetId, latestMeta.id),
     );
-    if (snapshot) {
+    if (storedSnapshot) {
+      const snapshot = migrateSnapshot(storedSnapshot);
       return {
         kind: 'recovery-needed',
         persisted,
         project,
+        migratedFromSchema,
         recovery: {
           projectId: project.projectId,
           projectName: project.document.name,
@@ -344,7 +404,7 @@ async function launchProjectImpl(deps: LaunchDeps): Promise<LaunchResult> {
     }
   }
   await upsertProjectIndex(deps.index, project.document, deps.now());
-  return { kind: 'opened', persisted, project };
+  return { kind: 'opened', persisted, project, migratedFromSchema };
 }
 
 /** Creates the local-first project storage service with atomic writes and 10-snapshot retention. */
@@ -353,6 +413,7 @@ export function createProjectStorage(options: ProjectStorageOptions): ProjectSto
   const now = options.now ?? Date.now;
   const quotaListeners = new Set<(event: StorageFullEvent) => void>();
   let nonceCounter = 0;
+  let workspaceSource: WorkspaceSource | null = null;
 
   const ctx: StorageContext = {
     files: options.files,
@@ -363,6 +424,7 @@ export function createProjectStorage(options: ProjectStorageOptions): ProjectSto
       nonceCounter += 1;
       return `${String(now())}-${String(nonceCounter)}`;
     },
+    getWorkspaceSource: () => workspaceSource,
     runWrite: async <T>(
       projectId: NodeId | null,
       operation: StorageWriteOperation,
@@ -385,11 +447,9 @@ export function createProjectStorage(options: ProjectStorageOptions): ProjectSto
     requestPersist: () => options.persistence.requestPersist(),
     listProjects: () => options.index.listProjects(),
     getLastOpenedProjectId: () => resolveLaunchProjectId(options.index),
-    loadProject: (projectId) =>
-      readJsonFile<StoredProjectFile>(options.files, projectFilePath(projectId)),
+    loadProject: (projectId) => loadProjectFile(options.files, projectId),
     listSnapshots: async (projectId) => (await readManifest(options.files, projectId)).snapshots,
-    loadSnapshot: (projectId, snapshotId) =>
-      readJsonFile<StoredSnapshot>(options.files, snapshotFilePath(projectId, snapshotId)),
+    loadSnapshot: (projectId, snapshotId) => loadSnapshotFile(options.files, projectId, snapshotId),
     saveProject: (doc) => saveProjectImpl(ctx, doc),
     writeSnapshot: (doc, reason, baselineDocument, label) =>
       writeSnapshotImpl(ctx, doc, reason, baselineDocument, label),
@@ -415,6 +475,20 @@ export function createProjectStorage(options: ProjectStorageOptions): ProjectSto
       writeProjectAttachment(ctx, projectId, name, bytes),
     readAttachment: (projectId, name) => readProjectAttachment(ctx, projectId, name),
     listAttachments: (projectId) => listProjectAttachments(ctx, projectId),
+    ...workspaceMethods(ctx, (source) => {
+      workspaceSource = source;
+    }),
+  };
+}
+
+function workspaceMethods(
+  ctx: StorageContext,
+  setSource: (source: WorkspaceSource | null) => void,
+): Pick<ProjectStorage, 'readWorkspace' | 'writeWorkspace' | 'setWorkspaceSource'> {
+  return {
+    readWorkspace: (projectId) => readProjectWorkspace(ctx, projectId),
+    writeWorkspace: (projectId, workspace) => writeProjectWorkspace(ctx, projectId, workspace),
+    setWorkspaceSource: setSource,
   };
 }
 

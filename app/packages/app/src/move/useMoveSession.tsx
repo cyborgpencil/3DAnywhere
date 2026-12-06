@@ -24,7 +24,9 @@ import { useMoveEntityPicks } from './useMoveEntityPicks';
 
 export type MoveSession = {
   readonly open: boolean;
+  readonly draft: MoveDraft | null;
   readonly start: () => void;
+  readonly updateDraft: (patch: Partial<MoveDraft>) => void;
   /** Closes the card; true when it was open (so Esc knows it was handled). */
   readonly cancel: () => boolean;
   readonly apply: () => void;
@@ -235,9 +237,18 @@ export function useMoveSession(deps: UseMoveSessionDeps): MoveSession {
   const selectionName = isEmptyMoveSelection(selection)
     ? ''
     : describeMoveSelection(doc, selection);
+  const updateDraft = useCallback(
+    (patch: Partial<MoveDraft>) => {
+      if (!openRef.current) return;
+      setDraft({ ...draftRef.current, ...patch });
+    },
+    [draftRef, openRef, setDraft],
+  );
   return {
     open,
+    draft: open ? draft : null,
     start,
+    updateDraft,
     cancel,
     apply,
     hint,

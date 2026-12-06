@@ -410,7 +410,9 @@ function selectionBarShown(v: ModelViewBindings): boolean {
 }
 
 /** Renders model chrome and packs the public ModelWorkspace view object. */
-export function buildModelWorkspaceView(v: ModelViewBindings): ModelWorkspace {
+export function buildModelWorkspaceView(
+  v: ModelViewBindings,
+): Omit<ModelWorkspace, 'toolSessions'> {
   const barVisible = selectionBarShown(v);
   return {
     solids: v.solids,

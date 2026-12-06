@@ -35,6 +35,7 @@ export type FileActionsMenuProps = {
   readonly onExportMachine?: (() => void) | undefined;
   readonly displayUnit?: 'mm' | 'in' | undefined;
   readonly onToggleUnits?: (() => void) | undefined;
+  readonly schemaWarning?: string | undefined;
 };
 
 export function MenuActionItem(props: {

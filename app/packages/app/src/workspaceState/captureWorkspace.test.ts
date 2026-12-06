@@ -1,0 +1,295 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createDocument, createDefaultCamera, type Feature } from '@3da/core';
+import { bodyRefsFor, captureWorkspace, type WorkspaceCaptureInput } from './captureWorkspace';
+import {
+  applyToolPanelDraft,
+  captureToolPanel,
+  draftAdapter,
+  hasToolPanelAdapter,
+  openAdapter,
+  reopenToolPanel,
+} from './toolPanelState';
+import { buildExtraToolAdapters } from './extraToolAdapters';
+
+function input(over: Partial<WorkspaceCaptureInput>): WorkspaceCaptureInput {
+  return {
+    doc: createDocument({ name: 'C' }),
+    uiMode: 'sketch',
+    activeToolId: null,
+    paramValues: {},
+    toolPanel: null,
+    outliner: { open: false, docked: true, selectedNodeId: null },
+    featuresOpen: false,
+    camera: createDefaultCamera(),
+    viewLock: null,
+    selectMode: 'body',
+    xray: false,
+    selectedSolids: [],
+    solids: [],
+    sketchEntityIds: [],
+    ghostedIds: [],
+    ...over,
+  };
+}
+
+describe('captureWorkspace', () => {
+  it('keeps the sketch tool with only its locked fields, and sketch selection in Sketch', () => {
+    const ws = captureWorkspace(
+      input({
+        activeToolId: 'sketch.rect',
+        paramValues: { width: { value: 30, locked: true }, height: { value: 8, locked: false } },
+        sketchEntityIds: ['e1'],
+        ghostedIds: new Set(['z', 'a']),
+      }),
+    );
+    expect(ws.sketchTool).toEqual({ id: 'sketch.rect', lockedParams: { width: 30 } });
+    expect(ws.selection.sketchEntityIds).toEqual(['e1']);
+    expect(ws.ghostedIds).toEqual(['a', 'z']);
+  });
+
+  it('keeps Part panels and selected bodies by feature id, never kernel handles', () => {
+    const panel = { tool: 'extrude', draft: { distanceMm: 5 }, editingFeatureId: null };
+    const ws = captureWorkspace(
+      input({
+        uiMode: 'part',
+        activeToolId: 'sketch.line',
+        toolPanel: panel,
+        selectedSolids: [
+          { kind: 'body', handleId: 'h1' },
+          { kind: 'face', handleId: 'h2' },
+        ],
+        solids: [
+          { handleId: 'h1', featureId: 'f1' },
+          { handleId: 'h2', featureId: 'f2' },
+        ],
+        sketchEntityIds: ['ignored'],
+        outliner: { open: true, docked: false, selectedNodeId: 'n1' },
+        featuresOpen: true,
+      }),
+    );
+    expect(ws.sketchTool).toBeNull();
+    expect(ws.toolPanel).toEqual(panel);
+    expect(ws.selection.bodyFeatureIds).toEqual(['f1']);
+    expect(ws.selection.sketchEntityIds).toEqual([]);
+    expect(ws.panels).toEqual({ outliner: true, outlinerDocked: false, features: true });
+    expect(bodyRefsFor(['f1', 'gone'], [{ handleId: 'h9', featureId: 'f1' }])).toEqual([
+      { kind: 'body', handleId: 'h9' },
+    ]);
+  });
+});
+
+type CountDraft = { distanceMm: number; mode: 'a' | 'b'; picks: readonly string[]; note?: string };
+type FakeFeature = Extract<Feature, { readonly kind: 'split' }>;
+
+function fakeSplitFeature(id: string): FakeFeature {
+  return {
+    id,
+    kind: 'split',
+    name: 'Split 1',
+    suppressed: false,
+    targetBodyIds: [],
+    plane: { kind: 'base', plane: 'xy' },
+    offsetMm: 0,
+    keep: 'both',
+  } as unknown as FakeFeature;
+}
+
+function draftFake() {
+  const session = {
+    draft: null as CountDraft | null,
+    editingFeatureId: null as string | null,
+    updateDraft: vi.fn<(patch: Partial<CountDraft>) => void>(),
+  };
+  const open = vi.fn<(tool: string, feature: FakeFeature | undefined) => void>();
+  const adapter = draftAdapter<CountDraft, FakeFeature>({
+    tools: ['count'],
+    toolOf: () => 'count',
+    session,
+    isFeature: (feature): feature is FakeFeature => feature.kind === 'split',
+    open,
+  });
+  return { session, open, adapter };
+}
+
+describe('tool panel capture and restore', () => {
+  it('captures the open panel draft and reopens it in two steps', () => {
+    const { session, open, adapter } = draftFake();
+    expect(captureToolPanel([adapter])).toBeNull();
+    session.draft = { distanceMm: 7, mode: 'b', picks: ['x'] };
+    expect(captureToolPanel([adapter])).toEqual({
+      tool: 'count',
+      draft: { distanceMm: 7, mode: 'b', picks: ['x'] },
+      editingFeatureId: null,
+    });
+    const panel = {
+      tool: 'count',
+      draft: { distanceMm: 9, mode: 'a', picks: ['y', 'z'] },
+      editingFeatureId: null,
+    };
+    session.draft = null;
+    expect(reopenToolPanel([adapter], panel, [])).toBe(true);
+    expect(open).toHaveBeenCalledWith('count', undefined);
+    expect(applyToolPanelDraft([adapter], panel)).toBe(false);
+    session.draft = { distanceMm: 10, mode: 'b', picks: [] };
+    expect(applyToolPanelDraft([adapter], panel)).toBe(true);
+    expect(session.updateDraft).toHaveBeenCalledWith({
+      distanceMm: 9,
+      mode: 'a',
+      picks: ['y', 'z'],
+    });
+  });
+
+  it('drops saved fields of another type and prototype keys, keeps unknown optional ones', () => {
+    const { session, adapter } = draftFake();
+    session.draft = { distanceMm: 10, mode: 'b', picks: [] };
+    const hostile = {
+      tool: 'count',
+      draft: { distanceMm: 'far', picks: 'none', note: 'kept', mode: 'a' },
+      editingFeatureId: null,
+    };
+    expect(applyToolPanelDraft([adapter], hostile)).toBe(true);
+    expect(session.updateDraft).toHaveBeenCalledWith({ note: 'kept', mode: 'a' });
+  });
+
+  it('opens a panel without a draft (Boolean, Split) and reports it while open', () => {
+    const openSplit = vi.fn<(feature: FakeFeature | undefined) => void>();
+    const session = { open: false, editingFeatureId: null as string | null };
+    const adapter = openAdapter<FakeFeature>({
+      tool: 'split',
+      session,
+      isFeature: (feature): feature is FakeFeature => feature.kind === 'split',
+      open: openSplit,
+    });
+    expect(captureToolPanel([adapter])).toBeNull();
+    session.open = true;
+    session.editingFeatureId = 'f1';
+    expect(captureToolPanel([adapter])).toEqual({
+      tool: 'split',
+      draft: null,
+      editingFeatureId: 'f1',
+    });
+    const feature = fakeSplitFeature('f1');
+    expect(
+      reopenToolPanel([adapter], { tool: 'split', draft: null, editingFeatureId: 'f1' }, [feature]),
+    ).toBe(true);
+    expect(openSplit).toHaveBeenCalledWith(feature);
+  });
+
+  it('skips a feature that is gone, an unknown tool and a feature of the wrong kind', () => {
+    const { adapter, open } = draftFake();
+    const gone = { tool: 'count', draft: null, editingFeatureId: 'gone' };
+    expect(reopenToolPanel([adapter], gone, [])).toBe(false);
+    expect(
+      reopenToolPanel([adapter], { tool: 'unknown', draft: null, editingFeatureId: null }, []),
+    ).toBe(false);
+    const other = { id: 'f2', kind: 'hole' } as unknown as Feature;
+    expect(
+      reopenToolPanel([adapter], { tool: 'count', draft: null, editingFeatureId: 'f2' }, [other]),
+    ).toBe(false);
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('captures and restores Move, Move gizmo, and artwork tools without touching sketchId, and detects missing adapters', () => {
+    let offsetDraft: {
+      sketchId: string;
+      pickedRegionIds: readonly string[];
+      distanceMm: number;
+      side: 'outside' | 'inside';
+      corners: 'round' | 'sharp';
+      original: 'keep' | 'remove';
+      putOn: 'same' | 'new';
+    } | null = {
+      sketchId: 'sk-old',
+      pickedRegionIds: ['r1'],
+      distanceMm: 4.5,
+      side: 'inside',
+      corners: 'round',
+      original: 'keep',
+      putOn: 'same',
+    };
+    const updateOffset = vi.fn((patch: Partial<NonNullable<typeof offsetDraft>>) => {
+      if (offsetDraft) offsetDraft = { ...offsetDraft, ...patch };
+    });
+    let gizmoOpen = true;
+    const updateDeltaMm = vi.fn();
+    const setSnapMode = vi.fn();
+    const adapters = buildExtraToolAdapters({
+      move: {
+        open: false,
+        draft: null,
+        selectionName: '',
+        start: vi.fn(),
+        updateDraft: vi.fn(),
+      },
+      moveGizmo: {
+        get open() {
+          return gizmoOpen;
+        },
+        canMove: true,
+        deltaMm: { x: 10, y: 0, z: 5 },
+        snapMode: 'grid',
+        openMove: () => {
+          gizmoOpen = true;
+        },
+        updateDeltaMm,
+        setSnapMode,
+      },
+      offset: {
+        draft: offsetDraft,
+        openOffset: () => {
+          offsetDraft = {
+            sketchId: 'sk-new',
+            pickedRegionIds: [],
+            distanceMm: 1,
+            side: 'outside',
+            corners: 'round',
+            original: 'keep',
+            putOn: 'same',
+          };
+        },
+        updateDraft: updateOffset,
+      },
+      hatch: { draft: null, openHatch: vi.fn(), updateDraft: vi.fn() },
+      strokeOutline: { draft: null, openStrokeOutline: vi.fn(), updateDraft: vi.fn() },
+      combineRegions: { draft: null, openCombineRegions: vi.fn(), updateDraft: vi.fn() },
+      project: { draft: null, openProject: vi.fn(), updateDraft: vi.fn() },
+    });
+
+    const capturedGizmo = captureToolPanel(adapters);
+    expect(capturedGizmo?.tool).toBe('move-gizmo');
+    if (!capturedGizmo) throw new Error('Expected captured move-gizmo panel');
+    gizmoOpen = false;
+    expect(reopenToolPanel(adapters, capturedGizmo, [])).toBe(true);
+    expect(applyToolPanelDraft(adapters, capturedGizmo)).toBe(true);
+    expect(updateDeltaMm).toHaveBeenCalledWith({ x: 10, y: 0, z: 5 });
+    expect(setSnapMode).toHaveBeenCalledWith('grid');
+
+    offsetDraft = {
+      sketchId: 'sk-old',
+      pickedRegionIds: ['r1'],
+      distanceMm: 4.5,
+      side: 'inside',
+      corners: 'round',
+      original: 'keep',
+      putOn: 'same',
+    };
+    const capturedOffset = captureToolPanel(adapters.slice(2));
+    expect(capturedOffset?.tool).toBe('offset');
+    if (!capturedOffset) throw new Error('Expected captured offset panel');
+    offsetDraft = null;
+    expect(reopenToolPanel(adapters, capturedOffset, [])).toBe(true);
+    expect(applyToolPanelDraft(adapters, capturedOffset)).toBe(true);
+    expect(updateOffset).toHaveBeenCalledWith({
+      pickedRegionIds: ['r1'],
+      distanceMm: 4.5,
+      side: 'inside',
+      corners: 'round',
+      original: 'keep',
+      putOn: 'same',
+    });
+    expect(offsetDraft).toMatchObject({ sketchId: 'sk-new' });
+
+    expect(hasToolPanelAdapter(adapters, 'offset')).toBe(true);
+    expect(hasToolPanelAdapter(adapters, 'export-machine')).toBe(false);
+  });
+});

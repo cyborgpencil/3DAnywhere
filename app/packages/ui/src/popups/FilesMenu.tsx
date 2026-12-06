@@ -6,6 +6,40 @@ import './popups.css';
 
 export type FilesMenuProps = FileActionsMenuProps;
 
+function FilesExtraLists(
+  props: Pick<
+    FilesMenuProps,
+    'recentProjects' | 'snapshots' | 'onOpenRecent' | 'onRestoreSnapshot'
+  >,
+): ReactElement {
+  return (
+    <>
+      {(props.recentProjects ?? []).length > 0 ? <div className="morem__hd">RECENT</div> : null}
+      {(props.recentProjects ?? []).map((project) => (
+        <MenuActionItem
+          key={project.id}
+          testId={`files-recent-${project.id}`}
+          label={project.name}
+          onClick={() => {
+            props.onOpenRecent?.(project.id);
+          }}
+        />
+      ))}
+      {(props.snapshots ?? []).length > 0 ? <div className="morem__hd">SNAPSHOTS</div> : null}
+      {(props.snapshots ?? []).map((snapshot) => (
+        <MenuActionItem
+          key={snapshot.id}
+          testId={`files-snapshot-${snapshot.id}`}
+          label={snapshot.label}
+          onClick={() => {
+            props.onRestoreSnapshot?.(snapshot.id);
+          }}
+        />
+      ))}
+    </>
+  );
+}
+
 /** Files menu opened from the bottom-right Files tab: shows project name and file actions. */
 export function FilesMenu(props: FilesMenuProps): ReactElement {
   const menuRef = useRef<HTMLElement>(null);
@@ -25,6 +59,16 @@ export function FilesMenu(props: FilesMenuProps): ReactElement {
       <div className="filesm__project" data-testid="files-project-name">
         {props.projectName ?? 'Untitled'}
       </div>
+      {props.schemaWarning ? (
+        <div
+          className="filesm__warn"
+          role="status"
+          data-testid="files-schema-warning"
+          data-tooltip="Older app versions cannot open schema 2 files."
+        >
+          {props.schemaWarning}
+        </div>
+      ) : null}
       <div className="morem__hd">FILES</div>
       <MenuActionItem testId="files-new-project" label="New project" onClick={props.onNewProject} />
       <MenuActionItem testId="files-open" label="Open / Import…" onClick={props.onOpenImport} />
@@ -53,28 +97,12 @@ export function FilesMenu(props: FilesMenuProps): ReactElement {
           onClick={props.onExportMachine}
         />
       ) : null}
-      {(props.recentProjects ?? []).length > 0 ? <div className="morem__hd">RECENT</div> : null}
-      {(props.recentProjects ?? []).map((project) => (
-        <MenuActionItem
-          key={project.id}
-          testId={`files-recent-${project.id}`}
-          label={project.name}
-          onClick={() => {
-            props.onOpenRecent?.(project.id);
-          }}
-        />
-      ))}
-      {(props.snapshots ?? []).length > 0 ? <div className="morem__hd">SNAPSHOTS</div> : null}
-      {(props.snapshots ?? []).map((snapshot) => (
-        <MenuActionItem
-          key={snapshot.id}
-          testId={`files-snapshot-${snapshot.id}`}
-          label={snapshot.label}
-          onClick={() => {
-            props.onRestoreSnapshot?.(snapshot.id);
-          }}
-        />
-      ))}
+      <FilesExtraLists
+        recentProjects={props.recentProjects}
+        snapshots={props.snapshots}
+        onOpenRecent={props.onOpenRecent}
+        onRestoreSnapshot={props.onRestoreSnapshot}
+      />
     </section>
   );
 }

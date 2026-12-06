@@ -68,6 +68,7 @@ export async function deleteStoredProject(
     }
     await removeDirFiles(deps.files, importsDir(projectId));
     await deps.files.remove(`projects/${projectId}/project.json`);
+    await deps.files.remove(`projects/${projectId}/workspace.json`).catch(() => undefined);
     await deps.index.deleteProject(projectId);
     const meta = await deps.index.getMeta();
     if (meta.lastOpenedProjectId === projectId) {

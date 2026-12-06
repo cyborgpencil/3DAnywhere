@@ -1,3 +1,4 @@
+import { createWorkspaceBridge, type WorkspaceBridge } from './workspaceState/workspaceBridge';
 import {
   createDefaultCamera,
   createDocument,
@@ -83,6 +84,8 @@ export type AppRuntime = {
   readonly toolManager: ToolManager;
   readonly normalizer: InputNormalizer;
   readonly storage: ProjectStorage;
+  /** Schema 2 workspace section: capture, restore on open, and its own autosave. */
+  readonly workspace: WorkspaceBridge;
   readonly launch: LaunchController;
   readonly snapSettings: SnapSettingsStore;
   readonly idleNodeController: IdleNodeController;
@@ -224,10 +227,21 @@ function createRuntimeServices(
 ) {
   const store = createDocumentStore(createInitialSketchDocument());
   const storage = options?.storage ?? createDefaultProjectStorage();
+  const workspace = createWorkspaceBridge(
+    storage,
+    () => store.getDocument().id,
+    options?.autosaveDebounceMs,
+  );
   const launch = createLaunchController({
     store,
     storage,
     debounceMs: options?.autosaveDebounceMs,
+    onProjectOpened: (event) => {
+      workspace.requestRestore(event.document.id, event.workspace);
+      if (event.migratedFromSchema !== undefined && event.migratedFromSchema !== null) {
+        workspace.setSchemaMigrationNotice(event.document.id, event.migratedFromSchema);
+      }
+    },
   });
   const snapSettings = createSnapSettingsStore();
   const solverBridge = createRuntimeSolverBridge(store, options?.solver);
@@ -271,6 +285,7 @@ function createRuntimeServices(
   return {
     store,
     storage,
+    workspace,
     launch,
     snapSettings,
     solverBridge,
@@ -294,6 +309,7 @@ function resetRuntimeForTest(
   sketchSelection.clear();
   clearDesktopClipboard(svc.store);
   svc.toolManager.deactivate({ force: 'discard' });
+  svc.workspace.requestRestore(svc.store.getDocument().id, null);
   svc.normalizer.reset();
   idGenRef.current = resetOptions?.deterministicIds ? createSequentialIdGenerator() : createId;
   svc.store.replaceDocument(createDocument({ idGenerator: idGenRef.current }), 'Test reset');
@@ -348,6 +364,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     toolManager: svc.toolManager,
     normalizer: svc.normalizer,
     storage: svc.storage,
+    workspace: svc.workspace,
     launch: svc.launch,
     snapSettings: svc.snapSettings,
     idleNodeController: svc.idleNodeController,

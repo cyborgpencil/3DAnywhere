@@ -66,7 +66,7 @@ describe('commands and document factory', () => {
       idGenerator: createSeqIdGenerator(),
     });
 
-    expect(doc.schemaVersion).toBe(1);
+    expect(doc.schemaVersion).toBe(2);
     expect(doc.name).toBe('Bracket');
     expect(doc.units).toEqual({ displayUnit: 'mm', precision: 0.01 });
     expect(doc.activeSketchId).toBeNull();

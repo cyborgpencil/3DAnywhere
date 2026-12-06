@@ -11,6 +11,13 @@ export type OutlinerWorkspace = {
   readonly toggle: () => void;
   readonly close: () => void;
   readonly panel: ReactElement | null;
+  /** Workspace section (schema 2): dock state and restore setters. */
+  readonly docked: boolean;
+  readonly restore: (state: {
+    readonly open: boolean;
+    readonly docked: boolean;
+    readonly selectedNodeId: NodeId | null;
+  }) => void;
 };
 
 /** Owns Outliner open/dock state and renders the lazy-loaded Outliner panel when open. */
@@ -72,5 +79,12 @@ export function useOutliner(
       setOpen(false);
     },
     panel,
+    docked,
+    restore: (state) => {
+      setDocked(state.docked);
+      setSelectedId(state.selectedNodeId);
+      setOpen(state.open);
+      if (state.open) void loadLazyPanels().catch(() => undefined);
+    },
   };
 }

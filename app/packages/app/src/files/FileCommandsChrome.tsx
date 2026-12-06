@@ -62,7 +62,7 @@ export function FileCommandsChrome(props: FileCommandsChromeProps): ReactElement
           visible
           testId="file-restore-dialog"
           title="Restore this snapshot?"
-          body="The current document is replaced by the selected snapshot. Autosave still keeps recent work."
+          body="Replaces the open project and screen state with the selected snapshot. Autosave still keeps recent work."
           confirmLabel="Restore"
           confirmTestId="file-restore-confirm"
           onConfirm={props.onConfirmRestore}

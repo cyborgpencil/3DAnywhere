@@ -5,7 +5,7 @@ Decided behavior and product guesses for project files, mesh/CAD import and expo
 ## Project files (`.3da`)
 
 - A `.3da` file is a zip with `project.json` (the document, `schemaVersion`, the app version that last saved it, and `savedAt`) and an optional `imports/` folder for attached STL, 3MF, or STEP bytes belonging to imported bodies.
-- Opening an older file migrates in memory. Schema 1 is the current version (identity migration). Opening a newer schema is refused; the current document is left unchanged.
+- Opening an older file migrates in memory (keeping a `pre-migration` snapshot before overwriting stored projects, and warning once in `Files` that saving writes schema 2). Schema 2 is the current version: it adds the `workspace` section (the mode, tools, panels, camera, selection and ghost eyes; no undo history), and a schema 1 file opens with the default screen. Tools without an adapter (Export for machine, simulation) reopen in Select with a one-line pill. Opening a newer schema is refused; the current document is left unchanged.
 - The app version is stamped in the file (guess: yes). Units in the file are always millimetres; display unit stays on the document.
 - The project name shows in the idle top-center **status pill** (`<Project> · <Part or Sketch> · <Tool>`) and in **Files · `<Project>`** on the bottom tabs. File commands live in **Files** (bottom tabs, `FilesMenu`) and **Settings** (bottom of the right rail, `SettingsMenu`).
 - Commands: New project, Open / Import (`.3da`, STL, 3MF, STEP), Recent, Snapshots, Rename, Duplicate, Delete (always confirms), Export `.3da`, Share `.3da`, Export STL / 3MF / STEP.
@@ -24,4 +24,4 @@ Decided behavior and product guesses for project files, mesh/CAD import and expo
 - Export STL and 3MF includes every visible body (tessellated kernel solids plus imported meshes), in millimetres. Export STEP includes kernel solids only (Extrude / imported STEP). A mesh-only project cannot export STEP; the user is told to use STL or 3MF.
 - Fillet, chamfer, hole, and combine: approved by the owner 2026-12-04; built from `design/solid-tools/`.
 
-Desktop frames (drawn 2026-12-02; approved 2026-12-04 under the owner's self-approve rule): `project-files\mockups\` (project-files-01-files-menu, project-files-02-restore-and-import-rejected); sources in the `*_v2.py` there. Guesses are listed in `design\DESIGN.md` §15.
+Desktop frames (drawn 2026-12-02; approved 2026-12-04; built and checked 2026-12-06): `project-files\mockups\` (`project-files-01-files-menu`, `project-files-02-restore-and-import-rejected`); sources in `project_files_v2.py`. Guesses are listed in `design\DESIGN.md` §15.

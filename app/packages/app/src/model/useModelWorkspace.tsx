@@ -14,7 +14,7 @@ import type {
   SelectionFilterState,
   TimelineStripProps,
 } from '@3da/ui';
-import { detectOpenChainPolylinesMm, detectSketchProfiles } from '@3da/sketch';
+import { componentHasClosedSketch, sketchCanExtrude, sketchIsOpen } from './sketchProfileChecks';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
 import { findSketchForExtrude } from '../../../features/extrude/src/index';
 import type { RevolveDraft } from '../../../features/revolve/src/index';
@@ -53,7 +53,8 @@ import {
   type ToolPreviewSessionState,
 } from './toolPreviewResolver';
 import { rebuildSignature, shouldAutoRebuild, type RebuildTrigger } from './rebuildSignature';
-import type { RevolvePadBindings } from '../revolve/useRevolveSession';
+import type { RevolvePadBindings, RevolveSession } from '../revolve/useRevolveSession';
+import type { ExtrudeSession } from './useExtrudeSession';
 import { useModelSubscriptions } from './useModelSubscriptions';
 import { useMoveGizmoSession, type MoveGizmoSession } from './useMoveGizmoSession';
 import { useExtrudeAndFilletSessions, usePartFeatureSessions } from './usePartFeatureSessions';
@@ -134,6 +135,11 @@ export type ModelWorkspace = {
   readonly onRetryKernel: () => void;
   readonly builtMeshes?: readonly BodyMeshView[] | undefined;
   readonly lastRebuild?: RebuildResult | null | undefined;
+  /** Extrude and Revolve sessions, for the workspace section's panel capture and restore. */
+  readonly toolSessions: {
+    readonly extrude: ExtrudeSession;
+    readonly revolve: RevolveSession;
+  };
 };
 
 function toWorldSolids(
@@ -161,46 +167,6 @@ function toWorldSolids(
     .filter((record) => isNodeShown(doc, record.bodyId))
     .map((record) => ({ ...importedBodyToSolid(record), bodyId: record.bodyId }));
   return [...fromFeatures, ...fromImports];
-}
-
-export function sketchHasClosedProfile(runtime: AppRuntime, sketchId: NodeId | null): boolean {
-  if (sketchId === null) {
-    return false;
-  }
-  const sketch = runtime.store.getDocument().nodes[sketchId];
-  if (sketch?.kind !== 'sketch') {
-    return false;
-  }
-  return detectSketchProfiles(sketch).profiles.length > 0;
-}
-
-/** True when any sketch in the active component has at least one closed profile. */
-export function componentHasClosedSketch(doc: ProjectDocument): boolean {
-  const comp = doc.nodes[doc.activeComponentId];
-  if (comp?.kind !== 'component') return false;
-  for (const id of comp.childIds) {
-    const node = doc.nodes[id];
-    if (node?.kind === 'sketch' && detectSketchProfiles(node).profiles.length > 0) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/** True when Extrude can use the sketch: a closed profile or an open chain (DESIGN.md §8). */
-export function sketchCanExtrude(runtime: AppRuntime, sketchId: NodeId | null): boolean {
-  if (sketchId === null) return false;
-  const sketch = runtime.store.getDocument().nodes[sketchId];
-  if (sketch?.kind !== 'sketch') return false;
-  return (
-    detectSketchProfiles(sketch).profiles.length > 0 ||
-    detectOpenChainPolylinesMm(sketch).length > 0
-  );
-}
-
-/** True when the sketch is open: no closed profile but at least one open chain. */
-export function sketchIsOpen(runtime: AppRuntime, sketchId: NodeId | null): boolean {
-  return sketchCanExtrude(runtime, sketchId) && !sketchHasClosedProfile(runtime, sketchId);
 }
 
 function bindTimeline(runtime: AppRuntime, componentId: NodeId, featureCount: number) {
@@ -265,7 +231,7 @@ function componentHasBodyExcept(
   );
 }
 
-function packModelWorkspace(deps: PackWorkspaceDeps): ModelWorkspace {
+function packModelWorkspace(deps: PackWorkspaceDeps): Omit<ModelWorkspace, 'toolSessions'> {
   const {
     runtime,
     s,
@@ -505,7 +471,7 @@ export function useModelWorkspace(
     features.some(
       (f) => !f.suppressed && (f.kind === 'extrude' || f.kind === 'cut' || f.kind === 'revolve'),
     );
-  return packModelWorkspace({
+  const packed = packModelWorkspace({
     runtime,
     s,
     features,
@@ -523,4 +489,5 @@ export function useModelWorkspace(
     ghostSketchIds,
     ...sessions,
   });
+  return { ...packed, toolSessions: { extrude: sessions.extrude, revolve: sessions.revolve } };
 }

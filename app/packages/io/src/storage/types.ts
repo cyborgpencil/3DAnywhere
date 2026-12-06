@@ -1,4 +1,10 @@
-import type { DocumentStore, NodeId, ProjectDocument, Unsubscribe } from '@3da/core';
+import type {
+  DocumentStore,
+  NodeId,
+  ProjectDocument,
+  ProjectWorkspace,
+  Unsubscribe,
+} from '@3da/core';
 
 export const MAX_SNAPSHOTS_PER_PROJECT = 10;
 export const DEFAULT_AUTOSAVE_DEBOUNCE_MS = 1000;
@@ -77,7 +83,12 @@ export type IndexStoreBackend = {
 };
 
 export type SnapshotReason =
-  'autosave' | 'visibility-hidden' | 'update-reload' | 'manual' | 'recovery-restore';
+  | 'autosave'
+  | 'visibility-hidden'
+  | 'update-reload'
+  | 'manual'
+  | 'recovery-restore'
+  | 'pre-migration';
 
 export type SnapshotMeta = {
   readonly id: string;
@@ -91,7 +102,19 @@ export type SnapshotMeta = {
 export type StoredSnapshot = {
   readonly meta: SnapshotMeta;
   readonly document: ProjectDocument;
+  /** Workspace at the time of the snapshot (schema 2); absent in older snapshots. */
+  readonly workspace?: ProjectWorkspace | null | undefined;
 };
+
+/** `projects/<id>/workspace.json`: the live workspace, written apart from the document. */
+export type StoredWorkspaceFile = {
+  readonly projectId: NodeId;
+  readonly savedAt: number;
+  readonly workspace: ProjectWorkspace;
+};
+
+/** Supplies the open project's current workspace so snapshots can carry it. */
+export type WorkspaceSource = (projectId: NodeId) => ProjectWorkspace | null;
 
 export type StoredProjectFile = {
   readonly projectId: NodeId;
@@ -113,6 +136,7 @@ export type StorageWriteOperation =
   | 'update-meta'
   | 'delete-project'
   | 'write-attachment'
+  | 'write-workspace'
   | 'mark-exported';
 
 export type StorageFullEvent = {
@@ -139,12 +163,14 @@ export type LaunchResult =
       readonly kind: 'opened';
       readonly persisted: boolean;
       readonly project: StoredProjectFile;
+      readonly migratedFromSchema?: number | null | undefined;
     }
   | {
       readonly kind: 'recovery-needed';
       readonly persisted: boolean;
       readonly project: StoredProjectFile;
       readonly recovery: RecoveryCandidate;
+      readonly migratedFromSchema?: number | null | undefined;
     };
 
 export type ProjectStorage = {
@@ -175,6 +201,11 @@ export type ProjectStorage = {
   readonly writeAttachment: (projectId: NodeId, name: string, bytes: Uint8Array) => Promise<void>;
   readonly readAttachment: (projectId: NodeId, name: string) => Promise<Uint8Array | null>;
   readonly listAttachments: (projectId: NodeId) => Promise<readonly string[]>;
+  /** The project's saved workspace (null when none was saved or it is unreadable). */
+  readonly readWorkspace: (projectId: NodeId) => Promise<ProjectWorkspace | null>;
+  readonly writeWorkspace: (projectId: NodeId, workspace: ProjectWorkspace) => Promise<void>;
+  /** Snapshots written from now on carry the workspace this source returns. */
+  readonly setWorkspaceSource: (source: WorkspaceSource | null) => void;
 };
 
 export type ProjectStorageOptions = {
@@ -235,9 +266,18 @@ export type LaunchController = {
   readonly dispose: () => void;
 };
 
+/** A stored project became the open document (launch or a recovery choice). */
+export type ProjectOpenedEvent = {
+  readonly document: ProjectDocument;
+  readonly workspace: ProjectWorkspace | null;
+  readonly migratedFromSchema?: number | null | undefined;
+};
+
 export type LaunchControllerOptions = {
   readonly store: DocumentStore;
   readonly storage: ProjectStorage;
+  /** Called right after the document is replaced, with its saved workspace (schema 2). */
+  readonly onProjectOpened?: ((event: ProjectOpenedEvent) => void) | undefined;
   readonly debounceMs?: number | undefined;
   readonly visibilityTarget?: VisibilityTarget | null | undefined;
 };

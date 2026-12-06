@@ -116,6 +116,23 @@ export {
 } from './document/cncTypes';
 
 export {
+  MAX_WORKSPACE_BYTES,
+  MAX_WORKSPACE_STRING,
+  WORKSPACE_VERSION,
+  createDefaultWorkspace,
+  parseWorkspace,
+  toWorkspaceJson,
+  type ProjectWorkspace,
+  type WorkspaceJson,
+  type WorkspaceMode,
+  type WorkspacePanels,
+  type WorkspaceSelection,
+  type WorkspaceSketchTool,
+  type WorkspaceToolPanel,
+  type WorkspaceValue,
+} from './document/workspace';
+
+export {
   CURRENT_SCHEMA_VERSION,
   isFaceOutlineReference,
   isReferenceEntity,

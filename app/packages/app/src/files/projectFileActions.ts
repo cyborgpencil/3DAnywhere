@@ -1,4 +1,10 @@
-import { createDocument, renameProjectCommand, type NodeId, type ProjectDocument } from '@3da/core';
+import {
+  createDefaultWorkspace,
+  createDocument,
+  renameProjectCommand,
+  type NodeId,
+  type ProjectDocument,
+} from '@3da/core';
 import type { AppRuntime } from '../runtime';
 import { requireFileTransfer } from './fileTransferLoader';
 import { getImportedBodies, setImportedBodies } from './importRegistry';
@@ -16,10 +22,17 @@ function nextCopyName(name: string, existing: readonly string[]): string {
   return candidate;
 }
 
+/** Saves the open project's pending snapshot and workspace before another one opens. */
+async function flushBoth(runtime: AppRuntime): Promise<void> {
+  await runtime.launch.flushAutosave('manual');
+  await runtime.workspace.flush();
+}
+
 /** Starts a new empty project after flushing autosave for the previous one. */
 export async function startNewProject(runtime: AppRuntime): Promise<void> {
-  await runtime.launch.flushAutosave('manual');
+  await flushBoth(runtime);
   const next = createDocument({ idGenerator: runtime.nextId });
+  runtime.workspace.requestRestore(next.id, createDefaultWorkspace());
   runtime.store.replaceDocument(next, 'New project');
   setImportedBodies([]);
   await runtime.storage.saveProject(next);
@@ -31,7 +44,7 @@ export async function renameOpenProject(runtime: AppRuntime, name: string): Prom
 }
 
 export async function duplicateOpenProject(runtime: AppRuntime): Promise<void> {
-  await runtime.launch.flushAutosave('manual');
+  await flushBoth(runtime);
   const current = runtime.store.getDocument();
   const names = (await runtime.storage.listProjects()).map((entry) => entry.name);
   const copy: ProjectDocument = {
@@ -39,10 +52,12 @@ export async function duplicateOpenProject(runtime: AppRuntime): Promise<void> {
     id: runtime.nextId(),
     name: nextCopyName(current.name, names),
   };
+  const workspace = runtime.workspace.capture(current.id);
   runtime.store.replaceDocument(copy, 'Duplicate project');
   const attachments = getImportedBodies();
   setImportedBodies(attachments);
   await runtime.storage.saveProject(copy);
+  if (workspace) await runtime.storage.writeWorkspace(copy.id, workspace);
   for (const record of attachments) {
     await runtime.storage.writeAttachment(
       copy.id,
@@ -54,19 +69,27 @@ export async function duplicateOpenProject(runtime: AppRuntime): Promise<void> {
 
 export async function deleteOpenProject(runtime: AppRuntime): Promise<void> {
   const id = runtime.store.getDocument().id;
+  runtime.workspace.autosave.cancel();
   await runtime.storage.deleteProject(id);
   const next = createDocument({ idGenerator: runtime.nextId });
+  runtime.workspace.requestRestore(next.id, createDefaultWorkspace());
   runtime.store.replaceDocument(next, 'New project');
   setImportedBodies([]);
   await runtime.storage.saveProject(next);
 }
 
 export async function openStoredProject(runtime: AppRuntime, projectId: NodeId): Promise<void> {
-  await runtime.launch.flushAutosave('manual');
+  await flushBoth(runtime);
   const stored = await runtime.storage.loadProject(projectId);
   if (!stored) {
     throw new Error('That project is no longer in storage.');
   }
+  const workspace = await runtime.storage.readWorkspace(projectId);
+  runtime.workspace.requestRestore(
+    stored.document.id,
+    workspace ??
+      createDefaultWorkspace(stored.document.activeSketchId !== null ? 'sketch' : 'part'),
+  );
   runtime.store.replaceDocument(stored.document, 'Open project');
   await reloadAttachments(runtime, stored.document);
 }
@@ -77,6 +100,11 @@ export async function restoreSnapshot(runtime: AppRuntime, snapshotId: string): 
   if (!snapshot) {
     throw new Error('That snapshot is no longer available.');
   }
+  runtime.workspace.requestRestore(
+    snapshot.document.id,
+    snapshot.workspace ??
+      createDefaultWorkspace(snapshot.document.activeSketchId !== null ? 'sketch' : 'part'),
+  );
   runtime.store.replaceDocument(snapshot.document, 'Restore snapshot');
   await runtime.storage.saveProject(snapshot.document);
   await reloadAttachments(runtime, snapshot.document);

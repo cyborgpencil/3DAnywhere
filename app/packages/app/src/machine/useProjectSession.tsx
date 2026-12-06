@@ -28,8 +28,10 @@ import type { ProjectPickItem, ProjectPickKind } from './projectTypes';
 
 export type ProjectSession = {
   readonly open: boolean;
+  readonly draft: ProjectDraft | null;
   readonly canApply: boolean;
   readonly openProject: () => void;
+  readonly updateDraft: (patch: Partial<ProjectDraft>) => void;
   readonly applyProject: () => void;
   readonly cancelProject: () => boolean;
   readonly onTap: (event: ToolEvent) => boolean;
@@ -185,6 +187,16 @@ function useProjectTap(
   );
 }
 
+function projectBodyName(
+  doc: ProjectDocument,
+  ghostSolids: readonly WorldSolidMesh[],
+  handleId: string,
+): string {
+  const bodyId = ghostSolids.find((s) => s.handleId === handleId)?.bodyId ?? '';
+  const name = (doc.nodes[bodyId] as { readonly name?: string } | undefined)?.name;
+  return name !== undefined && name !== '' ? name : 'Body';
+}
+
 /** Eager session controller for Project (Shift+P); the card, preview and math load lazily. */
 export function useProjectSession(deps: {
   readonly runtime: AppRuntime;
@@ -229,11 +241,7 @@ export function useProjectSession(deps: {
   }, [clear, draftRef]);
   const onTap = useProjectTap(draftRef, liveRef, updateDraft);
   const bodyName = useCallback(
-    (handleId: string): string => {
-      const bodyId = liveRef.current.ghostSolids.find((s) => s.handleId === handleId)?.bodyId ?? '';
-      const name = (doc.nodes[bodyId] as { readonly name?: string } | undefined)?.name;
-      return name !== undefined && name !== '' ? name : 'Body';
-    },
+    (handleId: string): string => projectBodyName(doc, liveRef.current.ghostSolids, handleId),
     [doc],
   );
   const sketch = draft ? getSketchNode(doc, draft.sketchId) : undefined;
@@ -257,8 +265,10 @@ export function useProjectSession(deps: {
     ) : null;
   return {
     open: draft !== null,
+    draft,
     canApply,
     openProject,
+    updateDraft,
     applyProject,
     cancelProject,
     onTap,
