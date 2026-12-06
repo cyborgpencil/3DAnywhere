@@ -1,26 +1,24 @@
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import type { NodeId, Tool, ToolEvent } from '@3da/core';
 import type { SketchScreenProps } from '@3da/ui';
 import { useDeviceUiSettings } from './deviceUiSettings';
 import { useFileWorkspace } from './files/useFileWorkspace';
-import { buildModelNumberPadBridges, composeModelScreenProps } from './model/composeModelScreen';
+import { composeModelScreenProps } from './model/composeModelScreen';
 import { useSelectOtherFor, type SelectOtherWiring } from './selectOther/useSelectOther';
 import {
   cancelAnyMove,
   commandSearchFor,
   desktopAssembleFields,
   deviceUiFields,
-  dialogScopeKeyFor,
   moveEntityPreviewFor,
   numericKeysForTool,
   railCallbacksFor,
-  useBackNavFor,
   useRailChromeFor,
-  useReferenceDimensionAutoOpen,
+  useUiBridgesAndBackNav,
   useViewportModelFor,
   visibleToolLabelFor,
 } from './sketchControllerWiring';
-import { useMoveChromeSync, useMoveFor } from './move/moveWiring';
+import { useMoveFor } from './move/moveWiring';
 import type { MoveSession } from './move/useMoveSession';
 import {
   createExtrudeShortcutRunner,
@@ -40,12 +38,17 @@ import {
 import { useSketchAuxTools } from './sketchAux';
 import { buildSketchLayersProps } from './sketch/useSketchLayers';
 import {
+  useImageWorkspacePart,
+  withImageModelUi,
+  withProjectImagesScreenProps,
+  type ProjectImageSessions,
+} from './images/useProjectImageSessions';
+import {
   useArtworkSessions,
   withArtworkScreenProps,
   type ArtworkSessions,
 } from './machine/artworkSessions';
 import { useMachineExport, type MachineExportSession } from './machine/useMachineExport';
-import { useSketchToolHandlers } from './sketchToolHandlers';
 import { useOutliner, type OutlinerWorkspace } from './outliner/useOutliner';
 import type { AppRuntime } from './runtime';
 import {
@@ -58,84 +61,10 @@ import {
 } from './sketchControllerHelpers';
 import { assembleSketchScreenProps } from './sketchScreenAssembler';
 import { buildRailToolGroups } from './sketchViewModel';
-import {
-  useNumberPadControls,
-  useRuntimeActionHooks,
-  type CustomNumberPadBridge,
-} from './useSketchNumberPad';
+import { useRuntimeActionHooks } from './useSketchNumberPad';
 import { useStep2Controller } from './useStep2Controller';
 import { useSketchOnFace } from './sketch-on-face/useSketchOnFace';
 import { useWorkspacePersistence } from './workspaceState/useWorkspacePersistence';
-
-function useUiBridgesAndBackNav(deps: {
-  readonly runtime: AppRuntime;
-  readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
-  readonly activeTool: Tool | null;
-  readonly numericFieldKeys: readonly string[];
-  readonly step2: ReturnType<typeof useStep2Controller>;
-  readonly modelUi: ModelWorkspace;
-  readonly move: MoveSession;
-  readonly split: SplitSession;
-  readonly artwork: ArtworkSessions;
-  readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
-  readonly uiState: ReturnType<typeof useUiOverlayState>;
-}) {
-  const {
-    runtime,
-    rt,
-    numericFieldKeys,
-    step2,
-    modelUi,
-    move,
-    split,
-    artwork,
-    showToast,
-    uiState,
-  } = deps;
-  const dimBridge = useMemo<CustomNumberPadBridge>(
-    () => ({
-      isActive: step2.isEditingDimension,
-      getSpec: step2.getEditDimFieldSpec,
-      applyValue: step2.updateEditDimFieldValue,
-    }),
-    [step2.getEditDimFieldSpec, step2.isEditingDimension, step2.updateEditDimFieldValue],
-  );
-  const modelBridges = useMemo(
-    () => buildModelNumberPadBridges(modelUi, runtime),
-    [modelUi, runtime],
-  );
-  const dialogScopeKey = dialogScopeKeyFor(
-    modelUi,
-    split.open,
-    move.open,
-    step2.effectiveEditingDim?.dimId,
-    uiState.openMenu,
-    rt.toolSnapshot.activeToolId,
-    artwork.activeScopeKey,
-  );
-  const pad = useNumberPadControls(
-    runtime,
-    numericFieldKeys,
-    [dimBridge, ...modelBridges, move.bridge, split.bridge, ...artwork.bridges],
-    dialogScopeKey,
-  );
-  useEffect(() => {
-    modelUi.bindMoveFieldOpener(pad.openField);
-  }, [modelUi, pad]);
-  useMoveChromeSync(move.open || split.open || artwork.anyOpen, uiState.setOpenMenu, pad.clearPad);
-  useReferenceDimensionAutoOpen(rt, pad);
-  const handlers = useSketchToolHandlers({
-    runtime,
-    pad,
-    step2,
-    cancelMove: () => cancelAnyMove(modelUi, move),
-    cancelHatch: artwork.cancelAll,
-    showToast,
-    ...uiState,
-  });
-  const { backNav, blockedPromptOpen } = useBackNavFor({ runtime, rt, pad, uiState, handlers });
-  return { pad, handlers, backNav, blockedPromptOpen };
-}
 
 function useUiOverlayWiring(
   runtime: AppRuntime,
@@ -154,6 +83,7 @@ function useUiOverlayWiring(
   split: SplitSession,
   machineExport: MachineExportSession,
   artwork: ArtworkSessions,
+  projectImages: ProjectImageSessions,
   uiMode: 'sketch' | 'part',
 ) {
   const uiState = useUiOverlayState();
@@ -173,6 +103,7 @@ function useUiOverlayWiring(
     move,
     split,
     artwork,
+    projectImages,
     showToast,
     uiState,
   });
@@ -206,6 +137,7 @@ function useUiOverlayWiring(
       move,
       split,
       artwork,
+      projectImages,
       machineExportOpen: machineExport.open,
       onOpenMachineExport: machineExport.openExportMachine,
       onCloseMachineExport: machineExport.closeExportMachine,
@@ -239,7 +171,7 @@ function useBaseScreenProps(deps: {
     move.pickedIds,
     deps.sketchOnFace.referenceBroken,
     machineExport.open,
-    artwork.anyOpen || machineExport.open,
+    artwork.anyOpen || machineExport.open || ws.projectImages.anyOpen,
     moveEntityPreviewFor(rt.doc.activeSketchId, move),
   );
   const railCallbacks = railCallbacksFor(runtime, ui, step2, modelUi, move, uiMode);
@@ -301,7 +233,10 @@ function useControllerScreenProps(
       hint: sketchOnFace.changePlaneHint ?? assembled.hint,
       commandSearch: commandSearchFor(ui, rt.viewport.width >= 1000),
     },
-    withPartMeasureModelUi(ws.modelUi, ui.partMeasure, ui.aux.measurePointTap),
+    withImageModelUi(
+      withPartMeasureModelUi(ws.modelUi, ui.partMeasure, ui.aux.measurePointTap),
+      ws.projectImages,
+    ),
     ui.pad,
     ui.setOpenMenu,
     ws.outliner,
@@ -313,7 +248,12 @@ function useControllerScreenProps(
     ws.machineExport,
     selectOther,
   );
-  return withArtworkScreenProps(modelProps, ws.artwork, ui.pad);
+  return withProjectImagesScreenProps(
+    withArtworkScreenProps(modelProps, ws.artwork, ui.pad),
+    ws.projectImages,
+    ui.pad,
+    rt.lastInputDevice === 'mouse',
+  );
 }
 
 function useSketchOnFaceFor(
@@ -350,6 +290,68 @@ function useSketchOnFaceFor(
   });
 }
 
+function useSubToolWorkspaces(args: {
+  runtime: AppRuntime;
+  rt: ReturnType<typeof useRuntimeSubscriptions>;
+  modelUi: ReturnType<typeof useModelWorkspace>;
+  outliner: ReturnType<typeof useOutliner>;
+  split: ReturnType<typeof useSplitControllerFor>;
+  uiMode: ReturnType<typeof resolveUiMode>;
+  showToast: ReturnType<typeof useToastNotifier>['showToast'];
+  cancelMoveRef: RefObject<() => boolean>;
+}) {
+  const { runtime, rt, modelUi, outliner, split, uiMode, showToast, cancelMoveRef } = args;
+  const cancelHatchRef = useRef<() => boolean>(() => false);
+  const cancelImagesRef = useRef<() => boolean>(() => false);
+  const cancelAllSubTools = () => {
+    split.cancelSplit();
+    cancelMoveRef.current();
+    cancelHatchRef.current();
+    cancelImagesRef.current();
+    machineExport.closeExportMachine();
+  };
+  const files = useFileWorkspace(runtime, showToast, outliner.selectedNodeId, uiMode, (target) => {
+    cancelAllSubTools();
+    modelUi.onExtrudeSvgSketch(target);
+  });
+  const machineExport = useMachineExport(
+    runtime,
+    rt.doc,
+    rt.camera,
+    rt.viewport,
+    outliner.selectedNodeId,
+    showToast,
+    () => {
+      cancelHatchRef.current();
+      cancelImagesRef.current();
+    },
+  );
+  const move = useMoveFor(runtime, modelUi, outliner, showToast);
+  cancelMoveRef.current = move.cancel;
+  const artwork = useArtworkSessions({
+    runtime,
+    doc: rt.doc,
+    camera: rt.camera,
+    viewport: rt.viewport,
+    showToast,
+    model: modelUi,
+    onBeforeOpen: cancelAllSubTools,
+  });
+  cancelHatchRef.current = artwork.cancelAll;
+  const projectImages = useImageWorkspacePart({
+    runtime,
+    doc: rt.doc,
+    camera: rt.camera,
+    viewport: rt.viewport,
+    modelUi,
+    outlinerSelectedId: outliner.selectedNodeId,
+    showToast,
+    onBeforeOpen: cancelAllSubTools,
+  });
+  cancelImagesRef.current = projectImages.cancel;
+  return { files, machineExport, move, artwork, projectImages };
+}
+
 function useControllerWorkspaces(
   runtime: AppRuntime,
   rt: ReturnType<typeof useRuntimeSubscriptions>,
@@ -367,58 +369,51 @@ function useControllerWorkspaces(
     modelUi.booleanSession.pickBody(id);
   });
   const cancelMoveRef = useRef<() => boolean>(() => false);
-  const cancelHatchRef = useRef<() => boolean>(() => false);
   const split = useSplitControllerFor(runtime, rt.doc, modelUi, outliner, showToast, cancelMoveRef);
   const uiMode = resolveUiMode(rt.doc.activeSketchId, modelUi, split);
   useEffect(() => {
     runtime.modeView.setMode(uiMode);
   }, [runtime, uiMode]);
-  const files = useFileWorkspace(runtime, showToast, outliner.selectedNodeId, uiMode, (target) => {
-    split.cancelSplit();
-    cancelMoveRef.current();
-    cancelHatchRef.current();
-    modelUi.onExtrudeSvgSketch(target);
-  });
-  const machineExport = useMachineExport(
+  const subs = useSubToolWorkspaces({
     runtime,
-    rt.doc,
-    rt.camera,
-    rt.viewport,
-    outliner.selectedNodeId,
+    rt,
+    modelUi,
+    outliner,
+    split,
+    uiMode,
     showToast,
-    () => {
-      cancelHatchRef.current();
-    },
-  );
-  const move = useMoveFor(runtime, modelUi, outliner, showToast);
-  cancelMoveRef.current = move.cancel;
-  const artwork = useArtworkSessions({
-    runtime,
-    doc: rt.doc,
-    camera: rt.camera,
-    viewport: rt.viewport,
-    showToast,
-    model: modelUi,
-    onBeforeOpen: () => {
-      split.cancelSplit();
-      cancelMoveRef.current();
-      machineExport.closeExportMachine();
-    },
+    cancelMoveRef,
   });
-  cancelHatchRef.current = artwork.cancelAll;
-  const numericFieldKeys = numericKeysForTool(activeTool);
   return {
     step2,
     modelUi,
     outliner,
     split,
     uiMode,
-    files,
-    machineExport,
-    move,
-    artwork,
-    numericFieldKeys,
+    ...subs,
+    numericFieldKeys: numericKeysForTool(activeTool),
   };
+}
+
+function useControllerModeHandlers(
+  runtime: AppRuntime,
+  rt: ReturnType<typeof useRuntimeSubscriptions>,
+  ws: ReturnType<typeof useControllerWorkspaces>,
+  ui: ReturnType<typeof useUiOverlayWiring>,
+) {
+  const lastEditedRef = useLastEditedSketchTracker(rt.doc.id, rt.doc.activeSketchId);
+  return useModeAndTabHandlers({
+    runtime,
+    modelUi: ws.modelUi,
+    outliner: ws.outliner,
+    step2: ws.step2,
+    ui,
+    cancelMove: () => cancelAnyMove(ws.modelUi, ws.move),
+    cancelSplit: ws.split.cancelSplit,
+    cancelHatch: () => ws.artwork.cancelAll() || ws.projectImages.cancel(),
+    cancelMeasure: () => cancelBothMeasures(ui.partMeasure, ui.aux.cancel),
+    lastEditedRef,
+  });
 }
 
 /** Coordinates main UI v2 sketch/part shell, number pad, back-order navigation, and runtime actions. */
@@ -455,6 +450,7 @@ export function useSketchAppController(
     ws.split,
     ws.machineExport,
     ws.artwork,
+    ws.projectImages,
     ws.uiMode,
   );
   extrudeShortcutRef.current = createExtrudeShortcutRunner(
@@ -474,19 +470,7 @@ export function useSketchAppController(
   );
   sketchOnFaceShortcutRef.current = sketchOnFace.onCreateSketchOnFace;
   changePlaneTapRef.current = sketchOnFace.onTap;
-  const lastEditedRef = useLastEditedSketchTracker(rt.doc.id, rt.doc.activeSketchId);
-  const modeHandlers = useModeAndTabHandlers({
-    runtime,
-    modelUi: ws.modelUi,
-    outliner: ws.outliner,
-    step2: ws.step2,
-    ui,
-    cancelMove: () => cancelAnyMove(ws.modelUi, ws.move),
-    cancelSplit: ws.split.cancelSplit,
-    cancelHatch: ws.artwork.cancelAll,
-    cancelMeasure: () => cancelBothMeasures(ui.partMeasure, ui.aux.cancel),
-    lastEditedRef,
-  });
+  const modeHandlers = useControllerModeHandlers(runtime, rt, ws, ui);
   const deviceUi = useDeviceUiSettings(runtime);
   useWorkspacePersistence(runtime, rt, ws, ui, showToast);
   return useControllerScreenProps({

@@ -29,6 +29,7 @@ export type WorldImageQuad = {
   readonly rotationDeg: number;
   readonly opacity: number;
   readonly locked?: boolean | undefined;
+  readonly preview?: boolean | undefined;
 };
 
 export type RetainedImagesStats = {

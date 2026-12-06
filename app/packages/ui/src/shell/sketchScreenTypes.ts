@@ -84,6 +84,8 @@ export type SketchScreenProps = Omit<
   readonly hatchOpen?: boolean | undefined;
   readonly strokeOutlineOpen?: boolean | undefined;
   readonly combineRegionsOpen?: boolean | undefined;
+  /** True when an auxiliary feature panel (such as Place/Scale image) owns the canvas. */
+  readonly toolPanelOpen?: boolean | undefined;
 
   /** Extrude is the active tool (panel open). Defaults to `extrudeOpen`. */
   readonly extrudeToolActive?: boolean | undefined;

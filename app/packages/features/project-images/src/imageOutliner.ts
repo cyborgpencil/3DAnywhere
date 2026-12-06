@@ -21,6 +21,9 @@ export type ImageOutlinerCallbacks = {
   readonly onAddImage: () => void;
   readonly onStartRename: (id: NodeId, name: string) => void;
   readonly onRequestRemove: (id: NodeId) => void;
+  readonly onPlaceImage?: ((id: NodeId, focusOpacity?: boolean) => void) | undefined;
+  readonly onScaleImage?: ((id: NodeId) => void) | undefined;
+  readonly onGoToImage?: ((id: NodeId) => void) | undefined;
 };
 
 /** True when a document image is visible (along with its folder) and unlocked for picking. */
@@ -77,13 +80,64 @@ function imageMenuActions(
   row: OutlinerRow,
   callbacks: ImageOutlinerCallbacks,
 ): readonly OutlinerMenuAction[] {
+  const lockedTip = row.locked ? 'Unlock image first' : undefined;
   return [
+    ...(callbacks.onPlaceImage
+      ? [
+          {
+            key: 'place',
+            label: 'Place…',
+            testId: `outliner-place-${row.id}`,
+            disabled: row.locked,
+            tooltip: lockedTip,
+            run: () => {
+              callbacks.onPlaceImage?.(row.id, false);
+            },
+          },
+          {
+            key: 'opacity',
+            label: 'Opacity',
+            testId: `outliner-opacity-${row.id}`,
+            disabled: row.locked,
+            tooltip: lockedTip,
+            run: () => {
+              callbacks.onPlaceImage?.(row.id, true);
+            },
+          },
+        ]
+      : []),
+    ...(callbacks.onScaleImage
+      ? [
+          {
+            key: 'scale',
+            label: 'Scale…',
+            testId: `outliner-scale-${row.id}`,
+            disabled: row.locked,
+            tooltip: lockedTip,
+            run: () => {
+              callbacks.onScaleImage?.(row.id);
+            },
+          },
+        ]
+      : []),
+    ...(callbacks.onGoToImage
+      ? [
+          {
+            key: 'goto',
+            label: 'Go to image',
+            testId: `outliner-goto-${row.id}`,
+            run: () => {
+              callbacks.onGoToImage?.(row.id);
+            },
+          },
+        ]
+      : []),
     {
       key: 'rename',
       label: 'Rename',
       testId: `outliner-rename-${row.id}`,
       disabled: row.locked,
-      tooltip: row.locked ? 'Unlock image first' : undefined,
+      tooltip: lockedTip,
       run: () => {
         callbacks.onStartRename(row.id, row.name);
       },
@@ -94,7 +148,7 @@ function imageMenuActions(
       testId: `outliner-remove-${row.id}`,
       danger: true,
       disabled: row.locked,
-      tooltip: row.locked ? 'Unlock image first' : undefined,
+      tooltip: lockedTip,
       run: () => {
         callbacks.onRequestRemove(row.id);
       },
@@ -130,10 +184,17 @@ export function buildProjectImageOutlinerRows(
     const visual = stateById[row.id];
     const missing =
       visual !== undefined && (visual.status === 'missing' || visual.status === 'invalid');
+    const docNode = doc.nodes[row.id];
+    const fixedPlacement = docNode?.kind === 'image' && docNode.placement.fixedPlacement === true;
+    const statusTag = missing
+      ? { text: 'Image missing', tone: 'warn' as const }
+      : fixedPlacement
+        ? { text: 'Fixed placement', tone: 'warn' as const }
+        : undefined;
     return {
       ...row,
       thumbnailUrl: visual?.thumbnailUrl,
-      ...(missing ? { statusTag: { text: 'Image missing', tone: 'warn' as const } } : {}),
+      ...(statusTag ? { statusTag } : {}),
       menuActions: imageMenuActions(row, callbacks),
     };
   });

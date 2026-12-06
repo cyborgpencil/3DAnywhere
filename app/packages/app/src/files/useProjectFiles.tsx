@@ -10,7 +10,11 @@ import { CURRENT_SCHEMA_VERSION } from '@3da/core';
 import type { FileActionsMenuProps, FileMenuProject, FileMenuSnapshot } from '@3da/ui';
 import type { ProjectIndexEntry, SnapshotMeta } from '@3da/io';
 import { importImageBytes } from '../images/imageTransfer';
-import { registerImageUiHandlers } from '../images/imageUiBridge';
+import {
+  consumeOpenPlaceAfterImport,
+  registerImageUiHandlers,
+  triggerOpenPlaceImage,
+} from '../images/imageUiBridge';
 import { loadProjectImagesFeature } from '../images/projectImagesLoader';
 import type { AppRuntime } from '../runtime';
 import { FileCommandsChrome } from './FileCommandsChrome';
@@ -80,7 +84,18 @@ function useImagePickerBridge(
         importFile: (file) => {
           run(async () => {
             const buffer = await file.arrayBuffer();
-            await importImageBytes(runtime, file.name, new Uint8Array(buffer), showToast);
+            const imageId = await importImageBytes(
+              runtime,
+              file.name,
+              new Uint8Array(buffer),
+              showToast,
+            );
+            if (
+              imageId &&
+              (consumeOpenPlaceAfterImport() || runtime.store.getDocument().activeSketchId === null)
+            ) {
+              triggerOpenPlaceImage(imageId);
+            }
           }, 'Image import failed.');
         },
       }),
@@ -92,7 +107,18 @@ function useImagePickerBridge(
     if (file) {
       run(async () => {
         const buffer = await file.arrayBuffer();
-        await importImageBytes(runtime, file.name, new Uint8Array(buffer), showToast);
+        const imageId = await importImageBytes(
+          runtime,
+          file.name,
+          new Uint8Array(buffer),
+          showToast,
+        );
+        if (
+          imageId &&
+          (consumeOpenPlaceAfterImport() || runtime.store.getDocument().activeSketchId === null)
+        ) {
+          triggerOpenPlaceImage(imageId);
+        }
       }, 'Image import failed.');
     }
   };

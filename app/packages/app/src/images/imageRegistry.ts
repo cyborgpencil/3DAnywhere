@@ -1,4 +1,10 @@
-import { getImageNodes, type ImageMime, type NodeId, type ProjectDocument } from '@3da/core';
+import {
+  getImageNodes,
+  type ImageMime,
+  type ImageNode,
+  type NodeId,
+  type ProjectDocument,
+} from '@3da/core';
 import { imageAttachmentPath, imageExtensionForMime } from '@3da/io';
 import type { DecodedImageResult } from './imageDecoder';
 
@@ -103,13 +109,41 @@ export function markImageMissing(id: NodeId, mime: ImageMime, status: 'missing' 
   notify();
 }
 
+let previewOverride: ImageNode | null = null;
+const previewListeners = new Set<() => void>();
+
+/** Subscribes to transient Place/Scale preview image overrides. */
+export function subscribeImagePreview(listener: () => void): () => void {
+  previewListeners.add(listener);
+  return () => {
+    previewListeners.delete(listener);
+  };
+}
+
+/** Returns the current transient Place/Scale preview ImageNode override, if any. */
+export function getPreviewImageOverride(): ImageNode | null {
+  return previewOverride;
+}
+
+/** Sets or clears the live Place/Scale preview ImageNode without mutating DocumentStore. */
+export function setPreviewImageOverride(node: ImageNode | null): void {
+  previewOverride = node;
+  for (const listener of [...previewListeners]) {
+    listener();
+  }
+}
+
 /** Disposes all loaded ImageBitmaps and blob URLs when closing or replacing the project. */
 export function clearImageRegistry(): void {
   for (const entry of Object.values(snapshot)) {
     disposeRecordResources(entry);
   }
   snapshot = {};
+  previewOverride = null;
   notify();
+  for (const listener of [...previewListeners]) {
+    listener();
+  }
 }
 
 /** Collects `images/<id>.<ext>` attachment bytes ONLY for live ImageNodes in `doc`. */

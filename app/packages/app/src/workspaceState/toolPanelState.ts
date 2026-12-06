@@ -45,7 +45,11 @@ export type ToolPanelAdapter = {
   /** The open panel and its values, or null when this tool has none open. */
   readonly capture: () => WorkspaceToolPanel | null;
   /** Step 1 of a restore: reopens the tool on its feature. False when the feature does not fit. */
-  readonly reopen: (tool: string, feature: Feature | undefined) => boolean;
+  readonly reopen: (
+    tool: string,
+    feature: Feature | undefined,
+    panel?: WorkspaceToolPanel,
+  ) => boolean;
   /** Step 2: puts the saved values back. True when done, false while the tool is still opening. */
   readonly applyDraft: (panel: WorkspaceToolPanel) => boolean;
 };
@@ -247,7 +251,7 @@ export function reopenToolPanel(
       : undefined;
   if (panel.editingFeatureId !== null && feature === undefined) return false;
   const adapter = adapters.find((item) => item.tools.includes(panel.tool));
-  return adapter !== undefined && adapter.reopen(panel.tool, feature);
+  return adapter !== undefined && adapter.reopen(panel.tool, feature, panel);
 }
 
 /**

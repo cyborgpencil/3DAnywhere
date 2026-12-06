@@ -76,7 +76,8 @@ function imageEq(a: WorldImageQuad, b: WorldImageQuad): boolean {
       vecEq(a.xAxis, b.xAxis) &&
       a.rotationDeg === b.rotationDeg &&
       a.opacity === b.opacity &&
-      Boolean(a.locked) === Boolean(b.locked))
+      Boolean(a.locked) === Boolean(b.locked) &&
+      Boolean(a.preview) === Boolean(b.preview))
   );
 }
 

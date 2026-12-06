@@ -4,6 +4,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import { createDocument } from '@3da/core';
 import { createHarnessClient, createInputDriver } from '../drivers';
+import { settledCamera } from '../drivers/cameraFrames';
+import { makeBox, topFacePoint, waitForKernel } from './matrix/places';
 
 function crc32(buf: Uint8Array): number {
   let c = 0xffffffff;
@@ -354,5 +356,304 @@ test.describe('Project images (D3a: Outliner, safety, render, storage)', () => {
 
     await page.getByTestId(`outliner-vis-${imgNode.id}`).click();
     await expect(page.getByTestId(`sketch-image-${imgNode.id}`)).toHaveCount(0);
+  });
+});
+
+async function importSampleBracket(
+  page: Page,
+  harness: ReturnType<typeof createHarnessClient>,
+  width = 320,
+  height = 200,
+): Promise<string> {
+  await dropBytesOnCanvas(
+    page,
+    'bracket-ref.png',
+    'image/png',
+    createValidBracketPng(width, height),
+  );
+  await expect(page.getByTestId('toast-bar')).toContainText('Added bracket-ref.png');
+  const doc = await harness.readDocument();
+  const imgNode = Object.values(doc.nodes).find((n) => n.kind === 'image');
+  if (!imgNode) throw new Error('Expected imported image node');
+  return imgNode.id;
+}
+
+async function openOutlinerImageMenu(page: Page, imgId: string): Promise<void> {
+  if (!(await page.getByTestId('outliner-panel').isVisible())) {
+    await page.getByTestId('rail-pull-right').click();
+  }
+  await expect(page.getByTestId(`outliner-more-${imgId}`)).toBeVisible();
+  await page.getByTestId(`outliner-more-${imgId}`).click();
+}
+
+async function storedWorkspacePanel(page: Page, projectId: string): Promise<unknown> {
+  return page.evaluate(async (id) => {
+    try {
+      const root = await navigator.storage.getDirectory();
+      const appRoot = await root.getDirectoryHandle('3da');
+      const dir = await (await appRoot.getDirectoryHandle('projects')).getDirectoryHandle(id);
+      const file = await (await dir.getFileHandle('workspace.json')).getFile();
+      const parsed = JSON.parse(await file.text()) as { readonly workspace?: unknown };
+      return parsed.workspace ?? null;
+    } catch {
+      return null;
+    }
+  }, projectId);
+}
+
+async function runPlaceAndReloadStep(
+  page: Page,
+  harness: ReturnType<typeof createHarnessClient>,
+  imgId: string,
+  screenshotPath: string,
+): Promise<void> {
+  await openOutlinerImageMenu(page, imgId);
+  await page.getByTestId(`outliner-place-${imgId}`).click();
+  await expect(page.getByTestId('place-image-panel')).toBeVisible();
+  await expect(page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-image-preview', 'true');
+  await expect(page.getByTestId('place-image-overlay')).toBeVisible();
+
+  await page.getByTestId('place-image-plane-xz').click();
+  await expect(page.getByTestId('place-image-summary')).toContainText('XZ Plane');
+  await page.getByTestId('place-image-plane-yz').click();
+  await expect(page.getByTestId('place-image-summary')).toContainText('YZ Plane');
+
+  await page.getByTestId('place-image-selected-face').click();
+  const facePt = await topFacePoint(page);
+  await page.mouse.click(facePt.x, facePt.y);
+  await expect(page.getByTestId('place-image-summary')).toContainText('Extrude 1');
+
+  await page.getByTestId('place-image-offset').click();
+  await page.keyboard.type('2');
+  await page.keyboard.press('Shift+Tab');
+  await page.getByTestId('place-image-opacity').fill('45');
+  await expect(page.getByTestId('place-image-opacity-pct')).toHaveText('45%');
+  await page.screenshot({ path: screenshotPath });
+
+  await harness.saveAcknowledged();
+  const docId = (await harness.readDocument()).id;
+  await expect
+    .poll(() => storedWorkspacePanel(page, docId), { timeout: 10_000 })
+    .toMatchObject({ toolPanel: { tool: 'image-place' } });
+  await page.reload();
+  await harness.waitForSolverReady();
+  await harness.startKernel();
+  await waitForKernel(page);
+  await expect(page.getByTestId('place-image-panel')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('place-image-opacity-pct')).toHaveText('45%');
+
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('place-image-panel')).toHaveCount(0);
+  await expect(page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'true');
+  const placed = (await harness.readDocument()).nodes[imgId];
+  if (placed?.kind !== 'image') throw new Error('missing placed image');
+  expect(placed.placement.planeSource.kind).toBe('face');
+  expect(placed.placement.offsetMm).toBeCloseTo(2, 3);
+  expect(placed.opacity).toBeCloseTo(0.45, 2);
+}
+
+async function runFaceTrackingStep(
+  page: Page,
+  harness: ReturnType<typeof createHarnessClient>,
+  imgId: string,
+): Promise<void> {
+  const doc = await harness.readDocument();
+  const comp = doc.nodes[doc.activeComponentId];
+  const extrudeFeature = comp?.kind === 'component' ? comp.features[0] : undefined;
+  if (!extrudeFeature) throw new Error('missing extrude feature');
+
+  await page.getByTestId('rail-features').click();
+  await page.getByTestId(`timeline-item-${extrudeFeature.id}`).dblclick();
+  await expect(page.getByTestId('extrude-panel')).toBeVisible();
+  await page.getByTestId('extrude-distance').click();
+  await page.keyboard.type('35');
+  await page.keyboard.press('Shift+Tab');
+  await page.getByTestId('extrude-apply').click();
+  await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+  await expect
+    .poll(async () => {
+      const n = (await harness.readDocument()).nodes[imgId];
+      return n?.kind === 'image' ? n.placement.originMm.z : 0;
+    })
+    .toBeCloseTo(35, 1);
+
+  if (!(await page.getByTestId('timeline-strip').isVisible())) {
+    await page.getByTestId('rail-features').click();
+  }
+  await page.getByTestId(`timeline-suppress-${extrudeFeature.id}`).click();
+  await expect
+    .poll(async () => {
+      const n = (await harness.readDocument()).nodes[imgId];
+      return n?.kind === 'image' ? Boolean(n.placement.fixedPlacement) : false;
+    })
+    .toBe(true);
+  await expect(page.getByTestId(`outliner-status-${imgId}`)).toHaveText('Fixed placement');
+
+  await openOutlinerImageMenu(page, imgId);
+  await page.getByTestId(`outliner-place-${imgId}`).click();
+  await expect(page.getByTestId('place-image-fixed-chip')).toBeVisible();
+  await page.getByTestId('place-image-plane-xy').click();
+  await page.getByTestId('place-image-offset').click();
+  await page.keyboard.type('0');
+  await page.keyboard.press('Shift+Tab');
+  await page.getByTestId('place-image-opacity').fill('65');
+  await page.getByTestId('place-image-apply').click();
+  await expect(page.getByTestId('place-image-panel')).toHaveCount(0);
+
+  if (!(await page.getByTestId('timeline-strip').isVisible())) {
+    await page.getByTestId('rail-features').click();
+  }
+  await page.getByTestId(`timeline-suppress-${extrudeFeature.id}`).click();
+  await expect.poll(() => page.getByTestId('world-view-canvas').isVisible()).toBe(true);
+}
+
+async function runGoToAndScaleStep(
+  page: Page,
+  harness: ReturnType<typeof createHarnessClient>,
+  imgId: string,
+  screenshotPath: string,
+): Promise<void> {
+  await openOutlinerImageMenu(page, imgId);
+  await page.getByTestId(`outliner-goto-${imgId}`).click();
+  await settledCamera(() => harness.readHarnessState());
+
+  await openOutlinerImageMenu(page, imgId);
+  await page.getByTestId(`outliner-scale-${imgId}`).click();
+  await expect(page.getByTestId('scale-image-panel')).toBeVisible();
+  await expect(page.getByTestId('scale-image-apply')).toBeDisabled();
+
+  const canvasBox = await page.getByTestId('app-canvas').boundingBox();
+  if (!canvasBox) throw new Error('missing app-canvas');
+  const cx = canvasBox.x + canvasBox.width / 2;
+  const cy = canvasBox.y + canvasBox.height / 2;
+  await page.mouse.click(cx - 80, cy);
+  await expect(page.getByTestId('scale-image-p1')).toContainText('Picked');
+  await page.mouse.move(cx + 80, cy);
+  await expect(page.getByTestId('scale-image-overlay')).toBeVisible();
+  await page.mouse.click(cx + 80, cy);
+  await expect(page.getByTestId('scale-image-p2')).toContainText('Picked');
+
+  await page.getByTestId('scale-image-distance').click();
+  await page.keyboard.type('120');
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByTestId('scale-image-readout')).toContainText('1 px =');
+  await expect(page.getByTestId('scale-image-apply')).toBeEnabled();
+  await page.screenshot({ path: screenshotPath });
+
+  await page.getByTestId('scale-image-apply').click();
+  await expect(page.getByTestId('scale-image-panel')).toHaveCount(0);
+  await expect(page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'true');
+  const scaled = (await harness.readDocument()).nodes[imgId];
+  if (scaled?.kind !== 'image') throw new Error('missing scaled image');
+  expect(scaled.mmPerPixel).not.toBeNull();
+
+  await page.keyboard.press('Control+z');
+  await expect
+    .poll(async () => {
+      const n = (await harness.readDocument()).nodes[imgId];
+      return n?.kind === 'image' ? n.mmPerPixel : 'bad';
+    })
+    .toBeNull();
+}
+
+async function runLockAndEscStep(
+  page: Page,
+  harness: ReturnType<typeof createHarnessClient>,
+  imgId: string,
+): Promise<void> {
+  await openOutlinerImageMenu(page, imgId);
+  await page.getByTestId(`outliner-opacity-${imgId}`).click();
+  await expect(page.getByTestId('place-image-opacity')).toBeFocused();
+  await page.getByTestId('place-image-lock-on').click();
+  await page.getByTestId('place-image-apply').click();
+
+  await openOutlinerImageMenu(page, imgId);
+  await expect(page.getByTestId(`outliner-place-${imgId}`)).toBeDisabled();
+  await expect(page.getByTestId(`outliner-opacity-${imgId}`)).toBeDisabled();
+  await expect(page.getByTestId(`outliner-scale-${imgId}`)).toBeDisabled();
+  await expect(page.getByTestId(`outliner-goto-${imgId}`)).toBeEnabled();
+  await page.keyboard.press('Escape');
+
+  await page.getByTestId(`outliner-lock-${imgId}`).click();
+  await openOutlinerImageMenu(page, imgId);
+  await page.getByTestId(`outliner-place-${imgId}`).click();
+  await page.getByTestId('place-image-plane-xz').click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('place-image-panel')).toHaveCount(0);
+  const afterEsc = (await harness.readDocument()).nodes[imgId];
+  if (afterEsc?.kind !== 'image') throw new Error('missing image after esc');
+  expect(afterEsc.placement.planeSource).toEqual({ kind: 'base', plane: 'XY' });
+}
+
+test.describe('Project images placement, scaling, and camera (D3b)', () => {
+  test('desktop-mouse: Place on planes & face, Fixed placement, reload persistence, Scale 2-point, Go to image, Lock, Esc', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse D3b journey.');
+    test.setTimeout(90_000);
+    await page.goto('/');
+    const harness = createHarnessClient(page);
+    const driver = await createInputDriver(page, testInfo);
+    try {
+      await harness.waitForSolverReady();
+      await harness.reset({ deterministicIds: true, withActiveSketch: true });
+      await harness.startKernel();
+      await makeBox(page, driver, harness);
+      await page.getByTestId('view-cube-fit').click();
+      await settledCamera(() => harness.readHarnessState());
+
+      const imgId = await importSampleBracket(page, harness);
+      await runPlaceAndReloadStep(
+        page,
+        harness,
+        imgId,
+        testInfo.outputPath('pi-02-place-1280x720.png'),
+      );
+      await runFaceTrackingStep(page, harness, imgId);
+      await runGoToAndScaleStep(
+        page,
+        harness,
+        imgId,
+        testInfo.outputPath('pi-03-scale-1280x720.png'),
+      );
+      await runLockAndEscStep(page, harness, imgId);
+    } finally {
+      await driver.dispose();
+    }
+  });
+
+  test('inner-screen-touch: Place card changes plane & opacity without crease overlap and applies cleanly', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'inner-screen-touch', 'Inner-screen touch D3b check.');
+    await page.goto('/');
+    const harness = createHarnessClient(page);
+    await harness.waitForSolverReady();
+    await harness.reset({ deterministicIds: true, withActiveSketch: true });
+
+    await page.getByTestId('rail-pull-right').click();
+    const pngPath = testInfo.outputPath('touch-place.png');
+    writeFileSync(pngPath, createValidBracketPng(160, 100));
+    await page.getByTestId('image-import-input').setInputFiles(pngPath);
+    await expect(page.getByTestId('toast-bar')).toContainText('Added touch-place.png');
+
+    const imgNode = Object.values((await harness.readDocument()).nodes).find(
+      (n) => n.kind === 'image',
+    );
+    if (!imgNode) throw new Error('Expected image node on touch');
+    await page.getByTestId(`outliner-more-${imgNode.id}`).click();
+    await page.getByTestId(`outliner-place-${imgNode.id}`).click();
+    const panelBox = await page.getByTestId('place-image-panel').boundingBox();
+    expect(panelBox).not.toBeNull();
+    if (panelBox) {
+      expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(752);
+    }
+    await page.getByTestId('place-image-plane-xz').click();
+    await page.getByTestId('place-image-apply').click();
+    await expect(page.getByTestId('place-image-panel')).toHaveCount(0);
+    const updated = (await harness.readDocument()).nodes[imgNode.id];
+    if (updated?.kind !== 'image') throw new Error('Expected image node');
+    expect(updated.placement.planeSource).toEqual({ kind: 'base', plane: 'XZ' });
   });
 });

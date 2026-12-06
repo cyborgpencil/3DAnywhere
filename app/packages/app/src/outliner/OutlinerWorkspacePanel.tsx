@@ -14,7 +14,12 @@ import {
   setActiveSketchCommand,
 } from '../../../features/3d-view/src/outliner';
 import { getImageEntriesSnapshot, subscribeImages } from '../images/imageRegistry';
-import { triggerImageImportPicker } from '../images/imageUiBridge';
+import {
+  triggerGoToImage,
+  triggerImageImportPicker,
+  triggerOpenPlaceImage,
+  triggerOpenScaleImage,
+} from '../images/imageUiBridge';
 import {
   getLoadedProjectImagesFeature,
   loadProjectImagesFeature,
@@ -193,6 +198,11 @@ export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): Reac
         onAddImage: () => {
           triggerImageImportPicker();
         },
+        onPlaceImage: (id, focusOpacity) => {
+          triggerOpenPlaceImage(id, focusOpacity);
+        },
+        onScaleImage: triggerOpenScaleImage,
+        onGoToImage: triggerGoToImage,
         onStartRename: (id, name) => {
           setRenamingId(id);
           setRenameValue(name);

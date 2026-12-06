@@ -21,7 +21,12 @@ import { cubePickFromUv, viewModeFromCamera } from '../../features/view-cube/src
 import type { IdleNodeSnapshot } from '../../features/close-gap/src/index';
 import { cancelCameraAnimation } from './cameraAnimation';
 import { buildWorldImageQuads } from './images/imageProjection';
-import { getImageEntriesSnapshot, subscribeImages } from './images/imageRegistry';
+import {
+  getImageEntriesSnapshot,
+  getPreviewImageOverride,
+  subscribeImagePreview,
+  subscribeImages,
+} from './images/imageRegistry';
 import type { AppRuntime } from './runtime';
 import { getActivePlaneFrame } from './sketchProjection';
 import {
@@ -175,7 +180,11 @@ function useMovePreviewLayers(
 
 function useWorldImages(doc: ProjectDocument) {
   const imageEntries = useSyncExternalStore(subscribeImages, getImageEntriesSnapshot);
-  return useMemo(() => buildWorldImageQuads(doc, imageEntries), [doc, imageEntries]);
+  const previewOverride = useSyncExternalStore(subscribeImagePreview, getPreviewImageOverride);
+  return useMemo(
+    () => buildWorldImageQuads(doc, imageEntries, previewOverride),
+    [doc, imageEntries, previewOverride],
+  );
 }
 
 export type SketchViewChromeDeps = {
