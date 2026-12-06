@@ -225,3 +225,88 @@ export function resolveFacePlane(
   const res = resolveFacePlaneStatus(doc, built, source);
   return res.ok ? res.plane : null;
 }
+
+function featureDependsOnDirty(
+  feature: Feature,
+  dirtySketches: ReadonlySet<NodeId>,
+  dirtyFeatures: ReadonlySet<NodeId>,
+): boolean {
+  switch (feature.kind) {
+    case 'extrude':
+      return dirtySketches.has(feature.sketchId);
+    case 'cut':
+      return (
+        dirtySketches.has(feature.sketchId) ||
+        feature.targetBodyIds.some((id) => dirtyFeatures.has(id))
+      );
+    case 'revolve':
+      return (
+        dirtySketches.has(feature.sketchId) ||
+        (feature.axis.kind === 'line' &&
+          feature.axis.sketchId !== undefined &&
+          dirtySketches.has(feature.axis.sketchId)) ||
+        (feature.targetBodyIds?.some((id) => dirtyFeatures.has(id)) ?? false)
+      );
+    case 'boolean':
+      return (
+        dirtyFeatures.has(feature.targetBodyId) ||
+        feature.toolBodyIds.some((id) => dirtyFeatures.has(id))
+      );
+    case 'split':
+      return dirtyFeatures.has(feature.bodyId);
+    case 'fillet':
+      return feature.edges.some((e) => dirtyFeatures.has(e.featureId));
+    case 'hole':
+      return (
+        dirtyFeatures.has(feature.face.featureId) ||
+        (feature.targetBodyId !== undefined && dirtyFeatures.has(feature.targetBodyId))
+      );
+    case 'move':
+      return (
+        feature.targetKind === 'solid' && feature.targetIds.some((id) => dirtyFeatures.has(id))
+      );
+  }
+}
+
+/**
+ * Checks whether hosting `sketchId` on a face of `targetFeatureId` would create a direct or
+ * transitive sketch ↔ feature dependency cycle.
+ */
+export function wouldSketchPlaneChangeCreateCycle(
+  doc: ProjectDocument,
+  sketchId: NodeId,
+  targetFeatureId: NodeId,
+): { readonly cycle: true; readonly featureName: string } | { readonly cycle: false } {
+  const dirtySketches = new Set<NodeId>([sketchId]);
+  const dirtyFeatures = new Set<NodeId>();
+  const dirtyFeatureNames = new Map<NodeId, string>();
+  const comp = doc.nodes[doc.activeComponentId];
+  if (comp?.kind !== 'component') return { cycle: false };
+  const active = activeTimelineSlice(comp.features, comp.rollback);
+
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const f of active) {
+      if (f.suppressed || dirtyFeatures.has(f.id)) continue;
+      if (featureDependsOnDirty(f, dirtySketches, dirtyFeatures)) {
+        dirtyFeatures.add(f.id);
+        dirtyFeatureNames.set(f.id, f.name);
+        changed = true;
+      }
+    }
+    for (const node of Object.values(doc.nodes)) {
+      if (node.kind !== 'sketch' || dirtySketches.has(node.id)) continue;
+      const plane = doc.nodes[node.planeId];
+      if (plane?.kind === 'plane' && plane.source.kind === 'face') {
+        if (dirtyFeatures.has(plane.source.featureId)) {
+          dirtySketches.add(node.id);
+          changed = true;
+        }
+      }
+    }
+  }
+
+  const featureName = dirtyFeatureNames.get(targetFeatureId);
+  return featureName !== undefined ? { cycle: true, featureName } : { cycle: false };
+}

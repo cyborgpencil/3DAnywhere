@@ -1,5 +1,5 @@
 import { useRef, type ReactElement } from 'react';
-import type { BasePlaneName } from '@3da/core';
+import type { BasePlaneName, NodeId } from '@3da/core';
 import { useDialogAutoFocus } from '../popups/dialogHooks';
 import type { ViewportSize } from '../shell/layout';
 import { POPUP_LEFT } from '../shell/layout';
@@ -10,52 +10,39 @@ export type SelectedFaceOption =
   | { readonly enabled: true; readonly label: string }
   | { readonly enabled: false; readonly reason: string };
 
+export type PlaneChoiceOption = {
+  readonly id: NodeId;
+  readonly name: string;
+};
+
 export type NewSketchPanelProps = {
   readonly viewport: ViewportSize;
   readonly top: number;
+  readonly title?: string | undefined;
   readonly selectedFace?: SelectedFaceOption | undefined;
+  readonly planes?: readonly PlaneChoiceOption[] | undefined;
   readonly onChooseBasePlane: (plane: BasePlaneName) => void;
   readonly onChooseSelectedFace?: (() => void) | undefined;
+  readonly onChoosePlane?: ((planeId: NodeId) => void) | undefined;
   readonly onCancel: () => void;
 };
 
-/** New sketch popup: base planes XY / XZ / YZ; Use selected face and Add plane stay later. */
-export function NewSketchPanel(props: NewSketchPanelProps): ReactElement {
-  const panelRef = useRef<HTMLDivElement>(null);
-  useDialogAutoFocus(panelRef, { onEscape: props.onCancel });
+function SelectedFaceSection(props: {
+  readonly isChangeMode: boolean;
+  readonly selectedFace: SelectedFaceOption | undefined;
+  readonly planes: readonly PlaneChoiceOption[] | undefined;
+  readonly onChooseSelectedFace: (() => void) | undefined;
+  readonly onChoosePlane: ((planeId: NodeId) => void) | undefined;
+}): ReactElement {
   return (
-    <div
-      ref={panelRef}
-      tabIndex={-1}
-      role="dialog"
-      aria-label="New sketch"
-      className="new-sketch-panel"
-      style={{ left: `${String(POPUP_LEFT)}px`, top: `${String(props.top)}px` }}
-      data-testid="new-sketch-panel"
-    >
-      <h2>New sketch</h2>
-      <div className="new-sketch-panel__sec">BASE PLANE</div>
-      <div className="new-sketch-panel__row">
-        {(['XY', 'XZ', 'YZ'] as const).map((plane) => (
-          <button
-            key={plane}
-            type="button"
-            onClick={() => {
-              props.onChooseBasePlane(plane);
-            }}
-            data-testid={`new-sketch-plane-${plane.toLowerCase()}`}
-          >
-            {plane}
-          </button>
-        ))}
-      </div>
+    <>
       <div className="new-sketch-panel__sec">FACE OR PLANE</div>
       <div className="new-sketch-panel__row">
         <span
           className="btn-tip-slot"
           data-tooltip={
             props.selectedFace?.enabled
-              ? `Sketch on ${props.selectedFace.label} (S)`
+              ? `${props.isChangeMode ? 'Move sketch to' : 'Sketch on'} ${props.selectedFace.label}${props.isChangeMode ? '' : ' (S)'}`
               : `Selected face: ${props.selectedFace?.reason ?? 'pick a planar face'}`
           }
         >
@@ -75,16 +62,78 @@ export function NewSketchPanel(props: NewSketchPanelProps): ReactElement {
           </button>
         </span>
       </div>
+      {props.planes && props.planes.length > 0 && props.onChoosePlane
+        ? props.planes.map((pl) => (
+            <div className="new-sketch-panel__row" key={pl.id}>
+              <button
+                type="button"
+                className="new-sketch-panel__face-btn"
+                data-testid={`new-sketch-plane-node-${pl.id}`}
+                onClick={() => {
+                  props.onChoosePlane?.(pl.id);
+                }}
+              >
+                <span>{pl.name}</span>
+              </button>
+            </div>
+          ))
+        : null}
+    </>
+  );
+}
+
+/** New sketch / Change sketch plane picker: base planes, picked planar face, and existing planes. */
+export function NewSketchPanel(props: NewSketchPanelProps): ReactElement {
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogAutoFocus(panelRef, { onEscape: props.onCancel });
+  const heading = props.title ?? 'New sketch';
+  const isChangeMode = props.title !== undefined;
+  return (
+    <div
+      ref={panelRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-label={heading}
+      className="new-sketch-panel"
+      style={{ left: `${String(POPUP_LEFT)}px`, top: `${String(props.top)}px` }}
+      data-testid="new-sketch-panel"
+    >
+      <h2>{heading}</h2>
+      <div className="new-sketch-panel__sec">BASE PLANE</div>
       <div className="new-sketch-panel__row">
-        <span className="btn-tip-slot" data-tooltip="Add plane: coming later">
-          <button type="button" disabled data-testid="new-sketch-add-plane">
-            Add plane
+        {(['XY', 'XZ', 'YZ'] as const).map((plane) => (
+          <button
+            key={plane}
+            type="button"
+            onClick={() => {
+              props.onChooseBasePlane(plane);
+            }}
+            data-testid={`new-sketch-plane-${plane.toLowerCase()}`}
+          >
+            {plane}
           </button>
-        </span>
+        ))}
       </div>
+      <SelectedFaceSection
+        isChangeMode={isChangeMode}
+        selectedFace={props.selectedFace}
+        planes={props.planes}
+        onChooseSelectedFace={props.onChooseSelectedFace}
+        onChoosePlane={props.onChoosePlane}
+      />
+      {!isChangeMode ? (
+        <div className="new-sketch-panel__row">
+          <span className="btn-tip-slot" data-tooltip="Add plane: coming later">
+            <button type="button" disabled data-testid="new-sketch-add-plane">
+              Add plane
+            </button>
+          </span>
+        </div>
+      ) : null}
       <p className="new-sketch-panel__note">
-        Pick a planar face on a solid or choose a base plane. Add plane (offset / at angle / 3
-        nodes) comes later.
+        {isChangeMode
+          ? 'Click a planar face on a solid or choose a plane to move this sketch.'
+          : 'Pick a planar face on a solid or choose a base plane. Add plane (offset / at angle / 3 nodes) comes later.'}
       </p>
     </div>
   );

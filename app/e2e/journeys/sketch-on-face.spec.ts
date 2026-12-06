@@ -89,4 +89,168 @@ test.describe('Sketch on selected face journey', () => {
     await applyExtrudeAndClose(page);
     await expectTopZ(harness, 19.5);
   });
+
+  test('Change… plane re-pick preserves 2D coords, updates references, and undoes in one step', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse only journey.');
+    test.setTimeout(540_000);
+
+    await page.goto('/');
+    const harness = createHarnessClient(page);
+    const driver = await createInputDriver(page, testInfo);
+    await harness.reset({ deterministicIds: true, withActiveSketch: true });
+    await harness.startKernel();
+
+    // Base box Extrude 1 (10 mm) and Sketch 2 on its top face.
+    await page.getByTestId('rail-tool-sketch.rect').click();
+    await driver.tap({ dx: -60, dy: 40 });
+    await driver.tap({ dx: 60, dy: -40 });
+    await page.getByTestId('tool-popup-apply').click();
+
+    await page.getByTestId('mode-dropdown').click();
+    await page.getByTestId('mode-part').click();
+    await page.getByTestId('rail-part-extrude').click();
+    await waitForKernel(page);
+    await expect(page.getByTestId('extrude-apply')).toBeEnabled();
+    await applyExtrudeAndClose(page);
+    await expectTopZ(harness, 9.5);
+    await expect(page.getByTestId('world-view-canvas')).toBeVisible();
+
+    const faceFilter = page.getByTestId('select-mode-face');
+    await expect(faceFilter).toBeVisible();
+    await faceFilter.click();
+    const canvasBox = await page.getByTestId('world-view-canvas').boundingBox();
+    if (!canvasBox) throw new Error('world-view-canvas missing boundingBox');
+    const cx = canvasBox.x + canvasBox.width / 2;
+    const cy = canvasBox.y + canvasBox.height / 2 - 25;
+    await page.mouse.click(cx, cy);
+    await page.keyboard.press('s');
+
+    const strip = page.getByTestId('sketch-plane-strip');
+    await expect(strip).toContainText('Extrude 1');
+    await expect(strip).toContainText('top face');
+    await expect(page.getByTestId('sketch-plane-change')).toBeEnabled();
+
+    // Draw a rectangle inside Sketch 2 and capture the 1280x720 solid-05 active screenshot.
+    await page.getByTestId('rail-tool-sketch.rect').click();
+    await driver.tap({ dx: -24, dy: 16 });
+    await driver.tap({ dx: 24, dy: -16 });
+    await page.getByTestId('tool-popup-apply').click();
+    await page.screenshot({
+      path: testInfo.outputPath('solid-05-sketch-on-face-active-built.png'),
+    });
+
+    const beforeDoc = await harness.readDocument();
+    const sketchId = beforeDoc.activeSketchId;
+    if (!sketchId) throw new Error('Expected activeSketchId on face sketch');
+    const beforeSketch = beforeDoc.nodes[sketchId];
+    if (beforeSketch?.kind !== 'sketch') throw new Error('Active node is not a sketch');
+    const beforePlaneId = beforeSketch.planeId;
+    const beforeUserPts = Object.entries(beforeSketch.entities)
+      .filter(([, ent]) => ent.kind === 'point' && !ent.reference)
+      .map(
+        ([id, ent]) => [id, ent.kind === 'point' ? { xMm: ent.xMm, yMm: ent.yMm } : null] as const,
+      );
+
+    // Open Change… picker, orbit slightly, and pick another planar face on Extrude 1.
+    await page.getByTestId('sketch-plane-change').click();
+    await expect(page.getByTestId('new-sketch-panel')).toBeVisible();
+    await expect(page.getByTestId('new-sketch-panel')).toContainText('Change sketch plane');
+    await expect(page.getByTestId('new-sketch-add-plane')).toHaveCount(0);
+    await expect(page.getByTestId('new-sketch-use-face')).toBeDisabled();
+    await page.screenshot({ path: testInfo.outputPath('solid-05-change-plane-built.png') });
+
+    await driver.viewOrbit({ dx: 0, dy: 0 }, { dx: 0, dy: -200 });
+    await page.mouse.click(cx, canvasBox.y + canvasBox.height / 2 + 32);
+    const useFaceBtn = page.getByTestId('new-sketch-use-face');
+    await expect(useFaceBtn).toBeEnabled();
+    await expect(useFaceBtn).not.toContainText('top face');
+    await useFaceBtn.click();
+
+    await expect(page.getByTestId('new-sketch-panel')).toHaveCount(0);
+    await expect(strip).toContainText('Extrude 1');
+    await expect(strip).not.toContainText('top face');
+
+    const afterFaceDoc = await harness.readDocument();
+    const afterFaceSketch = afterFaceDoc.nodes[sketchId];
+    if (afterFaceSketch?.kind !== 'sketch') throw new Error('Expected sketch after face change');
+    expect(afterFaceSketch.planeId).not.toBe(beforePlaneId);
+    for (const [id, pt] of beforeUserPts) {
+      const moved = afterFaceSketch.entities[id];
+      expect(moved?.kind === 'point' ? { xMm: moved.xMm, yMm: moved.yMm } : null).toEqual(pt);
+    }
+
+    // 1-step Undo restores Extrude 1 · top face.
+    await page.keyboard.press('Control+z');
+    await expect(strip).toContainText('top face');
+
+    // Change… -> base plane XZ clears face strip, preserves 2D coords, and undoes in 1 step.
+    await page.getByTestId('sketch-plane-change').click();
+    await page.getByTestId('new-sketch-plane-xz').click();
+    await expect(page.getByTestId('new-sketch-panel')).toHaveCount(0);
+    await expect(page.getByTestId('sketch-plane-strip')).toHaveCount(0);
+    await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
+
+    const afterBaseDoc = await harness.readDocument();
+    const afterBaseSketch = afterBaseDoc.nodes[sketchId];
+    if (afterBaseSketch?.kind !== 'sketch') throw new Error('Expected sketch after base change');
+    for (const [id, pt] of beforeUserPts) {
+      const moved = afterBaseSketch.entities[id];
+      expect(moved?.kind === 'point' ? { xMm: moved.xMm, yMm: moved.yMm } : null).toEqual(pt);
+    }
+
+    await page.keyboard.press('Control+z');
+    await expect(page.getByTestId('sketch-plane-strip')).toContainText('top face');
+  });
+
+  test('inner-screen touch Change… meets 44 px target, moves to base plane, and undoes', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'inner-screen-touch', 'Inner-screen touch smoke.');
+    test.setTimeout(540_000);
+
+    await page.goto('/');
+    const harness = createHarnessClient(page);
+    const driver = await createInputDriver(page, testInfo);
+    await harness.reset({ deterministicIds: true, withActiveSketch: true });
+    await harness.startKernel();
+
+    await page.getByTestId('rail-tool-sketch.rect').tap();
+    await driver.tap({ dx: -60, dy: 40 });
+    await driver.tap({ dx: 60, dy: -40 });
+    await page.getByTestId('tool-popup-apply').tap();
+
+    await page.getByTestId('mode-dropdown').tap();
+    await page.getByTestId('mode-part').tap();
+    await page.getByTestId('rail-part-extrude').tap();
+    await waitForKernel(page);
+    await expect(page.getByTestId('extrude-apply')).toBeEnabled();
+    await page.getByTestId('extrude-apply').tap();
+    await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+    await expectTopZ(harness, 9.5);
+    await expect(page.getByTestId('world-view-canvas')).toBeVisible();
+
+    const faceFilter = page.getByTestId('select-mode-face');
+    await expect(faceFilter).toBeVisible();
+    await faceFilter.tap();
+    await driver.tap({ dx: 0, dy: -25 });
+    await page.getByTestId('bottom-tab-add').tap();
+    await expect(page.getByTestId('new-sketch-use-face')).toBeEnabled();
+    await page.getByTestId('new-sketch-use-face').tap();
+
+    const strip = page.getByTestId('sketch-plane-strip');
+    await expect(strip).toContainText('Extrude 1');
+    const changeBtn = page.getByTestId('sketch-plane-change');
+    const box = await changeBtn.boundingBox();
+    expect(box && box.height >= 44).toBe(true);
+
+    await changeBtn.tap();
+    await expect(page.getByTestId('new-sketch-panel')).toContainText('Change sketch plane');
+    await page.getByTestId('new-sketch-plane-xz').tap();
+    await expect(page.getByTestId('sketch-plane-strip')).toHaveCount(0);
+
+    await page.getByTestId('rail-undo').tap();
+    await expect(page.getByTestId('sketch-plane-strip')).toContainText('Extrude 1');
+  });
 });

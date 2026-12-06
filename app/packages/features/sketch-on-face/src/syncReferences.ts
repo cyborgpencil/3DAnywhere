@@ -1,5 +1,6 @@
 import {
   getSketchNode,
+  isFaceOutlineReference,
   syncSketchReferencesCommand,
   type Command,
   type IdGenerator,
@@ -37,24 +38,47 @@ function findFeatureName(doc: ProjectDocument, featureId: NodeId): string {
   return featureId;
 }
 
-function buildTrialSketchAfterSync(
+/** Applies `syncSketchReferencesCommand` semantics to a trial `SketchNode` in memory. */
+export function applySyncToTrialSketch(
   sketch: SketchNode,
   points: readonly SketchPointEntity[],
   lines: readonly SketchLineEntity[],
 ): SketchNode {
   const nextIds = new Set<NodeId>([...points.map((p) => p.id), ...lines.map((l) => l.id)]);
+  const removedIds = new Set<NodeId>();
   const entities: Record<NodeId, SketchEntity> = {};
   for (const [id, ent] of Object.entries(sketch.entities)) {
-    if (ent.reference !== true || nextIds.has(id)) {
-      entities[id] = ent;
+    if (isFaceOutlineReference(ent) && !nextIds.has(id)) {
+      removedIds.add(id);
+      continue;
+    }
+    entities[id] = ent;
+  }
+  for (const pt of points) {
+    entities[pt.id] = { ...pt, construction: false, reference: true };
+  }
+  for (const ln of lines) {
+    entities[ln.id] = { ...ln, construction: false, reference: true };
+  }
+  if (removedIds.size === 0) {
+    return { ...sketch, entities };
+  }
+  const dimensions: SketchNode['dimensions'] = {};
+  for (const [id, dim] of Object.entries(sketch.dimensions)) {
+    if (!dim.entityIds.some((eid) => removedIds.has(eid))) {
+      (dimensions as Record<NodeId, unknown>)[id] = dim;
     }
   }
-  for (const pt of points) entities[pt.id] = pt;
-  for (const ln of lines) entities[ln.id] = ln;
-  return { ...sketch, entities };
+  const constraints: SketchNode['constraints'] = {};
+  for (const [id, con] of Object.entries(sketch.constraints)) {
+    if (!con.entityIds.some((eid) => removedIds.has(eid))) {
+      (constraints as Record<NodeId, unknown>)[id] = con;
+    }
+  }
+  return { ...sketch, entities, dimensions, constraints };
 }
 
-function hasNonReferenceConstraints(sketch: SketchNode): boolean {
+export function hasNonReferenceConstraints(sketch: SketchNode): boolean {
   const hasUserEntity = Object.values(sketch.entities).some((ent) => ent.reference !== true);
   if (!hasUserEntity) return false;
   return Object.keys(sketch.constraints).length > 0 || Object.keys(sketch.dimensions).length > 0;
@@ -68,7 +92,7 @@ function buildSyncCommands(
 ): Command[] {
   const commands: Command[] = [syncSketchReferencesCommand(sketch.id, points, lines)];
   if (solver && hasNonReferenceConstraints(sketch)) {
-    const trialSketch = buildTrialSketchAfterSync(sketch, points, lines);
+    const trialSketch = applySyncToTrialSketch(sketch, points, lines);
     const solved = solver.solve(trialSketch);
     if (solved.ok) {
       commands.push(...buildApplySolveCommands(trialSketch, solved));

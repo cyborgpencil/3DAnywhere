@@ -34,7 +34,7 @@ function renderSketchPlaneBar(props: SketchFaceChromeProps): ReactElement {
     return (
       <div className="sketch-plane-error" role="status" data-testid="sketch-plane-error">
         <span className="sketch-plane-error__msg">{props.errorMessage}</span>
-        <span className="btn-tip-slot" data-tooltip="Change plane comes in a follow-up">
+        <span className="btn-tip-slot" data-tooltip="Change sketch plane">
           <button
             type="button"
             className="sketch-plane-strip__btn"
@@ -61,7 +61,7 @@ function renderSketchPlaneBar(props: SketchFaceChromeProps): ReactElement {
       >
         Look at plane
       </button>
-      <span className="btn-tip-slot" data-tooltip="Change plane comes in a follow-up">
+      <span className="btn-tip-slot" data-tooltip="Change sketch plane">
         <button
           type="button"
           className="sketch-plane-strip__btn"

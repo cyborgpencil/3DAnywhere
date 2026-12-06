@@ -32,6 +32,8 @@ export function translatePlaneCommand(planeId: NodeId, deltaMm: Vec3Mm): Command
 export function setSketchPlaneCommand(sketchId: NodeId, planeId: NodeId): Command {
   return createCommand('sketch.setPlane', 'Set sketch plane', (draft) => {
     requireNode(draft, planeId, 'plane');
-    requireNode(draft, sketchId, 'sketch').planeId = planeId;
+    const sketch = requireNode(draft, sketchId, 'sketch');
+    if (sketch.planeId === planeId) return;
+    sketch.planeId = planeId;
   });
 }

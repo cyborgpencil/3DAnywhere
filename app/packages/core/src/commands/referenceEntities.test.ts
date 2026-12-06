@@ -11,6 +11,7 @@ import {
   isReferenceEntity,
   mergeSketchPointsCommand,
   setEntityConstructionCommand,
+  setSketchPlaneCommand,
   syncSketchReferencesCommand,
   type SketchLineEntity,
   type SketchPointEntity,
@@ -91,5 +92,30 @@ describe('reference sketch entities', () => {
       xMm: 35,
       reference: true,
     });
+  });
+
+  it('setSketchPlaneCommand switches planeId while preserving 2D coordinates and undoes cleanly', () => {
+    const { store } = seedSketchWithRef();
+    const doc0 = store.getDocument();
+    const xyId = findBasePlaneId(doc0, 'XY') ?? '';
+    const xzId = findBasePlaneId(doc0, 'XZ') ?? '';
+    expect(getSketchNode(doc0, 'sk-1')?.planeId).toBe(xyId);
+
+    // No-op when already on XY.
+    expect(store.dispatch(setSketchPlaneCommand('sk-1', xyId))).toBe(false);
+
+    // Switch XY -> XZ: planeId updates, 2D coordinates stay intact.
+    expect(store.dispatch(setSketchPlaneCommand('sk-1', xzId))).toBe(true);
+    const switched = getSketchNode(store.getDocument(), 'sk-1');
+    expect(switched?.planeId).toBe(xzId);
+    expect(switched?.entities['up-1']).toMatchObject({ xMm: 5, yMm: 5 });
+
+    // Undo / Redo round trip.
+    expect(store.undo()).toBe('document');
+    expect(getSketchNode(store.getDocument(), 'sk-1')?.planeId).toBe(xyId);
+    expect(store.redo()).toBe('document');
+    expect(getSketchNode(store.getDocument(), 'sk-1')?.planeId).toBe(xzId);
+
+    expect(() => store.dispatch(setSketchPlaneCommand('sk-1', 'missing-plane'))).toThrow();
   });
 });

@@ -1,18 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addFeatureCommand,
+  addSketchDimensionCommand,
+  addSketchEntityCommand,
   createDocument,
+  createDocumentStore,
+  findBasePlaneId,
+  getSketchNode,
   type CutFeature,
   type ExtrudeFeature,
   type MoveFeature,
   type ProjectDocument,
+  type SketchLineEntity,
+  type SketchPointEntity,
 } from '@3da/core';
+import { createFakeSolver, type SketchSolver } from '@3da/sketch';
 import {
   buildCreateSketchOnFaceCommands,
   evaluateSelectedFaceForSketch,
   extractFaceBoundarySegments,
   matchPickedFace,
+  planChangeSketchPlane,
   resolveFacePlane,
   resolveFacePlaneStatus,
+  wouldSketchPlaneChangeCreateCycle,
   type BuiltFaceResults,
   type FacePlane,
   type PickedSolidMesh,
@@ -301,5 +312,336 @@ describe('sketch-on-face feature helpers', () => {
 
     // Boundary segments on the quad face return 4 perimeter edges.
     expect(extractFaceBoundarySegments(cutSolid, 7)).toHaveLength(4);
+  });
+});
+
+describe('SP2: Change sketch plane (re-seat, sync references/projections, cycle & conflict guard)', () => {
+  const SIDE_RIGHT: FacePlane = {
+    originMm: { x: 40, y: 0, z: 0 },
+    normal: { x: 1, y: 0, z: 0 },
+    xAxis: { x: 0, y: 1, z: 0 },
+  };
+
+  function seedBoxWithFaceSketch() {
+    let seq = 0;
+    const nextId = () => `sp2-${String(++seq)}`;
+    const store = createDocumentStore(createDocument());
+    const ex1: ExtrudeFeature = {
+      id: 'ex-1',
+      name: 'Extrude 1',
+      suppressed: false,
+      kind: 'extrude',
+      sketchId: 'sk-1',
+      profileId: null,
+      distanceMm: 10,
+      direction: 'positive',
+    };
+    store.dispatch(addFeatureCommand(store.getDocument().activeComponentId, ex1));
+
+    const created = buildCreateSketchOnFaceCommands(
+      store.getDocument(),
+      {
+        ok: true,
+        label: 'Extrude 1 · top face',
+        featureId: 'ex-1',
+        role: 'cap:end',
+        plane: TOP_PLANE,
+      },
+      nextId,
+      [
+        { a: { x: 0, y: 0, z: 10 }, b: { x: 40, y: 0, z: 10 } },
+        { a: { x: 40, y: 0, z: 10 }, b: { x: 40, y: 30, z: 10 } },
+        { a: { x: 40, y: 30, z: 10 }, b: { x: 0, y: 30, z: 10 } },
+        { a: { x: 0, y: 30, z: 10 }, b: { x: 0, y: 0, z: 10 } },
+      ],
+    );
+    const up0: SketchPointEntity = { id: 'u0', kind: 'point', xMm: 8, yMm: 6, construction: false };
+    const up1: SketchPointEntity = {
+      id: 'u1',
+      kind: 'point',
+      xMm: 22,
+      yMm: 6,
+      construction: false,
+    };
+    const ul0: SketchLineEntity = {
+      id: 'ul0',
+      kind: 'line',
+      startPointId: 'u0',
+      endPointId: 'u1',
+      construction: false,
+    };
+    store.dispatchBatch('Create face sketch + user line', [
+      ...created.commands,
+      addSketchEntityCommand(created.sketchId, up0),
+      addSketchEntityCommand(created.sketchId, up1),
+      addSketchEntityCommand(created.sketchId, ul0),
+    ]);
+    return { store, sketchId: created.sketchId, oldPlaneId: created.planeId, nextId };
+  }
+
+  it('detects direct and transitive dependency cycles cleanly', () => {
+    const { store, sketchId } = seedBoxWithFaceSketch();
+    const ex2: ExtrudeFeature = {
+      id: 'ex-2',
+      name: 'Extrude 2',
+      suppressed: false,
+      kind: 'extrude',
+      sketchId,
+      profileId: null,
+      distanceMm: 5,
+      direction: 'positive',
+    };
+    store.dispatch(addFeatureCommand(store.getDocument().activeComponentId, ex2));
+    let seq = 0;
+    const sk3 = buildCreateSketchOnFaceCommands(
+      store.getDocument(),
+      {
+        ok: true,
+        label: 'Extrude 2 · top face',
+        featureId: 'ex-2',
+        role: 'cap:end',
+        plane: TOP_PLANE,
+      },
+      () => `c-${String(++seq)}`,
+    );
+    const ex3: ExtrudeFeature = {
+      id: 'ex-3',
+      name: 'Extrude 3',
+      suppressed: false,
+      kind: 'extrude',
+      sketchId: sk3.sketchId,
+      profileId: null,
+      distanceMm: 5,
+      direction: 'positive',
+    };
+    store.dispatchBatch('Downstream chain', [
+      ...sk3.commands,
+      addFeatureCommand(store.getDocument().activeComponentId, ex3),
+    ]);
+
+    const doc = store.getDocument();
+    expect(wouldSketchPlaneChangeCreateCycle(doc, sketchId, 'ex-2')).toEqual({
+      cycle: true,
+      featureName: 'Extrude 2',
+    });
+    expect(wouldSketchPlaneChangeCreateCycle(doc, sketchId, 'ex-3')).toEqual({
+      cycle: true,
+      featureName: 'Extrude 3',
+    });
+    expect(wouldSketchPlaneChangeCreateCycle(doc, sketchId, 'ex-1')).toEqual({ cycle: false });
+  });
+
+  it('re-seats a sketch from one face to another, keeps 2D coordinates, rebuilds references, and undoes in one step', () => {
+    const { store, sketchId, oldPlaneId, nextId } = seedBoxWithFaceSketch();
+    const doc = store.getDocument();
+    const sideSegments = [
+      { a: { x: 40, y: 0, z: 0 }, b: { x: 40, y: 30, z: 0 } },
+      { a: { x: 40, y: 30, z: 0 }, b: { x: 40, y: 30, z: 10 } },
+      { a: { x: 40, y: 30, z: 10 }, b: { x: 40, y: 0, z: 10 } },
+      { a: { x: 40, y: 0, z: 10 }, b: { x: 40, y: 0, z: 0 } },
+    ];
+    const plan = planChangeSketchPlane({
+      doc,
+      sketchId,
+      target: {
+        kind: 'face',
+        evaluation: {
+          ok: true,
+          label: 'Extrude 1 · right face',
+          featureId: 'ex-1',
+          role: 'side:e-right',
+          plane: SIDE_RIGHT,
+        },
+        worldSegments: sideSegments,
+      },
+      built: null,
+      solids: [],
+      nextId,
+      solver: createFakeSolver(),
+    });
+    expect(plan.ok).toBe(true);
+    if (!plan.ok) return;
+
+    store.dispatchBatch('Change sketch plane', [...plan.commands]);
+    const nextSketch = getSketchNode(store.getDocument(), sketchId);
+    expect(nextSketch?.planeId).toBe(plan.targetPlaneId);
+    expect(nextSketch?.planeId).not.toBe(oldPlaneId);
+    // User line kept exact 2D coordinates.
+    expect(nextSketch?.entities['u0']).toMatchObject({ xMm: 8, yMm: 6 });
+    expect(nextSketch?.entities['u1']).toMatchObject({ xMm: 22, yMm: 6 });
+    // Reference outline rebuilt to side face extents (30 x 10 in local plane coords).
+    const refXs = Object.values(nextSketch?.entities ?? {})
+      .filter((e): e is SketchPointEntity => e.kind === 'point' && e.reference === true)
+      .map((p) => p.xMm);
+    expect(Math.max(...refXs)).toBeCloseTo(30, 3);
+
+    // One undo step restores original plane and top-face outline.
+    expect(store.undo()).toBe('document');
+    const undone = getSketchNode(store.getDocument(), sketchId);
+    expect(undone?.planeId).toBe(oldPlaneId);
+    const undoneXs = Object.values(undone?.entities ?? {})
+      .filter((e): e is SketchPointEntity => e.kind === 'point' && e.reference === true)
+      .map((p) => p.xMm);
+    expect(Math.max(...undoneXs)).toBeCloseTo(40, 3);
+  });
+
+  it('re-seats to a base plane clearing face references and resyncs linked projections', () => {
+    const { store, sketchId, nextId } = seedBoxWithFaceSketch();
+    const ref = { featureId: 'ex-1', roleA: 'cap:end', roleB: 'side:e-bot' };
+    const lp0: SketchPointEntity = {
+      id: 'lp0',
+      kind: 'point',
+      xMm: 0,
+      yMm: 0,
+      construction: false,
+      reference: true,
+      projectedFrom: { ref },
+    };
+    const lp1: SketchPointEntity = {
+      id: 'lp1',
+      kind: 'point',
+      xMm: 40,
+      yMm: 0,
+      construction: false,
+      reference: true,
+      projectedFrom: { ref },
+    };
+    const ll0: SketchLineEntity = {
+      id: 'll0',
+      kind: 'line',
+      startPointId: 'lp0',
+      endPointId: 'lp1',
+      construction: false,
+      reference: true,
+      projectedFrom: { ref },
+    };
+    store.dispatchBatch('Add linked projection', [
+      addSketchEntityCommand(sketchId, lp0),
+      addSketchEntityCommand(sketchId, lp1),
+      addSketchEntityCommand(sketchId, ll0),
+    ]);
+
+    const doc = store.getDocument();
+    const xzId = findBasePlaneId(doc, 'XZ') ?? '';
+    const solidWithRightSide: PickedSolidMesh = {
+      handleId: 'h1',
+      featureId: 'ex-1',
+      mesh: {
+        positionsMm: new Float32Array(0),
+        indices: new Uint32Array(0),
+        triangleCount: 0,
+        edgePositionsMm: new Float32Array([0, 0, 10, 40, 0, 10]),
+        edgeGroups: [{ start: 0, count: 2, edgeId: 1, ref }],
+      } as PickedSolidMesh['mesh'],
+    };
+    const plan = planChangeSketchPlane({
+      doc,
+      sketchId,
+      target: { kind: 'plane', planeId: xzId },
+      built: null,
+      solids: [solidWithRightSide],
+      nextId,
+      solver: createFakeSolver(),
+    });
+    expect(plan.ok).toBe(true);
+    if (!plan.ok) return;
+    store.dispatchBatch('Change sketch plane', [...plan.commands]);
+
+    const after = getSketchNode(store.getDocument(), sketchId);
+    expect(after?.planeId).toBe(xzId);
+    // Face-outline references (non-projectedFrom) were cleared, while linked projection synced onto XZ (z=10 -> y=10 or -10).
+    expect(
+      Object.values(after?.entities ?? {}).some(
+        (e) => e.reference === true && !('projectedFrom' in e && e.projectedFrom),
+      ),
+    ).toBe(false);
+    const syncedPt = after?.entities['lp0'];
+    expect(syncedPt?.kind === 'point' && Math.abs(syncedPt.yMm)).toBeCloseTo(10, 3);
+  });
+
+  it('refuses plane change cleanly when solver finds sketch over-constrained or target creates a cycle', () => {
+    const { store, sketchId, oldPlaneId, nextId } = seedBoxWithFaceSketch();
+    store.dispatch(
+      addSketchDimensionCommand(sketchId, {
+        id: 'dim-block',
+        kind: 'distance',
+        entityIds: ['u0', 'u1'],
+        value: 14,
+        locked: true,
+        reference: false,
+        labelOffsetMm: { x: 0, y: 0 },
+      }),
+    );
+    const doc = store.getDocument();
+    const blockingSolver: SketchSolver = {
+      solve: () => ({
+        status: 'over-constrained',
+        ok: false,
+        dof: 0,
+        positions: {},
+        conflicts: [{ id: 'u0', source: 'constraint', reason: 'Over-constrained', relatedIds: [] }],
+        redundantIds: [],
+        blockerIds: ['dim-missing'],
+      }),
+    };
+    const blocked = planChangeSketchPlane({
+      doc,
+      sketchId,
+      target: {
+        kind: 'face',
+        evaluation: {
+          ok: true,
+          label: 'Extrude 1 · right face',
+          featureId: 'ex-1',
+          role: 'side:e-right',
+          plane: SIDE_RIGHT,
+        },
+      },
+      built: null,
+      solids: [],
+      nextId,
+      solver: blockingSolver,
+    });
+    expect(blocked.ok).toBe(false);
+    if (!blocked.ok) {
+      expect(blocked.reason).toBe('over-constrained');
+    }
+    expect(getSketchNode(store.getDocument(), sketchId)?.planeId).toBe(oldPlaneId);
+
+    // Cycle target leaves document unchanged.
+    store.dispatch(
+      addFeatureCommand(store.getDocument().activeComponentId, {
+        id: 'ex-2',
+        name: 'Extrude 2',
+        suppressed: false,
+        kind: 'extrude',
+        sketchId,
+        profileId: null,
+        distanceMm: 5,
+        direction: 'positive',
+      }),
+    );
+    const cyc = planChangeSketchPlane({
+      doc: store.getDocument(),
+      sketchId,
+      target: {
+        kind: 'face',
+        evaluation: {
+          ok: true,
+          label: 'Extrude 2 · top face',
+          featureId: 'ex-2',
+          role: 'cap:end',
+          plane: TOP_PLANE,
+        },
+      },
+      built: null,
+      solids: [],
+      nextId,
+    });
+    expect(cyc.ok).toBe(false);
+    if (!cyc.ok) {
+      expect(cyc.reason).toBe('cycle');
+      expect(cyc.message).toContain('Extrude 2');
+    }
   });
 });

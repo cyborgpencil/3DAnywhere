@@ -101,6 +101,7 @@ function overlayCommandHandlers(
     readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
     readonly onExtrudeShortcut: () => void;
     readonly onSketchOnFace: () => boolean;
+    readonly onChangePlaneTap?: ((event: ToolEvent) => boolean) | undefined;
     readonly uiState: ReturnType<typeof useUiOverlayState>;
     readonly pad: ReturnType<typeof useNumberPadControls>;
     readonly step2: ReturnType<typeof useStep2Controller>;
@@ -159,6 +160,7 @@ function overlayCommandHandlers(
     onDesktopAction: (action: Parameters<typeof runDesktopAction>[1]) =>
       runDesktopAction(desktop, action),
     onAuxTap: (event: ToolEvent) =>
+      (input.onChangePlaneTap?.(event) ?? false) ||
       aux.onTap(event) ||
       move.onTap(event) ||
       (uiState.openMenu === 'none' && (input.artwork?.onTap(event) ?? false)),
@@ -191,6 +193,7 @@ type OverlayActionInput = {
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly onExtrudeShortcut: () => void;
   readonly onSketchOnFace: () => boolean;
+  readonly onChangePlaneTap?: ((event: ToolEvent) => boolean) | undefined;
   readonly uiState: ReturnType<typeof useUiOverlayState>;
   readonly pad: ReturnType<typeof useNumberPadControls>;
   readonly step2: ReturnType<typeof useStep2Controller>;

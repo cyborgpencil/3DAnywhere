@@ -22,7 +22,6 @@ import type {
   OpenMenuKind,
   ProjectedFaceSegment,
   ReferenceChipState,
-  SelectedFaceOption,
   UpdatedChipState,
 } from '@3da/ui';
 import {
@@ -45,6 +44,7 @@ import type { BodyMeshView } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
 import { projectSketchToCanvas } from '../sketchProjection';
 import { createSketchOnFace, lookAtActiveSketch } from '../sketchViewCubeHandlers';
+import { useChangeSketchPlane } from './useChangeSketchPlane';
 
 export type SketchOnFaceDeps = {
   readonly runtime: AppRuntime;
@@ -57,6 +57,10 @@ export type SketchOnFaceDeps = {
   readonly built: RebuildResult | null;
   readonly builtMeshes: readonly BodyMeshView[];
   readonly selectedSolids: readonly ModelSelectionRef[];
+  readonly setSelectedSolids: (
+    updater: (prev: readonly ModelSelectionRef[]) => readonly ModelSelectionRef[],
+  ) => void;
+  readonly openMenu: OpenMenuKind;
   readonly setOpenMenu: (menu: OpenMenuKind) => void;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
 };
@@ -319,9 +323,7 @@ export function useSketchOnFace(deps: SketchOnFaceDeps) {
     [doc, built, builtMeshes, selectedSolids],
   );
 
-  const selectedFaceOption: SelectedFaceOption = selectedFaceEval.ok
-    ? { enabled: true, label: selectedFaceEval.label }
-    : { enabled: false, reason: selectedFaceEval.reason };
+  const changePlane = useChangeSketchPlane(buildChangeSketchPlaneArgs(deps, selectedFaceEval));
 
   useSyncFaceReferences(runtime, doc, built, builtMeshes, onReferencesUpdated);
 
@@ -342,22 +344,13 @@ export function useSketchOnFace(deps: SketchOnFaceDeps) {
   }, [builtMeshes, runtime, selectedFaceEval, setOpenMenu, showToast]);
 
   const activeFaceChrome = useMemo(() => computeActiveFaceChrome(deps), [deps]);
-
-  const hasFaceSelection =
-    deps.uiMode === 'part' &&
-    !deps.extrudeOpen &&
-    selectedSolids.some((item) => item.kind === 'face');
-
-  const contextMenuOption: CanvasContextActions['sketchOnFace'] = hasFaceSelection
-    ? {
-        enabled: selectedFaceEval.ok,
-        reason: selectedFaceEval.ok ? undefined : selectedFaceEval.reason,
-        onSketchOnFace: () => {
-          onCreateSketchOnFace();
-        },
-      }
-    : undefined;
-
+  const contextMenuOption = buildFaceContextMenuOption(
+    deps.uiMode,
+    deps.extrudeOpen,
+    selectedSolids,
+    selectedFaceEval,
+    onCreateSketchOnFace,
+  );
   const updatedChip = useMemo(
     () =>
       computeUpdatedChip({
@@ -369,28 +362,85 @@ export function useSketchOnFace(deps: SketchOnFaceDeps) {
       }),
     [activeFaceChrome?.referenceStatus, deps.camera, deps.viewport, doc, updatedNotice],
   );
-
-  const faceChrome: ReactElement | null = activeFaceChrome
-    ? createElement(LazySketchFaceChrome, {
-        sourceLabel: activeFaceChrome.sourceLabel,
-        outlineSegments: activeFaceChrome.outlineSegments,
-        errorMessage: activeFaceChrome.errorMessage,
-        referenceChip: activeFaceChrome.referenceChip,
-        updatedChip,
-        onLookAtPlane: () => {
-          lookAtActiveSketch(runtime);
-        },
-      })
-    : null;
-
+  const faceChrome = buildFaceChromeElement(
+    activeFaceChrome,
+    updatedChip,
+    runtime,
+    changePlane.onStartChangePlane,
+  );
   return {
-    selectedFaceOption,
+    selectedFaceOption: changePlane.selectedFaceOption,
+    existingPlanes: changePlane.existingPlanes,
     onCreateSketchOnFace,
+    onChangeSketchBasePlane: changePlane.onChangeSketchBasePlane,
+    onChangeSketchOnFace: changePlane.onChangeSketchOnFace,
+    onChangeSketchPlane: changePlane.onChangeSketchPlane,
+    onTap: changePlane.onTap,
+    changePlaneHint: changePlane.changePlaneHint,
     contextMenuOption,
     faceChrome,
     facePlaneError: activeFaceChrome?.errorMessage ?? null,
     referenceBroken: activeFaceChrome?.referenceStatus === 'fixed-copy',
   };
+}
+
+function buildChangeSketchPlaneArgs(
+  deps: SketchOnFaceDeps,
+  selectedFaceEval: ReturnType<typeof evaluateSelectedFaceForSketch>,
+) {
+  return {
+    runtime: deps.runtime,
+    doc: deps.doc,
+    camera: deps.camera,
+    viewport: deps.viewport,
+    uiMode: deps.uiMode,
+    openMenu: deps.openMenu,
+    setOpenMenu: deps.setOpenMenu,
+    built: deps.built,
+    builtMeshes: deps.builtMeshes,
+    selectedFaceEval,
+    setSelectedSolids: deps.setSelectedSolids,
+    showToast: deps.showToast,
+  };
+}
+
+function buildFaceContextMenuOption(
+  uiMode: 'sketch' | 'part',
+  extrudeOpen: boolean,
+  selectedSolids: readonly ModelSelectionRef[],
+  selectedFaceEval: ReturnType<typeof evaluateSelectedFaceForSketch>,
+  onCreateSketchOnFace: () => boolean,
+): CanvasContextActions['sketchOnFace'] {
+  if (uiMode !== 'part' || extrudeOpen || !selectedSolids.some((item) => item.kind === 'face')) {
+    return undefined;
+  }
+  return {
+    enabled: selectedFaceEval.ok,
+    reason: selectedFaceEval.ok ? undefined : selectedFaceEval.reason,
+    onSketchOnFace: () => {
+      onCreateSketchOnFace();
+    },
+  };
+}
+
+function buildFaceChromeElement(
+  activeFaceChrome: ReturnType<typeof computeActiveFaceChrome>,
+  updatedChip: UpdatedChipState | null,
+  runtime: AppRuntime,
+  onChangePlane: () => void,
+): ReactElement | null {
+  if (!activeFaceChrome) return null;
+  return createElement(LazySketchFaceChrome, {
+    sourceLabel: activeFaceChrome.sourceLabel,
+    outlineSegments: activeFaceChrome.outlineSegments,
+    errorMessage: activeFaceChrome.errorMessage,
+    referenceChip: activeFaceChrome.referenceChip,
+    updatedChip,
+    onLookAtPlane: () => {
+      lookAtActiveSketch(runtime);
+    },
+    onChangePlane,
+  });
 }
 
 /** Timeline features live on their component, not in `doc.nodes`; fall back to the id. */

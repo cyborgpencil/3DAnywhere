@@ -14,6 +14,7 @@ export {
 export {
   NewSketchPanel,
   type NewSketchPanelProps,
+  type PlaneChoiceOption,
   type SelectedFaceOption,
 } from './NewSketchPanel';
 export {

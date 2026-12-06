@@ -10,6 +10,7 @@ import type {
 import {
   ViewCubeCluster,
   type OpenMenuKind,
+  type PlaneChoiceOption,
   type SelectedFaceOption,
   type ViewCubeFace,
   type ViewToolsProps,
@@ -78,9 +79,14 @@ function renderViewChrome(deps: {
   readonly viewport: { readonly width: number; readonly height: number };
   readonly viewTools: ViewToolsProps;
   readonly newSketchOpen: boolean;
+  readonly changePlaneOpen?: boolean | undefined;
   readonly selectedFace?: SelectedFaceOption | undefined;
+  readonly existingPlanes?: readonly PlaneChoiceOption[] | undefined;
   readonly onCreateSketchOnPlane: (plane: 'XY' | 'XZ' | 'YZ') => void;
   readonly onCreateSketchOnFace?: (() => void) | undefined;
+  readonly onChangeSketchBasePlane?: ((plane: 'XY' | 'XZ' | 'YZ') => void) | undefined;
+  readonly onChangeSketchOnFace?: (() => void) | undefined;
+  readonly onChangeSketchPlane?: ((planeId: NodeId) => void) | undefined;
   readonly onCloseNewSketch: () => void;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
   readonly cubeDragCameraRef: { current: CameraState | null };
@@ -112,13 +118,22 @@ function renderViewChrome(deps: {
           cubeDragCameraRef.current = null;
         }}
       />
-      {deps.newSketchOpen ? (
+      {deps.newSketchOpen || deps.changePlaneOpen ? (
         <LazyNewSketchPanel
           viewport={deps.viewport}
           top={96}
+          title={deps.changePlaneOpen ? 'Change sketch plane' : undefined}
           selectedFace={deps.selectedFace}
-          onChooseBasePlane={deps.onCreateSketchOnPlane}
-          onChooseSelectedFace={deps.onCreateSketchOnFace}
+          planes={deps.changePlaneOpen ? deps.existingPlanes : undefined}
+          onChooseBasePlane={
+            deps.changePlaneOpen
+              ? (deps.onChangeSketchBasePlane ?? deps.onCreateSketchOnPlane)
+              : deps.onCreateSketchOnPlane
+          }
+          onChooseSelectedFace={
+            deps.changePlaneOpen ? deps.onChangeSketchOnFace : deps.onCreateSketchOnFace
+          }
+          onChoosePlane={deps.changePlaneOpen ? deps.onChangeSketchPlane : undefined}
           onCancel={deps.onCloseNewSketch}
         />
       ) : null}
@@ -167,9 +182,14 @@ export type SketchViewChromeDeps = {
   readonly viewMode: 'sketch' | '3d-view';
   readonly uiMode?: 'sketch' | 'part' | undefined;
   readonly newSketchOpen: boolean;
+  readonly changePlaneOpen?: boolean | undefined;
   readonly selectedFace?: SelectedFaceOption | undefined;
+  readonly existingPlanes?: readonly PlaneChoiceOption[] | undefined;
   readonly onCreateSketchOnPlane: (plane: 'XY' | 'XZ' | 'YZ') => void;
   readonly onCreateSketchOnFace?: (() => void) | undefined;
+  readonly onChangeSketchBasePlane?: ((plane: 'XY' | 'XZ' | 'YZ') => void) | undefined;
+  readonly onChangeSketchOnFace?: (() => void) | undefined;
+  readonly onChangeSketchPlane?: ((planeId: NodeId) => void) | undefined;
   readonly onCloseNewSketch: () => void;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly solids?: readonly WorldSolidMesh[] | undefined;
@@ -232,9 +252,14 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
     viewport,
     viewTools,
     newSketchOpen: deps.newSketchOpen,
+    changePlaneOpen: deps.changePlaneOpen,
     selectedFace: deps.selectedFace,
+    existingPlanes: deps.existingPlanes,
     onCreateSketchOnPlane: deps.onCreateSketchOnPlane,
     onCreateSketchOnFace: deps.onCreateSketchOnFace,
+    onChangeSketchBasePlane: deps.onChangeSketchBasePlane,
+    onChangeSketchOnFace: deps.onChangeSketchOnFace,
+    onChangeSketchPlane: deps.onChangeSketchPlane,
     onCloseNewSketch: deps.onCloseNewSketch,
     onButtonHint: deps.onButtonHint,
     cubeDragCameraRef,
@@ -269,8 +294,8 @@ function renderWorldUnderlay(
   return (
     <>
       <LazyWorldViewCanvas
-        visible={deps.viewMode === '3d-view'}
-        preloadNow={deps.uiMode === 'part'}
+        visible={deps.viewMode === '3d-view' || Boolean(deps.changePlaneOpen)}
+        preloadNow={deps.uiMode === 'part' || Boolean(deps.changePlaneOpen)}
         camera={camera}
         viewport={viewport}
         frame={model.renderFrame}
@@ -280,13 +305,13 @@ function renderWorldUnderlay(
           extraPolylines.length > 0 ? [...model.polylines, ...extraPolylines] : model.polylines
         }
         points={model.points}
-        solids={scene.solids}
+        solids={deps.changePlaneOpen ? deps.solids : scene.solids}
         toolPreview={deps.toolPreview}
         previewPlanes={scene.previewPlanes}
         selectedSolids={deps.selectedSolids}
         moveGizmo={deps.moveGizmo}
         hoveredSolids={deps.hoveredSolids}
-        selectMode={deps.selectMode}
+        selectMode={deps.changePlaneOpen ? 'face' : deps.selectMode}
         xray={deps.xray}
         showGrid={deps.showGrid}
       />
@@ -373,7 +398,11 @@ export type RailAndViewChromeDeps = {
     readonly onCreateSketchOnPlane: (plane: 'XY' | 'XZ' | 'YZ') => void;
   };
   readonly selectedFace?: SelectedFaceOption | undefined;
+  readonly existingPlanes?: readonly PlaneChoiceOption[] | undefined;
   readonly onCreateSketchOnFace?: (() => void) | undefined;
+  readonly onChangeSketchBasePlane?: ((plane: 'XY' | 'XZ' | 'YZ') => void) | undefined;
+  readonly onChangeSketchOnFace?: (() => void) | undefined;
+  readonly onChangeSketchPlane?: ((planeId: NodeId) => void) | undefined;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly solids?: readonly WorldSolidMesh[] | undefined;
   readonly toolPreview?: ToolPreviewSpec | null | undefined;
@@ -433,9 +462,14 @@ export function useRailAndViewChrome(deps: RailAndViewChromeDeps): RailAndViewCh
     viewMode,
     uiMode: deps.uiMode,
     newSketchOpen: deps.openMenu === 'new-sketch',
+    changePlaneOpen: deps.uiMode === 'sketch' && deps.openMenu === 'change-plane',
     selectedFace: deps.selectedFace,
+    existingPlanes: deps.existingPlanes,
     onCreateSketchOnPlane: deps.railCallbacks.onCreateSketchOnPlane,
     onCreateSketchOnFace: deps.onCreateSketchOnFace,
+    onChangeSketchBasePlane: deps.onChangeSketchBasePlane,
+    onChangeSketchOnFace: deps.onChangeSketchOnFace,
+    onChangeSketchPlane: deps.onChangeSketchPlane,
     onCloseNewSketch: closeMenu,
     showToast: deps.showToast,
     solids: deps.solids,

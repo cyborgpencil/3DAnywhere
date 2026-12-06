@@ -9,6 +9,7 @@ export type OpenMenuKind =
   | 'files'
   | 'features'
   | 'new-sketch'
+  | 'change-plane'
   | 'canvas-context'
   | 'command-search'
   | 'shortcut-help';

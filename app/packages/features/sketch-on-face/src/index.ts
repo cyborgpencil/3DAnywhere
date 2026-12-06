@@ -11,6 +11,7 @@ export {
   matchPickedFace,
   resolveFacePlane,
   resolveFacePlaneStatus,
+  wouldSketchPlaneChangeCreateCycle,
 } from './resolve';
 export { evaluateSelectedFaceForSketch } from './selection';
 export {
@@ -19,6 +20,11 @@ export {
   type WorldBoundarySegment,
 } from './outline';
 export { buildCreateSketchOnFaceCommands, type CreatedFaceSketch } from './createSketchOnFace';
+export {
+  planChangeSketchPlane,
+  type ChangeSketchPlanePlan,
+  type SketchPlaneChangeTarget,
+} from './changeSketchPlane';
 export {
   buildCanonicalFaceOutline2D,
   matchReferenceEntitiesInPlace,

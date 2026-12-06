@@ -230,6 +230,7 @@ export {
   type ViewCubeFace,
   type ViewToolsProps,
   type NewSketchPanelProps,
+  type PlaneChoiceOption,
   type SelectedFaceOption,
   type SketchFaceChromeProps,
 } from './view-cube';

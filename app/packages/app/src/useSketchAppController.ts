@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
-import type { NodeId, Tool } from '@3da/core';
+import type { NodeId, Tool, ToolEvent } from '@3da/core';
 import type { SketchScreenProps } from '@3da/ui';
 import { useDeviceUiSettings } from './deviceUiSettings';
 import { useFileWorkspace } from './files/useFileWorkspace';
@@ -149,6 +149,7 @@ function useUiOverlayWiring(
   showToast: (text: string, tone?: 'success' | 'warn') => void,
   onExtrudeShortcut: () => void,
   onSketchOnFace: () => boolean,
+  onChangePlaneTap: (event: ToolEvent) => boolean,
   move: MoveSession,
   split: SplitSession,
   machineExport: MachineExportSession,
@@ -194,6 +195,7 @@ function useUiOverlayWiring(
       showToast,
       onExtrudeShortcut,
       onSketchOnFace,
+      onChangePlaneTap,
       uiState,
       pad,
       step2,
@@ -294,7 +296,11 @@ function useControllerScreenProps(
   const selectOther = useSelectOtherFor(deps.runtime, rt, ws, deps.showToast);
   const assembled = useBaseScreenProps({ ...deps, selectOther });
   const modelProps = composeModelScreenProps(
-    { ...assembled, commandSearch: commandSearchFor(ui, rt.viewport.width >= 1000) },
+    {
+      ...assembled,
+      hint: sketchOnFace.changePlaneHint ?? assembled.hint,
+      commandSearch: commandSearchFor(ui, rt.viewport.width >= 1000),
+    },
     withPartMeasureModelUi(ws.modelUi, ui.partMeasure, ui.aux.measurePointTap),
     ui.pad,
     ui.setOpenMenu,
@@ -335,6 +341,10 @@ function useSketchOnFaceFor(
     built: modelUi.lastRebuild ?? null,
     builtMeshes: modelUi.builtMeshes ?? [],
     selectedSolids: modelUi.selectedSolids,
+    setSelectedSolids: (fn) => {
+      modelUi.setSelectedSolids((prev) => [...fn(prev)]);
+    },
+    openMenu: ui.openMenu,
     setOpenMenu: ui.setOpenMenu,
     showToast,
   });
@@ -425,6 +435,7 @@ export function useSketchAppController(
   const ws = useControllerWorkspaces(runtime, rt, activeTool, showToast);
   const extrudeShortcutRef = useRef<() => void>(() => undefined);
   const sketchOnFaceShortcutRef = useRef<() => boolean>(() => false);
+  const changePlaneTapRef = useRef<(event: ToolEvent) => boolean>(() => false);
   const ui = useUiOverlayWiring(
     runtime,
     rt,
@@ -439,6 +450,7 @@ export function useSketchAppController(
       extrudeShortcutRef.current();
     },
     () => sketchOnFaceShortcutRef.current(),
+    (event) => changePlaneTapRef.current(event),
     ws.move,
     ws.split,
     ws.machineExport,
@@ -461,6 +473,7 @@ export function useSketchAppController(
     showToast,
   );
   sketchOnFaceShortcutRef.current = sketchOnFace.onCreateSketchOnFace;
+  changePlaneTapRef.current = sketchOnFace.onTap;
   const lastEditedRef = useLastEditedSketchTracker(rt.doc.id, rt.doc.activeSketchId);
   const modeHandlers = useModeAndTabHandlers({
     runtime,

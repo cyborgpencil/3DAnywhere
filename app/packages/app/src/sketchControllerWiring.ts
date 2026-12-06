@@ -256,7 +256,11 @@ export function railCallbacksFor(
 export function faceRailArgs(sketchOnFace: ReturnType<typeof useSketchOnFace>) {
   return {
     selectedFace: sketchOnFace.selectedFaceOption,
+    existingPlanes: sketchOnFace.existingPlanes,
     onCreateSketchOnFace: sketchOnFace.onCreateSketchOnFace,
+    onChangeSketchBasePlane: sketchOnFace.onChangeSketchBasePlane,
+    onChangeSketchOnFace: sketchOnFace.onChangeSketchOnFace,
+    onChangeSketchPlane: sketchOnFace.onChangeSketchPlane,
   };
 }
 
