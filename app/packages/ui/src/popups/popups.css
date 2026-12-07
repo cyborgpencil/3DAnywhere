@@ -820,6 +820,13 @@
   cursor: pointer;
 }
 
+/* The shared menu cap (100% - 118px) cuts About off at 1280×720. Use the real
+   bottom clearance plus an 8 px top margin so the list fits, and still scrolls
+   when the viewport is shorter than the list. */
+.settingsm {
+  max-height: calc(100% - var(--bottom-clear) - 8px);
+}
+
 .confirm-dialog {
   position: absolute;
   left: var(--popup-left);
