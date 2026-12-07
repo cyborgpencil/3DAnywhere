@@ -1,19 +1,8 @@
-import {
-  createCncSimJobRunner,
-  type CncSimWorkerRequest,
-  type CncSimWorkerResponse,
-} from './cncSimulationJob';
+import { bindComputeWorkerHost, type ComputeWorkerHostScope } from '@3da/compute';
+import { CNC_SIM_JOB_KIND, runCncSimComputeJob } from './cncSimulationJob';
 
-type SimWorkerScope = {
-  onmessage: ((event: MessageEvent<CncSimWorkerRequest>) => void) | null;
-  postMessage: (message: CncSimWorkerResponse) => void;
-};
+const workerSelf = self as unknown as ComputeWorkerHostScope;
 
-const workerSelf = self as unknown as SimWorkerScope;
-const runner = createCncSimJobRunner((message) => {
-  workerSelf.postMessage(message);
+bindComputeWorkerHost(workerSelf, {
+  [CNC_SIM_JOB_KIND]: runCncSimComputeJob,
 });
-
-workerSelf.onmessage = (event: MessageEvent<CncSimWorkerRequest>): void => {
-  void runner.handleMessage(event.data);
-};

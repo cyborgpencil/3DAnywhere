@@ -1,5 +1,35 @@
+import type { ComputeWorkerJobContext } from '@3da/compute';
 import { analyzeCncGcodeAsync, type CncSimulationAnalysis } from './cncSimulation';
 import type { CncStockBounds } from './types';
+
+export const CNC_SIM_JOB_KIND = 'svg-outputs:cnc-sim';
+
+export type CncSimComputeInput = {
+  readonly gcode: string;
+  readonly stock: CncStockBounds;
+  readonly depthSlackMm: number;
+};
+
+/** Compute-worker handler for 2.5D CNC simulation via @3da/compute. */
+export async function runCncSimComputeJob(
+  input: CncSimComputeInput,
+  context: ComputeWorkerJobContext,
+  options?: CncSimJobRunnerOptions,
+): Promise<CncSimulationAnalysis> {
+  const analysis = await analyzeCncGcodeAsync(input.gcode, input.stock, {
+    depthSlackMm: input.depthSlackMm,
+    chunkSize: options?.chunkSize,
+    cellSizeOverrideMm: options?.cellSizeOverrideMm,
+    isCancelled: context.isCancelled,
+    onProgress: (done, total) => {
+      context.onProgress(done, total);
+    },
+  });
+  if (analysis === null) {
+    throw new Error('Cancelled');
+  }
+  return analysis;
+}
 
 export type CncSimWorkerRequest =
   | {

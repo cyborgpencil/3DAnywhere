@@ -18,6 +18,7 @@ const ISOLATION_HEADERS = {
 
 export const aliases = {
   '@3da/core': pkg('core'),
+  '@3da/compute': pkg('compute'),
   '@3da/sketch': pkg('sketch'),
   '@3da/kernel': pkg('kernel'),
   '@3da/io': pkg('io'),
@@ -43,7 +44,7 @@ export default defineConfig({
         // Pure re-export barrels so dynamic imports can split package exports (e.g. SVG) out of main.
         moduleSideEffects: [
           {
-            test: /[\\/]packages[\\/](?:io|ui|render|kernel|sketch|app[\\/]src[\\/]modes|features[\\/][^\\/]+[\\/]src)[\\/](?:(?:popups|model|files|outliner|view-cube|numberpad|shell)[\\/])?index\.ts$/,
+            test: /[\\/]packages[\\/](?:io|ui|render|kernel|sketch|compute|app[\\/]src[\\/]modes|features[\\/][^\\/]+[\\/]src)[\\/](?:(?:popups|model|files|outliner|view-cube|numberpad|shell)[\\/])?index\.ts$/,
             sideEffects: false,
           },
         ],

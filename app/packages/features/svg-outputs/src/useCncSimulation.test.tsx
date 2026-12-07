@@ -2,9 +2,10 @@
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ComputeWorkerRequest, ComputeWorkerResponse } from '@3da/compute';
 import { CNC_DEPTH_WARNING_SLACK_MM } from '@3da/core';
 import { analyzeCncGcode } from './cncSimulation';
-import type { CncSimWorkerRequest, CncSimWorkerResponse } from './cncSimulationJob';
+import { CNC_SIM_JOB_KIND } from './cncSimulationJob';
 import { CncSimulationPanel } from './CncSimulationPanel';
 import type { CncStockBounds } from './types';
 import { CNC_SIM_START_ERROR, useCncSimulation } from './useCncSimulation';
@@ -17,10 +18,10 @@ class FakeWorker {
 
   readonly url: string;
   readonly options: WorkerOptions | undefined;
-  readonly posted: CncSimWorkerRequest[] = [];
+  readonly posted: ComputeWorkerRequest[] = [];
   terminated = false;
   terminateCalls = 0;
-  onmessage: ((event: MessageEvent<CncSimWorkerResponse>) => void) | null = null;
+  onmessage: ((event: MessageEvent<ComputeWorkerResponse>) => void) | null = null;
   onerror: ((event: Event) => void) | null = null;
   onmessageerror: ((event: Event) => void) | null = null;
 
@@ -33,7 +34,7 @@ class FakeWorker {
     FakeWorker.instances.push(this);
   }
 
-  postMessage(message: CncSimWorkerRequest): void {
+  postMessage(message: ComputeWorkerRequest): void {
     this.posted.push(message);
   }
 
@@ -42,7 +43,7 @@ class FakeWorker {
     this.terminateCalls += 1;
   }
 
-  emitMessage(data: CncSimWorkerResponse): void {
+  emitMessage(data: ComputeWorkerResponse): void {
     this.onmessage?.(new MessageEvent('message', { data }));
   }
 
@@ -133,7 +134,7 @@ describe('useCncSimulation', () => {
     return { el: container, onBack, onExport };
   }
 
-  it('spawns a module worker, updates progress bar, ignores stale ids, and renders result', () => {
+  it('spawns a module worker, updates progress bar, ignores stale ids, and renders result', async () => {
     const gcode = ['G21', 'G90', 'M6 T1', 'G0 Z5', 'G1 Z-2 F300', 'G1 X30 F800', 'M30'].join('\n');
     const stock = makeStock();
     const expected = analyzeCncGcode(gcode, stock, undefined, CNC_DEPTH_WARNING_SLACK_MM);
@@ -145,11 +146,15 @@ describe('useCncSimulation', () => {
     expect(w1?.url).toContain('cncSimulation.worker');
     expect(w1?.posted).toEqual([
       {
-        kind: 'analyze',
+        kind: 'run',
         id: 1,
-        gcode,
-        stock,
-        depthSlackMm: CNC_DEPTH_WARNING_SLACK_MM,
+        jobKind: CNC_SIM_JOB_KIND,
+        cancelBuffer: undefined,
+        input: {
+          gcode,
+          stock,
+          depthSlackMm: CNC_DEPTH_WARNING_SLACK_MM,
+        },
       },
     ]);
 
@@ -168,20 +173,21 @@ describe('useCncSimulation', () => {
     // Stale id messages must be ignored.
     act(() => {
       w1?.emitMessage({ kind: 'progress', id: 999, done: 49_000, total: 50_000 });
-      w1?.emitMessage({ kind: 'result', id: 999, analysis: expected });
+      w1?.emitMessage({ kind: 'result', id: 999, output: expected });
     });
     expect(progressEl.getAttribute('aria-valuenow')).toBe('40');
     expect(walkByTestId(el, 'machine-sim-removed')).toBeNull();
 
     // Matching id result completes loading.
-    act(() => {
-      w1?.emitMessage({ kind: 'result', id: 1, analysis: expected });
+    await act(async () => {
+      w1?.emitMessage({ kind: 'result', id: 1, output: expected });
+      await Promise.resolve();
     });
     expect(walkByTestId(el, 'machine-sim-progress')).toBeNull();
     expect(getByTestId(el, 'machine-sim-removed').getAttribute('data-removed-mm3')).toBe('0');
   });
 
-  it('cancels and terminates the worker when inputs change or on unmount, ignoring late replies', () => {
+  it('cancels and terminates the worker when inputs change or on unmount, ignoring late replies', async () => {
     const gcode1 = 'G21\nG90\nM6 T1\nG1 Z-1 F300\nG1 X20 F800';
     const gcode2 = 'G21\nG90\nM6 T1\nG1 Z-2 F300\nG1 X40 F800';
     const stock1 = makeStock(60, 40, 6);
@@ -199,12 +205,18 @@ describe('useCncSimulation', () => {
     expect(w1?.terminateCalls).toBe(1);
     expect(FakeWorker.instances).toHaveLength(2);
     const w2 = FakeWorker.instances[1];
-    expect(w2?.posted[0]).toMatchObject({ kind: 'analyze', id: 2, gcode: gcode2 });
+    expect(w2?.posted[0]).toMatchObject({
+      kind: 'run',
+      id: 2,
+      jobKind: CNC_SIM_JOB_KIND,
+      input: { gcode: gcode2 },
+    });
 
     // Late message from terminated w1 must be ignored.
     const lateAnalysis = analyzeCncGcode(gcode1, stock1);
-    act(() => {
-      w1?.emitMessage({ kind: 'result', id: 1, analysis: lateAnalysis });
+    await act(async () => {
+      w1?.emitMessage({ kind: 'result', id: 1, output: lateAnalysis });
+      await Promise.resolve();
     });
     expect(walkByTestId(el, 'machine-sim-loading')).not.toBeNull();
 
@@ -216,7 +228,12 @@ describe('useCncSimulation', () => {
     expect(w2?.terminateCalls).toBe(1);
     expect(FakeWorker.instances).toHaveLength(3);
     const w3 = FakeWorker.instances[2];
-    expect(w3?.posted[0]).toMatchObject({ kind: 'analyze', id: 3, stock: stock2 });
+    expect(w3?.posted[0]).toMatchObject({
+      kind: 'run',
+      id: 3,
+      jobKind: CNC_SIM_JOB_KIND,
+      input: { stock: stock2 },
+    });
 
     // Unmount terminates w3 cleanly.
     act(() => {
@@ -227,15 +244,16 @@ describe('useCncSimulation', () => {
     expect(w3?.terminateCalls).toBe(1);
   });
 
-  it('shows error state and keeps Export working on worker error or spawn failure', () => {
+  it('shows error state and keeps Export working on worker error or spawn failure', async () => {
     const gcode = 'G21\nG90\nM6 T1\nG1 Z-1 F300';
     const stock = makeStock();
 
     // Case 1: worker posts error response
     const onExport1 = vi.fn();
     const mount1 = mountHarness(gcode, stock, onExport1);
-    act(() => {
+    await act(async () => {
       FakeWorker.instances[0]?.emitMessage({ kind: 'error', id: 1, message: 'bad gcode' });
+      await Promise.resolve();
     });
     expect(getByTestId(mount1.el, 'machine-sim-error').textContent).toBe(CNC_SIM_START_ERROR);
     expect(walkByTestId(mount1.el, 'machine-sim-loading')).toBeNull();
@@ -253,8 +271,9 @@ describe('useCncSimulation', () => {
 
     // Case 2: worker.onerror fires
     const mount2 = mountHarness(gcode, stock);
-    act(() => {
+    await act(async () => {
       FakeWorker.instances[1]?.emitError();
+      await Promise.resolve();
     });
     expect(getByTestId(mount2.el, 'machine-sim-error').textContent).toBe(CNC_SIM_START_ERROR);
 

@@ -26,6 +26,7 @@ import {
   type Unsubscribe,
   type Vec2Mm,
 } from '@3da/core';
+import { createJobManager, type JobManager } from '@3da/compute';
 import { createInputNormalizer, type InputNormalizer, type RawPointerDevice } from '@3da/input';
 import {
   createDefaultProjectStorage,
@@ -103,6 +104,8 @@ export type AppRuntime = {
   readonly modeView: ModeViewStore;
   /** Shared coordinator for mode sessions and per-mode UI state across switches. */
   readonly modeHost: ModeSessionHost;
+  /** Shared multi-lane compute worker job manager and derived-result LRU cache. */
+  readonly compute: JobManager;
   /** Dynamic panel-adapter registry contributed by lazily loaded modes. */
   readonly toolPanelRegistry: ToolPanelRegistry;
   /** Session-only ghost hover / pick and the hover label (cleared with the mode view). */
@@ -364,6 +367,16 @@ function createRuntimeSketchSelection(
   });
 }
 
+function createAuxRuntimeStores() {
+  return {
+    modeView: createModeViewStore(),
+    modeHost: createModeSessionHost(),
+    compute: createJobManager(),
+    toolPanelRegistry: createToolPanelRegistry(),
+    pickState: createPickStore(),
+  };
+}
+
 export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime {
   const idGenRef: { current: IdGenerator } = { current: createId };
   const canvasSizeState = createReactiveValue<CanvasSize>(
@@ -392,10 +405,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     deleteSelectedIdleNode: deleteIdle,
   });
   const model = attachAppModel(svc.store, options);
-  const modeView = createModeViewStore();
-  const modeHost = createModeSessionHost();
-  const toolPanelRegistry = createToolPanelRegistry();
-  const pickState = createPickStore();
+  const aux = createAuxRuntimeStores();
   return {
     store: svc.store,
     registry: svc.registry,
@@ -407,10 +417,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     snapSettings: svc.snapSettings,
     idleNodeController: svc.idleNodeController,
     sketchSelection,
-    modeView,
-    modeHost,
-    toolPanelRegistry,
-    pickState,
+    ...aux,
     solver: svc.solverBridge.solver,
     getSolverState: svc.solverBridge.getState,
     subscribeSolverState: svc.solverBridge.subscribe,
@@ -437,9 +444,11 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     nextId: () => idGenRef.current(),
     model,
     resetForTest: (resetOptions) => {
-      modeView.reset();
-      modeHost.reset();
-      pickState.reset();
+      aux.modeView.reset();
+      aux.modeHost.reset();
+      aux.compute.cancelAll();
+      aux.compute.clearCache();
+      aux.pickState.reset();
       resetRuntimeForTest(svc, sketchSelection, idGenRef, tracker, resetOptions);
     },
   };

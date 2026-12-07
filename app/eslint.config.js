@@ -157,6 +157,7 @@ export default defineConfig([
       'import/resolver': { typescript: { project: './tsconfig.json' } },
       'boundaries/elements': [
         { type: 'core', pattern: 'packages/core' },
+        { type: 'compute', pattern: 'packages/compute' },
         { type: 'sketch', pattern: 'packages/sketch' },
         { type: 'kernel', pattern: 'packages/kernel' },
         { type: 'io', pattern: 'packages/io' },
@@ -174,6 +175,10 @@ export default defineConfig([
           default: 'disallow',
           policies: [
             // core has no policy entry: it imports nothing from the other packages (default is disallow).
+            {
+              from: { element: { type: 'compute' } },
+              allow: { to: { element: { types: ['core'] } } },
+            },
             {
               from: { element: { type: 'sketch' } },
               allow: { to: { element: { types: ['core'] } } },
@@ -198,10 +203,10 @@ export default defineConfig([
               from: { element: { type: 'ui' } },
               allow: { to: { element: { types: ['core', 'input'] } } },
             },
-            // A feature may use core, sketch and ui. NEVER another feature, nor kernel, render or input directly.
+            // A feature may use core, compute, sketch and ui. NEVER another feature, nor kernel, render or input directly.
             {
               from: { element: { type: 'feature' } },
-              allow: { to: { element: { types: ['core', 'sketch', 'ui'] } } },
+              allow: { to: { element: { types: ['core', 'compute', 'sketch', 'ui'] } } },
             },
             // Only the app wires everything together.
             {
@@ -209,7 +214,17 @@ export default defineConfig([
               allow: {
                 to: {
                   element: {
-                    types: ['core', 'sketch', 'kernel', 'io', 'render', 'input', 'ui', 'feature'],
+                    types: [
+                      'core',
+                      'compute',
+                      'sketch',
+                      'kernel',
+                      'io',
+                      'render',
+                      'input',
+                      'ui',
+                      'feature',
+                    ],
                   },
                 },
               },
