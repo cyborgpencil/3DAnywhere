@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react';
-import type { ParamFieldState, ParamSchema } from '@3da/core';
+import type { ModeId, ParamFieldState, ParamSchema } from '@3da/core';
 import type { LongPressFeedback } from '@3da/input';
 import type { TimelineStripProps } from '../model';
 import type { SketchLayersSectionProps } from '../model/SketchLayersSection';
@@ -16,8 +16,10 @@ import type {
   SnapTypeEntry,
 } from '../popups';
 import type {
+  ActiveSessionPill,
   BottomTabItem,
   LeftRailPartAction,
+  ModeOption,
   RailFlyoutItem,
   RailToolItem,
   ToastMessage,
@@ -65,12 +67,14 @@ export type SketchScreenProps = Omit<
   readonly viewport: ViewportSize;
   readonly projectName: string;
   readonly contextName: string;
-  readonly uiMode: 'sketch' | 'part';
+  readonly uiMode: ModeId;
+  readonly modes?: readonly ModeOption[] | undefined;
   readonly viewLabel: string;
   readonly viewMode: 'sketch' | '3d-view';
   readonly lockedFace?: ViewCubeFace | null | undefined;
   readonly activeToolId: string | null;
   readonly activeToolLabel: string | null;
+  readonly activeSessionPill?: ActiveSessionPill | null | undefined;
   readonly extrudeOpen?: boolean | undefined;
   readonly revolveOpen?: boolean | undefined;
   readonly booleanAction?: LeftRailPartAction | undefined;
@@ -118,6 +122,7 @@ export type SketchScreenProps = Omit<
   readonly leftTools: readonly RailToolItem[];
   readonly partActions?: readonly LeftRailPartAction[] | undefined;
   readonly meshActions?: readonly LeftRailPartAction[] | undefined;
+  readonly modeActions?: readonly LeftRailPartAction[] | undefined;
   readonly shapesItems?: readonly RailFlyoutItem[] | undefined;
   readonly bottomTabs: readonly BottomTabItem[];
   readonly canUndo: boolean;
@@ -182,6 +187,7 @@ export type SketchScreenProps = Omit<
   readonly fileMenu?: FileActionsMenuProps | undefined;
   readonly onSelectIdle: () => void;
   readonly onSelectTool: (toolId: string) => void;
+  readonly onSelectMode?: ((id: ModeId) => void) | undefined;
   readonly onSelectModeSketch: () => void;
   readonly onSelectModePart: () => void;
   readonly onSelectBottomTab: (tab: BottomTabItem) => void;

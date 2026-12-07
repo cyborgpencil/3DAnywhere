@@ -1,8 +1,9 @@
+import type { ModeId } from '@3da/core';
 import type { ReactElement } from 'react';
 import { RailButton } from './RailButton';
 
 export type RightRailProps = {
-  readonly uiMode: 'sketch' | 'part';
+  readonly uiMode: ModeId;
   readonly activeToolId: string | null;
   readonly toolPanelOpen?: boolean | undefined;
   readonly snapEnabled: boolean;

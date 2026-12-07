@@ -1,8 +1,9 @@
 import type { KeyboardEvent, RefObject, ReactElement } from 'react';
-import { MODE_OPTIONS, type ModeId } from './modeDropdownModel';
+import { MODE_OPTIONS, type ModeId, type ModeOption } from './modeDropdownModel';
 
 export type ModeDropdownMenuProps = {
   readonly uiMode: ModeId;
+  readonly modes?: readonly ModeOption[] | undefined;
   readonly highlight: number;
   readonly pos: { readonly left: number; readonly top: number };
   readonly itemRefs: RefObject<(HTMLButtonElement | null)[]>;
@@ -10,8 +11,9 @@ export type ModeDropdownMenuProps = {
   readonly onChoose: (id: ModeId) => void;
 };
 
-/** Open Mode menu: Sketch, Part, Mesh (disabled until built) with their shortcuts. */
+/** Open Mode menu populated from enabled mode options with shortcuts. */
 export function ModeDropdownMenu(props: ModeDropdownMenuProps): ReactElement {
+  const options = props.modes && props.modes.length > 0 ? props.modes : MODE_OPTIONS;
   return (
     <div
       className="rail-mode-dd__menu"
@@ -21,7 +23,7 @@ export function ModeDropdownMenu(props: ModeDropdownMenuProps): ReactElement {
       style={{ left: props.pos.left, top: props.pos.top }}
       onKeyDown={props.onKeyDown}
     >
-      {MODE_OPTIONS.map((o, i) => {
+      {options.map((o, i) => {
         const on = o.id === props.uiMode;
         const disabled = Boolean(o.disabledReason);
         return (

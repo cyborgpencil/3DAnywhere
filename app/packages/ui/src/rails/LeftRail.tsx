@@ -1,6 +1,8 @@
+import type { ModeId } from '@3da/core';
 import type { ReactElement } from 'react';
 import type { UiIconName } from '../components/Icons';
 import { ModeDropdown } from './ModeDropdown';
+import type { ModeOption } from './modeDropdownModel';
 import { ModifyFlyout } from './ModifyFlyout';
 import { RailButton } from './RailButton';
 import { RailFlyout, type RailFlyoutItem } from './RailFlyout';
@@ -27,14 +29,17 @@ export type LeftRailPartAction = {
 };
 
 export type LeftRailProps = {
-  readonly uiMode: 'sketch' | 'part' | 'mesh';
+  readonly uiMode: ModeId;
+  readonly modes?: readonly ModeOption[] | undefined;
   readonly tools: readonly RailToolItem[];
   readonly partActions: readonly LeftRailPartAction[];
   readonly meshActions?: readonly LeftRailPartAction[] | undefined;
+  readonly modeActions?: readonly LeftRailPartAction[] | undefined;
   readonly shapesItems?: readonly RailFlyoutItem[] | undefined;
   readonly constraintIconsVisible: boolean;
   readonly constraintIconsForcedOn?: boolean | undefined;
   readonly featuresOpen: boolean;
+  readonly onSelectMode?: ((id: ModeId) => void) | undefined;
   readonly onSelectModeSketch: () => void;
   readonly onSelectModePart: () => void;
   readonly onSelectTool: (toolId: string) => void;
@@ -181,7 +186,7 @@ function SketchModeTools(props: LeftRailProps): ReactElement {
 
 function RailActionList(props: {
   readonly actions: readonly LeftRailPartAction[];
-  readonly prefix: 'rail-part' | 'rail-mesh';
+  readonly prefix: string;
   readonly onButtonHint: LeftRailProps['onButtonHint'];
 }): ReactElement {
   return (
@@ -215,7 +220,9 @@ export function LeftRail(props: LeftRailProps): ReactElement {
   return (
     <nav className="rail rail--left" aria-label="Mode and creation tools">
       <ModeDropdown
-        uiMode={props.uiMode === 'mesh' ? 'part' : props.uiMode}
+        uiMode={props.uiMode}
+        modes={props.modes}
+        onSelectMode={props.onSelectMode}
         onSelectModeSketch={props.onSelectModeSketch}
         onSelectModePart={props.onSelectModePart}
         onButtonHint={props.onButtonHint}
@@ -224,14 +231,20 @@ export function LeftRail(props: LeftRailProps): ReactElement {
         <SketchModeTools {...props} />
       ) : props.uiMode === 'mesh' ? (
         <RailActionList
-          actions={props.meshActions ?? []}
+          actions={props.meshActions ?? props.modeActions ?? []}
           prefix="rail-mesh"
+          onButtonHint={props.onButtonHint}
+        />
+      ) : props.uiMode === 'part' ? (
+        <RailActionList
+          actions={props.partActions}
+          prefix="rail-part"
           onButtonHint={props.onButtonHint}
         />
       ) : (
         <RailActionList
-          actions={props.partActions}
-          prefix="rail-part"
+          actions={props.modeActions ?? []}
+          prefix={`rail-${props.uiMode}`}
           onButtonHint={props.onButtonHint}
         />
       )}

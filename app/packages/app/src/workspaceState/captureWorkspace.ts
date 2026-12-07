@@ -1,20 +1,23 @@
 import {
   WORKSPACE_VERSION,
   type CameraState,
+  type ModeId,
   type NodeId,
   type ParamFieldState,
   type ProjectDocument,
   type ProjectWorkspace,
+  type WorkspaceJson,
   type WorkspaceSketchTool,
   type WorkspaceToolPanel,
 } from '@3da/core';
 
 export type WorkspaceCaptureInput = {
   readonly doc: ProjectDocument;
-  readonly uiMode: 'sketch' | 'part';
+  readonly uiMode: ModeId;
   readonly activeToolId: string | null;
   readonly paramValues: Readonly<Record<string, ParamFieldState>>;
   readonly toolPanel: WorkspaceToolPanel | null;
+  readonly modeStates?: Readonly<Record<string, WorkspaceJson>> | undefined;
   readonly outliner: {
     readonly open: boolean;
     readonly docked: boolean;
@@ -72,6 +75,7 @@ export function captureWorkspace(input: WorkspaceCaptureInput): ProjectWorkspace
       outlinerNodeId: input.outliner.selectedNodeId,
     },
     ghostedIds: [...input.ghostedIds].sort(),
+    ...(input.modeStates ? { modeStates: input.modeStates } : {}),
   };
 }
 

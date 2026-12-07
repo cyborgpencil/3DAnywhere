@@ -5,20 +5,23 @@ import {
   modeForShortcut,
   nextEnabledIndex,
   type ModeId,
+  type ModeOption,
 } from './modeDropdownModel';
 
 export type ModeDropdownDeps = {
-  readonly uiMode: 'sketch' | 'part';
+  readonly uiMode: ModeId;
+  readonly modes?: readonly ModeOption[] | undefined;
+  readonly onSelectMode?: ((id: ModeId) => void) | undefined;
   readonly onSelectModeSketch: () => void;
   readonly onSelectModePart: () => void;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
 
-function useGlobalModeShortcuts(choose: (id: ModeId) => void): void {
+function useGlobalModeShortcuts(modes: readonly ModeOption[], choose: (id: ModeId) => void): void {
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent): void => {
       if (isEditableTarget(e.target)) return;
-      const id = modeForShortcut(e);
+      const id = modeForShortcut(e, modes);
       if (!id) return;
       e.preventDefault();
       choose(id);
@@ -27,7 +30,7 @@ function useGlobalModeShortcuts(choose: (id: ModeId) => void): void {
     return () => {
       document.removeEventListener('keydown', onKey);
     };
-  }, [choose]);
+  }, [choose, modes]);
 }
 
 function useOutsideClose(
@@ -54,26 +57,27 @@ function useOutsideClose(
 
 function menuKeyAction(
   key: string,
+  modes: readonly ModeOption[],
   setHi: (fn: (h: number) => number) => void,
   close: (refocus: boolean) => void,
 ): (() => void) | null {
-  const last = MODE_OPTIONS.length - 1;
+  const last = modes.length - 1;
   switch (key) {
     case 'ArrowDown':
       return () => {
-        setHi((h) => nextEnabledIndex(MODE_OPTIONS, h, 1));
+        setHi((h) => nextEnabledIndex(modes, h, 1));
       };
     case 'ArrowUp':
       return () => {
-        setHi((h) => nextEnabledIndex(MODE_OPTIONS, h, -1));
+        setHi((h) => nextEnabledIndex(modes, h, -1));
       };
     case 'Home':
       return () => {
-        setHi(() => nextEnabledIndex(MODE_OPTIONS, last, 1));
+        setHi(() => nextEnabledIndex(modes, last, 1));
       };
     case 'End':
       return () => {
-        setHi(() => nextEnabledIndex(MODE_OPTIONS, 0, -1));
+        setHi(() => nextEnabledIndex(modes, 0, -1));
       };
     case 'Escape':
       return () => {
@@ -90,7 +94,8 @@ function menuKeyAction(
 
 /** State, focus and keyboard handling for the left-rail Mode drop-down. */
 export function useModeDropdown(deps: ModeDropdownDeps) {
-  const { uiMode, onSelectModeSketch, onSelectModePart, onButtonHint } = deps;
+  const { uiMode, onSelectMode, onSelectModeSketch, onSelectModePart, onButtonHint } = deps;
+  const modes = deps.modes && deps.modes.length > 0 ? deps.modes : MODE_OPTIONS;
   const [open, setOpen] = useState(false);
   const [highlight, setHi] = useState(0);
   const [pos, setPos] = useState({ left: 0, top: 0 });
@@ -103,30 +108,31 @@ export function useModeDropdown(deps: ModeDropdownDeps) {
       setOpen(false);
       onButtonHint?.(null);
       if (id === uiMode) return;
-      if (id === 'sketch') onSelectModeSketch();
+      if (onSelectMode) onSelectMode(id);
+      else if (id === 'sketch') onSelectModeSketch();
       else if (id === 'part') onSelectModePart();
     },
-    [onButtonHint, onSelectModePart, onSelectModeSketch, uiMode],
+    [onButtonHint, onSelectMode, onSelectModePart, onSelectModeSketch, uiMode],
   );
 
   const openMenu = useCallback(() => {
     setHi(
       Math.max(
         0,
-        MODE_OPTIONS.findIndex((o) => o.id === uiMode),
+        modes.findIndex((o) => o.id === uiMode),
       ),
     );
     const r = triggerRef.current?.getBoundingClientRect();
     if (r) setPos({ left: r.left, top: r.bottom + 4 });
     setOpen(true);
-  }, [uiMode]);
+  }, [modes, uiMode]);
 
   const close = useCallback((refocus: boolean) => {
     setOpen(false);
     if (refocus) triggerRef.current?.focus();
   }, []);
 
-  useGlobalModeShortcuts(choose);
+  useGlobalModeShortcuts(modes, choose);
   useOutsideClose(open, highlight, rootRef, itemRefs, setOpen);
 
   const onTriggerKey = (e: KeyboardEvent<HTMLButtonElement>): void => {
@@ -137,7 +143,7 @@ export function useModeDropdown(deps: ModeDropdownDeps) {
   };
 
   const onMenuKey = (e: KeyboardEvent<HTMLDivElement>): void => {
-    const run = menuKeyAction(e.key, setHi, close);
+    const run = menuKeyAction(e.key, modes, setHi, close);
     if (!run) return;
     if (e.key !== 'Tab') e.preventDefault();
     e.stopPropagation();
@@ -151,6 +157,7 @@ export function useModeDropdown(deps: ModeDropdownDeps) {
 
   return {
     open,
+    modes,
     highlight,
     pos,
     rootRef,

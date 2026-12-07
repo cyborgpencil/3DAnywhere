@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Tool } from '@3da/core';
+import type { ModeId, Tool } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type {
   BottomTabItem,
@@ -29,6 +29,7 @@ import { POLYGON_TOOL_ID } from '../../features/sketch/src/polygon/manifest';
 import { SPLINE_TOOL_ID } from '../../features/sketch/src/spline/manifest';
 import { TRIM_TOOL_ID } from '../../features/sketch/src/trim/manifest';
 import { buildPartRailActions } from './manifest';
+import { enabledModeOptions } from './modes/registry';
 import type { AppRuntime } from './runtime';
 import {
   buildPanelAndDialogProps,
@@ -64,7 +65,7 @@ export type AssembleSketchScreenDeps = {
   readonly leftTools: readonly RailToolItem[];
   readonly railCallbacks: ReturnType<typeof buildRailAndMenuCallbacks>;
   readonly chrome: ReturnType<typeof useRailAndViewChrome>;
-  readonly uiMode: 'sketch' | 'part';
+  readonly uiMode: ModeId;
   readonly bottomTabs: readonly BottomTabItem[];
   readonly showSketchDimensions: boolean;
   readonly sizeScale: number;
@@ -74,6 +75,7 @@ export type AssembleSketchScreenDeps = {
   readonly onChangeSnapStrengthPx: (px: number) => void;
   readonly onChangeMenuTransparency: (percent: number) => void;
   readonly onSelectIdle: () => void;
+  readonly onSelectMode?: ((id: ModeId) => void) | undefined;
   readonly onSelectModeSketch: () => void;
   readonly onSelectModePart: () => void;
   readonly onSelectBottomTab: (tab: BottomTabItem) => void;
@@ -231,6 +233,7 @@ export function assembleSketchScreenProps(
     projectName: rt.doc.name,
     contextName: resolveActiveContextName(rt.doc, deps.uiMode, vm.sketchName),
     uiMode: deps.uiMode,
+    modes: enabledModeOptions(),
     viewLabel: formatViewLabel(rt.camera),
     viewMode: chrome.viewMode,
     lockedFace: rt.lockedFace,
@@ -289,6 +292,7 @@ export function assembleSketchScreenProps(
       ui.pad.openField(key);
     },
     onSelectIdle: deps.onSelectIdle,
+    onSelectMode: deps.onSelectMode,
     onSelectModeSketch: deps.onSelectModeSketch,
     onSelectModePart: deps.onSelectModePart,
     onSelectBottomTab: deps.onSelectBottomTab,

@@ -1,5 +1,11 @@
+import type { ModeId } from '@3da/core';
 import type { ReactElement } from 'react';
 import type { ViewCubeFace } from '../view-cube';
+
+export type ActiveSessionPill = {
+  readonly label: string;
+  readonly hint?: string | undefined;
+};
 
 export type ToastMessage = {
   readonly id: number;
@@ -10,11 +16,12 @@ export type ToastMessage = {
 export type StatusPillProps = {
   readonly projectName: string;
   readonly contextName: string;
-  readonly uiMode: 'sketch' | 'part';
+  readonly uiMode: ModeId;
   readonly viewMode: 'sketch' | '3d-view';
   readonly viewLabel: string;
   readonly lockedFace?: ViewCubeFace | null | undefined;
   readonly activeToolLabel: string | null;
+  readonly activeSessionPill?: ActiveSessionPill | null | undefined;
   readonly splineHint?: string | undefined;
   readonly ellipseHint?: string | undefined;
   readonly extrudeOpen?: boolean | undefined;
@@ -141,7 +148,8 @@ function pillPrefix(
   max: number,
 ): string {
   const projectText = projectName.trim().replace(/\.3da$/i, '') || 'Untitled';
-  const contextText = contextName.trim() || (uiMode === 'sketch' ? 'Sketch 1' : 'Part 1');
+  const fallbackContext = uiMode === 'sketch' ? 'Sketch 1' : uiMode === 'part' ? 'Part 1' : uiMode;
+  const contextText = contextName.trim() || fallbackContext;
   return shorten(`${projectText} · ${contextText}`, max);
 }
 
@@ -231,6 +239,13 @@ function renderStandardPillBody(
   if (props.moveOpen) {
     return renderActiveSessionPill(props, 'Move', props.moveHint);
   }
+  if (props.activeSessionPill) {
+    return renderActiveSessionPill(
+      props,
+      props.activeSessionPill.label,
+      props.activeSessionPill.hint,
+    );
+  }
   const sketchPill = renderSketchSessionPill(props);
   if (sketchPill) {
     return sketchPill;
@@ -260,11 +275,12 @@ function renderStandardPillBody(
 }
 
 export function StatusPill(props: StatusPillProps): ReactElement {
-  const dataMode = props.uiMode === 'part' ? 'part' : props.viewMode;
+  const dataMode = props.uiMode === 'sketch' ? props.viewMode : props.uiMode;
   const filletLabel =
     props.filletMode === 'chamfer' ? 'Chamfer' : props.filletMode === 'fillet' ? 'Fillet' : null;
   const rawTool =
     props.activeToolLabel ??
+    props.activeSessionPill?.label ??
     (props.extrudeOpen
       ? 'Extrude'
       : props.revolveOpen

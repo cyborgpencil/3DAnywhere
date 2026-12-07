@@ -1,5 +1,6 @@
 import type { NodeId } from './ids';
 import type { CameraState, Vec3 } from './types';
+import { isModeId, type ModeId } from '../tools/modes';
 
 /**
  * The workspace section of a project file (schema 2, `ARCHITECTURE.md` §14): the screen state that
@@ -10,7 +11,7 @@ export const WORKSPACE_VERSION = 1;
 export const MAX_WORKSPACE_BYTES = 256 * 1024;
 export const MAX_WORKSPACE_STRING = 200;
 
-export type WorkspaceMode = 'sketch' | 'part';
+export type WorkspaceMode = ModeId;
 
 /** Scalar values a tool panel or sketch tool field can hold. */
 export type WorkspaceValue = number | string | boolean | null;
@@ -60,6 +61,8 @@ export type ProjectWorkspace = {
   readonly selection: WorkspaceSelection;
   /** Other-mode objects whose Outliner eye the user turned on (drawn ghosted). */
   readonly ghostedIds: readonly NodeId[];
+  /** Optional per-mode screen/tool state persisted cleanly across mode switches. */
+  readonly modeStates?: Readonly<Record<string, WorkspaceJson>> | undefined;
 };
 
 export function createDefaultWorkspace(mode: WorkspaceMode = 'sketch'): ProjectWorkspace {
@@ -223,14 +226,27 @@ function parseSelection(value: unknown, fallback: WorkspaceSelection): Workspace
   };
 }
 
+function parseModeStates(value: unknown): Readonly<Record<string, WorkspaceJson>> | undefined {
+  if (!isRecord(value)) return undefined;
+  const out: Record<string, WorkspaceJson> = {};
+  let count = 0;
+  for (const [key, item] of Object.entries(value)) {
+    if (BLOCKED_KEYS.has(key) || !isModeId(key) || item === undefined) continue;
+    out[key] = toWorkspaceJson(item);
+    count += 1;
+  }
+  return count > 0 ? out : undefined;
+}
+
 /**
  * Reads a stored or imported workspace section. Unknown or damaged fields fall back to defaults,
  * so a bad workspace never blocks opening the model. Returns null when there is no section.
  */
 export function parseWorkspace(raw: unknown): ProjectWorkspace | null {
   if (!isRecord(raw)) return null;
-  const base = createDefaultWorkspace(raw.mode === 'part' ? 'part' : 'sketch');
+  const base = createDefaultWorkspace(isModeId(raw.mode) ? raw.mode : 'sketch');
   const lock = raw.viewLock;
+  const modeStates = parseModeStates(raw.modeStates);
   return {
     ...base,
     sketchTool: parseSketchTool(raw.sketchTool),
@@ -243,5 +259,6 @@ export function parseWorkspace(raw: unknown): ProjectWorkspace | null {
         : null,
     selection: parseSelection(raw.selection, base.selection),
     ghostedIds: idList(raw.ghostedIds),
+    ...(modeStates ? { modeStates } : {}),
   };
 }

@@ -77,6 +77,17 @@ describe('captureWorkspace', () => {
       { kind: 'body', handleId: 'h9' },
     ]);
   });
+
+  it('captures optional per-mode modeStates cleanly when provided', () => {
+    const ws = captureWorkspace(
+      input({
+        uiMode: 'mesh',
+        modeStates: { mesh: { selectionLevel: 'edge' } },
+      }),
+    );
+    expect(ws.mode).toBe('mesh');
+    expect(ws.modeStates).toEqual({ mesh: { selectionLevel: 'edge' } });
+  });
 });
 
 type CountDraft = { distanceMm: number; mode: 'a' | 'b'; picks: readonly string[]; note?: string };

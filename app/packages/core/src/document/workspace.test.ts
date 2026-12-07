@@ -28,7 +28,7 @@ describe('workspace section (schema 2)', () => {
 
   it('falls back field by field on damaged input', () => {
     const parsed = parseWorkspace({
-      mode: 'mesh',
+      mode: 'bogus',
       sketchTool: { id: '' },
       toolPanel: { tool: 5 },
       camera: { position: { x: 1 }, zoom: -1 },
@@ -88,5 +88,18 @@ describe('workspace section (schema 2)', () => {
     expect(capped?.selection.bodyFeatureIds).toHaveLength(500);
     expect(capped?.selection.sketchEntityIds).toEqual(['ok']);
     expect(capped?.selection.outlinerNodeId).toBeNull();
+  });
+
+  it('preserves registered ModeId values and sanitizes per-mode modeStates', () => {
+    const hostile: unknown = JSON.parse(
+      '{"mode":"mesh","modeStates":{"mesh":{"selectionLevel":"face"},"cam":{"tool":"pocket"},"bogus":{"x":1},"__proto__":{"polluted":true}}}',
+    );
+    const parsed = parseWorkspace(hostile);
+    expect(parsed?.mode).toBe('mesh');
+    expect(parsed?.modeStates).toEqual({
+      mesh: { selectionLevel: 'face' },
+      cam: { tool: 'pocket' },
+    });
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 });

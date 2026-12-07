@@ -4,10 +4,11 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ModeDropdown } from './ModeDropdown';
 import {
-  MESH_COMING_SOON,
   MODE_OPTIONS,
   modeForShortcut,
   nextEnabledIndex,
+  type ModeId,
+  type ModeOption,
 } from './modeDropdownModel';
 
 function findByTestId(root: Element, testId: string): HTMLElement | null {
@@ -32,13 +33,24 @@ const keys = (
   shiftKey: mods.shift ?? false,
 });
 
+const SYNTHETIC_WITH_DISABLED: readonly ModeOption[] = [
+  ...MODE_OPTIONS,
+  {
+    id: 'mesh',
+    label: 'Mesh',
+    shortcut: 'Alt+3',
+    digit: 'Digit3',
+    disabledReason: 'Disabled in test',
+  },
+];
+
 describe('mode drop-down helpers', () => {
-  it('lists Sketch, Part and Mesh with Mesh disabled as coming soon', () => {
-    expect(MODE_OPTIONS.map((o) => o.label)).toEqual(['Sketch', 'Part', 'Mesh']);
-    expect(MODE_OPTIONS[2]?.disabledReason).toBe(MESH_COMING_SOON);
+  it('lists only built modes by default with zero Coming soon entries', () => {
+    expect(MODE_OPTIONS.map((o) => o.label)).toEqual(['Sketch', 'Part']);
+    expect(MODE_OPTIONS.every((o) => !o.disabledReason)).toBe(true);
   });
 
-  it('maps Alt+1 and Alt+2 to modes and ignores Alt+3 while Mesh is not built', () => {
+  it('maps Alt+1 and Alt+2 to modes and ignores unbound Alt+3', () => {
     expect(modeForShortcut(keys('Digit1', { alt: true }))).toBe('sketch');
     expect(modeForShortcut(keys('Digit2', { alt: true }))).toBe('part');
     expect(modeForShortcut(keys('Digit3', { alt: true }))).toBeNull();
@@ -46,10 +58,10 @@ describe('mode drop-down helpers', () => {
     expect(modeForShortcut(keys('Digit1', { alt: true, ctrl: true }))).toBeNull();
   });
 
-  it('skips the disabled Mesh item and wraps when moving the highlight', () => {
-    expect(nextEnabledIndex(MODE_OPTIONS, 0, 1)).toBe(1);
-    expect(nextEnabledIndex(MODE_OPTIONS, 1, 1)).toBe(0);
-    expect(nextEnabledIndex(MODE_OPTIONS, 0, -1)).toBe(1);
+  it('skips disabled options when provided and wraps across enabled items', () => {
+    expect(nextEnabledIndex(SYNTHETIC_WITH_DISABLED, 0, 1)).toBe(1);
+    expect(nextEnabledIndex(SYNTHETIC_WITH_DISABLED, 1, 1)).toBe(0);
+    expect(nextEnabledIndex(SYNTHETIC_WITH_DISABLED, 0, -1)).toBe(1);
   });
 });
 
@@ -64,22 +76,29 @@ describe('ModeDropdown', () => {
     root = null;
   });
 
-  function mount(uiMode: 'sketch' | 'part') {
+  function mount(uiMode: ModeId, modes?: readonly ModeOption[]) {
     const onSketch = vi.fn();
     const onPart = vi.fn();
+    const onSelectMode = vi.fn();
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
     act(() => {
       root?.render(
-        <ModeDropdown uiMode={uiMode} onSelectModeSketch={onSketch} onSelectModePart={onPart} />,
+        <ModeDropdown
+          uiMode={uiMode}
+          modes={modes}
+          onSelectMode={modes ? onSelectMode : undefined}
+          onSelectModeSketch={onSketch}
+          onSelectModePart={onPart}
+        />,
       );
     });
     const q = (id: string): HTMLElement | null => (container ? findByTestId(container, id) : null);
-    return { onSketch, onPart, q };
+    return { onSketch, onPart, onSelectMode, q };
   }
 
-  it('shows the current mode and opens a menu with a checked item', () => {
+  it('shows the current mode and opens a menu with only built modes', () => {
     const { q } = mount('part');
     const trigger = q('mode-dropdown');
     expect(trigger?.textContent).toContain('Part');
@@ -87,19 +106,28 @@ describe('ModeDropdown', () => {
     act(() => trigger?.click());
     expect(trigger?.getAttribute('aria-expanded')).toBe('true');
     expect(q('mode-part')?.getAttribute('aria-checked')).toBe('true');
-    expect(q('mode-mesh')?.getAttribute('aria-disabled')).toBe('true');
-    expect(q('mode-mesh')?.textContent).toContain('Coming soon');
+    expect(q('mode-sketch')?.getAttribute('aria-checked')).toBe('false');
+    expect(q('mode-mesh')).toBeNull();
+    expect(q('mode-menu')?.textContent).not.toContain('Coming soon');
   });
 
-  it('switches mode from the menu and closes it; disabled Mesh does nothing', () => {
+  it('switches mode from the menu and closes it; supports dynamic custom mode options', () => {
     const { q, onSketch, onPart } = mount('part');
     act(() => q('mode-dropdown')?.click());
-    act(() => q('mode-mesh')?.click());
-    expect(q('mode-menu')).not.toBeNull();
     act(() => q('mode-sketch')?.click());
     expect(onSketch).toHaveBeenCalledTimes(1);
     expect(onPart).not.toHaveBeenCalled();
     expect(q('mode-menu')).toBeNull();
+
+    const custom: readonly ModeOption[] = [
+      ...MODE_OPTIONS,
+      { id: 'mesh', label: 'Mesh', shortcut: 'Alt+3', digit: 'Digit3' },
+    ];
+    const dyn = mount('part', custom);
+    act(() => dyn.q('mode-dropdown')?.click());
+    act(() => dyn.q('mode-mesh')?.click());
+    expect(dyn.onSelectMode).toHaveBeenCalledWith('mesh');
+    expect(dyn.q('mode-menu')).toBeNull();
   });
 
   it('switches with Alt+1 / Alt+2 from anywhere except text fields', () => {

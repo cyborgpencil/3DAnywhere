@@ -1,8 +1,8 @@
-import type { DocumentNode, NodeId, ProjectDocument } from '@3da/core';
+import type { DocumentNode, ModeId, ModeObjectKind, NodeId, ProjectDocument } from '@3da/core';
 import { isNodeShown } from './visibility';
 
-/** The two work modes that hide each other's objects (DESIGN.md "Tool behaviour contract"). */
-export type ModeViewMode = 'sketch' | 'part';
+/** Work modes tracked for outliner auto-hide and ghosting (Chunk 0 mode framework). */
+export type ModeViewMode = ModeId;
 
 /** Which other-mode objects the user turned back on with the Outliner eye (session only). */
 export type ModeView = {
@@ -12,13 +12,27 @@ export type ModeView = {
 
 export type ModeViewTag = 'auto-hidden' | 'ghosted';
 
-/** The node kind that belongs to the other mode: Part hides sketches, Sketch hides bodies. */
-export function otherModeKind(mode: ModeViewMode): 'sketch' | 'body' {
-  return mode === 'part' ? 'sketch' : 'body';
+const MODE_GHOSTABLE_NODE_KINDS: Readonly<
+  Partial<Record<ModeViewMode, readonly ModeObjectKind[]>>
+> = {
+  sketch: ['body'],
+  part: ['sketch'],
+  mesh: ['body', 'sketch'],
+  svg: ['body'],
+  scan: ['body', 'sketch'],
+  cam: ['sketch'],
+  motion: ['sketch'],
+};
+
+/** The primary node kind hidden by `mode` (Part hides sketches, Sketch hides bodies). */
+export function otherModeKind(mode: ModeViewMode): ModeObjectKind {
+  return MODE_GHOSTABLE_NODE_KINDS[mode]?.[0] ?? 'sketch';
 }
 
 export function isOtherModeNode(node: DocumentNode | undefined, mode: ModeViewMode): boolean {
-  return node !== undefined && node.kind === otherModeKind(mode);
+  if (!node) return false;
+  const kinds = MODE_GHOSTABLE_NODE_KINDS[mode];
+  return kinds ? kinds.includes(node.kind as ModeObjectKind) : false;
 }
 
 /**

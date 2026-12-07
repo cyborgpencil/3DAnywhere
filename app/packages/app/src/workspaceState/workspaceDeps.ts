@@ -1,3 +1,4 @@
+import type { ModeId } from '@3da/core';
 import type { OpenMenuKind } from '@3da/ui';
 import type { ShowToast } from '../files/projectFileActions';
 import type { ArtworkSessions } from '../machine/artworkSessions';
@@ -27,7 +28,8 @@ export type WorkspacePersistenceDeps = {
   readonly artwork: ArtworkSessions;
   readonly projectImages?: ProjectImageSessions | undefined;
   readonly machineExportOpen: boolean;
-  readonly uiMode: 'sketch' | 'part';
+  readonly uiMode: ModeId;
+  readonly extraToolPanelAdapters?: readonly ToolPanelAdapter[] | undefined;
   readonly openMenu: OpenMenuKind;
   readonly setOpenMenu: (menu: OpenMenuKind) => void;
   readonly switchSketchTool: (toolId: string | null) => void;
@@ -54,7 +56,13 @@ export function toolPanelSessionsFor(
 export function toolPanelAdaptersFor(
   deps: Pick<
     WorkspacePersistenceDeps,
-    'modelUi' | 'split' | 'pattern' | 'move' | 'artwork' | 'projectImages'
+    | 'modelUi'
+    | 'split'
+    | 'pattern'
+    | 'move'
+    | 'artwork'
+    | 'projectImages'
+    | 'extraToolPanelAdapters'
   >,
 ): readonly ToolPanelAdapter[] {
   return [
@@ -69,5 +77,6 @@ export function toolPanelAdaptersFor(
       project: deps.artwork.project,
       projectImages: deps.projectImages,
     }),
+    ...(deps.extraToolPanelAdapters ?? []),
   ];
 }

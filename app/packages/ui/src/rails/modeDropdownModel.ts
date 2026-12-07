@@ -1,27 +1,14 @@
-/** Mode drop-down data and pure helpers (design/mode-dropdown). */
-export type ModeId = 'sketch' | 'part' | 'mesh';
+import type { ModeId, ModeOptionDescriptor } from '@3da/core';
 
-export type ModeOption = {
-  readonly id: ModeId;
-  readonly label: string;
-  readonly shortcut: string;
-  readonly digit: string;
-  readonly disabledReason?: string | undefined;
-};
+/** Mode drop-down data and pure helpers (design/mode-dropdown, Chunk 0 MODE_REGISTRY). */
+export type { ModeId };
 
-/** Guess (design/mode-dropdown): Mesh stays listed but disabled until Mesh Mode is built. */
-export const MESH_COMING_SOON = 'Mesh mode: coming soon (needs mesh selection first)';
+export type ModeOption = ModeOptionDescriptor;
 
+/** Default built-in modes when caller does not supply a dynamic registry list. */
 export const MODE_OPTIONS: readonly ModeOption[] = [
   { id: 'sketch', label: 'Sketch', shortcut: 'Alt+1', digit: 'Digit1' },
   { id: 'part', label: 'Part', shortcut: 'Alt+2', digit: 'Digit2' },
-  {
-    id: 'mesh',
-    label: 'Mesh',
-    shortcut: 'Alt+3',
-    digit: 'Digit3',
-    disabledReason: MESH_COMING_SOON,
-  },
 ];
 
 /** Next enabled option index from `from` in direction `step` (wraps; skips disabled items). */

@@ -1,0 +1,115 @@
+import {
+  toModeOption,
+  type ModeCommandContribution,
+  type ModeId,
+  type ModeManifest,
+  type ModeModule,
+  type ModeOptionDescriptor,
+} from '@3da/core';
+import type { KeyBinding } from '@3da/input';
+import { PART_MODE_MANIFEST, loadPartModeModule } from './partMode';
+import { SKETCH_MODE_MANIFEST, loadSketchModeModule } from './sketchMode';
+
+export type RegisteredModeEntry = {
+  readonly manifest: ModeManifest;
+  readonly loadModule: () => Promise<ModeModule>;
+};
+
+/**
+ * Single registry of top-level app modes (Chunk 0 shared mode framework).
+ * Each future mode adds its folder/manifest + one entry here.
+ */
+export const MODE_REGISTRY: readonly RegisteredModeEntry[] = [
+  { manifest: SKETCH_MODE_MANIFEST, loadModule: loadSketchModeModule },
+  { manifest: PART_MODE_MANIFEST, loadModule: loadPartModeModule },
+];
+
+const moduleCache = new Map<ModeId, Promise<ModeModule>>();
+
+/** Returns all enabled manifests sorted by registry order. */
+export function enabledModeManifests(
+  registry: readonly RegisteredModeEntry[] = MODE_REGISTRY,
+): readonly ModeManifest[] {
+  return registry
+    .map((entry) => entry.manifest)
+    .filter((manifest) => manifest.enabled)
+    .sort((a, b) => a.order - b.order);
+}
+
+/** Returns dropdown descriptors for enabled modes only (zero "Coming soon" entries live). */
+export function enabledModeOptions(
+  registry: readonly RegisteredModeEntry[] = MODE_REGISTRY,
+): readonly ModeOptionDescriptor[] {
+  return enabledModeManifests(registry).map(toModeOption);
+}
+
+/** Finds a registered manifest by `ModeId`. */
+export function getModeManifest(
+  id: ModeId,
+  registry: readonly RegisteredModeEntry[] = MODE_REGISTRY,
+): ModeManifest | undefined {
+  return registry.find((entry) => entry.manifest.id === id)?.manifest;
+}
+
+/** Lazily loads and caches a registered enabled mode's runtime module. */
+export async function loadModeModule(
+  id: ModeId,
+  registry: readonly RegisteredModeEntry[] = MODE_REGISTRY,
+  cache: Map<ModeId, Promise<ModeModule>> = moduleCache,
+): Promise<ModeModule | null> {
+  const entry = registry.find((item) => item.manifest.id === id && item.manifest.enabled);
+  if (!entry) return null;
+  const cached = cache.get(id);
+  if (cached) return cached;
+  const pending = entry.loadModule();
+  cache.set(id, pending);
+  return pending;
+}
+
+/** Collects command catalog contributions from enabled modes (optionally filtered by mode id). */
+export function collectModeCommands(
+  registry: readonly RegisteredModeEntry[] = MODE_REGISTRY,
+  modeIds?: readonly ModeId[],
+): readonly ModeCommandContribution[] {
+  const allow = modeIds ? new Set<ModeId>(modeIds) : null;
+  const out: ModeCommandContribution[] = [];
+  const seen = new Set<string>();
+  for (const manifest of enabledModeManifests(registry)) {
+    if (allow && !allow.has(manifest.id)) continue;
+    for (const cmd of manifest.commands) {
+      if (seen.has(cmd.id)) continue;
+      seen.add(cmd.id);
+      out.push(cmd);
+    }
+  }
+  return out;
+}
+
+/** Collects deduplicated keyboard bindings contributed by enabled modes. */
+export function collectModeKeyBindings(
+  registry: readonly RegisteredModeEntry[] = MODE_REGISTRY,
+): readonly KeyBinding[] {
+  const out: KeyBinding[] = [];
+  for (const manifest of enabledModeManifests(registry)) {
+    for (const b of manifest.keys) {
+      const exists = out.some(
+        (item) =>
+          item.key === b.key &&
+          item.ctrlOrMeta === b.ctrlOrMeta &&
+          item.shift === b.shift &&
+          item.alt === b.alt &&
+          item.action === b.action,
+      );
+      if (!exists) {
+        out.push({
+          key: b.key,
+          ctrlOrMeta: b.ctrlOrMeta,
+          shift: b.shift,
+          alt: b.alt,
+          action: b.action,
+        });
+      }
+    }
+  }
+  return out;
+}

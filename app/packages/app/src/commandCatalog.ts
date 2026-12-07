@@ -1,4 +1,5 @@
-import { PART_FEATURE_MANIFESTS } from './manifest';
+import { MODE_REGISTRY, collectModeCommands } from './modes/registry';
+import { PART_MODE_COMMANDS } from './modes/partMode';
 import { PROJECT_IMAGES_MANIFEST } from '../../features/project-images/src/manifest';
 
 export type CommandEntry = {
@@ -7,17 +8,7 @@ export type CommandEntry = {
   readonly shortcut?: string | undefined;
 };
 
-const PART_COMMAND_ENTRIES: readonly CommandEntry[] = PART_FEATURE_MANIFESTS.map((manifest) => {
-  const shortcut = manifest.shortcut ?? manifest.key?.label;
-  return {
-    id: manifest.actionId,
-    label: manifest.tooltipLabel ?? manifest.label,
-    ...(shortcut ? { shortcut } : {}),
-  };
-});
-
-/** Tools and view commands the desktop command search box can run. */
-export const COMMAND_CATALOG: readonly CommandEntry[] = [
+const CORE_COMMAND_CATALOG: readonly CommandEntry[] = [
   { id: 'tool.line', label: 'Line', shortcut: 'L' },
   { id: 'tool.rect', label: 'Rectangle', shortcut: 'R' },
   { id: 'tool.circle', label: 'Circle', shortcut: 'C' },
@@ -27,7 +18,7 @@ export const COMMAND_CATALOG: readonly CommandEntry[] = [
   { id: 'tool.spline', label: 'Spline', shortcut: 'S' },
   { id: 'tool.node', label: 'Node', shortcut: 'N' },
   { id: 'tool.dimension', label: 'Dimension', shortcut: 'D' },
-  ...PART_COMMAND_ENTRIES,
+  ...PART_MODE_COMMANDS,
   { id: 'tool.move', label: 'Move', shortcut: 'G' },
   { id: 'tool.project', label: 'Project', shortcut: 'Shift+P' },
   { id: 'tool.break-link', label: 'Break link' },
@@ -64,6 +55,17 @@ export const COMMAND_CATALOG: readonly CommandEntry[] = [
   { id: 'svg.import', label: 'Import SVG…', shortcut: 'Ctrl+I' },
   { id: 'svg.export', label: 'Export sketch as SVG…', shortcut: 'Ctrl+Shift+E' },
   { id: PROJECT_IMAGES_MANIFEST.actionId, label: PROJECT_IMAGES_MANIFEST.label },
+];
+
+const baseActionIds = new Set(CORE_COMMAND_CATALOG.map((cmd) => cmd.id));
+const registeredModeExtras: readonly CommandEntry[] = collectModeCommands(MODE_REGISTRY).filter(
+  (cmd) => !baseActionIds.has(cmd.id),
+);
+
+/** Tools and view commands the desktop command search box can run. */
+export const COMMAND_CATALOG: readonly CommandEntry[] = [
+  ...CORE_COMMAND_CATALOG,
+  ...registeredModeExtras,
 ];
 
 /** Case-insensitive name filter. An empty query returns every command. */

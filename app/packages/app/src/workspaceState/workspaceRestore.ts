@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createDefaultCamera, getSketchNode, type NodeId, type ProjectWorkspace } from '@3da/core';
 import type { SelectionBarMode } from '@3da/ui';
 import type { CubeFace } from '../../../features/view-cube/src/index';
+import { getModeManifest } from '../modes/registry';
 import { bodyRefsFor } from './captureWorkspace';
 import { applyToolPanelDraft, hasToolPanelAdapter, reopenToolPanel } from './toolPanelState';
 import { toolPanelAdaptersFor, type WorkspacePersistenceDeps } from './workspaceDeps';
@@ -55,6 +56,8 @@ export function applyImmediateRestore(deps: WorkspacePersistenceDeps, ws: Projec
   const { runtime, modelUi, outliner } = deps;
   const doc = runtime.store.getDocument();
   cancelOpenPanels(deps);
+  runtime.modeHost.cancelActive();
+  runtime.modeHost.restoreModeStates(ws.modeStates);
   runtime.toolManager.deactivate({ force: 'discard' });
   runtime.sketchSelection.clear();
   modelUi.setSelectedSolids(() => []);
@@ -87,13 +90,15 @@ function applyView(deps: WorkspacePersistenceDeps, ws: ProjectWorkspace): void {
 
 type Progress = { view: boolean; panelOpened: boolean; panelDone: boolean; bodiesDone: boolean };
 
-const SKETCH_PANELS: ReadonlySet<string> = new Set([
-  'offset',
-  'hatch',
-  'stroke-outline',
-  'combine-regions',
-  'project',
-]);
+const SKETCH_PANELS: ReadonlySet<string> = new Set(
+  getModeManifest('sketch')?.panelTools ?? [
+    'offset',
+    'hatch',
+    'stroke-outline',
+    'combine-regions',
+    'project',
+  ],
+);
 
 function stepPanel(deps: WorkspacePersistenceDeps, ws: ProjectWorkspace, p: Progress): void {
   const panel = ws.toolPanel;

@@ -392,5 +392,21 @@ describe('LeftRail data-driven Part actions and Shapes/Mesh hooks (R1, R2, R4, R
       root?.render(<LeftRail {...baseLeftProps} uiMode="mesh" meshActions={meshActions} />);
     });
     expect(queryByTestId(el, 'rail-mesh-add')).not.toBeNull();
+
+    const modeActions: LeftRailPartAction[] = [
+      {
+        id: 'import',
+        label: 'Import',
+        icon: 'cube',
+        disabledReason: 'Import',
+        enabled: true,
+        active: false,
+        onTap: noop,
+      },
+    ];
+    act(() => {
+      root?.render(<LeftRail {...baseLeftProps} uiMode="svg" modeActions={modeActions} />);
+    });
+    expect(queryByTestId(el, 'rail-svg-import')).not.toBeNull();
   });
 });

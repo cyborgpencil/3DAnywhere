@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import {
   setActiveSketchCommand,
   type BasePlaneName,
+  type ModeId,
   type NodeId,
   type ProjectDocument,
   type Tool,
@@ -167,19 +168,17 @@ function formatPartTabLabel(name: string): string {
 
 export function resolveActiveContextName(
   doc: ProjectDocument,
-  uiMode: 'sketch' | 'part',
+  uiMode: ModeId,
   sketchName: string,
 ): string {
-  if (uiMode === 'sketch') {
-    return sketchName.trim() || 'Sketch 1';
-  }
+  if (uiMode === 'sketch') return sketchName.trim() || 'Sketch 1';
   const comp = doc.nodes[doc.activeComponentId];
   return comp?.kind === 'component' ? formatPartTabLabel(comp.name) : 'Part 1';
 }
 
 export function buildBottomTabItems(
   doc: ProjectDocument,
-  uiMode: 'sketch' | 'part',
+  uiMode: ModeId,
 ): readonly BottomTabItem[] {
   const components = Object.values(doc.nodes).filter((node) => node.kind === 'component');
   const partTabs: BottomTabItem[] = components.map((comp) => ({

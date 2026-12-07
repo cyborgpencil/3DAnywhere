@@ -101,6 +101,8 @@ test.describe('rails audit, flyout, and Select-pressed contract (C)', () => {
       await page.getByTestId('rail-select').click();
 
       await page.getByTestId('mode-dropdown').click();
+      await expect(page.getByTestId('mode-menu')).not.toContainText('Coming soon');
+      await expect(page.getByTestId('mode-mesh')).toHaveCount(0);
       await page.getByTestId('mode-part').click();
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'part');
       await expect(page.getByTestId('rail-part-extrude')).toBeEnabled({ timeout: 60_000 });

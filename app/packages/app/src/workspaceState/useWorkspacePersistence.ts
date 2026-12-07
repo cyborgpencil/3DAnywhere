@@ -27,7 +27,15 @@ function useCurrentWorkspace(deps: WorkspacePersistenceDeps): ProjectWorkspace {
   } = deps;
   const modeView = useSyncExternalStore(runtime.modeView.subscribe, runtime.modeView.getSnapshot);
   const capturedPanel = captureToolPanel(
-    toolPanelAdaptersFor({ modelUi, split, pattern, move, artwork, projectImages }),
+    toolPanelAdaptersFor({
+      modelUi,
+      split,
+      pattern,
+      move,
+      artwork,
+      projectImages,
+      extraToolPanelAdapters: runtime.toolPanelRegistry.collect(),
+    }),
   );
   const toolPanel =
     capturedPanel ??
@@ -38,6 +46,7 @@ function useCurrentWorkspace(deps: WorkspacePersistenceDeps): ProjectWorkspace {
     activeToolId: rt.toolSnapshot.activeToolId,
     paramValues: rt.toolSnapshot.paramValues,
     toolPanel,
+    modeStates: runtime.modeHost.snapshotModeStates(),
     outliner: {
       open: outliner.open,
       docked: outliner.docked,
@@ -90,6 +99,7 @@ export function useWorkspacePersistence(
     setOpenMenu: ui.setOpenMenu,
     switchSketchTool: ui.handlers.requestLeaveOrSwitch,
     showToast,
+    extraToolPanelAdapters: runtime.toolPanelRegistry.collect(),
   };
   const current = useCurrentWorkspace(deps);
   const currentRef = useRef(current);

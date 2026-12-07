@@ -377,6 +377,21 @@ export {
   type ToolManagerSnapshot,
 } from './tools/manager';
 
+export {
+  MODE_IDS,
+  isModeId,
+  toModeOption,
+  type ModeCommandContribution,
+  type ModeId,
+  type ModeKeyContribution,
+  type ModeManifest,
+  type ModeModule,
+  type ModeObjectKind,
+  type ModeOptionDescriptor,
+  type ModeRailToolDescriptor,
+  type ModeSessionSlot,
+} from './tools/modes';
+
 export { createDummyPointTool, DUMMY_POINT_TOOL_ID } from './tools/dummyPointTool';
 
 export {

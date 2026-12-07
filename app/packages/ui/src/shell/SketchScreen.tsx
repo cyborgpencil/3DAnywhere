@@ -56,6 +56,7 @@ function renderStatusPill(props: SketchScreenProps): ReactElement {
       viewLabel={props.viewLabel}
       lockedFace={props.lockedFace}
       activeToolLabel={props.activeToolLabel}
+      activeSessionPill={props.activeSessionPill}
       splineHint={props.splineHint}
       ellipseHint={props.ellipseHint}
       extrudeOpen={props.extrudeToolActive ?? props.extrudeOpen}
@@ -109,13 +110,16 @@ function SketchScreenRails(props: SketchScreenProps): ReactElement {
     <>
       <LeftRail
         uiMode={props.uiMode}
+        modes={props.modes}
         tools={props.leftTools}
         partActions={props.partActions ?? []}
         meshActions={props.meshActions}
+        modeActions={props.modeActions}
         shapesItems={props.shapesItems}
         constraintIconsVisible={props.constraintIconsVisible}
         constraintIconsForcedOn={props.constraintIconsForcedOn}
         featuresOpen={props.openMenu === 'features'}
+        onSelectMode={props.onSelectMode}
         onSelectModeSketch={props.onSelectModeSketch}
         onSelectModePart={props.onSelectModePart}
         onSelectTool={props.onSelectTool}

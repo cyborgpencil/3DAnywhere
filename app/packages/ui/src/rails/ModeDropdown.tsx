@@ -1,14 +1,13 @@
 import type { ReactElement } from 'react';
-import { MODE_OPTIONS } from './modeDropdownModel';
 import { ModeDropdownMenu } from './ModeDropdownMenu';
 import { useModeDropdown, type ModeDropdownDeps } from './useModeDropdown';
 
 export type ModeDropdownProps = ModeDropdownDeps;
 
-/** Left-rail Mode drop-down (Sketch, Part, Mesh) with Alt+1/2/3 shortcuts; frames in design/mode-dropdown. */
+/** Left-rail Mode drop-down populated dynamically from `MODE_REGISTRY` (`design/mode-dropdown`). */
 export function ModeDropdown(props: ModeDropdownProps): ReactElement {
   const dd = useModeDropdown(props);
-  const current = MODE_OPTIONS.find((o) => o.id === props.uiMode) ?? MODE_OPTIONS[0];
+  const current = dd.modes.find((o) => o.id === props.uiMode) ?? dd.modes[0];
   return (
     <div className="rail-mode-dd" ref={dd.rootRef}>
       <span className="rail-mode-dd__label" id="rail-mode-label">
@@ -34,6 +33,7 @@ export function ModeDropdown(props: ModeDropdownProps): ReactElement {
       {dd.open ? (
         <ModeDropdownMenu
           uiMode={props.uiMode}
+          modes={dd.modes}
           highlight={dd.highlight}
           pos={dd.pos}
           itemRefs={dd.itemRefs}

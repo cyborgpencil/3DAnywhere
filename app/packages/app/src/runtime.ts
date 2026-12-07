@@ -58,6 +58,11 @@ import { createRuntimeSolverBridge, type RuntimeSolverState } from './runtimeSol
 import { CANVAS_PX_PER_MM, getActivePlaneFrame, projectCanvasToSketch } from './sketchProjection';
 import { createSketchSelection, type SketchSelection } from './sketchSelection';
 import { createModeViewStore, type ModeViewStore } from './modeView/modeViewStore';
+import { createModeSessionHost, type ModeSessionHost } from './modes/sessionHost';
+import {
+  createToolPanelRegistry,
+  type ToolPanelRegistry,
+} from './workspaceState/toolPanelRegistry';
 import { createPickStore, type PickStore } from './modeView/pickStore';
 import { createRuntimeDispatcher, createRuntimeHooks } from './runtimeDispatch';
 import { createSequentialIdGenerator } from './sequentialIds';
@@ -96,6 +101,10 @@ export type AppRuntime = {
   readonly sketchSelection: SketchSelection;
   /** Other-mode objects the user ghosted with the Outliner eye (session only). */
   readonly modeView: ModeViewStore;
+  /** Shared coordinator for mode sessions and per-mode UI state across switches. */
+  readonly modeHost: ModeSessionHost;
+  /** Dynamic panel-adapter registry contributed by lazily loaded modes. */
+  readonly toolPanelRegistry: ToolPanelRegistry;
   /** Session-only ghost hover / pick and the hover label (cleared with the mode view). */
   readonly pickState: PickStore;
   readonly solver: ManagedSketchSolver;
@@ -384,6 +393,8 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
   });
   const model = attachAppModel(svc.store, options);
   const modeView = createModeViewStore();
+  const modeHost = createModeSessionHost();
+  const toolPanelRegistry = createToolPanelRegistry();
   const pickState = createPickStore();
   return {
     store: svc.store,
@@ -397,6 +408,8 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     idleNodeController: svc.idleNodeController,
     sketchSelection,
     modeView,
+    modeHost,
+    toolPanelRegistry,
     pickState,
     solver: svc.solverBridge.solver,
     getSolverState: svc.solverBridge.getState,
@@ -425,6 +438,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     model,
     resetForTest: (resetOptions) => {
       modeView.reset();
+      modeHost.reset();
       pickState.reset();
       resetRuntimeForTest(svc, sketchSelection, idGenRef, tracker, resetOptions);
     },
