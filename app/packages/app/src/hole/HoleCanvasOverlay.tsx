@@ -1,11 +1,12 @@
 import { type ReactElement } from 'react';
-import { formatLength, type CameraState, type DisplayUnit, type Vec2Mm } from '@3da/core';
+import { type CameraState, type DisplayUnit, type Vec2Mm } from '@3da/core';
 import {
   sampleFaceCircleWorld,
   type HoleDraft,
   type HoleFacePlane,
 } from '../../../features/hole/src/index';
 import { getLoadedWorldView } from '../world/worldViewLoader';
+import { formatHoleHoverReadout } from './holeHoverReadout';
 
 export type HoleHoverState = {
   readonly screenPx: { readonly x: number; readonly y: number };
@@ -99,7 +100,7 @@ export function HoleCanvasOverlay(props: HoleCanvasOverlayProps): ReactElement |
           style={{ left: chipLeft, top: chipTop }}
           data-testid="hole-hover-readout"
         >
-          {`X ${formatLength(hover.pt2dMm.x, displayUnit, { precision: displayPrecision })} · Y ${formatLength(hover.pt2dMm.y, displayUnit, { precision: displayPrecision })} ${displayUnit}`}
+          {formatHoleHoverReadout(hover.pt2dMm, displayUnit, displayPrecision)}
         </div>
       ) : null}
     </div>
