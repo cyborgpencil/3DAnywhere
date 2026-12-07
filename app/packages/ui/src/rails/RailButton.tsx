@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, Ref } from 'react';
 import { UiIcon, type UiIconName } from '../components/Icons';
 
 export type RailButtonProps = {
@@ -14,6 +14,7 @@ export type RailButtonProps = {
   readonly dotTestId?: string | undefined;
   readonly onClick?: (() => void) | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
+  readonly buttonRef?: Ref<HTMLButtonElement> | undefined;
 };
 
 /** Shared rail button with icon, label, tooltip, and hover/press pill hint forwarding. */
@@ -26,6 +27,7 @@ export function RailButton(props: RailButtonProps): ReactElement {
   };
   const button = (
     <button
+      ref={props.buttonRef}
       type="button"
       className={`rb${props.active ? ' rb--active' : ''}${props.disabled ? ' rb--inert' : ''}`}
       data-testid={props.testId}

@@ -45,6 +45,7 @@ describe('main UI v2 layout helpers', () => {
     });
     expect(regions.popup.x).toBe(POPUP_LEFT);
     expect(regions.popup.width).toBe(POPUP_WIDTH);
+    expect(regions.snapMenu.x).toBeGreaterThan(FOLD_CREASE_X);
     expect(regions.popup.y).toBeGreaterThanOrEqual(TOP_CLEAR_Y + 8);
     expect(regions.numberPad.x).toBeGreaterThan(FOLD_CREASE_X);
     expect(regions.numberPad.width).toBe(NUMPAD_WIDTH);
@@ -70,6 +71,9 @@ describe('main UI v2 layout helpers', () => {
         desktopRegions.bottomTabs.y,
       );
       expect(desktopRegions.popup.y).toBeGreaterThanOrEqual(TOP_CLEAR_Y + 4);
+      expect(desktopRegions.snapMenu.x + desktopRegions.snapMenu.width).toBeLessThanOrEqual(
+        desktopRegions.rightRail.x,
+      );
     }
 
     const clampedCrease = clampPopupPosition(

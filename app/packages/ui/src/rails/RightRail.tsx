@@ -1,4 +1,5 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, RefObject } from 'react';
+import { useSnapButtonAnchor } from '../popups/snapMenuAnchor';
 import { RailButton } from './RailButton';
 
 export type RightRailProps = {
@@ -130,10 +131,13 @@ function RightRailTopGroup(props: RightRailProps): ReactElement {
   );
 }
 
-function RightRailBottomGroup(props: RightRailProps): ReactElement {
+function RightRailBottomGroup(
+  props: RightRailProps & { readonly snapButtonRef: RefObject<HTMLButtonElement | null> },
+): ReactElement {
   return (
     <>
       <RailButton
+        buttonRef={props.snapButtonRef}
         testId="rail-snap"
         icon="snap"
         label="Snap"
@@ -192,11 +196,12 @@ function RightRailBottomGroup(props: RightRailProps): ReactElement {
 
 /** Main UI v2 right rail: Select/Node/Spline/transforms, Snap/Show, Undo/Redo, Settings. */
 export function RightRail(props: RightRailProps): ReactElement {
+  const snapButtonRef = useSnapButtonAnchor(props.snapMenuOpen);
   return (
     <nav className="rail rail--right" aria-label="Edit, view, and settings">
       <RightRailTopGroup {...props} />
       <div className="rail-sep" />
-      <RightRailBottomGroup {...props} />
+      <RightRailBottomGroup {...props} snapButtonRef={snapButtonRef} />
     </nav>
   );
 }

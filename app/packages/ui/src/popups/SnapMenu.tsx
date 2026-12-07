@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactElement } from 'react';
+import { useAnchoredSnapMenu } from './snapMenuAnchor';
 import { UiIcon } from '../components/Icons';
 import type { NumberPadKey } from '../numberpad';
 import { FieldKeypadButton } from './DialogControls';
@@ -138,11 +139,12 @@ function SnapTypeRow({
   );
 }
 
-/** Lower-left snapping menu matching design/DESIGN.md §6 and sketch-01.png. */
+/** Snapping menu anchored to the Snap button on the right rail (design/DESIGN.md §6). */
 export function SnapMenu(props: SnapMenuProps): ReactElement {
   const { enabled, types, onToggleMaster } = props;
   const menuRef = useRef<HTMLElement>(null);
   useDialogAutoFocus(menuRef);
+  useAnchoredSnapMenu(menuRef);
   return (
     <section
       ref={menuRef}

@@ -857,7 +857,7 @@
   }
   .snapm {
     transform: scale(var(--shell-scale, 1));
-    transform-origin: bottom left;
+    transform-origin: top left;
   }
 }
 

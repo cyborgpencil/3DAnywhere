@@ -24,12 +24,13 @@ function SketchScreenSideControls(props: SketchScreenProps): ReactElement {
       <RailSliders
         sizeScale={props.sizeScale}
         snapStrengthPx={props.snapStrengthPx}
-        showSize={props.openMenu !== 'features' && props.openMenu !== 'snap'}
+        showSize={props.openMenu !== 'features'}
         showStr={
           !(props.outlinerOpen ?? false) &&
           props.openMenu !== 'show' &&
           props.openMenu !== 'settings' &&
-          props.openMenu !== 'files'
+          props.openMenu !== 'files' &&
+          props.openMenu !== 'snap'
         }
         onChangeSize={props.onChangeSizeScale}
         onChangeStr={props.onChangeSnapStrengthPx}
