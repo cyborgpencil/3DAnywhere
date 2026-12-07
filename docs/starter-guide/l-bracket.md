@@ -1,0 +1,113 @@
+# 3D Anywhere Starter Guide: Building a Parametric L-Bracket
+
+Step-by-step CAD workflow from a clean 2D sketch to an editable 3D mounting bracket in [3D Anywhere](https://3danywhere.vercel.app/).
+
+---
+
+## Overview: What You Will Build
+
+You will model a **4 in × 4 in L-bracket** (`0.25 in` thick) with a flexible width and mounting holes on both legs. Every key size and hole setting is tracked as a named parameter below so dimensions can be updated anytime without redrawing the part.
+
+| Parameter | Default | Role in Model | Notes |
+| --- | --- | --- | --- |
+| `leg_a_length` | `4 in` (`101.6 mm`) | Horizontal base leg length | Sketch bottom edge (Step 1) |
+| `leg_b_length` | `4 in` (`101.6 mm`) | Vertical upright leg length | Sketch outer back edge (Step 1) |
+| `bracket_width` | `2 in` (`50.8 mm`) | Extruded width of bracket | Extrude depth (Step 2) |
+| `thickness` | `0.25 in` (`6.35 mm`) | Wall thickness of both legs | Locked on both leg ends (Step 1) |
+| `hole_diameter` | `0.375 in` (`9.525 mm`) | Mounting hole diameter | Through-hole cut size (Step 3) |
+| `leg_a_hole_count` | `2` | Mounting holes on Leg A | Placed on horizontal leg (Step 3) |
+| `leg_b_hole_count` | `2` | Mounting holes on Leg B | Placed on upright leg (Step 3) |
+| `hole_edge_offset` | `1 in` (`25.4 mm`) | Outer leg end to first hole center | Maintains edge clearance |
+| `hole_spacing` | `1.5 in` (`38.1 mm`) | Center-to-center hole pitch | Used when hole count > 1 |
+| `hole_center_offset` | `1 in` (`25.4 mm`) | Lateral hole centerline | Centered at `bracket_width / 2` |
+
+> **Live Build Note:** In the current live app, numeric fields accept literal values and simple math (`+`, `-`, `*`, `/`) rather than named parameter variables yet. Enter the default numbers above directly (click any orange locked dimension label anytime to edit), and keep these 10 parameter names as your reference table.
+
+---
+
+## Step 1: Start a New Project & Sketch the L Profile
+
+1. **Create & name your project:** Click **Files** (bottom right) → **New project**, then reopen **Files → Rename…** and name it `L-Bracket`.
+2. **Set display units to inches:** Click **Settings** (bottom right rail), toggle **Units: mm** to **Units: in**, and press `Esc` to close the menu.
+3. **Open a sketch on XY:** Click **+** on the bottom tab bar and choose **XY** under *Base Plane*.
+
+![New project L-Bracket with Units set to inches and New sketch XY plane picker open](images/step1a-new-project.png)
+*Figure 1A: Project renamed to `L-Bracket`, display units switched to inches, and the **New sketch** plane picker opened from **+** on the bottom tab bar.*
+
+4. **Draw the closed L profile:** Pick **Line** (`L`) on the left rail. Click 6 segments starting and ending back at the origin `(0, 0)` to form an L shape, then click **✓ OK**. Closing onto the first node shows `Profile 1 · closed`.
+5. **Anchor & dimension the legs:** Pick **Constrain → Fix** on the bottom-left origin corner. Pick **Dimension** (`D`), click the bottom edge (`4`), right end (`0.25`), and top end (`0.25`), then click the auto-locked vertical dimension label and change it to `4`. Press `F` to fit the view.
+
+![Closed L profile in Sketch 1 dimensioned to 4.000 in legs and 0.250 in thickness](images/step1b-l-profile-sketch.png)
+*Figure 1B: Closed L profile (`Profile 1 · closed`) on the XY plane with the origin fixed and locked driving dimensions of `4.000 in` × `4.000 in` and `0.250 in` wall thickness.*
+
+---
+
+## Step 2: Extrude the L-Bracket into 3D
+
+With your closed L profile ready, switch from 2D Sketch mode into 3D Part mode and extrude the profile by `bracket_width` (`2 in`).
+
+1. **Switch to Part mode:** Open the **Mode** drop-down at the top left and select **Part** (or press `Alt+2`).
+2. **Start Extrude:** Click **Extrude** (`E`) on the left rail. On the first 3D operation in a session, wait a few seconds for the 3D engine status pill to finish loading.
+3. **Set the bracket width:** Click the **Depth** field, type `2` for `bracket_width`, and press `Tab`. Keep **Direction** set to **One side**. A translucent teal preview shows the extruded L-bracket.
+
+![Extrude panel in Part mode showing Depth 2.000 in and translucent teal L-bracket preview](images/step2a-extrude-panel.png)
+*Figure 2A: The **Extrude** card with **Depth** set to `2.000 in` and **One side** selected. The translucent teal preview updates live before you commit.*
+
+4. **Commit the solid & frame the view:** Click **✓ OK** (or press `Enter`) to create `Extrude 1` and return to **Select**. Click the **Fit** icon on the View Cube fan (or press `F`) to center the 3D solid.
+
+![Solid 3D L-bracket in Part 1 after committing Extrude 1](images/step2b-extruded-bracket.png)
+*Figure 2B: Completed 3D L-bracket (`Extrude 1`) in `Part 1 · Select`, ready for mounting holes on both legs.*
+
+> **Planned (Named Parameters):** Once named parameters are supported, you will bind **Depth** directly to `bracket_width` instead of typing a literal `2`. Today, typing `2` stores an editable feature depth that you can adjust anytime in Step 4.
+
+### 3D Navigation Tips for Step 3
+
+- **Orbit & Pan:** Middle-drag on the canvas to orbit around the bracket; `Shift` + middle-drag to pan; scroll the mouse wheel to zoom at the pointer.
+- **View Cube & Fan:** Click any face on the bottom-right View Cube (`TOP`, `FRONT`, `RIGHT`) to align squarely, click **Ortho / Persp** (`P`) to toggle projection, or click **Fit** (`F`) to re-center.
+- **Touch / Inner Screen:** Single-finger drag orbits, two-finger pinch zooms, and numeric fields open the on-screen keypad.
+
+---
+
+## Step 3: Add Mounting Holes on Both Legs
+
+In Part mode, one **Hole** feature places one or more through-holes on a single planar face. You will create `Hole 1` on Leg A (`leg_a_hole_count = 2`) and `Hole 2` on Leg B (`leg_b_hole_count = 2`), using exact face-local **Point X** and **Point Y** coordinates.
+
+> **Face-Local Coordinates:** Every planar face sets `(0, 0)` at its center, with `X` running along the leg length and `Y` running across `bracket_width`. Hovering over a face shows a live readout so you can verify orientation before clicking.
+
+1. **Configure Hole 1 on Leg A:** Click **Hole** on the left rail. Confirm **Type** is **Simple** and **Depth** is **Through all**. Click **Diameter**, type `0.375` (`hole_diameter`), and press `Tab`. *(At default `0.01` display precision, this shows as `0.380 in` while cutting at `0.375 in`.)*
+2. **Place & position Leg A holes:** Click twice on Leg A's broad outer face (`Extrude 1 · front face`) to drop **Point 1** and **Point 2**. Click the **Point 1** chip to reveal **Point X** / **Point Y** and enter `X = 1`, `Y = 0` (`1 in` from the `4 in` outer edge, centered across the `2 in` width). Click **Point 2** and enter `X = -0.5`, `Y = 0` (`1.5 in` spacing). Click **✓ OK**.
+
+![Hole 1 dialog with Simple, 0.380 in diameter, Through all, Point 1 and Point 2 on Leg A](images/step3a-hole-leg-a.png)
+*Figure 3A: Placing `Hole 1` (2 through-holes) on Leg A's outer face. Clicking any point chip opens **Point X** and **Point Y** fields for exact centered placement.*
+
+3. **Configure Hole 2 on Leg B:** Click **Hole** again and set **Diameter** to `0.375`.
+4. **Place & position Leg B holes:** Click twice on Leg B's broad inner face (`Extrude 1 · right face`, which spans `3.75 in` between the inside corner and the top end). Set **Point 1** to `X = 0.875`, `Y = 0` (`1 in` from the outer tip) and **Point 2** to `X = -0.625`, `Y = 0` (`1.5 in` spacing). Click **✓ OK** and press `F` to inspect all four through-holes.
+
+![3D L-bracket showing all four mounting holes cut cleanly through Leg A and Leg B](images/step3b-both-legs-holes.png)
+*Figure 3B: After committing `Hole 2` on Leg B, all four `0.375 in` mounting holes cut cleanly through both legs.*
+
+> **Planned (Pattern & Expressions):** Once the **Pattern** tool (currently disabled on the Part rail) and named parameters are available, you will place one seed hole using `hole_edge_offset` and `hole_center_offset = bracket_width / 2`, then drive `leg_a_hole_count`, `leg_b_hole_count`, and `hole_spacing` directly without entering individual point coordinates.
+
+---
+
+## Step 4: Edit a Dimension & Rebuild
+
+1. **Open the Timeline:** Click **Features** on the bottom-left rail to reveal the chronological timeline (`Extrude 1`, `Hole 1`, `Hole 2`).
+2. **Re-edit `bracket_width`:** Double-click **Extrude 1** (or click its **Edit** button) to reopen the **Extrude** card. Click **Depth**, type `3` (widening `bracket_width` from `2 in` to `3 in`), and click **✓ OK**. All features rebuild cleanly with both sets of mounting holes intact.
+3. **Edit sketch dimensions anytime:** To change `leg_a_length`, `leg_b_length`, or `thickness`, click the **Sketch 1** tab, click any orange locked dimension label (e.g. `4.000`), enter a new value, and switch back to **Part** mode.
+
+![Features panel showing Extrude 1, Hole 1, Hole 2 alongside the widened 3.000 in L-bracket](images/step4a-edit-dimension.png)
+*Figure 4A: **Features** timeline open after updating **Extrude 1** depth from `2 in` to `3 in`; all three features show OK status and all four holes remain intact.*
+
+> **Planned (Parameters Table):** A unified Parameters editor will let you adjust `bracket_width` and have expressions such as `hole_center_offset = bracket_width / 2` automatically re-center the holes whenever the width changes.
+
+---
+
+## Step 5: Save & Export Your Bracket
+
+1. **Open the Files menu:** Click **×** to close **Features**, then click **Files** on the bottom-right tab bar.
+2. **Save your editable project:** Click **Export .3da** (or press `Ctrl+S`) to download `L-Bracket.3da` as a backup, or **Share .3da** to send it. Projects stay local in your browser until exported.
+3. **Export for fabrication or CAD:** Use **Export STL** or **Export 3MF** for 3D printing, or **Export STEP** (`L-Bracket.step`) for machining and downstream CAD assemblies.
+
+![Files menu open beside the completed L-bracket showing Export .3da, STL, 3MF, and STEP](images/step5a-export-menu.png)
+*Figure 4B: The **Files** menu showing project actions and export formats (`.3da`, `STL`, `3MF`, and `STEP`).*
