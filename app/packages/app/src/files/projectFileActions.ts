@@ -1,6 +1,5 @@
 import {
   createDefaultWorkspace,
-  createDocument,
   renameProjectCommand,
   type NodeId,
   type ProjectDocument,
@@ -8,6 +7,7 @@ import {
 import type { AppRuntime } from '../runtime';
 import { clearImageRegistry, getLiveImageAttachments } from '../images/imageRegistry';
 import { reloadProjectImages } from '../images/imageTransfer';
+import { createInitialSketchDocument } from '../runtimeHelpers';
 import { requireFileTransfer } from './fileTransferLoader';
 import { getImportedBodies, setImportedBodies } from './importRegistry';
 
@@ -30,14 +30,26 @@ async function flushBoth(runtime: AppRuntime): Promise<void> {
   await runtime.workspace.flush();
 }
 
-/** Starts a new empty project after flushing autosave for the previous one. */
-export async function startNewProject(runtime: AppRuntime): Promise<void> {
-  await flushBoth(runtime);
-  const next = createDocument({ idGenerator: runtime.nextId });
-  runtime.workspace.requestRestore(next.id, createDefaultWorkspace());
+/**
+ * A blank project matches first launch: Sketch mode with Sketch 1 on XY.
+ * `createDocument` alone has no active sketch, and restore then opens Part.
+ */
+function createBlankProject(runtime: AppRuntime): ProjectDocument {
+  return createInitialSketchDocument(runtime.nextId);
+}
+
+function openBlankProject(runtime: AppRuntime, next: ProjectDocument): void {
+  runtime.workspace.requestRestore(next.id, createDefaultWorkspace('sketch'));
   runtime.store.replaceDocument(next, 'New project');
   setImportedBodies([]);
   clearImageRegistry();
+}
+
+/** Starts a new empty project after flushing autosave for the previous one. */
+export async function startNewProject(runtime: AppRuntime): Promise<void> {
+  await flushBoth(runtime);
+  const next = createBlankProject(runtime);
+  openBlankProject(runtime, next);
   await runtime.storage.saveProject(next);
 }
 
@@ -79,11 +91,8 @@ export async function deleteOpenProject(runtime: AppRuntime): Promise<void> {
   const id = runtime.store.getDocument().id;
   runtime.workspace.autosave.cancel();
   await runtime.storage.deleteProject(id);
-  const next = createDocument({ idGenerator: runtime.nextId });
-  runtime.workspace.requestRestore(next.id, createDefaultWorkspace());
-  runtime.store.replaceDocument(next, 'New project');
-  setImportedBodies([]);
-  clearImageRegistry();
+  const next = createBlankProject(runtime);
+  openBlankProject(runtime, next);
   await runtime.storage.saveProject(next);
 }
 
