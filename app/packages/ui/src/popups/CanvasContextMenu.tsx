@@ -6,11 +6,8 @@ import {
   type ReactElement,
   type RefObject,
 } from 'react';
-import {
-  clampContextMenuPosition,
-  computeCoarseContextMenuPosition,
-  type ViewportSize,
-} from '../shell/layout';
+import { placeCanvasContextMenu } from '../shell/contextMenuPlace';
+import type { ViewportSize } from '../shell/layout';
 import { handleMenuKeyDown, useDialogAutoFocus } from './dialogHooks';
 import './popups.css';
 
@@ -180,16 +177,13 @@ export function CanvasContextMenu(props: CanvasContextMenuProps): ReactElement {
   const selectionExtra =
     (props.contextActions?.sketchOnFace ? 36 : 0) + (props.contextActions?.breakLink ? 36 : 0);
   const selectionHeight = 280 + selectionExtra + extra;
-  const pos = props.coarse
-    ? computeCoarseContextMenuPosition(props.position, coarseSize, props.viewport)
-    : clampContextMenuPosition(
-        props.position,
-        {
-          width: 220,
-          height: props.contextActions?.target === 'selection' ? selectionHeight : 248 + extra,
-        },
-        props.viewport,
-      );
+  const pos = placeCanvasContextMenu(
+    Boolean(props.coarse),
+    props.position,
+    coarseSize,
+    props.contextActions?.target === 'selection' ? selectionHeight : 248 + extra,
+    props.viewport,
+  );
 
   return (
     <div
