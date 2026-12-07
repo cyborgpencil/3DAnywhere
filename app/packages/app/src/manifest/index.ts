@@ -11,10 +11,15 @@ import {
 } from '../../../features/fillet/src/manifest';
 import { HOLE_FEATURE_MANIFEST } from '../../../features/hole/src/manifest';
 import { REVOLVE_FEATURE_MANIFEST } from '../../../features/revolve/src/manifest';
+import { MIRROR_TOOL_DESCRIPTOR } from '../../../features/sketch/src/mirror/manifest';
 import { POLYGON_TOOL_DESCRIPTOR } from '../../../features/sketch/src/polygon/manifest';
 import { STEP1_SKETCH_TOOL_DESCRIPTORS } from '../../../features/sketch/src/manifest';
 import { SPLIT_FEATURE_MANIFEST } from '../../../features/split/src/manifest';
-import { createLazySketchTools, polygonToolLoader } from '../sketch/lazySketchTools';
+import {
+  createLazySketchTools,
+  mirrorToolLoader,
+  polygonToolLoader,
+} from '../sketch/lazySketchTools';
 import { toUiIcon } from './toUiIcon';
 
 export type PartRailActionBinding = {
@@ -115,6 +120,7 @@ export function createFeatureTools(): readonly Tool[] {
   return [
     ...createLazySketchTools(STEP1_SKETCH_TOOL_DESCRIPTORS),
     ...createLazySketchTools([POLYGON_TOOL_DESCRIPTOR], polygonToolLoader),
+    ...createLazySketchTools([MIRROR_TOOL_DESCRIPTOR], mirrorToolLoader),
     createDimensionTool(),
     createConstrainTool(),
   ];

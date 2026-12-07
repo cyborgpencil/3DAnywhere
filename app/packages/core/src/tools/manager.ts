@@ -1,5 +1,5 @@
 import type { Command } from '../commands/types';
-import { createId, type IdGenerator } from '../document/ids';
+import { createId, type IdGenerator, type NodeId } from '../document/ids';
 import type { Vec2Mm } from '../document/types';
 import type { Unsubscribe } from '../events/emitter';
 import type { DocumentStore, RedoResult, UndoResult } from '../store/documentStore';
@@ -49,6 +49,7 @@ export type ToolManagerOptions = {
   readonly snap?: ((pointMm: Vec2Mm, options?: SnapQueryOptions) => SnapResult) | undefined;
   readonly pick?: ((point: Point2D) => PickResult) | undefined;
   readonly solver?: ToolSolverFacade | undefined;
+  readonly getSelectedSketchEntityIds?: (() => readonly NodeId[]) | undefined;
 };
 
 export type ToolManager = {
@@ -176,6 +177,9 @@ function createToolContext(options: ToolManagerOptions): ToolContext {
       options.store.dispatch(command);
     },
     ...(options.solver ? { solver: options.solver } : {}),
+    ...(options.getSelectedSketchEntityIds
+      ? { getSelectedSketchEntityIds: options.getSelectedSketchEntityIds }
+      : {}),
   };
 }
 

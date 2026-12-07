@@ -36,6 +36,7 @@ import type { PlaneFrame } from '../../features/view-cube/src/index';
 import { createOverlayProjector, type OverlayProjector } from './overlayProjector';
 import { CONSTRAIN_TOOL_ID } from '../../features/3d-view/src/index';
 import { DIMENSION_TOOL_ID } from '../../features/dimensions/src/index';
+import { MIRROR_TOOL_ID } from '../../features/sketch/src/mirror/manifest';
 
 /** Dims are visible while editing a sketch; otherwise only when the user turns them on. */
 export function shouldShowSketchDimensions(
@@ -452,6 +453,25 @@ function buildConstrainPanelExtras(
   };
 }
 
+function buildMirrorPanelExtras(activeTool: Tool, toolSnapshot: ToolManagerSnapshot) {
+  const pv = toolSnapshot.paramValues;
+  const mirrorLineLabel =
+    typeof pv.mirrorLineLabel?.value === 'string' ? pv.mirrorLineLabel.value : '—';
+  const selectedSummary =
+    typeof pv.selectedSummary?.value === 'string' ? pv.selectedSummary.value : '—';
+  const keepOriginal = pv.keepOriginal?.value;
+  const axisKind = pv.axisKind?.value;
+  const hideSymmetric = keepOriginal === 'no' || axisKind === 'x' || axisKind === 'y';
+  const params = hideSymmetric
+    ? activeTool.params.filter((p) => p.key !== 'keepSymmetric')
+    : activeTool.params;
+  const picks: PopupPickItem[] = [
+    { label: 'Mirror line', value: mirrorLineLabel },
+    { label: 'Selected', value: selectedSummary },
+  ];
+  return { title: 'Mirror', params, picks };
+}
+
 /** Computes Step 2 popup customizations (Dimension picks/over-constraint, Constrain 11-type grid). */
 export function buildStep2ToolPanelOverrides(deps: {
   readonly activeTool: Tool;
@@ -470,6 +490,9 @@ export function buildStep2ToolPanelOverrides(deps: {
   }
   if (deps.activeTool.id === CONSTRAIN_TOOL_ID) {
     return buildConstrainPanelExtras(deps.toolSnapshot, deps.onSelectConstraintKind);
+  }
+  if (deps.activeTool.id === MIRROR_TOOL_ID) {
+    return buildMirrorPanelExtras(deps.activeTool, deps.toolSnapshot);
   }
   return {};
 }

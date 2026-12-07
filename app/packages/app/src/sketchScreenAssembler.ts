@@ -23,6 +23,7 @@ import {
   type DesktopEditContext,
 } from './desktopActions';
 import { formatViewLabel } from '../../features/view-cube/src/index';
+import { MIRROR_TOOL_ID } from '../../features/sketch/src/mirror/manifest';
 import { POLYGON_TOOL_ID } from '../../features/sketch/src/polygon/manifest';
 import { buildPartRailActions } from './manifest';
 import type { AppRuntime } from './runtime';
@@ -168,6 +169,15 @@ function buildShapesItems(deps: AssembleSketchScreenDeps) {
   ];
 }
 
+function buildModifyRailProps(deps: AssembleSketchScreenDeps) {
+  return {
+    mirrorOpen: deps.rt.toolSnapshot.activeToolId === MIRROR_TOOL_ID,
+    onOpenMirror: () => {
+      deps.ui.handlers.requestLeaveOrSwitch(MIRROR_TOOL_ID);
+    },
+  };
+}
+
 /** Assembles the flat props object consumed by SketchScreen and composeModelScreenProps. */
 export function assembleSketchScreenProps(
   deps: AssembleSketchScreenDeps,
@@ -232,6 +242,7 @@ export function assembleSketchScreenProps(
       ...ui,
     }),
     ...deps.railCallbacks,
+    ...buildModifyRailProps(deps),
     onOpenCanvasField: (key: string) => {
       if (ui.popupCollapsed) {
         ui.setPopupCollapsed(false);

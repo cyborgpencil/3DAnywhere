@@ -124,6 +124,8 @@ function SketchScreenRails(props: SketchScreenProps): ReactElement {
         onOpenProject={props.onOpenProject}
         offsetOpen={props.offsetOpen}
         onOpenOffset={props.onOpenOffset}
+        mirrorOpen={props.mirrorOpen}
+        onOpenMirror={props.onOpenMirror}
         hatchOpen={props.hatchOpen}
         onOpenHatch={props.onOpenHatch}
         strokeOutlineOpen={props.strokeOutlineOpen}

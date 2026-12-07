@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -35,6 +36,7 @@ function useRailFlyoutState(onButtonHint?: (hint: string | null) => void) {
   const [pos, setPos] = useState({ left: 82, top: 398 });
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
@@ -50,6 +52,18 @@ function useRailFlyoutState(onButtonHint?: (hint: string | null) => void) {
       document.removeEventListener('pointerdown', onDown);
     };
   }, [open]);
+
+  useLayoutEffect(() => {
+    if (!open || !menuRef.current) return;
+    const menuRect = menuRef.current.getBoundingClientRect();
+    if (menuRect.height <= 0) return;
+    const railRect = rootRef.current?.closest('nav')?.getBoundingClientRect();
+    if (!railRect || railRect.bottom <= 0) return;
+    const maxTop = Math.max(10, railRect.bottom - menuRect.height);
+    if (pos.top > maxTop) {
+      setPos((prev) => (prev.top > maxTop ? { ...prev, top: Math.round(maxTop) } : prev));
+    }
+  }, [open, pos.top]);
 
   const openMenu = useCallback(() => {
     const rect = triggerRef.current?.getBoundingClientRect();
@@ -72,12 +86,13 @@ function useRailFlyoutState(onButtonHint?: (hint: string | null) => void) {
     [onButtonHint],
   );
 
-  return { open, pos, rootRef, triggerRef, itemRefs, openMenu, closeMenu, choose };
+  return { open, pos, rootRef, triggerRef, menuRef, itemRefs, openMenu, closeMenu, choose };
 }
 
 function RailFlyoutMenu(props: {
   readonly ariaLabel: string;
   readonly menuTestId: string;
+  readonly menuRef: { readonly current: HTMLDivElement | null };
   readonly pos: { readonly left: number; readonly top: number };
   readonly items: readonly RailFlyoutItem[];
   readonly itemRefs: { readonly current: (HTMLButtonElement | null)[] };
@@ -117,6 +132,7 @@ function RailFlyoutMenu(props: {
 
   return (
     <div
+      ref={props.menuRef}
       className="rail-flyout__menu"
       role="menu"
       aria-label={props.ariaLabel}
@@ -200,6 +216,7 @@ export function RailFlyout(props: RailFlyoutProps): ReactElement | null {
         <RailFlyoutMenu
           ariaLabel={props.ariaLabel ?? props.label}
           menuTestId={props.menuTestId}
+          menuRef={fly.menuRef}
           pos={fly.pos}
           items={items}
           itemRefs={fly.itemRefs}

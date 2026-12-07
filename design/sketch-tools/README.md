@@ -1,9 +1,15 @@
 # Sketch Tools Design (`design/sketch-tools/`)
 
-Desktop frames (1280 × 720, `mockups/sketch_tools_v2.py`) for planned sketch tools: **Polygon** (`sketch-tools-01-polygon`, **built**), **Ellipse** (`sketch-tools-02-ellipse`), **Spline** (`sketch-tools-03-spline`), **Offset** (`sketch-tools-04-offset`), **Trim** (`sketch-tools-05-trim`), and **Mirror** (`sketch-tools-06-mirror`).
+Desktop frames (1280 × 720, `mockups/sketch_tools_v2.py`) for planned and built sketch tools: **Polygon** (`sketch-tools-01-polygon`, **built**), **Ellipse** (`sketch-tools-02-ellipse`), **Spline** (`sketch-tools-03-spline`), **Offset** (`sketch-tools-04-offset`), **Trim** (`sketch-tools-05-trim`), and **Mirror** (`sketch-tools-06-mirror`, **built**).
 
 ## Built: Polygon (`sketch-tools-01-polygon`)
 
 - Regular N-gon (`3` to `64` sides, `ArrowUp`/`ArrowDown` changes side count while active), created from `Shapes` flyout (`LeftRail`) or Command Search (`tool.polygon`, no single-key shortcut per `design/DESIGN.md` §15).
 - Dialog parameters: `Radius`, `Sides`, `Center X`, `Center Y`, `Fit` (`Inscribed` / `Circumscribed`), `Type` (`Sketch` / `Construction`).
 - Solver representation: dashed construction circumcircle + `N` vertices (`coincident` point-on-circle) + `N` edge lines + `N - 1` `equal` length constraints + locked `radius` (Inscribed) or center-to-edge `distance` (Circumscribed) dimension when `Radius` is typed.
+
+## Built: Mirror (`sketch-tools-06-mirror`)
+
+- Mirrors selected non-reference sketch entities (lines, circles, 3-point arcs, splines, points) across a picked line (`Line N`) or coordinate axis (`X axis`, `Y axis`), created from `Modify` flyout (`LeftRail`) or Command Search (`tool.mirror`, no single-key shortcut per `design/DESIGN.md` §15).
+- Dialog parameters: `Mirror line` & `Selected` pick readouts, `Pick` (`Shapes` | `Mirror line`), `Axis` (`Line` | `X axis` | `Y axis`), `Keep original` (`Yes` | `No`), `Keep symmetric` (`Yes` | `No`), `Type` (`Sketch` | `Construction`).
+- Reference entities (`reference: true`) and the mirror line itself are excluded; points on the mirror axis are reused; `Keep original: Yes` + `Keep symmetric: Yes` + `Axis: Line` emits `symmetric` constraints per copied point and `equal` constraints per copied circle in one undo step.

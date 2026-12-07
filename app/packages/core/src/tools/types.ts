@@ -178,6 +178,7 @@ export type ToolContext = {
   readonly pick: (point: Point2D) => PickResult;
   readonly emit: (command: Command) => void;
   readonly solver?: ToolSolverFacade | undefined;
+  readonly getSelectedSketchEntityIds?: (() => readonly NodeId[]) | undefined;
 };
 
 export type ToolSession = {

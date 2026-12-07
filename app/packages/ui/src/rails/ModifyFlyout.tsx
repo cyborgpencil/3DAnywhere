@@ -3,10 +3,12 @@ import { RailFlyout, type RailFlyoutItem } from './RailFlyout';
 
 export type ModifyFlyoutProps = {
   readonly offsetOpen?: boolean | undefined;
+  readonly mirrorOpen?: boolean | undefined;
   readonly hatchOpen: boolean;
   readonly strokeOutlineOpen?: boolean | undefined;
   readonly combineRegionsOpen?: boolean | undefined;
   readonly onSelectOffset?: (() => void) | undefined;
+  readonly onSelectMirror?: (() => void) | undefined;
   readonly onSelectHatch: () => void;
   readonly onSelectStrokeOutline?: (() => void) | undefined;
   readonly onSelectCombineRegions?: (() => void) | undefined;
@@ -23,6 +25,16 @@ function buildModifyItems(props: ModifyFlyoutProps): RailFlyoutItem[] {
       testId: 'modify-offset',
       active: Boolean(props.offsetOpen),
       onChoose: props.onSelectOffset,
+    });
+  }
+  if (props.onSelectMirror) {
+    items.push({
+      id: 'mirror',
+      label: 'Mirror',
+      icon: 'mirror',
+      testId: 'modify-mirror',
+      active: Boolean(props.mirrorOpen),
+      onChoose: props.onSelectMirror,
     });
   }
   items.push({

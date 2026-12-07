@@ -285,7 +285,16 @@ describe('RailFlyout and ModifyFlyout (R2)', () => {
 
   it('renders ModifyFlyout entries through RailFlyout', () => {
     const onHatch = vi.fn();
-    const el = mount(<ModifyFlyout hatchOpen onSelectHatch={onHatch} onSelectOffset={noop} />);
+    const onMirror = vi.fn();
+    const el = mount(
+      <ModifyFlyout
+        hatchOpen
+        mirrorOpen
+        onSelectHatch={onHatch}
+        onSelectOffset={noop}
+        onSelectMirror={onMirror}
+      />,
+    );
     const trigger = queryByTestId(el, 'rail-modify') as HTMLButtonElement;
     expect(trigger.className).toContain('rb--active');
     act(() => {
@@ -293,7 +302,12 @@ describe('RailFlyout and ModifyFlyout (R2)', () => {
     });
     expect(queryByTestId(el, 'modify-flyout')).not.toBeNull();
     expect(queryByTestId(el, 'modify-offset')).not.toBeNull();
+    expect(queryByTestId(el, 'modify-mirror')).not.toBeNull();
     expect(queryByTestId(el, 'modify-hatch')).not.toBeNull();
+    act(() => {
+      (queryByTestId(el, 'modify-mirror') as HTMLButtonElement).click();
+    });
+    expect(onMirror).toHaveBeenCalledTimes(1);
   });
 });
 

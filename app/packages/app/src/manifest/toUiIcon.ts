@@ -9,6 +9,7 @@ const ICON_MAP: Readonly<Record<string, UiIconName>> = {
   arc: 'arc',
   spline: 'spline',
   polygon: 'polygon',
+  mirror: 'mirror',
   dim: 'dim',
   constraint: 'constraint',
   extrude: 'extrude',

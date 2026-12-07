@@ -46,6 +46,8 @@ export type LeftRailProps = {
   readonly onOpenProject?: (() => void) | undefined;
   readonly offsetOpen?: boolean | undefined;
   readonly onOpenOffset?: (() => void) | undefined;
+  readonly mirrorOpen?: boolean | undefined;
+  readonly onOpenMirror?: (() => void) | undefined;
   readonly hatchOpen?: boolean | undefined;
   readonly onOpenHatch?: (() => void) | undefined;
   readonly strokeOutlineOpen?: boolean | undefined;
@@ -157,10 +159,12 @@ function SketchModeTools(props: LeftRailProps): ReactElement {
       {props.onOpenHatch ? (
         <ModifyFlyout
           offsetOpen={Boolean(props.offsetOpen)}
+          mirrorOpen={Boolean(props.mirrorOpen)}
           hatchOpen={Boolean(props.hatchOpen)}
           strokeOutlineOpen={Boolean(props.strokeOutlineOpen)}
           combineRegionsOpen={Boolean(props.combineRegionsOpen)}
           onSelectOffset={props.onOpenOffset}
+          onSelectMirror={props.onOpenMirror}
           onSelectHatch={props.onOpenHatch}
           onSelectStrokeOutline={props.onOpenStrokeOutline}
           onSelectCombineRegions={props.onOpenCombineRegions}

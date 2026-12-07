@@ -82,6 +82,8 @@ export function isSessionReadyToApply(
       );
     case 'sketch.polygon':
       return typeof paramValues.radius?.value === 'number' && paramValues.radius.value > 0;
+    case 'sketch.mirror':
+      return paramValues.ready?.value === 'true';
     case 'sketch.line':
       return (preview?.segments.length ?? 0) > 0;
     case DIMENSION_TOOL_ID:

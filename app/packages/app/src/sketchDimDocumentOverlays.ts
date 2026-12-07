@@ -20,9 +20,11 @@ import { buildOverlayItems, getActiveSketchFromDoc } from './sketchOverlayBuilde
 import type { IdleNodeSnapshot } from '../../features/close-gap/src/index';
 import { DIMENSION_TOOL_ID } from '../../features/dimensions/src/index';
 import { STEP1_SKETCH_TOOL_IDS } from '../../features/sketch/src/manifest';
+import { MIRROR_TOOL_ID } from '../../features/sketch/src/mirror/manifest';
 
 const GLYPH_PASS_THROUGH_TOOL_IDS: ReadonlySet<string> = new Set<string>([
   DIMENSION_TOOL_ID,
+  MIRROR_TOOL_ID,
   ...STEP1_SKETCH_TOOL_IDS,
 ]);
 

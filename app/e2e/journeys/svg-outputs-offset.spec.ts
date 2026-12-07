@@ -54,11 +54,11 @@ test.describe('SVG outputs step 5: Offset tool', () => {
       if (sketchBefore?.kind !== 'sketch') throw new Error('Expected active sketch');
       const baselineEntityIds = new Set(Object.keys(sketchBefore.entities));
 
-      // Open Modify flyout: Offset is first entry, above Hatch fill.
+      // Open Modify flyout: Offset is first entry, followed by Mirror and Hatch fill.
       await page.getByTestId('rail-modify').click();
       await expect(page.getByTestId('modify-flyout')).toBeVisible();
       const menuItems = page.getByTestId('modify-flyout').getByRole('menuitem');
-      await expect(menuItems).toHaveCount(4);
+      await expect(menuItems).toHaveCount(5);
       await expect(menuItems.nth(0)).toHaveText('Offset');
       await page.getByTestId('modify-offset').click();
 

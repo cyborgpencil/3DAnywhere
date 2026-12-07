@@ -4,6 +4,15 @@ export { CIRCLE_PARAMS } from './circle/params';
 export { CIRCLE_TOOL_ID, createCircleTool } from './circle/tool';
 export { LINE_PARAMS, type LineTypeOption } from './line/params';
 export { LINE_TOOL_ID, createLineTool } from './line/tool';
+export {
+  MIRROR_PARAMS,
+  type MirrorAxisKind,
+  type MirrorKindOption,
+  type MirrorPickStep,
+  type MirrorYesNoOption,
+} from './mirror/params';
+export { MIRROR_TOOL_DESCRIPTOR, MIRROR_TOOL_ID } from './mirror/manifest';
+export { createMirrorTool } from './mirror/tool';
 export { NODE_PARAMS, type NodeTypeOption } from './node/params';
 export { NODE_TOOL_ID, createNodeTool } from './node/tool';
 export { POLYGON_PARAMS, type PolygonKindOption } from './polygon/params';

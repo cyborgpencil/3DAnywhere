@@ -11,10 +11,12 @@ import {
 } from '@3da/core';
 import type { SketchToolDescriptor } from '../../../features/sketch/src/manifest';
 import { STEP1_SKETCH_TOOL_DESCRIPTORS } from '../../../features/sketch/src/manifest';
+import { MIRROR_TOOL_DESCRIPTOR } from '../../../features/sketch/src/mirror/manifest';
 import { POLYGON_TOOL_DESCRIPTOR } from '../../../features/sketch/src/polygon/manifest';
 import {
   createLazySketchTools,
   createSketchToolsLoader,
+  loadMirrorTool,
   loadPolygonTool,
   loadSketchTools,
   type SketchToolsLoader,
@@ -186,5 +188,12 @@ describe('lazySketchTools', () => {
     expect(eager.map((t) => t.id)).toEqual(['sketch.polygon']);
     const loaded = await loadPolygonTool();
     expect([...loaded.keys()]).toEqual(['sketch.polygon']);
+  });
+
+  it('keeps Mirror in its own lazy chunk separate from Step 1 tools', async () => {
+    const eager = createLazySketchTools([MIRROR_TOOL_DESCRIPTOR]);
+    expect(eager.map((t) => t.id)).toEqual(['sketch.mirror']);
+    const loaded = await loadMirrorTool();
+    expect([...loaded.keys()]).toEqual(['sketch.mirror']);
   });
 });

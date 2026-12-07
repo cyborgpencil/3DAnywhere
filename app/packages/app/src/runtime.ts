@@ -14,6 +14,7 @@ import {
   type AppActionId,
   type DocumentStore,
   type IdGenerator,
+  type NodeId,
   type NormalizedIntent,
   type PickResult,
   type Point2D,
@@ -235,6 +236,7 @@ function createRuntimeServices(
   options: CreateAppRuntimeOptions | undefined,
   idGenRef: { current: IdGenerator },
   canvasSizeState: ReturnType<typeof createReactiveValue<CanvasSize>>,
+  getSelectedSketchEntityIds: () => readonly NodeId[],
 ) {
   const store = createDocumentStore(createInitialSketchDocument());
   const storage = options?.storage ?? createDefaultProjectStorage();
@@ -279,6 +281,7 @@ function createRuntimeServices(
     snap,
     pick,
     solver: solverBridge.toolSolverFacade,
+    getSelectedSketchEntityIds,
   });
   const idleNodeController = createIdleNodeController({
     store,
@@ -337,6 +340,21 @@ function resetRuntimeForTest(
 const HARNESS_BUILD =
   import.meta.env.DEV || import.meta.env.MODE === 'test' || Boolean(import.meta.env.VITEST);
 
+function createRuntimeSketchSelection(
+  svc: ReturnType<typeof createRuntimeServices>,
+  canvasSizeState: ReturnType<typeof createReactiveValue<CanvasSize>>,
+  deviceState: ReturnType<typeof createReactiveValue<RawPointerDevice>>,
+) {
+  return createSketchSelection({
+    getDocument: () => svc.store.getDocument(),
+    getCamera: () => svc.store.getCamera(),
+    getCanvasSize: canvasSizeState.get,
+    getDevice: deviceState.get,
+    getIdlePointId: () => svc.idleNodeController.getSnapshot().selectedPointId,
+    projectToSketch: svc.projectToSketch,
+  });
+}
+
 export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime {
   const idGenRef: { current: IdGenerator } = { current: createId };
   const canvasSizeState = createReactiveValue<CanvasSize>(
@@ -345,16 +363,13 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
   );
   const deviceState = createReactiveValue<RawPointerDevice>('mouse');
   const tracker = createHarnessTracker();
-  const svc = createRuntimeServices(options, idGenRef, canvasSizeState);
+  let readSelectedSketchEntityIds: () => readonly NodeId[] = () => [];
+  const svc = createRuntimeServices(options, idGenRef, canvasSizeState, () =>
+    readSelectedSketchEntityIds(),
+  );
   const hooks = createRuntimeHooks();
-  const sketchSelection = createSketchSelection({
-    getDocument: () => svc.store.getDocument(),
-    getCamera: () => svc.store.getCamera(),
-    getCanvasSize: canvasSizeState.get,
-    getDevice: deviceState.get,
-    getIdlePointId: () => svc.idleNodeController.getSnapshot().selectedPointId,
-    projectToSketch: svc.projectToSketch,
-  });
+  const sketchSelection = createRuntimeSketchSelection(svc, canvasSizeState, deviceState);
+  readSelectedSketchEntityIds = () => sketchSelection.getSnapshot().entityIds;
   const deleteIdle = (): boolean => deleteSelectedIdleNode(svc.store, svc.idleNodeController);
   const dispatchIntent = createRuntimeDispatcher({
     store: svc.store,

@@ -81,6 +81,7 @@ export type SketchScreenProps = Omit<
   readonly filletHint?: string | undefined;
   readonly projectOpen?: boolean | undefined;
   readonly offsetOpen?: boolean | undefined;
+  readonly mirrorOpen?: boolean | undefined;
   readonly hatchOpen?: boolean | undefined;
   readonly strokeOutlineOpen?: boolean | undefined;
   readonly combineRegionsOpen?: boolean | undefined;
@@ -206,6 +207,7 @@ export type SketchScreenProps = Omit<
   readonly constructActive?: boolean | undefined;
   readonly onOpenProject?: (() => void) | undefined;
   readonly onOpenOffset?: (() => void) | undefined;
+  readonly onOpenMirror?: (() => void) | undefined;
   readonly onOpenHatch?: (() => void) | undefined;
   readonly onOpenStrokeOutline?: (() => void) | undefined;
   readonly onOpenCombineRegions?: (() => void) | undefined;

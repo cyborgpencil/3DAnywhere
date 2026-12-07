@@ -55,9 +55,18 @@ export const polygonToolLoader = createSketchToolsLoader(() =>
 
 export const loadPolygonTool = polygonToolLoader.load;
 
+export const mirrorToolLoader = createSketchToolsLoader(() =>
+  import('./mirrorToolFeature').then((mod) => ({
+    createStep1SketchTools: () => [mod.createMirrorTool()],
+  })),
+);
+
+export const loadMirrorTool = mirrorToolLoader.load;
+
 /** Preloads the sketch tools chunks once idle (after `delayMs`) with a setTimeout fallback. */
 export function scheduleSketchToolsPreload(
-  preload: () => Promise<unknown> = () => Promise.all([loadSketchTools(), loadPolygonTool()]),
+  preload: () => Promise<unknown> = () =>
+    Promise.all([loadSketchTools(), loadPolygonTool(), loadMirrorTool()]),
   delayMs = SKETCH_TOOLS_IDLE_PRELOAD_DELAY_MS,
   host: IdlePreloadHost = globalThis,
 ): () => void {

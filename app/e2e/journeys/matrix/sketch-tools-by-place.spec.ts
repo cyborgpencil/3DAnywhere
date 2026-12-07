@@ -91,6 +91,22 @@ const SKETCH_TOOLS: readonly SketchTool[] = [
     },
     adds: { point: 1 },
   },
+  {
+    id: 'mirror',
+    label: 'Mirror across Y axis',
+    draw: async (page, driver) => {
+      await page.getByTestId('rail-tool-sketch.line').click();
+      await driver.tap({ dx: 40, dy: 20 });
+      await driver.tap({ dx: 40, dy: -20 });
+      await page.getByTestId('tool-popup-apply').click();
+      await page.getByTestId('rail-modify').click();
+      await page.getByTestId('modify-mirror').click();
+      await driver.tap({ dx: 40, dy: 0 });
+      await page.getByTestId('popup-option-axisKind-y').click();
+      await page.getByTestId('tool-popup-apply').click();
+    },
+    adds: { line: 2 },
+  },
 ];
 
 test.describe('sketch tools x places matrix', () => {

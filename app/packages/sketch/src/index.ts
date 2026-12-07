@@ -88,6 +88,17 @@ export {
 } from './geometry/polygonMath';
 
 export {
+  isPointOnMirrorAxis,
+  mirrorPointAcrossAxis,
+  mirrorPointAcrossLine,
+  planSketchMirror,
+  resolveSketchMirrorAxis,
+  type MirrorAxis,
+  type MirrorPlanOptions,
+  type SketchMirrorPlan,
+} from './geometry/mirrorMath';
+
+export {
   DEFAULT_ENTITY_PICK_RADIUS_PX,
   DEFAULT_POINT_PICK_RADIUS_PX,
   getEntityDisplayName,

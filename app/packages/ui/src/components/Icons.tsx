@@ -66,7 +66,8 @@ export type UiIconName =
   | 'hatch'
   | 'strokeOutline'
   | 'project'
-  | 'polygon';
+  | 'polygon'
+  | 'mirror';
 
 const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
   construct: 'M5 19l3-3M10.5 13.5l3-3M16 8l3-3',
@@ -141,6 +142,7 @@ const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
     'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM4 12l8-8M4 20l16-16M12 20l8-8',
   strokeOutline: 'M4 16c4-9 12-9 16 0M6.5 18.5c3-6.5 8-6.5 11 0M4 16l2.5 2.5M20 16l-2.5 2.5',
   project: 'M12 4v10M8 10l4 4 4-4M5 19h14',
+  mirror: 'M12 3v18M9 7L4 17h5zM15 7l5 10h-5z',
 };
 
 export type UiIconProps = {
