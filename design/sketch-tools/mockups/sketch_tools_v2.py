@@ -6,8 +6,9 @@ sys.path.insert(0, os.path.join(HERE, '..', '..', 'mockup-kit'))
 from sketch_tools_kit import *  # noqa: F401,F403
 
 TQ, OR, TXT = '#2ec4c6', '#ff8a3d', '#e9ecef'
-SHAPES = [('polygon', 'Polygon', ''), ('ellipse', 'Ellipse', ''), ('spl', 'Spline', 'S')]
-MODIFY = [('offset', 'Offset', ''), ('trim', 'Trim', 'T'), ('mirror', 'Mirror', '')]
+SHAPES = [('polygon', 'Polygon', '')]
+MODIFY = [('offset', 'Offset', ''), ('trim', 'Trim', 'T'), ('mirror', 'Mirror', ''),
+          ('hatch', 'Hatch fill', ''), ('strokeOutline', 'Stroke to outline', ''), ('combine', 'Combine regions', '')]
 dot = lambda x, y, c=TQ, r=4.5: f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r}" fill="#1b1e21" stroke="{c}" stroke-width="2.2"/>'
 svg = lambda *p: f'<svg style="position:absolute;inset:0" width="{W}" height="{H}" fill="none" stroke-linecap="round" stroke-linejoin="round">{"".join(p)}</svg>'
 chip2 = lambda x, y, t, c=TQ: (f'<div style="position:absolute;left:{x}px;top:{y}px;background:#1b1e21;border:1px solid {c};border-radius:7px;padding:3px 8px;'
@@ -25,7 +26,7 @@ f1 = sketch_page2('Bracket · Sketch 1 · <b>Polygon</b> · 6 sides · drag sets
                   *[glyph(x, y, '═') for x, y in mids[:3]], flyout(440, SHAPES, 'Polygon', left=142),
                   dialog(row('Radius', '25.00', True, 'mm'), row('Sides', '6'), row('Center X', '30.00', unit='mm'), row('Center Y', '10.00', unit='mm'),
                          srow('Fit', ['Inscribed', 'Circumscribed'], 'Inscribed'), srow('Type', ['Sketch', 'Construction'], 'Sketch'), top=62),
-                  note(560, 560, 1, 'Shapes and Modify are two rail groups (flyouts); Spline (S) and Trim (T) take single keys, while Polygon uses the Shapes flyout and Command search.', 310),
+                  note(560, 560, 1, 'Shapes and Modify are two rail groups (flyouts); Trim (T) takes a single key, while Polygon uses the Shapes flyout and Command search.', 310),
                   note(740, 150, 2, 'A regular polygon is N lines with equal-length and on-circle constraints (═ glyphs); Up / Down changes the sides (3 to 64).', 280),
                   on='Shapes')
 write(HERE, 'sketch-tools-01-polygon', f1)
@@ -72,7 +73,7 @@ f3 = sketch_page2('Bracket · Sketch 1 · <b>Spline</b> · 5 points · click add
                          srow('Closed', ['Off', 'On'], 'Off'), srow('Curvature', ['Hide', 'Show'], 'Hide'), srow('Kind', ['Sketch', 'Construction'], 'Sketch')),
                   note(560, 580, 1, 'The selected point shows its tangent handles (orange); dragging a handle sets the direction, a point is dragged like any node.', 300),
                   note(790, 150, 2, 'Closed splines form profiles; an open spline is an open path like an arc (Extrude on open sketches already works).', 280), on='Shapes')
-write(HERE, 'sketch-tools-03-spline', f3)
+# 03 Spline skipped (S4 Spline is in an open build PR)
 
 
 # 04 Offset ----------------------------------------------------------------------------------------------------------
@@ -117,7 +118,10 @@ body = svg(f'<path d="M{mx} {Y(-8)}V{Y(44)}" stroke="{OR}" stroke-width="2" stro
            f'<polyline points="{pl(src)}" stroke="{TQ}" stroke-width="2.8" fill="{TQ}12"/>', *[dot(x, y) for x, y in src], *[dot(x, y, '#8b939b', 3.5) for x, y in mir])
 f6 = sketch_page2('Bracket · Sketch 1 · <b>Mirror</b> · 5 lines selected · pick the mirror line · Enter ✓', body, chip2(mx + 8, Y(44) - 4, 'Mirror line · Line 6', OR),
                   *[glyph((a + b2) / 2, y, 'sym') for (a, y), (b2, _) in zip(src[1:3], mir[1:3])], flyout(480, MODIFY, 'Mirror', left=142),
-                  dialog(row('Mirror line', 'Line 6', True), row('Selected', '5 lines'), srow('Keep original', ['Yes', 'No'], 'Yes'),
+                  dialog(row('Mirror line', 'Line 6', True), row('Selected', '5 lines'),
+                         srow('Pick', ['Shapes', 'Mirror line'], 'Mirror line'),
+                         srow('Axis', ['Line', 'X axis', 'Y axis'], 'Line'),
+                         srow('Keep original', ['Yes', 'No'], 'Yes'),
                          srow('Keep symmetric', ['Yes', 'No'], 'Yes'), srow('Type', ['Sketch', 'Construction'], 'Sketch')),
                   note(560, 580, 1, 'Select shapes first (click, Shift+click, box), then pick any line or an axis; the mirrored copy previews dashed.', 300),
                   note(790, 150, 2, '"Keep symmetric" adds the existing symmetric constraint between each node and its copy, so editing one side moves the other.', 300), on='Modify')

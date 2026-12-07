@@ -26,7 +26,7 @@ menu = ('<div class="cmenu" style="left:350px;top:130px"><div>Edit parameters <s
 # the cut (row 4) is suppressed and rows 5-6 are after the rollback marker: only rows 1-3 are applied
 f1 = page(part_svg('lit', s=S, c=C, solids=[BRACKET[0]]), panel, menu,
           pill('Part 1 · <b>Features</b> · 3 of 6 applied'),
-          left_rail('part', on='Features', off=OFF), right_rail('part', on='Select'), SLIDERS, cube_block(OBLIQUE, 'Persp'), TRIAD, tabs(),
+          left_rail_live('part', on='Features'), right_rail_live('part', on='Select'), SLIDERS, cube_block(OBLIQUE, 'Persp'), TRIAD, tabs(),
           '<div class="note" style="left:570px;top:62px"><b>1</b>Click selects a feature (it highlights in 3D); Enter or double-click reopens its parameters; ✓ OK rebuilds.</div>',
           '<div class="note" style="left:570px;top:320px"><b>2</b>Right-click a row for Edit, Suppress (struck through, skipped on rebuild), Roll back, Move, Delete (asks first).</div>',
           '<div class="note" style="left:570px;top:440px"><b>3</b>Rows below the rollback line are dimmed and not applied; drag the line, or use Roll back to here, to move it. Drag ⋮⋮ to reorder.</div>',

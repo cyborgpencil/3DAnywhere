@@ -43,11 +43,9 @@ def dialog(*rows, top=62, left=None, width=None):
     return (f'<div class="dialog" style="{st}">' + ''.join(rows) + '<div class="dbtns"><div class="no">✗ Cancel</div><div class="ok">✓ OK</div></div></div>')
 
 
-def rail_sketch(on=''):
-    """Sketch left rail with the two planned groups (Shapes, Modify) above the spacer."""
-    base = left_rail('sketch', on=on)
-    extra = btn2('polygon', 'Shapes', on == 'Shapes') + btn2('offset', 'Modify', on == 'Modify')
-    return base.replace('<div class="spacer">', extra + '<div class="spacer">', 1)
+def rail_sketch(on='', show_cons=True):
+    """Live Sketch left rail with Mode drop-down, Project, Shapes and Modify flyouts."""
+    return left_rail_live('sketch', on=on, show_cons=show_cons)
 
 
 def btn2(key, label, on):
@@ -82,6 +80,8 @@ def page2(*a, **k):
     return page(*a, **k).replace('</style>', EXTRA_CSS + '</style>', 1)
 
 
-def sketch_page2(text, *parts, on='', right='Select'):
-    return page2(GRID, *parts, pill(text), rail_sketch(on), right_rail('sketch', on=right), SLIDERS, cube_block(TOP, 'Ortho'),
+def sketch_page2(text, *parts, on='', right=None, show_cons=True):
+    if right is None:
+        right = '' if on else 'Select'
+    return page2(GRID, *parts, pill(text), rail_sketch(on, show_cons=show_cons), right_rail_live('sketch', on=right), SLIDERS, cube_block(TOP, 'Ortho'),
                  tabs(active='Sketch 1', extra=('Sketch 1',)))

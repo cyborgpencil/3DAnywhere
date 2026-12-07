@@ -1,6 +1,6 @@
 # design\solid-tools
 
-**Solid tools** (10 frames drawn 2026-12-04; the owner approved the build on 2026-12-04): the Part rail and tool set, solid Boolean, mesh Boolean, sketch on a face or object, split body, fillet / chamfer, linear pattern, hole and revolve. Frames: `solid-tools\mockups\` (desktop 1280 × 720). Source: `solid_tools_v2.py` (with `mesh_kit.py`, the Mesh Mode frame helpers, so the mesh look matches; rails redrawn 2026-12-05 to the built flat rail under the Mode drop-down). PNGs are git-ignored; rebuild them with `python solid_tools_v2.py` (it writes the HTML and renders the PNGs with headless Chrome).
+**Solid tools** (12 frames; the owner approved the build on 2026-12-04): the Part rail and tool set, solid Boolean, mesh Boolean, sketch on a face or object, split body, fillet / chamfer, shell, linear pattern, hole and revolve. Frames: `solid-tools\mockups\` (desktop 1280 × 720). Source: `solid_tools_v2.py` (with `mesh_kit.py`, the Mesh Mode frame helpers, so the mesh look matches; rails redrawn 2026-12-05 to the built flat rail under the Mode drop-down). PNGs are git-ignored; rebuild them with `python solid_tools_v2.py` (it writes the HTML and renders the PNGs with headless Chrome).
 
 These frames are the **approved design**: the guesses Q1 to Q32 in `DESIGN.md` §15 (single source) are RESOLVED (the owner kept the Q1 to Q27 defaults on 2026-12-04; Q28 to Q32 resolved at defaults). The topological naming strategy for sketch on face is `ARCHITECTURE.md` §18 item 28.
 
@@ -18,8 +18,10 @@ These frames are the **approved design**: the guesses Q1 to Q32 in `DESIGN.md` �
 | `solid-08-linear-pattern` | **Built (2026-12-06):** Linear pattern card (Objects body picker, Direction `X \| Y \| Z` or picked straight 3D edge + `⇅` Flip, Count `2..200`, Spacing / Total, Join / New bodies, Copies & Span summary + compound-body warning); whole-result turquoise preview, Enter / OK applies `Pattern N`, Esc discards, double-click re-edits. |
 | `solid-09-hole-panel` | Hole card (Type Simple / Counterbore / Countersink, Diameter, Depth Through all / Distance, Points); holes placed by clicking a planar face, white dashed hover preview with live X / Y; the whole holed body previews translucent turquoise over the unchanged original (panel v2). |
 | `solid-10-revolve-panel` | Revolve card (Profile, Axis line or X / Y / Z base axis chips, Angle 360.00° Full / One side / Two sides, Operation New body / Join / Cut); closed XZ profile next to an orange dashed axis with a live turquoise revolved preview. |
+| `solid-11-chamfer-panel` | Chamfer card (`Edges`, `Type: Equal \| Two distances \| Distance + angle`, `Distance`, `✗ Cancel`, `✓ OK`); picked top edges with a live translucent turquoise bevel preview over the unchanged solid (`features/fillet`). |
+| `solid-12-shell-panel` | Shell card (`Remove faces`, `Direction: Inside \| Outside`, `Thickness`, `✗ Cancel`, `✓ OK`); picked top face with a hollow translucent cavity preview (planned `features/shell`). |
 
-Tools without a frame (Shell, Draft, Sweep, Loft, Circular pattern, Mirror) get a frame here before they are built.
+Tools without a frame (Draft, Sweep, Loft, Circular pattern, Mirror) get a frame here before they are built. **Chamfer** (`solid-11`, built) and **Shell** (`solid-12`, planned) now have frames above.
 
 ## Build order (guess, Q21)
 

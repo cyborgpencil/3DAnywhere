@@ -5,8 +5,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'mockup-kit'))
 from desktop_kit import *  # noqa: F401,F403
 
-OFF_PART = ('Revolve', 'Fillet', 'Chamfer', 'Hole', 'Shell', 'Boolean', 'Pattern')
-shell = lambda p: [pill('Bracket · Part 1 · <b>Select</b>'), left_rail('part', off=OFF_PART), right_rail('part', off=('Move', 'Rotate', 'Scale', 'Measure', 'Redo')), SLIDERS,
+shell = lambda p: [pill('Bracket · Part 1 · <b>Select</b>'), left_rail_live('part'), right_rail_live('part', off=('Rotate', 'Scale', 'Redo')), SLIDERS,
                    cube_block(OBLIQUE, 'Persp'), TRIAD, tabs()]
 
 notes = ('<div class="note" style="left:470px;top:64px"><b>1</b>Key + fill + sky/ground light: three clear face tones</div>'

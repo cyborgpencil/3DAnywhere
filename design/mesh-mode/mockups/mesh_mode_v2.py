@@ -36,7 +36,9 @@ I.update(
     p_cone='<path d="M12 4L5 18a7 2.5 0 0 0 14 0z"/>', p_torus='<ellipse cx="12" cy="12" rx="9" ry="5"/><ellipse cx="12" cy="12" rx="3.5" ry="1.6"/>')
 
 CSS_MESH = EXTRA_CSS + '''
-.mode{height:auto}
+.mlabel{font-size:9.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--dim);font-weight:700;margin:2px 0 2px 4px;align-self:flex-start}
+.mdd{width:62px;height:30px;border-radius:9px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 6px 0 8px;box-sizing:border-box;font-size:11.5px;font-weight:700;color:var(--txt);margin-bottom:4px}
+.mdd i{border:4px solid transparent;border-top-color:var(--dim);margin-top:4px}
 .fo2.dis{opacity:.4}
 .mini{font-size:11px;color:var(--dim)}
 .cardrow{display:flex;gap:8px;margin-top:10px}
@@ -58,24 +60,22 @@ def note(x, y, n, text, w=None):
     return _note(x, y, n, text, w)
 
 
-# ---------- left rail with the three-way mode switch ----------
+# ---------- left rail with the Mode drop-down ----------
 def mode_head(sel):
-    return '<div class="mode">' + ''.join(f'<div class="sel">{m}</div>' if m == sel else f'<div>{m}</div>' for m in ('Sketch', 'Part', 'Mesh')) + '</div>'
+    return f'<div class="mlabel">Mode</div><div class="mdd">{sel}<i></i></div>'
 
 
 MESH_LIVE = ('Add', 'Extrude', 'Subdivide', 'Merge', 'Delete')
 MESH_ITEMS = [('m_add', 'Add'), ('m_ext', 'Extrude'), ('m_sub', 'Subdivide'), ('m_mrg', 'Merge'), ('m_del', 'Delete')]
-MESH_LATER = [('m_inset', 'Inset'), ('chamfer', 'Bevel'), ('m_loop', 'Loop cut'), ('m_bridge', 'Bridge')]
 
 
 def rail_mesh(on='', enabled=MESH_LIVE):
     body = ''.join(btn(k, l, 'on' if l == on else ('' if l in enabled else 'off')) for k, l in MESH_ITEMS)
-    body += ''.join(btn(k, l, 'off') for k, l in MESH_LATER)
     return f'<div class="rail l">{mode_head("Mesh")}{body}<div class="spacer"></div><div class="sep"></div>{btn("feat", "Features")}</div>'
 
 
 def rmesh(on='Select'):
-    return right_rail('part', on=on, off=('Rotate', 'Scale'))
+    return right_rail_live('part', on=on)
 
 
 def seg(items, sel):
@@ -294,7 +294,7 @@ card = ('<div class="panel" style="left:800px;top:190px;width:300px;padding:14px
 f1 = pg(scene_grid(), bracket_dim(.5, 4.2, (520, 420), (0, 0, 0)),
         label(330, 540, 'Part 1 · solid · locked in Mesh Mode', 'var(--dim)'),
         card, *shell('Bracket · Mesh · <b>Select</b> · no mesh body yet', rail_mesh(enabled=('Add',)), rmesh()),
-        note(130, 120, 1, 'The mode switch gets a third segment: Sketch / Part / Mesh. Same top-of-rail slot; switching ends open tools like Sketch to Part does.', 250),
+        note(130, 120, 1, 'Mesh joins Sketch and Part in the Mode drop-down (Alt+3). Switching ends open tools just like Sketch to Part does.', 250),
         note(130, 330, 2, 'With no mesh body, only Add works; the other tools are dimmed.', 190),
         note(330, 580, 3, 'Part 1 still shows, dimmed and not selectable. Booleans between mesh and solid are not offered.', 300),
         note(800, 400, 4, 'This card is a hint, not a dialog: it goes away when you add or import a mesh.', 220))
@@ -383,7 +383,7 @@ f5 = pg(scene_grid(), bracket_dim(.35), mesh_svg(m, None, wire=True), ghost,
         *shell('Bracket · Mesh · <b>Add</b> · Sphere · click to place, drag for size', rail_mesh(on='Add'), rmesh()),
         note(300, 112, 1, 'Add (Shift+A) opens a small menu: Cube, Sphere, Cylinder, Plane. Cone and Torus wait. Pick one, then click on the grid or a face to place it and drag to size.', 250),
         note(300, 420, 2, 'Typing a number while dragging sets the size. A slide-out panel like frame 06 holds the segment counts. The new body is Mesh 1, listed in the Outliner and not on the timeline.', 250),
-        note(130, 560, 3, 'Rail order is the Blender order: add, extrude, subdivide, merge, delete. Inset, Bevel, Loop cut and Bridge are shown as coming later.', 255))
+        note(130, 560, 3, 'Rail order is the Blender order: Add, Extrude, Subdivide, Merge, Delete. Unbuilt tools (Inset, Bevel, Loop cut, Bridge) stay off the rail until built.', 255))
 FRAMES['mesh-mode-05-tools-add-primitive'] = f5
 
 # ================= 06: Extrude face in progress, with its slide-out panel =================
@@ -410,10 +410,10 @@ f6 = pg(scene_grid(), bracket_dim(.35), mesh_svg(m, 'face', [cap], None, preview
         sel_panel('face', left=352),
         slide,
         CURSOR.format(int(b1[0]) + 6, int(b1[1]) - 52),
-        *shell('Bracket · Mesh · <b>Extrude</b> · Mesh 1 · drag the arrow or type a distance', rail_mesh(on='Extrude', enabled=MESH_LIVE), rmesh(), slider_r=False),
+        *shell('Bracket · Mesh · <b>Extrude</b> · Mesh 1 · drag the arrow or type a distance', rail_mesh(on='Extrude', enabled=MESH_LIVE), rmesh(on=''), slider_r=False),
         note(130, 410, 1, 'The slide-out panel is the tool card: values, one ✗ Cancel / ✓ OK pair, no tool-name heading. The same panel would hold the segment counts when you add a primitive.', 250),
         note(930, 300, 2, 'Live preview: the moved face and the four new side faces are tinted turquoise. The orange arrow and number are the distance (drag or type; Enter accepts, Esc cancels).', 235),
-        note(130, 580, 3, 'One ✓ OK is one undo step for the whole mesh edit.', 200))
+        note(185, 585, 3, 'One ✓ OK is one undo step for the whole mesh edit.', 200))
 FRAMES['mesh-mode-06-extrude-face-in-progress'] = f6
 
 

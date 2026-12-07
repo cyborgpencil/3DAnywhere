@@ -7,7 +7,7 @@ python design/shortcuts/mockups/shortcuts_v2.py
 python design/mockup-kit/render_v2.py --size 1280x720 --scale 1 design/shortcuts/mockups/short-01-help.html
 ```
 
-Refreshes the older `desktop-extras-01-shortcut-help` frame with the full §14 shortcut map and the 2026-12-06 resolved tool keys (`S`, `T`, `Alt+M`, `Shift+P`, `B`, `X`, `Shift+F`, `Shift+C`). Key remapping is out of Phase 1 scope, so `short-02-conflict-note` is skipped (`SC1`). Rules and RESOLVED guesses (`SC1`, `SC2`): `design/DESIGN.md` §14 and §15.
+Replaces and removes the older superseded `desktop-extras-01-shortcut-help` frame with the full §14 shortcut map and the 2026-12-06 resolved tool keys (`S`, `T`, `Alt+M`, `Shift+P`, `B`, `X`, `Shift+F`, `Shift+C`). Key remapping is out of Phase 1 scope, so `short-02-conflict-note` is skipped (`SC1`). Rules and RESOLVED guesses (`SC1`, `SC2`): `design/DESIGN.md` §14 and §15.
 
 ## Frames
 

@@ -12,21 +12,65 @@ from view_cube_kit import cube_block, OBLIQUE, TOP  # noqa: E402
 W, H = 1280, 720
 _v2 = open(os.path.join(_KIT, '..', 'main-ui', 'mockups', 'main-ui-inner-v2.html'), encoding='utf-8').read()
 _outl = open(os.path.join(_KIT, '..', 'main-ui', 'mockups', 'main-ui-inner-v2-outliner.html'), encoding='utf-8').read()
-_d = open(os.path.join(_KIT, '..', 'desktop', 'mockups', 'desktop_v2.py'), encoding='utf-8').read()
 CSS = re.search(r'<style>(.*?)</style>', _v2, re.S).group(1).replace('width:868px;height:964px', f'width:{W}px;height:{H}px')
-CSS += re.search(r"css \+= f'''(.*?)'''", _d, re.S).group(1).replace('{{', '{').replace('}}', '}')
+CSS += f'''
+/* desktop density: same rails, smaller buttons; labels stay at least 11 px */
+.rail{{top:10px;bottom:52px;width:66px;padding:6px 0;gap:2px;border-radius:14px}}
+.rail.l{{left:8px}}.rail.r{{right:8px}}
+.btn{{width:62px;height:46px;font-size:11px;gap:2px;border-radius:10px;white-space:nowrap;letter-spacing:-.1px;position:relative}}
+.btn svg{{width:18px;height:18px}}
+.mdd{{width:58px;height:24px;font-size:11px;border-radius:8px;margin-bottom:2px}}
+.tabs{{left:8px;right:8px;bottom:6px;height:38px}}
+.slider{{top:330px;height:190px}}.slider.l{{left:80px}}.slider.r{{right:80px}}
+.pill{{position:absolute;top:12px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--txt);background:#262a2ef0;border:1px solid var(--line);padding:6px 14px;border-radius:12px;white-space:nowrap}}
+.pill b{{color:var(--tq)}}
+.dialog{{left:84px;top:62px;width:236px}}
+.tip{{position:absolute;background:#0f1113;border:1px solid var(--line);color:var(--txt);font-size:12px;padding:5px 9px;border-radius:7px;box-shadow:0 4px 12px #000a;white-space:nowrap}}
+.tip kbd{{font-family:inherit;color:var(--dim);margin-left:6px}}
+.cmenu{{position:absolute;width:206px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 22px #000b;font-size:12.5px}}
+.cmenu div{{height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;border-radius:6px}}
+.cmenu div span{{color:var(--dim);font-size:11.5px}}
+.cmenu .hov{{background:#2ec4c622;color:var(--tq)}}
+.cmenu hr{{border:none;height:1px;background:var(--line);margin:3px 6px}}
+.cubewrap{{right:132px;bottom:56px;transform:scale(.86);transform-origin:100% 100%}}
+'''
 CSS += '\n' + '\n'.join(m for m in re.findall(r'(\.(?:outl|oh|orow|car|oi|onm|ic)[^{]*\{[^}]*\})', _outl) if not m.startswith('.outl{display'))
-_ns = {}
-exec(re.search(r'(I = dict\(.*?\)\n)left', _d, re.S).group(1), _ns)
-I = _ns['I']
+I = dict(
+ line='<path d="M5 19L19 5"/><circle cx="5" cy="19" r="1.8"/><circle cx="19" cy="5" r="1.8"/>', arc='<path d="M4 18A10 10 0 0 1 20 10"/>',
+ circle='<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1"/>', rect='<rect x="4" y="6" width="16" height="12" rx="1"/>',
+ dim='<path d="M4 8v8M20 8v8M4 12h16M7 9l-3 3 3 3M17 9l3 3-3 3"/>', constrain='<path d="M6 18L18 6M8 6h-2v2M16 18h2v-2"/><path d="M4 12h3M17 12h3"/>',
+ cons='<path d="M5 19L19 5" stroke-dasharray="3 3"/>', glyph='<path d="M4 7h7M4 7l3-3M13 17h7M20 17l-3 3"/><circle cx="12" cy="12" r="2"/>',
+ feat='<path d="M4 6h16M4 12h16M4 18h10"/>', sel='<path d="M5 3l12 8-5 1 3 6-2 1-3-6-4 3z"/>',
+ node='<circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="8" stroke-dasharray="2 3"/>', spl='<path d="M3 18c3-9 7-1 10-7s5-6 8-6"/>',
+ move='<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M21 12l-3-3M21 12l-3 3"/>', rot='<path d="M20 12a8 8 0 1 1-3-6.2M20 4v5h-5"/>',
+ scale='<rect x="3" y="11" width="10" height="10"/><path d="M13 11l8-8M15 3h6v6"/>', meas='<path d="M3 17L17 3l4 4L7 21z M7 13l2 2M10 10l2 2M13 7l2 2"/>',
+ snap='<circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>', show='<path d="M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/>',
+ undo='<path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/>', redo='<path d="M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3"/>',
+ gear='<circle cx="12" cy="12" r="3"/><path d="M12 2l1.5 3 3.3-.8.8 3.3 3 1.5-1.8 2.9 1.8 2.9-3 1.5-.8 3.3-3.3-.8L12 22l-1.5-3-3.3.8-.8-3.3-3-1.5L5.2 12 3.4 9.1l3-1.5.8-3.3 3.3.8z"/>')
 I.update(
     extrude='<path d="M4 16l8 4 8-4M4 16V9l8-4 8 4v7M12 13v7M4 9l8 4 8-4"/>', revolve='<path d="M12 3v18M7 6a5 6 0 0 0 0 12M17 6a5 6 0 0 1 0 12"/>',
     fillet='<path d="M4 20V10a6 6 0 0 1 6-6h10"/>', chamfer='<path d="M4 20V9l5-5h11"/>', hole='<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/>',
+    split='<path d="M12 3v18M4 7h5v10H4zM15 7h5v10h-5z"/>',
     shell='<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/>',
     boolean='<circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/>',
-    pattern='<rect x="3" y="3" width="6" height="6"/><rect x="15" y="3" width="6" height="6"/><rect x="3" y="15" width="6" height="6"/><rect x="15" y="15" width="6" height="6"/>')
+    pattern='<rect x="3" y="3" width="6" height="6"/><rect x="15" y="3" width="6" height="6"/><rect x="3" y="15" width="6" height="6"/><rect x="15" y="15" width="6" height="6"/>',
+    project='<path d="M12 4v10M8 10l4 4 4-4M5 19h14"/>',
+    modify='<path d="M4 20V8a4 4 0 0 1 4-4h12M9 20v-8a3 3 0 0 1 3-3h8"/>',
+    polygon='<path d="M12 3l8 6-3 11H7L4 9z"/>',
+    ellipse='<ellipse cx="12" cy="12" rx="9" ry="5.5"/>',
+    offset='<path d="M4 20V8a4 4 0 0 1 4-4h12M9 20v-8a3 3 0 0 1 3-3h8"/>',
+    trim='<circle cx="6" cy="7" r="2"/><circle cx="6" cy="15" r="2"/><path d="M7.8 9.8L19 16M7.8 14.2L19 8"/>',
+    mirror='<path d="M12 3v18"/><path d="M9 7L4 17h5zM15 7l5 10h-5z"/>',
+    hatch='<path d="M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM4 12l8-8M4 20l16-16M12 20l8-8"/>',
+    strokeOutline='<path d="M4 16c4-9 12-9 16 0M6.5 18.5c3-6.5 8-6.5 11 0M4 16l2.5 2.5M20 16l-2.5 2.5"/>',
+    combine='<circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/>')
 CSS += '''
 .btn.off{opacity:.45}
+.mlabel{font-size:9.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--dim);font-weight:700;margin:2px 0 2px 4px;align-self:flex-start}
+.mdd{width:62px;height:30px;border-radius:9px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 6px 0 8px;box-sizing:border-box;font-size:11.5px;font-weight:700;color:var(--txt);margin-bottom:4px}
+.mdd i{border:4px solid transparent;border-top-color:var(--dim);margin-top:4px}
+.flyc{position:absolute;right:3px;bottom:3px;border:4px solid transparent;border-bottom-color:var(--dim);border-right-color:var(--dim);width:0;height:0}
+.sdot{position:absolute;top:6px;right:8px;width:6px;height:6px;border-radius:3px;background:#5cf07c;box-shadow:0 0 6px #5cf07c}
 .kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;font-size:10.5px;color:var(--txt);background:var(--bg);font-weight:600}
 .note{position:absolute;font-size:11px;color:#0d1f20;background:#ffd166;border-radius:10px;padding:5px 9px;box-shadow:0 3px 10px #0008;max-width:230px;line-height:1.35}
 .note b{display:inline-flex;width:17px;height:17px;border-radius:9px;background:#0d1f20;color:#ffd166;align-items:center;justify-content:center;font-size:10px;margin-right:5px}
@@ -39,14 +83,14 @@ CSS += '''
 '''
 
 
-def btn(key, label, cls=''):
-    return f'<div class="btn {cls}"><svg viewBox="0 0 24 24">{I[key]}</svg>{label}</div>'
+def btn(key, label, cls='', extra=''):
+    return f'<div class="btn {cls}"><svg viewBox="0 0 24 24">{I[key]}</svg>{label}{extra}</div>'
 
 
 def left_rail(mode='part', on='', off=()):
     if mode == 'part':
         items = [('extrude', 'Extrude'), ('revolve', 'Revolve'), ('fillet', 'Fillet'), ('chamfer', 'Chamfer'), ('hole', 'Hole'),
-                 ('shell', 'Shell'), ('boolean', 'Boolean'), ('pattern', 'Pattern')]
+                 ('boolean', 'Boolean'), ('split', 'Split'), ('shell', 'Shell'), ('pattern', 'Pattern')]
         head = '<div class="mode"><div>Sketch</div><div class="sel">Part</div></div>'
     else:
         items = [('line', 'Line'), ('arc', 'Arc'), ('circle', 'Circle'), ('rect', 'Rectangle'), ('dim', 'Dimension'),
@@ -56,11 +100,47 @@ def left_rail(mode='part', on='', off=()):
     return f'<div class="rail l">{head}{body}<div class="spacer"></div><div class="sep"></div>{btn("feat", "Features", "on" if on == "Features" else "")}</div>'
 
 
+def left_rail_live(mode='part', on='', off=None, show_cons=True):
+    """Live v2 left rail with Mode drop-down and exact built tool order."""
+    if mode == 'part':
+        if off is None:
+            off = ('Shell', 'Pattern')
+        items = [('extrude', 'Extrude', ''), ('revolve', 'Revolve', ''), ('fillet', 'Fillet', ''), ('chamfer', 'Chamfer', ''),
+                 ('hole', 'Hole', ''), ('boolean', 'Boolean', ''), ('split', 'Split', ''), ('shell', 'Shell', ''), ('pattern', 'Pattern', '')]
+        head = '<div class="mlabel">Mode</div><div class="mdd">Part<i></i></div>'
+    else:
+        if off is None:
+            off = ()
+        items = [('line', 'Line', ''), ('arc', 'Arc', ''), ('circle', 'Circle', ''), ('rect', 'Rectangle', ''),
+                 ('dim', 'Dimension', ''), ('constrain', 'Constrain', ''), ('cons', 'Construct', ''), ('glyph', 'Show cons.', ''),
+                 ('project', 'Project', ''), ('polygon', 'Shapes', '<i class="flyc"></i>'), ('modify', 'Modify', '<i class="flyc"></i>')]
+        head = '<div class="mlabel">Mode</div><div class="mdd">Sketch<i></i></div>'
+    def _cls(l):
+        if l == on or (l == 'Show cons.' and show_cons and mode == 'sketch'):
+            return 'on'
+        return 'off' if l in off else ''
+    body = ''.join(btn(k, l, _cls(l), ex) for k, l, ex in items)
+    return f'<div class="rail l">{head}{body}<div class="spacer"></div><div class="sep"></div>{btn("feat", "Features", "on" if on == "Features" else "")}</div>'
+
+
 def right_rail(mode='part', on='Select', off=()):
     items = [('sel', 'Select')] + ([('node', 'Node'), ('spl', 'Spline')] if mode == 'sketch' else []) + \
             [('move', 'Move'), ('rot', 'Rotate'), ('scale', 'Scale'), ('meas', 'Measure')]
     b = lambda k, l: btn(k, l, 'on' if l == on else ('off' if l in off else ''))
     return ('<div class="rail r">' + ''.join(b(k, l) for k, l in items) + '<div class="sep"></div>' + b('snap', 'Snap') + b('show', 'Show')
+            + '<div class="spacer"></div><div class="sep"></div>' + b('undo', 'Undo') + b('redo', 'Redo') + '<div class="sep"></div>'
+            + b('gear', 'Settings') + '</div>')
+
+
+def right_rail_live(mode='part', on='Select', off=None, snap_dot=True):
+    """Live v2 right rail: Rotate/Scale (and Spline in Sketch) dimmed, green Snap dot."""
+    if off is None:
+        off = ('Spline', 'Rotate', 'Scale') if mode == 'sketch' else ('Rotate', 'Scale')
+    items = [('sel', 'Select')] + ([('node', 'Node'), ('spl', 'Spline')] if mode == 'sketch' else []) + \
+            [('move', 'Move'), ('rot', 'Rotate'), ('scale', 'Scale'), ('meas', 'Measure')]
+    b = lambda k, l, ex='': btn(k, l, 'on' if l == on else ('off' if l in off else ''), ex)
+    dot = '<span class="sdot"></span>' if snap_dot else ''
+    return ('<div class="rail r">' + ''.join(b(k, l) for k, l in items) + '<div class="sep"></div>' + b('snap', 'Snap', dot) + b('show', 'Show')
             + '<div class="spacer"></div><div class="sep"></div>' + b('undo', 'Undo') + b('redo', 'Redo') + '<div class="sep"></div>'
             + b('gear', 'Settings') + '</div>')
 

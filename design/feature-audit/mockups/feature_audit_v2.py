@@ -1,6 +1,6 @@
-# turned-off features now on (desktop 1280 x 720). Drawn from the controls the app shows as "coming later"
-# (Construct, Spline, Move, Rotate, Scale, Measure, Command search, Use selected face, Add plane); re-check against the
-# feature audit when it lands. Usage: python feature_audit_v2.py, then render with --size 1280x720 --scale 1.
+# Measure and Construct (desktop 1280 x 720).
+# (feature-audit-02-command-search was superseded by command-search/mockups/cmd-01-search.png and cmd-02.)
+# Usage: python feature_audit_v2.py, then render with --size 1280x720 --scale 1.
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'mockup-kit'))
@@ -22,19 +22,8 @@ geo = ('<svg style="position:absolute;inset:0" width="1280" height="720">'
        '</svg>')
 f1 = page(GRID, geo, chip(540, 360, '<b style="color:var(--tq)">60.21 mm</b> · ΔX 45.00 · ΔY 40.00'),
           pill('Bracket · Sketch 1 · <b>Measure</b> · click two points · Esc ends'),
-          left_rail('sketch'), right_rail('sketch', on='Measure'), SLIDERS, cube_block(TOP, 'Ortho'), tabs(active='Sketch 1', extra=('Sketch 1',)),
-          '<div class="note" style="left:84px;top:62px;margin-left:0;max-width:300px"><b>1</b>Now on (were "coming later"): Construct, Spline, Move, Rotate, Scale, Measure, Command search, Use selected face, Add plane. Revolve, Fillet, Chamfer, Hole, Shell, Boolean and Pattern stay greyed until the kernel work lands (guess).</div>',
+          left_rail_live('sketch'), right_rail_live('sketch', on='Measure'), SLIDERS, cube_block(TOP, 'Ortho'), tabs(active='Sketch 1', extra=('Sketch 1',)),
+          '<div class="note" style="left:84px;top:62px;margin-left:0;max-width:300px"><b>1</b>Live controls: Construct (K), Move (G), Measure (M), Command search, Use selected face; Part tools Extrude–Split are live, while Spline, Rotate, Scale, Shell and Pattern stay dimmed until built.</div>',
           '<div class="note" style="left:770px;top:150px"><b>2</b>Measure: click two points or nodes; the distance and ΔX / ΔY show by the cursor. Nothing is added to the sketch.</div>',
-          '<div class="note" style="left:770px;top:480px"><b>3</b>Construct: select a line and click Construct (or press K, guess): it turns dashed and is ignored by profiles.</div>')
+          '<div class="note" style="left:770px;top:480px"><b>3</b>Construct: select a line and click Construct (or press K): it turns dashed and is ignored by profiles.</div>')
 write(HERE, 'feature-audit-01-measure-construct', f1)
-pal = ('<div class="panel" style="left:400px;top:70px;width:480px;padding:10px">'
-       '<div class="field act" style="text-align:left;font-size:14px;padding:9px 12px">ex<span style="color:var(--tq)">|</span></div>'
-       '<div class="cmenu" style="position:static;width:auto;box-shadow:none;border:none;padding:6px 0 0">'
-       '<div class="hov">Extrude<span class="kbd">E</span></div><div>Export STL</div><div>Export STEP</div><div>Export sketch as SVG…<span>Ctrl+Shift+E</span></div>'
-       '<div>Export .3da<span>Ctrl+S</span></div><hr><div style="color:var(--dim);font-size:11px">↑ ↓ to choose · Enter runs · Esc closes</div></div></div>')
-f2 = page(part_svg('lit'), pal, pill('Bracket · Part 1 · <b>Command search</b>'),
-          left_rail('part', off=('Revolve', 'Fillet', 'Chamfer', 'Hole', 'Shell', 'Boolean', 'Pattern')), right_rail('part'), SLIDERS,
-          cube_block(OBLIQUE, 'Persp'), TRIAD, tabs(),
-          '<div class="note" style="left:900px;top:90px"><b>4</b>Command search: Ctrl+K or / opens it (and Settings → Command search). Every command with its shortcut; type to filter.</div>',
-          bg=LIT_BG)
-write(HERE, 'feature-audit-02-command-search', f2)

@@ -26,30 +26,37 @@ def box_faces(x0, y0, z0, x1, y1, z1):
     }
 
 def visible(n): return rot(n)[1] < -1e-6
+def _norm(v):
+    l = sum(a * a for a in v) ** 0.5 or 1
+    return tuple(a / l for a in v)
 def shade(n):
-    light = (-0.3, -0.5, 0.8); d = sum(a * b for a, b in zip(n, light)); g = int(176 + 70 * max(0, d))
-    return f'#{g:02x}{min(255,g+4):02x}{min(255,g+8):02x}'
+    k, f = _norm((0.25, -0.45, 0.86)), _norm((-0.75, -0.35, 0.2))
+    lam = max(0, sum(a * b for a, b in zip(n, k))) * 0.55 + max(0, sum(a * b for a, b in zip(n, f))) * 0.22
+    v = min(1, lam + 0.22 + 0.10 * n[2])
+    return '#%02x%02x%02x' % tuple(int(c * (0.42 + 0.58 * v)) for c in (200, 206, 212))
 def pts(ps, s, cx, cy): return ' '.join(f'{a:.1f},{b:.1f}' for a, b in (proj(p, s, cx, cy) for p in ps))
 
-# ---- part: L-bracket (base plate + upright wall at the back), mm, origin at the base's front-left-bottom corner
+# ---- part: L-bracket (base plate + upright wall at the back), mm, lit 3D look with soft contact shadow
 S, CX, CY = 1.8, 420, 590
-part = []
+part = ['<defs><filter id="vc-cs" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter></defs>']
+shadow_fp = [(-63, -41, 0), (61, -41, 0), (61, 45, 0), (-63, 45, 0)]
+part.append(f'<polygon points="{pts([(x - 2, y + 3, 0) for x, y, _ in shadow_fp], S, CX, CY)}" fill="#000" opacity=".48" filter="url(#vc-cs)"/>')
 for name, b in (('base', (-60, -40, 0, 60, 40, 14)), ('wall', (-60, 26, 14, 60, 40, 90))):
     for fname, (ps, n) in box_faces(*b).items():
         if not visible(n): continue
         sel = name == 'base' and fname == 'top'
-        fill = '#2ec4c633' if sel else shade(n)
+        fill = shade(n)
         if sel:  # draw the plate face normally, then the selection overlay on its open part
-            part.append(f'<polygon points="{pts(ps,S,CX,CY)}" fill="{shade(n)}" stroke="#9aa3ab" stroke-width="1.2"/>')
+            part.append(f'<polygon points="{pts(ps,S,CX,CY)}" fill="{fill}" stroke="#22272b" stroke-opacity=".8" stroke-width="1.2"/>')
             ov = [(-56, -36, 14), (56, -36, 14), (56, 22, 14), (-56, 22, 14)]
             part.append(f'<polygon points="{pts(ov,S,CX,CY)}" fill="#2ec4c633" stroke="#2ec4c6" stroke-width="2.2"/>')
         else:
-            part.append(f'<polygon points="{pts(ps,S,CX,CY)}" fill="{fill}" stroke="#9aa3ab" stroke-width="1.2"/>')
+            part.append(f'<polygon points="{pts(ps,S,CX,CY)}" fill="{fill}" stroke="#22272b" stroke-opacity=".8" stroke-width="1.2"/>')
 # hole in the base (circle on the top face, approximated by a projected polygon)
 hole = [(30 + 11 * math.cos(t), -8 + 11 * math.sin(t), 14.01) for t in [i * math.pi / 18 for i in range(36)]]
-part.append(f'<polygon points="{pts(hole,S,CX,CY)}" fill="#7d868e"/>')
+part.append(f'<polygon points="{pts(hole,S,CX,CY)}" fill="#6b7278" stroke="#22272b" stroke-width="1"/>')
 whole = [(-20 + 12 * math.cos(t), 25.99, 55 + 12 * math.sin(t)) for t in [i * math.pi / 18 for i in range(36)]]
-part.append(f'<polygon points="{pts(whole,S,CX,CY)}" fill="#8e979f"/>')
+part.append(f'<polygon points="{pts(whole,S,CX,CY)}" fill="#7c838a" stroke="#22272b" stroke-width="1"/>')
 # ground grid (z = 0 plane) and origin marker, same camera
 grid = []
 for i in range(-5, 6):
@@ -86,8 +93,10 @@ sliders = shell[shell.index('<!-- SLIDERS'):shell.index('<!-- FEATURE DIALOG')]
 tabs = shell[shell.index('<!-- BOTTOM TABS -->'):shell.index('</body>')]
 # Part mode, nothing active on the left rail (no feature dialog open); Select stays active on the right rail
 rails = rails.replace('<div class="btn on"><svg viewBox="0 0 24 24"><path d="M4 16l8 4', '<div class="btn"><svg viewBox="0 0 24 24"><path d="M4 16l8 4', 1)
+rails = rails.replace('<div class="btn"><svg viewBox="0 0 24 24"><path d="M5 3l12 8', '<div class="btn on"><svg viewBox="0 0 24 24"><path d="M5 3l12 8', 1)
 
 extra_css = '''
+.canvas{background:radial-gradient(ellipse at 50% 38%, #2a3036 0%, #1f2327 55%, #17191c 100%)!important}
 .vb.on{background:#2ec4c622;border-color:var(--tq)}.vb.on svg{stroke:var(--tq)}
 .vseg{position:absolute;height:36px;display:flex;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:3px;box-shadow:0 3px 8px #0006}
 .vseg div{padding:0 11px;border-radius:15px;font-size:11.5px;font-weight:700;color:var(--dim);display:flex;align-items:center}
@@ -134,7 +143,7 @@ notes = ''.join(f'<div class="note" style="left:{x}px;top:{y}px">{n}</div>' for 
     (1, 752, 790), (2, 744, 900), (3, 628, 662), (4, 552, 786), (5, 562, 846), (6, 596, 712)))
 
 legend = '''<div class="legend"><h4>DESIGN NOTES (NOT UI) · VIEW CUBE</h4>
-<p><i>1</i>The cube turns with the camera; the canvas shows the cube's view (same orientation).</p>
+<p><i>1</i>The cube turns with the camera and follows the pointer on drag; the canvas shows the same view (synced with <em>Ortho | Persp</em> framing).</p>
 <p><i>2</i>Tap a face: the view snaps to it, <em>locks</em> and switches to <em>Ortho</em>; the locked face stays lit with a lock badge. A thumb drag on the cube still rotates freely.</p>
 <p><i>3</i>Iso is replaced by an <em>Ortho | Persp</em> toggle (guess: two segments, active one lit).</p>
 <p><i>4</i>Zoom and Home are gone (pinch to zoom; Fit to reframe).</p>

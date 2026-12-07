@@ -30,7 +30,7 @@ sk = (f'<svg style="position:absolute;left:0;top:0" width="{W}" height="{H}">' +
 f1 = page(part_svg('lit', s=S, c=C), sk, gizmo_svg((24, -6, 12.2), s=S, c=C, active='x', length=40),
           chip(860, 470, '<b style="color:#ffd166">X</b> +10.00 mm · Sketch 2'), features,
           pill('Sketch 2 · <b>Move</b> <span class="kbd">G</span> · one tool for solids, sketches and planes'),
-          left_rail('part', on='Features', off=OFF), right_rail('part', on='Move'), SLIDERS, cube_block(OBLIQUE, 'Persp'), TRIAD, tabs(extra=('Sketch 2',)),
+          left_rail_live('part', on='Features'), right_rail_live('part', on='Move'), SLIDERS, cube_block(OBLIQUE, 'Persp'), TRIAD, tabs(extra=('Sketch 2',)),
           '<div class="note" style="left:340px;top:600px"><b>1</b>Select anything (canvas, Features list, box select), press G or click Move: the same gizmo and numeric panel for every type.</div>',
           '<div class="note" style="left:340px;top:330px"><b>2</b>Moving a sketch moves its geometry and dimensions; features built on it rebuild (the cut follows).</div>',
           '<div class="note" style="left:330px;top:170px;margin-left:0"><b>3</b>Each move is one timeline row (Move 1); Ctrl+Z / Ctrl+Y undo and redo it.</div>',
@@ -53,7 +53,7 @@ grid = (f'<svg style="position:absolute;inset:0" width="{W}" height="{H}"><defs>
         '</svg>')
 f2 = page(grid, chip(700, 400, '<b style="color:#ffd166">X</b> +20.00 · Y −5.00 mm · 4 entities'), move_dialog('20.00', '-5.00', '—', act='x'),
           pill('Bracket · Sketch 1 · <b>Move</b> · 4 entities · in the sketch plane'),
-          left_rail('sketch'), right_rail('sketch', on='Move'), SLIDERS, cube_block(TOP, 'Ortho'), tabs(active='Sketch 1', extra=('Sketch 1',)),
+          left_rail_live('sketch'), right_rail_live('sketch', on='Move'), SLIDERS, cube_block(TOP, 'Ortho'), tabs(active='Sketch 1', extra=('Sketch 1',)),
           '<div class="note" style="left:770px;top:150px"><b>4</b>In a sketch the gizmo shows only the in-plane X and Y (Z is greyed in the panel). Shift+click or a box adds entities.</div>',
           '<div class="note" style="left:770px;top:440px"><b>5</b>Constraints solve as it moves; a locked size that blocks it shows the existing blocked-move prompt.</div>')
 write(HERE, 'move-02-sketch-entities-in-plane', f2)

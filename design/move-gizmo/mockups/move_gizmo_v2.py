@@ -5,8 +5,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'mockup-kit'))
 from desktop_kit import *  # noqa: F401,F403
 
-OFF = ('Revolve', 'Fillet', 'Chamfer', 'Hole', 'Shell', 'Boolean', 'Pattern')
-common = lambda txt: [pill(txt), left_rail('part', off=OFF), right_rail('part', on='Move'), SLIDERS, cube_block(OBLIQUE, 'Persp'), TRIAD, tabs()]
+common = lambda txt: [pill(txt), left_rail_live('part'), right_rail_live('part', on='Move'), SLIDERS, cube_block(OBLIQUE, 'Persp'), TRIAD, tabs()]
 S, C = 3.6, (640, 410)
 p0 = (0, 0, 6)
 # 01: dragging the X arrow with snapping; ghost of the start position; live readout chip
@@ -26,7 +25,7 @@ g2 = gizmo_svg(tuple(p0[i] + off2[i] for i in range(3)), s=S, c=C, plane_active=
 f2 = page(part_svg('lit', s=S, c=C, ghost=True), part_svg('lit', s=S, c=C, offset=off2, sel=True, grid=False), g2,
           chip(780, 500, '<b style="color:#ffd166">XY</b> X +35 · Y −10.00 mm'),
           move_dialog('35|', '-10.00', act='x'), *common('Bracket · Part 1 · <b>Move</b> · type a distance · Tab next · Enter OK · Esc cancel'),
-          '<div class="note" style="left:96px;top:236px"><b>4</b>Type while dragging, or click a field: the value is exact. Tab goes X → Y → Z → Snap → Cancel → OK. Enter applies (same rules as every dialog).</div>',
+          '<div class="note" style="left:325px;top:176px"><b>4</b>Type while dragging, or click a field: the value is exact. Tab goes X → Y → Z → Snap → Cancel → OK. Enter applies (same rules as every dialog).</div>',
           '<div class="note" style="left:820px;top:250px"><b>5</b>Plane square = move on two axes; the readout shows both.</div>',
           bg=LIT_BG)
 write(HERE, 'move-gizmo-02-plane-numeric', f2)

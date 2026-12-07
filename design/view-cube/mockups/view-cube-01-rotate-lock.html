@@ -9,12 +9,17 @@ body{width:868px;height:964px;background:var(--bg);font-family:Inter,Roboto,"Seg
 .rail.l{left:10px}.rail.r{right:10px}
 .btn{width:56px;height:56px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:9.5px;color:var(--dim)}
 .btn svg{width:22px;height:22px;stroke:var(--txt);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.btn.off{opacity:.45}
 .btn.on{background:#2ec4c622;color:var(--tq);outline:1.5px solid var(--tq)}
 .btn.on svg{stroke:var(--tq)}
 .sep{width:40px;height:1px;background:var(--line);margin:4px 0}
 .mode{width:58px;background:var(--bg);border-radius:12px;padding:3px;display:flex;flex-direction:column;gap:3px;margin-bottom:4px}
 .mode div{height:30px;border-radius:9px;font-size:10.5px;font-weight:600;display:flex;align-items:center;justify-content:center;color:var(--dim)}
 .mode .sel{background:var(--tq);color:#0d1f20}
+.mlabel{font-size:9.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--dim);font-weight:700;margin:2px 0 2px 4px;align-self:flex-start}
+.mdd{width:58px;height:28px;border-radius:9px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 5px 0 7px;box-sizing:border-box;font-size:11px;font-weight:700;color:var(--txt);margin-bottom:4px}
+.mdd i{border:4px solid transparent;border-top-color:var(--dim);margin-top:4px}
+.flyc{position:absolute;right:3px;bottom:3px;border:4px solid transparent;border-bottom-color:var(--dim);border-right-color:var(--dim);width:0;height:0}
 .spacer{flex:1}
 .slider{position:absolute;top:330px;width:26px;height:250px;background:#262a2ee6;border:1px solid var(--line);border-radius:13px}
 .slider.l{left:84px}.slider.r{right:84px}
@@ -69,6 +74,7 @@ body{width:868px;height:964px;background:var(--bg);font-family:Inter,Roboto,"Seg
 .ic.act{stroke:var(--or)}
 body.open .outl{display:block}body.open .slider.r,body.open .otab{display:none!important}
 
+.canvas{background:radial-gradient(ellipse at 50% 38%, #2a3036 0%, #1f2327 55%, #17191c 100%)!important}
 .vb.on{background:#2ec4c622;border-color:var(--tq)}.vb.on svg{stroke:var(--tq)}
 .vseg{position:absolute;height:36px;display:flex;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:3px;box-shadow:0 3px 8px #0006}
 .vseg div{padding:0 11px;border-radius:15px;font-size:11.5px;font-weight:700;color:var(--dim);display:flex;align-items:center}
@@ -84,19 +90,20 @@ body.open .outl{display:block}body.open .slider.r,body.open .otab{display:none!i
 .mini b{color:var(--tq)}
 </style></head><body>
 <div class="canvas">
-<svg style="position:absolute;left:0;top:0" width="868" height="964" viewBox="0 0 868 964"><g stroke="#3a4046" stroke-width="1" fill="none" opacity=".75"><polyline points="41.0,608.9 373.5,435.9" /><polyline points="41.0,608.9 466.5,744.1" /><polyline points="83.6,622.4 416.0,449.4" /><polyline points="74.3,591.6 499.8,726.8" /><polyline points="126.1,636.0 458.6,462.9" /><polyline points="107.5,574.3 533.0,709.5" /><polyline points="168.7,649.5 501.1,476.4" /><polyline points="140.7,557.0 566.3,692.2" /><polyline points="211.2,663.0 543.7,489.9" /><polyline points="174.0,539.7 599.5,674.9" /><polyline points="253.8,676.5 586.2,503.5" /><polyline points="207.2,522.4 632.8,657.6" /><polyline points="296.3,690.1 628.8,517.0" /><polyline points="240.5,505.1 666.0,640.3" /><polyline points="338.9,703.6 671.3,530.5" /><polyline points="273.7,487.8 699.3,623.0" /><polyline points="381.4,717.1 713.9,544.0" /><polyline points="307.0,470.5 732.5,605.7" /><polyline points="424.0,730.6 756.4,557.6" /><polyline points="340.2,453.2 765.7,588.4" /><polyline points="466.5,744.1 799.0,571.1" /><polyline points="373.5,435.9 799.0,571.1" /></g><g stroke-linejoin="round"><polygon points="290.6,586.0 460.8,640.1 460.8,617.1 290.6,563.0" fill="#d3d7db" stroke="#9aa3ab" stroke-width="1.2"/><polygon points="460.8,640.1 549.4,594.0 549.4,570.9 460.8,617.1" fill="#b0b4b8" stroke="#9aa3ab" stroke-width="1.2"/><polygon points="290.6,563.0 460.8,617.1 549.4,570.9 379.2,516.9" fill="#e8ecf0" stroke="#9aa3ab" stroke-width="1.2"/><polygon points="300.7,562.5 459.5,613.0 523.8,579.5 364.9,529.0" fill="#2ec4c633" stroke="#2ec4c6" stroke-width="2.2"/><polygon points="363.7,524.9 533.9,579.0 533.9,454.1 363.7,400.0" fill="#d3d7db" stroke="#9aa3ab" stroke-width="1.2"/><polygon points="533.9,579.0 549.4,570.9 549.4,446.0 533.9,454.1" fill="#b0b4b8" stroke="#9aa3ab" stroke-width="1.2"/><polygon points="363.7,400.0 533.9,454.1 549.4,446.0 379.2,391.9" fill="#e8ecf0" stroke="#9aa3ab" stroke-width="1.2"/><polygon points="469.3,590.1 471.2,588.9 472.5,587.6 473.3,586.2 473.5,584.8 473.1,583.4 472.0,582.1 470.5,580.8 468.4,579.7 465.9,578.8 463.0,578.0 459.8,577.4 456.4,577.1 453.0,577.1 449.6,577.2 446.3,577.6 443.2,578.3 440.4,579.1 438.1,580.1 436.2,581.3 434.9,582.6 434.1,584.0 433.9,585.4 434.3,586.8 435.3,588.1 436.9,589.4 439.0,590.5 441.5,591.4 444.4,592.2 447.6,592.8 450.9,593.1 454.4,593.1 457.8,593.0 461.1,592.6 464.2,591.9 466.9,591.1" fill="#7d868e"/><polygon points="437.5,481.0 437.2,477.5 436.4,473.9 435.2,470.4 433.5,467.0 431.4,463.9 428.9,461.2 426.3,458.9 423.4,457.1 420.4,455.8 417.5,455.2 414.6,455.2 411.9,455.8 409.5,457.0 407.4,458.7 405.7,461.0 404.4,463.7 403.7,466.8 403.4,470.1 403.7,473.6 404.4,477.2 405.7,480.7 407.4,484.1 409.5,487.2 411.9,489.9 414.6,492.2 417.5,494.0 420.4,495.3 423.4,495.9 426.3,495.9 428.9,495.3 431.4,494.1 433.5,492.4 435.2,490.1 436.4,487.4 437.2,484.3" fill="#8e979f"/></g><circle cx="420.0" cy="590.0" r="3" fill="#ff8a3d"/></svg>
+<svg style="position:absolute;left:0;top:0" width="868" height="964" viewBox="0 0 868 964"><g stroke="#3a4046" stroke-width="1" fill="none" opacity=".75"><polyline points="41.0,608.9 373.5,435.9" /><polyline points="41.0,608.9 466.5,744.1" /><polyline points="83.6,622.4 416.0,449.4" /><polyline points="74.3,591.6 499.8,726.8" /><polyline points="126.1,636.0 458.6,462.9" /><polyline points="107.5,574.3 533.0,709.5" /><polyline points="168.7,649.5 501.1,476.4" /><polyline points="140.7,557.0 566.3,692.2" /><polyline points="211.2,663.0 543.7,489.9" /><polyline points="174.0,539.7 599.5,674.9" /><polyline points="253.8,676.5 586.2,503.5" /><polyline points="207.2,522.4 632.8,657.6" /><polyline points="296.3,690.1 628.8,517.0" /><polyline points="240.5,505.1 666.0,640.3" /><polyline points="338.9,703.6 671.3,530.5" /><polyline points="273.7,487.8 699.3,623.0" /><polyline points="381.4,717.1 713.9,544.0" /><polyline points="307.0,470.5 732.5,605.7" /><polyline points="424.0,730.6 756.4,557.6" /><polyline points="340.2,453.2 765.7,588.4" /><polyline points="466.5,744.1 799.0,571.1" /><polyline points="373.5,435.9 799.0,571.1" /></g><g stroke-linejoin="round"><defs><filter id="vc-cs" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter></defs><polygon points="285.7,582.6 461.6,638.5 556.9,588.9 381.0,533.0" fill="#000" opacity=".48" filter="url(#vc-cs)"/><polygon points="290.6,586.0 460.8,640.1 460.8,617.1 290.6,563.0" fill="#94999d" stroke="#22272b" stroke-opacity=".8" stroke-width="1.2"/><polygon points="460.8,640.1 549.4,594.0 549.4,570.9 460.8,617.1" fill="#7d8184" stroke="#22272b" stroke-opacity=".8" stroke-width="1.2"/><polygon points="290.6,563.0 460.8,617.1 549.4,570.9 379.2,516.9" fill="#b5bbc0" stroke="#22272b" stroke-opacity=".8" stroke-width="1.2"/><polygon points="300.7,562.5 459.5,613.0 523.8,579.5 364.9,529.0" fill="#2ec4c633" stroke="#2ec4c6" stroke-width="2.2"/><polygon points="363.7,524.9 533.9,579.0 533.9,454.1 363.7,400.0" fill="#94999d" stroke="#22272b" stroke-opacity=".8" stroke-width="1.2"/><polygon points="533.9,579.0 549.4,570.9 549.4,446.0 533.9,454.1" fill="#7d8184" stroke="#22272b" stroke-opacity=".8" stroke-width="1.2"/><polygon points="363.7,400.0 533.9,454.1 549.4,446.0 379.2,391.9" fill="#b5bbc0" stroke="#22272b" stroke-opacity=".8" stroke-width="1.2"/><polygon points="469.3,590.1 471.2,588.9 472.5,587.6 473.3,586.2 473.5,584.8 473.1,583.4 472.0,582.1 470.5,580.8 468.4,579.7 465.9,578.8 463.0,578.0 459.8,577.4 456.4,577.1 453.0,577.1 449.6,577.2 446.3,577.6 443.2,578.3 440.4,579.1 438.1,580.1 436.2,581.3 434.9,582.6 434.1,584.0 433.9,585.4 434.3,586.8 435.3,588.1 436.9,589.4 439.0,590.5 441.5,591.4 444.4,592.2 447.6,592.8 450.9,593.1 454.4,593.1 457.8,593.0 461.1,592.6 464.2,591.9 466.9,591.1" fill="#6b7278" stroke="#22272b" stroke-width="1"/><polygon points="437.5,481.0 437.2,477.5 436.4,473.9 435.2,470.4 433.5,467.0 431.4,463.9 428.9,461.2 426.3,458.9 423.4,457.1 420.4,455.8 417.5,455.2 414.6,455.2 411.9,455.8 409.5,457.0 407.4,458.7 405.7,461.0 404.4,463.7 403.7,466.8 403.4,470.1 403.7,473.6 404.4,477.2 405.7,480.7 407.4,484.1 409.5,487.2 411.9,489.9 414.6,492.2 417.5,494.0 420.4,495.3 423.4,495.9 426.3,495.9 428.9,495.3 431.4,494.1 433.5,492.4 435.2,490.1 436.4,487.4 437.2,484.3" fill="#7c838a" stroke="#22272b" stroke-width="1"/></g><circle cx="420.0" cy="590.0" r="3" fill="#ff8a3d"/></svg>
 <div class="badge">Bracket · Front locked · <b>Ortho</b></div>
 <!-- LEFT RAIL -->
 <div class="rail l">
- <div class="mode"><div>Sketch</div><div class="sel">Part</div></div>
+ <div class="mlabel">Mode</div><div class="mdd">Part<i></i></div>
  <div class="btn"><svg viewBox="0 0 24 24"><path d="M4 16l8 4 8-4M4 16V9l8-4 8 4v7M12 13v7M4 9l8 4 8-4"/></svg>Extrude</div>
  <div class="btn"><svg viewBox="0 0 24 24"><path d="M12 3v18M7 6a5 6 0 0 0 0 12M17 6a5 6 0 0 1 0 12"/></svg>Revolve</div>
  <div class="btn"><svg viewBox="0 0 24 24"><path d="M4 20V10a6 6 0 0 1 6-6h10"/></svg>Fillet</div>
  <div class="btn"><svg viewBox="0 0 24 24"><path d="M4 20V9l5-5h11"/></svg>Chamfer</div>
  <div class="btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/></svg>Hole</div>
- <div class="btn"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>Shell</div>
  <div class="btn"><svg viewBox="0 0 24 24"><circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/></svg>Boolean</div>
- <div class="btn"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="6" height="6"/><rect x="15" y="3" width="6" height="6"/><rect x="3" y="15" width="6" height="6"/><rect x="15" y="15" width="6" height="6"/></svg>Pattern</div>
+ <div class="btn"><svg viewBox="0 0 24 24"><path d="M12 3v18M4 7h5v10H4zM15 7h5v10h-5z"/></svg>Split</div>
+ <div class="btn off"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>Shell</div>
+ <div class="btn off"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="6" height="6"/><rect x="15" y="3" width="6" height="6"/><rect x="3" y="15" width="6" height="6"/><rect x="15" y="15" width="6" height="6"/></svg>Pattern</div>
  <div class="spacer"></div>
  <div class="sep"></div>
  <div class="btn"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Features</div>
@@ -106,8 +113,8 @@ body.open .outl{display:block}body.open .slider.r,body.open .otab{display:none!i
 <div class="rail r">
  <div class="btn on"><svg viewBox="0 0 24 24"><path d="M5 3l12 8-5 1 3 6-2 1-3-6-4 3z"/></svg>Select</div>
  <div class="btn"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M21 12l-3-3M21 12l-3 3"/></svg>Move</div>
- <div class="btn"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2M20 4v5h-5"/></svg>Rotate</div>
- <div class="btn"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="10" height="10"/><path d="M13 11l8-8M15 3h6v6"/></svg>Scale</div>
+ <div class="btn off"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2M20 4v5h-5"/></svg>Rotate</div>
+ <div class="btn off"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="10" height="10"/><path d="M13 11l8-8M15 3h6v6"/></svg>Scale</div>
  <div class="btn"><svg viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z M7 13l2 2M10 10l2 2M13 7l2 2"/></svg>Measure</div>
  <div class="sep"></div>
  <div class="btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>Snap</div>
@@ -125,7 +132,7 @@ body.open .outl{display:block}body.open .slider.r,body.open .otab{display:none!i
 <div class="slider r"><div class="lab">STR</div><div class="track"></div><div class="fill" style="height:70px;background:var(--or)"></div><div class="knob" style="bottom:74px;border-color:var(--or)"></div></div>
 
 <div class="legend"><h4>DESIGN NOTES (NOT UI) · VIEW CUBE</h4>
-<p><i>1</i>The cube turns with the camera; the canvas shows the cube's view (same orientation).</p>
+<p><i>1</i>The cube turns with the camera and follows the pointer on drag; the canvas shows the same view (synced with <em>Ortho | Persp</em> framing).</p>
 <p><i>2</i>Tap a face: the view snaps to it, <em>locks</em> and switches to <em>Ortho</em>; the locked face stays lit with a lock badge. A thumb drag on the cube still rotates freely.</p>
 <p><i>3</i>Iso is replaced by an <em>Ortho | Persp</em> toggle (guess: two segments, active one lit).</p>
 <p><i>4</i>Zoom and Home are gone (pinch to zoom; Fit to reframe).</p>

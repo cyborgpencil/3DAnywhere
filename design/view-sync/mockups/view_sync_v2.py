@@ -5,8 +5,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'mockup-kit'))
 from desktop_kit import *  # noqa: F401,F403
 
-OFF = ('Revolve', 'Fillet', 'Chamfer', 'Hole', 'Shell', 'Boolean', 'Pattern')
-base = lambda txt, cam, proj_name: [pill(txt), left_rail('part', off=OFF), right_rail('part'), SLIDERS, cube_block(cam, proj_name), TRIAD, tabs()]
+base = lambda txt, cam, proj_name: [pill(txt), left_rail_live('part'), right_rail_live('part'), SLIDERS, cube_block(cam, proj_name), TRIAD, tabs()]
 frame = '<div style="position:absolute;left:{0}px;top:{1}px;width:{2}px;height:{3}px;border:1.5px dashed #ffd16699;border-radius:6px"></div>'
 
 write(HERE, 'view-sync-01-persp', page(

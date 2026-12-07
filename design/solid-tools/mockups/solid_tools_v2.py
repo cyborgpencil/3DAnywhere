@@ -8,6 +8,7 @@ from mesh_kit import *  # noqa: F401,F403  (kit, Mesh, mode_head, label, tip, se
 from mesh_kit import (HERE, I, W, H, TQ, OR, OBLIQUE, cube_block, pg as _pg, note as _mnote, label, tip, mode_head, rail_mesh, rmesh, seg, bracket_dim,
                       make_box, mesh_svg, vkey, ekey, fidx, counts, SLIDERS, tabs, pill, TRIAD, CURSOR, btn, proj, _rot, _shade, box, grid_svg, part_svg,
                       BRACKET, LIT_BG, right_rail, left_rail, MESH_ITEMS, MESH_LATER, sk, P as _MP)
+from desktop_kit import right_rail_live  # noqa: E402
 
 # ---------- new icons ----------
 I.update(
@@ -95,7 +96,7 @@ def dd_rail(mode, on='', off=()):
 
 def rail_part(on=''):
     """Flat Part rail as built: Extrude, Revolve, Fillet, Chamfer, Hole, Boolean, Split, Pattern live; Shell disabled."""
-    off = ('Shell',)
+    off = () if on == 'Shell' else ('Shell',)
     items = [('extrude', 'Extrude'), ('revolve', 'Revolve'), ('fillet', 'Fillet'), ('chamfer', 'Chamfer'),
              ('hole', 'Hole'), ('boolean', 'Boolean'), ('split', 'Split'), ('shell', 'Shell'), ('pattern', 'Pattern')]
     body = ''.join(btn(k, l, 'on' if l == on else ('off' if l in off else '')) for k, l in items)
@@ -570,13 +571,68 @@ f10 = pg(grid(S10, C10),
          panel('Part 1 · Sketch 1', 'Revolve 1', rbody))
 FRAMES['solid-10-revolve-panel'] = f10
 
-def render(names=None):
-    CHROME = os.environ.get('CHROME') or shutil.which('google-chrome') or shutil.which('chromium') or shutil.which('chrome')
-    from PIL import Image
+# ================= 11: Chamfer (built, shared panel architecture with Fillet) =================
+S11, C11 = 4.2, (700, 410)
+D11 = 4.5
+cband_top = [(-40, -25 + D11, 12), (40, -25 + D11, 12), (40, -25, 12 - D11), (-40, -25, 12 - D11)]
+cband_l = [(-40 + D11, -25, 0), (-40, -25 + D11, 0), (-40, -25 + D11, 12), (-40 + D11, -25, 12)]
+cband_r = [(40 - D11, -25, 0), (40, -25 + D11, 0), (40, -25 + D11, 12), (40 - D11, -25, 12)]
+cbands = ''.join(poly3(b, S11, C11, TQ, .42, TQ, 1.4) for b in (cband_top, cband_l, cband_r))
+chot = ''.join(line3(a, b, S11, C11, TQ, 3.4) for a, b in [((-40, -25, 12), (40, -25, 12)), ((-40, -25, 0), (-40, -25, 12)), ((40, -25, 0), (40, -25, 12))])
+cbody_tint = ''.join(poly3(ps, S11, C11, TQ, .22, TQ, 1.1) for b in BRACKET for ps, n in b)
+clab = at((0, -25, 12 - D11), S11, C11)
+cbody = (
+    '<div class="row">Type' + seg(['Equal', '2 dist.', 'Dist. + ∠'], 'Equal') + '</div>'
+    + frow('Distance', '3.00 mm', True)
+    + '<div class="row">Tangent chain' + seg(['On', 'Off'], 'On') + '</div>'
+    + '<div class="res">Edges <b>3 picked</b> · <b>0</b> added by the tangent chain<br>Fails (and keeps the last good solid) if the size is bigger than the faces it touches.</div>')
+f11 = pg(grid(S11, C11), part_svg('lit', OBLIQUE, S11, C11, solids=BRACKET, grid=False), cbody_tint, cbands, chot,
+         label_c(int(clab[0]) - 36, int(clab[1]) + 22, '<span style="color:#ff8a3d;font-weight:700">3.00 mm</span> · 45°'),
+         panel('Part 1', 'Chamfer 1', cbody),
+         sel_part('Edge', left=372),
+         *shell2('Bracket · Part · <b>Chamfer</b> (Shift+C) · 3 edges · Equal 3.00 mm', rail_part(on='Chamfer'), right_rail_live('part', on=''),
+                 note(116, 405, 1, 'Chamfer (<b>Shift+C</b>) is built alongside Fillet: choose <b>Equal</b>, <b>2 dist.</b> (Distance 1 + Distance 2), or <b>Dist. + ∠</b>.', 255),
+                 note(900, 190, 2, 'The whole chamfered body previews translucent turquoise over the unchanged original; flat bevel bands show the cut faces. Enter / OK applies, Esc cancels.', 255),
+                 note(900, 340, 3, 'Edges store feature + role references so upstream edits re-apply cleanly; fails safely keeping the last good solid if oversized.', 255)))
+FRAMES['solid-11-chamfer-panel'] = f11
+
+# ================= 12: Shell (planned: hollow solid with removed faces and uniform wall thickness) =================
+S12, C12 = 4.2, (700, 410)
+T12 = 4.0
+shell_outer = ''.join(poly3(ps, S12, C12, TQ, .18, TQ, 1.2) for b in BRACKET for ps, n in b)
+inner_cavity = [
+    [(-40 + T12, -25 + T12, 12), (40 - T12, -25 + T12, 12), (40 - T12, 13, 12), (-40 + T12, 13, 12)],
+    [(-40 + T12, -25 + T12, T12), (40 - T12, -25 + T12, T12), (40 - T12, 13, T12), (-40 + T12, 13, T12)],
+    [(-40 + T12, 13 + T12, 62), (40 - T12, 13 + T12, 62), (40 - T12, 25 - T12, 62), (-40 + T12, 25 - T12, 62)],
+]
+cavity_svg = ''.join(poly3(q, S12, C12, OR, .24, OR, 1.6, dash='5 3') for q in inner_cavity)
+slab = at((0, -6, 12), S12, C12)
+sbody = (
+    '<div class="blk">Faces to remove</div>' + pick('Top face', OR) + pick('Wall top', OR) + pick_add('+ pick')
+    + frow('Thickness', '2.00 mm', True)
+    + '<div class="row">Direction' + seg(['Inside', 'Outside', 'Centered'], 'Inside') + '</div>'
+    + '<div class="res">Wall <b>2.00 mm</b> inward · <b>2 open faces</b><br>Uniform wall across the remaining faces; closed shell if 0 faces picked.</div>')
+f12 = pg(grid(S12, C12), part_svg('lit', OBLIQUE, S12, C12, solids=BRACKET, grid=False), shell_outer, cavity_svg,
+         label_c(int(slab[0]) - 20, int(slab[1]) - 36, '<span style="color:#ff8a3d;font-weight:700">Removed</span> · 2.00 mm wall', OR),
+         panel('Part 1', 'Shell 1', sbody),
+         sel_part('Face', left=372),
+         *shell2('Bracket · Part · <b>Shell</b> (planned) · 2 faces · 2.00 mm inward', rail_part(on='Shell'), right_rail_live('part', on=''),
+                 note(116, 455, 1, 'Planned Shell tool: pick faces to open (orange) or leave empty for a hollow closed cavity, then set wall Thickness.', 255),
+                 note(900, 190, 2, 'Guess (Q33): Inside offsets inward (safe default), Outside offsets outward, Centered splits half each way.', 255),
+                 note(900, 325, 3, 'Guess (Q34): One ✓ OK records one <b>Shell N</b> timeline row; oversized thickness keeps the last good solid with a warning.', 255)))
+FRAMES['solid-12-shell-panel'] = f12
+
+
+def render(names=None, html_only=False):
     items = [(n, FRAMES[n]) for n in names] if names else FRAMES.items()
     for name, html in items:
         hp = os.path.join(HERE, name + '.html')
         open(hp, 'w', encoding='utf-8').write(html)
+        if html_only:
+            print(name + '.html')
+            continue
+        CHROME = os.environ.get('CHROME') or shutil.which('google-chrome') or shutil.which('chromium') or shutil.which('chrome')
+        from PIL import Image
         png = os.path.join(HERE, name + '.png')
         subprocess.run([CHROME, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', '--window-size=1280,720',
                         f'--screenshot={png}', Path(hp).as_uri()], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -586,4 +642,7 @@ def render(names=None):
 
 
 if __name__ == '__main__':
-    render(sys.argv[1:] or None)
+    args = sys.argv[1:]
+    html_only = '--html-only' in args
+    args = [a for a in args if a != '--html-only']
+    render(args or None, html_only=html_only)

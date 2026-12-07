@@ -340,23 +340,72 @@ s14=grid2d+svg(poly(Q14,False)+pts(Q14[1:3])
  +'<ellipse cx="248" cy="660" rx="34" ry="40" fill="#ffffff14" stroke="#ffffff40" stroke-width="1.5"/>'
  +f'<g transform="translate(330,690)"><circle r="56" fill="#1b1e21" stroke="{TQ}" stroke-width="2.5"/><circle r="26" fill="#2ec4c618" stroke="{TQ}" stroke-width="2.2"/><circle r="7" fill="{TQ}"/><text y="76" fill="#8b939b" font-size="11" text-anchor="middle" font-family="Inter">2× loupe</text></g>')+lab(360,282,'280.00','un')
 pill14='<div class="pill"><b>Snap:</b> node · closes the shape · lift to merge</div>'
-# ---- 15: sketch open in 3D view (rotated), still editable on its plane
+# ---- 15: sketch open in 3D view (rotated), still editable on its plane (redrawn 2026-12-06: Mode drop-down, live rails, lit 3D look)
+I['split']='<path d="M12 3v18M4 7h5v10H4zM15 7h5v10h-5z"/>'
+I['project']='<path d="M12 4v10M8 10l4 4 4-4M5 19h14"/>'
+I['polygon']='<path d="M12 3l8 6-3 11H7L4 9z"/>'
+I['modify']='<path d="M4 20V8a4 4 0 0 1 4-4h12M9 20v-8a3 3 0 0 1 3-3h8"/>'
+def left_v2(mode,active):
+    if mode=='sketch':
+        tools=[('line','Line',False),('arc','Arc',False),('circle','Circle',False),('rect','Rectangle',False),
+               ('dim','Dimension',False),('constrain','Constrain',False),('cons','Construct',False),
+               ('glyph','Show cons.',True),('project','Project',False),('polygon','Shapes',False),('modify','Modify',False)]
+        m='<div class="mlabel">Mode</div><div class="mdd">Sketch<i></i></div>'
+    else:
+        tools=[('ext','Extrude',False),('rev','Revolve',False),('fil','Fillet',False),('cha','Chamfer',False),
+               ('hole','Hole',False),('bool','Boolean',False),('split','Split',False),('shell','Shell',False),('pat','Pattern',False)]
+        m='<div class="mlabel">Mode</div><div class="mdd">Part<i></i></div>'
+    def _btn(k,l,def_on):
+        on=(l==active) or (def_on and active!='none')
+        off=(mode=='part' and l in ('Shell','Pattern'))
+        fly='<i class="flyc"></i>' if l in ('Shapes','Modify') else ''
+        cls=' on' if on else (' off' if off else '')
+        return f'<div class="btn{cls}" style="position:relative">{ic(I[k])}{l}{fly}</div>'
+    b=''.join(_btn(k,l,d) for k,l,d in tools)
+    return f'<div class="rail l">{m}{b}<div class="spacer"></div><div class="sep"></div>{btn("feat","Features")}</div>'
+
+right_v2_part=right.replace('<div class="btn"><svg viewBox="0 0 24 24"><path d="M5 3l12 8','<div class="btn on"><svg viewBox="0 0 24 24"><path d="M5 3l12 8',1)
+right_v2_sk=right_sk.replace('<div class="btn"><svg viewBox="0 0 24 24"><path d="M5 3l12 8','<div class="btn on"><svg viewBox="0 0 24 24"><path d="M5 3l12 8',1)
+
+def pg15_16(body,active,pill,mode='sketch',cubex=None,tabsx=None,select_on=True):
+    l=left_v2(mode,active)
+    if select_on:
+        r=right_v2_sk if mode=='sketch' else right_v2_part
+    else:
+        r=right_sk if mode=='sketch' else right
+    bg_css='.canvas{background:radial-gradient(ellipse at 50% 38%, #2a3036 0%, #1f2327 55%, #17191c 100%)!important}'
+    return f'''<!doctype html><html><head><meta charset="utf-8"><style>{css}{extra}{bg_css}</style></head><body><div class="canvas">{body}{pill}
+{l}{r}{sliders}{cubex or (cube_top if mode=='sketch' else cube)}{tabsx or (tabsk if mode=='sketch' else tabs)}</div></body></html>'''
+
+grid3d_lines=[]
+for i in range(-6,7):
+    op=max(0.15, 0.7 - abs(i)*0.08)
+    x0,y0=-300+i*25, i*12.5
+    grid3d_lines.append(f'<path d="M{i*50 - 300} {i*25} L{i*50 + 300} {i*25 - 300}" stroke="#3a4148" stroke-opacity="{op:.2f}"/>')
 s15=f'''<svg style="position:absolute;inset:0" width="868" height="964"><g transform="translate(434,520)">
-<path d="M-300 0 L0 -150 L300 0 L0 150 Z" fill="#2ec4c60c" stroke="#454c53"/>
+<path d="M-320 0 L0 -160 L320 0 L0 160 Z" fill="#2ec4c608" stroke="#3a4148" stroke-opacity=".5"/>
+<path d="M-260 130 L260 -130" stroke="#e5534b66" stroke-width="1.4"/><path d="M-260 -130 L260 130" stroke="#57ab5a66" stroke-width="1.4"/>
 <path d="M-150 0 L0 -75 L150 0 L0 75 Z" fill="#2ec4c622" stroke="#e9ecef" stroke-width="2.6"/>
 {pt(-150,0)}{pt(0,-75)}{pt(150,0)}{pt(0,75)}
 <ellipse cx="0" cy="0" rx="50" ry="25" fill="none" stroke="#e9ecef" stroke-width="2.4"/>
-<text x="-280" y="-8" fill="#8b939b" font-size="11" font-family="Inter">Top plane</text></g>
+<text x="-280" y="-8" fill="#8b939b" font-size="11" font-family="Inter">XY plane</text></g>
 <g transform="translate(150,830)" stroke-width="2.2"><path d="M0 0 L36 18" stroke="#e5534b"/><path d="M0 0 L-36 18" stroke="#57ab5a"/><path d="M0 0 L0 -40" stroke="#539bf5"/></g></svg>'''
 pill15='<div class="pill">Bracket · <b>Sketch 1</b> · 3D view</div>'
-# ---- 16: Part mode: New sketch on a face or a base plane
-s16=f'''<svg style="position:absolute;inset:0" width="868" height="964"><g transform="translate(434,540)" stroke="#9aa3ab" stroke-width="1.2" stroke-linejoin="round">
-<path d="M-300 0 L0 -150 L300 0 L0 150 Z" fill="none" stroke="#454c53"/>
-<path d="M-150 0 L0 -75 L150 0 L0 75 Z" fill="#2ec4c633" stroke="#2ec4c6" stroke-width="2"/>
-<path d="M-150 0 L0 75 L0 115 L-150 40 Z" fill="#c9ced3"/><path d="M150 0 L0 75 L0 115 L150 40 Z" fill="#b4bac0"/></g>
+# ---- 16: Part mode: New sketch on a selected face or base plane (lit solid look, Add plane… queued)
+s16=f'''<svg style="position:absolute;inset:0" width="868" height="964">
+<defs><filter id="cs16" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter></defs>
+<g transform="translate(434,540)" stroke-linejoin="round">
+<path d="M-280 0 L0 -140 L280 0 L0 140 Z" fill="none" stroke="#3a4148" stroke-opacity=".55"/>
+<path d="M-260 130 L260 -130" stroke="#e5534b55" stroke-width="1.4"/><path d="M-260 -130 L260 130" stroke="#57ab5a55" stroke-width="1.4"/>
+<path d="M-152 44 L0 119 L152 44 L0 -31 Z" fill="#000" opacity=".45" filter="url(#cs16)"/>
+<path d="M-150 0 L0 75 L0 115 L-150 40 Z" fill="#8c9298" stroke="#22272b" stroke-width="1.1"/>
+<path d="M150 0 L0 75 L0 115 L150 40 Z" fill="#70767c" stroke="#22272b" stroke-width="1.1"/>
+<path d="M-150 0 L0 -75 L150 0 L0 75 Z" fill="#b7bdc3" stroke="#22272b" stroke-width="1.1"/>
+<path d="M-150 0 L0 -75 L150 0 L0 75 Z" fill="#2ec4c633" stroke="#2ec4c6" stroke-width="2.2"/>
+</g>
 <g transform="translate(150,830)" stroke-width="2.2"><path d="M0 0 L36 18" stroke="#e5534b"/><path d="M0 0 L-36 18" stroke="#57ab5a"/><path d="M0 0 L0 -40" stroke="#539bf5"/></g></svg>
 <div class="dialog">
- <div class="row">Plane<div class="seg"><div class="sel">Selected face</div><div>Add plane</div></div></div>
+ <div class="row">Plane<div class="seg"><div class="sel">Selected face</div><div>Add plane…</div></div></div>
  <div class="row">Base<div class="seg"><div>XY</div><div>XZ</div><div>YZ</div></div></div>
  <div class="dbtns"><div class="no">✗ Cancel</div><div class="ok">✓ OK</div></div>
 </div>'''
@@ -371,8 +420,8 @@ out.update({
 'sketch-12-circle-arc-v1':pg(s12,'Arc',pill12,shift=60),
 'sketch-13-dimension-label-styles-v1':pg(s13,'Dimension',pill13,shift=110),
 'sketch-14-close-gap-drag-v1':pg(s14,'none',pill14),
-'sketch-15-sketch-in-3d-view-v1':pg(s15,'none',pill15,cubex=cube),
-'sketch-16-new-sketch-on-face-v1':pg(s16,'none',pill16,mode='part'),
+'sketch-15-sketch-in-3d-view-v1':pg15_16(s15,'Select',pill15,cubex=cube),
+'sketch-16-new-sketch-on-face-v1':pg15_16(s16,'none',pill16,mode='part',select_on=False),
 })
 SHOWMENU='''<div style="position:absolute;right:84px;top:470px;width:200px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 8px 22px #000a;font-size:12.5px">
  <div style="padding:6px 10px 4px;font-size:10.5px;color:var(--dim);font-weight:600;letter-spacing:.04em">SHOW</div>

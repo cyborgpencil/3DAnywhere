@@ -6,7 +6,7 @@ import math, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'mockup-kit'))
-from desktop_kit import left_rail, right_rail, SLIDERS, tabs, pill, page, part_svg, LIT_BG, CURSOR, write, proj, box  # noqa: E402,F401
+from desktop_kit import left_rail_live, right_rail_live, SLIDERS, tabs, pill, page, part_svg, LIT_BG, CURSOR, write, proj, box  # noqa: E402,F401
 from view_cube_kit import OBLIQUE, TOP, cube_block  # noqa: E402
 import sketch_tools_kit as sk  # noqa: E402
 from sketch_tools_kit import note, X, Y, EXTRA_CSS  # noqa: E402
@@ -89,20 +89,20 @@ FRAMES['measure-02-live-readout'] = sketch_frame(
 
 
 def part_frame(extra, readout, notes):
-    html = page(part_svg('lit'), left_rail('part'), right_rail('part', on='Measure'), SLIDERS, cube_block(OBLIQUE, 'Persp'), tabs(), extra, readout, notes, bg=LIT_BG)
+    html = page(part_svg('lit'), left_rail_live('part'), right_rail_live('part', on='Measure'), SLIDERS, cube_block(OBLIQUE, 'Persp'), tabs(), extra, readout, notes, bg=LIT_BG)
     return html.replace('</style>', CSS_M + '</style>', 1)
 
 
 e0, e1 = proj((-40, -25, 12)), proj((40, -25, 12))  # front top edge of the bracket base plate (80 mm)
-FRAMES['measure-03-edge-length-later'] = part_frame(
+FRAMES['measure-03-edge-length'] = part_frame(
     svg(dim_line(e0, e1), node(*e0), node(*e1)) + lab((e0[0] + e1[0]) / 2 - 40, (e0[1] + e1[1]) / 2 + 22, 'Edge 80.00 mm'),
     mpill('<span class="k">Measure · edge</span>', '<b>80.00 mm</b>', '<span class="k">click an edge</span>'),
-    note(860, 120, 1, 'Later (needs edge picking from the selection groundwork): click one edge to get its length; the edge turns amber with end nodes.', 260))
+    note(860, 120, 1, 'Part mode (built): click any solid edge to measure its exact kernel length; the edge highlights amber with end nodes.', 260))
 
-FRAMES['measure-04-face-area-later'] = part_frame(
+FRAMES['measure-04-face-area'] = part_frame(
     lab(560, 330, 'Face 1,920.00 mm² <small>48 × 40</small>'),
     mpill('<span class="k">Measure · face</span>', '<b>1,920.00 mm²</b>', '<span class="k">perimeter 176.00 mm</span>'),
-    note(860, 120, 1, 'Later (needs face picking): click a face for its area and perimeter; the face gets a thin amber outline, not a fill, so the shading stays readable.', 260))
+    note(860, 120, 1, 'Part mode (built): click any solid face for its exact area and perimeter; the face gets a thin amber outline so shading stays readable.', 260))
 
 o = (X(-20.0), Y(-20.0))
 l1 = (X(40.0), Y(-20.0))

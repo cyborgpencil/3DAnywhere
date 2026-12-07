@@ -7,7 +7,7 @@ python design/command-search/mockups/command_search_v2.py
 python design/mockup-kit/render_v2.py --size 1280x720 --scale 1 design/command-search/mockups/cmd-0*.html
 ```
 
-Refreshes the older `feature-audit-02-command-search` frame and covers recent commands plus disabled-command presentation with reasons. Rules and RESOLVED guesses (`SC3` to `SC5`): `design/DESIGN.md` §14 and §15.
+Replaces and removes the older superseded `feature-audit-02-command-search` frame and covers recent commands plus disabled-command presentation with reasons. Rules and RESOLVED guesses (`SC3` to `SC5`): `design/DESIGN.md` §14 and §15.
 
 ## Frames
 

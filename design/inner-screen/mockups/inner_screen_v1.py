@@ -33,7 +33,7 @@ def page(name, base, overlay):
 
 # inner-01: Part mode, the selection filter bar sits in the right half (top 52, 8 px left of the right rail),
 # never over the fold, in two right-aligned rows (filters, then X-ray and Multi); touch shows no "Select" label and no key badges; every button is 44 x 44.
-seg1 = ''.join(f'<div class="{"sel" if l == "Body" else ""}">{l}</div>' for l in ['Body', 'Vertex', 'Edge', 'Face'])
+seg1 = ''.join(f'<div class="{"sel" if l == "Body" else ""}">{l}</div>' for l in ['Auto', 'Body', 'Vertex', 'Edge', 'Face'])
 seg2 = '<div>X-ray</div><div>Multi</div>'
 page('inner-01-part-select', 'inner-01-part-select.base.png',
      f'<div class="card selbar" data-frame="selection-bar"><div class="seg">{seg1}</div><div class="seg">{seg2}</div></div>')
