@@ -12,6 +12,7 @@ import {
 import { HOLE_FEATURE_MANIFEST } from '../../../features/hole/src/manifest';
 import { REVOLVE_FEATURE_MANIFEST } from '../../../features/revolve/src/manifest';
 import { ELLIPSE_TOOL_DESCRIPTOR } from '../../../features/sketch/src/ellipse/manifest';
+import { PATTERN_FEATURE_MANIFEST } from '../../../features/pattern/src/manifest';
 import { MIRROR_TOOL_DESCRIPTOR } from '../../../features/sketch/src/mirror/manifest';
 import { POLYGON_TOOL_DESCRIPTOR } from '../../../features/sketch/src/polygon/manifest';
 import { SPLINE_TOOL_DESCRIPTOR } from '../../../features/sketch/src/spline/manifest';
@@ -44,6 +45,7 @@ export const PART_FEATURE_MANIFESTS: readonly PartRailDescriptor[] = [
   HOLE_FEATURE_MANIFEST,
   BOOLEAN_FEATURE_MANIFEST,
   SPLIT_FEATURE_MANIFEST,
+  PATTERN_FEATURE_MANIFEST,
 ];
 
 /** Planned Part rail entries rendered disabled until a feature manifest replaces them. */
@@ -56,15 +58,6 @@ export const PART_PLANNED_RAIL_ENTRIES: readonly PartRailDescriptor[] = [
     modes: ['model'],
     rail: { group: 'left-part', icon: 'shell', order: 80 },
     disabledReason: 'Shell: coming later',
-  },
-  {
-    id: 'part.pattern',
-    actionId: 'tool.leave',
-    railId: 'pattern',
-    label: 'Pattern',
-    modes: ['model'],
-    rail: { group: 'left-part', icon: 'pattern', order: 90 },
-    disabledReason: 'Pattern: coming later',
   },
 ];
 

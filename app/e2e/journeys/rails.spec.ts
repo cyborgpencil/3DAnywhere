@@ -128,7 +128,7 @@ test.describe('rails audit, flyout, and Select-pressed contract (C)', () => {
       expect(await hoverTooltip(page, 'rail-part-boolean')).toBe('Boolean: needs two bodies');
       expect(await hoverTooltip(page, 'rail-part-split')).toBe('Split body: needs a body');
       expect(await hoverTooltip(page, 'rail-part-shell')).toBe('Shell: coming later');
-      expect(await hoverTooltip(page, 'rail-part-pattern')).toBe('Pattern: coming later');
+      expect(await hoverTooltip(page, 'rail-part-pattern')).toBe('Linear pattern: needs a body');
 
       // Extrude body -> check Fillet, Chamfer, Hole, Split tooltips and Select-pressed contract.
       await page.getByTestId('rail-part-extrude').click();
@@ -142,6 +142,7 @@ test.describe('rails audit, flyout, and Select-pressed contract (C)', () => {
       expect(await hoverTooltip(page, 'rail-part-chamfer')).toContain('ChamferShift+C');
       expect(await hoverTooltip(page, 'rail-part-hole')).toBe('Hole');
       expect(await hoverTooltip(page, 'rail-part-split')).toContain('Split bodyX');
+      expect(await hoverTooltip(page, 'rail-part-pattern')).toBe('Linear pattern');
     } finally {
       await driver.dispose();
     }

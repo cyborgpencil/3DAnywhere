@@ -1,27 +1,85 @@
-import type { LeftRailPartAction, OpenMenuKind } from '@3da/ui';
+import type {
+  LeftRailPartAction,
+  OpenMenuKind,
+  SelectionFilterState,
+  TimelineStripProps,
+} from '@3da/ui';
 import { BOOLEAN_FEATURE_MANIFEST } from '../../../features/boolean/src/manifest';
 import { buildFilletTapActions } from '../fillet/filletScreenHelpers';
 import { buildHoleTapActions } from '../hole/holeScreenHelpers';
 import { buildPartRailActions } from '../manifest';
 import type { MoveSession } from '../move/useMoveSession';
+import type { PatternSession } from '../pattern/usePatternSession';
 import { buildRevolveTapActions } from '../revolve/revolveScreenHelpers';
 import type { SplitSession } from '../split/useSplitSession';
 import type { useNumberPadControls } from '../useSketchNumberPad';
 import type { ModelWorkspace } from './useModelWorkspace';
 
+export const BODY_ONLY_FILTERS: SelectionFilterState = { body: true, face: false, edge: false };
+export const FACE_ONLY_FILTERS: SelectionFilterState = { body: false, face: true, edge: false };
+export const EDGE_ONLY_FILTERS: SelectionFilterState = { body: false, face: false, edge: true };
+
+export function buildTimelineStripProps(v: {
+  readonly features: TimelineStripProps['features'];
+  readonly rollback: TimelineStripProps['rollback'];
+  readonly selectedFeatureId: TimelineStripProps['selectedFeatureId'];
+  readonly featureStatuses?: TimelineStripProps['featureStatuses'];
+  readonly onSelectFeature: TimelineStripProps['onSelect'];
+  readonly onEditFeature: TimelineStripProps['onEdit'];
+  readonly onSuppress: TimelineStripProps['onSuppress'];
+  readonly onRollbackAfter: TimelineStripProps['onRollbackAfter'];
+  readonly onMove: TimelineStripProps['onMove'];
+}): TimelineStripProps {
+  return {
+    features: v.features,
+    rollback: v.rollback,
+    selectedFeatureId: v.selectedFeatureId,
+    featureStatuses: v.featureStatuses,
+    onSelect: v.onSelectFeature,
+    onEdit: v.onEditFeature,
+    onSuppress: v.onSuppress,
+    onRollbackAfter: v.onRollbackAfter,
+    onMove: v.onMove,
+  };
+}
+
+export function selectionBarShown(v: {
+  readonly filterVisible: boolean;
+  readonly draft: unknown;
+  readonly revolve: { readonly open: boolean };
+  readonly moveGizmo: { readonly open: boolean };
+  readonly hole: { readonly open: boolean };
+  readonly fillet: { readonly draft: unknown };
+}): boolean {
+  return (
+    v.filterVisible &&
+    v.draft === null &&
+    !v.revolve.open &&
+    !v.moveGizmo.open &&
+    !v.hole.open &&
+    v.fillet.draft === null
+  );
+}
+
 function createFeatureEditor(
   modelUi: ModelWorkspace,
   pad: ReturnType<typeof useNumberPadControls>,
   split: SplitSession,
+  pattern: PatternSession | undefined,
   setOpenMenu: (value: OpenMenuKind) => void,
 ) {
   return (featureId: string) => {
     pad.clearPad();
     split.cancelSplit();
+    pattern?.cancelPattern();
     setOpenMenu('none');
     const feature = modelUi.timeline.features.find((item) => item.id === featureId);
     if (feature?.kind === 'split') {
       split.openSplit(feature);
+      return;
+    }
+    if (feature?.kind === 'linear-pattern') {
+      pattern?.openPattern(feature);
       return;
     }
     modelUi.timeline.onEdit(featureId);
@@ -33,6 +91,7 @@ function buildBooleanRailAction(
   pad: ReturnType<typeof useNumberPadControls>,
   move: MoveSession,
   split: SplitSession,
+  pattern: PatternSession | undefined,
   setOpenMenu: (value: OpenMenuKind) => void,
 ): LeftRailPartAction {
   return {
@@ -47,6 +106,7 @@ function buildBooleanRailAction(
       pad.clearPad();
       move.cancel();
       split.cancelSplit();
+      pattern?.cancelPattern();
       modelUi.hole.cancelDraft();
       modelUi.fillet.cancelDraft();
       modelUi.cancelRevolve();
@@ -62,28 +122,42 @@ export function buildPartTapActions(
   move: MoveSession,
   split: SplitSession,
   setOpenMenu: (value: OpenMenuKind) => void,
+  pattern?: PatternSession,
 ) {
   return {
     timeline: {
       ...modelUi.timeline,
-      onEdit: createFeatureEditor(modelUi, pad, split, setOpenMenu),
+      onEdit: createFeatureEditor(modelUi, pad, split, pattern, setOpenMenu),
     },
     onExtrudeTap: () => {
       pad.clearPad();
       move.cancel();
       split.cancelSplit();
+      pattern?.cancelPattern();
       setOpenMenu('none');
       modelUi.onExtrudeTap();
     },
     onSplitTap: () => {
       pad.clearPad();
       move.cancel();
+      pattern?.cancelPattern();
       modelUi.booleanSession.cancelBoolean();
       modelUi.hole.cancelDraft();
       modelUi.fillet.cancelDraft();
       modelUi.cancelRevolve();
       setOpenMenu('none');
       split.openSplit();
+    },
+    onPatternTap: () => {
+      pad.clearPad();
+      move.cancel();
+      split.cancelSplit();
+      modelUi.booleanSession.cancelBoolean();
+      modelUi.hole.cancelDraft();
+      modelUi.fillet.cancelDraft();
+      modelUi.cancelRevolve();
+      setOpenMenu('none');
+      pattern?.openPattern();
     },
     ...buildRevolveTapActions(modelUi, pad, move, split, setOpenMenu),
     ...buildHoleTapActions(modelUi, pad, move, split, setOpenMenu),
@@ -98,14 +172,15 @@ export function buildModelPartActions(
   move: MoveSession,
   split: SplitSession,
   setOpenMenu: (value: OpenMenuKind) => void,
+  pattern?: PatternSession,
 ) {
-  const tap = buildPartTapActions(modelUi, pad, move, split, setOpenMenu);
-  const booleanAction = buildBooleanRailAction(modelUi, pad, move, split, setOpenMenu);
+  const tap = buildPartTapActions(modelUi, pad, move, split, setOpenMenu, pattern);
+  const booleanAction = buildBooleanRailAction(modelUi, pad, move, split, pattern, setOpenMenu);
   const filletDraft = modelUi.fillet.draft;
   return {
     tap,
     booleanAction,
-    editFeature: createFeatureEditor(modelUi, pad, split, setOpenMenu),
+    editFeature: createFeatureEditor(modelUi, pad, split, pattern, setOpenMenu),
     partActions: buildPartRailActions({
       extrude: {
         enabled: canExtrude || modelUi.hasExtrudeProfile,
@@ -137,6 +212,11 @@ export function buildModelPartActions(
         enabled: split.canSplit,
         active: split.open,
         onTap: tap.onSplitTap,
+      },
+      pattern: {
+        enabled: Boolean(pattern?.canPattern),
+        active: Boolean(pattern?.open),
+        onTap: tap.onPatternTap,
       },
     }),
   };

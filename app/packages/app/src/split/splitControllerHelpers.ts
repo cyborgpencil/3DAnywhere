@@ -2,6 +2,7 @@ import type { NodeId } from '@3da/core';
 import type { ModelWorkspace } from '../model/useModelWorkspace';
 import type { OutlinerWorkspace } from '../outliner/useOutliner';
 import type { AppRuntime } from '../runtime';
+import type { PatternSession } from '../pattern/usePatternSession';
 import { useSplitFor } from './splitWiring';
 import type { SplitSession } from './useSplitSession';
 
@@ -13,6 +14,7 @@ export function useSplitControllerFor(
   outliner: OutlinerWorkspace,
   showToast: (text: string, tone?: 'success' | 'warn') => void,
   cancelMoveRef: { readonly current: () => boolean },
+  cancelPatternRef?: { readonly current: () => boolean },
 ): SplitSession {
   return useSplitFor({
     runtime,
@@ -31,6 +33,7 @@ export function useSplitControllerFor(
       modelUi.booleanSession.cancelBoolean();
       modelUi.hole.cancelDraft();
       modelUi.fillet.cancelDraft();
+      cancelPatternRef?.current();
       modelUi.moveGizmo.cancelMove();
       cancelMoveRef.current();
     },
@@ -45,6 +48,7 @@ export function createExtrudeShortcutRunner(
     readonly setOpenMenu: (value: 'none') => void;
   },
   cancelSplit: () => void,
+  cancelPattern?: () => void,
 ): () => void {
   return () => {
     if (!modelUi.hasExtrudeProfile) return;
@@ -52,6 +56,7 @@ export function createExtrudeShortcutRunner(
     ui.pad.clearPad();
     ui.setOpenMenu('none');
     cancelSplit();
+    cancelPattern?.();
     modelUi.onExtrudeTap();
   };
 }
@@ -60,6 +65,7 @@ export function resolveUiMode(
   activeSketchId: NodeId | null,
   modelUi: ModelWorkspace,
   split: SplitSession,
+  pattern?: PatternSession,
 ): 'sketch' | 'part' {
   const modalOpen =
     modelUi.extrudeOpen ||
@@ -67,6 +73,7 @@ export function resolveUiMode(
     modelUi.booleanSession.open ||
     modelUi.holeOpen ||
     modelUi.fillet.draft !== null ||
-    split.open;
+    split.open ||
+    Boolean(pattern?.open);
   return activeSketchId !== null && !modalOpen ? 'sketch' : 'part';
 }

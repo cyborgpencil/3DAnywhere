@@ -17,6 +17,7 @@ import {
   movedShapeIndexes,
 } from '../rebuild/helpers';
 import { applySolidBoolean } from './solidBoolean';
+import { applySolidLinearPattern } from './solidPattern';
 import { extractTaggedFaces } from '../rebuild/faceTagging';
 import { recordFeatureLineage, shiftFeatureFacesForMove } from '../rebuild/holeHelpers';
 import { carryRolesAfterMove, inspectShapeEdges, tagExtrudeOrCutFaces } from './solidFaceTags';
@@ -304,6 +305,47 @@ function rebuildGeometryFeature(
   };
 }
 
+function executeFeatureStep(
+  session: SolidSession,
+  feature: Exclude<RebuildRequest['features'][number], { readonly kind: 'move' }>,
+  profiles: RebuildRequest['profiles'],
+  built: KernelShapeSummary[],
+  featureFaces: Map<NodeId, readonly KernelTaggedFace[]>,
+  lineage: Map<NodeId, Set<NodeId>>,
+  prevHash: string,
+): { readonly nextHash: string; readonly report: FeatureRebuildReport } {
+  if (feature.kind === 'boolean') {
+    const outcome = applySolidBoolean(session, feature, built, prevHash);
+    return { nextHash: outcome.nextHash, report: outcome.report };
+  }
+  if (feature.kind === 'split') {
+    const step = replaySolidSplit(session, feature, built, prevHash, featureFaces);
+    return { nextHash: step.cacheKey, report: step.report };
+  }
+  if (feature.kind === 'hole') {
+    const step = rebuildHoleFeature(session, feature, built, featureFaces, lineage, prevHash);
+    return { nextHash: step.cacheKey, report: step.report };
+  }
+  if (feature.kind === 'fillet') {
+    const step = replaySolidFillet(session, feature, built, prevHash);
+    return { nextHash: step.cacheKey, report: step.report };
+  }
+  if (feature.kind === 'linear-pattern') {
+    const step = applySolidLinearPattern(session, feature, built, prevHash);
+    return { nextHash: step.cacheKey, report: step.report };
+  }
+  const step = rebuildGeometryFeature(
+    session,
+    feature,
+    profiles,
+    built,
+    featureFaces,
+    lineage,
+    prevHash,
+  );
+  return { nextHash: step.cacheKey, report: step.report };
+}
+
 function executeRebuild(
   session: SolidSession,
   request: RebuildRequest,
@@ -335,35 +377,7 @@ function executeRebuild(
       );
       continue;
     }
-    if (feature.kind === 'boolean') {
-      const outcome = applySolidBoolean(session, feature, built, prevHash);
-      prevHash = outcome.nextHash;
-      reports.push(outcome.report);
-      onProgress?.((i + 1) / Math.max(1, active.length));
-      continue;
-    }
-    if (feature.kind === 'split') {
-      const splitStep = replaySolidSplit(session, feature, built, prevHash, featureFaces);
-      prevHash = splitStep.cacheKey;
-      reports.push(splitStep.report);
-      onProgress?.((i + 1) / Math.max(1, active.length));
-      continue;
-    }
-    if (feature.kind === 'hole') {
-      const holeStep = rebuildHoleFeature(session, feature, built, featureFaces, lineage, prevHash);
-      prevHash = holeStep.cacheKey;
-      reports.push(holeStep.report);
-      onProgress?.((i + 1) / Math.max(1, active.length));
-      continue;
-    }
-    if (feature.kind === 'fillet') {
-      const filletStep = replaySolidFillet(session, feature, built, prevHash);
-      prevHash = filletStep.cacheKey;
-      reports.push(filletStep.report);
-      onProgress?.((i + 1) / Math.max(1, active.length));
-      continue;
-    }
-    const geoStep = rebuildGeometryFeature(
+    const outcome = executeFeatureStep(
       session,
       feature,
       request.profiles,
@@ -372,8 +386,8 @@ function executeRebuild(
       lineage,
       prevHash,
     );
-    prevHash = geoStep.cacheKey;
-    reports.push(geoStep.report);
+    prevHash = outcome.nextHash;
+    reports.push(outcome.report);
     onProgress?.((i + 1) / Math.max(1, active.length));
   }
   for (const skipped of skippedAfterRollback) {

@@ -47,7 +47,7 @@ function makeImageNode(
 
 describe('image nodes and commands', () => {
   it('bumps document schema version to 3 and manages image add / update / remove with undo & redo', () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(3);
+    expect(CURRENT_SCHEMA_VERSION).toBeGreaterThanOrEqual(3);
     const store = createDocumentStore(createDocument({ name: 'ImagesTest' }));
     const rootId = store.getDocument().rootAssemblyId;
 

@@ -7,6 +7,7 @@ import type { OutlinerWorkspace } from '../outliner/useOutliner';
 import type { AppRuntime } from '../runtime';
 import type { useRuntimeSubscriptions } from '../sketchControllerHelpers';
 import type { ProjectImageSessions } from '../images/useProjectImageSessions';
+import type { PatternSession } from '../pattern/usePatternSession';
 import type { SplitSession } from '../split/useSplitSession';
 import { buildExtraToolAdapters } from './extraToolAdapters';
 import {
@@ -21,6 +22,7 @@ export type WorkspacePersistenceDeps = {
   readonly modelUi: ModelWorkspace;
   readonly outliner: OutlinerWorkspace;
   readonly split: SplitSession;
+  readonly pattern?: PatternSession | undefined;
   readonly move: MoveSession;
   readonly artwork: ArtworkSessions;
   readonly projectImages?: ProjectImageSessions | undefined;
@@ -35,6 +37,7 @@ export type WorkspacePersistenceDeps = {
 export function toolPanelSessionsFor(
   modelUi: ModelWorkspace,
   split: SplitSession,
+  pattern?: PatternSession,
 ): ToolPanelSessions {
   return {
     extrude: modelUi.toolSessions.extrude,
@@ -43,15 +46,19 @@ export function toolPanelSessionsFor(
     fillet: modelUi.fillet,
     booleanSession: modelUi.booleanSession,
     split,
+    pattern,
   };
 }
 
 /** The adapters of every Part, Move and artwork tool panel for the live sessions. */
 export function toolPanelAdaptersFor(
-  deps: Pick<WorkspacePersistenceDeps, 'modelUi' | 'split' | 'move' | 'artwork' | 'projectImages'>,
+  deps: Pick<
+    WorkspacePersistenceDeps,
+    'modelUi' | 'split' | 'pattern' | 'move' | 'artwork' | 'projectImages'
+  >,
 ): readonly ToolPanelAdapter[] {
   return [
-    ...buildToolPanelAdapters(toolPanelSessionsFor(deps.modelUi, deps.split)),
+    ...buildToolPanelAdapters(toolPanelSessionsFor(deps.modelUi, deps.split, deps.pattern)),
     ...buildExtraToolAdapters({
       move: deps.move,
       moveGizmo: deps.modelUi.moveGizmo,

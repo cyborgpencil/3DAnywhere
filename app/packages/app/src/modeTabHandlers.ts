@@ -32,6 +32,7 @@ function clearTransientSessions(
   step2: ReturnType<typeof useStep2Controller>,
   cancelMove: () => boolean,
   cancelSplit?: () => boolean,
+  cancelPattern?: () => boolean,
   cancelHatch?: () => boolean,
   cancelMeasure?: () => boolean,
 ): void {
@@ -39,6 +40,7 @@ function clearTransientSessions(
   ui.pad.clearPad();
   cancelMove();
   cancelSplit?.();
+  cancelPattern?.();
   cancelHatch?.();
   cancelMeasure?.();
   step2.cancelEditDimension();
@@ -54,6 +56,7 @@ export function useModeAndTabHandlers(deps: {
   readonly ui: ModeUi;
   readonly cancelMove: () => boolean;
   readonly cancelSplit?: (() => boolean) | undefined;
+  readonly cancelPattern?: (() => boolean) | undefined;
   readonly cancelHatch?: (() => boolean) | undefined;
   readonly cancelMeasure?: (() => boolean) | undefined;
   readonly lastEditedRef: {
@@ -68,14 +71,24 @@ export function useModeAndTabHandlers(deps: {
     ui,
     cancelMove,
     cancelSplit,
+    cancelPattern,
     cancelHatch,
     cancelMeasure,
     lastEditedRef,
   } = deps;
 
   const clearAll = useCallback(() => {
-    clearTransientSessions(runtime, ui, step2, cancelMove, cancelSplit, cancelHatch, cancelMeasure);
-  }, [cancelHatch, cancelMeasure, cancelMove, cancelSplit, runtime, step2, ui]);
+    clearTransientSessions(
+      runtime,
+      ui,
+      step2,
+      cancelMove,
+      cancelSplit,
+      cancelPattern,
+      cancelHatch,
+      cancelMeasure,
+    );
+  }, [cancelHatch, cancelMeasure, cancelMove, cancelPattern, cancelSplit, runtime, step2, ui]);
 
   const onSelectModePart = useCallback(() => {
     clearAll();

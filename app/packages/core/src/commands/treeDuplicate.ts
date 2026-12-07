@@ -135,6 +135,40 @@ function cloneSplitTool(
   return { ...tool };
 }
 
+function cloneSketchBackedFeature(
+  feature: Extract<Feature, { readonly sketchId: NodeId; readonly profileId: NodeId | null }>,
+  id: NodeId,
+  idMap: ReadonlyMap<NodeId, NodeId>,
+): Feature {
+  const sketchId = remap(feature.sketchId, idMap);
+  const profileId = feature.profileId === null ? null : remap(feature.profileId, idMap);
+  if (feature.kind === 'cut') {
+    return {
+      ...feature,
+      id,
+      sketchId,
+      profileId,
+      targetBodyIds: feature.targetBodyIds.map((bodyId) => remap(bodyId, idMap)),
+    };
+  }
+  if (feature.kind === 'revolve') {
+    return {
+      ...feature,
+      id,
+      sketchId,
+      profileId,
+      axis:
+        feature.axis.kind === 'line'
+          ? { kind: 'line', entityId: remap(feature.axis.entityId, idMap) }
+          : feature.axis,
+      ...(feature.targetBodyIds !== undefined
+        ? { targetBodyIds: feature.targetBodyIds.map((bodyId) => remapBodyRef(bodyId, idMap)) }
+        : {}),
+    };
+  }
+  return { ...feature, id, sketchId, profileId };
+}
+
 function cloneFeature(feature: Feature, idMap: ReadonlyMap<NodeId, NodeId>): Feature {
   const id = remap(feature.id, idMap);
   if (feature.kind === 'move') {
@@ -182,33 +216,15 @@ function cloneFeature(feature: Feature, idMap: ReadonlyMap<NodeId, NodeId>): Fea
       })),
     };
   }
-  const sketchId = remap(feature.sketchId, idMap);
-  const profileId = feature.profileId === null ? null : remap(feature.profileId, idMap);
-  if (feature.kind === 'cut') {
+  if (feature.kind === 'linear-pattern') {
     return {
       ...feature,
       id,
-      sketchId,
-      profileId,
-      targetBodyIds: feature.targetBodyIds.map((bodyId) => remap(bodyId, idMap)),
+      bodyId: remapBodyRef(feature.bodyId, idMap),
+      direction: { ...feature.direction },
     };
   }
-  if (feature.kind === 'revolve') {
-    return {
-      ...feature,
-      id,
-      sketchId,
-      profileId,
-      axis:
-        feature.axis.kind === 'line'
-          ? { kind: 'line', entityId: remap(feature.axis.entityId, idMap) }
-          : feature.axis,
-      ...(feature.targetBodyIds !== undefined
-        ? { targetBodyIds: feature.targetBodyIds.map((bodyId) => remapBodyRef(bodyId, idMap)) }
-        : {}),
-    };
-  }
-  return { ...feature, id, sketchId, profileId };
+  return cloneSketchBackedFeature(feature, id, idMap);
 }
 
 function subtreeIds(nodes: Draft<ProjectDocument>['nodes'], rootId: NodeId): NodeId[] {

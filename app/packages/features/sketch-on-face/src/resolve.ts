@@ -253,6 +253,7 @@ function featureDependsOnDirty(
         feature.toolBodyIds.some((id) => dirtyFeatures.has(id))
       );
     case 'split':
+    case 'linear-pattern':
       return dirtyFeatures.has(feature.bodyId);
     case 'fillet':
       return feature.edges.some((e) => dirtyFeatures.has(e.featureId));

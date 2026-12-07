@@ -76,6 +76,7 @@ export type SketchScreenProps = Omit<
   readonly booleanAction?: LeftRailPartAction | undefined;
   readonly booleanHint?: string | undefined;
   readonly splitOpen?: boolean | undefined;
+  readonly patternOpen?: boolean | undefined;
   readonly holeOpen?: boolean | undefined;
   readonly filletMode?: 'fillet' | 'chamfer' | null | undefined;
   readonly filletHint?: string | undefined;
@@ -124,6 +125,7 @@ export type SketchScreenProps = Omit<
   readonly canExtrude: boolean;
   readonly canRevolve?: boolean | undefined;
   readonly canSplit?: boolean | undefined;
+  readonly canPattern?: boolean | undefined;
   readonly canHole?: boolean | undefined;
   readonly canFillet?: boolean | undefined;
   readonly canvasUnderlay?: ReactNode;
@@ -201,6 +203,7 @@ export type SketchScreenProps = Omit<
   readonly onExtrudeTap: () => void;
   readonly onRevolveTap?: (() => void) | undefined;
   readonly onSplitTap?: (() => void) | undefined;
+  readonly onPatternTap?: (() => void) | undefined;
   readonly onHoleTap?: (() => void) | undefined;
   readonly onFilletTap?: (() => void) | undefined;
   readonly onChamferTap?: (() => void) | undefined;

@@ -3,8 +3,10 @@ import type { NodeId } from './ids';
 import type { SketchLayer } from './layers';
 import type { MachineExportSettings } from './machineTypes';
 
-/** Schema 3 (2026-12-06) adds project-level `ImageNode` reference images (`design/project-images/`). */
-export const CURRENT_SCHEMA_VERSION = 3;
+/**
+ * Schema 3 (2026-12-06) adds `ImageNode`; Schema 4 (2026-12-06) adds `LinearPatternFeature`.
+ */
+export const CURRENT_SCHEMA_VERSION = 4;
 
 export type Vec2Mm = {
   readonly x: number;
@@ -200,11 +202,46 @@ export type RevolveFeature = FeatureBase & {
   readonly targetBodyIds?: readonly NodeId[] | undefined;
 };
 
+export type PatternBaseAxis = 'x' | 'y' | 'z';
+
+export type PatternDirection =
+  | {
+      readonly kind: 'base';
+      readonly axis: PatternBaseAxis;
+      readonly flip?: boolean | undefined;
+    }
+  | {
+      readonly kind: 'vector';
+      readonly dir: Vec3;
+      readonly label?: string | undefined;
+    };
+
+export type PatternDistanceMode = 'spacing' | 'total';
+
+export type PatternResultMode = 'join' | 'new-bodies';
+
+/** Linear pattern of a body along a base axis or picked vector direction (`solid-08-linear-pattern`). */
+export type LinearPatternFeature = FeatureBase & {
+  readonly kind: 'linear-pattern';
+  readonly bodyId: NodeId;
+  readonly direction: PatternDirection;
+  readonly count: number;
+  readonly distanceMode: PatternDistanceMode;
+  readonly distanceMm: number;
+  readonly result: PatternResultMode;
+};
+
 /** Features that build geometry from a sketch (the kernel extrudes, cuts, or revolves them). */
 export type GeometryFeature = ExtrudeFeature | CutFeature | RevolveFeature;
 
 export type Feature =
-  GeometryFeature | MoveFeature | BooleanFeature | SplitFeature | HoleFeature | FilletFeature;
+  | GeometryFeature
+  | MoveFeature
+  | BooleanFeature
+  | SplitFeature
+  | HoleFeature
+  | FilletFeature
+  | LinearPatternFeature;
 
 export type RollbackTarget =
   | { readonly mode: 'end' }

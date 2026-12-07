@@ -5,6 +5,8 @@ import type { MachineExportSession } from '../machine/useMachineExport';
 import type { MoveSession } from '../move/useMoveSession';
 import { routeMoveStart } from '../move/moveWiring';
 import type { OutlinerWorkspace } from '../outliner/useOutliner';
+import { PATTERN_COUNT_KEY, PATTERN_DISTANCE_KEY } from '../pattern/patternNumberPad';
+import type { PatternSession } from '../pattern/usePatternSession';
 import type { SplitSession } from '../split/useSplitSession';
 import type { AppRuntime } from '../runtime';
 import type { CustomNumberPadBridge, useNumberPadControls } from '../useSketchNumberPad';
@@ -226,6 +228,7 @@ function buildMoveUiProp(
   pad: ReturnType<typeof useNumberPadControls>,
   setOpenMenu: (value: OpenMenuKind) => void,
   split: SplitSession,
+  pattern?: PatternSession,
 ) {
   return {
     open: modelUi.moveGizmo.open || move.open,
@@ -242,6 +245,7 @@ function buildMoveUiProp(
       pad.clearPad();
       modelUi.booleanSession.cancelBoolean();
       split.cancelSplit();
+      pattern?.cancelPattern();
       modelUi.hole.cancelDraft();
       modelUi.fillet.cancelDraft();
       modelUi.cancelRevolve();
@@ -256,13 +260,18 @@ type AssembledModelScreenProps = Omit<
   'canvasRef' | 'updatePrompt' | 'recoveryPrompt' | 'storageFullBanner' | 'extraChildren'
 > & { readonly viewChrome: ReactNode };
 
-export function hasModelDialogOpen(modelUi: ModelWorkspace, split: SplitSession): boolean {
+export function hasModelDialogOpen(
+  modelUi: ModelWorkspace,
+  split: SplitSession,
+  pattern?: PatternSession,
+): boolean {
   return (
     modelUi.extrudeOpen ||
     modelUi.revolveOpen ||
     modelUi.booleanSession.open ||
     modelUi.moveGizmo.open ||
     split.open ||
+    Boolean(pattern?.open) ||
     modelUi.holeOpen ||
     modelUi.fillet.draft !== null
   );
@@ -280,6 +289,7 @@ function buildChromeAndPadFlags(
   files: ProjectFilesWorkspace,
   faceChrome: ReactNode,
   machineChrome: ReactNode,
+  pattern?: PatternSession,
 ) {
   const {
     extrudeChrome,
@@ -297,6 +307,8 @@ function buildChromeAndPadFlags(
     showToggleButton,
   );
   const filletDraft = modelUi.fillet.draft;
+  const editingPatternPad =
+    pad.padState?.fieldKey === PATTERN_COUNT_KEY || pad.padState?.fieldKey === PATTERN_DISTANCE_KEY;
   return {
     holeHint,
     editingMovePad,
@@ -306,6 +318,7 @@ function buildChromeAndPadFlags(
       (editingRevolvePad && revolveHasSecondField(modelUi.revolveDraft)) ||
       editingMovePad ||
       editingHolePad ||
+      editingPatternPad ||
       (editingFilletPad && chamferHasSecondField(filletDraft)),
     viewChrome: buildModelViewChrome(
       baseViewChrome,
@@ -318,12 +331,17 @@ function buildChromeAndPadFlags(
       filletChrome,
       moveChrome,
       move.renderPanel(pad, showToggleButton),
-      split.renderPanel(pad, showToggleButton),
+      split.renderPanel(pad, showKeypadButtonOrToggle(showToggleButton)),
+      pattern?.renderPanel(pad, showToggleButton) ?? null,
       outliner.panel,
       files.chrome,
       machineChrome,
     ),
   };
+}
+
+function showKeypadButtonOrToggle(v: boolean): boolean {
+  return v;
 }
 
 type SelectOtherLayer = {
@@ -337,6 +355,7 @@ function buildInteractionLayer(
   editFeature: (featureId: string) => void,
   move: MoveSession,
   split: SplitSession,
+  pattern: PatternSession | undefined,
   suppressed: boolean,
   selectOther: SelectOtherLayer | undefined,
 ): ReactNode {
@@ -344,16 +363,18 @@ function buildInteractionLayer(
     split.open && (split.toolKind === 'face' || split.toolKind === 'body')
       ? { mode: split.toolKind, onPickHit: split.onPickHit }
       : undefined;
+  const edgePick = pattern?.open ? { onPickHit: pattern.onPickEdgeHit } : undefined;
   return createElement(
     Fragment,
     null,
     modelUi.renderSelectLayer({
-      allowBodyDoubleClick: !hasModelDialogOpen(modelUi, split) && !move.open,
+      allowBodyDoubleClick: !hasModelDialogOpen(modelUi, split, pattern) && !move.open,
       onEditFeature: editFeature,
       suppressed,
       pick: selectOther?.ghost,
       isTouch: selectOther?.isTouch,
       splitPick,
+      edgePick,
     }),
     selectOther?.overlay,
   );
@@ -362,6 +383,7 @@ function buildInteractionLayer(
 function modelToolStateFields(
   modelUi: ModelWorkspace,
   split: SplitSession,
+  pattern: PatternSession | undefined,
   canSketchExtrude: boolean,
 ) {
   const filletDraft = modelUi.fillet.draft;
@@ -374,6 +396,8 @@ function modelToolStateFields(
     booleanHint: modelUi.booleanSession.statusHint,
     splitOpen: split.open,
     canSplit: split.canSplit,
+    patternOpen: Boolean(pattern?.open),
+    canPattern: Boolean(pattern?.canPattern),
     filletMode: filletDraft?.mode ?? null,
     filletHint: computeFilletPillHint(filletDraft),
     canFillet: modelUi.canFillet,
@@ -396,6 +420,7 @@ export function composeModelScreenProps(
   facePlaneError?: string | null,
   machineExport?: MachineExportSession,
   selectOther?: SelectOtherLayer,
+  pattern?: PatternSession,
 ): AssembledModelScreenProps {
   const chrome = buildChromeAndPadFlags(
     assembled.viewChrome,
@@ -409,6 +434,7 @@ export function composeModelScreenProps(
     files,
     faceChrome,
     machineExport?.chrome ?? null,
+    pattern,
   );
   const { tap, booleanAction, partActions, editFeature } = buildModelPartActions(
     assembled.canExtrude,
@@ -417,26 +443,34 @@ export function composeModelScreenProps(
     move,
     split,
     setOpenMenu,
+    pattern,
   );
   const hint =
     chrome.holeHint ??
     split.hint ??
-    resolveModelHint(move.hint, hasModelDialogOpen(modelUi, split), assembled.hint, facePlaneError);
+    pattern?.hint ??
+    resolveModelHint(
+      move.hint,
+      hasModelDialogOpen(modelUi, split, pattern),
+      assembled.hint,
+      facePlaneError,
+    );
   return {
     ...assembled,
-    ...modelToolStateFields(modelUi, split, assembled.canExtrude),
+    ...modelToolStateFields(modelUi, split, pattern, assembled.canExtrude),
     kernelStatus: modelUi.kernelStatus,
     kernelError: modelUi.kernelError,
     onRetryKernel: modelUi.onRetryKernel,
     hint,
     partActions,
     booleanAction,
-    moveUi: buildMoveUiProp(modelUi, move, chrome.editingMovePad, pad, setOpenMenu, split),
+    moveUi: buildMoveUiProp(modelUi, move, chrome.editingMovePad, pad, setOpenMenu, split, pattern),
     canvasInteractionLayer: buildInteractionLayer(
       modelUi,
       editFeature,
       move,
       split,
+      pattern,
       assembled.openMenu === 'canvas-context',
       selectOther,
     ),

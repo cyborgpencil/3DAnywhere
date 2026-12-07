@@ -20,12 +20,10 @@ import {
 } from './sketchControllerWiring';
 import { useMoveFor } from './move/moveWiring';
 import type { MoveSession } from './move/useMoveSession';
-import {
-  createExtrudeShortcutRunner,
-  resolveUiMode,
-  useSplitControllerFor,
-} from './split/splitControllerHelpers';
+import { createExtrudeShortcutRunner } from './split/splitControllerHelpers';
 import type { SplitSession } from './split/useSplitSession';
+import { useSplitAndPatternFor } from './pattern/patternControllerHelpers';
+import type { PatternSession } from './pattern/usePatternSession';
 import { useModelWorkspace, type ModelWorkspace } from './model/useModelWorkspace';
 import { useModeAndTabHandlers } from './modeTabHandlers';
 import { overlayActionArgs } from './overlayActionArgs';
@@ -66,6 +64,15 @@ import { useStep2Controller } from './useStep2Controller';
 import { useSketchOnFace } from './sketch-on-face/useSketchOnFace';
 import { useWorkspacePersistence } from './workspaceState/useWorkspacePersistence';
 
+function useCollapseOnIdleTool(
+  activeToolId: string | null,
+  setPopupCollapsed: (v: boolean) => void,
+): void {
+  useEffect(() => {
+    if (!activeToolId) setPopupCollapsed(false);
+  }, [activeToolId, setPopupCollapsed]);
+}
+
 function useUiOverlayWiring(
   runtime: AppRuntime,
   rt: ReturnType<typeof useRuntimeSubscriptions>,
@@ -81,18 +88,14 @@ function useUiOverlayWiring(
   onChangePlaneTap: (event: ToolEvent) => boolean,
   move: MoveSession,
   split: SplitSession,
+  pattern: PatternSession,
   machineExport: MachineExportSession,
   artwork: ArtworkSessions,
   projectImages: ProjectImageSessions,
   uiMode: 'sketch' | 'part',
 ) {
   const uiState = useUiOverlayState();
-  const { setPopupCollapsed } = uiState;
-  useEffect(() => {
-    if (!rt.toolSnapshot.activeToolId) {
-      setPopupCollapsed(false);
-    }
-  }, [rt.toolSnapshot.activeToolId, setPopupCollapsed]);
+  useCollapseOnIdleTool(rt.toolSnapshot.activeToolId, uiState.setPopupCollapsed);
   const { pad, handlers, backNav, blockedPromptOpen } = useUiBridgesAndBackNav({
     runtime,
     rt,
@@ -102,6 +105,7 @@ function useUiOverlayWiring(
     modelUi,
     move,
     split,
+    pattern,
     artwork,
     projectImages,
     showToast,
@@ -113,6 +117,7 @@ function useUiOverlayWiring(
     modelUi,
     uiMode,
     splitOpen: split.open,
+    patternOpen: pattern.open,
     onClearPointMeasure: aux.cancel,
   });
   useRuntimeActionHooks(
@@ -136,6 +141,7 @@ function useUiOverlayWiring(
       partMeasure,
       move,
       split,
+      pattern,
       artwork,
       projectImages,
       machineExportOpen: machineExport.open,
@@ -247,6 +253,7 @@ function useControllerScreenProps(
     sketchOnFace.facePlaneError,
     ws.machineExport,
     selectOther,
+    ws.pattern,
   );
   return withProjectImagesScreenProps(
     withArtworkScreenProps(modelProps, ws.artwork, ui.pad),
@@ -295,16 +302,18 @@ function useSubToolWorkspaces(args: {
   rt: ReturnType<typeof useRuntimeSubscriptions>;
   modelUi: ReturnType<typeof useModelWorkspace>;
   outliner: ReturnType<typeof useOutliner>;
-  split: ReturnType<typeof useSplitControllerFor>;
-  uiMode: ReturnType<typeof resolveUiMode>;
+  split: SplitSession;
+  pattern: PatternSession;
+  uiMode: 'sketch' | 'part';
   showToast: ReturnType<typeof useToastNotifier>['showToast'];
   cancelMoveRef: RefObject<() => boolean>;
 }) {
-  const { runtime, rt, modelUi, outliner, split, uiMode, showToast, cancelMoveRef } = args;
+  const { runtime, rt, modelUi, outliner, split, pattern, uiMode, showToast, cancelMoveRef } = args;
   const cancelHatchRef = useRef<() => boolean>(() => false);
   const cancelImagesRef = useRef<() => boolean>(() => false);
   const cancelAllSubTools = () => {
     split.cancelSplit();
+    pattern.cancelPattern();
     cancelMoveRef.current();
     cancelHatchRef.current();
     cancelImagesRef.current();
@@ -369,8 +378,14 @@ function useControllerWorkspaces(
     modelUi.booleanSession.pickBody(id);
   });
   const cancelMoveRef = useRef<() => boolean>(() => false);
-  const split = useSplitControllerFor(runtime, rt.doc, modelUi, outliner, showToast, cancelMoveRef);
-  const uiMode = resolveUiMode(rt.doc.activeSketchId, modelUi, split);
+  const { split, pattern, uiMode } = useSplitAndPatternFor(
+    runtime,
+    rt.doc,
+    modelUi,
+    outliner,
+    showToast,
+    cancelMoveRef,
+  );
   useEffect(() => {
     runtime.modeView.setMode(uiMode);
   }, [runtime, uiMode]);
@@ -380,6 +395,7 @@ function useControllerWorkspaces(
     modelUi,
     outliner,
     split,
+    pattern,
     uiMode,
     showToast,
     cancelMoveRef,
@@ -389,6 +405,7 @@ function useControllerWorkspaces(
     modelUi,
     outliner,
     split,
+    pattern,
     uiMode,
     ...subs,
     numericFieldKeys: numericKeysForTool(activeTool),
@@ -410,6 +427,7 @@ function useControllerModeHandlers(
     ui,
     cancelMove: () => cancelAnyMove(ws.modelUi, ws.move),
     cancelSplit: ws.split.cancelSplit,
+    cancelPattern: ws.pattern.cancelPattern,
     cancelHatch: () => ws.artwork.cancelAll() || ws.projectImages.cancel(),
     cancelMeasure: () => cancelBothMeasures(ui.partMeasure, ui.aux.cancel),
     lastEditedRef,
@@ -448,6 +466,7 @@ export function useSketchAppController(
     (event) => changePlaneTapRef.current(event),
     ws.move,
     ws.split,
+    ws.pattern,
     ws.machineExport,
     ws.artwork,
     ws.projectImages,
@@ -458,6 +477,7 @@ export function useSketchAppController(
     ws.modelUi,
     ui,
     ws.split.cancelSplit,
+    ws.pattern.cancelPattern,
   );
   const sketchOnFace = useSketchOnFaceFor(
     runtime,

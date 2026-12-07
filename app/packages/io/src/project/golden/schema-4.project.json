@@ -1,0 +1,88 @@
+{
+  "format": "3da",
+  "schemaVersion": 4,
+  "appVersion": "0.4.0",
+  "savedAt": 1765050000000,
+  "document": {
+    "schemaVersion": 4,
+    "id": "golden-doc-4",
+    "name": "Golden Schema 4",
+    "units": {
+      "displayUnit": "mm",
+      "precision": 0.01
+    },
+    "rootAssemblyId": "asm",
+    "activeComponentId": "cmp",
+    "activeSketchId": null,
+    "nodes": {
+      "asm": {
+        "id": "asm",
+        "name": "Assembly 1",
+        "parentId": null,
+        "visible": true,
+        "locked": false,
+        "kind": "assembly",
+        "childIds": ["cmp"]
+      },
+      "cmp": {
+        "id": "cmp",
+        "name": "Component 1",
+        "parentId": "asm",
+        "visible": true,
+        "locked": false,
+        "kind": "component",
+        "childIds": ["xy", "sk1", "b1"],
+        "features": [
+          {
+            "id": "pat-1",
+            "name": "Pattern 1",
+            "suppressed": false,
+            "kind": "linear-pattern",
+            "bodyId": "ex-1",
+            "direction": { "kind": "base", "axis": "x" },
+            "count": 4,
+            "distanceMode": "spacing",
+            "distanceMm": 20,
+            "result": "join"
+          }
+        ],
+        "rollback": {
+          "mode": "end"
+        }
+      },
+      "xy": {
+        "id": "xy",
+        "name": "XY Plane",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": false,
+        "kind": "plane",
+        "originMm": { "x": 0, "y": 0, "z": 0 },
+        "normal": { "x": 0, "y": 0, "z": 1 },
+        "xAxis": { "x": 1, "y": 0, "z": 0 },
+        "source": { "kind": "base", "plane": "XY" }
+      },
+      "sk1": {
+        "id": "sk1",
+        "name": "Sketch 1",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": false,
+        "kind": "sketch",
+        "planeId": "xy",
+        "entities": {},
+        "dimensions": {},
+        "constraints": {}
+      },
+      "b1": {
+        "id": "b1",
+        "name": "Body 1",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": false,
+        "kind": "body",
+        "sourceFeatureId": "ex-1"
+      }
+    }
+  }
+}

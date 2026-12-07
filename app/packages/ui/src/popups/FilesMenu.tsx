@@ -1,4 +1,5 @@
 import { useRef, type ReactElement } from 'react';
+import { CURRENT_SCHEMA_VERSION } from '@3da/core';
 import { handleMenuKeyDown, useDialogAutoFocus } from './dialogHooks';
 import { MenuActionItem, type FileActionsMenuProps } from './fileMenuTypes';
 import { SvgMenuItems } from './SvgMenuItems';
@@ -64,7 +65,7 @@ export function FilesMenu(props: FilesMenuProps): ReactElement {
           className="filesm__warn"
           role="status"
           data-testid="files-schema-warning"
-          data-tooltip="Older app versions cannot open schema 3 files."
+          data-tooltip={`Older app versions cannot open schema ${String(CURRENT_SCHEMA_VERSION)} files.`}
         >
           {props.schemaWarning}
         </div>

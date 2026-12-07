@@ -11,6 +11,7 @@ import { recordFeatureLineage } from '../rebuild/holeHelpers';
 import { applyFakeBoolean, type FakeBooleanCacheEntry } from './booleanShape';
 import { rebuildFakeHoleFeature, rebuildFakeMoveFeature } from './fakeHole';
 import { applyFakeFillet, buildFeatureShape, getRequiredProfile } from './featureShapes';
+import { replayFakeLinearPattern } from './patternShape';
 import { applyFakeSplit } from './splitShape';
 
 export type FakeRebuildFeatureState = {
@@ -179,6 +180,9 @@ export function replayFakeActiveFeature(args: {
         volumeMm3: modified.volumeMm3,
       },
     };
+  }
+  if (feature.kind === 'linear-pattern') {
+    return replayFakeLinearPattern(feature, builtShapes, state.rebuildCache, prevHash);
   }
   return rebuildFakeGeometryFeature({
     state,

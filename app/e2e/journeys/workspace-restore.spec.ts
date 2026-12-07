@@ -3,6 +3,7 @@
 // and the camera, both online and offline and across .3da Export / Import, plus the schema 1 warning.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { CURRENT_SCHEMA_VERSION } from '@3da/core';
 import { strToU8, zipSync } from 'fflate';
 import { createHarnessClient, createInputDriver, type HarnessClient } from '../drivers';
 import { setExtrudeDepth } from '../drivers/extrudePanel';
@@ -141,11 +142,11 @@ test('reopen restores mode, Extrude panel value, Outliner, view lock and camera 
     await page.getByTestId('bottom-files').click();
     const warning = page.getByTestId('files-schema-warning');
     await expect(warning).toBeVisible();
-    await expect(warning).toContainText('schema 3');
+    await expect(warning).toContainText(`schema ${String(CURRENT_SCHEMA_VERSION)}`);
     await page.screenshot({ path: testInfo.outputPath('files-menu-schema-warning.png') });
     await warning.hover();
     await expect(page.getByTestId('desktop-tooltip')).toContainText(
-      'Older app versions cannot open schema 3 files.',
+      `Older app versions cannot open schema ${String(CURRENT_SCHEMA_VERSION)} files.`,
       { timeout: 2_000 },
     );
     await page.keyboard.press('Escape');

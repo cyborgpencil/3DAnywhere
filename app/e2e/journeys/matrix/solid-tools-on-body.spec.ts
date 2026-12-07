@@ -127,6 +127,20 @@ const SOLID_TOOLS: readonly SolidTool[] = [
     solidsAfter: '2',
   },
   {
+    id: 'pattern',
+    label: 'Linear pattern (4 x Join)',
+    setup: 'box',
+    run: async ({ page }) => {
+      await page.getByTestId('rail-part-pattern').click();
+      await expect(page.getByTestId('pattern-panel')).toBeVisible();
+      await expect(page.getByTestId('pattern-apply')).toBeEnabled({ timeout: 60_000 });
+      await page.getByTestId('pattern-apply').click();
+      await expect(page.getByTestId('status-pill')).toContainText('Linear pattern applied');
+    },
+    timelineRow: 'Pattern 1',
+    solidsAfter: '1',
+  },
+  {
     id: 'boolean',
     label: 'Boolean (combine two overlapping bodies)',
     setup: 'two-boxes',

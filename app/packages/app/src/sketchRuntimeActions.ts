@@ -51,6 +51,8 @@ type RuntimeActionHookDeps = {
   readonly canApplyMove?: boolean | undefined;
   readonly splitOpen?: boolean | undefined;
   readonly canApplySplit?: boolean | undefined;
+  readonly patternOpen?: boolean | undefined;
+  readonly canApplyPattern?: boolean | undefined;
   readonly artworkOpen?: boolean | undefined;
   readonly canApplyArtwork?: boolean | undefined;
   readonly projectImagesOpen?: boolean | undefined;
@@ -92,6 +94,9 @@ type RuntimeActionHookDeps = {
   readonly applySplit?: (() => void) | undefined;
   readonly cancelSplit?: (() => void) | undefined;
   readonly onSplitTap?: (() => void) | undefined;
+  readonly applyPattern?: (() => void) | undefined;
+  readonly cancelPattern?: (() => void) | undefined;
+  readonly onPatternTap?: (() => void) | undefined;
   readonly applyArtwork?: (() => void) | undefined;
   readonly cancelArtwork?: (() => boolean) | undefined;
   readonly onOpenArtworkTool?: ((action: ArtworkToolActionId) => void) | undefined;
@@ -130,6 +135,7 @@ function handleEscapeAction(deps: RuntimeActionHookDeps): boolean {
   else if (deps.revolveOpen) deps.cancelRevolve?.();
   else if (deps.booleanOpen) deps.cancelBoolean?.();
   else if (deps.splitOpen) deps.cancelSplit?.();
+  else if (deps.patternOpen) deps.cancelPattern?.();
   else if (deps.holeOpen) deps.cancelHole?.();
   else if (deps.filletOpen) deps.cancelFillet?.();
   else if (deps.moveOpen) deps.cancelMove?.();
@@ -190,6 +196,11 @@ function handleSessionApplyAction(deps: RuntimeActionHookDeps): boolean {
     deps.applySplit?.();
     return true;
   }
+  if (deps.patternOpen) {
+    if (deps.canApplyPattern === false) return false;
+    deps.applyPattern?.();
+    return true;
+  }
   if (deps.holeOpen) {
     if (!deps.canApplyHole) return false;
     deps.applyHole?.();
@@ -231,6 +242,7 @@ function handleSessionCancelAction(deps: RuntimeActionHookDeps): boolean {
   else if (deps.revolveOpen) deps.cancelRevolve?.();
   else if (deps.booleanOpen) deps.cancelBoolean?.();
   else if (deps.splitOpen) deps.cancelSplit?.();
+  else if (deps.patternOpen) deps.cancelPattern?.();
   else if (deps.holeOpen) deps.cancelHole?.();
   else if (deps.filletOpen) deps.cancelFillet?.();
   else if (deps.moveOpen) deps.cancelMove?.();
@@ -255,6 +267,7 @@ function handlePartToolAction(deps: RuntimeActionHookDeps, action: AppActionId):
       !deps.booleanOpen &&
       !deps.holeOpen &&
       !deps.splitOpen &&
+      !deps.patternOpen &&
       !deps.filletOpen &&
       !deps.moveOpen
       ? (deps.onSketchOnFace?.() ?? false)
@@ -282,6 +295,12 @@ function handlePartToolAction(deps: RuntimeActionHookDeps, action: AppActionId):
     if (deps.hasActiveSketch || !deps.onSplitTap) return false;
     deps.dismissBlockedMoveFix?.();
     deps.onSplitTap();
+    return true;
+  }
+  if (action === 'tool.pattern') {
+    if (deps.hasActiveSketch || !deps.onPatternTap) return false;
+    deps.dismissBlockedMoveFix?.();
+    deps.onPatternTap();
     return true;
   }
   if (action === 'tool.hole') {
@@ -316,6 +335,7 @@ function handleToolAction(deps: RuntimeActionHookDeps, action: AppActionId): boo
     !deps.booleanOpen &&
     !deps.holeOpen &&
     !deps.splitOpen &&
+    !deps.patternOpen &&
     !deps.filletOpen &&
     !deps.moveOpen
   ) {

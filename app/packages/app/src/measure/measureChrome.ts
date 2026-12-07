@@ -42,9 +42,10 @@ export function usePartMeasureForController(deps: {
   readonly modelUi: ModelWorkspace;
   readonly uiMode: 'sketch' | 'part';
   readonly splitOpen: boolean;
+  readonly patternOpen?: boolean | undefined;
   readonly onClearPointMeasure: () => void;
 }): PartMeasureSession {
-  const { runtime, modelUi, uiMode, splitOpen, onClearPointMeasure } = deps;
+  const { runtime, modelUi, uiMode, splitOpen, patternOpen, onClearPointMeasure } = deps;
   const partMeasure = useMeasureElements(runtime, modelUi.solids, uiMode, onClearPointMeasure);
   const anyDialogOpen =
     modelUi.extrudeOpen ||
@@ -52,6 +53,7 @@ export function usePartMeasureForController(deps: {
     modelUi.booleanSession.open ||
     modelUi.moveGizmo.open ||
     splitOpen ||
+    Boolean(patternOpen) ||
     modelUi.holeOpen ||
     modelUi.fillet.draft !== null;
   useEffect(() => {

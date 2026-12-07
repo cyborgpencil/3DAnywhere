@@ -354,7 +354,8 @@ export function prepareKernelInput(
       feature.kind === 'boolean' ||
       feature.kind === 'split' ||
       feature.kind === 'hole' ||
-      feature.kind === 'fillet'
+      feature.kind === 'fillet' ||
+      feature.kind === 'linear-pattern'
     ) {
       return feature;
     }

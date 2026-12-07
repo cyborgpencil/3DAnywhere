@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applySketchTrimCommand } from './sketchTrimCommand';
 import {
+  CURRENT_SCHEMA_VERSION,
   addNodeCommand,
   addSketchConstraintCommand,
   addSketchDimensionCommand,
@@ -67,7 +68,7 @@ describe('commands and document factory', () => {
       idGenerator: createSeqIdGenerator(),
     });
 
-    expect(doc.schemaVersion).toBe(3);
+    expect(doc.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     expect(doc.name).toBe('Bracket');
     expect(doc.units).toEqual({ displayUnit: 'mm', precision: 0.01 });
     expect(doc.activeSketchId).toBeNull();

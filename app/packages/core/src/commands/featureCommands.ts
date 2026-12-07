@@ -7,6 +7,7 @@ import type {
   Feature,
   FilletFeature,
   HoleFeature,
+  LinearPatternFeature,
   SplitFeature,
   ProjectDocument,
   RevolveFeature,
@@ -148,8 +149,12 @@ export function updateFeatureCommand(
     if (!current) {
       throw new Error(`Feature "${featureId}" is missing.`);
     }
-    if (current.kind === 'move' || current.kind === 'boolean') {
-      throw new Error('Use the dedicated updater for Move or Boolean features.');
+    if (
+      current.kind === 'move' ||
+      current.kind === 'boolean' ||
+      current.kind === 'linear-pattern'
+    ) {
+      throw new Error('Use the dedicated updater for Move, Boolean, or Linear pattern features.');
     }
     if (current.kind === 'split') {
       throw new Error('A Split feature has no parameters to update.');
@@ -213,6 +218,29 @@ export function updateSplitFeatureCommand(
       throw new Error(`Feature "${featureId}" is not a Split feature.`);
     }
     component.features[index] = { ...current, tool: { ...patch.tool } };
+  });
+}
+
+/** Updates parameters of an existing Linear pattern feature, keeping its id and kind. */
+export function updateLinearPatternFeatureCommand(
+  componentId: NodeId,
+  featureId: NodeId,
+  patch: Partial<Omit<LinearPatternFeature, 'id' | 'kind'>>,
+): Command {
+  return createCommand('feature.updateLinearPattern', 'Update Linear pattern', (draft) => {
+    const component = requireComponent(draft, componentId);
+    const index = featureIndex(component, featureId);
+    const current = component.features[index];
+    if (current?.kind !== 'linear-pattern') {
+      throw new Error(`Feature "${featureId}" is not a Linear pattern feature.`);
+    }
+    component.features[index] = {
+      ...current,
+      ...patch,
+      id: current.id,
+      kind: 'linear-pattern',
+      direction: patch.direction ? { ...patch.direction } : { ...current.direction },
+    };
   });
 }
 

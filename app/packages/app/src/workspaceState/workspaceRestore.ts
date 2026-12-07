@@ -44,6 +44,7 @@ function cancelOpenPanels(deps: WorkspacePersistenceDeps): void {
   modelUi.booleanSession.cancelBoolean();
   modelUi.moveGizmo.cancelMove();
   split.cancelSplit();
+  deps.pattern?.cancelPattern();
   move.cancel();
   artwork.cancelAll();
   deps.projectImages?.cancel();

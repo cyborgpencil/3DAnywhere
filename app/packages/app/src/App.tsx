@@ -19,6 +19,7 @@ import { scheduleBooleanFeaturePreload } from './boolean/booleanFeatureLoader';
 import { scheduleFilletFeaturePreload } from './fillet/filletLoader';
 import { scheduleSketchToolsPreload } from './sketch/lazySketchTools';
 import { scheduleMoveFeaturePreload } from './move/moveFeatureLoader';
+import { schedulePatternFeaturePreload } from './pattern/patternFeatureLoader';
 import { scheduleSplitFeaturePreload } from './split/splitFeatureLoader';
 import { scheduleRevolveFeaturePreload } from './revolve/revolveLoader';
 import { schedulePanelsPreload } from './panels/panelsLoader';
@@ -133,6 +134,7 @@ function isLongPressToolActive(props: SketchUiControllerProps): boolean {
     Boolean(props.holeOpen) ||
     props.filletMode != null ||
     Boolean(props.splitOpen) ||
+    Boolean(props.patternOpen) ||
     Boolean(props.moveUi?.open) ||
     Boolean(props.measureActive) ||
     Boolean(props.constructActive)
@@ -190,6 +192,7 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
   useEffect(() => scheduleFilletFeaturePreload(), []);
   useEffect(() => scheduleSketchToolsPreload(), []);
   useEffect(() => scheduleSplitFeaturePreload(), []);
+  useEffect(() => schedulePatternFeaturePreload(), []);
   useEffect(() => scheduleProjectImagesPreload(), []);
 
   useEffect(() => {

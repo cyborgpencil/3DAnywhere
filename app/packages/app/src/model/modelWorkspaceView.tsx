@@ -9,7 +9,6 @@ import type {
   SelectionBarMode,
   SelectionFilterState,
   TimelineFeatureStatus,
-  TimelineStripProps,
 } from '@3da/ui';
 import type { ReactElement } from 'react';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
@@ -27,14 +26,18 @@ import {
   ModelWorkspaceChrome,
   MovePanelChrome,
 } from './ModelChrome';
+import {
+  BODY_ONLY_FILTERS,
+  EDGE_ONLY_FILTERS,
+  FACE_ONLY_FILTERS,
+  buildTimelineStripProps,
+  selectionBarShown,
+} from './modelPartActions';
 import type { GhostPickBinding } from './ghostPick';
 import type { BooleanSession } from '../boolean/useBooleanSession';
 import type { RevolvePadBindings, RevolveSession } from '../revolve/useRevolveSession';
 import type { MoveGizmoSession } from './useMoveGizmoSession';
 import type { ModelWorkspace } from './useModelWorkspace';
-
-const BODY_ONLY_FILTERS: SelectionFilterState = { body: true, face: false, edge: false };
-const FACE_ONLY_FILTERS: SelectionFilterState = { body: false, face: true, edge: false };
 
 export type MovePadBindings = {
   readonly editingFieldKey: string | null;
@@ -267,14 +270,18 @@ export type SelectLayerOptions = {
         readonly onPickHit: (hit: ModelSelectionRef | null) => void;
       }
     | undefined;
+  /** Active Linear pattern edge direction pick mode while PatternPanel is open. */
+  readonly edgePick?: { readonly onPickHit: (hit: ModelSelectionRef | null) => void } | undefined;
 };
 
 function selectLayerFilters(
   pickingForBoolean: boolean,
   splitPick: SelectLayerOptions['splitPick'],
+  edgePick: SelectLayerOptions['edgePick'],
   defaultFilters: SelectionFilterState,
 ): SelectionFilterState {
   if (splitPick) return splitPick.mode === 'face' ? FACE_ONLY_FILTERS : BODY_ONLY_FILTERS;
+  if (edgePick) return EDGE_ONLY_FILTERS;
   return pickingForBoolean ? BODY_ONLY_FILTERS : defaultFilters;
 }
 
@@ -282,7 +289,8 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
   const pickingForBoolean = v.booleanSession.open;
   return (options?: SelectLayerOptions): ReactElement => {
     const splitPick = options?.splitPick;
-    const pickingModal = pickingForBoolean || splitPick !== undefined;
+    const edgePick = options?.edgePick;
+    const pickingModal = pickingForBoolean || splitPick !== undefined || edgePick !== undefined;
     const pickSolids = pickingModal ? v.committedSolids : v.solids;
     const noModelPanelOpen =
       v.draft === null &&
@@ -318,7 +326,7 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
         baseMeshes={v.baseMeshes}
         features={v.features}
         featureReports={v.lastRebuild?.featureReports}
-        filters={selectLayerFilters(pickingForBoolean, splitPick, v.filters)}
+        filters={selectLayerFilters(pickingForBoolean, splitPick, edgePick, v.filters)}
         displayUnit={v.displayUnit}
         displayPrecision={v.displayPrecision}
         onHoverHit={(hit) => {
@@ -327,6 +335,10 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
         onSelectHits={(hits, mode, fromBox) => {
           if (splitPick) {
             splitPick.onPickHit(hits[0] ?? null);
+            return;
+          }
+          if (edgePick) {
+            edgePick.onPickHit(hits[0] ?? null);
             return;
           }
           if (pickingForBoolean) {
@@ -419,31 +431,6 @@ function createFilletPanelRenderer(v: ModelViewBindings) {
   );
 }
 
-function buildTimelineStrip(v: ModelViewBindings): TimelineStripProps {
-  return {
-    features: v.features,
-    rollback: v.rollback,
-    selectedFeatureId: v.selectedFeatureId,
-    featureStatuses: v.featureStatuses,
-    onSelect: v.onSelectFeature,
-    onEdit: v.onEditFeature,
-    onSuppress: v.onSuppress,
-    onRollbackAfter: v.onRollbackAfter,
-    onMove: v.onMove,
-  };
-}
-
-function selectionBarShown(v: ModelViewBindings): boolean {
-  return (
-    v.filterVisible &&
-    v.draft === null &&
-    !v.revolve.open &&
-    !v.moveGizmo.open &&
-    !v.hole.open &&
-    v.fillet.draft === null
-  );
-}
-
 /** Renders model chrome and packs the public ModelWorkspace view object. */
 export function buildModelWorkspaceView(
   v: ModelViewBindings,
@@ -464,7 +451,7 @@ export function buildModelWorkspaceView(
     renderHolePanel: createHolePanelRenderer(v),
     renderFilletPanel: createFilletPanelRenderer(v),
     renderSelectLayer: createSelectLayerRenderer(v),
-    timeline: buildTimelineStrip(v),
+    timeline: buildTimelineStripProps(v),
     draft: v.draft,
     openSketch: v.openSketch,
     canApplyExtrude: v.canApply,

@@ -8,14 +8,14 @@ These frames are the **approved design**: the guesses Q1 to Q32 in `DESIGN.md` �
 
 | Frame | Shows |
 | --- | --- |
-| `solid-01-part-rail` | The flat Part rail under the Mode drop-down (Extrude `E`, Revolve, Fillet `Shift+F`, Chamfer `Shift+C`, Hole, Boolean `B`, Split `X` live; Shell and Pattern disabled) and a table of each tool's status and key (matches `PART_FEATURE_MANIFESTS` order). |
+| `solid-01-part-rail` | The flat Part rail under the Mode drop-down (Extrude `E`, Revolve, Fillet `Shift+F`, Chamfer `Shift+C`, Hole, Boolean `B`, Split `X`, Pattern live; Shell disabled) and a table of each tool's status and key (matches `PART_FEATURE_MANIFESTS` order). |
 | `solid-02-boolean-in-progress` | Solid Boolean card (Operation Union / Subtract / Intersect, Target body, Tool bodies, Keep tools, result line); the whole result previewed as one translucent turquoise ghost over the two unchanged bodies; Enter / OK applies and returns to Select, Esc discards, double-click re-edits; Intersect with nothing in common shows "No shared volume". |
 | `solid-03-mesh-boolean-in-progress` | Mesh Boolean in Mesh Mode: the same card, a watertight check line per mesh, all-triangle result. |
 | `solid-04-sketch-on-face-pick` | New sketch picker with "Selected face" turned on by one planar face; right-click "New sketch on face"; key `S`. |
 | `solid-05-sketch-on-face-active` | A sketch open on a face: tinted plane sheet with dot grid, dashed source-face outline, plane strip with Look at plane and Change… |
 | `solid-06-split-body` | Split body card (Body, Splitting tool Plane / Face / Body, Offset, Keep Both / A / B or Outside / Inside); both pieces preview together as one turquoise ghost over the unchanged body; Enter / OK applies, Esc discards, double-click re-edits Tool and Offset. |
 | `solid-07-fillet-panel` | Fillet card (Radius 3.00 mm, Type Constant / Variable later, Tangent chain); picked edges; the whole filleted body previews translucent turquoise over the unchanged original, with bands marking the rounds (panel v2). |
-| `solid-08-linear-pattern` | Linear pattern card (Objects, Direction, Count, Spacing / Total, Join / New bodies); copies as dashed ghosts. |
+| `solid-08-linear-pattern` | **Built (2026-12-06):** Linear pattern card (Objects body picker, Direction `X \| Y \| Z` or picked straight 3D edge + `⇅` Flip, Count `2..200`, Spacing / Total, Join / New bodies, Copies & Span summary + compound-body warning); whole-result turquoise preview, Enter / OK applies `Pattern N`, Esc discards, double-click re-edits. |
 | `solid-09-hole-panel` | Hole card (Type Simple / Counterbore / Countersink, Diameter, Depth Through all / Distance, Points); holes placed by clicking a planar face, white dashed hover preview with live X / Y; the whole holed body previews translucent turquoise over the unchanged original (panel v2). |
 | `solid-10-revolve-panel` | Revolve card (Profile, Axis line or X / Y / Z base axis chips, Angle 360.00° Full / One side / Two sides, Operation New body / Join / Cut); closed XZ profile next to an orange dashed axis with a live turquoise revolved preview. |
 

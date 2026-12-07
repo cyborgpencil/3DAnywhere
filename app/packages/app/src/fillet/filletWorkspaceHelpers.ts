@@ -111,5 +111,6 @@ export function editWorkspaceFeature(
     return;
   }
   revolve.cancelDraft();
+  if (feature.kind === 'linear-pattern') return;
   extrude.openExtrude(feature);
 }

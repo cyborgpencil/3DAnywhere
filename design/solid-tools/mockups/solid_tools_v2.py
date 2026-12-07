@@ -94,8 +94,8 @@ def dd_rail(mode, on='', off=()):
 
 
 def rail_part(on=''):
-    """Flat Part rail as built: Extrude, Revolve, Fillet, Chamfer, Hole, Boolean, Split live; Shell and Pattern disabled (Pattern is drawn live in solid-08)."""
-    off = ('Shell',) if on == 'Pattern' else ('Shell', 'Pattern')
+    """Flat Part rail as built: Extrude, Revolve, Fillet, Chamfer, Hole, Boolean, Split, Pattern live; Shell disabled."""
+    off = ('Shell',)
     items = [('extrude', 'Extrude'), ('revolve', 'Revolve'), ('fillet', 'Fillet'), ('chamfer', 'Chamfer'),
              ('hole', 'Hole'), ('boolean', 'Boolean'), ('split', 'Split'), ('shell', 'Shell'), ('pattern', 'Pattern')]
     body = ''.join(btn(k, l, 'on' if l == on else ('off' if l in off else '')) for k, l in items)
@@ -251,7 +251,7 @@ FRAMES = {}
 S1, C1 = 3.6, (960, 450)
 leg_rows = [
     ('Extrude', 'built, panel v2', 'E'), ('Revolve', 'built, panel v2', ''), ('Fillet', 'built, panel v2', 'Shift+F'), ('Chamfer', 'built, panel v2', 'Shift+C'),
-    ('Hole', 'built, panel v2', ''), ('Boolean', 'built, panel v2', 'B'), ('Split', 'built, panel v2', 'X'), ('Shell', 'disabled, coming later', ''), ('Pattern', 'disabled, designed in solid-08', ''),
+    ('Hole', 'built, panel v2', ''), ('Boolean', 'built, panel v2', 'B'), ('Split', 'built, panel v2', 'X'), ('Shell', 'disabled, coming later', ''), ('Pattern', 'built, panel v2', ''),
 ]
 leg_html = ''.join(f'<tr><td style="padding:3px 14px 3px 0;color:var(--txt);font-weight:600">{n}</td><td style="padding:3px 14px 3px 0;color:var(--dim)">{st}</td>'
                    f'<td style="padding:3px 0;color:var(--dim)">{kb}</td></tr>' for n, st, kb in leg_rows)
@@ -421,18 +421,18 @@ arr = line3((-28, -26, 26), (32, -26, 26), S8, C8, OR, 2.2, arrow=False)
 dl = at((-18, -26, 26), S8, C8)
 pbody = (
     '<div class="blk">Objects</div>' + pick('Body 2', TQ)
-    + '<div class="row" style="margin-top:8px">Direction<div class="dirc">' + seg(['X axis ▾'], 'X axis ▾') + '<div class="flip">⇅</div></div></div>'
+    + '<div class="row" style="margin-top:8px">Direction<div class="dirc">' + seg(['X', 'Y', 'Z'], 'X') + '<div class="flip">⇅</div></div></div>'
     + frow('Count', '4', True)
     + '<div class="row">Distance' + seg(['Spacing', 'Total'], 'Spacing') + '</div>'
     + frow('Spacing', '20.00 mm')
     + '<div class="row">Result' + seg(['Join', 'New bodies'], 'Join') + '</div>'
-    + '<div class="res">Copies <b>3</b> · all inside the plate<br>Overlapping copies are joined to the plate.</div>')
+    + '<div class="res">Copies <b>3</b> · Span <b>60.00 mm</b><br>Overlapping copies fuse; disjoint Join forms a compound body.</div>')
 f8 = pg(grid(S8, C8), seed, ghosts, arr,
         label_c(int(dl[0]) - 8, int(dl[1]) - 50, '<span style="color:#ff8a3d;font-weight:700">20.00 mm</span> × 3'),
         panel('Part 1', 'Linear pattern 1', pbody),
         *shell2('Bracket · Part · <b>Linear pattern</b> · Body 2 × 4 along X', rail_part(on='Pattern'), None,
-                note(116, 495, 1, 'v1 patterns <b>bodies</b>. Patterning a feature (for example a Hole) needs the feature to be replayed per copy: a later step, listed as an open question.', 255),
-                note(900, 200, 2, 'Seed is solid; the three copies are dashed turquoise ghosts. Count and Spacing update the ghosts live. A second direction can be added later.', 245),
+                note(116, 495, 1, 'v1 patterns <b>bodies</b> (Objects picker; Join fuses overlaps, disjoint Join warns about a compound body; New bodies makes <code>&lt;id&gt;.1..N</code>). Patterning a feature stays a later step.', 255),
+                note(900, 200, 2, 'Pick <b>X | Y | Z</b> or click a straight 3D edge (chip replaces X/Y/Z with × clear) and ⇅ Flip. Up to 20 copies preview live in turquoise; double-click <b>Pattern N</b> to re-edit.', 250),
                 note(900, 350, 3, '<b>Circular pattern</b> has Axis, Count and Angle (Full or Total) instead of Direction and Spacing. <b>Mirror</b> has a plane and Keep original.', 250)))
 FRAMES['solid-08-linear-pattern'] = f8
 

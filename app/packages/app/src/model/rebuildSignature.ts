@@ -1,7 +1,10 @@
 import { getComponentNode, type Feature, type ProjectDocument } from '@3da/core';
 
 function modifierFeatureSignature(
-  feature: Extract<Feature, { readonly kind: 'boolean' | 'split' | 'hole' | 'fillet' }>,
+  feature: Extract<
+    Feature,
+    { readonly kind: 'boolean' | 'split' | 'hole' | 'fillet' | 'linear-pattern' }
+  >,
 ) {
   if (feature.kind === 'boolean') {
     return {
@@ -41,6 +44,19 @@ function modifierFeatureSignature(
       countersinkAngleDeg: feature.countersinkAngleDeg ?? null,
     };
   }
+  if (feature.kind === 'linear-pattern') {
+    return {
+      id: feature.id,
+      kind: feature.kind,
+      suppressed: feature.suppressed,
+      bodyId: feature.bodyId,
+      direction: feature.direction,
+      count: feature.count,
+      distanceMode: feature.distanceMode,
+      distanceMm: feature.distanceMm,
+      result: feature.result,
+    };
+  }
   return {
     id: feature.id,
     kind: feature.kind,
@@ -72,7 +88,8 @@ function featureSignature(feature: Feature) {
     feature.kind === 'boolean' ||
     feature.kind === 'split' ||
     feature.kind === 'hole' ||
-    feature.kind === 'fillet'
+    feature.kind === 'fillet' ||
+    feature.kind === 'linear-pattern'
   ) {
     return modifierFeatureSignature(feature);
   }

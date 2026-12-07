@@ -111,6 +111,7 @@ export type AppActionId =
   | 'tool.chamfer'
   | 'tool.move'
   | 'tool.split'
+  | 'tool.pattern'
   | 'tool.offset'
   | 'tool.hatch'
   | 'tool.strokeOutline'

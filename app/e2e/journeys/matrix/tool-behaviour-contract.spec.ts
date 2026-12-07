@@ -125,6 +125,18 @@ const PART_TOOLS: readonly PartTool[] = [
     cells: { 'live-preview': 'built', 'apply-closes-select': 'built', 'esc-cancels': 'built' },
   },
   {
+    id: 'pattern',
+    setup: 'box',
+    panel: 'pattern-panel',
+    apply: 'pattern-apply',
+    timelineRow: 'Pattern 1',
+    open: async ({ page }) => {
+      await page.getByTestId('rail-part-pattern').click();
+      await expect(page.getByTestId('pattern-apply')).toBeEnabled({ timeout: 60_000 });
+    },
+    cells: { 'live-preview': 'built', 'apply-closes-select': 'built', 'esc-cancels': 'built' },
+  },
+  {
     id: 'boolean',
     setup: 'two-boxes',
     panel: 'boolean-panel',

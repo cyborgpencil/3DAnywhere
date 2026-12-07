@@ -40,7 +40,7 @@ describe('PART_FEATURE_MANIFESTS and buildPartRailActions (R1, R4, R6)', () => {
       'Boolean: needs two bodies',
       'Split body: needs a body',
       'Shell: coming later',
-      'Pattern: coming later',
+      'Linear pattern: needs a body',
     ]);
 
     const onSplit = vi.fn();
@@ -52,6 +52,7 @@ describe('PART_FEATURE_MANIFESTS and buildPartRailActions (R1, R4, R6)', () => {
       hole: { enabled: true, active: false, onTap: () => undefined },
       boolean: { enabled: true, active: false, onTap: () => undefined },
       split: { enabled: true, active: true, onTap: onSplit },
+      pattern: { enabled: true, active: false, onTap: () => undefined },
     });
     expect(
       enabledActions.map((a) => ({
@@ -91,37 +92,37 @@ describe('PART_FEATURE_MANIFESTS and buildPartRailActions (R1, R4, R6)', () => {
       {
         id: 'pattern',
         label: 'Pattern',
-        tooltipLabel: undefined,
+        tooltipLabel: 'Linear pattern',
         shortcut: undefined,
         active: false,
       },
     ]);
   });
 
-  it('activates Pattern from a manifest entry without modifying LeftRail (R6)', () => {
-    const onPattern = vi.fn();
+  it('allows overriding Part rail descriptors via custom manifests list (R6)', () => {
+    const onShell = vi.fn();
     const manifests = [
       ...PART_FEATURE_MANIFESTS,
       {
-        id: 'part.pattern',
-        actionId: 'tool.boolean' as const,
-        railId: 'pattern',
-        label: 'Pattern',
+        id: 'part.shell',
+        actionId: 'tool.leave' as const,
+        railId: 'shell',
+        label: 'Shell',
         modes: ['model' as const],
-        rail: { group: 'left-part' as const, icon: 'pattern', order: 90 },
-        disabledReason: 'Pattern: needs a body',
+        rail: { group: 'left-part' as const, icon: 'shell' as const, order: 80 },
+        disabledReason: 'Shell: needs a body',
       },
     ];
     const actions = buildPartRailActions(
-      { pattern: { enabled: true, active: false, onTap: onPattern } },
+      { shell: { enabled: true, active: false, onTap: onShell } },
       manifests,
       PART_PLANNED_RAIL_ENTRIES,
     );
-    const pattern = actions.find((a) => a.id === 'pattern');
-    expect(pattern?.enabled).toBe(true);
-    expect(pattern?.disabledReason).toBe('Pattern: needs a body');
-    pattern?.onTap?.();
-    expect(onPattern).toHaveBeenCalledTimes(1);
+    const shell = actions.find((a) => a.id === 'shell');
+    expect(shell?.enabled).toBe(true);
+    expect(shell?.disabledReason).toBe('Shell: needs a body');
+    shell?.onTap?.();
+    expect(onShell).toHaveBeenCalledTimes(1);
   });
 
   it('keeps COMMAND_CATALOG Part tool labels and shortcuts aligned with PART_FEATURE_MANIFESTS', () => {

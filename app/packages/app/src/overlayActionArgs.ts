@@ -10,6 +10,8 @@ import type { ArtworkSessions } from './machine/artworkSessions';
 import type { ProjectImageSessions } from './images/useProjectImageSessions';
 import { buildSplitActionBindings } from './split/splitWiring';
 import type { SplitSession } from './split/useSplitSession';
+import { buildPatternActionBindings } from './pattern/patternWiring';
+import type { PatternSession } from './pattern/usePatternSession';
 import type { OutlinerWorkspace } from './outliner/useOutliner';
 import type { AppRuntime } from './runtime';
 import { runDesktopAction, type DesktopEditContext } from './desktopActions';
@@ -28,12 +30,14 @@ function partToolOverlayHandlers(
   pad: ReturnType<typeof useNumberPadControls>,
   move: MoveSession,
   split: SplitSession,
+  pattern: PatternSession | undefined,
   setOpenMenu: ReturnType<typeof useUiOverlayState>['setOpenMenu'],
 ) {
   const clearTransient = () => {
     pad.clearPad();
     move.cancel();
     split.cancelSplit();
+    pattern?.cancelPattern();
     setOpenMenu('none');
   };
   return {
@@ -109,7 +113,7 @@ function imageOverlayCommandProps(input: OverlayActionInput) {
 }
 
 function overlayCommandHandlers(input: OverlayActionInput, desktop: DesktopEditContext) {
-  const { modelUi, outliner, uiState, pad, step2, aux, move, split } = input;
+  const { modelUi, outliner, uiState, pad, step2, aux, move, split, pattern } = input;
   return {
     applyEditDimension: () => {
       pad.flushPad();
@@ -119,9 +123,10 @@ function overlayCommandHandlers(input: OverlayActionInput, desktop: DesktopEditC
       pad.clearPad();
       step2.cancelEditDimension();
     },
-    ...partToolOverlayHandlers(modelUi, pad, move, split, uiState.setOpenMenu),
+    ...partToolOverlayHandlers(modelUi, pad, move, split, pattern, uiState.setOpenMenu),
     ...buildMoveActionBindings(modelUi, pad, uiState.setOpenMenu, move),
     ...buildSplitActionBindings(split, pad, uiState.setOpenMenu),
+    ...(pattern ? buildPatternActionBindings(pattern, pad, uiState.setOpenMenu) : {}),
     onCloseOutliner: outliner.close,
     onExportProject: input.onExportProject,
     onExtrudeTap: input.onExtrudeShortcut,
@@ -196,6 +201,7 @@ type OverlayActionInput = {
   readonly isPartMode?: boolean | undefined;
   readonly move: MoveSession;
   readonly split: SplitSession;
+  readonly pattern?: PatternSession | undefined;
   readonly artwork?: ArtworkSessions | undefined;
   readonly projectImages?: ProjectImageSessions | undefined;
   readonly machineExportOpen?: boolean | undefined;
@@ -214,6 +220,7 @@ function buildDesktopEditContext(input: OverlayActionInput): DesktopEditContext 
       !modelUi.holeOpen &&
       !modelUi.booleanSession.open &&
       !input.split.open &&
+      !input.pattern?.open &&
       !modelUi.fillet.draft,
     toolBusy: activeTool !== null,
     solids: modelUi.solids,

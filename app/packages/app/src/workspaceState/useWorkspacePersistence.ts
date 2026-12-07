@@ -17,6 +17,7 @@ function useCurrentWorkspace(deps: WorkspacePersistenceDeps): ProjectWorkspace {
     modelUi,
     outliner,
     split,
+    pattern,
     move,
     artwork,
     projectImages,
@@ -26,7 +27,7 @@ function useCurrentWorkspace(deps: WorkspacePersistenceDeps): ProjectWorkspace {
   } = deps;
   const modeView = useSyncExternalStore(runtime.modeView.subscribe, runtime.modeView.getSnapshot);
   const capturedPanel = captureToolPanel(
-    toolPanelAdaptersFor({ modelUi, split, move, artwork, projectImages }),
+    toolPanelAdaptersFor({ modelUi, split, pattern, move, artwork, projectImages }),
   );
   const toolPanel =
     capturedPanel ??
@@ -66,7 +67,7 @@ export function useWorkspacePersistence(
   rt: WorkspacePersistenceDeps['rt'],
   ws: Pick<
     WorkspacePersistenceDeps,
-    'modelUi' | 'outliner' | 'split' | 'move' | 'artwork' | 'projectImages' | 'uiMode'
+    'modelUi' | 'outliner' | 'split' | 'pattern' | 'move' | 'artwork' | 'projectImages' | 'uiMode'
   > & { readonly machineExport: { readonly open: boolean } },
   ui: Pick<WorkspacePersistenceDeps, 'openMenu' | 'setOpenMenu'> & {
     readonly handlers: { readonly requestLeaveOrSwitch: (toolId: string | null) => void };
@@ -79,6 +80,7 @@ export function useWorkspacePersistence(
     modelUi: ws.modelUi,
     outliner: ws.outliner,
     split: ws.split,
+    pattern: ws.pattern,
     move: ws.move,
     artwork: ws.artwork,
     projectImages: ws.projectImages,

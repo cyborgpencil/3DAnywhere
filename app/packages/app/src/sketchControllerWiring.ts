@@ -21,6 +21,7 @@ import { buildModelNumberPadBridges } from './model/composeModelScreen';
 import { useSketchToolHandlers } from './sketchToolHandlers';
 import { useMoveChromeSync } from './move/moveWiring';
 import type { SplitSession } from './split/useSplitSession';
+import type { PatternSession } from './pattern/usePatternSession';
 import type { ArtworkSessions } from './machine/artworkSessions';
 import type { ProjectImageSessions } from './images/useProjectImageSessions';
 import { buildSketchViewportModel } from './sketchViewModel';
@@ -53,10 +54,12 @@ export function dialogScopeKeyFor(
   activeToolId: string | null,
   artworkScopeKey: string | null = null,
   imageScopeKey: string | null = null,
+  patternOpen = false,
 ): string {
   if (modelUi.extrudeOpen) return 'extrude';
   if (modelUi.revolveOpen) return 'revolve';
   if (splitOpen) return 'split';
+  if (patternOpen) return 'pattern';
   if (modelUi.holeOpen) return 'hole';
   if (modelUi.fillet.draft) return `fillet:${modelUi.fillet.draft.mode}`;
   if (modelUi.moveGizmo.open || moveOpen) return 'move';
@@ -392,6 +395,17 @@ export function useBackNavFor(deps: {
   return { backNav, blockedPromptOpen };
 }
 
+function useEditDimBridge(step2: ReturnType<typeof useStep2Controller>): CustomNumberPadBridge {
+  return useMemo(
+    () => ({
+      isActive: step2.isEditingDimension,
+      getSpec: step2.getEditDimFieldSpec,
+      applyValue: step2.updateEditDimFieldValue,
+    }),
+    [step2],
+  );
+}
+
 export function useUiBridgesAndBackNav(deps: {
   readonly runtime: AppRuntime;
   readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
@@ -401,19 +415,13 @@ export function useUiBridgesAndBackNav(deps: {
   readonly modelUi: ModelWorkspace;
   readonly move: MoveSession;
   readonly split: SplitSession;
+  readonly pattern?: PatternSession | undefined;
   readonly artwork: ArtworkSessions;
   readonly projectImages: ProjectImageSessions;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly uiState: ReturnType<typeof useUiOverlayState>;
 }) {
-  const dimBridge = useMemo<CustomNumberPadBridge>(
-    () => ({
-      isActive: deps.step2.isEditingDimension,
-      getSpec: deps.step2.getEditDimFieldSpec,
-      applyValue: deps.step2.updateEditDimFieldValue,
-    }),
-    [deps.step2],
-  );
+  const dimBridge = useEditDimBridge(deps.step2);
   const modelBridges = useMemo(
     () => buildModelNumberPadBridges(deps.modelUi, deps.runtime),
     [deps.modelUi, deps.runtime],
@@ -427,6 +435,7 @@ export function useUiBridgesAndBackNav(deps: {
     deps.rt.toolSnapshot.activeToolId,
     deps.artwork.activeScopeKey,
     deps.projectImages.scopeKey,
+    Boolean(deps.pattern?.open),
   );
   const pad = useNumberPadControls(
     deps.runtime,
@@ -436,6 +445,7 @@ export function useUiBridgesAndBackNav(deps: {
       ...modelBridges,
       deps.move.bridge,
       deps.split.bridge,
+      ...(deps.pattern ? [deps.pattern.bridge] : []),
       ...deps.artwork.bridges,
       deps.projectImages.bridge,
     ],
@@ -445,7 +455,11 @@ export function useUiBridgesAndBackNav(deps: {
     deps.modelUi.bindMoveFieldOpener(pad.openField);
   }, [deps.modelUi, pad]);
   useMoveChromeSync(
-    deps.move.open || deps.split.open || deps.artwork.anyOpen || deps.projectImages.anyOpen,
+    deps.move.open ||
+      deps.split.open ||
+      Boolean(deps.pattern?.open) ||
+      deps.artwork.anyOpen ||
+      deps.projectImages.anyOpen,
     deps.uiState.setOpenMenu,
     pad.clearPad,
   );

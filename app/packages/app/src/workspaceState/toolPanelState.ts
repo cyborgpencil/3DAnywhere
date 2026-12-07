@@ -6,6 +6,7 @@ import {
   type Feature,
   type FilletFeature,
   type HoleFeature,
+  type LinearPatternFeature,
   type NodeId,
   type RevolveFeature,
   type SplitFeature,
@@ -16,6 +17,7 @@ import type { BooleanSession } from '../boolean/useBooleanSession';
 import type { FilletSession } from '../fillet/useFilletSession';
 import type { HoleSession } from '../hole/useHoleSession';
 import type { ExtrudeSession } from '../model/useExtrudeSession';
+import type { PatternSession } from '../pattern/usePatternSession';
 import type { RevolveSession } from '../revolve/useRevolveSession';
 import type { SplitSession } from '../split/useSplitSession';
 
@@ -33,6 +35,7 @@ export type ToolPanelSessions = {
   readonly fillet: Pick<FilletSession, 'draft' | 'editingFeatureId' | 'openFillet' | 'updateDraft'>;
   readonly booleanSession: Pick<BooleanSession, 'open' | 'editingFeatureId' | 'openBoolean'>;
   readonly split: Pick<SplitSession, 'open' | 'editingFeatureId' | 'openSplit'>;
+  readonly pattern?: Pick<PatternSession, 'open' | 'editingFeatureId' | 'openPattern'> | undefined;
 };
 
 /**
@@ -163,6 +166,8 @@ const isHole = (feature: Feature): feature is HoleFeature => feature.kind === 'h
 const isFillet = (feature: Feature): feature is FilletFeature => feature.kind === 'fillet';
 const isBoolean = (feature: Feature): feature is BooleanFeature => feature.kind === 'boolean';
 const isSplit = (feature: Feature): feature is SplitFeature => feature.kind === 'split';
+const isPattern = (feature: Feature): feature is LinearPatternFeature =>
+  feature.kind === 'linear-pattern';
 
 /** The adapters for every Part tool panel, in the order they are checked. */
 export function buildToolPanelAdapters(sessions: ToolPanelSessions): readonly ToolPanelAdapter[] {
@@ -219,6 +224,18 @@ export function buildToolPanelAdapters(sessions: ToolPanelSessions): readonly To
         sessions.split.openSplit(feature);
       },
     }),
+    ...(sessions.pattern
+      ? [
+          openAdapter({
+            tool: 'pattern',
+            session: sessions.pattern,
+            isFeature: isPattern,
+            open: (feature) => {
+              sessions.pattern?.openPattern(feature);
+            },
+          }),
+        ]
+      : []),
   ];
 }
 

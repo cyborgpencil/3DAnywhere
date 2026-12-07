@@ -153,6 +153,49 @@ function validateFilletFeature(raw: Record<string, unknown>): void {
   }
 }
 
+function isValidPatternDirection(direction: unknown): boolean {
+  if (!isRecord(direction)) return false;
+  if (direction.kind === 'base') {
+    return (
+      (direction.axis === 'x' || direction.axis === 'y' || direction.axis === 'z') &&
+      (direction.flip === undefined || typeof direction.flip === 'boolean')
+    );
+  }
+  if (direction.kind === 'vector') {
+    const v = direction.dir;
+    if (!isRecord(v)) return false;
+    const okVec =
+      typeof v.x === 'number' &&
+      Number.isFinite(v.x) &&
+      typeof v.y === 'number' &&
+      Number.isFinite(v.y) &&
+      typeof v.z === 'number' &&
+      Number.isFinite(v.z) &&
+      Math.hypot(v.x, v.y, v.z) > 1e-9;
+    return okVec && (direction.label === undefined || typeof direction.label === 'string');
+  }
+  return false;
+}
+
+function validateLinearPatternFeature(raw: Record<string, unknown>): void {
+  const validBody = isNonEmptyString(raw.bodyId);
+  const validDir = isValidPatternDirection(raw.direction);
+  const validCount =
+    typeof raw.count === 'number' &&
+    Number.isInteger(raw.count) &&
+    raw.count >= 2 &&
+    raw.count <= 200;
+  const validMode = raw.distanceMode === 'spacing' || raw.distanceMode === 'total';
+  const validDist = isPositiveFinite(raw.distanceMm);
+  const validResult = raw.result === 'join' || raw.result === 'new-bodies';
+  if (!validBody || !validDir || !validCount || !validMode || !validDist || !validResult) {
+    throw new ImportSafetyError(
+      'corrupt',
+      'The project document contains an invalid linear pattern feature.',
+    );
+  }
+}
+
 function validateComponentFeatures(document: ProjectDocument): void {
   for (const node of Object.values(document.nodes)) {
     if (!isRecord(node) || node.kind !== 'component') continue;
@@ -173,6 +216,8 @@ function validateComponentFeatures(document: ProjectDocument): void {
         validateSplitFeature(feature);
       } else if (feature.kind === 'fillet') {
         validateFilletFeature(feature);
+      } else if (feature.kind === 'linear-pattern') {
+        validateLinearPatternFeature(feature);
       }
     }
   }
