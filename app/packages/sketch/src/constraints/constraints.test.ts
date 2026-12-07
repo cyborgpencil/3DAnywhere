@@ -161,4 +161,49 @@ describe('constraints rules, icons, picking, and dimension placement', () => {
     expect(pickSketchEntity(sketch, { x: 0, y: 0 }, scale).entityId).toBe('p1');
     expect(pickSketchEntity(sketch, { x: 0.5, y: 0.5 }, scale).entityId).toBe('p1');
   });
+
+  it('offsets a vertical glyph clear of a 0.250 in dimension label', () => {
+    const lengthMm = 0.25 * 25.4;
+    const sketch: SketchNode = {
+      id: 'sk-short',
+      kind: 'sketch',
+      name: 'Sketch 1',
+      parentId: 'comp-1',
+      visible: true,
+      locked: false,
+      planeId: 'pl-xy',
+      entities: {
+        p1: { id: 'p1', kind: 'point', xMm: 0, yMm: 0, construction: false },
+        p2: { id: 'p2', kind: 'point', xMm: 0, yMm: lengthMm, construction: false },
+        l1: { id: 'l1', kind: 'line', startPointId: 'p1', endPointId: 'p2', construction: false },
+      },
+      dimensions: {
+        d1: {
+          id: 'd1',
+          kind: 'length',
+          entityIds: ['l1'],
+          value: lengthMm,
+          locked: true,
+          reference: false,
+          labelOffsetMm: { x: 0, y: lengthMm / 2 },
+        },
+      },
+      constraints: { cv: { id: 'cv', kind: 'vertical', entityIds: ['l1'] } },
+    };
+    const scale = 4;
+    const glyph = computeConstraintIconPlacements(sketch, scale)[0];
+    const dim = sketch.dimensions.d1;
+    const geom = dim ? computeDimensionGeometry(sketch, dim) : null;
+    if (!glyph || !geom) throw new Error('expected a glyph and a dimension label');
+    const lx = geom.labelPosMm.x * scale;
+    const ly = -geom.labelPosMm.y * scale;
+    const gx = glyph.anchorMm.x * scale + glyph.offsetPx.x;
+    const gy = -glyph.anchorMm.y * scale + glyph.offsetPx.y;
+    const rawX = glyph.anchorMm.x * scale - 16;
+    const rawY = -glyph.anchorMm.y * scale;
+    const overlaps = (x: number, y: number): boolean =>
+      Math.abs(x - lx) < 54 && Math.abs(y - ly) < 30;
+    expect(overlaps(rawX, rawY)).toBe(true);
+    expect(overlaps(gx, gy)).toBe(false);
+  });
 });

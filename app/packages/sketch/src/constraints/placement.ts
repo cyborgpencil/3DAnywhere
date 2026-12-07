@@ -8,6 +8,7 @@ import type {
 } from '@3da/core';
 import { computeThreePointArc } from '../geometry/arcMath';
 import { projectPointOntoInfiniteLine } from '../geometry/picking';
+import { computeDimensionGeometry } from '../dimensions/placement';
 import { midpointMm } from '../geometry/primitives';
 import { CONSTRAINT_GLYPH_BY_KIND, formatConstraintDescription } from './rules';
 
@@ -128,6 +129,72 @@ function computeBaseAnchorAndOffset(
   return fallback ? { anchorMm: fallback, offsetPx: { x: 14, y: -14 } } : null;
 }
 
+type ScreenPt = { readonly x: number; readonly y: number };
+
+/** Glyph box plus a "0.250" dimension label (value, padding, and lock). */
+const LABEL_CLEAR_X_PX = 54;
+const LABEL_CLEAR_Y_PX = 30;
+const GLYPH_GAP_PX = 22;
+
+function dimensionLabelScreens(sketch: SketchNode, scale: number): ScreenPt[] {
+  const labels: ScreenPt[] = [];
+  for (const dim of Object.values(sketch.dimensions)) {
+    const geom = computeDimensionGeometry(sketch, dim);
+    if (!geom) continue;
+    labels.push({ x: geom.labelPosMm.x * scale, y: -geom.labelPosMm.y * scale });
+  }
+  return labels;
+}
+
+function hitsLabel(x: number, y: number, label: ScreenPt): boolean {
+  return Math.abs(x - label.x) < LABEL_CLEAR_X_PX && Math.abs(y - label.y) < LABEL_CLEAR_Y_PX;
+}
+
+function awayFromLabel(
+  cx: number,
+  cy: number,
+  label: ScreenPt,
+  offX: number,
+  offY: number,
+): ScreenPt {
+  let dx = cx - label.x;
+  let dy = cy - label.y;
+  let len = Math.hypot(dx, dy);
+  if (len < 1) {
+    dx = offX || -1;
+    dy = offY;
+    len = Math.hypot(dx, dy) || 1;
+  }
+  return { x: (dx / len) * 12, y: (dy / len) * 12 };
+}
+
+function clearIconOffset(
+  basePxX: number,
+  basePxY: number,
+  offX: number,
+  offY: number,
+  labels: readonly ScreenPt[],
+  placed: readonly ScreenPt[],
+): ScreenPt {
+  let x = offX;
+  let y = offY;
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const cx = basePxX + x;
+    const cy = basePxY + y;
+    const label = labels.find((item) => hitsLabel(cx, cy, item));
+    const glyphHit = placed.some((item) => Math.hypot(item.x - cx, item.y - cy) < GLYPH_GAP_PX);
+    if (!label && !glyphHit) break;
+    if (label) {
+      const step = awayFromLabel(cx, cy, label, offX, offY);
+      x += step.x;
+      y += step.y;
+    } else {
+      x += 24;
+    }
+  }
+  return { x, y };
+}
+
 /** Computes de-overlapped canvas placements for all geometric constraints in a sketch. */
 export function computeConstraintIconPlacements(
   sketch: SketchNode | null,
@@ -137,7 +204,8 @@ export function computeConstraintIconPlacements(
     return [];
   }
   const scale = Math.max(viewScalePxPerMm, 1e-6);
-  const placedScreen: { readonly x: number; readonly y: number }[] = [];
+  const labels = dimensionLabelScreens(sketch, scale);
+  const placedScreen: ScreenPt[] = [];
   const results: ConstraintIconPlacement[] = [];
 
   for (const constraint of Object.values(sketch.constraints)) {
@@ -145,30 +213,24 @@ export function computeConstraintIconPlacements(
     if (!base) {
       continue;
     }
-    let offX = base.offsetPx.x;
-    const offY = base.offsetPx.y;
     const basePxX = base.anchorMm.x * scale;
     const basePxY = -base.anchorMm.y * scale;
-
-    // Shift colliding icons along a deterministic horizontal step so every icon stays tappable.
-    for (let attempt = 0; attempt < 8; attempt += 1) {
-      const cx = basePxX + offX;
-      const cy = basePxY + offY;
-      const overlaps = placedScreen.some((p) => Math.hypot(p.x - cx, p.y - cy) < 22);
-      if (!overlaps) {
-        break;
-      }
-      offX += 24;
-    }
-
-    placedScreen.push({ x: basePxX + offX, y: basePxY + offY });
+    const offset = clearIconOffset(
+      basePxX,
+      basePxY,
+      base.offsetPx.x,
+      base.offsetPx.y,
+      labels,
+      placedScreen,
+    );
+    placedScreen.push({ x: basePxX + offset.x, y: basePxY + offset.y });
     results.push({
       id: constraint.id,
       kind: constraint.kind,
       glyph: CONSTRAINT_GLYPH_BY_KIND[constraint.kind],
       description: formatConstraintDescription(sketch, constraint),
       anchorMm: base.anchorMm,
-      offsetPx: { x: offX, y: offY },
+      offsetPx: offset,
     });
   }
   return results;
