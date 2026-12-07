@@ -277,7 +277,7 @@
   position: absolute;
   left: var(--popup-left);
   top: 72px;
-  max-height: 274px;
+  max-height: calc(100% - 72px - var(--bottom-clear) - 8px);
   z-index: 20;
 }
 
@@ -285,7 +285,7 @@
   .pop {
     top: calc(62px * var(--shell-scale, 1));
     width: 264px;
-    max-height: 286px;
+    max-height: calc(100% - 62px * var(--shell-scale, 1) - var(--bottom-clear) - 8px);
     transform: scale(var(--shell-scale, 1));
     transform-origin: top left;
   }
@@ -294,7 +294,7 @@
 @media (max-height: 670px) {
   .pop {
     top: 52px;
-    max-height: 284px;
+    max-height: calc(100% - 52px - var(--bottom-clear) - 8px);
   }
 }
 
