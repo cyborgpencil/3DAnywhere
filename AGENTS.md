@@ -13,13 +13,13 @@ Local machine names, paths and accounts live in `AGENTS.local.md` (git-ignored).
 
 **Rule: before coding, read the docs in this table that match your task, and name them in the PR ("Docs read:" line).** If a doc contradicts this file, this file wins for rules and decisions; fix the other doc in the same PR.
 
-| Doc | Read it when |
-| --- | --- |
-| `design/DESIGN.md` | any UI, tool, dialog or look change (§4 desktop spec, §8 tools, §15 decided and open questions) |
-| `design/README.md` | before building any screen: find its frame, its status and the "Frames to redraw" list |
-| `ARCHITECTURE.md` | any code change (layers §4, boundaries §9, budgets §16, open questions and decided guesses §18, performance plan §19) |
-| `TESTING.md` and `TEST-COVERAGE.md` | before writing or removing a test (policy; the list and the only place test counts are stated) |
-| `DEV-WORKFLOW.md` | branches, PRs, CI, landing, agents and tools |
+| Doc                                 | Read it when                                                                                                          |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `design/DESIGN.md`                  | any UI, tool, dialog or look change (§4 desktop spec, §8 tools, §15 decided and open questions)                       |
+| `design/README.md`                  | before building any screen: find its frame, its status and the "Frames to redraw" list                                |
+| `ARCHITECTURE.md`                   | any code change (layers §4, boundaries §9, budgets §16, open questions and decided guesses §18, performance plan §19) |
+| `TESTING.md` and `TEST-COVERAGE.md` | before writing or removing a test (policy; the list and the only place test counts are stated)                        |
+| `DEV-WORKFLOW.md`                   | branches, PRs, CI, landing, agents and tools                                                                          |
 
 **Rule: owner instructions and live documents (owner, 2026-12-04).**
 
@@ -99,28 +99,28 @@ The app must stay fast with large models, animation and CAM. Performance is a re
 
 - **Branches:** `feat/<design-folder>-<topic>`, `fix/`, `chore/`, `docs/`, `test/`. One topic per branch, one commit per PR on `main`. Commit subject: short, imperative, conventional prefix. No task or ticket ids in commits, PRs or docs.
 - **Landing method (never GitHub's merge button, never `gh pr merge`):** one commit with the GitHub no-reply author and committer (squash a branch with `git commit-tree`), fast-forward `main`, privacy scan, normal `git push origin main` (never forced), then delete the branch. Details: `DEV-WORKFLOW.md` §5.
-- **Ship Loop (who may land and deploy; owner, 2026-12-04):** the **Ship Loop** is the continuous cycle build → tests and gates → land → deploy → live checks (including offline) → roll back on failure (owner, 2026-12-05). In it, the project agent **lands and deploys its own PRs without asking** once every gate passes: CI green on the exact PR head, privacy scan with 0 hits, bundle caps, tests, and screenshots matched to the cited design frames. After deploying it checks the live site (headers, `crossOriginIsolated`, an offline reload, the changed screens); if a check fails it **rolls back to the last good deploy** and reports. **Every landed PR is deployed right away** (owner, 2026-12-04, until the owner changes it), with the live checks and rollback above. Then it updates the PR's row in the 3DA Tracker (§7: advance or close it), and the owner gets a short summary of what landed. **PRs from anyone else (outside contributors, other tools) go through the same gates and are landed and deployed the same way, with no owner gate (owner, 2026-12-05).** Never land anything that fails a gate.
+- **Ship Loop (who may land and deploy; owner, 2026-12-04):** the **Ship Loop** is the continuous cycle build → tests and gates → land → deploy → live checks (including offline) → fix forward (or roll back only if live site broken) (owner, 2026-12-05). In it, the project agent **lands and deploys its own PRs without asking** once every gate passes: CI green on the exact PR head, privacy scan with 0 hits, bundle caps, tests, and screenshots matched to the cited design frames. After deploying it checks the live site (headers, `crossOriginIsolated`, an offline reload, changed screens, plus full Playwright/frame-check/perf for code PRs); if the live site is broken it **rolls back to the last good deploy** and reports. **Every landed PR is deployed right away** (owner, 2026-12-04, until the owner changes it), with the live checks and rollback rule above. Then it updates the PR's row in the 3DA Tracker (§7: advance or close it), and the owner gets a short summary of what landed. **PRs from anyone else (outside contributors, other tools) go through the same gates and are landed and deployed the same way, with no owner gate (owner, 2026-12-05).** Never land anything that fails a gate.
 - **Privacy (public repo):** never commit machine names, IPs, local paths, machine or account ids, usernames, emails, quota or plan details, bot names, family names, or anything about a private device. Generic tech specs (for example 2256 × 2504 inner screen, 2560 × 1600 desktop) are fine. The scan covers file content, file names, commit messages (no trailers, no co-author lines) and PR titles and bodies. Cloud agents must not add co-author trailers.
 - **PR body:** what and why; **Docs read:**; design frame(s) or "guess:"; tests added; desktop screenshots (1280 × 720) beside the frame; guesses and open questions touched; docs updated.
-- **Gates (all must pass):** CI green (`npm run check` and `npm run test:e2e` in `app/`), bundle under the cap, **privacy scan clean** (CI job `privacy`: commit messages, PR text, file names and added file content), **licence check clean** (CI job `licenses`: lockfile against the allow-list, copyleft and unknown fail), desktop proof attached, frame check done. Both CI jobs run on every PR; branch protection stays off because the landing method (`DEV-WORKFLOW.md` §5) pushes `main` directly. The push starts its own CI run on `main`; it is watched after the deploy and a red run rolls production back (`DEV-WORKFLOW.md` §5).
+- **Gates (all must pass):** CI green (`npm run check` and `npm run test:e2e` in `app/`), bundle under the cap, **privacy scan clean** (CI job `privacy`: commit messages, PR text, file names and added file content), **licence check clean** (CI job `licenses`: lockfile against the allow-list, copyleft and unknown fail), desktop proof attached, frame check done. Both CI jobs run on every PR; branch protection stays off because the landing method (`DEV-WORKFLOW.md` §5) pushes `main` directly. The push starts its own CI run on `main`; it is watched after the deploy, and a red or failed-to-start `main` run **holds new lands** and fixes forward or re-runs CI rather than rolling production back (roll back only if the live site is broken; `DEV-WORKFLOW.md` §5).
 - **Tests:** tests first; every tool has the test triple (`TESTING.md` §2). State test counts only in `TEST-COVERAGE.md`.
 - **Stop rules:** stop and record the blocker if CI is red, the privacy scan or licence check finds anything, or the bundle cap is exceeded. Never disable a lint rule to get past it.
 
 ## 7. Folders and files
 
-| Path | What it is for |
-| --- | --- |
-| `AGENTS.md` | This file: scope, order, rules, decisions, open questions. |
-| `AGENTS.local.md` | Local-only machine details. Git-ignored. |
-| `ARCHITECTURE.md` | Code architecture, budgets (§16), open questions and decided guesses (§18), performance architecture and plan (§19). |
-| `DEV-WORKFLOW.md` | Agents and models, quota check, branch and PR flow, landing, CI and deploy, build order. |
-| `TESTING.md`, `TEST-COVERAGE.md` | Test policy and CI gates; the hand-kept list of every test and its count. |
-| `design/DESIGN.md` | Design and UX spec: look, layout, desktop spec (§4), tools, planned screens, decided and open questions (§15). |
-| `design/README.md` | Feature folders, frame registry with status, frames to redraw, how to re-render. |
-| `design/<feature>/mockups/` | Frame sources (HTML plus generator). One folder per feature area; PNGs are git-ignored. |
-| `design/mockup-kit/` | Shared render code (`render_v2.py`, `view_cube_kit.py`, `desktop_kit.py`). |
-| `app/` | Code and configs (`packages/`, `e2e/`, `tools/`, `public/`). |
-| `.github/` | CI workflow and the PR template. |
+| Path                             | What it is for                                                                                                       |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `AGENTS.md`                      | This file: scope, order, rules, decisions, open questions.                                                           |
+| `AGENTS.local.md`                | Local-only machine details. Git-ignored.                                                                             |
+| `ARCHITECTURE.md`                | Code architecture, budgets (§16), open questions and decided guesses (§18), performance architecture and plan (§19). |
+| `DEV-WORKFLOW.md`                | Agents and models, quota check, branch and PR flow, landing, CI and deploy, build order.                             |
+| `TESTING.md`, `TEST-COVERAGE.md` | Test policy and CI gates; the hand-kept list of every test and its count.                                            |
+| `design/DESIGN.md`               | Design and UX spec: look, layout, desktop spec (§4), tools, planned screens, decided and open questions (§15).       |
+| `design/README.md`               | Feature folders, frame registry with status, frames to redraw, how to re-render.                                     |
+| `design/<feature>/mockups/`      | Frame sources (HTML plus generator). One folder per feature area; PNGs are git-ignored.                              |
+| `design/mockup-kit/`             | Shared render code (`render_v2.py`, `view_cube_kit.py`, `desktop_kit.py`).                                           |
+| `app/`                           | Code and configs (`packages/`, `e2e/`, `tools/`, `public/`).                                                         |
+| `.github/`                       | CI workflow and the PR template.                                                                                     |
 
 - Replaced repo docs and frames are deleted in the same change (git history keeps earlier versions); no backup or copy files in the repo. Local scratch goes to the git-ignored `_superseded/<YYYY-MM-DD>/` and is cleaned up by the project agent once its work has landed.
 - **No changelog file** (owner, 2026-12-05): history lives in `git log`, the PR descriptions and the 3DA Tracker. Remove outdated wording everywhere in the same change.
