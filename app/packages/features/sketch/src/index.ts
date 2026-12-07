@@ -2,6 +2,9 @@ export { ARC_PARAMS } from './arc/params';
 export { ARC_TOOL_ID, createArcTool } from './arc/tool';
 export { CIRCLE_PARAMS } from './circle/params';
 export { CIRCLE_TOOL_ID, createCircleTool } from './circle/tool';
+export { ELLIPSE_PARAMS, type EllipseKindOption, type EllipseModeOption } from './ellipse/params';
+export { ELLIPSE_TOOL_DESCRIPTOR, ELLIPSE_TOOL_ID } from './ellipse/manifest';
+export { createEllipseTool } from './ellipse/tool';
 export { LINE_PARAMS, type LineTypeOption } from './line/params';
 export { LINE_TOOL_ID, createLineTool } from './line/tool';
 export {

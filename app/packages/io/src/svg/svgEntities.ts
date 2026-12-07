@@ -168,10 +168,32 @@ function addSpline(bag: BuildBag, rawPoints: readonly SvgPt[], closed: boolean):
   return true;
 }
 
+function addEllipse(
+  bag: BuildBag,
+  primitive: Extract<SketchPrimitive, { kind: 'ellipse' }>,
+): boolean {
+  if (!(primitive.minorRadiusMm > bag.joinMm) || !(primitive.majorRadiusMm > bag.joinMm)) {
+    return false;
+  }
+  const centerPointId = intern(bag, primitive.c);
+  bag.used.add(centerPointId);
+  bag.entities.push({
+    id: bag.ids(),
+    kind: 'ellipse',
+    centerPointId,
+    majorRadiusMm: primitive.majorRadiusMm,
+    minorRadiusMm: primitive.minorRadiusMm,
+    angleDeg: primitive.angleDeg,
+    construction: false,
+  });
+  return true;
+}
+
 function addPrimitive(bag: BuildBag, primitive: SketchPrimitive): boolean {
   if (primitive.kind === 'line') return addLine(bag, primitive.a, primitive.b);
   if (primitive.kind === 'circle') return addCircle(bag, primitive);
   if (primitive.kind === 'arc') return addArc(bag, primitive);
+  if (primitive.kind === 'ellipse') return addEllipse(bag, primitive);
   if (primitive.kind === 'spline') return addSpline(bag, primitive.points, primitive.closed);
   return addPoly(bag, primitive.points, primitive.closed);
 }
@@ -194,13 +216,15 @@ function countEntities(entities: readonly SketchEntity[]): SvgImportCounts {
   let arcs = 0;
   let circles = 0;
   let splines = 0;
+  let ellipses = 0;
   for (const entity of entities) {
     if (entity.kind === 'line') lines += 1;
     else if (entity.kind === 'arc') arcs += 1;
     else if (entity.kind === 'circle') circles += 1;
     else if (entity.kind === 'spline') splines += 1;
+    else if (entity.kind === 'ellipse') ellipses += 1;
   }
-  return { total: entities.length, lines, arcs, circles, splines, ellipses: 0 };
+  return { total: entities.length, lines, arcs, circles, splines, ellipses };
 }
 
 /** One undo step: merge endpoints, then add points and edges to the active or a new XY sketch. */

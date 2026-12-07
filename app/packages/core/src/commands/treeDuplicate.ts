@@ -73,7 +73,7 @@ function cloneEntity(entity: SketchEntity, idMap: ReadonlyMap<NodeId, NodeId>): 
       endPointId: remap(entity.endPointId, idMap),
     };
   }
-  if (entity.kind === 'circle') {
+  if (entity.kind === 'circle' || entity.kind === 'ellipse') {
     return { ...entity, id, centerPointId: remap(entity.centerPointId, idMap) };
   }
   if (entity.kind === 'arc') {

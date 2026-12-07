@@ -181,6 +181,55 @@ export function splinePiece(
   return { dashed, points: boundsPts, markup: `<path d="${segs.join(' ')}"/>` };
 }
 
+function ellipsePiece(
+  svgC: SvgPt,
+  majorRadiusMm: number,
+  minorRadiusMm: number,
+  sketchAngleDeg: number,
+  dashed: boolean,
+  unit: number,
+  curves: SvgExportCurves,
+): ExportPiece {
+  let a = Math.abs(majorRadiusMm);
+  let b = Math.abs(minorRadiusMm);
+  let deg = sketchAngleDeg;
+  if (b > a) {
+    [a, b] = [b, a];
+    deg += 90;
+  }
+  const mod = ((deg % 180) + 180) % 180;
+  const canonicalDeg = mod > 90 ? mod - 180 : mod;
+  const svgRad = (-canonicalDeg * Math.PI) / 180;
+  const cosR = Math.cos(svgRad);
+  const sinR = Math.sin(svgRad);
+  const pts: SvgPt[] = [];
+  for (let i = 0; i <= CIRCLE_POLYLINE_STEPS; i += 1) {
+    const t = (i / CIRCLE_POLYLINE_STEPS) * Math.PI * 2;
+    const lx = a * Math.cos(t);
+    const ly = b * Math.sin(t);
+    pts.push({
+      x: svgC.x + lx * cosR - ly * sinR,
+      y: svgC.y + lx * sinR + ly * cosR,
+    });
+  }
+  if (curves === 'polylines') {
+    return { dashed, points: pts, markup: polylineMarkup(pts, unit) };
+  }
+  const cx = fmtSvgNum(svgC.x / unit);
+  const cy = fmtSvgNum(svgC.y / unit);
+  const rx = fmtSvgNum(a / unit);
+  const ry = fmtSvgNum(b / unit);
+  const rot =
+    Math.abs(canonicalDeg) > 1e-4
+      ? ` transform="rotate(${fmtSvgNum(-canonicalDeg)} ${cx} ${cy})"`
+      : '';
+  return {
+    dashed,
+    points: pts,
+    markup: `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"${rot}/>`,
+  };
+}
+
 function pointOf(sketch: SketchNode, id: NodeId): { xMm: number; yMm: number } | null {
   const entity = sketch.entities[id];
   return entity?.kind === 'point' ? { xMm: entity.xMm, yMm: entity.yMm } : null;
@@ -226,6 +275,19 @@ function oneEntityPiece(
       return point ? [flipSvgPt(point)] : [];
     });
     return splinePiece(pts, dashed, unit, curves);
+  }
+  if (entity.kind === 'ellipse') {
+    const c = pointOf(sketch, entity.centerPointId);
+    if (!c) return null;
+    return ellipsePiece(
+      flipSvgPt(c),
+      entity.majorRadiusMm,
+      entity.minorRadiusMm,
+      entity.angleDeg,
+      dashed,
+      unit,
+      curves,
+    );
   }
   return null;
 }
@@ -273,6 +335,19 @@ export function primitivePieces(primitive: SketchPrimitive, unit: number): Expor
     const m = flipSvgPt(primitive.mid);
     const e = flipSvgPt(primitive.end);
     return [{ dashed: false, points: arcSamples(s, m, e), markup: arcPathMarkup(s, m, e, unit) }];
+  }
+  if (primitive.kind === 'ellipse') {
+    return [
+      ellipsePiece(
+        flipSvgPt(primitive.c),
+        primitive.majorRadiusMm,
+        primitive.minorRadiusMm,
+        primitive.angleDeg,
+        false,
+        unit,
+        'native',
+      ),
+    ];
   }
   const pieces: ExportPiece[] = [];
   const pts = primitive.points.map((point) => flipSvgPt(point));

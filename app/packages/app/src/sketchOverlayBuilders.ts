@@ -9,12 +9,7 @@ import {
   type ToolManagerSnapshot,
   type Vec2Mm,
 } from '@3da/core';
-import {
-  applySolveResultToSketch,
-  computeThreePointArc,
-  sampleSplinePoints,
-  type SketchTopologyAnalysis,
-} from '@3da/sketch';
+import { applySolveResultToSketch, type SketchTopologyAnalysis } from '@3da/sketch';
 import {
   DEFAULT_BASE_PX_PER_MM,
   formatNumericValue,
@@ -32,6 +27,7 @@ import { DIMENSION_TOOL_ID } from '../../features/dimensions/src/index';
 import type { IdleNodeSnapshot } from '../../features/close-gap/src/index';
 import type { PlaneFrame } from '../../features/view-cube/src/index';
 import { createOverlayProjector, type OverlayProjector } from './overlayProjector';
+import { appendCurveEntityRenderable } from './sketchCurveRenderables';
 import { mapPreviewStyleToUi } from './sketchDimOverlayBuilders';
 export { resolveBlockedVisuals } from './sketchBlockedVisuals';
 
@@ -91,44 +87,6 @@ type EntityStyle = {
   readonly layerColor: string | undefined;
 };
 
-function appendArcOrSpline(
-  ent: SketchNode['entities'][string],
-  posMap: ReadonlyMap<string, Vec2Mm>,
-  style: EntityStyle,
-  pxPerMm: number,
-  toScreen: (pt: Vec2Mm) => Point2D,
-  out: { appliedArcs: RenderArc[]; appliedSplines: RenderSpline[] },
-): void {
-  if (ent.kind === 'arc') {
-    const s = posMap.get(ent.startPointId);
-    const e = posMap.get(ent.endPointId);
-    const m = posMap.get(ent.midPointId);
-    if (!s || !e || !m) return;
-    const geom = computeThreePointArc(s, e, m);
-    if (geom.isCollinear) return;
-    out.appliedArcs.push({
-      id: ent.id,
-      startPx: toScreen(s),
-      endPx: toScreen(e),
-      radiusPx: geom.radiusMm * pxPerMm,
-      sweepDeg: geom.sweepDeg,
-      ccw: geom.ccw,
-      construction: ent.construction,
-      ...style,
-    });
-  } else if (ent.kind === 'spline') {
-    const rawPts = ent.controlPointIds
-      .map((id) => posMap.get(id))
-      .filter((pt): pt is Vec2Mm => pt !== undefined);
-    const pointsPx = sampleSplinePoints(rawPts, {
-      mode: ent.curveMode ?? 'through',
-      segmentsPerSpan: 12,
-    }).map(toScreen);
-    if (pointsPx.length < 2) return;
-    out.appliedSplines.push({ id: ent.id, pointsPx, construction: ent.construction, ...style });
-  }
-}
-
 function appendEntityRenderable(
   sketch: SketchNode,
   ent: SketchNode['entities'][string],
@@ -184,7 +142,7 @@ function appendEntityRenderable(
       ...style,
     });
   } else {
-    appendArcOrSpline(ent, posMap, style, pxPerMm, toScreen, out);
+    appendCurveEntityRenderable(ent, posMap, style, pxPerMm, toScreen, out);
   }
 }
 

@@ -1,5 +1,10 @@
 import type { NodeId, ProjectDocument, SketchNode, Vec2Mm, Vec3, Vec3Mm } from '@3da/core';
-import { applySolveResultToSketch, computeThreePointArc, sampleSplinePoints } from '@3da/sketch';
+import {
+  applySolveResultToSketch,
+  computeThreePointArc,
+  sampleEllipsePoints,
+  sampleSplinePoints,
+} from '@3da/sketch';
 import type {
   RenderPlaneFrame,
   WorldLineSeg,
@@ -122,6 +127,23 @@ function buildSketchLinework(sketch: SketchNode, frame: PlaneFrame): SketchLinew
           points: sampled.map((pt) => sketchToWorld(pt, frame)),
           closed: false,
         });
+      }
+    } else if (entity.kind === 'ellipse') {
+      const c = pts.get(entity.centerPointId);
+      if (c) {
+        const sampled = sampleEllipsePoints(
+          c,
+          entity.majorRadiusMm,
+          entity.minorRadiusMm,
+          entity.angleDeg,
+          64,
+        );
+        if (sampled.length >= 2) {
+          polylines.push({
+            points: sampled.map((pt) => sketchToWorld(pt, frame)),
+            closed: true,
+          });
+        }
       }
     }
   }

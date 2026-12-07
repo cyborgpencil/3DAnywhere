@@ -129,6 +129,9 @@ function flattenNonCircleEntity(
         : [start, end];
     return pts.length >= 2 ? { entityId: entity.id, layerId, pointsMm: pts } : null;
   }
+  if (entity.kind === 'ellipse') {
+    return null;
+  }
   const controls = readSplineControls(sketch, entity.controlPointIds);
   if (!controls) return null;
   const pts = flattenSplineControlPoints(controls, toleranceMm);

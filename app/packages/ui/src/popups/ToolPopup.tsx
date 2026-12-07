@@ -52,6 +52,8 @@ const SIZE_KEYS = new Set([
   'height',
   'diameter',
   'radius',
+  'major',
+  'minor',
   'sides',
   'sweep',
 ]);

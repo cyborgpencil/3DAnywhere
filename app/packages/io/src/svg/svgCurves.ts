@@ -18,6 +18,13 @@ export type SketchPrimitive =
   | { readonly kind: 'line'; readonly a: SvgPt; readonly b: SvgPt }
   | { readonly kind: 'circle'; readonly c: SvgPt; readonly r: number }
   | { readonly kind: 'arc'; readonly start: SvgPt; readonly mid: SvgPt; readonly end: SvgPt }
+  | {
+      readonly kind: 'ellipse';
+      readonly c: SvgPt;
+      readonly majorRadiusMm: number;
+      readonly minorRadiusMm: number;
+      readonly angleDeg: number;
+    }
   | { readonly kind: 'poly'; readonly points: readonly SvgPt[]; readonly closed: boolean }
   | { readonly kind: 'spline'; readonly points: readonly SvgPt[]; readonly closed: boolean };
 
@@ -231,7 +238,27 @@ export function curvesToPrimitives(
   return curves.flatMap((curve) => curveSamples(curve, map, curveMode));
 }
 
-/** An ellipse element. Circular cases become a circle; others become a closed spline or polyline. */
+function ellipseFromAxes(
+  c: SvgPt,
+  vx: SvgPt,
+  vy: SvgPt,
+): Extract<SketchPrimitive, { kind: 'ellipse' }> | null {
+  const a = vx.x * vx.x + vy.x * vy.x;
+  const b = vx.x * vx.y + vy.x * vy.y;
+  const d = vx.y * vx.y + vy.y * vy.y;
+  const tr = a + d;
+  const diff = a - d;
+  const disc = Math.hypot(diff, 2 * b);
+  const majorRadiusMm = Math.sqrt((tr + disc) / 2);
+  const minorRadiusMm = Math.sqrt(Math.max(0, (tr - disc) / 2));
+  if (!(minorRadiusMm > 1e-6)) return null;
+  let angleDeg = disc <= 1e-12 ? 0 : (0.5 * Math.atan2(2 * b, diff) * 180) / Math.PI;
+  if (angleDeg >= 180) angleDeg -= 360;
+  if (angleDeg < -180) angleDeg += 360;
+  return { kind: 'ellipse', c, majorRadiusMm, minorRadiusMm, angleDeg };
+}
+
+/** An ellipse element. Circular cases become a circle; others become an ellipse entity, closed spline, or polyline. */
 export function ellipsePrimitive(
   center: SvgPt,
   rxInput: number,
@@ -254,6 +281,10 @@ export function ellipsePrimitive(
   const dot = Math.abs(vx.x * vy.x + vx.y * vy.y);
   if (rx > 1e-6 && Math.abs(rx - ry) <= Math.max(0.001, rx * 0.0001) && dot <= rx * ry * 1e-4) {
     return [{ kind: 'circle', c, r: (rx + ry) / 2 }];
+  }
+  if (ellipseMode === 'ellipse' && curveMode !== 'arcs') {
+    const ellipse = ellipseFromAxes(c, vx, vy);
+    if (ellipse) return [ellipse];
   }
   const points: SvgPt[] = [];
   for (let i = 0; i < 32; i += 1) {

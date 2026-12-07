@@ -23,6 +23,7 @@ export function entityPointIds(entity: SketchEntity): readonly NodeId[] {
     case 'line':
       return [entity.startPointId, entity.endPointId];
     case 'circle':
+    case 'ellipse':
       return [entity.centerPointId];
     case 'arc':
       return [entity.startPointId, entity.endPointId, entity.midPointId];

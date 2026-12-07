@@ -37,6 +37,7 @@ import { createOverlayProjector, type OverlayProjector } from './overlayProjecto
 import { CONSTRAIN_TOOL_ID } from '../../features/3d-view/src/index';
 import { DIMENSION_TOOL_ID } from '../../features/dimensions/src/index';
 import { MIRROR_TOOL_ID } from '../../features/sketch/src/mirror/manifest';
+import { ELLIPSE_TOOL_ID } from '../../features/sketch/src/ellipse/manifest';
 import { SPLINE_TOOL_ID } from '../../features/sketch/src/spline/manifest';
 import { TRIM_TOOL_ID } from '../../features/sketch/src/trim/manifest';
 
@@ -482,6 +483,10 @@ function buildSplinePanelExtras(activeTool: Tool) {
   return { title: 'Spline', params: activeTool.params };
 }
 
+function buildEllipsePanelExtras(activeTool: Tool) {
+  return { title: 'Ellipse', params: activeTool.params };
+}
+
 /** Computes Step 2 popup customizations (Dimension picks/over-constraint, Constrain 11-type grid). */
 export function buildStep2ToolPanelOverrides(deps: {
   readonly activeTool: Tool;
@@ -509,6 +514,9 @@ export function buildStep2ToolPanelOverrides(deps: {
   }
   if (deps.activeTool.id === SPLINE_TOOL_ID) {
     return buildSplinePanelExtras(deps.activeTool);
+  }
+  if (deps.activeTool.id === ELLIPSE_TOOL_ID) {
+    return buildEllipsePanelExtras(deps.activeTool);
   }
   return {};
 }

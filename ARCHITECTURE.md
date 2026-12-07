@@ -193,7 +193,7 @@ app\
     input\src\     pointer  gestures  profiles  keymap
     ui\src\        shell  rails  popups  numberpad  overlays  components  outliner  model  files  view-cube
     features\
-      sketch\src\       node line rect circle arc polygon shared snap spline
+      sketch\src\       node line rect circle arc polygon ellipse shared snap spline trim mirror
       dimensions\src\   dimension over-constraint
       close-gap\src\    merge
       view-cube\src\    cube

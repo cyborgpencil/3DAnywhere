@@ -8,6 +8,7 @@ import type {
 } from '@3da/core';
 import type { SketchPrimitive } from '@salusoft89/planegcs';
 import { computeThreePointArc } from '../geometry/arcMath';
+import { ellipseFocus1Mm, normalizeEllipseRadii } from '../geometry/ellipseMath';
 import { isLineAlreadyParallelTo } from './lineParallelCheck';
 import { mapConstraintToPrimitives } from './planegcsConstraintMap';
 import type { SketchSolveInput } from './types';
@@ -60,7 +61,7 @@ function collectExternalRefs(input: SketchSolveInput): ReadonlySet<NodeId> {
     if (entity.kind === 'line') {
       external.add(entity.startPointId);
       external.add(entity.endPointId);
-    } else if (entity.kind === 'circle') {
+    } else if (entity.kind === 'circle' || entity.kind === 'ellipse') {
       external.add(entity.centerPointId);
     } else if (entity.kind === 'arc') {
       external.add(entity.startPointId);
@@ -293,7 +294,7 @@ function collectReferencePointIds(
     } else if (entity.kind === 'line') {
       refPoints.add(entity.startPointId);
       refPoints.add(entity.endPointId);
-    } else if (entity.kind === 'circle') {
+    } else if (entity.kind === 'circle' || entity.kind === 'ellipse') {
       refPoints.add(entity.centerPointId);
     } else if (entity.kind === 'arc') {
       refPoints.add(entity.startPointId);
@@ -304,6 +305,49 @@ function collectReferencePointIds(
     }
   }
   return refPoints;
+}
+
+function buildEllipsePrimitives(
+  entity: Extract<SketchEntity, { kind: 'ellipse' }>,
+  entities: Readonly<Record<NodeId, SketchEntity>>,
+  primitives: SketchPrimitive[],
+): void {
+  if (entity.majorRadiusMm <= 0 || entity.minorRadiusMm <= 0) return;
+  const center = getPoint(entities, entity.centerPointId);
+  if (!center) return;
+  const norm = normalizeEllipseRadii(entity.majorRadiusMm, entity.minorRadiusMm, entity.angleDeg);
+  const focus = ellipseFocus1Mm(center, norm.majorRadiusMm, norm.minorRadiusMm, norm.angleDeg);
+  const focusId = `__ellipse_f1_${entity.id}`;
+  primitives.push({ id: focusId, type: 'point', x: focus.x, y: focus.y, fixed: false });
+  primitives.push({
+    id: entity.id,
+    type: 'ellipse',
+    c_id: entity.centerPointId,
+    focus1_id: focusId,
+    radmin: norm.minorRadiusMm,
+  });
+  primitives.push(
+    {
+      id: `__ellipse_fx_${entity.id}`,
+      type: 'difference',
+      param1: { o_id: focusId, prop: 'x' },
+      param2: { o_id: entity.centerPointId, prop: 'x' },
+      difference: focus.x - center.x,
+    },
+    {
+      id: `__ellipse_fy_${entity.id}`,
+      type: 'difference',
+      param1: { o_id: focusId, prop: 'y' },
+      param2: { o_id: entity.centerPointId, prop: 'y' },
+      difference: focus.y - center.y,
+    },
+    {
+      id: `__ellipse_rmin_${entity.id}`,
+      type: 'equal',
+      param1: { o_id: entity.id, prop: 'radmin' },
+      param2: norm.minorRadiusMm,
+    },
+  );
 }
 
 function pushGeometryPrimitives(input: SketchSolveInput, primitives: SketchPrimitive[]) {
@@ -362,6 +406,8 @@ function pushGeometryPrimitives(input: SketchSolveInput, primitives: SketchPrimi
         arcs.push(meta);
         arcCenters.set(meta.arcId, meta.centerId);
       }
+    } else if (entity.kind === 'ellipse') {
+      buildEllipsePrimitives(entity, input.entities, primitives);
     }
   }
   return { arcs, arcCenters, pointIds, circleIds };

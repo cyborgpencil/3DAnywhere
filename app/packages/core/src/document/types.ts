@@ -258,8 +258,25 @@ export type SketchSplineEntity = {
   readonly layerId?: NodeId | undefined;
 };
 
+export type SketchEllipseEntity = {
+  readonly id: NodeId;
+  readonly kind: 'ellipse';
+  readonly centerPointId: NodeId;
+  readonly majorRadiusMm: number;
+  readonly minorRadiusMm: number;
+  readonly angleDeg: number;
+  readonly construction: boolean;
+  readonly reference?: boolean | undefined;
+  readonly layerId?: NodeId | undefined;
+};
+
 export type SketchEntity =
-  SketchPointEntity | SketchLineEntity | SketchCircleEntity | SketchArcEntity | SketchSplineEntity;
+  | SketchPointEntity
+  | SketchLineEntity
+  | SketchCircleEntity
+  | SketchArcEntity
+  | SketchSplineEntity
+  | SketchEllipseEntity;
 
 /** True when a sketch entity is a locked reference (a face outline or a linked projection). */
 export function isReferenceEntity(entity: SketchEntity | undefined): boolean {

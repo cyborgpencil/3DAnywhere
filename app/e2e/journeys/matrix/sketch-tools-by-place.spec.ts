@@ -143,6 +143,19 @@ const SKETCH_TOOLS: readonly SketchTool[] = [
     },
     adds: { spline: 1 },
   },
+  {
+    id: 'ellipse',
+    label: 'Ellipse (Center + axes, OK)',
+    draw: async (page, driver) => {
+      await page.getByTestId('rail-shapes').click();
+      await page.getByTestId('shapes-ellipse').click();
+      await driver.tap({ dx: 0, dy: 0 });
+      await driver.tap({ dx: 32, dy: 0 });
+      await driver.tap({ dx: 0, dy: 16 });
+      await page.getByTestId('tool-popup-apply').click();
+    },
+    adds: { ellipse: 1 },
+  },
 ];
 
 test.describe('sketch tools x places matrix', () => {

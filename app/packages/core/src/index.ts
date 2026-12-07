@@ -188,6 +188,7 @@ export {
   type SketchConstraintKind,
   type SketchDimension,
   type SketchDimensionKind,
+  type SketchEllipseEntity,
   type SketchEntity,
   type SketchLineEntity,
   type SketchNode,

@@ -434,4 +434,58 @@ describe('wider svg export', () => {
     expect(svgFileName('')).toBe('bracket.svg');
     expect(svgFileName('plate.svg')).toBe('plate.svg');
   });
+
+  it('exports rotated SketchEllipseEntity as native <ellipse> or polyline and round-trips', () => {
+    const { store, sketch1Id } = createDocWithSketches();
+    store.dispatchBatch('Add ellipse', [
+      addSketchEntityCommand(sketch1Id, addPoint('ec', 30, 10)),
+      addSketchEntityCommand(sketch1Id, {
+        id: 'el1',
+        kind: 'ellipse',
+        centerPointId: 'ec',
+        majorRadiusMm: 30,
+        minorRadiusMm: 16,
+        angleDeg: 20,
+        construction: false,
+      }),
+    ]);
+
+    const sk = getSketchNode(store.getDocument(), sketch1Id);
+    if (!sk) throw new Error('missing sketch');
+
+    const nativeSvg = sketchToSvg(sk, { curves: 'native', construction: 'dashed' });
+    const nativeEl = byTag(parseSvg(nativeSvg), 'ellipse')[0];
+    expect(nativeEl?.getAttribute('cx')).toBe('30');
+    expect(nativeEl?.getAttribute('cy')).toBe('-10');
+    expect(nativeEl?.getAttribute('rx')).toBe('30');
+    expect(nativeEl?.getAttribute('ry')).toBe('16');
+    expect(nativeEl?.getAttribute('transform')).toBe('rotate(-20 30 -10)');
+
+    const polySvg = sketchToSvg(sk, { curves: 'polylines', construction: 'dashed' });
+    expect(byTag(parseSvg(polySvg), 'ellipse')).toHaveLength(0);
+    expect(byTag(parseSvg(polySvg), 'polyline')).toHaveLength(1);
+
+    const parsed = parseSvgMarkup(nativeSvg, {
+      sourceName: 'ellipse.svg',
+      curves: 'auto',
+      ellipses: 'ellipse',
+    });
+    const reStore = createDocumentStore(createDocument());
+    const built = commandsForSvgImport(reStore.getDocument(), parsed, {
+      place: 'new-xy',
+      ids: makeIds(),
+    });
+    expect(built.counts.ellipses).toBe(1);
+    expect(reStore.dispatchBatch('Re-import ellipse', built.commands)).toBe(true);
+    const reSk = built.sketchId ? getSketchNode(reStore.getDocument(), built.sketchId) : null;
+    const imp = Object.values(reSk?.entities ?? {}).find((e) => e.kind === 'ellipse');
+    expect(imp).toMatchObject({
+      kind: 'ellipse',
+      majorRadiusMm: 30,
+      minorRadiusMm: 16,
+    });
+    if (imp?.kind === 'ellipse') {
+      expect(imp.angleDeg).toBeCloseTo(20, 4);
+    }
+  });
 });

@@ -430,6 +430,18 @@ export function parsedSvgSize(
         take(primitive.start.x, primitive.start.y);
         take(primitive.mid.x, primitive.mid.y);
         take(primitive.end.x, primitive.end.y);
+      } else if (primitive.kind === 'ellipse') {
+        const rad = (primitive.angleDeg * Math.PI) / 180;
+        const hx = Math.hypot(
+          primitive.majorRadiusMm * Math.cos(rad),
+          primitive.minorRadiusMm * Math.sin(rad),
+        );
+        const hy = Math.hypot(
+          primitive.majorRadiusMm * Math.sin(rad),
+          primitive.minorRadiusMm * Math.cos(rad),
+        );
+        take(primitive.c.x - hx, primitive.c.y - hy);
+        take(primitive.c.x + hx, primitive.c.y + hy);
       } else {
         for (const point of primitive.points) take(point.x, point.y);
       }

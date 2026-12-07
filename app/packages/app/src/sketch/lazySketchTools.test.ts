@@ -11,6 +11,7 @@ import {
 } from '@3da/core';
 import type { SketchToolDescriptor } from '../../../features/sketch/src/manifest';
 import { STEP1_SKETCH_TOOL_DESCRIPTORS } from '../../../features/sketch/src/manifest';
+import { ELLIPSE_TOOL_DESCRIPTOR } from '../../../features/sketch/src/ellipse/manifest';
 import { MIRROR_TOOL_DESCRIPTOR } from '../../../features/sketch/src/mirror/manifest';
 import { POLYGON_TOOL_DESCRIPTOR } from '../../../features/sketch/src/polygon/manifest';
 import { SPLINE_TOOL_DESCRIPTOR } from '../../../features/sketch/src/spline/manifest';
@@ -18,6 +19,7 @@ import { TRIM_TOOL_DESCRIPTOR } from '../../../features/sketch/src/trim/manifest
 import {
   createLazySketchTools,
   createSketchToolsLoader,
+  loadEllipseTool,
   loadMirrorTool,
   loadPolygonTool,
   loadSplineTool,
@@ -213,5 +215,12 @@ describe('lazySketchTools', () => {
     expect(eager.map((t) => t.id)).toEqual(['sketch.spline']);
     const loaded = await loadSplineTool();
     expect([...loaded.keys()]).toEqual(['sketch.spline']);
+  });
+
+  it('keeps Ellipse in its own lazy chunk separate from Step 1 tools', async () => {
+    const eager = createLazySketchTools([ELLIPSE_TOOL_DESCRIPTOR]);
+    expect(eager.map((t) => t.id)).toEqual(['sketch.ellipse']);
+    const loaded = await loadEllipseTool();
+    expect([...loaded.keys()]).toEqual(['sketch.ellipse']);
   });
 });

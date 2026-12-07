@@ -85,6 +85,13 @@ export function isSessionReadyToApply(
       );
     case 'sketch.polygon':
       return typeof paramValues.radius?.value === 'number' && paramValues.radius.value > 0;
+    case 'sketch.ellipse':
+      return (
+        typeof paramValues.major?.value === 'number' &&
+        paramValues.major.value > 0 &&
+        typeof paramValues.minor?.value === 'number' &&
+        paramValues.minor.value > 0
+      );
     case 'sketch.spline':
       return typeof paramValues.pointCount?.value === 'number' && paramValues.pointCount.value >= 2;
     case 'sketch.mirror':
@@ -126,6 +133,8 @@ export function canShrinkOnEmptyTap(
       return (preview.arcs?.length ?? 0) > 0 && (preview.arcs?.every((a) => !a.dashed) ?? false);
     case 'sketch.polygon':
       return preview.segments.length > 0 && preview.segments.some((s) => !s.dashed);
+    case 'sketch.ellipse':
+      return Boolean(preview.closedPolygonMm);
     case 'sketch.line':
       return Boolean(preview.closedPolygonMm);
     default:

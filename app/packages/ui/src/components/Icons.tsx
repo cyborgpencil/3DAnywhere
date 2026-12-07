@@ -68,7 +68,8 @@ export type UiIconName =
   | 'project'
   | 'polygon'
   | 'mirror'
-  | 'trim';
+  | 'trim'
+  | 'ellipse';
 
 const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
   construct: 'M5 19l3-3M10.5 13.5l3-3M16 8l3-3',
@@ -145,6 +146,7 @@ const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
   project: 'M12 4v10M8 10l4 4 4-4M5 19h14',
   mirror: 'M12 3v18M9 7L4 17h5zM15 7l5 10h-5z',
   trim: 'M6 7a2 2 0 1 0 0 4a2 2 0 1 0 0-4zM6 13a2 2 0 1 0 0 4a2 2 0 1 0 0-4zM7.8 9.8L19 16M7.8 14.2L19 8',
+  ellipse: 'M3 12a9 5.5 0 1 0 18 0a9 5.5 0 1 0-18 0',
 };
 
 export type UiIconProps = {

@@ -14,6 +14,7 @@ import {
   collectSplineEdges,
   extractCircleProfiles,
   extractClosedSplineProfiles,
+  extractEllipseProfiles,
 } from './splineLoops';
 import type { ClosedProfile, OpenPath, SketchTopologyAnalysis } from './types';
 
@@ -435,10 +436,14 @@ export function detectSketchProfiles(sketch: SketchNode): SketchTopologyAnalysis
   const { profiles: polygonProfiles, closedEdgeIds } = extractPolygonProfiles(twoCore);
   const circleProfiles = extractCircleProfiles(sketch);
   const splineProfiles = extractClosedSplineProfiles(sketch, buildCoincidentPointMap(sketch));
+  const ellipseProfiles = extractEllipseProfiles(sketch);
 
-  const combined = [...polygonProfiles, ...circleProfiles, ...splineProfiles].sort((a, b) =>
-    (a.entityIds[0] ?? '').localeCompare(b.entityIds[0] ?? ''),
-  );
+  const combined = [
+    ...polygonProfiles,
+    ...circleProfiles,
+    ...splineProfiles,
+    ...ellipseProfiles,
+  ].sort((a, b) => (a.entityIds[0] ?? '').localeCompare(b.entityIds[0] ?? ''));
   const profiles: ClosedProfile[] = combined.map((item, idx) => ({
     ...item,
     id: `profile-${String(idx + 1)}`,

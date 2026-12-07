@@ -270,6 +270,28 @@ function validateMachineExport(raw: unknown): void {
   }
 }
 
+function validateSketchEntity(entity: Record<string, unknown>): void {
+  if (entity.reference !== undefined && typeof entity.reference !== 'boolean') {
+    throw new ImportSafetyError('corrupt', 'Sketch entity has an invalid reference flag.');
+  }
+  if (entity.layerId !== undefined && !isNonEmptyString(entity.layerId)) {
+    throw new ImportSafetyError('corrupt', 'Sketch entity has an invalid layerId.');
+  }
+  if (entity.kind === 'ellipse') {
+    const valid =
+      isNonEmptyString(entity.centerPointId) &&
+      isFinitePositive(entity.majorRadiusMm) &&
+      isFinitePositive(entity.minorRadiusMm) &&
+      typeof entity.angleDeg === 'number' &&
+      Number.isFinite(entity.angleDeg) &&
+      typeof entity.construction === 'boolean';
+    if (!valid) {
+      throw new ImportSafetyError('corrupt', 'Ellipse sketch entity has invalid fields.');
+    }
+  }
+  validateProjectedFrom(entity.projectedFrom);
+}
+
 function validateSketchEntities(node: Record<string, unknown>): void {
   if (!isRecord(node.entities)) {
     throw new ImportSafetyError('corrupt', 'Sketch entities must be a record.');
@@ -279,13 +301,7 @@ function validateSketchEntities(node: Record<string, unknown>): void {
     if (!isRecord(entity)) {
       throw new ImportSafetyError('corrupt', 'Sketch entity is malformed.');
     }
-    if (entity.reference !== undefined && typeof entity.reference !== 'boolean') {
-      throw new ImportSafetyError('corrupt', 'Sketch entity has an invalid reference flag.');
-    }
-    if (entity.layerId !== undefined && !isNonEmptyString(entity.layerId)) {
-      throw new ImportSafetyError('corrupt', 'Sketch entity has an invalid layerId.');
-    }
-    validateProjectedFrom(entity.projectedFrom);
+    validateSketchEntity(entity);
   }
 }
 

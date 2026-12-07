@@ -625,4 +625,36 @@ describe('planegcsSketchSolver (real WASM)', () => {
     expect(n100.dof).toBe(3);
     expect(dt).toBeLessThan(500);
   });
+
+  it('maps SketchEllipseEntity into real planegcs SketchEllipse and supports center drag + point_on_ellipse', async () => {
+    const solver = await initPlanegcsSolver();
+    const ellipseInput: SketchSolveInput = {
+      entities: {
+        c: pt('c', 30, 10),
+        pOn: pt('pOn', 60, 10),
+        e: {
+          id: 'e',
+          kind: 'ellipse',
+          centerPointId: 'c',
+          majorRadiusMm: 30,
+          minorRadiusMm: 16,
+          angleDeg: 0,
+          construction: false,
+        },
+      },
+      constraints: {
+        onE: con('onE', 'coincident', ['pOn', 'e']),
+      },
+      dimensions: {},
+      dragTarget: { pointId: 'c', targetMm: { x: 40, y: 20 } },
+    };
+    const res = solver.solve(ellipseInput);
+    expect(res.ok).toBe(true);
+    expect(res.positions.c).toEqual({ x: 40, y: 20 });
+    const movedP = res.positions.pOn;
+    if (!movedP) throw new Error('expected solved point on ellipse');
+    // Must lie on translated ellipse ((x-40)/30)^2 + ((y-20)/16)^2 = 1
+    const normEq = ((movedP.x - 40) / 30) ** 2 + ((movedP.y - 20) / 16) ** 2;
+    expect(normEq).toBeCloseTo(1, 2);
+  });
 });

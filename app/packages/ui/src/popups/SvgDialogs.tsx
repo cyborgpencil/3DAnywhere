@@ -206,8 +206,6 @@ function SvgImportOptionsRows(props: SvgImportDialogProps): ReactElement {
             value: 'ellipse',
             label: 'Ellipse',
             testId: 'svg-ellipses-ellipse',
-            disabled: true,
-            tooltip: 'Needs the Ellipse sketch tool',
           },
           { value: 'spline', label: 'Spline', testId: 'svg-ellipses-spline' },
         ])}

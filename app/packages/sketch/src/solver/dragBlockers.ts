@@ -14,7 +14,7 @@ function isEntityIncidentToPoint(entity: SketchEntity, pointId: NodeId): boolean
   if (entity.kind === 'line') {
     return entity.startPointId === pointId || entity.endPointId === pointId;
   }
-  if (entity.kind === 'circle') {
+  if (entity.kind === 'circle' || entity.kind === 'ellipse') {
     return entity.centerPointId === pointId;
   }
   if (entity.kind === 'arc') {

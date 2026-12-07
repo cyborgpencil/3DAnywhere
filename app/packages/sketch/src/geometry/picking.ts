@@ -1,5 +1,6 @@
 import type { NodeId, PickResult, SketchEntity, SketchNode, Vec2Mm } from '@3da/core';
 import { computeThreePointArc } from './arcMath';
+import { nearestPointOnEllipse } from './ellipseMath';
 import { distanceMm } from './primitives';
 import { sampleSplinePoints } from './splineMath';
 import {
@@ -60,6 +61,19 @@ function curveDistanceMm(sketch: SketchNode, entity: SketchEntity, pointMm: Vec2
     }
     const nearest = nearestPointOnArc(pointMm, geom, s, e);
     return nearest ? distanceMm(pointMm, nearest) : null;
+  }
+  if (entity.kind === 'ellipse') {
+    const c = getPointPos(sketch.entities, entity.centerPointId);
+    if (!c || entity.majorRadiusMm <= 0 || entity.minorRadiusMm <= 0) {
+      return null;
+    }
+    return nearestPointOnEllipse(
+      pointMm,
+      c,
+      entity.majorRadiusMm,
+      entity.minorRadiusMm,
+      entity.angleDeg,
+    ).distanceMm;
   }
   if (entity.kind === 'spline') {
     const rawPts = entity.controlPointIds
@@ -139,6 +153,7 @@ const KIND_LABELS: Readonly<Record<SketchEntity['kind'], string>> = {
   circle: 'Circle',
   arc: 'Arc',
   spline: 'Spline',
+  ellipse: 'Ellipse',
 };
 
 function formatReferenceLineEdgeName(

@@ -98,6 +98,7 @@ export type AppActionId =
   | 'tool.node'
   | 'tool.polygon'
   | 'tool.spline'
+  | 'tool.ellipse'
   | 'tool.mirror'
   | 'tool.trim'
   | 'tool.dimension'

@@ -84,6 +84,10 @@ function entityMmPoints(sketch: SketchNode, entity: SketchEntity): Vec2Mm[] | nu
     const end = pointMm(sketch, entity.endPointId);
     return start && mid && end ? [start, mid, end] : null;
   }
+  if (entity.kind === 'ellipse') {
+    const center = pointMm(sketch, entity.centerPointId);
+    return center ? [center] : null;
+  }
   const controls = entity.controlPointIds
     .map((id) => pointMm(sketch, id))
     .filter((point): point is Vec2Mm => point !== null);

@@ -12,7 +12,7 @@ function getCenterPointId(
   arcCenters: ReadonlyMap<NodeId, string>,
 ): string | null {
   if (entity.kind === 'point') return entity.id;
-  if (entity.kind === 'circle') return entity.centerPointId;
+  if (entity.kind === 'circle' || entity.kind === 'ellipse') return entity.centerPointId;
   if (entity.kind === 'arc') return arcCenters.get(entity.id) ?? null;
   return null;
 }
@@ -40,6 +40,10 @@ function mapCoincident(
   }
   if (other.kind === 'arc') {
     push({ id: cid, type: 'point_on_arc', p_id: pt.id, a_id: other.id });
+    return true;
+  }
+  if (other.kind === 'ellipse') {
+    push({ id: cid, type: 'point_on_ellipse', p_id: pt.id, e_id: other.id });
     return true;
   }
   return false;

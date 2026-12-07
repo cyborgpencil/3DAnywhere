@@ -79,6 +79,14 @@ export const splineToolLoader = createSketchToolsLoader(() =>
 
 export const loadSplineTool = splineToolLoader.load;
 
+export const ellipseToolLoader = createSketchToolsLoader(() =>
+  import('./ellipseToolFeature').then((mod) => ({
+    createStep1SketchTools: () => [mod.createEllipseTool()],
+  })),
+);
+
+export const loadEllipseTool = ellipseToolLoader.load;
+
 /** Preloads the sketch tools chunks once idle (after `delayMs`) with a setTimeout fallback. */
 export function scheduleSketchToolsPreload(
   preload: () => Promise<unknown> = () =>
@@ -88,6 +96,7 @@ export function scheduleSketchToolsPreload(
       loadMirrorTool(),
       loadTrimTool(),
       loadSplineTool(),
+      loadEllipseTool(),
     ]),
   delayMs = SKETCH_TOOLS_IDLE_PRELOAD_DELAY_MS,
   host: IdlePreloadHost = globalThis,

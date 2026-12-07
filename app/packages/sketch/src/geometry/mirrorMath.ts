@@ -9,6 +9,7 @@ import {
   type SketchArcEntity,
   type SketchCircleEntity,
   type SketchConstraint,
+  type SketchEllipseEntity,
   type SketchEntity,
   type SketchLineEntity,
   type SketchNode,
@@ -17,6 +18,7 @@ import {
   type Vec2Mm,
 } from '@3da/core';
 import { computeThreePointArc } from './arcMath';
+import { normalizeAngleDeg, sampleEllipsePoints } from './ellipseMath';
 import { distanceMm, roundCoordMm } from './primitives';
 
 export type MirrorAxis =
@@ -111,7 +113,7 @@ export function resolveSketchMirrorAxis(
 function collectReferencedPointIds(entity: SketchEntity): readonly NodeId[] {
   if (entity.kind === 'point') return [entity.id];
   if (entity.kind === 'line') return [entity.startPointId, entity.endPointId];
-  if (entity.kind === 'circle') return [entity.centerPointId];
+  if (entity.kind === 'circle' || entity.kind === 'ellipse') return [entity.centerPointId];
   if (entity.kind === 'arc') return [entity.startPointId, entity.endPointId, entity.midPointId];
   return entity.controlPointIds;
 }
@@ -279,6 +281,51 @@ function mirrorSplineEntity(b: MirrorBuilder, entity: SketchSplineEntity): void 
   }
 }
 
+function mirroredAxisAngleDeg(axis: MirrorAxis, angleDeg: number): number {
+  if (axis.kind === 'x') return normalizeAngleDeg(-angleDeg);
+  if (axis.kind === 'y') return normalizeAngleDeg(180 - angleDeg);
+  const axisDeg =
+    (Math.atan2(axis.endMm.y - axis.startMm.y, axis.endMm.x - axis.startMm.x) * 180) / Math.PI;
+  return normalizeAngleDeg(2 * axisDeg - angleDeg);
+}
+
+function mirrorEllipseEntity(b: MirrorBuilder, entity: SketchEllipseEntity): void {
+  const centerId = ensureMirroredPoint(b, entity.centerPointId);
+  if (!centerId) return;
+  const angleDeg = mirroredAxisAngleDeg(b.axis, entity.angleDeg);
+  b.addEntities.push({
+    id: b.nextId(),
+    kind: 'ellipse',
+    centerPointId: centerId,
+    majorRadiusMm: entity.majorRadiusMm,
+    minorRadiusMm: entity.minorRadiusMm,
+    angleDeg,
+    construction: b.options.construction,
+    ...(entity.layerId !== undefined ? { layerId: entity.layerId } : {}),
+  });
+  const centerMm = b.pointPos.get(centerId);
+  if (!centerMm) return;
+  const pts = sampleEllipsePoints(
+    centerMm,
+    entity.majorRadiusMm,
+    entity.minorRadiusMm,
+    angleDeg,
+    36,
+  );
+  for (let i = 1; i < pts.length; i += 1) {
+    const startMm = pts[i - 1];
+    const endMm = pts[i];
+    if (startMm && endMm) {
+      b.previewSegments.push({
+        startMm,
+        endMm,
+        dashed: true,
+        construction: b.options.construction,
+      });
+    }
+  }
+}
+
 function computeCleanupIds(
   sketch: SketchNode,
   mirroredSourceIds: readonly NodeId[],
@@ -370,6 +417,8 @@ export function planSketchMirror(
       mirrorCircleEntity(b, entity);
     } else if (entity.kind === 'arc') {
       mirrorArcEntity(b, entity);
+    } else if (entity.kind === 'ellipse') {
+      mirrorEllipseEntity(b, entity);
     } else {
       mirrorSplineEntity(b, entity);
     }

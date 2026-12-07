@@ -29,11 +29,7 @@ test.describe('wider SVG import', () => {
     await expect(found).toContainText('(skipped)');
 
     await expect(page.getByTestId('svg-curves-auto')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByTestId('svg-ellipses-ellipse')).toBeDisabled();
-    await expect(page.getByTestId('svg-ellipses-ellipse')).toHaveAttribute(
-      'data-tooltip',
-      /Ellipse sketch tool/,
-    );
+    await expect(page.getByTestId('svg-ellipses-ellipse')).toBeEnabled();
     await expect(page.getByTestId('svg-ellipses-spline')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('svg-use-expand')).toHaveAttribute('aria-pressed', 'true');
 
@@ -86,5 +82,19 @@ test.describe('wider SVG import', () => {
         return sk?.kind === 'sketch' ? Object.keys(sk.entities).length : -1;
       })
       .toBe(0);
+
+    // Re-import with Ellipses: Ellipse enabled -> emits a native SketchEllipseEntity.
+    await page.getByTestId('svg-open-input').setInputFiles('e2e/fixtures/logo-wider.svg');
+    await expect(dialog).toBeVisible();
+    await page.getByTestId('svg-ellipses-ellipse').click();
+    await page.getByTestId('svg-import-apply').click();
+    await expect(page.getByTestId('svg-report-curves')).toHaveText('1 · 1');
+    const ellipseDoc = await harness.readDocument();
+    const ellipseSk = ellipseDoc.nodes[ellipseDoc.activeSketchId ?? ''];
+    expect(ellipseSk?.kind).toBe('sketch');
+    if (ellipseSk?.kind === 'sketch') {
+      const ellipses = Object.values(ellipseSk.entities).filter((e) => e.kind === 'ellipse');
+      expect(ellipses).toHaveLength(1);
+    }
   });
 });

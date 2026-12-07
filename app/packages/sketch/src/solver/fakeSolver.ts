@@ -69,6 +69,8 @@ function computeTotalDof(entities: Readonly<Record<NodeId, SketchEntity>>): numb
       dof += 2;
     } else if (entity.kind === 'circle') {
       dof += 1;
+    } else if (entity.kind === 'ellipse') {
+      dof += 3;
     }
   }
   return dof;

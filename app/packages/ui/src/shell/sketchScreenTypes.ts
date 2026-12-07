@@ -219,6 +219,7 @@ export type SketchScreenProps = Omit<
   readonly onSpline?: (() => void) | undefined;
   readonly splineActive?: boolean | undefined;
   readonly splineHint?: string | undefined;
+  readonly ellipseHint?: string | undefined;
   readonly moveUi?: MoveUiChromeState | undefined;
   readonly commandSearch?: CommandSearchProps | undefined;
   readonly onOpenCanvasField: (key: string) => void;

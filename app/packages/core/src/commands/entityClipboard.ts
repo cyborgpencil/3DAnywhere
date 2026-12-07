@@ -25,6 +25,7 @@ export const PASTE_OFFSET_MM = 10;
 function pointIdsOf(entity: SketchEntity): readonly NodeId[] {
   if (entity.kind === 'line') return [entity.startPointId, entity.endPointId];
   if (entity.kind === 'circle') return [entity.centerPointId];
+  if (entity.kind === 'ellipse') return [entity.centerPointId];
   if (entity.kind === 'arc') return [entity.startPointId, entity.endPointId, entity.midPointId];
   if (entity.kind === 'spline') return entity.controlPointIds;
   return [];
@@ -73,6 +74,9 @@ function offsetEntity(
     };
   }
   if (entity.kind === 'circle') {
+    return { ...entity, id, centerPointId: remapId(entity.centerPointId, idMap) };
+  }
+  if (entity.kind === 'ellipse') {
     return { ...entity, id, centerPointId: remapId(entity.centerPointId, idMap) };
   }
   if (entity.kind === 'arc') {

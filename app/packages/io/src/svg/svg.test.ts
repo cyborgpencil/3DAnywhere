@@ -406,6 +406,23 @@ describe('svg import and export', () => {
     const mixedProfiles = detectSketchProfiles(mixedLoop.sketch).profiles;
     expect(mixedProfiles).toHaveLength(1);
     expect((mixedProfiles[0]?.segmentsMm?.length ?? 0) > 2).toBe(true);
+
+    const nativeRotated = load(
+      MM('<ellipse cx="30" cy="-10" rx="30" ry="16" transform="rotate(-20 30 -10)"/>'),
+      { curves: 'auto', ellipses: 'ellipse' },
+    );
+    expect(nativeRotated.built.counts.ellipses).toBe(1);
+    const nativeEl = Object.values(nativeRotated.sketch.entities).find((e) => e.kind === 'ellipse');
+    expect(nativeEl?.kind).toBe('ellipse');
+    if (nativeEl?.kind === 'ellipse') {
+      const center = pts(nativeRotated.sketch, nativeEl.centerPointId);
+      near(center[0], 30);
+      near(center[1], 10);
+      near(nativeEl.majorRadiusMm, 30);
+      near(nativeEl.minorRadiusMm, 16);
+      near(nativeEl.angleDeg, 20);
+    }
+    expect(detectSketchProfiles(nativeRotated.sketch).profiles).toHaveLength(1);
   });
 
   it('expands or skips <use> and <symbol> with x/y, transform, and viewBox', () => {

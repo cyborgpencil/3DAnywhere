@@ -299,6 +299,10 @@ function rewirePointReferencesInEntities(
       if (entity.midPointId === sourcePointId) {
         entity.midPointId = targetPointId;
       }
+    } else if (entity.kind === 'ellipse') {
+      if (entity.centerPointId === sourcePointId) {
+        entity.centerPointId = targetPointId;
+      }
     } else if (entity.kind === 'spline') {
       entity.controlPointIds = entity.controlPointIds.map((ptId) =>
         ptId === sourcePointId ? targetPointId : ptId,

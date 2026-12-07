@@ -759,4 +759,50 @@ describe('project archive', () => {
     });
     expect(() => unpackProjectArchive(badCncPacked)).toThrow(ImportSafetyError);
   });
+
+  it('round-trips SketchEllipseEntity in .3da archives and rejects invalid ellipse data', () => {
+    const doc = createDocument({ name: 'Ellipse.3da' });
+    const planeId = Object.keys(doc.nodes).find((id) => doc.nodes[id]?.kind === 'plane') ?? '';
+    const withEllipse = (majorRadiusMm: number) => {
+      const skNode: SketchNode = {
+        id: 'sk-1',
+        kind: 'sketch',
+        name: 'Sketch 1',
+        parentId: doc.activeComponentId,
+        visible: true,
+        locked: false,
+        planeId,
+        entities: {
+          c1: { id: 'c1', kind: 'point', xMm: 30, yMm: 10, construction: false },
+          e1: {
+            id: 'e1',
+            kind: 'ellipse',
+            centerPointId: 'c1',
+            majorRadiusMm,
+            minorRadiusMm: 16,
+            angleDeg: 20,
+            construction: false,
+          },
+        },
+        dimensions: {},
+        constraints: {},
+      };
+      return packProjectArchive({
+        document: { ...doc, nodes: { ...doc.nodes, 'sk-1': skNode } },
+        savedAt: 1,
+      });
+    };
+    const reopened = unpackProjectArchive(withEllipse(30));
+    const sk = reopened.document.nodes['sk-1'];
+    expect(sk?.kind === 'sketch' ? sk.entities.e1 : undefined).toEqual({
+      id: 'e1',
+      kind: 'ellipse',
+      centerPointId: 'c1',
+      majorRadiusMm: 30,
+      minorRadiusMm: 16,
+      angleDeg: 20,
+      construction: false,
+    });
+    expect(() => unpackProjectArchive(withEllipse(-5))).toThrow(ImportSafetyError);
+  });
 });

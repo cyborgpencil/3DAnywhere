@@ -16,6 +16,7 @@ export type StatusPillProps = {
   readonly lockedFace?: ViewCubeFace | null | undefined;
   readonly activeToolLabel: string | null;
   readonly splineHint?: string | undefined;
+  readonly ellipseHint?: string | undefined;
   readonly extrudeOpen?: boolean | undefined;
   /** Extrude open with ghost sketch profiles to pick (frame `mt-06`). */
   readonly extrudeProfileHint?: string | undefined;
@@ -198,6 +199,13 @@ function renderSketchSessionPill(props: StatusPillProps): ReactElement | null {
       props,
       'Spline',
       props.splineHint ?? 'click adds · Enter or double-click finishes',
+    );
+  }
+  if (props.activeToolLabel === 'Ellipse') {
+    return renderActiveSessionPill(
+      props,
+      'Ellipse',
+      props.ellipseHint ?? 'drag the major axis, then the minor · Enter ✓',
     );
   }
   return null;

@@ -122,6 +122,20 @@ export {
 } from './geometry/splineMath';
 
 export {
+  computeEllipseAngleDeg,
+  computeEllipseFromCornerBox,
+  ellipseAxisEndpointsMm,
+  ellipseBoundsMm,
+  ellipseFocus1Mm,
+  nearestPointOnEllipse,
+  normalizeAngleDeg,
+  normalizeEllipseRadii,
+  sampleEllipsePoints,
+  type EllipseAxisEndpoints,
+  type NormalizedEllipseParams,
+} from './geometry/ellipseMath';
+
+export {
   DEFAULT_ENTITY_PICK_RADIUS_PX,
   DEFAULT_POINT_PICK_RADIUS_PX,
   getEntityDisplayName,

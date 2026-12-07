@@ -8,6 +8,7 @@ import type {
   Vec2Mm,
 } from '@3da/core';
 import { computeThreePointArc, type ThreePointArcGeometry } from '../geometry/arcMath';
+import { nearestPointOnEllipse } from '../geometry/ellipseMath';
 import { distanceMm, midpointMm, roundCoordMm } from '../geometry/primitives';
 import {
   circleCircleIntersections,
@@ -49,11 +50,20 @@ type ResolvedArc = {
   readonly geom: ThreePointArcGeometry;
 };
 
+type ResolvedEllipse = {
+  readonly id: NodeId;
+  readonly center: Vec2Mm;
+  readonly majorRadiusMm: number;
+  readonly minorRadiusMm: number;
+  readonly angleDeg: number;
+};
+
 type SketchSnapGeom = {
   readonly points: readonly SketchPointEntity[];
   readonly lines: readonly ResolvedLine[];
   readonly circles: readonly ResolvedCircle[];
   readonly arcs: readonly ResolvedArc[];
+  readonly ellipses: readonly ResolvedEllipse[];
 };
 
 function toExcludeSet(
@@ -75,12 +85,13 @@ function collectSketchGeom(
   excluded: ReadonlySet<NodeId>,
 ): SketchSnapGeom {
   if (!sketch) {
-    return { points: [], lines: [], circles: [], arcs: [] };
+    return { points: [], lines: [], circles: [], arcs: [], ellipses: [] };
   }
   const points: SketchPointEntity[] = [];
   const lines: ResolvedLine[] = [];
   const circles: ResolvedCircle[] = [];
   const arcs: ResolvedArc[] = [];
+  const ellipses: ResolvedEllipse[] = [];
 
   for (const entity of Object.values(sketch.entities)) {
     if (excluded.has(entity.id)) {
@@ -112,9 +123,20 @@ function collectSketchGeom(
           arcs.push({ id: entity.id, start, end, mid, geom });
         }
       }
+    } else if (entity.kind === 'ellipse') {
+      const center = getPointPos(sketch.entities, entity.centerPointId);
+      if (center && entity.majorRadiusMm > 0 && entity.minorRadiusMm > 0) {
+        ellipses.push({
+          id: entity.id,
+          center,
+          majorRadiusMm: entity.majorRadiusMm,
+          minorRadiusMm: entity.minorRadiusMm,
+          angleDeg: entity.angleDeg,
+        });
+      }
     }
   }
-  return { points, lines, circles, arcs };
+  return { points, lines, circles, arcs, ellipses };
 }
 
 function pickClosest(
@@ -203,6 +225,14 @@ function collectCenterCandidates(geom: SketchSnapGeom): SnapResult[] {
       positionMm: arc.geom.centerMm,
       kind: 'center',
       targetId: arc.id,
+      label: 'Snap · center',
+    });
+  }
+  for (const ellipse of geom.ellipses) {
+    candidates.push({
+      positionMm: ellipse.center,
+      kind: 'center',
+      targetId: ellipse.id,
       label: 'Snap · center',
     });
   }
@@ -316,6 +346,21 @@ function collectOnCurveCandidates(pointMm: Vec2Mm, geom: SketchSnapGeom): SnapRe
         label: 'Snap · on curve',
       });
     }
+  }
+  for (const ellipse of geom.ellipses) {
+    const hit = nearestPointOnEllipse(
+      pointMm,
+      ellipse.center,
+      ellipse.majorRadiusMm,
+      ellipse.minorRadiusMm,
+      ellipse.angleDeg,
+    );
+    candidates.push({
+      positionMm: hit.pointMm,
+      kind: 'on-curve',
+      targetId: ellipse.id,
+      label: 'Snap · on curve',
+    });
   }
   return candidates;
 }

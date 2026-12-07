@@ -471,4 +471,39 @@ describe('closed-profile and open-path detection', () => {
     expect(inner.profiles).toHaveLength(1);
     expect(inner.profiles[0]?.kind).toBe('circle');
   });
+
+  it('extracts a closed profile from a non-construction ellipse and ignores construction ellipses', () => {
+    const sketch: SketchNode = {
+      ...baseSketch(),
+      entities: {
+        ec: { id: 'ec', kind: 'point', xMm: 12, yMm: -5, construction: false },
+        el: {
+          id: 'el',
+          kind: 'ellipse',
+          centerPointId: 'ec',
+          majorRadiusMm: 20,
+          minorRadiusMm: 10,
+          angleDeg: 30,
+          construction: false,
+        },
+        ec2: { id: 'ec2', kind: 'point', xMm: 0, yMm: 0, construction: false },
+        elConst: {
+          id: 'elConst',
+          kind: 'ellipse',
+          centerPointId: 'ec2',
+          majorRadiusMm: 15,
+          minorRadiusMm: 5,
+          angleDeg: 0,
+          construction: true,
+        },
+      },
+    };
+
+    const result = detectSketchProfiles(sketch);
+    expect(result.profiles).toHaveLength(1);
+    expect(result.profiles[0]?.entityIds).toEqual(['el']);
+    const expectedArea = Math.PI * 20 * 10;
+    expect(result.profiles[0]?.areaMm2).toBeCloseTo(expectedArea, -1);
+    expect(result.openPaths).toHaveLength(0);
+  });
 });

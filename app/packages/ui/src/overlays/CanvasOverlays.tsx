@@ -191,6 +191,95 @@ function renderStatusBadges({
   );
 }
 
+function renderLiveReadoutChip(field: LiveCanvasFieldOverlay): ReactElement | null {
+  if (field.paramKey === 'spline-readout') {
+    return (
+      <div
+        key={field.id}
+        className="snap-badge"
+        style={{
+          left: `${field.posPx.x.toFixed(1)}px`,
+          top: `${field.posPx.y.toFixed(1)}px`,
+          pointerEvents: 'none',
+          background: 'rgba(27, 30, 33, 0.94)',
+          borderColor: '#ff8a3d',
+          color: '#d9dde1',
+        }}
+        data-testid="spline-point-chip"
+      >
+        {field.label} · {field.valueText}
+      </div>
+    );
+  }
+  if (field.paramKey === 'ellipse-readout' || field.paramKey === 'ellipse-angle-readout') {
+    const isAngle = field.paramKey === 'ellipse-angle-readout';
+    return (
+      <div
+        key={field.id}
+        className="snap-badge"
+        style={{
+          left: `${field.posPx.x.toFixed(1)}px`,
+          top: `${field.posPx.y.toFixed(1)}px`,
+          pointerEvents: 'none',
+          background: 'rgba(27, 30, 33, 0.94)',
+          borderColor: isAngle ? '#ff8a3d' : '#2ec4c6',
+          color: isAngle ? '#ffb885' : '#7ee7e8',
+        }}
+        data-testid={isAngle ? 'ellipse-angle-chip' : 'ellipse-axis-chip'}
+      >
+        {field.label ? `${field.label} ${field.valueText}` : field.valueText}
+      </div>
+    );
+  }
+  return null;
+}
+
+function renderLiveField(
+  field: LiveCanvasFieldOverlay,
+  editingFieldKey: string | null | undefined,
+  editingBuffer: string,
+  onTapField: (paramKey: string) => void,
+): ReactElement {
+  const chip = renderLiveReadoutChip(field);
+  if (chip) return chip;
+  const isEditing = editingFieldKey === field.paramKey;
+  const extraStyle =
+    field.style === 'bad' ? ' dimf--bad' : field.style === 'ref' ? ' dimf--ref' : '';
+  const cls = `dimf${isEditing ? ' dimf--active' : ''}${field.locked && !isEditing && !extraStyle ? ' dimf--locked' : ''}${!field.locked && !isEditing && !extraStyle ? ' dimf--live' : ''}${extraStyle}`;
+  return (
+    <button
+      key={field.id}
+      type="button"
+      className={cls}
+      style={{
+        left: `${field.posPx.x.toFixed(1)}px`,
+        top: `${field.posPx.y.toFixed(1)}px`,
+      }}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+      }}
+      onClick={(e) => {
+        e.stopPropagation();
+        onTapField(field.paramKey);
+      }}
+      data-testid={`canvas-field-${field.paramKey}`}
+    >
+      {field.label ? <em>{field.label}</em> : null}
+      <span>
+        {isEditing
+          ? editingBuffer || '0'
+          : field.style === 'ref'
+            ? `(${field.valueText})`
+            : field.valueText}
+      </span>
+      {field.unit && field.unit !== '°' ? <em>{field.unit}</em> : null}
+      {field.locked && field.style !== 'bad' && field.style !== 'ref' ? (
+        <UiIcon name="lock" size={11} color="#ff9145" strokeWidth={2.2} />
+      ) : null}
+    </button>
+  );
+}
+
 /** Interactive HTML overlay badges, dimension pills, constraint icons, and live canvas fields. */
 export function CanvasOverlays(props: CanvasOverlaysProps): ReactElement {
   return (
@@ -210,63 +299,9 @@ export function CanvasOverlays(props: CanvasOverlaysProps): ReactElement {
         onDeleteSelected={props.onDeleteSelectedConstraint}
         onSwapSelected={props.onSwapSelectedConstraint}
       />
-      {props.liveFields.map((field) => {
-        if (field.paramKey === 'spline-readout') {
-          return (
-            <div
-              key={field.id}
-              className="snap-badge"
-              style={{
-                left: `${field.posPx.x.toFixed(1)}px`,
-                top: `${field.posPx.y.toFixed(1)}px`,
-                pointerEvents: 'none',
-                background: 'rgba(27, 30, 33, 0.94)',
-                borderColor: '#ff8a3d',
-                color: '#d9dde1',
-              }}
-              data-testid="spline-point-chip"
-            >
-              {field.label} · {field.valueText}
-            </div>
-          );
-        }
-        const isEditing = props.editingFieldKey === field.paramKey;
-        const extraStyle =
-          field.style === 'bad' ? ' dimf--bad' : field.style === 'ref' ? ' dimf--ref' : '';
-        const cls = `dimf${isEditing ? ' dimf--active' : ''}${field.locked && !isEditing && !extraStyle ? ' dimf--locked' : ''}${!field.locked && !isEditing && !extraStyle ? ' dimf--live' : ''}${extraStyle}`;
-        return (
-          <button
-            key={field.id}
-            type="button"
-            className={cls}
-            style={{
-              left: `${field.posPx.x.toFixed(1)}px`,
-              top: `${field.posPx.y.toFixed(1)}px`,
-            }}
-            onPointerDown={(e) => {
-              e.stopPropagation();
-            }}
-            onClick={(e) => {
-              e.stopPropagation();
-              props.onTapField(field.paramKey);
-            }}
-            data-testid={`canvas-field-${field.paramKey}`}
-          >
-            {field.label ? <em>{field.label}</em> : null}
-            <span>
-              {isEditing
-                ? props.editingBuffer || '0'
-                : field.style === 'ref'
-                  ? `(${field.valueText})`
-                  : field.valueText}
-            </span>
-            {field.unit && field.unit !== '°' ? <em>{field.unit}</em> : null}
-            {field.locked && field.style !== 'bad' && field.style !== 'ref' ? (
-              <UiIcon name="lock" size={11} color="#ff9145" strokeWidth={2.2} />
-            ) : null}
-          </button>
-        );
-      })}
+      {props.liveFields.map((field) =>
+        renderLiveField(field, props.editingFieldKey, props.editingBuffer, props.onTapField),
+      )}
     </div>
   );
 }

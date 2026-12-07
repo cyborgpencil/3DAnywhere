@@ -1,4 +1,5 @@
 import type { NodeId, SketchNode, SketchPointEntity, Vec2Mm } from '@3da/core';
+import { sampleEllipsePoints } from '../geometry/ellipseMath';
 import { roundCoordMm } from '../geometry/primitives';
 import { sampleSplinePoints } from '../geometry/splineMath';
 import type { EdgeRecord } from './detectLoops';
@@ -188,6 +189,53 @@ export function extractClosedSplineProfiles(
       segmentsMm,
       areaMm2: roundCoordMm(Math.abs(metrics.signedArea)),
       centroidMm: metrics.centroidMm,
+    });
+  }
+  return profiles;
+}
+
+/** Extracts standalone closed ellipses as sampled closed profiles for Extrude. */
+export function extractEllipseProfiles(
+  sketch: SketchNode,
+): Omit<ClosedProfile, 'id' | 'index' | 'label'>[] {
+  const profiles: Omit<ClosedProfile, 'id' | 'index' | 'label'>[] = [];
+  for (const entity of Object.values(sketch.entities)) {
+    if (
+      entity.construction ||
+      entity.reference ||
+      entity.kind !== 'ellipse' ||
+      entity.majorRadiusMm <= 0 ||
+      entity.minorRadiusMm <= 0
+    ) {
+      continue;
+    }
+    const center = pointAt(sketch, new Map(), entity.centerPointId);
+    if (!center) continue;
+    const centerMm = { x: center.xMm, y: center.yMm };
+    const sampled = sampleEllipsePoints(
+      centerMm,
+      entity.majorRadiusMm,
+      entity.minorRadiusMm,
+      entity.angleDeg,
+      64,
+    );
+    const ring = sampled.slice(0, -1);
+    const startMm = ring[0];
+    if (ring.length < 3 || !startMm) continue;
+    const segmentsMm: ProfileSegmentMm[] = ring.map((_, idx) => ({
+      kind: 'line',
+      endMm: ring[(idx + 1) % ring.length] ?? startMm,
+      entityId: entity.id,
+    }));
+    profiles.push({
+      kind: 'polygon',
+      entityIds: [entity.id],
+      pointIds: [center.id],
+      polygonMm: ring,
+      startMm,
+      segmentsMm,
+      areaMm2: roundCoordMm(Math.PI * entity.majorRadiusMm * entity.minorRadiusMm),
+      centroidMm: centerMm,
     });
   }
   return profiles;

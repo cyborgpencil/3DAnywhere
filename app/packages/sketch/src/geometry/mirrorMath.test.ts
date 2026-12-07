@@ -315,4 +315,47 @@ describe('mirrorMath', () => {
     expect(plan.removeDimensionIds).toEqual(['dim1']);
     expect(plan.addConstraints).toHaveLength(0);
   });
+
+  it('mirrors an ellipse across the Y axis preserving radii and reflecting angle', () => {
+    const base = makeSketch();
+    const sketch: SketchNode = {
+      ...base,
+      entities: {
+        ec: { id: 'ec', kind: 'point', xMm: 20, yMm: 10, construction: false },
+        el: {
+          id: 'el',
+          kind: 'ellipse',
+          centerPointId: 'ec',
+          majorRadiusMm: 15,
+          minorRadiusMm: 8,
+          angleDeg: 25,
+          construction: false,
+        },
+      },
+      constraints: {},
+      dimensions: {},
+    };
+    const plan = planSketchMirror(
+      sketch,
+      ['el'],
+      { kind: 'y' },
+      { keepOriginal: true, keepSymmetric: true, construction: false },
+      makeNextId('m'),
+    );
+
+    const mirroredCenter = plan.addEntities.find((e) => e.kind === 'point');
+    const mirroredEllipse = plan.addEntities.find((e) => e.kind === 'ellipse');
+    expect(mirroredCenter).toMatchObject({ kind: 'point', xMm: -20, yMm: 10 });
+    expect(mirroredEllipse).toMatchObject({
+      kind: 'ellipse',
+      majorRadiusMm: 15,
+      minorRadiusMm: 8,
+    });
+    if (mirroredEllipse?.kind === 'ellipse') {
+      // Reflecting a 25° axis across Y (180° - angle) yields 155° (or equivalent mod 180).
+      expect(Math.abs(((mirroredEllipse.angleDeg - 155 + 270) % 180) - 90)).toBeLessThan(1e-6);
+    }
+    expect(plan.previewSegments.length).toBeGreaterThanOrEqual(1);
+    expect(plan.addConstraints).toEqual([]);
+  });
 });

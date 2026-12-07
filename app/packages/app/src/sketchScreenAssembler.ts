@@ -23,6 +23,7 @@ import {
   type DesktopEditContext,
 } from './desktopActions';
 import { formatViewLabel } from '../../features/view-cube/src/index';
+import { ELLIPSE_TOOL_ID } from '../../features/sketch/src/ellipse/manifest';
 import { MIRROR_TOOL_ID } from '../../features/sketch/src/mirror/manifest';
 import { POLYGON_TOOL_ID } from '../../features/sketch/src/polygon/manifest';
 import { SPLINE_TOOL_ID } from '../../features/sketch/src/spline/manifest';
@@ -169,6 +170,16 @@ function buildShapesItems(deps: AssembleSketchScreenDeps) {
       },
     },
     {
+      id: ELLIPSE_TOOL_ID,
+      label: 'Ellipse',
+      icon: 'ellipse' as const,
+      testId: 'shapes-ellipse',
+      active: deps.rt.toolSnapshot.activeToolId === ELLIPSE_TOOL_ID,
+      onChoose: () => {
+        deps.ui.handlers.requestLeaveOrSwitch(ELLIPSE_TOOL_ID);
+      },
+    },
+    {
       id: SPLINE_TOOL_ID,
       label: 'Spline',
       icon: 'spline' as const,
@@ -184,6 +195,7 @@ function buildShapesItems(deps: AssembleSketchScreenDeps) {
 
 function buildModifyRailProps(deps: AssembleSketchScreenDeps) {
   const splineActive = deps.rt.toolSnapshot.activeToolId === SPLINE_TOOL_ID;
+  const ellipseActive = deps.rt.toolSnapshot.activeToolId === ELLIPSE_TOOL_ID;
   return {
     trimOpen: deps.rt.toolSnapshot.activeToolId === TRIM_TOOL_ID,
     onOpenTrim: () => {
@@ -195,6 +207,7 @@ function buildModifyRailProps(deps: AssembleSketchScreenDeps) {
     },
     splineActive,
     splineHint: splineActive ? deps.rt.toolSnapshot.preview?.label : undefined,
+    ellipseHint: ellipseActive ? deps.rt.toolSnapshot.preview?.label : undefined,
     onSpline:
       deps.uiMode === 'sketch'
         ? () => {
