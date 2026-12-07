@@ -49,7 +49,10 @@ export function createOverlayProjector(input: OverlayProjectorInput): OverlayPro
       },
       basis.look,
     );
-    return Number.isFinite(depth) && depth > MIN_CAMERA_DEPTH_MM;
+    if (!Number.isFinite(depth)) {
+      return false;
+    }
+    return input.camera.projection === 'orthographic' ? true : depth > MIN_CAMERA_DEPTH_MM;
   };
 
   const isWithinViewport = (posPx: Point2D): boolean =>

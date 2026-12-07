@@ -176,12 +176,25 @@ function verifyOverlayProjector(): void {
     up: { x: 0, y: 0, z: 1 },
     projection: 'perspective' as const,
   };
-  for (const cam of [behindPersp, { ...behindPersp, projection: 'orthographic' as const }]) {
-    const p = createOverlayProjector({ camera: cam, viewport: VIEWPORT, planeFrame: XZ_FRAME });
-    expect(p.isInFrontOfCamera({ x: 0, y: -400 })).toBe(false);
-    expect(p.isOnScreen({ x: 0, y: -400 })).toBe(false);
-    expect(p.projectAnchor({ x: 0, y: -400 })).toBeNull();
-  }
+  const pPersp = createOverlayProjector({
+    camera: behindPersp,
+    viewport: VIEWPORT,
+    planeFrame: XZ_FRAME,
+  });
+  expect(pPersp.isInFrontOfCamera({ x: 0, y: -400 })).toBe(false);
+  expect(pPersp.isOnScreen({ x: 0, y: -400 })).toBe(false);
+  expect(pPersp.projectAnchor({ x: 0, y: -400 })).toBeNull();
+
+  // Orthographic cameras use symmetric near = -far, so negative-depth anchors are in front of the
+  // frustum (only clipped by viewport bounds, matching syncThreeCamera).
+  const pOrtho = createOverlayProjector({
+    camera: { ...behindPersp, projection: 'orthographic' as const },
+    viewport: VIEWPORT,
+    planeFrame: XZ_FRAME,
+  });
+  expect(pOrtho.isInFrontOfCamera({ x: 0, y: -400 })).toBe(true);
+  expect(pOrtho.isOnScreen({ x: 0, y: -400 })).toBe(false);
+  expect(pOrtho.projectAnchor({ x: 0, y: -400 })).toBeNull();
 
   const defaultProj = createOverlayProjector({
     camera: createDefaultCamera(),

@@ -34,7 +34,8 @@ export function syncThreeCamera(
     camera.right = halfW;
     camera.top = halfH;
     camera.bottom = -halfH;
-    camera.near = near;
+    // Symmetric near/far prevents solids behind camera.position from clipping on ortho view snaps.
+    camera.near = -far;
     camera.far = far;
     camera.updateProjectionMatrix();
   } else if (camera instanceof PerspectiveCamera) {

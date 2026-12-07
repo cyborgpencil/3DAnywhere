@@ -176,3 +176,27 @@ export function computeLoupePosition(targetPx: Point2D, viewport: ViewportRect):
     preferredY < margin + 40 ? Math.min(viewport.height - margin, targetPx.y + 62) : preferredY;
   return { x: Math.round(x), y: Math.round(y) };
 }
+
+function buildLoopSvgSubpath(points: readonly Point2D[]): string {
+  const first = points[0];
+  if (!first || points.length < 3) {
+    return '';
+  }
+  const cmds = [`M${first.x.toFixed(1)} ${first.y.toFixed(1)}`];
+  for (let i = 1; i < points.length; i += 1) {
+    const pt = points[i];
+    if (pt) {
+      cmds.push(`L${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`);
+    }
+  }
+  cmds.push('Z');
+  return cmds.join(' ');
+}
+
+/** Builds an even-odd SVG path string for a closed sketch region and its inner holes. */
+export function buildRegionSvgPath(
+  outerPx: readonly Point2D[],
+  holesPx: readonly (readonly Point2D[])[],
+): string {
+  return [outerPx, ...holesPx].map(buildLoopSvgSubpath).filter(Boolean).join(' ');
+}

@@ -234,6 +234,7 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
           <OffAxisSketchOverlay
             visible={props.viewMode === '3d-view'}
             leaders={props.scene.dimensionLeaders}
+            closedRegionsPx={props.uiMode === 'sketch' ? props.scene.closedRegionsPx : undefined}
             openEndBadges={props.overlays.openEndBadges}
             snap={props.scene.snap}
             blockedDrag={props.scene.blockedDrag}

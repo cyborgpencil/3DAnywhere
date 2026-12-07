@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import type { Point2D, PreviewTone, SnapResult } from '@3da/core';
 import {
   buildArcSvgPath,
+  buildRegionSvgPath,
   computeLoupePosition,
   type GridLineDescriptor,
   type ViewportRect,
@@ -184,29 +185,6 @@ function renderAppliedCirclesAndArcs(scene: SketchSceneData): ReactElement {
       })}
     </>
   );
-}
-
-function buildLoopSvgSubpath(points: readonly Point2D[]): string {
-  const first = points[0];
-  if (!first || points.length < 3) {
-    return '';
-  }
-  const cmds = [`M${first.x.toFixed(1)} ${first.y.toFixed(1)}`];
-  for (let i = 1; i < points.length; i += 1) {
-    const pt = points[i];
-    if (pt) {
-      cmds.push(`L${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`);
-    }
-  }
-  cmds.push('Z');
-  return cmds.join(' ');
-}
-
-function buildRegionSvgPath(
-  outerPx: readonly Point2D[],
-  holesPx: readonly (readonly Point2D[])[],
-): string {
-  return [outerPx, ...holesPx].map(buildLoopSvgSubpath).filter(Boolean).join(' ');
 }
 
 function renderPointsAndLines(scene: SketchSceneData): ReactElement {

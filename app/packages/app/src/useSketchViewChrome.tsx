@@ -313,7 +313,9 @@ function renderWorldUnderlay(
   return (
     <>
       <LazyWorldViewCanvas
-        visible={deps.viewMode === '3d-view' || Boolean(deps.changePlaneOpen)}
+        visible={
+          deps.uiMode !== 'sketch' || deps.viewMode === '3d-view' || Boolean(deps.changePlaneOpen)
+        }
         preloadNow={deps.uiMode === 'part' || Boolean(deps.changePlaneOpen)}
         camera={camera}
         viewport={viewport}
@@ -447,7 +449,10 @@ export type RailAndViewChromeResult = {
 };
 
 export function useRailAndViewChrome(deps: RailAndViewChromeDeps): RailAndViewChromeResult {
-  const viewMode = viewModeFromCamera(deps.rt.camera, getActivePlaneFrame(deps.rt.doc).normal);
+  const viewMode =
+    deps.uiMode === 'sketch'
+      ? viewModeFromCamera(deps.rt.camera, getActivePlaneFrame(deps.rt.doc).normal)
+      : '3d-view';
   const live = useChromeLiveState(deps.runtime);
   const hideCursor =
     deps.openMenu !== 'none' ||
