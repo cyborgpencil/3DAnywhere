@@ -249,6 +249,12 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
 - Each sketch lists its **constraints** under it.
 - **Hierarchy:** **Assembly › Component › Body and Sketch**. Components can nest. Each component lists its construction planes and axes. Plain folders are allowed.
 
+### Assembly container _(designed 2026-12-06; frames `design/assembly/` `asm-01` to `asm-03`)_
+
+- **Organizing container only (`asm-01`, `asm-02`):** `Assembly` groups nested `Component` nodes, bodies, sketches, construction planes, and plain folders, with no joints, mates, or relative component transforms until `design/motion/` lands. Any Assembly/Joint entry stays disabled with the reason `"Assembly joints & mates: coming later with Motion"`.
+- **Nested components & reparenting (`asm-01`, `asm-02`):** Outliner `Add component` (or row menu `New component`) opens the New component card (`Name`, `Parent`, `Activate now: Off | On`). Dragging by `⋮⋮` or choosing `Move to…` reparents bodies, sketches, or planes across components in one undo step.
+- **Active component (`asm-03`):** `ProjectDocument.activeComponentId` controls where new sketches, planes, and features land, shows an `Active` badge on the Outliner row, updates the top-center status pill (`<Project> · <Component> · <Mode> · <Tool>`), and scopes the `Features` timeline to that component's features. The model stays open for future `Motion` joints (`design/motion/`).
+
 ### Constraints v1 _(decided, 2026-11-27; frames `sketch-2-auto-constraints-v1`, `sketch-11-show-constraints-off-v1`)_
 
 - **Types:** coincident, horizontal, vertical, parallel, perpendicular, tangent, concentric, equal, midpoint, symmetric, fix.
@@ -547,6 +553,12 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
   - **AP5 (Entry points):** New sketch `+` picker (`Add plane…`), Outliner `+ Plane` action, and Command search (`Add plane`); no rail button.
   - **AP6 (Move):** Existing `Move` (`G`) moves construction planes and keeps/updates their pose cleanly.
   - **AP7 (No export):** Construction planes are visual/sketching aids only and never export (SVG, STL, 3MF, STEP, G-code).
+
+- **Assembly container guesses (2026-12-06; RESOLVED by the project agent under the owner's self-approve rule; frames `design/assembly/` `asm-01` to `asm-03`):**
+  - **AS1 (Organizing container & disabled reason):** Assembly is an organizing container only (`Assembly › Component › Body / Sketch / Plane / Folder`). No separate Assembly mode or joint/mate tool exists yet; any Assembly/Joint entry stays disabled with `"Assembly joints & mates: coming later with Motion"`.
+  - **AS2 (Nested components & reparenting):** Components can nest inside `Assembly 1` or another `Component`; dragging a body, sketch, or plane row by its `⋮⋮` handle (or choosing `Move to…`) reparents it in one undo step.
+  - **AS3 (`activeComponentId` scoping):** Switching the active component (`Activate`, stored in `ProjectDocument.activeComponentId`) updates the status pill, shows an `Active` badge on the Outliner row, scopes `Features` to that component's timeline, and routes new sketches, planes, and features there.
+  - **AS4 (Open for Motion):** No joints, mates, or relative component transforms are added here; the node hierarchy remains open for `design/motion/`.
 
 - **Errors and diagnostics guesses (2026-12-06; RESOLVED by the project agent under the owner's self-approve rule; frames `design/errors/` `err-01` to `err-05`):**
   - **ER1 (Canvas-only screenshot):** Diagnostics screenshots capture only the 3D/2D canvas pixels (never shell chrome, menus, project names, file names, or paths) so shared screenshots stay privacy-safe.
