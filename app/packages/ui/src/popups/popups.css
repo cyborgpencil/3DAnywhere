@@ -107,6 +107,12 @@
   caret-color: var(--color-accent);
 }
 
+/* The 2 px focus ring plus its 2 px offset needs air before the unit suffix.
+   The field's 4 px gap alone lets the ring sit on the "mm". */
+.dlg-field .dlg-field__input {
+  margin-inline-end: 6px;
+}
+
 .dlg-field__unit {
   color: var(--color-text-muted);
   font-size: 11.5px;
