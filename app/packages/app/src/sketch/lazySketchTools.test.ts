@@ -13,11 +13,13 @@ import type { SketchToolDescriptor } from '../../../features/sketch/src/manifest
 import { STEP1_SKETCH_TOOL_DESCRIPTORS } from '../../../features/sketch/src/manifest';
 import { MIRROR_TOOL_DESCRIPTOR } from '../../../features/sketch/src/mirror/manifest';
 import { POLYGON_TOOL_DESCRIPTOR } from '../../../features/sketch/src/polygon/manifest';
+import { TRIM_TOOL_DESCRIPTOR } from '../../../features/sketch/src/trim/manifest';
 import {
   createLazySketchTools,
   createSketchToolsLoader,
   loadMirrorTool,
   loadPolygonTool,
+  loadTrimTool,
   loadSketchTools,
   type SketchToolsLoader,
   type SketchToolsModule,
@@ -195,5 +197,12 @@ describe('lazySketchTools', () => {
     expect(eager.map((t) => t.id)).toEqual(['sketch.mirror']);
     const loaded = await loadMirrorTool();
     expect([...loaded.keys()]).toEqual(['sketch.mirror']);
+  });
+
+  it('keeps Trim in its own lazy chunk separate from Step 1 tools', async () => {
+    const eager = createLazySketchTools([TRIM_TOOL_DESCRIPTOR]);
+    expect(eager.map((t) => t.id)).toEqual(['sketch.trim']);
+    const loaded = await loadTrimTool();
+    expect([...loaded.keys()]).toEqual(['sketch.trim']);
   });
 });

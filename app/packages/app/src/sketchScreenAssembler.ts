@@ -25,6 +25,7 @@ import {
 import { formatViewLabel } from '../../features/view-cube/src/index';
 import { MIRROR_TOOL_ID } from '../../features/sketch/src/mirror/manifest';
 import { POLYGON_TOOL_ID } from '../../features/sketch/src/polygon/manifest';
+import { TRIM_TOOL_ID } from '../../features/sketch/src/trim/manifest';
 import { buildPartRailActions } from './manifest';
 import type { AppRuntime } from './runtime';
 import {
@@ -171,6 +172,10 @@ function buildShapesItems(deps: AssembleSketchScreenDeps) {
 
 function buildModifyRailProps(deps: AssembleSketchScreenDeps) {
   return {
+    trimOpen: deps.rt.toolSnapshot.activeToolId === TRIM_TOOL_ID,
+    onOpenTrim: () => {
+      deps.ui.handlers.requestLeaveOrSwitch(TRIM_TOOL_ID);
+    },
     mirrorOpen: deps.rt.toolSnapshot.activeToolId === MIRROR_TOOL_ID,
     onOpenMirror: () => {
       deps.ui.handlers.requestLeaveOrSwitch(MIRROR_TOOL_ID);

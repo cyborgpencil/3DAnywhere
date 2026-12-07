@@ -289,6 +289,7 @@ export {
   type CreateSketchCommandOptions,
   type SketchDimensionPatch,
 } from './commands/sketchCommands';
+export { applySketchTrimCommand, type SketchTrimPatch } from './commands/sketchTrimCommand';
 export { findBreakLinkTargets, type BreakLinkTargets } from './commands/projectionLink';
 
 export {
@@ -341,6 +342,7 @@ export type {
   PreviewOverConstraint,
   PreviewPoint,
   PreviewSegment,
+  PreviewTone,
   RailGroup,
   SnapExtraPoint,
   SnapKind,

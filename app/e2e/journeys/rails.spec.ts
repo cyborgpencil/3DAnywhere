@@ -84,6 +84,8 @@ test.describe('rails audit, flyout, and Select-pressed contract (C)', () => {
       await expect(modifyBtn).toHaveAttribute('aria-expanded', 'true');
       await expect(page.getByTestId('modify-offset')).toBeFocused();
       await page.keyboard.press('ArrowDown');
+      await expect(page.getByTestId('modify-trim')).toBeFocused();
+      await page.keyboard.press('ArrowDown');
       await expect(page.getByTestId('modify-mirror')).toBeFocused();
       await page.keyboard.press('ArrowDown');
       await expect(page.getByTestId('modify-hatch')).toBeFocused();

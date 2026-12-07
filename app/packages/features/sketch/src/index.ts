@@ -18,6 +18,9 @@ export { NODE_TOOL_ID, createNodeTool } from './node/tool';
 export { POLYGON_PARAMS, type PolygonKindOption } from './polygon/params';
 export { POLYGON_TOOL_DESCRIPTOR, POLYGON_TOOL_ID } from './polygon/manifest';
 export { createPolygonTool } from './polygon/tool';
+export { TRIM_PARAMS, type TrimRemoveOption } from './trim/params';
+export { TRIM_TOOL_DESCRIPTOR, TRIM_TOOL_ID } from './trim/manifest';
+export { createTrimTool } from './trim/tool';
 export { RECT_PARAMS } from './rect/params';
 export { RECT_TOOL_ID, createRectTool } from './rect/tool';
 

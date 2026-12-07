@@ -285,6 +285,7 @@ describe('RailFlyout and ModifyFlyout (R2)', () => {
 
   it('renders ModifyFlyout entries through RailFlyout', () => {
     const onHatch = vi.fn();
+    const onTrim = vi.fn();
     const onMirror = vi.fn();
     const el = mount(
       <ModifyFlyout
@@ -292,6 +293,7 @@ describe('RailFlyout and ModifyFlyout (R2)', () => {
         mirrorOpen
         onSelectHatch={onHatch}
         onSelectOffset={noop}
+        onSelectTrim={onTrim}
         onSelectMirror={onMirror}
       />,
     );
@@ -302,8 +304,16 @@ describe('RailFlyout and ModifyFlyout (R2)', () => {
     });
     expect(queryByTestId(el, 'modify-flyout')).not.toBeNull();
     expect(queryByTestId(el, 'modify-offset')).not.toBeNull();
+    expect(queryByTestId(el, 'modify-trim')).not.toBeNull();
     expect(queryByTestId(el, 'modify-mirror')).not.toBeNull();
     expect(queryByTestId(el, 'modify-hatch')).not.toBeNull();
+    act(() => {
+      (queryByTestId(el, 'modify-trim') as HTMLButtonElement).click();
+    });
+    expect(onTrim).toHaveBeenCalledTimes(1);
+    act(() => {
+      trigger.click();
+    });
     act(() => {
       (queryByTestId(el, 'modify-mirror') as HTMLButtonElement).click();
     });

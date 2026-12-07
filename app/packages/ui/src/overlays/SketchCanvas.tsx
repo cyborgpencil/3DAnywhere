@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import type { Point2D, SnapResult } from '@3da/core';
+import type { Point2D, PreviewTone, SnapResult } from '@3da/core';
 import {
   buildArcSvgPath,
   computeLoupePosition,
@@ -20,6 +20,7 @@ import {
   renderSketchUnderlays,
   type RenderSpline,
 } from './sketchStrokeStyle';
+import { renderPreviewGeometry, renderPreviewPoints } from './sketchPreviewLayer';
 import './canvas.css';
 
 export type { RenderBlockedDrag } from './BlockedDragIndicator';
@@ -35,6 +36,7 @@ export type RenderPoint = {
   readonly referenceBroken?: boolean | undefined;
   readonly highlighted?: boolean | undefined;
   readonly blocked?: boolean | undefined;
+  readonly tone?: PreviewTone | undefined;
 };
 
 export type RenderLine = {
@@ -49,6 +51,7 @@ export type RenderLine = {
   readonly highlighted?: boolean | undefined;
   readonly blocked?: boolean | undefined;
   readonly layerColor?: string | undefined;
+  readonly tone?: PreviewTone | undefined;
 };
 
 export type RenderCircle = {
@@ -64,6 +67,7 @@ export type RenderCircle = {
   readonly highlighted?: boolean | undefined;
   readonly blocked?: boolean | undefined;
   readonly layerColor?: string | undefined;
+  readonly tone?: PreviewTone | undefined;
 };
 
 export type RenderArc = {
@@ -81,6 +85,7 @@ export type RenderArc = {
   readonly highlighted?: boolean | undefined;
   readonly blocked?: boolean | undefined;
   readonly layerColor?: string | undefined;
+  readonly tone?: PreviewTone | undefined;
 };
 
 export type RenderProfileRegion = {
@@ -277,49 +282,6 @@ function renderPointsAndLines(scene: SketchSceneData): ReactElement {
   );
 }
 
-function renderPreviewGeometry(scene: SketchSceneData): ReactElement {
-  return (
-    <>
-      {scene.previewLines.map((line) => (
-        <line
-          key={line.id}
-          x1={line.startPx.x}
-          y1={line.startPx.y}
-          x2={line.endPx.x}
-          y2={line.endPx.y}
-          stroke="#1fd1c1"
-          strokeWidth={2.4}
-          strokeDasharray={line.dashed || line.construction ? '8 5' : undefined}
-        />
-      ))}
-
-      {scene.previewCircles.map((circle) => (
-        <circle
-          key={circle.id}
-          cx={circle.centerPx.x}
-          cy={circle.centerPx.y}
-          r={circle.radiusPx}
-          fill="none"
-          stroke="#1fd1c1"
-          strokeWidth={2.4}
-          strokeDasharray={circle.dashed ? '8 5' : undefined}
-        />
-      ))}
-
-      {scene.previewArcs.map((arc) => (
-        <path
-          key={arc.id}
-          d={buildArcSvgPath(arc.startPx, arc.endPx, arc.radiusPx, arc.sweepDeg, arc.ccw)}
-          fill="none"
-          stroke="#1fd1c1"
-          strokeWidth={2.4}
-          strokeDasharray={arc.dashed ? '8 5' : undefined}
-        />
-      ))}
-    </>
-  );
-}
-
 function renderAppliedPoint(pt: RenderPoint, nodeScale: number): ReactElement {
   const accent = pt.blocked ? '#ff8a3d' : '#1fd1c1';
   const showRing = pt.blocked || pt.selected || pt.hovered || pt.highlighted;
@@ -395,26 +357,7 @@ function renderNodesAndSnap(scene: SketchSceneData, nodeScale: number): ReactEle
   return (
     <>
       {scene.appliedPoints.map((pt) => renderAppliedPoint(pt, nodeScale))}
-
-      {scene.previewPoints.map((pt) => (
-        <g key={pt.id}>
-          <circle
-            cx={pt.posPx.x}
-            cy={pt.posPx.y}
-            r={9 * nodeScale}
-            fill="#1fd1c1"
-            fillOpacity={0.18}
-          />
-          <circle
-            cx={pt.posPx.x}
-            cy={pt.posPx.y}
-            r={5.5 * nodeScale}
-            fill="#1fd1c1"
-            stroke="#0b0d0f"
-            strokeWidth={2}
-          />
-        </g>
-      ))}
+      {renderPreviewPoints(scene.previewPoints, nodeScale)}
 
       {scene.snap ? (
         <circle
@@ -433,7 +376,11 @@ function renderNodesAndSnap(scene: SketchSceneData, nodeScale: number): ReactEle
 function renderPreviewAndNodes(scene: SketchSceneData, nodeScale: number): ReactElement {
   return (
     <>
-      {renderPreviewGeometry(scene)}
+      {renderPreviewGeometry({
+        previewLines: scene.previewLines,
+        previewCircles: scene.previewCircles,
+        previewArcs: scene.previewArcs,
+      })}
       {renderNodesAndSnap(scene, nodeScale)}
     </>
   );

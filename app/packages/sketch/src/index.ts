@@ -99,6 +99,17 @@ export {
 } from './geometry/mirrorMath';
 
 export {
+  applyTrimPatchToSketch,
+  findSketchTrimTarget,
+  planSketchDragTrim,
+  type DragTrimPlan,
+  type TrimCandidate,
+  type TrimCleanUp,
+  type TrimFindOptions,
+  type TrimMode,
+} from './geometry/trimMath';
+
+export {
   DEFAULT_ENTITY_PICK_RADIUS_PX,
   DEFAULT_POINT_PICK_RADIUS_PX,
   getEntityDisplayName,

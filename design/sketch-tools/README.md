@@ -1,6 +1,6 @@
 # Sketch Tools Design (`design/sketch-tools/`)
 
-Desktop frames (1280 × 720, `mockups/sketch_tools_v2.py`) for planned and built sketch tools: **Polygon** (`sketch-tools-01-polygon`, **built**), **Ellipse** (`sketch-tools-02-ellipse`), **Spline** (`sketch-tools-03-spline`), **Offset** (`sketch-tools-04-offset`), **Trim** (`sketch-tools-05-trim`), and **Mirror** (`sketch-tools-06-mirror`, **built**).
+Desktop frames (1280 × 720, `mockups/sketch_tools_v2.py`) for planned and built sketch tools: **Polygon** (`sketch-tools-01-polygon`, **built**), **Ellipse** (`sketch-tools-02-ellipse`), **Spline** (`sketch-tools-03-spline`), **Offset** (`sketch-tools-04-offset`), **Trim** (`sketch-tools-05-trim`, **built**), and **Mirror** (`sketch-tools-06-mirror`, **built**).
 
 ## Built: Polygon (`sketch-tools-01-polygon`)
 
@@ -13,3 +13,9 @@ Desktop frames (1280 × 720, `mockups/sketch_tools_v2.py`) for planned and built
 - Mirrors selected non-reference sketch entities (lines, circles, 3-point arcs, splines, points) across a picked line (`Line N`) or coordinate axis (`X axis`, `Y axis`), created from `Modify` flyout (`LeftRail`) or Command Search (`tool.mirror`, no single-key shortcut per `design/DESIGN.md` §15).
 - Dialog parameters: `Mirror line` & `Selected` pick readouts, `Pick` (`Shapes` | `Mirror line`), `Axis` (`Line` | `X axis` | `Y axis`), `Keep original` (`Yes` | `No`), `Keep symmetric` (`Yes` | `No`), `Type` (`Sketch` | `Construction`).
 - Reference entities (`reference: true`) and the mirror line itself are excluded; points on the mirror axis are reused; `Keep original: Yes` + `Keep symmetric: Yes` + `Axis: Line` emits `symmetric` constraints per copied point and `equal` constraints per copied circle in one undo step.
+
+## Built: Trim (`sketch-tools-05-trim`)
+
+- Trims or extends non-reference sketch lines, 3-point arcs, and circles against crossing or boundary sketch entities (including `reference: true` cutters), created from `Modify` flyout (`LeftRail`), `T` shortcut (Sketch mode only), or Command search (`tool.trim`).
+- Dialog parameters: `Mode` (`Trim` | `Extend`; holding `Shift` temporarily switches `Trim` to `Extend`), `Remove` (`One piece` | `Drag across`), `Clean up` (`Merge nodes` | `Keep nodes`).
+- Hover highlights the bounded piece (`#fb923c` remove / dashed `#1fd1c1` extend) with grey intersection dots; clicking/dragging commits one atomic `applySketchTrimCommand` step (`coincident` cut constraint at fresh points, orphaned endpoints and invalidated `equal`/dimension constraints cleaned up, tool stays active, `Esc` leaves cleanly).

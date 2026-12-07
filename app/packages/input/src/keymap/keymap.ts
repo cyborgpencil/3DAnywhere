@@ -23,6 +23,7 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = [
   { key: 'c', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.circle' },
   { key: 'a', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.arc' },
   { key: 'n', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.node' },
+  { key: 't', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.trim' },
   { key: 'd', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.dimension' },
   { key: 'e', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.extrude' },
   { key: 'b', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.boolean' },

@@ -35,10 +35,10 @@ test.describe('SVG outputs step 3: Stroke to outline', () => {
       if (sketchBefore?.kind !== 'sketch') throw new Error('Expected active sketch');
       const baselineEntityIds = new Set(Object.keys(sketchBefore.entities));
 
-      // Open Modify flyout (Offset + Mirror + Hatch fill + Stroke to outline + Combine regions) and click Stroke to outline.
+      // Open Modify flyout (Offset + Trim + Mirror + Hatch fill + Stroke to outline + Combine regions) and click Stroke to outline.
       await page.getByTestId('rail-modify').click();
       await expect(page.getByTestId('modify-flyout')).toBeVisible();
-      await expect(page.getByTestId('modify-flyout').getByRole('menuitem')).toHaveCount(5);
+      await expect(page.getByTestId('modify-flyout').getByRole('menuitem')).toHaveCount(6);
       await expect(page.getByTestId('modify-stroke-outline')).toHaveText('Stroke to outline');
       await page.getByTestId('modify-stroke-outline').click();
 

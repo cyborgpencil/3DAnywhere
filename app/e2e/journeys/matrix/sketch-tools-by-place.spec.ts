@@ -107,6 +107,29 @@ const SKETCH_TOOLS: readonly SketchTool[] = [
     },
     adds: { line: 2 },
   },
+  {
+    id: 'trim',
+    label: 'Trim middle span of crossed line',
+    draw: async (page, driver) => {
+      await page.getByTestId('rail-tool-sketch.line').click();
+      await driver.tap({ dx: -60, dy: 0 });
+      await driver.tap({ dx: 60, dy: 0 });
+      await page.getByTestId('tool-popup-apply').click();
+
+      await driver.tap({ dx: -20, dy: 40 });
+      await driver.tap({ dx: -20, dy: -40 });
+      await page.getByTestId('tool-popup-apply').click();
+
+      await driver.tap({ dx: 20, dy: 40 });
+      await driver.tap({ dx: 20, dy: -40 });
+      await page.getByTestId('tool-popup-apply').click();
+
+      await page.getByTestId('rail-modify').click();
+      await page.getByTestId('modify-trim').click();
+      await driver.tap({ dx: 0, dy: 0 });
+    },
+    adds: { line: 4 },
+  },
 ];
 
 test.describe('sketch tools x places matrix', () => {

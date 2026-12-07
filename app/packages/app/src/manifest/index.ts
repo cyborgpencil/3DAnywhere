@@ -13,12 +13,14 @@ import { HOLE_FEATURE_MANIFEST } from '../../../features/hole/src/manifest';
 import { REVOLVE_FEATURE_MANIFEST } from '../../../features/revolve/src/manifest';
 import { MIRROR_TOOL_DESCRIPTOR } from '../../../features/sketch/src/mirror/manifest';
 import { POLYGON_TOOL_DESCRIPTOR } from '../../../features/sketch/src/polygon/manifest';
+import { TRIM_TOOL_DESCRIPTOR } from '../../../features/sketch/src/trim/manifest';
 import { STEP1_SKETCH_TOOL_DESCRIPTORS } from '../../../features/sketch/src/manifest';
 import { SPLIT_FEATURE_MANIFEST } from '../../../features/split/src/manifest';
 import {
   createLazySketchTools,
   mirrorToolLoader,
   polygonToolLoader,
+  trimToolLoader,
 } from '../sketch/lazySketchTools';
 import { toUiIcon } from './toUiIcon';
 
@@ -120,6 +122,7 @@ export function createFeatureTools(): readonly Tool[] {
   return [
     ...createLazySketchTools(STEP1_SKETCH_TOOL_DESCRIPTORS),
     ...createLazySketchTools([POLYGON_TOOL_DESCRIPTOR], polygonToolLoader),
+    ...createLazySketchTools([TRIM_TOOL_DESCRIPTOR], trimToolLoader),
     ...createLazySketchTools([MIRROR_TOOL_DESCRIPTOR], mirrorToolLoader),
     createDimensionTool(),
     createConstrainTool(),

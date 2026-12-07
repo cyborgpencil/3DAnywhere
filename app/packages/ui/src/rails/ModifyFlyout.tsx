@@ -3,11 +3,13 @@ import { RailFlyout, type RailFlyoutItem } from './RailFlyout';
 
 export type ModifyFlyoutProps = {
   readonly offsetOpen?: boolean | undefined;
+  readonly trimOpen?: boolean | undefined;
   readonly mirrorOpen?: boolean | undefined;
   readonly hatchOpen: boolean;
   readonly strokeOutlineOpen?: boolean | undefined;
   readonly combineRegionsOpen?: boolean | undefined;
   readonly onSelectOffset?: (() => void) | undefined;
+  readonly onSelectTrim?: (() => void) | undefined;
   readonly onSelectMirror?: (() => void) | undefined;
   readonly onSelectHatch: () => void;
   readonly onSelectStrokeOutline?: (() => void) | undefined;
@@ -25,6 +27,17 @@ function buildModifyItems(props: ModifyFlyoutProps): RailFlyoutItem[] {
       testId: 'modify-offset',
       active: Boolean(props.offsetOpen),
       onChoose: props.onSelectOffset,
+    });
+  }
+  if (props.onSelectTrim) {
+    items.push({
+      id: 'trim',
+      label: 'Trim',
+      icon: 'trim',
+      shortcut: 'T',
+      testId: 'modify-trim',
+      active: Boolean(props.trimOpen),
+      onChoose: props.onSelectTrim,
     });
   }
   if (props.onSelectMirror) {

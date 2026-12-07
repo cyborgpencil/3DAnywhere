@@ -30,6 +30,7 @@ export const COMMAND_CATALOG: readonly CommandEntry[] = [
   { id: 'tool.project', label: 'Project', shortcut: 'Shift+P' },
   { id: 'tool.break-link', label: 'Break link' },
   { id: 'tool.offset', label: 'Offset' },
+  { id: 'tool.trim', label: 'Trim', shortcut: 'T' },
   { id: 'tool.mirror', label: 'Mirror' },
   { id: 'tool.hatch', label: 'Hatch fill' },
   { id: 'tool.strokeOutline', label: 'Stroke to outline' },

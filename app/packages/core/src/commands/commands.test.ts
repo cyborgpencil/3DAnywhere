@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { applySketchTrimCommand } from './sketchTrimCommand';
 import {
   addNodeCommand,
   addSketchConstraintCommand,
@@ -337,6 +338,46 @@ describe('commands and document factory', () => {
     );
     const removed = buildDeleteSketchEntitiesCommands(constructed.nextDoc, 'sk-1', ['l1']);
     expect(removed.length).toBeGreaterThan(0);
+  });
+
+  it('applies applySketchTrimCommand atomically and reverses via inversePatches', () => {
+    const base = createDocument({ idGenerator: createSeqIdGenerator() });
+    const withSketch = createSketchCommand({ id: 'sk-trim' }).apply(base).nextDoc;
+    const d1 = addSketchEntityCommand('sk-trim', {
+      id: 'p1',
+      kind: 'point',
+      xMm: 0,
+      yMm: 0,
+      construction: false,
+    }).apply(withSketch).nextDoc;
+    const d2 = addSketchEntityCommand('sk-trim', {
+      id: 'p2',
+      kind: 'point',
+      xMm: 20,
+      yMm: 0,
+      construction: false,
+    }).apply(d1).nextDoc;
+    const d3 = addSketchEntityCommand('sk-trim', {
+      id: 'l1',
+      kind: 'line',
+      startPointId: 'p1',
+      endPointId: 'p2',
+      construction: false,
+    }).apply(d2).nextDoc;
+
+    const trimmed = applySketchTrimCommand('sk-trim', {
+      addEntities: [{ id: 'pCut', kind: 'point', xMm: 10, yMm: 0, construction: false }],
+      replaceLines: [{ id: 'l1', startPointId: 'p1', endPointId: 'pCut' }],
+      removeEntityIds: ['p2'],
+      addConstraints: [{ id: 'cCut', kind: 'coincident', entityIds: ['pCut', 'l1'] }],
+    }).apply(d3);
+
+    const sk = getSketchNode(trimmed.nextDoc, 'sk-trim');
+    expect(sk?.entities['p2']).toBeUndefined();
+    expect(sk?.entities['pCut']).toBeDefined();
+    expect(sk?.entities['l1']?.kind === 'line' ? sk.entities['l1'].endPointId : null).toBe('pCut');
+    expect(sk?.constraints['cCut']?.kind).toBe('coincident');
+    expect(applyStatePatches(trimmed.nextDoc, trimmed.inversePatches)).toEqual(d3);
   });
 });
 

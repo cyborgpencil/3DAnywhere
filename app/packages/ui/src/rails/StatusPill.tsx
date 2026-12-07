@@ -204,6 +204,13 @@ function renderStandardPillBody(
       'click closed regions · Enter applies',
     );
   }
+  if (props.activeToolLabel === 'Trim') {
+    return renderActiveSessionPill(
+      props,
+      'Trim',
+      'click a piece to remove it · Shift extends · Esc leaves',
+    );
+  }
   if (
     props.lockedFace &&
     !props.activeToolLabel &&

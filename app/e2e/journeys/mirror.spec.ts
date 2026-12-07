@@ -211,6 +211,7 @@ test.describe('sketch.mirror journey and parity (S2)', () => {
       await page.keyboard.press('ArrowDown');
       await expect(page.getByTestId('modify-flyout')).toBeVisible();
       await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowDown');
       await expect(page.getByTestId('modify-mirror')).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(page.getByTestId('tool-popup')).toBeVisible();

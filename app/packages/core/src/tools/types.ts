@@ -36,10 +36,13 @@ export type ParamFieldSchema =
 
 export type ParamSchema = readonly ParamFieldSchema[];
 
+export type PreviewTone = 'accent' | 'remove' | 'extend' | 'muted';
+
 export type PreviewPoint = {
   readonly id?: string | undefined;
   readonly positionMm: Vec2Mm;
   readonly style: 'active' | 'hover' | 'snap';
+  readonly tone?: PreviewTone | undefined;
 };
 
 export type PreviewSegment = {
@@ -47,6 +50,7 @@ export type PreviewSegment = {
   readonly endMm: Vec2Mm;
   readonly construction?: boolean | undefined;
   readonly dashed?: boolean | undefined;
+  readonly tone?: PreviewTone | undefined;
 };
 
 export type PreviewCircle = {
@@ -54,6 +58,7 @@ export type PreviewCircle = {
   readonly diameterMm: number;
   readonly construction?: boolean | undefined;
   readonly dashed?: boolean | undefined;
+  readonly tone?: PreviewTone | undefined;
 };
 
 export type PreviewArc = {
@@ -65,6 +70,7 @@ export type PreviewArc = {
   readonly sweepDeg: number;
   readonly construction?: boolean | undefined;
   readonly dashed?: boolean | undefined;
+  readonly tone?: PreviewTone | undefined;
 };
 
 export type PreviewDimensionStyle =
