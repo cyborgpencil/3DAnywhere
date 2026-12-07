@@ -193,6 +193,7 @@ export {
   type SketchNode,
   type SketchPointEntity,
   type SketchSplineEntity,
+  type SplineCurveMode,
   type Vec2Mm,
   type Vec3,
   type Vec3Mm,

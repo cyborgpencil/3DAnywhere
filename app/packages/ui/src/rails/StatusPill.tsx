@@ -15,6 +15,7 @@ export type StatusPillProps = {
   readonly viewLabel: string;
   readonly lockedFace?: ViewCubeFace | null | undefined;
   readonly activeToolLabel: string | null;
+  readonly splineHint?: string | undefined;
   readonly extrudeOpen?: boolean | undefined;
   /** Extrude open with ghost sketch profiles to pick (frame `mt-06`). */
   readonly extrudeProfileHint?: string | undefined;
@@ -157,26 +158,7 @@ function renderActiveSessionPill(
   );
 }
 
-function renderStandardPillBody(
-  props: StatusPillProps,
-  filletLabel: string | null,
-  activeKeyword: string,
-): ReactElement {
-  if (props.booleanOpen) {
-    return renderActiveSessionPill(props, 'Boolean', props.booleanHint);
-  }
-  if (props.extrudeOpen && props.extrudeProfileHint) {
-    return renderActiveSessionPill(props, 'Extrude', props.extrudeProfileHint);
-  }
-  if (props.revolveOpen && props.revolveProfileHint) {
-    return renderActiveSessionPill(props, 'Revolve', props.revolveProfileHint);
-  }
-  if (props.filletMode && filletLabel) {
-    return renderActiveSessionPill(props, filletLabel, props.filletHint);
-  }
-  if (props.moveOpen) {
-    return renderActiveSessionPill(props, 'Move', props.moveHint);
-  }
+function renderSketchSessionPill(props: StatusPillProps): ReactElement | null {
   if (props.projectOpen) {
     return renderActiveSessionPill(
       props,
@@ -210,6 +192,40 @@ function renderStandardPillBody(
       'Trim',
       'click a piece to remove it · Shift extends · Esc leaves',
     );
+  }
+  if (props.activeToolLabel === 'Spline') {
+    return renderActiveSessionPill(
+      props,
+      'Spline',
+      props.splineHint ?? 'click adds · Enter or double-click finishes',
+    );
+  }
+  return null;
+}
+
+function renderStandardPillBody(
+  props: StatusPillProps,
+  filletLabel: string | null,
+  activeKeyword: string,
+): ReactElement {
+  if (props.booleanOpen) {
+    return renderActiveSessionPill(props, 'Boolean', props.booleanHint);
+  }
+  if (props.extrudeOpen && props.extrudeProfileHint) {
+    return renderActiveSessionPill(props, 'Extrude', props.extrudeProfileHint);
+  }
+  if (props.revolveOpen && props.revolveProfileHint) {
+    return renderActiveSessionPill(props, 'Revolve', props.revolveProfileHint);
+  }
+  if (props.filletMode && filletLabel) {
+    return renderActiveSessionPill(props, filletLabel, props.filletHint);
+  }
+  if (props.moveOpen) {
+    return renderActiveSessionPill(props, 'Move', props.moveHint);
+  }
+  const sketchPill = renderSketchSessionPill(props);
+  if (sketchPill) {
+    return sketchPill;
   }
   if (
     props.lockedFace &&

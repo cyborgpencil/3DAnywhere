@@ -211,6 +211,25 @@ export function CanvasOverlays(props: CanvasOverlaysProps): ReactElement {
         onSwapSelected={props.onSwapSelectedConstraint}
       />
       {props.liveFields.map((field) => {
+        if (field.paramKey === 'spline-readout') {
+          return (
+            <div
+              key={field.id}
+              className="snap-badge"
+              style={{
+                left: `${field.posPx.x.toFixed(1)}px`,
+                top: `${field.posPx.y.toFixed(1)}px`,
+                pointerEvents: 'none',
+                background: 'rgba(27, 30, 33, 0.94)',
+                borderColor: '#ff8a3d',
+                color: '#d9dde1',
+              }}
+              data-testid="spline-point-chip"
+            >
+              {field.label} · {field.valueText}
+            </div>
+          );
+        }
         const isEditing = props.editingFieldKey === field.paramKey;
         const extraStyle =
           field.style === 'bad' ? ' dimf--bad' : field.style === 'ref' ? ' dimf--ref' : '';

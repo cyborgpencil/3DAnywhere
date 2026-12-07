@@ -22,6 +22,7 @@ export const ACTION_TO_TOOL_ID: Readonly<Partial<Record<AppActionId, string>>> =
   'tool.circle': 'sketch.circle',
   'tool.arc': 'sketch.arc',
   'tool.polygon': 'sketch.polygon',
+  'tool.spline': 'sketch.spline',
   'tool.mirror': 'sketch.mirror',
   'tool.trim': 'sketch.trim',
   'tool.node': 'sketch.node',

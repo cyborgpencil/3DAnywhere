@@ -1,5 +1,5 @@
 import type { NodeId, ProjectDocument, SketchNode, Vec2Mm, Vec3, Vec3Mm } from '@3da/core';
-import { applySolveResultToSketch, computeThreePointArc } from '@3da/sketch';
+import { applySolveResultToSketch, computeThreePointArc, sampleSplinePoints } from '@3da/sketch';
 import type {
   RenderPlaneFrame,
   WorldLineSeg,
@@ -108,13 +108,20 @@ function buildSketchLinework(sketch: SketchNode, frame: PlaneFrame): SketchLinew
         polylines.push({ points: sampleArc(a, b, m, frame), closed: false });
       }
     } else if (entity.kind === 'spline') {
-      const control: Vec3[] = [];
+      const rawPts: Vec2Mm[] = [];
       for (const id of entity.controlPointIds) {
         const p = pts.get(id);
-        if (p) control.push(sketchToWorld(p, frame));
+        if (p) rawPts.push(p);
       }
-      if (control.length >= 2) {
-        polylines.push({ points: control, closed: false });
+      const sampled = sampleSplinePoints(rawPts, {
+        mode: entity.curveMode ?? 'through',
+        segmentsPerSpan: 10,
+      });
+      if (sampled.length >= 2) {
+        polylines.push({
+          points: sampled.map((pt) => sketchToWorld(pt, frame)),
+          closed: false,
+        });
       }
     }
   }

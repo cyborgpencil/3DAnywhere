@@ -10,6 +10,9 @@ function previewStrokeProps(tone?: PreviewTone) {
   if (tone === 'extend') {
     return { stroke: '#1fd1c1', strokeWidth: 2.6, glow: false, dataTrim: 'extend' as const };
   }
+  if (tone === 'muted') {
+    return { stroke: '#8b939b', strokeWidth: 1.4, glow: false, dataTrim: undefined };
+  }
   return { stroke: '#1fd1c1', strokeWidth: 2.4, glow: false, dataTrim: undefined };
 }
 
@@ -122,6 +125,24 @@ export function renderPreviewPoints(
             stroke="#181a1d"
             strokeWidth={1.5}
           />
+        ) : pt.tone === 'remove' ? (
+          <g key={pt.id} data-spline-handle="true">
+            <circle
+              cx={pt.posPx.x}
+              cy={pt.posPx.y}
+              r={8 * nodeScale}
+              fill="#fb923c"
+              fillOpacity={0.2}
+            />
+            <circle
+              cx={pt.posPx.x}
+              cy={pt.posPx.y}
+              r={4.6 * nodeScale}
+              fill="#fb923c"
+              stroke="#0b0d0f"
+              strokeWidth={1.8}
+            />
+          </g>
         ) : (
           <g key={pt.id}>
             <circle

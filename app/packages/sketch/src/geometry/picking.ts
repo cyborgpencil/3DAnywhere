@@ -1,6 +1,7 @@
 import type { NodeId, PickResult, SketchEntity, SketchNode, Vec2Mm } from '@3da/core';
 import { computeThreePointArc } from './arcMath';
 import { distanceMm } from './primitives';
+import { sampleSplinePoints } from './splineMath';
 import {
   nearestPointOnArc,
   nearestPointOnCircle,
@@ -61,10 +62,14 @@ function curveDistanceMm(sketch: SketchNode, entity: SketchEntity, pointMm: Vec2
     return nearest ? distanceMm(pointMm, nearest) : null;
   }
   if (entity.kind === 'spline') {
-    const pts = entity.controlPointIds
+    const rawPts = entity.controlPointIds
       .map((id) => getPointPos(sketch.entities, id))
       .filter((pt): pt is Vec2Mm => pt !== null);
-    if (pts.length < 2) return null;
+    if (rawPts.length < 2) return null;
+    const pts = sampleSplinePoints(rawPts, {
+      mode: entity.curveMode ?? 'through',
+      segmentsPerSpan: 10,
+    });
     let best = Infinity;
     for (let i = 1; i < pts.length; i += 1) {
       const a = pts[i - 1];

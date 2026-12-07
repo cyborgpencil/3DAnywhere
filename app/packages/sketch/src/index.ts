@@ -110,6 +110,18 @@ export {
 } from './geometry/trimMath';
 
 export {
+  computeSplineCurvatureComb,
+  computeSplineTangentHandles,
+  isSplineClosedPoints,
+  isSplineEntityClosed,
+  sampleSplinePoints,
+  type SplineCurvatureCombTooth,
+  type SplineCurveMode,
+  type SplineSampleOptions,
+  type SplineTangentHandles,
+} from './geometry/splineMath';
+
+export {
   DEFAULT_ENTITY_PICK_RADIUS_PX,
   DEFAULT_POINT_PICK_RADIUS_PX,
   getEntityDisplayName,

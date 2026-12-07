@@ -266,6 +266,10 @@ export function createToolManager(options: ToolManagerOptions): ToolManager {
         return;
       }
       rt.activeSession.onInput(event);
+      if (rt.activeSession.consumeAutoApply?.()) {
+        applyCurrentSession(rt);
+        return;
+      }
       notifyManager(rt);
     },
     setParam: (key, value) => {

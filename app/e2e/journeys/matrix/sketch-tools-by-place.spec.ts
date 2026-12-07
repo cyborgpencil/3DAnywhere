@@ -130,6 +130,19 @@ const SKETCH_TOOLS: readonly SketchTool[] = [
     },
     adds: { line: 4 },
   },
+  {
+    id: 'spline',
+    label: 'Spline (4 points, OK)',
+    draw: async (page, driver) => {
+      await page.getByTestId('rail-spline').click();
+      await driver.tap({ dx: -32, dy: 12 });
+      await driver.tap({ dx: -10, dy: -16 });
+      await driver.tap({ dx: 16, dy: 12 });
+      await driver.tap({ dx: 36, dy: -8 });
+      await page.getByTestId('tool-popup-apply').click();
+    },
+    adds: { spline: 1 },
+  },
 ];
 
 test.describe('sketch tools x places matrix', () => {

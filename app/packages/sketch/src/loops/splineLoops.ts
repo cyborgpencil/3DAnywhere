@@ -1,5 +1,6 @@
 import type { NodeId, SketchNode, SketchPointEntity, Vec2Mm } from '@3da/core';
 import { roundCoordMm } from '../geometry/primitives';
+import { sampleSplinePoints } from '../geometry/splineMath';
 import type { EdgeRecord } from './detectLoops';
 import {
   buildCircleProfileSegments,
@@ -54,6 +55,11 @@ export function collectSplineEdges(
     const endMm = pts[pts.length - 1];
     if (pts.length < 2 || !startMm || !endMm) continue;
     if (Math.hypot(endMm.x - startMm.x, endMm.y - startMm.y) <= 1e-4) continue;
+    const sampled = sampleSplinePoints(pts, {
+      closed: false,
+      mode: entity.curveMode ?? 'through',
+      segmentsPerSpan: 10,
+    });
     edges.push({
       id: entity.id,
       kind: 'spline',
@@ -61,7 +67,7 @@ export function collectSplineEdges(
       endPointId: endId,
       startMm,
       endMm,
-      forwardPoints: pts,
+      forwardPoints: sampled.length >= 2 ? sampled : pts,
     });
   }
   return edges;
@@ -147,8 +153,20 @@ export function extractClosedSplineProfiles(
       (canonical.get(firstId) ?? firstId) === (canonical.get(lastId) ?? lastId) ||
       Math.hypot(last.x - first.x, last.y - first.y) <= 1e-4;
     if (!sameEndpoint) continue;
-    const ring = pts.slice(0, -1);
+    const rawRing = pts.slice(0, -1);
     const ringIds = pointIds.slice(0, -1);
+    if (rawRing.length < 3) continue;
+    const sampledLoop = sampleSplinePoints(rawRing, {
+      closed: true,
+      mode: entity.curveMode ?? 'through',
+      segmentsPerSpan: 10,
+    });
+    const ring =
+      sampledLoop.length >= 4 &&
+      sampledLoop[0]?.x === sampledLoop[sampledLoop.length - 1]?.x &&
+      sampledLoop[0]?.y === sampledLoop[sampledLoop.length - 1]?.y
+        ? sampledLoop.slice(0, -1)
+        : rawRing;
     if (ring.length < 3) continue;
     const metrics = signedAreaAndCentroid(ring);
     if (Math.abs(metrics.signedArea) <= 1e-6) continue;

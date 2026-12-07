@@ -10,6 +10,7 @@ import {
 import { type OpenMenuKind } from '@3da/ui';
 import { type LookAtSolid } from '../../features/view-cube/src/index';
 import { POLYGON_TOOL_ID } from '../../features/sketch/src/polygon/manifest';
+import { SPLINE_TOOL_ID } from '../../features/sketch/src/spline/manifest';
 import { runSvgShortcut } from './files/svgSession';
 import { triggerPlaceImageCommand } from './images/imageUiBridge';
 import { ACTION_TO_TOOL_ID, type AppRuntime } from './runtime';
@@ -307,6 +308,23 @@ function handlePartToolAction(deps: RuntimeActionHookDeps, action: AppActionId):
 }
 
 function handleToolAction(deps: RuntimeActionHookDeps, action: AppActionId): boolean | null {
+  if (
+    action === 'sketch.newOnFace' &&
+    deps.hasActiveSketch &&
+    !deps.extrudeOpen &&
+    !deps.revolveOpen &&
+    !deps.booleanOpen &&
+    !deps.holeOpen &&
+    !deps.splitOpen &&
+    !deps.filletOpen &&
+    !deps.moveOpen
+  ) {
+    deps.dismissBlockedMoveFix?.();
+    deps.cancelEditDimension();
+    deps.clearConstraintSelection();
+    deps.requestLeaveOrSwitch(SPLINE_TOOL_ID);
+    return true;
+  }
   const mapped = ACTION_TO_TOOL_ID[action];
   if (mapped) {
     if (!deps.hasActiveSketch) return false;

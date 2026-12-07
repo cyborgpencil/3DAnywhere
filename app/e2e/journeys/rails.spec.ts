@@ -73,7 +73,7 @@ test.describe('rails audit, flyout, and Select-pressed contract (C)', () => {
         .evaluate((el) => getComputedStyle(el).outlineStyle);
       expect(focusOutline).not.toBe('none');
       expect(await hoverTooltip(page, 'rail-tool-sketch.rect')).toContain('RectangleR');
-      expect(await hoverTooltip(page, 'rail-spline')).toBe('Spline: coming later');
+      expect(await hoverTooltip(page, 'rail-spline')).toContain('SplineS');
       expect(await hoverTooltip(page, 'rail-measure')).toContain('MeasureM');
 
       // Modify flyout keyboard navigation (ArrowDown opens, ArrowDown moves, Esc closes back to trigger).

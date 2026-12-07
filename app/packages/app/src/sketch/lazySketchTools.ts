@@ -71,10 +71,24 @@ export const trimToolLoader = createSketchToolsLoader(() =>
 
 export const loadTrimTool = trimToolLoader.load;
 
+export const splineToolLoader = createSketchToolsLoader(() =>
+  import('./splineToolFeature').then((mod) => ({
+    createStep1SketchTools: () => [mod.createSplineTool()],
+  })),
+);
+
+export const loadSplineTool = splineToolLoader.load;
+
 /** Preloads the sketch tools chunks once idle (after `delayMs`) with a setTimeout fallback. */
 export function scheduleSketchToolsPreload(
   preload: () => Promise<unknown> = () =>
-    Promise.all([loadSketchTools(), loadPolygonTool(), loadMirrorTool(), loadTrimTool()]),
+    Promise.all([
+      loadSketchTools(),
+      loadPolygonTool(),
+      loadMirrorTool(),
+      loadTrimTool(),
+      loadSplineTool(),
+    ]),
   delayMs = SKETCH_TOOLS_IDLE_PRELOAD_DELAY_MS,
   host: IdlePreloadHost = globalThis,
 ): () => void {
@@ -165,6 +179,7 @@ export function createPendingSketchSession(
     },
     getParamValues: () => real?.getParamValues?.() ?? {},
     undoHandler,
+    consumeAutoApply: () => real?.consumeAutoApply?.() ?? false,
     subscribe: (listener) => {
       listeners.add(listener);
       return () => {

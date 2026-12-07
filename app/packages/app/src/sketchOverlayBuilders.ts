@@ -12,6 +12,7 @@ import {
 import {
   applySolveResultToSketch,
   computeThreePointArc,
+  sampleSplinePoints,
   type SketchTopologyAnalysis,
 } from '@3da/sketch';
 import {
@@ -116,17 +117,15 @@ function appendArcOrSpline(
       ...style,
     });
   } else if (ent.kind === 'spline') {
-    const pointsPx = ent.controlPointIds
+    const rawPts = ent.controlPointIds
       .map((id) => posMap.get(id))
-      .filter((pt): pt is Vec2Mm => pt !== undefined)
-      .map(toScreen);
+      .filter((pt): pt is Vec2Mm => pt !== undefined);
+    const pointsPx = sampleSplinePoints(rawPts, {
+      mode: ent.curveMode ?? 'through',
+      segmentsPerSpan: 12,
+    }).map(toScreen);
     if (pointsPx.length < 2) return;
-    out.appliedSplines.push({
-      id: ent.id,
-      pointsPx,
-      construction: ent.construction,
-      ...style,
-    });
+    out.appliedSplines.push({ id: ent.id, pointsPx, construction: ent.construction, ...style });
   }
 }
 

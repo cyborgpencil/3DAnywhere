@@ -262,6 +262,7 @@ function mirrorSplineEntity(b: MirrorBuilder, entity: SketchSplineEntity): void 
     kind: 'spline',
     controlPointIds: mirroredControlIds,
     construction: b.options.construction,
+    ...(entity.curveMode !== undefined ? { curveMode: entity.curveMode } : {}),
     ...(entity.layerId !== undefined ? { layerId: entity.layerId } : {}),
   });
   for (let i = 1; i < mirroredControlIds.length; i += 1) {

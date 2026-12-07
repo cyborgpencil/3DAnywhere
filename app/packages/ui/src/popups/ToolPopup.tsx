@@ -55,7 +55,16 @@ const SIZE_KEYS = new Set([
   'sides',
   'sweep',
 ]);
-const LOCATION_KEYS = new Set(['x', 'y', 'startX', 'startY', 'centerX', 'centerY']);
+const LOCATION_KEYS = new Set([
+  'x',
+  'y',
+  'startX',
+  'startY',
+  'centerX',
+  'centerY',
+  'pointX',
+  'pointY',
+]);
 
 function getFieldUnit(
   key: string,

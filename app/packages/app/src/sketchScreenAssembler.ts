@@ -25,6 +25,7 @@ import {
 import { formatViewLabel } from '../../features/view-cube/src/index';
 import { MIRROR_TOOL_ID } from '../../features/sketch/src/mirror/manifest';
 import { POLYGON_TOOL_ID } from '../../features/sketch/src/polygon/manifest';
+import { SPLINE_TOOL_ID } from '../../features/sketch/src/spline/manifest';
 import { TRIM_TOOL_ID } from '../../features/sketch/src/trim/manifest';
 import { buildPartRailActions } from './manifest';
 import type { AppRuntime } from './runtime';
@@ -167,10 +168,22 @@ function buildShapesItems(deps: AssembleSketchScreenDeps) {
         deps.ui.handlers.requestLeaveOrSwitch(POLYGON_TOOL_ID);
       },
     },
+    {
+      id: SPLINE_TOOL_ID,
+      label: 'Spline',
+      icon: 'spline' as const,
+      shortcut: 'S',
+      testId: 'shapes-spline',
+      active: deps.rt.toolSnapshot.activeToolId === SPLINE_TOOL_ID,
+      onChoose: () => {
+        deps.ui.handlers.requestLeaveOrSwitch(SPLINE_TOOL_ID);
+      },
+    },
   ];
 }
 
 function buildModifyRailProps(deps: AssembleSketchScreenDeps) {
+  const splineActive = deps.rt.toolSnapshot.activeToolId === SPLINE_TOOL_ID;
   return {
     trimOpen: deps.rt.toolSnapshot.activeToolId === TRIM_TOOL_ID,
     onOpenTrim: () => {
@@ -180,6 +193,14 @@ function buildModifyRailProps(deps: AssembleSketchScreenDeps) {
     onOpenMirror: () => {
       deps.ui.handlers.requestLeaveOrSwitch(MIRROR_TOOL_ID);
     },
+    splineActive,
+    splineHint: splineActive ? deps.rt.toolSnapshot.preview?.label : undefined,
+    onSpline:
+      deps.uiMode === 'sketch'
+        ? () => {
+            deps.ui.handlers.requestLeaveOrSwitch(SPLINE_TOOL_ID);
+          }
+        : undefined,
   };
 }
 

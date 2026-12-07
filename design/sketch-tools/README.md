@@ -1,6 +1,6 @@
 # Sketch Tools Design (`design/sketch-tools/`)
 
-Desktop frames (1280 × 720, `mockups/sketch_tools_v2.py`) for planned and built sketch tools: **Polygon** (`sketch-tools-01-polygon`, **built**), **Ellipse** (`sketch-tools-02-ellipse`), **Spline** (`sketch-tools-03-spline`), **Offset** (`sketch-tools-04-offset`), **Trim** (`sketch-tools-05-trim`, **built**), and **Mirror** (`sketch-tools-06-mirror`, **built**).
+Desktop frames (1280 × 720, `mockups/sketch_tools_v2.py`) for planned and built sketch tools: **Polygon** (`sketch-tools-01-polygon`, **built**), **Ellipse** (`sketch-tools-02-ellipse`), **Spline** (`sketch-tools-03-spline`, **built**), **Offset** (`sketch-tools-04-offset`), **Trim** (`sketch-tools-05-trim`, **built**), and **Mirror** (`sketch-tools-06-mirror`, **built**).
 
 ## Built: Polygon (`sketch-tools-01-polygon`)
 
@@ -19,3 +19,9 @@ Desktop frames (1280 × 720, `mockups/sketch_tools_v2.py`) for planned and built
 - Trims or extends non-reference sketch lines, 3-point arcs, and circles against crossing or boundary sketch entities (including `reference: true` cutters), created from `Modify` flyout (`LeftRail`), `T` shortcut (Sketch mode only), or Command search (`tool.trim`).
 - Dialog parameters: `Mode` (`Trim` | `Extend`; holding `Shift` temporarily switches `Trim` to `Extend`), `Remove` (`One piece` | `Drag across`), `Clean up` (`Merge nodes` | `Keep nodes`).
 - Hover highlights the bounded piece (`#fb923c` remove / dashed `#1fd1c1` extend) with grey intersection dots; clicking/dragging commits one atomic `applySketchTrimCommand` step (`coincident` cut constraint at fresh points, orphaned endpoints and invalidated `equal`/dimension constraints cleaned up, tool stays active, `Esc` leaves cleanly).
+
+## Built: Spline (`sketch-tools-03-spline`)
+
+- Draws open or closed Catmull-Rom interpolation (`Through points`) or uniform cubic B-spline (`Control points`) curves in Sketch mode, launched from the right rail (`Spline`), `Shapes` flyout (`LeftRail`), Sketch-mode `S` shortcut (Part-mode `S` stays New sketch on face), or Command search (`tool.spline`).
+- Dialog parameters: `Point X`, `Point Y` (for the selected or active placed point), `Type` (`Through points` | `Control points`), `Closed` (`Off` | `On`), `Curvature` (`Hide` | `Show`), `Kind` (`Sketch` | `Construction`).
+- Clicking an existing placed point selects it and renders orange tangent handles (`#fb923c`); clicking point 1 with `>= 3` points closes the loop (`closedPolygonMm` profile for Extrude); double-clicking or pressing `Enter` commits in one undo step (`SketchSplineEntity` + point entities) while keeping Spline active; `@salusoft89/planegcs@1.3.0` exposes no `SketchBSpline` primitive in `SketchGeometry`, so spline points map as solver `point` primitives.

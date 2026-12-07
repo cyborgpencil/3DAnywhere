@@ -377,4 +377,41 @@ describe('perf solver fixtures (numbers only)', () => {
     expect(run.lastResult.dof).toBe(3);
     process.stdout.write(`perf-solver-polygon100 ${JSON.stringify(run.stats)}\n`);
   });
+
+  it('solves a 20-point spline with constrained endpoints within frame budget', () => {
+    const entities: Record<string, SketchEntity> = {};
+    const pointIds: string[] = [];
+    for (let i = 0; i < 20; i += 1) {
+      const id = `sp${String(i)}`;
+      pointIds.push(id);
+      entities[id] = {
+        id,
+        kind: 'point',
+        xMm: i * 5,
+        yMm: Math.sin(i * 0.6) * 12,
+        construction: false,
+      };
+    }
+    entities['sp-curve'] = {
+      id: 'sp-curve',
+      kind: 'spline',
+      controlPointIds: pointIds,
+      construction: false,
+    };
+    const input: SketchSolveInput = {
+      entities,
+      constraints: {
+        fix0: { id: 'fix0', kind: 'fix', entityIds: ['sp0'] },
+        fixLast: { id: 'fixLast', kind: 'fix', entityIds: ['sp19'] },
+      },
+      dimensions: {},
+    };
+    const run = measureRuns<SketchSolveResult>(
+      5,
+      () => solver.solve(input),
+      () => solver.solve(input),
+    );
+    expect(run.lastResult.ok).toBe(true);
+    process.stdout.write(`perf-solver-spline20 ${JSON.stringify(run.stats)}\n`);
+  });
 });

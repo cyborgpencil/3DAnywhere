@@ -246,11 +246,14 @@ export type SketchArcEntity = {
   readonly layerId?: NodeId | undefined;
 };
 
+export type SplineCurveMode = 'through' | 'control';
+
 export type SketchSplineEntity = {
   readonly id: NodeId;
   readonly kind: 'spline';
   readonly controlPointIds: readonly NodeId[];
   readonly construction: boolean;
+  readonly curveMode?: SplineCurveMode | undefined;
   readonly reference?: boolean | undefined;
   readonly layerId?: NodeId | undefined;
 };
