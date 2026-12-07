@@ -2,6 +2,8 @@
 
 Step-by-step CAD workflow from a clean 2D sketch to an editable 3D mounting bracket in [3D Anywhere](https://3danywhere.vercel.app/).
 
+*Checked against Deploy 96 on 2026-12-07.*
+
 ---
 
 ## Overview: What You Will Build
@@ -27,15 +29,14 @@ You will model a **4 in × 4 in L-bracket** (`0.25 in` thick) with a flexible wi
 
 ## Step 1: Start a New Project & Sketch the L Profile
 
-1. **Create & name your project:** Click **Files** (bottom right) → **New project**, then reopen **Files → Rename…** and name it `L-Bracket`.
-2. **Set display units to inches:** Click **Settings** (bottom right rail), toggle **Units: mm** to **Units: in**, and press `Esc` to close the menu.
-3. **Open a sketch on XY:** Click **+** on the bottom tab bar and choose **XY** under *Base Plane*.
+1. **Create & name your project:** Click **Files** (bottom right) → **New project**, which opens directly in **Sketch** mode with `Sketch 1` active on the `XY` base plane. Reopen **Files → Rename…** and name it `L-Bracket`.
+2. **Set display units to inches:** Click **Settings** (bottom right rail), toggle **Units: mm** to **Units: in**, and press `Esc` to close the menu. *(Click **+** on the bottom tab bar and choose a plane only when you want to add another sketch later.)*
 
-![New project L-Bracket with Units set to inches and New sketch XY plane picker open](images/step1a-new-project.png)
-*Figure 1A: Project renamed to `L-Bracket`, display units switched to inches, and the **New sketch** plane picker opened from **+** on the bottom tab bar.*
+![New project L-Bracket in Sketch 1 on the XY plane with display units set to inches](images/step1a-new-project.png)
+*Figure 1A: Project renamed to `L-Bracket`, display units switched to inches (`X 0.000 Y 0.000 in`), and `Sketch 1` ready on the `XY` plane in **Sketch** mode.*
 
-4. **Draw the closed L profile:** Pick **Line** (`L`) on the left rail. Click 6 segments starting and ending back at the origin `(0, 0)` to form an L shape, then click **✓ OK**. Closing onto the first node shows `Profile 1 · closed`.
-5. **Anchor & dimension the legs:** Pick **Constrain → Fix** on the bottom-left origin corner. Pick **Dimension** (`D`), click the bottom edge (`4`), right end (`0.25`), and top end (`0.25`), then click the auto-locked vertical dimension label and change it to `4`. Press `F` to fit the view.
+3. **Draw the closed L profile:** Pick **Line** (`L`) on the left rail. Click 6 segments starting and ending back at the origin `(0, 0)` to form an L shape, then click **✓ OK**. Closing onto the first node shows `Profile 1 · closed`.
+4. **Anchor & dimension the legs:** Pick **Constrain → Fix** on the bottom-left origin corner. Pick **Dimension** (`D`), click the bottom edge (`4`), right end (`0.25`), and top end (`0.25`), then click the auto-locked vertical dimension label and change it to `4`. Press `F` to fit the view.
 
 ![Closed L profile in Sketch 1 dimensioned to 4.000 in legs and 0.250 in thickness](images/step1b-l-profile-sketch.png)
 *Figure 1B: Closed L profile (`Profile 1 · closed`) on the XY plane with the origin fixed and locked driving dimensions of `4.000 in` × `4.000 in` and `0.250 in` wall thickness.*
@@ -86,7 +87,7 @@ In Part mode, one **Hole** feature places one or more through-holes on a single 
 ![3D L-bracket showing all four mounting holes cut cleanly through Leg A and Leg B](images/step3b-both-legs-holes.png)
 *Figure 3B: After committing `Hole 2` on Leg B, all four `0.375 in` mounting holes cut cleanly through both legs.*
 
-> **Planned (Pattern & Expressions):** Once the **Pattern** tool (currently disabled on the Part rail) and named parameters are available, you will place one seed hole using `hole_edge_offset` and `hole_center_offset = bracket_width / 2`, then drive `leg_a_hole_count`, `leg_b_hole_count`, and `hole_spacing` directly without entering individual point coordinates.
+> **Planned (Feature Pattern & Expressions):** **Pattern** (Linear Pattern for solid bodies) is live on the Part rail, while patterning individual **Hole** features with named parameter expressions is still planned. Once available, you will place one seed hole using `hole_edge_offset` and `hole_center_offset = bracket_width / 2`, then drive `leg_a_hole_count`, `leg_b_hole_count`, and `hole_spacing` directly without entering individual point coordinates.
 
 ---
 
@@ -94,7 +95,7 @@ In Part mode, one **Hole** feature places one or more through-holes on a single 
 
 1. **Open the Timeline:** Click **Features** on the bottom-left rail to reveal the chronological timeline (`Extrude 1`, `Hole 1`, `Hole 2`).
 2. **Re-edit `bracket_width`:** Double-click **Extrude 1** (or click its **Edit** button) to reopen the **Extrude** card. Click **Depth**, type `3` (widening `bracket_width` from `2 in` to `3 in`), and click **✓ OK**. All features rebuild cleanly with both sets of mounting holes intact.
-3. **Edit sketch dimensions anytime:** To change `leg_a_length`, `leg_b_length`, or `thickness`, click the **Sketch 1** tab, click any orange locked dimension label (e.g. `4.000`), enter a new value, and switch back to **Part** mode.
+3. **Edit sketch dimensions anytime:** To change `leg_a_length`, `leg_b_length`, or `thickness`, switch back to **Sketch** mode via the **Mode** drop-down (or press `Alt+1`), select the `Sketch 1` tab if needed, click any orange locked dimension label (e.g. `4.000`), enter a new value, and switch back to **Part** mode (`Alt+2`).
 
 ![Features panel showing Extrude 1, Hole 1, Hole 2 alongside the widened 3.000 in L-bracket](images/step4a-edit-dimension.png)
 *Figure 4A: **Features** timeline open after updating **Extrude 1** depth from `2 in` to `3 in`; all three features show OK status and all four holes remain intact.*
