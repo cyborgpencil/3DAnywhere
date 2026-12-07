@@ -6,14 +6,14 @@ Who does the work, with which tools, and how a change moves from idea to merged 
 
 ## 1. Who and what does the work
 
-- **the project agent runs about 99% of the work**, mainly through **Antigravity's `agy` CLI on the development machine** (the main workhorse), run from the repo root so the root `AGENTS.md` loads. **Grok Build Cloud Agents (formerly Cursor cloud agents) take over automatically by the token switch** (`agy` until Gemini usage reaches the usage threshold in `AGENTS.local.md`, then cloud agents, with no question to the owner), **or when the owner asks for one** (see Switching to a cloud agent below). The owner can jump in at any time.
+- **the project agent runs about 99% of the work**, mainly through **Antigravity's `agy` CLI on the development machine** (the main workhorse), run from the repo root so the root `AGENTS.md` loads. **Grok Build Cloud Agents (formerly Cursor cloud agents) are used only when the owner asks for one** (see Switching to a cloud agent below). The owner can jump in at any time.
 - **Tools on the development machine:** `agy`, the Grok Build app and its CLI, git, `gh`, Node and npm. Installed versions and machine-specific CLI notes are in `AGENTS.local.md` (git-ignored). Call the Grok Build CLI as `grok` (the legacy `cursor-agent` still works if not yet updated).
 - **Model order** (use the first one that fits; move down only when needed; ids from `agy models`):
   1. **Orchestrator (Neon)** (`--model "Orchestrator (Neon)"`): the default for everything. Gemini 4 Neon plans and reviews, Gemini 4 Hydrogen edits and runs tests. Effort is fixed.
   2. **Gemini 4 Neon on Extra** (`--model gemini-4-neon-xhigh`): hard work (design-heavy code, tricky debugging).
   3. **Gemini 4 Carbon High** (`--model gemini-4-carbon-high`): the **second-model review** of features (§3 step 6) and architecture questions. It is built for deep verification and uses more tokens _(guess: reviewer role)_.
   4. **Antigravity Claude**: Claude Sonnet 5.5 (`claude-sonnet-5-5-high`) when Claude is needed. **Save Claude Opus 5.5 for the heaviest tasks only.**
-  5. **Grok Build (Composer 2.5**, still the newest Composer): backup when Antigravity is unavailable or out of quota, through `grok -p` (or legacy `cursor-agent -p`) or the Grok Build app.
+  5. **Grok Build (Composer 2.5**, still the newest Composer): cloud-agent option only when the owner explicitly asks, through `grok -p` (or legacy `cursor-agent -p`) or the Grok Build app.
   6. **Grok 4.7**: last backup.
 - **Leaving Antigravity on 2026-11-30:** Gemini 4 Argon, Gemini 3.8 Flash, Claude 4.6 and GPT-OSS-120b. Never pin them in commands or docs.
 - **Quota check (token-free):** `agy -p /usage --output-format json`. Plan pools and limits are in `AGENTS.local.md`; never record account quota or plan details in this repo.
@@ -23,9 +23,9 @@ Who does the work, with which tools, and how a change moves from idea to merged 
 - **Parallel agents:** Antigravity `/swarm` (preview since 2026-11-10) runs a coordinator, named workers and a verifier on one board; it shares the plan quota and burns it fast. Grok Build's `/multitask`, `/worktree` and `/best-of-n` (one worktree per model) do the same in the Grok Build app. **Not used by default**: only for a task that splits cleanly; the project agent decides, watching the shared quota. Bugbot is not used; cloud agents only as below (`ARCHITECTURE.md` §18 Q9).
 - **No unattended agent swarm.** The old app merged PRs from an automated queue. Here, every change has a human-readable report. Landing follows §5: the project agent lands its own PRs once every gate passes; outside PRs go through the same gates, with no owner gate.
 
-### Switching to a cloud agent (token switch or on request)
+### Switching to a cloud agent (only when the owner asks)
 
-- **When:** automatically by the **token switch** (2026-12-02): `agy` until Gemini usage reaches the usage threshold (`AGENTS.local.md`), then cloud agents, without asking the owner; or when the owner asks for one for a task (for example the development machine is off, or `agy` is blocked). Never unattended outside a night-ops run.
+- **When:** only when the owner explicitly asks for a cloud agent for a task (never by an automatic low-quota or token switch). Never unattended.
 - **Same prompt:** give the cloud agent the same step-spec prompt that `agy` would get (one plain paragraph: what to read, the task, tests first, the size caps and boundaries, "do not change the .3da format, do not disable lint rules, do not add co-author trailers or any other commit trailer", run `npm run check` and `npm run test:e2e` in `app\`, report results, files changed and guesses).
 - **Same branch names** as §4 (`fix/<topic>`, `feat/<design-folder>-<topic>`, …); put the branch name in the prompt.
 - **PR only:** the cloud agent pushes its branch and opens a PR. It never pushes to `main`, never merges and never changes repo settings.

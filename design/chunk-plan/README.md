@@ -14,9 +14,9 @@ Last updated: 2026-12-07
   5. **SVG is its own mode (`Alt+4`):** Sketch layers, Modify artwork tools, SVG import/export, `SVG to extrude`, `Export for machine`, 2.5D simulation, and `Trace` live in SVG mode reading the same `SketchNode` data.
   6. **Design before code:** Mockups and frames (`1280 × 720` desktop + `752 × 835` inner-screen checks) land before every new mode or unbuilt tool; every PR updates live documents and mockups in the same PR via the two-stage Ship Loop.
   7. **Session ownership rules:**
-     - **Build agent:** takes `CH0`, `CH0-B`, `CH0-C1`, `CH0-C2`, shared core/renderer/kernel work, and critical-path mode slices.
-     - **Docs agent:** guides, ADRs, doc syncs, and mockup refreshes on non-overlapping files.
-     - **Cloud agent:** small isolated tasks (`<= 300` lines, 1 PR, no shared hot-file conflict, clear unit + e2e tests, PR-only).
+     - **Build agent:** takes `C01`–`C37` AND `C42`–`C52` in plan/wave order (`CH0`, `CH0-B`, `CH0-C1`, `CH0-C2`, shared core/renderer/kernel work, mode slices, and isolated UI/test/frame batches).
+     - **Docs agent:** docs-only guides, ADRs (`C38`), doc syncs (`C39`), mockup refreshes (`C40`), and design README sync (`C41`) on non-overlapping files.
+     - **Cloud agent:** used only when the owner asks (`DEV-WORKFLOW.md` §1); small isolated tasks (`<= 300` lines, 1 PR, no shared hot-file conflict, clear unit + e2e tests, PR-only).
   8. **Bundle & size caps (`ARCHITECTURE.md` §9, §16):** Initial-load JS `<= 512,000 B` gz, total precached JS `<= 900,000 B` gz, single WASM `< 24 MiB` raw, total WASM `<= 12 MB` gz, `500` lines/file, `80` lines/function, `AGENTS.md` `< 24,000` bytes.
 
 ---
@@ -97,10 +97,10 @@ Last updated: 2026-12-07
 - `C36` · `CH-SPEED-SOLVER`: Sketch Solver Web Worker (harness-gated), size `M`, build agent.
 - `C37` · `CH-SPEED-GPU`: GPU WebGL2 Heightfield Simulation Worker (harness-gated), size `M`, build agent.
 
-### Group D — 15 Parallel Docs & Isolated Cloud Chunks
+### Group D — 15 Docs (`C38`–`C41`, Docs Agent) & Isolated Build/Test/Frame Chunks (`C42`–`C52`, Build Agent; Cloud Agent Only on Owner Ask)
 
 - **Docs agent:** `C38` `CH-CADMVP-DEC` (ADR `0001`), `C39` `CH-DOC-SHIPLOP` (`DEV-WORKFLOW.md` & `TESTING.md` sync), `C40` `CH-KEEPER-REFRESH` (inner-screen spacing & Spline mockups), `C41` `CH-DOC-READMES` (`design/svg/README.md`, `design/motion/README.md`, registry sync).
-- **Cloud agent:** `C42` `CH-FIX-CTX-SLIDER`, `C43` `CH-FIX-NUM-SUFFIX`, `C44` `CH-TEST-SAFETY-FUZZ`, `C45` `CH-TEST-OFFSET-CHECK`, `C46` `CH-FIX-SNAP-ANCHOR` (after `CH0` + `CH-FIX-NUM-SUFFIX`), `C47` `CH-UI-PART-EMPTY` (after `CH0`), `C48` `CH-UI-CMD-RECENT` (after `CH0` + `CH-FIX-SNAP-ANCHOR`), `C49` `CH-MEAS-ANGLE` (after `CH0`), plus frame-check scenario batches `C50` `CH-FC-1`, `C51` `CH-FC-2`, `C52` `CH-FC-3`.
+- **Build agent (cloud agent only on owner's ask):** `C42` `CH-FIX-CTX-SLIDER`, `C43` `CH-FIX-NUM-SUFFIX`, `C44` `CH-TEST-SAFETY-FUZZ`, `C45` `CH-TEST-OFFSET-CHECK`, `C46` `CH-FIX-SNAP-ANCHOR` (after `CH0` + `CH-FIX-NUM-SUFFIX`), `C47` `CH-UI-PART-EMPTY` (after `CH0`), `C48` `CH-UI-CMD-RECENT` (after `CH0` + `CH-FIX-SNAP-ANCHOR`), `C49` `CH-MEAS-ANGLE` (after `CH0`), plus frame-check scenario batches `C50` `CH-FC-1`, `C51` `CH-FC-2`, `C52` `CH-FC-3`.
 
 ---
 
