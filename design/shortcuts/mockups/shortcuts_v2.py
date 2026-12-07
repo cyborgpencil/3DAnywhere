@@ -99,15 +99,16 @@ help_modal = (
         ('Mode: Mesh', K('Alt+3'), True),
     ])
     + col('View &amp; Select', [
-        ('Ortho / Persp', K('P'), False),
+        ('Ortho / Persp', K('P', 'Num 5'), False),
+        ('Front / Back view', K('Num 1', 'Ctrl+Num 1'), False),
+        ('Right / Left view', K('Num 3', 'Ctrl+Num 3'), False),
+        ('Top / Bottom view', K('Num 7', 'Ctrl+Num 7'), False),
         ('Zoom in / out', K('=', '-'), False),
         ('Fit all', K('F', 'Home'), False),
-        ('Grid on / off', K('Shift+G'), False),
-        ('Snap on / off', K('Shift+S'), False),
+        ('Grid / Snap toggle', K('Shift+G', 'Shift+S'), False),
         ('Vertex / Edge / Face', K('1', '2', '3'), False),
         ('Body / sub-element', K('Tab'), False),
         ('Free / Fine move', K('Ctrl', 'Shift'), False),
-        ('Next dialog field', K('Tab'), False),
         ('Shortcut help', K('?', 'F1'), False),
     ])
     + '</div></div>'

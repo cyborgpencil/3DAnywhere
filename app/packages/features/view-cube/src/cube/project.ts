@@ -124,6 +124,41 @@ export function panCameraInViewPlane(
   };
 }
 
+/** Zooms around the cursor in the view plane without altering look direction or view tilt. */
+export function zoomCameraAtCursor(
+  camera: CameraState,
+  scaleFactor: number,
+  cursorPx: Point2D,
+  viewport: ViewportSize,
+  basePxPerMm = DEFAULT_PROJECT_PX_PER_MM,
+): CameraState {
+  const oldZoom = Math.max(camera.zoom, MIN_ZOOM);
+  const nextZoom = clampZoom(oldZoom * scaleFactor);
+  const basis = cameraBasis(camera);
+  const originX = Math.floor(viewport.width / 2);
+  const originY = Math.floor(viewport.height / 2);
+  const k = 1 / oldZoom - 1 / nextZoom;
+  let sxAtZoom1: number;
+  let syAtZoom1: number;
+  if (camera.projection === 'orthographic') {
+    sxAtZoom1 = (cursorPx.x - originX) / basePxPerMm;
+    syAtZoom1 = (originY - cursorPx.y) / basePxPerMm;
+  } else {
+    const dist = distanceToTarget(camera);
+    const halfHAt1 = dist * Math.tan(((PERSPECTIVE_FOV_DEG / 2) * Math.PI) / 180);
+    const halfWAt1 = halfHAt1 * (viewport.width / Math.max(viewport.height, 1));
+    sxAtZoom1 = ((cursorPx.x - originX) / Math.max(viewport.width / 2, 1)) * halfWAt1;
+    syAtZoom1 = ((originY - cursorPx.y) / Math.max(viewport.height / 2, 1)) * halfHAt1;
+  }
+  const shift = add(scale(basis.right, sxAtZoom1 * k), scale(basis.up, syAtZoom1 * k));
+  return {
+    ...camera,
+    zoom: nextZoom,
+    target: roundVec(add(camera.target, shift)),
+    position: roundVec(add(camera.position, shift)),
+  };
+}
+
 /** Intersects a ray with a plane. Returns null when the ray is parallel to the plane. */
 export function intersectRayPlane(origin: Vec3, dir: Vec3, frame: PlaneFrame): Vec3 | null {
   const denom = dot(dir, frame.normal);

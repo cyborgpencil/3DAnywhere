@@ -9,6 +9,7 @@ import {
 import { screenToSketch, sketchToScreen } from '@3da/ui';
 import {
   XY_PLANE_FRAME,
+  isExactXyTopOrtho,
   isSketchNormalView,
   planeFrameFromNode,
   projectPlaneToScreen,
@@ -82,11 +83,7 @@ export function projectCanvasToSketch(
   camera: CameraState = createDefaultCamera(),
   frame: PlaneFrame = XY_PLANE_FRAME,
 ): Vec2Mm {
-  const useFastXy =
-    isDefaultXyFrame(frame) &&
-    isSketchNormalView(camera, frame.normal) &&
-    camera.projection === 'orthographic';
-  if (useFastXy) {
+  if (isDefaultXyFrame(frame) && isExactXyTopOrtho(camera)) {
     return screenToSketch(point, camera, size, CANVAS_PX_PER_MM);
   }
   return projectScreenToPlane(point, camera, size, frame, CANVAS_PX_PER_MM) ?? { x: 0, y: 0 };
@@ -99,11 +96,7 @@ export function projectSketchToCanvas(
   camera: CameraState,
   frame: PlaneFrame = XY_PLANE_FRAME,
 ): Point2D {
-  const useFastXy =
-    isDefaultXyFrame(frame) &&
-    isSketchNormalView(camera, frame.normal) &&
-    camera.projection === 'orthographic';
-  if (useFastXy) {
+  if (isDefaultXyFrame(frame) && isExactXyTopOrtho(camera)) {
     return sketchToScreen(point, camera, size, CANVAS_PX_PER_MM);
   }
   return projectPlaneToScreen(point, camera, size, frame, CANVAS_PX_PER_MM);

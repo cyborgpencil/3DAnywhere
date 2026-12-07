@@ -36,6 +36,12 @@ const ACTION_LABELS: Partial<Record<AppActionId, string>> = {
   'command.search': 'Command search',
   'project.export': 'Export .3da',
   'view.toggleProjection': 'Ortho / Persp',
+  'view.front': 'Front view',
+  'view.back': 'Back view',
+  'view.right': 'Right view',
+  'view.left': 'Left view',
+  'view.top': 'Top view',
+  'view.bottom': 'Bottom view',
   'view.zoomIn': 'Zoom in',
   'view.zoomOut': 'Zoom out',
   'view.fitAll': 'Fit all',
@@ -48,12 +54,19 @@ const ACTION_LABELS: Partial<Record<AppActionId, string>> = {
   'select.toggleBody': 'Body / last select mode (Part)',
 };
 
+function formatKeyLabel(binding: KeyBinding): string {
+  if (binding.code?.startsWith('Numpad')) {
+    return `Num ${binding.code.slice('Numpad'.length)}`;
+  }
+  return binding.key.length === 1 ? binding.key.toUpperCase() : binding.key;
+}
+
 function formatKey(binding: KeyBinding): string {
   const parts: string[] = [];
   if (binding.ctrlOrMeta) parts.push('Ctrl');
   if (binding.shift) parts.push('Shift');
   if (binding.alt) parts.push('Alt');
-  parts.push(binding.key.length === 1 ? binding.key.toUpperCase() : binding.key);
+  parts.push(formatKeyLabel(binding));
   return parts.join('+');
 }
 

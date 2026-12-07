@@ -9,11 +9,10 @@ import {
   type Vec2Mm,
 } from '@3da/core';
 import type { IdleNodeController } from '../../features/close-gap/src/index';
-import { computePanCamera, computeZoomAtCursor } from '@3da/ui';
-import { panCameraInViewPlane, viewModeFromCamera } from '../../features/view-cube/src/index';
+import { panCameraInViewPlane, zoomCameraAtCursor } from '../../features/view-cube/src/index';
 import { cancelCameraAnimation } from './cameraAnimation';
 import type { CanvasSize } from './runtime';
-import { CANVAS_PX_PER_MM, getActivePlaneFrame } from './sketchProjection';
+import { CANVAS_PX_PER_MM } from './sketchProjection';
 import type { SketchSelection } from './sketchSelection';
 
 export const ACTION_TO_TOOL_ID: Readonly<Partial<Record<AppActionId, string>>> = {
@@ -72,24 +71,14 @@ function applyViewIntent(
 ): void {
   cancelCameraAnimation();
   const cam = store.getCamera();
-  const inSketch =
-    viewModeFromCamera(cam, getActivePlaneFrame(store.getDocument()).normal) === 'sketch';
-  if (event.kind === 'orbit') {
-    store.setCamera(applyViewGestureToCamera(cam, event));
-    return;
-  }
-  if (inSketch && event.kind === 'pan') {
-    store.setCamera(computePanCamera(cam, event.delta, CANVAS_PX_PER_MM));
-    return;
-  }
-  if (inSketch && event.kind === 'zoom') {
-    store.setCamera(
-      computeZoomAtCursor(cam, event.scaleFactor, event.center, canvasSize, CANVAS_PX_PER_MM),
-    );
-    return;
-  }
   if (event.kind === 'pan') {
     store.setCamera(panCameraInViewPlane(cam, event.delta, CANVAS_PX_PER_MM));
+    return;
+  }
+  if (event.kind === 'zoom') {
+    store.setCamera(
+      zoomCameraAtCursor(cam, event.scaleFactor, event.center, canvasSize, CANVAS_PX_PER_MM),
+    );
     return;
   }
   store.setCamera(applyViewGestureToCamera(cam, event));

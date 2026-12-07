@@ -19,6 +19,7 @@ import {
   defaultIsoCamera,
   fitCameraToScene,
   cameraWithProjection,
+  zoomForMatchedFraming,
   cubeGrabOrbit,
   lookAtPlaneFrame,
   lookAtTarget,
@@ -146,6 +147,25 @@ export function applyCubeFaceTap(runtime: AppRuntime, face: CubeFace): void {
     runtime.store.setCamera(cameraWithProjection(cam, next.camera.projection, viewport));
   }
   setCam(runtime, next.camera, true);
+}
+
+/** Keyboard standard-view snap: always animates to the ortho face view and clears any prior lock. */
+export function applyStandardViewShortcut(runtime: AppRuntime, face: CubeFace): void {
+  const cam = runtime.store.getCamera();
+  const viewport = runtime.getCanvasSize();
+  runtime.setLockedFace(null);
+  const nextZoom =
+    cam.projection === 'orthographic'
+      ? cam.zoom
+      : zoomForMatchedFraming(cam, 'orthographic', viewport);
+  if (cam.projection !== 'orthographic') {
+    runtime.store.setCamera({ ...cam, projection: 'orthographic', zoom: nextZoom });
+  }
+  setCam(
+    runtime,
+    cameraForNamedView(face, cam.target, cameraDistance(cam), 'orthographic', nextZoom),
+    true,
+  );
 }
 
 export function applyRoll(runtime: AppRuntime, sign: 1 | -1): void {

@@ -8,7 +8,7 @@ import {
   setNodeVisibilityCommand,
 } from '@3da/core';
 import { describe, expect, it } from 'vitest';
-import { screenToSketch, sketchToScreen } from '@3da/ui';
+import { computeZoomAtCursor, screenToSketch, sketchToScreen } from '@3da/ui';
 import { fitCameraToBounds, fitCameraToScene } from './fit';
 import type { LookAtSolid } from './lookAt';
 import { cameraDistance, cameraForNamedView, cameraLookDir } from './views';
@@ -26,6 +26,7 @@ import {
   sketchToWorld,
   worldToSketch,
   XY_PLANE_FRAME,
+  zoomCameraAtCursor,
 } from './project';
 
 const VIEW = { width: 752, height: 835 };
@@ -212,5 +213,23 @@ describe('plane projection', () => {
       visibleHalfHeightMm(ortho, wide),
       2,
     );
+
+    // zoomCameraAtCursor matches 2D cursor zoom on Top/Ortho and preserves a 2° tilt without snapping.
+    const cursor = { x: 480, y: 260 };
+    const expectedTopZoom = computeZoomAtCursor(ortho, 1.25, cursor, desk, 4);
+    const gotTopZoom = zoomCameraAtCursor(ortho, 1.25, cursor, desk, 4);
+    expect(gotTopZoom).toEqual(expectedTopZoom);
+
+    const rad2 = (2 * Math.PI) / 180;
+    const tilted2 = {
+      ...ortho,
+      position: { x: Math.sin(rad2) * 200, y: 0, z: Math.cos(rad2) * 200 },
+    };
+    const zoomedTilted = zoomCameraAtCursor(tilted2, 1.25, cursor, desk, 4);
+    const pannedTilted = panCameraInViewPlane(zoomedTilted, { x: 45, y: -25 }, 4);
+    expect(cameraLookDir(zoomedTilted).x).toBeCloseTo(cameraLookDir(tilted2).x, 4);
+    expect(cameraLookDir(zoomedTilted).z).toBeCloseTo(cameraLookDir(tilted2).z, 4);
+    expect(cameraLookDir(pannedTilted).x).toBeCloseTo(cameraLookDir(tilted2).x, 4);
+    expect(cameraLookDir(pannedTilted).z).toBeCloseTo(cameraLookDir(tilted2).z, 4);
   });
 });

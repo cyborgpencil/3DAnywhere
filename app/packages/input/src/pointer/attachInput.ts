@@ -127,6 +127,7 @@ function handleCanvasKeyDown(
   }
   const sample: RawKeySample = {
     key: event.key,
+    code: event.code,
     modifiers: readModifiers(event),
     isEditableTarget: isEditableElement(event.target),
     timestampMs: event.timeStamp,

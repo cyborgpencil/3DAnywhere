@@ -118,5 +118,32 @@ describe('resolveKeyAction', () => {
         }),
       ).toBe(expected);
     }
+
+    const numpadCases = [
+      { key: '1', code: 'Numpad1', mods: NO_MODS, expected: 'view.front' },
+      { key: 'End', code: 'Numpad1', mods: NO_MODS, expected: 'view.front' },
+      { key: '1', code: 'Numpad1', mods: { ...NO_MODS, ctrl: true }, expected: 'view.back' },
+      { key: '3', code: 'Numpad3', mods: NO_MODS, expected: 'view.right' },
+      { key: '3', code: 'Numpad3', mods: { ...NO_MODS, ctrl: true }, expected: 'view.left' },
+      { key: '7', code: 'Numpad7', mods: NO_MODS, expected: 'view.top' },
+      { key: '7', code: 'Numpad7', mods: { ...NO_MODS, ctrl: true }, expected: 'view.bottom' },
+      { key: '5', code: 'Numpad5', mods: NO_MODS, expected: 'view.toggleProjection' },
+      { key: '1', code: 'Digit1', mods: NO_MODS, expected: 'select.vertex' },
+      { key: '2', code: 'Digit2', mods: NO_MODS, expected: 'select.edge' },
+      { key: '3', code: 'Digit3', mods: NO_MODS, expected: 'select.face' },
+      { key: '2', code: 'Numpad2', mods: NO_MODS, expected: null },
+    ] as const;
+
+    for (const { key, code, mods, expected } of numpadCases) {
+      expect(
+        resolveKeyAction({
+          key,
+          code,
+          modifiers: mods,
+          isEditableTarget: false,
+          timestampMs: 1,
+        }),
+      ).toBe(expected);
+    }
   });
 });

@@ -32,7 +32,9 @@ export type NamedView =
 export type CubeFace = 'top' | 'bottom' | 'front' | 'back' | 'left' | 'right';
 
 const DEFAULT_DISTANCE = 200;
-const NORMAL_ALIGN_COS = Math.cos((8 * Math.PI) / 180);
+// Match only exact face-on views (no automatic drag/orbit view snapping).
+const NORMAL_ALIGN_COS = Math.cos((0.25 * Math.PI) / 180);
+const EXACT_UNIT_TOL = 1e-4;
 
 export const SKETCH_PLANE_NORMALS: Readonly<Record<SketchPlaneId, Vec3>> = {
   xy: { x: 0, y: 0, z: 1 },
@@ -182,7 +184,7 @@ export function cameraForNamedView(
   return cameraFromDirection(dir, target, distance, projection, zoom, up);
 }
 
-/** True when the camera looks along the sketch-plane normal (within 8°) and is orthographic. */
+/** True only when the camera looks straight along the XY sketch-plane normal (within 0.25°) in Ortho. */
 export function isSketchNormalView(camera: CameraState, planeNormal: Vec3): boolean {
   if (camera.projection !== 'orthographic') {
     return false;
@@ -190,6 +192,23 @@ export function isSketchNormalView(camera: CameraState, planeNormal: Vec3): bool
   const look = cameraLookDir(camera);
   const n = normalize(planeNormal);
   return Math.abs(dot(look, n)) >= NORMAL_ALIGN_COS;
+}
+
+/** True only for an unrolled Top · Ortho XY view matching the 2D screenToSketch fast path. */
+export function isExactXyTopOrtho(camera: CameraState): boolean {
+  if (camera.projection !== 'orthographic') {
+    return false;
+  }
+  const look = cameraLookDir(camera);
+  const up = normalize(camera.up);
+  return (
+    Math.abs(look.x) <= EXACT_UNIT_TOL &&
+    Math.abs(look.y) <= EXACT_UNIT_TOL &&
+    look.z <= -1 + EXACT_UNIT_TOL &&
+    Math.abs(up.x) <= EXACT_UNIT_TOL &&
+    up.y >= 1 - EXACT_UNIT_TOL &&
+    Math.abs(up.z) <= EXACT_UNIT_TOL
+  );
 }
 
 /** Sketch vs 3D-view mode derived from the camera and the active sketch plane normal. */

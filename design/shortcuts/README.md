@@ -11,9 +11,9 @@ Replaces and removes the older superseded `desktop-extras-01-shortcut-help` fram
 
 ## Frames
 
-| Frame | Shows | Status |
-| --- | --- | --- |
-| `short-01-help` | Keyboard shortcuts overlay (`?`, `Shift+/`, or `F1` opens; `Esc` closes): General & Edit, Sketch & Project (`S` Spline, `T` Trim, `Shift+P` Project), Part & Mesh (`E`, `B`, `X`, `Shift+F`, `Shift+C`, `S` New sketch on face, `Alt+M` Mesh Merge), View & Select (`P`, `= / -`, `F / Home`, `1/2/3`, `Tab`, `Alt+1/2/3`), and While moving. | partial (`ShortcutHelp.tsx` built; grouped columns and planned-key badges aligned) |
+| Frame           | Shows                                                                                                                                                                                                                                                                                                                                                              | Status                                                                             |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| `short-01-help` | Keyboard shortcuts overlay (`?`, `Shift+/`, or `F1` opens; `Esc` closes): General & Edit, Sketch & Project (`S` Spline, `T` Trim, `Shift+P` Project), Part & Mesh (`E`, `B`, `X`, `Shift+F`, `Shift+C`, `S` New sketch on face, `Alt+M` Mesh Merge), View & Select (`P / Num 5`, `Num 1/3/7`, `= / -`, `F / Home`, `1/2/3`, `Tab`, `Alt+1/2/3`), and While moving. | partial (`ShortcutHelp.tsx` built; grouped columns and planned-key badges aligned) |
 
 ## Resolved guesses (SC1, SC2)
 

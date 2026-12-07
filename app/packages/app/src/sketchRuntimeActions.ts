@@ -8,14 +8,19 @@ import {
   type ToolEvent,
 } from '@3da/core';
 import { type OpenMenuKind } from '@3da/ui';
-import { type LookAtSolid } from '../../features/view-cube/src/index';
+import { type CubeFace, type LookAtSolid } from '../../features/view-cube/src/index';
 import { POLYGON_TOOL_ID } from '../../features/sketch/src/polygon/manifest';
 import { SPLINE_TOOL_ID } from '../../features/sketch/src/spline/manifest';
 import { runSvgShortcut } from './files/svgSession';
 import { triggerPlaceImageCommand } from './images/imageUiBridge';
 import { ACTION_TO_TOOL_ID, type AppRuntime } from './runtime';
 import type { ArtworkToolActionId } from './machine/artworkSessions';
-import { applyClusterZoom, applyFitAll, applyToggleProjection } from './sketchViewCubeHandlers';
+import {
+  applyClusterZoom,
+  applyFitAll,
+  applyStandardViewShortcut,
+  applyToggleProjection,
+} from './sketchViewCubeHandlers';
 import { canShrinkOnEmptyTap, isSessionReadyToApply } from './sketchViewModel';
 import { type PendingLeave } from './useSketchNumberPad';
 
@@ -151,7 +156,21 @@ function handleEscapeAction(deps: RuntimeActionHookDeps): boolean {
   return true;
 }
 
+const STANDARD_VIEW_ACTIONS: Partial<Record<AppActionId, CubeFace>> = {
+  'view.front': 'front',
+  'view.back': 'back',
+  'view.right': 'right',
+  'view.left': 'left',
+  'view.top': 'top',
+  'view.bottom': 'bottom',
+};
+
 function handleViewKeyboardAction(deps: RuntimeActionHookDeps, action: AppActionId): boolean {
+  const face = STANDARD_VIEW_ACTIONS[action];
+  if (face) {
+    applyStandardViewShortcut(deps.runtime, face);
+    return true;
+  }
   switch (action) {
     case 'view.toggleProjection':
       applyToggleProjection(deps.runtime);

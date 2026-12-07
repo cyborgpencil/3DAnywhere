@@ -31,6 +31,7 @@ export function buildAppKeymap(): readonly KeyBinding[] {
     const exists = out.some(
       (item) =>
         item.key === b.key &&
+        item.code === b.code &&
         item.ctrlOrMeta === b.ctrlOrMeta &&
         item.shift === b.shift &&
         item.alt === b.alt &&

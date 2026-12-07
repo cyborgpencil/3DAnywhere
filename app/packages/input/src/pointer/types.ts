@@ -25,6 +25,7 @@ export type RawWheelSample = {
 
 export type RawKeySample = {
   readonly key: string;
+  readonly code?: string | undefined;
   readonly modifiers: InputModifiers;
   readonly isEditableTarget: boolean;
   readonly timestampMs: number;

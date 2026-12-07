@@ -20,6 +20,7 @@ import {
   classifyNamedView,
   defaultIsoCamera,
   formatViewLabel,
+  isExactXyTopOrtho,
   isSketchNormalView,
   lookAtSketchPlane,
   cubePickFromUv,
@@ -37,7 +38,22 @@ describe('view cube named views and sketch-normal detection', () => {
     expect(classifyNamedView(cam)).toBe('top');
     expect(formatViewLabel(cam)).toBe('Top · Ortho');
     expect(isSketchNormalView(cam, SKETCH_PLANE_NORMALS.xy)).toBe(true);
+    expect(isExactXyTopOrtho(cam)).toBe(true);
     expect(viewModeFromCamera(cam, SKETCH_PLANE_NORMALS.xy)).toBe('sketch');
+
+    // Orbiting even 2° off Top must not auto-snap back to Sketch normal or 2D fast path.
+    const rad2 = (2 * Math.PI) / 180;
+    const tilted2Deg = {
+      ...cam,
+      position: {
+        x: Math.sin(rad2) * 200,
+        y: 0,
+        z: Math.cos(rad2) * 200,
+      },
+    };
+    expect(isSketchNormalView(tilted2Deg, SKETCH_PLANE_NORMALS.xy)).toBe(false);
+    expect(isExactXyTopOrtho(tilted2Deg)).toBe(false);
+    expect(viewModeFromCamera(tilted2Deg, SKETCH_PLANE_NORMALS.xy)).toBe('3d-view');
 
     expect(namedViewFromCubePick('top', 0.5, 0.5)).toBe('top');
     expect(namedViewFromCubePick('front', 0.5, 0.5)).toBe('front');
@@ -76,11 +92,16 @@ describe('view cube named views and sketch-normal detection', () => {
 
     const back = lookAtSketchPlane(iso, 'xy');
     expect(isSketchNormalView(back, SKETCH_PLANE_NORMALS.xy)).toBe(true);
+    expect(isExactXyTopOrtho(back)).toBe(true);
     expect(classifyNamedView(back)).toBe('top');
     expect(back.projection).toBe('orthographic');
     expect(viewModeFromCamera(back, SKETCH_PLANE_NORMALS.xy)).toBe('sketch');
 
+    const bottomCam = cameraForNamedView('bottom');
+    expect(isExactXyTopOrtho(bottomCam)).toBe(false);
+
     const once = rollCamera(cam, 1);
+    expect(isExactXyTopOrtho(once)).toBe(false);
     expect(once.up.x).not.toBeCloseTo(cam.up.x, 5);
     const backRoll = rollCamera(once, -1);
     expect(backRoll.up.x).toBeCloseTo(cam.up.x, 3);

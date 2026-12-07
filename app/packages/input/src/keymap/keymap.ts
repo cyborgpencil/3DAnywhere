@@ -3,6 +3,7 @@ import type { RawKeySample } from '../pointer/types';
 
 export type KeyBinding = {
   readonly key: string;
+  readonly code?: string | undefined;
   readonly ctrlOrMeta?: boolean | undefined;
   readonly shift?: boolean | undefined;
   readonly alt?: boolean | undefined;
@@ -33,6 +34,62 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = [
   { key: 'x', ctrlOrMeta: false, shift: false, alt: false, action: 'tool.split' },
   { key: 'p', ctrlOrMeta: false, shift: true, alt: false, action: 'tool.project' },
   { key: 'p', ctrlOrMeta: false, shift: false, alt: false, action: 'view.toggleProjection' },
+  {
+    key: '5',
+    code: 'Numpad5',
+    ctrlOrMeta: false,
+    shift: false,
+    alt: false,
+    action: 'view.toggleProjection',
+  },
+  {
+    key: '1',
+    code: 'Numpad1',
+    ctrlOrMeta: false,
+    shift: false,
+    alt: false,
+    action: 'view.front',
+  },
+  {
+    key: '1',
+    code: 'Numpad1',
+    ctrlOrMeta: true,
+    shift: false,
+    alt: false,
+    action: 'view.back',
+  },
+  {
+    key: '3',
+    code: 'Numpad3',
+    ctrlOrMeta: false,
+    shift: false,
+    alt: false,
+    action: 'view.right',
+  },
+  {
+    key: '3',
+    code: 'Numpad3',
+    ctrlOrMeta: true,
+    shift: false,
+    alt: false,
+    action: 'view.left',
+  },
+  {
+    key: '7',
+    code: 'Numpad7',
+    ctrlOrMeta: false,
+    shift: false,
+    alt: false,
+    action: 'view.top',
+  },
+  {
+    key: '7',
+    code: 'Numpad7',
+    ctrlOrMeta: true,
+    shift: false,
+    alt: false,
+    action: 'view.bottom',
+  },
   { key: '=', ctrlOrMeta: false, alt: false, action: 'view.zoomIn' },
   { key: '+', ctrlOrMeta: false, alt: false, action: 'view.zoomIn' },
   { key: '-', ctrlOrMeta: false, shift: false, alt: false, action: 'view.zoomOut' },
@@ -62,11 +119,17 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = [
   { key: 's', ctrlOrMeta: false, shift: false, alt: false, action: 'sketch.newOnFace' },
 ];
 
-function matchesKey(bindingKey: string, sampleKey: string): boolean {
-  if (bindingKey.length === 1) {
-    return sampleKey.toLowerCase() === bindingKey.toLowerCase();
+function matchesKey(binding: KeyBinding, sample: RawKeySample): boolean {
+  if (binding.code !== undefined) {
+    return sample.code === binding.code;
   }
-  return sampleKey === bindingKey;
+  if (sample.code?.startsWith('Numpad')) {
+    return false;
+  }
+  if (binding.key.length === 1) {
+    return sample.key.toLowerCase() === binding.key.toLowerCase();
+  }
+  return sample.key === binding.key;
 }
 
 function matchesModifiers(binding: KeyBinding, sample: RawKeySample): boolean {
@@ -92,7 +155,7 @@ export function resolveKeyAction(
     return null;
   }
   for (const binding of bindings) {
-    if (matchesKey(binding.key, sample.key) && matchesModifiers(binding, sample)) {
+    if (matchesKey(binding, sample) && matchesModifiers(binding, sample)) {
       return binding.action;
     }
   }
