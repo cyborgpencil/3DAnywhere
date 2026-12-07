@@ -137,4 +137,28 @@ describe('constraints rules, icons, picking, and dimension placement', () => {
     expect(analysis.profiles).toHaveLength(1);
     expect(analysis.openEndPointIds).toHaveLength(0);
   });
+
+  it('picks a 0.250 in edge at its middle instead of an endpoint', () => {
+    const lengthMm = 0.25 * 25.4;
+    const sketch: SketchNode = {
+      id: 'sk-short',
+      kind: 'sketch',
+      name: 'Sketch 1',
+      parentId: 'comp-1',
+      visible: true,
+      locked: false,
+      planeId: 'pl-xy',
+      entities: {
+        p1: { id: 'p1', kind: 'point', xMm: 0, yMm: 0, construction: false },
+        p2: { id: 'p2', kind: 'point', xMm: lengthMm, yMm: 0, construction: false },
+        l1: { id: 'l1', kind: 'line', startPointId: 'p1', endPointId: 'p2', construction: false },
+      },
+      dimensions: {},
+      constraints: {},
+    };
+    const scale = 4;
+    expect(pickSketchEntity(sketch, { x: lengthMm / 2, y: 0 }, scale).entityId).toBe('l1');
+    expect(pickSketchEntity(sketch, { x: 0, y: 0 }, scale).entityId).toBe('p1');
+    expect(pickSketchEntity(sketch, { x: 0.5, y: 0.5 }, scale).entityId).toBe('p1');
+  });
 });

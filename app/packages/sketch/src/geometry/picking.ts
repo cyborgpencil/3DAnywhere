@@ -11,6 +11,11 @@ import {
 
 export const DEFAULT_ENTITY_PICK_RADIUS_PX = 16;
 export const DEFAULT_POINT_PICK_RADIUS_PX = 13;
+/**
+ * A curve this many pixels closer than a point wins. A short edge's middle is inside the
+ * point radius, so without this the Dimension tool snaps to an endpoint instead of the edge.
+ */
+export const CURVE_BEATS_POINT_SLACK_PX = 4;
 
 /** Orthogonal projection of pointMm onto the infinite line through a and b. */
 export function projectPointOntoInfiniteLine(pointMm: Vec2Mm, a: Vec2Mm, b: Vec2Mm): Vec2Mm {
@@ -126,10 +131,6 @@ export function pickSketchEntity(
       bestPointIsRef = isRef;
     }
   }
-  if (bestPointId !== null) {
-    return { nodeId: sketch.id, entityId: bestPointId };
-  }
-
   let bestCurveId: NodeId | null = null;
   let bestCurveDist = pickRadiusPx / scale;
   for (const entity of Object.values(sketch.entities)) {
@@ -142,9 +143,19 @@ export function pickSketchEntity(
       bestCurveId = entity.id;
     }
   }
+  if (
+    bestPointId !== null &&
+    (bestCurveId === null || !curveBeatsPoint(bestPointDist, bestCurveDist, scale))
+  ) {
+    return { nodeId: sketch.id, entityId: bestPointId };
+  }
   return bestCurveId !== null
     ? { nodeId: sketch.id, entityId: bestCurveId }
     : { nodeId: null, entityId: null };
+}
+
+function curveBeatsPoint(pointDistMm: number, curveDistMm: number, scale: number): boolean {
+  return curveDistMm * scale + CURVE_BEATS_POINT_SLACK_PX < pointDistMm * scale;
 }
 
 const KIND_LABELS: Readonly<Record<SketchEntity['kind'], string>> = {
