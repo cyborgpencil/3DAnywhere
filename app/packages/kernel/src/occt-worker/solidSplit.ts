@@ -1,16 +1,18 @@
-import { measureVolume, Plane, type Compound, type Solid } from 'replicad';
-import type { BasePlaneName, SplitFeature } from '@3da/core';
+import { measureVolume, Plane, type Shape3D } from 'replicad';
+import type { BasePlaneName, NodeId, SplitFeature, Vec3, Vec3Mm } from '@3da/core';
 import { KernelError } from '../api/types';
-import type { KernelShapeSummary } from '../protocol/types';
+import type { KernelShapeSummary, KernelTaggedFace } from '../protocol/types';
 import { requireShape, summarizeShape, type SolidSession } from './solidSession';
 
 const MIN_SPLIT_VOLUME_MM3 = 1e-6;
 export const SPLIT_MISS_MESSAGE = 'plane does not cross the body';
+export const SPLIT_BODY_MISS_MESSAGE = 'tool body does not cross the body';
+export const SPLIT_FACE_MISSING_MESSAGE = 'Split face no longer exists.';
 
-/**
- * Matches 3DAnywhere's base plane normals in `core/src/document/factory.ts`.
- * Note: replicad's built-in `'XZ'` uses `(0, -1, 0)`, so we always construct an explicit Plane.
- */
+function asTuple(v: Vec3 | Vec3Mm): [number, number, number] {
+  return [v.x, v.y, v.z];
+}
+
 function createBaseSplitPlane(plane: BasePlaneName): Plane {
   if (plane === 'XY') {
     return new Plane([0, 0, 0], [1, 0, 0], [0, 0, 1]);
@@ -19,6 +21,93 @@ function createBaseSplitPlane(plane: BasePlaneName): Plane {
     return new Plane([0, 0, 0], [1, 0, 0], [0, 1, 0]);
   }
   return new Plane([0, 0, 0], [0, 1, 0], [1, 0, 0]);
+}
+
+function createTaggedFacePlane(
+  feature: SplitFeature,
+  tool: Extract<SplitFeature['tool'], { readonly kind: 'face' }>,
+  featureFaces: ReadonlyMap<NodeId, readonly KernelTaggedFace[]> | undefined,
+): Plane {
+  const tagged = featureFaces?.get(tool.face.featureId);
+  const match = tagged?.find((f) => f.role === tool.face.role);
+  if (!match) {
+    throw new KernelError('not-found', SPLIT_FACE_MISSING_MESSAGE, feature.id);
+  }
+  return new Plane(
+    asTuple(match.plane.originMm),
+    asTuple(match.plane.xAxis),
+    asTuple(match.plane.normal),
+  );
+}
+
+function splitByPlaneOrFace(
+  shape: Shape3D,
+  plane: Plane,
+  offsetMm: number,
+  featureId: NodeId,
+): { readonly pos: Shape3D; readonly neg: Shape3D } {
+  const res = (() => {
+    try {
+      return shape.split(plane, offsetMm);
+    } finally {
+      plane.delete();
+    }
+  })();
+  res.on?.delete();
+  const pos = res.positive;
+  const neg = res.negative;
+  if (
+    pos === null ||
+    neg === null ||
+    measureVolume(pos) <= MIN_SPLIT_VOLUME_MM3 ||
+    measureVolume(neg) <= MIN_SPLIT_VOLUME_MM3
+  ) {
+    pos?.delete();
+    neg?.delete();
+    throw new KernelError('invalid-input', SPLIT_MISS_MESSAGE, featureId);
+  }
+  return { pos, neg };
+}
+
+function splitByBodyShape(
+  session: SolidSession,
+  shape: Shape3D,
+  feature: SplitFeature,
+  toolBodyId: NodeId,
+  built: readonly KernelShapeSummary[],
+): { readonly pos: Shape3D; readonly neg: Shape3D } {
+  if (toolBodyId === feature.bodyId) {
+    throw new KernelError(
+      'invalid-input',
+      'Tool body must be different from target body.',
+      feature.id,
+    );
+  }
+  const toolSummary = built.find((s) => s.featureId === toolBodyId || s.handleId === toolBodyId);
+  if (toolSummary === undefined || toolSummary.volumeMm3 <= MIN_SPLIT_VOLUME_MM3) {
+    throw new KernelError('not-found', `Cutting body "${toolBodyId}" not found.`, feature.id);
+  }
+  const toolShape = requireShape(session, toolSummary.handleId, 'as splitting body');
+  let outside: Shape3D | null = null;
+  let inside: Shape3D | null = null;
+  try {
+    outside = shape.cut(toolShape);
+    inside = shape.intersect(toolShape);
+    if (
+      measureVolume(outside) <= MIN_SPLIT_VOLUME_MM3 ||
+      measureVolume(inside) <= MIN_SPLIT_VOLUME_MM3
+    ) {
+      outside.delete();
+      inside.delete();
+      throw new KernelError('invalid-input', SPLIT_BODY_MISS_MESSAGE, feature.id);
+    }
+    return { pos: outside, neg: inside };
+  } catch (error) {
+    outside?.delete();
+    inside?.delete();
+    if (error instanceof KernelError) throw error;
+    throw new KernelError('invalid-input', SPLIT_BODY_MISS_MESSAGE, feature.id);
+  }
 }
 
 function cachedSplitOutputs(
@@ -41,7 +130,7 @@ function cachedSplitOutputs(
 
 function storeSplitPiece(
   session: SolidSession,
-  piece: Solid | Compound,
+  piece: Shape3D,
   bodyId: string,
   cacheKey: string,
 ): KernelShapeSummary {
@@ -54,8 +143,8 @@ function commitSplitPieces(
   session: SolidSession,
   feature: SplitFeature,
   splitKey: string,
-  pos: Solid | Compound,
-  neg: Solid | Compound,
+  pos: Shape3D,
+  neg: Shape3D,
 ): KernelShapeSummary[] {
   if (feature.keep === 'both') {
     return [
@@ -72,17 +161,26 @@ function commitSplitPieces(
 }
 
 /**
- * Splits a solid by a base plane + offset in the OCCT worker rebuild.
- * Side A is the positive normal side (`<id>.A`); side B is the negative side (`<id>.B`).
+ * Splits a solid by a base plane + offset, tagged planar face + offset, or cutting body in the OCCT worker rebuild.
+ * For Plane/Face: Side A is positive normal (`<id>.A`), Side B is negative (`<id>.B`).
+ * For Body: Side A is outside the tool (`<id>.A`), Side B is inside the tool (`<id>.B`).
  */
 export function applySolidSplit(
   session: SolidSession,
   feature: SplitFeature,
   built: KernelShapeSummary[],
   splitKey: string,
+  featureFaces?: ReadonlyMap<NodeId, readonly KernelTaggedFace[]>,
 ): { readonly outputs: readonly KernelShapeSummary[]; readonly cached: boolean } {
-  if (!Number.isFinite(feature.tool.offsetMm)) {
+  if (feature.tool.kind !== 'body' && !Number.isFinite(feature.tool.offsetMm)) {
     throw new KernelError('invalid-input', 'Split offset must be finite.', feature.id);
+  }
+  if (feature.tool.kind === 'body' && feature.tool.toolBodyId === feature.bodyId) {
+    throw new KernelError(
+      'invalid-input',
+      'Tool body must be different from target body.',
+      feature.id,
+    );
   }
   const targetIndex = built.findIndex(
     (s) => s.featureId === feature.bodyId || s.handleId === feature.bodyId,
@@ -100,28 +198,23 @@ export function applySolidSplit(
     throw new KernelError('invalid-input', SPLIT_MISS_MESSAGE, feature.id);
   }
   const shape = requireShape(session, source.handleId, 'to split');
-  const plane = createBaseSplitPlane(feature.tool.plane);
-  const res = (() => {
-    try {
-      return shape.split(plane, feature.tool.offsetMm);
-    } finally {
-      plane.delete();
-    }
-  })();
-  res.on?.delete();
-  const pos = res.positive;
-  const neg = res.negative;
-  if (
-    pos === null ||
-    neg === null ||
-    measureVolume(pos) <= MIN_SPLIT_VOLUME_MM3 ||
-    measureVolume(neg) <= MIN_SPLIT_VOLUME_MM3
-  ) {
-    pos?.delete();
-    neg?.delete();
-    throw new KernelError('invalid-input', SPLIT_MISS_MESSAGE, feature.id);
-  }
-  const outputs = commitSplitPieces(session, feature, splitKey, pos, neg);
+  const pieces =
+    feature.tool.kind === 'body'
+      ? splitByBodyShape(session, shape, feature, feature.tool.toolBodyId, built)
+      : feature.tool.kind === 'face'
+        ? splitByPlaneOrFace(
+            shape,
+            createTaggedFacePlane(feature, feature.tool, featureFaces),
+            feature.tool.offsetMm,
+            feature.id,
+          )
+        : splitByPlaneOrFace(
+            shape,
+            createBaseSplitPlane(feature.tool.plane),
+            feature.tool.offsetMm,
+            feature.id,
+          );
+  const outputs = commitSplitPieces(session, feature, splitKey, pieces.pos, pieces.neg);
   built.splice(targetIndex, 1, ...outputs);
   return { outputs, cached: false };
 }

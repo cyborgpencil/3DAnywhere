@@ -1,13 +1,26 @@
-import type { AppActionId, BasePlaneName, NodeId, PartRailDescriptor, SplitKeep } from '@3da/core';
+import type {
+  AppActionId,
+  BasePlaneName,
+  FacePlaneSource,
+  NodeId,
+  PartRailDescriptor,
+  SplitKeep,
+} from '@3da/core';
 
 export const SPLIT_TOOL_ID = 'split.body';
 export const SPLIT_ACTION_ID: AppActionId = 'tool.split';
 export const SPLIT_SHORTCUT = 'X';
 export const SPLIT_DISABLED_REASON = 'Split body: needs a body';
 
+export type SplitToolKind = 'plane' | 'face' | 'body';
+
 export type SplitDraft = {
   readonly bodyId: NodeId;
+  readonly toolKind: SplitToolKind;
   readonly plane: BasePlaneName;
+  readonly face: FacePlaneSource | null;
+  readonly faceLabel: string | null;
+  readonly toolBodyId: NodeId | null;
   readonly offsetMm: number;
   readonly keep: SplitKeep;
 };

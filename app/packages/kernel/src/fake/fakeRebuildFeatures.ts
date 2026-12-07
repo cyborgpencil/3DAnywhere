@@ -59,9 +59,10 @@ function replayFakeSplit(
   builtShapes: KernelShapeSummary[],
   cache: Map<string, KernelShapeSummary>,
   prevHash: string,
+  featureFaces: ReadonlyMap<NodeId, readonly KernelTaggedFace[]>,
 ): { readonly cacheKey: string; readonly report: FeatureRebuildReport } {
   const splitKey = `${feature.id}:${hashFeatureInput(feature, undefined, prevHash)}`;
-  const { outputs, cached } = applyFakeSplit(feature, builtShapes, cache, splitKey);
+  const { outputs, cached } = applyFakeSplit(feature, builtShapes, cache, splitKey, featureFaces);
   return {
     cacheKey: splitKey,
     report: {
@@ -141,7 +142,7 @@ export function replayFakeActiveFeature(args: {
     return { cacheKey: outcome.nextHash, report: outcome.report };
   }
   if (feature.kind === 'split') {
-    return replayFakeSplit(feature, builtShapes, state.rebuildCache, prevHash);
+    return replayFakeSplit(feature, builtShapes, state.rebuildCache, prevHash, featureFaces);
   }
   if (feature.kind === 'move') {
     return rebuildFakeMoveFeature({

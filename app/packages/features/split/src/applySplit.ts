@@ -23,7 +23,16 @@ export function defaultSplitDraft(
   offsetMm = 0,
   keep: SplitKeep = 'both',
 ): SplitDraft {
-  return { bodyId, plane, offsetMm, keep };
+  return {
+    bodyId,
+    toolKind: 'plane',
+    plane,
+    face: null,
+    faceLabel: null,
+    toolBodyId: null,
+    offsetMm,
+    keep,
+  };
 }
 
 export function nextSplitFeatureName(doc: ProjectDocument): string {
@@ -41,14 +50,32 @@ export function splitResultBodyIds(featureId: NodeId, keep: SplitKeep): readonly
   return [`${featureId}.A`, `${featureId}.B`];
 }
 
+export function buildSplitToolFromDraft(draft: SplitDraft): SplitFeature['tool'] | null {
+  if (draft.toolKind === 'face') {
+    if (!draft.face || !Number.isFinite(draft.offsetMm)) return null;
+    return { kind: 'face', face: draft.face, offsetMm: draft.offsetMm };
+  }
+  if (draft.toolKind === 'body') {
+    if (!draft.toolBodyId || draft.toolBodyId === draft.bodyId) return null;
+    return { kind: 'body', toolBodyId: draft.toolBodyId };
+  }
+  if (!Number.isFinite(draft.offsetMm)) return null;
+  return { kind: 'plane', plane: draft.plane, offsetMm: draft.offsetMm };
+}
+
 export function buildSplitFeature(id: NodeId, name: string, draft: SplitDraft): SplitFeature {
+  const tool = buildSplitToolFromDraft(draft) ?? {
+    kind: 'plane',
+    plane: draft.plane,
+    offsetMm: Number.isFinite(draft.offsetMm) ? draft.offsetMm : 0,
+  };
   return {
     id,
     name,
     suppressed: false,
     kind: 'split',
     bodyId: draft.bodyId,
-    tool: { kind: 'plane', plane: draft.plane, offsetMm: draft.offsetMm },
+    tool,
     keep: draft.keep,
   };
 }
@@ -75,7 +102,7 @@ export function applySplitDraft(
   readonly bodyNodeIds: readonly NodeId[];
   readonly resultIds: readonly NodeId[];
 } | null {
-  if (!draft.bodyId || !Number.isFinite(draft.offsetMm)) {
+  if (!draft.bodyId || buildSplitToolFromDraft(draft) === null) {
     return null;
   }
   const doc = store.getDocument();
@@ -115,17 +142,14 @@ export function applySplitDraft(
   return ok ? { featureId, bodyNodeIds, resultIds } : null;
 }
 
-/** Updates the plane and offset of an existing Split in one undoable step; body and Keep stay fixed. */
+/** Updates the splitting tool and offset of an existing Split in one undoable step; body and Keep stay fixed. */
 export function applySplitEdit(
   store: DocumentStore,
   featureId: NodeId,
   draft: SplitDraft,
 ): boolean {
-  if (!Number.isFinite(draft.offsetMm)) return false;
+  const tool = buildSplitToolFromDraft(draft);
+  if (!tool) return false;
   const doc = store.getDocument();
-  return store.dispatch(
-    updateSplitFeatureCommand(doc.activeComponentId, featureId, {
-      tool: { kind: 'plane', plane: draft.plane, offsetMm: draft.offsetMm },
-    }),
-  );
+  return store.dispatch(updateSplitFeatureCommand(doc.activeComponentId, featureId, { tool }));
 }

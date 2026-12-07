@@ -378,9 +378,9 @@ sbody = (
 f6 = pg(grid(S6, C6), vox_svg(bracket_cells, CELL, O6, S6, C6, tint=tintf),
         panel('Part 1', 'Split 1', sbody),
         *shell2('Bracket · Part · <b>Split body</b> · Plane · YZ + 10.00 mm', rail_part(on='Split'), None,
-                note(116, 450, 1, 'Plane is built (base planes XY / XZ / YZ plus a typed offset); Face and Body stay dimmed (coming later). A plane that misses the body shows an error and blocks OK.', 255),
+                note(116, 450, 1, 'Splitting tool supports Plane (XY / XZ / YZ + offset), Face (picked planar face + offset), and Body (Outside / Inside cut keeping the cutting body intact). A miss shows an error and blocks OK.', 255),
                 note(900, 190, 2, 'Both pieces preview together as a translucent turquoise ghost over the unchanged body. After ✓ OK both are ordinary bodies named Body 1 and Body 1 (2), listed in the Outliner. Enter / OK applies and returns to Select; Esc discards with no timeline row.', 240),
-                note(900, 370, 3, 'Type the offset. Keep A or B removes the other side instead (one undo step). Double-click the Split row or a piece to edit it again: only Plane and Offset change; Body and Keep are fixed.', 235)))
+                note(900, 370, 3, 'Type the offset for Plane or Face. Keep Both, A / B (or Outside / Inside) drops the other side. Double-click the Split row or a piece to edit tool and offset; Body and Keep are fixed.', 235)))
 FRAMES['solid-06-split-body'] = f6
 
 # ================= 07: Fillet (Chamfer shares the panel) =================

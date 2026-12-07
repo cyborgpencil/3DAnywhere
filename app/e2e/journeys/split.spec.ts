@@ -54,6 +54,39 @@ async function applyExtrudeAndClose(page: Page): Promise<void> {
   await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
 }
 
+async function drawAndExtrudeRect(
+  page: Page,
+  driver: InputDriver,
+  p1: { readonly dx: number; readonly dy: number },
+  p2: { readonly dx: number; readonly dy: number },
+  createNewBody = false,
+): Promise<void> {
+  await page.getByTestId('rail-tool-sketch.rect').click();
+  await driver.tap(p1);
+  await driver.tap(p2);
+  await page.getByTestId('tool-popup-apply').click();
+  await page.getByTestId('mode-dropdown').click();
+  await page.getByTestId('mode-part').click();
+  await page.getByTestId('rail-part-extrude').click();
+  if (createNewBody) {
+    await expect(page.getByTestId('extrude-panel')).toBeVisible();
+    await page.getByTestId('extrude-op-new').click();
+  }
+  await applyExtrudeAndClose(page);
+}
+
+async function sortedVolumes(harness: HarnessClient): Promise<number[]> {
+  return ((await harness.readHarnessState()).model?.shapes ?? [])
+    .map((s) => Math.round(s.volumeMm3))
+    .sort((a, b) => a - b);
+}
+
+async function clickTopFaceForSplit(page: Page): Promise<void> {
+  const box = await page.getByTestId('world-view-canvas').boundingBox();
+  if (!box) throw new Error('world-view-canvas missing boundingBox');
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2 - 25);
+}
+
 test.describe('split body journey', () => {
   test('splits an extruded box by YZ + offset into two bodies in Outliner and undoes cleanly', async ({
     page,
@@ -232,6 +265,124 @@ test.describe('split body journey', () => {
       await page.keyboard.press('Control+z');
       await expectShapeCountAndSum(harness, 1, 12_000);
       expect(await featureNames()).toEqual(['Extrude 1']);
+    } finally {
+      await driver.dispose();
+    }
+  });
+
+  test('splits a body by a picked planar Face + offset, screenshots, re-edits, and undoes cleanly', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse Face split journey.');
+    test.setTimeout(540_000);
+    await page.goto('/');
+    const driver = await createInputDriver(page, testInfo);
+    const harness = createHarnessClient(page);
+    try {
+      await harness.reset({ deterministicIds: true, withActiveSketch: true });
+      await harness.startKernel();
+      await waitForKernel(page);
+
+      await drawAndExtrudeRect(page, driver, { dx: -80, dy: 60 }, { dx: 80, dy: -60 });
+      await expectShapeCountAndSum(harness, 1, 12_000);
+
+      await page.keyboard.press('x');
+      await expect(page.getByTestId('split-panel')).toBeVisible();
+      await page.getByTestId('split-tool-face').click();
+      await expect(page.getByTestId('split-face-row')).toBeVisible();
+      await expect(page.getByTestId('split-face-value')).toContainText('Click a planar face');
+      await expect(page.getByTestId('split-apply')).toBeDisabled();
+
+      await clickTopFaceForSplit(page);
+      await expect(page.getByTestId('split-face-value')).toContainText('top face');
+      await page.getByTestId('split-offset').click();
+      await enterNumericValue(page, 'mouse', '-4', 'done');
+      await expect(page.getByTestId('split-apply')).toBeEnabled({ timeout: 60_000 });
+      await expect(page.getByTestId('world-view-canvas')).toHaveAttribute(
+        'data-tool-preview',
+        'add',
+        { timeout: 60_000 },
+      );
+      await page.screenshot({ path: testInfo.outputPath('sp1-split-face-desktop.png') });
+
+      await page.getByTestId('split-apply').click();
+      await expect(page.getByTestId('split-panel')).toHaveCount(0, { timeout: 60_000 });
+      await expectShapeCountAndSum(harness, 2, 12_000);
+      expect(await sortedVolumes(harness)).toEqual([4800, 7200]);
+      const rows = splitRows(await harness.readDocument());
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.tool).toMatchObject({ kind: 'face', offsetMm: -4 });
+
+      await page.getByTestId('rail-features').click();
+      await page.getByTestId(`timeline-item-${rows[0]?.id ?? ''}`).dblclick();
+      await expect(page.getByTestId('split-face-value')).toContainText('top face');
+      await expect(page.getByTestId('split-offset')).toContainText('4');
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('split-panel')).toHaveCount(0);
+
+      await page.keyboard.press('Control+z');
+      await expectShapeCountAndSum(harness, 1, 12_000);
+      expect(splitRows(await harness.readDocument())).toHaveLength(0);
+    } finally {
+      await driver.dispose();
+    }
+  });
+
+  test('splits a body by a picked cutting Body keeping Outside/Inside pieces and cutting body intact', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse Body split journey.');
+    test.setTimeout(540_000);
+    await page.goto('/');
+    const driver = await createInputDriver(page, testInfo);
+    const harness = createHarnessClient(page);
+    try {
+      await harness.reset({ deterministicIds: true, withActiveSketch: true });
+      await harness.startKernel();
+      await waitForKernel(page);
+
+      await drawAndExtrudeRect(page, driver, { dx: -80, dy: 60 }, { dx: 40, dy: -60 });
+      await page.getByTestId('bottom-tab-add').click();
+      await page.getByTestId('new-sketch-plane-xy').click();
+      await drawAndExtrudeRect(page, driver, { dx: -20, dy: 60 }, { dx: 100, dy: -60 }, true);
+      await expectShapeCountAndSum(harness, 2, 18_000);
+      expect(await sortedVolumes(harness)).toEqual([9000, 9000]);
+
+      await page.keyboard.press('x');
+      await expect(page.getByTestId('split-panel')).toBeVisible();
+      await page.getByTestId('split-tool-body').click();
+      await expect(page.getByTestId('split-offset')).toHaveCount(0);
+      await expect(page.getByTestId('split-keep-a')).toContainText('Outside');
+      await expect(page.getByTestId('split-keep-b')).toContainText('Inside');
+      await expect(page.getByTestId('split-apply')).toBeDisabled();
+
+      // Pick the non-overlapping part of box 1 directly in 3D canvas (outside the overlap region).
+      const box = await page.getByTestId('world-view-canvas').boundingBox();
+      if (!box) throw new Error('world-view-canvas missing boundingBox');
+      await page.mouse.click(box.x + box.width / 2 - 55, box.y + box.height / 2);
+      const bodyButtons = page.getByTestId('split-tool-body-row').locator('button');
+      await expect(bodyButtons.first()).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('split-apply')).toBeEnabled({ timeout: 60_000 });
+      await expect(page.getByTestId('split-result')).toContainText('Outside');
+      await expect(page.getByTestId('split-result')).toContainText('Inside');
+      await expect(page.getByTestId('world-view-canvas')).toHaveAttribute(
+        'data-tool-preview',
+        'add',
+        { timeout: 60_000 },
+      );
+      await page.screenshot({ path: testInfo.outputPath('sp1-split-body-desktop.png') });
+
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('split-panel')).toHaveCount(0, { timeout: 60_000 });
+      await expectShapeCountAndSum(harness, 3, 18_000);
+      expect(await sortedVolumes(harness)).toEqual([4500, 4500, 9000]);
+      const rows = splitRows(await harness.readDocument());
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.tool.kind).toBe('body');
+
+      await page.keyboard.press('Control+z');
+      await expectShapeCountAndSum(harness, 2, 18_000);
+      expect(splitRows(await harness.readDocument())).toHaveLength(0);
     } finally {
       await driver.dispose();
     }

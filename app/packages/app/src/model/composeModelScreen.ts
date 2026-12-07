@@ -340,6 +340,10 @@ function buildInteractionLayer(
   suppressed: boolean,
   selectOther: SelectOtherLayer | undefined,
 ): ReactNode {
+  const splitPick =
+    split.open && (split.toolKind === 'face' || split.toolKind === 'body')
+      ? { mode: split.toolKind, onPickHit: split.onPickHit }
+      : undefined;
   return createElement(
     Fragment,
     null,
@@ -349,6 +353,7 @@ function buildInteractionLayer(
       suppressed,
       pick: selectOther?.ghost,
       isTouch: selectOther?.isTouch,
+      splitPick,
     }),
     selectOther?.overlay,
   );

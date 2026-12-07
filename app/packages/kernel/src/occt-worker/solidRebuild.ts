@@ -343,7 +343,7 @@ function executeRebuild(
       continue;
     }
     if (feature.kind === 'split') {
-      const splitStep = replaySolidSplit(session, feature, built, prevHash);
+      const splitStep = replaySolidSplit(session, feature, built, prevHash, featureFaces);
       prevHash = splitStep.cacheKey;
       reports.push(splitStep.report);
       onProgress?.((i + 1) / Math.max(1, active.length));

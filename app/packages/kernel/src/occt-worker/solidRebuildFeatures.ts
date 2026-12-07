@@ -17,9 +17,10 @@ export function replaySolidSplit(
   feature: Extract<RebuildRequest['features'][number], { readonly kind: 'split' }>,
   built: KernelShapeSummary[],
   prevHash: string,
+  featureFaces?: ReadonlyMap<NodeId, readonly KernelTaggedFace[]>,
 ): { readonly cacheKey: string; readonly report: FeatureRebuildReport } {
   const splitKey = `${feature.id}:${hashFeatureInput(feature, undefined, prevHash)}`;
-  const { outputs, cached } = applySolidSplit(session, feature, built, splitKey);
+  const { outputs, cached } = applySolidSplit(session, feature, built, splitKey, featureFaces);
   return {
     cacheKey: splitKey,
     report: {

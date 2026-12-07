@@ -69,6 +69,31 @@ function validateBooleanFeature(feature: Record<string, unknown>): void {
   }
 }
 
+function isValidSplitTool(tool: unknown, targetBodyId: string): boolean {
+  if (!isRecord(tool)) return false;
+  if (tool.kind === 'plane') {
+    return (
+      (tool.plane === 'XY' || tool.plane === 'XZ' || tool.plane === 'YZ') &&
+      typeof tool.offsetMm === 'number' &&
+      Number.isFinite(tool.offsetMm)
+    );
+  }
+  if (tool.kind === 'face') {
+    return (
+      isRecord(tool.face) &&
+      tool.face.kind === 'face' &&
+      isNonEmptyString(tool.face.featureId) &&
+      isNonEmptyString(tool.face.role) &&
+      typeof tool.offsetMm === 'number' &&
+      Number.isFinite(tool.offsetMm)
+    );
+  }
+  if (tool.kind === 'body') {
+    return isNonEmptyString(tool.toolBodyId) && tool.toolBodyId !== targetBodyId;
+  }
+  return false;
+}
+
 function validateSplitFeature(raw: Record<string, unknown>): void {
   if (typeof raw.bodyId !== 'string' || raw.bodyId.length === 0) {
     throw new ImportSafetyError(
@@ -76,15 +101,9 @@ function validateSplitFeature(raw: Record<string, unknown>): void {
       'The project document contains an invalid split feature.',
     );
   }
-  const tool = raw.tool;
-  const validPlane =
-    isRecord(tool) &&
-    tool.kind === 'plane' &&
-    (tool.plane === 'XY' || tool.plane === 'XZ' || tool.plane === 'YZ') &&
-    typeof tool.offsetMm === 'number' &&
-    Number.isFinite(tool.offsetMm);
+  const validTool = isValidSplitTool(raw.tool, raw.bodyId);
   const validKeep = raw.keep === 'both' || raw.keep === 'a' || raw.keep === 'b';
-  if (!validPlane || !validKeep) {
+  if (!validTool || !validKeep) {
     throw new ImportSafetyError(
       'corrupt',
       'The project document contains an invalid split feature.',

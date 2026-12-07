@@ -34,6 +34,7 @@ import type { MoveGizmoSession } from './useMoveGizmoSession';
 import type { ModelWorkspace } from './useModelWorkspace';
 
 const BODY_ONLY_FILTERS: SelectionFilterState = { body: true, face: false, edge: false };
+const FACE_ONLY_FILTERS: SelectionFilterState = { body: false, face: true, edge: false };
 
 export type MovePadBindings = {
   readonly editingFieldKey: string | null;
@@ -259,19 +260,37 @@ export type SelectLayerOptions = {
   readonly onMeasurePick?:
     | ((hit: ModelSelectionRef | null, point: { readonly x: number; readonly y: number }) => void)
     | undefined;
+  /** Active Split Face / Body pick mode while the Split panel is open. */
+  readonly splitPick?:
+    | {
+        readonly mode: 'face' | 'body';
+        readonly onPickHit: (hit: ModelSelectionRef | null) => void;
+      }
+    | undefined;
 };
+
+function selectLayerFilters(
+  pickingForBoolean: boolean,
+  splitPick: SelectLayerOptions['splitPick'],
+  defaultFilters: SelectionFilterState,
+): SelectionFilterState {
+  if (splitPick) return splitPick.mode === 'face' ? FACE_ONLY_FILTERS : BODY_ONLY_FILTERS;
+  return pickingForBoolean ? BODY_ONLY_FILTERS : defaultFilters;
+}
 
 function createSelectLayerRenderer(v: ModelViewBindings) {
   const pickingForBoolean = v.booleanSession.open;
-  const pickSolids = pickingForBoolean ? v.committedSolids : v.solids;
   return (options?: SelectLayerOptions): ReactElement => {
+    const splitPick = options?.splitPick;
+    const pickingModal = pickingForBoolean || splitPick !== undefined;
+    const pickSolids = pickingModal ? v.committedSolids : v.solids;
     const noModelPanelOpen =
       v.draft === null &&
       !v.revolve.open &&
       !v.moveGizmo.open &&
       !v.hole.open &&
       v.fillet.draft === null &&
-      !v.booleanSession.open;
+      !pickingModal;
     const canDoubleClickBody =
       noModelPanelOpen && !options?.measureActive && (options?.allowBodyDoubleClick ?? true);
     return (
@@ -292,20 +311,24 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
         revolveDraft={v.revolve.open ? v.revolve.draft : null}
         onFilletHoverEdge={v.fillet.onHoverEdge}
         onFilletPickEdge={v.fillet.onPickEdge}
-        multi={pickingForBoolean ? false : v.multi}
+        multi={pickingModal ? false : v.multi}
         camera={v.camera}
         viewport={v.viewport}
         solids={pickSolids}
         baseMeshes={v.baseMeshes}
         features={v.features}
         featureReports={v.lastRebuild?.featureReports}
-        filters={pickingForBoolean ? BODY_ONLY_FILTERS : v.filters}
+        filters={selectLayerFilters(pickingForBoolean, splitPick, v.filters)}
         displayUnit={v.displayUnit}
         displayPrecision={v.displayPrecision}
         onHoverHit={(hit) => {
           v.setHoveredSolids(hit ? [hit] : []);
         }}
         onSelectHits={(hits, mode, fromBox) => {
+          if (splitPick) {
+            splitPick.onPickHit(hits[0] ?? null);
+            return;
+          }
           if (pickingForBoolean) {
             const hit = hits[0];
             const solid = hit

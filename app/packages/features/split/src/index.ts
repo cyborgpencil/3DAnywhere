@@ -5,11 +5,13 @@ export {
   SPLIT_TOOL_DESCRIPTOR,
   SPLIT_TOOL_ID,
   type SplitToolDescriptor,
+  type SplitToolKind,
 } from './manifest';
 export {
   applySplitDraft,
   applySplitEdit,
   buildSplitFeature,
+  buildSplitToolFromDraft,
   defaultSplitDraft,
   nextSplitFeatureName,
   splitResultBodyIds,

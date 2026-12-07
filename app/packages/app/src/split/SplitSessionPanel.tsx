@@ -1,0 +1,88 @@
+import type { ReactElement } from 'react';
+import type { NodeId, ProjectDocument } from '@3da/core';
+import type { SplitBodyOption, SplitVolumesSummary } from '../../../features/split/src/index';
+import type { SplitDraft } from '../../../features/split/src/manifest';
+import type { useNumberPadControls } from '../useSketchNumberPad';
+import { LazySplitPanel } from './LazySplitPanel';
+import { SPLIT_MISS_MESSAGE, splitToolIncomplete } from './splitSessionHelpers';
+
+export type SplitSessionPanelArgs = {
+  readonly draft: SplitDraft;
+  readonly panelBodies: readonly SplitBodyOption[];
+  readonly editingFeatureId: NodeId | null;
+  readonly previewError: string | null;
+  readonly previewVolumes: SplitVolumesSummary;
+  readonly kernelStatus: 'idle' | 'loading' | 'ready' | 'error';
+  readonly doc: ProjectDocument;
+  readonly canApply: boolean;
+  readonly pad: ReturnType<typeof useNumberPadControls>;
+  readonly showKeypadButton: boolean | undefined;
+  readonly updateDraft: (patch: Partial<SplitDraft>) => void;
+  readonly applySplit: () => void;
+  readonly cancelSplit: () => boolean;
+};
+
+/** Renders the lazy SplitPanel bound to the active Split session draft and number pad. */
+export function buildSplitPanelElement(args: SplitSessionPanelArgs): ReactElement {
+  const { draft, pad, canApply, kernelStatus } = args;
+  const incomplete = splitToolIncomplete(draft);
+  const missFallback =
+    draft.toolKind === 'plane' && !canApply && kernelStatus === 'ready' ? SPLIT_MISS_MESSAGE : null;
+  const errorMessage = incomplete ? null : (args.previewError ?? missFallback);
+  return (
+    <LazySplitPanel
+      bodies={args.panelBodies}
+      editing={args.editingFeatureId !== null}
+      bodyId={draft.bodyId}
+      toolKind={draft.toolKind}
+      plane={draft.plane}
+      faceLabel={draft.faceLabel}
+      toolBodyId={draft.toolBodyId}
+      offsetMm={draft.offsetMm}
+      keep={draft.keep}
+      volumes={args.previewVolumes}
+      errorMessage={errorMessage}
+      displayUnit={args.doc.units.displayUnit}
+      displayPrecision={args.doc.units.precision}
+      editingFieldKey={pad.padState?.fieldKey ?? null}
+      editingBuffer={pad.padState?.buffer ?? ''}
+      canApply={canApply}
+      showKeypadButton={args.showKeypadButton}
+      padVisible={pad.padVisible}
+      onTogglePad={pad.togglePadVisible}
+      onSelectBody={(bodyId) => {
+        args.updateDraft({ bodyId, ...(draft.toolBodyId === bodyId ? { toolBodyId: null } : {}) });
+      }}
+      onToolKind={(toolKind) => {
+        if (toolKind === 'body') pad.clearPad();
+        args.updateDraft({ toolKind });
+      }}
+      onPlane={(plane) => {
+        args.updateDraft({ plane });
+      }}
+      onClearFace={() => {
+        args.updateDraft({ face: null, faceLabel: null });
+      }}
+      onSelectToolBody={(toolBodyId) => {
+        args.updateDraft({ toolBodyId });
+      }}
+      onKeep={(keep) => {
+        args.updateDraft({ keep });
+      }}
+      onOpenField={(key) => {
+        pad.openField(key);
+      }}
+      onPadKey={pad.handlePadKey}
+      onPadNext={pad.handlePadNext}
+      onPadDone={pad.handlePadDone}
+      onApply={() => {
+        pad.flushPad();
+        args.applySplit();
+      }}
+      onCancel={() => {
+        pad.clearPad();
+        args.cancelSplit();
+      }}
+    />
+  );
+}

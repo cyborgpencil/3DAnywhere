@@ -99,15 +99,25 @@ export type BooleanFeature = FeatureBase & {
   readonly keepTools: boolean;
 };
 
-export type SplitTool = {
-  readonly kind: 'plane';
-  readonly plane: BasePlaneName;
-  readonly offsetMm: number;
-};
+export type SplitTool =
+  | {
+      readonly kind: 'plane';
+      readonly plane: BasePlaneName;
+      readonly offsetMm: number;
+    }
+  | {
+      readonly kind: 'face';
+      readonly face: FacePlaneSource;
+      readonly offsetMm: number;
+    }
+  | {
+      readonly kind: 'body';
+      readonly toolBodyId: NodeId;
+    };
 
 export type SplitKeep = 'both' | 'a' | 'b';
 
-/** Splits one body by a plane, keeping both halves (`<id>.A`, `<id>.B`) or one side. */
+/** Splits one body by a base plane, planar face, or cutting body, keeping both sides (`<id>.A`, `<id>.B`) or one side. */
 export type SplitFeature = FeatureBase & {
   readonly kind: 'split';
   readonly bodyId: NodeId;

@@ -122,6 +122,19 @@ function cloneSketchContents(
   return { entities, dimensions, constraints };
 }
 
+function cloneSplitTool(
+  tool: Extract<Feature, { kind: 'split' }>['tool'],
+  idMap: ReadonlyMap<NodeId, NodeId>,
+): Extract<Feature, { kind: 'split' }>['tool'] {
+  if (tool.kind === 'face') {
+    return { ...tool, face: { ...tool.face, featureId: remap(tool.face.featureId, idMap) } };
+  }
+  if (tool.kind === 'body') {
+    return { ...tool, toolBodyId: remapBodyRef(tool.toolBodyId, idMap) };
+  }
+  return { ...tool };
+}
+
 function cloneFeature(feature: Feature, idMap: ReadonlyMap<NodeId, NodeId>): Feature {
   const id = remap(feature.id, idMap);
   if (feature.kind === 'move') {
@@ -145,7 +158,7 @@ function cloneFeature(feature: Feature, idMap: ReadonlyMap<NodeId, NodeId>): Fea
       ...feature,
       id,
       bodyId: remapBodyRef(feature.bodyId, idMap),
-      tool: { ...feature.tool },
+      tool: cloneSplitTool(feature.tool, idMap),
     };
   }
   if (feature.kind === 'hole') {

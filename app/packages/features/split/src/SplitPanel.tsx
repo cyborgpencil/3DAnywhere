@@ -16,6 +16,7 @@ import {
   type NumberPadKey,
 } from '@3da/ui';
 import './split-panel.css';
+import type { SplitToolKind } from './manifest';
 
 export type SplitBodyOption = {
   readonly id: NodeId;
@@ -30,7 +31,10 @@ export type SplitVolumesSummary = {
 export type SplitPanelProps = {
   readonly bodies: readonly SplitBodyOption[];
   readonly bodyId: NodeId;
+  readonly toolKind: SplitToolKind;
   readonly plane: BasePlaneName;
+  readonly faceLabel: string | null;
+  readonly toolBodyId: NodeId | null;
   readonly offsetMm: number;
   readonly keep: SplitKeep;
   readonly volumes: SplitVolumesSummary;
@@ -40,13 +44,16 @@ export type SplitPanelProps = {
   readonly editingFieldKey: string | null;
   readonly editingBuffer: string;
   readonly canApply: boolean;
-  /** Re-editing an existing Split: the body and Keep side are fixed, only plane and offset change. */
+  /** Re-editing an existing Split: the body and Keep side are fixed, only tool and offset change. */
   readonly editing?: boolean | undefined;
   readonly showKeypadButton?: boolean | undefined;
   readonly padVisible?: boolean | undefined;
   readonly onTogglePad?: (() => void) | undefined;
   readonly onSelectBody: (bodyId: NodeId) => void;
+  readonly onToolKind: (toolKind: SplitToolKind) => void;
   readonly onPlane: (plane: BasePlaneName) => void;
+  readonly onClearFace: () => void;
+  readonly onSelectToolBody: (bodyId: NodeId) => void;
   readonly onKeep: (keep: SplitKeep) => void;
   readonly onOpenField: (key: 'split-offset') => void;
   readonly onPadKey: (key: NumberPadKey) => void;
@@ -56,22 +63,14 @@ export type SplitPanelProps = {
   readonly onCancel: () => void;
 };
 
-const TOOL_OPTIONS: readonly DialogSegmentedOption[] = [
+const TOOL_OPTIONS: readonly {
+  readonly value: SplitToolKind;
+  readonly label: string;
+  readonly testId: string;
+}[] = [
   { value: 'plane', label: 'Plane', testId: 'split-tool-plane' },
-  {
-    value: 'face',
-    label: 'Face',
-    testId: 'split-tool-face',
-    disabled: true,
-    tooltip: 'Face: coming later',
-  },
-  {
-    value: 'body',
-    label: 'Body',
-    testId: 'split-tool-body',
-    disabled: true,
-    tooltip: 'Body: coming later',
-  },
+  { value: 'face', label: 'Face', testId: 'split-tool-face' },
+  { value: 'body', label: 'Body', testId: 'split-tool-body' },
 ];
 
 const PLANE_OPTIONS: readonly DialogSegmentedOption[] = [
@@ -80,17 +79,26 @@ const PLANE_OPTIONS: readonly DialogSegmentedOption[] = [
   { value: 'YZ', label: 'YZ', testId: 'split-plane-yz' },
 ];
 
-const KEEP_OPTIONS: readonly DialogSegmentedOption[] = [
+const KEEP_OPTIONS_PLANE: readonly DialogSegmentedOption[] = [
   { value: 'both', label: 'Both', testId: 'split-keep-both' },
   { value: 'a', label: 'A', testId: 'split-keep-a' },
   { value: 'b', label: 'B', testId: 'split-keep-b' },
 ];
 
-const KEEP_OPTIONS_LOCKED: readonly DialogSegmentedOption[] = KEEP_OPTIONS.map((opt) => ({
-  ...opt,
-  disabled: true,
-  tooltip: 'Keep: fixed after Split',
-}));
+const KEEP_OPTIONS_BODY: readonly DialogSegmentedOption[] = [
+  { value: 'both', label: 'Both', testId: 'split-keep-both' },
+  { value: 'a', label: 'Outside', testId: 'split-keep-a' },
+  { value: 'b', label: 'Inside', testId: 'split-keep-b' },
+];
+
+function keepOptionsFor(
+  toolKind: SplitToolKind,
+  locked: boolean,
+): readonly DialogSegmentedOption[] {
+  const base = toolKind === 'body' ? KEEP_OPTIONS_BODY : KEEP_OPTIONS_PLANE;
+  if (!locked) return base;
+  return base.map((opt) => ({ ...opt, disabled: true, tooltip: 'Keep: fixed after Split' }));
+}
 
 function formatVolMm3(volumeMm3: number | null): string {
   if (volumeMm3 === null || !Number.isFinite(volumeMm3)) {
@@ -139,10 +147,12 @@ function BodyPickerRow({
 }
 
 function SplitResultBox({
+  toolKind,
   keep,
   volumes,
   errorMessage,
 }: {
+  readonly toolKind: SplitToolKind;
   readonly keep: SplitKeep;
   readonly volumes: SplitVolumesSummary;
   readonly errorMessage: string | null;
@@ -155,6 +165,8 @@ function SplitResultBox({
     );
   }
   const outCount = keep === 'both' ? 2 : 1;
+  const labelA = toolKind === 'body' ? 'Outside' : 'A';
+  const labelB = toolKind === 'body' ? 'Inside' : 'B';
   return (
     <div className="split-res" data-testid="split-result">
       <div>
@@ -163,13 +175,13 @@ function SplitResultBox({
       <div>
         {keep !== 'b' ? (
           <>
-            <span className="split-vol-a">A</span> {formatVolMm3(volumes.a)}
+            <span className="split-vol-a">{labelA}</span> {formatVolMm3(volumes.a)}
           </>
         ) : null}
         {keep === 'both' ? ' · ' : null}
         {keep !== 'a' ? (
           <>
-            <span className="split-vol-b">B</span> {formatVolMm3(volumes.b)}
+            <span className="split-vol-b">{labelB}</span> {formatVolMm3(volumes.b)}
           </>
         ) : null}
       </div>
@@ -177,34 +189,109 @@ function SplitResultBox({
   );
 }
 
-function SplitToolSegRow(): ReactElement {
+function SplitToolSegRow({
+  toolKind,
+  onToolKind,
+}: {
+  readonly toolKind: SplitToolKind;
+  readonly onToolKind: (toolKind: SplitToolKind) => void;
+}): ReactElement {
   return (
     <div className="split-seg-full">
       <div className="dlg-seg" role="group" aria-label="Splitting tool" data-testid="split-tool">
         {TOOL_OPTIONS.map((opt) => {
-          const selected = opt.value === 'plane';
-          const btn = (
+          const selected = opt.value === toolKind;
+          return (
             <button
               key={opt.value}
               type="button"
               className={`dlg-seg__opt${selected ? ' dlg-seg__opt--sel' : ''}`}
               aria-pressed={selected}
-              disabled={opt.disabled}
               data-testid={opt.testId}
+              onClick={() => {
+                onToolKind(opt.value);
+              }}
             >
               {opt.label}
             </button>
           );
-          if (opt.disabled && opt.tooltip) {
-            return (
-              <span key={opt.value} className="btn-tip-slot" data-tooltip={opt.tooltip}>
-                {btn}
-              </span>
-            );
-          }
-          return btn;
         })}
       </div>
+    </div>
+  );
+}
+
+function SplitFacePickerRow({
+  faceLabel,
+  onClearFace,
+}: {
+  readonly faceLabel: string | null;
+  readonly onClearFace: () => void;
+}): ReactElement {
+  return (
+    <div data-testid="split-face-row">
+      <div className="split-blk">Splitting face</div>
+      <div className="split-face-chip" data-testid="split-face-value">
+        {faceLabel ? (
+          <>
+            <span className="split-face-chip__txt">{faceLabel}</span>
+            <button
+              type="button"
+              className="split-face-clear"
+              data-testid="split-face-clear"
+              aria-label="Clear splitting face"
+              onClick={onClearFace}
+            >
+              ×
+            </button>
+          </>
+        ) : (
+          <span className="split-empty-hint">Click a planar face on a body</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SplitToolBodyRow({
+  bodies,
+  targetBodyId,
+  toolBodyId,
+  onSelectToolBody,
+}: {
+  readonly bodies: readonly SplitBodyOption[];
+  readonly targetBodyId: NodeId;
+  readonly toolBodyId: NodeId | null;
+  readonly onSelectToolBody: (bodyId: NodeId) => void;
+}): ReactElement {
+  const candidates = bodies.filter((b) => b.id !== targetBodyId);
+  return (
+    <div data-testid="split-tool-body-row">
+      <div className="split-blk">Cutting body</div>
+      {candidates.length === 0 ? (
+        <div className="split-empty-hint">Needs another body to split with</div>
+      ) : (
+        <div className="split-body-list" role="group" aria-label="Cutting body">
+          {candidates.map((body) => {
+            const selected = body.id === toolBodyId;
+            return (
+              <button
+                key={body.id}
+                type="button"
+                className={`split-pk${selected ? ' split-pk--sel' : ''}`}
+                aria-pressed={selected}
+                data-testid={`split-tool-body-${body.id}`}
+                onClick={() => {
+                  onSelectToolBody(body.id);
+                }}
+              >
+                <i className="split-pk__dot split-pk__dot--tool" aria-hidden="true" />
+                <span>{body.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -251,6 +338,58 @@ function SplitOffsetRow({
   );
 }
 
+function SplitToolSection({
+  props,
+  dialogRef,
+  offsetBtnRef,
+  precision,
+  applyDisabled,
+}: {
+  readonly props: SplitPanelProps;
+  readonly dialogRef: RefObject<HTMLElement | null>;
+  readonly offsetBtnRef: RefObject<HTMLButtonElement | null>;
+  readonly precision: number;
+  readonly applyDisabled: boolean;
+}): ReactElement {
+  return (
+    <>
+      <div className="split-blk">Splitting tool</div>
+      <SplitToolSegRow toolKind={props.toolKind} onToolKind={props.onToolKind} />
+      {props.toolKind === 'plane' ? (
+        <DialogSegmentedRow
+          label="Plane"
+          testId="split-plane"
+          options={PLANE_OPTIONS}
+          selectedValue={props.plane}
+          onSelect={(val) => {
+            if (val === 'XY' || val === 'XZ' || val === 'YZ') props.onPlane(val);
+          }}
+        />
+      ) : null}
+      {props.toolKind === 'face' ? (
+        <SplitFacePickerRow faceLabel={props.faceLabel} onClearFace={props.onClearFace} />
+      ) : null}
+      {props.toolKind === 'body' ? (
+        <SplitToolBodyRow
+          bodies={props.bodies}
+          targetBodyId={props.bodyId}
+          toolBodyId={props.toolBodyId}
+          onSelectToolBody={props.onSelectToolBody}
+        />
+      ) : null}
+      {props.toolKind !== 'body' ? (
+        <SplitOffsetRow
+          props={props}
+          dialogRef={dialogRef}
+          offsetBtnRef={offsetBtnRef}
+          precision={precision}
+          applyDisabled={applyDisabled}
+        />
+      ) : null}
+    </>
+  );
+}
+
 /** Floating Split body card matching frame `solid-06-split-body.html` (no heading). */
 export function SplitPanel(props: SplitPanelProps): ReactElement {
   const dialogRef = useRef<HTMLElement>(null);
@@ -262,9 +401,16 @@ export function SplitPanel(props: SplitPanelProps): ReactElement {
   });
   const precision = props.displayPrecision ?? 0.01;
   const applyDisabled = !props.canApply;
-  const disabledReason = props.errorMessage
-    ? `OK: ${props.errorMessage}`
-    : 'OK: plane does not cross the body';
+  let disabledReason = 'OK: plane does not cross the body';
+  if (props.errorMessage) {
+    disabledReason = `OK: ${props.errorMessage}`;
+  } else if (props.toolKind === 'face' && !props.faceLabel) {
+    disabledReason = 'OK: click a planar face';
+  } else if (props.toolKind === 'body' && !props.toolBodyId) {
+    disabledReason = 'OK: pick a cutting body';
+  } else if (props.toolKind === 'body') {
+    disabledReason = 'OK: tool body does not cross the body';
+  }
 
   return (
     <section
@@ -284,18 +430,7 @@ export function SplitPanel(props: SplitPanelProps): ReactElement {
         locked={Boolean(props.editing)}
         onSelectBody={props.onSelectBody}
       />
-      <div className="split-blk">Splitting tool</div>
-      <SplitToolSegRow />
-      <DialogSegmentedRow
-        label="Plane"
-        testId="split-plane"
-        options={PLANE_OPTIONS}
-        selectedValue={props.plane}
-        onSelect={(val) => {
-          if (val === 'XY' || val === 'XZ' || val === 'YZ') props.onPlane(val);
-        }}
-      />
-      <SplitOffsetRow
+      <SplitToolSection
         props={props}
         dialogRef={dialogRef}
         offsetBtnRef={offsetBtnRef}
@@ -305,13 +440,18 @@ export function SplitPanel(props: SplitPanelProps): ReactElement {
       <DialogSegmentedRow
         label="Keep"
         testId="split-keep"
-        options={props.editing ? KEEP_OPTIONS_LOCKED : KEEP_OPTIONS}
+        options={keepOptionsFor(props.toolKind, Boolean(props.editing))}
         selectedValue={props.keep}
         onSelect={(val) => {
           if (val === 'both' || val === 'a' || val === 'b') props.onKeep(val);
         }}
       />
-      <SplitResultBox keep={props.keep} volumes={props.volumes} errorMessage={props.errorMessage} />
+      <SplitResultBox
+        toolKind={props.toolKind}
+        keep={props.keep}
+        volumes={props.volumes}
+        errorMessage={props.errorMessage}
+      />
       <DialogActionButtons
         cancelTestId="split-cancel"
         applyTestId="split-apply"

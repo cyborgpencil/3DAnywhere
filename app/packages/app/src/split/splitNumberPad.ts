@@ -22,12 +22,16 @@ export function createSplitNumberPadBridge(deps: {
   readonly getSpec: (key: string) => NumberPadFieldSpec | null;
   readonly applyValue: (key: string, value: number) => void;
 } {
+  const hasOffsetField = (): boolean => {
+    const draft = deps.getDraft();
+    return draft !== null && draft.toolKind !== 'body';
+  };
   return {
-    isActive: deps.isOpen,
-    getFieldKeys: () => [SPLIT_OFFSET_KEY],
+    isActive: () => deps.isOpen() && hasOffsetField(),
+    getFieldKeys: () => (hasOffsetField() ? [SPLIT_OFFSET_KEY] : []),
     getSpec: (key: string): NumberPadFieldSpec | null => {
       const draft = deps.getDraft();
-      if (!draft || key !== SPLIT_OFFSET_KEY) return null;
+      if (!draft || draft.toolKind === 'body' || key !== SPLIT_OFFSET_KEY) return null;
       const units = deps.getUnits();
       return {
         key,

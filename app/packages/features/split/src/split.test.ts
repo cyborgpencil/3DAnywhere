@@ -159,11 +159,7 @@ describe('Split body feature', () => {
     const before = store.getDocument();
     const depthBefore = store.getHistorySnapshot().undoDepth;
 
-    const applied = applySplitDraft(
-      store,
-      { bodyId: 'ex-1', plane: 'YZ', offsetMm: 10, keep: 'both' },
-      nextId,
-    );
+    const applied = applySplitDraft(store, defaultSplitDraft('ex-1', 'YZ', 10), nextId);
     expect(applied).not.toBeNull();
     expect(store.getHistorySnapshot().undoDepth).toBe(depthBefore + 1);
     const featureId = applied?.featureId ?? '';
@@ -213,7 +209,7 @@ describe('Split body feature', () => {
     // keep: 'a' and keep: 'b' produce one body and increment Split N; invalid inputs return null.
     const keepA = applySplitDraft(
       store,
-      { bodyId: `${featureId}.A`, plane: 'XY', offsetMm: 5, keep: 'a' },
+      { ...defaultSplitDraft(`${featureId}.A`, 'XY', 5), keep: 'a' },
       nextId,
     );
     expect(keepA?.resultIds).toEqual([`${keepA?.featureId ?? ''}.A`]);
@@ -222,7 +218,7 @@ describe('Split body feature', () => {
     );
     const keepB = applySplitDraft(
       store,
-      { bodyId: `${featureId}.B`, plane: 'XZ', offsetMm: 5, keep: 'b' },
+      { ...defaultSplitDraft(`${featureId}.B`, 'XZ', 5), keep: 'b' },
       nextId,
     );
     expect(keepB?.resultIds).toEqual([`${keepB?.featureId ?? ''}.B`]);
@@ -232,7 +228,7 @@ describe('Split body feature', () => {
 
   it('re-edits a Split plane and offset in one undo step without touching its bodies', () => {
     const { store, componentId, nextId } = seedBoxDoc();
-    const draft = { bodyId: 'ex-1', plane: 'YZ' as const, offsetMm: 10, keep: 'both' as const };
+    const draft = defaultSplitDraft('ex-1', 'YZ', 10);
     const applied = applySplitDraft(store, draft, nextId);
     const featureId = applied?.featureId ?? '';
     const bodiesBefore = bodiesIn(store.getDocument()).map((b) => b.id);
@@ -253,6 +249,55 @@ describe('Split body feature', () => {
     );
     expect(undone?.tool).toEqual({ kind: 'plane', plane: 'YZ', offsetMm: 10 });
     expect(applySplitEdit(store, featureId, { ...draft, offsetMm: Number.NaN })).toBe(false);
+  });
+
+  it('supports Face and Body split modes with undo, edit, self-body rejection, and .3da round-trip', () => {
+    const { store, componentId, nextId } = seedBoxDoc();
+    const faceDraft = {
+      ...defaultSplitDraft('ex-1', 'YZ', -3),
+      toolKind: 'face' as const,
+      face: { kind: 'face' as const, featureId: 'ex-1', role: 'top' },
+      faceLabel: 'Extrude 1 · top face',
+    };
+    const faceApplied = applySplitDraft(store, faceDraft, nextId);
+    expect(faceApplied).not.toBeNull();
+    const faceId = faceApplied?.featureId ?? '';
+
+    const bodyDraft = {
+      ...defaultSplitDraft(`${faceId}.A`),
+      toolKind: 'body' as const,
+      toolBodyId: `${faceId}.B`,
+      keep: 'a' as const,
+    };
+    expect(applySplitDraft(store, { ...bodyDraft, toolBodyId: null }, nextId)).toBeNull();
+    expect(applySplitDraft(store, { ...bodyDraft, toolBodyId: `${faceId}.A` }, nextId)).toBeNull();
+    const bodyApplied = applySplitDraft(store, bodyDraft, nextId);
+    expect(bodyApplied).not.toBeNull();
+    const bodySplitId = bodyApplied?.featureId ?? '';
+
+    const after = store.getDocument();
+    const features = getComponentNode(after, componentId)?.features ?? [];
+    expect(features.find((f) => f.id === faceId)).toMatchObject({
+      kind: 'split',
+      tool: { kind: 'face', face: { kind: 'face', featureId: 'ex-1', role: 'top' }, offsetMm: -3 },
+    });
+    expect(features.find((f) => f.id === bodySplitId)).toMatchObject({
+      kind: 'split',
+      tool: { kind: 'body', toolBodyId: `${faceId}.B` },
+      keep: 'a',
+    });
+
+    const unpacked = unpackProjectArchive(packProjectArchive({ document: after }));
+    expect(unpacked.document).toEqual(after);
+
+    expect(applySplitEdit(store, faceId, { ...faceDraft, offsetMm: -5 })).toBe(true);
+    expect(
+      getComponentNode(store.getDocument(), componentId)?.features.find((f) => f.id === faceId),
+    ).toMatchObject({
+      tool: { kind: 'face', face: { kind: 'face', featureId: 'ex-1', role: 'top' }, offsetMm: -5 },
+    });
+    expect(store.undo()).toBe('document');
+    expect(store.getDocument()).toEqual(after);
   });
 
   it('replays FakeKernel splits (A + B = original, .A/.B ids, keep a/b, miss error, suppress)', async () => {

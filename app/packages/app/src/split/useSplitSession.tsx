@@ -7,12 +7,20 @@ import {
   type SplitFeature,
 } from '@3da/core';
 import type { ModelSelectionRef } from '@3da/render';
-import type { SplitBodyOption, SplitVolumesSummary } from '../../../features/split/src/index';
-import { SPLIT_DISABLED_REASON, type SplitDraft } from '../../../features/split/src/manifest';
+import {
+  SPLIT_DISABLED_REASON,
+  type SplitDraft,
+  type SplitToolKind,
+} from '../../../features/split/src/manifest';
+import {
+  defaultSplitDraft,
+  type SplitBodyOption,
+  type SplitVolumesSummary,
+} from '../../../features/split/src/index';
 import type { BodyMeshView, RebuildController } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
 import type { CustomNumberPadBridge, useNumberPadControls } from '../useSketchNumberPad';
-import { LazySplitPanel } from './LazySplitPanel';
+import { buildSplitPanelElement } from './SplitSessionPanel';
 import {
   getLoadedSplitFeature,
   loadSplitFeature,
@@ -20,12 +28,16 @@ import {
 } from './splitFeatureLoader';
 import { createSplitNumberPadBridge } from './splitNumberPad';
 import {
+  buildSplitPanelBodies,
   buildSplitPreviewFeatureList,
+  canCommitSplit,
   formatSplitHint,
   listSplittableBodies,
-  planeCrossesBox,
   resolveDefaultBodyId,
+  resolveSplitBodyPick,
+  resolveSplitFacePick,
   splitMissesBody,
+  splitToolIncomplete,
   type SplittableBody,
   EMPTY_SPLIT_VOLUMES as EMPTY_VOLUMES,
   readSplitPreviewVolumes,
@@ -56,11 +68,13 @@ export type SplitSession = {
   readonly open: boolean;
   /** Id of the Split row being re-edited, or null for a new Split. */
   readonly editingFeatureId: NodeId | null;
+  readonly toolKind: SplitToolKind | null;
   readonly canSplit: boolean;
   readonly hint: string | null;
   readonly bridge: CustomNumberPadBridge;
-  /** Opens Split: a new one, or the given Split row for re-editing its plane and offset. */
+  /** Opens Split: a new one, or the given Split row for re-editing its tool, offset, and keep. */
   readonly openSplit: (feature?: SplitFeature) => void;
+  readonly onPickHit: (hit: ModelSelectionRef | null) => void;
   readonly applySplit: () => void;
   readonly cancelSplit: () => boolean;
   readonly renderPanel: (
@@ -113,6 +127,52 @@ function commitSplitWithModule(
   deps.showToast('Split applied');
 }
 
+function dispatchSplitPreview(args: {
+  readonly next: SplitDraft;
+  readonly editId: NodeId | null;
+  readonly seq: number;
+  readonly seqRef: { current: number };
+  readonly deps: SplitSessionDeps;
+  readonly bodies: readonly SplittableBody[];
+  readonly previewErrorRef: { current: string | null };
+  readonly previewOkRef: { current: boolean };
+  readonly previewPendingRef: { current: Promise<void> | null };
+  readonly setPreviewVolumes: (v: SplitVolumesSummary) => void;
+  readonly setPreviewError: (err: string | null) => void;
+}): void {
+  const { next, editId, seq, deps } = args;
+  args.previewOkRef.current = false;
+  const incomplete = splitToolIncomplete(next);
+  if (incomplete || splitMissesBody(args.bodies, next, editId)) {
+    const msg = incomplete ? null : SPLIT_MISS_MESSAGE;
+    deps.rebuild.clearPreview();
+    args.previewErrorRef.current = msg;
+    args.setPreviewVolumes(EMPTY_VOLUMES);
+    args.setPreviewError(msg);
+    return;
+  }
+  args.previewErrorRef.current = null;
+  args.setPreviewError(null);
+  const list = buildSplitPreviewFeatureList(deps.features, editId, next);
+  void deps.rebuild.toolPreview(list, 'preview').catch(() => undefined);
+  const pending: Promise<void> = deps.rebuild
+    .preview(list, 'preview')
+    .then(() => {
+      if (args.previewPendingRef.current === pending) args.previewPendingRef.current = null;
+      if (seq !== args.seqRef.current) return;
+      const parsed = readSplitPreviewVolumes(deps.rebuild, next.keep, editId ?? 'preview-split');
+      args.previewErrorRef.current = parsed.error;
+      args.previewOkRef.current =
+        parsed.error === null && (parsed.volumes.a !== null || parsed.volumes.b !== null);
+      args.setPreviewVolumes(parsed.volumes);
+      args.setPreviewError(parsed.error);
+    })
+    .catch(() => {
+      if (args.previewPendingRef.current === pending) args.previewPendingRef.current = null;
+    });
+  args.previewPendingRef.current = pending;
+}
+
 function useSplitPreviewState(deps: SplitSessionDeps, bodies: readonly SplittableBody[]) {
   const [draft, setDraft] = useState<SplitDraft | null>(null);
   const draftRef = useRef<SplitDraft | null>(null);
@@ -128,42 +188,21 @@ function useSplitPreviewState(deps: SplitSessionDeps, bodies: readonly Splittabl
 
   const runPreview = useCallback(
     (next: SplitDraft) => {
-      const seq = (previewSeqRef.current += 1);
-      const editId = editingIdRef.current;
-      previewOkRef.current = false;
-      if (splitMissesBody(bodies, next, editId)) {
-        deps.rebuild.clearPreview();
-        previewErrorRef.current = SPLIT_MISS_MESSAGE;
-        setPreviewVolumes(EMPTY_VOLUMES);
-        setPreviewError(SPLIT_MISS_MESSAGE);
-        return;
-      }
-      previewErrorRef.current = null;
-      setPreviewError(null);
-      const list = buildSplitPreviewFeatureList(deps.features, editId, next);
-      void deps.rebuild.toolPreview(list, 'preview').catch(() => undefined);
-      const pending: Promise<void> = deps.rebuild
-        .preview(list, 'preview')
-        .then(() => {
-          if (previewPendingRef.current === pending) previewPendingRef.current = null;
-          if (seq !== previewSeqRef.current) return;
-          const parsed = readSplitPreviewVolumes(
-            deps.rebuild,
-            next.keep,
-            editId ?? 'preview-split',
-          );
-          previewErrorRef.current = parsed.error;
-          previewOkRef.current =
-            parsed.error === null && (parsed.volumes.a !== null || parsed.volumes.b !== null);
-          setPreviewVolumes(parsed.volumes);
-          setPreviewError(parsed.error);
-        })
-        .catch(() => {
-          if (previewPendingRef.current === pending) previewPendingRef.current = null;
-        });
-      previewPendingRef.current = pending;
+      dispatchSplitPreview({
+        next,
+        editId: editingIdRef.current,
+        seq: (previewSeqRef.current += 1),
+        seqRef: previewSeqRef,
+        deps,
+        bodies,
+        previewErrorRef,
+        previewOkRef,
+        previewPendingRef,
+        setPreviewVolumes,
+        setPreviewError,
+      });
     },
-    [bodies, deps.features, deps.rebuild],
+    [bodies, deps],
   );
 
   const clear = useCallback(() => {
@@ -197,24 +236,6 @@ function useSplitPreviewState(deps: SplitSessionDeps, bodies: readonly Splittabl
   };
 }
 
-function canCommitSplit(
-  draft: SplitDraft | null,
-  bodies: readonly SplittableBody[],
-  kernelStatus: SplitSessionDeps['kernelStatus'],
-  previewError: string | null,
-  editing: boolean,
-  previewOk: boolean,
-): boolean {
-  if (!draft || kernelStatus !== 'ready') return false;
-  // Re-edit: the source body is gone, so only a clean preview rebuild proves the plane still cuts it.
-  if (editing) return previewError === null && previewOk;
-  const target = bodies.find((b) => b.id === draft.bodyId);
-  if (!target || !planeCrossesBox(target.boundingBoxMm, draft.plane, draft.offsetMm)) {
-    return false;
-  }
-  return previewError === null;
-}
-
 function useSplitOpeners(
   deps: SplitSessionDeps,
   bodies: readonly SplittableBody[],
@@ -246,7 +267,7 @@ function useSplitOpeners(
     (feature?: SplitFeature) => {
       if (feature) {
         prepareOpen();
-        begin(splitDraftFromFeature(feature), feature.id);
+        begin(splitDraftFromFeature(feature, deps.doc, deps.rebuild.getLastResult()), feature.id);
         return;
       }
       const bodyId = resolveDefaultBodyId(
@@ -262,7 +283,7 @@ function useSplitOpeners(
         return;
       }
       prepareOpen();
-      begin({ bodyId, plane: 'YZ', offsetMm: 0, keep: 'both' }, null);
+      begin(defaultSplitDraft(bodyId), null);
     },
     [begin, bodies, deps, prepareOpen],
   );
@@ -356,6 +377,44 @@ function useSplitActions(
   return { updateDraft, openSplit, applySplit, cancelSplit };
 }
 
+function useSplitPickHandler(
+  deps: SplitSessionDeps,
+  draftRef: { current: SplitDraft | null },
+  updateDraft: (patch: Partial<SplitDraft>) => void,
+) {
+  return useCallback(
+    (hit: ModelSelectionRef | null) => {
+      const current = draftRef.current;
+      if (!current) return;
+      if (current.toolKind === 'face') {
+        const picked = resolveSplitFacePick(
+          deps.doc,
+          deps.rebuild.getLastResult(),
+          deps.meshes,
+          hit,
+        );
+        if (picked.status === 'ok') {
+          updateDraft({ face: picked.face, faceLabel: picked.faceLabel });
+        } else if (picked.status === 'curved') {
+          deps.showToast('Pick a planar face to split with', 'warn');
+        } else if (picked.status === 'untagged') {
+          deps.showToast('That face cannot be referenced yet', 'warn');
+        }
+        return;
+      }
+      if (current.toolKind === 'body') {
+        const picked = resolveSplitBodyPick(deps.meshes, hit, current.bodyId);
+        if (picked.status === 'ok') {
+          updateDraft({ toolBodyId: picked.toolBodyId });
+        } else if (picked.status === 'same-body') {
+          deps.showToast('Pick a different body to cut with', 'warn');
+        }
+      }
+    },
+    [deps, draftRef, updateDraft],
+  );
+}
+
 function useSplitDerived(
   deps: SplitSessionDeps,
   bodies: readonly SplittableBody[],
@@ -385,18 +444,10 @@ function useSplitDerived(
     },
     [externalPreview],
   );
-  const panelBodies = useMemo<readonly SplitBodyOption[]>(() => {
-    if (editingFeatureId === null || state.draft === null) return bodies;
-    const named = Object.values(deps.doc.nodes).filter(
-      (n) =>
-        n.kind === 'body' &&
-        (n.sourceFeatureId === `${editingFeatureId}.A` ||
-          n.sourceFeatureId === `${editingFeatureId}.B`),
-    );
-    const first =
-      named.find((n) => n.kind === 'body' && n.sourceFeatureId?.endsWith('.A')) ?? named[0];
-    return [{ id: state.draft.bodyId, name: first?.name ?? 'Body' }];
-  }, [bodies, deps.doc.nodes, editingFeatureId, state.draft]);
+  const panelBodies = useMemo<readonly SplitBodyOption[]>(
+    () => buildSplitPanelBodies(bodies, deps.doc, editingFeatureId, state.draft),
+    [bodies, deps.doc, editingFeatureId, state.draft],
+  );
   return { editingFeatureId, canApply, panelBodies };
 }
 
@@ -408,6 +459,7 @@ export function useSplitSession(deps: SplitSessionDeps): SplitSession {
   );
   const state = useSplitPreviewState(deps, bodies);
   const actions = useSplitActions(deps, bodies, state);
+  const onPickHit = useSplitPickHandler(deps, state.draftRef, actions.updateDraft);
   const bridge = useMemo<CustomNumberPadBridge>(
     () =>
       createSplitNumberPadBridge({
@@ -420,63 +472,34 @@ export function useSplitSession(deps: SplitSessionDeps): SplitSession {
   );
 
   const { editingFeatureId, canApply, panelBodies } = useSplitDerived(deps, bodies, state);
-  const renderPanel: SplitSession['renderPanel'] = (pad, showKeypadButton) => {
-    if (state.draft === null) return null;
-    const padState = pad.padState;
-    const errorMessage =
-      state.previewError ?? (canApply || deps.kernelStatus !== 'ready' ? null : SPLIT_MISS_MESSAGE);
-    return (
-      <LazySplitPanel
-        bodies={panelBodies}
-        editing={editingFeatureId !== null}
-        bodyId={state.draft.bodyId}
-        plane={state.draft.plane}
-        offsetMm={state.draft.offsetMm}
-        keep={state.draft.keep}
-        volumes={state.previewVolumes}
-        errorMessage={errorMessage}
-        displayUnit={deps.doc.units.displayUnit}
-        displayPrecision={deps.doc.units.precision}
-        editingFieldKey={padState?.fieldKey ?? null}
-        editingBuffer={padState?.buffer ?? ''}
-        canApply={canApply}
-        showKeypadButton={showKeypadButton}
-        padVisible={pad.padVisible}
-        onTogglePad={pad.togglePadVisible}
-        onSelectBody={(bodyId) => {
-          actions.updateDraft({ bodyId });
-        }}
-        onPlane={(plane) => {
-          actions.updateDraft({ plane });
-        }}
-        onKeep={(keep) => {
-          actions.updateDraft({ keep });
-        }}
-        onOpenField={(key) => {
-          pad.openField(key);
-        }}
-        onPadKey={pad.handlePadKey}
-        onPadNext={pad.handlePadNext}
-        onPadDone={pad.handlePadDone}
-        onApply={() => {
-          pad.flushPad();
-          actions.applySplit();
-        }}
-        onCancel={() => {
-          pad.clearPad();
-          actions.cancelSplit();
-        }}
-      />
-    );
-  };
+  const renderPanel: SplitSession['renderPanel'] = (pad, showKeypadButton) =>
+    state.draft === null
+      ? null
+      : buildSplitPanelElement({
+          draft: state.draft,
+          panelBodies,
+          editingFeatureId,
+          previewError: state.previewError,
+          previewVolumes: state.previewVolumes,
+          kernelStatus: deps.kernelStatus,
+          doc: deps.doc,
+          canApply,
+          pad,
+          showKeypadButton,
+          updateDraft: actions.updateDraft,
+          applySplit: actions.applySplit,
+          cancelSplit: actions.cancelSplit,
+        });
 
   return {
     open: state.draft !== null,
     editingFeatureId,
+    toolKind: state.draft?.toolKind ?? null,
     canSplit: bodies.length > 0,
     hint: state.draft ? formatSplitHint(state.draft, deps.doc) : null,
     bridge,
     openSplit: actions.openSplit,
+    onPickHit,
     applySplit: actions.applySplit,
     cancelSplit: actions.cancelSplit,
     renderPanel,

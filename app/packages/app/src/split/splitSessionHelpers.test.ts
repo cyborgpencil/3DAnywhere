@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import type { Feature, SplitFeature } from '@3da/core';
+import { createDocument, type Feature, type SplitFeature } from '@3da/core';
+import { defaultSplitDraft } from '../../../features/split/src/index';
 import {
+  buildSplitPanelBodies,
   buildSplitPreviewFeatureList,
+  canCommitSplit,
+  formatSplitHint,
   readSplitPreviewVolumes,
+  resolveSplitBodyPick,
+  resolveSplitFacePick,
   splitDraftFromFeature,
   splitDraftMatchesFeature,
+  splitToolIncomplete,
   splitToolPreviewTone,
+  type SplittableBody,
 } from './splitSessionHelpers';
 
 const STORED: SplitFeature = {
@@ -15,6 +23,24 @@ const STORED: SplitFeature = {
   kind: 'split',
   bodyId: 'ex-1',
   tool: { kind: 'plane', plane: 'YZ', offsetMm: 10 },
+  keep: 'both',
+};
+const STORED_FACE: SplitFeature = {
+  id: 'sp-face',
+  name: 'Split 2',
+  suppressed: false,
+  kind: 'split',
+  bodyId: 'ex-1',
+  tool: { kind: 'face', face: { kind: 'face', featureId: 'ex-2', role: 'top' }, offsetMm: -2 },
+  keep: 'a',
+};
+const STORED_BODY: SplitFeature = {
+  id: 'sp-body',
+  name: 'Split 3',
+  suppressed: false,
+  kind: 'split',
+  bodyId: 'ex-1',
+  tool: { kind: 'body', toolBodyId: 'ex-2' },
   keep: 'both',
 };
 const EXTRUDE: Feature = {
@@ -27,18 +53,36 @@ const EXTRUDE: Feature = {
   distanceMm: 10,
   direction: 'positive',
 };
+const BOX: SplittableBody = {
+  id: 'ex-1',
+  name: 'Body 1',
+  boundingBoxMm: { min: { x: 0, y: 0, z: 0 }, max: { x: 20, y: 20, z: 10 } },
+};
 
 describe('split session helpers', () => {
-  it('round-trips a stored Split into a draft and detects an unchanged re-edit', () => {
-    const draft = splitDraftFromFeature(STORED);
-    expect(draft).toEqual({ bodyId: 'ex-1', plane: 'YZ', offsetMm: 10, keep: 'both' });
-    expect(splitDraftMatchesFeature(draft, STORED)).toBe(true);
-    expect(splitDraftMatchesFeature({ ...draft, offsetMm: 12 }, STORED)).toBe(false);
-    expect(splitDraftMatchesFeature({ ...draft, plane: 'XZ' }, STORED)).toBe(false);
+  it('round-trips stored Plane, Face, and Body Splits into drafts and detects edits', () => {
+    const planeDraft = splitDraftFromFeature(STORED);
+    expect(planeDraft).toEqual(defaultSplitDraft('ex-1', 'YZ', 10));
+    expect(splitDraftMatchesFeature(planeDraft, STORED)).toBe(true);
+    expect(splitDraftMatchesFeature({ ...planeDraft, offsetMm: 12 }, STORED)).toBe(false);
+    expect(splitDraftMatchesFeature({ ...planeDraft, plane: 'XZ' }, STORED)).toBe(false);
+    expect(splitDraftMatchesFeature({ ...planeDraft, toolKind: 'face' }, STORED)).toBe(false);
+
+    const faceDraft = splitDraftFromFeature(STORED_FACE);
+    expect(faceDraft.toolKind).toBe('face');
+    expect(faceDraft.face).toEqual({ kind: 'face', featureId: 'ex-2', role: 'top' });
+    expect(splitDraftMatchesFeature(faceDraft, STORED_FACE)).toBe(true);
+    expect(splitDraftMatchesFeature({ ...faceDraft, offsetMm: 0 }, STORED_FACE)).toBe(false);
+
+    const bodyDraft = splitDraftFromFeature(STORED_BODY);
+    expect(bodyDraft.toolKind).toBe('body');
+    expect(bodyDraft.toolBodyId).toBe('ex-2');
+    expect(splitDraftMatchesFeature(bodyDraft, STORED_BODY)).toBe(true);
+    expect(splitDraftMatchesFeature({ ...bodyDraft, toolBodyId: 'ex-3' }, STORED_BODY)).toBe(false);
   });
 
   it('appends a new preview Split, or replaces the one being re-edited keeping its id and name', () => {
-    const draft = { bodyId: 'ex-1', plane: 'XY' as const, offsetMm: 3, keep: 'a' as const };
+    const draft = { ...defaultSplitDraft('ex-1', 'XY', 3), keep: 'a' as const };
     const added = buildSplitPreviewFeatureList([EXTRUDE], null, draft);
     expect(added).toHaveLength(2);
     expect(added[1]).toMatchObject({ id: 'preview-split', kind: 'split', keep: 'a' });
@@ -48,6 +92,92 @@ describe('split session helpers', () => {
       id: 'sp-1',
       name: 'Split 1',
       tool: { kind: 'plane', plane: 'XY', offsetMm: 3 },
+    });
+  });
+
+  it('checks completeness, hints, commit readiness, and re-edit panel bodies for all tool kinds', () => {
+    const doc = createDocument();
+    const faceBase = { ...defaultSplitDraft('ex-1'), toolKind: 'face' as const };
+    expect(splitToolIncomplete(faceBase)).toBe(true);
+    expect(canCommitSplit(faceBase, [BOX], 'ready', null, false, true)).toBe(false);
+    const facePicked = {
+      ...faceBase,
+      face: { kind: 'face' as const, featureId: 'ex-2', role: 'top' },
+      faceLabel: 'Extrude 2 · top face',
+    };
+    expect(splitToolIncomplete(facePicked)).toBe(false);
+    expect(canCommitSplit(facePicked, [BOX], 'ready', null, false, false)).toBe(false);
+    expect(canCommitSplit(facePicked, [BOX], 'ready', null, false, true)).toBe(true);
+    expect(formatSplitHint(facePicked, doc)).toContain('Split body · Face · Extrude 2 · top face');
+
+    const bodyBase = { ...defaultSplitDraft('ex-1'), toolKind: 'body' as const };
+    expect(splitToolIncomplete(bodyBase)).toBe(true);
+    expect(splitToolIncomplete({ ...bodyBase, toolBodyId: 'ex-1' })).toBe(true);
+    expect(splitToolIncomplete({ ...bodyBase, toolBodyId: 'ex-2' })).toBe(false);
+    expect(formatSplitHint({ ...bodyBase, toolBodyId: 'ex-2' }, doc)).toBe(
+      'Split body · Body · ex-2',
+    );
+
+    const other: SplittableBody = { ...BOX, id: 'ex-2', name: 'Cutter' };
+    const panelBodies = buildSplitPanelBodies([other], doc, 'sp-1', defaultSplitDraft('ex-1'));
+    expect(panelBodies.map((b) => b.id)).toEqual(['ex-1', 'ex-2']);
+  });
+
+  it('resolves 3D face and body picks including curved and self-body guards', () => {
+    const base = createDocument();
+    const baseComp = base.nodes[base.activeComponentId];
+    const doc =
+      baseComp?.kind === 'component'
+        ? {
+            ...base,
+            nodes: {
+              ...base.nodes,
+              [base.activeComponentId]: { ...baseComp, features: [EXTRUDE] },
+            },
+          }
+        : base;
+    const plane = {
+      originMm: { x: 0, y: 0, z: 10 },
+      normal: { x: 0, y: 0, z: 1 },
+      xAxis: { x: 1, y: 0, z: 0 },
+    };
+    const meshes = [
+      {
+        handleId: 'h-1',
+        featureId: 'ex-1',
+        mesh: {
+          faceGroups: [
+            { faceId: 1, planar: true, plane },
+            { faceId: 2, planar: false },
+          ],
+        },
+      },
+      { handleId: 'h-2', featureId: 'ex-2', mesh: { faceGroups: [] } },
+    ] as never;
+    const lastRebuild = {
+      featureReports: [
+        { featureId: 'ex-1', skipped: false, taggedFaces: [{ role: 'top', plane }] },
+      ],
+    } as never;
+
+    expect(
+      resolveSplitFacePick(doc, lastRebuild, meshes, { kind: 'face', handleId: 'h-1', faceId: 1 }),
+    ).toEqual({
+      status: 'ok',
+      face: { kind: 'face', featureId: 'ex-1', role: 'top' },
+      faceLabel: 'Extrude 1 · top face',
+    });
+    expect(
+      resolveSplitFacePick(doc, lastRebuild, meshes, { kind: 'face', handleId: 'h-1', faceId: 2 }),
+    ).toEqual({
+      status: 'curved',
+    });
+    expect(resolveSplitBodyPick(meshes, { handleId: 'h-1' } as never, 'ex-1')).toEqual({
+      status: 'same-body',
+    });
+    expect(resolveSplitBodyPick(meshes, { handleId: 'h-2' } as never, 'ex-1')).toEqual({
+      status: 'ok',
+      toolBodyId: 'ex-2',
     });
   });
 
