@@ -5,13 +5,20 @@ import {
   DialogNumericRow,
   handleDialogContainerKeyDown,
   useDialogAutoFocus,
+  type ExtrudePickedChip,
+  type ExtrudeSketchOption,
   type NumberPadKey,
 } from '@3da/ui';
 import type { RevolveDraft } from './applyRevolve';
 import type { BaseAxisAvailability, SketchAxisLineOption } from './revolveMath';
+import { RevolveProfileSection } from './RevolveProfileSection';
 import './revolve.css';
 
 export type RevolvePanelProps = {
+  readonly sketchOptions?: readonly ExtrudeSketchOption[] | undefined;
+  readonly onSelectSketch?: ((sketchId: string) => void) | undefined;
+  readonly pickedChips?: readonly ExtrudePickedChip[] | undefined;
+  readonly onRemovePickedChip?: ((id: string) => void) | undefined;
   readonly draft: RevolveDraft;
   readonly contextLabel: string;
   readonly featureLabel: string;
@@ -56,49 +63,6 @@ const ANGLE_MODE_OPTIONS = [
   { value: 'one-side', label: 'One side', testId: 'revolve-mode-one-side' },
   { value: 'two-sides', label: 'Two sides', testId: 'revolve-mode-two-sides' },
 ] as const;
-
-function ProfileSection(props: {
-  readonly profileLabel: string | null;
-  readonly profileSubLabel: string | null;
-  readonly canPickProfile: boolean;
-  readonly onClearProfile: () => void;
-  readonly onCycleProfile: () => void;
-}): ReactElement {
-  return (
-    <>
-      <div className="revolve-blk">Profile</div>
-      <div className="revolve-chips">
-        {props.profileLabel ? (
-          <span className="revolve-pk" data-testid="revolve-profile-chip">
-            <i className="revolve-pk__dot revolve-pk__dot--tq" aria-hidden="true" />
-            <span>{props.profileLabel}</span>
-            {props.profileSubLabel ? (
-              <span className="revolve-pk__sub">{props.profileSubLabel}</span>
-            ) : null}
-            <button
-              type="button"
-              className="revolve-pk__clear"
-              aria-label="Clear profile"
-              data-testid="revolve-profile-clear"
-              onClick={props.onClearProfile}
-            >
-              ✕
-            </button>
-          </span>
-        ) : null}
-        <button
-          type="button"
-          className="revolve-pk revolve-pk--add"
-          data-testid="revolve-profile-pick"
-          disabled={!props.canPickProfile}
-          onClick={props.onCycleProfile}
-        >
-          + pick
-        </button>
-      </div>
-    </>
-  );
-}
 
 function AxisSection(props: {
   readonly axis: RevolveAxis | null;
@@ -432,13 +396,7 @@ export function RevolvePanel(props: RevolvePanelProps): ReactElement {
         <span>{props.contextLabel}</span>
         <span>{props.featureLabel}</span>
       </div>
-      <ProfileSection
-        profileLabel={props.profileLabel}
-        profileSubLabel={props.profileSubLabel}
-        canPickProfile={props.canPickProfile}
-        onClearProfile={props.onClearProfile}
-        onCycleProfile={props.onCycleProfile}
-      />
+      <RevolveProfileSection sketchId={props.draft.sketchId} {...props} />
       <AxisSection
         axis={props.draft.axis}
         axisLines={props.axisLines}

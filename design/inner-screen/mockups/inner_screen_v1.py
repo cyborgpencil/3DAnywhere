@@ -58,3 +58,45 @@ page('inner-02-long-press-menu', 'inner-02-long-press-menu.base.png',
 # inner-03: tool panel and number pad as built (panel rule v2 on the inner screen): the panel floats in the
 # left half beside the left rail, the number pad in the right half; OK applies and closes, Back = Cancel.
 page('inner-03-panel-numpad', 'inner-03-panel-numpad.base.png', '')
+
+# inner-04: Extrude profile/curve pick on the inner screen (crease x = 376): Extrude card floats in left half
+# (left: 86, width: 274 -> right: 360 <= 368) with 44 px targets for Sketch, Pick/Filter segments, and removable chips;
+# sketch regions stay visible on the right canvas half.
+PICK_INNER_CSS = '''<style>
+.pill{position:absolute;left:50%;transform:translateX(-50%);top:12px;background:#262a2ee6;border:1px solid #3a4046;border-radius:14px;padding:7px 14px;font-size:12px;white-space:nowrap}
+.epanel{position:absolute;left:86px;top:56px;width:274px;padding:10px;display:flex;flex-direction:column;gap:8px;font-size:12px}
+.erow{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+.esel{min-height:44px;padding:0 10px;border-radius:10px;border:1px solid #3a4046;background:#1b1e21;display:flex;align-items:center;gap:6px}
+.eseg{display:flex;background:#1b1e21;border-radius:10px;padding:2px;gap:2px}
+.eseg div{min-width:44px;min-height:44px;padding:0 8px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11px}
+.eseg .sel{background:#2f3439;border:1px solid #2ec4c6}
+.echips{display:flex;flex-wrap:wrap;gap:6px}
+.echip{min-height:44px;padding:0 12px;border-radius:999px;background:#1b1e21;border:1px solid #2ec4c6;display:inline-flex;align-items:center;gap:8px;font-size:12px}
+.ebtns{display:flex;gap:8px}
+.ebtns div{flex:1;min-height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:12px;border:1px solid #3a4046;background:#2f3439}
+.ebtns .ok{border-color:#2ec4c6;background:#2ec4c629}
+.crease{position:absolute;left:376px;top:0;bottom:0;width:1px;border-left:1px dashed #3a4046}
+</style>'''
+inner04 = (
+    PICK_INNER_CSS
+    + '<div class="crease"></div>'
+    + '<div class="pill">Part 1 &middot; <b>Extrude</b> &middot; 2 of 3 picked</div>'
+    + '<svg style="position:absolute;inset:0" width="752" height="835">'
+    + '<rect x="430" y="250" width="230" height="170" fill="rgba(46,196,198,.20)" stroke="#2ec4c6" stroke-width="2.4"/>'
+    + '<circle cx="505" cy="335" r="34" fill="rgba(27,30,33,.72)" stroke="#8b939b" stroke-width="1.8" stroke-dasharray="5 4"/>'
+    + '<circle cx="600" cy="335" r="30" fill="rgba(46,196,198,.28)" stroke="#2ec4c6" stroke-width="2.4"/>'
+    + '</svg>'
+    + '<div class="card epanel">'
+    + '<div class="erow"><span>Sketch</span><div class="esel">Sketch 2 &#9662;</div></div>'
+    + '<div class="erow"><span>Regions</span><div class="eseg"><div>All</div><div class="sel">Pick</div></div></div>'
+    + '<div class="erow"><span>Filter</span><div class="eseg"><div class="sel">Prof</div><div>Crv</div><div>Face</div><div>Body</div></div></div>'
+    + '<div class="echips"><span class="echip">Profile 1 &#10005;</span><span class="echip">Profile 3 &#10005;</span></div>'
+    + '<div class="erow"><span>Depth</span><div class="esel" style="border-color:#2ec4c6">20.00 mm</div></div>'
+    + '<div class="ebtns"><div>&#10007; Cancel</div><div class="ok">&#10003; OK</div></div>'
+    + '</div>'
+)
+with open(os.path.join(HERE, 'inner-04-extrude-profile-pick.html'), 'w') as f:
+    f.write(
+        f'<!doctype html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body>{inner04}</body></html>'
+    )
+print('inner-04-extrude-profile-pick.html')

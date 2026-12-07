@@ -44,12 +44,19 @@ function pickedProfileIds(next: ExtrudeDraft): NodeId[] | undefined {
     : undefined;
 }
 
+function pickedCurveIds(next: ExtrudeDraft): NodeId[] | undefined {
+  return next.pickFilter === 'curves' && next.curveIds && next.curveIds.length > 0
+    ? [...next.curveIds]
+    : undefined;
+}
+
 /**
- * The tool-body ghost (turquoise Add, red Cut). It extrudes the same profiles the applied feature
- * will: only the picked ones in Pick mode, so the preview matches the result.
+ * The tool-body ghost (turquoise Add, red Cut). It extrudes the same profiles or curves the applied
+ * feature will: only the picked ones in Pick/Curves mode, so the preview matches the result.
  */
 export function toolPreviewFeature(next: ExtrudeDraft): Feature {
   const pickedIds = pickedProfileIds(next);
+  const curveIds = pickedCurveIds(next);
   return {
     id: 'preview-tool',
     name: 'Preview Tool',
@@ -58,6 +65,7 @@ export function toolPreviewFeature(next: ExtrudeDraft): Feature {
     sketchId: next.sketchId,
     profileId: null,
     ...(pickedIds ? { profileIds: pickedIds } : {}),
+    ...(curveIds ? { curveIds } : {}),
     distanceMm: next.distanceMm,
     direction: next.direction,
     thicknessMm: next.thicknessMm ?? 0,
@@ -66,6 +74,7 @@ export function toolPreviewFeature(next: ExtrudeDraft): Feature {
 
 function previewFeature(next: ExtrudeDraft): Feature {
   const pickedIds = pickedProfileIds(next);
+  const curveIds = pickedCurveIds(next);
   if (next.operation === 'cut') {
     return {
       id: 'preview-extrude',
@@ -75,6 +84,7 @@ function previewFeature(next: ExtrudeDraft): Feature {
       sketchId: next.sketchId,
       profileId: null,
       ...(pickedIds ? { profileIds: pickedIds } : {}),
+      ...(curveIds ? { curveIds } : {}),
       distanceMm: next.distanceMm,
       direction: next.direction,
       thicknessMm: next.thicknessMm ?? 0,
@@ -89,6 +99,7 @@ function previewFeature(next: ExtrudeDraft): Feature {
     sketchId: next.sketchId,
     profileId: null,
     ...(pickedIds ? { profileIds: pickedIds } : {}),
+    ...(curveIds ? { curveIds } : {}),
     distanceMm: next.distanceMm,
     direction: next.direction,
     thicknessMm: next.thicknessMm ?? 0,
@@ -102,6 +113,7 @@ function draftFromFeature(
 ): ExtrudeDraft {
   const isCut = feature.kind === 'cut';
   const hasPicked = Boolean(feature.profileIds && feature.profileIds.length > 0);
+  const hasCurves = Boolean(feature.curveIds && feature.curveIds.length > 0);
   return {
     distanceMm: feature.distanceMm,
     direction: feature.direction,
@@ -112,6 +124,11 @@ function draftFromFeature(
     ...(hasPicked && feature.profileIds
       ? { regionMode: 'pick' as const, profileIds: [...feature.profileIds] }
       : {}),
+    ...(hasCurves && feature.curveIds
+      ? { pickFilter: 'curves' as const, curveIds: [...feature.curveIds] }
+      : hasPicked
+        ? { pickFilter: 'profiles' as const }
+        : {}),
   };
 }
 
@@ -172,6 +189,11 @@ export function draftMatchesFeature(draft: ExtrudeDraft, feature: Feature | unde
   if (draftPids.length !== featPids.length || draftPids.some((id, i) => id !== featPids[i])) {
     return false;
   }
+  const draftCids = draft.pickFilter === 'curves' ? (draft.curveIds ?? []) : [];
+  const featCids = feature.curveIds ?? [];
+  if (draftCids.length !== featCids.length || draftCids.some((id, i) => id !== featCids[i])) {
+    return false;
+  }
   return (
     feature.distanceMm === draft.distanceMm &&
     feature.direction === draft.direction &&
@@ -205,6 +227,7 @@ function commitDraft(
         direction: ExtrudeDirection;
         thicknessMm?: number;
         profileIds?: readonly NodeId[] | undefined;
+        curveIds?: readonly NodeId[] | undefined;
         targetBodyIds?: readonly NodeId[];
       } = {
         distanceMm: draft.distanceMm,
@@ -212,6 +235,10 @@ function commitDraft(
         thicknessMm: draft.thicknessMm ?? 0,
         profileIds:
           draft.regionMode === 'pick' && draft.profileIds ? [...draft.profileIds] : undefined,
+        curveIds:
+          draft.pickFilter === 'curves' && draft.curveIds && draft.curveIds.length > 0
+            ? [...draft.curveIds]
+            : undefined,
       };
       if (draft.operation === 'cut') {
         patch.targetBodyIds = draft.targetBodyIds;
@@ -269,6 +296,10 @@ function ghostSketchRegionIds(deps: ExtrudeSessionDeps, sketchId: NodeId): NodeI
   return sketchRegions(deps.runtime.store.getDocument(), sketchId).map((r) => r.outer.id);
 }
 
+function defaultFilterForSketch(deps: ExtrudeSessionDeps, sketchId: NodeId): 'profiles' | 'curves' {
+  return ghostSketchRegionIds(deps, sketchId).length > 0 ? 'profiles' : 'curves';
+}
+
 function resolveExtrudeOpenDraft(
   deps: ExtrudeSessionDeps,
   feature?: ExtrudeFeature | CutFeature,
@@ -287,7 +318,16 @@ function resolveExtrudeOpenDraft(
   deps.runtime.store.setCamera(defaultIsoCamera(deps.runtime.store.getCamera()));
   deps.setAppMode('model');
   if (feature) {
-    return draftFromFeature(feature, deps.selectedSolids, deps.meshes);
+    const edited = draftFromFeature(feature, deps.selectedSolids, deps.meshes);
+    if (!edited.pickFilter) {
+      const regions = ghostSketchRegionIds(deps, edited.sketchId);
+      return {
+        ...edited,
+        pickFilter: regions.length > 0 ? 'profiles' : 'curves',
+        ...(regions.length > 0 ? { regionMode: 'all' as const, profileIds: regions } : {}),
+      };
+    }
+    return edited;
   }
   const base = defaultExtrudeDraft(
     targetSketch,
@@ -299,16 +339,36 @@ function resolveExtrudeOpenDraft(
       ...base,
       regionMode: 'pick',
       profileIds: ghostSketchRegionIds(deps, targetSketch),
+      pickFilter: 'profiles',
       ghostPick: true,
     };
   }
-  if (!options?.svgFileName) return base;
+  if (!options?.svgFileName) {
+    const regions = ghostSketchRegionIds(deps, targetSketch);
+    const pickFilter = regions.length > 0 ? 'profiles' : 'curves';
+    return {
+      ...base,
+      pickFilter,
+      ...(regions.length > 0 ? { regionMode: 'all' as const, profileIds: regions } : {}),
+    };
+  }
   return {
     ...base,
     regionMode: 'all',
+    pickFilter: 'profiles',
     ...(options.allRegionIds ? { profileIds: [...options.allRegionIds] } : {}),
     svgFileName: options.svgFileName,
   };
+}
+
+function shouldClearExtrudePreview(deps: ExtrudeSessionDeps, next: ExtrudeDraft): boolean {
+  if (!deps.sketchHasProfile(next.sketchId)) return true;
+  if (next.regionMode === 'pick' && (next.profileIds?.length ?? 0) === 0) return true;
+  return (
+    next.pickFilter === 'curves' &&
+    defaultFilterForSketch(deps, next.sketchId) === 'profiles' &&
+    (next.curveIds?.length ?? 0) === 0
+  );
 }
 
 export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
@@ -319,8 +379,7 @@ export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
 
   const runPreview = useCallback(
     (next: ExtrudeDraft, editId: NodeId | null) => {
-      if (!deps.sketchHasProfile(next.sketchId)) return;
-      if (next.regionMode === 'pick' && (next.profileIds?.length ?? 0) === 0) {
+      if (shouldClearExtrudePreview(deps, next)) {
         deps.rebuild.clearPreview();
         return;
       }

@@ -86,6 +86,16 @@ function applyFilletPatch(
   };
 }
 
+function optionalStringListPatch(
+  patch: { readonly [key: string]: unknown },
+  current: readonly NodeId[] | undefined,
+  key: string,
+): readonly NodeId[] | undefined {
+  if (!(key in patch)) return current;
+  const val = patch[key];
+  return Array.isArray(val) ? [...(val as readonly NodeId[])] : undefined;
+}
+
 function applyGeometryPatch(
   current: ExtrudeFeature | CutFeature | RevolveFeature,
   patch: GeometryFeaturePatch & { readonly targetBodyIds?: readonly NodeId[] | undefined },
@@ -93,12 +103,8 @@ function applyGeometryPatch(
   if (current.kind === 'cut') {
     const cutPatch = patch as Partial<Omit<CutFeature, 'id' | 'kind'>>;
     const targets = cutPatch.targetBodyIds ?? current.targetBodyIds;
-    const profileIds =
-      'profileIds' in cutPatch
-        ? cutPatch.profileIds
-          ? [...cutPatch.profileIds]
-          : undefined
-        : current.profileIds;
+    const profileIds = optionalStringListPatch(cutPatch, current.profileIds, 'profileIds');
+    const curveIds = optionalStringListPatch(cutPatch, current.curveIds, 'curveIds');
     return {
       ...current,
       ...cutPatch,
@@ -106,17 +112,13 @@ function applyGeometryPatch(
       kind: 'cut',
       targetBodyIds: [...targets],
       profileIds,
+      curveIds,
     };
   }
   if (current.kind === 'revolve') {
     const revPatch = patch as Partial<Omit<RevolveFeature, 'id' | 'kind'>>;
     const targets = revPatch.targetBodyIds ?? current.targetBodyIds;
-    const profileIds =
-      'profileIds' in revPatch
-        ? revPatch.profileIds
-          ? [...revPatch.profileIds]
-          : undefined
-        : current.profileIds;
+    const profileIds = optionalStringListPatch(revPatch, current.profileIds, 'profileIds');
     return {
       ...current,
       ...revPatch,
@@ -127,13 +129,9 @@ function applyGeometryPatch(
     };
   }
   const extPatch = patch as Partial<Omit<ExtrudeFeature, 'id' | 'kind'>>;
-  const profileIds =
-    'profileIds' in extPatch
-      ? extPatch.profileIds
-        ? [...extPatch.profileIds]
-        : undefined
-      : current.profileIds;
-  return { ...current, ...extPatch, id: current.id, kind: 'extrude', profileIds };
+  const profileIds = optionalStringListPatch(extPatch, current.profileIds, 'profileIds');
+  const curveIds = optionalStringListPatch(extPatch, current.curveIds, 'curveIds');
+  return { ...current, ...extPatch, id: current.id, kind: 'extrude', profileIds, curveIds };
 }
 
 /** Replaces parameters of an existing timeline feature, keeping its id and kind. */

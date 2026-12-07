@@ -7,6 +7,7 @@ import {
   type Feature,
 } from '@3da/core';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
+import { buildPickableProfileRegions, detectSketchProfiles } from '@3da/sketch';
 import { prepareKernelInput } from './buildKernelProfiles';
 import { draftMatchesFeature, toolPreviewFeature } from './useExtrudeSession';
 
@@ -219,5 +220,158 @@ describe('tool preview matches the picked profiles (regression: the ghost showed
     const prof = mapped.profileId ? input.profiles[mapped.profileId] : undefined;
     expect(prof?.loopsMm).toHaveLength(1);
     expect(prof?.areaMm2).toBeCloseTo(Math.PI * 25, 1);
+  });
+
+  it('builds a nested inner hole alone or a single picked open curve in prepareKernelInput', () => {
+    const store = createDocumentStore(createDocument());
+    store.dispatchBatch('Nested rect + open lines', [
+      createSketchCommand({ id: 'sk-mix', activate: true }),
+      addSketchEntityCommand('sk-mix', {
+        id: 'r0',
+        kind: 'point',
+        xMm: 0,
+        yMm: 0,
+        construction: false,
+      }),
+      addSketchEntityCommand('sk-mix', {
+        id: 'r1',
+        kind: 'point',
+        xMm: 40,
+        yMm: 0,
+        construction: false,
+      }),
+      addSketchEntityCommand('sk-mix', {
+        id: 'r2',
+        kind: 'point',
+        xMm: 40,
+        yMm: 30,
+        construction: false,
+      }),
+      addSketchEntityCommand('sk-mix', {
+        id: 'r3',
+        kind: 'point',
+        xMm: 0,
+        yMm: 30,
+        construction: false,
+      }),
+      addSketchEntityCommand('sk-mix', {
+        id: 'rl0',
+        kind: 'line',
+        startPointId: 'r0',
+        endPointId: 'r1',
+        construction: false,
+      }),
+      addSketchEntityCommand('sk-mix', {
+        id: 'rl1',
+        kind: 'line',
+        startPointId: 'r1',
+        endPointId: 'r2',
+        construction: false,
+      }),
+      addSketchEntityCommand('sk-mix', {
+        id: 'rl2',
+        kind: 'line',
+        startPointId: 'r2',
+        endPointId: 'r3',
+        construction: false,
+      }),
+      addSketchEntityCommand('sk-mix', {
+        id: 'rl3',
+        kind: 'line',
+        startPointId: 'r3',
+        endPointId: 'r0',
+        construction: false,
+      }),
+      addSketchEntityCommand('sk-mix', {
+        id: 'hc',
+        kind: 'point',
+        xMm: 20,
+        yMm: 15,
+        construction: false,
+      }),
+      addSketchEntityCommand('sk-mix', {
+        id: 'hcir',
+        kind: 'circle',
+        centerPointId: 'hc',
+        diameterMm: 10,
+        construction: false,
+      }),
+      addSketchEntityCommand('sk-mix', {
+        id: 'oa0',
+        kind: 'point',
+        xMm: 0,
+        yMm: 50,
+        construction: false,
+      }),
+      addSketchEntityCommand('sk-mix', {
+        id: 'oa1',
+        kind: 'point',
+        xMm: 30,
+        yMm: 50,
+        construction: false,
+      }),
+      addSketchEntityCommand('sk-mix', {
+        id: 'ol1',
+        kind: 'line',
+        startPointId: 'oa0',
+        endPointId: 'oa1',
+        construction: false,
+      }),
+      addSketchEntityCommand('sk-mix', {
+        id: 'ob0',
+        kind: 'point',
+        xMm: 0,
+        yMm: 60,
+        construction: false,
+      }),
+      addSketchEntityCommand('sk-mix', {
+        id: 'ob1',
+        kind: 'point',
+        xMm: 10,
+        yMm: 60,
+        construction: false,
+      }),
+      addSketchEntityCommand('sk-mix', {
+        id: 'ol2',
+        kind: 'line',
+        startPointId: 'ob0',
+        endPointId: 'ob1',
+        construction: false,
+      }),
+    ]);
+
+    const skMix = store.getDocument().nodes['sk-mix'];
+    if (skMix?.kind !== 'sketch') throw new Error('expected sketch node');
+    const pickable = buildPickableProfileRegions(detectSketchProfiles(skMix).profiles);
+    const holeRegion = pickable.find((r) => r.depth === 1);
+    if (!holeRegion) throw new Error('expected nested depth-1 hole region');
+
+    // Picking ONLY the nested inner hole builds ONLY the Ø10 circle (~78.5 mm^2).
+    const holeTool = toolPreviewFeature({
+      ...base,
+      sketchId: 'sk-mix',
+      regionMode: 'pick',
+      profileIds: [holeRegion.outer.id],
+    });
+    const holeIn = prepareKernelInput(store.getDocument(), [holeTool]);
+    const holeFeat = holeIn.features[0];
+    if (holeFeat?.kind !== 'extrude') throw new Error('expected extrude feature');
+    const holeProf = holeFeat.profileId ? holeIn.profiles[holeFeat.profileId] : undefined;
+    expect(holeProf?.areaMm2).toBeCloseTo(Math.PI * 25, 1);
+
+    // Picking ONLY curve:ol1 in Curves filter builds 1 loop of thickness 2 (~30 * 2 = 60 mm^2).
+    const curveTool = toolPreviewFeature({
+      ...base,
+      sketchId: 'sk-mix',
+      pickFilter: 'curves',
+      curveIds: ['curve:ol1'],
+      thicknessMm: 2,
+    });
+    const curveIn = prepareKernelInput(store.getDocument(), [curveTool]);
+    const curveFeat = curveIn.features[0];
+    if (curveFeat?.kind !== 'extrude') throw new Error('expected curve extrude feature');
+    const curveProf = curveFeat.profileId ? curveIn.profiles[curveFeat.profileId] : undefined;
+    expect(curveProf?.loopsMm).toHaveLength(1);
+    expect(curveProf?.areaMm2).toBeCloseTo(60, 0);
   });
 });

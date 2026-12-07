@@ -1,4 +1,4 @@
-import { useMemo, useRef, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
+import { useRef, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
 import { formatLength, type CameraState, type NodeId, type ProjectDocument } from '@3da/core';
 import type {
   ModelSelectionRef,
@@ -20,13 +20,6 @@ import type { MovePreview } from '../../features/move/src/index';
 import { cubePickFromUv, viewModeFromCamera } from '../../features/view-cube/src/index';
 import type { IdleNodeSnapshot } from '../../features/close-gap/src/index';
 import { cancelCameraAnimation } from './cameraAnimation';
-import { buildWorldImageQuads } from './images/imageProjection';
-import {
-  getImageEntriesSnapshot,
-  getPreviewImageOverride,
-  subscribeImagePreview,
-  subscribeImages,
-} from './images/imageRegistry';
 import type { AppRuntime } from './runtime';
 import { getActivePlaneFrame } from './sketchProjection';
 import {
@@ -38,14 +31,16 @@ import {
   applyRoll,
   applySetProjection,
 } from './sketchViewCubeHandlers';
-import {
+import type {
   buildMovedPlanePreviews,
   buildMovedSketchPreviewLinework,
   buildWorldSketchModel,
 } from './worldSketchBuilder';
+import type { buildWorldImageQuads } from './images/imageProjection';
 import { LazyWorldViewCanvas } from './world/LazyWorldViewCanvas';
 import type { ghostSketchLinework } from './modeView/modeViewScene';
 import { useModeScene } from './modeView/useModeView';
+import { useMovePreviewLayers, useWorldImages } from './useWorldPreviewLayers';
 
 function buildViewTools(deps: {
   readonly runtime: AppRuntime;
@@ -148,45 +143,6 @@ function renderViewChrome(deps: {
   );
 }
 
-function useMovePreviewLayers(
-  doc: ProjectDocument,
-  idleDrag: IdleNodeSnapshot['dragState'] | undefined,
-  movePreview: MovePreview | null | undefined,
-) {
-  const moveEnt = movePreview?.entities;
-  const model = useMemo(
-    () =>
-      buildWorldSketchModel(
-        doc,
-        idleDrag,
-        moveEnt ? { sketchId: moveEnt.sketchId, positions: moveEnt.positions } : null,
-      ),
-    [doc, idleDrag, moveEnt],
-  );
-  const movedSketches = useMemo(
-    () =>
-      movePreview?.sketches.length
-        ? buildMovedSketchPreviewLinework(doc, movePreview.sketches)
-        : null,
-    [doc, movePreview?.sketches],
-  );
-  const previewPlanes = useMemo(
-    () =>
-      movePreview?.planes.length ? buildMovedPlanePreviews(doc, movePreview.planes) : undefined,
-    [doc, movePreview?.planes],
-  );
-  return { model, movedSketches, previewPlanes };
-}
-
-function useWorldImages(doc: ProjectDocument) {
-  const imageEntries = useSyncExternalStore(subscribeImages, getImageEntriesSnapshot);
-  const previewOverride = useSyncExternalStore(subscribeImagePreview, getPreviewImageOverride);
-  return useMemo(
-    () => buildWorldImageQuads(doc, imageEntries, previewOverride),
-    [doc, imageEntries, previewOverride],
-  );
-}
-
 export type SketchViewChromeDeps = {
   readonly runtime: AppRuntime;
   readonly doc: ProjectDocument;
@@ -227,6 +183,7 @@ export type SketchViewChromeDeps = {
     readonly y2: number;
   } | null;
   readonly outlinerSelectedNodeId?: NodeId | null | undefined;
+  readonly activeFeatureSketchIds?: readonly NodeId[] | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
 
@@ -243,7 +200,13 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
     deps.movePreview,
   );
   const worldImages = useWorldImages(doc);
-  const { solids, ghostSketches } = useModeScene(runtime, doc, deps.solids, deps.uiMode);
+  const { solids, ghostSketches } = useModeScene(
+    runtime,
+    doc,
+    deps.solids,
+    deps.uiMode,
+    deps.activeFeatureSketchIds,
+  );
   const cubeDragCameraRef = useRef<CameraState | null>(null);
   const canvasUnderlay = renderWorldUnderlay(deps, {
     model,
@@ -437,6 +400,7 @@ export type RailAndViewChromeDeps = {
   readonly extrudeOpen?: boolean | undefined;
   readonly booleanOpen?: boolean | undefined;
   readonly outlinerSelectedNodeId?: NodeId | null | undefined;
+  readonly activeFeatureSketchIds?: readonly NodeId[] | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
 
@@ -503,6 +467,7 @@ export function useRailAndViewChrome(deps: RailAndViewChromeDeps): RailAndViewCh
     selectedSolids: deps.selectedSolids,
     moveGizmo: deps.moveGizmo,
     outlinerSelectedNodeId: deps.outlinerSelectedNodeId,
+    activeFeatureSketchIds: deps.activeFeatureSketchIds,
     onButtonHint: deps.onButtonHint,
   });
   return {

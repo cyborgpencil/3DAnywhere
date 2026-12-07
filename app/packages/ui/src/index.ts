@@ -243,6 +243,7 @@ export {
 } from './view-cube';
 export {
   ExtrudePanel,
+  ExtrudeSelectionSection,
   FeaturesPanel,
   ModelSelectLayer,
   ExtrudeDepthHandle,
@@ -253,7 +254,12 @@ export {
   SelectionBar,
   SketchLayersSection,
   TimelineStrip,
+  type ExtrudeFilterOptionAvailability,
   type ExtrudePanelProps,
+  type ExtrudePickedChip,
+  type ExtrudeSelectionFilterKind,
+  type ExtrudeSelectionSectionProps,
+  type ExtrudeSketchOption,
   type FeaturesPanelProps,
   type ModelSelectBox,
   type MoveAxisKey,

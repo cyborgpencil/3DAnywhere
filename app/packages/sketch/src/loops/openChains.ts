@@ -12,6 +12,7 @@ import {
 } from './profileSegments';
 
 export type OpenChainPathMm = {
+  readonly id: NodeId;
   readonly pointsMm: readonly Vec2Mm[];
   readonly startMm: Vec2Mm;
   readonly segmentsMm: readonly ProfileSegmentMm[];
@@ -70,7 +71,14 @@ export function detectOpenChainPaths(sketch: SketchNode): readonly OpenChainPath
     }
     const built = buildSegmentsFromWalk(walkEdges);
     if (pts.length < 2 || !built.startMm) return null;
-    return { pointsMm: pts, startMm: built.startMm, segmentsMm: built.segmentsMm, entityIds };
+    const id = `curve:${entityIds[0] ?? String(chains.length)}`;
+    return {
+      id,
+      pointsMm: pts,
+      startMm: built.startMm,
+      segmentsMm: built.segmentsMm,
+      entityIds,
+    };
   };
 
   for (const p of [...byPoint.keys()].filter((pt) => degree(pt) !== 2)) {

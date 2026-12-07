@@ -27,36 +27,18 @@ function regionToSvgPath(
   return holes === '' ? outer : `${outer} ${holes}`;
 }
 
-/** Projects closed sketch regions (with even-odd holes) onto the 3D canvas for Extrude Pick feedback. */
-export function ExtrudeRegionsOverlay(props: {
-  readonly binding: ExtrudeRegionPickBinding;
-  readonly camera: CameraState;
-  readonly viewport: { readonly width: number; readonly height: number };
-}): ReactElement | null {
-  const { binding, camera, viewport } = props;
-  const ghostSources = binding.ghosts?.sources ?? [];
-  const axisSources = binding.axes?.sources ?? [];
-  if (binding.regions.length === 0 && ghostSources.length === 0 && axisSources.length === 0) {
-    return null;
-  }
-  const pickedSet = new Set(binding.pickedIds);
-  const project = (pt: Vec2Mm) => projectSketchToCanvas(pt, viewport, camera, binding.frame);
+function OwnRegionsPaths(props: {
+  readonly regions: readonly ProfileRegion[];
+  readonly pickedSet: ReadonlySet<string>;
+  readonly hoveredRegionId: string | null;
+  readonly project: (pt: Vec2Mm) => { readonly x: number; readonly y: number };
+}): ReactElement {
   return (
-    <svg
-      data-testid="extrude-regions-overlay"
-      width={viewport.width}
-      height={viewport.height}
-      style={{
-        position: 'absolute',
-        inset: 0,
-        pointerEvents: 'none',
-        zIndex: 4,
-      }}
-    >
-      {binding.regions.map((region) => {
+    <>
+      {props.regions.map((region) => {
         const id = region.outer.id;
-        const picked = pickedSet.has(id);
-        const hovered = binding.hoveredRegionId === id;
+        const picked = props.pickedSet.has(id);
+        const hovered = props.hoveredRegionId === id;
         const stroke = picked ? '#2ec4c6' : hovered ? '#d9dde1' : '#8b939b';
         const fill = picked
           ? hovered
@@ -70,7 +52,8 @@ export function ExtrudeRegionsOverlay(props: {
             key={id}
             data-testid={`extrude-region-${id}`}
             data-picked={picked ? 'true' : 'false'}
-            d={regionToSvgPath(region, project)}
+            data-depth={String(region.depth)}
+            d={regionToSvgPath(region, props.project)}
             fill={fill}
             fillRule="evenodd"
             stroke={stroke}
@@ -79,6 +62,96 @@ export function ExtrudeRegionsOverlay(props: {
           />
         );
       })}
+    </>
+  );
+}
+
+function OpenCurvePaths(props: {
+  readonly curves: NonNullable<ExtrudeRegionPickBinding['curves']>;
+  readonly pickedCurveSet: ReadonlySet<string>;
+  readonly hoveredCurveId: string | null | undefined;
+  readonly project: (pt: Vec2Mm) => { readonly x: number; readonly y: number };
+}): ReactElement {
+  return (
+    <g data-testid="extrude-curves">
+      {props.curves.map((curve) => {
+        const picked = props.pickedCurveSet.has(curve.id);
+        const hovered = props.hoveredCurveId === curve.id;
+        const d = curve.pointsMm
+          .map((pt, idx) => {
+            const px = props.project(pt);
+            return `${idx === 0 ? 'M' : 'L'}${px.x.toFixed(1)} ${px.y.toFixed(1)}`;
+          })
+          .join(' ');
+        return (
+          <path
+            key={curve.id}
+            data-testid={`extrude-curve-${curve.id}`}
+            data-picked={picked ? 'true' : 'false'}
+            data-hovered={hovered ? 'true' : 'false'}
+            d={d}
+            fill="none"
+            stroke={picked ? '#2ec4c6' : hovered ? '#d9dde1' : '#8b939b'}
+            strokeWidth={picked || hovered ? 3.2 : 2}
+            strokeDasharray={picked ? undefined : '5 4'}
+            strokeLinecap="round"
+          />
+        );
+      })}
+    </g>
+  );
+}
+
+/** Projects closed sketch regions and open curves onto the 3D canvas for Extrude Pick feedback. */
+export function ExtrudeRegionsOverlay(props: {
+  readonly binding: ExtrudeRegionPickBinding;
+  readonly camera: CameraState;
+  readonly viewport: { readonly width: number; readonly height: number };
+}): ReactElement | null {
+  const { binding, camera, viewport } = props;
+  const showRegions =
+    !binding.suppressOwnRegionsOverlay &&
+    binding.pickFilter !== 'curves' &&
+    binding.pickFilter !== 'faces' &&
+    binding.pickFilter !== 'bodies';
+  const showCurves = binding.pickFilter === 'curves' && (binding.curves?.length ?? 0) > 0;
+  const ghostSources = binding.ghosts?.sources ?? [];
+  const axisSources = binding.axes?.sources ?? [];
+  if (
+    (!showRegions || binding.regions.length === 0) &&
+    !showCurves &&
+    ghostSources.length === 0 &&
+    axisSources.length === 0
+  ) {
+    return null;
+  }
+  const pickedSet = new Set(binding.pickedIds);
+  const pickedCurveSet = new Set(binding.pickedCurveIds ?? []);
+  const orderedRegions = showRegions ? [...binding.regions].sort((a, b) => a.depth - b.depth) : [];
+  const project = (pt: Vec2Mm) => projectSketchToCanvas(pt, viewport, camera, binding.frame);
+  return (
+    <svg
+      data-testid="extrude-regions-overlay"
+      width={viewport.width}
+      height={viewport.height}
+      style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 4 }}
+    >
+      {orderedRegions.length > 0 ? (
+        <OwnRegionsPaths
+          regions={orderedRegions}
+          pickedSet={pickedSet}
+          hoveredRegionId={binding.hoveredRegionId}
+          project={project}
+        />
+      ) : null}
+      {showCurves && binding.curves ? (
+        <OpenCurvePaths
+          curves={binding.curves}
+          pickedCurveSet={pickedCurveSet}
+          hoveredCurveId={binding.hoveredCurveId}
+          project={project}
+        />
+      ) : null}
       {binding.ghosts ? (
         <GhostProfilePaths ghosts={binding.ghosts} camera={camera} viewport={viewport} />
       ) : null}

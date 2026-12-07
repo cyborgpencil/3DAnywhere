@@ -1,4 +1,4 @@
-import type { ProjectDocument } from '@3da/core';
+import type { NodeId, ProjectDocument } from '@3da/core';
 import type { WorldSolidMesh } from '@3da/render';
 import {
   ghostNodeIds,
@@ -32,16 +32,24 @@ export function applyModeViewToSolids(
     .map((solid) => (solid.preview ? solid : { ...solid, ghost: true }));
 }
 
-/** Ghost linework of the sketches the user turned back on in Part mode. */
+/**
+ * Ghost linework of the sketches the user turned back on in Part mode, plus any `extraSketchIds`
+ * belonging to an active Part tool panel (e.g. Extrude / Revolve source sketch, B3).
+ */
 export function ghostSketchLinework(
   doc: ProjectDocument,
   view: ModeView,
   emphasis?: GhostSketchEmphasis,
+  extraSketchIds?: readonly NodeId[],
 ) {
-  if (view.mode !== 'part' || view.shown.size === 0) return null;
-  const ids = ghostNodeIds(doc, view).filter((id) => doc.nodes[id]?.kind === 'sketch');
-  if (ids.length === 0) return null;
-  return buildGhostSketchLinework(doc, ids, emphasis);
+  if (view.mode !== 'part') return null;
+  const shownIds = view.shown.size > 0 ? ghostNodeIds(doc, view) : [];
+  const merged = new Set<NodeId>(shownIds.filter((id) => doc.nodes[id]?.kind === 'sketch'));
+  for (const id of extraSketchIds ?? []) {
+    if (doc.nodes[id]?.kind === 'sketch') merged.add(id);
+  }
+  if (merged.size === 0) return null;
+  return buildGhostSketchLinework(doc, [...merged], emphasis);
 }
 
 /**

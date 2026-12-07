@@ -7,10 +7,28 @@ import {
   DialogSegmentedRow,
 } from '../popups/DialogControls';
 import { handleDialogContainerKeyDown, useDialogAutoFocus } from '../popups/dialogHooks';
+import {
+  ExtrudeSelectionSection,
+  type ExtrudeFilterOptionAvailability,
+  type ExtrudePickedChip,
+  type ExtrudeSelectionFilterKind,
+  type ExtrudeSketchOption,
+} from './ExtrudeSelectionSection';
 import '../popups/popups.css';
 import './model-chrome.css';
 
 export type ExtrudePanelProps = {
+  readonly sketchId?: string | undefined;
+  readonly sketchOptions?: readonly ExtrudeSketchOption[] | undefined;
+  readonly onSelectSketch?: ((sketchId: string) => void) | undefined;
+  readonly pickFilter?: ExtrudeSelectionFilterKind | undefined;
+  readonly filterAvailability?:
+    | Readonly<Partial<Record<ExtrudeSelectionFilterKind, ExtrudeFilterOptionAvailability>>>
+    | undefined;
+  readonly onPickFilter?: ((filter: ExtrudeSelectionFilterKind) => void) | undefined;
+  readonly pickedSummary?: string | undefined;
+  readonly pickedChips?: readonly ExtrudePickedChip[] | undefined;
+  readonly onRemovePickedChip?: ((id: string) => void) | undefined;
   readonly distanceMm: number;
   readonly direction: ExtrudeDirection;
   readonly operation: 'add' | 'cut' | 'new';
@@ -334,6 +352,7 @@ export function ExtrudePanel(props: ExtrudePanelProps): ReactElement {
         </div>
       ) : null}
       <ExtrudeProfileRow label={props.profileLabel} />
+      <ExtrudeSelectionSection {...props} />
       <DialogNumericRow
         fieldKey="extrude-distance"
         label="Depth"

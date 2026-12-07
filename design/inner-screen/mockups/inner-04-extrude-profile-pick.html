@@ -1,0 +1,30 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+:root{--bg:#1b1e21;--panel:#262a2e;--panel2:#2f3439;--line:#3a4046;--txt:#d9dde1;--dim:#8b939b;--tq:#2ec4c6}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:752px;height:835px;overflow:hidden;position:relative;background:var(--bg);font-family:Inter,Roboto,"Segoe UI",sans-serif;color:var(--txt)}
+.base{position:absolute;inset:0;width:752px;height:835px}
+.card{position:absolute;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 24px #0009}
+.selbar{right:86px;top:52px;padding:4px;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.seg{display:flex;background:var(--bg);border-radius:10px;padding:2px;gap:2px}
+.seg div{min-width:44px;height:44px;padding:0 6px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1}
+.seg .sel{background:var(--panel2)}
+.menu{width:196px;padding:6px}
+.mi{height:44px;border-radius:10px;display:flex;align-items:center;padding:0 12px;font-size:13px}
+.mi.dis{color:#5d656c}
+.mi.hov{background:var(--panel2)}
+.sep{height:1px;background:var(--line);margin:4px 6px}
+</style></head><body><style>
+.pill{position:absolute;left:50%;transform:translateX(-50%);top:12px;background:#262a2ee6;border:1px solid #3a4046;border-radius:14px;padding:7px 14px;font-size:12px;white-space:nowrap}
+.epanel{position:absolute;left:86px;top:56px;width:274px;padding:10px;display:flex;flex-direction:column;gap:8px;font-size:12px}
+.erow{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+.esel{min-height:44px;padding:0 10px;border-radius:10px;border:1px solid #3a4046;background:#1b1e21;display:flex;align-items:center;gap:6px}
+.eseg{display:flex;background:#1b1e21;border-radius:10px;padding:2px;gap:2px}
+.eseg div{min-width:44px;min-height:44px;padding:0 8px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11px}
+.eseg .sel{background:#2f3439;border:1px solid #2ec4c6}
+.echips{display:flex;flex-wrap:wrap;gap:6px}
+.echip{min-height:44px;padding:0 12px;border-radius:999px;background:#1b1e21;border:1px solid #2ec4c6;display:inline-flex;align-items:center;gap:8px;font-size:12px}
+.ebtns{display:flex;gap:8px}
+.ebtns div{flex:1;min-height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:12px;border:1px solid #3a4046;background:#2f3439}
+.ebtns .ok{border-color:#2ec4c6;background:#2ec4c629}
+.crease{position:absolute;left:376px;top:0;bottom:0;width:1px;border-left:1px dashed #3a4046}
+</style><div class="crease"></div><div class="pill">Part 1 &middot; <b>Extrude</b> &middot; 2 of 3 picked</div><svg style="position:absolute;inset:0" width="752" height="835"><rect x="430" y="250" width="230" height="170" fill="rgba(46,196,198,.20)" stroke="#2ec4c6" stroke-width="2.4"/><circle cx="505" cy="335" r="34" fill="rgba(27,30,33,.72)" stroke="#8b939b" stroke-width="1.8" stroke-dasharray="5 4"/><circle cx="600" cy="335" r="30" fill="rgba(46,196,198,.28)" stroke="#2ec4c6" stroke-width="2.4"/></svg><div class="card epanel"><div class="erow"><span>Sketch</span><div class="esel">Sketch 2 &#9662;</div></div><div class="erow"><span>Regions</span><div class="eseg"><div>All</div><div class="sel">Pick</div></div></div><div class="erow"><span>Filter</span><div class="eseg"><div class="sel">Prof</div><div>Crv</div><div>Face</div><div>Body</div></div></div><div class="echips"><span class="echip">Profile 1 &#10005;</span><span class="echip">Profile 3 &#10005;</span></div><div class="erow"><span>Depth</span><div class="esel" style="border-color:#2ec4c6">20.00 mm</div></div><div class="ebtns"><div>&#10007; Cancel</div><div class="ok">&#10003; OK</div></div></div></body></html>

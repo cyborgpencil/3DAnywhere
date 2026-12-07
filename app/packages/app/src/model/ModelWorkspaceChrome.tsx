@@ -1,10 +1,26 @@
 import type { DisplayUnit, ExtrudeDirection } from '@3da/core';
-import type { NumberPadKey } from '@3da/ui';
+import type {
+  ExtrudeFilterOptionAvailability,
+  ExtrudePickedChip,
+  ExtrudeSelectionFilterKind,
+  ExtrudeSketchOption,
+  NumberPadKey,
+} from '@3da/ui';
 import type { ReactElement } from 'react';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
 import { LazyExtrudePanel } from '../panels/LazyPanels';
 
 export type ModelWorkspaceChromeProps = {
+  readonly sketchOptions?: readonly ExtrudeSketchOption[] | undefined;
+  readonly onSelectSketch?: ((sketchId: string) => void) | undefined;
+  readonly pickFilter?: ExtrudeSelectionFilterKind | undefined;
+  readonly filterAvailability?:
+    | Readonly<Partial<Record<ExtrudeSelectionFilterKind, ExtrudeFilterOptionAvailability>>>
+    | undefined;
+  readonly onPickFilter?: ((filter: ExtrudeSelectionFilterKind) => void) | undefined;
+  readonly pickedSummary?: string | undefined;
+  readonly pickedChips?: readonly ExtrudePickedChip[] | undefined;
+  readonly onRemovePickedChip?: ((id: string) => void) | undefined;
   readonly openSketch?: boolean | undefined;
   readonly hasExistingBody: boolean;
   readonly displayUnit: DisplayUnit;
@@ -40,6 +56,15 @@ export function ModelWorkspaceChrome(props: ModelWorkspaceChromeProps): ReactEle
   }
   return (
     <LazyExtrudePanel
+      sketchId={props.draft.sketchId}
+      sketchOptions={props.sketchOptions}
+      onSelectSketch={props.onSelectSketch}
+      pickFilter={props.pickFilter}
+      filterAvailability={props.filterAvailability}
+      onPickFilter={props.onPickFilter}
+      pickedSummary={props.pickedSummary}
+      pickedChips={props.pickedChips}
+      onRemovePickedChip={props.onRemovePickedChip}
       distanceMm={props.draft.distanceMm}
       direction={props.draft.direction}
       operation={props.draft.operation}

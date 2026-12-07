@@ -1,13 +1,7 @@
 import type { NodeId, ProjectDocument } from '@3da/core';
 import type { ToolPreviewSpec, WorldSolidMesh } from '@3da/render';
-import { buildProfileRegions, detectSketchProfiles } from '@3da/sketch';
 import type { MoveFieldKey, TimelineFeatureStatus } from '@3da/ui';
-import {
-  countPickedRegionsAndHoles,
-  formatSvgExtrudeSubtitle,
-  summarizeSketchRegions,
-  toggleRegionId,
-} from '../../../features/svg-outputs/src/index';
+import { summarizeSketchRegions } from '../../../features/svg-outputs/src/index';
 import type { BooleanSession } from '../boolean/useBooleanSession';
 import type { FilletSession } from '../fillet/useFilletSession';
 import { editWorkspaceFeature } from '../fillet/filletWorkspaceHelpers';
@@ -16,14 +10,12 @@ import { getLoadedRevolveFeature } from '../revolve/revolveLoader';
 import { buildRevolvePickState } from '../revolve/revolveGhostBinding';
 import type { RevolveSession } from '../revolve/useRevolveSession';
 import type { AppRuntime } from '../runtime';
-import { frameForSketch } from './buildKernelProfiles';
 import type { ExtrudeHandleBinding } from './ExtrudeHandleChrome';
 import { extrudeHandleAxis } from './extrudeHandle';
-import type { ExtrudeRegionPickBinding } from './extrudeRegionPick';
+import { buildExtrudeRegionState } from './extrudeSelectionHelpers';
 import {
   draftPatchForGhostPick,
   ghostHoverKey,
-  ghostProfileLabel,
   ghostProfileSources,
   parseGhostHoverKey,
   pickedGhostSketchForExtrude,
@@ -88,26 +80,6 @@ export function bindExtrudeHandle(
   };
 }
 
-type ExtrudeRegionState = {
-  readonly headerSubtitle: string | undefined;
-  readonly regionMode: 'all' | 'pick' | undefined;
-  readonly onRegionMode: ((mode: 'all' | 'pick') => void) | undefined;
-  readonly regionPick: ExtrudeRegionPickBinding | null;
-  readonly hasPickedRegion: boolean;
-  readonly profileLabel: string | undefined;
-  readonly profileHint: string | undefined;
-};
-
-const NO_REGION_STATE: ExtrudeRegionState = {
-  headerSubtitle: undefined,
-  regionMode: undefined,
-  onRegionMode: undefined,
-  regionPick: null,
-  hasPickedRegion: true,
-  profileLabel: undefined,
-  profileHint: undefined,
-};
-
 function buildGhostBinding(deps: PackWorkspaceDeps): GhostProfilePickBinding | undefined {
   const { s, extrude, hoveredRegionId, setHoveredRegionId } = deps;
   const draft = extrude.draft;
@@ -133,76 +105,22 @@ function buildGhostBinding(deps: PackWorkspaceDeps): GhostProfilePickBinding | u
   };
 }
 
-function buildExtrudeRegionState(deps: PackWorkspaceDeps): ExtrudeRegionState {
-  const { s, extrude, hoveredRegionId, setHoveredRegionId } = deps;
-  const draft = extrude.draft;
-  if (!draft) return NO_REGION_STATE;
-  const ghosts = buildGhostBinding(deps);
-  const profileHint = ghosts || draft.ghostPick ? 'pick a profile' : undefined;
-  const sketch = s.doc.nodes[draft.sketchId];
-  const regionMode = draft.regionMode;
-  if (!regionMode || sketch?.kind !== 'sketch') {
-    if (!ghosts || sketch?.kind !== 'sketch') return { ...NO_REGION_STATE, profileHint };
-    const regionPick: ExtrudeRegionPickBinding = {
-      active: false,
-      frame: frameForSketch(s.doc, sketch, s.lastResult),
-      regions: [],
-      pickedIds: [],
-      hoveredRegionId: null,
-      onHoverRegion: setHoveredRegionId,
-      onToggleRegion: () => undefined,
-      ghosts,
-    };
-    return { ...NO_REGION_STATE, regionPick, profileHint };
-  }
-  const regions = buildProfileRegions(detectSketchProfiles(sketch).profiles);
-  const allIds = regions.map((r) => r.outer.id);
-  const pickedIds = regionMode === 'all' ? allIds : (draft.profileIds ?? []);
-  const counts = countPickedRegionsAndHoles(regions, pickedIds);
-  const headerSubtitle = draft.svgFileName
-    ? formatSvgExtrudeSubtitle(sketch.name, counts.regionCount, counts.holeCount, draft.svgFileName)
-    : undefined;
-  const onRegionMode = (mode: 'all' | 'pick'): void => {
-    setHoveredRegionId(null);
-    extrude.updateDraft(
-      mode === 'all'
-        ? { regionMode: 'all', profileIds: allIds }
-        : { regionMode: 'pick', profileIds: draft.profileIds ?? allIds },
-    );
-  };
-  const regionPick: ExtrudeRegionPickBinding = {
-    active: regionMode === 'pick',
-    frame: frameForSketch(s.doc, sketch, s.lastResult),
-    regions,
-    pickedIds,
-    hoveredRegionId,
-    onHoverRegion: setHoveredRegionId,
-    onToggleRegion: (id) => {
-      if (regionMode !== 'pick') return;
-      extrude.updateDraft({ profileIds: toggleRegionId(pickedIds, id, allIds) });
-    },
-    ghosts,
-  };
-  return {
-    headerSubtitle,
-    regionMode,
-    // A ghost-picked profile shows the read-only Profile field instead of All closed / Pick.
-    onRegionMode: draft.ghostPick ? undefined : onRegionMode,
-    regionPick,
-    hasPickedRegion: regionMode !== 'pick' || pickedIds.length > 0,
-    profileLabel: draft.ghostPick
-      ? ghostProfileLabel(sketch.name, pickedIds.length, allIds.length)
-      : undefined,
-    profileHint,
-  };
-}
-
 export function packExtrudeBindings(
   deps: PackWorkspaceDeps,
   sketchIsOpenFn: (runtime: AppRuntime, sketchId: NodeId | null) => boolean,
 ) {
   const { runtime, s, features, extrude } = deps;
-  const regionState = buildExtrudeRegionState(deps);
+  const ghosts = buildGhostBinding(deps);
+  const regionState = buildExtrudeRegionState({
+    s,
+    features,
+    extrude,
+    hoveredRegionId: deps.hoveredRegionId,
+    setHoveredRegionId: deps.setHoveredRegionId,
+    ghostSketchIds: deps.ghostSketchIds,
+    hasBodyExcept: deps.hasBodyExcept,
+    ghosts,
+  });
   const revolvePick = buildRevolvePickState({
     doc: s.doc,
     draft: deps.revolve.draft,
@@ -219,9 +137,9 @@ export function packExtrudeBindings(
     : deps.hasExtrudeProfile;
   return {
     draft: extrude.draft,
-    openSketch: extrude.draft
-      ? sketchIsOpenFn(runtime, extrude.draft.sketchId)
-      : deps.draftSketchOpen,
+    openSketch:
+      extrude.draft?.pickFilter === 'curves' ||
+      (extrude.draft ? sketchIsOpenFn(runtime, extrude.draft.sketchId) : deps.draftSketchOpen),
     hasExistingBody: deps.hasBodyExcept(extrude.editingFeatureId),
     editingName: features.find((feature) => feature.id === extrude.editingFeatureId)?.name,
     extrudeHeaderSubtitle: regionState.headerSubtitle,
@@ -231,6 +149,14 @@ export function packExtrudeBindings(
     revolveProfileHint: revolvePick.hint,
     extrudeProfileLabel: regionState.profileLabel,
     extrudeProfileHint: regionState.profileHint,
+    extrudeSketchOptions: regionState.sketchOptions,
+    onSelectExtrudeSketch: regionState.onSelectSketch,
+    extrudePickFilter: regionState.pickFilter,
+    extrudeFilterAvailability: regionState.filterAvailability,
+    onExtrudePickFilter: regionState.onPickFilter,
+    extrudePickedSummary: regionState.pickedSummary,
+    extrudePickedChips: regionState.pickedChips,
+    onRemoveExtrudePickedChip: regionState.onRemovePickedChip,
     extrudeHandle: bindExtrudeHandle(s.doc, extrude),
     canApply:
       draftHasProfile &&

@@ -1,4 +1,12 @@
 export { ExtrudePanel, type ExtrudePanelProps } from './ExtrudePanel';
+export {
+  ExtrudeSelectionSection,
+  type ExtrudeFilterOptionAvailability,
+  type ExtrudePickedChip,
+  type ExtrudeSelectionFilterKind,
+  type ExtrudeSelectionSectionProps,
+  type ExtrudeSketchOption,
+} from './ExtrudeSelectionSection';
 export { ExtrudeDepthHandle, type ExtrudeDepthHandleProps } from './ExtrudeDepthHandle';
 export { FeaturesPanel, type FeaturesPanelProps } from './FeaturesPanel';
 export {

@@ -105,4 +105,55 @@ describe('Extrude from a ghosted sketch profile (mt-06)', () => {
     });
     expect(el.textContent).not.toContain('pick a profile');
   });
+
+  it('renders sketch chooser, Profiles/Curves/Faces/Bodies filter, picked count, and removable chips', () => {
+    const selectedSketches: string[] = [];
+    const selectedFilters: string[] = [];
+    const removedChips: string[] = [];
+    const el = mount(
+      <ExtrudePanel
+        {...panelProps}
+        sketchId="sk-2"
+        sketchOptions={[
+          { id: 'sk-1', label: 'Sketch 1' },
+          { id: 'sk-2', label: 'Sketch 2' },
+        ]}
+        onSelectSketch={(id) => {
+          selectedSketches.push(id);
+        }}
+        pickFilter="profiles"
+        filterAvailability={{
+          profiles: { tooltip: 'Pick profiles' },
+          curves: { disabled: true, tooltip: 'Sketch has no open curves' },
+          faces: { disabled: true, tooltip: 'Create or import a body first' },
+          bodies: { disabled: true, tooltip: 'Create or import a body first' },
+        }}
+        onPickFilter={(f) => {
+          selectedFilters.push(f);
+        }}
+        pickedSummary="2 of 3 selected"
+        pickedChips={[
+          { id: 'profile-1', label: 'Profile 1' },
+          { id: 'profile-3', label: 'Profile 3 (hole)' },
+        ]}
+        onRemovePickedChip={(id) => {
+          removedChips.push(id);
+        }}
+      />,
+    );
+
+    const select = byTestId(el, 'extrude-sketch-select') as HTMLSelectElement | null;
+    expect(select?.value).toBe('sk-2');
+    expect(byTestId(el, 'extrude-picked-count')?.textContent).toBe('2 of 3 selected');
+    expect((byTestId(el, 'extrude-filter-curves') as HTMLButtonElement | null)?.disabled).toBe(
+      true,
+    );
+    expect(byTestId(el, 'extrude-filter-curves')?.getAttribute('data-tooltip')).toBe(
+      'Sketch has no open curves',
+    );
+    byTestId(el, 'extrude-picked-remove-profile-3')?.click();
+    expect(removedChips).toEqual(['profile-3']);
+    byTestId(el, 'extrude-filter-profiles')?.click();
+    expect(selectedFilters).toEqual(['profiles']);
+  });
 });

@@ -177,30 +177,24 @@ function isLoopStrictlyInside(inner: IndexedLoop, outer: IndexedLoop): boolean {
 }
 
 /**
- * Groups closed profiles into outer regions with inner holes using even-odd nesting depth:
- * depth 0 = outer, 1 = hole, 2 = island. Disjoint, touching, and overlapping loops stay separate
- * outer regions. Preserves input order.
+ * Computes containment depth (`ancestorCount`) and nearest strictly-enclosing parent index for
+ * each indexed closed loop without duplicating polygon containment logic.
  */
-export function buildProfileRegions(profiles: readonly ClosedProfile[]): readonly ProfileRegion[] {
-  const indexed = profiles
-    .map((profile, idx) => indexLoop(profile, idx))
-    .filter((item): item is IndexedLoop => item !== null);
+function analyzeLoopContainment(indexed: readonly IndexedLoop[]): {
+  readonly depths: readonly number[];
+  readonly parentByIndex: ReadonlyMap<number, number>;
+} {
   const depths = new Array<number>(indexed.length).fill(0);
   const parentByIndex = new Map<number, number>();
-
   for (let i = 0; i < indexed.length; i += 1) {
     const inner = indexed[i];
-    if (!inner) {
-      continue;
-    }
+    if (!inner) continue;
     let ancestorCount = 0;
     let bestParentPos = -1;
     let bestParentArea = Infinity;
     for (let j = 0; j < indexed.length; j += 1) {
       const outer = indexed[j];
-      if (!outer || i === j || !isLoopStrictlyInside(inner, outer)) {
-        continue;
-      }
+      if (!outer || i === j || !isLoopStrictlyInside(inner, outer)) continue;
       ancestorCount += 1;
       if (outer.areaMm2 < bestParentArea) {
         bestParentArea = outer.areaMm2;
@@ -212,15 +206,22 @@ export function buildProfileRegions(profiles: readonly ClosedProfile[]): readonl
       parentByIndex.set(i, bestParentPos);
     }
   }
+  return { depths, parentByIndex };
+}
 
+function buildRegionsFromIndexed(
+  indexed: readonly IndexedLoop[],
+  depths: readonly number[],
+  parentByIndex: ReadonlyMap<number, number>,
+  includeNestedHoles: boolean,
+): readonly ProfileRegion[] {
   const holesByOuterIndex = new Map<number, { profile: ClosedProfile; areaMm2: number }[]>();
   for (let i = 0; i < indexed.length; i += 1) {
     const item = indexed[i];
     const depth = depths[i] ?? 0;
     const parentIdx = parentByIndex.get(i);
-    if (!item || depth % 2 !== 1 || parentIdx === undefined) {
-      continue;
-    }
+    if (!item || parentIdx === undefined) continue;
+    if (!includeNestedHoles && depth % 2 !== 1) continue;
     const bucket = holesByOuterIndex.get(parentIdx) ?? [];
     bucket.push({ profile: item.profile, areaMm2: item.areaMm2 });
     holesByOuterIndex.set(parentIdx, bucket);
@@ -230,9 +231,7 @@ export function buildProfileRegions(profiles: readonly ClosedProfile[]): readonl
   for (let i = 0; i < indexed.length; i += 1) {
     const item = indexed[i];
     const depth = depths[i] ?? 0;
-    if (!item || depth % 2 !== 0) {
-      continue;
-    }
+    if (!item || (!includeNestedHoles && depth % 2 !== 0)) continue;
     const holeEntries = holesByOuterIndex.get(i) ?? [];
     const holesArea = holeEntries.reduce((sum, entry) => sum + entry.areaMm2, 0);
     regions.push({
@@ -243,6 +242,33 @@ export function buildProfileRegions(profiles: readonly ClosedProfile[]): readonl
     });
   }
   return regions;
+}
+
+/**
+ * Groups closed profiles into outer regions with inner holes using even-odd nesting depth:
+ * depth 0 = outer, 1 = hole, 2 = island. Disjoint, touching, and overlapping loops stay separate
+ * outer regions. Preserves input order.
+ */
+export function buildProfileRegions(profiles: readonly ClosedProfile[]): readonly ProfileRegion[] {
+  const indexed = profiles
+    .map((profile, idx) => indexLoop(profile, idx))
+    .filter((item): item is IndexedLoop => item !== null);
+  const { depths, parentByIndex } = analyzeLoopContainment(indexed);
+  return buildRegionsFromIndexed(indexed, depths, parentByIndex, false);
+}
+
+/**
+ * Returns every closed loop (outer solids, nested holes, and islands) as its own pickable
+ * `ProfileRegion` so Fusion-style region picking can toggle an inner hole independently.
+ */
+export function buildPickableProfileRegions(
+  profiles: readonly ClosedProfile[],
+): readonly ProfileRegion[] {
+  const indexed = profiles
+    .map((profile, idx) => indexLoop(profile, idx))
+    .filter((item): item is IndexedLoop => item !== null);
+  const { depths, parentByIndex } = analyzeLoopContainment(indexed);
+  return buildRegionsFromIndexed(indexed, depths, parentByIndex, true);
 }
 
 /** True when a 2D point lies strictly inside the outer loop and outside every hole of a region. */

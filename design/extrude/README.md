@@ -9,4 +9,9 @@ Phase 1 Model step. Frames: `design\main-ui\mockups\main-ui-inner-v2.png`, `desi
 - Preview uses the kernel `preview` lane (latest-wins). ✓ OK uses `commit` and then tessellates at `standard` quality.
 - Fillet, chamfer, hole, and combine: approved by the owner 2026-12-04; built from `design/solid-tools/`.
 
-Desktop frames (drawn 2026-12-02; approved 2026-12-04 under the owner's self-approve rule): `extrude\mockups\` (extrude-01-closed-profile, extrude-02-open-sketch-thickness); sources in the `*_v2.py` there. Guesses are listed in `design\DESIGN.md` §15.
+Desktop frames (drawn 2026-12-02; approved 2026-12-04 under the owner's self-approve rule; updated 2026-12-07 for Fusion-style profile & curve picking): `extrude\mockups\` (`extrude-01-closed-profile`, `extrude-02-open-sketch-thickness`, `extrude-03-profile-pick`, `extrude-04-curve-pick`); sources in `extrude_v2.py`. Guesses and Autodesk Fusion Help citations are listed in `design\DESIGN.md` §15.
+
+- **Sketch, profile, nested-region, and open-curve selection (`extrude-03-profile-pick`, `extrude-04-curve-pick`, `inner-04-extrude-profile-pick`, 2026-12-07):**
+  - Default 1-click Extrude still selects `All closed` profiles of the active/latest sketch with even-odd hole subtraction (`extrude-01`), or thickens open chains (`extrude-02`).
+  - Users can switch `Sketch`, toggle `Regions: All closed | Pick`, and switch `Filter: Profiles | Curves | Faces | Bodies` to pick individual profiles (including nested inner loops separately in `Pick` mode), individual open curves (producing `curveIds` for thickened solid walls or surfaces), or target bodies/faces.
+  - Picked items display a live count and removable chips (`✕`), and the source sketch remains visible in Part mode while Extrude or Revolve is open (auto-hiding on ✓ OK / ✗ Cancel per Fusion's Auto hide sketch default unless its Outliner eye was turned on).

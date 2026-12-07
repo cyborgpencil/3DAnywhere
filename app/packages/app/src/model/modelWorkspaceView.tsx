@@ -3,7 +3,10 @@ import type { RebuildResult } from '@3da/kernel';
 import type { ModelSelectionRef, ToolPreviewSpec, WorldSolidMesh } from '@3da/render';
 import type { BodyMeshView } from './rebuildController';
 import type {
-  ModelSelectMode,
+  ExtrudeFilterOptionAvailability,
+  ExtrudePickedChip,
+  ExtrudeSelectionFilterKind,
+  ExtrudeSketchOption,
   MoveFieldKey,
   NumberPadKey,
   SelectionBarMode,
@@ -26,18 +29,19 @@ import {
   ModelWorkspaceChrome,
   MovePanelChrome,
 } from './ModelChrome';
+import { buildTimelineStripProps, selectionBarShown } from './modelPartActions';
 import {
-  BODY_ONLY_FILTERS,
-  EDGE_ONLY_FILTERS,
-  FACE_ONLY_FILTERS,
-  buildTimelineStripProps,
-  selectionBarShown,
-} from './modelPartActions';
-import type { GhostPickBinding } from './ghostPick';
+  applySolidHits,
+  dispatchSelectLayerHits,
+  selectLayerFilters,
+  type SelectLayerOptions,
+} from './modelSelectLayerHelpers';
 import type { BooleanSession } from '../boolean/useBooleanSession';
 import type { RevolvePadBindings, RevolveSession } from '../revolve/useRevolveSession';
 import type { MoveGizmoSession } from './useMoveGizmoSession';
 import type { ModelWorkspace } from './useModelWorkspace';
+
+export { applySolidHits, type SelectLayerOptions };
 
 export type MovePadBindings = {
   readonly editingFieldKey: string | null;
@@ -115,6 +119,16 @@ export type ModelViewBindings = {
   readonly extrudeRegionPick?: ExtrudeRegionPickBinding | null | undefined;
   readonly extrudeProfileLabel?: string | undefined;
   readonly extrudeProfileHint?: string | undefined;
+  readonly extrudeSketchOptions?: readonly ExtrudeSketchOption[] | undefined;
+  readonly onSelectExtrudeSketch?: ((sketchId: string) => void) | undefined;
+  readonly extrudePickFilter?: ExtrudeSelectionFilterKind | undefined;
+  readonly extrudeFilterAvailability?:
+    | Readonly<Partial<Record<ExtrudeSelectionFilterKind, ExtrudeFilterOptionAvailability>>>
+    | undefined;
+  readonly onExtrudePickFilter?: ((filter: ExtrudeSelectionFilterKind) => void) | undefined;
+  readonly extrudePickedSummary?: string | undefined;
+  readonly extrudePickedChips?: readonly ExtrudePickedChip[] | undefined;
+  readonly onRemoveExtrudePickedChip?: ((id: string) => void) | undefined;
   readonly revolveProfileHint?: string | undefined;
   readonly extrudeHandle: ExtrudeHandleBinding | null;
   readonly canApply: boolean;
@@ -194,6 +208,14 @@ function createModelChromeRenderer(v: ModelViewBindings) {
       regionMode={v.extrudeRegionMode}
       profileLabel={v.extrudeProfileLabel}
       onRegionMode={v.onExtrudeRegionMode}
+      sketchOptions={v.extrudeSketchOptions}
+      onSelectSketch={v.onSelectExtrudeSketch}
+      pickFilter={v.extrudePickFilter}
+      filterAvailability={v.extrudeFilterAvailability}
+      onPickFilter={v.onExtrudePickFilter}
+      pickedSummary={v.extrudePickedSummary}
+      pickedChips={v.extrudePickedChips}
+      onRemovePickedChip={v.onRemoveExtrudePickedChip}
       canApply={v.canApply && !pad.padInvalid}
       engineStatus={v.kernelStatus}
       engineError={v.kernelError}
@@ -217,79 +239,15 @@ function createModelChromeRenderer(v: ModelViewBindings) {
   );
 }
 
-function sameSolidRef(a: ModelSelectionRef, b: ModelSelectionRef): boolean {
-  return (
-    a.kind === b.kind &&
-    a.handleId === b.handleId &&
-    a.faceId === b.faceId &&
-    a.edgeId === b.edgeId &&
-    a.vertexId === b.vertexId
-  );
-}
-
-/**
- * Replace, add or toggle `hits` in the selection. A click with Shift (or Multi on touch) adds an
- * element, or removes it when it is already selected; Ctrl / Cmd+click always toggles. A box
- * with Shift only ever adds, so boxing over a selected body never drops it.
- */
-export function applySolidHits(
-  current: readonly ModelSelectionRef[],
-  hits: readonly ModelSelectionRef[],
-  mode: ModelSelectMode,
-  fromBox = false,
-): ModelSelectionRef[] {
-  if (mode === 'replace') return [...hits];
-  if (hits.length === 0) return [...current];
-  const next = [...current];
-  for (const hit of hits) {
-    const index = next.findIndex((item) => sameSolidRef(item, hit));
-    if (index < 0) next.push(hit);
-    else if (mode === 'toggle' || !fromBox) next.splice(index, 1);
-  }
-  return next;
-}
-
-export type SelectLayerOptions = {
-  readonly allowBodyDoubleClick?: boolean | undefined;
-  readonly onEditFeature?: ((featureId: NodeId) => void) | undefined;
-  /** Hides selection hover and picks while the canvas context menu is open. */
-  readonly suppressed?: boolean | undefined;
-  /** Ghost sketch picking and the hover label (Part mode). */
-  readonly pick?: GhostPickBinding | undefined;
-  /** True while the last input came from a finger (touch hover). */
-  readonly isTouch?: (() => boolean) | undefined;
-  readonly measureActive?: boolean | undefined;
-  readonly onMeasureHover?: ((hit: ModelSelectionRef | null) => void) | undefined;
-  readonly onMeasurePick?:
-    | ((hit: ModelSelectionRef | null, point: { readonly x: number; readonly y: number }) => void)
-    | undefined;
-  /** Active Split Face / Body pick mode while the Split panel is open. */
-  readonly splitPick?:
-    | {
-        readonly mode: 'face' | 'body';
-        readonly onPickHit: (hit: ModelSelectionRef | null) => void;
-      }
-    | undefined;
-  /** Active Linear pattern edge direction pick mode while PatternPanel is open. */
-  readonly edgePick?: { readonly onPickHit: (hit: ModelSelectionRef | null) => void } | undefined;
-};
-
-function selectLayerFilters(
-  pickingForBoolean: boolean,
-  splitPick: SelectLayerOptions['splitPick'],
-  edgePick: SelectLayerOptions['edgePick'],
-  defaultFilters: SelectionFilterState,
-): SelectionFilterState {
-  if (splitPick) return splitPick.mode === 'face' ? FACE_ONLY_FILTERS : BODY_ONLY_FILTERS;
-  if (edgePick) return EDGE_ONLY_FILTERS;
-  return pickingForBoolean ? BODY_ONLY_FILTERS : defaultFilters;
-}
-
 function createSelectLayerRenderer(v: ModelViewBindings) {
   const pickingForBoolean = v.booleanSession.open;
   return (options?: SelectLayerOptions): ReactElement => {
     const splitPick = options?.splitPick;
     const edgePick = options?.edgePick;
+    const extrudeFilter =
+      v.draft !== null && (v.draft.pickFilter === 'bodies' || v.draft.pickFilter === 'faces')
+        ? v.draft.pickFilter
+        : undefined;
     const pickingModal = pickingForBoolean || splitPick !== undefined || edgePick !== undefined;
     const pickSolids = pickingModal ? v.committedSolids : v.solids;
     const noModelPanelOpen =
@@ -326,30 +284,30 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
         baseMeshes={v.baseMeshes}
         features={v.features}
         featureReports={v.lastRebuild?.featureReports}
-        filters={selectLayerFilters(pickingForBoolean, splitPick, edgePick, v.filters)}
+        filters={selectLayerFilters(
+          pickingForBoolean,
+          splitPick,
+          edgePick,
+          extrudeFilter,
+          v.filters,
+        )}
         displayUnit={v.displayUnit}
         displayPrecision={v.displayPrecision}
         onHoverHit={(hit) => {
           v.setHoveredSolids(hit ? [hit] : []);
         }}
         onSelectHits={(hits, mode, fromBox) => {
-          if (splitPick) {
-            splitPick.onPickHit(hits[0] ?? null);
-            return;
-          }
-          if (edgePick) {
-            edgePick.onPickHit(hits[0] ?? null);
-            return;
-          }
-          if (pickingForBoolean) {
-            const hit = hits[0];
-            const solid = hit
-              ? pickSolids.find((item) => item.handleId === hit.handleId)
-              : undefined;
-            if (solid?.featureId) v.booleanSession.pickBody(solid.featureId);
-            return;
-          }
-          v.setSelectedSolids((current) => applySolidHits(current, hits, mode, fromBox));
+          dispatchSelectLayerHits({
+            draft: v.draft,
+            updateDraft: v.updateDraft,
+            booleanSession: v.booleanSession,
+            setSelectedSolids: v.setSelectedSolids,
+            options,
+            pickSolids,
+            hits,
+            mode,
+            fromBox,
+          });
         }}
         onDoubleClickBody={
           canDoubleClickBody ? (options?.onEditFeature ?? v.onEditFeature) : undefined

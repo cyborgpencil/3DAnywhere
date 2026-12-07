@@ -195,29 +195,121 @@
   bottom: auto;
   max-height: calc(100% - 150px);
   overflow-y: auto;
-  width: 248px;
+  width: min(274px, calc(50vw - var(--popup-left, 82px) - 8px));
   z-index: 30;
 }
 
 @media (min-width: 1000px) {
   .extrude-panel {
     top: calc(62px * var(--shell-scale, 1));
-    width: 264px;
-    max-height: 286px;
+    width: 300px;
+    max-height: calc(100% - var(--bottom-clear, 76px) - 70px);
     transform: scale(var(--shell-scale, 1));
     transform-origin: top left;
+  }
+
+  .extrude-filter .dlg-seg {
+    display: inline-flex;
+    flex-wrap: nowrap;
+  }
+
+  .extrude-filter .dlg-seg__opt {
+    padding: 3px 6px;
   }
 }
 
 @media (max-height: 670px) {
   .extrude-panel {
     top: 52px;
-    max-height: 284px;
+    max-height: calc(100% - var(--bottom-clear, 72px) - 60px);
   }
 }
 
 .extrude-panel--svg {
-  max-height: 360px;
+  max-height: calc(100% - var(--bottom-clear, 76px) - 70px);
+}
+
+.dlg-select {
+  min-width: 120px;
+  max-width: 164px;
+  min-height: 26px;
+  padding: 3px 8px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: var(--color-input-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.dlg-select:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.extrude-filter .dlg-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.extrude-filter .dlg-seg__opt {
+  font-size: 11px;
+  padding: 3px 6px;
+}
+
+.extrude-selection-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.extrude-picked-count {
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.extrude-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.extrude-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 4px 2px 8px;
+  border: 1px solid var(--color-accent);
+  border-radius: 999px;
+  background: var(--color-input-bg);
+  color: var(--color-text);
+  font-size: 11px;
+}
+
+.extrude-chip__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.extrude-chip__remove:hover {
+  color: var(--color-text);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.extrude-chip__remove:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
 }
 
 .extrude-panel__sub {
@@ -587,7 +679,10 @@
   }
 
   .timeline-item__btn,
-  .extrude-panel__retry {
+  .extrude-panel__retry,
+  .dlg-select,
+  .extrude-filter .dlg-seg__opt,
+  .extrude-chip__remove {
     min-width: 44px;
     min-height: 44px;
     padding: 6px 10px;

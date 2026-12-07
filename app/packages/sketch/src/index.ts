@@ -223,6 +223,7 @@ export {
   measureSketchLineLengthMm,
 } from './loops/detectLoops';
 export {
+  buildPickableProfileRegions,
   buildProfileRegions,
   findProfileRegionAtPoint,
   isPointInPolygonMm,

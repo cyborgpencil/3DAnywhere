@@ -1,6 +1,6 @@
 import type { CameraState, NodeId, ProjectDocument } from '@3da/core';
 import {
-  buildProfileRegions,
+  buildPickableProfileRegions,
   detectSketchProfiles,
   findProfileRegionAtPoint,
   polygonAreaMm2,
@@ -49,11 +49,11 @@ export function parseGhostHoverKey(key: string | null): GhostProfileHit | null {
   return { sketchId: parts[1], regionId: parts[2] };
 }
 
-/** Closed regions of a sketch, outer region ids first-class (holes ride along). */
+/** Closed regions of a sketch (every closed loop, including nested holes, individually pickable). */
 export function sketchRegions(doc: ProjectDocument, sketchId: NodeId): readonly ProfileRegion[] {
   const sketch = doc.nodes[sketchId];
   if (sketch?.kind !== 'sketch') return [];
-  return buildProfileRegions(detectSketchProfiles(sketch).profiles);
+  return buildPickableProfileRegions(detectSketchProfiles(sketch).profiles);
 }
 
 /**

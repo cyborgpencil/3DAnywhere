@@ -235,6 +235,43 @@ function buildPanelCallbacks(args: {
   };
 }
 
+function revolveSelectionProps(args: {
+  readonly deps: RevolveSessionDeps;
+  readonly mod: RevolveFeatureModule;
+  readonly draft: RevolveDraft;
+  readonly editingFeatureId: NodeId | null;
+  readonly candidates: ReturnType<typeof computePanelState>['candidates'];
+  readonly updateDraft: (patch: Partial<RevolveDraft>) => void;
+}) {
+  const { deps, mod, draft, editingFeatureId, candidates, updateDraft } = args;
+  const sketchOptions =
+    editingFeatureId === null
+      ? candidates.map((c) => ({ id: c.sketchId, label: c.sketchName }))
+      : undefined;
+  const onSelectSketch =
+    sketchOptions && sketchOptions.length > 1
+      ? (sketchId: string) => {
+          updateDraft({
+            sketchId,
+            profileIds: undefined,
+            ghostPick: undefined,
+            axis: mod.pickDefaultAxis(deps.doc, sketchId),
+          });
+        }
+      : undefined;
+  const pickedChips =
+    draft.profileIds && draft.profileIds.length > 0
+      ? draft.profileIds.map((id, i) => ({ id, label: `Profile ${String(i + 1)}` }))
+      : undefined;
+  const onRemovePickedChip =
+    pickedChips && pickedChips.length > 0
+      ? (id: string) => {
+          updateDraft({ profileIds: (draft.profileIds ?? []).filter((p) => p !== id) });
+        }
+      : undefined;
+  return { sketchOptions, onSelectSketch, pickedChips, onRemovePickedChip };
+}
+
 function buildPanelElement(args: {
   readonly deps: RevolveSessionDeps;
   readonly mod: RevolveFeatureModule;
@@ -247,8 +284,17 @@ function buildPanelElement(args: {
   const { deps, mod, draft, editingFeatureId, pad, canApply, updateDraft } = args;
   const st = computePanelState(deps, mod, draft, editingFeatureId);
   const cbs = buildPanelCallbacks({ deps, mod, draft, st, updateDraft });
+  const selProps = revolveSelectionProps({
+    deps,
+    mod,
+    draft,
+    editingFeatureId,
+    candidates: st.candidates,
+    updateDraft,
+  });
   return createElement(LazyRevolvePanel, {
     draft,
+    ...selProps,
     contextLabel: st.contextLabel,
     featureLabel: st.featureLabel,
     profileLabel: st.currentCand ? st.currentCand.sketchName : null,

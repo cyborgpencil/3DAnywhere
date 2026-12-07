@@ -214,6 +214,9 @@ export function useRailChromeFor(
   railCallbacks: ReturnType<typeof railCallbacksFor>,
 ) {
   const { runtime, rt, ui, modelUi, outliner, uiMode } = deps;
+  const activeFeatureSketchIds = [modelUi.draft?.sketchId, modelUi.revolveDraft?.sketchId].filter(
+    (id): id is string => Boolean(id),
+  );
   return useRailAndViewChrome({
     runtime,
     rt,
@@ -234,6 +237,7 @@ export function useRailChromeFor(
     extrudeOpen: modelUi.extrudeOpen || modelUi.revolveOpen || modelUi.holeOpen,
     booleanOpen: modelUi.booleanSession.open || modelUi.fillet.draft !== null,
     outlinerSelectedNodeId: outliner.selectedNodeId,
+    activeFeatureSketchIds,
     onButtonHint: ui.setButtonHint,
   });
 }

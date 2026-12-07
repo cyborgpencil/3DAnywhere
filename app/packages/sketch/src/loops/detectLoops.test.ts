@@ -6,7 +6,11 @@ import {
   findPartnerOpenEnds,
 } from './detectLoops';
 import { detectOpenChainPaths } from './openChains';
-import { buildProfileRegions, findProfileRegionAtPoint } from './profileRegions';
+import {
+  buildPickableProfileRegions,
+  buildProfileRegions,
+  findProfileRegionAtPoint,
+} from './profileRegions';
 import {
   buildSegmentsFromWalk,
   computeProfileAreaMm2,
@@ -505,5 +509,52 @@ describe('closed-profile and open-path detection', () => {
     const expectedArea = Math.PI * 20 * 10;
     expect(result.profiles[0]?.areaMm2).toBeCloseTo(expectedArea, -1);
     expect(result.openPaths).toHaveLength(0);
+  });
+
+  it('exposes nested holes separately in buildPickableProfileRegions and assigns stable ids to open chains', () => {
+    const rectLoop = (id: string, x0: number, y0: number, x1: number, y1: number) => ({
+      id,
+      index: id === 'outer60' ? 0 : 1,
+      label: id,
+      kind: 'polygon' as const,
+      entityIds: [id],
+      pointIds: [`${id}-p0`, `${id}-p1`, `${id}-p2`, `${id}-p3`],
+      centroidMm: { x: (x0 + x1) / 2, y: (y0 + y1) / 2 },
+      closed: true as const,
+      polygonMm: [
+        { x: x0, y: y0 },
+        { x: x1, y: y0 },
+        { x: x1, y: y1 },
+        { x: x0, y: y1 },
+      ],
+      areaMm2: Math.abs((x1 - x0) * (y1 - y0)),
+    });
+    const outer = rectLoop('outer60', 0, 0, 60, 40);
+    const innerHole = rectLoop('hole15', 15, 10, 45, 30);
+
+    // Default buildProfileRegions keeps only the outer ring with the hole cut out.
+    const defaultRegions = buildProfileRegions([outer, innerHole]);
+    expect(defaultRegions).toHaveLength(1);
+
+    // Pickable regions expose both the outer ring and the nested hole independently.
+    const pickable = buildPickableProfileRegions([outer, innerHole]);
+    expect(pickable).toHaveLength(2);
+    expect(findProfileRegionAtPoint({ x: 30, y: 20 }, pickable)?.outer.id).toBe('hole15');
+    expect(findProfileRegionAtPoint({ x: 5, y: 5 }, pickable)?.outer.id).toBe('outer60');
+
+    const openSketch: SketchNode = {
+      ...baseSketch(),
+      entities: {
+        a0: { id: 'a0', kind: 'point', xMm: 0, yMm: 0, construction: false },
+        a1: { id: 'a1', kind: 'point', xMm: 20, yMm: 0, construction: false },
+        b0: { id: 'b0', kind: 'point', xMm: 0, yMm: 20, construction: false },
+        b1: { id: 'b1', kind: 'point', xMm: 20, yMm: 20, construction: false },
+        l1: { id: 'l1', kind: 'line', startPointId: 'a0', endPointId: 'a1', construction: false },
+        l2: { id: 'l2', kind: 'line', startPointId: 'b0', endPointId: 'b1', construction: false },
+      },
+    };
+    const chains = detectOpenChainPaths(openSketch);
+    expect(chains).toHaveLength(2);
+    expect(chains.map((c) => c.id)).toEqual(['curve:l1', 'curve:l2']);
   });
 });

@@ -3,4 +3,5 @@ export {
   defaultExtrudeDraft,
   findSketchForExtrude,
   type ExtrudeDraft,
+  type ExtrudePickFilter,
 } from './applyExtrude';

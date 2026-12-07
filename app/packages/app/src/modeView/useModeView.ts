@@ -1,5 +1,5 @@
 import { useMemo, useRef, useSyncExternalStore } from 'react';
-import type { CameraState, ProjectDocument } from '@3da/core';
+import type { CameraState, NodeId, ProjectDocument } from '@3da/core';
 import type { WorldSolidMesh } from '@3da/render';
 import type { RenderGhostFlatBody, ViewportRect } from '@3da/ui';
 import type { ModeView } from '../../../features/3d-view/src/outliner';
@@ -26,6 +26,7 @@ export function useModeScene(
   doc: ProjectDocument,
   rawSolids: readonly WorldSolidMesh[] | undefined,
   uiMode: 'sketch' | 'part' | undefined,
+  extraSketchIds?: readonly NodeId[],
 ): {
   readonly solids: readonly WorldSolidMesh[] | undefined;
   readonly ghostSketches: ReturnType<typeof ghostSketchLinework>;
@@ -42,12 +43,17 @@ export function useModeScene(
   const ghostSketches = useMemo(
     () =>
       uiMode !== undefined
-        ? ghostSketchLinework(doc, modeViewFor(snapshot, uiMode), {
-            hover: pick.hoverSketchId,
-            picked: pick.pickedSketchIds,
-          })
+        ? ghostSketchLinework(
+            doc,
+            modeViewFor(snapshot, uiMode),
+            {
+              hover: pick.hoverSketchId,
+              picked: pick.pickedSketchIds,
+            },
+            extraSketchIds,
+          )
         : null,
-    [doc, uiMode, snapshot, pick.hoverSketchId, pick.pickedSketchIds],
+    [doc, uiMode, snapshot, pick.hoverSketchId, pick.pickedSketchIds, extraSketchIds],
   );
   return { solids, ghostSketches };
 }

@@ -1,5 +1,6 @@
 import type { Feature, ProjectDocument, RevolveFeature, SketchNode, Vec2Mm, Vec3 } from '@3da/core';
 import {
+  buildPickableProfileRegions,
   buildProfileRegions,
   computeProfileBoundsMm,
   detectOpenChainPaths,
@@ -8,6 +9,7 @@ import {
   polygonAreaMm2,
   thickenOpenPolylineMm,
   type ClosedProfile,
+  type ProfileRegion,
 } from '@3da/sketch';
 import type {
   KernelProfile2D,
@@ -89,7 +91,38 @@ export function collectAxisLinesMm(sketch: SketchNode): Record<string, ProfileAx
   return out;
 }
 
-/** Builds kernel profiles (outer loops with holes + plane) for every region in a sketch. */
+function kernelRecordFromRegion(
+  region: ProfileRegion,
+  frame: PlaneFrame,
+  axisLinesMm: Record<string, ProfileAxisLineMm>,
+): KernelProfile2D {
+  const outerContour = contourFromProfile(region.outer);
+  const loop: ProfileLoopMm =
+    region.holes.length > 0
+      ? {
+          ...outerContour,
+          holesMm: region.holes.map(contourFromProfile),
+        }
+      : outerContour;
+  return {
+    id: region.outer.id,
+    closed: true,
+    boundsMm: computeProfileBoundsMm(
+      region.outer.segmentsMm
+        ? { startMm: region.outer.startMm, segmentsMm: region.outer.segmentsMm }
+        : undefined,
+      region.outer.polygonMm,
+    ),
+    areaMm2: region.netAreaMm2,
+    loopsMm: [loop],
+    axisLinesMm,
+    planeOriginMm: frame.origin,
+    planeNormal: frame.normal,
+    planeXAxis: frame.xAxis,
+  };
+}
+
+/** Builds kernel profiles (every pickable loop individually, plus whole-sketch even-odd union). */
 export function buildKernelProfiles(
   doc: ProjectDocument,
   sketch: SketchNode,
@@ -98,36 +131,16 @@ export function buildKernelProfiles(
   const frame = frameForSketch(doc, sketch, built);
   const axisLinesMm = collectAxisLinesMm(sketch);
   const analysis = detectSketchProfiles(sketch);
-  const regions = buildProfileRegions(analysis.profiles);
+  const wholeRecords = buildProfileRegions(analysis.profiles).map((region) =>
+    kernelRecordFromRegion(region, frame, axisLinesMm),
+  );
+  const pickRegions = buildPickableProfileRegions(analysis.profiles);
   const records: Record<string, KernelProfile2D> = {};
-  for (const region of regions) {
-    const outerContour = contourFromProfile(region.outer);
-    const loop: ProfileLoopMm =
-      region.holes.length > 0
-        ? {
-            ...outerContour,
-            holesMm: region.holes.map(contourFromProfile),
-          }
-        : outerContour;
-    records[region.outer.id] = {
-      id: region.outer.id,
-      closed: true,
-      boundsMm: computeProfileBoundsMm(
-        region.outer.segmentsMm
-          ? { startMm: region.outer.startMm, segmentsMm: region.outer.segmentsMm }
-          : undefined,
-        region.outer.polygonMm,
-      ),
-      areaMm2: region.netAreaMm2,
-      loopsMm: [loop],
-      axisLinesMm,
-      planeOriginMm: frame.origin,
-      planeNormal: frame.normal,
-      planeXAxis: frame.xAxis,
-    };
+  for (const region of pickRegions) {
+    records[region.outer.id] = kernelRecordFromRegion(region, frame, axisLinesMm);
   }
   records[sketch.id] = {
-    ...combineSketchProfile(sketch.id, Object.values(records), frame.normal),
+    ...combineSketchProfile(sketch.id, wholeRecords, frame.normal),
     axisLinesMm,
   };
   return records;
@@ -200,8 +213,14 @@ export function getSketchKernelProfiles(
 }
 
 /** Profile key for an open sketch thickened to a wall of `thicknessMm` (DESIGN.md §8). */
-export function thinProfileKey(sketchId: string, thicknessMm: number): string {
-  return `${sketchId}::thin:${String(thicknessMm)}`;
+export function thinProfileKey(
+  sketchId: string,
+  thicknessMm: number,
+  pickedCurveIds?: readonly string[],
+): string {
+  return pickedCurveIds && pickedCurveIds.length > 0
+    ? `${sketchId}::thin:${String(thicknessMm)}:${pickedCurveIds.join(',')}`
+    : `${sketchId}::thin:${String(thicknessMm)}`;
 }
 
 /** True when the sketch has open chains (lines or arcs not in a closed profile). */
@@ -209,18 +228,21 @@ export function sketchHasOpenChains(sketch: SketchNode): boolean {
   return detectOpenChainPolylinesMm(sketch).length > 0;
 }
 
-/** Builds a closed kernel profile by thickening every open chain of the sketch, or null if none. */
+/** Builds a closed kernel profile by thickening open chains of the sketch (all or picked), or null. */
 export function buildThinKernelProfile(
   doc: ProjectDocument,
   sketch: SketchNode,
   thicknessMm: number,
   built?: BuiltFaceResults | null,
+  pickedCurveIds?: readonly string[],
 ): KernelProfile2D | null {
   const frame = frameForSketch(doc, sketch, built);
+  const filter = pickedCurveIds && pickedCurveIds.length > 0 ? new Set(pickedCurveIds) : null;
+  const chains = detectOpenChainPaths(sketch).filter((c) => !filter || filter.has(c.id));
   const loops: ProfileLoopMm[] = [];
   let area = 0;
-  for (const chain of detectOpenChainPolylinesMm(sketch)) {
-    const outline = thickenOpenPolylineMm(chain, thicknessMm);
+  for (const chain of chains) {
+    const outline = thickenOpenPolylineMm(chain.pointsMm, thicknessMm);
     if (outline === null) continue;
     loops.push({ pointsMm: outline });
     area += Math.abs(polygonAreaMm2(outline));
@@ -228,7 +250,7 @@ export function buildThinKernelProfile(
   if (loops.length === 0) return null;
   const all = loops.flatMap((l) => l.pointsMm);
   return {
-    id: thinProfileKey(sketch.id, thicknessMm),
+    id: thinProfileKey(sketch.id, thicknessMm, pickedCurveIds),
     closed: true,
     boundsMm: boundsOf(all),
     areaMm2: area,
@@ -240,21 +262,25 @@ export function buildThinKernelProfile(
 }
 
 /** Surface profile key for an open sketch extruded at 0 mm thickness. */
-export function surfaceProfileKey(sketchId: string): string {
-  return `${sketchId}::surface`;
+export function surfaceProfileKey(sketchId: string, pickedCurveIds?: readonly string[]): string {
+  return pickedCurveIds && pickedCurveIds.length > 0
+    ? `${sketchId}::surface:${pickedCurveIds.join(',')}`
+    : `${sketchId}::surface`;
 }
 
-/** Builds a surface profile (open chains, no thickness) for an open sketch, or null if none. */
+/** Builds a surface profile (open chains, all or picked, no thickness) for an open sketch, or null. */
 export function buildSurfaceKernelProfile(
   doc: ProjectDocument,
   sketch: SketchNode,
   built?: BuiltFaceResults | null,
+  pickedCurveIds?: readonly string[],
 ): KernelProfile2D | null {
-  const chains = detectOpenChainPaths(sketch);
+  const filter = pickedCurveIds && pickedCurveIds.length > 0 ? new Set(pickedCurveIds) : null;
+  const chains = detectOpenChainPaths(sketch).filter((c) => !filter || filter.has(c.id));
   if (chains.length === 0) return null;
   const frame = frameForSketch(doc, sketch, built);
   return {
-    id: surfaceProfileKey(sketch.id),
+    id: surfaceProfileKey(sketch.id, pickedCurveIds),
     closed: false,
     surface: true,
     boundsMm: boundsOf(chains.flatMap((c) => c.pointsMm)),
@@ -363,10 +389,20 @@ export function prepareKernelInput(
     if (node?.kind !== 'sketch') return feature;
     Object.assign(profiles, buildKernelProfiles(doc, node, built));
     if (feature.kind === 'revolve') return resolveRevolveInput(doc, node, feature, profiles, built);
+    const t = feature.thicknessMm ?? 0;
+    if (feature.curveIds && feature.curveIds.length > 0) {
+      const pickedCurves =
+        t > 0
+          ? buildThinKernelProfile(doc, node, t, built, feature.curveIds)
+          : buildSurfaceKernelProfile(doc, node, built, feature.curveIds);
+      if (pickedCurves) {
+        profiles[pickedCurves.id] = pickedCurves;
+        return { ...feature, profileId: pickedCurves.id };
+      }
+    }
     if (feature.profileIds && feature.profileIds.length > 0) {
       return resolvePickedSketchProfile(doc, node, feature, profiles, built);
     }
-    const t = feature.thicknessMm ?? 0;
     const closedProfile = profiles[node.id]?.closed === true;
     if (!closedProfile) {
       const open =

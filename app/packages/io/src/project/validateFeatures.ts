@@ -344,6 +344,17 @@ export function validateDocumentFeatures(document: ProjectDocument): void {
       if (isRecord(feature) && feature.kind === 'revolve') {
         validateRevolveFeature(feature);
       }
+      if (
+        isRecord(feature) &&
+        (feature.kind === 'extrude' || feature.kind === 'cut') &&
+        ((feature.profileIds !== undefined && !isStringArray(feature.profileIds)) ||
+          (feature.curveIds !== undefined && !isStringArray(feature.curveIds)))
+      ) {
+        throw new ImportSafetyError(
+          'corrupt',
+          'Extrude feature has invalid profile or curve selection.',
+        );
+      }
     }
   }
 }

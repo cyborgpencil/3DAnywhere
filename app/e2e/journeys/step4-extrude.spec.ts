@@ -298,25 +298,31 @@ test.describe('step 4 extrude and timeline journey', () => {
       await page.getByTestId(`timeline-edit-${featureId}`).click();
       await expect(page.getByTestId('extrude-panel')).toBeVisible();
       if (testInfo.project.name === 'desktop-mouse') {
-        await expect(page.getByTestId('extrude-distance')).toBeFocused();
-        await page.keyboard.press('Tab');
-        await expect(page.getByTestId('extrude-direction-one-side')).toBeFocused();
-        await page.keyboard.press('Tab');
-        await expect(page.getByTestId('extrude-direction-both')).toBeFocused();
-        await page.keyboard.press('Tab');
-        await expect(page.getByTestId('extrude-direction-flip')).toBeFocused();
-        await page.keyboard.press('Tab');
-        await expect(page.getByTestId('extrude-cancel')).toBeFocused();
-        await page.keyboard.press('Tab');
-        await expect(page.getByTestId('extrude-apply')).toBeFocused();
-        await page.keyboard.press('Tab');
-        await expect(page.getByTestId('extrude-distance')).toBeFocused();
-        await page.keyboard.press('Shift+Tab');
-        await expect(page.getByTestId('extrude-apply')).toBeFocused();
-        await page.keyboard.press('Shift+Tab');
-        await expect(page.getByTestId('extrude-cancel')).toBeFocused();
-        await page.keyboard.press('Shift+Tab');
-        await expect(page.getByTestId('extrude-direction-flip')).toBeFocused();
+        await expect(page.getByTestId('extrude-filter-profiles')).toBeFocused();
+        for (const nextId of [
+          'extrude-distance',
+          'extrude-direction-one-side',
+          'extrude-direction-both',
+          'extrude-direction-flip',
+          'extrude-regions-all',
+          'extrude-regions-pick',
+          'extrude-cancel',
+          'extrude-apply',
+          'extrude-filter-profiles',
+        ]) {
+          await page.keyboard.press('Tab');
+          await expect(page.getByTestId(nextId)).toBeFocused();
+        }
+        for (const prevId of [
+          'extrude-apply',
+          'extrude-cancel',
+          'extrude-regions-pick',
+          'extrude-regions-all',
+          'extrude-direction-flip',
+        ]) {
+          await page.keyboard.press('Shift+Tab');
+          await expect(page.getByTestId(prevId)).toBeFocused();
+        }
         await page.getByTestId('extrude-distance').click();
         await expect(page.getByTestId('extrude-distance-input')).toBeFocused();
         await enterNumericValue(page, driver.kind, '20', 'apply');

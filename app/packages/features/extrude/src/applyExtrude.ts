@@ -11,6 +11,8 @@ import {
   type ProjectDocument,
 } from '@3da/core';
 
+export type ExtrudePickFilter = 'profiles' | 'curves' | 'faces' | 'bodies';
+
 export type ExtrudeDraft = {
   readonly distanceMm: number;
   readonly direction: ExtrudeDirection;
@@ -21,7 +23,11 @@ export type ExtrudeDraft = {
   readonly thicknessMm?: number | undefined;
   /** Optional subset of outer region profile ids to extrude (when `regionMode === 'pick'`). */
   readonly profileIds?: readonly NodeId[] | undefined;
+  /** Optional subset of open-chain curve ids to extrude as thin walls or surfaces. */
+  readonly curveIds?: readonly NodeId[] | undefined;
   readonly regionMode?: 'all' | 'pick' | undefined;
+  /** Active canvas selection filter in Extrude (Profiles, Curves, Faces, Bodies). */
+  readonly pickFilter?: ExtrudePickFilter | undefined;
   readonly svgFileName?: string | undefined;
   /** The profile came from a ghosted (eye-on) sketch picked in Part mode (frame `mt-06`). */
   readonly ghostPick?: boolean | undefined;
@@ -77,6 +83,7 @@ export function applyExtrudeDraft(
     draft.regionMode === 'pick' && draft.profileIds && draft.profileIds.length > 0
       ? [...draft.profileIds]
       : undefined;
+  const curveIds = draft.curveIds && draft.curveIds.length > 0 ? [...draft.curveIds] : undefined;
   const base = {
     id: featureId,
     name: nextFeatureName(doc, draft.operation === 'cut' ? 'cut' : 'extrude'),
@@ -84,6 +91,7 @@ export function applyExtrudeDraft(
     sketchId,
     profileId: null,
     ...(pickedIds ? { profileIds: pickedIds } : {}),
+    ...(curveIds ? { curveIds } : {}),
     distanceMm: draft.distanceMm,
     direction: draft.direction,
     ...(draft.thicknessMm !== undefined && draft.thicknessMm > 0

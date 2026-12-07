@@ -1,0 +1,122 @@
+import type { NodeId } from '@3da/core';
+import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
+import type { ExtrudeSelectionFilterKind, ModelSelectMode, SelectionFilterState } from '@3da/ui';
+import type { ExtrudeDraft } from '../../../features/extrude/src/index';
+import type { BooleanSession } from '../boolean/useBooleanSession';
+import { handleExtrudeBodyFilterPick } from './extrudeSelectionHelpers';
+import { BODY_ONLY_FILTERS, EDGE_ONLY_FILTERS, FACE_ONLY_FILTERS } from './modelPartActions';
+import type { GhostPickBinding } from './ghostPick';
+
+export type SelectLayerOptions = {
+  readonly allowBodyDoubleClick?: boolean | undefined;
+  readonly onEditFeature?: ((featureId: NodeId) => void) | undefined;
+  /** Hides selection hover and picks while the canvas context menu is open. */
+  readonly suppressed?: boolean | undefined;
+  /** Ghost sketch picking and the hover label (Part mode). */
+  readonly pick?: GhostPickBinding | undefined;
+  /** True while the last input came from a finger (touch hover). */
+  readonly isTouch?: (() => boolean) | undefined;
+  readonly measureActive?: boolean | undefined;
+  readonly onMeasureHover?: ((hit: ModelSelectionRef | null) => void) | undefined;
+  readonly onMeasurePick?:
+    | ((hit: ModelSelectionRef | null, point: { readonly x: number; readonly y: number }) => void)
+    | undefined;
+  /** Active Split Face / Body pick mode while the Split panel is open. */
+  readonly splitPick?:
+    | {
+        readonly mode: 'face' | 'body';
+        readonly onPickHit: (hit: ModelSelectionRef | null) => void;
+      }
+    | undefined;
+  /** Active Linear pattern edge direction pick mode while PatternPanel is open. */
+  readonly edgePick?: { readonly onPickHit: (hit: ModelSelectionRef | null) => void } | undefined;
+};
+
+function sameSolidRef(a: ModelSelectionRef, b: ModelSelectionRef): boolean {
+  return (
+    a.kind === b.kind &&
+    a.handleId === b.handleId &&
+    a.faceId === b.faceId &&
+    a.edgeId === b.edgeId &&
+    a.vertexId === b.vertexId
+  );
+}
+
+/**
+ * Replace, add or toggle `hits` in the selection. A click with Shift (or Multi on touch) adds an
+ * element, or removes it when it is already selected; Ctrl / Cmd+click always toggles. A box
+ * with Shift only ever adds, so boxing over a selected body never drops it.
+ */
+export function applySolidHits(
+  current: readonly ModelSelectionRef[],
+  hits: readonly ModelSelectionRef[],
+  mode: ModelSelectMode,
+  fromBox = false,
+): ModelSelectionRef[] {
+  if (mode === 'replace') return [...hits];
+  if (hits.length === 0) return [...current];
+  const next = [...current];
+  for (const hit of hits) {
+    const index = next.findIndex((item) => sameSolidRef(item, hit));
+    if (index < 0) next.push(hit);
+    else if (mode === 'toggle' || !fromBox) next.splice(index, 1);
+  }
+  return next;
+}
+
+export function selectLayerFilters(
+  pickingForBoolean: boolean,
+  splitPick: SelectLayerOptions['splitPick'],
+  edgePick: SelectLayerOptions['edgePick'],
+  extrudeFilter: ExtrudeSelectionFilterKind | undefined,
+  defaultFilters: SelectionFilterState,
+): SelectionFilterState {
+  if (splitPick) return splitPick.mode === 'face' ? FACE_ONLY_FILTERS : BODY_ONLY_FILTERS;
+  if (edgePick) return EDGE_ONLY_FILTERS;
+  if (extrudeFilter === 'bodies') return BODY_ONLY_FILTERS;
+  if (extrudeFilter === 'faces') return FACE_ONLY_FILTERS;
+  return pickingForBoolean ? BODY_ONLY_FILTERS : defaultFilters;
+}
+
+export function dispatchSelectLayerHits(args: {
+  readonly draft: ExtrudeDraft | null;
+  readonly updateDraft: (patch: Partial<ExtrudeDraft>) => void;
+  readonly booleanSession: BooleanSession;
+  readonly setSelectedSolids: (fn: (current: ModelSelectionRef[]) => ModelSelectionRef[]) => void;
+  readonly options: SelectLayerOptions | undefined;
+  readonly pickSolids: readonly WorldSolidMesh[];
+  readonly hits: readonly ModelSelectionRef[];
+  readonly mode: ModelSelectMode;
+  readonly fromBox?: boolean | undefined;
+}): void {
+  const {
+    draft,
+    updateDraft,
+    booleanSession,
+    setSelectedSolids,
+    options,
+    pickSolids,
+    hits,
+    mode,
+    fromBox,
+  } = args;
+  if (options?.splitPick) {
+    options.splitPick.onPickHit(hits[0] ?? null);
+    return;
+  }
+  if (options?.edgePick) {
+    options.edgePick.onPickHit(hits[0] ?? null);
+    return;
+  }
+  if (booleanSession.open) {
+    const hit = hits[0];
+    const solid = hit ? pickSolids.find((item) => item.handleId === hit.handleId) : undefined;
+    if (solid?.featureId) booleanSession.pickBody(solid.featureId);
+    return;
+  }
+  if (draft !== null && handleExtrudeBodyFilterPick({ draft, pickSolids, hits, updateDraft })) {
+    setSelectedSolids((current) => applySolidHits(current, hits, 'toggle', fromBox));
+    return;
+  }
+  setSelectedSolids((current) => applySolidHits(current, hits, mode, fromBox));
+}

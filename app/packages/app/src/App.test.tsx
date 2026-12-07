@@ -647,14 +647,18 @@ describe('App shell, storage recovery, and update prompt', () => {
       (findByTestId(h8.rootEl, 'rail-part-extrude') as HTMLButtonElement).click();
     });
     expect(findByTestId(h8.rootEl, 'extrude-panel')).not.toBeNull();
-    expect(document.activeElement).toBe(findByTestId(h8.rootEl, 'extrude-distance'));
+    expect(document.activeElement).toBe(findByTestId(h8.rootEl, 'extrude-sketch-select'));
     for (const nextId of [
+      'extrude-filter-profiles',
+      'extrude-distance',
       'extrude-direction-one-side',
       'extrude-direction-both',
       'extrude-direction-flip',
+      'extrude-regions-all',
+      'extrude-regions-pick',
       'extrude-cancel',
       'extrude-apply',
-      'extrude-distance',
+      'extrude-sketch-select',
     ]) {
       tabKey();
       expect(document.activeElement).toBe(findByTestId(h8.rootEl, nextId));
@@ -684,7 +688,7 @@ describe('App shell, storage recovery, and update prompt', () => {
     act(() => {
       (findByTestId(h8.rootEl, 'rail-part-extrude') as HTMLButtonElement).click();
     });
-    expect(document.activeElement).toBe(findByTestId(h8.rootEl, 'extrude-distance'));
+    expect(document.activeElement).toBe(findByTestId(h8.rootEl, 'extrude-sketch-select'));
     enterKey();
     // Owner decision 2026-12-05: Enter applies, closes the panel, and Select is active.
     expect(findByTestId(h8.rootEl, 'extrude-panel')).toBeNull();
