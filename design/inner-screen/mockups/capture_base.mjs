@@ -37,19 +37,19 @@ await btn('Rectangle').tap();
 await settle();
 await page.locator('[data-testid^=popup-field-]').first().tap();
 await shot('inner-03-panel-numpad');
-// inner-02: Sketch mode with a drawn rectangle, Select active, finger held on empty canvas.
+// inner-02: Sketch mode with a drawn rectangle (taps clear of open ToolPopup at x=86..334, y=50..367), Select active.
 await page.reload();
 await page.getByTestId('app-canvas').waitFor();
 await page.waitForTimeout(1200);
 await btn('Rectangle').tap();
 await settle();
-await page.touchscreen.tap(170, 300);
-await page.touchscreen.tap(330, 470);
+await page.touchscreen.tap(150, 440);
+await page.touchscreen.tap(330, 620);
 await settle();
 const ok = page.getByRole('button', { name: 'OK' }).first();
 if (await ok.isVisible().catch(() => false)) await ok.tap();
 await btn('Select').tap();
-await page.touchscreen.tap(560, 500);
+await page.touchscreen.tap(508, 488);
 await shot('inner-02-long-press-menu');
 // inner-01: Part mode, Select active.
 await page.getByTestId('mode-dropdown').tap();

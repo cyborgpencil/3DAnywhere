@@ -16,7 +16,7 @@ body{width:752px;height:835px;overflow:hidden;position:relative;background:var(-
 .seg{display:flex;background:var(--bg);border-radius:10px;padding:2px;gap:2px}
 .seg div{min-width:44px;height:44px;padding:0 6px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1}
 .seg .sel{background:var(--panel2)}
-.menu{width:220px;padding:6px}
+.menu{width:196px;padding:6px}
 .mi{height:44px;border-radius:10px;display:flex;align-items:center;padding:0 12px;font-size:13px}
 .mi.dis{color:#5d656c}
 .mi.hov{background:var(--panel2)}
@@ -41,15 +41,17 @@ page('inner-01-part-select', 'inner-01-part-select.base.png',
 # inner-02: long-press (450 ms, at most 8 px travel) on the canvas with no drawing tool = right-click.
 # The ring closes around the finger while it is held (from 150 ms) and clears when the menu opens; the frame
 # shows the open state: the menu above the finger, centred on it and kept inside the finger's half of the fold
-# (crease + 8 px to the rail - 8 px), the finger still down. Shortcut hints are hidden on touch.
-fx, fy = 560, 500
-mw, mh = 220, 6 * 44 + 2 * 9 + 12
-mx = max(CREASE + 8, min(W - 86 - mw, fx - mw // 2))
+# (crease + 8 px to the STR slider's 44 px hit zone at W - 126 px), the finger still down. Shortcut hints are hidden on touch.
+fx, fy = 508, 488
+mw, mh = 196, 7 * 44 + 2 * 9 + 12
+mx = max(CREASE + 8, min(W - 126 - mw, fx - mw // 2))
 my = fy - 56 - mh
-items = ['<div class="mi dis">Undo</div>', '<div class="mi dis">Redo</div>', '<div class="mi">Fit all</div>', '<div class="sep"></div>',
-         '<div class="mi dis">Paste</div>', '<div class="sep"></div>', '<div class="mi">Toggle grid</div>', '<div class="mi">Toggle snap</div>']
+items = ['<div class="mi">Select other…</div>', '<div class="sep"></div>',
+         '<div class="mi">Undo</div>', '<div class="mi dis">Redo</div>', '<div class="sep"></div>',
+         '<div class="mi">Fit all</div>', '<div class="mi dis">Paste</div>',
+         '<div class="mi">Toggle grid</div>', '<div class="mi">Toggle snap</div>']
 finger = f'''<svg style="position:absolute;inset:0" width="{W}" height="{H}">
-<ellipse cx="{fx + 6}" cy="{fy + 18}" rx="26" ry="32" fill="#ffffff14" stroke="#ffffff40" stroke-width="1.5"/></svg>'''
+<ellipse cx="{fx + 6}" cy="{fy + 18}" rx="24" ry="30" fill="#ffffff14" stroke="#ffffff40" stroke-width="1.5"/></svg>'''
 page('inner-02-long-press-menu', 'inner-02-long-press-menu.base.png',
      finger + f'<div class="card menu" style="left:{mx}px;top:{my}px">{"".join(items)}</div>')
 

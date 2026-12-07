@@ -41,7 +41,7 @@ I = dict(
  dim='<path d="M4 8v8M20 8v8M4 12h16M7 9l-3 3 3 3M17 9l3 3-3 3"/>', constrain='<path d="M6 18L18 6M8 6h-2v2M16 18h2v-2"/><path d="M4 12h3M17 12h3"/>',
  cons='<path d="M5 19L19 5" stroke-dasharray="3 3"/>', glyph='<path d="M4 7h7M4 7l3-3M13 17h7M20 17l-3 3"/><circle cx="12" cy="12" r="2"/>',
  feat='<path d="M4 6h16M4 12h16M4 18h10"/>', sel='<path d="M5 3l12 8-5 1 3 6-2 1-3-6-4 3z"/>',
- node='<circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="8" stroke-dasharray="2 3"/>', spl='<path d="M3 18c3-9 7-1 10-7s5-6 8-6"/>',
+ node='<circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="8" stroke-dasharray="2 3"/>', spl='<path d="M3 17C7 3 11 21 21 7"/>',
  move='<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M21 12l-3-3M21 12l-3 3"/>', rot='<path d="M20 12a8 8 0 1 1-3-6.2M20 4v5h-5"/>',
  scale='<rect x="3" y="11" width="10" height="10"/><path d="M13 11l8-8M15 3h6v6"/>', meas='<path d="M3 17L17 3l4 4L7 21z M7 13l2 2M10 10l2 2M13 7l2 2"/>',
  snap='<circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>', show='<path d="M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/>',
@@ -63,7 +63,10 @@ I.update(
     mirror='<path d="M12 3v18"/><path d="M9 7L4 17h5zM15 7l5 10h-5z"/>',
     hatch='<path d="M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM4 12l8-8M4 20l16-16M12 20l8-8"/>',
     strokeOutline='<path d="M4 16c4-9 12-9 16 0M6.5 18.5c3-6.5 8-6.5 11 0M4 16l2.5 2.5M20 16l-2.5 2.5"/>',
-    combine='<circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/>')
+    combine='<circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/>',
+    spline='<path d="M3 17C7 3 11 21 21 7"/>')
+
+SHAPES_ITEMS = (('polygon', 'Polygon', ''), ('ellipse', 'Ellipse', ''), ('spline', 'Spline', 'S'))
 CSS += '''
 .btn.off{opacity:.45}
 .mlabel{font-size:9.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--dim);font-weight:700;margin:2px 0 2px 4px;align-self:flex-start}
@@ -133,9 +136,9 @@ def right_rail(mode='part', on='Select', off=()):
 
 
 def right_rail_live(mode='part', on='Select', off=None, snap_dot=True):
-    """Live v2 right rail: Rotate/Scale (and Spline in Sketch) dimmed, green Snap dot."""
+    """Live v2 right rail: Rotate/Scale dimmed (Spline live in Sketch), green Snap dot."""
     if off is None:
-        off = ('Spline', 'Rotate', 'Scale') if mode == 'sketch' else ('Rotate', 'Scale')
+        off = ('Rotate', 'Scale')
     items = [('sel', 'Select')] + ([('node', 'Node'), ('spl', 'Spline')] if mode == 'sketch' else []) + \
             [('move', 'Move'), ('rot', 'Rotate'), ('scale', 'Scale'), ('meas', 'Measure')]
     b = lambda k, l, ex='': btn(k, l, 'on' if l == on else ('off' if l in off else ''), ex)
