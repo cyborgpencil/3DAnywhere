@@ -39,7 +39,7 @@ GRID = f'''<svg style="position:absolute;inset:0" width="{W}" height="{H}"><defs
 def sk_tabs():
     return tabs(active='Sketch 1', extra=('Sketch 1',))
 
-# ---------- 01: desk-01-sketch-main (refreshed with Shapes + Modify flyouts and green Snap dot) ----------
+# ---------- 01: desk-01-sketch-main (refreshed with live Spline (S) on RightRail, Shapes + Modify flyouts, and green Snap dot) ----------
 grid01 = GRID.replace('</svg>', '''
 <rect x="440" y="260" width="300" height="200" fill="#2ec4c612" stroke="#2ec4c6" stroke-width="2.4" stroke-dasharray="7 5"/>
 <g fill="#1b1e21" stroke="#2ec4c6" stroke-width="2.2"><circle cx="440" cy="460" r="4.5"/><circle cx="740" cy="260" r="4.5"/></g>
@@ -55,7 +55,7 @@ dialog01 = '''<div class="dialog" style="top:62px">
  <div class="row">Type<div class="seg"><div class="sel">2-point corner</div><div>Center</div></div></div>
  <div class="dbtns"><div class="no">✗ Cancel</div><div class="ok">✓ OK</div></div>
 </div>'''
-tip01 = '<div class="tip" style="right:80px;top:156px">Spline: coming later</div>'
+tip01 = '<div class="tip" style="right:80px;top:156px">Spline<kbd>S</kbd></div>'
 cmenu01 = '''<div class="cmenu" style="left:836px;top:198px">
  <div>Undo<span>Ctrl+Z</span></div><div>Redo<span>Ctrl+Y</span></div><div>Paste<span>Ctrl+V</span></div><hr><div>Toggle grid<span>Shift+G</span></div><div>Toggle snap<span>Shift+S</span></div><hr><div class="hov">Fit all<span>F</span></div><hr><div>Leave tool<span>Esc</span></div></div>'''
 f1 = page(grid01, pill('Bracket · Sketch 1 · <b>Rectangle</b>'),

@@ -79,7 +79,7 @@ help_modal = (
         ('Construct toggle', K('K'), False),
         ('Measure', K('M'), False),
         ('Project / Copy', K('Shift+P'), False),
-        ('Spline (Sketch)', K('S'), True),
+        ('Spline (Sketch)', K('S'), False),
         ('Trim (Sketch)', K('T'), False),
         ('Import SVG…', K('Ctrl+I'), False),
         ('Export SVG…', K('Ctrl+Shift+E'), False),
