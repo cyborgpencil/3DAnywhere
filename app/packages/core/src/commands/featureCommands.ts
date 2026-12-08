@@ -215,7 +215,15 @@ export function updateSplitFeatureCommand(
     if (current?.kind !== 'split') {
       throw new Error(`Feature "${featureId}" is not a Split feature.`);
     }
-    component.features[index] = { ...current, tool: { ...patch.tool } };
+    const nextTool =
+      patch.tool.kind === 'sketch'
+        ? {
+            kind: 'sketch' as const,
+            sketchId: patch.tool.sketchId,
+            ...(patch.tool.profileIds ? { profileIds: [...patch.tool.profileIds] } : {}),
+          }
+        : { ...patch.tool };
+    component.features[index] = { ...current, tool: nextTool };
   });
 }
 

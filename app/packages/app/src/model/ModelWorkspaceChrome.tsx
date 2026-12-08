@@ -8,6 +8,7 @@ import type {
 } from '@3da/ui';
 import type { ReactElement } from 'react';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
+import { ALL_VISIBLE_SKETCHES_ID } from '../../../features/extrude/src/index';
 import { LazyExtrudePanel } from '../panels/LazyPanels';
 
 export type ModelWorkspaceChromeProps = {
@@ -56,7 +57,7 @@ export function ModelWorkspaceChrome(props: ModelWorkspaceChromeProps): ReactEle
   }
   return (
     <LazyExtrudePanel
-      sketchId={props.draft.sketchId}
+      sketchId={props.draft.allVisibleSketches ? ALL_VISIBLE_SKETCHES_ID : props.draft.sketchId}
       sketchOptions={props.sketchOptions}
       onSelectSketch={props.onSelectSketch}
       pickFilter={props.pickFilter}

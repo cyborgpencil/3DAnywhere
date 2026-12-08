@@ -70,7 +70,8 @@ export function ghostProfileSources(args: {
 }): GhostProfileSource[] {
   const { doc, ghostSketchIds, draft, editing, built } = args;
   if (editing || draft.svgFileName) return [];
-  const skipSketchId = draft.regionMode === 'pick' ? draft.sketchId : null;
+  const skipSketchId =
+    draft.allVisibleSketches === true ? null : draft.regionMode === 'pick' ? draft.sketchId : null;
   return ghostRegionSources(doc, ghostSketchIds, skipSketchId, built);
 }
 

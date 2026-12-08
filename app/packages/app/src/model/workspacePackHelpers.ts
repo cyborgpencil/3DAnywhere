@@ -1,6 +1,7 @@
 import type { NodeId, ProjectDocument } from '@3da/core';
 import type { ToolPreviewSpec, WorldSolidMesh } from '@3da/render';
 import type { MoveFieldKey, TimelineFeatureStatus } from '@3da/ui';
+import { isNodeShown } from '../../../features/3d-view/src/outliner';
 import { summarizeSketchRegions } from '../../../features/svg-outputs/src/index';
 import type { BooleanSession } from '../boolean/useBooleanSession';
 import type { FilletSession } from '../fillet/useFilletSession';
@@ -13,6 +14,12 @@ import type { AppRuntime } from '../runtime';
 import type { ExtrudeHandleBinding } from './ExtrudeHandleChrome';
 import { extrudeHandleAxis } from './extrudeHandle';
 import { buildExtrudeRegionState } from './extrudeSelectionHelpers';
+import {
+  buildGhostCurveSources,
+  ghostCurveHoverKey,
+  parseGhostCurveHoverKey,
+  type GhostCurvePickBinding,
+} from './ghostCurvePick';
 import {
   draftPatchForGhostPick,
   ghostHoverKey,
@@ -50,6 +57,27 @@ export type PackWorkspaceDeps = {
   readonly booleanSession: BooleanSession;
   readonly moveFieldOpenerRef: { current: ((key: MoveFieldKey) => void) | null };
 };
+
+export function canUseHoleFeature(
+  solids: readonly WorldSolidMesh[],
+  features: ReturnType<typeof useModelSubscriptions>['features'],
+): boolean {
+  return (
+    solids.some((solid) => solid.featureId !== null) ||
+    features.some(
+      (f) => !f.suppressed && (f.kind === 'extrude' || f.kind === 'cut' || f.kind === 'revolve'),
+    )
+  );
+}
+
+export function collectVisibleExtrudableSketches(
+  doc: ProjectDocument,
+  checkSketch: (id: NodeId) => boolean,
+): NodeId[] {
+  const comp = doc.nodes[doc.activeComponentId];
+  if (comp?.kind !== 'component') return [];
+  return comp.childIds.filter((id) => isNodeShown(doc, id) && checkSketch(id));
+}
 
 export function buildFeatureStatusMap(
   lastResult: ReturnType<typeof useModelSubscriptions>['lastResult'],
@@ -100,7 +128,33 @@ function buildGhostBinding(deps: PackWorkspaceDeps): GhostProfilePickBinding | u
     },
     onPick: (hit) => {
       setHoveredRegionId(null);
-      extrude.updateDraft(draftPatchForGhostPick(hit));
+      extrude.updateDraft({ allVisibleSketches: false, ...draftPatchForGhostPick(hit) });
+    },
+  };
+}
+
+function buildGhostCurveBinding(deps: PackWorkspaceDeps): GhostCurvePickBinding | undefined {
+  const { s, extrude, hoveredRegionId, setHoveredRegionId } = deps;
+  const draft = extrude.draft;
+  if (!draft || extrude.editingFeatureId !== null) return undefined;
+  if (!draft.allVisibleSketches || draft.pickFilter !== 'curves') return undefined;
+  const sources = buildGhostCurveSources(s.doc, deps.ghostSketchIds, s.lastResult);
+  if (sources.length === 0) return undefined;
+  return {
+    sources,
+    hovered: parseGhostCurveHoverKey(hoveredRegionId),
+    onHover: (hit) => {
+      setHoveredRegionId(hit ? ghostCurveHoverKey(hit) : null);
+    },
+    onPick: (hit) => {
+      setHoveredRegionId(null);
+      extrude.updateDraft({
+        allVisibleSketches: false,
+        sketchId: hit.sketchId,
+        pickFilter: 'curves',
+        curveIds: [hit.curveId],
+        ghostPick: false,
+      });
     },
   };
 }
@@ -111,6 +165,7 @@ export function packExtrudeBindings(
 ) {
   const { runtime, s, features, extrude } = deps;
   const ghosts = buildGhostBinding(deps);
+  const ghostCurves = buildGhostCurveBinding(deps);
   const regionState = buildExtrudeRegionState({
     s,
     features,
@@ -120,6 +175,7 @@ export function packExtrudeBindings(
     ghostSketchIds: deps.ghostSketchIds,
     hasBodyExcept: deps.hasBodyExcept,
     ghosts,
+    ghostCurves,
   });
   const revolvePick = buildRevolvePickState({
     doc: s.doc,

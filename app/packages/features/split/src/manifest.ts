@@ -12,7 +12,7 @@ export const SPLIT_ACTION_ID: AppActionId = 'tool.split';
 export const SPLIT_SHORTCUT = 'X';
 export const SPLIT_DISABLED_REASON = 'Split body: needs a body';
 
-export type SplitToolKind = 'plane' | 'face' | 'body';
+export type SplitToolKind = 'plane' | 'face' | 'sketch' | 'body';
 
 export type SplitDraft = {
   readonly bodyId: NodeId;
@@ -20,6 +20,7 @@ export type SplitDraft = {
   readonly plane: BasePlaneName;
   readonly face: FacePlaneSource | null;
   readonly faceLabel: string | null;
+  readonly sketchId: NodeId | null;
   readonly toolBodyId: NodeId | null;
   readonly offsetMm: number;
   readonly keep: SplitKeep;

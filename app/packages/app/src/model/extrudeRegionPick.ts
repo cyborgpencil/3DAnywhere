@@ -5,6 +5,7 @@ import type { ExtrudePickFilter } from '../../../features/extrude/src/index';
 import type { PlaneFrame } from '../../../features/view-cube/src/index';
 import { projectCanvasToSketch, projectSketchToCanvas } from '../sketchProjection';
 import { pickGhostAxisAt, type GhostAxisPickBinding } from './ghostAxisPick';
+import { pickGhostCurveAt, type GhostCurvePickBinding } from './ghostCurvePick';
 import { pickGhostProfileAt, type GhostProfilePickBinding } from './ghostProfilePick';
 
 export type OpenCurvePickItem = {
@@ -31,6 +32,8 @@ export type ExtrudeRegionPickBinding = {
   readonly suppressOwnRegionsOverlay?: boolean | undefined;
   /** Profiles of eye-on (ghosted) sketches pickable as the Extrude profile (frame `mt-06`). */
   readonly ghosts?: GhostProfilePickBinding | undefined;
+  /** Edges/curves of visible sketches pickable when `All visible sketches` is in Edges filter (`spb-04`). */
+  readonly ghostCurves?: GhostCurvePickBinding | undefined;
   /** Lines of eye-on sketches pickable as the Revolve axis (frame `mt-15`); Revolve only. */
   readonly axes?: GhostAxisPickBinding | undefined;
 };
@@ -110,6 +113,11 @@ export function hoverExtrudePick(host: PickHost, point: Point): boolean {
   if (!binding) return false;
   if (binding.pickFilter === 'faces' || binding.pickFilter === 'bodies') return false;
   if (binding.pickFilter === 'curves') {
+    if (binding.ghostCurves) {
+      const hit = pickGhostCurveAt(binding.ghostCurves.sources, point, camera, viewport);
+      binding.ghostCurves.onHover(hit);
+      return hit !== null;
+    }
     const curve =
       binding.curves && binding.curves.length > 0
         ? pickOpenCurveAt(binding.curves, binding.frame, point, camera, viewport)
@@ -144,6 +152,14 @@ export function tapExtrudePick(host: PickHost, point: Point): boolean {
   if (!binding) return false;
   if (binding.pickFilter === 'faces' || binding.pickFilter === 'bodies') return false;
   if (binding.pickFilter === 'curves') {
+    if (binding.ghostCurves) {
+      const hit = pickGhostCurveAt(binding.ghostCurves.sources, point, camera, viewport);
+      if (hit !== null) {
+        binding.ghostCurves.onPick(hit);
+        return true;
+      }
+      return true;
+    }
     const curve =
       binding.curves && binding.curves.length > 0
         ? pickOpenCurveAt(binding.curves, binding.frame, point, camera, viewport)

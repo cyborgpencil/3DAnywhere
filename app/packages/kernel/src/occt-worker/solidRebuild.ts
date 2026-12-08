@@ -352,7 +352,7 @@ function executeFeatureStep(
     return { nextHash: outcome.nextHash, report: outcome.report };
   }
   if (feature.kind === 'split') {
-    const step = replaySolidSplit(session, feature, built, prevHash, featureFaces);
+    const step = replaySolidSplit(session, feature, built, prevHash, featureFaces, profiles);
     return { nextHash: step.cacheKey, report: step.report };
   }
   if (feature.kind === 'hole') {

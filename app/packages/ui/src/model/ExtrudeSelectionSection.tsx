@@ -37,7 +37,7 @@ const FILTER_DEFS: readonly {
   readonly label: string;
 }[] = [
   { value: 'profiles', label: 'Profiles' },
-  { value: 'curves', label: 'Curves' },
+  { value: 'curves', label: 'Edges' },
   { value: 'faces', label: 'Faces' },
   { value: 'bodies', label: 'Bodies' },
 ];

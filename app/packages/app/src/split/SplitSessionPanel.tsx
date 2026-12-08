@@ -9,6 +9,7 @@ import { SPLIT_MISS_MESSAGE, splitToolIncomplete } from './splitSessionHelpers';
 export type SplitSessionPanelArgs = {
   readonly draft: SplitDraft;
   readonly panelBodies: readonly SplitBodyOption[];
+  readonly sketches: readonly SplitBodyOption[];
   readonly editingFeatureId: NodeId | null;
   readonly previewError: string | null;
   readonly previewVolumes: SplitVolumesSummary;
@@ -32,11 +33,13 @@ export function buildSplitPanelElement(args: SplitSessionPanelArgs): ReactElemen
   return (
     <LazySplitPanel
       bodies={args.panelBodies}
+      sketches={args.sketches}
       editing={args.editingFeatureId !== null}
       bodyId={draft.bodyId}
       toolKind={draft.toolKind}
       plane={draft.plane}
       faceLabel={draft.faceLabel}
+      sketchId={draft.sketchId}
       toolBodyId={draft.toolBodyId}
       offsetMm={draft.offsetMm}
       keep={draft.keep}
@@ -54,14 +57,22 @@ export function buildSplitPanelElement(args: SplitSessionPanelArgs): ReactElemen
         args.updateDraft({ bodyId, ...(draft.toolBodyId === bodyId ? { toolBodyId: null } : {}) });
       }}
       onToolKind={(toolKind) => {
-        if (toolKind === 'body') pad.clearPad();
-        args.updateDraft({ toolKind });
+        if (toolKind === 'body' || toolKind === 'sketch') pad.clearPad();
+        args.updateDraft({
+          toolKind,
+          ...(toolKind === 'sketch' && !draft.sketchId && args.sketches[0]
+            ? { sketchId: args.sketches[0].id }
+            : {}),
+        });
       }}
       onPlane={(plane) => {
         args.updateDraft({ plane });
       }}
       onClearFace={() => {
         args.updateDraft({ face: null, faceLabel: null });
+      }}
+      onSelectSketch={(sketchId) => {
+        args.updateDraft({ sketchId });
       }}
       onSelectToolBody={(toolBodyId) => {
         args.updateDraft({ toolBodyId });

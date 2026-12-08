@@ -14,13 +14,22 @@ export function useExtrudeAndFilletSessions(deps: {
   readonly runtime: AppRuntime;
   readonly s: ReturnType<typeof useModelSubscriptions>;
   readonly sketchId: NodeId | null;
+  readonly visibleExtrudableSketchIds: readonly NodeId[];
   readonly hasExtrudeProfile: boolean;
   readonly hasBodyExcept: (id: NodeId | null) => boolean;
   readonly sketchHasProfile: (id: NodeId | null) => boolean;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
 }) {
-  const { runtime, s, sketchId, hasExtrudeProfile, hasBodyExcept, sketchHasProfile, showToast } =
-    deps;
+  const {
+    runtime,
+    s,
+    sketchId,
+    visibleExtrudableSketchIds,
+    hasExtrudeProfile,
+    hasBodyExcept,
+    sketchHasProfile,
+    showToast,
+  } = deps;
   const startKernel = () => {
     void s.model.kernelHandle.init();
   };
@@ -30,6 +39,7 @@ export function useExtrudeAndFilletSessions(deps: {
     features: s.features,
     componentId: s.doc.activeComponentId,
     sketchId,
+    visibleExtrudableSketchIds,
     hasExtrudeProfile,
     hasBodyExcept,
     sketchHasProfile,

@@ -2,6 +2,7 @@ import {
   addFeatureCommand,
   addNodeCommand,
   removeNodeCommand,
+  setNodeVisibilityCommand,
   type BasePlaneName,
   type BodyNode,
   type Command,
@@ -29,6 +30,7 @@ export function defaultSplitDraft(
     plane,
     face: null,
     faceLabel: null,
+    sketchId: null,
     toolBodyId: null,
     offsetMm,
     keep,
@@ -54,6 +56,10 @@ export function buildSplitToolFromDraft(draft: SplitDraft): SplitFeature['tool']
   if (draft.toolKind === 'face') {
     if (!draft.face || !Number.isFinite(draft.offsetMm)) return null;
     return { kind: 'face', face: draft.face, offsetMm: draft.offsetMm };
+  }
+  if (draft.toolKind === 'sketch') {
+    if (!draft.sketchId) return null;
+    return { kind: 'sketch', sketchId: draft.sketchId };
   }
   if (draft.toolKind === 'body') {
     if (!draft.toolBodyId || draft.toolBodyId === draft.bodyId) return null;
@@ -119,6 +125,9 @@ export function applySplitDraft(
   const visible = oldBody?.visible ?? true;
   const resultIds = splitResultBodyIds(featureId, draft.keep);
   const commands: Command[] = [addFeatureCommand(doc.activeComponentId, feature)];
+  if (feature.tool.kind === 'sketch' && doc.nodes[feature.tool.sketchId]?.visible) {
+    commands.push(setNodeVisibilityCommand(feature.tool.sketchId, false));
+  }
   if (oldBody) {
     commands.push(removeNodeCommand(oldBody.id));
   }

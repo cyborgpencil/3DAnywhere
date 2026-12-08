@@ -1,10 +1,16 @@
 import type { BasePlaneName, NodeId, SplitFeature, Vec3, Vec3Mm } from '@3da/core';
 import { KernelError } from '../api/types';
-import type { BoundingBoxMm, KernelShapeSummary, KernelTaggedFace } from '../protocol/types';
+import type {
+  BoundingBoxMm,
+  KernelProfile2D,
+  KernelShapeSummary,
+  KernelTaggedFace,
+} from '../protocol/types';
 
 const SPLIT_TOL_MM = 1e-6;
 export const FAKE_SPLIT_MISS_MESSAGE = 'plane does not cross the body';
 export const FAKE_SPLIT_BODY_MISS_MESSAGE = 'tool body does not cross the body';
+export const FAKE_SPLIT_SKETCH_MISS_MESSAGE = 'sketch profile does not cross the body';
 export const FAKE_SPLIT_FACE_MISSING_MESSAGE = 'Split face no longer exists.';
 
 function planeAxis(plane: BasePlaneName): 'x' | 'y' | 'z' {
@@ -120,6 +126,70 @@ function splitBoxByBody(
   };
 }
 
+function splitBoxBySketchProfile(
+  source: KernelShapeSummary,
+  profile: KernelProfile2D | undefined,
+  feature: SplitFeature,
+  cacheKey: string,
+): { readonly a: KernelShapeSummary; readonly b: KernelShapeSummary } {
+  if (!profile || !profile.closed || (profile.loopsMm?.length ?? 0) === 0) {
+    throw new KernelError('not-found', 'Split sketch has no closed profile.', feature.id);
+  }
+  const o = profile.planeOriginMm ?? { x: 0, y: 0, z: 0 };
+  const n = profile.planeNormal ?? { x: 0, y: 0, z: 1 };
+  const x = profile.planeXAxis ?? { x: 1, y: 0, z: 0 };
+  const y = {
+    x: n.y * x.z - n.z * x.y,
+    y: n.z * x.x - n.x * x.z,
+    z: n.x * x.y - n.y * x.x,
+  };
+  const halfSpan =
+    Math.max(
+      100,
+      Math.hypot(
+        source.boundingBoxMm.max.x - source.boundingBoxMm.min.x,
+        source.boundingBoxMm.max.y - source.boundingBoxMm.min.y,
+        source.boundingBoxMm.max.z - source.boundingBoxMm.min.z,
+      ) + 10,
+    ) * 0.5;
+  const { minX, minY, maxX, maxY } = profile.boundsMm;
+  let bMin = { x: Infinity, y: Infinity, z: Infinity };
+  let bMax = { x: -Infinity, y: -Infinity, z: -Infinity };
+  for (const ux of [minX, maxX]) {
+    for (const uy of [minY, maxY]) {
+      for (const uz of [-halfSpan, halfSpan]) {
+        const px = o.x + ux * x.x + uy * y.x + uz * n.x;
+        const py = o.y + ux * x.y + uy * y.y + uz * n.y;
+        const pz = o.z + ux * x.z + uy * y.z + uz * n.z;
+        bMin = { x: Math.min(bMin.x, px), y: Math.min(bMin.y, py), z: Math.min(bMin.z, pz) };
+        bMax = { x: Math.max(bMax.x, px), y: Math.max(bMax.y, py), z: Math.max(bMax.z, pz) };
+      }
+    }
+  }
+  const syntheticTool: KernelShapeSummary = {
+    handleId: `fake-split-sketch-tool-${feature.id}`,
+    featureId: feature.tool.kind === 'sketch' ? feature.tool.sketchId : feature.id,
+    volumeMm3: Math.max(1, (maxX - minX) * (maxY - minY) * halfSpan * 2),
+    boundingBoxMm: { min: bMin, max: bMax },
+    faceCount: 6,
+    edgeCount: 12,
+  };
+  try {
+    return splitBoxByBody(
+      source,
+      syntheticTool,
+      feature,
+      syntheticTool.featureId ?? feature.id,
+      cacheKey,
+    );
+  } catch (err) {
+    if (err instanceof KernelError && err.code === 'invalid-input') {
+      throw new KernelError('invalid-input', FAKE_SPLIT_SKETCH_MISS_MESSAGE, feature.id);
+    }
+    throw err;
+  }
+}
+
 function cachedFakeOutputs(
   cache: Map<string, KernelShapeSummary>,
   feature: SplitFeature,
@@ -139,8 +209,13 @@ export function applyFakeSplit(
   cache: Map<string, KernelShapeSummary>,
   cacheKey: string,
   featureFaces?: ReadonlyMap<NodeId, readonly KernelTaggedFace[]>,
+  profiles?: Readonly<Record<NodeId, KernelProfile2D>>,
 ): { readonly outputs: readonly KernelShapeSummary[]; readonly cached: boolean } {
-  if (feature.tool.kind !== 'body' && !Number.isFinite(feature.tool.offsetMm)) {
+  if (
+    feature.tool.kind !== 'body' &&
+    feature.tool.kind !== 'sketch' &&
+    !Number.isFinite(feature.tool.offsetMm)
+  ) {
     throw new KernelError('invalid-input', 'Split offset must be finite.', feature.id);
   }
   if (feature.tool.kind === 'body' && feature.tool.toolBodyId === feature.bodyId) {
@@ -170,6 +245,8 @@ export function applyFakeSplit(
     const toolId = feature.tool.toolBodyId;
     const tool = builtShapes.find((s) => s.featureId === toolId || s.handleId === toolId);
     sides = splitBoxByBody(source, tool, feature, toolId, cacheKey);
+  } else if (feature.tool.kind === 'sketch') {
+    sides = splitBoxBySketchProfile(source, profiles?.[feature.tool.sketchId], feature, cacheKey);
   } else if (feature.tool.kind === 'face') {
     const { face, offsetMm } = feature.tool;
     const match = featureFaces?.get(face.featureId)?.find((f) => f.role === face.role);

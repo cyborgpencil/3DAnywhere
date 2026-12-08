@@ -146,6 +146,10 @@ export function findSketchForRevolve(
     if (active?.kind === 'sketch' && analyzeSketch(doc, active) !== null) return doc.activeSketchId;
   }
   const candidates = listRevolveSketchCandidates(doc);
+  for (let i = candidates.length - 1; i >= 0; i -= 1) {
+    const c = candidates[i];
+    if (c && doc.nodes[c.sketchId]?.visible) return c.sketchId;
+  }
   return candidates[candidates.length - 1]?.sketchId ?? null;
 }
 

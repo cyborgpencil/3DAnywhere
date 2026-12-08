@@ -128,6 +128,11 @@ export type SplitTool =
   | {
       readonly kind: 'body';
       readonly toolBodyId: NodeId;
+    }
+  | {
+      readonly kind: 'sketch';
+      readonly sketchId: NodeId;
+      readonly profileIds?: readonly NodeId[] | undefined;
     };
 
 export type SplitKeep = 'both' | 'a' | 'b';

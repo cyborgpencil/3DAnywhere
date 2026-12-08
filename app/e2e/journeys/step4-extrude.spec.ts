@@ -86,7 +86,9 @@ async function verifyDesktopMoveGizmo(page: Page, harness: HarnessClient): Promi
   await expect(page.getByTestId('move-panel')).toBeVisible();
   await expect(page.getByTestId('move-gizmo-layer')).toBeVisible();
   await expect(page.getByTestId('status-pill')).toContainText('Move');
-  await expect(page.getByTestId('status-pill')).toContainText('drag an arrow or type a value');
+  await expect(page.getByTestId('status-pill')).toContainText(
+    'drag an arrow or ring, or type a value',
+  );
 
   // Drag the X arrow along its screen direction, verify live readout chip, then Esc cancels.
   const layer = page.getByTestId('move-gizmo-layer');
@@ -274,15 +276,14 @@ test.describe('step 4 extrude and timeline journey', () => {
         await expectSolidCount(page, 1);
       }
 
-      // Back to Sketch hides the 3D view; Look at… keeps it hidden; Part mode brings it back.
+      // Switching to Sketch mode & re-entering Sketch 1 preserves 3D view (Q-SP7); Look at resets view; Part mode keeps 3D view.
       await page.getByTestId('mode-dropdown').click();
       await page.getByTestId('mode-sketch').click();
-      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Top/);
-      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
-      await expect(page.getByTestId('world-view-canvas')).toBeHidden();
+      await expect(page.getByTestId('world-view-canvas')).toBeVisible();
+      await page.getByTestId('bottom-tabs').getByRole('button', { name: 'Sketch 1' }).click();
+      await expect(page.getByTestId('world-view-canvas')).toBeVisible();
       await page.getByTestId('view-cube-look-at').click();
       await expect(page.getByTestId('status-pill')).toContainText('Looking at origin');
-      await expect(page.getByTestId('world-view-canvas')).toBeHidden();
       await page.getByTestId('mode-dropdown').click();
       await page.getByTestId('mode-part').click();
       await expect(page.getByTestId('world-view-canvas')).toBeVisible();
@@ -301,6 +302,7 @@ test.describe('step 4 extrude and timeline journey', () => {
       if (testInfo.project.name === 'desktop-mouse') {
         await expect(page.getByTestId('extrude-filter-profiles')).toBeFocused();
         for (const nextId of [
+          'extrude-filter-curves',
           'extrude-distance',
           'extrude-direction-one-side',
           'extrude-direction-both',

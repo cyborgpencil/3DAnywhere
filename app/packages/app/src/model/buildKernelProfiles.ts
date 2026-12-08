@@ -5,6 +5,7 @@ import {
   computeProfileBoundsMm,
   detectOpenChainPaths,
   detectOpenChainPolylinesMm,
+  detectSketchEdgePaths,
   detectSketchProfiles,
   polygonAreaMm2,
   thickenOpenPolylineMm,
@@ -238,7 +239,8 @@ export function buildThinKernelProfile(
 ): KernelProfile2D | null {
   const frame = frameForSketch(doc, sketch, built);
   const filter = pickedCurveIds && pickedCurveIds.length > 0 ? new Set(pickedCurveIds) : null;
-  const chains = detectOpenChainPaths(sketch).filter((c) => !filter || filter.has(c.id));
+  const rawChains = filter ? detectSketchEdgePaths(sketch) : detectOpenChainPaths(sketch);
+  const chains = rawChains.filter((c) => !filter || filter.has(c.id));
   const loops: ProfileLoopMm[] = [];
   let area = 0;
   for (const chain of chains) {
@@ -276,7 +278,8 @@ export function buildSurfaceKernelProfile(
   pickedCurveIds?: readonly string[],
 ): KernelProfile2D | null {
   const filter = pickedCurveIds && pickedCurveIds.length > 0 ? new Set(pickedCurveIds) : null;
-  const chains = detectOpenChainPaths(sketch).filter((c) => !filter || filter.has(c.id));
+  const rawChains = filter ? detectSketchEdgePaths(sketch) : detectOpenChainPaths(sketch);
+  const chains = rawChains.filter((c) => !filter || filter.has(c.id));
   if (chains.length === 0) return null;
   const frame = frameForSketch(doc, sketch, built);
   return {
@@ -375,6 +378,13 @@ export function prepareKernelInput(
 ): { readonly features: readonly Feature[]; readonly profiles: Record<string, KernelProfile2D> } {
   const profiles: Record<string, KernelProfile2D> = {};
   const mapped = features.map((feature) => {
+    if (feature.kind === 'split' && feature.tool.kind === 'sketch') {
+      const splitSketch = doc.nodes[feature.tool.sketchId];
+      if (splitSketch?.kind === 'sketch') {
+        Object.assign(profiles, buildKernelProfiles(doc, splitSketch, built));
+      }
+      return feature;
+    }
     if (
       feature.kind === 'move' ||
       feature.kind === 'boolean' ||

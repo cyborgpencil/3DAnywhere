@@ -60,6 +60,8 @@ import { useMoveGizmoSession, type MoveGizmoSession } from './useMoveGizmoSessio
 import { useExtrudeAndFilletSessions, usePartFeatureSessions } from './usePartFeatureSessions';
 import {
   buildFeatureStatusMap,
+  canUseHoleFeature,
+  collectVisibleExtrudableSketches,
   packExtrudeBindings,
   packModelSelectionProps,
   packWorkspaceActions,
@@ -306,6 +308,7 @@ function useModelToolSessions(deps: {
   readonly features: ReturnType<typeof useModelSubscriptions>['features'];
   readonly solids: readonly WorldSolidMesh[];
   readonly sketchId: NodeId | null;
+  readonly visibleExtrudableSketchIds: readonly NodeId[];
   readonly hasExtrudeProfile: boolean;
   readonly hasRevolveProfile: boolean;
   readonly hasBodyExcept: (id: NodeId | null) => boolean;
@@ -317,6 +320,7 @@ function useModelToolSessions(deps: {
     features,
     solids,
     sketchId,
+    visibleExtrudableSketchIds,
     hasExtrudeProfile,
     hasRevolveProfile,
     hasBodyExcept,
@@ -326,6 +330,7 @@ function useModelToolSessions(deps: {
     runtime,
     s,
     sketchId,
+    visibleExtrudableSketchIds,
     hasExtrudeProfile,
     hasBodyExcept,
     sketchHasProfile: (id) => sketchCanExtrude(runtime, id),
@@ -432,7 +437,12 @@ export function useModelWorkspace(
   const s = useModelSubscriptions(runtime);
   const features = useMemo(() => s.features, [s.features]);
   const sketchId = findSketchForExtrude(s.doc, s.doc.activeSketchId);
-  const hasExtrudeProfile = sketchCanExtrude(runtime, sketchId);
+  const visibleExtrudableSketchIds = useMemo(
+    () => collectVisibleExtrudableSketches(s.doc, (id) => sketchCanExtrude(runtime, id)),
+    [runtime, s.doc],
+  );
+  const hasExtrudeProfile =
+    sketchCanExtrude(runtime, sketchId) || visibleExtrudableSketchIds.length > 0;
   const hasRevolveProfile = componentHasClosedSketch(s.doc);
   const draftSketchOpen = sketchIsOpen(runtime, sketchId);
   // Move rows alone never start the kernel: only geometry, boolean, and hole features build solids.
@@ -465,6 +475,7 @@ export function useModelWorkspace(
     features,
     solids: previewSolids,
     sketchId,
+    visibleExtrudableSketchIds,
     hasExtrudeProfile,
     hasRevolveProfile,
     hasBodyExcept,
@@ -477,11 +488,7 @@ export function useModelWorkspace(
     previewSolids,
     partSessionsPreviewInput(sessions, s.externalToolPreview),
   );
-  const canHole =
-    solids.some((solid) => solid.featureId !== null) ||
-    features.some(
-      (f) => !f.suppressed && (f.kind === 'extrude' || f.kind === 'cut' || f.kind === 'revolve'),
-    );
+  const canHole = canUseHoleFeature(solids, features);
   const packed = packModelWorkspace({
     runtime,
     s,

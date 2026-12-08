@@ -1,12 +1,19 @@
 import { measureVolume, Plane, type Shape3D } from 'replicad';
 import type { BasePlaneName, NodeId, SplitFeature, Vec3, Vec3Mm } from '@3da/core';
 import { KernelError } from '../api/types';
-import type { KernelShapeSummary, KernelTaggedFace } from '../protocol/types';
+import type {
+  BoundingBoxMm,
+  KernelProfile2D,
+  KernelShapeSummary,
+  KernelTaggedFace,
+} from '../protocol/types';
+import { createExtrudedSolid } from './solidGeometry';
 import { requireShape, summarizeShape, type SolidSession } from './solidSession';
 
 const MIN_SPLIT_VOLUME_MM3 = 1e-6;
 export const SPLIT_MISS_MESSAGE = 'plane does not cross the body';
 export const SPLIT_BODY_MISS_MESSAGE = 'tool body does not cross the body';
+export const SPLIT_SKETCH_MISS_MESSAGE = 'sketch profile does not cross the body';
 export const SPLIT_FACE_MISSING_MESSAGE = 'Split face no longer exists.';
 
 function asTuple(v: Vec3 | Vec3Mm): [number, number, number] {
@@ -110,6 +117,49 @@ function splitByBodyShape(
   }
 }
 
+function splitBySketchProfile(
+  shape: Shape3D,
+  sourceBox: BoundingBoxMm,
+  feature: SplitFeature,
+  profile: KernelProfile2D | undefined,
+): { readonly pos: Shape3D; readonly neg: Shape3D } {
+  if (!profile || !profile.closed || (profile.loopsMm?.length ?? 0) === 0) {
+    throw new KernelError('not-found', 'Split sketch has no closed profile.', feature.id);
+  }
+  const dx = sourceBox.max.x - sourceBox.min.x;
+  const dy = sourceBox.max.y - sourceBox.min.y;
+  const dz = sourceBox.max.z - sourceBox.min.z;
+  const spanMm = Math.max(100, 2 * Math.hypot(dx, dy, dz) + 20);
+  const toolShape = createExtrudedSolid({
+    profile,
+    distanceMm: spanMm,
+    direction: 'symmetric',
+    featureId: feature.id,
+  });
+  let outside: Shape3D | null = null;
+  let inside: Shape3D | null = null;
+  try {
+    outside = shape.cut(toolShape);
+    inside = shape.intersect(toolShape);
+    if (
+      measureVolume(outside) <= MIN_SPLIT_VOLUME_MM3 ||
+      measureVolume(inside) <= MIN_SPLIT_VOLUME_MM3
+    ) {
+      outside.delete();
+      inside.delete();
+      throw new KernelError('invalid-input', SPLIT_SKETCH_MISS_MESSAGE, feature.id);
+    }
+    return { pos: outside, neg: inside };
+  } catch (error) {
+    outside?.delete();
+    inside?.delete();
+    if (error instanceof KernelError) throw error;
+    throw new KernelError('invalid-input', SPLIT_SKETCH_MISS_MESSAGE, feature.id);
+  } finally {
+    toolShape.delete();
+  }
+}
+
 function cachedSplitOutputs(
   session: SolidSession,
   feature: SplitFeature,
@@ -171,8 +221,13 @@ export function applySolidSplit(
   built: KernelShapeSummary[],
   splitKey: string,
   featureFaces?: ReadonlyMap<NodeId, readonly KernelTaggedFace[]>,
+  profiles?: Readonly<Record<NodeId, KernelProfile2D>>,
 ): { readonly outputs: readonly KernelShapeSummary[]; readonly cached: boolean } {
-  if (feature.tool.kind !== 'body' && !Number.isFinite(feature.tool.offsetMm)) {
+  if (
+    feature.tool.kind !== 'body' &&
+    feature.tool.kind !== 'sketch' &&
+    !Number.isFinite(feature.tool.offsetMm)
+  ) {
     throw new KernelError('invalid-input', 'Split offset must be finite.', feature.id);
   }
   if (feature.tool.kind === 'body' && feature.tool.toolBodyId === feature.bodyId) {
@@ -201,19 +256,26 @@ export function applySolidSplit(
   const pieces =
     feature.tool.kind === 'body'
       ? splitByBodyShape(session, shape, feature, feature.tool.toolBodyId, built)
-      : feature.tool.kind === 'face'
-        ? splitByPlaneOrFace(
+      : feature.tool.kind === 'sketch'
+        ? splitBySketchProfile(
             shape,
-            createTaggedFacePlane(feature, feature.tool, featureFaces),
-            feature.tool.offsetMm,
-            feature.id,
+            source.boundingBoxMm,
+            feature,
+            profiles?.[feature.tool.sketchId],
           )
-        : splitByPlaneOrFace(
-            shape,
-            createBaseSplitPlane(feature.tool.plane),
-            feature.tool.offsetMm,
-            feature.id,
-          );
+        : feature.tool.kind === 'face'
+          ? splitByPlaneOrFace(
+              shape,
+              createTaggedFacePlane(feature, feature.tool, featureFaces),
+              feature.tool.offsetMm,
+              feature.id,
+            )
+          : splitByPlaneOrFace(
+              shape,
+              createBaseSplitPlane(feature.tool.plane),
+              feature.tool.offsetMm,
+              feature.id,
+            );
   const outputs = commitSplitPieces(session, feature, splitKey, pieces.pos, pieces.neg);
   built.splice(targetIndex, 1, ...outputs);
   return { outputs, cached: false };

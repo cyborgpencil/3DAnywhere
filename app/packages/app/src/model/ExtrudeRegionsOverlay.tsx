@@ -4,6 +4,7 @@ import type { ProfileRegion } from '@3da/sketch';
 import { projectSketchToCanvas } from '../sketchProjection';
 import type { ExtrudeRegionPickBinding } from './extrudeRegionPick';
 import type { GhostAxisPickBinding } from './ghostAxisPick';
+import type { GhostCurvePickBinding } from './ghostCurvePick';
 import type { GhostProfilePickBinding } from './ghostProfilePick';
 
 function ringToSvgPath(
@@ -114,13 +115,16 @@ export function ExtrudeRegionsOverlay(props: {
     binding.pickFilter !== 'curves' &&
     binding.pickFilter !== 'faces' &&
     binding.pickFilter !== 'bodies';
-  const showCurves = binding.pickFilter === 'curves' && (binding.curves?.length ?? 0) > 0;
+  const showCurves =
+    binding.pickFilter === 'curves' && !binding.ghostCurves && (binding.curves?.length ?? 0) > 0;
   const ghostSources = binding.ghosts?.sources ?? [];
+  const ghostCurveSources = binding.ghostCurves?.sources ?? [];
   const axisSources = binding.axes?.sources ?? [];
   if (
     (!showRegions || binding.regions.length === 0) &&
     !showCurves &&
     ghostSources.length === 0 &&
+    ghostCurveSources.length === 0 &&
     axisSources.length === 0
   ) {
     return null;
@@ -154,6 +158,9 @@ export function ExtrudeRegionsOverlay(props: {
       ) : null}
       {binding.ghosts ? (
         <GhostProfilePaths ghosts={binding.ghosts} camera={camera} viewport={viewport} />
+      ) : null}
+      {binding.ghostCurves ? (
+        <GhostCurvePaths ghostCurves={binding.ghostCurves} camera={camera} viewport={viewport} />
       ) : null}
       {binding.axes ? (
         <GhostAxisPaths axes={binding.axes} camera={camera} viewport={viewport} />
@@ -192,6 +199,47 @@ function GhostProfilePaths(props: {
               fillRule="evenodd"
               stroke={hovered ? '#2ec4c6' : 'none'}
               strokeWidth={2.4}
+            />
+          );
+        });
+      })}
+    </g>
+  );
+}
+
+function GhostCurvePaths(props: {
+  readonly ghostCurves: GhostCurvePickBinding;
+  readonly camera: CameraState;
+  readonly viewport: { readonly width: number; readonly height: number };
+}): ReactElement {
+  const { ghostCurves, camera, viewport } = props;
+  return (
+    <g data-testid="ghost-curves">
+      {ghostCurves.sources.flatMap((source) => {
+        const project = (pt: Vec2Mm) => projectSketchToCanvas(pt, viewport, camera, source.frame);
+        return source.curves.map((curve) => {
+          const hovered =
+            ghostCurves.hovered?.sketchId === source.sketchId &&
+            ghostCurves.hovered.curveId === curve.id;
+          const d = curve.pointsMm
+            .map((pt, idx) => {
+              const px = project(pt);
+              return `${idx === 0 ? 'M' : 'L'}${px.x.toFixed(1)} ${px.y.toFixed(1)}`;
+            })
+            .join(' ');
+          return (
+            <path
+              key={`${source.sketchId}:${curve.id}`}
+              data-testid="ghost-curve"
+              data-sketch-id={source.sketchId}
+              data-curve-id={curve.id}
+              data-hovered={hovered ? 'true' : 'false'}
+              d={d}
+              fill="none"
+              stroke={hovered ? '#2ec4c6' : '#8b939b'}
+              strokeWidth={hovered ? 3.2 : 2}
+              strokeDasharray="5 4"
+              strokeLinecap="round"
             />
           );
         });

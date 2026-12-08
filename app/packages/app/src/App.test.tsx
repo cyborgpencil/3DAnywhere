@@ -665,6 +665,7 @@ describe('App shell, storage recovery, and update prompt', () => {
     expect(document.activeElement).toBe(findByTestId(h8.rootEl, 'extrude-sketch-select'));
     for (const nextId of [
       'extrude-filter-profiles',
+      'extrude-filter-curves',
       'extrude-distance',
       'extrude-direction-one-side',
       'extrude-direction-both',

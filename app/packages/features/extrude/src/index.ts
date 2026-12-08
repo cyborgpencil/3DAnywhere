@@ -1,4 +1,6 @@
 export {
+  ALL_VISIBLE_SKETCHES_ID,
+  applyAllVisibleExtrudeDrafts,
   applyExtrudeDraft,
   defaultExtrudeDraft,
   findSketchForExtrude,

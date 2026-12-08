@@ -12,11 +12,7 @@ import {
   type SplitDraft,
   type SplitToolKind,
 } from '../../../features/split/src/manifest';
-import {
-  defaultSplitDraft,
-  type SplitBodyOption,
-  type SplitVolumesSummary,
-} from '../../../features/split/src/index';
+import { type SplitBodyOption, type SplitVolumesSummary } from '../../../features/split/src/index';
 import type { BodyMeshView, RebuildController } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
 import type { CustomNumberPadBridge, useNumberPadControls } from '../useSketchNumberPad';
@@ -33,7 +29,9 @@ import {
   canCommitSplit,
   formatSplitHint,
   listSplittableBodies,
+  listSplittableSketches,
   resolveDefaultBodyId,
+  resolveDefaultSplitDraft,
   resolveSplitBodyPick,
   resolveSplitFacePick,
   splitMissesBody,
@@ -283,7 +281,19 @@ function useSplitOpeners(
         return;
       }
       prepareOpen();
-      begin(defaultSplitDraft(bodyId), null);
+      begin(
+        resolveDefaultSplitDraft({
+          doc: deps.doc,
+          defaultBodyId: bodyId,
+          bodies,
+          selectedSolids: deps.selectedSolids,
+          meshes: deps.meshes,
+          lastRebuild: deps.rebuild.getLastResult(),
+          outlinerNodeId: deps.outlinerNodeId,
+          pickedSketchIds: deps.runtime.pickState.getSnapshot().pickedSketchIds,
+        }),
+        null,
+      );
     },
     [begin, bodies, deps, prepareOpen],
   );
@@ -457,6 +467,7 @@ export function useSplitSession(deps: SplitSessionDeps): SplitSession {
     () => listSplittableBodies(deps.doc, deps.meshes),
     [deps.doc, deps.meshes],
   );
+  const sketches = useMemo(() => listSplittableSketches(deps.doc), [deps.doc]);
   const state = useSplitPreviewState(deps, bodies);
   const actions = useSplitActions(deps, bodies, state);
   const onPickHit = useSplitPickHandler(deps, state.draftRef, actions.updateDraft);
@@ -478,6 +489,7 @@ export function useSplitSession(deps: SplitSessionDeps): SplitSession {
       : buildSplitPanelElement({
           draft: state.draft,
           panelBodies,
+          sketches,
           editingFeatureId,
           previewError: state.previewError,
           previewVolumes: state.previewVolumes,

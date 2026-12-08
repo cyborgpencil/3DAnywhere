@@ -233,6 +233,7 @@ export {
 export {
   detectOpenChainPaths,
   detectOpenChainPolylinesMm,
+  detectSketchEdgePaths,
   type OpenChainPathMm,
 } from './loops/openChains';
 export { thickenOpenPolylineMm, polygonAreaMm2 } from './loops/thicken';

@@ -105,3 +105,39 @@ export function detectOpenChainPaths(sketch: SketchNode): readonly OpenChainPath
 export function detectOpenChainPolylinesMm(sketch: SketchNode): readonly (readonly Vec2Mm[])[] {
   return detectOpenChainPaths(sketch).map((c) => c.pointsMm);
 }
+
+/**
+ * Pickable edge/curve paths in a sketch: open chains (`detectOpenChainPaths`) plus each
+ * individual edge belonging to closed loops (`id === entity.id`) so Part Extrude `Edges` can pick
+ * edges from closed or open sketches alike.
+ */
+export function detectSketchEdgePaths(sketch: SketchNode): readonly OpenChainPathMm[] {
+  const openChains = detectOpenChainPaths(sketch);
+  const edges = collectEdges(sketch);
+  const twoCore = pruneToTwoCore(edges);
+  const { closedEdgeIds } = extractPolygonProfiles(twoCore);
+  if (closedEdgeIds.size === 0) return openChains;
+  const closedEdges: OpenChainPathMm[] = [];
+  for (const edge of edges) {
+    if (!closedEdgeIds.has(edge.id) || edge.forwardPoints.length < 2) continue;
+    const built = buildSegmentsFromWalk([
+      {
+        kind: edge.kind,
+        startMm: edge.startMm,
+        endMm: edge.endMm,
+        midMm: edge.arcMidMm,
+        ...(edge.kind === 'spline' ? { pointsMm: edge.forwardPoints } : {}),
+        reversed: false,
+      },
+    ]);
+    if (!built.startMm) continue;
+    closedEdges.push({
+      id: edge.id,
+      pointsMm: edge.forwardPoints,
+      startMm: built.startMm,
+      segmentsMm: built.segmentsMm,
+      entityIds: [edge.id],
+    });
+  }
+  return [...openChains, ...closedEdges];
+}

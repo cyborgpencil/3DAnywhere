@@ -1,9 +1,8 @@
-import type { Feature, NodeId, ProjectDocument, SketchNode } from '@3da/core';
+import type { Feature, NodeId, SketchNode } from '@3da/core';
 import type { ModelSelectionRef } from '@3da/render';
 import {
   buildPickableProfileRegions,
   buildProfileRegions,
-  detectOpenChainPaths,
   detectSketchProfiles,
   type ProfileRegion,
 } from '@3da/sketch';
@@ -14,41 +13,25 @@ import type {
   ExtrudeSketchOption,
 } from '@3da/ui';
 import {
-  countPickedRegionsAndHoles,
   formatSvgExtrudeSubtitle,
+  countPickedRegionsAndHoles,
 } from '../../../features/svg-outputs/src/index';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
 import { frameForSketch } from './buildKernelProfiles';
 import type { ExtrudeRegionPickBinding, OpenCurvePickItem } from './extrudeRegionPick';
+import type { GhostCurvePickBinding } from './ghostCurvePick';
 import { ghostProfileLabel, type GhostProfilePickBinding } from './ghostProfilePick';
 import type { useExtrudeSession } from './useExtrudeSession';
 import type { useModelSubscriptions } from './useModelSubscriptions';
+import {
+  buildExtrudePickedDisplay,
+  buildOpenCurveItems,
+  buildRemoveChipCallback,
+  buildSketchSwitchCallback,
+  listExtrudableSketchOptions,
+} from './extrudeSketchOptions';
 
-/** Lists active-component sketches that contain at least one closed profile or open curve. */
-export function listExtrudableSketchOptions(doc: ProjectDocument): ExtrudeSketchOption[] {
-  const comp = doc.nodes[doc.activeComponentId];
-  if (comp?.kind !== 'component') return [];
-  const options: ExtrudeSketchOption[] = [];
-  for (const id of comp.childIds) {
-    const node = doc.nodes[id];
-    if (node?.kind !== 'sketch') continue;
-    const hasClosed = detectSketchProfiles(node).profiles.length > 0;
-    const hasOpen = detectOpenChainPaths(node).length > 0;
-    if (hasClosed || hasOpen) {
-      options.push({ id: node.id, label: node.name });
-    }
-  }
-  return options;
-}
-
-/** Collects pickable open-chain curves for a sketch with deterministic display labels. */
-export function buildOpenCurveItems(sketch: SketchNode): OpenCurvePickItem[] {
-  return detectOpenChainPaths(sketch).map((chain, idx) => ({
-    id: chain.id,
-    label: `Curve ${String(idx + 1)}`,
-    pointsMm: chain.pointsMm,
-  }));
-}
+export { buildExtrudePickedDisplay, buildOpenCurveItems, listExtrudableSketchOptions };
 
 export function togglePickedId(list: readonly NodeId[], id: NodeId): NodeId[] {
   return list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
@@ -67,83 +50,13 @@ export function filterAvailabilityForExtrude(args: {
     curves:
       args.curveCount === 0
         ? { disabled: true, tooltip: 'Sketch has no open curves' }
-        : { tooltip: 'Pick individual open sketch curves' },
+        : { tooltip: 'Pick individual sketch edges or open curves' },
     faces: !args.hasBody
       ? { disabled: true, tooltip: 'Create or import a body first' }
       : { tooltip: 'Filter selection to body faces' },
     bodies: !args.hasBody
       ? { disabled: true, tooltip: 'Create or import a body first' }
       : { tooltip: 'Filter selection to bodies' },
-  };
-}
-
-function bodyLabelMap(doc: ProjectDocument, features: readonly Feature[]): Map<NodeId, string> {
-  const map = new Map<NodeId, string>();
-  for (const feature of features) {
-    map.set(feature.id, feature.name);
-  }
-  for (const node of Object.values(doc.nodes)) {
-    if (node.kind === 'body' && node.sourceFeatureId) {
-      map.set(node.sourceFeatureId, node.name);
-    }
-  }
-  return map;
-}
-
-export function buildExtrudePickedDisplay(args: {
-  readonly doc: ProjectDocument;
-  readonly features: readonly Feature[];
-  readonly draft: ExtrudeDraft;
-  readonly regions: readonly ProfileRegion[];
-  readonly pickedRegionIds: readonly NodeId[];
-  readonly curves: readonly OpenCurvePickItem[];
-  readonly selectedSolids: readonly ModelSelectionRef[];
-}): {
-  readonly summary: string | undefined;
-  readonly chips: readonly ExtrudePickedChip[] | undefined;
-} {
-  const { doc, features, draft, regions, pickedRegionIds, curves, selectedSolids } = args;
-  const filter = draft.pickFilter ?? 'profiles';
-  if (draft.svgFileName || draft.ghostPick) {
-    return { summary: undefined, chips: undefined };
-  }
-  if (filter === 'curves') {
-    const activeIds =
-      draft.curveIds !== undefined ? draft.curveIds : curves.map((curve) => curve.id);
-    const labelById = new Map(curves.map((curve) => [curve.id, curve.label]));
-    return {
-      summary: `${String(activeIds.length)} of ${String(curves.length)} curves selected`,
-      chips: activeIds.map((id) => ({ id, label: labelById.get(id) ?? id })),
-    };
-  }
-  if (filter === 'bodies') {
-    const labels = bodyLabelMap(doc, features);
-    return {
-      summary: `${String(draft.targetBodyIds.length)} selected`,
-      chips: draft.targetBodyIds.map((id) => ({ id, label: labels.get(id) ?? id })),
-    };
-  }
-  if (filter === 'faces') {
-    const faceHits = selectedSolids.filter((item) => item.kind === 'face');
-    return {
-      summary: `${String(faceHits.length)} face selected`,
-      chips: faceHits.map((face, idx) => ({
-        id: `${face.handleId}:${String(face.faceId ?? idx)}`,
-        label: `Face ${String(idx + 1)}`,
-      })),
-    };
-  }
-  if (draft.regionMode !== 'pick') {
-    return { summary: undefined, chips: undefined };
-  }
-  const regionLabels = new Map<NodeId, string>();
-  regions.forEach((region, idx) => {
-    const suffix = region.depth % 2 === 1 ? ' (hole)' : '';
-    regionLabels.set(region.outer.id, `Profile ${String(idx + 1)}${suffix}`);
-  });
-  return {
-    summary: `${String(pickedRegionIds.length)} of ${String(regions.length)} selected`,
-    chips: pickedRegionIds.map((id) => ({ id, label: regionLabels.get(id) ?? id })),
   };
 }
 
@@ -187,68 +100,15 @@ const NO_REGION_STATE: ExtrudeRegionState = {
 
 type RegionStateDeps = {
   readonly s: ReturnType<typeof useModelSubscriptions>;
-  readonly features: ReturnType<typeof useModelSubscriptions>['features'];
+  readonly features: readonly Feature[];
   readonly extrude: ReturnType<typeof useExtrudeSession>;
   readonly hoveredRegionId: NodeId | null;
   readonly setHoveredRegionId: (id: NodeId | null) => void;
   readonly ghostSketchIds: readonly NodeId[];
   readonly hasBodyExcept: (id: NodeId | null) => boolean;
   readonly ghosts: GhostProfilePickBinding | undefined;
+  readonly ghostCurves?: GhostCurvePickBinding | undefined;
 };
-
-function buildSketchSwitchCallback(
-  s: RegionStateDeps['s'],
-  extrude: RegionStateDeps['extrude'],
-  setHoveredRegionId: (id: NodeId | null) => void,
-  draft: ExtrudeDraft,
-) {
-  const sketchOptions =
-    extrude.editingFeatureId === null && !draft.svgFileName
-      ? listExtrudableSketchOptions(s.doc)
-      : undefined;
-  const onSelectSketch =
-    sketchOptions && sketchOptions.length > 0
-      ? (sketchId: string) => {
-          setHoveredRegionId(null);
-          const nextNode = s.doc.nodes[sketchId];
-          const nextProfiles =
-            nextNode?.kind === 'sketch'
-              ? buildProfileRegions(detectSketchProfiles(nextNode).profiles)
-              : [];
-          extrude.updateDraft({
-            sketchId,
-            regionMode: nextProfiles.length > 0 ? 'all' : undefined,
-            profileIds: nextProfiles.length > 0 ? nextProfiles.map((r) => r.outer.id) : undefined,
-            curveIds: undefined,
-            pickFilter: nextProfiles.length > 0 ? 'profiles' : 'curves',
-            ghostPick: false,
-          });
-        }
-      : undefined;
-  return { sketchOptions, onSelectSketch };
-}
-
-function buildRemoveChipCallback(args: {
-  readonly s: RegionStateDeps['s'];
-  readonly extrude: RegionStateDeps['extrude'];
-  readonly draft: ExtrudeDraft;
-  readonly pickFilter: ExtrudeSelectionFilterKind;
-  readonly activeCurveIds: readonly NodeId[];
-  readonly pickedIds: readonly NodeId[];
-}) {
-  const { s, extrude, draft, pickFilter, activeCurveIds, pickedIds } = args;
-  return (id: string): void => {
-    if (pickFilter === 'curves')
-      extrude.updateDraft({ curveIds: activeCurveIds.filter((c) => c !== id) });
-    else if (pickFilter === 'bodies')
-      extrude.updateDraft({ targetBodyIds: draft.targetBodyIds.filter((b) => b !== id) });
-    else if (pickFilter === 'faces') {
-      s.setSelectedSolids((cur) =>
-        cur.filter((item, idx) => `${item.handleId}:${String(item.faceId ?? idx)}` !== id),
-      );
-    } else extrude.updateDraft({ profileIds: pickedIds.filter((p) => p !== id) });
-  };
-}
 
 function buildFilterAndRegionHandlers(args: {
   readonly deps: RegionStateDeps;
@@ -272,8 +132,14 @@ function buildFilterAndRegionHandlers(args: {
     !draft.svgFileName && !draft.ghostPick
       ? (nextFilter: ExtrudeSelectionFilterKind) => {
           setHoveredRegionId(null);
+          const pickNewEdges =
+            nextFilter === 'curves' &&
+            !draft.allVisibleSketches &&
+            detectedProfiles.length > 0 &&
+            draft.pickFilter !== 'curves';
           extrude.updateDraft({
             pickFilter: nextFilter,
+            ...(pickNewEdges ? { curveIds: draft.curveIds ?? [] } : {}),
             ...(nextFilter === 'profiles' && regionMode === undefined
               ? { regionMode: 'all', profileIds: allIds }
               : {}),
@@ -387,7 +253,8 @@ function createRegionPickBinding(args: {
     activeCurveIds,
     onToggleCurve,
   } = args;
-  const { s, extrude, hoveredRegionId, setHoveredRegionId, ghosts, ghostSketchIds } = deps;
+  const { s, extrude, hoveredRegionId, setHoveredRegionId, ghosts, ghostCurves, ghostSketchIds } =
+    deps;
   return {
     active: regionMode === 'pick' && pickFilter === 'profiles',
     frame: frameForSketch(s.doc, sketch, s.lastResult),
@@ -405,16 +272,42 @@ function createRegionPickBinding(args: {
     onHoverCurve: setHoveredRegionId,
     onToggleCurve,
     suppressOwnRegionsOverlay:
-      !draft.svgFileName && regionMode === 'all' && ghostSketchIds.includes(draft.sketchId),
+      Boolean(draft.allVisibleSketches) ||
+      (!draft.svgFileName && regionMode === 'all' && ghostSketchIds.includes(draft.sketchId)),
     ghosts,
+    ghostCurves,
   };
+}
+
+function hasPickedRegionForDraft(
+  draft: ExtrudeDraft,
+  pickFilter: ExtrudeSelectionFilterKind,
+  regionMode: 'all' | 'pick' | undefined,
+  pickedIds: readonly NodeId[],
+): boolean {
+  if (draft.allVisibleSketches === true) return true;
+  if (pickFilter === 'curves') return draft.curveIds === undefined || draft.curveIds.length > 0;
+  return regionMode !== 'pick' || pickedIds.length > 0;
+}
+
+function resolveExtrudeProfileHint(
+  draft: ExtrudeDraft,
+  ghosts: GhostProfilePickBinding | undefined,
+): string | undefined {
+  const showHint =
+    Boolean(draft.allVisibleSketches) ||
+    Boolean(draft.ghostPick) ||
+    Boolean(
+      ghosts?.sources.some((src) => src.sketchId !== draft.sketchId || src.regions.length > 1),
+    );
+  return showHint ? 'pick a profile' : undefined;
 }
 
 export function buildExtrudeRegionState(deps: RegionStateDeps): ExtrudeRegionState {
   const { s, features, extrude, ghosts } = deps;
   const draft = extrude.draft;
   if (!draft) return NO_REGION_STATE;
-  const profileHint = ghosts || draft.ghostPick ? 'pick a profile' : undefined;
+  const profileHint = resolveExtrudeProfileHint(draft, ghosts);
   const sketch = s.doc.nodes[draft.sketchId];
   if (sketch?.kind !== 'sketch') return { ...NO_REGION_STATE, profileHint };
   const detectedProfiles = detectSketchProfiles(sketch).profiles;
@@ -468,13 +361,13 @@ export function buildExtrudeRegionState(deps: RegionStateDeps): ExtrudeRegionSta
           draft.svgFileName,
         )
       : undefined,
-    regionMode: draft.ghostPick || pickFilter !== 'profiles' ? undefined : regionMode,
+    regionMode:
+      draft.ghostPick || draft.allVisibleSketches || pickFilter !== 'profiles'
+        ? undefined
+        : regionMode,
     onRegionMode: h.onRegionMode,
     regionPick,
-    hasPickedRegion:
-      pickFilter === 'curves'
-        ? draft.curveIds === undefined || draft.curveIds.length > 0
-        : regionMode !== 'pick' || pickedIds.length > 0,
+    hasPickedRegion: hasPickedRegionForDraft(draft, pickFilter, regionMode, pickedIds),
     profileLabel: draft.ghostPick
       ? ghostProfileLabel(sketch.name, pickedIds.length, allIds.length)
       : undefined,

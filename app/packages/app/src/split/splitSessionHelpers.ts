@@ -10,6 +10,8 @@ import {
 } from '@3da/core';
 import type { BoundingBoxMm, RebuildResult } from '@3da/kernel';
 import type { ModelSelectionRef, ToolPreviewTone } from '@3da/render';
+import { detectSketchProfiles } from '@3da/sketch';
+import { isNodeShown } from '../../../features/3d-view/src/outliner';
 import {
   collectHistoryTaggedFaces,
   formatFaceRoleLabel,
@@ -50,16 +52,17 @@ function findBodyDisplayName(doc: ProjectDocument, sourceFeatureId: NodeId): str
   return sourceFeatureId;
 }
 
-/** True when a Face or Body split still needs its 3D pick (or picks the target body itself). */
+/** True when a Face, Sketch, or Body split still needs its pick (or picks the target body itself). */
 export function splitToolIncomplete(draft: SplitDraft): boolean {
   if (draft.toolKind === 'face') return draft.face === null;
+  if (draft.toolKind === 'sketch') return draft.sketchId === null;
   if (draft.toolKind === 'body') {
     return draft.toolBodyId === null || draft.toolBodyId === draft.bodyId;
   }
   return false;
 }
 
-/** Rebuilds the draft of an existing Split row (plane, face, or body) for re-editing. */
+/** Rebuilds the draft of an existing Split row (plane, face, sketch, or body) for re-editing. */
 export function splitDraftFromFeature(
   feature: SplitFeature,
   doc?: ProjectDocument,
@@ -85,6 +88,15 @@ export function splitDraftFromFeature(
       face: { ...tool.face },
       faceLabel: formatFaceRoleLabel(tool.face.role, name, plane ?? undefined),
       offsetMm: tool.offsetMm,
+      keep: feature.keep,
+    };
+  }
+  if (tool.kind === 'sketch') {
+    return {
+      ...base,
+      toolKind: 'sketch',
+      sketchId: tool.sketchId,
+      offsetMm: 0,
       keep: feature.keep,
     };
   }
@@ -118,6 +130,9 @@ export function splitDraftMatchesFeature(draft: SplitDraft, feature: SplitFeatur
       draft.face.role === feature.tool.face.role &&
       Math.abs(draft.offsetMm - feature.tool.offsetMm) < 1e-9
     );
+  }
+  if (feature.tool.kind === 'sketch') {
+    return draft.sketchId === feature.tool.sketchId;
   }
   return draft.toolBodyId === feature.tool.toolBodyId;
 }
@@ -244,6 +259,12 @@ export function formatSplitHint(draft: SplitDraft, doc: ProjectDocument): string
       : 'pick a cutting body';
     return `Split body · Body · ${bodyLabel}`;
   }
+  if (draft.toolKind === 'sketch') {
+    const skName = draft.sketchId
+      ? (doc.nodes[draft.sketchId]?.name ?? draft.sketchId)
+      : 'pick a closed sketch';
+    return `Split body · Sketch · ${skName}`;
+  }
   const sign = draft.offsetMm < 0 ? '−' : '+';
   const mag = formatLength(Math.abs(draft.offsetMm), doc.units.displayUnit, {
     precision: doc.units.precision,
@@ -252,7 +273,8 @@ export function formatSplitHint(draft: SplitDraft, doc: ProjectDocument): string
     const target = draft.faceLabel ?? 'click a planar face';
     return `Split body · Face · ${target} ${sign} ${mag}`;
   }
-  return `Split body · Plane · ${draft.plane} ${sign} ${mag}`;
+  const axisLabel = draft.plane === 'YZ' ? 'Z (YZ)' : draft.plane === 'XZ' ? 'Y (XZ)' : 'X (XY)';
+  return `Split body · Axis · ${axisLabel} ${sign} ${mag}`;
 }
 
 /**
@@ -349,6 +371,75 @@ export type SplitBodyPickResult =
   | { readonly status: 'ok'; readonly toolBodyId: NodeId }
   | { readonly status: 'same-body' }
   | { readonly status: 'none' };
+
+/** Closed sketches in the active component eligible to split a body. */
+export function listSplittableSketches(doc: ProjectDocument): SplitBodyOption[] {
+  const comp = doc.nodes[doc.activeComponentId];
+  if (comp?.kind !== 'component') return [];
+  const out: SplitBodyOption[] = [];
+  for (const id of comp.childIds) {
+    const node = doc.nodes[id];
+    if (node?.kind === 'sketch' && detectSketchProfiles(node).profiles.length > 0) {
+      out.push({ id: node.id, name: node.name });
+    }
+  }
+  return out;
+}
+
+/**
+ * Smart default for `Part > Split` (`spb-05`, `Q-SP12`):
+ * 1) a selected planar face -> `Face` pre-bound to that face;
+ * 2) an Outliner-picked, canvas-picked, or visible closed sketch -> `Sketch`;
+ * 3) otherwise -> `Axis` defaulting to `Z (YZ)`.
+ */
+export function resolveDefaultSplitDraft(args: {
+  readonly doc: ProjectDocument;
+  readonly defaultBodyId: NodeId;
+  readonly bodies: readonly SplittableBody[];
+  readonly selectedSolids: readonly ModelSelectionRef[];
+  readonly meshes: readonly BodyMeshView[];
+  readonly lastRebuild: RebuildResult | null;
+  readonly outlinerNodeId: NodeId | null;
+  readonly pickedSketchIds?: ReadonlySet<NodeId> | undefined;
+}): SplitDraft {
+  const { doc, defaultBodyId, bodies, selectedSolids, meshes, lastRebuild, outlinerNodeId } = args;
+  const faceHit = selectedSolids.find((ref) => ref.kind === 'face' && ref.faceId !== undefined);
+  if (faceHit) {
+    const picked = resolveSplitFacePick(doc, lastRebuild, meshes, faceHit);
+    if (picked.status === 'ok') {
+      const faceSolid = meshes.find((m) => m.handleId === faceHit.handleId)?.featureId ?? null;
+      const otherBody =
+        faceSolid && bodies.length > 1
+          ? (bodies.find((b) => b.id !== faceSolid)?.id ?? defaultBodyId)
+          : defaultBodyId;
+      return {
+        ...defaultSplitDraft(otherBody),
+        toolKind: 'face',
+        face: picked.face,
+        faceLabel: picked.faceLabel,
+        offsetMm: 0,
+      };
+    }
+  }
+  const closedSketches = listSplittableSketches(doc);
+  const closedSet = new Set(closedSketches.map((s) => s.id));
+  const pickedSketch =
+    (outlinerNodeId && closedSet.has(outlinerNodeId) ? outlinerNodeId : null) ??
+    [...(args.pickedSketchIds ?? [])].find((id) => closedSet.has(id)) ??
+    closedSketches
+      .slice()
+      .reverse()
+      .find((sk) => isNodeShown(doc, sk.id))?.id ??
+    null;
+  if (pickedSketch !== null) {
+    return {
+      ...defaultSplitDraft(defaultBodyId),
+      toolKind: 'sketch',
+      sketchId: pickedSketch,
+    };
+  }
+  return defaultSplitDraft(defaultBodyId, 'YZ', 0);
+}
 
 /** Resolves a 3D body hit into a cutting toolBodyId for Split › Body. */
 export function resolveSplitBodyPick(

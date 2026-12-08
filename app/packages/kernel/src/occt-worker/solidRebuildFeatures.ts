@@ -23,9 +23,19 @@ export function replaySolidSplit(
   built: KernelShapeSummary[],
   prevHash: string,
   featureFaces?: ReadonlyMap<NodeId, readonly KernelTaggedFace[]>,
+  profiles?: RebuildRequest['profiles'],
 ): { readonly cacheKey: string; readonly report: FeatureRebuildReport } {
-  const splitKey = `${feature.id}:${hashFeatureInput(feature, undefined, prevHash)}`;
-  const { outputs, cached } = applySolidSplit(session, feature, built, splitKey, featureFaces);
+  const splitProfile =
+    feature.tool.kind === 'sketch' ? profiles?.[feature.tool.sketchId] : undefined;
+  const splitKey = `${feature.id}:${hashFeatureInput(feature, splitProfile, prevHash)}`;
+  const { outputs, cached } = applySolidSplit(
+    session,
+    feature,
+    built,
+    splitKey,
+    featureFaces,
+    profiles,
+  );
   return {
     cacheKey: splitKey,
     report: {

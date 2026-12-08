@@ -349,6 +349,34 @@ function validateExtrudeOrCutFeature(feature: Record<string, unknown>): void {
   }
 }
 
+function validateSplitFeature(feature: Record<string, unknown>): void {
+  const keepOk = feature.keep === 'both' || feature.keep === 'a' || feature.keep === 'b';
+  const tool = isRecord(feature.tool) ? feature.tool : null;
+  if (!isNonEmptyString(feature.bodyId) || !keepOk || tool === null) {
+    throw new ImportSafetyError('corrupt', 'Split feature has invalid parameters.');
+  }
+  const kind = tool.kind;
+  const ok =
+    (kind === 'plane' &&
+      (tool.plane === 'XY' || tool.plane === 'XZ' || tool.plane === 'YZ') &&
+      typeof tool.offsetMm === 'number' &&
+      Number.isFinite(tool.offsetMm)) ||
+    (kind === 'face' &&
+      isRecord(tool.face) &&
+      tool.face.kind === 'face' &&
+      isNonEmptyString(tool.face.featureId) &&
+      isNonEmptyString(tool.face.role) &&
+      typeof tool.offsetMm === 'number' &&
+      Number.isFinite(tool.offsetMm)) ||
+    (kind === 'body' && isNonEmptyString(tool.toolBodyId)) ||
+    (kind === 'sketch' &&
+      isNonEmptyString(tool.sketchId) &&
+      (tool.profileIds === undefined || isStringArray(tool.profileIds)));
+  if (!ok) {
+    throw new ImportSafetyError('corrupt', 'Split feature tool is malformed.');
+  }
+}
+
 function validateMoveFeature(feature: Record<string, unknown>): void {
   if (feature.rotationDeg === undefined) return;
   const r = feature.rotationDeg;
@@ -388,6 +416,7 @@ export function validateDocumentFeatures(document: ProjectDocument): void {
       if (feature.kind === 'revolve') validateRevolveFeature(feature);
       if (feature.kind === 'extrude' || feature.kind === 'cut')
         validateExtrudeOrCutFeature(feature);
+      if (feature.kind === 'split') validateSplitFeature(feature);
       if (feature.kind === 'move') validateMoveFeature(feature);
     }
   }
