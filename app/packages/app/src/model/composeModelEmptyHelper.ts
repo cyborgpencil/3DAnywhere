@@ -22,6 +22,7 @@ export type PartEmptyAndSettingsOptions = {
   readonly solidToolsOpen?: boolean | undefined;
   readonly partMoreItems?: readonly RailFlyoutItem[] | undefined;
   readonly newSketchPick?: SelectLayerOptions['newSketchPick'];
+  readonly paintRadiusPx?: number | undefined;
 };
 
 /** Builds Extrude, Revolve, and Move custom NumberPad bridges for the active model workspace. */
@@ -58,6 +59,7 @@ export function buildModelNumberPadBridges(
       getUnits: () => runtime.store.getDocument().units,
       updateDraft: modelUi.hole.updateDraft,
       updatePointCoord: modelUi.hole.updatePointCoord,
+      updateReferenceOffset: modelUi.hole.updateReferenceOffset,
     }),
     createFilletNumberPadBridge({
       isOpen: () => modelUi.fillet.draft !== null,

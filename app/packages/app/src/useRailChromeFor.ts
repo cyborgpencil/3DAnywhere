@@ -54,6 +54,7 @@ export function useRailChromeFor(
     readonly camOverlay?: CamOverlaySpec | null | undefined;
     readonly sketchOnFace: ReturnType<typeof useSketchOnFace>;
     readonly movePreview: MoveSession['preview'];
+    readonly sketchMoveGizmo?: MoveSession['sketchGizmo'] | undefined;
     readonly construct?: ReturnType<typeof useConstructSession> | undefined;
     readonly showLockedViewGrid?: boolean | undefined;
   },
@@ -63,8 +64,7 @@ export function useRailChromeFor(
   const activeFeatureSketchIds = [modelUi.draft?.sketchId, modelUi.revolveDraft?.sketchId].filter(
     (id): id is string => Boolean(id),
   );
-  const showGrid =
-    rt.lockedFace !== null && Boolean(deps.showLockedViewGrid) && rt.snapSettings.showGrid;
+  const showGrid = rt.snapSettings.showGrid;
   const extra = constructChromeProps(runtime, rt, modelUi, ui.setOpenMenu, deps.construct);
   return useRailAndViewChrome({
     runtime,
@@ -84,7 +84,9 @@ export function useRailChromeFor(
     selectMode: modelUi.selectMode,
     xray: modelUi.xray,
     showGrid,
-    moveGizmo: modelUi.moveGizmo.renderState,
+    moveGizmo:
+      modelUi.moveGizmo.renderState ??
+      (deps.sketchMoveGizmo?.open ? deps.sketchMoveGizmo.renderState : null),
     extrudeOpen: modelUi.extrudeOpen || modelUi.revolveOpen || modelUi.holeOpen,
     booleanOpen: modelUi.booleanSession.open || modelUi.fillet.draft !== null,
     outlinerSelectedNodeId: outliner.selectedNodeId,

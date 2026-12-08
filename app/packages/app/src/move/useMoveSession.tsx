@@ -7,8 +7,16 @@ import {
   useSyncExternalStore,
   type ReactElement,
 } from 'react';
-import { isZeroVec3Deg, type NodeId, type ProjectDocument, type ToolEvent } from '@3da/core';
-import type { WorldSolidMesh } from '@3da/render';
+import {
+  isZeroVec3Deg,
+  type CameraState,
+  type NodeId,
+  type ProjectDocument,
+  type ToolEvent,
+  type Vec2Mm,
+} from '@3da/core';
+import type { MoveGizmoRenderState, WorldSolidMesh } from '@3da/render';
+import { computeSketchMovePivot, resolveMoveSolidRefs } from '../model/moveGizmoPivot';
 import {
   describeMoveSelection,
   isEmptyMoveSelection,
@@ -25,12 +33,21 @@ import { renderMovePanel } from './renderMovePanel';
 import { draftRotationDeg, ZERO_DRAFT, useMoveDraft, type MoveDraft } from './useMoveDraft';
 import { useMoveEntityPicks } from './useMoveEntityPicks';
 
+export type SketchMoveGizmoState = {
+  readonly open: boolean;
+  readonly planePivotMm: Vec2Mm;
+  readonly camera: CameraState;
+  readonly renderState: MoveGizmoRenderState;
+};
+
 export type MoveSession = {
   readonly open: boolean;
   readonly canApply: boolean;
   readonly draft: MoveDraft | null;
   readonly preview: MovePreview | null;
   readonly previewBlockerIds: readonly NodeId[];
+  readonly sketchGizmo: SketchMoveGizmoState | null;
+  readonly partSolidHandles: readonly string[];
   readonly start: () => void;
   readonly updateDraft: (patch: Partial<MoveDraft>) => void;
   /** Closes the card; true when it was open (so Esc knows it was handled). */
@@ -368,6 +385,54 @@ function useMoveSelectionBridge(
   return { ...draftState, picks, selection, selectionRef };
 }
 
+function useSketchMoveDerived(
+  deps: UseMoveSessionDeps,
+  opts: {
+    readonly open: boolean;
+    readonly inSketch: boolean;
+    readonly planeUnlocked: boolean;
+    readonly doc: ProjectDocument;
+    readonly draft: MoveDraft;
+    readonly entityIds: readonly string[] | null;
+  },
+) {
+  const { open, inSketch, planeUnlocked, doc, draft, entityIds } = opts;
+  const partSolidHandles = useMemo(
+    () =>
+      !inSketch
+        ? resolveMoveSolidRefs(
+            doc,
+            deps.solids,
+            deps.selectedSolids.map((item) => ({ kind: 'body' as const, handleId: item.handleId })),
+            deps.outlinerNodeId,
+            deps.timelineFeatureId,
+          ).map((r) => r.handleId)
+        : NO_IDS,
+    [deps.outlinerNodeId, deps.selectedSolids, deps.solids, deps.timelineFeatureId, doc, inSketch],
+  );
+  const sketchGizmo = useMemo<SketchMoveGizmoState | null>(() => {
+    if (!open || !inSketch) return null;
+    const pivot = computeSketchMovePivot(doc, entityIds);
+    if (!pivot) return null;
+    return {
+      open: true,
+      planePivotMm: pivot.planePivotMm,
+      camera: deps.runtime.store.getCamera(),
+      renderState: {
+        pivotMm: pivot.worldPivotMm,
+        deltaMm: { x: draft.x, y: draft.y, z: draft.z },
+        rotationDeg: { x: draft.rx ?? 0, y: draft.ry ?? 0, z: draft.rz ?? 0 },
+        zLocked: !planeUnlocked,
+        movingHandleIds: [],
+        hoveredHandle: null,
+        activeHandle: null,
+        snapStepMm: null,
+      },
+    };
+  }, [deps.runtime.store, doc, draft, entityIds, inSketch, open, planeUnlocked]);
+  return { partSolidHandles, sketchGizmo };
+}
+
 /**
  * The one Move tool for every object type. `G` and the right-rail Move start it for the current
  * selection; the card takes X / Y / Z and optional rotation + whole-sketch `Unlock plane (Z)`.
@@ -415,6 +480,14 @@ export function useMoveSession(deps: UseMoveSessionDeps): MoveSession {
     modForPreview,
   );
   const pickedIds = open && inSketch ? picks.entityIds : NO_IDS;
+  const { partSolidHandles, sketchGizmo } = useSketchMoveDerived(deps, {
+    open,
+    inSketch,
+    planeUnlocked,
+    doc,
+    draft,
+    entityIds: selection.entities?.entityIds ?? null,
+  });
   const updateDraft = useCallback(
     (patch: Partial<MoveDraft>) => {
       if (!openRef.current) return;
@@ -429,6 +502,8 @@ export function useMoveSession(deps: UseMoveSessionDeps): MoveSession {
     draft: open ? draft : null,
     preview: open ? derived.cardPreview.preview : null,
     previewBlockerIds: open ? derived.cardPreview.blockerIds : NO_IDS,
+    sketchGizmo,
+    partSolidHandles,
     start,
     updateDraft,
     cancel,

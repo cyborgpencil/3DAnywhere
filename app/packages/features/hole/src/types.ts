@@ -6,6 +6,19 @@ export type HoleFacePlane = {
   readonly xAxis: Vec3;
 };
 
+export type HoleReferenceKind = 'edge' | 'node' | 'object' | 'outliner';
+
+export type HoleReferenceSpec = {
+  readonly kind: HoleReferenceKind;
+  readonly id: string;
+  readonly label: string;
+  readonly anchorWorldMm: Vec3Mm;
+  readonly endWorldMm?: Vec3Mm | undefined;
+  readonly anchor2dMm: Vec2Mm;
+  readonly end2dMm?: Vec2Mm | undefined;
+  readonly normalSign?: 1 | -1 | undefined;
+};
+
 export type HoleDraft = {
   readonly face: FacePlaneSource | null;
   readonly targetBodyId: NodeId | null;
@@ -20,6 +33,10 @@ export type HoleDraft = {
   readonly counterboreDepthMm: number;
   readonly countersinkDiameterMm: number;
   readonly countersinkAngleDeg: number;
+  readonly reference?: HoleReferenceSpec | null | undefined;
+  readonly referencePicking?: boolean | undefined;
+  readonly referenceOffsetMm?: number | undefined;
+  readonly referenceOffsetYMm?: number | undefined;
 };
 
 export type HoleFieldKey =
@@ -30,7 +47,9 @@ export type HoleFieldKey =
   | 'hole-cs-diameter'
   | 'hole-cs-angle'
   | 'hole-pt-x'
-  | 'hole-pt-y';
+  | 'hole-pt-y'
+  | 'hole-ref-offset'
+  | 'hole-ref-offset-y';
 
 export type HoleValidationResult =
   { readonly ok: true } | { readonly ok: false; readonly reason: string };

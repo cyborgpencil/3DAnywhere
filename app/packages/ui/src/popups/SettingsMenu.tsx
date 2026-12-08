@@ -1,11 +1,12 @@
 import { useRef, type ReactElement } from 'react';
+import { UiIcon } from '../components/Icons';
 import {
   DEFAULT_MENU_TRANSPARENCY,
   MAX_MENU_TRANSPARENCY,
   MIN_MENU_TRANSPARENCY,
   clampMenuTransparency,
 } from '../shell/menuTransparency';
-import { handleMenuKeyDown, useDialogAutoFocus } from './dialogHooks';
+import { handleMenuKeyDown, useDialogAutoFocus, useOutsideClickClose } from './dialogHooks';
 import { MenuActionItem, type FileActionsMenuProps } from './fileMenuTypes';
 import { SvgMenuItems } from './SvgMenuItems';
 import './popups.css';
@@ -13,48 +14,87 @@ import './popups.css';
 export type SettingsMenuProps = FileActionsMenuProps & {
   readonly menuTransparency?: number | undefined;
   readonly onChangeMenuTransparency?: ((percent: number) => void) | undefined;
+  readonly onClose?: (() => void) | undefined;
 };
 
-function ProjectMenuItems(props: FileActionsMenuProps): ReactElement {
+function closeThen(onClose: (() => void) | undefined, fn: (() => void) | undefined) {
+  if (!fn) return undefined;
+  return () => {
+    onClose?.();
+    fn();
+  };
+}
+
+function ProjectMenuItems(
+  props: FileActionsMenuProps & { readonly onClose?: (() => void) | undefined },
+): ReactElement {
+  const c = props.onClose;
   return (
     <>
       <div className="morem__hd">PROJECT</div>
       <MenuActionItem
         testId="settings-new-project"
         label="New project"
-        onClick={props.onNewProject}
+        onClick={closeThen(c, props.onNewProject)}
       />
-      <MenuActionItem testId="settings-open" label="Open / Import…" onClick={props.onOpenImport} />
-      <MenuActionItem testId="settings-rename" label="Rename…" onClick={props.onRenameProject} />
+      <MenuActionItem
+        testId="settings-open"
+        label="Open / Import…"
+        onClick={closeThen(c, props.onOpenImport)}
+      />
+      <MenuActionItem
+        testId="settings-rename"
+        label="Rename…"
+        onClick={closeThen(c, props.onRenameProject)}
+      />
       <MenuActionItem
         testId="settings-duplicate"
         label="Duplicate"
-        onClick={props.onDuplicateProject}
+        onClick={closeThen(c, props.onDuplicateProject)}
       />
-      <MenuActionItem testId="settings-delete" label="Delete…" onClick={props.onDeleteProject} />
+      <MenuActionItem
+        testId="settings-delete"
+        label="Delete…"
+        onClick={closeThen(c, props.onDeleteProject)}
+      />
       <MenuActionItem
         testId="settings-export-3da"
         label="Export .3da"
-        onClick={props.onExportProject}
+        onClick={closeThen(c, props.onExportProject)}
       />
       <MenuActionItem
         testId="settings-share-3da"
         label="Share .3da"
-        onClick={props.onShareProject}
+        onClick={closeThen(c, props.onShareProject)}
       />
-      <MenuActionItem testId="settings-export-stl" label="Export STL" onClick={props.onExportStl} />
-      <MenuActionItem testId="settings-export-3mf" label="Export 3MF" onClick={props.onExport3mf} />
+      <MenuActionItem
+        testId="settings-export-stl"
+        label="Export STL"
+        onClick={closeThen(c, props.onExportStl)}
+      />
+      <MenuActionItem
+        testId="settings-export-3mf"
+        label="Export 3MF"
+        onClick={closeThen(c, props.onExport3mf)}
+      />
       <MenuActionItem
         testId="settings-export-step"
         label="Export STEP"
-        onClick={props.onExportStep}
+        onClick={closeThen(c, props.onExportStep)}
       />
-      <SvgMenuItems menu="settings" onImport={props.onImportSvg} onExport={props.onExportSvg} />
+      <SvgMenuItems
+        menu="settings"
+        onImport={closeThen(c, props.onImportSvg)}
+        onExport={closeThen(c, props.onExportSvg)}
+      />
     </>
   );
 }
 
-function RecentAndSnapshotsSections(props: FileActionsMenuProps): ReactElement {
+function RecentAndSnapshotsSections(
+  props: FileActionsMenuProps & { readonly onClose?: (() => void) | undefined },
+): ReactElement {
+  const c = props.onClose;
   return (
     <>
       {(props.recentProjects ?? []).length > 0 ? <div className="morem__hd">RECENT</div> : null}
@@ -64,6 +104,7 @@ function RecentAndSnapshotsSections(props: FileActionsMenuProps): ReactElement {
           testId={`settings-recent-${project.id}`}
           label={project.name}
           onClick={() => {
+            c?.();
             props.onOpenRecent?.(project.id);
           }}
         />
@@ -75,6 +116,7 @@ function RecentAndSnapshotsSections(props: FileActionsMenuProps): ReactElement {
           testId={`settings-snapshot-${snapshot.id}`}
           label={snapshot.label}
           onClick={() => {
+            c?.();
             props.onRestoreSnapshot?.(snapshot.id);
           }}
         />
@@ -134,14 +176,43 @@ function SettingsAppearanceRow({
 }
 
 /** Settings menu opened from the bottom-right rail button. */
+function SettingsMenuHeader({
+  onClose,
+}: {
+  readonly onClose?: (() => void) | undefined;
+}): ReactElement {
+  return (
+    <div className="morem__hd-row">
+      <div className="morem__hd">SETTINGS</div>
+      {onClose ? (
+        <button
+          type="button"
+          className="morem__close"
+          aria-label="Close Settings menu"
+          data-tooltip="Close (Esc)"
+          onPointerDown={(e) => {
+            e.preventDefault();
+          }}
+          onClick={onClose}
+          data-testid="settings-menu-close"
+        >
+          <UiIcon name="x" size={13} />
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 export function SettingsMenu({
   appVersion = '0.0.0',
   menuTransparency,
   onChangeMenuTransparency,
+  onClose,
   ...props
 }: SettingsMenuProps): ReactElement {
   const menuRef = useRef<HTMLElement>(null);
   useDialogAutoFocus(menuRef);
+  useOutsideClickClose(menuRef, true, onClose, ['rail-settings']);
   return (
     <section
       ref={menuRef}
@@ -151,11 +222,12 @@ export function SettingsMenu({
       aria-label="Settings"
       data-testid="settings-menu"
       onKeyDown={(e) => {
-        handleMenuKeyDown(e, menuRef.current);
+        handleMenuKeyDown(e, menuRef.current, onClose);
       }}
     >
-      <ProjectMenuItems {...props} />
-      <RecentAndSnapshotsSections {...props} />
+      <SettingsMenuHeader onClose={onClose} />
+      <ProjectMenuItems {...props} onClose={onClose} />
+      <RecentAndSnapshotsSections {...props} onClose={onClose} />
       {props.onToggleUnits ? (
         <MenuActionItem
           testId="settings-units"
@@ -169,9 +241,9 @@ export function SettingsMenu({
       {props.onToggleLockedViewGrid ? (
         <MenuActionItem
           testId="settings-locked-view-grid"
-          label="Show locked-view grid"
+          label="Show grid"
           tag={props.showLockedViewGrid ? 'ON' : 'OFF'}
-          tooltip="Show background grid only while a view is locked (default Off)"
+          tooltip="Toggle ground and sketch grid (Shift+G)"
           onClick={props.onToggleLockedViewGrid}
         />
       ) : null}
@@ -181,21 +253,21 @@ export function SettingsMenu({
         label="Command search"
         tag="Ctrl+K"
         tooltip="Command search (Ctrl+K)"
-        onClick={props.onCommandSearch}
+        onClick={closeThen(onClose, props.onCommandSearch)}
       />
       {props.onDiagnostics ? (
         <MenuActionItem
           testId="settings-diagnostics"
           label="Diagnostics…"
           tooltip="Local diagnostics log and canvas-only screenshot"
-          onClick={props.onDiagnostics}
+          onClick={closeThen(onClose, props.onDiagnostics)}
         />
       ) : null}
       <MenuActionItem
         testId="settings-about"
         label="About"
         tag={`v${appVersion}`}
-        onClick={props.onAbout}
+        onClick={closeThen(onClose, props.onAbout)}
       />
     </section>
   );

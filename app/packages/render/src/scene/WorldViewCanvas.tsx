@@ -96,8 +96,10 @@ function worldCanvasDataAttrs(props: WorldViewCanvasProps, previewExtent: string
     'data-hover-kind': props.hoveredSolids?.[0]?.kind ?? '',
     'data-selected-count': props.selectedSolids?.length ?? 0,
     'data-cam-stock': props.camOverlay?.stock ? 'true' : 'false',
+    'data-cam-machine': props.camOverlay?.machine ? 'true' : 'false',
     'data-cam-segments': props.camOverlay?.segments?.length ?? 0,
     'data-cam-sim-mesh': props.camOverlay?.stockMesh ? 'true' : 'false',
+    'data-grid-visible': props.showGrid !== false ? 'true' : 'false',
   };
 }
 

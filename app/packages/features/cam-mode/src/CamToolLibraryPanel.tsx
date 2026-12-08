@@ -85,9 +85,6 @@ export function CamToolLibraryPanel(props: {
         });
       }}
     >
-      <div className="cam-card__hd">
-        <h2 className="cam-card__title">Tool Library</h2>
-      </div>
       <div className="cam-tool-list" role="listbox" aria-label="Cutter list">
         {props.tools.map((t) => (
           <button

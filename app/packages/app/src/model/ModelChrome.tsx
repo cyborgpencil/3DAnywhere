@@ -6,9 +6,12 @@ import type {
   ModelSelectMode,
   MoveFieldKey,
   NumberPadKey,
+  SelectModifierOp,
+  SelectToolKind,
   SelectionBarMode,
   SelectionFilterState,
 } from '@3da/ui';
+import { buildModelRegionPickHandlers } from './modelRegionHandlers';
 import type { ReactElement } from 'react';
 export { HolePanelChrome } from '../hole/HolePanelChrome';
 export { FilletPanelChrome } from '../fillet/FilletPanelChrome';
@@ -72,6 +75,9 @@ type ModelSelectChromeProps = {
   readonly isTouch?: (() => boolean) | undefined;
   readonly selectEnabled: boolean;
   readonly suppressed?: boolean | undefined;
+  readonly selectToolKind?: SelectToolKind | undefined;
+  readonly selectModifierOp?: SelectModifierOp | undefined;
+  readonly paintRadiusPx?: number | undefined;
   readonly multi: boolean;
   readonly camera: CameraState;
   readonly viewport: { readonly width: number; readonly height: number };
@@ -251,33 +257,6 @@ function handleTapPick(
   }
 }
 
-function handleBoxPick(
-  props: ModelSelectChromeProps,
-  box: { readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number },
-  mode: ModelSelectMode,
-): void {
-  if (props.filletActive || props.measureActive || props.extrudeRegionPick?.active) return;
-  const apply = (mod: WorldViewModule): void => {
-    props.onSelectHits(
-      mod.boxSelectWorldSolids({
-        camera: props.camera,
-        viewport: props.viewport,
-        box,
-        solids: props.solids,
-        filters: props.filters,
-      }),
-      mode,
-      true,
-    );
-  };
-  const mod = getLoadedWorldView();
-  if (mod) {
-    apply(mod);
-  } else {
-    void loadWorldView().then(apply, () => undefined);
-  }
-}
-
 function handleDoubleClickPick(
   props: ModelSelectChromeProps,
   point: { readonly x: number; readonly y: number },
@@ -378,6 +357,63 @@ function renderMoveGizmoOverlay(
   );
 }
 
+function renderInteractiveSelectSurface(
+  props: ModelSelectChromeProps,
+  handle: ReactElement,
+): ReactElement {
+  const regionHandlers = buildModelRegionPickHandlers({
+    camera: props.camera,
+    viewport: props.viewport,
+    solids: props.solids,
+    filters: props.filters,
+    filletActive: props.filletActive,
+    measureActive: props.measureActive,
+    extrudeRegionActive: props.extrudeRegionPick?.active,
+    onSelectHits: props.onSelectHits,
+  });
+  return (
+    <>
+      <LazyModelSelectLayer
+        enabled={
+          props.selectEnabled || Boolean(props.measureActive) || Boolean(props.newSketchPick)
+        }
+        suppressed={props.suppressed}
+        selectToolKind={props.selectToolKind}
+        selectModifierOp={props.selectModifierOp}
+        paintRadiusPx={props.paintRadiusPx}
+        multi={props.multi}
+        onHover={(point, source) => {
+          handleHoverPick(props, point, source);
+        }}
+        isTouch={props.isTouch}
+        onHoverEnd={() => {
+          props.extrudeRegionPick?.onHoverRegion(null);
+          props.onMeasureHover?.(null);
+          props.onHoverHit?.(null);
+          props.pick?.store.setHoverSketch(null);
+          props.pick?.store.setChip(null);
+        }}
+        onTap={(point, mode) => {
+          handleTapPick(props, point, mode);
+        }}
+        onBox={regionHandlers.onBox}
+        onCircle={regionHandlers.onCircle}
+        onLasso={regionHandlers.onLasso}
+        onPaintStroke={regionHandlers.onPaintStroke}
+        onDoubleClick={
+          props.onDoubleClickBody
+            ? (point) => {
+                handleDoubleClickPick(props, point);
+              }
+            : undefined
+        }
+      />
+      {filletOverlayFor(props)}
+      {handle}
+    </>
+  );
+}
+
 export function ModelSelectChrome(props: ModelSelectChromeProps): ReactElement | null {
   const move = props.moveGizmo;
   if (move?.open) {
@@ -412,43 +448,7 @@ export function ModelSelectChrome(props: ModelSelectChromeProps): ReactElement |
   if (!props.selectEnabled && !props.measureActive && !props.newSketchPick) {
     return handle;
   }
-  return (
-    <>
-      <LazyModelSelectLayer
-        enabled={
-          props.selectEnabled || Boolean(props.measureActive) || Boolean(props.newSketchPick)
-        }
-        suppressed={props.suppressed}
-        multi={props.multi}
-        onHover={(point, source) => {
-          handleHoverPick(props, point, source);
-        }}
-        isTouch={props.isTouch}
-        onHoverEnd={() => {
-          props.extrudeRegionPick?.onHoverRegion(null);
-          props.onMeasureHover?.(null);
-          props.onHoverHit?.(null);
-          props.pick?.store.setHoverSketch(null);
-          props.pick?.store.setChip(null);
-        }}
-        onTap={(point, mode) => {
-          handleTapPick(props, point, mode);
-        }}
-        onBox={(box, mode) => {
-          handleBoxPick(props, box, mode);
-        }}
-        onDoubleClick={
-          props.onDoubleClickBody
-            ? (point) => {
-                handleDoubleClickPick(props, point);
-              }
-            : undefined
-        }
-      />
-      {filletOverlayFor(props)}
-      {handle}
-    </>
-  );
+  return renderInteractiveSelectSurface(props, handle);
 }
 
 export function MovePanelChrome(props: {

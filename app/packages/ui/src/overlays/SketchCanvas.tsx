@@ -388,6 +388,7 @@ export function SketchCanvas({
       height={height}
       viewBox={`0 0 ${String(width)} ${String(height)}`}
       data-testid="sketch-svg"
+      data-grid-visible={scene.gridLines.length > 0 ? 'true' : 'false'}
       aria-hidden={!visible}
     >
       <defs>

@@ -10,8 +10,23 @@ export {
 export { RailButton, type RailButtonProps } from './RailButton';
 export { RailFlyout, type RailFlyoutItem, type RailFlyoutProps } from './RailFlyout';
 export { RailPullTabs, type RailPullTabsProps } from './RailPullTabs';
-export { RailSliders, type RailSlidersProps } from './RailSliders';
+export { RailSliders, type RailSlidersProps, type RightSliderBinding } from './RailSliders';
 export { RightRail, type RightRailProps } from './RightRail';
+export {
+  SelectShapesOverlay,
+  type OverlayBoxPx,
+  type OverlayCirclePx,
+  type OverlayPointPx,
+  type SelectShapesOverlayProps,
+} from './SelectShapesOverlay';
+export {
+  SelectToolPopup,
+  SELECT_MODIFIER_ITEMS,
+  SELECT_TOOL_ITEMS,
+  type SelectModifierOp,
+  type SelectToolKind,
+  type SelectToolPopupProps,
+} from './SelectToolPopup';
 export {
   StatusPill,
   type ActiveSessionPill,

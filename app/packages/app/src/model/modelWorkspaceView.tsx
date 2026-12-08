@@ -292,6 +292,9 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
       <ModelSelectChrome
         selectEnabled={v.selectEnabled}
         suppressed={options?.suppressed ?? false}
+        selectToolKind={options?.selectToolKind}
+        selectModifierOp={options?.selectModifierOp}
+        paintRadiusPx={options?.paintRadiusPx}
         pick={options?.pick}
         isTouch={options?.isTouch}
         measureActive={options?.measureActive}

@@ -63,7 +63,8 @@ export function createPickStore(): PickStore {
     },
     pickSketch: (id, mode) => {
       const picked = new Set(mode === 'replace' ? [] : state.pickedSketchIds);
-      if (mode !== 'replace' && picked.has(id)) picked.delete(id);
+      if (mode === 'subtract') picked.delete(id);
+      else if (mode !== 'replace' && picked.has(id)) picked.delete(id);
       else picked.add(id);
       emit({ ...state, pickedSketchIds: picked });
     },

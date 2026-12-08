@@ -22,6 +22,9 @@ import type {
   ModeOption,
   RailFlyoutItem,
   RailToolItem,
+  RightSliderBinding,
+  SelectModifierOp,
+  SelectToolKind,
   ToastMessage,
 } from '../rails';
 import type { ViewCubeFace } from '../view-cube';
@@ -231,6 +234,11 @@ export type SketchScreenProps = Omit<
   readonly splineActive?: boolean | undefined;
   readonly splineHint?: string | undefined;
   readonly ellipseHint?: string | undefined;
+  readonly selectToolKind?: SelectToolKind | undefined;
+  readonly selectModifierOp?: SelectModifierOp | undefined;
+  readonly onChangeSelectToolKind?: ((kind: SelectToolKind) => void) | undefined;
+  readonly onChangeSelectModifierOp?: ((op: SelectModifierOp) => void) | undefined;
+  readonly rightSlider?: RightSliderBinding | null | undefined;
   readonly moveUi?: MoveUiChromeState | undefined;
   readonly commandSearch?: CommandSearchProps | undefined;
   readonly onOpenCanvasField: (key: string) => void;

@@ -161,6 +161,38 @@ describe('cam-mode drop-cutter, slicing, post, and compute job', () => {
     expect(nc).toContain('M30');
   });
 
+  it('uses no-heading styled buttons in CAM panels', async () => {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { CamRoughingPanel } = await import('./CamRoughingPanel');
+    const html = renderToStaticMarkup(
+      createElement(CamRoughingPanel, {
+        draft: {
+          kind: 'pocket-roughing',
+          toolId: 'tool-flat-6',
+          stepoverMm: 2.4,
+          stepdownMm: 1.5,
+          stockToLeaveMm: 0.3,
+          climb: true,
+          rampLeadIn: true,
+        },
+        tools: DEFAULT_CAM_TOOLS,
+        busy: false,
+        result: null,
+        ncText: null,
+        onChange: () => undefined,
+        onGenerate: () => undefined,
+        onExportNc: () => undefined,
+        onClose: () => undefined,
+      }),
+    );
+    expect(html).not.toContain('<h2');
+    expect(html).toContain('dlg-btns');
+    expect(html).toContain('dlg-btn--no');
+    expect(html).toContain('cam-btn--sec');
+    expect(html).toContain('dlg-btn--ok');
+  });
+
   it('runs cam:finishing compute job with progress and honors cancellation', async () => {
     const mesh = makeBoxMesh(12, 12, 6);
     const stock = computeStockBox(computeBodiesBoundsMm([mesh]), DEFAULT_CAM_SETUP);

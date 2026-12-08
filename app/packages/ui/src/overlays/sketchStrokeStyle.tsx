@@ -102,8 +102,8 @@ export function renderSketchGridAndAxes(
             y1={0}
             x2={line.posPx}
             y2={height}
-            stroke={line.major ? '#3b4148' : '#272b30'}
-            strokeWidth={line.major ? 1.1 : line.mid ? 0.7 : 0.35}
+            stroke={line.major ? '#5d6a76' : '#3d454e'}
+            strokeWidth={line.major ? 1.15 : line.mid ? 0.75 : 0.4}
           />
         ) : (
           <line
@@ -112,8 +112,8 @@ export function renderSketchGridAndAxes(
             y1={line.posPx}
             x2={width}
             y2={line.posPx}
-            stroke={line.major ? '#3b4148' : '#272b30'}
-            strokeWidth={line.major ? 1.1 : line.mid ? 0.7 : 0.35}
+            stroke={line.major ? '#5d6a76' : '#3d454e'}
+            strokeWidth={line.major ? 1.15 : line.mid ? 0.75 : 0.4}
           />
         ),
       )}

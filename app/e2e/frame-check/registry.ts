@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { HarnessClient, InputDriver } from '../drivers/index.ts';
-import { runDesk01Scenario } from './scenarios/desktop.ts';
+import { runDesk01Scenario, runSpb07GridScenario } from './scenarios/desktop.ts';
 import {
   runDesktopExtras02Scenario,
   runDesktopExtras03Scenario,
@@ -24,6 +24,7 @@ import { runSketchTools04OffsetScenario } from './scenarios/sketchTools.ts';
 import {
   runMoveGizmo01DragAxisSnapScenario,
   runMoveGizmo02PlaneNumericScenario,
+  runSpb06MoveWidgetScenario,
   runViewCube01RotateLockScenario,
   runViewSync01PerspScenario,
   runViewSync02OrthoScenario,
@@ -54,6 +55,18 @@ export const FRAME_SCENARIOS: readonly FrameScenarioEntry[] = [
     is3d: false,
     smoke: true,
     run: runDesk01Scenario,
+  },
+  {
+    id: 'spb-07-locked-view-grid-and-settings',
+    aliases: [
+      'spb-07',
+      'grid-visible',
+      'sketch-part-batch/mockups/spb-07-locked-view-grid-and-settings.html',
+    ],
+    htmlRelPath: 'sketch-part-batch/mockups/spb-07-locked-view-grid-and-settings.html',
+    is3d: false,
+    smoke: true,
+    run: runSpb07GridScenario,
   },
   {
     id: 'offset-03-linked-after-change',
@@ -219,6 +232,17 @@ export const FRAME_SCENARIOS: readonly FrameScenarioEntry[] = [
     htmlRelPath: 'move-gizmo/mockups/move-gizmo-01-drag-axis-snap.html',
     is3d: true,
     run: runMoveGizmo01DragAxisSnapScenario,
+  },
+  {
+    id: 'spb-06-move-widget-plane-unlock-origin',
+    aliases: [
+      'spb-06',
+      'move-gizmo-visible',
+      'sketch-part-batch/mockups/spb-06-move-widget-plane-unlock-origin.html',
+    ],
+    htmlRelPath: 'sketch-part-batch/mockups/spb-06-move-widget-plane-unlock-origin.html',
+    is3d: false,
+    run: runSpb06MoveWidgetScenario,
   },
   {
     id: 'move-gizmo-02-plane-numeric',

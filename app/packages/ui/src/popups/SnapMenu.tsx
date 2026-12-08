@@ -3,7 +3,7 @@ import { useAnchoredSnapMenu } from './snapMenuAnchor';
 import { UiIcon } from '../components/Icons';
 import type { NumberPadKey } from '../numberpad';
 import { FieldKeypadButton } from './DialogControls';
-import { handleDialogFieldKeyDown, useDialogAutoFocus } from './dialogHooks';
+import { handleDialogFieldKeyDown, useDialogAutoFocus, useOutsideClickClose } from './dialogHooks';
 import { SNAP_TYPE_LIST, type SnapTypeEntry } from './snapTypes';
 import './popups.css';
 
@@ -22,6 +22,7 @@ export type SnapMenuProps = {
   readonly onToggleMaster: () => void;
   readonly onToggleType: (key: SnapTypeEntry['key']) => void;
   readonly onEditGridSize: () => void;
+  readonly onClose?: (() => void) | undefined;
 };
 
 function SnapGridSizeControl({
@@ -141,9 +142,10 @@ function SnapTypeRow({
 
 /** Snapping menu anchored to the Snap button on the right rail (design/DESIGN.md §6). */
 export function SnapMenu(props: SnapMenuProps): ReactElement {
-  const { enabled, types, onToggleMaster } = props;
+  const { enabled, types, onToggleMaster, onClose } = props;
   const menuRef = useRef<HTMLElement>(null);
   useDialogAutoFocus(menuRef);
+  useOutsideClickClose(menuRef, true, onClose, ['rail-snap', 'number-pad']);
   useAnchoredSnapMenu(menuRef);
   return (
     <section
@@ -152,6 +154,13 @@ export function SnapMenu(props: SnapMenuProps): ReactElement {
       className="snapm"
       aria-label="Snapping settings"
       data-testid="snap-menu"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && onClose) {
+          e.preventDefault();
+          e.stopPropagation();
+          onClose();
+        }
+      }}
     >
       <div className="snapm__hd">
         <UiIcon name="grid" size={16} color="#1fd1c1" />
@@ -168,6 +177,21 @@ export function SnapMenu(props: SnapMenuProps): ReactElement {
           onClick={onToggleMaster}
           data-testid="snap-master-toggle"
         />
+        {onClose ? (
+          <button
+            type="button"
+            className="morem__close"
+            aria-label="Close snapping menu"
+            data-tooltip="Close (Esc)"
+            onPointerDown={(e) => {
+              e.preventDefault();
+            }}
+            onClick={onClose}
+            data-testid="snap-menu-close"
+          >
+            <UiIcon name="x" size={13} />
+          </button>
+        ) : null}
       </div>
 
       {SNAP_TYPE_LIST.map((entry) => (

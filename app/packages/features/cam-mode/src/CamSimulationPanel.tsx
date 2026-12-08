@@ -24,6 +24,55 @@ function SimStatsSummary(props: {
   );
 }
 
+function SimActionsRow(props: {
+  readonly playing: boolean;
+  readonly hasToolpath: boolean;
+  readonly busy: boolean;
+  readonly onClose: () => void;
+  readonly onTogglePlay: () => void;
+  readonly onRunSim: () => void;
+}): ReactElement {
+  return (
+    <div className="dlg-btns">
+      <button
+        type="button"
+        className="dlg-btn dlg-btn--no"
+        data-testid="cam-sim-close"
+        onPointerDown={(e) => {
+          e.preventDefault();
+        }}
+        onClick={props.onClose}
+      >
+        Close
+      </button>
+      <button
+        type="button"
+        className="dlg-btn cam-btn--sec"
+        data-testid="cam-sim-play"
+        disabled={!props.hasToolpath}
+        onPointerDown={(e) => {
+          e.preventDefault();
+        }}
+        onClick={props.onTogglePlay}
+      >
+        {props.playing ? 'Pause' : 'Play'}
+      </button>
+      <button
+        type="button"
+        className="dlg-btn dlg-btn--ok"
+        data-testid="cam-sim-run-btn"
+        disabled={!props.hasToolpath || props.busy}
+        onPointerDown={(e) => {
+          e.preventDefault();
+        }}
+        onClick={props.onRunSim}
+      >
+        {props.busy ? 'Running…' : 'Simulate'}
+      </button>
+    </div>
+  );
+}
+
 /** 3D Material-Removal Stock Simulation Player (`C21`, `cam-mode-05-simulation-post`). */
 export function CamSimulationPanel(props: {
   readonly progress01: number;
@@ -51,9 +100,6 @@ export function CamSimulationPanel(props: {
         handleDialogContainerKeyDown(e, !props.hasToolpath || props.busy, props.onRunSim);
       }}
     >
-      <div className="cam-card__hd">
-        <h2 className="cam-card__title">Stock Simulation</h2>
-      </div>
       <div className="dlg-row">
         <span className="dlg-row__label">Progress ({pct}%)</span>
         <input
@@ -70,34 +116,14 @@ export function CamSimulationPanel(props: {
         />
       </div>
       <SimStatsSummary hasToolpath={props.hasToolpath} simResult={props.simResult} />
-      <div className="dlg-actions">
-        <button
-          type="button"
-          className="dlg-btn dlg-btn--ghost"
-          data-testid="cam-sim-close"
-          onClick={props.onClose}
-        >
-          Close
-        </button>
-        <button
-          type="button"
-          className="dlg-btn"
-          data-testid="cam-sim-play"
-          disabled={!props.hasToolpath}
-          onClick={props.onTogglePlay}
-        >
-          {props.playing ? 'Pause' : 'Play'}
-        </button>
-        <button
-          type="button"
-          className="dlg-btn dlg-btn--primary"
-          data-testid="cam-sim-run-btn"
-          disabled={!props.hasToolpath || props.busy}
-          onClick={props.onRunSim}
-        >
-          {props.busy ? 'Running…' : 'Simulate'}
-        </button>
-      </div>
+      <SimActionsRow
+        playing={props.playing}
+        hasToolpath={props.hasToolpath}
+        busy={props.busy}
+        onClose={props.onClose}
+        onTogglePlay={props.onTogglePlay}
+        onRunSim={props.onRunSim}
+      />
     </div>
   );
 }

@@ -1,6 +1,11 @@
 import { createElement, Fragment, type ReactElement, type ReactNode } from 'react';
 import { isZeroVec3Deg } from '@3da/core';
-import { parseNumberPadValue, type OpenMenuKind, type SketchScreenProps } from '@3da/ui';
+import {
+  SketchMoveGizmo,
+  parseNumberPadValue,
+  type OpenMenuKind,
+  type SketchScreenProps,
+} from '@3da/ui';
 import {
   buildModelPadShared,
   buildPartEmptyViewChrome,
@@ -33,7 +38,6 @@ import {
 } from '../revolve/revolveScreenHelpers';
 import { buildModelPartActions } from './modelPartActions';
 import type { GhostPickBinding } from './ghostPick';
-import type { SelectLayerOptions } from './modelSelectLayerHelpers';
 import type { ModelWorkspace } from './useModelWorkspace';
 
 export {
@@ -292,8 +296,8 @@ function buildInteractionLayer(
   pattern: PatternSession | undefined,
   suppressed: boolean,
   selectOther: SelectOtherLayer | undefined,
-  newSketchPick?: SelectLayerOptions['newSketchPick'],
-  solidToolsOpen?: boolean,
+  extra?: PartEmptyAndSettingsOptions,
+  assembled?: AssembledModelScreenProps,
 ): ReactNode {
   const splitPick =
     split.open && (split.toolKind === 'face' || split.toolKind === 'body')
@@ -305,15 +309,31 @@ function buildInteractionLayer(
     null,
     modelUi.renderSelectLayer({
       allowBodyDoubleClick:
-        !hasModelDialogOpen(modelUi, split, pattern, solidToolsOpen) && !move.open,
+        !hasModelDialogOpen(modelUi, split, pattern, extra?.solidToolsOpen) && !move.open,
       onEditFeature: editFeature,
       suppressed,
+      selectToolKind: assembled?.selectToolKind,
+      selectModifierOp: assembled?.selectModifierOp,
+      paintRadiusPx: extra?.paintRadiusPx,
       pick: selectOther?.ghost,
       isTouch: selectOther?.isTouch,
       splitPick,
       edgePick,
-      newSketchPick,
+      newSketchPick: extra?.newSketchPick,
     }),
+    move.sketchGizmo && assembled
+      ? createElement(SketchMoveGizmo, {
+          open: move.sketchGizmo.open,
+          visible: assembled.viewMode === 'sketch',
+          pivotMm: move.sketchGizmo.planePivotMm,
+          deltaMm: { x: move.draft?.x ?? 0, y: move.draft?.y ?? 0 },
+          camera: move.sketchGizmo.camera,
+          viewport: assembled.viewport,
+          onDragDelta: ({ dx, dy }) => {
+            move.updateDraft({ x: dx, y: dy });
+          },
+        })
+      : null,
     selectOther?.overlay,
   );
 }
@@ -425,8 +445,8 @@ function mergeComposedModelProps(
       pattern,
       assembled.openMenu === 'canvas-context',
       selectOther,
-      extra?.newSketchPick,
-      extra?.solidToolsOpen,
+      extra,
+      assembled,
     ),
     numberPad: { ...assembled.numberPad, hasNextField: chrome.hasNextField },
     ...builtActions.tap,

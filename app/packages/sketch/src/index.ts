@@ -211,6 +211,16 @@ export {
   type ScreenSample,
   type SelectBoxPx,
 } from './selection/boxSelect';
+export {
+  findConnectedSketchEdges,
+  idsInsideSelectCircle,
+  idsInsideSelectLasso,
+  idsUnderPaintBrush,
+  type SelectCirclePx,
+  type SelectModifierOp,
+  type SelectPointPx,
+  type SelectToolKind,
+} from './selection/selectTools';
 
 export type { ClosedProfile, OpenPath, SketchTopologyAnalysis } from './loops/types';
 export {

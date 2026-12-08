@@ -32,6 +32,7 @@ import {
   loadMoveFeature,
   type MoveFeatureModule,
 } from '../move/moveFeatureLoader';
+import { computeSolidsAabbCenter } from './moveGizmoPivot';
 import { useMoveDerivedView, usePublishMoveGizmoPreview } from './moveGizmoDerived';
 import {
   NO_MODS,
@@ -82,6 +83,7 @@ export type MoveGizmoSession = {
   readonly getDeltaMm: () => Vec3Mm;
   readonly getRotationDeg: () => Vec3;
   readonly openMove: () => void;
+  readonly openMoveWithHandles: (handles: readonly string[]) => void;
   readonly toggleMove: () => void;
   readonly updateDeltaMm: (patch: Partial<Vec3Mm>) => void;
   readonly updateRotationDeg: (patch: Partial<Vec3>) => void;
@@ -225,19 +227,23 @@ function useMoveSessionState() {
 
 type MoveState = ReturnType<typeof useMoveSessionState>;
 
-function executeOpenMove(deps: MoveGizmoSessionDeps, st: MoveState, pivot: Vec3Mm | null): void {
-  if (deps.doc.activeSketchId !== null || pivot === null) {
-    deps.showToast('Select a solid to move', 'warn');
-    return;
-  }
-  const handles = Array.from(
-    new Set(
-      deps.selectedSolids
-        .map((item) => item.handleId)
-        .filter((id) => deps.solids.some((s) => s.handleId === id)),
-    ),
-  );
-  if (handles.length === 0) {
+function executeOpenMove(
+  deps: MoveGizmoSessionDeps,
+  st: MoveState,
+  pivot: Vec3Mm | null,
+  overrideHandles?: readonly string[],
+): void {
+  const handles = overrideHandles
+    ? overrideHandles.filter((id) => deps.solids.some((s) => s.handleId === id))
+    : Array.from(
+        new Set(
+          deps.selectedSolids
+            .map((item) => item.handleId)
+            .filter((id) => deps.solids.some((s) => s.handleId === id)),
+        ),
+      );
+  const resolvedPivot = pivot ?? computeSolidsAabbCenter(deps.solids, handles);
+  if (deps.doc.activeSketchId !== null || resolvedPivot === null || handles.length === 0) {
     deps.showToast('Select a solid to move', 'warn');
     return;
   }
@@ -245,7 +251,7 @@ function executeOpenMove(deps: MoveGizmoSessionDeps, st: MoveState, pivot: Vec3M
   void loadWorldView().catch(() => undefined);
   void loadMoveFeature().catch(() => undefined);
   st.resetTransient();
-  st.setPivotMm(pivot);
+  st.setPivotMm(resolvedPivot);
   st.setTargetHandleIds(handles);
   st.setSnapMode('1mm');
   st.setOpen(true);
@@ -309,6 +315,12 @@ function useMoveActions(deps: MoveGizmoSessionDeps, st: MoveState, selectedPivot
   const openMove = useCallback(() => {
     executeOpenMove(deps, st, selectedPivot);
   }, [deps, selectedPivot, st]);
+  const openMoveWithHandles = useCallback(
+    (handles: readonly string[]) => {
+      executeOpenMove(deps, st, computeSolidsAabbCenter(deps.solids, handles), handles);
+    },
+    [deps, st],
+  );
   const toggleMove = useCallback(() => {
     if (st.open) st.closeSession();
     else executeOpenMove(deps, st, selectedPivot);
@@ -366,6 +378,7 @@ function useMoveActions(deps: MoveGizmoSessionDeps, st: MoveState, selectedPivot
   );
   return {
     openMove,
+    openMoveWithHandles,
     toggleMove,
     updateDeltaMm,
     updateRotationDeg,
@@ -447,13 +460,13 @@ export function useMoveGizmoSession(deps: MoveGizmoSessionDeps): MoveGizmoSessio
     deps.setSelectedSolids,
     st.closeSession,
   );
-  const selectedPivot = useMemo(
-    () =>
-      deps.doc.activeSketchId === null && worldView !== null
-        ? worldView.computeSelectionPivot(deps.solids, deps.selectedSolids)
-        : null,
-    [deps.doc.activeSketchId, deps.selectedSolids, deps.solids, worldView],
-  );
+  const selectedPivot = useMemo(() => {
+    if (deps.doc.activeSketchId !== null || deps.selectedSolids.length === 0) return null;
+    if (worldView !== null)
+      return worldView.computeSelectionPivot(deps.solids, deps.selectedSolids);
+    const handles = Array.from(new Set(deps.selectedSolids.map((item) => item.handleId)));
+    return computeSolidsAabbCenter(deps.solids, handles);
+  }, [deps.doc.activeSketchId, deps.selectedSolids, deps.solids, worldView]);
   const actions = useMoveActions(deps, st, selectedPivot);
   useDragKeyboardCapture(buildDragKeyboardArgs(deps, st, actions));
   const currentPivotMm = useMemo(

@@ -12,6 +12,8 @@ const HOLE_FIELD_KEYS: readonly HoleFieldKey[] = [
   'hole-cs-angle',
   'hole-pt-x',
   'hole-pt-y',
+  'hole-ref-offset',
+  'hole-ref-offset-y',
 ];
 
 export function isHoleFieldKey(key: string): key is HoleFieldKey {
@@ -38,6 +40,10 @@ function visibleHoleFieldKeys(
   }
   if (draft.depthMode === 'distance') {
     keys.push('hole-depth');
+  }
+  if (draft.reference) {
+    keys.push('hole-ref-offset');
+    if (draft.reference.kind !== 'edge') keys.push('hole-ref-offset-y');
   }
   if (selectedPointIndex !== null && draft.pointsMm[selectedPointIndex]) {
     keys.push('hole-pt-x', 'hole-pt-y');
@@ -71,6 +77,19 @@ function holeSpecForKey(
 ): NumberPadFieldSpec | null {
   if (key === 'hole-pt-x' || key === 'hole-pt-y') {
     return pointHoleSpec(key, draft, selectedPointIndex, units);
+  }
+  if (key === 'hole-ref-offset' || key === 'hole-ref-offset-y') {
+    if (!draft.reference) return null;
+    const isY = key === 'hole-ref-offset-y';
+    const mm = isY ? (draft.referenceOffsetYMm ?? 0) : (draft.referenceOffsetMm ?? 10);
+    return {
+      key,
+      label: isY ? 'Offset Y' : draft.reference.kind === 'edge' ? 'Offset' : 'Offset X',
+      unit: units.displayUnit,
+      precision: units.precision,
+      allowNegative: true,
+      initialValue: mmToDisplay(mm, units.displayUnit),
+    };
   }
   const minPos = mmToDisplay(0.01, units.displayUnit);
   const lengthSpec = (label: string, mm: number): NumberPadFieldSpec => ({
@@ -117,6 +136,7 @@ export function createHoleNumberPadBridge(deps: {
   readonly getUnits: () => UnitSettings;
   readonly updateDraft: (patch: Partial<HoleDraft>) => void;
   readonly updatePointCoord: (index: number, axis: 'x' | 'y', mm: number) => void;
+  readonly updateReferenceOffset?: ((offsetMm: number, offsetYMm?: number) => void) | undefined;
 }): CustomNumberPadBridge {
   return {
     isActive: deps.isOpen,
@@ -141,6 +161,11 @@ export function createHoleNumberPadBridge(deps: {
       else if (key === 'hole-pt-x' || key === 'hole-pt-y') {
         const idx = deps.getSelectedPointIndex();
         if (idx !== null) deps.updatePointCoord(idx, key === 'hole-pt-x' ? 'x' : 'y', mm);
+      } else if (key === 'hole-ref-offset') {
+        deps.updateReferenceOffset?.(mm);
+      } else if (key === 'hole-ref-offset-y') {
+        const currentOffset = deps.getDraft()?.referenceOffsetMm ?? 10;
+        deps.updateReferenceOffset?.(currentOffset, mm);
       }
     },
   };

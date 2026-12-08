@@ -141,9 +141,6 @@ export function CamFinishingPanel(props: {
         handleDialogContainerKeyDown(e, props.busy, props.onGenerate);
       }}
     >
-      <div className="cam-card__hd">
-        <h2 className="cam-card__title">3D Finishing</h2>
-      </div>
       <FinishingFields draft={props.draft} tools={props.tools} onChange={props.onChange} />
       {props.result ? (
         <div className="cam-summary" data-testid="cam-status-summary">
@@ -157,29 +154,38 @@ export function CamFinishingPanel(props: {
           {props.ncText.split('\n').slice(0, 24).join('\n')}
         </pre>
       ) : null}
-      <div className="dlg-actions">
+      <div className="dlg-btns">
         <button
           type="button"
-          className="dlg-btn dlg-btn--ghost"
+          className="dlg-btn dlg-btn--no"
           data-testid="cam-finishing-close"
+          onPointerDown={(e) => {
+            e.preventDefault();
+          }}
           onClick={props.onClose}
         >
           Close
         </button>
         <button
           type="button"
-          className="dlg-btn"
+          className="dlg-btn cam-btn--sec"
           data-testid="cam-export-nc-btn"
           disabled={!props.ncText}
+          onPointerDown={(e) => {
+            e.preventDefault();
+          }}
           onClick={props.onExportNc}
         >
           Export .nc
         </button>
         <button
           type="button"
-          className="dlg-btn dlg-btn--primary"
+          className="dlg-btn dlg-btn--ok"
           data-testid="cam-generate-btn"
           disabled={props.busy}
+          onPointerDown={(e) => {
+            e.preventDefault();
+          }}
           onClick={props.onGenerate}
         >
           {props.busy ? 'Generating…' : 'Generate'}

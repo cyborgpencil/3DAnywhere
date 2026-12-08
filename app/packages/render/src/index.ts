@@ -13,6 +13,7 @@ export {
 export { addWorldSolids, type WorldSolidMesh, type ModelSelectionRef } from './scene/worldSolids';
 export {
   addCamOverlay,
+  type CamMachineVisual,
   type CamOverlaySpec,
   type CamStockBoxVisual,
   type CamStockMeshVisual,
@@ -37,6 +38,11 @@ export {
   type WorldPickFilters,
   type WorldPickHit,
 } from './scene/worldPick';
+export {
+  circleSelectWorldSolids,
+  lassoSelectWorldSolids,
+  paintSelectWorldSolids,
+} from './scene/worldRegionPick';
 export {
   ELEMENT_PICK_TOLERANCE_PX,
   pickSolidElement,

@@ -52,6 +52,8 @@ export function HolePanelChrome(props: {
       }}
       onSelectPoint={props.hole.setSelectedPointIndex}
       onRemovePoint={props.hole.removePoint}
+      onTogglePickReference={props.hole.toggleReferencePicking}
+      onClearReference={props.hole.clearReference}
       onApply={props.onApply}
       onCancel={props.onCancel}
     />

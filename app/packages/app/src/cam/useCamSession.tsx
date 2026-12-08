@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { CamStockBox, CamStockSetup, ProjectDocument } from '@3da/core';
-import type { CamOverlaySpec } from '@3da/render';
+import type { CamStockBox, CamStockSetup, ProjectDocument, Vec3Mm } from '@3da/core';
+import type { CamOverlaySpec, CamToolpathSegment } from '@3da/render';
 import type { LeftRailPartAction } from '@3da/ui';
 import type { BodyMeshView } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
@@ -239,12 +239,64 @@ function renderCamChrome(
   );
 }
 
-/** Lazily loads and coordinates CAM Mode state, worker jobs, viewport overlay, and dialogs. */
-export function useCamSession(deps: CamSessionDeps) {
-  const s = useCamState(deps);
-  const { runtime, doc, meshes } = deps;
-  const { active, setActive, feature, panel, setPanel, setupDraft, setSetupDraft } = s;
+function sampleToolpathTip(
+  segments: readonly CamToolpathSegment[],
+  progress01: number,
+  homeMm: Vec3Mm,
+): Vec3Mm {
+  if (segments.length === 0) return homeMm;
+  const clamped = Math.max(0, Math.min(1, progress01));
+  const scaled = clamped * segments.length;
+  const idx = Math.min(segments.length - 1, Math.floor(scaled));
+  const seg = segments[idx];
+  if (!seg) return homeMm;
+  const frac = clamped >= 1 ? 1 : scaled - idx;
+  return {
+    x: seg.start.x + (seg.end.x - seg.start.x) * frac,
+    y: seg.start.y + (seg.end.y - seg.start.y) * frac,
+    z: seg.start.z + (seg.end.z - seg.start.z) * frac,
+  };
+}
+
+function buildCamMachineVisual(
+  stockPreview: CamStockBox,
+  panel: CamPanelKind,
+  s: ReturnType<typeof useCamState>,
+  tools: ReturnType<NonNullable<CamFeatureModule>['resolveCamProject']>['tools'],
+): CamOverlaySpec['machine'] {
+  const activeToolId =
+    panel === 'roughing'
+      ? (s.roughingDraft?.toolId ?? s.activeToolId)
+      : panel === 'drilling'
+        ? (s.drillingDraft?.toolId ?? s.activeToolId)
+        : (s.finishingDraft?.toolId ?? s.activeToolId);
+  const activeTool = tools.find((t) => t.id === activeToolId) ?? tools[0];
+  const toolDiameterMm = activeTool?.diameterMm ?? 3;
+  const toolLengthMm = activeTool?.fluteLengthMm ? activeTool.fluteLengthMm + 14 : 26;
+  const homeMm: Vec3Mm = {
+    x: stockPreview.wcsOriginMm.x,
+    y: stockPreview.wcsOriginMm.y,
+    z: stockPreview.max.z + 18,
+  };
+  const segs = s.result?.segments ?? [];
+  const toolTipMm =
+    panel === 'simulate' && segs.length > 0
+      ? sampleToolpathTip(segs, s.simProgress01, homeMm)
+      : homeMm;
+  return {
+    toolDiameterMm,
+    toolLengthMm,
+    toolTipMm,
+    showStockBlock: !(panel === 'simulate' && Boolean(s.simResult?.stockMesh)),
+  };
+}
+
+function useCamLifecycle(runtime: AppRuntime, s: ReturnType<typeof useCamState>) {
   const {
+    active,
+    setActive,
+    setPanel,
+    setSetupDraft,
     setFinishingDraft,
     setRoughingDraft,
     setDrillingDraft,
@@ -252,7 +304,6 @@ export function useCamSession(deps: CamSessionDeps) {
     setSimPlaying,
     ensureLoaded,
   } = s;
-
   const enter = useCallback(async () => {
     setActive(true);
     const mod = await ensureLoaded();
@@ -288,28 +339,42 @@ export function useCamSession(deps: CamSessionDeps) {
       }),
     [active, exit, runtime.modeHost],
   );
+  return { enter, exit };
+}
+
+/** Lazily loads and coordinates CAM Mode state, worker jobs, viewport overlay, and dialogs. */
+export function useCamSession(deps: CamSessionDeps) {
+  const s = useCamState(deps);
+  const { runtime, doc, meshes } = deps;
+  const { active, feature, panel, setupDraft } = s;
+  const { enter, exit } = useCamLifecycle(runtime, s);
 
   const camProject = useMemo(
     () => (feature ? feature.resolveCamProject(doc) : null),
     [doc, feature],
   );
-  const stockPreview: CamStockBox | null = useMemo(() => {
-    if (!active || !feature || !camProject) return null;
-    return feature.computeStockBox(
-      feature.computeBodiesBoundsMm(toIndexedMeshes(meshes)),
-      setupDraft ?? camProject.setup,
-    );
-  }, [active, camProject, feature, meshes, setupDraft]);
-
-  const overlay: CamOverlaySpec | null = useMemo(() => {
-    if (!active || !stockPreview) return null;
-    return {
-      stock: stockPreview,
-      segments: s.result?.segments ?? [],
-      stockMesh: panel === 'simulate' ? s.simResult?.stockMesh : undefined,
-    };
-  }, [active, panel, s.result, s.simResult, stockPreview]);
-
+  const stockPreview = useMemo(
+    () =>
+      active && feature && camProject
+        ? feature.computeStockBox(
+            feature.computeBodiesBoundsMm(toIndexedMeshes(meshes)),
+            setupDraft ?? camProject.setup,
+          )
+        : null,
+    [active, camProject, feature, meshes, setupDraft],
+  );
+  const overlay = useMemo<CamOverlaySpec | null>(
+    () =>
+      active && stockPreview
+        ? {
+            stock: stockPreview,
+            segments: s.result?.segments ?? [],
+            stockMesh: panel === 'simulate' ? s.simResult?.stockMesh : undefined,
+            machine: buildCamMachineVisual(stockPreview, panel, s, camProject?.tools ?? []),
+          }
+        : null,
+    [active, camProject?.tools, panel, s, stockPreview],
+  );
   const railActions = useMemo(
     () =>
       buildCamRailActions({
@@ -323,9 +388,16 @@ export function useCamSession(deps: CamSessionDeps) {
       }),
     [panel, s],
   );
-
-  const panelChrome = renderCamChrome(s, stockPreview);
-  return { active, panel, enter, exit, overlay, railActions, panelChrome, ncText: s.ncText };
+  return {
+    active,
+    panel,
+    enter,
+    exit,
+    overlay,
+    railActions,
+    panelChrome: renderCamChrome(s, stockPreview),
+    ncText: s.ncText,
+  };
 }
 
 export type CamSession = ReturnType<typeof useCamSession>;
@@ -333,6 +405,7 @@ export type CamSession = ReturnType<typeof useCamSession>;
 export function withCamScreenProps<
   T extends {
     readonly uiMode: unknown;
+    readonly contextName?: string | undefined;
     readonly modeActions?: readonly LeftRailPartAction[] | undefined;
     readonly toolPanelOpen?: boolean | undefined;
     readonly viewChrome: ReactNode;
@@ -342,6 +415,7 @@ export function withCamScreenProps<
   return {
     ...screenProps,
     uiMode: 'cam',
+    contextName: 'CAM',
     modeActions: cam.railActions,
     toolPanelOpen: Boolean(screenProps.toolPanelOpen) || cam.panel !== 'none',
     viewChrome: (

@@ -5,17 +5,18 @@
   width: 288px;
   z-index: 30;
 }
-.cam-card__hd {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
+.cam-btn--sec {
+  background: var(--color-panel-2, #2f3439);
+  color: var(--color-text, #d9dde1);
+  border: 1px solid var(--color-line, #3a4046);
 }
-.cam-card__title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-1, #eef2f6);
+.cam-btn--sec:hover:not(:disabled) {
+  background: #383e45;
+  border-color: var(--color-accent, #2ec4c6);
+}
+.cam-btn--sec:disabled {
+  opacity: 0.42;
+  cursor: default;
 }
 .cam-sel,
 .cam-inp {

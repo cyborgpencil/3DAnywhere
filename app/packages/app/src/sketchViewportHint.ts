@@ -11,6 +11,7 @@ export function buildContextualHint(
   selectedConstraintId: NodeId | null = null,
   editingDimId: NodeId | null = null,
   selectedConstraintLabel: string | null = null,
+  selectedCount = 0,
 ): string {
   if (activeToolId !== null) {
     return '';
@@ -30,8 +31,14 @@ export function buildContextualHint(
       ? 'Snap · release to close shape'
       : 'Drag node · release to place';
   }
+  if (selectedCount > 1) {
+    return `${String(selectedCount)} selected`;
+  }
   if (idleNode.selectedPointId) {
     return 'Selected node · drag or Delete';
+  }
+  if (selectedCount === 1) {
+    return '1 selected';
   }
   if (analysis?.openShapeStatus) {
     return 'Open shape · drag end to close';
@@ -49,6 +56,7 @@ export function buildViewportHint(
     readonly selectedConstraintId: NodeId | null;
     readonly editContext: { readonly editingDimId: NodeId | null };
     readonly measureHint?: string | null | undefined;
+    readonly sketchSelection?: { readonly entityIds: readonly string[] } | undefined;
   },
   selectedConstraintLabel: string | null,
   blockedHint: string | null,
@@ -73,5 +81,6 @@ export function buildViewportHint(
     deps.selectedConstraintId,
     deps.editContext.editingDimId,
     selectedConstraintLabel,
+    deps.sketchSelection?.entityIds.length ?? 0,
   );
 }

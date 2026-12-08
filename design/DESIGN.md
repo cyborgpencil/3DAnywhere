@@ -1025,14 +1025,14 @@ Owner approved batches `B1`, `B2`, `B4`, `B5` and the full Schema 5 rewrite `B3`
 
 ### Grid, Panels, Select Tools & Right-Slider Guesses (2026-12-08; Open Questions)
 
-- **Open Question / Guess (`RS1` — Right-slider tool-to-parameter mapping, 2026-12-08):** Left `SIZE` slider is removed (`nodeScale` stays at default `1.0`). The single right slider binds to the active tool's primary numeric parameter and updates its label and range on tool change:
-  - Idle / Click / Box / Circle / Lasso Select & Sketch drawing tools (Line, Arc, Circle, Rect, Node, Dim, Constrain) -> `SNAP` (`4–32 px`, step `1`, default `14 px`)
-  - Paint Select -> `RAD` (`8–80 px`, step `2`, default `24 px`)
-  - Extrude -> `DEPTH` (`1–100 mm`, step `1`, default `10 mm`)
-  - Revolve -> `ANGLE` (`15–360°`, step `5°`, default `360°`)
-  - Fillet -> `RAD` (`0.5–25 mm`, step `0.5`, default `2 mm`)
-  - Chamfer -> `DIST` (`0.5–25 mm`, step `0.5`, default `2 mm`)
-  - Hole -> `DIA` (`1–50 mm`, step `0.5`, default `6 mm`)
+- **Open Question / Guess (`RS1` — Right-slider tool-to-parameter mapping, 2026-12-08):** Left `SIZE` slider is removed (`nodeScale` stays at default `1.0`). The single right slider binds to the active tool's primary numeric parameter and updates its label, range, and accent color (`SNAP` orange; tool-active parameters turquoise) on tool change:
+  - Idle / `Click` / `Box` / `Circle` / `Lasso` Select & Sketch drawing tools (Line, Arc, Circle, Rect, Node, Dim, Constrain) -> `SNAP` (`4–32 px`, step `1`, default `14 px`, orange)
+  - `Paint` Select -> `RAD` (`8–96 px`, step `2`, default `24 px`, turquoise)
+  - Extrude -> `DEPTH` (`1–200 mm`, step `1`, default `10 mm`)
+  - Revolve -> `ANGLE` (`1–360°`, step `1°`, default `360°`)
+  - Fillet -> `RAD` (`0.5–50 mm`, step `0.5`, default `2 mm`)
+  - Chamfer -> `DIST` (`0.5–50 mm`, step `0.5`, default `2 mm`)
+  - Hole -> `DIA` (`1–50 mm`, step `0.5`, default `6.4 mm`); when a Hole **Reference** is active -> `OFFS` (`-50..100 mm`, step `0.5`, default `10 mm`)
   - Shell -> `THICK` (`0.5–20 mm`, step `0.5`, default `2 mm`)
   - Draft -> `ANGLE` (`0–30°`, step `1°`, default `5°`)
   - Split -> `OFFS` (`-50..+50 mm`, step `1`, default `0 mm`)
@@ -1047,4 +1047,10 @@ Owner approved batches `B1`, `B2`, `B4`, `B5` and the full Schema 5 rewrite `B3`
   - On desktop, `Shift` adds and `Ctrl`/`Cmd` subtracts (`Paint` sweeps add by default, `Ctrl` subtracts). On touch, the pop-up's `Replace | Add | Subtract` toggle controls brush/box/circle/lasso/click polarity.
   - Sketch select linked (`dblclick` / double-tap within `380 ms`, `<= 14 px` on a sketch edge) traverses connected `line`, `arc`, and `spline` edges over shared point IDs and `coincident` constraints (ignoring construction/reference status unless the clicked edge itself is construction); `Shift` + double-click adds the linked chain/loop and `Ctrl` + double-click subtracts it.
 - **Open Question / Guess (`PC1` — One-click panel close & OK/Apply closing, 2026-12-08):**
-  - Every right/left menu and slide-out panel (`Snap`, `Show`, `Settings`, `Files`, `Outliner`, `Features`, `SelectToolPopup`, flyouts, Mode drop-down) closes in a single click on outside canvas/UI, on its toggle button (outside-click ignores the toggle button so `pointerdown` + `click` never double-toggles), or on `×`/`Cancel`, even when a numeric input is actively focused. `✓ OK` and `Apply` close the dialog after applying across all Part, Modify, Move, Construct, and CAM Setup/Tools dialogs; Sketch drawing tools stay active after `✓ OK` per §5.
+  - Every right/left menu and slide-out panel (`Snap`, `Show`, `Settings`, `Files`, `Outliner`, `Features`, `SelectToolPopup`, flyouts, Mode drop-down) closes in a single click on outside canvas/UI, on its toggle button (outside-click ignores the toggle button so `pointerdown` + `click` never double-toggles), or on `×`/`Cancel`, even when a numeric input is actively focused; `Settings` closes automatically when opening `Diagnostics…`, `About`, `Command search`, or project dialogs and fits inside `1280 × 720` without clipping. `✓ OK` and `Apply` close the dialog after applying across all Part, Modify, Move, Construct, and CAM Setup/Tools dialogs; Sketch drawing tools stay active after `✓ OK` per §5.
+- **Open Question / Guess (`HR1` — Part mode Hole tool Reference option, 2026-12-08, frame `solid-18-hole-reference`):**
+  - The Hole panel adds a `Reference` row (`Pick reference` toggle + highlighted chip with `✕` clear) and `Offset` numeric field (`Offset` perpendicular to an edge; `Offset X` + `Offset Y` from a node/vertex, body object, or any Outliner node). Units follow `doc.units`; right slider maps to `OFFS` while a reference is active.
+  - On canvas, picking checks projected vertices/sketch nodes (`<= 14 px`), then mesh edges (`<= 12 px`), then body objects; if no face was clicked yet, Hole auto-binds to the hit body's top planar face. In the Outliner, clicking any item while picking is active captures it as the reference without switching active sketch/component. Updating the offset updates the hole position and live 3D preview immediately; applied `HoleFeature` stores the resolved `pointsMm` (no `.3da` schema bump).
+- **Open Question / Guess (`CM1` — CAM mode basic 3D machine shapes & panel styling, 2026-12-08, frames `cam-mode-01..05`):**
+  - CAM mode renders lightweight Three.js primitives (`cam-machine-bed`, `cam-machine-vise` base + jaws, translucent `cam-machine-stock` sized to `CamStockBox` when Z-map mesh is absent, `cam-machine-endmill` sized to the active cutter diameter/length, and `cam-machine-spindle` collet/head). During simulation (`Stock Simulation`), the end mill and spindle follow the sampled toolpath tip at `simProgress01`; otherwise they park at home above the WCS origin (`stock.max.z + 18 mm`).
+  - All CAM panels follow §4 (`no title heading`, `.dlg-btns` dark graphite/turquoise buttons) and the status pill displays `<Project> · CAM · Select`.

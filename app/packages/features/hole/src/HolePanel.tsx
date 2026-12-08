@@ -34,6 +34,8 @@ export type HolePanelProps = {
   readonly onDepthModeChange: (value: 'through' | 'distance') => void;
   readonly onSelectPoint: (index: number | null) => void;
   readonly onRemovePoint: (index: number) => void;
+  readonly onTogglePickReference?: (() => void) | undefined;
+  readonly onClearReference?: (() => void) | undefined;
   readonly onApply: () => void;
   readonly onCancel: () => void;
 };
@@ -245,6 +247,86 @@ function HoleResultBox({
   );
 }
 
+function HoleReferenceRows({
+  draft,
+  shared,
+  onTogglePickReference,
+  onClearReference,
+}: {
+  readonly draft: HoleDraft;
+  readonly shared: SharedFieldHandlers;
+  readonly onTogglePickReference?: (() => void) | undefined;
+  readonly onClearReference?: (() => void) | undefined;
+}): ReactElement {
+  const picking = Boolean(draft.referencePicking);
+  const ref = draft.reference ?? null;
+  const offsetMm = draft.referenceOffsetMm ?? 10;
+  const offsetYMm = draft.referenceOffsetYMm ?? 0;
+  return (
+    <>
+      <div className="dlg-row">
+        <span className="dlg-row__label">Reference</span>
+        <div className="hole-ref-ctl">
+          {ref ? (
+            <span className="hole-pk hole-pk--sel hole-ref-chip" data-testid="hole-ref-chip">
+              <i className="hole-pk__dot" aria-hidden="true" />
+              <span className="hole-ref-chip__label">{ref.label}</span>
+              {onClearReference ? (
+                <button
+                  type="button"
+                  className="hole-pk__rm"
+                  aria-label="Clear reference"
+                  data-testid="hole-ref-clear"
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                  }}
+                  onClick={onClearReference}
+                >
+                  ✕
+                </button>
+              ) : null}
+            </span>
+          ) : null}
+          {onTogglePickReference ? (
+            <button
+              type="button"
+              className={`hole-ref-btn${picking ? ' hole-ref-btn--on' : ''}`}
+              aria-pressed={picking}
+              data-testid="hole-pick-ref"
+              onPointerDown={(e) => {
+                e.preventDefault();
+              }}
+              onClick={onTogglePickReference}
+            >
+              {picking ? 'Pick edge / node / item…' : ref ? 'Re-pick' : 'Pick reference'}
+            </button>
+          ) : null}
+        </div>
+      </div>
+      {ref
+        ? numericRow(shared, {
+            fieldKey: 'hole-ref-offset',
+            label: ref.kind === 'edge' ? 'Offset' : 'Offset X',
+            testId: 'hole-ref-offset',
+            inputTestId: 'hole-ref-offset-input',
+            value: mmToDisplay(offsetMm, shared.displayUnit),
+            unit: shared.displayUnit,
+          })
+        : null}
+      {ref && ref.kind !== 'edge'
+        ? numericRow(shared, {
+            fieldKey: 'hole-ref-offset-y',
+            label: 'Offset Y',
+            testId: 'hole-ref-offset-y',
+            inputTestId: 'hole-ref-offset-y-input',
+            value: mmToDisplay(offsetYMm, shared.displayUnit),
+            unit: shared.displayUnit,
+          })
+        : null}
+    </>
+  );
+}
+
 function HolePointCoordRows({
   selectedPoint,
   shared,
@@ -382,6 +464,12 @@ export function HolePanel(props: HolePanelProps): ReactElement {
         selectedPointIndex={props.selectedPointIndex}
         onSelectPoint={props.onSelectPoint}
         onRemovePoint={props.onRemovePoint}
+      />
+      <HoleReferenceRows
+        draft={props.draft}
+        shared={shared}
+        onTogglePickReference={props.onTogglePickReference}
+        onClearReference={props.onClearReference}
       />
       <HolePointCoordRows selectedPoint={selectedPoint} shared={shared} />
       <HoleResultBox

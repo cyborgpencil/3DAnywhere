@@ -247,12 +247,11 @@ async function verifyDesktopShell(
 
   const checkBoxes = [
     'tool-popup',
-    'rail-slider-size',
     'axis-triad',
     'rail-pull-left',
     'number-pad',
     'view-cube-card',
-    'rail-slider-str',
+    'rail-slider-right',
     'rail-pull-right',
     'status-pill',
     'bottom-tabs',
@@ -384,13 +383,14 @@ test('loads the built PWA app shell with v2 chrome, About/licence, and desktop l
       'stroke',
       '#539bf5',
     );
-    await expect(page.getByTestId('rail-slider-size')).toHaveAttribute(
-      'aria-label',
-      'Node and glyph size',
-    );
-    await expect(page.getByTestId('rail-slider-str')).toHaveAttribute(
+    await expect(page.getByTestId('rail-slider-size')).toHaveCount(0);
+    await expect(page.getByTestId('rail-slider-right')).toHaveAttribute(
       'aria-label',
       'Snap strength',
+    );
+    await expect(page.getByTestId('rail-slider-right')).toHaveAttribute(
+      'data-slider-param',
+      'snap',
     );
     await page.getByTestId('rail-pull-left').click();
     await expect(page.getByTestId('features-panel')).toBeVisible();
@@ -438,14 +438,14 @@ test('loads the built PWA app shell with v2 chrome, About/licence, and desktop l
     await page.getByTestId('view-cube-face-top').click();
     await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
 
-    // Step 7 About & licence summary + Item 11 locked-view grid toggle (default OFF).
+    // Step 7 About & licence summary + Show grid toggle (default ON).
     await page.getByTestId('rail-settings').click();
     await expect(page.getByTestId('settings-menu')).toBeVisible();
-    await expect(page.getByTestId('settings-locked-view-grid')).toContainText('OFF');
-    await page.getByTestId('settings-locked-view-grid').click();
     await expect(page.getByTestId('settings-locked-view-grid')).toContainText('ON');
     await page.getByTestId('settings-locked-view-grid').click();
     await expect(page.getByTestId('settings-locked-view-grid')).toContainText('OFF');
+    await page.getByTestId('settings-locked-view-grid').click();
+    await expect(page.getByTestId('settings-locked-view-grid')).toContainText('ON');
     await page.getByTestId('settings-about').click();
     await expect(page.getByTestId('about-dialog')).toBeVisible();
     await expect(page.getByTestId('about-dialog')).toContainText('LGPL-2.1');

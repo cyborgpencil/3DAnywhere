@@ -34,6 +34,7 @@ export {
 } from './GhostFlatLayer';
 export { LongPressRing, type LongPressRingProps } from './LongPressRing';
 export { OffAxisSketchOverlay, type OffAxisSketchOverlayProps } from './OffAxisSketchOverlay';
+export { SketchMoveGizmo, type SketchMoveGizmoProps } from './SketchMoveGizmo';
 export { type RenderSpline } from './sketchStrokeStyle';
 export { type RenderSketchImage } from './SketchImagesLayer';
 export {

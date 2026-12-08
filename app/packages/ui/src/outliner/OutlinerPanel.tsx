@@ -2,7 +2,7 @@ import { useRef, useState, type PointerEvent, type ReactElement } from 'react';
 import type { NodeId } from '@3da/core';
 import type { OutlinerRow } from './types';
 import { UiIcon } from '../components/Icons';
-import { useDialogAutoFocus } from '../popups/dialogHooks';
+import { useDialogAutoFocus, useOutsideClickClose } from '../popups/dialogHooks';
 import { OutlinerRowView } from './OutlinerRowView';
 import './outliner.css';
 
@@ -149,11 +149,59 @@ function OutlinerToolbar(
   );
 }
 
+function OutlinerPanelHeader(props: {
+  readonly docked: boolean;
+  readonly onHeaderPointerDown: OutlinerPanelProps['onHeaderPointerDown'];
+  readonly onToggleDock: () => void;
+  readonly onClose: () => void;
+}): ReactElement {
+  return (
+    <div
+      className="outliner-header"
+      onPointerDown={props.onHeaderPointerDown}
+      data-testid="outliner-header"
+    >
+      <div className="outliner-header__title">Outliner</div>
+      <button
+        type="button"
+        data-testid="outliner-dock"
+        data-tooltip={props.docked ? 'Undock Outliner' : 'Dock Outliner'}
+        onPointerDown={(event) => {
+          event.stopPropagation();
+        }}
+        onClick={props.onToggleDock}
+        aria-label="Dock or undock"
+      >
+        <UiIcon name="dock" size={14} />
+      </button>
+      <button
+        type="button"
+        data-testid="outliner-close"
+        data-tooltip="Close Outliner (Esc)"
+        onPointerDown={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+        onClick={props.onClose}
+        aria-label="Close Outliner"
+      >
+        <UiIcon name="x" size={14} />
+      </button>
+    </div>
+  );
+}
+
 /** Dockable Outliner tree for assemblies, components, sketches, and bodies. */
 export function OutlinerPanel(props: OutlinerPanelProps): ReactElement {
   const panelRef = useRef<HTMLElement>(null);
   const [constructOpen, setConstructOpen] = useState(false);
   useDialogAutoFocus(panelRef, { onEscape: props.onClose });
+  useOutsideClickClose(panelRef, props.docked && props.renamingId === null, props.onClose, [
+    'rail-pull-right',
+    'features-open-outliner',
+    'new-component-card',
+    'remove-image-dialog',
+  ]);
   const style = props.docked ? undefined : { left: props.floatLeft, top: props.floatTop };
   const hasHidden = props.rows.some((row) => !row.visible || row.ownVisible === false);
   return (
@@ -166,37 +214,12 @@ export function OutlinerPanel(props: OutlinerPanelProps): ReactElement {
       data-docked={props.docked ? 'true' : 'false'}
       aria-label="Outliner"
     >
-      <div
-        className="outliner-header"
-        onPointerDown={props.onHeaderPointerDown}
-        data-testid="outliner-header"
-      >
-        <div className="outliner-header__title">Outliner</div>
-        <button
-          type="button"
-          data-testid="outliner-dock"
-          data-tooltip={props.docked ? 'Undock Outliner' : 'Dock Outliner'}
-          onPointerDown={(event) => {
-            event.stopPropagation();
-          }}
-          onClick={props.onToggleDock}
-          aria-label="Dock or undock"
-        >
-          <UiIcon name="dock" size={14} />
-        </button>
-        <button
-          type="button"
-          data-testid="outliner-close"
-          data-tooltip="Close Outliner (Esc)"
-          onPointerDown={(event) => {
-            event.stopPropagation();
-          }}
-          onClick={props.onClose}
-          aria-label="Close Outliner"
-        >
-          <UiIcon name="x" size={14} />
-        </button>
-      </div>
+      <OutlinerPanelHeader
+        docked={props.docked}
+        onHeaderPointerDown={props.onHeaderPointerDown}
+        onToggleDock={props.onToggleDock}
+        onClose={props.onClose}
+      />
       <OutlinerToolbar
         {...props}
         hasHidden={hasHidden}

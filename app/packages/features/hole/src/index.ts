@@ -1,5 +1,17 @@
 export { HOLE_ACTION_ID, HOLE_DEFAULTS, HOLE_FEATURE_MANIFEST, HOLE_TOOL_ID } from './manifest';
-export type { HoleDraft, HoleFacePlane, HoleFieldKey, HoleValidationResult } from './types';
+export type {
+  HoleDraft,
+  HoleFacePlane,
+  HoleFieldKey,
+  HoleReferenceKind,
+  HoleReferenceSpec,
+  HoleValidationResult,
+} from './types';
+export {
+  computePointFromHoleReference,
+  computeReferenceMeasureSegment,
+  inferEdgeNormalSign,
+} from './holeReferenceMath';
 export {
   face2DToWorldPoint,
   formatHoleSummary,

@@ -154,22 +154,60 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
     expect(document.activeElement).toBe(aboutBtn);
   });
 
-  it('renders Show locked-view grid toggle (default OFF) and calls handler', () => {
+  it('renders Show grid toggle and calls handler', () => {
     const onToggle = vi.fn();
     const el = renderIntoRoot(
       <SettingsMenu
         onCommandSearch={vi.fn()}
         onAbout={vi.fn()}
-        showLockedViewGrid={false}
+        showLockedViewGrid
         onToggleLockedViewGrid={onToggle}
       />,
     );
     const toggle = findByTestId(el, 'settings-locked-view-grid') as HTMLButtonElement;
-    expect(toggle.textContent).toContain('Show locked-view grid');
-    expect(toggle.textContent).toContain('OFF');
+    expect(toggle.textContent).toContain('Show grid');
+    expect(toggle.textContent).toContain('ON');
     act(() => {
       toggle.click();
     });
     expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes when clicking Diagnostics, About, or Command search while keeping toggles open', () => {
+    const onClose = vi.fn();
+    const onDiagnostics = vi.fn();
+    const onAbout = vi.fn();
+    const onCommandSearch = vi.fn();
+    const onToggleGrid = vi.fn();
+    const el = renderIntoRoot(
+      <SettingsMenu
+        onClose={onClose}
+        onDiagnostics={onDiagnostics}
+        onAbout={onAbout}
+        onCommandSearch={onCommandSearch}
+        showLockedViewGrid
+        onToggleLockedViewGrid={onToggleGrid}
+      />,
+    );
+
+    act(() => {
+      (findByTestId(el, 'settings-locked-view-grid') as HTMLButtonElement).click();
+    });
+    expect(onToggleGrid).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+
+    act(() => {
+      (findByTestId(el, 'settings-diagnostics') as HTMLButtonElement).click();
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onDiagnostics).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      (findByTestId(el, 'settings-about') as HTMLButtonElement).click();
+      (findByTestId(el, 'settings-command-search') as HTMLButtonElement).click();
+    });
+    expect(onClose).toHaveBeenCalledTimes(3);
+    expect(onAbout).toHaveBeenCalledTimes(1);
+    expect(onCommandSearch).toHaveBeenCalledTimes(1);
   });
 });

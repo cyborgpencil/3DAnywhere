@@ -1,17 +1,26 @@
 import type { ReactElement } from 'react';
 
+export type RightSliderBinding = {
+  readonly paramKey: string;
+  readonly label: string;
+  readonly ariaLabel: string;
+  readonly value: number;
+  readonly min: number;
+  readonly max: number;
+  readonly step: number;
+  readonly unit?: string | undefined;
+  readonly onChange: (value: number) => void;
+};
+
 export type RailSlidersProps = {
-  readonly sizeScale: number;
-  readonly snapStrengthPx: number;
-  readonly showSize: boolean;
-  readonly showStr: boolean;
-  readonly onChangeSize: (scale: number) => void;
-  readonly onChangeStr: (px: number) => void;
+  readonly binding?: RightSliderBinding | null | undefined;
+  readonly snapStrengthPx?: number | undefined;
+  readonly showRight?: boolean | undefined;
+  readonly showStr?: boolean | undefined;
+  readonly onChangeStr?: ((px: number) => void) | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
 
-const SIZE_MIN = 0.7;
-const SIZE_MAX = 1.6;
 const STR_MIN = 4;
 const STR_MAX = 32;
 
@@ -20,8 +29,16 @@ function percentOf(value: number, min: number, max: number): number {
   return Math.max(0, Math.min(100, Math.round(ratio * 100)));
 }
 
+function formatSliderValue(value: number, step: number, unit?: string): string {
+  const decimals = step < 1 ? (step < 0.1 ? 2 : 1) : 0;
+  const text = decimals > 0 ? value.toFixed(decimals) : String(Math.round(value));
+  if (!unit) return text;
+  return unit === '°' || unit === '%' ? `${text}${unit}` : `${text} ${unit}`;
+}
+
 function VerticalSliderPill({
   side,
+  paramKey,
   label,
   ariaLabel,
   hintText,
@@ -33,7 +50,8 @@ function VerticalSliderPill({
   onChange,
   onButtonHint,
 }: {
-  readonly side: 'left' | 'right';
+  readonly side: 'right';
+  readonly paramKey: string;
   readonly label: string;
   readonly ariaLabel: string;
   readonly hintText: string;
@@ -57,7 +75,7 @@ function VerticalSliderPill({
         onButtonHint?.(null);
       }}
     >
-      <span className="rail-slider__label" aria-hidden="true">
+      <span className="rail-slider__label" data-testid="rail-slider-label" aria-hidden="true">
         {label}
       </span>
       <div className="rail-slider__track">
@@ -72,6 +90,7 @@ function VerticalSliderPill({
           step={step}
           value={value}
           data-testid={testId}
+          data-slider-param={paramKey}
           onChange={(e) => {
             onChange(Number(e.target.value));
           }}
@@ -93,41 +112,37 @@ function VerticalSliderPill({
   );
 }
 
-/** Vertical SIZE (node/glyph scale) and STR (snap strength) sliders on the inner edge of each rail. */
-export function RailSliders(props: RailSlidersProps): ReactElement {
-  const sizePct = Math.round(props.sizeScale * 100);
+/** Single contextual right-edge slider mapped to the active tool's primary continuous parameter. */
+export function RailSliders(props: RailSlidersProps): ReactElement | null {
+  const visible = props.showRight ?? props.showStr ?? true;
+  if (!visible) return null;
+  const binding: RightSliderBinding = props.binding ?? {
+    paramKey: 'snap',
+    label: 'SNAP',
+    ariaLabel: 'Snap strength',
+    value: props.snapStrengthPx ?? 12,
+    min: STR_MIN,
+    max: STR_MAX,
+    step: 1,
+    unit: 'px',
+    onChange: props.onChangeStr ?? (() => undefined),
+  };
+  const clamped = Math.max(binding.min, Math.min(binding.max, binding.value));
+  const hintText = `${binding.ariaLabel} · ${formatSliderValue(clamped, binding.step, binding.unit)}`;
   return (
-    <>
-      {props.showSize ? (
-        <VerticalSliderPill
-          side="left"
-          label="SIZE"
-          ariaLabel="Node and glyph size"
-          hintText={`Size · ${String(sizePct)}%`}
-          testId="rail-slider-size"
-          value={props.sizeScale}
-          min={SIZE_MIN}
-          max={SIZE_MAX}
-          step={0.05}
-          onChange={props.onChangeSize}
-          onButtonHint={props.onButtonHint}
-        />
-      ) : null}
-      {props.showStr ? (
-        <VerticalSliderPill
-          side="right"
-          label="STR"
-          ariaLabel="Snap strength"
-          hintText={`Snap strength · ${String(Math.round(props.snapStrengthPx))} px`}
-          testId="rail-slider-str"
-          value={props.snapStrengthPx}
-          min={STR_MIN}
-          max={STR_MAX}
-          step={1}
-          onChange={props.onChangeStr}
-          onButtonHint={props.onButtonHint}
-        />
-      ) : null}
-    </>
+    <VerticalSliderPill
+      side="right"
+      paramKey={binding.paramKey}
+      label={binding.label}
+      ariaLabel={binding.ariaLabel}
+      hintText={hintText}
+      testId="rail-slider-right"
+      value={clamped}
+      min={binding.min}
+      max={binding.max}
+      step={binding.step}
+      onChange={binding.onChange}
+      onButtonHint={props.onButtonHint}
+    />
   );
 }

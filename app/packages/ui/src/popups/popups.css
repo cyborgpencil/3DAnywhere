@@ -725,6 +725,32 @@
   padding: 4px 8px;
 }
 
+.morem__hd-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.morem__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.morem__close:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--color-text);
+}
+
 .morem__item {
   display: flex;
   align-items: center;
@@ -826,11 +852,32 @@
   cursor: pointer;
 }
 
-/* The shared menu cap (100% - 118px) cuts About off at 1280×720. Use the real
-   bottom clearance plus an 8 px top margin so the list fits, and still scrolls
-   when the viewport is shorter than the list. */
+/* Fit all Settings entries cleanly at 1280x720 without clipping Diagnostics/About, while preserving 44px touch targets below. */
 .settingsm {
   max-height: calc(100% - var(--bottom-clear) - 8px);
+  gap: 1px;
+}
+
+@media (pointer: fine) and (min-width: 1000px) {
+  .settingsm {
+    padding: 5px 6px;
+  }
+  .settingsm .morem__hd {
+    padding: 2px 8px 1px;
+  }
+  .settingsm .morem__item {
+    padding: 4px 10px;
+    font-size: 12px;
+    line-height: 1.25;
+  }
+  .settingsm .settingsm__appearance {
+    padding: 4px 8px;
+    gap: 3px;
+  }
+  .settingsm .settingsm__reset {
+    min-height: 22px;
+    padding: 1px 6px;
+  }
 }
 
 .confirm-dialog {

@@ -1,6 +1,12 @@
 import type { NodeId } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
-import type { ExtrudeSelectionFilterKind, ModelSelectMode, SelectionFilterState } from '@3da/ui';
+import type {
+  ExtrudeSelectionFilterKind,
+  ModelSelectMode,
+  SelectModifierOp,
+  SelectToolKind,
+  SelectionFilterState,
+} from '@3da/ui';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
 import type { BooleanSession } from '../boolean/useBooleanSession';
 import { handleExtrudeBodyFilterPick } from './extrudeSelectionHelpers';
@@ -12,6 +18,9 @@ export type SelectLayerOptions = {
   readonly onEditFeature?: ((featureId: NodeId) => void) | undefined;
   /** Hides selection hover and picks while the canvas context menu is open. */
   readonly suppressed?: boolean | undefined;
+  readonly selectToolKind?: SelectToolKind | undefined;
+  readonly selectModifierOp?: SelectModifierOp | undefined;
+  readonly paintRadiusPx?: number | undefined;
   /** Ghost sketch picking and the hover label (Part mode). */
   readonly pick?: GhostPickBinding | undefined;
   /** True while the last input came from a finger (touch hover). */
@@ -69,6 +78,10 @@ export function applySolidHits(
   const next = [...current];
   for (const hit of hits) {
     const index = next.findIndex((item) => sameSolidRef(item, hit));
+    if (mode === 'subtract') {
+      if (index >= 0) next.splice(index, 1);
+      continue;
+    }
     if (index < 0) next.push(hit);
     else if (mode === 'toggle' || !fromBox) next.splice(index, 1);
   }

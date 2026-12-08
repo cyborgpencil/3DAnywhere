@@ -148,7 +148,14 @@ function pillPrefix(
   max: number,
 ): string {
   const projectText = projectName.trim().replace(/\.3da$/i, '') || 'Untitled';
-  const fallbackContext = uiMode === 'sketch' ? 'Sketch 1' : uiMode === 'part' ? 'Part 1' : uiMode;
+  const fallbackContext =
+    uiMode === 'sketch'
+      ? 'Sketch 1'
+      : uiMode === 'part'
+        ? 'Part 1'
+        : uiMode === 'cam'
+          ? 'CAM'
+          : uiMode;
   const contextText = contextName.trim() || fallbackContext;
   return shorten(`${projectText} · ${contextText}`, max);
 }

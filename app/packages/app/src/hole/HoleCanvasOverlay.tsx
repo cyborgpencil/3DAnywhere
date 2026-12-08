@@ -1,6 +1,8 @@
 import { type ReactElement } from 'react';
-import { type CameraState, type DisplayUnit, type Vec2Mm } from '@3da/core';
+import { formatLength, type CameraState, type DisplayUnit, type Vec2Mm } from '@3da/core';
 import {
+  computeReferenceMeasureSegment,
+  face2DToWorldPoint,
   sampleFaceCircleWorld,
   type HoleDraft,
   type HoleFacePlane,
@@ -42,7 +44,113 @@ function circlePolygonPoints(
   return screenPts.join(' ');
 }
 
-/** SVG overlay for placed Hole turquoise rims and the hovered white dashed preview + X / Y readout. */
+function project2dToScreen(
+  plane: HoleFacePlane,
+  pt2d: Vec2Mm,
+  camera: CameraState,
+  viewport: { readonly width: number; readonly height: number },
+): { readonly x: number; readonly y: number; readonly visible: boolean } | null {
+  const worldView = getLoadedWorldView();
+  if (!worldView) return null;
+  return worldView.projectWorldToScreen(face2DToWorldPoint(plane, pt2d), camera, viewport);
+}
+
+function buildRefOverlay(
+  draft: HoleDraft,
+  camera: CameraState,
+  viewport: { readonly width: number; readonly height: number },
+) {
+  const ref = draft.reference ?? null;
+  if (!ref || !draft.facePlane) return null;
+  const plane = draft.facePlane;
+  const worldView = getLoadedWorldView();
+  if (!worldView) return null;
+  const a = worldView.projectWorldToScreen(ref.anchorWorldMm, camera, viewport);
+  const b = ref.endWorldMm
+    ? worldView.projectWorldToScreen(ref.endWorldMm, camera, viewport)
+    : null;
+  const activePt = draft.pointsMm[draft.pointsMm.length - 1];
+  const measure = activePt ? computeReferenceMeasureSegment(ref, activePt) : null;
+  const mFrom = measure ? project2dToScreen(plane, measure.from2d, camera, viewport) : null;
+  const mTo = measure ? project2dToScreen(plane, measure.to2d, camera, viewport) : null;
+  return { a, b, measure, mFrom, mTo };
+}
+
+function RefOverlayGraphics({
+  refOverlay,
+}: {
+  readonly refOverlay: ReturnType<typeof buildRefOverlay>;
+}): ReactElement | null {
+  if (!refOverlay || !refOverlay.a.visible) return null;
+  return (
+    <g data-testid="hole-ref-highlight">
+      {refOverlay.b && refOverlay.b.visible ? (
+        <line
+          x1={refOverlay.a.x}
+          y1={refOverlay.a.y}
+          x2={refOverlay.b.x}
+          y2={refOverlay.b.y}
+          stroke="#2ec4c6"
+          strokeWidth={3.2}
+          strokeLinecap="round"
+        />
+      ) : (
+        <circle
+          cx={refOverlay.a.x}
+          cy={refOverlay.a.y}
+          r={5.5}
+          fill="#2ec4c6"
+          stroke="#15181b"
+          strokeWidth={1.6}
+        />
+      )}
+      {refOverlay.mFrom && refOverlay.mTo && refOverlay.mFrom.visible && refOverlay.mTo.visible ? (
+        <line
+          x1={refOverlay.mFrom.x}
+          y1={refOverlay.mFrom.y}
+          x2={refOverlay.mTo.x}
+          y2={refOverlay.mTo.y}
+          stroke="#ff8a3d"
+          strokeWidth={1.6}
+          strokeDasharray="4 3"
+        />
+      ) : null}
+    </g>
+  );
+}
+
+function RefOffsetBadge({
+  refOverlay,
+  viewport,
+  displayUnit,
+  displayPrecision,
+}: {
+  readonly refOverlay: ReturnType<typeof buildRefOverlay>;
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly displayUnit: DisplayUnit;
+  readonly displayPrecision: number;
+}): ReactElement | null {
+  if (!refOverlay?.measure || !refOverlay.mFrom?.visible || !refOverlay.mTo?.visible) return null;
+  const left = Math.min(
+    Math.max(12, (refOverlay.mFrom.x + refOverlay.mTo.x) * 0.5 + 8),
+    Math.max(12, viewport.width - 150),
+  );
+  const top = Math.min(
+    Math.max(12, (refOverlay.mFrom.y + refOverlay.mTo.y) * 0.5 - 26),
+    Math.max(12, viewport.height - 44),
+  );
+  return (
+    <div
+      className="hole-hover-chip"
+      style={{ left, top, borderColor: '#ff8a3d' }}
+      data-testid="hole-ref-offset-badge"
+    >
+      {formatLength(refOverlay.measure.distanceMm, displayUnit, { precision: displayPrecision })}
+    </div>
+  );
+}
+
+/** SVG overlay for placed Hole turquoise rims, reference highlight/offset line, and hovered preview. */
 export function HoleCanvasOverlay(props: HoleCanvasOverlayProps): ReactElement | null {
   const { draft, hover, camera, viewport, displayUnit, displayPrecision } = props;
   const radius = Math.max(0.25, draft.diameterMm / 2);
@@ -63,6 +171,7 @@ export function HoleCanvasOverlay(props: HoleCanvasOverlayProps): ReactElement |
   const hoverPoly = hover
     ? circlePolygonPoints(hover.plane, hover.pt2dMm, radius, camera, viewport)
     : '';
+  const refOverlay = buildRefOverlay(draft, camera, viewport);
   const chipLeft = hover
     ? Math.min(Math.max(12, hover.screenPx.x + 14), Math.max(12, viewport.width - 170))
     : 0;
@@ -83,6 +192,7 @@ export function HoleCanvasOverlay(props: HoleCanvasOverlayProps): ReactElement |
             strokeLinejoin="round"
           />
         ))}
+        <RefOverlayGraphics refOverlay={refOverlay} />
         {hoverPoly !== '' ? (
           <polygon
             points={hoverPoly}
@@ -94,6 +204,12 @@ export function HoleCanvasOverlay(props: HoleCanvasOverlayProps): ReactElement |
           />
         ) : null}
       </svg>
+      <RefOffsetBadge
+        refOverlay={refOverlay}
+        viewport={viewport}
+        displayUnit={displayUnit}
+        displayPrecision={displayPrecision}
+      />
       {hover ? (
         <div
           className="hole-hover-chip"

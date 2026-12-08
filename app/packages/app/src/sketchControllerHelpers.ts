@@ -186,6 +186,7 @@ export function resolveActiveContextName(
     if (doc.activeSketchId === null) return 'Sketch';
     return sketchName.trim() || 'Sketch 1';
   }
+  if (uiMode === 'cam') return 'CAM';
   const comp = doc.nodes[doc.activeComponentId];
   return comp?.kind === 'component' ? formatPartTabLabel(comp.name) : 'Part 1';
 }
@@ -274,6 +275,7 @@ export function buildRailAndMenuCallbacks(deps: RailMenuDeps) {
     onToggleFilesMenu: toggleMenu('files'),
     onToggleFeaturesPanel: toggleMenu('features'),
     onCloseFeaturesPanel: () => {
+      pad.clearPad();
       setOpenMenu('none');
     },
     onToggleSnapMaster: () => {

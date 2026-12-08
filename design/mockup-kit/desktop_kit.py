@@ -107,9 +107,10 @@ def left_rail_live(mode='part', on='', off=None, show_cons=True):
     """Live v2 left rail with Mode drop-down and exact built tool order."""
     if mode == 'part':
         if off is None:
-            off = ('Shell', 'Pattern')
+            off = ()
         items = [('extrude', 'Extrude', ''), ('revolve', 'Revolve', ''), ('fillet', 'Fillet', ''), ('chamfer', 'Chamfer', ''),
-                 ('hole', 'Hole', ''), ('boolean', 'Boolean', ''), ('split', 'Split', ''), ('shell', 'Shell', ''), ('pattern', 'Pattern', '')]
+                 ('hole', 'Hole', ''), ('boolean', 'Boolean', ''), ('split', 'Split', ''), ('shell', 'Shell', ''),
+                 ('pattern', 'Pattern', ''), ('modify', 'More', '<i class="flyc"></i>')]
         head = '<div class="mlabel">Mode</div><div class="mdd">Part<i></i></div>'
     else:
         if off is None:
@@ -282,17 +283,17 @@ def grid_svg(look, cam=OBLIQUE, s=4.2, c=(640, 400), persp=0.0, ext=150, step=10
                     p1 = tuple(a[j] + (b[j] - a[j]) * (k + 1) / n for j in range(3))
                     m = [(p0[j] + p1[j]) / 2 for j in range(2)]
                     dist = math.hypot(*m) / ext
-                    op = max(0.0, 1 - dist * 1.25) * (0.9 if i % 50 == 0 else 0.55)
+                    op = max(0.0, 1 - dist * 1.15) * (0.95 if i % 50 == 0 else 0.72)
                     if op <= 0.02:
                         continue
                     x0, y0, _ = proj(p0, cam, s, c, persp)
                     x1, y1, _ = proj(p1, cam, s, c, persp)
-                    col = '#e5534b' if (i == 0 and a[1] == b[1]) else ('#57ab5a' if (i == 0 and a[0] == b[0]) else '#3a4148')
+                    col = '#e5534b' if (i == 0 and a[1] == b[1]) else ('#57ab5a' if (i == 0 and a[0] == b[0]) else ('#5e6c78' if i % 50 == 0 else '#48535e'))
                     out.append(f'<path d="M{x0:.1f} {y0:.1f}L{x1:.1f} {y1:.1f}" stroke="{col}" stroke-opacity="{op:.2f}"/>')
             else:
                 x0, y0, _ = proj(a, cam, s, c, persp)
                 x1, y1, _ = proj(b, cam, s, c, persp)
-                col = '#e5534b88' if (i == 0 and a[1] == b[1]) else ('#57ab5a88' if (i == 0 and a[0] == b[0]) else '#30363b')
+                col = '#e5534b99' if (i == 0 and a[1] == b[1]) else ('#57ab5a99' if (i == 0 and a[0] == b[0]) else '#3f4852')
                 out.append(f'<path d="M{x0:.1f} {y0:.1f}L{x1:.1f} {y1:.1f}" stroke="{col}"/>')
     return ''.join(out)
 

@@ -25,8 +25,9 @@ These frames are the **approved design**: the guesses Q1 to Q32 in `DESIGN.md` �
 | `solid-15-loft-panel` | **Built (2026-12-08):** Loft card (`Profiles`, `Smooth \| Ruled`, `Operation`, `✗ Cancel`, `✓ OK`). |
 | `solid-16-circular-pattern` | **Built (2026-12-08):** Circular pattern card (`Objects`, `Axis: X \| Y \| Z \| Axis node`, `Count`, `Angle`, `Join \| New bodies`). |
 | `solid-17-mirror-body` | **Built (2026-12-08):** Mirror body card (`Objects`, `Plane: XY \| XZ \| YZ \| Plane node`, `Join \| New body`). |
+| `solid-18-hole-reference` | **Built (2026-12-08):** Hole card with `Reference` pick (`edge`, `node`, `object`, or Outliner item), live `Offset` / `Offset X/Y`, highlighted reference + dashed orange offset line, and `OFFS` right slider. |
 
-Frames `solid-13`..`solid-17` live beside `solid_tools_b3b_v2.py`. **Chamfer**, **Shell**, **Draft**, **Sweep**, **Loft**, **Circular pattern**, and **Mirror body** are all built.
+Frames `solid-13`..`solid-18` live beside `solid_tools_b3b_v2.py`. **Chamfer**, **Shell**, **Draft**, **Sweep**, **Loft**, **Circular pattern**, **Mirror body**, and **Hole Reference** are all built.
 
 ## Build order (guess, Q21)
 

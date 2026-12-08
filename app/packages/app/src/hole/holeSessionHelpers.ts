@@ -25,6 +25,7 @@ import type { AppRuntime } from '../runtime';
 import { getLoadedWorldView, loadWorldView, type WorldViewModule } from '../world/worldViewLoader';
 import type { HoleHoverState } from './HoleCanvasOverlay';
 import type { getLoadedHoleFeature } from './holeFeatureLoader';
+import { pickCanvasHoleReference } from './holeReferencePick';
 import type { HoleSessionDeps } from './useHoleSession';
 
 function roundCoordMm(value: number): number {
@@ -205,6 +206,10 @@ export function createInitialHoleDraft(deps: {
     counterboreDepthMm: HOLE_DEFAULTS.counterboreDepthMm,
     countersinkDiameterMm: HOLE_DEFAULTS.countersinkDiameterMm,
     countersinkAngleDeg: HOLE_DEFAULTS.countersinkAngleDeg,
+    reference: null,
+    referencePicking: false,
+    referenceOffsetMm: 10,
+    referenceOffsetYMm: 0,
   };
 }
 
@@ -231,6 +236,10 @@ export function draftFromExistingHole(
     counterboreDepthMm: feature.counterboreDepthMm ?? HOLE_DEFAULTS.counterboreDepthMm,
     countersinkDiameterMm: feature.countersinkDiameterMm ?? HOLE_DEFAULTS.countersinkDiameterMm,
     countersinkAngleDeg: feature.countersinkAngleDeg ?? HOLE_DEFAULTS.countersinkAngleDeg,
+    reference: null,
+    referencePicking: false,
+    referenceOffsetMm: 10,
+    referenceOffsetYMm: 0,
   };
 }
 
@@ -273,12 +282,29 @@ export function handleHoleCanvasClick(
   deps: HoleSessionDeps,
   draftRef: { current: HoleDraft | null },
   pointPx: { readonly x: number; readonly y: number },
+  selectedPointIndex: number | null,
   setSelectedPointIndex: (index: number | null) => void,
   commitDraftState: (next: HoleDraft | null) => void,
 ): void {
   const handleWith = (worldView: WorldViewModule): void => {
     const current = draftRef.current;
     if (!current) return;
+    if (current.referencePicking) {
+      const pickedRef = pickCanvasHoleReference(
+        deps,
+        worldView,
+        pointPx,
+        current,
+        selectedPointIndex,
+      );
+      if (!pickedRef) {
+        deps.showToast('Click an edge, node, body, or Outliner item as reference', 'warn');
+        return;
+      }
+      setSelectedPointIndex(pickedRef.nextSelectedPointIndex);
+      commitDraftState(pickedRef.nextDraft);
+      return;
+    }
     const picked = resolvePickedHoleFace(deps, worldView, pointPx);
     if (!picked) {
       deps.showToast('Click a planar face to place a hole', 'warn');
@@ -314,7 +340,10 @@ export function handleHoleCanvasHover(
   setHoverState: (next: HoleHoverState | null) => void,
 ): void {
   const current = draftRef.current;
-  if (!current) return;
+  if (!current || current.referencePicking) {
+    setHoverState(null);
+    return;
+  }
   const worldView = getLoadedWorldView();
   if (!worldView) {
     void loadWorldView().catch(() => undefined);

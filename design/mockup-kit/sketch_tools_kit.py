@@ -20,8 +20,8 @@ I.update(
     joint='<circle cx="8" cy="12" r="4"/><circle cx="17" cy="12" r="3"/><path d="M12 12h2"/>', loop='<path d="M4 12a6 6 0 0 1 6-6h8l-3-3M20 12a6 6 0 0 1-6 6H6l3 3"/>')
 
 GRID = (f'<svg style="position:absolute;inset:0" width="{W}" height="{H}"><defs><pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse">'
-        '<path d="M20 0H0V20" fill="none" stroke="#2c3136"/></pattern><pattern id="G" width="100" height="100" patternUnits="userSpaceOnUse">'
-        f'<path d="M100 0H0V100" fill="none" stroke="#353b41"/></pattern></defs><rect width="{W}" height="{H}" fill="url(#g)"/>'
+        '<path d="M20 0H0V20" fill="none" stroke="#3b434c"/></pattern><pattern id="G" width="100" height="100" patternUnits="userSpaceOnUse">'
+        f'<path d="M100 0H0V100" fill="none" stroke="#525e6a"/></pattern></defs><rect width="{W}" height="{H}" fill="url(#g)"/>'
         f'<rect width="{W}" height="{H}" fill="url(#G)"/><path d="M0 {OY}H{W}" stroke="#e5534b55" stroke-width="1.5"/>'
         f'<path d="M{OX} 0V{H}" stroke="#57ab5a55" stroke-width="1.5"/></svg>')
 

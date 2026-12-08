@@ -21,8 +21,13 @@ export function routeMoveStart(modelUi: ModelWorkspace, move: MoveSession): void
     move.cancel();
     return;
   }
-  if (modelUi.moveGizmo.canMove) modelUi.moveGizmo.toggleMove();
-  else move.start();
+  if (modelUi.moveGizmo.canMove) {
+    modelUi.moveGizmo.toggleMove();
+  } else if (move.partSolidHandles.length > 0) {
+    modelUi.moveGizmo.openMoveWithHandles(move.partSolidHandles);
+  } else {
+    move.start();
+  }
 }
 
 /** Builds the Move tool from the model workspace (solids, Features row) and the Outliner row. */

@@ -1,6 +1,6 @@
 import { useRef, type ReactElement } from 'react';
 import { UiIcon } from '../components/Icons';
-import { useDialogAutoFocus } from '../popups/dialogHooks';
+import { useDialogAutoFocus, useOutsideClickClose } from '../popups/dialogHooks';
 import { SketchLayersSection, type SketchLayersSectionProps } from './SketchLayersSection';
 import { TimelineStrip, type TimelineStripProps } from './TimelineStrip';
 import './model-chrome.css';
@@ -24,6 +24,7 @@ export function FeaturesPanel(props: FeaturesPanelProps): ReactElement {
   useDialogAutoFocus(panelRef, {
     onEscape: props.escapeCloses === false ? undefined : props.onClose,
   });
+  useOutsideClickClose(panelRef, true, props.onClose, ['rail-features', 'rail-pull-left']);
   return (
     <section
       ref={panelRef}
@@ -47,6 +48,9 @@ export function FeaturesPanel(props: FeaturesPanelProps): ReactElement {
           className="features-panel__close"
           aria-label="Close Features"
           data-tooltip="Close Features (Esc)"
+          onPointerDown={(e) => {
+            e.preventDefault();
+          }}
           onClick={props.onClose}
           data-testid="features-close"
         >

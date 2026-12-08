@@ -340,6 +340,9 @@ export function DialogActionButtons({
       data-tooltip={applyDisabled ? undefined : `${applyLabel} (Enter)`}
       disabled={applyDisabled}
       aria-disabled={applyDisabled}
+      onPointerDown={(e) => {
+        e.preventDefault();
+      }}
       onClick={onApply}
       data-testid={applyTestId}
     >
@@ -353,6 +356,9 @@ export function DialogActionButtons({
         type="button"
         className="dlg-btn dlg-btn--no"
         data-tooltip={`${cancelLabel} (Esc)`}
+        onPointerDown={(e) => {
+          e.preventDefault();
+        }}
         onClick={onCancel}
         data-testid={cancelTestId}
       >

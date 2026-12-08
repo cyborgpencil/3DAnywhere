@@ -144,9 +144,6 @@ export function CamSetupPanel(props: {
         handleDialogContainerKeyDown(e, false, props.onApply);
       }}
     >
-      <div className="cam-card__hd">
-        <h2 className="cam-card__title">Stock &amp; WCS Setup</h2>
-      </div>
       <SetupSelectRows setup={props.setup} onChange={props.onChange} />
       <SetupNumInput
         label="XY margin mm"

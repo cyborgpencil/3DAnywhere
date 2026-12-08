@@ -1,6 +1,6 @@
 import { useRef, type ReactElement } from 'react';
 import { UiIcon } from '../components/Icons';
-import { handleMenuKeyDown, useDialogAutoFocus } from './dialogHooks';
+import { handleMenuKeyDown, useDialogAutoFocus, useOutsideClickClose } from './dialogHooks';
 import './popups.css';
 
 export type ShowMenuProps = {
@@ -8,12 +8,14 @@ export type ShowMenuProps = {
   readonly constraintIconsVisible: boolean;
   readonly onToggleShowSketchDimensions: () => void;
   readonly onToggleConstraintIcons: () => void;
+  readonly onClose?: (() => void) | undefined;
 };
 
 /** Right-rail Show menu with checkable visibility toggles. */
 export function ShowMenu(props: ShowMenuProps): ReactElement {
   const menuRef = useRef<HTMLElement>(null);
   useDialogAutoFocus(menuRef);
+  useOutsideClickClose(menuRef, true, props.onClose, ['rail-show']);
   return (
     <section
       ref={menuRef}
@@ -23,10 +25,27 @@ export function ShowMenu(props: ShowMenuProps): ReactElement {
       aria-label="Show options"
       data-testid="show-menu"
       onKeyDown={(e) => {
-        handleMenuKeyDown(e, menuRef.current);
+        handleMenuKeyDown(e, menuRef.current, props.onClose);
       }}
     >
-      <div className="morem__hd">SHOW</div>
+      <div className="morem__hd-row">
+        <div className="morem__hd">SHOW</div>
+        {props.onClose ? (
+          <button
+            type="button"
+            className="morem__close"
+            aria-label="Close Show menu"
+            data-tooltip="Close (Esc)"
+            onPointerDown={(e) => {
+              e.preventDefault();
+            }}
+            onClick={props.onClose}
+            data-testid="show-menu-close"
+          >
+            <UiIcon name="x" size={13} />
+          </button>
+        ) : null}
+      </div>
       <button
         type="button"
         role="menuitemcheckbox"

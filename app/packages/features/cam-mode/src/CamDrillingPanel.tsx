@@ -154,9 +154,6 @@ export function CamDrillingPanel(props: {
         handleDialogContainerKeyDown(e, props.busy, props.onGenerate);
       }}
     >
-      <div className="cam-card__hd">
-        <h2 className="cam-card__title">3D Drilling</h2>
-      </div>
       <DrillingTopRows draft={props.draft} tools={props.tools} onChange={props.onChange} />
       <DrillCoordInputs draft={props.draft} onChange={props.onChange} />
       <div className="cam-summary" data-testid="cam-drill-detected">
@@ -172,20 +169,26 @@ export function CamDrillingPanel(props: {
           {props.ncText.split('\n').slice(0, 24).join('\n')}
         </pre>
       ) : null}
-      <div className="dlg-actions">
+      <div className="dlg-btns">
         <button
           type="button"
-          className="dlg-btn dlg-btn--ghost"
+          className="dlg-btn dlg-btn--no"
           data-testid="cam-drill-close"
+          onPointerDown={(e) => {
+            e.preventDefault();
+          }}
           onClick={props.onClose}
         >
           Close
         </button>
         <button
           type="button"
-          className="dlg-btn dlg-btn--primary"
+          className="dlg-btn dlg-btn--ok"
           data-testid="cam-drill-generate-btn"
           disabled={props.busy}
+          onPointerDown={(e) => {
+            e.preventDefault();
+          }}
           onClick={props.onGenerate}
         >
           {props.busy ? 'Generating…' : 'Generate'}

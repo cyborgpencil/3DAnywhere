@@ -15,8 +15,8 @@ export type GridFrame = {
   readonly yAxis: Xyz;
 };
 
-const GRID = 0x3a4148;
-const GRID_MAJOR = 0x4c565e;
+const GRID = 0x46505a;
+const GRID_MAJOR = 0x5d6a76;
 const AXIS_X = 0xe5534b;
 const AXIS_Y = 0x57ab5a;
 const AXIS_Z = 0x539bf5;

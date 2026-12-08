@@ -432,8 +432,10 @@ describe('App shell, storage recovery, and update prompt', () => {
     expect(findByTestId(h8.rootEl, 'bottom-tabs')).not.toBeNull();
     expect(findByTestId(h8.rootEl, 'bottom-files')?.textContent).toContain('Files');
     expect(findByTestId(h8.rootEl, 'bottom-files')?.textContent).toContain('Untitled');
-    expect(findByTestId(h8.rootEl, 'rail-slider-size')).not.toBeNull();
-    expect(findByTestId(h8.rootEl, 'rail-slider-str')).not.toBeNull();
+    expect(findByTestId(h8.rootEl, 'rail-slider-size')).toBeNull();
+    const rightSlider = findByTestId(h8.rootEl, 'rail-slider-right');
+    expect(rightSlider).not.toBeNull();
+    expect(rightSlider?.getAttribute('data-slider-param')).toBe('snap');
     expect(findByTestId(h8.rootEl, 'rail-pull-left')).not.toBeNull();
     expect(findByTestId(h8.rootEl, 'rail-pull-right')).not.toBeNull();
 
@@ -447,13 +449,13 @@ describe('App shell, storage recovery, and update prompt', () => {
       await Promise.resolve();
     });
     expect(findByTestId(h8.rootEl, 'outliner-panel')).not.toBeNull();
-    expect(findByTestId(h8.rootEl, 'rail-slider-str')).toBeNull();
+    expect(findByTestId(h8.rootEl, 'rail-slider-right')).toBeNull();
     const closeOutliner = findByTestId(h8.rootEl, 'outliner-close') as HTMLButtonElement;
     act(() => {
       closeOutliner.click();
     });
     expect(findByTestId(h8.rootEl, 'outliner-panel')).toBeNull();
-    expect(findByTestId(h8.rootEl, 'rail-slider-str')).not.toBeNull();
+    expect(findByTestId(h8.rootEl, 'rail-slider-right')).not.toBeNull();
     pickMode(h8.rootEl, 'part');
     expect(pill?.textContent).toBe('Untitled · Part 1 · Select');
     expect(cubeCard?.getAttribute('data-view-locked')).toBe('none');

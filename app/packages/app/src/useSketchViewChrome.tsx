@@ -12,8 +12,11 @@ import type {
   WorldSolidMesh,
 } from '@3da/render';
 import {
+  SelectShapesOverlay,
   ViewCubeCluster,
   type OpenMenuKind,
+  type OverlayCirclePx,
+  type OverlayPointPx,
   type PlaneChoiceOption,
   type SelectedFaceOption,
   type ViewCubeFace,
@@ -226,6 +229,9 @@ export type SketchViewChromeDeps = {
     readonly x2: number;
     readonly y2: number;
   } | null;
+  readonly selectCircle?: OverlayCirclePx | null | undefined;
+  readonly selectLasso?: readonly OverlayPointPx[] | null | undefined;
+  readonly paintBrush?: OverlayCirclePx | null | undefined;
   readonly outlinerSelectedNodeId?: NodeId | null | undefined;
   readonly activeFeatureSketchIds?: readonly NodeId[] | undefined;
   readonly camOverlay?: CamOverlaySpec | null | undefined;
@@ -371,7 +377,15 @@ function renderWorldUnderlay(
         xray={deps.xray}
         showGrid={deps.showGrid}
       />
-      {sketchSelectBox(deps.selectBox ?? null)}
+      <SelectShapesOverlay
+        box={deps.selectBox ?? null}
+        boxTestId="sketch-select-box"
+        circle={deps.selectCircle ?? null}
+        circleTestId="sketch-select-circle"
+        lasso={deps.selectLasso ?? null}
+        lassoTestId="sketch-select-lasso"
+        paintBrush={deps.paintBrush ?? null}
+      />
     </>
   );
 }
@@ -389,28 +403,4 @@ function withShortcutHelp(
   );
 }
 
-function sketchSelectBox(
-  box: {
-    readonly x1: number;
-    readonly y1: number;
-    readonly x2: number;
-    readonly y2: number;
-  } | null,
-): ReactElement | null {
-  if (!box) return null;
-  const crossing = box.x2 < box.x1;
-  return (
-    <div
-      className={`sketch-select-box${crossing ? ' sketch-select-box--crossing' : ''}`}
-      data-testid="sketch-select-box"
-      data-mode={crossing ? 'crossing' : 'inside'}
-      style={{
-        left: Math.min(box.x1, box.x2),
-        top: Math.min(box.y1, box.y2),
-        width: Math.abs(box.x2 - box.x1),
-        height: Math.abs(box.y2 - box.y1),
-      }}
-    />
-  );
-}
 export { useRailAndViewChrome } from './useRailAndViewChrome';

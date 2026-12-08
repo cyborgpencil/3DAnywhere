@@ -43,6 +43,20 @@ export async function runMoveGizmo01DragAxisSnapScenario(ctx: FrameScenarioConte
   }
   await ctx.page.keyboard.press('g');
   await expect(ctx.page.getByTestId('move-panel')).toBeVisible();
+  await expect(ctx.page.getByTestId('move-gizmo-layer')).toBeVisible();
+}
+
+/** Reproduces `spb-06-move-widget-plane-unlock-origin`: Sketch Move gizmo visible on G / Move. */
+export async function runSpb06MoveWidgetScenario(ctx: FrameScenarioContext): Promise<void> {
+  await ctx.harness.reset({ deterministicIds: true, withActiveSketch: true });
+  await ctx.page.getByTestId('rail-tool-sketch.rect').click();
+  await ctx.driver.tap({ dx: -80, dy: -60 });
+  await ctx.driver.tap({ dx: 80, dy: 60 });
+  await ctx.page.getByTestId('tool-popup-apply').click();
+  await ctx.page.getByTestId('rail-select').click();
+  await ctx.page.keyboard.press('g');
+  await expect(ctx.page.getByTestId('move-panel')).toBeVisible();
+  await expect(ctx.page.getByTestId('move-gizmo-layer')).toBeVisible();
 }
 
 /** Reproduces `move-gizmo-02-plane-numeric`: 3D Move gizmo open with X numeric input active. */

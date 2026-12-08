@@ -45,6 +45,9 @@ test.describe('CAM Mode: 3D Roughing, Drilling, Multi-WCS Post & Stock Simulatio
     // Enter CAM Mode via Alt+6 and configure GRBL + G55 WCS.
     await page.keyboard.press('Alt+6');
     await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'cam');
+    await expect(page.getByTestId('status-pill')).toContainText('CAM');
+    await expect(page.getByTestId('status-pill')).not.toContainText('Part 1');
+    await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-cam-machine', 'true');
     await page.getByTestId('rail-cam-setup').click();
     await page.getByTestId('cam-setup-machine').selectOption('grbl');
     await page.getByTestId('cam-setup-wcs-code').selectOption('G55');
@@ -54,6 +57,11 @@ test.describe('CAM Mode: 3D Roughing, Drilling, Multi-WCS Post & Stock Simulatio
     // Generate 3D Pocket Roughing toolpath and check G55 + GRBL .nc preview.
     await page.getByTestId('rail-cam-roughing').click();
     await expect(page.getByTestId('cam-roughing-panel')).toBeVisible();
+    await expect(page.locator('[data-testid="cam-roughing-panel"] h2')).toHaveCount(0);
+    const genBg = await page
+      .getByTestId('cam-rough-generate-btn')
+      .evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(genBg).not.toBe('rgb(239, 239, 239)');
     await page.getByTestId('cam-rough-stepover').fill('3');
     await page.getByTestId('cam-rough-stepdown').fill('3');
     await page.getByTestId('cam-rough-generate-btn').click();

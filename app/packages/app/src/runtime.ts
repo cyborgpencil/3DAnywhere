@@ -244,23 +244,16 @@ function syncOpenedImages(
   else clearImageRegistry();
 }
 
-function createRuntimeServices(
-  options: CreateAppRuntimeOptions | undefined,
-  idGenRef: { current: IdGenerator },
-  canvasSizeState: ReturnType<typeof createReactiveValue<CanvasSize>>,
-  getSelectedSketchEntityIds: () => readonly NodeId[],
-) {
-  const store = createDocumentStore(createInitialSketchDocument());
-  const storage = options?.storage ?? createDefaultProjectStorage();
-  const workspace = createWorkspaceBridge(
-    storage,
-    () => store.getDocument().id,
-    options?.autosaveDebounceMs,
-  );
-  const launch = createLaunchController({
+function createRuntimeLaunch(
+  store: DocumentStore,
+  storage: ProjectStorage,
+  workspace: WorkspaceBridge,
+  autosaveDebounceMs: number | undefined,
+): LaunchController {
+  return createLaunchController({
     store,
     storage,
-    debounceMs: options?.autosaveDebounceMs,
+    debounceMs: autosaveDebounceMs,
     onProjectOpened: (event) => {
       workspace.requestRestore(event.document.id, event.workspace);
       if (event.migratedFromSchema !== undefined && event.migratedFromSchema !== null) {
@@ -269,6 +262,25 @@ function createRuntimeServices(
       syncOpenedImages(storage, event.document);
     },
   });
+}
+
+function createRuntimeServices(
+  options: CreateAppRuntimeOptions | undefined,
+  idGenRef: { current: IdGenerator },
+  canvasSizeState: ReturnType<typeof createReactiveValue<CanvasSize>>,
+  deps: {
+    readonly getSelectedSketchEntityIds: () => readonly NodeId[];
+    readonly isRegionSelectToolActive: () => boolean;
+  },
+) {
+  const store = createDocumentStore(createInitialSketchDocument());
+  const storage = options?.storage ?? createDefaultProjectStorage();
+  const workspace = createWorkspaceBridge(
+    storage,
+    () => store.getDocument().id,
+    options?.autosaveDebounceMs,
+  );
+  const launch = createRuntimeLaunch(store, storage, workspace, options?.autosaveDebounceMs);
   const snapSettings = createSnapSettingsStore();
   const solverBridge = createRuntimeSolverBridge(store, options?.solver);
   const projectToSketch = (pt: Point2D): Vec2Mm =>
@@ -293,7 +305,7 @@ function createRuntimeServices(
     snap,
     pick,
     solver: solverBridge.toolSolverFacade,
-    getSelectedSketchEntityIds,
+    getSelectedSketchEntityIds: deps.getSelectedSketchEntityIds,
   });
   const idleNodeController = createIdleNodeController({
     store,
@@ -305,7 +317,7 @@ function createRuntimeServices(
   const viewLock = createViewLockStore(store);
   const normalizer = createInputNormalizer({
     keymap: buildAppKeymap(),
-    hasActiveTool: () => toolManager.getActiveTool() !== null,
+    hasActiveTool: () => toolManager.getActiveTool() !== null || deps.isRegionSelectToolActive(),
     isViewLocked: () => viewLock.getLockedFace() !== null,
     canDragSelectionAt: (pt) => idleNodeController.canDragSelectionAt(pt),
   });
@@ -377,6 +389,22 @@ function createAuxRuntimeStores() {
   };
 }
 
+function runFullTestReset(
+  aux: ReturnType<typeof createAuxRuntimeStores>,
+  svc: ReturnType<typeof createRuntimeServices>,
+  sketchSelection: SketchSelection,
+  idGenRef: { current: IdGenerator },
+  tracker: ReturnType<typeof createHarnessTracker>,
+  resetOptions: ResetForTestOptions | undefined,
+): void {
+  aux.modeView.reset();
+  aux.modeHost.reset();
+  aux.compute.cancelAll();
+  aux.compute.clearCache();
+  aux.pickState.reset();
+  resetRuntimeForTest(svc, sketchSelection, idGenRef, tracker, resetOptions);
+}
+
 export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime {
   const idGenRef: { current: IdGenerator } = { current: createId };
   const canvasSizeState = createReactiveValue<CanvasSize>(
@@ -386,12 +414,15 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
   const deviceState = createReactiveValue<RawPointerDevice>('mouse');
   const tracker = createHarnessTracker();
   let readSelectedSketchEntityIds: () => readonly NodeId[] = () => [];
-  const svc = createRuntimeServices(options, idGenRef, canvasSizeState, () =>
-    readSelectedSketchEntityIds(),
-  );
+  let isRegionSelectToolActive = (): boolean => false;
+  const svc = createRuntimeServices(options, idGenRef, canvasSizeState, {
+    getSelectedSketchEntityIds: () => readSelectedSketchEntityIds(),
+    isRegionSelectToolActive: () => isRegionSelectToolActive(),
+  });
   const hooks = createRuntimeHooks();
   const sketchSelection = createRuntimeSketchSelection(svc, canvasSizeState, deviceState);
   readSelectedSketchEntityIds = () => sketchSelection.getSnapshot().entityIds;
+  isRegionSelectToolActive = () => sketchSelection.getSelectOptions().toolKind !== 'click';
   const deleteIdle = (): boolean => deleteSelectedIdleNode(svc.store, svc.idleNodeController);
   const dispatchIntent = createRuntimeDispatcher({
     store: svc.store,
@@ -444,12 +475,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     nextId: () => idGenRef.current(),
     model,
     resetForTest: (resetOptions) => {
-      aux.modeView.reset();
-      aux.modeHost.reset();
-      aux.compute.cancelAll();
-      aux.compute.clearCache();
-      aux.pickState.reset();
-      resetRuntimeForTest(svc, sketchSelection, idGenRef, tracker, resetOptions);
+      runFullTestReset(aux, svc, sketchSelection, idGenRef, tracker, resetOptions);
     },
   };
 }

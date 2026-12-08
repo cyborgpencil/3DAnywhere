@@ -11,10 +11,18 @@ import {
 } from '@3da/core';
 import type { RawPointerDevice } from '@3da/input';
 import {
+  findConnectedSketchEdges,
   idsInsideSelectBox,
+  idsInsideSelectCircle,
+  idsInsideSelectLasso,
+  idsUnderPaintBrush,
   pickSketchEntity,
   type ScreenSample,
   type SelectBoxPx,
+  type SelectCirclePx,
+  type SelectModifierOp,
+  type SelectPointPx,
+  type SelectToolKind,
 } from '@3da/sketch';
 import { CANVAS_PX_PER_MM, getActivePlaneFrame, projectSketchToCanvas } from './sketchProjection';
 
@@ -22,9 +30,28 @@ export type SketchSelectionSnapshot = {
   readonly entityIds: readonly string[];
   readonly hoveredEntityId: string | null;
   readonly box: SelectBoxPx | null;
+  readonly circle: SelectCirclePx | null;
+  readonly lasso: readonly SelectPointPx[] | null;
+  readonly paintBrush: SelectCirclePx | null;
 };
 
-const EMPTY: SketchSelectionSnapshot = { entityIds: [], hoveredEntityId: null, box: null };
+export type SketchSelectOptions = {
+  readonly toolKind: SelectToolKind;
+  readonly modifierOp: SelectModifierOp;
+  readonly paintRadiusPx: number;
+};
+
+const EMPTY: SketchSelectionSnapshot = {
+  entityIds: [],
+  hoveredEntityId: null,
+  box: null,
+  circle: null,
+  lasso: null,
+  paintBrush: null,
+};
+
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 14;
 
 export type SketchSelectionDeps = {
   readonly getDocument: () => ProjectDocument;
@@ -33,6 +60,7 @@ export type SketchSelectionDeps = {
   readonly getDevice: () => RawPointerDevice;
   readonly getIdlePointId: () => string | null;
   readonly projectToSketch: (point: Point2D) => Vec2Mm;
+  readonly nowMs?: (() => number) | undefined;
 };
 
 export type SketchSelection = {
@@ -44,6 +72,8 @@ export type SketchSelection = {
   readonly selectAll: () => void;
   readonly clear: () => void;
   readonly pickAt: (position: Point2D) => string | null;
+  readonly getSelectOptions: () => SketchSelectOptions;
+  readonly setSelectOptions: (next: SketchSelectOptions) => void;
 };
 
 function sameIds(a: readonly string[], b: readonly string[]): boolean {
@@ -99,9 +129,276 @@ function activeSketch(deps: SketchSelectionDeps): SketchNode | null {
   return doc.activeSketchId !== null ? (getSketchNode(doc, doc.activeSketchId) ?? null) : null;
 }
 
-/** Mouse multi-select, hover, and box-select for the open sketch. Phone taps stay on the idle point. */
+type SelectMode = 'replace' | 'add' | 'toggle' | 'subtract';
+
+function applySelectionIds(
+  current: readonly string[],
+  ids: readonly string[],
+  mode: SelectMode,
+  replace: (ids: readonly string[]) => void,
+): void {
+  if (mode === 'replace') {
+    replace(ids);
+    return;
+  }
+  const next = new Set(current);
+  for (const id of ids) {
+    if (mode === 'subtract') next.delete(id);
+    else if (mode === 'toggle' && next.has(id)) next.delete(id);
+    else next.add(id);
+  }
+  replace([...next]);
+}
+
+function resolveMode(
+  event: {
+    readonly modifiers: { readonly shift: boolean; readonly ctrl: boolean; readonly meta: boolean };
+  },
+  baseOp: SelectModifierOp,
+): SelectMode {
+  if (event.modifiers.ctrl || event.modifiers.meta) return 'subtract';
+  if (event.modifiers.shift) return 'add';
+  return baseOp;
+}
+
+function isLinkableEdge(sketch: SketchNode | null, id: string | null): boolean {
+  if (!sketch || !id) return false;
+  const entity = sketch.entities[id];
+  return Boolean(entity && entity.kind !== 'point');
+}
+
+type LastTapState = {
+  readonly id: string;
+  readonly timeMs: number;
+  readonly x: number;
+  readonly y: number;
+};
+
+type SelCtx = {
+  readonly deps: SketchSelectionDeps;
+  readonly toScreen: (mm: Vec2Mm) => Point2D;
+  readonly get: () => SketchSelectionSnapshot;
+  readonly getOpts: () => SketchSelectOptions;
+  readonly getLastTap: () => LastTapState | null;
+  readonly setLastTap: (next: LastTapState | null) => void;
+  readonly publish: (next: SketchSelectionSnapshot) => void;
+  readonly pickAt: (position: Point2D) => string | null;
+  readonly applyIds: (ids: readonly string[], mode: SelectMode) => void;
+  readonly dragStroke: { current: SelectPointPx[] | null };
+};
+
+function screenSamples(ctx: SelCtx): ScreenSample[] {
+  const sketch = activeSketch(ctx.deps);
+  if (!sketch) return [];
+  const rows: ScreenSample[] = [];
+  for (const entity of Object.values(sketch.entities)) {
+    const points = entityMmPoints(sketch, entity);
+    if (!points) continue;
+    rows.push({
+      id: entity.id,
+      points: points.map(ctx.toScreen),
+      closed: entity.kind === 'circle',
+    });
+  }
+  return rows;
+}
+
+function beginRegionDrag(ctx: SelCtx, event: ToolEvent): boolean {
+  if (event.kind !== 'dragStart') return false;
+  const opts = ctx.getOpts();
+  if (opts.toolKind === 'click' && ctx.deps.getDevice() !== 'mouse') return false;
+  const hit = ctx.pickAt(event.position);
+  if (
+    opts.toolKind === 'click' &&
+    ctx.deps.getIdlePointId() !== null &&
+    hit === ctx.deps.getIdlePointId()
+  ) {
+    return false;
+  }
+  const p = event.position;
+  if (opts.toolKind === 'circle') {
+    ctx.publish({ ...ctx.get(), circle: { centerX: p.x, centerY: p.y, radiusPx: 0 } });
+    return true;
+  }
+  if (opts.toolKind === 'lasso') {
+    ctx.dragStroke.current = [p];
+    ctx.publish({ ...ctx.get(), lasso: [p] });
+    return true;
+  }
+  if (opts.toolKind === 'paint') {
+    ctx.dragStroke.current = [p];
+    ctx.publish({
+      ...ctx.get(),
+      paintBrush: { centerX: p.x, centerY: p.y, radiusPx: opts.paintRadiusPx },
+    });
+    return true;
+  }
+  ctx.publish({ ...ctx.get(), box: { x1: p.x, y1: p.y, x2: p.x, y2: p.y } });
+  return true;
+}
+
+function moveRegionDrag(ctx: SelCtx, event: ToolEvent): boolean {
+  if (event.kind !== 'dragMove') return false;
+  const cur = ctx.get();
+  const p = event.position;
+  const opts = ctx.getOpts();
+  if (cur.circle) {
+    const r = Math.hypot(p.x - cur.circle.centerX, p.y - cur.circle.centerY);
+    ctx.publish({ ...cur, circle: { ...cur.circle, radiusPx: r } });
+    return true;
+  }
+  if (cur.lasso && ctx.dragStroke.current) {
+    ctx.dragStroke.current = [...ctx.dragStroke.current, p];
+    ctx.publish({ ...cur, lasso: ctx.dragStroke.current });
+    return true;
+  }
+  if (opts.toolKind === 'paint' && ctx.dragStroke.current) {
+    ctx.dragStroke.current = [...ctx.dragStroke.current, p];
+    ctx.publish({
+      ...cur,
+      paintBrush: { centerX: p.x, centerY: p.y, radiusPx: opts.paintRadiusPx },
+    });
+    return true;
+  }
+  if (cur.box) {
+    ctx.publish({ ...cur, box: { ...cur.box, x2: p.x, y2: p.y } });
+    return true;
+  }
+  return false;
+}
+
+function endRegionDrag(ctx: SelCtx, event: ToolEvent): boolean {
+  if (event.kind !== 'dragEnd') return false;
+  const cur = ctx.get();
+  const p = event.position;
+  const opts = ctx.getOpts();
+  const mode = resolveMode(event, opts.modifierOp);
+  const clearShapes = { box: null, circle: null, lasso: null };
+  if (cur.circle) {
+    const r = Math.hypot(p.x - cur.circle.centerX, p.y - cur.circle.centerY);
+    const circle = { ...cur.circle, radiusPx: r };
+    ctx.publish({ ...cur, ...clearShapes });
+    ctx.applyIds(idsInsideSelectCircle(screenSamples(ctx), circle), mode);
+    return true;
+  }
+  if (cur.lasso && ctx.dragStroke.current) {
+    const poly = [...ctx.dragStroke.current, p];
+    ctx.dragStroke.current = null;
+    ctx.publish({ ...cur, ...clearShapes });
+    ctx.applyIds(idsInsideSelectLasso(screenSamples(ctx), poly), mode);
+    return true;
+  }
+  if (opts.toolKind === 'paint' && ctx.dragStroke.current) {
+    const stroke = [...ctx.dragStroke.current, p];
+    ctx.dragStroke.current = null;
+    ctx.publish({
+      ...cur,
+      ...clearShapes,
+      paintBrush: { centerX: p.x, centerY: p.y, radiusPx: opts.paintRadiusPx },
+    });
+    ctx.applyIds(idsUnderPaintBrush(screenSamples(ctx), stroke, opts.paintRadiusPx), mode);
+    return true;
+  }
+  if (!cur.box) return false;
+  const final = { ...cur.box, x2: p.x, y2: p.y };
+  ctx.publish({ ...cur, ...clearShapes });
+  if (Math.abs(final.x2 - final.x1) < 3 && Math.abs(final.y2 - final.y1) < 3) return true;
+  ctx.applyIds(idsInsideSelectBox(screenSamples(ctx), final), mode);
+  return true;
+}
+
+function pickTapWithLinked(ctx: SelCtx, position: Point2D, mode: SelectMode): boolean {
+  const hit = ctx.pickAt(position);
+  if (!hit) {
+    ctx.setLastTap(null);
+    if (mode === 'replace') ctx.applyIds([], 'replace');
+    return false;
+  }
+  const sketch = activeSketch(ctx.deps);
+  const now = (ctx.deps.nowMs ?? Date.now)();
+  const prev = ctx.getLastTap();
+  const isDouble =
+    prev !== null &&
+    prev.id === hit &&
+    isLinkableEdge(sketch, hit) &&
+    now - prev.timeMs <= DOUBLE_TAP_MS &&
+    Math.hypot(position.x - prev.x, position.y - prev.y) <= DOUBLE_TAP_PX;
+  if (isDouble) {
+    ctx.setLastTap(null);
+    ctx.applyIds(findConnectedSketchEdges(sketch, hit), mode);
+    return true;
+  }
+  ctx.setLastTap(
+    isLinkableEdge(sketch, hit) ? { id: hit, timeMs: now, x: position.x, y: position.y } : null,
+  );
+  ctx.applyIds([hit], mode);
+  return false;
+}
+
+function routeSelectionEvent(ctx: SelCtx, event: ToolEvent): boolean {
+  const opts = ctx.getOpts();
+  if (event.kind === 'hoverEnd') {
+    const cur = ctx.get();
+    if (cur.hoveredEntityId !== null || cur.paintBrush !== null) {
+      ctx.publish({ ...cur, hoveredEntityId: null, paintBrush: null });
+    }
+    return false;
+  }
+  if (event.kind === 'hover') {
+    const cur = ctx.get();
+    const hovered =
+      ctx.deps.getDevice() === 'mouse' ? ctx.pickAt(event.position) : cur.hoveredEntityId;
+    const brush =
+      opts.toolKind === 'paint'
+        ? { centerX: event.position.x, centerY: event.position.y, radiusPx: opts.paintRadiusPx }
+        : null;
+    if (hovered !== cur.hoveredEntityId || brush !== cur.paintBrush) {
+      ctx.publish({ ...cur, hoveredEntityId: hovered, paintBrush: brush });
+    }
+    return false;
+  }
+  if (event.kind === 'dragCancel') {
+    const cur = ctx.get();
+    ctx.dragStroke.current = null;
+    if (!cur.box && !cur.circle && !cur.lasso && !cur.paintBrush) return false;
+    ctx.publish({ ...cur, box: null, circle: null, lasso: null, paintBrush: null });
+    return true;
+  }
+  if (event.kind === 'dragStart') return beginRegionDrag(ctx, event);
+  if (event.kind === 'dragMove') return moveRegionDrag(ctx, event);
+  if (event.kind === 'dragEnd') return endRegionDrag(ctx, event);
+  if (event.kind !== 'tap') return false;
+
+  const hasKeyMod = event.modifiers.shift || event.modifiers.ctrl || event.modifiers.meta;
+  const op = resolveMode(event, opts.modifierOp);
+  if (!hasKeyMod && opts.modifierOp === 'replace') return false;
+  const hit = ctx.pickAt(event.position);
+  if (hit || hasKeyMod) pickTapWithLinked(ctx, event.position, op);
+  return true;
+}
+
+function syncSelectionTap(ctx: SelCtx, position: Point2D): void {
+  const sketch = activeSketch(ctx.deps);
+  const hit = ctx.pickAt(position);
+  const pointId = ctx.deps.getIdlePointId();
+  if (pointId && !isLinkableEdge(sketch, hit)) {
+    ctx.setLastTap(null);
+    ctx.applyIds([pointId], 'replace');
+    return;
+  }
+  pickTapWithLinked(ctx, position, ctx.getOpts().modifierOp);
+}
+
+/** Multi-select, hover, region/paint select, and linked-edge double-tap for the active sketch. */
 export function createSketchSelection(deps: SketchSelectionDeps): SketchSelection {
   let snapshot: SketchSelectionSnapshot = EMPTY;
+  let selectOpts: SketchSelectOptions = {
+    toolKind: 'click',
+    modifierOp: 'replace',
+    paintRadiusPx: 24,
+  };
+  let lastTap: LastTapState | null = null;
+  const dragStroke = { current: null as SelectPointPx[] | null };
   const listeners = new Set<() => void>();
   const toScreen = (mm: Vec2Mm): Point2D =>
     projectSketchToCanvas(
@@ -121,25 +418,25 @@ export function createSketchSelection(deps: SketchSelectionDeps): SketchSelectio
   };
   const replace = (ids: readonly string[]): void => {
     if (sameIds(snapshot.entityIds, ids) && snapshot.box === null) return;
-    publish({ ...snapshot, entityIds: [...ids], box: null });
+    publish({ ...snapshot, entityIds: [...ids], box: null, circle: null, lasso: null });
   };
-  const applyIds = (ids: readonly string[], mode: 'replace' | 'add' | 'toggle'): void => {
+  const applyIds = (ids: readonly string[], mode: SelectMode): void => {
     applySelectionIds(snapshot.entityIds, ids, mode, replace);
   };
   const ctx: SelCtx = {
     deps,
     toScreen,
     get: () => snapshot,
+    getOpts: () => selectOpts,
+    getLastTap: () => lastTap,
+    setLastTap: (next) => {
+      lastTap = next;
+    },
     publish,
     pickAt,
     applyIds,
+    dragStroke,
   };
-  const setHover = (id: string | null): void => {
-    if (snapshot.hoveredEntityId === id) return;
-    publish({ ...snapshot, hoveredEntityId: id });
-  };
-  const beginBox = (event: ToolEvent): boolean => beginSelectionBox(ctx, event);
-  const endBox = (event: ToolEvent): boolean => endSelectionBox(ctx, event);
   return {
     getSnapshot: () => snapshot,
     subscribe: (listener) => {
@@ -147,147 +444,26 @@ export function createSketchSelection(deps: SketchSelectionDeps): SketchSelectio
       return () => listeners.delete(listener);
     },
     pickAt,
+    getSelectOptions: () => selectOpts,
     replace,
+    setSelectOptions: (next) => {
+      selectOpts = next;
+      if (next.toolKind !== 'paint' && snapshot.paintBrush !== null) {
+        publish({ ...snapshot, paintBrush: null });
+      }
+    },
     selectAll: () => {
       const sketch = activeSketch(deps);
       if (sketch) replace(Object.keys(sketch.entities));
     },
     clear: () => {
+      lastTap = null;
       if (snapshot === EMPTY) return;
       publish(EMPTY);
     },
     syncTap: (position) => {
-      const pointId = deps.getIdlePointId();
-      if (pointId) {
-        replace([pointId]);
-        return;
-      }
-      const hit = pickAt(position);
-      replace(hit ? [hit] : []);
+      syncSelectionTap(ctx, position);
     },
-    handle: (event) =>
-      routeSelectionEvent(event, deps, {
-        setHover,
-        beginBox,
-        endBox,
-        pickAt,
-        applyIds,
-        publish,
-        get: () => snapshot,
-      }),
+    handle: (event) => routeSelectionEvent(ctx, event),
   };
-}
-
-type SelectMode = 'replace' | 'add' | 'toggle';
-
-type SelCtx = {
-  readonly deps: SketchSelectionDeps;
-  readonly toScreen: (mm: Vec2Mm) => Point2D;
-  readonly get: () => SketchSelectionSnapshot;
-  readonly publish: (next: SketchSelectionSnapshot) => void;
-  readonly pickAt: (position: Point2D) => string | null;
-  readonly applyIds: (ids: readonly string[], mode: SelectMode) => void;
-};
-
-function applySelectionIds(
-  current: readonly string[],
-  ids: readonly string[],
-  mode: SelectMode,
-  replace: (ids: readonly string[]) => void,
-): void {
-  if (mode === 'replace') {
-    replace(ids);
-    return;
-  }
-  const next = new Set(current);
-  for (const id of ids) {
-    if (mode === 'toggle' && next.has(id)) next.delete(id);
-    else next.add(id);
-  }
-  replace([...next]);
-}
-
-function screenSamples(ctx: SelCtx): ScreenSample[] {
-  const sketch = activeSketch(ctx.deps);
-  if (!sketch) return [];
-  const rows: ScreenSample[] = [];
-  for (const entity of Object.values(sketch.entities)) {
-    const points = entityMmPoints(sketch, entity);
-    if (!points) continue;
-    rows.push({
-      id: entity.id,
-      points: points.map(ctx.toScreen),
-      closed: entity.kind === 'circle',
-    });
-  }
-  return rows;
-}
-
-function beginSelectionBox(ctx: SelCtx, event: ToolEvent): boolean {
-  if (event.kind !== 'dragStart') return false;
-  const hit = ctx.pickAt(event.position);
-  if (ctx.deps.getIdlePointId() !== null && hit === ctx.deps.getIdlePointId()) return false;
-  ctx.publish({
-    ...ctx.get(),
-    box: { x1: event.position.x, y1: event.position.y, x2: event.position.x, y2: event.position.y },
-  });
-  return true;
-}
-
-function endSelectionBox(ctx: SelCtx, event: ToolEvent): boolean {
-  if (event.kind !== 'dragEnd') return false;
-  const box = ctx.get().box;
-  if (!box) return false;
-  const final = { ...box, x2: event.position.x, y2: event.position.y };
-  ctx.publish({ ...ctx.get(), box: null });
-  if (Math.abs(final.x2 - final.x1) < 3 && Math.abs(final.y2 - final.y1) < 3) return true;
-  const mode: SelectMode =
-    event.modifiers.ctrl || event.modifiers.meta
-      ? 'toggle'
-      : event.modifiers.shift
-        ? 'add'
-        : 'replace';
-  ctx.applyIds(idsInsideSelectBox(screenSamples(ctx), final), mode);
-  return true;
-}
-
-type RouteFns = {
-  readonly setHover: (id: string | null) => void;
-  readonly beginBox: (event: ToolEvent) => boolean;
-  readonly endBox: (event: ToolEvent) => boolean;
-  readonly pickAt: (position: Point2D) => string | null;
-  readonly applyIds: (ids: readonly string[], mode: 'replace' | 'add' | 'toggle') => void;
-  readonly publish: (next: SketchSelectionSnapshot) => void;
-  readonly get: () => SketchSelectionSnapshot;
-};
-
-function routeSelectionEvent(event: ToolEvent, deps: SketchSelectionDeps, fns: RouteFns): boolean {
-  if (event.kind === 'hoverEnd') {
-    fns.setHover(null);
-    return false;
-  }
-  if (event.kind === 'hover') {
-    if (deps.getDevice() === 'mouse') fns.setHover(fns.pickAt(event.position));
-    return false;
-  }
-  if (deps.getDevice() !== 'mouse') return false;
-  if (event.kind === 'dragCancel') {
-    if (!fns.get().box) return false;
-    fns.publish({ ...fns.get(), box: null });
-    return true;
-  }
-  if (event.kind === 'dragStart') return fns.beginBox(event);
-  if (event.kind === 'dragMove') {
-    const box = fns.get().box;
-    if (!box) return false;
-    fns.publish({ ...fns.get(), box: { ...box, x2: event.position.x, y2: event.position.y } });
-    return true;
-  }
-  if (event.kind === 'dragEnd') return fns.endBox(event);
-  if (event.kind !== 'tap') return false;
-  const toggle = event.modifiers.ctrl || event.modifiers.meta;
-  if (!event.modifiers.shift && !toggle) return false;
-  const hit = fns.pickAt(event.position);
-  if (hit) fns.applyIds([hit], toggle ? 'toggle' : 'add');
-  return true;
 }

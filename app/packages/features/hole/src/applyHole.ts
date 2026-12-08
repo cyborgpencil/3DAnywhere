@@ -42,6 +42,10 @@ export function defaultHoleDraft(initialFace?: {
     counterboreDepthMm: HOLE_DEFAULTS.counterboreDepthMm,
     countersinkDiameterMm: HOLE_DEFAULTS.countersinkDiameterMm,
     countersinkAngleDeg: HOLE_DEFAULTS.countersinkAngleDeg,
+    reference: null,
+    referencePicking: false,
+    referenceOffsetMm: 10,
+    referenceOffsetYMm: 0,
   };
 }
 
@@ -66,6 +70,10 @@ export function draftFromHoleFeature(
     counterboreDepthMm: feature.counterboreDepthMm ?? HOLE_DEFAULTS.counterboreDepthMm,
     countersinkDiameterMm: feature.countersinkDiameterMm ?? HOLE_DEFAULTS.countersinkDiameterMm,
     countersinkAngleDeg: feature.countersinkAngleDeg ?? HOLE_DEFAULTS.countersinkAngleDeg,
+    reference: null,
+    referencePicking: false,
+    referenceOffsetMm: 10,
+    referenceOffsetYMm: 0,
   };
 }
 

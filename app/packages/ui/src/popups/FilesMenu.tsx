@@ -1,11 +1,14 @@
 import { useRef, type ReactElement } from 'react';
 import { CURRENT_SCHEMA_VERSION } from '@3da/core';
-import { handleMenuKeyDown, useDialogAutoFocus } from './dialogHooks';
+import { UiIcon } from '../components/Icons';
+import { handleMenuKeyDown, useDialogAutoFocus, useOutsideClickClose } from './dialogHooks';
 import { MenuActionItem, type FileActionsMenuProps } from './fileMenuTypes';
 import { SvgMenuItems } from './SvgMenuItems';
 import './popups.css';
 
-export type FilesMenuProps = FileActionsMenuProps;
+export type FilesMenuProps = FileActionsMenuProps & {
+  readonly onClose?: (() => void) | undefined;
+};
 
 function FilesExtraLists(
   props: Pick<
@@ -41,35 +44,9 @@ function FilesExtraLists(
   );
 }
 
-/** Files menu opened from the bottom-right Files tab: shows project name and file actions. */
-export function FilesMenu(props: FilesMenuProps): ReactElement {
-  const menuRef = useRef<HTMLElement>(null);
-  useDialogAutoFocus(menuRef);
+function FilesPrimaryActions(props: FilesMenuProps): ReactElement {
   return (
-    <section
-      ref={menuRef}
-      tabIndex={-1}
-      className="filesm"
-      role="menu"
-      aria-label="Files"
-      data-testid="files-menu"
-      onKeyDown={(e) => {
-        handleMenuKeyDown(e, menuRef.current);
-      }}
-    >
-      <div className="filesm__project" data-testid="files-project-name">
-        {props.projectName ?? 'Untitled'}
-      </div>
-      {props.schemaWarning ? (
-        <div
-          className="filesm__warn"
-          role="status"
-          data-testid="files-schema-warning"
-          data-tooltip={`Older app versions cannot open schema ${String(CURRENT_SCHEMA_VERSION)} files.`}
-        >
-          {props.schemaWarning}
-        </div>
-      ) : null}
+    <>
       <div className="morem__hd">FILES</div>
       <MenuActionItem testId="files-new-project" label="New project" onClick={props.onNewProject} />
       <MenuActionItem testId="files-open" label="Open / Import…" onClick={props.onOpenImport} />
@@ -106,6 +83,58 @@ export function FilesMenu(props: FilesMenuProps): ReactElement {
           onClick={props.onExportMachine}
         />
       ) : null}
+    </>
+  );
+}
+
+/** Files menu opened from the bottom-right Files tab: shows project name and file actions. */
+export function FilesMenu(props: FilesMenuProps): ReactElement {
+  const menuRef = useRef<HTMLElement>(null);
+  useDialogAutoFocus(menuRef);
+  useOutsideClickClose(menuRef, true, props.onClose, ['bottom-files']);
+  return (
+    <section
+      ref={menuRef}
+      tabIndex={-1}
+      className="filesm"
+      role="menu"
+      aria-label="Files"
+      data-testid="files-menu"
+      onKeyDown={(e) => {
+        handleMenuKeyDown(e, menuRef.current, props.onClose);
+      }}
+    >
+      <div className="morem__hd-row">
+        <div className="filesm__project" data-testid="files-project-name">
+          {props.projectName ?? 'Untitled'}
+        </div>
+        {props.onClose ? (
+          <button
+            type="button"
+            className="morem__close"
+            aria-label="Close Files menu"
+            data-tooltip="Close (Esc)"
+            onPointerDown={(e) => {
+              e.preventDefault();
+            }}
+            onClick={props.onClose}
+            data-testid="files-menu-close"
+          >
+            <UiIcon name="x" size={13} />
+          </button>
+        ) : null}
+      </div>
+      {props.schemaWarning ? (
+        <div
+          className="filesm__warn"
+          role="status"
+          data-testid="files-schema-warning"
+          data-tooltip={`Older app versions cannot open schema ${String(CURRENT_SCHEMA_VERSION)} files.`}
+        >
+          {props.schemaWarning}
+        </div>
+      ) : null}
+      <FilesPrimaryActions {...props} />
       <FilesExtraLists
         recentProjects={props.recentProjects}
         snapshots={props.snapshots}

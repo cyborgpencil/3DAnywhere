@@ -22,17 +22,15 @@ function SketchScreenSideControls(props: SketchScreenProps): ReactElement {
   return (
     <>
       <RailSliders
-        sizeScale={props.sizeScale}
+        binding={props.rightSlider}
         snapStrengthPx={props.snapStrengthPx}
-        showSize={props.openMenu !== 'features'}
-        showStr={
+        showRight={
           !(props.outlinerOpen ?? false) &&
           props.openMenu !== 'show' &&
           props.openMenu !== 'settings' &&
           props.openMenu !== 'files' &&
           props.openMenu !== 'snap'
         }
-        onChangeSize={props.onChangeSizeScale}
         onChangeStr={props.onChangeSnapStrengthPx}
         onButtonHint={props.onButtonHint}
       />
@@ -172,6 +170,10 @@ function SketchScreenRails(props: SketchScreenProps): ReactElement {
         canMove={props.moveUi?.canMove}
         onSpline={props.onSpline}
         splineActive={props.splineActive}
+        selectToolKind={props.selectToolKind}
+        selectModifierOp={props.selectModifierOp}
+        onChangeSelectToolKind={props.onChangeSelectToolKind}
+        onChangeSelectModifierOp={props.onChangeSelectModifierOp}
         onButtonHint={props.onButtonHint}
       />
     </>

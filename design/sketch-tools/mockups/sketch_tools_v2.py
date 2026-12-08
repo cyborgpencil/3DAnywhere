@@ -73,7 +73,7 @@ f3 = sketch_page2('Bracket · Sketch 1 · <b>Spline</b> · 5 points · click add
                          srow('Closed', ['Off', 'On'], 'Off'), srow('Curvature', ['Hide', 'Show'], 'Hide'), srow('Kind', ['Sketch', 'Construction'], 'Sketch')),
                   note(560, 580, 1, 'The selected point shows its tangent handles (orange); dragging a handle sets the direction, a point is dragged like any node.', 300),
                   note(790, 150, 2, 'Closed splines form profiles; an open spline is an open path like an arc (Extrude on open sketches already works).', 280), on='Shapes')
-# 03 Spline skipped (S4 Spline is in an open build PR)
+write(HERE, 'sketch-tools-03-spline', f3)
 
 
 # 04 Offset ----------------------------------------------------------------------------------------------------------

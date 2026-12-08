@@ -4,11 +4,11 @@ Approved Night Ops CAM design folder (`Alt+6`).
 
 ## Desktop Mockups (`1280 × 720`, `mockups/cam_mode_v2.py`)
 
-1. `cam-mode-01-setup-wcs.html` — CAM Mode (`Alt+6`) LeftRail, Stock bounding box & WCS origin setup on an active solid body.
-2. `cam-mode-02-tool-library.html` — Tool Library (Carvera Air preset tools: Flat Endmill, Ball Nose, V-Bit, Drill).
-3. `cam-mode-03-finishing.html` — 3D Parallel & Waterline Finishing toolpath parameters + 3D cyan/orange toolpath polyline preview.
-4. `cam-mode-04-roughing.html` — 3D Adaptive / Pocket Roughing (step-down, stepover, climb/conventional, ramp lead-in).
-5. `cam-mode-05-simulation-post.html` — 3D Material-Removal Simulation (remaining stock heightfield + Play/Pause/Scrub + gouge/collision checks) & Multi-Setup `.nc` G-code export.
+1. `cam-mode-01-setup-wcs.html` — CAM Mode (`Alt+6`) LeftRail, Stock bounding box & WCS origin setup on an active solid body with basic 3D machine shapes (bed, vise, translucent stock, spindle head, end mill).
+2. `cam-mode-02-tool-library.html` — Tool Library (Carvera Air preset tools: Flat Endmill, Ball Nose, V-Bit, Drill) with basic 3D machine shapes.
+3. `cam-mode-03-finishing.html` — 3D Parallel & Waterline Finishing toolpath parameters + 3D cyan/orange toolpath polyline preview and basic 3D machine shapes.
+4. `cam-mode-04-roughing.html` — 3D Adaptive / Pocket Roughing (step-down, stepover, stock leave) with stepped toolpaths following part geometry and basic 3D machine shapes.
+5. `cam-mode-05-simulation-post.html` — 3D Material-Removal Simulation (remaining stock heightfield + Play/Pause/Scrub + gouge/collision checks, end mill/spindle following toolpath) & Multi-Setup `.nc` G-code export.
 
 ## Stated Design Guesses
 

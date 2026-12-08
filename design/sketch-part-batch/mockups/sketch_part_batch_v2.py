@@ -364,14 +364,14 @@ write(HERE, 'spb-06-move-widget-plane-unlock-origin', pg(
 # --------------------------------------------------------------------------------------
 locked_grid = (
     f'<svg style="position:absolute;inset:0" width="{W}" height="{H}">'
-    '<defs><pattern id="lg" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#2c333a"/></pattern></defs>'
+    '<defs><pattern id="lg" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#3b434c"/></pattern></defs>'
     f'<rect width="{W}" height="{H}" fill="url(#lg)"/>'
     f'{world_origin_svg(TOP, 4.4, (620, 380))}'
     f'{sketch_wire_svg([(-30, -20, 0), (30, -20, 0), (30, 20, 0), (-30, 20, 0)], TOP, 4.4, (620, 380))}'
     '</svg>'
 )
 settings_07 = (
-    '<div class="panel" style="right:84px;bottom:64px;width:236px;display:flex;flex-direction:column;gap:6px">'
+    '<div class="panel" style="right:84px;top:58px;width:236px;display:flex;flex-direction:column;gap:6px">'
     '<div style="font-weight:700;padding:2px 4px;border-bottom:1px solid var(--line)">Settings</div>'
     '<div class="toggle-row"><span>Show grid</span><span class="sw on"><i></i></span></div>'
     '<div style="font-size:11px;color:var(--dim);padding:0 8px">Default: On · shown in Sketch, Part, and CAM (Shift+G).</div>'
@@ -385,14 +385,13 @@ write(HERE, 'spb-07-locked-view-grid-and-settings', pg(
     pill('Bracket · <b>Sketch 1</b> · Grid ON by default (Sketch, Part &amp; CAM)'),
     left_rail_live('sketch'),
     right_rail_live('sketch', on='Settings'),
-    SLIDERS,
     cube_block(TOP, 'Ortho'),
     '<div style="position:absolute;right:152px;bottom:146px;padding:2px 6px;border-radius:6px;background:#2ec4c6;color:#0d1f20;font-size:10px;font-weight:800">🔒 TOP</div>',
     TRIAD,
     tabs(active='Sketch 1', extra=('Sketch 1',)),
     settings_07,
     note(110, 120, 1, 'Ground &amp; sketch grid is visible by default across Sketch (2D/3D), Part, and CAM (supersedes locked-only hiding).', 260),
-    note(740, 488, 2, 'Show/Hide grid toggle in Settings &amp; Snap (Shift+G; default On).', 210),
+    note(740, 290, 2, 'Show/Hide grid toggle in Settings &amp; Snap (Shift+G; default On). Right slider hides while right menu is open.', 215),
 ))
 
 # --------------------------------------------------------------------------------------

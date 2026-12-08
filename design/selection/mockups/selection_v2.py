@@ -27,8 +27,8 @@ ov = (f'<svg style="position:absolute;left:0;top:0" width="{W}" height="{H}">' +
 f1 = page(part_svg('lit', s=S, c=C), ov, filt(face=True, body=False), chip(930, 150, 'Selected: top face · planar · 3 040 mm²'),
           '<div class="chipx" style="position:absolute;left:918px;top:266px;font-size:11px;padding:4px 8px;border-radius:8px;background:#0d0f11e6;border:1px solid #e9ecef;color:#e9ecef;white-space:nowrap">Extrude 1 · back face</div>',
           pill('Part 1 · <b>Select</b> · 1 face'),
-          left_rail_live('part'), right_rail_live('part', on='Select'), SLIDERS, cube_block(OBLIQUE, 'Persp'), TRIAD, tabs(),
-          '<div class="note" style="left:340px;top:110px"><b>1</b>Exclusive one-mode bar (Auto, Body, Vertex 1, Edge 2, Face 3; Body is default). Auto picks vertex, edge, or face by topmost hit. Multi (touch only) stands in for Shift.</div>',
+          left_rail_live('part'), right_rail_live('part', on='Select'), right_slider('SNAP', 42, 'var(--or)'), cube_block(OBLIQUE, 'Persp'), TRIAD, tabs(),
+          '<div class="note" style="left:340px;top:110px"><b>1</b>Exclusive one-mode bar (Auto, Body, Vertex 1, Edge 2, Face 3; Body is default). Click/Box/Circle/Lasso map the right slider to SNAP (orange); Paint maps to RAD (turquoise).</div>',
           '<div class="note" style="left:905px;top:330px"><b>2</b>Hover lights the topmost item under the cursor and a label names it; click selects (turquoise). Click empty space clears. Shift+click adds, or removes one already selected; Ctrl+click toggles.</div>',
           '<div class="note" style="left:185px;top:550px"><b>3</b>A selected planar face can start a sketch (Use selected face) or be a Cut target.</div>',
           CURSOR.format(900, 250), bg=LIT_BG)
@@ -40,7 +40,7 @@ f2 = page(part_svg('lit', s=S, c=C), f'<svg style="position:absolute;left:0;top:
           + poly(top_face, 'fill="#2ec4c633" stroke="#2ec4c6" stroke-width="2.6"') + '</svg>',
           filt(auto=True, body=False), chip(930, 150, '1 face · 4 edges'),
           pill('Part 1 · <b>Select</b> · window box · 1 face, 4 edges'),
-          left_rail_live('part'), right_rail_live('part', on='Select'), SLIDERS, cube_block(OBLIQUE, 'Persp'), TRIAD, tabs(),
+          left_rail_live('part'), right_rail_live('part', on='Select'), right_slider('SNAP', 42, 'var(--or)'), cube_block(OBLIQUE, 'Persp'), TRIAD, tabs(),
           '<div class="note" style="left:930px;top:300px"><b>4</b>Drag left to right (solid box) selects what is fully inside; right to left (dashed) selects anything the box crosses. A Shift box only adds.</div>',
           bg=LIT_BG)
 write(HERE, 'selection-02-window-box', f2)
@@ -60,11 +60,10 @@ pop_css = '''
 sel_popup = (
     pop_css
     + '<div class="selpop">'
-    '<div class="hd"><span>SELECT TOOL</span><span>Hold Select</span></div>'
     '<div class="opt"><svg viewBox="0 0 24 24"><path d="M5 3l12 8-5 1 3 6-2 1-3-6-4 3z"/></svg>Click</div>'
     '<div class="opt"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" stroke-dasharray="3 2"/></svg>Box</div>'
     '<div class="opt"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke-dasharray="3 2"/></svg>Circle</div>'
-    '<div class="opt"><svg viewBox="0 0 24 24"><path d="M6 14c-2-5 3-10 9-9 5 1 6 7 2 11-3 3-9 2-11-2z" stroke-dasharray="3 2"/></svg>Lasso</div>'
+    '<div class="opt"><svg viewBox="0 0 24 24"><path d="M6 15c-2.5-4.5 1.5-10.5 7.5-10 4.5.4 6.5 4.2 4.5 7.8-1.5 2.7-4.5 3.2-6 4.7-.8.8-.5 2.2.8 2.5"/></svg>Lasso</div>'
     '<div class="opt on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/></svg>Paint</div>'
     '<div class="mseg"><div class="sel">Replace</div><div>Add</div><div>Subtract</div></div>'
     '<div style="font-size:10.5px;color:var(--dim);padding:2px 4px">Desktop: Shift adds · Ctrl subtracts</div>'
@@ -95,7 +94,7 @@ f4 = page(part_svg('lit', s=S, c=C), paint_ov, filt(face=True, body=False),
           left_rail_live('part'), right_rail_live('part', on='Select'), right_slider('RAD', 30, 'var(--tq)'),
           cube_block(OBLIQUE, 'Persp'), TRIAD, tabs(),
           '<div class="note" style="left:905px;top:310px"><b>6</b>Paint select (Blender-style): brush over faces, edges or sketch entities to add them; Shift adds, Ctrl subtracts.</div>',
-          '<div class="note" style="left:905px;top:415px"><b>7</b>Left slider removed. Right slider dynamically maps to the active tool parameter (RAD 8–80 px for Paint select).</div>',
+          '<div class="note" style="left:410px;top:520px"><b>7</b>Left slider removed. Click/Box/Circle/Lasso map right slider to SNAP (orange); Paint maps to RAD (turquoise, 8–96 px).</div>',
           CURSOR.format(brush_x, brush_y), bg=LIT_BG)
 write(HERE, 'selection-04-paint-select', f4)
 

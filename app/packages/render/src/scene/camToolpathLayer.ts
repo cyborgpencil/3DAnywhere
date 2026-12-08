@@ -3,6 +3,7 @@ import {
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
+  CylinderGeometry,
   EdgesGeometry,
   Group,
   LineBasicMaterial,
@@ -31,10 +32,18 @@ export type CamStockMeshVisual = {
   readonly indices: Uint32Array;
 };
 
+export type CamMachineVisual = {
+  readonly toolDiameterMm: number;
+  readonly toolLengthMm: number;
+  readonly toolTipMm: Vec3Mm;
+  readonly showStockBlock?: boolean | undefined;
+};
+
 export type CamOverlaySpec = {
   readonly stock?: CamStockBoxVisual | null | undefined;
   readonly segments?: readonly CamToolpathSegment[] | undefined;
   readonly stockMesh?: CamStockMeshVisual | null | undefined;
+  readonly machine?: CamMachineVisual | null | undefined;
 };
 
 const SEGMENT_COLORS: Record<CamToolpathSegmentKind, number> = {
@@ -138,7 +147,96 @@ function addSimulatedStockMesh(group: Group, meshData: CamStockMeshVisual): void
   group.add(mesh);
 }
 
-/** Builds wireframe stock, WCS triad, toolpath line segments, and optional simulated stock mesh. */
+function addCamMachineShapes(
+  group: Group,
+  stock: CamStockBoxVisual,
+  machine: CamMachineVisual,
+): void {
+  const dx = Math.max(4, stock.max.x - stock.min.x);
+  const dy = Math.max(4, stock.max.y - stock.min.y);
+  const dz = Math.max(2, stock.max.z - stock.min.z);
+  const cx = (stock.min.x + stock.max.x) * 0.5;
+  const cy = (stock.min.y + stock.max.y) * 0.5;
+
+  // Bed slab underneath vise and stock.
+  const bedH = 10;
+  const bedViseGap = 14;
+  const bed = new Mesh(
+    new BoxGeometry(Math.max(120, dx + 64), Math.max(90, dy + 64), bedH),
+    new MeshStandardMaterial({ color: 0x2b3138, roughness: 0.85, metalness: 0.15 }),
+  );
+  bed.name = 'cam-machine-bed';
+  bed.position.set(cx, cy, stock.min.z - bedViseGap - bedH * 0.5);
+  group.add(bed);
+
+  // Vise base + two simple jaw blocks clamping along Y.
+  const vise = new Group();
+  vise.name = 'cam-machine-vise';
+  const viseMat = new MeshStandardMaterial({ color: 0x464f59, roughness: 0.7, metalness: 0.3 });
+  const viseBase = new Mesh(new BoxGeometry(dx + 24, dy + 36, bedViseGap), viseMat);
+  viseBase.position.set(cx, cy, stock.min.z - bedViseGap * 0.5);
+  vise.add(viseBase);
+  const jawH = Math.min(18, Math.max(8, dz * 0.55));
+  const jawZ = stock.min.z + jawH * 0.5;
+  for (const yPos of [stock.min.y - 6, stock.max.y + 6]) {
+    const jaw = new Mesh(new BoxGeometry(dx + 18, 12, jawH), viseMat);
+    jaw.position.set(cx, yPos, jawZ);
+    vise.add(jaw);
+  }
+  group.add(vise);
+
+  // Translucent stock block sized from CAM stock bounds (hidden when Z-map stock mesh is active).
+  if (machine.showStockBlock !== false) {
+    const stockBlock = new Mesh(
+      new BoxGeometry(dx, dy, dz),
+      new MeshStandardMaterial({
+        color: 0x2ec4c6,
+        transparent: true,
+        opacity: 0.16,
+        depthWrite: false,
+        roughness: 0.6,
+      }),
+    );
+    stockBlock.name = 'cam-machine-stock';
+    stockBlock.position.set(cx, cy, (stock.min.z + stock.max.z) * 0.5);
+    group.add(stockBlock);
+  }
+
+  // End mill cylinder (Z-up) and spindle head stacked above toolTipMm.
+  const r = Math.max(0.4, machine.toolDiameterMm * 0.5);
+  const toolLen = Math.max(8, machine.toolLengthMm);
+  const tip = machine.toolTipMm;
+  const endMill = new Mesh(
+    new CylinderGeometry(r, r, toolLen, 16),
+    new MeshStandardMaterial({ color: 0xcfd8e3, roughness: 0.35, metalness: 0.6 }),
+  );
+  endMill.name = 'cam-machine-endmill';
+  endMill.rotation.x = Math.PI / 2;
+  endMill.position.set(tip.x, tip.y, tip.z + toolLen * 0.5);
+  group.add(endMill);
+
+  const spindle = new Group();
+  spindle.name = 'cam-machine-spindle';
+  const colletH = 10;
+  const collet = new Mesh(
+    new CylinderGeometry(Math.max(r * 1.9, 6.5), Math.max(r * 1.5, 5), colletH, 16),
+    new MeshStandardMaterial({ color: 0x3b434c, roughness: 0.5, metalness: 0.45 }),
+  );
+  collet.rotation.x = Math.PI / 2;
+  collet.position.set(tip.x, tip.y, tip.z + toolLen + colletH * 0.5);
+  spindle.add(collet);
+
+  const headH = 34;
+  const head = new Mesh(
+    new BoxGeometry(30, 30, headH),
+    new MeshStandardMaterial({ color: 0x55606b, roughness: 0.65, metalness: 0.25 }),
+  );
+  head.position.set(tip.x, tip.y, tip.z + toolLen + colletH + headH * 0.5);
+  spindle.add(head);
+  group.add(spindle);
+}
+
+/** Builds wireframe stock, WCS triad, basic machine shapes, toolpath segments, and optional simulated stock mesh. */
 export function addCamOverlay(parent: Object3D, spec: CamOverlaySpec | null | undefined): void {
   if (!spec) return;
   const hasStock = Boolean(spec.stock);
@@ -146,6 +244,12 @@ export function addCamOverlay(parent: Object3D, spec: CamOverlaySpec | null | un
   if (!hasStock && segs.length === 0 && !spec.stockMesh) return;
   const group = new Group();
   group.name = 'cam-overlay';
+  if (spec.stock && spec.machine) {
+    addCamMachineShapes(group, spec.stock, {
+      ...spec.machine,
+      showStockBlock: spec.machine.showStockBlock !== false && !spec.stockMesh,
+    });
+  }
   if (spec.stockMesh) addSimulatedStockMesh(group, spec.stockMesh);
   if (spec.stock) addStockWireframe(group, spec.stock);
   addSegmentsForKind(group, segs, 'rapid');

@@ -47,6 +47,7 @@ export type OutlinerWorkspacePanelProps = {
   readonly onOpenAddPlane?: (() => void) | undefined;
   readonly onOpenAddAxis?: (() => void) | undefined;
   readonly onOpenAddPoint?: (() => void) | undefined;
+  readonly onSelectNodeOverride?: ((nodeId: NodeId) => boolean) | undefined;
   readonly showToast?: ((text: string, tone?: 'success' | 'warn') => void) | undefined;
   readonly setSelectedId: (id: NodeId | null) => void;
   readonly setSearch: (value: string) => void;
@@ -167,6 +168,7 @@ function buildWorkspaceOutlinerActions(
     setOpen: props.setOpen,
     setDocked: props.setDocked,
     selectNode: (rt, id) => {
+      if (props.onSelectNodeOverride?.(id)) return;
       selectNode(rt, id, props.onBodyPick);
     },
     onOpenNewComponent,

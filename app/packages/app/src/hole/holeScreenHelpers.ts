@@ -33,10 +33,15 @@ export function buildHoleChromeAndHint(
     onPadNext: pad.handlePadNext,
     onPadDone: pad.handlePadDone,
   });
+  const holeDraft = modelUi.hole.draft;
   const holeHint = modelUi.holeOpen
-    ? (modelUi.hole.draft?.pointsMm.length ?? 0) === 0
-      ? 'Hole · click points on a planar face'
-      : 'Hole · click more points or press Enter'
+    ? holeDraft?.referencePicking
+      ? 'Hole · pick edge, node, body or Outliner item as reference'
+      : holeDraft?.reference
+        ? `Hole · Ref ${holeDraft.reference.label} (${String(holeDraft.referenceOffsetMm ?? 10)} mm)`
+        : (holeDraft?.pointsMm.length ?? 0) === 0
+          ? 'Hole · click points on a planar face'
+          : 'Hole · click more points or press Enter'
     : null;
   return { editingHolePad, holeChrome, holeHint };
 }

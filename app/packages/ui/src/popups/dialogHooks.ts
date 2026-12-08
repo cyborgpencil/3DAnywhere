@@ -280,3 +280,51 @@ export function handleDialogContainerKeyDown(
     onApply();
   }
 }
+
+function hasAncestorTestId(target: EventTarget | null, ids: ReadonlySet<string>): boolean {
+  let node = target instanceof Node ? target : null;
+  while (node) {
+    if (node instanceof HTMLElement) {
+      const id = node.getAttribute('data-testid');
+      if (id && ids.has(id)) {
+        return true;
+      }
+    }
+    node = node.parentNode;
+  }
+  return false;
+}
+
+/** Closes a floating popup or docked panel on a single outside pointerdown. */
+export function useOutsideClickClose(
+  ref: RefObject<HTMLElement | null>,
+  active: boolean,
+  onClose: (() => void) | undefined,
+  ignoreTestIds?: readonly string[],
+): void {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const ignoreKey = ignoreTestIds?.join('\n') ?? '';
+
+  useEffect(() => {
+    if (!active) return;
+    const ignored = new Set<string>(['number-pad', ...(ignoreKey ? ignoreKey.split('\n') : [])]);
+    const handlePointerDown = (event: PointerEvent): void => {
+      const cb = onCloseRef.current;
+      const el = ref.current;
+      if (!cb || !el) return;
+      const target = event.target;
+      if (target instanceof Node && el.contains(target)) {
+        return;
+      }
+      if (hasAncestorTestId(target, ignored)) {
+        return;
+      }
+      cb();
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+    };
+  }, [active, ignoreKey, ref]);
+}

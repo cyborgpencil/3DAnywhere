@@ -92,6 +92,7 @@ function renderSnapMenu(props: SketchScreenPanelsProps): ReactElement {
       onToggleMaster={props.onToggleSnapMaster}
       onToggleType={props.onToggleSnapType}
       onEditGridSize={props.onEditSnapGridSize}
+      onClose={props.onCloseFeaturesPanel}
     />
   );
 }
@@ -143,6 +144,7 @@ function renderOpenMenuPanel(props: SketchScreenPanelsProps): ReactElement | nul
         constraintIconsVisible={props.constraintIconsVisible}
         onToggleShowSketchDimensions={props.onToggleShowSketchDimensions}
         onToggleConstraintIcons={props.onToggleConstraintIcons}
+        onClose={props.onCloseFeaturesPanel}
       />
     );
   }
@@ -153,11 +155,18 @@ function renderOpenMenuPanel(props: SketchScreenPanelsProps): ReactElement | nul
         projectName={props.projectName}
         menuTransparency={props.menuTransparency}
         onChangeMenuTransparency={props.onChangeMenuTransparency}
+        onClose={props.onCloseFeaturesPanel}
       />
     );
   }
   if (props.openMenu === 'files') {
-    return <LazyFilesMenu {...props.fileMenu} projectName={props.projectName} />;
+    return (
+      <LazyFilesMenu
+        {...props.fileMenu}
+        projectName={props.projectName}
+        onClose={props.onCloseFeaturesPanel}
+      />
+    );
   }
   if (props.openMenu === 'features' && props.timeline) {
     return (

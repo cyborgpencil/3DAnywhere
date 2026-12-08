@@ -1,4 +1,9 @@
-import type { ReactElement, Ref } from 'react';
+import type {
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+  ReactElement,
+  Ref,
+} from 'react';
 import { UiIcon, type UiIconName } from '../components/Icons';
 
 export type RailButtonProps = {
@@ -12,7 +17,13 @@ export type RailButtonProps = {
   readonly ariaExpanded?: boolean | undefined;
   readonly dot?: boolean | undefined;
   readonly dotTestId?: string | undefined;
+  readonly flyoutCorner?: boolean | undefined;
   readonly onClick?: (() => void) | undefined;
+  readonly onPointerDownExtra?: ((e: ReactPointerEvent<HTMLButtonElement>) => void) | undefined;
+  readonly onPointerMoveExtra?: ((e: ReactPointerEvent<HTMLButtonElement>) => void) | undefined;
+  readonly onPointerUpExtra?: ((e: ReactPointerEvent<HTMLButtonElement>) => void) | undefined;
+  readonly onPointerCancelExtra?: ((e: ReactPointerEvent<HTMLButtonElement>) => void) | undefined;
+  readonly onContextMenu?: ((e: ReactMouseEvent<HTMLButtonElement>) => void) | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
   readonly buttonRef?: Ref<HTMLButtonElement> | undefined;
 };
@@ -40,17 +51,32 @@ export function RailButton(props: RailButtonProps): ReactElement {
         hideHint();
         props.onClick?.();
       }}
+      onContextMenu={props.disabled ? undefined : props.onContextMenu}
       onPointerEnter={props.disabled ? undefined : showHint}
       onPointerLeave={props.disabled ? undefined : hideHint}
-      onPointerDown={props.disabled ? undefined : showHint}
-      onPointerUp={props.disabled ? undefined : hideHint}
-      onPointerCancel={props.disabled ? undefined : hideHint}
+      onPointerDown={(e) => {
+        if (props.disabled) return;
+        showHint();
+        props.onPointerDownExtra?.(e);
+      }}
+      onPointerMove={props.disabled ? undefined : props.onPointerMoveExtra}
+      onPointerUp={(e) => {
+        if (props.disabled) return;
+        hideHint();
+        props.onPointerUpExtra?.(e);
+      }}
+      onPointerCancel={(e) => {
+        if (props.disabled) return;
+        hideHint();
+        props.onPointerCancelExtra?.(e);
+      }}
       onFocus={props.disabled ? undefined : showHint}
       onBlur={props.disabled ? undefined : hideHint}
     >
       <UiIcon name={props.icon} size={22} />
       <span>{props.label}</span>
       {props.dot ? <i className="rb__dot" data-testid={props.dotTestId} /> : null}
+      {props.flyoutCorner ? <span className="rb__flyout-corner" aria-hidden="true" /> : null}
     </button>
   );
 

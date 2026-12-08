@@ -1,7 +1,13 @@
 import type { ModeId } from '@3da/core';
-import type { ReactElement, RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
 import { useSnapButtonAnchor } from '../popups/snapMenuAnchor';
 import { RailButton } from './RailButton';
+import {
+  SELECT_TOOL_ITEMS,
+  SelectToolPopup,
+  type SelectModifierOp,
+  type SelectToolKind,
+} from './SelectToolPopup';
 
 export type RightRailProps = {
   readonly uiMode: ModeId;
@@ -28,6 +34,10 @@ export type RightRailProps = {
   readonly canMove?: boolean | undefined;
   readonly onSpline?: (() => void) | undefined;
   readonly splineActive?: boolean | undefined;
+  readonly selectToolKind?: SelectToolKind | undefined;
+  readonly selectModifierOp?: SelectModifierOp | undefined;
+  readonly onChangeSelectToolKind?: ((kind: SelectToolKind) => void) | undefined;
+  readonly onChangeSelectModifierOp?: ((op: SelectModifierOp) => void) | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
 
@@ -84,22 +94,141 @@ function RightRailTransformButtons(props: RightRailProps): ReactElement {
   );
 }
 
+const SELECT_HOLD_MS = 450;
+const SELECT_HOLD_SLOP_PX = 8;
+
+function useSelectPopupTrigger(
+  onSelectToolKind: ((kind: SelectToolKind) => void) | undefined,
+  onSelectIdle: () => void,
+) {
+  const [popupOpen, setPopupOpen] = useState(false);
+  const [anchorTopPx, setAnchorTopPx] = useState<number>(18);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const timerRef = useRef<number | null>(null);
+  const downPosRef = useRef<{ readonly x: number; readonly y: number } | null>(null);
+  const openedByHoldRef = useRef(false);
+
+  const clearTimer = (): void => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    downPosRef.current = null;
+  };
+
+  useEffect(() => clearTimer, []);
+
+  const openPopup = (): void => {
+    setAnchorTopPx(Math.round(buttonRef.current?.getBoundingClientRect().top ?? 18));
+    setPopupOpen(true);
+  };
+
+  return {
+    popupOpen,
+    setPopupOpen,
+    anchorTopPx,
+    buttonRef,
+    onPointerDownExtra: (e: React.PointerEvent<HTMLButtonElement>): void => {
+      openedByHoldRef.current = false;
+      downPosRef.current = { x: e.clientX, y: e.clientY };
+      if (!onSelectToolKind) return;
+      timerRef.current = window.setTimeout(() => {
+        openedByHoldRef.current = true;
+        openPopup();
+      }, SELECT_HOLD_MS);
+    },
+    onPointerMoveExtra: (e: React.PointerEvent<HTMLButtonElement>): void => {
+      const origin = downPosRef.current;
+      if (!origin) return;
+      if (Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > SELECT_HOLD_SLOP_PX) {
+        clearTimer();
+      }
+    },
+    onPointerUpExtra: (): void => {
+      clearTimer();
+    },
+    onContextMenu: (e: React.MouseEvent<HTMLButtonElement>): void => {
+      if (!onSelectToolKind) return;
+      e.preventDefault();
+      clearTimer();
+      openPopup();
+    },
+    onClick: (): void => {
+      if (openedByHoldRef.current) {
+        openedByHoldRef.current = false;
+        return;
+      }
+      setPopupOpen(false);
+      onSelectIdle();
+    },
+  };
+}
+
+function SelectRailControl({
+  props,
+  selectActive,
+}: {
+  readonly props: RightRailProps;
+  readonly selectActive: boolean;
+}): ReactElement {
+  const toolKind = props.selectToolKind ?? 'click';
+  const toolMeta = SELECT_TOOL_ITEMS.find((item) => item.kind === toolKind) ?? {
+    kind: 'click' as const,
+    label: 'Select',
+    icon: 'select' as const,
+    hint: 'Tap or click to select',
+  };
+  const trigger = useSelectPopupTrigger(props.onChangeSelectToolKind, props.onSelectIdle);
+  return (
+    <>
+      <RailButton
+        buttonRef={trigger.buttonRef}
+        testId="rail-select"
+        icon={toolMeta.icon}
+        label={toolKind === 'click' ? 'Select' : toolMeta.label}
+        tooltip={
+          toolKind === 'click'
+            ? 'Select (Esc · hold or right-click for Box/Circle/Lasso/Paint)'
+            : `Select · ${toolMeta.label} (Esc · hold or right-click to switch)`
+        }
+        active={selectActive}
+        ariaPressed={selectActive}
+        ariaExpanded={props.onChangeSelectToolKind ? trigger.popupOpen : undefined}
+        flyoutCorner={Boolean(props.onChangeSelectToolKind)}
+        onClick={trigger.onClick}
+        onContextMenu={trigger.onContextMenu}
+        onPointerDownExtra={trigger.onPointerDownExtra}
+        onPointerMoveExtra={trigger.onPointerMoveExtra}
+        onPointerUpExtra={trigger.onPointerUpExtra}
+        onPointerCancelExtra={trigger.onPointerUpExtra}
+        onButtonHint={props.onButtonHint}
+      />
+      {trigger.popupOpen && props.onChangeSelectToolKind ? (
+        <SelectToolPopup
+          toolKind={toolKind}
+          modifierOp={props.selectModifierOp ?? 'replace'}
+          anchorTopPx={trigger.anchorTopPx}
+          onSelectToolKind={(next) => {
+            props.onChangeSelectToolKind?.(next);
+            props.onSelectIdle();
+          }}
+          onChangeModifierOp={props.onChangeSelectModifierOp ?? (() => undefined)}
+          onClose={() => {
+            trigger.setPopupOpen(false);
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function RightRailTopGroup(props: RightRailProps): ReactElement {
   const otherRightActive =
     Boolean(props.moveActive) || Boolean(props.measureActive) || Boolean(props.splineActive);
   const selectActive = !otherRightActive && !props.toolPanelOpen && props.activeToolId === null;
   return (
     <>
-      <RailButton
-        testId="rail-select"
-        icon="select"
-        label="Select"
-        tooltip="Select (Esc)"
-        active={selectActive}
-        ariaPressed={selectActive}
-        onClick={props.onSelectIdle}
-        onButtonHint={props.onButtonHint}
-      />
+      <SelectRailControl props={props} selectActive={selectActive} />
       {props.uiMode === 'sketch' ? (
         <>
           <RailButton

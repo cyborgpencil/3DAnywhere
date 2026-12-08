@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { ModeId } from '@3da/core';
-import type { ContextMenuAnchor, OpenMenuKind } from '@3da/ui';
+import type { ContextMenuAnchor, OpenMenuKind, SelectModifierOp, SelectToolKind } from '@3da/ui';
 import type { useConstructSession } from './construct/useConstructSession';
 import { useFileWorkspace } from './files/useFileWorkspace';
 import { useImageWorkspacePart } from './images/useProjectImageSessions';
@@ -10,6 +10,8 @@ import { cancelBothMeasures } from './measure/measureChrome';
 import type { ModelWorkspace } from './model/useModelWorkspace';
 import { useModeAndTabHandlers, type ModeUi } from './modeTabHandlers';
 import { useMoveFor } from './move/moveWiring';
+import type { MoveSession } from './move/useMoveSession';
+import { useSketchOnFace } from './sketch-on-face/useSketchOnFace';
 import type { OutlinerWorkspace } from './outliner/useOutliner';
 import type { PatternSession } from './pattern/usePatternSession';
 import type { AppRuntime } from './runtime';
@@ -49,6 +51,9 @@ export function useUiOverlayState() {
   const [leaveAppPromptOpen, setLeaveAppPromptOpen] = useState(false);
   const [buttonHint, setButtonHint] = useState<string | null>(null);
   const [contextTarget, setContextTarget] = useState<'canvas' | 'selection'>('canvas');
+  const [selectToolKind, setSelectToolKind] = useState<SelectToolKind>('click');
+  const [selectModifierOp, setSelectModifierOp] = useState<SelectModifierOp>('replace');
+  const [paintRadiusPx, setPaintRadiusPx] = useState<number>(24);
   return {
     openMenu,
     setOpenMenu,
@@ -64,7 +69,26 @@ export function useUiOverlayState() {
     setButtonHint,
     contextTarget,
     setContextTarget,
+    selectToolKind,
+    setSelectToolKind,
+    selectModifierOp,
+    setSelectModifierOp,
+    paintRadiusPx,
+    setPaintRadiusPx,
   };
+}
+
+export function useSyncSketchSelectOptions(
+  runtime: AppRuntime,
+  uiState: ReturnType<typeof useUiOverlayState>,
+): void {
+  useEffect(() => {
+    runtime.sketchSelection.setSelectOptions({
+      toolKind: uiState.selectToolKind,
+      modifierOp: uiState.selectModifierOp,
+      paintRadiusPx: uiState.paintRadiusPx,
+    });
+  }, [runtime, uiState.paintRadiusPx, uiState.selectModifierOp, uiState.selectToolKind]);
 }
 
 type SubToolWorkspacesArgs = {
@@ -212,4 +236,41 @@ export function constructActionCallbacks(
       construct.openAddPoint();
     },
   };
+}
+
+export function useSketchOnFaceFor(
+  runtime: AppRuntime,
+  rt: ReturnType<typeof useRuntimeSubscriptions>,
+  uiMode: 'sketch' | 'part',
+  modelUi: ModelWorkspace,
+  move: MoveSession,
+  ui: {
+    readonly openMenu: OpenMenuKind;
+    readonly setOpenMenu: (m: OpenMenuKind) => void;
+  },
+  showToast: (text: string, tone?: 'success' | 'warn') => void,
+) {
+  return useSketchOnFace({
+    runtime,
+    doc: rt.doc,
+    camera: rt.camera,
+    viewport: rt.viewport,
+    uiMode,
+    extrudeOpen:
+      modelUi.extrudeOpen ||
+      modelUi.revolveOpen ||
+      modelUi.booleanSession.open ||
+      modelUi.holeOpen ||
+      modelUi.fillet.draft !== null,
+    moveOpen: modelUi.moveGizmo.open || move.open,
+    built: modelUi.lastRebuild ?? null,
+    builtMeshes: modelUi.builtMeshes ?? [],
+    selectedSolids: modelUi.selectedSolids,
+    setSelectedSolids: (fn) => {
+      modelUi.setSelectedSolids((prev) => [...fn(prev)]);
+    },
+    openMenu: ui.openMenu,
+    setOpenMenu: ui.setOpenMenu,
+    showToast,
+  });
 }
