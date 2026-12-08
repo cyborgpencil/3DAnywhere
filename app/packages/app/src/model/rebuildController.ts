@@ -120,7 +120,13 @@ async function runConvergedRebuild(args: {
   let input = args.engine.prepareKernelInput(args.doc, args.features, args.initialBuilt);
   let prevSig = profilesPlaneSignature(input.profiles);
   let result = await args.kernel.rebuild(
-    { features: input.features, profiles: input.profiles, rollback: args.rollback },
+    {
+      features: input.features,
+      profiles: input.profiles,
+      planes: input.planes,
+      axes: input.axes,
+      rollback: args.rollback,
+    },
     { lane: args.lane },
   );
   for (let pass = 0; pass < 3; pass += 1) {
@@ -131,7 +137,13 @@ async function runConvergedRebuild(args: {
     input = nextInput;
     prevSig = nextSig;
     result = await args.kernel.rebuild(
-      { features: input.features, profiles: input.profiles, rollback: args.rollback },
+      {
+        features: input.features,
+        profiles: input.profiles,
+        planes: input.planes,
+        axes: input.axes,
+        rollback: args.rollback,
+      },
       { lane: args.lane },
     );
   }

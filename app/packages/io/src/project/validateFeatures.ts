@@ -1,5 +1,6 @@
 import type { ProjectDocument } from '@3da/core';
 import { ImportSafetyError } from '../safety/caps';
+import { validateSolidExtraFeature } from './validateSolidExtra';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -467,6 +468,7 @@ export function validateDocumentFeatures(document: ProjectDocument): void {
         validateExtrudeOrCutFeature(feature);
       if (feature.kind === 'split') validateSplitFeature(feature);
       if (feature.kind === 'move') validateMoveFeature(feature);
+      validateSolidExtraFeature(feature);
     }
   }
 }

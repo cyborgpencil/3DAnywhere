@@ -196,9 +196,22 @@ export type BooleanResult = {
   readonly volumeAfterMm3: number;
 };
 
+export type KernelPlaneFrame = {
+  readonly originMm: Vec3Mm;
+  readonly normal: Vec3;
+  readonly xAxis: Vec3;
+};
+
+export type KernelAxisFrame = {
+  readonly originMm: Vec3Mm;
+  readonly direction: Vec3;
+};
+
 export type RebuildRequest = {
   readonly features: readonly Feature[];
   readonly profiles: Readonly<Record<NodeId, KernelProfile2D>>;
+  readonly planes?: Readonly<Record<NodeId, KernelPlaneFrame>> | undefined;
+  readonly axes?: Readonly<Record<NodeId, KernelAxisFrame>> | undefined;
   readonly rollback?: RollbackTarget | undefined;
 };
 

@@ -11,6 +11,7 @@ import { buildPartRailActions } from '../manifest';
 import type { MoveSession } from '../move/useMoveSession';
 import type { PatternSession } from '../pattern/usePatternSession';
 import { buildRevolveTapActions } from '../revolve/revolveScreenHelpers';
+import { isSolidExtraFeature, type SolidToolsSession } from '../solid-tools/useSolidToolsSession';
 import type { SplitSession } from '../split/useSplitSession';
 import type { useNumberPadControls } from '../useSketchNumberPad';
 import type { ModelWorkspace } from './useModelWorkspace';
@@ -66,12 +67,14 @@ function createFeatureEditor(
   pad: ReturnType<typeof useNumberPadControls>,
   split: SplitSession,
   pattern: PatternSession | undefined,
+  solidTools: SolidToolsSession | undefined,
   setOpenMenu: (value: OpenMenuKind) => void,
 ) {
   return (featureId: string) => {
     pad.clearPad();
     split.cancelSplit();
     pattern?.cancelPattern();
+    solidTools?.cancel();
     setOpenMenu('none');
     const feature = modelUi.timeline.features.find((item) => item.id === featureId);
     if (feature?.kind === 'split') {
@@ -80,6 +83,10 @@ function createFeatureEditor(
     }
     if (feature?.kind === 'linear-pattern') {
       pattern?.openPattern(feature);
+      return;
+    }
+    if (solidTools && isSolidExtraFeature(feature)) {
+      solidTools.openFeature(feature);
       return;
     }
     modelUi.timeline.onEdit(featureId);
@@ -92,6 +99,7 @@ function buildBooleanRailAction(
   move: MoveSession,
   split: SplitSession,
   pattern: PatternSession | undefined,
+  solidTools: SolidToolsSession | undefined,
   setOpenMenu: (value: OpenMenuKind) => void,
 ): LeftRailPartAction {
   return {
@@ -107,6 +115,7 @@ function buildBooleanRailAction(
       move.cancel();
       split.cancelSplit();
       pattern?.cancelPattern();
+      solidTools?.cancel();
       modelUi.hole.cancelDraft();
       modelUi.fillet.cancelDraft();
       modelUi.cancelRevolve();
@@ -123,17 +132,19 @@ export function buildPartTapActions(
   split: SplitSession,
   setOpenMenu: (value: OpenMenuKind) => void,
   pattern?: PatternSession,
+  solidTools?: SolidToolsSession,
 ) {
   return {
     timeline: {
       ...modelUi.timeline,
-      onEdit: createFeatureEditor(modelUi, pad, split, pattern, setOpenMenu),
+      onEdit: createFeatureEditor(modelUi, pad, split, pattern, solidTools, setOpenMenu),
     },
     onExtrudeTap: () => {
       pad.clearPad();
       move.cancel();
       split.cancelSplit();
       pattern?.cancelPattern();
+      solidTools?.cancel();
       setOpenMenu('none');
       modelUi.onExtrudeTap();
     },
@@ -141,6 +152,7 @@ export function buildPartTapActions(
       pad.clearPad();
       move.cancel();
       pattern?.cancelPattern();
+      solidTools?.cancel();
       modelUi.booleanSession.cancelBoolean();
       modelUi.hole.cancelDraft();
       modelUi.fillet.cancelDraft();
@@ -152,6 +164,7 @@ export function buildPartTapActions(
       pad.clearPad();
       move.cancel();
       split.cancelSplit();
+      solidTools?.cancel();
       modelUi.booleanSession.cancelBoolean();
       modelUi.hole.cancelDraft();
       modelUi.fillet.cancelDraft();
@@ -173,14 +186,23 @@ export function buildModelPartActions(
   split: SplitSession,
   setOpenMenu: (value: OpenMenuKind) => void,
   pattern?: PatternSession,
+  solidTools?: SolidToolsSession,
 ) {
-  const tap = buildPartTapActions(modelUi, pad, move, split, setOpenMenu, pattern);
-  const booleanAction = buildBooleanRailAction(modelUi, pad, move, split, pattern, setOpenMenu);
+  const tap = buildPartTapActions(modelUi, pad, move, split, setOpenMenu, pattern, solidTools);
+  const booleanAction = buildBooleanRailAction(
+    modelUi,
+    pad,
+    move,
+    split,
+    pattern,
+    solidTools,
+    setOpenMenu,
+  );
   const filletDraft = modelUi.fillet.draft;
   return {
     tap,
     booleanAction,
-    editFeature: createFeatureEditor(modelUi, pad, split, pattern, setOpenMenu),
+    editFeature: createFeatureEditor(modelUi, pad, split, pattern, solidTools, setOpenMenu),
     partActions: buildPartRailActions({
       extrude: {
         enabled: canExtrude || modelUi.hasExtrudeProfile,
@@ -212,6 +234,15 @@ export function buildModelPartActions(
         enabled: split.canSplit,
         active: split.open,
         onTap: tap.onSplitTap,
+      },
+      shell: {
+        enabled: Boolean(solidTools?.canShell),
+        active: Boolean(solidTools?.shellActive),
+        onTap: () => {
+          pad.clearPad();
+          setOpenMenu('none');
+          solidTools?.openTool('shell');
+        },
       },
       pattern: {
         enabled: Boolean(pattern?.canPattern),

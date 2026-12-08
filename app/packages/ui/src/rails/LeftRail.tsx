@@ -33,6 +33,7 @@ export type LeftRailProps = {
   readonly modes?: readonly ModeOption[] | undefined;
   readonly tools: readonly RailToolItem[];
   readonly partActions: readonly LeftRailPartAction[];
+  readonly partMoreItems?: readonly RailFlyoutItem[] | undefined;
   readonly meshActions?: readonly LeftRailPartAction[] | undefined;
   readonly modeActions?: readonly LeftRailPartAction[] | undefined;
   readonly shapesItems?: readonly RailFlyoutItem[] | undefined;
@@ -255,11 +256,24 @@ export function LeftRail(props: LeftRailProps): ReactElement {
           onButtonHint={props.onButtonHint}
         />
       ) : props.uiMode === 'part' ? (
-        <RailActionList
-          actions={props.partActions}
-          prefix="rail-part"
-          onButtonHint={props.onButtonHint}
-        />
+        <>
+          <RailActionList
+            actions={props.partActions}
+            prefix="rail-part"
+            onButtonHint={props.onButtonHint}
+          />
+          {props.partMoreItems && props.partMoreItems.length > 0 ? (
+            <RailFlyout
+              testId="rail-part-more"
+              menuTestId="part-more-flyout"
+              label="More"
+              tooltip="More solid & direct-edit tools"
+              icon="modify"
+              items={props.partMoreItems}
+              onButtonHint={props.onButtonHint}
+            />
+          ) : null}
+        </>
       ) : (
         <RailActionList
           actions={props.modeActions ?? []}

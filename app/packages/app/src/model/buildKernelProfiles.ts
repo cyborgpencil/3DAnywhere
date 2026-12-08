@@ -1,4 +1,12 @@
-import type { Feature, ProjectDocument, RevolveFeature, SketchNode, Vec2Mm, Vec3 } from '@3da/core';
+import type {
+  Feature,
+  NodeId,
+  ProjectDocument,
+  RevolveFeature,
+  SketchNode,
+  Vec2Mm,
+  Vec3,
+} from '@3da/core';
 import {
   buildPickableProfileRegions,
   buildProfileRegions,
@@ -13,11 +21,14 @@ import {
   type ProfileRegion,
 } from '@3da/sketch';
 import type {
+  KernelAxisFrame,
+  KernelPlaneFrame,
   KernelProfile2D,
   ProfileAxisLineMm,
   ProfileContourMm,
   ProfileLoopMm,
 } from '@3da/kernel';
+import { collectPlaneAndAxisFrames } from './kernelPlaneAxisFrames';
 import { resolveConstructionPlane } from '../../../features/add-plane/src/index';
 import {
   resolveFacePlane,
@@ -413,60 +424,83 @@ function resolveRevolveInput(
  * Kernel input for a feature list: every sketch profile, plus a thickened profile for each
  * open-sketch feature with a thickness (its profileId is pointed at that profile).
  */
+function mapNonSpecialFeature(
+  doc: ProjectDocument,
+  feature: Feature,
+  profiles: Record<string, KernelProfile2D>,
+  built: BuiltFaceResults | null | undefined,
+  addSketchProfile: (sketchId: NodeId, allowOpen?: boolean) => void,
+): Feature {
+  if (feature.kind !== 'extrude' && feature.kind !== 'cut' && feature.kind !== 'revolve') {
+    return feature;
+  }
+  const node = doc.nodes[feature.sketchId];
+  if (node?.kind !== 'sketch') return feature;
+  addSketchProfile(node.id);
+  if (feature.kind === 'revolve') return resolveRevolveInput(doc, node, feature, profiles, built);
+  const t = feature.thicknessMm ?? 0;
+  if (feature.curveIds && feature.curveIds.length > 0) {
+    const pickedCurves =
+      t > 0
+        ? buildThinKernelProfile(doc, node, t, built, feature.curveIds)
+        : buildSurfaceKernelProfile(doc, node, built, feature.curveIds);
+    if (pickedCurves) {
+      profiles[pickedCurves.id] = pickedCurves;
+      return { ...feature, profileId: pickedCurves.id };
+    }
+  }
+  if (feature.profileIds && feature.profileIds.length > 0) {
+    return resolvePickedSketchProfile(doc, node, feature, profiles, built);
+  }
+  if (profiles[node.id]?.closed !== true) {
+    const open =
+      t > 0
+        ? buildThinKernelProfile(doc, node, t, built)
+        : buildSurfaceKernelProfile(doc, node, built);
+    if (open) {
+      profiles[open.id] = open;
+      return { ...feature, profileId: open.id };
+    }
+  }
+  return feature;
+}
+
 export function prepareKernelInput(
   doc: ProjectDocument,
   features: readonly Feature[],
   built?: BuiltFaceResults | null,
-): { readonly features: readonly Feature[]; readonly profiles: Record<string, KernelProfile2D> } {
+): {
+  readonly features: readonly Feature[];
+  readonly profiles: Record<string, KernelProfile2D>;
+  readonly planes: Readonly<Record<NodeId, KernelPlaneFrame>>;
+  readonly axes: Readonly<Record<NodeId, KernelAxisFrame>>;
+} {
   const profiles: Record<string, KernelProfile2D> = {};
+  const { planes, axes } = collectPlaneAndAxisFrames(doc);
+  const addSketchProfile = (sketchId: NodeId, allowOpen = false): void => {
+    const sk = doc.nodes[sketchId];
+    if (sk?.kind !== 'sketch') return;
+    Object.assign(profiles, buildKernelProfiles(doc, sk, built));
+    if (allowOpen && !profiles[sk.id]?.closed) {
+      const open = buildSurfaceKernelProfile(doc, sk, built);
+      if (open) profiles[sk.id] = open;
+    }
+  };
   const mapped = features.map((feature) => {
     if (feature.kind === 'split' && feature.tool.kind === 'sketch') {
-      const splitSketch = doc.nodes[feature.tool.sketchId];
-      if (splitSketch?.kind === 'sketch') {
-        Object.assign(profiles, buildKernelProfiles(doc, splitSketch, built));
-      }
+      addSketchProfile(feature.tool.sketchId);
       return feature;
     }
-    if (
-      feature.kind === 'move' ||
-      feature.kind === 'boolean' ||
-      feature.kind === 'split' ||
-      feature.kind === 'hole' ||
-      feature.kind === 'fillet' ||
-      feature.kind === 'linear-pattern'
-    ) {
+    if (feature.kind === 'sweep') {
+      addSketchProfile(feature.profileSketchId);
+      addSketchProfile(feature.pathSketchId, true);
       return feature;
     }
-    const node = doc.nodes[feature.sketchId];
-    if (node?.kind !== 'sketch') return feature;
-    Object.assign(profiles, buildKernelProfiles(doc, node, built));
-    if (feature.kind === 'revolve') return resolveRevolveInput(doc, node, feature, profiles, built);
-    const t = feature.thicknessMm ?? 0;
-    if (feature.curveIds && feature.curveIds.length > 0) {
-      const pickedCurves =
-        t > 0
-          ? buildThinKernelProfile(doc, node, t, built, feature.curveIds)
-          : buildSurfaceKernelProfile(doc, node, built, feature.curveIds);
-      if (pickedCurves) {
-        profiles[pickedCurves.id] = pickedCurves;
-        return { ...feature, profileId: pickedCurves.id };
-      }
+    if (feature.kind === 'loft') {
+      for (const sid of feature.profileSketchIds) addSketchProfile(sid);
+      return feature;
     }
-    if (feature.profileIds && feature.profileIds.length > 0) {
-      return resolvePickedSketchProfile(doc, node, feature, profiles, built);
-    }
-    const closedProfile = profiles[node.id]?.closed === true;
-    if (!closedProfile) {
-      const open =
-        t > 0
-          ? buildThinKernelProfile(doc, node, t, built)
-          : buildSurfaceKernelProfile(doc, node, built);
-      if (open) {
-        profiles[open.id] = open;
-        return { ...feature, profileId: open.id };
-      }
-    }
-    return feature;
+    return mapNonSpecialFeature(doc, feature, profiles, built, addSketchProfile);
   });
-  return { features: mapped, profiles };
+  return { features: mapped, profiles, planes, axes };
 }

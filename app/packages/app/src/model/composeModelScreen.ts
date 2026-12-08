@@ -14,79 +14,32 @@ import { routeMoveStart } from '../move/moveWiring';
 import type { OutlinerWorkspace } from '../outliner/useOutliner';
 import { PATTERN_COUNT_KEY, PATTERN_DISTANCE_KEY } from '../pattern/patternNumberPad';
 import type { PatternSession } from '../pattern/usePatternSession';
+import type { SolidToolsSession } from '../solid-tools/useSolidToolsSession';
 import type { SplitSession } from '../split/useSplitSession';
-import type { AppRuntime } from '../runtime';
-import type { CustomNumberPadBridge, useNumberPadControls } from '../useSketchNumberPad';
-import { createFilletNumberPadBridge, isFilletFieldKey } from '../fillet/filletNumberPad';
+import type { useNumberPadControls } from '../useSketchNumberPad';
+import { isFilletFieldKey } from '../fillet/filletNumberPad';
 import {
   buildFilletChrome,
   chamferHasSecondField,
   computeFilletPillHint,
 } from '../fillet/filletScreenHelpers';
-import {
-  createExtrudeNumberPadBridge,
-  EXTRUDE_DISTANCE_KEY,
-  EXTRUDE_THICKNESS_KEY,
-} from './extrudeNumberPad';
-import { createHoleNumberPadBridge } from '../hole/holeNumberPad';
+import { EXTRUDE_DISTANCE_KEY, EXTRUDE_THICKNESS_KEY } from './extrudeNumberPad';
 import { buildHoleChromeAndHint } from '../hole/holeScreenHelpers';
-import { createMoveNumberPadBridge, isMoveFieldKey, isMovePadInvalid } from './moveNumberPad';
+import { isMoveFieldKey, isMovePadInvalid } from './moveNumberPad';
 import {
   buildRevolveChrome,
   isEditingRevolvePad,
   revolveHasSecondField,
 } from '../revolve/revolveScreenHelpers';
-import { createRevolveNumberPadBridge } from '../revolve/revolveNumberPad';
 import { buildModelPartActions } from './modelPartActions';
 import type { GhostPickBinding } from './ghostPick';
 import type { SelectLayerOptions } from './modelSelectLayerHelpers';
 import type { ModelWorkspace } from './useModelWorkspace';
 
-export type { PartEmptyAndSettingsOptions } from './composeModelEmptyHelper';
-
-/** Builds Extrude, Revolve, and Move custom NumberPad bridges for the active model workspace. */
-export function buildModelNumberPadBridges(
-  modelUi: ModelWorkspace,
-  runtime: AppRuntime,
-): readonly CustomNumberPadBridge[] {
-  return [
-    createExtrudeNumberPadBridge({
-      isOpen: () => modelUi.extrudeOpen,
-      getDraft: () => modelUi.draft,
-      isOpenSketch: () => modelUi.openSketch,
-      getUnits: () => runtime.store.getDocument().units,
-      updateDraft: modelUi.updateExtrudeDraft,
-    }),
-    createRevolveNumberPadBridge({
-      isOpen: () => modelUi.revolveOpen,
-      getDraft: () => modelUi.revolveDraft,
-      updateDraft: modelUi.updateRevolveDraft,
-    }),
-    createMoveNumberPadBridge({
-      isOpen: () => modelUi.moveGizmo.open,
-      getDeltaMm: modelUi.moveGizmo.getDeltaMm,
-      getUnits: () => runtime.store.getDocument().units,
-      updateDeltaMm: modelUi.moveGizmo.updateDeltaMm,
-      hasRotation: () => true,
-      getRotationDeg: modelUi.moveGizmo.getRotationDeg,
-      updateRotationDeg: modelUi.moveGizmo.updateRotationDeg,
-    }),
-    createHoleNumberPadBridge({
-      isOpen: () => modelUi.holeOpen,
-      getDraft: () => modelUi.hole.draft,
-      getSelectedPointIndex: () => modelUi.hole.selectedPointIndex,
-      getUnits: () => runtime.store.getDocument().units,
-      updateDraft: modelUi.hole.updateDraft,
-      updatePointCoord: modelUi.hole.updatePointCoord,
-    }),
-    createFilletNumberPadBridge({
-      isOpen: () => modelUi.fillet.draft !== null,
-      getDraft: () => modelUi.fillet.draft,
-      getUnits: () => runtime.store.getDocument().units,
-      updateDraft: modelUi.fillet.updateDraft,
-    }),
-  ];
-}
+export {
+  buildModelNumberPadBridges,
+  type PartEmptyAndSettingsOptions,
+} from './composeModelEmptyHelper';
 
 function buildExtrudeAndMoveChrome(
   modelUi: ModelWorkspace,
@@ -239,6 +192,7 @@ export function hasModelDialogOpen(
   modelUi: ModelWorkspace,
   split: SplitSession,
   pattern?: PatternSession,
+  solidToolsOpen?: boolean,
 ): boolean {
   return (
     modelUi.extrudeOpen ||
@@ -247,6 +201,7 @@ export function hasModelDialogOpen(
     modelUi.moveGizmo.open ||
     split.open ||
     Boolean(pattern?.open) ||
+    Boolean(solidToolsOpen) ||
     modelUi.holeOpen ||
     modelUi.fillet.draft !== null
   );
@@ -266,6 +221,7 @@ function buildChromeAndPadFlags(
   machineChrome: ReactNode,
   pattern?: PatternSession,
   constructChrome?: ReactNode,
+  solidToolsChrome?: ReactNode,
 ) {
   const {
     extrudeChrome,
@@ -313,6 +269,7 @@ function buildChromeAndPadFlags(
       files.chrome,
       machineChrome,
       constructChrome ?? null,
+      solidToolsChrome ?? null,
     ),
   };
 }
@@ -336,6 +293,7 @@ function buildInteractionLayer(
   suppressed: boolean,
   selectOther: SelectOtherLayer | undefined,
   newSketchPick?: SelectLayerOptions['newSketchPick'],
+  solidToolsOpen?: boolean,
 ): ReactNode {
   const splitPick =
     split.open && (split.toolKind === 'face' || split.toolKind === 'body')
@@ -346,7 +304,8 @@ function buildInteractionLayer(
     Fragment,
     null,
     modelUi.renderSelectLayer({
-      allowBodyDoubleClick: !hasModelDialogOpen(modelUi, split, pattern) && !move.open,
+      allowBodyDoubleClick:
+        !hasModelDialogOpen(modelUi, split, pattern, solidToolsOpen) && !move.open,
       onEditFeature: editFeature,
       suppressed,
       pick: selectOther?.ghost,
@@ -402,19 +361,79 @@ function resolveModelChromeAndHint(
     pattern?.hint ??
     resolveModelHint(
       move.hint,
-      hasModelDialogOpen(modelUi, split, pattern),
+      hasModelDialogOpen(modelUi, split, pattern, extra?.solidToolsOpen),
       assembled.hint,
       facePlaneError,
     );
   const showPartEmpty =
     assembled.uiMode === 'part' &&
     modelUi.solids.length === 0 &&
-    !hasModelDialogOpen(modelUi, split, pattern) &&
+    !hasModelDialogOpen(modelUi, split, pattern, extra?.solidToolsOpen) &&
     !move.open &&
     !extra?.blocked;
   return {
     hint,
     viewChrome: buildPartEmptyViewChrome(chrome.viewChrome, showPartEmpty, onOpenImport, extra),
+  };
+}
+
+function mergeComposedModelProps(
+  assembled: AssembledModelScreenProps,
+  modelUi: ModelWorkspace,
+  pad: ReturnType<typeof useNumberPadControls>,
+  setOpenMenu: (value: OpenMenuKind) => void,
+  outliner: OutlinerWorkspace,
+  files: ProjectFilesWorkspace,
+  move: MoveSession,
+  split: SplitSession,
+  facePlaneError: string | null | undefined,
+  machineExport: MachineExportSession | undefined,
+  selectOther: SelectOtherLayer | undefined,
+  pattern: PatternSession | undefined,
+  extra: PartEmptyAndSettingsOptions | undefined,
+  chrome: ReturnType<typeof buildChromeAndPadFlags>,
+  builtActions: ReturnType<typeof buildModelPartActions>,
+) {
+  const { hint, viewChrome } = resolveModelChromeAndHint(
+    assembled,
+    modelUi,
+    move,
+    split,
+    pattern,
+    chrome,
+    facePlaneError,
+    files.fileMenu.onOpenImport,
+    extra,
+  );
+  return {
+    ...assembled,
+    ...modelToolStateFields(modelUi, split, pattern, assembled.canExtrude),
+    toolPanelOpen: Boolean(assembled.toolPanelOpen) || Boolean(extra?.solidToolsOpen),
+    kernelStatus: modelUi.kernelStatus,
+    kernelError: modelUi.kernelError,
+    onRetryKernel: modelUi.onRetryKernel,
+    hint,
+    partActions: builtActions.partActions,
+    partMoreItems: extra?.partMoreItems,
+    booleanAction: builtActions.booleanAction,
+    moveUi: buildMoveUiProp(modelUi, move, chrome.editingMovePad, pad, setOpenMenu, split, pattern),
+    canvasInteractionLayer: buildInteractionLayer(
+      modelUi,
+      builtActions.editFeature,
+      move,
+      split,
+      pattern,
+      assembled.openMenu === 'canvas-context',
+      selectOther,
+      extra?.newSketchPick,
+      extra?.solidToolsOpen,
+    ),
+    numberPad: { ...assembled.numberPad, hasNextField: chrome.hasNextField },
+    ...builtActions.tap,
+    viewChrome,
+    onToggleOutliner: outliner.toggle,
+    outlinerOpen: outliner.open,
+    fileMenu: fileMenuWithSearch(files, setOpenMenu, machineExport?.openExportMachine, extra),
   };
 }
 
@@ -433,6 +452,7 @@ export function composeModelScreenProps(
   selectOther?: SelectOtherLayer,
   pattern?: PatternSession,
   extra?: PartEmptyAndSettingsOptions,
+  solidTools?: SolidToolsSession,
 ): AssembledModelScreenProps {
   const chrome = buildChromeAndPadFlags(
     assembled.viewChrome,
@@ -448,8 +468,9 @@ export function composeModelScreenProps(
     machineExport?.chrome ?? null,
     pattern,
     extra?.constructChrome,
+    extra?.solidToolsChrome,
   );
-  const { tap, booleanAction, partActions, editFeature } = buildModelPartActions(
+  const builtActions = buildModelPartActions(
     assembled.canExtrude,
     modelUi,
     pad,
@@ -457,43 +478,23 @@ export function composeModelScreenProps(
     split,
     setOpenMenu,
     pattern,
+    solidTools,
   );
-  const { hint, viewChrome } = resolveModelChromeAndHint(
+  return mergeComposedModelProps(
     assembled,
     modelUi,
+    pad,
+    setOpenMenu,
+    outliner,
+    files,
     move,
     split,
-    pattern,
-    chrome,
     facePlaneError,
-    files.fileMenu.onOpenImport,
+    machineExport,
+    selectOther,
+    pattern,
     extra,
+    chrome,
+    builtActions,
   );
-  return {
-    ...assembled,
-    ...modelToolStateFields(modelUi, split, pattern, assembled.canExtrude),
-    kernelStatus: modelUi.kernelStatus,
-    kernelError: modelUi.kernelError,
-    onRetryKernel: modelUi.onRetryKernel,
-    hint,
-    partActions,
-    booleanAction,
-    moveUi: buildMoveUiProp(modelUi, move, chrome.editingMovePad, pad, setOpenMenu, split, pattern),
-    canvasInteractionLayer: buildInteractionLayer(
-      modelUi,
-      editFeature,
-      move,
-      split,
-      pattern,
-      assembled.openMenu === 'canvas-context',
-      selectOther,
-      extra?.newSketchPick,
-    ),
-    numberPad: { ...assembled.numberPad, hasNextField: chrome.hasNextField },
-    ...tap,
-    viewChrome,
-    onToggleOutliner: outliner.toggle,
-    outlinerOpen: outliner.open,
-    fileMenu: fileMenuWithSearch(files, setOpenMenu, machineExport?.openExportMachine, extra),
-  };
 }

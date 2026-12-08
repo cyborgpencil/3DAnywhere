@@ -1,10 +1,16 @@
 import { createElement, Fragment, type ReactNode } from 'react';
-import type { OpenMenuKind } from '@3da/ui';
+import type { OpenMenuKind, RailFlyoutItem } from '@3da/ui';
 import type { ProjectFilesWorkspace } from '../files/useProjectFiles';
+import { createFilletNumberPadBridge } from '../fillet/filletNumberPad';
+import { createHoleNumberPadBridge } from '../hole/holeNumberPad';
 import { LazyPartEmptyState } from '../panels/LazyPanels';
-import type { useNumberPadControls } from '../useSketchNumberPad';
-
+import { createRevolveNumberPadBridge } from '../revolve/revolveNumberPad';
+import type { AppRuntime } from '../runtime';
+import type { CustomNumberPadBridge, useNumberPadControls } from '../useSketchNumberPad';
+import { createExtrudeNumberPadBridge } from './extrudeNumberPad';
+import { createMoveNumberPadBridge } from './moveNumberPad';
 import type { SelectLayerOptions } from './modelSelectLayerHelpers';
+import type { ModelWorkspace } from './useModelWorkspace';
 
 export type PartEmptyAndSettingsOptions = {
   readonly blocked?: boolean | undefined;
@@ -12,8 +18,55 @@ export type PartEmptyAndSettingsOptions = {
   readonly onToggleLockedViewGrid?: (() => void) | undefined;
   readonly onSwitchToSketch?: (() => void) | undefined;
   readonly constructChrome?: ReactNode;
+  readonly solidToolsChrome?: ReactNode;
+  readonly solidToolsOpen?: boolean | undefined;
+  readonly partMoreItems?: readonly RailFlyoutItem[] | undefined;
   readonly newSketchPick?: SelectLayerOptions['newSketchPick'];
 };
+
+/** Builds Extrude, Revolve, and Move custom NumberPad bridges for the active model workspace. */
+export function buildModelNumberPadBridges(
+  modelUi: ModelWorkspace,
+  runtime: AppRuntime,
+): readonly CustomNumberPadBridge[] {
+  return [
+    createExtrudeNumberPadBridge({
+      isOpen: () => modelUi.extrudeOpen,
+      getDraft: () => modelUi.draft,
+      isOpenSketch: () => modelUi.openSketch,
+      getUnits: () => runtime.store.getDocument().units,
+      updateDraft: modelUi.updateExtrudeDraft,
+    }),
+    createRevolveNumberPadBridge({
+      isOpen: () => modelUi.revolveOpen,
+      getDraft: () => modelUi.revolveDraft,
+      updateDraft: modelUi.updateRevolveDraft,
+    }),
+    createMoveNumberPadBridge({
+      isOpen: () => modelUi.moveGizmo.open,
+      getDeltaMm: modelUi.moveGizmo.getDeltaMm,
+      getUnits: () => runtime.store.getDocument().units,
+      updateDeltaMm: modelUi.moveGizmo.updateDeltaMm,
+      hasRotation: () => true,
+      getRotationDeg: modelUi.moveGizmo.getRotationDeg,
+      updateRotationDeg: modelUi.moveGizmo.updateRotationDeg,
+    }),
+    createHoleNumberPadBridge({
+      isOpen: () => modelUi.holeOpen,
+      getDraft: () => modelUi.hole.draft,
+      getSelectedPointIndex: () => modelUi.hole.selectedPointIndex,
+      getUnits: () => runtime.store.getDocument().units,
+      updateDraft: modelUi.hole.updateDraft,
+      updatePointCoord: modelUi.hole.updatePointCoord,
+    }),
+    createFilletNumberPadBridge({
+      isOpen: () => modelUi.fillet.draft !== null,
+      getDraft: () => modelUi.fillet.draft,
+      getUnits: () => runtime.store.getDocument().units,
+      updateDraft: modelUi.fillet.updateDraft,
+    }),
+  ];
+}
 
 export function fileMenuWithSearch(
   files: ProjectFilesWorkspace,

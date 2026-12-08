@@ -227,7 +227,14 @@ export function buildDuplicateBodyCommands(
     feature.kind === 'split' ||
     feature.kind === 'hole' ||
     feature.kind === 'fillet' ||
-    feature.kind === 'linear-pattern'
+    feature.kind === 'linear-pattern' ||
+    feature.kind === 'shell' ||
+    feature.kind === 'draft' ||
+    feature.kind === 'sweep' ||
+    feature.kind === 'loft' ||
+    feature.kind === 'circular-pattern' ||
+    feature.kind === 'mirror-body' ||
+    feature.kind === 'direct-edit'
   )
     return [];
   const sketch = getSketchNode(doc, feature.sketchId);

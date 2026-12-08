@@ -254,7 +254,24 @@ function featureDependsOnDirty(
       );
     case 'split':
     case 'linear-pattern':
+    case 'shell':
+    case 'draft':
+    case 'circular-pattern':
+    case 'mirror-body':
       return dirtyFeatures.has(feature.bodyId);
+    case 'sweep':
+      return (
+        dirtySketches.has(feature.profileSketchId) ||
+        dirtySketches.has(feature.pathSketchId) ||
+        (feature.targetBodyIds?.some((id) => dirtyFeatures.has(id)) ?? false)
+      );
+    case 'loft':
+      return (
+        feature.profileSketchIds.some((id) => dirtySketches.has(id)) ||
+        (feature.targetBodyIds?.some((id) => dirtyFeatures.has(id)) ?? false)
+      );
+    case 'direct-edit':
+      return dirtyFeatures.has(feature.bodyId) || dirtyFeatures.has(feature.face.featureId);
     case 'fillet':
       return feature.edges.some((e) => dirtyFeatures.has(e.featureId));
     case 'hole':

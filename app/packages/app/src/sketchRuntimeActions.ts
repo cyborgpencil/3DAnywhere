@@ -59,6 +59,7 @@ type RuntimeActionHookDeps = {
   readonly canApplySplit?: boolean | undefined;
   readonly patternOpen?: boolean | undefined;
   readonly canApplyPattern?: boolean | undefined;
+  readonly solidToolsOpen?: boolean | undefined;
   readonly artworkOpen?: boolean | undefined;
   readonly canApplyArtwork?: boolean | undefined;
   readonly projectImagesOpen?: boolean | undefined;
@@ -103,6 +104,8 @@ type RuntimeActionHookDeps = {
   readonly applyPattern?: (() => void) | undefined;
   readonly cancelPattern?: (() => void) | undefined;
   readonly onPatternTap?: (() => void) | undefined;
+  readonly applySolidTools?: (() => void) | undefined;
+  readonly cancelSolidTools?: (() => void) | undefined;
   readonly applyArtwork?: (() => void) | undefined;
   readonly cancelArtwork?: (() => boolean) | undefined;
   readonly onOpenArtworkTool?: ((action: ArtworkToolActionId) => void) | undefined;
@@ -147,6 +150,7 @@ function handleEscapeAction(deps: RuntimeActionHookDeps): boolean {
   else if (deps.booleanOpen) deps.cancelBoolean?.();
   else if (deps.splitOpen) deps.cancelSplit?.();
   else if (deps.patternOpen) deps.cancelPattern?.();
+  else if (deps.solidToolsOpen) deps.cancelSolidTools?.();
   else if (deps.holeOpen) deps.cancelHole?.();
   else if (deps.filletOpen) deps.cancelFillet?.();
   else if (deps.moveOpen) deps.cancelMove?.();
@@ -227,6 +231,10 @@ function handleSessionApplyAction(deps: RuntimeActionHookDeps): boolean {
     deps.applyPattern?.();
     return true;
   }
+  if (deps.solidToolsOpen) {
+    deps.applySolidTools?.();
+    return true;
+  }
   if (deps.holeOpen) {
     if (!deps.canApplyHole) return false;
     deps.applyHole?.();
@@ -269,6 +277,7 @@ function handleSessionCancelAction(deps: RuntimeActionHookDeps): boolean {
   else if (deps.booleanOpen) deps.cancelBoolean?.();
   else if (deps.splitOpen) deps.cancelSplit?.();
   else if (deps.patternOpen) deps.cancelPattern?.();
+  else if (deps.solidToolsOpen) deps.cancelSolidTools?.();
   else if (deps.holeOpen) deps.cancelHole?.();
   else if (deps.filletOpen) deps.cancelFillet?.();
   else if (deps.moveOpen) deps.cancelMove?.();

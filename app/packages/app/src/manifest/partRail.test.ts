@@ -39,7 +39,7 @@ describe('PART_FEATURE_MANIFESTS and buildPartRailActions (R1, R4, R6)', () => {
       'Hole: create a body first',
       'Boolean: needs two bodies',
       'Split body: needs a body',
-      'Shell: coming later',
+      'Create a solid body first',
       'Linear pattern: needs a body',
     ]);
 
@@ -88,7 +88,7 @@ describe('PART_FEATURE_MANIFESTS and buildPartRailActions (R1, R4, R6)', () => {
       { id: 'hole', label: 'Hole', tooltipLabel: undefined, shortcut: undefined, active: false },
       { id: 'boolean', label: 'Boolean', tooltipLabel: undefined, shortcut: 'B', active: false },
       { id: 'split', label: 'Split', tooltipLabel: 'Split body', shortcut: 'X', active: true },
-      { id: 'shell', label: 'Shell', tooltipLabel: undefined, shortcut: undefined, active: false },
+      { id: 'shell', label: 'Shell', tooltipLabel: 'Shell', shortcut: undefined, active: false },
       {
         id: 'pattern',
         label: 'Pattern',
@@ -102,10 +102,10 @@ describe('PART_FEATURE_MANIFESTS and buildPartRailActions (R1, R4, R6)', () => {
   it('allows overriding Part rail descriptors via custom manifests list (R6)', () => {
     const onShell = vi.fn();
     const manifests = [
-      ...PART_FEATURE_MANIFESTS,
+      ...PART_FEATURE_MANIFESTS.filter((m) => m.railId !== 'shell'),
       {
         id: 'part.shell',
-        actionId: 'tool.leave' as const,
+        actionId: 'tool.shell' as const,
         railId: 'shell',
         label: 'Shell',
         modes: ['model' as const],

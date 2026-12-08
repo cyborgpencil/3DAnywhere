@@ -6,8 +6,8 @@ Desktop frames (`1280 × 720`, `mockups/direct_edit_v2.py`) for planned **node, 
 
 | Frame | Shows | Status |
 | --- | --- | --- |
-| `direct-edit-01-face-push-pull` | Part mode `Push / Pull` slide-out card (`Mode: Push / Pull | Move face`, `Faces: Top face`, `Distance: +8.00 mm`), orange normal arrow, live translucent turquoise preview, and `Push/Pull 1` row in Features. | not built |
-| `direct-edit-02-imported-mesh-edit` | Direct face editing on an imported STL/3MF body (`Imported bracket.stl`) plus broken-reference warning banner (`Original face missing · Re-pick face`) when an upstream edit invalidates a reference. | not built |
+| `direct-edit-01-face-push-pull` | Part mode `Push / Pull` slide-out card (`Mode: Push / Pull | Move face`, `Faces: Top face`, `Distance: +8.00 mm`), orange normal arrow, live translucent turquoise preview, and `Push/Pull 1` row in Features. | built (`C32`) |
+| `direct-edit-02-imported-mesh-edit` | Direct face editing on an imported STL/3MF body (`Imported bracket.stl`) plus broken-reference warning banner (`Original face missing · Re-pick face`) when an upstream edit invalidates a reference. | built (`C32`) |
 
 ## Guesses
 

@@ -12,6 +12,7 @@ import { buildSplitActionBindings } from './split/splitWiring';
 import type { SplitSession } from './split/useSplitSession';
 import { buildPatternActionBindings } from './pattern/patternWiring';
 import type { PatternSession } from './pattern/usePatternSession';
+import type { SolidToolsSession } from './solid-tools/useSolidToolsSession';
 import type { OutlinerWorkspace } from './outliner/useOutliner';
 import type { AppRuntime } from './runtime';
 import { runDesktopAction, type DesktopEditContext } from './desktopActions';
@@ -31,6 +32,7 @@ function partToolOverlayHandlers(
   move: MoveSession,
   split: SplitSession,
   pattern: PatternSession | undefined,
+  solidTools: SolidToolsSession | undefined,
   setOpenMenu: ReturnType<typeof useUiOverlayState>['setOpenMenu'],
 ) {
   const clearTransient = () => {
@@ -38,6 +40,7 @@ function partToolOverlayHandlers(
     move.cancel();
     split.cancelSplit();
     pattern?.cancelPattern();
+    solidTools?.cancel();
     setOpenMenu('none');
   };
   return {
@@ -112,8 +115,48 @@ function imageOverlayCommandProps(input: OverlayActionInput) {
   };
 }
 
+function solidToolsCommandBindings(
+  solidTools: SolidToolsSession | undefined,
+  clearTransient: () => void,
+) {
+  if (!solidTools) return {};
+  const open = (kind: Parameters<SolidToolsSession['openTool']>[0]) => () => {
+    clearTransient();
+    solidTools.openTool(kind);
+  };
+  return {
+    solidToolsOpen: solidTools.open,
+    canShell: solidTools.canShell,
+    applySolidTools: () => {
+      solidTools.apply();
+    },
+    cancelSolidTools: () => {
+      solidTools.cancel();
+    },
+    onShellTap: open('shell'),
+    onDraftTap: open('draft'),
+    onSweepTap: open('sweep'),
+    onLoftTap: open('loft'),
+    onCircularPatternTap: open('circular-pattern'),
+    onMirrorBodyTap: open('mirror-body'),
+    onDirectEditTap: open('direct-edit'),
+  };
+}
+
 function overlayCommandHandlers(input: OverlayActionInput, desktop: DesktopEditContext) {
-  const { modelUi, outliner, uiState, pad, step2, aux, move, split, pattern } = input;
+  const { modelUi, outliner, uiState, pad, step2, aux, move, split, pattern, solidTools } = input;
+  const clearTransient = () => {
+    pad.clearPad();
+    move.cancel();
+    split.cancelSplit();
+    pattern?.cancelPattern();
+    modelUi.cancelExtrude();
+    modelUi.cancelRevolve();
+    modelUi.booleanSession.cancelBoolean();
+    modelUi.hole.cancelDraft();
+    modelUi.fillet.cancelDraft();
+    uiState.setOpenMenu('none');
+  };
   return {
     applyEditDimension: () => {
       pad.flushPad();
@@ -123,7 +166,8 @@ function overlayCommandHandlers(input: OverlayActionInput, desktop: DesktopEditC
       pad.clearPad();
       step2.cancelEditDimension();
     },
-    ...partToolOverlayHandlers(modelUi, pad, move, split, pattern, uiState.setOpenMenu),
+    ...partToolOverlayHandlers(modelUi, pad, move, split, pattern, solidTools, uiState.setOpenMenu),
+    ...solidToolsCommandBindings(solidTools, clearTransient),
     ...buildMoveActionBindings(modelUi, pad, uiState.setOpenMenu, move),
     ...buildSplitActionBindings(split, pad, uiState.setOpenMenu),
     ...(pattern ? buildPatternActionBindings(pattern, pad, uiState.setOpenMenu) : {}),
@@ -207,6 +251,7 @@ type OverlayActionInput = {
   readonly move: MoveSession;
   readonly split: SplitSession;
   readonly pattern?: PatternSession | undefined;
+  readonly solidTools?: SolidToolsSession | undefined;
   readonly artwork?: ArtworkSessions | undefined;
   readonly projectImages?: ProjectImageSessions | undefined;
   readonly machineExportOpen?: boolean | undefined;
@@ -231,6 +276,7 @@ function buildDesktopEditContext(input: OverlayActionInput): DesktopEditContext 
       !modelUi.booleanSession.open &&
       !input.split.open &&
       !input.pattern?.open &&
+      !input.solidTools?.open &&
       !modelUi.fillet.draft,
     toolBusy: activeTool !== null,
     solids: modelUi.solids,

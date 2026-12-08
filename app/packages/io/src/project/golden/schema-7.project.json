@@ -1,0 +1,152 @@
+{
+  "format": "3da",
+  "schemaVersion": 7,
+  "appVersion": "0.7.0",
+  "savedAt": 1765170000000,
+  "document": {
+    "schemaVersion": 7,
+    "id": "golden-doc-7",
+    "name": "Golden Schema 7",
+    "units": { "displayUnit": "mm", "precision": 0.01 },
+    "rootAssemblyId": "asm",
+    "activeComponentId": "cmp",
+    "activeSketchId": null,
+    "nodes": {
+      "asm": {
+        "id": "asm",
+        "name": "Assembly 1",
+        "parentId": null,
+        "visible": true,
+        "locked": false,
+        "kind": "assembly",
+        "childIds": ["cmp"]
+      },
+      "cmp": {
+        "id": "cmp",
+        "name": "Component 1",
+        "parentId": "asm",
+        "visible": true,
+        "locked": false,
+        "kind": "component",
+        "childIds": ["pl-xy", "sk-1", "sk-2"],
+        "features": [
+          {
+            "id": "ex-1",
+            "kind": "extrude",
+            "name": "Extrude 1",
+            "suppressed": false,
+            "sketchId": "sk-1",
+            "profileId": null,
+            "distanceMm": 20,
+            "direction": "positive"
+          },
+          {
+            "id": "sh-1",
+            "kind": "shell",
+            "name": "Shell 1",
+            "suppressed": false,
+            "bodyId": "ex-1",
+            "thicknessMm": 2,
+            "direction": "inside",
+            "openFaces": [{ "kind": "face", "featureId": "ex-1", "role": "cap:end" }]
+          },
+          {
+            "id": "dr-1",
+            "kind": "draft",
+            "name": "Draft 1",
+            "suppressed": false,
+            "bodyId": "ex-1",
+            "angleDeg": 3,
+            "neutralPlane": "XY",
+            "faces": []
+          },
+          {
+            "id": "sw-1",
+            "kind": "sweep",
+            "name": "Sweep 1",
+            "suppressed": false,
+            "profileSketchId": "sk-1",
+            "pathSketchId": "sk-2",
+            "operation": "new-body"
+          },
+          {
+            "id": "lf-1",
+            "kind": "loft",
+            "name": "Loft 1",
+            "suppressed": false,
+            "profileSketchIds": ["sk-1", "sk-2"],
+            "ruled": false,
+            "operation": "new-body"
+          },
+          {
+            "id": "cp-1",
+            "kind": "circular-pattern",
+            "name": "Circular 1",
+            "suppressed": false,
+            "bodyId": "ex-1",
+            "axis": { "kind": "base", "axis": "z" },
+            "count": 4,
+            "totalAngleDeg": 360,
+            "result": "join"
+          },
+          {
+            "id": "mb-1",
+            "kind": "mirror-body",
+            "name": "Mirror 1",
+            "suppressed": false,
+            "bodyId": "ex-1",
+            "plane": { "kind": "base", "plane": "YZ" },
+            "result": "new-body"
+          },
+          {
+            "id": "pe-1",
+            "kind": "direct-edit",
+            "name": "Push/Pull 1",
+            "suppressed": false,
+            "bodyId": "ex-1",
+            "mode": "push-pull",
+            "face": { "kind": "face", "featureId": "ex-1", "role": "cap:end" },
+            "distanceMm": 8
+          }
+        ],
+        "rollback": { "mode": "end" }
+      },
+      "pl-xy": {
+        "id": "pl-xy",
+        "name": "XY Plane",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": true,
+        "kind": "plane",
+        "originMm": { "x": 0, "y": 0, "z": 0 },
+        "normal": { "x": 0, "y": 0, "z": 1 },
+        "xAxis": { "x": 1, "y": 0, "z": 0 },
+        "source": { "kind": "base", "plane": "XY" }
+      },
+      "sk-1": {
+        "id": "sk-1",
+        "name": "Sketch 1",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": false,
+        "kind": "sketch",
+        "planeId": "pl-xy",
+        "entities": {},
+        "constraints": {},
+        "dimensions": {}
+      },
+      "sk-2": {
+        "id": "sk-2",
+        "name": "Sketch 2",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": false,
+        "kind": "sketch",
+        "planeId": "pl-xy",
+        "entities": {},
+        "constraints": {},
+        "dimensions": {}
+      }
+    }
+  }
+}

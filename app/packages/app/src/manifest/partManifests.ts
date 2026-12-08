@@ -9,6 +9,7 @@ import {
 import { HOLE_FEATURE_MANIFEST } from '../../../features/hole/src/manifest';
 import { PATTERN_FEATURE_MANIFEST } from '../../../features/pattern/src/manifest';
 import { REVOLVE_FEATURE_MANIFEST } from '../../../features/revolve/src/manifest';
+import { SHELL_FEATURE_MANIFEST } from '../../../features/solid-tools-plus/src/manifest';
 import { SPLIT_FEATURE_MANIFEST } from '../../../features/split/src/manifest';
 import { toUiIcon } from './toUiIcon';
 
@@ -28,21 +29,12 @@ export const PART_FEATURE_MANIFESTS: readonly PartRailDescriptor[] = [
   HOLE_FEATURE_MANIFEST,
   BOOLEAN_FEATURE_MANIFEST,
   SPLIT_FEATURE_MANIFEST,
+  SHELL_FEATURE_MANIFEST,
   PATTERN_FEATURE_MANIFEST,
 ];
 
 /** Planned Part rail entries rendered disabled until a feature manifest replaces them. */
-export const PART_PLANNED_RAIL_ENTRIES: readonly PartRailDescriptor[] = [
-  {
-    id: 'part.shell',
-    actionId: 'tool.leave',
-    railId: 'shell',
-    label: 'Shell',
-    modes: ['model'],
-    rail: { group: 'left-part', icon: 'shell', order: 80 },
-    disabledReason: 'Shell: coming later',
-  },
-];
+export const PART_PLANNED_RAIL_ENTRIES: readonly PartRailDescriptor[] = [];
 
 /** Builds ordered LeftRail Part actions from eager manifests and runtime enable/tap state. */
 export function buildPartRailActions(

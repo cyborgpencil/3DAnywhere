@@ -6,10 +6,12 @@ import type { MachineExportSettings } from './machineTypes';
 /**
  * Schema 3 adds `ImageNode`; Schema 4 adds `LinearPatternFeature`; Schema 5 adds `camera`/`free`
  * `PlaneSource`, `ExtrudeFeature.operation`, `RevolveOperation.intersect`, `MoveFeature.rotationDeg`;
- * Schema 6 (2026-12-08) adds angled/face-offset construction `PlaneSource`, `PlaneNode.fixedPlacement`,
- * `AxisNode.source`, `PointNode`, and `RevolveAxis.kind = 'axis-node'`.
+ * Schema 6 adds angled/face-offset construction `PlaneSource`, `PlaneNode.fixedPlacement`,
+ * `AxisNode.source`, `PointNode`, and `RevolveAxis.kind = 'axis-node'`;
+ * Schema 7 (2026-12-08) adds `ShellFeature`, `DraftFeature`, `SweepFeature`, `LoftFeature`,
+ * `CircularPatternFeature`, `MirrorBodyFeature`, and `DirectEditFeature`.
  */
-export const CURRENT_SCHEMA_VERSION = 6;
+export const CURRENT_SCHEMA_VERSION = 7;
 
 export type Vec2Mm = {
   readonly x: number;
@@ -269,6 +271,31 @@ export type LinearPatternFeature = FeatureBase & {
   readonly result: PatternResultMode;
 };
 
+export type {
+  CircularPatternAxis,
+  CircularPatternFeature,
+  DirectEditFeature,
+  DirectEditMode,
+  DraftFeature,
+  LoftFeature,
+  MirrorBodyFeature,
+  MirrorBodyPlane,
+  MirrorBodyResultMode,
+  ShellDirection,
+  ShellFeature,
+  SolidOpCombineMode,
+  SweepFeature,
+} from './solidExtraTypes';
+import type {
+  CircularPatternFeature,
+  DirectEditFeature,
+  DraftFeature,
+  LoftFeature,
+  MirrorBodyFeature,
+  ShellFeature,
+  SweepFeature,
+} from './solidExtraTypes';
+
 /** Features that build geometry from a sketch (the kernel extrudes, cuts, or revolves them). */
 export type GeometryFeature = ExtrudeFeature | CutFeature | RevolveFeature;
 
@@ -279,7 +306,14 @@ export type Feature =
   | SplitFeature
   | HoleFeature
   | FilletFeature
-  | LinearPatternFeature;
+  | LinearPatternFeature
+  | ShellFeature
+  | DraftFeature
+  | SweepFeature
+  | LoftFeature
+  | CircularPatternFeature
+  | MirrorBodyFeature
+  | DirectEditFeature;
 
 export type RollbackTarget =
   | { readonly mode: 'end' }

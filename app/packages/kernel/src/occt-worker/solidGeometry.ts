@@ -212,7 +212,7 @@ export function drawingFromClosedContour(contour: ProfileContourMm): Drawing {
   return pen.close();
 }
 
-function drawingFromOpenContour(contour: ProfileContourMm): Drawing {
+export function drawingFromOpenContour(contour: ProfileContourMm): Drawing {
   const segs = contour.segmentsMm;
   if (segs && segs.length > 0) {
     const start = contour.startMm ?? contour.pointsMm[0];

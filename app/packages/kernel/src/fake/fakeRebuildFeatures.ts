@@ -11,6 +11,7 @@ import { recordFeatureLineage } from '../rebuild/holeHelpers';
 import { applyFakeBoolean, type FakeBooleanCacheEntry } from './booleanShape';
 import { rebuildFakeHoleFeature, rebuildFakeMoveFeature } from './fakeHole';
 import { applyFakeFillet, buildFeatureShape, getRequiredProfile } from './featureShapes';
+import { replayFakePartExtra } from './fakePartOps';
 import { replayFakeLinearPattern } from './patternShape';
 import { applyFakeSplit } from './splitShape';
 
@@ -137,6 +138,48 @@ function rebuildFakeGeometryFeature(args: {
   };
 }
 
+function replayNonGeomFakeFeature(args: {
+  readonly state: FakeRebuildFeatureState;
+  readonly feature: RebuildRequest['features'][number];
+  readonly profiles: RebuildRequest['profiles'];
+  readonly builtShapes: KernelShapeSummary[];
+  readonly featureFaces: Map<NodeId, readonly KernelTaggedFace[]>;
+  readonly lineage: Map<NodeId, Set<NodeId>>;
+  readonly prevHash: string;
+}): { readonly cacheKey: string; readonly report: FeatureRebuildReport } | null {
+  const { state, feature, profiles, builtShapes, featureFaces, lineage, prevHash } = args;
+  if (feature.kind === 'fillet') {
+    const filletKey = `${feature.id}:${hashFeatureInput(feature, undefined, prevHash)}`;
+    const modified = applyFakeFillet(feature, builtShapes, state.rebuildCache, filletKey);
+    return {
+      cacheKey: filletKey,
+      report: {
+        featureId: feature.id,
+        status: 'ok',
+        skipped: false,
+        cached: false,
+        handleId: modified.handleId,
+        volumeMm3: modified.volumeMm3,
+      },
+    };
+  }
+  if (feature.kind === 'linear-pattern') {
+    return replayFakeLinearPattern(feature, builtShapes, state.rebuildCache, prevHash);
+  }
+  if (
+    feature.kind === 'shell' ||
+    feature.kind === 'draft' ||
+    feature.kind === 'sweep' ||
+    feature.kind === 'loft' ||
+    feature.kind === 'circular-pattern' ||
+    feature.kind === 'mirror-body' ||
+    feature.kind === 'direct-edit'
+  ) {
+    return replayFakePartExtra({ feature, profiles, builtShapes, featureFaces, lineage, prevHash });
+  }
+  return null;
+}
+
 export function replayFakeActiveFeature(args: {
   readonly state: FakeRebuildFeatureState;
   readonly feature: RebuildRequest['features'][number];
@@ -188,23 +231,10 @@ export function replayFakeActiveFeature(args: {
       prevHash,
     });
   }
-  if (feature.kind === 'fillet') {
-    const filletKey = `${feature.id}:${hashFeatureInput(feature, undefined, prevHash)}`;
-    const modified = applyFakeFillet(feature, builtShapes, state.rebuildCache, filletKey);
-    return {
-      cacheKey: filletKey,
-      report: {
-        featureId: feature.id,
-        status: 'ok',
-        skipped: false,
-        cached: false,
-        handleId: modified.handleId,
-        volumeMm3: modified.volumeMm3,
-      },
-    };
-  }
-  if (feature.kind === 'linear-pattern') {
-    return replayFakeLinearPattern(feature, builtShapes, state.rebuildCache, prevHash);
+  if (feature.kind !== 'extrude' && feature.kind !== 'cut' && feature.kind !== 'revolve') {
+    const mod = replayNonGeomFakeFeature(args);
+    if (mod) return mod;
+    throw new Error(`Unsupported feature kind: ${feature.kind}`);
   }
   return rebuildFakeGeometryFeature({
     state,

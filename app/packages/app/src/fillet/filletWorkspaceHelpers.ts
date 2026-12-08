@@ -111,6 +111,17 @@ export function editWorkspaceFeature(
     return;
   }
   revolve.cancelDraft();
-  if (feature.kind === 'linear-pattern') return;
+  if (
+    feature.kind === 'linear-pattern' ||
+    feature.kind === 'shell' ||
+    feature.kind === 'draft' ||
+    feature.kind === 'sweep' ||
+    feature.kind === 'loft' ||
+    feature.kind === 'circular-pattern' ||
+    feature.kind === 'mirror-body' ||
+    feature.kind === 'direct-edit'
+  ) {
+    return;
+  }
   extrude.openExtrude(feature);
 }

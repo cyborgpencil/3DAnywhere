@@ -17,6 +17,7 @@ import {
 } from '../safety/caps';
 import { migrateDocument } from './migrations';
 import { validateDocumentFeatures } from './validateFeatures';
+import { validateSolidExtraFeature } from './validateSolidExtra';
 
 export { migrateDocument, needsMigration } from './migrations';
 
@@ -218,6 +219,8 @@ function validateComponentFeatures(document: ProjectDocument): void {
         validateFilletFeature(feature);
       } else if (feature.kind === 'linear-pattern') {
         validateLinearPatternFeature(feature);
+      } else {
+        validateSolidExtraFeature(feature);
       }
     }
   }

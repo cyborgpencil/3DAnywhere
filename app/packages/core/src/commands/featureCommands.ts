@@ -1,17 +1,24 @@
 import type { NodeId } from '../document/ids';
 import type {
   BooleanFeature,
+  CircularPatternFeature,
   ComponentNode,
   CutFeature,
+  DirectEditFeature,
+  DraftFeature,
   ExtrudeFeature,
   Feature,
   FilletFeature,
   HoleFeature,
   LinearPatternFeature,
-  SplitFeature,
+  LoftFeature,
+  MirrorBodyFeature,
   ProjectDocument,
   RevolveFeature,
   RollbackTarget,
+  ShellFeature,
+  SplitFeature,
+  SweepFeature,
 } from '../document/types';
 import { createCommand } from './createCommand';
 import { castDraft, type Draft } from './immer';
@@ -52,12 +59,22 @@ export type GeometryFeaturePatch =
   | Partial<Omit<CutFeature, 'id' | 'kind'>>
   | Partial<Omit<RevolveFeature, 'id' | 'kind'>>;
 
+export type SolidPartExtraFeature =
+  | ShellFeature
+  | DraftFeature
+  | SweepFeature
+  | LoftFeature
+  | CircularPatternFeature
+  | MirrorBodyFeature
+  | DirectEditFeature;
+
 export type FeatureUpdatePatch =
   | (GeometryFeaturePatch & {
       readonly targetBodyIds?: readonly NodeId[] | undefined;
     })
   | Partial<Omit<HoleFeature, 'id' | 'kind'>>
-  | Partial<Omit<FilletFeature, 'id' | 'kind'>>;
+  | Partial<Omit<FilletFeature, 'id' | 'kind'>>
+  | Partial<Omit<SolidPartExtraFeature, 'id' | 'kind'>>;
 
 function applyHolePatch(
   current: HoleFeature,
@@ -167,6 +184,23 @@ export function updateFeatureCommand(
       component.features[index] = castDraft(
         applyFilletPatch(current, patch as Partial<Omit<FilletFeature, 'id' | 'kind'>>),
       );
+      return;
+    }
+    if (
+      current.kind === 'shell' ||
+      current.kind === 'draft' ||
+      current.kind === 'sweep' ||
+      current.kind === 'loft' ||
+      current.kind === 'circular-pattern' ||
+      current.kind === 'mirror-body' ||
+      current.kind === 'direct-edit'
+    ) {
+      component.features[index] = castDraft({
+        ...current,
+        ...patch,
+        id: current.id,
+        kind: current.kind,
+      } as SolidPartExtraFeature);
       return;
     }
     component.features[index] = castDraft(

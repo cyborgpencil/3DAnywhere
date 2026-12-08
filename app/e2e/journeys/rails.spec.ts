@@ -33,6 +33,7 @@ test.describe('rails audit, flyout, and Select-pressed contract (C)', () => {
         .locator('nav.rail--left [data-testid^="rail-"]')
         .evaluateAll((els) => els.map((el) => el.getAttribute('data-testid')));
       expect(sketchLeftIds).toEqual([
+        'rail-new-sketch',
         'rail-tool-sketch.line',
         'rail-tool-sketch.arc',
         'rail-tool-sketch.circle',
@@ -120,6 +121,7 @@ test.describe('rails audit, flyout, and Select-pressed contract (C)', () => {
         'rail-part-split',
         'rail-part-shell',
         'rail-part-pattern',
+        'rail-part-more',
         'rail-features',
       ]);
 
@@ -129,7 +131,7 @@ test.describe('rails audit, flyout, and Select-pressed contract (C)', () => {
       expect(await hoverTooltip(page, 'rail-part-fillet')).toBe('Fillet: create a solid first');
       expect(await hoverTooltip(page, 'rail-part-boolean')).toBe('Boolean: needs two bodies');
       expect(await hoverTooltip(page, 'rail-part-split')).toBe('Split body: needs a body');
-      expect(await hoverTooltip(page, 'rail-part-shell')).toBe('Shell: coming later');
+      expect(await hoverTooltip(page, 'rail-part-shell')).toBe('Create a solid body first');
       expect(await hoverTooltip(page, 'rail-part-pattern')).toBe('Linear pattern: needs a body');
 
       // Extrude body -> check Fillet, Chamfer, Hole, Split tooltips and Select-pressed contract.

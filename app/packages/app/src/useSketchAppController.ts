@@ -39,6 +39,7 @@ import { withArtworkScreenProps, type ArtworkSessions } from './machine/artworkS
 import type { MachineExportSession } from './machine/useMachineExport';
 import { useOutliner, type OutlinerWorkspace } from './outliner/useOutliner';
 import { useConstructSession } from './construct/useConstructSession';
+import { useWithSolidTools, type SolidToolsSession } from './solid-tools/useSolidToolsSession';
 import type { AppRuntime } from './runtime';
 import {
   buildBottomTabItems,
@@ -47,6 +48,8 @@ import {
   useToastNotifier,
 } from './sketchControllerHelpers';
 import {
+  constructActionCallbacks,
+  useCollapseOnIdleTool,
   useControllerModeHandlers,
   useSubToolWorkspaces,
   useUiOverlayState,
@@ -57,37 +60,6 @@ import { useRuntimeActionHooks } from './useSketchNumberPad';
 import { useStep2Controller } from './useStep2Controller';
 import { useSketchOnFace } from './sketch-on-face/useSketchOnFace';
 import { useWorkspacePersistence } from './workspaceState/useWorkspacePersistence';
-
-function useCollapseOnIdleTool(
-  activeToolId: string | null,
-  setPopupCollapsed: (v: boolean) => void,
-): void {
-  useEffect(() => {
-    if (!activeToolId) setPopupCollapsed(false);
-  }, [activeToolId, setPopupCollapsed]);
-}
-
-function constructActionCallbacks(
-  uiState: ReturnType<typeof useUiOverlayState>,
-  construct: ReturnType<typeof useConstructSession>,
-) {
-  return {
-    constructOpen: construct.open,
-    cancelConstruct: construct.cancel,
-    onOpenAddPlane: () => {
-      uiState.setOpenMenu('none');
-      construct.openAddPlane();
-    },
-    onOpenAddAxis: () => {
-      uiState.setOpenMenu('none');
-      construct.openAddAxis();
-    },
-    onOpenAddPoint: () => {
-      uiState.setOpenMenu('none');
-      construct.openAddPoint();
-    },
-  };
-}
 
 type UiOverlayWiringDeps = {
   readonly runtime: AppRuntime;
@@ -111,6 +83,7 @@ type UiOverlayWiringDeps = {
   readonly projectImages: ProjectImageSessions;
   readonly uiMode: 'sketch' | 'part';
   readonly construct: ReturnType<typeof useConstructSession>;
+  readonly solidTools: SolidToolsSession;
 };
 
 function useUiOverlayWiring(deps: UiOverlayWiringDeps) {
@@ -167,7 +140,9 @@ type BaseScreenPropsDeps = {
   readonly clearToast: ReturnType<typeof useToastNotifier>['clearToast'];
   readonly activeTool: Tool | null;
   readonly ui: ReturnType<typeof useUiOverlayWiring>;
-  readonly ws: ReturnType<typeof useControllerWorkspaces>;
+  readonly ws: ReturnType<typeof useControllerWorkspaces> & {
+    readonly solidTools: SolidToolsSession;
+  };
   readonly deviceUi: ReturnType<typeof useDeviceUiSettings>;
   readonly modeHandlers: ReturnType<typeof useControllerModeHandlers>;
   readonly sketchOnFace: ReturnType<typeof useSketchOnFace>;
@@ -290,6 +265,9 @@ function useControllerScreenProps(
       onToggleLockedViewGrid: deps.deviceUi.toggleLockedViewGrid,
       onSwitchToSketch: deps.modeHandlers.onSelectModeSketch,
       constructChrome: ws.construct.panelChrome,
+      solidToolsChrome: ws.solidTools.panelChrome,
+      solidToolsOpen: ws.solidTools.open,
+      partMoreItems: ws.solidTools.partMoreItems,
       newSketchPick:
         ui.openMenu === 'new-sketch'
           ? {
@@ -298,6 +276,7 @@ function useControllerScreenProps(
             }
           : undefined,
     },
+    ws.solidTools,
   );
   return withProjectImagesScreenProps(
     withArtworkScreenProps(modelProps, ws.artwork, ui.pad),
@@ -414,7 +393,6 @@ function useControllerWorkspaces(
   };
 }
 
-/** Coordinates main UI v2 sketch/part shell, number pad, back-order navigation, and runtime actions. */
 export function useSketchAppController(
   runtime: AppRuntime,
 ): Omit<
@@ -426,9 +404,17 @@ export function useSketchAppController(
   useIdleMergeToast(rt.idleNode.lastOutcome, showToast);
   const activeTool = runtime.toolManager.getActiveTool();
   const editSketchRef = useRef<(sketchId: NodeId) => void>(() => undefined);
-  const ws = useControllerWorkspaces(runtime, rt, activeTool, showToast, clearToast, (sketchId) => {
-    editSketchRef.current(sketchId);
-  });
+  const baseWs = useControllerWorkspaces(
+    runtime,
+    rt,
+    activeTool,
+    showToast,
+    clearToast,
+    (sketchId) => {
+      editSketchRef.current(sketchId);
+    },
+  );
+  const ws = useWithSolidTools(runtime, rt.doc, baseWs, showToast);
   const extrudeShortcutRef = useRef<() => void>(() => undefined);
   const sketchOnFaceShortcutRef = useRef<() => boolean>(() => false);
   const changePlaneTapRef = useRef<(event: ToolEvent) => boolean>(() => false);
@@ -436,10 +422,7 @@ export function useSketchAppController(
     runtime,
     rt,
     activeTool,
-    numericFieldKeys: ws.numericFieldKeys,
-    step2: ws.step2,
-    modelUi: ws.modelUi,
-    outliner: ws.outliner,
+    ...ws,
     onExportProject: ws.files.fileMenu.onExportProject,
     showToast,
     clearToast,
@@ -447,15 +430,7 @@ export function useSketchAppController(
       extrudeShortcutRef.current();
     },
     onSketchOnFace: () => sketchOnFaceShortcutRef.current(),
-    onChangePlaneTap: (event) => changePlaneTapRef.current(event),
-    move: ws.move,
-    split: ws.split,
-    pattern: ws.pattern,
-    machineExport: ws.machineExport,
-    artwork: ws.artwork,
-    projectImages: ws.projectImages,
-    uiMode: ws.uiMode,
-    construct: ws.construct,
+    onChangePlaneTap: (e) => changePlaneTapRef.current(e),
   });
   extrudeShortcutRef.current = createExtrudeShortcutRunner(
     runtime,

@@ -19,9 +19,14 @@ These frames are the **approved design**: the guesses Q1 to Q32 in `DESIGN.md` �
 | `solid-09-hole-panel` | Hole card (Type Simple / Counterbore / Countersink, Diameter, Depth Through all / Distance, Points); holes placed by clicking a planar face, white dashed hover preview with live X / Y; the whole holed body previews translucent turquoise over the unchanged original (panel v2). |
 | `solid-10-revolve-panel` | Revolve card (Profile, Axis line or X / Y / Z base axis chips, Angle 360.00° Full / One side / Two sides, Operation New body / Join / Cut); closed XZ profile next to an orange dashed axis with a live turquoise revolved preview. |
 | `solid-11-chamfer-panel` | Chamfer card (`Edges`, `Type: Equal \| Two distances \| Distance + angle`, `Distance`, `✗ Cancel`, `✓ OK`); picked top edges with a live translucent turquoise bevel preview over the unchanged solid (`features/fillet`). |
-| `solid-12-shell-panel` | Shell card (`Remove faces`, `Direction: Inside \| Outside`, `Thickness`, `✗ Cancel`, `✓ OK`); picked top face with a hollow translucent cavity preview (planned `features/shell`). |
+| `solid-12-shell-panel` | **Built (2026-12-08):** Shell card (`Remove faces`, `Direction: Inside \| Outside`, `Thickness`, `✗ Cancel`, `✓ OK`); picked face with hollow preview (`features/solid-tools-plus`). |
+| `solid-13-draft-panel` | **Built (2026-12-08):** Draft card (`Faces`, `Neutral plane`, `Angle`, `✗ Cancel`, `✓ OK`) tapering solid side faces (`features/solid-tools-plus`). |
+| `solid-14-sweep-panel` | **Built (2026-12-08):** Sweep card (`Profile`, `Path`, `Operation: New body \| Join \| Cut`, `✗ Cancel`, `✓ OK`). |
+| `solid-15-loft-panel` | **Built (2026-12-08):** Loft card (`Profiles`, `Smooth \| Ruled`, `Operation`, `✗ Cancel`, `✓ OK`). |
+| `solid-16-circular-pattern` | **Built (2026-12-08):** Circular pattern card (`Objects`, `Axis: X \| Y \| Z \| Axis node`, `Count`, `Angle`, `Join \| New bodies`). |
+| `solid-17-mirror-body` | **Built (2026-12-08):** Mirror body card (`Objects`, `Plane: XY \| XZ \| YZ \| Plane node`, `Join \| New body`). |
 
-Tools without a frame (Draft, Sweep, Loft, Circular pattern, Mirror) get a frame here before they are built. **Chamfer** (`solid-11`, built) and **Shell** (`solid-12`, planned) now have frames above.
+Frames `solid-13`..`solid-17` live beside `solid_tools_b3b_v2.py`. **Chamfer**, **Shell**, **Draft**, **Sweep**, **Loft**, **Circular pattern**, and **Mirror body** are all built.
 
 ## Build order (guess, Q21)
 

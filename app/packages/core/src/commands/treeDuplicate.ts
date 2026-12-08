@@ -169,6 +169,85 @@ function cloneSketchBackedFeature(
   return { ...feature, id, sketchId, profileId };
 }
 
+function cloneExtraSolidFeature(
+  feature: Extract<
+    Feature,
+    {
+      readonly kind:
+        'shell' | 'draft' | 'sweep' | 'loft' | 'circular-pattern' | 'mirror-body' | 'direct-edit';
+    }
+  >,
+  id: NodeId,
+  idMap: ReadonlyMap<NodeId, NodeId>,
+): Feature {
+  if (feature.kind === 'shell') {
+    return {
+      ...feature,
+      id,
+      bodyId: remapBodyRef(feature.bodyId, idMap),
+      openFaces: feature.openFaces.map((f) => ({ ...f, featureId: remap(f.featureId, idMap) })),
+    };
+  }
+  if (feature.kind === 'draft') {
+    return {
+      ...feature,
+      id,
+      bodyId: remapBodyRef(feature.bodyId, idMap),
+      neutralPlane: remap(feature.neutralPlane, idMap),
+      faces: feature.faces.map((f) => ({ ...f, featureId: remap(f.featureId, idMap) })),
+    };
+  }
+  if (feature.kind === 'sweep') {
+    return {
+      ...feature,
+      id,
+      profileSketchId: remap(feature.profileSketchId, idMap),
+      pathSketchId: remap(feature.pathSketchId, idMap),
+      ...(feature.targetBodyIds
+        ? { targetBodyIds: feature.targetBodyIds.map((b) => remapBodyRef(b, idMap)) }
+        : {}),
+    };
+  }
+  if (feature.kind === 'loft') {
+    return {
+      ...feature,
+      id,
+      profileSketchIds: feature.profileSketchIds.map((s) => remap(s, idMap)),
+      ...(feature.targetBodyIds
+        ? { targetBodyIds: feature.targetBodyIds.map((b) => remapBodyRef(b, idMap)) }
+        : {}),
+    };
+  }
+  if (feature.kind === 'circular-pattern') {
+    return {
+      ...feature,
+      id,
+      bodyId: remapBodyRef(feature.bodyId, idMap),
+      axis:
+        feature.axis.kind === 'axis-node'
+          ? { kind: 'axis-node', axisId: remap(feature.axis.axisId, idMap) }
+          : { ...feature.axis },
+    };
+  }
+  if (feature.kind === 'mirror-body') {
+    return {
+      ...feature,
+      id,
+      bodyId: remapBodyRef(feature.bodyId, idMap),
+      plane:
+        feature.plane.kind === 'plane-node'
+          ? { kind: 'plane-node', planeId: remap(feature.plane.planeId, idMap) }
+          : { ...feature.plane },
+    };
+  }
+  return {
+    ...feature,
+    id,
+    bodyId: remapBodyRef(feature.bodyId, idMap),
+    face: { ...feature.face, featureId: remap(feature.face.featureId, idMap) },
+  };
+}
+
 function cloneFeature(feature: Feature, idMap: ReadonlyMap<NodeId, NodeId>): Feature {
   const id = remap(feature.id, idMap);
   if (feature.kind === 'move') {
@@ -223,6 +302,17 @@ function cloneFeature(feature: Feature, idMap: ReadonlyMap<NodeId, NodeId>): Fea
       bodyId: remapBodyRef(feature.bodyId, idMap),
       direction: { ...feature.direction },
     };
+  }
+  if (
+    feature.kind === 'shell' ||
+    feature.kind === 'draft' ||
+    feature.kind === 'sweep' ||
+    feature.kind === 'loft' ||
+    feature.kind === 'circular-pattern' ||
+    feature.kind === 'mirror-body' ||
+    feature.kind === 'direct-edit'
+  ) {
+    return cloneExtraSolidFeature(feature, id, idMap);
   }
   return cloneSketchBackedFeature(feature, id, idMap);
 }

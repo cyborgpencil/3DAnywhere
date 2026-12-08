@@ -17,6 +17,7 @@ import {
   movedShapeIndexes,
 } from '../rebuild/helpers';
 import { applySolidBoolean } from './solidBoolean';
+import { tryReplaySchema7Solid } from './solidPartOps';
 import { applySolidLinearPattern } from './solidPattern';
 import { extractTaggedFaces } from '../rebuild/faceTagging';
 import { recordFeatureLineage, shiftFeatureFacesForMove } from '../rebuild/holeHelpers';
@@ -341,12 +342,13 @@ function rebuildGeometryFeature(
 function executeFeatureStep(
   session: SolidSession,
   feature: Exclude<RebuildRequest['features'][number], { readonly kind: 'move' }>,
-  profiles: RebuildRequest['profiles'],
+  request: RebuildRequest,
   built: KernelShapeSummary[],
   featureFaces: Map<NodeId, readonly KernelTaggedFace[]>,
   lineage: Map<NodeId, Set<NodeId>>,
   prevHash: string,
 ): { readonly nextHash: string; readonly report: FeatureRebuildReport } {
+  const { profiles } = request;
   if (feature.kind === 'boolean') {
     const outcome = applySolidBoolean(session, feature, built, prevHash);
     return { nextHash: outcome.nextHash, report: outcome.report };
@@ -366,6 +368,19 @@ function executeFeatureStep(
   if (feature.kind === 'linear-pattern') {
     const step = applySolidLinearPattern(session, feature, built, prevHash);
     return { nextHash: step.cacheKey, report: step.report };
+  }
+  if (feature.kind !== 'extrude' && feature.kind !== 'cut' && feature.kind !== 'revolve') {
+    const s7 = tryReplaySchema7Solid({
+      session,
+      feature,
+      request,
+      built,
+      featureFaces,
+      lineage,
+      prevHash,
+    });
+    if (s7) return s7;
+    throw new KernelError('invalid-input', `Unsupported feature kind: ${feature.kind}`, feature.id);
   }
   const step = rebuildGeometryFeature(
     session,
@@ -413,7 +428,7 @@ function executeRebuild(
     const outcome = executeFeatureStep(
       session,
       feature,
-      request.profiles,
+      request,
       built,
       featureFaces,
       lineage,

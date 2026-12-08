@@ -1,11 +1,96 @@
 import { getComponentNode, type Feature, type ProjectDocument } from '@3da/core';
 
-function modifierFeatureSignature(
-  feature: Extract<
-    Feature,
-    { readonly kind: 'boolean' | 'split' | 'hole' | 'fillet' | 'linear-pattern' }
-  >,
-) {
+type ModifierFeature = Extract<
+  Feature,
+  {
+    readonly kind:
+      | 'boolean'
+      | 'split'
+      | 'hole'
+      | 'fillet'
+      | 'linear-pattern'
+      | 'shell'
+      | 'draft'
+      | 'sweep'
+      | 'loft'
+      | 'circular-pattern'
+      | 'mirror-body'
+      | 'direct-edit';
+  }
+>;
+
+function shellDraftSignature(feature: ModifierFeature) {
+  if (feature.kind === 'shell') {
+    const { id, kind, suppressed, bodyId, openFaces, thicknessMm, direction } = feature;
+    return { id, kind, suppressed, bodyId, openFaces, thicknessMm, direction };
+  }
+  if (feature.kind === 'draft') {
+    const { id, kind, suppressed, bodyId, faces, neutralPlane, angleDeg, pullSign } = feature;
+    return { id, kind, suppressed, bodyId, faces, neutralPlane, angleDeg, pullSign: pullSign ?? 1 };
+  }
+  if (feature.kind === 'sweep') {
+    const { id, kind, suppressed, profileSketchId, pathSketchId, operation } = feature;
+    return {
+      id,
+      kind,
+      suppressed,
+      profileSketchId,
+      pathSketchId,
+      operation,
+      targetBodyIds: feature.targetBodyIds ?? [],
+    };
+  }
+  if (feature.kind === 'loft') {
+    const { id, kind, suppressed, profileSketchIds, ruled, operation } = feature;
+    return {
+      id,
+      kind,
+      suppressed,
+      profileSketchIds,
+      ruled,
+      operation,
+      targetBodyIds: feature.targetBodyIds ?? [],
+    };
+  }
+  return null;
+}
+
+function extraSolidSignature(feature: ModifierFeature) {
+  const first = shellDraftSignature(feature);
+  if (first) return first;
+  if (feature.kind === 'circular-pattern') {
+    const { id, kind, suppressed, bodyId, axis, count, totalAngleDeg, result } = feature;
+    return { id, kind, suppressed, bodyId, axis, count, totalAngleDeg, result };
+  }
+  if (feature.kind === 'mirror-body') {
+    const { id, kind, suppressed, bodyId, plane, result } = feature;
+    return { id, kind, suppressed, bodyId, plane, result };
+  }
+  if (feature.kind === 'direct-edit') {
+    const { id, kind, suppressed, mode, bodyId, face, distanceMm, deltaMm } = feature;
+    return { id, kind, suppressed, mode, bodyId, face, distanceMm, deltaMm: deltaMm ?? null };
+  }
+  return null;
+}
+
+function modifierFeatureSignature(feature: ModifierFeature) {
+  if (feature.kind === 'fillet') {
+    return {
+      id: feature.id,
+      kind: feature.kind,
+      suppressed: feature.suppressed,
+      mode: feature.mode,
+      edges: feature.edges,
+      radiusMm: feature.radiusMm,
+      chamferType: feature.chamferType ?? 'equal',
+      distanceMm: feature.distanceMm ?? feature.radiusMm,
+      distance2Mm: feature.distance2Mm ?? null,
+      angleDeg: feature.angleDeg ?? null,
+      tangentChain: feature.tangentChain,
+    };
+  }
+  const extra = extraSolidSignature(feature);
+  if (extra) return extra;
   if (feature.kind === 'boolean') {
     return {
       id: feature.id,
@@ -57,19 +142,7 @@ function modifierFeatureSignature(
       result: feature.result,
     };
   }
-  return {
-    id: feature.id,
-    kind: feature.kind,
-    suppressed: feature.suppressed,
-    mode: feature.mode,
-    edges: feature.edges,
-    radiusMm: feature.radiusMm,
-    chamferType: feature.chamferType ?? 'equal',
-    distanceMm: feature.distanceMm ?? feature.radiusMm,
-    distance2Mm: feature.distance2Mm ?? null,
-    angleDeg: feature.angleDeg ?? null,
-    tangentChain: feature.tangentChain,
-  };
+  return null;
 }
 
 function featureSignature(feature: Feature) {
@@ -89,7 +162,14 @@ function featureSignature(feature: Feature) {
     feature.kind === 'split' ||
     feature.kind === 'hole' ||
     feature.kind === 'fillet' ||
-    feature.kind === 'linear-pattern'
+    feature.kind === 'linear-pattern' ||
+    feature.kind === 'shell' ||
+    feature.kind === 'draft' ||
+    feature.kind === 'sweep' ||
+    feature.kind === 'loft' ||
+    feature.kind === 'circular-pattern' ||
+    feature.kind === 'mirror-body' ||
+    feature.kind === 'direct-edit'
   ) {
     return modifierFeatureSignature(feature);
   }
@@ -144,12 +224,16 @@ export function rebuildSignature(doc: ProjectDocument): string {
   const planes = Object.values(doc.nodes)
     .filter((node) => node.kind === 'plane')
     .map((node) => [node.id, node.originMm, node.normal, node.xAxis, node.source]);
+  const axes = Object.values(doc.nodes)
+    .filter((node) => node.kind === 'axis')
+    .map((node) => [node.id, node.originMm, node.direction, node.source]);
   return JSON.stringify({
     active: doc.activeComponentId,
     rollback: component?.rollback ?? null,
     features,
     sketches,
     planes,
+    axes,
   });
 }
 

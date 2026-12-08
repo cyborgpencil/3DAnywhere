@@ -10,9 +10,11 @@ export type PartToolActionDeps = {
   readonly patternOpen?: boolean | undefined;
   readonly filletOpen?: boolean | undefined;
   readonly moveOpen?: boolean | undefined;
+  readonly solidToolsOpen?: boolean | undefined;
   readonly canExtrude: boolean;
   readonly canHole?: boolean | undefined;
   readonly canFillet?: boolean | undefined;
+  readonly canShell?: boolean | undefined;
   readonly onSketchOnFace?: (() => boolean) | undefined;
   readonly onExtrudeTap?: (() => void) | undefined;
   readonly onRevolveTap?: (() => void) | undefined;
@@ -23,6 +25,13 @@ export type PartToolActionDeps = {
   readonly onFilletTap?: (() => void) | undefined;
   readonly onChamferTap?: (() => void) | undefined;
   readonly onMoveTap?: (() => void) | undefined;
+  readonly onShellTap?: (() => void) | undefined;
+  readonly onDraftTap?: (() => void) | undefined;
+  readonly onSweepTap?: (() => void) | undefined;
+  readonly onLoftTap?: (() => void) | undefined;
+  readonly onCircularPatternTap?: (() => void) | undefined;
+  readonly onMirrorBodyTap?: (() => void) | undefined;
+  readonly onDirectEditTap?: (() => void) | undefined;
   readonly onOpenAddPlane?: (() => void) | undefined;
   readonly onOpenAddAxis?: (() => void) | undefined;
   readonly onOpenAddPoint?: (() => void) | undefined;
@@ -39,6 +48,7 @@ export function handlePartToolAction(deps: PartToolActionDeps, action: AppAction
       !deps.splitOpen &&
       !deps.patternOpen &&
       !deps.filletOpen &&
+      !deps.solidToolsOpen &&
       !deps.moveOpen
       ? (deps.onSketchOnFace?.() ?? false)
       : false;
@@ -105,5 +115,27 @@ export function handlePartToolAction(deps: PartToolActionDeps, action: AppAction
     deps.onOpenAddPoint();
     return true;
   }
-  return false;
+  return handleExtraSolidPartAction(deps, action);
+}
+
+const EXTRA_SOLID_ACTION_KEYS: Readonly<
+  Record<string, (d: PartToolActionDeps) => (() => void) | undefined>
+> = {
+  'tool.shell': (d) => d.onShellTap,
+  'tool.draft': (d) => d.onDraftTap,
+  'tool.sweep': (d) => d.onSweepTap,
+  'tool.loft': (d) => d.onLoftTap,
+  'tool.circularPattern': (d) => d.onCircularPatternTap,
+  'tool.mirrorBody': (d) => d.onMirrorBodyTap,
+  'tool.directEdit': (d) => d.onDirectEditTap,
+};
+
+function handleExtraSolidPartAction(deps: PartToolActionDeps, action: AppActionId): boolean {
+  const getter = EXTRA_SOLID_ACTION_KEYS[action];
+  if (!getter) return false;
+  const handler = getter(deps);
+  if (deps.hasActiveSketch || !handler) return false;
+  deps.dismissBlockedMoveFix?.();
+  handler();
+  return true;
 }

@@ -10,7 +10,7 @@ import {
 } from './archive';
 
 /** One golden `.3da` per schema version (`ARCHITECTURE.md` §14, `TESTING.md`). */
-function goldenArchive(version: 1 | 2 | 3 | 4 | 5 | 6): Uint8Array {
+function goldenArchive(version: 1 | 2 | 3 | 4 | 5 | 6 | 7): Uint8Array {
   const url = new URL(`./golden/schema-${String(version)}.project.json`, import.meta.url);
   return zipSync({ 'project.json': strToU8(readFileSync(url, 'utf8')) });
 }
@@ -108,6 +108,26 @@ describe('project file schema versions (golden per version)', () => {
     expect(plAng?.kind === 'plane' && plAng.source.kind).toBe('angle');
     expect(ax1?.kind).toBe('axis');
     expect(pt1?.kind === 'point' && pt1.positionMm).toEqual({ x: 15, y: 25, z: 10 });
+  });
+
+  it('opens the schema 7 golden file with shell, draft, sweep, loft, circular-pattern, mirror-body, and direct-edit features', () => {
+    const opened = unpackProjectArchive(goldenArchive(7));
+    expect(opened.schemaVersion).toBe(7);
+    expect(opened.document.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    const comp = opened.document.nodes[opened.document.activeComponentId];
+    expect(comp?.kind).toBe('component');
+    if (comp?.kind === 'component') {
+      expect(comp.features.map((f) => f.kind)).toEqual([
+        'extrude',
+        'shell',
+        'draft',
+        'sweep',
+        'loft',
+        'circular-pattern',
+        'mirror-body',
+        'direct-edit',
+      ]);
+    }
   });
 
   it('refuses a file from a newer schema and an invalid one', () => {

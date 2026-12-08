@@ -1,5 +1,6 @@
-import { useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { ContextMenuAnchor, OpenMenuKind } from '@3da/ui';
+import type { useConstructSession } from './construct/useConstructSession';
 import { useFileWorkspace } from './files/useFileWorkspace';
 import { useImageWorkspacePart } from './images/useProjectImageSessions';
 import { useArtworkSessions } from './machine/artworkSessions';
@@ -177,4 +178,35 @@ export function useControllerModeHandlers(deps: {
     cancelHatch: () => deps.artwork.cancelAll() || deps.projectImages.cancel(),
     cancelMeasure: () => cancelBothMeasures(deps.ui.partMeasure, deps.ui.aux.cancel),
   });
+}
+
+export function useCollapseOnIdleTool(
+  activeToolId: string | null,
+  setPopupCollapsed: (v: boolean) => void,
+): void {
+  useEffect(() => {
+    if (!activeToolId) setPopupCollapsed(false);
+  }, [activeToolId, setPopupCollapsed]);
+}
+
+export function constructActionCallbacks(
+  uiState: ReturnType<typeof useUiOverlayState>,
+  construct: ReturnType<typeof useConstructSession>,
+) {
+  return {
+    constructOpen: construct.open,
+    cancelConstruct: construct.cancel,
+    onOpenAddPlane: () => {
+      uiState.setOpenMenu('none');
+      construct.openAddPlane();
+    },
+    onOpenAddAxis: () => {
+      uiState.setOpenMenu('none');
+      construct.openAddAxis();
+    },
+    onOpenAddPoint: () => {
+      uiState.setOpenMenu('none');
+      construct.openAddPoint();
+    },
+  };
 }

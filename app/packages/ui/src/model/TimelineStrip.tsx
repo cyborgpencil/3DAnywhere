@@ -71,6 +71,7 @@ function ActionButton(props: {
 
 function TimelineActions(props: {
   readonly feature: Feature;
+  readonly needsRepick?: boolean;
   readonly onEdit: TimelineStripProps['onEdit'];
   readonly onSuppress: TimelineStripProps['onSuppress'];
   readonly onRollbackAfter: TimelineStripProps['onRollbackAfter'];
@@ -85,6 +86,15 @@ function TimelineActions(props: {
         event.stopPropagation();
       }}
     >
+      {props.needsRepick ? (
+        <ActionButton
+          testId={`timeline-repick-${feature.id}`}
+          label="Re-pick face"
+          onAction={() => {
+            props.onEdit(feature.id);
+          }}
+        />
+      ) : null}
       {feature.kind === 'move' ? null : (
         <ActionButton
           testId={`timeline-edit-${feature.id}`}
@@ -126,6 +136,70 @@ function TimelineActions(props: {
   );
 }
 
+function renderTimelineRow(feature: Feature, props: TimelineStripProps): ReactElement {
+  const featStatus = props.featureStatuses?.[feature.id];
+  const failed = featStatus?.status === 'failed';
+  const statusTone =
+    featStatus && (featStatus.status === 'warning' || featStatus.status === 'failed')
+      ? featStatus
+      : null;
+  const editable = feature.kind !== 'move';
+  return (
+    <div
+      key={feature.id}
+      className={itemClass(
+        feature,
+        props.selectedFeatureId === feature.id,
+        isRolled(feature.id, props.features, props.rollback),
+        failed,
+      )}
+      data-status={featStatus?.status ?? 'ok'}
+      data-tooltip={failed ? featStatus.message : undefined}
+      data-testid={`timeline-item-${feature.id}`}
+      onDoubleClick={
+        editable
+          ? () => {
+              props.onEdit(feature.id);
+            }
+          : undefined
+      }
+    >
+      <button
+        type="button"
+        className="timeline-item__name"
+        data-tooltip={nameTooltip(feature.name, failed ? featStatus.message : undefined)}
+        data-testid={`timeline-name-${feature.id}`}
+        onClick={() => {
+          props.onSelect(feature.id);
+        }}
+      >
+        {feature.kind === 'boolean' ? <UiIcon name="boolean" size={13} /> : null}
+        <span className="timeline-item__label">{feature.name}</span>
+        {statusTone ? (
+          <span
+            className="timeline-item__status"
+            data-tooltip={statusTone.message ?? statusTone.status}
+            aria-label={statusTone.message ?? statusTone.status}
+          >
+            <UiIcon name="warning" size={12} color="#ff8a3d" />
+          </span>
+        ) : null}
+      </button>
+      <TimelineActions
+        feature={feature}
+        needsRepick={
+          feature.kind === 'direct-edit' &&
+          (featStatus?.status === 'warning' || featStatus?.status === 'failed')
+        }
+        onEdit={props.onEdit}
+        onSuppress={props.onSuppress}
+        onRollbackAfter={props.onRollbackAfter}
+        onMove={props.onMove}
+      />
+    </div>
+  );
+}
+
 /** Chronological feature timeline shown inside the Features slide-out panel. */
 export function TimelineStrip(props: TimelineStripProps): ReactElement | null {
   if (props.features.length === 0) {
@@ -134,65 +208,7 @@ export function TimelineStrip(props: TimelineStripProps): ReactElement | null {
   return (
     <div className="timeline-strip" data-testid="timeline-strip">
       <div className="timeline-strip__title">Timeline</div>
-      {props.features.map((feature) => {
-        const featStatus = props.featureStatuses?.[feature.id];
-        const failed = featStatus?.status === 'failed';
-        const statusTone =
-          featStatus && (featStatus.status === 'warning' || featStatus.status === 'failed')
-            ? featStatus
-            : null;
-        const editable = feature.kind !== 'move';
-        return (
-          <div
-            key={feature.id}
-            className={itemClass(
-              feature,
-              props.selectedFeatureId === feature.id,
-              isRolled(feature.id, props.features, props.rollback),
-              failed,
-            )}
-            data-status={featStatus?.status ?? 'ok'}
-            data-tooltip={failed ? featStatus.message : undefined}
-            data-testid={`timeline-item-${feature.id}`}
-            onDoubleClick={
-              editable
-                ? () => {
-                    props.onEdit(feature.id);
-                  }
-                : undefined
-            }
-          >
-            <button
-              type="button"
-              className="timeline-item__name"
-              data-tooltip={nameTooltip(feature.name, failed ? featStatus.message : undefined)}
-              data-testid={`timeline-name-${feature.id}`}
-              onClick={() => {
-                props.onSelect(feature.id);
-              }}
-            >
-              {feature.kind === 'boolean' ? <UiIcon name="boolean" size={13} /> : null}
-              <span className="timeline-item__label">{feature.name}</span>
-              {statusTone ? (
-                <span
-                  className="timeline-item__status"
-                  data-tooltip={statusTone.message ?? statusTone.status}
-                  aria-label={statusTone.message ?? statusTone.status}
-                >
-                  <UiIcon name="warning" size={12} color="#ff8a3d" />
-                </span>
-              ) : null}
-            </button>
-            <TimelineActions
-              feature={feature}
-              onEdit={props.onEdit}
-              onSuppress={props.onSuppress}
-              onRollbackAfter={props.onRollbackAfter}
-              onMove={props.onMove}
-            />
-          </div>
-        );
-      })}
+      {props.features.map((feature) => renderTimelineRow(feature, props))}
       <button
         type="button"
         className="timeline-item__btn"
