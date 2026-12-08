@@ -23,6 +23,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:e2e:phase1": "playwright test e2e/journeys/frame-check.spec.ts e2e/journeys/app-shell.spec.ts --project=desktop-mouse",
     "test:prod-hook": "playwright test --config playwright.prod.config.ts",
     "perf:fixtures": "vitest run --config vitest.perf.config.ts",
     "perf:frame": "playwright test --config playwright.perf.config.ts",

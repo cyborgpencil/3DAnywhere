@@ -49,7 +49,7 @@ Physical-device-only manual checks (manual airplane-mode offline checks, hands-o
 
 ## 6. CI gates and what must pass before merge
 
-Every gate below runs in CI on every PR (`npm run check` runs them locally). **All must be green.**
+Under the **two-phase Ship Loop** (`DEV-WORKFLOW.md` §5), CI runs **once per PR** (`pull_request` only; live Stage 2 replaces post-land `main` CI). Docs-only PRs skip heavy `checks` steps via path gating while keeping `privacy` and `licenses`. For code/CI PRs, the **Phase 1 fast push tier** requires the gates below (`npm run check` runs the full local suite; `npm run test:e2e:phase1` runs the minimal Phase 1 E2E gate):
 
 1. **Typecheck:** `tsc` for the main, worker and node projects (strict).
 2. **Lint:** ESLint including the **boundary rules**, the **banned device APIs** (`pointerType`, window size, `matchMedia`, user agent, raw touch/mouse events outside `input\` and `ui\src\shell`), no `getElementById`/`querySelector`, no `window.__` globals (except the read-only URL-flagged `window.__3DA_TEST__` handle inside `testHarness.tsx` and its tests).
@@ -57,7 +57,7 @@ Every gate below runs in CI on every PR (`npm run check` runs them locally). **A
 4. **Format:** Prettier check.
 5. **Unit and golden tests** (Vitest, including kernel tests with the real WASM).
 6. **Build & live test hook:** production build succeeds, with a bundle-size report, and **fails if the initial-load or total precached gzipped JS budget, or a WASM budget, in `ARCHITECTURE.md` §16 is exceeded** (`npm run budget`), or if the lazy `testHarness-*.js` chunk leaks into `sw.js` precache. Normal production visitors never fetch `testHarness-*.js`; Stage 2 runs against the live site with `?3da-test=1` (`PLAYWRIGHT_LIVE_URL=https://3danywhere.vercel.app/?3da-test=1`), and `npm run test:prod-hook` verifies absence at `/` and lazy mount at `/?3da-test=1` against the production `vite preview`.
-7. **Playwright:** all kept journeys in `TEST-COVERAGE.md`, all three projects.
+7. **Playwright:** Phase 1 CI push gate runs `npm run test:e2e:phase1` (`frame-check.spec.ts` + `app-shell.spec.ts` boot-and-render smoke test on `desktop-mouse`); the kept journey suite (`npm run test:e2e` across all three projects in `TEST-COVERAGE.md`) runs locally / in Stage 2 / in Phase 2 hardening.
 8. **Boundary fixture test:** a deliberately bad import must make lint fail (proves the rules are alive).
 9. **Privacy scan** (CI job `privacy`, every PR, required): commit messages, author and committer identity, PR title and body, the names of the files the PR adds or changes and every line it adds (`app/tools/privacy-scan.ts`). Fails on emails, trailers, task ids, IPs, local paths, secret shapes, `.env` and key files and local-only notes.
 10. **Licence check** (CI job `licenses`, every PR, required): `npm run license-check` reads `package-lock.json` and fails any licence that is not on the allow-list (`ARCHITECTURE.md` §10).

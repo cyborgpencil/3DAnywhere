@@ -2,9 +2,6 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches:
-      - main
 
 permissions:
   contents: read
@@ -14,53 +11,67 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      app_changed: ${{ steps.filter.outputs.app_changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: filter
+        run: |
+          changed=$(git diff --name-only "origin/${{ github.base_ref }}..${{ github.event.pull_request.head.sha }}")
+          echo "$changed"
+          if echo "$changed" | grep -Eq '^(app/|\.github/workflows/ci\.yml$)'; then
+            echo "app_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "app_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
   checks:
+    needs: changes
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: app
     steps:
+      - name: Docs-only fast path
+        if: needs.changes.outputs.app_changed != 'true'
+        working-directory: .
+        run: echo "Docs-only PR - skipping heavy app checks (privacy and licenses still run)."
       - uses: actions/checkout@v4
+        if: needs.changes.outputs.app_changed == 'true'
       - uses: actions/setup-node@v4
+        if: needs.changes.outputs.app_changed == 'true'
         with:
           node-version: '26'
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
+        if: needs.changes.outputs.app_changed == 'true'
       - run: npm run typecheck
+        if: needs.changes.outputs.app_changed == 'true'
       - run: npm run lint
+        if: needs.changes.outputs.app_changed == 'true'
       - run: npm run format:check
+        if: needs.changes.outputs.app_changed == 'true'
       - run: npm test
+        if: needs.changes.outputs.app_changed == 'true'
       - run: npm run build
+        if: needs.changes.outputs.app_changed == 'true'
       - uses: actions/cache@v4
+        if: needs.changes.outputs.app_changed == 'true'
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('app/package-lock.json') }}
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
-      # Perf harness (ARCHITECTURE.md section 19): numbers are recorded, not enforced.
-      - name: Perf fixtures (scene rebuild, pick, box select)
-        run: npm run perf:fixtures
-      - name: Perf frame-time probe (recording phase, not blocking)
-        continue-on-error: true
-        run: npm run perf:frame
-      - name: Perf summary
-        if: always()
-        run: |
-          for f in perf-results/*.json; do
-            [ -f "$f" ] || continue
-            { echo "### $f"; echo '```json'; cat "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          done
+        if: needs.changes.outputs.app_changed == 'true'
+      - name: Phase 1 minimal gate (frame check + boot-and-render smoke test)
+        if: needs.changes.outputs.app_changed == 'true'
+        run: npm run test:e2e:phase1
       - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: perf-results
-          path: app/perf-results
-          if-no-files-found: ignore
-      # Always uploaded: with one CI retry a flaky test passes on retry, and the trace of its
-      # failed first attempt (trace: retain-on-failure) is the only evidence of the flake.
-      - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && needs.changes.outputs.app_changed == 'true'
         with:
           name: playwright-results
           path: |
@@ -69,6 +80,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
       - run: npm audit --audit-level=high
+        if: needs.changes.outputs.app_changed == 'true'
       # npm run build also runs the gzipped-JS budget check (ARCHITECTURE.md §16).
 
   privacy:

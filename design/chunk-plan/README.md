@@ -12,12 +12,13 @@ Last updated: 2026-12-07
   3. **Heavy compute in C++ WASM (`@3da/compute` workers):** `manifold-3d`, scan decimation/reconstruction, 3D CAM toolpaths, and stock simulation run off the main thread (`AGENTS.md` §1 & §4a).
   4. **Mesh Mode completed in full (M1–M3)** ahead of SVG, Scan, CAM, and Motion, with zero placeholders.
   5. **SVG is its own mode (`Alt+4`):** Sketch layers, Modify artwork tools, SVG import/export, `SVG to extrude`, `Export for machine`, 2.5D simulation, and `Trace` live in SVG mode reading the same `SketchNode` data.
-  6. **Design before code:** Mockups and frames (`1280 × 720` desktop + `752 × 835` inner-screen checks) land before every new mode or unbuilt tool; every PR updates live documents and mockups in the same PR via the two-stage Ship Loop.
-  7. **Session ownership rules:**
+  6. **Design before code & two-phase loop:** Mockups and frames (`1280 × 720` desktop + `752 × 835` inner-screen checks) land before every new mode or unbuilt tool; features are built in **batches** under the two-phase Ship Loop (Phase 1 minimal gate: frame check + boot-and-render smoke test; one CI run per PR; ship partial over perfect; no standalone deploys; rewrite-scope items stop for owner go-ahead).
+  7. **Live-test priority:** Bugs and changes the owner finds while testing the live app go to the front of the queue, after the work in progress and any land in progress.
+  8. **Session ownership rules:**
      - **Build agent:** takes `C01`–`C37` AND `C42`–`C52` in plan/wave order (`CH0`, `CH0-B`, `CH0-C1`, `CH0-C2`, shared core/renderer/kernel work, mode slices, and isolated UI/test/frame batches).
      - **Docs agent:** docs-only guides, ADRs (`C38`), doc syncs (`C39`), mockup refreshes (`C40`), and design README sync (`C41`) on non-overlapping files.
      - **Cloud agent:** used only when the owner asks (`DEV-WORKFLOW.md` §1); small isolated tasks (`<= 300` lines, 1 PR, no shared hot-file conflict, clear unit + e2e tests, PR-only).
-  8. **Bundle & size caps (`ARCHITECTURE.md` §9, §16):** Initial-load JS `<= 512,000 B` gz, total precached JS `<= 900,000 B` gz, single WASM `< 24 MiB` raw, total WASM `<= 12 MB` gz, `500` lines/file, `80` lines/function, `AGENTS.md` `< 24,000` bytes.
+  9. **Bundle & size caps (`ARCHITECTURE.md` §9, §16):** Initial-load JS `<= 512,000 B` gz, total precached JS `<= 900,000 B` gz, single WASM `< 24 MiB` raw, total WASM `<= 12 MB` gz, `500` lines/file, `80` lines/function, `AGENTS.md` `< 24,000` bytes.
 
 ---
 
@@ -105,7 +106,7 @@ Last updated: 2026-12-07
 ---
 
 - **Superseded PRs (`#172`, `#179`–`#182`):** Closed without merging (`#172` -> `C40` landed `#187`; `#179` -> `C46`; `#180` -> `C42`; `#181` -> `C43`; `#182` -> `docs/chunk-plan-redo` landed `#185`).
-- **Session ownership & active build queue (2026-12-07):** `build agy` owns `C01`–`C37` and `C42`–`C52` (`Grok Build` is used only on explicit owner ask). After the four priority fixes (`D` landed `#195`, `A` landed `#196`, `B` landed `#197`, and `C`), **`build agy` executes `C42`–`C45` (W0) -> `C46`, `C47`, `C50` (W1) one PR per chunk -> then `C03` (`CH0-C1`)**, followed by the remaining waves (`W2`–`W10`).
+- **Session ownership & active build queue (2026-12-07):** `build agy` owns `C01`–`C37` and `C42`–`C52` (`Grok Build` is used only on explicit owner ask). **Live-test priority:** bugs and changes the owner finds while testing the live app go to the front of the queue, after the work in progress and any land in progress. Features are built in **batches** (not one at a time), and any item needing a broader architectural/data-model rewrite stops for owner go-ahead (`REWRITE SCOPE`). Active order: queued live-test / batch work (starting with the `sketch-part-batch` mockups PR and awaiting owner confirmation on its batch PRs `B1`–`B5` / `REWRITE SCOPE`) ahead of the remaining chunks (`C03` `CH0-C1` and `W2`–`W10`).
 
 | Wave   | `build agy` Critical Path                                                                                                                              | Parallel `Keeper` (Docs Only)                                                     | Small `build agy` Chunks Fitting This Wave (No Hot-File Overlap)               |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
