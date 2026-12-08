@@ -8,7 +8,8 @@ import {
 } from 'react';
 import { CURRENT_SCHEMA_VERSION } from '@3da/core';
 import type { FileActionsMenuProps, FileMenuProject, FileMenuSnapshot } from '@3da/ui';
-import type { ProjectIndexEntry, SnapshotMeta } from '@3da/io';
+import { getAppDiagnosticsLogger, type ProjectIndexEntry, type SnapshotMeta } from '@3da/io';
+import { openDiagnosticsModal, reportCorruptFileError } from '../errors/errorsBus';
 import { importImageBytes } from '../images/imageTransfer';
 import {
   consumeOpenPlaceAfterImport,
@@ -133,19 +134,21 @@ function useSchemaMigrationWarning(runtime: AppRuntime, docId: string): string |
   return `Opened schema ${String(schemaNotice.fromSchema)} file. Saving writes schema ${String(CURRENT_SCHEMA_VERSION)}, which older apps refuse.`;
 }
 
-function useProjectImportHandler(
-  runtime: AppRuntime,
-  showToast: ShowToast,
-  run: (work: () => Promise<void>, fallback: string) => void,
-) {
+function useProjectImportHandler(runtime: AppRuntime, showToast: ShowToast) {
   return (event: ChangeEvent<HTMLInputElement>): void => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    run(async () => {
-      const [mod, buffer] = await Promise.all([requireFileTransfer(), file.arrayBuffer()]);
-      await mod.importBytes(runtime, file.name, new Uint8Array(buffer), showToast);
-    }, 'Import failed.');
+    void (async () => {
+      try {
+        const [mod, buffer] = await Promise.all([requireFileTransfer(), file.arrayBuffer()]);
+        await mod.importBytes(runtime, file.name, new Uint8Array(buffer), showToast);
+      } catch (error: unknown) {
+        const message = asErrorMessage(error) || 'Import failed.';
+        getAppDiagnosticsLogger().log('error', 'import', `${file.name}: ${message}`);
+        reportCorruptFileError(file.name, message);
+      }
+    })();
   };
 }
 
@@ -171,7 +174,7 @@ export function useProjectFiles(
     });
   };
   const onImageFileChange = useImagePickerBridge(runtime, imageInputRef, showToast, run);
-  const onFileChange = useProjectImportHandler(runtime, showToast, run);
+  const onFileChange = useProjectImportHandler(runtime, showToast);
   const fileMenu = buildFileMenu({
     runtime,
     showToast,
@@ -198,6 +201,7 @@ export function useProjectFiles(
     onAbout: () => {
       setAboutOpen(true);
     },
+    onDiagnostics: openDiagnosticsModal,
     schemaWarning,
   });
   const chrome = (

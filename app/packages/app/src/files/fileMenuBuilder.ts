@@ -22,6 +22,7 @@ export type FileMenuDraft = {
   readonly onDeleteProject: () => void;
   readonly onRestoreSnapshot: (id: string) => void;
   readonly onAbout: () => void;
+  readonly onDiagnostics?: (() => void) | undefined;
   readonly schemaWarning?: string | undefined;
 };
 
@@ -86,6 +87,7 @@ export function buildFileMenu(draft: FileMenuDraft): FileActionsMenuProps {
     },
     onRestoreSnapshot: draft.onRestoreSnapshot,
     onAbout: draft.onAbout,
+    onDiagnostics: draft.onDiagnostics,
     displayUnit: runtime.store.getDocument().units.displayUnit,
     onToggleUnits: () => {
       const unit = runtime.store.getDocument().units.displayUnit;

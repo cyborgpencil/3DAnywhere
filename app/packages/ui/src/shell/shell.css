@@ -166,6 +166,7 @@ body,
 .shell-prompt__actions,
 .update-prompt__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 

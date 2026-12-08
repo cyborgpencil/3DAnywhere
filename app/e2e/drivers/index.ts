@@ -138,6 +138,10 @@ export type HarnessClient = {
   readonly saveAcknowledged: () => Promise<void>;
   readonly flushSnapshot: (reason?: SnapshotReason) => Promise<void>;
   readonly startKernel: () => Promise<void>;
+  readonly simulateError: (
+    kind: 'rebuild' | 'kernel' | 'storage-full' | 'corrupt-file' | 'clear',
+    options?: { readonly message?: string; readonly fileName?: string },
+  ) => Promise<void>;
   readonly readDocument: () => Promise<ProjectDocument>;
   readonly readHarnessState: () => Promise<HarnessSnapshot>;
 };
@@ -210,6 +214,7 @@ export function createHarnessClient(page: Page): HarnessClient {
     flushSnapshot: (reason) =>
       sendStorageCommand({ type: 'flushSnapshot', ...(reason ? { reason } : {}) }),
     startKernel: () => sendCommand({ type: 'startKernel' }),
+    simulateError: (kind, options) => sendCommand({ type: 'simulateError', kind, ...options }),
     readDocument: async () => {
       const text = await page.getByTestId('test-document-state').textContent();
       return JSON.parse(text ?? '{}') as ProjectDocument;

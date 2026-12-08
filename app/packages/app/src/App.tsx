@@ -25,6 +25,13 @@ import { scheduleSplitFeaturePreload } from './split/splitFeatureLoader';
 import { scheduleRevolveFeaturePreload } from './revolve/revolveLoader';
 import { schedulePanelsPreload } from './panels/panelsLoader';
 import { SketchScreenPanels } from './panels/SketchScreenPanels';
+import { AppErrorsOverlay } from './errors/AppErrorsOverlay';
+import {
+  dismissSimulatedStorageFull,
+  getErrorsUiState,
+  openDiagnosticsModal,
+  subscribeErrorsUi,
+} from './errors/errorsBus';
 import type { PwaUpdateController } from './pwaUpdate';
 import { createAppRuntime, type AppRuntime } from './runtime';
 import { useSketchAppController } from './useSketchAppController';
@@ -179,6 +186,43 @@ function useLongPressCanvasHandlers(sketchUiProps: SketchUiControllerProps) {
   };
 }
 
+function buildUpdatePromptProps(
+  controller: PwaUpdateController,
+  state: ReturnType<PwaUpdateController['getSnapshot']>,
+) {
+  return {
+    visible: state.status === 'available' || state.status === 'applying',
+    isApplying: state.status === 'applying',
+    errorMessage: state.errorMessage,
+    onAccept: () => {
+      void controller.acceptUpdate();
+    },
+    onDismiss: () => {
+      controller.dismissUpdate();
+    },
+  };
+}
+
+function buildStorageFullProps(
+  runtime: AppRuntime,
+  launchStorageMessage: string | null,
+  simulatedStorageMessage: string | null,
+  onExportProject: (() => void) | undefined,
+  onManageSnapshots: () => void,
+) {
+  return {
+    visible: launchStorageMessage !== null || simulatedStorageMessage !== null,
+    message: launchStorageMessage ?? simulatedStorageMessage ?? '',
+    onExportProject,
+    onManageSnapshots,
+    onDiagnostics: openDiagnosticsModal,
+    onDismiss: () => {
+      runtime.launch.dismissStorageFull();
+      dismissSimulatedStorageFull();
+    },
+  };
+}
+
 export function App({ controller, runtime, enableTestHarness }: AppProps): ReactElement {
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -190,9 +234,15 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
     activeRuntime.launch.subscribe,
     activeRuntime.launch.getSnapshot,
   );
+  const errorsUi = useSyncExternalStore(subscribeErrorsUi, getErrorsUiState);
   const { viewChrome, ...sketchUiProps } = useSketchAppController(activeRuntime);
   const { longPressFeedback, handlers: longPressHandlers } =
     useLongPressCanvasHandlers(sketchUiProps);
+  const openSnapshotsMenu = (): void => {
+    if (sketchUiProps.openMenu !== 'settings') {
+      sketchUiProps.onToggleSettingsMenu();
+    }
+  };
 
   useEffect(() => {
     controller.start();
@@ -224,29 +274,25 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
       {...sketchUiProps}
       longPressFeedback={longPressFeedback}
       canvasRef={canvasRef}
-      storageFullBanner={{
-        visible: launchState.storageFull !== null,
-        message: launchState.storageFull?.message ?? '',
-        onDismiss: () => {
-          activeRuntime.launch.dismissStorageFull();
-        },
-      }}
+      storageFullBanner={buildStorageFullProps(
+        activeRuntime,
+        launchState.storageFull?.message ?? null,
+        errorsUi.simulatedStorageFull,
+        sketchUiProps.fileMenu?.onExportProject,
+        openSnapshotsMenu,
+      )}
       recoveryPrompt={buildRecoveryPromptProps(activeRuntime)}
-      updatePrompt={{
-        visible: state.status === 'available' || state.status === 'applying',
-        isApplying: state.status === 'applying',
-        errorMessage: state.errorMessage,
-        onAccept: () => {
-          void controller.acceptUpdate();
-        },
-        onDismiss: () => {
-          controller.dismissUpdate();
-        },
-      }}
+      updatePrompt={buildUpdatePromptProps(controller, state)}
       panelOverlays={<SketchScreenPanels {...sketchUiProps} />}
       extraChildren={
         <>
           {viewChrome}
+          <AppErrorsOverlay
+            runtime={activeRuntime}
+            fileMenu={sketchUiProps.fileMenu}
+            canvasContainerRef={canvasRef}
+            onOpenSnapshots={openSnapshotsMenu}
+          />
           {enableTestHarness ? <LazyTestHarnessBridge runtime={activeRuntime} /> : null}
         </>
       }

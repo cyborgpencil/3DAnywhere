@@ -183,6 +183,14 @@ export function SettingsMenu({
         tooltip="Command search (Ctrl+K)"
         onClick={props.onCommandSearch}
       />
+      {props.onDiagnostics ? (
+        <MenuActionItem
+          testId="settings-diagnostics"
+          label="Diagnostics…"
+          tooltip="Local diagnostics log and canvas-only screenshot"
+          onClick={props.onDiagnostics}
+        />
+      ) : null}
       <MenuActionItem
         testId="settings-about"
         label="About"

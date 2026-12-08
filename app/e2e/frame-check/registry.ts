@@ -1,7 +1,35 @@
 import type { Page } from '@playwright/test';
 import type { HarnessClient, InputDriver } from '../drivers/index.ts';
 import { runDesk01Scenario } from './scenarios/desktop.ts';
+import {
+  runDesktopExtras02Scenario,
+  runDesktopExtras03Scenario,
+  runFeatureAudit01Scenario,
+  runSvg02Scenario,
+  runSvgWider01Scenario,
+  runSvgWider02Scenario,
+  runSvgWider03Scenario,
+} from './scenarios/menusAndSvg.ts';
 import { runOffset03Scenario, runOffset04Scenario } from './scenarios/offset.ts';
+import {
+  runExtrude01Scenario,
+  runExtrude02Scenario,
+  runProjectFiles01Scenario,
+  runProjectFiles02Scenario,
+  runSelection01Scenario,
+  runSelection02Scenario,
+  runTimeline01Scenario,
+} from './scenarios/projectTimeline.ts';
+import { runSketchTools04OffsetScenario } from './scenarios/sketchTools.ts';
+import {
+  runMoveGizmo01DragAxisSnapScenario,
+  runMoveGizmo02PlaneNumericScenario,
+  runViewCube01RotateLockScenario,
+  runViewSync01PerspScenario,
+  runViewSync02OrthoScenario,
+  runViewSync03CubeDragScenario,
+  runViewport02AfterScenario,
+} from './scenarios/view3d.ts';
 
 export type FrameScenarioContext = {
   readonly page: Page;
@@ -14,6 +42,7 @@ export type FrameScenarioEntry = {
   readonly aliases: readonly string[];
   readonly htmlRelPath: string;
   readonly is3d: boolean;
+  readonly smoke?: boolean | undefined;
   readonly run: (ctx: FrameScenarioContext) => Promise<void>;
 };
 
@@ -23,6 +52,7 @@ export const FRAME_SCENARIOS: readonly FrameScenarioEntry[] = [
     aliases: ['desk-01', 'desktop/mockups/desk-01-sketch-main.html'],
     htmlRelPath: 'desktop/mockups/desk-01-sketch-main.html',
     is3d: false,
+    smoke: true,
     run: runDesk01Scenario,
   },
   {
@@ -30,6 +60,7 @@ export const FRAME_SCENARIOS: readonly FrameScenarioEntry[] = [
     aliases: ['offset-03', 'offset-tool/mockups/offset-03-linked-after-change.html'],
     htmlRelPath: 'offset-tool/mockups/offset-03-linked-after-change.html',
     is3d: false,
+    smoke: true,
     run: runOffset03Scenario,
   },
   {
@@ -37,7 +68,171 @@ export const FRAME_SCENARIOS: readonly FrameScenarioEntry[] = [
     aliases: ['offset-04', 'offset-tool/mockups/offset-04-fixed-copy-warning.html'],
     htmlRelPath: 'offset-tool/mockups/offset-04-fixed-copy-warning.html',
     is3d: false,
+    smoke: true,
     run: runOffset04Scenario,
+  },
+  {
+    id: 'sketch-tools-04-offset',
+    aliases: ['sketch-tools-04', 'sketch-tools/mockups/sketch-tools-04-offset.html'],
+    htmlRelPath: 'sketch-tools/mockups/sketch-tools-04-offset.html',
+    is3d: false,
+    run: runSketchTools04OffsetScenario,
+  },
+  {
+    id: 'project-files-01-files-menu',
+    aliases: ['project-files-01', 'project-files/mockups/project-files-01-files-menu.html'],
+    htmlRelPath: 'project-files/mockups/project-files-01-files-menu.html',
+    is3d: false,
+    run: runProjectFiles01Scenario,
+  },
+  {
+    id: 'project-files-02-restore-and-import-rejected',
+    aliases: [
+      'project-files-02',
+      'project-files/mockups/project-files-02-restore-and-import-rejected.html',
+    ],
+    htmlRelPath: 'project-files/mockups/project-files-02-restore-and-import-rejected.html',
+    is3d: false,
+    run: runProjectFiles02Scenario,
+  },
+  {
+    id: 'timeline-01-rollback-suppress-menu',
+    aliases: ['timeline-01', 'timeline/mockups/timeline-01-rollback-suppress-menu.html'],
+    htmlRelPath: 'timeline/mockups/timeline-01-rollback-suppress-menu.html',
+    is3d: true,
+    run: runTimeline01Scenario,
+  },
+  {
+    id: 'selection-01-face-filter-hover',
+    aliases: ['selection-01', 'selection/mockups/selection-01-face-filter-hover.html'],
+    htmlRelPath: 'selection/mockups/selection-01-face-filter-hover.html',
+    is3d: true,
+    run: runSelection01Scenario,
+  },
+  {
+    id: 'selection-02-window-box',
+    aliases: ['selection-02', 'selection/mockups/selection-02-window-box.html'],
+    htmlRelPath: 'selection/mockups/selection-02-window-box.html',
+    is3d: false,
+    run: runSelection02Scenario,
+  },
+  {
+    id: 'extrude-01-closed-profile',
+    aliases: ['extrude-01', 'extrude/mockups/extrude-01-closed-profile.html'],
+    htmlRelPath: 'extrude/mockups/extrude-01-closed-profile.html',
+    is3d: true,
+    run: runExtrude01Scenario,
+  },
+  {
+    id: 'extrude-02-open-sketch-thickness',
+    aliases: ['extrude-02', 'extrude/mockups/extrude-02-open-sketch-thickness.html'],
+    htmlRelPath: 'extrude/mockups/extrude-02-open-sketch-thickness.html',
+    is3d: true,
+    run: runExtrude02Scenario,
+  },
+  {
+    id: 'desktop-extras-02-box-select-hover-status',
+    aliases: [
+      'desktop-extras-02',
+      'desktop-extras/mockups/desktop-extras-02-box-select-hover-status.html',
+    ],
+    htmlRelPath: 'desktop-extras/mockups/desktop-extras-02-box-select-hover-status.html',
+    is3d: false,
+    run: runDesktopExtras02Scenario,
+  },
+  {
+    id: 'desktop-extras-03-selection-context-menu',
+    aliases: [
+      'desktop-extras-03',
+      'desktop-extras/mockups/desktop-extras-03-selection-context-menu.html',
+    ],
+    htmlRelPath: 'desktop-extras/mockups/desktop-extras-03-selection-context-menu.html',
+    is3d: false,
+    run: runDesktopExtras03Scenario,
+  },
+  {
+    id: 'feature-audit-01-measure-construct',
+    aliases: ['feature-audit-01', 'feature-audit/mockups/feature-audit-01-measure-construct.html'],
+    htmlRelPath: 'feature-audit/mockups/feature-audit-01-measure-construct.html',
+    is3d: false,
+    run: runFeatureAudit01Scenario,
+  },
+  {
+    id: 'svg-02-drag-drop',
+    aliases: ['svg-02', 'svg/mockups/svg-02-drag-drop.html'],
+    htmlRelPath: 'svg/mockups/svg-02-drag-drop.html',
+    is3d: false,
+    run: runSvg02Scenario,
+  },
+  {
+    id: 'svg-wider-01-import-dialog',
+    aliases: ['svg-wider-01', 'svg-wider/mockups/svg-wider-01-import-dialog.html'],
+    htmlRelPath: 'svg-wider/mockups/svg-wider-01-import-dialog.html',
+    is3d: false,
+    run: runSvgWider01Scenario,
+  },
+  {
+    id: 'svg-wider-02-import-report',
+    aliases: ['svg-wider-02', 'svg-wider/mockups/svg-wider-02-import-report.html'],
+    htmlRelPath: 'svg-wider/mockups/svg-wider-02-import-report.html',
+    is3d: false,
+    run: runSvgWider02Scenario,
+  },
+  {
+    id: 'svg-wider-03-export-dialog',
+    aliases: ['svg-wider-03', 'svg-wider/mockups/svg-wider-03-export-dialog.html'],
+    htmlRelPath: 'svg-wider/mockups/svg-wider-03-export-dialog.html',
+    is3d: false,
+    run: runSvgWider03Scenario,
+  },
+  {
+    id: 'viewport-02-after',
+    aliases: ['viewport-02', 'viewport/mockups/viewport-02-after.html'],
+    htmlRelPath: 'viewport/mockups/viewport-02-after.html',
+    is3d: true,
+    run: runViewport02AfterScenario,
+  },
+  {
+    id: 'view-sync-01-persp',
+    aliases: ['view-sync-01', 'view-sync/mockups/view-sync-01-persp.html'],
+    htmlRelPath: 'view-sync/mockups/view-sync-01-persp.html',
+    is3d: true,
+    run: runViewSync01PerspScenario,
+  },
+  {
+    id: 'view-sync-02-ortho',
+    aliases: ['view-sync-02', 'view-sync/mockups/view-sync-02-ortho.html'],
+    htmlRelPath: 'view-sync/mockups/view-sync-02-ortho.html',
+    is3d: true,
+    run: runViewSync02OrthoScenario,
+  },
+  {
+    id: 'view-sync-03-cube-drag',
+    aliases: ['view-sync-03', 'view-sync/mockups/view-sync-03-cube-drag.html'],
+    htmlRelPath: 'view-sync/mockups/view-sync-03-cube-drag.html',
+    is3d: true,
+    run: runViewSync03CubeDragScenario,
+  },
+  {
+    id: 'move-gizmo-01-drag-axis-snap',
+    aliases: ['move-gizmo-01', 'move-gizmo/mockups/move-gizmo-01-drag-axis-snap.html'],
+    htmlRelPath: 'move-gizmo/mockups/move-gizmo-01-drag-axis-snap.html',
+    is3d: true,
+    run: runMoveGizmo01DragAxisSnapScenario,
+  },
+  {
+    id: 'move-gizmo-02-plane-numeric',
+    aliases: ['move-gizmo-02', 'move-gizmo/mockups/move-gizmo-02-plane-numeric.html'],
+    htmlRelPath: 'move-gizmo/mockups/move-gizmo-02-plane-numeric.html',
+    is3d: true,
+    run: runMoveGizmo02PlaneNumericScenario,
+  },
+  {
+    id: 'view-cube-01-rotate-lock',
+    aliases: ['view-cube-01', 'view-cube/mockups/view-cube-01-rotate-lock.html'],
+    htmlRelPath: 'view-cube/mockups/view-cube-01-rotate-lock.html',
+    is3d: true,
+    run: runViewCube01RotateLockScenario,
   },
 ];
 

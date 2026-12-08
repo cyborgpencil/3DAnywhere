@@ -159,6 +159,19 @@ export {
 export { parseSvgPath, type UserCurve, type UserSubpath } from './svg/svgPath';
 export { detectedSvgUnit, MM_PER_SVG_UNIT, parseSvgLength, type SvgUnitName } from './svg/svgUnits';
 
+export {
+  DIAGNOSTICS_LOG_FILE,
+  DIAGNOSTICS_MAX_BYTES,
+  DIAGNOSTICS_MAX_ENTRIES,
+  createDiagnosticsLogger,
+  getAppDiagnosticsLogger,
+  scrubDiagnosticsText,
+  type DiagnosticsEntry,
+  type DiagnosticsLevel,
+  type DiagnosticsLogger,
+  type DiagnosticsLoggerOptions,
+} from './storage/diagnosticsLog';
+
 export { downloadFile, shareOrDownloadFile, type ShareOrDownloadResult } from './project/share';
 export { detectImportKind, fileNameWithExtension, type ImportFileKind } from './project/detectKind';
 export {

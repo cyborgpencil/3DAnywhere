@@ -4,16 +4,12 @@ import { createServer } from 'node:net';
 import path from 'node:path';
 import { argv, env, execPath, exit } from 'node:process';
 import { fileURLToPath } from 'node:url';
-
-const AVAILABLE_FRAMES = [
-  { id: 'desk-01-sketch-main', alias: 'desk-01' },
-  { id: 'offset-03-linked-after-change', alias: 'offset-03' },
-  { id: 'offset-04-fixed-copy-warning', alias: 'offset-04' },
-] as const;
+import { FRAME_SCENARIOS, resolveFrameScenario } from './registry.ts';
 
 type ParsedArgs = {
   list: boolean;
   all: boolean;
+  full: boolean;
   noBuild: boolean;
   url?: string | undefined;
   outDir?: string | undefined;
@@ -23,11 +19,12 @@ type ParsedArgs = {
 };
 
 function parseCliArgs(args: readonly string[]): ParsedArgs {
-  const parsed: ParsedArgs = { list: false, all: false, noBuild: false, frames: [] };
+  const parsed: ParsedArgs = { list: false, all: false, full: false, noBuild: false, frames: [] };
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i] ?? '';
     if (arg === '--list') parsed.list = true;
     else if (arg === '--all') parsed.all = true;
+    else if (arg === '--full') parsed.full = true;
     else if (arg === '--no-build') parsed.noBuild = true;
     else if (arg === '--url' && args[i + 1]) parsed.url = args[++i];
     else if (arg === '--out' && args[i + 1]) parsed.outDir = args[++i];
@@ -58,13 +55,14 @@ function findFreePort(): Promise<number> {
 
 async function main(): Promise<void> {
   const parsed = parseCliArgs(argv.slice(2));
-  if (parsed.list || (!parsed.all && parsed.frames.length === 0)) {
+  if (parsed.list || (!parsed.all && !parsed.full && parsed.frames.length === 0)) {
     console.log(
-      'Usage: npm run frame-check -- <frame> [...] [--all] [--list] [--url <url>] [--no-build]',
+      'Usage: npm run frame-check -- <frame> [...] [--all] [--full] [--list] [--url <url>] [--no-build]',
     );
     console.log('Available frames:');
-    for (const item of AVAILABLE_FRAMES) {
-      console.log(`  - ${item.id} (alias: ${item.alias})`);
+    for (const item of FRAME_SCENARIOS) {
+      const tag = item.smoke ? ' [smoke]' : '';
+      console.log(`  - ${item.id} (alias: ${item.aliases[0] ?? item.id})${tag}`);
     }
     exit(parsed.list ? 0 : 1);
   }
@@ -74,7 +72,11 @@ async function main(): Promise<void> {
   const outDir = parsed.outDir
     ? path.resolve(appRoot, parsed.outDir)
     : path.resolve(appRoot, 'frame-check-results');
-  const selected = parsed.all ? AVAILABLE_FRAMES.map((f) => f.id) : parsed.frames;
+  const selected = parsed.full
+    ? FRAME_SCENARIOS.map((f) => f.id)
+    : parsed.all
+      ? FRAME_SCENARIOS.filter((f) => f.smoke).map((f) => f.id)
+      : parsed.frames;
   const port = parsed.url ? 0 : await findFreePort();
 
   const childEnv: NodeJS.ProcessEnv = {
@@ -100,7 +102,7 @@ async function main(): Promise<void> {
   }
 
   for (const frame of selected) {
-    const match = AVAILABLE_FRAMES.find((f) => f.id === frame || f.alias === frame);
+    const match = resolveFrameScenario(frame);
     const id = match?.id ?? frame;
     const reportPath = path.join(outDir, `${id}-report.md`);
     if (existsSync(reportPath)) {

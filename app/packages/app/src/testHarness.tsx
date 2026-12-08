@@ -5,8 +5,9 @@ import {
   type LeaveToolForce,
   type ProjectDocument,
 } from '@3da/core';
-import type { SnapshotReason } from '@3da/io';
+import { getAppDiagnosticsLogger, type SnapshotReason } from '@3da/io';
 import { isCameraAnimating, subscribeCameraAnimation } from './cameraAnimation';
+import { setSimulatedError, type SimulatedErrorKind } from './errors/errorsBus';
 import type { AppRuntime, ResetForTestOptions } from './runtime';
 import { buildHarnessOverlayAnchors } from './testHarnessOverlays';
 
@@ -48,7 +49,13 @@ export type TestHarnessCommand =
   | { readonly type: 'setDisplayUnit'; readonly unit: DisplayUnit; readonly precision?: number }
   | { readonly type: 'saveAcknowledged' }
   | { readonly type: 'flushSnapshot'; readonly reason?: SnapshotReason }
-  | { readonly type: 'startKernel' };
+  | { readonly type: 'startKernel' }
+  | {
+      readonly type: 'simulateError';
+      readonly kind: SimulatedErrorKind | 'clear';
+      readonly message?: string | undefined;
+      readonly fileName?: string | undefined;
+    };
 
 export type TestHarnessBridgeProps = {
   readonly runtime: AppRuntime;
@@ -92,6 +99,12 @@ function executeCommand(
       break;
     case 'startKernel':
       void runtime.model.kernelHandle.init();
+      break;
+    case 'simulateError':
+      if (cmd.kind !== 'clear' && cmd.message) {
+        getAppDiagnosticsLogger().log('error', cmd.kind, cmd.message);
+      }
+      setSimulatedError(cmd.kind, { message: cmd.message, fileName: cmd.fileName });
       break;
   }
 }

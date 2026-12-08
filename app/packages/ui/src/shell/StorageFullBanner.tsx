@@ -3,13 +3,19 @@ import type { ReactElement } from 'react';
 export type StorageFullBannerProps = {
   readonly visible: boolean;
   readonly message: string;
+  readonly onExportProject?: (() => void) | undefined;
+  readonly onManageSnapshots?: (() => void) | undefined;
+  readonly onDiagnostics?: (() => void) | undefined;
   readonly onDismiss: () => void;
 };
 
-/** Minimal storage-full warning stub until full error banners and export flow are built. */
+/** Storage-full warning banner (err-03) offering .3da backup export and snapshot management. */
 export function StorageFullBanner({
   visible,
   message,
+  onExportProject,
+  onManageSnapshots,
+  onDiagnostics,
   onDismiss,
 }: StorageFullBannerProps): ReactElement | null {
   if (!visible) {
@@ -26,6 +32,36 @@ export function StorageFullBanner({
       <h2 className="shell-prompt__title">Storage full</h2>
       <p className="shell-prompt__error">{message}</p>
       <div className="shell-prompt__actions">
+        {onExportProject ? (
+          <button
+            type="button"
+            className="shell-prompt__btn shell-prompt__btn--primary"
+            onClick={onExportProject}
+            data-testid="storage-full-export"
+          >
+            Export .3da now
+          </button>
+        ) : null}
+        {onManageSnapshots ? (
+          <button
+            type="button"
+            className="shell-prompt__btn"
+            onClick={onManageSnapshots}
+            data-testid="storage-full-snapshots"
+          >
+            Manage snapshots…
+          </button>
+        ) : null}
+        {onDiagnostics ? (
+          <button
+            type="button"
+            className="shell-prompt__btn"
+            onClick={onDiagnostics}
+            data-testid="storage-full-diagnostics"
+          >
+            Diagnostics…
+          </button>
+        ) : null}
         <button
           type="button"
           className="shell-prompt__btn"
