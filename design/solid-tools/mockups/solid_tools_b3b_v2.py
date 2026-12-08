@@ -88,7 +88,7 @@ hole_html = f'''<!doctype html>
 <div class="pill">Bracket · <b>Hole · Ref Edge 1 (12 mm)</b></div>
 <div class="card">{hole_rows}<div class="acts"><span>✗ Cancel</span><span class="ok">✓ OK</span></div></div>
 {note(395, 130, 1, 'Pick an edge, node (vertex/sketch point), body object, or Outliner item as the Reference.', 245)}
-{note(760, 505, 2, 'Offset box (or OFFS right slider) places the hole perpendicularly from the edge or X/Y from a node/item, updating live.', 255)}
+{note(440, 560, 2, 'Offset box (or OFFS right slider) places the hole perpendicularly from the edge or X/Y from a node/item, updating live.', 285)}
 {cube_block(OBLIQUE, 'Persp')}
 {TRIAD}
 {tabs()}

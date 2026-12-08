@@ -271,8 +271,8 @@ function buildCamMachineVisual(
         ? (s.drillingDraft?.toolId ?? s.activeToolId)
         : (s.finishingDraft?.toolId ?? s.activeToolId);
   const activeTool = tools.find((t) => t.id === activeToolId) ?? tools[0];
-  const toolDiameterMm = activeTool?.diameterMm ?? 3;
-  const toolLengthMm = activeTool?.fluteLengthMm ? activeTool.fluteLengthMm + 14 : 26;
+  const toolDiameterMm = activeTool?.diameterMm ?? 3.175;
+  const toolLengthMm = activeTool?.fluteLengthMm ? Math.max(27, activeTool.fluteLengthMm + 2) : 27;
   const homeMm: Vec3Mm = {
     x: stockPreview.wcsOriginMm.x,
     y: stockPreview.wcsOriginMm.y,

@@ -13,6 +13,7 @@ export {
 export { addWorldSolids, type WorldSolidMesh, type ModelSelectionRef } from './scene/worldSolids';
 export {
   addCamOverlay,
+  CARVERA_AIR_DIMENSIONS_MM,
   type CamMachineVisual,
   type CamOverlaySpec,
   type CamStockBoxVisual,
