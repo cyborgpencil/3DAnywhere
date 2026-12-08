@@ -11,11 +11,11 @@ Assembly is an organizing container only (`Assembly › Component › Body / Ske
 
 ## Frames
 
-| Frame | Shows | Status |
-| --- | --- | --- |
-| `asm-01-outliner-tree` | Nested components in the Outliner (`Assembly 1 › Component 1 › Mount Plate`), drag-to-reparent handle moving `Sketch 2` across components, and the component row menu (`Activate`, `New component`, `Rename`, `Move to…`, `Duplicate`, `Delete`) with Assembly joints noted as disabled until Motion. | partial (`AssemblyNode`, `ComponentNode`, `Add component` built; nested reparenting & `Move to…` planned) |
-| `asm-02-new-component-card` | `New component` card (`Name`, `Parent` selector, `Activate now: On \| Off`) opened from `Add component` or row menu, plus the disabled `Assembly` / `Joint` tooltip reason (`Assembly joints & mates: coming later with Motion`). | partial (`Add component` instant create built; parent/name card planned) |
-| `asm-03-active-component` | Active component (`Mount Plate`, `activeComponentId`): `Active` badge on the Outliner row, status pill naming `Mount Plate`, and left `Features` panel scoped to `Mount Plate`'s own timeline (`Sketch 3`, `Extrude 2`). | partial (`activeComponentId` in `core`; active badge & per-component Features scoping aligned) |
+| Frame                       | Shows                                                                                                                                                                                                                                                                                                 | Status        |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `asm-01-outliner-tree`      | Nested components in the Outliner (`Assembly 1 › Component 1 › Mount Plate`), drag-to-reparent handle moving `Sketch 2` across components, and the component row menu (`Activate`, `New component`, `Rename`, `Move to…`, `Duplicate`, `Delete`) with Assembly joints noted as disabled until Motion. | built (`C27`) |
+| `asm-02-new-component-card` | `New component` card (`Name`, `Parent` selector, `Activate now: On \| Off`) opened from `Add component` or row menu, plus the disabled `Assembly` / `Joint` tooltip reason (`Assembly joints & mates: coming later with Motion`).                                                                     | built (`C27`) |
+| `asm-03-active-component`   | Active component (`Mount Plate`, `activeComponentId`): `Active` badge on the Outliner row, status pill naming `Mount Plate`, and left `Features` panel scoped to `Mount Plate`'s own timeline (`Sketch 3`, `Extrude 2`).                                                                              | built (`C27`) |
 
 ## Resolved guesses (AS1 to AS4)
 

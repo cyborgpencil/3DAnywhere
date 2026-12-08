@@ -138,6 +138,11 @@ function overlayCommandHandlers(input: OverlayActionInput, desktop: DesktopEditC
     machineExportOpen: input.machineExportOpen,
     onOpenMachineExport: input.onOpenMachineExport,
     onCloseMachineExport: input.onCloseMachineExport,
+    constructOpen: input.constructOpen,
+    cancelConstruct: input.cancelConstruct,
+    onOpenAddPlane: input.onOpenAddPlane,
+    onOpenAddAxis: input.onOpenAddAxis,
+    onOpenAddPoint: input.onOpenAddPoint,
     ...imageOverlayCommandProps(input),
     onMeasure: () => {
       if (input.isPartMode) {
@@ -207,6 +212,11 @@ type OverlayActionInput = {
   readonly machineExportOpen?: boolean | undefined;
   readonly onOpenMachineExport?: (() => void) | undefined;
   readonly onCloseMachineExport?: (() => void) | undefined;
+  readonly constructOpen?: boolean | undefined;
+  readonly cancelConstruct?: (() => boolean) | undefined;
+  readonly onOpenAddPlane?: (() => void) | undefined;
+  readonly onOpenAddAxis?: (() => void) | undefined;
+  readonly onOpenAddPoint?: (() => void) | undefined;
 };
 
 function buildDesktopEditContext(input: OverlayActionInput): DesktopEditContext {

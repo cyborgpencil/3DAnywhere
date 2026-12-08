@@ -22,6 +22,8 @@ export type WorldLineSeg = {
   readonly start: Vec3;
   readonly end: Vec3;
   readonly preview?: boolean | undefined;
+  readonly dashed?: boolean | undefined;
+  readonly color?: number | undefined;
   /** Faint ghost line of an other-mode sketch the user turned back on. */
   readonly ghost?: boolean | undefined;
   /** Sketch this ghost line belongs to (lets hover and picking name it). */
@@ -44,6 +46,7 @@ export type WorldPolyline = {
 export type WorldPointMark = {
   readonly position: Vec3;
   readonly selected?: boolean | undefined;
+  readonly color?: number | undefined;
 };
 
 export type WorldViewCanvasProps = {

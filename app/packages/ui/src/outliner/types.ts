@@ -19,7 +19,7 @@ export type OutlinerRow = {
   readonly id: NodeId;
   readonly name: string;
   readonly kind:
-    'assembly' | 'component' | 'folder' | 'body' | 'sketch' | 'plane' | 'axis' | 'image';
+    'assembly' | 'component' | 'folder' | 'body' | 'sketch' | 'plane' | 'axis' | 'point' | 'image';
   readonly role?: 'images' | undefined;
   readonly depth: number;
   readonly visible: boolean;
@@ -30,6 +30,8 @@ export type OutlinerRow = {
   readonly canDuplicate: boolean;
   readonly canDelete: boolean;
   readonly canReparent: boolean;
+  readonly isActiveComponent?: boolean | undefined;
+  readonly moveTargets?: readonly { readonly id: NodeId; readonly name: string }[] | undefined;
   readonly constraints: readonly OutlinerConstraintRow[];
   /** Other-mode object state: `auto-hidden` (eye off) or `ghosted` (eye on, drawn faint). */
   readonly modeTag?: 'auto-hidden' | 'ghosted' | null | undefined;

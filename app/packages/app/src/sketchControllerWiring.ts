@@ -34,9 +34,7 @@ import type { useSketchAuxTools } from './sketchAux';
 import type { useStep2Controller } from './useStep2Controller';
 import type { SketchToolHandlers } from './sketchControllerHelpers';
 import type { PartMeasureSession } from './measure/useMeasureElements';
-import type { useOutliner } from './outliner/useOutliner';
-import type { useToastNotifier } from './sketchControllerHelpers';
-import { useRailAndViewChrome } from './useSketchViewChrome';
+export { useRailChromeFor } from './useRailChromeFor';
 
 /** Closes the 3D gizmo or the Move card, whichever is open (true when one was open). */
 export function cancelAnyMove(modelUi: ModelWorkspace, move: MoveSession): boolean {
@@ -198,57 +196,6 @@ export function desktopAssembleFields(
   };
 }
 
-export function useRailChromeFor(
-  deps: {
-    readonly runtime: AppRuntime;
-    readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
-    readonly showToast: ReturnType<typeof useToastNotifier>['showToast'];
-    readonly ui: {
-      readonly openMenu: OpenMenuKind;
-      readonly setOpenMenu: (fn: OpenMenuKind | ((c: OpenMenuKind) => OpenMenuKind)) => void;
-      readonly setButtonHint: (hint: string | null) => void;
-    };
-    readonly modelUi: ModelWorkspace;
-    readonly outliner: ReturnType<typeof useOutliner>;
-    readonly uiMode: 'sketch' | 'part';
-    readonly sketchOnFace: ReturnType<typeof useSketchOnFace>;
-    readonly movePreview: MoveSession['preview'];
-    readonly showLockedViewGrid?: boolean | undefined;
-  },
-  railCallbacks: ReturnType<typeof railCallbacksFor>,
-) {
-  const { runtime, rt, ui, modelUi, outliner, uiMode } = deps;
-  const activeFeatureSketchIds = [modelUi.draft?.sketchId, modelUi.revolveDraft?.sketchId].filter(
-    (id): id is string => Boolean(id),
-  );
-  const showGrid =
-    rt.lockedFace !== null && Boolean(deps.showLockedViewGrid) && rt.snapSettings.showGrid;
-  return useRailAndViewChrome({
-    runtime,
-    rt,
-    openMenu: ui.openMenu,
-    setOpenMenu: ui.setOpenMenu,
-    uiMode,
-    railCallbacks,
-    ...faceRailArgs(deps.sketchOnFace),
-    showToast: deps.showToast,
-    solids: modelUi.solids,
-    toolPreview: modelUi.toolPreview,
-    movePreview: deps.movePreview,
-    selectedSolids: modelUi.selectedSolids,
-    hoveredSolids: modelUi.hoveredSolids,
-    selectMode: modelUi.selectMode,
-    xray: modelUi.xray,
-    showGrid,
-    moveGizmo: modelUi.moveGizmo.renderState,
-    extrudeOpen: modelUi.extrudeOpen || modelUi.revolveOpen || modelUi.holeOpen,
-    booleanOpen: modelUi.booleanSession.open || modelUi.fillet.draft !== null,
-    outlinerSelectedNodeId: outliner.selectedNodeId,
-    activeFeatureSketchIds,
-    onButtonHint: ui.setButtonHint,
-  });
-}
-
 export function railCallbacksFor(
   runtime: AppRuntime,
   ui: ReturnType<typeof useUiOverlayState> & {
@@ -305,24 +252,6 @@ export function faceRailArgs(sketchOnFace: ReturnType<typeof useSketchOnFace>) {
   };
 }
 
-export function visibleToolLabelFor(
-  activeTool: Tool | null,
-  rt: ReturnType<typeof useRuntimeSubscriptions>,
-): string | null {
-  return activeTool && activeTool.rail.group !== 'hidden' ? rt.toolSnapshot.activeToolLabel : null;
-}
-
-export function deviceUiFields(deviceUi: ReturnType<typeof useDeviceUiSettings>) {
-  return {
-    sizeScale: deviceUi.sizeScale,
-    snapStrengthPx: deviceUi.snapStrengthPx,
-    menuTransparency: deviceUi.menuTransparency,
-    onChangeSizeScale: deviceUi.setSizeScale,
-    onChangeSnapStrengthPx: deviceUi.setSnapStrengthPx,
-    onChangeMenuTransparency: deviceUi.setMenuTransparency,
-  };
-}
-
 export function commandSearchFor(
   ui: {
     readonly setOpenMenu: (menu: OpenMenuKind) => void;
@@ -349,6 +278,24 @@ export function numericKeysForTool(activeTool: Tool | null): readonly string[] {
     activeTool?.params.filter((p) => p.kind !== 'boolean' && p.kind !== 'enum').map((p) => p.key) ??
     []
   );
+}
+
+export function visibleToolLabelFor(
+  activeTool: Tool | null,
+  rt: ReturnType<typeof useRuntimeSubscriptions>,
+): string | null {
+  return activeTool && activeTool.rail.group !== 'hidden' ? rt.toolSnapshot.activeToolLabel : null;
+}
+
+export function deviceUiFields(deviceUi: ReturnType<typeof useDeviceUiSettings>) {
+  return {
+    sizeScale: deviceUi.sizeScale,
+    snapStrengthPx: deviceUi.snapStrengthPx,
+    menuTransparency: deviceUi.menuTransparency,
+    onChangeSizeScale: deviceUi.setSizeScale,
+    onChangeSnapStrengthPx: deviceUi.setSnapStrengthPx,
+    onChangeMenuTransparency: deviceUi.setMenuTransparency,
+  };
 }
 
 export function useReferenceDimensionAutoOpen(

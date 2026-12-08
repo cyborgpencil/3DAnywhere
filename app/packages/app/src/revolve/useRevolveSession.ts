@@ -292,6 +292,9 @@ function buildPanelElement(args: {
     candidates: st.candidates,
     updateDraft,
   });
+  const axisNodes = Object.values(deps.doc.nodes)
+    .filter((n) => n.kind === 'axis' && n.parentId === deps.doc.activeComponentId)
+    .map((n) => ({ id: n.id, name: n.name }));
   return createElement(LazyRevolvePanel, {
     draft,
     ...selProps,
@@ -305,6 +308,7 @@ function buildPanelElement(args: {
       : null,
     canPickProfile: st.candidates.length > 0,
     axisLines: st.axisLines,
+    axisNodes,
     baseAxes: st.baseAxes,
     hasExistingBody: st.hasExistingBody,
     estimatedVolumeMm3: st.validation.ok ? st.validation.estimatedVolumeMm3 : null,

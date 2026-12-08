@@ -18,6 +18,7 @@ import type {
   ProfileContourMm,
   ProfileLoopMm,
 } from '@3da/kernel';
+import { resolveConstructionPlane } from '../../../features/add-plane/src/index';
 import {
   resolveFacePlane,
   type BuiltFaceResults,
@@ -58,6 +59,14 @@ export function frameForSketch(
           xAxis: resolved.xAxis,
         });
       }
+    }
+    if (plane.source.kind === 'offset' || plane.source.kind === 'angle') {
+      return resolveConstructionPlane(doc, plane, (face) => {
+        const r = resolveFacePlane(doc, built ?? null, face);
+        return r
+          ? planeFrameFromNode({ originMm: r.originMm, normal: r.normal, xAxis: r.xAxis })
+          : null;
+      }).frame;
     }
     return planeFrameFromNode(plane);
   }
@@ -341,13 +350,46 @@ function resolveRevolveInput(
       ? (resolvePickedSketchProfile(doc, node, feature, profiles, built) as RevolveFeature)
       : feature;
   const axis = picked.axis;
+  const base = profiles[picked.profileId ?? node.id];
+  if (!base) return picked;
+  const to = frameForSketch(doc, node, built);
+  if (axis.kind === 'axis-node') {
+    const axisNode = doc.nodes[axis.axisId];
+    if (axisNode?.kind !== 'axis') return picked;
+    const len = Math.hypot(axisNode.direction.x, axisNode.direction.y, axisNode.direction.z);
+    if (len < 1e-9) return picked;
+    const dir = {
+      x: axisNode.direction.x / len,
+      y: axisNode.direction.y / len,
+      z: axisNode.direction.z / len,
+    };
+    const d0 = {
+      x: axisNode.originMm.x - to.origin.x,
+      y: axisNode.originMm.y - to.origin.y,
+      z: axisNode.originMm.z - to.origin.z,
+    };
+    if (Math.abs(dot3(dir, to.normal)) > 1e-4 || Math.abs(dot3(d0, to.normal)) > 1e-4) {
+      return picked;
+    }
+    const startMm = { x: dot3(d0, to.xAxis), y: dot3(d0, to.yAxis) };
+    const endMm = {
+      x: startMm.x + dot3(dir, to.xAxis) * 50,
+      y: startMm.y + dot3(dir, to.yAxis) * 50,
+    };
+    const lineKey = `axis-node:${axis.axisId}`;
+    const derivedKey = `${picked.profileId ?? node.id}::axis:${lineKey}`;
+    profiles[derivedKey] = {
+      ...base,
+      id: derivedKey,
+      axisLinesMm: { ...base.axisLinesMm, [lineKey]: { startMm, endMm } },
+    };
+    return { ...picked, profileId: derivedKey, axis: { kind: 'line', entityId: lineKey } };
+  }
   if (axis.kind !== 'line' || !axis.sketchId || axis.sketchId === node.id) return picked;
   const axisSketch = doc.nodes[axis.sketchId];
-  const base = profiles[picked.profileId ?? node.id];
   const line = axisSketch?.kind === 'sketch' ? collectAxisLinesMm(axisSketch)[axis.entityId] : null;
-  if (axisSketch?.kind !== 'sketch' || !base || !line) return picked;
+  if (axisSketch?.kind !== 'sketch' || !line) return picked;
   const from = frameForSketch(doc, axisSketch, built);
-  const to = frameForSketch(doc, node, built);
   const local = (pt: Vec2Mm): Vec2Mm | null => {
     const w = sketchToWorld(pt, from);
     const d = { x: w.x - to.origin.x, y: w.y - to.origin.y, z: w.z - to.origin.z };

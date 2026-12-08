@@ -259,6 +259,7 @@ function buildBaseViewportFields(deps: AssembleSketchScreenDeps) {
     viewport: rt.viewport,
     projectName: rt.doc.name,
     contextName: resolveActiveContextName(rt.doc, deps.uiMode, vm.sketchName),
+    activeComponentName: resolveActiveContextName(rt.doc, 'part', vm.sketchName),
     uiMode: deps.uiMode,
     modes: enabledModeOptions(),
     viewLabel: formatViewLabel(rt.camera),

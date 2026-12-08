@@ -7,6 +7,7 @@ import './model-chrome.css';
 
 export type FeaturesPanelProps = TimelineStripProps & {
   readonly outlinerOpen: boolean;
+  readonly componentName?: string | undefined;
   readonly sketchLayers?: SketchLayersSectionProps | undefined;
   readonly onToggleOutliner: () => void;
   readonly onClose: () => void;
@@ -33,6 +34,14 @@ export function FeaturesPanel(props: FeaturesPanelProps): ReactElement {
     >
       <div className="features-panel__hd">
         <span>Features</span>
+        {props.componentName ? (
+          <span
+            className="outliner-row__tag outliner-row__tag--muted"
+            data-testid="features-active-component"
+          >
+            {props.componentName}
+          </span>
+        ) : null}
         <button
           type="button"
           className="features-panel__close"

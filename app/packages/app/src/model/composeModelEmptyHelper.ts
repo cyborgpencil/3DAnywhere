@@ -11,6 +11,7 @@ export type PartEmptyAndSettingsOptions = {
   readonly showLockedViewGrid?: boolean | undefined;
   readonly onToggleLockedViewGrid?: (() => void) | undefined;
   readonly onSwitchToSketch?: (() => void) | undefined;
+  readonly constructChrome?: ReactNode;
   readonly newSketchPick?: SelectLayerOptions['newSketchPick'];
 };
 

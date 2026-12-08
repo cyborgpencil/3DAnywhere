@@ -204,7 +204,9 @@ export function resolvePlacementFromSource(input: {
   }
 
   if (input.source.kind === 'offset') {
-    const refPlane = input.doc.nodes[input.source.referencePlaneId];
+    const refPlane = input.source.referencePlaneId
+      ? input.doc.nodes[input.source.referencePlaneId]
+      : undefined;
     if (refPlane?.kind !== 'plane') {
       return {
         ...fallback,
@@ -366,8 +368,18 @@ export function formatPlaneSourceLabel(
   const { planeSource } = placement;
   if (planeSource.kind === 'base') return `${planeSource.plane} Plane`;
   if (planeSource.kind === 'offset') {
-    const plane = doc.nodes[planeSource.referencePlaneId];
+    const plane = planeSource.referencePlaneId
+      ? doc.nodes[planeSource.referencePlaneId]
+      : undefined;
     return plane?.kind === 'plane' ? plane.name : 'Offset Plane';
+  }
+  if (planeSource.kind === 'angle') {
+    const plane = planeSource.referencePlaneId
+      ? doc.nodes[planeSource.referencePlaneId]
+      : undefined;
+    return plane?.kind === 'plane'
+      ? `${plane.name} (${String(planeSource.angleDeg)}°)`
+      : 'Angled Plane';
   }
   if (planeSource.kind === 'camera') return 'View plane';
   if (planeSource.kind === 'free') return 'Free plane';

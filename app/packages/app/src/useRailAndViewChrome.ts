@@ -1,0 +1,185 @@
+import { useSyncExternalStore, type ReactNode } from 'react';
+import { formatLength, type CameraState, type NodeId, type ProjectDocument } from '@3da/core';
+import type {
+  ModelSelectionRef,
+  MoveGizmoRenderState,
+  SelectMode,
+  ToolPreviewSpec,
+  WorldLineSeg,
+  WorldPlanePreview,
+  WorldPointMark,
+  WorldSolidMesh,
+} from '@3da/render';
+import {
+  type OpenMenuKind,
+  type PlaneChoiceOption,
+  type SelectedFaceOption,
+  type ViewCubeFace,
+  type ViewToolsProps,
+} from '@3da/ui';
+import type { MovePreview } from '../../features/move/src/index';
+import { viewModeFromCamera } from '../../features/view-cube/src/index';
+import type { IdleNodeSnapshot } from '../../features/close-gap/src/index';
+import type { AppRuntime } from './runtime';
+import { getActivePlaneFrame } from './sketchProjection';
+import { useSketchViewChrome } from './useSketchViewChrome';
+import type { buildMovedPlanePreviews } from './worldSketchBuilder';
+
+function useChromeLiveState(runtime: AppRuntime) {
+  const counts = useSyncExternalStore(runtime.subscribeCounts, runtime.getHarnessCounts);
+  const device = useSyncExternalStore(runtime.subscribeInputDevice, runtime.getLastInputDevice);
+  const selection = useSyncExternalStore(
+    runtime.sketchSelection.subscribe,
+    runtime.sketchSelection.getSnapshot,
+  );
+  return { counts, device, selection };
+}
+
+function formatCursorReadout(
+  device: string,
+  point: { readonly x: number; readonly y: number } | null,
+  units: ProjectDocument['units'],
+  hidden: boolean,
+): string | null {
+  if (hidden || device !== 'mouse' || !point) return null;
+  const fmt = (mm: number): string =>
+    formatLength(mm, units.displayUnit, { precision: units.precision, includeUnit: false });
+  return `X ${fmt(point.x)}  Y ${fmt(point.y)} ${units.displayUnit}`;
+}
+
+export type RailAndViewChromeDeps = {
+  readonly runtime: AppRuntime;
+  readonly rt: {
+    readonly doc: ProjectDocument;
+    readonly idleNode?: IdleNodeSnapshot | undefined;
+    readonly camera: CameraState;
+    readonly lockedFace: ViewCubeFace | null;
+    readonly viewport: { readonly width: number; readonly height: number };
+    readonly snapSettings: { readonly gridSizeMm: number; readonly showGrid?: boolean | undefined };
+    readonly toolSnapshot?: { readonly activeToolId: string | null } | undefined;
+  };
+  readonly openMenu: OpenMenuKind;
+  readonly setOpenMenu: (fn: OpenMenuKind | ((c: OpenMenuKind) => OpenMenuKind)) => void;
+  readonly uiMode?: 'sketch' | 'part' | undefined;
+  readonly railCallbacks: {
+    readonly onCreateSketchOnPlane: (plane: 'XY' | 'XZ' | 'YZ') => void;
+  };
+  readonly selectedFace?: SelectedFaceOption | undefined;
+  readonly existingPlanes?: readonly PlaneChoiceOption[] | undefined;
+  readonly onCreateSketchOnFace?: (() => void) | undefined;
+  readonly onCreateSketchOnViewPlane?: (() => void) | undefined;
+  readonly onHoverViewPlane?: ((hovered: boolean) => void) | undefined;
+  readonly newSketchPlanePreviews?: ReturnType<typeof buildMovedPlanePreviews> | undefined;
+  readonly onChangeSketchBasePlane?: ((plane: 'XY' | 'XZ' | 'YZ') => void) | undefined;
+  readonly onChangeSketchOnFace?: (() => void) | undefined;
+  readonly onChangeSketchPlane?: ((planeId: NodeId) => void) | undefined;
+  readonly onCreateSketchOnPlaneNode?: ((planeId: NodeId) => void) | undefined;
+  readonly onOpenAddPlane?: (() => void) | undefined;
+  readonly constructOpen?: boolean | undefined;
+  readonly constructPreviewPlanes?: readonly WorldPlanePreview[] | undefined;
+  readonly constructVisuals?:
+    | {
+        readonly planes: readonly WorldPlanePreview[];
+        readonly lines: readonly WorldLineSeg[];
+        readonly points: readonly WorldPointMark[];
+      }
+    | undefined;
+  readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+  readonly solids?: readonly WorldSolidMesh[] | undefined;
+  readonly toolPreview?: ToolPreviewSpec | null | undefined;
+  readonly movePreview?: MovePreview | null | undefined;
+  readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
+  readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
+  readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
+  readonly selectMode?: SelectMode | undefined;
+  readonly xray?: boolean | undefined;
+  readonly extrudeOpen?: boolean | undefined;
+  readonly booleanOpen?: boolean | undefined;
+  readonly outlinerSelectedNodeId?: NodeId | null | undefined;
+  readonly activeFeatureSketchIds?: readonly NodeId[] | undefined;
+  readonly showGrid?: boolean | undefined;
+  readonly onButtonHint?: ((hint: string | null) => void) | undefined;
+};
+
+export type RailAndViewChromeResult = {
+  readonly viewMode: 'sketch' | '3d-view';
+  readonly canvasUnderlay: ReactNode;
+  readonly viewChrome: ReactNode;
+  readonly viewTools: ViewToolsProps;
+  readonly cursorReadout: string | null;
+};
+
+export function useRailAndViewChrome(deps: RailAndViewChromeDeps): RailAndViewChromeResult {
+  const viewMode =
+    deps.uiMode === 'sketch'
+      ? viewModeFromCamera(deps.rt.camera, getActivePlaneFrame(deps.rt.doc).normal)
+      : '3d-view';
+  const live = useChromeLiveState(deps.runtime);
+  const hideCursor =
+    deps.openMenu !== 'none' ||
+    Boolean(deps.rt.toolSnapshot?.activeToolId) ||
+    Boolean(deps.extrudeOpen) ||
+    Boolean(deps.booleanOpen);
+  const cursorReadout = formatCursorReadout(
+    live.device,
+    live.counts.lastHoverMm,
+    deps.rt.doc.units,
+    hideCursor,
+  );
+  const closeMenu = () => {
+    deps.setOpenMenu('none');
+  };
+  const chrome = useSketchViewChrome({
+    runtime: deps.runtime,
+    doc: deps.rt.doc,
+    idleDrag: deps.rt.idleNode?.dragState,
+    camera: deps.rt.camera,
+    lockedFace: deps.rt.lockedFace,
+    viewport: deps.rt.viewport,
+    gridSizeMm: deps.rt.snapSettings.gridSizeMm,
+    showGrid: deps.showGrid ?? deps.rt.snapSettings.showGrid,
+    hoveredSolids: deps.hoveredSolids,
+    selectMode: deps.selectMode,
+    xray: deps.xray,
+    cursorReadout,
+    openMenu: deps.openMenu,
+    selectBox: live.selection.box,
+    onCloseMenu: closeMenu,
+    viewMode,
+    uiMode: deps.uiMode,
+    newSketchOpen: deps.openMenu === 'new-sketch',
+    changePlaneOpen: deps.uiMode === 'sketch' && deps.openMenu === 'change-plane',
+    selectedFace: deps.selectedFace,
+    existingPlanes: deps.existingPlanes,
+    onCreateSketchOnPlane: deps.railCallbacks.onCreateSketchOnPlane,
+    onCreateSketchOnViewPlane: deps.onCreateSketchOnViewPlane,
+    onHoverViewPlane: deps.onHoverViewPlane,
+    newSketchPlanePreviews: deps.newSketchPlanePreviews,
+    onCreateSketchOnFace: deps.onCreateSketchOnFace,
+    onChangeSketchBasePlane: deps.onChangeSketchBasePlane,
+    onChangeSketchOnFace: deps.onChangeSketchOnFace,
+    onChangeSketchPlane: deps.onChangeSketchPlane,
+    onCreateSketchOnPlaneNode: deps.onCreateSketchOnPlaneNode,
+    onOpenAddPlane: deps.onOpenAddPlane,
+    constructOpen: deps.constructOpen,
+    constructPreviewPlanes: deps.constructPreviewPlanes,
+    constructVisuals: deps.constructVisuals,
+    onCloseNewSketch: closeMenu,
+    showToast: deps.showToast,
+    solids: deps.solids,
+    toolPreview: deps.toolPreview,
+    movePreview: deps.movePreview,
+    selectedSolids: deps.selectedSolids,
+    moveGizmo: deps.moveGizmo,
+    outlinerSelectedNodeId: deps.outlinerSelectedNodeId,
+    activeFeatureSketchIds: deps.activeFeatureSketchIds,
+    onButtonHint: deps.onButtonHint,
+  });
+  return {
+    viewMode,
+    canvasUnderlay: chrome.canvasUnderlay,
+    viewChrome: chrome.viewChrome,
+    viewTools: chrome.viewTools,
+    cursorReadout: chrome.cursorReadout,
+  };
+}

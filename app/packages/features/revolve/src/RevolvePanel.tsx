@@ -1,5 +1,5 @@
 import { useRef, type ReactElement } from 'react';
-import type { RevolveAngleMode, RevolveAxis, RevolveOperation } from '@3da/core';
+import type { NodeId, RevolveAngleMode, RevolveAxis, RevolveOperation } from '@3da/core';
 import {
   DialogActionButtons,
   DialogNumericRow,
@@ -26,6 +26,7 @@ export type RevolvePanelProps = {
   readonly profileSubLabel: string | null;
   readonly canPickProfile: boolean;
   readonly axisLines: readonly SketchAxisLineOption[];
+  readonly axisNodes?: readonly { readonly id: NodeId; readonly name: string }[] | undefined;
   readonly baseAxes: readonly BaseAxisAvailability[];
   readonly hasExistingBody: boolean;
   readonly estimatedVolumeMm3: number | null;
@@ -64,9 +65,38 @@ const ANGLE_MODE_OPTIONS = [
   { value: 'two-sides', label: 'Two sides', testId: 'revolve-mode-two-sides' },
 ] as const;
 
+function AxisNodesRow(props: {
+  readonly axis: RevolveAxis | null;
+  readonly axisNodes: readonly { readonly id: NodeId; readonly name: string }[];
+  readonly onSelectAxis: (axis: RevolveAxis | null) => void;
+}): ReactElement {
+  return (
+    <div className="revolve-axis-row" style={{ marginTop: '4px' }}>
+      {props.axisNodes.map((n) => {
+        const selected = props.axis?.kind === 'axis-node' && props.axis.axisId === n.id;
+        return (
+          <button
+            key={n.id}
+            type="button"
+            className={`revolve-pk${selected ? ' dlg-seg__opt--sel' : ''}`}
+            aria-pressed={selected}
+            data-testid={`revolve-axis-node-${n.id}`}
+            onClick={() => {
+              props.onSelectAxis({ kind: 'axis-node', axisId: n.id });
+            }}
+          >
+            {n.name}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function AxisSection(props: {
   readonly axis: RevolveAxis | null;
   readonly axisLines: readonly SketchAxisLineOption[];
+  readonly axisNodes?: readonly { readonly id: NodeId; readonly name: string }[] | undefined;
   readonly baseAxes: readonly BaseAxisAvailability[];
   readonly onSelectAxis: (axis: RevolveAxis | null) => void;
   readonly onCycleAxisLine: () => void;
@@ -132,6 +162,13 @@ function AxisSection(props: {
           })}
         </div>
       </div>
+      {props.axisNodes && props.axisNodes.length > 0 ? (
+        <AxisNodesRow
+          axis={props.axis}
+          axisNodes={props.axisNodes}
+          onSelectAxis={props.onSelectAxis}
+        />
+      ) : null}
     </>
   );
 }
@@ -408,6 +445,7 @@ export function RevolvePanel(props: RevolvePanelProps): ReactElement {
       <AxisSection
         axis={props.draft.axis}
         axisLines={props.axisLines}
+        axisNodes={props.axisNodes}
         baseAxes={props.baseAxes}
         onSelectAxis={props.onSelectAxis}
         onCycleAxisLine={props.onCycleAxisLine}

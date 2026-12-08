@@ -4,11 +4,12 @@ import type { SketchLayer } from './layers';
 import type { MachineExportSettings } from './machineTypes';
 
 /**
- * Schema 3 adds `ImageNode`; Schema 4 adds `LinearPatternFeature`; Schema 5 (2026-12-08) adds
- * `camera`/`free` `PlaneSource`, `ExtrudeFeature.operation` (`join`/`intersect`), `RevolveOperation`
- * `intersect`, and `MoveFeature.rotationDeg`.
+ * Schema 3 adds `ImageNode`; Schema 4 adds `LinearPatternFeature`; Schema 5 adds `camera`/`free`
+ * `PlaneSource`, `ExtrudeFeature.operation`, `RevolveOperation.intersect`, `MoveFeature.rotationDeg`;
+ * Schema 6 (2026-12-08) adds angled/face-offset construction `PlaneSource`, `PlaneNode.fixedPlacement`,
+ * `AxisNode.source`, `PointNode`, and `RevolveAxis.kind = 'axis-node'`.
  */
-export const CURRENT_SCHEMA_VERSION = 5;
+export const CURRENT_SCHEMA_VERSION = 6;
 
 export type Vec2Mm = {
   readonly x: number;
@@ -29,18 +30,36 @@ export type Vec3 = {
 
 export type BasePlaneName = 'XY' | 'XZ' | 'YZ';
 
+export type FacePlaneSource = {
+  readonly kind: 'face';
+  readonly featureId: NodeId;
+  readonly role: string;
+};
+
+export type PlaneHingeRef =
+  | { readonly kind: 'base-axis'; readonly axis: 'x' | 'y' | 'z' }
+  | { readonly kind: 'axis-node'; readonly axisId: NodeId }
+  | { readonly kind: 'line'; readonly sketchId: NodeId; readonly entityId: NodeId }
+  | { readonly kind: 'edge'; readonly edge: EdgeRef };
+
 export type PlaneSource =
   | { readonly kind: 'base'; readonly plane: BasePlaneName }
   | {
       readonly kind: 'offset';
-      readonly referencePlaneId: NodeId;
+      readonly referencePlaneId?: NodeId | undefined;
+      readonly face?: FacePlaneSource | undefined;
       readonly offsetMm: number;
     }
-  | { readonly kind: 'face'; readonly featureId: NodeId; readonly role: string }
+  | {
+      readonly kind: 'angle';
+      readonly referencePlaneId?: NodeId | undefined;
+      readonly face?: FacePlaneSource | undefined;
+      readonly hinge: PlaneHingeRef;
+      readonly angleDeg: number;
+    }
+  | FacePlaneSource
   | { readonly kind: 'camera' }
   | { readonly kind: 'free' };
-
-export type FacePlaneSource = Extract<PlaneSource, { readonly kind: 'face' }>;
 
 export type HoleType = 'simple' | 'counterbore' | 'countersink';
 
@@ -199,6 +218,7 @@ export type RevolveAxis =
       /** Set when the axis line belongs to another (ghosted) sketch than the profile's. */
       readonly sketchId?: NodeId | undefined;
     }
+  | { readonly kind: 'axis-node'; readonly axisId: NodeId }
   | { readonly kind: 'base'; readonly axis: RevolveBaseAxis };
 
 export type RevolveAngleMode = 'full' | 'one-side' | 'two-sides';
@@ -418,12 +438,33 @@ export type PlaneNode = BaseNode & {
   readonly normal: Vec3;
   readonly xAxis: Vec3;
   readonly source: PlaneSource;
+  readonly fixedPlacement?: boolean | undefined;
 };
+
+export type ConstructionAxisSource =
+  | { readonly kind: 'two-points'; readonly pointA: Vec3Mm; readonly pointB: Vec3Mm }
+  | { readonly kind: 'line'; readonly sketchId: NodeId; readonly entityId: NodeId }
+  | { readonly kind: 'edge'; readonly edge: EdgeRef }
+  | { readonly kind: 'cylinder'; readonly featureId: NodeId; readonly role: string }
+  | { readonly kind: 'plane-intersection'; readonly planeAId: NodeId; readonly planeBId: NodeId };
 
 export type AxisNode = BaseNode & {
   readonly kind: 'axis';
   readonly originMm: Vec3Mm;
   readonly direction: Vec3;
+  readonly source?: ConstructionAxisSource | undefined;
+};
+
+export type ConstructionPointSource =
+  | { readonly kind: 'coordinates'; readonly positionMm: Vec3Mm }
+  | { readonly kind: 'midpoint'; readonly pointA: Vec3Mm; readonly pointB: Vec3Mm }
+  | { readonly kind: 'center'; readonly positionMm: Vec3Mm }
+  | { readonly kind: 'intersection'; readonly planeId: NodeId; readonly axisId: NodeId };
+
+export type PointNode = BaseNode & {
+  readonly kind: 'point';
+  readonly positionMm: Vec3Mm;
+  readonly source?: ConstructionPointSource | undefined;
 };
 
 export type BodyNode = BaseNode & {
@@ -471,6 +512,7 @@ export type DocumentNode =
   | FolderNode
   | PlaneNode
   | AxisNode
+  | PointNode
   | BodyNode
   | SketchNode
   | ImageNode;

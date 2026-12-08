@@ -259,6 +259,42 @@
   opacity: 1;
 }
 
+.outliner-row__active {
+  flex: none;
+  font-size: 10px;
+  font-weight: 700;
+  color: #0d1f20;
+  background: #2ec4c6;
+  border-radius: 6px;
+  padding: 1px 6px;
+  margin-right: 4px;
+}
+
+.outliner-construct-slot {
+  position: relative;
+}
+
+.outliner-construct-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 30;
+  min-width: 132px;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid var(--color-line);
+  background: rgb(27 30 34 / 0.96);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+}
+
+.outliner-construct-menu button {
+  text-align: left;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
 @media (pointer: coarse) {
   .outliner-header button,
   .outliner-toolbar button,

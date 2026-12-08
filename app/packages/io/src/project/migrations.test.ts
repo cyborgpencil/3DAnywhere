@@ -10,7 +10,7 @@ import {
 } from './archive';
 
 /** One golden `.3da` per schema version (`ARCHITECTURE.md` §14, `TESTING.md`). */
-function goldenArchive(version: 1 | 2 | 3 | 4 | 5): Uint8Array {
+function goldenArchive(version: 1 | 2 | 3 | 4 | 5 | 6): Uint8Array {
   const url = new URL(`./golden/schema-${String(version)}.project.json`, import.meta.url);
   return zipSync({ 'project.json': strToU8(readFileSync(url, 'utf8')) });
 }
@@ -93,6 +93,21 @@ describe('project file schema versions (golden per version)', () => {
         rotationDeg: { x: 0, y: 15, z: 0 },
       });
     }
+  });
+
+  it('opens the schema 6 golden file with construction planes, axis, point, and nested component', () => {
+    const opened = unpackProjectArchive(goldenArchive(6));
+    expect(opened.schemaVersion).toBe(6);
+    expect(opened.document.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(opened.document.activeComponentId).toBe('cmp-sub');
+    const plOff = opened.document.nodes['pl-off'];
+    const plAng = opened.document.nodes['pl-ang'];
+    const ax1 = opened.document.nodes['ax-1'];
+    const pt1 = opened.document.nodes['pt-1'];
+    expect(plOff?.kind === 'plane' && plOff.source.kind).toBe('offset');
+    expect(plAng?.kind === 'plane' && plAng.source.kind).toBe('angle');
+    expect(ax1?.kind).toBe('axis');
+    expect(pt1?.kind === 'point' && pt1.positionMm).toEqual({ x: 15, y: 25, z: 10 });
   });
 
   it('refuses a file from a newer schema and an invalid one', () => {

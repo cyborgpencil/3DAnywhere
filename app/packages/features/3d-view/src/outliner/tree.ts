@@ -21,6 +21,8 @@ export type OutlinerRow = {
   readonly canDuplicate: boolean;
   readonly canDelete: boolean;
   readonly canReparent: boolean;
+  readonly isActiveComponent?: boolean | undefined;
+  readonly moveTargets?: readonly { readonly id: NodeId; readonly name: string }[] | undefined;
   readonly constraints: readonly OutlinerConstraintRow[];
   readonly statusTag?: { readonly text: string; readonly tone: 'warn' | 'muted' } | undefined;
   /** `auto-hidden` / `ghosted` for other-mode objects (sketches in Part, bodies in Sketch). */
@@ -68,6 +70,57 @@ function matchesSearch(row: OutlinerRow, query: string): boolean {
   return row.constraints.some((constraint) => constraint.label.toLowerCase().includes(query));
 }
 
+function planeStatusTag(doc: ProjectDocument, node: DocumentNode): OutlinerRow['statusTag'] {
+  if (node.kind !== 'plane' || node.source.kind === 'base') return undefined;
+  if (node.fixedPlacement) return { text: '⚠ Fixed placement', tone: 'warn' };
+  const src = node.source;
+  if (src.kind === 'offset') {
+    const baseName = src.face
+      ? 'selected face'
+      : (doc.nodes[src.referencePlaneId ?? '']?.name.replace(/ Plane$/, '') ?? 'plane');
+    const sign = src.offsetMm >= 0 ? '+' : '';
+    return {
+      text: `offset ${sign}${String(Math.round(src.offsetMm * 100) / 100)} mm · ${baseName}`,
+      tone: 'muted',
+    };
+  }
+  if (src.kind === 'angle') {
+    return { text: `${String(Math.round(src.angleDeg * 10) / 10)}° angle`, tone: 'muted' };
+  }
+  if (src.kind === 'camera') return { text: 'view plane', tone: 'muted' };
+  return undefined;
+}
+
+function isDescendantContainer(
+  doc: ProjectDocument,
+  candidateId: NodeId,
+  ancestorId: NodeId,
+): boolean {
+  let cur: NodeId | null = candidateId;
+  while (cur !== null) {
+    if (cur === ancestorId) return true;
+    cur = doc.nodes[cur]?.parentId ?? null;
+  }
+  return false;
+}
+
+/** Valid container destinations for reparenting `node` without creating cycles. */
+export function listMoveTargetContainers(
+  doc: ProjectDocument,
+  node: DocumentNode,
+): readonly { readonly id: NodeId; readonly name: string }[] {
+  if (node.locked || node.parentId === null) return [];
+  const targets: { readonly id: NodeId; readonly name: string }[] = [];
+  for (const candidate of Object.values(doc.nodes)) {
+    if (!isContainerNode(candidate)) continue;
+    if (candidate.id === node.id || candidate.id === node.parentId) continue;
+    if (!canReparentKind(node.kind, candidate.kind)) continue;
+    if (isDescendantContainer(doc, candidate.id, node.id)) continue;
+    targets.push({ id: candidate.id, name: candidate.name });
+  }
+  return targets;
+}
+
 function walkRows(
   doc: ProjectDocument,
   parentId: NodeId,
@@ -92,7 +145,8 @@ function walkRows(
       ? { text: 'overridden', tone: 'muted' as const }
       : node.kind === 'sketch' && !node.visible && isSketchConsumed(doc, node.id)
         ? { text: 'used · hidden', tone: 'muted' as const }
-        : undefined;
+        : planeStatusTag(doc, node);
+    const canReparent = !node.locked && node.parentId !== null && !isImagesFolder && !isImage;
     rows.push({
       id: node.id,
       name: node.name,
@@ -106,7 +160,11 @@ function walkRows(
       parentId: node.parentId,
       canDuplicate: DUPLICATABLE.has(node.kind) && !node.locked && !isImagesFolder,
       canDelete: canDeleteNode(doc, node),
-      canReparent: !node.locked && node.parentId !== null && !isImagesFolder && !isImage,
+      canReparent,
+      ...(node.kind === 'component'
+        ? { isActiveComponent: node.id === doc.activeComponentId }
+        : {}),
+      ...(canReparent ? { moveTargets: listMoveTargetContainers(doc, node) } : {}),
       constraints: constraintRows(node),
       ...(statusTag ? { statusTag } : {}),
       modeTag: modeViewTag(doc, node.id, view),
@@ -172,7 +230,11 @@ export function canReparentKind(
     return parentKind === 'assembly' || parentKind === 'component';
   }
   return (
-    (kind === 'body' || kind === 'sketch' || kind === 'plane' || kind === 'axis') &&
+    (kind === 'body' ||
+      kind === 'sketch' ||
+      kind === 'plane' ||
+      kind === 'axis' ||
+      kind === 'point') &&
     parentKind === 'component'
   );
 }

@@ -163,6 +163,7 @@ function renderOpenMenuPanel(props: SketchScreenPanelsProps): ReactElement | nul
     return (
       <LazyFeaturesPanel
         {...props.timeline}
+        componentName={props.activeComponentName}
         sketchLayers={props.sketchLayers}
         outlinerOpen={props.outlinerOpen ?? false}
         onToggleOutliner={props.onToggleOutliner}

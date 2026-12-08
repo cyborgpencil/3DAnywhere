@@ -1,6 +1,16 @@
 import type { NodeId } from '../document/ids';
 import { isContainerNode } from '../document/factory';
-import type { ContainerNode, DocumentNode, ProjectDocument } from '../document/types';
+import type {
+  AxisNode,
+  ContainerNode,
+  DocumentNode,
+  PlaneNode,
+  PlaneSource,
+  PointNode,
+  ProjectDocument,
+  Vec3,
+  Vec3Mm,
+} from '../document/types';
 import { DEFAULT_PRECISION_BY_UNIT, type DisplayUnit } from '../units/units';
 import { createCommand } from './createCommand';
 import { castDraft, type Draft } from './immer';
@@ -224,7 +234,11 @@ function assertCanReparent(
   const componentOk =
     kind === 'component' && (parentKind === 'assembly' || parentKind === 'component');
   const leafOk =
-    (kind === 'body' || kind === 'sketch' || kind === 'plane' || kind === 'axis') &&
+    (kind === 'body' ||
+      kind === 'sketch' ||
+      kind === 'plane' ||
+      kind === 'axis' ||
+      kind === 'point') &&
     parentKind === 'component';
   if (!folderOk && !componentOk && !leafOk) {
     throw new Error(`Cannot move a ${kind} under a ${parentKind}.`);
@@ -254,4 +268,44 @@ export function reparentNodeCommand(
     next.splice(index, 0, nodeId);
     newParent.childIds = next;
   });
+}
+
+export type PlaneUpdatePatch = {
+  readonly name?: string | undefined;
+  readonly originMm?: Vec3Mm | undefined;
+  readonly normal?: Vec3 | undefined;
+  readonly xAxis?: Vec3 | undefined;
+  readonly source?: PlaneSource | undefined;
+  readonly fixedPlacement?: boolean | undefined;
+};
+
+/** Updates an existing construction plane's pose, source, or warning state in one undo step. */
+export function updatePlaneCommand(planeId: NodeId, patch: PlaneUpdatePatch): Command {
+  return createCommand('tree.updatePlane', 'Update plane', (draft) => {
+    const node = draft.nodes[planeId];
+    if (node?.kind !== 'plane') {
+      throw new Error(`Plane "${planeId}" does not exist.`);
+    }
+    if (patch.name !== undefined) node.name = patch.name;
+    if (patch.originMm !== undefined) node.originMm = { ...patch.originMm };
+    if (patch.normal !== undefined) node.normal = { ...patch.normal };
+    if (patch.xAxis !== undefined) node.xAxis = { ...patch.xAxis };
+    if (patch.source !== undefined) node.source = castDraft(patch.source);
+    if (patch.fixedPlacement !== undefined) node.fixedPlacement = patch.fixedPlacement;
+  });
+}
+
+/** Adds a construction plane under a parent container. */
+export function addPlaneCommand(node: PlaneNode): Command {
+  return addNodeCommand(node);
+}
+
+/** Adds a construction axis under a parent container. */
+export function addAxisCommand(node: AxisNode): Command {
+  return addNodeCommand(node);
+}
+
+/** Adds a construction point under a parent container. */
+export function addPointCommand(node: PointNode): Command {
+  return addNodeCommand(node);
 }

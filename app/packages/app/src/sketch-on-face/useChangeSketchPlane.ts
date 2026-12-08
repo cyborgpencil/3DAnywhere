@@ -43,6 +43,21 @@ export type ChangeSketchPlaneDeps = {
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
 };
 
+function listNewSketchPlanes(doc: ProjectDocument): readonly PlaneChoiceOption[] {
+  const out: PlaneChoiceOption[] = [];
+  for (const node of Object.values(doc.nodes)) {
+    if (
+      node.kind !== 'plane' ||
+      node.source.kind === 'base' ||
+      node.parentId !== doc.activeComponentId
+    ) {
+      continue;
+    }
+    out.push({ id: node.id, name: node.name });
+  }
+  return out;
+}
+
 function listExistingPlanesForSketch(
   doc: ProjectDocument,
   sketchId: NodeId | null,
@@ -249,8 +264,13 @@ export function useChangeSketchPlane(deps: ChangeSketchPlaneDeps) {
 
   const selectedFaceOption = useChangePlaneSelectedFace(doc, changePlaneOpen, selectedFaceEval);
   const existingPlanes = useMemo(
-    () => (changePlaneOpen ? listExistingPlanesForSketch(doc, doc.activeSketchId) : []),
-    [changePlaneOpen, doc],
+    () =>
+      changePlaneOpen
+        ? listExistingPlanesForSketch(doc, doc.activeSketchId)
+        : openMenu === 'new-sketch'
+          ? listNewSketchPlanes(doc)
+          : [],
+    [changePlaneOpen, doc, openMenu],
   );
   const changePlaneHint = changePlaneOpen
     ? (blockedHint ?? 'Change plane \u00b7 pick a face or choose a plane')

@@ -7,13 +7,15 @@ type Migration = (document: ProjectDocument) => ProjectDocument;
  * One migration per schema version (`ARCHITECTURE.md` §14): the key is the version a file was
  * saved with, the function lifts it one version up. Schema 2 adds the workspace section beside
  * the document; schema 3 adds optional `ImageNode` entries; schema 4 adds `LinearPatternFeature`;
- * schema 5 adds `camera`/`free` plane sources, Extrude/Revolve `intersect`, and `MoveFeature.rotationDeg`.
+ * schema 5 adds `camera`/`free` plane sources, Extrude/Revolve `intersect`, and `MoveFeature.rotationDeg`;
+ * schema 6 adds angled/face-offset construction `PlaneSource`, `AxisNode.source`, `PointNode`, and `axis-node` Revolve.
  */
 const MIGRATIONS: Readonly<Record<number, Migration>> = {
   1: (document) => ({ ...document, schemaVersion: 2 }),
   2: (document) => ({ ...document, schemaVersion: 3 }),
   3: (document) => ({ ...document, schemaVersion: 4 }),
   4: (document) => ({ ...document, schemaVersion: 5 }),
+  5: (document) => ({ ...document, schemaVersion: 6 }),
 };
 
 /** True when a stored or opened document is older than this app's schema. */

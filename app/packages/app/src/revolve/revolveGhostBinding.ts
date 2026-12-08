@@ -40,7 +40,7 @@ type ModuleSubset = Pick<RevolveFeatureModule, 'validateRevolveDraft' | 'pickDef
  */
 function carriedAxis(draft: RevolveDraft, newSketchId: NodeId): RevolveAxis | null {
   const axis = draft.axis;
-  if (axis === null || axis.kind === 'base') return axis;
+  if (axis === null || axis.kind === 'base' || axis.kind === 'axis-node') return axis;
   const owner = axis.sketchId ?? draft.sketchId;
   if (owner === null) return null;
   return owner === newSketchId

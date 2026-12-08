@@ -1,0 +1,93 @@
+.construct-panel {
+  position: fixed;
+  left: 84px;
+  top: 56px;
+  z-index: 26;
+  width: 268px;
+}
+
+.construct-panel__hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.construct-panel__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.construct-select,
+.construct-input {
+  min-width: 120px;
+  max-width: 150px;
+  min-height: 28px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--color-line);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  outline: none;
+}
+
+.construct-input--num {
+  width: 78px;
+  min-width: 68px;
+  text-align: right;
+  font-weight: 600;
+}
+
+.construct-input:focus-visible,
+.construct-select:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.construct-xyz {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin: 4px 0 6px;
+}
+
+.construct-xyz label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 10.5px;
+  color: var(--color-text-muted);
+}
+
+.construct-xyz input {
+  width: 100%;
+  min-width: 0;
+}
+
+.construct-note {
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--color-text-muted);
+}
+
+.construct-warn {
+  margin: 6px 0 0;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(245, 159, 0, 0.5);
+  background: rgba(245, 159, 0, 0.12);
+  color: #ffd43b;
+  font-size: 11px;
+}
+
+@media (max-width: 999px) {
+  .construct-panel {
+    left: 16px;
+    top: 56px;
+  }
+}

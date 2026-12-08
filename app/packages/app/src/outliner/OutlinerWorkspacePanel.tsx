@@ -9,10 +9,12 @@ import {
 import { removeImageCommand, type NodeId, type ProjectDocument } from '@3da/core';
 import { OutlinerPanel, getFoldCreaseZone, type OutlinerRow } from '@3da/ui';
 import {
+  addComponent,
   buildOutlinerRows,
   setActiveComponentCommand,
   setActiveSketchCommand,
 } from '../../../features/3d-view/src/outliner';
+import { NewComponentCard } from './NewComponentCard';
 import { getImageEntriesSnapshot, subscribeImages } from '../images/imageRegistry';
 import {
   triggerGoToImage,
@@ -42,6 +44,10 @@ export type OutlinerWorkspacePanelProps = {
   readonly renameValue: string;
   readonly onBodyPick?: ((featureId: NodeId) => void) | undefined;
   readonly onEditSketch?: ((sketchId: NodeId) => void) | undefined;
+  readonly onOpenAddPlane?: (() => void) | undefined;
+  readonly onOpenAddAxis?: (() => void) | undefined;
+  readonly onOpenAddPoint?: (() => void) | undefined;
+  readonly showToast?: ((text: string, tone?: 'success' | 'warn') => void) | undefined;
   readonly setSelectedId: (id: NodeId | null) => void;
   readonly setSearch: (value: string) => void;
   readonly setDocked: (value: boolean | ((current: boolean) => boolean)) => void;
@@ -145,7 +151,10 @@ function useOutlinerImageFeature(): ProjectImagesFeatureModule | null {
   return imagesMod;
 }
 
-function buildWorkspaceOutlinerActions(props: OutlinerWorkspacePanelProps) {
+function buildWorkspaceOutlinerActions(
+  props: OutlinerWorkspacePanelProps,
+  onOpenNewComponent: (parentId: NodeId) => void,
+) {
   return buildOutlinerActions({
     runtime: props.runtime,
     selectedId: props.selectedId,
@@ -160,6 +169,11 @@ function buildWorkspaceOutlinerActions(props: OutlinerWorkspacePanelProps) {
     selectNode: (rt, id) => {
       selectNode(rt, id, props.onBodyPick);
     },
+    onOpenNewComponent,
+    onOpenAddPlane: props.onOpenAddPlane,
+    onOpenAddAxis: props.onOpenAddAxis,
+    onOpenAddPoint: props.onOpenAddPoint,
+    showToast: props.showToast,
     onHeaderPointerDown: bindHeaderDrag(
       props.runtime,
       props.docked,
@@ -172,12 +186,63 @@ function buildWorkspaceOutlinerActions(props: OutlinerWorkspacePanelProps) {
   });
 }
 
+function OutlinerExtraDialogs(props: {
+  readonly doc: ProjectDocument;
+  readonly runtime: AppRuntime;
+  readonly selectedId: NodeId | null;
+  readonly setSelectedId: (id: NodeId | null) => void;
+  readonly newCompParentId: NodeId | null;
+  readonly setNewCompParentId: (id: NodeId | null) => void;
+  readonly imagesMod: ProjectImagesFeatureModule | null;
+  readonly removeImageId: NodeId | null;
+  readonly setRemoveImageId: (id: NodeId | null) => void;
+}): ReactElement {
+  const removingNode = props.removeImageId ? props.doc.nodes[props.removeImageId] : undefined;
+  return (
+    <>
+      {props.newCompParentId !== null ? (
+        <NewComponentCard
+          doc={props.doc}
+          initialParentId={props.newCompParentId}
+          onCancel={() => {
+            props.setNewCompParentId(null);
+          }}
+          onCreate={({ name, parentId, activate }) => {
+            const id = addComponent(props.runtime.store, props.selectedId, props.runtime.nextId, {
+              name,
+              parentId,
+              activate,
+            });
+            props.setSelectedId(id);
+            props.setNewCompParentId(null);
+          }}
+        />
+      ) : null}
+      {props.imagesMod && removingNode?.kind === 'image' ? (
+        <props.imagesMod.RemoveImageDialog
+          visible
+          imageName={removingNode.name}
+          onConfirm={() => {
+            props.runtime.store.dispatch(removeImageCommand(removingNode.id));
+            if (props.selectedId === removingNode.id) props.setSelectedId(null);
+            props.setRemoveImageId(null);
+          }}
+          onCancel={() => {
+            props.setRemoveImageId(null);
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
 /** Lazy-loaded Outliner panel wired to document tree rows and actions. */
 export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): ReactElement {
   const modeView = useModeView(props.runtime);
   const imageEntries = useSyncExternalStore(subscribeImages, getImageEntriesSnapshot);
   const imagesMod = useOutlinerImageFeature();
   const [removeImageId, setRemoveImageId] = useState<NodeId | null>(null);
+  const [newCompParentId, setNewCompParentId] = useState<NodeId | null>(null);
   const baseRows = useMemo(
     () => buildOutlinerRows(props.doc, props.search, modeView) as readonly OutlinerRow[],
     [props.doc, props.search, modeView],
@@ -208,8 +273,7 @@ export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): Reac
     );
   }, [baseRows, imagesMod, props.doc, props.search, imageEntries, setRenamingId, setRenameValue]);
 
-  const actions = buildWorkspaceOutlinerActions(props);
-  const removingNode = removeImageId ? props.doc.nodes[removeImageId] : undefined;
+  const actions = buildWorkspaceOutlinerActions(props, setNewCompParentId);
   return (
     <>
       <OutlinerPanel
@@ -226,20 +290,17 @@ export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): Reac
         onEditSketch={props.onEditSketch}
         {...actions}
       />
-      {imagesMod && removingNode?.kind === 'image' ? (
-        <imagesMod.RemoveImageDialog
-          visible
-          imageName={removingNode.name}
-          onConfirm={() => {
-            props.runtime.store.dispatch(removeImageCommand(removingNode.id));
-            if (props.selectedId === removingNode.id) props.setSelectedId(null);
-            setRemoveImageId(null);
-          }}
-          onCancel={() => {
-            setRemoveImageId(null);
-          }}
-        />
-      ) : null}
+      <OutlinerExtraDialogs
+        doc={props.doc}
+        runtime={props.runtime}
+        selectedId={props.selectedId}
+        setSelectedId={props.setSelectedId}
+        newCompParentId={newCompParentId}
+        setNewCompParentId={setNewCompParentId}
+        imagesMod={imagesMod}
+        removeImageId={removeImageId}
+        setRemoveImageId={setRemoveImageId}
+      />
     </>
   );
 }

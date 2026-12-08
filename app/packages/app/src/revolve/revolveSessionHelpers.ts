@@ -40,12 +40,14 @@ export function revolveToolPreviewTone(
 
 function sameAxis(a: RevolveAxis | null, b: RevolveAxis): boolean {
   if (!a || a.kind !== b.kind) return false;
-  return a.kind === 'base' && b.kind === 'base'
-    ? a.axis === b.axis
-    : a.kind === 'line' &&
-        b.kind === 'line' &&
-        a.entityId === b.entityId &&
-        (a.sketchId ?? null) === (b.sketchId ?? null);
+  if (a.kind === 'base' && b.kind === 'base') return a.axis === b.axis;
+  if (a.kind === 'axis-node' && b.kind === 'axis-node') return a.axisId === b.axisId;
+  return (
+    a.kind === 'line' &&
+    b.kind === 'line' &&
+    a.entityId === b.entityId &&
+    (a.sketchId ?? null) === (b.sketchId ?? null)
+  );
 }
 
 function sameIdList(a: readonly NodeId[], b: readonly NodeId[] | undefined): boolean {

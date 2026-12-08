@@ -131,8 +131,8 @@ function buildSketch(group: Object3D, input: WorldSceneInput): void {
       group,
       seg.start,
       seg.end,
-      seg.preview ? PREVIEW : SKETCH,
-      Boolean(seg.preview),
+      seg.color ?? (seg.preview ? PREVIEW : SKETCH),
+      Boolean(seg.preview || seg.dashed),
       Boolean(seg.ghost),
       seg.emphasis,
     );
@@ -150,7 +150,7 @@ function buildSketch(group: Object3D, input: WorldSceneInput): void {
   for (const pt of input.points) {
     const sph = new Mesh(
       new SphereGeometry(pt.selected ? 1.2 : 0.8, 8, 8),
-      new MeshBasicMaterial({ color: pt.selected ? PREVIEW : SKETCH }),
+      new MeshBasicMaterial({ color: pt.color ?? (pt.selected ? PREVIEW : SKETCH) }),
     );
     sph.position.set(pt.position.x, pt.position.y, pt.position.z);
     group.add(sph);

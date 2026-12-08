@@ -1,0 +1,120 @@
+{
+  "format": "3da",
+  "schemaVersion": 6,
+  "appVersion": "0.6.0",
+  "savedAt": 1765160000000,
+  "document": {
+    "schemaVersion": 6,
+    "id": "golden-doc-6",
+    "name": "Golden Schema 6",
+    "units": {
+      "displayUnit": "mm",
+      "precision": 0.01
+    },
+    "rootAssemblyId": "asm",
+    "activeComponentId": "cmp-sub",
+    "activeSketchId": null,
+    "nodes": {
+      "asm": {
+        "id": "asm",
+        "name": "Assembly 1",
+        "parentId": null,
+        "visible": true,
+        "locked": false,
+        "kind": "assembly",
+        "childIds": ["cmp"]
+      },
+      "cmp": {
+        "id": "cmp",
+        "name": "Component 1",
+        "parentId": "asm",
+        "visible": true,
+        "locked": false,
+        "kind": "component",
+        "childIds": ["pl-xy", "pl-off", "pl-ang", "ax-1", "pt-1", "cmp-sub"],
+        "features": [],
+        "rollback": { "mode": "end" }
+      },
+      "cmp-sub": {
+        "id": "cmp-sub",
+        "name": "Mount Plate",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": false,
+        "kind": "component",
+        "childIds": [],
+        "features": [],
+        "rollback": { "mode": "end" }
+      },
+      "pl-xy": {
+        "id": "pl-xy",
+        "name": "XY Plane",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": true,
+        "kind": "plane",
+        "originMm": { "x": 0, "y": 0, "z": 0 },
+        "normal": { "x": 0, "y": 0, "z": 1 },
+        "xAxis": { "x": 1, "y": 0, "z": 0 },
+        "source": { "kind": "base", "plane": "XY" }
+      },
+      "pl-off": {
+        "id": "pl-off",
+        "name": "Plane 1",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": false,
+        "kind": "plane",
+        "originMm": { "x": 0, "y": 0, "z": 20 },
+        "normal": { "x": 0, "y": 0, "z": 1 },
+        "xAxis": { "x": 1, "y": 0, "z": 0 },
+        "source": { "kind": "offset", "referencePlaneId": "pl-xy", "offsetMm": 20 }
+      },
+      "pl-ang": {
+        "id": "pl-ang",
+        "name": "Plane 2",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": false,
+        "kind": "plane",
+        "originMm": { "x": 0, "y": 0, "z": 0 },
+        "normal": { "x": 0, "y": -0.70711, "z": 0.70711 },
+        "xAxis": { "x": 1, "y": 0, "z": 0 },
+        "source": {
+          "kind": "angle",
+          "referencePlaneId": "pl-xy",
+          "hinge": { "kind": "base-axis", "axis": "x" },
+          "angleDeg": 45
+        }
+      },
+      "ax-1": {
+        "id": "ax-1",
+        "name": "Axis 1",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": false,
+        "kind": "axis",
+        "originMm": { "x": 0, "y": 0, "z": 0 },
+        "direction": { "x": 1, "y": 0, "z": 0 },
+        "source": {
+          "kind": "two-points",
+          "pointA": { "x": 0, "y": 0, "z": 0 },
+          "pointB": { "x": 40, "y": 0, "z": 0 }
+        }
+      },
+      "pt-1": {
+        "id": "pt-1",
+        "name": "Point 1",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": false,
+        "kind": "point",
+        "positionMm": { "x": 15, "y": 25, "z": 10 },
+        "source": {
+          "kind": "coordinates",
+          "positionMm": { "x": 15, "y": 25, "z": 10 }
+        }
+      }
+    }
+  }
+}

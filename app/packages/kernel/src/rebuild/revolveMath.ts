@@ -176,6 +176,9 @@ function resolveRawAxis(
     };
     return { origin3D: { x: 0, y: 0, z: 0 }, dir3D: dirs[feature.axis.axis] };
   }
+  if (feature.axis.kind !== 'line') {
+    throw new KernelError('not-found', 'Revolve construction axis was not resolved.', feature.id);
+  }
   const line = profile.axisLinesMm?.[feature.axis.entityId];
   if (!line) {
     throw new KernelError(

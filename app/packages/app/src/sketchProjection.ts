@@ -16,6 +16,7 @@ import {
   projectScreenToPlane,
   type PlaneFrame,
 } from '../../features/view-cube/src/index';
+import { resolveConstructionPlane } from '../../features/add-plane/src/index';
 import { resolveFacePlane, type BuiltFaceResults } from '../../features/sketch-on-face/src/index';
 
 export const CANVAS_PX_PER_MM = 4;
@@ -44,6 +45,16 @@ export function resolvePlaneNodeFrame(
         xAxis: resolved.xAxis,
       });
     }
+  }
+  if (node.source.kind === 'offset' || node.source.kind === 'angle') {
+    const faceResults = built ?? activeBuiltResults;
+    const resolved = resolveConstructionPlane(doc, node, (face) => {
+      const r = resolveFacePlane(doc, faceResults, face);
+      return r
+        ? planeFrameFromNode({ originMm: r.originMm, normal: r.normal, xAxis: r.xAxis })
+        : null;
+    });
+    return resolved.frame;
   }
   return planeFrameFromNode(node);
 }

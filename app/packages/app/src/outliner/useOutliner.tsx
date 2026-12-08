@@ -20,11 +20,19 @@ export type OutlinerWorkspace = {
   }) => void;
 };
 
+export type OutlinerActionsExtra = {
+  readonly onOpenAddPlane?: (() => void) | undefined;
+  readonly onOpenAddAxis?: (() => void) | undefined;
+  readonly onOpenAddPoint?: (() => void) | undefined;
+  readonly showToast?: ((text: string, tone?: 'success' | 'warn') => void) | undefined;
+};
+
 /** Owns Outliner open/dock state and renders the lazy-loaded Outliner panel when open. */
 export function useOutliner(
   runtime: AppRuntime,
   onBodyPick?: (featureId: NodeId) => void,
   onEditSketch?: (sketchId: NodeId) => void,
+  extra?: OutlinerActionsExtra,
 ): OutlinerWorkspace {
   const doc = useSyncExternalStore(runtime.store.subscribe, runtime.store.getDocument);
   const [open, setOpen] = useState(false);
@@ -55,6 +63,10 @@ export function useOutliner(
       renameValue={renameValue}
       onBodyPick={onBodyPick}
       onEditSketch={onEditSketch}
+      onOpenAddPlane={extra?.onOpenAddPlane}
+      onOpenAddAxis={extra?.onOpenAddAxis}
+      onOpenAddPoint={extra?.onOpenAddPoint}
+      showToast={extra?.showToast}
       setSelectedId={setSelectedId}
       setSearch={setSearch}
       setDocked={setDocked}

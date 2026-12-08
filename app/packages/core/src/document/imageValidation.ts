@@ -36,6 +36,18 @@ function isFiniteVec3(value: unknown): value is Vec3 {
   );
 }
 
+function isValidFaceSource(face: unknown): boolean {
+  if (typeof face !== 'object' || face === null) return false;
+  const f = face as Record<string, unknown>;
+  return (
+    f.kind === 'face' &&
+    typeof f.featureId === 'string' &&
+    f.featureId.length > 0 &&
+    typeof f.role === 'string' &&
+    f.role.length > 0
+  );
+}
+
 function isValidPlaneSource(source: unknown): source is PlaneSource {
   if (typeof source !== 'object' || source === null) return false;
   const s = source as Record<string, unknown>;
@@ -43,20 +55,19 @@ function isValidPlaneSource(source: unknown): source is PlaneSource {
     return s.plane === 'XY' || s.plane === 'XZ' || s.plane === 'YZ';
   }
   if (s.kind === 'offset') {
-    return (
-      typeof s.referencePlaneId === 'string' &&
-      s.referencePlaneId.length > 0 &&
-      typeof s.offsetMm === 'number' &&
-      Number.isFinite(s.offsetMm)
-    );
+    const hasRef =
+      (typeof s.referencePlaneId === 'string' && s.referencePlaneId.length > 0) ||
+      isValidFaceSource(s.face);
+    return hasRef && typeof s.offsetMm === 'number' && Number.isFinite(s.offsetMm);
+  }
+  if (s.kind === 'angle') {
+    const hasRef =
+      (typeof s.referencePlaneId === 'string' && s.referencePlaneId.length > 0) ||
+      isValidFaceSource(s.face);
+    return hasRef && typeof s.angleDeg === 'number' && Number.isFinite(s.angleDeg);
   }
   if (s.kind === 'face') {
-    return (
-      typeof s.featureId === 'string' &&
-      s.featureId.length > 0 &&
-      typeof s.role === 'string' &&
-      s.role.length > 0
-    );
+    return isValidFaceSource(s);
   }
   return s.kind === 'camera' || s.kind === 'free';
 }

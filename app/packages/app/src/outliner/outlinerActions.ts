@@ -1,9 +1,8 @@
-import { ensureImagesFolderCommand, type NodeId } from '@3da/core';
+import { ensureImagesFolderCommand, type NodeId, type ProjectDocument } from '@3da/core';
 import type { OutlinerPanelProps } from '@3da/ui';
 import { SYNTHETIC_IMAGES_FOLDER_ID } from '../images/projectImagesFeature';
 import type { AppRuntime } from '../runtime';
 import {
-  addComponent,
   addFolder,
   deleteSketchConstraintCommand,
   duplicateNodeCommand,
@@ -11,6 +10,8 @@ import {
   moveNode,
   removeNodeCommand,
   renameNodeCommand,
+  reparentNodeCommand,
+  setActiveComponentCommand,
   setNodeLockedCommand,
   setNodeVisibilityCommand,
   showAllNodes,
@@ -29,6 +30,11 @@ export type OutlinerActionState = {
   readonly setOpen: (value: boolean) => void;
   readonly setDocked: (value: boolean | ((current: boolean) => boolean)) => void;
   readonly selectNode: (runtime: AppRuntime, id: NodeId) => void;
+  readonly onOpenNewComponent: (parentId: NodeId) => void;
+  readonly onOpenAddPlane?: (() => void) | undefined;
+  readonly onOpenAddAxis?: (() => void) | undefined;
+  readonly onOpenAddPoint?: (() => void) | undefined;
+  readonly showToast?: ((text: string, tone?: 'success' | 'warn') => void) | undefined;
   readonly onHeaderPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void;
 };
 
@@ -67,11 +73,60 @@ type OutlinerActions = Pick<
   | 'onDeleteConstraint'
   | 'onAddFolder'
   | 'onAddComponent'
+  | 'onOpenNewComponent'
+  | 'onActivateComponent'
+  | 'onReparent'
+  | 'onOpenAddPlane'
+  | 'onOpenAddAxis'
+  | 'onOpenAddPoint'
   | 'onShowAll'
   | 'onClose'
   | 'onToggleDock'
   | 'onHeaderPointerDown'
 >;
+
+function defaultComponentParent(doc: ProjectDocument, selectedId: NodeId | null): NodeId {
+  const sel = selectedId !== null ? doc.nodes[selectedId] : undefined;
+  const defaultParent =
+    sel?.kind === 'assembly' || sel?.kind === 'component'
+      ? sel.id
+      : (sel?.parentId ?? doc.rootAssemblyId);
+  return doc.nodes[defaultParent]?.kind === 'assembly' ||
+    doc.nodes[defaultParent]?.kind === 'component'
+    ? defaultParent
+    : doc.rootAssemblyId;
+}
+
+function buildNodeEditActions(state: OutlinerActionState) {
+  const { runtime } = state;
+  return {
+    onToggleMenu: state.setMenuId,
+    onIsolate: (id: NodeId) => {
+      isolateNode(runtime.store, id);
+    },
+    onStartRename: (id: NodeId, name: string) => {
+      state.setRenamingId(id);
+      state.setRenameValue(name);
+    },
+    onRenameValue: state.setRenameValue,
+    onCommitRename: () => {
+      commitRename(state);
+    },
+    onDuplicate: (id: NodeId) => {
+      runtime.store.dispatch(duplicateNodeCommand(id, runtime.nextId));
+    },
+    onDelete: (id: NodeId) => {
+      runtime.store.dispatch(removeNodeCommand(id));
+      state.setSelectedId(null);
+    },
+    onMove: (id: NodeId, direction: 1 | -1) => {
+      moveNode(runtime.store, id, direction);
+    },
+    onDeleteConstraint: (sketchId: NodeId, constraintId: string) => {
+      runtime.store.dispatch(deleteSketchConstraintCommand(sketchId, constraintId));
+    },
+  };
+}
 
 /** Builds OutlinerPanel callbacks from session state and the document store. */
 export function buildOutlinerActions(state: OutlinerActionState): OutlinerActions {
@@ -96,37 +151,29 @@ export function buildOutlinerActions(state: OutlinerActionState): OutlinerAction
         runtime.store.dispatch(setNodeLockedCommand(nodeId, value));
       });
     },
-    onToggleMenu: state.setMenuId,
-    onIsolate: (id) => {
-      isolateNode(runtime.store, id);
-    },
-    onStartRename: (id, name) => {
-      state.setRenamingId(id);
-      state.setRenameValue(name);
-    },
-    onRenameValue: state.setRenameValue,
-    onCommitRename: () => {
-      commitRename(state);
-    },
-    onDuplicate: (id) => {
-      runtime.store.dispatch(duplicateNodeCommand(id, runtime.nextId));
-    },
-    onDelete: (id) => {
-      runtime.store.dispatch(removeNodeCommand(id));
-      state.setSelectedId(null);
-    },
-    onMove: (id, direction) => {
-      moveNode(runtime.store, id, direction);
-    },
-    onDeleteConstraint: (sketchId, constraintId) => {
-      runtime.store.dispatch(deleteSketchConstraintCommand(sketchId, constraintId));
-    },
+    ...buildNodeEditActions(state),
     onAddFolder: () => {
       state.setSelectedId(addFolder(runtime.store, state.selectedId, runtime.nextId));
     },
     onAddComponent: () => {
-      state.setSelectedId(addComponent(runtime.store, state.selectedId, runtime.nextId));
+      state.onOpenNewComponent(
+        defaultComponentParent(runtime.store.getDocument(), state.selectedId),
+      );
     },
+    onOpenNewComponent: state.onOpenNewComponent,
+    onActivateComponent: (componentId) => {
+      runtime.store.dispatch(setActiveComponentCommand(componentId));
+    },
+    onReparent: (nodeId, newParentId) => {
+      try {
+        runtime.store.dispatch(reparentNodeCommand(nodeId, newParentId));
+      } catch (err) {
+        state.showToast?.(err instanceof Error ? err.message : 'Cannot move item there', 'warn');
+      }
+    },
+    onOpenAddPlane: state.onOpenAddPlane,
+    onOpenAddAxis: state.onOpenAddAxis,
+    onOpenAddPoint: state.onOpenAddPoint,
     onShowAll: () => {
       showAllNodes(runtime.store);
     },

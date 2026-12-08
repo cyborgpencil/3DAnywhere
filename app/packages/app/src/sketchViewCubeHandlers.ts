@@ -110,6 +110,16 @@ export function createSketchOnBasePlane(runtime: AppRuntime, plane: BasePlaneNam
   lookAtActiveSketch(runtime);
 }
 
+/** Creates a sketch directly on an existing `PlaneNode` (`plane-03-in-outliner-and-sketch`) and looks at it. */
+export function createSketchOnPlaneNode(runtime: AppRuntime, planeId: NodeId): void {
+  const plane = runtime.store.getDocument().nodes[planeId];
+  if (plane?.kind !== 'plane') return;
+  const id = runtime.nextId();
+  runtime.store.dispatch(createSketchCommand({ id, planeId }));
+  runtime.setLockedFace(null);
+  lookAtActiveSketch(runtime);
+}
+
 /** Creates a sketch attached to a resolved planar solid face and looks at it. */
 export function createSketchOnFace(
   runtime: AppRuntime,

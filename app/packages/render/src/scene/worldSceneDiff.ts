@@ -21,6 +21,8 @@ export type WorldSceneInput = {
     readonly start: Vec3;
     readonly end: Vec3;
     readonly preview?: boolean | undefined;
+    readonly dashed?: boolean | undefined;
+    readonly color?: number | undefined;
     readonly ghost?: boolean | undefined;
     readonly emphasis?: 'hover' | 'selected' | undefined;
   }[];
@@ -31,7 +33,11 @@ export type WorldSceneInput = {
     readonly ghost?: boolean | undefined;
     readonly emphasis?: 'hover' | 'selected' | undefined;
   }[];
-  readonly points: readonly { readonly position: Vec3; readonly selected?: boolean | undefined }[];
+  readonly points: readonly {
+    readonly position: Vec3;
+    readonly selected?: boolean | undefined;
+    readonly color?: number | undefined;
+  }[];
   readonly solids?: readonly WorldSolidMesh[] | undefined;
   readonly images?: readonly WorldImageQuad[] | undefined;
   readonly toolPreview?: ToolPreviewSpec | null | undefined;
@@ -125,6 +131,8 @@ function sketchEq(a: WorldSceneInput, b: WorldSceneInput): boolean {
         vecEq(x.start, y.start) &&
         vecEq(x.end, y.end) &&
         Boolean(x.preview) === Boolean(y.preview) &&
+        Boolean(x.dashed) === Boolean(y.dashed) &&
+        x.color === y.color &&
         Boolean(x.ghost) === Boolean(y.ghost) &&
         x.emphasis === y.emphasis,
     ) &&
@@ -141,7 +149,10 @@ function sketchEq(a: WorldSceneInput, b: WorldSceneInput): boolean {
     listEq(
       a.points,
       b.points,
-      (x, y) => vecEq(x.position, y.position) && Boolean(x.selected) === Boolean(y.selected),
+      (x, y) =>
+        vecEq(x.position, y.position) &&
+        Boolean(x.selected) === Boolean(y.selected) &&
+        x.color === y.color,
     )
   );
 }

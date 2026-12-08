@@ -1,0 +1,92 @@
+import type { NodeId } from '@3da/core';
+import type { OpenMenuKind } from '@3da/ui';
+import { collectVisibleConstructionVisuals } from './construct/constructHelpers';
+import type { useConstructSession } from './construct/useConstructSession';
+import type { ModelWorkspace } from './model/useModelWorkspace';
+import type { MoveSession } from './move/useMoveSession';
+import type { useOutliner } from './outliner/useOutliner';
+import type { AppRuntime } from './runtime';
+import type { useSketchOnFace } from './sketch-on-face/useSketchOnFace';
+import type { useRuntimeSubscriptions, useToastNotifier } from './sketchControllerHelpers';
+import type { railCallbacksFor } from './sketchControllerWiring';
+import { faceRailArgs } from './sketchControllerWiring';
+import { createSketchOnPlaneNode } from './sketchViewCubeHandlers';
+import { useRailAndViewChrome } from './useRailAndViewChrome';
+
+function constructChromeProps(
+  runtime: AppRuntime,
+  rt: ReturnType<typeof useRuntimeSubscriptions>,
+  modelUi: ModelWorkspace,
+  setOpenMenu: (fn: OpenMenuKind | ((c: OpenMenuKind) => OpenMenuKind)) => void,
+  construct?: ReturnType<typeof useConstructSession>,
+) {
+  return {
+    onCreateSketchOnPlaneNode: (planeId: NodeId) => {
+      createSketchOnPlaneNode(runtime, planeId);
+      setOpenMenu('none');
+    },
+    onOpenAddPlane: construct
+      ? () => {
+          setOpenMenu('none');
+          construct.openAddPlane();
+        }
+      : undefined,
+    constructOpen: construct?.open,
+    constructPreviewPlanes: construct?.previewPlanes,
+    constructVisuals: collectVisibleConstructionVisuals(rt.doc, modelUi.lastRebuild ?? null),
+  };
+}
+
+export function useRailChromeFor(
+  deps: {
+    readonly runtime: AppRuntime;
+    readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
+    readonly showToast: ReturnType<typeof useToastNotifier>['showToast'];
+    readonly ui: {
+      readonly openMenu: OpenMenuKind;
+      readonly setOpenMenu: (fn: OpenMenuKind | ((c: OpenMenuKind) => OpenMenuKind)) => void;
+      readonly setButtonHint: (hint: string | null) => void;
+    };
+    readonly modelUi: ModelWorkspace;
+    readonly outliner: ReturnType<typeof useOutliner>;
+    readonly uiMode: 'sketch' | 'part';
+    readonly sketchOnFace: ReturnType<typeof useSketchOnFace>;
+    readonly movePreview: MoveSession['preview'];
+    readonly construct?: ReturnType<typeof useConstructSession> | undefined;
+    readonly showLockedViewGrid?: boolean | undefined;
+  },
+  railCallbacks: ReturnType<typeof railCallbacksFor>,
+) {
+  const { runtime, rt, ui, modelUi, outliner, uiMode } = deps;
+  const activeFeatureSketchIds = [modelUi.draft?.sketchId, modelUi.revolveDraft?.sketchId].filter(
+    (id): id is string => Boolean(id),
+  );
+  const showGrid =
+    rt.lockedFace !== null && Boolean(deps.showLockedViewGrid) && rt.snapSettings.showGrid;
+  const extra = constructChromeProps(runtime, rt, modelUi, ui.setOpenMenu, deps.construct);
+  return useRailAndViewChrome({
+    runtime,
+    rt,
+    openMenu: ui.openMenu,
+    setOpenMenu: ui.setOpenMenu,
+    uiMode,
+    railCallbacks,
+    ...faceRailArgs(deps.sketchOnFace),
+    ...extra,
+    showToast: deps.showToast,
+    solids: modelUi.solids,
+    toolPreview: modelUi.toolPreview,
+    movePreview: deps.movePreview,
+    selectedSolids: modelUi.selectedSolids,
+    hoveredSolids: modelUi.hoveredSolids,
+    selectMode: modelUi.selectMode,
+    xray: modelUi.xray,
+    showGrid,
+    moveGizmo: modelUi.moveGizmo.renderState,
+    extrudeOpen: modelUi.extrudeOpen || modelUi.revolveOpen || modelUi.holeOpen,
+    booleanOpen: modelUi.booleanSession.open || modelUi.fillet.draft !== null,
+    outlinerSelectedNodeId: outliner.selectedNodeId,
+    activeFeatureSketchIds,
+    onButtonHint: ui.setButtonHint,
+  });
+}

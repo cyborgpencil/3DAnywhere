@@ -38,6 +38,7 @@ import {
 import { withArtworkScreenProps, type ArtworkSessions } from './machine/artworkSessions';
 import type { MachineExportSession } from './machine/useMachineExport';
 import { useOutliner, type OutlinerWorkspace } from './outliner/useOutliner';
+import { useConstructSession } from './construct/useConstructSession';
 import type { AppRuntime } from './runtime';
 import {
   buildBottomTabItems,
@@ -66,82 +67,93 @@ function useCollapseOnIdleTool(
   }, [activeToolId, setPopupCollapsed]);
 }
 
-function useUiOverlayWiring(
-  runtime: AppRuntime,
-  rt: ReturnType<typeof useRuntimeSubscriptions>,
-  activeTool: Tool | null,
-  numericFieldKeys: readonly string[],
-  step2: ReturnType<typeof useStep2Controller>,
-  modelUi: ModelWorkspace,
-  outliner: OutlinerWorkspace,
-  onExportProject: (() => void) | undefined,
-  showToast: (text: string, tone?: 'success' | 'warn') => void,
-  clearToast: () => void,
-  onExtrudeShortcut: () => void,
-  onSketchOnFace: () => boolean,
-  onChangePlaneTap: (event: ToolEvent) => boolean,
-  move: MoveSession,
-  split: SplitSession,
-  pattern: PatternSession,
-  machineExport: MachineExportSession,
-  artwork: ArtworkSessions,
-  projectImages: ProjectImageSessions,
-  uiMode: 'sketch' | 'part',
+function constructActionCallbacks(
+  uiState: ReturnType<typeof useUiOverlayState>,
+  construct: ReturnType<typeof useConstructSession>,
 ) {
+  return {
+    constructOpen: construct.open,
+    cancelConstruct: construct.cancel,
+    onOpenAddPlane: () => {
+      uiState.setOpenMenu('none');
+      construct.openAddPlane();
+    },
+    onOpenAddAxis: () => {
+      uiState.setOpenMenu('none');
+      construct.openAddAxis();
+    },
+    onOpenAddPoint: () => {
+      uiState.setOpenMenu('none');
+      construct.openAddPoint();
+    },
+  };
+}
+
+type UiOverlayWiringDeps = {
+  readonly runtime: AppRuntime;
+  readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
+  readonly activeTool: Tool | null;
+  readonly numericFieldKeys: readonly string[];
+  readonly step2: ReturnType<typeof useStep2Controller>;
+  readonly modelUi: ModelWorkspace;
+  readonly outliner: OutlinerWorkspace;
+  readonly onExportProject: (() => void) | undefined;
+  readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+  readonly clearToast: () => void;
+  readonly onExtrudeShortcut: () => void;
+  readonly onSketchOnFace: () => boolean;
+  readonly onChangePlaneTap: (event: ToolEvent) => boolean;
+  readonly move: MoveSession;
+  readonly split: SplitSession;
+  readonly pattern: PatternSession;
+  readonly machineExport: MachineExportSession;
+  readonly artwork: ArtworkSessions;
+  readonly projectImages: ProjectImageSessions;
+  readonly uiMode: 'sketch' | 'part';
+  readonly construct: ReturnType<typeof useConstructSession>;
+};
+
+function useUiOverlayWiring(deps: UiOverlayWiringDeps) {
   const uiState = useUiOverlayState();
-  useCollapseOnIdleTool(rt.toolSnapshot.activeToolId, uiState.setPopupCollapsed);
+  useCollapseOnIdleTool(deps.rt.toolSnapshot.activeToolId, uiState.setPopupCollapsed);
   const { pad, handlers, backNav, blockedPromptOpen } = useUiBridgesAndBackNav({
-    runtime,
-    rt,
-    activeTool,
-    numericFieldKeys,
-    step2,
-    modelUi,
-    move,
-    split,
-    pattern,
-    artwork,
-    projectImages,
-    showToast,
-    clearToast,
+    runtime: deps.runtime,
+    rt: deps.rt,
+    activeTool: deps.activeTool,
+    numericFieldKeys: deps.numericFieldKeys,
+    step2: deps.step2,
+    modelUi: deps.modelUi,
+    move: deps.move,
+    split: deps.split,
+    pattern: deps.pattern,
+    artwork: deps.artwork,
+    projectImages: deps.projectImages,
+    showToast: deps.showToast,
+    clearToast: deps.clearToast,
     uiState,
   });
-  const aux = useSketchAuxTools(runtime);
+  const aux = useSketchAuxTools(deps.runtime);
   const partMeasure = usePartMeasureForController({
-    runtime,
-    modelUi,
-    uiMode,
-    splitOpen: split.open,
-    patternOpen: pattern.open,
+    runtime: deps.runtime,
+    modelUi: deps.modelUi,
+    uiMode: deps.uiMode,
+    splitOpen: deps.split.open,
+    patternOpen: deps.pattern.open,
     onClearPointMeasure: aux.cancel,
   });
   useRuntimeActionHooks(
     overlayActionArgs({
-      runtime,
-      rt,
-      activeTool,
-      modelUi,
-      outliner,
-      onExportProject,
-      showToast,
-      onExtrudeShortcut,
-      onSketchOnFace,
-      onChangePlaneTap,
+      ...deps,
       uiState,
       pad,
-      step2,
       handlers,
       blockedPromptOpen,
       aux,
       partMeasure,
-      move,
-      split,
-      pattern,
-      artwork,
-      projectImages,
-      machineExportOpen: machineExport.open,
-      onOpenMachineExport: machineExport.openExportMachine,
-      onCloseMachineExport: machineExport.closeExportMachine,
+      machineExportOpen: deps.machineExport.open,
+      onOpenMachineExport: deps.machineExport.openExportMachine,
+      onCloseMachineExport: deps.machineExport.closeExportMachine,
+      ...constructActionCallbacks(uiState, deps.construct),
     }),
   );
   return { ...uiState, pad, handlers, backNav, aux, partMeasure };
@@ -201,6 +213,7 @@ function useBaseScreenProps(deps: BaseScreenPropsDeps) {
       uiMode,
       sketchOnFace: deps.sketchOnFace,
       movePreview: move.preview,
+      construct: ws.construct,
       showLockedViewGrid: deps.deviceUi.showLockedViewGrid,
     },
     railCallbacks,
@@ -276,6 +289,7 @@ function useControllerScreenProps(
       showLockedViewGrid: deps.deviceUi.showLockedViewGrid,
       onToggleLockedViewGrid: deps.deviceUi.toggleLockedViewGrid,
       onSwitchToSketch: deps.modeHandlers.onSelectModeSketch,
+      constructChrome: ws.construct.panelChrome,
       newSketchPick:
         ui.openMenu === 'new-sketch'
           ? {
@@ -342,12 +356,26 @@ function useControllerWorkspaces(
     showToast,
   });
   const modelUi = useModelWorkspace(runtime, showToast);
+  const construct = useConstructSession({
+    runtime,
+    doc: rt.doc,
+    built: modelUi.lastRebuild ?? null,
+    solids: modelUi.builtMeshes ?? [],
+    selectedSolids: modelUi.selectedSolids,
+    showToast,
+  });
   const outliner = useOutliner(
     runtime,
     (id: NodeId) => {
       modelUi.booleanSession.pickBody(id);
     },
     onEditSketch,
+    {
+      onOpenAddPlane: construct.openAddPlane,
+      onOpenAddAxis: construct.openAddAxis,
+      onOpenAddPoint: construct.openAddPoint,
+      showToast,
+    },
   );
   const cancelMoveRef = useRef<() => boolean>(() => false);
   const { split, pattern, uiMode } = useSplitAndPatternFor(
@@ -376,6 +404,7 @@ function useControllerWorkspaces(
   return {
     step2,
     modelUi,
+    construct,
     outliner,
     split,
     pattern,
@@ -403,30 +432,31 @@ export function useSketchAppController(
   const extrudeShortcutRef = useRef<() => void>(() => undefined);
   const sketchOnFaceShortcutRef = useRef<() => boolean>(() => false);
   const changePlaneTapRef = useRef<(event: ToolEvent) => boolean>(() => false);
-  const ui = useUiOverlayWiring(
+  const ui = useUiOverlayWiring({
     runtime,
     rt,
     activeTool,
-    ws.numericFieldKeys,
-    ws.step2,
-    ws.modelUi,
-    ws.outliner,
-    ws.files.fileMenu.onExportProject,
+    numericFieldKeys: ws.numericFieldKeys,
+    step2: ws.step2,
+    modelUi: ws.modelUi,
+    outliner: ws.outliner,
+    onExportProject: ws.files.fileMenu.onExportProject,
     showToast,
     clearToast,
-    () => {
+    onExtrudeShortcut: () => {
       extrudeShortcutRef.current();
     },
-    () => sketchOnFaceShortcutRef.current(),
-    (event) => changePlaneTapRef.current(event),
-    ws.move,
-    ws.split,
-    ws.pattern,
-    ws.machineExport,
-    ws.artwork,
-    ws.projectImages,
-    ws.uiMode,
-  );
+    onSketchOnFace: () => sketchOnFaceShortcutRef.current(),
+    onChangePlaneTap: (event) => changePlaneTapRef.current(event),
+    move: ws.move,
+    split: ws.split,
+    pattern: ws.pattern,
+    machineExport: ws.machineExport,
+    artwork: ws.artwork,
+    projectImages: ws.projectImages,
+    uiMode: ws.uiMode,
+    construct: ws.construct,
+  });
   extrudeShortcutRef.current = createExtrudeShortcutRunner(
     runtime,
     ws.modelUi,

@@ -265,6 +265,7 @@ function buildChromeAndPadFlags(
   faceChrome: ReactNode,
   machineChrome: ReactNode,
   pattern?: PatternSession,
+  constructChrome?: ReactNode,
 ) {
   const {
     extrudeChrome,
@@ -311,6 +312,7 @@ function buildChromeAndPadFlags(
       outliner.panel,
       files.chrome,
       machineChrome,
+      constructChrome ?? null,
     ),
   };
 }
@@ -445,6 +447,7 @@ export function composeModelScreenProps(
     faceChrome,
     machineExport?.chrome ?? null,
     pattern,
+    extra?.constructChrome,
   );
   const { tap, booleanAction, partActions, editFeature } = buildModelPartActions(
     assembled.canExtrude,

@@ -70,6 +70,9 @@ function isValidRevolveAxis(axis: unknown): boolean {
   if (axis.kind === 'base') {
     return axis.axis === 'x' || axis.axis === 'y' || axis.axis === 'z';
   }
+  if (axis.kind === 'axis-node') {
+    return isNonEmptyString(axis.axisId);
+  }
   return (
     axis.kind === 'line' &&
     isNonEmptyString(axis.entityId) &&
@@ -393,10 +396,56 @@ function validateMoveFeature(feature: Record<string, unknown>): void {
   }
 }
 
-/** Validates feature-specific invariants (e.g. Hole, Revolve, Extrude, Move, sketch reference flags & layers) in an unpacked `.3da` document. */
+function isFiniteVec3Record(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    typeof value.x === 'number' &&
+    Number.isFinite(value.x) &&
+    typeof value.y === 'number' &&
+    Number.isFinite(value.y) &&
+    typeof value.z === 'number' &&
+    Number.isFinite(value.z)
+  );
+}
+
+function validateConstructionNode(node: Record<string, unknown>): void {
+  if (node.kind === 'plane') {
+    const src = node.source;
+    if (!isRecord(src) || typeof src.kind !== 'string') {
+      throw new ImportSafetyError('corrupt', 'Plane node has an invalid source.');
+    }
+    if (
+      (src.kind === 'offset' &&
+        (typeof src.offsetMm !== 'number' || !Number.isFinite(src.offsetMm))) ||
+      (src.kind === 'angle' &&
+        (typeof src.angleDeg !== 'number' ||
+          !Number.isFinite(src.angleDeg) ||
+          !isRecord(src.hinge)))
+    ) {
+      throw new ImportSafetyError('corrupt', 'Plane node has invalid offset or angle source.');
+    }
+  }
+  if (node.kind === 'axis') {
+    if (!isFiniteVec3Record(node.originMm) || !isFiniteVec3Record(node.direction)) {
+      throw new ImportSafetyError('corrupt', 'Construction axis has invalid geometry.');
+    }
+  }
+  if (node.kind === 'point' && !isFiniteVec3Record(node.positionMm)) {
+    throw new ImportSafetyError('corrupt', 'Construction point has invalid coordinates.');
+  }
+}
+
+/** Validates feature-specific invariants (e.g. Hole, Revolve, Extrude, Move, construction nodes & layers) in an unpacked `.3da` document. */
 export function validateDocumentFeatures(document: ProjectDocument): void {
   validateMachineExport((document as Record<string, unknown>).machineExport);
   for (const node of Object.values(document.nodes)) {
+    if (
+      isRecord(node) &&
+      (node.kind === 'plane' || node.kind === 'axis' || node.kind === 'point')
+    ) {
+      validateConstructionNode(node);
+      continue;
+    }
     if (isRecord(node) && node.kind === 'sketch') {
       validateSketchEntities(node);
       continue;

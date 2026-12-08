@@ -2,6 +2,7 @@ export {
   buildOutlinerRows,
   canReparentKind,
   addTargetId,
+  listMoveTargetContainers,
   type OutlinerRow,
   type OutlinerConstraintRow,
 } from './tree';

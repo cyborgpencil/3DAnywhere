@@ -87,14 +87,21 @@ export function addFolder(
   return id;
 }
 
-/** Adds a component with base planes and makes it the active component. */
+export type AddComponentOptions = {
+  readonly name?: string | undefined;
+  readonly parentId?: NodeId | undefined;
+  readonly activate?: boolean | undefined;
+};
+
+/** Adds a component with base planes and optionally makes it the active component. */
 export function addComponent(
   store: DocumentStore,
   selectedId: NodeId | null,
   nextId: IdGenerator,
+  opts?: AddComponentOptions,
 ): NodeId {
   const doc = store.getDocument();
-  let parentId = addTargetId(doc, selectedId);
+  let parentId = opts?.parentId ?? addTargetId(doc, selectedId);
   const parent = doc.nodes[parentId];
   if (!parent || !isContainerNode(parent) || !canReparentKind('component', parent.kind)) {
     parentId = doc.rootAssemblyId;
@@ -103,7 +110,10 @@ export function addComponent(
   const xy = nextId();
   const xz = nextId();
   const yz = nextId();
-  const name = uniqueName(doc, parentId, 'Component');
+  const requested = opts?.name?.trim();
+  const name =
+    requested && requested.length > 0 ? requested : uniqueName(doc, parentId, 'Component');
+  const activate = opts?.activate ?? true;
   store.dispatchBatch(`Add ${name}`, [
     addNodeCommand({
       id,
@@ -119,7 +129,7 @@ export function addComponent(
     addNodeCommand(basePlane(xy, id, 'XY', { x: 0, y: 0, z: 1 }, { x: 1, y: 0, z: 0 })),
     addNodeCommand(basePlane(xz, id, 'XZ', { x: 0, y: 1, z: 0 }, { x: 1, y: 0, z: 0 })),
     addNodeCommand(basePlane(yz, id, 'YZ', { x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 })),
-    setActiveComponentCommand(id),
+    ...(activate ? [setActiveComponentCommand(id)] : []),
   ]);
   return id;
 }

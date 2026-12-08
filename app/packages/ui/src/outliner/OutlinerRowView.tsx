@@ -59,6 +59,61 @@ function buildReorderMenuActions(
   ];
 }
 
+function buildComponentMenuActions(
+  row: OutlinerRow,
+  panel: OutlinerPanelProps,
+): readonly OutlinerMenuAction[] {
+  if (row.kind !== 'component') return [];
+  const actions: OutlinerMenuAction[] = [];
+  if (panel.onActivateComponent) {
+    actions.push({
+      key: 'activate-component',
+      label: row.isActiveComponent ? 'Active component' : 'Activate',
+      testId: `outliner-activate-${row.id}`,
+      disabled: Boolean(row.isActiveComponent),
+      run: () => {
+        panel.onActivateComponent?.(row.id);
+      },
+    });
+  }
+  if (panel.onOpenNewComponent) {
+    actions.push({
+      key: 'new-component',
+      label: 'New component…',
+      testId: `outliner-new-component-${row.id}`,
+      run: () => {
+        panel.onOpenNewComponent?.(row.id);
+      },
+    });
+  }
+  actions.push({
+    key: 'joint-mate-disabled',
+    label: 'Joint / Mate…',
+    testId: `outliner-joint-disabled-${row.id}`,
+    disabled: true,
+    tooltip: 'Assembly joints & mates: coming later with Motion',
+    run: () => undefined,
+  });
+  return actions;
+}
+
+function buildMoveToMenuActions(
+  row: OutlinerRow,
+  panel: OutlinerPanelProps,
+): readonly OutlinerMenuAction[] {
+  if (!row.canReparent || !panel.onReparent || !row.moveTargets || row.moveTargets.length === 0) {
+    return [];
+  }
+  return row.moveTargets.map((target) => ({
+    key: `move-to-${target.id}`,
+    label: `Move to ${target.name}`,
+    testId: `outliner-move-to-${row.id}-${target.id}`,
+    run: () => {
+      panel.onReparent?.(row.id, target.id);
+    },
+  }));
+}
+
 function buildRowMenuActions(
   row: OutlinerRow,
   panel: OutlinerPanelProps,
@@ -76,6 +131,7 @@ function buildRowMenuActions(
   }
   const baseActions: OutlinerMenuAction[] = [
     visibilityAction,
+    ...buildComponentMenuActions(row, panel),
     ...(row.kind === 'sketch' && panel.onEditSketch
       ? [
           {
@@ -104,6 +160,7 @@ function buildRowMenuActions(
         panel.onShowAll();
       },
     },
+    ...buildMoveToMenuActions(row, panel),
     ...buildReorderMenuActions(row, panel),
   ];
   return baseActions;
@@ -274,6 +331,11 @@ function RowTrailingControls({
 }): ReactElement {
   return (
     <>
+      {row.isActiveComponent ? (
+        <span className="outliner-row__active" data-testid={`outliner-active-badge-${row.id}`}>
+          Active
+        </span>
+      ) : null}
       {row.statusTag ? (
         <span
           className={`outliner-row__tag outliner-row__tag--${row.statusTag.tone}`}
@@ -334,6 +396,28 @@ export function OutlinerRowView(props: {
         style={{ paddingLeft: 4 + row.depth * 14 }}
         data-testid={`outliner-row-${row.id}`}
         data-kind={row.kind}
+        draggable={row.canReparent}
+        onDragStart={(e) => {
+          if (!row.canReparent) return;
+          e.dataTransfer.setData('text/plain', row.id);
+          e.dataTransfer.effectAllowed = 'move';
+        }}
+        onDragOver={(e) => {
+          if (
+            panel.onReparent &&
+            (row.kind === 'assembly' || row.kind === 'component' || row.kind === 'folder')
+          ) {
+            e.preventDefault();
+          }
+        }}
+        onDrop={(e) => {
+          if (!panel.onReparent) return;
+          const draggedId = e.dataTransfer.getData('text/plain');
+          if (draggedId && draggedId !== row.id) {
+            e.preventDefault();
+            panel.onReparent(draggedId, row.id);
+          }
+        }}
         onContextMenu={(e) => {
           e.preventDefault();
           e.stopPropagation();

@@ -264,6 +264,19 @@ function resolveAxisInPlane(
     }
     return { origin3D: { x: 0, y: 0, z: 0 }, dir3D };
   }
+  if (axis.kind === 'axis-node') {
+    const axisNode = doc.nodes[axis.axisId];
+    if (axisNode?.kind !== 'axis') {
+      return { error: 'Construction axis was not found.' };
+    }
+    const dir3D = normalize(axisNode.direction);
+    const d = Math.abs(dot(dir3D, basis.normal));
+    const offPlane = Math.abs(dot(sub(axisNode.originMm, basis.origin), basis.normal));
+    if (d > 1e-4 || offPlane > 1e-4) {
+      return { error: 'Construction axis must lie in the sketch plane.' };
+    }
+    return { origin3D: axisNode.originMm, dir3D };
+  }
   const axisSketchId = axis.sketchId ?? sketch.id;
   const axisSketch = doc.nodes[axisSketchId];
   const line = listSketchAxisLines(doc, axisSketchId).find((l) => l.entityId === axis.entityId);

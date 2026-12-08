@@ -26,6 +26,7 @@ export type NewSketchPanelProps = {
   readonly onHoverViewPlane?: ((hovered: boolean) => void) | undefined;
   readonly onChooseSelectedFace?: (() => void) | undefined;
   readonly onChoosePlane?: ((planeId: NodeId) => void) | undefined;
+  readonly onOpenAddPlane?: (() => void) | undefined;
   readonly onCancel: () => void;
 };
 
@@ -80,6 +81,41 @@ function SelectedFaceSection(props: {
             </div>
           ))
         : null}
+    </>
+  );
+}
+
+function NewSketchFooter(props: {
+  readonly isChangeMode: boolean;
+  readonly onOpenAddPlane?: (() => void) | undefined;
+}): ReactElement {
+  return (
+    <>
+      {!props.isChangeMode ? (
+        <div className="new-sketch-panel__row">
+          {props.onOpenAddPlane ? (
+            <button
+              type="button"
+              data-testid="new-sketch-add-plane"
+              data-tooltip="Create an offset or angled construction plane"
+              onClick={props.onOpenAddPlane}
+            >
+              Add plane…
+            </button>
+          ) : (
+            <span className="btn-tip-slot" data-tooltip="Add plane: coming later">
+              <button type="button" disabled data-testid="new-sketch-add-plane">
+                Add plane
+              </button>
+            </span>
+          )}
+        </div>
+      ) : null}
+      <p className="new-sketch-panel__note">
+        {props.isChangeMode
+          ? 'Click a planar face on a solid or choose a plane to move this sketch.'
+          : 'Pick a planar face on a solid, a construction plane, or create an offset / angled plane.'}
+      </p>
     </>
   );
 }
@@ -148,20 +184,7 @@ export function NewSketchPanel(props: NewSketchPanelProps): ReactElement {
         onChooseSelectedFace={props.onChooseSelectedFace}
         onChoosePlane={props.onChoosePlane}
       />
-      {!isChangeMode ? (
-        <div className="new-sketch-panel__row">
-          <span className="btn-tip-slot" data-tooltip="Add plane: coming later">
-            <button type="button" disabled data-testid="new-sketch-add-plane">
-              Add plane
-            </button>
-          </span>
-        </div>
-      ) : null}
-      <p className="new-sketch-panel__note">
-        {isChangeMode
-          ? 'Click a planar face on a solid or choose a plane to move this sketch.'
-          : 'Pick a planar face on a solid or choose a base plane. Add plane (offset / at angle / 3 nodes) comes later.'}
-      </p>
+      <NewSketchFooter isChangeMode={isChangeMode} onOpenAddPlane={props.onOpenAddPlane} />
     </div>
   );
 }

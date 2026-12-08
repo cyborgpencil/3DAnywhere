@@ -116,6 +116,24 @@ export const PLACES: readonly Place[] = [
   { id: 'xz', label: 'XZ base plane', needsKernel: false, enter: (page) => basePlane(page, 'xz') },
   { id: 'yz', label: 'YZ base plane', needsKernel: false, enter: (page) => basePlane(page, 'yz') },
   {
+    id: 'added-plane',
+    label: 'Offset construction plane (Plane 1)',
+    needsKernel: false,
+    enter: async (page) => {
+      await page.getByTestId('bottom-tab-add').click();
+      await page.getByTestId('new-sketch-add-plane').click();
+      await expect(page.getByTestId('add-plane-panel')).toBeVisible();
+      await page.getByTestId('add-plane-apply').click();
+      await expect(page.getByTestId('add-plane-panel')).toHaveCount(0);
+      await page.getByTestId('bottom-tab-add').click();
+      const addedBtn = page.locator('[data-testid^="new-sketch-plane-node-"]').first();
+      await expect(addedBtn).toBeVisible();
+      await addedBtn.click();
+      await expect(page.getByTestId('new-sketch-panel')).toHaveCount(0);
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
+    },
+  },
+  {
     id: 'face',
     label: 'top face of a body (Sketch on face)',
     needsKernel: true,

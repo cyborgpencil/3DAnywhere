@@ -11,12 +11,12 @@ Construction planes (`PlaneNode` with `source: PlaneSource`) let users create of
 
 ## Frames
 
-| Frame | Shows | Status |
-| --- | --- | --- |
-| `plane-01-offset-from-plane` | Add plane card (panel v2 style): `Mode: Offset \| Angle`, `From` (`XY`, `XZ`, `YZ`, `Plane…`, `Selected face`), `Offset` distance (`20.00 mm`) with flip, `Name`; live faint turquoise sheet floating above `XY` with an offset arrow and `+20.00 mm` chip. | not built |
-| `plane-02-angled-from-edge` | Angle mode: `From` planar face or plane, `Hinge` pick (`Extrude 1 · front edge`, sketch line, or base axis), `Angle` (`45.0°`) with flip; live tilted turquoise plane sheet and orange angle arc. | not built |
-| `plane-03-in-outliner-and-sketch` | `Plane 1` in the Outliner (`offset 20 mm from XY` badge, eye, lock) and the bottom `+` New sketch picker with `Selected plane or sketch: Plane 1` and live `Add plane…` (superseding the old "coming later" state in `sketch-16`). | not built |
-| `plane-04-follow-and-warning` | Rebuild behaviour: `Plane 1` follows an upstream planar face change (`12 → 24 mm`); `Plane 2` whose source face vanished or became non-planar turns amber with `⚠ Fixed placement · face not found · not linked` (`offset-04` style). | not built |
+| Frame                             | Shows                                                                                                                                                                                                                                                       | Status        |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `plane-01-offset-from-plane`      | Add plane card (panel v2 style): `Mode: Offset \| Angle`, `From` (`XY`, `XZ`, `YZ`, `Plane…`, `Selected face`), `Offset` distance (`20.00 mm`) with flip, `Name`; live faint turquoise sheet floating above `XY` with an offset arrow and `+20.00 mm` chip. | built (`C26`) |
+| `plane-02-angled-from-edge`       | Angle mode: `From` planar face or plane, `Hinge` pick (`Extrude 1 · front edge`, sketch line, or base axis), `Angle` (`45.0°`) with flip; live tilted turquoise plane sheet and orange angle arc.                                                           | built (`C26`) |
+| `plane-03-in-outliner-and-sketch` | `Plane 1` in the Outliner (`offset 20 mm from XY` badge, eye, lock) and the bottom `+` New sketch picker with `Selected plane or sketch: Plane 1` and live `Add plane…` (superseding the old "coming later" state in `sketch-16`).                          | built (`C26`) |
+| `plane-04-follow-and-warning`     | Rebuild behaviour: `Plane 1` follows an upstream planar face change (`12 → 24 mm`); `Plane 2` whose source face vanished or became non-planar turns amber with `⚠ Fixed placement · face not found · not linked` (`offset-04` style).                       | built (`C26`) |
 
 ## Planned build outline
 

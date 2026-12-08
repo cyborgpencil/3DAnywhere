@@ -147,6 +147,8 @@ export {
   type CameraState,
   type ChamferType,
   type ComponentNode,
+  type ConstructionAxisSource,
+  type ConstructionPointSource,
   type ContainerNode,
   type CutFeature,
   type DocumentNode,
@@ -178,8 +180,10 @@ export {
   type FeatureBase,
   type FeatureStatus,
   type FolderNode,
+  type PlaneHingeRef,
   type PlaneNode,
   type PlaneSource,
+  type PointNode,
   type ProjectedFrom,
   type ProjectDocument,
   type RevolveAngleMode,
@@ -240,7 +244,10 @@ export type { Command, CommandPatchResult, HistoryEntry } from './commands/types
 export { createCommand } from './commands/createCommand';
 
 export {
+  addAxisCommand,
   addNodeCommand,
+  addPlaneCommand,
+  addPointCommand,
   removeNodeCommand,
   renameNodeCommand,
   reorderChildNodeCommand,
@@ -250,6 +257,8 @@ export {
   setDisplayUnitCommand,
   setNodeLockedCommand,
   setNodeVisibilityCommand,
+  updatePlaneCommand,
+  type PlaneUpdatePatch,
 } from './commands/treeCommands';
 
 export { duplicateNodeCommand } from './commands/treeDuplicate';

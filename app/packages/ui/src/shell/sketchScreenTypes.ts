@@ -67,6 +67,7 @@ export type SketchScreenProps = Omit<
   readonly viewport: ViewportSize;
   readonly projectName: string;
   readonly contextName: string;
+  readonly activeComponentName?: string | undefined;
   readonly uiMode: ModeId;
   readonly modes?: readonly ModeOption[] | undefined;
   readonly viewLabel: string;
