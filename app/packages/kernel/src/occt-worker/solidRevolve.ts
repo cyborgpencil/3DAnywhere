@@ -72,7 +72,63 @@ export type ResolveTargetBody = (
   summaries: ReadonlyMap<KernelHandleId, KernelShapeSummary>,
 ) => KernelShapeSummary;
 
-/** Replays a Revolve feature (New body, Join, or Cut) in the OCCT session. */
+function combineRevolvedSolid(
+  feature: RevolveFeature,
+  revolved: Shape3D,
+  targetShape: Shape3D,
+): Shape3D {
+  try {
+    return feature.operation === 'join'
+      ? targetShape.fuse(revolved)
+      : feature.operation === 'intersect'
+        ? targetShape.intersect(revolved)
+        : targetShape.cut(revolved);
+  } catch (error) {
+    revolved.delete();
+    if (feature.operation === 'intersect') {
+      throw new KernelError(
+        'volume-check-failed',
+        'Intersection is empty — the revolve profile does not overlap the target body.',
+        feature.id,
+      );
+    }
+    throw new KernelError(
+      'kernel-error',
+      error instanceof Error ? error.message : 'Revolve operation failed.',
+      feature.id,
+    );
+  }
+}
+
+function buildNewRevolveSolid(
+  session: SolidSession,
+  feature: RevolveFeature,
+  profile: KernelProfile2D,
+  revolved: Shape3D,
+  dropFailed: (session: SolidSession, handleId: KernelHandleId) => void,
+): KernelShapeSummary {
+  const rawSummary = summarizeShape(session, revolved, feature.id);
+  const check = defaultVolumeSanityCheck({
+    op: 'revolve',
+    featureId: feature.id,
+    volumeBeforeMm3: 0,
+    volumeAfterMm3: rawSummary.volumeMm3,
+  });
+  if (!check.ok) {
+    dropFailed(session, rawSummary.handleId);
+    throw new KernelError('volume-check-failed', check.reason, feature.id);
+  }
+  const faces = tagRevolveFaces(revolved, feature, profile);
+  const summary: KernelShapeSummary = {
+    ...rawSummary,
+    faces,
+    edges: inspectShapeEdges(revolved, faces, feature.id),
+  };
+  session.summaries.set(summary.handleId, summary);
+  return summary;
+}
+
+/** Replays a Revolve feature (New body, Join, Cut, or Intersect) in the OCCT session. */
 export function buildRevolveFeatureSolid(
   session: SolidSession,
   feature: RevolveFeature,
@@ -83,27 +139,10 @@ export function buildRevolveFeatureSolid(
 ): KernelShapeSummary {
   const revolved = createRevolvedSolid(feature, profile);
   if (feature.operation === 'new-body') {
-    const rawSummary = summarizeShape(session, revolved, feature.id);
-    const check = defaultVolumeSanityCheck({
-      op: 'revolve',
-      featureId: feature.id,
-      volumeBeforeMm3: 0,
-      volumeAfterMm3: rawSummary.volumeMm3,
-    });
-    if (!check.ok) {
-      dropFailed(session, rawSummary.handleId);
-      throw new KernelError('volume-check-failed', check.reason, feature.id);
-    }
-    const faces = tagRevolveFaces(revolved, feature, profile);
-    const summary: KernelShapeSummary = {
-      ...rawSummary,
-      faces,
-      edges: inspectShapeEdges(revolved, faces, feature.id),
-    };
-    session.summaries.set(summary.handleId, summary);
-    return summary;
+    return buildNewRevolveSolid(session, feature, profile, revolved, dropFailed);
   }
-  const opLabel = feature.operation === 'join' ? 'Join' : 'Cut';
+  const opLabel =
+    feature.operation === 'join' ? 'Join' : feature.operation === 'intersect' ? 'Intersect' : 'Cut';
   const target = resolveTarget(
     feature.targetBodyIds ?? [],
     feature.id,
@@ -117,11 +156,29 @@ export function buildRevolveFeatureSolid(
     `as the revolve ${feature.operation} target`,
   );
   const volumeBefore = measureVolume(targetShape);
-  const booleanOp = feature.operation === 'join' ? 'union' : 'cut';
-  const combined =
-    feature.operation === 'join' ? targetShape.fuse(revolved) : targetShape.cut(revolved);
+  const booleanOp =
+    feature.operation === 'join'
+      ? 'union'
+      : feature.operation === 'intersect'
+        ? 'intersect'
+        : 'cut';
+  const combined = combineRevolvedSolid(feature, revolved, targetShape);
   revolved.delete();
-  const rawSummary = summarizeShape(session, combined, feature.id);
+  let rawSummary: KernelShapeSummary;
+  try {
+    rawSummary = summarizeShape(session, combined, feature.id);
+  } catch (error) {
+    combined.delete();
+    throw new KernelError(
+      'volume-check-failed',
+      feature.operation === 'intersect'
+        ? 'Intersection is empty — the revolve profile does not overlap the target body.'
+        : error instanceof Error
+          ? error.message
+          : 'Revolve operation failed.',
+      feature.id,
+    );
+  }
   const check = defaultVolumeSanityCheck({
     op: 'boolean',
     booleanOp,
@@ -131,7 +188,13 @@ export function buildRevolveFeatureSolid(
   });
   if (!check.ok) {
     dropFailed(session, rawSummary.handleId);
-    throw new KernelError('volume-check-failed', check.reason, feature.id);
+    throw new KernelError(
+      'volume-check-failed',
+      feature.operation === 'intersect'
+        ? 'Intersection is empty — the revolve profile does not overlap the target body.'
+        : check.reason,
+      feature.id,
+    );
   }
   const faces = tagRevolveFaces(combined, feature, profile);
   const summary: KernelShapeSummary = {

@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import type { CameraState, ProjectDocument, Vec3Mm } from '@3da/core';
+import {
+  isZeroVec3Deg,
+  type CameraState,
+  type ProjectDocument,
+  type Vec3,
+  type Vec3Mm,
+} from '@3da/core';
 import type {
   GizmoAxis,
   GizmoHandleId,
@@ -20,23 +26,30 @@ import {
   getLoadedWorldView,
   loadWorldView,
   subscribeWorldViewLoaded,
-  type WorldViewModule,
 } from '../world/worldViewLoader';
 import {
   getLoadedMoveFeature,
   loadMoveFeature,
   type MoveFeatureModule,
 } from '../move/moveFeatureLoader';
-import { axisForHandle, primaryAxisFromDelta } from './moveGizmoAxis';
+import { useMoveDerivedView, usePublishMoveGizmoPreview } from './moveGizmoDerived';
 import {
   NO_MODS,
   useDragKeyboardCapture,
   useMovePointerHandlers,
   useMoveSolidSync,
   ZERO_DELTA,
+  ZERO_ROT,
   type DragOrigin,
 } from './moveGizmoHooks';
-import { MOVE_X_KEY, MOVE_Y_KEY, MOVE_Z_KEY } from './moveNumberPad';
+import {
+  MOVE_RX_KEY,
+  MOVE_RY_KEY,
+  MOVE_RZ_KEY,
+  MOVE_X_KEY,
+  MOVE_Y_KEY,
+  MOVE_Z_KEY,
+} from './moveNumberPad';
 
 export type MoveGizmoSessionDeps = {
   readonly runtime: AppRuntime;
@@ -56,6 +69,7 @@ export type MoveGizmoSession = {
   readonly open: boolean;
   readonly canMove: boolean;
   readonly deltaMm: Vec3Mm;
+  readonly rotationDeg: Vec3;
   readonly snapMode: GizmoSnapMode;
   readonly activeAxis: GizmoAxis | null;
   readonly moveHint: string;
@@ -66,9 +80,11 @@ export type MoveGizmoSession = {
   readonly anchors: MoveGizmoHandleAnchors | null;
   readonly readout: MoveReadoutOverlay | null;
   readonly getDeltaMm: () => Vec3Mm;
+  readonly getRotationDeg: () => Vec3;
   readonly openMove: () => void;
   readonly toggleMove: () => void;
   readonly updateDeltaMm: (patch: Partial<Vec3Mm>) => void;
+  readonly updateRotationDeg: (patch: Partial<Vec3>) => void;
   readonly setSnapMode: (mode: GizmoSnapMode) => void;
   readonly applyMove: () => void;
   readonly cancelMove: () => void;
@@ -80,18 +96,35 @@ export type MoveGizmoSession = {
   readonly onRightClickCancel: () => void;
 };
 
-function fieldKeyForAxis(axis: GizmoAxis | null): MoveFieldKey {
+function fieldKeyForAxis(axis: GizmoAxis | null, isRot = false): MoveFieldKey {
+  if (isRot) {
+    if (axis === 'y') return MOVE_RY_KEY;
+    if (axis === 'z') return MOVE_RZ_KEY;
+    return MOVE_RX_KEY;
+  }
   if (axis === 'y') return MOVE_Y_KEY;
   if (axis === 'z') return MOVE_Z_KEY;
   return MOVE_X_KEY;
 }
 
-function useMoveSessionState() {
-  const [open, setOpen] = useState(false);
-  const [pivotMm, setPivotMm] = useState<Vec3Mm | null>(null);
-  const [targetHandleIds, setTargetHandleIds] = useState<readonly string[]>([]);
-  const [deltaMm, setDeltaMm] = useState<Vec3Mm>(ZERO_DELTA);
-  const [snapMode, setSnapMode] = useState<GizmoSnapMode>('1mm');
+function useMoveTransientRefs() {
+  const deltaRef = useRef<Vec3Mm>(ZERO_DELTA);
+  const rotationRef = useRef<Vec3>(ZERO_ROT);
+  const typedBufferRef = useRef<string | null>(null);
+  const dragRef = useRef<DragOrigin | null>(null);
+  const applyingRef = useRef(false);
+  const pendingReselectRef = useRef<readonly string[] | null>(null);
+  return {
+    deltaRef,
+    rotationRef,
+    typedBufferRef,
+    dragRef,
+    applyingRef,
+    pendingReselectRef,
+  };
+}
+
+function useMoveHandleUiState() {
   const [hoveredHandle, setHoveredHandle] = useState<GizmoHandleId | null>(null);
   const [activeHandle, setActiveHandle] = useState<GizmoHandleId | null>(null);
   const [lastActiveHandle, setLastActiveHandle] = useState<GizmoHandleId | null>(null);
@@ -100,21 +133,7 @@ function useMoveSessionState() {
   const [pointerPx, setPointerPx] = useState<{ readonly x: number; readonly y: number } | null>(
     null,
   );
-  const deltaRef = useRef<Vec3Mm>(ZERO_DELTA);
-  const typedBufferRef = useRef<string | null>(null);
-  const dragRef = useRef<DragOrigin | null>(null);
-  const applyingRef = useRef(false);
-  const pendingReselectRef = useRef<readonly string[] | null>(null);
-  const setDeltaSync = useCallback((next: Vec3Mm) => {
-    deltaRef.current = next;
-    setDeltaMm(next);
-  }, []);
-  const resetTransient = useCallback(() => {
-    dragRef.current = null;
-    applyingRef.current = false;
-    typedBufferRef.current = null;
-    deltaRef.current = ZERO_DELTA;
-    setDeltaMm(ZERO_DELTA);
+  const resetUi = useCallback(() => {
     setHoveredHandle(null);
     setActiveHandle(null);
     setLastActiveHandle(null);
@@ -122,6 +141,57 @@ function useMoveSessionState() {
     setTypedBuffer(null);
     setPointerPx(null);
   }, []);
+  return {
+    hoveredHandle,
+    setHoveredHandle,
+    activeHandle,
+    setActiveHandle,
+    lastActiveHandle,
+    setLastActiveHandle,
+    modifiers,
+    setModifiers,
+    typedBuffer,
+    setTypedBuffer,
+    pointerPx,
+    setPointerPx,
+    resetUi,
+  };
+}
+
+function useMoveSessionState() {
+  const [open, setOpen] = useState(false);
+  const [pivotMm, setPivotMm] = useState<Vec3Mm | null>(null);
+  const [targetHandleIds, setTargetHandleIds] = useState<readonly string[]>([]);
+  const [deltaMm, setDeltaMm] = useState<Vec3Mm>(ZERO_DELTA);
+  const [rotationDeg, setRotationDeg] = useState<Vec3>(ZERO_ROT);
+  const [snapMode, setSnapMode] = useState<GizmoSnapMode>('1mm');
+  const { resetUi, ...handleUi } = useMoveHandleUiState();
+  const { deltaRef, rotationRef, typedBufferRef, dragRef, applyingRef, pendingReselectRef } =
+    useMoveTransientRefs();
+  const setDeltaSync = useCallback(
+    (next: Vec3Mm) => {
+      deltaRef.current = next;
+      setDeltaMm(next);
+    },
+    [deltaRef],
+  );
+  const setRotationSync = useCallback(
+    (next: Vec3) => {
+      rotationRef.current = next;
+      setRotationDeg(next);
+    },
+    [rotationRef],
+  );
+  const resetTransient = useCallback(() => {
+    dragRef.current = null;
+    applyingRef.current = false;
+    typedBufferRef.current = null;
+    deltaRef.current = ZERO_DELTA;
+    rotationRef.current = ZERO_ROT;
+    setDeltaMm(ZERO_DELTA);
+    setRotationDeg(ZERO_ROT);
+    resetUi();
+  }, [applyingRef, deltaRef, dragRef, resetUi, rotationRef, typedBufferRef]);
   const closeSession = useCallback(() => {
     resetTransient();
     setOpen(false);
@@ -137,21 +207,13 @@ function useMoveSessionState() {
     setTargetHandleIds,
     deltaMm,
     setDeltaSync,
+    rotationDeg,
+    setRotationSync,
     snapMode,
     setSnapMode,
-    hoveredHandle,
-    setHoveredHandle,
-    activeHandle,
-    setActiveHandle,
-    lastActiveHandle,
-    setLastActiveHandle,
-    modifiers,
-    setModifiers,
-    typedBuffer,
-    setTypedBuffer,
-    pointerPx,
-    setPointerPx,
+    ...handleUi,
     deltaRef,
+    rotationRef,
     typedBufferRef,
     dragRef,
     applyingRef,
@@ -197,6 +259,7 @@ function commitGizmoMove(
   selectedSolids: readonly ModelSelectionRef[],
   solids: readonly WorldSolidMesh[],
   delta: Vec3Mm,
+  rotation: Vec3,
 ): void {
   const moved = mod.applyGizmoMoveDelta(
     {
@@ -207,6 +270,7 @@ function commitGizmoMove(
       nextId: deps.runtime.nextId,
     },
     delta,
+    rotation,
   );
   if (moved && featureIds.length > 0) st.pendingReselectRef.current = featureIds;
   st.closeSession();
@@ -221,9 +285,10 @@ function executeApplyMove(deps: MoveGizmoSessionDeps, st: MoveState): void {
   const selectedSolids = deps.selectedSolids;
   const solids = deps.solids;
   const delta = st.deltaRef.current;
+  const rotation = st.rotationRef.current;
   const loaded = getLoadedMoveFeature();
   if (loaded) {
-    commitGizmoMove(loaded, deps, st, featureIds, selectedSolids, solids, delta);
+    commitGizmoMove(loaded, deps, st, featureIds, selectedSolids, solids, delta, rotation);
     return;
   }
   if (st.applyingRef.current) return;
@@ -231,7 +296,7 @@ function executeApplyMove(deps: MoveGizmoSessionDeps, st: MoveState): void {
   void loadMoveFeature().then(
     (mod) => {
       st.applyingRef.current = false;
-      commitGizmoMove(mod, deps, st, featureIds, selectedSolids, solids, delta);
+      commitGizmoMove(mod, deps, st, featureIds, selectedSolids, solids, delta, rotation);
     },
     () => {
       st.applyingRef.current = false;
@@ -258,6 +323,16 @@ function useMoveActions(deps: MoveGizmoSessionDeps, st: MoveState, selectedPivot
     },
     [st],
   );
+  const updateRotationDeg = useCallback(
+    (patch: Partial<Vec3>) => {
+      st.setRotationSync({
+        x: patch.x ?? st.rotationRef.current.x,
+        y: patch.y ?? st.rotationRef.current.y,
+        z: patch.z ?? st.rotationRef.current.z,
+      });
+    },
+    [st],
+  );
   const applyMove = useCallback(() => {
     executeApplyMove(deps, st);
   }, [deps, st]);
@@ -270,91 +345,34 @@ function useMoveActions(deps: MoveGizmoSessionDeps, st: MoveState, selectedPivot
     st.setModifiers(NO_MODS);
     if (drag) {
       st.setDeltaSync(drag.startDeltaMm);
-      if (Math.hypot(drag.startDeltaMm.x, drag.startDeltaMm.y, drag.startDeltaMm.z) < 1e-6) {
+      st.setRotationSync(drag.startRotationDeg);
+      if (
+        Math.hypot(drag.startDeltaMm.x, drag.startDeltaMm.y, drag.startDeltaMm.z) < 1e-6 &&
+        isZeroVec3Deg(drag.startRotationDeg)
+      ) {
         st.setLastActiveHandle(null);
       }
     }
   }, [st]);
   const switchToNumericPanel = useCallback(
-    (axis: GizmoAxis | null) => {
+    (axis: GizmoAxis | null, isRot = false) => {
       st.dragRef.current = null;
       st.typedBufferRef.current = null;
       st.setTypedBuffer(null);
       st.setActiveHandle(null);
-      deps.onOpenNumericField?.(fieldKeyForAxis(axis));
+      deps.onOpenNumericField?.(fieldKeyForAxis(axis, isRot));
     },
     [deps, st],
   );
-  return { openMove, toggleMove, updateDeltaMm, applyMove, cancelDrag, switchToNumericPanel };
-}
-
-function useMoveDerivedView(
-  deps: MoveGizmoSessionDeps,
-  st: MoveState,
-  currentPivotMm: Vec3Mm | null,
-  worldView: WorldViewModule | null,
-) {
-  const snapStepMm = worldView
-    ? worldView.resolveSnapStepMm(st.snapMode, deps.gridSizeMm, st.modifiers)
-    : null;
-  const layout = useMemo(
-    () =>
-      st.open && currentPivotMm && worldView
-        ? worldView.computeGizmoScreenLayout(currentPivotMm, deps.camera, deps.viewport)
-        : null,
-    [currentPivotMm, deps.camera, deps.viewport, st.open, worldView],
-  );
-  const hasNonZeroDelta =
-    Math.abs(st.deltaMm.x) > 1e-6 || Math.abs(st.deltaMm.y) > 1e-6 || Math.abs(st.deltaMm.z) > 1e-6;
-  const renderState: MoveGizmoRenderState | null =
-    st.open && st.pivotMm
-      ? {
-          pivotMm: st.pivotMm,
-          deltaMm: st.deltaMm,
-          movingHandleIds: st.targetHandleIds,
-          hoveredHandle:
-            st.hoveredHandle ??
-            (st.activeHandle === null && hasNonZeroDelta ? st.lastActiveHandle : null),
-          activeHandle: st.activeHandle,
-          snapStepMm,
-        }
-      : null;
-  const labels = useMemo(
-    () =>
-      layout && worldView
-        ? worldView.buildGizmoLabels(layout, st.hoveredHandle, st.activeHandle)
-        : [],
-    [layout, st.activeHandle, st.hoveredHandle, worldView],
-  );
-  const anchors = useMemo(
-    () => (layout && worldView ? worldView.buildGizmoAnchors(layout) : null),
-    [layout, worldView],
-  );
-  const activeAxis = primaryAxisFromDelta(st.activeHandle ?? st.lastActiveHandle, st.deltaMm);
-  const readout = useMemo(
-    () =>
-      layout && worldView
-        ? worldView.buildMoveReadout({
-            activeHandle: st.activeHandle,
-            lastActiveHandle: st.lastActiveHandle,
-            deltaMm: st.deltaMm,
-            units: deps.doc.units,
-            snapMode: st.snapMode,
-            snapStepMm,
-            modifiers: st.modifiers,
-            typedAxis: axisForHandle(st.activeHandle),
-            typedBuffer: st.typedBuffer,
-            pointerPx: st.pointerPx,
-            layout,
-          })
-        : null,
-    [deps.doc.units, layout, snapStepMm, st, worldView],
-  );
-  const moveHint =
-    st.typedBuffer !== null
-      ? 'type a distance · Tab next · Enter OK · Esc cancel'
-      : 'drag an arrow or type a value';
-  return { renderState, labels, anchors, activeAxis, readout, moveHint };
+  return {
+    openMove,
+    toggleMove,
+    updateDeltaMm,
+    updateRotationDeg,
+    applyMove,
+    cancelDrag,
+    switchToNumericPanel,
+  };
 }
 
 function buildDragKeyboardArgs(
@@ -374,6 +392,7 @@ function buildDragKeyboardArgs(
     setTypedBuffer: st.setTypedBuffer,
     setModifiers: st.setModifiers,
     setDeltaSync: st.setDeltaSync,
+    setRotationSync: st.setRotationSync,
     cancelDrag: actions.cancelDrag,
     applyMove: actions.applyMove,
     switchToNumericPanel: actions.switchToNumericPanel,
@@ -395,6 +414,7 @@ function buildPointerHandlerArgs(
     gridSizeMm: deps.gridSizeMm,
     dragRef: st.dragRef,
     deltaRef: st.deltaRef,
+    rotationRef: st.rotationRef,
     typedBufferRef: st.typedBufferRef,
     setHoveredHandle: st.setHoveredHandle,
     setActiveHandle: st.setActiveHandle,
@@ -403,51 +423,13 @@ function buildPointerHandlerArgs(
     setTypedBuffer: st.setTypedBuffer,
     setPointerPx: st.setPointerPx,
     setDeltaSync: st.setDeltaSync,
+    setRotationSync: st.setRotationSync,
     cancelDrag,
     closeSession: st.closeSession,
   };
 }
 
-function usePublishMoveGizmoPreview(
-  runtime: AppRuntime,
-  open: boolean,
-  solids: readonly WorldSolidMesh[],
-  targetHandleIds: readonly string[],
-  deltaMm: Vec3Mm,
-): void {
-  const publishedRef = useRef(false);
-  const hasDelta = Math.hypot(deltaMm.x, deltaMm.y, deltaMm.z) > 1e-6;
-  const movingSolids = useMemo(
-    () =>
-      open && hasDelta
-        ? targetHandleIds
-            .map((id) => solids.find((s) => s.handleId === id))
-            .filter((s): s is WorldSolidMesh => s !== undefined)
-        : [],
-    [hasDelta, open, solids, targetHandleIds],
-  );
-  useEffect(() => {
-    const store = runtime.model.externalToolPreview;
-    if (open && hasDelta && movingSolids.length > 0) {
-      publishedRef.current = true;
-      store.set({ editingFeatureId: null, tone: 'add', meshes: movingSolids, offsetMm: deltaMm });
-    } else if (publishedRef.current) {
-      publishedRef.current = false;
-      store.set(null);
-    }
-  }, [deltaMm, hasDelta, movingSolids, open, runtime]);
-  useEffect(
-    () => () => {
-      if (publishedRef.current) {
-        publishedRef.current = false;
-        runtime.model.externalToolPreview.set(null);
-      }
-    },
-    [runtime],
-  );
-}
-
-/** Coordinates 3D move gizmo hover, axis/plane/view-plane drag, snapping, typing, and commit. */
+/** Coordinates 3D move gizmo hover, axis/plane/view-plane drag, rotation rings, snapping, typing, and commit. */
 export function useMoveGizmoSession(deps: MoveGizmoSessionDeps): MoveGizmoSession {
   const st = useMoveSessionState();
   const worldView = useSyncExternalStore(subscribeWorldViewLoaded, getLoadedWorldView);
@@ -489,15 +471,25 @@ export function useMoveGizmoSession(deps: MoveGizmoSessionDeps): MoveGizmoSessio
     buildPointerHandlerArgs(deps, st, currentPivotMm, actions.cancelDrag),
   );
   const derived = useMoveDerivedView(deps, st, currentPivotMm, worldView);
-  usePublishMoveGizmoPreview(deps.runtime, st.open, deps.solids, st.targetHandleIds, st.deltaMm);
+  usePublishMoveGizmoPreview(
+    deps.runtime,
+    st.open,
+    deps.solids,
+    st.targetHandleIds,
+    st.deltaMm,
+    st.rotationDeg,
+    st.pivotMm,
+  );
   return {
     open: st.open,
     canMove: st.open || selectedPivot !== null,
     deltaMm: st.deltaMm,
+    rotationDeg: st.rotationDeg,
     snapMode: st.snapMode,
     hoveredHandle: st.hoveredHandle,
     activeHandle: st.activeHandle,
     getDeltaMm: () => st.deltaRef.current,
+    getRotationDeg: () => st.rotationRef.current,
     setSnapMode: st.setSnapMode,
     cancelMove: st.closeSession,
     ...actions,

@@ -15,6 +15,7 @@ export type {
   MoveEnv,
   MoveFailure,
   MoveFailureReason,
+  MoveOptions,
   MovePlan,
   MoveResult,
   MoveSelection,

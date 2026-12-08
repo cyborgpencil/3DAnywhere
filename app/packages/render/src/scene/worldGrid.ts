@@ -19,6 +19,16 @@ const GRID = 0x3a4148;
 const GRID_MAJOR = 0x4c565e;
 const AXIS_X = 0xe5534b;
 const AXIS_Y = 0x57ab5a;
+const AXIS_Z = 0x539bf5;
+const WORLD_ORIGIN_COLOR = 0xffd166;
+const LOCAL_ORIGIN_COLOR = 0x2ec4c6;
+
+export const WORLD_XY_FRAME: GridFrame = {
+  origin: { x: 0, y: 0, z: 0 },
+  normal: { x: 0, y: 0, z: 1 },
+  xAxis: { x: 1, y: 0, z: 0 },
+  yAxis: { x: 0, y: 1, z: 0 },
+};
 /** Minor lines reach this far (mm), capped to about 150 lines per side. */
 const MINOR_EXTENT = 240;
 /** Major lines and axes reach far past the menus and fade out toward the horizon (mm). */
@@ -122,10 +132,76 @@ function addLines(
   }
 }
 
+function isMovedOrTiltedFrame(frame: GridFrame): boolean {
+  const originDiff = Math.hypot(frame.origin.x, frame.origin.y, frame.origin.z) > 1e-4;
+  const normalDiff = Math.hypot(frame.normal.x, frame.normal.y, frame.normal.z - 1) > 1e-4;
+  return originDiff || normalDiff;
+}
+
+function addWorldOriginMarker(scene: Object3D): void {
+  const r = 4.2;
+  const segs = 24;
+  const positions: number[] = [];
+  for (let i = 0; i < segs; i += 1) {
+    const a0 = (Math.PI * 2 * i) / segs;
+    const a1 = (Math.PI * 2 * (i + 1)) / segs;
+    positions.push(Math.cos(a0) * r, Math.sin(a0) * r, 0, Math.cos(a1) * r, Math.sin(a1) * r, 0);
+  }
+  const ringGeom = new BufferGeometry();
+  ringGeom.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  const marker = new LineSegments(
+    ringGeom,
+    new LineBasicMaterial({
+      color: WORLD_ORIGIN_COLOR,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false,
+    }),
+  );
+  marker.name = 'world-origin-marker';
+  scene.add(marker);
+
+  const zGeom = new BufferGeometry();
+  zGeom.setAttribute('position', new Float32BufferAttribute([0, 0, 0, 0, 0, 12], 3));
+  const zStub = new LineSegments(
+    zGeom,
+    new LineBasicMaterial({ color: AXIS_Z, transparent: true, opacity: 0.78, depthWrite: false }),
+  );
+  zStub.name = 'world-origin-z-stub';
+  scene.add(zStub);
+}
+
+function addLocalSketchOriginCrosshair(scene: Object3D, frame: GridFrame): void {
+  const s = 6;
+  const xA = pointAt(frame, s, -1, 0);
+  const xB = pointAt(frame, s, 1, 0);
+  const yA = pointAt(frame, s, 0, -1);
+  const yB = pointAt(frame, s, 0, 1);
+  const geom = new BufferGeometry();
+  geom.setAttribute(
+    'position',
+    new Float32BufferAttribute(
+      [xA.x, xA.y, xA.z, xB.x, xB.y, xB.z, yA.x, yA.y, yA.z, yB.x, yB.y, yB.z],
+      3,
+    ),
+  );
+  const cross = new LineSegments(
+    geom,
+    new LineBasicMaterial({
+      color: LOCAL_ORIGIN_COLOR,
+      transparent: true,
+      opacity: 0.65,
+      depthWrite: false,
+    }),
+  );
+  cross.name = 'local-sketch-origin';
+  scene.add(cross);
+}
+
 /**
- * Sketch-plane grid that fades out with distance. Minor lines stay near the work; major
- * lines (every 50 mm) and the axes run on behind the menus and fade toward the horizon.
- * No ground disc.
+ * Sketch-plane grid that fades out with distance. World red +X, green +Y axes, and gold Origin
+ * marker stay stationary at world `(0, 0, 0)` even when the active sketch plane translates or
+ * rotates (`Q-SP10`). Moved/tilted planes draw a faint local `(0, 0)` crosshair on `frame.origin`.
  */
 export function addFadingGrid(
   scene: Object3D,
@@ -155,20 +231,24 @@ export function addFadingGrid(
   const yAxis = new Map<number, number[]>();
   splitLine(
     xAxis,
-    pointAt(frame, 50, -n, 0),
-    pointAt(frame, 50, n, 0),
-    frame.origin,
+    pointAt(WORLD_XY_FRAME, 50, -n, 0),
+    pointAt(WORLD_XY_FRAME, 50, n, 0),
+    WORLD_XY_FRAME.origin,
     MAJOR_EXTENT,
     true,
   );
   splitLine(
     yAxis,
-    pointAt(frame, 50, 0, -n),
-    pointAt(frame, 50, 0, n),
-    frame.origin,
+    pointAt(WORLD_XY_FRAME, 50, 0, -n),
+    pointAt(WORLD_XY_FRAME, 50, 0, n),
+    WORLD_XY_FRAME.origin,
     MAJOR_EXTENT,
     true,
   );
   addBuckets(scene, xAxis, AXIS_X);
   addBuckets(scene, yAxis, AXIS_Y);
+  addWorldOriginMarker(scene);
+  if (isMovedOrTiltedFrame(frame)) {
+    addLocalSketchOriginCrosshair(scene, frame);
+  }
 }

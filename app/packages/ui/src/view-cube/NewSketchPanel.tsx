@@ -22,6 +22,8 @@ export type NewSketchPanelProps = {
   readonly selectedFace?: SelectedFaceOption | undefined;
   readonly planes?: readonly PlaneChoiceOption[] | undefined;
   readonly onChooseBasePlane: (plane: BasePlaneName) => void;
+  readonly onChooseViewPlane?: (() => void) | undefined;
+  readonly onHoverViewPlane?: ((hovered: boolean) => void) | undefined;
   readonly onChooseSelectedFace?: (() => void) | undefined;
   readonly onChoosePlane?: ((planeId: NodeId) => void) | undefined;
   readonly onCancel: () => void;
@@ -114,6 +116,31 @@ export function NewSketchPanel(props: NewSketchPanelProps): ReactElement {
           </button>
         ))}
       </div>
+      {!isChangeMode && props.onChooseViewPlane ? (
+        <div className="new-sketch-panel__row">
+          <button
+            type="button"
+            className="new-sketch-panel__view-btn"
+            data-testid="new-sketch-view-plane"
+            data-tooltip="Project sketch plane facing current camera at origin (0, 0, 0)"
+            onClick={props.onChooseViewPlane}
+            onMouseEnter={() => {
+              props.onHoverViewPlane?.(true);
+            }}
+            onMouseLeave={() => {
+              props.onHoverViewPlane?.(false);
+            }}
+            onFocus={() => {
+              props.onHoverViewPlane?.(true);
+            }}
+            onBlur={() => {
+              props.onHoverViewPlane?.(false);
+            }}
+          >
+            View plane (origin)
+          </button>
+        </div>
+      ) : null}
       <SelectedFaceSection
         isChangeMode={isChangeMode}
         selectedFace={props.selectedFace}

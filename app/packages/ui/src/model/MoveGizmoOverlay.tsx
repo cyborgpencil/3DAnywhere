@@ -29,6 +29,12 @@ export type MoveGizmoHandleAnchors = {
   readonly zTipY: number;
   readonly planeXyX: number;
   readonly planeXyY: number;
+  readonly rotXX?: number | undefined;
+  readonly rotXY?: number | undefined;
+  readonly rotYX?: number | undefined;
+  readonly rotYY?: number | undefined;
+  readonly rotZX?: number | undefined;
+  readonly rotZY?: number | undefined;
 };
 
 export type MoveGizmoOverlayProps = {
@@ -39,6 +45,7 @@ export type MoveGizmoOverlayProps = {
   readonly readout: MoveReadoutOverlay | null;
   readonly anchors?: MoveGizmoHandleAnchors | null | undefined;
   readonly deltaMm?: { readonly x: number; readonly y: number; readonly z: number } | undefined;
+  readonly rotationDeg?: { readonly x: number; readonly y: number; readonly z: number } | undefined;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly onHoverPointer: (point: { x: number; y: number }) => void;
   readonly onHoverEnd: () => void;
@@ -83,12 +90,16 @@ function clampReadoutPos(
 function buildAnchorDataAttrs(
   anchors: MoveGizmoHandleAnchors | null | undefined,
   deltaMm: MoveGizmoOverlayProps['deltaMm'],
+  rotationDeg: MoveGizmoOverlayProps['rotationDeg'],
 ): Record<string, string> {
   const r = (v: number | undefined): string => (v === undefined ? '' : String(Math.round(v)));
   return {
     'data-delta-x': deltaMm ? String(deltaMm.x) : '0',
     'data-delta-y': deltaMm ? String(deltaMm.y) : '0',
     'data-delta-z': deltaMm ? String(deltaMm.z) : '0',
+    'data-rot-x': rotationDeg ? String(rotationDeg.x) : '0',
+    'data-rot-y': rotationDeg ? String(rotationDeg.y) : '0',
+    'data-rot-z': rotationDeg ? String(rotationDeg.z) : '0',
     'data-center-x': r(anchors?.centerX),
     'data-center-y': r(anchors?.centerY),
     'data-x-tip-x': r(anchors?.xTipX),
@@ -99,6 +110,12 @@ function buildAnchorDataAttrs(
     'data-z-tip-y': r(anchors?.zTipY),
     'data-plane-xy-x': r(anchors?.planeXyX),
     'data-plane-xy-y': r(anchors?.planeXyY),
+    'data-rot-x-x': r(anchors?.rotXX),
+    'data-rot-x-y': r(anchors?.rotXY),
+    'data-rot-y-x': r(anchors?.rotYX),
+    'data-rot-y-y': r(anchors?.rotYY),
+    'data-rot-z-x': r(anchors?.rotZX),
+    'data-rot-z-y': r(anchors?.rotZY),
   };
 }
 
@@ -203,7 +220,7 @@ export function MoveGizmoOverlay(props: MoveGizmoOverlayProps): ReactElement | n
       data-testid="move-gizmo-layer"
       data-gizmo-hovered={props.hoveredHandle ?? ''}
       data-gizmo-dragging={props.activeHandle ?? ''}
-      {...buildAnchorDataAttrs(props.anchors, props.deltaMm)}
+      {...buildAnchorDataAttrs(props.anchors, props.deltaMm, props.rotationDeg)}
       {...buildPointerHandlers(props)}
     >
       {props.labels.map((label) =>

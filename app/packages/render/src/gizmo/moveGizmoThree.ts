@@ -14,6 +14,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   SphereGeometry,
+  TorusGeometry,
   Uint32BufferAttribute,
   type Object3D,
 } from 'three';
@@ -28,6 +29,7 @@ import {
   GIZMO_PLANE_MAX_FRAC,
   GIZMO_PLANE_MIN_FRAC,
   GIZMO_PLANE_SPECS,
+  GIZMO_RING_RADIUS_FRAC,
   scaleVec3,
   type GizmoAxis,
   type GizmoHandleId,
@@ -242,7 +244,33 @@ function addAxisSnapGuide(
   }
 }
 
-/** Adds the constant-screen-size 3D translate gizmo (3 axes, 3 planes, center handle, snap guide). */
+function addRotationRing(
+  group: Group,
+  axis: GizmoAxis,
+  highlighted: boolean,
+  isActive: boolean,
+  dimmed: boolean,
+): void {
+  const color = highlighted ? GIZMO_COLORS.highlight : GIZMO_COLORS[axis];
+  const tubeRadius = isActive ? 0.02 : highlighted ? 0.017 : 0.013;
+  const ring = new Mesh(
+    new TorusGeometry(GIZMO_RING_RADIUS_FRAC, tubeRadius, 8, 48),
+    new MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: dimmed ? 0.2 : isActive || highlighted ? 0.98 : 0.85,
+      depthTest: false,
+      depthWrite: false,
+      fog: false,
+    }),
+  );
+  if (axis === 'x') ring.rotation.y = Math.PI / 2;
+  else if (axis === 'y') ring.rotation.x = Math.PI / 2;
+  ring.renderOrder = 108;
+  group.add(ring);
+}
+
+/** Adds the constant-screen-size 3D translate & rotate gizmo (axes, planes, rings, center handle). */
 export function addMoveGizmoToScene(
   scene: Object3D,
   camera: CameraState,
@@ -261,7 +289,8 @@ export function addMoveGizmoToScene(
   group.position.set(currentPivot.x, currentPivot.y, currentPivot.z);
   group.scale.set(worldLen, worldLen, worldLen);
 
-  for (const plane of ['xy', 'yz', 'zx'] as const) {
+  const planes: readonly GizmoPlane[] = gizmo.zLocked ? ['xy'] : ['xy', 'yz', 'zx'];
+  for (const plane of planes) {
     const id: GizmoHandleId = `plane-${plane}`;
     addPlaneHandle(
       group,
@@ -270,13 +299,25 @@ export function addMoveGizmoToScene(
       gizmo.activeHandle === id,
     );
   }
-  for (const axis of ['x', 'y', 'z'] as const) {
+  const axes: readonly GizmoAxis[] = gizmo.zLocked ? ['x', 'y'] : ['x', 'y', 'z'];
+  for (const axis of axes) {
     const id: GizmoHandleId = `axis-${axis}`;
     addAxisArrow(
       group,
       axis,
       isHighlighted(id, gizmo.hoveredHandle, gizmo.activeHandle),
       gizmo.activeHandle === id,
+    );
+  }
+  for (const axis of ['x', 'y', 'z'] as const) {
+    const id: GizmoHandleId = `rot-${axis}`;
+    const dimmed = Boolean(gizmo.zLocked && axis !== 'z');
+    addRotationRing(
+      group,
+      axis,
+      !dimmed && isHighlighted(id, gizmo.hoveredHandle, gizmo.activeHandle),
+      !dimmed && gizmo.activeHandle === id,
+      dimmed,
     );
   }
   addCenterHandle(group, isHighlighted('center', gizmo.hoveredHandle, gizmo.activeHandle));

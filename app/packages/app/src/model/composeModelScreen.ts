@@ -1,6 +1,8 @@
 import { createElement, Fragment, type ReactElement, type ReactNode } from 'react';
+import { isZeroVec3Deg } from '@3da/core';
 import { parseNumberPadValue, type OpenMenuKind, type SketchScreenProps } from '@3da/ui';
 import {
+  buildModelPadShared,
   buildPartEmptyViewChrome,
   fileMenuWithSearch,
   type PartEmptyAndSettingsOptions,
@@ -37,6 +39,7 @@ import {
 import { createRevolveNumberPadBridge } from '../revolve/revolveNumberPad';
 import { buildModelPartActions } from './modelPartActions';
 import type { GhostPickBinding } from './ghostPick';
+import type { SelectLayerOptions } from './modelSelectLayerHelpers';
 import type { ModelWorkspace } from './useModelWorkspace';
 
 export type { PartEmptyAndSettingsOptions } from './composeModelEmptyHelper';
@@ -64,6 +67,9 @@ export function buildModelNumberPadBridges(
       getDeltaMm: modelUi.moveGizmo.getDeltaMm,
       getUnits: () => runtime.store.getDocument().units,
       updateDeltaMm: modelUi.moveGizmo.updateDeltaMm,
+      hasRotation: () => true,
+      getRotationDeg: modelUi.moveGizmo.getRotationDeg,
+      updateRotationDeg: modelUi.moveGizmo.updateRotationDeg,
     }),
     createHoleNumberPadBridge({
       isOpen: () => modelUi.holeOpen,
@@ -80,24 +86,6 @@ export function buildModelNumberPadBridges(
       updateDraft: modelUi.fillet.updateDraft,
     }),
   ];
-}
-
-function buildModelPadShared(
-  pad: ReturnType<typeof useNumberPadControls>,
-  showToggleButton: boolean,
-) {
-  const padState = pad.padState;
-  return {
-    padState,
-    editingFieldKey: padState?.fieldKey ?? null,
-    editingBuffer: padState?.buffer ?? '',
-    showKeypadButton: showToggleButton,
-    padVisible: pad.padVisible,
-    onTogglePad: pad.togglePadVisible,
-    onPadKey: pad.handlePadKey,
-    onPadNext: pad.handlePadNext,
-    onPadDone: pad.handlePadDone,
-  };
 }
 
 function buildExtrudeAndMoveChrome(
@@ -170,11 +158,12 @@ export function buildMoveActionBindings(
 ) {
   const gizmoOpen = modelUi.moveGizmo.open;
   const d = modelUi.moveGizmo.deltaMm;
+  const r = modelUi.moveGizmo.rotationDeg;
   return {
     moveOpen: gizmoOpen || move.open,
     canApplyMove:
       !isMovePadInvalid(pad.padState) &&
-      (gizmoOpen ? Math.hypot(d.x, d.y, d.z) > 1e-6 : move.canApply),
+      (gizmoOpen ? Math.hypot(d.x, d.y, d.z) > 1e-6 || !isZeroVec3Deg(r) : move.canApply),
     applyMove: () => {
       pad.flushPad();
       if (gizmoOpen) modelUi.moveGizmo.applyMove();
@@ -344,6 +333,7 @@ function buildInteractionLayer(
   pattern: PatternSession | undefined,
   suppressed: boolean,
   selectOther: SelectOtherLayer | undefined,
+  newSketchPick?: SelectLayerOptions['newSketchPick'],
 ): ReactNode {
   const splitPick =
     split.open && (split.toolKind === 'face' || split.toolKind === 'body')
@@ -361,6 +351,7 @@ function buildInteractionLayer(
       isTouch: selectOther?.isTouch,
       splitPick,
       edgePick,
+      newSketchPick,
     }),
     selectOther?.overlay,
   );
@@ -493,6 +484,7 @@ export function composeModelScreenProps(
       pattern,
       assembled.openMenu === 'canvas-context',
       selectOther,
+      extra?.newSketchPick,
     ),
     numberPad: { ...assembled.numberPad, hasNextField: chrome.hasNextField },
     ...tap,

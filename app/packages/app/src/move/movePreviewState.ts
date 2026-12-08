@@ -1,5 +1,6 @@
 import {
   getSketchNode,
+  isZeroVec3Deg,
   type DocumentStore,
   type IdGenerator,
   type NodeId,
@@ -14,7 +15,7 @@ import {
   type MoveSelection,
 } from '../../../features/move/src/index';
 import type { MoveFeatureModule } from './moveFeatureLoader';
-import { isZeroDraft, type MoveDraft } from './useMoveDraft';
+import { draftRotationDeg, isZeroDraft, type MoveDraft } from './useMoveDraft';
 
 export type MoveCardPreviewState = {
   readonly status: 'closed' | 'zero' | 'ready' | 'blocked';
@@ -54,22 +55,37 @@ export function blockedMoveFailureHint(doc: ProjectDocument, failure: MoveFailur
  */
 export function computeMoveCardPreview(
   open: boolean,
-  inSketch: boolean,
+  zLocked: boolean,
   draft: MoveDraft,
   selection: MoveSelection,
   store: DocumentStore,
   solver: SketchSolver,
   nextId: IdGenerator,
   mod: MoveFeatureModule | null,
+  options?: {
+    readonly unlockPlane?: boolean | undefined;
+    readonly rotationEnabled?: boolean | undefined;
+  },
 ): MoveCardPreviewState {
   if (!open || isEmptyMoveSelection(selection)) return CLOSED_STATE;
-  if (isZeroDraft(draft, inSketch)) return ZERO_STATE;
+  const rotEnabled = Boolean(options?.rotationEnabled);
+  if (isZeroDraft(draft, zLocked, rotEnabled)) return ZERO_STATE;
   if (mod === null) {
     return { status: 'ready', canApply: true, preview: null, blockedHint: null, blockerIds: [] };
   }
   const doc = store.getDocument();
-  const delta = mod.draftToWorldDeltaForDoc(doc, draft);
-  const res = mod.previewMove(selection, delta, { store, solver, nextId });
+  const unlockPlane = Boolean(options?.unlockPlane);
+  const rotationDeg = rotEnabled ? draftRotationDeg(draft) : undefined;
+  const delta = mod.draftToWorldDeltaForDoc(doc, draft, unlockPlane);
+  const res = mod.previewMove(
+    selection,
+    delta,
+    { store, solver, nextId },
+    {
+      unlockPlane,
+      ...(rotationDeg && !isZeroVec3Deg(rotationDeg) ? { rotationDeg } : {}),
+    },
+  );
   if (!res.ok) {
     return {
       status: 'blocked',

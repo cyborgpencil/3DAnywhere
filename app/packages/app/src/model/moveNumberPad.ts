@@ -1,15 +1,30 @@
-import { displayToMm, mmToDisplay, type UnitSettings, type Vec3Mm } from '@3da/core';
+import { displayToMm, mmToDisplay, type UnitSettings, type Vec3, type Vec3Mm } from '@3da/core';
 import { parseNumberPadValue, type NumberPadFieldSpec, type NumberPadState } from '@3da/ui';
 import type { CustomNumberPadBridge } from '../useSketchNumberPad';
 
 export const MOVE_X_KEY = 'move-x';
 export const MOVE_Y_KEY = 'move-y';
 export const MOVE_Z_KEY = 'move-z';
+export const MOVE_RX_KEY = 'move-rx';
+export const MOVE_RY_KEY = 'move-ry';
+export const MOVE_RZ_KEY = 'move-rz';
 
 export const MOVE_FIELD_KEYS = [MOVE_X_KEY, MOVE_Y_KEY, MOVE_Z_KEY] as const;
+export const MOVE_ROT_FIELD_KEYS = [
+  MOVE_X_KEY,
+  MOVE_Y_KEY,
+  MOVE_Z_KEY,
+  MOVE_RX_KEY,
+  MOVE_RY_KEY,
+  MOVE_RZ_KEY,
+] as const;
+
+export function isMoveRotationKey(key: string | null | undefined): boolean {
+  return key === MOVE_RX_KEY || key === MOVE_RY_KEY || key === MOVE_RZ_KEY;
+}
 
 export function isMoveFieldKey(key: string | null | undefined): boolean {
-  return key === MOVE_X_KEY || key === MOVE_Y_KEY || key === MOVE_Z_KEY;
+  return key === MOVE_X_KEY || key === MOVE_Y_KEY || key === MOVE_Z_KEY || isMoveRotationKey(key);
 }
 
 export function isMovePadInvalid(padState: NumberPadState | null): boolean {
@@ -24,12 +39,27 @@ export function createMoveNumberPadBridge(deps: {
   readonly getDeltaMm: () => Vec3Mm;
   readonly getUnits: () => UnitSettings;
   readonly updateDeltaMm: (patch: Partial<Vec3Mm>) => void;
+  readonly hasRotation?: () => boolean;
+  readonly getRotationDeg?: () => Vec3;
+  readonly updateRotationDeg?: (patch: Partial<Vec3>) => void;
 }): CustomNumberPadBridge {
   return {
     isActive: deps.isOpen,
-    getFieldKeys: () => MOVE_FIELD_KEYS,
+    getFieldKeys: () => (deps.hasRotation?.() ? MOVE_ROT_FIELD_KEYS : MOVE_FIELD_KEYS),
     getSpec: (key: string): NumberPadFieldSpec | null => {
       if (!deps.isOpen() || !isMoveFieldKey(key)) return null;
+      if (isMoveRotationKey(key)) {
+        const rot = deps.getRotationDeg?.() ?? { x: 0, y: 0, z: 0 };
+        const axis = key === MOVE_RX_KEY ? 'x' : key === MOVE_RY_KEY ? 'y' : 'z';
+        return {
+          key,
+          label: `R${axis}`,
+          unit: '°',
+          precision: 0.1,
+          allowNegative: true,
+          initialValue: rot[axis],
+        };
+      }
       const delta = deps.getDeltaMm();
       const units = deps.getUnits();
       const axis = key === MOVE_X_KEY ? 'x' : key === MOVE_Y_KEY ? 'y' : 'z';
@@ -43,6 +73,11 @@ export function createMoveNumberPadBridge(deps: {
       };
     },
     applyValue: (key: string, value: number) => {
+      if (isMoveRotationKey(key)) {
+        const axis = key === MOVE_RX_KEY ? 'x' : key === MOVE_RY_KEY ? 'y' : 'z';
+        deps.updateRotationDeg?.({ [axis]: value });
+        return;
+      }
       const mm = displayToMm(value, deps.getUnits().displayUnit);
       if (key === MOVE_X_KEY) deps.updateDeltaMm({ x: mm });
       else if (key === MOVE_Y_KEY) deps.updateDeltaMm({ y: mm });

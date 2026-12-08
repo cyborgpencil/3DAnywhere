@@ -5,6 +5,7 @@ import type {
   MoveTargetKind,
   NodeId,
   Vec2Mm,
+  Vec3,
   Vec3Mm,
 } from '@3da/core';
 import type { SketchSolver } from '@3da/sketch';
@@ -53,12 +54,19 @@ export type MoveSuccess = {
 
 export type MoveResult = MoveSuccess | MoveFailure;
 
+/** Optional 3D move parameters (rotation + whole-sketch Z/3D plane unlock). */
+export type MoveOptions = {
+  readonly rotationDeg?: Vec3 | undefined;
+  readonly unlockPlane?: boolean | undefined;
+};
+
 /** One planned per-type move: the document commands and the timeline record that go with it. */
 export type MoveStep = {
   readonly targetKind: MoveTargetKind;
   readonly targetIds: readonly NodeId[];
   readonly sketchId?: NodeId | undefined;
   readonly deltaMm: Vec3Mm;
+  readonly rotationDeg?: Vec3 | undefined;
   readonly commands: readonly Command[];
   readonly solvedPositions?: Readonly<Record<NodeId, Vec2Mm>> | undefined;
   /** Name of what moved ("Sketch 2", "4 entities") for the timeline row and the pill. */

@@ -44,6 +44,7 @@ import type { BodyMeshView } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
 import { projectSketchToCanvas } from '../sketchProjection';
 import { createSketchOnFace, lookAtActiveSketch } from '../sketchViewCubeHandlers';
+import { useNewSketchPicker } from './newSketchPlanePicker';
 import { useChangeSketchPlane } from './useChangeSketchPlane';
 
 export type SketchOnFaceDeps = {
@@ -307,23 +308,33 @@ function useUpdatedReferenceNotice() {
   return { updatedNotice, onReferencesUpdated };
 }
 
+function pickNewSketchHookArgs(deps: SketchOnFaceDeps) {
+  return {
+    runtime: deps.runtime,
+    doc: deps.doc,
+    camera: deps.camera,
+    viewport: deps.viewport,
+    openMenu: deps.openMenu,
+    setOpenMenu: deps.setOpenMenu,
+    built: deps.built,
+    builtMeshes: deps.builtMeshes,
+    setSelectedSolids: deps.setSelectedSolids,
+    showToast: deps.showToast,
+  };
+}
+
 /** Coordinates face-based sketch creation, reference outline sync, and broken-source errors. */
 export function useSketchOnFace(deps: SketchOnFaceDeps) {
   const { runtime, doc, built, builtMeshes, selectedSolids, setOpenMenu, showToast } = deps;
   const { updatedNotice, onReferencesUpdated } = useUpdatedReferenceNotice();
 
   const selectedFaceEval = useMemo(
-    () =>
-      evaluateSelectedFaceForSketch({
-        doc,
-        built,
-        solids: builtMeshes,
-        selectedSolids,
-      }),
+    () => evaluateSelectedFaceForSketch({ doc, built, solids: builtMeshes, selectedSolids }),
     [doc, built, builtMeshes, selectedSolids],
   );
 
   const changePlane = useChangeSketchPlane(buildChangeSketchPlaneArgs(deps, selectedFaceEval));
+  const newSketchPicker = useNewSketchPicker(pickNewSketchHookArgs(deps));
 
   useSyncFaceReferences(runtime, doc, built, builtMeshes, onReferencesUpdated);
 
@@ -372,10 +383,16 @@ export function useSketchOnFace(deps: SketchOnFaceDeps) {
     selectedFaceOption: changePlane.selectedFaceOption,
     existingPlanes: changePlane.existingPlanes,
     onCreateSketchOnFace,
+    onCreateSketchOnViewPlane: newSketchPicker.onCreateSketchOnViewPlane,
+    onHoverViewPlane: newSketchPicker.onHoverViewPlane,
+    newSketchPlanePreviews: newSketchPicker.planePreviews,
+    onNewSketchCanvasHover: newSketchPicker.onCanvasHover,
+    onNewSketchCanvasTap: newSketchPicker.onCanvasTap,
     onChangeSketchBasePlane: changePlane.onChangeSketchBasePlane,
     onChangeSketchOnFace: changePlane.onChangeSketchOnFace,
     onChangeSketchPlane: changePlane.onChangeSketchPlane,
-    onTap: changePlane.onTap,
+    onTap: (event: Parameters<typeof changePlane.onTap>[0]) =>
+      changePlane.onTap(event) || newSketchPicker.onAuxEvent(event),
     changePlaneHint: changePlane.changePlaneHint,
     contextMenuOption,
     faceChrome,

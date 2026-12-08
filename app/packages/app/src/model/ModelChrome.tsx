@@ -33,6 +33,7 @@ import {
   type ExtrudeRegionPickBinding,
 } from './extrudeRegionPick';
 import { ExtrudeRegionsOverlay } from './ExtrudeRegionsOverlay';
+import type { SelectLayerOptions } from './modelSelectLayerHelpers';
 import { pickFilletEdgeAt, type EdgePickResult } from './pickEdgeAdapter';
 import { pickBodyFeatureIdAt, pickMeasureElementAt, pickSolidElementAt } from './pickFaceAdapter';
 import type { BodyMeshView } from './rebuildController';
@@ -105,6 +106,7 @@ type ModelSelectChromeProps = {
   readonly onMeasurePick?:
     | ((hit: ModelSelectionRef | null, point: { readonly x: number; readonly y: number }) => void)
     | undefined;
+  readonly newSketchPick?: SelectLayerOptions['newSketchPick'];
 };
 
 function pickFilletWithMod(
@@ -158,6 +160,10 @@ function handleHoverPick(
   point: { readonly x: number; readonly y: number },
   source: 'pointer' | 'touch' = 'pointer',
 ): void {
+  if (props.newSketchPick) {
+    props.newSketchPick.onHover(point);
+    return;
+  }
   if (hoverExtrudePick(props, point)) {
     props.onHoverHit?.(null);
     return;
@@ -202,6 +208,7 @@ function handleTapPick(
   point: { readonly x: number; readonly y: number },
   mode: ModelSelectMode,
 ): void {
+  if (props.newSketchPick && props.newSketchPick.onTap(point)) return;
   if (tapExtrudePick(props, point)) return;
   const apply = (mod: WorldViewModule): void => {
     if (props.filletActive && props.onFilletPickEdge) {
@@ -354,6 +361,7 @@ function renderMoveGizmoOverlay(
       readout={move.readout}
       anchors={move.anchors}
       deltaMm={move.deltaMm}
+      rotationDeg={move.rotationDeg}
       viewport={viewport}
       onHoverPointer={move.onHoverPointer}
       onHoverEnd={move.onHoverEnd}
@@ -396,13 +404,15 @@ export function ModelSelectChrome(props: ModelSelectChromeProps): ReactElement |
       </>
     );
   }
-  if (!props.selectEnabled && !props.measureActive) {
+  if (!props.selectEnabled && !props.measureActive && !props.newSketchPick) {
     return handle;
   }
   return (
     <>
       <LazyModelSelectLayer
-        enabled={props.selectEnabled || Boolean(props.measureActive)}
+        enabled={
+          props.selectEnabled || Boolean(props.measureActive) || Boolean(props.newSketchPick)
+        }
         suppressed={props.suppressed}
         multi={props.multi}
         onHover={(point, source) => {
@@ -459,6 +469,8 @@ export function MovePanelChrome(props: {
   return (
     <LazyMovePanel
       deltaMm={props.move.deltaMm}
+      rotationDeg={props.move.rotationDeg}
+      rotationEnabled={true}
       snapMode={props.move.snapMode}
       displayUnit={props.displayUnit}
       displayPrecision={props.displayPrecision}

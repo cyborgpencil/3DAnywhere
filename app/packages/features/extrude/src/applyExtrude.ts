@@ -14,10 +14,12 @@ import {
 
 export type ExtrudePickFilter = 'profiles' | 'curves' | 'faces' | 'bodies';
 
+export type ExtrudeOperationUi = 'add' | 'cut' | 'new' | 'intersect';
+
 export type ExtrudeDraft = {
   readonly distanceMm: number;
   readonly direction: ExtrudeDirection;
-  readonly operation: 'add' | 'cut' | 'new';
+  readonly operation: ExtrudeOperationUi;
   readonly sketchId: NodeId;
   readonly targetBodyIds: readonly NodeId[];
   /** Open sketches: wall thickness in mm (0 = surface). */
@@ -99,10 +101,30 @@ export function applyExtrudeDraft(
       ? { thicknessMm: draft.thicknessMm }
       : {}),
   };
+  const hasExistingBody =
+    draft.targetBodyIds.length > 0 ||
+    Object.values(doc.nodes).some(
+      (node) => node.kind === 'body' && node.parentId === doc.activeComponentId,
+    );
   const feature: ExtrudeFeature | CutFeature =
     draft.operation === 'cut'
       ? { ...base, kind: 'cut', targetBodyIds: draft.targetBodyIds }
-      : { ...base, kind: 'extrude' };
+      : draft.operation === 'intersect'
+        ? {
+            ...base,
+            kind: 'extrude',
+            operation: 'intersect',
+            targetBodyIds: draft.targetBodyIds,
+          }
+        : draft.operation === 'add' && hasExistingBody
+          ? {
+              ...base,
+              kind: 'extrude',
+              operation: 'join',
+              targetBodyIds: draft.targetBodyIds,
+            }
+          : { ...base, kind: 'extrude', operation: 'new-body' };
+  const createsNewBody = feature.kind === 'cut' || feature.operation === 'new-body';
   const body: BodyNode = {
     id: bodyId,
     kind: 'body',
@@ -114,14 +136,14 @@ export function applyExtrudeDraft(
   };
   const commands = [
     addFeatureCommand(doc.activeComponentId, feature),
-    addNodeCommand(body),
+    ...(createsNewBody ? [addNodeCommand(body)] : []),
     ...(doc.nodes[sketchId]?.visible ? [setNodeVisibilityCommand(sketchId, false)] : []),
   ];
   const ok = store.dispatchBatch(`Add ${feature.name}`, commands);
   if (!ok) {
     return null;
   }
-  return { featureId, bodyId };
+  return { featureId, bodyId: createsNewBody ? bodyId : featureId };
 }
 
 export function defaultExtrudeDraft(

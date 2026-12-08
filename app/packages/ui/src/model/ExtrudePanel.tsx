@@ -31,7 +31,7 @@ export type ExtrudePanelProps = {
   readonly onRemovePickedChip?: ((id: string) => void) | undefined;
   readonly distanceMm: number;
   readonly direction: ExtrudeDirection;
-  readonly operation: 'add' | 'cut' | 'new';
+  readonly operation: 'add' | 'cut' | 'new' | 'intersect';
   readonly hasExistingBody: boolean;
   /** Open sketch (DESIGN.md §8): 0 mm thickness makes a surface; a thickness makes a solid. */
   readonly openSketch?: boolean | undefined;
@@ -60,7 +60,7 @@ export type ExtrudePanelProps = {
   readonly onPadNext: () => void;
   readonly onPadDone: () => void;
   readonly onDirection: (value: ExtrudeDirection) => void;
-  readonly onOperation: (value: 'add' | 'cut' | 'new') => void;
+  readonly onOperation: (value: 'add' | 'cut' | 'new' | 'intersect') => void;
   readonly onApply: () => void;
   readonly onCancel: () => void;
 };
@@ -71,9 +71,10 @@ const DIRECTION_OPTIONS = [
 ] as const;
 
 const CLOSED_RESULT_OPTIONS = [
-  { value: 'add', label: 'Add', testId: 'extrude-op-add' },
-  { value: 'cut', label: 'Cut', testId: 'extrude-op-cut' },
   { value: 'new', label: 'New', testId: 'extrude-op-new' },
+  { value: 'add', label: 'Join', testId: 'extrude-op-add' },
+  { value: 'cut', label: 'Cut', testId: 'extrude-op-cut' },
+  { value: 'intersect', label: 'Intersect', testId: 'extrude-op-intersect' },
 ] as const;
 
 const OPEN_RESULT_OPTIONS = [
@@ -138,7 +139,7 @@ type ExtrudeResultSectionProps = {
   readonly openSketch: boolean;
   readonly thicknessMm: number;
   readonly hasExistingBody: boolean;
-  readonly operation: 'add' | 'cut' | 'new';
+  readonly operation: 'add' | 'cut' | 'new' | 'intersect';
   readonly displayUnit: DisplayUnit;
   readonly precision: number;
   readonly editingFieldKey: string | null;
@@ -153,7 +154,7 @@ type ExtrudeResultSectionProps = {
   readonly onPadKey: (key: NumberPadKey) => void;
   readonly onPadNext: () => void;
   readonly onPadDone: () => void;
-  readonly onOperation: (value: 'add' | 'cut' | 'new') => void;
+  readonly onOperation: (value: 'add' | 'cut' | 'new' | 'intersect') => void;
 };
 
 function OpenSketchResultRows(props: ExtrudeResultSectionProps): ReactElement {
@@ -200,7 +201,7 @@ function OpenSketchResultRows(props: ExtrudeResultSectionProps): ReactElement {
           options={CLOSED_RESULT_OPTIONS}
           selectedValue={props.operation}
           onSelect={(val) => {
-            props.onOperation(val as 'add' | 'cut' | 'new');
+            props.onOperation(val as 'add' | 'cut' | 'new' | 'intersect');
           }}
         />
       ) : null}
@@ -219,7 +220,7 @@ function ExtrudeResultSection(props: ExtrudeResultSectionProps): ReactElement | 
         options={CLOSED_RESULT_OPTIONS}
         selectedValue={props.operation}
         onSelect={(val) => {
-          props.onOperation(val as 'add' | 'cut' | 'new');
+          props.onOperation(val as 'add' | 'cut' | 'new' | 'intersect');
         }}
       />
     );

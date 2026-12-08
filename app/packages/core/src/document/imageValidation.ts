@@ -58,7 +58,7 @@ function isValidPlaneSource(source: unknown): source is PlaneSource {
       s.role.length > 0
     );
   }
-  return false;
+  return s.kind === 'camera' || s.kind === 'free';
 }
 
 function isValidPlacement(placement: unknown): placement is ImagePlacement {

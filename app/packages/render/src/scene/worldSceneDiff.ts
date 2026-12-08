@@ -198,6 +198,8 @@ function toolPreviewEq(
     a === b ||
     (a.tone === b.tone &&
       optionalVecEq(a.offsetMm, b.offsetMm) &&
+      optionalVecEq(a.rotationDeg, b.rotationDeg) &&
+      optionalVecEq(a.pivotMm, b.pivotMm) &&
       listEq(a.meshes, b.meshes, (x, y) => x === y))
   );
 }
@@ -205,7 +207,11 @@ function toolPreviewEq(
 function planeEq(a: WorldPlanePreview, b: WorldPlanePreview): boolean {
   return (
     a === b ||
-    (Boolean(a.ghost) === Boolean(b.ghost) &&
+    (a.id === b.id &&
+      Boolean(a.ghost) === Boolean(b.ghost) &&
+      Boolean(a.hovered) === Boolean(b.hovered) &&
+      a.tintColor === b.tintColor &&
+      a.fillOpacity === b.fillOpacity &&
       a.sizeMm === b.sizeMm &&
       vecEq(a.frame.origin, b.frame.origin) &&
       vecEq(a.frame.normal, b.frame.normal) &&
@@ -230,6 +236,8 @@ function gizmoEq(
     a === b ||
     (vecEq(a.pivotMm, b.pivotMm) &&
       vecEq(a.deltaMm, b.deltaMm) &&
+      optionalVecEq(a.rotationDeg, b.rotationDeg) &&
+      Boolean(a.zLocked) === Boolean(b.zLocked) &&
       listEq(a.movingHandleIds, b.movingHandleIds, (x, y) => x === y) &&
       a.hoveredHandle === b.hoveredHandle &&
       a.activeHandle === b.activeHandle &&

@@ -2,12 +2,16 @@ import { createElement, Fragment, type ReactNode } from 'react';
 import type { OpenMenuKind } from '@3da/ui';
 import type { ProjectFilesWorkspace } from '../files/useProjectFiles';
 import { LazyPartEmptyState } from '../panels/LazyPanels';
+import type { useNumberPadControls } from '../useSketchNumberPad';
+
+import type { SelectLayerOptions } from './modelSelectLayerHelpers';
 
 export type PartEmptyAndSettingsOptions = {
   readonly blocked?: boolean | undefined;
   readonly showLockedViewGrid?: boolean | undefined;
   readonly onToggleLockedViewGrid?: (() => void) | undefined;
   readonly onSwitchToSketch?: (() => void) | undefined;
+  readonly newSketchPick?: SelectLayerOptions['newSketchPick'];
 };
 
 export function fileMenuWithSearch(
@@ -60,4 +64,22 @@ export function buildPartEmptyViewChrome(
         })
       : null,
   );
+}
+
+export function buildModelPadShared(
+  pad: ReturnType<typeof useNumberPadControls>,
+  showToggleButton: boolean,
+) {
+  const padState = pad.padState;
+  return {
+    padState,
+    editingFieldKey: padState?.fieldKey ?? null,
+    editingBuffer: padState?.buffer ?? '',
+    showKeypadButton: showToggleButton,
+    padVisible: pad.padVisible,
+    onTogglePad: pad.togglePadVisible,
+    onPadKey: pad.handlePadKey,
+    onPadNext: pad.handlePadNext,
+    onPadDone: pad.handlePadDone,
+  };
 }

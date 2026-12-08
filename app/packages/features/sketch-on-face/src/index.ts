@@ -1,10 +1,14 @@
 export {
   FACE_NORMAL_TOL_RAD,
   FACE_OFFSET_TOL_MM,
+  buildCameraViewPlaneFrame,
   computeFaceXAxis,
   formatFaceRoleLabel,
+  pickPlanePreviewQuad,
   planesMatch,
   translateFacePlane,
+  type OrientedPlaneFrame,
+  type PickablePlaneQuad,
 } from './planeMath';
 export {
   collectHistoryTaggedFaces,
@@ -19,7 +23,11 @@ export {
   findFaceIdForPlane,
   type WorldBoundarySegment,
 } from './outline';
-export { buildCreateSketchOnFaceCommands, type CreatedFaceSketch } from './createSketchOnFace';
+export {
+  buildCreateSketchOnFaceCommands,
+  buildCreateSketchOnViewPlaneCommands,
+  type CreatedFaceSketch,
+} from './createSketchOnFace';
 export {
   planChangeSketchPlane,
   type ChangeSketchPlanePlan,

@@ -4,9 +4,11 @@ import type { SketchLayer } from './layers';
 import type { MachineExportSettings } from './machineTypes';
 
 /**
- * Schema 3 (2026-12-06) adds `ImageNode`; Schema 4 (2026-12-06) adds `LinearPatternFeature`.
+ * Schema 3 adds `ImageNode`; Schema 4 adds `LinearPatternFeature`; Schema 5 (2026-12-08) adds
+ * `camera`/`free` `PlaneSource`, `ExtrudeFeature.operation` (`join`/`intersect`), `RevolveOperation`
+ * `intersect`, and `MoveFeature.rotationDeg`.
  */
-export const CURRENT_SCHEMA_VERSION = 4;
+export const CURRENT_SCHEMA_VERSION = 5;
 
 export type Vec2Mm = {
   readonly x: number;
@@ -34,7 +36,9 @@ export type PlaneSource =
       readonly referencePlaneId: NodeId;
       readonly offsetMm: number;
     }
-  | { readonly kind: 'face'; readonly featureId: NodeId; readonly role: string };
+  | { readonly kind: 'face'; readonly featureId: NodeId; readonly role: string }
+  | { readonly kind: 'camera' }
+  | { readonly kind: 'free' };
 
 export type FacePlaneSource = Extract<PlaneSource, { readonly kind: 'face' }>;
 
@@ -52,6 +56,8 @@ export type FeatureBase = {
   readonly suppressed: boolean;
 };
 
+export type ExtrudeOperation = 'new-body' | 'join' | 'intersect';
+
 export type ExtrudeFeature = FeatureBase & {
   readonly kind: 'extrude';
   readonly sketchId: NodeId;
@@ -62,6 +68,9 @@ export type ExtrudeFeature = FeatureBase & {
   readonly direction: ExtrudeDirection;
   /** Open-sketch Extrude only: wall thickness in mm (0 or absent = surface). DESIGN.md §8. */
   readonly thicknessMm?: number | undefined;
+  /** Schema 5+: absent defaults to `'new-body'`; `'join'` or `'intersect'` combine with `targetBodyIds`. */
+  readonly operation?: ExtrudeOperation | undefined;
+  readonly targetBodyIds?: readonly NodeId[] | undefined;
 };
 
 export type CutFeature = FeatureBase & {
@@ -91,6 +100,8 @@ export type MoveFeature = FeatureBase & {
   readonly targetIds: readonly NodeId[];
   readonly sketchId?: NodeId | undefined;
   readonly deltaMm: Vec3Mm;
+  /** Schema 5+: optional XYZ Euler rotation (degrees) around target bounding-box/plane pivot. */
+  readonly rotationDeg?: Vec3 | undefined;
 };
 
 export type BooleanOperation = 'union' | 'subtract' | 'intersect';
@@ -187,7 +198,7 @@ export type RevolveAxis =
 
 export type RevolveAngleMode = 'full' | 'one-side' | 'two-sides';
 
-export type RevolveOperation = 'new-body' | 'join' | 'cut';
+export type RevolveOperation = 'new-body' | 'join' | 'cut' | 'intersect';
 
 export type RevolveFeature = FeatureBase & {
   readonly kind: 'revolve';

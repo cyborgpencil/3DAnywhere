@@ -2,7 +2,9 @@ import {
   BufferGeometry,
   DoubleSide,
   EdgesGeometry,
+  Euler,
   Float32BufferAttribute,
+  Group,
   LineBasicMaterial,
   LineSegments,
   Mesh,
@@ -10,7 +12,7 @@ import {
   Uint32BufferAttribute,
   type Object3D,
 } from 'three';
-import type { Vec3Mm } from '@3da/core';
+import type { Vec3, Vec3Mm } from '@3da/core';
 import { EDGE_THRESHOLD_DEG } from './worldLook';
 import type { WorldSolidMeshData } from './worldSolids';
 
@@ -21,6 +23,9 @@ export type ToolPreviewSpec = {
   readonly tone: ToolPreviewTone;
   /** Optional world-space translation applied via Three.js object position without copying buffers. */
   readonly offsetMm?: Vec3Mm | undefined;
+  /** Optional XYZ Euler rotation (degrees) around `pivotMm` for Move previews. */
+  readonly rotationDeg?: Vec3 | undefined;
+  readonly pivotMm?: Vec3Mm | undefined;
 };
 
 export const TOOL_PREVIEW_STYLE: Readonly<
@@ -34,6 +39,51 @@ export const TOOL_PREVIEW_EDGE_OPACITY = 0.9;
 export const TOOL_PREVIEW_RENDER_ORDER = 10;
 export const TOOL_PREVIEW_EDGE_RENDER_ORDER = 11;
 
+function addMeshContainer(
+  meshData: WorldSolidMeshData,
+  style: { readonly color: number; readonly opacity: number },
+  target: Object3D,
+  off: { readonly x: number; readonly y: number; readonly z: number },
+): void {
+  const geom = new BufferGeometry();
+  geom.setAttribute('position', new Float32BufferAttribute(meshData.positionsMm, 3));
+  geom.setIndex(new Uint32BufferAttribute(meshData.indices, 1));
+  const fill = new Mesh(
+    geom,
+    new MeshBasicMaterial({
+      color: style.color,
+      transparent: true,
+      opacity: style.opacity,
+      depthWrite: false,
+      side: DoubleSide,
+      fog: false,
+    }),
+  );
+  fill.position.set(off.x, off.y, off.z);
+  fill.renderOrder = TOOL_PREVIEW_RENDER_ORDER;
+  fill.userData = { kind: 'tool-preview', pickable: false };
+  target.add(fill);
+
+  const edgesGeom = new EdgesGeometry(geom, EDGE_THRESHOLD_DEG);
+  if (edgesGeom.getAttribute('position').count < 2) {
+    edgesGeom.dispose();
+    return;
+  }
+  const edges = new LineSegments(
+    edgesGeom,
+    new LineBasicMaterial({
+      color: style.color,
+      transparent: true,
+      opacity: TOOL_PREVIEW_EDGE_OPACITY,
+      depthWrite: false,
+    }),
+  );
+  edges.position.set(off.x, off.y, off.z);
+  edges.renderOrder = TOOL_PREVIEW_EDGE_RENDER_ORDER;
+  edges.userData = { kind: 'tool-preview', pickable: false };
+  target.add(edges);
+}
+
 /**
  * Draws proposed tool bodies (Extrude, Revolve, Cut, etc.) as translucent unlit overlays with tinted feature edges.
  * Never pickable or selectable (`userData.pickable = false`, omitted from pick solid lists).
@@ -44,49 +94,27 @@ export function addToolPreviewSolids(
 ): void {
   if (!spec || spec.meshes.length === 0) return;
   const style = TOOL_PREVIEW_STYLE[spec.tone];
+  const off = spec.offsetMm ?? { x: 0, y: 0, z: 0 };
+  const rot = spec.rotationDeg;
+  const hasRot = rot !== undefined && Math.hypot(rot.x, rot.y, rot.z) > 1e-6;
+  let target: Object3D = group;
+  const meshOff = hasRot ? { x: 0, y: 0, z: 0 } : off;
+  if (hasRot) {
+    const pivot = spec.pivotMm ?? { x: 0, y: 0, z: 0 };
+    const outer = new Group();
+    outer.position.set(pivot.x + off.x, pivot.y + off.y, pivot.z + off.z);
+    outer.rotation.copy(
+      new Euler((rot.x * Math.PI) / 180, (rot.y * Math.PI) / 180, (rot.z * Math.PI) / 180, 'XYZ'),
+    );
+    const container = new Group();
+    container.position.set(-pivot.x, -pivot.y, -pivot.z);
+    outer.add(container);
+    group.add(outer);
+    target = container;
+  }
   for (const meshData of spec.meshes) {
     if (meshData.indices.length < 3 || meshData.positionsMm.length < 9) continue;
-    const geom = new BufferGeometry();
-    geom.setAttribute('position', new Float32BufferAttribute(meshData.positionsMm, 3));
-    geom.setIndex(new Uint32BufferAttribute(meshData.indices, 1));
-    const fill = new Mesh(
-      geom,
-      new MeshBasicMaterial({
-        color: style.color,
-        transparent: true,
-        opacity: style.opacity,
-        depthWrite: false,
-        side: DoubleSide,
-        fog: false,
-      }),
-    );
-    fill.renderOrder = TOOL_PREVIEW_RENDER_ORDER;
-    fill.userData = { kind: 'tool-preview', pickable: false };
-    if (spec.offsetMm) {
-      fill.position.set(spec.offsetMm.x, spec.offsetMm.y, spec.offsetMm.z);
-    }
-    group.add(fill);
-
-    const edgesGeom = new EdgesGeometry(geom, EDGE_THRESHOLD_DEG);
-    if (edgesGeom.getAttribute('position').count < 2) {
-      edgesGeom.dispose();
-      continue;
-    }
-    const edges = new LineSegments(
-      edgesGeom,
-      new LineBasicMaterial({
-        color: style.color,
-        transparent: true,
-        opacity: TOOL_PREVIEW_EDGE_OPACITY,
-        depthWrite: false,
-      }),
-    );
-    edges.renderOrder = TOOL_PREVIEW_EDGE_RENDER_ORDER;
-    edges.userData = { kind: 'tool-preview', pickable: false };
-    if (spec.offsetMm) {
-      edges.position.set(spec.offsetMm.x, spec.offsetMm.y, spec.offsetMm.z);
-    }
-    group.add(edges);
+    addMeshContainer(meshData, style, target, meshOff);
   }
 }
 

@@ -1,15 +1,20 @@
-import type { FilletFeature, HoleFeature, NodeId } from '@3da/core';
+import type { ExtrudeFeature, FilletFeature, HoleFeature, NodeId, Vec3, Vec3Mm } from '@3da/core';
+import { measureVolume, type Shape3D } from 'replicad';
+import { defaultVolumeSanityCheck, KernelError } from '../api/types';
 import type {
   FeatureRebuildReport,
+  KernelHandleId,
+  KernelProfile2D,
   KernelShapeSummary,
   KernelTaggedFace,
   RebuildRequest,
 } from '../protocol/types';
 import { hashFeatureInput } from '../rebuild/helpers';
 import { resolveHoleFaceAndTarget } from '../rebuild/holeHelpers';
+import { inspectShapeEdges, tagExtrudeOrCutFaces } from './solidFaceTags';
 import { applyFilletFeature } from './solidFillet';
 import { applySolidHole } from './solidHole';
-import type { SolidSession } from './solidSession';
+import { requireShape, summarizeShape, type SolidSession } from './solidSession';
 import { applySolidSplit } from './solidSplit';
 
 export function replaySolidSplit(
@@ -97,4 +102,101 @@ export function rebuildHoleFeature(
       volumeMm3: applied.shape.volumeMm3,
     },
   };
+}
+
+/** Joins or intersects an Extrude solid into its resolved target body (Schema 5). */
+export function applyExtrudeCombine(args: {
+  readonly session: SolidSession;
+  readonly feature: ExtrudeFeature;
+  readonly profile: KernelProfile2D;
+  readonly extruded: Shape3D;
+  readonly target: KernelShapeSummary;
+  readonly dropFailed: (session: SolidSession, handleId: KernelHandleId) => void;
+}): KernelShapeSummary {
+  const { session, feature, profile, extruded, target, dropFailed } = args;
+  const targetShape = requireShape(session, target.handleId, 'as the extrude target');
+  const volumeBefore = measureVolume(targetShape);
+  const op = feature.operation === 'intersect' ? 'intersect' : 'join';
+  let combined: Shape3D;
+  try {
+    combined = op === 'intersect' ? targetShape.intersect(extruded) : targetShape.fuse(extruded);
+  } catch (error) {
+    extruded.delete();
+    if (op === 'intersect') {
+      throw new KernelError(
+        'volume-check-failed',
+        'Intersection is empty — the sketch profile does not overlap the target body.',
+        feature.id,
+      );
+    }
+    throw new KernelError(
+      'kernel-error',
+      error instanceof Error ? error.message : 'Extrude boolean failed.',
+      feature.id,
+    );
+  }
+  extruded.delete();
+  let rawSummary: KernelShapeSummary;
+  try {
+    rawSummary = summarizeShape(session, combined, target.featureId);
+  } catch (error) {
+    combined.delete();
+    throw new KernelError(
+      'volume-check-failed',
+      op === 'intersect'
+        ? 'Intersection is empty — the sketch profile does not overlap the target body.'
+        : error instanceof Error
+          ? error.message
+          : 'Extrude boolean failed.',
+      feature.id,
+    );
+  }
+  const check = defaultVolumeSanityCheck({
+    op: 'boolean',
+    booleanOp: op === 'intersect' ? 'intersect' : 'union',
+    featureId: feature.id,
+    volumeBeforeMm3: volumeBefore,
+    volumeAfterMm3: rawSummary.volumeMm3,
+  });
+  if (!check.ok) {
+    dropFailed(session, rawSummary.handleId);
+    throw new KernelError(
+      'volume-check-failed',
+      op === 'intersect'
+        ? 'Intersection is empty — the sketch profile does not overlap the target body.'
+        : check.reason,
+      feature.id,
+    );
+  }
+  const faces = tagExtrudeOrCutFaces(combined, feature, profile, target.faces);
+  const summary: KernelShapeSummary = {
+    ...rawSummary,
+    faces,
+    edges: inspectShapeEdges(combined, faces, target.featureId),
+  };
+  session.summaries.set(summary.handleId, summary);
+  return summary;
+}
+
+/** Clones `shape`, applies optional XYZ Euler rotation around `box` center, then translates. */
+export function transformMovedShape(
+  shape: Shape3D,
+  box: { readonly min: Vec3Mm; readonly max: Vec3Mm },
+  deltaMm: Vec3Mm,
+  rotationDeg?: Vec3,
+): { readonly moved: Shape3D; readonly pivotMm: Vec3Mm } {
+  const pivotMm: Vec3Mm = {
+    x: (box.min.x + box.max.x) / 2,
+    y: (box.min.y + box.max.y) / 2,
+    z: (box.min.z + box.max.z) / 2,
+  };
+  let moved = shape.clone();
+  if (rotationDeg) {
+    const c: [number, number, number] = [pivotMm.x, pivotMm.y, pivotMm.z];
+    if (Math.abs(rotationDeg.x) > 1e-9) moved = moved.rotate(rotationDeg.x, c, [1, 0, 0]);
+    if (Math.abs(rotationDeg.y) > 1e-9) moved = moved.rotate(rotationDeg.y, c, [0, 1, 0]);
+    if (Math.abs(rotationDeg.z) > 1e-9) moved = moved.rotate(rotationDeg.z, c, [0, 0, 1]);
+  }
+  moved = moved.translate(deltaMm.x, deltaMm.y, deltaMm.z);
+  return { moved, pivotMm };
 }

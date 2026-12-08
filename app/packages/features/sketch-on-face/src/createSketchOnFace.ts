@@ -10,6 +10,7 @@ import {
 } from '@3da/core';
 import type { WorldBoundarySegment } from './outline';
 import { buildCanonicalFaceOutline2D, matchReferenceEntitiesInPlace } from './outlineReferences';
+import type { OrientedPlaneFrame } from './planeMath';
 import type { SelectedFaceEvaluation } from './types';
 
 export type CreatedFaceSketch = {
@@ -59,5 +60,39 @@ export function buildCreateSketchOnFaceCommands(
     sketchId,
     planeNode,
     commands,
+  };
+}
+
+/** Builds a camera-facing View plane (`source.kind = 'camera'`) at `(0,0,0)` + active SketchNode. */
+export function buildCreateSketchOnViewPlaneCommands(
+  doc: ProjectDocument,
+  frame: OrientedPlaneFrame,
+  nextId: IdGenerator,
+): CreatedFaceSketch {
+  const planeId = nextId();
+  const sketchId = nextId();
+  const viewPlaneCount =
+    Object.values(doc.nodes).filter((n) => n.kind === 'plane' && n.source.kind === 'camera')
+      .length + 1;
+  const planeNode: PlaneNode = {
+    id: planeId,
+    kind: 'plane',
+    name: `View plane ${String(viewPlaneCount)}`,
+    parentId: doc.activeComponentId,
+    visible: false,
+    locked: false,
+    originMm: frame.origin,
+    normal: frame.normal,
+    xAxis: frame.xAxis,
+    source: { kind: 'camera' },
+  };
+  return {
+    planeId,
+    sketchId,
+    planeNode,
+    commands: [
+      addNodeCommand(planeNode),
+      createSketchCommand({ id: sketchId, planeId, activate: true }),
+    ],
   };
 }

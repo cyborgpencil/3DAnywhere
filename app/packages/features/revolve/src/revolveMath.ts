@@ -5,6 +5,7 @@ import type {
   RevolveAngleMode,
   RevolveAxis,
   RevolveBaseAxis,
+  RevolveOperation,
   SketchNode,
   Vec2Mm,
   Vec3,
@@ -363,7 +364,7 @@ export function validateRevolveDraft(
     readonly angleMode: RevolveAngleMode;
     readonly angleDeg: number;
     readonly angle2Deg: number;
-    readonly operation: 'new-body' | 'join' | 'cut';
+    readonly operation: RevolveOperation;
   },
   hasExistingBody: boolean,
 ): RevolveValidationResult {

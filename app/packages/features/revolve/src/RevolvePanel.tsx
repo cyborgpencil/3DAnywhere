@@ -264,6 +264,13 @@ function AngleSection(props: {
   );
 }
 
+function revolveOpLabel(op: RevolveOperation, nextBodyName: string): string {
+  if (op === 'new-body') return `New (${nextBodyName})`;
+  if (op === 'join') return 'Join';
+  if (op === 'intersect') return 'Intersect';
+  return 'Cut';
+}
+
 function OperationAndResult(props: {
   readonly draft: RevolveDraft;
   readonly hasExistingBody: boolean;
@@ -279,16 +286,17 @@ function OperationAndResult(props: {
     { value: 'new-body', label: 'New body', testId: 'revolve-op-new-body', disabled: false },
     { value: 'join', label: 'Join', testId: 'revolve-op-join', disabled: !props.hasExistingBody },
     { value: 'cut', label: 'Cut', testId: 'revolve-op-cut', disabled: !props.hasExistingBody },
+    {
+      value: 'intersect',
+      label: 'Intersect',
+      testId: 'revolve-op-intersect',
+      disabled: !props.hasExistingBody,
+    },
   ] as const;
   const err = props.validationError ?? props.previewError;
   const vol = props.previewVolumeMm3 ?? props.estimatedVolumeMm3;
   const volText = vol !== null ? `${Math.round(vol).toLocaleString('en-US')} mm³` : '—';
-  const opLabel =
-    props.draft.operation === 'new-body'
-      ? `New (${props.nextBodyName})`
-      : props.draft.operation === 'join'
-        ? 'Join'
-        : 'Cut';
+  const opLabel = revolveOpLabel(props.draft.operation, props.nextBodyName);
   const { angleMode, angleDeg, angle2Deg } = props.draft;
   const deg =
     angleMode === 'full' ? 360 : angleMode === 'one-side' ? angleDeg : angleDeg + angle2Deg;

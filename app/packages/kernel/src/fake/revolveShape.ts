@@ -38,7 +38,12 @@ function buildFakeRevolveBoolean(args: {
   readonly taggedFaces?: readonly KernelTaggedFace[] | undefined;
 } {
   const { feature, handleId, volumeMm3, boundingBoxMm, faces, edgeCount } = args;
-  const opLabel = feature.operation === 'join' ? 'Revolve Join' : 'Revolve Cut';
+  const opLabel =
+    feature.operation === 'join'
+      ? 'Revolve Join'
+      : feature.operation === 'intersect'
+        ? 'Revolve Intersect'
+        : 'Revolve Cut';
   const target = args.resolveTarget(
     feature.targetBodyIds ?? [],
     feature.id,
@@ -54,7 +59,12 @@ function buildFakeRevolveBoolean(args: {
     faceCount: faces.length,
     edgeCount,
   };
-  const booleanOp = feature.operation === 'join' ? 'union' : 'cut';
+  const booleanOp =
+    feature.operation === 'join'
+      ? 'union'
+      : feature.operation === 'intersect'
+        ? 'intersect'
+        : 'cut';
   const combined = computeBooleanBox(booleanOp, target, toolSummary);
   runVolumeCheck(
     args.state.volumeCheck,

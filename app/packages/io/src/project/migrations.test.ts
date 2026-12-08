@@ -10,7 +10,7 @@ import {
 } from './archive';
 
 /** One golden `.3da` per schema version (`ARCHITECTURE.md` §14, `TESTING.md`). */
-function goldenArchive(version: 1 | 2 | 3 | 4): Uint8Array {
+function goldenArchive(version: 1 | 2 | 3 | 4 | 5): Uint8Array {
   const url = new URL(`./golden/schema-${String(version)}.project.json`, import.meta.url);
   return zipSync({ 'project.json': strToU8(readFileSync(url, 'utf8')) });
 }
@@ -72,6 +72,25 @@ describe('project file schema versions (golden per version)', () => {
         distanceMode: 'spacing',
         distanceMm: 20,
         result: 'join',
+      });
+    }
+  });
+
+  it('opens the schema 5 golden file with camera/free planes, Extrude intersect, and Move rotation', () => {
+    const opened = unpackProjectArchive(goldenArchive(5));
+    expect(opened.schemaVersion).toBe(5);
+    expect(opened.document.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    const vp = opened.document.nodes['vp1'];
+    const fp = opened.document.nodes['fp1'];
+    expect(vp?.kind === 'plane' && vp.source.kind).toBe('camera');
+    expect(fp?.kind === 'plane' && fp.source.kind).toBe('free');
+    const comp = opened.document.nodes[opened.document.activeComponentId];
+    expect(comp?.kind).toBe('component');
+    if (comp?.kind === 'component') {
+      expect(comp.features[1]).toMatchObject({ kind: 'extrude', operation: 'intersect' });
+      expect(comp.features[2]).toMatchObject({
+        kind: 'move',
+        rotationDeg: { x: 0, y: 15, z: 0 },
       });
     }
   });

@@ -1,6 +1,14 @@
-import { mmToDisplay, precisionToDecimals, type UnitSettings, type Vec3Mm } from '@3da/core';
+import {
+  mmToDisplay,
+  precisionToDecimals,
+  type UnitSettings,
+  type Vec3,
+  type Vec3Mm,
+} from '@3da/core';
 import {
   GIZMO_PLANE_SPECS,
+  isRotationHandle,
+  rotationAxisKey,
   type GizmoAxis,
   type GizmoHandleId,
   type GizmoModifiers,
@@ -69,6 +77,12 @@ export function buildGizmoAnchors(layout: GizmoScreenLayout): MoveGizmoHandleAnc
     zTipY: layout.zTip.y,
     planeXyX: layout.planeXY.x,
     planeXyY: layout.planeXY.y,
+    rotXX: layout.rotX.x,
+    rotXY: layout.rotX.y,
+    rotYX: layout.rotY.x,
+    rotYY: layout.rotY.y,
+    rotZX: layout.rotZ.x,
+    rotZY: layout.rotZ.y,
   };
 }
 
@@ -90,14 +104,28 @@ function formatPlaneValueText(
   return `${fmt(spec.axisA)} · ${fmt(spec.axisB)} ${units.displayUnit}`;
 }
 
+function formatSignedDeg(deg: number): string {
+  const sign = deg < -1e-6 ? '−' : '+';
+  return `${sign}${Math.abs(deg).toFixed(1)}°`;
+}
+
 function resolveReadoutValue(args: {
   readonly handle: GizmoHandleId | null;
   readonly deltaMm: Vec3Mm;
+  readonly rotationDeg?: Vec3 | undefined;
   readonly units: UnitSettings;
   readonly typedAxis: GizmoAxis | null;
   readonly typedBuffer: string | null;
 }): { readonly badge: string; readonly valueText: string } {
-  const { handle, deltaMm, units, typedAxis, typedBuffer } = args;
+  const { handle, deltaMm, rotationDeg, units, typedAxis, typedBuffer } = args;
+  const rotAxis = rotationAxisKey(handle);
+  if (rotAxis) {
+    const val =
+      typedAxis === rotAxis && typedBuffer !== null && typedBuffer.length > 0
+        ? `${typedBuffer.startsWith('-') ? '' : '+'}${typedBuffer}°`
+        : formatSignedDeg(rotationDeg?.[rotAxis] ?? 0);
+    return { badge: `R${rotAxis.toUpperCase()}`, valueText: val };
+  }
   if (handle === 'plane-xy' || handle === 'plane-yz' || handle === 'plane-zx') {
     const plane = handle.slice('plane-'.length) as 'xy' | 'yz' | 'zx';
     return {
@@ -129,6 +157,13 @@ function resolveReadoutValue(args: {
       valueText: formatPlaneValueText(plane, deltaMm, units, typedAxis, typedBuffer),
     };
   }
+  const nonZeroRotAxes = rotationDeg
+    ? (['x', 'y', 'z'] as const).filter((a) => Math.abs(rotationDeg[a]) > 1e-4)
+    : [];
+  if (nonZeroAxes.length === 0 && nonZeroRotAxes.length === 1 && nonZeroRotAxes[0] && rotationDeg) {
+    const a = nonZeroRotAxes[0];
+    return { badge: `R${a.toUpperCase()}`, valueText: formatSignedDeg(rotationDeg[a]) };
+  }
   return {
     badge: 'Free',
     valueText: `X ${formatSignedValue(deltaMm.x, units)} · Y ${formatSignedValue(deltaMm.y, units)} · Z ${formatSignedValue(deltaMm.z, units)} ${units.displayUnit}`,
@@ -140,9 +175,11 @@ export function buildMoveReadout(args: {
   readonly activeHandle: GizmoHandleId | null;
   readonly lastActiveHandle: GizmoHandleId | null;
   readonly deltaMm: Vec3Mm;
+  readonly rotationDeg?: Vec3 | undefined;
   readonly units: UnitSettings;
   readonly snapMode: GizmoSnapMode;
   readonly snapStepMm: number | null;
+  readonly snapDeg?: number | null | undefined;
   readonly modifiers: GizmoModifiers;
   readonly typedAxis: GizmoAxis | null;
   readonly typedBuffer: string | null;
@@ -150,14 +187,18 @@ export function buildMoveReadout(args: {
   readonly layout: GizmoScreenLayout;
 }): MoveReadoutOverlay | null {
   const hasDelta = Math.hypot(args.deltaMm.x, args.deltaMm.y, args.deltaMm.z) > 1e-6;
+  const hasRotation =
+    args.rotationDeg !== undefined &&
+    Math.hypot(args.rotationDeg.x, args.rotationDeg.y, args.rotationDeg.z) > 1e-4;
   const isDragging = args.activeHandle !== null;
-  if (!isDragging && !hasDelta && args.typedBuffer === null) {
+  if (!isDragging && !hasDelta && !hasRotation && args.typedBuffer === null) {
     return null;
   }
   const handle = args.activeHandle ?? args.lastActiveHandle;
   const { badge, valueText } = resolveReadoutValue({
     handle,
     deltaMm: args.deltaMm,
+    rotationDeg: args.rotationDeg,
     units: args.units,
     typedAxis: args.typedAxis,
     typedBuffer: args.typedBuffer,
@@ -168,7 +209,15 @@ export function buildMoveReadout(args: {
   let snapText: string | undefined;
   let ctrlHintText: string | undefined;
   if (isDragging && args.typedBuffer === null) {
-    if (args.snapStepMm !== null) {
+    if (isRotationHandle(handle)) {
+      if (args.snapDeg !== undefined && args.snapDeg !== null) {
+        snapText = `snap ${String(args.snapDeg)}°`;
+        if (!args.modifiers.ctrl && !args.modifiers.shift) ctrlHintText = 'off';
+      } else {
+        snapText = 'free';
+        if (args.snapMode === 'off' && !args.modifiers.ctrl) ctrlHintText = 'snap';
+      }
+    } else if (args.snapStepMm !== null) {
       snapText = formatSnapStepLabel(args.snapStepMm, args.units);
       if (!args.modifiers.ctrl && !args.modifiers.shift) {
         ctrlHintText = 'off';

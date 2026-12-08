@@ -1,5 +1,6 @@
 import {
   addFeatureCommand,
+  isZeroVec3Deg,
   type Command,
   type MoveFeature,
   type NodeId,
@@ -13,22 +14,27 @@ import {
   failure,
   type MoveEnv,
   type MoveFailure,
+  type MoveOptions,
   type MovePlan,
   type MoveResult,
   type MoveSelection,
   type MoveStep,
 } from './types';
 
-/** Validates a move selection + delta and builds the ordered per-type steps (or a typed failure). */
+/** Validates a move selection + delta/rotation and builds the ordered per-type steps. */
 export function collectMoveSteps(
   doc: ProjectDocument,
   selection: MoveSelection,
   delta: Vec3Mm,
   env: MoveEnv,
+  options?: MoveOptions,
 ): { readonly ok: true; readonly steps: readonly MoveStep[] } | MoveFailure {
   if (isEmptyMoveSelection(selection)) return failure('empty', 'Select something to move.');
-  if (isZeroDelta(delta)) return failure('rejected', 'Enter a distance to move.');
-  const plans = plansFor(doc, selection, delta, env);
+  const hasRot =
+    !isZeroVec3Deg(options?.rotationDeg) &&
+    (selection.solids.length > 0 || (selection.sketches.length > 0 && selection.entities === null));
+  if (isZeroDelta(delta) && !hasRot) return failure('rejected', 'Enter a distance to move.');
+  const plans = plansFor(doc, selection, delta, env, options);
   const steps: MoveStep[] = [];
   for (const plan of plans) {
     if (!plan.ok) return plan;
@@ -37,11 +43,19 @@ export function collectMoveSteps(
   return { ok: true, steps };
 }
 
-function plansFor(doc: ProjectDocument, selection: MoveSelection, delta: Vec3Mm, env: MoveEnv) {
+function plansFor(
+  doc: ProjectDocument,
+  selection: MoveSelection,
+  delta: Vec3Mm,
+  env: MoveEnv,
+  options?: MoveOptions,
+) {
   const plans: MovePlan[] = [];
-  if (selection.solids.length > 0) plans.push(planSolidMove(doc, selection.solids, delta));
+  if (selection.solids.length > 0) {
+    plans.push(planSolidMove(doc, selection.solids, delta, options?.rotationDeg));
+  }
   if (selection.sketches.length > 0) {
-    plans.push(planSketchMove(doc, selection.sketches, delta, env.nextId));
+    plans.push(planSketchMove(doc, selection.sketches, delta, env.nextId, options));
   }
   if (selection.planes.length > 0) plans.push(planPlaneMove(doc, selection.planes, delta));
   const { entities } = selection;
@@ -68,21 +82,23 @@ function featureFor(step: MoveStep, number: number, id: NodeId): MoveFeature {
     targetIds: step.targetIds,
     sketchId: step.sketchId,
     deltaMm: step.deltaMm,
+    ...(step.rotationDeg ? { rotationDeg: step.rotationDeg } : {}),
   };
 }
 
 /**
- * Translates a selection by a world vector as ONE undoable command: the per-type document edits
+ * Translates and/or rotates a selection as ONE undoable command: the per-type document edits
  * (sketch planes, plane origins, solved sketch points) plus one Move row per moved kind on the
- * Features timeline (solid rows are what the kernel replays). Nothing is committed unless every
- * part can move; a refusal says why, and a locked dimension or constraint that holds a sketch
- * entity comes back as `blockerIds` for the existing blocked-move wording.
- *
- * Entity moves read only the in-plane (sketch X / Y) part of `delta`.
+ * Features timeline (solid rows are what the kernel replays).
  */
-export function applyMoveDelta(selection: MoveSelection, delta: Vec3Mm, env: MoveEnv): MoveResult {
+export function applyMoveDelta(
+  selection: MoveSelection,
+  delta: Vec3Mm,
+  env: MoveEnv,
+  options?: MoveOptions,
+): MoveResult {
   const doc = env.store.getDocument();
-  const collected = collectMoveSteps(doc, selection, delta, env);
+  const collected = collectMoveSteps(doc, selection, delta, env, options);
   if (!collected.ok) return collected;
   const { steps } = collected;
   const first = nextMoveNumber(doc);

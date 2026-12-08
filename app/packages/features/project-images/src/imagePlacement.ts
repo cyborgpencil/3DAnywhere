@@ -229,6 +229,10 @@ export function resolvePlacementFromSource(input: {
     };
   }
 
+  if (input.source.kind !== 'face') {
+    return fallback;
+  }
+
   return resolveFacePlacement(
     input.doc,
     input.built,
@@ -365,6 +369,8 @@ export function formatPlaneSourceLabel(
     const plane = doc.nodes[planeSource.referencePlaneId];
     return plane?.kind === 'plane' ? plane.name : 'Offset Plane';
   }
+  if (planeSource.kind === 'camera') return 'View plane';
+  if (planeSource.kind === 'free') return 'Free plane';
   const fname = featureNameInDoc(doc, planeSource.featureId);
   const planeInfo: FacePlaneInfo = {
     originMm: placement.originMm,

@@ -30,9 +30,12 @@ function replaceOrAppendShape(
   const targetBodyIds =
     feature.kind === 'cut'
       ? feature.targetBodyIds
-      : feature.kind === 'revolve' && feature.operation !== 'new-body'
+      : feature.kind === 'extrude' &&
+          (feature.operation === 'join' || feature.operation === 'intersect')
         ? (feature.targetBodyIds ?? [])
-        : null;
+        : feature.kind === 'revolve' && feature.operation !== 'new-body'
+          ? (feature.targetBodyIds ?? [])
+          : null;
   if (targetBodyIds !== null) {
     const target = builtShapes.findIndex(
       (s) =>
@@ -102,9 +105,12 @@ function rebuildFakeGeometryFeature(args: {
   const targets =
     feature.kind === 'cut'
       ? feature.targetBodyIds
-      : feature.kind === 'revolve' && feature.operation !== 'new-body'
+      : feature.kind === 'extrude' &&
+          (feature.operation === 'join' || feature.operation === 'intersect')
         ? (feature.targetBodyIds ?? [])
-        : [];
+        : feature.kind === 'revolve' && feature.operation !== 'new-body'
+          ? (feature.targetBodyIds ?? [])
+          : [];
   recordFeatureLineage(lineage, feature.id, targets);
   return {
     cacheKey,

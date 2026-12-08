@@ -85,6 +85,8 @@ function renderViewChrome(deps: {
   readonly selectedFace?: SelectedFaceOption | undefined;
   readonly existingPlanes?: readonly PlaneChoiceOption[] | undefined;
   readonly onCreateSketchOnPlane: (plane: 'XY' | 'XZ' | 'YZ') => void;
+  readonly onCreateSketchOnViewPlane?: (() => void) | undefined;
+  readonly onHoverViewPlane?: ((hovered: boolean) => void) | undefined;
   readonly onCreateSketchOnFace?: (() => void) | undefined;
   readonly onChangeSketchBasePlane?: ((plane: 'XY' | 'XZ' | 'YZ') => void) | undefined;
   readonly onChangeSketchOnFace?: (() => void) | undefined;
@@ -132,6 +134,8 @@ function renderViewChrome(deps: {
               ? (deps.onChangeSketchBasePlane ?? deps.onCreateSketchOnPlane)
               : deps.onCreateSketchOnPlane
           }
+          onChooseViewPlane={deps.changePlaneOpen ? undefined : deps.onCreateSketchOnViewPlane}
+          onHoverViewPlane={deps.changePlaneOpen ? undefined : deps.onHoverViewPlane}
           onChooseSelectedFace={
             deps.changePlaneOpen ? deps.onChangeSketchOnFace : deps.onCreateSketchOnFace
           }
@@ -158,6 +162,9 @@ export type SketchViewChromeDeps = {
   readonly selectedFace?: SelectedFaceOption | undefined;
   readonly existingPlanes?: readonly PlaneChoiceOption[] | undefined;
   readonly onCreateSketchOnPlane: (plane: 'XY' | 'XZ' | 'YZ') => void;
+  readonly onCreateSketchOnViewPlane?: (() => void) | undefined;
+  readonly onHoverViewPlane?: ((hovered: boolean) => void) | undefined;
+  readonly newSketchPlanePreviews?: ReturnType<typeof buildMovedPlanePreviews> | undefined;
   readonly onCreateSketchOnFace?: (() => void) | undefined;
   readonly onChangeSketchBasePlane?: ((plane: 'XY' | 'XZ' | 'YZ') => void) | undefined;
   readonly onChangeSketchOnFace?: (() => void) | undefined;
@@ -237,6 +244,8 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
     selectedFace: deps.selectedFace,
     existingPlanes: deps.existingPlanes,
     onCreateSketchOnPlane: deps.onCreateSketchOnPlane,
+    onCreateSketchOnViewPlane: deps.onCreateSketchOnViewPlane,
+    onHoverViewPlane: deps.onHoverViewPlane,
     onCreateSketchOnFace: deps.onCreateSketchOnFace,
     onChangeSketchBasePlane: deps.onChangeSketchBasePlane,
     onChangeSketchOnFace: deps.onChangeSketchOnFace,
@@ -277,9 +286,12 @@ function renderWorldUnderlay(
     <>
       <LazyWorldViewCanvas
         visible={
-          deps.uiMode !== 'sketch' || deps.viewMode === '3d-view' || Boolean(deps.changePlaneOpen)
+          deps.uiMode !== 'sketch' ||
+          deps.viewMode === '3d-view' ||
+          Boolean(deps.changePlaneOpen) ||
+          deps.newSketchOpen
         }
-        preloadNow={deps.uiMode === 'part' || Boolean(deps.changePlaneOpen)}
+        preloadNow={deps.uiMode === 'part' || Boolean(deps.changePlaneOpen) || deps.newSketchOpen}
         camera={camera}
         viewport={viewport}
         frame={model.renderFrame}
@@ -289,10 +301,14 @@ function renderWorldUnderlay(
           extraPolylines.length > 0 ? [...model.polylines, ...extraPolylines] : model.polylines
         }
         points={model.points}
-        solids={deps.changePlaneOpen ? deps.solids : scene.solids}
+        solids={deps.changePlaneOpen || deps.newSketchOpen ? deps.solids : scene.solids}
         images={scene.worldImages}
         toolPreview={deps.toolPreview}
-        previewPlanes={scene.previewPlanes}
+        previewPlanes={
+          deps.newSketchPlanePreviews && deps.newSketchPlanePreviews.length > 0
+            ? [...(scene.previewPlanes ?? []), ...deps.newSketchPlanePreviews]
+            : scene.previewPlanes
+        }
         selectedSolids={deps.selectedSolids}
         moveGizmo={deps.moveGizmo}
         hoveredSolids={deps.hoveredSolids}
@@ -385,6 +401,9 @@ export type RailAndViewChromeDeps = {
   readonly selectedFace?: SelectedFaceOption | undefined;
   readonly existingPlanes?: readonly PlaneChoiceOption[] | undefined;
   readonly onCreateSketchOnFace?: (() => void) | undefined;
+  readonly onCreateSketchOnViewPlane?: (() => void) | undefined;
+  readonly onHoverViewPlane?: ((hovered: boolean) => void) | undefined;
+  readonly newSketchPlanePreviews?: ReturnType<typeof buildMovedPlanePreviews> | undefined;
   readonly onChangeSketchBasePlane?: ((plane: 'XY' | 'XZ' | 'YZ') => void) | undefined;
   readonly onChangeSketchOnFace?: (() => void) | undefined;
   readonly onChangeSketchPlane?: ((planeId: NodeId) => void) | undefined;
@@ -456,6 +475,9 @@ export function useRailAndViewChrome(deps: RailAndViewChromeDeps): RailAndViewCh
     selectedFace: deps.selectedFace,
     existingPlanes: deps.existingPlanes,
     onCreateSketchOnPlane: deps.railCallbacks.onCreateSketchOnPlane,
+    onCreateSketchOnViewPlane: deps.onCreateSketchOnViewPlane,
+    onHoverViewPlane: deps.onHoverViewPlane,
+    newSketchPlanePreviews: deps.newSketchPlanePreviews,
     onCreateSketchOnFace: deps.onCreateSketchOnFace,
     onChangeSketchBasePlane: deps.onChangeSketchBasePlane,
     onChangeSketchOnFace: deps.onChangeSketchOnFace,

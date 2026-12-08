@@ -33,7 +33,9 @@ import {
   type PlaneFrame,
 } from '../../features/view-cube/src/index';
 import {
+  buildCameraViewPlaneFrame,
   buildCreateSketchOnFaceCommands,
+  buildCreateSketchOnViewPlaneCommands,
   type SelectedFaceEvaluation,
   type WorldBoundarySegment,
 } from '../../features/sketch-on-face/src/index';
@@ -121,6 +123,16 @@ export function createSketchOnFace(
     worldSegments,
   );
   runtime.store.dispatchBatch('Create sketch on face', [...created.commands]);
+  runtime.setLockedFace(null);
+  lookAtActiveSketch(runtime);
+}
+
+/** Creates an origin-centered translucent View plane facing the active camera (`source.kind = 'camera'`). */
+export function createSketchOnViewPlane(runtime: AppRuntime): void {
+  const doc = runtime.store.getDocument();
+  const frame = buildCameraViewPlaneFrame(runtime.store.getCamera());
+  const created = buildCreateSketchOnViewPlaneCommands(doc, frame, runtime.nextId);
+  runtime.store.dispatchBatch('Create sketch on view plane', [...created.commands]);
   runtime.setLockedFace(null);
   lookAtActiveSketch(runtime);
 }

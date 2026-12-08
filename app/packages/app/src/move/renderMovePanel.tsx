@@ -1,13 +1,15 @@
 import type { ReactElement } from 'react';
-import { mmToDisplay, type UnitSettings } from '@3da/core';
+import { mmToDisplay, type UnitSettings, type Vec3 } from '@3da/core';
 import { parseNumberPadValue, type NumberPadState } from '@3da/ui';
 import { LazyMovePanel } from '../panels/LazyPanels';
 import type { useNumberPadControls } from '../useSketchNumberPad';
-import { isMoveAxisKey, type MoveDraft } from './useMoveDraft';
+import { draftRotationDeg, isMoveAxisKey, type MoveDraft } from './useMoveDraft';
 
 export type MovePanelData = {
   readonly draft: MoveDraft;
-  readonly inSketch: boolean;
+  readonly zEnabled: boolean;
+  readonly rotationEnabled?: boolean | undefined;
+  readonly planeUnlock?: { readonly unlocked: boolean; readonly onToggle: () => void } | undefined;
   readonly targetName: string;
   readonly canApply: boolean;
   readonly units: UnitSettings;
@@ -33,12 +35,16 @@ export function renderMovePanel(
   const { draft, units } = data;
   const padState = pad.padState;
   const editing = padState !== null && isMoveAxisKey(padState.fieldKey);
+  const rotationDeg: Vec3 | undefined = data.rotationEnabled ? draftRotationDeg(draft) : undefined;
   return (
     <LazyMovePanel
       x={mmToDisplay(draft.x, units.displayUnit)}
       y={mmToDisplay(draft.y, units.displayUnit)}
       z={mmToDisplay(draft.z, units.displayUnit)}
-      zEnabled={!data.inSketch}
+      zEnabled={data.zEnabled}
+      rotationDeg={rotationDeg}
+      rotationEnabled={data.rotationEnabled}
+      planeUnlock={data.planeUnlock}
       displayUnit={units.displayUnit}
       displayPrecision={units.precision}
       targetName={data.targetName}

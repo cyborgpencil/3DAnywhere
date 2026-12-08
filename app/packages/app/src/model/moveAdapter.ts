@@ -4,7 +4,14 @@
  * undo step, one Move row on the Features timeline). It replaced the gizmo branch's solids-only
  * placeholder.
  */
-import type { DocumentStore, IdGenerator, NodeId, Vec3Mm } from '@3da/core';
+import {
+  isZeroVec3Deg,
+  type DocumentStore,
+  type IdGenerator,
+  type NodeId,
+  type Vec3,
+  type Vec3Mm,
+} from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type { SketchSolver } from '@3da/sketch';
 import { applyMoveDelta as applySharedMoveDelta } from '../../../features/move/src/index';
@@ -33,9 +40,13 @@ function resolveSolidTargetIds(
   return [...ids];
 }
 
-/** Commits the gizmo delta for the selected solids; false when nothing moved. */
-export function applyMoveDelta(selection: MoveSelection, delta: Vec3Mm): boolean {
-  if (Math.hypot(delta.x, delta.y, delta.z) < 1e-6) {
+/** Commits the gizmo delta and optional Euler rotation for the selected solids; false when nothing moved. */
+export function applyMoveDelta(
+  selection: MoveSelection,
+  delta: Vec3Mm,
+  rotationDeg?: Vec3,
+): boolean {
+  if (Math.hypot(delta.x, delta.y, delta.z) < 1e-6 && isZeroVec3Deg(rotationDeg)) {
     return false;
   }
   const solids = resolveSolidTargetIds(selection.solids, selection.solidMeshes);
@@ -46,6 +57,7 @@ export function applyMoveDelta(selection: MoveSelection, delta: Vec3Mm): boolean
     { solids, sketches: [], planes: [], entities: null },
     { x: delta.x, y: delta.y, z: delta.z },
     { store: selection.store, solver: selection.solver, nextId: selection.nextId },
+    isZeroVec3Deg(rotationDeg) ? undefined : { rotationDeg },
   );
   return result.ok;
 }

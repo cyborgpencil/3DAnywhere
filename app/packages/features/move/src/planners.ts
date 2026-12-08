@@ -1,6 +1,12 @@
 import {
   addNodeCommand,
+  breakProjectionLinkCommand,
+  findBreakLinkTargets,
+  isZeroVec3Deg,
+  rotateVec3EulerDeg,
   setSketchPlaneCommand,
+  syncSketchReferencesCommand,
+  transformPlaneCommand,
   translatePlaneCommand,
   type Command,
   type IdGenerator,
@@ -8,12 +14,18 @@ import {
   type PlaneNode,
   type ProjectDocument,
   type SketchNode,
+  type Vec3,
   type Vec3Mm,
 } from '@3da/core';
 import type { SketchSolver } from '@3da/sketch';
 import { solveEntityMove } from './entityMove';
 import { normalComponent, sketchPlane, worldToPlaneDelta } from './geometry';
-import { failure, type MovePlan } from './types';
+import { failure, type MoveOptions, type MovePlan } from './types';
+
+function normalize(v: Vec3): Vec3 {
+  const len = Math.hypot(v.x, v.y, v.z);
+  return len > 1e-12 ? { x: v.x / len, y: v.y / len, z: v.z / len } : v;
+}
 
 function describeMany(names: readonly string[], noun: string): string {
   const [first] = names;
@@ -25,6 +37,7 @@ export function planSolidMove(
   doc: ProjectDocument,
   featureIds: readonly NodeId[],
   delta: Vec3Mm,
+  rotationDeg?: Vec3,
 ): MovePlan {
   const component = doc.nodes[doc.activeComponentId];
   const features = component?.kind === 'component' ? component.features : [];
@@ -38,12 +51,14 @@ export function planSolidMove(
     if (body?.locked === true) return failure('locked', `${body.name} is locked.`);
     names.push(body?.name ?? feature.name);
   }
+  const hasRot = !isZeroVec3Deg(rotationDeg);
   return {
     ok: true,
     step: {
       targetKind: 'solid',
       targetIds: featureIds,
       deltaMm: delta,
+      ...(hasRot ? { rotationDeg } : {}),
       commands: [],
       description: describeMany(names, 'solids'),
     },
@@ -74,39 +89,72 @@ function sharesPlaneWithOthers(doc: ProjectDocument, use: PlaneUse): boolean {
   );
 }
 
+function transformedPlaneGeom(plane: PlaneNode, delta: Vec3Mm, rotationDeg?: Vec3) {
+  const originMm = {
+    x: plane.originMm.x + delta.x,
+    y: plane.originMm.y + delta.y,
+    z: plane.originMm.z + delta.z,
+  };
+  if (isZeroVec3Deg(rotationDeg) || !rotationDeg) {
+    return { originMm, normal: plane.normal, xAxis: plane.xAxis };
+  }
+  return {
+    originMm,
+    normal: normalize(rotateVec3EulerDeg(plane.normal, rotationDeg)),
+    xAxis: normalize(rotateVec3EulerDeg(plane.xAxis, rotationDeg)),
+  };
+}
+
 function ownPlaneCommands(
   use: PlaneUse,
   sketch: SketchNode,
   delta: Vec3Mm,
   nextId: IdGenerator,
+  options?: MoveOptions,
 ): Command[] {
   const { plane } = use;
+  const geom = transformedPlaneGeom(plane, delta, options?.rotationDeg);
+  const detachToFree = (options?.unlockPlane ?? false) || !isZeroVec3Deg(options?.rotationDeg);
   const next: PlaneNode = {
     ...plane,
     id: nextId(),
     name: `${sketch.name} plane`,
     visible: false,
     locked: false,
-    originMm: {
-      x: plane.originMm.x + delta.x,
-      y: plane.originMm.y + delta.y,
-      z: plane.originMm.z + delta.z,
-    },
-    source: { kind: 'offset', referencePlaneId: plane.id, offsetMm: normalComponent(plane, delta) },
+    originMm: geom.originMm,
+    normal: geom.normal,
+    xAxis: geom.xAxis,
+    source: detachToFree
+      ? { kind: 'free' }
+      : { kind: 'offset', referencePlaneId: plane.id, offsetMm: normalComponent(plane, delta) },
   };
   return [addNodeCommand(next), setSketchPlaneCommand(sketch.id, next.id)];
 }
 
+function detachFaceSketchCommands(use: PlaneUse): Command[] {
+  if (use.plane.source.kind !== 'face') return [];
+  const out: Command[] = [];
+  for (const sketch of use.sketches) {
+    const targets = findBreakLinkTargets(sketch, Object.keys(sketch.entities));
+    if (targets.lineIds.length > 0 || targets.pointIds.length > 0) {
+      out.push(breakProjectionLinkCommand(sketch.id, Object.keys(sketch.entities)));
+    }
+    out.push(syncSketchReferencesCommand(sketch.id, [], []));
+  }
+  return out;
+}
+
 /**
- * Moves whole sketches: the sketch plane is offset, so its geometry and dimensions follow and the
- * extrudes built on it rebuild. A sketch that shares a plane (a base plane, or one other sketches
- * use) gets its own plane node first, so the other sketches stay where they are.
+ * Moves (and optionally rotates in 3D when unlocked) whole sketches: the sketch plane is moved or
+ * tilted so its geometry follows and extrudes rebuild. Base, locked, or shared planes get an own
+ * plane first. Detaching a face-bound plane clears host outline references cleanly.
  */
 export function planSketchMove(
   doc: ProjectDocument,
   sketchIds: readonly NodeId[],
   delta: Vec3Mm,
   nextId: IdGenerator,
+  options?: MoveOptions,
 ): MovePlan {
   const sketches: SketchNode[] = [];
   for (const id of sketchIds) {
@@ -117,16 +165,26 @@ export function planSketchMove(
     if (sketchPlane(doc, id) === null) return failure('missing', `${node.name} has no plane.`);
     sketches.push(node);
   }
+  const hasRot = !isZeroVec3Deg(options?.rotationDeg);
+  const detachToFree = (options?.unlockPlane ?? false) || hasRot;
   const commands: Command[] = [];
   for (const use of groupByPlane(doc, sketches)) {
     const own =
       use.plane.source.kind === 'base' || use.plane.locked || sharesPlaneWithOthers(doc, use);
     if (!own) {
-      commands.push(translatePlaneCommand(use.plane.id, delta));
+      if (detachToFree) {
+        const geom = transformedPlaneGeom(use.plane, delta, options?.rotationDeg);
+        commands.push(transformPlaneCommand(use.plane.id, { ...geom, source: { kind: 'free' } }));
+        commands.push(...detachFaceSketchCommands(use));
+      } else {
+        commands.push(translatePlaneCommand(use.plane.id, delta));
+      }
       continue;
     }
-    for (const sketch of use.sketches)
-      commands.push(...ownPlaneCommands(use, sketch, delta, nextId));
+    for (const sketch of use.sketches) {
+      commands.push(...ownPlaneCommands(use, sketch, delta, nextId, options));
+    }
+    if (detachToFree) commands.push(...detachFaceSketchCommands(use));
   }
   return {
     ok: true,
@@ -134,6 +192,7 @@ export function planSketchMove(
       targetKind: 'sketch',
       targetIds: sketchIds,
       deltaMm: delta,
+      ...(hasRot ? { rotationDeg: options?.rotationDeg } : {}),
       commands,
       description: describeMany(
         sketches.map((s) => s.name),

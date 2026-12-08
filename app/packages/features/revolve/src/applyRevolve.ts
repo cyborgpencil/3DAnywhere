@@ -44,6 +44,17 @@ export function defaultRevolveDraft(
   sketchId: NodeId,
   targetBodyIds: readonly NodeId[] = [],
 ): RevolveDraft {
+  const sketch = doc.nodes[sketchId];
+  const plane = sketch?.kind === 'sketch' ? doc.nodes[sketch.planeId] : undefined;
+  const hasExistingBody = Object.values(doc.nodes).some(
+    (n) => n.kind === 'body' && n.parentId === doc.activeComponentId,
+  );
+  const faceFeatureId =
+    plane?.kind === 'plane' && plane.source.kind === 'face' && hasExistingBody
+      ? plane.source.featureId
+      : null;
+  const resolvedTargets =
+    targetBodyIds.length > 0 ? targetBodyIds : faceFeatureId !== null ? [faceFeatureId] : [];
   return {
     sketchId,
     profileId: null,
@@ -52,8 +63,8 @@ export function defaultRevolveDraft(
     angleDeg: 360,
     angle2Deg: 0,
     flip: false,
-    operation: 'new-body',
-    targetBodyIds,
+    operation: faceFeatureId !== null ? 'join' : 'new-body',
+    targetBodyIds: resolvedTargets,
   };
 }
 

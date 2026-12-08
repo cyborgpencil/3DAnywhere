@@ -45,7 +45,7 @@ export type ModelWorkspaceChromeProps = {
   readonly onPadNext: () => void;
   readonly onPadDone: () => void;
   readonly onDirection: (value: ExtrudeDirection) => void;
-  readonly onOperation: (value: 'add' | 'cut' | 'new') => void;
+  readonly onOperation: (value: 'add' | 'cut' | 'new' | 'intersect') => void;
   readonly onApply: () => void;
   readonly onCancel: () => void;
 };

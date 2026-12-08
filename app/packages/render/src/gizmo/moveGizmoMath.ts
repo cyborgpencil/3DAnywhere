@@ -5,15 +5,18 @@ import {
   GIZMO_AXIS_DIRS,
   GIZMO_HIT_AXIS_RADIUS_PX,
   GIZMO_HIT_CENTER_RADIUS_PX,
+  GIZMO_HIT_RING_RADIUS_PX,
   GIZMO_PLANE_MAX_FRAC,
   GIZMO_PLANE_MIN_FRAC,
   GIZMO_PLANE_SPECS,
+  GIZMO_RING_RADIUS_FRAC,
   addVec3,
   computeGizmoWorldLength,
   dotVec3,
   normalizeVec3,
   scaleVec3,
   subVec3,
+  type GizmoAxis,
   type GizmoHandleId,
   type GizmoRay,
   type GizmoScreenLayout,
@@ -108,6 +111,56 @@ function distPointToSegment2D(
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 
+function ringBasis(axis: GizmoAxis): { readonly u: Vec3; readonly v: Vec3 } {
+  if (axis === 'x') return { u: { x: 0, y: 1, z: 0 }, v: { x: 0, y: 0, z: 1 } };
+  if (axis === 'y') return { u: { x: 0, y: 0, z: 1 }, v: { x: 1, y: 0, z: 0 } };
+  return { u: { x: 1, y: 0, z: 0 }, v: { x: 0, y: 1, z: 0 } };
+}
+
+function ringPointWorld(pivotMm: Vec3Mm, axis: GizmoAxis, radius: number, rad: number): Vec3Mm {
+  const { u, v } = ringBasis(axis);
+  return addVec3(
+    pivotMm,
+    addVec3(scaleVec3(u, Math.cos(rad) * radius), scaleVec3(v, Math.sin(rad) * radius)),
+  );
+}
+
+function pickRotationRingHandle(args: {
+  readonly pointerPx: { readonly x: number; readonly y: number };
+  readonly pivotMm: Vec3Mm;
+  readonly worldLen: number;
+  readonly cam: Camera;
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly zLocked?: boolean | undefined;
+}): GizmoHandleId | null {
+  const radius = GIZMO_RING_RADIUS_FRAC * args.worldLen;
+  const axes: readonly GizmoAxis[] = args.zLocked ? ['z'] : ['x', 'y', 'z'];
+  const segs = 32;
+  let best: { id: GizmoHandleId; dist: number } | null = null;
+  for (const axis of axes) {
+    for (let i = 0; i < segs; i += 1) {
+      const a0 = (Math.PI * 2 * i) / segs;
+      const a1 = (Math.PI * 2 * (i + 1)) / segs;
+      const p0 = projectWithCamera(
+        ringPointWorld(args.pivotMm, axis, radius, a0),
+        args.cam,
+        args.viewport,
+      );
+      const p1 = projectWithCamera(
+        ringPointWorld(args.pivotMm, axis, radius, a1),
+        args.cam,
+        args.viewport,
+      );
+      if (!p0.visible || !p1.visible) continue;
+      const d = distPointToSegment2D(args.pointerPx.x, args.pointerPx.y, p0.x, p0.y, p1.x, p1.y);
+      if (d <= GIZMO_HIT_RING_RADIUS_PX && (best === null || d < best.dist)) {
+        best = { id: `rot-${axis}`, dist: d };
+      }
+    }
+  }
+  return best?.id ?? null;
+}
+
 function pickPlaneHandle(
   pointerPx: { readonly x: number; readonly y: number },
   pivotMm: Vec3Mm,
@@ -115,11 +168,13 @@ function pickPlaneHandle(
   viewDir: Vec3,
   cam: Camera,
   viewport: { readonly width: number; readonly height: number },
+  zLocked?: boolean,
 ): GizmoHandleId | null {
   let best: { id: GizmoHandleId; ndcZ: number } | null = null;
   const f0 = GIZMO_PLANE_MIN_FRAC * worldLen;
   const f1 = GIZMO_PLANE_MAX_FRAC * worldLen;
-  for (const plane of ['xy', 'yz', 'zx'] as const) {
+  const planes: readonly ('xy' | 'yz' | 'zx')[] = zLocked ? ['xy'] : ['xy', 'yz', 'zx'];
+  for (const plane of planes) {
     const spec = GIZMO_PLANE_SPECS[plane];
     if (Math.abs(dotVec3(spec.normal, viewDir)) < 0.12) continue;
     const da = GIZMO_AXIS_DIRS[spec.axisA];
@@ -154,12 +209,13 @@ function pickPlaneHandle(
   return best?.id ?? null;
 }
 
-/** Screen-space hit-test of gizmo handles (center dot > plane squares > axis arrows). */
+/** Screen-space hit-test of gizmo handles (center dot > plane squares > axis arrows > rotation rings). */
 export function pickGizmoHandle(args: {
   readonly pointerPx: { readonly x: number; readonly y: number };
   readonly pivotMm: Vec3Mm;
   readonly camera: CameraState;
   readonly viewport: { readonly width: number; readonly height: number };
+  readonly zLocked?: boolean | undefined;
 }): GizmoHandleId | null {
   const cam = threeCameraFor(args.camera, args.viewport);
   const center = projectWithCamera(args.pivotMm, cam, args.viewport);
@@ -179,11 +235,13 @@ export function pickGizmoHandle(args: {
     viewDir,
     cam,
     args.viewport,
+    args.zLocked,
   );
   if (planeHit !== null) return planeHit;
 
+  const axes: readonly GizmoAxis[] = args.zLocked ? ['x', 'y'] : ['x', 'y', 'z'];
   let bestAxis: { id: GizmoHandleId; dist: number } | null = null;
-  for (const axis of ['x', 'y', 'z'] as const) {
+  for (const axis of axes) {
     const tipWorld = addVec3(args.pivotMm, scaleVec3(GIZMO_AXIS_DIRS[axis], worldLen * 1.06));
     const tip = projectWithCamera(tipWorld, cam, args.viewport);
     if (!tip.visible || Math.hypot(tip.x - center.x, tip.y - center.y) < 4) continue;
@@ -199,10 +257,18 @@ export function pickGizmoHandle(args: {
       bestAxis = { id: `axis-${axis}`, dist };
     }
   }
-  return bestAxis?.id ?? null;
+  if (bestAxis !== null) return bestAxis.id;
+  return pickRotationRingHandle({
+    pointerPx: args.pointerPx,
+    pivotMm: args.pivotMm,
+    worldLen,
+    cam,
+    viewport: args.viewport,
+    zLocked: args.zLocked,
+  });
 }
 
-/** Projects the gizmo's center, arrow tips, label spots, and plane handle centers to screen px. */
+/** Projects the gizmo's center, arrow tips, label spots, plane handles, and rotation rings to screen px. */
 export function computeGizmoScreenLayout(
   pivotMm: Vec3Mm,
   camera: CameraState,
@@ -211,6 +277,8 @@ export function computeGizmoScreenLayout(
   const cam = threeCameraFor(camera, viewport);
   const worldLen = computeGizmoWorldLength(pivotMm, camera, viewport);
   const planeMid = ((GIZMO_PLANE_MIN_FRAC + GIZMO_PLANE_MAX_FRAC) / 2) * worldLen;
+  const ringR = GIZMO_RING_RADIUS_FRAC * worldLen;
+  const ringAngle = Math.PI / 4;
   const pt = (v: Vec3Mm) => projectWithCamera(v, cam, viewport);
   return {
     center: pt(pivotMm),
@@ -223,5 +291,8 @@ export function computeGizmoScreenLayout(
     planeXY: pt(addVec3(pivotMm, { x: planeMid, y: planeMid, z: 0 })),
     planeYZ: pt(addVec3(pivotMm, { x: 0, y: planeMid, z: planeMid })),
     planeZX: pt(addVec3(pivotMm, { x: planeMid, y: 0, z: planeMid })),
+    rotX: pt(ringPointWorld(pivotMm, 'x', ringR, ringAngle)),
+    rotY: pt(ringPointWorld(pivotMm, 'y', ringR, ringAngle)),
+    rotZ: pt(ringPointWorld(pivotMm, 'z', ringR, ringAngle)),
   };
 }

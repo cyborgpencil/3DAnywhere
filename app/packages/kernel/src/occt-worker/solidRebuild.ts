@@ -22,7 +22,13 @@ import { extractTaggedFaces } from '../rebuild/faceTagging';
 import { recordFeatureLineage, shiftFeatureFacesForMove } from '../rebuild/holeHelpers';
 import { carryRolesAfterMove, inspectShapeEdges, tagExtrudeOrCutFaces } from './solidFaceTags';
 import { createExtrudedSolid, isSurfaceProfile } from './solidGeometry';
-import { rebuildHoleFeature, replaySolidFillet, replaySolidSplit } from './solidRebuildFeatures';
+import {
+  applyExtrudeCombine,
+  rebuildHoleFeature,
+  replaySolidFillet,
+  replaySolidSplit,
+  transformMovedShape,
+} from './solidRebuildFeatures';
 import { buildRevolveFeatureSolid } from './solidRevolve';
 import { requireShape, summarizeShape, type SolidSession } from './solidSession';
 
@@ -72,6 +78,12 @@ function resolveTargetBody(
 
 function usesExistingBodyTarget(feature: GeometryFeature): readonly string[] | null {
   if (feature.kind === 'cut') return feature.targetBodyIds;
+  if (
+    feature.kind === 'extrude' &&
+    (feature.operation === 'join' || feature.operation === 'intersect')
+  ) {
+    return feature.targetBodyIds ?? [];
+  }
   if (feature.kind === 'revolve' && feature.operation !== 'new-body') {
     return feature.targetBodyIds ?? [];
   }
@@ -182,6 +194,19 @@ function buildFeatureSolid(
     featureId: feature.id,
   });
   if (feature.kind === 'extrude') {
+    if (
+      (feature.operation === 'join' || feature.operation === 'intersect') &&
+      !isSurfaceProfile(profile)
+    ) {
+      const target = resolveTargetBody(
+        feature.targetBodyIds ?? [],
+        feature.id,
+        feature.operation === 'intersect' ? 'Intersect' : 'Join',
+        built,
+        session.summaries,
+      );
+      return applyExtrudeCombine({ session, feature, profile, extruded, target, dropFailed });
+    }
     const rawSummary = summarizeShape(session, extruded, feature.id);
     if (isSurfaceProfile(profile)) {
       // A surface (open sketch at 0 mm) encloses no volume; OCCT's measure on a shell is meaningless.
@@ -236,7 +261,6 @@ function applySolidMove(
   lineage: ReadonlyMap<NodeId, ReadonlySet<NodeId>>,
 ): number {
   const indexes = movedShapeIndexes(feature, built);
-  const { x, y, z } = feature.deltaMm;
   for (const index of indexes) {
     const source = built[index];
     if (source === undefined) continue;
@@ -250,11 +274,20 @@ function applySolidMove(
       continue;
     }
     const shape = requireShape(session, source.handleId, 'to move');
-    // replicad's translate() disposes `this`, so clone first to keep the cached upstream shape alive.
-    const translated = shape.clone().translate(x, y, z);
-    const rawSummary = summarizeShape(session, translated, source.featureId);
-    const movedFaces = carryRolesAfterMove(translated, source.faces, feature.deltaMm);
-    const movedEdges = inspectShapeEdges(translated, movedFaces, source.featureId);
+    const { moved, pivotMm } = transformMovedShape(
+      shape,
+      source.boundingBoxMm,
+      feature.deltaMm,
+      feature.rotationDeg,
+    );
+    const rawSummary = summarizeShape(session, moved, source.featureId);
+    const movedFaces = carryRolesAfterMove(
+      moved,
+      source.faces,
+      feature.deltaMm,
+      feature.rotationDeg ? { pivotMm, deg: feature.rotationDeg } : undefined,
+    );
+    const movedEdges = inspectShapeEdges(moved, movedFaces, source.featureId);
     const summary: KernelShapeSummary = {
       ...rawSummary,
       faces: movedFaces,

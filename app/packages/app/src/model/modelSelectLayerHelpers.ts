@@ -30,6 +30,13 @@ export type SelectLayerOptions = {
     | undefined;
   /** Active Linear pattern edge direction pick mode while PatternPanel is open. */
   readonly edgePick?: { readonly onPickHit: (hit: ModelSelectionRef | null) => void } | undefined;
+  /** Active 3D base plane quad / solid face pick mode while New sketch panel is open. */
+  readonly newSketchPick?:
+    | {
+        readonly onHover: (point: { readonly x: number; readonly y: number }) => void;
+        readonly onTap: (point: { readonly x: number; readonly y: number }) => boolean;
+      }
+    | undefined;
 };
 
 function sameSolidRef(a: ModelSelectionRef, b: ModelSelectionRef): boolean {

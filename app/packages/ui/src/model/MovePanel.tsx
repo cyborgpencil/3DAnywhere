@@ -1,5 +1,5 @@
 import { useRef, type ReactElement } from 'react';
-import { mmToDisplay, type DisplayUnit, type Vec3Mm } from '@3da/core';
+import { mmToDisplay, type DisplayUnit, type Vec3, type Vec3Mm } from '@3da/core';
 import type { NumberPadKey } from '../numberpad';
 import {
   DialogActionButtons,
@@ -11,7 +11,7 @@ import '../popups/popups.css';
 import './model-chrome.css';
 
 export type MoveSnapModeUi = 'off' | '1mm' | 'grid';
-export type MoveFieldKey = 'move-x' | 'move-y' | 'move-z';
+export type MoveFieldKey = 'move-x' | 'move-y' | 'move-z' | 'move-rx' | 'move-ry' | 'move-rz';
 /** Same keys as {@link MoveFieldKey}; the Move card (sketches, entities, planes) name. */
 export type MoveAxisKey = MoveFieldKey;
 
@@ -22,12 +22,18 @@ export type MoveAxisKey = MoveFieldKey;
 export type MovePanelProps = {
   /** Gizmo: delta in mm (shown in the display unit). */
   readonly deltaMm?: Vec3Mm | undefined;
+  /** Optional Euler XYZ rotation angles in degrees. */
+  readonly rotationDeg?: Vec3 | undefined;
+  /** True when Rx/Ry/Rz rotation inputs are enabled (solids & whole sketches). */
+  readonly rotationEnabled?: boolean | undefined;
   /** Move card: distances already in the display unit (used when `deltaMm` is absent). */
   readonly x?: number | undefined;
   readonly y?: number | undefined;
   readonly z?: number | undefined;
   /** False inside a sketch: Z is read-only (in-plane move). Defaults to true. */
   readonly zEnabled?: boolean | undefined;
+  /** Optional whole-sketch plane unlock toggle (`Unlock plane (Z)`). */
+  readonly planeUnlock?: { readonly unlocked: boolean; readonly onToggle: () => void } | undefined;
   /** What moves ("Sketch 2", "4 entities"), for the dialog name. */
   readonly targetName?: string | undefined;
   /** Snap row (gizmo only); hidden when absent. */
@@ -66,6 +72,16 @@ const AXIS_ROWS: readonly {
   { axis: 'z', key: 'move-z', label: 'Z' },
 ];
 
+const ROTATION_ROWS: readonly {
+  readonly axis: 'x' | 'y' | 'z';
+  readonly key: MoveFieldKey;
+  readonly label: string;
+}[] = [
+  { axis: 'x', key: 'move-rx', label: 'Rx' },
+  { axis: 'y', key: 'move-ry', label: 'Ry' },
+  { axis: 'z', key: 'move-rz', label: 'Rz' },
+];
+
 function MoveSnapRow(props: {
   readonly snapMode: MoveSnapModeUi;
   readonly onSnapMode?: ((mode: MoveSnapModeUi) => void) | undefined;
@@ -85,6 +101,114 @@ function MoveSnapRow(props: {
   );
 }
 
+function MoveUnlockRow(props: {
+  readonly planeUnlock: NonNullable<MovePanelProps['planeUnlock']>;
+}): ReactElement {
+  return (
+    <div className="move-unlock-row">
+      <button
+        type="button"
+        className={`move-unlock-btn${props.planeUnlock.unlocked ? ' move-unlock-btn--active' : ''}`}
+        data-testid="move-unlock-plane"
+        aria-pressed={props.planeUnlock.unlocked}
+        title="Unlock the sketch plane to move along Z or tilt in 3D"
+        onClick={props.planeUnlock.onToggle}
+      >
+        {props.planeUnlock.unlocked ? 'Plane unlocked (Z/3D)' : 'Unlock plane (Z)'}
+      </button>
+    </div>
+  );
+}
+
+function MoveRotationRows(props: {
+  readonly props: MovePanelProps;
+  readonly dialogRef: { readonly current: HTMLElement | null };
+  readonly applyDisabled: boolean;
+  readonly onOpenMoveField: (key: string) => void;
+}): ReactElement {
+  const { props: p } = props;
+  const rotLocked = (axis: 'x' | 'y' | 'z'): boolean =>
+    Boolean(p.planeUnlock && !p.planeUnlock.unlocked && axis !== 'z');
+  return (
+    <>
+      {ROTATION_ROWS.map((row) => (
+        <DialogNumericRow
+          key={row.key}
+          fieldKey={row.key}
+          label={row.label}
+          testId={row.key}
+          inputTestId={`${row.key}-input`}
+          value={rotLocked(row.axis) ? null : (p.rotationDeg?.[row.axis] ?? 0)}
+          unit="°"
+          precision={0.1}
+          readOnly={rotLocked(row.axis)}
+          fallbackZero={true}
+          highlighted={false}
+          isEditing={p.editingFieldKey === row.key}
+          editingBuffer={p.editingBuffer}
+          showKeypadButton={p.showKeypadButton}
+          padVisible={p.padVisible}
+          dialogRef={props.dialogRef}
+          applyDisabled={props.applyDisabled}
+          onApply={p.onApply}
+          onTogglePad={p.onTogglePad}
+          onOpenField={props.onOpenMoveField}
+          onPadKey={p.onPadKey}
+          onPadNext={p.onPadNext}
+          onPadDone={p.onPadDone}
+        />
+      ))}
+    </>
+  );
+}
+
+function MoveAxisRows(props: {
+  readonly props: MovePanelProps;
+  readonly dialogRef: { readonly current: HTMLElement | null };
+  readonly applyDisabled: boolean;
+  readonly precision: number;
+  readonly zEnabled: boolean;
+  readonly onOpenMoveField: (key: string) => void;
+}): ReactElement {
+  const { props: p, zEnabled, precision } = props;
+  const valueFor = (axis: 'x' | 'y' | 'z'): number | null => {
+    if (axis === 'z' && !zEnabled) return null;
+    if (p.deltaMm) return mmToDisplay(p.deltaMm[axis], p.displayUnit);
+    return p[axis] ?? 0;
+  };
+  return (
+    <>
+      {AXIS_ROWS.map((row) => (
+        <DialogNumericRow
+          key={row.key}
+          fieldKey={row.key}
+          label={row.label}
+          testId={row.key}
+          inputTestId={`${row.key}-input`}
+          value={valueFor(row.axis)}
+          unit={p.displayUnit}
+          precision={precision}
+          readOnly={row.axis === 'z' && !zEnabled}
+          fallbackZero={p.deltaMm !== undefined}
+          highlighted={p.editingFieldKey === null && p.activeAxis === row.axis}
+          isEditing={p.editingFieldKey === row.key}
+          editingBuffer={p.editingBuffer}
+          showKeypadButton={p.showKeypadButton}
+          padVisible={p.padVisible}
+          dialogRef={props.dialogRef}
+          applyDisabled={props.applyDisabled}
+          onApply={p.onApply}
+          onTogglePad={p.onTogglePad}
+          onOpenField={props.onOpenMoveField}
+          onPadKey={p.onPadKey}
+          onPadNext={p.onPadNext}
+          onPadDone={p.onPadDone}
+        />
+      ))}
+    </>
+  );
+}
+
 /** Floating Move numeric panel using the shared v2 dialog controls and desktop keyboard rules. */
 export function MovePanel(props: MovePanelProps): ReactElement {
   const dialogRef = useRef<HTMLElement>(null);
@@ -92,15 +216,17 @@ export function MovePanel(props: MovePanelProps): ReactElement {
   useDialogAutoFocus(dialogRef, { trapFocus: isDesktopInput && !props.padVisible });
   const precision = props.displayPrecision ?? 0.01;
   const zEnabled = props.zEnabled ?? true;
-  const { deltaMm } = props;
-  const valueFor = (axis: 'x' | 'y' | 'z'): number | null => {
-    if (axis === 'z' && !zEnabled) return null;
-    if (deltaMm) return mmToDisplay(deltaMm[axis], props.displayUnit);
-    return props[axis] ?? 0;
-  };
+  const showRotation = (props.rotationEnabled ?? false) || props.rotationDeg !== undefined;
   const applyDisabled = !props.canApply;
   const handleOpenMoveField = (key: string): void => {
-    if (key === 'move-x' || key === 'move-y' || key === 'move-z') {
+    if (
+      key === 'move-x' ||
+      key === 'move-y' ||
+      key === 'move-z' ||
+      key === 'move-rx' ||
+      key === 'move-ry' ||
+      key === 'move-rz'
+    ) {
       props.onOpenField(key);
     }
   };
@@ -117,33 +243,25 @@ export function MovePanel(props: MovePanelProps): ReactElement {
         handleDialogContainerKeyDown(e, applyDisabled, props.onApply);
       }}
     >
-      {AXIS_ROWS.map((row) => (
-        <DialogNumericRow
-          key={row.key}
-          fieldKey={row.key}
-          label={row.label}
-          testId={row.key}
-          inputTestId={`${row.key}-input`}
-          value={valueFor(row.axis)}
-          unit={props.displayUnit}
-          precision={precision}
-          readOnly={row.axis === 'z' && !zEnabled}
-          fallbackZero={deltaMm !== undefined}
-          highlighted={props.editingFieldKey === null && props.activeAxis === row.axis}
-          isEditing={props.editingFieldKey === row.key}
-          editingBuffer={props.editingBuffer}
-          showKeypadButton={props.showKeypadButton}
-          padVisible={props.padVisible}
+      <MoveAxisRows
+        props={props}
+        dialogRef={dialogRef}
+        applyDisabled={applyDisabled}
+        precision={precision}
+        zEnabled={zEnabled}
+        onOpenMoveField={handleOpenMoveField}
+      />
+
+      {props.planeUnlock && <MoveUnlockRow planeUnlock={props.planeUnlock} />}
+
+      {showRotation && (
+        <MoveRotationRows
+          props={props}
           dialogRef={dialogRef}
           applyDisabled={applyDisabled}
-          onApply={props.onApply}
-          onTogglePad={props.onTogglePad}
-          onOpenField={handleOpenMoveField}
-          onPadKey={props.onPadKey}
-          onPadNext={props.onPadNext}
-          onPadDone={props.onPadDone}
+          onOpenMoveField={handleOpenMoveField}
         />
-      ))}
+      )}
 
       {props.snapMode !== undefined && (
         <MoveSnapRow snapMode={props.snapMode} onSnapMode={props.onSnapMode} />

@@ -103,7 +103,10 @@ function validateRevolveFeature(feature: Record<string, unknown>): void {
       feature.angle2Deg >= 0 &&
       feature.angle2Deg <= 360);
   const opValid =
-    feature.operation === 'new-body' || feature.operation === 'join' || feature.operation === 'cut';
+    feature.operation === 'new-body' ||
+    feature.operation === 'join' ||
+    feature.operation === 'cut' ||
+    feature.operation === 'intersect';
   const targetsOk = feature.targetBodyIds === undefined || isStringArray(feature.targetBodyIds);
   const profilesOk = feature.profileIds === undefined || isStringArray(feature.profileIds);
   if (
@@ -322,7 +325,47 @@ function validateProjectedFrom(value: unknown): void {
   }
 }
 
-/** Validates feature-specific invariants (e.g. Hole, Revolve, sketch reference flags & layers) in an unpacked `.3da` document. */
+function validateExtrudeOrCutFeature(feature: Record<string, unknown>): void {
+  if (
+    (feature.profileIds !== undefined && !isStringArray(feature.profileIds)) ||
+    (feature.curveIds !== undefined && !isStringArray(feature.curveIds))
+  ) {
+    throw new ImportSafetyError(
+      'corrupt',
+      'Extrude feature has invalid profile or curve selection.',
+    );
+  }
+  if (feature.kind === 'extrude' && feature.operation !== undefined) {
+    const validOp =
+      feature.operation === 'new-body' ||
+      feature.operation === 'join' ||
+      feature.operation === 'intersect';
+    if (!validOp) {
+      throw new ImportSafetyError('corrupt', 'Extrude feature has an invalid operation.');
+    }
+  }
+  if (feature.targetBodyIds !== undefined && !isStringArray(feature.targetBodyIds)) {
+    throw new ImportSafetyError('corrupt', 'Extrude feature has invalid targetBodyIds.');
+  }
+}
+
+function validateMoveFeature(feature: Record<string, unknown>): void {
+  if (feature.rotationDeg === undefined) return;
+  const r = feature.rotationDeg;
+  const valid =
+    isRecord(r) &&
+    typeof r.x === 'number' &&
+    Number.isFinite(r.x) &&
+    typeof r.y === 'number' &&
+    Number.isFinite(r.y) &&
+    typeof r.z === 'number' &&
+    Number.isFinite(r.z);
+  if (!valid) {
+    throw new ImportSafetyError('corrupt', 'Move feature has invalid rotationDeg.');
+  }
+}
+
+/** Validates feature-specific invariants (e.g. Hole, Revolve, Extrude, Move, sketch reference flags & layers) in an unpacked `.3da` document. */
 export function validateDocumentFeatures(document: ProjectDocument): void {
   validateMachineExport((document as Record<string, unknown>).machineExport);
   for (const node of Object.values(document.nodes)) {
@@ -335,26 +378,17 @@ export function validateDocumentFeatures(document: ProjectDocument): void {
       throw new ImportSafetyError('corrupt', 'The project document has invalid features.');
     }
     for (const feature of node.features) {
-      if (isRecord(feature) && feature.kind === 'hole' && !isValidHoleFeature(feature)) {
+      if (!isRecord(feature)) continue;
+      if (feature.kind === 'hole' && !isValidHoleFeature(feature)) {
         throw new ImportSafetyError(
           'corrupt',
           'The project document contains an invalid Hole feature.',
         );
       }
-      if (isRecord(feature) && feature.kind === 'revolve') {
-        validateRevolveFeature(feature);
-      }
-      if (
-        isRecord(feature) &&
-        (feature.kind === 'extrude' || feature.kind === 'cut') &&
-        ((feature.profileIds !== undefined && !isStringArray(feature.profileIds)) ||
-          (feature.curveIds !== undefined && !isStringArray(feature.curveIds)))
-      ) {
-        throw new ImportSafetyError(
-          'corrupt',
-          'Extrude feature has invalid profile or curve selection.',
-        );
-      }
+      if (feature.kind === 'revolve') validateRevolveFeature(feature);
+      if (feature.kind === 'extrude' || feature.kind === 'cut')
+        validateExtrudeOrCutFeature(feature);
+      if (feature.kind === 'move') validateMoveFeature(feature);
     }
   }
 }

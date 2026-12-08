@@ -85,8 +85,9 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
       await page.getByTestId('rail-move').click();
       await expect(page.getByTestId('move-panel')).toHaveCount(0);
       await expect(page.getByTestId('status-pill')).toContainText('Select something to move');
-      await page.getByTestId('mode-dropdown').click();
-      await page.getByTestId('mode-sketch').click();
+      await page.getByRole('button', { name: 'Sketch 1' }).click();
+      await page.getByTestId('view-cube-face-top').click();
+      await settledCamera(() => harness.readHarnessState());
 
       // A 30 x 20 mm rectangle extruded 10 mm.
       await page.getByTestId('rail-tool-sketch.rect').click();
@@ -191,11 +192,16 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
       // Sketch entity: clear the solid selection, go back to the sketch, pick the corner node and
       // move it 5 mm in X in the plane.
       await driver.tap({ dx: -200, dy: 150 });
-      await page.getByTestId('mode-dropdown').click();
-      await page.getByTestId('mode-sketch').click();
+      await page.getByRole('button', { name: 'Sketch 1' }).click();
       await page.getByTestId('view-cube-look-at').click();
       await settledCamera(() => harness.readHarnessState());
-      await driver.tap({ dx: 0, dy: 0 });
+      const camState = (await harness.readHarnessState()).camera;
+      const pxPerMm = 4 * camState.zoom;
+      const originTap = {
+        dx: Math.round(-camState.target.x * pxPerMm),
+        dy: Math.round(camState.target.y * pxPerMm),
+      };
+      await driver.tap(originTap);
       await expect
         .poll(async () => (await harness.readHarnessState()).overlays?.selectedNode ?? null)
         .not.toBeNull();
@@ -220,13 +226,13 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
 
       // Locked entity: placing a node with fixed X/Y at (0, 0) blocks Move live in status pill + keeps OK disabled.
       await page.getByTestId('rail-node').click();
-      await driver.tap({ dx: 0, dy: 0 });
+      await driver.tap(originTap);
       await page.getByTestId('popup-field-x').click();
       await enterNumericValue(page, driver.kind, '0', 'next');
       await enterNumericValue(page, driver.kind, '0', 'done');
       await page.getByTestId('tool-popup-apply').click();
       await page.getByTestId('rail-node').click();
-      await driver.tap({ dx: 0, dy: 0 });
+      await driver.tap(originTap);
       await startMove(page, driver, true);
       await page.getByTestId('move-x').click();
       await enterNumericValue(page, driver.kind, '10', 'done');

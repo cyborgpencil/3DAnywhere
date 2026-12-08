@@ -276,6 +276,13 @@ function useControllerScreenProps(
       showLockedViewGrid: deps.deviceUi.showLockedViewGrid,
       onToggleLockedViewGrid: deps.deviceUi.toggleLockedViewGrid,
       onSwitchToSketch: deps.modeHandlers.onSelectModeSketch,
+      newSketchPick:
+        ui.openMenu === 'new-sketch'
+          ? {
+              onHover: sketchOnFace.onNewSketchCanvasHover,
+              onTap: sketchOnFace.onNewSketchCanvasTap,
+            }
+          : undefined,
     },
   );
   return withProjectImagesScreenProps(

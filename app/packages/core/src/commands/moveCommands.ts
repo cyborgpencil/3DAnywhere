@@ -1,5 +1,5 @@
 import type { NodeId } from '../document/ids';
-import type { ProjectDocument, Vec3Mm } from '../document/types';
+import type { PlaneSource, ProjectDocument, Vec3, Vec3Mm } from '../document/types';
 import { createCommand } from './createCommand';
 import type { Draft } from './immer';
 import type { Command } from './types';
@@ -35,5 +35,26 @@ export function setSketchPlaneCommand(sketchId: NodeId, planeId: NodeId): Comman
     const sketch = requireNode(draft, sketchId, 'sketch');
     if (sketch.planeId === planeId) return;
     sketch.planeId = planeId;
+  });
+}
+
+/** Updates a plane's origin, normal, xAxis, and optional source atomically (whole-sketch unlock/rotate). */
+export function transformPlaneCommand(
+  planeId: NodeId,
+  next: {
+    readonly originMm: Vec3Mm;
+    readonly normal: Vec3;
+    readonly xAxis: Vec3;
+    readonly source?: PlaneSource | undefined;
+  },
+): Command {
+  return createCommand('plane.transform', 'Transform plane', (draft) => {
+    const plane = requireNode(draft, planeId, 'plane');
+    plane.originMm = { ...next.originMm };
+    plane.normal = { ...next.normal };
+    plane.xAxis = { ...next.xAxis };
+    if (next.source !== undefined) {
+      plane.source = next.source;
+    }
   });
 }

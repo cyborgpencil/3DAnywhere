@@ -91,6 +91,8 @@ function previewFeature(next: ExtrudeDraft): Feature {
       targetBodyIds: next.targetBodyIds,
     };
   }
+  const op =
+    next.operation === 'intersect' ? 'intersect' : next.operation === 'add' ? 'join' : 'new-body';
   return {
     id: 'preview-extrude',
     name: 'Preview',
@@ -103,6 +105,7 @@ function previewFeature(next: ExtrudeDraft): Feature {
     distanceMm: next.distanceMm,
     direction: next.direction,
     thicknessMm: next.thicknessMm ?? 0,
+    ...(op !== 'new-body' ? { operation: op, targetBodyIds: next.targetBodyIds } : {}),
   };
 }
 
@@ -114,13 +117,25 @@ function draftFromFeature(
   const isCut = feature.kind === 'cut';
   const hasPicked = Boolean(feature.profileIds && feature.profileIds.length > 0);
   const hasCurves = Boolean(feature.curveIds && feature.curveIds.length > 0);
+  const operation = isCut
+    ? 'cut'
+    : feature.operation === 'intersect'
+      ? 'intersect'
+      : feature.operation === 'new-body'
+        ? 'new'
+        : 'add';
+  const targetBodyIds = isCut
+    ? feature.targetBodyIds
+    : feature.targetBodyIds && feature.targetBodyIds.length > 0
+      ? [...feature.targetBodyIds]
+      : selectedBodyIds(selected, meshes);
   return {
     distanceMm: feature.distanceMm,
     direction: feature.direction,
     thicknessMm: feature.thicknessMm ?? 0,
-    operation: isCut ? 'cut' : 'add',
+    operation,
     sketchId: feature.sketchId,
-    targetBodyIds: isCut ? feature.targetBodyIds : selectedBodyIds(selected, meshes),
+    targetBodyIds,
     ...(hasPicked && feature.profileIds
       ? { regionMode: 'pick' as const, profileIds: [...feature.profileIds] }
       : {}),
@@ -183,6 +198,19 @@ export function draftMatchesFeature(draft: ExtrudeDraft, feature: Feature | unde
     const a = draft.targetBodyIds;
     const b = feature.targetBodyIds;
     if (a.length !== b.length || a.some((id, i) => id !== b[i])) return false;
+  } else if (feature.kind === 'extrude') {
+    const featOp =
+      feature.operation === 'intersect'
+        ? 'intersect'
+        : feature.operation === 'new-body'
+          ? 'new'
+          : 'add';
+    if (
+      draft.operation !== featOp &&
+      !(feature.operation === undefined && draft.operation === 'add')
+    ) {
+      return false;
+    }
   }
   const draftPids = draft.regionMode === 'pick' ? (draft.profileIds ?? []) : [];
   const featPids = feature.profileIds ?? [];
@@ -228,6 +256,7 @@ function commitDraft(
         thicknessMm?: number;
         profileIds?: readonly NodeId[] | undefined;
         curveIds?: readonly NodeId[] | undefined;
+        operation?: 'new-body' | 'join' | 'intersect';
         targetBodyIds?: readonly NodeId[];
       } = {
         distanceMm: draft.distanceMm,
@@ -240,7 +269,19 @@ function commitDraft(
             ? [...draft.curveIds]
             : undefined,
       };
-      if (draft.operation === 'cut') {
+      if (stored?.kind === 'extrude') {
+        patch.operation =
+          draft.operation === 'intersect'
+            ? 'intersect'
+            : draft.operation === 'add'
+              ? 'join'
+              : 'new-body';
+      }
+      if (
+        draft.operation === 'cut' ||
+        draft.operation === 'intersect' ||
+        draft.operation === 'add'
+      ) {
         patch.targetBodyIds = draft.targetBodyIds;
       }
       deps.runtime.store.dispatch(updateFeatureCommand(deps.componentId, editingFeatureId, patch));
@@ -271,9 +312,7 @@ function buildPreviewFeatures(
     return [...features, temp];
   }
   return features.map((feature) =>
-    feature.id === editingFeatureId
-      ? { ...feature, ...temp, id: feature.id, name: feature.name }
-      : feature,
+    feature.id === editingFeatureId ? { ...temp, id: feature.id, name: feature.name } : feature,
   );
 }
 
@@ -329,9 +368,17 @@ function resolveExtrudeOpenDraft(
     }
     return edited;
   }
+  const doc = deps.runtime.store.getDocument();
+  const sketchNode = doc.nodes[targetSketch];
+  const planeNode = sketchNode?.kind === 'sketch' ? doc.nodes[sketchNode.planeId] : undefined;
+  const faceTarget =
+    planeNode?.kind === 'plane' && planeNode.source.kind === 'face'
+      ? [planeNode.source.featureId]
+      : [];
+  const manualTargets = selectedBodyIds(deps.selectedSolids, deps.meshes);
   const base = defaultExtrudeDraft(
     targetSketch,
-    selectedBodyIds(deps.selectedSolids, deps.meshes),
+    manualTargets.length > 0 ? manualTargets : faceTarget,
     deps.hasBodyExcept(null),
   );
   if (options?.ghostPick) {

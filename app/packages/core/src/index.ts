@@ -153,6 +153,7 @@ export {
   type EdgeRef,
   type ExtrudeDirection,
   type ExtrudeFeature,
+  type ExtrudeOperation,
   type FacePlaneSource,
   type Feature,
   type FilletFeature,
@@ -262,7 +263,11 @@ export {
   findBodyForFeature,
   type ClonedEntities,
 } from './commands/entityClipboard';
-export { setSketchPlaneCommand, translatePlaneCommand } from './commands/moveCommands';
+export {
+  setSketchPlaneCommand,
+  transformPlaneCommand,
+  translatePlaneCommand,
+} from './commands/moveCommands';
 export { renameProjectCommand } from './commands/projectCommands';
 export {
   addSketchLayerCommand,
@@ -429,3 +434,4 @@ export {
   type UpdateImagePatch,
 } from './commands/imageCommands';
 export { canonicalizeEdgeRef, edgeRefKey } from './document/edgeRefs';
+export { isZeroVec3Deg, rotateVec3EulerDeg, transformPointEulerDeg } from './math/vec3Euler';

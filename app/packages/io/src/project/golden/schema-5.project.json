@@ -1,0 +1,133 @@
+{
+  "format": "3da",
+  "schemaVersion": 5,
+  "appVersion": "0.5.0",
+  "savedAt": 1765150000000,
+  "document": {
+    "schemaVersion": 5,
+    "id": "golden-doc-5",
+    "name": "Golden Schema 5",
+    "units": {
+      "displayUnit": "mm",
+      "precision": 0.01
+    },
+    "rootAssemblyId": "asm",
+    "activeComponentId": "cmp",
+    "activeSketchId": null,
+    "nodes": {
+      "asm": {
+        "id": "asm",
+        "name": "Assembly 1",
+        "parentId": null,
+        "visible": true,
+        "locked": false,
+        "kind": "assembly",
+        "childIds": ["cmp"]
+      },
+      "cmp": {
+        "id": "cmp",
+        "name": "Component 1",
+        "parentId": "asm",
+        "visible": true,
+        "locked": false,
+        "kind": "component",
+        "childIds": ["vp1", "fp1", "sk1", "sk2", "b1"],
+        "features": [
+          {
+            "id": "ex-1",
+            "name": "Extrude 1",
+            "suppressed": false,
+            "kind": "extrude",
+            "sketchId": "sk1",
+            "profileId": null,
+            "distanceMm": 20,
+            "direction": "positive",
+            "operation": "new-body"
+          },
+          {
+            "id": "ex-2",
+            "name": "Extrude 2",
+            "suppressed": false,
+            "kind": "extrude",
+            "sketchId": "sk2",
+            "profileId": null,
+            "distanceMm": 15,
+            "direction": "positive",
+            "operation": "intersect",
+            "targetBodyIds": ["ex-1"]
+          },
+          {
+            "id": "mov-1",
+            "name": "Move 1",
+            "suppressed": false,
+            "kind": "move",
+            "targetKind": "solid",
+            "targetIds": ["ex-2"],
+            "deltaMm": { "x": 5, "y": 0, "z": 10 },
+            "rotationDeg": { "x": 0, "y": 15, "z": 0 }
+          }
+        ],
+        "rollback": {
+          "mode": "end"
+        }
+      },
+      "vp1": {
+        "id": "vp1",
+        "name": "View plane 1",
+        "parentId": "cmp",
+        "visible": false,
+        "locked": false,
+        "kind": "plane",
+        "originMm": { "x": 0, "y": 0, "z": 0 },
+        "normal": { "x": 0.57735, "y": -0.57735, "z": 0.57735 },
+        "xAxis": { "x": 0.70711, "y": 0.70711, "z": 0 },
+        "source": { "kind": "camera" }
+      },
+      "fp1": {
+        "id": "fp1",
+        "name": "Sketch 2 plane",
+        "parentId": "cmp",
+        "visible": false,
+        "locked": false,
+        "kind": "plane",
+        "originMm": { "x": 0, "y": 0, "z": 12 },
+        "normal": { "x": 0, "y": 0.25882, "z": 0.96593 },
+        "xAxis": { "x": 1, "y": 0, "z": 0 },
+        "source": { "kind": "free" }
+      },
+      "sk1": {
+        "id": "sk1",
+        "name": "Sketch 1",
+        "parentId": "cmp",
+        "visible": false,
+        "locked": false,
+        "kind": "sketch",
+        "planeId": "vp1",
+        "entities": {},
+        "dimensions": {},
+        "constraints": {}
+      },
+      "sk2": {
+        "id": "sk2",
+        "name": "Sketch 2",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": false,
+        "kind": "sketch",
+        "planeId": "fp1",
+        "entities": {},
+        "dimensions": {},
+        "constraints": {}
+      },
+      "b1": {
+        "id": "b1",
+        "name": "Body 1",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": false,
+        "kind": "body",
+        "sourceFeatureId": "ex-1"
+      }
+    }
+  }
+}

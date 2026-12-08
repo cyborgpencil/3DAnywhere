@@ -15,6 +15,7 @@ import type { Vec3 } from '@3da/core';
 import { TOOL_PREVIEW_EDGE_OPACITY, TOOL_PREVIEW_RENDER_ORDER } from './toolPreviewSolids';
 
 export type WorldPlanePreview = {
+  readonly id?: string | undefined;
   readonly frame: {
     readonly origin: Vec3;
     readonly normal: Vec3;
@@ -24,6 +25,9 @@ export type WorldPlanePreview = {
   /** True for the stationary original plane outline/sheet; false/omitted for the moved target. */
   readonly ghost?: boolean | undefined;
   readonly sizeMm?: number | undefined;
+  readonly tintColor?: number | undefined;
+  readonly hovered?: boolean | undefined;
+  readonly fillOpacity?: number | undefined;
 };
 
 const DEFAULT_SHEET_SIZE_MM = 60;
@@ -40,9 +44,9 @@ export function addPreviewPlanes(
     const size = plane.sizeMm ?? DEFAULT_SHEET_SIZE_MM;
     const half = size / 2;
     const { origin, normal, xAxis, yAxis } = plane.frame;
-    const color = plane.ghost ? ORIGINAL_COLOR : PREVIEW_COLOR;
-    const fillOpacity = plane.ghost ? 0.08 : 0.22;
-    const edgeOpacity = plane.ghost ? 0.5 : TOOL_PREVIEW_EDGE_OPACITY;
+    const color = plane.tintColor ?? (plane.ghost ? ORIGINAL_COLOR : PREVIEW_COLOR);
+    const fillOpacity = plane.hovered ? 0.34 : (plane.fillOpacity ?? (plane.ghost ? 0.08 : 0.22));
+    const edgeOpacity = plane.hovered ? 1 : plane.ghost ? 0.5 : TOOL_PREVIEW_EDGE_OPACITY;
 
     const basis = new Matrix4().makeBasis(
       new Vector3(xAxis.x, xAxis.y, xAxis.z),

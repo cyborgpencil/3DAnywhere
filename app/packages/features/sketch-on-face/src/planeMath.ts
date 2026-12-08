@@ -97,3 +97,61 @@ export function formatFaceRoleLabel(role: string, featureName: string, plane?: F
   if (role === 'cap:start') return `${featureName} · start face`;
   return `${featureName} · side face`;
 }
+
+export type OrientedPlaneFrame = {
+  readonly origin: Vec3Mm;
+  readonly normal: Vec3;
+  readonly xAxis: Vec3;
+  readonly yAxis: Vec3;
+};
+
+/**
+ * Builds an origin-centered translucent plane facing the active camera (`Q-SP3`, `source.kind = 'camera'`).
+ * Normal points from target toward camera; xAxis/yAxis match camera right/up.
+ */
+export function buildCameraViewPlaneFrame(camera: {
+  readonly position: Vec3;
+  readonly target: Vec3;
+  readonly up: Vec3;
+}): OrientedPlaneFrame {
+  const normal = normalizeVec3(subVec3(camera.position, camera.target));
+  const rawRight = crossVec3(camera.up, normal);
+  const fallback = Math.abs(normal.z) < 0.9 ? { x: 0, y: 0, z: 1 } : { x: 1, y: 0, z: 0 };
+  const xAxis =
+    Math.hypot(rawRight.x, rawRight.y, rawRight.z) > 1e-6
+      ? normalizeVec3(rawRight)
+      : normalizeVec3(crossVec3(fallback, normal));
+  const yAxis = normalizeVec3(crossVec3(normal, xAxis));
+  return { origin: { x: 0, y: 0, z: 0 }, normal, xAxis, yAxis };
+}
+
+export type PickablePlaneQuad = {
+  readonly id: string;
+  readonly frame: OrientedPlaneFrame;
+  readonly sizeMm: number;
+};
+
+/** Pure ray-quad intersection against oriented 3D plane squares; returns closest hit id or null. */
+export function pickPlanePreviewQuad(
+  ray: { readonly origin: Vec3; readonly dir: Vec3 },
+  quads: readonly PickablePlaneQuad[],
+): string | null {
+  let bestId: string | null = null;
+  let bestT = Infinity;
+  for (const quad of quads) {
+    const denom = dotVec3(ray.dir, quad.frame.normal);
+    if (Math.abs(denom) < 1e-4) continue;
+    const t = dotVec3(subVec3(quad.frame.origin, ray.origin), quad.frame.normal) / denom;
+    if (t <= 0 || t >= bestT) continue;
+    const hit = addVec3(ray.origin, scaleVec3(ray.dir, t));
+    const rel = subVec3(hit, quad.frame.origin);
+    const half = quad.sizeMm / 2;
+    const u = dotVec3(rel, quad.frame.xAxis);
+    const v = dotVec3(rel, quad.frame.yAxis);
+    if (Math.abs(u) <= half && Math.abs(v) <= half) {
+      bestT = t;
+      bestId = quad.id;
+    }
+  }
+  return bestId;
+}

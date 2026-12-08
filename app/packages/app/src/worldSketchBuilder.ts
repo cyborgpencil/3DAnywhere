@@ -1,4 +1,13 @@
-import type { NodeId, ProjectDocument, SketchNode, Vec2Mm, Vec3, Vec3Mm } from '@3da/core';
+import {
+  isZeroVec3Deg,
+  rotateVec3EulerDeg,
+  type NodeId,
+  type ProjectDocument,
+  type SketchNode,
+  type Vec2Mm,
+  type Vec3,
+  type Vec3Mm,
+} from '@3da/core';
 import {
   applySolveResultToSketch,
   computeThreePointArc,
@@ -208,21 +217,31 @@ export function buildGhostSketchLinework(
   return { lines, polylines };
 }
 
-function shiftFrame(frame: PlaneFrame, delta: Vec3Mm): PlaneFrame {
+function transformFrame(frame: PlaneFrame, delta: Vec3Mm, rotationDeg?: Vec3): PlaneFrame {
+  const origin = {
+    x: frame.origin.x + delta.x,
+    y: frame.origin.y + delta.y,
+    z: frame.origin.z + delta.z,
+  };
+  if (isZeroVec3Deg(rotationDeg) || !rotationDeg) {
+    return { ...frame, origin };
+  }
   return {
-    ...frame,
-    origin: {
-      x: frame.origin.x + delta.x,
-      y: frame.origin.y + delta.y,
-      z: frame.origin.z + delta.z,
-    },
+    origin,
+    xAxis: rotateVec3EulerDeg(frame.xAxis, rotationDeg),
+    yAxis: rotateVec3EulerDeg(frame.yAxis, rotationDeg),
+    normal: rotateVec3EulerDeg(frame.normal, rotationDeg),
   };
 }
 
-/** Builds ghost linework at the offset for whole sketches being previewed in the Move card. */
+/** Builds ghost linework at the offset and rotation for whole sketches previewed in Move. */
 export function buildMovedSketchPreviewLinework(
   doc: ProjectDocument,
-  sketches: readonly { readonly sketchId: NodeId; readonly deltaMm: Vec3Mm }[],
+  sketches: readonly {
+    readonly sketchId: NodeId;
+    readonly deltaMm: Vec3Mm;
+    readonly rotationDeg?: Vec3 | undefined;
+  }[],
 ): { readonly lines: readonly WorldLineSeg[]; readonly polylines: readonly WorldPolyline[] } {
   const lines: WorldLineSeg[] = [];
   const polylines: WorldPolyline[] = [];
@@ -230,7 +249,10 @@ export function buildMovedSketchPreviewLinework(
     const sketch = doc.nodes[item.sketchId];
     if (sketch?.kind !== 'sketch') continue;
     const baseFrame = resolvePlaneNodeFrame(doc, sketch.planeId);
-    const work = buildSketchLinework(sketch, shiftFrame(baseFrame, item.deltaMm));
+    const work = buildSketchLinework(
+      sketch,
+      transformFrame(baseFrame, item.deltaMm, item.rotationDeg),
+    );
     const tag = { ghost: true, sketchId: item.sketchId, emphasis: 'selected' } as const;
     for (const line of work.lines) lines.push({ ...line, ...tag });
     for (const poly of work.polylines) polylines.push({ ...poly, ...tag });
@@ -248,7 +270,7 @@ export function buildMovedPlanePreviews(
     if (doc.nodes[item.planeId]?.kind !== 'plane') continue;
     const base = resolvePlaneNodeFrame(doc, item.planeId);
     out.push({ frame: toRenderFrame(base), ghost: true });
-    out.push({ frame: toRenderFrame(shiftFrame(base, item.deltaMm)), ghost: false });
+    out.push({ frame: toRenderFrame(transformFrame(base, item.deltaMm)), ghost: false });
   }
   return out;
 }

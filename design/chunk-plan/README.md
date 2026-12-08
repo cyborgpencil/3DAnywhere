@@ -4,7 +4,7 @@ Last updated: 2026-12-07
 
 ## 1. Live Baseline & Standing Rules
 
-- **Current baseline:** `origin/main` = `d9b07ae` (PR `#178` `fix/unit-readout-once`, `CURRENT_SCHEMA_VERSION = 4`).
+- **Current baseline (`B3` Schema 5):** `CURRENT_SCHEMA_VERSION = 5` (Schema 5 adds `camera`/`free` `PlaneSource`, `ExtrudeFeature.operation` `join`/`intersect`, `RevolveOperation` `intersect`, and `MoveFeature.rotationDeg`; shifts `C05`–`C32` schema numbers by +1).
 - **Completed prior roadmap & recent PRs:** Workspace schema 2 (`#154`), Project Images schema 3 (`#147`, `#162`, `#165`), Move panel v2 (`#159`), Break link (`#151`), Frame-check helper (`#156`), Data-driven Part rail & `RailFlyout` (`#161`), Planar face links (`#160`), 2D ghost outline (`#158`), Measure edge length & face area (`#157`), Sketch tools S1–S5 (`#164`, `#166`, `#167`, `#169`, `#171`; Offset in `svg-outputs`), `Change…` plane (`#163`), `SP1` Split Face/Body (`#183`), `SP3` Linear Pattern schema 4 (`#184`), L-bracket starter guide (`#168`), mockup refresh & stale redraws (`#170`), and UI/sketch fixes (`#173`–`#178`), plus approved design folders `add-plane` (`#148`), `errors` (`#149`), `settings` (`#150`), `shortcuts` & `command-search` (`#152`), `part-mode` (`#153`), and `assembly` (`#155`).
 - **Standing architectural rules shaping these chunks:**
   1. **Chunk 0 (`CH0`) is fixed first:** Shared Mode Framework where every mode (`Sketch`, `Part`, `Mesh`, `SVG`, `Scan`, `CAM`, `Motion`) is its own lazy module (own folder, chunk, rail/tool data, panel registration), Mode drop-down & rails built from that data, per-mode workspace state (`modeStates`), and a self-registering contract so adding a mode or tool touches at most 1 new folder + 1 registry line. **Job Manager (`CH0-B`)** is split out immediately after `CH0` to minimize overlap and unblock parallel UI work earlier.
@@ -34,7 +34,7 @@ Last updated: 2026-12-07
 | H6  | `app/packages/app/src/useSketchAppController.ts`, `model/composeModelScreen.ts`, `overlayActionArgs.ts`, `sketchControllerWiring.ts`, `panels/SketchScreenPanels.tsx`, `modeTabHandlers.ts` | Controller & panel wiring            | **De-hotted by `CH0`** (`SessionHost` + `ToolPanelRegistry`)               | `CH0` (W0) -> `CH-UI-CMD-RECENT` (W2) -> `CH-SVG-1` (W4 cleanup)                                                                                                                                                                   |
 | H7  | `app/packages/app/src/workspaceState/*`, `core/src/document/workspace.ts`                                                                                                                   | Per-mode & panel persistence         | **De-hotted by `CH0`** (`modeStates` + self-registration)                  | `CH0` (W0) — never edited by later modes                                                                                                                                                                                           |
 | H8  | `app/vite.config.ts`, `app/tsconfig.json`, `app/eslint.config.js`                                                                                                                           | Package aliases & chunk tree-shaking | `vite.config.ts` generalized in `CH0`; aliases added only for new packages | `CH0` (W0) -> `CH0-B` (W1) -> `CH-MESH-1A` (W2)                                                                                                                                                                                    |
-| H9  | `app/packages/core/src/document/types.ts`, `app/packages/io/src/project/{migrations.ts,archive.ts,validateFeatures.ts}`                                                                     | Schema version (`4` -> `5..14`)      | Serialized per schema bump                                                 | `CH-MESH-1A` (S5) -> `CH-SCAN-1` (S6) -> `CH-CAM-1` (S7) -> `CH-MOT-1` (S8) -> `CH-PART-PLANE` (S9) -> `CH-PART-SHELL` (S10) -> `CH-PART-SWEEP` (S11) -> `CH-PART-CIRC` (S12) -> `CH-CAD-CONSTRUCT` (S13) -> `CH-CAD-DIRECT` (S14) |
+| H9  | `app/packages/core/src/document/types.ts`, `app/packages/io/src/project/{migrations.ts,archive.ts,validateFeatures.ts}`                                                                     | Schema version (`5` -> `6..15`, after `B3` Schema 5)      | Serialized per schema bump                                                 | `CH-MESH-1A` (S6) -> `CH-SCAN-1` (S7) -> `CH-CAM-1` (S8) -> `CH-MOT-1` (S9) -> `CH-PART-PLANE` (S10) -> `CH-PART-SHELL` (S11) -> `CH-PART-SWEEP` (S12) -> `CH-PART-CIRC` (S13) -> `CH-CAD-CONSTRUCT` (S14) -> `CH-CAD-DIRECT` (S15) |
 | H10 | `app/packages/render/src/scene/{retainedSolids.ts,retainedWorldScene.ts,worldSceneDiff.ts,worldLook.ts}`                                                                                    | Retained 3D layers                   | Kernel edges/indexed geom in `CH0-C1`; `DisplayScene` in `CH0-C2`          | `CH0-C1` (W2) -> `CH-MESH-1B` (W3) -> `CH-SCAN-1` (W5) -> `CH-CAM-1` (W6) -> `CH0-C2` (W7)                                                                                                                                         |
 | H11 | `app/packages/app/src/commandCatalog.ts`, `app/packages/input/src/keymap/keymap.ts`                                                                                                         | Command catalog & keymap             | Aggregated from `MODE_REGISTRY` in `CH0`                                   | `CH0` (W0)                                                                                                                                                                                                                         |
 | H12 | `app/e2e/journeys/matrix/{tool-behaviour-contract.spec.ts,places.ts}`                                                                                                                       | E2E matrix tables                    | Serialized per tool/place row                                              | `CH-MESH-2A` (W3) -> `CH-PART-PLANE` (W8)                                                                                                                                                                                          |
@@ -57,7 +57,7 @@ Last updated: 2026-12-07
 ### Group B — Mode Thin Slices & Mode Tools (21 Chunks)
 
 - **Mesh Mode (FULL M1–M3):**
-  - `C05` · `CH-MESH-1A`: `@3da/mesh` package, Schema `4 -> 5` (`meshes/<id>.bin`, STL/3MF migration, `Convert Part N to mesh…`), size `L` (~6–7h), build agent.
+  - `C05` · `CH-MESH-1A`: `@3da/mesh` package, Schema `5 -> 6` (`meshes/<id>.bin`, STL/3MF migration, `Convert Part N to mesh…`), size `L` (~6–7h), build agent.
   - `C06` · `CH-MESH-1B`: Lazy `features/mesh-mode/` (`Alt+3`), empty card, BVH vertex/edge/face overlay & `Add` primitive (`Shift+A`), zero placeholders, size `L` (~6–7h), build agent.
   - `C07` · `CH-MESH-2A`: Mesh Extrude Face (Panel v2 + contract matrix), size `M` (~4–5h), build agent.
   - `C08` · `CH-MESH-2B`: Mesh Subdivide, Merge (`Alt+M`) & Delete, size `M` (~4–5h), build agent.
@@ -68,30 +68,30 @@ Last updated: 2026-12-07
   - `C12` · `CH-SVG-2`: Trace (Image-to-Sketch) in SVG Mode on `@3da/compute`, size `M` (~5–6h), build agent.
 - **Scan Mode:**
   - `C13` · `CH-SCAN-DES`: Design `design/scan-mode/` & C++ WASM ADR `0002`, size `S` (~2.5h), build agent.
-  - `C14` · `CH-SCAN-1`: Lazy `features/scan-mode/` (`Alt+5`), Schema `5 -> 6`, PLY/OBJ/XYZ import + crop/clean + Convert to Mesh, size `L` (~6–7h), build agent.
+  - `C14` · `CH-SCAN-1`: Lazy `features/scan-mode/` (`Alt+5`), Schema `6 -> 7`, PLY/OBJ/XYZ import + crop/clean + Convert to Mesh, size `L` (~6–7h), build agent.
   - `C15` · `CH-SCAN-2`: Scan Decimate & Remesh (C++ WASM), size `M` (~4–5h), build agent.
   - `C16` · `CH-SCAN-3`: Scan Surface Reconstruction & Section Slice to Sketch, size `M` (~5–6h), build agent.
 - **CAM Mode:**
   - `C17` · `CH-CAM-DES`: Design `design/cam-mode/` & C++ WASM Engine ADR `0003`, size `S` (~3h), build agent.
-  - `C18` · `CH-CAM-1`: Lazy `features/cam-mode/` (`Alt+6`), Schema `6 -> 7`, Stock/Tool Library, 3D Finishing (C++ WASM) & `.nc` Export, size `L` (~7–8h), build agent.
+  - `C18` · `CH-CAM-1`: Lazy `features/cam-mode/` (`Alt+6`), Schema `7 -> 8`, Stock/Tool Library, 3D Finishing (C++ WASM) & `.nc` Export, size `L` (~7–8h), build agent.
   - `C19` · `CH-CAM-2`: 3D Adaptive / Pocket Roughing, size `M` (~5h), build agent.
   - `C20` · `CH-CAM-3`: 3D Drilling, Contouring & Multi-Setup Post, size `M` (~4h), build agent.
   - `C21` · `CH-CAM-4`: 3D Material-Removal Simulation Panel, size `M` (~5h), build agent.
 - **Motion Mode:**
   - `C22` · `CH-MOT-DES`: Design Update (`design/motion/` as `Alt+7` mode & data-model resolution), size `S` (~1.5h), build agent.
-  - `C23` · `CH-MOT-1`: Lazy `features/motion-mode/` (`Alt+7`), Schema `7 -> 8`, Joint tool & live `Pose now`, size `L` (~6h), build agent.
+  - `C23` · `CH-MOT-1`: Lazy `features/motion-mode/` (`Alt+7`), Schema `8 -> 9`, Joint tool & live `Pose now`, size `L` (~6h), build agent.
   - `C24` · `CH-MOT-2`: Pose Sliders & Keyframes Panel, size `M` (~4h), build agent.
   - `C25` · `CH-MOT-3`: Motion Timeline Playback Panel, size `M` (~4h), build agent.
 
 ### Group C — Remaining Part, Full CAD, Shell UI, Perf & Speed Work (12 Chunks)
 
-- `C26` · `CH-PART-PLANE`: Add Plane (`Offset` & `Angle`, Schema 9) + matrix `added-plane`, size `M`, build agent.
+- `C26` · `CH-PART-PLANE`: Add Plane (`Offset` & `Angle`, Schema 10) + matrix `added-plane`, size `M`, build agent.
 - `C27` · `CH-PART-ASM`: Assembly Container UI (nested components, reparenting, `activeComponentId` scoping), size `M`, build agent.
-- `C28` · `CH-PART-SHELL`: Shell & Draft solid tools (`solid-12` + new Draft frame, Schema 10), size `M`, build agent.
-- `C29` · `CH-PART-SWEEP`: Sweep & Loft solid tools (frames + Schema 11), size `L`, build agent.
-- `C30` · `CH-PART-CIRC`: Circular Pattern & Mirror Body (frames + Schema 12), size `M`, build agent.
-- `C31` · `CH-CAD-CONSTRUCT`: Construction Axes & Points (`construct-01/02`, Schema 13), size `M`, build agent.
-- `C32` · `CH-CAD-DIRECT`: Direct Editing (`direct-edit-01/02`, Push/Pull, Move face/edge, broken-ref re-pick, Schema 14), size `L`, build agent.
+- `C28` · `CH-PART-SHELL`: Shell & Draft solid tools (`solid-12` + new Draft frame, Schema 11), size `M`, build agent.
+- `C29` · `CH-PART-SWEEP`: Sweep & Loft solid tools (frames + Schema 12), size `L`, build agent.
+- `C30` · `CH-PART-CIRC`: Circular Pattern & Mirror Body (frames + Schema 13), size `M`, build agent.
+- `C31` · `CH-CAD-CONSTRUCT`: Construction Axes & Points (`construct-01/02`, Schema 14), size `M`, build agent.
+- `C32` · `CH-CAD-DIRECT`: Direct Editing (`direct-edit-01/02`, Push/Pull, Move face/edge, broken-ref re-pick, Schema 15), size `L`, build agent.
 - `C33` · `CH-UI-ERRORS`: Errors, Recovery Modals & Local Diagnostics Share (`err-01..05`), size `M`, build agent.
 - `C34` · `CH-UI-SETTINGS`: Settings Storage & Diagnostics Panel + Update Prompt (`set-01..03`), size `S`, build agent.
 - `C35` · `CH-PERF-CI`: Enforcing Perf Harness in CI & Baseline Ratchet, size `S`, build agent.

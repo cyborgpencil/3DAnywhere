@@ -1,4 +1,4 @@
-import type { NodeId, ProjectDocument, Vec3Mm } from '@3da/core';
+import type { NodeId, ProjectDocument, Vec3, Vec3Mm } from '@3da/core';
 import type { ToolPreviewSpec, ToolPreviewTone, WorldSolidMesh } from '@3da/render';
 import type { ExternalToolPreviewSession } from './externalToolPreviewStore';
 import type { BodyMeshView } from './rebuildController';
@@ -11,6 +11,8 @@ export type ToolPreviewSessionState = {
   readonly tone: ToolPreviewTone | null;
   readonly meshes?: readonly ToolPreviewMeshSource[] | undefined;
   readonly offsetMm?: Vec3Mm | undefined;
+  readonly rotationDeg?: Vec3 | undefined;
+  readonly pivotMm?: Vec3Mm | undefined;
 };
 
 export type PartToolSessionsPreviewInput = {
@@ -40,6 +42,8 @@ export type PartToolSessionsPreviewInput = {
     readonly toolPreviewTone: ToolPreviewTone | null;
     readonly meshes?: readonly ToolPreviewMeshSource[] | undefined;
     readonly offsetMm?: Vec3Mm | undefined;
+    readonly rotationDeg?: Vec3 | undefined;
+    readonly pivotMm?: Vec3Mm | undefined;
   };
   readonly boolean: {
     readonly open: boolean;
@@ -70,6 +74,8 @@ export function partSessionsPreviewInput(
       toolPreviewTone: externalToolPreview?.tone ?? null,
       meshes: externalToolPreview?.meshes,
       offsetMm: externalToolPreview?.offsetMm,
+      rotationDeg: externalToolPreview?.rotationDeg,
+      pivotMm: externalToolPreview?.pivotMm,
     },
     boolean: {
       open: sessions.booleanSession.open,
@@ -117,6 +123,8 @@ export function activeToolPreviewFromPartSessions(
       tone: sessions.split.toolPreviewTone,
       meshes: sessions.split.meshes,
       offsetMm: sessions.split.offsetMm,
+      rotationDeg: sessions.split.rotationDeg,
+      pivotMm: sessions.split.pivotMm,
     },
     {
       open: sessions.boolean.open,
@@ -137,6 +145,8 @@ export function buildToolPreviewSpec(
     meshes: views.map((view) => view.mesh),
     tone: active.tone,
     ...(active.offsetMm ? { offsetMm: active.offsetMm } : {}),
+    ...(active.rotationDeg ? { rotationDeg: active.rotationDeg } : {}),
+    ...(active.pivotMm ? { pivotMm: active.pivotMm } : {}),
   };
 }
 

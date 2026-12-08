@@ -11,7 +11,7 @@ import {
   expectedExtrudeCandidates,
   expectedRevolveCandidates,
   matchFaceToRole,
-  translateFaceInfos,
+  transformFaceInfos,
   type FaceRoleCandidate,
 } from '../rebuild/faceTagging';
 import {
@@ -156,14 +156,15 @@ export function tagRevolveFaces(
   return assignRolesToFaces(faces, candidates, feature.id);
 }
 
-/** Re-maps role tags onto a translated OCCT shape (since `translate()` allocates new `hashCode`s). */
+/** Re-maps role tags onto a moved/rotated OCCT shape (since transforms allocate new `hashCode`s). */
 export function carryRolesAfterMove(
   movedShape: Shape3D,
   prevFaces: readonly KernelFaceInfo[] | undefined,
   deltaMm: Vec3Mm,
+  rotation?: { readonly pivotMm: Vec3Mm; readonly deg: Vec3 },
 ): KernelFaceInfo[] {
   const nextFaces = inspectShapeFaces(movedShape);
-  const shifted = translateFaceInfos(prevFaces, deltaMm) ?? [];
+  const shifted = transformFaceInfos(prevFaces, deltaMm, rotation?.pivotMm, rotation?.deg) ?? [];
   const candidates: TaggedFaceCandidate[] = [];
   const used = new Set<string>();
   return nextFaces.map((f) => {

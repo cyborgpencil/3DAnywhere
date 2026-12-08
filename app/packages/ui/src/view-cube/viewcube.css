@@ -254,6 +254,17 @@
   text-align: left;
 }
 
+.new-sketch-panel__view-btn {
+  border-color: rgba(255, 209, 102, 0.55) !important;
+  background: rgba(255, 209, 102, 0.1) !important;
+  color: #ffd166 !important;
+}
+
+.new-sketch-panel__view-btn:hover {
+  border-color: #ffd166 !important;
+  background: rgba(255, 209, 102, 0.2) !important;
+}
+
 .new-sketch-panel__reason {
   font: 500 11px/1.2 var(--font-sans, Inter, sans-serif);
   color: var(--color-text-muted);

@@ -1,11 +1,20 @@
-import type { CameraState, Vec3, Vec3Mm } from '@3da/core';
+import { rotateVec3EulerDeg, type CameraState, type Vec3, type Vec3Mm } from '@3da/core';
 import { WORLD_VIEW_FOV_DEG } from '../camera/constants';
 import type { ModelSelectionRef, WorldSolidMesh } from '../scene/worldSolids';
 
 export type GizmoAxis = 'x' | 'y' | 'z';
 export type GizmoPlane = 'xy' | 'yz' | 'zx';
 export type GizmoHandleId =
-  'axis-x' | 'axis-y' | 'axis-z' | 'plane-xy' | 'plane-yz' | 'plane-zx' | 'center';
+  | 'axis-x'
+  | 'axis-y'
+  | 'axis-z'
+  | 'plane-xy'
+  | 'plane-yz'
+  | 'plane-zx'
+  | 'rot-x'
+  | 'rot-y'
+  | 'rot-z'
+  | 'center';
 
 export type GizmoSnapMode = 'off' | '1mm' | 'grid';
 
@@ -37,11 +46,16 @@ export type GizmoScreenLayout = {
   readonly planeXY: GizmoScreenPoint;
   readonly planeYZ: GizmoScreenPoint;
   readonly planeZX: GizmoScreenPoint;
+  readonly rotX: GizmoScreenPoint;
+  readonly rotY: GizmoScreenPoint;
+  readonly rotZ: GizmoScreenPoint;
 };
 
 export type MoveGizmoRenderState = {
   readonly pivotMm: Vec3Mm;
   readonly deltaMm: Vec3Mm;
+  readonly rotationDeg?: Vec3 | undefined;
+  readonly zLocked?: boolean | undefined;
   readonly movingHandleIds: readonly string[];
   readonly hoveredHandle: GizmoHandleId | null;
   readonly activeHandle: GizmoHandleId | null;
@@ -83,8 +97,10 @@ export const GIZMO_PLANE_SPECS: Readonly<
 export const GIZMO_SCREEN_LENGTH_PX = 104;
 export const GIZMO_PLANE_MIN_FRAC = 0.18;
 export const GIZMO_PLANE_MAX_FRAC = 0.34;
+export const GIZMO_RING_RADIUS_FRAC = 0.68;
 export const GIZMO_HIT_CENTER_RADIUS_PX = 13;
 export const GIZMO_HIT_AXIS_RADIUS_PX = 12;
+export const GIZMO_HIT_RING_RADIUS_PX = 12;
 
 const MAX_DRAG_OFFSET_MM = 100_000;
 
@@ -242,6 +258,40 @@ function handlePlaneKey(handle: GizmoHandleId): GizmoPlane | null {
   return null;
 }
 
+export function rotationAxisKey(handle: GizmoHandleId | null): GizmoAxis | null {
+  if (handle === 'rot-x') return 'x';
+  if (handle === 'rot-y') return 'y';
+  if (handle === 'rot-z') return 'z';
+  return null;
+}
+
+export function isRotationHandle(handle: GizmoHandleId | null): boolean {
+  return rotationAxisKey(handle) !== null;
+}
+
+export function resolveAngleSnapDeg(mode: GizmoSnapMode, modifiers: GizmoModifiers): number | null {
+  if (mode === 'off') {
+    if (modifiers.ctrl) return 5;
+    if (modifiers.shift) return 1;
+    return null;
+  }
+  if (modifiers.ctrl) return null;
+  if (modifiers.shift) return 1;
+  return 5;
+}
+
+export function snapAngleDeg(valueDeg: number, stepDeg: number | null): number {
+  if (!Number.isFinite(valueDeg)) return 0;
+  const snapped =
+    stepDeg !== null && stepDeg > 0
+      ? Math.round(valueDeg / stepDeg) * stepDeg
+      : Math.round(valueDeg * 100) / 100;
+  const cleaned = Math.round(snapped * 100) / 100;
+  return Object.is(cleaned, -0) ? 0 : cleaned;
+}
+
+export { rotateVec3EulerDeg };
+
 /** Computes the initial world hit point on the handle's constrained axis or plane at drag start. */
 export function computeGizmoHandleStartHit(args: {
   readonly handle: GizmoHandleId;
@@ -255,6 +305,15 @@ export function computeGizmoHandleStartHit(args: {
     const t = projectRayOntoAxis(args.ray, args.pivotMm, dir);
     return t === null ? null : addVec3(args.pivotMm, scaleVec3(dir, t));
   }
+  const rotAxis = rotationAxisKey(args.handle);
+  if (rotAxis) {
+    return projectRayOntoPlane(
+      args.ray,
+      args.pivotMm,
+      GIZMO_AXIS_DIRS[rotAxis],
+      args.camera.projection === 'perspective',
+    );
+  }
   const plane = handlePlaneKey(args.handle);
   const normal = plane
     ? GIZMO_PLANE_SPECS[plane].normal
@@ -265,6 +324,43 @@ export function computeGizmoHandleStartHit(args: {
     normal,
     args.camera.projection === 'perspective',
   );
+}
+
+/** Computes updated XYZ Euler angles (deg) while dragging a rotation ring handle. */
+export function computeGizmoRotationDragDeg(args: {
+  readonly handle: GizmoHandleId;
+  readonly startRotationDeg: Vec3;
+  readonly startHitWorldMm: Vec3Mm;
+  readonly pivotAtDragStartMm: Vec3Mm;
+  readonly currentRay: GizmoRay;
+  readonly camera: CameraState;
+  readonly snapDeg: number | null;
+}): Vec3 {
+  const axis = rotationAxisKey(args.handle);
+  if (!axis) return args.startRotationDeg;
+  const hit = computeGizmoHandleStartHit({
+    handle: args.handle,
+    ray: args.currentRay,
+    pivotMm: args.pivotAtDragStartMm,
+    camera: args.camera,
+  });
+  if (!hit) return args.startRotationDeg;
+  const n = GIZMO_AXIS_DIRS[axis];
+  const v0 = subVec3(args.startHitWorldMm, args.pivotAtDragStartMm);
+  const v1 = subVec3(hit, args.pivotAtDragStartMm);
+  if (Math.hypot(v0.x, v0.y, v0.z) < 1e-4 || Math.hypot(v1.x, v1.y, v1.z) < 1e-4) {
+    return args.startRotationDeg;
+  }
+  const cross = {
+    x: v0.y * v1.z - v0.z * v1.y,
+    y: v0.z * v1.x - v0.x * v1.z,
+    z: v0.x * v1.y - v0.y * v1.x,
+  };
+  const deltaDeg = (Math.atan2(dotVec3(cross, n), dotVec3(v0, v1)) * 180) / Math.PI;
+  return {
+    ...args.startRotationDeg,
+    [axis]: snapAngleDeg(args.startRotationDeg[axis] + deltaDeg, args.snapDeg),
+  };
 }
 
 /** Computes the snapped total delta vector (mm) during an active gizmo handle drag. */

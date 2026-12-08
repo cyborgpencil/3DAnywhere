@@ -1,4 +1,11 @@
-import type { CameraState, DisplayUnit, Feature, NodeId, RollbackTarget } from '@3da/core';
+import {
+  isZeroVec3Deg,
+  type CameraState,
+  type DisplayUnit,
+  type Feature,
+  type NodeId,
+  type RollbackTarget,
+} from '@3da/core';
 import type { RebuildResult } from '@3da/kernel';
 import type { ModelSelectionRef, ToolPreviewSpec, WorldSolidMesh } from '@3da/render';
 import type { BodyMeshView } from './rebuildController';
@@ -239,6 +246,36 @@ function createModelChromeRenderer(v: ModelViewBindings) {
   );
 }
 
+function selectLayerSolids(
+  v: ModelViewBindings,
+  pickingModal: boolean,
+  newSketchPick: SelectLayerOptions['newSketchPick'] | undefined,
+) {
+  if (newSketchPick) {
+    return v.baseMeshes.map((m) => ({
+      handleId: m.handleId,
+      featureId: m.featureId,
+      mesh: m.mesh,
+    }));
+  }
+  return pickingModal ? v.committedSolids : v.solids;
+}
+
+function canDoubleClickModelBody(
+  v: ModelViewBindings,
+  pickingModal: boolean,
+  options?: SelectLayerOptions,
+): boolean {
+  const noPanel =
+    v.draft === null &&
+    !v.revolve.open &&
+    !v.moveGizmo.open &&
+    !v.hole.open &&
+    v.fillet.draft === null &&
+    !pickingModal;
+  return noPanel && !options?.measureActive && (options?.allowBodyDoubleClick ?? true);
+}
+
 function createSelectLayerRenderer(v: ModelViewBindings) {
   const pickingForBoolean = v.booleanSession.open;
   return (options?: SelectLayerOptions): ReactElement => {
@@ -250,15 +287,7 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
         : undefined;
     const pickingModal = pickingForBoolean || splitPick !== undefined || edgePick !== undefined;
     const pickSolids = pickingModal ? v.committedSolids : v.solids;
-    const noModelPanelOpen =
-      v.draft === null &&
-      !v.revolve.open &&
-      !v.moveGizmo.open &&
-      !v.hole.open &&
-      v.fillet.draft === null &&
-      !pickingModal;
-    const canDoubleClickBody =
-      noModelPanelOpen && !options?.measureActive && (options?.allowBodyDoubleClick ?? true);
+    const canDoubleClickBody = canDoubleClickModelBody(v, pickingModal, options);
     return (
       <ModelSelectChrome
         selectEnabled={v.selectEnabled}
@@ -268,6 +297,7 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
         measureActive={options?.measureActive}
         onMeasureHover={options?.onMeasureHover}
         onMeasurePick={options?.onMeasurePick}
+        newSketchPick={options?.newSketchPick}
         moveGizmo={v.moveGizmo}
         extrudeHandle={v.extrudeHandle}
         extrudeRegionPick={v.extrudeRegionPick}
@@ -280,7 +310,7 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
         multi={pickingModal ? false : v.multi}
         camera={v.camera}
         viewport={v.viewport}
-        solids={pickSolids}
+        solids={selectLayerSolids(v, pickingModal, options?.newSketchPick)}
         baseMeshes={v.baseMeshes}
         features={v.features}
         featureReports={v.lastRebuild?.featureReports}
@@ -349,7 +379,8 @@ function createMovePanelRenderer(v: ModelViewBindings) {
       editingBuffer={pad.editingBuffer}
       canApply={
         !pad.padInvalid &&
-        Math.hypot(v.moveGizmo.deltaMm.x, v.moveGizmo.deltaMm.y, v.moveGizmo.deltaMm.z) > 1e-6
+        (Math.hypot(v.moveGizmo.deltaMm.x, v.moveGizmo.deltaMm.y, v.moveGizmo.deltaMm.z) > 1e-6 ||
+          !isZeroVec3Deg(v.moveGizmo.rotationDeg))
       }
       showKeypadButton={pad.showKeypadButton}
       padVisible={pad.padVisible}

@@ -15,7 +15,11 @@ import type {
   KernelTaggedFace,
 } from '../protocol/types';
 import { edgeRefKey, findEdgeInfoByRef } from '../rebuild/edgeTagging';
-import { extractTaggedFaces, translateFaceInfos } from '../rebuild/faceTagging';
+import {
+  extractTaggedFaces,
+  transformBoundingBoxEulerDeg,
+  transformFaceInfos,
+} from '../rebuild/faceTagging';
 import { movedShapeIndexes } from '../rebuild/helpers';
 import { buildFakeBoxEdges, buildFakeExtrudeFaces } from './faceGeometry';
 import { computeBooleanBox, computeExtrudeBox } from './geometry';
@@ -152,6 +156,58 @@ function buildFakeCutShape(
   };
 }
 
+function buildFakeExtrudeCombine(
+  feature: Extract<GeometryFeature, { readonly kind: 'extrude' }>,
+  toolReq: {
+    readonly profile: KernelProfile2D;
+    readonly distanceMm: number;
+    readonly direction: ExtrudeDirection;
+    readonly featureId: NodeId;
+    readonly planeOriginMm?: Vec3Mm | undefined;
+  },
+  toolBox: ReturnType<typeof computeExtrudeBox>,
+  handleId: KernelHandleId,
+  builtShapes: readonly KernelShapeSummary[],
+  state: FeatureShapeState,
+) {
+  const target = resolveTargetBody(
+    feature.targetBodyIds ?? [],
+    feature.id,
+    feature.operation === 'intersect' ? 'Intersect' : 'Join',
+    builtShapes,
+    state.shapes,
+  );
+  const toolSummary = summarizeBox(`${handleId}-tool`, feature.id, toolBox);
+  const boolKind = feature.operation === 'intersect' ? 'intersect' : 'union';
+  const combined = computeBooleanBox(boolKind, target, toolSummary);
+  runVolumeCheck(
+    state.volumeCheck,
+    {
+      op: 'boolean',
+      booleanOp: boolKind,
+      featureId: feature.id,
+      volumeBeforeMm3: target.volumeMm3,
+      volumeAfterMm3: combined.volumeMm3,
+    },
+    feature.id,
+  );
+  const faces = buildFakeExtrudeFaces(toolReq, combined.boundingBoxMm, false);
+  const edges = buildFakeBoxEdges(faces, target.featureId);
+  return {
+    shape: {
+      handleId,
+      featureId: target.featureId,
+      volumeMm3: combined.volumeMm3,
+      boundingBoxMm: combined.boundingBoxMm,
+      faceCount: target.faceCount + faces.length,
+      edgeCount: target.edgeCount + edges.length,
+      faces,
+      edges,
+    },
+    taggedFaces: extractTaggedFaces(faces),
+  };
+}
+
 export function buildFeatureShape(
   feature: GeometryFeature,
   profile: KernelProfile2D,
@@ -186,6 +242,9 @@ export function buildFeatureShape(
     };
   }
   if (feature.kind === 'extrude') {
+    if (feature.operation === 'join' || feature.operation === 'intersect') {
+      return buildFakeExtrudeCombine(feature, toolReq, toolBox, handleId, builtShapes, state);
+    }
     runVolumeCheck(
       state.volumeCheck,
       {
@@ -217,20 +276,30 @@ export function applyFakeMove(
   cacheKey: string,
 ): number {
   const indexes = movedShapeIndexes(feature, builtShapes);
-  const { x, y, z } = feature.deltaMm;
   for (const index of indexes) {
     const source = builtShapes[index];
     if (source === undefined) continue;
     const key = `${cacheKey}>${source.handleId}`;
     const { min, max } = source.boundingBoxMm;
-    const movedFaces = translateFaceInfos(source.faces, feature.deltaMm);
+    const pivotMm: Vec3Mm = {
+      x: (min.x + max.x) / 2,
+      y: (min.y + max.y) / 2,
+      z: (min.z + max.z) / 2,
+    };
+    const movedFaces = transformFaceInfos(
+      source.faces,
+      feature.deltaMm,
+      pivotMm,
+      feature.rotationDeg,
+    );
     const moved: KernelShapeSummary = cache.get(key) ?? {
       ...source,
       handleId: `fake-move-${feature.id}-${source.handleId}`,
-      boundingBoxMm: {
-        min: { x: min.x + x, y: min.y + y, z: min.z + z },
-        max: { x: max.x + x, y: max.y + y, z: max.z + z },
-      },
+      boundingBoxMm: transformBoundingBoxEulerDeg(
+        source.boundingBoxMm,
+        feature.deltaMm,
+        feature.rotationDeg,
+      ),
       ...(movedFaces ? { faces: movedFaces } : {}),
     };
     cache.set(key, moved);

@@ -682,11 +682,40 @@
   .extrude-panel__retry,
   .dlg-select,
   .extrude-filter .dlg-seg__opt,
-  .extrude-chip__remove {
+  .extrude-chip__remove,
+  .move-unlock-btn {
     min-width: 44px;
     min-height: 44px;
     padding: 6px 10px;
   }
+}
+
+.move-unlock-row {
+  display: flex;
+  padding: 2px 0;
+}
+
+.move-unlock-btn {
+  width: 100%;
+  min-height: 26px;
+  padding: 4px 8px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--color-line);
+  background: var(--color-panel-1);
+  color: var(--color-ink);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.move-unlock-btn:hover {
+  border-color: var(--color-accent);
+}
+
+.move-unlock-btn--active {
+  background: rgba(91, 208, 198, 0.16);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
 }
 
 .select-other {
