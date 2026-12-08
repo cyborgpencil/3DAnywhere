@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Point2D } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
+import type { ModelSelectMode } from '@3da/ui';
 import type { AppRuntime } from '../runtime';
 import {
   hasKernelElements,
@@ -34,6 +35,7 @@ export type PartMeasureSession = {
     hit: ModelSelectionRef | null,
     pointPx: Point2D,
     onFallbackPointTap: (pointPx: Point2D) => void,
+    mode?: ModelSelectMode,
   ) => void;
 };
 
@@ -148,6 +150,7 @@ function useMeasurePickAction(deps: {
       hit: ModelSelectionRef | null,
       pointPx: Point2D,
       onFallbackPointTap: (pointPx: Point2D) => void,
+      mode?: ModelSelectMode,
     ) => {
       if (!armedRef.current) return;
       const currentSolids = solidsRef.current;
@@ -161,6 +164,20 @@ function useMeasurePickAction(deps: {
       }
       onClearPointMeasure?.();
       setImportedHoverHint(null);
+      const prevMeasured = snapshotRef.current.measured;
+      if (
+        mode === 'add' &&
+        target.kind === 'edge' &&
+        prevMeasured?.ref.kind === 'edge' &&
+        (prevMeasured.ref.handleId !== target.handleId || prevMeasured.ref.edgeId !== target.edgeId)
+      ) {
+        reqSeqRef.current += 1;
+        setSnapshot({
+          hovered: null,
+          measured: { ref: prevMeasured.ref, secondEdgeRef: target, pending: false, result: null },
+        });
+        return;
+      }
       const seq = reqSeqRef.current + 1;
       reqSeqRef.current = seq;
       setSnapshot({

@@ -1,5 +1,6 @@
 import {
   addNodeCommand,
+  addSketchEntityCommand,
   createDocument,
   createDocumentStore,
   createToolManager,
@@ -150,6 +151,82 @@ describe('sketch.arc state machine', () => {
 
     const rebuilt = await kernel.rebuild({ features: [], profiles: {} });
     expect(rebuilt.status).toBe('ok');
+    kernel.dispose();
+  });
+
+  it('commits a Center arc and a Tangent arc constrained to a source line', () => {
+    const { store, manager, kernel } = setupManager();
+    store.dispatchBatch('Line', [
+      addSketchEntityCommand('sketch-1', {
+        id: 'p-a',
+        kind: 'point',
+        xMm: 0,
+        yMm: 0,
+        construction: false,
+      }),
+      addSketchEntityCommand('sketch-1', {
+        id: 'p-b',
+        kind: 'point',
+        xMm: 30,
+        yMm: 0,
+        construction: false,
+      }),
+      addSketchEntityCommand('sketch-1', {
+        id: 'line-1',
+        kind: 'line',
+        startPointId: 'p-a',
+        endPointId: 'p-b',
+        construction: false,
+      }),
+    ]);
+
+    manager.activate(ARC_TOOL_ID);
+    manager.setParam('type', 'center');
+    manager.handleInput({
+      kind: 'tap',
+      position: { x: 0, y: 0 },
+      modifiers: NO_MODS,
+      timestampMs: 1,
+    });
+    manager.handleInput({
+      kind: 'tap',
+      position: { x: 20, y: 0 },
+      modifiers: NO_MODS,
+      timestampMs: 2,
+    });
+    manager.handleInput({
+      kind: 'tap',
+      position: { x: 0, y: 20 },
+      modifiers: NO_MODS,
+      timestampMs: 3,
+    });
+    expect(Number(manager.getSnapshot().paramValues['radius']?.value)).toBeCloseTo(20, 1);
+    expect(Number(manager.getSnapshot().paramValues['sweep']?.value)).toBeCloseTo(90, 1);
+    expect(manager.apply()).toBe(true);
+
+    manager.setParam('type', 'tangent');
+    manager.handleInput({
+      kind: 'tap',
+      position: { x: 30, y: 0 },
+      modifiers: NO_MODS,
+      timestampMs: 4,
+    });
+    manager.handleInput({
+      kind: 'tap',
+      position: { x: 50, y: 20 },
+      modifiers: NO_MODS,
+      timestampMs: 5,
+    });
+    expect(Number(manager.getSnapshot().paramValues['radius']?.value)).toBeCloseTo(20, 1);
+    expect(Number(manager.getSnapshot().paramValues['sweep']?.value)).toBeCloseTo(90, 1);
+    expect(manager.apply()).toBe(true);
+
+    const sketch = getSketchNode(store.getDocument(), 'sketch-1');
+    const arcs = Object.values(sketch?.entities ?? {}).filter((e) => e.kind === 'arc');
+    const tangents = Object.values(sketch?.constraints ?? {}).filter((c) => c.kind === 'tangent');
+    expect(arcs).toHaveLength(2);
+    expect(tangents).toHaveLength(1);
+    expect(tangents[0]?.entityIds).toContain('line-1');
     kernel.dispose();
   });
 });

@@ -10,11 +10,15 @@ import {
   type Vec2Mm,
 } from '@3da/core';
 import { pickSketchEntity } from '@3da/sketch';
+import { computeLineAngle2D, type MeasuredLine2D } from './measure/measureAngle';
 import { measureAngleDeg, type MeasureView } from './measure/measureGeometry';
 import type { AppRuntime } from './runtime';
 import { CANVAS_PX_PER_MM } from './sketchProjection';
 
-type MeasureArm = { readonly first: Vec2Mm | null };
+type MeasureArm = {
+  readonly first: Vec2Mm | null;
+  readonly firstLine?: MeasuredLine2D | undefined;
+};
 
 /** Hint-pill copy for the two-click measure tool, including ΔX and ΔY once both points exist. */
 export function formatMeasureHint(
@@ -103,9 +107,51 @@ function finishMeasure(
   return true;
 }
 
+function pickLineAt(runtime: AppRuntime, position: Point2D): MeasuredLine2D | null {
+  const doc = runtime.store.getDocument();
+  const sketchId = doc.activeSketchId;
+  if (!sketchId) return null;
+  const sketch = getSketchNode(doc, sketchId) ?? null;
+  if (!sketch) return null;
+  const scale = CANVAS_PX_PER_MM * runtime.store.getCamera().zoom;
+  const picked = pickSketchEntity(sketch, runtime.projectToSketch(position), scale);
+  if (!picked.entityId) return null;
+  const ent = sketch.entities[picked.entityId];
+  if (ent?.kind !== 'line') return null;
+  const a = sketch.entities[ent.startPointId];
+  const b = sketch.entities[ent.endPointId];
+  if (a?.kind !== 'point' || b?.kind !== 'point') return null;
+  return { id: ent.id, a: { x: a.xMm, y: a.yMm }, b: { x: b.xMm, y: b.yMm } };
+}
+
 function applyMeasurePointAt(runtime: AppRuntime, position: Point2D, refs: AuxTapRefs): boolean {
+  const arm = refs.measureRef.current;
+  const pickedLine = arm?.first ? null : pickLineAt(runtime, position);
+  if (pickedLine) {
+    if (!arm?.firstLine) {
+      refs.measureRef.current = { first: null, firstLine: pickedLine };
+      refs.setMeasureView({ kind: 'lines', line1: pickedLine, line2: null });
+      refs.setHint('Measure angle: click the second line');
+      return true;
+    }
+    if (arm.firstLine.id === pickedLine.id) {
+      return true;
+    }
+    const ang = computeLineAngle2D(arm.firstLine, pickedLine);
+    refs.setHint(
+      ang
+        ? ang.parallel
+          ? 'Angle: 0.0° · Parallel lines'
+          : `Angle: ${ang.acuteDeg.toFixed(1)}° (Supp. ${ang.obtuseDeg.toFixed(1)}°)`
+        : null,
+    );
+    refs.setMeasureView({ kind: 'lines', line1: arm.firstLine, line2: pickedLine });
+    refs.measureRef.current = null;
+    refs.setMeasureArmed(false);
+    return true;
+  }
   const point = runtime.projectToSketch(position);
-  const first = refs.measureRef.current?.first ?? null;
+  const first = arm?.first ?? null;
   if (!first) {
     refs.measureRef.current = { first: point };
     refs.setMeasureView({ a: point, b: null });

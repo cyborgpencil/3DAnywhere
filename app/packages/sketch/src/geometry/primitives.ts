@@ -80,3 +80,51 @@ export function applyRectangleTypedSize(
   const nextY = heightMm !== null ? roundCoordMm(startMm.y + signY * Math.abs(heightMm)) : refEnd.y;
   return { x: nextX, y: nextY };
 }
+
+/** Computes the 4 corners [BL/TL/TR/BR matching quadrant] of a center-anchored rectangle. */
+export function computeCenterRectangleCorners(
+  centerMm: Vec2Mm,
+  cornerMm: Vec2Mm,
+): RectangleCorners {
+  const halfW = Math.abs(cornerMm.x - centerMm.x);
+  const halfH = Math.abs(cornerMm.y - centerMm.y);
+  const sx = cornerMm.x < centerMm.x ? -1 : 1;
+  const sy = cornerMm.y < centerMm.y ? -1 : 1;
+  const p0: Vec2Mm = {
+    x: roundCoordMm(centerMm.x - sx * halfW),
+    y: roundCoordMm(centerMm.y - sy * halfH),
+  };
+  const p1: Vec2Mm = {
+    x: roundCoordMm(centerMm.x + sx * halfW),
+    y: roundCoordMm(centerMm.y - sy * halfH),
+  };
+  const p2: Vec2Mm = {
+    x: roundCoordMm(centerMm.x + sx * halfW),
+    y: roundCoordMm(centerMm.y + sy * halfH),
+  };
+  const p3: Vec2Mm = {
+    x: roundCoordMm(centerMm.x - sx * halfW),
+    y: roundCoordMm(centerMm.y + sy * halfH),
+  };
+  return {
+    corners: [p0, p1, p2, p3],
+    widthMm: roundCoordMm(halfW * 2),
+    heightMm: roundCoordMm(halfH * 2),
+  };
+}
+
+/** Applies typed full width/height symmetrically around centerMm, returning a corner point. */
+export function applyCenterRectangleTypedSize(
+  centerMm: Vec2Mm,
+  currentCornerMm: Vec2Mm | null,
+  widthMm: number | null,
+  heightMm: number | null,
+): Vec2Mm {
+  const ref = currentCornerMm ?? { x: centerMm.x + 1, y: centerMm.y + 1 };
+  const sx = ref.x < centerMm.x ? -1 : 1;
+  const sy = ref.y < centerMm.y ? -1 : 1;
+  return {
+    x: widthMm !== null ? roundCoordMm(centerMm.x + sx * (Math.abs(widthMm) / 2)) : ref.x,
+    y: heightMm !== null ? roundCoordMm(centerMm.y + sy * (Math.abs(heightMm) / 2)) : ref.y,
+  };
+}

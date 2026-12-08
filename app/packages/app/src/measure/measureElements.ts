@@ -12,10 +12,13 @@ import {
 import type { MeasureElementResult } from '@3da/kernel';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type {
+  MeasureAngleOverlayModelUi,
   MeasureElementOverlayModelUi,
   MeasureElementReadoutUi,
+  MeasureOverlayModelUi,
   MeasureSegmentPx,
 } from '@3da/ui';
+import { buildScreenAngleArcPath, computeEdgeAngle3D } from './measureAngle';
 
 export type MeasureElementTarget =
   | { readonly kind: 'edge'; readonly handleId: string; readonly edgeId: number }
@@ -23,6 +26,7 @@ export type MeasureElementTarget =
 
 export type MeasuredElementState = {
   readonly ref: MeasureElementTarget;
+  readonly secondEdgeRef?: Extract<MeasureElementTarget, { readonly kind: 'edge' }> | undefined;
   readonly pending: boolean;
   readonly result: MeasureElementResult | null;
 };
@@ -297,6 +301,91 @@ function formatMeasuredReadout(
     };
   }
   return { labelText: null, readout: null };
+}
+
+function extractEdgeEndpoints3D(
+  solid: WorldSolidMesh,
+  edgeId: number,
+): { readonly a: Vec3; readonly b: Vec3 } | null {
+  const pos = solid.mesh.edgePositionsMm;
+  const groups = (solid.mesh.edgeGroups ?? []).filter((g) => g.edgeId === edgeId);
+  if (!pos || groups.length === 0) return null;
+  let first: Vec3 | null = null;
+  let last: Vec3 | null = null;
+  for (const g of groups) {
+    for (let i = 0; i + 1 < g.count; i += 2) {
+      const o = (g.start + i) * 3;
+      const p1: Vec3 = { x: pos[o] ?? 0, y: pos[o + 1] ?? 0, z: pos[o + 2] ?? 0 };
+      const p2: Vec3 = { x: pos[o + 3] ?? 0, y: pos[o + 4] ?? 0, z: pos[o + 5] ?? 0 };
+      if (!first) first = p1;
+      last = p2;
+    }
+  }
+  return first && last ? { a: first, b: last } : null;
+}
+
+function buildEdgeAngleOverlayModel(
+  solids: readonly WorldSolidMesh[],
+  e1: Extract<MeasureElementTarget, { readonly kind: 'edge' }>,
+  e2: Extract<MeasureElementTarget, { readonly kind: 'edge' }>,
+  project: (p: Vec3) => ProjectedPoint,
+): MeasureAngleOverlayModelUi | null {
+  const s1 = solids.find((s) => s.handleId === e1.handleId);
+  const s2 = solids.find((s) => s.handleId === e2.handleId);
+  if (!s1 || !s2) return null;
+  const seg1 = extractEdgeEndpoints3D(s1, e1.edgeId);
+  const seg2 = extractEdgeEndpoints3D(s2, e2.edgeId);
+  if (!seg1 || !seg2) return null;
+  const ang = computeEdgeAngle3D(seg1, seg2);
+  if (!ang) return null;
+  const p1a = project(seg1.a);
+  const p1b = project(seg1.b);
+  const p2a = project(seg2.a);
+  const p2b = project(seg2.b);
+  if (!p1a.visible || !p1b.visible || !p2a.visible || !p2b.visible) return null;
+  const apex = project(ang.apex3D);
+  const dir1 = {
+    x: (p1a.x + p1b.x) / 2 - apex.x,
+    y: (p1a.y + p1b.y) / 2 - apex.y,
+  };
+  const dir2 = {
+    x: (p2a.x + p2b.x) / 2 - apex.x,
+    y: (p2a.y + p2b.y) / 2 - apex.y,
+  };
+  const arcInfo = ang.parallel || !apex.visible ? null : buildScreenAngleArcPath(apex, dir1, dir2);
+  const acuteText = `${ang.acuteDeg.toFixed(1)}°`;
+  const obtuseText = `${ang.obtuseDeg.toFixed(1)}°`;
+  return {
+    kind: 'angle',
+    live: false,
+    line1Px: { x1: p1a.x, y1: p1a.y, x2: p1b.x, y2: p1b.y },
+    line2Px: { x1: p2a.x, y1: p2a.y, x2: p2b.x, y2: p2b.y },
+    apexPx: ang.parallel || !apex.visible ? null : { x: apex.x, y: apex.y },
+    arcPath: arcInfo?.path ?? null,
+    labelAtPx: arcInfo?.labelAt ?? { x: (p1a.x + p2b.x) / 2, y: (p1a.y + p2b.y) / 2 },
+    readout: { acuteText, obtuseText, parallel: ang.parallel },
+  };
+}
+
+/** Builds the Part-mode overlay model (2-edge angle on Shift+click, or edge/face hover & measure). */
+export function buildPartMeasureOverlayModel(args: {
+  readonly solids: readonly WorldSolidMesh[];
+  readonly hovered: MeasureElementTarget | null;
+  readonly measured: MeasuredElementState | null;
+  readonly project: (p: Vec3) => ProjectedPoint;
+  readonly units?: UnitSettings | undefined;
+}): MeasureOverlayModelUi | null {
+  const { solids, hovered, measured, project } = args;
+  if (
+    measured?.ref.kind === 'edge' &&
+    measured.secondEdgeRef?.kind === 'edge' &&
+    (hovered === null ||
+      sameTarget(hovered, measured.ref) ||
+      sameTarget(hovered, measured.secondEdgeRef))
+  ) {
+    return buildEdgeAngleOverlayModel(solids, measured.ref, measured.secondEdgeRef, project);
+  }
+  return buildMeasureElementOverlayModel(args);
 }
 
 /** Builds the canvas-pixel overlay model for Part-mode edge/face hover and measurement. */

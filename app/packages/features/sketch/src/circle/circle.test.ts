@@ -147,4 +147,62 @@ describe('sketch.circle state machine', () => {
     expect(rebuilt.status).toBe('ok');
     kernel.dispose();
   });
+
+  it('commits a 2-point circle from opposite rim points and a 3-point circumcircle', () => {
+    const { store, manager, kernel } = setupManager();
+    manager.activate(CIRCLE_TOOL_ID);
+    manager.setParam('type', '2-point');
+    manager.handleInput({
+      kind: 'tap',
+      position: { x: 0, y: 0 },
+      modifiers: NO_MODS,
+      timestampMs: 1,
+    });
+    manager.handleInput({
+      kind: 'tap',
+      position: { x: 40, y: 0 },
+      modifiers: NO_MODS,
+      timestampMs: 2,
+    });
+    expect(manager.apply()).toBe(true);
+
+    manager.setParam('type', '3-point');
+    manager.handleInput({
+      kind: 'tap',
+      position: { x: 0, y: 0 },
+      modifiers: NO_MODS,
+      timestampMs: 3,
+    });
+    manager.handleInput({
+      kind: 'tap',
+      position: { x: 10, y: 0 },
+      modifiers: NO_MODS,
+      timestampMs: 4,
+    });
+    // Collinear third point produces no valid circle
+    manager.handleInput({
+      kind: 'hover',
+      position: { x: 20, y: 0 },
+      modifiers: NO_MODS,
+      timestampMs: 5,
+    });
+    expect(manager.getSnapshot().preview?.circles).toBeUndefined();
+    manager.handleInput({
+      kind: 'tap',
+      position: { x: 10, y: 10 },
+      modifiers: NO_MODS,
+      timestampMs: 6,
+    });
+    expect(manager.apply()).toBe(true);
+
+    const sketch = getSketchNode(store.getDocument(), 'sketch-1');
+    const circles = Object.values(sketch?.entities ?? {}).filter((e) => e.kind === 'circle');
+    expect(circles).toHaveLength(2);
+    expect(circles[0]?.kind === 'circle' ? circles[0].diameterMm : 0).toBeCloseTo(40, 2);
+    expect(circles[1]?.kind === 'circle' ? circles[1].diameterMm : 0).toBeCloseTo(
+      Math.SQRT2 * 10,
+      2,
+    );
+    kernel.dispose();
+  });
 });

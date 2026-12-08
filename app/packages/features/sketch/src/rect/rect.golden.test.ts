@@ -72,4 +72,61 @@ describe('sketch.rect document golden', () => {
     expect(manager.stepForward()).toBe('document');
     expect(JSON.stringify(store.getDocument())).toBe(committedJson);
   });
+
+  it('commits a Center rectangle with construction center, symmetric constraint, and closed profile', () => {
+    let seq = 0;
+    const nextId = () => `center-${String(++seq)}`;
+    const doc = createDocument({ idGenerator: nextId });
+    const store = createDocumentStore(doc);
+    const planeId = Object.keys(doc.nodes).find((id) => doc.nodes[id]?.kind === 'plane') ?? '';
+    store.dispatchBatch('Init', [
+      addNodeCommand({
+        id: 'center-sketch',
+        kind: 'sketch',
+        name: 'Sketch 1',
+        parentId: doc.activeComponentId,
+        visible: true,
+        locked: false,
+        planeId,
+        entities: {},
+        dimensions: {},
+        constraints: {},
+      }),
+      setActiveSketchCommand('center-sketch'),
+    ]);
+
+    const manager = createToolManager({
+      store,
+      registry: createToolRegistry([createRectTool()]),
+      nextId,
+    });
+    manager.activate(RECT_TOOL_ID);
+    manager.setParam('type', 'center');
+    manager.handleInput({
+      kind: 'tap',
+      position: { x: 20, y: 10 },
+      modifiers: NO_MODS,
+      timestampMs: 1,
+    });
+    manager.handleInput({
+      kind: 'tap',
+      position: { x: 50, y: 30 },
+      modifiers: NO_MODS,
+      timestampMs: 2,
+    });
+    manager.setParam('width', 60);
+    manager.setParam('height', 40);
+    expect(manager.apply()).toBe(true);
+
+    const sketch = getSketchNode(store.getDocument(), 'center-sketch');
+    const points = Object.values(sketch?.entities ?? {}).filter((e) => e.kind === 'point');
+    const lines = Object.values(sketch?.entities ?? {}).filter((e) => e.kind === 'line');
+    const syms = Object.values(sketch?.constraints ?? {}).filter((c) => c.kind === 'symmetric');
+    expect(points).toHaveLength(5);
+    expect(lines).toHaveLength(4);
+    expect(syms).toHaveLength(1);
+    const centerPt = points.find((p) => p.construction);
+    expect(centerPt).toMatchObject({ xMm: 20, yMm: 10, construction: true });
+    expect(Object.keys(sketch?.dimensions ?? {})).toHaveLength(2);
+  });
 });

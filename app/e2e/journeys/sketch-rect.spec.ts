@@ -145,6 +145,8 @@ test.describe('sketch.rect input parity journey', () => {
         await page.keyboard.press('Tab');
         await expect(page.getByTestId('popup-option-type-2-point-corner')).toBeFocused();
         await page.keyboard.press('Tab');
+        await expect(page.getByTestId('popup-option-type-center')).toBeFocused();
+        await page.keyboard.press('Tab');
         await expect(page.getByTestId('tool-popup-cancel')).toBeFocused();
         await page.keyboard.press('Tab');
         await expect(page.getByTestId('tool-popup-apply')).toBeFocused();
@@ -154,6 +156,8 @@ test.describe('sketch.rect input parity journey', () => {
         await expect(page.getByTestId('tool-popup-apply')).toBeFocused();
         await page.keyboard.press('Shift+Tab');
         await expect(page.getByTestId('tool-popup-cancel')).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(page.getByTestId('popup-option-type-center')).toBeFocused();
         await page.keyboard.press('Shift+Tab');
         await expect(page.getByTestId('popup-option-type-2-point-corner')).toBeFocused();
         await page.keyboard.press('Shift+Tab');

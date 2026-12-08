@@ -129,5 +129,24 @@ describe('MeasureOverlay', () => {
     expect(facePill).toContain('2,400.00 mm²');
     expect(facePill).toContain('Perimeter');
     expect(facePill).toContain('200.00 mm');
+    act(() => root?.unmount());
+
+    const angleDone: MeasureOverlayModelUi = {
+      kind: 'angle',
+      live: false,
+      line1Px: { x1: 100, y1: 200, x2: 260, y2: 200 },
+      line2Px: { x1: 100, y1: 200, x2: 200, y2: 100 },
+      apexPx: { x: 100, y: 200 },
+      arcPath: 'M 128 200 A 28 28 0 0 0 119.8 180.2',
+      labelAtPx: { x: 142, y: 182 },
+      readout: { acuteText: '45.0°', obtuseText: '135.0°', parallel: false },
+    };
+    const elAngle = render(angleDone);
+    expect(elAngle.getElementsByClassName('measure-arc')).toHaveLength(1);
+    expect(findByTestId(elAngle, 'measure-label-angle')?.textContent).toBe('45.0°');
+    const anglePill = findByTestId(elAngle, 'measure-readout')?.textContent ?? '';
+    expect(anglePill).toContain('Measure · angle');
+    expect(anglePill).toContain('45.0°');
+    expect(anglePill).toContain('135.0°');
   });
 });

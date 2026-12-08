@@ -596,6 +596,7 @@ describe('App shell, storage recovery, and update prompt', () => {
       'popup-input-startX',
       'popup-input-startY',
       'popup-option-type-2-point-corner',
+      'popup-option-type-center',
       'tool-popup-cancel',
       'tool-popup-apply',
       'popup-field-width',
@@ -606,6 +607,7 @@ describe('App shell, storage recovery, and update prompt', () => {
     for (const prevId of [
       'tool-popup-apply',
       'tool-popup-cancel',
+      'popup-option-type-center',
       'popup-option-type-2-point-corner',
       'popup-field-startY',
     ]) {

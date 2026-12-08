@@ -23,7 +23,7 @@ import {
   buildCirclePreview,
   createInitialCircleState,
   hasPendingCircleWork,
-  resolveCircleDiameterMm,
+  resolveCircleGeometry,
   resolveCircleRimMm,
   type CircleSessionState,
 } from './state';
@@ -32,20 +32,24 @@ export { CIRCLE_TOOL_ID } from '../manifest';
 
 function buildCircleApplyCommands(ctx: ToolContext, state: CircleSessionState): readonly Command[] {
   const sketchId = ctx.getDocument().activeSketchId;
-  const diameterMm = resolveCircleDiameterMm(state, null);
-  if (sketchId === null || !state.centerMm || diameterMm === null || diameterMm <= 1e-6) {
+  const resolved = resolveCircleGeometry(state, null);
+  if (sketchId === null || !resolved || resolved.diameterMm <= 1e-6) {
     return [];
   }
+  const { centerMm, diameterMm } = resolved;
 
   const commands: Command[] = [];
-  const centerId = state.centerExistingPointId ?? ctx.nextId();
-  if (!state.centerExistingPointId) {
+  const centerId =
+    state.circleType === 'center-diameter' && state.centerExistingPointId
+      ? state.centerExistingPointId
+      : ctx.nextId();
+  if (state.circleType !== 'center-diameter' || !state.centerExistingPointId) {
     commands.push(
       addSketchEntityCommand(sketchId, {
         id: centerId,
         kind: 'point',
-        xMm: state.centerMm.x,
-        yMm: state.centerMm.y,
+        xMm: centerMm.x,
+        yMm: centerMm.y,
         construction: false,
       }),
     );
@@ -67,36 +71,82 @@ function buildCircleApplyCommands(ctx: ToolContext, state: CircleSessionState): 
       addSketchDimensionCommand(
         sketchId,
         buildLockedDimension(ctx.nextId(), 'diameter', [circleId], diameterMm, {
-          x: state.centerMm.x,
-          y: state.centerMm.y - diameterMm / 2 - 6,
+          x: centerMm.x,
+          y: centerMm.y - diameterMm / 2 - 6,
         }),
       ),
     );
   }
   const sketch = getActiveSketch(ctx);
-  if (state.centerSnap?.kind === 'center' && state.centerSnap.targetId) {
-    const target = sketch?.entities[state.centerSnap.targetId];
-    if (target && (target.kind === 'circle' || target.kind === 'arc')) {
+  if (state.circleType === 'center-diameter') {
+    if (state.centerSnap?.kind === 'center' && state.centerSnap.targetId) {
+      const target = sketch?.entities[state.centerSnap.targetId];
+      if (target && (target.kind === 'circle' || target.kind === 'arc')) {
+        commands.push(
+          addSketchConstraintCommand(sketchId, {
+            id: ctx.nextId(),
+            kind: 'concentric',
+            entityIds: [circleId, target.id],
+          }),
+        );
+      }
+    } else if (!state.centerExistingPointId && state.centerSnap) {
       commands.push(
-        addSketchConstraintCommand(sketchId, {
-          id: ctx.nextId(),
-          kind: 'concentric',
-          entityIds: [circleId, target.id],
+        ...buildPointSnapAutoConstraints({
+          sketchId,
+          sketch,
+          pointId: centerId,
+          snap: state.centerSnap,
+          nextId: ctx.nextId,
         }),
       );
     }
-  } else if (!state.centerExistingPointId && state.centerSnap) {
-    commands.push(
-      ...buildPointSnapAutoConstraints({
-        sketchId,
-        sketch,
-        pointId: centerId,
-        snap: state.centerSnap,
-        nextId: ctx.nextId,
-      }),
-    );
   }
   return commands;
+}
+
+function commitCirclePoint(
+  ctx: ToolContext,
+  point: Point2D,
+  sessionUndo: ReturnType<typeof createSessionUndoStack<CircleSessionState>>,
+  setView: (next: { readonly snap?: SnapResult | null | undefined }) => void,
+): void {
+  const state = sessionUndo.getState();
+  const hit = projectAndSnap(ctx, point);
+  if (!hit) return;
+  setView({ snap: hit.snap });
+  if (state.circleType !== 'center-diameter') {
+    const limit = state.circleType === '2-point' ? 2 : 3;
+    sessionUndo.push(
+      `Place circle point ${String(Math.min(state.rimPointsMm.length + 1, limit))}`,
+      (draft) => {
+        if (draft.rimPointsMm.length < limit) {
+          draft.rimPointsMm = [...draft.rimPointsMm, hit.pointMm];
+        } else {
+          const next = [...draft.rimPointsMm];
+          next[limit - 1] = hit.pointMm;
+          draft.rimPointsMm = next;
+        }
+      },
+    );
+    return;
+  }
+  const existingId = hit.snap.kind === 'point' ? hit.snap.targetId : undefined;
+  if (!state.centerMm) {
+    sessionUndo.push('Place circle center', (draft) => {
+      draft.centerMm = hit.pointMm;
+      draft.centerExistingPointId = existingId;
+      draft.centerSnap = hit.snap;
+    });
+  } else {
+    const nextRim =
+      state.typedDiameterMm !== null
+        ? resolveCircleRimMm(state.centerMm, state.typedDiameterMm, hit.pointMm)
+        : hit.pointMm;
+    sessionUndo.push('Set circle rim', (draft) => {
+      draft.rimMm = nextRim;
+    });
+  }
 }
 
 function handleCircleToolInput(
@@ -110,52 +160,37 @@ function handleCircleToolInput(
   }) => void,
 ): void {
   const state = sessionUndo.getState();
-  const commitPoint = (point: Point2D): void => {
-    const hit = projectAndSnap(ctx, point);
-    if (!hit) {
-      return;
-    }
-    setView({ snap: hit.snap });
-    const existingId = hit.snap.kind === 'point' ? hit.snap.targetId : undefined;
-    if (!state.centerMm) {
-      sessionUndo.push('Place circle center', (draft) => {
-        draft.centerMm = hit.pointMm;
-        draft.centerExistingPointId = existingId;
-        draft.centerSnap = hit.snap;
-      });
-    } else {
-      const nextRim =
-        state.typedDiameterMm !== null
-          ? resolveCircleRimMm(state.centerMm, state.typedDiameterMm, hit.pointMm)
-          : hit.pointMm;
-      sessionUndo.push('Set circle rim', (draft) => {
-        draft.rimMm = nextRim;
-      });
-    }
-  };
 
   if (event.kind === 'hover') {
     const hit = projectAndSnap(ctx, event.position);
-    const trackingRim = state.centerMm !== null && state.rimMm === null;
+    const tracking =
+      state.circleType === 'center-diameter'
+        ? state.centerMm !== null && state.rimMm === null
+        : state.rimPointsMm.length > 0 &&
+          state.rimPointsMm.length < (state.circleType === '2-point' ? 2 : 3);
     setView({
       snap: hit?.snap ?? null,
-      live: trackingRim ? (hit?.pointMm ?? null) : undefined,
-      hover: trackingRim ? null : (hit?.pointMm ?? null),
+      live: tracking ? (hit?.pointMm ?? null) : undefined,
+      hover: tracking ? null : (hit?.pointMm ?? null),
     });
   } else if (event.kind === 'hoverEnd') {
     setView({ hover: null });
   } else if (event.kind === 'tap') {
     setView({ hover: null, live: null });
-    commitPoint(event.position);
+    commitCirclePoint(ctx, event.position, sessionUndo, setView);
   } else if (event.kind === 'dragStart') {
     const hit = projectAndSnap(ctx, event.position);
     setView({ snap: hit?.snap ?? null });
-    if (!state.centerMm && hit) {
+    if (state.circleType === 'center-diameter' && !state.centerMm && hit) {
       const existingId = hit.snap.kind === 'point' ? hit.snap.targetId : undefined;
       sessionUndo.push('Place circle center', (draft) => {
         draft.centerMm = hit.pointMm;
         draft.centerExistingPointId = existingId;
         draft.centerSnap = hit.snap;
+      });
+    } else if (state.circleType !== 'center-diameter' && state.rimPointsMm.length === 0 && hit) {
+      sessionUndo.push('Place circle point 1', (draft) => {
+        draft.rimPointsMm = [hit.pointMm];
       });
     }
   } else if (event.kind === 'dragMove') {
@@ -163,7 +198,7 @@ function handleCircleToolInput(
     setView({ snap: hit?.snap ?? null, live: hit?.pointMm ?? null });
   } else if (event.kind === 'dragEnd') {
     setView({ live: null });
-    commitPoint(event.position);
+    commitCirclePoint(ctx, event.position, sessionUndo, setView);
   } else if (event.kind === 'dragCancel') {
     setView({ live: null });
   }
@@ -198,6 +233,14 @@ function createCircleSession(ctx: ToolContext): ToolSession {
         sessionUndo.push(`Set ${key}`, () =>
           applyTypedCircleCenter(sessionUndo.getState(), key === 'centerX' ? 'x' : 'y', value),
         );
+      } else if (
+        key === 'type' &&
+        (value === 'center-diameter' || value === '2-point' || value === '3-point')
+      ) {
+        const cur = sessionUndo.getState();
+        if (cur.circleType !== value) {
+          sessionUndo.push(`Set circle type (${value})`, () => createInitialCircleState(value));
+        }
       }
     },
     unlockParam: (key: string) => {

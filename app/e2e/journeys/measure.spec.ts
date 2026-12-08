@@ -204,4 +204,37 @@ test.describe('Part-mode edge length and face area Measure', () => {
     });
     await expect(page.getByTestId('measure-readout')).toContainText('Perimeter 200.00 mm');
   });
+
+  test('desktop: measures line-to-line angle in Sketch mode (measure-05-angle)', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse journey.');
+    await gotoApp(page);
+    const harness = createHarnessClient(page);
+    const driver = await createInputDriver(page, testInfo);
+    try {
+      await harness.reset({ deterministicIds: true, withActiveSketch: true });
+      await page.getByTestId('rail-tool-sketch.line').click();
+      await driver.tap({ dx: 0, dy: 0 });
+      await driver.tap({ dx: 120, dy: 0 });
+      await page.getByTestId('tool-popup-apply').click();
+      await driver.tap({ dx: 0, dy: 0 });
+      await driver.tap({ dx: 80, dy: -80 });
+      await page.getByTestId('tool-popup-apply').click();
+      await page.keyboard.press('Escape');
+
+      await page.keyboard.press('m');
+      await driver.tap({ dx: 60, dy: 0 });
+      await expect(page.getByTestId('measure-readout')).toContainText('Click second line');
+      await driver.tap({ dx: 40, dy: -40 });
+      await expect(page.getByTestId('measure-readout')).toContainText('Angle 45.0°');
+      await expect(page.getByTestId('measure-readout')).toContainText('Supp. 135.0°');
+      await expect(page.getByTestId('measure-label-angle')).toContainText('45.0°');
+
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('measure-overlay')).toHaveCount(0);
+    } finally {
+      await driver.dispose();
+    }
+  });
 });

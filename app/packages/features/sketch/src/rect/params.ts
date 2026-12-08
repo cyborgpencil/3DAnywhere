@@ -10,6 +10,11 @@ export const RECT_PARAMS: ParamSchema = [
     label: 'Type',
     kind: 'enum',
     defaultValue: '2-point-corner',
-    options: [{ value: '2-point-corner', label: '2-point corner' }],
+    options: [
+      { value: '2-point-corner', label: '2-point corner' },
+      { value: 'center', label: 'Center' },
+    ],
   },
 ];
+
+export type RectTypeOption = '2-point-corner' | 'center';

@@ -10,14 +10,19 @@ import type {
   Vec2Mm,
 } from '@3da/core';
 import {
+  applyCenterRectangleTypedSize,
   applyRectangleTypedSize,
+  computeCenterRectangleCorners,
   computeRectangleCorners,
   midpointMm,
   roundCoordMm,
+  type RectangleCorners,
 } from '@3da/sketch';
 import { formatDimValue } from '../shared/helpers';
+import type { RectTypeOption } from './params';
 
 export type RectSessionState = {
+  readonly rectType: RectTypeOption;
   readonly startMm: Vec2Mm | null;
   readonly startExistingPointId?: NodeId | undefined;
   readonly startSnap?: SnapResult | undefined;
@@ -29,6 +34,7 @@ export type RectSessionState = {
 
 export function createInitialRectState(): RectSessionState {
   return {
+    rectType: '2-point-corner',
     startMm: null,
     endMm: null,
     typedWidthMm: null,
@@ -50,7 +56,19 @@ export function resolveRectOppositeCorner(
   if (state.typedWidthMm === null && state.typedHeightMm === null) {
     return baseEnd;
   }
-  return applyRectangleTypedSize(state.startMm, baseEnd, state.typedWidthMm, state.typedHeightMm);
+  return state.rectType === 'center'
+    ? applyCenterRectangleTypedSize(state.startMm, baseEnd, state.typedWidthMm, state.typedHeightMm)
+    : applyRectangleTypedSize(state.startMm, baseEnd, state.typedWidthMm, state.typedHeightMm);
+}
+
+export function computeRectGeometry(
+  rectType: RectTypeOption,
+  startMm: Vec2Mm,
+  endMm: Vec2Mm,
+): RectangleCorners {
+  return rectType === 'center'
+    ? computeCenterRectangleCorners(startMm, endMm)
+    : computeRectangleCorners(startMm, endMm);
 }
 
 export function applyTypedRectSize(
@@ -61,7 +79,10 @@ export function applyTypedRectSize(
   const startMm = state.startMm ?? { x: 0, y: 0 };
   const nextTypedW = axis === 'width' ? Math.abs(valueMm) : state.typedWidthMm;
   const nextTypedH = axis === 'height' ? Math.abs(valueMm) : state.typedHeightMm;
-  const nextEnd = applyRectangleTypedSize(startMm, state.endMm, nextTypedW, nextTypedH);
+  const nextEnd =
+    state.rectType === 'center'
+      ? applyCenterRectangleTypedSize(startMm, state.endMm, nextTypedW, nextTypedH)
+      : applyRectangleTypedSize(startMm, state.endMm, nextTypedW, nextTypedH);
   return {
     ...state,
     startMm,
@@ -79,10 +100,17 @@ export function applyTypedRectStart(
 ): RectSessionState {
   const prev = state.startMm ?? { x: 0, y: 0 };
   const nextStart = axis === 'x' ? { x: valueMm, y: prev.y } : { x: prev.x, y: valueMm };
-  const nextEnd =
-    state.typedWidthMm !== null || state.typedHeightMm !== null
-      ? applyRectangleTypedSize(nextStart, state.endMm, state.typedWidthMm, state.typedHeightMm)
-      : state.endMm;
+  const hasTyped = state.typedWidthMm !== null || state.typedHeightMm !== null;
+  const nextEnd = hasTyped
+    ? state.rectType === 'center'
+      ? applyCenterRectangleTypedSize(
+          nextStart,
+          state.endMm,
+          state.typedWidthMm,
+          state.typedHeightMm,
+        )
+      : applyRectangleTypedSize(nextStart, state.endMm, state.typedWidthMm, state.typedHeightMm)
+    : state.endMm;
   return {
     ...state,
     startMm: nextStart,
@@ -96,16 +124,16 @@ export function buildRectParamValues(
   liveEndMm: Vec2Mm | null,
 ): Readonly<Record<string, ParamFieldState>> {
   const opp = resolveRectOppositeCorner(state, liveEndMm);
-  const w =
-    state.startMm && opp ? roundCoordMm(Math.abs(opp.x - state.startMm.x)) : state.typedWidthMm;
-  const h =
-    state.startMm && opp ? roundCoordMm(Math.abs(opp.y - state.startMm.y)) : state.typedHeightMm;
+  const geom =
+    state.startMm && opp ? computeRectGeometry(state.rectType, state.startMm, opp) : null;
+  const w = geom ? roundCoordMm(geom.widthMm) : state.typedWidthMm;
+  const h = geom ? roundCoordMm(geom.heightMm) : state.typedHeightMm;
   return {
     width: { value: w, locked: state.typedWidthMm !== null },
     height: { value: h, locked: state.typedHeightMm !== null },
     startX: { value: state.startMm ? state.startMm.x : null, locked: false },
     startY: { value: state.startMm ? state.startMm.y : null, locked: false },
-    type: { value: '2-point-corner', locked: false },
+    type: { value: state.rectType, locked: false },
   };
 }
 
@@ -134,7 +162,7 @@ export function buildRectPreview(
       snap: lastSnap ?? undefined,
     };
   }
-  const { corners, widthMm, heightMm } = computeRectangleCorners(state.startMm, opp);
+  const { corners, widthMm, heightMm } = computeRectGeometry(state.rectType, state.startMm, opp);
   const isCommittedEnd = state.endMm !== null && liveEndMm === null;
   const points: PreviewPoint[] = isCommittedEnd
     ? corners.map((c, idx) => ({
@@ -146,12 +174,18 @@ export function buildRectPreview(
         { id: 'rect-corner-0', positionMm: corners[0], style: 'active' },
         { id: 'rect-corner-2', positionMm: corners[2], style: 'snap' },
       ];
+  if (state.rectType === 'center') {
+    points.push({ id: 'rect-center', positionMm: state.startMm, style: 'active' });
+  }
   const segments: PreviewSegment[] = [
     { startMm: corners[0], endMm: corners[1], dashed: !isCommittedEnd },
     { startMm: corners[1], endMm: corners[2], dashed: !isCommittedEnd },
     { startMm: corners[2], endMm: corners[3], dashed: !isCommittedEnd },
     { startMm: corners[3], endMm: corners[0], dashed: !isCommittedEnd },
   ];
+  if (state.rectType === 'center' && !isCommittedEnd) {
+    segments.push({ startMm: state.startMm, endMm: opp, dashed: true });
+  }
   const dimensions: PreviewDimension[] = [
     {
       label: 'W',

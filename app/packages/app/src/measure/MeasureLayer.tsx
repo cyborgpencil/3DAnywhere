@@ -6,8 +6,8 @@ import type { AppRuntime } from '../runtime';
 import type { PlaneFrame } from '../../../features/view-cube/src/index';
 import { projectSketchToCanvas } from '../sketchProjection';
 import { getLoadedWorldView, subscribeWorldViewLoaded } from '../world/worldViewLoader';
-import { buildMeasureElementOverlayModel } from './measureElements';
-import { buildMeasureOverlay, type MeasureView } from './measureGeometry';
+import { buildPartMeasureOverlayModel } from './measureElements';
+import { buildSketchMeasureOverlay, type MeasureView } from './measureGeometry';
 import type { PartMeasureSnapshot, PartMeasureStore } from './useMeasureElements';
 
 export type MeasureLayerProps = {
@@ -44,7 +44,7 @@ export function MeasureLayer(props: MeasureLayerProps): ReactElement | null {
   const worldView = useSyncExternalStore(subscribeWorldViewLoaded, getLoadedWorldView);
 
   if (props.view) {
-    const model = buildMeasureOverlay(
+    const model = buildSketchMeasureOverlay(
       props.view,
       counts.lastHoverMm,
       (p) => projectSketchToCanvas(p, props.viewport, props.camera, props.frame),
@@ -54,7 +54,7 @@ export function MeasureLayer(props: MeasureLayerProps): ReactElement | null {
   }
 
   if (props.partStore && props.solids && worldView) {
-    const elementModel = buildMeasureElementOverlayModel({
+    const elementModel = buildPartMeasureOverlayModel({
       solids: props.solids,
       hovered: partSnap.hovered,
       measured: partSnap.measured,

@@ -39,7 +39,23 @@ export type MeasureElementOverlayModelUi = {
   readonly readout: MeasureElementReadoutUi | null;
 };
 
-export type MeasureOverlayModelUi = MeasurePointOverlayModelUi | MeasureElementOverlayModelUi;
+export type MeasureAngleOverlayModelUi = {
+  readonly kind: 'angle';
+  readonly live: boolean;
+  readonly line1Px: MeasureSegmentPx;
+  readonly line2Px: MeasureSegmentPx | null;
+  readonly apexPx: Point2D | null;
+  readonly arcPath: string | null;
+  readonly labelAtPx: Point2D | null;
+  readonly readout: {
+    readonly acuteText: string;
+    readonly obtuseText: string;
+    readonly parallel: boolean;
+  } | null;
+};
+
+export type MeasureOverlayModelUi =
+  MeasurePointOverlayModelUi | MeasureElementOverlayModelUi | MeasureAngleOverlayModelUi;
 
 const ARC_R = 30;
 const MIN_LEG_PX = 14;
@@ -89,6 +105,57 @@ function Legs(props: { readonly m: MeasurePointOverlayModelUi }): ReactElement |
 
 function isElementModel(model: MeasureOverlayModelUi): model is MeasureElementOverlayModelUi {
   return model.kind === 'edge' || model.kind === 'face';
+}
+
+function AngleMeasureOverlay(props: { readonly m: MeasureAngleOverlayModelUi }): ReactElement {
+  const { m } = props;
+  return (
+    <div className="measure-layer" data-testid="measure-overlay" data-live={m.live}>
+      <svg className="measure-svg" aria-hidden="true">
+        <line
+          className="measure-edge-line"
+          x1={m.line1Px.x1}
+          y1={m.line1Px.y1}
+          x2={m.line1Px.x2}
+          y2={m.line1Px.y2}
+        />
+        {m.line2Px ? (
+          <line
+            className="measure-edge-line"
+            x1={m.line2Px.x1}
+            y1={m.line2Px.y1}
+            x2={m.line2Px.x2}
+            y2={m.line2Px.y2}
+          />
+        ) : null}
+        {m.arcPath ? <path className="measure-arc" d={m.arcPath} /> : null}
+        {m.apexPx ? (
+          <circle className="measure-node" cx={m.apexPx.x} cy={m.apexPx.y} r={4.5} />
+        ) : null}
+      </svg>
+      {m.labelAtPx && m.readout ? (
+        <Label at={m.labelAtPx} text={m.readout.acuteText} testId="measure-label-angle" />
+      ) : null}
+      <div className="measure-pill" data-testid="measure-readout" role="status">
+        <span className="measure-pill__k">Measure · angle</span>
+        {m.readout ? (
+          <>
+            <span>
+              Angle <b>{m.readout.acuteText}</b>
+            </span>
+            {!m.readout.parallel ? (
+              <span>Supp. {m.readout.obtuseText}</span>
+            ) : (
+              <span>Parallel</span>
+            )}
+            <span className="measure-pill__k">Esc clears</span>
+          </>
+        ) : (
+          <span>Click second line</span>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function renderElementReadout(readout: MeasureElementReadoutUi | null): ReactElement | null {
@@ -167,6 +234,9 @@ function ElementMeasureOverlay(props: { readonly m: MeasureElementOverlayModelUi
  * Not part of the sketch or model and never saved.
  */
 export function MeasureOverlay(props: { readonly model: MeasureOverlayModelUi }): ReactElement {
+  if (props.model.kind === 'angle') {
+    return <AngleMeasureOverlay m={props.model} />;
+  }
   if (isElementModel(props.model)) {
     return <ElementMeasureOverlay m={props.model} />;
   }

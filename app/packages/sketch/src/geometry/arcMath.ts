@@ -163,3 +163,170 @@ export function sampleArcPoints(arc: ThreePointArcGeometry, segments = 16): read
   }
   return points;
 }
+
+export type ThreePointCircleGeometry = {
+  readonly centerMm: Vec2Mm;
+  readonly diameterMm: number;
+};
+
+/** Computes exact circumcircle through 3 non-collinear points; returns null if collinear/coincident. */
+export function computeThreePointCircle(
+  a: Vec2Mm,
+  b: Vec2Mm,
+  c: Vec2Mm,
+): ThreePointCircleGeometry | null {
+  const center = solveCircleCenter(a, b, c);
+  if (!center) {
+    return null;
+  }
+  const radius = distanceMm(center, a);
+  if (radius <= COLLINEAR_EPS) {
+    return null;
+  }
+  return {
+    centerMm: { x: roundCoordMm(center.x), y: roundCoordMm(center.y) },
+    diameterMm: roundCoordMm(radius * 2),
+  };
+}
+
+export type DerivedArcPoints = {
+  readonly startMm: Vec2Mm;
+  readonly endMm: Vec2Mm;
+  readonly midMm: Vec2Mm;
+  readonly centerMm: Vec2Mm;
+  readonly radiusMm: number;
+  readonly sweepDeg: number;
+  readonly ccw: boolean;
+};
+
+/** Computes a center-point arc's end (on circle) and midpoint from center, start, and pointer. */
+export function computeCenterArcFromPoints(
+  centerMm: Vec2Mm,
+  startMm: Vec2Mm,
+  endHintMm: Vec2Mm,
+  ccw = true,
+): DerivedArcPoints | null {
+  const radiusMm = distanceMm(centerMm, startMm);
+  if (radiusMm <= COLLINEAR_EPS) {
+    return null;
+  }
+  const aStart = Math.atan2(startMm.y - centerMm.y, startMm.x - centerMm.x);
+  const aHint = Math.atan2(endHintMm.y - centerMm.y, endHintMm.x - centerMm.x);
+  const relCcw = normalizePositiveAngleRad(aHint - aStart);
+  const sweepRad = ccw ? relCcw : Math.PI * 2 - relCcw;
+  if (sweepRad <= 1e-4 || sweepRad >= Math.PI * 2 - 1e-4) {
+    return null;
+  }
+  const signedSweep = ccw ? sweepRad : -sweepRad;
+  const endAngle = aStart + signedSweep;
+  const midAngle = aStart + signedSweep / 2;
+  return {
+    startMm,
+    endMm: {
+      x: roundCoordMm(centerMm.x + radiusMm * Math.cos(endAngle)),
+      y: roundCoordMm(centerMm.y + radiusMm * Math.sin(endAngle)),
+    },
+    midMm: {
+      x: roundCoordMm(centerMm.x + radiusMm * Math.cos(midAngle)),
+      y: roundCoordMm(centerMm.y + radiusMm * Math.sin(midAngle)),
+    },
+    centerMm,
+    radiusMm: roundCoordMm(radiusMm),
+    sweepDeg: roundCoordMm(toDegrees(sweepRad)),
+    ccw,
+  };
+}
+
+/** Computes a center-point arc from center, start, and explicit sweep angle (degrees). */
+export function computeCenterArcFromSweep(
+  centerMm: Vec2Mm,
+  startMm: Vec2Mm,
+  sweepDeg: number,
+  ccw = true,
+): DerivedArcPoints | null {
+  const radiusMm = distanceMm(centerMm, startMm);
+  if (radiusMm <= COLLINEAR_EPS) {
+    return null;
+  }
+  const clamped = Math.max(1, Math.min(359, Math.abs(sweepDeg)));
+  const sweepRad = (clamped * Math.PI) / 180;
+  const signedSweep = ccw ? sweepRad : -sweepRad;
+  const aStart = Math.atan2(startMm.y - centerMm.y, startMm.x - centerMm.x);
+  const endAngle = aStart + signedSweep;
+  const midAngle = aStart + signedSweep / 2;
+  return {
+    startMm,
+    endMm: {
+      x: roundCoordMm(centerMm.x + radiusMm * Math.cos(endAngle)),
+      y: roundCoordMm(centerMm.y + radiusMm * Math.sin(endAngle)),
+    },
+    midMm: {
+      x: roundCoordMm(centerMm.x + radiusMm * Math.cos(midAngle)),
+      y: roundCoordMm(centerMm.y + radiusMm * Math.sin(midAngle)),
+    },
+    centerMm,
+    radiusMm: roundCoordMm(radiusMm),
+    sweepDeg: roundCoordMm(clamped),
+    ccw,
+  };
+}
+
+/**
+ * Computes the unique circular arc starting at `startMm` tangent to `tangentDir` and ending at
+ * `endMm`. Returns null when endpoints coincide or `endMm` is collinear with `tangentDir`.
+ */
+export function computeTangentArcFromVector(
+  startMm: Vec2Mm,
+  tangentDir: Vec2Mm,
+  endMm: Vec2Mm,
+): DerivedArcPoints | null {
+  const tLen = Math.hypot(tangentDir.x, tangentDir.y);
+  if (tLen <= COLLINEAR_EPS) {
+    return null;
+  }
+  const tx = tangentDir.x / tLen;
+  const ty = tangentDir.y / tLen;
+  const nx = -ty;
+  const ny = tx;
+  const dx = endMm.x - startMm.x;
+  const dy = endMm.y - startMm.y;
+  const chordSq = dx * dx + dy * dy;
+  if (chordSq <= COLLINEAR_EPS) {
+    return null;
+  }
+  const denom = 2 * (dx * nx + dy * ny);
+  if (Math.abs(denom) <= 1e-7) {
+    return null;
+  }
+  const signedRadius = chordSq / denom;
+  const radiusMm = Math.abs(signedRadius);
+  if (radiusMm <= COLLINEAR_EPS || !Number.isFinite(radiusMm)) {
+    return null;
+  }
+  const centerMm: Vec2Mm = {
+    x: roundCoordMm(startMm.x + signedRadius * nx),
+    y: roundCoordMm(startMm.y + signedRadius * ny),
+  };
+  const ccw = signedRadius > 0;
+  const aStart = Math.atan2(startMm.y - centerMm.y, startMm.x - centerMm.x);
+  const aEnd = Math.atan2(endMm.y - centerMm.y, endMm.x - centerMm.x);
+  const sweepRad = ccw
+    ? normalizePositiveAngleRad(aEnd - aStart)
+    : normalizePositiveAngleRad(aStart - aEnd);
+  if (sweepRad <= 1e-4 || sweepRad >= Math.PI * 2 - 1e-4) {
+    return null;
+  }
+  const midAngle = aStart + (ccw ? sweepRad / 2 : -sweepRad / 2);
+  return {
+    startMm,
+    endMm,
+    midMm: {
+      x: roundCoordMm(centerMm.x + radiusMm * Math.cos(midAngle)),
+      y: roundCoordMm(centerMm.y + radiusMm * Math.sin(midAngle)),
+    },
+    centerMm,
+    radiusMm: roundCoordMm(radiusMm),
+    sweepDeg: roundCoordMm(toDegrees(sweepRad)),
+    ccw,
+  };
+}

@@ -19,7 +19,11 @@ export type SelectLayerOptions = {
   readonly measureActive?: boolean | undefined;
   readonly onMeasureHover?: ((hit: ModelSelectionRef | null) => void) | undefined;
   readonly onMeasurePick?:
-    | ((hit: ModelSelectionRef | null, point: { readonly x: number; readonly y: number }) => void)
+    | ((
+        hit: ModelSelectionRef | null,
+        point: { readonly x: number; readonly y: number },
+        mode?: ModelSelectMode,
+      ) => void)
     | undefined;
   /** Active Split Face / Body pick mode while the Split panel is open. */
   readonly splitPick?:

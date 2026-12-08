@@ -104,7 +104,11 @@ type ModelSelectChromeProps = {
   readonly measureActive?: boolean | undefined;
   readonly onMeasureHover?: ((hit: ModelSelectionRef | null) => void) | undefined;
   readonly onMeasurePick?:
-    | ((hit: ModelSelectionRef | null, point: { readonly x: number; readonly y: number }) => void)
+    | ((
+        hit: ModelSelectionRef | null,
+        point: { readonly x: number; readonly y: number },
+        mode?: ModelSelectMode,
+      ) => void)
     | undefined;
   readonly newSketchPick?: SelectLayerOptions['newSketchPick'];
 };
@@ -225,6 +229,7 @@ function handleTapPick(
           xray: props.filters.xray,
         }),
         point,
+        mode,
       );
       return;
     }

@@ -14,18 +14,14 @@ import {
   type ToolSession,
   type Vec2Mm,
 } from '@3da/core';
-import {
-  buildPointSnapAutoConstraints,
-  computeRectangleCorners,
-  midpointMm,
-  roundCoordMm,
-} from '@3da/sketch';
+import { buildPointSnapAutoConstraints, midpointMm, roundCoordMm } from '@3da/sketch';
 import { buildLockedDimension, getActiveSketch, projectAndSnap } from '../shared/helpers';
 import {
   applyTypedRectSize,
   applyTypedRectStart,
   buildRectParamValues,
   buildRectPreview,
+  computeRectGeometry,
   createInitialRectState,
   hasPendingRectWork,
   resolveRectOppositeCorner,
@@ -41,9 +37,13 @@ function pushRectPointCommands(
   state: RectSessionState,
   commands: Command[],
 ): void {
-  const reusedEndId = cornerIds[2] === state.endExistingPointId;
+  const reusedEndId =
+    state.rectType === '2-point-corner' && cornerIds[2] === state.endExistingPointId;
   for (let i = 0; i < 4; i += 1) {
-    if ((i === 0 && state.startExistingPointId) || (i === 2 && reusedEndId)) {
+    if (
+      (state.rectType === '2-point-corner' && i === 0 && state.startExistingPointId) ||
+      (i === 2 && reusedEndId)
+    ) {
       continue;
     }
     const c = corners[i];
@@ -116,7 +116,7 @@ function pushRectDimensionsAndConstraints(
     }),
     addSketchConstraintCommand(sketchId, { id: ctx.nextId(), kind: 'vertical', entityIds: [l3Id] }),
   );
-  if (!state.startExistingPointId) {
+  if (state.rectType === '2-point-corner' && !state.startExistingPointId) {
     commands.push(
       ...buildPointSnapAutoConstraints({
         sketchId,
@@ -129,26 +129,71 @@ function pushRectDimensionsAndConstraints(
   }
 }
 
+function pushCenterRectAnchor(
+  ctx: ToolContext,
+  sketchId: string,
+  state: RectSessionState,
+  p0Id: string,
+  p2Id: string,
+  commands: Command[],
+): void {
+  if (!state.startMm) return;
+  const centerId = state.startExistingPointId ?? ctx.nextId();
+  if (!state.startExistingPointId) {
+    commands.push(
+      addSketchEntityCommand(sketchId, {
+        id: centerId,
+        kind: 'point',
+        xMm: state.startMm.x,
+        yMm: state.startMm.y,
+        construction: true,
+      }),
+      ...buildPointSnapAutoConstraints({
+        sketchId,
+        sketch: getActiveSketch(ctx),
+        pointId: centerId,
+        snap: state.startSnap,
+        nextId: ctx.nextId,
+      }),
+    );
+  }
+  commands.push(
+    addSketchConstraintCommand(sketchId, {
+      id: ctx.nextId(),
+      kind: 'symmetric',
+      entityIds: [p0Id, p2Id, centerId],
+    }),
+  );
+}
+
 function buildRectApplyCommands(ctx: ToolContext, state: RectSessionState): readonly Command[] {
   const sketchId = ctx.getDocument().activeSketchId;
   const opp = resolveRectOppositeCorner(state, null);
   if (sketchId === null || !state.startMm || !opp) {
     return [];
   }
-  const { corners, widthMm, heightMm } = computeRectangleCorners(state.startMm, opp);
+  const { corners, widthMm, heightMm } = computeRectGeometry(state.rectType, state.startMm, opp);
   if (widthMm <= 1e-6 || heightMm <= 1e-6) {
     return [];
   }
 
   const commands: Command[] = [];
-  const p0Id = state.startExistingPointId ?? ctx.nextId();
+  const isCenter = state.rectType === 'center';
+  const p0Id = !isCenter && state.startExistingPointId ? state.startExistingPointId : ctx.nextId();
   const p1Id = ctx.nextId();
   const p2Id =
-    state.typedWidthMm === null && state.typedHeightMm === null && state.endExistingPointId
+    !isCenter &&
+    state.typedWidthMm === null &&
+    state.typedHeightMm === null &&
+    state.endExistingPointId
       ? state.endExistingPointId
       : ctx.nextId();
   const p3Id = ctx.nextId();
   pushRectPointCommands(sketchId, corners, [p0Id, p1Id, p2Id, p3Id], state, commands);
+
+  if (isCenter) {
+    pushCenterRectAnchor(ctx, sketchId, state, p0Id, p2Id, commands);
+  }
 
   const l0Id = ctx.nextId();
   const l1Id = ctx.nextId();
@@ -283,6 +328,14 @@ function createRectSession(ctx: ToolContext): ToolSession {
         sessionUndo.push(`Set rectangle ${key}`, () =>
           applyTypedRectStart(sessionUndo.getState(), key === 'startX' ? 'x' : 'y', value),
         );
+      } else if (key === 'type' && (value === '2-point-corner' || value === 'center')) {
+        const cur = sessionUndo.getState();
+        if (cur.rectType !== value) {
+          sessionUndo.push(`Set rectangle type (${value})`, () => ({
+            ...createInitialRectState(),
+            rectType: value,
+          }));
+        }
       }
     },
     unlockParam: (key: string) => {

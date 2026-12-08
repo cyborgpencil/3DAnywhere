@@ -303,6 +303,7 @@ export {
 } from './files';
 export {
   MeasureOverlay,
+  type MeasureAngleOverlayModelUi,
   type MeasureElementOverlayModelUi,
   type MeasureElementReadoutUi,
   type MeasureOverlayModelUi,

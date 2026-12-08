@@ -57,7 +57,9 @@ export {
 } from './solver/planegcsSpike';
 
 export {
+  applyCenterRectangleTypedSize,
   applyRectangleTypedSize,
+  computeCenterRectangleCorners,
   computeLineEndpointFromPolar,
   computeLineMetrics,
   computeRectangleCorners,
@@ -71,9 +73,15 @@ export {
 export {
   computeArcThroughPointFromRadius,
   computeArcThroughPointFromSweep,
+  computeCenterArcFromPoints,
+  computeCenterArcFromSweep,
+  computeTangentArcFromVector,
   computeThreePointArc,
+  computeThreePointCircle,
   sampleArcPoints,
+  type DerivedArcPoints,
   type ThreePointArcGeometry,
+  type ThreePointCircleGeometry,
 } from './geometry/arcMath';
 
 export {

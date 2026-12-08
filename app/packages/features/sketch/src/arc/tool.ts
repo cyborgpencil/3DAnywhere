@@ -1,5 +1,6 @@
 import { ARC_TOOL_DESCRIPTOR } from '../manifest';
 import {
+  addSketchConstraintCommand,
   addSketchDimensionCommand,
   addSketchEntityCommand,
   createSessionUndoStack,
@@ -14,7 +15,12 @@ import {
   type ToolSession,
   type Vec2Mm,
 } from '@3da/core';
-import { buildArcTangentAutoConstraints, computeThreePointArc, distanceMm } from '@3da/sketch';
+import {
+  buildArcTangentAutoConstraints,
+  computeCenterArcFromPoints,
+  computeThreePointArc,
+  distanceMm,
+} from '@3da/sketch';
 import { buildLockedDimension, getActiveSketch, projectAndSnap } from '../shared/helpers';
 import {
   applyTypedArcRadius,
@@ -24,6 +30,8 @@ import {
   buildArcPreview,
   createInitialArcState,
   hasPendingArcWork,
+  resolveArcEndpointsForPreviewOrCommit,
+  resolveOutgoingTangentAtPoint,
   type ArcSessionState,
 } from './state';
 
@@ -53,18 +61,20 @@ function pushArcPoint(
 
 function buildArcApplyCommands(ctx: ToolContext, state: ArcSessionState): readonly Command[] {
   const sketchId = ctx.getDocument().activeSketchId;
-  if (sketchId === null || !state.startMm || !state.endMm || !state.midMm) {
+  const resolved = resolveArcEndpointsForPreviewOrCommit(state, null);
+  if (sketchId === null || !resolved) {
     return [];
   }
-  const geom = computeThreePointArc(state.startMm, state.endMm, state.midMm);
+  const { startMm, endMm, midMm } = resolved;
+  const geom = computeThreePointArc(startMm, endMm, midMm);
   if (geom.isCollinear || geom.radiusMm <= 1e-6) {
     return [];
   }
 
   const commands: Command[] = [];
-  const startId = pushArcPoint(ctx, commands, sketchId, state.startMm, state.startExistingPointId);
-  const endId = pushArcPoint(ctx, commands, sketchId, state.endMm, state.endExistingPointId);
-  const midId = pushArcPoint(ctx, commands, sketchId, state.midMm, undefined);
+  const startId = pushArcPoint(ctx, commands, sketchId, startMm, state.startExistingPointId);
+  const endId = pushArcPoint(ctx, commands, sketchId, endMm, state.endExistingPointId);
+  const midId = pushArcPoint(ctx, commands, sketchId, midMm, undefined);
 
   const arcId = ctx.nextId();
   commands.push(
@@ -78,7 +88,15 @@ function buildArcApplyCommands(ctx: ToolContext, state: ArcSessionState): readon
     }),
   );
 
-  if (state.typedRadiusMm === null && state.typedSweepDeg === null) {
+  if (state.arcType === 'tangent' && state.tangentSourceEntityId) {
+    commands.push(
+      addSketchConstraintCommand(sketchId, {
+        id: ctx.nextId(),
+        kind: 'tangent',
+        entityIds: [arcId, state.tangentSourceEntityId],
+      }),
+    );
+  } else if (state.typedRadiusMm === null && state.typedSweepDeg === null) {
     // Auto tangent when the arc leaves a line end along the line (DESIGN.md §8).
     commands.push(
       ...buildArcTangentAutoConstraints({
@@ -96,7 +114,7 @@ function buildArcApplyCommands(ctx: ToolContext, state: ArcSessionState): readon
     commands.push(
       addSketchDimensionCommand(
         sketchId,
-        buildLockedDimension(ctx.nextId(), 'radius', [arcId], state.typedRadiusMm, state.midMm),
+        buildLockedDimension(ctx.nextId(), 'radius', [arcId], state.typedRadiusMm, midMm),
       ),
     );
   }
@@ -104,11 +122,88 @@ function buildArcApplyCommands(ctx: ToolContext, state: ArcSessionState): readon
     commands.push(
       addSketchDimensionCommand(
         sketchId,
-        buildLockedDimension(ctx.nextId(), 'angle', [arcId], state.typedSweepDeg, state.midMm),
+        buildLockedDimension(ctx.nextId(), 'angle', [arcId], state.typedSweepDeg, midMm),
       ),
     );
   }
   return commands;
+}
+
+function commitArcPoint(
+  ctx: ToolContext,
+  point: Point2D,
+  sessionUndo: ReturnType<typeof createSessionUndoStack<ArcSessionState>>,
+  setView: (next: { readonly snap?: SnapResult | null | undefined }) => void,
+): void {
+  const state = sessionUndo.getState();
+  const hit = projectAndSnap(ctx, point);
+  if (!hit) return;
+  setView({ snap: hit.snap });
+  const existingId = hit.snap.kind === 'point' ? hit.snap.targetId : undefined;
+  if (state.arcType === 'center') {
+    if (!state.centerMm) {
+      sessionUndo.push('Set arc center', (draft) => {
+        draft.centerMm = hit.pointMm;
+      });
+    } else if (!state.startMm) {
+      if (distanceMm(state.centerMm, hit.pointMm) <= 1e-6) return;
+      sessionUndo.push('Set arc start', (draft) => {
+        draft.startMm = hit.pointMm;
+        draft.startExistingPointId = existingId;
+      });
+    } else {
+      const derived = computeCenterArcFromPoints(
+        state.centerMm,
+        state.startMm,
+        hit.pointMm,
+        state.centerCcw,
+      );
+      if (!derived) return;
+      sessionUndo.push('Set arc end', (draft) => {
+        draft.endMm = derived.endMm;
+        draft.midMm = derived.midMm;
+        draft.endExistingPointId = undefined;
+        draft.typedRadiusMm = null;
+        draft.typedSweepDeg = null;
+      });
+    }
+    return;
+  }
+  if (state.arcType === 'tangent') {
+    if (!state.startMm) {
+      const tangent = resolveOutgoingTangentAtPoint(getActiveSketch(ctx), existingId);
+      sessionUndo.push('Set tangent arc start', (draft) => {
+        draft.startMm = hit.pointMm;
+        draft.startExistingPointId = existingId;
+        draft.tangentDirMm = tangent?.dir ?? { x: 1, y: 0 };
+        draft.tangentSourceEntityId = tangent?.entityId;
+      });
+    } else if (distanceMm(state.startMm, hit.pointMm) > 1e-6) {
+      sessionUndo.push('Set tangent arc end', (draft) => {
+        draft.endMm = hit.pointMm;
+        draft.endExistingPointId = existingId;
+      });
+    }
+    return;
+  }
+  if (!state.startMm) {
+    sessionUndo.push('Set arc start', (draft) => {
+      draft.startMm = hit.pointMm;
+      draft.startExistingPointId = existingId;
+    });
+  } else if (!state.endMm) {
+    if (distanceMm(state.startMm, hit.pointMm) <= 1e-6) return;
+    sessionUndo.push('Set arc end', (draft) => {
+      draft.endMm = hit.pointMm;
+      draft.endExistingPointId = existingId;
+    });
+  } else {
+    sessionUndo.push('Bend arc middle node', (draft) => {
+      draft.midMm = hit.pointMm;
+      draft.typedRadiusMm = null;
+      draft.typedSweepDeg = null;
+    });
+  }
 }
 
 function handleArcToolInput(
@@ -122,55 +217,46 @@ function handleArcToolInput(
   }) => void,
 ): void {
   const state = sessionUndo.getState();
-  const commitPoint = (point: Point2D): void => {
-    const hit = projectAndSnap(ctx, point);
-    if (!hit) {
-      return;
-    }
-    setView({ snap: hit.snap });
-    const existingId = hit.snap.kind === 'point' ? hit.snap.targetId : undefined;
-    if (!state.startMm) {
-      sessionUndo.push('Set arc start', (draft) => {
-        draft.startMm = hit.pointMm;
-        draft.startExistingPointId = existingId;
-      });
-    } else if (!state.endMm) {
-      if (distanceMm(state.startMm, hit.pointMm) <= 1e-6) {
-        return;
-      }
-      sessionUndo.push('Set arc end', (draft) => {
-        draft.endMm = hit.pointMm;
-        draft.endExistingPointId = existingId;
-      });
-    } else {
-      sessionUndo.push('Bend arc middle node', (draft) => {
-        draft.midMm = hit.pointMm;
-        draft.typedRadiusMm = null;
-        draft.typedSweepDeg = null;
-      });
-    }
-  };
 
   if (event.kind === 'hover') {
     const hit = projectAndSnap(ctx, event.position);
+    const tracking =
+      state.arcType === 'center'
+        ? state.centerMm !== null && (!state.startMm || !state.endMm)
+        : state.arcType === 'tangent'
+          ? state.startMm !== null && state.endMm === null
+          : state.startMm !== null && (!state.endMm || !state.midMm);
     setView({
       snap: hit?.snap ?? null,
-      live: state.startMm && (!state.endMm || !state.midMm) ? (hit?.pointMm ?? null) : undefined,
-      hover: state.startMm && (!state.endMm || !state.midMm) ? null : (hit?.pointMm ?? null),
+      live: tracking ? (hit?.pointMm ?? null) : undefined,
+      hover: tracking ? null : (hit?.pointMm ?? null),
     });
   } else if (event.kind === 'hoverEnd') {
     setView({ hover: null });
   } else if (event.kind === 'tap') {
     setView({ hover: null, live: null });
-    commitPoint(event.position);
+    commitArcPoint(ctx, event.position, sessionUndo, setView);
   } else if (event.kind === 'dragStart') {
     const hit = projectAndSnap(ctx, event.position);
     setView({ snap: hit?.snap ?? null });
-    if (!state.startMm && hit) {
+    if (state.arcType === '3-point' && !state.startMm && hit) {
       const existingId = hit.snap.kind === 'point' ? hit.snap.targetId : undefined;
       sessionUndo.push('Set arc start', (draft) => {
         draft.startMm = hit.pointMm;
         draft.startExistingPointId = existingId;
+      });
+    } else if (state.arcType === 'tangent' && !state.startMm && hit) {
+      const existingId = hit.snap.kind === 'point' ? hit.snap.targetId : undefined;
+      const tangent = resolveOutgoingTangentAtPoint(getActiveSketch(ctx), existingId);
+      sessionUndo.push('Set tangent arc start', (draft) => {
+        draft.startMm = hit.pointMm;
+        draft.startExistingPointId = existingId;
+        draft.tangentDirMm = tangent?.dir ?? { x: 1, y: 0 };
+        draft.tangentSourceEntityId = tangent?.entityId;
+      });
+    } else if (state.arcType === 'center' && !state.centerMm && hit) {
+      sessionUndo.push('Set arc center', (draft) => {
+        draft.centerMm = hit.pointMm;
       });
     } else if (state.endMm && hit) {
       setView({ live: hit.pointMm });
@@ -180,7 +266,7 @@ function handleArcToolInput(
     setView({ snap: hit?.snap ?? null, live: hit?.pointMm ?? null });
   } else if (event.kind === 'dragEnd') {
     setView({ live: null });
-    commitPoint(event.position);
+    commitArcPoint(ctx, event.position, sessionUndo, setView);
   } else if (event.kind === 'dragCancel') {
     setView({ live: null });
   }
@@ -222,6 +308,14 @@ function createArcSession(ctx: ToolContext): ToolSession {
         sessionUndo.push(`Set ${key}`, () =>
           applyTypedArcStart(sessionUndo.getState(), key === 'startX' ? 'x' : 'y', value),
         );
+      } else if (
+        key === 'type' &&
+        (value === '3-point' || value === 'center' || value === 'tangent')
+      ) {
+        const cur = sessionUndo.getState();
+        if (cur.arcType !== value) {
+          sessionUndo.push(`Set arc type (${value})`, () => createInitialArcState(value));
+        }
       }
     },
     unlockParam: (key: string) => {

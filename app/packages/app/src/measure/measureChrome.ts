@@ -77,8 +77,8 @@ export function withPartMeasureModelUi(
         ...options,
         measureActive: partMeasure.armed,
         onMeasureHover: partMeasure.onHoverHit,
-        onMeasurePick: (hit, pt) => {
-          partMeasure.onPickHit(hit, pt, onPointTap);
+        onMeasurePick: (hit, pt, mode) => {
+          partMeasure.onPickHit(hit, pt, onPointTap, mode);
         },
       }),
   };

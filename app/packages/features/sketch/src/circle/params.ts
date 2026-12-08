@@ -9,6 +9,12 @@ export const CIRCLE_PARAMS: ParamSchema = [
     label: 'Type',
     kind: 'enum',
     defaultValue: 'center-diameter',
-    options: [{ value: 'center-diameter', label: 'Center + diameter' }],
+    options: [
+      { value: 'center-diameter', label: 'Center + diameter' },
+      { value: '2-point', label: '2-point' },
+      { value: '3-point', label: '3-point' },
+    ],
   },
 ];
+
+export type CircleTypeOption = 'center-diameter' | '2-point' | '3-point';
