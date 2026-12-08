@@ -464,6 +464,7 @@ export type {
   CamPostFlavor,
   CamProjectData,
   CamStockBox,
+  CamStockMesh,
   CamStockSetup,
   CamTool,
   CamToolKind,

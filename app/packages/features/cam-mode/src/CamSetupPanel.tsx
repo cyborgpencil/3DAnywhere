@@ -84,6 +84,21 @@ function SetupSelectRows(props: {
         }}
       />
       <div className="dlg-row">
+        <span className="dlg-row__label">WCS Code</span>
+        <select
+          className="cam-sel"
+          data-testid="cam-setup-wcs-code"
+          value={props.setup.wcsCode}
+          onChange={(e) => {
+            props.onChange({ wcsCode: e.target.value as CamStockSetup['wcsCode'] });
+          }}
+        >
+          <option value="G54">G54</option>
+          <option value="G55">G55</option>
+          <option value="G56">G56</option>
+        </select>
+      </div>
+      <div className="dlg-row">
         <span className="dlg-row__label">WCS Origin</span>
         <select
           className="cam-sel"

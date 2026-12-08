@@ -67,6 +67,11 @@ export type CamToolpathSegment = {
   readonly kind: CamToolpathSegmentKind;
 };
 
+export type CamStockMesh = {
+  readonly positions: Float32Array;
+  readonly indices: Uint32Array;
+};
+
 export type CamProjectData = {
   readonly setup: CamStockSetup;
   readonly tools: readonly CamTool[];

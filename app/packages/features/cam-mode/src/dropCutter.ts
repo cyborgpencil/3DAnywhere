@@ -203,7 +203,7 @@ export function dropCutterZAt(
   return bestZ + stockToLeaveMm;
 }
 
-function summarizeSegments(
+export function summarizeCamSegments(
   segments: readonly CamToolpathSegment[],
   feedMmMin: number,
   passCount: number,
@@ -290,7 +290,7 @@ export function generateParallelFinishing(
   if (cursor.pos) {
     segments.push({ start: cursor.pos, end: { ...cursor.pos, z: safeZ }, kind: 'rapid' });
   }
-  return summarizeSegments(segments, input.tool.feedMmMin, rows + 1);
+  return summarizeCamSegments(segments, input.tool.feedMmMin, rows + 1);
 }
 
 function sliceTriangleAtZ(t: DropTriangle, z: number): [Vec3Mm, Vec3Mm] | null {
@@ -352,5 +352,5 @@ export function generateWaterlineFinishing(
   if (cursor.pos) {
     segments.push({ start: cursor.pos, end: { ...cursor.pos, z: safeZ }, kind: 'rapid' });
   }
-  return summarizeSegments(segments, input.tool.feedMmMin, totalSlices);
+  return summarizeCamSegments(segments, input.tool.feedMmMin, totalSlices);
 }

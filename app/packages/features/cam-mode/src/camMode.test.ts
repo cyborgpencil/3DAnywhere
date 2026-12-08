@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CamTool } from '@3da/core';
+import { createDocument, type CamTool, type ComponentNode } from '@3da/core';
 import {
   CAM_FINISHING_JOB_KIND,
   DEFAULT_CAM_SETUP,
@@ -8,11 +8,16 @@ import {
   buildDropTriangles,
   computeBodiesBoundsMm,
   computeStockBox,
+  detectPartHoles,
   dropCutterZAt,
   generateCamGcode,
+  generateContour3d,
+  generateDrillingToolpath,
   generateParallelFinishing,
+  generatePocketRoughing,
   generateWaterlineFinishing,
   runCamFinishingComputeJob,
+  simulateStockRemoval,
 } from './index';
 
 function makeBoxMesh(dx: number, dy: number, dz: number) {
@@ -206,5 +211,133 @@ describe('cam-mode drop-cutter, slicing, post, and compute job', () => {
         },
       ),
     ).rejects.toThrow('Cancelled');
+  });
+
+  it('generates 3D pocket roughing, 3D contour, G81/G83 HoleFeature drilling, and multi-WCS posts', () => {
+    const mesh = makeBoxMesh(14, 14, 6);
+    const stock = computeStockBox(computeBodiesBoundsMm([mesh]), {
+      ...DEFAULT_CAM_SETUP,
+      marginXyMm: 4,
+      marginZTopMm: 2,
+      wcsCode: 'G55',
+      machine: 'linuxcnc',
+    });
+    const flat = DEFAULT_CAM_TOOLS[0] as CamTool;
+    const rough = generatePocketRoughing({
+      meshes: [mesh],
+      stock,
+      tool: flat,
+      stepoverMm: 3,
+      stepdownMm: 2,
+      stockToLeaveMm: 0.3,
+      climb: true,
+      rampLeadIn: true,
+      safeZMm: 5,
+    });
+    expect(rough.passCount).toBeGreaterThanOrEqual(2);
+    expect(rough.segments.length).toBeGreaterThan(6);
+
+    const contour = generateContour3d({
+      meshes: [mesh],
+      stock,
+      tool: flat,
+      stepoverMm: 3,
+      stepdownMm: 3,
+      stockToLeaveMm: 0.2,
+      climb: true,
+      rampLeadIn: false,
+      safeZMm: 5,
+    });
+    expect(contour.segments.length).toBeGreaterThan(6);
+
+    const doc = createDocument({ name: 'DrillDoc' });
+    const cmp = doc.nodes[doc.activeComponentId] as ComponentNode;
+    const withHoles = {
+      ...doc,
+      nodes: {
+        ...doc.nodes,
+        [cmp.id]: {
+          ...cmp,
+          features: [
+            {
+              id: 'hole-feat-1',
+              kind: 'hole' as const,
+              name: 'Hole 1',
+              suppressed: false,
+              face: { kind: 'face' as const, featureId: 'ex-1', role: 'cap:end' as const },
+              pointsMm: [
+                { x: 4, y: 4 },
+                { x: -4, y: -4 },
+              ],
+              holeType: 'simple' as const,
+              diameterMm: 3,
+              depth: 6,
+            },
+          ],
+        },
+      },
+    };
+    const holes = detectPartHoles(withHoles, 8);
+    expect(holes).toHaveLength(2);
+    const drillTool = DEFAULT_CAM_TOOLS[3] as CamTool;
+    const drilled = generateDrillingToolpath({
+      stock,
+      tool: drillTool,
+      holes,
+      peckDepthMm: 2.5,
+      safeZMm: 5,
+    });
+    expect(drilled.cycles).toHaveLength(2);
+    const nc = generateCamGcode({
+      setup: { ...DEFAULT_CAM_SETUP, machine: 'linuxcnc', wcsCode: 'G55' },
+      tool: drillTool,
+      operation: { ...DEFAULT_FINISHING_OP, kind: 'drilling' },
+      stock,
+      segments: drilled.segments,
+      drillCycles: drilled.cycles,
+    });
+    expect(nc).toContain('G64 P0.05');
+    expect(nc).toContain('G55');
+    expect(nc).toContain('G98 G83');
+    expect(nc).toContain('G80');
+  });
+
+  it('simulates 3D heightfield stock removal and flags rapid collisions and gouges', () => {
+    const mesh = makeBoxMesh(20, 20, 8);
+    const stock = computeStockBox(computeBodiesBoundsMm([mesh]), {
+      ...DEFAULT_CAM_SETUP,
+      marginZTopMm: 4,
+    });
+    const flat = DEFAULT_CAM_TOOLS[0] as CamTool;
+    const simOk = simulateStockRemoval({
+      stock,
+      meshes: [mesh],
+      tool: flat,
+      segments: [
+        { start: { x: 0, y: 0, z: 16 }, end: { x: 0, y: 0, z: 10 }, kind: 'plunge' },
+        { start: { x: 0, y: 0, z: 10 }, end: { x: 8, y: 0, z: 10 }, kind: 'feed' },
+      ],
+      progress01: 1,
+      gridSize: 24,
+    });
+    expect(simOk.removedPct).toBeGreaterThan(1);
+    expect(simOk.rapidCollisions).toBe(0);
+    expect(simOk.gouges).toBe(0);
+    expect(simOk.stockMesh.positions.length).toBe(24 * 24 * 3);
+    expect(simOk.stockMesh.indices.length).toBe(23 * 23 * 6);
+
+    const simBad = simulateStockRemoval({
+      stock,
+      meshes: [mesh],
+      tool: flat,
+      segments: [
+        { start: { x: 0, y: 0, z: 2 }, end: { x: 5, y: 0, z: 2 }, kind: 'rapid' },
+        { start: { x: 0, y: 0, z: 2 }, end: { x: 4, y: 0, z: 2 }, kind: 'feed' },
+      ],
+      progress01: 1,
+      gridSize: 24,
+    });
+    expect(simBad.rapidCollisions).toBeGreaterThan(0);
+    expect(simBad.gouges).toBeGreaterThan(0);
   });
 });

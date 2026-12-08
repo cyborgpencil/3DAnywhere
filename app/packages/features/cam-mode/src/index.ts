@@ -14,12 +14,41 @@ export {
   dropCutterZAt,
   generateParallelFinishing,
   generateWaterlineFinishing,
+  summarizeCamSegments,
   type CamToolpathResult,
   type DropTriangle,
   type FinishingToolpathInput,
 } from './dropCutter';
-export { CAM_FINISHING_JOB_KIND, runCamFinishingComputeJob } from './camEngineJob';
+export { generateContour3d, generatePocketRoughing, type RoughingToolpathInput } from './roughing';
+export {
+  detectPartHoles,
+  generateDrillingToolpath,
+  type CamDrillCycle,
+  type CamDrillHole,
+  type DrillingToolpathInput,
+  type DrillingToolpathResult,
+} from './drilling';
+export {
+  simulateStockRemoval,
+  type StockSimulationInput,
+  type StockSimulationResult,
+} from './stockSim';
+export {
+  CAM_CONTOUR_JOB_KIND,
+  CAM_DRILLING_JOB_KIND,
+  CAM_FINISHING_JOB_KIND,
+  CAM_ROUGHING_JOB_KIND,
+  CAM_SIMULATE_JOB_KIND,
+  runCamContourComputeJob,
+  runCamDrillingComputeJob,
+  runCamFinishingComputeJob,
+  runCamRoughingComputeJob,
+  runCamSimulateComputeJob,
+} from './camEngineJob';
 export { generateCamGcode, type GenerateGcodeInput } from './gcodePost';
 export { CamSetupPanel } from './CamSetupPanel';
 export { CamToolLibraryPanel } from './CamToolLibraryPanel';
 export { CamFinishingPanel, type FinishingDraft } from './CamFinishingPanel';
+export { CamRoughingPanel, type RoughingDraft } from './CamRoughingPanel';
+export { CamDrillingPanel, type DrillingDraft } from './CamDrillingPanel';
+export { CamSimulationPanel } from './CamSimulationPanel';

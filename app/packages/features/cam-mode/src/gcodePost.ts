@@ -6,6 +6,7 @@ import type {
   CamToolpathSegment,
   Vec3Mm,
 } from '@3da/core';
+import type { CamDrillCycle } from './drilling';
 
 export type GenerateGcodeInput = {
   readonly setup: CamStockSetup;
@@ -13,6 +14,7 @@ export type GenerateGcodeInput = {
   readonly operation: CamOperation;
   readonly stock: CamStockBox;
   readonly segments: readonly CamToolpathSegment[];
+  readonly drillCycles?: readonly CamDrillCycle[] | undefined;
 };
 
 function fmt(n: number): string {
@@ -23,10 +25,14 @@ function wcsPt(pt: Vec3Mm, origin: Vec3Mm): Vec3Mm {
   return { x: pt.x - origin.x, y: pt.y - origin.y, z: pt.z - origin.z };
 }
 
-/** Deterministic `.nc` G-code post-processor (`carvera-air`, `grbl`, `linuxcnc`). */
-export function generateCamGcode(input: GenerateGcodeInput): string {
-  const { setup, tool, operation, stock, segments } = input;
-  const lines: string[] = [
+function buildHeader(setup: CamStockSetup, tool: CamTool, operation: CamOperation): string[] {
+  const toolLine =
+    setup.machine === 'grbl'
+      ? `(Tool T${String(tool.toolNumber)} - no auto tool changer)`
+      : setup.machine === 'linuxcnc'
+        ? `T${String(tool.toolNumber)} M6 G43 H${String(tool.toolNumber)}`
+        : `T${String(tool.toolNumber)} M6`;
+  return [
     '%',
     `(3DAnywhere CAM - ${operation.name})`,
     `(Post: ${setup.machine} | Tool: T${String(tool.toolNumber)} ${tool.name})`,
@@ -35,11 +41,42 @@ export function generateCamGcode(input: GenerateGcodeInput): string {
     'G17',
     setup.machine === 'linuxcnc' ? 'G64 P0.05' : 'G94',
     setup.wcsCode,
-    setup.machine === 'grbl'
-      ? `(Tool T${String(tool.toolNumber)})`
-      : `T${String(tool.toolNumber)} M6`,
+    toolLine,
     `M3 S${String(Math.round(tool.spindleRpm))}`,
   ];
+}
+
+function appendDrillCycleLines(
+  lines: string[],
+  cycles: readonly CamDrillCycle[],
+  origin: Vec3Mm,
+): void {
+  let active = false;
+  for (const c of cycles) {
+    const x = fmt(c.xMm - origin.x);
+    const y = fmt(c.yMm - origin.y);
+    const z = fmt(c.zBottomMm - origin.z);
+    const r = fmt(c.retractZMm - origin.z);
+    if (!active) {
+      const q = c.cycle === 'G83' ? ` Q${fmt(c.peckMm)}` : '';
+      lines.push(`G98 ${c.cycle} X${x} Y${y} Z${z} R${r}${q} F${String(Math.round(c.feedMmMin))}`);
+      active = true;
+    } else {
+      lines.push(`X${x} Y${y}`);
+    }
+  }
+  if (active) lines.push('G80');
+}
+
+/** Deterministic `.nc` G-code post-processor (`carvera-air`, `grbl`, `linuxcnc`, G54-G56, G81/G83). */
+export function generateCamGcode(input: GenerateGcodeInput): string {
+  const { setup, tool, operation, stock, segments, drillCycles } = input;
+  const lines = buildHeader(setup, tool, operation);
+  if (drillCycles && drillCycles.length > 0) {
+    appendDrillCycleLines(lines, drillCycles, stock.wcsOriginMm);
+    lines.push(`G0 Z${fmt(setup.safeZMm)}`, 'M5', 'M30', '%');
+    return `${lines.join('\n')}\n`;
+  }
   let prevRate = -1;
   let lastEnd: Vec3Mm | null = null;
   for (const seg of segments) {

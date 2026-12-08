@@ -1,33 +1,109 @@
 import type { ReactElement } from 'react';
-import type { CamStockSetup, CamTool } from '@3da/core';
-import type { CamStockBoxVisual } from '@3da/render';
-import type { CamToolpathResult, FinishingDraft } from './camFeature';
-import { getLoadedCamFeature } from './camLoader';
+import type { CamStockBox, CamStockSetup, CamTool } from '@3da/core';
+import type {
+  CamDrillHole,
+  CamToolpathResult,
+  DrillingDraft,
+  DrillingToolpathResult,
+  FinishingDraft,
+  RoughingDraft,
+  StockSimulationResult,
+} from './camFeature';
+import { getLoadedCamFeature, type CamFeatureModule } from './camLoader';
 
-export type CamPanelKind = 'none' | 'setup' | 'tools' | 'finishing';
+export type CamPanelKind =
+  'none' | 'setup' | 'tools' | 'roughing' | 'finishing' | 'drilling' | 'simulate';
 
-/** Renders whichever CAM Mode dialog is open using the already-loaded lazy chunk. */
-export function CamPanelsChrome(props: {
+export type CamPanelsChromeProps = {
   readonly active: boolean;
   readonly panel: CamPanelKind;
   readonly setupDraft: CamStockSetup | null;
-  readonly stockPreview: CamStockBoxVisual | null;
+  readonly stockPreview: CamStockBox | null;
   readonly tools: readonly CamTool[];
   readonly selectedToolId: string;
   readonly finishingDraft: FinishingDraft | null;
+  readonly roughingDraft: RoughingDraft | null;
+  readonly drillingDraft: DrillingDraft | null;
+  readonly detectedHoles: readonly CamDrillHole[];
   readonly busy: boolean;
   readonly progressText: string | null;
   readonly result: CamToolpathResult | null;
+  readonly drillResult: DrillingToolpathResult | null;
   readonly ncText: string | null;
+  readonly simProgress01: number;
+  readonly simPlaying: boolean;
+  readonly simResult: StockSimulationResult | null;
   readonly onChangeSetup: (patch: Partial<CamStockSetup>) => void;
   readonly onApplySetup: () => void;
   readonly onSelectTool: (toolId: string) => void;
   readonly onSaveTool: (tool: CamTool) => void;
   readonly onChangeFinishing: (patch: Partial<FinishingDraft>) => void;
   readonly onGenerateFinishing: () => void;
+  readonly onChangeRoughing: (patch: Partial<RoughingDraft>) => void;
+  readonly onGenerateRoughing: () => void;
+  readonly onChangeDrilling: (patch: Partial<DrillingDraft>) => void;
+  readonly onGenerateDrilling: () => void;
+  readonly onScrubSim: (p01: number) => void;
+  readonly onTogglePlaySim: () => void;
+  readonly onRunSim: () => void;
   readonly onExportNc: () => void;
   readonly onClosePanel: () => void;
-}): ReactElement | null {
+};
+
+function renderOpsPanel(mod: CamFeatureModule, p: CamPanelsChromeProps): ReactElement | null {
+  if (p.panel === 'roughing' && p.roughingDraft) {
+    const { CamRoughingPanel } = mod;
+    return (
+      <CamRoughingPanel
+        draft={p.roughingDraft}
+        tools={p.tools}
+        busy={p.busy}
+        result={p.result}
+        ncText={p.ncText}
+        onChange={p.onChangeRoughing}
+        onGenerate={p.onGenerateRoughing}
+        onExportNc={p.onExportNc}
+        onClose={p.onClosePanel}
+      />
+    );
+  }
+  if (p.panel === 'drilling' && p.drillingDraft) {
+    const { CamDrillingPanel } = mod;
+    return (
+      <CamDrillingPanel
+        draft={p.drillingDraft}
+        tools={p.tools}
+        detectedHoles={p.detectedHoles}
+        busy={p.busy}
+        result={p.drillResult}
+        ncText={p.ncText}
+        onChange={p.onChangeDrilling}
+        onGenerate={p.onGenerateDrilling}
+        onClose={p.onClosePanel}
+      />
+    );
+  }
+  if (p.panel === 'simulate') {
+    const { CamSimulationPanel } = mod;
+    return (
+      <CamSimulationPanel
+        progress01={p.simProgress01}
+        playing={p.simPlaying}
+        hasToolpath={(p.result?.segments.length ?? 0) > 0}
+        busy={p.busy}
+        simResult={p.simResult}
+        onScrub={p.onScrubSim}
+        onTogglePlay={p.onTogglePlaySim}
+        onRunSim={p.onRunSim}
+        onClose={p.onClosePanel}
+      />
+    );
+  }
+  return null;
+}
+
+/** Renders whichever CAM Mode dialog is open using the already-loaded lazy chunk. */
+export function CamPanelsChrome(props: CamPanelsChromeProps): ReactElement | null {
   const mod = getLoadedCamFeature();
   if (!props.active || !mod || props.panel === 'none') return null;
 
@@ -43,7 +119,6 @@ export function CamPanelsChrome(props: {
       />
     );
   }
-
   if (props.panel === 'tools') {
     const { CamToolLibraryPanel } = mod;
     return (
@@ -56,7 +131,6 @@ export function CamPanelsChrome(props: {
       />
     );
   }
-
   if (props.panel === 'finishing' && props.finishingDraft) {
     const { CamFinishingPanel } = mod;
     return (
@@ -74,6 +148,5 @@ export function CamPanelsChrome(props: {
       />
     );
   }
-
-  return null;
+  return renderOpsPanel(mod, props);
 }

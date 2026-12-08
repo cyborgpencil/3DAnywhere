@@ -5,26 +5,77 @@ import {
   type CamToolpathResult,
   type FinishingToolpathInput,
 } from './dropCutter';
+import { generateContour3d, generatePocketRoughing, type RoughingToolpathInput } from './roughing';
+import {
+  generateDrillingToolpath,
+  type DrillingToolpathInput,
+  type DrillingToolpathResult,
+} from './drilling';
+import {
+  simulateStockRemoval,
+  type StockSimulationInput,
+  type StockSimulationResult,
+} from './stockSim';
 
 export const CAM_FINISHING_JOB_KIND = 'cam:finishing';
+export const CAM_ROUGHING_JOB_KIND = 'cam:roughing';
+export const CAM_CONTOUR_JOB_KIND = 'cam:contour';
+export const CAM_DRILLING_JOB_KIND = 'cam:drilling';
+export const CAM_SIMULATE_JOB_KIND = 'cam:simulate';
+
+function makeHooks(ctx: ComputeWorkerJobContext) {
+  return {
+    isCancelled: ctx.isCancelled,
+    onProgress: (done: number, total: number) => {
+      ctx.onProgress(done, total);
+    },
+  };
+}
 
 /** Runs 3D Parallel or Waterline Finishing inside the `@3da/compute` worker host. */
 export function runCamFinishingComputeJob(
   input: FinishingToolpathInput,
   ctx: ComputeWorkerJobContext,
 ): Promise<CamToolpathResult> {
-  const hooks = {
-    isCancelled: ctx.isCancelled,
-    onProgress: (done: number, total: number) => {
-      ctx.onProgress(done, total);
-    },
-  };
   const result =
     input.kind === 'waterline-finishing'
-      ? generateWaterlineFinishing(input, hooks)
-      : generateParallelFinishing(input, hooks);
-  if (ctx.isCancelled()) {
-    return Promise.reject(new Error('Cancelled'));
-  }
-  return Promise.resolve(result);
+      ? generateWaterlineFinishing(input, makeHooks(ctx))
+      : generateParallelFinishing(input, makeHooks(ctx));
+  return ctx.isCancelled() ? Promise.reject(new Error('Cancelled')) : Promise.resolve(result);
+}
+
+/** Runs 3D Z-level Pocket Roughing inside `@3da/compute`. */
+export function runCamRoughingComputeJob(
+  input: RoughingToolpathInput,
+  ctx: ComputeWorkerJobContext,
+): Promise<CamToolpathResult> {
+  const result = generatePocketRoughing(input, makeHooks(ctx));
+  return ctx.isCancelled() ? Promise.reject(new Error('Cancelled')) : Promise.resolve(result);
+}
+
+/** Runs 3D Contouring inside `@3da/compute`. */
+export function runCamContourComputeJob(
+  input: RoughingToolpathInput,
+  ctx: ComputeWorkerJobContext,
+): Promise<CamToolpathResult> {
+  const result = generateContour3d(input, makeHooks(ctx));
+  return ctx.isCancelled() ? Promise.reject(new Error('Cancelled')) : Promise.resolve(result);
+}
+
+/** Runs 3D Drilling toolpath generation inside `@3da/compute`. */
+export function runCamDrillingComputeJob(
+  input: DrillingToolpathInput,
+  ctx: ComputeWorkerJobContext,
+): Promise<DrillingToolpathResult> {
+  const result = generateDrillingToolpath(input);
+  return ctx.isCancelled() ? Promise.reject(new Error('Cancelled')) : Promise.resolve(result);
+}
+
+/** Runs 3D heightfield stock material removal & collision check inside `@3da/compute`. */
+export function runCamSimulateComputeJob(
+  input: StockSimulationInput,
+  ctx: ComputeWorkerJobContext,
+): Promise<StockSimulationResult> {
+  const result = simulateStockRemoval(input);
+  return ctx.isCancelled() ? Promise.reject(new Error('Cancelled')) : Promise.resolve(result);
 }
