@@ -1,6 +1,7 @@
 import {
   addFeatureCommand,
   addNodeCommand,
+  setNodeVisibilityCommand,
   type BodyNode,
   type CutFeature,
   type DocumentStore,
@@ -111,10 +112,12 @@ export function applyExtrudeDraft(
     locked: false,
     sourceFeatureId: featureId,
   };
-  const ok = store.dispatchBatch(`Add ${feature.name}`, [
+  const commands = [
     addFeatureCommand(doc.activeComponentId, feature),
     addNodeCommand(body),
-  ]);
+    ...(doc.nodes[sketchId]?.visible ? [setNodeVisibilityCommand(sketchId, false)] : []),
+  ];
+  const ok = store.dispatchBatch(`Add ${feature.name}`, commands);
   if (!ok) {
     return null;
   }

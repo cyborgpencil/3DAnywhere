@@ -57,10 +57,6 @@ async function newSketchOverGhostBody(page: Page, driver: InputDriver, plane: 'x
   await page.getByTestId('bottom-tab-add').click();
   await page.getByTestId(`new-sketch-plane-${plane}`).click();
   await expect(page.getByTestId('new-sketch-panel')).toHaveCount(0);
-  await page.getByTestId('rail-pull-right').click();
-  await expect(page.getByTestId('outliner-panel')).toBeVisible();
-  const bodyId = childIds(await harness.readDocument(), 'body')[0] ?? '';
-  await page.getByTestId(`outliner-vis-${bodyId}`).click();
   await expect(canvas).toHaveAttribute('data-ghost-solids', '1');
   return harness;
 }
@@ -398,15 +394,15 @@ test.describe('Project / Copy (frames mt-04, mt-05)', () => {
       timeout: 60_000,
     });
 
-    // Open an XZ sketch, unhide the cylinder body, and pick its curved cylindrical face in Faces mode.
+    // Open an XZ sketch, hide the first box body so only the cylinder shows, and pick its curved cylindrical face in Faces mode.
     await page.getByTestId('bottom-tab-add').click();
     await page.getByTestId('new-sketch-plane-xz').click();
     await expect(page.getByTestId('new-sketch-panel')).toHaveCount(0);
     await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
     await page.getByTestId('rail-pull-right').click();
     await expect(page.getByTestId('outliner-panel')).toBeVisible();
-    const cylBodyId = childIds(await harness.readDocument(), 'body')[1] ?? '';
-    await page.getByTestId(`outliner-vis-${cylBodyId}`).click();
+    const boxBodyId = childIds(await harness.readDocument(), 'body')[0] ?? '';
+    await page.getByTestId(`outliner-vis-${boxBodyId}`).click();
     await page.getByTestId('outliner-close').click();
     await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-ghost-solids', '1');
 

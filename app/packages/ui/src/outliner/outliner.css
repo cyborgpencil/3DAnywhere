@@ -106,8 +106,13 @@
   cursor: pointer;
 }
 
-.outliner-row--auto-hidden .outliner-row__name {
+.outliner-row--auto-hidden .outliner-row__name,
+.outliner-row--hidden .outliner-row__name {
   opacity: 0.55;
+}
+
+.outliner-row__vis--off {
+  opacity: 0.65;
 }
 
 /* Other-mode objects: `auto-hidden` (eye off) and `ghosted` (eye on, drawn faint), mt-01 to mt-03. */

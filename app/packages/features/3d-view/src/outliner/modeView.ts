@@ -36,35 +36,28 @@ export function isOtherModeNode(node: DocumentNode | undefined, mode: ModeViewMo
 }
 
 /**
- * How the Outliner and the canvas treat one node: `ghosted` (other-mode object whose eye
- * the user turned on), `auto-hidden` (other-mode object, eye off, hidden by the mode),
- * or `null` (the node follows its own `visible` flag).
+ * Unified Outliner visibility model (Fix C + Item 4):
+ * There is no per-mode auto-hide; `isNodeShown(doc, id)` controls visibility across all modes.
  */
 export function modeViewTag(
   doc: ProjectDocument,
   nodeId: NodeId,
   view: ModeView | undefined,
 ): ModeViewTag | null {
-  const node = doc.nodes[nodeId];
-  if (!view || !isOtherModeNode(node, view.mode) || !node?.visible) return null;
-  return view.shown.has(nodeId) ? 'ghosted' : 'auto-hidden';
+  if (!doc.nodes[nodeId] || !view) return null;
+  return null;
 }
 
-/** True when the node is drawn at all (fully, or as a ghost) under the mode view. */
-export function isNodeDrawn(
-  doc: ProjectDocument,
-  nodeId: NodeId,
-  view: ModeView | undefined,
-): boolean {
-  if (!isNodeShown(doc, nodeId)) return false;
-  const node = doc.nodes[nodeId];
-  if (!view || !isOtherModeNode(node, view.mode)) return true;
-  return view.shown.has(nodeId);
+/** True when the node is shown by unified document & parent visibility. */
+export function isNodeDrawn(doc: ProjectDocument, nodeId: NodeId, view?: ModeView): boolean {
+  if (!view) return isNodeShown(doc, nodeId);
+  return isNodeShown(doc, nodeId);
 }
 
-/** Ids of other-mode nodes drawn as ghosts, in document order. */
+/** Ids of visible cross-mode nodes (`sketch` in Part, `body` in Sketch), in document order. */
 export function ghostNodeIds(doc: ProjectDocument, view: ModeView): readonly NodeId[] {
+  const kind = otherModeKind(view.mode);
   return Object.values(doc.nodes)
-    .filter((node) => node.kind === otherModeKind(view.mode) && isNodeDrawn(doc, node.id, view))
+    .filter((node) => node.kind === kind && isNodeShown(doc, node.id))
     .map((node) => node.id);
 }

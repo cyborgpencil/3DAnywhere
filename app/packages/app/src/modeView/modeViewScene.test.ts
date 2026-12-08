@@ -26,12 +26,11 @@ describe('modeViewScene', () => {
     expect(applyModeViewToSolids([a, b], view)).toEqual([a, b]);
   });
 
-  it('auto-hides bodies in Sketch and draws only ghosted ones, marked ghost', () => {
-    const none = applyModeViewToSolids([a, b], { mode: 'sketch', shown: new Set() });
-    expect(none).toEqual([]);
-    const one = applyModeViewToSolids([a, b], { mode: 'sketch', shown: new Set(['body-b']) });
-    expect(one).toHaveLength(1);
-    expect(one[0]).toMatchObject({ handleId: 'hb', ghost: true });
+  it('marks visible solids as ghost in Sketch under unified visibility', () => {
+    const out = applyModeViewToSolids([a, b], { mode: 'sketch', shown: new Set() });
+    expect(out).toHaveLength(2);
+    expect(out[0]).toMatchObject({ handleId: 'ha', ghost: true });
+    expect(out[1]).toMatchObject({ handleId: 'hb', ghost: true });
   });
 
   it('keeps tool previews and drops bodies without a node in Sketch', () => {

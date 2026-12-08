@@ -142,8 +142,29 @@ describe('ghost profile picking for Extrude (mt-06)', () => {
     expect(sketchRegions(doc, 'sk-3')).toEqual([]);
   });
 
-  it('lists ghost sketches only for the Part mode view', () => {
-    expect(partGhostSketchIds(doc, { mode: 'part', shown: new Set(['sk-1']) })).toEqual(['sk-1']);
-    expect(partGhostSketchIds(doc, { mode: 'sketch', shown: new Set(['sk-1']) })).toEqual([]);
+  it('lists visible sketches in Part mode and respects hidden visibility', () => {
+    expect(partGhostSketchIds(doc, { mode: 'part', shown: new Set() })).toEqual([
+      'sk-1',
+      'sk-2',
+      'sk-3',
+    ]);
+    const sk2 = doc.nodes['sk-2'];
+    if (!sk2) throw new Error('expected sk-2');
+    const hiddenDoc = {
+      ...doc,
+      nodes: {
+        ...doc.nodes,
+        'sk-2': { ...sk2, visible: false },
+      },
+    };
+    expect(partGhostSketchIds(hiddenDoc, { mode: 'part', shown: new Set() })).toEqual([
+      'sk-1',
+      'sk-3',
+    ]);
+    expect(partGhostSketchIds(doc, { mode: 'sketch', shown: new Set(['sk-1']) })).toEqual([
+      'sk-1',
+      'sk-2',
+      'sk-3',
+    ]);
   });
 });

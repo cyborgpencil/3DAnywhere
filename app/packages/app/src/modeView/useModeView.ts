@@ -81,7 +81,6 @@ export function useGhostFlatBodies(
       return undefined;
     }
     const view = modeViewFor(snapshot, 'sketch');
-    if (view.shown.size === 0) return undefined;
     const out = ghostFlatBodyOutlines(solids, view, plane, cacheRef.current);
     return out.length > 0 ? out : undefined;
   }, [isFaceOn, snapshot, solids, plane]);

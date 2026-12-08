@@ -94,13 +94,13 @@ test.describe('Extrude takes a ghosted sketch profile (frame mt-06)', () => {
     const sketch2 = childIds(await harness.readDocument(), 'sketch')[1] ?? '';
     expect(sketch2).not.toBe('');
 
-    // Part: Sketch 2 is auto-hidden; its eye on draws it ghosted.
+    // Part: Sketch 1 (consumed) is hidden, unconsumed Sketch 2 stays visible with eye ON (Item 4).
     await page.getByTestId('mode-dropdown').click();
     await page.getByTestId('mode-part').click();
     await page.getByTestId('rail-pull-right').click();
     await expect(page.getByTestId('outliner-panel')).toBeVisible();
-    await page.getByTestId(`outliner-vis-${sketch2}`).click();
-    await expect(page.getByTestId(`outliner-tag-${sketch2}`)).toHaveText('ghosted');
+    await expect(page.getByTestId(`outliner-vis-${sketch1}`)).toHaveAttribute('aria-label', 'Show');
+    await expect(page.getByTestId(`outliner-vis-${sketch2}`)).toHaveAttribute('aria-label', 'Hide');
 
     // Extrude: the ghost's two profiles are pickable; the pill says so.
     await page.getByTestId('rail-part-extrude').click();
@@ -137,6 +137,10 @@ test.describe('Extrude takes a ghosted sketch profile (frame mt-06)', () => {
     expect(cut.profileIds).toHaveLength(1);
     await expect(canvas).toHaveAttribute('data-solid-count', '1', { timeout: 60_000 });
     await page.screenshot({ path: testInfo.outputPath('mt06-ghost-profile-cut.png') });
+    // Consuming Sketch 2 with Cut hides it automatically; unhide to test Select-mode picking (mt-12).
+    await expect(page.getByTestId(`outliner-vis-${sketch2}`)).toHaveAttribute('aria-label', 'Show');
+    await page.getByTestId(`outliner-vis-${sketch2}`).click();
+    await expect(page.getByTestId(`outliner-vis-${sketch2}`)).toHaveAttribute('aria-label', 'Hide');
 
     // A ghost sketch picked in Select (mt-12) opens Extrude on it with every profile on.
     let picked = false;

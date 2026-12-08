@@ -150,9 +150,8 @@ export function pickedGhostSketchForExtrude(
   return null;
 }
 
-/** Sketches drawn ghosted in Part mode now (their Outliner eye is on). */
+/** Sketches visible in Part mode now (`isNodeShown`). */
 export function partGhostSketchIds(doc: ProjectDocument, snapshot: ModeView): readonly NodeId[] {
   const view = modeViewFor(snapshot, 'part');
-  if (view.shown.size === 0) return [];
   return ghostNodeIds(doc, view).filter((id) => doc.nodes[id]?.kind === 'sketch');
 }

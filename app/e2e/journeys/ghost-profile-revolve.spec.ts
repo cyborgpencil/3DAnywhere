@@ -75,15 +75,13 @@ test.describe('Revolve takes a ghosted sketch profile and axis (frame mt-15)', (
     const [sketch1 = '', sketch2 = ''] = sketches;
     expect(sketch2).not.toBe('');
 
-    // Part: both sketches are auto-hidden; their eyes on draw them ghosted.
+    // Part: both unconsumed sketches stay visible across mode switch (Item 4).
     await page.getByTestId('mode-dropdown').click();
     await page.getByTestId('mode-part').click();
     await page.getByTestId('rail-pull-right').click();
     await expect(page.getByTestId('outliner-panel')).toBeVisible();
-    await page.getByTestId(`outliner-vis-${sketch1}`).click();
-    await page.getByTestId(`outliner-vis-${sketch2}`).click();
-    await expect(page.getByTestId(`outliner-tag-${sketch1}`)).toHaveText('ghosted');
-    await expect(page.getByTestId(`outliner-tag-${sketch2}`)).toHaveText('ghosted');
+    await expect(page.getByTestId(`outliner-vis-${sketch1}`)).toHaveAttribute('aria-label', 'Hide');
+    await expect(page.getByTestId(`outliner-vis-${sketch2}`)).toHaveAttribute('aria-label', 'Hide');
 
     // Revolve opens on Sketch 1 with every profile: the ghost spans both circles (about 140 mm).
     await page.getByTestId('rail-part-revolve').click();
@@ -158,15 +156,13 @@ test.describe('Revolve takes a ghosted sketch profile and axis (frame mt-15)', (
       .toBe(true);
     await page.screenshot({ path: testInfo.outputPath('mt15-ghost-profile-axis-applied.png') });
 
-    // Eyes off: a hidden sketch offers neither a profile nor an axis.
+    // Consumed sketch1 auto-hid on Apply (Item 4); hiding sketch2 leaves neither axis nor profile pickable.
+    await expect(page.getByTestId(`outliner-vis-${sketch1}`)).toHaveAttribute('aria-label', 'Show');
     await page.getByTestId(`outliner-vis-${sketch2}`).click();
+    await expect(page.getByTestId(`outliner-vis-${sketch2}`)).toHaveAttribute('aria-label', 'Show');
     await page.getByTestId('rail-part-revolve').click();
     await expect(page.getByTestId('revolve-panel')).toBeVisible();
     await expect(page.getByTestId('ghost-axis')).toHaveCount(0);
-    await page.keyboard.press('Escape');
-    await page.getByTestId(`outliner-vis-${sketch1}`).click();
-    await page.getByTestId('rail-part-revolve').click();
-    await expect(page.getByTestId('revolve-panel')).toBeVisible();
     await expect(page.getByTestId('ghost-profile')).toHaveCount(0);
     await expect(page.getByTestId('status-pill')).not.toContainText('pick a profile');
     await page.keyboard.press('Escape');

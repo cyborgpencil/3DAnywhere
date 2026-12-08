@@ -1,6 +1,7 @@
 import {
   addFeatureCommand,
   addNodeCommand,
+  setNodeVisibilityCommand,
   type BodyNode,
   type DocumentStore,
   type IdGenerator,
@@ -129,9 +130,13 @@ export function applyRevolveDraft(
     operation: draft.operation,
     ...(draft.operation !== 'new-body' ? { targetBodyIds: draft.targetBodyIds } : {}),
   };
+  const hideSketch = doc.nodes[sketchId]?.visible
+    ? [setNodeVisibilityCommand(sketchId, false)]
+    : [];
   if (draft.operation !== 'new-body') {
     const ok = store.dispatchBatch(`Add ${name}`, [
       addFeatureCommand(doc.activeComponentId, feature),
+      ...hideSketch,
     ]);
     return ok ? { featureId, bodyId: null } : null;
   }
@@ -148,6 +153,7 @@ export function applyRevolveDraft(
   const ok = store.dispatchBatch(`Add ${name}`, [
     addFeatureCommand(doc.activeComponentId, feature),
     addNodeCommand(body),
+    ...hideSketch,
   ]);
   return ok ? { featureId, bodyId } : null;
 }

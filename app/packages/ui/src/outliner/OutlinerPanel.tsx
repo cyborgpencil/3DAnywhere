@@ -38,11 +38,36 @@ export type OutlinerPanelProps = {
   readonly onHeaderPointerDown: (event: PointerEvent<HTMLDivElement>) => void;
 };
 
+function OutlinerToolbar(
+  props: OutlinerPanelProps & { readonly hasHidden: boolean },
+): ReactElement {
+  return (
+    <div className="outliner-toolbar">
+      <button type="button" data-testid="outliner-add-folder" onClick={props.onAddFolder}>
+        Add folder
+      </button>
+      <button type="button" data-testid="outliner-add-component" onClick={props.onAddComponent}>
+        Add component
+      </button>
+      <button
+        type="button"
+        data-testid="outliner-show-all"
+        data-tooltip={props.hasHidden ? 'Show all hidden items' : 'All items are visible'}
+        disabled={!props.hasHidden}
+        onClick={props.onShowAll}
+      >
+        Show all
+      </button>
+    </div>
+  );
+}
+
 /** Dockable Outliner tree for assemblies, components, sketches, and bodies. */
 export function OutlinerPanel(props: OutlinerPanelProps): ReactElement {
   const panelRef = useRef<HTMLElement>(null);
   useDialogAutoFocus(panelRef, { onEscape: props.onClose });
   const style = props.docked ? undefined : { left: props.floatLeft, top: props.floatTop };
+  const hasHidden = props.rows.some((row) => !row.visible || row.ownVisible === false);
   return (
     <section
       ref={panelRef}
@@ -84,17 +109,7 @@ export function OutlinerPanel(props: OutlinerPanelProps): ReactElement {
           <UiIcon name="x" size={14} />
         </button>
       </div>
-      <div className="outliner-toolbar">
-        <button type="button" data-testid="outliner-add-folder" onClick={props.onAddFolder}>
-          Add folder
-        </button>
-        <button type="button" data-testid="outliner-add-component" onClick={props.onAddComponent}>
-          Add component
-        </button>
-        <button type="button" data-testid="outliner-show-all" onClick={props.onShowAll}>
-          Show all
-        </button>
-      </div>
+      <OutlinerToolbar {...props} hasHidden={hasHidden} />
       <div className="outliner-search">
         <UiIcon name="search" size={13} />
         <input

@@ -6,34 +6,11 @@ import { handleMenuKeyDown, useDialogAutoFocus } from '../popups/dialogHooks';
 import { constraintIndentPx, formatConstraintLabel } from './constraintRows';
 import type { OutlinerPanelProps } from './OutlinerPanel';
 
-function buildRowMenuActions(
+function buildReorderMenuActions(
   row: OutlinerRow,
   panel: OutlinerPanelProps,
 ): readonly OutlinerMenuAction[] {
-  if (row.menuActions) {
-    return row.menuActions;
-  }
-  const baseActions: OutlinerMenuAction[] = [
-    ...(row.kind === 'sketch' && panel.onEditSketch
-      ? [
-          {
-            key: 'edit-sketch',
-            label: 'Edit sketch',
-            testId: `outliner-edit-sketch-${row.id}`,
-            run: () => {
-              panel.onEditSketch?.(row.id);
-            },
-          },
-        ]
-      : []),
-    {
-      key: 'isolate',
-      label: 'Isolate',
-      testId: `outliner-isolate-${row.id}`,
-      run: () => {
-        panel.onIsolate(row.id);
-      },
-    },
+  return [
     {
       key: 'rename',
       label: 'Rename',
@@ -79,6 +56,55 @@ function buildRowMenuActions(
         panel.onMove(row.id, 1);
       },
     },
+  ];
+}
+
+function buildRowMenuActions(
+  row: OutlinerRow,
+  panel: OutlinerPanelProps,
+): readonly OutlinerMenuAction[] {
+  const visibilityAction: OutlinerMenuAction = {
+    key: 'visibility',
+    label: row.visible ? 'Hide' : 'Show',
+    testId: `outliner-menu-vis-${row.id}`,
+    run: () => {
+      panel.onToggleVisible(row.id);
+    },
+  };
+  if (row.menuActions) {
+    return [visibilityAction, ...row.menuActions];
+  }
+  const baseActions: OutlinerMenuAction[] = [
+    visibilityAction,
+    ...(row.kind === 'sketch' && panel.onEditSketch
+      ? [
+          {
+            key: 'edit-sketch',
+            label: 'Edit sketch',
+            testId: `outliner-edit-sketch-${row.id}`,
+            run: () => {
+              panel.onEditSketch?.(row.id);
+            },
+          },
+        ]
+      : []),
+    {
+      key: 'isolate',
+      label: 'Isolate',
+      testId: `outliner-isolate-${row.id}`,
+      run: () => {
+        panel.onIsolate(row.id);
+      },
+    },
+    {
+      key: 'show-all',
+      label: 'Show all',
+      testId: `outliner-menu-show-all-${row.id}`,
+      run: () => {
+        panel.onShowAll();
+      },
+    },
+    ...buildReorderMenuActions(row, panel),
   ];
   return baseActions;
 }
@@ -304,7 +330,7 @@ export function OutlinerRowView(props: {
   return (
     <div>
       <div
-        className={`outliner-row${selected ? ' is-selected' : ''}${row.locked ? ' outliner-row--locked' : ''}${row.modeTag === 'auto-hidden' ? ' outliner-row--auto-hidden' : ''}`}
+        className={`outliner-row${selected ? ' is-selected' : ''}${row.locked ? ' outliner-row--locked' : ''}${!row.visible ? ' outliner-row--hidden' : ''}${row.modeTag === 'auto-hidden' ? ' outliner-row--auto-hidden' : ''}`}
         style={{ paddingLeft: 4 + row.depth * 14 }}
         data-testid={`outliner-row-${row.id}`}
         data-kind={row.kind}
@@ -319,8 +345,12 @@ export function OutlinerRowView(props: {
         </span>
         <button
           type="button"
-          className="outliner-row__icon"
+          className={`outliner-row__icon${!row.visible ? ' outliner-row__vis--off' : ''}`}
           data-testid={`outliner-vis-${row.id}`}
+          data-hidden-by-parent={row.hiddenByParent ? 'true' : 'false'}
+          data-tooltip={
+            row.hiddenByParent ? 'Hidden by parent folder' : row.visible ? 'Hide' : 'Show'
+          }
           aria-label={row.visible ? 'Hide' : 'Show'}
           onClick={() => {
             panel.onToggleVisible(row.id);

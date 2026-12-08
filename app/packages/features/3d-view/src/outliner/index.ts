@@ -5,7 +5,7 @@ export {
   type OutlinerRow,
   type OutlinerConstraintRow,
 } from './tree';
-export { isNodeShown } from './visibility';
+export { hasHiddenNodes, isNodeShown, isParentHidden, isSketchConsumed } from './visibility';
 export {
   ghostNodeIds,
   isNodeDrawn,

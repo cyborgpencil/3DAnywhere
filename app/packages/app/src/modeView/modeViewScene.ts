@@ -17,8 +17,8 @@ export function modeViewFor(snapshot: ModeView, uiMode: ModeViewMode): ModeView 
 }
 
 /**
- * Solids the canvas draws under the mode view. Part draws every body; Sketch auto-hides bodies
- * and draws only those whose Outliner eye the user turned on, as ghosts. Tool previews stay.
+ * Solids the canvas draws under unified visibility (`isNodeShown` already filtered document nodes
+ * in `toWorldSolids`). In Sketch mode visible bodies render as translucent ghosts so 2D sketches stay clear.
  */
 export function applyModeViewToSolids(
   solids: readonly WorldSolidMesh[],
@@ -26,15 +26,13 @@ export function applyModeViewToSolids(
 ): readonly WorldSolidMesh[] {
   if (view.mode === 'part') return solids;
   return solids
-    .filter(
-      (solid) => solid.preview || (solid.bodyId !== undefined && view.shown.has(solid.bodyId)),
-    )
+    .filter((solid) => solid.preview || solid.bodyId !== undefined)
     .map((solid) => (solid.preview ? solid : { ...solid, ghost: true }));
 }
 
 /**
- * Ghost linework of the sketches the user turned back on in Part mode, plus any `extraSketchIds`
- * belonging to an active Part tool panel (e.g. Extrude / Revolve source sketch, B3).
+ * Visible sketch linework in Part mode (`isNodeShown` unconsumed/unhidden sketches), plus any
+ * `extraSketchIds` belonging to an open Part tool panel (e.g. re-editing Extrude / Revolve).
  */
 export function ghostSketchLinework(
   doc: ProjectDocument,
@@ -43,7 +41,7 @@ export function ghostSketchLinework(
   extraSketchIds?: readonly NodeId[],
 ) {
   if (view.mode !== 'part') return null;
-  const shownIds = view.shown.size > 0 ? ghostNodeIds(doc, view) : [];
+  const shownIds = ghostNodeIds(doc, view);
   const merged = new Set<NodeId>(shownIds.filter((id) => doc.nodes[id]?.kind === 'sketch'));
   for (const id of extraSketchIds ?? []) {
     if (doc.nodes[id]?.kind === 'sketch') merged.add(id);
@@ -53,8 +51,8 @@ export function ghostSketchLinework(
 }
 
 /**
- * Projected 2D outlines of eye-on ghost bodies for the face-on Sketch canvas view.
- * Returns `[]` outside Sketch mode or for imported meshes without feature edges.
+ * Projected 2D outlines of visible bodies for the face-on Sketch canvas view.
+ * Returns `[]` outside Sketch mode or when no non-preview solids are visible.
  */
 export function ghostFlatBodyOutlines(
   solids: readonly WorldSolidMesh[],
@@ -62,6 +60,6 @@ export function ghostFlatBodyOutlines(
   plane: PlaneFrame,
   cache?: Map<string, GhostFlatBodyOutline>,
 ): readonly GhostFlatBodyOutline[] {
-  if (view.mode !== 'sketch' || view.shown.size === 0) return [];
+  if (view.mode !== 'sketch') return [];
   return buildGhostFlatOutlines(applyModeViewToSolids(solids, view), plane, cache);
 }

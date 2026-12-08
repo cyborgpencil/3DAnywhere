@@ -23,6 +23,8 @@ export type OutlinerRow = {
   readonly role?: 'images' | undefined;
   readonly depth: number;
   readonly visible: boolean;
+  readonly ownVisible?: boolean | undefined;
+  readonly hiddenByParent?: boolean | undefined;
   readonly locked: boolean;
   readonly parentId: NodeId | null;
   readonly canDuplicate: boolean;

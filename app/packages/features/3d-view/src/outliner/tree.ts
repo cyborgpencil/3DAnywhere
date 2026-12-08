@@ -1,5 +1,6 @@
 import { isContainerNode, type DocumentNode, type NodeId, type ProjectDocument } from '@3da/core';
 import { modeViewTag, type ModeView, type ModeViewTag } from './modeView';
+import { isNodeShown, isParentHidden, isSketchConsumed } from './visibility';
 
 export type OutlinerConstraintRow = {
   readonly id: NodeId;
@@ -13,12 +14,15 @@ export type OutlinerRow = {
   readonly role?: 'images' | undefined;
   readonly depth: number;
   readonly visible: boolean;
+  readonly ownVisible: boolean;
+  readonly hiddenByParent: boolean;
   readonly locked: boolean;
   readonly parentId: NodeId | null;
   readonly canDuplicate: boolean;
   readonly canDelete: boolean;
   readonly canReparent: boolean;
   readonly constraints: readonly OutlinerConstraintRow[];
+  readonly statusTag?: { readonly text: string; readonly tone: 'warn' | 'muted' } | undefined;
   /** `auto-hidden` / `ghosted` for other-mode objects (sketches in Part, bodies in Sketch). */
   readonly modeTag: ModeViewTag | null;
 };
@@ -82,19 +86,29 @@ function walkRows(
     }
     const isImagesFolder = node.kind === 'folder' && node.role === 'images';
     const isImage = node.kind === 'image';
+    const hiddenByParent = isParentHidden(doc, node.id);
+    const visible = isNodeShown(doc, node.id);
+    const statusTag = hiddenByParent
+      ? { text: 'overridden', tone: 'muted' as const }
+      : node.kind === 'sketch' && !node.visible && isSketchConsumed(doc, node.id)
+        ? { text: 'used · hidden', tone: 'muted' as const }
+        : undefined;
     rows.push({
       id: node.id,
       name: node.name,
       kind: node.kind,
       ...(isImagesFolder ? { role: 'images' as const } : {}),
       depth,
-      visible: node.visible && modeViewTag(doc, node.id, view) !== 'auto-hidden',
+      visible,
+      ownVisible: node.visible,
+      hiddenByParent,
       locked: node.locked,
       parentId: node.parentId,
       canDuplicate: DUPLICATABLE.has(node.kind) && !node.locked && !isImagesFolder,
       canDelete: canDeleteNode(doc, node),
       canReparent: !node.locked && node.parentId !== null && !isImagesFolder && !isImage,
       constraints: constraintRows(node),
+      ...(statusTag ? { statusTag } : {}),
       modeTag: modeViewTag(doc, node.id, view),
     });
     if (isContainerNode(node)) {
@@ -118,6 +132,8 @@ export function buildOutlinerRows(
       kind: root.kind,
       depth: 0,
       visible: root.visible,
+      ownVisible: root.visible,
+      hiddenByParent: false,
       locked: root.locked,
       parentId: root.parentId,
       canDuplicate: false,

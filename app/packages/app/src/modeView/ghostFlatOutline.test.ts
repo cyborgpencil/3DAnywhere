@@ -209,10 +209,10 @@ describe('ghostFlatOutline', () => {
     expect(matrix).toBe('matrix(8 0 0 -8 680 340)');
   });
 
-  it('filters ghostFlatBodyOutlines by sketch modeView and excludes preview solids', () => {
+  it('includes visible non-preview solids in sketch modeView and returns empty in part', () => {
     const solids = [
       makeSolid('body-shown', boxEdgePositionsMm(30, 20, 10)),
-      makeSolid('body-hidden', boxEdgePositionsMm(10, 10, 10)),
+      makeSolid('body-other', boxEdgePositionsMm(10, 10, 10)),
       makeSolid('body-preview', boxEdgePositionsMm(5, 5, 5), { preview: true }),
     ];
     expect(
@@ -223,11 +223,7 @@ describe('ghostFlatOutline', () => {
       ),
     ).toEqual([]);
 
-    const out = ghostFlatBodyOutlines(
-      solids,
-      { mode: 'sketch', shown: new Set(['body-shown']) },
-      XY_PLANE_FRAME,
-    );
-    expect(out.map((b) => b.bodyId)).toEqual(['body-shown']);
+    const out = ghostFlatBodyOutlines(solids, { mode: 'sketch', shown: new Set() }, XY_PLANE_FRAME);
+    expect(out.map((b) => b.bodyId)).toEqual(['body-shown', 'body-other']);
   });
 });

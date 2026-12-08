@@ -148,11 +148,11 @@ test.describe('Fusion-style Extrude sketch, profile, nested region, and curve se
       });
 
       // Apply Extrude: verifies only the 2 picked profiles (nested Ø8 hole + 15x20 rect) extruded (~3502.65 mm³)
-      // and Sketch 1 auto-hides after OK.
+      // and consumed Sketch 1 hides while unconsumed Sketch 2 (2 lines) remains visible (Item 4).
       await page.getByTestId('extrude-apply').click();
       await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
       await expect(canvas).toHaveAttribute('data-solid-count', '1', { timeout: 60_000 });
-      await expect(canvas).toHaveAttribute('data-ghost-lines', '0');
+      await expect(canvas).toHaveAttribute('data-ghost-lines', '2');
       const feat1 = featuresOf(await harness.readDocument()).at(-1);
       expect(feat1?.kind).toBe('extrude');
       if (feat1?.kind === 'extrude') {
