@@ -15,6 +15,7 @@ import type { Vec3 } from '@3da/core';
 import type { GhostEmphasis } from './WorldViewCanvas';
 import { addMoveGhostSolids, addMoveGizmoToScene } from '../gizmo/moveGizmoThree';
 import { disposeObject } from './disposeObject';
+import { addCamOverlay } from './camToolpathLayer';
 import { addPreviewPlanes } from './planePreview';
 import { createRetainedImages } from './retainedImages';
 import { createRetainedSolids } from './retainedSolids';
@@ -168,6 +169,7 @@ function movingOffset(input: WorldSceneInput) {
 function buildOverlay(group: Object3D, input: WorldSceneInput): void {
   addToolPreviewSolids(group, input.toolPreview);
   addPreviewPlanes(group, input.previewPlanes);
+  addCamOverlay(group, input.camOverlay);
   const gizmo = input.moveGizmo ?? null;
   if (!gizmo) return;
   const offset = movingOffset(input);

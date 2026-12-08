@@ -1,6 +1,7 @@
 import { useSyncExternalStore, type ReactNode } from 'react';
 import { formatLength, type CameraState, type NodeId, type ProjectDocument } from '@3da/core';
 import type {
+  CamOverlaySpec,
   ModelSelectionRef,
   MoveGizmoRenderState,
   SelectMode,
@@ -60,7 +61,7 @@ export type RailAndViewChromeDeps = {
   };
   readonly openMenu: OpenMenuKind;
   readonly setOpenMenu: (fn: OpenMenuKind | ((c: OpenMenuKind) => OpenMenuKind)) => void;
-  readonly uiMode?: 'sketch' | 'part' | undefined;
+  readonly uiMode?: 'sketch' | 'part' | 'cam' | undefined;
   readonly railCallbacks: {
     readonly onCreateSketchOnPlane: (plane: 'XY' | 'XZ' | 'YZ') => void;
   };
@@ -97,6 +98,7 @@ export type RailAndViewChromeDeps = {
   readonly booleanOpen?: boolean | undefined;
   readonly outlinerSelectedNodeId?: NodeId | null | undefined;
   readonly activeFeatureSketchIds?: readonly NodeId[] | undefined;
+  readonly camOverlay?: CamOverlaySpec | null | undefined;
   readonly showGrid?: boolean | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
@@ -173,6 +175,7 @@ export function useRailAndViewChrome(deps: RailAndViewChromeDeps): RailAndViewCh
     moveGizmo: deps.moveGizmo,
     outlinerSelectedNodeId: deps.outlinerSelectedNodeId,
     activeFeatureSketchIds: deps.activeFeatureSketchIds,
+    camOverlay: deps.camOverlay,
     onButtonHint: deps.onButtonHint,
   });
   return {

@@ -50,7 +50,11 @@ function switchToRegisteredMode(
   modelUi: ModelWorkspace,
   ui: ModeUi,
   clearAll: () => void,
-  handlers: { readonly sketch: () => void; readonly part: () => void },
+  handlers: {
+    readonly sketch: () => void;
+    readonly part: () => void;
+    readonly onEnterMode?: ((id: ModeId) => void) | undefined;
+  },
 ): void {
   if (id === 'sketch') {
     handlers.sketch();
@@ -65,6 +69,7 @@ function switchToRegisteredMode(
   runtime.modeHost.cancelActive(id);
   ui.setOpenMenu('none');
   void loadModeModule(id);
+  handlers.onEnterMode?.(id);
 }
 
 type ModeAndTabDeps = {
@@ -78,11 +83,12 @@ type ModeAndTabDeps = {
   readonly cancelPattern?: (() => boolean) | undefined;
   readonly cancelHatch?: (() => boolean) | undefined;
   readonly cancelMeasure?: (() => boolean) | undefined;
+  readonly onEnterMode?: ((id: ModeId) => void) | undefined;
 };
 
 /** Sketch / Part mode switches and the bottom-tab handler. */
 export function useModeAndTabHandlers(deps: ModeAndTabDeps) {
-  const { runtime, modelUi, step2, ui, cancelMove } = deps;
+  const { runtime, modelUi, step2, ui, cancelMove, onEnterMode } = deps;
   const { cancelSplit, cancelPattern, cancelHatch, cancelMeasure } = deps;
 
   const clearAll = useCallback(() => {
@@ -134,17 +140,16 @@ export function useModeAndTabHandlers(deps: ModeAndTabDeps) {
       switchToRegisteredMode(id, runtime, modelUi, ui, clearAll, {
         sketch: onSelectModeSketch,
         part: onSelectModePart,
+        onEnterMode,
       });
     },
-    [clearAll, modelUi, onSelectModePart, onSelectModeSketch, runtime, ui],
+    [clearAll, modelUi, onEnterMode, onSelectModePart, onSelectModeSketch, runtime, ui],
   );
-
   const onSelectIdle = useCallback(() => {
     clearAll();
     cancelActivePartTools(modelUi);
     ui.handlers.requestLeaveOrSwitch(null);
   }, [clearAll, modelUi, ui]);
-
   const onSelectBottomTab = useCallback(
     (tab: BottomTabItem) => {
       if (tab.kind === 'sketch') {
@@ -158,7 +163,6 @@ export function useModeAndTabHandlers(deps: ModeAndTabDeps) {
     },
     [onSelectModePart, openSketchById, runtime],
   );
-
   return {
     onSelectMode,
     onSelectModePart,

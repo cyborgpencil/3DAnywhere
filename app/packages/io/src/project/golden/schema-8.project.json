@@ -1,0 +1,114 @@
+{
+  "format": "3da",
+  "schemaVersion": 8,
+  "appVersion": "0.8.0",
+  "savedAt": 1765200000000,
+  "document": {
+    "schemaVersion": 8,
+    "id": "golden-doc-8",
+    "name": "Golden Schema 8",
+    "units": { "displayUnit": "mm", "precision": 0.01 },
+    "rootAssemblyId": "asm",
+    "activeComponentId": "cmp",
+    "activeSketchId": null,
+    "nodes": {
+      "asm": {
+        "id": "asm",
+        "name": "Assembly 1",
+        "parentId": null,
+        "visible": true,
+        "locked": false,
+        "kind": "assembly",
+        "childIds": ["cmp"]
+      },
+      "cmp": {
+        "id": "cmp",
+        "name": "Component 1",
+        "parentId": "asm",
+        "visible": true,
+        "locked": false,
+        "kind": "component",
+        "childIds": ["pl-xy", "sk-1"],
+        "features": [
+          {
+            "id": "ex-1",
+            "kind": "extrude",
+            "name": "Extrude 1",
+            "suppressed": false,
+            "sketchId": "sk-1",
+            "profileId": null,
+            "distanceMm": 10,
+            "direction": "positive"
+          }
+        ],
+        "rollback": { "mode": "end" }
+      },
+      "pl-xy": {
+        "id": "pl-xy",
+        "name": "XY Plane",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": true,
+        "kind": "plane",
+        "originMm": { "x": 0, "y": 0, "z": 0 },
+        "normal": { "x": 0, "y": 0, "z": 1 },
+        "xAxis": { "x": 1, "y": 0, "z": 0 },
+        "source": { "kind": "base", "plane": "XY" }
+      },
+      "sk-1": {
+        "id": "sk-1",
+        "name": "Sketch 1",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": false,
+        "kind": "sketch",
+        "planeId": "pl-xy",
+        "entities": {},
+        "constraints": {},
+        "dimensions": {}
+      }
+    },
+    "cam": {
+      "setup": {
+        "mode": "bbox-margin",
+        "marginXyMm": 2,
+        "marginZTopMm": 1,
+        "marginZBottomMm": 0,
+        "wcsOrigin": "stock-top-center",
+        "wcsCode": "G54",
+        "machine": "carvera-air",
+        "safeZMm": 5
+      },
+      "tools": [
+        {
+          "id": "tool-ball-3",
+          "name": "3 mm Ball Nose",
+          "kind": "ball",
+          "toolNumber": 2,
+          "diameterMm": 3,
+          "fluteLengthMm": 12,
+          "flutes": 2,
+          "spindleRpm": 10000,
+          "feedMmMin": 600,
+          "plungeMmMin": 200
+        }
+      ],
+      "operations": [
+        {
+          "id": "op-fin-1",
+          "name": "Parallel Finishing 1",
+          "suppressed": false,
+          "kind": "parallel-finishing",
+          "toolId": "tool-ball-3",
+          "targetBodyIds": ["ex-1"],
+          "stepoverMm": 0.6,
+          "stepdownMm": 1,
+          "stockToLeaveMm": 0,
+          "climb": true,
+          "rampLeadIn": false,
+          "angleDeg": 0
+        }
+      ]
+    }
+  }
+}

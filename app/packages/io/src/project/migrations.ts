@@ -9,7 +9,8 @@ type Migration = (document: ProjectDocument) => ProjectDocument;
  * the document; schema 3 adds optional `ImageNode` entries; schema 4 adds `LinearPatternFeature`;
  * schema 5 adds `camera`/`free` plane sources, Extrude/Revolve `intersect`, and `MoveFeature.rotationDeg`;
  * schema 6 adds angled/face-offset construction `PlaneSource`, `AxisNode.source`, `PointNode`, and `axis-node` Revolve;
- * schema 7 adds `Shell`, `Draft`, `Sweep`, `Loft`, `CircularPattern`, `MirrorBody`, and `DirectEdit` features.
+ * schema 7 adds `Shell`, `Draft`, `Sweep`, `Loft`, `CircularPattern`, `MirrorBody`, and `DirectEdit` features;
+ * schema 8 adds optional `ProjectDocument.cam` (stock/WCS setup, tool library, CAM operations).
  */
 const MIGRATIONS: Readonly<Record<number, Migration>> = {
   1: (document) => ({ ...document, schemaVersion: 2 }),
@@ -18,6 +19,7 @@ const MIGRATIONS: Readonly<Record<number, Migration>> = {
   4: (document) => ({ ...document, schemaVersion: 5 }),
   5: (document) => ({ ...document, schemaVersion: 6 }),
   6: (document) => ({ ...document, schemaVersion: 7 }),
+  7: (document) => ({ ...document, schemaVersion: 8 }),
 };
 
 /** True when a stored or opened document is older than this app's schema. */

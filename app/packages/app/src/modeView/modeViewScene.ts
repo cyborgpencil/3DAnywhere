@@ -24,7 +24,7 @@ export function applyModeViewToSolids(
   solids: readonly WorldSolidMesh[],
   view: ModeView,
 ): readonly WorldSolidMesh[] {
-  if (view.mode === 'part') return solids;
+  if (view.mode === 'part' || view.mode === 'cam') return solids;
   return solids
     .filter((solid) => solid.preview || solid.bodyId !== undefined)
     .map((solid) => (solid.preview ? solid : { ...solid, ghost: true }));

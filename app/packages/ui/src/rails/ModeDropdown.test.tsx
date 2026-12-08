@@ -44,16 +44,22 @@ const SYNTHETIC_WITH_DISABLED: readonly ModeOption[] = [
   },
 ];
 
+const ALL_OPTIONS = [
+  ...MODE_OPTIONS,
+  { id: 'cam' as const, label: 'CAM', shortcut: 'Alt+6', digit: 'Digit6' },
+];
+
 describe('mode drop-down helpers', () => {
   it('lists only built modes by default with zero Coming soon entries', () => {
     expect(MODE_OPTIONS.map((o) => o.label)).toEqual(['Sketch', 'Part']);
     expect(MODE_OPTIONS.every((o) => !o.disabledReason)).toBe(true);
   });
 
-  it('maps Alt+1 and Alt+2 to modes and ignores unbound Alt+3', () => {
-    expect(modeForShortcut(keys('Digit1', { alt: true }))).toBe('sketch');
-    expect(modeForShortcut(keys('Digit2', { alt: true }))).toBe('part');
-    expect(modeForShortcut(keys('Digit3', { alt: true }))).toBeNull();
+  it('maps Alt+1, Alt+2, and Alt+6 to modes and ignores unbound Alt+3', () => {
+    expect(modeForShortcut(keys('Digit1', { alt: true }), ALL_OPTIONS)).toBe('sketch');
+    expect(modeForShortcut(keys('Digit2', { alt: true }), ALL_OPTIONS)).toBe('part');
+    expect(modeForShortcut(keys('Digit6', { alt: true }), ALL_OPTIONS)).toBe('cam');
+    expect(modeForShortcut(keys('Digit3', { alt: true }), ALL_OPTIONS)).toBeNull();
     expect(modeForShortcut(keys('Digit1'))).toBeNull();
     expect(modeForShortcut(keys('Digit1', { alt: true, ctrl: true }))).toBeNull();
   });

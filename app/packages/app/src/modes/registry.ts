@@ -7,6 +7,7 @@ import {
   type ModeOptionDescriptor,
 } from '@3da/core';
 import type { KeyBinding } from '@3da/input';
+import { CAM_MODE_MANIFEST, loadCamModeModule } from './camMode';
 import { PART_MODE_MANIFEST, loadPartModeModule } from './partMode';
 import { SKETCH_MODE_MANIFEST, loadSketchModeModule } from './sketchMode';
 
@@ -22,6 +23,7 @@ export type RegisteredModeEntry = {
 export const MODE_REGISTRY: readonly RegisteredModeEntry[] = [
   { manifest: SKETCH_MODE_MANIFEST, loadModule: loadSketchModeModule },
   { manifest: PART_MODE_MANIFEST, loadModule: loadPartModeModule },
+  { manifest: CAM_MODE_MANIFEST, loadModule: loadCamModeModule },
 ];
 
 const moduleCache = new Map<ModeId, Promise<ModeModule>>();

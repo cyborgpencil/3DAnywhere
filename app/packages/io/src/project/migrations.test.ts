@@ -10,7 +10,7 @@ import {
 } from './archive';
 
 /** One golden `.3da` per schema version (`ARCHITECTURE.md` §14, `TESTING.md`). */
-function goldenArchive(version: 1 | 2 | 3 | 4 | 5 | 6 | 7): Uint8Array {
+function goldenArchive(version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8): Uint8Array {
   const url = new URL(`./golden/schema-${String(version)}.project.json`, import.meta.url);
   return zipSync({ 'project.json': strToU8(readFileSync(url, 'utf8')) });
 }
@@ -128,6 +128,26 @@ describe('project file schema versions (golden per version)', () => {
         'direct-edit',
       ]);
     }
+  });
+
+  it('opens the schema 8 golden file with CAM setup, tools, and operations', () => {
+    const opened = unpackProjectArchive(goldenArchive(8));
+    expect(opened.schemaVersion).toBe(8);
+    expect(opened.document.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(opened.document.cam?.setup.machine).toBe('carvera-air');
+    expect(opened.document.cam?.tools).toHaveLength(1);
+    expect(opened.document.cam?.operations[0]?.kind).toBe('parallel-finishing');
+  });
+
+  it('refuses an invalid CAM payload in schema 8 archives', () => {
+    const doc = {
+      ...createDocument({ name: 'Bad CAM' }),
+      cam: { setup: { mode: 'bad' }, tools: [], operations: [] },
+    };
+    const manifest = { format: '3da', schemaVersion: 8, document: doc };
+    expect(() =>
+      unpackProjectArchive(zipSync({ 'project.json': strToU8(JSON.stringify(manifest)) })),
+    ).toThrow(/Invalid CAM stock mode/);
   });
 
   it('refuses a file from a newer schema and an invalid one', () => {

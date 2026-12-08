@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import type { ModeId } from '@3da/core';
 import type { ContextMenuAnchor, OpenMenuKind } from '@3da/ui';
 import type { useConstructSession } from './construct/useConstructSession';
 import { useFileWorkspace } from './files/useFileWorkspace';
@@ -161,6 +162,7 @@ export function useControllerModeHandlers(deps: {
   readonly pattern: PatternSession;
   readonly artwork: ReturnType<typeof useArtworkSessions>;
   readonly projectImages: ReturnType<typeof useImageWorkspacePart>;
+  readonly onEnterMode?: ((id: ModeId) => void) | undefined;
   readonly ui: ModeUi & {
     readonly partMeasure: Parameters<typeof cancelBothMeasures>[0];
     readonly aux: { readonly cancel: () => boolean };
@@ -177,6 +179,7 @@ export function useControllerModeHandlers(deps: {
     cancelPattern: deps.pattern.cancelPattern,
     cancelHatch: () => deps.artwork.cancelAll() || deps.projectImages.cancel(),
     cancelMeasure: () => cancelBothMeasures(deps.ui.partMeasure, deps.ui.aux.cancel),
+    onEnterMode: deps.onEnterMode,
   });
 }
 

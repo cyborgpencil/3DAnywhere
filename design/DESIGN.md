@@ -403,7 +403,7 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
 | F or Home              | Fit all                                                                                                                     |
 | G                      | Move: 3D gizmo for selected solids, else the Move card                                                                      |
 | Ctrl+S                 | Export a `.3da` project file                                                                                                |
-| Alt+1, Alt+2           | Mode: Sketch, Part (`Alt+3..Alt+7` reserved for Mesh, SVG, Scan, CAM, Motion as each mode ships)                            |
+| Alt+1, Alt+2, Alt+6    | Mode: Sketch, Part, CAM (`Alt+3..Alt+5`, `Alt+7` reserved for Mesh, SVG, Scan, Motion as each mode ships)                   |
 | M                      | Measure: two clicks on the sketch plane (or edge/face length, area and perimeter in Part mode); amber highlight and readout |
 | K                      | Toggle construction on the selection, or the next click                                                                     |
 | / or Ctrl+K            | Command search                                                                                                              |

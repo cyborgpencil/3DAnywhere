@@ -458,3 +458,24 @@ export {
 } from './commands/imageCommands';
 export { canonicalizeEdgeRef, edgeRefKey } from './document/edgeRefs';
 export { isZeroVec3Deg, rotateVec3EulerDeg, transformPointEulerDeg } from './math/vec3Euler';
+export type {
+  CamOperation,
+  CamOperationKind,
+  CamPostFlavor,
+  CamProjectData,
+  CamStockBox,
+  CamStockSetup,
+  CamTool,
+  CamToolKind,
+  CamToolpathSegment,
+  CamToolpathSegmentKind,
+  CamWcsOrigin,
+} from './document/camTypes';
+export {
+  addCamOperationCommand,
+  removeCamOperationCommand,
+  removeCamToolCommand,
+  setCamSetupCommand,
+  updateCamOperationCommand,
+  upsertCamToolCommand,
+} from './commands/camCommands';

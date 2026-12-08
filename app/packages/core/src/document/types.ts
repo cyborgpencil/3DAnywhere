@@ -1,4 +1,5 @@
 import type { UnitSettings } from '../units/units';
+import type { CamProjectData } from './camTypes';
 import type { NodeId } from './ids';
 import type { SketchLayer } from './layers';
 import type { MachineExportSettings } from './machineTypes';
@@ -9,9 +10,12 @@ import type { MachineExportSettings } from './machineTypes';
  * Schema 6 adds angled/face-offset construction `PlaneSource`, `PlaneNode.fixedPlacement`,
  * `AxisNode.source`, `PointNode`, and `RevolveAxis.kind = 'axis-node'`;
  * Schema 7 (2026-12-08) adds `ShellFeature`, `DraftFeature`, `SweepFeature`, `LoftFeature`,
- * `CircularPatternFeature`, `MirrorBodyFeature`, and `DirectEditFeature`.
+ * `CircularPatternFeature`, `MirrorBodyFeature`, and `DirectEditFeature`;
+ * Schema 8 (2026-12-08) adds `ProjectDocument.cam` (CAM stock/WCS setup, tools, operations).
  */
-export const CURRENT_SCHEMA_VERSION = 7;
+export const CURRENT_SCHEMA_VERSION = 8;
+
+export * from './camTypes';
 
 export type Vec2Mm = {
   readonly x: number;
@@ -563,6 +567,7 @@ export type ProjectDocument = {
   readonly activeSketchId: NodeId | null;
   readonly nodes: Readonly<Record<NodeId, DocumentNode>>;
   readonly machineExport?: MachineExportSettings | undefined;
+  readonly cam?: CamProjectData | undefined;
 };
 
 export type CameraProjection = 'orthographic' | 'perspective';

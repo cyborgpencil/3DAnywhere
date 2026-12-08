@@ -1,6 +1,7 @@
 import { useRef, type ReactElement, type ReactNode } from 'react';
 import { type CameraState, type NodeId, type ProjectDocument } from '@3da/core';
 import type {
+  CamOverlaySpec,
   ModelSelectionRef,
   MoveGizmoRenderState,
   SelectMode,
@@ -181,7 +182,7 @@ export type SketchViewChromeDeps = {
   readonly viewport: { readonly width: number; readonly height: number };
   readonly gridSizeMm: number;
   readonly viewMode: 'sketch' | '3d-view';
-  readonly uiMode?: 'sketch' | 'part' | undefined;
+  readonly uiMode?: 'sketch' | 'part' | 'cam' | undefined;
   readonly newSketchOpen: boolean;
   readonly changePlaneOpen?: boolean | undefined;
   readonly selectedFace?: SelectedFaceOption | undefined;
@@ -227,6 +228,7 @@ export type SketchViewChromeDeps = {
   } | null;
   readonly outlinerSelectedNodeId?: NodeId | null | undefined;
   readonly activeFeatureSketchIds?: readonly NodeId[] | undefined;
+  readonly camOverlay?: CamOverlaySpec | null | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
 
@@ -243,11 +245,12 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
     deps.movePreview,
   );
   const worldImages = useWorldImages(doc);
+  const modeSceneKey = deps.uiMode === 'cam' ? 'part' : deps.uiMode;
   const { solids, ghostSketches } = useModeScene(
     runtime,
     doc,
     deps.solids,
-    deps.uiMode,
+    modeSceneKey,
     deps.activeFeatureSketchIds,
   );
   const cubeDragCameraRef = useRef<CameraState | null>(null);
@@ -359,6 +362,7 @@ function renderWorldUnderlay(
         solids={deps.changePlaneOpen || deps.newSketchOpen ? deps.solids : scene.solids}
         images={scene.worldImages}
         toolPreview={deps.toolPreview}
+        camOverlay={deps.camOverlay}
         previewPlanes={mergedPreviewPlanes.length > 0 ? mergedPreviewPlanes : undefined}
         selectedSolids={deps.selectedSolids}
         moveGizmo={deps.moveGizmo}

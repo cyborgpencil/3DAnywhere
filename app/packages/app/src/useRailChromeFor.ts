@@ -1,4 +1,5 @@
 import type { NodeId } from '@3da/core';
+import type { CamOverlaySpec } from '@3da/render';
 import type { OpenMenuKind } from '@3da/ui';
 import { collectVisibleConstructionVisuals } from './construct/constructHelpers';
 import type { useConstructSession } from './construct/useConstructSession';
@@ -49,7 +50,8 @@ export function useRailChromeFor(
     };
     readonly modelUi: ModelWorkspace;
     readonly outliner: ReturnType<typeof useOutliner>;
-    readonly uiMode: 'sketch' | 'part';
+    readonly uiMode: 'sketch' | 'part' | 'cam';
+    readonly camOverlay?: CamOverlaySpec | null | undefined;
     readonly sketchOnFace: ReturnType<typeof useSketchOnFace>;
     readonly movePreview: MoveSession['preview'];
     readonly construct?: ReturnType<typeof useConstructSession> | undefined;
@@ -87,6 +89,7 @@ export function useRailChromeFor(
     booleanOpen: modelUi.booleanSession.open || modelUi.fillet.draft !== null,
     outlinerSelectedNodeId: outliner.selectedNodeId,
     activeFeatureSketchIds,
+    camOverlay: deps.camOverlay,
     onButtonHint: ui.setButtonHint,
   });
 }

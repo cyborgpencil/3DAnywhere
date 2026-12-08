@@ -17,6 +17,7 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
     expect(options).toEqual([
       { id: 'sketch', label: 'Sketch', shortcut: 'Alt+1', digit: 'Digit1' },
       { id: 'part', label: 'Part', shortcut: 'Alt+2', digit: 'Digit2' },
+      { id: 'cam', label: 'CAM', shortcut: 'Alt+6', digit: 'Digit6' },
     ]);
     expect(options.every((o) => o.disabledReason === undefined)).toBe(true);
     expect(getModeManifest('part')?.ownObjectTypes).toEqual(['body']);
@@ -26,15 +27,15 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
   it('filters disabled modes and caches lazy module loads by ModeId', async () => {
     const loadDisabled = vi.fn(() =>
       Promise.resolve({
-        id: 'cam' as const,
+        id: 'scan' as const,
         manifest: {
-          id: 'cam' as const,
-          label: 'CAM',
-          shortcut: 'Alt+6',
-          digit: 'Digit6',
-          order: 6,
+          id: 'scan' as const,
+          label: 'Scan',
+          shortcut: 'Alt+5',
+          digit: 'Digit5',
+          order: 5,
           enabled: false,
-          ownObjectTypes: ['cam' as const],
+          ownObjectTypes: ['scan' as const],
           ghostableObjectTypes: ['body' as const],
           commands: [],
           keys: [],
@@ -62,21 +63,26 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
       { manifest: meshMod.manifest, loadModule: loadMesh },
       {
         manifest: {
-          id: 'cam',
-          label: 'CAM',
-          shortcut: 'Alt+6',
-          digit: 'Digit6',
-          order: 6,
+          id: 'scan',
+          label: 'Scan',
+          shortcut: 'Alt+5',
+          digit: 'Digit5',
+          order: 5,
           enabled: false,
-          ownObjectTypes: ['cam'],
+          ownObjectTypes: ['scan'],
           ghostableObjectTypes: ['body'],
-          commands: [{ id: 'cam.setup', label: 'Setup' }],
+          commands: [{ id: 'scan.import', label: 'Import Scan' }],
           keys: [],
         },
         loadModule: loadDisabled,
       },
     ];
-    expect(enabledModeManifests(custom).map((m) => m.id)).toEqual(['sketch', 'part', 'mesh']);
+    expect(enabledModeManifests(custom).map((m) => m.id)).toEqual([
+      'sketch',
+      'part',
+      'mesh',
+      'cam',
+    ]);
 
     const cache = new Map<ModeId, Promise<ModeModule>>();
     const first = await loadModeModule('mesh', custom, cache);
@@ -85,7 +91,7 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
     expect(second).toBe(meshMod);
     expect(loadMesh).toHaveBeenCalledTimes(1);
 
-    expect(await loadModeModule('cam', custom, cache)).toBeNull();
+    expect(await loadModeModule('scan', custom, cache)).toBeNull();
     expect(loadDisabled).not.toHaveBeenCalled();
   });
 

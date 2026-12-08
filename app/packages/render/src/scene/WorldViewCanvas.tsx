@@ -5,6 +5,7 @@ import type { CameraState, Vec3 } from '@3da/core';
 import { PerspectiveCamera, Scene, WebGLRenderer, type Camera } from 'three';
 import { createMatchedThreeCamera, syncThreeCamera } from '../camera/syncThreeCamera';
 import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
+import type { CamOverlaySpec } from './camToolpathLayer';
 import { createRetainedWorldScene, type RetainedWorldScene } from './retainedWorldScene';
 import type { WorldPlanePreview } from './planePreview';
 import type { WorldImageQuad } from './retainedImages';
@@ -62,6 +63,7 @@ export type WorldViewCanvasProps = {
   readonly images?: readonly WorldImageQuad[] | undefined;
   readonly toolPreview?: ToolPreviewSpec | null | undefined;
   readonly previewPlanes?: readonly WorldPlanePreview[] | undefined;
+  readonly camOverlay?: CamOverlaySpec | null | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
   readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
   readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
@@ -93,6 +95,9 @@ function worldCanvasDataAttrs(props: WorldViewCanvasProps, previewExtent: string
     'data-select-mode': props.selectMode ?? 'body',
     'data-hover-kind': props.hoveredSolids?.[0]?.kind ?? '',
     'data-selected-count': props.selectedSolids?.length ?? 0,
+    'data-cam-stock': props.camOverlay?.stock ? 'true' : 'false',
+    'data-cam-segments': props.camOverlay?.segments?.length ?? 0,
+    'data-cam-sim-mesh': props.camOverlay?.stockMesh ? 'true' : 'false',
   };
 }
 

@@ -1,5 +1,6 @@
 import type { CameraState, Vec3 } from '@3da/core';
 import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
+import type { CamOverlaySpec } from './camToolpathLayer';
 import type { WorldPlanePreview } from './planePreview';
 import type { SelectMode } from './selectionMarksData';
 import type { WorldImageQuad } from './retainedImages';
@@ -42,6 +43,7 @@ export type WorldSceneInput = {
   readonly images?: readonly WorldImageQuad[] | undefined;
   readonly toolPreview?: ToolPreviewSpec | null | undefined;
   readonly previewPlanes?: readonly WorldPlanePreview[] | undefined;
+  readonly camOverlay?: CamOverlaySpec | null | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
   readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
   readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
@@ -286,7 +288,8 @@ export function planWorldSceneUpdate(
   if (solidsChanged || !marksEq(prev, next)) rebuild.push('marks');
   const toolPreviewChanged =
     !toolPreviewEq(prev.toolPreview, next.toolPreview) ||
-    !previewPlanesEq(prev.previewPlanes, next.previewPlanes);
+    !previewPlanesEq(prev.previewPlanes, next.previewPlanes) ||
+    prev.camOverlay !== next.camOverlay;
   const hasOverlay = Boolean(prev.moveGizmo) || Boolean(next.moveGizmo);
   const gizmoNeedsRebuild =
     hasOverlay &&

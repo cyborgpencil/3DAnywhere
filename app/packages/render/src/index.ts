@@ -11,6 +11,14 @@ export {
 } from './scene/WorldViewCanvas';
 
 export { addWorldSolids, type WorldSolidMesh, type ModelSelectionRef } from './scene/worldSolids';
+export {
+  addCamOverlay,
+  type CamOverlaySpec,
+  type CamStockBoxVisual,
+  type CamStockMeshVisual,
+  type CamToolpathSegment,
+  type CamToolpathSegmentKind,
+} from './scene/camToolpathLayer';
 export { type WorldPlanePreview } from './scene/planePreview';
 export { createRetainedImages, type WorldImageQuad } from './scene/retainedImages';
 export {

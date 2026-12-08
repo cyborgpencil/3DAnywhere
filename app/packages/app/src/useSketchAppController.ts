@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { NodeId, Tool, ToolEvent } from '@3da/core';
 import type { SketchScreenProps } from '@3da/ui';
+import { useCamSession, withCamScreenProps, type CamSession } from './cam/useCamSession';
 import { useDeviceUiSettings } from './deviceUiSettings';
 import { composeModelScreenProps } from './model/composeModelScreen';
 import { useSelectOtherFor, type SelectOtherWiring } from './selectOther/useSelectOther';
@@ -42,6 +43,7 @@ import { useConstructSession } from './construct/useConstructSession';
 import { useWithSolidTools, type SolidToolsSession } from './solid-tools/useSolidToolsSession';
 import type { AppRuntime } from './runtime';
 import {
+  activatePartMode,
   buildBottomTabItems,
   useIdleMergeToast,
   useRuntimeSubscriptions,
@@ -147,6 +149,7 @@ type BaseScreenPropsDeps = {
   readonly modeHandlers: ReturnType<typeof useControllerModeHandlers>;
   readonly sketchOnFace: ReturnType<typeof useSketchOnFace>;
   readonly selectOther: SelectOtherWiring;
+  readonly cam: CamSession;
 };
 
 function useBaseScreenProps(deps: BaseScreenPropsDeps) {
@@ -185,7 +188,8 @@ function useBaseScreenProps(deps: BaseScreenPropsDeps) {
       ui,
       modelUi,
       outliner,
-      uiMode,
+      uiMode: deps.cam.active ? 'cam' : uiMode,
+      camOverlay: deps.cam.overlay,
       sketchOnFace: deps.sketchOnFace,
       movePreview: move.preview,
       construct: ws.construct,
@@ -260,7 +264,8 @@ function useControllerScreenProps(
         ui.partMeasure.armed ||
         ws.artwork.anyOpen ||
         ws.projectImages.anyOpen ||
-        ws.machineExport.open,
+        ws.machineExport.open ||
+        deps.cam.active,
       showLockedViewGrid: deps.deviceUi.showLockedViewGrid,
       onToggleLockedViewGrid: deps.deviceUi.toggleLockedViewGrid,
       onSwitchToSketch: deps.modeHandlers.onSelectModeSketch,
@@ -393,6 +398,34 @@ function useControllerWorkspaces(
   };
 }
 
+function useCamForController(
+  runtime: AppRuntime,
+  doc: ReturnType<typeof useRuntimeSubscriptions>['doc'],
+  ws: ReturnType<typeof useWithSolidTools<ReturnType<typeof useControllerWorkspaces>>>,
+  ui: ReturnType<typeof useUiOverlayWiring>,
+  showToast: ReturnType<typeof useToastNotifier>['showToast'],
+) {
+  const cam = useCamSession({
+    runtime,
+    doc,
+    meshes: ws.modelUi.builtMeshes ?? [],
+    showToast,
+  });
+  const modeHandlers = useControllerModeHandlers({
+    runtime,
+    ...ws,
+    ui,
+    onEnterMode: (id) => {
+      if (id === 'cam') {
+        activatePartMode(runtime);
+        ws.modelUi.setAppMode('model');
+        void cam.enter();
+      }
+    },
+  });
+  return { cam, modeHandlers };
+}
+
 export function useSketchAppController(
   runtime: AppRuntime,
 ): Omit<
@@ -404,16 +437,9 @@ export function useSketchAppController(
   useIdleMergeToast(rt.idleNode.lastOutcome, showToast);
   const activeTool = runtime.toolManager.getActiveTool();
   const editSketchRef = useRef<(sketchId: NodeId) => void>(() => undefined);
-  const baseWs = useControllerWorkspaces(
-    runtime,
-    rt,
-    activeTool,
-    showToast,
-    clearToast,
-    (sketchId) => {
-      editSketchRef.current(sketchId);
-    },
-  );
+  const baseWs = useControllerWorkspaces(runtime, rt, activeTool, showToast, clearToast, (id) => {
+    editSketchRef.current(id);
+  });
   const ws = useWithSolidTools(runtime, rt.doc, baseWs, showToast);
   const extrudeShortcutRef = useRef<() => void>(() => undefined);
   const sketchOnFaceShortcutRef = useRef<() => boolean>(() => false);
@@ -450,21 +476,25 @@ export function useSketchAppController(
   );
   sketchOnFaceShortcutRef.current = sketchOnFace.onCreateSketchOnFace;
   changePlaneTapRef.current = sketchOnFace.onTap;
-  const modeHandlers = useControllerModeHandlers({ runtime, ...ws, ui });
+  const { cam, modeHandlers } = useCamForController(runtime, rt.doc, ws, ui, showToast);
   editSketchRef.current = modeHandlers.openSketchById;
   const deviceUi = useDeviceUiSettings(runtime);
   useWorkspacePersistence(runtime, rt, ws, ui, showToast);
-  return useControllerScreenProps({
-    runtime,
-    rt,
-    toast,
-    showToast,
-    clearToast,
-    activeTool,
-    ui,
-    ws,
-    deviceUi,
-    modeHandlers,
-    sketchOnFace,
-  });
+  return withCamScreenProps(
+    useControllerScreenProps({
+      runtime,
+      rt,
+      toast,
+      showToast,
+      clearToast,
+      activeTool,
+      ui,
+      ws,
+      deviceUi,
+      modeHandlers,
+      sketchOnFace,
+      cam,
+    }),
+    cam,
+  );
 }

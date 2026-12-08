@@ -16,6 +16,7 @@ import {
   assertUnzippedBudget,
 } from '../safety/caps';
 import { migrateDocument } from './migrations';
+import { validateCamProjectData } from './validateCam';
 import { validateDocumentFeatures } from './validateFeatures';
 import { validateSolidExtraFeature } from './validateSolidExtra';
 
@@ -262,6 +263,7 @@ function parseManifest(json: string): Omit<ProjectArchive, 'attachments'> {
     );
   }
   validateDocumentFeatures(migrated);
+  validateCamProjectData((migrated as { cam?: unknown }).cam);
   return {
     format: PROJECT_ARCHIVE_FORMAT,
     schemaVersion,
