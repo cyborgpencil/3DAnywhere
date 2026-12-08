@@ -10,6 +10,7 @@ import type { AppRuntime } from './runtime';
 
 export const DISPLAY_SIZE_SCALE_KEY = '3da.ui.displaySizeScale.v1';
 export const SNAP_STRENGTH_PX_KEY = '3da.ui.snapStrengthPx.v1';
+export const SHOW_LOCKED_VIEW_GRID_KEY = '3da.ui.showLockedViewGrid.v1';
 export const MIN_DISPLAY_SIZE_SCALE = 0.7;
 export const MAX_DISPLAY_SIZE_SCALE = 1.6;
 export const DEFAULT_DISPLAY_SIZE_SCALE = 1.0;
@@ -39,6 +40,27 @@ function writeStoredNumber(key: string, value: number): void {
   }
 }
 
+function readStoredBoolean(key: string, fallback: boolean): boolean {
+  try {
+    if (typeof localStorage === 'undefined') return fallback;
+    const raw = localStorage.getItem(key);
+    if (raw === 'true') return true;
+    if (raw === 'false') return false;
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStoredBoolean(key: string, value: boolean): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(key, value ? 'true' : 'false');
+  } catch {
+    // Ignore private-mode or storage quota errors for UI-only preferences.
+  }
+}
+
 /** Device-local SIZE (node/glyph scale) and STR (snap radius) slider state. */
 export function useDeviceUiSettings(runtime: AppRuntime) {
   const [sizeScale, setSizeScaleState] = useState<number>(() =>
@@ -51,6 +73,9 @@ export function useDeviceUiSettings(runtime: AppRuntime) {
   );
   const [menuTransparency, setMenuTransparencyState] = useState<number>(() =>
     readMenuTransparency(),
+  );
+  const [showLockedViewGrid, setShowLockedViewGridState] = useState<boolean>(() =>
+    readStoredBoolean(SHOW_LOCKED_VIEW_GRID_KEY, false),
   );
   const snapSettings = useSyncExternalStore(
     runtime.snapSettings.subscribe,
@@ -91,6 +116,19 @@ export function useDeviceUiSettings(runtime: AppRuntime) {
     setMenuTransparencyState(writeMenuTransparency(next));
   }, []);
 
+  const setShowLockedViewGrid = useCallback((next: boolean) => {
+    setShowLockedViewGridState(next);
+    writeStoredBoolean(SHOW_LOCKED_VIEW_GRID_KEY, next);
+  }, []);
+
+  const toggleLockedViewGrid = useCallback(() => {
+    setShowLockedViewGridState((prev) => {
+      const next = !prev;
+      writeStoredBoolean(SHOW_LOCKED_VIEW_GRID_KEY, next);
+      return next;
+    });
+  }, []);
+
   return {
     sizeScale,
     setSizeScale,
@@ -98,5 +136,8 @@ export function useDeviceUiSettings(runtime: AppRuntime) {
     setSnapStrengthPx,
     menuTransparency,
     setMenuTransparency,
+    showLockedViewGrid,
+    setShowLockedViewGrid,
+    toggleLockedViewGrid,
   };
 }

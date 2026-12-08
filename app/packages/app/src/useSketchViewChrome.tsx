@@ -401,6 +401,7 @@ export type RailAndViewChromeDeps = {
   readonly booleanOpen?: boolean | undefined;
   readonly outlinerSelectedNodeId?: NodeId | null | undefined;
   readonly activeFeatureSketchIds?: readonly NodeId[] | undefined;
+  readonly showGrid?: boolean | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
 
@@ -440,7 +441,7 @@ export function useRailAndViewChrome(deps: RailAndViewChromeDeps): RailAndViewCh
     lockedFace: deps.rt.lockedFace,
     viewport: deps.rt.viewport,
     gridSizeMm: deps.rt.snapSettings.gridSizeMm,
-    showGrid: deps.rt.snapSettings.showGrid,
+    showGrid: deps.showGrid ?? deps.rt.snapSettings.showGrid,
     hoveredSolids: deps.hoveredSolids,
     selectMode: deps.selectMode,
     xray: deps.xray,

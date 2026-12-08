@@ -242,7 +242,13 @@ export function getDefaultLayoutRegions(viewport: ViewportSize): LayoutRegions {
     TOP_CLEAR_Y + 4,
     Math.round(96 * scale),
   );
-  const snapTop = clampNumber(viewport.height - 460, TOP_CLEAR_Y + 8, 300);
+  const snapHeight = 390;
+  const snapX = Math.max(popupLeft, rightX - 8 - SNAP_MENU_WIDTH);
+  const snapY = clampNumber(
+    (viewport.height - snapHeight) / 2,
+    TOP_CLEAR_Y + 8,
+    Math.max(TOP_CLEAR_Y + 8, viewport.height - bottomClear - snapHeight),
+  );
   const numpadWidth = Math.round(NUMPAD_WIDTH * scale);
   const numpadHeight = Math.round(226 * scale);
   const numpadRight = Math.round((viewport.width >= 1000 ? 126 : NUMPAD_RIGHT) * scale);
@@ -260,7 +266,7 @@ export function getDefaultLayoutRegions(viewport: ViewportSize): LayoutRegions {
       height: bottomTabsHeight,
     },
     popup: { x: popupLeft, y: popupTop, width: popupWidth, height: Math.round(300 * scale) },
-    snapMenu: { x: popupLeft, y: snapTop, width: SNAP_MENU_WIDTH, height: 390 },
+    snapMenu: { x: snapX, y: snapY, width: SNAP_MENU_WIDTH, height: snapHeight },
     numberPad: { x: numpadX, y: numpadY, width: numpadWidth, height: numpadHeight },
   };
 }

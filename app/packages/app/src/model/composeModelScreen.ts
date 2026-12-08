@@ -1,5 +1,10 @@
 import { createElement, Fragment, type ReactElement, type ReactNode } from 'react';
 import { parseNumberPadValue, type OpenMenuKind, type SketchScreenProps } from '@3da/ui';
+import {
+  buildPartEmptyViewChrome,
+  fileMenuWithSearch,
+  type PartEmptyAndSettingsOptions,
+} from './composeModelEmptyHelper';
 import type { ProjectFilesWorkspace } from '../files/useProjectFiles';
 import type { MachineExportSession } from '../machine/useMachineExport';
 import type { MoveSession } from '../move/useMoveSession';
@@ -34,26 +39,7 @@ import { buildModelPartActions } from './modelPartActions';
 import type { GhostPickBinding } from './ghostPick';
 import type { ModelWorkspace } from './useModelWorkspace';
 
-function fileMenuWithSearch(
-  files: ProjectFilesWorkspace,
-  setOpenMenu: (value: OpenMenuKind) => void,
-  onExportMachine?: () => void,
-): ProjectFilesWorkspace['fileMenu'] {
-  return {
-    ...files.fileMenu,
-    ...(onExportMachine
-      ? {
-          onExportMachine: () => {
-            setOpenMenu('none');
-            onExportMachine();
-          },
-        }
-      : {}),
-    onCommandSearch: () => {
-      setOpenMenu('command-search');
-    },
-  };
-}
+export type { PartEmptyAndSettingsOptions } from './composeModelEmptyHelper';
 
 /** Builds Extrude, Revolve, and Move custom NumberPad bridges for the active model workspace. */
 export function buildModelNumberPadBridges(
@@ -406,7 +392,39 @@ function modelToolStateFields(
   };
 }
 
-/** Merges Extrude, Revolve, Move, timeline, kernel status, Outliner, and file-menu props onto SketchScreen props. */
+function resolveModelChromeAndHint(
+  assembled: AssembledModelScreenProps,
+  modelUi: ModelWorkspace,
+  move: MoveSession,
+  split: SplitSession,
+  pattern: PatternSession | undefined,
+  chrome: ReturnType<typeof buildChromeAndPadFlags>,
+  facePlaneError: string | null | undefined,
+  onOpenImport: (() => void) | undefined,
+  extra: PartEmptyAndSettingsOptions | undefined,
+): { readonly hint: string; readonly viewChrome: ReactNode } {
+  const hint =
+    chrome.holeHint ??
+    split.hint ??
+    pattern?.hint ??
+    resolveModelHint(
+      move.hint,
+      hasModelDialogOpen(modelUi, split, pattern),
+      assembled.hint,
+      facePlaneError,
+    );
+  const showPartEmpty =
+    assembled.uiMode === 'part' &&
+    modelUi.solids.length === 0 &&
+    !hasModelDialogOpen(modelUi, split, pattern) &&
+    !move.open &&
+    !extra?.blocked;
+  return {
+    hint,
+    viewChrome: buildPartEmptyViewChrome(chrome.viewChrome, showPartEmpty, onOpenImport, extra),
+  };
+}
+
 export function composeModelScreenProps(
   assembled: AssembledModelScreenProps,
   modelUi: ModelWorkspace,
@@ -421,6 +439,7 @@ export function composeModelScreenProps(
   machineExport?: MachineExportSession,
   selectOther?: SelectOtherLayer,
   pattern?: PatternSession,
+  extra?: PartEmptyAndSettingsOptions,
 ): AssembledModelScreenProps {
   const chrome = buildChromeAndPadFlags(
     assembled.viewChrome,
@@ -445,16 +464,17 @@ export function composeModelScreenProps(
     setOpenMenu,
     pattern,
   );
-  const hint =
-    chrome.holeHint ??
-    split.hint ??
-    pattern?.hint ??
-    resolveModelHint(
-      move.hint,
-      hasModelDialogOpen(modelUi, split, pattern),
-      assembled.hint,
-      facePlaneError,
-    );
+  const { hint, viewChrome } = resolveModelChromeAndHint(
+    assembled,
+    modelUi,
+    move,
+    split,
+    pattern,
+    chrome,
+    facePlaneError,
+    files.fileMenu.onOpenImport,
+    extra,
+  );
   return {
     ...assembled,
     ...modelToolStateFields(modelUi, split, pattern, assembled.canExtrude),
@@ -476,9 +496,9 @@ export function composeModelScreenProps(
     ),
     numberPad: { ...assembled.numberPad, hasNextField: chrome.hasNextField },
     ...tap,
-    viewChrome: chrome.viewChrome,
+    viewChrome,
     onToggleOutliner: outliner.toggle,
     outlinerOpen: outliner.open,
-    fileMenu: fileMenuWithSearch(files, setOpenMenu, machineExport?.openExportMachine),
+    fileMenu: fileMenuWithSearch(files, setOpenMenu, machineExport?.openExportMachine, extra),
   };
 }

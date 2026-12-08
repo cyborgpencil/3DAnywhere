@@ -75,5 +75,7 @@ export function resolveUiMode(
     modelUi.fillet.draft !== null ||
     split.open ||
     Boolean(pattern?.open);
-  return activeSketchId !== null && !modalOpen ? 'sketch' : 'part';
+  return (activeSketchId !== null || modelUi.appMode === 'sketch') && !modalOpen
+    ? 'sketch'
+    : 'part';
 }

@@ -12,6 +12,7 @@ import {
 export type FileMenuDraft = {
   readonly runtime: AppRuntime;
   readonly showToast: ShowToast;
+  readonly clearToast?: (() => void) | undefined;
   readonly run: (work: () => Promise<void>, fallback: string) => void;
   readonly recent: FileActionsMenuProps['recentProjects'];
   readonly snapshots: FileActionsMenuProps['snapshots'];
@@ -34,7 +35,7 @@ export function buildFileMenu(draft: FileMenuDraft): FileActionsMenuProps {
     onNewProject: () => {
       run(async () => {
         await startNewProject(runtime);
-        showToast('New project');
+        draft.clearToast?.();
       }, 'Could not create a new project.');
     },
     onOpenImport: draft.onOpenImport,

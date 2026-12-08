@@ -153,4 +153,23 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
     expect(arrowDown.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(aboutBtn);
   });
+
+  it('renders Show locked-view grid toggle (default OFF) and calls handler', () => {
+    const onToggle = vi.fn();
+    const el = renderIntoRoot(
+      <SettingsMenu
+        onCommandSearch={vi.fn()}
+        onAbout={vi.fn()}
+        showLockedViewGrid={false}
+        onToggleLockedViewGrid={onToggle}
+      />,
+    );
+    const toggle = findByTestId(el, 'settings-locked-view-grid') as HTMLButtonElement;
+    expect(toggle.textContent).toContain('Show locked-view grid');
+    expect(toggle.textContent).toContain('OFF');
+    act(() => {
+      toggle.click();
+    });
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
 });

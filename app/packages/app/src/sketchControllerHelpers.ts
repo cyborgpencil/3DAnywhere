@@ -11,7 +11,6 @@ import { setGridShown, setSnapEnabled, toggleSnapType, type SnapTypeKey } from '
 import type {
   BackAction,
   BottomTabItem,
-  ContextMenuAnchor,
   OpenMenuKind,
   SketchScreenProps,
   ToastMessage,
@@ -19,13 +18,12 @@ import type {
 } from '@3da/ui';
 import { defaultIsoCamera, type LookAtSolid } from '../../features/view-cube/src/index';
 import { describeBlockedMove, type IdleNodeSnapshot } from '../../features/close-gap/src/index';
-import { findSketchForExtrude } from '../../features/extrude/src/index';
 import { getImageEntriesSnapshot, subscribeImages } from './images/imageRegistry';
+export { useUiOverlayState } from './sketchSubToolWorkspaces';
 import { jumpCameraTo } from './cameraAnimation';
 import type { AppRuntime } from './runtime';
 import { getActiveSketchFromDoc } from './sketchOverlayBuilders';
-import { getActivePlaneFrame } from './sketchProjection';
-import { applyFitAll, createSketchOnBasePlane, lookAtSketchFrame } from './sketchViewCubeHandlers';
+import { applyFitAll, createSketchOnBasePlane } from './sketchViewCubeHandlers';
 import { buildActiveToolPanelProps } from './sketchViewModel';
 import type { PendingLeave, useNumberPadControls } from './useSketchNumberPad';
 import type { useStep2Controller } from './useStep2Controller';
@@ -79,15 +77,28 @@ export function useRuntimeSubscriptions(runtime: AppRuntime) {
 export function useToastNotifier() {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const counterRef = useRef(0);
+  const timerRef = useRef<number | null>(null);
+  const clearToast = useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    setToast(null);
+  }, []);
   const showToast = useCallback((text: string, tone: 'success' | 'warn' = 'success') => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
     counterRef.current += 1;
     const id = counterRef.current;
     setToast({ id, text, tone });
-    window.setTimeout(() => {
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
       setToast((curr) => (curr?.id === id ? null : curr));
     }, 3200);
   }, []);
-  return { toast, showToast };
+  return { toast, showToast, clearToast };
 }
 
 export function useIdleMergeToast(
@@ -171,7 +182,10 @@ export function resolveActiveContextName(
   uiMode: ModeId,
   sketchName: string,
 ): string {
-  if (uiMode === 'sketch') return sketchName.trim() || 'Sketch 1';
+  if (uiMode === 'sketch') {
+    if (doc.activeSketchId === null) return 'Sketch';
+    return sketchName.trim() || 'Sketch 1';
+  }
   const comp = doc.nodes[doc.activeComponentId];
   return comp?.kind === 'component' ? formatPartTabLabel(comp.name) : 'Part 1';
 }
@@ -187,14 +201,27 @@ export function buildBottomTabItems(
     kind: 'part',
     active: comp.id === doc.activeComponentId && (uiMode === 'part' || doc.activeSketchId === null),
   }));
-  const activeSketch = doc.activeSketchId !== null ? doc.nodes[doc.activeSketchId] : undefined;
-  if (activeSketch?.kind === 'sketch') {
+  const sketches = Object.values(doc.nodes).filter(
+    (node) => node.kind === 'sketch' && node.parentId === doc.activeComponentId,
+  );
+  for (const sketch of sketches) {
     partTabs.push({
-      id: activeSketch.id,
-      label: activeSketch.name,
+      id: sketch.id,
+      label: sketch.name,
       kind: 'sketch',
-      active: uiMode === 'sketch',
+      active: uiMode === 'sketch' && doc.activeSketchId === sketch.id,
     });
+  }
+  if (doc.activeSketchId !== null) {
+    const activeSketch = doc.nodes[doc.activeSketchId];
+    if (activeSketch?.kind === 'sketch' && activeSketch.parentId !== doc.activeComponentId) {
+      partTabs.push({
+        id: activeSketch.id,
+        label: activeSketch.name,
+        kind: 'sketch',
+        active: uiMode === 'sketch',
+      });
+    }
   }
   return partTabs;
 }
@@ -213,6 +240,7 @@ type RailMenuDeps = {
   readonly constructActive?: boolean | undefined;
   readonly onMove?: (() => void) | undefined;
   readonly moveActive?: boolean | undefined;
+  readonly clearToast?: (() => void) | undefined;
 };
 
 function railAuxFields(deps: RailMenuDeps) {
@@ -228,8 +256,9 @@ function railAuxFields(deps: RailMenuDeps) {
 }
 
 export function buildRailAndMenuCallbacks(deps: RailMenuDeps) {
-  const { runtime, setOpenMenu, pad, step2, handlers, solids } = deps;
+  const { runtime, setOpenMenu, pad, step2, handlers, solids, clearToast } = deps;
   const toggleMenu = (kind: OpenMenuKind) => (): void => {
+    clearToast?.();
     runtime.idleNodeController.dismissPendingBlockedFix();
     pad.clearPad();
     setOpenMenu((c) => (c === kind ? 'none' : kind));
@@ -270,6 +299,7 @@ export function buildRailAndMenuCallbacks(deps: RailMenuDeps) {
     onExtrudeTap: () => undefined,
     onOpenCanvasField: pad.openField,
     onTapDimensionValue: (dimId: NodeId) => {
+      clearToast?.();
       runtime.idleNodeController.dismissPendingBlockedFix();
       setOpenMenu('none');
       const spec = step2.startEditDimension(dimId);
@@ -317,11 +347,6 @@ export function activateSketchView(runtime: AppRuntime, sketchId: NodeId): void 
     runtime.store.dispatch(setActiveSketchCommand(sketchId));
   }
   runtime.setLockedFace(null);
-  const nextDoc = runtime.store.getDocument();
-  jumpCameraTo(
-    runtime,
-    lookAtSketchFrame(runtime.store.getCamera(), nextDoc, getActivePlaneFrame(nextDoc)),
-  );
 }
 
 function buildResolvedActivePanel(deps: {
@@ -457,63 +482,4 @@ export function buildPanelAndDialogProps(deps: {
       onConfirmLeave: deps.backNav.confirmLeaveApp,
     },
   };
-}
-
-export function useUiOverlayState() {
-  const [openMenu, setOpenMenu] = useState<OpenMenuKind>('none');
-  const [popupCollapsed, setPopupCollapsed] = useState(false);
-  const [contextMenuPos, setContextMenuPos] = useState<ContextMenuAnchor | null>(null);
-  const [pendingLeave, setPendingLeave] = useState<PendingLeave>(null);
-  const [leaveAppPromptOpen, setLeaveAppPromptOpen] = useState(false);
-  const [buttonHint, setButtonHint] = useState<string | null>(null);
-  const [contextTarget, setContextTarget] = useState<'canvas' | 'selection'>('canvas');
-  return {
-    openMenu,
-    setOpenMenu,
-    popupCollapsed,
-    setPopupCollapsed,
-    contextMenuPos,
-    setContextMenuPos,
-    pendingLeave,
-    setPendingLeave,
-    leaveAppPromptOpen,
-    setLeaveAppPromptOpen,
-    buttonHint,
-    setButtonHint,
-    contextTarget,
-    setContextTarget,
-  };
-}
-
-export function useLastEditedSketchTracker(docId: NodeId, activeSketchId: NodeId | null) {
-  const ref = useRef<{ docId: NodeId; sketchId: NodeId | null }>({
-    docId,
-    sketchId: activeSketchId,
-  });
-  useEffect(() => {
-    if (ref.current.docId !== docId) {
-      ref.current = { docId, sketchId: activeSketchId };
-    } else if (activeSketchId !== null) {
-      ref.current.sketchId = activeSketchId;
-    }
-  }, [docId, activeSketchId]);
-  return ref;
-}
-
-export function resolveSketchToReopen(
-  runtime: AppRuntime,
-  selectedSketchId: NodeId | null,
-  lastEdited: { readonly docId: NodeId; readonly sketchId: NodeId | null },
-): NodeId | null {
-  const doc = runtime.store.getDocument();
-  if (doc.activeSketchId !== null) return doc.activeSketchId;
-  if (selectedSketchId && doc.nodes[selectedSketchId]?.kind === 'sketch') return selectedSketchId;
-  if (
-    lastEdited.docId === doc.id &&
-    lastEdited.sketchId &&
-    doc.nodes[lastEdited.sketchId]?.kind === 'sketch'
-  ) {
-    return lastEdited.sketchId;
-  }
-  return findSketchForExtrude(doc, null);
 }

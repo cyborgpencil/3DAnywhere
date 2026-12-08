@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { ModeId, Tool } from '@3da/core';
+import type { ModeId, NodeId, Tool } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type {
   BottomTabItem,
@@ -56,6 +56,9 @@ export type AssembleSketchScreenDeps = {
   readonly runtime: AppRuntime;
   readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
   readonly toast: ReturnType<typeof useToastNotifier>['toast'];
+  readonly clearToast?: (() => void) | undefined;
+  readonly openSketchById?: ((sketchId: NodeId) => void) | undefined;
+  readonly outlinerSelectedSketchId?: NodeId | null | undefined;
   readonly activeTool: Tool | null;
   readonly numericFieldKeys: readonly string[];
   readonly step2: ReturnType<typeof useStep2Controller>;
@@ -89,14 +92,36 @@ export type AssembleSketchScreenDeps = {
   readonly sketchLayers?: SketchLayersSectionProps | undefined;
 };
 
+function findEditableSketchId(deps: AssembleSketchScreenDeps): NodeId | null {
+  const doc = deps.rt.doc;
+  if (
+    deps.outlinerSelectedSketchId &&
+    doc.nodes[deps.outlinerSelectedSketchId]?.kind === 'sketch'
+  ) {
+    return deps.outlinerSelectedSketchId;
+  }
+  const comp = doc.nodes[doc.activeComponentId];
+  if (comp?.kind !== 'component') return null;
+  for (let i = comp.childIds.length - 1; i >= 0; i -= 1) {
+    const id = comp.childIds[i];
+    if (id !== undefined && doc.nodes[id]?.kind === 'sketch') return id;
+  }
+  return null;
+}
+
 function canvasContextBindings(
   deps: AssembleSketchScreenDeps,
   desktop: DesktopEditContext,
   ui: AssembleSketchScreenDeps['ui'],
   chrome: AssembleSketchScreenDeps['chrome'],
 ): Pick<SketchScreenProps, 'onCanvasContextMenu' | 'cursorReadout' | 'contextActions'> {
+  const editableSketchId =
+    deps.uiMode === 'sketch' && deps.rt.doc.activeSketchId === null
+      ? findEditableSketchId(deps)
+      : null;
   return {
     onCanvasContextMenu: (pos, coarse = false) => {
+      deps.clearToast?.();
       deps.runtime.idleNodeController.dismissPendingBlockedFix();
       ui.setButtonHint(null);
       deps.step2.clearSelection();
@@ -138,6 +163,15 @@ function canvasContextBindings(
       sketchOnFace: deps.sketchOnFaceContext,
       selectOther: deps.selectOtherContext,
       breakLink: buildBreakLinkAction(desktop),
+      editSketch:
+        editableSketchId && deps.openSketchById
+          ? {
+              label: 'Edit sketch',
+              onEditSketch: () => {
+                deps.openSketchById?.(editableSketchId);
+              },
+            }
+          : undefined,
     },
   };
 }
@@ -219,15 +253,8 @@ function buildModifyRailProps(deps: AssembleSketchScreenDeps) {
   };
 }
 
-/** Assembles the flat props object consumed by SketchScreen and composeModelScreenProps. */
-export function assembleSketchScreenProps(
-  deps: AssembleSketchScreenDeps,
-): Omit<
-  SketchScreenProps,
-  'canvasRef' | 'updatePrompt' | 'recoveryPrompt' | 'storageFullBanner' | 'extraChildren'
-> & { readonly viewChrome: ReactNode } {
+function buildBaseViewportFields(deps: AssembleSketchScreenDeps) {
   const { rt, ui, vm, chrome } = deps;
-  const desktop = desktopContext(deps);
   return {
     viewport: rt.viewport,
     projectName: rt.doc.name,
@@ -248,6 +275,20 @@ export function assembleSketchScreenProps(
     dragBlocked: Boolean(rt.idleNode.dragState?.blocked),
     dragBlockerIds: rt.idleNode.dragState?.blockerIds ?? [],
     contextMenuPos: ui.contextMenuPos,
+  };
+}
+
+/** Assembles the flat props object consumed by SketchScreen and composeModelScreenProps. */
+export function assembleSketchScreenProps(
+  deps: AssembleSketchScreenDeps,
+): Omit<
+  SketchScreenProps,
+  'canvasRef' | 'updatePrompt' | 'recoveryPrompt' | 'storageFullBanner' | 'extraChildren'
+> & { readonly viewChrome: ReactNode } {
+  const { rt, ui, vm, chrome } = deps;
+  const desktop = desktopContext(deps);
+  return {
+    ...buildBaseViewportFields(deps),
     ...canvasContextBindings(deps, desktop, ui, chrome),
     hint: vm.hint,
     toast: deps.toast,
@@ -286,6 +327,7 @@ export function assembleSketchScreenProps(
     ...deps.railCallbacks,
     ...buildModifyRailProps(deps),
     onOpenCanvasField: (key: string) => {
+      deps.clearToast?.();
       if (ui.popupCollapsed) {
         ui.setPopupCollapsed(false);
       }

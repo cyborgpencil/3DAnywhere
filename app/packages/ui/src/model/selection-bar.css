@@ -1,7 +1,7 @@
 /* Part-mode selection bar (design/mesh-mode/mockups/mesh-mode-02..04 frames). */
 .selection-bar {
   position: absolute;
-  left: 350px;
+  left: calc(var(--popup-left) + 286px);
   top: 62px;
   z-index: 9;
   display: flex;

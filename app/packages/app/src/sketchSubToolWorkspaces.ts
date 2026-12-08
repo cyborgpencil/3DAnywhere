@@ -1,0 +1,180 @@
+import { useRef, useState, type RefObject } from 'react';
+import type { ContextMenuAnchor, OpenMenuKind } from '@3da/ui';
+import { useFileWorkspace } from './files/useFileWorkspace';
+import { useImageWorkspacePart } from './images/useProjectImageSessions';
+import { useArtworkSessions } from './machine/artworkSessions';
+import { useMachineExport } from './machine/useMachineExport';
+import { cancelBothMeasures } from './measure/measureChrome';
+import type { ModelWorkspace } from './model/useModelWorkspace';
+import { useModeAndTabHandlers, type ModeUi } from './modeTabHandlers';
+import { useMoveFor } from './move/moveWiring';
+import type { OutlinerWorkspace } from './outliner/useOutliner';
+import type { PatternSession } from './pattern/usePatternSession';
+import type { AppRuntime } from './runtime';
+import type { useRuntimeSubscriptions, useToastNotifier } from './sketchControllerHelpers';
+import { cancelAnyMove } from './sketchControllerWiring';
+import type { SplitSession } from './split/useSplitSession';
+import type { CustomNumberPadBridge, PendingLeave } from './useSketchNumberPad';
+import type { useStep2Controller } from './useStep2Controller';
+
+export function collectPadBridges(
+  dimBridge: CustomNumberPadBridge,
+  modelBridges: readonly CustomNumberPadBridge[],
+  deps: {
+    readonly move: ReturnType<typeof useMoveFor>;
+    readonly split: SplitSession;
+    readonly pattern?: PatternSession | undefined;
+    readonly artwork: ReturnType<typeof useArtworkSessions>;
+    readonly projectImages: ReturnType<typeof useImageWorkspacePart>;
+  },
+): readonly CustomNumberPadBridge[] {
+  return [
+    dimBridge,
+    ...modelBridges,
+    deps.move.bridge,
+    deps.split.bridge,
+    ...(deps.pattern ? [deps.pattern.bridge] : []),
+    ...deps.artwork.bridges,
+    deps.projectImages.bridge,
+  ];
+}
+
+export function useUiOverlayState() {
+  const [openMenu, setOpenMenu] = useState<OpenMenuKind>('none');
+  const [popupCollapsed, setPopupCollapsed] = useState(false);
+  const [contextMenuPos, setContextMenuPos] = useState<ContextMenuAnchor | null>(null);
+  const [pendingLeave, setPendingLeave] = useState<PendingLeave>(null);
+  const [leaveAppPromptOpen, setLeaveAppPromptOpen] = useState(false);
+  const [buttonHint, setButtonHint] = useState<string | null>(null);
+  const [contextTarget, setContextTarget] = useState<'canvas' | 'selection'>('canvas');
+  return {
+    openMenu,
+    setOpenMenu,
+    popupCollapsed,
+    setPopupCollapsed,
+    contextMenuPos,
+    setContextMenuPos,
+    pendingLeave,
+    setPendingLeave,
+    leaveAppPromptOpen,
+    setLeaveAppPromptOpen,
+    buttonHint,
+    setButtonHint,
+    contextTarget,
+    setContextTarget,
+  };
+}
+
+type SubToolWorkspacesArgs = {
+  runtime: AppRuntime;
+  rt: ReturnType<typeof useRuntimeSubscriptions>;
+  modelUi: ModelWorkspace;
+  outliner: OutlinerWorkspace;
+  split: SplitSession;
+  pattern: PatternSession;
+  uiMode: 'sketch' | 'part';
+  showToast: ReturnType<typeof useToastNotifier>['showToast'];
+  clearToast: ReturnType<typeof useToastNotifier>['clearToast'];
+  cancelMoveRef: RefObject<() => boolean>;
+};
+
+export function useSubToolWorkspaces(args: SubToolWorkspacesArgs) {
+  const {
+    runtime,
+    rt,
+    modelUi,
+    outliner,
+    split,
+    pattern,
+    uiMode,
+    showToast,
+    clearToast,
+    cancelMoveRef,
+  } = args;
+  const cancelHatchRef = useRef<() => boolean>(() => false);
+  const cancelImagesRef = useRef<() => boolean>(() => false);
+  const cancelAllSubTools = () => {
+    split.cancelSplit();
+    pattern.cancelPattern();
+    cancelMoveRef.current();
+    cancelHatchRef.current();
+    cancelImagesRef.current();
+    machineExport.closeExportMachine();
+  };
+  const files = useFileWorkspace(
+    runtime,
+    showToast,
+    outliner.selectedNodeId,
+    uiMode,
+    (target) => {
+      cancelAllSubTools();
+      modelUi.onExtrudeSvgSketch(target);
+    },
+    clearToast,
+  );
+  const machineExport = useMachineExport(
+    runtime,
+    rt.doc,
+    rt.camera,
+    rt.viewport,
+    outliner.selectedNodeId,
+    showToast,
+    () => {
+      cancelHatchRef.current();
+      cancelImagesRef.current();
+    },
+  );
+  const move = useMoveFor(runtime, modelUi, outliner, showToast);
+  cancelMoveRef.current = move.cancel;
+  const artwork = useArtworkSessions({
+    runtime,
+    doc: rt.doc,
+    camera: rt.camera,
+    viewport: rt.viewport,
+    showToast,
+    model: modelUi,
+    onBeforeOpen: cancelAllSubTools,
+  });
+  cancelHatchRef.current = artwork.cancelAll;
+  const projectImages = useImageWorkspacePart({
+    runtime,
+    doc: rt.doc,
+    camera: rt.camera,
+    viewport: rt.viewport,
+    modelUi,
+    outlinerSelectedId: outliner.selectedNodeId,
+    showToast,
+    onBeforeOpen: cancelAllSubTools,
+  });
+  cancelImagesRef.current = projectImages.cancel;
+  return { files, machineExport, move, artwork, projectImages };
+}
+
+export function useControllerModeHandlers(deps: {
+  readonly runtime: AppRuntime;
+  readonly modelUi: ModelWorkspace;
+  readonly outliner: OutlinerWorkspace;
+  readonly step2: ReturnType<typeof useStep2Controller>;
+  readonly move: ReturnType<typeof useMoveFor>;
+  readonly split: SplitSession;
+  readonly pattern: PatternSession;
+  readonly artwork: ReturnType<typeof useArtworkSessions>;
+  readonly projectImages: ReturnType<typeof useImageWorkspacePart>;
+  readonly ui: ModeUi & {
+    readonly partMeasure: Parameters<typeof cancelBothMeasures>[0];
+    readonly aux: { readonly cancel: () => boolean };
+  };
+}) {
+  return useModeAndTabHandlers({
+    runtime: deps.runtime,
+    modelUi: deps.modelUi,
+    outliner: deps.outliner,
+    step2: deps.step2,
+    ui: deps.ui,
+    cancelMove: () => cancelAnyMove(deps.modelUi, deps.move),
+    cancelSplit: deps.split.cancelSplit,
+    cancelPattern: deps.pattern.cancelPattern,
+    cancelHatch: () => deps.artwork.cancelAll() || deps.projectImages.cancel(),
+    cancelMeasure: () => cancelBothMeasures(deps.ui.partMeasure, deps.ui.aux.cancel),
+  });
+}

@@ -24,6 +24,7 @@ export type OutlinerWorkspace = {
 export function useOutliner(
   runtime: AppRuntime,
   onBodyPick?: (featureId: NodeId) => void,
+  onEditSketch?: (sketchId: NodeId) => void,
 ): OutlinerWorkspace {
   const doc = useSyncExternalStore(runtime.store.subscribe, runtime.store.getDocument);
   const [open, setOpen] = useState(false);
@@ -53,6 +54,7 @@ export function useOutliner(
       renamingId={renamingId}
       renameValue={renameValue}
       onBodyPick={onBodyPick}
+      onEditSketch={onEditSketch}
       setSelectedId={setSelectedId}
       setSearch={setSearch}
       setDocked={setDocked}

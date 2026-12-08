@@ -249,6 +249,8 @@ export {
   ExtrudeDepthHandle,
   MoveGizmoOverlay,
   MovePanel,
+  PartEmptyState,
+  type PartEmptyStateProps,
   PickChipView,
   SelectOtherMenu,
   SelectionBar,

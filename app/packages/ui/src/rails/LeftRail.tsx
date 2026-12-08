@@ -39,6 +39,8 @@ export type LeftRailProps = {
   readonly constraintIconsVisible: boolean;
   readonly constraintIconsForcedOn?: boolean | undefined;
   readonly featuresOpen: boolean;
+  readonly newSketchOpen?: boolean | undefined;
+  readonly onNewSketch?: (() => void) | undefined;
   readonly onSelectMode?: ((id: ModeId) => void) | undefined;
   readonly onSelectModeSketch: () => void;
   readonly onSelectModePart: () => void;
@@ -111,6 +113,22 @@ function SketchDrawButtons(props: LeftRailProps): ReactElement {
   );
 }
 
+function NewSketchRailButton(props: LeftRailProps): ReactElement | null {
+  if (!props.onNewSketch) return null;
+  return (
+    <RailButton
+      testId="rail-new-sketch"
+      icon="plus"
+      label="New sketch"
+      tooltip="New sketch"
+      active={props.newSketchOpen}
+      ariaPressed={props.newSketchOpen}
+      onClick={props.onNewSketch}
+      onButtonHint={props.onButtonHint}
+    />
+  );
+}
+
 function SketchModeTools(props: LeftRailProps): ReactElement {
   const showConsTooltip = props.constraintIconsForcedOn
     ? 'Constraints always show in Constrain'
@@ -120,6 +138,7 @@ function SketchModeTools(props: LeftRailProps): ReactElement {
 
   return (
     <>
+      <NewSketchRailButton {...props} />
       <SketchDrawButtons {...props} />
       <RailButton
         testId="rail-construct"

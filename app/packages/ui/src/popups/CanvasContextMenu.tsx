@@ -6,11 +6,8 @@ import {
   type ReactElement,
   type RefObject,
 } from 'react';
-import {
-  clampContextMenuPosition,
-  computeCoarseContextMenuPosition,
-  type ViewportSize,
-} from '../shell/layout';
+import { placeCanvasContextMenu } from '../shell/contextMenuPlace';
+import type { ViewportSize } from '../shell/layout';
 import { handleMenuKeyDown, useDialogAutoFocus } from './dialogHooks';
 import './popups.css';
 
@@ -61,6 +58,13 @@ export type CanvasContextActions = {
     | {
         readonly count: number;
         readonly onBreak: () => void;
+      }
+    | undefined;
+  /** Re-enters a sketch without snapping the camera (Item 7). */
+  readonly editSketch?:
+    | {
+        readonly label?: string | undefined;
+        readonly onEditSketch: () => void;
       }
     | undefined;
 };
@@ -180,16 +184,13 @@ export function CanvasContextMenu(props: CanvasContextMenuProps): ReactElement {
   const selectionExtra =
     (props.contextActions?.sketchOnFace ? 36 : 0) + (props.contextActions?.breakLink ? 36 : 0);
   const selectionHeight = 280 + selectionExtra + extra;
-  const pos = props.coarse
-    ? computeCoarseContextMenuPosition(props.position, coarseSize, props.viewport)
-    : clampContextMenuPosition(
-        props.position,
-        {
-          width: 220,
-          height: props.contextActions?.target === 'selection' ? selectionHeight : 248 + extra,
-        },
-        props.viewport,
-      );
+  const pos = placeCanvasContextMenu(
+    Boolean(props.coarse),
+    props.position,
+    coarseSize,
+    props.contextActions?.target === 'selection' ? selectionHeight : 248 + extra,
+    props.viewport,
+  );
 
   return (
     <div
@@ -255,12 +256,76 @@ function SelectOtherItem(props: {
   );
 }
 
+function EditSketchMenuItem(props: {
+  readonly action: NonNullable<CanvasContextActions['editSketch']>;
+  readonly hideShortcuts?: boolean | undefined;
+  readonly onClose: () => void;
+}): ReactElement {
+  return (
+    <>
+      <ContextMenuButton
+        testId="canvas-ctx-edit-sketch"
+        label={props.action.label ?? 'Edit sketch'}
+        shortcut="dbl-click"
+        hideShortcut={props.hideShortcuts}
+        onClose={props.onClose}
+        onSelect={props.action.onEditSketch}
+      />
+      <hr className="cmenu__sep" />
+    </>
+  );
+}
+
+function CanvasViewActionItems(props: {
+  readonly actions: CanvasContextActions;
+  readonly hideShortcuts?: boolean | undefined;
+  readonly onClose: () => void;
+}): ReactElement {
+  const { actions, hideShortcuts, onClose } = props;
+  return (
+    <>
+      <ContextMenuButton
+        testId="canvas-ctx-paste"
+        label="Paste"
+        shortcut="Ctrl+V"
+        hideShortcut={hideShortcuts}
+        disabled={!actions.canPaste}
+        onClose={onClose}
+        onSelect={actions.onPaste}
+      />
+      <ContextMenuButton
+        testId="canvas-ctx-toggle-grid"
+        label="Toggle grid"
+        shortcut="Shift+G"
+        hideShortcut={hideShortcuts}
+        onClose={onClose}
+        onSelect={actions.onToggleGrid}
+      />
+      <ContextMenuButton
+        testId="canvas-ctx-toggle-snap"
+        label="Toggle snap"
+        shortcut="Shift+S"
+        hideShortcut={hideShortcuts}
+        onClose={onClose}
+        onSelect={actions.onToggleSnap}
+      />
+    </>
+  );
+}
+
 function CanvasContextItems(
   props: CanvasContextMenuProps & { readonly hideShortcuts?: boolean | undefined },
 ): ReactElement {
   const actions = props.contextActions;
   return (
     <>
+      {actions?.editSketch ? (
+        <EditSketchMenuItem
+          action={actions.editSketch}
+          hideShortcuts={props.hideShortcuts}
+          onClose={props.onClose}
+        />
+      ) : null}
       <ContextMenuButton
         testId="canvas-ctx-undo"
         label="Undo"
@@ -289,33 +354,11 @@ function CanvasContextItems(
         onSelect={props.onFitAll}
       />
       {actions ? (
-        <>
-          <ContextMenuButton
-            testId="canvas-ctx-paste"
-            label="Paste"
-            shortcut="Ctrl+V"
-            hideShortcut={props.hideShortcuts}
-            disabled={!actions.canPaste}
-            onClose={props.onClose}
-            onSelect={actions.onPaste}
-          />
-          <ContextMenuButton
-            testId="canvas-ctx-toggle-grid"
-            label="Toggle grid"
-            shortcut="Shift+G"
-            hideShortcut={props.hideShortcuts}
-            onClose={props.onClose}
-            onSelect={actions.onToggleGrid}
-          />
-          <ContextMenuButton
-            testId="canvas-ctx-toggle-snap"
-            label="Toggle snap"
-            shortcut="Shift+S"
-            hideShortcut={props.hideShortcuts}
-            onClose={props.onClose}
-            onSelect={actions.onToggleSnap}
-          />
-        </>
+        <CanvasViewActionItems
+          actions={actions}
+          hideShortcuts={props.hideShortcuts}
+          onClose={props.onClose}
+        />
       ) : null}
       {props.hasActiveTool ? (
         <>

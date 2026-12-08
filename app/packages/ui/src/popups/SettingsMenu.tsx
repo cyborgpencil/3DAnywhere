@@ -166,6 +166,15 @@ export function SettingsMenu({
         />
       ) : null}
       <div className="morem__hd">APP</div>
+      {props.onToggleLockedViewGrid ? (
+        <MenuActionItem
+          testId="settings-locked-view-grid"
+          label="Show locked-view grid"
+          tag={props.showLockedViewGrid ? 'ON' : 'OFF'}
+          tooltip="Show background grid only while a view is locked (default Off)"
+          onClick={props.onToggleLockedViewGrid}
+        />
+      ) : null}
       <SettingsAppearanceRow transparency={menuTransparency} onChange={onChangeMenuTransparency} />
       <MenuActionItem
         testId="settings-command-search"

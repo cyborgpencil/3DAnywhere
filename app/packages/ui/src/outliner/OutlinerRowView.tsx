@@ -13,7 +13,19 @@ function buildRowMenuActions(
   if (row.menuActions) {
     return row.menuActions;
   }
-  return [
+  const baseActions: OutlinerMenuAction[] = [
+    ...(row.kind === 'sketch' && panel.onEditSketch
+      ? [
+          {
+            key: 'edit-sketch',
+            label: 'Edit sketch',
+            testId: `outliner-edit-sketch-${row.id}`,
+            run: () => {
+              panel.onEditSketch?.(row.id);
+            },
+          },
+        ]
+      : []),
     {
       key: 'isolate',
       label: 'Isolate',
@@ -68,6 +80,7 @@ function buildRowMenuActions(
       },
     },
   ];
+  return baseActions;
 }
 
 function RowMenu(props: {
@@ -147,6 +160,11 @@ function RowName(props: {
       data-testid={`outliner-name-${row.id}`}
       onClick={() => {
         panel.onSelect(row.id);
+      }}
+      onDoubleClick={() => {
+        if (row.kind === 'sketch') {
+          panel.onEditSketch?.(row.id);
+        }
       }}
     >
       {row.name}

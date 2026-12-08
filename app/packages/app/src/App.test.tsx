@@ -471,7 +471,7 @@ describe('App shell, storage recovery, and update prompt', () => {
     expect(findByTestId(h8.rootEl, 'rail-select')?.getAttribute('aria-pressed')).toBe('true');
     expect(findByTestId(h8.rootEl, 'rail-part-extrude')?.hasAttribute('disabled')).toBe(true);
     pickMode(h8.rootEl, 'sketch');
-    expect(cubeCard?.getAttribute('data-view-locked')).toBe('none');
+    expect(cubeCard?.getAttribute('data-view-locked')).toBe('top');
     pickMode(h8.rootEl, 'part');
     expect(cubeCard?.getAttribute('data-view-locked')).toBe('top');
     pickMode(h8.rootEl, 'sketch');

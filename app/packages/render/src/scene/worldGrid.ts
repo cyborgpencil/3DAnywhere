@@ -127,22 +127,29 @@ function addLines(
  * lines (every 50 mm) and the axes run on behind the menus and fade toward the horizon.
  * No ground disc.
  */
-export function addFadingGrid(scene: Object3D, frame: GridFrame, gridSizeMm: number): void {
-  const step = gridSizeMm > 0 ? gridSizeMm : 5;
-  const minorExtent = Math.min(MINOR_EXTENT, step * 150);
-  const minor = new Map<number, number[]>();
-  const major = new Map<number, number[]>();
-  addLines(
-    minor,
-    frame,
-    step,
-    minorExtent,
-    false,
-    (i) => i === 0 || Math.abs(i * step) % 50 < 0.001,
-  );
-  addLines(major, frame, 50, MAJOR_EXTENT, true, (i) => i === 0);
-  addBuckets(scene, minor, GRID);
-  addBuckets(scene, major, GRID_MAJOR);
+export function addFadingGrid(
+  scene: Object3D,
+  frame: GridFrame,
+  gridSizeMm: number,
+  options?: { readonly showGridLines?: boolean | undefined },
+): void {
+  if (options?.showGridLines !== false) {
+    const step = gridSizeMm > 0 ? gridSizeMm : 5;
+    const minorExtent = Math.min(MINOR_EXTENT, step * 150);
+    const minor = new Map<number, number[]>();
+    const major = new Map<number, number[]>();
+    addLines(
+      minor,
+      frame,
+      step,
+      minorExtent,
+      false,
+      (i) => i === 0 || Math.abs(i * step) % 50 < 0.001,
+    );
+    addLines(major, frame, 50, MAJOR_EXTENT, true, (i) => i === 0);
+    addBuckets(scene, minor, GRID);
+    addBuckets(scene, major, GRID_MAJOR);
+  }
   const n = Math.floor(MAJOR_EXTENT / 50);
   const xAxis = new Map<number, number[]>();
   const yAxis = new Map<number, number[]>();

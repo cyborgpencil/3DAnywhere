@@ -409,17 +409,43 @@ test('loads the built PWA app shell with v2 chrome, About/licence, and desktop l
     });
     await expect(page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('rail-part-extrude')).toBeVisible();
+    await expect(page.getByTestId('part-empty-state')).toBeVisible();
+
+    if (testInfo.project.name === 'desktop-mouse') {
+      // Fix #7: Features panel must not overlap SelectionBar at 1280x720.
+      await page.getByTestId('rail-pull-left').click();
+      await expect(page.getByTestId('features-panel')).toBeVisible();
+      const featBox = await page.getByTestId('features-panel').boundingBox();
+      const selBox = await page.getByTestId('selection-bar').boundingBox();
+      if (featBox && selBox) {
+        expect(featBox.x + featBox.width).toBeLessThanOrEqual(selBox.x);
+      }
+      await page.keyboard.press('Escape');
+    }
 
     await page.getByTestId('mode-dropdown').click();
 
     await page.getByTestId('mode-sketch').click();
     await expect(page.getByTestId('mode-dropdown')).toHaveText('Sketch');
-    await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
-    await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Sketch 1 · Select');
+    await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', '3d-view');
+    await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Sketch · Select');
+    await expect(page.getByTestId('status-pill')).toHaveCSS('user-select', 'none');
+    await expect(page.getByTestId('rail-new-sketch')).toBeVisible();
 
-    // Step 7 About & licence summary merged from step7-hardening.spec.ts.
+    // Re-enter Sketch 1 via bottom tab, then snap Top view onto Sketch 1 and check Settings Item 11.
+    await page.getByTestId('bottom-tab-1').click();
+    await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Sketch 1 · Select');
+    await page.getByTestId('view-cube-face-top').click();
+    await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
+
+    // Step 7 About & licence summary + Item 11 locked-view grid toggle (default OFF).
     await page.getByTestId('rail-settings').click();
     await expect(page.getByTestId('settings-menu')).toBeVisible();
+    await expect(page.getByTestId('settings-locked-view-grid')).toContainText('OFF');
+    await page.getByTestId('settings-locked-view-grid').click();
+    await expect(page.getByTestId('settings-locked-view-grid')).toContainText('ON');
+    await page.getByTestId('settings-locked-view-grid').click();
+    await expect(page.getByTestId('settings-locked-view-grid')).toContainText('OFF');
     await page.getByTestId('settings-about').click();
     await expect(page.getByTestId('about-dialog')).toBeVisible();
     await expect(page.getByTestId('about-dialog')).toContainText('LGPL-2.1');
@@ -428,8 +454,21 @@ test('loads the built PWA app shell with v2 chrome, About/licence, and desktop l
     if (await page.getByTestId('settings-menu').isVisible()) {
       await page.getByTestId('rail-settings').click();
     }
+    // Second tap on locked TOP face unlocks so status pill shows Sketch 1 · Select again.
+    await page.getByTestId('view-cube-face-top').click();
+    await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Sketch 1 · Select');
 
     if (testInfo.project.name === 'desktop-mouse') {
+      // Fix #5 (C46): Snap menu opens beside right-rail Snap button.
+      await page.getByTestId('rail-snap').click();
+      await expect(page.getByTestId('snap-menu')).toBeVisible();
+      const snapMenuBox = await page.getByTestId('snap-menu').boundingBox();
+      const snapBtnBox = await page.getByTestId('rail-snap').boundingBox();
+      if (snapMenuBox && snapBtnBox) {
+        expect(snapMenuBox.x + snapMenuBox.width).toBeLessThanOrEqual(snapBtnBox.x);
+        expect(snapMenuBox.x).toBeGreaterThan(400);
+      }
+      await page.keyboard.press('Escape');
       await verifyDesktopShell(page, driver, harness);
     }
 

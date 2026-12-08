@@ -36,6 +36,8 @@ export type FileActionsMenuProps = {
   readonly onExportMachine?: (() => void) | undefined;
   readonly displayUnit?: 'mm' | 'in' | undefined;
   readonly onToggleUnits?: (() => void) | undefined;
+  readonly showLockedViewGrid?: boolean | undefined;
+  readonly onToggleLockedViewGrid?: (() => void) | undefined;
   readonly schemaWarning?: string | undefined;
 };
 

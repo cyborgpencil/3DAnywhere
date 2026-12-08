@@ -5,14 +5,10 @@ import type { ModelWorkspace } from './model/useModelWorkspace';
 import { loadModeModule } from './modes/registry';
 import type { OutlinerWorkspace } from './outliner/useOutliner';
 import type { AppRuntime } from './runtime';
-import {
-  activatePartMode,
-  activateSketchView,
-  resolveSketchToReopen,
-} from './sketchControllerHelpers';
+import { activatePartMode, activateSketchView } from './sketchControllerHelpers';
 import type { useStep2Controller } from './useStep2Controller';
 
-type ModeUi = {
+export type ModeUi = {
   readonly pad: { readonly clearPad: () => void };
   readonly setOpenMenu: (menu: OpenMenuKind) => void;
   readonly handlers: { readonly requestLeaveOrSwitch: (toolId: string | null) => void };
@@ -82,14 +78,11 @@ type ModeAndTabDeps = {
   readonly cancelPattern?: (() => boolean) | undefined;
   readonly cancelHatch?: (() => boolean) | undefined;
   readonly cancelMeasure?: (() => boolean) | undefined;
-  readonly lastEditedRef: {
-    readonly current: { readonly docId: NodeId; readonly sketchId: NodeId | null };
-  };
 };
 
 /** Sketch / Part mode switches and the bottom-tab handler. */
 export function useModeAndTabHandlers(deps: ModeAndTabDeps) {
-  const { runtime, modelUi, outliner, step2, ui, cancelMove, lastEditedRef } = deps;
+  const { runtime, modelUi, step2, ui, cancelMove } = deps;
   const { cancelSplit, cancelPattern, cancelHatch, cancelMeasure } = deps;
 
   const clearAll = useCallback(() => {
@@ -114,20 +107,27 @@ export function useModeAndTabHandlers(deps: ModeAndTabDeps) {
     modelUi.setAppMode('model');
   }, [clearAll, modelUi, runtime, ui]);
 
+  const openSketchById = useCallback(
+    (sketchId: NodeId) => {
+      clearAll();
+      cancelActivePartTools(modelUi);
+      runtime.modeHost.cancelActive('sketch');
+      ui.setOpenMenu('none');
+      void loadModeModule('sketch');
+      activateSketchView(runtime, sketchId);
+      modelUi.setAppMode('sketch');
+    },
+    [clearAll, modelUi, runtime, ui],
+  );
+
   const onSelectModeSketch = useCallback(() => {
     clearAll();
     cancelActivePartTools(modelUi);
     runtime.modeHost.cancelActive('sketch');
     ui.setOpenMenu('none');
     void loadModeModule('sketch');
-    const target = resolveSketchToReopen(runtime, outliner.selectedSketchId, lastEditedRef.current);
-    if (target) {
-      activateSketchView(runtime, target);
-      modelUi.setAppMode('sketch');
-    } else {
-      ui.setOpenMenu('new-sketch');
-    }
-  }, [clearAll, lastEditedRef, modelUi, outliner.selectedSketchId, runtime, ui]);
+    modelUi.setAppMode('sketch');
+  }, [clearAll, modelUi, runtime, ui]);
 
   const onSelectMode = useCallback(
     (id: ModeId) => {
@@ -148,7 +148,7 @@ export function useModeAndTabHandlers(deps: ModeAndTabDeps) {
   const onSelectBottomTab = useCallback(
     (tab: BottomTabItem) => {
       if (tab.kind === 'sketch') {
-        onSelectModeSketch();
+        openSketchById(tab.id);
         return;
       }
       if (tab.id !== runtime.store.getDocument().activeComponentId) {
@@ -156,8 +156,15 @@ export function useModeAndTabHandlers(deps: ModeAndTabDeps) {
       }
       onSelectModePart();
     },
-    [onSelectModePart, onSelectModeSketch, runtime],
+    [onSelectModePart, openSketchById, runtime],
   );
 
-  return { onSelectMode, onSelectModePart, onSelectModeSketch, onSelectIdle, onSelectBottomTab };
+  return {
+    onSelectMode,
+    onSelectModePart,
+    onSelectModeSketch,
+    openSketchById,
+    onSelectIdle,
+    onSelectBottomTab,
+  };
 }

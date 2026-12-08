@@ -13,8 +13,9 @@ export function useFileWorkspace(
   selectedNodeId: string | null,
   mode: 'sketch' | 'part',
   onExtrudeSvgSketch?: (target: { readonly sketchId: NodeId; readonly fileName: string }) => void,
+  clearToast?: () => void,
 ): ProjectFilesWorkspace {
-  const files = useProjectFiles(runtime, showToast);
+  const files = useProjectFiles(runtime, showToast, clearToast);
   const canvas = useSyncExternalStore(runtime.subscribeCanvasSize, runtime.getCanvasSize);
   const desktop = canvas.width >= 1000;
   const svg = useSvgTransfer(runtime, showToast, desktop, mode, selectedNodeId, onExtrudeSvgSketch);

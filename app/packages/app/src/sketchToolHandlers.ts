@@ -1,5 +1,7 @@
 import { useCallback } from 'react';
+import { createSketchCommand, findBasePlaneId, setActiveSketchCommand } from '@3da/core';
 import type { OpenMenuKind } from '@3da/ui';
+import { MIRROR_TOOL_ID } from '../../features/sketch/src/mirror/manifest';
 import type { AppRuntime } from './runtime';
 import type { SketchToolHandlers } from './sketchControllerHelpers';
 import type { PendingLeave, useNumberPadControls } from './useSketchNumberPad';
@@ -11,17 +13,67 @@ function formatApplyToast(label: string, isClosed: boolean, wasOver: boolean): s
   return `Applied · ${label} stays on`;
 }
 
-export function useSketchToolHandlers(deps: {
+function commitSketchToolApply(
+  runtime: AppRuntime,
+  pad: ReturnType<typeof useNumberPadControls>,
+  showToast: (text: string, tone?: 'success' | 'warn') => void,
+  setPopupCollapsed: (v: boolean) => void,
+): void {
+  pad.flushPad();
+  const snap = runtime.toolManager.getSnapshot();
+  if (snap.preview?.overConstraint) {
+    showToast('Conflict · change value or Cancel', 'warn');
+    return;
+  }
+  if (!runtime.toolManager.apply()) return;
+  setPopupCollapsed(false);
+  if (snap.activeToolId === MIRROR_TOOL_ID) {
+    runtime.toolManager.deactivate({ force: 'discard' });
+    showToast('Applied · Mirror');
+    return;
+  }
+  showToast(
+    formatApplyToast(
+      snap.activeToolLabel ?? 'Tool',
+      Boolean(snap.preview?.closedPolygonMm),
+      Boolean(snap.preview?.overConstraint),
+    ),
+  );
+}
+
+function ensureActiveSketchForSketchTool(runtime: AppRuntime, targetId: string | null): void {
+  if (!targetId?.startsWith('sketch.')) return;
+  const doc = runtime.store.getDocument();
+  if (doc.activeSketchId !== null) return;
+  const comp = doc.nodes[doc.activeComponentId];
+  const existingId =
+    comp?.kind === 'component'
+      ? [...comp.childIds].reverse().find((id) => doc.nodes[id]?.kind === 'sketch')
+      : undefined;
+  if (existingId) {
+    runtime.store.dispatch(setActiveSketchCommand(existingId));
+    return;
+  }
+  const planeId = findBasePlaneId(doc, 'XY');
+  if (planeId) {
+    runtime.store.dispatch(createSketchCommand({ id: runtime.nextId(), planeId }));
+  }
+}
+
+type SketchToolHandlersDeps = {
   readonly runtime: AppRuntime;
   readonly pad: ReturnType<typeof useNumberPadControls>;
   readonly step2: ReturnType<typeof useStep2Controller>;
   readonly cancelMove: () => boolean;
   readonly cancelHatch?: (() => boolean) | undefined;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+  readonly clearToast?: (() => void) | undefined;
   readonly setOpenMenu: (m: OpenMenuKind) => void;
   readonly setPopupCollapsed: (v: boolean) => void;
   readonly setPendingLeave: (p: PendingLeave) => void;
-}): SketchToolHandlers {
+};
+
+export function useSketchToolHandlers(deps: SketchToolHandlersDeps): SketchToolHandlers {
   const {
     runtime,
     pad,
@@ -29,6 +81,7 @@ export function useSketchToolHandlers(deps: {
     cancelMove,
     cancelHatch,
     showToast,
+    clearToast,
     setOpenMenu,
     setPopupCollapsed,
     setPendingLeave,
@@ -36,6 +89,7 @@ export function useSketchToolHandlers(deps: {
 
   const requestLeaveOrSwitch = useCallback(
     (nextToolId: string | null) => {
+      clearToast?.();
       pad.clearPad();
       cancelMove();
       cancelHatch?.();
@@ -45,7 +99,12 @@ export function useSketchToolHandlers(deps: {
       setOpenMenu('none');
       setPopupCollapsed(false);
       const targetId = runtime.toolManager.getActiveTool()?.id === nextToolId ? null : nextToolId;
-      if (targetId !== null) runtime.idleNodeController.clearSelection();
+      if (targetId !== null) {
+        runtime.idleNodeController.clearSelection();
+        if (runtime.toolManager.getActiveTool() === null) {
+          ensureActiveSketchForSketchTool(runtime, targetId);
+        }
+      }
       const res =
         targetId === null
           ? runtime.toolManager.deactivate()
@@ -57,26 +116,21 @@ export function useSketchToolHandlers(deps: {
         return;
       }
     },
-    [cancelHatch, cancelMove, pad, runtime, setOpenMenu, setPendingLeave, setPopupCollapsed, step2],
+    [
+      cancelHatch,
+      cancelMove,
+      clearToast,
+      pad,
+      runtime,
+      setOpenMenu,
+      setPendingLeave,
+      setPopupCollapsed,
+      step2,
+    ],
   );
 
   const handleApply = useCallback(() => {
-    pad.flushPad();
-    const snap = runtime.toolManager.getSnapshot();
-    if (snap.preview?.overConstraint) {
-      showToast('Conflict · change value or Cancel', 'warn');
-      return;
-    }
-    if (runtime.toolManager.apply()) {
-      setPopupCollapsed(false);
-      showToast(
-        formatApplyToast(
-          snap.activeToolLabel ?? 'Tool',
-          Boolean(snap.preview?.closedPolygonMm),
-          Boolean(snap.preview?.overConstraint),
-        ),
-      );
-    }
+    commitSketchToolApply(runtime, pad, showToast, setPopupCollapsed);
   }, [pad, runtime, setPopupCollapsed, showToast]);
 
   const handleCancel = useCallback(() => {

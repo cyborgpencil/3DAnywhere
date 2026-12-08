@@ -133,8 +133,28 @@ function useSchemaMigrationWarning(runtime: AppRuntime, docId: string): string |
   return `Opened schema ${String(schemaNotice.fromSchema)} file. Saving writes schema ${String(CURRENT_SCHEMA_VERSION)}, which older apps refuse.`;
 }
 
+function useProjectImportHandler(
+  runtime: AppRuntime,
+  showToast: ShowToast,
+  run: (work: () => Promise<void>, fallback: string) => void,
+) {
+  return (event: ChangeEvent<HTMLInputElement>): void => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    run(async () => {
+      const [mod, buffer] = await Promise.all([requireFileTransfer(), file.arrayBuffer()]);
+      await mod.importBytes(runtime, file.name, new Uint8Array(buffer), showToast);
+    }, 'Import failed.');
+  };
+}
+
 /** Owns the Settings/Files menu file commands, hidden file input, and confirm dialogs. */
-export function useProjectFiles(runtime: AppRuntime, showToast: ShowToast): ProjectFilesWorkspace {
+export function useProjectFiles(
+  runtime: AppRuntime,
+  showToast: ShowToast,
+  clearToast?: () => void,
+): ProjectFilesWorkspace {
   const inputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const [renameOpen, setRenameOpen] = useState(false);
@@ -151,19 +171,11 @@ export function useProjectFiles(runtime: AppRuntime, showToast: ShowToast): Proj
     });
   };
   const onImageFileChange = useImagePickerBridge(runtime, imageInputRef, showToast, run);
-  const onFileChange = (event: ChangeEvent<HTMLInputElement>): void => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (file) {
-      run(async () => {
-        const [mod, buffer] = await Promise.all([requireFileTransfer(), file.arrayBuffer()]);
-        await mod.importBytes(runtime, file.name, new Uint8Array(buffer), showToast);
-      }, 'Import failed.');
-    }
-  };
+  const onFileChange = useProjectImportHandler(runtime, showToast, run);
   const fileMenu = buildFileMenu({
     runtime,
     showToast,
+    clearToast,
     run,
     recent: lists.recent,
     snapshots: lists.snapshots,

@@ -16,6 +16,7 @@ export {
   NewSketchPanel,
   NumberPad,
   OutlinerPanel,
+  PartEmptyState,
   PickChipView,
   RenameProjectDialog,
   SelectOtherMenu,

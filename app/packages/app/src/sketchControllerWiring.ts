@@ -97,13 +97,14 @@ export function viewportModelFor(
   moveEntityPreview?: Parameters<typeof buildSketchViewportModel>[0]['moveEntityPreview'],
   ghostFlat?: { readonly bodies: readonly RenderGhostFlatBody[]; readonly transform: string },
   imagePreview: Parameters<typeof buildSketchImageRenderables>[5] = null,
+  showGridOverride?: boolean,
 ) {
   const vm = buildSketchViewportModel({
     doc: rt.doc,
     camera: rt.camera,
     viewport: rt.viewport,
     gridSizeMm: rt.snapSettings.gridSizeMm,
-    showGrid: rt.snapSettings.showGrid,
+    showGrid: showGridOverride ?? rt.snapSettings.showGrid,
     sketchSelection: rt.sketchSelection,
     toolSnapshot: rt.toolSnapshot,
     idleNode: rt.idleNode,
@@ -153,6 +154,7 @@ export function useViewportModelFor(
   machineOpen: boolean,
   artworkOpen: boolean,
   moveEntityPreview?: Parameters<typeof buildSketchViewportModel>[0]['moveEntityPreview'],
+  showGridOverride?: boolean,
 ) {
   const ghostFlat = useGhostFlatBodies(
     runtime,
@@ -175,6 +177,7 @@ export function useViewportModelFor(
     moveEntityPreview,
     ghostFlat,
     imagePreview,
+    showGridOverride,
   );
 }
 
@@ -210,6 +213,7 @@ export function useRailChromeFor(
     readonly uiMode: 'sketch' | 'part';
     readonly sketchOnFace: ReturnType<typeof useSketchOnFace>;
     readonly movePreview: MoveSession['preview'];
+    readonly showLockedViewGrid?: boolean | undefined;
   },
   railCallbacks: ReturnType<typeof railCallbacksFor>,
 ) {
@@ -217,6 +221,8 @@ export function useRailChromeFor(
   const activeFeatureSketchIds = [modelUi.draft?.sketchId, modelUi.revolveDraft?.sketchId].filter(
     (id): id is string => Boolean(id),
   );
+  const showGrid =
+    rt.lockedFace !== null && Boolean(deps.showLockedViewGrid) && rt.snapSettings.showGrid;
   return useRailAndViewChrome({
     runtime,
     rt,
@@ -233,6 +239,7 @@ export function useRailChromeFor(
     hoveredSolids: modelUi.hoveredSolids,
     selectMode: modelUi.selectMode,
     xray: modelUi.xray,
+    showGrid,
     moveGizmo: modelUi.moveGizmo.renderState,
     extrudeOpen: modelUi.extrudeOpen || modelUi.revolveOpen || modelUi.holeOpen,
     booleanOpen: modelUi.booleanSession.open || modelUi.fillet.draft !== null,
@@ -254,6 +261,7 @@ export function railCallbacksFor(
   modelUi: ModelWorkspace,
   move: MoveSession,
   uiMode: 'sketch' | 'part',
+  clearToast?: () => void,
 ) {
   return buildRailAndMenuCallbacks({
     runtime,
@@ -262,6 +270,7 @@ export function railCallbacksFor(
     step2,
     handlers: ui.handlers,
     solids: modelUi.solids,
+    clearToast,
     onMeasure: () => {
       if (uiMode === 'part') {
         ui.aux.cancel();
@@ -410,6 +419,8 @@ function useEditDimBridge(step2: ReturnType<typeof useStep2Controller>): CustomN
   );
 }
 
+import { collectPadBridges } from './sketchSubToolWorkspaces';
+
 export function useUiBridgesAndBackNav(deps: {
   readonly runtime: AppRuntime;
   readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
@@ -423,6 +434,7 @@ export function useUiBridgesAndBackNav(deps: {
   readonly artwork: ArtworkSessions;
   readonly projectImages: ProjectImageSessions;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+  readonly clearToast?: (() => void) | undefined;
   readonly uiState: ReturnType<typeof useUiOverlayState>;
 }) {
   const dimBridge = useEditDimBridge(deps.step2);
@@ -444,15 +456,7 @@ export function useUiBridgesAndBackNav(deps: {
   const pad = useNumberPadControls(
     deps.runtime,
     deps.numericFieldKeys,
-    [
-      dimBridge,
-      ...modelBridges,
-      deps.move.bridge,
-      deps.split.bridge,
-      ...(deps.pattern ? [deps.pattern.bridge] : []),
-      ...deps.artwork.bridges,
-      deps.projectImages.bridge,
-    ],
+    collectPadBridges(dimBridge, modelBridges, deps),
     dialogScopeKey,
   );
   useEffect(() => {
@@ -467,6 +471,14 @@ export function useUiBridgesAndBackNav(deps: {
     deps.uiState.setOpenMenu,
     pad.clearPad,
   );
+  const { clearToast } = deps;
+  const openMenu = deps.uiState.openMenu;
+  const editingDim = deps.step2.effectiveEditingDim;
+  useEffect(() => {
+    if (pad.padState !== null || openMenu !== 'none' || editingDim !== null) {
+      clearToast?.();
+    }
+  }, [clearToast, editingDim, openMenu, pad.padState]);
   useReferenceDimensionAutoOpen(deps.rt, pad);
   const handlers = useSketchToolHandlers({
     runtime: deps.runtime,
@@ -475,6 +487,7 @@ export function useUiBridgesAndBackNav(deps: {
     cancelMove: () => cancelAnyMove(deps.modelUi, deps.move),
     cancelHatch: deps.artwork.cancelAll,
     showToast: deps.showToast,
+    clearToast: deps.clearToast,
     ...deps.uiState,
   });
   const { backNav, blockedPromptOpen } = useBackNavFor({

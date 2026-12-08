@@ -186,7 +186,9 @@ function buildOverlay(group: Object3D, input: WorldSceneInput): void {
 
 export const DEFAULT_WORLD_LAYER_BUILDERS: WorldLayerBuilders = {
   grid: (group, input) => {
-    if (input.showGrid !== false) addFadingGrid(group, input.frame, input.gridSizeMm);
+    addFadingGrid(group, input.frame, input.gridSizeMm, {
+      showGridLines: input.showGrid !== false,
+    });
   },
   images: (group) => {
     const images = createRetainedImages(group);

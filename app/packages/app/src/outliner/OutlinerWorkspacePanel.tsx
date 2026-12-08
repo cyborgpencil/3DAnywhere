@@ -26,8 +26,6 @@ import {
   type ProjectImagesFeatureModule,
 } from '../images/projectImagesLoader';
 import type { AppRuntime } from '../runtime';
-import { getActivePlaneFrame } from '../sketchProjection';
-import { lookAtSketchFrame } from '../sketchViewCubeHandlers';
 import { useModeView } from '../modeView/useModeView';
 import { buildOutlinerActions } from './outlinerActions';
 
@@ -43,6 +41,7 @@ export type OutlinerWorkspacePanelProps = {
   readonly renamingId: NodeId | null;
   readonly renameValue: string;
   readonly onBodyPick?: ((featureId: NodeId) => void) | undefined;
+  readonly onEditSketch?: ((sketchId: NodeId) => void) | undefined;
   readonly setSelectedId: (id: NodeId | null) => void;
   readonly setSearch: (value: string) => void;
   readonly setDocked: (value: boolean | ((current: boolean) => boolean)) => void;
@@ -71,9 +70,6 @@ function selectNode(
   if (node?.kind === 'sketch') {
     runtime.store.dispatch(setActiveSketchCommand(nodeId));
     runtime.setLockedFace(null);
-    const nextDoc = runtime.store.getDocument();
-    const camera = runtime.store.getCamera();
-    runtime.store.setCamera(lookAtSketchFrame(camera, nextDoc, getActivePlaneFrame(nextDoc)));
   }
 }
 
@@ -227,6 +223,7 @@ export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): Reac
         renameValue={props.renameValue}
         menuId={props.menuId}
         onSearch={props.setSearch}
+        onEditSketch={props.onEditSketch}
         {...actions}
       />
       {imagesMod && removingNode?.kind === 'image' ? (
