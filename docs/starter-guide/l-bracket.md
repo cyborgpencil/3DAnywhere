@@ -2,7 +2,7 @@
 
 Step-by-step CAD workflow from a clean 2D sketch to an editable 3D mounting bracket in [3D Anywhere](https://3danywhere.vercel.app/).
 
-*Checked against Deploy 96 on 2026-12-07.*
+*Checked against Deploy 110 on 2026-12-07.*
 
 ---
 
@@ -49,10 +49,10 @@ With your closed L profile ready, switch from 2D Sketch mode into 3D Part mode a
 
 1. **Switch to Part mode:** Open the **Mode** drop-down at the top left and select **Part** (or press `Alt+2`).
 2. **Start Extrude:** Click **Extrude** (`E`) on the left rail. On the first 3D operation in a session, wait a few seconds for the 3D engine status pill to finish loading.
-3. **Set the bracket width:** Click the **Depth** field, type `2` for `bracket_width`, and press `Tab`. Keep **Direction** set to **One side**. A translucent teal preview shows the extruded L-bracket.
+3. **Review Sketch, Filter & Regions, and set bracket width:** Confirm **Sketch** is set to `Sketch 1` (use the drop-down if your project has multiple sketches) and keep **Filter** on **Profiles** *(switch to **Curves**, **Faces**, or **Bodies** for open-curve or face picking)*. Click the **Depth** field, type `2` for `bracket_width`, and press `Tab`. Keep **Direction** set to **One side** and **Regions** set to **All closed** *(switch **Regions** to **Pick** when you want to click individual nested loops)*. A translucent teal preview shows the extruded L-bracket.
 
-![Extrude panel in Part mode showing Depth 2.000 in and translucent teal L-bracket preview](images/step2a-extrude-panel.png)
-*Figure 2A: The **Extrude** card with **Depth** set to `2.000 in` and **One side** selected. The translucent teal preview updates live before you commit.*
+![Extrude panel in Part mode showing Sketch 1, Filter Profiles, Depth 2.000 in, One side, Regions All closed, and translucent teal L-bracket preview](images/step2a-extrude-panel.png)
+*Figure 2A: The **Extrude** card with **Sketch** (`Sketch 1`), **Filter** (**Profiles**), **Depth** (`2.000 in`), **Direction** (**One side**), and **Regions** (**All closed**). The translucent teal preview updates live before you commit.*
 
 4. **Commit the solid & frame the view:** Click **✓ OK** (or press `Enter`) to create `Extrude 1` and return to **Select**. Click the **Fit** icon on the View Cube fan (or press `F`) to center the 3D solid.
 
@@ -63,8 +63,8 @@ With your closed L profile ready, switch from 2D Sketch mode into 3D Part mode a
 
 ### 3D Navigation Tips for Step 3
 
-- **Orbit & Pan:** Middle-drag on the canvas to orbit around the bracket; `Shift` + middle-drag to pan; scroll the mouse wheel to zoom at the pointer.
-- **View Cube & Fan:** Click any face on the bottom-right View Cube (`TOP`, `FRONT`, `RIGHT`) to align squarely, click **Ortho / Persp** (`P`) to toggle projection, or click **Fit** (`F`) to re-center.
+- **Orbit & Pan:** Middle-drag on the canvas to orbit around the bracket; `Shift` + middle-drag to pan; scroll the mouse wheel to zoom at the pointer. Dragging the canvas or View Cube never auto-snaps to a standard view.
+- **View Cube, Fan & Numpad Shortcuts:** Click any face on the bottom-right View Cube (`TOP`, `FRONT`, `RIGHT`) to align squarely (`Shift`+click for the opposite face), or use Numpad shortcuts: `Num 1` (Front), `Ctrl+Num 1` (Back), `Num 3` (Right), `Ctrl+Num 3` (Left), `Num 7` (Top), `Ctrl+Num 7` (Bottom), and `Num 5` or `P` (**Ortho / Persp** toggle). Click **Fit** (`F`) to re-center.
 - **Touch / Inner Screen:** Single-finger drag orbits, two-finger pinch zooms, and numeric fields open the on-screen keypad.
 
 ---
