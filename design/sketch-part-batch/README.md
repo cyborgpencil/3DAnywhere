@@ -14,8 +14,8 @@ Approved design for the 12 Sketch/Part workflow items and the UI items of the 17
 | `spb-04-part-all-sketches-and-boolean.png` | Items 5 & 8: Part Extrude with no sketch selected runs across all visible/available sketches; edges or closed profiles selectable; full boolean modifiers (`New`, `Join`, `Cut`, `Intersect`) | built (`B3`+`B4`) |
 | `spb-05-split-defaults-and-panel-autohide.png` | Items 1 & 12: `Part > Split` defaults to an axis, selected face, or closed sketch; tool panels autohide after Apply and return to `Select` | built (`B1`+`B4`) |
 | `spb-06-move-widget-plane-unlock-origin.png` | Items 9 & 10 (`REWRITE SCOPE`): standard CAD 3D Move widget (X/Y/Z arrows, plane squares, rotation rings) + `Unlock plane (Z)` button on sketches to move off original Z; visually distinct fixed world origin `(0,0,0)` and stationary X (red) / Y (green) axes | built (`B3`) |
-| `spb-07-locked-view-grid-and-settings.png` | Item 11: background grid shown only while view is locked (`Top locked · Ortho`), hidden by default, toggled via `Show locked-view grid` in `Settings` | built (`B1`) |
-| `spb-08-ui-bugfixes-layout-and-anchors.png` | Fix-list #4 (`C42` context menu clears `SIZE`/`STR`), #5 (`C46` Snap menu anchored to right-rail `Snap`), #6 (`C43` focus ring clears `mm` suffix), #7 (Features/Pattern panels clear `SelectionBar` at `1280×720`), #16 (`C47` non-blocking Part empty state). Cross-references `design/errors/mockups/err-01..05` (Fix-list #14). | built (`B1`) |
+| `spb-07-locked-view-grid-and-settings.png` | Restored ground & sketch grid ON by default across Sketch (2D/3D), Part, and CAM (superseding locked-only hiding); `Show grid` toggle in `Settings` & `Snap` (`Shift+G`) | redrawn (2026-12-08) |
+| `spb-08-ui-bugfixes-layout-and-anchors.png` | Fix-list #4 (`C42` context menu clears right slider), #5 (`C46` Snap menu anchored to right-rail `Snap`), #6 (`C43` focus ring clears `mm` suffix), #7 (Features/Pattern panels clear `SelectionBar` at `1280×720`), #16 (`C47` non-blocking Part empty state). Cross-references `design/errors/mockups/err-01..05` (Fix-list #14). | redrawn (`grid` + right slider only) |
 
 ### Inner screen (`752 × 835 CSS px at 3x`, fold crease at `x = 376`, `>= 44 px` touch targets, `render_v2.py --size 752x835 --scale 3`)
 
@@ -23,7 +23,7 @@ Approved design for the 12 Sketch/Part workflow items and the UI items of the 17
 | --- | --- | --- |
 | `spb-inner-01-plane-picker-and-new-sketch.png` | Items 2, 3, 6, 7 on inner screen (`New sketch` `>= 44 px` at top of Sketch rail, crease-safe plane picker & `View plane`, 3D view preserved on Sketch entry) | built (`B1`+`B3`) |
 | `spb-inner-02-move-gizmo-and-unlock.png` | Items 9, 10, 11 on inner screen (Move gizmo on sketch + `Unlock plane (Z)` `>= 44 px` in left half, fixed world origin/axes, locked-view grid note) | built (`B1`+`B3`) |
-| `spb-inner-03-outliner-and-long-press-fix.png` | Fix-list #1 (touch-and-hold `"Profile 1 · closed"` opens custom `>= 44 px` menu clear of `STR` without text highlight or Chrome Touch to Search), Fix-list #2 (Outliner eye/slashed-eye/parent-override on right half), Fix-list #4/#5 | built (`B1`+`B2`) |
+| `spb-inner-03-outliner-and-long-press-fix.png` | Fix-list #1 (touch-and-hold `"Profile 1 · closed"` opens custom `>= 44 px` menu clear of right slider without text highlight or Touch to Search), Fix-list #2 (Outliner eye/slashed-eye/parent-override on right half), Fix-list #4/#5 | redrawn (`grid` + right slider only) |
 
 ## Backlog (not mocked)
 

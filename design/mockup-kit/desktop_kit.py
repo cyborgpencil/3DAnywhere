@@ -148,7 +148,16 @@ def right_rail_live(mode='part', on='Select', off=None, snap_dot=True):
             + b('gear', 'Settings') + '</div>')
 
 
-SLIDERS = re.search(r'(<!-- SLIDERS.*?</div></div>\n<div class="slider r">.*?</div></div>\n)', _v2, re.S).group(1)
+SLIDERS = re.search(r'(<!-- SLIDERS.*?<div class="slider r">.*?</div></div>\n)', _v2, re.S).group(1)
+
+
+def right_slider(label='SNAP', pct=42, color='var(--or)'):
+    """Single contextual right-rail slider (replaces removed left SIZE slider)."""
+    pct = max(0, min(100, int(pct)))
+    fill_h = round(14 + pct * 1.32)
+    return (f'<div class="slider r"><div class="lab">{label}</div><div class="track"></div>'
+            f'<div class="fill" style="height:{fill_h}px;background:{color}"></div>'
+            f'<div class="knob" style="bottom:{fill_h + 4}px;border-color:{color}"></div></div>')
 
 
 def tabs(active='Part 1', extra=(), right='Files · Bracket'):

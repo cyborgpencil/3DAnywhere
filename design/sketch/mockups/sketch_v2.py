@@ -48,7 +48,7 @@ NODE='<div class="btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/
 SPL='<div class="btn" style="opacity:.45"><svg viewBox="0 0 24 24"><path d="M3 18c3-9 7-1 10-7s5-6 8-6"/></svg>Spline</div>'
 right_sk=right.replace('Select</div>\n','Select</div>\n '+NODE+'\n '+SPL+'\n',1)
 assert right_sk!=right
-sliders=re.search(r'(<!-- SLIDERS.*?</div></div>\n<div class="slider r">.*?</div></div>\n)',v2,re.S).group(1)
+sliders=re.search(r'(<!-- SLIDERS.*?<div class="slider r">.*?</div></div>\n)',v2,re.S).group(1)
 tabs=re.search(r'(<!-- BOTTOM TABS -->.*?</div>\n</div>\n)',v2,re.S).group(1)
 cube=re.search(r'(<!-- VIEW CUBE.*?</div>\n</div>\n)',v2,re.S).group(1)
 import sys
@@ -127,9 +127,15 @@ H=160
 fwd=' '.join(f'{x:.1f},{y:.1f}' for x,y in cv)
 top=' '.join(f'{x:.1f},{y-H:.1f}' for x,y in cv)
 surf='M'+' L'.join(f'{x:.1f},{y:.1f}' for x,y in cv)+' L'+' L'.join(f'{x:.1f},{y-H:.1f}' for x,y in reversed(cv))+' Z'
+iso_grid_inner='''<path d="M-300 0 L0 -150 L300 0 L0 150 Z" fill="none" stroke="#454c53"/>
+<g stroke="#3a4148" stroke-opacity=".55">
+ <path d="M-250 25 L50 -125 M-200 50 L100 -100 M-150 75 L150 -75 M-100 100 L200 -50 M-50 125 L250 -25"/>
+ <path d="M-250 -25 L50 125 M-200 -50 L100 100 M-150 -75 L150 75 M-100 -100 L200 50 M-50 -125 L250 25"/>
+</g>
+<path d="M-300 0 L300 0" stroke="#e5534b66" stroke-width="1.2"/><path d="M0 -150 L0 150" stroke="#57ab5a66" stroke-width="1.2"/>'''
 # ---------- Screen 4: extrude on open sketch (3D iso)
 s4=f'''<svg style="position:absolute;inset:0" width="868" height="964">
-<g transform="translate(434,560)"><path d="M-300 0 L0 -150 L300 0 L0 150 Z" fill="none" stroke="#454c53"/></g>
+<g transform="translate(434,560)">{iso_grid_inner}</g>
 <g transform="translate(434,560)">
 <!-- open S curve on ground (iso) and surface swept up 160px -->
 <path id="c" d="M-200 20 C-120 -60 -60 80 20 0 S 140 -70 200 -10" fill="none"/>
@@ -255,7 +261,7 @@ R=[(220,330),(520,330),(520,560),(220,560)]
 # ---- 6: open sketch thickened into a solid
 th=14
 s6=f'''<svg style="position:absolute;inset:0" width="868" height="964">
-<g transform="translate(434,560)"><path d="M-300 0 L0 -150 L300 0 L0 150 Z" fill="none" stroke="#454c53"/>
+<g transform="translate(434,560)">{iso_grid_inner}
 <path d="{surf}" fill="#cfd4d9" stroke="#9aa3ab" stroke-width="1.2" transform="translate({th},{th/2})"/>
 <path d="{surf}" fill="#eef1f3" stroke="#9aa3ab" stroke-width="1.2"/>
 <polyline points="{top}" fill="none" stroke="#2ec4c6" stroke-width="2"/>

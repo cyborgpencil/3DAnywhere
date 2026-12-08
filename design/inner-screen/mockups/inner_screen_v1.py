@@ -3,8 +3,10 @@
 # Step 2: python design/inner-screen/mockups/inner_screen_v1.py         (writes the frame HTML)
 # Step 3: python design/mockup-kit/render_v2.py --size 752x835 --scale 3 design/inner-screen/mockups/inner-0*.html
 # The base is the built app; the overlay draws only what the frame decides.
-import os
+import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'mockup-kit'))
+from desktop_kit import OBLIQUE, grid_svg  # noqa: E402
 W, H, CREASE = 752, 835, 376
 CSS = '''
 :root{--bg:#1b1e21;--panel:#262a2e;--panel2:#2f3439;--line:#3a4046;--txt:#d9dde1;--dim:#8b939b;--tq:#2ec4c6}
@@ -82,6 +84,7 @@ inner04 = (
     + '<div class="crease"></div>'
     + '<div class="pill">Part 1 &middot; <b>Extrude</b> &middot; 2 of 3 picked</div>'
     + '<svg style="position:absolute;inset:0" width="752" height="835">'
+    + grid_svg('lit', OBLIQUE, 3.2, (545, 345))
     + '<rect x="430" y="250" width="230" height="170" fill="rgba(46,196,198,.20)" stroke="#2ec4c6" stroke-width="2.4"/>'
     + '<circle cx="505" cy="335" r="34" fill="rgba(27,30,33,.72)" stroke="#8b939b" stroke-width="1.8" stroke-dasharray="5 4"/>'
     + '<circle cx="600" cy="335" r="30" fill="rgba(46,196,198,.28)" stroke="#2ec4c6" stroke-width="2.4"/>'

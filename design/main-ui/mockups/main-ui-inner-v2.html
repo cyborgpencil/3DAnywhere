@@ -80,7 +80,12 @@ body.open .outl{display:block}body.open .slider.r,body.open .otab{display:none!i
   <!-- iso ground grid -->
   <g transform="translate(434,560)">
    <path d="M-300 0 L0 -150 L300 0 L0 150 Z" fill="none" stroke="#454c53"/>
-   <g id="gl"></g>
+   <g stroke="#3a4148" stroke-opacity=".55">
+    <path d="M-250 25 L50 -125 M-200 50 L100 -100 M-150 75 L150 -75 M-100 100 L200 -50 M-50 125 L250 -25"/>
+    <path d="M-250 -25 L50 125 M-200 -50 L100 100 M-150 -75 L150 75 M-100 -100 L200 50 M-50 -125 L250 25"/>
+   </g>
+   <path d="M-300 0 L300 0" stroke="#e5534b66" stroke-width="1.2"/>
+   <path d="M0 -150 L0 150" stroke="#57ab5a66" stroke-width="1.2"/>
   </g>
  </g>
 </svg>
@@ -147,9 +152,8 @@ body.open .outl{display:block}body.open .slider.r,body.open .otab{display:none!i
  <div class="btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2l1.5 3 3.3-.8.8 3.3 3 1.5-1.8 2.9 1.8 2.9-3 1.5-.8 3.3-3.3-.8L12 22l-1.5-3-3.3.8-.8-3.3-3-1.5L5.2 12 3.4 9.1l3-1.5.8-3.3 3.3.8z"/></svg>Settings</div>
 </div>
 
-<!-- SLIDERS on inner edge of each rail -->
-<div class="slider l"><div class="lab">SIZE</div><div class="track"></div><div class="fill" style="height:120px;background:var(--tq)"></div><div class="knob" style="bottom:124px;border-color:var(--tq)"></div></div>
-<div class="slider r"><div class="lab">STR</div><div class="track"></div><div class="fill" style="height:70px;background:var(--or)"></div><div class="knob" style="bottom:74px;border-color:var(--or)"></div></div>
+<!-- SLIDERS on inner edge of right rail -->
+<div class="slider r"><div class="lab">SNAP</div><div class="track"></div><div class="fill" style="height:70px;background:var(--or)"></div><div class="knob" style="bottom:74px;border-color:var(--or)"></div></div>
 
 <!-- FEATURE DIALOG near active (left) rail -->
 <div class="dialog">

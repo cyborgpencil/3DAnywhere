@@ -19,12 +19,14 @@ from desktop_kit import (  # noqa: E402
     chip,
     cube_block,
     gizmo_svg,
+    grid_svg,
     left_rail_live,
     page,
     part_svg,
     pill,
     proj,
     right_rail_live,
+    right_slider,
     tabs,
     write,
 )
@@ -168,7 +170,7 @@ cmenu_01 = (
     '</div>'
 )
 write(HERE, 'spb-01-sketch-idle-and-new-sketch', pg(
-    part_svg('lit', grid=False),
+    part_svg('lit', grid=True),
     f'<svg style="position:absolute;inset:0" width="{W}" height="{H}">{world_origin_svg()}{sk1_3d}</svg>',
     pill('Bracket · <b>Sketch</b> · no active sketch (camera stays in 3D view)'),
     sketch_rail_with_new(),
@@ -204,7 +206,7 @@ plane_card = (
     '</div>'
 )
 write(HERE, 'spb-02-plane-picker-and-view-plane', pg(
-    part_svg('lit', grid=False),
+    part_svg('lit', grid=True),
     f'<svg style="position:absolute;inset:0" width="{W}" height="{H}">{xy_q}{xz_q}{yz_q}{view_q}{world_origin_svg()}</svg>',
     pill('Bracket · <b>New sketch</b> · pick XY / XZ / YZ, a face, or View plane'),
     sketch_rail_with_new(new_active=True),
@@ -242,7 +244,7 @@ ctx_03 = (
     '</div>'
 )
 write(HERE, 'spb-03-sketch-visibility-and-outliner', pg(
-    part_svg('lit', grid=False),
+    part_svg('lit', grid=True),
     f'<svg style="position:absolute;inset:0" width="{W}" height="{H}">{world_origin_svg()}{sk2_vis}</svg>',
     sel_bar('Body'),
     pill('Bracket · <b>Part</b> · Select · Sketch 2 stays visible until consumed'),
@@ -277,13 +279,13 @@ sk_edges_svg = (
       f'L{proj((34, -20, 12), OBLIQUE, 4.2, (640, 400))[0]:.1f} {proj((34, -20, 12), OBLIQUE, 4.2, (640, 400))[1]:.1f}" stroke="#ffd166" stroke-width="3"/>'
 )
 write(HERE, 'spb-04-part-all-sketches-and-boolean', pg(
-    part_svg('lit', grid=False),
+    part_svg('lit', grid=True),
     f'<svg style="position:absolute;inset:0" width="{W}" height="{H}">{world_origin_svg()}{sk_edges_svg}</svg>',
     sel_bar('Body'),
     pill('Bracket · <b>Part</b> · Extrude · pick closed profiles or edges across all sketches'),
     left_rail_live('part', on='Extrude'),
     right_rail_live('part', on=''),
-    SLIDERS,
+    right_slider('DEPTH', 28, 'var(--tq)'),
     cube_block(OBLIQUE, 'Persp'),
     TRIAD,
     tabs(active='Part 1', extra=('Sketch 2', 'Sketch 3')),
@@ -306,13 +308,13 @@ split_panel = (
 )
 split_cut_plane = quad_svg([(0, -35, -8), (0, 35, -8), (0, 35, 70), (0, -35, 70)], fill='#ff8a3d24', stroke='#ff8a3d', label='Split cut', dash='6 4')
 write(HERE, 'spb-05-split-defaults-and-panel-autohide', pg(
-    part_svg('lit', grid=False),
+    part_svg('lit', grid=True),
     f'<svg style="position:absolute;inset:0" width="{W}" height="{H}">{world_origin_svg()}{split_cut_plane}</svg>',
     sel_bar('Body'),
     pill('Bracket · <b>Part</b> · Split · defaults to Axis, Selected Face, or Closed Sketch'),
     left_rail_live('part', on='Split'),
     right_rail_live('part', on=''),
-    SLIDERS,
+    right_slider('OFFS', 50, 'var(--tq)'),
     cube_block(OBLIQUE, 'Persp'),
     TRIAD,
     tabs(active='Part 1', extra=('Sketch 1',)),
@@ -341,14 +343,14 @@ move_panel = (
     '</div>'
 )
 write(HERE, 'spb-06-move-widget-plane-unlock-origin', pg(
-    part_svg('lit', grid=False, ghost=True),
+    part_svg('lit', grid=True, ghost=True),
     f'<svg style="position:absolute;inset:0" width="{W}" height="{H}">{world_origin_svg()}{orig_sk}{z_lift_line}{moved_sk}</svg>',
     gizmo_svg((5, 4, 32), active='z', rings=True),
     chip(675, 224, 'ΔZ <b>+32.00 mm</b> (off original plane)'),
     pill('Bracket · <b>Sketch 2</b> · Move · Plane unlocked (world Origin stays fixed)'),
     left_rail_live('sketch'),
     right_rail_live('sketch', on='Move'),
-    SLIDERS,
+    right_slider('STEP', 25, 'var(--tq)'),
     cube_block(OBLIQUE, 'Persp'),
     TRIAD,
     tabs(active='Sketch 2', extra=('Sketch 2',)),
@@ -358,7 +360,7 @@ write(HERE, 'spb-06-move-widget-plane-unlock-origin', pg(
 ))
 
 # --------------------------------------------------------------------------------------
-# spb-07: Item 11 — Locked-view grid (only while locked, hidden by default, toggle in Settings)
+# spb-07: Restored ground/sketch grid (ON by default in Sketch, Part & CAM; Shift+G / Settings toggle)
 # --------------------------------------------------------------------------------------
 locked_grid = (
     f'<svg style="position:absolute;inset:0" width="{W}" height="{H}">'
@@ -371,8 +373,8 @@ locked_grid = (
 settings_07 = (
     '<div class="panel" style="right:84px;bottom:64px;width:236px;display:flex;flex-direction:column;gap:6px">'
     '<div style="font-weight:700;padding:2px 4px;border-bottom:1px solid var(--line)">Settings</div>'
-    '<div class="toggle-row"><span>Show locked-view grid</span><span class="sw on"><i></i></span></div>'
-    '<div style="font-size:11px;color:var(--dim);padding:0 8px">Default: Off · shown only while a face view is locked.</div>'
+    '<div class="toggle-row"><span>Show grid</span><span class="sw on"><i></i></span></div>'
+    '<div style="font-size:11px;color:var(--dim);padding:0 8px">Default: On · shown in Sketch, Part, and CAM (Shift+G).</div>'
     '<div class="toggle-row"><span>Units</span><span style="color:var(--tq)">mm</span></div>'
     '<div class="toggle-row"><span>Command search…</span><span class="kbd">/</span></div>'
     '<div class="toggle-row"><span>About</span><span style="color:var(--dim)">›</span></div>'
@@ -380,7 +382,7 @@ settings_07 = (
 )
 write(HERE, 'spb-07-locked-view-grid-and-settings', pg(
     locked_grid,
-    pill('Bracket · <b>Top locked · Ortho</b> · locked-view grid ON'),
+    pill('Bracket · <b>Sketch 1</b> · Grid ON by default (Sketch, Part &amp; CAM)'),
     left_rail_live('sketch'),
     right_rail_live('sketch', on='Settings'),
     SLIDERS,
@@ -389,8 +391,8 @@ write(HERE, 'spb-07-locked-view-grid-and-settings', pg(
     TRIAD,
     tabs(active='Sketch 1', extra=('Sketch 1',)),
     settings_07,
-    note(110, 120, 1, 'Item 11: Background grid shows ONLY while a view is locked (e.g. Top locked · Ortho); hidden by default.', 260),
-    note(740, 488, 2, 'Item 11: Show/Hide toggle in Settings menu (default Off).', 210),
+    note(110, 120, 1, 'Ground &amp; sketch grid is visible by default across Sketch (2D/3D), Part, and CAM (supersedes locked-only hiding).', 260),
+    note(740, 488, 2, 'Show/Hide grid toggle in Settings &amp; Snap (Shift+G; default On).', 210),
 ))
 
 # --------------------------------------------------------------------------------------
@@ -423,7 +425,7 @@ empty_part_08 = (
     '</div>'
 )
 write(HERE, 'spb-08-ui-bugfixes-layout-and-anchors', pg(
-    f'<svg style="position:absolute;inset:0" width="{W}" height="{H}">{world_origin_svg()}</svg>',
+    f'<svg style="position:absolute;inset:0" width="{W}" height="{H}">{grid_svg("lit")}{world_origin_svg()}</svg>',
     sel_bar('Body'),
     feat_panel_08,
     snap_menu_08,
@@ -437,7 +439,7 @@ write(HERE, 'spb-08-ui-bugfixes-layout-and-anchors', pg(
     TRIAD,
     tabs(active='Part 1'),
     note(368, 108, 1, 'Fix #7: SelectionBar shifts right (x=368) so Features (right <= 342) and Pattern never overlap at 1280×720.', 270),
-    note(162, 488, 2, 'Fix #4 (C42): Context menu clears SIZE/STR sliders. Fix #14 error modals in design/errors/err-01..05.', 245),
+    note(162, 488, 2, 'Fix #4 (C42): Context menu clears rails &amp; right slider. Fix #14 error modals in design/errors/err-01..05.', 245),
     note(740, 212, 3, 'Fix #5 (C46): Snap menu anchors beside right-rail Snap button (not left rail).', 235),
 ))
 
@@ -446,6 +448,7 @@ write(HERE, 'spb-08-ui-bugfixes-layout-and-anchors', pg(
 # --------------------------------------------------------------------------------------
 inner1 = (
     f'<svg style="position:absolute;inset:0" width="752" height="835">'
+    f'{grid_svg("lit", OBLIQUE, 3.2, (530, 410))}'
     f'{quad_svg([(-36, -36, 0), (36, -36, 0), (36, 36, 0), (-36, 36, 0)], OBLIQUE, 3.2, (530, 410), fill="#539bf524", stroke="#539bf5", label="XY")}'
     f'{quad_svg([(-36, 0, -26), (36, 0, -26), (36, 0, 42), (-36, 0, 42)], OBLIQUE, 3.2, (530, 410), fill="#57ab5a22", stroke="#57ab5a", label="XZ")}'
     '<rect x="415" y="210" width="230" height="170" fill="#ffd1661c" stroke="#ffd166" stroke-width="1.6" stroke-dasharray="6 4"/>'
@@ -461,7 +464,7 @@ inner1 = (
     f'<div class="btn"><svg viewBox="0 0 24 24">{I["dim"]}</svg>Dim</div>'
     '</div>'
     f'<div class="rail r"><div class="btn on"><svg viewBox="0 0 24 24">{I["sel"]}</svg>Select</div><div class="btn"><svg viewBox="0 0 24 24">{I["move"]}</svg>Move</div><div class="btn"><svg viewBox="0 0 24 24">{I["snap"]}</svg>Snap</div><div class="btn"><svg viewBox="0 0 24 24">{I["gear"]}</svg>Settings</div></div>'
-    '<div class="slider l"><span>S</span><span>I</span></div><div class="slider r"><span>S</span><span>T</span></div>'
+    '<div class="slider r"><span>S</span><span>N</span></div>'
     '<div class="pill">Bracket · <b>New sketch</b> · 3D view preserved</div>'
     '<div class="card" style="left:86px;top:64px;width:278px">'
     '<div style="font-weight:700;color:var(--tq)">Pick sketch plane (&gt;=44 px)</div>'
@@ -479,6 +482,7 @@ write(HERE, 'spb-inner-01-plane-picker-and-new-sketch', inner_pg(inner1))
 # --------------------------------------------------------------------------------------
 inner2 = (
     f'<svg style="position:absolute;inset:0" width="752" height="835">'
+    f'{grid_svg("lit", OBLIQUE, 3.2, (520, 440))}'
     f'{world_origin_svg(OBLIQUE, 3.2, (520, 440))}'
     f'{sketch_wire_svg([(-20, -10, 30), (26, -10, 30), (26, 16, 30), (-20, 16, 30)], OBLIQUE, 3.2, (520, 440))}'
     '</svg>'
@@ -501,9 +505,9 @@ write(HERE, 'spb-inner-02-move-gizmo-and-unlock', inner_pg(inner2))
 # Inner screen 3: spb-inner-03-outliner-and-long-press-fix (752 x 835 at 3x)
 # --------------------------------------------------------------------------------------
 inner3 = (
+    f'<svg style="position:absolute;inset:0" width="752" height="835">{grid_svg("lit", OBLIQUE, 3.2, (460, 430))}</svg>'
     '<div class="rail l"><div class="mdd">Part ▾</div><div class="btn">Extrude</div><div class="btn">Split</div></div>'
     f'<div class="rail r"><div class="btn on"><svg viewBox="0 0 24 24">{I["sel"]}</svg>Select</div><div class="btn"><svg viewBox="0 0 24 24">{I["snap"]}</svg>Snap</div><div class="btn"><svg viewBox="0 0 24 24">{I["gear"]}</svg>Settings</div></div>'
-    '<div class="slider l"><span>S</span><span>I</span></div>'
     '<div class="pill">Bracket · <b>Part</b> · Long-press (no text select) &amp; Outliner</div>'
     '<div style="position:absolute;left:134px;top:388px;padding:8px 12px;border-radius:10px;background:#262a2e;border:1px solid var(--tq);font-size:12px">Profile 1 · closed</div>'
     '<div class="card" style="left:122px;top:156px;width:210px">'
@@ -520,6 +524,6 @@ inner3 = (
     f'<div class="mi" style="color:var(--dim)">{EYE_SLASH}<span>Folder (parent off)</span></div>'
     '</div>'
     '<div class="tabs"><div class="tab sel">Part 1</div><div class="tab">Sketch 2</div><div class="tab">+</div></div>'
-    '<div class="note" style="left:88px;top:450px"><b>3</b>Fix #1 + #4: user-select:none stops text highlight &amp; Chrome Touch to Search; 44 px menu clears SIZE/STR sliders.</div>'
+    '<div class="note" style="left:88px;top:450px"><b>3</b>Fix #1 + #4: user-select:none stops text highlight &amp; Touch to Search; 44 px menu clears right slider.</div>'
 )
 write(HERE, 'spb-inner-03-outliner-and-long-press-fix', inner_pg(inner3))
