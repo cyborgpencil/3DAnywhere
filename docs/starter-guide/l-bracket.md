@@ -2,7 +2,7 @@
 
 Step-by-step CAD workflow from a clean 2D sketch to an editable 3D mounting bracket in [3D Anywhere](https://3danywhere.vercel.app/).
 
-_Checked against Deploy 115 (B1–B5 tools) on 2026-12-08._
+_Checked against Deploy 120 on 2026-12-08._
 
 ---
 

@@ -6,8 +6,8 @@ Desktop frames (`1280 × 720`, `mockups/construct_v2.py`) for planned non-export
 
 | Frame                             | Shows                                                      | Status      |
 | --------------------------------- | ---------------------------------------------------------- | ----------- |
-| `construct-01-axis-panel`         | Part mode slide-out `Add axis` card (`Method: Two points   | Edge / line | Cylindrical face | Plane intersection`, pick chips, `Name: Axis 1`) with a dashed amber axis line through the bracket's cylindrical bore.                        | built (`C31`) |
-| `construct-02-point-and-outliner` | Part mode slide-out `Add point` card (`Method: Coordinates | Midpoint    | Center           | Intersection`, `X / Y / Z`, `Name: Point 1`) and the Outliner listing `Plane 1`, `Axis 1`, and `Point 1` as non-exporting construction items. | built (`C31`) |
+| `construct-01-axis-panel`         | Part mode slide-out `Add axis` card (`Method: Two points \| Edge / line \| Cylindrical face \| Plane intersection`, pick chips, `Name: Axis 1`) with a dashed amber axis line through the bracket's cylindrical bore.                        | built (`C31`) |
+| `construct-02-point-and-outliner` | Part mode slide-out `Add point` card (`Method: Coordinates \| Midpoint \| Center \| Intersection`, `X / Y / Z`, `Name: Point 1`) and the Outliner listing `Plane 1`, `Axis 1`, and `Point 1` as non-exporting construction items. | built (`C31`) |
 
 ## Guesses
 
