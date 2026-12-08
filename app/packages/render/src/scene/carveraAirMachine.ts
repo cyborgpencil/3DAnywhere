@@ -71,7 +71,7 @@ function addBedPlateAndSetter(group: Group, cx: number, cy: number, plateTopZ: n
     [cx, cy, plateTopZ - plateMm.height - bedMm.height * 0.5],
     bedMat,
   );
-  const plateMat = new MeshStandardMaterial({ color: 0x8e98a2, roughness: 0.5, metalness: 0.55 });
+  const plateMat = new MeshStandardMaterial({ color: 0x8e98a2, roughness: 0.5, metalness: 0.2 });
   addBoxMesh(
     group,
     'cam-machine-plate',
@@ -79,7 +79,7 @@ function addBedPlateAndSetter(group: Group, cx: number, cy: number, plateTopZ: n
     [cx, cy, plateTopZ - plateMm.height * 0.5],
     plateMat,
   );
-  const setterMat = new MeshStandardMaterial({ color: 0xbac2cc, roughness: 0.4, metalness: 0.6 });
+  const setterMat = new MeshStandardMaterial({ color: 0xbac2cc, roughness: 0.4, metalness: 0.2 });
   addZUpCylinder(
     group,
     'cam-machine-tool-setter',
@@ -103,7 +103,7 @@ function addSmwHobbyVise(
   const v = CARVERA_AIR_DIMENSIONS_MM.viseMm;
   const vise = new Group();
   vise.name = 'cam-machine-vise';
-  const mat = new MeshStandardMaterial({ color: 0x464f59, roughness: 0.65, metalness: 0.35 });
+  const mat = new MeshStandardMaterial({ color: 0x464f59, roughness: 0.65, metalness: 0.2 });
   const baseZ = plateTopZ + v.baseHeight * 0.5;
   const jawZ = plateTopZ + v.baseHeight + v.jawHeight * 0.5;
   const parallelH = v.parallelHeightAbovePlate - v.baseHeight;
@@ -168,7 +168,7 @@ function addSpindleAndEndMill(group: Group, machine: CamMachineVisual): void {
     machine.toolDiameterMm,
     toolLen,
     [tip.x, tip.y, tip.z + toolLen * 0.5],
-    new MeshStandardMaterial({ color: 0xcfd8e3, roughness: 0.35, metalness: 0.6 }),
+    new MeshStandardMaterial({ color: 0xcfd8e3, roughness: 0.35, metalness: 0.2 }),
   );
 
   const spindle = new Group();
@@ -184,7 +184,7 @@ function addSpindleAndEndMill(group: Group, machine: CamMachineVisual): void {
     spindleNoseMm.diameter,
     spindleNoseMm.length,
     [tip.x, tip.y, noseStartZ + spindleNoseMm.length * 0.5],
-    new MeshStandardMaterial({ color: 0x3b434c, roughness: 0.45, metalness: 0.5 }),
+    new MeshStandardMaterial({ color: 0x3b434c, roughness: 0.45, metalness: 0.2 }),
   );
   addZUpCylinder(
     spindle,
@@ -192,14 +192,14 @@ function addSpindleAndEndMill(group: Group, machine: CamMachineVisual): void {
     spindleNoseMm.stepDiameter,
     spindleNoseMm.stepLength,
     [tip.x, tip.y, stepStartZ + spindleNoseMm.stepLength * 0.5],
-    new MeshStandardMaterial({ color: 0x4b5560, roughness: 0.5, metalness: 0.45 }),
+    new MeshStandardMaterial({ color: 0x4b5560, roughness: 0.5, metalness: 0.2 }),
   );
   addBoxMesh(
     spindle,
     'spindle-head',
     [spindleHeadMm.width, spindleHeadMm.depth, spindleHeadMm.height],
     [tip.x, tip.y, headStartZ + spindleHeadMm.height * 0.5],
-    new MeshStandardMaterial({ color: 0x55606b, roughness: 0.65, metalness: 0.25 }),
+    new MeshStandardMaterial({ color: 0x55606b, roughness: 0.65, metalness: 0.2 }),
   );
   addBoxMesh(
     spindle,
@@ -210,7 +210,7 @@ function addSpindleAndEndMill(group: Group, machine: CamMachineVisual): void {
       tip.y + spindleHeadMm.depth * 0.5 + xCarriageMm.depth * 0.5,
       headStartZ + xCarriageMm.height * 0.5,
     ],
-    new MeshStandardMaterial({ color: 0x454e58, roughness: 0.7, metalness: 0.25 }),
+    new MeshStandardMaterial({ color: 0x454e58, roughness: 0.7, metalness: 0.2 }),
   );
   group.add(spindle);
 }

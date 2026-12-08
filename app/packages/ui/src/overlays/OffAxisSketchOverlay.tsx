@@ -26,7 +26,11 @@ export function OffAxisSketchOverlay(props: OffAxisSketchOverlayProps): ReactEle
     return null;
   }
   return (
-    <svg className="sketch-svg" data-testid="dimension-leaders-svg" aria-hidden="true">
+    <svg
+      className="sketch-svg sketch-svg--world"
+      data-testid="dimension-leaders-svg"
+      aria-hidden="true"
+    >
       {props.closedRegionsPx?.map((region) => (
         <path
           key={`off-axis-region-${region.id}`}

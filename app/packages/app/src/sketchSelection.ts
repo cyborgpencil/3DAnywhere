@@ -11,7 +11,11 @@ import {
 } from '@3da/core';
 import type { RawPointerDevice } from '@3da/input';
 import {
+  buildPickableProfileRegions,
+  detectSketchProfiles,
   findConnectedSketchEdges,
+  findConnectedSketchEdgesFromPoint,
+  findProfileRegionAtPoint,
   idsInsideSelectBox,
   idsInsideSelectCircle,
   idsInsideSelectLasso,
@@ -50,7 +54,7 @@ const EMPTY: SketchSelectionSnapshot = {
   paintBrush: null,
 };
 
-const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_MS = 380;
 const DOUBLE_TAP_PX = 14;
 
 export type SketchSelectionDeps = {
@@ -307,30 +311,57 @@ function endRegionDrag(ctx: SelCtx, event: ToolEvent): boolean {
   return true;
 }
 
+/** Outer boundary edge ids of the closed profile under the pointer (the fill of a closed shape). */
+function fillBoundaryAt(
+  ctx: SelCtx,
+  sketch: SketchNode | null,
+  position: Point2D,
+): { readonly key: string; readonly ids: readonly string[] } | null {
+  if (!sketch) return null;
+  const regions = buildPickableProfileRegions(detectSketchProfiles(sketch).profiles);
+  if (regions.length === 0) return null;
+  const region = findProfileRegionAtPoint(ctx.deps.projectToSketch(position), regions);
+  if (!region) return null;
+  return { key: `fill:${region.outer.id}`, ids: region.outer.entityIds };
+}
+
+function isDoubleTapOn(ctx: SelCtx, key: string, position: Point2D, now: number): boolean {
+  const prev = ctx.getLastTap();
+  return (
+    prev !== null &&
+    prev.id === key &&
+    now - prev.timeMs <= DOUBLE_TAP_MS &&
+    Math.hypot(position.x - prev.x, position.y - prev.y) <= DOUBLE_TAP_PX
+  );
+}
+
 function pickTapWithLinked(ctx: SelCtx, position: Point2D, mode: SelectMode): boolean {
   const hit = ctx.pickAt(position);
+  const sketch = activeSketch(ctx.deps);
+  const now = (ctx.deps.nowMs ?? Date.now)();
   if (!hit) {
-    ctx.setLastTap(null);
+    // Double-click on the fill of a closed shape selects its boundary edges.
+    const fill = fillBoundaryAt(ctx, sketch, position);
+    if (fill && isDoubleTapOn(ctx, fill.key, position, now)) {
+      ctx.setLastTap(null);
+      ctx.applyIds(fill.ids, mode);
+      return true;
+    }
+    ctx.setLastTap(fill ? { id: fill.key, timeMs: now, x: position.x, y: position.y } : null);
     if (mode === 'replace') ctx.applyIds([], 'replace');
     return false;
   }
-  const sketch = activeSketch(ctx.deps);
-  const now = (ctx.deps.nowMs ?? Date.now)();
-  const prev = ctx.getLastTap();
-  const isDouble =
-    prev !== null &&
-    prev.id === hit &&
-    isLinkableEdge(sketch, hit) &&
-    now - prev.timeMs <= DOUBLE_TAP_MS &&
-    Math.hypot(position.x - prev.x, position.y - prev.y) <= DOUBLE_TAP_PX;
-  if (isDouble) {
+  const linkable = Boolean(sketch?.entities[hit]);
+  if (linkable && isDoubleTapOn(ctx, hit, position, now)) {
     ctx.setLastTap(null);
-    ctx.applyIds(findConnectedSketchEdges(sketch, hit), mode);
+    const isNode = sketch?.entities[hit]?.kind === 'point';
+    const linked = isNode
+      ? findConnectedSketchEdgesFromPoint(sketch, hit)
+      : findConnectedSketchEdges(sketch, hit);
+    ctx.applyIds(linked.length > 0 ? linked : [hit], mode);
     return true;
   }
-  ctx.setLastTap(
-    isLinkableEdge(sketch, hit) ? { id: hit, timeMs: now, x: position.x, y: position.y } : null,
-  );
+  ctx.setLastTap(linkable ? { id: hit, timeMs: now, x: position.x, y: position.y } : null);
   ctx.applyIds([hit], mode);
   return false;
 }
@@ -382,7 +413,15 @@ function syncSelectionTap(ctx: SelCtx, position: Point2D): void {
   const hit = ctx.pickAt(position);
   const pointId = ctx.deps.getIdlePointId();
   if (pointId && !isLinkableEdge(sketch, hit)) {
-    ctx.setLastTap(null);
+    // Double-click on a node selects the whole connected chain or loop through it.
+    const now = (ctx.deps.nowMs ?? Date.now)();
+    if (isDoubleTapOn(ctx, pointId, position, now)) {
+      ctx.setLastTap(null);
+      const linked = findConnectedSketchEdgesFromPoint(sketch, pointId);
+      ctx.applyIds(linked.length > 0 ? linked : [pointId], 'replace');
+      return;
+    }
+    ctx.setLastTap({ id: pointId, timeMs: now, x: position.x, y: position.y });
     ctx.applyIds([pointId], 'replace');
     return;
   }

@@ -34,7 +34,6 @@ export {
   type ModelSelectLayerProps,
   type ModelSelectMode,
 } from './ModelSelectLayer';
-export { PartEmptyState, type PartEmptyStateProps } from './PartEmptyState';
 export {
   PickChipView,
   SelectOtherMenu,

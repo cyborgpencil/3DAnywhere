@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   setActiveSketchCommand,
-  type BasePlaneName,
+  type SketchBasePlaneChoice,
   type ModeId,
   type NodeId,
   type ProjectDocument,
@@ -329,7 +329,7 @@ export function buildRailAndMenuCallbacks(deps: RailMenuDeps) {
     onCloseContextMenu: () => {
       setOpenMenu('none');
     },
-    onCreateSketchOnPlane: (plane: BasePlaneName) => {
+    onCreateSketchOnPlane: (plane: SketchBasePlaneChoice) => {
       createSketchOnBasePlane(runtime, plane);
       setOpenMenu('none');
     },
@@ -338,6 +338,8 @@ export function buildRailAndMenuCallbacks(deps: RailMenuDeps) {
 
 export function activatePartMode(runtime: AppRuntime): void {
   runtime.toolManager.deactivate({ force: 'discard' });
+  runtime.sketchSelection.clear();
+  runtime.idleNodeController.clearSelection();
   if (runtime.store.getDocument().activeSketchId !== null) {
     runtime.store.dispatch(setActiveSketchCommand(null));
   }

@@ -211,7 +211,7 @@ function overlayCommandHandlers(input: OverlayActionInput, desktop: DesktopEditC
         event.kind === 'tap' &&
         (input.projectImages?.onCanvasTap(event.position) ?? false)),
     onCancelAux: () => {
-      const cancelledPart = input.partMeasure?.cancel() ?? false;
+      const cancelledPart = input.partMeasure?.escape() ?? false;
       const cancelledAux = aux.cancel();
       return cancelledPart || cancelledAux;
     },

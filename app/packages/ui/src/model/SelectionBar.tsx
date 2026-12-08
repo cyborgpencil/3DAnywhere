@@ -19,6 +19,8 @@ export type SelectionFilterState = {
 export type SelectionBarProps = {
   readonly mode: SelectionBarMode;
   readonly xray: boolean;
+  /** X-ray is on only because a tool preview is open (shows an `auto` tag; not the user's toggle). */
+  readonly xrayAuto?: boolean | undefined;
   readonly onMode: (mode: SelectionBarMode) => void;
   readonly onToggleXray: () => void;
   /** Touch has no Shift key, so Multi adds to the selection (shown on coarse pointers). */
@@ -69,12 +71,18 @@ export function SelectionBar(props: SelectionBarProps): ReactElement {
         <button
           type="button"
           aria-pressed={props.xray}
-          className={props.xray ? 'is-sel' : ''}
+          className={props.xray || props.xrayAuto ? 'is-sel' : ''}
           data-testid="select-xray"
+          title={props.xrayAuto ? 'X-ray is on while the tool is open' : undefined}
           onClick={props.onToggleXray}
         >
           X-ray
         </button>
+        {props.xrayAuto ? (
+          <span className="selection-bar__auto" data-testid="select-xray-auto">
+            auto
+          </span>
+        ) : null}
         {props.onToggleMulti ? (
           <button
             type="button"

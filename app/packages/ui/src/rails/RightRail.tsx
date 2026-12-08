@@ -33,6 +33,8 @@ export type RightRailProps = {
   readonly moveActive?: boolean | undefined;
   readonly canMove?: boolean | undefined;
   readonly onSpline?: (() => void) | undefined;
+  readonly onArray?: (() => void) | undefined;
+  readonly arrayActive?: boolean | undefined;
   readonly splineActive?: boolean | undefined;
   readonly selectToolKind?: SelectToolKind | undefined;
   readonly selectModifierOp?: SelectModifierOp | undefined;
@@ -77,6 +79,22 @@ function RightRailTransformButtons(props: RightRailProps): ReactElement {
         disabled
         onButtonHint={props.onButtonHint}
       />
+      {props.onArray ? (
+        <RailButton
+          testId="rail-array"
+          icon="pattern"
+          label="Array"
+          tooltip={
+            props.uiMode === 'part'
+              ? 'Array (select a body): Linear pattern'
+              : 'Array (select sketch geometry first)'
+          }
+          active={props.arrayActive}
+          ariaPressed={props.arrayActive}
+          onClick={props.onArray}
+          onButtonHint={props.onButtonHint}
+        />
+      ) : null}
       <RailButton
         testId="rail-measure"
         icon="measure"
@@ -224,25 +242,16 @@ function SelectRailControl({
 
 function RightRailTopGroup(props: RightRailProps): ReactElement {
   const otherRightActive =
-    Boolean(props.moveActive) || Boolean(props.measureActive) || Boolean(props.splineActive);
+    Boolean(props.moveActive) ||
+    Boolean(props.measureActive) ||
+    Boolean(props.splineActive) ||
+    Boolean(props.arrayActive);
   const selectActive = !otherRightActive && !props.toolPanelOpen && props.activeToolId === null;
   return (
     <>
       <SelectRailControl props={props} selectActive={selectActive} />
       {props.uiMode === 'sketch' ? (
         <>
-          <RailButton
-            testId="rail-node"
-            icon="node"
-            label="Node"
-            tooltip="Node (N)"
-            active={props.activeToolId === 'sketch.node'}
-            ariaPressed={props.activeToolId === 'sketch.node'}
-            onClick={() => {
-              props.onSelectTool('sketch.node');
-            }}
-            onButtonHint={props.onButtonHint}
-          />
           <RailButton
             testId="rail-spline"
             icon="spline"

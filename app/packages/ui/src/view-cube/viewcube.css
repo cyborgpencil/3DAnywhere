@@ -229,6 +229,20 @@
   color: var(--color-accent);
 }
 
+/* Six base planes (2026-12-08): two columns, Top/Back/Right left and their opposites right. */
+.new-sketch-panel__planes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 4px 0;
+}
+
+.new-sketch-panel .new-sketch-panel__plane-btn {
+  min-height: 32px;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
 .new-sketch-panel__note {
   margin: 8px 0 0;
   font-size: 11px;

@@ -16,7 +16,6 @@ const CORE_COMMAND_CATALOG: readonly CommandEntry[] = [
   { id: 'tool.polygon', label: 'Polygon' },
   { id: 'tool.ellipse', label: 'Ellipse' },
   { id: 'tool.spline', label: 'Spline', shortcut: 'S' },
-  { id: 'tool.node', label: 'Node', shortcut: 'N' },
   { id: 'tool.dimension', label: 'Dimension', shortcut: 'D' },
   ...PART_MODE_COMMANDS,
   { id: 'tool.move', label: 'Move', shortcut: 'G' },

@@ -75,6 +75,21 @@ export function dismissRebuildBanner(key: string): void {
   setState({ dismissedRebuildKey: key, simulatedRebuildError: null });
 }
 
+/**
+ * Shows the "Rebuild failed" banner for a failure found when the user pressed OK / Apply (the live
+ * preview never shows it, 2026-12-08). Cleared by `clearRebuildFailureReport` or the banner's Dismiss.
+ */
+export function reportRebuildFailure(message: string, featureLabel?: string): void {
+  setState({
+    simulatedRebuildError: { message: scrubDiagnosticsText(message) || message, featureLabel },
+    dismissedRebuildKey: null,
+  });
+}
+
+export function clearRebuildFailureReport(): void {
+  if (state.simulatedRebuildError !== null) setState({ simulatedRebuildError: null });
+}
+
 export function dismissKernelCrash(key: string): void {
   setState({ dismissedKernelKey: key, simulatedKernelError: null });
 }

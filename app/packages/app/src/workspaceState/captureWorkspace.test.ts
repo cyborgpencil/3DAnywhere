@@ -88,6 +88,15 @@ describe('captureWorkspace', () => {
     expect(ws.mode).toBe('mesh');
     expect(ws.modeStates).toEqual({ mesh: { selectionLevel: 'edge' } });
   });
+
+  it('captures the saved 2-point measurements only when there are some', () => {
+    const saved = [
+      { id: 'm1', n: 1, a: { x: 0, y: 0, z: 0 }, b: { x: 3, y: 4, z: 0 }, visible: true },
+    ];
+    expect(captureWorkspace(input({ measurements: saved })).measurements).toEqual(saved);
+    expect('measurements' in captureWorkspace(input({ measurements: [] }))).toBe(false);
+    expect('measurements' in captureWorkspace(input({}))).toBe(false);
+  });
 });
 
 type CountDraft = { distanceMm: number; mode: 'a' | 'b'; picks: readonly string[]; note?: string };

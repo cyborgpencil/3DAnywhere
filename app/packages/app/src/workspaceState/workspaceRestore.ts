@@ -58,6 +58,7 @@ export function applyImmediateRestore(deps: WorkspacePersistenceDeps, ws: Projec
   cancelOpenPanels(deps);
   runtime.modeHost.cancelActive();
   runtime.modeHost.restoreModeStates(ws.modeStates);
+  runtime.measureTwoPoint.restore(ws.measurements);
   runtime.toolManager.deactivate({ force: 'discard' });
   runtime.sketchSelection.clear();
   modelUi.setSelectedSolids(() => []);

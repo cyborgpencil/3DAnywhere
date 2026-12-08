@@ -1,9 +1,14 @@
 import {
+  addNodeCommand,
   applyViewGestureToCamera,
+  buildOppositeBasePlaneNode,
   createSketchCommand,
   findBasePlaneId,
+  findOppositeBasePlaneId,
+  isOppositeBasePlane,
   setActiveSketchCommand,
-  type BasePlaneName,
+  sketchBasePlaneInfo,
+  type SketchBasePlaneChoice,
   type CameraProjection,
   type CameraState,
   type InputModifiers,
@@ -100,12 +105,27 @@ export function finishActiveSketch(runtime: AppRuntime): void {
   setCam(runtime, defaultIsoCamera(runtime.store.getCamera()));
 }
 
-export function createSketchOnBasePlane(runtime: AppRuntime, plane: BasePlaneName): void {
+/** Creates a new sketch on one of the six base planes (the three opposite sides are made on first use). */
+export function createSketchOnBasePlane(runtime: AppRuntime, plane: SketchBasePlaneChoice): void {
   const doc = runtime.store.getDocument();
-  const planeId = findBasePlaneId(doc, plane);
-  if (!planeId) return;
   const id = runtime.nextId();
-  runtime.store.dispatch(createSketchCommand({ id, planeId }));
+  if (isOppositeBasePlane(plane)) {
+    const existing = findOppositeBasePlaneId(doc, plane);
+    const planeId = existing ?? runtime.nextId();
+    runtime.store.dispatchBatch(
+      `Create sketch on ${sketchBasePlaneInfo(plane).face} plane`,
+      existing
+        ? [createSketchCommand({ id, planeId })]
+        : [
+            addNodeCommand(buildOppositeBasePlaneNode(doc, plane, planeId)),
+            createSketchCommand({ id, planeId }),
+          ],
+    );
+  } else {
+    const planeId = findBasePlaneId(doc, plane);
+    if (!planeId) return;
+    runtime.store.dispatch(createSketchCommand({ id, planeId }));
+  }
   runtime.setLockedFace(null);
   lookAtActiveSketch(runtime);
 }

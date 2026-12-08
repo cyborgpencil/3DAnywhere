@@ -43,7 +43,8 @@ I = dict(
  feat='<path d="M4 6h16M4 12h16M4 18h10"/>', sel='<path d="M5 3l12 8-5 1 3 6-2 1-3-6-4 3z"/>',
  node='<circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="8" stroke-dasharray="2 3"/>', spl='<path d="M3 17C7 3 11 21 21 7"/>',
  move='<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M21 12l-3-3M21 12l-3 3"/>', rot='<path d="M20 12a8 8 0 1 1-3-6.2M20 4v5h-5"/>',
- scale='<rect x="3" y="11" width="10" height="10"/><path d="M13 11l8-8M15 3h6v6"/>', meas='<path d="M3 17L17 3l4 4L7 21z M7 13l2 2M10 10l2 2M13 7l2 2"/>',
+ array='<rect x="3" y="3" width="5" height="5"/><rect x="10" y="3" width="5" height="5" stroke-dasharray="2 2"/><rect x="17" y="3" width="4" height="5" stroke-dasharray="2 2"/><path d="M3 14h18M3 19h18" stroke-dasharray="2 2"/>',
+  scale='<rect x="3" y="11" width="10" height="10"/><path d="M13 11l8-8M15 3h6v6"/>', meas='<path d="M3 17L17 3l4 4L7 21z M7 13l2 2M10 10l2 2M13 7l2 2"/>',
  snap='<circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>', show='<path d="M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/>',
  undo='<path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/>', redo='<path d="M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3"/>',
  gear='<circle cx="12" cy="12" r="3"/><path d="M12 2l1.5 3 3.3-.8.8 3.3 3 1.5-1.8 2.9 1.8 2.9-3 1.5-.8 3.3-3.3-.8L12 22l-1.5-3-3.3.8-.8-3.3-3-1.5L5.2 12 3.4 9.1l3-1.5.8-3.3 3.3.8z"/>')
@@ -115,7 +116,7 @@ def left_rail_live(mode='part', on='', off=None, show_cons=True):
     else:
         if off is None:
             off = ()
-        items = [('line', 'Line', ''), ('arc', 'Arc', ''), ('circle', 'Circle', ''), ('rect', 'Rectangle', ''),
+        items = [('node', 'Node', ''), ('line', 'Line', ''), ('arc', 'Arc', ''), ('circle', 'Circle', ''), ('rect', 'Rectangle', ''),
                  ('dim', 'Dimension', ''), ('constrain', 'Constrain', ''), ('cons', 'Construct', ''), ('glyph', 'Show cons.', ''),
                  ('project', 'Project', ''), ('polygon', 'Shapes', '<i class="flyc"></i>'), ('modify', 'Modify', '<i class="flyc"></i>')]
         head = '<div class="mlabel">Mode</div><div class="mdd">Sketch<i></i></div>'
@@ -128,8 +129,8 @@ def left_rail_live(mode='part', on='', off=None, show_cons=True):
 
 
 def right_rail(mode='part', on='Select', off=()):
-    items = [('sel', 'Select')] + ([('node', 'Node'), ('spl', 'Spline')] if mode == 'sketch' else []) + \
-            [('move', 'Move'), ('rot', 'Rotate'), ('scale', 'Scale'), ('meas', 'Measure')]
+    items = [('sel', 'Select')] + ([('spl', 'Spline')] if mode == 'sketch' else []) + \
+            [('move', 'Move'), ('rot', 'Rotate'), ('scale', 'Scale'), ('array', 'Array'), ('meas', 'Measure')]
     b = lambda k, l: btn(k, l, 'on' if l == on else ('off' if l in off else ''))
     return ('<div class="rail r">' + ''.join(b(k, l) for k, l in items) + '<div class="sep"></div>' + b('snap', 'Snap') + b('show', 'Show')
             + '<div class="spacer"></div><div class="sep"></div>' + b('undo', 'Undo') + b('redo', 'Redo') + '<div class="sep"></div>'
@@ -140,8 +141,8 @@ def right_rail_live(mode='part', on='Select', off=None, snap_dot=True):
     """Live v2 right rail: Rotate/Scale dimmed (Spline live in Sketch), green Snap dot."""
     if off is None:
         off = ('Rotate', 'Scale')
-    items = [('sel', 'Select')] + ([('node', 'Node'), ('spl', 'Spline')] if mode == 'sketch' else []) + \
-            [('move', 'Move'), ('rot', 'Rotate'), ('scale', 'Scale'), ('meas', 'Measure')]
+    items = [('sel', 'Select')] + ([('spl', 'Spline')] if mode == 'sketch' else []) + \
+            [('move', 'Move'), ('rot', 'Rotate'), ('scale', 'Scale'), ('array', 'Array'), ('meas', 'Measure')]
     b = lambda k, l, ex='': btn(k, l, 'on' if l == on else ('off' if l in off else ''), ex)
     dot = '<span class="sdot"></span>' if snap_dot else ''
     return ('<div class="rail r">' + ''.join(b(k, l) for k, l in items) + '<div class="sep"></div>' + b('snap', 'Snap', dot) + b('show', 'Show')

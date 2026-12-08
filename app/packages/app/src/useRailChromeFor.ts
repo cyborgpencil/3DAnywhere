@@ -82,7 +82,7 @@ export function useRailChromeFor(
     selectedSolids: modelUi.selectedSolids,
     hoveredSolids: modelUi.hoveredSolids,
     selectMode: modelUi.selectMode,
-    xray: modelUi.xray,
+    xray: modelUi.xray || modelUi.editingXray,
     showGrid,
     moveGizmo:
       modelUi.moveGizmo.renderState ??

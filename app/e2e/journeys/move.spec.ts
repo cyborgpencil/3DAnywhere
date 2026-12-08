@@ -225,13 +225,13 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
       expect(moveRows(afterEntity)[1]).toMatchObject({ targetKind: 'entity' });
 
       // Locked entity: placing a node with fixed X/Y at (0, 0) blocks Move live in status pill + keeps OK disabled.
-      await page.getByTestId('rail-node').click();
+      await page.getByTestId('rail-tool-sketch.node').click();
       await driver.tap(originTap);
       await page.getByTestId('popup-field-x').click();
       await enterNumericValue(page, driver.kind, '0', 'next');
       await enterNumericValue(page, driver.kind, '0', 'done');
       await page.getByTestId('tool-popup-apply').click();
-      await page.getByTestId('rail-node').click();
+      await page.getByTestId('rail-tool-sketch.node').click();
       await driver.tap(originTap);
       await startMove(page, driver, true);
       await page.getByTestId('move-x').click();

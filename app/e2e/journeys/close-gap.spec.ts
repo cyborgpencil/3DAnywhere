@@ -205,13 +205,13 @@ async function verifyBlockedNodeAndLockedLength(
   await harness.reset({ deterministicIds: true, withActiveSketch: true });
 
   // Place a node locked at (0, 0) via typed X/Y dims -> blocked at once on drag (2 blockers).
-  await page.getByTestId('rail-node').click();
+  await page.getByTestId('rail-tool-sketch.node').click();
   await driver.tap({ dx: 0, dy: 0 });
   await page.getByTestId('popup-field-x').click();
   await enterNumericValue(page, driver.kind, '0', 'next');
   await enterNumericValue(page, driver.kind, '0', 'done');
   await page.getByTestId('tool-popup-apply').click();
-  await page.getByTestId('rail-node').click();
+  await page.getByTestId('rail-tool-sketch.node').click();
 
   await driver.tap({ dx: 0, dy: 0 });
   await dragSelectedNode(

@@ -117,13 +117,16 @@ export {
 
 export {
   MAX_WORKSPACE_BYTES,
+  MAX_WORKSPACE_MEASUREMENTS,
   MAX_WORKSPACE_STRING,
   WORKSPACE_VERSION,
   createDefaultWorkspace,
   parseWorkspace,
   toWorkspaceJson,
+  withoutSessionOnlyFields,
   type ProjectWorkspace,
   type WorkspaceJson,
+  type WorkspaceMeasurement,
   type WorkspaceMode,
   type WorkspacePanels,
   type WorkspaceSelection,
@@ -223,6 +226,16 @@ export {
   type Vec3Mm,
 } from './document/types';
 
+export {
+  buildOppositeBasePlaneNode,
+  findOppositeBasePlaneId,
+  isOppositeBasePlane,
+  sketchBasePlaneInfo,
+  SKETCH_BASE_PLANES,
+  type OppositeBasePlaneName,
+  type SketchBasePlaneChoice,
+  type SketchBasePlaneInfo,
+} from './document/basePlanes';
 export {
   createDefaultCamera,
   createDocument,

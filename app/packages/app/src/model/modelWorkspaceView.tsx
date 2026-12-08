@@ -50,14 +50,14 @@ import type { ModelWorkspace } from './useModelWorkspace';
 
 export { applySolidHits, type SelectLayerOptions };
 
-export type MovePadBindings = {
+type PadBindingsBase<K extends string> = {
   readonly editingFieldKey: string | null;
   readonly editingBuffer: string;
   readonly padInvalid: boolean;
   readonly showKeypadButton?: boolean | undefined;
   readonly padVisible?: boolean | undefined;
   readonly onTogglePad?: (() => void) | undefined;
-  readonly onOpenField: (key: MoveFieldKey) => void;
+  readonly onOpenField: (key: K) => void;
   readonly onPadKey: (key: NumberPadKey) => void;
   readonly onPadNext: () => void;
   readonly onPadDone: () => void;
@@ -65,50 +65,10 @@ export type MovePadBindings = {
   readonly onCancelWithPad: () => void;
 };
 
-export type ExtrudePadBindings = {
-  readonly editingFieldKey: string | null;
-  readonly editingBuffer: string;
-  readonly padInvalid: boolean;
-  readonly showKeypadButton?: boolean | undefined;
-  readonly padVisible?: boolean | undefined;
-  readonly onTogglePad?: (() => void) | undefined;
-  readonly onOpenField: (key: 'extrude-distance' | 'extrude-thickness') => void;
-  readonly onPadKey: (key: NumberPadKey) => void;
-  readonly onPadNext: () => void;
-  readonly onPadDone: () => void;
-  readonly onApplyWithPad: () => void;
-  readonly onCancelWithPad: () => void;
-};
-
-export type HolePadBindings = {
-  readonly editingFieldKey: string | null;
-  readonly editingBuffer: string;
-  readonly padInvalid: boolean;
-  readonly showKeypadButton?: boolean | undefined;
-  readonly padVisible?: boolean | undefined;
-  readonly onTogglePad?: (() => void) | undefined;
-  readonly onOpenField: (key: HoleFieldKey) => void;
-  readonly onPadKey: (key: NumberPadKey) => void;
-  readonly onPadNext: () => void;
-  readonly onPadDone: () => void;
-  readonly onApplyWithPad: () => void;
-  readonly onCancelWithPad: () => void;
-};
-
-export type FilletPadBindings = {
-  readonly editingFieldKey: string | null;
-  readonly editingBuffer: string;
-  readonly padInvalid: boolean;
-  readonly showKeypadButton?: boolean | undefined;
-  readonly padVisible?: boolean | undefined;
-  readonly onTogglePad?: (() => void) | undefined;
-  readonly onOpenField: (key: FilletFieldKey) => void;
-  readonly onPadKey: (key: NumberPadKey) => void;
-  readonly onPadNext: () => void;
-  readonly onPadDone: () => void;
-  readonly onApplyWithPad: () => void;
-  readonly onCancelWithPad: () => void;
-};
+export type MovePadBindings = PadBindingsBase<MoveFieldKey>;
+export type ExtrudePadBindings = PadBindingsBase<'extrude-distance' | 'extrude-thickness'>;
+export type HolePadBindings = PadBindingsBase<HoleFieldKey>;
+export type FilletPadBindings = PadBindingsBase<FilletFieldKey>;
 
 export type ModelViewBindings = {
   readonly kernelStatus: 'idle' | 'loading' | 'ready' | 'error';
@@ -423,11 +383,39 @@ function createFilletPanelRenderer(v: ModelViewBindings) {
   );
 }
 
+/**
+ * X-ray turns on by itself while a tool preview or the Move gizmo is open, so geometry behind
+ * faces is visible while editing; the user's own X-ray choice is left alone (2026-12-08).
+ */
+function resolveEditingXray(v: ModelViewBindings): boolean {
+  return !v.xray && (v.toolPreview !== null || v.moveGizmo.open);
+}
+
+function buildSelectionBar(
+  v: ModelViewBindings,
+  visible: boolean,
+  editingXray: boolean,
+): ReactElement {
+  return (
+    <ModelSelectionBar
+      visible={visible}
+      mode={v.selectMode}
+      xray={v.xray}
+      xrayAuto={editingXray}
+      multi={v.multi}
+      onMode={v.onSelectMode}
+      onToggleXray={v.onToggleXray}
+      onToggleMulti={v.onToggleMulti}
+    />
+  );
+}
+
 /** Renders model chrome and packs the public ModelWorkspace view object. */
 export function buildModelWorkspaceView(
   v: ModelViewBindings,
 ): Omit<ModelWorkspace, 'toolSessions'> {
   const barVisible = selectionBarShown(v);
+  const editingXray = resolveEditingXray(v);
   return {
     solids: v.solids,
     toolPreview: v.toolPreview,
@@ -470,20 +458,11 @@ export function buildModelWorkspaceView(
     booleanSession: v.booleanSession,
     bindMoveFieldOpener: v.bindMoveFieldOpener,
     selectionBarVisible: barVisible,
-    selectionBar: (
-      <ModelSelectionBar
-        visible={barVisible}
-        mode={v.selectMode}
-        xray={v.xray}
-        multi={v.multi}
-        onMode={v.onSelectMode}
-        onToggleXray={v.onToggleXray}
-        onToggleMulti={v.onToggleMulti}
-      />
-    ),
-    filters: v.filters,
+    selectionBar: buildSelectionBar(v, barVisible || (v.filterVisible && editingXray), editingXray),
+    filters: editingXray ? { ...v.filters, xray: true } : v.filters,
     selectMode: v.selectMode,
     xray: v.xray,
+    editingXray,
     multi: v.multi,
     onSelectMode: v.onSelectMode,
     onToggleBodyMode: v.onToggleBodyMode,

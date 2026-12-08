@@ -49,6 +49,18 @@ export type WorkspaceSelection = {
   readonly outlinerNodeId: NodeId | null;
 };
 
+/** A saved 2-point Measure (Part mode): two world points in mm, numbered `M<n>`. */
+export type WorkspaceMeasurement = {
+  readonly id: string;
+  readonly n: number;
+  readonly a: Vec3;
+  readonly b: Vec3;
+  readonly visible: boolean;
+};
+
+/** Most saved measurements kept; the rest are dropped when a workspace is read. */
+export const MAX_WORKSPACE_MEASUREMENTS = 200;
+
 export type ProjectWorkspace = {
   readonly version: number;
   readonly mode: WorkspaceMode;
@@ -63,7 +75,17 @@ export type ProjectWorkspace = {
   readonly ghostedIds: readonly NodeId[];
   /** Optional per-mode screen/tool state persisted cleanly across mode switches. */
   readonly modeStates?: Readonly<Record<string, WorkspaceJson>> | undefined;
+  /** Saved 2-point measurements (screen state only; left out of exported `.3da` files). */
+  readonly measurements?: readonly WorkspaceMeasurement[] | undefined;
 };
+
+/** The workspace as written into a `.3da` file: the session-only measurement list is left out. */
+export function withoutSessionOnlyFields(workspace: ProjectWorkspace): ProjectWorkspace {
+  if (workspace.measurements === undefined) return workspace;
+  const copy: { -readonly [K in keyof ProjectWorkspace]: ProjectWorkspace[K] } = { ...workspace };
+  delete copy.measurements;
+  return copy;
+}
 
 export function createDefaultWorkspace(mode: WorkspaceMode = 'sketch'): ProjectWorkspace {
   return {
@@ -238,6 +260,25 @@ function parseModeStates(value: unknown): Readonly<Record<string, WorkspaceJson>
   return count > 0 ? out : undefined;
 }
 
+function parseMeasurements(value: unknown): readonly WorkspaceMeasurement[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const out: WorkspaceMeasurement[] = [];
+  const seen = new Set<string>();
+  for (const item of value as unknown[]) {
+    if (out.length >= MAX_WORKSPACE_MEASUREMENTS) break;
+    if (!isRecord(item)) continue;
+    const { id, n, visible } = item;
+    const a = vec3(item.a);
+    const b = vec3(item.b);
+    if (typeof id !== 'string' || id.length === 0 || id.length > MAX_WORKSPACE_STRING) continue;
+    if (seen.has(id) || !a || !b) continue;
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > 1_000_000) continue;
+    seen.add(id);
+    out.push({ id, n, a, b, visible: visible !== false });
+  }
+  return out.length > 0 ? out : undefined;
+}
+
 /**
  * Reads a stored or imported workspace section. Unknown or damaged fields fall back to defaults,
  * so a bad workspace never blocks opening the model. Returns null when there is no section.
@@ -247,6 +288,7 @@ export function parseWorkspace(raw: unknown): ProjectWorkspace | null {
   const base = createDefaultWorkspace(isModeId(raw.mode) ? raw.mode : 'sketch');
   const lock = raw.viewLock;
   const modeStates = parseModeStates(raw.modeStates);
+  const measurements = parseMeasurements(raw.measurements);
   return {
     ...base,
     sketchTool: parseSketchTool(raw.sketchTool),
@@ -260,5 +302,6 @@ export function parseWorkspace(raw: unknown): ProjectWorkspace | null {
     selection: parseSelection(raw.selection, base.selection),
     ghostedIds: idList(raw.ghostedIds),
     ...(modeStates ? { modeStates } : {}),
+    ...(measurements ? { measurements } : {}),
   };
 }

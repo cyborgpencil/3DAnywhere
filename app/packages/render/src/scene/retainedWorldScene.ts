@@ -142,7 +142,7 @@ function buildSketch(group: Object3D, input: WorldSceneInput): void {
     addLoop(
       group,
       pl.points,
-      pl.preview ? PREVIEW : SKETCH,
+      pl.color ?? (pl.preview ? PREVIEW : SKETCH),
       Boolean(pl.closed),
       Boolean(pl.ghost),
       pl.emphasis,

@@ -20,3 +20,16 @@ Render: `python measure_v2.py`, then `python ../../mockup-kit/render_v2.py --siz
 4. **Angle** is from the sketch X axis, −180° to 180°, one decimal; the ΔX / ΔY legs hide when a leg is shorter than 14 px.
 5. **Edge length and face area are built (2026-12-06):** BVH picking (`edge` beats `face` at Auto priority) highlights on hover without waiting for the kernel; clicking runs `measureElement` on the `job` lane (exact replicad length / area / perimeter, tessellation fallback prefixed `about`). Imported STL/3MF meshes without kernel groups keep point-only Measure with tooltip `Edge length and face area need a modelled solid`. Line-to-line angle stays later.
 6. The overlay is a lazy chunk that loads the first time Measure has a point to draw.
+
+## Part-mode 2-point Measure and saved list (frame `spb2-09`, built 2026-12-08)
+
+Frame: `../sketch-part-batch2/mockups/spb2-09-measure-two-point-saved-list.png` (registered with the `sketch-part-batch2` folder).
+
+- **Measure card** (`measure-card`, 248 px, beside the right rail) opens while Part Measure is armed. Mode `Auto | 2 points`: Auto is the edge-length / face-area behaviour above, unchanged. Sketch mode keeps its own two-click Measure and has no card.
+- **2 points:** click point A, then point B in the 3D view; a third click starts a new pair. Snap toggle with chips `Vertex`, `Midpoint`, `Edge` (on) and `Grid` (off; rounds a surface point to the project snap grid). A vertex hit snaps to the vertex; an edge hit snaps to the edge midpoint when the pointer is in the middle 35% of the edge, otherwise to the nearest edge point; a face or body hit gives the surface point. Imported meshes without kernel edges only give surface points. The hint pill says `Measure: click point A` / `click point B`; there is no live rubber band or hover preview of B yet.
+- **Drawing:** the live pair is a solid 2 px light line with round amber nodes and a distance chip; visible saved measurements stay drawn as thinner dashed amber lines with an `M<n> . distance` label, also after Measure is closed, while in Part mode. A lazy chunk, re-projected only when the camera, viewport or list changes.
+- **Readout and Save:** the card shows distance plus dX, dY, dZ in the project display unit; `Save` adds the pair as `M1`, `M2`, ... (a deleted number is not reused in a session).
+- **Saved measurements:** rows with an eye (show / hide the drawn line), the name `M<n> - distance` and a trash button; `Clear all` empties the list. Esc clears a pending point first, then leaves Measure.
+- **Persistence:** the list lives in a small external store (`runtime.measureTwoPoint`), survives mode switches and is autosaved with the workspace (`workspace.measurements`). It is left out of exported `.3da` files, adds no undo entries and never touches the document.
+
+Guesses (RESOLVED 2026-12-08, project agent): midpoint window is 35% of the edge length centred on its middle; Grid rounds only surface points (vertex, midpoint and edge snaps stay exact); Save clears the live pair; the Auto mode shows only the Mode row and the saved list (no Snap row, readout or Save); distances in the card are absolute per-axis deltas; Save is disabled until both points exist; a project opened without a saved workspace starts with an empty list.

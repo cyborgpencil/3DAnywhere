@@ -76,10 +76,12 @@ function ContextMenuButton({
   hideShortcut,
   disabled,
   tooltip,
+  danger,
   onClose,
   onSelect,
 }: {
   readonly testId: string;
+  readonly danger?: boolean | undefined;
   readonly label: string;
   readonly shortcut?: string | undefined;
   readonly hideShortcut?: boolean | undefined;
@@ -92,7 +94,7 @@ function ContextMenuButton({
     <button
       type="button"
       role="menuitem"
-      className="cmenu__item"
+      className={danger ? 'cmenu__item cmenu__item--danger' : 'cmenu__item'}
       disabled={disabled}
       title={tooltip}
       data-testid={testId}
@@ -477,8 +479,10 @@ function SelectionContextItems(props: {
         onClose={props.onClose}
         onSelect={actions.onHide}
       />
+      <hr className="cmenu__sep" />
       <ContextMenuButton
         testId="canvas-ctx-delete"
+        danger
         label="Delete"
         shortcut="Del"
         hideShortcut={hideShortcuts}

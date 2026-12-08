@@ -409,7 +409,8 @@ test('loads the built PWA app shell with v2 chrome, About/licence, and desktop l
     });
     await expect(page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('rail-part-extrude')).toBeVisible();
-    await expect(page.getByTestId('part-empty-state')).toBeVisible();
+    // The old "No bodies yet" popup is removed (2026-12-08): an empty Part view shows no card.
+    await expect(page.getByTestId('part-empty-state')).toHaveCount(0);
 
     if (testInfo.project.name === 'desktop-mouse') {
       // Fix #7: Features panel must not overlap SelectionBar at 1280x720.

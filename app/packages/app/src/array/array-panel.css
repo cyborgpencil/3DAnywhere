@@ -1,0 +1,44 @@
+.array-panel {
+  position: absolute;
+  right: calc(88px * var(--shell-scale, 1));
+  top: calc(62px * var(--shell-scale, 1));
+  width: 248px;
+  max-height: calc(100% - 140px);
+  overflow-y: auto;
+  z-index: 30;
+}
+
+@media (min-width: 1000px) {
+  .array-panel {
+    transform: scale(var(--shell-scale, 1));
+    transform-origin: top right;
+  }
+}
+
+.array-field__input {
+  width: 100%;
+  text-align: right;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+}
+
+.array-summary {
+  margin: 6px 2px 8px;
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+}
+
+.array-summary b {
+  color: var(--color-text);
+}
+
+.array-preview-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}

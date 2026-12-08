@@ -413,7 +413,7 @@ export function buildSketchViewportModel(deps: SketchViewportModelDeps) {
       analysis,
       idleNode,
       activeSnap,
-      deps,
+      activeSketch ? deps : { ...deps, sketchSelection: undefined },
       selectedConstraintLabel,
       blocked.blockedHint,
     ),

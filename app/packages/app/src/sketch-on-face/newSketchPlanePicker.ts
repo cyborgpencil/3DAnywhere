@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { BasePlaneName, CameraState, ProjectDocument, ToolEvent } from '@3da/core';
+import type {
+  BasePlaneName,
+  CameraState,
+  ProjectDocument,
+  SketchBasePlaneChoice,
+  ToolEvent,
+} from '@3da/core';
 import type { RebuildResult } from '@3da/kernel';
 import type { ModelSelectionRef, WorldPlanePreview } from '@3da/render';
 import type { OpenMenuKind } from '@3da/ui';
@@ -72,17 +78,19 @@ const PICKABLE_BASE_QUADS: readonly PickablePlaneQuad[] = BASE_QUADS.map((q) => 
 export function buildNewSketchPlanePreviews(args: {
   readonly open: boolean;
   readonly camera: CameraState;
-  readonly hoveredQuad: BasePlaneName | null;
+  readonly hoveredQuad: SketchBasePlaneChoice | null;
   readonly viewPlaneHovered: boolean;
 }): readonly WorldPlanePreview[] {
   if (!args.open) return [];
+  // Each quad is a coplanar pair (e.g. XY and XY-); the hovered one lights both.
+  const hoveredBase = args.hoveredQuad ? args.hoveredQuad.replace('-', '') : null;
   const out: WorldPlanePreview[] = BASE_QUADS.map((q) => ({
     id: `base-${q.plane}`,
     frame: q.frame,
     sizeMm: QUAD_SIZE_MM,
     tintColor: q.tintColor,
     fillOpacity: 0.14,
-    hovered: args.hoveredQuad === q.plane,
+    hovered: hoveredBase === q.plane,
   }));
   if (args.viewPlaneHovered) {
     out.push({
@@ -97,7 +105,26 @@ export function buildNewSketchPlanePreviews(args: {
   return out;
 }
 
-/** Ray-picks one of the three origin plane quads at `point` (`'XY' | 'XZ' | 'YZ' | null`). */
+/**
+ * Plane of a coplanar pair that faces the camera: camera on the +normal side picks the document
+ * plane (e.g. Top), camera on the -normal side picks its opposite (Bottom).
+ */
+export function baseQuadSideForCamera(
+  plane: BasePlaneName,
+  camera: CameraState,
+): SketchBasePlaneChoice {
+  const quad = BASE_QUADS.find((q) => q.plane === plane);
+  if (!quad) return plane;
+  const n = quad.frame.normal;
+  const side =
+    (camera.position.x - camera.target.x) * n.x +
+    (camera.position.y - camera.target.y) * n.y +
+    (camera.position.z - camera.target.z) * n.z;
+  if (side >= 0) return plane;
+  return `${plane}-` as SketchBasePlaneChoice;
+}
+
+/** Ray-picks one of the three origin plane quads at `point`; returns the side facing the camera. */
 export function hitTestNewSketchBaseQuad(
   mod: Pick<WorldViewModule, 'screenRayAt'>,
   args: {
@@ -105,10 +132,12 @@ export function hitTestNewSketchBaseQuad(
     readonly viewport: { readonly width: number; readonly height: number };
     readonly point: { readonly x: number; readonly y: number };
   },
-): BasePlaneName | null {
+): SketchBasePlaneChoice | null {
   const ray = mod.screenRayAt(args.point, args.camera, args.viewport);
   const hit = pickPlanePreviewQuad(ray, PICKABLE_BASE_QUADS);
-  return hit === 'XY' || hit === 'XZ' || hit === 'YZ' ? hit : null;
+  return hit === 'XY' || hit === 'XZ' || hit === 'YZ'
+    ? baseQuadSideForCamera(hit, args.camera)
+    : null;
 }
 
 type NewSketchPickerDeps = {
@@ -160,7 +189,7 @@ function pickFaceForNewSketch(
 function useNewSketchCanvasHandlers(
   deps: NewSketchPickerDeps,
   newSketchOpen: boolean,
-  setHoveredQuad: (q: BasePlaneName | null) => void,
+  setHoveredQuad: (q: SketchBasePlaneChoice | null) => void,
 ) {
   const onCanvasHover = useCallback(
     (point: { readonly x: number; readonly y: number }) => {
@@ -218,7 +247,7 @@ function useNewSketchCanvasHandlers(
 /** Manages 3D origin plane quad picking + camera View plane hover/create while New sketch is open. */
 export function useNewSketchPicker(deps: NewSketchPickerDeps) {
   const newSketchOpen = deps.openMenu === 'new-sketch';
-  const [hoveredQuad, setHoveredQuad] = useState<BasePlaneName | null>(null);
+  const [hoveredQuad, setHoveredQuad] = useState<SketchBasePlaneChoice | null>(null);
   const [viewPlaneHovered, setViewPlaneHovered] = useState(false);
 
   useEffect(() => {

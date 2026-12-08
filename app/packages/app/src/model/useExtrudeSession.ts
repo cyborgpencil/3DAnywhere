@@ -16,7 +16,10 @@ import {
   defaultExtrudeDraft,
   type ExtrudeDraft,
 } from '../../../features/extrude/src/index';
+import { clearRebuildFailureReport, reportRebuildFailure } from '../errors/errorsBus';
 import type { AppRuntime } from '../runtime';
+import { resolvePlaneNodeFrame } from '../sketchProjection';
+import { cutDirectionIntoBody, friendlyRebuildMessage } from './cutDirection';
 import { sketchRegions } from './ghostProfilePick';
 import type { BodyMeshView, RebuildController } from './rebuildController';
 import {
@@ -158,13 +161,36 @@ function commitDraft(
   }
 }
 
+/** One-sided Cut defaults to running INTO the target body (not out of the sketch face). */
+function intoBodyCutPatch(
+  deps: ExtrudeSessionDeps,
+  merged: ExtrudeDraft,
+): Pick<ExtrudeDraft, 'direction'> | null {
+  if (merged.direction === 'symmetric') return null;
+  const doc = deps.runtime.store.getDocument();
+  const sketch = doc.nodes[merged.sketchId];
+  if (sketch?.kind !== 'sketch') return null;
+  const frame = resolvePlaneNodeFrame(doc, sketch.planeId);
+  const targets =
+    merged.targetBodyIds.length > 0
+      ? deps.meshes.filter(
+          (m) => m.featureId !== null && merged.targetBodyIds.includes(m.featureId),
+        )
+      : deps.meshes;
+  return { direction: cutDirectionIntoBody(frame, targets) };
+}
+
 function applyDraftPatch(
   current: ExtrudeDraft | null,
   patch: Partial<ExtrudeDraft>,
   hasOtherBody: boolean,
+  deps: ExtrudeSessionDeps,
 ): ExtrudeDraft | null {
   if (current === null) return null;
-  const merged: ExtrudeDraft = { ...current, ...patch };
+  let merged: ExtrudeDraft = { ...current, ...patch };
+  if (patch.operation === 'cut' && current.operation !== 'cut' && patch.direction === undefined) {
+    merged = { ...merged, ...(intoBodyCutPatch(deps, merged) ?? {}) };
+  }
   if (patch.thicknessMm !== undefined && patch.thicknessMm <= 0 && merged.operation === 'cut') {
     return { ...merged, operation: hasOtherBody ? 'add' : 'new' };
   }
@@ -284,6 +310,52 @@ function shouldClearExtrudePreview(deps: ExtrudeSessionDeps, next: ExtrudeDraft)
   );
 }
 
+function runExtrudePreview(
+  deps: ExtrudeSessionDeps,
+  next: ExtrudeDraft,
+  editId: NodeId | null,
+): void {
+  if (shouldClearExtrudePreview(deps, next)) {
+    deps.rebuild.clearPreview();
+    return;
+  }
+  void deps.rebuild
+    .preview(
+      buildExtrudePreviewFeatures(deps.features, editId, next, deps.visibleExtrudableSketchIds),
+      'preview',
+    )
+    .catch(() => undefined);
+  void deps.rebuild
+    .toolPreview(
+      buildExtrudeToolPreviewFeatures(editId, next, deps.visibleExtrudableSketchIds),
+      'preview',
+    )
+    .catch(() => undefined);
+}
+
+/**
+ * OK is the only place a failing build is reported (2026-12-08): when the live preview of this
+ * draft failed, show "Rebuild failed" now, keep the panel and the preview, and add nothing.
+ * Returns the committed feature id, or null when nothing was added.
+ */
+function tryCommitExtrude(
+  deps: ExtrudeSessionDeps,
+  draft: ExtrudeDraft,
+  editingFeatureId: NodeId | null,
+): NodeId | null {
+  const failure = shouldClearExtrudePreview(deps, draft) ? null : deps.rebuild.getPreviewError();
+  if (failure !== null) {
+    reportRebuildFailure(
+      friendlyRebuildMessage(failure),
+      draft.operation === 'cut' ? 'Cut' : 'Extrude',
+    );
+    return null;
+  }
+  const featureId = commitDraft(deps, draft, editingFeatureId);
+  if (featureId !== null) clearRebuildFailureReport();
+  return featureId;
+}
+
 export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
   const [draft, setDraft] = useState<ExtrudeDraft | null>(null);
   const draftRef = useRef<ExtrudeDraft | null>(null);
@@ -292,22 +364,7 @@ export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
 
   const runPreview = useCallback(
     (next: ExtrudeDraft, editId: NodeId | null) => {
-      if (shouldClearExtrudePreview(deps, next)) {
-        deps.rebuild.clearPreview();
-        return;
-      }
-      void deps.rebuild
-        .preview(
-          buildExtrudePreviewFeatures(deps.features, editId, next, deps.visibleExtrudableSketchIds),
-          'preview',
-        )
-        .catch(() => undefined);
-      void deps.rebuild
-        .toolPreview(
-          buildExtrudeToolPreviewFeatures(editId, next, deps.visibleExtrudableSketchIds),
-          'preview',
-        )
-        .catch(() => undefined);
+      runExtrudePreview(deps, next, editId);
     },
     [deps],
   );
@@ -327,7 +384,12 @@ export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
 
   const updateDraft = useCallback(
     (patch: Partial<ExtrudeDraft>) => {
-      const next = applyDraftPatch(draftRef.current, patch, deps.hasBodyExcept(editingFeatureId));
+      const next = applyDraftPatch(
+        draftRef.current,
+        patch,
+        deps.hasBodyExcept(editingFeatureId),
+        deps,
+      );
       if (next !== null) {
         draftRef.current = next;
         runPreview(next, editingFeatureId);
@@ -340,7 +402,7 @@ export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
   const applyDraft = useCallback(() => {
     const current = draftRef.current;
     if (current === null) return;
-    const featureId = commitDraft(deps, current, editingFeatureId);
+    const featureId = tryCommitExtrude(deps, current, editingFeatureId);
     if (featureId === null) return;
     // Owner decision 2026-12-05: OK / Enter commits, clears preview, closes panel, selects feature.
     deps.rebuild.clearPreview();
@@ -351,6 +413,7 @@ export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
   }, [deps, editingFeatureId]);
 
   const cancelDraft = useCallback(() => {
+    clearRebuildFailureReport();
     deps.rebuild.clearPreview();
     draftRef.current = null;
     setDraft(null);

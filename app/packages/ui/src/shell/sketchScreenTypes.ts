@@ -231,6 +231,9 @@ export type SketchScreenProps = Omit<
   readonly measureActive?: boolean | undefined;
   readonly measureTooltip?: string | undefined;
   readonly onSpline?: (() => void) | undefined;
+  /** Right-rail Array (sketch geometry copies, or the Linear pattern on a body). */
+  readonly onArray?: (() => void) | undefined;
+  readonly arrayActive?: boolean | undefined;
   readonly splineActive?: boolean | undefined;
   readonly splineHint?: string | undefined;
   readonly ellipseHint?: string | undefined;

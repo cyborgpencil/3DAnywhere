@@ -1,27 +1,22 @@
 // @vitest-environment jsdom
-import { act, createElement } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
+import { act } from 'react';
+import type { Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setActiveSketchCommand } from '@3da/core';
-import { PartEmptyState } from '@3da/ui';
 import { buildFileMenu } from './files/fileMenuBuilder';
 import { startNewProject } from './files/projectFileActions';
 import { createAppRuntime } from './runtime';
-import { buildBottomTabItems, resolveActiveContextName } from './sketchControllerHelpers';
+import {
+  activatePartMode,
+  buildBottomTabItems,
+  resolveActiveContextName,
+} from './sketchControllerHelpers';
+import { buildViewportHint } from './sketchViewportHint';
 import { resolveUiMode } from './split/splitControllerHelpers';
 import type { ModelWorkspace } from './model/useModelWorkspace';
 import type { SplitSession } from './split/useSplitSession';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-function findByTestId(root: Element, testId: string): Element | null {
-  for (const child of Array.from(root.children)) {
-    if (child.getAttribute('data-testid') === testId) return child;
-    const nested = findByTestId(child, testId);
-    if (nested) return nested;
-  }
-  return null;
-}
 
 describe('Sketch & Part batch B1 behaviours', () => {
   let host: HTMLDivElement | null = null;
@@ -85,26 +80,43 @@ describe('Sketch & Part batch B1 behaviours', () => {
     expect(clearToast).toHaveBeenCalled();
   });
 
-  it('renders PartEmptyState with non-blocking wrapper and actions', () => {
-    host = document.createElement('div');
-    document.body.appendChild(host);
-    root = createRoot(host);
-    const onSwitch = vi.fn();
-    const onImport = vi.fn();
-    act(() => {
-      root?.render(
-        createElement(PartEmptyState, {
-          visible: true,
-          onSwitchToSketch: onSwitch,
-          onOpenImport: onImport,
-        }),
-      );
-    });
-    const card = findByTestId(host, 'part-empty-state');
-    expect(card?.textContent).toContain('No bodies yet');
-    (findByTestId(host, 'part-empty-switch-sketch') as HTMLButtonElement).click();
-    (findByTestId(host, 'part-empty-import') as HTMLButtonElement).click();
-    expect(onSwitch).toHaveBeenCalledTimes(1);
-    expect(onImport).toHaveBeenCalledTimes(1);
+  it('clears sketch selection and stale "4 selected" hint when switching to Part mode', () => {
+    const rt = createAppRuntime({ useFakeKernel: true });
+    rt.sketchSelection.replace(['e1', 'e2', 'e3', 'e4']);
+    expect(rt.sketchSelection.getSnapshot().entityIds).toHaveLength(4);
+    expect(
+      buildViewportHint(
+        rt.toolManager.getSnapshot(),
+        null,
+        rt.idleNodeController.getSnapshot(),
+        null,
+        {
+          selectedConstraintId: null,
+          editContext: { editingDimId: null },
+          sketchSelection: rt.sketchSelection.getSnapshot(),
+        },
+        null,
+        null,
+      ),
+    ).toBe('4 selected');
+
+    activatePartMode(rt);
+
+    expect(rt.sketchSelection.getSnapshot().entityIds).toHaveLength(0);
+    expect(
+      buildViewportHint(
+        rt.toolManager.getSnapshot(),
+        null,
+        rt.idleNodeController.getSnapshot(),
+        null,
+        {
+          selectedConstraintId: null,
+          editContext: { editingDimId: null },
+          sketchSelection: rt.sketchSelection.getSnapshot(),
+        },
+        null,
+        null,
+      ),
+    ).toBe('');
   });
 });

@@ -18,7 +18,7 @@ export const NODE_TOOL_DESCRIPTOR: SketchToolDescriptor = {
   id: NODE_TOOL_ID,
   label: 'Node',
   modes: ['sketch'],
-  rail: { group: 'right-lower', icon: 'node', order: 10 },
+  rail: { group: 'left-upper', icon: 'node', order: 5 },
   params: NODE_PARAMS,
 };
 

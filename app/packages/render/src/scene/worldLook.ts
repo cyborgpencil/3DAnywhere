@@ -189,6 +189,14 @@ export function addStudioRig(scene: Object3D, positionSets: readonly Float32Arra
   addContactBlob(scene, bounds);
 }
 
+/**
+ * Lights only (no contact blob) for scenes with no body, so shapes that are not bodies (the CAM
+ * machine) are not drawn black: a standard material with no light renders black.
+ */
+export function addNominalRig(scene: Object3D): void {
+  addLights(scene, { minX: -160, minY: -110, minZ: 0, maxX: 160, maxY: 110, maxZ: 120 });
+}
+
 export function createSolidMaterial(preview: boolean): MeshStandardMaterial {
   return new MeshStandardMaterial({
     vertexColors: true,

@@ -1,5 +1,5 @@
 import { useRef, type ReactElement } from 'react';
-import type { BasePlaneName, NodeId } from '@3da/core';
+import { SKETCH_BASE_PLANES, type NodeId, type SketchBasePlaneChoice } from '@3da/core';
 import { useDialogAutoFocus } from '../popups/dialogHooks';
 import type { ViewportSize } from '../shell/layout';
 import { POPUP_LEFT } from '../shell/layout';
@@ -21,7 +21,7 @@ export type NewSketchPanelProps = {
   readonly title?: string | undefined;
   readonly selectedFace?: SelectedFaceOption | undefined;
   readonly planes?: readonly PlaneChoiceOption[] | undefined;
-  readonly onChooseBasePlane: (plane: BasePlaneName) => void;
+  readonly onChooseBasePlane: (plane: SketchBasePlaneChoice) => void;
   readonly onChooseViewPlane?: (() => void) | undefined;
   readonly onHoverViewPlane?: ((hovered: boolean) => void) | undefined;
   readonly onChooseSelectedFace?: (() => void) | undefined;
@@ -29,6 +29,55 @@ export type NewSketchPanelProps = {
   readonly onOpenAddPlane?: (() => void) | undefined;
   readonly onCancel: () => void;
 };
+
+function normalLabel(n: { readonly x: number; readonly y: number; readonly z: number }): string {
+  const axis = n.x !== 0 ? 'X' : n.y !== 0 ? 'Y' : 'Z';
+  const sign = n.x + n.y + n.z > 0 ? '+' : '-';
+  return `${sign}${axis}`;
+}
+
+/** Six base planes (Top/Bottom, Back/Front, Right/Left); change mode keeps only the three document planes. */
+function BasePlaneChoices(props: {
+  readonly isChangeMode: boolean;
+  readonly onChoose: (plane: SketchBasePlaneChoice) => void;
+}): ReactElement {
+  if (props.isChangeMode) {
+    return (
+      <div className="new-sketch-panel__row">
+        {SKETCH_BASE_PLANES.filter((info) => !info.plane.endsWith('-')).map((info) => (
+          <button
+            key={info.plane}
+            type="button"
+            onClick={() => {
+              props.onChoose(info.plane);
+            }}
+            data-testid={`new-sketch-plane-${info.testSlug}`}
+          >
+            {info.plane}
+          </button>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div className="new-sketch-panel__planes" data-testid="new-sketch-six-planes">
+      {SKETCH_BASE_PLANES.map((info) => (
+        <button
+          key={info.plane}
+          type="button"
+          className="new-sketch-panel__plane-btn"
+          data-tooltip={`${info.face} view side: normal ${normalLabel(info.normal)}`}
+          onClick={() => {
+            props.onChoose(info.plane);
+          }}
+          data-testid={`new-sketch-plane-${info.testSlug}`}
+        >
+          {info.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function SelectedFaceSection(props: {
   readonly isChangeMode: boolean;
@@ -138,20 +187,7 @@ export function NewSketchPanel(props: NewSketchPanelProps): ReactElement {
     >
       <h2>{heading}</h2>
       <div className="new-sketch-panel__sec">BASE PLANE</div>
-      <div className="new-sketch-panel__row">
-        {(['XY', 'XZ', 'YZ'] as const).map((plane) => (
-          <button
-            key={plane}
-            type="button"
-            onClick={() => {
-              props.onChooseBasePlane(plane);
-            }}
-            data-testid={`new-sketch-plane-${plane.toLowerCase()}`}
-          >
-            {plane}
-          </button>
-        ))}
-      </div>
+      <BasePlaneChoices isChangeMode={isChangeMode} onChoose={props.onChooseBasePlane} />
       {!isChangeMode && props.onChooseViewPlane ? (
         <div className="new-sketch-panel__row">
           <button

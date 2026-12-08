@@ -85,7 +85,7 @@ const SKETCH_TOOLS: readonly SketchTool[] = [
     id: 'node',
     label: 'Node',
     draw: async (page, driver) => {
-      await page.getByTestId('rail-node').click();
+      await page.getByTestId('rail-tool-sketch.node').click();
       await driver.tap({ dx: 36, dy: -28 });
       await page.getByTestId('tool-popup-apply').click();
     },

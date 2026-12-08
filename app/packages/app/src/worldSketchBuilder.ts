@@ -3,6 +3,7 @@ import {
   rotateVec3EulerDeg,
   type NodeId,
   type ProjectDocument,
+  type SketchEntity,
   type SketchNode,
   type Vec2Mm,
   type Vec3,
@@ -91,70 +92,133 @@ function toRenderFrame(frame: PlaneFrame): RenderPlaneFrame {
 
 type SketchLinework = Omit<WorldSketchModel, 'frame' | 'renderFrame'>;
 
+/** Sketch selection and hover as drawn in the 3D view (the face-on canvas draws its own). */
+export type WorldSketchHighlight = {
+  readonly selectedIds: readonly string[];
+  readonly hoveredId: string | null;
+};
+
+const SELECTED_COLOR = 0x2ec4c6;
+const HOVER_COLOR = 0xffffff;
+
+function entityPointIds(entity: SketchEntity): readonly string[] {
+  switch (entity.kind) {
+    case 'line':
+      return [entity.startPointId, entity.endPointId];
+    case 'arc':
+      return [entity.startPointId, entity.endPointId, entity.midPointId];
+    case 'circle':
+    case 'ellipse':
+      return [entity.centerPointId];
+    case 'spline':
+      return entity.controlPointIds;
+    default:
+      return [];
+  }
+}
+
+function highlightColor(
+  id: string,
+  highlight: WorldSketchHighlight | undefined,
+): number | undefined {
+  if (!highlight) return undefined;
+  if (highlight.selectedIds.includes(id)) return SELECTED_COLOR;
+  return highlight.hoveredId === id ? HOVER_COLOR : undefined;
+}
+
+function selectedPointIds(
+  sketch: SketchNode,
+  highlight: WorldSketchHighlight | undefined,
+): Set<string> {
+  const out = new Set<string>();
+  if (!highlight) return out;
+  for (const id of highlight.selectedIds) {
+    out.add(id);
+    const entity = sketch.entities[id];
+    if (entity) for (const pid of entityPointIds(entity)) out.add(pid);
+  }
+  return out;
+}
+
+/** World-space outline of a curved entity (circle, arc, spline, ellipse); null for others. */
+function curveOutline(
+  entity: SketchEntity,
+  pts: ReadonlyMap<string, Vec2Mm>,
+  frame: PlaneFrame,
+): { readonly points: Vec3[]; readonly closed: boolean } | null {
+  if (entity.kind === 'circle') {
+    const c = pts.get(entity.centerPointId);
+    return c ? { points: sampleCircle(c, entity.diameterMm / 2, frame), closed: true } : null;
+  }
+  if (entity.kind === 'arc') {
+    const a = pts.get(entity.startPointId);
+    const b = pts.get(entity.endPointId);
+    const m = pts.get(entity.midPointId);
+    return a && b && m ? { points: sampleArc(a, b, m, frame), closed: false } : null;
+  }
+  if (entity.kind === 'spline') {
+    const raw: Vec2Mm[] = [];
+    for (const id of entity.controlPointIds) {
+      const p = pts.get(id);
+      if (p) raw.push(p);
+    }
+    const sampled = sampleSplinePoints(raw, {
+      mode: entity.curveMode ?? 'through',
+      segmentsPerSpan: 10,
+    });
+    return sampled.length >= 2
+      ? { points: sampled.map((pt) => sketchToWorld(pt, frame)), closed: false }
+      : null;
+  }
+  if (entity.kind === 'ellipse') {
+    const c = pts.get(entity.centerPointId);
+    if (!c) return null;
+    const sampled = sampleEllipsePoints(
+      c,
+      entity.majorRadiusMm,
+      entity.minorRadiusMm,
+      entity.angleDeg,
+      64,
+    );
+    return sampled.length >= 2
+      ? { points: sampled.map((pt) => sketchToWorld(pt, frame)), closed: true }
+      : null;
+  }
+  return null;
+}
+
 /** Converts one sketch's entities into world-space linework on the given plane frame. */
-function buildSketchLinework(sketch: SketchNode, frame: PlaneFrame): SketchLinework {
+function buildSketchLinework(
+  sketch: SketchNode,
+  frame: PlaneFrame,
+  highlight?: WorldSketchHighlight,
+): SketchLinework {
   const lines: WorldLineSeg[] = [];
   const polylines: WorldPolyline[] = [];
   const points: WorldPointMark[] = [];
   const sketchPointsMm: Vec2Mm[] = [];
   const pts = pointMap(sketch);
-  for (const p of pts.values()) {
+  const litPoints = selectedPointIds(sketch, highlight);
+  for (const [pid, p] of pts) {
     sketchPointsMm.push(p);
-    points.push({ position: sketchToWorld(p, frame) });
+    points.push(
+      litPoints.has(pid)
+        ? { position: sketchToWorld(p, frame), selected: true, color: SELECTED_COLOR }
+        : { position: sketchToWorld(p, frame) },
+    );
   }
   for (const entity of Object.values(sketch.entities)) {
+    const color = highlightColor(entity.id, highlight);
+    const tint = color !== undefined ? { color } : {};
     if (entity.kind === 'line') {
       const a = pts.get(entity.startPointId);
       const b = pts.get(entity.endPointId);
-      if (a && b) {
-        lines.push({ start: sketchToWorld(a, frame), end: sketchToWorld(b, frame) });
-      }
-    } else if (entity.kind === 'circle') {
-      const c = pts.get(entity.centerPointId);
-      if (c) {
-        polylines.push({ points: sampleCircle(c, entity.diameterMm / 2, frame), closed: true });
-      }
-    } else if (entity.kind === 'arc') {
-      const a = pts.get(entity.startPointId);
-      const b = pts.get(entity.endPointId);
-      const m = pts.get(entity.midPointId);
-      if (a && b && m) {
-        polylines.push({ points: sampleArc(a, b, m, frame), closed: false });
-      }
-    } else if (entity.kind === 'spline') {
-      const rawPts: Vec2Mm[] = [];
-      for (const id of entity.controlPointIds) {
-        const p = pts.get(id);
-        if (p) rawPts.push(p);
-      }
-      const sampled = sampleSplinePoints(rawPts, {
-        mode: entity.curveMode ?? 'through',
-        segmentsPerSpan: 10,
-      });
-      if (sampled.length >= 2) {
-        polylines.push({
-          points: sampled.map((pt) => sketchToWorld(pt, frame)),
-          closed: false,
-        });
-      }
-    } else if (entity.kind === 'ellipse') {
-      const c = pts.get(entity.centerPointId);
-      if (c) {
-        const sampled = sampleEllipsePoints(
-          c,
-          entity.majorRadiusMm,
-          entity.minorRadiusMm,
-          entity.angleDeg,
-          64,
-        );
-        if (sampled.length >= 2) {
-          polylines.push({
-            points: sampled.map((pt) => sketchToWorld(pt, frame)),
-            closed: true,
-          });
-        }
-      }
+      if (a && b)
+        lines.push({ start: sketchToWorld(a, frame), end: sketchToWorld(b, frame), ...tint });
+      continue;
     }
+    const outline = curveOutline(entity, pts, frame);
+    if (outline) polylines.push({ ...outline, ...tint });
   }
   return { lines, polylines, points, sketchPointsMm };
 }
@@ -167,6 +231,7 @@ export function buildWorldSketchModel(
     readonly sketchId: NodeId;
     readonly positions: Readonly<Record<NodeId, Vec2Mm>>;
   } | null,
+  highlight?: WorldSketchHighlight,
 ): WorldSketchModel {
   const frame = getActivePlaneFrame(doc);
   const active = getActiveSketchFromDoc(doc);
@@ -176,7 +241,7 @@ export function buildWorldSketchModel(
       : active;
   const sketch = buildIdleDragPreviewSketch(trial, idleDrag ?? null);
   const work: SketchLinework = sketch
-    ? buildSketchLinework(sketch, frame)
+    ? buildSketchLinework(sketch, frame, highlight)
     : { lines: [], polylines: [], points: [], sketchPointsMm: [] };
   return { frame, renderFrame: toRenderFrame(frame), ...work };
 }

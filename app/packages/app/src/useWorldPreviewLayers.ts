@@ -13,6 +13,7 @@ import {
   buildMovedPlanePreviews,
   buildMovedSketchPreviewLinework,
   buildWorldSketchModel,
+  type WorldSketchHighlight,
 } from './worldSketchBuilder';
 
 /** Memoized 3D preview layers for idle sketch drag, Move previews, and placed project images. */
@@ -20,6 +21,7 @@ export function useMovePreviewLayers(
   doc: ProjectDocument,
   idleDrag: IdleNodeSnapshot['dragState'] | undefined,
   movePreview: MovePreview | null | undefined,
+  highlight?: WorldSketchHighlight,
 ) {
   const moveEnt = movePreview?.entities;
   const model = useMemo(
@@ -28,8 +30,9 @@ export function useMovePreviewLayers(
         doc,
         idleDrag,
         moveEnt ? { sketchId: moveEnt.sketchId, positions: moveEnt.positions } : null,
+        highlight,
       ),
-    [doc, idleDrag, moveEnt],
+    [doc, idleDrag, moveEnt, highlight],
   );
   const movedSketches = useMemo(
     () =>

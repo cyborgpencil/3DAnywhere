@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { createDefaultWorkspace, parseWorkspace, toWorkspaceJson } from './workspace';
+import {
+  MAX_WORKSPACE_MEASUREMENTS,
+  createDefaultWorkspace,
+  parseWorkspace,
+  toWorkspaceJson,
+  withoutSessionOnlyFields,
+} from './workspace';
 
 describe('workspace section (schema 2)', () => {
   it('reads nothing as null and a full section unchanged', () => {
@@ -101,5 +107,60 @@ describe('workspace section (schema 2)', () => {
       cam: { tool: 'pocket' },
     });
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+});
+describe('workspace measurements', () => {
+  const m = (id: string, n: number, extra: Record<string, unknown> = {}) => ({
+    id,
+    n,
+    a: { x: 0, y: 0, z: 0 },
+    b: { x: 3, y: 4, z: 0 },
+    visible: true,
+    ...extra,
+  });
+
+  it('is absent when none are saved and round-trips a saved list', () => {
+    expect(parseWorkspace({ mode: 'part' })?.measurements).toBeUndefined();
+    expect(parseWorkspace({ mode: 'part', measurements: [] })?.measurements).toBeUndefined();
+    const list = [m('m1', 1), m('m3', 3, { visible: false })];
+    const parsed = parseWorkspace(JSON.parse(JSON.stringify({ mode: 'part', measurements: list })));
+    expect(parsed?.measurements).toEqual(list);
+  });
+
+  it('drops damaged, duplicate and oversized entries', () => {
+    const parsed = parseWorkspace({
+      mode: 'part',
+      measurements: [
+        m('m1', 1),
+        m('m1', 2),
+        m('', 3),
+        m('m4', 0),
+        m('m5', 1.5),
+        m('m6', 6, { a: { x: 'no', y: 0, z: 0 } }),
+        m('m7', 7, { b: null }),
+        m('m8', 8, { visible: 'x' }),
+        'junk',
+        null,
+      ],
+    });
+    expect(parsed?.measurements?.map((i) => i.id)).toEqual(['m1', 'm8']);
+    expect(parsed?.measurements?.[1]?.visible).toBe(true);
+  });
+
+  it('caps the list length', () => {
+    const many = Array.from({ length: MAX_WORKSPACE_MEASUREMENTS + 20 }, (_, i) =>
+      m('m' + String(i + 1), i + 1),
+    );
+    const parsed = parseWorkspace({ mode: 'part', measurements: many });
+    expect(parsed?.measurements).toHaveLength(MAX_WORKSPACE_MEASUREMENTS);
+    expect(parseWorkspace({ mode: 'part', measurements: 'x' })?.measurements).toBeUndefined();
+  });
+
+  it('is left out of the workspace written into a project file', () => {
+    const ws = { ...createDefaultWorkspace('part'), measurements: [m('m1', 1)] };
+    expect(withoutSessionOnlyFields(ws).measurements).toBeUndefined();
+    expect('measurements' in withoutSessionOnlyFields(ws)).toBe(false);
+    const plain = createDefaultWorkspace('part');
+    expect(withoutSessionOnlyFields(plain)).toBe(plain);
   });
 });

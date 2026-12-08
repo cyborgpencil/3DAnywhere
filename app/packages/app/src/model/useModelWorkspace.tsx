@@ -120,6 +120,8 @@ export type ModelWorkspace = {
   readonly filters: SelectionFilterState;
   readonly selectMode: SelectionBarMode;
   readonly xray: boolean;
+  /** X-ray switched on by an open tool preview (Extrude, Fillet, Move ...); never saved. */
+  readonly editingXray: boolean;
   readonly multi: boolean;
   readonly onSelectMode: (mode: SelectionBarMode) => void;
   readonly onToggleBodyMode: () => void;

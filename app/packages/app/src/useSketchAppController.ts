@@ -61,6 +61,7 @@ import {
   useUiOverlayState,
 } from './sketchSubToolWorkspaces';
 import { assembleSketchScreenProps } from './sketchScreenAssembler';
+import { useArraySession, withArrayScreenProps } from './array/useArraySession';
 import { buildRailToolGroups } from './sketchViewModel';
 import { useRuntimeActionHooks } from './useSketchNumberPad';
 import { useStep2Controller } from './useStep2Controller';
@@ -235,6 +236,21 @@ function useBaseScreenProps(deps: BaseScreenPropsDeps) {
   });
 }
 
+function arrayDepsFor(
+  deps: Pick<Parameters<typeof useBaseScreenProps>[0], 'runtime' | 'rt' | 'ws' | 'showToast'>,
+): Parameters<typeof useArraySession>[0] {
+  return {
+    runtime: deps.runtime,
+    doc: deps.rt.doc,
+    camera: deps.rt.camera,
+    viewport: deps.rt.viewport,
+    uiMode: deps.ws.uiMode,
+    showToast: deps.showToast,
+    openPartArray: deps.ws.pattern.openPattern,
+    partArrayOpen: deps.ws.pattern.open,
+  };
+}
+
 function useControllerScreenProps(
   deps: Omit<Parameters<typeof useBaseScreenProps>[0], 'selectOther'>,
 ) {
@@ -270,6 +286,7 @@ function useControllerScreenProps(
         ws.projectImages.anyOpen ||
         ws.machineExport.open ||
         deps.cam.active,
+      camActive: deps.cam.active,
       showLockedViewGrid: rt.snapSettings.showGrid,
       onToggleLockedViewGrid: () => {
         deps.runtime.snapSettings.update((s) => setGridShown(s, !s.showGrid));
@@ -290,11 +307,16 @@ function useControllerScreenProps(
     },
     ws.solidTools,
   );
-  const baseScreen = withProjectImagesScreenProps(
-    withArtworkScreenProps(modelProps, ws.artwork, ui.pad),
-    ws.projectImages,
-    ui.pad,
-    rt.lastInputDevice === 'mouse',
+  const arraySession = useArraySession(arrayDepsFor(deps));
+  const baseScreen = withArrayScreenProps(
+    withProjectImagesScreenProps(
+      withArtworkScreenProps(modelProps, ws.artwork, ui.pad),
+      ws.projectImages,
+      ui.pad,
+      rt.lastInputDevice === 'mouse',
+    ),
+    arraySession,
+    ws.uiMode,
   );
   return withCamScreenProps(
     {

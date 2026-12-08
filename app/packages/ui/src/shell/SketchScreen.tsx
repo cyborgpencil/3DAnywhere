@@ -26,6 +26,8 @@ function SketchScreenSideControls(props: SketchScreenProps): ReactElement {
         snapStrengthPx={props.snapStrengthPx}
         showRight={
           !(props.outlinerOpen ?? false) &&
+          !(props.uiMode === 'part' && Boolean(props.measureActive)) &&
+          !(props.arrayActive ?? false) &&
           props.openMenu !== 'show' &&
           props.openMenu !== 'settings' &&
           props.openMenu !== 'files' &&
@@ -168,6 +170,8 @@ function SketchScreenRails(props: SketchScreenProps): ReactElement {
         onMove={props.moveUi?.onMove}
         moveActive={props.moveUi?.open}
         canMove={props.moveUi?.canMove}
+        onArray={props.onArray}
+        arrayActive={props.arrayActive}
         onSpline={props.onSpline}
         splineActive={props.splineActive}
         selectToolKind={props.selectToolKind}

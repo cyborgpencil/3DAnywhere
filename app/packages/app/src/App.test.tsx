@@ -629,7 +629,7 @@ describe('App shell, storage recovery, and update prompt', () => {
     act(() => {
       (findByTestId(h8.rootEl, 'field-keypad-toggle') as HTMLButtonElement).click();
     });
-    // One Enter from an editing field commits and applies Rectangle in one shot; tool stays on.
+    // One Enter from an editing field commits and applies Rectangle in one shot; the tool then closes.
     for (const ch of ['2', '5']) {
       act(() => {
         document.activeElement?.dispatchEvent(
@@ -639,8 +639,9 @@ describe('App shell, storage recovery, and update prompt', () => {
     }
     enterKey();
     expect(pill?.textContent).toContain('Applied');
-    expect(findByTestId(h8.rootEl, 'tool-popup')).not.toBeNull();
-    expect(document.activeElement).not.toBe(document.body);
+    // OK / Enter applies and then leaves the tool (2026-12-08): no card, Select is active.
+    expect(findByTestId(h8.rootEl, 'tool-popup')).toBeNull();
+    expect(findByTestId(h8.rootEl, 'rail-select')?.getAttribute('aria-pressed')).toBe('true');
     const activeSketchId = h8.runtime.store.getDocument().activeSketchId ?? '';
     const rectSketch = h8.runtime.store.getDocument().nodes[activeSketchId];
     expect(
@@ -649,6 +650,9 @@ describe('App shell, storage recovery, and update prompt', () => {
       ),
     ).toBe(true);
     // Enter on Cancel activates Cancel natively without applying; Enter on keypad only toggles pad.
+    act(() => {
+      (findByTestId(h8.rootEl, 'rail-tool-sketch.rect') as HTMLButtonElement).click();
+    });
     act(() => {
       (findByTestId(h8.rootEl, 'popup-field-width') as HTMLButtonElement).click();
     });

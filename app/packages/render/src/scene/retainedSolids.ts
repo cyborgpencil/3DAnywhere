@@ -8,6 +8,7 @@ import {
 } from 'three';
 import { disposeObject } from './disposeObject';
 import {
+  addNominalRig,
   addStudioRig,
   createFeatureEdges,
   createGhostSolidMaterial,
@@ -143,7 +144,10 @@ function rebuildRig(
     rig.remove(child);
     disposeObject(child);
   }
-  if (input.solids.length === 0) return;
+  if (input.solids.length === 0) {
+    addNominalRig(rig);
+    return;
+  }
   addRig(
     rig,
     input.solids.map((solid) => solid.mesh.positionsMm),
@@ -161,6 +165,7 @@ export function createRetainedSolids(
   addRig: (group: Object3D, positionSets: readonly Float32Array[]) => void = addStudioRig,
 ): RetainedSolids {
   const bodies = new Map<string, BodyEntry>();
+  let rigBuilt = false;
   const rig = new Group();
   rig.name = 'world-solids-rig';
   layer.add(rig);
@@ -210,7 +215,8 @@ export function createRetainedSolids(
     update: (input) => {
       const stats = syncBodies(input);
       orderLayer(layer, rig, bodies, input.solids);
-      if (stats.created > 0 || stats.removed > 0) {
+      if (!rigBuilt || stats.created > 0 || stats.removed > 0) {
+        rigBuilt = true;
         rebuildRig(rig, input, addRig);
       }
       return stats;

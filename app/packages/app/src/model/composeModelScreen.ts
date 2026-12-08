@@ -8,7 +8,6 @@ import {
 } from '@3da/ui';
 import {
   buildModelPadShared,
-  buildPartEmptyViewChrome,
   fileMenuWithSearch,
   type PartEmptyAndSettingsOptions,
 } from './composeModelEmptyHelper';
@@ -226,6 +225,7 @@ function buildChromeAndPadFlags(
   pattern?: PatternSession,
   constructChrome?: ReactNode,
   solidToolsChrome?: ReactNode,
+  camActive?: boolean,
 ) {
   const {
     extrudeChrome,
@@ -258,7 +258,7 @@ function buildChromeAndPadFlags(
       (editingFilletPad && chamferHasSecondField(filletDraft)),
     viewChrome: buildModelViewChrome(
       baseViewChrome,
-      modelUi.selectionBar,
+      camActive ? null : modelUi.selectionBar,
       faceChrome,
       extrudeChrome,
       revolveChrome,
@@ -372,7 +372,6 @@ function resolveModelChromeAndHint(
   pattern: PatternSession | undefined,
   chrome: ReturnType<typeof buildChromeAndPadFlags>,
   facePlaneError: string | null | undefined,
-  onOpenImport: (() => void) | undefined,
   extra: PartEmptyAndSettingsOptions | undefined,
 ): { readonly hint: string; readonly viewChrome: ReactNode } {
   const hint =
@@ -385,16 +384,8 @@ function resolveModelChromeAndHint(
       assembled.hint,
       facePlaneError,
     );
-  const showPartEmpty =
-    assembled.uiMode === 'part' &&
-    modelUi.solids.length === 0 &&
-    !hasModelDialogOpen(modelUi, split, pattern, extra?.solidToolsOpen) &&
-    !move.open &&
-    !extra?.blocked;
-  return {
-    hint,
-    viewChrome: buildPartEmptyViewChrome(chrome.viewChrome, showPartEmpty, onOpenImport, extra),
-  };
+  // The old "No bodies yet" popup is gone (2026-12-08, owner): an empty Part view shows no card.
+  return { hint, viewChrome: chrome.viewChrome };
 }
 
 function mergeComposedModelProps(
@@ -422,7 +413,6 @@ function mergeComposedModelProps(
     pattern,
     chrome,
     facePlaneError,
-    files.fileMenu.onOpenImport,
     extra,
   );
   return {
@@ -489,6 +479,7 @@ export function composeModelScreenProps(
     pattern,
     extra?.constructChrome,
     extra?.solidToolsChrome,
+    extra?.camActive,
   );
   const builtActions = buildModelPartActions(
     assembled.canExtrude,

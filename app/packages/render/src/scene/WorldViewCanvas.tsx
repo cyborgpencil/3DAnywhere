@@ -42,6 +42,8 @@ export type WorldPolyline = {
   readonly ghost?: boolean | undefined;
   readonly sketchId?: string | undefined;
   readonly emphasis?: GhostEmphasis | undefined;
+  /** Solid line color (sketch hover / selection in the 3D view); ghost lines use `emphasis`. */
+  readonly color?: number | undefined;
 };
 
 export type WorldPointMark = {

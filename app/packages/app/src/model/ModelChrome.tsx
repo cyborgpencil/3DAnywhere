@@ -47,6 +47,7 @@ export function ModelSelectionBar(props: {
   readonly visible: boolean;
   readonly mode: SelectionBarMode;
   readonly xray: boolean;
+  readonly xrayAuto?: boolean | undefined;
   readonly multi: boolean;
   readonly onMode: (mode: SelectionBarMode) => void;
   readonly onToggleXray: () => void;
@@ -59,6 +60,7 @@ export function ModelSelectionBar(props: {
     <LazySelectionBar
       mode={props.mode}
       xray={props.xray}
+      xrayAuto={props.xrayAuto}
       onMode={props.onMode}
       onToggleXray={props.onToggleXray}
       multi={props.multi}

@@ -33,6 +33,7 @@ export type WorldSceneInput = {
     readonly closed?: boolean | undefined;
     readonly ghost?: boolean | undefined;
     readonly emphasis?: 'hover' | 'selected' | undefined;
+    readonly color?: number | undefined;
   }[];
   readonly points: readonly {
     readonly position: Vec3;
@@ -145,6 +146,7 @@ function sketchEq(a: WorldSceneInput, b: WorldSceneInput): boolean {
         Boolean(x.preview) === Boolean(y.preview) &&
         Boolean(x.ghost) === Boolean(y.ghost) &&
         x.emphasis === y.emphasis &&
+        x.color === y.color &&
         Boolean(x.closed) === Boolean(y.closed) &&
         listEq(x.points, y.points, vecEq),
     ) &&

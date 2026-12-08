@@ -221,7 +221,8 @@ function enqueuePreviewWork<T>(state: RebuildState, task: () => Promise<T>): Pro
 function applySlotFailure(state: RebuildState, slot: PreviewSlot, result: RebuildResult): void {
   if (slot === 'preview') {
     state.previewMeshes = null;
-    state.errorMessage = result.error?.message ?? state.errorMessage;
+    // A failed live preview stays in `previewError`: the "Rebuild failed" banner reads
+    // `errorMessage`, which only a committed rebuild (or OK / Apply) may set.
     state.previewError = result.error?.message ?? 'Preview failed.';
   } else {
     state.toolPreviewMeshes = null;

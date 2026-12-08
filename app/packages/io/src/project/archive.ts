@@ -2,6 +2,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import {
   parseWorkspace,
   validateDocumentNodes,
+  withoutSessionOnlyFields,
   type ProjectDocument,
   type ProjectWorkspace,
 } from '@3da/core';
@@ -284,7 +285,7 @@ export function packProjectArchive(input: PackProjectArchiveInput): Uint8Array {
     appVersion,
     savedAt,
     document: input.document,
-    ...(input.workspace ? { workspace: input.workspace } : {}),
+    ...(input.workspace ? { workspace: withoutSessionOnlyFields(input.workspace) } : {}),
   };
   const files: Record<string, Uint8Array> = {
     'project.json': strToU8(`${JSON.stringify(manifest, null, 2)}\n`),

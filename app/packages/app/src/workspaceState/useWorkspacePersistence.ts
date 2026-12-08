@@ -26,6 +26,10 @@ function useCurrentWorkspace(deps: WorkspacePersistenceDeps): ProjectWorkspace {
     openMenu,
   } = deps;
   const modeView = useSyncExternalStore(runtime.modeView.subscribe, runtime.modeView.getSnapshot);
+  const measurements = useSyncExternalStore(
+    runtime.measureTwoPoint.subscribe,
+    runtime.measureTwoPoint.getSavedItems,
+  );
   const capturedPanel = captureToolPanel(
     toolPanelAdaptersFor({
       modelUi,
@@ -61,6 +65,7 @@ function useCurrentWorkspace(deps: WorkspacePersistenceDeps): ProjectWorkspace {
     solids: modelUi.solids,
     sketchEntityIds: rt.sketchSelection.entityIds,
     ghostedIds: modeView.shown,
+    measurements,
   });
   // A new object only when the JSON changes, so effects keyed on it run once per change.
   const key = JSON.stringify(workspace);
@@ -124,6 +129,13 @@ export function useWorkspacePersistence(
     setDeferred({ docId: pending.docId, workspace: pending.workspace, startedAt: Date.now() });
   }, [pending, rt.doc.id]);
   const restoring = useDeferredRestore(deps, deferred, setDeferred);
+  // A project opened without a saved workspace starts with an empty measurement list.
+  const lastDocIdRef = useRef(rt.doc.id);
+  useEffect(() => {
+    if (lastDocIdRef.current === rt.doc.id) return;
+    lastDocIdRef.current = rt.doc.id;
+    if (runtime.workspace.getPending() === null) runtime.measureTwoPoint.restore(undefined);
+  }, [runtime, rt.doc.id]);
   const wasFilesOpenRef = useRef(false);
   useEffect(() => {
     if (wasFilesOpenRef.current && ui.openMenu !== 'files') {

@@ -213,6 +213,7 @@ export {
 } from './selection/boxSelect';
 export {
   findConnectedSketchEdges,
+  findConnectedSketchEdgesFromPoint,
   idsInsideSelectCircle,
   idsInsideSelectLasso,
   idsUnderPaintBrush,
@@ -221,6 +222,15 @@ export {
   type SelectPointPx,
   type SelectToolKind,
 } from './selection/selectTools';
+export {
+  DEFAULT_LINEAR_ARRAY,
+  linearArrayCopyCount,
+  linearArrayOffsets,
+  MAX_ARRAY_COPIES,
+  MAX_ARRAY_COUNT,
+  normalizeLinearArray,
+  type LinearArrayParams,
+} from './selection/arrayPlan';
 
 export type { ClosedProfile, OpenPath, SketchTopologyAnalysis } from './loops/types';
 export {

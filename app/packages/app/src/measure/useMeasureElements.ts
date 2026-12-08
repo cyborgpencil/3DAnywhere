@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Point2D } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type { ModelSelectMode } from '@3da/ui';
 import type { AppRuntime } from '../runtime';
+import { getLoadedWorldView } from '../world/worldViewLoader';
 import {
   hasKernelElements,
   measureRailTooltip,
@@ -10,6 +11,13 @@ import {
   type MeasureElementTarget,
   type MeasuredElementState,
 } from './measureElements';
+import {
+  pendingHint,
+  resolveMeasurePoint,
+  snapPickFilters,
+  solidEdgeSegments,
+} from './measureTwoPoint';
+import type { TwoPointStore } from './measureTwoPointStore';
 
 export type PartMeasureSnapshot = {
   readonly hovered: MeasureElementTarget | null;
@@ -27,8 +35,16 @@ export type PartMeasureSession = {
   readonly tooltip: string;
   readonly hint: string | null;
   readonly store: PartMeasureStore;
+  /** The 2-point store (mode, snap chips, pending pair, saved list). */
+  readonly twoPoint: TwoPointStore;
+  /** Armed in `2 points` mode: clicks pick world points instead of edges and faces. */
+  readonly twoPointArmed: boolean;
+  /** Part mode with a pending pair or visible saved lines to draw. */
+  readonly drawTwoPoint: boolean;
   readonly start: () => void;
   readonly cancel: () => boolean;
+  /** Esc: clears a pending 2-point pair first, then leaves Measure. */
+  readonly escape: () => boolean;
   readonly clearOverlay: () => void;
   readonly onHoverHit: (hit: ModelSelectionRef | null) => void;
   readonly onPickHit: (
@@ -200,27 +216,106 @@ function useMeasurePickAction(deps: {
   );
 }
 
-/** Part-mode edge/face Measure session (hover highlight without kernel wait, job-lane click readout). */
-export function useMeasureElements(
+/** Picks the world point under a 2-point Measure click (snapped per the card's chips) and adds it. */
+function pickTwoPointAt(
   runtime: AppRuntime,
   solids: readonly WorldSolidMesh[],
-  uiMode: 'sketch' | 'part',
-  onClearPointMeasure?: () => void,
-): PartMeasureSession {
+  store: TwoPointStore,
+  pointPx: Point2D,
+): void {
+  const mod = getLoadedWorldView();
+  if (!mod) return;
+  const { snap } = store.getState();
+  const hit = mod.pickSolidElement({
+    camera: runtime.store.getCamera(),
+    viewport: runtime.getCanvasSize(),
+    pointerPx: pointPx,
+    solids,
+    filters: snapPickFilters(snap),
+  });
+  const solid = hit ? solids.find((s) => s.handleId === hit.handleId) : undefined;
+  const edge =
+    hit?.kind === 'edge' && hit.edgeId !== undefined && solid
+      ? solidEdgeSegments(solid, hit.edgeId)
+      : undefined;
+  const point = resolveMeasurePoint({
+    hit,
+    snap,
+    gridSizeMm: runtime.snapSettings.getSettings().gridSizeMm,
+    edge,
+  });
+  if (point) store.clickPoint(point.pointMm);
+}
+
+type TwoPointSessionDeps = {
+  readonly runtime: AppRuntime;
+  readonly armed: boolean;
+  readonly uiMode: 'sketch' | 'part';
+  readonly armedRef: { readonly current: boolean };
+  readonly solidsRef: { readonly current: readonly WorldSolidMesh[] };
+  readonly clearAllOverlay: () => void;
+  readonly onClearPointMeasure?: (() => void) | undefined;
+  readonly cancel: () => boolean;
+  readonly onAutoPickHit: PartMeasureSession['onPickHit'];
+};
+
+/** Part-mode 2-point state: armed flag, drawing flag, hint, Esc step and the click handler. */
+function useTwoPointSession(deps: TwoPointSessionDeps) {
+  const { runtime, armed, uiMode, armedRef, solidsRef, clearAllOverlay, onClearPointMeasure } =
+    deps;
+  const { cancel, onAutoPickHit } = deps;
+  const twoPoint = runtime.measureTwoPoint;
+  const state = useSyncExternalStore(twoPoint.subscribe, twoPoint.getState);
+  // Switching to `2 points` drops the Auto highlight and readout.
+  useEffect(() => {
+    if (state.mode === 'two-point') clearAllOverlay();
+  }, [state.mode, clearAllOverlay]);
+  const escape = useCallback((): boolean => {
+    if (armedRef.current && twoPoint.getState().mode === 'two-point' && twoPoint.clearPending()) {
+      return true;
+    }
+    return cancel();
+  }, [armedRef, cancel, twoPoint]);
+  const onPickHit = useCallback<PartMeasureSession['onPickHit']>(
+    (hit, pointPx, onFallbackPointTap, mode) => {
+      if (!armedRef.current) return;
+      if (twoPoint.getState().mode === 'two-point') {
+        onClearPointMeasure?.();
+        pickTwoPointAt(runtime, solidsRef.current, twoPoint, pointPx);
+        return;
+      }
+      onAutoPickHit(hit, pointPx, onFallbackPointTap, mode);
+    },
+    [armedRef, onAutoPickHit, onClearPointMeasure, runtime, solidsRef, twoPoint],
+  );
+  return {
+    twoPoint,
+    armed: armed && state.mode === 'two-point',
+    hint: pendingHint(state.pending),
+    draw:
+      uiMode === 'part' &&
+      (state.pending.a !== null || state.saved.items.some((item) => item.visible)),
+    escape,
+    onPickHit,
+  };
+}
+
+/** Armed flag plus `start` / `cancel` (cancel also drops a pending 2-point pair and any readout). */
+function useMeasureArming(deps: {
+  readonly runtime: AppRuntime;
+  readonly uiMode: 'sketch' | 'part';
+  readonly snapshotRef: { readonly current: PartMeasureSnapshot };
+  readonly reqSeqRef: { current: number };
+  readonly setSnapshot: (next: PartMeasureSnapshot) => void;
+  readonly setImportedHoverHint: (hint: string | null) => void;
+  readonly onClearPointMeasure?: (() => void) | undefined;
+}) {
+  const { uiMode, snapshotRef, reqSeqRef, setSnapshot, setImportedHoverHint } = deps;
+  const { onClearPointMeasure } = deps;
+  const twoPointStore = deps.runtime.measureTwoPoint;
   const [armed, setArmed] = useState(false);
-  const [importedHoverHint, setImportedHoverHint] = useState<string | null>(null);
-  const { hasOverlay, snapshotRef, reqSeqRef, store, setSnapshot, clearOverlay } =
-    useMeasureElementStore(solids);
-  const solidsRef = useRef(solids);
-  solidsRef.current = solids;
   const armedRef = useRef(armed);
   armedRef.current = armed;
-
-  const clearAllOverlay = useCallback(() => {
-    setImportedHoverHint(null);
-    clearOverlay();
-  }, [clearOverlay]);
-
   const cancel = useCallback((): boolean => {
     const hadState =
       armedRef.current ||
@@ -229,25 +324,52 @@ export function useMeasureElements(
     reqSeqRef.current += 1;
     setArmed(false);
     setImportedHoverHint(null);
+    twoPointStore.clearPending();
     setSnapshot({ hovered: null, measured: null });
     return hadState;
-  }, [reqSeqRef, setSnapshot, snapshotRef]);
-
+  }, [reqSeqRef, setImportedHoverHint, setSnapshot, snapshotRef, twoPointStore]);
   const start = useCallback(() => {
     onClearPointMeasure?.();
     reqSeqRef.current += 1;
     setImportedHoverHint(null);
+    twoPointStore.clearPending();
     setSnapshot({ hovered: null, measured: null });
     setArmed(true);
-  }, [onClearPointMeasure, reqSeqRef, setSnapshot]);
-
+  }, [onClearPointMeasure, reqSeqRef, setImportedHoverHint, setSnapshot, twoPointStore]);
   useEffect(() => {
     if (uiMode !== 'part') cancel();
   }, [uiMode, cancel]);
+  return { armed, armedRef, cancel, start };
+}
 
+/** Part-mode edge/face Measure session (hover highlight without kernel wait, job-lane click readout). */
+export function useMeasureElements(
+  runtime: AppRuntime,
+  solids: readonly WorldSolidMesh[],
+  uiMode: 'sketch' | 'part',
+  onClearPointMeasure?: () => void,
+): PartMeasureSession {
+  const [importedHoverHint, setImportedHoverHint] = useState<string | null>(null);
+  const { hasOverlay, snapshotRef, reqSeqRef, store, setSnapshot, clearOverlay } =
+    useMeasureElementStore(solids);
+  const solidsRef = useRef(solids);
+  solidsRef.current = solids;
+  const { armed, armedRef, cancel, start } = useMeasureArming({
+    runtime,
+    uiMode,
+    snapshotRef,
+    reqSeqRef,
+    setSnapshot,
+    setImportedHoverHint,
+    onClearPointMeasure,
+  });
+  const clearAllOverlay = useCallback(() => {
+    setImportedHoverHint(null);
+    clearOverlay();
+  }, [clearOverlay]);
   const onHoverHit = useCallback(
     (hit: ModelSelectionRef | null) => {
-      if (!armedRef.current) return;
+      if (!armedRef.current || runtime.measureTwoPoint.getState().mode === 'two-point') return;
       const target = toMeasureElementTarget(hit, solidsRef.current);
       setImportedHoverHint(
         !target && hit !== null ? 'Edge length and face area need a modelled solid' : null,
@@ -256,10 +378,9 @@ export function useMeasureElements(
         setSnapshot({ hovered: target, measured: snapshotRef.current.measured });
       }
     },
-    [setSnapshot, snapshotRef],
+    [armedRef, runtime, setSnapshot, snapshotRef],
   );
-
-  const onPickHit = useMeasurePickAction({
+  const onAutoPickHit = useMeasurePickAction({
     runtime,
     armedRef,
     solidsRef,
@@ -270,19 +391,35 @@ export function useMeasureElements(
     clearAllOverlay,
     onClearPointMeasure,
   });
-
+  const two = useTwoPointSession({
+    runtime,
+    armed,
+    uiMode,
+    armedRef,
+    solidsRef,
+    clearAllOverlay,
+    onClearPointMeasure,
+    cancel,
+    onAutoPickHit,
+  });
   const hasModelledSolids = solids.some(hasKernelElements);
   const hasImportedMeshes = solids.some((s) => !hasKernelElements(s));
   return {
     armed,
     hasOverlay,
     tooltip: measureRailTooltip(hasModelledSolids, hasImportedMeshes, uiMode === 'sketch'),
-    hint: measurePartHint(armed, importedHoverHint, hasModelledSolids, hasImportedMeshes),
+    hint: two.armed
+      ? two.hint
+      : measurePartHint(armed, importedHoverHint, hasModelledSolids, hasImportedMeshes),
     store,
+    twoPoint: two.twoPoint,
+    twoPointArmed: two.armed,
+    drawTwoPoint: two.draw,
     start,
     cancel,
+    escape: two.escape,
     clearOverlay: clearAllOverlay,
     onHoverHit,
-    onPickHit,
+    onPickHit: two.onPickHit,
   };
 }

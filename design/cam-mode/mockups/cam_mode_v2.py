@@ -264,19 +264,19 @@ def cam_scene_svg(tool_tip, tool_d=ENDMILL_DIA, rough_paths=False):
 
 
 FRAMES = [
-    ('cam-mode-01-setup-wcs.html', 'CAM · Setup & WCS', 'CAM Setup', 'SNAP', 42, (0, 0, 82), False, [
+    ('cam-mode-01-setup-wcs.html', 'Setup & WCS', 'CAM Setup', 'SNAP', 42, (0, 0, 82), False, [
         ('Machine', 'Carvera Air (G54)'), ('Stock (SMW Vise)', '100 × 60 × 19 mm'), ('WCS Origin', 'Stock top center')
     ]),
-    ('cam-mode-02-tool-library.html', 'CAM · Tool Library', 'Tool Library', 'SNAP', 42, (0, 0, 82), False, [
+    ('cam-mode-02-tool-library.html', 'Tool Library', 'Tool Library', 'SNAP', 42, (0, 0, 82), False, [
         ('T1', '3.175 mm O-Flute (1F)'), ('T2', '3.0 mm Ball Nose (2F)'), ('T3', '0.5 mm V-Bit 60 deg')
     ]),
-    ('cam-mode-03-finishing.html', 'CAM · 3D Finishing', '3D Finishing', 'STEP', 24, (0, 0, 82), False, [
+    ('cam-mode-03-finishing.html', '3D Finishing', '3D Finishing', 'STEP', 24, (0, 0, 82), False, [
         ('Strategy', 'Parallel | Waterline'), ('Tool', 'T1 3.175 mm O-Flute'), ('Stepover / Feed', '0.8 mm · 800 mm/min')
     ]),
-    ('cam-mode-04-roughing.html', 'CAM · 3D Roughing', '3D Pocket Roughing', 'STEP', 40, (-14, -8, PARALLEL_TOP_Z + 9.0), True, [
+    ('cam-mode-04-roughing.html', '3D Roughing', '3D Pocket Roughing', 'STEP', 40, (-14, -8, PARALLEL_TOP_Z + 9.0), True, [
         ('Strategy', '3D Pocket | 3D Contour'), ('Stepdown / Stepover', '1.5 mm / 1.4 mm'), ('Stock leave', '0.30 mm')
     ]),
-    ('cam-mode-05-simulation-post.html', 'CAM · Simulate & Export', '3D Stock Simulation', 'PROG', 65, (16, 4, PARALLEL_TOP_Z + 9.0), True, [
+    ('cam-mode-05-simulation-post.html', 'Simulate & Export', '3D Stock Simulation', 'PROG', 65, (16, 4, PARALLEL_TOP_Z + 9.0), True, [
         ('Progress', '65% (312 / 480 segs)'), ('Gouges / Collisions', '0 gouges · 0 rapids'), ('Post-processor', 'Carvera Air (.nc)')
     ]),
 ]

@@ -65,6 +65,7 @@ import {
   type ToolPanelRegistry,
 } from './workspaceState/toolPanelRegistry';
 import { createPickStore, type PickStore } from './modeView/pickStore';
+import { createTwoPointStore, type TwoPointStore } from './measure/measureTwoPointStore';
 import { createRuntimeDispatcher, createRuntimeHooks } from './runtimeDispatch';
 import { createSequentialIdGenerator } from './sequentialIds';
 import { createViewLockStore } from './viewLockStore';
@@ -110,6 +111,8 @@ export type AppRuntime = {
   readonly toolPanelRegistry: ToolPanelRegistry;
   /** Session-only ghost hover / pick and the hover label (cleared with the mode view). */
   readonly pickState: PickStore;
+  /** Part-mode 2-point Measure: mode, snaps, pending pair and the saved list (autosaved with the workspace). */
+  readonly measureTwoPoint: TwoPointStore;
   readonly solver: ManagedSketchSolver;
   readonly getSolverState: () => RuntimeSolverState;
   readonly subscribeSolverState: (listener: () => void) => Unsubscribe;
@@ -386,6 +389,7 @@ function createAuxRuntimeStores() {
     compute: createJobManager(),
     toolPanelRegistry: createToolPanelRegistry(),
     pickState: createPickStore(),
+    measureTwoPoint: createTwoPointStore(),
   };
 }
 
@@ -402,6 +406,7 @@ function runFullTestReset(
   aux.compute.cancelAll();
   aux.compute.clearCache();
   aux.pickState.reset();
+  aux.measureTwoPoint.reset();
   resetRuntimeForTest(svc, sketchSelection, idGenRef, tracker, resetOptions);
 }
 

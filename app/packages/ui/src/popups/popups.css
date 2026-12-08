@@ -412,6 +412,11 @@
   color: var(--color-accent);
 }
 
+.cmenu__item--danger,
+.cmenu__item--danger span {
+  color: #ff6b5f;
+}
+
 .cmenu__item:disabled {
   opacity: 0.42;
   cursor: default;

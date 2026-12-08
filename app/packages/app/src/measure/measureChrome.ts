@@ -5,11 +5,18 @@ import type { ModelWorkspace } from '../model/useModelWorkspace';
 import type { AppRuntime } from '../runtime';
 import { getActivePlaneFrame } from '../sketchProjection';
 import { LazyMeasureLayer } from './LazyMeasureLayer';
+import { LazyMeasureCard, LazyTwoPointMeasureLayer } from './LazyTwoPointMeasure';
 import type { MeasureView } from './measureGeometry';
 import { useMeasureElements, type PartMeasureSession } from './useMeasureElements';
 
-/** Adds the measure layer (lazy chunk) on top of the canvas underlay while Measure is active. */
-export function withMeasureLayer<T extends { readonly canvasUnderlay: ReactNode }>(
+/**
+ * Adds the measure layer (lazy chunk) on top of the canvas underlay while Measure is active, the
+ * Part-mode 2-point drawing (pending pair and visible saved lines), and the Measure card beside
+ * the right rail while Part Measure is armed.
+ */
+export function withMeasureLayer<
+  T extends { readonly canvasUnderlay: ReactNode; readonly viewChrome?: ReactNode },
+>(
   chrome: T,
   runtime: AppRuntime,
   rt: {
@@ -22,18 +29,47 @@ export function withMeasureLayer<T extends { readonly canvasUnderlay: ReactNode 
   solids?: readonly WorldSolidMesh[],
 ): T {
   const showPart = Boolean(partMeasure && (partMeasure.armed || partMeasure.hasOverlay));
-  if (!view && !showPart) return chrome;
-  const layer = createElement(LazyMeasureLayer, {
-    runtime,
-    view,
-    camera: rt.camera,
-    viewport: rt.viewport,
-    frame: getActivePlaneFrame(rt.doc),
-    units: rt.doc.units,
-    partStore: partMeasure?.store,
-    solids,
-  });
-  return { ...chrome, canvasUnderlay: createElement(Fragment, null, chrome.canvasUnderlay, layer) };
+  const drawTwoPoint = Boolean(partMeasure?.drawTwoPoint);
+  const showCard = Boolean(partMeasure?.armed);
+  if (!view && !showPart && !drawTwoPoint && !showCard) return chrome;
+  const underlay: ReactNode[] = [chrome.canvasUnderlay];
+  if (view || showPart) {
+    underlay.push(
+      createElement(LazyMeasureLayer, {
+        key: 'measure',
+        runtime,
+        view,
+        camera: rt.camera,
+        viewport: rt.viewport,
+        frame: getActivePlaneFrame(rt.doc),
+        units: rt.doc.units,
+        partStore: partMeasure?.store,
+        solids,
+      }),
+    );
+  }
+  if (drawTwoPoint && partMeasure) {
+    underlay.push(
+      createElement(LazyTwoPointMeasureLayer, {
+        key: 'two-point',
+        store: partMeasure.twoPoint,
+        camera: rt.camera,
+        viewport: rt.viewport,
+        units: rt.doc.units,
+      }),
+    );
+  }
+  const withUnderlay = { ...chrome, canvasUnderlay: createElement(Fragment, null, ...underlay) };
+  if (!showCard || !partMeasure) return withUnderlay;
+  return {
+    ...withUnderlay,
+    viewChrome: createElement(
+      Fragment,
+      null,
+      chrome.viewChrome,
+      createElement(LazyMeasureCard, { store: partMeasure.twoPoint, units: rt.doc.units }),
+    ),
+  };
 }
 
 /** Hooks Part-mode Measure and auto-cancels it when any Part dialog opens. */

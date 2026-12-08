@@ -68,6 +68,7 @@ export type LeftRailProps = {
 };
 
 const SKETCH_RAIL_ORDER: readonly string[] = [
+  'sketch.node',
   'sketch.line',
   'sketch.arc',
   'sketch.circle',
@@ -77,6 +78,7 @@ const SKETCH_RAIL_ORDER: readonly string[] = [
 ];
 
 const SKETCH_SHORTCUTS: Readonly<Record<string, string>> = {
+  'sketch.node': 'N',
   'sketch.line': 'L',
   'sketch.arc': 'A',
   'sketch.circle': 'C',

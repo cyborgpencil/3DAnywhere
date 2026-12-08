@@ -7,10 +7,11 @@ import type { SketchToolHandlers } from './sketchControllerHelpers';
 import type { PendingLeave, useNumberPadControls } from './useSketchNumberPad';
 import type { useStep2Controller } from './useStep2Controller';
 
+/** OK / Apply commits the shape and then leaves the tool (2026-12-08, owner; was "stays on"). */
 function formatApplyToast(label: string, isClosed: boolean, wasOver: boolean): string {
-  if (wasOver) return `Reference · ${label} stays on`;
-  if (isClosed) return `Applied · closed · ${label} stays on`;
-  return `Applied · ${label} stays on`;
+  if (wasOver) return `Reference · ${label}`;
+  if (isClosed) return `Applied · closed · ${label}`;
+  return `Applied · ${label}`;
 }
 
 function commitSketchToolApply(
@@ -27,8 +28,8 @@ function commitSketchToolApply(
   }
   if (!runtime.toolManager.apply()) return;
   setPopupCollapsed(false);
+  runtime.toolManager.deactivate({ force: 'discard' });
   if (snap.activeToolId === MIRROR_TOOL_ID) {
-    runtime.toolManager.deactivate({ force: 'discard' });
     showToast('Applied · Mirror');
     return;
   }

@@ -226,3 +226,23 @@ export function findConnectedSketchEdges(
   }
   return [...visited].sort();
 }
+
+/**
+ * Edges connected through a node (double-click on a node): every edge that ends at the node (or
+ * a coincident one), plus everything transitively connected to those edges.
+ */
+export function findConnectedSketchEdgesFromPoint(
+  sketch: SketchNode | null | undefined,
+  pointId: NodeId,
+): NodeId[] {
+  if (!sketch) return [];
+  const canonical = buildCoincidentPointMap(sketch);
+  const canon = (id: NodeId): NodeId => canonical.get(id) ?? id;
+  const target = canon(pointId);
+  const out = new Set<NodeId>();
+  for (const entity of Object.values(sketch.entities)) {
+    if (!openEdgeEndpointIds(entity).some((id) => canon(id) === target)) continue;
+    for (const id of findConnectedSketchEdges(sketch, entity.id)) out.add(id);
+  }
+  return [...out].sort();
+}

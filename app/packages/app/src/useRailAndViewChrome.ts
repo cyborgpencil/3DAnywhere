@@ -1,5 +1,11 @@
-import { useSyncExternalStore, type ReactNode } from 'react';
-import { formatLength, type CameraState, type NodeId, type ProjectDocument } from '@3da/core';
+import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  formatLength,
+  type CameraState,
+  type NodeId,
+  type ProjectDocument,
+  type SketchBasePlaneChoice,
+} from '@3da/core';
 import type {
   CamOverlaySpec,
   ModelSelectionRef,
@@ -63,7 +69,7 @@ export type RailAndViewChromeDeps = {
   readonly setOpenMenu: (fn: OpenMenuKind | ((c: OpenMenuKind) => OpenMenuKind)) => void;
   readonly uiMode?: 'sketch' | 'part' | 'cam' | undefined;
   readonly railCallbacks: {
-    readonly onCreateSketchOnPlane: (plane: 'XY' | 'XZ' | 'YZ') => void;
+    readonly onCreateSketchOnPlane: (plane: SketchBasePlaneChoice) => void;
   };
   readonly selectedFace?: SelectedFaceOption | undefined;
   readonly existingPlanes?: readonly PlaneChoiceOption[] | undefined;
@@ -111,6 +117,17 @@ export type RailAndViewChromeResult = {
   readonly cursorReadout: string | null;
 };
 
+/** Sketch selection and hover as the 3D view draws them (stable between unrelated renders). */
+function useSketchHighlight(selection: {
+  readonly entityIds: readonly string[];
+  readonly hoveredEntityId: string | null;
+}) {
+  return useMemo(
+    () => ({ selectedIds: selection.entityIds, hoveredId: selection.hoveredEntityId }),
+    [selection.entityIds, selection.hoveredEntityId],
+  );
+}
+
 export function useRailAndViewChrome(deps: RailAndViewChromeDeps): RailAndViewChromeResult {
   const viewMode =
     deps.uiMode === 'sketch'
@@ -131,6 +148,7 @@ export function useRailAndViewChrome(deps: RailAndViewChromeDeps): RailAndViewCh
   const closeMenu = () => {
     deps.setOpenMenu('none');
   };
+  const sketchHighlight = useSketchHighlight(live.selection);
   const chrome = useSketchViewChrome({
     runtime: deps.runtime,
     doc: deps.rt.doc,
@@ -145,6 +163,7 @@ export function useRailAndViewChrome(deps: RailAndViewChromeDeps): RailAndViewCh
     xray: deps.xray,
     cursorReadout,
     openMenu: deps.openMenu,
+    sketchHighlight,
     selectBox: live.selection.box,
     selectCircle: live.selection.circle,
     selectLasso: live.selection.lasso,

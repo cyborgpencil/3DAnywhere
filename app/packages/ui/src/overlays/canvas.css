@@ -327,6 +327,11 @@
   pointer-events: none;
 }
 
+/* 3D view overlay: above the WebGL world view (z-index 1), below the canvas overlays (8). */
+.sketch-svg--world {
+  z-index: 2;
+}
+
 @media (min-width: 1000px) {
   .dimf em,
   .open-path-tag {

@@ -1,5 +1,11 @@
 import { useRef, type ReactElement, type ReactNode } from 'react';
-import { type CameraState, type NodeId, type ProjectDocument } from '@3da/core';
+import {
+  isOppositeBasePlane,
+  type CameraState,
+  type NodeId,
+  type ProjectDocument,
+  type SketchBasePlaneChoice,
+} from '@3da/core';
 import type {
   CamOverlaySpec,
   ModelSelectionRef,
@@ -41,6 +47,7 @@ import type {
   buildMovedPlanePreviews,
   buildMovedSketchPreviewLinework,
   buildWorldSketchModel,
+  WorldSketchHighlight,
 } from './worldSketchBuilder';
 import type { buildWorldImageQuads } from './images/imageProjection';
 import { LazyWorldViewCanvas } from './world/LazyWorldViewCanvas';
@@ -86,7 +93,7 @@ function NewSketchOrPlanePicker(props: {
   readonly changePlaneOpen?: boolean | undefined;
   readonly selectedFace?: SelectedFaceOption | undefined;
   readonly existingPlanes?: readonly PlaneChoiceOption[] | undefined;
-  readonly onCreateSketchOnPlane: (plane: 'XY' | 'XZ' | 'YZ') => void;
+  readonly onCreateSketchOnPlane: (plane: SketchBasePlaneChoice) => void;
   readonly onCreateSketchOnViewPlane?: (() => void) | undefined;
   readonly onHoverViewPlane?: ((hovered: boolean) => void) | undefined;
   readonly onCreateSketchOnFace?: (() => void) | undefined;
@@ -108,7 +115,12 @@ function NewSketchOrPlanePicker(props: {
       planes={props.existingPlanes}
       onChooseBasePlane={
         change
-          ? (props.onChangeSketchBasePlane ?? props.onCreateSketchOnPlane)
+          ? (plane) => {
+              // Change mode lists only the three document planes.
+              if (!isOppositeBasePlane(plane)) {
+                (props.onChangeSketchBasePlane ?? props.onCreateSketchOnPlane)(plane);
+              }
+            }
           : props.onCreateSketchOnPlane
       }
       onChooseViewPlane={change ? undefined : props.onCreateSketchOnViewPlane}
@@ -131,7 +143,7 @@ function renderViewChrome(deps: {
   readonly changePlaneOpen?: boolean | undefined;
   readonly selectedFace?: SelectedFaceOption | undefined;
   readonly existingPlanes?: readonly PlaneChoiceOption[] | undefined;
-  readonly onCreateSketchOnPlane: (plane: 'XY' | 'XZ' | 'YZ') => void;
+  readonly onCreateSketchOnPlane: (plane: SketchBasePlaneChoice) => void;
   readonly onCreateSketchOnViewPlane?: (() => void) | undefined;
   readonly onHoverViewPlane?: ((hovered: boolean) => void) | undefined;
   readonly onCreateSketchOnFace?: (() => void) | undefined;
@@ -190,7 +202,7 @@ export type SketchViewChromeDeps = {
   readonly changePlaneOpen?: boolean | undefined;
   readonly selectedFace?: SelectedFaceOption | undefined;
   readonly existingPlanes?: readonly PlaneChoiceOption[] | undefined;
-  readonly onCreateSketchOnPlane: (plane: 'XY' | 'XZ' | 'YZ') => void;
+  readonly onCreateSketchOnPlane: (plane: SketchBasePlaneChoice) => void;
   readonly onCreateSketchOnViewPlane?: (() => void) | undefined;
   readonly onHoverViewPlane?: ((hovered: boolean) => void) | undefined;
   readonly newSketchPlanePreviews?: ReturnType<typeof buildMovedPlanePreviews> | undefined;
@@ -223,6 +235,7 @@ export type SketchViewChromeDeps = {
   readonly cursorReadout?: string | null | undefined;
   readonly openMenu?: OpenMenuKind | undefined;
   readonly onCloseMenu?: (() => void) | undefined;
+  readonly sketchHighlight?: WorldSketchHighlight | undefined;
   readonly selectBox?: {
     readonly x1: number;
     readonly y1: number;
@@ -249,6 +262,7 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
     doc,
     idleDrag,
     deps.movePreview,
+    deps.sketchHighlight,
   );
   const worldImages = useWorldImages(doc);
   const modeSceneKey = deps.uiMode === 'cam' ? 'part' : deps.uiMode;

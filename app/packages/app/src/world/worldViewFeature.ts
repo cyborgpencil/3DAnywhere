@@ -12,6 +12,7 @@ export {
   paintSelectWorldSolids,
   pickGizmoHandle,
   pickGhostLines,
+  pickSolidElement,
   pickWorldSolid,
   pickWorldSolidStack,
   projectRayOntoAxis,

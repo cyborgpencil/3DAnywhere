@@ -70,6 +70,7 @@ export type UiIconName =
   | 'mirror'
   | 'trim'
   | 'ellipse'
+  | 'trash'
   | 'lasso';
 
 const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
@@ -150,6 +151,7 @@ const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
   mirror: 'M12 3v18M9 7L4 17h5zM15 7l5 10h-5z',
   trim: 'M6 7a2 2 0 1 0 0 4a2 2 0 1 0 0-4zM6 13a2 2 0 1 0 0 4a2 2 0 1 0 0-4zM7.8 9.8L19 16M7.8 14.2L19 8',
   ellipse: 'M3 12a9 5.5 0 1 0 18 0a9 5.5 0 1 0-18 0',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
 };
 
 export type UiIconProps = {
