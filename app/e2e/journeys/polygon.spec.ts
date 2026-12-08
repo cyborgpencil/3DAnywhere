@@ -6,7 +6,7 @@ import {
   type NodeId,
   type Vec2Mm,
 } from '@3da/core';
-import { createHarnessClient, createInputDriver, enterNumericValue } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver, enterNumericValue } from '../drivers';
 import { buildExpectedResetDoc } from '../fixtures/sketchParityDoc';
 
 function roundCoordMm(value: number): number {
@@ -124,7 +124,7 @@ test.describe('sketch.polygon journey and parity (S1)', () => {
   test('draws a 6-gon by radius via Shapes flyout and matches across mouse, touch, and pen', async ({
     page,
   }, testInfo) => {
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
 
@@ -157,7 +157,7 @@ test.describe('sketch.polygon journey and parity (S1)', () => {
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop keyboard & dialog workflow.');
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
 

@@ -1,3 +1,4 @@
+import { env } from 'node:process';
 import type { Page, TestInfo } from '@playwright/test';
 import type {
   CameraState,
@@ -22,6 +23,22 @@ export {
 } from './extrudePanel';
 export { expectOverlaysWithinTolerance } from './overlayChecks';
 export { expectV2Screenshot } from './screenshot';
+
+/** Entry path + query for Playwright runs (preserves `?3da-test=1` when `PLAYWRIGHT_LIVE_URL` is set). */
+export function resolveAppEntryPath(): string {
+  const liveUrl = env.PLAYWRIGHT_LIVE_URL;
+  if (!liveUrl) {
+    return '/';
+  }
+  const parsed = new URL(liveUrl);
+  return `${parsed.pathname || '/'}${parsed.search}`;
+}
+
+/** Navigates to the app entry URL and waits for the lazy test harness to mount. */
+export async function gotoApp(page: Page): Promise<void> {
+  await page.goto(resolveAppEntryPath());
+  await page.getByTestId('test-harness-state').waitFor({ state: 'attached', timeout: 30_000 });
+}
 
 export type HarnessOverlayAnchor = {
   readonly id: string;
@@ -141,6 +158,7 @@ export async function createInputDriver(page: Page, testInfo: TestInfo): Promise
 /** Provides typed access to the dev/test-only document state hook without window globals. */
 export function createHarnessClient(page: Page): HarnessClient {
   const sendCommand = async (detail: Record<string, unknown>): Promise<void> => {
+    await page.getByTestId('test-harness-state').waitFor({ state: 'attached', timeout: 30_000 });
     await page.evaluate((payload) => {
       window.dispatchEvent(new CustomEvent('3da:test-command', { detail: payload }));
     }, detail);

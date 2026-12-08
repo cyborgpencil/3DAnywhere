@@ -1,9 +1,39 @@
-import { useEffect, useState, useSyncExternalStore, type ReactElement } from 'react';
-import { setDisplayUnitCommand, type DisplayUnit, type LeaveToolForce } from '@3da/core';
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactElement } from 'react';
+import {
+  setDisplayUnitCommand,
+  type DisplayUnit,
+  type LeaveToolForce,
+  type ProjectDocument,
+} from '@3da/core';
 import type { SnapshotReason } from '@3da/io';
 import { isCameraAnimating, subscribeCameraAnimation } from './cameraAnimation';
 import type { AppRuntime, ResetForTestOptions } from './runtime';
 import { buildHarnessOverlayAnchors } from './testHarnessOverlays';
+
+export type LiveTestHookHandle = {
+  readonly enabled: true;
+  readonly flag: '3da-test';
+  readonly readDocument: () => ProjectDocument;
+  readonly readState: () => {
+    readonly camera: ReturnType<AppRuntime['store']['getCamera']>;
+    readonly cameraAnimating: boolean;
+    readonly viewport: ReturnType<AppRuntime['getCanvasSize']>;
+    readonly tool: ReturnType<AppRuntime['toolManager']['getSnapshot']>;
+    readonly launch: {
+      readonly status: ReturnType<AppRuntime['launch']['getSnapshot']>['status'];
+      readonly activeProjectId: string | null;
+      readonly hasRecovery: boolean;
+      readonly persisted: boolean | null;
+    };
+    readonly solver: ReturnType<AppRuntime['getSolverState']>;
+  };
+};
+
+declare global {
+  interface Window {
+    __3DA_TEST__?: LiveTestHookHandle | undefined;
+  }
+}
 
 export const TEST_COMMAND_EVENT = '3da:test-command';
 
@@ -96,7 +126,53 @@ function summarizeIdleDrag(idleNode: ReturnType<AppRuntime['idleNodeController']
   };
 }
 
-/** Test/dev-only bridge exposing serialized document state and command events without globals. */
+function summarizeLaunch(launchState: ReturnType<AppRuntime['launch']['getSnapshot']>) {
+  return {
+    status: launchState.status,
+    activeProjectId: launchState.activeProjectId,
+    hasRecovery: launchState.recovery !== null,
+    persisted: launchState.persisted,
+  };
+}
+
+function useLiveTestHook(runtime: AppRuntime, onStorageActionDone: () => void): void {
+  useEffect(() => {
+    const handle: LiveTestHookHandle = Object.freeze({
+      enabled: true as const,
+      flag: '3da-test' as const,
+      readDocument: () => runtime.store.getSnapshot(),
+      readState: () =>
+        Object.freeze({
+          camera: runtime.store.getCamera(),
+          cameraAnimating: isCameraAnimating(),
+          viewport: runtime.getCanvasSize(),
+          tool: runtime.toolManager.getSnapshot(),
+          launch: Object.freeze(summarizeLaunch(runtime.launch.getSnapshot())),
+          solver: runtime.getSolverState(),
+        }),
+    });
+    window.__3DA_TEST__ = handle;
+    return () => {
+      if (window.__3DA_TEST__ === handle) {
+        delete window.__3DA_TEST__;
+      }
+    };
+  }, [runtime]);
+
+  useEffect(() => {
+    const onCommand = (event: Event): void => {
+      if (event instanceof CustomEvent && event.detail && typeof event.detail === 'object') {
+        executeCommand(runtime, event.detail as TestHarnessCommand, onStorageActionDone);
+      }
+    };
+    window.addEventListener(TEST_COMMAND_EVENT, onCommand);
+    return () => {
+      window.removeEventListener(TEST_COMMAND_EVENT, onCommand);
+    };
+  }, [runtime, onStorageActionDone]);
+}
+
+/** Lazy dev/test-only bridge exposing read-only state and command events (`?3da-test=1` on live). */
 export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactElement {
   const doc = useSyncExternalStore(runtime.store.subscribe, runtime.store.getSnapshot);
   const camera = useSyncExternalStore(runtime.store.subscribeCamera, runtime.store.getCamera);
@@ -119,27 +195,12 @@ export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactEle
     runtime.sketchSelection.getSnapshot,
   );
   const [storageActionCount, setStorageActionCount] = useState(0);
+  const bumpStorageCount = useCallback(() => {
+    setStorageActionCount((prev) => prev + 1);
+  }, []);
+  useLiveTestHook(runtime, bumpStorageCount);
 
-  useEffect(() => {
-    const onCommand = (event: Event): void => {
-      if (event instanceof CustomEvent && event.detail && typeof event.detail === 'object') {
-        executeCommand(runtime, event.detail as TestHarnessCommand, () => {
-          setStorageActionCount((prev) => prev + 1);
-        });
-      }
-    };
-    window.addEventListener(TEST_COMMAND_EVENT, onCommand);
-    return () => {
-      window.removeEventListener(TEST_COMMAND_EVENT, onCommand);
-    };
-  }, [runtime]);
-
-  const launchSummary = {
-    status: launchState.status,
-    activeProjectId: launchState.activeProjectId,
-    hasRecovery: launchState.recovery !== null,
-    persisted: launchState.persisted,
-  };
+  const launchSummary = summarizeLaunch(launchState);
 
   return (
     <div hidden>

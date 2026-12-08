@@ -6,6 +6,7 @@ import {
   enterNumericValue,
   type HarnessClient,
   type InputDriver,
+  gotoApp,
 } from '../drivers';
 
 const KERNEL_WAIT_MS = 480_000;
@@ -154,7 +155,7 @@ test.describe('Revolve tool journey', () => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse only journey.');
     test.setTimeout(540_000);
 
-    await page.goto('/');
+    await gotoApp(page);
     const harness = createHarnessClient(page);
     const driver = await createInputDriver(page, testInfo);
     try {

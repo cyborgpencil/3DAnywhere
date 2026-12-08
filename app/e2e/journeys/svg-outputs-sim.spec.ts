@@ -1,5 +1,5 @@
 import { expect, test, type Worker as PwWorker } from '@playwright/test';
-import { createHarnessClient, createInputDriver } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver } from '../drivers';
 
 function isSimWorker(worker: PwWorker): boolean {
   return worker.url().includes('cncSimulation.worker');
@@ -23,7 +23,7 @@ test.describe('SVG outputs step 7: 2.5D CNC simulation', () => {
     };
     page.on('worker', onWorker);
 
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
     try {

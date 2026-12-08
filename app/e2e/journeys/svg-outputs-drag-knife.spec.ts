@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { createHarnessClient, createInputDriver } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver } from '../drivers';
 
 test.describe('SVG outputs step 4: Drag knife and Laser kerf', () => {
   test('exports Drag knife HPGL (.plt) with swivel preview and Laser kerf offset path', async ({
@@ -9,7 +9,7 @@ test.describe('SVG outputs step 4: Drag knife and Laser kerf', () => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse only journey.');
     test.setTimeout(120_000);
 
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
     try {

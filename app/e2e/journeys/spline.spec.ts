@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { addSketchEntityCommand } from '@3da/core';
-import { createHarnessClient, createInputDriver } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver } from '../drivers';
 import { resolveCanvasPoint } from '../drivers/types';
 import { buildExpectedResetDoc } from '../fixtures/sketchParityDoc';
 
@@ -53,7 +53,7 @@ test.describe('sketch.spline journey and parity (S4)', () => {
   test('draws an open 4-point spline via rail-spline and matches across mouse, touch, and pen', async ({
     page,
   }, testInfo) => {
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
 
@@ -81,7 +81,7 @@ test.describe('sketch.spline journey and parity (S4)', () => {
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop keyboard & dialog workflow.');
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
 

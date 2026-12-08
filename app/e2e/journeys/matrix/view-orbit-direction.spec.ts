@@ -2,7 +2,7 @@
 // Cube drag and canvas orbit (middle-drag) must turn the cube the same way.
 import { expect, test, type Page } from '@playwright/test';
 import type { CameraState } from '@3da/core';
-import { createHarnessClient, createInputDriver, type InputDriver } from '../../drivers';
+import { gotoApp, createHarnessClient, createInputDriver, type InputDriver } from '../../drivers';
 
 type Pt = { x: number; y: number };
 
@@ -61,7 +61,7 @@ async function shot(page: Page, name: string): Promise<void> {
 type Ctx = { page: Page; driver: InputDriver; read: () => Promise<CameraState> };
 
 async function setup(page: Page, testInfo: Parameters<typeof createInputDriver>[1]): Promise<Ctx> {
-  await page.goto('/');
+  await gotoApp(page);
   const driver = await createInputDriver(page, testInfo);
   const harness = createHarnessClient(page);
   await expect

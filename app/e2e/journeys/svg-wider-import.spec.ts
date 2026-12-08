@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createHarnessClient } from '../drivers';
+import { gotoApp, createHarnessClient } from '../drivers';
 
 test.describe('wider SVG import', () => {
   test('imports logo-wider.svg with Found summary, Auto default, report counts, selection, and single-step undo', async ({
@@ -7,7 +7,7 @@ test.describe('wider SVG import', () => {
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Wider SVG import is desktop-only.');
 
-    await page.goto('/');
+    await gotoApp(page);
     const harness = createHarnessClient(page);
     await harness.waitForSolverReady();
     await harness.reset({ deterministicIds: true, withActiveSketch: true });

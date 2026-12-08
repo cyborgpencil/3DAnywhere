@@ -1,7 +1,7 @@
 // Table-driven journey: every solid tool used on a body (desktop mouse).
 // Add a row to SOLID_TOOLS and it runs with the same setup, apply and timeline checks.
 import { expect, test, type Page } from '@playwright/test';
-import { createHarnessClient, createInputDriver } from '../../drivers';
+import { gotoApp, createHarnessClient, createInputDriver } from '../../drivers';
 import {
   applyExtrudeAndClose,
   bodyNodeIds,
@@ -191,7 +191,7 @@ test.describe('solid tools on a body matrix', () => {
     test(tool.label, async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse matrix.');
       test.setTimeout(540_000);
-      await page.goto('/');
+      await gotoApp(page);
       const harness = createHarnessClient(page);
       const driver = await createInputDriver(page, testInfo);
       const c = { page, driver, harness };

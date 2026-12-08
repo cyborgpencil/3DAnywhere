@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { ProjectDocument } from '@3da/core';
-import { createHarnessClient, createInputDriver, type InputDriver } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver, type InputDriver } from '../drivers';
 
 const KERNEL_WAIT_MS = 480_000;
 
@@ -31,7 +31,7 @@ test.describe('mode transitions: auto-hide and ghost on unhide', () => {
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse only journey.');
     test.setTimeout(120_000);
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
     await harness.reset({ deterministicIds: true, withActiveSketch: true });
@@ -109,7 +109,7 @@ test.describe('mode transitions: auto-hide and ghost on unhide', () => {
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse only journey.');
     test.setTimeout(120_000);
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
     try {
@@ -201,7 +201,7 @@ test.describe('mode transitions: auto-hide and ghost on unhide', () => {
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'inner-screen-touch', 'Inner-screen-touch smoke test.');
     test.setTimeout(600_000);
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
     try {

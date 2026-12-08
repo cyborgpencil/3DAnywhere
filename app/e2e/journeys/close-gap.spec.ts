@@ -6,6 +6,7 @@ import {
   enterNumericValue,
   type HarnessClient,
   type InputDriver,
+  gotoApp,
 } from '../drivers';
 import { buildExpectedResetDoc } from '../fixtures/sketchParityDoc';
 
@@ -375,7 +376,7 @@ test.describe('close-gap Option A drag-merge and solver-driven node drag journey
   test('merges open ends, keeps rectangles rectangular, stops on locked lengths, and matches across drivers', async ({
     page,
   }, testInfo) => {
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
 

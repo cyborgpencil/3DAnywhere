@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createHarnessClient, createInputDriver } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver } from '../drivers';
 import { resolveCanvasPoint } from '../drivers/types';
 
 test.describe('Inner-screen long-press context menu', () => {
@@ -19,7 +19,7 @@ test.describe('Inner-screen long-press context menu', () => {
       }
     });
 
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
 

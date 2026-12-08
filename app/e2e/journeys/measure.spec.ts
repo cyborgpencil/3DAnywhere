@@ -1,6 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { projectWorldToScreen } from '@3da/render';
-import { createHarnessClient, createInputDriver, type HarnessClient } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver, type HarnessClient } from '../drivers';
 import { settledCamera } from '../drivers/cameraFrames';
 import { makeSphereMesh, toBinaryStl } from '../perf/meshFixture';
 
@@ -22,7 +22,7 @@ async function extrude60x40x10Box(
   harness: HarnessClient,
   testInfo: TestInfo,
 ): Promise<void> {
-  await page.goto('/');
+  await gotoApp(page);
   await harness.reset({ deterministicIds: true, withActiveSketch: true });
   const driver = await createInputDriver(page, testInfo);
   try {
@@ -133,7 +133,7 @@ test.describe('Part-mode edge length and face area Measure', () => {
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse journey.');
     test.setTimeout(180_000);
-    await page.goto('/');
+    await gotoApp(page);
     const harness = createHarnessClient(page);
     await harness.reset({ deterministicIds: true, withActiveSketch: true });
 

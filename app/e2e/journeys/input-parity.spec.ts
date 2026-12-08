@@ -5,6 +5,7 @@ import {
   createInputDriver,
   type HarnessClient,
   type InputDriver,
+  gotoApp,
 } from '../drivers';
 
 async function verifyDesktopInputBehavior(
@@ -94,7 +95,7 @@ test.describe('Input parity harness across mouse, touch, and pen', () => {
   test('keeps pan/zoom, hover/palm rejection, and desktop pointer/context/Blender input working across drivers', async ({
     page,
   }, testInfo) => {
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
 

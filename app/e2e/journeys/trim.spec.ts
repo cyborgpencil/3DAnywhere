@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createHarnessClient, createInputDriver } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver } from '../drivers';
 
 function normalizeParityDoc(rawDoc: unknown) {
   const doc = structuredClone(rawDoc) as {
@@ -46,7 +46,7 @@ test.describe('sketch.trim journey and 3-driver parity', () => {
   test('Modify > Trim produces identical document across mouse, touch, and pen', async ({
     page,
   }, testInfo) => {
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
 
@@ -90,7 +90,7 @@ test.describe('sketch.trim journey and 3-driver parity', () => {
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop keyboard & hover workflow.');
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
 

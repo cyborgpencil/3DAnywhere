@@ -6,6 +6,7 @@ import {
   createInputDriver,
   enterNumericValue,
   type HarnessClient,
+  gotoApp,
 } from '../drivers';
 import { settledCamera } from '../drivers/cameraFrames';
 
@@ -229,7 +230,7 @@ test.describe('Fillet and Chamfer desktop journey', () => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse only journey.');
     test.setTimeout(540_000);
 
-    await page.goto('/');
+    await gotoApp(page);
     const harness = createHarnessClient(page);
     await harness.reset({ deterministicIds: true, withActiveSketch: true });
     await harness.startKernel();

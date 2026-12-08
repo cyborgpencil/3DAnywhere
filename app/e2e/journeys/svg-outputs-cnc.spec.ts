@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { createHarnessClient, createInputDriver } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver } from '../drivers';
 
 test.describe('SVG outputs step 6: CNC router toolpaths (Carvera Air)', () => {
   test('plans Profile + Pocket toolpaths with tabs, previews stock & paths, and exports .nc G-code', async ({
@@ -9,7 +9,7 @@ test.describe('SVG outputs step 6: CNC router toolpaths (Carvera Air)', () => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse only journey.');
     test.setTimeout(120_000);
 
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
     try {

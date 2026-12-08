@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createHarnessClient, createInputDriver } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver } from '../drivers';
 
 async function hoverTooltip(page: Page, testId: string): Promise<string> {
   const target = page.getByTestId(testId);
@@ -20,7 +20,7 @@ test.describe('rails audit, flyout, and Select-pressed contract (C)', () => {
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse rail audit.');
     test.setTimeout(180_000);
-    await page.goto('/');
+    await gotoApp(page);
     const harness = createHarnessClient(page);
     const driver = await createInputDriver(page, testInfo);
     try {
@@ -154,7 +154,7 @@ test.describe('rails audit, flyout, and Select-pressed contract (C)', () => {
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'inner-screen-touch', 'Inner-screen touch rail check.');
-    await page.goto('/');
+    await gotoApp(page);
     const harness = createHarnessClient(page);
     try {
       await harness.reset({ deterministicIds: true, withActiveSketch: true });

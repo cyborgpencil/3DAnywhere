@@ -7,6 +7,7 @@ import {
   enterNumericValue,
   type HarnessClient,
   type InputDriver,
+  gotoApp,
 } from '../drivers';
 
 const KERNEL_WAIT_MS = 480_000;
@@ -70,7 +71,7 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
     page,
   }, testInfo) => {
     test.setTimeout(600_000);
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
     try {

@@ -301,10 +301,11 @@ describe('App shell, storage recovery, and update prompt', () => {
     expect(findByTestId(h6.rootEl, 'storage-full-banner')).toBeNull();
     unmountApp();
 
-    // 7. Test harness hook gated by enableTestHarness
+    // 7. Test harness hook gated by enableTestHarness (lazy module + read-only __3DA_TEST__)
     const prod = mountApp();
     await flushMicrotasks();
     expect(findByTestId(prod.rootEl, 'test-document-state')).toBeNull();
+    expect((window as { __3DA_TEST__?: unknown }).__3DA_TEST__).toBeUndefined();
     window.dispatchEvent(new CustomEvent('3da:test-command', { detail: { type: 'reset' } }));
     expect(findByTestId(prod.rootEl, 'test-document-state')).toBeNull();
     unmountApp();
@@ -323,9 +324,22 @@ describe('App shell, storage recovery, and update prompt', () => {
     act(() => {
       root?.render(<App controller={controller} enableTestHarness />);
     });
-    await flushMicrotasks();
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      if (findByTestId(container, 'test-document-state') !== null) {
+        break;
+      }
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+      await flushMicrotasks();
+    }
     const docEl = findByTestId(container, 'test-document-state');
     expect(docEl).not.toBeNull();
+    const hookHandle = (window as { __3DA_TEST__?: { enabled?: boolean; flag?: string } })
+      .__3DA_TEST__;
+    expect(hookHandle?.enabled).toBe(true);
+    expect(hookHandle?.flag).toBe('3da-test');
+    expect(Object.isFrozen(hookHandle)).toBe(true);
     act(() => {
       window.dispatchEvent(
         new CustomEvent('3da:test-command', {
@@ -348,6 +362,7 @@ describe('App shell, storage recovery, and update prompt', () => {
     };
     expect(parsedHarness.tool?.activeToolId).toBe('test.point-placer');
     unmountApp();
+    expect((window as { __3DA_TEST__?: unknown }).__3DA_TEST__).toBeUndefined();
 
     // 8. v2 sketch UI & Apply/Discard leave prompt
     const h8 = mountApp();

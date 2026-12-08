@@ -4,7 +4,7 @@
 import { deflateSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 import { projectWorldToScreen } from '@3da/render';
-import { createHarnessClient, createInputDriver } from '../../drivers';
+import { gotoApp, createHarnessClient, createInputDriver } from '../../drivers';
 import { settledCamera } from '../../drivers/cameraFrames';
 import { bodyNodeIds, type MatrixCtx, setupScene, topFacePoint, waitForKernel } from './places';
 
@@ -225,7 +225,7 @@ function run(name: string, body: (c: MatrixCtx) => Promise<void>, fixme: boolean
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse matrix.');
     test.fixme(fixme, 'Contract cell not built yet (Notion tracker: next).');
     test.setTimeout(540_000);
-    await page.goto('/');
+    await gotoApp(page);
     const harness = createHarnessClient(page);
     const driver = await createInputDriver(page, testInfo);
     try {

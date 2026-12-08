@@ -4,7 +4,7 @@ import {
   addSketchDimensionCommand,
   addSketchEntityCommand,
 } from '@3da/core';
-import { createHarnessClient, createInputDriver, enterNumericValue } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver, enterNumericValue } from '../drivers';
 import { buildExpectedResetDoc } from '../fixtures/sketchParityDoc';
 
 const EXPECTED_RECT_DOC = buildExpectedResetDoc((sketchId, nextId) => {
@@ -108,7 +108,7 @@ test.describe('sketch.rect input parity journey', () => {
   test('draws a closed rectangle with NumberPad sizes, keeps v2 dialog open on empty tap, and matches across drivers', async ({
     page,
   }, testInfo) => {
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
 

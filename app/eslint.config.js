@@ -150,6 +150,25 @@ export default defineConfig([
     rules: { 'no-restricted-syntax': ['error', ...BANNED_EVERYWHERE] },
   },
   {
+    // Read-only URL-gated live test hook (`?3da-test=1`) and its test files may access `window.__3DA_TEST__` only.
+    files: [
+      'packages/app/src/testHarness.tsx',
+      'packages/app/src/App.test.tsx',
+      'e2e/journeys/live-test-hook.spec.ts',
+    ],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...BANNED_DEVICE_SYNTAX,
+        {
+          selector: "MemberExpression[object.name='window'][property.name=/^__(?!3DA_TEST__$)/]",
+          message: 'Only the read-only __3DA_TEST__ test hook global is allowed here.',
+        },
+        BANNED_EVERYWHERE[1],
+      ],
+    },
+  },
+  {
     // Architecture boundaries (eslint-plugin-boundaries 7.x, flat config).
     files: ['packages/**/*.{ts,tsx}'],
     plugins: { boundaries },

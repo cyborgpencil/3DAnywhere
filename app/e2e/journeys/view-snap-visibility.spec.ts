@@ -5,6 +5,7 @@ import {
   createInputDriver,
   type HarnessClient,
   type InputDriver,
+  gotoApp,
 } from '../drivers';
 import { settledCamera } from '../drivers/cameraFrames';
 
@@ -16,7 +17,7 @@ async function setupReadySketch(
   startKernel = false,
 ): Promise<{ driver: InputDriver; harness: HarnessClient }> {
   test.setTimeout(600_000);
-  await page.goto('/');
+  await gotoApp(page);
   const driver = await createInputDriver(page, testInfo);
   const harness = createHarnessClient(page);
   await harness.waitForSolverReady();

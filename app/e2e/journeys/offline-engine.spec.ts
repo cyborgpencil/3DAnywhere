@@ -3,7 +3,7 @@
 // The kernel is NOT started while online, so only the precache (not a warm runtime fetch)
 // can make the offline Extrude below succeed.
 import { expect, test, type Page } from '@playwright/test';
-import { createHarnessClient, createInputDriver } from '../drivers';
+import { createHarnessClient, createInputDriver, gotoApp } from '../drivers';
 
 const KERNEL_WAIT_MS = 480_000;
 const DEPTH_MM = 10;
@@ -40,8 +40,14 @@ test('offline after one online visit: the engine loads and Extrude makes a solid
   context,
 }, testInfo) => {
   test.setTimeout(600_000);
-  await page.goto('/');
+  await gotoApp(page);
   await waitForPrecache(page);
+  // `testHarness-*.js` stays outside SW precache so normal `/` visitors never fetch it;
+  // one SW-controlled load populates runtime `CacheFirst` without starting the kernel.
+  if (!(await page.evaluate(() => navigator.serviceWorker.controller !== null))) {
+    await page.reload();
+    await page.getByTestId('test-harness-state').waitFor({ state: 'attached', timeout: 30_000 });
+  }
   const cached = await precachedPaths(page);
   // Soft: on failure, keep going so the offline modeling failure is visible too.
   expect.soft(cached.some((p) => /\/assets\/replicad_single-[^/]+\.wasm$/.test(p))).toBe(true);

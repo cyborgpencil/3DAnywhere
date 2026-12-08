@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { addSketchEntityCommand } from '@3da/core';
-import { createHarnessClient, createInputDriver, enterNumericValue } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver, enterNumericValue } from '../drivers';
 import { buildExpectedResetDoc } from '../fixtures/sketchParityDoc';
 
 const EXPECTED_ELLIPSE_DOC = buildExpectedResetDoc((sketchId, nextId) => {
@@ -30,7 +30,7 @@ test.describe('sketch.ellipse journey and parity (S5)', () => {
   test('draws a Center + axes ellipse via Shapes flyout and matches across mouse, touch, and pen', async ({
     page,
   }, testInfo) => {
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
 
@@ -64,7 +64,7 @@ test.describe('sketch.ellipse journey and parity (S5)', () => {
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop keyboard & dialog workflow.');
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
 

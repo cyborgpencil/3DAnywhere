@@ -5,7 +5,7 @@ import {
   addSketchEntityCommand,
   type ProjectDocument,
 } from '@3da/core';
-import { createHarnessClient, createInputDriver } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver } from '../drivers';
 import { buildExpectedResetDoc } from '../fixtures/sketchParityDoc';
 
 function sketchLines(doc: ProjectDocument): { a: [number, number]; b: [number, number] }[] {
@@ -113,7 +113,7 @@ test.describe('sketch.line input parity journey', () => {
   test('closes a line loop by tapping first node, checks Apply/Discard prompt, and matches across drivers', async ({
     page,
   }, testInfo) => {
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
 

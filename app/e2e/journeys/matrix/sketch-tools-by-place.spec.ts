@@ -1,7 +1,7 @@
 // Table-driven journey: every sketch tool on every place you can sketch.
 // Add a tool to SKETCH_TOOLS or a place to PLACES (places.ts) and the matrix grows by itself.
 import { expect, test, type Page } from '@playwright/test';
-import { createHarnessClient, createInputDriver, type InputDriver } from '../../drivers';
+import { gotoApp, createHarnessClient, createInputDriver, type InputDriver } from '../../drivers';
 import { PLACES, ownEntityCounts } from './places';
 
 type SketchTool = {
@@ -165,7 +165,7 @@ test.describe('sketch tools x places matrix', () => {
         test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse matrix.');
         test.setTimeout(place.needsKernel ? 540_000 : 90_000);
 
-        await page.goto('/');
+        await gotoApp(page);
         const harness = createHarnessClient(page);
         const driver = await createInputDriver(page, testInfo);
         try {

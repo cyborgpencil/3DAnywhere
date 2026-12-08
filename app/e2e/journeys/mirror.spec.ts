@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { addSketchConstraintCommand, addSketchEntityCommand, type NodeId } from '@3da/core';
-import { createHarnessClient, createInputDriver } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver } from '../drivers';
 import { buildExpectedResetDoc } from '../fixtures/sketchParityDoc';
 
 const EXPECTED_MIRROR_DOC = buildExpectedResetDoc((sketchId, nextId) => {
@@ -128,7 +128,7 @@ test.describe('sketch.mirror journey and parity (S2)', () => {
   test('mirrors a line across a mirror line via Modify flyout and matches across mouse, touch, and pen', async ({
     page,
   }, testInfo) => {
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
 
@@ -179,7 +179,7 @@ test.describe('sketch.mirror journey and parity (S2)', () => {
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop keyboard & dialog workflow.');
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
 

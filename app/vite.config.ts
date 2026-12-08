@@ -82,7 +82,14 @@ export default defineConfig({
         // and versioned by the hashed file names, so an update swaps the engine as one unit.
         // `npm run budget` fails the build if a WASM or worker file is missing from sw.js.
         globPatterns: ['**/*.{js,css,html,svg,png,wasm}'],
-        globIgnores: ['spike.html'],
+        globIgnores: ['spike.html', 'assets/testHarness-*.js'],
+        runtimeCaching: [
+          {
+            urlPattern: /\/assets\/testHarness-[^/]+\.js$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'test-harness-runtime' },
+          },
+        ],
         maximumFileSizeToCacheInBytes: PRECACHE_MAX_FILE_BYTES,
         navigateFallbackDenylist: [/^\/spike(?:\.html)?(?:\/|$)/, /^\/api\//],
       },

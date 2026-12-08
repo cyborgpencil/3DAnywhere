@@ -1,6 +1,6 @@
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { getSketchNode, type ProjectDocument } from '@3da/core';
-import { createHarnessClient, createInputDriver, type ScreenPoint } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver, type ScreenPoint } from '../drivers';
 import { resolveCanvasPoint } from '../drivers/types';
 
 type TraceEvent = {
@@ -193,7 +193,7 @@ test.describe('Inner-screen pointer trace and glyph tap-through', () => {
   }, testInfo) => {
     test.skip(testInfo.project.name === 'desktop-mouse', 'Touch and pen only');
 
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
     const cdp = await page.context().newCDPSession(page);

@@ -5,6 +5,7 @@ import {
   createInputDriver,
   enterNumericValue,
   type InputDriver,
+  gotoApp,
 } from '../drivers';
 
 const KERNEL_WAIT_MS = 480_000;
@@ -47,7 +48,7 @@ test.describe('Revolve takes a ghosted sketch profile and axis (frame mt-15)', (
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse journey.');
     test.setTimeout(600_000);
     const driver = await createInputDriver(page, testInfo);
-    await page.goto('/');
+    await gotoApp(page);
     const harness = createHarnessClient(page);
     await harness.reset({ deterministicIds: true, withActiveSketch: true });
     await harness.startKernel();

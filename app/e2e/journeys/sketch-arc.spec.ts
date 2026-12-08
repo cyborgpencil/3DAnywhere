@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { addSketchEntityCommand } from '@3da/core';
-import { createHarnessClient, createInputDriver } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver } from '../drivers';
 import { buildExpectedResetDoc } from '../fixtures/sketchParityDoc';
 
 const EXPECTED_ARC_DOC = buildExpectedResetDoc((sketchId, nextId) => {
@@ -45,7 +45,7 @@ test.describe('sketch.arc input parity journey', () => {
   test('draws a 3-point arc tagged open path, offers open-sketch Extrude, and matches across drivers', async ({
     page,
   }, testInfo) => {
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
 

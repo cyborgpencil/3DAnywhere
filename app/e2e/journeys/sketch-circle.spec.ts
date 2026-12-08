@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { addSketchDimensionCommand, addSketchEntityCommand } from '@3da/core';
-import { createHarnessClient, createInputDriver, enterNumericValue } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver, enterNumericValue } from '../drivers';
 import { buildExpectedResetDoc } from '../fixtures/sketchParityDoc';
 
 const EXPECTED_CIRCLE_DOC = buildExpectedResetDoc((sketchId, nextId) => {
@@ -38,7 +38,7 @@ test.describe('sketch.circle input parity journey', () => {
   test('draws a circle by diameter via NumberPad and matches across mouse, touch, and pen', async ({
     page,
   }, testInfo) => {
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
 

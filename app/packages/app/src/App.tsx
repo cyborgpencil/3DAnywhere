@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentType,
   type ReactElement,
   type RefObject,
 } from 'react';
@@ -26,7 +27,6 @@ import { schedulePanelsPreload } from './panels/panelsLoader';
 import { SketchScreenPanels } from './panels/SketchScreenPanels';
 import type { PwaUpdateController } from './pwaUpdate';
 import { createAppRuntime, type AppRuntime } from './runtime';
-import { TestHarnessBridge } from './testHarness';
 import { useSketchAppController } from './useSketchAppController';
 
 export type AppProps = {
@@ -117,11 +117,26 @@ function buildRecoveryPromptProps(runtime: AppRuntime): RecoveryPromptProps {
 
 /** Root React component wiring the sketch screen UI, input layer, storage launch, and PWA update controller. */
 /**
- * The e2e test harness only exists in dev, `--mode test` and Vitest builds, so a production build
- * drops it entirely (JS budget).
+ * Loads the read-only test hook chunk only when `enableTestHarness` is true
+ * (dev, `--mode test`, or `?3da-test=1`), so normal production visitors never fetch it.
  */
-const HARNESS_BUILD =
-  import.meta.env.DEV || import.meta.env.MODE === 'test' || Boolean(import.meta.env.VITEST);
+function LazyTestHarnessBridge({ runtime }: { readonly runtime: AppRuntime }): ReactElement | null {
+  const [Bridge, setBridge] = useState<ComponentType<{ readonly runtime: AppRuntime }> | null>(
+    null,
+  );
+  useEffect(() => {
+    let cancelled = false;
+    void import('./testHarness').then((mod) => {
+      if (!cancelled) {
+        setBridge(() => mod.TestHarnessBridge);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return Bridge ? <Bridge runtime={runtime} /> : null;
+}
 
 type SketchUiControllerProps = Omit<ReturnType<typeof useSketchAppController>, 'viewChrome'>;
 
@@ -232,9 +247,7 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
       extraChildren={
         <>
           {viewChrome}
-          {HARNESS_BUILD && enableTestHarness ? (
-            <TestHarnessBridge runtime={activeRuntime} />
-          ) : null}
+          {enableTestHarness ? <LazyTestHarnessBridge runtime={activeRuntime} /> : null}
         </>
       }
     />

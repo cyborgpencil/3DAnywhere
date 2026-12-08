@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { CameraState } from '@3da/core';
-import { createHarnessClient, createInputDriver } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver } from '../drivers';
 import { settledCamera } from '../drivers/cameraFrames';
 
 function angleFromTopDeg(cam: CameraState): number {
@@ -32,7 +32,7 @@ test.describe('no drag view snap and explicit view shortcuts', () => {
   test('never auto-snaps on orbit/pan/zoom near Top and snaps on ViewCube or Numpad', async ({
     page,
   }, testInfo) => {
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = await resetReadySketch(page);
     try {

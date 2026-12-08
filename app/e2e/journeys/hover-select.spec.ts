@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { ProjectDocument } from '@3da/core';
-import { createHarnessClient, createInputDriver, type InputDriver } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver, type InputDriver } from '../drivers';
 import { resolveCanvasPoint } from '../drivers/types';
 
 const KERNEL_WAIT_MS = 480_000;
@@ -49,7 +49,7 @@ async function hoverKindNear(
 }
 
 async function extrudedBody(page: Page, driver: InputDriver) {
-  await page.goto('/');
+  await gotoApp(page);
   const harness = createHarnessClient(page);
   await harness.reset({ deterministicIds: true, withActiveSketch: true });
   await harness.startKernel();

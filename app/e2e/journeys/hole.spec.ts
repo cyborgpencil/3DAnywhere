@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createHarnessClient, createInputDriver, type HarnessClient } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver, type HarnessClient } from '../drivers';
 
 const KERNEL_WAIT_MS = 480_000;
 
@@ -41,7 +41,7 @@ test.describe('Hole tool journey', () => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse only journey.');
     test.setTimeout(540_000);
 
-    await page.goto('/');
+    await gotoApp(page);
     const harness = createHarnessClient(page);
     const driver = await createInputDriver(page, testInfo);
     await harness.reset({ deterministicIds: true, withActiveSketch: true });
@@ -129,7 +129,7 @@ test.describe('Hole tool journey', () => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse only journey.');
     test.setTimeout(540_000);
 
-    await page.goto('/');
+    await gotoApp(page);
     const harness = createHarnessClient(page);
     const driver = await createInputDriver(page, testInfo);
     await harness.reset({ deterministicIds: true, withActiveSketch: true });

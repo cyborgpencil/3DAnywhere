@@ -5,6 +5,7 @@ import {
   createInputDriver,
   enterNumericValue,
   type InputDriver,
+  gotoApp,
 } from '../drivers';
 import { KERNEL_WAIT_MS, waitForKernel } from './matrix/places';
 
@@ -35,7 +36,7 @@ test.describe('Extrude panel v2 desktop journey', () => {
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse Extrude panel v2 journey.');
     test.setTimeout(KERNEL_WAIT_MS);
-    await page.goto('/');
+    await gotoApp(page);
     const harness = createHarnessClient(page);
     const driver = await createInputDriver(page, testInfo);
     try {

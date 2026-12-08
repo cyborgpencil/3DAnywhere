@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { getSketchNode } from '@3da/core';
-import { createHarnessClient, createInputDriver } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver } from '../drivers';
 
 test.describe('3d-view.constrain journey', () => {
   test('applies geometric constraint, toggles constraint icons, and deletes from canvas icon across drivers', async ({
     page,
   }, testInfo) => {
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
 

@@ -6,6 +6,7 @@ import {
   expectOverlaysWithinTolerance,
   type HarnessClient,
   type InputDriver,
+  gotoApp,
 } from '../drivers';
 import { settledCamera } from '../drivers/cameraFrames';
 
@@ -78,7 +79,7 @@ test.describe('step 3 3D view journey', () => {
   test('orbits, toggles projection, keeps XY sketch editable and overlays anchored in 3D, looks back to Sketch, and starts XZ sketch', async ({
     page,
   }, testInfo) => {
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
     try {

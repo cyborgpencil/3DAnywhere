@@ -4,6 +4,7 @@ import { registerSW } from 'virtual:pwa-register';
 import { App } from './App';
 import { createPwaUpdateController } from './pwaUpdate';
 import { createAppRuntime } from './runtime';
+import { shouldEnableTestHarness } from './testHookFlag';
 
 function resolveMountContainer(doc: Document): HTMLElement {
   for (const child of Array.from(doc.body.children)) {
@@ -17,7 +18,7 @@ function resolveMountContainer(doc: Document): HTMLElement {
   return created;
 }
 
-const enableTestHarness = import.meta.env.DEV || import.meta.env.MODE === 'test';
+const enableTestHarness = shouldEnableTestHarness();
 const runtime = createAppRuntime({ enableTestHarness });
 const controller = createPwaUpdateController({
   registerSW,

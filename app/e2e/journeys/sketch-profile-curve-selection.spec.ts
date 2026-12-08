@@ -6,6 +6,7 @@ import {
   enterNumericValue,
   type HarnessClient,
   type InputDriver,
+  gotoApp,
 } from '../drivers';
 
 const KERNEL_WAIT_MS = 480_000;
@@ -26,7 +27,7 @@ async function setupReady(
   testInfo: TestInfo,
 ): Promise<{ driver: InputDriver; harness: HarnessClient }> {
   test.setTimeout(600_000);
-  await page.goto('/');
+  await gotoApp(page);
   const driver = await createInputDriver(page, testInfo);
   const harness = createHarnessClient(page);
   await harness.waitForSolverReady();

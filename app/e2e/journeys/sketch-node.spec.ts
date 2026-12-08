@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { addSketchDimensionCommand, addSketchEntityCommand, getSketchNode } from '@3da/core';
-import { createHarnessClient, createInputDriver, enterNumericValue } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver, enterNumericValue } from '../drivers';
 import { buildExpectedResetDoc } from '../fixtures/sketchParityDoc';
 
 const EXPECTED_NODE_DOC = buildExpectedResetDoc((sketchId, nextId) => {
@@ -30,7 +30,7 @@ test.describe('sketch.node input parity and snap toggle journey', () => {
   test('places a node with typed Y via NumberPad, toggles Snap off, and matches across drivers', async ({
     page,
   }, testInfo) => {
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
 

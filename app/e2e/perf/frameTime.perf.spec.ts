@@ -5,7 +5,7 @@
 // slower than a real GPU, so the numbers are recorded for trend and comparison, never enforced.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { createHarnessClient } from '../drivers';
+import { createHarnessClient, gotoApp } from '../drivers';
 import { PERF_TRIANGLE_COUNTS, makeSphereMesh, toBinaryStl } from './meshFixture';
 
 const ORBIT_MOVES = 90;
@@ -75,7 +75,7 @@ test('orbit frame time with an imported mesh at 10k, 100k and 500k triangles', a
   const rows: Array<{ triangles: number } & FrameStats> = [];
   for (const target of PERF_TRIANGLE_COUNTS) {
     const mesh = makeSphereMesh(target);
-    await page.goto('/');
+    await gotoApp(page);
     const harness = createHarnessClient(page);
     // From the second load on, the autosave recovery prompt covers the app and hides the 3D view.
     // It can appear well after load on slow CI runners, so wait for launch to settle first, then

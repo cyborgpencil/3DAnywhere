@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { createHarnessClient, createInputDriver } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver } from '../drivers';
 
 // Frames design/panel-behaviour pb-01 / pb-02: dragging the on-canvas grip previews a new depth live.
 test('dragging the Extrude depth handle changes Depth live and OK applies it', async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-mouse', 'mouse drag journey (desktop first)');
-  await page.goto('/');
+  await gotoApp(page);
   const harness = createHarnessClient(page);
   const driver = await createInputDriver(page, testInfo);
   await harness.reset({ deterministicIds: true, withActiveSketch: true });

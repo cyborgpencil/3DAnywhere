@@ -6,6 +6,7 @@ import {
   createInputDriver,
   type HarnessClient,
   type InputDriver,
+  gotoApp,
 } from '../drivers';
 import { settledCamera } from '../drivers/cameraFrames';
 
@@ -110,7 +111,7 @@ test.describe('solid boolean tool journey', () => {
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse Boolean journey');
     test.setTimeout(600_000);
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
     try {
@@ -177,7 +178,7 @@ test.describe('solid boolean tool journey', () => {
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse only journey.');
     test.setTimeout(600_000);
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
     try {
@@ -299,7 +300,7 @@ test.describe('solid boolean tool journey', () => {
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse only journey.');
     test.setTimeout(600_000);
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
     try {

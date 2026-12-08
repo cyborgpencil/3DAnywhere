@@ -3,7 +3,7 @@ import { deflateSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import { createDocument } from '@3da/core';
-import { createHarnessClient, createInputDriver } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver } from '../drivers';
 import { settledCamera } from '../drivers/cameraFrames';
 import { makeBox, topFacePoint, waitForKernel } from './matrix/places';
 
@@ -105,7 +105,7 @@ test.describe('Project images (D3a: Outliner, safety, render, storage)', () => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse project images journey.');
     test.setTimeout(120_000);
 
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
     await harness.waitForSolverReady();
@@ -266,7 +266,7 @@ test.describe('Project images (D3a: Outliner, safety, render, storage)', () => {
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse missing image journey.');
-    await page.goto('/');
+    await gotoApp(page);
     const harness = createHarnessClient(page);
     await harness.waitForSolverReady();
     await harness.reset({ deterministicIds: true, withActiveSketch: true });
@@ -334,7 +334,7 @@ test.describe('Project images (D3a: Outliner, safety, render, storage)', () => {
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'inner-screen-touch', 'Inner-screen touch smoke test.');
-    await page.goto('/');
+    await gotoApp(page);
     const harness = createHarnessClient(page);
     await harness.waitForSolverReady();
     await harness.reset({ deterministicIds: true, withActiveSketch: true });
@@ -592,7 +592,7 @@ test.describe('Project images placement, scaling, and camera (D3b)', () => {
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse D3b journey.');
     test.setTimeout(90_000);
-    await page.goto('/');
+    await gotoApp(page);
     const harness = createHarnessClient(page);
     const driver = await createInputDriver(page, testInfo);
     try {
@@ -627,7 +627,7 @@ test.describe('Project images placement, scaling, and camera (D3b)', () => {
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'inner-screen-touch', 'Inner-screen touch D3b check.');
-    await page.goto('/');
+    await gotoApp(page);
     const harness = createHarnessClient(page);
     await harness.waitForSolverReady();
     await harness.reset({ deterministicIds: true, withActiveSketch: true });

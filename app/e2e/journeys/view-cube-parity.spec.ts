@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { CameraState } from '@3da/core';
 import { cameraRotationKey } from '@3da/ui';
-import { createHarnessClient, createInputDriver, expectV2Screenshot } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver, expectV2Screenshot } from '../drivers';
 import { settledCamera } from '../drivers/cameraFrames';
 
 function positionChanged(a: CameraState, b: CameraState): boolean {
@@ -84,7 +84,7 @@ test.describe('view cube parity with the earlier app', () => {
   test('camera-synced cube, face lock + Ortho, canvas orbit lock vs cube/middle drag, 6-button fan, and Fit', async ({
     page,
   }, testInfo) => {
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     try {
       const harness = await resetReady(page);
@@ -389,7 +389,7 @@ test.describe('view cube parity with the earlier app', () => {
   test('resizing across cover, inner, and desktop keeps the card inside the window and snaps on cover screen', async ({
     page,
   }, testInfo) => {
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     try {
       await resetReady(page);

@@ -10,6 +10,7 @@ import {
   type HarnessClient,
   type InputDriver,
   type InputKind,
+  gotoApp,
 } from '../drivers';
 
 const KERNEL_WAIT_MS = 480_000;
@@ -98,7 +99,7 @@ async function setup(
   harness: HarnessClient;
 }> {
   test.setTimeout(600_000);
-  await page.goto('/');
+  await gotoApp(page);
   const driver = await createInputDriver(page, testInfo);
   const harness = createHarnessClient(page);
   await harness.waitForSolverReady();

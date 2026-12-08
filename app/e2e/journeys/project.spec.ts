@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { ProjectDocument, SketchEntity, SketchLineEntity, SketchNode } from '@3da/core';
-import { createHarnessClient, createInputDriver, type InputDriver } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver, type InputDriver } from '../drivers';
 import { resolveCanvasPoint } from '../drivers/types';
 
 const KERNEL_WAIT_MS = 480_000;
@@ -43,7 +43,7 @@ async function drawAndExtrude(page: Page, driver: InputDriver): Promise<void> {
 
 /** A new sketch on `plane` with the extruded body ghosted (its Outliner eye on). */
 async function newSketchOverGhostBody(page: Page, driver: InputDriver, plane: 'xy' | 'xz' = 'xy') {
-  await page.goto('/');
+  await gotoApp(page);
   const harness = createHarnessClient(page);
   await harness.waitForSolverReady();
   await harness.reset({ deterministicIds: true, withActiveSketch: true });

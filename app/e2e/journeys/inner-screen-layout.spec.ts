@@ -1,5 +1,5 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { createHarnessClient, createInputDriver } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver } from '../drivers';
 
 const INTERACTIVE_SELECTOR =
   'button, [role="button"], input, select, [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="radio"], [role="checkbox"], [role="switch"]';
@@ -203,7 +203,7 @@ test.describe('inner-screen fold crease and 44px touch target audit', () => {
       'Inner-screen layout audit runs on inner-screen-touch and inner-screen-pen only',
     );
 
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
 

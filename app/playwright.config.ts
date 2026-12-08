@@ -1,10 +1,13 @@
 // Chromium only (Chrome is the target).
 // Three projects run every journey: desktop mouse, inner-screen touch, inner-screen pen.
 // Input drivers (mouse, touch, pen) live in e2e/drivers/ and are chosen per project via `use.inputKind`.
+import { env } from 'node:process';
 import { defineConfig } from '@playwright/test';
 
 // The inner screen: 2256 x 2504 px = 752 x 835 dp at 3x. Layout viewport in CSS px.
 const INNER_SCREEN = { width: 752, height: 835 } as const;
+const liveUrl = env.PLAYWRIGHT_LIVE_URL;
+const liveOrigin = liveUrl ? new URL(liveUrl).origin : undefined;
 
 export default defineConfig({
   testDir: './e2e',
@@ -19,17 +22,22 @@ export default defineConfig({
     ? [['list'], ['github'], ['html', { open: 'never' }]]
     : [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL: liveOrigin ?? 'http://127.0.0.1:4173',
     // Kept for every failed attempt, including a first attempt that passes on the CI retry.
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  webServer: {
-    command: 'npm run build:test && npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
-    url: 'http://127.0.0.1:4173',
-    reuseExistingServer: !process.env.CI,
-    timeout: 180_000,
-  },
+  ...(liveOrigin
+    ? {}
+    : {
+        webServer: {
+          command:
+            'npm run build:test && npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
+          url: 'http://127.0.0.1:4173',
+          reuseExistingServer: !process.env.CI,
+          timeout: 180_000,
+        },
+      }),
   projects: [
     {
       name: 'desktop-mouse',

@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { getSketchNode } from '@3da/core';
-import { createHarnessClient, createInputDriver, enterNumericValue } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver, enterNumericValue } from '../drivers';
 
 test.describe('Step 2 bracket journey (fully constrain, edit dimension, over-constraint)', () => {
   test('draws a bracket, constrains to DOF 0, edits driving width, and handles over-constraint across all input drivers', async ({
     page,
   }, testInfo) => {
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
 

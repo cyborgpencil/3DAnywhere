@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createHarnessClient, createInputDriver } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver } from '../drivers';
 
 test.describe('SVG outputs step 3: Stroke to outline', () => {
   test('opens Modify > Stroke to outline, previews outline, applies closed line loops, undoes in one step, and discards on Esc', async ({
@@ -8,7 +8,7 @@ test.describe('SVG outputs step 3: Stroke to outline', () => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse only journey.');
     test.setTimeout(120_000);
 
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
     try {

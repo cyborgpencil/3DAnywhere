@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createHarnessClient } from '../drivers';
+import { gotoApp, createHarnessClient } from '../drivers';
 
 const EXPECTED_VOLUME_MM3 = (60 * 36 - 2 * Math.PI * 25) * 10;
 
@@ -10,7 +10,7 @@ test.describe('SVG outputs step 2: SVG to extrude', () => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse only journey.');
     test.setTimeout(180_000);
 
-    await page.goto('/');
+    await gotoApp(page);
     const harness = createHarnessClient(page);
     await harness.waitForSolverReady();
     await harness.reset({ deterministicIds: true, withActiveSketch: true });

@@ -23,6 +23,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:prod-hook": "playwright test --config playwright.prod.config.ts",
     "perf:fixtures": "vitest run --config vitest.perf.config.ts",
     "perf:frame": "playwright test --config playwright.perf.config.ts",
     "perf": "npm run perf:fixtures && npm run perf:frame",

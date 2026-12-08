@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { CURRENT_SCHEMA_VERSION } from '@3da/core';
 import { strToU8, zipSync } from 'fflate';
-import { createHarnessClient, createInputDriver, type HarnessClient } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver, type HarnessClient } from '../drivers';
 import { setExtrudeDepth } from '../drivers/extrudePanel';
 
 const KERNEL_WAIT_MS = 60_000;
@@ -53,8 +53,8 @@ test('reopen restores mode, Extrude panel value, Outliner, view lock and camera 
   context,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse journey.');
-  test.setTimeout(120_000);
-  await page.goto('/');
+  test.setTimeout(180_000);
+  await gotoApp(page);
   const driver = await createInputDriver(page, testInfo);
   const harness = createHarnessClient(page);
   try {
@@ -96,6 +96,11 @@ test('reopen restores mode, Extrude panel value, Outliner, view lock and camera 
         timeout: 120_000,
       })
       .toBe('activated');
+    if (!(await page.evaluate(() => navigator.serviceWorker.controller !== null))) {
+      await page.reload();
+      await expectRestored(page, harness, zoom);
+    }
+
     await context.setOffline(true);
     try {
       await page.reload();
@@ -163,7 +168,7 @@ test('reopen restores mode, Extrude panel value, Outliner, view lock and camera 
 test('inner-screen smoke: reload restores Part mode and Outliner', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'inner-screen-touch', 'Inner-screen touch smoke test.');
   test.setTimeout(300_000);
-  await page.goto('/');
+  await gotoApp(page);
   const driver = await createInputDriver(page, testInfo);
   const harness = createHarnessClient(page);
   try {

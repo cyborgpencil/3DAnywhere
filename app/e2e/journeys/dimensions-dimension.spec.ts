@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { getSketchNode } from '@3da/core';
-import { createHarnessClient, createInputDriver, enterNumericValue } from '../drivers';
+import { gotoApp, createHarnessClient, createInputDriver, enterNumericValue } from '../drivers';
 
 test.describe('dimensions.dimension journey', () => {
   test('dimensions line, circle, arc, toggles lock, and swaps over-constrained driving size across drivers', async ({
     page,
   }, testInfo) => {
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
 

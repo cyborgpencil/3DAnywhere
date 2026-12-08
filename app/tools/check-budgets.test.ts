@@ -3,11 +3,13 @@ import {
   INITIAL_LOAD_GZIP_BUDGET_BYTES,
   TOTAL_JS_GZIP_BUDGET_BYTES,
   assertEngineInPrecache,
+  assertTestHarnessNotPrecached,
   assertWithinBudget,
   engineAssetNames,
   gzipSumOf,
   htmlEntryNames,
   initialLoadNames,
+  isTestHarnessChunk,
   jsGzipTotal,
   staticImportNames,
   wasmTotals,
@@ -20,8 +22,11 @@ describe('bundle budgets', () => {
       { name: 'main.js', rawBytes: 100, gzipBytes: 40, kind: 'js' },
       { name: 'worker.js', rawBytes: 100, gzipBytes: 30, kind: 'js' },
       { name: 'spike-x1.js', rawBytes: 100, gzipBytes: 20, kind: 'js' },
+      { name: 'testHarness-t1.js', rawBytes: 100, gzipBytes: 12, kind: 'js' },
       { name: 'occt.wasm', rawBytes: 1000, gzipBytes: 800, kind: 'wasm' },
     ];
+    expect(isTestHarnessChunk('testHarness-t1.js')).toBe(true);
+    expect(isTestHarnessChunk('main.js')).toBe(false);
     expect(jsGzipTotal(sizes)).toBe(70);
     expect(() => {
       assertWithinBudget('x', INITIAL_LOAD_GZIP_BUDGET_BYTES, INITIAL_LOAD_GZIP_BUDGET_BYTES);
@@ -59,6 +64,20 @@ describe('bundle budgets', () => {
     expect(() => {
       assertEngineInPrecache(full, []);
     }).toThrow(/all engine files/);
+
+    const withHarness: AssetSize[] = [
+      ...swSizes,
+      { name: 'testHarness-z9.js', rawBytes: 1, gzipBytes: 1, kind: 'js' },
+    ];
+    expect(() => {
+      assertTestHarnessNotPrecached(full, withHarness);
+    }).not.toThrow();
+    expect(() => {
+      assertTestHarnessNotPrecached(full, swSizes);
+    }).toThrow(/lazy testHarness-\*\.js chunk/);
+    expect(() => {
+      assertTestHarnessNotPrecached(`${full},"assets/testHarness-z9.js"`, withHarness);
+    }).toThrow(/leaked into sw\.js precache/);
   });
 });
 

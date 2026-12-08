@@ -45,10 +45,17 @@ export function isSpikeEntry(name: string): boolean {
   return /^spike-[^/]+\.js$/.test(name);
 }
 
-/** Sums gzipped app JavaScript (no WASM, no source maps, not the spike page's own entry). */
+/** Lazy URL-flagged test harness chunk (`?3da-test=1`); never precached or loaded for normal visitors. */
+export function isTestHarnessChunk(name: string): boolean {
+  return /^testHarness-[^/]+\.js$/.test(name);
+}
+
+/** Sums precached gzipped app JavaScript (no WASM, no source maps, no spike entry, no lazy `?3da-test=1` hook). */
 export function jsGzipTotal(sizes: readonly AssetSize[]): number {
   return sizes
-    .filter((item) => item.kind === 'js' && !isSpikeEntry(item.name))
+    .filter(
+      (item) => item.kind === 'js' && !isSpikeEntry(item.name) && !isTestHarnessChunk(item.name),
+    )
     .reduce((sum, item) => sum + item.gzipBytes, 0);
 }
 
@@ -137,6 +144,20 @@ export function assertEngineInPrecache(swSource: string, engineNames: readonly s
   }
 }
 
+/** Throws when a lazy `?3da-test=1` test-hook chunk is missing or leaks into `sw.js` precache. */
+export function assertTestHarnessNotPrecached(swSource: string, sizes: readonly AssetSize[]): void {
+  const harnessChunks = sizes.filter((item) => item.kind === 'js' && isTestHarnessChunk(item.name));
+  if (harnessChunks.length === 0) {
+    throw new Error('Expected a lazy testHarness-*.js chunk in dist/assets, found none.');
+  }
+  const leaked = harnessChunks.filter((item) => swSource.includes(`"assets/${item.name}"`));
+  if (leaked.length > 0) {
+    throw new Error(
+      `Test harness chunk leaked into sw.js precache: ${leaked.map((item) => item.name).join(', ')}.`,
+    );
+  }
+}
+
 function main(): void {
   const dist = join(process.cwd(), 'dist');
   const dir = join(dist, 'assets');
@@ -163,7 +184,9 @@ function main(): void {
   assertWithinBudget('Largest WASM file (raw)', wasm.maxRaw, WASM_RAW_BUDGET_BYTES);
   assertWithinBudget('Total gzipped WASM', wasm.gzip, WASM_GZIP_BUDGET_BYTES);
   const engine = engineAssetNames(sizes);
-  assertEngineInPrecache(readFileSync(join(dist, 'sw.js'), 'utf8'), engine);
+  const swSource = readFileSync(join(dist, 'sw.js'), 'utf8');
+  assertEngineInPrecache(swSource, engine);
+  assertTestHarnessNotPrecached(swSource, sizes);
   process.stdout.write(`offline precache covers engine: ${engine.join(', ')}\n`);
 }
 

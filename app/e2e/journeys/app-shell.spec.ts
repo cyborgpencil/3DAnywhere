@@ -5,6 +5,7 @@ import {
   expectV2Screenshot,
   type HarnessClient,
   type InputDriver,
+  gotoApp,
 } from '../drivers';
 
 async function verifyDesktopEditExtras(page: Page, harness: HarnessClient): Promise<void> {
@@ -320,7 +321,7 @@ test('loads the built PWA app shell with v2 chrome, About/licence, and desktop l
     }
   });
 
-  await page.goto('/');
+  await gotoApp(page);
   await expect(page).toHaveTitle('3DAnywhere');
 
   const driver = await createInputDriver(page, testInfo);

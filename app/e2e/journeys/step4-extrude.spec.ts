@@ -7,6 +7,7 @@ import {
   expectV2Screenshot,
   setExtrudeDepth,
   type HarnessClient,
+  gotoApp,
 } from '../drivers';
 import { settledCamera } from '../drivers/cameraFrames';
 
@@ -151,7 +152,7 @@ test.describe('step 4 extrude and timeline journey', () => {
     page,
   }, testInfo) => {
     test.setTimeout(600_000);
-    await page.goto('/');
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
     try {
