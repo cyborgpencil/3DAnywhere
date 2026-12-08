@@ -2,7 +2,7 @@
 
 Step-by-step CAD workflow from a clean 2D sketch to an editable 3D mounting bracket in [3D Anywhere](https://3danywhere.vercel.app/).
 
-_Checked against Deploy 120 on 2026-12-08._
+_Checked against Deploy 121 on 2026-12-08._
 
 ---
 
@@ -29,8 +29,8 @@ You will model a **4 in × 4 in L-bracket** (`0.25 in` thick) with a flexible wi
 
 ## Step 1: Start a New Project & Sketch the L Profile
 
-1. **Create & name your project:** Click **Files** (bottom right) → **New project**, which opens in **Sketch** mode with `Sketch 1` ready on `XY` (use **New sketch** on the left rail or **+** on the bottom tabs anytime to open the 3D plane picker for `XY`, `XZ`, `YZ`, **View plane (origin)**, or a selected face). Reopen **Files → Rename…** and name it `L-Bracket`.
-2. **Set display units to inches:** Click **Settings** (bottom right rail), toggle **Units: mm** to **Units: in**, and press `Esc` to close the menu. _(Click **+** on the bottom tab bar and choose a plane only when you want to add another sketch later.)_
+1. **Create & name your project:** Click **Files** (bottom right) → **New project**, which opens in **Sketch** mode with the 5 mm ground/sketch grid ON by default (`Shift+G` or **Settings → Show grid** toggles it) and a single contextual right slider (`SNAP` when drawing or idle; the left `SIZE` slider is removed). Use **New sketch** on the left rail or **+** on the bottom tabs anytime to open the 3D plane picker for `XY`, `XZ`, `YZ`, **View plane (origin)**, or a selected face. Reopen **Files → Rename…** and name it `L-Bracket`.
+2. **Set display units to inches:** Click **Settings** (bottom right rail), toggle **Units: mm** to **Units: in**, and click outside or press `Esc` to close the menu in one click. _(Click **+** on the bottom tab bar and choose a plane only when you want to add another sketch later.)_
 
 ![New project L-Bracket in Sketch 1 on the XY plane with display units set to inches](images/step1a-new-project.png)
 _Figure 1A: Project renamed to `L-Bracket`, display units switched to inches (`X 0.000 Y 0.000 in`), and `Sketch 1` ready on the `XY` plane in **Sketch** mode._
@@ -76,8 +76,8 @@ In Part mode, one **Hole** feature places one or more through-holes on a single 
 
 > **Face-Local Coordinates:** Every planar face sets `(0, 0)` at its center, with `X` running along the leg length and `Y` running across `bracket_width`. Hovering over a face shows a live readout so you can verify orientation before clicking.
 
-1. **Configure Hole 1 on Leg A:** Click **Hole** on the left rail. Confirm **Type** is **Simple** and **Depth** is **Through all**. Click **Diameter**, type `0.375` (`hole_diameter`), and press `Tab`. _(At default `0.01` display precision, this shows as `0.380 in` while cutting at `0.375 in`.)_
-2. **Place & position Leg A holes:** Click twice on Leg A's broad outer face (`Extrude 1 · front face`) to drop **Point 1** and **Point 2**. Click the **Point 1** chip to reveal **Point X** / **Point Y** and enter `X = 1`, `Y = 0` (`1 in` from the `4 in` outer edge, centered across the `2 in` width). Click **Point 2** and enter `X = -0.5`, `Y = 0` (`1.5 in` spacing). Click **✓ OK**.
+1. **Configure Hole 1 on Leg A:** Click **Hole** on the left rail. Confirm **Type** is **Simple** and **Depth** is **Through all**. Click **Diameter**, type `0.375` (`hole_diameter`), and press `Tab` (the right contextual slider also adjusts `DIA`). _(At default `0.01` display precision, this shows as `0.380 in` while cutting at `0.375 in`.)_
+2. **Place & position Leg A holes (Reference + Offset or Point X/Y):** Click twice on Leg A's broad outer face (`Extrude 1 · front face`) to drop **Point 1** and **Point 2**. You can either click **Reference → Pick reference** to pick a body edge, vertex/sketch point, body object, or Outliner item and type `1` (`hole_edge_offset`) in **Offset** (or drag the `OFFS` right slider), or click each point chip directly to edit face-local **Point X** / **Point Y**: set **Point 1** to `X = 1`, `Y = 0` (`1 in` from the `4 in` outer edge, centered across the `2 in` width), and set **Point 2** to `X = -0.5`, `Y = 0` (`1.5 in` spacing). Click **✓ OK** to apply and close the dialog back to **Select**.
 
 ![Hole 1 dialog with Simple, 0.380 in diameter, Through all, Point 1 and Point 2 on Leg A](images/step3a-hole-leg-a.png)
 _Figure 3A: Placing `Hole 1` (2 through-holes) on Leg A's outer face. Clicking any point chip opens **Point X** and **Point Y** fields for exact centered placement._
@@ -107,7 +107,7 @@ _Figure 4A: **Features** timeline open after updating **Extrude 1** depth from `
 
 ## Step 5: Save & Export Your Bracket
 
-1. **Open the Files menu:** Click **×** to close **Features**, then click **Files** on the bottom-right tab bar.
+1. **Open the Files menu:** Click outside the **Features** panel (or click **×**) to close it in one click, then click **Files** on the bottom-right tab bar.
 2. **Save your editable project:** Click **Export .3da** (or press `Ctrl+S`) to download `L-Bracket.3da` as a backup, or **Share .3da** to send it. Projects stay local in your browser until exported.
 3. **Export for fabrication or CAD:** Use **Export STL** or **Export 3MF** for 3D printing, or **Export STEP** (`L-Bracket.step`) for machining and downstream CAD assemblies.
 

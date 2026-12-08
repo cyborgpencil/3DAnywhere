@@ -23,7 +23,7 @@ Approved design for the 12 Sketch/Part workflow items and the UI items of the 17
 | --- | --- | --- |
 | `spb-inner-01-plane-picker-and-new-sketch.png` | Items 2, 3, 6, 7 on inner screen (`New sketch` `>= 44 px` at top of Sketch rail, crease-safe plane picker & `View plane`, 3D view preserved on Sketch entry) | built (`B1`+`B3`) |
 | `spb-inner-02-move-gizmo-and-unlock.png` | Items 9, 10, 11 on inner screen (Move gizmo on sketch + `Unlock plane (Z)` `>= 44 px` in left half, fixed world origin/axes, locked-view grid note) | built (`B1`+`B3`) |
-| `spb-inner-03-outliner-and-long-press-fix.png` | Fix-list #1 (touch-and-hold `"Profile 1 · closed"` opens custom `>= 44 px` menu clear of right slider without text highlight or Touch to Search), Fix-list #2 (Outliner eye/slashed-eye/parent-override on right half), Fix-list #4/#5 | redrawn (`grid` + right slider only) |
+| `spb-inner-03-outliner-and-long-press-fix.png` | Fix-list #1 (touch-and-hold `"Profile 1 · closed"` opens custom `>= 44 px` menu clear of right slider without text highlight or Touch to Search), Fix-list #2 (Outliner eye/slashed-eye/parent-override on right half), Fix-list #4/#5 | built (`B1`+`B2`) |
 
 ## Backlog (not mocked)
 
