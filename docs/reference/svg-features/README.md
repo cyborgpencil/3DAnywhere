@@ -4,8 +4,8 @@ Technical reference for SVG authoring/export workflows: shared 2D path model, Cl
 
 ## Status
 
-- **Wider SVG & SVG outputs (`svg-wider`, `svg-outputs`):** built across layered SVG import/export, `Export for machine`, artwork tools (`Offset`, hatch, stroke-to-outline, combine regions), SVG-to-extrude, CNC toolpaths, and 2.5D simulation in `@3da/compute`.
-- **Expansion path:** additional SVG mode authoring/trace chunks build on top of this path model, while CNC router output converges with the unified CAM engine (`CAM-25D-B`) so both modes share one post/toolpath core.
+- **Wider SVG, SVG outputs & SVG Mode (`svg-wider`, `svg-outputs`, `svg-mode`, `trace`):** built across layered SVG import/export, dedicated **SVG Mode** (`Alt+4`), artwork tools (`Offset`, hatch, stroke-to-outline, combine regions), worker-backed **Image Trace** (`traceImage.worker.ts` on `@3da/compute` using pure-TS marching squares, Zhang-Suen thinning, Sobel edge, and RDP/line-arc fitting), SVG-to-extrude, CNC toolpaths, and 2.5D simulation in `@3da/compute`.
+- **Expansion path:** SVG mode authoring and Trace share the same `SketchNode` + 2D path model, while CNC router output converges with the unified CAM engine (`CAM-25D-B`) so both modes share one post/toolpath core.
 
 ## Design decisions (SV1–SV15)
 

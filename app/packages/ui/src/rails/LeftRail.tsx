@@ -185,7 +185,12 @@ function SketchModeTools(props: LeftRailProps): ReactElement {
         items={props.shapesItems ?? []}
         onButtonHint={props.onButtonHint}
       />
-      {props.onOpenHatch ? (
+      {props.onOpenOffset ||
+      props.onOpenTrim ||
+      props.onOpenMirror ||
+      props.onOpenHatch ||
+      props.onOpenStrokeOutline ||
+      props.onOpenCombineRegions ? (
         <ModifyFlyout
           offsetOpen={Boolean(props.offsetOpen)}
           trimOpen={Boolean(props.trimOpen)}

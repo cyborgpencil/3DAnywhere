@@ -8,6 +8,7 @@ export type FeatureFlagKey =
   | 'retainedIndexedRenderer'
   | 'displaySceneCursor'
   | 'camV1'
+  | 'svgMode'
   | 'storageDiagnosticsPanel';
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
@@ -19,6 +20,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   retainedIndexedRenderer: true,
   displaySceneCursor: false,
   camV1: false,
+  svgMode: true,
   storageDiagnosticsPanel: false,
 };
 

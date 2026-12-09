@@ -46,8 +46,10 @@ test.describe('SVG outputs step 7: 2.5D CNC simulation', () => {
       await page.keyboard.press('Escape');
       await driver.tap({ dx: 200, dy: 0 });
 
-      // Open Features panel, add Engrave layer, and move the circle to it.
-      await page.getByTestId('rail-features').click();
+      // Enter SVG Mode (Alt+4), open Layers, add Engrave layer, and move the circle to it.
+      await page.keyboard.press('Alt+4');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'svg');
+      await page.getByTestId('rail-svg-layers').click();
       await page.getByTestId('layers-new-btn').click();
       const docWithLayer = await harness.readDocument();
       const sk = docWithLayer.nodes[docWithLayer.activeSketchId ?? ''];

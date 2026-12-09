@@ -10,6 +10,7 @@ import type { useStep2Controller } from './useStep2Controller';
 
 export type ModeUi = {
   readonly pad: { readonly clearPad: () => void };
+  readonly openMenu: OpenMenuKind;
   readonly setOpenMenu: (menu: OpenMenuKind) => void;
   readonly handlers: { readonly requestLeaveOrSwitch: (toolId: string | null) => void };
 };

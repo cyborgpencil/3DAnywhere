@@ -32,8 +32,10 @@ test.describe('SVG outputs step 6: CNC router toolpaths (Carvera Air)', () => {
       await page.keyboard.press('Escape');
       await driver.tap({ dx: 200, dy: 0 });
 
-      // Open Features panel, add Engrave layer, and move the selected circle to it.
-      await page.getByTestId('rail-features').click();
+      // Enter SVG Mode (Alt+4), open Layers, add Engrave layer, and move the selected circle to it.
+      await page.keyboard.press('Alt+4');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'svg');
+      await page.getByTestId('rail-svg-layers').click();
       await expect(page.getByTestId('sketch-layers-section')).toBeVisible();
       await expect(page.getByTestId('layers-selection-target')).toBeEnabled();
 

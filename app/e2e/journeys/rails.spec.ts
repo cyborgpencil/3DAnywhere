@@ -89,8 +89,9 @@ test.describe('rails audit, flyout, and Select-pressed contract (C)', () => {
       await expect(page.getByTestId('modify-trim')).toBeFocused();
       await page.keyboard.press('ArrowDown');
       await expect(page.getByTestId('modify-mirror')).toBeFocused();
+      await expect(page.getByTestId('modify-hatch')).toHaveCount(0);
       await page.keyboard.press('ArrowDown');
-      await expect(page.getByTestId('modify-hatch')).toBeFocused();
+      await expect(page.getByTestId('modify-offset')).toBeFocused();
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('modify-flyout')).toHaveCount(0);
       await expect(modifyBtn).toBeFocused();

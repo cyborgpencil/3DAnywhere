@@ -11,8 +11,7 @@ import { type OpenMenuKind } from '@3da/ui';
 import { type CubeFace, type LookAtSolid } from '../../features/view-cube/src/index';
 import { POLYGON_TOOL_ID } from '../../features/sketch/src/polygon/manifest';
 import { SPLINE_TOOL_ID } from '../../features/sketch/src/spline/manifest';
-import { runSvgShortcut } from './files/svgSession';
-import { triggerPlaceImageCommand } from './images/imageUiBridge';
+import { handleSvgOrMachineAction } from './svgMode/svgModeKeyboard';
 import { ACTION_TO_TOOL_ID, type AppRuntime } from './runtime';
 import type { ArtworkToolActionId } from './machine/artworkSessions';
 import {
@@ -69,6 +68,8 @@ type RuntimeActionHookDeps = {
   readonly solidToolsOpen?: boolean | undefined;
   readonly artworkOpen?: boolean | undefined;
   readonly canApplyArtwork?: boolean | undefined;
+  readonly traceOpen?: boolean | undefined;
+  readonly canApplyTrace?: boolean | undefined;
   readonly projectImagesOpen?: boolean | undefined;
   readonly canApplyProjectImages?: boolean | undefined;
   readonly hasSelectedConstraint: boolean;
@@ -119,6 +120,11 @@ type RuntimeActionHookDeps = {
   readonly applyArtwork?: (() => void) | undefined;
   readonly cancelArtwork?: (() => boolean) | undefined;
   readonly onOpenArtworkTool?: ((action: ArtworkToolActionId) => void) | undefined;
+  readonly applyTrace?: (() => void) | undefined;
+  readonly cancelTrace?: (() => boolean) | undefined;
+  readonly onOpenTrace?: (() => void) | undefined;
+  readonly onOpenSvgExtrude?: (() => void) | undefined;
+  readonly onEnterSvgModeWith?: ((fn: () => void) => void) | undefined;
   readonly applyProjectImages?: (() => boolean) | undefined;
   readonly cancelProjectImages?: (() => boolean) | undefined;
   readonly requestLeaveOrSwitch: (toolId: string | null) => void;
@@ -166,6 +172,7 @@ function handleEscapeAction(deps: RuntimeActionHookDeps): boolean {
   else if (deps.filletOpen) deps.cancelFillet?.();
   else if (deps.moveOpen) deps.cancelMove?.();
   else if (deps.artworkOpen) deps.cancelArtwork?.();
+  else if (deps.traceOpen) deps.cancelTrace?.();
   else if (deps.projectImagesOpen) deps.cancelProjectImages?.();
   else if (deps.machineExportOpen) deps.onCloseMachineExport?.();
   else if (deps.constructOpen) deps.cancelConstruct?.();
@@ -302,6 +309,7 @@ function handleSessionApplyAction(deps: RuntimeActionHookDeps): boolean {
   if (deps.filletOpen) return tryApply(deps.canApplyFillet, deps.applyFillet);
   if (deps.moveOpen) return tryApply(deps.canApplyMove !== false, deps.applyMove);
   if (deps.artworkOpen) return tryApply(deps.canApplyArtwork, deps.applyArtwork);
+  if (deps.traceOpen) return tryApply(deps.canApplyTrace, deps.applyTrace);
   if (deps.projectImagesOpen) return tryApply(deps.canApplyProjectImages, deps.applyProjectImages);
   if (
     !deps.activeTool ||
@@ -326,6 +334,7 @@ function handleSessionCancelAction(deps: RuntimeActionHookDeps): boolean {
   else if (deps.filletOpen) deps.cancelFillet?.();
   else if (deps.moveOpen) deps.cancelMove?.();
   else if (deps.artworkOpen) deps.cancelArtwork?.();
+  else if (deps.traceOpen) deps.cancelTrace?.();
   else if (deps.projectImagesOpen) deps.cancelProjectImages?.();
   else if (deps.constructOpen) deps.cancelConstruct?.();
   else if (deps.activeTool !== null) deps.handleCancel();
@@ -381,22 +390,8 @@ function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
     deps.onOpenCommandSearch();
     return true;
   }
-  if (action === 'machine.export') {
-    deps.onOpenMachineExport?.();
-    return true;
-  }
-  if (
-    action === 'tool.project' ||
-    action === 'tool.offset' ||
-    action === 'tool.hatch' ||
-    action === 'tool.strokeOutline' ||
-    action === 'tool.combineRegions'
-  ) {
-    deps.onOpenArtworkTool?.(action);
-    return true;
-  }
-  if (action === 'svg.import' || action === 'svg.export') return runSvgShortcut(action);
-  if (action === 'image.place') return triggerPlaceImageCommand();
+  const svgHandled = handleSvgOrMachineAction(deps, action);
+  if (svgHandled !== null) return svgHandled;
   if (action === 'tool.measure') {
     deps.onMeasure();
     return true;

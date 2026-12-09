@@ -42,6 +42,7 @@ export type StatusPillProps = {
   readonly hatchOpen?: boolean | undefined;
   readonly strokeOutlineOpen?: boolean | undefined;
   readonly combineRegionsOpen?: boolean | undefined;
+  readonly traceOpen?: boolean | undefined;
   readonly hint: string;
   readonly toast: ToastMessage | null;
   readonly hoverHint?: string | null | undefined;
@@ -149,7 +150,7 @@ function pillPrefix(
 ): string {
   const projectText = projectName.trim().replace(/\.3da$/i, '') || 'Untitled';
   const fallbackContext =
-    uiMode === 'sketch'
+    uiMode === 'sketch' || uiMode === 'svg'
       ? 'Sketch 1'
       : uiMode === 'part'
         ? 'Part 1'
@@ -202,6 +203,13 @@ function renderSketchSessionPill(props: StatusPillProps): ReactElement | null {
       props,
       'Combine regions',
       'click closed regions · Enter applies',
+    );
+  }
+  if (props.traceOpen) {
+    return renderActiveSessionPill(
+      props,
+      'Trace image',
+      'draw a boundary or click a closed shape · Enter traces',
     );
   }
   if (props.activeToolLabel === 'Trim') {
@@ -308,7 +316,9 @@ export function StatusPill(props: StatusPillProps): ReactElement {
                     ? 'Stroke to outline'
                     : props.combineRegionsOpen
                       ? 'Combine regions'
-                      : (filletLabel ?? 'Select'));
+                      : props.traceOpen
+                        ? 'Trace image'
+                        : (filletLabel ?? 'Select'));
   const activeKeyword = rawTool === 'Rect' ? 'Rectangle' : rawTool;
 
   // The passive open-shape tip yields to an open artwork tool, whose own hint matters more.
@@ -317,7 +327,8 @@ export function StatusPill(props: StatusPillProps): ReactElement {
     props.offsetOpen ||
     props.hatchOpen ||
     props.strokeOutlineOpen ||
-    props.combineRegionsOpen,
+    props.combineRegionsOpen ||
+    props.traceOpen,
   );
   let modClass = '';
   let content: ReactElement;

@@ -1,13 +1,14 @@
 import type { ProjectDocument } from '@3da/core';
 import { useCamSession } from './useCamSession';
 import { useMaterialsSession } from '../materials/useMaterialsSession';
+import { useSvgModeSession } from '../svgMode/useSvgModeSession';
 import type { AppRuntime } from '../runtime';
 import { activatePartMode } from '../sketchControllerHelpers';
 import { useControllerModeHandlers } from '../sketchSubToolWorkspaces';
 import type { useControllerWorkspaces } from '../useSketchAppController';
 import type { useWithSolidTools } from '../solid-tools/useSolidToolsSession';
 
-/** Hosts lazy CAM and Materials mode sessions and connects Mode dropdown transitions. */
+/** Hosts lazy CAM, Materials, and SVG mode sessions and connects Mode dropdown transitions. */
 export function useCamAndMaterialsController(deps: {
   readonly runtime: AppRuntime;
   readonly doc: ProjectDocument;
@@ -29,6 +30,17 @@ export function useCamAndMaterialsController(deps: {
     selectedSolids: ws.modelUi.selectedSolids,
     showToast,
   });
+  const svgMode = useSvgModeSession({
+    runtime,
+    doc,
+    modelUi: ws.modelUi,
+    artwork: ws.artwork,
+    machineExport: ws.machineExport,
+    trace: ws.trace,
+    openMenu: ui.openMenu,
+    setOpenMenu: ui.setOpenMenu,
+    showToast,
+  });
   const modeHandlers = useControllerModeHandlers({
     runtime,
     ...ws,
@@ -42,8 +54,10 @@ export function useCamAndMaterialsController(deps: {
         activatePartMode(runtime);
         ws.modelUi.setAppMode('model');
         void materials.enter();
+      } else if (id === 'svg') {
+        void svgMode.enter();
       }
     },
   });
-  return { cam, materials, modeHandlers };
+  return { cam, materials, svgMode, modeHandlers };
 }

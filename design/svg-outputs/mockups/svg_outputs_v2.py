@@ -50,7 +50,7 @@ def plate(sx=0, sy=0, hatch=False, order=False, travel=False):
     return ''.join(s) + '</svg>'
 
 
-sk_shell = lambda txt, *p, on='', right='Select': page2(GRID, *p, pill(txt), rail_sketch(on), right_rail('sketch', on=right), SLIDERS,
+sk_shell = lambda txt, *p, on='', right='Select': page2(GRID, *p, pill(txt), rail_svg(on=on), right_rail('sketch', on=right), SLIDERS,
                                                          cube_block(TOP, 'Ortho'), tabs(active='Sketch 1', extra=('Sketch 1',)))
 
 # 01 layers with an intent (Features panel section)
@@ -58,10 +58,10 @@ lay = ('<div class="panel" style="left:110px;top:66px;width:300px"><div class="p
        + lrow('Cut', RD, 'Cut', '3 loops') + lrow('Engrave', OR, 'Engrave', '1 loop') + lrow('Score', YE, 'Score', '1 line')
        + lrow('Draw', VI, 'Draw', '1 path') + '<div class="row" style="color:var(--tq)">＋ New layer</div>'
        + '<div class="row">Selection → layer<div class="field act">Engrave ▾</div></div></div>')
-f1 = sk_shell('Bracket · Sketch 1 · <b>Layers</b> · click a layer chip to move the selection to it', plate(), lay,
+f1 = sk_shell('Bracket · Sketch 1 · <b>SVG · Layers</b> · click a layer chip to move the selection to it', plate(), lay,
               note(840, 70, 1, 'A layer is a name, a colour and an intent: Cut, Engrave, Score, Draw or Extrude. Every output (SVG, G-code, HPGL, extrude) reads the same sketch and its layers; there is no second drawing system.', 300),
               note(840, 210, 2, 'New sketch geometry goes on the active layer (first layer is Cut). SVG import makes one layer per stroke colour, named by the colour; the colour is a label, never a cut width.', 300),
-              note(840, 340, 3, 'Closed loops nest into regions with holes (even-odd), the same rule Extrude already uses.', 300), on='Features')
+              note(840, 340, 3, 'Closed loops nest into regions with holes (even-odd), the same rule Extrude already uses.', 300), on='Layers')
 write(HERE, 'svg-out-01-layers', f1)
 
 # 02 Export for machine: laser, with order and travel preview
@@ -73,24 +73,22 @@ mach = panel(110, 66, 470, 'Export for machine', 'Sketch 1 · 4 layers · 6 path
              lrow('Score', YE, '15 % · 2400 · 1', '').replace(' ▾', ''), lrow('Draw', VI, 'Off', '').replace(' ▾', ''),
              srow('Power mode', ['M4 dynamic', 'M3 constant'], 'M4 dynamic'), row('Kerf', '0.10 mm', True),
              srow('Order', ['Inside first', 'As drawn'], 'Inside first'), row('File', 'bracket.gcode'), ok='✓ Export')
-f2 = sk_shell('Bracket · Sketch 1 · <b>Export for machine</b> · Enter exports · Esc cancels', plate(sx=46, order=True, travel=True), mach,
-              note(880, 70, 1, 'Files › Export for machine… or command search (no default shortcut). Files only: nothing is sent to a machine from the browser.', 300),
+f2 = sk_shell('Bracket · Sketch 1 · <b>SVG · Export for machine</b> · Enter exports · Esc cancels', plate(sx=46, order=True, travel=True), mach,
+              note(880, 70, 1, 'SVG Mode › Machine, Files › Export for machine… or command search (no default shortcut). Files only: nothing is sent to a machine from the browser.', 300),
               note(880, 170, 2, 'Preview on the canvas: numbered cut order (holes before the outline), grey dashed travel moves. Kerf offsets each cut toward the waste.', 300),
-              note(880, 260, 3, 'Pen plotter uses pen up and down (Z or servo) per layer; Drag knife writes HPGL or G-code with a blade offset (0.25 mm) and a swivel at corners sharper than 30°; CNC router (Carvera Air profile) opens the toolpath rows (frame 05). Laser and Drag knife can also write DXF (frame 10).', 300))
+              note(880, 260, 3, 'Pen plotter uses pen up and down (Z or servo) per layer; Drag knife writes HPGL or G-code with a blade offset (0.25 mm) and a swivel at corners sharper than 30°; CNC router (Carvera Air profile) opens the toolpath rows (frame 05). Laser and Drag knife can also write DXF (frame 10).', 300), on='Machine')
 write(HERE, 'svg-out-02-export-machine', f2)
 
-# 03 artwork tools: Modify flyout + hatch fill panel
+# 03 artwork tools: SVG mode rail + hatch fill panel
 I.update(hatch='<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12l8-8M4 20l16-16M12 20l8-8"/>',
          outline='<path d="M4 18c4-10 12-10 16 0" stroke-width="5" opacity=".35"/><path d="M4 18c4-10 12-10 16 0"/>',
          combine='<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>')
-fly = flyout(398, [('offset', 'Offset', ''), ('trim', 'Trim', 'T'), ('mirror', 'Mirror', 'M'), ('hatch', 'Hatch fill', ''),
-                   ('outline', 'Stroke to outline', ''), ('combine', 'Combine regions', '')], 'Hatch fill')
 hat = panel(870, 66, 300, 'Hatch fill', '1 region · Engrave',
             row('Spacing', '1.50', True, 'mm'), row('Angle', '45', False, '°'), srow('Cross-hatch', ['Off', 'On'], 'Off'),
             srow('Outline', ['Keep', 'Remove'], 'Keep'), srow('Put on', ['Same layer', 'New layer'], 'Same layer'))
-f3 = sk_shell('Bracket · Sketch 1 · <b>Hatch fill</b> · click a closed region · Enter applies', plate(hatch=True), fly, hat,
-              note(400, 470, 1, 'Artwork tools sit in the Modify group: Offset (grow or shrink regions by a distance, for example a tool radius), Hatch fill (lines clipped to a region, for pen and laser fill), Stroke to outline (a stroke becomes a closed shape of its width) and Combine regions (Union, Subtract, Intersect for 2D shapes).', 300),
-              note(400, 590, 2, 'Results are plain sketch geometry on a layer, live-previewed while you change values; one undo step.', 360), on='Modify')
+f3 = sk_shell('Bracket · Sketch 1 · <b>SVG · Hatch fill</b> · click a closed region · Enter applies', plate(hatch=True), hat,
+              note(400, 470, 1, 'Artwork tools sit directly on the SVG Mode rail: Offset, Hatch fill, Stroke to outline, Combine regions and Trace image.', 300),
+              note(400, 590, 2, 'Results are plain sketch geometry on a layer, live-previewed while you change values; one undo step.', 360), on='Hatch')
 write(HERE, 'svg-out-03-artwork-hatch', f3)
 
 # 07 Stroke to outline: a picked open path becomes a closed shape of its width (live turquoise preview)
@@ -105,10 +103,9 @@ sto = panel(870, 66, 300, 'Stroke to outline', '1 path · Draw',
             row('Width', '1.00', True, 'mm'), srow('Join', ['Round', 'Miter', 'Bevel'], 'Round'),
             srow('Caps', ['Butt', 'Round', 'Square'], 'Butt'), srow('Original', ['Keep', 'Remove'], 'Keep'),
             srow('Put on', ['Same layer', 'New layer'], 'Same layer'))
-f7 = sk_shell('Bracket · Sketch 1 · <b>Stroke to outline</b> · click a line or path · Enter applies', plate(), rim, flyout(398, [('offset', 'Offset', ''), ('trim', 'Trim', 'T'), ('mirror', 'Mirror', 'M'), ('hatch', 'Hatch fill', ''),
-                   ('outline', 'Stroke to outline', ''), ('combine', 'Combine regions', '')], 'Stroke to outline'), sto,
+f7 = sk_shell('Bracket · Sketch 1 · <b>SVG · Stroke to outline</b> · click a line or path · Enter applies', plate(), rim, sto,
               note(400, 470, 1, 'Click a line, arc or path to pick it with everything joined to it (click again to unpick; several allowed). Closed loops give an outer and an inner outline.', 300),
-              note(400, 570, 2, 'The turquoise preview is the closed shape of the stroke at the Width. Join and Caps are the corner and end styles; curves become short lines (0.01 mm), capped at 20,000 segments.', 330), on='Modify')
+              note(400, 570, 2, 'The turquoise preview is the closed shape of the stroke at the Width. Join and Caps are the corner and end styles; curves become short lines (0.01 mm), capped at 20,000 segments.', 330), on='Outline')
 write(HERE, 'svg-out-07-stroke-outline', f7)
 
 # 08 Combine regions: two picked closed regions become one (Union, Subtract, Intersect), live turquoise preview
@@ -125,10 +122,9 @@ cmb_cv = (f'<svg style="position:absolute;inset:0" width="{W}" height="{H}" fill
 cmb = panel(870, 66, 300, 'Combine regions', '2 regions · Cut',
             srow('Operation', ['Union', 'Subtract', 'Intersect'], 'Union'), srow('Original', ['Keep', 'Remove'], 'Keep'),
             srow('Put on', ['Same layer', 'New layer'], 'Same layer'))
-f8 = sk_shell('Bracket · Sketch 1 · <b>Combine regions</b> · click closed regions · Enter applies', cmb_cv, flyout(398, [('offset', 'Offset', ''), ('trim', 'Trim', 'T'), ('mirror', 'Mirror', 'M'), ('hatch', 'Hatch fill', ''),
-                   ('outline', 'Stroke to outline', ''), ('combine', 'Combine regions', '')], 'Combine regions'), cmb,
+f8 = sk_shell('Bracket · Sketch 1 · <b>SVG · Combine regions</b> · click closed regions · Enter applies', cmb_cv, cmb,
               note(400, 470, 1, 'Click closed regions to pick them; the badge shows the pick order and sits on top of constraint glyphs (here the V glyph), so it is never covered. Subtract removes every later region from region 1. Holes follow even-odd nesting.', 320),
-              note(400, 570, 2, 'The turquoise outline is the combined shape of the Operation. Enter adds it as closed loops of lines in one undo step; Original Remove deletes the picked regions.', 340), on='Modify')
+              note(400, 570, 2, 'The turquoise outline is the combined shape of the Operation. Enter adds it as closed loops of lines in one undo step; Original Remove deletes the picked regions.', 340), on='Combine')
 write(HERE, 'svg-out-08-combine-regions', f8)
 
 # 09 Export for machine on Drag knife: HPGL or G-code, blade offset, swivel arcs at sharp corners
@@ -155,10 +151,10 @@ knife = panel(110, 66, 470, 'Export for machine', 'Sketch 1 · 4 layers · 6 pat
               row('Blade offset', '0.25', True, 'mm'), row('Swivel above', '30', False, '°'),
               row('Knife down · up', '-0.60 · 2.00', False, 'mm'), srow('Order', ['Inside first', 'As drawn'], 'Inside first'),
               row('File', 'bracket.gcode'), ok='✓ Export')
-f9 = sk_shell('Bracket · Sketch 1 · <b>Export for machine</b> · Drag knife · Enter exports · Esc cancels', knife_canvas(sx=46), knife, 
+f9 = sk_shell('Bracket · Sketch 1 · <b>SVG · Export for machine</b> · Drag knife · Enter exports · Esc cancels', knife_canvas(sx=46), knife, 
               note(880, 70, 1, 'Drag knife is a Machine choice next to Laser and Pen plotter. Format G-code (GRBL, Smoothie, Marlin, LinuxCNC), HPGL or DXF (frame 10) for cutters; Cut layers only.', 300),
               note(880, 170, 2, 'The blade trails the tool by the Blade offset. Corners sharper than Swivel above get a small turquoise swivel loop around the corner so the blade turns before it cuts on.', 300),
-              note(880, 280, 3, 'Laser gains a Kerf row: the path is offset by half the kerf toward the waste (outer cuts out, holes in).', 300), on='Files')
+              note(880, 280, 3, 'Laser gains a Kerf row: the path is offset by half the kerf toward the waste (outer cuts out, holes in).', 300), on='Machine')
 write(HERE, 'svg-out-09-drag-knife', f9)
 
 # 10 Export for machine with Format DXF: raw cut geometry on named DXF layers for cutter software (Drag knife or Laser)
@@ -174,9 +170,9 @@ dxf = panel(110, 66, 470, 'Export for machine', 'Sketch 1 · 1 layer · 2 paths'
             '<div class="row" style="font-size:11px">Layer<span style="display:flex;gap:26px"><span>Export</span></span></div>',
             lrow('Cut', RD, 'On', '').replace(' ▾', ''),
             row('File', 'bracket.dxf'), ok='✓ Export')
-f10 = sk_shell('Bracket · Sketch 1 · <b>Export for machine</b> · Drag knife · DXF · Enter exports · Esc cancels', two_shapes(sx=46), dxf,
+f10 = sk_shell('Bracket · Sketch 1 · <b>SVG · Export for machine</b> · Drag knife · DXF · Enter exports · Esc cancels', two_shapes(sx=46), dxf,
                note(880, 70, 1, 'DXF is a Format next to G-code and HPGL on Drag knife and Laser: plain geometry for Cricut, Silhouette and laser software (millimetres, one DXF layer per sketch layer named like it). Arcs and circles stay arcs and circles.', 300),
-               note(880, 200, 2, 'No Blade offset, Swivel or Controller rows: the cutter software adds the blade compensation. Laser DXF keeps the Kerf offset. The dialog lists only the layers the sketch has; only layers set to On are written; the file ends .dxf.', 300), on='Files')
+               note(880, 200, 2, 'No Blade offset, Swivel or Controller rows: the cutter software adds the blade compensation. Laser DXF keeps the Kerf offset. The dialog lists only the layers the sketch has; only layers set to On are written; the file ends .dxf.', 300), on='Machine')
 write(HERE, 'svg-out-10-dxf-export', f10)
 
 # 11 Offset: a picked closed region is offset by a distance (outside or inside), live turquoise preview; tool radius for CNC paths
@@ -189,11 +185,9 @@ def off_canvas():
 ofs = panel(870, 66, 300, 'Offset', '1 region · Cut',
             '<div class="row">Distance<span style="display:flex;gap:6px;align-items:center"><div class="field act">3.00 mm</div><span style="border:1px solid var(--line);border-radius:8px;padding:5px 9px;color:var(--dim);font-size:12px">⠿</span></span></div>', srow('Side', ['Outside', 'Inside'], 'Outside'), srow('Corners', ['Round', 'Sharp'], 'Round'),
             srow('Original', ['Keep', 'Remove'], 'Keep'), srow('Put on', ['Same layer', 'New layer'], 'Same layer'))
-f11 = sk_shell('Bracket · Sketch 1 · <b>Offset</b> · click closed regions · Enter applies', off_canvas(),
-               flyout(398, [('offset', 'Offset', ''), ('trim', 'Trim', 'T'), ('mirror', 'Mirror', 'M'), ('hatch', 'Hatch fill', ''),
-                            ('outline', 'Stroke to outline', ''), ('combine', 'Combine regions', '')], 'Offset'), ofs,
+f11 = sk_shell('Bracket · Sketch 1 · <b>SVG · Offset</b> · click closed regions · Enter applies', off_canvas(), ofs,
                note(400, 470, 1, 'Click closed regions to pick them. Outside grows the outer boundary and shrinks holes; Inside does the opposite. Use the cutter radius as the Distance for a tool-radius path; the number-pad button beside the field opens the number pad.', 320),
-               note(400, 580, 2, 'The turquoise loops are the result at the Distance (round or sharp corners). Enter adds them as closed loops of lines in one undo step; a region that collapses shows Nothing left.', 340), on='Modify')
+               note(400, 580, 2, 'The turquoise loops are the result at the Distance (round or sharp corners). Enter adds them as closed loops of lines in one undo step; a region that collapses shows Nothing left.', 340), on='Offset')
 write(HERE, 'svg-out-11-offset', f11)
 
 # 04 SVG to extrude: import report gets "Extrude regions", Extrude opens with the regions picked
@@ -247,10 +241,10 @@ def cnc_canvas(sx=46, sy=0):
         t.append(f'<rect x="{X(tx)-6}" y="{Y(ty)-6}" width="12" height="12" fill="{OR}"/>')
     t.append('</svg>')
     return ''.join(t)
-f5 = sk_shell('Bracket · Sketch 1 · <b>CNC router</b> · Carvera Air · tool-centre paths · Enter exports', cnc_canvas(), cnc,
+f5 = sk_shell('Bracket · Sketch 1 · <b>SVG · CNC router</b> · Carvera Air · tool-centre paths · Enter exports', cnc_canvas(), cnc,
               note(880, 70, 1, 'CNC router starts with one machine profile, the Makera Carvera Air (300 × 200 × 130 mm, 3,000 to 13,000 rpm, quick tool changer, G-code in a .nc file, millimetres). Work zero: sketch origin in X and Y, stock top in Z. Simulate (frame 06) plays the file back over the stock.', 300),
               note(880, 215, 2, 'Each layer gets an Operation (Profile outside or inside, Pocket, Engrave, Off), a Depth and a Tool from the small list: T1 flat 3.175 mm, T2 flat 6 mm, T3 V-bit 60°.', 300),
-              note(880, 330, 3, 'Turquoise lines are tool-centre paths (the app does the radius offset; no G41/G42). Orange squares are tabs on the outside profile. The dashed rectangle is the stock (sketch bounds plus the margin).', 300), on='Files')
+              note(880, 330, 3, 'Turquoise lines are tool-centre paths (the app does the radius offset; no G41/G42). Orange squares are tabs on the outside profile. The dashed rectangle is the stock (sketch bounds plus the margin).', 300), on='Machine')
 write(HERE, 'svg-out-05-cnc-toolpaths', f5)
 
 # 06 2.5D simulation (top view over the sketch): the exported .nc is read back and cut into a stock heightfield; player at the bottom
@@ -286,8 +280,8 @@ warn = panel(110, 66, 400, '2.5D simulation', 'untitled.nc · Carvera Air',
              *[flagrow(YE, f'Lines {a}–{b} · through cut, 0.20 mm into the spoilboard') for a, b in [(447, 519), (735, 743), (745, 755), (757, 767), (769, 779), (781, 784)]],
              f'<div class="row" style="color:{TQ}">Rapid inside material<div>✓ none</div></div>',
              srow('Show', ['Stock', 'Paths', 'Both'], 'Both'), ok='✓ Export', no='Back')
-f6 = sk_shell('Bracket · Sketch 1 · <b>2.5D simulation</b> · Space plays · Esc goes back', sim_canvas(), warn, player,
+f6 = sk_shell('Bracket · Sketch 1 · <b>SVG · 2.5D simulation</b> · Space plays · Esc goes back', sim_canvas(), warn, player,
               note(880, 70, 1, 'Simulate (button in Export for machine, CNC router only) reads the .nc text back, the same text Export writes, and cuts a top-view heightfield of the stock in 0.5 mm cells. It is a preview, never saved in the document; Back returns to the dialog.', 320),
               note(880, 195, 2, 'Checks list every run of lines (up to 12) that cuts below the stock bottom (a note up to 0.5 mm, a red warning beyond) or makes a rapid move inside material (a red warning with a red cross on the canvas). Click a line run to jump there. Export still works (a warning, never a block).', 320),
-              note(880, 340, 3, 'The player has Play, step back and forward by one move, speeds 1×, 10×, 60× and 300×, a scrub bar, the time and the G-code line. Show: Stock, Paths (tool-centre paths) or Both.', 320), on='Files')
+              note(880, 340, 3, 'The player has Play, step back and forward by one move, speeds 1×, 10×, 60× and 300×, a scrub bar, the time and the G-code line. Show: Stock, Paths (tool-centre paths) or Both.', 320), on='Machine')
 write(HERE, 'svg-out-06-cnc-simulation', f6)

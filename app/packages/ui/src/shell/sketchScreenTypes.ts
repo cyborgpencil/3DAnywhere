@@ -95,6 +95,7 @@ export type SketchScreenProps = Omit<
   readonly hatchOpen?: boolean | undefined;
   readonly strokeOutlineOpen?: boolean | undefined;
   readonly combineRegionsOpen?: boolean | undefined;
+  readonly traceOpen?: boolean | undefined;
   /** True when an auxiliary feature panel (such as Place/Scale image) owns the canvas. */
   readonly toolPanelOpen?: boolean | undefined;
 

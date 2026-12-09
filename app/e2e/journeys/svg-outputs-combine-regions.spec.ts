@@ -32,12 +32,15 @@ test.describe('SVG outputs step 3: Combine regions', () => {
       if (sketchBefore?.kind !== 'sketch') throw new Error('Expected active sketch');
       const baselineEntityIds = new Set(Object.keys(sketchBefore.entities));
 
-      // Open Modify flyout (6 built items) and click Combine regions.
+      // Enter SVG Mode (Alt+4) and open Combine regions on the SVG left rail.
       await page.getByTestId('rail-modify').click();
-      await expect(page.getByTestId('modify-flyout')).toBeVisible();
-      await expect(page.getByTestId('modify-flyout').getByRole('menuitem')).toHaveCount(6);
-      await expect(page.getByTestId('modify-combine-regions')).toHaveText('Combine regions');
-      await page.getByTestId('modify-combine-regions').click();
+      await expect(page.getByTestId('modify-combine-regions')).toHaveCount(0);
+      await page.keyboard.press('Escape');
+
+      await page.keyboard.press('Alt+4');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'svg');
+      await expect(page.getByTestId('rail-svg-combine-regions')).toBeEnabled();
+      await page.getByTestId('rail-svg-combine-regions').click();
 
       await expect(page.getByTestId('combine-regions-panel')).toBeVisible();
       await expect(page.getByTestId('status-pill')).toContainText(

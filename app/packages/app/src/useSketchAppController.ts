@@ -1,10 +1,14 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { type NodeId, type Tool, type ToolEvent } from '@3da/core';
-import { setGridShown } from '@3da/sketch';
 import type { SketchScreenProps } from '@3da/ui';
 import { useCamAndMaterialsController } from './cam/useCamAndMaterialsController';
 import { withCamScreenProps, type CamSession } from './cam/useCamSession';
 import { withMaterialsScreenProps, type MaterialsSession } from './materials/useMaterialsSession';
+import {
+  withSvgModeScreenProps,
+  wrapMachineExportWithSvgMode,
+  type SvgModeSession,
+} from './svgMode/useSvgModeSession';
 import { useDeviceUiSettings } from './deviceUiSettings';
 import { composeModelScreenProps } from './model/composeModelScreen';
 import { useSelectOtherFor, type SelectOtherWiring } from './selectOther/useSelectOther';
@@ -21,12 +25,9 @@ import {
   visibleToolLabelFor,
 } from './sketchControllerWiring';
 import { outlinerWorkspaceCallbacks } from './useRailChromeFor';
-import type { MoveSession } from './move/useMoveSession';
 import { createExtrudeShortcutRunner } from './split/splitControllerHelpers';
-import type { SplitSession } from './split/useSplitSession';
 import { useSplitAndPatternFor } from './pattern/patternControllerHelpers';
-import type { PatternSession } from './pattern/usePatternSession';
-import { useModelWorkspace, type ModelWorkspace } from './model/useModelWorkspace';
+import { useModelWorkspace } from './model/useModelWorkspace';
 import { overlayActionArgs } from './overlayActionArgs';
 import {
   usePartMeasureForController,
@@ -36,14 +37,9 @@ import {
 import { useSketchAuxTools } from './sketchAux';
 import { resolveRightSliderForController } from './rightSliderMapping';
 import { buildSketchLayersProps } from './sketch/useSketchLayers';
-import {
-  withImageModelUi,
-  withProjectImagesScreenProps,
-  type ProjectImageSessions,
-} from './images/useProjectImageSessions';
-import { withArtworkScreenProps, type ArtworkSessions } from './machine/artworkSessions';
-import type { MachineExportSession } from './machine/useMachineExport';
-import { useOutliner, type OutlinerWorkspace } from './outliner/useOutliner';
+import { withImageModelUi, withProjectImagesScreenProps } from './images/useProjectImageSessions';
+import { withArtworkScreenProps } from './machine/artworkSessions';
+import { useOutliner } from './outliner/useOutliner';
 import { useConstructSession } from './construct/useConstructSession';
 import { useWithSolidTools, type SolidToolsSession } from './solid-tools/useSolidToolsSession';
 import type { AppRuntime } from './runtime';
@@ -54,8 +50,10 @@ import {
   useToastNotifier,
 } from './sketchControllerHelpers';
 import {
+  buildControllerExtraFlags,
   constructActionCallbacks,
   useCollapseOnIdleTool,
+  useControllerActionRefs,
   useSketchOnFaceFor,
   useSubToolWorkspaces,
   useSyncSketchSelectOptions,
@@ -68,29 +66,22 @@ import { useRuntimeActionHooks } from './useSketchNumberPad';
 import { useStep2Controller } from './useStep2Controller';
 import { useWorkspacePersistence } from './workspaceState/useWorkspacePersistence';
 
-type UiOverlayWiringDeps = {
+type WsWithSolids = ReturnType<typeof useControllerWorkspaces> & {
+  readonly solidTools: SolidToolsSession;
+};
+
+type UiOverlayWiringDeps = WsWithSolids & {
   readonly runtime: AppRuntime;
   readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
   readonly activeTool: Tool | null;
-  readonly numericFieldKeys: readonly string[];
-  readonly step2: ReturnType<typeof useStep2Controller>;
-  readonly modelUi: ModelWorkspace;
-  readonly outliner: OutlinerWorkspace;
-  readonly onExportProject: (() => void) | undefined;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly clearToast: () => void;
+  readonly onExportProject: (() => void) | undefined;
   readonly onExtrudeShortcut: () => void;
   readonly onSketchOnFace: () => boolean;
   readonly onChangePlaneTap: (event: ToolEvent) => boolean;
-  readonly move: MoveSession;
-  readonly split: SplitSession;
-  readonly pattern: PatternSession;
-  readonly machineExport: MachineExportSession;
-  readonly artwork: ArtworkSessions;
-  readonly projectImages: ProjectImageSessions;
-  readonly uiMode: 'sketch' | 'part';
-  readonly construct: ReturnType<typeof useConstructSession>;
-  readonly solidTools: SolidToolsSession;
+  readonly onOpenSvgExtrude?: (() => void) | undefined;
+  readonly onEnterSvgModeWith?: ((fn: () => void) => void) | undefined;
 };
 
 function useUiOverlayWiring(deps: UiOverlayWiringDeps) {
@@ -134,6 +125,9 @@ function useUiOverlayWiring(deps: UiOverlayWiringDeps) {
       machineExportOpen: deps.machineExport.open,
       onOpenMachineExport: deps.machineExport.openExportMachine,
       onCloseMachineExport: deps.machineExport.closeExportMachine,
+      trace: deps.trace,
+      onOpenSvgExtrude: deps.onOpenSvgExtrude,
+      onEnterSvgModeWith: deps.onEnterSvgModeWith,
       ...constructActionCallbacks(uiState, deps.construct),
     }),
   );
@@ -148,15 +142,14 @@ type BaseScreenPropsDeps = {
   readonly clearToast: ReturnType<typeof useToastNotifier>['clearToast'];
   readonly activeTool: Tool | null;
   readonly ui: ReturnType<typeof useUiOverlayWiring>;
-  readonly ws: ReturnType<typeof useControllerWorkspaces> & {
-    readonly solidTools: SolidToolsSession;
-  };
+  readonly ws: WsWithSolids;
   readonly deviceUi: ReturnType<typeof useDeviceUiSettings>;
   readonly modeHandlers: ReturnType<typeof useCamAndMaterialsController>['modeHandlers'];
   readonly sketchOnFace: ReturnType<typeof useSketchOnFaceFor>;
   readonly selectOther: SelectOtherWiring;
   readonly cam: CamSession;
   readonly materials: MaterialsSession;
+  readonly svgMode: SvgModeSession;
 };
 
 function useBaseScreenProps(deps: BaseScreenPropsDeps) {
@@ -173,7 +166,7 @@ function useBaseScreenProps(deps: BaseScreenPropsDeps) {
     move.pickedIds,
     deps.sketchOnFace.referenceBroken,
     machineExport.open,
-    artwork.anyOpen || machineExport.open || ws.projectImages.anyOpen,
+    artwork.anyOpen || machineExport.open || ws.projectImages.anyOpen || ws.trace.open,
     moveEntityPreviewFor(rt.doc.activeSketchId, move),
     gridVisible,
   );
@@ -254,43 +247,13 @@ function arrayDepsFor(
   };
 }
 
-function buildControllerExtraFlags(deps: Omit<BaseScreenPropsDeps, 'selectOther'>) {
-  const { rt, ui, ws, sketchOnFace, cam } = deps;
-  return {
-    blocked:
-      ui.openMenu !== 'none' ||
-      ui.partMeasure.armed ||
-      ws.artwork.anyOpen ||
-      ws.projectImages.anyOpen ||
-      ws.machineExport.open ||
-      cam.active,
-    camActive: cam.active,
-    showLockedViewGrid: rt.snapSettings.showGrid,
-    onToggleLockedViewGrid: () => {
-      deps.runtime.snapSettings.update((s) => setGridShown(s, !s.showGrid));
-    },
-    onSwitchToSketch: deps.modeHandlers.onSelectModeSketch,
-    constructChrome: ws.construct.panelChrome,
-    solidToolsChrome: ws.solidTools.panelChrome,
-    solidToolsOpen: ws.solidTools.open,
-    partMoreItems: ws.solidTools.partMoreItems,
-    paintRadiusPx: ui.paintRadiusPx,
-    newSketchPick:
-      ui.openMenu === 'new-sketch'
-        ? {
-            onHover: sketchOnFace.onNewSketchCanvasHover,
-            onTap: sketchOnFace.onNewSketchCanvasTap,
-          }
-        : undefined,
-  };
-}
-
 function useControllerScreenProps(
   deps: Omit<Parameters<typeof useBaseScreenProps>[0], 'selectOther'>,
 ) {
   const { rt, ui, ws, sketchOnFace } = deps;
   const selectOther = useSelectOtherFor(deps.runtime, rt, ws, deps.showToast);
   const assembled = useBaseScreenProps({ ...deps, selectOther });
+  const machineExportWrapped = wrapMachineExportWithSvgMode(ws.machineExport, deps.svgMode);
   const modelProps = composeModelScreenProps(
     {
       ...assembled,
@@ -314,7 +277,7 @@ function useControllerScreenProps(
     ws.split,
     sketchOnFace.faceChrome,
     sketchOnFace.facePlaneError,
-    ws.machineExport,
+    machineExportWrapped,
     selectOther,
     ws.pattern,
     buildControllerExtraFlags(deps),
@@ -331,21 +294,24 @@ function useControllerScreenProps(
     arraySession,
     ws.uiMode,
   );
-  return withMaterialsScreenProps(
-    withCamScreenProps(
-      {
-        ...baseScreen,
-        rightSlider: resolveRightSliderForController({
-          deviceUi: deps.deviceUi,
-          ui,
-          activeTool: deps.activeTool,
-          modelUi: ws.modelUi,
-          split: ws.split,
-        }),
-      },
-      deps.cam,
+  return withSvgModeScreenProps(
+    withMaterialsScreenProps(
+      withCamScreenProps(
+        {
+          ...baseScreen,
+          rightSlider: resolveRightSliderForController({
+            deviceUi: deps.deviceUi,
+            ui,
+            activeTool: deps.activeTool,
+            modelUi: ws.modelUi,
+            split: ws.split,
+          }),
+        },
+        deps.cam,
+      ),
+      deps.materials,
     ),
-    deps.materials,
+    deps.svgMode,
   );
 }
 
@@ -419,39 +385,15 @@ export function useControllerWorkspaces(
   };
 }
 
-export function useSketchAppController(
+function useWiredControllerModes(
   runtime: AppRuntime,
-): Omit<
-  SketchScreenProps,
-  'canvasRef' | 'updatePrompt' | 'recoveryPrompt' | 'storageFullBanner' | 'extraChildren'
-> & { readonly viewChrome: ReactNode } {
-  const rt = useRuntimeSubscriptions(runtime);
-  const { toast, showToast, clearToast } = useToastNotifier();
-  useIdleMergeToast(rt.idleNode.lastOutcome, showToast);
-  const activeTool = runtime.toolManager.getActiveTool();
-  const editSketchRef = useRef<(sketchId: NodeId) => void>(() => undefined);
-  const baseWs = useControllerWorkspaces(runtime, rt, activeTool, showToast, clearToast, (id) => {
-    editSketchRef.current(id);
-  });
-  const ws = useWithSolidTools(runtime, rt.doc, baseWs, showToast);
-  const extrudeShortcutRef = useRef<() => void>(() => undefined);
-  const sketchOnFaceShortcutRef = useRef<() => boolean>(() => false);
-  const changePlaneTapRef = useRef<(event: ToolEvent) => boolean>(() => false);
-  const ui = useUiOverlayWiring({
-    runtime,
-    rt,
-    activeTool,
-    ...ws,
-    onExportProject: ws.files.fileMenu.onExportProject,
-    showToast,
-    clearToast,
-    onExtrudeShortcut: () => {
-      extrudeShortcutRef.current();
-    },
-    onSketchOnFace: () => sketchOnFaceShortcutRef.current(),
-    onChangePlaneTap: (e) => changePlaneTapRef.current(e),
-  });
-  extrudeShortcutRef.current = createExtrudeShortcutRunner(
+  rt: ReturnType<typeof useRuntimeSubscriptions>,
+  ws: WsWithSolids,
+  ui: ReturnType<typeof useUiOverlayWiring>,
+  refs: ReturnType<typeof useControllerActionRefs>,
+  showToast: (text: string, tone?: 'success' | 'warn') => void,
+) {
+  refs.extrudeShortcutRef.current = createExtrudeShortcutRunner(
     runtime,
     ws.modelUi,
     ui,
@@ -467,16 +409,71 @@ export function useSketchAppController(
     ui,
     showToast,
   );
-  sketchOnFaceShortcutRef.current = sketchOnFace.onCreateSketchOnFace;
-  changePlaneTapRef.current = sketchOnFace.onTap;
-  const { cam, materials, modeHandlers } = useCamAndMaterialsController({
+  refs.sketchOnFaceShortcutRef.current = sketchOnFace.onCreateSketchOnFace;
+  refs.changePlaneTapRef.current = sketchOnFace.onTap;
+  const modes = useCamAndMaterialsController({
     runtime,
     doc: rt.doc,
     ws,
     ui,
     showToast,
   });
-  editSketchRef.current = modeHandlers.openSketchById;
+  refs.svgEnterWithRef.current = (fn) => {
+    if (modes.svgMode.active) fn();
+    else void modes.svgMode.enter(fn);
+  };
+  refs.svgExtrudeRef.current = modes.svgMode.openSvgExtrude;
+  refs.editSketchRef.current = modes.modeHandlers.openSketchById;
+  return { sketchOnFace, ...modes };
+}
+
+export function useSketchAppController(
+  runtime: AppRuntime,
+): Omit<
+  SketchScreenProps,
+  'canvasRef' | 'updatePrompt' | 'recoveryPrompt' | 'storageFullBanner' | 'extraChildren'
+> & { readonly viewChrome: ReactNode } {
+  const rt = useRuntimeSubscriptions(runtime);
+  const { toast, showToast, clearToast } = useToastNotifier();
+  useIdleMergeToast(rt.idleNode.lastOutcome, showToast);
+  const activeTool = runtime.toolManager.getActiveTool();
+  const refs = useControllerActionRefs();
+  const ws = useWithSolidTools(
+    runtime,
+    rt.doc,
+    useControllerWorkspaces(runtime, rt, activeTool, showToast, clearToast, (id) => {
+      refs.editSketchRef.current(id);
+    }),
+    showToast,
+  );
+  const ui = useUiOverlayWiring({
+    runtime,
+    rt,
+    activeTool,
+    ...ws,
+    showToast,
+    clearToast,
+    onExportProject: ws.files.fileMenu.onExportProject,
+    onExtrudeShortcut: () => {
+      refs.extrudeShortcutRef.current();
+    },
+    onSketchOnFace: () => refs.sketchOnFaceShortcutRef.current(),
+    onChangePlaneTap: (e) => refs.changePlaneTapRef.current(e),
+    onEnterSvgModeWith: (fn) => {
+      refs.svgEnterWithRef.current(fn);
+    },
+    onOpenSvgExtrude: () => {
+      refs.svgExtrudeRef.current();
+    },
+  });
+  const { sketchOnFace, cam, materials, svgMode, modeHandlers } = useWiredControllerModes(
+    runtime,
+    rt,
+    ws,
+    ui,
+    refs,
+    showToast,
+  );
   const deviceUi = useDeviceUiSettings(runtime);
   useWorkspacePersistence(runtime, rt, ws, ui, showToast);
   return useControllerScreenProps({
@@ -493,5 +490,6 @@ export function useSketchAppController(
     sketchOnFace,
     cam,
     materials,
+    svgMode,
   });
 }

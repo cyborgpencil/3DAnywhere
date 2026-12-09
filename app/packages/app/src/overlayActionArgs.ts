@@ -11,6 +11,7 @@ import type { ArtworkSessions } from './machine/artworkSessions';
 import type { ProjectImageSessions } from './images/useProjectImageSessions';
 import { buildSplitActionBindings } from './split/splitWiring';
 import type { SplitSession } from './split/useSplitSession';
+import type { TraceSession } from './svgMode/useTraceSession';
 import { buildPatternActionBindings } from './pattern/patternWiring';
 import type { PatternSession } from './pattern/usePatternSession';
 import type { SolidToolsSession } from './solid-tools/useSolidToolsSession';
@@ -125,6 +126,13 @@ function imageOverlayCommandProps(input: OverlayActionInput) {
     applyArtwork: input.artwork?.applyActive,
     cancelArtwork: input.artwork?.cancelAll,
     onOpenArtworkTool: input.artwork?.openTool,
+    traceOpen: input.trace?.open,
+    canApplyTrace: input.trace?.canApply,
+    applyTrace: input.trace?.applyTrace,
+    cancelTrace: input.trace?.cancelTrace,
+    onOpenTrace: input.trace?.openTrace,
+    onOpenSvgExtrude: input.onOpenSvgExtrude,
+    onEnterSvgModeWith: input.onEnterSvgModeWith,
     projectImagesOpen: input.projectImages?.anyOpen,
     canApplyProjectImages: input.projectImages?.canApply,
     applyProjectImages: input.projectImages?.applyActive,
@@ -223,6 +231,7 @@ function overlayCommandHandlers(input: OverlayActionInput, desktop: DesktopEditC
       (input.onChangePlaneTap?.(event) ?? false) ||
       aux.onTap(event) ||
       move.onTap(event) ||
+      (uiState.openMenu === 'none' && (input.trace?.onTap(event) ?? false)) ||
       (uiState.openMenu === 'none' && (input.artwork?.onTap(event) ?? false)) ||
       (uiState.openMenu === 'none' &&
         !input.isPartMode &&
@@ -271,6 +280,9 @@ type OverlayActionInput = {
   readonly pattern?: PatternSession | undefined;
   readonly solidTools?: SolidToolsSession | undefined;
   readonly artwork?: ArtworkSessions | undefined;
+  readonly trace?: TraceSession | undefined;
+  readonly onOpenSvgExtrude?: (() => void) | undefined;
+  readonly onEnterSvgModeWith?: ((fn: () => void) => void) | undefined;
   readonly projectImages?: ProjectImageSessions | undefined;
   readonly machineExportOpen?: boolean | undefined;
   readonly onOpenMachineExport?: (() => void) | undefined;

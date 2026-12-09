@@ -319,6 +319,30 @@ describe('RailFlyout and ModifyFlyout (R2)', () => {
     });
     expect(onMirror).toHaveBeenCalledTimes(1);
   });
+
+  it('omits Hatch/Outline/Combine from Modify flyout when SVG artwork callbacks are omitted in Sketch mode', () => {
+    const el = mount(
+      <LeftRail
+        {...baseLeftProps}
+        onOpenTrim={noop}
+        onOpenMirror={noop}
+        onOpenHatch={undefined}
+        onOpenStrokeOutline={undefined}
+        onOpenCombineRegions={undefined}
+      />,
+    );
+    const trigger = queryByTestId(el, 'rail-modify') as HTMLButtonElement;
+    act(() => {
+      trigger.click();
+    });
+    expect(queryByTestId(el, 'modify-flyout')).not.toBeNull();
+    expect(queryByTestId(el, 'modify-offset')).not.toBeNull();
+    expect(queryByTestId(el, 'modify-trim')).not.toBeNull();
+    expect(queryByTestId(el, 'modify-mirror')).not.toBeNull();
+    expect(queryByTestId(el, 'modify-hatch')).toBeNull();
+    expect(queryByTestId(el, 'modify-stroke-outline')).toBeNull();
+    expect(queryByTestId(el, 'modify-combine-regions')).toBeNull();
+  });
 });
 
 describe('LeftRail data-driven Part actions and Shapes/Mesh hooks (R1, R2, R4, R6)', () => {

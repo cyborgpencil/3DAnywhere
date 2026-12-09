@@ -15,9 +15,6 @@ export const SKETCH_MODE_COMMANDS: readonly ModeCommandContribution[] = [
   { id: 'tool.offset', label: 'Offset' },
   { id: 'tool.trim', label: 'Trim', shortcut: 'T' },
   { id: 'tool.mirror', label: 'Mirror' },
-  { id: 'tool.hatch', label: 'Hatch fill' },
-  { id: 'tool.strokeOutline', label: 'Stroke to outline' },
-  { id: 'tool.combineRegions', label: 'Combine regions' },
 ];
 
 /** Sketch mode declarative manifest (eager metadata; runtime loads lazily). */
@@ -32,7 +29,7 @@ export const SKETCH_MODE_MANIFEST: ModeManifest = {
   ghostableObjectTypes: ['body'],
   commands: SKETCH_MODE_COMMANDS,
   keys: [],
-  panelTools: ['offset', 'hatch', 'stroke-outline', 'combine-regions', 'project'],
+  panelTools: ['offset', 'project'],
 };
 
 /** Lazily loads the Sketch mode module chunk on demand. */

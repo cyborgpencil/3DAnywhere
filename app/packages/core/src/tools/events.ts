@@ -124,6 +124,8 @@ export type AppActionId =
   | 'tool.hatch'
   | 'tool.strokeOutline'
   | 'tool.combineRegions'
+  | 'tool.traceImage'
+  | 'tool.svgExtrude'
   | 'tool.project'
   | 'tool.break-link'
   | 'sketch.newOnFace'

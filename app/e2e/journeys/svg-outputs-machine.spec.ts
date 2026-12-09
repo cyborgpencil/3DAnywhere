@@ -32,8 +32,14 @@ test.describe('SVG outputs step 1: sketch layers and Export for machine', () => 
       await page.keyboard.press('Escape');
       await driver.tap({ dx: 200, dy: 0 });
 
-      // Open Features panel, add Engrave layer, and move the selected circle to it.
+      // Sketch Features hides SVG Layers; SVG Mode (Alt+4) hosts Layers & Export for machine.
       await page.getByTestId('rail-features').click();
+      await expect(page.getByTestId('sketch-layers-section')).toHaveCount(0);
+      await page.getByTestId('rail-features').click();
+
+      await page.keyboard.press('Alt+4');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'svg');
+      await page.getByTestId('rail-svg-layers').click();
       await expect(page.getByTestId('sketch-layers-section')).toBeVisible();
       await expect(page.getByTestId('layers-selection-target')).toBeEnabled();
 

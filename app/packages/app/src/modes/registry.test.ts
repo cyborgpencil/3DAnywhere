@@ -24,6 +24,7 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
         shortcut: 'Alt+8',
         digit: 'Digit8',
       },
+      { id: 'svg', label: 'SVG', shortcut: 'Alt+4', digit: 'Digit4' },
       { id: 'cam', label: 'CAM', shortcut: 'Alt+6', digit: 'Digit6' },
     ]);
     expect(options.every((o) => o.disabledReason === undefined)).toBe(true);
@@ -89,6 +90,7 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
       'part',
       'materials',
       'mesh',
+      'svg',
       'cam',
     ]);
 

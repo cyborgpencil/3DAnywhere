@@ -76,6 +76,7 @@ function renderStatusPill(props: SketchScreenProps): ReactElement {
       hatchOpen={props.hatchOpen}
       strokeOutlineOpen={props.strokeOutlineOpen}
       combineRegionsOpen={props.combineRegionsOpen}
+      traceOpen={props.traceOpen}
       hint={props.hint}
       toast={props.toast}
       hoverHint={props.buttonHint}
@@ -101,6 +102,7 @@ function hasToolPanelOpen(props: SketchScreenProps): boolean {
     Boolean(props.hatchOpen) ||
     Boolean(props.strokeOutlineOpen) ||
     Boolean(props.combineRegionsOpen) ||
+    Boolean(props.traceOpen) ||
     Boolean(props.constructActive) ||
     Boolean(props.toolPanelOpen)
   );

@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
-import type { ModeId } from '@3da/core';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import type { ModeId, NodeId, ToolEvent } from '@3da/core';
+import { setGridShown } from '@3da/sketch';
 import type { ContextMenuAnchor, OpenMenuKind, SelectModifierOp, SelectToolKind } from '@3da/ui';
+import type { SolidToolsSession } from './solid-tools/useSolidToolsSession';
 import type { useConstructSession } from './construct/useConstructSession';
 import { useFileWorkspace } from './files/useFileWorkspace';
 import { useImageWorkspacePart } from './images/useProjectImageSessions';
@@ -18,6 +20,7 @@ import type { AppRuntime } from './runtime';
 import type { useRuntimeSubscriptions, useToastNotifier } from './sketchControllerHelpers';
 import { cancelAnyMove } from './sketchControllerWiring';
 import type { SplitSession } from './split/useSplitSession';
+import { useTraceSession, type TraceSession } from './svgMode/useTraceSession';
 import type { CustomNumberPadBridge, PendingLeave } from './useSketchNumberPad';
 import type { useStep2Controller } from './useStep2Controller';
 
@@ -119,12 +122,14 @@ export function useSubToolWorkspaces(args: SubToolWorkspacesArgs) {
   } = args;
   const cancelHatchRef = useRef<() => boolean>(() => false);
   const cancelImagesRef = useRef<() => boolean>(() => false);
+  const cancelTraceRef = useRef<() => boolean>(() => false);
   const cancelAllSubTools = () => {
     split.cancelSplit();
     pattern.cancelPattern();
     cancelMoveRef.current();
     cancelHatchRef.current();
     cancelImagesRef.current();
+    cancelTraceRef.current();
     machineExport.closeExportMachine();
   };
   const files = useFileWorkspace(
@@ -148,32 +153,30 @@ export function useSubToolWorkspaces(args: SubToolWorkspacesArgs) {
     () => {
       cancelHatchRef.current();
       cancelImagesRef.current();
+      cancelTraceRef.current();
     },
   );
   const move = useMoveFor(runtime, modelUi, outliner, showToast);
   cancelMoveRef.current = move.cancel;
-  const artwork = useArtworkSessions({
+  const sessionDeps = {
     runtime,
     doc: rt.doc,
     camera: rt.camera,
     viewport: rt.viewport,
     showToast,
-    model: modelUi,
     onBeforeOpen: cancelAllSubTools,
-  });
+  };
+  const artwork = useArtworkSessions({ ...sessionDeps, model: modelUi });
   cancelHatchRef.current = artwork.cancelAll;
   const projectImages = useImageWorkspacePart({
-    runtime,
-    doc: rt.doc,
-    camera: rt.camera,
-    viewport: rt.viewport,
+    ...sessionDeps,
     modelUi,
     outlinerSelectedId: outliner.selectedNodeId,
-    showToast,
-    onBeforeOpen: cancelAllSubTools,
   });
   cancelImagesRef.current = projectImages.cancel;
-  return { files, machineExport, move, artwork, projectImages };
+  const trace = useTraceSession(sessionDeps);
+  cancelTraceRef.current = trace.cancelTrace;
+  return { files, machineExport, move, artwork, projectImages, trace };
 }
 
 export function useControllerModeHandlers(deps: {
@@ -186,6 +189,7 @@ export function useControllerModeHandlers(deps: {
   readonly pattern: PatternSession;
   readonly artwork: ReturnType<typeof useArtworkSessions>;
   readonly projectImages: ReturnType<typeof useImageWorkspacePart>;
+  readonly trace?: TraceSession | undefined;
   readonly onEnterMode?: ((id: ModeId) => void) | undefined;
   readonly ui: ModeUi & {
     readonly partMeasure: Parameters<typeof cancelBothMeasures>[0];
@@ -201,7 +205,10 @@ export function useControllerModeHandlers(deps: {
     cancelMove: () => cancelAnyMove(deps.modelUi, deps.move),
     cancelSplit: deps.split.cancelSplit,
     cancelPattern: deps.pattern.cancelPattern,
-    cancelHatch: () => deps.artwork.cancelAll() || deps.projectImages.cancel(),
+    cancelHatch: () =>
+      deps.artwork.cancelAll() ||
+      deps.projectImages.cancel() ||
+      (deps.trace?.cancelTrace() ?? false),
     cancelMeasure: () => cancelBothMeasures(deps.ui.partMeasure, deps.ui.aux.cancel),
     onEnterMode: deps.onEnterMode,
   });
@@ -273,4 +280,76 @@ export function useSketchOnFaceFor(
     setOpenMenu: ui.setOpenMenu,
     showToast,
   });
+}
+
+export function useControllerActionRefs() {
+  const editSketchRef = useRef<(sketchId: NodeId) => void>(() => undefined);
+  const extrudeShortcutRef = useRef<() => void>(() => undefined);
+  const sketchOnFaceShortcutRef = useRef<() => boolean>(() => false);
+  const changePlaneTapRef = useRef<(event: ToolEvent) => boolean>(() => false);
+  const svgEnterWithRef = useRef<(fn: () => void) => void>(() => undefined);
+  const svgExtrudeRef = useRef<() => void>(() => undefined);
+  return {
+    editSketchRef,
+    extrudeShortcutRef,
+    sketchOnFaceShortcutRef,
+    changePlaneTapRef,
+    svgEnterWithRef,
+    svgExtrudeRef,
+  };
+}
+
+export function buildControllerExtraFlags(deps: {
+  readonly runtime: AppRuntime;
+  readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
+  readonly ui: {
+    readonly openMenu: OpenMenuKind;
+    readonly partMeasure: { readonly armed: boolean };
+    readonly paintRadiusPx: number;
+  };
+  readonly ws: {
+    readonly artwork: { readonly anyOpen: boolean };
+    readonly projectImages: { readonly anyOpen: boolean };
+    readonly machineExport: { readonly open: boolean };
+    readonly trace: { readonly open: boolean };
+    readonly construct: { readonly panelChrome: ReactNode };
+    readonly solidTools: {
+      readonly panelChrome: ReactNode;
+      readonly open: boolean;
+      readonly partMoreItems: SolidToolsSession['partMoreItems'];
+    };
+  };
+  readonly sketchOnFace: ReturnType<typeof useSketchOnFace>;
+  readonly cam: { readonly active: boolean };
+  readonly modeHandlers: { readonly onSelectModeSketch: () => void };
+}) {
+  const { rt, ui, ws, sketchOnFace, cam } = deps;
+  return {
+    blocked:
+      ui.openMenu !== 'none' ||
+      ui.partMeasure.armed ||
+      ws.artwork.anyOpen ||
+      ws.projectImages.anyOpen ||
+      ws.machineExport.open ||
+      ws.trace.open ||
+      cam.active,
+    camActive: cam.active,
+    showLockedViewGrid: rt.snapSettings.showGrid,
+    onToggleLockedViewGrid: () => {
+      deps.runtime.snapSettings.update((s) => setGridShown(s, !s.showGrid));
+    },
+    onSwitchToSketch: deps.modeHandlers.onSelectModeSketch,
+    constructChrome: ws.construct.panelChrome,
+    solidToolsChrome: ws.solidTools.panelChrome,
+    solidToolsOpen: ws.solidTools.open,
+    partMoreItems: ws.solidTools.partMoreItems,
+    paintRadiusPx: ui.paintRadiusPx,
+    newSketchPick:
+      ui.openMenu === 'new-sketch'
+        ? {
+            onHover: sketchOnFace.onNewSketchCanvasHover,
+            onTap: sketchOnFace.onNewSketchCanvasTap,
+          }
+        : undefined,
+  };
 }

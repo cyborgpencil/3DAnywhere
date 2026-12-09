@@ -41,6 +41,7 @@ import {
   runSet03AboutAndUpdateScenario,
 } from './scenarios/settings.ts';
 import { runSketchTools04OffsetScenario } from './scenarios/sketchTools.ts';
+import { runSvgMode01Scenario, runSvgMode04TraceScenario } from './scenarios/svgMode.ts';
 import {
   runMoveGizmo01DragAxisSnapScenario,
   runMoveGizmo02PlaneNumericScenario,
@@ -361,6 +362,20 @@ export const FRAME_SCENARIOS: readonly FrameScenarioEntry[] = [
     htmlRelPath: 'settings/mockups/set-03-about-and-update.html',
     is3d: true,
     run: runSet03AboutAndUpdateScenario,
+  },
+  {
+    id: 'svg-mode-01-overview',
+    aliases: ['svg-mode-01', 'svg-mode/mockups/svg-mode-01-overview.html'],
+    htmlRelPath: 'svg-mode/mockups/svg-mode-01-overview.html',
+    is3d: false,
+    run: runSvgMode01Scenario,
+  },
+  {
+    id: 'svg-mode-04-trace',
+    aliases: ['svg-mode-04', 'svg-mode/mockups/svg-mode-04-trace.html'],
+    htmlRelPath: 'svg-mode/mockups/svg-mode-04-trace.html',
+    is3d: false,
+    run: runSvgMode04TraceScenario,
   },
 ];
 

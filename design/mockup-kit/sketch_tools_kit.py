@@ -16,6 +16,9 @@ I.update(
     offset='<path d="M4 20V8a4 4 0 0 1 4-4h12"/><path d="M9 20v-8a3 3 0 0 1 3-3h8"/>',
     trim='<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8 7.5L20 17M8 16.5L20 7"/>',
     mirror='<path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9 7L4 17h5zM15 7l5 10h-5z"/>',
+    layers='<path d="M12 4l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4"/><path d="M4 16l8 4 8-4"/>',
+    trace='<rect x="3.5" y="3.5" width="17" height="17" rx="2" stroke-dasharray="3 2.5"/><path d="M7 16c2-7 4-7 5-3s3 3 5-4"/>',
+    machine='<path d="M12 3v10M8 13h8v4H8zM4 20h16"/>',
     play='<path d="M7 4l13 8-13 8z"/>', pause='<path d="M7 4v16M17 4v16"/>', step='<path d="M6 5v14M10 5l9 7-9 7z"/>',
     joint='<circle cx="8" cy="12" r="4"/><circle cx="17" cy="12" r="3"/><path d="M12 12h2"/>', loop='<path d="M4 12a6 6 0 0 1 6-6h8l-3-3M20 12a6 6 0 0 1-6 6H6l3 3"/>')
 
@@ -43,9 +46,33 @@ def dialog(*rows, top=62, left=None, width=None):
     return (f'<div class="dialog" style="{st}">' + ''.join(rows) + '<div class="dbtns"><div class="no">✗ Cancel</div><div class="ok">✓ OK</div></div></div>')
 
 
-def rail_sketch(on='', show_cons=True):
+def rail_sketch(on='', show_cons=True, shapes=True):
     """Live Sketch left rail with Mode drop-down, Project, Shapes and Modify flyouts."""
+    _ = shapes
     return left_rail_live('sketch', on=on, show_cons=show_cons)
+
+
+def rail_svg(on='', off=()):
+    """SVG Mode (Alt+4) left rail: Layers, Offset, Hatch, Outline, Combine, Trace, Extrude, Machine."""
+    items = [
+        ('layers', 'Layers'),
+        ('offset', 'Offset'),
+        ('hatch', 'Hatch'),
+        ('strokeOutline', 'Outline'),
+        ('combine', 'Combine'),
+        ('trace', 'Trace'),
+        ('extrude', 'Extrude'),
+        ('machine', 'Machine'),
+    ]
+    head = '<div class="mlabel">Mode</div><div class="mdd">SVG<i></i></div>'
+    body = ''.join(
+        f'<div class="btn{" on" if l == on else (" off" if l in off else "")}"><svg viewBox="0 0 24 24">{I[k]}</svg>{l}</div>'
+        for k, l in items
+    )
+    return (
+        f'<div class="rail l">{head}{body}<div class="spacer"></div><div class="sep"></div>'
+        f'<div class="btn{" on" if on == "Features" else ""}"><svg viewBox="0 0 24 24">{I["feat"]}</svg>Features</div></div>'
+    )
 
 
 def btn2(key, label, on):

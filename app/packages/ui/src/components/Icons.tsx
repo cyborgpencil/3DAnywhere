@@ -72,7 +72,9 @@ export type UiIconName =
   | 'trim'
   | 'ellipse'
   | 'trash'
-  | 'lasso';
+  | 'lasso'
+  | 'trace'
+  | 'machine';
 
 const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
   construct: 'M5 19l3-3M10.5 13.5l3-3M16 8l3-3',
@@ -154,6 +156,9 @@ const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
   trim: 'M6 7a2 2 0 1 0 0 4a2 2 0 1 0 0-4zM6 13a2 2 0 1 0 0 4a2 2 0 1 0 0-4zM7.8 9.8L19 16M7.8 14.2L19 8',
   ellipse: 'M3 12a9 5.5 0 1 0 18 0a9 5.5 0 1 0-18 0',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
+  trace:
+    'M3.5 5.5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM7 16c2-7 4-7 5-3s3 3 5-4',
+  machine: 'M12 3v10M8 13h8v4H8zM4 20h16',
 };
 
 export type UiIconProps = {
