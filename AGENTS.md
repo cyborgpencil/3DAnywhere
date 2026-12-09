@@ -1,3 +1,7 @@
+---
+description: Rules, scope, build order, desktop/performance/privacy standards, and lean Ship Loop rules for 3DAnywhere.
+---
+
 # AGENTS.md - 3DAnywhere
 
 Last updated: 2026-12-08
@@ -25,6 +29,7 @@ Local machine names, paths and accounts live in `AGENTS.local.md` (git-ignored).
 
 - **Permanent only on the keywords.** An owner instruction becomes a permanent rule (written into this file, another doc or agent memory) only when the owner says "update your instructions", "update markdown", "update agents" or similar. Any other instruction is temporary: a newer temporary instruction replaces older temporary ones, but never a permanent rule.
 - **Live documents.** This file, the design docs (`design/DESIGN.md`, the `design/README.md` frame registry, the feature folder READMEs) and the mockups always match what is built. Every PR that changes behaviour or status updates them and regenerates or redraws the affected mockups in the same PR; stale wording, old statuses and superseded frames are removed, not kept or versioned.
+- **Reference first:** before researching or designing a specialized topic, search `docs/reference/` and reuse what is there; add new research under `docs/reference/<topic>/`.
 
 ## 1. Project and scope
 
@@ -42,7 +47,7 @@ Local machine names, paths and accounts live in `AGENTS.local.md` (git-ignored).
 
 1. **Desktop slices D1 to D4** are landed on `main`.
 2. **Frames still to do:** refresh old desktop frames (phone frames only where current). Frames for Extrude, selection, timeline, project files, errors (`err-01..05`), Sketch/Part batch (`spb-01..08`), settings, shortcuts and command search are landed (`25` `frame-check` scenarios registered).
-3. **Performance foundation, in this order** (owner, 2026-12-02; plan and numbers in `ARCHITECTURE.md` §16 and §19): (a) perf harness in CI: frame-time probe, pick-time and scene-rebuild fixtures, numbers recorded first and ratcheted later; (b) budget split: initial-load JS and total precached JS (built 2026-12-02); (c) **plugin refactor**, an in-repo build-time feature-module manifest that generates the keymap, command catalog and left rail and emits **one lazy chunk per feature module** (no third-party runtime plugins); (d) retained renderer: kernel edges, indexed geometry, dirty-flag render loop (first slice built 2026-12-04: retained layers and per-body solids, draw only on change); (e) BVH picking and per-body mesh versions (BVH picking built 2026-12-04 with `three-mesh-bvh`).
+3. **Performance foundation, in this order** (owner, 2026-12-02; plan and numbers in `ARCHITECTURE.md` §16 and §19): (a) perf harness (background run; Phase 2 gating): frame-time probe, pick-time and scene-rebuild fixtures, numbers recorded first and ratcheted later; (b) budget split: initial-load JS and total precached JS (built 2026-12-02); (c) **plugin refactor**, an in-repo build-time feature-module manifest that generates the keymap, command catalog and left rail and emits **one lazy chunk per feature module** (no third-party runtime plugins); (d) retained renderer: kernel edges, indexed geometry, dirty-flag render loop (first slice built 2026-12-04: retained layers and per-body solids, draw only on change); (e) BVH picking and per-body mesh versions (BVH picking built 2026-12-04 with `three-mesh-bvh`).
 4. **Node, edge and face editing:** move elements, face push/pull (one tool with a switch), edge fillet and chamfer, imported meshes with the same editing as solids. A broken reference shows an error and the user re-picks.
 5. **Job manager and compute-worker contract** (built 2026-12-07: `@3da/compute` `JobManager`, lanes, progress, cancel, results cache; CNC sim worker migrated; no CAM features yet).
 6. **Motion:** design folder first (timeline playback, joints and mates basics), then the display-scene and time-cursor model, then code.
@@ -99,8 +104,8 @@ The app must stay fast with large models, animation and CAM. Performance is a re
 
 - **Branches:** `feat/<design-folder>-<topic>`, `fix/`, `chore/`, `docs/`, `test/`. One topic per branch, one commit per PR on `main`. Commit subject: short, imperative, conventional prefix. No task or ticket ids in commits, PRs or docs.
 - **Landing method (never GitHub's merge button, never `gh pr merge`):** one commit with the GitHub no-reply author and committer (squash a branch with `git commit-tree`), fast-forward `main`, privacy scan, normal `git push origin main` (never forced), then delete the branch. Details: `DEV-WORKFLOW.md` §5.
-- **Ship Loop (two-phase, 2026-12-07):** **Phase 1** ships fast in batches behind a minimal gate (frame check + one boot-and-render smoke test), partial features behind flags, only use-blocking bugs fixed; **Phase 2** is a later hardening pass. **One CI run per PR** (no post-land `main` CI — live Stage 2 replaces it; docs-only PRs path-gate heavy checks). Stage 1 (fast push tier + privacy + licenses + budgets) → fast-forward `main` → Stage 2 live checks on a preview copy or production (`https://3danywhere.vercel.app/?3da-test=1`) → **LAST GOOD**. **Ship partial over perfect:** looser `LAST GOOD` gate; roll back ONLY if the live site itself is broken (degraded-but-running beats a clean rollback; red CI is never a rollback trigger). **No standalone deploys:** fold stuck or pending work into a batch. Project agent lands green PRs (own and parallel Docs Keeper PRs) without asking and updates the 3DA Tracker (§7).
-- **Privacy (public repo):** never commit machine names, IPs, local paths, machine or account ids, usernames, emails, quota or plan details, bot names, family names, or anything about a private device. Generic tech specs (for example 2256 × 2504 inner screen, 2560 × 1600 desktop) are fine. The scan covers file content, file names, commit messages (no trailers, no co-author lines) and PR titles and bodies. Cloud agents must not add co-author trailers.
+- **Lean Dev Loop & Ship Loop (`DEV-WORKFLOW.md`, `docs/reference/dev-loop-and-ci/README.md`):** **Phase 1** uses a two-phase minimal gate (frame check + boot-and-render smoke + changed-file tests, one CI run per PR, docs-only skips build CI) across parallel chunk/topic batches; PRs advance **one at a time** (non-mergeable returns to its branch; no standalone deploys). Live Stage 2 runs one smoke per deploy (`LAST GOOD`) with background full/perf runs; **ship partial over perfect**, roll back only if the live site is broken; budgets rise only from measurement.
+- **Privacy (public repo):** the owner's personal information never goes anywhere public (GitHub repo, no-reply commits, PRs, issues, docs, guides, mockups, test data, live site): no name, email, phone, address, family details, machine/bot names, IPs, local paths, account ids, or quota/plan details. Scan commits, diffs, and PR text before pushing; never add co-author trailers.
 - **PR body:** what and why; **Docs read:**; design frame(s) or "guess:"; tests added or cut; desktop screenshots (1280 × 720) beside the frame; guesses and open questions touched; docs updated.
 - **Gates:** single PR CI run green (`checks`, `privacy`, `licenses`), bundle under the cap, desktop proof and frame check done. Docs-only PRs skip heavy `checks` steps via path gating. Branch protection stays off so the landing method (`DEV-WORKFLOW.md` §5) can fast-forward `main` directly. Live Stage 2 replaces any second CI run on `main`.
 - **Tests:** tests first; every tool has the test triple (`TESTING.md` §2). State test counts only in `TEST-COVERAGE.md`.
@@ -130,10 +135,8 @@ The app must stay fast with large models, animation and CAM. Performance is a re
 
 Only questions the owner alone can answer, and open technical items. Everything else in §§2 to 6 is decided; the project agent resolves its own design and behaviour guesses (`DEV-WORKFLOW.md` §2 item 1).
 
-- **Open: which docs are kept.** The owner ticked both "put everything here" and "keep specs separate", and on 2026-12-04 said he believes only this file and the design docs are kept. Until he confirms, §0 and §7 stand: `ARCHITECTURE.md`, `DEV-WORKFLOW.md`, `TESTING.md` and `TEST-COVERAGE.md` stay as specs (this file has a 24,000-byte cap).
-- **Decided (owner, 2026-12-04): the kernel worker starts on the first Part-mode entry or kernel use**, so its script counts only toward the total precached cap; the 512,000 B initial-load cap is unchanged.
-- **Open: inner-screen frame targets** (30 fps at 50k triangles, and the rebuild, pick and memory figures) stay guesses until a real-device run.
-- **Decided (owner, 2026-12-04): BVH picking uses the JS library `three-mesh-bvh` first** (MIT, lazy). **Open:** which C++ CAM libraries (each needs its own decision on licence, size and offline cost).
+- **Open: which docs are kept.** The owner ticked both "put everything here" and "keep specs separate", and on 2026-12-04 said he believes only this file and the design docs are kept. Until he confirms, §0 and §7 stand: `ARCHITECTURE.md`, `DEV-WORKFLOW.md`, `TESTING.md` and `TEST-COVERAGE.md` stay as specs (`< 24,000` B here).
+- **Open: inner-screen frame targets** (30 fps at 50k triangles, rebuild/pick/memory figures) and **C++ CAM library choices** (licence, size, offline cost) stay open; kernel worker lazy-start (`total precached` cap) and `three-mesh-bvh` picking are decided (`ARCHITECTURE.md` §18).
 - **Open: motion scope details** (joint and mate types, simulation depth) are decided in the motion design folder. An "available offline" indicator is out of scope unless needed.
 - **Open: Construct** means the `K` construction toggle today; a wider Construct (planes, axes) needs a design folder.
 - **Phase 1 acceptance walk** has not been done; run it on the desktop preview first.
