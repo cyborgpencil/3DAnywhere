@@ -31,6 +31,7 @@
     "perf": "npm run perf:fixtures && npm run perf:frame",
     "frame-check": "node e2e/frame-check/cli.ts",
     "gate": "node tools/gate.ts",
+    "new-feature": "node tools/new-feature.ts",
     "new-tool": "node tools/new-tool.ts",
     "spike:baseline": "npm run build && node tools/spike-baseline.ts",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm test && npm run build && npm run test:e2e"
