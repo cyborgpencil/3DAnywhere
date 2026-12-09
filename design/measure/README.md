@@ -9,6 +9,7 @@ Visuals for the measure tool (`M`, right-rail Measure). Before this, Measure onl
 | `mockups/measure-03-edge-length.png`    | Part mode: click one edge for its length.                                                                            | built (2026-12-06; BVH edge picking + kernel `measureElement`) |
 | `mockups/measure-04-face-area.png`      | Part mode: click a face for area and perimeter.                                                                      | built (2026-12-06; BVH face picking + kernel `measureElement`) |
 | `mockups/measure-05-angle.png`          | Angle between two lines (or two linear solid edges via `Shift+click`), amber arc at the meeting point.               | built (2026-12-08; 2D line-to-line & 3D edge-to-edge angle)    |
+| `mockups/measure-06-inner-screen.png`   | Inner screen (`752 × 835` at `3x`): Part Measure `Auto \| 2 points` & saved list left of fold, 3D part + M1 right.   | approved, frame check pending                                  |
 
 Render: `python measure_v2.py`, then `python ../../mockup-kit/render_v2.py --size 1280x720 --scale 1 measure-0*.html` (PNGs are git-ignored).
 

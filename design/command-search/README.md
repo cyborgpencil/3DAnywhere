@@ -11,10 +11,11 @@ Replaces and removes the older superseded `feature-audit-02-command-search` fram
 
 ## Frames
 
-| Frame | Shows | Status |
-| --- | --- | --- |
-| `cmd-01-search` | Command search palette (`/` or `Ctrl+K` or `Settings › Command search`): query input, pinned `RECENT` commands (`Extrude`, `Export .3da`, `Fit all`), matching `COMMANDS` list with shortcut badges, and keyboard hint (`↑ ↓ move · Enter runs · Esc closes`). | built (`CommandSearch.tsx`, `sketchAux.ts`, registered in `frame-check`) |
+| Frame                            | Shows                                                                                                                                                                                                                                                                                       | Status                                                                                |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `cmd-01-search`                  | Command search palette (`/` or `Ctrl+K` or `Settings › Command search`): query input, pinned `RECENT` commands (`Extrude`, `Export .3da`, `Fit all`), matching `COMMANDS` list with shortcut badges, and keyboard hint (`↑ ↓ move · Enter runs · Esc closes`).                              | built (`CommandSearch.tsx`, `sketchAux.ts`, registered in `frame-check`)              |
 | `cmd-02-search-results-disabled` | Command search showing enabled vs context-disabled and coming-soon commands with inline reasons (`Boolean: Needs 2 solid bodies`, `Fillet: Select an edge in Part mode`, `Split body: Select a body in Part mode`, `Mesh mode: Coming soon`); disabled rows cannot run on `Enter` or click. | built (`CommandSearch.tsx`, `sketchControllerWiring.ts`, registered in `frame-check`) |
+| `cmd-03-inner-screen`            | Inner-screen (`752 × 835` at `3x`) crease-safe Command search palette docked right of the `x = 376` fold with `>= 44 px` touch rows and inline disabled reasons (`missed_inner_v2.py`).                                                                                                     | approved, frame check pending                                                         |
 
 ## Resolved guesses (SC3 to SC5)
 

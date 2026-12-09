@@ -4,11 +4,11 @@ The same app as the desktop, laid out for the unfolded inner screen held upright
 
 ## Frames
 
-| Frame                           | What it decides                                                                                                                                                                                                                                                             | Status                   |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| `inner-01-part-select`          | Part mode: the selection filter bar sits in the right half, top 52 px, 8 px left of the right rail, in two right-aligned rows (Body, Vertex, Edge, Face; then X-ray, Multi), never over the fold. Touch shows no `Select` label and no key badges; every button is 44 × 44. | built                    |
-| `inner-02-long-press-menu`      | A long-press on the canvas with no drawing tool opens the right-click menu: a turquoise ring closes around the finger, then the menu opens above the finger, centred on it and kept inside the finger's half of the fold. Shortcut hints are hidden on touch.               | built                    |
-| `inner-03-panel-numpad`         | Panel rule v2 on the inner screen, as built: the tool panel floats in the left half beside the left rail, the app's number pad opens in the right half; `✓ OK` applies and closes, system Back = `✗ Cancel`.                                                                | built                    |
+| Frame                           | What it decides                                                                                                                                                                                                                                                                        | Status             |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `inner-01-part-select`          | Part mode: the selection filter bar sits in the right half, top 52 px, 8 px left of the right rail, in two right-aligned rows (Body, Vertex, Edge, Face; then X-ray, Multi), never over the fold. Touch shows no `Select` label and no key badges; every button is 44 × 44.            | built              |
+| `inner-02-long-press-menu`      | A long-press on the canvas with no drawing tool opens the right-click menu: a turquoise ring closes around the finger, then the menu opens above the finger, centred on it and kept inside the finger's half of the fold. Shortcut hints are hidden on touch.                          | built              |
+| `inner-03-panel-numpad`         | Panel rule v2 on the inner screen, as built: the tool panel floats in the left half beside the left rail, the app's number pad opens in the right half; `✓ OK` applies and closes, system Back = `✗ Cancel`.                                                                           | built              |
 | `inner-04-extrude-profile-pick` | Inner screen, Part mode: Extrude card in the left half (clearing the x = 376 crease) with 44 px targets for `Sketch`, `Regions: All \| Pick`, `Filter: Profiles \| Curves \| Faces \| Bodies`, and removable picked-item chips; sketch regions stay pickable in the right canvas half. | built (2026-12-07) |
 
 ## Rules (resolved guesses, project agent, 2026-12-05)
@@ -31,5 +31,5 @@ The same app as the desktop, laid out for the unfolded inner screen held upright
 ## How to render
 
 1. `node design/inner-screen/mockups/capture_base.mjs <app url>` (run from the repo root after `npm ci` in `app/`; writes the git-ignored `*.base.png`, the built app at 752 × 835 at 3x).
-2. `python design/inner-screen/mockups/inner_screen_v1.py` (writes the frame HTML: the base plus what the frame decides).
+2. `python design/inner-screen/mockups/inner_screen_v1.py` (writes the frame HTML: the base plus what the frame decides) and `python design/inner-screen/mockups/missed_inner_v2.py` (writes supplemental inner-screen frames across built desktop-only feature areas).
 3. `python design/mockup-kit/render_v2.py --size 752x835 --scale 3 design/inner-screen/mockups/inner-0*.html`.

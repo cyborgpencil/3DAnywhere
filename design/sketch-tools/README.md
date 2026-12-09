@@ -1,6 +1,6 @@
 # Sketch Tools Design (`design/sketch-tools/`)
 
-Desktop frames (1280 × 720, `mockups/sketch_tools_v2.py`) for planned and built sketch tools: **Polygon** (`sketch-tools-01-polygon`, **built**), **Ellipse** (`sketch-tools-02-ellipse`, **built**), **Spline** (`sketch-tools-03-spline`, **built**), **Offset** (`sketch-tools-04-offset`), **Trim** (`sketch-tools-05-trim`, **built**), and **Mirror** (`sketch-tools-06-mirror`, **built**).
+Desktop frames (1280 × 720, `mockups/sketch_tools_v2.py`) and inner-screen frame (`752 × 835` at `3x`, `design/inner-screen/mockups/missed_inner_v2.py`) for planned and built sketch tools: **Polygon** (`sketch-tools-01-polygon`, **built**), **Ellipse** (`sketch-tools-02-ellipse`, **built**), **Spline** (`sketch-tools-03-spline`, **built**), **Offset** (`sketch-tools-04-offset`), **Trim** (`sketch-tools-05-trim`, **built**), **Mirror** (`sketch-tools-06-mirror`, **built**), and **Sketch Tools Inner Screen** (`sketch-tools-07-inner-screen`, **approved, frame check pending**).
 
 ## Built: Polygon (`sketch-tools-01-polygon`)
 

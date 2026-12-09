@@ -4,25 +4,26 @@ One batch of live-app fixes and tools asked for by the owner on 2026-12-08: CAM 
 
 Decisions and guesses are in `design/DESIGN.md` section 15 (`SP2-1` to `SP2-16`). Code folders: `app/packages/app/src/array/` (Array), `app/packages/app/src/measure/` (Measure), `app/packages/core/src/document/basePlanes.ts` (six base planes).
 
-## Frames (desktop `1280 × 720`; one inner-screen frame `752 × 835` at 3x)
+## Frames (desktop `1280 × 720`; inner-screen frames `752 × 835` at 3x)
 
-| Frame | Item | Status |
-| --- | --- | --- |
-| `spb2-01-six-base-planes` | 7: New sketch lists six base planes; coplanar pairs picked by camera side; orientation table | built |
-| `spb2-02-node-in-sketch-rail` | 8: Node is the first Sketch left-rail tool; right rail has Array and no Node | built |
-| `spb2-03-context-menu-delete` | 9: selection menu with Delete as the last (red) row | built |
-| `spb2-inner-01-long-press-menu-delete` | 9: inner-screen press-and-hold menu with a 44 px Delete row | built |
-| `spb2-04-double-click-select-connected` | 10: double-click an edge, node or fill selects the connected chain or loop (Part edge-loop note is a follow-up) | built (Sketch) |
-| `spb2-05-sketch-ok-deactivates-tool` | 6: OK in a Sketch tool commits then returns to Select | built |
-| `spb2-06-part-xray-while-editing` | 12: X-ray turns on by itself while a Part tool preview or the Move gizmo is open | built |
-| `spb2-07-extrude-cut-editing-no-error` | 5: Cut while editing runs into the body; no Rebuild failed toast | built |
-| `spb2-08-extrude-cut-error-on-ok` | 5: Rebuild failed only after OK; panel stays open | built |
-| `spb2-09-measure-two-point-saved-list` | 14: Part-mode Measure 2 points, snap chips, saved list | built |
-| `spb2-10-array-tool-sketch` | 15: Array on sketch geometry (Linear built; Circular inset is later) | built (Linear) |
-| `spb2-11-array-tool-part` | 15: Array on a body opens the Linear pattern (Circular inset is later) | built (Linear) |
-| `spb2-12-sketches-as-part-inputs` | 11: sketches as Part-mode inputs | built (`partSketchInputs` flag) |
-| `spb2-13-navigation-presets-settings` | 13: Default / Blender navigation presets (mouse & touch) | built (`navigationPresets` flag) |
-| `spb2-14-materials-mode` | 16: Materials mode (`Mat.` / `Alt+8`, Schema 9) | built (`materialsMode` flag) |
+| Frame                                   | Item                                                                                                            | Status                           |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `spb2-01-six-base-planes`               | 7: New sketch lists six base planes; coplanar pairs picked by camera side; orientation table                    | built                            |
+| `spb2-02-node-in-sketch-rail`           | 8: Node is the first Sketch left-rail tool; right rail has Array and no Node                                    | built                            |
+| `spb2-03-context-menu-delete`           | 9: selection menu with Delete as the last (red) row                                                             | built                            |
+| `spb2-inner-01-long-press-menu-delete`  | 9: inner-screen press-and-hold menu with a 44 px Delete row                                                     | built                            |
+| `spb2-inner-02-materials-and-array`     | 16: inner-screen crease-safe Materials mode card (`Mat.` `Alt+8`, 44 px swatch targets) left of `x = 376`       | approved, frame check pending    |
+| `spb2-04-double-click-select-connected` | 10: double-click an edge, node or fill selects the connected chain or loop (Part edge-loop note is a follow-up) | built (Sketch)                   |
+| `spb2-05-sketch-ok-deactivates-tool`    | 6: OK in a Sketch tool commits then returns to Select                                                           | built                            |
+| `spb2-06-part-xray-while-editing`       | 12: X-ray turns on by itself while a Part tool preview or the Move gizmo is open                                | built                            |
+| `spb2-07-extrude-cut-editing-no-error`  | 5: Cut while editing runs into the body; no Rebuild failed toast                                                | built                            |
+| `spb2-08-extrude-cut-error-on-ok`       | 5: Rebuild failed only after OK; panel stays open                                                               | built                            |
+| `spb2-09-measure-two-point-saved-list`  | 14: Part-mode Measure 2 points, snap chips, saved list                                                          | built                            |
+| `spb2-10-array-tool-sketch`             | 15: Array on sketch geometry (Linear built; Circular inset is later)                                            | built (Linear)                   |
+| `spb2-11-array-tool-part`               | 15: Array on a body opens the Linear pattern (Circular inset is later)                                          | built (Linear)                   |
+| `spb2-12-sketches-as-part-inputs`       | 11: sketches as Part-mode inputs                                                                                | built (`partSketchInputs` flag)  |
+| `spb2-13-navigation-presets-settings`   | 13: Default / Blender navigation presets (mouse & touch)                                                        | built (`navigationPresets` flag) |
+| `spb2-14-materials-mode`                | 16: Materials mode (`Mat.` / `Alt+8`, Schema 9)                                                                 | built (`materialsMode` flag)     |
 
 Not drawn (no visible change to draw): CAM lighting (existing `cam-mode-*` frames already show shaded shapes), sketch selection after rotating, closed-shape fill while rotating, the removed "No bodies yet" popup.
 

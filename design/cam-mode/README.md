@@ -13,6 +13,7 @@ Assumed setup note in every frame: `Assumed setup: SMW plate, Hobby vise centere
 5. `cam-mode-05-simulation-post.html` — 3D Material-Removal Simulation (remaining stock heightfield + Play/Pause/Scrub + gouge/collision checks, end mill/spindle following toolpath) & Multi-Setup `.nc` G-code export.
 6. `cam-mode-06-setup-wcs-v1.html` — CAM v1 Setup & Fixtures card (machine profile, BBox/Fixed stock, 9 WCS `G54`–`G59.3`, 10-point WCS origin picker, SMW plate + Hobby Mod Vise keep-out overlay, Flip Setup, Setup Sheet action).
 7. `cam-mode-07-setup-sheet.html` — CAM v1 Printable Setup Sheet preview modal (stock & WCS summary, Carvera Air probing checklist `G28.2`/`M495`/`M491`, operations table, safety warnings, Save HTML).
+8. `cam-mode-08-inner-screen.html` (`752 × 835` at `3x`) — Inner-screen crease-safe CAM Mode Setup & WCS panel docked right of the `x = 376` fold with `>= 44 px` touch controls (`missed_inner_v2.py`).
 
 ## Stated Design Guesses
 
