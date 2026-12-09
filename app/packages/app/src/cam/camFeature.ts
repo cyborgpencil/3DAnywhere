@@ -1,6 +1,57 @@
 import type { ComputeWorkerLike } from '@3da/compute';
 
-export * from '../../../features/cam-mode/src/index';
+export {
+  DEFAULT_CAM_SETUP,
+  DEFAULT_CAM_TOOLS,
+  DEFAULT_FINISHING_OP,
+  computeBodiesBoundsMm,
+  computeStockBox,
+  detectPartHoles,
+  resolveCamProject,
+  type Bounds3D,
+  type CamDrillHole,
+  type IndexedMeshData,
+} from '../../../features/cam-mode/src/camDefaults';
+export {
+  CAM_CONTOUR_JOB_KIND,
+  CAM_DRILLING_JOB_KIND,
+  CAM_FINISHING_JOB_KIND,
+  CAM_ROUGHING_JOB_KIND,
+  CAM_SIMULATE_JOB_KIND,
+} from '../../../features/cam-mode/src/camJobKinds';
+export type {
+  CamToolpathResult,
+  FinishingToolpathInput,
+} from '../../../features/cam-mode/src/dropCutter';
+export type { RoughingToolpathInput } from '../../../features/cam-mode/src/roughing';
+export type {
+  CamDrillCycle,
+  DrillingToolpathInput,
+  DrillingToolpathResult,
+} from '../../../features/cam-mode/src/drilling';
+export type {
+  StockSimulationInput,
+  StockSimulationResult,
+} from '../../../features/cam-mode/src/stockSim';
+export {
+  generateCamGcode,
+  type GenerateGcodeInput,
+} from '../../../features/cam-mode/src/gcodePost';
+export { CamSetupPanel } from '../../../features/cam-mode/src/CamSetupPanel';
+export { CamToolLibraryPanel } from '../../../features/cam-mode/src/CamToolLibraryPanel';
+export {
+  CamFinishingPanel,
+  type FinishingDraft,
+} from '../../../features/cam-mode/src/CamFinishingPanel';
+export {
+  CamRoughingPanel,
+  type RoughingDraft,
+} from '../../../features/cam-mode/src/CamRoughingPanel';
+export {
+  CamDrillingPanel,
+  type DrillingDraft,
+} from '../../../features/cam-mode/src/CamDrillingPanel';
+export { CamSimulationPanel } from '../../../features/cam-mode/src/CamSimulationPanel';
 
 /** Creates a dedicated CAM compute worker backed by `@3da/compute`. */
 export function createCamComputeWorker(): ComputeWorkerLike {

@@ -11,7 +11,7 @@ This file holds design and UX/UI only: screen, layout, look, tools, interactions
 - **In:** Sketch mode on a plane. Add nodes, lines, rectangles, circles and arcs, type exact sizes, add dimensions and constraints, and finish with a sketch that has closed profiles, ready for Extrude.
 - **Also drawn:** the 3D view around the open sketch, the `Sketch / Part` mode switch, the Outliner, the Constrain tool and new sketch planes (§8, frames `sketch-15`, `sketch-16` and `main-ui-inner-v2-outliner`).
 - **Extrude:** offered in Part mode on the left rail (with open-sketch thickness support; §8 Open sketches and features; frames `main-ui-inner-v2`, `sketch-4`, `sketch-6`).
-- **Planned for Phase 1, written in §§10–14:** project files and launch, the full timeline and Model selection have frames (`design/project-files`, `design/timeline`, `design/selection`); errors and diagnostics, system back, settings, shortcuts, command search and stylus behavior have no frames yet. Each needs a design folder and frames before its code (see `..\AGENTS.md`). Folder name _guessed:_ `errors`.
+- **Planned for Phase 1, written in §§10–14:** project files and launch, the full timeline, Model selection, and Command search have frames (`design/project-files`, `design/timeline`, `design/selection`, `design/command-search`); errors and diagnostics, system back, settings, shortcuts and stylus behavior have remaining frames to complete or build. Each needs a design folder and frames before its code (see `..\AGENTS.md`). Folder name _guessed:_ `errors`.
 - **Desktop:** one app for mobile and desktop that adapts by screen size. Inner-screen navigation and tools convert automatically to desktop equivalents (2026-11-28). The conversion rules are in §4. The v2 desktop reference frame is `design\desktop\mockups\desk-01-sketch-main.png` (`1280 × 720` CSS px, scaling smoothly up to `2560 × 1600`).
 - **Out:** everything else, including the cover screen, other devices, cloud accounts and sync.
 
@@ -359,7 +359,7 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
 - **Diagnostics (`err-05`):** a **local log only** (never uploaded, no telemetry). The Diagnostics modal shows a **canvas-only screenshot** (strictly canvas pixels — never rails, menus, project names, file names, or paths) and a scrubbed **OPFS ring-buffer log** (`<= 200 entries / 64 KiB`, persisted across reloads), with **Copy log**, **Download .json**, and **Share…** (`navigator.share` when supported).
 - Design folder: `design\errors\` (`err-01` to `err-05`).
 
-## 14. System back, settings, shortcuts and stylus (built in part: Settings menu, command search, shortcut help; frames still to draw)
+## 14. System back, settings, shortcuts and stylus (built in part: Settings menu, command search built, shortcut help; remaining frames still to draw)
 
 ### Back gesture and the Back button
 
@@ -1087,3 +1087,9 @@ Owner asks of 2026-12-08, built across two batches (`CH-SKETCH-PART-BATCH` PR #2
 - **Profiles, Result & ends (`bridge-03` to `bridge-06`, RESOLVED `G1`–`G8`, `G12`–`G19`):** `Profile` supports `Rectangle` (`10 × 6 mm` default), `Round` (`8 mm` dia default), and `Sketch` (closed component sketch centered at loop bbox center, unscaled); `Rotate` spins around the centerline (`0°` default); `Ends` shows read-only `Flush (v1 only)`; `Result` (`New body` | `Join both bodies`, `0.5 mm` end extension on `Join` to guarantee manifold fuse keeping the first owner body `featureId`) starts with **neither option preselected** on create (`OK` disabled until chosen), shows translucent turquoise live preview + dashed centerline + distance chip as soon as both nodes exist, and applies/re-edits in one undo step (`Bridge 1`, `Bridge 2`, ...; last Rect/Round dimensions remembered per workspace/device `bridgePrefs`).
 - **Inner screen (`bridge-07`):** floating card docks cleanly as a bottom sheet below `1000 px` with touch-sized snap targets (`26 px`) and node chips.
 - **Excluded (REWRITE-SCOPE):** general editability across all existing non-bridge features waits on owner go-ahead outside this feature.
+
+### Command search (`design/command-search/`, frames `cmd-01-search`, `cmd-02-search-results-disabled`, RESOLVED 2026-12-06)
+
+- **`SC3` (Recent commands, RESOLVED):** When the query is empty, Command search pins up to 3 recently executed commands under `RECENT` (session-only in memory, never saved in `.3da`).
+- **`SC4` (Disabled commands with reasons, RESOLVED):** Context-disabled and coming-soon commands remain searchable with their shortcut badge and muted reason (`Needs 2 solid bodies`, `Select an edge in Part mode`, `Coming soon`); `Enter` or clicking a disabled row leaves the palette open without running it.
+- **`SC5` (Empty state, RESOLVED):** A query with no matches renders `"No matching commands"` inside the palette while keeping focus on the input.

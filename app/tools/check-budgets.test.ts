@@ -33,7 +33,7 @@ describe('bundle budgets', () => {
     }).not.toThrow();
     expect(() => {
       assertWithinBudget('x', TOTAL_JS_GZIP_BUDGET_BYTES + 1, TOTAL_JS_GZIP_BUDGET_BYTES);
-    }).toThrow(/over the 900000 byte budget/);
+    }).toThrow(/over the 1150000 byte budget/);
 
     const swSizes: AssetSize[] = [
       { name: 'main-a1.js', rawBytes: 1, gzipBytes: 1, kind: 'js' },

@@ -294,7 +294,12 @@ function useControllerScreenProps(
     {
       ...assembled,
       hint: sketchOnFace.changePlaneHint ?? assembled.hint,
-      commandSearch: commandSearchFor(ui, rt.viewport.width >= 1000),
+      commandSearch: commandSearchFor(ui, {
+        desktop: rt.viewport.width >= 1000,
+        hasSketch: rt.doc.activeSketchId !== null,
+        solidCount: ws.modelUi.solids.length,
+        canBridge: ws.modelUi.bridge.canOpen,
+      }),
     },
     withImageModelUi(
       withPartMeasureModelUi(ws.modelUi, ui.partMeasure, ui.aux.measurePointTap),

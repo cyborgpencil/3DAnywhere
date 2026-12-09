@@ -132,11 +132,12 @@
 @media (max-width: 999px), (pointer: coarse) {
   .bridge-panel {
     position: fixed;
-    left: var(--popup-left, 68px);
+    left: var(--popup-left, 86px);
     top: auto;
     bottom: calc(var(--shell-bottom-h, 52px) + 8px);
-    width: min(312px, calc(var(--shell-crease-left, 100%) - var(--popup-left, 68px) - 12px));
-    max-height: 48dvh;
+    width: min(278px, calc(50vw - var(--popup-left, 86px) - 8px));
+    max-height: min(62dvh, calc(100dvh - var(--shell-bottom-h, 52px) - 66px));
+    overflow-y: auto;
     border-radius: 14px;
   }
 }

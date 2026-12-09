@@ -207,6 +207,10 @@ test.describe('Part mode Bridge tool', () => {
       const box = await panel.boundingBox();
       if (!box) throw new Error('Bridge bottom sheet missing bounding box');
       expect(box.y).toBeGreaterThan(250);
+      expect(box.x + box.width).toBeLessThanOrEqual(368);
+      const okBox = await page.getByTestId('bridge-ok').boundingBox();
+      if (!okBox) throw new Error('Bridge OK missing bounding box');
+      expect(okBox.y + okBox.height).toBeLessThanOrEqual(835);
       await page.getByTestId('bridge-result-new').check();
       await page.getByTestId('bridge-ok').click();
       await expect(panel).toHaveCount(0);

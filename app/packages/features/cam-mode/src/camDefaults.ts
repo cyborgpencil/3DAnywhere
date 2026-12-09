@@ -173,3 +173,34 @@ function resolveWcsOrigin(min: Vec3Mm, max: Vec3Mm, mode: CamStockSetup['wcsOrig
   if (mode === 'part-origin') return { x: 0, y: 0, z: 0 };
   return { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2, z: max.z };
 }
+
+export type CamDrillHole = {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+  readonly diameterMm: number;
+  readonly depthMm: number;
+};
+
+/** Extracts hole coordinates and depths from HoleFeature entries in the active component. */
+export function detectPartHoles(doc: ProjectDocument, stockHeightMm = 10): CamDrillHole[] {
+  const out: CamDrillHole[] = [];
+  const comp = doc.nodes[doc.activeComponentId];
+  if (!comp || comp.kind !== 'component') return out;
+  let seq = 1;
+  for (const feat of comp.features) {
+    if (feat.suppressed || feat.kind !== 'hole') continue;
+    const depthMm = feat.depth === 'through' ? stockHeightMm : Math.max(1, feat.depth);
+    for (const pt of feat.pointsMm) {
+      out.push({
+        id: `hole-${String(seq)}`,
+        x: pt.x,
+        y: pt.y,
+        diameterMm: feat.diameterMm,
+        depthMm,
+      });
+      seq += 1;
+    }
+  }
+  return out;
+}

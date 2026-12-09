@@ -252,17 +252,85 @@ export function faceRailArgs(sketchOnFace: ReturnType<typeof useSketchOnFace>) {
   };
 }
 
+export type CommandSearchContext = {
+  readonly desktop: boolean;
+  readonly hasSketch: boolean;
+  readonly solidCount: number;
+  readonly canBridge: boolean;
+  readonly canBreakLink?: boolean | undefined;
+};
+
+const SKETCH_ONLY_COMMANDS = new Set([
+  'tool.line',
+  'tool.rect',
+  'tool.circle',
+  'tool.arc',
+  'tool.polygon',
+  'tool.ellipse',
+  'tool.spline',
+  'tool.dimension',
+  'sketch.construct',
+  'tool.project',
+  'tool.offset',
+  'tool.trim',
+  'tool.mirror',
+  'tool.hatch',
+  'tool.strokeOutline',
+  'tool.combineRegions',
+  'svg.export',
+]);
+
+const SINGLE_BODY_COMMANDS = new Set([
+  'tool.fillet',
+  'tool.chamfer',
+  'tool.hole',
+  'tool.split',
+  'tool.shell',
+  'tool.draft',
+  'tool.pattern',
+  'tool.circPattern',
+  'tool.mirrorBody',
+  'tool.pushPull',
+]);
+
+function disabledReasonFor(id: string, ctx: CommandSearchContext): string | undefined {
+  if (id === 'tool.boolean' && ctx.solidCount < 2) return 'Needs 2 solid bodies';
+  if (SINGLE_BODY_COMMANDS.has(id) && ctx.solidCount < 1) return 'Select a body in Part mode';
+  if (id === 'tool.bridge' && !ctx.canBridge) return 'Needs 2 nodes';
+  if (!ctx.hasSketch && SKETCH_ONLY_COMMANDS.has(id)) return 'Open a sketch first';
+  if (id === 'tool.break-link' && ctx.canBreakLink === false) return 'Select a linked projection';
+  return undefined;
+}
+
 export function commandSearchFor(
   ui: {
     readonly setOpenMenu: (menu: OpenMenuKind) => void;
-    readonly aux: { readonly runCommand: (id: string) => void };
+    readonly aux: {
+      readonly runCommand: (id: string) => void;
+      readonly recentIds?: readonly string[] | undefined;
+    };
   },
-  desktop: boolean,
+  desktopOrCtx: boolean | CommandSearchContext,
 ) {
+  const ctx: CommandSearchContext =
+    typeof desktopOrCtx === 'boolean'
+      ? {
+          desktop: desktopOrCtx,
+          hasSketch: true,
+          solidCount: 2,
+          canBridge: true,
+          canBreakLink: true,
+        }
+      : desktopOrCtx;
+  const visible = ctx.desktop
+    ? COMMAND_CATALOG
+    : COMMAND_CATALOG.filter((command) => !command.id.startsWith('svg.'));
   return {
-    commands: desktop
-      ? COMMAND_CATALOG
-      : COMMAND_CATALOG.filter((command) => !command.id.startsWith('svg.')),
+    commands: visible.map((command) => {
+      const reason = disabledReasonFor(command.id, ctx);
+      return reason ? { ...command, disabled: true, disabledReason: reason } : command;
+    }),
+    recentIds: ui.aux.recentIds,
     onRun: (id: string) => {
       ui.setOpenMenu('none');
       ui.aux.runCommand(id);

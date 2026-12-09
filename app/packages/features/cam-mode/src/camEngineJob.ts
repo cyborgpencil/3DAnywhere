@@ -17,11 +17,21 @@ import {
   type StockSimulationResult,
 } from './stockSim';
 
-export const CAM_FINISHING_JOB_KIND = 'cam:finishing';
-export const CAM_ROUGHING_JOB_KIND = 'cam:roughing';
-export const CAM_CONTOUR_JOB_KIND = 'cam:contour';
-export const CAM_DRILLING_JOB_KIND = 'cam:drilling';
-export const CAM_SIMULATE_JOB_KIND = 'cam:simulate';
+import {
+  CAM_CONTOUR_JOB_KIND,
+  CAM_DRILLING_JOB_KIND,
+  CAM_FINISHING_JOB_KIND,
+  CAM_ROUGHING_JOB_KIND,
+  CAM_SIMULATE_JOB_KIND,
+} from './camJobKinds';
+
+export {
+  CAM_CONTOUR_JOB_KIND,
+  CAM_DRILLING_JOB_KIND,
+  CAM_FINISHING_JOB_KIND,
+  CAM_ROUGHING_JOB_KIND,
+  CAM_SIMULATE_JOB_KIND,
+};
 
 function makeHooks(ctx: ComputeWorkerJobContext) {
   return {

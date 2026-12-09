@@ -1,13 +1,8 @@
-import type { CamStockBox, CamTool, CamToolpathSegment, ProjectDocument, Vec3Mm } from '@3da/core';
+import type { CamStockBox, CamTool, CamToolpathSegment, Vec3Mm } from '@3da/core';
+import type { CamDrillHole } from './camDefaults';
 import { summarizeCamSegments, type CamToolpathResult } from './dropCutter';
 
-export type CamDrillHole = {
-  readonly id: string;
-  readonly x: number;
-  readonly y: number;
-  readonly diameterMm: number;
-  readonly depthMm: number;
-};
+export { detectPartHoles, type CamDrillHole } from './camDefaults';
 
 export type CamDrillCycle = {
   readonly cycle: 'G81' | 'G83';
@@ -30,29 +25,6 @@ export type DrillingToolpathInput = {
 export type DrillingToolpathResult = CamToolpathResult & {
   readonly cycles: readonly CamDrillCycle[];
 };
-
-/** Extracts hole coordinates and depths from HoleFeature entries in the active component. */
-export function detectPartHoles(doc: ProjectDocument, stockHeightMm = 10): CamDrillHole[] {
-  const out: CamDrillHole[] = [];
-  const comp = doc.nodes[doc.activeComponentId];
-  if (!comp || comp.kind !== 'component') return out;
-  let seq = 1;
-  for (const feat of comp.features) {
-    if (feat.suppressed || feat.kind !== 'hole') continue;
-    const depthMm = feat.depth === 'through' ? stockHeightMm : Math.max(1, feat.depth);
-    for (const pt of feat.pointsMm) {
-      out.push({
-        id: `hole-${String(seq)}`,
-        x: pt.x,
-        y: pt.y,
-        diameterMm: feat.diameterMm,
-        depthMm,
-      });
-      seq += 1;
-    }
-  }
-  return out;
-}
 
 /** Generates rapid positioning + G81 standard or G83 peck drilling segments & cycles. */
 export function generateDrillingToolpath(input: DrillingToolpathInput): DrillingToolpathResult {

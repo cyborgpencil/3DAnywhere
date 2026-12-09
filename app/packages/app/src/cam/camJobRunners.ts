@@ -10,6 +10,8 @@ import type {
   CamDrillHole,
   CamToolpathResult,
   DrillingDraft,
+  DrillingToolpathInput,
+  DrillingToolpathResult,
   FinishingDraft,
   FinishingToolpathInput,
   RoughingDraft,
@@ -72,20 +74,21 @@ export function defaultDrillingDraft(mod: CamFeatureModule): DrillingDraft {
   };
 }
 
-async function runWorkerOrFallback<TIn, TOut>(
+async function runCamWorkerJob<TOut>(
   mod: CamFeatureModule,
   runtime: AppRuntime,
   kind: string,
   key: string,
-  input: TIn,
-  fallback: (inp: TIn) => Promise<TOut>,
+  input: unknown,
   onProgress?: (text: string) => void,
 ): Promise<TOut> {
-  if (typeof Worker === 'undefined') return fallback(input);
+  if (typeof Worker === 'undefined') {
+    throw new Error('Web Worker is required for CAM toolpaths.');
+  }
   if (!runtime.compute.hasWorker(kind)) {
     runtime.compute.registerWorker(kind, mod.createCamComputeWorker);
   }
-  const handle = runtime.compute.submit<TIn, TOut>({
+  const handle = runtime.compute.submit<unknown, TOut>({
     kind,
     key,
     lane: 'job',
@@ -96,13 +99,6 @@ async function runWorkerOrFallback<TIn, TOut>(
   });
   return handle.promise;
 }
-
-const syncCtx = (kind: string) => ({
-  id: 1,
-  jobKind: kind,
-  isCancelled: () => false,
-  onProgress: () => undefined,
-});
 
 export async function runFinishingJob(args: {
   readonly mod: CamFeatureModule;
@@ -122,23 +118,23 @@ export async function runFinishingJob(args: {
   if (!tool) return null;
   const idxMeshes = toWorkerMeshes(meshes);
   const stock = mod.computeStockBox(mod.computeBodiesBoundsMm(idxMeshes), setup);
-  const computed = await runWorkerOrFallback<FinishingToolpathInput, CamToolpathResult>(
+  const jobInput: FinishingToolpathInput = {
+    kind: draft.kind,
+    meshes: idxMeshes,
+    stock,
+    tool,
+    stepoverMm: draft.stepoverMm,
+    stepdownMm: draft.stepdownMm,
+    stockToLeaveMm: draft.stockToLeaveMm,
+    angleDeg: draft.angleDeg,
+    safeZMm: setup.safeZMm,
+  };
+  const computed = await runCamWorkerJob<CamToolpathResult>(
     mod,
     runtime,
     mod.CAM_FINISHING_JOB_KIND,
     `finishing:${draft.kind}`,
-    {
-      kind: draft.kind,
-      meshes: idxMeshes,
-      stock,
-      tool,
-      stepoverMm: draft.stepoverMm,
-      stepdownMm: draft.stepdownMm,
-      stockToLeaveMm: draft.stockToLeaveMm,
-      angleDeg: draft.angleDeg,
-      safeZMm: setup.safeZMm,
-    },
-    (i) => mod.runCamFinishingComputeJob(i, syncCtx(mod.CAM_FINISHING_JOB_KIND)),
+    jobInput,
     args.onProgress,
   );
   const opPayload = {
@@ -187,26 +183,23 @@ export async function runRoughingJob(args: {
   const stock = mod.computeStockBox(mod.computeBodiesBoundsMm(idxMeshes), setup);
   const jobKind =
     draft.kind === 'contour-3d' ? mod.CAM_CONTOUR_JOB_KIND : mod.CAM_ROUGHING_JOB_KIND;
-  const computed = await runWorkerOrFallback<RoughingToolpathInput, CamToolpathResult>(
+  const jobInput: RoughingToolpathInput = {
+    meshes: idxMeshes,
+    stock,
+    tool,
+    stepoverMm: draft.stepoverMm,
+    stepdownMm: draft.stepdownMm,
+    stockToLeaveMm: draft.stockToLeaveMm,
+    climb: draft.climb,
+    rampLeadIn: draft.rampLeadIn,
+    safeZMm: setup.safeZMm,
+  };
+  const computed = await runCamWorkerJob<CamToolpathResult>(
     mod,
     runtime,
     jobKind,
     `roughing:${draft.kind}`,
-    {
-      meshes: idxMeshes,
-      stock,
-      tool,
-      stepoverMm: draft.stepoverMm,
-      stepdownMm: draft.stepdownMm,
-      stockToLeaveMm: draft.stockToLeaveMm,
-      climb: draft.climb,
-      rampLeadIn: draft.rampLeadIn,
-      safeZMm: setup.safeZMm,
-    },
-    (i) =>
-      draft.kind === 'contour-3d'
-        ? mod.runCamContourComputeJob(i, syncCtx(jobKind))
-        : mod.runCamRoughingComputeJob(i, syncCtx(jobKind)),
+    jobInput,
   );
   const opPayload = {
     id: 'op-roughing-1',
@@ -261,13 +254,19 @@ export async function runDrillingJob(args: {
           },
         ];
   const peck = draft.cycleMode === 'peck' ? draft.peckDepthMm : 0;
-  const computed = await runWorkerOrFallback(
+  const jobInput: DrillingToolpathInput = {
+    stock,
+    tool,
+    holes,
+    peckDepthMm: peck,
+    safeZMm: setup.safeZMm,
+  };
+  const computed = await runCamWorkerJob<DrillingToolpathResult>(
     mod,
     runtime,
     mod.CAM_DRILLING_JOB_KIND,
     'drilling',
-    { stock, tool, holes, peckDepthMm: peck, safeZMm: setup.safeZMm },
-    (i) => mod.runCamDrillingComputeJob(i, syncCtx(mod.CAM_DRILLING_JOB_KIND)),
+    jobInput,
   );
   const opPayload = {
     id: 'op-drilling-1',
@@ -311,19 +310,19 @@ export async function runStockSimJob(args: {
   if (!tool || args.segments.length === 0) return null;
   const idxMeshes = toWorkerMeshes(meshes);
   const stock = mod.computeStockBox(mod.computeBodiesBoundsMm(idxMeshes), setup);
-  return runWorkerOrFallback<StockSimulationInput, StockSimulationResult>(
+  const jobInput: StockSimulationInput = {
+    stock,
+    meshes: idxMeshes,
+    tool,
+    segments: args.segments,
+    progress01: args.progress01,
+    gridSize: 48,
+  };
+  return runCamWorkerJob<StockSimulationResult>(
     mod,
     runtime,
     mod.CAM_SIMULATE_JOB_KIND,
     `sim:${String(Math.round(args.progress01 * 100))}`,
-    {
-      stock,
-      meshes: idxMeshes,
-      tool,
-      segments: args.segments,
-      progress01: args.progress01,
-      gridSize: 48,
-    },
-    (i) => mod.runCamSimulateComputeJob(i, syncCtx(mod.CAM_SIMULATE_JOB_KIND)),
+    jobInput,
   );
 }

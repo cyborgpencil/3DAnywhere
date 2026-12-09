@@ -6,6 +6,10 @@ import {
   runBridge03PreviewPanelScenario,
 } from './scenarios/bridge.ts';
 import {
+  runCmd01SearchScenario,
+  runCmd02SearchDisabledScenario,
+} from './scenarios/commandSearch.ts';
+import {
   runDesktopExtras02Scenario,
   runDesktopExtras03Scenario,
   runFeatureAudit01Scenario,
@@ -275,6 +279,20 @@ export const FRAME_SCENARIOS: readonly FrameScenarioEntry[] = [
     htmlRelPath: 'bridge-tool/mockups/bridge-03-preview-panel.html',
     is3d: true,
     run: runBridge03PreviewPanelScenario,
+  },
+  {
+    id: 'cmd-01-search',
+    aliases: ['command-search/mockups/cmd-01-search.html'],
+    htmlRelPath: 'command-search/mockups/cmd-01-search.html',
+    is3d: true,
+    run: runCmd01SearchScenario,
+  },
+  {
+    id: 'cmd-02-search-results-disabled',
+    aliases: ['cmd-02', 'command-search/mockups/cmd-02-search-results-disabled.html'],
+    htmlRelPath: 'command-search/mockups/cmd-02-search-results-disabled.html',
+    is3d: true,
+    run: runCmd02SearchDisabledScenario,
   },
 ];
 
