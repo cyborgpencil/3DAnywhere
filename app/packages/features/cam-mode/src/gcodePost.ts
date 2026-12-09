@@ -8,6 +8,8 @@ import type {
 } from '@3da/core';
 import type { CamDrillCycle } from './drilling';
 
+export const CARVERA_AIR_MAX_RPM = 13_000;
+
 export type GenerateGcodeInput = {
   readonly setup: CamStockSetup;
   readonly tool: CamTool;
@@ -15,9 +17,45 @@ export type GenerateGcodeInput = {
   readonly stock: CamStockBox;
   readonly segments: readonly CamToolpathSegment[];
   readonly drillCycles?: readonly CamDrillCycle[] | undefined;
+  readonly units?: 'mm' | 'in' | undefined;
+  readonly customBlocks?: readonly string[] | undefined;
+  readonly maxSpindleRpm?: number | undefined;
+};
+
+const MKR_TOOL_TYPE: Readonly<Record<string, string>> = {
+  flat: 'flat end',
+  ball: 'ball nose',
+  vbit: 'v-bit',
+  drill: 'drill',
+  bull: 'bull nose',
+  engrave: 'engraving',
+  tapered: 'tapered ball nose',
+  thread: 'thread',
+  chamfer: 'v-bit',
+};
+
+const WCS_INDEX: Readonly<Record<string, number>> = {
+  G54: 0,
+  G55: 1,
+  G56: 2,
+  G57: 3,
+  G58: 4,
+  G59: 5,
+  'G59.1': 6,
+  'G59.2': 7,
+  'G59.3': 8,
+};
+
+const ORIGIN_TYPE_NAME: Readonly<Record<string, string>> = {
+  'stock-top-front-left': 'topFrontLeft',
+  'stock-top-center': 'topCenter',
+  'part-origin': 'partOrigin',
 };
 
 function fmt(n: number): string {
+  if (!Number.isFinite(n)) {
+    throw new Error('Non-finite coordinate encountered in G-code post.');
+  }
   return n.toFixed(3);
 }
 
@@ -25,42 +63,171 @@ function wcsPt(pt: Vec3Mm, origin: Vec3Mm): Vec3Mm {
   return { x: pt.x - origin.x, y: pt.y - origin.y, z: pt.z - origin.z };
 }
 
-function buildHeader(setup: CamStockSetup, tool: CamTool, operation: CamOperation): string[] {
+function validateFeed(feedMmMin: number): number {
+  if (!Number.isFinite(feedMmMin) || feedMmMin <= 0) {
+    throw new Error(`Invalid cutting feed rate (${String(feedMmMin)} mm/min); must be > 0.`);
+  }
+  return Math.round(feedMmMin);
+}
+
+function stripCommentsForCheck(raw: string): string {
+  const noParens = raw.replace(/\([^)]*\)/g, ' ');
+  const semi = noParens.indexOf(';');
+  return (semi >= 0 ? noParens.slice(0, semi) : noParens).toUpperCase();
+}
+
+function sanitizeLine(raw: string): string | null {
+  const codeOnly = stripCommentsForCheck(raw);
+  if (/\bG0*20\b/.test(codeOnly)) {
+    throw new Error('G20 inch mode is not allowed; CAM post enforces millimetres (G21).');
+  }
+  if (!/\bG28\.1\b/i.test(raw)) return raw;
+  const cleaned = raw
+    .replace(/\bG28\.1\b/gi, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+  return cleaned.length > 0 ? cleaned : null;
+}
+
+function buildMkrPreviewHeaders(setup: CamStockSetup, tool: CamTool, stock: CamStockBox): string[] {
+  const mkrType = MKR_TOOL_TYPE[tool.kind] ?? 'flat end';
+  const safeName = tool.name.replace(/[\r\n|]+/g, ' ').trim();
+  const angle = tool.tipAngleDeg ?? (tool.kind === 'drill' ? 118 : tool.kind === 'vbit' ? 60 : 0);
+  const cornerRadius = tool.kind === 'ball' ? tool.diameterMm / 2 : 0;
+  const tipDiameter = tool.kind === 'flat' ? tool.diameterMm : 0;
+  const stickLength = Math.max(tool.fluteLengthMm + 6, 20);
+  const dx = Math.max(0, stock.max.x - stock.min.x);
+  const dy = Math.max(0, stock.max.y - stock.min.y);
+  const dz = Math.max(0, stock.max.z - stock.min.z);
+  const cx = (stock.min.x + stock.max.x) / 2;
+  const cy = (stock.min.y + stock.max.y) / 2;
+  const cz = (stock.min.z + stock.max.z) / 2;
+  const ox = stock.wcsOriginMm.x - cx;
+  const oy = stock.wcsOriginMm.y - cy;
+  const oz = stock.wcsOriginMm.z - cz;
+  const wcsId = WCS_INDEX[setup.wcsCode] ?? 0;
+  const originType = ORIGIN_TYPE_NAME[setup.wcsOrigin] ?? 'topCenter';
+  return [
+    `;@MKR|TOOL|number=${String(tool.toolNumber)}|id=${tool.id}|name=${safeName}|type=${mkrType}|handlediameter=${fmt(tool.diameterMm)}|sticklength=${fmt(stickLength)}|shoulderlength=${fmt(tool.fluteLengthMm)}|flutelength=${fmt(tool.fluteLengthMm)}|diameter=${fmt(tool.diameterMm)}|tipdiameter=${fmt(tipDiameter)}|cornerradius=${fmt(cornerRadius)}|angle=${fmt(angle)}|halfAngle=${fmt(angle / 2)}`,
+    `;@MKR|STOCK|id=cuboid|length=${fmt(dx)}|width=${fmt(dy)}|height=${fmt(dz)}|diameter=0.000`,
+    `;@MKR|ORIGIN|id=${String(wcsId)}|type_name=${originType}|x=${fmt(ox)}|y=${fmt(oy)}|z=${fmt(oz)}`,
+  ];
+}
+
+function resolveSpindleRpm(
+  setup: CamStockSetup,
+  tool: CamTool,
+  maxOverride?: number,
+): { readonly rpm: number; readonly clamped: boolean; readonly maxRpm: number } {
+  const raw = Math.max(0, Math.round(tool.spindleRpm));
+  const maxRpm =
+    maxOverride ??
+    (setup.machine === 'carvera-air' ? CARVERA_AIR_MAX_RPM : Number.MAX_SAFE_INTEGER);
+  if (raw > maxRpm) {
+    return { rpm: maxRpm, clamped: true, maxRpm };
+  }
+  return { rpm: raw, clamped: false, maxRpm };
+}
+
+function buildHeader(
+  setup: CamStockSetup,
+  tool: CamTool,
+  operation: CamOperation,
+  stock: CamStockBox,
+  maxSpindleRpm?: number,
+): string[] {
   const toolLine =
     setup.machine === 'grbl'
       ? `(Tool T${String(tool.toolNumber)} - no auto tool changer)`
       : setup.machine === 'linuxcnc'
         ? `T${String(tool.toolNumber)} M6 G43 H${String(tool.toolNumber)}`
         : `T${String(tool.toolNumber)} M6`;
-  return [
+  const spindle = resolveSpindleRpm(setup, tool, maxSpindleRpm);
+  const lines = [
     '%',
     `(3DAnywhere CAM - ${operation.name})`,
     `(Post: ${setup.machine} | Tool: T${String(tool.toolNumber)} ${tool.name})`,
-    'G21',
-    'G90',
-    'G17',
-    setup.machine === 'linuxcnc' ? 'G64 P0.05' : 'G94',
-    setup.wcsCode,
-    toolLine,
-    `M3 S${String(Math.round(tool.spindleRpm))}`,
   ];
+  if (setup.machine === 'carvera-air') {
+    lines.push(...buildMkrPreviewHeaders(setup, tool, stock));
+  }
+  lines.push('G21 G90 G17 G94');
+  if (setup.machine === 'linuxcnc') {
+    lines.push('G64 P0.05');
+  }
+  lines.push(setup.wcsCode, toolLine);
+  if (spindle.clamped) {
+    lines.push(`(Spindle RPM clamped to ${String(spindle.maxRpm)})`);
+  }
+  lines.push(`M3 S${String(spindle.rpm)}`);
+  return lines;
 }
 
-function appendDrillCycleLines(
+function appendExpandedSingleDrill(
+  lines: string[],
+  c: CamDrillCycle,
+  origin: Vec3Mm,
+  defaultSafeZ: number,
+): void {
+  const x = fmt(c.xMm - origin.x);
+  const y = fmt(c.yMm - origin.y);
+  const zBottom = c.zBottomMm - origin.z;
+  const r = c.retractZMm - origin.z;
+  const safeZ = c.safeZMm !== undefined ? c.safeZMm - origin.z : Math.max(r + 1, defaultSafeZ);
+  const feed = validateFeed(c.feedMmMin);
+
+  lines.push(`G0 Z${fmt(safeZ)}`, `G0 X${x} Y${y}`, `G0 Z${fmt(r)}`);
+  if (c.cycle === 'G83' || c.cycle === 'G73') {
+    const peck = Math.max(0.1, c.peckMm);
+    const chipBreak = Math.max(0.2, c.chipBreakRetractMm ?? 1.0);
+    let curZ = r;
+    let first = true;
+    while (curZ > zBottom + 1e-4) {
+      const nextZ = Math.max(zBottom, curZ - peck);
+      if (!first && c.cycle === 'G83') {
+        lines.push(`G0 Z${fmt(Math.min(r, curZ + 0.5))}`);
+      }
+      lines.push(`G1 Z${fmt(nextZ)} F${String(feed)}`);
+      if (nextZ <= zBottom + 1e-4) {
+        if (c.dwellSec && c.dwellSec > 0) lines.push(`G4 P${fmt(c.dwellSec)}`);
+        lines.push(`G0 Z${fmt(r)}`);
+        break;
+      }
+      const retractTarget = c.cycle === 'G73' ? Math.min(r, nextZ + chipBreak) : r;
+      lines.push(`G0 Z${fmt(retractTarget)}`);
+      curZ = nextZ;
+      first = false;
+    }
+  } else {
+    lines.push(`G1 Z${fmt(zBottom)} F${String(feed)}`);
+    if (c.cycle === 'G82' && c.dwellSec && c.dwellSec > 0) {
+      lines.push(`G4 P${fmt(c.dwellSec)}`);
+    }
+    lines.push(`G0 Z${fmt(r)}`);
+  }
+  lines.push(`G0 Z${fmt(safeZ)}`);
+}
+
+function appendLinuxCncDrillLines(
   lines: string[],
   cycles: readonly CamDrillCycle[],
   origin: Vec3Mm,
 ): void {
   let active = false;
+  let activeCycle: CamDrillCycle['cycle'] | null = null;
   for (const c of cycles) {
     const x = fmt(c.xMm - origin.x);
     const y = fmt(c.yMm - origin.y);
     const z = fmt(c.zBottomMm - origin.z);
     const r = fmt(c.retractZMm - origin.z);
-    if (!active) {
-      const q = c.cycle === 'G83' ? ` Q${fmt(c.peckMm)}` : '';
-      lines.push(`G98 ${c.cycle} X${x} Y${y} Z${z} R${r}${q} F${String(Math.round(c.feedMmMin))}`);
+    const feed = validateFeed(c.feedMmMin);
+    if (!active || activeCycle !== c.cycle) {
+      if (active) lines.push('G80');
+      const q = c.cycle === 'G83' || c.cycle === 'G73' ? ` Q${fmt(Math.max(0.1, c.peckMm))}` : '';
+      const p = c.cycle === 'G82' && c.dwellSec && c.dwellSec > 0 ? ` P${fmt(c.dwellSec)}` : '';
+      lines.push(`G98 ${c.cycle} X${x} Y${y} Z${z} R${r}${q}${p} F${String(feed)}`);
       active = true;
+      activeCycle = c.cycle;
     } else {
       lines.push(`X${x} Y${y}`);
     }
@@ -68,20 +235,17 @@ function appendDrillCycleLines(
   if (active) lines.push('G80');
 }
 
-/** Deterministic `.nc` G-code post-processor (`carvera-air`, `grbl`, `linuxcnc`, G54-G56, G81/G83). */
-export function generateCamGcode(input: GenerateGcodeInput): string {
-  const { setup, tool, operation, stock, segments, drillCycles } = input;
-  const lines = buildHeader(setup, tool, operation);
-  if (drillCycles && drillCycles.length > 0) {
-    appendDrillCycleLines(lines, drillCycles, stock.wcsOriginMm);
-    lines.push(`G0 Z${fmt(setup.safeZMm)}`, 'M5', 'M30', '%');
-    return `${lines.join('\n')}\n`;
-  }
+function appendSegmentLines(
+  lines: string[],
+  segments: readonly CamToolpathSegment[],
+  tool: CamTool,
+  origin: Vec3Mm,
+): void {
   let prevRate = -1;
   let lastEnd: Vec3Mm | null = null;
   for (const seg of segments) {
-    const start = wcsPt(seg.start, stock.wcsOriginMm);
-    const end = wcsPt(seg.end, stock.wcsOriginMm);
+    const start = wcsPt(seg.start, origin);
+    const end = wcsPt(seg.end, origin);
     if (
       !lastEnd ||
       Math.hypot(start.x - lastEnd.x, start.y - lastEnd.y, start.z - lastEnd.z) > 1e-4
@@ -91,13 +255,48 @@ export function generateCamGcode(input: GenerateGcodeInput): string {
     if (seg.kind === 'rapid') {
       lines.push(`G0 X${fmt(end.x)} Y${fmt(end.y)} Z${fmt(end.z)}`);
     } else {
-      const rate = Math.round(seg.kind === 'plunge' ? tool.plungeMmMin : tool.feedMmMin);
+      const rate = validateFeed(seg.kind === 'plunge' ? tool.plungeMmMin : tool.feedMmMin);
       const feedPart = rate !== prevRate ? ` F${String(rate)}` : '';
       prevRate = rate;
       lines.push(`G1 X${fmt(end.x)} Y${fmt(end.y)} Z${fmt(end.z)}${feedPart}`);
     }
     lastEnd = end;
   }
-  lines.push(`G0 Z${fmt(setup.safeZMm)}`, 'M5', 'M30', '%');
-  return `${lines.join('\n')}\n`;
+}
+
+/** Deterministic `.nc` G-code post-processor (`carvera-air`, `grbl`, `linuxcnc`) with safety sanitization. */
+export function generateCamGcode(input: GenerateGcodeInput): string {
+  if (input.units === 'in') {
+    throw new Error('G20 inch mode is not allowed; CAM post enforces millimetres (G21).');
+  }
+  const { setup, tool, operation, stock, segments, drillCycles, customBlocks } = input;
+  const rawLines = buildHeader(setup, tool, operation, stock, input.maxSpindleRpm);
+
+  if (customBlocks && customBlocks.length > 0) {
+    for (const block of customBlocks) {
+      for (const line of block.split(/\r?\n/)) {
+        if (line.trim().length > 0) rawLines.push(line);
+      }
+    }
+  }
+
+  if (drillCycles && drillCycles.length > 0) {
+    if (setup.machine === 'linuxcnc') {
+      appendLinuxCncDrillLines(rawLines, drillCycles, stock.wcsOriginMm);
+    } else {
+      for (const cycle of drillCycles) {
+        appendExpandedSingleDrill(rawLines, cycle, stock.wcsOriginMm, setup.safeZMm);
+      }
+    }
+  } else {
+    appendSegmentLines(rawLines, segments, tool, stock.wcsOriginMm);
+  }
+
+  rawLines.push(`G0 Z${fmt(setup.safeZMm)}`, 'M5', 'M30', '%');
+  const sanitized: string[] = [];
+  for (const line of rawLines) {
+    const clean = sanitizeLine(line);
+    if (clean !== null) sanitized.push(clean);
+  }
+  return `${sanitized.join('\n')}\n`;
 }

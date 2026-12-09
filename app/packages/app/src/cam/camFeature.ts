@@ -26,6 +26,7 @@ export type {
 export type { RoughingToolpathInput } from '../../../features/cam-mode/src/roughing';
 export type {
   CamDrillCycle,
+  CamDrillCycleKind,
   DrillingToolpathInput,
   DrillingToolpathResult,
 } from '../../../features/cam-mode/src/drilling';
@@ -34,9 +35,18 @@ export type {
   StockSimulationResult,
 } from '../../../features/cam-mode/src/stockSim';
 export {
+  CARVERA_AIR_MAX_RPM,
   generateCamGcode,
   type GenerateGcodeInput,
 } from '../../../features/cam-mode/src/gcodePost';
+export {
+  lintCamGcode,
+  type GcodeLintCode,
+  type GcodeLintIssue,
+  type GcodeLintOptions,
+  type GcodeLintResult,
+  type GcodeLintSeverity,
+} from '../../../features/cam-mode/src/gcodeLinter';
 export { CamSetupPanel } from '../../../features/cam-mode/src/CamSetupPanel';
 export { CamToolLibraryPanel } from '../../../features/cam-mode/src/CamToolLibraryPanel';
 export {

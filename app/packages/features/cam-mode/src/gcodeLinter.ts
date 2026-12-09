@@ -1,0 +1,210 @@
+import type { CamPostFlavor } from '@3da/core';
+
+export type GcodeLintSeverity = 'error' | 'warning';
+
+export type GcodeLintCode =
+  | 'G20_INCH_MODE'
+  | 'G28_1_FORBIDDEN'
+  | 'CANNED_CYCLE_UNSUPPORTED'
+  | 'NON_FINITE_NUMBER'
+  | 'INVALID_FEED'
+  | 'RPM_EXCEEDED'
+  | 'MISSING_G21'
+  | 'UNSUPPORTED_M6'
+  | 'OUT_OF_TRAVEL';
+
+export type GcodeLintIssue = {
+  readonly line: number;
+  readonly severity: GcodeLintSeverity;
+  readonly code: GcodeLintCode;
+  readonly message: string;
+};
+
+export type GcodeLintOptions = {
+  readonly dialect: CamPostFlavor;
+  readonly maxSpindleRpm?: number | undefined;
+  readonly travelLimitsMm?:
+    { readonly x: number; readonly y: number; readonly z: number } | undefined;
+};
+
+export type GcodeLintResult = {
+  readonly ok: boolean;
+  readonly issues: readonly GcodeLintIssue[];
+};
+
+const CANNED_CYCLE_RE = /\bG0*(?:73|8[0-9])\b/;
+
+function stripComments(rawLine: string): string {
+  const noParens = rawLine.replace(/\([^)]*\)/g, ' ');
+  const semiIdx = noParens.indexOf(';');
+  const trimmed = semiIdx >= 0 ? noParens.slice(0, semiIdx) : noParens;
+  return trimmed.trim().toUpperCase();
+}
+
+function parseWordNumbers(code: string, letter: string): number[] {
+  const re = new RegExp(`\\b${letter}(-?(?:\\d+\\.?\\d*|\\.\\d+))`, 'g');
+  const out: number[] = [];
+  let match = re.exec(code);
+  while (match) {
+    out.push(Number(match[1]));
+    match = re.exec(code);
+  }
+  return out;
+}
+
+type LintState = {
+  hasG21: boolean;
+  modalFeed: number | null;
+  modalMotion: number;
+};
+
+function checkLineTokens(
+  code: string,
+  lineNum: number,
+  opts: GcodeLintOptions,
+  maxRpm: number,
+  state: LintState,
+  issues: GcodeLintIssue[],
+): void {
+  if (/\b[A-Z]?-?(?:NAN|INFINITY)\b/.test(code)) {
+    issues.push({
+      line: lineNum,
+      severity: 'error',
+      code: 'NON_FINITE_NUMBER',
+      message: 'Non-finite number (NaN/Infinity) detected in G-code.',
+    });
+  }
+  if (/\bG0*20\b/.test(code)) {
+    issues.push({
+      line: lineNum,
+      severity: 'error',
+      code: 'G20_INCH_MODE',
+      message: 'G20 inch mode is forbidden; post enforces millimetres (G21).',
+    });
+  }
+  if (/\bG0*21\b/.test(code)) state.hasG21 = true;
+  if (/\bG28\.1\b/.test(code)) {
+    issues.push({
+      line: lineNum,
+      severity: 'error',
+      code: 'G28_1_FORBIDDEN',
+      message: 'G28.1 is forbidden on Carvera/GRBL posts.',
+    });
+  }
+  if ((opts.dialect === 'carvera-air' || opts.dialect === 'grbl') && CANNED_CYCLE_RE.test(code)) {
+    issues.push({
+      line: lineNum,
+      severity: 'error',
+      code: 'CANNED_CYCLE_UNSUPPORTED',
+      message: `Canned cycle is not supported on ${opts.dialect}; expand to G0/G1 moves.`,
+    });
+  }
+  if (opts.dialect === 'grbl' && /\bM0*6\b/.test(code)) {
+    issues.push({
+      line: lineNum,
+      severity: 'error',
+      code: 'UNSUPPORTED_M6',
+      message: 'M6 tool change is not supported on GRBL 1.1.',
+    });
+  }
+  for (const rpm of parseWordNumbers(code, 'S')) {
+    if (rpm > maxRpm) {
+      issues.push({
+        line: lineNum,
+        severity: 'error',
+        code: 'RPM_EXCEEDED',
+        message: `Spindle speed S${String(rpm)} exceeds max ${String(maxRpm)} RPM.`,
+      });
+    }
+  }
+  checkFeedAndMotion(code, lineNum, state, issues);
+  checkTravelLimits(code, lineNum, opts.travelLimitsMm, issues);
+}
+
+function checkFeedAndMotion(
+  code: string,
+  lineNum: number,
+  state: LintState,
+  issues: GcodeLintIssue[],
+): void {
+  const feeds = parseWordNumbers(code, 'F');
+  for (const f of feeds) {
+    if (!Number.isFinite(f) || f <= 0) {
+      issues.push({
+        line: lineNum,
+        severity: 'error',
+        code: 'INVALID_FEED',
+        message: `Feed rate F${String(f)} must be > 0.`,
+      });
+    } else {
+      state.modalFeed = f;
+    }
+  }
+  const gCodes = parseWordNumbers(code, 'G');
+  for (const g of gCodes) {
+    if (g === 0 || g === 1 || g === 2 || g === 3) state.modalMotion = g;
+  }
+  const hasAxisMove = /\b[XYZ]-?(?:\d+\.?\d*|\.\d+)/.test(code);
+  const isFeedMotion =
+    state.modalMotion === 1 || state.modalMotion === 2 || state.modalMotion === 3;
+  if (hasAxisMove && isFeedMotion && (state.modalFeed === null || state.modalFeed <= 0)) {
+    issues.push({
+      line: lineNum,
+      severity: 'error',
+      code: 'INVALID_FEED',
+      message: 'Cutting move executed without a valid positive feed rate.',
+    });
+  }
+}
+
+function checkTravelLimits(
+  code: string,
+  lineNum: number,
+  limits: GcodeLintOptions['travelLimitsMm'],
+  issues: GcodeLintIssue[],
+): void {
+  if (!limits) return;
+  const axes: Array<readonly ['X' | 'Y' | 'Z', number]> = [
+    ['X', limits.x],
+    ['Y', limits.y],
+    ['Z', limits.z],
+  ];
+  for (const [axis, maxAbs] of axes) {
+    for (const val of parseWordNumbers(code, axis)) {
+      if (Math.abs(val) > maxAbs + 1e-4) {
+        issues.push({
+          line: lineNum,
+          severity: 'warning',
+          code: 'OUT_OF_TRAVEL',
+          message: `Axis ${axis}${val.toFixed(3)} exceeds ±${String(maxAbs)} mm travel envelope.`,
+        });
+      }
+    }
+  }
+}
+
+/** Dry-run G-code safety linter checking mm-only, forbidden G28.1, canned cycles, feeds, RPM, and NaN. */
+export function lintCamGcode(gcode: string, options: GcodeLintOptions): GcodeLintResult {
+  const issues: GcodeLintIssue[] = [];
+  const maxRpm = options.maxSpindleRpm ?? (options.dialect === 'carvera-air' ? 13_000 : 30_000);
+  const state: LintState = { hasG21: false, modalFeed: null, modalMotion: 0 };
+  const lines = gcode.split(/\r?\n/);
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const code = stripComments(lines[i] ?? '');
+    if (!code || code === '%') continue;
+    checkLineTokens(code, i + 1, options, maxRpm, state, issues);
+  }
+
+  if (!state.hasG21) {
+    issues.push({
+      line: 1,
+      severity: 'error',
+      code: 'MISSING_G21',
+      message: 'Program is missing G21 (millimetres) modal header.',
+    });
+  }
+
+  const hasError = issues.some((issue) => issue.severity === 'error');
+  return { ok: !hasError, issues };
+}

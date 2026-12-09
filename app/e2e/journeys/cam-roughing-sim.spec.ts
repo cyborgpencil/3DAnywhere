@@ -93,13 +93,19 @@ test.describe('CAM Mode: 3D Roughing, Drilling, Multi-WCS Post & Stock Simulatio
     expect(statsText).toContain('Rapids: 0');
     await page.getByTestId('cam-sim-close').click();
 
-    // Generate G83 peck drilling cycle and confirm G83/G80 output.
+    // Generate peck drilling on GRBL and confirm canned G83/G80 cycles are expanded into G0/G1 moves.
     await page.getByTestId('rail-cam-drilling').click();
     await expect(page.getByTestId('cam-drilling-panel')).toBeVisible();
     await page.getByTestId('cam-drill-g83').click();
     await page.getByTestId('cam-drill-generate-btn').click();
     await expect(page.getByTestId('cam-drill-summary')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId('cam-nc-preview')).toContainText('G98 G83');
-    await expect(page.getByTestId('cam-nc-preview')).toContainText('G80');
+    const drillNc = (await page.getByTestId('cam-nc-preview').textContent()) ?? '';
+    expect(drillNc).toContain('G21 G90 G17 G94');
+    expect(drillNc).toContain('G0 ');
+    expect(drillNc).toContain('G1 ');
+    expect(drillNc).not.toContain('G83');
+    expect(drillNc).not.toContain('G80');
+    expect(drillNc).not.toContain('G20');
+    expect(drillNc).not.toContain('G28.1');
   });
 });

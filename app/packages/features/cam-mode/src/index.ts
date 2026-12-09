@@ -24,6 +24,7 @@ export {
   detectPartHoles,
   generateDrillingToolpath,
   type CamDrillCycle,
+  type CamDrillCycleKind,
   type CamDrillHole,
   type DrillingToolpathInput,
   type DrillingToolpathResult,
@@ -45,7 +46,15 @@ export {
   runCamRoughingComputeJob,
   runCamSimulateComputeJob,
 } from './camEngineJob';
-export { generateCamGcode, type GenerateGcodeInput } from './gcodePost';
+export { CARVERA_AIR_MAX_RPM, generateCamGcode, type GenerateGcodeInput } from './gcodePost';
+export {
+  lintCamGcode,
+  type GcodeLintCode,
+  type GcodeLintIssue,
+  type GcodeLintOptions,
+  type GcodeLintResult,
+  type GcodeLintSeverity,
+} from './gcodeLinter';
 export { CamSetupPanel } from './CamSetupPanel';
 export { CamToolLibraryPanel } from './CamToolLibraryPanel';
 export { CamFinishingPanel, type FinishingDraft } from './CamFinishingPanel';
