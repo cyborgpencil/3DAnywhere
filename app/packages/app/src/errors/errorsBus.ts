@@ -100,7 +100,11 @@ export function dismissSimulatedStorageFull(): void {
 
 export function setSimulatedError(
   kind: SimulatedErrorKind | 'clear',
-  options?: { readonly message?: string | undefined; readonly fileName?: string | undefined },
+  options?: {
+    readonly message?: string | undefined;
+    readonly fileName?: string | undefined;
+    readonly featureLabel?: string | undefined;
+  },
 ): void {
   if (kind === 'clear') {
     setState({
@@ -117,7 +121,7 @@ export function setSimulatedError(
   if (kind === 'rebuild') {
     setState({
       simulatedRebuildError: {
-        featureLabel: 'Extrude 1',
+        featureLabel: options?.featureLabel ?? 'Extrude 1',
         message: msg ?? 'The extruded profile self-intersects or is open.',
       },
       dismissedRebuildKey: null,

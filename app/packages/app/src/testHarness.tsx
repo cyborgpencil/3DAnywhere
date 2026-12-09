@@ -55,6 +55,7 @@ export type TestHarnessCommand =
       readonly kind: SimulatedErrorKind | 'clear';
       readonly message?: string | undefined;
       readonly fileName?: string | undefined;
+      readonly featureLabel?: string | undefined;
     };
 
 export type TestHarnessBridgeProps = {
@@ -104,7 +105,11 @@ function executeCommand(
       if (cmd.kind !== 'clear' && cmd.message) {
         getAppDiagnosticsLogger().log('error', cmd.kind, cmd.message);
       }
-      setSimulatedError(cmd.kind, { message: cmd.message, fileName: cmd.fileName });
+      setSimulatedError(cmd.kind, {
+        message: cmd.message,
+        fileName: cmd.fileName,
+        featureLabel: cmd.featureLabel,
+      });
       break;
   }
 }

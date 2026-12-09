@@ -35,6 +35,7 @@ export type AppErrorsOverlayProps = {
   readonly fileMenu: FileActionsMenuProps | undefined;
   readonly canvasContainerRef?: RefObject<HTMLDivElement | null> | undefined;
   readonly onOpenSnapshots: () => void;
+  readonly onEditFeature?: (() => void) | undefined;
 };
 
 function useGlobalErrorLogging(): void {
@@ -174,6 +175,7 @@ function renderOverlayModals(args: {
   readonly runtime: AppRuntime;
   readonly fileMenu: FileActionsMenuProps | undefined;
   readonly onOpenSnapshots: () => void;
+  readonly onEditFeature?: (() => void) | undefined;
   readonly ui: ReturnType<typeof getErrorsUiState>;
   readonly showRebuildBanner: boolean;
   readonly rawRebuildMessage: string | null;
@@ -186,7 +188,7 @@ function renderOverlayModals(args: {
   readonly screenshot: CanvasScreenshotResult | null;
   readonly statusMessage: string | null;
 }): ReactElement {
-  const { mod, runtime, fileMenu, onOpenSnapshots, ui } = args;
+  const { mod, runtime, fileMenu, onOpenSnapshots, onEditFeature, ui } = args;
   if (ui.diagnosticsOpen) {
     return renderDiagnosticsOverlay(mod, args.diagActions, args.screenshot, args.statusMessage);
   }
@@ -200,6 +202,7 @@ function renderOverlayModals(args: {
           dismissRebuildBanner(args.activeRebuildKey ?? '');
           void runtime.model.rebuild.rebuild();
         }}
+        onEditFeature={onEditFeature}
         onDiagnostics={openDiagnosticsModal}
         onDismiss={() => {
           dismissRebuildBanner(args.activeRebuildKey ?? '');
@@ -247,6 +250,7 @@ export function AppErrorsOverlay({
   fileMenu,
   canvasContainerRef,
   onOpenSnapshots,
+  onEditFeature,
 }: AppErrorsOverlayProps): ReactElement | null {
   const ui = useSyncExternalStore(subscribeErrorsUi, getErrorsUiState);
   const kernelStatus = useSyncExternalStore(
@@ -316,6 +320,7 @@ export function AppErrorsOverlay({
     runtime,
     fileMenu,
     onOpenSnapshots,
+    onEditFeature,
     ui,
     showRebuildBanner,
     rawRebuildMessage,

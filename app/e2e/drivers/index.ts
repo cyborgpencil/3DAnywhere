@@ -140,7 +140,11 @@ export type HarnessClient = {
   readonly startKernel: () => Promise<void>;
   readonly simulateError: (
     kind: 'rebuild' | 'kernel' | 'storage-full' | 'corrupt-file' | 'clear',
-    options?: { readonly message?: string; readonly fileName?: string },
+    options?: {
+      readonly message?: string;
+      readonly fileName?: string;
+      readonly featureLabel?: string;
+    },
   ) => Promise<void>;
   readonly readDocument: () => Promise<ProjectDocument>;
   readonly readHarnessState: () => Promise<HarnessSnapshot>;

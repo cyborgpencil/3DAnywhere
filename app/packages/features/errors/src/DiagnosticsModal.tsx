@@ -1,4 +1,4 @@
-import { useRef, type ReactElement, type RefObject } from 'react';
+import { useRef, useState, type ReactElement, type RefObject } from 'react';
 import { useDialogAutoFocus } from '@3da/ui';
 import type { CanvasScreenshotResult } from './captureCanvasScreenshot';
 import './errors.css';
@@ -29,47 +29,79 @@ function DiagnosticsHeader({
 }): ReactElement {
   return (
     <div className="diag-hd">
-      <div>
+      <div className="diag-hd__top">
         <h2 className="err-modal__title">Diagnostics</h2>
-        <p className="diag-privacy" data-testid="diagnostics-privacy">
-          Local only. Canvas pixels only — no menus or file names. Log strips local paths and
-          emails.
-        </p>
+        <span className="diag-hd__badge">Local log only · never uploaded</span>
+        <button
+          ref={closeRef}
+          type="button"
+          className="err-btn"
+          data-testid="diagnostics-close"
+          data-tooltip="Close Diagnostics (Esc)"
+          onClick={onClose}
+        >
+          Close
+        </button>
       </div>
-      <button
-        ref={closeRef}
-        type="button"
-        className="err-btn"
-        data-testid="diagnostics-close"
-        onClick={onClose}
-      >
-        Close
-      </button>
+      <p className="diag-privacy" data-testid="diagnostics-privacy">
+        Local only. Canvas pixels only — no menus or file names. Log strips local paths and emails.
+      </p>
     </div>
   );
 }
 
 function ScreenshotPreview({
   screenshot,
+  includeShot,
+  onToggleShot,
   onRefresh,
 }: {
   readonly screenshot: CanvasScreenshotResult | null;
+  readonly includeShot: boolean;
+  readonly onToggleShot: () => void;
   readonly onRefresh: () => void;
 }): ReactElement {
   return (
     <div className="diag-shot-box">
       <div className="diag-shot-hd">
-        <span>Canvas screenshot (3D view only)</span>
-        <button
-          type="button"
-          className="err-btn"
-          data-testid="diagnostics-refresh-shot"
-          onClick={onRefresh}
-        >
-          Refresh shot
-        </button>
+        <span>
+          Canvas-only screenshot{' '}
+          <strong className="diag-shot-state">({includeShot ? 'On' : 'Off'})</strong>
+        </span>
+        <div className="diag-shot-btns">
+          <button
+            type="button"
+            className="err-btn"
+            aria-pressed={includeShot}
+            data-testid="diagnostics-toggle-shot"
+            data-tooltip={
+              includeShot
+                ? 'Hide canvas-only screenshot preview'
+                : 'Capture and show canvas-only screenshot'
+            }
+            onClick={onToggleShot}
+          >
+            {includeShot ? 'Hide shot' : 'Include shot'}
+          </button>
+          <button
+            type="button"
+            className="err-btn"
+            disabled={!includeShot}
+            data-testid="diagnostics-refresh-shot"
+            data-tooltip={
+              includeShot ? 'Re-capture 3D canvas pixels' : 'Turn canvas-only screenshot On first'
+            }
+            onClick={onRefresh}
+          >
+            Refresh shot
+          </button>
+        </div>
       </div>
-      {screenshot ? (
+      {!includeShot ? (
+        <div className="diag-shot-empty" data-testid="diagnostics-screenshot-hidden">
+          Canvas-only screenshot omitted. Only scrubbed log text will be copied or downloaded.
+        </div>
+      ) : screenshot ? (
         <img
           src={screenshot.dataUrl}
           alt="3D canvas preview"
@@ -99,19 +131,12 @@ function DiagnosticsActions({
     <div className="err-modal__actions">
       <button
         type="button"
-        className="err-btn err-btn--primary"
-        data-testid="diagnostics-copy"
-        onClick={onCopyLog}
-      >
-        Copy log
-      </button>
-      <button
-        type="button"
         className="err-btn"
-        data-testid="diagnostics-download"
-        onClick={onDownloadLog}
+        data-testid="diagnostics-clear"
+        data-tooltip="Clear local diagnostics log"
+        onClick={onClearLog}
       >
-        Download
+        Clear
       </button>
       <button
         type="button"
@@ -120,7 +145,7 @@ function DiagnosticsActions({
         data-testid="diagnostics-share"
         data-tooltip={
           shareSupported
-            ? undefined
+            ? 'Share scrubbed diagnostics log via system share sheet'
             : 'System share sheet is unavailable in this browser; use Download or Copy.'
         }
         onClick={shareSupported ? onShareLog : undefined}
@@ -130,10 +155,20 @@ function DiagnosticsActions({
       <button
         type="button"
         className="err-btn"
-        data-testid="diagnostics-clear"
-        onClick={onClearLog}
+        data-testid="diagnostics-download"
+        data-tooltip="Download scrubbed diagnostics log"
+        onClick={onDownloadLog}
       >
-        Clear
+        Download
+      </button>
+      <button
+        type="button"
+        className="err-btn err-btn--primary"
+        data-testid="diagnostics-copy"
+        data-tooltip="Copy scrubbed diagnostics log to clipboard"
+        onClick={onCopyLog}
+      >
+        Copy log
       </button>
     </div>
   );
@@ -158,6 +193,7 @@ export function DiagnosticsModal({
 }: DiagnosticsModalProps): ReactElement | null {
   const dialogRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const [includeShot, setIncludeShot] = useState(true);
   useDialogAutoFocus(dialogRef, {
     active: visible,
     initialFocusRef: closeRef,
@@ -183,10 +219,22 @@ export function DiagnosticsModal({
         data-testid="diagnostics-modal"
       >
         <DiagnosticsHeader closeRef={closeRef} onClose={onClose} />
-        <ScreenshotPreview screenshot={screenshot} onRefresh={onRefreshScreenshot} />
+        <ScreenshotPreview
+          screenshot={screenshot}
+          includeShot={includeShot}
+          onToggleShot={() => {
+            const next = !includeShot;
+            setIncludeShot(next);
+            if (next) {
+              onRefreshScreenshot();
+            }
+          }}
+          onRefresh={onRefreshScreenshot}
+        />
         <div className="diag-log-hd">
           <span>
-            Recent events ({String(entryCount)} entries · {sizeKiB} / {String(maxKiB)} KiB)
+            OPFS ring buffer · {String(entryCount)} / 200 entries · {sizeKiB} / {String(maxKiB)} KiB
+            cap (scrubbed)
           </span>
           {statusMessage ? (
             <span className="diag-status" data-testid="diagnostics-status">

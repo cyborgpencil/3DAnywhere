@@ -10,6 +10,13 @@ import {
   runCmd02SearchDisabledScenario,
 } from './scenarios/commandSearch.ts';
 import {
+  runErr01RebuildFailedScenario,
+  runErr02KernelCrashScenario,
+  runErr03StorageFullScenario,
+  runErr04CorruptFileScenario,
+  runErr05DiagnosticsShareScenario,
+} from './scenarios/errors.ts';
+import {
   runDesktopExtras02Scenario,
   runDesktopExtras03Scenario,
   runFeatureAudit01Scenario,
@@ -293,6 +300,41 @@ export const FRAME_SCENARIOS: readonly FrameScenarioEntry[] = [
     htmlRelPath: 'command-search/mockups/cmd-02-search-results-disabled.html',
     is3d: true,
     run: runCmd02SearchDisabledScenario,
+  },
+  {
+    id: 'err-01-rebuild-failed',
+    aliases: ['err-01', 'errors/mockups/err-01-rebuild-failed.html'],
+    htmlRelPath: 'errors/mockups/err-01-rebuild-failed.html',
+    is3d: true,
+    run: runErr01RebuildFailedScenario,
+  },
+  {
+    id: 'err-02-kernel-crash',
+    aliases: ['err-02', 'errors/mockups/err-02-kernel-crash.html'],
+    htmlRelPath: 'errors/mockups/err-02-kernel-crash.html',
+    is3d: true,
+    run: runErr02KernelCrashScenario,
+  },
+  {
+    id: 'err-03-storage-full',
+    aliases: ['err-03', 'errors/mockups/err-03-storage-full.html'],
+    htmlRelPath: 'errors/mockups/err-03-storage-full.html',
+    is3d: true,
+    run: runErr03StorageFullScenario,
+  },
+  {
+    id: 'err-04-file-corrupt-and-import-rejected',
+    aliases: ['err-04', 'errors/mockups/err-04-file-corrupt-and-import-rejected.html'],
+    htmlRelPath: 'errors/mockups/err-04-file-corrupt-and-import-rejected.html',
+    is3d: true,
+    run: runErr04CorruptFileScenario,
+  },
+  {
+    id: 'err-05-diagnostics-share',
+    aliases: ['err-05', 'errors/mockups/err-05-diagnostics-share.html'],
+    htmlRelPath: 'errors/mockups/err-05-diagnostics-share.html',
+    is3d: true,
+    run: runErr05DiagnosticsShareScenario,
   },
 ];
 

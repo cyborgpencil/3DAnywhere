@@ -25,6 +25,8 @@ export function RebuildFailedBanner({
   if (!visible) {
     return null;
   }
+  const title = featureLabel ? `Rebuild failed on ${featureLabel}` : 'Rebuild failed';
+  const editLabel = featureLabel ? `Edit ${featureLabel}` : 'Edit feature';
   return (
     <section
       className="err-banner"
@@ -32,20 +34,24 @@ export function RebuildFailedBanner({
       aria-label="Rebuild failed"
       data-testid="rebuild-failed-banner"
     >
-      <div className="err-banner__head">
-        <strong className="err-banner__title">
-          Rebuild failed{featureLabel ? ` (${featureLabel})` : ''}
-        </strong>
-        <span className="err-banner__safe">Previous solid kept.</span>
+      <span className="err-banner__icon" aria-hidden="true">
+        ⚠
+      </span>
+      <div className="err-banner__text">
+        <div className="err-banner__head">
+          <strong className="err-banner__title">{title}</strong>
+          <span className="err-banner__safe">Previous solid kept.</span>
+        </div>
+        <p className="err-banner__msg" data-testid="rebuild-failed-message">
+          {message}
+        </p>
       </div>
-      <p className="err-banner__msg" data-testid="rebuild-failed-message">
-        {message}
-      </p>
       <div className="err-banner__actions">
         <button
           type="button"
-          className="err-btn err-btn--primary"
+          className="err-btn err-btn--warn"
           data-testid="rebuild-failed-retry"
+          data-tooltip="Re-run model rebuild"
           onClick={onRetry}
         >
           Retry
@@ -55,15 +61,17 @@ export function RebuildFailedBanner({
             type="button"
             className="err-btn"
             data-testid="rebuild-failed-edit"
+            data-tooltip="Open Features timeline to edit this feature"
             onClick={onEditFeature}
           >
-            Edit feature
+            {editLabel}
           </button>
         ) : null}
         <button
           type="button"
           className="err-btn"
           data-testid="rebuild-failed-diagnostics"
+          data-tooltip="Open local diagnostics log and canvas screenshot"
           onClick={onDiagnostics}
         >
           Diagnostics…
@@ -72,6 +80,7 @@ export function RebuildFailedBanner({
           type="button"
           className="err-btn"
           data-testid="rebuild-failed-dismiss"
+          data-tooltip="Dismiss rebuild warning"
           onClick={onDismiss}
         >
           Dismiss
@@ -104,49 +113,54 @@ function KernelCrashActions({
   return (
     <div className="err-modal__actions">
       <button
-        ref={retryRef}
         type="button"
-        className="err-btn err-btn--primary"
-        data-testid="kernel-crash-retry"
-        onClick={onRetry}
+        className="err-btn"
+        data-testid="kernel-crash-dismiss"
+        data-tooltip="Dismiss dialog (Esc)"
+        onClick={onDismiss}
       >
-        Retry
+        Dismiss
       </button>
-      {onExportProject ? (
-        <button
-          type="button"
-          className="err-btn"
-          data-testid="kernel-crash-export"
-          onClick={onExportProject}
-        >
-          Export .3da
-        </button>
-      ) : null}
+      <button
+        type="button"
+        className="err-btn"
+        data-testid="kernel-crash-diagnostics"
+        data-tooltip="Open local diagnostics log and canvas screenshot"
+        onClick={onDiagnostics}
+      >
+        Diagnostics…
+      </button>
       {onOpenSnapshots ? (
         <button
           type="button"
           className="err-btn"
           data-testid="kernel-crash-snapshot"
+          data-tooltip="Open recent snapshots in Settings"
           onClick={onOpenSnapshots}
         >
           Open a snapshot
         </button>
       ) : null}
+      {onExportProject ? (
+        <button
+          type="button"
+          className="err-btn"
+          data-testid="kernel-crash-export"
+          data-tooltip="Download a durable .3da backup"
+          onClick={onExportProject}
+        >
+          Export .3da
+        </button>
+      ) : null}
       <button
+        ref={retryRef}
         type="button"
-        className="err-btn"
-        data-testid="kernel-crash-diagnostics"
-        onClick={onDiagnostics}
+        className="err-btn err-btn--primary"
+        data-testid="kernel-crash-retry"
+        data-tooltip="Restart the 3D geometry worker"
+        onClick={onRetry}
       >
-        Diagnostics…
-      </button>
-      <button
-        type="button"
-        className="err-btn"
-        data-testid="kernel-crash-dismiss"
-        onClick={onDismiss}
-      >
-        Dismiss
+        Retry
       </button>
     </div>
   );
@@ -184,11 +198,20 @@ export function KernelCrashModal({
         aria-label="3D engine stopped"
         data-testid="kernel-crash-modal"
       >
-        <h2 className="err-modal__title">3D engine stopped</h2>
-        <p className="err-modal__body" data-testid="kernel-crash-message">
-          {message}
-        </p>
-        <p className="err-modal__safe">Your document and recent autosaves are safe.</p>
+        <div className="err-modal__hd">
+          <h2 className="err-modal__title err-modal__title--warn">⚠ 3D engine stopped</h2>
+          <span className="err-modal__tag">Document safe</span>
+        </div>
+        <div className="err-box err-box--err">
+          <p className="err-modal__body" data-testid="kernel-crash-message">
+            {message}
+          </p>
+        </div>
+        <div className="err-box err-box--safe">
+          <p className="err-modal__safe">
+            <strong>Your work is safe:</strong> Your document and recent autosaves are safe.
+          </p>
+        </div>
         <KernelCrashActions
           retryRef={retryRef}
           onRetry={onRetry}
@@ -197,6 +220,9 @@ export function KernelCrashModal({
           onDiagnostics={onDiagnostics}
           onDismiss={onDismiss}
         />
+        <div className="err-modal__foot">
+          <span>No raw error codes or stack traces on screen</span>
+        </div>
       </section>
     </div>
   );
@@ -224,18 +250,30 @@ function CorruptFileActions({
   return (
     <div className="err-modal__actions">
       <button
+        ref={closeRef}
         type="button"
-        className="err-btn err-btn--primary"
-        data-testid="corrupt-file-try-another"
-        onClick={onTryAnotherFile}
+        className="err-btn"
+        data-testid="corrupt-file-close"
+        data-tooltip="Close dialog (Esc)"
+        onClick={onClose}
       >
-        Try another file…
+        Close
+      </button>
+      <button
+        type="button"
+        className="err-btn"
+        data-testid="corrupt-file-diagnostics"
+        data-tooltip="Open local diagnostics log"
+        onClick={onDiagnostics}
+      >
+        Diagnostics…
       </button>
       {onOpenSnapshots ? (
         <button
           type="button"
           className="err-btn"
           data-testid="corrupt-file-snapshot"
+          data-tooltip="Restore an earlier snapshot"
           onClick={onOpenSnapshots}
         >
           Open a snapshot
@@ -243,20 +281,12 @@ function CorruptFileActions({
       ) : null}
       <button
         type="button"
-        className="err-btn"
-        data-testid="corrupt-file-diagnostics"
-        onClick={onDiagnostics}
+        className="err-btn err-btn--primary"
+        data-testid="corrupt-file-try-another"
+        data-tooltip="Choose another .3da or mesh file"
+        onClick={onTryAnotherFile}
       >
-        Diagnostics…
-      </button>
-      <button
-        ref={closeRef}
-        type="button"
-        className="err-btn"
-        data-testid="corrupt-file-close"
-        onClick={onClose}
-      >
-        Close
+        Try another file…
       </button>
     </div>
   );
@@ -294,14 +324,18 @@ export function CorruptFileModal({
         aria-label="Couldn't open file"
         data-testid="corrupt-file-modal"
       >
-        <h2 className="err-modal__title">Couldn&apos;t open file</h2>
-        <p className="err-modal__body">
-          <strong>{fileName}</strong> could not be read.
-        </p>
-        <p className="err-modal__reason" data-testid="corrupt-file-message">
-          {message}
-        </p>
-        <p className="err-modal__safe">Your current project was not changed.</p>
+        <div className="err-modal__hd">
+          <h2 className="err-modal__title err-modal__title--danger">Couldn&apos;t open file</h2>
+          <span className="err-modal__tag">{fileName}</span>
+        </div>
+        <div className="err-box err-box--err">
+          <p className="err-modal__reason" data-testid="corrupt-file-message">
+            {message}
+          </p>
+        </div>
+        <div className="err-box err-box--safe">
+          <p className="err-modal__safe">Your current project was not changed.</p>
+        </div>
         <CorruptFileActions
           closeRef={closeRef}
           onTryAnotherFile={onTryAnotherFile}

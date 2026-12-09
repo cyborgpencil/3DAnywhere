@@ -54,6 +54,9 @@ export function captureCanvasOnlyPng(root?: Element | null): CanvasScreenshotRes
     return null;
   }
   try {
+    if (typeof Event === 'function') {
+      canvas.dispatchEvent(new Event('3da:prepare-capture'));
+    }
     const dataUrl = canvas.toDataURL('image/png');
     if (!dataUrl.startsWith('data:image/png')) {
       return null;

@@ -214,7 +214,11 @@ function buildStorageFullProps(
     visible: launchStorageMessage !== null || simulatedStorageMessage !== null,
     message: launchStorageMessage ?? simulatedStorageMessage ?? '',
     onExportProject,
-    onManageSnapshots,
+    onManageSnapshots: () => {
+      runtime.launch.dismissStorageFull();
+      dismissSimulatedStorageFull();
+      onManageSnapshots();
+    },
     onDiagnostics: openDiagnosticsModal,
     onDismiss: () => {
       runtime.launch.dismissStorageFull();
@@ -241,6 +245,11 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
   const openSnapshotsMenu = (): void => {
     if (sketchUiProps.openMenu !== 'settings') {
       sketchUiProps.onToggleSettingsMenu();
+    }
+  };
+  const openFeaturesPanel = (): void => {
+    if (sketchUiProps.openMenu !== 'features') {
+      sketchUiProps.onToggleFeaturesPanel();
     }
   };
 
@@ -292,6 +301,7 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
             fileMenu={sketchUiProps.fileMenu}
             canvasContainerRef={canvasRef}
             onOpenSnapshots={openSnapshotsMenu}
+            onEditFeature={openFeaturesPanel}
           />
           {enableTestHarness ? <LazyTestHarnessBridge runtime={activeRuntime} /> : null}
         </>

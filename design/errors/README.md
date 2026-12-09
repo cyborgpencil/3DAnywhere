@@ -11,17 +11,17 @@ Covers failed rebuilds, kernel crash/timeout, browser storage full, corrupt file
 
 ## Frames
 
-| Frame | Shows | Status |
-| --- | --- | --- |
-| `err-01-rebuild-failed` | Failed feature on the Features timeline (`Fillet 1` in orange with cause), blocked dependent (`Hole 1`), last-good solid preserved on canvas, and top warning banner with `Retry`, `Edit Fillet 1`, and `Diagnostics…`. | built (`B5`) |
-| `err-02-kernel-crash` | Kernel crash or timeout modal: plain-words cause, green safe-state assurance (project + latest snapshot safe), and `Retry`, `Export .3da`, `Open a snapshot`, `Dismiss`. | built (`B5`) |
-| `err-03-storage-full` | Storage full modal: cause (autosave / snapshot write blocked while in-memory model stays intact), `Export .3da now` primary prompt, `Manage snapshots…`, and `Dismiss`. | built (`B5`) |
-| `err-04-file-corrupt-and-import-rejected` | Corrupt `.3da` recovery card (`Couldn't open file` with `Open a snapshot` / `Try another file…` / `Close`, leaving current project untouched) and refreshed `project-files-02` import-rejected toast (`Details`, `Dismiss`). | built (`B5`) |
-| `err-05-diagnostics-share` | Local-only Diagnostics modal: canvas-only screenshot preview (privacy-safe, no file names or paths), scrubbed OPFS ring-buffer log (`<= 200 entries / 64 KiB`), and `Copy log`, `Download`, `Share…`, `Close`. | built (`B5`) |
+| Frame                                     | Shows                                                                                                                                                                                                                                                         | Status                |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `err-01-rebuild-failed`                   | Failed feature on the Features timeline (`Fillet 1` in orange with cause), blocked dependent (`Hole 1`), last-good solid preserved on canvas, and top warning banner with `Retry`, `Edit Fillet 1`, `Diagnostics…`, and `Dismiss`.                            | built (frame-checked) |
+| `err-02-kernel-crash`                     | Kernel crash or timeout modal: plain-words cause, safe-state assurance, focus trap, and `Dismiss`, `Diagnostics…`, `Open a snapshot`, `Export .3da`, `Retry`.                                                                                                 | built (frame-checked) |
+| `err-03-storage-full`                     | Storage full recovery modal: cause (autosave / snapshot write blocked while in-memory model stays intact), focus trap, `Dismiss`, `Diagnostics…`, `Manage snapshots…`, and `Export .3da now`.                                                                 | built (frame-checked) |
+| `err-04-file-corrupt-and-import-rejected` | Corrupt `.3da` recovery card (`Close`, `Diagnostics…`, `Open a snapshot`, `Try another file…`, focus trap, leaving current project untouched) and refreshed `project-files-02` import-rejected toast.                                                         | built (frame-checked) |
+| `err-05-diagnostics-share`                | Local-only Diagnostics modal: canvas-only screenshot preview with On/Off toggle and `Refresh shot` (privacy-safe, no file names or paths), scrubbed OPFS ring-buffer log (`<= 200 entries / 64 KiB`), and `Clear`, `Share…`, `Download`, `Copy log`, `Close`. | built (frame-checked) |
 
-## Build alignment (`B5`, 2026-12-08)
+## Build alignment
 
-1. `@3da/io` provides `diagnosticsLog.ts` (scrubbed `200`-entry / `64 KiB` OPFS ring-buffer logger stripping Windows paths, POSIX home paths, `file:///` URIs, and emails), `@3da/features/errors` provides lazy-loaded `err-01..05` components (`RebuildFailedBanner`, `KernelCrashModal`, `StorageFullBanner` extensions, `CorruptFileModal`, `DiagnosticsModal`, and canvas-only `captureCanvasOnlyPng`), and `SettingsMenu` exposes `Diagnostics…`.
+1. `@3da/io` provides `diagnosticsLog.ts` (scrubbed `200`-entry / `64 KiB` OPFS ring-buffer logger stripping Windows paths, POSIX home paths, `file:///` URIs, and emails), `@3da/features/errors` provides lazy-loaded `err-01..05` components (`RebuildFailedBanner`, `KernelCrashModal`, `CorruptFileModal`, `DiagnosticsModal`, and canvas-only `captureCanvasOnlyPng` synced with `WorldViewCanvas` `'3da:prepare-capture'`), `@3da/ui` provides focus-trapped `StorageFullBanner` (`err-03`), `SettingsMenu` exposes `Diagnostics…`, and `e2e/frame-check` registers `err-01..05`.
 
 ## Resolved guesses (ER1 to ER5)
 

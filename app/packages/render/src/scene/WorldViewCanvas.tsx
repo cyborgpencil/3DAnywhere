@@ -178,9 +178,15 @@ export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
       const store = storeRef.current;
       if (store) store.renderer.render(store.scene, store.camera);
     };
+    const onPrepareCapture = (): void => {
+      const store = storeRef.current;
+      if (store) store.renderer.render(store.scene, store.camera);
+    };
     canvas.addEventListener('webglcontextrestored', onRestored);
+    canvas.addEventListener('3da:prepare-capture', onPrepareCapture);
     return () => {
       canvas.removeEventListener('webglcontextrestored', onRestored);
+      canvas.removeEventListener('3da:prepare-capture', onPrepareCapture);
       world.dispose();
       renderer.dispose();
       storeRef.current = null;

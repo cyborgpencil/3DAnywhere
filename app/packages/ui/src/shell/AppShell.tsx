@@ -101,6 +101,7 @@ export function AppShell({
         {canvasContent}
       </div>
       {children}
+      {storageFullBanner ? <StorageFullBanner {...storageFullBanner} /> : null}
       {tooltip.text && tooltip.pos ? (
         <DesktopTooltip
           tipRef={tooltip.tipRef}
@@ -110,7 +111,6 @@ export function AppShell({
         />
       ) : null}
       <div className="shell-prompts">
-        {storageFullBanner ? <StorageFullBanner {...storageFullBanner} /> : null}
         {recoveryPrompt ? <RecoveryPrompt {...recoveryPrompt} /> : null}
         {updatePrompt ? <UpdatePrompt {...updatePrompt} /> : null}
       </div>
