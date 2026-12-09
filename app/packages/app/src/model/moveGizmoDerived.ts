@@ -14,6 +14,7 @@ import type { MoveGizmoSessionDeps } from './useMoveGizmoSession';
 
 export type MoveDerivedInput = {
   readonly open: boolean;
+  readonly editingFeatureId?: string | null | undefined;
   readonly pivotMm: Vec3Mm | null;
   readonly targetHandleIds: readonly string[];
   readonly deltaMm: Vec3Mm;
@@ -54,7 +55,7 @@ export function useMoveDerivedView(
           deltaMm: st.deltaMm,
           rotationDeg: st.rotationDeg,
           zLocked: st.zLocked,
-          movingHandleIds: st.targetHandleIds,
+          movingHandleIds: st.editingFeatureId ? [] : st.targetHandleIds,
           hoveredHandle:
             st.hoveredHandle ??
             (st.activeHandle === null && hasNonZero ? st.lastActiveHandle : null),
@@ -110,10 +111,12 @@ export function usePublishMoveGizmoPreview(
   deltaMm: Vec3Mm,
   rotationDeg: Vec3,
   pivotMm: Vec3Mm | null,
+  editingFeatureId: string | null = null,
 ): void {
   const publishedRef = useRef(false);
   const hasTransform =
-    Math.hypot(deltaMm.x, deltaMm.y, deltaMm.z) > 1e-6 || !isZeroVec3Deg(rotationDeg);
+    editingFeatureId === null &&
+    (Math.hypot(deltaMm.x, deltaMm.y, deltaMm.z) > 1e-6 || !isZeroVec3Deg(rotationDeg));
   const movingSolids = useMemo(
     () =>
       open && hasTransform

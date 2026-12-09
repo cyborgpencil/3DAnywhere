@@ -8,6 +8,7 @@ import {
   createDocumentStore,
   createSketchCommand,
   findBasePlaneId,
+  getComponentNode,
   setNodeLockedCommand,
   type DocumentStore,
   type IdGenerator,
@@ -16,11 +17,14 @@ import {
   type ProjectDocument,
   type SketchNode,
 } from '@3da/core';
+import { createFakeKernel, type KernelProfile2D } from '@3da/kernel';
 import { initPlanegcsSolver, type PlanegcsSketchSolver } from '@3da/sketch';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { rebuildSignature } from '../../../app/src/model/rebuildSignature';
 import {
   EMPTY_MOVE_SELECTION,
   applyMoveDelta,
+  applyMoveEdit,
   describeMoveSelection,
   planEntityMove,
   planPlaneMove,
@@ -492,5 +496,160 @@ describe('applyMoveDelta as one undoable timeline command', () => {
     expect(prev).toMatchObject({ ok: false, reason: 'blocked', sketchId: 'sk' });
     if (prev.ok) throw new Error('expected blocked');
     expect(prev.blockerIds.length).toBeGreaterThan(0);
+  });
+});
+
+describe('applyMoveEdit reopens and updates existing Move features in place', () => {
+  it('updates solid Move delta and rotation in 1 undo step, skips no-ops, rejects zero/locked, and rebuilds deterministically', async () => {
+    const { store, env, xyId } = seed();
+    addRect(store, 'sk', xyId, 'Sketch 1');
+    addExtrude(store, 'sk', 'ex-1');
+    const created = applyMoveDelta(sel({ solids: ['ex-1'] }), { x: 20, y: 0, z: 0 }, env);
+    expect(created.ok).toBe(true);
+    if (!created.ok) throw new Error('expected move');
+    const moveId = created.featureIds[0] ?? '';
+    const beforeEdit = store.getDocument();
+    const depthBefore = store.getHistorySnapshot().undoDepth;
+
+    // No-op edit writes 0 undo entries.
+    const noop = applyMoveEdit(moveId, { x: 20, y: 0, z: 0 }, env);
+    expect(noop.ok).toBe(true);
+    expect(store.getHistorySnapshot().undoDepth).toBe(depthBefore);
+
+    // Zero delta + zero rotation is rejected without mutating the document.
+    expect(applyMoveEdit(moveId, { x: 0, y: 0, z: 0 }, env)).toMatchObject({
+      ok: false,
+      reason: 'rejected',
+    });
+    expect(store.getDocument()).toBe(beforeEdit);
+
+    // Edit delta + rotation in place (1 undo step) and verify rebuildSignature + FakeKernel downstream Split.
+    const sig1 = rebuildSignature(beforeEdit);
+    const updated = applyMoveEdit(moveId, { x: 15, y: 0, z: 5 }, env, {
+      rotationDeg: { x: 0, y: 0, z: 15 },
+    });
+    expect(updated.ok).toBe(true);
+    expect(store.getHistorySnapshot().undoDepth).toBe(depthBefore + 1);
+    const afterUpdate = store.getDocument();
+    expect(moveRows(afterUpdate)).toHaveLength(1);
+    expect(moveRows(afterUpdate)[0]).toMatchObject({
+      id: moveId,
+      deltaMm: { x: 15, y: 0, z: 5 },
+      rotationDeg: { x: 0, y: 0, z: 15 },
+    });
+    const sig2 = rebuildSignature(afterUpdate);
+    expect(sig2).not.toBe(sig1);
+
+    // Rotation-only edit also changes rebuildSignature.
+    expect(
+      applyMoveEdit(moveId, { x: 15, y: 0, z: 5 }, env, {
+        rotationDeg: { x: 0, y: 0, z: 30 },
+      }).ok,
+    ).toBe(true);
+    expect(rebuildSignature(store.getDocument())).not.toBe(sig2);
+
+    // Undo back to original Move 1, then redo back.
+    expect(store.undo()).toBe('document');
+    expect(store.undo()).toBe('document');
+    expect(store.getDocument()).toEqual(beforeEdit);
+    expect(store.redo()).toBe('document');
+    expect(moveRows(store.getDocument())[0]?.deltaMm).toEqual({ x: 15, y: 0, z: 5 });
+
+    // Locked body refuses edit.
+    store.dispatch(setNodeLockedCommand('body-ex-1', true));
+    expect(applyMoveEdit(moveId, { x: 5, y: 0, z: 0 }, env)).toMatchObject({
+      ok: false,
+      reason: 'locked',
+    });
+
+    // Deterministic FakeKernel rebuild across Extrude -> Move -> Split after editing Move.
+    const kernel = createFakeKernel();
+    const profiles: Record<string, KernelProfile2D> = {
+      sk: {
+        id: 'sk',
+        closed: true,
+        boundsMm: { minX: 0, minY: 0, maxX: 30, maxY: 20 },
+        loopsMm: [
+          {
+            pointsMm: [
+              { x: 0, y: 0 },
+              { x: 30, y: 0 },
+              { x: 30, y: 20 },
+              { x: 0, y: 20 },
+            ],
+          },
+        ],
+      },
+    };
+    const comp = getComponentNode(afterUpdate, afterUpdate.activeComponentId);
+    const features = [
+      ...(comp?.features ?? []),
+      {
+        id: 'sp-down',
+        name: 'Split 1',
+        suppressed: false,
+        kind: 'split' as const,
+        bodyId: 'ex-1',
+        tool: { kind: 'plane' as const, plane: 'YZ' as const, offsetMm: 25 },
+        keep: 'both' as const,
+      },
+    ];
+    const rebuilt = await kernel.rebuild({ profiles, features });
+    expect(rebuilt.status).toBe('ok');
+    expect(rebuilt.shapes).toHaveLength(2);
+  });
+
+  it('updates plane, sketch, and entity Move features in place and reverses cleanly on undo', () => {
+    const { store, env, xyId } = seed();
+    addRect(store, 'sk', xyId, 'Sketch 1');
+    store.dispatch(
+      addNodeCommand({
+        id: 'pl-1',
+        kind: 'plane',
+        name: 'Plane 1',
+        parentId: store.getDocument().activeComponentId,
+        visible: true,
+        locked: false,
+        originMm: { x: 0, y: 0, z: 5 },
+        normal: { x: 0, y: 0, z: 1 },
+        xAxis: { x: 1, y: 0, z: 0 },
+        source: { kind: 'offset', referencePlaneId: xyId, offsetMm: 5 },
+      }),
+    );
+
+    const planeRes = applyMoveDelta(sel({ planes: ['pl-1'] }), { x: 0, y: 0, z: 4 }, env);
+    const sketchRes = applyMoveDelta(sel({ sketches: ['sk'] }), { x: 10, y: 0, z: 0 }, env);
+    const entRes = applyMoveDelta(
+      sel({ entities: { sketchId: 'sk', entityIds: ['p0'] } }),
+      { x: 3, y: 2, z: 0 },
+      env,
+    );
+    if (!planeRes.ok || !sketchRes.ok || !entRes.ok) throw new Error('expected setup moves');
+    const planeMv = planeRes.featureIds[0] ?? '';
+    const sketchMv = sketchRes.featureIds[0] ?? '';
+    const entMv = entRes.featureIds[0] ?? '';
+    const beforeEdits = store.getDocument();
+
+    expect(applyMoveEdit(planeMv, { x: 2, y: 0, z: 10 }, env).ok).toBe(true);
+    expect(planeOf(store.getDocument(), 'pl-1').originMm).toEqual({ x: 2, y: 0, z: 15 });
+
+    expect(applyMoveEdit(sketchMv, { x: 14, y: 5, z: 0 }, env, { unlockPlane: true }).ok).toBe(
+      true,
+    );
+    const skPlane = planeOf(store.getDocument(), sketchOf(store.getDocument(), 'sk').planeId);
+    expect(skPlane.originMm).toEqual({ x: 14, y: 5, z: 0 });
+
+    expect(applyMoveEdit(entMv, { x: 7, y: -1, z: 99 }, env).ok).toBe(true);
+    expect(pointOf(store.getDocument(), 'sk', 'p0')).toEqual({ x: 7, y: -1 });
+    expect(moveRows(store.getDocument()).find((m) => m.id === entMv)?.deltaMm).toEqual({
+      x: 7,
+      y: -1,
+      z: 0,
+    });
+
+    expect(store.undo()).toBe('document');
+    expect(store.undo()).toBe('document');
+    expect(store.undo()).toBe('document');
+    expect(store.getDocument()).toEqual(beforeEdits);
   });
 });

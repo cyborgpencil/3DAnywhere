@@ -54,9 +54,36 @@ function resolveDerivedPlane(
     return fixedResult(stored, 'Fixed placement · face not found · not linked');
   }
   if (src.kind === 'offset') {
+    const offsetFrame = computeOffsetPlaneFrame(baseResolved.frame, src.offsetMm);
+    // Preserve any in-plane tangent translation stored on node.originMm (e.g. whole-sketch Move).
+    if (!src.face) {
+      const dx = stored.origin.x - offsetFrame.origin.x;
+      const dy = stored.origin.y - offsetFrame.origin.y;
+      const dz = stored.origin.z - offsetFrame.origin.z;
+      const n = offsetFrame.normal;
+      const dn = dx * n.x + dy * n.y + dz * n.z;
+      const tx = dx - dn * n.x;
+      const ty = dy - dn * n.y;
+      const tz = dz - dn * n.z;
+      if (Math.hypot(tx, ty, tz) > 1e-6) {
+        return {
+          ok: true,
+          frame: {
+            ...offsetFrame,
+            origin: {
+              x: offsetFrame.origin.x + tx,
+              y: offsetFrame.origin.y + ty,
+              z: offsetFrame.origin.z + tz,
+            },
+          },
+          fixedPlacement: false,
+          warningMessage: null,
+        };
+      }
+    }
     return {
       ok: true,
-      frame: computeOffsetPlaneFrame(baseResolved.frame, src.offsetMm),
+      frame: offsetFrame,
       fixedPlacement: false,
       warningMessage: null,
     };

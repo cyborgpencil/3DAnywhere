@@ -151,14 +151,165 @@ export function applySplitDraft(
   return ok ? { featureId, bodyNodeIds, resultIds } : null;
 }
 
-/** Updates the splitting tool and offset of an existing Split in one undoable step; body and Keep stay fixed. */
+function featureDisplayName(doc: ProjectDocument, featureId: NodeId): string | null {
+  for (const node of Object.values(doc.nodes)) {
+    if (node.kind !== 'component') continue;
+    const found = node.features.find((f) => f.id === featureId);
+    if (found) return found.name;
+  }
+  return null;
+}
+
+function createFallbackIdGen(doc: ProjectDocument, prefix: string): IdGenerator {
+  let seq = 0;
+  return () => {
+    let candidate = `${prefix}-${String(++seq)}`;
+    while (doc.nodes[candidate] !== undefined) {
+      candidate = `${prefix}-${String(++seq)}`;
+    }
+    return candidate;
+  };
+}
+
+function syncSplitKeepBodies(args: {
+  readonly doc: ProjectDocument;
+  readonly featureId: NodeId;
+  readonly keep: SplitKeep;
+  readonly existingA: BodyNode | null;
+  readonly existingB: BodyNode | null;
+  readonly storedBodyId: NodeId;
+  readonly allocId: IdGenerator;
+}): Command[] {
+  const { doc, featureId, keep, existingA, existingB, storedBodyId, allocId } = args;
+  const commands: Command[] = [];
+  const rawName = existingA?.name ?? existingB?.name.replace(/ \(2\)$/, '');
+  const baseName = rawName ?? featureDisplayName(doc, storedBodyId) ?? 'Body 1';
+  const parentId = existingA?.parentId ?? existingB?.parentId ?? doc.activeComponentId;
+  const visible = existingA?.visible ?? existingB?.visible ?? true;
+  if (existingA) commands.push(removeNodeCommand(existingA.id));
+  if (existingB) commands.push(removeNodeCommand(existingB.id));
+  splitResultBodyIds(featureId, keep).forEach((sourceFeatureId, idx) => {
+    const bodyName = idx === 1 && keep === 'both' ? `${baseName} (2)` : baseName;
+    commands.push(
+      addNodeCommand({
+        id: allocId(),
+        kind: 'body',
+        name: bodyName,
+        parentId,
+        visible,
+        locked: false,
+        sourceFeatureId,
+      }),
+    );
+  });
+  return commands;
+}
+
+function rebindSplitBodyNodes(args: {
+  readonly doc: ProjectDocument;
+  readonly featureId: NodeId;
+  readonly prevBodyId: NodeId;
+  readonly nextBodyId: NodeId;
+  readonly keep: SplitKeep;
+  readonly existingA: BodyNode | null;
+  readonly existingB: BodyNode | null;
+  readonly allocId: IdGenerator;
+}): Command[] {
+  const { doc, featureId, prevBodyId, nextBodyId, keep, existingA, existingB, allocId } = args;
+  const commands: Command[] = [];
+  if (findBodyBySourceFeature(doc, prevBodyId) === null) {
+    const oldRaw = existingA?.name ?? existingB?.name.replace(/ \(2\)$/, '');
+    const oldName = oldRaw ?? featureDisplayName(doc, prevBodyId) ?? 'Body 1';
+    commands.push(
+      addNodeCommand({
+        id: allocId(),
+        kind: 'body',
+        name: oldName,
+        parentId: existingA?.parentId ?? existingB?.parentId ?? doc.activeComponentId,
+        visible: existingA?.visible ?? existingB?.visible ?? true,
+        locked: false,
+        sourceFeatureId: prevBodyId,
+      }),
+    );
+  }
+  const newTarget = findBodyBySourceFeature(doc, nextBodyId);
+  const newBaseName = newTarget?.name ?? featureDisplayName(doc, nextBodyId) ?? 'Body 1';
+  const newParentId = newTarget?.parentId ?? doc.activeComponentId;
+  const newVisible = newTarget?.visible ?? true;
+  if (newTarget) commands.push(removeNodeCommand(newTarget.id));
+  if (existingA) commands.push(removeNodeCommand(existingA.id));
+  if (existingB) commands.push(removeNodeCommand(existingB.id));
+  splitResultBodyIds(featureId, keep).forEach((sourceFeatureId, idx) => {
+    const bodyName = idx === 1 && keep === 'both' ? `${newBaseName} (2)` : newBaseName;
+    commands.push(
+      addNodeCommand({
+        id: allocId(),
+        kind: 'body',
+        name: bodyName,
+        parentId: newParentId,
+        visible: newVisible,
+        locked: false,
+        sourceFeatureId,
+      }),
+    );
+  });
+  return commands;
+}
+
+/** Updates target body, splitting tool, offset, and Keep of an existing Split in one undoable step. */
 export function applySplitEdit(
   store: DocumentStore,
   featureId: NodeId,
   draft: SplitDraft,
+  nextId?: IdGenerator,
 ): boolean {
   const tool = buildSplitToolFromDraft(draft);
-  if (!tool) return false;
+  if (!draft.bodyId || !tool) return false;
   const doc = store.getDocument();
-  return store.dispatch(updateSplitFeatureCommand(doc.activeComponentId, featureId, { tool }));
+  const comp = doc.nodes[doc.activeComponentId];
+  const stored =
+    comp?.kind === 'component'
+      ? comp.features.find((f): f is SplitFeature => f.id === featureId && f.kind === 'split')
+      : undefined;
+  if (!stored) return false;
+  const allocId = nextId ?? createFallbackIdGen(doc, `split-body-${featureId}`);
+  const commands: Command[] = [
+    updateSplitFeatureCommand(doc.activeComponentId, featureId, {
+      bodyId: draft.bodyId,
+      tool,
+      keep: draft.keep,
+    }),
+  ];
+  if (tool.kind === 'sketch' && doc.nodes[tool.sketchId]?.visible) {
+    commands.push(setNodeVisibilityCommand(tool.sketchId, false));
+  }
+  const existingA = findBodyBySourceFeature(doc, `${featureId}.A`);
+  const existingB = findBodyBySourceFeature(doc, `${featureId}.B`);
+  if (draft.bodyId !== stored.bodyId) {
+    commands.push(
+      ...rebindSplitBodyNodes({
+        doc,
+        featureId,
+        prevBodyId: stored.bodyId,
+        nextBodyId: draft.bodyId,
+        keep: draft.keep,
+        existingA,
+        existingB,
+        allocId,
+      }),
+    );
+  } else if (draft.keep !== stored.keep) {
+    commands.push(
+      ...syncSplitKeepBodies({
+        doc,
+        featureId,
+        keep: draft.keep,
+        existingA,
+        existingB,
+        storedBodyId: stored.bodyId,
+        allocId,
+      }),
+    );
+  }
+  return store.dispatchBatch(`Update ${stored.name}`, commands);
 }

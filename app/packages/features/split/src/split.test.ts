@@ -452,4 +452,104 @@ describe('Split body feature', () => {
     expect(typeof real.applySplitDraft).toBe('function');
     expect(typeof real.SplitPanel).toBe('function');
   });
+
+  it('unlocks Keep and target Body on Split edit with Outliner BodyNode sync, 1 undo step, and downstream OCCT rebuild', async () => {
+    const { store, componentId, nextId } = seedBoxDoc();
+    store.dispatchBatch('Add second body', [
+      addFeatureCommand(componentId, {
+        id: 'ex-2',
+        name: 'Extrude 2',
+        suppressed: false,
+        kind: 'extrude',
+        sketchId: 'sk-box',
+        profileId: null,
+        distanceMm: 20,
+        direction: 'positive',
+      }),
+      addNodeCommand({
+        id: 'body-2',
+        kind: 'body',
+        name: 'Extrude 2',
+        parentId: componentId,
+        visible: true,
+        locked: false,
+        sourceFeatureId: 'ex-2',
+      }),
+    ]);
+    const initialDraft = defaultSplitDraft('ex-1', 'YZ', 10, 'both');
+    const applied = applySplitDraft(store, initialDraft, nextId);
+    const featureId = applied?.featureId ?? '';
+    const afterSplit = store.getDocument();
+
+    // Switch Keep both -> a -> b -> both in 1 undo step each, syncing BodyNodes cleanly.
+    const d1 = store.getHistorySnapshot().undoDepth;
+    expect(applySplitEdit(store, featureId, { ...initialDraft, keep: 'a' }, nextId)).toBe(true);
+    expect(store.getHistorySnapshot().undoDepth).toBe(d1 + 1);
+    expect(bodiesIn(store.getDocument()).map((b) => b.sourceFeatureId)).toEqual([
+      'ex-2',
+      `${featureId}.A`,
+    ]);
+    expect(applySplitEdit(store, featureId, { ...initialDraft, keep: 'b' }, nextId)).toBe(true);
+    expect(bodiesIn(store.getDocument()).map((b) => b.sourceFeatureId)).toEqual([
+      'ex-2',
+      `${featureId}.B`,
+    ]);
+    expect(applySplitEdit(store, featureId, { ...initialDraft, keep: 'both' }, nextId)).toBe(true);
+    expect(bodiesIn(store.getDocument()).map((b) => b.sourceFeatureId)).toEqual([
+      'ex-2',
+      `${featureId}.A`,
+      `${featureId}.B`,
+    ]);
+
+    // Undo back to initial split state.
+    expect(store.undo()).toBe('document');
+    expect(store.undo()).toBe('document');
+    expect(store.undo()).toBe('document');
+    expect(store.getDocument()).toEqual(afterSplit);
+
+    // Switch target Body from ex-1 to ex-2 and Keep to 'a' in 1 undo step.
+    expect(
+      applySplitEdit(store, featureId, { ...initialDraft, bodyId: 'ex-2', keep: 'a' }, nextId),
+    ).toBe(true);
+    const switched = store.getDocument();
+    const spRow = getComponentNode(switched, componentId)?.features.find(
+      (f): f is SplitFeature => f.id === featureId,
+    );
+    expect(spRow?.bodyId).toBe('ex-2');
+    expect(spRow?.keep).toBe('a');
+    expect(bodiesIn(switched).map((b) => [b.name, b.sourceFeatureId])).toEqual([
+      ['Extrude 1', 'ex-1'],
+      ['Extrude 2', `${featureId}.A`],
+    ]);
+    expect(store.undo()).toBe('document');
+    expect(store.getDocument()).toEqual(afterSplit);
+    expect(store.redo()).toBe('document');
+    expect(store.getDocument()).toEqual(switched);
+
+    // Real OCCT WASM rebuild after switching Body + Keep with a downstream Move on split output.
+    setOC(await initOpenCascade());
+    const session = createSolidSession();
+    const compFeatures = getComponentNode(switched, componentId)?.features ?? [];
+    const rebuilt = runRebuild(session, {
+      profiles: { 'sk-box': makeBoxProfile('sk-box') },
+      features: [
+        ...compFeatures,
+        {
+          id: 'mv-after-split',
+          name: 'Move 1',
+          suppressed: false,
+          kind: 'move',
+          targetKind: 'solid',
+          targetIds: [`${featureId}.A`],
+          deltaMm: { x: 50, y: 0, z: 0 },
+        },
+      ],
+    });
+    expect(rebuilt.status).toBe('ok');
+    expect(rebuilt.shapes).toHaveLength(2);
+    const movedPiece = rebuilt.shapes.find((s) => s.featureId === `${featureId}.A`);
+    expect(movedPiece?.boundingBoxMm.min.x).toBeCloseTo(60, 1);
+    expect(movedPiece?.volumeMm3).toBeCloseTo(8000, 1);
+    disposeSolidSession(session);
+  }, 30_000);
 });

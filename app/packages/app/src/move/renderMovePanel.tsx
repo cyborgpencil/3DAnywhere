@@ -11,6 +11,7 @@ export type MovePanelData = {
   readonly rotationEnabled?: boolean | undefined;
   readonly planeUnlock?: { readonly unlocked: boolean; readonly onToggle: () => void } | undefined;
   readonly targetName: string;
+  readonly editingName?: string | undefined;
   readonly canApply: boolean;
   readonly units: UnitSettings;
 };
@@ -48,6 +49,7 @@ export function renderMovePanel(
       displayUnit={units.displayUnit}
       displayPrecision={units.precision}
       targetName={data.targetName}
+      editingName={data.editingName}
       editingFieldKey={editing ? padState.fieldKey : null}
       editingBuffer={editing ? padState.buffer : ''}
       canApply={data.canApply && !isInvalid(padState)}

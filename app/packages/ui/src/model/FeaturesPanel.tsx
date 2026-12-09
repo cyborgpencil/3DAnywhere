@@ -77,6 +77,7 @@ export function FeaturesPanel(props: FeaturesPanelProps): ReactElement {
             features={props.features}
             rollback={props.rollback}
             selectedFeatureId={props.selectedFeatureId}
+            editingFeatureId={props.editingFeatureId}
             featureStatuses={props.featureStatuses}
             onSelect={props.onSelect}
             onEdit={props.onEdit}

@@ -13,6 +13,7 @@ export type TimelineStripProps = {
   readonly features: readonly Feature[];
   readonly rollback: RollbackTarget;
   readonly selectedFeatureId: string | null;
+  readonly editingFeatureId?: string | null | undefined;
   readonly featureStatuses?: Readonly<Record<string, TimelineFeatureStatus>> | undefined;
   readonly onSelect: (featureId: string) => void;
   readonly onEdit: (featureId: string) => void;
@@ -37,10 +38,17 @@ function isRolled(
   return end >= 0 && index > end;
 }
 
-function itemClass(feature: Feature, selected: boolean, rolled: boolean, failed: boolean): string {
+function itemClass(
+  feature: Feature,
+  selected: boolean,
+  editing: boolean,
+  rolled: boolean,
+  failed: boolean,
+): string {
   return [
     'timeline-item',
     selected ? 'timeline-item--selected' : '',
+    editing ? 'timeline-item--editing' : '',
     feature.suppressed ? 'timeline-item--suppressed' : '',
     rolled ? 'timeline-item--rolled' : '',
     failed ? 'timeline-item--failed' : '',
@@ -95,15 +103,13 @@ function TimelineActions(props: {
           }}
         />
       ) : null}
-      {feature.kind === 'move' ? null : (
-        <ActionButton
-          testId={`timeline-edit-${feature.id}`}
-          label="Edit"
-          onAction={() => {
-            props.onEdit(feature.id);
-          }}
-        />
-      )}
+      <ActionButton
+        testId={`timeline-edit-${feature.id}`}
+        label="Edit"
+        onAction={() => {
+          props.onEdit(feature.id);
+        }}
+      />
       <ActionButton
         testId={`timeline-suppress-${feature.id}`}
         label={feature.suppressed ? 'Unhide' : 'Suppress'}
@@ -143,26 +149,23 @@ function renderTimelineRow(feature: Feature, props: TimelineStripProps): ReactEl
     featStatus && (featStatus.status === 'warning' || featStatus.status === 'failed')
       ? featStatus
       : null;
-  const editable = feature.kind !== 'move';
+  const editing = props.editingFeatureId === feature.id;
   return (
     <div
       key={feature.id}
       className={itemClass(
         feature,
         props.selectedFeatureId === feature.id,
+        editing,
         isRolled(feature.id, props.features, props.rollback),
         failed,
       )}
       data-status={featStatus?.status ?? 'ok'}
       data-tooltip={failed ? featStatus.message : undefined}
       data-testid={`timeline-item-${feature.id}`}
-      onDoubleClick={
-        editable
-          ? () => {
-              props.onEdit(feature.id);
-            }
-          : undefined
-      }
+      onDoubleClick={() => {
+        props.onEdit(feature.id);
+      }}
     >
       <button
         type="button"
@@ -175,6 +178,14 @@ function renderTimelineRow(feature: Feature, props: TimelineStripProps): ReactEl
       >
         {feature.kind === 'boolean' ? <UiIcon name="boolean" size={13} /> : null}
         <span className="timeline-item__label">{feature.name}</span>
+        {editing ? (
+          <span
+            className="timeline-item__editing-badge"
+            data-testid={`timeline-editing-${feature.id}`}
+          >
+            Editing
+          </span>
+        ) : null}
         {statusTone ? (
           <span
             className="timeline-item__status"

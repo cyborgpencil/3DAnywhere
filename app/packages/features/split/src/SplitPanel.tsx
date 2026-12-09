@@ -42,8 +42,9 @@ export type SplitPanelProps = {
   readonly editingFieldKey: string | null;
   readonly editingBuffer: string;
   readonly canApply: boolean;
-  /** Re-editing an existing Split: the body and Keep side are fixed, only tool and offset change. */
+  /** Re-editing an existing Split: Body to split and Keep are both unlocked. */
   readonly editing?: boolean | undefined;
+  readonly editingName?: string | undefined;
   readonly showKeypadButton?: boolean | undefined;
   readonly padVisible?: boolean | undefined;
   readonly onTogglePad?: (() => void) | undefined;
@@ -62,14 +63,8 @@ export type SplitPanelProps = {
   readonly onCancel: () => void;
 };
 
-function keepOptionsFor(
-  toolKind: SplitToolKind,
-  locked: boolean,
-): readonly DialogSegmentedOption[] {
-  const base =
-    toolKind === 'body' || toolKind === 'sketch' ? KEEP_OPTIONS_BODY : KEEP_OPTIONS_PLANE;
-  if (!locked) return base;
-  return base.map((opt) => ({ ...opt, disabled: true, tooltip: 'Keep: fixed after Split' }));
+function keepOptionsFor(toolKind: SplitToolKind): readonly DialogSegmentedOption[] {
+  return toolKind === 'body' || toolKind === 'sketch' ? KEEP_OPTIONS_BODY : KEEP_OPTIONS_PLANE;
 }
 
 const PLANE_OPTIONS: readonly DialogSegmentedOption[] = [
@@ -160,6 +155,16 @@ function SplitToolSection({
   );
 }
 
+function resolveSplitDisabledReason(props: SplitPanelProps): string {
+  if (props.errorMessage) return `OK: ${props.errorMessage}`;
+  if (props.toolKind === 'face' && !props.faceLabel) return 'OK: click a planar face';
+  if (props.toolKind === 'sketch' && !props.sketchId) return 'OK: pick a closed sketch';
+  if (props.toolKind === 'sketch') return 'OK: sketch profile does not cross the body';
+  if (props.toolKind === 'body' && !props.toolBodyId) return 'OK: pick a cutting body';
+  if (props.toolKind === 'body') return 'OK: tool body does not cross the body';
+  return 'OK: plane does not cross the body';
+}
+
 /** Floating Split body card matching frame `solid-06-split-body.html` (no heading). */
 export function SplitPanel(props: SplitPanelProps): ReactElement {
   const dialogRef = useRef<HTMLElement>(null);
@@ -171,20 +176,7 @@ export function SplitPanel(props: SplitPanelProps): ReactElement {
   });
   const precision = props.displayPrecision ?? 0.01;
   const applyDisabled = !props.canApply;
-  let disabledReason = 'OK: plane does not cross the body';
-  if (props.errorMessage) {
-    disabledReason = `OK: ${props.errorMessage}`;
-  } else if (props.toolKind === 'face' && !props.faceLabel) {
-    disabledReason = 'OK: click a planar face';
-  } else if (props.toolKind === 'sketch' && !props.sketchId) {
-    disabledReason = 'OK: pick a closed sketch';
-  } else if (props.toolKind === 'sketch') {
-    disabledReason = 'OK: sketch profile does not cross the body';
-  } else if (props.toolKind === 'body' && !props.toolBodyId) {
-    disabledReason = 'OK: pick a cutting body';
-  } else if (props.toolKind === 'body') {
-    disabledReason = 'OK: tool body does not cross the body';
-  }
+  const disabledReason = resolveSplitDisabledReason(props);
 
   return (
     <section
@@ -198,10 +190,16 @@ export function SplitPanel(props: SplitPanelProps): ReactElement {
         handleDialogContainerKeyDown(e, applyDisabled, props.onApply);
       }}
     >
+      {props.editing ? (
+        <div className="split-panel__hd" data-testid="split-panel-header">
+          <span>{props.editingName ?? 'Split'} · editing</span>
+          <span className="split-panel__hd-meta">Body &amp; Keep unlocked</span>
+        </div>
+      ) : null}
       <BodyPickerRow
         bodies={props.bodies}
         bodyId={props.bodyId}
-        locked={Boolean(props.editing)}
+        unlockedBadge={Boolean(props.editing)}
         onSelectBody={props.onSelectBody}
       />
       <SplitToolSection
@@ -214,7 +212,7 @@ export function SplitPanel(props: SplitPanelProps): ReactElement {
       <DialogSegmentedRow
         label="Keep"
         testId="split-keep"
-        options={keepOptionsFor(props.toolKind, Boolean(props.editing))}
+        options={keepOptionsFor(props.toolKind)}
         selectedValue={props.keep}
         onSelect={(val) => {
           if (val === 'both' || val === 'a' || val === 'b') props.onKeep(val);
@@ -225,6 +223,7 @@ export function SplitPanel(props: SplitPanelProps): ReactElement {
         keep={props.keep}
         volumes={props.volumes}
         errorMessage={props.errorMessage}
+        editing={Boolean(props.editing)}
       />
       <DialogActionButtons
         cancelTestId="split-cancel"

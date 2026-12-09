@@ -19,8 +19,12 @@ import type {
   RollbackTarget,
   ShellFeature,
   SplitFeature,
+  SplitKeep,
   SweepFeature,
+  Vec3,
+  Vec3Mm,
 } from '../document/types';
+import { isZeroVec3Deg } from '../math/vec3Euler';
 import { createCommand } from './createCommand';
 import { castDraft, type Draft } from './immer';
 import type { Command } from './types';
@@ -241,11 +245,56 @@ export function updateBooleanFeatureCommand(
   });
 }
 
-/** Replaces the plane of an existing Split feature; the body and Keep side stay fixed (they decide the result bodies). */
+/** Updates delta and/or rotation of an existing Move feature, keeping its id, kind, and targets. */
+export function updateMoveFeatureCommand(
+  componentId: NodeId,
+  featureId: NodeId,
+  patch: {
+    readonly deltaMm?: Vec3Mm | undefined;
+    readonly rotationDeg?: Vec3 | undefined;
+  },
+): Command {
+  return createCommand('feature.updateMove', 'Update Move', (draft) => {
+    const component = requireComponent(draft, componentId);
+    const index = featureIndex(component, featureId);
+    const current = component.features[index];
+    if (current?.kind !== 'move') {
+      throw new Error(`Feature "${featureId}" is not a Move feature.`);
+    }
+    const nextDelta: Vec3Mm = patch.deltaMm ? { ...patch.deltaMm } : { ...current.deltaMm };
+    let nextRot: Vec3 | undefined;
+    if ('rotationDeg' in patch) {
+      nextRot =
+        patch.rotationDeg && !isZeroVec3Deg(patch.rotationDeg)
+          ? { ...patch.rotationDeg }
+          : undefined;
+    } else if (current.rotationDeg && !isZeroVec3Deg(current.rotationDeg)) {
+      nextRot = { ...current.rotationDeg };
+    }
+    const { id, name, suppressed, targetKind, targetIds, sketchId } = current;
+    component.features[index] = {
+      id,
+      kind: 'move',
+      name,
+      suppressed,
+      targetKind,
+      targetIds,
+      ...(sketchId ? { sketchId } : {}),
+      deltaMm: nextDelta,
+      ...(nextRot ? { rotationDeg: nextRot } : {}),
+    };
+  });
+}
+
+/** Updates target body, tool, and/or Keep of an existing Split feature, keeping its id and kind. */
 export function updateSplitFeatureCommand(
   componentId: NodeId,
   featureId: NodeId,
-  patch: { readonly tool: SplitFeature['tool'] },
+  patch: {
+    readonly bodyId?: NodeId | undefined;
+    readonly tool?: SplitFeature['tool'] | undefined;
+    readonly keep?: SplitKeep | undefined;
+  },
 ): Command {
   return createCommand('feature.updateSplit', 'Update Split', (draft) => {
     const component = requireComponent(draft, componentId);
@@ -254,15 +303,21 @@ export function updateSplitFeatureCommand(
     if (current?.kind !== 'split') {
       throw new Error(`Feature "${featureId}" is not a Split feature.`);
     }
-    const nextTool =
-      patch.tool.kind === 'sketch'
+    const nextTool = patch.tool
+      ? patch.tool.kind === 'sketch'
         ? {
             kind: 'sketch' as const,
             sketchId: patch.tool.sketchId,
             ...(patch.tool.profileIds ? { profileIds: [...patch.tool.profileIds] } : {}),
           }
-        : { ...patch.tool };
-    component.features[index] = { ...current, tool: nextTool };
+        : { ...patch.tool }
+      : current.tool;
+    component.features[index] = {
+      ...current,
+      bodyId: patch.bodyId ?? current.bodyId,
+      tool: nextTool,
+      keep: patch.keep ?? current.keep,
+    };
   });
 }
 

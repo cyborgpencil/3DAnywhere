@@ -148,6 +148,9 @@ test.describe('split body journey', () => {
       await page.getByTestId('rail-undo').click();
       expect(splitRows(await harness.readDocument())).toHaveLength(0);
       await expectShapeCountAndSum(harness, 1, 6000);
+      if (!(await page.getByTestId('outliner-panel').isVisible())) {
+        await page.getByTestId('rail-pull-right').click();
+      }
       await expect(page.getByTestId('outliner-list').locator('[data-kind="body"]')).toHaveCount(1);
     } finally {
       await driver.dispose();
@@ -216,7 +219,7 @@ test.describe('split body journey', () => {
       expect(await volumes()).toEqual([4500, 7500]);
       expect(await featureNames()).toEqual(['Extrude 1', 'Split 1']);
 
-      // Double-click the Split row re-edits it: Body and Keep are fixed, the preview returns, Esc keeps the row.
+      // Double-click the Split row re-edits it: Body and Keep are unlocked, the preview returns, Esc keeps the row.
       const doc = await harness.readDocument();
       const comp = doc.nodes[doc.activeComponentId];
       const splitId = comp?.kind === 'component' ? comp.features[1]?.id : undefined;
@@ -229,7 +232,10 @@ test.describe('split body journey', () => {
         await expect(page.getByTestId('split-panel')).toBeVisible();
       };
       await openRow();
-      await expect(page.getByTestId('split-keep-a')).toBeDisabled();
+      await expect(page.getByTestId('split-panel-header')).toContainText('Body & Keep unlocked');
+      await expect(page.getByTestId('split-body-unlocked')).toBeVisible();
+      await expect(page.getByTestId('split-keep-a')).toBeEnabled();
+      await expect(page.getByTestId('split-keep-b')).toBeEnabled();
       await expect(page.getByTestId('split-offset')).toContainText('5');
       await expect(canvas).toHaveAttribute('data-tool-preview', 'add', { timeout: 60_000 });
       await page.keyboard.press('Escape');
@@ -384,6 +390,98 @@ test.describe('split body journey', () => {
       await page.keyboard.press('Control+z');
       await expectShapeCountAndSum(harness, 2, 18_000);
       expect(splitRows(await harness.readDocument())).toHaveLength(0);
+    } finally {
+      await driver.dispose();
+    }
+  });
+
+  test('reopens Split to change Keep (Both -> A) and Body to split across two bodies with Outliner sync and undo', async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'desktop-mouse',
+      'Desktop-mouse Split Body & Keep unlock journey.',
+    );
+    test.setTimeout(540_000);
+    await gotoApp(page);
+    const driver = await createInputDriver(page, testInfo);
+    const harness = createHarnessClient(page);
+    try {
+      await harness.reset({ deterministicIds: true, withActiveSketch: true });
+      await harness.startKernel();
+      await waitForKernel(page);
+
+      // Two separate boxes: Body 1 at [-20..10] (9000 mm^3) and Body 2 at [-5..25] (9000 mm^3).
+      await drawAndExtrudeRect(page, driver, { dx: -80, dy: 60 }, { dx: 40, dy: -60 });
+      await page.getByTestId('bottom-tab-add').click();
+      await page.getByTestId('new-sketch-plane-xy').click();
+      await drawAndExtrudeRect(page, driver, { dx: -20, dy: 60 }, { dx: 100, dy: -60 }, true);
+      await expectShapeCountAndSum(harness, 2, 18_000);
+
+      const docTwo = await harness.readDocument();
+      const compTwo = docTwo.nodes[docTwo.activeComponentId];
+      const extrudes =
+        compTwo?.kind === 'component' ? compTwo.features.filter((f) => f.kind === 'extrude') : [];
+      const ex1Id = extrudes[0]?.id ?? '';
+      const ex2Id = extrudes[1]?.id ?? '';
+
+      // Split Body 1 at YZ = -5 keeping Both (3 shapes: 4500, 4500, 9000).
+      await page.keyboard.press('x');
+      await expect(page.getByTestId('split-panel')).toBeVisible();
+      await page.getByTestId(`split-body-${ex1Id}`).click();
+      await page.getByTestId('split-offset').click();
+      await enterNumericValue(page, 'mouse', '-5', 'apply');
+      await expect(page.getByTestId('split-panel')).toHaveCount(0, { timeout: 60_000 });
+      await expectShapeCountAndSum(harness, 3, 18_000);
+      const splitId = splitRows(await harness.readDocument())[0]?.id ?? '';
+
+      // Reopen Split 1, switch Keep from Both -> A, verify drop note + 1 dropped side on apply.
+      await page.getByTestId('rail-features').click();
+      await page.getByTestId(`timeline-item-${splitId}`).dblclick();
+      await expect(page.getByTestId('split-panel')).toBeVisible();
+      await expect(page.getByTestId(`split-body-${ex1Id}`)).toBeEnabled();
+      await expect(page.getByTestId(`split-body-${ex2Id}`)).toBeEnabled();
+      await page.getByTestId('split-keep-a').click();
+      await expect(page.getByTestId('split-edit-drop-note')).toBeVisible();
+      await page.getByTestId('split-apply').click();
+      await expect(page.getByTestId('split-panel')).toHaveCount(0, { timeout: 60_000 });
+      await expect
+        .poll(async () => (await harness.readHarnessState()).model?.shapes.length ?? 0, {
+          timeout: 60_000,
+        })
+        .toBe(2);
+      expect(splitRows(await harness.readDocument())[0]?.keep).toBe('a');
+
+      // Undo restores Keep = both and 3 shapes.
+      await page.keyboard.press('Control+z');
+      await expectShapeCountAndSum(harness, 3, 18_000);
+      expect(splitRows(await harness.readDocument())[0]?.keep).toBe('both');
+
+      // Reopen Split 1, switch Body to split from Body 1 to Body 2 (offset +10, keep A) -> Body 1 whole, Body 2 split.
+      await page.getByTestId('rail-features').click();
+      await page.getByTestId(`timeline-item-${splitId}`).dblclick();
+      await expect(page.getByTestId('split-panel')).toBeVisible();
+      await page.getByTestId(`split-body-${ex2Id}`).click();
+      await page.getByTestId('split-offset').click();
+      await enterNumericValue(page, 'mouse', '10', 'done');
+      await page.getByTestId('split-keep-a').click();
+      await page.getByTestId('split-apply').click();
+      await expect(page.getByTestId('split-panel')).toHaveCount(0, { timeout: 60_000 });
+
+      const switchedRow = splitRows(await harness.readDocument())[0];
+      expect(switchedRow?.bodyId).toBe(ex2Id);
+      expect(switchedRow?.keep).toBe('a');
+      await expect
+        .poll(
+          async () =>
+            ((await harness.readHarnessState()).model?.shapes ?? []).map((s) => s.featureId).sort(),
+          { timeout: 60_000 },
+        )
+        .toEqual([ex1Id, `${splitId}.A`].sort());
+
+      await page.keyboard.press('Control+z');
+      await expectShapeCountAndSum(harness, 3, 18_000);
+      expect(splitRows(await harness.readDocument())[0]?.bodyId).toBe(ex1Id);
     } finally {
       await driver.dispose();
     }

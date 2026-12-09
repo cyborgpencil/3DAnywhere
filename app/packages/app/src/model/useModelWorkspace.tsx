@@ -328,6 +328,7 @@ function useModelToolSessions(deps: {
     setSelectedSolids: s.setSelectedSolids,
     gridSizeMm: snapSettings.gridSizeMm,
     showToast,
+    setAppMode: s.setAppMode,
     onBeforeOpen: () => {
       extrude.cancelDraft();
       refs.revolveCancelRef.current();

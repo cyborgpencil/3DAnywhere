@@ -40,6 +40,7 @@ describe('TimelineStrip row name', () => {
   function renderFeatures(
     features: Feature[],
     statusMessage?: string,
+    editingFeatureId?: string | null,
   ): {
     el: HTMLDivElement;
     onEdit: ReturnType<typeof vi.fn<(featureId: string) => void>>;
@@ -57,6 +58,7 @@ describe('TimelineStrip row name', () => {
           features={features}
           rollback={{ mode: 'end' }}
           selectedFeatureId={null}
+          editingFeatureId={editingFeatureId}
           featureStatuses={statuses}
           onSelect={vi.fn()}
           onEdit={onEdit}
@@ -96,14 +98,15 @@ describe('TimelineStrip row name', () => {
     expect(name?.getAttribute('data-tooltip')).toBe('Revolve 1: Profile crosses the axis');
   });
 
-  it('re-edits editable rows (including Split) on double-click and ignores move rows and action buttons', () => {
+  it('re-edits all rows (including Move and Split) on double-click and Edit button, shows Editing badge, and ignores button dblclick', () => {
     const features = [
       { id: 'ex-1', kind: 'extrude', name: 'Extrude 1', suppressed: false },
       { id: 'cut-1', kind: 'cut', name: 'Cut 1', suppressed: false },
       { id: 'mv-1', kind: 'move', name: 'Move 1', suppressed: false },
       { id: 'sp-1', kind: 'split', name: 'Split 1', suppressed: false },
     ] as unknown as Feature[];
-    const { el, onEdit } = renderFeatures(features);
+    const { el, onEdit } = renderFeatures(features, undefined, 'mv-1');
+    expect(byTestId(el, 'timeline-editing-mv-1')?.textContent).toBe('Editing');
     const dblClick = (elTarget: HTMLElement | null) => {
       act(() => {
         elTarget?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
@@ -113,14 +116,18 @@ describe('TimelineStrip row name', () => {
     expect(onEdit).toHaveBeenCalledWith('ex-1');
     dblClick(byTestId(el, 'timeline-name-cut-1'));
     expect(onEdit).toHaveBeenCalledWith('cut-1');
-    expect(onEdit).toHaveBeenCalledTimes(2);
-
     dblClick(byTestId(el, 'timeline-item-mv-1'));
+    expect(onEdit).toHaveBeenCalledWith('mv-1');
     dblClick(byTestId(el, 'timeline-suppress-ex-1'));
-    expect(onEdit).toHaveBeenCalledTimes(2);
+    expect(onEdit).toHaveBeenCalledTimes(3);
+
+    act(() => {
+      byTestId(el, 'timeline-edit-mv-1')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(onEdit).toHaveBeenCalledTimes(4);
 
     dblClick(byTestId(el, 'timeline-item-sp-1'));
     expect(onEdit).toHaveBeenCalledWith('sp-1');
-    expect(onEdit).toHaveBeenCalledTimes(3);
+    expect(onEdit).toHaveBeenCalledTimes(5);
   });
 });

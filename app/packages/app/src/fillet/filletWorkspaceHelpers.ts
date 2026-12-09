@@ -69,7 +69,21 @@ export function buildFilletPackFields(
   };
 }
 
-/** Opens the matching edit card for a timeline row (Boolean, Hole, Fillet/Chamfer, Revolve, or Extrude card). */
+function cancelCorePartDrafts(
+  extrude: ReturnType<typeof useExtrudeSession>,
+  revolve: RevolveSession,
+  fillet: FilletSession,
+  cancelHole: () => void,
+  booleanSession: BooleanSession,
+): void {
+  extrude.cancelDraft();
+  revolve.cancelDraft();
+  fillet.cancelDraft();
+  cancelHole();
+  booleanSession.cancelBoolean();
+}
+
+/** Opens the matching edit card for a timeline row (Boolean, Hole, Fillet/Chamfer, Revolve, Move, or Extrude card). */
 export function editWorkspaceFeature(
   featureId: NodeId,
   features: readonly Feature[],
@@ -84,23 +98,23 @@ export function editWorkspaceFeature(
   cancelBridge?: () => void,
 ): void {
   const feature = features.find((item) => item.id === featureId);
-  if (!feature || feature.kind === 'move' || feature.kind === 'split') return;
+  if (!feature || feature.kind === 'split') return;
   moveGizmo.cancelMove();
   cancelBridge?.();
+  if (feature.kind === 'move') {
+    if (feature.targetKind === 'solid') {
+      cancelCorePartDrafts(extrude, revolve, fillet, cancelHole, booleanSession);
+      moveGizmo.openEditMove(feature);
+    }
+    return;
+  }
   if (feature.kind === 'bridge') {
-    extrude.cancelDraft();
-    revolve.cancelDraft();
-    fillet.cancelDraft();
-    cancelHole();
-    booleanSession.cancelBoolean();
+    cancelCorePartDrafts(extrude, revolve, fillet, cancelHole, booleanSession);
     openBridge?.(feature);
     return;
   }
   if (feature.kind === 'boolean') {
-    extrude.cancelDraft();
-    revolve.cancelDraft();
-    fillet.cancelDraft();
-    cancelHole();
+    cancelCorePartDrafts(extrude, revolve, fillet, cancelHole, booleanSession);
     booleanSession.openBoolean(feature);
     return;
   }

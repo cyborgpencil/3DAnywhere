@@ -231,7 +231,11 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
       await enterNumericValue(page, driver.kind, '0', 'next');
       await enterNumericValue(page, driver.kind, '0', 'done');
       await page.getByTestId('tool-popup-apply').click();
-      await page.getByTestId('rail-tool-sketch.node').click();
+      if (
+        (await page.getByTestId('rail-tool-sketch.node').getAttribute('aria-pressed')) === 'true'
+      ) {
+        await page.getByTestId('rail-tool-sketch.node').click();
+      }
       await driver.tap(originTap);
       await startMove(page, driver, true);
       await page.getByTestId('move-x').click();
@@ -282,6 +286,106 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
       }
       expect(moveRows(await harness.readDocument()).length).toBe(0);
       await expectMinX(harness, 0);
+    } finally {
+      await driver.dispose();
+    }
+  });
+
+  test('reopens a Move feature from Features (double-click and Edit button), edits delta and rotation in place, and undoes cleanly', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse Move reopen journey.');
+    test.setTimeout(540_000);
+    await gotoApp(page);
+    const driver = await createInputDriver(page, testInfo);
+    const harness = createHarnessClient(page);
+    try {
+      await harness.reset({ deterministicIds: true, withActiveSketch: true });
+      await harness.startKernel();
+      await waitForKernel(page);
+
+      // Build a 30 x 20 x 10 mm box and Move it +20 mm in X.
+      await page.getByTestId('rail-tool-sketch.rect').click();
+      await driver.tap({ dx: 0, dy: 0 });
+      await driver.tap({ dx: 120, dy: -80 });
+      await page.getByTestId('tool-popup-apply').click();
+      await page.getByTestId('rail-tool-sketch.rect').click();
+      await page.getByTestId('mode-dropdown').click();
+      await page.getByTestId('mode-part').click();
+      await page.getByTestId('rail-part-extrude').click();
+      await page.getByTestId('extrude-apply').click();
+      await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+      await expectMinX(harness, 0);
+
+      await page.getByTestId('view-cube-fit').click();
+      await settledCamera(() => harness.readHarnessState());
+      await driver.tap({ dx: 0, dy: 0 });
+      await startMove(page, driver, true);
+      await page.getByTestId('move-x').click();
+      await enterNumericValue(page, 'mouse', '20', 'apply');
+      await expect(page.getByTestId('move-panel')).toHaveCount(0);
+      await expectMinX(harness, 20);
+
+      const createdRows = moveRows(await harness.readDocument());
+      expect(createdRows).toHaveLength(1);
+      const moveId = createdRows[0]?.id ?? '';
+
+      // Double-click Move 1 in Features to reopen it, verify Editing badge and unlocked inputs, then Esc.
+      await page.getByTestId('rail-features').click();
+      await expect(page.getByTestId(`timeline-item-${moveId}`)).toBeVisible();
+      await page.getByTestId(`timeline-item-${moveId}`).dblclick();
+      await expect(page.getByTestId('move-panel')).toBeVisible();
+      await expect(page.getByTestId('move-panel-header')).toContainText('Move 1');
+      await page.getByTestId('rail-features').click();
+      await expect(page.getByTestId(`timeline-editing-${moveId}`)).toBeVisible();
+      await page.getByTestId('rail-features').click();
+      await expect(page.getByTestId('move-x')).toContainText('20');
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('move-panel')).toHaveCount(0);
+
+      // Reopen via the Edit button, change X=15, Z=5, Rz=15, and apply in place.
+      await page.getByTestId('rail-features').click();
+      await page.getByTestId(`timeline-edit-${moveId}`).click();
+      await expect(page.getByTestId('move-panel')).toBeVisible();
+      await page.getByTestId('move-x').click();
+      await enterNumericValue(page, 'mouse', '15', 'done');
+      await page.getByTestId('move-z').click();
+      await enterNumericValue(page, 'mouse', '5', 'done');
+      await page.getByTestId('move-rz').click();
+      await enterNumericValue(page, 'mouse', '15', 'apply');
+      await expect(page.getByTestId('move-panel')).toHaveCount(0);
+
+      const editedRows = moveRows(await harness.readDocument());
+      expect(editedRows).toHaveLength(1);
+      expect(editedRows[0]).toMatchObject({
+        id: moveId,
+        deltaMm: { x: 15, y: 0, z: 5 },
+        rotationDeg: { x: 0, y: 0, z: 15 },
+      });
+      await expect
+        .poll(
+          async () =>
+            (await harness.readHarnessState()).model?.shapes[0]?.boundingBoxMm.min.z ?? null,
+          {
+            timeout: 60_000,
+          },
+        )
+        .toBeCloseTo(5, 1);
+
+      // Undo reverts only the Move edit back to X=20; Redo restores X=15, Z=5, Rz=15.
+      await page.keyboard.press('Control+z');
+      await expectMinX(harness, 20);
+      expect(moveRows(await harness.readDocument())[0]?.deltaMm).toEqual({ x: 20, y: 0, z: 0 });
+      await page.keyboard.press('Control+y');
+      await expect
+        .poll(
+          async () =>
+            (await harness.readHarnessState()).model?.shapes[0]?.boundingBoxMm.min.z ?? null,
+          {
+            timeout: 60_000,
+          },
+        )
+        .toBeCloseTo(5, 1);
     } finally {
       await driver.dispose();
     }

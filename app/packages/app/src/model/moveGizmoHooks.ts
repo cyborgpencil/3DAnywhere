@@ -180,6 +180,7 @@ export function useMoveSolidSync(
   pendingReselectRef: { current: readonly string[] | null },
   setSelectedSolids: (fn: (current: ModelSelectionRef[]) => ModelSelectionRef[]) => void,
   closeSession: () => void,
+  editingFeatureId: string | null = null,
 ): void {
   useEffect(() => {
     const pending = pendingReselectRef.current;
@@ -199,10 +200,17 @@ export function useMoveSolidSync(
       closeSession();
       return;
     }
+    if (editingFeatureId !== null) {
+      const comp = doc.nodes[doc.activeComponentId];
+      const exists =
+        comp?.kind === 'component' && comp.features.some((f) => f.id === editingFeatureId);
+      if (!exists) closeSession();
+      return;
+    }
     if (!targetHandleIds.some((id) => solids.some((s) => s.handleId === id))) {
       closeSession();
     }
-  }, [closeSession, doc.activeSketchId, open, solids, targetHandleIds]);
+  }, [closeSession, doc, editingFeatureId, open, solids, targetHandleIds]);
 }
 
 export type MovePointerDeps = {
@@ -365,4 +373,96 @@ export function useMovePointerHandlers(args: MovePointerDeps) {
     else args.closeSession();
   }, [args]);
   return { onHoverPointer, onHoverEnd, onDragStart, onDragMove, onDragEnd, onRightClickCancel };
+}
+
+export function buildGizmoDragKeyboardArgs(
+  deps: {
+    readonly gridSizeMm: number;
+    readonly camera: CameraState;
+    readonly viewport: { readonly width: number; readonly height: number };
+    readonly doc: ProjectDocument;
+  },
+  st: {
+    readonly activeHandle: GizmoHandleId | null;
+    readonly dragRef: { current: DragOrigin | null };
+    readonly snapMode: GizmoSnapMode;
+    readonly typedBufferRef: { current: string | null };
+    readonly setTypedBuffer: (v: string | null) => void;
+    readonly setModifiers: (m: GizmoModifiers) => void;
+    readonly setDeltaSync: (next: Vec3Mm) => void;
+    readonly setRotationSync: (next: Vec3) => void;
+  },
+  actions: {
+    readonly cancelDrag: () => void;
+    readonly applyMove: () => void;
+    readonly switchToNumericPanel: (axis: GizmoAxis | null, isRot?: boolean) => void;
+  },
+) {
+  return {
+    activeHandle: st.activeHandle,
+    dragRef: st.dragRef,
+    snapMode: st.snapMode,
+    gridSizeMm: deps.gridSizeMm,
+    camera: deps.camera,
+    viewport: deps.viewport,
+    units: deps.doc.units,
+    typedBufferRef: st.typedBufferRef,
+    setTypedBuffer: st.setTypedBuffer,
+    setModifiers: st.setModifiers,
+    setDeltaSync: st.setDeltaSync,
+    setRotationSync: st.setRotationSync,
+    cancelDrag: actions.cancelDrag,
+    applyMove: actions.applyMove,
+    switchToNumericPanel: actions.switchToNumericPanel,
+  };
+}
+
+export function buildGizmoPointerHandlerArgs(
+  deps: {
+    readonly camera: CameraState;
+    readonly viewport: { readonly width: number; readonly height: number };
+    readonly gridSizeMm: number;
+  },
+  st: {
+    readonly open: boolean;
+    readonly dragRef: { current: DragOrigin | null };
+    readonly deltaRef: { current: Vec3Mm };
+    readonly rotationRef: { current: Vec3 };
+    readonly typedBufferRef: { current: string | null };
+    readonly snapMode: GizmoSnapMode;
+    readonly setHoveredHandle: (h: GizmoHandleId | null) => void;
+    readonly setActiveHandle: (h: GizmoHandleId | null) => void;
+    readonly setLastActiveHandle: (h: GizmoHandleId | null) => void;
+    readonly setModifiers: (m: GizmoModifiers) => void;
+    readonly setTypedBuffer: (b: string | null) => void;
+    readonly setPointerPx: (p: { readonly x: number; readonly y: number } | null) => void;
+    readonly setDeltaSync: (next: Vec3Mm) => void;
+    readonly setRotationSync: (next: Vec3) => void;
+    readonly closeSession: () => void;
+  },
+  currentPivotMm: Vec3Mm | null,
+  cancelDrag: () => void,
+): MovePointerDeps {
+  return {
+    open: st.open,
+    currentPivotMm,
+    camera: deps.camera,
+    viewport: deps.viewport,
+    snapMode: st.snapMode,
+    gridSizeMm: deps.gridSizeMm,
+    dragRef: st.dragRef,
+    deltaRef: st.deltaRef,
+    rotationRef: st.rotationRef,
+    typedBufferRef: st.typedBufferRef,
+    setHoveredHandle: st.setHoveredHandle,
+    setActiveHandle: st.setActiveHandle,
+    setLastActiveHandle: st.setLastActiveHandle,
+    setModifiers: st.setModifiers,
+    setTypedBuffer: st.setTypedBuffer,
+    setPointerPx: st.setPointerPx,
+    setDeltaSync: st.setDeltaSync,
+    setRotationSync: st.setRotationSync,
+    cancelDrag,
+    closeSession: st.closeSession,
+  };
 }

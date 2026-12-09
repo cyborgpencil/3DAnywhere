@@ -36,6 +36,8 @@ export type MovePanelProps = {
   readonly planeUnlock?: { readonly unlocked: boolean; readonly onToggle: () => void } | undefined;
   /** What moves ("Sketch 2", "4 entities"), for the dialog name. */
   readonly targetName?: string | undefined;
+  /** Feature name when reopening an existing Move timeline row for editing. */
+  readonly editingName?: string | undefined;
   /** Snap row (gizmo only); hidden when absent. */
   readonly snapMode?: MoveSnapModeUi | undefined;
   readonly displayUnit: DisplayUnit;
@@ -243,6 +245,15 @@ export function MovePanel(props: MovePanelProps): ReactElement {
         handleDialogContainerKeyDown(e, applyDisabled, props.onApply);
       }}
     >
+      {props.editingName ? (
+        <div className="move-panel__hd" data-testid="move-panel-header">
+          <span className="move-panel__hd-title">
+            {props.editingName.split(' · ')[0] ?? props.editingName} · editing
+          </span>
+          {props.targetName ? <span className="move-panel__target">{props.targetName}</span> : null}
+        </div>
+      ) : null}
+
       <MoveAxisRows
         props={props}
         dialogRef={dialogRef}

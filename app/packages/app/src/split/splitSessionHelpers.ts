@@ -187,6 +187,20 @@ export function readSplitPreviewVolumes(
   };
 }
 
+/** True when the Split preview produced volumes or rebuilt cleanly before a downstream feature consumed its output. */
+export function splitPreviewSucceeded(
+  rebuild: Pick<RebuildController, 'getLastPreviewResult'>,
+  resultFeatureId: NodeId,
+  parsed: { readonly volumes: SplitVolumesSummary; readonly error: string | null },
+): boolean {
+  if (parsed.error !== null) return false;
+  if (parsed.volumes.a !== null || parsed.volumes.b !== null) return true;
+  const res = rebuild.getLastPreviewResult();
+  if (!res || res.status !== 'ok') return false;
+  const rep = res.featureReports.find((r) => r.featureId === resultFeatureId);
+  return Boolean(rep && !rep.skipped && rep.status === 'ok' && (rep.volumeMm3 ?? 0) > 0);
+}
+
 export type SplittableBody = SplitBodyOption & {
   readonly boundingBoxMm: BoundingBoxMm;
 };
@@ -252,7 +266,14 @@ export function planeCrossesBox(
   return offsetMm > box.min[axis] + SPLIT_TOL_MM && offsetMm < box.max[axis] - SPLIT_TOL_MM;
 }
 
-export function formatSplitHint(draft: SplitDraft, doc: ProjectDocument): string {
+export function formatSplitHint(
+  draft: SplitDraft,
+  doc: ProjectDocument,
+  editingFeatureName?: string | null,
+): string {
+  if (editingFeatureName) {
+    return `Editing ${editingFeatureName} · Body & Keep unlocked`;
+  }
   if (draft.toolKind === 'body') {
     const bodyLabel = draft.toolBodyId
       ? findBodyDisplayName(doc, draft.toolBodyId)
@@ -311,7 +332,11 @@ export function canCommitSplit(
   return previewError === null;
 }
 
-/** Bodies shown in the Split panel pickers (keeps other bodies available during Body re-edit). */
+function baseFeatureId(id: NodeId): NodeId {
+  return id.endsWith('.A') || id.endsWith('.B') ? id.slice(0, -2) : id;
+}
+
+/** Bodies shown in the Split panel pickers (keeps original & other pre-Split bodies available during re-edit). */
 export function buildSplitPanelBodies(
   bodies: readonly SplittableBody[],
   doc: ProjectDocument,
@@ -319,6 +344,11 @@ export function buildSplitPanelBodies(
   draft: SplitDraft | null,
 ): readonly SplitBodyOption[] {
   if (editingFeatureId === null || draft === null) return bodies;
+  const comp = doc.nodes[doc.activeComponentId];
+  const features = comp?.kind === 'component' ? comp.features : [];
+  const editIdx = features.findIndex((f) => f.id === editingFeatureId);
+  const stored = features[editIdx];
+  const originalBodyId = stored?.kind === 'split' ? stored.bodyId : draft.bodyId;
   const named = Object.values(doc.nodes).filter(
     (n) =>
       n.kind === 'body' &&
@@ -327,11 +357,24 @@ export function buildSplitPanelBodies(
   );
   const first =
     named.find((n) => n.kind === 'body' && n.sourceFeatureId?.endsWith('.A')) ?? named[0];
-  const others = bodies.filter(
-    (b) =>
-      b.id !== draft.bodyId && b.id !== `${editingFeatureId}.A` && b.id !== `${editingFeatureId}.B`,
-  );
-  return [{ id: draft.bodyId, name: first?.name ?? 'Body' }, ...others];
+  const originalName =
+    first?.name.replace(/ \(2\)$/, '') ??
+    (stored?.kind === 'split' ? findDocFeatureName(doc, originalBodyId) : 'Body');
+  const others = bodies.filter((b) => {
+    if (
+      b.id === originalBodyId ||
+      b.id === `${editingFeatureId}.A` ||
+      b.id === `${editingFeatureId}.B`
+    ) {
+      return false;
+    }
+    if (editIdx >= 0) {
+      const idx = features.findIndex((f) => f.id === baseFeatureId(b.id));
+      if (idx >= editIdx) return false;
+    }
+    return true;
+  });
+  return [{ id: originalBodyId, name: originalName }, ...others];
 }
 
 export type SplitFacePickResult =

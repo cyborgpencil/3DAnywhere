@@ -1,6 +1,7 @@
 import type { ProjectDocument, Vec3Mm } from '@3da/core';
 import {
   applyMoveDelta,
+  applyMoveEdit,
   planeToWorldDelta,
   previewMove,
   sketchPlane,
@@ -9,7 +10,7 @@ import { applyMoveDelta as applyGizmoMoveDelta } from '../model/moveAdapter';
 import type { AppRuntime } from '../runtime';
 import type { MoveDraft } from './useMoveDraft';
 
-export { applyMoveDelta, applyGizmoMoveDelta, previewMove };
+export { applyMoveDelta, applyMoveEdit, applyGizmoMoveDelta, previewMove };
 
 /**
  * Pure document version of `draftToWorldDelta`. Inside an active sketch with locked plane,

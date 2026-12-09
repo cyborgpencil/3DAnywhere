@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applySketchTrimCommand } from './sketchTrimCommand';
 import {
   CURRENT_SCHEMA_VERSION,
+  addFeatureCommand,
   addNodeCommand,
   addSketchConstraintCommand,
   addSketchDimensionCommand,
@@ -31,9 +32,11 @@ import {
   setNodeVisibilityCommand,
   setSketchPlaneCommand,
   translatePlaneCommand,
+  updateMoveFeatureCommand,
   updateSketchCircleCommand,
   updateSketchDimensionCommand,
   updateSketchPointCommand,
+  updateSplitFeatureCommand,
   type BodyNode,
   type SketchNode,
 } from '@3da/core';
@@ -397,5 +400,87 @@ describe('move commands', () => {
     expect(applyStatePatches(repointed.nextDoc, repointed.inversePatches)).toEqual(withSketch);
     expect(() => translatePlaneCommand('sk-1', { x: 1, y: 0, z: 0 }).apply(withSketch)).toThrow();
     expect(() => setSketchPlaneCommand('sk-1', 'sk-1').apply(withSketch)).toThrow();
+  });
+
+  it('updates Move and Split feature parameters in place with exact undo/redo', () => {
+    const base = createDocument({ idGenerator: createSeqIdGenerator() });
+    const compId = base.activeComponentId;
+    const store = createDocumentStore(base);
+    store.dispatchBatch('Seed move and split', [
+      addFeatureCommand(compId, {
+        id: 'mv-1',
+        name: 'Move 1 · Extrude 1',
+        suppressed: false,
+        kind: 'move',
+        targetKind: 'solid',
+        targetIds: ['ex-1'],
+        deltaMm: { x: 10, y: 0, z: 0 },
+      }),
+      addFeatureCommand(compId, {
+        id: 'sp-1',
+        name: 'Split 1',
+        suppressed: false,
+        kind: 'split',
+        bodyId: 'ex-1',
+        tool: { kind: 'plane', plane: 'YZ', offsetMm: 5 },
+        keep: 'both',
+      }),
+    ]);
+    const seeded = store.getDocument();
+
+    expect(
+      store.dispatch(
+        updateMoveFeatureCommand(compId, 'mv-1', {
+          deltaMm: { x: 15, y: 0, z: 5 },
+          rotationDeg: { x: 0, y: 0, z: 15 },
+        }),
+      ),
+    ).toBe(true);
+    const compAfterMove = store.getDocument().nodes[compId];
+    const mvAfter = compAfterMove?.kind === 'component' ? compAfterMove.features[0] : undefined;
+    expect(mvAfter).toMatchObject({
+      id: 'mv-1',
+      kind: 'move',
+      deltaMm: { x: 15, y: 0, z: 5 },
+      rotationDeg: { x: 0, y: 0, z: 15 },
+    });
+    expect(
+      store.dispatch(
+        updateMoveFeatureCommand(compId, 'mv-1', {
+          deltaMm: { x: 20, y: 0, z: 0 },
+          rotationDeg: { x: 0, y: 0, z: 0 },
+        }),
+      ),
+    ).toBe(true);
+    const compClearedRot = store.getDocument().nodes[compId];
+    const mvCleared = compClearedRot?.kind === 'component' ? compClearedRot.features[0] : undefined;
+    expect(mvCleared?.kind === 'move' ? mvCleared.rotationDeg : 'bad').toBeUndefined();
+    expect(store.undo()).toBe('document');
+    expect(store.undo()).toBe('document');
+    expect(store.getDocument()).toEqual(seeded);
+
+    expect(
+      store.dispatch(
+        updateSplitFeatureCommand(compId, 'sp-1', {
+          bodyId: 'ex-2',
+          keep: 'a',
+          tool: { kind: 'plane', plane: 'XZ', offsetMm: 12 },
+        }),
+      ),
+    ).toBe(true);
+    const compAfterSplit = store.getDocument().nodes[compId];
+    const spAfter = compAfterSplit?.kind === 'component' ? compAfterSplit.features[1] : undefined;
+    expect(spAfter).toMatchObject({
+      id: 'sp-1',
+      kind: 'split',
+      bodyId: 'ex-2',
+      keep: 'a',
+      tool: { kind: 'plane', plane: 'XZ', offsetMm: 12 },
+    });
+    expect(store.undo()).toBe('document');
+    expect(store.getDocument()).toEqual(seeded);
+    expect(() =>
+      updateMoveFeatureCommand(compId, 'sp-1', { deltaMm: { x: 1, y: 0, z: 0 } }).apply(seeded),
+    ).toThrow();
   });
 });

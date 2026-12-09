@@ -7,30 +7,37 @@ import {
   useSyncExternalStore,
   type ReactElement,
 } from 'react';
-import {
-  isZeroVec3Deg,
-  type CameraState,
-  type NodeId,
-  type ProjectDocument,
-  type ToolEvent,
-  type Vec2Mm,
+import type {
+  CameraState,
+  MoveFeature,
+  NodeId,
+  ProjectDocument,
+  ToolEvent,
+  Vec2Mm,
 } from '@3da/core';
 import type { MoveGizmoRenderState, WorldSolidMesh } from '@3da/render';
 import { computeSketchMovePivot, resolveMoveSolidRefs } from '../model/moveGizmoPivot';
 import {
   describeMoveSelection,
   isEmptyMoveSelection,
-  type MoveFailure,
   type MovePreview,
   type MoveSelection,
 } from '../../../features/move/src/index';
 import type { AppRuntime } from '../runtime';
 import type { CustomNumberPadBridge, useNumberPadControls } from '../useSketchNumberPad';
+import {
+  draftFromMoveFeature,
+  evaluateMoveSessionPreview,
+  executeMoveCardApply,
+  moveCardHint,
+  selectionFromMoveFeature,
+  usePublishMoveCardSolidPreview,
+  type MoveSessionLifecycleState,
+} from './moveEditHelpers';
 import { getLoadedMoveFeature, loadMoveFeature, type MoveFeatureModule } from './moveFeatureLoader';
-import { blockedMoveFailureHint, computeMoveCardPreview } from './movePreviewState';
 import { readMoveSelection, type MoveSelectionSources } from './moveSelection';
 import { renderMovePanel } from './renderMovePanel';
-import { draftRotationDeg, ZERO_DRAFT, useMoveDraft, type MoveDraft } from './useMoveDraft';
+import { ZERO_DRAFT, useMoveDraft, type MoveDraft } from './useMoveDraft';
 import { useMoveEntityPicks } from './useMoveEntityPicks';
 
 export type SketchMoveGizmoState = {
@@ -42,6 +49,7 @@ export type SketchMoveGizmoState = {
 
 export type MoveSession = {
   readonly open: boolean;
+  readonly editingFeatureId: NodeId | null;
   readonly canApply: boolean;
   readonly draft: MoveDraft | null;
   readonly preview: MovePreview | null;
@@ -49,6 +57,7 @@ export type MoveSession = {
   readonly sketchGizmo: SketchMoveGizmoState | null;
   readonly partSolidHandles: readonly string[];
   readonly start: () => void;
+  readonly openEdit: (feature: MoveFeature) => void;
   readonly updateDraft: (patch: Partial<MoveDraft>) => void;
   /** Closes the card; true when it was open (so Esc knows it was handled). */
   readonly cancel: () => boolean;
@@ -76,127 +85,69 @@ export type UseMoveSessionDeps = {
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
 };
 
-const NO_IDS: readonly NodeId[] = [];
-
-function blockedHint(runtime: AppRuntime, failure: MoveFailure): string {
-  return blockedMoveFailureHint(runtime.store.getDocument(), failure);
-}
-
-function moveHint(
-  doc: ProjectDocument,
-  selection: MoveSelection,
-  inSketch: boolean,
-  planeUnlocked: boolean,
-): string {
-  if (isEmptyMoveSelection(selection)) return 'Move · select something to move';
-  const name = describeMoveSelection(doc, selection);
-  const wholeSketch = selection.sketches.length > 0 && selection.entities === null;
-  if (wholeSketch && planeUnlocked) return `${name} · Move · unlocked 3D plane (X, Y, Z, R)`;
-  return inSketch ? `${name} · Move · in the sketch plane` : `${name} · Move · X, Y, Z`;
-}
-
-type Lifecycle = {
-  readonly openRef: { current: boolean };
-  readonly applyingRef: { current: boolean };
-  readonly setOpen: (open: boolean) => void;
-  readonly setBlocked: (hint: string | null) => void;
-  readonly setEntityIds: (ids: readonly NodeId[]) => void;
-  readonly setDraft: (draft: MoveDraft) => void;
-  readonly setPlaneUnlocked: (unlocked: boolean) => void;
-  readonly planeUnlockedRef: { readonly current: boolean };
-  readonly draftRef: { readonly current: MoveDraft };
-  readonly selectionRef: { readonly current: MoveSelection };
-};
-
-function commitMoveWithModule(
-  mod: MoveFeatureModule,
-  runtime: AppRuntime,
-  draft: MoveDraft,
-  selection: MoveSelection,
-  planeUnlocked: boolean,
-  close: () => void,
-  setBlocked: (hint: string | null) => void,
-  showToast: (text: string, tone?: 'success' | 'warn') => void,
-): void {
-  const env = { store: runtime.store, solver: runtime.solver, nextId: runtime.nextId };
-  const isWholeSketch = selection.sketches.length > 0 && selection.entities === null;
-  const unlockPlane = isWholeSketch && planeUnlocked;
-  const rotEnabled = isWholeSketch || selection.solids.length > 0;
-  const rotationDeg = rotEnabled ? draftRotationDeg(draft) : undefined;
-  const delta = mod.draftToWorldDelta(runtime, draft, unlockPlane);
-  const result = mod.applyMoveDelta(selection, delta, env, {
-    unlockPlane,
-    ...(rotationDeg && !isZeroVec3Deg(rotationDeg) ? { rotationDeg } : {}),
-  });
-  if (result.ok) {
-    showToast(`Moved · ${describeMoveSelection(runtime.store.getDocument(), selection)}`);
-    close();
-    return;
-  }
-  const detail = blockedHint(runtime, result);
-  setBlocked(detail);
-  showToast(detail, 'warn');
-}
-
-function executeMoveApply(deps: UseMoveSessionDeps, state: Lifecycle, close: () => void): void {
+function useMoveOpenEdit(deps: UseMoveSessionDeps, state: MoveSessionLifecycleState) {
   const { runtime, showToast } = deps;
-  const { openRef, applyingRef, setBlocked, draftRef, selectionRef, planeUnlockedRef } = state;
-  if (!openRef.current) return;
-  const loaded = getLoadedMoveFeature();
-  if (loaded) {
-    commitMoveWithModule(
-      loaded,
+  const {
+    editingFeatureRef,
+    openRef,
+    setBlocked,
+    setDraft,
+    setEditingFeature,
+    setEntityIds,
+    setOpen,
+    setPlaneUnlocked,
+  } = state;
+  return useCallback(
+    (feature: MoveFeature) => {
+      if (runtime.toolManager.deactivate().status === 'needs-apply-or-discard') {
+        showToast('Finish or cancel the tool first', 'warn');
+        return;
+      }
+      void loadMoveFeature().catch(() => undefined);
+      editingFeatureRef.current = feature;
+      setEditingFeature(feature);
+      setEntityIds(feature.targetKind === 'entity' ? [...feature.targetIds] : []);
+      setDraft(draftFromMoveFeature(feature));
+      setPlaneUnlocked(feature.targetKind === 'sketch');
+      setBlocked(null);
+      openRef.current = true;
+      setOpen(true);
+    },
+    [
+      editingFeatureRef,
+      openRef,
       runtime,
-      draftRef.current,
-      selectionRef.current,
-      planeUnlockedRef.current,
-      close,
       setBlocked,
+      setDraft,
+      setEditingFeature,
+      setEntityIds,
+      setOpen,
+      setPlaneUnlocked,
       showToast,
-    );
-    return;
-  }
-  if (applyingRef.current) return;
-  applyingRef.current = true;
-  void loadMoveFeature().then(
-    (mod) => {
-      applyingRef.current = false;
-      if (!openRef.current) return;
-      commitMoveWithModule(
-        mod,
-        runtime,
-        draftRef.current,
-        selectionRef.current,
-        planeUnlockedRef.current,
-        close,
-        setBlocked,
-        showToast,
-      );
-    },
-    () => {
-      applyingRef.current = false;
-      showToast('Move tool could not be loaded', 'warn');
-    },
+    ],
   );
 }
 
-/** Start, apply and cancel for the Move card (all read the latest selection and draft by ref). */
-function useMoveLifecycle(deps: UseMoveSessionDeps, state: Lifecycle) {
-  const { runtime, showToast } = deps;
-  const { openRef, applyingRef, setOpen, setBlocked, setEntityIds, setDraft, setPlaneUnlocked } =
-    state;
-  const close = useCallback(() => {
-    openRef.current = false;
-    applyingRef.current = false;
-    setOpen(false);
-    setBlocked(null);
-    setEntityIds([]);
-    setDraft(ZERO_DRAFT);
-    setPlaneUnlocked(false);
-  }, [applyingRef, openRef, setBlocked, setDraft, setEntityIds, setOpen, setPlaneUnlocked]);
+function useMoveClose(state: MoveSessionLifecycleState) {
+  return useCallback(() => {
+    state.openRef.current = false;
+    state.applyingRef.current = false;
+    state.editingFeatureRef.current = null;
+    state.setEditingFeature(null);
+    state.setOpen(false);
+    state.setBlocked(null);
+    state.setEntityIds([]);
+    state.setDraft(ZERO_DRAFT);
+    state.setPlaneUnlocked(false);
+  }, [state]);
+}
 
+/** Start, edit, apply and cancel for the Move card (all read latest selection and draft by ref). */
+function useMoveLifecycle(deps: UseMoveSessionDeps, state: MoveSessionLifecycleState) {
+  const { runtime, showToast } = deps;
+  const close = useMoveClose(state);
   const start = useCallback(() => {
-    if (openRef.current) return;
+    if (state.openRef.current) return;
     if (runtime.toolManager.deactivate().status === 'needs-apply-or-discard') {
       showToast('Finish or cancel the tool first', 'warn');
       return;
@@ -210,74 +161,26 @@ function useMoveLifecycle(deps: UseMoveSessionDeps, state: Lifecycle) {
       return;
     }
     void loadMoveFeature().catch(() => undefined);
-    setEntityIds(seed);
-    setDraft(ZERO_DRAFT);
-    setPlaneUnlocked(false);
-    setBlocked(null);
-    openRef.current = true;
-    setOpen(true);
-  }, [
-    deps,
-    openRef,
-    runtime,
-    setBlocked,
-    setDraft,
-    setEntityIds,
-    setOpen,
-    setPlaneUnlocked,
-    showToast,
-  ]);
+    state.editingFeatureRef.current = null;
+    state.setEditingFeature(null);
+    state.setEntityIds(seed);
+    state.setDraft(ZERO_DRAFT);
+    state.setPlaneUnlocked(false);
+    state.setBlocked(null);
+    state.openRef.current = true;
+    state.setOpen(true);
+  }, [deps, runtime, showToast, state]);
 
+  const openEdit = useMoveOpenEdit(deps, state);
   const apply = useCallback(() => {
-    executeMoveApply(deps, state, close);
-  }, [close, deps, state]);
-
+    executeMoveCardApply(runtime, showToast, state, close);
+  }, [close, runtime, showToast, state]);
   const cancel = useCallback((): boolean => {
-    if (!openRef.current) return false;
+    if (!state.openRef.current) return false;
     close();
     return true;
-  }, [close, openRef]);
-  return { start, apply, cancel };
-}
-
-function usePublishMoveCardSolidPreview(
-  runtime: AppRuntime,
-  open: boolean,
-  solids: readonly WorldSolidMesh[],
-  solidPreview: MovePreview['solid'],
-): void {
-  const publishedRef = useRef(false);
-  const delta = solidPreview?.deltaMm ?? null;
-  const movingSolids = useMemo(() => {
-    if (
-      !open ||
-      !solidPreview ||
-      Math.hypot(solidPreview.deltaMm.x, solidPreview.deltaMm.y, solidPreview.deltaMm.z) <= 1e-6
-    ) {
-      return [];
-    }
-    const wanted = new Set(solidPreview.featureIds);
-    return solids.filter((s) => s.featureId !== null && wanted.has(s.featureId));
-  }, [open, solidPreview, solids]);
-  useEffect(() => {
-    const store = runtime.model.externalToolPreview;
-    if (delta && movingSolids.length > 0) {
-      publishedRef.current = true;
-      store.set({ editingFeatureId: null, tone: 'add', meshes: movingSolids, offsetMm: delta });
-    } else if (publishedRef.current) {
-      publishedRef.current = false;
-      store.set(null);
-    }
-  }, [delta, movingSolids, runtime]);
-  useEffect(
-    () => () => {
-      if (publishedRef.current) {
-        publishedRef.current = false;
-        runtime.model.externalToolPreview.set(null);
-      }
-    },
-    [runtime],
-  );
+  }, [close, state.openRef]);
+  return { start, openEdit, apply, cancel };
 }
 
 function useLoadedMoveModule(open: boolean): MoveFeatureModule | null {
@@ -296,67 +199,88 @@ function useLoadedMoveModule(open: boolean): MoveFeatureModule | null {
   return loadedMod ?? getLoadedMoveFeature();
 }
 
+function buildMovePanelRenderer(data: Parameters<typeof renderMovePanel>[0]) {
+  return (apply: () => void, cancel: () => boolean): MoveSession['renderPanel'] =>
+    (pad, showKeypadButton) =>
+      renderMovePanel(data, pad, showKeypadButton, { apply, cancel: () => void cancel() });
+}
+
 function useMoveCardDerived(
   deps: UseMoveSessionDeps,
-  open: boolean,
-  inSketch: boolean,
-  planeUnlocked: boolean,
-  onTogglePlaneUnlock: () => void,
-  doc: ProjectDocument,
-  draft: MoveDraft,
-  selection: MoveSelection,
-  blocked: string | null,
-  modForPreview: MoveFeatureModule | null,
+  opts: {
+    readonly open: boolean;
+    readonly inSketch: boolean;
+    readonly planeUnlocked: boolean;
+    readonly onTogglePlaneUnlock: () => void;
+    readonly doc: ProjectDocument;
+    readonly draft: MoveDraft;
+    readonly selection: MoveSelection;
+    readonly editingFeature: MoveFeature | null;
+    readonly blocked: string | null;
+    readonly modForPreview: MoveFeatureModule | null;
+  },
 ) {
+  const { open, inSketch, planeUnlocked, onTogglePlaneUnlock, doc, draft, selection } = opts;
+  const { editingFeature, blocked, modForPreview } = opts;
   const { runtime } = deps;
   const isWholeSketch = selection.sketches.length > 0 && selection.entities === null;
   const unlockPlane = isWholeSketch && planeUnlocked;
-  const zEnabled = !inSketch || unlockPlane;
+  const zEnabled = editingFeature
+    ? editingFeature.targetKind !== 'entity'
+    : !inSketch || unlockPlane;
   const rotationEnabled = isWholeSketch || selection.solids.length > 0;
   const cardPreview = useMemo(
     () =>
-      computeMoveCardPreview(
+      evaluateMoveSessionPreview({
         open,
-        !zEnabled,
+        zLocked: !zEnabled,
         draft,
+        editingFeature,
         selection,
-        runtime.store,
-        runtime.solver,
-        runtime.nextId,
-        modForPreview,
-        { unlockPlane, rotationEnabled },
-      ),
-    [draft, modForPreview, open, rotationEnabled, runtime, selection, unlockPlane, zEnabled],
+        runtime,
+        mod: modForPreview,
+        unlockPlane,
+        rotationEnabled,
+      }),
+    [
+      draft,
+      editingFeature,
+      modForPreview,
+      open,
+      rotationEnabled,
+      runtime,
+      selection,
+      unlockPlane,
+      zEnabled,
+    ],
   );
   usePublishMoveCardSolidPreview(runtime, open, deps.solids, cardPreview.preview?.solid ?? null);
   const canApply = open && cardPreview.canApply && blocked === null;
   const hint = open
-    ? (blocked ?? cardPreview.blockedHint ?? moveHint(doc, selection, inSketch, unlockPlane))
+    ? (blocked ??
+      cardPreview.blockedHint ??
+      (isEmptyMoveSelection(selection)
+        ? 'Move · select something to move'
+        : moveCardHint(doc, selection, inSketch, unlockPlane, editingFeature)))
     : null;
   const selectionName = isEmptyMoveSelection(selection)
     ? ''
     : describeMoveSelection(doc, selection);
-  const renderPanel =
-    (apply: () => void, cancel: () => boolean): MoveSession['renderPanel'] =>
-    (pad, showKeypadButton) =>
-      open
-        ? renderMovePanel(
-            {
-              draft,
-              zEnabled,
-              rotationEnabled,
-              planeUnlock: isWholeSketch
-                ? { unlocked: planeUnlocked, onToggle: onTogglePlaneUnlock }
-                : undefined,
-              targetName: selectionName,
-              canApply,
-              units: doc.units,
-            },
-            pad,
-            showKeypadButton,
-            { apply, cancel: () => void cancel() },
-          )
-        : null;
+  const renderPanel = open
+    ? buildMovePanelRenderer({
+        draft,
+        zEnabled,
+        rotationEnabled,
+        planeUnlock:
+          isWholeSketch && editingFeature === null
+            ? { unlocked: planeUnlocked, onToggle: onTogglePlaneUnlock }
+            : undefined,
+        targetName: selectionName,
+        editingName: editingFeature?.name,
+        canApply,
+        units: doc.units,
+      })
+    : (): MoveSession['renderPanel'] => () => null;
   return { cardPreview, canApply, hint, selectionName, renderPanel };
 }
 
@@ -365,6 +289,7 @@ function useMoveSelectionBridge(
   doc: ProjectDocument,
   inSketch: boolean,
   planeUnlocked: boolean,
+  editingFeature: MoveFeature | null,
   isOpen: () => boolean,
 ) {
   const zLockedRef = useRef(inSketch);
@@ -374,11 +299,16 @@ function useMoveSelectionBridge(
   const draftState = useMoveDraft(deps.runtime, isOpen, isZLocked, isRotEnabled);
   const picks = useMoveEntityPicks(deps.runtime, isOpen);
   const selection = useMemo<MoveSelection>(
-    () => readMoveSelection({ ...deps, doc, entityIds: picks.entityIds }),
-    [deps, doc, picks.entityIds],
+    () =>
+      editingFeature
+        ? selectionFromMoveFeature(editingFeature)
+        : readMoveSelection({ ...deps, doc, entityIds: picks.entityIds }),
+    [deps, doc, editingFeature, picks.entityIds],
   );
   const isWholeSketch = selection.sketches.length > 0 && selection.entities === null;
-  zLockedRef.current = inSketch && !(isWholeSketch && planeUnlocked);
+  zLockedRef.current = editingFeature
+    ? editingFeature.targetKind === 'entity'
+    : inSketch && !(isWholeSketch && planeUnlocked);
   rotEnabledRef.current = isWholeSketch || selection.solids.length > 0;
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
@@ -437,74 +367,99 @@ function useSketchMoveDerived(
  * The one Move tool for every object type. `G` and the right-rail Move start it for the current
  * selection; the card takes X / Y / Z and optional rotation + whole-sketch `Unlock plane (Z)`.
  */
-export function useMoveSession(deps: UseMoveSessionDeps): MoveSession {
-  const { runtime } = deps;
+const NO_IDS: readonly NodeId[] = [];
+
+function useMoveSessionState(runtime: AppRuntime) {
   const doc = useSyncExternalStore(runtime.store.subscribe, runtime.store.getDocument);
   const [open, setOpen] = useState(false);
+  const [editingFeature, setEditingFeature] = useState<MoveFeature | null>(null);
   const [planeUnlocked, setPlaneUnlocked] = useState(false);
   const [blocked, setBlocked] = useState<string | null>(null);
   const openRef = useRef(false);
   const applyingRef = useRef(false);
+  const editingFeatureRef = useRef<MoveFeature | null>(null);
   const planeUnlockedRef = useRef(false);
   planeUnlockedRef.current = planeUnlocked;
-  const inSketch = doc.activeSketchId !== null;
-  const modForPreview = useLoadedMoveModule(open);
-  const isOpen = useCallback(() => openRef.current, []);
-  const { draft, draftRef, setDraft, bridge, picks, selection, selectionRef } =
-    useMoveSelectionBridge(deps, doc, inSketch, planeUnlocked, isOpen);
-  const { start, apply, cancel } = useMoveLifecycle(deps, {
-    openRef,
-    applyingRef,
-    setOpen,
-    setBlocked,
-    setEntityIds: picks.setEntityIds,
-    setDraft,
-    setPlaneUnlocked,
-    planeUnlockedRef,
-    draftRef,
-    selectionRef,
-  });
   const togglePlaneUnlock = useCallback(() => {
     setPlaneUnlocked((v) => !v);
   }, []);
-  const derived = useMoveCardDerived(
-    deps,
-    open,
-    inSketch,
-    planeUnlocked,
-    togglePlaneUnlock,
+  return {
     doc,
+    open,
+    setOpen,
+    editingFeature,
+    setEditingFeature,
+    planeUnlocked,
+    setPlaneUnlocked,
+    togglePlaneUnlock,
+    blocked,
+    setBlocked,
+    openRef,
+    applyingRef,
+    editingFeatureRef,
+    planeUnlockedRef,
+  };
+}
+
+/**
+ * The one Move tool for every object type. `G` and the right-rail Move start it for the current
+ * selection; the card takes X / Y / Z and optional rotation + whole-sketch `Unlock plane (Z)`.
+ */
+export function useMoveSession(deps: UseMoveSessionDeps): MoveSession {
+  const { runtime } = deps;
+  const st = useMoveSessionState(runtime);
+  const inSketch = st.doc.activeSketchId !== null;
+  const modForPreview = useLoadedMoveModule(st.open);
+  const isOpen = useCallback(() => st.openRef.current, [st.openRef]);
+  const { draft, draftRef, setDraft, bridge, picks, selection, selectionRef } =
+    useMoveSelectionBridge(deps, st.doc, inSketch, st.planeUnlocked, st.editingFeature, isOpen);
+  const { start, openEdit, apply, cancel } = useMoveLifecycle(deps, {
+    ...st,
+    setEntityIds: picks.setEntityIds,
+    setDraft,
+    draftRef,
+    selectionRef,
+  });
+  const derived = useMoveCardDerived(deps, {
+    open: st.open,
+    inSketch,
+    planeUnlocked: st.planeUnlocked,
+    onTogglePlaneUnlock: st.togglePlaneUnlock,
+    doc: st.doc,
     draft,
     selection,
-    blocked,
+    editingFeature: st.editingFeature,
+    blocked: st.blocked,
     modForPreview,
-  );
-  const pickedIds = open && inSketch ? picks.entityIds : NO_IDS;
+  });
+  const pickedIds = st.open && inSketch ? picks.entityIds : NO_IDS;
   const { partSolidHandles, sketchGizmo } = useSketchMoveDerived(deps, {
-    open,
+    open: st.open,
     inSketch,
-    planeUnlocked,
-    doc,
+    planeUnlocked: st.planeUnlocked,
+    doc: st.doc,
     draft,
     entityIds: selection.entities?.entityIds ?? null,
   });
   const updateDraft = useCallback(
     (patch: Partial<MoveDraft>) => {
-      if (!openRef.current) return;
-      setBlocked(null);
+      if (!st.openRef.current) return;
+      st.setBlocked(null);
       setDraft({ ...draftRef.current, ...patch });
     },
-    [draftRef, openRef, setDraft],
+    [draftRef, setDraft, st],
   );
   return {
-    open,
+    open: st.open,
+    editingFeatureId: st.editingFeature?.id ?? null,
     canApply: derived.canApply,
-    draft: open ? draft : null,
-    preview: open ? derived.cardPreview.preview : null,
-    previewBlockerIds: open ? derived.cardPreview.blockerIds : NO_IDS,
+    draft: st.open ? draft : null,
+    preview: st.open ? derived.cardPreview.preview : null,
+    previewBlockerIds: st.open ? derived.cardPreview.blockerIds : NO_IDS,
     sketchGizmo,
     partSolidHandles,
     start,
+    openEdit,
     updateDraft,
     cancel,
     apply,

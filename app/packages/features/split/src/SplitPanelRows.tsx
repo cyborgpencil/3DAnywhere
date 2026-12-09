@@ -38,17 +38,24 @@ function formatVolMm3(volumeMm3: number | null): string {
 export function BodyPickerRow({
   bodies,
   bodyId,
-  locked,
+  unlockedBadge,
   onSelectBody,
 }: {
   readonly bodies: readonly SplitBodyOption[];
   readonly bodyId: NodeId;
-  readonly locked: boolean;
+  readonly unlockedBadge?: boolean | undefined;
   readonly onSelectBody: (id: NodeId) => void;
 }): ReactElement {
   return (
     <div data-testid="split-body-row">
-      <div className="split-blk">Body to split</div>
+      <div className="split-blk split-blk-row">
+        <span>Body to split</span>
+        {unlockedBadge ? (
+          <span className="split-unlocked" data-testid="split-body-unlocked">
+            Unlocked
+          </span>
+        ) : null}
+      </div>
       <div className="split-body-list" role="group" aria-label="Body to split">
         {bodies.map((body) => {
           const selected = body.id === bodyId;
@@ -58,7 +65,6 @@ export function BodyPickerRow({
               type="button"
               className={`split-pk${selected ? ' split-pk--sel' : ''}`}
               aria-pressed={selected}
-              disabled={locked}
               data-testid={`split-body-${body.id}`}
               onClick={() => {
                 onSelectBody(body.id);
@@ -79,11 +85,13 @@ export function SplitResultBox({
   keep,
   volumes,
   errorMessage,
+  editing,
 }: {
   readonly toolKind: SplitToolKind;
   readonly keep: SplitKeep;
   readonly volumes: SplitVolumesSummary;
   readonly errorMessage: string | null;
+  readonly editing?: boolean | undefined;
 }): ReactElement {
   if (errorMessage) {
     return (
@@ -113,6 +121,11 @@ export function SplitResultBox({
           </>
         ) : null}
       </div>
+      {editing && keep !== 'both' ? (
+        <div className="split-res__note" data-testid="split-edit-drop-note">
+          Side {keep === 'a' ? labelB : labelA} dropped on re-apply; downstream features rebuild.
+        </div>
+      ) : null}
     </div>
   );
 }

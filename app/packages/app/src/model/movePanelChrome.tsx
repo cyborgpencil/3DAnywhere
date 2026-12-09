@@ -28,6 +28,8 @@ export function MovePanelChrome(props: {
       deltaMm={move.deltaMm}
       rotationDeg={move.rotationDeg}
       rotationEnabled={true}
+      editingName={move.editingFeatureName ?? undefined}
+      targetName={move.editingTargetName ?? undefined}
       snapMode={move.snapMode}
       activeAxis={move.activeAxis}
       onSnapMode={move.setSnapMode}

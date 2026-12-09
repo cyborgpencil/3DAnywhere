@@ -171,6 +171,7 @@ function featureSignature(feature: Feature) {
       targets: feature.targetIds,
       sketchId: feature.sketchId ?? null,
       deltaMm: feature.deltaMm,
+      rotationDeg: feature.rotationDeg ?? null,
     };
   }
   if (

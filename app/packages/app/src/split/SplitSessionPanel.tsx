@@ -11,6 +11,7 @@ export type SplitSessionPanelArgs = {
   readonly panelBodies: readonly SplitBodyOption[];
   readonly sketches: readonly SplitBodyOption[];
   readonly editingFeatureId: NodeId | null;
+  readonly editingName?: string | undefined;
   readonly previewError: string | null;
   readonly previewVolumes: SplitVolumesSummary;
   readonly kernelStatus: 'idle' | 'loading' | 'ready' | 'error';
@@ -35,6 +36,7 @@ export function buildSplitPanelElement(args: SplitSessionPanelArgs): ReactElemen
       bodies={args.panelBodies}
       sketches={args.sketches}
       editing={args.editingFeatureId !== null}
+      editingName={args.editingName}
       bodyId={draft.bodyId}
       toolKind={draft.toolKind}
       plane={draft.plane}

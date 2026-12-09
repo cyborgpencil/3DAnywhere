@@ -11,6 +11,7 @@ import {
   resolveSplitFacePick,
   splitDraftFromFeature,
   splitDraftMatchesFeature,
+  splitPreviewSucceeded,
   splitToolIncomplete,
   splitToolPreviewTone,
   type SplittableBody,
@@ -207,5 +208,53 @@ describe('split session helpers', () => {
         ({ status: 'rolled-back', error: { message: 'plane misses' }, shapes: [] }) as never,
     };
     expect(readSplitPreviewVolumes(miss, 'both', 'sp-1').error).toBe('plane misses');
+
+    const consumedDownstream = {
+      getLastPreviewResult: () =>
+        ({
+          status: 'ok',
+          shapes: [{ featureId: 'fil-1', volumeMm3: 3900 }],
+          featureReports: [{ featureId: 'sp-1', status: 'ok', skipped: false, volumeMm3: 4000 }],
+        }) as never,
+    };
+    const parsedDownstream = readSplitPreviewVolumes(consumedDownstream, 'a', 'sp-1');
+    expect(splitPreviewSucceeded(consumedDownstream, 'sp-1', parsedDownstream)).toBe(true);
+  });
+
+  it('keeps original and pre-split bodies when switching Body to split and excludes post-split bodies', () => {
+    const base = createDocument();
+    const comp = base.nodes[base.activeComponentId];
+    const ex2: Feature = { ...EXTRUDE, id: 'ex-2', name: 'Extrude 2' };
+    const ex3After: Feature = { ...EXTRUDE, id: 'ex-3', name: 'Extrude 3' };
+    const doc =
+      comp?.kind === 'component'
+        ? {
+            ...base,
+            nodes: {
+              ...base.nodes,
+              [base.activeComponentId]: { ...comp, features: [EXTRUDE, ex2, STORED, ex3After] },
+              'b-a': {
+                id: 'b-a',
+                kind: 'body' as const,
+                name: 'Body 1',
+                parentId: base.activeComponentId,
+                visible: true,
+                locked: false,
+                sourceFeatureId: 'sp-1.A',
+              },
+            },
+          }
+        : base;
+    const bodies: SplittableBody[] = [
+      { ...BOX, id: 'sp-1.A', name: 'Body 1' },
+      { ...BOX, id: 'ex-2', name: 'Body 2' },
+      { ...BOX, id: 'ex-3', name: 'Body 3' },
+    ];
+    const switchedDraft = { ...defaultSplitDraft('ex-2', 'YZ', 10) };
+    const panelBodies = buildSplitPanelBodies(bodies, doc, 'sp-1', switchedDraft);
+    expect(panelBodies.map((b) => [b.id, b.name])).toEqual([
+      ['ex-1', 'Body 1'],
+      ['ex-2', 'Body 2'],
+    ]);
   });
 });

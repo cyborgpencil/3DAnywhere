@@ -162,12 +162,14 @@ function buildMoveUiProp(
     canMove: true,
     hint: move.open
       ? (move.hint ?? undefined)
-      : gizmoHint(
-          move.selectionName,
-          editingMovePad
-            ? 'type a distance · Tab next · Enter OK · Esc cancel'
-            : modelUi.moveGizmo.moveHint,
-        ),
+      : modelUi.moveGizmo.editingFeatureName && !editingMovePad
+        ? `Editing ${modelUi.moveGizmo.editingFeatureName} · delta & rotation unlocked`
+        : gizmoHint(
+            move.selectionName,
+            editingMovePad
+              ? 'type a distance · Tab next · Enter OK · Esc cancel'
+              : modelUi.moveGizmo.moveHint,
+          ),
     onMove: () => {
       pad.clearPad();
       modelUi.booleanSession.cancelBoolean();

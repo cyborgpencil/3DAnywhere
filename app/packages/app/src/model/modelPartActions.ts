@@ -24,6 +24,7 @@ export function buildTimelineStripProps(v: {
   readonly features: TimelineStripProps['features'];
   readonly rollback: TimelineStripProps['rollback'];
   readonly selectedFeatureId: TimelineStripProps['selectedFeatureId'];
+  readonly editingFeatureId?: TimelineStripProps['editingFeatureId'];
   readonly featureStatuses?: TimelineStripProps['featureStatuses'];
   readonly onSelectFeature: TimelineStripProps['onSelect'];
   readonly onEditFeature: TimelineStripProps['onEdit'];
@@ -35,6 +36,7 @@ export function buildTimelineStripProps(v: {
     features: v.features,
     rollback: v.rollback,
     selectedFeatureId: v.selectedFeatureId,
+    editingFeatureId: v.editingFeatureId,
     featureStatuses: v.featureStatuses,
     onSelect: v.onSelectFeature,
     onEdit: v.onEditFeature,
@@ -67,6 +69,7 @@ export function selectionBarShown(v: {
 function createFeatureEditor(
   modelUi: ModelWorkspace,
   pad: ReturnType<typeof useNumberPadControls>,
+  move: MoveSession,
   split: SplitSession,
   pattern: PatternSession | undefined,
   solidTools: SolidToolsSession | undefined,
@@ -74,11 +77,27 @@ function createFeatureEditor(
 ) {
   return (featureId: string) => {
     pad.clearPad();
+    move.cancel();
     split.cancelSplit();
     pattern?.cancelPattern();
     solidTools?.cancel();
     setOpenMenu('none');
     const feature = modelUi.timeline.features.find((item) => item.id === featureId);
+    if (feature?.kind === 'move') {
+      if (feature.targetKind === 'solid') {
+        modelUi.timeline.onEdit(featureId);
+        return;
+      }
+      modelUi.moveGizmo.cancelMove();
+      modelUi.cancelExtrude();
+      modelUi.cancelRevolve();
+      modelUi.fillet.cancelDraft();
+      modelUi.hole.cancelDraft();
+      modelUi.bridge.cancelDraft();
+      modelUi.booleanSession.cancelBoolean();
+      move.openEdit(feature);
+      return;
+    }
     if (feature?.kind === 'split') {
       split.openSplit(feature);
       return;
@@ -128,6 +147,27 @@ function buildBooleanRailAction(
   };
 }
 
+function resolveEditingFeatureId(
+  modelUi: ModelWorkspace,
+  move: MoveSession,
+  split: SplitSession,
+  pattern?: PatternSession,
+): string | null {
+  return (
+    modelUi.moveGizmo.editingFeatureId ??
+    move.editingFeatureId ??
+    split.editingFeatureId ??
+    pattern?.editingFeatureId ??
+    modelUi.fillet.editingFeatureId ??
+    modelUi.hole.editingFeatureId ??
+    modelUi.bridge.editingFeatureId ??
+    modelUi.booleanSession.editingFeatureId ??
+    modelUi.toolSessions.extrude.editingFeatureId ??
+    modelUi.toolSessions.revolve.editingFeatureId ??
+    null
+  );
+}
+
 export function buildPartTapActions(
   modelUi: ModelWorkspace,
   pad: ReturnType<typeof useNumberPadControls>,
@@ -137,10 +177,13 @@ export function buildPartTapActions(
   pattern?: PatternSession,
   solidTools?: SolidToolsSession,
 ) {
+  const editingFeatureId = resolveEditingFeatureId(modelUi, move, split, pattern);
+  const onEdit = createFeatureEditor(modelUi, pad, move, split, pattern, solidTools, setOpenMenu);
   return {
     timeline: {
       ...modelUi.timeline,
-      onEdit: createFeatureEditor(modelUi, pad, split, pattern, solidTools, setOpenMenu),
+      editingFeatureId,
+      onEdit,
     },
     onExtrudeTap: () => {
       pad.clearPad();
@@ -216,7 +259,7 @@ export function buildModelPartActions(
   return {
     tap,
     booleanAction,
-    editFeature: createFeatureEditor(modelUi, pad, split, pattern, solidTools, setOpenMenu),
+    editFeature: tap.timeline.onEdit,
     partActions: buildPartRailActions({
       extrude: {
         enabled: canExtrude || modelUi.hasExtrudeProfile,
