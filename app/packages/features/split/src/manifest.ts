@@ -23,6 +23,8 @@ export type SplitDraft = {
   readonly sketchId: NodeId | null;
   readonly toolBodyId: NodeId | null;
   readonly offsetMm: number;
+  readonly tiltUDeg: number;
+  readonly tiltVDeg: number;
   readonly keep: SplitKeep;
 };
 

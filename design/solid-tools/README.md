@@ -1,6 +1,6 @@
 # design\solid-tools
 
-**Solid tools** (19 frames; the owner approved the build on 2026-12-04): the Part rail and tool set, solid Boolean, mesh Boolean, sketch on a face or object, split body & reopened split edit, fillet / chamfer, shell, linear pattern, hole and revolve. Frames: `solid-tools\mockups\` (desktop 1280 × 720). Source: `solid_tools_v2.py` (with `mesh_kit.py`, the Mesh Mode frame helpers, so the mesh look matches; rails redrawn 2026-12-05 to the built flat rail under the Mode drop-down). PNGs are git-ignored; rebuild them with `python solid_tools_v2.py` (it writes the HTML and renders the PNGs with headless Chrome).
+**Solid tools** (22 frames; the owner approved the build on 2026-12-04): the Part rail and tool set, solid Boolean, mesh Boolean, sketch on a face or object, split body & reopened split edit & on-body Face split gizmo, fillet / chamfer, shell, linear pattern, hole and revolve. Frames: `solid-tools\mockups\` (desktop 1280 × 720, plus inner screen `solid-22` at 752 × 835). Source: `solid_tools_v2.py` (with `mesh_kit.py`, the Mesh Mode frame helpers, so the mesh look matches; rails redrawn 2026-12-05 to the built flat rail under the Mode drop-down), `solid_tools_b3b_v2.py`, and `solid_split_face_v2.py`. PNGs are git-ignored; rebuild them with `python solid_tools_v2.py` and `python solid_split_face_v2.py` (writes the HTML and renders PNGs with headless Chromium).
 
 These frames are the **approved design**: the guesses Q1 to Q32 in `DESIGN.md` §15 (single source) are RESOLVED (the owner kept the Q1 to Q27 defaults on 2026-12-04; Q28 to Q32 resolved at defaults). The topological naming strategy for sketch on face is `ARCHITECTURE.md` §18 item 28.
 
@@ -13,7 +13,7 @@ These frames are the **approved design**: the guesses Q1 to Q32 in `DESIGN.md` �
 | `solid-03-mesh-boolean-in-progress` | Mesh Boolean in Mesh Mode: the same card, a watertight check line per mesh, all-triangle result. |
 | `solid-04-sketch-on-face-pick` | New sketch picker with "Selected face" turned on by one planar face; right-click "New sketch on face"; key `S`. |
 | `solid-05-sketch-on-face-active` | A sketch open on a face: tinted plane sheet with dot grid, dashed source-face outline, plane strip with Look at plane and Change… |
-| `solid-06-split-body` | Split body card (Body, Splitting tool Plane / Face / Body, Offset, Keep Both / A / B or Outside / Inside); both pieces preview together as one turquoise ghost over the unchanged body; Enter / OK applies, Esc discards, double-click re-edits Tool and Offset. |
+| `solid-06-split-body` | Split body card (Body, Splitting tool Axis / Face / Sketch / Body, Offset, Center / Flip / Reset, Tilt U / V, Keep Both / A / B or Outside / Inside); both pieces preview together as one turquoise ghost plus translucent cutting plane and on-body 3D gizmo (`solid-20..22`); Enter / OK applies, Esc discards, double-click re-edits. |
 | `solid-07-fillet-panel` | Fillet card (Radius 3.00 mm, Type Constant / Variable later, Tangent chain); picked edges; the whole filleted body previews translucent turquoise over the unchanged original, with bands marking the rounds (panel v2). |
 | `solid-08-linear-pattern` | **Built (2026-12-06):** Linear pattern card (Objects body picker, Direction `X \| Y \| Z` or picked straight 3D edge + `⇅` Flip, Count `2..200`, Spacing / Total, Join / New bodies, Copies & Span summary + compound-body warning); whole-result turquoise preview, Enter / OK applies `Pattern N`, Esc discards, double-click re-edits. |
 | `solid-09-hole-panel` | Hole card (Type Simple / Counterbore / Countersink, Diameter, Depth Through all / Distance, Points); holes placed by clicking a planar face, white dashed hover preview with live X / Y; the whole holed body previews translucent turquoise over the unchanged original (panel v2). |
@@ -26,9 +26,12 @@ These frames are the **approved design**: the guesses Q1 to Q32 in `DESIGN.md` �
 | `solid-16-circular-pattern` | **Built (2026-12-08):** Circular pattern card (`Objects`, `Axis: X \| Y \| Z \| Axis node`, `Count`, `Angle`, `Join \| New bodies`). |
 | `solid-17-mirror-body` | **Built (2026-12-08):** Mirror body card (`Objects`, `Plane: XY \| XZ \| YZ \| Plane node`, `Join \| New body`). |
 | `solid-18-hole-reference` | **Built (2026-12-08):** Hole card with `Reference` pick (`edge`, `node`, `object`, or Outliner item), live `Offset` / `Offset X/Y`, highlighted reference + dashed orange offset line, and `OFFS` right slider. |
-| `solid-19-split-reopen-edit` | **Planned (`not built`):** Reopening `Split 1` from Features unlocks both `Body to split` (`Body 1` / `Body 2`) and `Keep` (`Both / A / B` or `Outside / Inside`), previewing the kept piece and dimmed dropped side. |
+| `solid-19-split-reopen-edit` | **Built (2026-12-09):** Reopening `Split 1` from Features unlocks both `Body to split` (`Body 1` / `Body 2`) and `Keep` (`Both / A / B` or `Outside / Inside`), previewing the kept piece and dimmed dropped side. |
+| `solid-20-split-face-gizmo` | **Built (2026-12-09):** Preselected planar face opens `Split > Face` targeting the body itself with live translucent cutting plane sheet, stationary original-face ghost, on-body 3D normal + Tilt U/V SVG gizmo, `Center` / `Flip` / `Reset` buttons, and `OFFS` right slider. |
+| `solid-21-split-face-tilted-cut` | **Built (2026-12-09):** Moved & tilted Face cutting plane (`Offset`, `Tilt U`, `Tilt V`) cutting diagonally through the body into `A` and `B` pieces with two-piece preview and `1`-step undo. |
+| `solid-22-split-face-inner-screen` | **Built (2026-12-09):** Inner screen (`752 × 835 at 3x`): crease-safe `Split` card left of fold (`x <= 376`) with `>= 44 px` action targets and on-body 3D SVG gizmo on the right canvas half. |
 
-Frames `solid-13`..`solid-18` live beside `solid_tools_b3b_v2.py`; `solid-19` lives in `solid_tools_v2.py`. **Chamfer**, **Shell**, **Draft**, **Sweep**, **Loft**, **Circular pattern**, **Mirror body**, and **Hole Reference** are all built.
+Frames `solid-13`..`solid-18` live beside `solid_tools_b3b_v2.py`; `solid-19` lives in `solid_tools_v2.py`; `solid-20`..`solid-22` live in `solid_split_face_v2.py`. **Chamfer**, **Shell**, **Draft**, **Sweep**, **Loft**, **Circular pattern**, **Mirror body**, **Hole Reference**, and **On-body Split Face Gizmo** are all built.
 
 ## Build order (guess, Q21)
 

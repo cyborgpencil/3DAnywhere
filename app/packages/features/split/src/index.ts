@@ -23,3 +23,4 @@ export {
   type SplitPanelProps,
   type SplitVolumesSummary,
 } from './SplitPanel';
+export type { SplitNumericFieldKey } from './SplitPanelRows';

@@ -73,13 +73,19 @@ function validateBooleanFeature(feature: Record<string, unknown>): void {
   }
 }
 
+function isValidOptionalSplitTilt(value: unknown): boolean {
+  return value === undefined || (typeof value === 'number' && Number.isFinite(value));
+}
+
 function isValidSplitTool(tool: unknown, targetBodyId: string): boolean {
   if (!isRecord(tool)) return false;
   if (tool.kind === 'plane') {
     return (
       (tool.plane === 'XY' || tool.plane === 'XZ' || tool.plane === 'YZ') &&
       typeof tool.offsetMm === 'number' &&
-      Number.isFinite(tool.offsetMm)
+      Number.isFinite(tool.offsetMm) &&
+      isValidOptionalSplitTilt(tool.tiltUDeg) &&
+      isValidOptionalSplitTilt(tool.tiltVDeg)
     );
   }
   if (tool.kind === 'face') {
@@ -89,8 +95,13 @@ function isValidSplitTool(tool: unknown, targetBodyId: string): boolean {
       isNonEmptyString(tool.face.featureId) &&
       isNonEmptyString(tool.face.role) &&
       typeof tool.offsetMm === 'number' &&
-      Number.isFinite(tool.offsetMm)
+      Number.isFinite(tool.offsetMm) &&
+      isValidOptionalSplitTilt(tool.tiltUDeg) &&
+      isValidOptionalSplitTilt(tool.tiltVDeg)
     );
+  }
+  if (tool.kind === 'sketch') {
+    return isNonEmptyString(tool.sketchId);
   }
   if (tool.kind === 'body') {
     return isNonEmptyString(tool.toolBodyId) && tool.toolBodyId !== targetBodyId;

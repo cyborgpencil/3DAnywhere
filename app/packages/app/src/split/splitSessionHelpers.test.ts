@@ -6,9 +6,12 @@ import {
   buildSplitPreviewFeatureList,
   canCommitSplit,
   formatSplitHint,
+  hasSplitTilt,
   readSplitPreviewVolumes,
+  resolveDefaultSplitDraft,
   resolveSplitBodyPick,
   resolveSplitFacePick,
+  resolveSplitPlaneVisual,
   splitDraftFromFeature,
   splitDraftMatchesFeature,
   splitPreviewSucceeded,
@@ -256,5 +259,110 @@ describe('split session helpers', () => {
       ['ex-1', 'Body 1'],
       ['ex-2', 'Body 2'],
     ]);
+  });
+
+  it('keeps the preselected planar face body itself as targetBodyId in resolveDefaultSplitDraft', () => {
+    const base = createDocument();
+    const comp = base.nodes[base.activeComponentId];
+    const ex2: Feature = { ...EXTRUDE, id: 'ex-2', name: 'Extrude 2' };
+    const doc =
+      comp?.kind === 'component'
+        ? { ...base, nodes: { ...base.nodes, [comp.id]: { ...comp, features: [EXTRUDE, ex2] } } }
+        : base;
+    const plane = {
+      originMm: { x: 0, y: 0, z: 20 },
+      normal: { x: 0, y: 0, z: 1 },
+      xAxis: { x: 1, y: 0, z: 0 },
+    };
+    const meshes = [
+      {
+        handleId: 'h-1',
+        featureId: 'ex-1',
+        mesh: {
+          boundingBoxMm: BOX.boundingBoxMm,
+          faceGroups: [{ faceId: 1, planar: true, plane }],
+        },
+      },
+      {
+        handleId: 'h-2',
+        featureId: 'ex-2',
+        mesh: { boundingBoxMm: BOX.boundingBoxMm, faceGroups: [] },
+      },
+    ] as never;
+    const lastRebuild = {
+      featureReports: [
+        { featureId: 'ex-1', skipped: false, taggedFaces: [{ role: 'cap:end', plane }] },
+      ],
+    } as never;
+    const bodies: SplittableBody[] = [BOX, { ...BOX, id: 'ex-2', name: 'Body 2' }];
+    const draft = resolveDefaultSplitDraft({
+      doc,
+      defaultBodyId: 'ex-2',
+      bodies,
+      selectedSolids: [{ kind: 'face', handleId: 'h-1', faceId: 1 }],
+      meshes,
+      lastRebuild,
+      outlinerNodeId: null,
+    });
+    expect(draft.toolKind).toBe('face');
+    expect(draft.bodyId).toBe('ex-1');
+    expect(draft.face).toEqual({ kind: 'face', featureId: 'ex-1', role: 'cap:end' });
+    expect(draft.offsetMm).toBe(0);
+    expect(draft.tiltUDeg).toBe(0);
+    expect(draft.tiltVDeg).toBe(0);
+  });
+
+  it('builds translucent ghost + active preview planes and tilt/commit helpers', () => {
+    const base = createDocument();
+    const comp = base.nodes[base.activeComponentId];
+    const doc =
+      comp?.kind === 'component'
+        ? { ...base, nodes: { ...base.nodes, [comp.id]: { ...comp, features: [EXTRUDE] } } }
+        : base;
+    const lastRebuild = {
+      featureReports: [
+        {
+          featureId: 'ex-1',
+          skipped: false,
+          taggedFaces: [
+            {
+              role: 'cap:end',
+              plane: {
+                originMm: { x: 10, y: 5, z: 20 },
+                normal: { x: 0, y: 0, z: 1 },
+                xAxis: { x: 1, y: 0, z: 0 },
+              },
+            },
+          ],
+        },
+      ],
+    } as never;
+    const tiltedDraft = {
+      ...defaultSplitDraft('ex-1'),
+      toolKind: 'face' as const,
+      face: { kind: 'face' as const, featureId: 'ex-1', role: 'cap:end' },
+      faceLabel: 'Extrude 1 · top face',
+      offsetMm: -10,
+      tiltUDeg: 15,
+      tiltVDeg: 0,
+    };
+    expect(hasSplitTilt(tiltedDraft)).toBe(true);
+    expect(canCommitSplit(tiltedDraft, [BOX], 'ready', null, false, false)).toBe(false);
+    expect(canCommitSplit(tiltedDraft, [BOX], 'ready', null, false, true)).toBe(true);
+
+    const visual = resolveSplitPlaneVisual({
+      doc,
+      lastRebuild,
+      bodies: [BOX],
+      draft: tiltedDraft,
+      previewOk: false,
+    });
+    expect(visual).not.toBeNull();
+    expect(visual?.midpointOffsetMm).toBeCloseTo(-15, 5);
+    expect(visual?.previewPlanes.map((p) => p.id)).toEqual([
+      'split-face-origin-ghost',
+      'split-plane-active',
+    ]);
+    expect(visual?.previewPlanes[1]?.tintColor).toBe(0xff8a3d);
   });
 });

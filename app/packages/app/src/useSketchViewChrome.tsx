@@ -214,6 +214,7 @@ export type SketchViewChromeDeps = {
   readonly onOpenAddPlane?: (() => void) | undefined;
   readonly constructOpen?: boolean | undefined;
   readonly constructPreviewPlanes?: readonly WorldPlanePreview[] | undefined;
+  readonly splitPreviewPlanes?: readonly WorldPlanePreview[] | undefined;
   readonly constructVisuals?:
     | {
         readonly planes: readonly WorldPlanePreview[];
@@ -361,6 +362,7 @@ function renderWorldUnderlay(
     ...(deps.newSketchPlanePreviews ?? []),
     ...(deps.constructVisuals?.planes ?? []),
     ...(deps.constructPreviewPlanes ?? []),
+    ...(deps.splitPreviewPlanes ?? []),
   ];
   return (
     <>

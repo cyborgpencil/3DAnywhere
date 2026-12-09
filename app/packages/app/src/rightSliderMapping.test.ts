@@ -85,5 +85,15 @@ describe('resolveRightSliderBinding (B5)', () => {
         baseCtx({ camPanel: 'simulate', camProgress01: 0.4, onChangeCamProgress01: vi.fn() }),
       ).label,
     ).toBe('PROG');
+    const onSplitOffset = vi.fn();
+    const splitOffs = resolveRightSliderBinding(
+      baseCtx({ splitOffsetMm: -7.5, onChangeSplitOffsetMm: onSplitOffset }),
+    );
+    expect(splitOffs.paramKey).toBe('split-offset');
+    expect(splitOffs.label).toBe('OFFS');
+    expect(splitOffs.unit).toBe('mm');
+    expect(splitOffs.value).toBe(-7.5);
+    splitOffs.onChange(-12);
+    expect(onSplitOffset).toHaveBeenCalledWith(-12);
   });
 });

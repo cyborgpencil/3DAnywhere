@@ -552,4 +552,60 @@ describe('Split body feature', () => {
     expect(movedPiece?.volumeMm3).toBeCloseTo(8000, 1);
     disposeSolidSession(session);
   }, 30_000);
+
+  it('applies a tilted Face split on the body itself, preserves tilt across archive & undo', async () => {
+    const { store, nextId } = seedBoxDoc();
+    const tiltedDraft = {
+      ...defaultSplitDraft('ex-1', 'YZ', -5, 'both'),
+      toolKind: 'face' as const,
+      face: { kind: 'face' as const, featureId: 'ex-1', role: 'cap:end' },
+      faceLabel: 'Extrude 1 · top face',
+      tiltUDeg: 15,
+      tiltVDeg: -5,
+    };
+    const applied = applySplitDraft(store, tiltedDraft, nextId);
+    expect(applied).not.toBeNull();
+    const featureId = applied?.featureId ?? '';
+    const sp = getComponentNode(
+      store.getDocument(),
+      store.getDocument().activeComponentId,
+    )?.features.find((f): f is SplitFeature => f.id === featureId);
+    expect(sp?.tool).toEqual({
+      kind: 'face',
+      face: { kind: 'face', featureId: 'ex-1', role: 'cap:end' },
+      offsetMm: -5,
+      tiltUDeg: 15,
+      tiltVDeg: -5,
+    });
+
+    const reopened = unpackProjectArchive(
+      packProjectArchive({ document: store.getDocument(), savedAt: 1 }),
+    );
+    const reopenedSp = getComponentNode(
+      reopened.document,
+      reopened.document.activeComponentId,
+    )?.features.find((f): f is SplitFeature => f.id === featureId);
+    expect(reopenedSp?.tool).toEqual(sp?.tool);
+
+    setOC(await initOpenCascade());
+    const session = createSolidSession();
+    const rebuilt = runRebuild(session, {
+      profiles: { 'sk-box': makeBoxProfile('sk-box') },
+      features:
+        getComponentNode(store.getDocument(), store.getDocument().activeComponentId)?.features ??
+        [],
+    });
+    expect(rebuilt.status).toBe('ok');
+    expect(rebuilt.shapes).toHaveLength(2);
+    const total = rebuilt.shapes.reduce((acc, s) => acc + s.volumeMm3, 0);
+    expect(total).toBeCloseTo(6000, 0);
+    disposeSolidSession(session);
+
+    expect(store.undo()).toBe('document');
+    expect(
+      getComponentNode(store.getDocument(), store.getDocument().activeComponentId)?.features.some(
+        (f) => f.kind === 'split',
+      ),
+    ).toBe(false);
+  }, 30_000);
 });

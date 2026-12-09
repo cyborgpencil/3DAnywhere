@@ -12,13 +12,16 @@ import './split-panel.css';
 import type { SplitToolKind } from './manifest';
 import {
   BodyPickerRow,
+  SplitAngleRow,
   SplitFacePickerRow,
   SplitOffsetRow,
+  SplitQuickActionsRow,
   SplitResultBox,
   SplitSketchPickerRow,
   SplitToolBodyRow,
   SplitToolSegRow,
   type SplitBodyOption,
+  type SplitNumericFieldKey,
   type SplitVolumesSummary,
 } from './SplitPanelRows';
 
@@ -34,6 +37,10 @@ export type SplitPanelProps = {
   readonly sketchId?: NodeId | null | undefined;
   readonly toolBodyId: NodeId | null;
   readonly offsetMm: number;
+  readonly tiltUDeg?: number | undefined;
+  readonly tiltVDeg?: number | undefined;
+  readonly canCenter?: boolean | undefined;
+  readonly hasNonZeroTransform?: boolean | undefined;
   readonly keep: SplitKeep;
   readonly volumes: SplitVolumesSummary;
   readonly errorMessage: string | null;
@@ -55,7 +62,10 @@ export type SplitPanelProps = {
   readonly onSelectSketch?: ((sketchId: NodeId) => void) | undefined;
   readonly onSelectToolBody: (bodyId: NodeId) => void;
   readonly onKeep: (keep: SplitKeep) => void;
-  readonly onOpenField: (key: 'split-offset') => void;
+  readonly onCenter?: (() => void) | undefined;
+  readonly onFlip?: (() => void) | undefined;
+  readonly onReset?: (() => void) | undefined;
+  readonly onOpenField: (key: SplitNumericFieldKey) => void;
   readonly onPadKey: (key: NumberPadKey) => void;
   readonly onPadNext: () => void;
   readonly onPadDone: () => void;
@@ -84,6 +94,106 @@ const KEEP_OPTIONS_BODY: readonly DialogSegmentedOption[] = [
   { value: 'a', label: 'Outside', testId: 'split-keep-a' },
   { value: 'b', label: 'Inside', testId: 'split-keep-b' },
 ];
+
+function SplitTiltFields({
+  props,
+  dialogRef,
+  applyDisabled,
+}: {
+  readonly props: SplitPanelProps;
+  readonly dialogRef: { readonly current: HTMLElement | null };
+  readonly applyDisabled: boolean;
+}): ReactElement {
+  return (
+    <>
+      <SplitAngleRow
+        fieldKey="split-tilt-u"
+        label="Tilt U"
+        testId="split-tilt-u"
+        inputTestId="split-tilt-u-input"
+        angleDeg={props.tiltUDeg ?? 0}
+        editingFieldKey={props.editingFieldKey}
+        editingBuffer={props.editingBuffer}
+        showKeypadButton={props.showKeypadButton}
+        padVisible={props.padVisible}
+        onTogglePad={props.onTogglePad}
+        onOpenField={props.onOpenField}
+        onPadKey={props.onPadKey}
+        onPadNext={props.onPadNext}
+        onPadDone={props.onPadDone}
+        onApply={props.onApply}
+        dialogRef={dialogRef}
+        applyDisabled={applyDisabled}
+      />
+      <SplitAngleRow
+        fieldKey="split-tilt-v"
+        label="Tilt V"
+        testId="split-tilt-v"
+        inputTestId="split-tilt-v-input"
+        angleDeg={props.tiltVDeg ?? 0}
+        editingFieldKey={props.editingFieldKey}
+        editingBuffer={props.editingBuffer}
+        showKeypadButton={props.showKeypadButton}
+        padVisible={props.padVisible}
+        onTogglePad={props.onTogglePad}
+        onOpenField={props.onOpenField}
+        onPadKey={props.onPadKey}
+        onPadNext={props.onPadNext}
+        onPadDone={props.onPadDone}
+        onApply={props.onApply}
+        dialogRef={dialogRef}
+        applyDisabled={applyDisabled}
+      />
+    </>
+  );
+}
+
+function SplitTransformFields({
+  props,
+  dialogRef,
+  offsetBtnRef,
+  precision,
+  applyDisabled,
+}: {
+  readonly props: SplitPanelProps;
+  readonly dialogRef: { readonly current: HTMLElement | null };
+  readonly offsetBtnRef: { readonly current: HTMLButtonElement | null };
+  readonly precision: number;
+  readonly applyDisabled: boolean;
+}): ReactElement {
+  return (
+    <>
+      <SplitOffsetRow
+        offsetMm={props.offsetMm}
+        displayUnit={props.displayUnit}
+        editingFieldKey={props.editingFieldKey}
+        editingBuffer={props.editingBuffer}
+        showKeypadButton={props.showKeypadButton}
+        padVisible={props.padVisible}
+        onTogglePad={props.onTogglePad}
+        onOpenField={props.onOpenField}
+        onPadKey={props.onPadKey}
+        onPadNext={props.onPadNext}
+        onPadDone={props.onPadDone}
+        onApply={props.onApply}
+        dialogRef={dialogRef}
+        offsetBtnRef={offsetBtnRef}
+        precision={precision}
+        applyDisabled={applyDisabled}
+      />
+      {props.onCenter && props.onFlip && props.onReset ? (
+        <SplitQuickActionsRow
+          canCenter={Boolean(props.canCenter)}
+          hasNonZeroTransform={Boolean(props.hasNonZeroTransform)}
+          onCenter={props.onCenter}
+          onFlip={props.onFlip}
+          onReset={props.onReset}
+        />
+      ) : null}
+      <SplitTiltFields props={props} dialogRef={dialogRef} applyDisabled={applyDisabled} />
+    </>
+  );
+}
 
 function SplitToolSection({
   props,
@@ -132,19 +242,8 @@ function SplitToolSection({
         />
       ) : null}
       {props.toolKind === 'plane' || props.toolKind === 'face' ? (
-        <SplitOffsetRow
-          offsetMm={props.offsetMm}
-          displayUnit={props.displayUnit}
-          editingFieldKey={props.editingFieldKey}
-          editingBuffer={props.editingBuffer}
-          showKeypadButton={props.showKeypadButton}
-          padVisible={props.padVisible}
-          onTogglePad={props.onTogglePad}
-          onOpenField={props.onOpenField}
-          onPadKey={props.onPadKey}
-          onPadNext={props.onPadNext}
-          onPadDone={props.onPadDone}
-          onApply={props.onApply}
+        <SplitTransformFields
+          props={props}
           dialogRef={dialogRef}
           offsetBtnRef={offsetBtnRef}
           precision={precision}

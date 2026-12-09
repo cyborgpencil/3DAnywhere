@@ -353,6 +353,10 @@ function validateExtrudeOrCutFeature(feature: Record<string, unknown>): void {
   }
 }
 
+function isOptionalFiniteNumber(value: unknown): boolean {
+  return value === undefined || (typeof value === 'number' && Number.isFinite(value));
+}
+
 function validateSplitFeature(feature: Record<string, unknown>): void {
   const keepOk = feature.keep === 'both' || feature.keep === 'a' || feature.keep === 'b';
   const tool = isRecord(feature.tool) ? feature.tool : null;
@@ -364,14 +368,18 @@ function validateSplitFeature(feature: Record<string, unknown>): void {
     (kind === 'plane' &&
       (tool.plane === 'XY' || tool.plane === 'XZ' || tool.plane === 'YZ') &&
       typeof tool.offsetMm === 'number' &&
-      Number.isFinite(tool.offsetMm)) ||
+      Number.isFinite(tool.offsetMm) &&
+      isOptionalFiniteNumber(tool.tiltUDeg) &&
+      isOptionalFiniteNumber(tool.tiltVDeg)) ||
     (kind === 'face' &&
       isRecord(tool.face) &&
       tool.face.kind === 'face' &&
       isNonEmptyString(tool.face.featureId) &&
       isNonEmptyString(tool.face.role) &&
       typeof tool.offsetMm === 'number' &&
-      Number.isFinite(tool.offsetMm)) ||
+      Number.isFinite(tool.offsetMm) &&
+      isOptionalFiniteNumber(tool.tiltUDeg) &&
+      isOptionalFiniteNumber(tool.tiltVDeg)) ||
     (kind === 'body' && isNonEmptyString(tool.toolBodyId)) ||
     (kind === 'sketch' &&
       isNonEmptyString(tool.sketchId) &&

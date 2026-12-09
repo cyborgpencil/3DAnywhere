@@ -361,6 +361,16 @@ export {
   type UpdateImagePatch,
 } from './commands/imageCommands';
 export { canonicalizeEdgeRef, edgeRefKey } from './document/edgeRefs';
+export {
+  SPLIT_TILT_MAX_DEG,
+  baseSplitPlaneBasis,
+  clampSplitTiltDeg,
+  computeBodyMidpointOffsetMm,
+  computeSplitPlaneFrame,
+  faceSplitPlaneBasis,
+  projectPointOntoPlane,
+  type SplitPlaneBasis,
+} from './document/splitPlaneMath';
 export { isZeroVec3Deg, rotateVec3EulerDeg, transformPointEulerDeg } from './math/vec3Euler';
 export type * from './document/camTypes';
 export {

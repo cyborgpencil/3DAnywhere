@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import {
   setActiveSketchCommand,
+  type CameraState,
   type Feature,
   type NodeId,
   type ProjectDocument,
   type SplitFeature,
 } from '@3da/core';
-import type { ModelSelectionRef } from '@3da/render';
+import type { ModelSelectionRef, WorldPlanePreview } from '@3da/render';
 import {
   SPLIT_DISABLED_REASON,
   type SplitDraft,
@@ -16,7 +17,10 @@ import { type SplitBodyOption, type SplitVolumesSummary } from '../../../feature
 import type { BodyMeshView, RebuildController } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
 import type { CustomNumberPadBridge, useNumberPadControls } from '../useSketchNumberPad';
+import { loadWorldView } from '../world/worldViewLoader';
+import { SplitGizmoOverlay } from './SplitGizmoOverlay';
 import { buildSplitPanelElement } from './SplitSessionPanel';
+import { useSplitTransformControls } from './useSplitTransformControls';
 import { commitSplitWithModule, dispatchSplitPreview } from './splitCommitHelpers';
 import { getLoadedSplitFeature, loadSplitFeature } from './splitFeatureLoader';
 import { createSplitNumberPadBridge } from './splitNumberPad';
@@ -46,6 +50,8 @@ export type SplitSessionDeps = {
   readonly outlinerNodeId: NodeId | null;
   readonly timelineFeatureId: NodeId | null;
   readonly kernelStatus: 'idle' | 'loading' | 'ready' | 'error';
+  readonly camera?: CameraState | undefined;
+  readonly viewport?: { readonly width: number; readonly height: number } | undefined;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly setAppMode: (mode: 'model') => void;
   readonly startKernel: () => void;
@@ -61,6 +67,10 @@ export type SplitSession = {
   readonly canSplit: boolean;
   readonly hint: string | null;
   readonly bridge: CustomNumberPadBridge;
+  readonly previewPlanes: readonly WorldPlanePreview[];
+  readonly hasOffsetControl: boolean;
+  readonly offsetMm: number | null;
+  readonly updateOffsetMm: (mm: number) => void;
   /** Opens Split: a new one, or the given Split row for re-editing its body, tool, offset, and keep. */
   readonly openSplit: (feature?: SplitFeature) => void;
   readonly onPickHit: (hit: ModelSelectionRef | null) => void;
@@ -70,6 +80,7 @@ export type SplitSession = {
     pad: ReturnType<typeof useNumberPadControls>,
     showKeypadButton: boolean | undefined,
   ) => ReactElement | null;
+  readonly renderGizmoOverlay: (isTouch?: boolean) => ReactElement | null;
 };
 
 function useSplitPreviewState(deps: SplitSessionDeps, bodies: readonly SplittableBody[]) {
@@ -150,6 +161,7 @@ function useSplitOpeners(
   const prepareOpen = useCallback(() => {
     deps.startKernel();
     void loadSplitFeature().catch(() => undefined);
+    void loadWorldView().catch(() => undefined);
     deps.onBeforeOpen();
     if (deps.runtime.store.getDocument().activeSketchId !== null) {
       deps.runtime.store.dispatch(setActiveSketchCommand(null));
@@ -365,6 +377,68 @@ function useSplitDerived(
   return { editingFeatureId, canApply, panelBodies };
 }
 
+function buildSplitRenderers(args: {
+  readonly deps: SplitSessionDeps;
+  readonly state: ReturnType<typeof useSplitPreviewState>;
+  readonly actions: ReturnType<typeof useSplitActions>;
+  readonly tf: ReturnType<typeof useSplitTransformControls>;
+  readonly panelBodies: readonly SplitBodyOption[];
+  readonly sketches: readonly SplitBodyOption[];
+  readonly editingFeatureId: NodeId | null;
+  readonly editingName: string | undefined;
+  readonly canApply: boolean;
+}) {
+  const {
+    deps,
+    state,
+    actions,
+    tf,
+    panelBodies,
+    sketches,
+    editingFeatureId,
+    editingName,
+    canApply,
+  } = args;
+  const renderPanel: SplitSession['renderPanel'] = (pad, showKeypadButton) =>
+    state.draft === null
+      ? null
+      : buildSplitPanelElement({
+          draft: state.draft,
+          panelBodies,
+          sketches,
+          editingFeatureId,
+          editingName,
+          previewError: state.previewError,
+          previewVolumes: state.previewVolumes,
+          kernelStatus: deps.kernelStatus,
+          doc: deps.doc,
+          canApply,
+          canCenter: tf.visual !== null,
+          pad,
+          showKeypadButton,
+          updateDraft: actions.updateDraft,
+          onSelectToolKind: tf.onSelectToolKind,
+          onCenter: tf.onCenter,
+          onFlip: tf.onFlip,
+          onReset: tf.onReset,
+          applySplit: actions.applySplit,
+          cancelSplit: actions.cancelSplit,
+        });
+  const renderGizmoOverlay: SplitSession['renderGizmoOverlay'] = (isTouch) =>
+    state.draft && tf.visual && deps.camera && deps.viewport ? (
+      <SplitGizmoOverlay
+        visual={tf.visual}
+        draft={state.draft}
+        camera={deps.camera}
+        viewport={deps.viewport}
+        displayUnit={deps.doc.units.displayUnit}
+        isTouch={isTouch}
+        onUpdateDraft={actions.updateDraft}
+      />
+    ) : null;
+  return { renderPanel, renderGizmoOverlay };
+}
+
 /** Split body session: eager descriptor + state, lazy SplitPanel and command module. */
 export function useSplitSession(deps: SplitSessionDeps): SplitSession {
   const bodies = useMemo(
@@ -385,33 +459,34 @@ export function useSplitSession(deps: SplitSessionDeps): SplitSession {
       }),
     [actions.updateDraft, deps.runtime, state.draftRef],
   );
-
   const { editingFeatureId, canApply, panelBodies } = useSplitDerived(deps, bodies, state);
+  const tf = useSplitTransformControls({
+    doc: deps.doc,
+    rebuild: deps.rebuild,
+    bodies,
+    sketches,
+    meshes: deps.meshes,
+    selectedSolids: deps.selectedSolids,
+    draft: state.draft,
+    draftRef: state.draftRef,
+    previewOk: state.previewOk,
+    updateDraft: actions.updateDraft,
+  });
   const editingName =
     editingFeatureId !== null
       ? deps.features.find((f) => f.id === editingFeatureId)?.name
       : undefined;
-  const renderPanel: SplitSession['renderPanel'] = (pad, showKeypadButton) =>
-    state.draft === null
-      ? null
-      : buildSplitPanelElement({
-          draft: state.draft,
-          panelBodies,
-          sketches,
-          editingFeatureId,
-          editingName,
-          previewError: state.previewError,
-          previewVolumes: state.previewVolumes,
-          kernelStatus: deps.kernelStatus,
-          doc: deps.doc,
-          canApply,
-          pad,
-          showKeypadButton,
-          updateDraft: actions.updateDraft,
-          applySplit: actions.applySplit,
-          cancelSplit: actions.cancelSplit,
-        });
-
+  const { renderPanel, renderGizmoOverlay } = buildSplitRenderers({
+    deps,
+    state,
+    actions,
+    tf,
+    panelBodies,
+    sketches,
+    editingFeatureId,
+    editingName,
+    canApply,
+  });
   return {
     open: state.draft !== null,
     editingFeatureId,
@@ -419,10 +494,15 @@ export function useSplitSession(deps: SplitSessionDeps): SplitSession {
     canSplit: bodies.length > 0,
     hint: state.draft ? formatSplitHint(state.draft, deps.doc, editingName) : null,
     bridge,
+    previewPlanes: tf.previewPlanes,
+    hasOffsetControl: tf.hasOffsetControl,
+    offsetMm: tf.offsetMm,
+    updateOffsetMm: tf.updateOffsetMm,
     openSplit: actions.openSplit,
     onPickHit,
     applySplit: actions.applySplit,
     cancelSplit: actions.cancelSplit,
     renderPanel,
+    renderGizmoOverlay,
   };
 }

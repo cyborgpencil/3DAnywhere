@@ -1,8 +1,9 @@
-import type { NodeId } from '@3da/core';
-import type { CamOverlaySpec } from '@3da/render';
+import { isFeatureEnabled, type NodeId } from '@3da/core';
+import type { CamOverlaySpec, WorldPlanePreview } from '@3da/render';
 import type { OpenMenuKind } from '@3da/ui';
 import { collectVisibleConstructionVisuals } from './construct/constructHelpers';
 import type { useConstructSession } from './construct/useConstructSession';
+import { sketchSelectionRef } from './model/partSketchInput';
 import type { ModelWorkspace } from './model/useModelWorkspace';
 import type { MoveSession } from './move/useMoveSession';
 import type { useOutliner } from './outliner/useOutliner';
@@ -56,6 +57,7 @@ export function useRailChromeFor(
     readonly movePreview: MoveSession['preview'];
     readonly sketchMoveGizmo?: MoveSession['sketchGizmo'] | undefined;
     readonly construct?: ReturnType<typeof useConstructSession> | undefined;
+    readonly splitPreviewPlanes?: readonly WorldPlanePreview[] | undefined;
     readonly showLockedViewGrid?: boolean | undefined;
   },
   railCallbacks: ReturnType<typeof railCallbacksFor>,
@@ -79,6 +81,7 @@ export function useRailChromeFor(
     solids: modelUi.solids,
     toolPreview: modelUi.toolPreview,
     movePreview: deps.movePreview,
+    splitPreviewPlanes: deps.splitPreviewPlanes,
     selectedSolids: modelUi.selectedSolids,
     hoveredSolids: modelUi.hoveredSolids,
     selectMode: modelUi.selectMode,
@@ -94,4 +97,26 @@ export function useRailChromeFor(
     camOverlay: deps.camOverlay,
     onButtonHint: ui.setButtonHint,
   });
+}
+
+export function outlinerWorkspaceCallbacks(
+  runtime: AppRuntime,
+  rt: ReturnType<typeof useRuntimeSubscriptions>,
+  modelUi: ModelWorkspace,
+  construct: ReturnType<typeof useConstructSession>,
+  showToast: ReturnType<typeof useToastNotifier>['showToast'],
+) {
+  return {
+    onOpenAddPlane: construct.openAddPlane,
+    onOpenAddAxis: construct.openAddAxis,
+    onOpenAddPoint: construct.openAddPoint,
+    onSelectNodeOverride: (id: NodeId) => modelUi.hole.pickOutlinerReference(id),
+    onSketchPick: (sketchId: NodeId) => {
+      if (!isFeatureEnabled('partSketchInputs') || rt.doc.activeSketchId !== null) return false;
+      modelUi.setSelectedSolids(() => [sketchSelectionRef(sketchId)]);
+      runtime.pickState.pickSketch(sketchId, 'replace');
+      return true;
+    },
+    showToast,
+  };
 }

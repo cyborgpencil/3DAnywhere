@@ -486,4 +486,147 @@ test.describe('split body journey', () => {
       await driver.dispose();
     }
   });
+
+  test('preselected planar Face opens same-body Split with interactive 3D gizmo, tilt cut, OFFS slider, and undo', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse Split Face gizmo journey.');
+    test.setTimeout(540_000);
+    await gotoApp(page);
+    const driver = await createInputDriver(page, testInfo);
+    const harness = createHarnessClient(page);
+    try {
+      await harness.reset({ deterministicIds: true, withActiveSketch: true });
+      await harness.startKernel();
+      await waitForKernel(page);
+
+      await drawAndExtrudeRect(page, driver, { dx: -80, dy: 60 }, { dx: 80, dy: -60 });
+      await expectShapeCountAndSum(harness, 1, 12_000);
+
+      // Preselect planar top face of Body 1 before triggering Split.
+      await page.getByTestId('select-mode-face').click();
+      await clickTopFaceForSplit(page);
+
+      await page.keyboard.press('x');
+      await expect(page.getByTestId('split-panel')).toBeVisible();
+      await expect(page.getByTestId('split-face-row')).toBeVisible();
+      await expect(page.getByTestId('split-face-value')).toContainText('top face');
+      await expect(page.getByTestId('rail-slider-right')).toHaveAttribute(
+        'data-slider-param',
+        'split-offset',
+      );
+
+      const overlay = page.getByTestId('split-gizmo-overlay');
+      await expect(overlay).toBeVisible();
+      const negX = Number(await overlay.getAttribute('data-neg-x'));
+      const negY = Number(await overlay.getAttribute('data-neg-y'));
+      const posX = Number(await overlay.getAttribute('data-pos-x'));
+      const posY = Number(await overlay.getAttribute('data-pos-y'));
+      const negHandleBox = await page.getByTestId('split-gizmo-offset-neg-handle').boundingBox();
+      if (!negHandleBox) throw new Error('split-gizmo-offset-neg-handle missing boundingBox');
+      const startX = negHandleBox.x + negHandleBox.width / 2;
+      const startY = negHandleBox.y + negHandleBox.height / 2;
+      const dx = (negX - posX) * 0.15;
+      const dy = (negY - posY) * 0.15;
+      await page.mouse.move(startX, startY);
+      await page.mouse.down();
+      await page.mouse.move(startX + dx, startY + dy, { steps: 6 });
+      await page.mouse.up();
+
+      const draggedOffset = Number(await overlay.getAttribute('data-offset-mm'));
+      expect(draggedOffset).toBeLessThan(-0.2);
+
+      // Center snaps the cutting plane cleanly to the body midpoint (-5 mm for 10 mm box).
+      await page.getByTestId('split-center-btn').click();
+      await expect(overlay).toHaveAttribute('data-offset-mm', '-5');
+
+      // Also tilt the transparent cutting plane via Tilt U = 15°.
+      await page.getByTestId('split-tilt-u').click();
+      await enterNumericValue(page, 'mouse', '15', 'done');
+      await expect(page.getByTestId('split-apply')).toBeEnabled({ timeout: 60_000 });
+      await expect(page.getByTestId('world-view-canvas')).toHaveAttribute(
+        'data-tool-preview',
+        'add',
+        { timeout: 60_000 },
+      );
+      await page.screenshot({ path: testInfo.outputPath('split-face-gizmo-desktop.png') });
+
+      await page.getByTestId('split-apply').click();
+      await expect(page.getByTestId('split-panel')).toHaveCount(0, { timeout: 60_000 });
+      await expectShapeCountAndSum(harness, 2, 12_000);
+
+      const docAfter = await harness.readDocument();
+      const splitRow = splitRows(docAfter)[0];
+      expect(splitRow?.tool.kind).toBe('face');
+      if (splitRow?.tool.kind === 'face') {
+        expect(splitRow.tool.tiltUDeg).toBe(15);
+      }
+
+      // Reopen Split 1 via Features double-click and verify Tilt U persists.
+      await page.getByTestId('rail-features').click();
+      await page.getByTestId(`timeline-item-${splitRow?.id ?? ''}`).dblclick();
+      await expect(page.getByTestId('split-panel')).toBeVisible();
+      await expect(page.getByTestId('split-tilt-u')).toContainText('15');
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('split-panel')).toHaveCount(0);
+
+      // Undo cleanly restores the single original body.
+      await page.keyboard.press('Control+z');
+      await expectShapeCountAndSum(harness, 1, 12_000);
+    } finally {
+      await driver.dispose();
+    }
+  });
+
+  test('keeps Split Face card crease-safe with >= 44 px actions and interactive gizmo on inner-screen-touch', async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'inner-screen-touch',
+      'Inner-screen touch Split Face gizmo journey.',
+    );
+    test.setTimeout(540_000);
+    await gotoApp(page);
+    const driver = await createInputDriver(page, testInfo);
+    const harness = createHarnessClient(page);
+    try {
+      await harness.reset({ deterministicIds: true, withActiveSketch: true });
+      await harness.startKernel();
+      await waitForKernel(page);
+
+      await drawAndExtrudeRect(page, driver, { dx: -80, dy: 60 }, { dx: 80, dy: -60 });
+      await expectShapeCountAndSum(harness, 1, 12_000);
+
+      await openSplit(page, driver);
+      await page.getByTestId('split-tool-face').click();
+      await clickTopFaceForSplit(page);
+      await expect(page.getByTestId('split-face-value')).toContainText('top face');
+
+      await page.getByTestId('split-center-btn').click();
+      const overlay = page.getByTestId('split-gizmo-overlay');
+      await expect(overlay).toBeVisible();
+      expect(Number(await overlay.getAttribute('data-offset-mm'))).toBeLessThan(-1);
+
+      await expect(page.getByTestId('split-apply')).toBeEnabled({ timeout: 60_000 });
+      await expect(page.getByTestId('world-view-canvas')).toHaveAttribute(
+        'data-tool-preview',
+        'add',
+        { timeout: 60_000 },
+      );
+
+      const panelBox = await page.getByTestId('split-panel').boundingBox();
+      const cancelBox = await page.getByTestId('split-cancel').boundingBox();
+      const applyBox = await page.getByTestId('split-apply').boundingBox();
+      if (!panelBox || !cancelBox || !applyBox) {
+        throw new Error('Missing split panel or action button boundingBox on inner screen');
+      }
+      expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(376);
+      expect(cancelBox.height).toBeGreaterThanOrEqual(44);
+      expect(applyBox.height).toBeGreaterThanOrEqual(44);
+
+      await page.screenshot({ path: testInfo.outputPath('split-face-gizmo-inner.png') });
+    } finally {
+      await driver.dispose();
+    }
+  });
 });

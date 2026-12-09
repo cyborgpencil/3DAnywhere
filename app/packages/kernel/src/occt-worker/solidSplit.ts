@@ -1,5 +1,13 @@
 import { measureVolume, Plane, type Shape3D } from 'replicad';
-import type { BasePlaneName, NodeId, SplitFeature, Vec3, Vec3Mm } from '@3da/core';
+import {
+  baseSplitPlaneBasis,
+  computeSplitPlaneFrame,
+  faceSplitPlaneBasis,
+  type NodeId,
+  type SplitFeature,
+  type Vec3,
+  type Vec3Mm,
+} from '@3da/core';
 import { KernelError } from '../api/types';
 import type {
   BoundingBoxMm,
@@ -20,14 +28,16 @@ function asTuple(v: Vec3 | Vec3Mm): [number, number, number] {
   return [v.x, v.y, v.z];
 }
 
-function createBaseSplitPlane(plane: BasePlaneName): Plane {
-  if (plane === 'XY') {
-    return new Plane([0, 0, 0], [1, 0, 0], [0, 0, 1]);
-  }
-  if (plane === 'XZ') {
-    return new Plane([0, 0, 0], [1, 0, 0], [0, 1, 0]);
-  }
-  return new Plane([0, 0, 0], [0, 1, 0], [1, 0, 0]);
+function createBaseSplitPlane(
+  tool: Extract<SplitFeature['tool'], { readonly kind: 'plane' }>,
+): Plane {
+  const frame = computeSplitPlaneFrame(
+    baseSplitPlaneBasis(tool.plane),
+    tool.offsetMm,
+    tool.tiltUDeg ?? 0,
+    tool.tiltVDeg ?? 0,
+  );
+  return new Plane(asTuple(frame.originMm), asTuple(frame.xAxis), asTuple(frame.normal));
 }
 
 function createTaggedFacePlane(
@@ -40,11 +50,13 @@ function createTaggedFacePlane(
   if (!match) {
     throw new KernelError('not-found', SPLIT_FACE_MISSING_MESSAGE, feature.id);
   }
-  return new Plane(
-    asTuple(match.plane.originMm),
-    asTuple(match.plane.xAxis),
-    asTuple(match.plane.normal),
+  const frame = computeSplitPlaneFrame(
+    faceSplitPlaneBasis(match.plane),
+    tool.offsetMm,
+    tool.tiltUDeg ?? 0,
+    tool.tiltVDeg ?? 0,
   );
+  return new Plane(asTuple(frame.originMm), asTuple(frame.xAxis), asTuple(frame.normal));
 }
 
 function splitByPlaneOrFace(
@@ -226,9 +238,11 @@ export function applySolidSplit(
   if (
     feature.tool.kind !== 'body' &&
     feature.tool.kind !== 'sketch' &&
-    !Number.isFinite(feature.tool.offsetMm)
+    (!Number.isFinite(feature.tool.offsetMm) ||
+      (feature.tool.tiltUDeg !== undefined && !Number.isFinite(feature.tool.tiltUDeg)) ||
+      (feature.tool.tiltVDeg !== undefined && !Number.isFinite(feature.tool.tiltVDeg)))
   ) {
-    throw new KernelError('invalid-input', 'Split offset must be finite.', feature.id);
+    throw new KernelError('invalid-input', 'Split offset and tilt must be finite.', feature.id);
   }
   if (feature.tool.kind === 'body' && feature.tool.toolBodyId === feature.bodyId) {
     throw new KernelError(
@@ -267,15 +281,10 @@ export function applySolidSplit(
           ? splitByPlaneOrFace(
               shape,
               createTaggedFacePlane(feature, feature.tool, featureFaces),
-              feature.tool.offsetMm,
+              0,
               feature.id,
             )
-          : splitByPlaneOrFace(
-              shape,
-              createBaseSplitPlane(feature.tool.plane),
-              feature.tool.offsetMm,
-              feature.id,
-            );
+          : splitByPlaneOrFace(shape, createBaseSplitPlane(feature.tool), 0, feature.id);
   const outputs = commitSplitPieces(session, feature, splitKey, pieces.pos, pieces.neg);
   built.splice(targetIndex, 1, ...outputs);
   return { outputs, cached: false };

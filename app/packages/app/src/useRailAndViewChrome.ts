@@ -84,6 +84,7 @@ export type RailAndViewChromeDeps = {
   readonly onOpenAddPlane?: (() => void) | undefined;
   readonly constructOpen?: boolean | undefined;
   readonly constructPreviewPlanes?: readonly WorldPlanePreview[] | undefined;
+  readonly splitPreviewPlanes?: readonly WorldPlanePreview[] | undefined;
   readonly constructVisuals?:
     | {
         readonly planes: readonly WorldPlanePreview[];
@@ -128,36 +129,26 @@ function useSketchHighlight(selection: {
   );
 }
 
-export function useRailAndViewChrome(deps: RailAndViewChromeDeps): RailAndViewChromeResult {
-  const viewMode =
-    deps.uiMode === 'sketch'
-      ? viewModeFromCamera(deps.rt.camera, getActivePlaneFrame(deps.rt.doc).normal)
-      : '3d-view';
-  const live = useChromeLiveState(deps.runtime);
-  const hideCursor =
-    deps.openMenu !== 'none' ||
-    Boolean(deps.rt.toolSnapshot?.activeToolId) ||
-    Boolean(deps.extrudeOpen) ||
-    Boolean(deps.booleanOpen);
-  const cursorReadout = formatCursorReadout(
-    live.device,
-    live.counts.lastHoverMm,
-    deps.rt.doc.units,
-    hideCursor,
-  );
+function useSketchChromeForRail(
+  deps: RailAndViewChromeDeps,
+  viewMode: ReturnType<typeof viewModeFromCamera> | '3d-view',
+  live: ReturnType<typeof useChromeLiveState>,
+  cursorReadout: ReturnType<typeof formatCursorReadout>,
+  sketchHighlight: ReturnType<typeof useSketchHighlight>,
+) {
+  const { rt } = deps;
   const closeMenu = () => {
     deps.setOpenMenu('none');
   };
-  const sketchHighlight = useSketchHighlight(live.selection);
-  const chrome = useSketchViewChrome({
+  return useSketchViewChrome({
     runtime: deps.runtime,
-    doc: deps.rt.doc,
-    idleDrag: deps.rt.idleNode?.dragState,
-    camera: deps.rt.camera,
-    lockedFace: deps.rt.lockedFace,
-    viewport: deps.rt.viewport,
-    gridSizeMm: deps.rt.snapSettings.gridSizeMm,
-    showGrid: deps.showGrid ?? deps.rt.snapSettings.showGrid,
+    doc: rt.doc,
+    idleDrag: rt.idleNode?.dragState,
+    camera: rt.camera,
+    lockedFace: rt.lockedFace,
+    viewport: rt.viewport,
+    gridSizeMm: rt.snapSettings.gridSizeMm,
+    showGrid: deps.showGrid ?? rt.snapSettings.showGrid,
     hoveredSolids: deps.hoveredSolids,
     selectMode: deps.selectMode,
     xray: deps.xray,
@@ -187,6 +178,7 @@ export function useRailAndViewChrome(deps: RailAndViewChromeDeps): RailAndViewCh
     onOpenAddPlane: deps.onOpenAddPlane,
     constructOpen: deps.constructOpen,
     constructPreviewPlanes: deps.constructPreviewPlanes,
+    splitPreviewPlanes: deps.splitPreviewPlanes,
     constructVisuals: deps.constructVisuals,
     onCloseNewSketch: closeMenu,
     showToast: deps.showToast,
@@ -200,6 +192,29 @@ export function useRailAndViewChrome(deps: RailAndViewChromeDeps): RailAndViewCh
     camOverlay: deps.camOverlay,
     onButtonHint: deps.onButtonHint,
   });
+}
+
+export function useRailAndViewChrome(deps: RailAndViewChromeDeps): RailAndViewChromeResult {
+  const { rt } = deps;
+  const viewMode =
+    deps.uiMode === 'sketch'
+      ? viewModeFromCamera(rt.camera, getActivePlaneFrame(rt.doc).normal)
+      : '3d-view';
+  const live = useChromeLiveState(deps.runtime);
+  const hideCursor = Boolean(
+    deps.openMenu !== 'none' ||
+    rt.toolSnapshot?.activeToolId ||
+    deps.extrudeOpen ||
+    deps.booleanOpen,
+  );
+  const cursorReadout = formatCursorReadout(
+    live.device,
+    live.counts.lastHoverMm,
+    rt.doc.units,
+    hideCursor,
+  );
+  const sketchHighlight = useSketchHighlight(live.selection);
+  const chrome = useSketchChromeForRail(deps, viewMode, live, cursorReadout, sketchHighlight);
   return {
     viewMode,
     canvasUnderlay: chrome.canvasUnderlay,

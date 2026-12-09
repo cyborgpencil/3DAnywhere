@@ -170,11 +170,15 @@ export type SplitTool =
       readonly kind: 'plane';
       readonly plane: BasePlaneName;
       readonly offsetMm: number;
+      readonly tiltUDeg?: number | undefined;
+      readonly tiltVDeg?: number | undefined;
     }
   | {
       readonly kind: 'face';
       readonly face: FacePlaneSource;
       readonly offsetMm: number;
+      readonly tiltUDeg?: number | undefined;
+      readonly tiltVDeg?: number | undefined;
     }
   | {
       readonly kind: 'body';

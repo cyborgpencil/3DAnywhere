@@ -1,4 +1,4 @@
-import type { ProjectDocument } from '@3da/core';
+import type { CameraState, ProjectDocument } from '@3da/core';
 import type { OpenMenuKind } from '@3da/ui';
 import type { ModelWorkspace } from '../model/useModelWorkspace';
 import type { OutlinerWorkspace } from '../outliner/useOutliner';
@@ -13,11 +13,23 @@ export function useSplitFor(deps: {
   readonly doc: ProjectDocument;
   readonly modelUi: ModelWorkspace;
   readonly outliner: OutlinerWorkspace;
+  readonly camera?: CameraState | undefined;
+  readonly viewport?: { readonly width: number; readonly height: number } | undefined;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly onBeforeOpen: () => void;
   readonly startKernel: () => void;
 }): SplitSession {
-  const { runtime, doc, modelUi, outliner, showToast, onBeforeOpen, startKernel } = deps;
+  const {
+    runtime,
+    doc,
+    modelUi,
+    outliner,
+    camera,
+    viewport,
+    showToast,
+    onBeforeOpen,
+    startKernel,
+  } = deps;
   return useSplitSession({
     runtime,
     doc,
@@ -28,6 +40,8 @@ export function useSplitFor(deps: {
     outlinerNodeId: outliner.selectedNodeId,
     timelineFeatureId: modelUi.timeline.selectedFeatureId,
     kernelStatus: modelUi.kernelStatus,
+    camera,
+    viewport,
     showToast,
     setAppMode: modelUi.setAppMode,
     startKernel,

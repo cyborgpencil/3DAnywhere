@@ -1,4 +1,14 @@
-import type { BasePlaneName, NodeId, SplitFeature, Vec3, Vec3Mm } from '@3da/core';
+import {
+  baseSplitPlaneBasis,
+  computeSplitPlaneFrame,
+  faceSplitPlaneBasis,
+  type BasePlaneName,
+  type NodeId,
+  type SplitFeature,
+  type SplitPlaneBasis,
+  type Vec3,
+  type Vec3Mm,
+} from '@3da/core';
 import { KernelError } from '../api/types';
 import type {
   BoundingBoxMm,
@@ -190,6 +200,56 @@ function splitBoxBySketchProfile(
   }
 }
 
+function splitBoxByTiltedPlane(
+  source: KernelShapeSummary,
+  feature: SplitFeature,
+  frame: SplitPlaneBasis,
+  cacheKey: string,
+): { readonly a: KernelShapeSummary; readonly b: KernelShapeSummary } {
+  if (source.volumeMm3 <= SPLIT_TOL_MM) {
+    throw new KernelError('invalid-input', FAKE_SPLIT_MISS_MESSAGE, feature.id);
+  }
+  const { min, max } = source.boundingBoxMm;
+  let minD = Infinity;
+  let maxD = -Infinity;
+  for (const x of [min.x, max.x]) {
+    for (const y of [min.y, max.y]) {
+      for (const z of [min.z, max.z]) {
+        const d =
+          (x - frame.originMm.x) * frame.normal.x +
+          (y - frame.originMm.y) * frame.normal.y +
+          (z - frame.originMm.z) * frame.normal.z;
+        if (d < minD) minD = d;
+        if (d > maxD) maxD = d;
+      }
+    }
+  }
+  if (!(minD < -SPLIT_TOL_MM && maxD > SPLIT_TOL_MM)) {
+    throw new KernelError('invalid-input', FAKE_SPLIT_MISS_MESSAGE, feature.id);
+  }
+  const fracA = maxD / (maxD - minD);
+  const fracB = 1 - fracA;
+  const suffix = cacheKey.slice(-8);
+  return {
+    a: {
+      handleId: `fake-split-${feature.id}-a-${suffix}`,
+      featureId: `${feature.id}.A`,
+      volumeMm3: source.volumeMm3 * fracA,
+      boundingBoxMm: source.boundingBoxMm,
+      faceCount: source.faceCount,
+      edgeCount: source.edgeCount,
+    },
+    b: {
+      handleId: `fake-split-${feature.id}-b-${suffix}`,
+      featureId: `${feature.id}.B`,
+      volumeMm3: source.volumeMm3 * fracB,
+      boundingBoxMm: source.boundingBoxMm,
+      faceCount: source.faceCount,
+      edgeCount: source.edgeCount,
+    },
+  };
+}
+
 function cachedFakeOutputs(
   cache: Map<string, KernelShapeSummary>,
   feature: SplitFeature,
@@ -200,6 +260,47 @@ function cachedFakeOutputs(
   if (feature.keep === 'both') return a && b ? [a, b] : null;
   if (feature.keep === 'a') return a ? [a] : null;
   return b ? [b] : null;
+}
+
+function resolveSplitSides(
+  feature: SplitFeature,
+  source: KernelShapeSummary,
+  builtShapes: readonly KernelShapeSummary[],
+  cacheKey: string,
+  featureFaces?: ReadonlyMap<NodeId, readonly KernelTaggedFace[]>,
+  profiles?: Readonly<Record<NodeId, KernelProfile2D>>,
+): { readonly a: KernelShapeSummary; readonly b: KernelShapeSummary } {
+  if (feature.tool.kind === 'body') {
+    const toolId = feature.tool.toolBodyId;
+    const tool = builtShapes.find((s) => s.featureId === toolId || s.handleId === toolId);
+    return splitBoxByBody(source, tool, feature, toolId, cacheKey);
+  }
+  if (feature.tool.kind === 'sketch') {
+    return splitBoxBySketchProfile(source, profiles?.[feature.tool.sketchId], feature, cacheKey);
+  }
+  if (feature.tool.kind === 'face') {
+    const { face, offsetMm, tiltUDeg = 0, tiltVDeg = 0 } = feature.tool;
+    const match = featureFaces?.get(face.featureId)?.find((f) => f.role === face.role);
+    if (!match) throw new KernelError('not-found', FAKE_SPLIT_FACE_MISSING_MESSAGE, feature.id);
+    if (Math.abs(tiltUDeg) >= 1e-6 || Math.abs(tiltVDeg) >= 1e-6) {
+      const frame = computeSplitPlaneFrame(
+        faceSplitPlaneBasis(match.plane),
+        offsetMm,
+        tiltUDeg,
+        tiltVDeg,
+      );
+      return splitBoxByTiltedPlane(source, feature, frame, cacheKey);
+    }
+    const { axis, sign } = dominantAxis(match.plane.normal);
+    const cut = match.plane.originMm[axis] + sign * offsetMm;
+    return splitBoxAlongAxis(source, feature, axis, cut, sign, cacheKey);
+  }
+  const { plane, offsetMm, tiltUDeg = 0, tiltVDeg = 0 } = feature.tool;
+  if (Math.abs(tiltUDeg) >= 1e-6 || Math.abs(tiltVDeg) >= 1e-6) {
+    const frame = computeSplitPlaneFrame(baseSplitPlaneBasis(plane), offsetMm, tiltUDeg, tiltVDeg);
+    return splitBoxByTiltedPlane(source, feature, frame, cacheKey);
+  }
+  return splitBoxAlongAxis(source, feature, planeAxis(plane), offsetMm, 1, cacheKey);
 }
 
 /** Deterministic FakeKernel split replay matching `solidSplit.ts` plane, face, and body rules. */
@@ -214,9 +315,11 @@ export function applyFakeSplit(
   if (
     feature.tool.kind !== 'body' &&
     feature.tool.kind !== 'sketch' &&
-    !Number.isFinite(feature.tool.offsetMm)
+    (!Number.isFinite(feature.tool.offsetMm) ||
+      (feature.tool.tiltUDeg !== undefined && !Number.isFinite(feature.tool.tiltUDeg)) ||
+      (feature.tool.tiltVDeg !== undefined && !Number.isFinite(feature.tool.tiltVDeg)))
   ) {
-    throw new KernelError('invalid-input', 'Split offset must be finite.', feature.id);
+    throw new KernelError('invalid-input', 'Split offset and tilt must be finite.', feature.id);
   }
   if (feature.tool.kind === 'body' && feature.tool.toolBodyId === feature.bodyId) {
     throw new KernelError(
@@ -240,24 +343,7 @@ export function applyFakeSplit(
   if (source === undefined) {
     throw new KernelError('not-found', `Split body "${feature.bodyId}" not found.`, feature.id);
   }
-  let sides: { readonly a: KernelShapeSummary; readonly b: KernelShapeSummary };
-  if (feature.tool.kind === 'body') {
-    const toolId = feature.tool.toolBodyId;
-    const tool = builtShapes.find((s) => s.featureId === toolId || s.handleId === toolId);
-    sides = splitBoxByBody(source, tool, feature, toolId, cacheKey);
-  } else if (feature.tool.kind === 'sketch') {
-    sides = splitBoxBySketchProfile(source, profiles?.[feature.tool.sketchId], feature, cacheKey);
-  } else if (feature.tool.kind === 'face') {
-    const { face, offsetMm } = feature.tool;
-    const match = featureFaces?.get(face.featureId)?.find((f) => f.role === face.role);
-    if (!match) throw new KernelError('not-found', FAKE_SPLIT_FACE_MISSING_MESSAGE, feature.id);
-    const { axis, sign } = dominantAxis(match.plane.normal);
-    const cut = match.plane.originMm[axis] + sign * offsetMm;
-    sides = splitBoxAlongAxis(source, feature, axis, cut, sign, cacheKey);
-  } else {
-    const axis = planeAxis(feature.tool.plane);
-    sides = splitBoxAlongAxis(source, feature, axis, feature.tool.offsetMm, 1, cacheKey);
-  }
+  const sides = resolveSplitSides(feature, source, builtShapes, cacheKey, featureFaces, profiles);
   cache.set(`${cacheKey}:A`, sides.a);
   cache.set(`${cacheKey}:B`, sides.b);
   const outputs =

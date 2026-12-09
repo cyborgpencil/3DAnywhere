@@ -174,6 +174,39 @@ describe('OCCT worker split (Face and Body modes)', () => {
       });
       expect(disjointRes.status).toBe('rolled-back');
       expect(disjointRes.error?.message).toBe(SPLIT_BODY_MISS_MESSAGE);
+
+      // 5. Tilted face split on the body itself conserves total volume (40x20x10 = 8000 mm³).
+      const tiltedFaceRes = runRebuild(session, {
+        profiles,
+        features: [
+          targetEx,
+          {
+            id: 'sp-tilted-face',
+            name: 'Split 4',
+            suppressed: false,
+            kind: 'split',
+            bodyId: 'ex-target',
+            tool: {
+              kind: 'face',
+              face: { kind: 'face', featureId: 'ex-target', role: 'cap:end' },
+              offsetMm: -5,
+              tiltUDeg: 15,
+            },
+            keep: 'both',
+          },
+        ],
+      });
+      expect(tiltedFaceRes.error).toBeUndefined();
+      expect(tiltedFaceRes.status).toBe('ok');
+      expect(tiltedFaceRes.shapes.map((s) => s.featureId)).toEqual([
+        'sp-tilted-face.A',
+        'sp-tilted-face.B',
+      ]);
+      const volA = tiltedFaceRes.shapes[0]?.volumeMm3 ?? 0;
+      const volB = tiltedFaceRes.shapes[1]?.volumeMm3 ?? 0;
+      expect(volA).toBeGreaterThan(500);
+      expect(volB).toBeGreaterThan(500);
+      expect(volA + volB).toBeCloseTo(8000, 0);
     } finally {
       disposeSolidSession(session);
     }

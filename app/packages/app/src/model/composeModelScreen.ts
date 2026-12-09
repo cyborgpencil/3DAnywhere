@@ -14,6 +14,7 @@ import type { OutlinerWorkspace } from '../outliner/useOutliner';
 import { PATTERN_COUNT_KEY, PATTERN_DISTANCE_KEY } from '../pattern/patternNumberPad';
 import type { PatternSession } from '../pattern/usePatternSession';
 import type { SolidToolsSession } from '../solid-tools/useSolidToolsSession';
+import { isSplitPadFieldKey } from '../split/splitNumberPad';
 import type { SplitSession } from '../split/useSplitSession';
 import type { useNumberPadControls } from '../useSketchNumberPad';
 import { isFilletFieldKey } from '../fillet/filletNumberPad';
@@ -262,6 +263,7 @@ function buildChromeAndPadFlags(
       editingHolePad ||
       editingBridgePad ||
       editingPatternPad ||
+      (pad.padState !== null && isSplitPadFieldKey(pad.padState.fieldKey)) ||
       (editingFilletPad && chamferHasSecondField(filletDraft)),
     viewChrome: buildModelViewChrome(
       baseViewChrome,
@@ -330,6 +332,7 @@ function buildInteractionLayer(
       newSketchPick: extra?.newSketchPick,
     }),
     renderSketchMoveGizmo(move, assembled),
+    split.renderGizmoOverlay(selectOther?.isTouch()),
     selectOther?.overlay,
   );
 }

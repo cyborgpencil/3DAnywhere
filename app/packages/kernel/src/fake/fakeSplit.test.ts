@@ -141,5 +141,54 @@ describe('FakeKernel split (Face and Body modes)', () => {
     });
     expect(disjoint.status).toBe('rolled-back');
     expect(disjoint.error?.message).toBe('tool body does not cross the body');
+
+    // Tilted face split conserves total volume across A and B, and reports a miss when outside.
+    const tilted = await kernel.rebuild({
+      profiles,
+      features: [
+        targetEx,
+        {
+          id: 'sp-tilted',
+          name: 'Split 4',
+          suppressed: false,
+          kind: 'split',
+          bodyId: 'ex-target',
+          tool: {
+            kind: 'face',
+            face: { kind: 'face', featureId: 'ex-target', role: 'cap:end' },
+            offsetMm: -5,
+            tiltUDeg: 15,
+          },
+          keep: 'both',
+        },
+      ],
+    });
+    expect(tilted.status).toBe('ok');
+    expect(tilted.shapes.map((s) => s.featureId)).toEqual(['sp-tilted.A', 'sp-tilted.B']);
+    const sumVol = (tilted.shapes[0]?.volumeMm3 ?? 0) + (tilted.shapes[1]?.volumeMm3 ?? 0);
+    expect(sumVol).toBeCloseTo(8000, 0);
+
+    const tiltedMiss = await kernel.rebuild({
+      profiles,
+      features: [
+        targetEx,
+        {
+          id: 'sp-tilted-miss',
+          name: 'Split 5',
+          suppressed: false,
+          kind: 'split',
+          bodyId: 'ex-target',
+          tool: {
+            kind: 'face',
+            face: { kind: 'face', featureId: 'ex-target', role: 'cap:end' },
+            offsetMm: 20,
+            tiltUDeg: 10,
+          },
+          keep: 'both',
+        },
+      ],
+    });
+    expect(tiltedMiss.status).toBe('rolled-back');
+    expect(tiltedMiss.error?.message).toBe('plane does not cross the body');
   });
 });

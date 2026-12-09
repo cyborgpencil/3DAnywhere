@@ -6,6 +6,7 @@ export {
   computeGizmoHandleStartHit,
   computeGizmoRotationDragDeg,
   computeGizmoScreenLayout,
+  computeGizmoWorldLength,
   computeSelectionPivot,
   isRotationHandle,
   lassoSelectWorldSolids,

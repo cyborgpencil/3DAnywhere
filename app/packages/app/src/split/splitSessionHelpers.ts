@@ -2,14 +2,12 @@ import {
   formatLength,
   type BasePlaneName,
   type FacePlaneSource,
-  type Feature,
   type NodeId,
   type ProjectDocument,
   type SplitFeature,
-  type SplitKeep,
 } from '@3da/core';
 import type { BoundingBoxMm, RebuildResult } from '@3da/kernel';
-import type { ModelSelectionRef, ToolPreviewTone } from '@3da/render';
+import type { ModelSelectionRef } from '@3da/render';
 import { detectSketchProfiles } from '@3da/sketch';
 import { isNodeShown } from '../../../features/3d-view/src/outliner';
 import {
@@ -19,13 +17,12 @@ import {
   resolveFacePlane,
 } from '../../../features/sketch-on-face/src/index';
 import {
-  buildSplitToolFromDraft,
   defaultSplitDraft,
   type SplitBodyOption,
   type SplitDraft,
   type SplitVolumesSummary,
 } from '../../../features/split/src/index';
-import type { BodyMeshView, RebuildController } from '../model/rebuildController';
+import type { BodyMeshView } from '../model/rebuildController';
 
 const SPLIT_TOL_MM = 1e-6;
 
@@ -76,6 +73,8 @@ export function splitDraftFromFeature(
       toolKind: 'plane',
       plane: tool.plane,
       offsetMm: tool.offsetMm,
+      tiltUDeg: tool.tiltUDeg ?? 0,
+      tiltVDeg: tool.tiltVDeg ?? 0,
       keep: feature.keep,
     };
   }
@@ -88,6 +87,8 @@ export function splitDraftFromFeature(
       face: { ...tool.face },
       faceLabel: formatFaceRoleLabel(tool.face.role, name, plane ?? undefined),
       offsetMm: tool.offsetMm,
+      tiltUDeg: tool.tiltUDeg ?? 0,
+      tiltVDeg: tool.tiltVDeg ?? 0,
       keep: feature.keep,
     };
   }
@@ -120,7 +121,10 @@ export function splitDraftMatchesFeature(draft: SplitDraft, feature: SplitFeatur
   }
   if (feature.tool.kind === 'plane') {
     return (
-      draft.plane === feature.tool.plane && Math.abs(draft.offsetMm - feature.tool.offsetMm) < 1e-9
+      draft.plane === feature.tool.plane &&
+      Math.abs(draft.offsetMm - feature.tool.offsetMm) < 1e-9 &&
+      Math.abs(draft.tiltUDeg - (feature.tool.tiltUDeg ?? 0)) < 1e-9 &&
+      Math.abs(draft.tiltVDeg - (feature.tool.tiltVDeg ?? 0)) < 1e-9
     );
   }
   if (feature.tool.kind === 'face') {
@@ -128,7 +132,9 @@ export function splitDraftMatchesFeature(draft: SplitDraft, feature: SplitFeatur
       draft.face !== null &&
       draft.face.featureId === feature.tool.face.featureId &&
       draft.face.role === feature.tool.face.role &&
-      Math.abs(draft.offsetMm - feature.tool.offsetMm) < 1e-9
+      Math.abs(draft.offsetMm - feature.tool.offsetMm) < 1e-9 &&
+      Math.abs(draft.tiltUDeg - (feature.tool.tiltUDeg ?? 0)) < 1e-9 &&
+      Math.abs(draft.tiltVDeg - (feature.tool.tiltVDeg ?? 0)) < 1e-9
     );
   }
   if (feature.tool.kind === 'sketch') {
@@ -137,69 +143,12 @@ export function splitDraftMatchesFeature(draft: SplitDraft, feature: SplitFeatur
   return draft.toolBodyId === feature.tool.toolBodyId;
 }
 
-/** Feature list for the live preview: the draft replaces the Split being re-edited, or is appended. */
-export function buildSplitPreviewFeatureList(
-  features: readonly Feature[],
-  editId: NodeId | null,
-  draft: SplitDraft,
-): Feature[] {
-  const tool = buildSplitToolFromDraft(draft);
-  if (!tool) return [...features];
-  const preview: SplitFeature = {
-    id: editId ?? SPLIT_PREVIEW_ID,
-    name: 'Preview',
-    suppressed: false,
-    kind: 'split',
-    bodyId: draft.bodyId,
-    tool,
-    keep: draft.keep,
-  };
-  if (editId === null) return [...features, preview];
-  return features.map((f) => (f.id === editId ? { ...preview, name: f.name } : f));
-}
-
-/** The whole result (every kept piece) shows as the turquoise ghost while the plane crosses the body. */
-export function splitToolPreviewTone(previewError: string | null): ToolPreviewTone | null {
-  return previewError === null ? 'add' : null;
-}
-
-/** Reads the A and B volumes (and any miss error) from the last preview rebuild. */
-export function readSplitPreviewVolumes(
-  rebuild: Pick<RebuildController, 'getLastPreviewResult'>,
-  keep: SplitKeep,
-  resultFeatureId: NodeId,
-): { readonly volumes: SplitVolumesSummary; readonly error: string | null } {
-  const res = rebuild.getLastPreviewResult();
-  if (!res) {
-    return { volumes: EMPTY_SPLIT_VOLUMES, error: null };
-  }
-  if (res.status === 'rolled-back') {
-    return { volumes: EMPTY_SPLIT_VOLUMES, error: res.error?.message ?? SPLIT_MISS_MESSAGE };
-  }
-  const shapeA = res.shapes.find((s) => s.featureId === `${resultFeatureId}.A`);
-  const shapeB = res.shapes.find((s) => s.featureId === `${resultFeatureId}.B`);
-  return {
-    volumes: {
-      a: keep === 'b' ? null : (shapeA?.volumeMm3 ?? null),
-      b: keep === 'a' ? null : (shapeB?.volumeMm3 ?? null),
-    },
-    error: null,
-  };
-}
-
-/** True when the Split preview produced volumes or rebuilt cleanly before a downstream feature consumed its output. */
-export function splitPreviewSucceeded(
-  rebuild: Pick<RebuildController, 'getLastPreviewResult'>,
-  resultFeatureId: NodeId,
-  parsed: { readonly volumes: SplitVolumesSummary; readonly error: string | null },
-): boolean {
-  if (parsed.error !== null) return false;
-  if (parsed.volumes.a !== null || parsed.volumes.b !== null) return true;
-  const res = rebuild.getLastPreviewResult();
-  if (!res || res.status !== 'ok') return false;
-  const rep = res.featureReports.find((r) => r.featureId === resultFeatureId);
-  return Boolean(rep && !rep.skipped && rep.status === 'ok' && (rep.volumeMm3 ?? 0) > 0);
-}
+export {
+  buildSplitPreviewFeatureList,
+  readSplitPreviewVolumes,
+  splitPreviewSucceeded,
+  splitToolPreviewTone,
+} from './splitCommitHelpers';
 
 export type SplittableBody = SplitBodyOption & {
   readonly boundingBoxMm: BoundingBoxMm;
@@ -290,16 +239,28 @@ export function formatSplitHint(
   const mag = formatLength(Math.abs(draft.offsetMm), doc.units.displayUnit, {
     precision: doc.units.precision,
   });
+  const tiltParts: string[] = [];
+  if (Math.abs(draft.tiltUDeg) >= 0.05) {
+    tiltParts.push(`U ${draft.tiltUDeg.toFixed(1)}°`);
+  }
+  if (Math.abs(draft.tiltVDeg) >= 0.05) {
+    tiltParts.push(`V ${draft.tiltVDeg.toFixed(1)}°`);
+  }
+  const tiltSuffix = tiltParts.length > 0 ? ` · ${tiltParts.join(' · ')}` : '';
   if (draft.toolKind === 'face') {
     const target = draft.faceLabel ?? 'click a planar face';
-    return `Split body · Face · ${target} ${sign} ${mag}`;
+    return `Split body · Face · ${target} ${sign} ${mag}${tiltSuffix}`;
   }
   const axisLabel = draft.plane === 'YZ' ? 'Z (YZ)' : draft.plane === 'XZ' ? 'Y (XZ)' : 'X (XY)';
-  return `Split body · Axis · ${axisLabel} ${sign} ${mag}`;
+  return `Split body · Axis · ${axisLabel} ${sign} ${mag}${tiltSuffix}`;
+}
+
+export function hasSplitTilt(draft: Pick<SplitDraft, 'tiltUDeg' | 'tiltVDeg'>): boolean {
+  return Math.abs(draft.tiltUDeg) >= 1e-6 || Math.abs(draft.tiltVDeg) >= 1e-6;
 }
 
 /**
- * True when a new Plane Split misses its target box. Face, Body, and re-edited Splits are
+ * True when a new untitled Plane Split misses its target box. Face, Body, tilted, and re-edited Splits are
  * checked by the kernel preview rebuild instead.
  */
 export function splitMissesBody(
@@ -307,7 +268,7 @@ export function splitMissesBody(
   draft: SplitDraft,
   editId: NodeId | null,
 ): boolean {
-  if (editId !== null || draft.toolKind !== 'plane') return false;
+  if (editId !== null || draft.toolKind !== 'plane' || hasSplitTilt(draft)) return false;
   const target = bodies.find((b) => b.id === draft.bodyId);
   return !target || !planeCrossesBox(target.boundingBoxMm, draft.plane, draft.offsetMm);
 }
@@ -322,7 +283,7 @@ export function canCommitSplit(
   previewOk: boolean,
 ): boolean {
   if (!draft || kernelStatus !== 'ready' || splitToolIncomplete(draft)) return false;
-  if (editing || draft.toolKind !== 'plane') {
+  if (editing || draft.toolKind !== 'plane' || hasSplitTilt(draft)) {
     return previewError === null && previewOk;
   }
   const target = bodies.find((b) => b.id === draft.bodyId);
@@ -451,12 +412,10 @@ export function resolveDefaultSplitDraft(args: {
     const picked = resolveSplitFacePick(doc, lastRebuild, meshes, faceHit);
     if (picked.status === 'ok') {
       const faceSolid = meshes.find((m) => m.handleId === faceHit.handleId)?.featureId ?? null;
-      const otherBody =
-        faceSolid && bodies.length > 1
-          ? (bodies.find((b) => b.id !== faceSolid)?.id ?? defaultBodyId)
-          : defaultBodyId;
+      const targetBodyId =
+        faceSolid && bodies.some((b) => b.id === faceSolid) ? faceSolid : defaultBodyId;
       return {
-        ...defaultSplitDraft(otherBody),
+        ...defaultSplitDraft(targetBodyId),
         toolKind: 'face',
         face: picked.face,
         faceLabel: picked.faceLabel,
@@ -487,6 +446,8 @@ export function resolveDefaultSplitDraft(args: {
   }
   return defaultSplitDraft(defaultBodyId, 'YZ', 0);
 }
+
+export { resolveSplitPlaneVisual, type SplitPlaneVisual } from './splitPlaneVisual';
 
 /** Resolves a 3D body hit into a cutting toolBodyId for Split › Body. */
 export function resolveSplitBodyPick(

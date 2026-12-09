@@ -33,6 +33,8 @@ export function defaultSplitDraft(
     sketchId: null,
     toolBodyId: null,
     offsetMm,
+    tiltUDeg: 0,
+    tiltVDeg: 0,
     keep,
   };
 }
@@ -52,10 +54,32 @@ export function splitResultBodyIds(featureId: NodeId, keep: SplitKeep): readonly
   return [`${featureId}.A`, `${featureId}.B`];
 }
 
+function optionalTiltFields(
+  tiltUDeg: number,
+  tiltVDeg: number,
+): { readonly tiltUDeg?: number; readonly tiltVDeg?: number } {
+  return {
+    ...(Math.abs(tiltUDeg) >= 1e-6 ? { tiltUDeg } : {}),
+    ...(Math.abs(tiltVDeg) >= 1e-6 ? { tiltVDeg } : {}),
+  };
+}
+
 export function buildSplitToolFromDraft(draft: SplitDraft): SplitFeature['tool'] | null {
   if (draft.toolKind === 'face') {
-    if (!draft.face || !Number.isFinite(draft.offsetMm)) return null;
-    return { kind: 'face', face: draft.face, offsetMm: draft.offsetMm };
+    if (
+      !draft.face ||
+      !Number.isFinite(draft.offsetMm) ||
+      !Number.isFinite(draft.tiltUDeg) ||
+      !Number.isFinite(draft.tiltVDeg)
+    ) {
+      return null;
+    }
+    return {
+      kind: 'face',
+      face: draft.face,
+      offsetMm: draft.offsetMm,
+      ...optionalTiltFields(draft.tiltUDeg, draft.tiltVDeg),
+    };
   }
   if (draft.toolKind === 'sketch') {
     if (!draft.sketchId) return null;
@@ -65,8 +89,19 @@ export function buildSplitToolFromDraft(draft: SplitDraft): SplitFeature['tool']
     if (!draft.toolBodyId || draft.toolBodyId === draft.bodyId) return null;
     return { kind: 'body', toolBodyId: draft.toolBodyId };
   }
-  if (!Number.isFinite(draft.offsetMm)) return null;
-  return { kind: 'plane', plane: draft.plane, offsetMm: draft.offsetMm };
+  if (
+    !Number.isFinite(draft.offsetMm) ||
+    !Number.isFinite(draft.tiltUDeg) ||
+    !Number.isFinite(draft.tiltVDeg)
+  ) {
+    return null;
+  }
+  return {
+    kind: 'plane',
+    plane: draft.plane,
+    offsetMm: draft.offsetMm,
+    ...optionalTiltFields(draft.tiltUDeg, draft.tiltVDeg),
+  };
 }
 
 export function buildSplitFeature(id: NodeId, name: string, draft: SplitDraft): SplitFeature {

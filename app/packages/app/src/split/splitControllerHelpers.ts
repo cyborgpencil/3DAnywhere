@@ -1,4 +1,4 @@
-import type { NodeId } from '@3da/core';
+import type { CameraState, NodeId } from '@3da/core';
 import type { ModelWorkspace } from '../model/useModelWorkspace';
 import type { OutlinerWorkspace } from '../outliner/useOutliner';
 import type { AppRuntime } from '../runtime';
@@ -15,12 +15,16 @@ export function useSplitControllerFor(
   showToast: (text: string, tone?: 'success' | 'warn') => void,
   cancelMoveRef: { readonly current: () => boolean },
   cancelPatternRef?: { readonly current: () => boolean },
+  camera?: CameraState,
+  viewport?: { readonly width: number; readonly height: number },
 ): SplitSession {
   return useSplitFor({
     runtime,
     doc,
     modelUi,
     outliner,
+    camera,
+    viewport,
     showToast,
     startKernel: () => {
       void runtime.model.kernelHandle.init();

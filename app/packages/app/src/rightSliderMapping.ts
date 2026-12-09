@@ -28,6 +28,8 @@ export type RightSliderContext = {
   readonly onChangeBridgeDiameterMm?: ((mm: number) => void) | undefined;
   readonly patternCount?: number | null | undefined;
   readonly onChangePatternCount?: ((count: number) => void) | undefined;
+  readonly splitOffsetMm?: number | null | undefined;
+  readonly onChangeSplitOffsetMm?: ((mm: number) => void) | undefined;
   readonly camPanel?:
     'none' | 'setup' | 'tools' | 'roughing' | 'finishing' | 'drilling' | 'simulate' | undefined;
   readonly camStepMm?: number | null | undefined;
@@ -175,6 +177,19 @@ function resolveHoleAndPatternRightSlider(ctx: RightSliderContext): RightSliderB
       },
     };
   }
+  if (ctx.splitOffsetMm != null && ctx.onChangeSplitOffsetMm) {
+    return {
+      paramKey: 'split-offset',
+      label: 'OFFS',
+      ariaLabel: 'Split offset',
+      value: ctx.splitOffsetMm,
+      min: -50,
+      max: 50,
+      step: 0.5,
+      unit: 'mm',
+      onChange: ctx.onChangeSplitOffsetMm,
+    };
+  }
   return null;
 }
 
@@ -282,6 +297,9 @@ export type ControllerRightSliderDeps = {
   readonly updateBridgeWidthMm?: ((mm: number) => void) | undefined;
   readonly bridgeDiameterMm?: number | null | undefined;
   readonly updateBridgeDiameterMm?: ((mm: number) => void) | undefined;
+  readonly splitOpen?: boolean | undefined;
+  readonly splitOffsetMm?: number | null | undefined;
+  readonly updateSplitOffsetMm?: ((mm: number) => void) | undefined;
 };
 
 /** Adapts live controller state into a contextual RightSliderBinding. */
@@ -316,6 +334,8 @@ export function buildControllerRightSlider(deps: ControllerRightSliderDeps): Rig
     onChangeBridgeWidthMm: deps.updateBridgeWidthMm,
     bridgeDiameterMm: deps.bridgeDiameterMm ?? null,
     onChangeBridgeDiameterMm: deps.updateBridgeDiameterMm,
+    splitOffsetMm: deps.splitOpen ? (deps.splitOffsetMm ?? null) : null,
+    onChangeSplitOffsetMm: deps.updateSplitOffsetMm,
   });
 }
 
@@ -403,8 +423,16 @@ export function resolveRightSliderForController(args: {
   };
   readonly activeTool: Tool | null;
   readonly modelUi: ControllerModelUiSliderArg;
+  readonly split?:
+    | {
+        readonly open: boolean;
+        readonly hasOffsetControl: boolean;
+        readonly offsetMm: number | null;
+        readonly updateOffsetMm: (mm: number) => void;
+      }
+    | undefined;
 }): RightSliderBinding {
-  const { deviceUi, ui, activeTool, modelUi } = args;
+  const { deviceUi, ui, activeTool, modelUi, split } = args;
   return buildControllerRightSlider({
     snapStrengthPx: deviceUi.snapStrengthPx,
     setSnapStrengthPx: deviceUi.setSnapStrengthPx,
@@ -427,5 +455,8 @@ export function resolveRightSliderForController(args: {
       modelUi.fillet.updateDraft(mode === 'chamfer' ? { distanceMm: mm } : { radiusMm: mm });
     },
     ...mapHoleAndBridgeSliderProps(modelUi),
+    splitOpen: Boolean(split?.open && split.hasOffsetControl),
+    splitOffsetMm: split?.offsetMm ?? null,
+    updateSplitOffsetMm: split?.updateOffsetMm,
   });
 }

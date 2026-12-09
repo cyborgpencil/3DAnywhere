@@ -277,6 +277,8 @@ export function SplitToolBodyRow({
   );
 }
 
+export type SplitNumericFieldKey = 'split-offset' | 'split-tilt-u' | 'split-tilt-v';
+
 export type SplitOffsetRowProps = {
   readonly offsetMm: number;
   readonly displayUnit: DisplayUnit;
@@ -285,7 +287,7 @@ export type SplitOffsetRowProps = {
   readonly showKeypadButton?: boolean | undefined;
   readonly padVisible?: boolean | undefined;
   readonly onTogglePad?: (() => void) | undefined;
-  readonly onOpenField: (key: 'split-offset') => void;
+  readonly onOpenField: (key: SplitNumericFieldKey) => void;
   readonly onPadKey: (key: NumberPadKey) => void;
   readonly onPadNext: () => void;
   readonly onPadDone: () => void;
@@ -319,6 +321,108 @@ export function SplitOffsetRow(props: SplitOffsetRowProps): ReactElement {
       onTogglePad={props.onTogglePad}
       onOpenField={(key) => {
         if (key === 'split-offset') props.onOpenField(key);
+      }}
+      onPadKey={props.onPadKey}
+      onPadNext={props.onPadNext}
+      onPadDone={props.onPadDone}
+    />
+  );
+}
+
+export function SplitQuickActionsRow({
+  canCenter,
+  hasNonZeroTransform,
+  onCenter,
+  onFlip,
+  onReset,
+}: {
+  readonly canCenter: boolean;
+  readonly hasNonZeroTransform: boolean;
+  readonly onCenter: () => void;
+  readonly onFlip: () => void;
+  readonly onReset: () => void;
+}): ReactElement {
+  return (
+    <div className="split-quick-row" role="group" aria-label="Cutting plane quick actions">
+      <button
+        type="button"
+        className="split-quick-btn"
+        data-testid="split-center-btn"
+        disabled={!canCenter}
+        data-tooltip={
+          canCenter ? 'Move cutting plane to body center' : 'Center: pick a face or body first'
+        }
+        onClick={onCenter}
+      >
+        Center
+      </button>
+      <button
+        type="button"
+        className="split-quick-btn"
+        data-testid="split-flip-btn"
+        disabled={!hasNonZeroTransform}
+        data-tooltip={
+          hasNonZeroTransform ? 'Flip offset and tilt sign' : 'Flip: offset and tilt are 0'
+        }
+        onClick={onFlip}
+      >
+        Flip
+      </button>
+      <button
+        type="button"
+        className="split-quick-btn"
+        data-testid="split-reset-btn"
+        disabled={!hasNonZeroTransform}
+        data-tooltip={hasNonZeroTransform ? 'Reset offset and tilt to 0' : 'Reset: already at 0'}
+        onClick={onReset}
+      >
+        Reset
+      </button>
+    </div>
+  );
+}
+
+export type SplitAngleRowProps = {
+  readonly fieldKey: 'split-tilt-u' | 'split-tilt-v';
+  readonly label: 'Tilt U' | 'Tilt V';
+  readonly testId: 'split-tilt-u' | 'split-tilt-v';
+  readonly inputTestId: 'split-tilt-u-input' | 'split-tilt-v-input';
+  readonly angleDeg: number;
+  readonly editingFieldKey: string | null;
+  readonly editingBuffer: string;
+  readonly showKeypadButton?: boolean | undefined;
+  readonly padVisible?: boolean | undefined;
+  readonly onTogglePad?: (() => void) | undefined;
+  readonly onOpenField: (key: SplitNumericFieldKey) => void;
+  readonly onPadKey: (key: NumberPadKey) => void;
+  readonly onPadNext: () => void;
+  readonly onPadDone: () => void;
+  readonly onApply: () => void;
+  readonly dialogRef: RefObject<HTMLElement | null>;
+  readonly applyDisabled: boolean;
+};
+
+export function SplitAngleRow(props: SplitAngleRowProps): ReactElement {
+  return (
+    <DialogNumericRow
+      fieldKey={props.fieldKey}
+      label={props.label}
+      testId={props.testId}
+      inputTestId={props.inputTestId}
+      value={props.angleDeg}
+      unit="°"
+      precision={0.1}
+      fallbackZero
+      isEditing={props.editingFieldKey === props.fieldKey}
+      editingBuffer={props.editingBuffer}
+      showKeypadButton={props.showKeypadButton}
+      padVisible={props.padVisible}
+      dialogRef={props.dialogRef}
+      applyDisabled={props.applyDisabled}
+      onApply={props.onApply}
+      onTogglePad={props.onTogglePad}
+      onOpenField={(key) => {
+        if (key === 'split-tilt-u' || key === 'split-tilt-v') props.onOpenField(key);
       }}
       onPadKey={props.onPadKey}
       onPadNext={props.onPadNext}

@@ -196,3 +196,59 @@
   font-size: 11px;
   line-height: 1.35;
 }
+
+.split-quick-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  margin: 5px 0 6px;
+}
+
+.split-quick-btn {
+  min-height: 26px;
+  padding: 3px 6px;
+  border-radius: 7px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.split-quick-btn:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.split-quick-btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.split-quick-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+@media (pointer: coarse), (max-width: 999px) {
+  .split-panel {
+    left: 84px;
+    top: 58px;
+    width: 256px;
+    max-height: calc(100% - 120px);
+  }
+
+  .split-quick-btn,
+  .split-pk,
+  .split-face-chip {
+    min-height: 44px;
+  }
+
+  .split-panel .dlg-seg__opt,
+  .split-panel .dlg-btn,
+  .split-panel .dlg-field {
+    min-height: 44px;
+  }
+}

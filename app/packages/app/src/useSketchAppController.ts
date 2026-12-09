@@ -1,8 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { isFeatureEnabled, type NodeId, type Tool, type ToolEvent } from '@3da/core';
+import { type NodeId, type Tool, type ToolEvent } from '@3da/core';
 import { setGridShown } from '@3da/sketch';
 import type { SketchScreenProps } from '@3da/ui';
-import { sketchSelectionRef } from './model/partSketchInput';
 import { useCamAndMaterialsController } from './cam/useCamAndMaterialsController';
 import { withCamScreenProps, type CamSession } from './cam/useCamSession';
 import { withMaterialsScreenProps, type MaterialsSession } from './materials/useMaterialsSession';
@@ -21,6 +20,7 @@ import {
   useViewportModelFor,
   visibleToolLabelFor,
 } from './sketchControllerWiring';
+import { outlinerWorkspaceCallbacks } from './useRailChromeFor';
 import type { MoveSession } from './move/useMoveSession';
 import { createExtrudeShortcutRunner } from './split/splitControllerHelpers';
 import type { SplitSession } from './split/useSplitSession';
@@ -198,6 +198,7 @@ function useBaseScreenProps(deps: BaseScreenPropsDeps) {
       camOverlay: deps.cam.overlay,
       sketchOnFace: deps.sketchOnFace,
       movePreview: move.preview,
+      splitPreviewPlanes: ws.split.previewPlanes,
       sketchMoveGizmo: move.sketchGizmo,
       construct: ws.construct,
       showLockedViewGrid: deps.deviceUi.showLockedViewGrid,
@@ -339,6 +340,7 @@ function useControllerScreenProps(
           ui,
           activeTool: deps.activeTool,
           modelUi: ws.modelUi,
+          split: ws.split,
         }),
       },
       deps.cam,
@@ -376,19 +378,7 @@ export function useControllerWorkspaces(
       modelUi.booleanSession.pickBody(id);
     },
     onEditSketch,
-    {
-      onOpenAddPlane: construct.openAddPlane,
-      onOpenAddAxis: construct.openAddAxis,
-      onOpenAddPoint: construct.openAddPoint,
-      onSelectNodeOverride: (id) => modelUi.hole.pickOutlinerReference(id),
-      onSketchPick: (sketchId) => {
-        if (!isFeatureEnabled('partSketchInputs') || rt.doc.activeSketchId !== null) return false;
-        modelUi.setSelectedSolids(() => [sketchSelectionRef(sketchId)]);
-        runtime.pickState.pickSketch(sketchId, 'replace');
-        return true;
-      },
-      showToast,
-    },
+    outlinerWorkspaceCallbacks(runtime, rt, modelUi, construct, showToast),
   );
   const cancelMoveRef = useRef<() => boolean>(() => false);
   const { split, pattern, uiMode } = useSplitAndPatternFor(
@@ -398,6 +388,8 @@ export function useControllerWorkspaces(
     outliner,
     showToast,
     cancelMoveRef,
+    rt.camera,
+    rt.viewport,
   );
   useEffect(() => {
     runtime.modeView.setMode(uiMode);

@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import type { CameraState } from '@3da/core';
 import { resolveUiMode, useSplitControllerFor } from '../split/splitControllerHelpers';
 import type { SplitSession } from '../split/useSplitSession';
 import type { ModelWorkspace } from '../model/useModelWorkspace';
@@ -49,6 +50,8 @@ export function useSplitAndPatternFor(
   outliner: OutlinerWorkspace,
   showToast: (text: string, tone?: 'success' | 'warn') => void,
   cancelMoveRef: { readonly current: () => boolean },
+  camera?: CameraState,
+  viewport?: { readonly width: number; readonly height: number },
 ): {
   readonly split: SplitSession;
   readonly pattern: PatternSession;
@@ -63,6 +66,8 @@ export function useSplitAndPatternFor(
     showToast,
     cancelMoveRef,
     cancelPatternRef,
+    camera,
+    viewport,
   );
   const pattern = usePatternControllerFor(
     runtime,
