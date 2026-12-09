@@ -1,6 +1,9 @@
 name: CI
 
 on:
+  push:
+    branches:
+      - main
   pull_request:
 
 permissions:
@@ -8,7 +11,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changes:
@@ -20,8 +23,24 @@ jobs:
         with:
           fetch-depth: 0
       - id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_SHA: ${{ github.sha }}
         run: |
-          changed=$(git diff --name-only "origin/${{ github.base_ref }}...${{ github.event.pull_request.head.sha }}")
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            changed=$(git diff --name-only "origin/${BASE_REF}...${PR_HEAD_SHA}")
+          else
+            zero_sha="0000000000000000000000000000000000000000"
+            if [ -z "$PUSH_BEFORE" ] || [ "$PUSH_BEFORE" = "$zero_sha" ] || ! git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
+              echo "Push before SHA missing or all zeros; treating app_changed=true."
+              echo "app_changed=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            changed=$(git diff --name-only "${PUSH_BEFORE}..${PUSH_SHA}")
+          fi
           echo "$changed"
           non_docs=$(printf '%s\n' "$changed" | grep -Ev '\.md$' || true)
           if printf '%s\n' "$non_docs" | grep -Eq '^(app/|\.github/workflows/ci\.yml$)'; then
@@ -30,7 +49,7 @@ jobs:
             echo "app_changed=false" >> "$GITHUB_OUTPUT"
           fi
 
-  # Phase 1 fast push tier; docs-only PRs skip heavy build/test steps via the changes job.
+  # Phase 1 fast push tier; docs-only pushes and PRs skip heavy build/test steps via the changes job.
   checks:
     needs: changes
     runs-on: ubuntu-latest
@@ -41,7 +60,7 @@ jobs:
       - name: Docs-only fast path
         if: needs.changes.outputs.app_changed != 'true'
         working-directory: .
-        run: echo "Docs-only PR - skipping heavy app checks (privacy and licenses still run)."
+        run: echo "Docs-only change - skipping heavy app checks (privacy and licenses still run)."
       - uses: actions/checkout@v4
         if: needs.changes.outputs.app_changed == 'true'
       - uses: actions/setup-node@v4
@@ -89,7 +108,6 @@ jobs:
       # npm run build also runs the gzipped-JS budget check (ARCHITECTURE.md §16).
 
   privacy:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -101,11 +119,29 @@ jobs:
       - name: Scan commit messages, PR text, file names and added file content
         working-directory: app
         env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          PR_BODY: ${{ github.event.pull_request.body }}
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_SHA: ${{ github.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title || '' }}
+          PR_BODY: ${{ github.event.pull_request.body || '' }}
           # Optional repository secret: private regexes (machine names, usernames), one per line.
           PRIVACY_LOCAL_PATTERNS: ${{ secrets.PRIVACY_LOCAL_PATTERNS }}
-        run: node tools/privacy-scan.ts "origin/${{ github.base_ref }}..${{ github.event.pull_request.head.sha }}"
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            range="origin/${BASE_REF}..${PR_HEAD_SHA}"
+          else
+            zero_sha="0000000000000000000000000000000000000000"
+            if [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "$zero_sha" ] && [ "$PUSH_BEFORE" != "$PUSH_SHA" ] && git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
+              range="${PUSH_BEFORE}..${PUSH_SHA}"
+            elif git rev-parse --verify "${PUSH_SHA}^" >/dev/null 2>&1; then
+              range="${PUSH_SHA}^..${PUSH_SHA}"
+            else
+              range="${PUSH_SHA}"
+            fi
+          fi
+          node tools/privacy-scan.ts "$range"
 
   licenses:
     runs-on: ubuntu-latest
