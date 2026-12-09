@@ -13,7 +13,29 @@ import type { MachineExportSettings } from './machineTypes';
  * `CircularPatternFeature`, `MirrorBodyFeature`, and `DirectEditFeature`;
  * Schema 8 (2026-12-08) adds `ProjectDocument.cam` (CAM stock/WCS setup, tools, operations).
  */
-export const CURRENT_SCHEMA_VERSION = 8;
+export const CURRENT_SCHEMA_VERSION = 9;
+
+export const MATERIAL_PRESET_IDS = [
+  'steel',
+  'aluminum',
+  'brass',
+  'copper',
+  'abs-white',
+  'pla-teal',
+  'pla-red',
+  'matte-black',
+  'oak',
+  'clear-acrylic',
+] as const;
+
+export type MaterialPresetId = (typeof MATERIAL_PRESET_IDS)[number];
+
+export type BodyStyle = {
+  readonly colorHex: string;
+  readonly preset?: MaterialPresetId | undefined;
+  readonly roughness: number;
+  readonly metalness: number;
+};
 
 export * from './camTypes';
 
@@ -568,6 +590,7 @@ export type ProjectDocument = {
   readonly nodes: Readonly<Record<NodeId, DocumentNode>>;
   readonly machineExport?: MachineExportSettings | undefined;
   readonly cam?: CamProjectData | undefined;
+  readonly bodyStyles?: Readonly<Record<NodeId, BodyStyle>> | undefined;
 };
 
 export type CameraProjection = 'orthographic' | 'perspective';

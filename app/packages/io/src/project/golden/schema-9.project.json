@@ -1,0 +1,80 @@
+{
+  "format": "3da",
+  "schemaVersion": 9,
+  "appVersion": "0.9.0",
+  "savedAt": 1765250000000,
+  "document": {
+    "schemaVersion": 9,
+    "id": "golden-doc-9",
+    "name": "Golden Schema 9",
+    "units": { "displayUnit": "mm", "precision": 0.01 },
+    "rootAssemblyId": "asm",
+    "activeComponentId": "cmp",
+    "activeSketchId": null,
+    "nodes": {
+      "asm": {
+        "id": "asm",
+        "name": "Assembly 1",
+        "parentId": null,
+        "visible": true,
+        "locked": false,
+        "kind": "assembly",
+        "childIds": ["cmp"]
+      },
+      "cmp": {
+        "id": "cmp",
+        "name": "Component 1",
+        "parentId": "asm",
+        "visible": true,
+        "locked": false,
+        "kind": "component",
+        "childIds": ["pl-xy", "sk-1"],
+        "features": [
+          {
+            "id": "ex-1",
+            "kind": "extrude",
+            "name": "Extrude 1",
+            "suppressed": false,
+            "sketchId": "sk-1",
+            "profileId": null,
+            "distanceMm": 10,
+            "direction": "positive"
+          }
+        ],
+        "rollback": { "mode": "end" }
+      },
+      "pl-xy": {
+        "id": "pl-xy",
+        "name": "XY Plane",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": true,
+        "kind": "plane",
+        "originMm": { "x": 0, "y": 0, "z": 0 },
+        "normal": { "x": 0, "y": 0, "z": 1 },
+        "xAxis": { "x": 1, "y": 0, "z": 0 },
+        "source": { "kind": "base", "plane": "XY" }
+      },
+      "sk-1": {
+        "id": "sk-1",
+        "name": "Sketch 1",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": false,
+        "kind": "sketch",
+        "planeId": "pl-xy",
+        "entities": {},
+        "constraints": {},
+        "dimensions": {}
+      }
+    },
+    "bodyStyles": {
+      "ex-1": {
+        "colorHex": "#2EC4C6",
+        "preset": "pla-teal",
+        "roughness": 0.45,
+        "metalness": 0.05
+      }
+    }
+  }
+}

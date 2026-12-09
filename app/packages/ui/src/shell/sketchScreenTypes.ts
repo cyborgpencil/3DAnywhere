@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react';
-import type { ModeId, ParamFieldState, ParamSchema } from '@3da/core';
+import type { ModeId, ParamFieldState, ParamSchema, WorkspaceNavigation } from '@3da/core';
 import type { LongPressFeedback } from '@3da/input';
 import type { TimelineStripProps } from '../model';
 import type { SketchLayersSectionProps } from '../model/SketchLayersSection';
@@ -189,6 +189,8 @@ export type SketchScreenProps = Omit<
   readonly onChangeSizeScale: (scale: number) => void;
   readonly onChangeSnapStrengthPx: (px: number) => void;
   readonly onChangeMenuTransparency?: ((percent: number) => void) | undefined;
+  readonly navigationPrefs?: WorkspaceNavigation | undefined;
+  readonly onChangeNavigationPrefs?: ((next: WorkspaceNavigation) => void) | undefined;
   readonly fileMenu?: FileActionsMenuProps | undefined;
   readonly onSelectIdle: () => void;
   readonly onSelectTool: (toolId: string) => void;

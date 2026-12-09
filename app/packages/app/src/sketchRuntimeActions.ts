@@ -18,6 +18,10 @@ import type { ArtworkToolActionId } from './machine/artworkSessions';
 import {
   applyClusterZoom,
   applyFitAll,
+  applyLookAtSelection,
+  applyOrbitStep,
+  applyPanStep,
+  applyRoll,
   applyStandardViewShortcut,
   applyToggleProjection,
 } from './sketchViewCubeHandlers';
@@ -176,26 +180,72 @@ const STANDARD_VIEW_ACTIONS: Partial<Record<AppActionId, CubeFace>> = {
   'view.bottom': 'bottom',
 };
 
+const DISCRETE_VIEW_STEPS: Partial<Record<AppActionId, (deps: RuntimeActionHookDeps) => void>> = {
+  'view.toggleProjection': (d) => {
+    applyToggleProjection(d.runtime);
+  },
+  'view.zoomIn': (d) => {
+    applyClusterZoom(d.runtime, false);
+  },
+  'view.zoomOut': (d) => {
+    applyClusterZoom(d.runtime, true);
+  },
+  'view.fitAll': (d) => {
+    applyFitAll(d.runtime, d.solids);
+  },
+  'view.orbitUp': (d) => {
+    applyOrbitStep(d.runtime, 0, -1, 15);
+  },
+  'view.orbitDown': (d) => {
+    applyOrbitStep(d.runtime, 0, 1, 15);
+  },
+  'view.orbitLeft': (d) => {
+    applyOrbitStep(d.runtime, -1, 0, 15);
+  },
+  'view.orbitRight': (d) => {
+    applyOrbitStep(d.runtime, 1, 0, 15);
+  },
+  'view.orbitOpposite': (d) => {
+    applyOrbitStep(d.runtime, 1, 0, 180);
+  },
+  'view.panUp': (d) => {
+    applyPanStep(d.runtime, 0, 1);
+  },
+  'view.panDown': (d) => {
+    applyPanStep(d.runtime, 0, -1);
+  },
+  'view.panLeft': (d) => {
+    applyPanStep(d.runtime, 1, 0);
+  },
+  'view.panRight': (d) => {
+    applyPanStep(d.runtime, -1, 0);
+  },
+  'view.rollCcw': (d) => {
+    applyRoll(d.runtime, -1);
+  },
+  'view.rollCw': (d) => {
+    applyRoll(d.runtime, 1);
+  },
+  'view.frameSelected': (d) => {
+    applyLookAtSelection(d.runtime, {
+      solids: d.solids ?? [],
+      selectedSolids: [],
+      selectedPointId: d.runtime.idleNodeController.getSnapshot().selectedPointId,
+      outlinerSelectedNodeId: null,
+    });
+  },
+};
+
 function handleViewKeyboardAction(deps: RuntimeActionHookDeps, action: AppActionId): boolean {
   const face = STANDARD_VIEW_ACTIONS[action];
   if (face) {
     applyStandardViewShortcut(deps.runtime, face);
     return true;
   }
-  switch (action) {
-    case 'view.toggleProjection':
-      applyToggleProjection(deps.runtime);
-      return true;
-    case 'view.zoomIn':
-    case 'view.zoomOut':
-      applyClusterZoom(deps.runtime, action === 'view.zoomOut');
-      return true;
-    case 'view.fitAll':
-      applyFitAll(deps.runtime, deps.solids);
-      return true;
-    default:
-      return false;
-  }
+  const fn = DISCRETE_VIEW_STEPS[action];
+  if (!fn) return false;
+  fn(deps);
+  return true;
 }
 
 function handleSessionApplyAction(deps: RuntimeActionHookDeps): boolean {

@@ -22,6 +22,7 @@ export type NormalizerState = {
   readonly touchContacts: Map<number, TouchContact>;
   readonly rejectedTouchIds: Set<number>;
   twoFinger: TwoFingerState | null;
+  threeFingerCenter: Point2D | null;
   suppressTouchUntilAllUp: boolean;
   penDown: boolean;
   penHovering: boolean;
@@ -94,9 +95,21 @@ export function updatePenState(
   return true;
 }
 
+function centroidOf(contacts: readonly TouchContact[]): Point2D {
+  let x = 0;
+  let y = 0;
+  for (const c of contacts) {
+    x += c.position.x;
+    y += c.position.y;
+  }
+  const n = Math.max(1, contacts.length);
+  return { x: x / n, y: y / n };
+}
+
 function handleTwoFingerMove(
   rt: NormalizerState,
   sample: RawPointerSample,
+  profile: InputProfile,
 ): readonly NormalizedIntent[] {
   const contacts = Array.from(rt.touchContacts.values());
   const first = contacts[0];
@@ -114,13 +127,22 @@ function handleTwoFingerMove(
   if (dx !== 0 || dy !== 0) {
     intents.push({
       channel: 'view',
-      event: {
-        kind: 'pan',
-        delta: { x: dx, y: dy },
-        center,
-        modifiers: sample.modifiers,
-        timestampMs: sample.timestampMs,
-      },
+      event:
+        profile.twoFingerDragAction === 'orbit'
+          ? {
+              kind: 'orbit',
+              delta: { x: dx, y: dy },
+              position: center,
+              modifiers: sample.modifiers,
+              timestampMs: sample.timestampMs,
+            }
+          : {
+              kind: 'pan',
+              delta: { x: dx, y: dy },
+              center,
+              modifiers: sample.modifiers,
+              timestampMs: sample.timestampMs,
+            },
     });
   }
   if (Math.abs(distance - twoFinger.lastDistance) > 0.5) {
@@ -138,6 +160,31 @@ function handleTwoFingerMove(
   }
   twoFinger.lastCenter = center;
   return intents;
+}
+
+function handleThreeFingerMove(
+  rt: NormalizerState,
+  sample: RawPointerSample,
+): readonly NormalizedIntent[] {
+  const contacts = Array.from(rt.touchContacts.values());
+  if (contacts.length < 3 || !rt.threeFingerCenter) return [];
+  const center = centroidOf(contacts);
+  const dx = center.x - rt.threeFingerCenter.x;
+  const dy = center.y - rt.threeFingerCenter.y;
+  rt.threeFingerCenter = center;
+  if (dx === 0 && dy === 0) return [];
+  return [
+    {
+      channel: 'view',
+      event: {
+        kind: 'pan',
+        delta: { x: dx, y: dy },
+        center,
+        modifiers: sample.modifiers,
+        timestampMs: sample.timestampMs,
+      },
+    },
+  ];
 }
 
 function handleTouchDown(
@@ -161,6 +208,11 @@ function handleTouchDown(
         makeDragCancelIntent(active.last, active.start, sample.modifiers, sample.timestampMs),
       );
     }
+  }
+  if (rt.touchContacts.size === 3 && profile.threeFingerPan) {
+    rt.twoFinger = null;
+    rt.threeFingerCenter = centroidOf(Array.from(rt.touchContacts.values()));
+    return { handled: true, intents };
   }
   if (rt.touchContacts.size === 2 && profile.twoFingerPanZoom) {
     const contacts = Array.from(rt.touchContacts.values());
@@ -210,11 +262,19 @@ export function handleTouchMultitouch(
     if (existing) {
       existing.position = sample.position;
     }
+    if (rt.threeFingerCenter !== null && profile.threeFingerPan) {
+      return { handled: true, intents: handleThreeFingerMove(rt, sample) };
+    }
     return rt.twoFinger !== null
-      ? { handled: true, intents: handleTwoFingerMove(rt, sample) }
+      ? { handled: true, intents: handleTwoFingerMove(rt, sample, profile) }
       : { handled: false, intents: [] };
   }
   rt.touchContacts.delete(sample.pointerId);
+  if (rt.threeFingerCenter !== null) {
+    rt.threeFingerCenter = null;
+    if (rt.touchContacts.size > 0) rt.suppressTouchUntilAllUp = true;
+    return { handled: true, intents: [] };
+  }
   if (rt.twoFinger !== null) {
     rt.twoFinger = null;
     if (rt.touchContacts.size > 0) {

@@ -1,3 +1,4 @@
+import { isFeatureEnabled } from '@3da/core';
 import type {
   CircularPatternFeature,
   DirectEditFeature,
@@ -32,6 +33,7 @@ import {
 } from '../../../features/solid-tools-plus/src/solidToolsMath';
 import { resolveFacePlane } from '../../../features/sketch-on-face/src/index';
 import type { BodyMeshView } from '../model/rebuildController';
+import { resolveSelectedPartSketchId } from '../model/partSketchInput';
 import { resolveSplitFacePick } from '../split/splitSessionHelpers';
 
 export type AnySolidToolsDraft =
@@ -208,7 +210,16 @@ export function createInitialSolidToolDraft(deps: {
   const bodies = listSolidBodyOptions(doc, meshes);
   const bodyId = defaultBodyId(bodies, meshes, selectedSolids);
   const facePick = resolvePickedFaceForTool(doc, built, meshes, selectedSolids);
-  const sketches = listSketchSelectOptions(doc);
+  const rawSketches = listSketchSelectOptions(doc);
+  const selectedSketchId = isFeatureEnabled('partSketchInputs')
+    ? resolveSelectedPartSketchId({ doc, selectedSolids })
+    : null;
+  const sketches = selectedSketchId
+    ? [
+        ...rawSketches.filter((s) => s.id === selectedSketchId),
+        ...rawSketches.filter((s) => s.id !== selectedSketchId),
+      ]
+    : rawSketches;
   if (kind === 'shell') {
     return {
       kind,

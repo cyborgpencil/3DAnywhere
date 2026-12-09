@@ -1,8 +1,10 @@
 import {
+  DEFAULT_WORKSPACE_NAVIGATION,
   addNodeCommand,
   createDocument,
   findBasePlaneId,
   getSketchNode,
+  isFeatureEnabled,
   deleteSketchConstraintCommand,
   removeSketchDimensionCommand,
   removeSketchEntityCommand,
@@ -13,7 +15,36 @@ import {
   type NodeId,
   type ProjectDocument,
   type SketchNode,
+  type Unsubscribe,
+  type WorkspaceNavigation,
 } from '@3da/core';
+import { resolveNavigationConfig, type InputNormalizer, type KeyBinding } from '@3da/input';
+
+/** Reactive navigation preset state updating @3da/input normalizer profiles + keymap cleanly. */
+export function createNavigationPrefsController(
+  normalizer: InputNormalizer,
+  baseKeymap: readonly KeyBinding[],
+) {
+  let prefs: WorkspaceNavigation = DEFAULT_WORKSPACE_NAVIGATION;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => prefs,
+    getZoomToCursor: () => (isFeatureEnabled('navigationPresets') ? prefs.zoomToCursor : true),
+    set: (next: WorkspaceNavigation): void => {
+      prefs = next;
+      const eff = isFeatureEnabled('navigationPresets') ? next : DEFAULT_WORKSPACE_NAVIGATION;
+      const cfg = resolveNavigationConfig(eff);
+      normalizer.setConfig({ profiles: cfg.profiles, keymap: [...baseKeymap, ...cfg.extraKeymap] });
+      for (const listener of [...listeners]) listener();
+    },
+    subscribe: (listener: () => void): Unsubscribe => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
 
 /** Creates an initial project document with Sketch 1 active on the XY base plane. */
 export function createInitialSketchDocument(idGenerator?: IdGenerator): ProjectDocument {

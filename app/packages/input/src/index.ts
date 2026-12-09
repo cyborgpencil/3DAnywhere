@@ -34,6 +34,15 @@ export {
   type InputProfile,
 } from './profiles/profiles';
 
+export {
+  BLENDER_EXTRA_KEYMAP,
+  NAVIGATION_PRESETS,
+  resolveNavigationConfig,
+  type NavigationBindingRow,
+  type NavigationPresetSpec,
+  type ResolvedNavigationConfig,
+} from './profiles/navigationPresets';
+
 export { DEFAULT_KEYMAP, resolveKeyAction, type KeyBinding } from './keymap/keymap';
 
 export {

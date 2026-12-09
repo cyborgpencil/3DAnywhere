@@ -4,7 +4,7 @@ import type { RawPointerDevice, RawPointerSample } from '../pointer/types';
 export type ActiveSinglePointer = {
   readonly pointerId: number;
   readonly device: RawPointerDevice;
-  readonly role: 'tool' | 'orbit' | 'pan';
+  readonly role: 'tool' | 'orbit' | 'pan' | 'zoom';
   readonly start: Point2D;
   last: Point2D;
   dragging: boolean;
@@ -66,16 +66,29 @@ export function makeDragCancelIntent(
 }
 
 export function makeViewMoveIntent(
-  role: 'orbit' | 'pan',
+  role: 'orbit' | 'pan' | 'zoom',
   delta: Point2D,
   position: Point2D,
   modifiers: InputModifiers,
   timestampMs: number,
+  start?: Point2D,
 ): NormalizedIntent {
   if (role === 'orbit') {
     return {
       channel: 'view',
       event: { kind: 'orbit', delta, position, modifiers, timestampMs },
+    };
+  }
+  if (role === 'zoom') {
+    return {
+      channel: 'view',
+      event: {
+        kind: 'zoom',
+        scaleFactor: clampNumber(Math.exp(-delta.y * 0.01), 0.25, 4),
+        center: start ?? position,
+        modifiers,
+        timestampMs,
+      },
     };
   }
   return {

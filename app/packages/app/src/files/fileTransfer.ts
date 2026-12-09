@@ -239,21 +239,27 @@ export async function exportProjectArchive(
 
 /** Builds a binary STL or 3MF File from all visible solids and imported meshes. */
 export function buildMeshExport(runtime: AppRuntime, format: 'stl' | '3mf'): File | null {
+  const doc = runtime.store.getDocument();
+  const styles = doc.bodyStyles;
   const meshes: ImportedMesh[] = [];
+  const colorsHex: (string | undefined)[] = [];
   for (const view of runtime.model.rebuild.getMeshes()) {
     meshes.push(meshFromTessellation(view.mesh.positionsMm, view.mesh.indices));
+    const key = view.featureId ?? view.handleId;
+    colorsHex.push(styles?.[key]?.colorHex ?? styles?.[view.handleId]?.colorHex);
   }
   for (const record of getImportedBodies()) {
     meshes.push(record.mesh);
+    colorsHex.push(styles?.[record.bodyId]?.colorHex);
   }
   if (meshes.length === 0) {
     return null;
   }
-  const name = fileNameWithExtension(
-    runtime.store.getDocument().name,
-    format === 'stl' ? '.stl' : '.3mf',
-  );
-  const bytes = format === 'stl' ? writeBinaryStl(meshes, '3danywhere') : writeThreeMf(meshes);
+  const name = fileNameWithExtension(doc.name, format === 'stl' ? '.stl' : '.3mf');
+  const bytes =
+    format === 'stl'
+      ? writeBinaryStl(meshes, '3danywhere')
+      : writeThreeMf(meshes, 'Part', colorsHex);
   const copy = new Uint8Array(bytes.byteLength);
   copy.set(bytes);
   return new File([copy], name, { type: 'application/octet-stream' });

@@ -146,13 +146,57 @@ function escapeAttr(value: string): string {
   return value.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
 }
 
-/** Packs one or more millimetre meshes into a 3MF zip. */
-export function writeThreeMf(meshes: readonly ImportedMesh[], objectName = 'Part'): Uint8Array {
+function normalizeThreeMfHex(hex: string | undefined): string | null {
+  if (!hex) return null;
+  const trimmed = hex.trim();
+  return /^#[0-9a-fA-F]{6}$/.test(trimmed) ? trimmed.toUpperCase() : null;
+}
+
+function buildThreeMfPalette(
+  meshesLength: number,
+  colorsHex: readonly (string | undefined)[] | undefined,
+): { readonly palette: readonly string[]; readonly objectMaterials: readonly (number | null)[] } {
+  const palette: string[] = [];
+  const paletteIndexByHex = new Map<string, number>();
+  const objectMaterials: (number | null)[] = [];
+  for (let i = 0; i < meshesLength; i += 1) {
+    const hex = normalizeThreeMfHex(colorsHex?.[i]);
+    if (!hex) {
+      objectMaterials.push(null);
+      continue;
+    }
+    let idx = paletteIndexByHex.get(hex);
+    if (idx === undefined) {
+      idx = palette.length;
+      palette.push(hex);
+      paletteIndexByHex.set(hex, idx);
+    }
+    objectMaterials.push(idx);
+  }
+  return { palette, objectMaterials };
+}
+
+/** Packs one or more millimetre meshes into a 3MF zip, optionally with `<basematerials>` colors. */
+export function writeThreeMf(
+  meshes: readonly ImportedMesh[],
+  objectName = 'Part',
+  colorsHex?: readonly (string | undefined)[],
+): Uint8Array {
+  const { palette, objectMaterials } = buildThreeMfPalette(meshes.length, colorsHex);
+  const hasMaterials = palette.length > 0;
+  const materialResourceId = 1;
+  const baseMaterialsBlock = hasMaterials
+    ? `    <basematerials id="${String(materialResourceId)}">\n${palette
+        .map((hex, i) => `      <base name="Material ${String(i + 1)}" displaycolor="${hex}"/>`)
+        .join('\n')}\n    </basematerials>\n`
+    : '';
   const objects: string[] = [];
   const items: string[] = [];
-  let nextId = 1;
+  let nextId = hasMaterials ? 2 : 1;
   let totalTriangles = 0;
-  for (const mesh of meshes) {
+  for (let mIdx = 0; mIdx < meshes.length; mIdx += 1) {
+    const mesh = meshes[mIdx];
+    if (!mesh) continue;
     totalTriangles += mesh.triangleCount;
     const vertices: string[] = [];
     const count = mesh.positionsMm.length / 3;
@@ -169,8 +213,13 @@ export function writeThreeMf(meshes: readonly ImportedMesh[], objectName = 'Part
       const c = mesh.indices[t + 2] ?? 0;
       triangles.push(`        <triangle v1="${String(a)}" v2="${String(b)}" v3="${String(c)}"/>`);
     }
+    const matIdx = objectMaterials[mIdx];
+    const matAttrs =
+      matIdx !== null && matIdx !== undefined
+        ? ` pid="${String(materialResourceId)}" pindex="${String(matIdx)}"`
+        : '';
     objects.push(
-      `    <object id="${String(nextId)}" type="model" name="${escapeAttr(objectName)}">
+      `    <object id="${String(nextId)}" type="model" name="${escapeAttr(objectName)}"${matAttrs}>
       <mesh>
         <vertices>
 ${vertices.join('\n')}
@@ -188,7 +237,7 @@ ${triangles.join('\n')}
   const model = `<?xml version="1.0" encoding="UTF-8"?>
 <model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
   <resources>
-${objects.join('\n')}
+${baseMaterialsBlock}${objects.join('\n')}
   </resources>
   <build>
 ${items.join('\n')}

@@ -27,7 +27,7 @@ export function ModeDropdown(props: ModeDropdownProps): ReactElement {
         onPointerEnter={() => props.onButtonHint?.('Mode')}
         onPointerLeave={() => props.onButtonHint?.(null)}
       >
-        <span id="rail-mode-value">{current?.label}</span>
+        <span id="rail-mode-value">{current?.shortLabel ?? current?.label}</span>
         <span className="rail-mode-dd__caret" aria-hidden="true" />
       </button>
       {dd.open ? (

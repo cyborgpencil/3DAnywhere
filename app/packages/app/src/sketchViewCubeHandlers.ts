@@ -6,6 +6,7 @@ import {
   findBasePlaneId,
   findOppositeBasePlaneId,
   isOppositeBasePlane,
+  orbitCameraWithPointer,
   setActiveSketchCommand,
   sketchBasePlaneInfo,
   type SketchBasePlaneChoice,
@@ -28,6 +29,7 @@ import {
   cubeGrabOrbit,
   lookAtPlaneFrame,
   lookAtTarget,
+  panCameraInViewPlane,
   resolveLookAtTarget,
   rollCamera,
   type CubeFace,
@@ -281,4 +283,40 @@ export function applyOrbitDrag(
   delta: { readonly x: number; readonly y: number },
 ): void {
   setCam(runtime, cubeGrabOrbit(runtime.store.getCamera(), delta), false);
+}
+
+/** Blender Numpad 2/4/6/8 (15°) & Numpad 9 (180°) discrete orbit steps. */
+export function applyOrbitStep(
+  runtime: AppRuntime,
+  dxSign: number,
+  dySign: number,
+  deg = 15,
+): void {
+  setCam(
+    runtime,
+    orbitCameraWithPointer(
+      runtime.store.getCamera(),
+      { x: dxSign, y: dySign },
+      (deg * Math.PI) / 180,
+    ),
+    false,
+  );
+}
+
+/** Blender Ctrl+Numpad 2/4/6/8 discrete view-plane pan steps. */
+export function applyPanStep(
+  runtime: AppRuntime,
+  dxSign: number,
+  dySign: number,
+  stepPx = 40,
+): void {
+  setCam(
+    runtime,
+    panCameraInViewPlane(
+      runtime.store.getCamera(),
+      { x: dxSign * stepPx, y: dySign * stepPx },
+      CANVAS_PX_PER_MM,
+    ),
+    false,
+  );
 }

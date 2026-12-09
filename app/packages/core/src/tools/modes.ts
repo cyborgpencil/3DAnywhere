@@ -2,7 +2,16 @@ import type { WorkspaceJson } from '../document/workspace';
 import type { AppActionId } from './events';
 
 /** Canonical top-level app mode identifiers (Chunk 0 shared mode framework). */
-export const MODE_IDS = ['sketch', 'part', 'mesh', 'svg', 'scan', 'cam', 'motion'] as const;
+export const MODE_IDS = [
+  'sketch',
+  'part',
+  'materials',
+  'mesh',
+  'svg',
+  'scan',
+  'cam',
+  'motion',
+] as const;
 
 export type ModeId = (typeof MODE_IDS)[number];
 
@@ -13,6 +22,7 @@ export type ModeObjectKind = 'sketch' | 'body' | 'mesh' | 'svg' | 'scan' | 'cam'
 export type ModeOptionDescriptor = {
   readonly id: ModeId;
   readonly label: string;
+  readonly shortLabel?: string | undefined;
   readonly shortcut: string;
   readonly digit: string;
   readonly disabledReason?: string | undefined;
@@ -48,6 +58,7 @@ export type ModeRailToolDescriptor = {
 export type ModeManifest = {
   readonly id: ModeId;
   readonly label: string;
+  readonly shortLabel?: string | undefined;
   readonly shortcut: string;
   readonly digit: string;
   readonly order: number;
@@ -89,6 +100,7 @@ export function toModeOption(manifest: ModeManifest): ModeOptionDescriptor {
   return {
     id: manifest.id,
     label: manifest.label,
+    ...(manifest.shortLabel ? { shortLabel: manifest.shortLabel } : {}),
     shortcut: manifest.shortcut,
     digit: manifest.digit,
   };

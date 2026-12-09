@@ -22,11 +22,12 @@ export type LookAtSolid = {
 };
 
 export type LookAtSelectionRef = {
-  readonly kind: 'body' | 'face' | 'edge' | 'vertex';
+  readonly kind: 'body' | 'face' | 'edge' | 'vertex' | 'sketch';
   readonly handleId: string;
   readonly faceId?: number | undefined;
   readonly edgeId?: number | undefined;
   readonly vertexId?: number | undefined;
+  readonly sketchId?: NodeId | undefined;
   readonly pointMm?: Vec3 | undefined;
 };
 

@@ -17,6 +17,13 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
     expect(options).toEqual([
       { id: 'sketch', label: 'Sketch', shortcut: 'Alt+1', digit: 'Digit1' },
       { id: 'part', label: 'Part', shortcut: 'Alt+2', digit: 'Digit2' },
+      {
+        id: 'materials',
+        label: 'Materials',
+        shortLabel: 'Mat.',
+        shortcut: 'Alt+8',
+        digit: 'Digit8',
+      },
       { id: 'cam', label: 'CAM', shortcut: 'Alt+6', digit: 'Digit6' },
     ]);
     expect(options.every((o) => o.disabledReason === undefined)).toBe(true);
@@ -80,6 +87,7 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
     expect(enabledModeManifests(custom).map((m) => m.id)).toEqual([
       'sketch',
       'part',
+      'materials',
       'mesh',
       'cam',
     ]);

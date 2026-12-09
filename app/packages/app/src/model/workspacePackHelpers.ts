@@ -1,5 +1,5 @@
-import type { NodeId, ProjectDocument } from '@3da/core';
-import type { ToolPreviewSpec, WorldSolidMesh } from '@3da/render';
+import { isFeatureEnabled, type NodeId, type ProjectDocument } from '@3da/core';
+import type { ModelSelectionRef, ToolPreviewSpec, WorldSolidMesh } from '@3da/render';
 import type { MoveFieldKey, TimelineFeatureStatus } from '@3da/ui';
 import { isNodeShown } from '../../../features/3d-view/src/outliner';
 import { summarizeSketchRegions } from '../../../features/svg-outputs/src/index';
@@ -26,8 +26,10 @@ import {
   ghostProfileSources,
   parseGhostHoverKey,
   pickedGhostSketchForExtrude,
+  sketchRegions,
   type GhostProfilePickBinding,
 } from './ghostProfilePick';
+import { resolveSelectedPartSketchId } from './partSketchInput';
 import type { useExtrudeSession } from './useExtrudeSession';
 import type { useModelSubscriptions } from './useModelSubscriptions';
 import type { MoveGizmoSession } from './useMoveGizmoSession';
@@ -261,12 +263,24 @@ export function packModelSelectionProps(
   };
 }
 
-/** A picked ghost sketch (mt-12) becomes the Extrude's profile source, all its profiles on. */
+/** A selected or picked sketch becomes the Extrude / Revolve default input. */
 function ghostPickOpenOptions(deps: {
   readonly doc: ProjectDocument;
   readonly runtime: AppRuntime;
   readonly ghostSketchIds: readonly NodeId[];
-}): { readonly sketchId: NodeId; readonly ghostPick: true } | undefined {
+  readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
+}): { readonly sketchId: NodeId; readonly ghostPick?: true | undefined } | undefined {
+  if (isFeatureEnabled('partSketchInputs')) {
+    const selected = resolveSelectedPartSketchId({
+      doc: deps.doc,
+      selectedSolids: deps.selectedSolids ?? [],
+      pickedSketchIds: deps.runtime.pickState.getSnapshot().pickedSketchIds,
+    });
+    if (selected) {
+      const hasClosed = sketchRegions(deps.doc, selected).length > 0;
+      return hasClosed ? { sketchId: selected, ghostPick: true } : { sketchId: selected };
+    }
+  }
   const picked = pickedGhostSketchForExtrude(
     deps.doc,
     deps.runtime.pickState.getSnapshot().pickedSketchIds,
@@ -275,9 +289,41 @@ function ghostPickOpenOptions(deps: {
   return picked ? { sketchId: picked, ghostPick: true } : undefined;
 }
 
+function cancelPartEditTools(
+  deps: {
+    readonly moveGizmo: MoveGizmoSession;
+    readonly revolve: RevolveSession;
+    readonly hole: HoleSession;
+    readonly fillet: FilletSession;
+    readonly booleanSession: BooleanSession;
+  },
+  keep?: 'revolve' | 'hole',
+): void {
+  deps.moveGizmo.cancelMove();
+  if (keep !== 'revolve') deps.revolve.cancelDraft();
+  if (keep !== 'hole') deps.hole.cancelDraft();
+  deps.fillet.cancelDraft();
+  deps.booleanSession.cancelBoolean();
+}
+
+function openSvgSketchExtrude(
+  doc: ProjectDocument,
+  extrude: ReturnType<typeof useExtrudeSession>,
+  target: { readonly sketchId: NodeId; readonly fileName: string },
+): void {
+  const node = doc.nodes[target.sketchId];
+  const allRegionIds = node?.kind === 'sketch' ? summarizeSketchRegions(node).regionIds : undefined;
+  extrude.openExtrude(undefined, {
+    sketchId: target.sketchId,
+    svgFileName: target.fileName,
+    allRegionIds,
+  });
+}
+
 export function packWorkspaceActions(deps: {
   readonly doc: ProjectDocument;
   readonly runtime: AppRuntime;
+  readonly s: Pick<ReturnType<typeof useModelSubscriptions>, 'selectedSolids'>;
   readonly ghostSketchIds: readonly NodeId[];
   readonly features: ReturnType<typeof useModelSubscriptions>['features'];
   readonly extrude: ReturnType<typeof useExtrudeSession>;
@@ -300,15 +346,11 @@ export function packWorkspaceActions(deps: {
     booleanSession,
     moveGizmo,
   } = deps;
-  const cancelOtherTools = (keep?: 'revolve' | 'hole'): void => {
-    moveGizmo.cancelMove();
-    if (keep !== 'revolve') revolve.cancelDraft();
-    if (keep !== 'hole') hole.cancelDraft();
-    fillet.cancelDraft();
-    booleanSession.cancelBoolean();
-  };
   return {
     onEditFeature: (featureId: NodeId) => {
+      const openHole = (f: Parameters<typeof hole.openHole>[0]) => {
+        hole.openHole(f);
+      };
       editWorkspaceFeature(
         featureId,
         features,
@@ -317,37 +359,35 @@ export function packWorkspaceActions(deps: {
         moveGizmo,
         booleanSession,
         fillet,
-        (f) => {
-          hole.openHole(f);
-        },
+        openHole,
         hole.cancelDraft,
       );
     },
     onExtrudeTap: () => {
-      cancelOtherTools();
+      cancelPartEditTools(deps);
       setHoveredRegionId(null);
-      extrude.openExtrude(undefined, ghostPickOpenOptions(deps));
+      extrude.openExtrude(
+        undefined,
+        ghostPickOpenOptions({ ...deps, selectedSolids: deps.s.selectedSolids }),
+      );
     },
     onExtrudeSvgSketch: (target: { readonly sketchId: NodeId; readonly fileName: string }) => {
-      cancelOtherTools();
+      cancelPartEditTools(deps);
       setHoveredRegionId(null);
-      const node = doc.nodes[target.sketchId];
-      const allRegionIds =
-        node?.kind === 'sketch' ? summarizeSketchRegions(node).regionIds : undefined;
-      extrude.openExtrude(undefined, {
-        sketchId: target.sketchId,
-        svgFileName: target.fileName,
-        allRegionIds,
-      });
+      openSvgSketchExtrude(doc, extrude, target);
     },
     onRevolveTap: () => {
       extrude.cancelDraft();
-      cancelOtherTools('revolve');
-      revolve.openRevolve(undefined, ghostPickOpenOptions(deps));
+      cancelPartEditTools(deps, 'revolve');
+      const opts = ghostPickOpenOptions({ ...deps, selectedSolids: deps.s.selectedSolids });
+      revolve.openRevolve(
+        undefined,
+        opts?.ghostPick ? { sketchId: opts.sketchId, ghostPick: true } : undefined,
+      );
     },
     onHoleTap: () => {
       extrude.cancelDraft();
-      cancelOtherTools('hole');
+      cancelPartEditTools(deps, 'hole');
       hole.openHole();
     },
     bindMoveFieldOpener: (fn: (key: MoveFieldKey) => void) => {

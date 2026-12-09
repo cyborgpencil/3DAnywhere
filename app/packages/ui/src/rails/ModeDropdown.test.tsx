@@ -167,4 +167,28 @@ describe('ModeDropdown', () => {
     expect(q('mode-menu')).toBeNull();
     expect(document.activeElement).toBe(q('mode-dropdown'));
   });
+
+  it('displays shortLabel on compact trigger while keeping full label and shortcut in menu', () => {
+    const modes: readonly ModeOption[] = [
+      ...MODE_OPTIONS,
+      {
+        id: 'materials',
+        label: 'Materials',
+        shortLabel: 'Mat.',
+        shortcut: 'Alt+8',
+        digit: 'Digit8',
+      },
+    ];
+    const fromPart = mount('part', modes);
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit8', altKey: true }));
+    });
+    expect(fromPart.onSelectMode).toHaveBeenCalledWith('materials');
+
+    const mat = mount('materials', modes);
+    expect(mat.q('mode-dropdown')?.textContent).toContain('Mat.');
+    act(() => mat.q('mode-dropdown')?.click());
+    expect(mat.q('mode-materials')?.textContent).toContain('Materials');
+    expect(mat.q('mode-materials')?.textContent).toContain('Alt+8');
+  });
 });

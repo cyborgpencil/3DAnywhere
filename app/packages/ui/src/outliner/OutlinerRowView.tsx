@@ -382,6 +382,27 @@ function RowTrailingControls({
   );
 }
 
+function RowExtraVisual({ row }: { readonly row: OutlinerRow }): ReactElement | null {
+  if (row.colorDotHex) {
+    return (
+      <span
+        className="outliner-row__swatch"
+        style={{ backgroundColor: row.colorDotHex }}
+        data-testid={`outliner-swatch-${row.id}`}
+        aria-hidden="true"
+      />
+    );
+  }
+  if (row.kind === 'image') {
+    return (
+      <span className="outliner-row__thumb" data-testid={`outliner-thumb-${row.id}`}>
+        {row.thumbnailUrl ? <img src={row.thumbnailUrl} alt="" /> : null}
+      </span>
+    );
+  }
+  return null;
+}
+
 /** One Outliner row with visibility, lock, name, and a compact action menu. */
 export function OutlinerRowView(props: {
   readonly row: OutlinerRow;
@@ -443,11 +464,7 @@ export function OutlinerRowView(props: {
           <UiIcon name={row.visible ? 'eye' : 'eyeOff'} size={13} />
         </button>
         <RowLockOrFolder row={row} panel={panel} />
-        {row.kind === 'image' ? (
-          <span className="outliner-row__thumb" data-testid={`outliner-thumb-${row.id}`}>
-            {row.thumbnailUrl ? <img src={row.thumbnailUrl} alt="" /> : null}
-          </span>
-        ) : null}
+        <RowExtraVisual row={row} />
         <RowName row={row} panel={panel} />
         <RowTrailingControls row={row} panel={panel} />
       </div>

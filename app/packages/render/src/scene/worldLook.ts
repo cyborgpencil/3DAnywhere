@@ -1,3 +1,4 @@
+import type { BodyStyle } from '@3da/core';
 import {
   CanvasTexture,
   Color,
@@ -15,6 +16,7 @@ import {
   SRGBColorSpace,
   Uint32BufferAttribute,
   BufferGeometry,
+  type Material,
   type Object3D,
   type WebGLRenderer,
 } from 'three';
@@ -209,6 +211,13 @@ export function createSolidMaterial(preview: boolean): MeshStandardMaterial {
     depthWrite: !preview,
     fog: false,
   });
+}
+
+/** Updates a solid MeshStandardMaterial roughness and capped metalness in place (`spb2-14`). */
+export function applySolidMaterialStyle(mat: Material, style: BodyStyle | undefined): void {
+  if (!(mat instanceof MeshStandardMaterial)) return;
+  mat.roughness = style ? style.roughness : SOLID_ROUGHNESS;
+  mat.metalness = style ? Math.min(style.metalness * 0.45, 0.45) : SOLID_METALNESS;
 }
 
 /** Opacity of an other-mode body the user turned back on (about 30%, design/mode-transitions). */

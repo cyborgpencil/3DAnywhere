@@ -49,6 +49,20 @@ export type WorkspaceSelection = {
   readonly outlinerNodeId: NodeId | null;
 };
 
+export type NavigationPresetId = 'default' | 'blender';
+
+export type WorkspaceNavigation = {
+  readonly preset: NavigationPresetId;
+  readonly emulateThreeButtonMouse: boolean;
+  readonly zoomToCursor: boolean;
+};
+
+export const DEFAULT_WORKSPACE_NAVIGATION: WorkspaceNavigation = {
+  preset: 'default',
+  emulateThreeButtonMouse: false,
+  zoomToCursor: true,
+};
+
 /** A saved 2-point Measure (Part mode): two world points in mm, numbered `M<n>`. */
 export type WorkspaceMeasurement = {
   readonly id: string;
@@ -77,6 +91,8 @@ export type ProjectWorkspace = {
   readonly modeStates?: Readonly<Record<string, WorkspaceJson>> | undefined;
   /** Saved 2-point measurements (screen state only; left out of exported `.3da` files). */
   readonly measurements?: readonly WorkspaceMeasurement[] | undefined;
+  /** Navigation preset & mouse/touch options (`spb2-13`). */
+  readonly navigation?: WorkspaceNavigation | undefined;
 };
 
 /** The workspace as written into a `.3da` file: the session-only measurement list is left out. */
@@ -279,6 +295,16 @@ function parseMeasurements(value: unknown): readonly WorkspaceMeasurement[] | un
   return out.length > 0 ? out : undefined;
 }
 
+function parseNavigation(value: unknown): WorkspaceNavigation | undefined {
+  if (!isRecord(value)) return undefined;
+  const preset: NavigationPresetId = value.preset === 'blender' ? 'blender' : 'default';
+  return {
+    preset,
+    emulateThreeButtonMouse: value.emulateThreeButtonMouse === true,
+    zoomToCursor: value.zoomToCursor !== false,
+  };
+}
+
 /**
  * Reads a stored or imported workspace section. Unknown or damaged fields fall back to defaults,
  * so a bad workspace never blocks opening the model. Returns null when there is no section.
@@ -289,6 +315,7 @@ export function parseWorkspace(raw: unknown): ProjectWorkspace | null {
   const lock = raw.viewLock;
   const modeStates = parseModeStates(raw.modeStates);
   const measurements = parseMeasurements(raw.measurements);
+  const navigation = parseNavigation(raw.navigation);
   return {
     ...base,
     sketchTool: parseSketchTool(raw.sketchTool),
@@ -303,5 +330,6 @@ export function parseWorkspace(raw: unknown): ProjectWorkspace | null {
     ghostedIds: idList(raw.ghostedIds),
     ...(modeStates ? { modeStates } : {}),
     ...(measurements ? { measurements } : {}),
+    ...(navigation ? { navigation } : {}),
   };
 }

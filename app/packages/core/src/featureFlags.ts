@@ -1,0 +1,53 @@
+/** Feature flags gating CH-REWRITE-SPB3 items (11, 13, 16) cleanly for Ship Loop rollout. */
+export type FeatureFlagKey = 'partSketchInputs' | 'navigationPresets' | 'materialsMode';
+
+export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
+  partSketchInputs: true,
+  navigationPresets: true,
+  materialsMode: true,
+};
+
+const overrides = new Map<FeatureFlagKey, boolean>();
+
+function readUrlFlag(key: FeatureFlagKey): boolean | null {
+  try {
+    if (typeof window === 'undefined' || typeof window.location.search !== 'string') return null;
+    const raw = new URLSearchParams(window.location.search).get(`flag-${key}`);
+    if (raw === '1' || raw === 'true') return true;
+    if (raw === '0' || raw === 'false') return false;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function readStoredFlag(key: FeatureFlagKey): boolean | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(`3da.flags.${key}`);
+    if (raw === '1' || raw === 'true') return true;
+    if (raw === '0' || raw === 'false') return false;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** True when `key` is enabled via test override, `?flag-<key>=0|1`, localStorage, or default. */
+export function isFeatureEnabled(key: FeatureFlagKey): boolean {
+  const override = overrides.get(key);
+  if (override !== undefined) return override;
+  const fromUrl = readUrlFlag(key);
+  if (fromUrl !== null) return fromUrl;
+  const fromStorage = readStoredFlag(key);
+  if (fromStorage !== null) return fromStorage;
+  return DEFAULT_FEATURE_FLAGS[key];
+}
+
+export function setFeatureFlagOverride(key: FeatureFlagKey, enabled: boolean): void {
+  overrides.set(key, enabled);
+}
+
+export function resetFeatureFlags(): void {
+  overrides.clear();
+}

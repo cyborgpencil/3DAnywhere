@@ -1,6 +1,6 @@
 # Sketch and Part batch 2 (CH-SKETCH-PART-BATCH, 2026-12-08)
 
-One batch of live-app fixes and tools asked for by the owner on 2026-12-08: CAM lighting, sketch selection and fill in the 3D view, the Cut error flow, six base planes, Node on the Sketch rail, double-click select, auto X-ray, Measure 2-point with a saved list, and the Array tool. Three items are designed here but **not built** (they wait for owner approval): sketches as Part-mode inputs, navigation presets, Materials mode.
+One batch of live-app fixes and tools asked for by the owner on 2026-12-08: CAM lighting, sketch selection and fill in the 3D view, the Cut error flow, six base planes, Node on the Sketch rail, double-click select, auto X-ray, Measure 2-point with a saved list, and the Array tool, followed in CH-REWRITE-SPB3 by items 11 (sketches as Part-mode inputs), 13 (navigation presets), and 16 (Materials mode).
 
 Decisions and guesses are in `design/DESIGN.md` section 15 (`SP2-1` to `SP2-16`). Code folders: `app/packages/app/src/array/` (Array), `app/packages/app/src/measure/` (Measure), `app/packages/core/src/document/basePlanes.ts` (six base planes).
 
@@ -20,9 +20,9 @@ Decisions and guesses are in `design/DESIGN.md` section 15 (`SP2-1` to `SP2-16`)
 | `spb2-09-measure-two-point-saved-list` | 14: Part-mode Measure 2 points, snap chips, saved list | built |
 | `spb2-10-array-tool-sketch` | 15: Array on sketch geometry (Linear built; Circular inset is later) | built (Linear) |
 | `spb2-11-array-tool-part` | 15: Array on a body opens the Linear pattern (Circular inset is later) | built (Linear) |
-| `spb2-12-sketches-as-part-inputs` | 11: sketches as Part-mode inputs | designed, not built (rewrite scope) |
-| `spb2-13-navigation-presets-settings` | 13: Default / Mobile / Blender navigation presets | designed, not built (rewrite scope) |
-| `spb2-14-materials-mode` | 16: Materials mode | designed, not built (rewrite scope) |
+| `spb2-12-sketches-as-part-inputs` | 11: sketches as Part-mode inputs | built (`partSketchInputs` flag) |
+| `spb2-13-navigation-presets-settings` | 13: Default / Blender navigation presets (mouse & touch) | built (`navigationPresets` flag) |
+| `spb2-14-materials-mode` | 16: Materials mode (`Mat.` / `Alt+8`, Schema 9) | built (`materialsMode` flag) |
 
 Not drawn (no visible change to draw): CAM lighting (existing `cam-mode-*` frames already show shaded shapes), sketch selection after rotating, closed-shape fill while rotating, the removed "No bodies yet" popup.
 

@@ -7,7 +7,7 @@ import {
   Mesh,
 } from 'three';
 import type { Object3D } from 'three';
-import type { Vec3 } from '@3da/core';
+import type { BodyStyle, Vec3 } from '@3da/core';
 import { addStudioRig, createFeatureEdges, createSolidMaterial } from './worldLook';
 
 export const SOLID_COLOR = 0xc8ced4;
@@ -50,11 +50,14 @@ export type WorldSolidMesh = {
   readonly bodyId?: string | undefined;
   /** Drawn as a faint ghost (an other-mode body the user turned back on); pickable like any body. */
   readonly ghost?: boolean | undefined;
+  /** Optional schema-9 material style applied in place to unhighlighted triangles and PBR surface. */
+  readonly style?: BodyStyle | undefined;
 };
 
 export type ModelSelectionRef = {
-  readonly kind: 'body' | 'face' | 'edge' | 'vertex';
+  readonly kind: 'body' | 'face' | 'edge' | 'vertex' | 'sketch';
   readonly handleId: string;
+  readonly sketchId?: string | undefined;
   readonly faceId?: number | undefined;
   readonly edgeId?: number | undefined;
   /** Index into the body's B-rep vertex list (edge polyline end points, `solidPickIndex.ts`). */
@@ -77,15 +80,25 @@ function faceSelected(
   );
 }
 
+function parseSolidColorHex(hex: string | undefined): number {
+  if (!hex || !/^#[0-9a-fA-F]{6}$/.test(hex)) return SOLID_COLOR;
+  return Number.parseInt(hex.slice(1), 16);
+}
+
 function triangleColor(
   solid: WorldSolidMesh,
   selected: readonly ModelSelectionRef[],
   triangleIndex: number,
   hovered: readonly ModelSelectionRef[] = [],
 ): number {
+  const baseColor = parseSolidColorHex(solid.style?.colorHex);
   const painted = paintTriangle(solid, selected, triangleIndex, SOLID_SELECTED, FACE_SELECTED);
-  if (painted !== SOLID_COLOR || hovered.length === 0) return painted;
-  return paintTriangle(solid, hovered, triangleIndex, SOLID_HOVER, FACE_HOVER);
+  if (painted !== undefined) return painted;
+  if (hovered.length > 0) {
+    const hoverPainted = paintTriangle(solid, hovered, triangleIndex, SOLID_HOVER, FACE_HOVER);
+    if (hoverPainted !== undefined) return hoverPainted;
+  }
+  return baseColor;
 }
 
 function paintTriangle(
@@ -94,7 +107,7 @@ function paintTriangle(
   triangleIndex: number,
   bodyColor: number,
   faceColor: number,
-): number {
+): number | undefined {
   if (solid.preview) return SOLID_PREVIEW;
   if (bodySelected(refs, solid.handleId)) return bodyColor;
   const groups = solid.mesh.faceGroups;
@@ -106,7 +119,7 @@ function paintTriangle(
       }
     }
   }
-  return SOLID_COLOR;
+  return undefined;
 }
 
 /** Non-indexed triangle positions for a body (three vertices per triangle). */

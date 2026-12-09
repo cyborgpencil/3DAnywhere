@@ -37,19 +37,36 @@ export type InputNormalizer = {
   readonly handlePointer: (sample: RawPointerSample) => readonly NormalizedIntent[];
   readonly handleWheel: (sample: RawWheelSample) => readonly NormalizedIntent[];
   readonly handleKey: (sample: RawKeySample) => readonly NormalizedIntent[];
+  readonly setConfig: (next: {
+    readonly profiles?: Partial<Record<RawPointerDevice, Partial<InputProfile>>> | undefined;
+    readonly keymap?: readonly KeyBinding[] | undefined;
+  }) => void;
   readonly reset: () => void;
 };
+
+function resolveModifiedViewRole(
+  sample: RawPointerSample,
+  profile: InputProfile,
+): 'orbit' | 'pan' | 'zoom' | null {
+  if (sample.modifiers.shift) {
+    return profile.shiftMiddleDragAction === 'pan' ? 'pan' : null;
+  }
+  if (sample.modifiers.ctrl || sample.modifiers.meta) {
+    return profile.ctrlMiddleDragAction === 'zoom' ? 'zoom' : null;
+  }
+  return profile.middleDragAction === 'orbit' ? 'orbit' : null;
+}
 
 function resolvePointerDownRole(
   sample: RawPointerSample,
   profile: InputProfile,
-): 'tool' | 'orbit' | 'pan' | null {
+): 'tool' | 'orbit' | 'pan' | 'zoom' | null {
   if (sample.device === 'mouse') {
     if (sample.button === 1) {
-      if (sample.modifiers.shift) {
-        return profile.shiftMiddleDragAction === 'pan' ? 'pan' : null;
-      }
-      return profile.middleDragAction === 'orbit' ? 'orbit' : null;
+      return resolveModifiedViewRole(sample, profile);
+    }
+    if (sample.button === 0 && profile.emulateThreeButtonMouse && sample.modifiers.alt) {
+      return resolveModifiedViewRole(sample, profile);
     }
     return sample.button === 0 ? 'tool' : null;
   }
@@ -97,6 +114,7 @@ function handleActiveDragMove(
             sample.position,
             sample.modifiers,
             sample.timestampMs,
+            active.start,
           ),
         ];
   }
@@ -123,6 +141,7 @@ function handleActiveDragMove(
           sample.position,
           sample.modifiers,
           sample.timestampMs,
+          active.start,
         ),
       ];
 }
@@ -301,7 +320,7 @@ function handleKeySample(
 
 /** Creates the stateful gesture normalizer converting mouse, touch, and pen streams into intents. */
 export function createInputNormalizer(options?: InputNormalizerOptions): InputNormalizer {
-  const keymap = options?.keymap;
+  let keymap = options?.keymap;
   const rt: NormalizerState = {
     hasActiveTool: options?.hasActiveTool ?? (() => true),
     isViewLocked: options?.isViewLocked ?? (() => false),
@@ -316,6 +335,7 @@ export function createInputNormalizer(options?: InputNormalizerOptions): InputNo
     touchContacts: new Map(),
     rejectedTouchIds: new Set(),
     twoFinger: null,
+    threeFingerCenter: null,
     suppressTouchUntilAllUp: false,
     penDown: false,
     penHovering: false,
@@ -340,11 +360,24 @@ export function createInputNormalizer(options?: InputNormalizerOptions): InputNo
     },
     handleWheel: (sample) => handleWheelSample(rt, sample),
     handleKey: (sample) => handleKeySample(rt, sample, keymap),
+    setConfig: (next) => {
+      if (next.profiles !== undefined) {
+        (rt.profiles as Record<'mouse' | 'touch' | 'pen', InputProfile>) = {
+          mouse: getInputProfile('mouse', next.profiles),
+          touch: getInputProfile('touch', next.profiles),
+          pen: getInputProfile('pen', next.profiles),
+        };
+      }
+      if (next.keymap !== undefined) {
+        keymap = next.keymap;
+      }
+    },
     reset: () => {
       rt.activePointer = null;
       rt.touchContacts.clear();
       rt.rejectedTouchIds.clear();
       rt.twoFinger = null;
+      rt.threeFingerCenter = null;
       rt.suppressTouchUntilAllUp = false;
       rt.penDown = false;
       rt.penHovering = false;

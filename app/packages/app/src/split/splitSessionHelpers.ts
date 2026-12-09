@@ -423,7 +423,11 @@ export function resolveDefaultSplitDraft(args: {
   }
   const closedSketches = listSplittableSketches(doc);
   const closedSet = new Set(closedSketches.map((s) => s.id));
+  const selectedSketchRef = selectedSolids.find(
+    (ref) => ref.kind === 'sketch' && ref.sketchId && closedSet.has(ref.sketchId),
+  );
   const pickedSketch =
+    selectedSketchRef?.sketchId ??
     (outlinerNodeId && closedSet.has(outlinerNodeId) ? outlinerNodeId : null) ??
     [...(args.pickedSketchIds ?? [])].find((id) => closedSet.has(id)) ??
     closedSketches

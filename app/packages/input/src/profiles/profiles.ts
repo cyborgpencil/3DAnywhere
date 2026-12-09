@@ -11,8 +11,12 @@ export type InputProfile = {
   readonly primaryDragWithoutTool: 'orbit' | 'select-or-none';
   readonly middleDragAction: 'orbit' | 'none';
   readonly shiftMiddleDragAction: 'pan' | 'none';
+  readonly ctrlMiddleDragAction?: 'zoom' | 'none' | undefined;
+  readonly emulateThreeButtonMouse?: boolean | undefined;
   readonly wheelZooms: boolean;
   readonly twoFingerPanZoom: boolean;
+  readonly twoFingerDragAction?: 'pan' | 'orbit' | undefined;
+  readonly threeFingerPan?: boolean | undefined;
 };
 
 export const DEFAULT_INPUT_PROFILES: Readonly<Record<RawPointerDevice, InputProfile>> = {

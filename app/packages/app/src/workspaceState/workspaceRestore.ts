@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { createDefaultCamera, getSketchNode, type NodeId, type ProjectWorkspace } from '@3da/core';
+import {
+  createDefaultCamera,
+  getSketchNode,
+  isFeatureEnabled,
+  type NodeId,
+  type ProjectWorkspace,
+} from '@3da/core';
 import type { SelectionBarMode } from '@3da/ui';
 import type { CubeFace } from '../../../features/view-cube/src/index';
 import { getModeManifest } from '../modes/registry';
@@ -63,6 +69,9 @@ export function applyImmediateRestore(deps: WorkspacePersistenceDeps, ws: Projec
   runtime.sketchSelection.clear();
   modelUi.setSelectedSolids(() => []);
   runtime.modeView.reset();
+  if (ws.navigation && isFeatureEnabled('navigationPresets')) {
+    runtime.setNavigationPrefs(ws.navigation);
+  }
   // The document's active sketch decides the mode; the saved mode only agrees with it.
   modelUi.setAppMode(doc.activeSketchId !== null ? 'sketch' : 'model');
   const nodeId = ws.selection.outlinerNodeId;

@@ -1,4 +1,5 @@
 import {
+  isFeatureEnabled,
   toModeOption,
   type ModeCommandContribution,
   type ModeId,
@@ -8,6 +9,7 @@ import {
 } from '@3da/core';
 import type { KeyBinding } from '@3da/input';
 import { CAM_MODE_MANIFEST, loadCamModeModule } from './camMode';
+import { MATERIALS_MODE_MANIFEST, loadMaterialsModeModule } from './materialsMode';
 import { PART_MODE_MANIFEST, loadPartModeModule } from './partMode';
 import { SKETCH_MODE_MANIFEST, loadSketchModeModule } from './sketchMode';
 
@@ -23,6 +25,7 @@ export type RegisteredModeEntry = {
 export const MODE_REGISTRY: readonly RegisteredModeEntry[] = [
   { manifest: SKETCH_MODE_MANIFEST, loadModule: loadSketchModeModule },
   { manifest: PART_MODE_MANIFEST, loadModule: loadPartModeModule },
+  { manifest: MATERIALS_MODE_MANIFEST, loadModule: loadMaterialsModeModule },
   { manifest: CAM_MODE_MANIFEST, loadModule: loadCamModeModule },
 ];
 
@@ -34,7 +37,10 @@ export function enabledModeManifests(
 ): readonly ModeManifest[] {
   return registry
     .map((entry) => entry.manifest)
-    .filter((manifest) => manifest.enabled)
+    .filter(
+      (manifest) =>
+        manifest.enabled && (manifest.id !== 'materials' || isFeatureEnabled('materialsMode')),
+    )
     .sort((a, b) => a.order - b.order);
 }
 

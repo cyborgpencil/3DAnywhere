@@ -56,6 +56,7 @@ function sameSolidRef(a: ModelSelectionRef, b: ModelSelectionRef): boolean {
   return (
     a.kind === b.kind &&
     a.handleId === b.handleId &&
+    a.sketchId === b.sketchId &&
     a.faceId === b.faceId &&
     a.edgeId === b.edgeId &&
     a.vertexId === b.vertexId

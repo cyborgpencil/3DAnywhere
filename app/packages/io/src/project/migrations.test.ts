@@ -10,7 +10,7 @@ import {
 } from './archive';
 
 /** One golden `.3da` per schema version (`ARCHITECTURE.md` §14, `TESTING.md`). */
-function goldenArchive(version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8): Uint8Array {
+function goldenArchive(version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9): Uint8Array {
   const url = new URL(`./golden/schema-${String(version)}.project.json`, import.meta.url);
   return zipSync({ 'project.json': strToU8(readFileSync(url, 'utf8')) });
 }
@@ -148,6 +148,26 @@ describe('project file schema versions (golden per version)', () => {
     expect(() =>
       unpackProjectArchive(zipSync({ 'project.json': strToU8(JSON.stringify(manifest)) })),
     ).toThrow(/Invalid CAM stock mode/);
+  });
+
+  it('opens the schema 9 golden file with bodyStyles and refuses malformed bodyStyles', () => {
+    const opened = unpackProjectArchive(goldenArchive(9));
+    expect(opened.schemaVersion).toBe(9);
+    expect(opened.document.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(opened.document.bodyStyles?.['ex-1']).toEqual({
+      colorHex: '#2EC4C6',
+      preset: 'pla-teal',
+      roughness: 0.45,
+      metalness: 0.05,
+    });
+    const badDoc = {
+      ...createDocument({ name: 'Bad mat' }),
+      bodyStyles: { 'ex-1': { colorHex: 'red', roughness: 0.5, metalness: 0 } },
+    };
+    const manifest = { format: '3da', schemaVersion: 9, document: badDoc };
+    expect(() =>
+      unpackProjectArchive(zipSync({ 'project.json': strToU8(JSON.stringify(manifest)) })),
+    ).toThrow(/Invalid material color/);
   });
 
   it('refuses a file from a newer schema and an invalid one', () => {

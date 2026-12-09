@@ -158,4 +158,28 @@ describe('createRetainedSolids', () => {
     const back = solids.update({ ...base });
     expect(back).toEqual({ created: 1, removed: 1, recolored: 0 });
   });
+
+  it('applies per-body material style color, roughness and capped metalness in place without rebuilding geometry', () => {
+    const { solids, base, root, mesh } = setup();
+    const dispose = vi.spyOn(mesh.geometry, 'dispose');
+    const plain = triangleRgb(mesh, 0);
+    const first = base.solids[0];
+    if (!first) throw new Error('missing base solid');
+    const stats = solids.update({
+      ...base,
+      solids: [
+        {
+          ...first,
+          style: { colorHex: '#D94B4B', preset: 'pla-red', roughness: 0.25, metalness: 1.0 },
+        },
+      ],
+    });
+    expect(stats).toEqual({ created: 0, removed: 0, recolored: 1 });
+    expect(root.children[0]).toBe(mesh);
+    expect(triangleRgb(mesh, 0)).not.toEqual(plain);
+    const mat = mesh.material as MeshStandardMaterial;
+    expect(mat.roughness).toBe(0.25);
+    expect(mat.metalness).toBe(0.45);
+    expect(dispose).not.toHaveBeenCalled();
+  });
 });

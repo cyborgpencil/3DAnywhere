@@ -163,7 +163,10 @@ function useHoleLifecycle(
       commitDraftState(
         feature
           ? draftFromExistingHole(deps.doc, deps.lastRebuild, feature)
-          : createInitialHoleDraft(deps),
+          : createInitialHoleDraft({
+              ...deps,
+              pickedSketchIds: deps.runtime.pickState.getSnapshot().pickedSketchIds,
+            }),
       );
     },
     [

@@ -1,4 +1,4 @@
-﻿# Mockup generator for the sketch-part-batch2 REWRITE-SCOPE frames spb2-12..spb2-14 (designed now, not built until owner approval).
+﻿# Mockup generator for the CH-REWRITE-SPB3 frames spb2-12..spb2-14 (built behind feature flags).
 # spb2-12 sketches as Part inputs (Item 11), spb2-13 navigation presets in Settings (Item 13), spb2-14 Materials mode (Item 16).
 import math
 import os
@@ -23,13 +23,14 @@ EXTRA = '''
 .gbtn,.pbtn{height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;padding:0 12px;white-space:nowrap}
 .gbtn{border:1px solid var(--line);background:var(--bg);color:var(--txt)}
 .pbtn{border:1px solid var(--tq);background:#2ec4c633;color:var(--tq)}
-.seg3{display:flex;background:var(--bg);border-radius:9px;padding:2px;gap:2px}
-.seg3 div{flex:1;text-align:center;padding:6px 0;font-size:12px;border-radius:7px;color:var(--dim)}
-.seg3 .sel{background:var(--panel2);color:var(--tq);font-weight:700;box-shadow:inset 0 0 0 1px #2ec4c688}
-.bt{width:100%;border-collapse:collapse;font-size:11.5px}
-.bt td{padding:3px 4px;border-bottom:1px solid #343a40;vertical-align:top;line-height:1.3}
-.bt td:first-child{color:var(--dim);width:104px;white-space:nowrap}
+.seg2{display:flex;background:var(--bg);border-radius:9px;padding:2px;gap:2px}
+.seg2 div{flex:1;text-align:center;padding:6px 0;font-size:12px;border-radius:7px;color:var(--dim)}
+.seg2 .sel{background:var(--panel2);color:var(--tq);font-weight:700;box-shadow:inset 0 0 0 1px #2ec4c688}
+.bt{width:100%;border-collapse:collapse;font-size:11px}
+.bt td{padding:2.5px 4px;border-bottom:1px solid #343a40;vertical-align:top;line-height:1.28}
+.bt td:first-child{color:var(--dim);width:106px;white-space:nowrap}
 .bt td:last-child{color:var(--txt)}
+.bt .subh td{padding:5px 4px 2px;color:var(--tq);font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;border-bottom:1px solid #2ec4c644}
 .bt b{font-weight:600;color:#ffd166}
 .src{font-size:10.5px;color:var(--dim);margin-top:6px}
 .sw3{width:22px;height:22px;border-radius:6px;border:1px solid #0009;flex:none}
@@ -54,9 +55,6 @@ EXTRA = '''
 
 def pgx(*parts, bg=LIT_BG):
     return pg(*parts, bg=bg).replace('</style>', EXTRA + '</style>', 1)
-
-
-BANNER = '<div class="banner">Designed - not built yet (waits for owner approval)</div>'
 
 
 def curve(pts3d, cam=OBLIQUE, s=3.4, c=(640, 400), stroke='#aeb6bd', sw=1.8, fill='none', dash='', dots=False, closed=True, op=1.0):
@@ -133,44 +131,53 @@ write(HERE, 'spb2-12-sketches-as-part-inputs', pgx(
     cube_block(OBLIQUE, 'Persp'),
     TRIAD,
     tabs(active='Part 1', extra=('Sketch 1', 'Sketch 2')),
-    BANNER,
-    note(352, 100, 1, 'Part mode shows sketches (never auto-hidden). They hover turquoise and select in the viewport and in the Outliner.', 290),
-    note(652, 100, 2, 'A selected sketch pre-fills the open operation\'s Sketch input (Extrude, Revolve, Split, later Hole points). Picking a profile or edge in the viewport while an operation is open binds it as an input; last pick wins.', 295),
-    note(86, 462, 3, 'Hide (eye or context menu) only hides: the sketch stays listed and in the Sketch dropdown; hidden inputs show a dimmed chip. Consumed sketches auto-hide only on OK, never on Cancel.', 255),
-    note(392, 566, 4, '<strong style="color:#7a1f00">Smaller first step</strong> keep sketches visible in Part mode and let Extrude/Cut take the selected sketch.', 275).replace('class="note"', 'class="note hl"'),
-    note(682, 566, 5, '<strong style="color:#7a1f00">Why broad</strong> needs a selection model for sketch curves and profiles (hover, pick, sets) plus Part features that store sketch and profile inputs by reference.', 275).replace('class="note"', 'class="note hl"'),
+    note(352, 100, 1, 'Part mode shows sketches (never auto-hidden). They hover turquoise and select (kind: sketch) in the viewport and in the Outliner.', 290),
+    note(652, 100, 2, 'A selected sketch pre-fills the open operation\'s Sketch input (Extrude, Revolve, Split, Hole points). Picking a profile or edge in the viewport while an operation is open binds it as an input; last pick wins.', 295),
+    note(86, 462, 3, 'Hide (eye or context menu) only hides: the sketch stays listed and in the Sketch dropdown; hidden inputs show a dimmed chip. Consumed sketches auto-hide only on OK (one undo step), never on Cancel.', 255),
 ))
 
 # ---------------------------------------------------------------------------------------------------------
-# spb2-13 (Item 13): navigation presets in Settings
+# spb2-13 (Item 13): navigation presets in Settings (Default | Blender, each with mouse/kb + touch)
 # ---------------------------------------------------------------------------------------------------------
-BIND_BLENDER = (
+BIND_BLENDER_MOUSE = (
     ('Orbit', 'MMB drag (Alt+Left drag when emulating)'),
-    ('Pan', 'Shift+MMB drag; Ctrl+Numpad 4/6/8/2'),
-    ('Zoom', 'Wheel; Ctrl+MMB drag; Numpad + / -'),
-    ('Zoom to cursor', 'Off (Blender default); On zooms at the pointer'),
-    ('Fit all', 'Home; view selected Numpad .'),
-    ('Views', 'Numpad 1/3/7 Front/Right/Top; +Ctrl opposite'),
-    ('Orbit step', 'Numpad 2/4/6/8 = 15&deg;'),
-    ('Persp / Ortho', 'Numpad 5'),
-    ('Select', 'Left click; left drag on empty never orbits'),
+    ('Pan', 'Shift+MMB (Shift+Alt+Left); Ctrl+Num 2/4/6/8'),
+    ('Zoom', 'Wheel; Ctrl+MMB (Ctrl+Alt+Left); Num + / -'),
+    ('Zoom to cursor', 'Off (Blender default); On zooms at pointer'),
+    ('Views', 'Num 1/3/7 Front/Right/Top (+Ctrl opp); Num 5 Persp/Ortho'),
+    ('Step &amp; Fit', 'Num 2/4/6/8 (15&deg;), Num 9 (180&deg;), Home Fit, Num . Sel.'),
 )
-rows13 = ''.join(f'<tr><td>{a}</td><td>{b}</td></tr>' for a, b in BIND_BLENDER)
+BIND_BLENDER_TOUCH = (
+    ('1-finger empty', 'Select / drag only (never orbits)'),
+    ('2-finger drag', 'Orbit (Shift+2-finger drag pans)'),
+    ('2-finger pinch', 'Zoom'),
+    ('3-finger drag', 'Pan'),
+    ('View cube', 'Tap face snap; drag orbit'),
+)
+rows13_m = ''.join(f'<tr><td>{a}</td><td>{b}</td></tr>' for a, b in BIND_BLENDER_MOUSE)
+rows13_t = ''.join(f'<tr><td>{a}</td><td>{b}</td></tr>' for a, b in BIND_BLENDER_TOUCH)
+rows13 = (
+    '<tr class="subh"><td colspan="2">Mouse &amp; Keyboard</td></tr>'
+    + rows13_m
+    + '<tr class="subh"><td colspan="2">Touch (inner screen)</td></tr>'
+    + rows13_t
+)
 settings13 = (
-    '<div class="panel" style="right:84px;top:52px;width:440px;display:flex;flex-direction:column;gap:6px">'
-    '<div class="mlabel" style="margin:2px 0 0 2px">Navigation</div>'
-    '<div class="seg3"><div>Default</div><div>Mobile</div><div class="sel">Blender</div></div>'
-    '<div class="btnrow" style="margin-top:2px"><div class="gbtn">Save current as Default</div><div class="gbtn">Reset</div></div>'
-    f'<table class="bt" style="margin-top:4px">{rows13}</table>'
-    '<div class="toggle-row" style="padding:4px 6px"><span style="font-size:11.5px">Emulate 3 button mouse</span><span class="sw"><i></i></span></div>'
-    '<div class="src">Source: Blender Manual, 3D Viewport &gt; Navigate (docs.blender.org)</div>'
+    '<div class="panel" style="right:84px;top:44px;width:456px;padding:10px 13px;display:flex;flex-direction:column;gap:4px">'
+    '<div class="mlabel" style="margin:0 0 0 2px">Navigation</div>'
+    '<div class="seg2"><div>Default</div><div class="sel">Blender</div></div>'
+    '<div class="btnrow" style="margin-top:1px"><div class="gbtn" style="height:26px">Reset</div></div>'
+    f'<table class="bt" style="margin-top:2px">{rows13}</table>'
+    '<div class="toggle-row" style="padding:2px 6px"><span style="font-size:11.5px">Emulate 3 button mouse (Alt+Left)</span><span class="sw on"><i></i></span></div>'
+    '<div class="toggle-row" style="padding:2px 6px"><span style="font-size:11.5px">Zoom to cursor</span><span class="sw"><i></i></span></div>'
+    '<div class="src" style="margin-top:2px">Sources: blender/blender blender_default.py &amp; rna_userdef.cc; docs.blender.org</div>'
     '</div>'
 )
 preview13 = (
-    '<div class="panel" style="left:468px;top:102px;width:240px;display:flex;flex-direction:column;gap:6px">'
+    '<div class="panel" style="left:462px;top:102px;width:246px;display:flex;flex-direction:column;gap:6px">'
     '<div style="display:inline-flex;align-self:flex-start;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid var(--tq);background:#2ec4c622;color:var(--tq);font-weight:700;font-size:12px">'
     f'{EYE_OPEN} Preview in viewport</div>'
-    '<div class="hnt" style="margin:0">Blender bindings are live on the canvas while Settings is open. Esc or closing Settings reverts.</div>'
+    '<div class="hnt" style="margin:0">Blender bindings are live on the canvas while Navigation is open. Esc or Revert restores previous preset.</div>'
     '<div class="btnrow" style="margin-top:2px"><div class="gbtn">Revert</div><div class="pbtn" style="flex:1">Use Blender</div></div>'
     '</div>'
 )
@@ -185,11 +192,10 @@ write(HERE, 'spb2-13-navigation-presets-settings', pgx(
     tabs(active='Part 1', extra=('Sketch 1',)),
     settings13,
     preview13,
-    BANNER,
-    note(86, 70, 1, 'Settings &gt; Navigation: presets <strong>Default | Mobile | Blender</strong>. Selecting one shows its bindings; <strong>Save current as Default</strong> overwrites the Default slot, <strong>Reset</strong> restores the highlighted preset.', 240),
-    note(86, 196, 2, 'Blender (manual): Orbit MMB drag. Pan Shift+MMB. Zoom wheel or Ctrl+MMB. Numpad 1/3/7 Front/Right/Top, +Ctrl opposite. Numpad 2/4/6/8 orbit 15&deg;, Ctrl+Numpad 4/6/8/2 pan. Numpad 5 Persp/Ortho. Home fit all, Numpad . view selected.', 240),
-    note(86, 346, 3, 'Default = today: middle-drag orbit, Shift+middle pan, wheel zoom at pointer, left-drag on empty never orbits. Mobile (guess): 1 finger select/tool, 2-finger drag pan, pinch zoom, 3-finger drag orbit, no roll.', 240),
-    note(392, 574, 4, 'Preview in viewport: the highlighted preset is live on the canvas only while Settings is open; <strong>Use</strong> saves it.', 330),
+    note(86, 62, 1, 'Settings &gt; Navigation: two presets <strong>Default | Blender</strong> (no separate Mobile preset). Every preset defines both mouse/keyboard and touch gestures, persisted in workspace.', 256),
+    note(86, 178, 2, '<strong>Default</strong> (saved current navigation): Mouse MMB orbit, Shift+MMB pan, wheel zoom at pointer, LMB never orbits. Touch: 1-finger empty orbit, 2-finger pan + pinch zoom.', 256),
+    note(86, 294, 3, '<strong>Blender</strong>: verified vs blender_default.py (km_view3d) &amp; rna_userdef.cc. Emulate 3 Button Mouse = Alt+Left (Shift+Alt+Left pan, Ctrl+Alt+Left zoom). Touch: 2-finger orbit, pinch zoom, 3-finger pan.', 256),
+    note(392, 578, 4, 'Preview in viewport: highlighted preset is live while open; <strong>Use</strong> commits it.', 310),
 ))
 
 # ---------------------------------------------------------------------------------------------------------
@@ -202,14 +208,14 @@ I.update(
     clear='<circle cx="12" cy="12" r="8"/><path d="M6.5 17.5L17.5 6.5"/>',
 )
 mat_rail = (
-    '<div class="rail l"><div class="mlabel">Mode</div><div class="mdd mddw">Materials<i></i></div>'
-    + btn('assign', 'Assign', 'on') + btn('presets', 'Presets') + btn('appearance', 'Appearance') + btn('clear', 'Clear')
+    '<div class="rail l"><div class="mlabel">Mode</div><div class="mdd">Mat.<i></i></div>'
+    + btn('assign', 'Assign', 'on') + btn('clear', 'Clear')
     + '<div class="spacer"></div><div class="sep"></div>' + btn('feat', 'Features') + '</div>'
 )
 mode_menu = (
-    '<div class="cmenu" style="left:80px;top:34px;width:176px">'
+    '<div class="cmenu" style="left:80px;top:34px;width:190px">'
     '<div>Sketch<span>Alt+1</span></div><div>Part<span>Alt+2</span></div>'
-    '<div class="hov">Materials<span style="color:var(--tq)">&#10003;</span></div>'
+    '<div class="hov">Materials<span>Alt+8</span><span style="color:var(--tq)">&#10003;</span></div>'
     '<div>CAM<span>Alt+6</span></div></div>'
 )
 ALU, BRASS = (176, 183, 191), (216, 176, 74)
@@ -280,8 +286,7 @@ write(HERE, 'spb2-14-materials-mode', pgx(
     TRIAD,
     tabs(active='Part 1', extra=('Sketch 1',)),
     mode_menu,
-    BANNER,
-    note(392, 100, 1, 'Mode drop-down lists built modes plus <strong>Materials</strong>. Materials assigns only color and a basic preset (roughness, metalness) to bodies, stored as a body style; no physics.', 270),
-    note(672, 100, 2, 'Assign is one undo step. The Outliner shows a color dot per body. The same style shows in Part and CAM views. Export keeps color in 3MF only (guess).', 270),
-    note(392, 580, 3, '<strong style="color:#7a1f00">Why broad</strong> new mode registry entry, a per-body style in the document model (schema bump), and renderer materials per body.', 330).replace('class="note"', 'class="note hl"'),
+    note(392, 100, 1, 'Mode drop-down lists <strong>Materials (Alt+8)</strong>; the compact rail trigger reads <strong>Mat.</strong> to fit the 58 px rail. Very basic: color, short preset list, roughness, metalness.', 270),
+    note(672, 100, 2, 'Assign is one undo step. Outliner shows a colour dot per body. Stored as BodyStyle on schema 9 (migrated cleanly from schema 8).', 270),
+    note(392, 580, 3, 'Renderer applies per-body color, roughness &amp; metalness in place across Part &amp; CAM; 3MF export writes &lt;basematerials&gt; colour.', 330),
 ))

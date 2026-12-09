@@ -1,4 +1,6 @@
-import { useRef, type ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
+import { isFeatureEnabled, type WorkspaceNavigation } from '@3da/core';
+import { NAVIGATION_PRESETS } from '@3da/input';
 import { UiIcon } from '../components/Icons';
 import {
   DEFAULT_MENU_TRANSPARENCY,
@@ -6,6 +8,7 @@ import {
   MIN_MENU_TRANSPARENCY,
   clampMenuTransparency,
 } from '../shell/menuTransparency';
+import { NavigationPresetsPanel } from './NavigationPresetsPanel';
 import { handleMenuKeyDown, useDialogAutoFocus, useOutsideClickClose } from './dialogHooks';
 import { MenuActionItem, type FileActionsMenuProps } from './fileMenuTypes';
 import { SvgMenuItems } from './SvgMenuItems';
@@ -14,6 +17,8 @@ import './popups.css';
 export type SettingsMenuProps = FileActionsMenuProps & {
   readonly menuTransparency?: number | undefined;
   readonly onChangeMenuTransparency?: ((percent: number) => void) | undefined;
+  readonly navigationPrefs?: WorkspaceNavigation | undefined;
+  readonly onChangeNavigationPrefs?: ((next: WorkspaceNavigation) => void) | undefined;
   readonly onClose?: (() => void) | undefined;
 };
 
@@ -203,72 +208,163 @@ function SettingsMenuHeader({
   );
 }
 
-export function SettingsMenu({
-  appVersion = '0.0.0',
-  menuTransparency,
-  onChangeMenuTransparency,
-  onClose,
-  ...props
-}: SettingsMenuProps): ReactElement {
-  const menuRef = useRef<HTMLElement>(null);
-  useDialogAutoFocus(menuRef);
-  useOutsideClickClose(menuRef, true, onClose, ['rail-settings']);
+function SettingsNavigationSection({
+  navigationPrefs,
+  hasChangeHandler,
+  onToggleNav,
+}: {
+  readonly navigationPrefs?: WorkspaceNavigation | undefined;
+  readonly hasChangeHandler: boolean;
+  readonly onToggleNav: () => void;
+}): ReactElement | null {
+  if (!isFeatureEnabled('navigationPresets') || !navigationPrefs || !hasChangeHandler) {
+    return null;
+  }
+  const navPresetLabel = NAVIGATION_PRESETS[navigationPrefs.preset].label;
   return (
-    <section
-      ref={menuRef}
-      tabIndex={-1}
-      className="settingsm"
-      role="menu"
-      aria-label="Settings"
-      data-testid="settings-menu"
-      onKeyDown={(e) => {
-        handleMenuKeyDown(e, menuRef.current, onClose);
-      }}
-    >
-      <SettingsMenuHeader onClose={onClose} />
-      <ProjectMenuItems {...props} onClose={onClose} />
-      <RecentAndSnapshotsSections {...props} onClose={onClose} />
-      {props.onToggleUnits ? (
-        <MenuActionItem
-          testId="settings-units"
-          label={`Units: ${props.displayUnit === 'in' ? 'in' : 'mm'}`}
-          tag="toggle"
-          tooltip="Toggle millimetres and inches"
-          onClick={props.onToggleUnits}
-        />
-      ) : null}
-      <div className="morem__hd">APP</div>
-      {props.onToggleLockedViewGrid ? (
-        <MenuActionItem
-          testId="settings-locked-view-grid"
-          label="Show grid"
-          tag={props.showLockedViewGrid ? 'ON' : 'OFF'}
-          tooltip="Toggle ground and sketch grid (Shift+G)"
-          onClick={props.onToggleLockedViewGrid}
-        />
-      ) : null}
-      <SettingsAppearanceRow transparency={menuTransparency} onChange={onChangeMenuTransparency} />
+    <MenuActionItem
+      testId="settings-navigation"
+      label="Navigation…"
+      tag={navPresetLabel}
+      tooltip="Mouse, keyboard & touch navigation presets"
+      onClick={onToggleNav}
+    />
+  );
+}
+
+function SettingsFooterActions({
+  appVersion,
+  onClose,
+  onCommandSearch,
+  onDiagnostics,
+  onAbout,
+}: {
+  readonly appVersion: string;
+  readonly onClose?: (() => void) | undefined;
+  readonly onCommandSearch?: (() => void) | undefined;
+  readonly onDiagnostics?: (() => void) | undefined;
+  readonly onAbout?: (() => void) | undefined;
+}): ReactElement {
+  return (
+    <>
       <MenuActionItem
         testId="settings-command-search"
         label="Command search"
         tag="Ctrl+K"
         tooltip="Command search (Ctrl+K)"
-        onClick={closeThen(onClose, props.onCommandSearch)}
+        onClick={closeThen(onClose, onCommandSearch)}
       />
-      {props.onDiagnostics ? (
+      {onDiagnostics ? (
         <MenuActionItem
           testId="settings-diagnostics"
           label="Diagnostics…"
           tooltip="Local diagnostics log and canvas-only screenshot"
-          onClick={closeThen(onClose, props.onDiagnostics)}
+          onClick={closeThen(onClose, onDiagnostics)}
         />
       ) : null}
       <MenuActionItem
         testId="settings-about"
         label="About"
         tag={`v${appVersion}`}
-        onClick={closeThen(onClose, props.onAbout)}
+        onClick={closeThen(onClose, onAbout)}
       />
-    </section>
+    </>
+  );
+}
+
+function renderNavigationPanel(
+  navOpen: boolean,
+  navigationPrefs: WorkspaceNavigation | undefined,
+  onChangeNavigationPrefs: ((next: WorkspaceNavigation) => void) | undefined,
+  onCloseNav: () => void,
+): ReactElement | null {
+  if (
+    !navOpen ||
+    !isFeatureEnabled('navigationPresets') ||
+    !navigationPrefs ||
+    !onChangeNavigationPrefs
+  ) {
+    return null;
+  }
+  return (
+    <NavigationPresetsPanel
+      prefs={navigationPrefs}
+      onChange={onChangeNavigationPrefs}
+      onClose={onCloseNav}
+    />
+  );
+}
+
+export function SettingsMenu({
+  appVersion = '0.0.0',
+  menuTransparency,
+  onChangeMenuTransparency,
+  navigationPrefs,
+  onChangeNavigationPrefs,
+  onClose,
+  ...props
+}: SettingsMenuProps): ReactElement {
+  const menuRef = useRef<HTMLElement>(null);
+  const [navOpen, setNavOpen] = useState(false);
+  useDialogAutoFocus(menuRef);
+  useOutsideClickClose(menuRef, true, onClose, ['rail-settings', 'navigation-presets-panel']);
+  return (
+    <>
+      <section
+        ref={menuRef}
+        tabIndex={-1}
+        className="settingsm"
+        role="menu"
+        aria-label="Settings"
+        data-testid="settings-menu"
+        onKeyDown={(e) => {
+          handleMenuKeyDown(e, menuRef.current, onClose);
+        }}
+      >
+        <SettingsMenuHeader onClose={onClose} />
+        <ProjectMenuItems {...props} onClose={onClose} />
+        <RecentAndSnapshotsSections {...props} onClose={onClose} />
+        {props.onToggleUnits ? (
+          <MenuActionItem
+            testId="settings-units"
+            label={`Units: ${props.displayUnit === 'in' ? 'in' : 'mm'}`}
+            tag="toggle"
+            tooltip="Toggle millimetres and inches"
+            onClick={props.onToggleUnits}
+          />
+        ) : null}
+        <div className="morem__hd">APP</div>
+        {props.onToggleLockedViewGrid ? (
+          <MenuActionItem
+            testId="settings-locked-view-grid"
+            label="Show grid"
+            tag={props.showLockedViewGrid ? 'ON' : 'OFF'}
+            tooltip="Toggle ground and sketch grid (Shift+G)"
+            onClick={props.onToggleLockedViewGrid}
+          />
+        ) : null}
+        <SettingsAppearanceRow
+          transparency={menuTransparency}
+          onChange={onChangeMenuTransparency}
+        />
+        <SettingsNavigationSection
+          navigationPrefs={navigationPrefs}
+          hasChangeHandler={Boolean(onChangeNavigationPrefs)}
+          onToggleNav={() => {
+            setNavOpen((open) => !open);
+          }}
+        />
+        <SettingsFooterActions
+          appVersion={appVersion}
+          onClose={onClose}
+          onCommandSearch={props.onCommandSearch}
+          onDiagnostics={props.onDiagnostics}
+          onAbout={props.onAbout}
+        />
+      </section>
+      {renderNavigationPanel(navOpen, navigationPrefs, onChangeNavigationPrefs, () => {
+        setNavOpen(false);
+      })}
+    </>
   );
 }

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { ModeId, NodeId, Tool } from '@3da/core';
+import type { ModeId, NodeId, Tool, WorkspaceNavigation } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type {
   BottomTabItem,
@@ -74,9 +74,11 @@ export type AssembleSketchScreenDeps = {
   readonly sizeScale: number;
   readonly snapStrengthPx: number;
   readonly menuTransparency: number;
+  readonly navigationPrefs?: WorkspaceNavigation | undefined;
   readonly onChangeSizeScale: (scale: number) => void;
   readonly onChangeSnapStrengthPx: (px: number) => void;
   readonly onChangeMenuTransparency: (percent: number) => void;
+  readonly onChangeNavigationPrefs?: ((next: WorkspaceNavigation) => void) | undefined;
   readonly onSelectIdle: () => void;
   readonly onSelectMode?: ((id: ModeId) => void) | undefined;
   readonly onSelectModeSketch: () => void;
@@ -306,9 +308,11 @@ export function assembleSketchScreenProps(
     sizeScale: deps.sizeScale,
     snapStrengthPx: deps.snapStrengthPx,
     menuTransparency: deps.menuTransparency,
+    navigationPrefs: deps.navigationPrefs,
     onChangeSizeScale: deps.onChangeSizeScale,
     onChangeSnapStrengthPx: deps.onChangeSnapStrengthPx,
     onChangeMenuTransparency: deps.onChangeMenuTransparency,
+    onChangeNavigationPrefs: deps.onChangeNavigationPrefs,
     selectToolKind: ui.selectToolKind,
     selectModifierOp: ui.selectModifierOp,
     onChangeSelectToolKind: ui.setSelectToolKind,

@@ -1,4 +1,4 @@
-import { useRef, type ReactElement, type ReactNode } from 'react';
+import { useMemo, useRef, type ReactElement, type ReactNode } from 'react';
 import {
   isOppositeBasePlane,
   type CameraState,
@@ -266,12 +266,20 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
   );
   const worldImages = useWorldImages(doc);
   const modeSceneKey = deps.uiMode === 'cam' ? 'part' : deps.uiMode;
+  const selectedSketchIds = useMemo(
+    () =>
+      (deps.selectedSolids ?? [])
+        .filter((ref) => ref.kind === 'sketch' && ref.sketchId !== undefined)
+        .map((ref) => ref.sketchId as NodeId),
+    [deps.selectedSolids],
+  );
   const { solids, ghostSketches } = useModeScene(
     runtime,
     doc,
     deps.solids,
     modeSceneKey,
     deps.activeFeatureSketchIds,
+    selectedSketchIds,
   );
   const cubeDragCameraRef = useRef<CameraState | null>(null);
   const canvasUnderlay = renderWorldUnderlay(deps, {

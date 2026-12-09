@@ -1,4 +1,4 @@
-import type { Feature, NodeId, ProjectDocument } from '@3da/core';
+import { isFeatureEnabled, type Feature, type NodeId, type ProjectDocument } from '@3da/core';
 import type { ModelSelectionRef } from '@3da/render';
 import {
   buildProfileRegions,
@@ -18,14 +18,17 @@ import type { useModelSubscriptions } from './useModelSubscriptions';
 export function listExtrudableSketchOptions(doc: ProjectDocument): ExtrudeSketchOption[] {
   const comp = doc.nodes[doc.activeComponentId];
   if (comp?.kind !== 'component') return [];
+  const includeHidden = isFeatureEnabled('partSketchInputs');
   const options: ExtrudeSketchOption[] = [];
   for (const id of comp.childIds) {
     const node = doc.nodes[id];
     if (node?.kind !== 'sketch') continue;
+    const shown = isNodeShown(doc, node.id);
+    if (!includeHidden && !shown) continue;
     const hasClosed = detectSketchProfiles(node).profiles.length > 0;
     const hasOpen = detectOpenChainPaths(node).length > 0;
     if (hasClosed || hasOpen) {
-      options.push({ id: node.id, label: node.name });
+      options.push({ id: node.id, label: shown ? node.name : `${node.name} (hidden)` });
     }
   }
   return options;

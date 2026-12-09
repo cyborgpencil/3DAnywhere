@@ -35,6 +35,7 @@ export type OutlinerRow = {
   readonly constraints: readonly OutlinerConstraintRow[];
   /** Other-mode object state: `auto-hidden` (eye off) or `ghosted` (eye on, drawn faint). */
   readonly modeTag?: 'auto-hidden' | 'ghosted' | null | undefined;
+  readonly colorDotHex?: string | undefined;
   readonly thumbnailUrl?: string | undefined;
   readonly statusTag?: { readonly text: string; readonly tone: 'warn' | 'muted' } | undefined;
   readonly extraButton?:

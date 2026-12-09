@@ -6,7 +6,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
 } from 'react';
-import { removeImageCommand, type NodeId, type ProjectDocument } from '@3da/core';
+import { isFeatureEnabled, removeImageCommand, type NodeId, type ProjectDocument } from '@3da/core';
 import { OutlinerPanel, getFoldCreaseZone, type OutlinerRow } from '@3da/ui';
 import {
   addComponent,
@@ -48,6 +48,7 @@ export type OutlinerWorkspacePanelProps = {
   readonly onOpenAddAxis?: (() => void) | undefined;
   readonly onOpenAddPoint?: (() => void) | undefined;
   readonly onSelectNodeOverride?: ((nodeId: NodeId) => boolean) | undefined;
+  readonly onSketchPick?: ((sketchId: NodeId) => boolean) | undefined;
   readonly showToast?: ((text: string, tone?: 'success' | 'warn') => void) | undefined;
   readonly setSelectedId: (id: NodeId | null) => void;
   readonly setSearch: (value: string) => void;
@@ -64,6 +65,7 @@ function selectNode(
   runtime: AppRuntime,
   nodeId: NodeId,
   onBodyPick?: (featureId: NodeId) => void,
+  onSketchPick?: (sketchId: NodeId) => boolean,
 ): void {
   const node = runtime.store.getDocument().nodes[nodeId];
   if (node?.kind === 'body' && node.sourceFeatureId && onBodyPick) {
@@ -75,6 +77,7 @@ function selectNode(
     return;
   }
   if (node?.kind === 'sketch') {
+    if (onSketchPick?.(nodeId)) return;
     runtime.store.dispatch(setActiveSketchCommand(nodeId));
     runtime.setLockedFace(null);
   }
@@ -169,7 +172,7 @@ function buildWorkspaceOutlinerActions(
     setDocked: props.setDocked,
     selectNode: (rt, id) => {
       if (props.onSelectNodeOverride?.(id)) return;
-      selectNode(rt, id, props.onBodyPick);
+      selectNode(rt, id, props.onBodyPick, props.onSketchPick);
     },
     onOpenNewComponent,
     onOpenAddPlane: props.onOpenAddPlane,
@@ -249,12 +252,23 @@ export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): Reac
     () => buildOutlinerRows(props.doc, props.search, modeView) as readonly OutlinerRow[],
     [props.doc, props.search, modeView],
   );
+  const styledRows = useMemo((): readonly OutlinerRow[] => {
+    const styles = isFeatureEnabled('materialsMode') ? props.doc.bodyStyles : undefined;
+    if (!styles) return baseRows;
+    return baseRows.map((row) => {
+      if (row.kind !== 'body') return row;
+      const body = props.doc.nodes[row.id];
+      const key = body?.kind === 'body' ? (body.sourceFeatureId ?? body.id) : row.id;
+      const colorDotHex = styles[key]?.colorHex ?? styles[row.id]?.colorHex;
+      return colorDotHex ? { ...row, colorDotHex } : row;
+    });
+  }, [baseRows, props.doc]);
   const { setRenamingId, setRenameValue } = props;
   const rows = useMemo((): readonly OutlinerRow[] => {
-    if (!imagesMod) return baseRows;
+    if (!imagesMod) return styledRows;
     return imagesMod.buildProjectImageOutlinerRows(
       props.doc,
-      baseRows,
+      styledRows,
       props.search,
       imageEntries,
       {
@@ -273,7 +287,7 @@ export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): Reac
         onRequestRemove: setRemoveImageId,
       },
     );
-  }, [baseRows, imagesMod, props.doc, props.search, imageEntries, setRenamingId, setRenameValue]);
+  }, [styledRows, imagesMod, props.doc, props.search, imageEntries, setRenamingId, setRenameValue]);
 
   const actions = buildWorkspaceOutlinerActions(props, setNewCompParentId);
   return (

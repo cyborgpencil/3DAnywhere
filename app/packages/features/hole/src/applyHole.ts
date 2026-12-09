@@ -1,5 +1,7 @@
 import {
   addFeatureCommand,
+  isFeatureEnabled,
+  setNodeVisibilityCommand,
   type DocumentStore,
   type FacePlaneSource,
   type HoleFeature,
@@ -194,7 +196,18 @@ export function applyHoleDraft(
   const featureId = nextId();
   const name = nextHoleFeatureName(doc);
   const feature = buildHoleFeature(draft, featureId, name);
-  const ok = store.dispatch(addFeatureCommand(doc.activeComponentId, feature));
+  const consumedSketchId =
+    draft.consumedSketchId &&
+    isFeatureEnabled('partSketchInputs') &&
+    doc.nodes[draft.consumedSketchId]?.visible
+      ? draft.consumedSketchId
+      : null;
+  const ok = consumedSketchId
+    ? store.dispatchBatch(`Add ${name}`, [
+        addFeatureCommand(doc.activeComponentId, feature),
+        setNodeVisibilityCommand(consumedSketchId, false),
+      ])
+    : store.dispatch(addFeatureCommand(doc.activeComponentId, feature));
   if (!ok) {
     return null;
   }

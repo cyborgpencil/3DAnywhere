@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { addFeatureCommand, updateFeatureCommand, type ProjectDocument } from '@3da/core';
+import {
+  addFeatureCommand,
+  isFeatureEnabled,
+  setNodeVisibilityCommand,
+  updateFeatureCommand,
+  type NodeId,
+  type ProjectDocument,
+} from '@3da/core';
 import type { RebuildResult } from '@3da/kernel';
 import type { ModelSelectionRef } from '@3da/render';
 import type { RailFlyoutItem } from '@3da/ui';
@@ -117,7 +124,27 @@ function commitSolidToolsDraft(
     runtime.store.dispatch(updateFeatureCommand(doc.activeComponentId, nextId, patch));
     showToast(`${feat.kind} updated`, 'success');
   } else {
-    runtime.store.dispatch(addFeatureCommand(doc.activeComponentId, feat));
+    const consumedIds: NodeId[] = [];
+    if (isFeatureEnabled('partSketchInputs')) {
+      const candidates =
+        draft.kind === 'sweep'
+          ? [draft.data.profileSketchId, draft.data.pathSketchId]
+          : draft.kind === 'loft'
+            ? [draft.data.sketchAId, draft.data.sketchBId]
+            : [];
+      for (const id of candidates) {
+        if (id && !consumedIds.includes(id) && doc.nodes[id]?.visible) consumedIds.push(id);
+      }
+    }
+    if (consumedIds.length > 0) {
+      runtime.store.dispatchBatch(`Add ${feat.name}`, [
+        addFeatureCommand(doc.activeComponentId, feat),
+        ...consumedIds.map((id) => setNodeVisibilityCommand(id, false)),
+      ]);
+      runtime.pickState.clearPicked();
+    } else {
+      runtime.store.dispatch(addFeatureCommand(doc.activeComponentId, feat));
+    }
     showToast(`${feat.name} added`, 'success');
   }
   return true;

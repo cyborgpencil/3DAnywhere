@@ -18,16 +18,12 @@ import { componentHasClosedSketch, sketchCanExtrude, sketchIsOpen } from './sket
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
 import { findSketchForExtrude } from '../../../features/extrude/src/index';
 import type { RevolveDraft } from '../../../features/revolve/src/index';
-import { isNodeShown } from '../../../features/3d-view/src/outliner';
+import { toWorldSolids } from './partSketchInput';
 import type { BooleanSession } from '../boolean/useBooleanSession';
 import { useHoveredRegionState, type SvgExtrudeTarget } from './extrudeRegionPick';
 import { partGhostSketchIds } from './ghostProfilePick';
 import { useModeView } from '../modeView/useModeView';
-import {
-  getImportedBodies,
-  importedBodyToSolid,
-  subscribeImportedBodies,
-} from '../files/importRegistry';
+import { getImportedBodies, subscribeImportedBodies } from '../files/importRegistry';
 import { loadFilletFeature } from '../fillet/filletLoader';
 import { buildFilletPackFields } from '../fillet/filletWorkspaceHelpers';
 import { type FilletSession } from '../fillet/useFilletSession';
@@ -145,33 +141,6 @@ export type ModelWorkspace = {
     readonly revolve: RevolveSession;
   };
 };
-
-function toWorldSolids(
-  doc: ProjectDocument,
-  views: readonly BodyMeshView[],
-  preview: boolean,
-  imported: ReturnType<typeof getImportedBodies>,
-): WorldSolidMesh[] {
-  const fromFeatures = views.flatMap((view) => {
-    const body = Object.values(doc.nodes).find(
-      (node) => node.kind === 'body' && node.sourceFeatureId === view.featureId,
-    );
-    if (body !== undefined && !isNodeShown(doc, body.id)) return [];
-    return [
-      {
-        handleId: view.handleId,
-        featureId: view.featureId,
-        mesh: view.mesh,
-        preview,
-        bodyId: body?.id,
-      },
-    ];
-  });
-  const fromImports = imported
-    .filter((record) => isNodeShown(doc, record.bodyId))
-    .map((record) => ({ ...importedBodyToSolid(record), bodyId: record.bodyId }));
-  return [...fromFeatures, ...fromImports];
-}
 
 function bindTimeline(runtime: AppRuntime, componentId: NodeId, featureCount: number) {
   return {

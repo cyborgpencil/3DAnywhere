@@ -292,9 +292,11 @@ export function deviceUiFields(deviceUi: ReturnType<typeof useDeviceUiSettings>)
     sizeScale: deviceUi.sizeScale,
     snapStrengthPx: deviceUi.snapStrengthPx,
     menuTransparency: deviceUi.menuTransparency,
+    navigationPrefs: deviceUi.navigationPrefs,
     onChangeSizeScale: deviceUi.setSizeScale,
     onChangeSnapStrengthPx: deviceUi.setSnapStrengthPx,
     onChangeMenuTransparency: deviceUi.setMenuTransparency,
+    onChangeNavigationPrefs: deviceUi.setNavigationPrefs,
   };
 }
 

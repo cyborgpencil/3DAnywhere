@@ -33,12 +33,13 @@ export function faceDirectionName(
   return null;
 }
 
-/** Label of a body, face, edge or vertex pick, such as `Extrude 1 · top face`. */
+/** Label of a body, face, edge, vertex, or sketch pick, such as `Extrude 1 · top face`. */
 export function solidRefLabel(
   ref: ModelSelectionRef,
   solids: readonly WorldSolidMesh[],
   bodyName: (solid: WorldSolidMesh) => string,
 ): string {
+  if (ref.kind === 'sketch') return ref.sketchId ? `Sketch · ${ref.sketchId}` : 'Sketch';
   const solid = solids.find((item) => item.handleId === ref.handleId);
   const name = solid ? bodyName(solid) : 'Body';
   if (ref.kind === 'body') return name;

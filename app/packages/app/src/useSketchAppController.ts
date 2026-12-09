@@ -1,8 +1,11 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import type { NodeId, Tool, ToolEvent } from '@3da/core';
+import { isFeatureEnabled, type NodeId, type Tool, type ToolEvent } from '@3da/core';
 import { setGridShown } from '@3da/sketch';
 import type { SketchScreenProps } from '@3da/ui';
-import { useCamSession, withCamScreenProps, type CamSession } from './cam/useCamSession';
+import { sketchSelectionRef } from './model/partSketchInput';
+import { useCamAndMaterialsController } from './cam/useCamAndMaterialsController';
+import { withCamScreenProps, type CamSession } from './cam/useCamSession';
+import { withMaterialsScreenProps, type MaterialsSession } from './materials/useMaterialsSession';
 import { useDeviceUiSettings } from './deviceUiSettings';
 import { composeModelScreenProps } from './model/composeModelScreen';
 import { useSelectOtherFor, type SelectOtherWiring } from './selectOther/useSelectOther';
@@ -45,7 +48,6 @@ import { useConstructSession } from './construct/useConstructSession';
 import { useWithSolidTools, type SolidToolsSession } from './solid-tools/useSolidToolsSession';
 import type { AppRuntime } from './runtime';
 import {
-  activatePartMode,
   buildBottomTabItems,
   useIdleMergeToast,
   useRuntimeSubscriptions,
@@ -54,7 +56,6 @@ import {
 import {
   constructActionCallbacks,
   useCollapseOnIdleTool,
-  useControllerModeHandlers,
   useSketchOnFaceFor,
   useSubToolWorkspaces,
   useSyncSketchSelectOptions,
@@ -151,10 +152,11 @@ type BaseScreenPropsDeps = {
     readonly solidTools: SolidToolsSession;
   };
   readonly deviceUi: ReturnType<typeof useDeviceUiSettings>;
-  readonly modeHandlers: ReturnType<typeof useControllerModeHandlers>;
+  readonly modeHandlers: ReturnType<typeof useCamAndMaterialsController>['modeHandlers'];
   readonly sketchOnFace: ReturnType<typeof useSketchOnFaceFor>;
   readonly selectOther: SelectOtherWiring;
   readonly cam: CamSession;
+  readonly materials: MaterialsSession;
 };
 
 function useBaseScreenProps(deps: BaseScreenPropsDeps) {
@@ -251,6 +253,37 @@ function arrayDepsFor(
   };
 }
 
+function buildControllerExtraFlags(deps: Omit<BaseScreenPropsDeps, 'selectOther'>) {
+  const { rt, ui, ws, sketchOnFace, cam } = deps;
+  return {
+    blocked:
+      ui.openMenu !== 'none' ||
+      ui.partMeasure.armed ||
+      ws.artwork.anyOpen ||
+      ws.projectImages.anyOpen ||
+      ws.machineExport.open ||
+      cam.active,
+    camActive: cam.active,
+    showLockedViewGrid: rt.snapSettings.showGrid,
+    onToggleLockedViewGrid: () => {
+      deps.runtime.snapSettings.update((s) => setGridShown(s, !s.showGrid));
+    },
+    onSwitchToSketch: deps.modeHandlers.onSelectModeSketch,
+    constructChrome: ws.construct.panelChrome,
+    solidToolsChrome: ws.solidTools.panelChrome,
+    solidToolsOpen: ws.solidTools.open,
+    partMoreItems: ws.solidTools.partMoreItems,
+    paintRadiusPx: ui.paintRadiusPx,
+    newSketchPick:
+      ui.openMenu === 'new-sketch'
+        ? {
+            onHover: sketchOnFace.onNewSketchCanvasHover,
+            onTap: sketchOnFace.onNewSketchCanvasTap,
+          }
+        : undefined,
+  };
+}
+
 function useControllerScreenProps(
   deps: Omit<Parameters<typeof useBaseScreenProps>[0], 'selectOther'>,
 ) {
@@ -278,33 +311,7 @@ function useControllerScreenProps(
     ws.machineExport,
     selectOther,
     ws.pattern,
-    {
-      blocked:
-        ui.openMenu !== 'none' ||
-        ui.partMeasure.armed ||
-        ws.artwork.anyOpen ||
-        ws.projectImages.anyOpen ||
-        ws.machineExport.open ||
-        deps.cam.active,
-      camActive: deps.cam.active,
-      showLockedViewGrid: rt.snapSettings.showGrid,
-      onToggleLockedViewGrid: () => {
-        deps.runtime.snapSettings.update((s) => setGridShown(s, !s.showGrid));
-      },
-      onSwitchToSketch: deps.modeHandlers.onSelectModeSketch,
-      constructChrome: ws.construct.panelChrome,
-      solidToolsChrome: ws.solidTools.panelChrome,
-      solidToolsOpen: ws.solidTools.open,
-      partMoreItems: ws.solidTools.partMoreItems,
-      paintRadiusPx: ui.paintRadiusPx,
-      newSketchPick:
-        ui.openMenu === 'new-sketch'
-          ? {
-              onHover: sketchOnFace.onNewSketchCanvasHover,
-              onTap: sketchOnFace.onNewSketchCanvasTap,
-            }
-          : undefined,
-    },
+    buildControllerExtraFlags(deps),
     ws.solidTools,
   );
   const arraySession = useArraySession(arrayDepsFor(deps));
@@ -318,21 +325,24 @@ function useControllerScreenProps(
     arraySession,
     ws.uiMode,
   );
-  return withCamScreenProps(
-    {
-      ...baseScreen,
-      rightSlider: resolveRightSliderForController({
-        deviceUi: deps.deviceUi,
-        ui,
-        activeTool: deps.activeTool,
-        modelUi: ws.modelUi,
-      }),
-    },
-    deps.cam,
+  return withMaterialsScreenProps(
+    withCamScreenProps(
+      {
+        ...baseScreen,
+        rightSlider: resolveRightSliderForController({
+          deviceUi: deps.deviceUi,
+          ui,
+          activeTool: deps.activeTool,
+          modelUi: ws.modelUi,
+        }),
+      },
+      deps.cam,
+    ),
+    deps.materials,
   );
 }
 
-function useControllerWorkspaces(
+export function useControllerWorkspaces(
   runtime: AppRuntime,
   rt: ReturnType<typeof useRuntimeSubscriptions>,
   activeTool: Tool | null,
@@ -366,6 +376,12 @@ function useControllerWorkspaces(
       onOpenAddAxis: construct.openAddAxis,
       onOpenAddPoint: construct.openAddPoint,
       onSelectNodeOverride: (id) => modelUi.hole.pickOutlinerReference(id),
+      onSketchPick: (sketchId) => {
+        if (!isFeatureEnabled('partSketchInputs') || rt.doc.activeSketchId !== null) return false;
+        modelUi.setSelectedSolids(() => [sketchSelectionRef(sketchId)]);
+        runtime.pickState.pickSketch(sketchId, 'replace');
+        return true;
+      },
       showToast,
     },
   );
@@ -404,34 +420,6 @@ function useControllerWorkspaces(
     ...subs,
     numericFieldKeys: numericKeysForTool(activeTool),
   };
-}
-
-function useCamForController(
-  runtime: AppRuntime,
-  doc: ReturnType<typeof useRuntimeSubscriptions>['doc'],
-  ws: ReturnType<typeof useWithSolidTools<ReturnType<typeof useControllerWorkspaces>>>,
-  ui: ReturnType<typeof useUiOverlayWiring>,
-  showToast: ReturnType<typeof useToastNotifier>['showToast'],
-) {
-  const cam = useCamSession({
-    runtime,
-    doc,
-    meshes: ws.modelUi.builtMeshes ?? [],
-    showToast,
-  });
-  const modeHandlers = useControllerModeHandlers({
-    runtime,
-    ...ws,
-    ui,
-    onEnterMode: (id) => {
-      if (id === 'cam') {
-        activatePartMode(runtime);
-        ws.modelUi.setAppMode('model');
-        void cam.enter();
-      }
-    },
-  });
-  return { cam, modeHandlers };
 }
 
 export function useSketchAppController(
@@ -484,7 +472,13 @@ export function useSketchAppController(
   );
   sketchOnFaceShortcutRef.current = sketchOnFace.onCreateSketchOnFace;
   changePlaneTapRef.current = sketchOnFace.onTap;
-  const { cam, modeHandlers } = useCamForController(runtime, rt.doc, ws, ui, showToast);
+  const { cam, materials, modeHandlers } = useCamAndMaterialsController({
+    runtime,
+    doc: rt.doc,
+    ws,
+    ui,
+    showToast,
+  });
   editSketchRef.current = modeHandlers.openSketchById;
   const deviceUi = useDeviceUiSettings(runtime);
   useWorkspacePersistence(runtime, rt, ws, ui, showToast);
@@ -501,5 +495,6 @@ export function useSketchAppController(
     modeHandlers,
     sketchOnFace,
     cam,
+    materials,
   });
 }

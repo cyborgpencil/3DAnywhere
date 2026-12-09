@@ -17,6 +17,7 @@ const MODE_GHOSTABLE_NODE_KINDS: Readonly<
 > = {
   sketch: ['body'],
   part: ['sketch'],
+  materials: ['sketch'],
   mesh: ['body', 'sketch'],
   svg: ['body'],
   scan: ['body', 'sketch'],

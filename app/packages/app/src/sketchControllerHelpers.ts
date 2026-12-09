@@ -187,6 +187,7 @@ export function resolveActiveContextName(
     return sketchName.trim() || 'Sketch 1';
   }
   if (uiMode === 'cam') return 'CAM';
+  if (uiMode === 'materials') return 'Materials';
   const comp = doc.nodes[doc.activeComponentId];
   return comp?.kind === 'component' ? formatPartTabLabel(comp.name) : 'Part 1';
 }

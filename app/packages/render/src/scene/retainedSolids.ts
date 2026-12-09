@@ -10,6 +10,7 @@ import { disposeObject } from './disposeObject';
 import {
   addNominalRig,
   addStudioRig,
+  applySolidMaterialStyle,
   createFeatureEdges,
   createGhostSolidMaterial,
   createSolidMaterial,
@@ -62,7 +63,7 @@ function highlightKey(solid: WorldSolidMesh, input: RetainedSolidsInput): string
       .filter((r) => r.handleId === solid.handleId && (r.kind === 'body' || r.kind === 'face'))
       .map((r) => `${r.kind}:${String(r.faceId ?? '')}:${String(r.edgeId ?? '')}`)
       .join(',');
-  return `${mine(input.selected)}|${mine(input.hovered)}`;
+  return `${solid.style?.colorHex ?? ''}|${mine(input.selected)}|${mine(input.hovered)}`;
 }
 
 function createBody(solid: WorldSolidMesh, input: RetainedSolidsInput): BodyEntry {
@@ -77,6 +78,9 @@ function createBody(solid: WorldSolidMesh, input: RetainedSolidsInput): BodyEntr
   geom.computeVertexNormals();
   const ghost = Boolean(solid.ghost);
   const material = ghost ? createGhostSolidMaterial() : createSolidMaterial(Boolean(solid.preview));
+  if (!ghost && !solid.preview) {
+    applySolidMaterialStyle(material, solid.style);
+  }
   const mesh = new Mesh(geom, material);
   mesh.userData = { handleId: solid.handleId, featureId: solid.featureId, kind: 'body' };
   root.add(mesh);
@@ -205,6 +209,9 @@ export function createRetainedSolids(
         created += 1;
       } else {
         if (recolorBody(entry, solid, input)) recolored += 1;
+        if (!entry.ghost && !entry.preview) {
+          applySolidMaterialStyle(entry.material, solid.style);
+        }
         applyXray(entry, Boolean(input.xray));
       }
     }

@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { createDefaultWorkspace, parseWorkspace, type ProjectWorkspace } from '@3da/core';
+import {
+  createDefaultWorkspace,
+  isFeatureEnabled,
+  parseWorkspace,
+  type ProjectWorkspace,
+} from '@3da/core';
 import type { AppRuntime } from '../runtime';
 import { captureWorkspace } from './captureWorkspace';
 import { captureToolPanel } from './toolPanelState';
@@ -66,6 +71,7 @@ function useCurrentWorkspace(deps: WorkspacePersistenceDeps): ProjectWorkspace {
     sketchEntityIds: rt.sketchSelection.entityIds,
     ghostedIds: modeView.shown,
     measurements,
+    navigation: isFeatureEnabled('navigationPresets') ? runtime.getNavigationPrefs() : undefined,
   });
   // A new object only when the JSON changes, so effects keyed on it run once per change.
   const key = JSON.stringify(workspace);

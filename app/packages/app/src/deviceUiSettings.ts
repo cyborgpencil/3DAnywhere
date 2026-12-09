@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { DEFAULT_WORKSPACE_NAVIGATION, parseWorkspace, type WorkspaceNavigation } from '@3da/core';
 import {
   DEFAULT_SNAP_RADIUS_PX,
   MAX_SNAP_RADIUS_PX,
@@ -11,6 +12,7 @@ import type { AppRuntime } from './runtime';
 export const DISPLAY_SIZE_SCALE_KEY = '3da.ui.displaySizeScale.v1';
 export const SNAP_STRENGTH_PX_KEY = '3da.ui.snapStrengthPx.v1';
 export const SHOW_LOCKED_VIEW_GRID_KEY = '3da.ui.showLockedViewGrid.v1';
+export const NAVIGATION_PREFS_KEY = '3da.ui.navigationPrefs.v1';
 export const MIN_DISPLAY_SIZE_SCALE = 0.7;
 export const MAX_DISPLAY_SIZE_SCALE = 1.6;
 export const DEFAULT_DISPLAY_SIZE_SCALE = 1.0;
@@ -61,6 +63,47 @@ function writeStoredBoolean(key: string, value: boolean): void {
   }
 }
 
+function readStoredNavigationPrefs(): WorkspaceNavigation {
+  try {
+    if (typeof localStorage === 'undefined') return DEFAULT_WORKSPACE_NAVIGATION;
+    const raw = localStorage.getItem(NAVIGATION_PREFS_KEY);
+    if (!raw) return DEFAULT_WORKSPACE_NAVIGATION;
+    const rawJson: unknown = JSON.parse(raw);
+    const parsed = parseWorkspace({ navigation: rawJson });
+    return parsed?.navigation ?? DEFAULT_WORKSPACE_NAVIGATION;
+  } catch {
+    return DEFAULT_WORKSPACE_NAVIGATION;
+  }
+}
+
+function writeStoredNavigationPrefs(next: WorkspaceNavigation): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(NAVIGATION_PREFS_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore private-mode or storage quota errors for UI-only preferences.
+  }
+}
+
+function useSnapStrengthSync(runtime: AppRuntime): number {
+  const snapSettings = useSyncExternalStore(
+    runtime.snapSettings.subscribe,
+    runtime.snapSettings.getSettings,
+  );
+  useEffect(() => {
+    const saved = readStoredNumber(
+      SNAP_STRENGTH_PX_KEY,
+      MIN_SNAP_RADIUS_PX,
+      MAX_SNAP_RADIUS_PX,
+      DEFAULT_SNAP_RADIUS_PX,
+    );
+    if (saved !== runtime.snapSettings.getSettings().snapRadiusPx) {
+      runtime.snapSettings.update((s) => setSnapRadiusPx(s, saved));
+    }
+  }, [runtime]);
+  return snapSettings.snapRadiusPx;
+}
+
 /** Device-local SIZE (node/glyph scale) and STR (snap radius) slider state. */
 export function useDeviceUiSettings(runtime: AppRuntime) {
   const [sizeScale, setSizeScaleState] = useState<number>(() =>
@@ -77,21 +120,14 @@ export function useDeviceUiSettings(runtime: AppRuntime) {
   const [showLockedViewGrid, setShowLockedViewGridState] = useState<boolean>(() =>
     readStoredBoolean(SHOW_LOCKED_VIEW_GRID_KEY, false),
   );
-  const snapSettings = useSyncExternalStore(
-    runtime.snapSettings.subscribe,
-    runtime.snapSettings.getSettings,
+  const navigationPrefs = useSyncExternalStore(
+    runtime.subscribeNavigationPrefs,
+    runtime.getNavigationPrefs,
   );
+  const snapStrengthPx = useSnapStrengthSync(runtime);
 
   useEffect(() => {
-    const saved = readStoredNumber(
-      SNAP_STRENGTH_PX_KEY,
-      MIN_SNAP_RADIUS_PX,
-      MAX_SNAP_RADIUS_PX,
-      DEFAULT_SNAP_RADIUS_PX,
-    );
-    if (saved !== runtime.snapSettings.getSettings().snapRadiusPx) {
-      runtime.snapSettings.update((s) => setSnapRadiusPx(s, saved));
-    }
+    runtime.setNavigationPrefs(readStoredNavigationPrefs());
   }, [runtime]);
 
   const setSizeScale = useCallback((next: number) => {
@@ -129,15 +165,25 @@ export function useDeviceUiSettings(runtime: AppRuntime) {
     });
   }, []);
 
+  const setNavigationPrefs = useCallback(
+    (next: WorkspaceNavigation) => {
+      writeStoredNavigationPrefs(next);
+      runtime.setNavigationPrefs(next);
+    },
+    [runtime],
+  );
+
   return {
     sizeScale,
     setSizeScale,
-    snapStrengthPx: snapSettings.snapRadiusPx,
+    snapStrengthPx,
     setSnapStrengthPx,
     menuTransparency,
     setMenuTransparency,
     showLockedViewGrid,
     setShowLockedViewGrid,
     toggleLockedViewGrid,
+    navigationPrefs,
+    setNavigationPrefs,
   };
 }

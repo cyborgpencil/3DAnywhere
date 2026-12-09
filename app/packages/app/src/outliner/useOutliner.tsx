@@ -25,6 +25,7 @@ export type OutlinerActionsExtra = {
   readonly onOpenAddAxis?: (() => void) | undefined;
   readonly onOpenAddPoint?: (() => void) | undefined;
   readonly onSelectNodeOverride?: ((nodeId: NodeId) => boolean) | undefined;
+  readonly onSketchPick?: ((sketchId: NodeId) => boolean) | undefined;
   readonly showToast?: ((text: string, tone?: 'success' | 'warn') => void) | undefined;
 };
 
@@ -68,6 +69,7 @@ export function useOutliner(
       onOpenAddAxis={extra?.onOpenAddAxis}
       onOpenAddPoint={extra?.onOpenAddPoint}
       onSelectNodeOverride={extra?.onSelectNodeOverride}
+      onSketchPick={extra?.onSketchPick}
       showToast={extra?.showToast}
       setSelectedId={setSelectedId}
       setSearch={setSearch}

@@ -25,6 +25,7 @@ import {
   type ToolRegistry,
   type Unsubscribe,
   type Vec2Mm,
+  type WorkspaceNavigation,
 } from '@3da/core';
 import { createJobManager, type JobManager } from '@3da/compute';
 import { createInputNormalizer, type InputNormalizer, type RawPointerDevice } from '@3da/input';
@@ -52,6 +53,7 @@ import { clearDesktopClipboard } from './desktopActions';
 import { attachAppModel, type AppModelRuntime } from './model/attachAppModel';
 import {
   createInitialSketchDocument,
+  createNavigationPrefsController,
   deleteSelectedIdleNode,
   seedActiveSketchInStore,
 } from './runtimeHelpers';
@@ -125,6 +127,9 @@ export type AppRuntime = {
   readonly getLockedFace: () => CubeFace | null;
   readonly setLockedFace: (face: CubeFace | null) => void;
   readonly subscribeLockedFace: (listener: () => void) => Unsubscribe;
+  readonly getNavigationPrefs: () => WorkspaceNavigation;
+  readonly setNavigationPrefs: (next: WorkspaceNavigation) => void;
+  readonly subscribeNavigationPrefs: (listener: () => void) => Unsubscribe;
   readonly setActionHandler: (handler: ((action: AppActionId) => boolean) | null) => void;
   readonly runAction: (action: AppActionId) => boolean;
   readonly setTapInterceptor: (handler: ((event: ToolEvent) => boolean) | null) => void;
@@ -424,6 +429,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     getSelectedSketchEntityIds: () => readSelectedSketchEntityIds(),
     isRegionSelectToolActive: () => isRegionSelectToolActive(),
   });
+  const nav = createNavigationPrefsController(svc.normalizer, buildAppKeymap());
   const hooks = createRuntimeHooks();
   const sketchSelection = createRuntimeSketchSelection(svc, canvasSizeState, deviceState);
   readSelectedSketchEntityIds = () => sketchSelection.getSnapshot().entityIds;
@@ -436,6 +442,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     sketchSelection,
     projectToSketch: svc.projectToSketch,
     getCanvasSize: canvasSizeState.get,
+    getZoomToCursor: nav.getZoomToCursor,
     tracker,
     ...hooks,
     deleteSelectedIdleNode: deleteIdle,
@@ -468,6 +475,9 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     getLockedFace: svc.viewLock.getLockedFace,
     setLockedFace: svc.viewLock.setLockedFace,
     subscribeLockedFace: svc.viewLock.subscribe,
+    getNavigationPrefs: nav.get,
+    setNavigationPrefs: nav.set,
+    subscribeNavigationPrefs: nav.subscribe,
     setActionHandler: hooks.setActionHandler,
     runAction: hooks.runAction,
     setTapInterceptor: hooks.setTapInterceptor,

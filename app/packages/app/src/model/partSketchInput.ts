@@ -1,0 +1,133 @@
+import {
+  isFeatureEnabled,
+  type NodeId,
+  type ProjectDocument,
+  type Vec2Mm,
+  type Vec3Mm,
+} from '@3da/core';
+import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
+import { isNodeShown } from '../../../features/3d-view/src/outliner';
+import { importedBodyToSolid, type getImportedBodies } from '../files/importRegistry';
+import type { BodyMeshView } from './rebuildController';
+import { worldToFace2D } from '../hole/holeSessionHelpers';
+import { resolvePlaneNodeFrame } from '../sketchProjection';
+import type { HoleFacePlane } from '../../../features/hole/src/index';
+
+/** Converts kernel/imported body meshes into renderable solids with optional schema-9 materials. */
+export function toWorldSolids(
+  doc: ProjectDocument,
+  views: readonly BodyMeshView[],
+  preview: boolean,
+  imported: ReturnType<typeof getImportedBodies>,
+): WorldSolidMesh[] {
+  const matEnabled = isFeatureEnabled('materialsMode');
+  const styles = matEnabled ? doc.bodyStyles : undefined;
+  const fromFeatures = views.flatMap((view) => {
+    const body = Object.values(doc.nodes).find(
+      (node) => node.kind === 'body' && node.sourceFeatureId === view.featureId,
+    );
+    if (body !== undefined && !isNodeShown(doc, body.id)) return [];
+    const style =
+      (view.featureId ? styles?.[view.featureId] : undefined) ??
+      (body ? styles?.[body.id] : undefined) ??
+      styles?.[view.handleId];
+    return [
+      {
+        handleId: view.handleId,
+        featureId: view.featureId,
+        mesh: view.mesh,
+        preview,
+        bodyId: body?.id,
+        ...(style ? { style } : {}),
+      },
+    ];
+  });
+  const fromImports = imported
+    .filter((record) => isNodeShown(doc, record.bodyId))
+    .map((record) => {
+      const style = styles?.[record.bodyId];
+      return {
+        ...importedBodyToSolid(record),
+        bodyId: record.bodyId,
+        ...(style ? { style } : {}),
+      };
+    });
+  return [...fromFeatures, ...fromImports];
+}
+
+/** Builds the canonical `ModelSelectionRef` for a picked sketch in Part mode. */
+export function sketchSelectionRef(sketchId: NodeId): ModelSelectionRef {
+  return {
+    kind: 'sketch',
+    handleId: `sketch:${sketchId}`,
+    sketchId,
+  };
+}
+
+/**
+ * Resolves the active selected sketch in Part mode (Item 11).
+ * Checks `selectedSolids` (`kind: 'sketch'`) first, then `pickedSketchIds`, then Outliner selection.
+ */
+export function resolveSelectedPartSketchId(args: {
+  readonly doc: ProjectDocument;
+  readonly selectedSolids: readonly ModelSelectionRef[];
+  readonly pickedSketchIds?: ReadonlySet<string> | undefined;
+  readonly outlinerNodeId?: NodeId | null | undefined;
+}): NodeId | null {
+  if (!isFeatureEnabled('partSketchInputs')) return null;
+  const { doc, selectedSolids, pickedSketchIds, outlinerNodeId } = args;
+  for (let i = selectedSolids.length - 1; i >= 0; i -= 1) {
+    const ref = selectedSolids[i];
+    if (ref?.kind === 'sketch' && ref.sketchId && doc.nodes[ref.sketchId]?.kind === 'sketch') {
+      return ref.sketchId;
+    }
+  }
+  if (pickedSketchIds) {
+    for (const id of pickedSketchIds) {
+      if (doc.nodes[id]?.kind === 'sketch') return id;
+    }
+  }
+  if (outlinerNodeId && doc.nodes[outlinerNodeId]?.kind === 'sketch') {
+    return outlinerNodeId;
+  }
+  return null;
+}
+
+/** Extracts standalone sketch points and circle centers projected onto `facePlane` for Hole placement. */
+export function extractHoleSketchPoints(
+  doc: ProjectDocument,
+  sketchId: NodeId,
+  facePlane: HoleFacePlane,
+): Vec2Mm[] {
+  const sketch = doc.nodes[sketchId];
+  if (sketch?.kind !== 'sketch') return [];
+  const referencedByLinesOrArcs = new Set<NodeId>();
+  const circleCenterIds = new Set<NodeId>();
+  for (const entity of Object.values(sketch.entities)) {
+    if (entity.kind === 'line') {
+      referencedByLinesOrArcs.add(entity.startPointId);
+      referencedByLinesOrArcs.add(entity.endPointId);
+    } else if (entity.kind === 'arc') {
+      referencedByLinesOrArcs.add(entity.startPointId);
+      referencedByLinesOrArcs.add(entity.endPointId);
+      referencedByLinesOrArcs.add(entity.midPointId);
+    } else if (entity.kind === 'spline') {
+      for (const pid of entity.controlPointIds) referencedByLinesOrArcs.add(pid);
+    } else if (entity.kind === 'circle' || entity.kind === 'ellipse') {
+      circleCenterIds.add(entity.centerPointId);
+    }
+  }
+  const frame = resolvePlaneNodeFrame(doc, sketch.planeId);
+  const points2d: Vec2Mm[] = [];
+  for (const entity of Object.values(sketch.entities)) {
+    if (entity.kind !== 'point' || entity.reference) continue;
+    if (referencedByLinesOrArcs.has(entity.id) && !circleCenterIds.has(entity.id)) continue;
+    const worldMm: Vec3Mm = {
+      x: frame.origin.x + frame.xAxis.x * entity.xMm + frame.yAxis.x * entity.yMm,
+      y: frame.origin.y + frame.xAxis.y * entity.xMm + frame.yAxis.y * entity.yMm,
+      z: frame.origin.z + frame.xAxis.z * entity.xMm + frame.yAxis.z * entity.yMm,
+    };
+    points2d.push(worldToFace2D(facePlane, worldMm));
+  }
+  return points2d;
+}

@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import {
+  isFeatureEnabled,
   setActiveSketchCommand,
   updateFeatureCommand,
   type CutFeature,
@@ -21,6 +22,7 @@ import type { AppRuntime } from '../runtime';
 import { resolvePlaneNodeFrame } from '../sketchProjection';
 import { cutDirectionIntoBody, friendlyRebuildMessage } from './cutDirection';
 import { sketchRegions } from './ghostProfilePick';
+import { resolveSelectedPartSketchId } from './partSketchInput';
 import type { BodyMeshView, RebuildController } from './rebuildController';
 import {
   buildExtrudePreviewFeatures,
@@ -267,9 +269,16 @@ function resolveExtrudeOpenDraft(
   feature?: ExtrudeFeature | CutFeature,
   options?: OpenExtrudeOptions,
 ): ExtrudeDraft | null {
+  const doc = deps.runtime.store.getDocument();
+  const selectedPartSketchId = resolveSelectedPartSketchId({
+    doc,
+    selectedSolids: deps.selectedSolids,
+    pickedSketchIds: deps.runtime.pickState.getSnapshot().pickedSketchIds,
+  });
   const targetSketch =
     feature?.sketchId ??
     options?.sketchId ??
+    selectedPartSketchId ??
     deps.sketchId ??
     deps.visibleExtrudableSketchIds[0] ??
     null;
@@ -296,7 +305,17 @@ function resolveExtrudeOpenDraft(
     }
     return edited;
   }
-  return buildNewExtrudeDraft(deps, targetSketch, options);
+  const effectiveOptions =
+    options?.sketchId || !selectedPartSketchId
+      ? options
+      : {
+          ...options,
+          sketchId: selectedPartSketchId,
+          ...(ghostSketchRegionIds(deps, selectedPartSketchId).length > 0
+            ? { ghostPick: true as const }
+            : {}),
+        };
+  return buildNewExtrudeDraft(deps, targetSketch, effectiveOptions);
 }
 
 function shouldClearExtrudePreview(deps: ExtrudeSessionDeps, next: ExtrudeDraft): boolean {
@@ -404,6 +423,9 @@ export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
     if (current === null) return;
     const featureId = tryCommitExtrude(deps, current, editingFeatureId);
     if (featureId === null) return;
+    if (isFeatureEnabled('partSketchInputs')) {
+      deps.runtime.pickState.clearPicked();
+    }
     // Owner decision 2026-12-05: OK / Enter commits, clears preview, closes panel, selects feature.
     deps.rebuild.clearPreview();
     draftRef.current = null;

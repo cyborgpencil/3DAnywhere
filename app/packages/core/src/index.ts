@@ -116,6 +116,7 @@ export {
 } from './document/cncTypes';
 
 export {
+  DEFAULT_WORKSPACE_NAVIGATION,
   MAX_WORKSPACE_BYTES,
   MAX_WORKSPACE_MEASUREMENTS,
   MAX_WORKSPACE_STRING,
@@ -124,10 +125,12 @@ export {
   parseWorkspace,
   toWorkspaceJson,
   withoutSessionOnlyFields,
+  type NavigationPresetId,
   type ProjectWorkspace,
   type WorkspaceJson,
   type WorkspaceMeasurement,
   type WorkspaceMode,
+  type WorkspaceNavigation,
   type WorkspacePanels,
   type WorkspaceSelection,
   type WorkspaceSketchTool,
@@ -137,6 +140,7 @@ export {
 
 export {
   CURRENT_SCHEMA_VERSION,
+  MATERIAL_PRESET_IDS,
   isFaceOutlineReference,
   isReferenceEntity,
   type AssemblyNode,
@@ -144,6 +148,8 @@ export {
   type BaseNode,
   type BasePlaneName,
   type BodyNode,
+  type BodyStyle,
+  type MaterialPresetId,
   type BooleanFeature,
   type BooleanOperation,
   type CameraProjection,
@@ -304,6 +310,7 @@ export {
   translatePlaneCommand,
 } from './commands/moveCommands';
 export { renameProjectCommand } from './commands/projectCommands';
+export { assignBodyMaterialCommand, clearBodyMaterialCommand } from './commands/materialCommands';
 export {
   addSketchLayerCommand,
   ensureSketchLayers,
@@ -493,3 +500,10 @@ export {
   updateCamOperationCommand,
   upsertCamToolCommand,
 } from './commands/camCommands';
+export {
+  DEFAULT_FEATURE_FLAGS,
+  isFeatureEnabled,
+  resetFeatureFlags,
+  setFeatureFlagOverride,
+  type FeatureFlagKey,
+} from './featureFlags';

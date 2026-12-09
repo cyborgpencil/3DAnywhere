@@ -1,5 +1,6 @@
 import { createElement, useCallback, useRef, useState, type ReactElement } from 'react';
 import {
+  isFeatureEnabled,
   setActiveSketchCommand,
   updateFeatureCommand,
   type Feature,
@@ -13,6 +14,7 @@ import type { ModelSelectionRef } from '@3da/render';
 import type { NumberPadKey } from '@3da/ui';
 import { defaultIsoCamera } from '../../../features/view-cube/src/index';
 import type { RevolveDraft } from '../../../features/revolve/src/index';
+import { resolveSelectedPartSketchId } from '../model/partSketchInput';
 import type { BodyMeshView, RebuildController } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
 import {
@@ -347,9 +349,15 @@ function resolveOpenDraft(
   feature?: RevolveFeature,
   options?: RevolveOpenOptions,
 ): RevolveDraft | null {
+  const selectedSketchId = resolveSelectedPartSketchId({
+    doc: deps.doc,
+    selectedSolids: deps.selectedSolids,
+    pickedSketchIds: deps.runtime.pickState.getSnapshot().pickedSketchIds,
+  });
   const targetSketch =
     feature?.sketchId ??
     options?.sketchId ??
+    selectedSketchId ??
     mod.findSketchForRevolve(deps.doc, deps.doc.activeSketchId);
   if (targetSketch === null) {
     deps.showToast('Draw a closed profile before Revolve', 'warn');
@@ -461,6 +469,7 @@ export function useRevolveSession(deps: RevolveSessionDeps) {
     const mod = getLoadedRevolveFeature();
     if (current === null || !mod) return;
     commitRevolveDraft(deps, mod, current, editingFeatureId, () => {
+      if (isFeatureEnabled('partSketchInputs')) deps.runtime.pickState.clearPicked();
       deps.rebuild.clearPreview();
       draftRef.current = null;
       setDraft(null);

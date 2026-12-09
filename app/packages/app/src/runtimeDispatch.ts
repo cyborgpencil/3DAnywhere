@@ -68,6 +68,7 @@ function applyViewIntent(
   store: DocumentStore,
   event: Extract<NormalizedIntent, { channel: 'view' }>['event'],
   canvasSize: CanvasSize,
+  zoomToCursor: boolean,
 ): void {
   cancelCameraAnimation();
   const cam = store.getCamera();
@@ -76,8 +77,11 @@ function applyViewIntent(
     return;
   }
   if (event.kind === 'zoom') {
+    const focal = zoomToCursor
+      ? event.center
+      : { x: canvasSize.width / 2, y: canvasSize.height / 2 };
     store.setCamera(
-      zoomCameraAtCursor(cam, event.scaleFactor, event.center, canvasSize, CANVAS_PX_PER_MM),
+      zoomCameraAtCursor(cam, event.scaleFactor, focal, canvasSize, CANVAS_PX_PER_MM),
     );
     return;
   }
@@ -91,6 +95,7 @@ export function createRuntimeDispatcher(deps: {
   readonly sketchSelection: SketchSelection;
   readonly projectToSketch: (pt: Point2D) => Vec2Mm;
   readonly getCanvasSize: () => CanvasSize;
+  readonly getZoomToCursor?: (() => boolean) | undefined;
   readonly tracker: {
     readonly recordToolEvent: (nextHover: Vec2Mm | null | undefined) => void;
     readonly recordViewEvent: () => void;
@@ -129,7 +134,12 @@ export function createRuntimeDispatcher(deps: {
       return true;
     }
     if (intent.channel === 'view') {
-      applyViewIntent(deps.store, intent.event, deps.getCanvasSize());
+      applyViewIntent(
+        deps.store,
+        intent.event,
+        deps.getCanvasSize(),
+        deps.getZoomToCursor?.() ?? true,
+      );
       deps.tracker.recordViewEvent();
       return true;
     }

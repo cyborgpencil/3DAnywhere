@@ -8,6 +8,7 @@ import {
   type ProjectWorkspace,
   type WorkspaceJson,
   type WorkspaceMeasurement,
+  type WorkspaceNavigation,
   type WorkspaceSketchTool,
   type WorkspaceToolPanel,
 } from '@3da/core';
@@ -35,6 +36,8 @@ export type WorkspaceCaptureInput = {
   readonly ghostedIds: Iterable<NodeId>;
   /** Saved 2-point measurements (Part-mode Measure card list). */
   readonly measurements?: readonly WorkspaceMeasurement[] | undefined;
+  /** Navigation preset & mouse/touch options (`spb2-13`). */
+  readonly navigation?: WorkspaceNavigation | undefined;
 };
 
 function captureSketchTool(input: WorkspaceCaptureInput): WorkspaceSketchTool | null {
@@ -82,6 +85,7 @@ export function captureWorkspace(input: WorkspaceCaptureInput): ProjectWorkspace
     ...(input.measurements && input.measurements.length > 0
       ? { measurements: input.measurements }
       : {}),
+    ...(input.navigation ? { navigation: input.navigation } : {}),
   };
 }
 

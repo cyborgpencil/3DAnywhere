@@ -54,6 +54,7 @@ function hitToRef(hit: ModelSelectionRef): ModelSelectionRef {
   return {
     kind: hit.kind,
     handleId: hit.handleId,
+    sketchId: hit.sketchId,
     faceId: hit.faceId,
     edgeId: hit.edgeId,
     vertexId: hit.vertexId,
@@ -63,7 +64,7 @@ function hitToRef(hit: ModelSelectionRef): ModelSelectionRef {
 
 function refKey(ref: ModelSelectionRef | null): string {
   return ref
-    ? `${ref.kind}:${ref.handleId}:${String(ref.faceId)}:${String(ref.edgeId)}:${String(ref.vertexId)}`
+    ? `${ref.kind}:${ref.handleId}:${String(ref.sketchId)}:${String(ref.faceId)}:${String(ref.edgeId)}:${String(ref.vertexId)}`
     : '';
 }
 

@@ -37,6 +37,7 @@ export type HoleDraft = {
   readonly referencePicking?: boolean | undefined;
   readonly referenceOffsetMm?: number | undefined;
   readonly referenceOffsetYMm?: number | undefined;
+  readonly consumedSketchId?: NodeId | null | undefined;
 };
 
 export type HoleFieldKey =

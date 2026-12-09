@@ -155,6 +155,8 @@ function renderOpenMenuPanel(props: SketchScreenPanelsProps): ReactElement | nul
         projectName={props.projectName}
         menuTransparency={props.menuTransparency}
         onChangeMenuTransparency={props.onChangeMenuTransparency}
+        navigationPrefs={props.navigationPrefs}
+        onChangeNavigationPrefs={props.onChangeNavigationPrefs}
         onClose={props.onCloseFeaturesPanel}
       />
     );

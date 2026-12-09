@@ -107,7 +107,10 @@ describe('workspace section storage (schema 2)', () => {
     const stored = JSON.parse((await files.readText(path)) ?? '{}') as StoredProjectFile;
     await files.writeText(
       path,
-      JSON.stringify({ ...stored, document: { ...doc, schemaVersion: 9 } }),
+      JSON.stringify({
+        ...stored,
+        document: { ...doc, schemaVersion: CURRENT_SCHEMA_VERSION + 1 },
+      }),
     );
     const store = createDocumentStore(createDocument({ name: 'Blank' }));
     const launch = createLaunchController({ store, storage });
@@ -197,5 +200,22 @@ describe('workspace section storage (schema 2)', () => {
     expect(snaps).toHaveLength(10);
     expect(snaps[9]?.reason).toBe('pre-migration');
     launch.dispose();
+  });
+
+  it('persists and parses workspace navigation preset options cleanly', async () => {
+    const files = createMemoryFileBackend();
+    const storage = createMemoryProjectStorage({ files });
+    const doc = createDocument({ name: 'NavWS' });
+    await storage.saveProject(doc);
+    const ws = {
+      ...PART,
+      navigation: {
+        preset: 'blender' as const,
+        emulateThreeButtonMouse: true,
+        zoomToCursor: false,
+      },
+    };
+    await storage.writeWorkspace(doc.id, ws);
+    expect(await storage.readWorkspace(doc.id)).toEqual(ws);
   });
 });

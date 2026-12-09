@@ -8,6 +8,7 @@ import {
   findBodyForFeature,
   findBreakLinkTargets,
   getSketchNode,
+  isFeatureEnabled,
   setNodeVisibilityCommand,
   type AppActionId,
   type DocumentStore,
@@ -280,6 +281,17 @@ export function hideDesktopSelection(ctx: DesktopEditContext): boolean {
     return true;
   }
   let changed = false;
+  if (isFeatureEnabled('partSketchInputs')) {
+    const toggledSketches = new Set<string>();
+    for (const ref of ctx.selectedSolids) {
+      if (ref.kind !== 'sketch' || !ref.sketchId || toggledSketches.has(ref.sketchId)) continue;
+      const sketchNode = doc.nodes[ref.sketchId];
+      if (sketchNode?.kind !== 'sketch') continue;
+      toggledSketches.add(sketchNode.id);
+      ctx.runtime.store.dispatch(setNodeVisibilityCommand(sketchNode.id, !sketchNode.visible));
+      changed = true;
+    }
+  }
   for (const featureId of selectedFeatureIds(ctx.solids, ctx.selectedSolids)) {
     const body = findBodyForFeature(ctx.runtime.store.getDocument(), featureId);
     if (!body) continue;

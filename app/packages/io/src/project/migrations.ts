@@ -20,6 +20,7 @@ const MIGRATIONS: Readonly<Record<number, Migration>> = {
   5: (document) => ({ ...document, schemaVersion: 6 }),
   6: (document) => ({ ...document, schemaVersion: 7 }),
   7: (document) => ({ ...document, schemaVersion: 8 }),
+  8: (document) => ({ ...document, schemaVersion: 9 }),
 };
 
 /** True when a stored or opened document is older than this app's schema. */
