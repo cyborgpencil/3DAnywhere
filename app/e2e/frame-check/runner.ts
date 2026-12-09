@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { env } from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { Browser, Page } from '@playwright/test';
 import {
@@ -9,7 +10,7 @@ import {
   encodePng,
   formatFrameCheckReport,
 } from '../../tools/frameCheckDiff.ts';
-import { createHarnessClient } from '../drivers/index.ts';
+import { createHarnessClient, gotoApp } from '../drivers/index.ts';
 import { createMouseDriver } from '../drivers/mouse.ts';
 import type { FrameScenarioEntry } from './registry.ts';
 
@@ -65,6 +66,18 @@ async function captureHtmlFrame(browser: Browser, htmlPath: string): Promise<Uin
   }
 }
 
+/** Resolves the frame-check entry URL while preserving query params (e.g. `?3da-test=1`). */
+export function resolveFrameCheckTargetUrl(baseUrl: string): string {
+  const parsed = new URL(baseUrl);
+  if (!parsed.search && env.PLAYWRIGHT_LIVE_URL) {
+    const live = new URL(env.PLAYWRIGHT_LIVE_URL);
+    if (live.origin === parsed.origin && live.search) {
+      return `${parsed.origin}${live.pathname || '/'}${live.search}`;
+    }
+  }
+  return parsed.href;
+}
+
 /** Captures the design HTML and built app side-by-side for one frame and writes the report. */
 export async function runFrameCheckEntry(opts: FrameCheckRunOptions): Promise<FrameCheckOutput> {
   const htmlPath = path.resolve(opts.designRoot, opts.entry.htmlRelPath);
@@ -75,11 +88,14 @@ export async function runFrameCheckEntry(opts: FrameCheckRunOptions): Promise<Fr
   mkdirSync(opts.outDir, { recursive: true });
   const framePng = await captureHtmlFrame(opts.browser, htmlPath);
 
-  const builtContext = await opts.browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const builtContext = await opts.browser.newContext({
+    viewport: { width: 1280, height: 720 },
+    baseURL: opts.baseUrl,
+  });
   let builtPng: Uint8Array;
   try {
     const builtPage = await builtContext.newPage();
-    await builtPage.goto(opts.baseUrl);
+    await gotoApp(builtPage, resolveFrameCheckTargetUrl(opts.baseUrl));
     const harness = createHarnessClient(builtPage);
     const driver = createMouseDriver(builtPage);
     try {

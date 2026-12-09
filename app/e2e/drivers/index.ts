@@ -35,8 +35,8 @@ export function resolveAppEntryPath(): string {
 }
 
 /** Navigates to the app entry URL and waits for the lazy test harness to mount. */
-export async function gotoApp(page: Page): Promise<void> {
-  await page.goto(resolveAppEntryPath());
+export async function gotoApp(page: Page, url?: string): Promise<void> {
+  await page.goto(url ?? resolveAppEntryPath());
   await page.getByTestId('test-harness-state').waitFor({ state: 'attached', timeout: 30_000 });
 }
 

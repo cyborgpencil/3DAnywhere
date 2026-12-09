@@ -7,7 +7,12 @@ import { defineConfig } from '@playwright/test';
 // The inner screen: 2256 x 2504 px = 752 x 835 dp at 3x. Layout viewport in CSS px.
 const INNER_SCREEN = { width: 752, height: 835 } as const;
 const liveUrl = env.PLAYWRIGHT_LIVE_URL;
-const liveOrigin = liveUrl ? new URL(liveUrl).origin : undefined;
+const liveBaseUrl = liveUrl
+  ? (() => {
+      const parsed = new URL(liveUrl);
+      return `${parsed.origin}${parsed.pathname}${parsed.search}`;
+    })()
+  : undefined;
 
 export default defineConfig({
   testDir: './e2e',
@@ -22,12 +27,12 @@ export default defineConfig({
     ? [['list'], ['github'], ['html', { open: 'never' }]]
     : [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: liveOrigin ?? 'http://127.0.0.1:4173',
+    baseURL: liveBaseUrl ?? 'http://127.0.0.1:4173',
     // Kept for every failed attempt, including a first attempt that passes on the CI retry.
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  ...(liveOrigin
+  ...(liveBaseUrl
     ? {}
     : {
         webServer: {
