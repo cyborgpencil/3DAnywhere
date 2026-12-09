@@ -375,7 +375,7 @@ New project / open â†’ CAM Mode (Alt+6)
 | Long-press for context menu (duplicate, hide, move up/down), drag to reorder | MUST |
 | Pen and touch pick of faces and edges for ops | MUST |
 | Desktop layout like Makera (Stock, Functions tree, properties) using existing panel patterns | MUST |
-| Mockups first for every screen, drawn by agy in the handoff folder | MUST (process rule) |
+| Mockups first for every screen | MUST |
 
 ### 7.13 Offline and performance
 
@@ -415,8 +415,8 @@ New project / open â†’ CAM Mode (Alt+6)
                                                        Web Serial send / Wi-Fi bridge
 ```
 
-- **Rules kept:** CAM edits never trigger OCCT rebuilds (CAM-G1); heavy work is in workers; derived data is not in the project file; every PR updates the live docs (AGENTS.md, DESIGN.md, `design/cam-mode`, mockups).
-- **Additive kernel read API:** `getFaceLoops`, `getEdgeWires`, `getCylinderFaces` (for holes). Not a rewrite. If agy finds it must change existing feature code, it stops and asks (rewrite-scope rule).
+- **Rules kept:** CAM edits never trigger OCCT rebuilds (CAM-G1); heavy work is in workers; derived data is not in the project file; every change updates the live docs (AGENTS.md, DESIGN.md, `design/cam-mode`, mockups).
+- **Additive kernel read API:** `getFaceLoops`, `getEdgeWires`, `getCylinderFaces` (for holes). Not a rewrite. Changes that would modify existing feature code stop for review (rewrite-scope rule).
 - **SVG outputs convergence:** one engine, two front doors. SVG mode keeps `Export for machine`, calling the same 2.5D engine; no behaviour change for existing users.
 - **`CamComputeEngine` interface (ADR 0003)** stays the seam where a WASM engine (OpenCAMLib or our own) could drop in.
 
@@ -424,9 +424,9 @@ New project / open â†’ CAM Mode (Alt+6)
 
 ## 9. Suggested chunk breakdown: topic batches (reconciled with Engineer Bot's v1 / v2 / v3)
 
-Topic-batch loop: one worktree, branch and PR per topic; up to 3 streams plus the Keeper; PRs land one at a time; mockups first in every batch; ship partial behind flags.
+Mockups come first for each topic batch; partial implementations ship behind feature flags.
 
-| Release | Wave | Topic batch (one PR) | Contents | EB order |
+| Release | Wave | Topic batch | Contents | EB order |
 |---|---|---|---|---|
 | **v1** | 0 | **CAM-POST-SAFETY** | Fix: expand drill cycles, strip `G28.1`, mm only, RPM clamp 13,000, `;@MKR` headers, golden tests. Small, front of queue | v1 post |
 | v1 | 0 | **CAM-ENGINE-IR** | Arc-aware toolpath IR, `CamComputeEngine` contract, linking (retract tiers, stay-down links), schema bump 8 â†’ 9 (setups, materials, holders) | v1 base |
@@ -450,7 +450,7 @@ Differences from Engineer Bot's order, and why:
 - **UI-TOUCH added** as its own v1 topic: the inner screen is a primary target and EB's list is engine-only.
 - **3D surfacing stays in v2**, not v3, because the owner asked for it in scope; waterline, scallop and pencil follow in v3 as EB suggests.
 
-Rough sizing (agy hours, guesses): POST-SAFETY 2; IR 4â€“5; SETUP 5; TOOLS 4; 25D-A 7; 25D-B 7; POST-EXPORT 5; UI-TOUCH 7; SIM 8; 3D-A 9; 25D-C 7.
+Rough sizing (hours, guesses): POST-SAFETY 2; IR 4â€“5; SETUP 5; TOOLS 4; 25D-A 7; 25D-B 7; POST-EXPORT 5; UI-TOUCH 7; SIM 8; 3D-A 9; 25D-C 7.
 
 ---
 
@@ -463,9 +463,9 @@ Rough sizing (agy hours, guesses): POST-SAFETY 2; IR 4â€“5; SETUP 5; TOOLS 
 | **Large meshes** (>500k triangles) exhaust memory on the phone | Decimate prompt, Z-map cell size auto-coarsening, typed-array transfers, cancel |
 | **Z-map vs true solid** for sim accuracy | Z-map for 3-axis (fast, good enough); dexel later for 4th axis |
 | **Browser cannot do Wi-Fi** | Offline export first; Web Serial; Wi-Fi bridge is optional |
-| **Bundle budget** (900,000 B gz JS) | CAM stays lazy; track size per PR; avoid new WASM unless measured |
+| **Bundle budget** (900,000 B gz JS) | CAM stays lazy; track bundle size on each change; avoid new WASM unless measured |
 | **Carvera dialect drift** (community firmware 2.3 RC, Air features moving) | Version the post (`posts/carvera-air@1`), keep golden files, link firmware version in header comment |
-| **Licensing mistakes** (copying GPL code) | STUDY-only list in AGENTS.md; PR template checks; no code copied from Makera, Fusion posts or Carvera repos |
+| **Licensing mistakes** (copying GPL code) | STUDY-only list; licence check in CI; no code copied from Makera, Fusion posts or Carvera repos |
 | **Kernel read API grows into a rewrite** | Additive only; if not, stop and ask (rewrite-scope rule) |
 | **Two CAM paths (SVG and CAM Mode) diverge** | Converge in CAM-25D-B |
 

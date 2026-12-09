@@ -1,7 +1,7 @@
 # ADR 0001: No `.cadmvp` Import
 
 - **Status:** Accepted (2026-12-07, owner)
-- **Deciders:** Owner & Docs Keeper
+- **Deciders:** Project owner
 - **Closes:** `ARCHITECTURE.md` §18 item 7
 
 ## Context

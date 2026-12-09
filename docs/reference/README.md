@@ -4,10 +4,8 @@ Technical reference documents for 3DAnywhere. Before researching, planning, or d
 
 | Topic | Summary | File |
 | --- | --- | --- |
-| Helpers & subagents | Scoped Flash helper architecture, hard limits, and gotchas | [agy-helpers/README.md](agy-helpers/README.md) |
 | CAM Mode | CAM Mode requirements, architecture, kernel/post rules, and license notes | [cam-mode/README.md](cam-mode/README.md) |
 | Carvera Air machine & fixtures | Published and measured dimensions for Carvera Air, fixtures, and probes | [carvera-air/README.md](carvera-air/README.md) |
-| Dev loop & CI | Parallel chunk branches, PR line, lean Ship Loop, retry handling, and budgets | [dev-loop-and-ci/README.md](dev-loop-and-ci/README.md) |
 | Engine readiness | Geometry, CAM, Automation, and Motion readiness and rewrite-scope seams | [engine-readiness/README.md](engine-readiness/README.md) |
 | Hosting | Static PWA hosting decision, isolation headers, and bundle transfer guardrails | [hosting/README.md](hosting/README.md) |
 | Part Bridge tool | Straight two-node Bridge v1 design and planned same-body / Support update | [part-bridge-tool/README.md](part-bridge-tool/README.md) |

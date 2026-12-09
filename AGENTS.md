@@ -1,21 +1,21 @@
 ---
-description: Rules, scope, build order, desktop/performance/privacy standards, and lean Ship Loop rules for 3DAnywhere.
+description: App rules, scope, build order, desktop, performance, and privacy standards for 3DAnywhere.
 ---
 
 # AGENTS.md - 3DAnywhere
 
-Last updated: 2026-12-08
+Last updated: 2026-12-09
 
-Rules for any agent on 3DAnywhere, written to keep you on task and on the design. Rules and decisions live here. The specs stay in their own files (table below). When a rule changes, replace the old line; do not add a second one. Keep this file under 24,000 bytes (Antigravity truncates larger rule files and combines every `AGENTS.md` it finds; `app/AGENTS.md` is only a pointer).
+Rules for 3DAnywhere, written to keep changes on task and on the design. App rules and decisions live here. The specs stay in their own files (table below). When a rule changes, replace the old line; do not add a second one. Keep this file under 24,000 bytes (Antigravity truncates larger rule files and combines every `AGENTS.md` it finds; `app/AGENTS.md` is only a pointer). The maintainers' dev process is kept outside this repo.
 
-Local machine names, paths and accounts live in `AGENTS.local.md` (git-ignored). Read it if present. Never copy it into a commit or PR.
+Local machine details live in `AGENTS.local.md` (git-ignored). Read it if present. Never copy it into a commit or public file.
 
 @design/README.md
 @TESTING.md
 
 ## 0. Read before you start
 
-**Rule: before coding, read the docs in this table that match your task, and name them in the PR ("Docs read:" line).** If a doc contradicts this file, this file wins for rules and decisions; fix the other doc in the same PR.
+**Rule: before coding, read the docs in this table that match your task.** If a doc contradicts this file, this file wins for rules and decisions; fix the other doc in the same change.
 
 | Doc                                 | Read it when                                                                                                          |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -23,12 +23,8 @@ Local machine names, paths and accounts live in `AGENTS.local.md` (git-ignored).
 | `design/README.md`                  | before building any screen: find its frame, its status and the "Frames to redraw" list                                |
 | `ARCHITECTURE.md`                   | any code change (layers §4, boundaries §9, budgets §16, open questions and decided guesses §18, performance plan §19) |
 | `TESTING.md` and `TEST-COVERAGE.md` | before writing or removing a test (policy; the list and the only place test counts are stated)                        |
-| `DEV-WORKFLOW.md`                   | branches, PRs, CI, landing, agents and tools                                                                          |
 
-**Rule: owner instructions and live documents (owner, 2026-12-04).**
-
-- **Permanent only on the keywords.** An owner instruction becomes a permanent rule (written into this file, another doc or agent memory) only when the owner says "update your instructions", "update markdown", "update agents" or similar. Any other instruction is temporary: a newer temporary instruction replaces older temporary ones, but never a permanent rule.
-- **Live documents.** This file, the design docs (`design/DESIGN.md`, the `design/README.md` frame registry, the feature folder READMEs) and the mockups always match what is built. Every PR that changes behaviour or status updates them and regenerates or redraws the affected mockups in the same PR; stale wording, old statuses and superseded frames are removed, not kept or versioned.
+- **Live documents:** this file, the design docs (`design/DESIGN.md`, the `design/README.md` frame registry, the feature folder READMEs) and the mockups always match what is built. Every change that alters behaviour or status updates them and regenerates or redraws the affected mockups in the same change; stale wording, old statuses and superseded frames are removed, not kept or versioned.
 - **Reference first:** before researching or designing a specialized topic, search `docs/reference/` and reuse what is there; add new research under `docs/reference/<topic>/`.
 
 ## 1. Project and scope
@@ -36,7 +32,6 @@ Local machine names, paths and accounts live in `AGENTS.local.md` (git-ignored).
 - **3DAnywhere** is an offline-first, open-source (MIT) 3D CAD web app: TypeScript PWA in Chrome, React UI, Three.js render, OpenCascade WASM kernel in a Web Worker behind a kernel adapter, planegcs solver behind a solver adapter, Vite, Vitest, Playwright. **One app that adapts by screen size.** Details: `ARCHITECTURE.md`.
 - **Process: desktop and inner screen** (desktop first since 2026-12-01; phone work back in scope 2026-12-05). Desktop frames are **1280 × 720**; inner-screen frames are **752 × 835 CSS px at 3x** (`design/inner-screen`), one frame per decision. Proof is tests plus `desktop-mouse` screenshots at 1280 × 720, and for inner-screen changes `inner-screen-touch` screenshots at 752 × 835 beside the frame. Inner-screen rules apply only below 1000 px wide or on a coarse pointer, so inner-screen work never changes the desktop layout. Say "inner screen", never "portrait".
 - **Layout today:** main UI v2, **side rails only, no top bar**: `LeftRail` (`MODE_REGISTRY` built modes `Sketch`/`Part`/`Materials`/`CAM`; Sketch `Node` first + `New sketch` 6 planes; Part `Hole` Reference+Offset, `Bridge`, selectable sketches, auto X-ray, no `No bodies`; `Materials` presets+hex, Schema 9/10, Outliner dots, 3MF color; CAM lit Carvera Air shapes), `RightRail` (`Select` hold `Click`/`Box`/`Circle`/`Lasso`/`Paint`, `Shift` add/`Ctrl` sub, `Array`, `Measure` 2-pt+saved list, Sketch dbl-click connected/fill), status pill, bottom tabs, view cube+fan, right slider, `Settings` (`Navigation` `Default`/`Blender`), `Features` & `Outliner`, Sketch `OK`→`Select`, Move gizmo, grid ON (`design/DESIGN.md` §§4, 10, 12, 13, 15).
-- **Who builds & scoped helpers:** the project agent builds in a git worktree (never the main checkout); cloud agents run only when the owner asks (`DEV-WORKFLOW.md` §1). The build agent may delegate mockup PNG rendering (and later docs sync, checks, and tracking) to scoped helper agents whose definitions live in private user config, never in the repo; helpers never push, create PRs, land, deploy, edit rewrite-scope files, or start swarm/team modes, and the parent stays accountable for comparisons, PRs, and landing.
 - **Out of scope:** cloud accounts and sync, cover screen, other devices, telemetry or remote diagnostics, runtime third-party plugins (CSP blocks them), `.cadmvp` import.
 - **In scope, later (owner, 2026-12-02):** **motion** (animation, kinematics, joints, mates): the motion design folder `design/motion` is approved (owner, 2026-12-03), so motion is built in queue order (§2 step 8); until joints land, Assembly stays an organizing container. **CAM** is a later phase, after editing and the motion groundwork (§2).
 - **Languages (owner, 2026-12-02):** TypeScript for the app, UI and rendering. Heavy compute (CAM, material-removal simulation, solver, picking) is C++ compiled to WASM, reusing existing C++ libraries. Never hand-written assembly (WASM SIMD covers it). Rust only if the owner asks later. Details: `ARCHITECTURE.md` §19.
@@ -57,13 +52,13 @@ Local machine names, paths and accounts live in `AGENTS.local.md` (git-ignored).
 
 **Bundle caps:** **512,000 B gzipped initial-load JS** and **900,000 B total precached JS** (owner-approved 2026-12-03; `ARCHITECTURE.md` §16, `TESTING.md` §7). `spike.html` and the lazy `?3da-test=1` `testHarness` chunk are excluded from Workbox precache (normal visitors never fetch the test hook); `FakeKernel` stays out of production builds. Each feature module ships as its own lazy chunk (`npm run budget`); exceeding a cap stops (§6).
 
-## 3. Design gate and mockup rule (enforced by the PR template line)
+## 3. Design gate and mockup rule
 
-- **No feature code without an approved design folder** `design/<name>/` (frames at 1280 × 720, or 752 × 835 for inner-screen layout, a note, and every guess stated). The project agent approves its own design and behaviour guesses and records them as RESOLVED (owner, 2026-12-04); an approved folder is built (§2). Code folders mirror design folders: `app/packages/features/<name>/`.
-- **Every PR names its desktop frame(s)** from `design/README.md`, or states "guess:" and lists that guess as an open question in `design/DESIGN.md` §15 **before** code. The PR template has the line; there is no CI check, so the reviewer agent checks it.
-- **Render only needed frames.** HTML + Python generators (`design/<name>/mockups/`) render via `design/mockup-kit/` (`1280 × 720` `2x` headless Chromium) into a per-chunk handoff folder outside the repo, with a `CHECKPOINT-mockups-<chunk>.md` written before app code (repeated in `DONE`); reviewers only copy/send PNGs. Stale frames go under "Frames to redraw" in `design/README.md` until redrawn.
-- **Compare side by side:** screenshot the built screen at 1280 × 720 next to the cited frame before opening the PR; fix deviations or log dated guesses.
-- **Confirm exception:** when the owner asks to confirm mockups, hold only that feature's build until he confirms; everything else stays self-approved.
+- **No feature code without an approved design folder** `design/<name>/` (frames at 1280 × 720, or 752 × 835 for inner-screen layout, a note, and every guess stated). Approved design and behaviour guesses are recorded as RESOLVED (owner, 2026-12-04); an approved folder is built (§2). Code folders mirror design folders: `app/packages/features/<name>/`.
+- **Every UI change names its desktop frame(s)** from `design/README.md`, or states "guess:" and lists that guess as an open question in `design/DESIGN.md` §15 **before** code.
+- **Render only needed frames.** HTML + Python generators (`design/<name>/mockups/`) render via `design/mockup-kit/` (`1280 × 720` headless Chromium); PNGs stay git-ignored. Stale frames go under "Frames to redraw" in `design/README.md` until redrawn.
+- **Compare side by side:** screenshot the built screen at 1280 × 720 next to the cited frame before pushing; fix deviations or log dated guesses.
+- **Confirm exception:** when the owner asks to confirm mockups, hold only that feature's build until confirmed.
 - When a design leaves desktop behaviour open, follow desktop conventions and record the choice as a guess (`design/DESIGN.md` §15). Do not wait for an answer.
 - Check `ARCHITECTURE.md` §18 and `design/DESIGN.md` §15 open questions before coding. If one affects the task, decide it and record it as RESOLVED; do not wait.
 
@@ -88,7 +83,7 @@ The app must stay fast with large models, animation and CAM. Performance is a re
 - **No per-triangle JavaScript on the main thread:** picking uses a BVH, highlighting uses an attribute or uniform, not repainted colours.
 - **Heavy features are lazy chunks**, one per feature module; the core stays eager. Heavy WASM is a separate, swappable file. **Everything, CAM included, is precached at install**; CAM is not an on-demand download.
 - **Targets:** desktop 60 fps at 100k triangles (p95 frame 16.7 ms). Inner-screen figures are guesses until a real-device run. Budgets run in CI and are only ratcheted down.
-- **A PR that touches render, picking, kernel, solver or the document data model states the measured effect** (harness numbers before and after) or says "no hot-path change".
+- **A change that touches render, picking, kernel, solver or the document data model states the measured effect** (harness numbers before and after) or says "no hot-path change".
 - **Keep cross-origin isolation** (`crossOriginIsolated` stays true, also after an offline reload) and add no dependency that breaks offline use.
 
 ## 5. Decided design answers (owner; full list in `design/DESIGN.md` §15)
@@ -100,16 +95,11 @@ The app must stay fast with large models, animation and CAM. Performance is a re
 - **One Move, two entry points** (`G` or the rail button): solids selected in Part mode open the 3D gizmo; anything else opens the Move card.
 - **Single source of truth:** one live document per topic, no backup or copy files.
 
-## 6. Landing, privacy and PRs
+## 6. Privacy, tests and stop rules
 
-- **Branches:** `feat/<design-folder>-<topic>`, `fix/`, `chore/`, `docs/`, `test/`. One topic per branch, one commit per PR on `main`. Commit subject: short, imperative, conventional prefix. No task or ticket ids in commits, PRs or docs.
-- **Landing method (never GitHub's merge button, never `gh pr merge`):** one commit with the GitHub no-reply author and committer (squash a branch with `git commit-tree`), fast-forward `main`, privacy scan, normal `git push origin main` (never forced), then delete the branch. Details: `DEV-WORKFLOW.md` §5.
-- **Lean Dev Loop & Ship Loop (`DEV-WORKFLOW.md`, `docs/reference/dev-loop-and-ci/README.md`):** **Phase 1** uses a two-phase minimal gate (frame check + boot-and-render smoke + changed-file tests, one CI run per PR, docs-only skips build CI) across parallel chunk/topic batches; PRs advance **one at a time** (non-mergeable returns to its branch; no standalone deploys). Live Stage 2 runs one smoke per deploy (`LAST GOOD`) with background full/perf runs; **ship partial over perfect**, roll back only if the live site is broken; budgets rise only from measurement.
-- **Privacy (public repo):** the owner's personal information never goes anywhere public (GitHub repo, no-reply commits, PRs, issues, docs, guides, mockups, test data, live site): no name, email, phone, address, family details, machine/bot names, IPs, local paths, account ids, or quota/plan details. Scan commits, diffs, and PR text before pushing; never add co-author trailers.
-- **PR body:** what and why; **Docs read:**; design frame(s) or "guess:"; tests added or cut; desktop screenshots (1280 × 720) beside the frame; guesses and open questions touched; docs updated.
-- **Gates:** single PR CI run green (`checks`, `privacy`, `licenses`), bundle under the cap, desktop proof and frame check done. Docs-only PRs skip heavy `checks` steps via path gating. Branch protection stays off so the landing method (`DEV-WORKFLOW.md` §5) can fast-forward `main` directly. Live Stage 2 replaces any second CI run on `main`.
+- **Privacy (public repo):** the owner's personal information never goes anywhere public (GitHub repo, commits, issues, docs, guides, mockups, test data, live site): no name, email, phone, address, family details, machine names, IPs, local paths, account ids, or quota/plan details. Commits use the GitHub no-reply author and committer with no co-author trailers; scan commits and diffs with `app/tools/privacy-scan.ts` before pushing.
 - **Tests:** tests first; every tool has the test triple (`TESTING.md` §2). State test counts only in `TEST-COVERAGE.md`.
-- **Stop rules:** stop and record the blocker if CI is red, the privacy scan or licence check finds anything, or the bundle cap is exceeded. Never disable a lint rule to get past it.
+- **Stop rules:** stop and record the blocker if CI is red, the privacy scan or licence check finds anything, or a bundle cap is exceeded. Never disable a lint rule to get past it.
 
 ## 7. Folders and files
 
@@ -118,24 +108,22 @@ The app must stay fast with large models, animation and CAM. Performance is a re
 | `AGENTS.md`                      | This file: scope, order, rules, decisions, open questions.                                                           |
 | `AGENTS.local.md`                | Local-only machine details. Git-ignored.                                                                             |
 | `ARCHITECTURE.md`                | Code architecture, budgets (§16), open questions and decided guesses (§18), performance architecture and plan (§19). |
-| `DEV-WORKFLOW.md`                | Agents and models, quota check, branch and PR flow, landing, CI and deploy, build order.                             |
 | `TESTING.md`, `TEST-COVERAGE.md` | Test policy and CI gates; the hand-kept list of every test and its count.                                            |
 | `design/DESIGN.md`               | Design and UX spec: look, layout, desktop spec (§4), tools, planned screens, decided and open questions (§15).       |
 | `design/README.md`               | Feature folders, frame registry with status, frames to redraw, how to re-render.                                     |
 | `design/<feature>/mockups/`      | Frame sources (HTML plus generator). One folder per feature area; PNGs are git-ignored.                              |
 | `design/mockup-kit/`             | Shared render code (`render_v2.py`, `view_cube_kit.py`, `desktop_kit.py`).                                           |
 | `app/`                           | Code and configs (`packages/`, `e2e/`, `tools/`, `public/`).                                                         |
-| `.github/`                       | CI workflow and the PR template.                                                                                     |
+| `.github/`                       | CI workflow (`workflows/ci.yml`).                                                                                    |
 
-- Replaced repo docs and frames are deleted in the same change (git history keeps earlier versions); no backup or copy files in the repo. Local scratch goes to the git-ignored `_superseded/<YYYY-MM-DD>/` and is cleaned up by the project agent once its work has landed.
-- **No changelog file** (owner, 2026-12-05): history lives in `git log`, the PR descriptions and the 3DA Tracker. Remove outdated wording everywhere in the same change.
-- **Work tracking:** the private Notion database **"3DA Tracker"** is the only tracker (no GitHub Issues or Projects). Every PR updates its tracker row (advance or close it) as part of landing. The link lives only in the git-ignored `AGENTS.local.md`; never put tracker links or workspace details in the repo.
+- Replaced repo docs and frames are deleted in the same change (git history keeps earlier versions); no backup or copy files in the repo. Local scratch goes to the git-ignored `_superseded/<YYYY-MM-DD>/` and is cleaned up once its work has landed.
+- **No changelog file** (owner, 2026-12-05): history lives in `git log`. Remove outdated wording everywhere in the same change.
 
 ## 8. Open questions
 
-Only questions the owner alone can answer, and open technical items. Everything else in §§2 to 6 is decided; the project agent resolves its own design and behaviour guesses (`DEV-WORKFLOW.md` §2 item 1).
+Only questions the owner alone can answer, and open technical items. Everything else in §§2 to 6 is decided; design and behaviour guesses are resolved and recorded in the design docs.
 
-- **Open: which docs are kept.** The owner ticked both "put everything here" and "keep specs separate", and on 2026-12-04 said he believes only this file and the design docs are kept. Until he confirms, §0 and §7 stand: `ARCHITECTURE.md`, `DEV-WORKFLOW.md`, `TESTING.md` and `TEST-COVERAGE.md` stay as specs (`< 24,000` B here).
+- **Open: which docs are kept.** The owner ticked both "put everything here" and "keep specs separate", and on 2026-12-04 said he believes only this file and the design docs are kept. Until he confirms, §0 and §7 stand: `ARCHITECTURE.md`, `TESTING.md` and `TEST-COVERAGE.md` stay as specs (`< 24,000` B here).
 - **Open: inner-screen frame targets** (30 fps at 50k triangles, rebuild/pick/memory figures) and **C++ CAM library choices** (licence, size, offline cost) stay open; kernel worker lazy-start (`total precached` cap) and `three-mesh-bvh` picking are decided (`ARCHITECTURE.md` §18).
 - **Open: motion scope details** (joint and mate types, simulation depth) are decided in the motion design folder. An "available offline" indicator is out of scope unless needed.
 - **Open: Construct** means the `K` construction toggle today; a wider Construct (planes, axes) needs a design folder.
