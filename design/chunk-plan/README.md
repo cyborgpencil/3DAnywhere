@@ -94,7 +94,7 @@ Last updated: 2026-12-07
 - `C32` · `CH-CAD-DIRECT`: Direct Editing (`direct-edit-01/02`, Push/Pull, Move face/edge, broken-ref re-pick, Schema 15), size `L`, build agent.
 - `C33` · `CH-UI-ERRORS`: Errors, Recovery Modals & Local Diagnostics Share (`err-01..05`), size `M`, build agent.
 - `C34` · `CH-UI-SETTINGS`: Settings Storage & Diagnostics Panel + Update Prompt (`set-01..03`), size `S`, build agent.
-- `C35` · `CH-PERF-CI`: Enforcing Perf Harness in CI & Baseline Ratchet, size `S`, build agent.
+- `C35` · `CH-PERF-CI`: Enforcing Perf Harness Gating & Baseline Ratchet (Phase 2), size `S`, build agent.
 - `C36` · `CH-SPEED-SOLVER`: Sketch Solver Web Worker (harness-gated), size `M`, build agent.
 - `C37` · `CH-SPEED-GPU`: GPU WebGL2 Heightfield Simulation Worker (harness-gated), size `M`, build agent.
 
