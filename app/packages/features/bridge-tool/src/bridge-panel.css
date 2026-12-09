@@ -31,6 +31,38 @@
   font-weight: 600;
 }
 
+.bridge-status-pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 4px 0 8px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(46, 196, 198, 0.55);
+  background: rgba(46, 196, 198, 0.09);
+  color: #edf2f7;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.bridge-status-pill--pending {
+  border-color: var(--color-line);
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+}
+
+.bridge-status-pill__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  flex-shrink: 0;
+}
+
+.bridge-status-pill--pending .bridge-status-pill__dot {
+  background: var(--color-text-muted);
+}
+
 .bridge-warn {
   margin: 0 0 8px;
   padding: 6px 8px;
@@ -102,6 +134,24 @@
   font-size: 12px;
 }
 
+.bridge-breakaway-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  margin: 2px 0 4px;
+  font-size: 11.5px;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.bridge-support-tip {
+  margin: 0 0 6px;
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: var(--color-text-muted);
+}
+
 .bridge-readonly {
   font-size: 12px;
   color: var(--color-text-muted);
@@ -129,6 +179,82 @@
   cursor: not-allowed;
 }
 
+.bridge-intersect-modal {
+  position: absolute;
+  left: 50%;
+  top: 76px;
+  transform: translateX(-50%);
+  width: 286px;
+  z-index: 45;
+  border: 1px solid #ff8a3d;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+}
+
+.bridge-intersect-modal__title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ff9c59;
+  margin-bottom: 6px;
+}
+
+.bridge-intersect-modal__body {
+  margin: 0 0 10px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--color-text-muted);
+}
+
+.bridge-intersect-modal__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.bridge-intersect-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--color-line);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bridge-intersect-btn:hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+
+.bridge-intersect-btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.bridge-intersect-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.bridge-intersect-btn--cancel {
+  justify-content: center;
+  border-color: var(--color-accent);
+  background: var(--color-surface-2, #2f3439);
+}
+
+.bridge-intersect-btn__hint {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
 @media (max-width: 999px), (pointer: coarse) {
   .bridge-panel {
     position: fixed;
@@ -139,5 +265,14 @@
     max-height: min(62dvh, calc(100dvh - var(--shell-bottom-h, 52px) - 66px));
     overflow-y: auto;
     border-radius: 14px;
+  }
+
+  .bridge-intersect-modal {
+    position: fixed;
+    left: var(--popup-left, 68px);
+    top: auto;
+    bottom: calc(var(--shell-bottom-h, 52px) + 12px);
+    transform: none;
+    width: min(300px, calc(var(--shell-crease-left, 100%) - var(--popup-left, 68px) - 12px));
   }
 }

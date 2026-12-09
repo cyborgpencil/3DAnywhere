@@ -84,10 +84,30 @@ function validateCircMirrorDirect(raw: Record<string, unknown>): boolean {
   );
 }
 
+const VALID_BRIDGE_DIRS = new Set(['-z', '+z', '-x', '+x', '-y', '+y']);
+
 function validateBridgeFeature(raw: Record<string, unknown>): boolean {
   const validNode = (n: unknown): boolean =>
     isRec(n) && isNonEmptyStr(n.sketchId) && isNonEmptyStr(n.pointId);
-  if (!validNode(raw.nodeA) || !validNode(raw.nodeB)) return false;
+  const modeOk = raw.mode === undefined || raw.mode === 'two-nodes' || raw.mode === 'support';
+  if (!modeOk || !validNode(raw.nodeA)) return false;
+  const nodeBOk =
+    raw.mode === 'support' ? raw.nodeB === undefined || validNode(raw.nodeB) : validNode(raw.nodeB);
+  if (!nodeBOk) return false;
+  const dirOk =
+    raw.direction === undefined ||
+    (typeof raw.direction === 'string' && VALID_BRIDGE_DIRS.has(raw.direction));
+  const gapOk =
+    raw.breakawayGapMm === undefined ||
+    (typeof raw.breakawayGapMm === 'number' &&
+      Number.isFinite(raw.breakawayGapMm) &&
+      raw.breakawayGapMm >= 0 &&
+      raw.breakawayGapMm <= 50);
+  const contactOk =
+    raw.contactEnd === undefined ||
+    raw.contactEnd === 'none' ||
+    raw.contactEnd === 'taper' ||
+    raw.contactEnd === 'foot';
   const p = raw.profile;
   if (!isRec(p)) return false;
   const profileOk =
@@ -101,7 +121,7 @@ function validateBridgeFeature(raw: Record<string, unknown>): boolean {
   const targetsOk =
     raw.targetBodyIds === undefined ||
     (Array.isArray(raw.targetBodyIds) && raw.targetBodyIds.every(isNonEmptyStr));
-  return profileOk && opOk && rotOk && targetsOk;
+  return dirOk && gapOk && contactOk && profileOk && opOk && rotOk && targetsOk;
 }
 
 /** Validates Schema 7 solid/direct-edit timeline features (`Shell`, `Draft`, `Sweep`, `Loft`, `CircularPattern`, `MirrorBody`, `DirectEdit`) and Schema 10 `Bridge`. */

@@ -329,7 +329,7 @@ function main(): void {
   if (options.help) {
     console.log(
       'Usage: npm run gate [-- --full] [--base <git-ref>]\n' +
-        '  default: minimal Ship Loop gate (typecheck, lint, build+budget, privacy-scan, changed frames, smoke, changed tests)\n' +
+        '  default: minimal local gate (typecheck, lint, build+budget, privacy-scan, changed frames, smoke, changed tests)\n' +
         '  --full:  full gate (typecheck, lint, format:check, unit, build+budget, privacy-scan, license-check, audit, frame-check --all, test:e2e:phase1)',
     );
     return;

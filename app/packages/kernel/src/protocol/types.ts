@@ -226,6 +226,20 @@ export type RebuildRequest = {
   readonly rollback?: RollbackTarget | undefined;
 };
 
+export type BridgeRayHitInfo = {
+  readonly pointMm: Vec3Mm;
+  readonly normal: Vec3;
+  readonly distanceMm: number;
+  readonly targetBodyId: NodeId | null;
+};
+
+export type BridgeSelfIntersectionInfo = {
+  readonly startMm: Vec3Mm;
+  readonly endMm: Vec3Mm;
+  readonly lengthMm: number;
+  readonly bodyId: NodeId | null;
+};
+
 export type FeatureRebuildReport = {
   readonly featureId: NodeId;
   readonly status: FeatureStatus;
@@ -235,6 +249,8 @@ export type FeatureRebuildReport = {
   readonly volumeMm3: number | null;
   readonly message?: string | undefined;
   readonly taggedFaces?: readonly KernelTaggedFace[] | undefined;
+  readonly bridgeHit?: BridgeRayHitInfo | undefined;
+  readonly bridgeSelfIntersection?: BridgeSelfIntersectionInfo | undefined;
 };
 
 export type RebuildResult = {

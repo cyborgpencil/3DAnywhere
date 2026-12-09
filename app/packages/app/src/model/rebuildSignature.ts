@@ -72,14 +72,31 @@ function extraSolidSignature(feature: ModifierFeature) {
     return { id, kind, suppressed, mode, bodyId, face, distanceMm, deltaMm: deltaMm ?? null };
   }
   if (feature.kind === 'bridge') {
-    const { id, kind, suppressed, nodeA, nodeB, profile, rotationDeg, operation, targetBodyIds } =
-      feature;
+    const {
+      id,
+      kind,
+      suppressed,
+      mode,
+      nodeA,
+      nodeB,
+      direction,
+      breakawayGapMm,
+      contactEnd,
+      profile,
+      rotationDeg,
+      operation,
+      targetBodyIds,
+    } = feature;
     return {
       id,
       kind,
       suppressed,
+      mode: mode ?? 'two-nodes',
       nodeA,
-      nodeB,
+      nodeB: nodeB ?? null,
+      direction: direction ?? null,
+      breakawayGapMm: breakawayGapMm ?? 0,
+      contactEnd: contactEnd ?? 'none',
       profile,
       rotationDeg,
       operation,

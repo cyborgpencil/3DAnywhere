@@ -200,6 +200,50 @@ describe('project file schema versions (golden per version)', () => {
       expect(() =>
         unpackProjectArchive(zipSync({ 'project.json': strToU8(JSON.stringify(manifest)) })),
       ).toThrow(/invalid bridge feature/i);
+
+      // Additive Support-mode Bridge fields round-trip on Schema 10 without a schema bump.
+      const supportBridge = {
+        id: 'b-sup',
+        kind: 'bridge' as const,
+        name: 'Bridge 2',
+        suppressed: false,
+        mode: 'support' as const,
+        nodeA: { sketchId: 'sk1', pointId: 'pt1' },
+        direction: '-z' as const,
+        breakawayGapMm: 0.2,
+        contactEnd: 'taper' as const,
+        profile: { kind: 'rect' as const, widthMm: 10, thicknessMm: 6 },
+        rotationDeg: 0,
+        operation: 'new-body' as const,
+      };
+      const supportDoc = {
+        ...base,
+        nodes: { ...base.nodes, [cmp.id]: { ...cmp, features: [supportBridge] } },
+      };
+      const roundTrip = unpackProjectArchive(packProjectArchive({ document: supportDoc }));
+      const rtComp = roundTrip.document.nodes[roundTrip.document.activeComponentId];
+      expect(rtComp?.kind).toBe('component');
+      if (rtComp?.kind === 'component') {
+        expect(rtComp.features[0]).toMatchObject(supportBridge);
+      }
+
+      for (const badPatch of [
+        { breakawayGapMm: -0.2 },
+        { direction: 'diagonal' },
+        { contactEnd: 'flange' },
+      ]) {
+        const badSupportDoc = {
+          ...base,
+          nodes: {
+            ...base.nodes,
+            [cmp.id]: { ...cmp, features: [{ ...supportBridge, ...badPatch }] },
+          },
+        };
+        const badManifest = { format: '3da', schemaVersion: 10, document: badSupportDoc };
+        expect(() =>
+          unpackProjectArchive(zipSync({ 'project.json': strToU8(JSON.stringify(badManifest)) })),
+        ).toThrow(/invalid bridge feature/i);
+      }
     }
   });
 

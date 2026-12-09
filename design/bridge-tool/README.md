@@ -1,13 +1,13 @@
 # design/bridge-tool
 
-**Bridge tool** (11 desktop frames at `1280 × 720`, 1 inner-screen frame at `752 × 835` @ 3x). Design folder for the Bridge tool change request (straight solid between two picked sketch points, parametric follow, `New body` or `Join both bodies`, `Flush` ends in v1; plus planned same-body auto-Join and Support mode).
+**Bridge tool** (v1: 7 desktop frames `bridge-01..06,08` + 1 inner-screen frame `bridge-07`; same-body & Support mode behind `bridgeSupport: true`: 4 desktop frames `bridge-09..12` + 1 inner-screen frame `bridge-13`, all at `1280 × 720` except `bridge-07` and `bridge-13` at `752 × 835` @ 3x). Design folder for the Bridge tool (straight solid between two picked sketch points, same-body auto-Join, single-node raycast Support mode with `None`/`Taper`/`Foot` and optional breakaway gap, self-intersection guard, parametric follow, `New body` or `Join`).
 
 Frames live in `design/bridge-tool/mockups/`; source `mockups/bridge_tool_v2.py` (reuses `design/sketch-part-batch2/mockups/spb2_kit.py` and `design/mockup-kit/desktop_kit.py`). PNGs are git-ignored; rebuild with:
 
 ```powershell
 python design/bridge-tool/mockups/bridge_tool_v2.py
 python design/mockup-kit/render_v2.py --size 1280x720 --scale 1 design/bridge-tool/mockups/bridge-01-*.html design/bridge-tool/mockups/bridge-02-*.html design/bridge-tool/mockups/bridge-03-*.html design/bridge-tool/mockups/bridge-04-*.html design/bridge-tool/mockups/bridge-05-*.html design/bridge-tool/mockups/bridge-06-*.html design/bridge-tool/mockups/bridge-08-*.html design/bridge-tool/mockups/bridge-09-*.html design/bridge-tool/mockups/bridge-10-*.html design/bridge-tool/mockups/bridge-11-*.html design/bridge-tool/mockups/bridge-12-*.html
-python design/mockup-kit/render_v2.py --size 752x835 --scale 3 design/bridge-tool/mockups/bridge-07-inner-touch.html
+python design/mockup-kit/render_v2.py --size 752x835 --scale 3 design/bridge-tool/mockups/bridge-07-inner-touch.html design/bridge-tool/mockups/bridge-13-inner-same-body.html
 ```
 
 ## Frames
@@ -22,7 +22,8 @@ python design/mockup-kit/render_v2.py --size 752x835 --scale 3 design/bridge-too
 | `bridge-06-profile-variants`    | Cross-section and side-view comparison of `Rectangle` (`10 × 6 mm`), `Round` (`8 mm` dia), and `Custom closed sketch` (centered, unscaled) with flush ends                                                                                         | built (frame check pending) |
 | `bridge-07-inner-touch`         | Inner-screen (`752 × 835`) touch flow: compact Part rail with `Bridge`, larger touch snap target ring on node 2, and bottom-sheet `Bridge` panel                                                                                                   | built (frame check pending) |
 | `bridge-08-node-lost-warning`   | Deleted/missing node point warning: `Features` row `Bridge 1` shows `!` warning, last good solid stays rendered, and Edit panel prompts to re-pick node                                                                                            | built (frame check pending) |
-| `bridge-09-same-body`           | Same-body `Two nodes` Bridge: detects both nodes belong to `Body 1` and preselects `Join (auto)` while keeping `New body` offered                                                                                                                | not built                   |
-| `bridge-10-support-mode`        | `Support` mode: picks one overhang node and casts a kernel `-Z` ray to hit `Body 1` below (`Direction` field, rebuild auto-recompute, no-hit disables OK)                                                                                          | not built                   |
-| `bridge-11-support-options`     | Side-by-side comparison of Support `Contact end` (`None` / `Taper` / `Foot`) and `Contact gap` (`0` fused vs `0.2 mm` breakaway `New body`)                                                                                                      | not built                   |
-| `bridge-12-self-intersect-warning` | Self-intersection warning (`Bridge passes through Body 1`) with hatched overlap zone and `Keep (fuse anyway)`, `Flip direction`, and focused `Cancel`                                                                                           | not built                   |
+| `bridge-09-same-body`              | Same-body bridge in `Two nodes` mode: auto-detects both nodes belong to `Body 1` (`Same body detected`) and preselects `Join (auto)` while keeping `New body` offered.                         | built (frame check pending) |
+| `bridge-10-support-mode`           | `Support` mode casting a `-Z (down)` kernel ray from one overhang node to hit `Body 1` below with live distance chip and `Hits Body 1 below` pill.                                           | built (frame check pending) |
+| `bridge-11-support-options`        | Support mode `Contact end` (`None` / `Taper` / `Foot`) and `Contact gap` (`0 mm` fused vs `0.2 mm` breakaway clearance).                                                                     | built (frame check pending) |
+| `bridge-12-self-intersect-warning` | Self-intersection confirmation dialog (`Bridge passes through ...`) with `Cancel` focused by default, `Flip direction` (Support only), and `Keep (fuse anyway)`.                               | built (frame check pending) |
+| `bridge-13-inner-same-body`        | Inner-screen (`752 × 835`) same-body touch flow: `Mode` toggle (`Two nodes` \| `Support`), `Same body detected` pill, and `Join (auto)` preselected in bottom sheet.                         | built (frame check pending) |

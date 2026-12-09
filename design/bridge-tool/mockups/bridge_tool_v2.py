@@ -1,4 +1,4 @@
-# Mockup generator for design/bridge-tool (8 frames: 7 desktop 1280x720 + 1 inner-screen 752x835).
+# Mockup generator for design/bridge-tool (13 frames: 11 desktop 1280x720 + 2 inner-screen 752x835).
 import os
 import sys
 
@@ -816,5 +816,65 @@ write(
         tabs(active='Part 1'),
         note(92, 96, 1, 'Hatched zone marks where a straight bridge intersects Body 1 itself (no automatic re-route in v1).', 270),
         note(616, 332, 2, 'Cancel is focused safely by default; Keep fuses anyway and Flip direction reverses a Support ray.', 312),
+    ),
+)
+
+# ------------------------------------------------------------------------------
+# bridge-13-inner-same-body (752 x 835 inner screen)
+# ------------------------------------------------------------------------------
+ip13_a = (284, 240)
+ip13_b = (468, 240)
+inner_svg_13 = (
+    f'<svg style="position:absolute;inset:0" width="752" height="835">'
+    + grid_svg('lit', CAM_B, 3.2, (icx, icy))
+    + '<path d="M160 176 H284 V280 H468 V176 H592 V348 H160 Z" fill="#9da3a8" stroke="#22272b" stroke-width="1.4"/>'
+    + f'<line x1="{ip13_a[0]}" y1="{ip13_a[1]}" x2="{ip13_b[0]}" y2="{ip13_b[1]}" stroke="#2ec4c6" stroke-width="2.4" stroke-dasharray="6 4"/>'
+    + f'<circle cx="{ip13_b[0]}" cy="{ip13_b[1]}" r="26" fill="#2ec4c618" stroke="#2ec4c6" stroke-width="1.5" stroke-dasharray="4 3"/>'
+    + node_dot(ip13_a[0], ip13_a[1], '1')
+    + node_dot(ip13_b[0], ip13_b[1], '2')
+    + '</svg>'
+)
+inner_sheet_13 = (
+    '<div class="sheet" style="left:84px;right:84px;bottom:62px">'
+    '<div class="shandle"></div>'
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">'
+    '<b style="font-size:13px">Bridge</b>'
+    '<div class="bdetect" style="padding:3px 8px"><i></i>Same body detected</div>'
+    '</div>'
+    '<div style="display:flex;gap:8px;align-items:center">'
+    '<span style="font-size:11.5px;color:var(--dim)">Mode</span>'
+    '<div class="bseg" style="flex:1"><div class="sel" style="min-height:36px;display:flex;align-items:center;justify-content:center">Two nodes</div><div style="min-height:36px;display:flex;align-items:center;justify-content:center">Support</div></div>'
+    '</div>'
+    '<div style="display:flex;gap:8px;align-items:center">'
+    '<span style="font-size:11.5px;color:var(--dim)">Profile</span>'
+    '<div class="bseg" style="flex:1"><div class="sel" style="min-height:36px;display:flex;align-items:center;justify-content:center">Rectangle</div><div style="min-height:36px;display:flex;align-items:center;justify-content:center">Round</div><div style="min-height:36px;display:flex;align-items:center;justify-content:center">Sketch</div></div>'
+    '</div>'
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
+    '<div class="tbtn"><span>Width</span><b>10.0 mm</b></div>'
+    '<div class="tbtn"><span>Thick</span><b>6.0 mm</b></div>'
+    '</div>'
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
+    '<div class="tbtn"><span class="rcirc"></span><span>New body</span></div>'
+    '<div class="tbtn"><span class="rcirc on"></span><span>Join (auto)</span></div>'
+    '</div>'
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px">'
+    '<div class="tbtn" style="justify-content:center">&#10007; Cancel</div>'
+    '<div class="tbtn pri" style="justify-content:center">&#10003; OK</div>'
+    '</div>'
+    '</div>'
+)
+write(
+    HERE,
+    'bridge-13-inner-same-body',
+    inner_pg(
+        f'<style>{EXTRA_CSS_V2}</style>'
+        + inner_svg_13
+        + '<div class="pill">Part &middot; <b>Bridge:</b> tap node 2 on Body 1</div>'
+        + '<div class="lchip" style="left:344px;top:204px">120.0 mm</div>'
+        + inner_left
+        + inner_right
+        + inner_sheet_13
+        + inner_tabs
+        + note(390, 96, 1, 'Same-body detection preselects Join (auto); Support mode takes 1 tap then OK.', 255)
     ),
 )

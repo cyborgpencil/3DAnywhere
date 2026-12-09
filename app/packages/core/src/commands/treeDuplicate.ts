@@ -270,10 +270,14 @@ function cloneBridgeFeature(
       sketchId: remap(feature.nodeA.sketchId, idMap),
       pointId: remap(feature.nodeA.pointId, idMap),
     },
-    nodeB: {
-      sketchId: remap(feature.nodeB.sketchId, idMap),
-      pointId: remap(feature.nodeB.pointId, idMap),
-    },
+    ...(feature.nodeB !== undefined
+      ? {
+          nodeB: {
+            sketchId: remap(feature.nodeB.sketchId, idMap),
+            pointId: remap(feature.nodeB.pointId, idMap),
+          },
+        }
+      : {}),
     profile,
     ...(feature.targetBodyIds !== undefined
       ? { targetBodyIds: feature.targetBodyIds.map((b) => remapBodyRef(b, idMap)) }

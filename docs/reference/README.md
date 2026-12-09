@@ -8,7 +8,7 @@ Technical reference documents for 3DAnywhere. Before researching, planning, or d
 | Carvera Air machine & fixtures | Published and measured dimensions for Carvera Air, fixtures, and probes | [carvera-air/README.md](carvera-air/README.md) |
 | Engine readiness | Geometry, CAM, Automation, and Motion readiness and rewrite-scope seams | [engine-readiness/README.md](engine-readiness/README.md) |
 | Hosting | Static PWA hosting decision, isolation headers, and bundle transfer guardrails | [hosting/README.md](hosting/README.md) |
-| Part Bridge tool | Straight two-node Bridge v1 design and planned same-body / Support update | [part-bridge-tool/README.md](part-bridge-tool/README.md) |
+| Part Bridge tool | Straight two-node Bridge v1, same-body auto-Join, and single-node Support mode | [part-bridge-tool/README.md](part-bridge-tool/README.md) |
 | Performance architecture | Retained rendering, BVH picking, worker jobs, and ranked speedups | [performance-architecture/README.md](performance-architecture/README.md) |
 | Plugins & feature editing | Manifest/registry boundaries, element editing priorities, and edit-gap findings | [plugins-and-editing/README.md](plugins-and-editing/README.md) |
 | SVG features & outputs | Shared 2D path model, Clipper2 offsets, CNC/laser/drag-knife outputs, 2.5D sim | [svg-features/README.md](svg-features/README.md) |

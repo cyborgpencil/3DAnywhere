@@ -27,6 +27,7 @@ export type RebuildController = {
   readonly getMeshes: () => readonly BodyMeshView[];
   readonly getPreviewMeshes: () => readonly BodyMeshView[] | null;
   readonly getToolPreviewMeshes: () => readonly BodyMeshView[] | null;
+  readonly getToolPreviewResult: () => RebuildResult | null;
   readonly getPreviewResult: () => RebuildResult | null;
   readonly clearPreview: () => void;
   readonly getLastResult: () => RebuildResult | null;
@@ -101,6 +102,7 @@ type RebuildState = {
   meshes: BodyMeshView[];
   previewMeshes: BodyMeshView[] | null;
   toolPreviewMeshes: BodyMeshView[] | null;
+  toolPreviewResult: RebuildResult | null;
   previewResult: RebuildResult | null;
   lastResult: RebuildResult | null;
   errorMessage: string | null;
@@ -291,6 +293,7 @@ async function previewSlotRebuild(
     });
     if (isStale(state, mine, slot)) return slotMeshes(state, slot);
     if (slot === 'preview') state.previewResult = result;
+    else state.toolPreviewResult = result;
     if (result.status === 'ok') {
       if (slot === 'preview') state.previewError = null;
       const nextMeshes = await tessellateShapes(
@@ -319,6 +322,7 @@ export function createRebuildController(store: DocumentStore, kernel: Kernel): R
     meshes: [],
     previewMeshes: null,
     toolPreviewMeshes: null,
+    toolPreviewResult: null,
     previewResult: null,
     lastResult: null,
     errorMessage: null,
@@ -338,12 +342,14 @@ export function createRebuildController(store: DocumentStore, kernel: Kernel): R
     getMeshes: () => state.meshes,
     getPreviewMeshes: () => state.previewMeshes,
     getToolPreviewMeshes: () => state.toolPreviewMeshes,
+    getToolPreviewResult: () => state.toolPreviewResult,
     getPreviewResult: () => state.previewResult,
     clearPreview: () => {
       state.previewGeneration += 1;
       state.toolPreviewGeneration += 1;
       state.previewMeshes = null;
       state.toolPreviewMeshes = null;
+      state.toolPreviewResult = null;
       state.previewResult = null;
       state.previewError = null;
       notifyRebuild(state);

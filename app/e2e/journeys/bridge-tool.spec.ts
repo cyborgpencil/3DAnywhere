@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs';
+import { env } from 'node:process';
 import { expect, test, type Page } from '@playwright/test';
 import type { BridgeFeature, ProjectDocument } from '@3da/core';
 import { projectWorldToScreen } from '@3da/render';
@@ -11,6 +13,11 @@ import {
 } from '../drivers';
 import { settledCamera } from '../drivers/cameraFrames';
 import { setupBridgeScene } from '../frame-check/scenarios/bridge';
+import {
+  buildSameBodyUArchive,
+  buildSupportCBracketArchive,
+  buildThreeWallArchive,
+} from './bridgeSupportFixtures';
 
 function findBridgeFeature(doc: ProjectDocument): BridgeFeature | undefined {
   const comp = doc.nodes[doc.activeComponentId];
@@ -152,8 +159,9 @@ test.describe('Part mode Bridge tool', () => {
       // Open Sketch 2 via bottom tab in 3D view, pick & delete node -> back to Part -> Bridge keeps shape with warning & shows banner on re-edit.
       const docWithBridge = await harness.readDocument();
       const editedBridge = findBridgeFeature(docWithBridge);
-      if (!editedBridge) throw new Error('Bridge feature missing before delete-node test');
-      const sk2 = docWithBridge.nodes[editedBridge.nodeB.sketchId];
+      if (!editedBridge?.nodeB) throw new Error('Bridge feature missing before delete-node test');
+      const nodeB = editedBridge.nodeB;
+      const sk2 = docWithBridge.nodes[nodeB.sketchId];
       expect(sk2?.kind).toBe('sketch');
       const sk2Name = sk2?.kind === 'sketch' ? sk2.name : 'Sketch 4';
       await page.getByTestId('bottom-tabs').getByRole('button', { name: sk2Name }).click();
@@ -164,8 +172,8 @@ test.describe('Part mode Bridge tool', () => {
         .poll(
           async () => {
             const d = await harness.readDocument();
-            const s = d.nodes[editedBridge.nodeB.sketchId];
-            return s?.kind === 'sketch' ? Boolean(s.entities[editedBridge.nodeB.pointId]) : true;
+            const s = d.nodes[nodeB.sketchId];
+            return s?.kind === 'sketch' ? Boolean(s.entities[nodeB.pointId]) : true;
           },
           { timeout: 15_000 },
         )
@@ -220,5 +228,187 @@ test.describe('Part mode Bridge tool', () => {
     } finally {
       await driver.dispose();
     }
+  });
+});
+
+async function gotoBridgeSupportApp(page: Page): Promise<HarnessClient> {
+  await gotoApp(page);
+  const harness = createHarnessClient(page);
+  await harness.waitForSolverReady();
+  return harness;
+}
+
+async function importArchiveFixture(
+  page: Page,
+  harness: HarnessClient,
+  archivePath: string,
+  bytes: Uint8Array,
+): Promise<void> {
+  writeFileSync(archivePath, bytes);
+  await harness.startKernel();
+  await expect(page.getByTestId('app-shell')).toHaveAttribute('data-kernel-status', 'ready', {
+    timeout: 120_000,
+  });
+  await page.getByTestId('file-open-input').setInputFiles(archivePath);
+  await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-solid-count', '1', {
+    timeout: 60_000,
+  });
+  await page.getByTestId('mode-dropdown').click();
+  await page.getByTestId('mode-part').click();
+  await page.getByTestId('view-cube-persp').click();
+  const cubeBox = await page.getByTestId('view-cube-card').boundingBox();
+  if (cubeBox) {
+    const cx = cubeBox.x + cubeBox.width / 2;
+    const cy = cubeBox.y + cubeBox.height / 2;
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx - 50, cy - 45, { steps: 6 });
+    await page.mouse.up();
+  }
+  await page.getByTestId('view-cube-fit').click();
+  await settledCamera(() => harness.readHarnessState());
+}
+
+test.describe('Part mode Bridge same-body & Support', () => {
+  test('desktop-mouse: same-body U-slot auto-preselects Join, keeps New body, and joins cleanly', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse journey.');
+    test.setTimeout(150_000);
+    const harness = await gotoBridgeSupportApp(page);
+    await importArchiveFixture(
+      page,
+      harness,
+      testInfo.outputPath('same-body-u.3da'),
+      buildSameBodyUArchive(),
+    );
+    const volBefore = (await harness.readHarnessState()).model?.shapes[0]?.volumeMm3 ?? 0;
+
+    await page.getByTestId('rail-part-bridge').click();
+    await expect(page.getByTestId('bridge-panel')).toBeVisible();
+    await expect(page.getByTestId('bridge-same-body-badge')).toContainText('Same body detected');
+    await expect(page.getByTestId('bridge-result-join')).toBeChecked();
+    await expect(page.getByTestId('bridge-ok')).toBeEnabled();
+    await expect(page.getByTestId('bridge-length-chip')).toBeVisible();
+
+    await page.getByTestId('bridge-result-new').check();
+    await expect(page.getByTestId('bridge-result-new')).toBeChecked();
+    await page.getByTestId('bridge-result-join').check();
+    await page.getByTestId('bridge-ok').click();
+    await expect(page.getByTestId('bridge-panel')).toHaveCount(0);
+    await expect
+      .poll(async () => (await harness.readHarnessState()).model?.shapes[0]?.volumeMm3 ?? 0, {
+        timeout: 60_000,
+      })
+      .toBeGreaterThan(volBefore + 3500);
+  });
+
+  test('desktop-mouse: Support mode (-Z ray cast, Taper/Foot, 0.2 mm breakaway, .3da round-trip, screenshot)', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse journey.');
+    test.setTimeout(150_000);
+    const harness = await gotoBridgeSupportApp(page);
+    await importArchiveFixture(
+      page,
+      harness,
+      testInfo.outputPath('support-c.3da'),
+      buildSupportCBracketArchive(),
+    );
+
+    await page.getByTestId('rail-part-bridge').click();
+    await expect(page.getByTestId('bridge-panel')).toBeVisible();
+    await expect(page.getByTestId('bridge-support-hit-badge')).toContainText('Hits Body 1 below', {
+      timeout: 60_000,
+    });
+    await expect(page.getByTestId('bridge-length-chip')).toContainText('−Z');
+    await expect(page.getByTestId('world-view-canvas')).toHaveAttribute(
+      'data-tool-preview',
+      'add',
+      {
+        timeout: 60_000,
+      },
+    );
+    const shotPath =
+      env.BRIDGE_SHOT_PATH ?? testInfo.outputPath('built-bridge-support-desktop.png');
+    await page.screenshot({ path: shotPath });
+
+    await page.getByTestId('bridge-contact-taper').click();
+    await page.getByTestId('bridge-contact-foot').click();
+    await expect(page.getByTestId('bridge-support-array-tip')).toContainText('Pattern');
+    await page.getByTestId('bridge-breakaway-toggle').check();
+    await expect(page.getByTestId('bridge-gap')).toContainText('0.20 mm');
+    await expect(page.getByTestId('bridge-result-new')).toBeChecked();
+    await page.getByTestId('bridge-ok').click();
+    await expect(page.getByTestId('bridge-panel')).toHaveCount(0);
+    await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-solid-count', '2', {
+      timeout: 60_000,
+    });
+
+    await page.getByTestId('bottom-files').click();
+    const download = page.waitForEvent('download');
+    await page.getByTestId('files-export-3da').click();
+    const roundtripPath = testInfo.outputPath('support-roundtrip.3da');
+    await (await download).saveAs(roundtripPath);
+    if (!(await page.getByTestId('files-menu').isVisible())) {
+      await page.getByTestId('bottom-files').click();
+    }
+    await page.getByTestId('files-new-project').click();
+    await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-solid-count', '0', {
+      timeout: 30_000,
+    });
+    await page.getByTestId('file-open-input').setInputFiles(roundtripPath);
+    await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-solid-count', '2', {
+      timeout: 60_000,
+    });
+    const restored = findBridgeFeature(await harness.readDocument());
+    expect(restored).toMatchObject({
+      kind: 'bridge',
+      mode: 'support',
+      direction: '-z',
+      breakawayGapMm: 0.2,
+      contactEnd: 'foot',
+      operation: 'new-body',
+    });
+  });
+
+  test('desktop-mouse: 3-wall self-intersection warns with Cancel focused and Keep override', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse journey.');
+    test.setTimeout(150_000);
+    const harness = await gotoBridgeSupportApp(page);
+    await importArchiveFixture(
+      page,
+      harness,
+      testInfo.outputPath('three-wall.3da'),
+      buildThreeWallArchive(),
+    );
+
+    await page.getByTestId('rail-part-bridge').click();
+    await expect(page.getByTestId('bridge-panel')).toBeVisible();
+    await expect(page.getByTestId('bridge-self-intersect-overlay')).toBeVisible({
+      timeout: 60_000,
+    });
+    await page.getByTestId('bridge-ok').click();
+
+    const dialog = page.getByTestId('bridge-self-intersect-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('Bridge passes through Body 1');
+    await expect(dialog).toContainText('24.0 mm');
+    await expect(page.getByTestId('bridge-warn-cancel')).toBeFocused();
+    await expect(page.getByTestId('bridge-warn-flip')).toBeDisabled();
+
+    await page.getByTestId('bridge-warn-cancel').click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId('bridge-panel')).toBeVisible();
+
+    await page.getByTestId('bridge-ok').click();
+    await expect(dialog).toBeVisible();
+    await page.getByTestId('bridge-warn-keep').click();
+    await expect(page.getByTestId('bridge-panel')).toHaveCount(0);
+    await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-solid-count', '1', {
+      timeout: 60_000,
+    });
   });
 });

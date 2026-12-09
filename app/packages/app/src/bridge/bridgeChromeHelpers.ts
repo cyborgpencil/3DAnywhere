@@ -5,6 +5,7 @@ import type { MoveSession } from '../move/useMoveSession';
 import type { BridgeSession } from './useBridgeSession';
 import type { useNumberPadControls } from '../useSketchNumberPad';
 import { isBridgeFieldKey, isBridgePadInvalid } from './bridgeNumberPad';
+import { buildBridgeHint } from './bridgeSupportHelpers';
 
 export function renderSketchMoveGizmo(
   move: MoveSession,
@@ -75,15 +76,12 @@ export function buildBridgeChromeAndHint(
     onPadNext: pad.handlePadNext,
     onPadDone: pad.handlePadDone,
   });
-  const d = bridge.draft;
   const bridgeHint = bridge.open
-    ? !d?.nodeA
-      ? 'Bridge: pick node 1 of 2'
-      : !d.nodeB
-        ? 'Bridge: pick node 2 of 2'
-        : !d.operation
-          ? 'Bridge: choose New body or Join both bodies'
-          : 'Bridge: press OK or Enter'
+    ? buildBridgeHint(bridge.draft, {
+        bridgeSupportEnabled: bridge.bridgeSupportEnabled,
+        sameBodyDetected: bridge.sameBodyDetected,
+        supportHitStatus: bridge.supportHitStatus,
+      })
     : null;
   return { editingBridgePad, bridgeChrome, bridgeHint };
 }

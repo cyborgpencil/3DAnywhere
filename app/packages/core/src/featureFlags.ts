@@ -1,9 +1,10 @@
-/** Feature flags gating Ship Loop rollouts cleanly. */
+/** Feature flags gating incremental rollouts cleanly. */
 export type FeatureFlagKey =
   | 'partSketchInputs'
   | 'navigationPresets'
   | 'materialsMode'
   | 'bridgeTool'
+  | 'bridgeSupport'
   | 'retainedIndexedRenderer'
   | 'displaySceneCursor'
   | 'camV1'
@@ -14,6 +15,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   navigationPresets: true,
   materialsMode: true,
   bridgeTool: true,
+  bridgeSupport: true,
   retainedIndexedRenderer: true,
   displaySceneCursor: false,
   camV1: false,

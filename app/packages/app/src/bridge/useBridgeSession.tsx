@@ -1,157 +1,27 @@
-import {
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactElement,
-} from 'react';
-import {
-  MIN_BRIDGE_LENGTH_MM,
-  type BridgeFeature,
-  type CameraState,
-  type Feature,
-  type ProjectDocument,
-} from '@3da/core';
-import type { RebuildResult, TessellationQuality } from '@3da/kernel';
+import { Suspense, useCallback, useMemo, useRef, useState, type ReactElement } from 'react';
+import { isFeatureEnabled, type BridgeFeature, type ProjectDocument } from '@3da/core';
+import { flipSupportDirection, type BridgeSelfIntersectionInfo } from '@3da/kernel';
 import { LazyBridgePanel } from './LazyBridgePanel';
 import {
   createInitialBridgeDraft,
   draftFromBridgeFeature,
   nextBridgeFeatureName,
   type BridgeDraft,
-} from '../../../features/bridge-tool/src/types';
-import type { AppRuntime } from '../runtime';
-import {
-  collectClosedBridgeSketches,
-  collectVisibleBridgeNodes,
-  pickBridgeSketchNodeAt,
-  type ResolvedBridgeNode,
-} from './bridgePick';
-import {
-  buildBridgePreviewFeatures,
-  commitBridgeDraft,
-  readBridgePrefs,
-  resolveBridgeLabel,
-  resolveBridgeTargetBodyIds,
-  resolveBridgeValidationError,
-} from './bridgeSessionHelpers';
-
+  type BridgeSelfIntersectionPrompt,
+  type SupportHitStatus,
+} from '../../../features/bridge-tool/src/index';
+import { pickBridgeSketchNodeAt, type ResolvedBridgeNode } from './bridgePick';
+import { commitBridgeDraft, readBridgePrefs, resolveBridgeLabel } from './bridgeSessionHelpers';
+import { isSameBodyBridge, resolveBodyDisplayName } from './bridgeSupportHelpers';
 import type { BridgePadBindings } from './bridgeChromeHelpers';
+import { useBridgeDerivedAndPreview, type BridgeSessionDeps } from './useBridgeDerived';
+
 export type { BridgePadBindings } from './bridgeChromeHelpers';
-
-type BridgeSessionDeps = {
-  readonly runtime: AppRuntime;
-  readonly doc: ProjectDocument;
-  readonly features: readonly Feature[];
-  readonly lastRebuild: RebuildResult | null;
-  readonly camera: CameraState;
-  readonly viewport: { readonly width: number; readonly height: number };
-  readonly isTouchInput: boolean;
-  readonly rebuild: {
-    readonly toolPreview: (
-      features: readonly Feature[],
-      quality?: TessellationQuality,
-    ) => Promise<unknown>;
-    readonly clearPreview: () => void;
-  };
-  readonly setAppMode: (mode: 'sketch' | '3d-view' | 'model') => void;
-  readonly startKernel: () => void;
-  readonly onBeforeOpen: () => void;
-  readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
-};
-
-function findResolvedNode(
-  visibleNodes: readonly ResolvedBridgeNode[],
-  ref: { readonly sketchId: string; readonly pointId: string } | null,
-): ResolvedBridgeNode | null {
-  if (!ref) return null;
-  return visibleNodes.find((n) => n.sketchId === ref.sketchId && n.pointId === ref.pointId) ?? null;
-}
-
-function useBridgeDerivedAndPreview(deps: BridgeSessionDeps, draft: BridgeDraft | null) {
-  const visibleNodes = useMemo(
-    () => collectVisibleBridgeNodes(deps.doc, deps.lastRebuild),
-    [deps.doc, deps.lastRebuild],
-  );
-  const closedSketches = useMemo(() => collectClosedBridgeSketches(deps.doc), [deps.doc]);
-  const resolvedA = useMemo(
-    () => findResolvedNode(visibleNodes, draft?.nodeA ?? null),
-    [draft?.nodeA, visibleNodes],
-  );
-  const resolvedB = useMemo(
-    () => findResolvedNode(visibleNodes, draft?.nodeB ?? null),
-    [draft?.nodeB, visibleNodes],
-  );
-  const distanceMm = useMemo(
-    () =>
-      resolvedA && resolvedB
-        ? Math.hypot(
-            resolvedB.worldMm.x - resolvedA.worldMm.x,
-            resolvedB.worldMm.y - resolvedA.worldMm.y,
-            resolvedB.worldMm.z - resolvedA.worldMm.z,
-          )
-        : null,
-    [resolvedA, resolvedB],
-  );
-  const targetBodyIds = useMemo(
-    () => resolveBridgeTargetBodyIds(resolvedA, resolvedB),
-    [resolvedA, resolvedB],
-  );
-  const canJoin = targetBodyIds.length > 0;
-  const validationError = useMemo(
-    () =>
-      resolveBridgeValidationError({
-        draft,
-        resolvedA,
-        resolvedB,
-        distanceMm,
-        canJoin,
-        joinDisabledReason: 'Needs a body owning a node',
-      }),
-    [canJoin, distanceMm, draft, resolvedA, resolvedB],
-  );
-  useEffect(() => {
-    if (
-      !draft ||
-      !resolvedA ||
-      !resolvedB ||
-      distanceMm === null ||
-      distanceMm < MIN_BRIDGE_LENGTH_MM
-    ) {
-      if (draft) deps.rebuild.clearPreview();
-      return;
-    }
-    const base = buildBridgePreviewFeatures({
-      draft,
-      features: deps.features,
-      resolvedA,
-      resolvedB,
-      targetBodyIds,
-    });
-    if (!base) {
-      deps.rebuild.clearPreview();
-      return;
-    }
-    void deps.rebuild.toolPreview(base, 'preview').catch(() => undefined);
-  }, [deps.features, deps.rebuild, distanceMm, draft, resolvedA, resolvedB, targetBodyIds]);
-
-  return {
-    visibleNodes,
-    closedSketches,
-    resolvedA,
-    resolvedB,
-    distanceMm,
-    targetBodyIds,
-    canJoin,
-    validationError,
-  };
-}
 
 function applyOpenBridge(
   deps: BridgeSessionDeps,
   visibleNodes: readonly ResolvedBridgeNode[],
+  bridgeSupportEnabled: boolean,
   setDraft: (d: BridgeDraft | null) => void,
   existing?: BridgeFeature,
 ): void {
@@ -164,7 +34,9 @@ function applyOpenBridge(
     setDraft(
       draftFromBridgeFeature(existing, prefs, {
         nodeA: resolveBridgeLabel(visibleNodes, existing.nodeA, 'Node 1 (missing)'),
-        nodeB: resolveBridgeLabel(visibleNodes, existing.nodeB, 'Node 2 (missing)'),
+        ...(existing.nodeB
+          ? { nodeB: resolveBridgeLabel(visibleNodes, existing.nodeB, 'Node 2 (missing)') }
+          : {}),
         ...(report?.status === 'warning'
           ? { warning: report.message ?? 'Bridge node missing · Re-pick node' }
           : {}),
@@ -174,39 +46,38 @@ function applyOpenBridge(
   }
   const n0 = visibleNodes[0];
   const n1 = visibleNodes[1];
-  setDraft(
-    visibleNodes.length === 2 && n0 && n1
-      ? createInitialBridgeDraft(
-          prefs,
-          { ref: { sketchId: n0.sketchId, pointId: n0.pointId }, label: n0.label },
-          { ref: { sketchId: n1.sketchId, pointId: n1.pointId }, label: n1.label },
-        )
-      : createInitialBridgeDraft(prefs),
-  );
+  if (bridgeSupportEnabled && visibleNodes.length === 1 && n0) {
+    setDraft(
+      createInitialBridgeDraft(
+        prefs,
+        { ref: { sketchId: n0.sketchId, pointId: n0.pointId }, label: n0.label },
+        null,
+        { mode: 'support', operation: n0.ownerBodyId ? 'join' : 'new-body', operationAuto: true },
+      ),
+    );
+    return;
+  }
+  if (visibleNodes.length === 2 && n0 && n1) {
+    const sameBody = bridgeSupportEnabled && isSameBodyBridge(n0, n1);
+    setDraft(
+      createInitialBridgeDraft(
+        prefs,
+        { ref: { sketchId: n0.sketchId, pointId: n0.pointId }, label: n0.label },
+        { ref: { sketchId: n1.sketchId, pointId: n1.pointId }, label: n1.label },
+        sameBody ? { operation: 'join', operationAuto: true } : undefined,
+      ),
+    );
+    return;
+  }
+  setDraft(createInitialBridgeDraft(prefs));
 }
 
-function useBridgeCanvasAndApply(args: {
-  readonly deps: BridgeSessionDeps;
-  readonly visibleNodes: readonly ResolvedBridgeNode[];
-  readonly latestDraftRef: { current: BridgeDraft | null };
-  readonly canApply: boolean;
-  readonly targetBodyIds: readonly string[];
-  readonly cancelDraft: () => void;
-  readonly setDraft: (
-    fn: BridgeDraft | null | ((cur: BridgeDraft | null) => BridgeDraft | null),
-  ) => void;
-  readonly setHoverNode: (node: ResolvedBridgeNode | null) => void;
-}) {
-  const {
-    deps,
-    visibleNodes,
-    latestDraftRef,
-    canApply,
-    targetBodyIds,
-    cancelDraft,
-    setDraft,
-    setHoverNode,
-  } = args;
+function useBridgeCanvasPick(
+  deps: BridgeSessionDeps,
+  visibleNodes: readonly ResolvedBridgeNode[],
+  setDraft: (fn: BridgeDraft | null | ((cur: BridgeDraft | null) => BridgeDraft | null)) => void,
+  setHoverNode: (node: ResolvedBridgeNode | null) => void,
+) {
   const onCanvasHover = useCallback(
     (pt: { readonly x: number; readonly y: number }) => {
       setHoverNode(
@@ -226,44 +97,82 @@ function useBridgeCanvasAndApply(args: {
       );
       if (!hit) return;
       const ref = { sketchId: hit.sketchId, pointId: hit.pointId };
-      setDraft((cur) =>
-        !cur
-          ? cur
-          : cur.activeSlot === 0 || !cur.nodeA
-            ? {
-                ...cur,
-                nodeA: ref,
-                nodeALabel: hit.label,
-                activeSlot: 1,
-                warningMessage: undefined,
-              }
-            : {
-                ...cur,
-                nodeB: ref,
-                nodeBLabel: hit.label,
-                activeSlot: 1,
-                warningMessage: undefined,
-              },
-      );
+      setDraft((cur) => {
+        if (!cur) return cur;
+        if (cur.mode === 'support') {
+          return {
+            ...cur,
+            nodeA: ref,
+            nodeALabel: hit.label,
+            activeSlot: 0,
+            warningMessage: undefined,
+          };
+        }
+        return cur.activeSlot === 0 || !cur.nodeA
+          ? { ...cur, nodeA: ref, nodeALabel: hit.label, activeSlot: 1, warningMessage: undefined }
+          : { ...cur, nodeB: ref, nodeBLabel: hit.label, activeSlot: 1, warningMessage: undefined };
+      });
     },
     [deps.camera, deps.isTouchInput, deps.viewport, setDraft, visibleNodes],
   );
-  const applyDraft = useCallback(() => {
+  return { onCanvasHover, onCanvasClick };
+}
+
+function useBridgeCommitHandlers(args: {
+  readonly deps: BridgeSessionDeps;
+  readonly bridgeSupportEnabled: boolean;
+  readonly latestDraftRef: { current: BridgeDraft | null };
+  readonly canApply: boolean;
+  readonly targetBodyIds: readonly string[];
+  readonly selfIntersection: BridgeSelfIntersectionInfo | null;
+  readonly setSelfIntersectConfirmOpen: (open: boolean) => void;
+  readonly cancelDraft: () => void;
+}) {
+  const {
+    deps,
+    bridgeSupportEnabled,
+    latestDraftRef,
+    canApply,
+    targetBodyIds,
+    selfIntersection,
+    setSelfIntersectConfirmOpen,
+    cancelDraft,
+  } = args;
+  const commitNow = useCallback(() => {
     const cur = latestDraftRef.current;
-    if (!cur || !canApply || !cur.nodeA || !cur.nodeB || !cur.operation) return;
+    if (!cur || !canApply || !cur.nodeA || !cur.operation) return;
+    if (cur.mode !== 'support' && !cur.nodeB) return;
     commitBridgeDraft({
       runtime: deps.runtime,
       features: deps.features,
       draft: cur,
       nodeA: cur.nodeA,
-      nodeB: cur.nodeB,
+      nodeB: cur.mode === 'support' ? null : cur.nodeB,
       operation: cur.operation,
       targetBodyIds,
       nextName: nextBridgeFeatureName(deps.runtime.store.getDocument()),
     });
     cancelDraft();
   }, [canApply, cancelDraft, deps.features, deps.runtime, latestDraftRef, targetBodyIds]);
-  return { onCanvasHover, onCanvasClick, applyDraft };
+
+  const applyDraft = useCallback(() => {
+    const cur = latestDraftRef.current;
+    if (!cur || !canApply) return;
+    if (bridgeSupportEnabled && selfIntersection) {
+      setSelfIntersectConfirmOpen(true);
+      return;
+    }
+    commitNow();
+  }, [
+    bridgeSupportEnabled,
+    canApply,
+    commitNow,
+    latestDraftRef,
+    selfIntersection,
+    setSelfIntersectConfirmOpen,
+  ]);
+
+  return { commitNow, applyDraft };
 }
 
 type RenderBridgePanelArgs = {
@@ -275,6 +184,14 @@ type RenderBridgePanelArgs = {
   readonly canJoin: boolean;
   readonly canApply: boolean;
   readonly validationError: string | undefined;
+  readonly bridgeSupportEnabled: boolean;
+  readonly sameBodyDetected: boolean;
+  readonly supportHitStatus: SupportHitStatus;
+  readonly selfIntersection: BridgeSelfIntersectionPrompt | null;
+  readonly selfIntersectConfirmOpen: boolean;
+  readonly onConfirmKeep: () => void;
+  readonly onConfirmFlipDirection: () => void;
+  readonly onConfirmCancel: () => void;
   readonly updateDraft: (patch: Partial<BridgeDraft>) => void;
 };
 
@@ -294,6 +211,14 @@ function renderBridgePanel(args: RenderBridgePanelArgs): ReactElement | null {
         joinDisabledReason={joinDisabledReason}
         canApply={args.canApply && !args.pad.padInvalid}
         disabledReason={args.validationError}
+        bridgeSupportEnabled={args.bridgeSupportEnabled}
+        sameBodyDetected={args.sameBodyDetected}
+        supportHitStatus={args.supportHitStatus}
+        selfIntersection={args.selfIntersection}
+        selfIntersectConfirmOpen={args.selfIntersectConfirmOpen}
+        onConfirmKeep={args.onConfirmKeep}
+        onConfirmFlipDirection={args.onConfirmFlipDirection}
+        onConfirmCancel={args.onConfirmCancel}
         onUpdateDraft={args.updateDraft}
         onApply={args.pad.onApplyWithPad}
         onCancel={args.pad.onCancelWithPad}
@@ -311,6 +236,14 @@ function useBridgePanelCallback(args: Omit<RenderBridgePanelArgs, 'pad'>) {
     canJoin,
     canApply,
     validationError,
+    bridgeSupportEnabled,
+    sameBodyDetected,
+    supportHitStatus,
+    selfIntersection,
+    selfIntersectConfirmOpen,
+    onConfirmKeep,
+    onConfirmFlipDirection,
+    onConfirmCancel,
     updateDraft,
   } = args;
   return useCallback(
@@ -324,53 +257,185 @@ function useBridgePanelCallback(args: Omit<RenderBridgePanelArgs, 'pad'>) {
         canJoin,
         canApply,
         validationError,
+        bridgeSupportEnabled,
+        sameBodyDetected,
+        supportHitStatus,
+        selfIntersection,
+        selfIntersectConfirmOpen,
+        onConfirmKeep,
+        onConfirmFlipDirection,
+        onConfirmCancel,
         updateDraft,
       }),
-    [canApply, canJoin, closedSketches, doc, draft, featureLabel, updateDraft, validationError],
+    [
+      bridgeSupportEnabled,
+      canApply,
+      canJoin,
+      closedSketches,
+      doc,
+      draft,
+      featureLabel,
+      onConfirmCancel,
+      onConfirmFlipDirection,
+      onConfirmKeep,
+      sameBodyDetected,
+      selfIntersectConfirmOpen,
+      selfIntersection,
+      supportHitStatus,
+      updateDraft,
+      validationError,
+    ],
   );
 }
 
-/** React session hook managing node picking, live preview, apply/re-edit, and validation for Bridge v1. */
-export function useBridgeSession(deps: BridgeSessionDeps) {
-  const [draft, setDraft] = useState<BridgeDraft | null>(null);
-  const [hoverNode, setHoverNode] = useState<ResolvedBridgeNode | null>(null);
-  const latestDraftRef = useRef(draft);
-  latestDraftRef.current = draft;
-  const {
-    visibleNodes,
-    closedSketches,
-    resolvedA,
-    resolvedB,
-    distanceMm,
-    targetBodyIds,
-    canJoin,
-    validationError,
-  } = useBridgeDerivedAndPreview(deps, draft);
-  const canApply = validationError === undefined;
+function useBridgeConfirmCallbacks(args: {
+  readonly setSelfIntersectConfirmOpen: (open: boolean) => void;
+  readonly commitNow: () => void;
+  readonly setDraft: (fn: (cur: BridgeDraft | null) => BridgeDraft | null) => void;
+}) {
+  const { setSelfIntersectConfirmOpen, commitNow, setDraft } = args;
+  return useMemo(
+    () => ({
+      onConfirmKeep: () => {
+        setSelfIntersectConfirmOpen(false);
+        commitNow();
+      },
+      onConfirmFlipDirection: () => {
+        setSelfIntersectConfirmOpen(false);
+        setDraft((cur) => (cur ? { ...cur, direction: flipSupportDirection(cur.direction) } : cur));
+      },
+      onConfirmCancel: () => {
+        setSelfIntersectConfirmOpen(false);
+      },
+    }),
+    [commitNow, setDraft, setSelfIntersectConfirmOpen],
+  );
+}
+
+function useBridgeDraftActions(
+  deps: BridgeSessionDeps,
+  bridgeSupportEnabled: boolean,
+  visibleNodes: readonly ResolvedBridgeNode[],
+  setSelfIntersectConfirmOpen: (open: boolean) => void,
+  setDraft: (fn: BridgeDraft | null | ((cur: BridgeDraft | null) => BridgeDraft | null)) => void,
+  setHoverNode: (node: ResolvedBridgeNode | null) => void,
+) {
   const cancelDraft = useCallback(() => {
+    setSelfIntersectConfirmOpen(false);
     setDraft(null);
     setHoverNode(null);
     deps.rebuild.clearPreview();
-  }, [deps.rebuild]);
+  }, [deps.rebuild, setDraft, setHoverNode, setSelfIntersectConfirmOpen]);
   const openBridge = useCallback(
     (existing?: BridgeFeature) => {
-      applyOpenBridge(deps, visibleNodes, setDraft, existing);
+      setSelfIntersectConfirmOpen(false);
+      applyOpenBridge(deps, visibleNodes, bridgeSupportEnabled, setDraft, existing);
     },
-    [deps, visibleNodes],
+    [bridgeSupportEnabled, deps, setDraft, setSelfIntersectConfirmOpen, visibleNodes],
   );
-  const updateDraft = useCallback((patch: Partial<BridgeDraft>) => {
-    setDraft((cur) => (cur ? { ...cur, ...patch } : cur));
-  }, []);
-  const { onCanvasHover, onCanvasClick, applyDraft } = useBridgeCanvasAndApply({
+  const updateDraft = useCallback(
+    (patch: Partial<BridgeDraft>) => {
+      setSelfIntersectConfirmOpen(false);
+      setDraft((cur) => (cur ? { ...cur, ...patch } : cur));
+    },
+    [setDraft, setSelfIntersectConfirmOpen],
+  );
+  return { cancelDraft, openBridge, updateDraft };
+}
+
+function packBridgeSession(args: {
+  readonly draft: BridgeDraft | null;
+  readonly bridgeSupportEnabled: boolean;
+  readonly hoverNode: ResolvedBridgeNode | null;
+  readonly canApply: boolean;
+  readonly derived: ReturnType<typeof useBridgeDerivedAndPreview>;
+  readonly openBridge: (existing?: BridgeFeature) => void;
+  readonly updateDraft: (patch: Partial<BridgeDraft>) => void;
+  readonly applyDraft: () => void;
+  readonly cancelDraft: () => void;
+  readonly onCanvasHover: (pt: { readonly x: number; readonly y: number }) => void;
+  readonly onCanvasClick: (pt: { readonly x: number; readonly y: number }) => void;
+  readonly setHoverNode: (node: ResolvedBridgeNode | null) => void;
+  readonly renderPanel: (pad: BridgePadBindings) => ReactElement | null;
+}) {
+  const { draft, bridgeSupportEnabled, derived } = args;
+  return {
+    open: draft !== null,
+    canOpen: bridgeSupportEnabled
+      ? derived.visibleNodes.length >= 1
+      : derived.visibleNodes.length >= 2,
+    bridgeSupportEnabled,
+    editingFeatureId: draft?.editingFeatureId ?? null,
+    toolPreviewTone: 'add' as const,
+    draft,
+    visibleNodes: derived.visibleNodes,
+    hoverNode: args.hoverNode,
+    resolvedA: derived.resolvedA,
+    resolvedB: derived.resolvedB,
+    distanceMm: derived.distanceMm,
+    sameBodyDetected: derived.sameBodyDetected,
+    supportHit: derived.supportHit,
+    supportHitStatus: derived.supportHitStatus,
+    selfIntersection: derived.selfIntersection,
+    canApply: args.canApply,
+    openBridge: args.openBridge,
+    updateDraft: args.updateDraft,
+    applyDraft: args.applyDraft,
+    cancelDraft: args.cancelDraft,
+    onCanvasHover: args.onCanvasHover,
+    onCanvasHoverEnd: () => {
+      args.setHoverNode(null);
+    },
+    onCanvasClick: args.onCanvasClick,
+    renderPanel: args.renderPanel,
+  };
+}
+
+/** React session hook managing node picking, Support ray-casting, live preview, and validation for Bridge. */
+export function useBridgeSession(deps: BridgeSessionDeps) {
+  const [draft, setDraft] = useState<BridgeDraft | null>(null);
+  const [hoverNode, setHoverNode] = useState<ResolvedBridgeNode | null>(null);
+  const [selfIntersectConfirmOpen, setSelfIntersectConfirmOpen] = useState(false);
+  const latestDraftRef = useRef(draft);
+  latestDraftRef.current = draft;
+  const bridgeSupportEnabled = isFeatureEnabled('bridgeSupport');
+  const derived = useBridgeDerivedAndPreview(deps, draft, bridgeSupportEnabled, setDraft);
+  const canApply = derived.validationError === undefined;
+  const { cancelDraft, openBridge, updateDraft } = useBridgeDraftActions(
     deps,
-    visibleNodes,
-    latestDraftRef,
-    canApply,
-    targetBodyIds,
-    cancelDraft,
+    bridgeSupportEnabled,
+    derived.visibleNodes,
+    setSelfIntersectConfirmOpen,
     setDraft,
     setHoverNode,
+  );
+  const { onCanvasHover, onCanvasClick } = useBridgeCanvasPick(
+    deps,
+    derived.visibleNodes,
+    setDraft,
+    setHoverNode,
+  );
+  const { commitNow, applyDraft } = useBridgeCommitHandlers({
+    deps,
+    bridgeSupportEnabled,
+    latestDraftRef,
+    canApply,
+    targetBodyIds: derived.targetBodyIds,
+    selfIntersection: derived.selfIntersection,
+    setSelfIntersectConfirmOpen,
+    cancelDraft,
   });
+  const confirm = useBridgeConfirmCallbacks({ setSelfIntersectConfirmOpen, commitNow, setDraft });
+  const selfIntersectPrompt: BridgeSelfIntersectionPrompt | null = useMemo(
+    () =>
+      derived.selfIntersection
+        ? {
+            bodyName: resolveBodyDisplayName(deps.doc, derived.selfIntersection.bodyId),
+            lengthMm: derived.selfIntersection.lengthMm,
+          }
+        : null,
+    [deps.doc, derived.selfIntersection],
+  );
   const featureLabel = !draft?.editingFeatureId
     ? nextBridgeFeatureName(deps.doc)
     : (deps.features.find((f) => f.id === draft.editingFeatureId)?.name ?? 'Bridge');
@@ -378,35 +443,33 @@ export function useBridgeSession(deps: BridgeSessionDeps) {
     draft,
     featureLabel,
     doc: deps.doc,
-    closedSketches,
-    canJoin,
+    closedSketches: derived.closedSketches,
+    canJoin: derived.canJoin,
     canApply,
-    validationError,
+    validationError: derived.validationError,
+    bridgeSupportEnabled,
+    sameBodyDetected: derived.sameBodyDetected,
+    supportHitStatus: derived.supportHitStatus,
+    selfIntersection: selfIntersectPrompt,
+    selfIntersectConfirmOpen,
+    ...confirm,
     updateDraft,
   });
-  return {
-    open: draft !== null,
-    canOpen: visibleNodes.length >= 2,
-    editingFeatureId: draft?.editingFeatureId ?? null,
-    toolPreviewTone: 'add' as const,
+  return packBridgeSession({
     draft,
-    visibleNodes,
+    bridgeSupportEnabled,
     hoverNode,
-    resolvedA,
-    resolvedB,
-    distanceMm,
     canApply,
+    derived,
     openBridge,
     updateDraft,
     applyDraft,
     cancelDraft,
     onCanvasHover,
-    onCanvasHoverEnd: () => {
-      setHoverNode(null);
-    },
     onCanvasClick,
+    setHoverNode,
     renderPanel,
-  };
+  });
 }
 
 export type BridgeSession = ReturnType<typeof useBridgeSession>;
