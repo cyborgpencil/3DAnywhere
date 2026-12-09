@@ -100,6 +100,7 @@ test.describe('SVG mode (Alt+4) and worker-backed Image Trace', () => {
       await page.keyboard.press('Escape');
       await page.keyboard.press('Alt+4');
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'svg');
+      await expect(page.getByTestId('rail-svg-layers')).toBeVisible();
 
       const svgRailIds = await page
         .locator('nav.rail--left [data-testid^="rail-"]')
