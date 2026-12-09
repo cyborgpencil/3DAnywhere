@@ -21,14 +21,16 @@ jobs:
           fetch-depth: 0
       - id: filter
         run: |
-          changed=$(git diff --name-only "origin/${{ github.base_ref }}..${{ github.event.pull_request.head.sha }}")
+          changed=$(git diff --name-only "origin/${{ github.base_ref }}...${{ github.event.pull_request.head.sha }}")
           echo "$changed"
-          if echo "$changed" | grep -Eq '^(app/|\.github/workflows/ci\.yml$)'; then
+          non_docs=$(printf '%s\n' "$changed" | grep -Ev '\.md$' || true)
+          if printf '%s\n' "$non_docs" | grep -Eq '^(app/|\.github/workflows/ci\.yml$)'; then
             echo "app_changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "app_changed=false" >> "$GITHUB_OUTPUT"
           fi
 
+  # Phase 1 fast push tier; docs-only PRs skip heavy build/test steps via the changes job.
   checks:
     needs: changes
     runs-on: ubuntu-latest
@@ -45,7 +47,7 @@ jobs:
       - uses: actions/setup-node@v4
         if: needs.changes.outputs.app_changed == 'true'
         with:
-          node-version: '26'
+          node-version: "26"
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
@@ -60,13 +62,16 @@ jobs:
         if: needs.changes.outputs.app_changed == 'true'
       - run: npm run build
         if: needs.changes.outputs.app_changed == 'true'
-      - uses: actions/cache@v4
+      - id: pw-cache
+        uses: actions/cache@v4
         if: needs.changes.outputs.app_changed == 'true'
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('app/package-lock.json') }}
+      - run: npx playwright install-deps chromium
+        if: needs.changes.outputs.app_changed == 'true' && steps.pw-cache.outputs.cache-hit == 'true'
       - run: npx playwright install --with-deps chromium
-        if: needs.changes.outputs.app_changed == 'true'
+        if: needs.changes.outputs.app_changed == 'true' && steps.pw-cache.outputs.cache-hit != 'true'
       - name: Phase 1 minimal gate (frame check + boot-and-render smoke test)
         if: needs.changes.outputs.app_changed == 'true'
         run: npm run test:e2e:phase1
@@ -92,7 +97,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
-          node-version: '26'
+          node-version: "26"
       - name: Scan commit messages, PR text, file names and added file content
         working-directory: app
         env:
@@ -108,7 +113,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '26'
+          node-version: "26"
       - name: Check dependency licences against the allow-list
         working-directory: app
         run: npm run license-check
