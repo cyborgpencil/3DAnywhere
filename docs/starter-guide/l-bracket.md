@@ -2,7 +2,7 @@
 
 Step-by-step CAD workflow from a clean 2D sketch to an editable 3D mounting bracket in [3D Anywhere](https://3danywhere.vercel.app/).
 
-_Checked against Deploy 123 on 2026-12-08._
+_Checked against Deploy 124 on 2026-12-08._
 
 ---
 
@@ -47,9 +47,9 @@ _Figure 1B: Closed L profile (`Profile 1 · closed`) on the XY plane with the or
 
 With your closed L profile ready, switch from 2D Sketch mode into 3D Part mode and extrude the profile by `bracket_width` (`2 in`).
 
-1. **Switch to Part mode:** Open the **Mode** drop-down at the top left and select **Part** (or press `Alt+2`). Unconsumed sketches stay visible and pickable across modes (and **Outliner** eye toggles control visibility cleanly).
+1. **Switch to Part mode:** Open the **Mode** drop-down at the top left and select **Part** (or press `Alt+2`). Unconsumed sketches stay visible and selectable in Part mode (single-click in the viewport or **Outliner** selects a sketch as an input for **Extrude**, **Revolve**, **Split**, **Hole**, **Sweep**, or **Loft** without entering Sketch mode; **Outliner** eye toggles control visibility independently).
 2. **Start Extrude:** Click **Extrude** (`E`) on the left rail. On the first 3D operation in a session, wait a few seconds for the 3D engine status pill to finish loading.
-3. **Review Sketch, Filter, Operation & Regions, and set bracket width:** Confirm **Sketch** is set to `Sketch 1` (or `All visible sketches` when extruding multiple unconsumed sketches) and keep **Filter** on **Profiles** _(switch to **Edges**, **Faces**, or **Bodies** for open-curve or face picking)_. Click the **Depth** field, type `2` for `bracket_width`, and press `Tab`. Keep **Direction** set to **One side** and **Regions** set to **All closed** _(once a body exists, **Operation** offers `New | Join | Cut | Intersect`, with one-sided `Cut` defaulting into the target body)_. **X-ray** turns on automatically (`auto` badge on the selection bar) with a translucent teal preview of the extruded L-bracket, and committing hides the consumed sketch in one undo step and restores X-ray.
+3. **Review Sketch, Filter, Operation & Regions, and set bracket width:** Confirm **Sketch** is set to `Sketch 1` (selecting a sketch beforehand pre-fills it, and hidden sketches stay listed in the **Sketch** dropdown) and keep **Filter** on **Profiles** _(switch to **Edges**, **Faces**, or **Bodies** for open-curve or face picking)_. Click the **Depth** field, type `2` for `bracket_width`, and press `Tab`. Keep **Direction** set to **One side** and **Regions** set to **All closed** _(once a body exists, **Operation** offers `New | Join | Cut | Intersect`, with one-sided `Cut` defaulting into the target body)_. **X-ray** turns on automatically (`auto` badge on the selection bar) with a translucent teal preview of the extruded L-bracket, and clicking **✓ OK** auto-hides only the consumed sketch in one undo step (Cancel preserves visibility) and restores X-ray.
 
 ![Extrude panel in Part mode showing Sketch 1, Filter Profiles, Depth 2.000 in, One side, Regions All closed, X-ray auto, and translucent teal L-bracket preview](images/step2a-extrude-panel.png)
 _Figure 2A: The **Extrude** card with **Sketch** (`Sketch 1`), **Filter** (**Profiles**), **Depth** (`2.000 in`), **Direction** (**One side**), **Regions** (**All closed**), and **X-ray auto** active. The translucent teal preview updates live before you commit._
@@ -66,7 +66,8 @@ _Figure 2B: Completed 3D L-bracket (`Extrude 1`) in `Part 1 · Select`, ready fo
 - **Orbit & Pan:** Middle-drag on the canvas to orbit around the bracket; `Shift` + middle-drag to pan; scroll the mouse wheel to zoom at the pointer. Dragging the canvas or View Cube never auto-snaps to a standard view.
 - **View Cube, Fan & Numpad Shortcuts:** Click any face on the bottom-right View Cube (`TOP`, `FRONT`, `RIGHT`) to align squarely (`Shift`+click for the opposite face), or use Numpad shortcuts: `Num 1` (Front), `Ctrl+Num 1` (Back), `Num 3` (Right), `Ctrl+Num 3` (Left), `Num 7` (Top), `Ctrl+Num 7` (Bottom), and `Num 5` or `P` (**Ortho / Persp** toggle). Click **Fit** (`F`) to re-center.
 - **Move Widget (`G`):** Select any solid body and press `G` (or click **Move**) to preview and adjust translation (`X`/`Y`/`Z`) and 3D rotation rings (`rot-x`/`rot-y`/`rot-z`) with `Esc` to cancel cleanly.
-- **Touch / Inner Screen:** Single-finger drag orbits, two-finger pinch zooms, and numeric fields open the on-screen keypad.
+- **Navigation Presets (Settings):** Open **Settings → Navigation…** to switch between **Default** and **Blender** presets (each showing both mouse/keyboard and inner-screen touch bindings), toggle **Emulate 3-button mouse (`Alt+Left`)**, or toggle **Zoom to cursor**.
+- **Touch / Inner Screen:** Under **Default**, single-finger drag orbits, two-finger pinch zooms, and numeric fields open the on-screen keypad (under **Blender**, two-finger drag orbits/pinches and three-finger drag pans).
 
 ---
 
@@ -109,7 +110,7 @@ _Figure 4A: **Features** timeline open after updating **Extrude 1** depth from `
 
 1. **Open the Files menu:** Click outside the **Features** panel (or click **×**) to close it in one click, then click **Files** on the bottom-right tab bar.
 2. **Save your editable project:** Click **Export .3da** (or press `Ctrl+S`) to download `L-Bracket.3da` as a backup, or **Share .3da** to send it. Projects stay local in your browser until exported.
-3. **Export for fabrication or CAD:** Use **Export STL** or **Export 3MF** for 3D printing, or **Export STEP** (`L-Bracket.step`) for machining and downstream CAD assemblies.
+3. **Export for fabrication or CAD:** Use **Export STL** or **Export 3MF** for 3D printing, or **Export STEP** (`L-Bracket.step`) for machining and downstream CAD assemblies. _(Optional per-body colors assigned in **Materials** mode — `Mat.` / `Alt+8` — save in `.3da` and export into `.3mf`.)_
 
 ![Files menu open beside the completed L-bracket showing Export .3da, STL, 3MF, and STEP](images/step5a-export-menu.png)
 _Figure 4B: The **Files** menu showing project actions and export formats (`.3da`, `STL`, `3MF`, and `STEP`)._
