@@ -42,22 +42,53 @@ function activeFeatures(doc: ProjectDocument): readonly Feature[] {
   return component?.features ?? [];
 }
 
+const MAX_CACHED_MESHES = 128;
+
+function cacheMesh(cache: Map<string, KernelMeshData>, key: string, mesh: KernelMeshData): void {
+  if (cache.has(key)) cache.delete(key);
+  cache.set(key, mesh);
+  while (cache.size > MAX_CACHED_MESHES) {
+    const oldest = cache.keys().next().value;
+    if (oldest === undefined) break;
+    cache.delete(oldest);
+  }
+}
+
 async function tessellateShapes(
   kernel: Kernel,
+  meshCache: Map<string, KernelMeshData>,
   shapes: readonly { handleId: string; featureId: NodeId | null }[],
   quality: TessellationQuality,
   isStale: () => boolean,
 ): Promise<BodyMeshView[] | null> {
+  const missing = shapes.filter((shape) => !meshCache.has(`${shape.handleId}:${quality}`));
+  if (missing.length > 0) {
+    if (kernel.tessellateBatch) {
+      const batch = await kernel.tessellateBatch(
+        { items: missing.map((shape) => ({ handleId: shape.handleId, quality })) },
+        { lane: 'preview' },
+      );
+      if (isStale()) return null;
+      for (let i = 0; i < missing.length; i += 1) {
+        const shape = missing[i];
+        const mesh = batch.meshes[i];
+        if (shape && mesh) cacheMesh(meshCache, `${shape.handleId}:${quality}`, mesh);
+      }
+    } else {
+      for (const shape of missing) {
+        const tess = await kernel.tessellate(
+          { handleId: shape.handleId, quality },
+          { lane: 'preview' },
+        );
+        if (isStale()) return null;
+        cacheMesh(meshCache, `${shape.handleId}:${quality}`, tess.mesh);
+      }
+    }
+  }
   const nextMeshes: BodyMeshView[] = [];
   for (const shape of shapes) {
-    const tess = await kernel.tessellate(
-      { handleId: shape.handleId, quality },
-      { lane: 'preview' },
-    );
-    if (isStale()) {
-      return null;
-    }
-    nextMeshes.push({ handleId: shape.handleId, featureId: shape.featureId, mesh: tess.mesh });
+    const mesh = meshCache.get(`${shape.handleId}:${quality}`);
+    if (mesh) nextMeshes.push({ handleId: shape.handleId, featureId: shape.featureId, mesh });
   }
   return nextMeshes;
 }
@@ -66,6 +97,7 @@ type PreviewSlot = 'preview' | 'toolPreview';
 
 type RebuildState = {
   listeners: Set<() => void>;
+  meshCache: Map<string, KernelMeshData>;
   meshes: BodyMeshView[];
   previewMeshes: BodyMeshView[] | null;
   toolPreviewMeshes: BodyMeshView[] | null;
@@ -189,6 +221,7 @@ async function committedRebuild(
     try {
       const nextMeshes = await tessellateShapes(
         kernel,
+        state.meshCache,
         result.shapes,
         quality,
         () => state.disposed || mine !== state.generation,
@@ -260,8 +293,12 @@ async function previewSlotRebuild(
     if (slot === 'preview') state.previewResult = result;
     if (result.status === 'ok') {
       if (slot === 'preview') state.previewError = null;
-      const nextMeshes = await tessellateShapes(kernel, result.shapes, quality, () =>
-        isStale(state, mine, slot),
+      const nextMeshes = await tessellateShapes(
+        kernel,
+        state.meshCache,
+        result.shapes,
+        quality,
+        () => isStale(state, mine, slot),
       );
       if (nextMeshes === null) return slotMeshes(state, slot);
       if (slot === 'preview') state.previewMeshes = nextMeshes;
@@ -278,6 +315,7 @@ async function previewSlotRebuild(
 export function createRebuildController(store: DocumentStore, kernel: Kernel): RebuildController {
   const state: RebuildState = {
     listeners: new Set(),
+    meshCache: new Map(),
     meshes: [],
     previewMeshes: null,
     toolPreviewMeshes: null,
@@ -322,6 +360,7 @@ export function createRebuildController(store: DocumentStore, kernel: Kernel): R
     },
     dispose: () => {
       state.disposed = true;
+      state.meshCache.clear();
       state.listeners.clear();
     },
   };

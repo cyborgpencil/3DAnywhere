@@ -1,12 +1,10 @@
-import {
-  BufferGeometry,
-  Float32BufferAttribute,
-  Group,
-  Mesh,
-  type Material,
-  type Object3D,
-} from 'three';
+import { Group, Mesh, type Material, type Object3D } from 'three';
 import { disposeObject } from './disposeObject';
+import {
+  attachFaceHighlightShader,
+  updateFaceHighlightUniforms,
+  type FaceHighlightUniforms,
+} from './faceHighlightShader';
 import {
   addNominalRig,
   addStudioRig,
@@ -16,8 +14,8 @@ import {
   createSolidMaterial,
 } from './worldLook';
 import {
-  fillSolidColors,
-  solidTrianglePositions,
+  buildIndexedSolidGeometry,
+  resolveFaceHighlightInput,
   type ModelSelectionRef,
   type WorldSolidMesh,
   type WorldSolidMeshData,
@@ -47,10 +45,11 @@ export type RetainedSolids = {
 
 type BodyEntry = {
   readonly data: WorldSolidMeshData;
+  readonly meshVersion: string | undefined;
   readonly preview: boolean;
   readonly ghost: boolean;
   readonly root: Group;
-  readonly colors: Float32BufferAttribute;
+  readonly uniforms: FaceHighlightUniforms;
   readonly material: Material;
   colorKey: string;
   xray: boolean;
@@ -68,30 +67,32 @@ function highlightKey(solid: WorldSolidMesh, input: RetainedSolidsInput): string
 
 function createBody(solid: WorldSolidMesh, input: RetainedSolidsInput): BodyEntry {
   const root = new Group();
-  const positions = solidTrianglePositions(solid);
-  const colorArray = new Float32Array(positions.length);
-  fillSolidColors(colorArray, solid, input.selected, input.hovered);
-  const geom = new BufferGeometry();
-  geom.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  const colors = new Float32BufferAttribute(colorArray, 3);
-  geom.setAttribute('color', colors);
-  geom.computeVertexNormals();
   const ghost = Boolean(solid.ghost);
-  const material = ghost ? createGhostSolidMaterial() : createSolidMaterial(Boolean(solid.preview));
-  if (!ghost && !solid.preview) {
-    applySolidMaterialStyle(material, solid.style);
-  }
+  const material = ghost
+    ? createGhostSolidMaterial(false)
+    : createSolidMaterial(Boolean(solid.preview), false);
+  if (!ghost && !solid.preview) applySolidMaterialStyle(material, solid.style);
+  const geom = buildIndexedSolidGeometry(solid.mesh);
+  const hi = resolveFaceHighlightInput(solid, input.selected, input.hovered);
+  const uniforms = attachFaceHighlightShader(material, hi.baseColorHex);
+  updateFaceHighlightUniforms(uniforms, hi);
   const mesh = new Mesh(geom, material);
   mesh.userData = { handleId: solid.handleId, featureId: solid.featureId, kind: 'body' };
   root.add(mesh);
-  const featureEdges = createFeatureEdges(solid.mesh.positionsMm, solid.mesh.indices, ghost);
+  const featureEdges = createFeatureEdges(
+    solid.mesh.positionsMm,
+    solid.mesh.indices,
+    ghost,
+    solid.mesh.edgePositionsMm,
+  );
   if (featureEdges) root.add(featureEdges);
   const entry: BodyEntry = {
     data: solid.mesh,
+    meshVersion: solid.mesh.meshVersion,
     preview: Boolean(solid.preview),
     ghost,
     root,
-    colors,
+    uniforms,
     material,
     colorKey: highlightKey(solid, input),
     xray: false,
@@ -110,14 +111,23 @@ function applyXray(entry: BodyEntry, xray: boolean): void {
   entry.material.needsUpdate = true;
 }
 
-/** Rewrites a kept body's colors when its highlight changed; true when it did. */
+/** Rewrites a kept body's shader uniforms when its highlight or style changed. */
 function recolorBody(entry: BodyEntry, solid: WorldSolidMesh, input: RetainedSolidsInput): boolean {
   const key = highlightKey(solid, input);
   if (key === entry.colorKey) return false;
-  fillSolidColors(entry.colors.array as Float32Array, solid, input.selected, input.hovered);
-  entry.colors.needsUpdate = true;
+  updateFaceHighlightUniforms(
+    entry.uniforms,
+    resolveFaceHighlightInput(solid, input.selected, input.hovered),
+  );
   entry.colorKey = key;
   return true;
+}
+
+function sameBodyTessellation(entry: BodyEntry, solid: WorldSolidMesh): boolean {
+  if (entry.meshVersion !== undefined && solid.mesh.meshVersion !== undefined) {
+    return entry.meshVersion === solid.mesh.meshVersion;
+  }
+  return entry.data === solid.mesh;
 }
 
 /** Keeps the rig first and bodies in `solids` order (re-adds children only on a change). */
@@ -195,7 +205,7 @@ export function createRetainedSolids(
       let entry = bodies.get(solid.handleId);
       if (
         entry &&
-        (entry.data !== solid.mesh ||
+        (!sameBodyTessellation(entry, solid) ||
           entry.preview !== Boolean(solid.preview) ||
           entry.ghost !== Boolean(solid.ghost))
       ) {

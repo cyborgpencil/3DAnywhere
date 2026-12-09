@@ -1,8 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Group, type BufferAttribute, type Mesh, type MeshStandardMaterial } from 'three';
+import {
+  Color,
+  Group,
+  type BufferAttribute,
+  type LineSegments,
+  type Mesh,
+  type MeshStandardMaterial,
+} from 'three';
+import { type FaceHighlightUniforms } from './faceHighlightShader';
 import { createRetainedSolids, XRAY_OPACITY, type RetainedSolidsInput } from './retainedSolids';
 import { GHOST_SOLID_OPACITY } from './worldLook';
-import { SOLID_HOVER, SOLID_SELECTED, type WorldSolidMesh } from './worldSolids';
+import { FACE_HOVER, FACE_SELECTED, SOLID_COLOR, type WorldSolidMesh } from './worldSolids';
 
 /** A unit square made of two triangles, face 1 = triangle 0, face 2 = triangle 1. */
 function square(handleId: string): WorldSolidMesh {
@@ -35,51 +43,57 @@ function setup() {
   return { layer, rig, solids, a, base, root, mesh };
 }
 
-function triangleRgb(mesh: Mesh, t: number): number[] {
-  const arr = mesh.geometry.getAttribute('color').array as Float32Array;
-  return [arr[t * 9] ?? -1, arr[t * 9 + 1] ?? -1, arr[t * 9 + 2] ?? -1];
+function uniformsOf(mesh: Mesh): FaceHighlightUniforms {
+  return (mesh.material as MeshStandardMaterial).userData
+    .faceHighlightUniforms as FaceHighlightUniforms;
 }
 
 describe('createRetainedSolids', () => {
-  it('builds a body once and keeps the rig first', () => {
-    const { layer, rig, root } = setup();
+  it('builds an indexed body once with aFaceId and kernel edges, keeping the rig first', () => {
+    const { layer, rig, root, mesh } = setup();
     expect(layer.children[0]?.name).toBe('world-solids-rig');
     expect(root.children.map((c) => c.type)).toEqual(['Mesh', 'LineSegments']);
+    expect(mesh.geometry.getIndex()).not.toBeNull();
+    expect(mesh.geometry.getAttribute('color')).toBeUndefined();
+    expect(mesh.geometry.getAttribute('aFaceId')).toBeDefined();
+    const lines = root.children[1] as LineSegments;
+    expect(lines.geometry.getAttribute('position').count).toBe(2);
     expect(rig).toHaveBeenCalledTimes(1);
   });
 
-  it('hover and selection recolor in place: same mesh, no geometry rebuilt or disposed', () => {
+  it('hover and selection update uniforms in place: same mesh, no geometry rebuilt or disposed', () => {
     const { solids, base, root, mesh, rig } = setup();
     const dispose = vi.spyOn(mesh.geometry, 'dispose');
-    const colors = mesh.geometry.getAttribute('color') as BufferAttribute;
-    const plain = triangleRgb(mesh, 0);
-    const v0 = colors.version;
+    const faceIds = mesh.geometry.getAttribute('aFaceId') as BufferAttribute;
+    const u = uniformsOf(mesh);
+    const v0 = faceIds.version;
+    expect(u.uBaseColor.value.getHex()).toBe(new Color(SOLID_COLOR).getHex());
+    expect(u.uHoveredFaceId.value).toBe(-1);
     const stats = solids.update({ ...base, hovered: [{ kind: 'face', handleId: 'a', faceId: 1 }] });
     expect(stats).toEqual({ created: 0, removed: 0, recolored: 1 });
     expect(root.children[0]).toBe(mesh);
-    expect(mesh.geometry.getAttribute('color')).toBe(colors);
-    expect(colors.version).toBeGreaterThan(v0);
-    expect(triangleRgb(mesh, 0)).not.toEqual(plain);
-    expect(triangleRgb(mesh, 1)).toEqual(plain);
-    const hovered = triangleRgb(mesh, 0);
+    expect(mesh.geometry.getAttribute('aFaceId')).toBe(faceIds);
+    expect(faceIds.version).toBe(v0);
+    expect(u.uHoveredFaceId.value).toBe(1);
+    expect(u.uHoveredFaceColor.value.getHex()).toBe(new Color(FACE_HOVER).getHex());
     solids.update({ ...base, selected: [{ kind: 'face', handleId: 'a', faceId: 1 }] });
-    expect(triangleRgb(mesh, 0)).not.toEqual(hovered);
+    expect(u.uSelectedFaceCount.value).toBe(1);
+    expect(u.uSelectedFaces.value[0]).toBe(1);
+    expect(u.uSelectedFaceColor.value.getHex()).toBe(new Color(FACE_SELECTED).getHex());
     expect(dispose).not.toHaveBeenCalled();
     expect(rig).toHaveBeenCalledTimes(1);
-    expect(SOLID_HOVER).not.toBe(SOLID_SELECTED);
   });
 
-  it('an unchanged highlight does not touch the color attribute', () => {
+  it('an unchanged highlight does not trigger recolored', () => {
     const { solids, base, mesh } = setup();
-    const v0 = (mesh.geometry.getAttribute('color') as BufferAttribute).version;
+    const v0 = (mesh.geometry.getAttribute('aFaceId') as BufferAttribute).version;
     expect(solids.update({ ...base, hovered: [] }).recolored).toBe(0);
-    expect((mesh.geometry.getAttribute('color') as BufferAttribute).version).toBe(v0);
+    expect((mesh.geometry.getAttribute('aFaceId') as BufferAttribute).version).toBe(v0);
   });
 
   it('edge and vertex hover leave the body alone (their looks are marks)', () => {
     const { solids, base, root, mesh } = setup();
     const before = [...root.children];
-    const v0 = (mesh.geometry.getAttribute('color') as BufferAttribute).version;
     const stats = solids.update({
       ...base,
       hovered: [
@@ -89,7 +103,7 @@ describe('createRetainedSolids', () => {
     });
     expect(stats.recolored).toBe(0);
     expect(root.children).toEqual(before);
-    expect((mesh.geometry.getAttribute('color') as BufferAttribute).version).toBe(v0);
+    expect(uniformsOf(mesh).uHoveredFaceId.value).toBe(-1);
   });
 
   it('X-ray makes the body see-through in place and back', () => {
@@ -162,7 +176,6 @@ describe('createRetainedSolids', () => {
   it('applies per-body material style color, roughness and capped metalness in place without rebuilding geometry', () => {
     const { solids, base, root, mesh } = setup();
     const dispose = vi.spyOn(mesh.geometry, 'dispose');
-    const plain = triangleRgb(mesh, 0);
     const first = base.solids[0];
     if (!first) throw new Error('missing base solid');
     const stats = solids.update({
@@ -176,10 +189,39 @@ describe('createRetainedSolids', () => {
     });
     expect(stats).toEqual({ created: 0, removed: 0, recolored: 1 });
     expect(root.children[0]).toBe(mesh);
-    expect(triangleRgb(mesh, 0)).not.toEqual(plain);
+    expect(uniformsOf(mesh).uBaseColor.value.getHex()).toBe(new Color(0xd94b4b).getHex());
     const mat = mesh.material as MeshStandardMaterial;
     expect(mat.roughness).toBe(0.25);
     expect(mat.metalness).toBe(0.45);
     expect(dispose).not.toHaveBeenCalled();
+  });
+
+  it('retains a body across new wrapper objects with equal meshVersion and rebuilds when meshVersion changes', () => {
+    const { solids, base, a, mesh } = setup();
+    const dispose = vi.spyOn(mesh.geometry, 'dispose');
+    const versionedA: WorldSolidMesh = { ...a, mesh: { ...a.mesh, meshVersion: 'v1' } };
+    expect(solids.update({ ...base, solids: [versionedA] })).toEqual({
+      created: 1,
+      removed: 1,
+      recolored: 0,
+    });
+    expect(
+      solids.update({ ...base, solids: [{ ...versionedA, mesh: { ...versionedA.mesh } }] }),
+    ).toEqual({
+      created: 0,
+      removed: 0,
+      recolored: 0,
+    });
+    expect(
+      solids.update({
+        ...base,
+        solids: [{ ...versionedA, mesh: { ...versionedA.mesh, meshVersion: 'v2' } }],
+      }),
+    ).toEqual({
+      created: 1,
+      removed: 1,
+      recolored: 0,
+    });
+    expect(dispose).toHaveBeenCalledTimes(1);
   });
 });

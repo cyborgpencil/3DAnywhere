@@ -1,14 +1,25 @@
 import {
   BufferGeometry,
-  Color,
   Float32BufferAttribute,
   Line,
   LineBasicMaterial,
   Mesh,
+  Uint32BufferAttribute,
 } from 'three';
 import type { Object3D } from 'three';
 import type { BodyStyle, Vec3 } from '@3da/core';
-import { addStudioRig, createFeatureEdges, createSolidMaterial } from './worldLook';
+import {
+  attachFaceHighlightShader,
+  updateFaceHighlightUniforms,
+  type BodyHighlightMode,
+  type FaceHighlightInput,
+} from './faceHighlightShader';
+import {
+  addStudioRig,
+  applySolidMaterialStyle,
+  createFeatureEdges,
+  createSolidMaterial,
+} from './worldLook';
 
 export const SOLID_COLOR = 0xc8ced4;
 export const SOLID_PREVIEW = 0x1fd1c1;
@@ -32,6 +43,7 @@ export type WorldMeshEdgeGroup = {
 };
 
 export type WorldSolidMeshData = {
+  readonly meshVersion?: string | undefined;
   readonly positionsMm: Float32Array;
   readonly normals: Float32Array;
   readonly indices: Uint32Array;
@@ -70,94 +82,9 @@ function bodySelected(selected: readonly ModelSelectionRef[], handleId: string):
   return selected.some((item) => item.handleId === handleId && item.kind === 'body');
 }
 
-function faceSelected(
-  selected: readonly ModelSelectionRef[],
-  handleId: string,
-  faceId: number,
-): boolean {
-  return selected.some(
-    (item) => item.handleId === handleId && item.kind === 'face' && item.faceId === faceId,
-  );
-}
-
 function parseSolidColorHex(hex: string | undefined): number {
   if (!hex || !/^#[0-9a-fA-F]{6}$/.test(hex)) return SOLID_COLOR;
   return Number.parseInt(hex.slice(1), 16);
-}
-
-function triangleColor(
-  solid: WorldSolidMesh,
-  selected: readonly ModelSelectionRef[],
-  triangleIndex: number,
-  hovered: readonly ModelSelectionRef[] = [],
-): number {
-  const baseColor = parseSolidColorHex(solid.style?.colorHex);
-  const painted = paintTriangle(solid, selected, triangleIndex, SOLID_SELECTED, FACE_SELECTED);
-  if (painted !== undefined) return painted;
-  if (hovered.length > 0) {
-    const hoverPainted = paintTriangle(solid, hovered, triangleIndex, SOLID_HOVER, FACE_HOVER);
-    if (hoverPainted !== undefined) return hoverPainted;
-  }
-  return baseColor;
-}
-
-function paintTriangle(
-  solid: WorldSolidMesh,
-  refs: readonly ModelSelectionRef[],
-  triangleIndex: number,
-  bodyColor: number,
-  faceColor: number,
-): number | undefined {
-  if (solid.preview) return SOLID_PREVIEW;
-  if (bodySelected(refs, solid.handleId)) return bodyColor;
-  const groups = solid.mesh.faceGroups;
-  if (groups !== undefined) {
-    for (const group of groups) {
-      if (triangleIndex >= group.start && triangleIndex < group.start + group.count) {
-        if (faceSelected(refs, solid.handleId, group.faceId)) return faceColor;
-        break;
-      }
-    }
-  }
-  return undefined;
-}
-
-/** Non-indexed triangle positions for a body (three vertices per triangle). */
-export function solidTrianglePositions(solid: WorldSolidMesh): Float32Array {
-  const { positionsMm, indices } = solid.mesh;
-  const triCount = Math.floor(indices.length / 3);
-  const positions = new Float32Array(triCount * 9);
-  for (let t = 0; t < triCount; t += 1) {
-    const dest = t * 9;
-    for (let v = 0; v < 3; v += 1) {
-      const index = indices[t * 3 + v];
-      if (index === undefined) continue;
-      positions[dest + v * 3] = positionsMm[index * 3] ?? 0;
-      positions[dest + v * 3 + 1] = positionsMm[index * 3 + 1] ?? 0;
-      positions[dest + v * 3 + 2] = positionsMm[index * 3 + 2] ?? 0;
-    }
-  }
-  return positions;
-}
-
-/** Writes per-vertex highlight colors (selection over hover) into `colors` in place. */
-export function fillSolidColors(
-  colors: Float32Array,
-  solid: WorldSolidMesh,
-  selected: readonly ModelSelectionRef[],
-  hovered: readonly ModelSelectionRef[] = [],
-): void {
-  const triCount = Math.floor(solid.mesh.indices.length / 3);
-  const color = new Color();
-  for (let t = 0; t < triCount; t += 1) {
-    color.setHex(triangleColor(solid, selected, t, hovered));
-    const dest = t * 9;
-    for (let k = 0; k < 9; k += 3) {
-      colors[dest + k] = color.r;
-      colors[dest + k + 1] = color.g;
-      colors[dest + k + 2] = color.b;
-    }
-  }
 }
 
 /** True when an edge of this body is selected or hovered (the body's edge lines light up). */
@@ -172,18 +99,169 @@ export function solidEdgeHighlighted(
   );
 }
 
-function coloredPositions(
+function hasValidNormals(normals: Float32Array, expectedLength: number): boolean {
+  if (normals.length !== expectedLength) return false;
+  const limit = Math.min(normals.length, 30);
+  for (let i = 0; i < limit; i += 1) {
+    if ((normals[i] ?? 0) !== 0) return true;
+  }
+  return false;
+}
+
+function buildTriangleFaceIds(
+  triCount: number,
+  faceGroups: readonly WorldMeshFaceGroup[] | undefined,
+): Int32Array {
+  const triFaceId = new Int32Array(triCount).fill(-1);
+  if (!faceGroups) return triFaceId;
+  for (const group of faceGroups) {
+    const end = Math.min(triCount, group.start + group.count);
+    for (let t = Math.max(0, group.start); t < end; t += 1) {
+      triFaceId[t] = group.faceId;
+    }
+  }
+  return triFaceId;
+}
+
+function splitSeamVertices(
+  mesh: WorldSolidMeshData,
+  triFaceId: Int32Array,
+  firstFace: Int32Array,
+): {
+  readonly positionsMm: Float32Array;
+  readonly normals: Float32Array | null;
+  readonly indices: Uint32Array;
+  readonly faceIds: Float32Array;
+} {
+  const { positionsMm, normals, indices } = mesh;
+  const baseVertCount = Math.floor(positionsMm.length / 3);
+  const useNormals = hasValidNormals(normals, positionsMm.length);
+  const posList: number[] = Array.from(positionsMm);
+  const normList: number[] | null = useNormals ? Array.from(normals) : null;
+  const faceList: number[] = Array.from({ length: baseVertCount }, (_, i) => {
+    const f = firstFace[i] ?? -2;
+    return f === -2 ? -1 : f;
+  });
+  const outIndices = new Uint32Array(indices.length);
+  const seamMap = new Map<string, number>();
+  let nextIdx = baseVertCount;
+  for (let k = 0; k < indices.length; k += 1) {
+    const vi = indices[k] ?? 0;
+    const fid = triFaceId[Math.floor(k / 3)] ?? -1;
+    if (vi < baseVertCount && (firstFace[vi] === fid || firstFace[vi] === -2)) {
+      outIndices[k] = vi;
+      continue;
+    }
+    const key = `${String(vi)}:${String(fid)}`;
+    let mapped = seamMap.get(key);
+    if (mapped === undefined) {
+      mapped = nextIdx;
+      nextIdx += 1;
+      seamMap.set(key, mapped);
+      posList.push(
+        positionsMm[vi * 3] ?? 0,
+        positionsMm[vi * 3 + 1] ?? 0,
+        positionsMm[vi * 3 + 2] ?? 0,
+      );
+      if (normList) {
+        normList.push(normals[vi * 3] ?? 0, normals[vi * 3 + 1] ?? 0, normals[vi * 3 + 2] ?? 0);
+      }
+      faceList.push(fid);
+    }
+    outIndices[k] = mapped;
+  }
+  return {
+    positionsMm: new Float32Array(posList),
+    normals: normList ? new Float32Array(normList) : null,
+    indices: outIndices,
+    faceIds: new Float32Array(faceList),
+  };
+}
+
+/** Builds indexed solid geometry with a per-vertex `aFaceId` attribute for shader highlighting. */
+export function buildIndexedSolidGeometry(mesh: WorldSolidMeshData): BufferGeometry {
+  const geom = new BufferGeometry();
+  const triCount = Math.floor(mesh.indices.length / 3);
+  const vertCount = Math.floor(mesh.positionsMm.length / 3);
+  const triFaceId = buildTriangleFaceIds(triCount, mesh.faceGroups);
+  const firstFace = new Int32Array(vertCount).fill(-2);
+  let hasSeam = false;
+  for (let k = 0; k < triCount * 3; k += 1) {
+    const vi = mesh.indices[k] ?? 0;
+    const fid = triFaceId[Math.floor(k / 3)] ?? -1;
+    if (vi >= vertCount) continue;
+    if (firstFace[vi] === -2) firstFace[vi] = fid;
+    else if (firstFace[vi] !== fid) {
+      hasSeam = true;
+      break;
+    }
+  }
+  if (!hasSeam) {
+    const faceIds = new Float32Array(vertCount);
+    for (let v = 0; v < vertCount; v += 1) {
+      const f = firstFace[v] ?? -2;
+      faceIds[v] = f === -2 ? -1 : f;
+    }
+    geom.setAttribute('position', new Float32BufferAttribute(mesh.positionsMm, 3));
+    geom.setAttribute('aFaceId', new Float32BufferAttribute(faceIds, 1));
+    geom.setIndex(new Uint32BufferAttribute(mesh.indices, 1));
+    if (hasValidNormals(mesh.normals, mesh.positionsMm.length)) {
+      geom.setAttribute('normal', new Float32BufferAttribute(mesh.normals, 3));
+    } else {
+      geom.computeVertexNormals();
+    }
+    return geom;
+  }
+  const split = splitSeamVertices(mesh, triFaceId, firstFace);
+  geom.setAttribute('position', new Float32BufferAttribute(split.positionsMm, 3));
+  geom.setAttribute('aFaceId', new Float32BufferAttribute(split.faceIds, 1));
+  geom.setIndex(new Uint32BufferAttribute(split.indices, 1));
+  if (split.normals) geom.setAttribute('normal', new Float32BufferAttribute(split.normals, 3));
+  else geom.computeVertexNormals();
+  return geom;
+}
+
+/** Resolves shader highlight state with the same precedence as `fillSolidColors`. */
+export function resolveFaceHighlightInput(
   solid: WorldSolidMesh,
   selected: readonly ModelSelectionRef[],
-  hovered: readonly ModelSelectionRef[] = [],
-): {
-  readonly positions: Float32Array;
-  readonly colors: Float32Array;
-} {
-  const positions = solidTrianglePositions(solid);
-  const colors = new Float32Array(positions.length);
-  fillSolidColors(colors, solid, selected, hovered);
-  return { positions, colors };
+  hovered: readonly ModelSelectionRef[],
+): FaceHighlightInput {
+  const baseColorHex = parseSolidColorHex(solid.style?.colorHex);
+  let bodyMode: BodyHighlightMode = 0;
+  let bodyColorHex = baseColorHex;
+  if (solid.preview) {
+    bodyMode = 1;
+    bodyColorHex = SOLID_PREVIEW;
+  } else if (bodySelected(selected, solid.handleId)) {
+    bodyMode = 1;
+    bodyColorHex = SOLID_SELECTED;
+  } else if (bodySelected(hovered, solid.handleId)) {
+    bodyMode = 2;
+    bodyColorHex = SOLID_HOVER;
+  }
+  const selectedFaceIds: number[] = [];
+  for (const ref of selected) {
+    if (ref.handleId === solid.handleId && ref.kind === 'face' && ref.faceId !== undefined) {
+      selectedFaceIds.push(ref.faceId);
+    }
+  }
+  let hoveredFaceId: number | null = null;
+  for (const ref of hovered) {
+    if (ref.handleId === solid.handleId && ref.kind === 'face' && ref.faceId !== undefined) {
+      hoveredFaceId = ref.faceId;
+      break;
+    }
+  }
+  return {
+    baseColorHex,
+    bodyMode,
+    bodyColorHex,
+    selectedFaceIds,
+    selectedFaceColorHex: FACE_SELECTED,
+    hoveredFaceId,
+    hoveredFaceColorHex: FACE_HOVER,
+  };
 }
 
 function addSolidMesh(
@@ -192,15 +270,20 @@ function addSolidMesh(
   selected: readonly ModelSelectionRef[],
   hovered: readonly ModelSelectionRef[] = [],
 ): void {
-  const { positions, colors } = coloredPositions(solid, selected, hovered);
-  const geom = new BufferGeometry();
-  geom.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  geom.setAttribute('color', new Float32BufferAttribute(colors, 3));
-  geom.computeVertexNormals();
-  const mesh = new Mesh(geom, createSolidMaterial(Boolean(solid.preview)));
+  const geom = buildIndexedSolidGeometry(solid.mesh);
+  const material = createSolidMaterial(Boolean(solid.preview), false);
+  if (!solid.preview) applySolidMaterialStyle(material, solid.style);
+  const uniforms = attachFaceHighlightShader(material, parseSolidColorHex(solid.style?.colorHex));
+  updateFaceHighlightUniforms(uniforms, resolveFaceHighlightInput(solid, selected, hovered));
+  const mesh = new Mesh(geom, material);
   mesh.userData = { handleId: solid.handleId, featureId: solid.featureId, kind: 'body' };
   scene.add(mesh);
-  const featureEdges = createFeatureEdges(solid.mesh.positionsMm, solid.mesh.indices);
+  const featureEdges = createFeatureEdges(
+    solid.mesh.positionsMm,
+    solid.mesh.indices,
+    false,
+    solid.mesh.edgePositionsMm,
+  );
   if (featureEdges) {
     scene.add(featureEdges);
   }

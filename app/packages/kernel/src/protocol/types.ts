@@ -21,6 +21,7 @@ export type KernelOpKind =
   | 'boolean'
   | 'rebuild'
   | 'tessellate'
+  | 'tessellateBatch'
   | 'importStep'
   | 'exportStep'
   | 'exportMesh'
@@ -159,6 +160,7 @@ export type KernelMeshEdgeGroup = {
 
 export type KernelMeshData = {
   readonly handleId: KernelHandleId;
+  readonly meshVersion?: string | undefined;
   readonly positionsMm: Float32Array;
   readonly normals: Float32Array;
   readonly indices: Uint32Array;
@@ -253,6 +255,16 @@ export type TessellateResult = {
   readonly mesh: KernelMeshData;
 };
 
+export type TessellateBatchItem = TessellateRequest;
+
+export type TessellateBatchRequest = {
+  readonly items: readonly TessellateBatchItem[];
+};
+
+export type TessellateBatchResult = {
+  readonly meshes: readonly KernelMeshData[];
+};
+
 export type ImportStepRequest = {
   readonly bytes: Uint8Array;
   readonly fileName?: string | undefined;
@@ -334,6 +346,13 @@ export type KernelWorkerRequestMessage =
       readonly kind: 'request';
       readonly requestId: KernelRequestId;
       readonly lane: KernelRequestLane;
+      readonly op: 'tessellateBatch';
+      readonly payload: TessellateBatchRequest;
+    }
+  | {
+      readonly kind: 'request';
+      readonly requestId: KernelRequestId;
+      readonly lane: KernelRequestLane;
       readonly op: 'importStep';
       readonly payload: ImportStepRequest;
     }
@@ -387,6 +406,12 @@ export type KernelWorkerResponseMessage =
       readonly requestId: KernelRequestId;
       readonly op: 'tessellate';
       readonly payload: TessellateResult;
+    }
+  | {
+      readonly kind: 'result';
+      readonly requestId: KernelRequestId;
+      readonly op: 'tessellateBatch';
+      readonly payload: TessellateBatchResult;
     }
   | {
       readonly kind: 'result';

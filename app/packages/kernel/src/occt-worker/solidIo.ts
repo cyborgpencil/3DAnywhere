@@ -9,6 +9,8 @@ import type {
   ImportStepResult,
   KernelHandleId,
   KernelMeshData,
+  TessellateBatchRequest,
+  TessellateBatchResult,
   TessellateRequest,
   TessellateResult,
   TessellationQuality,
@@ -50,6 +52,7 @@ export function tessellateStoredShape(
   const groupDiv = maxGroupEnd > triangleCount ? 3 : 1;
   return {
     handleId,
+    meshVersion: `${handleId}:${quality ?? 'standard'}:${String(tolerance)}`,
     positionsMm: new Float32Array(mesh.vertices),
     normals: new Float32Array(mesh.normals),
     indices: new Uint32Array(mesh.triangles),
@@ -98,6 +101,17 @@ export function runTessellate(session: SolidSession, request: TessellateRequest)
       request.handleId,
       request.quality,
       request.linearDeflectionMm,
+    ),
+  };
+}
+
+export function runTessellateBatch(
+  session: SolidSession,
+  request: TessellateBatchRequest,
+): TessellateBatchResult {
+  return {
+    meshes: request.items.map((item) =>
+      tessellateStoredShape(session, item.handleId, item.quality, item.linearDeflectionMm),
     ),
   };
 }

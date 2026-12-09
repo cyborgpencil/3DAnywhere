@@ -181,4 +181,29 @@ describe('planWorldSceneUpdate', () => {
       planWorldSceneUpdate(base, { ...base, solids: [{ ...solid, ghost: true }] }).rebuild,
     ).toContain('solids');
   });
+
+  it('rebuilds solids when body style changes and skips rebuild when meshVersion matches', () => {
+    expect(
+      planWorldSceneUpdate(base, {
+        ...base,
+        solids: [
+          {
+            ...solid,
+            style: { colorHex: '#D94B4B', preset: 'pla-red', roughness: 0.4, metalness: 0 },
+          },
+        ],
+      }).rebuild,
+    ).toContain('solids');
+    const v1: WorldSolidMesh = {
+      ...solid,
+      mesh: { ...solid.mesh, meshVersion: 'h1:standard:0.15' },
+    };
+    const withV1 = { ...base, solids: [v1] };
+    expect(
+      planWorldSceneUpdate(withV1, {
+        ...withV1,
+        solids: [{ ...v1, mesh: { ...v1.mesh } }],
+      }).rebuild,
+    ).toEqual([]);
+  });
 });

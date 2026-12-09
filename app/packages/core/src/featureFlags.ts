@@ -1,12 +1,17 @@
-/** Feature flags gating CH-REWRITE-SPB3 & CH-BRIDGE-TOOL cleanly for Ship Loop rollout. */
+/** Feature flags gating Ship Loop rollouts cleanly. */
 export type FeatureFlagKey =
-  'partSketchInputs' | 'navigationPresets' | 'materialsMode' | 'bridgeTool';
+  | 'partSketchInputs'
+  | 'navigationPresets'
+  | 'materialsMode'
+  | 'bridgeTool'
+  | 'retainedIndexedRenderer';
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
   partSketchInputs: true,
   navigationPresets: true,
   materialsMode: true,
   bridgeTool: true,
+  retainedIndexedRenderer: true,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

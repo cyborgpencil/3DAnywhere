@@ -20,6 +20,7 @@ export const DEFAULT_LANE: Record<KernelOpKind, KernelRequestLane> = {
   boolean: 'commit',
   rebuild: 'commit',
   tessellate: 'preview',
+  tessellateBatch: 'preview',
   importStep: 'job',
   exportStep: 'job',
   exportMesh: 'job',

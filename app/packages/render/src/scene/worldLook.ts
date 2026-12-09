@@ -1,4 +1,4 @@
-import type { BodyStyle } from '@3da/core';
+import { isFeatureEnabled, type BodyStyle } from '@3da/core';
 import {
   CanvasTexture,
   Color,
@@ -199,9 +199,9 @@ export function addNominalRig(scene: Object3D): void {
   addLights(scene, { minX: -160, minY: -110, minZ: 0, maxX: 160, maxY: 110, maxZ: 120 });
 }
 
-export function createSolidMaterial(preview: boolean): MeshStandardMaterial {
+export function createSolidMaterial(preview: boolean, vertexColors = false): MeshStandardMaterial {
   return new MeshStandardMaterial({
-    vertexColors: true,
+    vertexColors,
     color: 0xffffff,
     roughness: SOLID_ROUGHNESS,
     metalness: SOLID_METALNESS,
@@ -226,9 +226,9 @@ const GHOST_EDGE_COLOR = 0xb9c1c8;
 const GHOST_EDGE_OPACITY = 0.6;
 
 /** Unshaded, see-through body for a ghost: no lighting, no depth write. */
-export function createGhostSolidMaterial(): MeshBasicMaterial {
+export function createGhostSolidMaterial(vertexColors = false): MeshBasicMaterial {
   return new MeshBasicMaterial({
-    vertexColors: true,
+    vertexColors,
     color: 0xffffff,
     side: DoubleSide,
     transparent: true,
@@ -238,12 +238,34 @@ export function createGhostSolidMaterial(): MeshBasicMaterial {
   });
 }
 
-/** Silhouette / feature edges from the indexed solid. Rebuilt with the mesh. */
+function edgeLineMaterial(ghost: boolean): LineBasicMaterial {
+  return new LineBasicMaterial({
+    color: ghost ? GHOST_EDGE_COLOR : 0x22272b,
+    transparent: true,
+    opacity: ghost ? GHOST_EDGE_OPACITY : EDGE_OPACITY,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+}
+
+/**
+ * Silhouette / feature edges for a solid. When the kernel supplies `edgePositionsMm` (and
+ * `retainedIndexedRenderer` is enabled), renders those edges directly without running
+ * Three's CPU `EdgesGeometry` pass on every triangle.
+ */
 export function createFeatureEdges(
   positionsMm: Float32Array,
   indices: Uint32Array,
   ghost = false,
+  edgePositionsMm?: Float32Array,
 ): LineSegments | null {
+  if (edgePositionsMm !== undefined && isFeatureEnabled('retainedIndexedRenderer')) {
+    if (edgePositionsMm.length < 6) return null;
+    const edgeGeom = new BufferGeometry();
+    edgeGeom.setAttribute('position', new Float32BufferAttribute(edgePositionsMm, 3));
+    return new LineSegments(edgeGeom, edgeLineMaterial(ghost));
+  }
   if (indices.length < 3 || positionsMm.length < 9) return null;
   const geom = new BufferGeometry();
   geom.setAttribute('position', new Float32BufferAttribute(positionsMm, 3));
@@ -255,13 +277,5 @@ export function createFeatureEdges(
     edges.dispose();
     return null;
   }
-  const mat = new LineBasicMaterial({
-    color: ghost ? GHOST_EDGE_COLOR : 0x22272b,
-    transparent: true,
-    opacity: ghost ? GHOST_EDGE_OPACITY : EDGE_OPACITY,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
-  });
-  return new LineSegments(edges, mat);
+  return new LineSegments(edges, edgeLineMaterial(ghost));
 }

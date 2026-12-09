@@ -172,13 +172,19 @@ function refEq(a: ModelSelectionRef, b: ModelSelectionRef): boolean {
 }
 
 function solidEq(a: WorldSolidMesh, b: WorldSolidMesh): boolean {
+  const sameMesh =
+    a.mesh === b.mesh ||
+    (a.mesh.meshVersion !== undefined && a.mesh.meshVersion === b.mesh.meshVersion);
   return (
     a === b ||
-    (a.mesh === b.mesh &&
+    (sameMesh &&
       a.handleId === b.handleId &&
       a.featureId === b.featureId &&
       Boolean(a.preview) === Boolean(b.preview) &&
-      Boolean(a.ghost) === Boolean(b.ghost))
+      Boolean(a.ghost) === Boolean(b.ghost) &&
+      a.style?.colorHex === b.style?.colorHex &&
+      a.style?.roughness === b.style?.roughness &&
+      a.style?.metalness === b.style?.metalness)
   );
 }
 

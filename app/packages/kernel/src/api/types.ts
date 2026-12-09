@@ -20,6 +20,8 @@ import type {
   MeasureElementResult,
   RebuildRequest,
   RebuildResult,
+  TessellateBatchRequest,
+  TessellateBatchResult,
   TessellateRequest,
   TessellateResult,
 } from '../protocol/types';
@@ -119,6 +121,10 @@ export type Kernel = {
     request: TessellateRequest,
     options?: KernelCallOptions,
   ) => Promise<TessellateResult>;
+  readonly tessellateBatch?: (
+    request: TessellateBatchRequest,
+    options?: KernelCallOptions,
+  ) => Promise<TessellateBatchResult>;
   readonly importStep: (
     request: ImportStepRequest,
     options?: KernelCallOptions,

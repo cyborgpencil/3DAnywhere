@@ -15,6 +15,8 @@ import type {
   MeasureElementResult,
   RebuildRequest,
   RebuildResult,
+  TessellateBatchRequest,
+  TessellateBatchResult,
   TessellateRequest,
   TessellateResult,
 } from '../protocol/types';
@@ -59,6 +61,10 @@ export function createOcctAppKernel(options: OcctAppKernelOptions = {}): OcctApp
       request: TessellateRequest,
       options?: KernelCallOptions,
     ): Promise<TessellateResult> => bridge.send('tessellate', request, options),
+    tessellateBatch: (
+      request: TessellateBatchRequest,
+      options?: KernelCallOptions,
+    ): Promise<TessellateBatchResult> => bridge.send('tessellateBatch', request, options),
     importStep: (
       request: ImportStepRequest,
       options?: KernelCallOptions,

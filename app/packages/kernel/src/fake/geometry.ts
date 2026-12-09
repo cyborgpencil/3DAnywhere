@@ -393,6 +393,7 @@ export function tessellateBox(
   const { edgePositionsMm, edgeGroups } = buildBoxEdgeData(bbox, edges);
   return {
     handleId,
+    meshVersion: `${handleId}:${quality}`,
     positionsMm,
     normals,
     indices,

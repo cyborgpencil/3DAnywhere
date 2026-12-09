@@ -9,7 +9,13 @@ import type {
 import { runRebuild } from './solidRebuild';
 import { runMeasureElement } from './solidMeasure';
 import { runBoolean, runExtrude, createSolidSession, disposeSolidSession } from './solidSession';
-import { runExportMesh, runExportStep, runImportStep, runTessellate } from './solidIo';
+import {
+  runExportMesh,
+  runExportStep,
+  runImportStep,
+  runTessellate,
+  runTessellateBatch,
+} from './solidIo';
 
 const session = createSolidSession();
 const cancelledIds = new Set<KernelRequestId>();
@@ -37,6 +43,14 @@ function transferablesOf(message: KernelWorkerResponseMessage): Transferable[] {
     buffers.push(mesh.positionsMm.buffer, mesh.normals.buffer, mesh.indices.buffer);
     if (mesh.edgePositionsMm !== undefined) {
       buffers.push(mesh.edgePositionsMm.buffer);
+    }
+  }
+  if (message.op === 'tessellateBatch') {
+    for (const mesh of message.payload.meshes) {
+      buffers.push(mesh.positionsMm.buffer, mesh.normals.buffer, mesh.indices.buffer);
+      if (mesh.edgePositionsMm !== undefined) {
+        buffers.push(mesh.edgePositionsMm.buffer);
+      }
     }
   }
   if (message.op === 'exportStep') {
@@ -101,6 +115,13 @@ async function executeOp(
         requestId: request.requestId,
         op: 'tessellate',
         payload: runTessellate(session, request.payload),
+      };
+    case 'tessellateBatch':
+      return {
+        kind: 'result',
+        requestId: request.requestId,
+        op: 'tessellateBatch',
+        payload: runTessellateBatch(session, request.payload),
       };
     case 'importStep':
       return {

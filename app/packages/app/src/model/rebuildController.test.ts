@@ -14,7 +14,7 @@ import {
   type IdGenerator,
 } from '@3da/core';
 import { createFakeKernel } from '@3da/kernel';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { getSketchKernelProfiles } from './buildKernelProfiles';
 import { createRebuildController } from './rebuildController';
 import { rebuildSignature, shouldAutoRebuild } from './rebuildSignature';
@@ -439,6 +439,34 @@ describe('kernel profiles, rebuildController, and rebuildSignature', () => {
     ctrl.clearPreview();
     expect(ctrl.getPreviewMeshes()).toBeNull();
     expect(ctrl.getToolPreviewMeshes()).toBeNull();
+    ctrl.dispose();
+  });
+
+  it('batches uncached tessellations in a single call and reuses cached meshes on unchanged rebuilds', async () => {
+    const { store, sketchId, componentId } = seedRectSketch();
+    const kernel = createFakeKernel();
+    const batchSpy = vi.spyOn(kernel, 'tessellateBatch' as never);
+    const singleSpy = vi.spyOn(kernel, 'tessellate');
+    store.dispatch(
+      addFeatureCommand(componentId, {
+        id: 'ex-1',
+        name: 'Extrude 1',
+        suppressed: false,
+        kind: 'extrude',
+        sketchId,
+        profileId: null,
+        distanceMm: 10,
+        direction: 'positive',
+      }),
+    );
+    const ctrl = createRebuildController(store, kernel);
+    const r1 = await ctrl.rebuild();
+    expect(r1.status).toBe('ok');
+    expect(batchSpy).toHaveBeenCalledTimes(1);
+    expect(singleSpy).not.toHaveBeenCalled();
+    expect(ctrl.getMeshes()[0]?.mesh.meshVersion).toMatch(/^fake-.*:standard$/);
+    await ctrl.rebuild();
+    expect(batchSpy).toHaveBeenCalledTimes(1);
     ctrl.dispose();
   });
 });

@@ -33,6 +33,14 @@ function wrapOcctKernel(
     boolean: async (request, opts) => (await started()).boolean(request, opts),
     rebuild: async (request, opts) => (await started()).rebuild(request, opts),
     tessellate: async (request, opts) => (await started()).tessellate(request, opts),
+    tessellateBatch: async (request, opts) => {
+      const k = await started();
+      if (k.tessellateBatch) return k.tessellateBatch(request, opts);
+      const meshes = await Promise.all(
+        request.items.map(async (item) => (await k.tessellate(item, opts)).mesh),
+      );
+      return { meshes };
+    },
     importStep: async (request, opts) => (await started()).importStep(request, opts),
     exportStep: async (request, opts) => (await started()).exportStep(request, opts),
     exportMesh: async (request, opts) => (await started()).exportMesh(request, opts),

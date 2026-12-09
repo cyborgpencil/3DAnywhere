@@ -35,6 +35,8 @@ import type {
   MeasureElementResult,
   RebuildRequest,
   RebuildResult,
+  TessellateBatchRequest,
+  TessellateBatchResult,
   TessellateRequest,
   TessellateResult,
 } from '../protocol/types';
@@ -310,6 +312,15 @@ function performTessellate(state: FakeKernelState, request: TessellateRequest): 
   };
 }
 
+function performTessellateBatch(
+  state: FakeKernelState,
+  request: TessellateBatchRequest,
+): TessellateBatchResult {
+  return {
+    meshes: request.items.map((item) => performTessellate(state, item).mesh),
+  };
+}
+
 function performImportStep(state: FakeKernelState, request: ImportStepRequest): ImportStepResult {
   const decoded = decodeFakeStep(request.bytes);
   const imported: KernelShapeSummary[] = decoded.map((item) => {
@@ -393,6 +404,10 @@ export function createFakeKernel(options?: FakeKernelOptions): Kernel {
       runKernelOp(state, 'commit', 'rebuild', opts, (ctx) => performRebuild(state, req, ctx)),
     tessellate: (req, opts) =>
       runKernelOp(state, 'preview', 'tessellate', opts, () => performTessellate(state, req)),
+    tessellateBatch: (req, opts) =>
+      runKernelOp(state, 'preview', 'tessellateBatch', opts, () =>
+        performTessellateBatch(state, req),
+      ),
     importStep: (req, opts) =>
       runKernelOp(state, 'job', 'importStep', opts, () => performImportStep(state, req)),
     exportStep: (req, opts) =>

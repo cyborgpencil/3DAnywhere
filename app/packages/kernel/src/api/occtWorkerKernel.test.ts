@@ -5,7 +5,7 @@ import type { BooleanFeature, ExtrudeFeature } from '@3da/core';
 import type { KernelProfile2D } from '../protocol/types';
 import type { SpikeWorkerRequest, SpikeWorkerResponse } from '../protocol/spikeTypes';
 import { createExtrudedSolid } from '../occt-worker/solidGeometry';
-import { tessellateStoredShape } from '../occt-worker/solidIo';
+import { runTessellateBatch, tessellateStoredShape } from '../occt-worker/solidIo';
 import { runRebuild } from '../occt-worker/solidRebuild';
 import { createSolidSession, disposeSolidSession } from '../occt-worker/solidSession';
 import { createOcctWorkerKernel } from './occtWorkerKernel';
@@ -815,6 +815,12 @@ describe('OcctWorkerKernel', () => {
     expect(resBroken.error?.message).toContain('face reference no longer resolves');
     expect(resBroken.shapes[0]?.volumeMm3).toBeCloseTo(12_000 - Math.PI * 2 * 2 * 10, 0);
     expect(resBroken.featureReports.find((r) => r.featureId === 'hole-bad')?.status).toBe('failed');
+
+    const batch = runTessellateBatch(session, {
+      items: resSide.shapes.map((s) => ({ handleId: s.handleId, quality: 'preview' })),
+    });
+    expect(batch.meshes).toHaveLength(resSide.shapes.length);
+    expect(batch.meshes[0]?.meshVersion).toBe(`${resSide.shapes[0]?.handleId ?? ''}:preview:0.5`);
 
     disposeSolidSession(session);
   }, 30_000);
