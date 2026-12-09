@@ -1,6 +1,6 @@
 # design/bridge-tool
 
-**Bridge tool v1** (7 desktop frames at `1280 × 720`, 1 inner-screen frame at `752 × 835` @ 3x). Design folder for Erik's Bridge tool change request (straight solid between two picked sketch points, parametric follow, `New body` or `Join both bodies`, `Flush` ends in v1).
+**Bridge tool v1** (7 desktop frames at `1280 × 720`, 1 inner-screen frame at `752 × 835` @ 3x). Design folder for the Bridge tool change request (straight solid between two picked sketch points, parametric follow, `New body` or `Join both bodies`, `Flush` ends in v1).
 
 Frames live in `design/bridge-tool/mockups/`; source `mockups/bridge_tool_v2.py` (reuses `design/sketch-part-batch2/mockups/spb2_kit.py` and `design/mockup-kit/desktop_kit.py`). PNGs are git-ignored; rebuild with:
 
