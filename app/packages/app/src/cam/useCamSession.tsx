@@ -183,9 +183,11 @@ function renderCamChrome(
     <CamPanelsChrome
       active={s.active}
       panel={s.panel}
+      projectName={s.doc.name}
       setupDraft={s.setupDraft}
       stockPreview={stockPreview}
       tools={tools}
+      operations={camProject?.operations ?? []}
       selectedToolId={s.finishingDraft?.toolId ?? tools[0]?.id ?? 'tool-ball-3'}
       finishingDraft={s.finishingDraft}
       roughingDraft={s.roughingDraft}

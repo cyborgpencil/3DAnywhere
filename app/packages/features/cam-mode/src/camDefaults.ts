@@ -7,6 +7,7 @@ import type {
   ProjectDocument,
   Vec3Mm,
 } from '@3da/core';
+import { resolveWcsOriginPoint } from './wcsOrigins';
 
 export type Bounds3D = {
   readonly min: Vec3Mm;
@@ -164,14 +165,8 @@ export function computeStockBox(bounds: Bounds3D, setup: CamStockSetup): CamStoc
       z: bounds.max.z + setup.marginZTopMm,
     };
   }
-  const wcsOriginMm = resolveWcsOrigin(min, max, setup.wcsOrigin);
+  const wcsOriginMm = resolveWcsOriginPoint(min, max, setup.wcsOrigin);
   return { min, max, wcsOriginMm };
-}
-
-function resolveWcsOrigin(min: Vec3Mm, max: Vec3Mm, mode: CamStockSetup['wcsOrigin']): Vec3Mm {
-  if (mode === 'stock-top-front-left') return { x: min.x, y: min.y, z: max.z };
-  if (mode === 'part-origin') return { x: 0, y: 0, z: 0 };
-  return { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2, z: max.z };
 }
 
 export type CamDrillHole = {

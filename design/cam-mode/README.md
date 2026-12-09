@@ -11,6 +11,8 @@ Assumed setup note in every frame: `Assumed setup: SMW plate, Hobby vise centere
 3. `cam-mode-03-finishing.html` — 3D Parallel & Waterline Finishing toolpath parameters + 3D cyan/orange toolpath polyline preview and Carvera Air-scale 3D machine shapes.
 4. `cam-mode-04-roughing.html` — 3D Adaptive / Pocket Roughing (step-down, stepover, stock leave) with stepped toolpaths following part geometry inside the `100 × 60 × 19` mm stock and Carvera Air-scale 3D machine shapes.
 5. `cam-mode-05-simulation-post.html` — 3D Material-Removal Simulation (remaining stock heightfield + Play/Pause/Scrub + gouge/collision checks, end mill/spindle following toolpath) & Multi-Setup `.nc` G-code export.
+6. `cam-mode-06-setup-wcs-v1.html` — CAM v1 Setup & Fixtures card (machine profile, BBox/Fixed stock, 9 WCS `G54`–`G59.3`, 10-point WCS origin picker, SMW plate + Hobby Mod Vise keep-out overlay, Flip Setup, Setup Sheet action).
+7. `cam-mode-07-setup-sheet.html` — CAM v1 Printable Setup Sheet preview modal (stock & WCS summary, Carvera Air probing checklist `G28.2`/`M495`/`M491`, operations table, safety warnings, Save HTML).
 
 ## Stated Design Guesses
 

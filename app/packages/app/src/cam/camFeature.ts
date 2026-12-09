@@ -86,6 +86,36 @@ export {
   type CamLinkTier,
   type CamRapidSafetyIssue,
 } from '../../../features/cam-mode/src/camLinking';
+export {
+  CAM_MACHINE_PROFILES,
+  CAM_MACHINE_PROFILE_LIST,
+  getMachineProfile,
+  type CamMachineProfile,
+  type CamToolChangeStyle,
+} from '../../../features/cam-mode/src/machineProfiles';
+export {
+  HOBBY_MOD_VISE_DIMENSIONS_MM,
+  SMW_PLATE_DIMENSIONS_MM,
+  checkToolpathFixtureCollisions,
+  computeFixtureKeepOuts,
+  type CamFixtureCollision,
+  type CamKeepOutBox,
+} from '../../../features/cam-mode/src/fixtures';
+export {
+  CAM_10_POINT_ORIGINS,
+  CAM_EXTRA_ORIGINS,
+  CAM_WCS_CODES,
+  createFlipSetupRecord,
+  flipPointForSetup,
+  nextWcsCode,
+  resolveWcsOriginPoint,
+  type CamWcsControlPointOption,
+} from '../../../features/cam-mode/src/wcsOrigins';
+export {
+  generateSetupSheetHtml,
+  type SetupSheetInput,
+} from '../../../features/cam-mode/src/setupSheet';
+export { CamSetupSheetModal } from '../../../features/cam-mode/src/CamSetupSheetModal';
 
 /** Creates a dedicated CAM compute worker backed by `@3da/compute`. */
 export function createCamComputeWorker(): ComputeWorkerLike {

@@ -85,3 +85,30 @@ export {
   type CamLinkTier,
   type CamRapidSafetyIssue,
 } from './camLinking';
+export {
+  CAM_MACHINE_PROFILES,
+  CAM_MACHINE_PROFILE_LIST,
+  getMachineProfile,
+  type CamMachineProfile,
+  type CamToolChangeStyle,
+} from './machineProfiles';
+export {
+  HOBBY_MOD_VISE_DIMENSIONS_MM,
+  SMW_PLATE_DIMENSIONS_MM,
+  checkToolpathFixtureCollisions,
+  computeFixtureKeepOuts,
+  type CamFixtureCollision,
+  type CamKeepOutBox,
+} from './fixtures';
+export {
+  CAM_10_POINT_ORIGINS,
+  CAM_EXTRA_ORIGINS,
+  CAM_WCS_CODES,
+  createFlipSetupRecord,
+  flipPointForSetup,
+  nextWcsCode,
+  resolveWcsOriginPoint,
+  type CamWcsControlPointOption,
+} from './wcsOrigins';
+export { generateSetupSheetHtml, type SetupSheetInput } from './setupSheet';
+export { CamSetupSheetModal } from './CamSetupSheetModal';

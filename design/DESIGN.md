@@ -1059,6 +1059,8 @@ Owner approved batches `B1`, `B2`, `B4`, `B5` and the full Schema 5 rewrite `B3`
   - What is mounted on the bed right now (stock MDF vs SMW fixture plate vs vise/4th axis) and exact SMW plate hole edge offsets.
   - Z stack height from SMW plate top to spindle nose at Z-home, and vise max jaw opening.
   - Actual installed end mill geometry and stick-out, touch probe dimensions, exact tool setter position and size, and 4th axis center height.
+- **Resolved (`CM3` — CAM v1 Setup, 10-point WCS, Fixtures & Setup Sheet, 2026-12-09, frames `cam-mode-06..07`, behind `camV1`):**
+  - `CamSetupPanel` behind `camV1` exposes machine profiles (`Carvera Air 3-Axis`, `Generic GRBL 1.1`, `Smoothieware CNC`, `LinuxCNC`), Fixed Size X/Y/Z inputs, 9 WCS (`G54`–`G59.3`), 10-point stock WCS origin picker (Top/Bottom 4 corners + center), fixture keep-out presets (`SMW Plate`, `Hobby Mod Vise`, `SMW + Vise`), `Flip X`/`Flip Y` back-side setup helper, and `CamSetupSheetModal` printable HTML Setup Sheet export.
 
 ### Sketch & Part batch 2 (CH-SKETCH-PART-BATCH, 2026-12-08; frames in `design/sketch-part-batch2/`, `SP2-1` to `SP2-16`)
 

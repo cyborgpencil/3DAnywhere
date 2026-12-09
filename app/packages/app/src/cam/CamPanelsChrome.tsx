@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import type { CamStockBox, CamStockSetup, CamTool } from '@3da/core';
+import type { CamOperation, CamStockBox, CamStockSetup, CamTool } from '@3da/core';
 import type {
   CamDrillHole,
   CamToolpathResult,
@@ -17,9 +17,11 @@ export type CamPanelKind =
 export type CamPanelsChromeProps = {
   readonly active: boolean;
   readonly panel: CamPanelKind;
+  readonly projectName?: string | undefined;
   readonly setupDraft: CamStockSetup | null;
   readonly stockPreview: CamStockBox | null;
   readonly tools: readonly CamTool[];
+  readonly operations?: readonly CamOperation[] | undefined;
   readonly selectedToolId: string;
   readonly finishingDraft: FinishingDraft | null;
   readonly roughingDraft: RoughingDraft | null;
@@ -113,6 +115,9 @@ export function CamPanelsChrome(props: CamPanelsChromeProps): ReactElement | nul
       <CamSetupPanel
         setup={props.setupDraft}
         stockPreview={props.stockPreview}
+        projectName={props.projectName}
+        tools={props.tools}
+        operations={props.operations}
         onChange={props.onChangeSetup}
         onApply={props.onApplySetup}
         onCancel={props.onClosePanel}
