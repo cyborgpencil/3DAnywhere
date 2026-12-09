@@ -13,7 +13,7 @@ Covers the three Part-mode states omitted from earlier feature folders: empty Pa
 
 | Frame | Shows | Status |
 | --- | --- | --- |
-| `part-01-empty-state` | Part mode with no bodies yet: empty 3D grid, status hint pill, non-blocking empty-state hint card (`Switch to Sketch`, `Open / Import…`), and Part left-rail tools dimmed with disabled tooltip reasons (`Boolean: needs two bodies`, etc.). | built (`PartEmptyState`, `LeftRail` disabled reasons) |
+| `part-01-empty-state` | Part mode with no bodies yet: empty 3D grid, status hint pill, non-blocking empty-state hint card (`Switch to Sketch`, `Open / Import…`), and Part left-rail tools dimmed with disabled tooltip reasons (`Boolean: needs two bodies`, etc.). | superseded (`PartEmptyState` / `No bodies yet` popup removed in PR #219) |
 | `part-02-selected-body-actions` | Single selected body (turquoise), `Select` bar (`Body` default), selection summary chip, live single-body Part tools, and right-click context menu (`Move`, `Duplicate`, `Copy`, `Paste`, `Construct`, `Hide`, `Delete`). | built (`CanvasContextMenu`, `SelectionBar`, `LeftRail` Part mode) |
 | `part-03-multi-body-selection` | Two solid bodies selected via `Shift+click` (both turquoise), multi-body selection summary chip (count + combined volume), status pill count, and `Boolean (B)` / `Move (G)` enabled on the rails. | built (`SelectionBar`, `useBooleanSession`, `useMoveSession`; combined-volume chip planned) |
 

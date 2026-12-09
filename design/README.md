@@ -197,7 +197,7 @@ Every frame, what it shows, its build status (**built** / **partial** / **not bu
 | `shortcuts\mockups\short-01-help.png` | Keyboard shortcuts overlay (`?`, `Shift+/`, `F1` opens; `Esc` closes): full §14 map + resolved tool keys (`S` Spline in Sketch & New sketch on face in Part, `T`, `Shift+P`, `B`, `X`, `Shift+F`, `Shift+C`; unbuilt Mesh keys `Shift+A`, `Alt+M`, `Alt+3` tagged `planned`). | partial | `ShortcutHelp.tsx` (grouped columns and planned-key badges aligned) |
 | `command-search\mockups\cmd-01-search.png` | Command search palette (`/` or `Ctrl+K`): query input, pinned `RECENT` commands, matching `COMMANDS` with shortcuts, keyboard hint. | partial | `CommandSearch.tsx` (`RECENT` group planned) |
 | `command-search\mockups\cmd-02-search-results-disabled.png` | Command search showing context-disabled and coming-soon commands with inline reasons (`Needs 2 solid bodies`, `Coming soon`); disabled items cannot run. | partial | `CommandSearch.tsx` (disabled-reason rows planned) |
-| `part-mode\mockups\part-01-empty-state.png` | Part mode with no bodies yet: empty 3D grid, status hint pill, non-blocking empty-state hint card (`Switch to Sketch`, `Open / Import…`), and body-dependent rail tools dimmed with reasons. | built (`B1`) | `PartEmptyState`, `LeftRail`, `SelectionBar` |
+| `part-mode\mockups\part-01-empty-state.png` | Part mode with no bodies yet: empty 3D grid, status hint pill, non-blocking empty-state hint card (`Switch to Sketch`, `Open / Import…`), and body-dependent rail tools dimmed with reasons. | superseded (`PartEmptyState` / `No bodies yet` popup removed in PR #219) | `LeftRail`, `SelectionBar` |
 | `part-mode\mockups\part-02-selected-body-actions.png` | Selected body in turquoise, `Select` bar (`Body` default), selection summary chip, live single-body tools, and right-click context menu (`Move`, `Duplicate`, `Copy`, `Paste`, `Construct`, `Hide`, `Delete`). | built | `CanvasContextMenu`, `SelectionBar`, `LeftRail` Part mode |
 | `part-mode\mockups\part-03-multi-body-selection.png` | Two solid bodies selected via `Shift+click` (both turquoise), multi-body selection summary chip (count + combined volume), status pill count, and `Boolean (B)` / `Move (G)` enabled. | built | `SelectionBar`, `useBooleanSession`, `useMoveSession` (combined-volume chip planned) |
 | `construct\mockups\construct-01-axis-panel.png` | Add axis card (`Method: Cylinder \| 2 pts \| Edge \| Planes`, `Name`, live direction/origin readout, `✗ Cancel`, `✓ Create`) and dashed amber axis preview. | built (`C31`) | `features/construct`, `AddAxisPanel`, `useConstructSession` |
@@ -239,9 +239,7 @@ Every frame, what it shows, its build status (**built** / **partial** / **not bu
 ## Frames to redraw
 
 Under the live-documents rule (`AGENTS.md` §0) a stale frame is redrawn in the PR that makes it stale.
-- **Rails (2026-12-08):** Node moved to the left Sketch rail and the right rail gained `Array`. `desktop_kit.py` now draws both, but frames generated before this PR still show Node on the right rail and no Array button until their next redraw (all Sketch-mode and Part-mode desktop frames outside `sketch-part-batch2`).
-
-- None pending as of 2026-12-06 (all five listed frames — `sketch-15-sketch-in-3d-view-v1`, `sketch-16-new-sketch-on-face-v1`, `mesh-mode-01-mode-switch`, `extrude-01`/`extrude-02`, and `view-cube-01-rotate-lock` — were redrawn in place on 2026-12-06, alongside refreshing stale desktop/inner shells).
+- **Rails (2026-12-08):** Node moved to the left Sketch rail and the right rail gained `Array`. `desktop_kit.py` now draws both, but frames generated before PR #219 still show Node on the right rail and no Array button until their next redraw (all Sketch-mode and Part-mode desktop frames outside `sketch-part-batch2`).
 
 ## Frames still to draw (2026-12-02)
 

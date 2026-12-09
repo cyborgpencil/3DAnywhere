@@ -2,7 +2,7 @@
 
 Step-by-step CAD workflow from a clean 2D sketch to an editable 3D mounting bracket in [3D Anywhere](https://3danywhere.vercel.app/).
 
-_Checked against Deploy 121 on 2026-12-08._
+_Checked against Deploy 123 on 2026-12-08._
 
 ---
 
@@ -29,14 +29,14 @@ You will model a **4 in × 4 in L-bracket** (`0.25 in` thick) with a flexible wi
 
 ## Step 1: Start a New Project & Sketch the L Profile
 
-1. **Create & name your project:** Click **Files** (bottom right) → **New project**, which opens in **Sketch** mode with the 5 mm ground/sketch grid ON by default (`Shift+G` or **Settings → Show grid** toggles it) and a single contextual right slider (`SNAP` when drawing or idle; the left `SIZE` slider is removed). Use **New sketch** on the left rail or **+** on the bottom tabs anytime to open the 3D plane picker for `XY`, `XZ`, `YZ`, **View plane (origin)**, or a selected face. Reopen **Files → Rename…** and name it `L-Bracket`.
+1. **Create & name your project:** Click **Files** (bottom right) → **New project**, which opens in **Sketch** mode with the 5 mm ground/sketch grid ON by default (`Shift+G` or **Settings → Show grid** toggles it), **Node** (`N`) at the top of the left rail, **Array** on the right rail, and a single contextual right slider (`SNAP` when drawing or idle; the left `SIZE` slider is removed). Use **New sketch** on the left rail or **+** on the bottom tabs anytime to open the 3D plane picker for the six base planes (`Top · XY`, `Bottom · XY−`, `Back · XZ`, `Front · XZ−`, `Right · YZ`, `Left · YZ−`), **View plane (origin)**, or a selected face. Reopen **Files → Rename…** and name it `L-Bracket`.
 2. **Set display units to inches:** Click **Settings** (bottom right rail), toggle **Units: mm** to **Units: in**, and click outside or press `Esc` to close the menu in one click. _(Click **+** on the bottom tab bar and choose a plane only when you want to add another sketch later.)_
 
 ![New project L-Bracket in Sketch 1 on the XY plane with display units set to inches](images/step1a-new-project.png)
 _Figure 1A: Project renamed to `L-Bracket`, display units switched to inches (`X 0.000 Y 0.000 in`), and `Sketch 1` ready on the `XY` plane in **Sketch** mode._
 
-3. **Draw the closed L profile:** Pick **Line** (`L`) on the left rail. Click 6 segments starting and ending back at the origin `(0, 0)` to form an L shape, then click **✓ OK**. Closing onto the first node shows `Profile 1 · closed`.
-4. **Anchor & dimension the legs:** Pick **Constrain → Fix** on the bottom-left origin corner. Pick **Dimension** (`D`), click the bottom edge (`4`), right end (`0.25`), and top end (`0.25`), then click the auto-locked vertical dimension label and change it to `4`. Press `F` to fit the view.
+3. **Draw the closed L profile:** Pick **Line** (`L`) on the left rail. Click 6 segments starting and ending back at the origin `(0, 0)` to form an L shape, then click **✓ OK** to commit and return to **Select**. Closing onto the first node shows `Profile 1 · closed` (and stays tinted even when orbiting in 3D).
+4. **Anchor & dimension the legs:** Pick **Constrain → Fix** on the bottom-left origin corner and click **✓ OK**. Pick **Dimension** (`D`) and place the bottom edge (`4`), then re-pick **Dimension** (`D`) as needed after **✓ OK** (since **✓ OK** returns Sketch tools to **Select**) for the right end (`0.25`) and top end (`0.25`), then click the auto-locked vertical dimension label and change it to `4`. Press `F` to fit the view.
 
 ![Closed L profile in Sketch 1 dimensioned to 4.000 in legs and 0.250 in thickness](images/step1b-l-profile-sketch.png)
 _Figure 1B: Closed L profile (`Profile 1 · closed`) on the XY plane with the origin fixed and locked driving dimensions of `4.000 in` × `4.000 in` and `0.250 in` wall thickness._
@@ -49,10 +49,10 @@ With your closed L profile ready, switch from 2D Sketch mode into 3D Part mode a
 
 1. **Switch to Part mode:** Open the **Mode** drop-down at the top left and select **Part** (or press `Alt+2`). Unconsumed sketches stay visible and pickable across modes (and **Outliner** eye toggles control visibility cleanly).
 2. **Start Extrude:** Click **Extrude** (`E`) on the left rail. On the first 3D operation in a session, wait a few seconds for the 3D engine status pill to finish loading.
-3. **Review Sketch, Filter, Operation & Regions, and set bracket width:** Confirm **Sketch** is set to `Sketch 1` (or `All visible sketches` when extruding multiple unconsumed sketches) and keep **Filter** on **Profiles** _(switch to **Edges**, **Faces**, or **Bodies** for open-curve or face picking)_. Click the **Depth** field, type `2` for `bracket_width`, and press `Tab`. Keep **Direction** set to **One side** and **Regions** set to **All closed** _(once a body exists, **Operation** offers `New | Join | Cut | Intersect`)_. A translucent teal preview shows the extruded L-bracket, and committing hides the consumed sketch in one undo step.
+3. **Review Sketch, Filter, Operation & Regions, and set bracket width:** Confirm **Sketch** is set to `Sketch 1` (or `All visible sketches` when extruding multiple unconsumed sketches) and keep **Filter** on **Profiles** _(switch to **Edges**, **Faces**, or **Bodies** for open-curve or face picking)_. Click the **Depth** field, type `2` for `bracket_width`, and press `Tab`. Keep **Direction** set to **One side** and **Regions** set to **All closed** _(once a body exists, **Operation** offers `New | Join | Cut | Intersect`, with one-sided `Cut` defaulting into the target body)_. **X-ray** turns on automatically (`auto` badge on the selection bar) with a translucent teal preview of the extruded L-bracket, and committing hides the consumed sketch in one undo step and restores X-ray.
 
-![Extrude panel in Part mode showing Sketch 1, Filter Profiles, Depth 2.000 in, One side, Regions All closed, and translucent teal L-bracket preview](images/step2a-extrude-panel.png)
-_Figure 2A: The **Extrude** card with **Sketch** (`Sketch 1`), **Filter** (**Profiles**), **Depth** (`2.000 in`), **Direction** (**One side**), and **Regions** (**All closed**). The translucent teal preview updates live before you commit._
+![Extrude panel in Part mode showing Sketch 1, Filter Profiles, Depth 2.000 in, One side, Regions All closed, X-ray auto, and translucent teal L-bracket preview](images/step2a-extrude-panel.png)
+_Figure 2A: The **Extrude** card with **Sketch** (`Sketch 1`), **Filter** (**Profiles**), **Depth** (`2.000 in`), **Direction** (**One side**), **Regions** (**All closed**), and **X-ray auto** active. The translucent teal preview updates live before you commit._
 
 4. **Commit the solid & frame the view:** Click **✓ OK** (or press `Enter`) to create `Extrude 1` and return to **Select**. Click the **Fit** icon on the View Cube fan (or press `F`) to center the 3D solid.
 
@@ -76,7 +76,7 @@ In Part mode, one **Hole** feature places one or more through-holes on a single 
 
 > **Face-Local Coordinates:** Every planar face sets `(0, 0)` at its center, with `X` running along the leg length and `Y` running across `bracket_width`. Hovering over a face shows a live readout so you can verify orientation before clicking.
 
-1. **Configure Hole 1 on Leg A:** Click **Hole** on the left rail. Confirm **Type** is **Simple** and **Depth** is **Through all**. Click **Diameter**, type `0.375` (`hole_diameter`), and press `Tab` (the right contextual slider also adjusts `DIA`). _(At default `0.01` display precision, this shows as `0.380 in` while cutting at `0.375 in`.)_
+1. **Configure Hole 1 on Leg A:** Click **Hole** on the left rail (auto **X-ray** activates while previewing). Confirm **Type** is **Simple** and **Depth** is **Through all**. Click **Diameter**, type `0.375` (`hole_diameter`), and press `Tab` (the right contextual slider also adjusts `DIA`). _(At default `0.01` display precision, this shows as `0.380 in` while cutting at `0.375 in`.)_
 2. **Place & position Leg A holes (Reference + Offset or Point X/Y):** Click twice on Leg A's broad outer face (`Extrude 1 · front face`) to drop **Point 1** and **Point 2**. You can either click **Reference → Pick reference** to pick a body edge, vertex/sketch point, body object, or Outliner item and type `1` (`hole_edge_offset`) in **Offset** (or drag the `OFFS` right slider), or click each point chip directly to edit face-local **Point X** / **Point Y**: set **Point 1** to `X = 1`, `Y = 0` (`1 in` from the `4 in` outer edge, centered across the `2 in` width), and set **Point 2** to `X = -0.5`, `Y = 0` (`1.5 in` spacing). Click **✓ OK** to apply and close the dialog back to **Select**.
 
 ![Hole 1 dialog with Simple, 0.380 in diameter, Through all, Point 1 and Point 2 on Leg A](images/step3a-hole-leg-a.png)
