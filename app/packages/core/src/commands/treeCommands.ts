@@ -230,7 +230,7 @@ function assertCanReparent(
   }
   const kind = node.kind;
   const parentKind = newParent.kind;
-  const folderOk = kind === 'folder';
+  const folderOk = kind === 'folder' && (parentKind !== 'folder' || newParent.role !== 'images');
   const componentOk =
     kind === 'component' && (parentKind === 'assembly' || parentKind === 'component');
   const leafOk =
@@ -239,7 +239,7 @@ function assertCanReparent(
       kind === 'plane' ||
       kind === 'axis' ||
       kind === 'point') &&
-    parentKind === 'component';
+    (parentKind === 'component' || (parentKind === 'folder' && newParent.role !== 'images'));
   if (!folderOk && !componentOk && !leafOk) {
     throw new Error(`Cannot move a ${kind} under a ${parentKind}.`);
   }

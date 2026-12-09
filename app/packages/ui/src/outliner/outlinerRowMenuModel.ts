@@ -1,0 +1,192 @@
+import type { OutlinerMenuAction, OutlinerRow } from './types';
+import type { OutlinerPanelProps } from './OutlinerPanel';
+
+function buildReorderMenuActions(
+  row: OutlinerRow,
+  panel: OutlinerPanelProps,
+): readonly OutlinerMenuAction[] {
+  const upDisabled = row.locked || row.canMoveUp === false;
+  const downDisabled = row.locked || row.canMoveDown === false;
+  return [
+    {
+      key: 'rename',
+      label: 'Rename',
+      testId: `outliner-rename-${row.id}`,
+      disabled: row.locked,
+      tooltip: row.locked ? 'Locked item cannot be renamed' : 'Rename (F2)',
+      run: () => {
+        panel.onStartRename(row.id, row.name);
+      },
+    },
+    {
+      key: 'duplicate',
+      label: 'Duplicate',
+      testId: `outliner-duplicate-${row.id}`,
+      disabled: !row.canDuplicate,
+      tooltip: !row.canDuplicate ? 'This item cannot be duplicated' : undefined,
+      run: () => {
+        panel.onDuplicate(row.id);
+      },
+    },
+    {
+      key: 'move-up',
+      label: 'Move up',
+      testId: `outliner-move-up-${row.id}`,
+      disabled: upDisabled,
+      tooltip: row.locked
+        ? 'Locked item cannot be moved'
+        : upDisabled
+          ? 'Already first'
+          : undefined,
+      run: () => {
+        panel.onMove(row.id, -1);
+      },
+    },
+    {
+      key: 'move-down',
+      label: 'Move down',
+      testId: `outliner-move-down-${row.id}`,
+      disabled: downDisabled,
+      tooltip: row.locked
+        ? 'Locked item cannot be moved'
+        : downDisabled
+          ? 'Already last'
+          : undefined,
+      run: () => {
+        panel.onMove(row.id, 1);
+      },
+    },
+    {
+      key: 'delete',
+      label: 'Delete',
+      testId: `outliner-delete-${row.id}`,
+      disabled: !row.canDelete,
+      danger: true,
+      tooltip: row.locked
+        ? 'Locked item cannot be deleted'
+        : !row.canDelete
+          ? 'Required item cannot be deleted'
+          : 'Delete (Del)',
+      run: () => {
+        panel.onDelete(row.id);
+      },
+    },
+  ];
+}
+
+function buildComponentMenuActions(
+  row: OutlinerRow,
+  panel: OutlinerPanelProps,
+): readonly OutlinerMenuAction[] {
+  if (row.kind !== 'component') return [];
+  const actions: OutlinerMenuAction[] = [];
+  if (panel.onActivateComponent) {
+    actions.push({
+      key: 'activate-component',
+      label: row.isActiveComponent ? 'Active component' : 'Activate',
+      testId: `outliner-activate-${row.id}`,
+      disabled: Boolean(row.isActiveComponent),
+      run: () => {
+        panel.onActivateComponent?.(row.id);
+      },
+    });
+  }
+  if (panel.onOpenNewComponent) {
+    actions.push({
+      key: 'new-component',
+      label: 'New component…',
+      testId: `outliner-new-component-${row.id}`,
+      run: () => {
+        panel.onOpenNewComponent?.(row.id);
+      },
+    });
+  }
+  actions.push({
+    key: 'joint-mate-disabled',
+    label: 'Joint / Mate…',
+    testId: `outliner-joint-disabled-${row.id}`,
+    disabled: true,
+    tooltip: 'Assembly joints & mates: coming later with Motion',
+    run: () => undefined,
+  });
+  return actions;
+}
+
+function buildMoveToMenuActions(
+  row: OutlinerRow,
+  panel: OutlinerPanelProps,
+): readonly OutlinerMenuAction[] {
+  if (!row.canReparent || !panel.onReparent || !row.moveTargets || row.moveTargets.length === 0) {
+    return [];
+  }
+  return row.moveTargets.map((target) => ({
+    key: `move-to-${target.id}`,
+    label: `Move to ${target.name}`,
+    testId: `outliner-move-to-${row.id}-${target.id}`,
+    run: () => {
+      panel.onReparent?.(row.id, target.id);
+    },
+  }));
+}
+
+/** Builds all Outliner row context-menu actions in display order. */
+export function buildRowMenuActions(
+  row: OutlinerRow,
+  panel: OutlinerPanelProps,
+): readonly OutlinerMenuAction[] {
+  const visibilityAction: OutlinerMenuAction = {
+    key: 'visibility',
+    label: row.visible ? 'Hide' : 'Show',
+    testId: `outliner-menu-vis-${row.id}`,
+    run: () => {
+      panel.onToggleVisible(row.id);
+    },
+  };
+  if (row.menuActions) {
+    return [visibilityAction, ...row.menuActions];
+  }
+  const canLock = row.kind !== 'assembly' && row.role !== 'images' && row.kind !== 'image';
+  const lockAction: OutlinerMenuAction = {
+    key: 'lock',
+    label: row.locked ? 'Unlock' : 'Lock',
+    testId: `outliner-menu-lock-${row.id}`,
+    run: () => {
+      panel.onToggleLock(row.id);
+    },
+  };
+  return [
+    visibilityAction,
+    ...(canLock ? [lockAction] : []),
+    ...buildComponentMenuActions(row, panel),
+    ...(row.kind === 'sketch' && panel.onEditSketch
+      ? [
+          {
+            key: 'edit-sketch',
+            label: 'Edit sketch',
+            testId: `outliner-edit-sketch-${row.id}`,
+            run: () => {
+              panel.onEditSketch?.(row.id);
+            },
+          },
+        ]
+      : []),
+    {
+      key: 'isolate',
+      label: 'Isolate',
+      testId: `outliner-isolate-${row.id}`,
+      run: () => {
+        panel.onIsolate(row.id);
+      },
+    },
+    {
+      key: 'show-all',
+      label: 'Show all',
+      testId: `outliner-menu-show-all-${row.id}`,
+      run: () => {
+        panel.onShowAll();
+      },
+    },
+    ...buildMoveToMenuActions(row, panel),
+    ...buildReorderMenuActions(row, panel),
+  ];
+}

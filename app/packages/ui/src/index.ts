@@ -300,10 +300,11 @@ export {
 } from './model';
 export {
   OutlinerPanel,
+  type OutlinerConstraintRow,
+  type OutlinerFilter,
   type OutlinerMenuAction,
   type OutlinerPanelProps,
   type OutlinerRow,
-  type OutlinerConstraintRow,
 } from './outliner';
 export {
   AboutDialog,

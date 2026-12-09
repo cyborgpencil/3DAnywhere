@@ -6,7 +6,7 @@ import {
   createDocumentStore,
   reparentNodeCommand,
 } from '@3da/core';
-import { addComponent, buildOutlinerRows, listMoveTargetContainers } from './index';
+import { addComponent, addFolder, buildOutlinerRows, listMoveTargetContainers } from './index';
 
 describe('assembly hierarchy and outliner tree (C27, C26, C31)', () => {
   it('adds nested components with optional name, parent, and activation flag', () => {
@@ -91,5 +91,40 @@ describe('assembly hierarchy and outliner tree (C27, C26, C31)', () => {
     expect(planeRow?.statusTag).toEqual({ text: '⚠ Fixed placement', tone: 'warn' });
     expect(pointRow?.kind).toBe('point');
     expect(pointRow?.canReparent).toBe(true);
+  });
+
+  it('supports folder reparenting, filter chips, collapse carets, and move bounds', () => {
+    const store = createDocumentStore(createDocument({ name: 'Folders' }));
+    let seq = 40;
+    const nextId = () => `fl-${String(++seq)}`;
+    const compId = store.getDocument().activeComponentId;
+    const folderId = addFolder(store, compId, nextId);
+    store.dispatch(
+      addPointCommand({
+        id: 'pt-a',
+        kind: 'point',
+        name: 'Anchor A',
+        parentId: compId,
+        visible: true,
+        locked: false,
+        positionMm: { x: 0, y: 0, z: 0 },
+      }),
+    );
+    store.dispatch(reparentNodeCommand('pt-a', folderId));
+    expect(store.getDocument().nodes['pt-a']?.parentId).toBe(folderId);
+
+    const collapsed = new Set<string>([folderId]);
+    const collapsedRows = buildOutlinerRows(store.getDocument(), '', undefined, 'all', collapsed);
+    expect(collapsedRows.find((r) => r.id === folderId)?.collapsed).toBe(true);
+    expect(collapsedRows.some((r) => r.id === 'pt-a')).toBe(false);
+
+    const constructRows = buildOutlinerRows(
+      store.getDocument(),
+      '',
+      undefined,
+      'construct',
+      collapsed,
+    );
+    expect(constructRows.some((r) => r.id === 'pt-a')).toBe(true);
   });
 });

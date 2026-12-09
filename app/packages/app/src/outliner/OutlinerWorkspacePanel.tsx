@@ -13,6 +13,7 @@ import {
   buildOutlinerRows,
   setActiveComponentCommand,
   setActiveSketchCommand,
+  type OutlinerFilter,
 } from '../../../features/3d-view/src/outliner';
 import { NewComponentCard } from './NewComponentCard';
 import { getImageEntriesSnapshot, subscribeImages } from '../images/imageRegistry';
@@ -36,6 +37,8 @@ export type OutlinerWorkspacePanelProps = {
   readonly doc: ProjectDocument;
   readonly selectedId: NodeId | null;
   readonly search: string;
+  readonly filter: OutlinerFilter;
+  readonly collapsedIds: ReadonlySet<NodeId>;
   readonly docked: boolean;
   readonly floatLeft: number;
   readonly floatTop: number;
@@ -52,6 +55,8 @@ export type OutlinerWorkspacePanelProps = {
   readonly showToast?: ((text: string, tone?: 'success' | 'warn') => void) | undefined;
   readonly setSelectedId: (id: NodeId | null) => void;
   readonly setSearch: (value: string) => void;
+  readonly setFilter: (value: OutlinerFilter) => void;
+  readonly onToggleCollapse: (id: NodeId) => void;
   readonly setDocked: (value: boolean | ((current: boolean) => boolean)) => void;
   readonly setFloatLeft: (value: number) => void;
   readonly setFloatTop: (value: number) => void;
@@ -241,16 +246,24 @@ function OutlinerExtraDialogs(props: {
   );
 }
 
-/** Lazy-loaded Outliner panel wired to document tree rows and actions. */
-export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): ReactElement {
+function useOutlinerRows(
+  props: OutlinerWorkspacePanelProps,
+  imagesMod: ProjectImagesFeatureModule | null,
+  imageEntries: ReturnType<typeof getImageEntriesSnapshot>,
+  setRemoveImageId: (id: NodeId | null) => void,
+): readonly OutlinerRow[] {
   const modeView = useModeView(props.runtime);
-  const imageEntries = useSyncExternalStore(subscribeImages, getImageEntriesSnapshot);
-  const imagesMod = useOutlinerImageFeature();
-  const [removeImageId, setRemoveImageId] = useState<NodeId | null>(null);
-  const [newCompParentId, setNewCompParentId] = useState<NodeId | null>(null);
+  const { setRenamingId, setRenameValue } = props;
   const baseRows = useMemo(
-    () => buildOutlinerRows(props.doc, props.search, modeView) as readonly OutlinerRow[],
-    [props.doc, props.search, modeView],
+    () =>
+      buildOutlinerRows(
+        props.doc,
+        props.search,
+        modeView,
+        props.filter,
+        props.collapsedIds,
+      ) as readonly OutlinerRow[],
+    [props.doc, props.search, modeView, props.filter, props.collapsedIds],
   );
   const styledRows = useMemo((): readonly OutlinerRow[] => {
     const styles = isFeatureEnabled('materialsMode') ? props.doc.bodyStyles : undefined;
@@ -263,8 +276,7 @@ export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): Reac
       return colorDotHex ? { ...row, colorDotHex } : row;
     });
   }, [baseRows, props.doc]);
-  const { setRenamingId, setRenameValue } = props;
-  const rows = useMemo((): readonly OutlinerRow[] => {
+  return useMemo((): readonly OutlinerRow[] => {
     if (!imagesMod) return styledRows;
     return imagesMod.buildProjectImageOutlinerRows(
       props.doc,
@@ -287,8 +299,25 @@ export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): Reac
         onRequestRemove: setRemoveImageId,
       },
     );
-  }, [styledRows, imagesMod, props.doc, props.search, imageEntries, setRenamingId, setRenameValue]);
+  }, [
+    styledRows,
+    imagesMod,
+    props.doc,
+    props.search,
+    imageEntries,
+    setRenamingId,
+    setRenameValue,
+    setRemoveImageId,
+  ]);
+}
 
+/** Lazy-loaded Outliner panel wired to document tree rows and actions. */
+export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): ReactElement {
+  const imageEntries = useSyncExternalStore(subscribeImages, getImageEntriesSnapshot);
+  const imagesMod = useOutlinerImageFeature();
+  const [removeImageId, setRemoveImageId] = useState<NodeId | null>(null);
+  const [newCompParentId, setNewCompParentId] = useState<NodeId | null>(null);
+  const rows = useOutlinerRows(props, imagesMod, imageEntries, setRemoveImageId);
   const actions = buildWorkspaceOutlinerActions(props, setNewCompParentId);
   return (
     <>
@@ -296,6 +325,7 @@ export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): Reac
         rows={rows}
         selectedId={props.selectedId}
         search={props.search}
+        filter={props.filter}
         docked={props.docked}
         floatLeft={props.floatLeft}
         floatTop={props.floatTop}
@@ -303,6 +333,8 @@ export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): Reac
         renameValue={props.renameValue}
         menuId={props.menuId}
         onSearch={props.setSearch}
+        onFilter={props.setFilter}
+        onToggleCollapse={props.onToggleCollapse}
         onEditSketch={props.onEditSketch}
         {...actions}
       />

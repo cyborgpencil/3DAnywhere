@@ -1,2 +1,7 @@
 export { OutlinerPanel, type OutlinerPanelProps } from './OutlinerPanel';
-export type { OutlinerMenuAction, OutlinerRow, OutlinerConstraintRow } from './types';
+export type {
+  OutlinerConstraintRow,
+  OutlinerFilter,
+  OutlinerMenuAction,
+  OutlinerRow,
+} from './types';

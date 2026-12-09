@@ -1,5 +1,7 @@
 import type { NodeId } from '@3da/core';
 
+export type OutlinerFilter = 'all' | 'bodies' | 'sketches' | 'construct' | 'hidden';
+
 export type OutlinerConstraintRow = {
   readonly id: NodeId;
   readonly label: string;
@@ -27,6 +29,10 @@ export type OutlinerRow = {
   readonly hiddenByParent?: boolean | undefined;
   readonly locked: boolean;
   readonly parentId: NodeId | null;
+  readonly hasChildren?: boolean | undefined;
+  readonly collapsed?: boolean | undefined;
+  readonly canMoveUp?: boolean | undefined;
+  readonly canMoveDown?: boolean | undefined;
   readonly canDuplicate: boolean;
   readonly canDelete: boolean;
   readonly canReparent: boolean;

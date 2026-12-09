@@ -1,4 +1,14 @@
-import { ensureImagesFolderCommand, type NodeId, type ProjectDocument } from '@3da/core';
+import {
+  ensureImagesFolderCommand,
+  isContainerNode,
+  removeFeatureCommand,
+  reorderChildNodeCommand,
+  updateSplitFeatureCommand,
+  type Command,
+  type ComponentNode,
+  type NodeId,
+  type ProjectDocument,
+} from '@3da/core';
 import type { OutlinerPanelProps } from '@3da/ui';
 import { SYNTHETIC_IMAGES_FOLDER_ID } from '../images/projectImagesFeature';
 import type { AppRuntime } from '../runtime';
@@ -57,6 +67,130 @@ function toggleFlag(
   }
 }
 
+function collectSubtreeIds(doc: ProjectDocument, rootId: NodeId): Set<NodeId> {
+  const result = new Set<NodeId>();
+  const stack: NodeId[] = [rootId];
+  while (stack.length > 0) {
+    const cur = stack.pop();
+    if (cur === undefined || result.has(cur)) continue;
+    result.add(cur);
+    const node = doc.nodes[cur];
+    if (node && isContainerNode(node)) {
+      for (const childId of node.childIds) stack.push(childId);
+    }
+  }
+  return result;
+}
+
+function findFeatureOwner(
+  components: readonly ComponentNode[],
+  featureId: NodeId,
+): { readonly comp: ComponentNode; readonly kind: string } | null {
+  for (const comp of components) {
+    const feat = comp.features.find((item) => item.id === featureId);
+    if (feat) return { comp, kind: feat.kind };
+  }
+  return null;
+}
+
+function hasSiblingSplitBody(
+  doc: ProjectDocument,
+  subtree: ReadonlySet<NodeId>,
+  otherSourceId: NodeId,
+): boolean {
+  for (const node of Object.values(doc.nodes)) {
+    if (node.kind === 'body' && node.sourceFeatureId === otherSourceId && !subtree.has(node.id)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Deletes an Outliner node and syncs removed body features (including Split halves) in one undoable batch. */
+export function deleteOutlinerNode(runtime: AppRuntime, id: NodeId): void {
+  const doc = runtime.store.getDocument();
+  const subtree = collectSubtreeIds(doc, id);
+  const survivingComps = Object.values(doc.nodes).filter(
+    (node): node is ComponentNode => node.kind === 'component' && !subtree.has(node.id),
+  );
+  const commands: Command[] = [];
+  const handledFeatures = new Set<NodeId>();
+  for (const nodeId of subtree) {
+    const node = doc.nodes[nodeId];
+    if (node?.kind !== 'body' || node.sourceFeatureId === null) continue;
+    const srcId = node.sourceFeatureId;
+    if (srcId.endsWith('.A') || srcId.endsWith('.B')) {
+      const baseId = srcId.slice(0, -2);
+      if (handledFeatures.has(baseId)) continue;
+      const owner = findFeatureOwner(survivingComps, baseId);
+      if (owner?.kind === 'split') {
+        handledFeatures.add(baseId);
+        const side = srcId.endsWith('.A') ? 'a' : 'b';
+        const otherSrc = `${baseId}.${side === 'a' ? 'B' : 'A'}`;
+        if (hasSiblingSplitBody(doc, subtree, otherSrc)) {
+          commands.push(
+            updateSplitFeatureCommand(owner.comp.id, baseId, { keep: side === 'a' ? 'b' : 'a' }),
+          );
+        } else {
+          commands.push(removeFeatureCommand(owner.comp.id, baseId));
+        }
+        continue;
+      }
+    }
+    if (handledFeatures.has(srcId)) continue;
+    const owner = findFeatureOwner(survivingComps, srcId);
+    if (owner) {
+      handledFeatures.add(srcId);
+      commands.push(removeFeatureCommand(owner.comp.id, srcId));
+    }
+  }
+  commands.push(removeNodeCommand(id));
+  if (commands.length > 1) {
+    runtime.store.dispatchBatch('Delete item', commands);
+  } else {
+    runtime.store.dispatch(removeNodeCommand(id));
+  }
+}
+
+/** Reorders a node before/after `targetId` within its parent, or reparents into `targetId`'s parent at that index. */
+export function reorderOutlinerNode(
+  runtime: AppRuntime,
+  draggedId: NodeId,
+  targetId: NodeId,
+  position: 'before' | 'after',
+  showToast?: (text: string, tone?: 'success' | 'warn') => void,
+): void {
+  if (draggedId === targetId) return;
+  const doc = runtime.store.getDocument();
+  const dragged = doc.nodes[draggedId];
+  const target = doc.nodes[targetId];
+  if (!dragged || !target || target.parentId === null || dragged.locked) return;
+  const parent = doc.nodes[target.parentId];
+  if (!parent || !isContainerNode(parent)) return;
+  const targetIdx = parent.childIds.indexOf(targetId);
+  if (targetIdx === -1) return;
+  if (dragged.parentId === target.parentId) {
+    const fromIdx = parent.childIds.indexOf(draggedId);
+    if (fromIdx === -1) return;
+    const toIndex =
+      position === 'before'
+        ? fromIdx < targetIdx
+          ? targetIdx - 1
+          : targetIdx
+        : fromIdx < targetIdx
+          ? targetIdx
+          : targetIdx + 1;
+    runtime.store.dispatch(reorderChildNodeCommand(target.parentId, draggedId, toIndex));
+    return;
+  }
+  const toIndex = position === 'before' ? targetIdx : targetIdx + 1;
+  try {
+    runtime.store.dispatch(reparentNodeCommand(draggedId, target.parentId, toIndex));
+  } catch (err) {
+    showToast?.(err instanceof Error ? err.message : 'Cannot move item there', 'warn');
+  }
+}
+
 type OutlinerActions = Pick<
   OutlinerPanelProps,
   | 'onSelect'
@@ -67,9 +201,11 @@ type OutlinerActions = Pick<
   | 'onStartRename'
   | 'onRenameValue'
   | 'onCommitRename'
+  | 'onCancelRename'
   | 'onDuplicate'
   | 'onDelete'
   | 'onMove'
+  | 'onReorder'
   | 'onDeleteConstraint'
   | 'onAddFolder'
   | 'onAddComponent'
@@ -112,15 +248,21 @@ function buildNodeEditActions(state: OutlinerActionState) {
     onCommitRename: () => {
       commitRename(state);
     },
+    onCancelRename: () => {
+      state.setRenamingId(null);
+    },
     onDuplicate: (id: NodeId) => {
       runtime.store.dispatch(duplicateNodeCommand(id, runtime.nextId));
     },
     onDelete: (id: NodeId) => {
-      runtime.store.dispatch(removeNodeCommand(id));
-      state.setSelectedId(null);
+      deleteOutlinerNode(runtime, id);
+      if (state.selectedId === id) state.setSelectedId(null);
     },
     onMove: (id: NodeId, direction: 1 | -1) => {
       moveNode(runtime.store, id, direction);
+    },
+    onReorder: (draggedId: NodeId, targetId: NodeId, position: 'before' | 'after') => {
+      reorderOutlinerNode(runtime, draggedId, targetId, position, state.showToast);
     },
     onDeleteConstraint: (sketchId: NodeId, constraintId: string) => {
       runtime.store.dispatch(deleteSketchConstraintCommand(sketchId, constraintId));

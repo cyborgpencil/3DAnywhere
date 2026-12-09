@@ -338,3 +338,33 @@ export function getBlockedMovePromptRect(viewport: ViewportSize): LayoutRect {
     height,
   };
 }
+
+/** Clamps a floating Outliner row action menu inside the safe viewport area (clear of top bar, tabs, and crease). */
+export function computeOutlinerMenuCoords(
+  anchorRect: {
+    readonly left: number;
+    readonly right: number;
+    readonly top: number;
+    readonly bottom: number;
+  },
+  menuSize: { readonly width: number; readonly height: number },
+): { readonly left: number; readonly top: number } {
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
+  const width = Math.max(menuSize.width, 168);
+  const minTop = TOP_CLEAR_Y + 4;
+  const maxBottom = Math.max(minTop + 80, vh - BOTTOM_CLEARANCE);
+  const height = Math.min(Math.max(menuSize.height, 40), maxBottom - minTop);
+  const minLeft = vw > 0 && vw < DESKTOP_MIN_WIDTH ? Math.floor(vw / 2) + 8 : 8;
+  const maxLeft = Math.max(minLeft, vw - width - 8);
+  const rawLeft =
+    vw >= DESKTOP_MIN_WIDTH && anchorRect.left - width - 8 >= 8
+      ? anchorRect.left - width - 8
+      : anchorRect.right - width;
+  const left = Math.max(minLeft, Math.min(rawLeft, maxLeft));
+  const fitsBelow = anchorRect.bottom + height + 8 <= maxBottom;
+  const rawTop = fitsBelow ? anchorRect.bottom + 4 : anchorRect.top - height - 4;
+  const maxTop = Math.max(minTop, maxBottom - height);
+  const top = Math.max(minTop, Math.min(rawTop, maxTop));
+  return { left, top };
+}

@@ -3,6 +3,7 @@ export {
   canReparentKind,
   addTargetId,
   listMoveTargetContainers,
+  type OutlinerFilter,
   type OutlinerRow,
   type OutlinerConstraintRow,
 } from './tree';

@@ -7,6 +7,8 @@ export type OutlinerConstraintRow = {
   readonly label: string;
 };
 
+export type OutlinerFilter = 'all' | 'bodies' | 'sketches' | 'construct' | 'hidden';
+
 export type OutlinerRow = {
   readonly id: NodeId;
   readonly name: string;
@@ -18,6 +20,10 @@ export type OutlinerRow = {
   readonly hiddenByParent: boolean;
   readonly locked: boolean;
   readonly parentId: NodeId | null;
+  readonly hasChildren: boolean;
+  readonly collapsed: boolean;
+  readonly canMoveUp: boolean;
+  readonly canMoveDown: boolean;
   readonly canDuplicate: boolean;
   readonly canDelete: boolean;
   readonly canReparent: boolean;
@@ -58,6 +64,21 @@ function constraintRows(node: DocumentNode): readonly OutlinerConstraintRow[] {
     id: constraint.id,
     label: constraint.kind,
   }));
+}
+
+function matchesFilter(row: OutlinerRow, filter: OutlinerFilter): boolean {
+  switch (filter) {
+    case 'all':
+      return true;
+    case 'bodies':
+      return row.kind === 'body';
+    case 'sketches':
+      return row.kind === 'sketch';
+    case 'construct':
+      return row.kind === 'plane' || row.kind === 'axis' || row.kind === 'point';
+    case 'hidden':
+      return !row.ownVisible || row.hiddenByParent || !row.visible;
+  }
 }
 
 function matchesSearch(row: OutlinerRow, query: string): boolean {
@@ -113,6 +134,7 @@ export function listMoveTargetContainers(
   const targets: { readonly id: NodeId; readonly name: string }[] = [];
   for (const candidate of Object.values(doc.nodes)) {
     if (!isContainerNode(candidate)) continue;
+    if (candidate.kind === 'folder' && candidate.role === 'images') continue;
     if (candidate.id === node.id || candidate.id === node.parentId) continue;
     if (!canReparentKind(node.kind, candidate.kind)) continue;
     if (isDescendantContainer(doc, candidate.id, node.id)) continue;
@@ -127,12 +149,17 @@ function walkRows(
   depth: number,
   rows: OutlinerRow[],
   view: ModeView | undefined,
+  autoExpand: boolean,
+  collapsedIds?: ReadonlySet<NodeId>,
 ): void {
   const parent = doc.nodes[parentId];
   if (!parent || !isContainerNode(parent)) {
     return;
   }
-  for (const childId of parent.childIds) {
+  const siblingCount = parent.childIds.length;
+  for (let idx = 0; idx < siblingCount; idx++) {
+    const childId = parent.childIds[idx];
+    if (childId === undefined) continue;
     const node = doc.nodes[childId];
     if (!node) {
       continue;
@@ -147,6 +174,9 @@ function walkRows(
         ? { text: 'used · hidden', tone: 'muted' as const }
         : planeStatusTag(doc, node);
     const canReparent = !node.locked && node.parentId !== null && !isImagesFolder && !isImage;
+    const canReorder = !node.locked && node.parentId !== null && !isImagesFolder && !isImage;
+    const hasChildren = isContainerNode(node) && node.childIds.length > 0;
+    const collapsed = hasChildren && !autoExpand && Boolean(collapsedIds?.has(node.id));
     rows.push({
       id: node.id,
       name: node.name,
@@ -158,6 +188,10 @@ function walkRows(
       hiddenByParent,
       locked: node.locked,
       parentId: node.parentId,
+      hasChildren,
+      collapsed,
+      canMoveUp: canReorder && idx > 0,
+      canMoveDown: canReorder && idx < siblingCount - 1,
       canDuplicate: DUPLICATABLE.has(node.kind) && !node.locked && !isImagesFolder,
       canDelete: canDeleteNode(doc, node),
       canReparent,
@@ -169,21 +203,27 @@ function walkRows(
       ...(statusTag ? { statusTag } : {}),
       modeTag: modeViewTag(doc, node.id, view),
     });
-    if (isContainerNode(node)) {
-      walkRows(doc, node.id, depth + 1, rows, view);
+    if (isContainerNode(node) && !collapsed) {
+      walkRows(doc, node.id, depth + 1, rows, view, autoExpand, collapsedIds);
     }
   }
 }
 
-/** Flattens the document tree for the Outliner, optionally filtered by name search. */
+/** Flattens the document tree for the Outliner, optionally filtered by name search, type chip, and collapse state. */
 export function buildOutlinerRows(
   doc: ProjectDocument,
   search = '',
   view?: ModeView,
+  filter: OutlinerFilter = 'all',
+  collapsedIds?: ReadonlySet<NodeId>,
 ): readonly OutlinerRow[] {
+  const query = search.trim().toLowerCase();
+  const autoExpand = query.length > 0 || filter !== 'all';
   const rows: OutlinerRow[] = [];
   const root = doc.nodes[doc.rootAssemblyId];
   if (root) {
+    const hasChildren = isContainerNode(root) && root.childIds.length > 0;
+    const collapsed = hasChildren && !autoExpand && Boolean(collapsedIds?.has(root.id));
     rows.push({
       id: root.id,
       name: root.name,
@@ -194,21 +234,26 @@ export function buildOutlinerRows(
       hiddenByParent: false,
       locked: root.locked,
       parentId: root.parentId,
+      hasChildren,
+      collapsed,
+      canMoveUp: false,
+      canMoveDown: false,
       canDuplicate: false,
       canDelete: false,
       canReparent: false,
       constraints: [],
       modeTag: null,
     });
-    walkRows(doc, root.id, 1, rows, view);
+    if (!collapsed) {
+      walkRows(doc, root.id, 1, rows, view, autoExpand, collapsedIds);
+    }
   }
-  const query = search.trim().toLowerCase();
-  if (query.length === 0) {
+  if (!autoExpand) {
     return rows;
   }
   const kept = new Set<NodeId>();
   for (const row of rows) {
-    if (matchesSearch(row, query)) {
+    if (matchesSearch(row, query) && matchesFilter(row, filter)) {
       let id: NodeId | null = row.id;
       while (id !== null && !kept.has(id)) {
         kept.add(id);
@@ -235,7 +280,7 @@ export function canReparentKind(
       kind === 'plane' ||
       kind === 'axis' ||
       kind === 'point') &&
-    parentKind === 'component'
+    (parentKind === 'component' || parentKind === 'folder')
   );
 }
 

@@ -1,15 +1,30 @@
-import { useRef, useState, type PointerEvent, type ReactElement } from 'react';
+import {
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent,
+  type ReactElement,
+} from 'react';
 import type { NodeId } from '@3da/core';
-import type { OutlinerRow } from './types';
+import type { OutlinerFilter, OutlinerRow } from './types';
 import { UiIcon } from '../components/Icons';
 import { useDialogAutoFocus, useOutsideClickClose } from '../popups/dialogHooks';
 import { OutlinerRowView } from './OutlinerRowView';
 import './outliner.css';
 
+const FILTER_OPTIONS: readonly { readonly id: OutlinerFilter; readonly label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'bodies', label: 'Bodies' },
+  { id: 'sketches', label: 'Sketches' },
+  { id: 'construct', label: 'Construct' },
+  { id: 'hidden', label: 'Hidden' },
+];
+
 export type OutlinerPanelProps = {
   readonly rows: readonly OutlinerRow[];
   readonly selectedId: NodeId | null;
   readonly search: string;
+  readonly filter?: OutlinerFilter | undefined;
   readonly docked: boolean;
   readonly floatLeft: number;
   readonly floatTop: number;
@@ -17,6 +32,11 @@ export type OutlinerPanelProps = {
   readonly renameValue: string;
   readonly menuId: NodeId | null;
   readonly onSearch: (value: string) => void;
+  readonly onFilter?: ((filter: OutlinerFilter) => void) | undefined;
+  readonly onToggleCollapse?: ((id: NodeId) => void) | undefined;
+  readonly onCancelRename?: (() => void) | undefined;
+  readonly onReorder?:
+    ((draggedId: NodeId, targetId: NodeId, position: 'before' | 'after') => void) | undefined;
   readonly onSelect: (id: NodeId) => void;
   readonly onToggleVisible: (id: NodeId) => void;
   readonly onToggleLock: (id: NodeId) => void;
@@ -191,17 +211,137 @@ function OutlinerPanelHeader(props: {
   );
 }
 
+function handlePanelKeyDown(
+  event: ReactKeyboardEvent<HTMLElement>,
+  props: OutlinerPanelProps,
+): void {
+  if (props.renamingId !== null || props.menuId !== null) return;
+  const tag = (event.target as HTMLElement | null)?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  if (props.selectedId === null) return;
+  const selected = props.rows.find((row) => row.id === props.selectedId);
+  if (!selected) return;
+  if (event.key === 'F2' && !selected.locked) {
+    event.preventDefault();
+    props.onStartRename(selected.id, selected.name);
+  } else if ((event.key === 'Delete' || event.key === 'Backspace') && selected.canDelete) {
+    event.preventDefault();
+    props.onDelete(selected.id);
+  }
+}
+
+function OutlinerSearchAndFilters(props: {
+  readonly search: string;
+  readonly activeFilter: OutlinerFilter;
+  readonly onSearch: (value: string) => void;
+  readonly onFilter?: ((filter: OutlinerFilter) => void) | undefined;
+}): ReactElement {
+  return (
+    <>
+      <div className="outliner-search">
+        <UiIcon name="search" size={13} />
+        <input
+          data-testid="outliner-search"
+          value={props.search}
+          placeholder="Search"
+          onChange={(event) => {
+            props.onSearch(event.target.value);
+          }}
+        />
+        {props.search.length > 0 ? (
+          <button
+            type="button"
+            className="outliner-search__clear"
+            data-testid="outliner-search-clear"
+            aria-label="Clear search"
+            onClick={() => {
+              props.onSearch('');
+            }}
+          >
+            <UiIcon name="x" size={11} />
+          </button>
+        ) : null}
+      </div>
+      {props.onFilter ? (
+        <div className="outliner-filters" role="group" aria-label="Filter items">
+          {FILTER_OPTIONS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`outliner-filter${props.activeFilter === item.id ? ' is-active' : ''}`}
+              data-testid={`outliner-filter-${item.id}`}
+              aria-pressed={props.activeFilter === item.id}
+              onClick={() => {
+                props.onFilter?.(item.id);
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+const OUTSIDE_CLOSE_EXCEPTIONS = [
+  'rail-pull-right',
+  'rail-undo',
+  'rail-redo',
+  'features-open-outliner',
+  'new-component-card',
+  'image-remove-dialog',
+] as const;
+
+function OutlinerListSection(props: {
+  readonly panel: OutlinerPanelProps;
+  readonly activeFilter: OutlinerFilter;
+}): ReactElement {
+  const { panel, activeFilter } = props;
+  const filtering = panel.search.trim().length > 0 || activeFilter !== 'all';
+  const showEmpty =
+    panel.rows.length === 0 || (filtering && !panel.rows.some((row) => row.kind !== 'assembly'));
+  return (
+    <div className="outliner-list" data-testid="outliner-list">
+      {panel.rows.map((row) => (
+        <OutlinerRowView key={row.id} row={row} panel={panel} />
+      ))}
+      {showEmpty ? (
+        <div className="outliner-empty" data-testid="outliner-empty">
+          <span>No matching items</span>
+          {filtering ? (
+            <button
+              type="button"
+              className="outliner-empty__clear"
+              data-testid="outliner-clear-filter"
+              onClick={() => {
+                panel.onSearch('');
+                panel.onFilter?.('all');
+              }}
+            >
+              Clear filter
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /** Dockable Outliner tree for assemblies, components, sketches, and bodies. */
 export function OutlinerPanel(props: OutlinerPanelProps): ReactElement {
   const panelRef = useRef<HTMLElement>(null);
   const [constructOpen, setConstructOpen] = useState(false);
-  useDialogAutoFocus(panelRef, { onEscape: props.onClose });
-  useOutsideClickClose(panelRef, props.docked && props.renamingId === null, props.onClose, [
-    'rail-pull-right',
-    'features-open-outliner',
-    'new-component-card',
-    'image-remove-dialog',
-  ]);
+  const activeFilter: OutlinerFilter = props.filter ?? 'all';
+  useDialogAutoFocus(panelRef, {
+    onEscape: props.menuId === null && props.renamingId === null ? props.onClose : undefined,
+  });
+  useOutsideClickClose(
+    panelRef,
+    props.docked && props.renamingId === null && props.menuId === null,
+    props.onClose,
+    OUTSIDE_CLOSE_EXCEPTIONS,
+  );
   const style = props.docked ? undefined : { left: props.floatLeft, top: props.floatTop };
   const hasHidden = props.rows.some((row) => !row.visible || row.ownVisible === false);
   return (
@@ -213,6 +353,9 @@ export function OutlinerPanel(props: OutlinerPanelProps): ReactElement {
       data-testid="outliner-panel"
       data-docked={props.docked ? 'true' : 'false'}
       aria-label="Outliner"
+      onKeyDown={(event) => {
+        handlePanelKeyDown(event, props);
+      }}
     >
       <OutlinerPanelHeader
         docked={props.docked}
@@ -231,22 +374,13 @@ export function OutlinerPanel(props: OutlinerPanelProps): ReactElement {
           setConstructOpen(false);
         }}
       />
-      <div className="outliner-search">
-        <UiIcon name="search" size={13} />
-        <input
-          data-testid="outliner-search"
-          value={props.search}
-          placeholder="Search"
-          onChange={(event) => {
-            props.onSearch(event.target.value);
-          }}
-        />
-      </div>
-      <div className="outliner-list" data-testid="outliner-list">
-        {props.rows.map((row) => (
-          <OutlinerRowView key={row.id} row={row} panel={props} />
-        ))}
-      </div>
+      <OutlinerSearchAndFilters
+        search={props.search}
+        activeFilter={activeFilter}
+        onSearch={props.onSearch}
+        onFilter={props.onFilter}
+      />
+      <OutlinerListSection panel={props} activeFilter={activeFilter} />
     </section>
   );
 }

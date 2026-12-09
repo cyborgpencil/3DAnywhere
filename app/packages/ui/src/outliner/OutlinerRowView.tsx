@@ -1,222 +1,22 @@
-import { useRef, type ReactElement } from 'react';
+import { useRef, useState, type DragEvent as ReactDragEvent, type ReactElement } from 'react';
 import type { NodeId } from '@3da/core';
-import type { OutlinerMenuAction, OutlinerRow } from './types';
+import type { OutlinerRow } from './types';
 import { UiIcon } from '../components/Icons';
-import { handleMenuKeyDown, useDialogAutoFocus } from '../popups/dialogHooks';
+import { useTouchLongPress } from '../shell/useTouchLongPress';
 import { constraintIndentPx, formatConstraintLabel } from './constraintRows';
 import type { OutlinerPanelProps } from './OutlinerPanel';
+import { RowMenu } from './OutlinerRowMenu';
 
-function buildReorderMenuActions(
-  row: OutlinerRow,
-  panel: OutlinerPanelProps,
-): readonly OutlinerMenuAction[] {
-  return [
-    {
-      key: 'rename',
-      label: 'Rename',
-      testId: `outliner-rename-${row.id}`,
-      disabled: row.locked,
-      run: () => {
-        panel.onStartRename(row.id, row.name);
-      },
-    },
-    {
-      key: 'duplicate',
-      label: 'Duplicate',
-      testId: `outliner-duplicate-${row.id}`,
-      disabled: !row.canDuplicate,
-      run: () => {
-        panel.onDuplicate(row.id);
-      },
-    },
-    {
-      key: 'delete',
-      label: 'Delete',
-      testId: `outliner-delete-${row.id}`,
-      disabled: !row.canDelete,
-      run: () => {
-        panel.onDelete(row.id);
-      },
-    },
-    {
-      key: 'move-up',
-      label: 'Move up',
-      testId: `outliner-move-up-${row.id}`,
-      disabled: row.locked,
-      run: () => {
-        panel.onMove(row.id, -1);
-      },
-    },
-    {
-      key: 'move-down',
-      label: 'Move down',
-      testId: `outliner-move-down-${row.id}`,
-      disabled: row.locked,
-      run: () => {
-        panel.onMove(row.id, 1);
-      },
-    },
-  ];
-}
-
-function buildComponentMenuActions(
-  row: OutlinerRow,
-  panel: OutlinerPanelProps,
-): readonly OutlinerMenuAction[] {
-  if (row.kind !== 'component') return [];
-  const actions: OutlinerMenuAction[] = [];
-  if (panel.onActivateComponent) {
-    actions.push({
-      key: 'activate-component',
-      label: row.isActiveComponent ? 'Active component' : 'Activate',
-      testId: `outliner-activate-${row.id}`,
-      disabled: Boolean(row.isActiveComponent),
-      run: () => {
-        panel.onActivateComponent?.(row.id);
-      },
-    });
-  }
-  if (panel.onOpenNewComponent) {
-    actions.push({
-      key: 'new-component',
-      label: 'New component…',
-      testId: `outliner-new-component-${row.id}`,
-      run: () => {
-        panel.onOpenNewComponent?.(row.id);
-      },
-    });
-  }
-  actions.push({
-    key: 'joint-mate-disabled',
-    label: 'Joint / Mate…',
-    testId: `outliner-joint-disabled-${row.id}`,
-    disabled: true,
-    tooltip: 'Assembly joints & mates: coming later with Motion',
-    run: () => undefined,
-  });
-  return actions;
-}
-
-function buildMoveToMenuActions(
-  row: OutlinerRow,
-  panel: OutlinerPanelProps,
-): readonly OutlinerMenuAction[] {
-  if (!row.canReparent || !panel.onReparent || !row.moveTargets || row.moveTargets.length === 0) {
-    return [];
-  }
-  return row.moveTargets.map((target) => ({
-    key: `move-to-${target.id}`,
-    label: `Move to ${target.name}`,
-    testId: `outliner-move-to-${row.id}-${target.id}`,
-    run: () => {
-      panel.onReparent?.(row.id, target.id);
-    },
-  }));
-}
-
-function buildRowMenuActions(
-  row: OutlinerRow,
-  panel: OutlinerPanelProps,
-): readonly OutlinerMenuAction[] {
-  const visibilityAction: OutlinerMenuAction = {
-    key: 'visibility',
-    label: row.visible ? 'Hide' : 'Show',
-    testId: `outliner-menu-vis-${row.id}`,
-    run: () => {
-      panel.onToggleVisible(row.id);
-    },
-  };
-  if (row.menuActions) {
-    return [visibilityAction, ...row.menuActions];
-  }
-  const baseActions: OutlinerMenuAction[] = [
-    visibilityAction,
-    ...buildComponentMenuActions(row, panel),
-    ...(row.kind === 'sketch' && panel.onEditSketch
-      ? [
-          {
-            key: 'edit-sketch',
-            label: 'Edit sketch',
-            testId: `outliner-edit-sketch-${row.id}`,
-            run: () => {
-              panel.onEditSketch?.(row.id);
-            },
-          },
-        ]
-      : []),
-    {
-      key: 'isolate',
-      label: 'Isolate',
-      testId: `outliner-isolate-${row.id}`,
-      run: () => {
-        panel.onIsolate(row.id);
-      },
-    },
-    {
-      key: 'show-all',
-      label: 'Show all',
-      testId: `outliner-menu-show-all-${row.id}`,
-      run: () => {
-        panel.onShowAll();
-      },
-    },
-    ...buildMoveToMenuActions(row, panel),
-    ...buildReorderMenuActions(row, panel),
-  ];
-  return baseActions;
-}
-
-function RowMenu(props: {
-  readonly row: OutlinerRow;
-  readonly panel: OutlinerPanelProps;
-}): ReactElement {
-  const { row, panel } = props;
-  const menuRef = useRef<HTMLDivElement>(null);
-  useDialogAutoFocus(menuRef, {
-    onEscape: () => {
-      panel.onToggleMenu(null);
-    },
-  });
-  return (
-    <div
-      ref={menuRef}
-      tabIndex={-1}
-      className="outliner-row__menu"
-      role="menu"
-      data-testid={`outliner-menu-${row.id}`}
-      onKeyDown={(e) => {
-        handleMenuKeyDown(e, menuRef.current, () => {
-          panel.onToggleMenu(null);
-        });
-      }}
-    >
-      {buildRowMenuActions(row, panel).map((action) => (
-        <button
-          key={action.key}
-          type="button"
-          role="menuitem"
-          className={action.danger ? 'is-danger' : undefined}
-          disabled={action.disabled}
-          data-testid={action.testId}
-          data-tooltip={action.tooltip}
-          onClick={() => {
-            action.run();
-            panel.onToggleMenu(null);
-          }}
-        >
-          {action.label}
-        </button>
-      ))}
-    </div>
-  );
-}
+type DropZone = 'before' | 'inside' | 'after';
 
 function RowName(props: {
   readonly row: OutlinerRow;
   readonly panel: OutlinerPanelProps;
 }): ReactElement {
   const { row, panel } = props;
+  const cancelledRef = useRef(false);
   if (panel.renamingId === row.id) {
+    cancelledRef.current = false;
     return (
       <input
         autoFocus
@@ -226,11 +26,27 @@ function RowName(props: {
           panel.onRenameValue(event.target.value);
         }}
         onBlur={() => {
+          if (cancelledRef.current) {
+            cancelledRef.current = false;
+            return;
+          }
           panel.onCommitRename();
         }}
         onKeyDown={(event) => {
           if (event.key === 'Enter') {
+            event.preventDefault();
+            event.stopPropagation();
             panel.onCommitRename();
+          } else if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            cancelledRef.current = true;
+            if (panel.onCancelRename) {
+              panel.onCancelRename();
+            } else {
+              panel.onRenameValue(row.name);
+              panel.onCommitRename();
+            }
           }
         }}
       />
@@ -403,41 +219,124 @@ function RowExtraVisual({ row }: { readonly row: OutlinerRow }): ReactElement | 
   return null;
 }
 
-/** One Outliner row with visibility, lock, name, and a compact action menu. */
+function resolveDropZone(
+  event: ReactDragEvent<HTMLDivElement>,
+  row: OutlinerRow,
+  panel: OutlinerPanelProps,
+): DropZone | null {
+  const isContainer =
+    (row.kind === 'assembly' || row.kind === 'component' || row.kind === 'folder') &&
+    row.role !== 'images';
+  const canReorder = row.parentId !== null && Boolean(panel.onReorder);
+  if (!canReorder && !(isContainer && panel.onReparent)) return null;
+  const rect = event.currentTarget.getBoundingClientRect();
+  const relY = rect.height > 0 ? (event.clientY - rect.top) / rect.height : 0.5;
+  if (canReorder && (!isContainer || relY < 0.25)) return 'before';
+  if (canReorder && (!isContainer || relY > 0.75)) return 'after';
+  return isContainer && panel.onReparent ? 'inside' : null;
+}
+
+function isTouchLongPressTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  return Boolean(
+    el?.closest(
+      'input, button[data-testid^="outliner-vis-"], button[data-testid^="outliner-lock-"], button[data-testid^="outliner-more-"], button[data-testid^="outliner-toggle-"]',
+    ),
+  );
+}
+
+function useRowDropBindings(row: OutlinerRow, panel: OutlinerPanelProps) {
+  const [dropZone, setDropZone] = useState<DropZone | null>(null);
+  return {
+    dropZone,
+    onDragStart: (e: ReactDragEvent<HTMLDivElement>) => {
+      if (!row.canReparent) return;
+      e.dataTransfer.setData('text/plain', row.id);
+      e.dataTransfer.effectAllowed = 'move';
+    },
+    onDragOver: (e: ReactDragEvent<HTMLDivElement>) => {
+      const zone = resolveDropZone(e, row, panel);
+      if (!zone) return;
+      e.preventDefault();
+      if (dropZone !== zone) setDropZone(zone);
+    },
+    onDragLeave: () => {
+      setDropZone(null);
+    },
+    onDrop: (e: ReactDragEvent<HTMLDivElement>) => {
+      const draggedId = e.dataTransfer.getData('text/plain');
+      const zone = resolveDropZone(e, row, panel);
+      setDropZone(null);
+      if (!zone || !draggedId || draggedId === row.id) return;
+      e.preventDefault();
+      if (zone === 'inside') panel.onReparent?.(draggedId, row.id);
+      else panel.onReorder?.(draggedId, row.id, zone);
+    },
+  };
+}
+
+function RowCaret({
+  row,
+  panel,
+}: {
+  readonly row: OutlinerRow;
+  readonly panel: OutlinerPanelProps;
+}) {
+  if (!row.hasChildren) {
+    return <span className="outliner-row__caret outliner-row__caret--empty" aria-hidden="true" />;
+  }
+  return (
+    <button
+      type="button"
+      className="outliner-row__caret"
+      data-testid={`outliner-toggle-${row.id}`}
+      aria-label={row.collapsed ? `Expand ${row.name}` : `Collapse ${row.name}`}
+      aria-expanded={!row.collapsed}
+      onClick={(e) => {
+        e.stopPropagation();
+        panel.onToggleCollapse?.(row.id);
+      }}
+    >
+      {row.collapsed ? '▸' : '▾'}
+    </button>
+  );
+}
+
+/** One Outliner row with collapse caret, visibility, lock, name, drag drop, and menu. */
 export function OutlinerRowView(props: {
   readonly row: OutlinerRow;
   readonly panel: OutlinerPanelProps;
 }): ReactElement {
   const { row, panel } = props;
+  const rowRef = useRef<HTMLDivElement>(null);
   const selected = panel.selectedId === row.id;
+  const drop = useRowDropBindings(row, panel);
+  const touch = useTouchLongPress(() => {
+    panel.onSelect(row.id);
+    panel.onToggleMenu(row.id);
+  }, isTouchLongPressTarget);
+  const dropCls = drop.dropZone ? ` outliner-row--drop-${drop.dropZone}` : '';
+  const rowClass = `outliner-row${selected ? ' is-selected' : ''}${row.locked ? ' outliner-row--locked' : ''}${!row.visible ? ' outliner-row--hidden' : ''}${row.modeTag === 'auto-hidden' ? ' outliner-row--auto-hidden' : ''}${dropCls}`;
   return (
     <div>
       <div
-        className={`outliner-row${selected ? ' is-selected' : ''}${row.locked ? ' outliner-row--locked' : ''}${!row.visible ? ' outliner-row--hidden' : ''}${row.modeTag === 'auto-hidden' ? ' outliner-row--auto-hidden' : ''}`}
-        style={{ paddingLeft: 4 + row.depth * 14 }}
+        ref={rowRef}
+        className={rowClass}
+        style={{ '--row-depth': row.depth } as Record<string, string | number>}
         data-testid={`outliner-row-${row.id}`}
         data-kind={row.kind}
+        data-drop-zone={drop.dropZone ?? undefined}
         draggable={row.canReparent}
-        onDragStart={(e) => {
-          if (!row.canReparent) return;
-          e.dataTransfer.setData('text/plain', row.id);
-          e.dataTransfer.effectAllowed = 'move';
-        }}
-        onDragOver={(e) => {
-          if (
-            panel.onReparent &&
-            (row.kind === 'assembly' || row.kind === 'component' || row.kind === 'folder')
-          ) {
-            e.preventDefault();
-          }
-        }}
-        onDrop={(e) => {
-          if (!panel.onReparent) return;
-          const draggedId = e.dataTransfer.getData('text/plain');
-          if (draggedId && draggedId !== row.id) {
-            e.preventDefault();
-            panel.onReparent(draggedId, row.id);
-          }
+        onDragStart={drop.onDragStart}
+        onDragOver={drop.onDragOver}
+        onDragLeave={drop.onDragLeave}
+        onDrop={drop.onDrop}
+        onPointerDown={touch.onPointerDown}
+        onPointerMove={touch.onPointerMove}
+        onPointerUp={touch.onPointerEnd}
+        onPointerCancel={touch.onPointerEnd}
+        onClickCapture={(e) => {
+          if (touch.consumeFiredClick()) e.stopPropagation();
         }}
         onContextMenu={(e) => {
           e.preventDefault();
@@ -448,6 +347,7 @@ export function OutlinerRowView(props: {
         <span className="outliner-row__handle" aria-hidden="true">
           ⋮⋮
         </span>
+        <RowCaret row={row} panel={panel} />
         <button
           type="button"
           className={`outliner-row__icon${!row.visible ? ' outliner-row__vis--off' : ''}`}
@@ -468,7 +368,7 @@ export function OutlinerRowView(props: {
         <RowName row={row} panel={panel} />
         <RowTrailingControls row={row} panel={panel} />
       </div>
-      {panel.menuId === row.id ? <RowMenu row={row} panel={panel} /> : null}
+      {panel.menuId === row.id ? <RowMenu row={row} panel={panel} anchorRef={rowRef} /> : null}
       <ConstraintRows row={row} panel={panel} />
     </div>
   );
