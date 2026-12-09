@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, type ReactElement, type RefObject } from 'react';
 import './worldView.css';
 import type { SelectMode } from './selectionMarksData';
-import type { CameraState, Vec3 } from '@3da/core';
+import { isFeatureEnabled, type CameraState, type TimeCursorStore, type Vec3 } from '@3da/core';
 import { PerspectiveCamera, Scene, WebGLRenderer, type Camera } from 'three';
 import { createMatchedThreeCamera, syncThreeCamera } from '../camera/syncThreeCamera';
 import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
 import type { CamOverlaySpec } from './camToolpathLayer';
+import { createDisplaySceneLoop, type DisplayScene } from './displayScene';
 import { createRetainedWorldScene, type RetainedWorldScene } from './retainedWorldScene';
 import type { WorldPlanePreview } from './planePreview';
 import type { WorldImageQuad } from './retainedImages';
@@ -74,6 +75,12 @@ export type WorldViewCanvasProps = {
   readonly selectMode?: SelectMode | undefined;
   /** X-ray: see-through bodies; far-side vertex and edge marks show. */
   readonly xray?: boolean | undefined;
+  /** Retained display scene for transform/visibility updates without geometry rebuilds. */
+  readonly displayScene?: DisplayScene | null | undefined;
+  /** Ephemeral time cursor driving continuous playback while playing. */
+  readonly timeCursor?: TimeCursorStore | null | undefined;
+  /** Evaluates display-scene transforms at `timeSec` during scrub or playback. */
+  readonly onTimeCursorTick?: ((timeSec: number, displayScene: DisplayScene) => void) | undefined;
 };
 
 function worldCanvasDataAttrs(props: WorldViewCanvasProps, previewExtent: string) {
@@ -105,6 +112,43 @@ function worldCanvasDataAttrs(props: WorldViewCanvasProps, previewExtent: string
   };
 }
 
+type WorldRendererStore = {
+  renderer: WebGLRenderer;
+  camera: Camera;
+  world: RetainedWorldScene;
+  scene: Scene;
+};
+
+function useDisplaySceneSubscription(
+  visible: boolean,
+  storeRef: RefObject<WorldRendererStore | null>,
+  displayScene: DisplayScene | null | undefined,
+  timeCursor: TimeCursorStore | null | undefined,
+  onTimeCursorTick: ((timeSec: number, displayScene: DisplayScene) => void) | undefined,
+): void {
+  useEffect(() => {
+    if (!visible || !displayScene || !isFeatureEnabled('displaySceneCursor')) return undefined;
+    const renderNow = (): void => {
+      const store = storeRef.current;
+      if (!store) return;
+      store.world.applyDisplayScene(displayScene);
+      store.renderer.render(store.scene, store.camera);
+    };
+    if (timeCursor) {
+      const loop = createDisplaySceneLoop({
+        cursor: timeCursor,
+        displayScene,
+        evaluateAtTime: onTimeCursorTick,
+        onRender: renderNow,
+      });
+      return () => {
+        loop.dispose();
+      };
+    }
+    return displayScene.subscribe(renderNow);
+  }, [visible, storeRef, displayScene, timeCursor, onTimeCursorTick]);
+}
+
 /**
  * Three.js world view of the active sketch plane, grid, sketched entities and solids.
  * Retained: the scene is kept between renders, only layers whose inputs changed are
@@ -112,12 +156,7 @@ function worldCanvasDataAttrs(props: WorldViewCanvasProps, previewExtent: string
  */
 export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const storeRef = useRef<{
-    renderer: WebGLRenderer;
-    camera: Camera;
-    world: RetainedWorldScene;
-    scene: Scene;
-  } | null>(null);
+  const storeRef = useRef<WorldRendererStore | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -165,6 +204,14 @@ export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
     syncThreeCamera(store.camera, props.camera, props.viewport);
     store.renderer.render(store.scene, store.camera);
   }, [props]);
+
+  useDisplaySceneSubscription(
+    props.visible,
+    storeRef,
+    props.displayScene,
+    props.timeCursor,
+    props.onTimeCursorTick,
+  );
 
   const previewExtent = useMemo(() => toolPreviewExtent(props.toolPreview), [props.toolPreview]);
   const dataAttrs = worldCanvasDataAttrs(props, previewExtent);

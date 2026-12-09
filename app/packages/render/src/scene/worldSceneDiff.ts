@@ -1,6 +1,7 @@
-import type { CameraState, Vec3 } from '@3da/core';
+import { isFeatureEnabled, type CameraState, type Vec3 } from '@3da/core';
 import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
 import type { CamOverlaySpec } from './camToolpathLayer';
+import type { DisplayScene } from './displayScene';
 import type { WorldPlanePreview } from './planePreview';
 import type { SelectMode } from './selectionMarksData';
 import type { WorldImageQuad } from './retainedImages';
@@ -55,6 +56,10 @@ export type WorldSceneInput = {
   readonly xray?: boolean | undefined;
   /** Device pixel ratio the canvas draws at (screen-size dots); defaults to 1. */
   readonly pixelRatio?: number | undefined;
+  /** Retained display-scene transforms and visibility (gated by `displaySceneCursor`). */
+  readonly displayScene?: DisplayScene | null | undefined;
+  /** Optional revision counter to signal display-scene dirty state. */
+  readonly displaySceneRevision?: number | undefined;
 };
 
 /** Scene layers, each rebuilt only when its own inputs change. */
@@ -67,6 +72,8 @@ export type WorldScenePlan = {
   readonly viewportChanged: boolean;
   /** True when anything visible changed, so one frame must be drawn. */
   readonly redraw: boolean;
+  /** True when display-scene mat4 transforms/visibility must be applied without geometry rebuilds. */
+  readonly displaySceneDirty?: boolean | undefined;
 };
 
 const EMPTY_SOLIDS: readonly WorldSolidMesh[] = [];
@@ -274,12 +281,20 @@ export function planWorldSceneUpdate(
   prev: WorldSceneInput | null,
   next: WorldSceneInput,
 ): WorldScenePlan {
+  const displaySceneDirty =
+    isFeatureEnabled('displaySceneCursor') &&
+    Boolean(next.displayScene) &&
+    (prev === null ||
+      prev.displayScene !== next.displayScene ||
+      prev.displaySceneRevision !== next.displaySceneRevision ||
+      Boolean(next.displayScene?.isDirty()));
   if (!prev) {
     return {
       rebuild: ['grid', 'images', 'sketch', 'solids', 'marks', 'overlay'],
       cameraChanged: true,
       viewportChanged: true,
       redraw: true,
+      ...(displaySceneDirty ? { displaySceneDirty: true } : {}),
     };
   }
   const cameraChanged = !cameraEq(prev.camera, next.camera);
@@ -309,6 +324,7 @@ export function planWorldSceneUpdate(
     rebuild,
     cameraChanged,
     viewportChanged,
-    redraw: rebuild.length > 0 || cameraChanged || viewportChanged,
+    redraw: rebuild.length > 0 || cameraChanged || viewportChanged || displaySceneDirty,
+    ...(displaySceneDirty ? { displaySceneDirty: true } : {}),
   };
 }

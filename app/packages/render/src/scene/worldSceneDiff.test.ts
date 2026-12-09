@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import type { CameraState } from '@3da/core';
+import { afterEach, describe, expect, it } from 'vitest';
+import { resetFeatureFlags, setFeatureFlagOverride, type CameraState } from '@3da/core';
 import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
+import { createDisplayScene, createIdentityMat4, writeTranslationMat4 } from './displayScene';
 import { planWorldSceneUpdate, type WorldSceneInput } from './worldSceneDiff';
 import type { WorldSolidMesh } from './worldSolids';
 
@@ -45,6 +46,10 @@ const gizmo: MoveGizmoRenderState = {
 };
 
 describe('planWorldSceneUpdate', () => {
+  afterEach(() => {
+    resetFeatureFlags();
+  });
+
   it('builds every layer and draws on the first update', () => {
     const plan = planWorldSceneUpdate(null, base);
     expect(plan.rebuild).toEqual(['grid', 'images', 'sketch', 'solids', 'marks', 'overlay']);
@@ -205,5 +210,34 @@ describe('planWorldSceneUpdate', () => {
         solids: [{ ...v1, mesh: { ...v1.mesh } }],
       }).rebuild,
     ).toEqual([]);
+  });
+
+  it('requests a displaySceneDirty redraw without rebuilding any layer only when displaySceneCursor is enabled', () => {
+    const ds = createDisplayScene();
+    ds.syncBodies([{ id: solid.handleId, meshRef: solid.mesh }]);
+    ds.clearDirty();
+
+    const withDs: WorldSceneInput = { ...base, displayScene: ds };
+    ds.setBodyTransform(solid.handleId, writeTranslationMat4(createIdentityMat4(), 5, 0, 0));
+
+    // Flag OFF: displayScene changes do not request redraw
+    const planOff = planWorldSceneUpdate(withDs, withDs);
+    expect(planOff).toEqual({
+      rebuild: [],
+      cameraChanged: false,
+      viewportChanged: false,
+      redraw: false,
+    });
+
+    // Flag ON: dirty displayScene triggers redraw with zero layer rebuilds
+    setFeatureFlagOverride('displaySceneCursor', true);
+    const planOn = planWorldSceneUpdate(withDs, withDs);
+    expect(planOn).toEqual({
+      rebuild: [],
+      cameraChanged: false,
+      viewportChanged: false,
+      redraw: true,
+      displaySceneDirty: true,
+    });
   });
 });

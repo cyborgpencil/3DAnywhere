@@ -4,7 +4,8 @@ export type FeatureFlagKey =
   | 'navigationPresets'
   | 'materialsMode'
   | 'bridgeTool'
-  | 'retainedIndexedRenderer';
+  | 'retainedIndexedRenderer'
+  | 'displaySceneCursor';
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
   partSketchInputs: true,
@@ -12,6 +13,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   materialsMode: true,
   bridgeTool: true,
   retainedIndexedRenderer: true,
+  displaySceneCursor: false,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

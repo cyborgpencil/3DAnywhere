@@ -1,4 +1,5 @@
 import { Group, Mesh, type Material, type Object3D } from 'three';
+import type { DisplayScene, DisplaySceneApplyStats } from './displayScene';
 import { disposeObject } from './disposeObject';
 import {
   attachFaceHighlightShader,
@@ -40,6 +41,7 @@ export type RetainedSolidsStats = {
 
 export type RetainedSolids = {
   readonly update: (input: RetainedSolidsInput) => RetainedSolidsStats;
+  readonly applyDisplayScene: (displayScene: DisplayScene) => DisplaySceneApplyStats;
   readonly dispose: () => void;
 };
 
@@ -179,6 +181,7 @@ export function createRetainedSolids(
   addRig: (group: Object3D, positionSets: readonly Float32Array[]) => void = addStudioRig,
 ): RetainedSolids {
   const bodies = new Map<string, BodyEntry>();
+  const bodyRoots = new Map<string, Object3D>();
   let rigBuilt = false;
   const rig = new Group();
   rig.name = 'world-solids-rig';
@@ -188,6 +191,7 @@ export function createRetainedSolids(
     layer.remove(entry.root);
     disposeObject(entry.root);
     bodies.delete(handleId);
+    bodyRoots.delete(handleId);
   };
 
   const syncBodies = (input: RetainedSolidsInput) => {
@@ -216,6 +220,7 @@ export function createRetainedSolids(
       if (!entry) {
         entry = createBody(solid, input);
         bodies.set(solid.handleId, entry);
+        bodyRoots.set(solid.handleId, entry.root);
         created += 1;
       } else {
         if (recolorBody(entry, solid, input)) recolored += 1;
@@ -238,6 +243,7 @@ export function createRetainedSolids(
       }
       return stats;
     },
+    applyDisplayScene: (displayScene) => displayScene.applyToObjectMap(bodyRoots),
     dispose: () => {
       for (const [handleId, entry] of [...bodies]) removeBody(handleId, entry);
       for (const child of [...rig.children]) disposeObject(child);

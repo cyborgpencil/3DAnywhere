@@ -10,6 +10,27 @@ export {
   type RenderPlaneFrame,
 } from './scene/WorldViewCanvas';
 
+export {
+  createDisplayScene,
+  createDisplaySceneLoop,
+  createIdentityMat4,
+  mat4Equals,
+  writeRotationZMat4,
+  writeTranslationMat4,
+  type DisplayBodyInput,
+  type DisplayBodyState,
+  type DisplayScene,
+  type DisplaySceneApplyStats,
+  type DisplaySceneLoop,
+  type DisplaySceneLoopOptions,
+  type DisplaySceneSyncResult,
+} from './scene/displayScene';
+export {
+  createRetainedSolids,
+  type RetainedSolids,
+  type RetainedSolidsInput,
+  type RetainedSolidsStats,
+} from './scene/retainedSolids';
 export { addWorldSolids, type WorldSolidMesh, type ModelSelectionRef } from './scene/worldSolids';
 export {
   addCamOverlay,

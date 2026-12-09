@@ -4,14 +4,18 @@
 // one box select, at 10k, 100k and 500k triangles. It records numbers only: no thresholds, no
 // ratchet (the owner confirms numbers first). Results go to perf-results/fixtures.json.
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { Scene } from 'three';
-import { describe, expect, it } from 'vitest';
+import { Group, Scene, type Mesh } from 'three';
+import { describe, expect, it, vi } from 'vitest';
 import type { CameraState, EdgeRef, NodeId, SketchEntity, SketchNode } from '@3da/core';
 import {
   addWorldSolids,
   boxSelectWorldSolids,
+  createDisplayScene,
+  createIdentityMat4,
   createRetainedImages,
+  createRetainedSolids,
   pickWorldSolid,
+  writeRotationZMat4,
   type WorldImageQuad,
   type WorldSolidMesh,
 } from '@3da/render';
@@ -165,15 +169,37 @@ describe('perf fixtures (numbers only)', () => {
     const projectionSync200Ms = timeMs(5, () => {
       planProjectionSync(syncFixture.sketch, [syncFixture.body], XY_PLANE);
     });
+    const perfLayer = new Group();
+    const perfSolids = createRetainedSolids(perfLayer, () => undefined);
+    const perfSolid = solidOf(10_000);
+    perfSolids.update({ solids: [perfSolid], selected: [], hovered: [] });
+    const perfRoot = perfLayer.children[1] as Group;
+    const perfGeom = (perfRoot.children[0] as Mesh).geometry;
+    const disposeSpy = vi.spyOn(perfGeom, 'dispose');
+    const ds = createDisplayScene();
+    ds.syncBodies([{ id: perfSolid.handleId, meshRef: perfSolid.mesh }]);
+    const mat = createIdentityMat4();
+    const displayScene100TicksMs = timeMs(3, () => {
+      for (let tick = 1; tick <= 100; tick += 1) {
+        writeRotationZMat4(mat, tick * 0.05, tick, 0, 0);
+        ds.setBodyTransform(perfSolid.handleId, mat);
+        perfSolids.applyDisplayScene(ds);
+      }
+    });
+    expect(disposeSpy).not.toHaveBeenCalled();
+    expect((perfRoot.children[0] as Mesh).geometry).toBe(perfGeom);
+    perfSolids.dispose();
+
     mkdirSync('perf-results', { recursive: true });
     writeFileSync(
       'perf-results/fixtures.json',
-      `${JSON.stringify({ note: 'CPU only, no GPU upload; numbers are recorded, not enforced', rows, projectionSync200Ms }, null, 2)}\n`,
+      `${JSON.stringify({ note: 'CPU only, no GPU upload; numbers are recorded, not enforced', rows, projectionSync200Ms, displayScene100TicksMs }, null, 2)}\n`,
     );
     for (const row of rows) {
       process.stdout.write(`perf ${JSON.stringify(row)}\n`);
       expect(row.sceneRebuildCpuMs).toBeGreaterThan(0);
     }
+    process.stdout.write(`perf-display-scene ${JSON.stringify({ displayScene100TicksMs })}\n`);
     // 10 large (4096x4096) reference images retained update + opacity update + dispose
     const largeQuads: WorldImageQuad[] = Array.from({ length: 10 }, (_, idx) => ({
       id: `img-${String(idx)}`,

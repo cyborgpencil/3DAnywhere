@@ -11,9 +11,10 @@ import {
   type Object3D,
   type Scene,
 } from 'three';
-import type { Vec3 } from '@3da/core';
+import { isFeatureEnabled, type Vec3 } from '@3da/core';
 import type { GhostEmphasis } from './WorldViewCanvas';
 import { addMoveGhostSolids, addMoveGizmoToScene } from '../gizmo/moveGizmoThree';
+import type { DisplayScene, DisplaySceneApplyStats } from './displayScene';
 import { disposeObject } from './disposeObject';
 import { addCamOverlay } from './camToolpathLayer';
 import { addPreviewPlanes } from './planePreview';
@@ -60,6 +61,7 @@ type LayerBuild = (group: Object3D, input: WorldSceneInput) => void;
 /** A layer that keeps its own objects between updates (the solids layer). */
 export type RetainedLayer = {
   readonly update: (input: WorldSceneInput) => void;
+  readonly applyDisplayScene?: (displayScene: DisplayScene) => DisplaySceneApplyStats;
   readonly dispose: () => void;
 };
 
@@ -213,6 +215,7 @@ export const DEFAULT_WORLD_LAYER_BUILDERS: WorldLayerBuilders = {
           xray: Boolean(input.xray),
         });
       },
+      applyDisplayScene: solids.applyDisplayScene,
       dispose: solids.dispose,
     };
   },
@@ -233,7 +236,14 @@ export const DEFAULT_WORLD_LAYER_BUILDERS: WorldLayerBuilders = {
 export type RetainedWorldScene = {
   /** Rebuilds only the layers whose inputs changed; `redraw` says whether to draw a frame. */
   readonly update: (input: WorldSceneInput) => WorldScenePlan;
+  /** Applies display-scene transforms and visibility in place without rebuilding geometry. */
+  readonly applyDisplayScene: (displayScene: DisplayScene) => DisplaySceneApplyStats;
   readonly dispose: () => void;
+};
+
+const NOOP_DISPLAY_STATS: DisplaySceneApplyStats = {
+  transformsApplied: 0,
+  visibilityChanged: 0,
 };
 
 /**
@@ -263,6 +273,12 @@ export function createRetainedWorldScene(
       disposeObject(child);
     }
   };
+  const applyDisplay = (displayScene: DisplayScene): DisplaySceneApplyStats => {
+    if (!isFeatureEnabled('displaySceneCursor')) return NOOP_DISPLAY_STATS;
+    const stats = solidsLayer?.applyDisplayScene?.(displayScene) ?? NOOP_DISPLAY_STATS;
+    displayScene.clearDirty();
+    return stats;
+  };
   return {
     update: (input) => {
       const plan = planWorldSceneUpdate(last, input);
@@ -280,6 +296,16 @@ export function createRetainedWorldScene(
         clear(group);
         builders[layer](group, input);
       }
+      if (isFeatureEnabled('displaySceneCursor') && input.displayScene) {
+        if (plan.rebuild.includes('solids')) {
+          input.displayScene.syncBodies(
+            (input.solids ?? []).map((solid) => ({ id: solid.handleId, meshRef: solid.mesh })),
+          );
+          applyDisplay(input.displayScene);
+        } else if (plan.displaySceneDirty) {
+          applyDisplay(input.displayScene);
+        }
+      }
       const marks = groups.get('marks');
       if (marks && plan.viewportChanged && !plan.rebuild.includes('marks')) {
         resizeSelectionMarks(marks, input.viewport);
@@ -287,6 +313,7 @@ export function createRetainedWorldScene(
       last = input;
       return plan;
     },
+    applyDisplayScene: applyDisplay,
     dispose: () => {
       imagesLayer?.dispose();
       solidsLayer?.dispose();

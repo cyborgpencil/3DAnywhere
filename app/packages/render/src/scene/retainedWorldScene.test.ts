@@ -1,12 +1,15 @@
-import { describe, expect, it, vi } from 'vitest';
-import { Scene, type Object3D } from 'three';
-import type { CameraState } from '@3da/core';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Scene, type Group, type Object3D } from 'three';
+import { resetFeatureFlags, setFeatureFlagOverride, type CameraState } from '@3da/core';
+import { createDisplayScene, createIdentityMat4, writeTranslationMat4 } from './displayScene';
+import { createRetainedSolids } from './retainedSolids';
 import {
   createRetainedWorldScene,
   DEFAULT_WORLD_LAYER_BUILDERS,
   type WorldLayerBuilders,
 } from './retainedWorldScene';
 import type { WorldSceneInput } from './worldSceneDiff';
+import type { WorldSolidMesh } from './worldSolids';
 
 const v = (x: number, y: number, z: number) => ({ x, y, z });
 const camera: CameraState = {
@@ -67,6 +70,10 @@ function countingBuilders(): { builders: WorldLayerBuilders; calls: Record<strin
 }
 
 describe('createRetainedWorldScene', () => {
+  afterEach(() => {
+    resetFeatureFlags();
+  });
+
   it('keeps one group per layer in draw order', () => {
     const scene = new Scene();
     createRetainedWorldScene(scene, countingBuilders().builders);
@@ -101,6 +108,21 @@ describe('createRetainedWorldScene', () => {
     const world = createRetainedWorldScene(scene, {
       ...DEFAULT_WORLD_LAYER_BUILDERS,
       grid: () => undefined,
+      solids: (group) => {
+        const solids = createRetainedSolids(group, vi.fn());
+        return {
+          update: (inData) => {
+            solids.update({
+              solids: inData.solids ?? [],
+              selected: inData.selectedSolids ?? [],
+              hovered: inData.hoveredSolids ?? [],
+              xray: Boolean(inData.xray),
+            });
+          },
+          applyDisplayScene: solids.applyDisplayScene,
+          dispose: solids.dispose,
+        };
+      },
     });
     world.update(input);
     const sketch = scene.getObjectByName('world-sketch');
@@ -118,9 +140,79 @@ describe('createRetainedWorldScene', () => {
     const world = createRetainedWorldScene(scene, {
       ...DEFAULT_WORLD_LAYER_BUILDERS,
       grid: () => undefined,
+      solids: (group) => {
+        const solids = createRetainedSolids(group, vi.fn());
+        return {
+          update: (inData) => {
+            solids.update({
+              solids: inData.solids ?? [],
+              selected: inData.selectedSolids ?? [],
+              hovered: inData.hoveredSolids ?? [],
+              xray: Boolean(inData.xray),
+            });
+          },
+          applyDisplayScene: solids.applyDisplayScene,
+          dispose: solids.dispose,
+        };
+      },
     });
     world.update(input);
     const kinds = scene.getObjectByName('world-sketch')?.children.map((c) => c.type);
     expect(kinds).toEqual(['Line', 'Mesh']);
+  });
+
+  it('syncs and applies DisplayScene transforms in place without rebuilding solids', () => {
+    setFeatureFlagOverride('displaySceneCursor', true);
+    const scene = new Scene();
+    const world = createRetainedWorldScene(scene, {
+      ...DEFAULT_WORLD_LAYER_BUILDERS,
+      grid: () => undefined,
+      solids: (group) => {
+        const solids = createRetainedSolids(group, vi.fn());
+        return {
+          update: (inData) => {
+            solids.update({
+              solids: inData.solids ?? [],
+              selected: inData.selectedSolids ?? [],
+              hovered: inData.hoveredSolids ?? [],
+              xray: Boolean(inData.xray),
+            });
+          },
+          applyDisplayScene: solids.applyDisplayScene,
+          dispose: solids.dispose,
+        };
+      },
+    });
+    const solid: WorldSolidMesh = {
+      handleId: 'h1',
+      featureId: 'f1',
+      mesh: {
+        meshVersion: 'v1',
+        positionsMm: new Float32Array([0, 0, 0, 10, 0, 0, 10, 10, 0]),
+        normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+        indices: new Uint32Array([0, 1, 2]),
+        triangleCount: 1,
+      },
+    };
+    const ds = createDisplayScene();
+    const first = world.update({ ...input, solids: [solid], displayScene: ds });
+    expect(first.rebuild).toContain('solids');
+    expect(ds.isDirty()).toBe(false);
+
+    const solidsGroup = scene.getObjectByName('world-solids') as Group;
+    const root = solidsGroup.children[1] as Group;
+
+    ds.setBodyTransform('h1', writeTranslationMat4(createIdentityMat4(), 15, 20, -5));
+    const second = world.update({ ...input, solids: [solid], displayScene: ds });
+    expect(second.rebuild).toEqual([]);
+    expect(second.redraw).toBe(true);
+    expect(second.displaySceneDirty).toBe(true);
+    expect(ds.isDirty()).toBe(false);
+    expect(solidsGroup.children[1]).toBe(root);
+    expect(root.matrix.elements[12]).toBe(15);
+    expect(root.matrix.elements[13]).toBe(20);
+    expect(root.matrix.elements[14]).toBe(-5);
+
+    world.dispose();
   });
 });
