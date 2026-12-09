@@ -11,8 +11,6 @@ import { sketchSelectionRef } from './partSketchInput';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type {
   ModelSelectMode,
-  MoveFieldKey,
-  NumberPadKey,
   SelectModifierOp,
   SelectToolKind,
   SelectionBarMode,
@@ -23,18 +21,16 @@ import type { ReactElement } from 'react';
 export { HolePanelChrome } from '../hole/HolePanelChrome';
 export { FilletPanelChrome } from '../fillet/FilletPanelChrome';
 export { ModelWorkspaceChrome, type ModelWorkspaceChromeProps } from './ModelWorkspaceChrome';
+export { MovePanelChrome } from './movePanelChrome';
 import { LazyHoleCanvasOverlay } from '../hole/LazyHolePanel';
 import type { HoleSession } from '../hole/useHoleSession';
+import { BridgeCanvasOverlay } from '../bridge/BridgeCanvasOverlay';
+import type { BridgeSession } from '../bridge/useBridgeSession';
 import { RevolveCanvasOverlay } from '../revolve/RevolveCanvasOverlay';
 import type { RevolveDraft } from '../../../features/revolve/src/index';
 import { FilletCanvasOverlay } from '../fillet/FilletCanvasOverlay';
 import type { FilletDraft } from '../../../features/fillet/src/types';
-import {
-  LazyModelSelectLayer,
-  LazyMoveGizmoOverlay,
-  LazyMovePanel,
-  LazySelectionBar,
-} from '../panels/LazyPanels';
+import { LazyModelSelectLayer, LazyMoveGizmoOverlay, LazySelectionBar } from '../panels/LazyPanels';
 import type { MoveGizmoSession } from './useMoveGizmoSession';
 import { ExtrudeHandleChrome, type ExtrudeHandleBinding } from './ExtrudeHandleChrome';
 import {
@@ -109,6 +105,7 @@ type ModelSelectChromeProps = {
   readonly extrudeHandle?: ExtrudeHandleBinding | null | undefined;
   readonly extrudeRegionPick?: ExtrudeRegionPickBinding | null | undefined;
   readonly hole?: HoleSession | undefined;
+  readonly bridge?: BridgeSession | undefined;
   readonly filletActive?: boolean | undefined;
   /** Fillet / Chamfer draft for the canvas bands and size label (frame `solid-07`). */
   readonly filletDraft?: FilletDraft | null | undefined;
@@ -458,54 +455,31 @@ export function ModelSelectChrome(props: ModelSelectChromeProps): ReactElement |
       </>
     );
   }
+  const bridge = props.bridge;
+  if (bridge?.open && bridge.draft) {
+    return (
+      <>
+        <BridgeCanvasOverlay
+          bridge={bridge}
+          camera={props.camera}
+          viewport={props.viewport}
+          displayUnit={props.displayUnit ?? 'mm'}
+          displayPrecision={props.displayPrecision ?? 0.01}
+        />
+        <LazyModelSelectLayer
+          enabled
+          multi={false}
+          isTouch={props.isTouch}
+          onHover={bridge.onCanvasHover}
+          onHoverEnd={bridge.onCanvasHoverEnd}
+          onTap={bridge.onCanvasClick}
+          onBox={() => undefined}
+        />
+      </>
+    );
+  }
   if (!props.selectEnabled && !props.measureActive && !props.newSketchPick) {
     return handle;
   }
   return renderInteractiveSelectSurface(props, handle);
-}
-
-export function MovePanelChrome(props: {
-  readonly move: MoveGizmoSession;
-  readonly displayUnit: DisplayUnit;
-  readonly displayPrecision: number;
-  readonly editingFieldKey: string | null;
-  readonly editingBuffer: string;
-  readonly canApply: boolean;
-  readonly showKeypadButton?: boolean | undefined;
-  readonly padVisible?: boolean | undefined;
-  readonly onTogglePad?: (() => void) | undefined;
-  readonly onOpenField: (key: MoveFieldKey) => void;
-  readonly onPadKey: (key: NumberPadKey) => void;
-  readonly onPadNext: () => void;
-  readonly onPadDone: () => void;
-  readonly onApply: () => void;
-  readonly onCancel: () => void;
-}): ReactElement {
-  if (!props.move.open) {
-    return <></>;
-  }
-  return (
-    <LazyMovePanel
-      deltaMm={props.move.deltaMm}
-      rotationDeg={props.move.rotationDeg}
-      rotationEnabled={true}
-      snapMode={props.move.snapMode}
-      displayUnit={props.displayUnit}
-      displayPrecision={props.displayPrecision}
-      editingFieldKey={props.editingFieldKey}
-      editingBuffer={props.editingBuffer}
-      activeAxis={props.move.activeAxis}
-      canApply={props.canApply}
-      showKeypadButton={props.showKeypadButton}
-      padVisible={props.padVisible}
-      onTogglePad={props.onTogglePad}
-      onOpenField={props.onOpenField}
-      onPadKey={props.onPadKey}
-      onPadNext={props.onPadNext}
-      onPadDone={props.onPadDone}
-      onSnapMode={props.move.setSnapMode}
-      onApply={props.onApply}
-      onCancel={props.onCancel}
-    />
-  );
 }

@@ -75,6 +75,19 @@ export type WorkspaceMeasurement = {
 /** Most saved measurements kept; the rest are dropped when a workspace is read. */
 export const MAX_WORKSPACE_MEASUREMENTS = 200;
 
+/** Last-used Bridge dimensions remembered in workspace storage only (omitted from `.3da`). */
+export type WorkspaceBridgePrefs = {
+  readonly rectWidthMm: number;
+  readonly rectThicknessMm: number;
+  readonly roundDiameterMm: number;
+};
+
+export const DEFAULT_WORKSPACE_BRIDGE_PREFS: WorkspaceBridgePrefs = {
+  rectWidthMm: 10,
+  rectThicknessMm: 6,
+  roundDiameterMm: 8,
+};
+
 export type ProjectWorkspace = {
   readonly version: number;
   readonly mode: WorkspaceMode;
@@ -93,13 +106,16 @@ export type ProjectWorkspace = {
   readonly measurements?: readonly WorkspaceMeasurement[] | undefined;
   /** Navigation preset & mouse/touch options (`spb2-13`). */
   readonly navigation?: WorkspaceNavigation | undefined;
+  /** Last-used Bridge tool dimensions (screen state only; left out of exported `.3da` files). */
+  readonly bridgePrefs?: WorkspaceBridgePrefs | undefined;
 };
 
-/** The workspace as written into a `.3da` file: the session-only measurement list is left out. */
+/** The workspace as written into a `.3da` file: session-only fields are left out. */
 export function withoutSessionOnlyFields(workspace: ProjectWorkspace): ProjectWorkspace {
-  if (workspace.measurements === undefined) return workspace;
+  if (workspace.measurements === undefined && workspace.bridgePrefs === undefined) return workspace;
   const copy: { -readonly [K in keyof ProjectWorkspace]: ProjectWorkspace[K] } = { ...workspace };
   delete copy.measurements;
+  delete copy.bridgePrefs;
   return copy;
 }
 
@@ -305,6 +321,19 @@ function parseNavigation(value: unknown): WorkspaceNavigation | undefined {
   };
 }
 
+function parseBridgePrefs(value: unknown): WorkspaceBridgePrefs | undefined {
+  if (!isRecord(value)) return undefined;
+  const w = value.rectWidthMm;
+  const t = value.rectThicknessMm;
+  const d = value.roundDiameterMm;
+  const ok = (n: unknown): n is number => isFiniteNumber(n) && n > 0 && n <= 10_000;
+  return {
+    rectWidthMm: ok(w) ? w : DEFAULT_WORKSPACE_BRIDGE_PREFS.rectWidthMm,
+    rectThicknessMm: ok(t) ? t : DEFAULT_WORKSPACE_BRIDGE_PREFS.rectThicknessMm,
+    roundDiameterMm: ok(d) ? d : DEFAULT_WORKSPACE_BRIDGE_PREFS.roundDiameterMm,
+  };
+}
+
 /**
  * Reads a stored or imported workspace section. Unknown or damaged fields fall back to defaults,
  * so a bad workspace never blocks opening the model. Returns null when there is no section.
@@ -316,6 +345,7 @@ export function parseWorkspace(raw: unknown): ProjectWorkspace | null {
   const modeStates = parseModeStates(raw.modeStates);
   const measurements = parseMeasurements(raw.measurements);
   const navigation = parseNavigation(raw.navigation);
+  const bridgePrefs = parseBridgePrefs(raw.bridgePrefs);
   return {
     ...base,
     sketchTool: parseSketchTool(raw.sketchTool),
@@ -331,5 +361,6 @@ export function parseWorkspace(raw: unknown): ProjectWorkspace | null {
     ...(modeStates ? { modeStates } : {}),
     ...(measurements ? { measurements } : {}),
     ...(navigation ? { navigation } : {}),
+    ...(bridgePrefs ? { bridgePrefs } : {}),
   };
 }

@@ -4,6 +4,7 @@ export type SnapTypeEntry = {
     | 'node'
     | 'midpoint'
     | 'center'
+    | 'faceCenter'
     | 'intersection'
     | 'onCurve'
     | 'perpendicular'
@@ -17,6 +18,7 @@ export const SNAP_TYPE_LIST: readonly SnapTypeEntry[] = [
   { key: 'node', label: 'Node / Endpoint' },
   { key: 'midpoint', label: 'Midpoint' },
   { key: 'center', label: 'Center' },
+  { key: 'faceCenter', label: 'Face center' },
   { key: 'intersection', label: 'Intersection' },
   { key: 'onCurve', label: 'On curve (nearest)' },
   { key: 'perpendicular', label: 'Perpendicular' },

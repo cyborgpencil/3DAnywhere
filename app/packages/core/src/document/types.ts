@@ -11,9 +11,11 @@ import type { MachineExportSettings } from './machineTypes';
  * `AxisNode.source`, `PointNode`, and `RevolveAxis.kind = 'axis-node'`;
  * Schema 7 (2026-12-08) adds `ShellFeature`, `DraftFeature`, `SweepFeature`, `LoftFeature`,
  * `CircularPatternFeature`, `MirrorBodyFeature`, and `DirectEditFeature`;
- * Schema 8 (2026-12-08) adds `ProjectDocument.cam` (CAM stock/WCS setup, tools, operations).
+ * Schema 8 (2026-12-08) adds `ProjectDocument.cam` (CAM stock/WCS setup, tools, operations);
+ * Schema 9 adds `ProjectDocument.bodyStyles`;
+ * Schema 10 adds `BridgeFeature`.
  */
-export const CURRENT_SCHEMA_VERSION = 9;
+export const CURRENT_SCHEMA_VERSION = 10;
 
 export const MATERIAL_PRESET_IDS = [
   'steel',
@@ -37,6 +39,7 @@ export type BodyStyle = {
   readonly metalness: number;
 };
 
+export * from './bridgeTypes';
 export * from './camTypes';
 
 export type Vec2Mm = {
@@ -312,6 +315,7 @@ export type {
   SolidOpCombineMode,
   SweepFeature,
 } from './solidExtraTypes';
+import type { BridgeFeature } from './bridgeTypes';
 import type {
   CircularPatternFeature,
   DirectEditFeature,
@@ -339,7 +343,8 @@ export type Feature =
   | LoftFeature
   | CircularPatternFeature
   | MirrorBodyFeature
-  | DirectEditFeature;
+  | DirectEditFeature
+  | BridgeFeature;
 
 export type RollbackTarget =
   | { readonly mode: 'end' }

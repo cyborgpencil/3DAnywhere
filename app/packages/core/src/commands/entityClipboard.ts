@@ -234,7 +234,8 @@ export function buildDuplicateBodyCommands(
     feature.kind === 'loft' ||
     feature.kind === 'circular-pattern' ||
     feature.kind === 'mirror-body' ||
-    feature.kind === 'direct-edit'
+    feature.kind === 'direct-edit' ||
+    feature.kind === 'bridge'
   )
     return [];
   const sketch = getSketchNode(doc, feature.sketchId);

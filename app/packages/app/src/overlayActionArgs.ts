@@ -1,5 +1,6 @@
 import type { Tool, ToolEvent } from '@3da/core';
 import { isFilletPadInvalid } from './fillet/filletNumberPad';
+import { isBridgePadInvalid } from './bridge/bridgeNumberPad';
 import { isExtrudePadInvalid } from './model/extrudeNumberPad';
 import { isHolePadInvalid } from './hole/holeNumberPad';
 import { isRevolvePadInvalid } from './revolve/revolveNumberPad';
@@ -26,6 +27,27 @@ import type { PartMeasureSession } from './measure/useMeasureElements';
 import type { useNumberPadControls } from './useSketchNumberPad';
 import type { useStep2Controller } from './useStep2Controller';
 
+function bindDraftHandlers(
+  pad: ReturnType<typeof useNumberPadControls>,
+  clearTransient: () => void,
+  fn: { apply: () => void; cancel: () => void; tap: () => void },
+) {
+  return {
+    apply: () => {
+      pad.flushPad();
+      fn.apply();
+    },
+    cancel: () => {
+      pad.clearPad();
+      fn.cancel();
+    },
+    tap: () => {
+      clearTransient();
+      fn.tap();
+    },
+  };
+}
+
 function partToolOverlayHandlers(
   modelUi: ModelWorkspace,
   pad: ReturnType<typeof useNumberPadControls>,
@@ -43,57 +65,52 @@ function partToolOverlayHandlers(
     solidTools?.cancel();
     setOpenMenu('none');
   };
+  const ext = bindDraftHandlers(pad, clearTransient, {
+    apply: modelUi.applyExtrude,
+    cancel: modelUi.cancelExtrude,
+    tap: () => undefined,
+  });
+  const rev = bindDraftHandlers(pad, clearTransient, {
+    apply: modelUi.applyRevolve,
+    cancel: modelUi.cancelRevolve,
+    tap: modelUi.onRevolveTap,
+  });
+  const hol = bindDraftHandlers(pad, clearTransient, {
+    apply: modelUi.hole.applyDraft,
+    cancel: modelUi.hole.cancelDraft,
+    tap: modelUi.onHoleTap,
+  });
+  const brg = bindDraftHandlers(pad, clearTransient, {
+    apply: modelUi.bridge.applyDraft,
+    cancel: modelUi.bridge.cancelDraft,
+    tap: modelUi.onBridgeTap,
+  });
+  const fil = bindDraftHandlers(pad, clearTransient, {
+    apply: modelUi.fillet.applyDraft,
+    cancel: modelUi.fillet.cancelDraft,
+    tap: modelUi.onFilletTap,
+  });
   return {
-    applyExtrude: () => {
-      pad.flushPad();
-      modelUi.applyExtrude();
-    },
-    cancelExtrude: () => {
-      pad.clearPad();
-      modelUi.cancelExtrude();
-    },
-    applyRevolve: () => {
-      pad.flushPad();
-      modelUi.applyRevolve();
-    },
-    cancelRevolve: () => {
-      pad.clearPad();
-      modelUi.cancelRevolve();
-    },
-    onRevolveTap: () => {
-      clearTransient();
-      modelUi.onRevolveTap();
-    },
+    applyExtrude: ext.apply,
+    cancelExtrude: ext.cancel,
+    applyRevolve: rev.apply,
+    cancelRevolve: rev.cancel,
+    onRevolveTap: rev.tap,
     applyBoolean: modelUi.booleanSession.applyBoolean,
     cancelBoolean: modelUi.booleanSession.cancelBoolean,
     onBooleanTap: () => {
       clearTransient();
       modelUi.booleanSession.openBoolean();
     },
-    applyHole: () => {
-      pad.flushPad();
-      modelUi.hole.applyDraft();
-    },
-    cancelHole: () => {
-      pad.clearPad();
-      modelUi.hole.cancelDraft();
-    },
-    onHoleTap: () => {
-      clearTransient();
-      modelUi.onHoleTap();
-    },
-    applyFillet: () => {
-      pad.flushPad();
-      modelUi.fillet.applyDraft();
-    },
-    cancelFillet: () => {
-      pad.clearPad();
-      modelUi.fillet.cancelDraft();
-    },
-    onFilletTap: () => {
-      clearTransient();
-      modelUi.onFilletTap();
-    },
+    applyHole: hol.apply,
+    cancelHole: hol.cancel,
+    onHoleTap: hol.tap,
+    applyBridge: brg.apply,
+    cancelBridge: brg.cancel,
+    onBridgeTap: brg.tap,
+    applyFillet: fil.apply,
+    cancelFillet: fil.cancel,
+    onFilletTap: fil.tap,
     onChamferTap: () => {
       clearTransient();
       modelUi.onChamferTap();
@@ -154,6 +171,7 @@ function overlayCommandHandlers(input: OverlayActionInput, desktop: DesktopEditC
     modelUi.cancelRevolve();
     modelUi.booleanSession.cancelBoolean();
     modelUi.hole.cancelDraft();
+    modelUi.bridge.cancelDraft();
     modelUi.fillet.cancelDraft();
     uiState.setOpenMenu('none');
   };
@@ -273,6 +291,7 @@ function buildDesktopEditContext(input: OverlayActionInput): DesktopEditContext 
       !modelUi.extrudeOpen &&
       !modelUi.revolveOpen &&
       !modelUi.holeOpen &&
+      !modelUi.bridge.open &&
       !modelUi.booleanSession.open &&
       !input.split.open &&
       !input.pattern?.open &&
@@ -325,6 +344,9 @@ export function overlayActionArgs(input: OverlayActionInput) {
     holeOpen: modelUi.holeOpen,
     canHole: modelUi.canHole,
     canApplyHole: modelUi.hole.canApply && !holePadInvalid,
+    bridgeOpen: modelUi.bridge.open,
+    canBridge: modelUi.bridge.canOpen,
+    canApplyBridge: modelUi.bridge.canApply && !isBridgePadInvalid(pad.padState),
     filletOpen: modelUi.fillet.draft !== null,
     canApplyFillet: modelUi.fillet.canApply && !filletPadInvalid,
     canFillet: modelUi.canFillet,

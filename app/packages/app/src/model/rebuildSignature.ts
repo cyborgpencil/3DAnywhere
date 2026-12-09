@@ -15,7 +15,8 @@ type ModifierFeature = Extract<
       | 'loft'
       | 'circular-pattern'
       | 'mirror-body'
-      | 'direct-edit';
+      | 'direct-edit'
+      | 'bridge';
   }
 >;
 
@@ -69,6 +70,21 @@ function extraSolidSignature(feature: ModifierFeature) {
   if (feature.kind === 'direct-edit') {
     const { id, kind, suppressed, mode, bodyId, face, distanceMm, deltaMm } = feature;
     return { id, kind, suppressed, mode, bodyId, face, distanceMm, deltaMm: deltaMm ?? null };
+  }
+  if (feature.kind === 'bridge') {
+    const { id, kind, suppressed, nodeA, nodeB, profile, rotationDeg, operation, targetBodyIds } =
+      feature;
+    return {
+      id,
+      kind,
+      suppressed,
+      nodeA,
+      nodeB,
+      profile,
+      rotationDeg,
+      operation,
+      targetBodyIds: targetBodyIds ?? [],
+    };
   }
   return null;
 }
@@ -169,7 +185,8 @@ function featureSignature(feature: Feature) {
     feature.kind === 'loft' ||
     feature.kind === 'circular-pattern' ||
     feature.kind === 'mirror-body' ||
-    feature.kind === 'direct-edit'
+    feature.kind === 'direct-edit' ||
+    feature.kind === 'bridge'
   ) {
     return modifierFeatureSignature(feature);
   }

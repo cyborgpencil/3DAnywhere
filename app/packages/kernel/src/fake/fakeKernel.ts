@@ -110,6 +110,7 @@ function executeRebuildFeatures(
       state,
       feature,
       profiles: request.profiles,
+      points: request.points,
       builtShapes,
       featureFaces,
       lineage,

@@ -207,11 +207,20 @@ export type KernelAxisFrame = {
   readonly direction: Vec3;
 };
 
+export type KernelBridgePoint = {
+  readonly pointMm: Vec3Mm;
+  readonly normal: Vec3;
+  readonly sketchId: NodeId;
+  readonly entityId: NodeId;
+  readonly ownerBodyId?: NodeId | undefined;
+};
+
 export type RebuildRequest = {
   readonly features: readonly Feature[];
   readonly profiles: Readonly<Record<NodeId, KernelProfile2D>>;
   readonly planes?: Readonly<Record<NodeId, KernelPlaneFrame>> | undefined;
   readonly axes?: Readonly<Record<NodeId, KernelAxisFrame>> | undefined;
+  readonly points?: Readonly<Record<NodeId, KernelBridgePoint>> | undefined;
   readonly rollback?: RollbackTarget | undefined;
 };
 

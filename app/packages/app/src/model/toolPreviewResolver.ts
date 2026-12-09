@@ -50,6 +50,13 @@ export type PartToolSessionsPreviewInput = {
     readonly editingFeatureId: NodeId | null;
     readonly toolPreviewTone: ToolPreviewTone | null;
   };
+  readonly bridge?:
+    | {
+        readonly open: boolean;
+        readonly editingFeatureId: NodeId | null;
+        readonly toolPreviewTone: ToolPreviewTone | null;
+      }
+    | undefined;
 };
 
 /** Adds the Split (external store) and Boolean overlay states to the in-workspace tool sessions. */
@@ -60,6 +67,13 @@ export function partSessionsPreviewInput(
       readonly editingFeatureId: NodeId | null;
       readonly toolPreviewTone: ToolPreviewTone | null;
     };
+    readonly bridge?:
+      | {
+          readonly open: boolean;
+          readonly editingFeatureId: NodeId | null;
+          readonly toolPreviewTone: ToolPreviewTone | null;
+        }
+      | undefined;
   },
   externalToolPreview: ExternalToolPreviewSession | null,
 ): PartToolSessionsPreviewInput {
@@ -82,6 +96,7 @@ export function partSessionsPreviewInput(
       editingFeatureId: sessions.booleanSession.editingFeatureId,
       toolPreviewTone: sessions.booleanSession.toolPreviewTone,
     },
+    bridge: sessions.bridge,
   };
 }
 
@@ -131,6 +146,15 @@ export function activeToolPreviewFromPartSessions(
       editingFeatureId: sessions.boolean.editingFeatureId,
       tone: sessions.boolean.toolPreviewTone,
     },
+    ...(sessions.bridge
+      ? [
+          {
+            open: sessions.bridge.open,
+            editingFeatureId: sessions.bridge.editingFeatureId,
+            tone: sessions.bridge.toolPreviewTone,
+          },
+        ]
+      : []),
   ]);
 }
 

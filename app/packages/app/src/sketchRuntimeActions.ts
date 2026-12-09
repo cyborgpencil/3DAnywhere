@@ -54,6 +54,9 @@ type RuntimeActionHookDeps = {
   readonly holeOpen?: boolean | undefined;
   readonly canHole?: boolean | undefined;
   readonly canApplyHole?: boolean | undefined;
+  readonly bridgeOpen?: boolean | undefined;
+  readonly canBridge?: boolean | undefined;
+  readonly canApplyBridge?: boolean | undefined;
   readonly filletOpen?: boolean | undefined;
   readonly canApplyFillet?: boolean | undefined;
   readonly canFillet?: boolean | undefined;
@@ -95,6 +98,9 @@ type RuntimeActionHookDeps = {
   readonly applyHole?: (() => void) | undefined;
   readonly cancelHole?: (() => void) | undefined;
   readonly onHoleTap?: (() => void) | undefined;
+  readonly applyBridge?: (() => void) | undefined;
+  readonly cancelBridge?: (() => void) | undefined;
+  readonly onBridgeTap?: (() => void) | undefined;
   readonly applyFillet?: (() => void) | undefined;
   readonly cancelFillet?: (() => void) | undefined;
   readonly onFilletTap?: (() => void) | undefined;
@@ -156,6 +162,7 @@ function handleEscapeAction(deps: RuntimeActionHookDeps): boolean {
   else if (deps.patternOpen) deps.cancelPattern?.();
   else if (deps.solidToolsOpen) deps.cancelSolidTools?.();
   else if (deps.holeOpen) deps.cancelHole?.();
+  else if (deps.bridgeOpen) deps.cancelBridge?.();
   else if (deps.filletOpen) deps.cancelFillet?.();
   else if (deps.moveOpen) deps.cancelMove?.();
   else if (deps.artworkOpen) deps.cancelArtwork?.();
@@ -285,31 +292,17 @@ function handleSessionApplyAction(deps: RuntimeActionHookDeps): boolean {
     deps.applySolidTools?.();
     return true;
   }
-  if (deps.holeOpen) {
-    if (!deps.canApplyHole) return false;
-    deps.applyHole?.();
+  const tryApply = (can: boolean | undefined, fn: (() => void) | undefined): boolean => {
+    if (!can) return false;
+    fn?.();
     return true;
-  }
-  if (deps.filletOpen) {
-    if (!deps.canApplyFillet) return false;
-    deps.applyFillet?.();
-    return true;
-  }
-  if (deps.moveOpen) {
-    if (deps.canApplyMove === false) return false;
-    deps.applyMove?.();
-    return true;
-  }
-  if (deps.artworkOpen) {
-    if (!deps.canApplyArtwork) return false;
-    deps.applyArtwork?.();
-    return true;
-  }
-  if (deps.projectImagesOpen) {
-    if (!deps.canApplyProjectImages) return false;
-    deps.applyProjectImages?.();
-    return true;
-  }
+  };
+  if (deps.holeOpen) return tryApply(deps.canApplyHole, deps.applyHole);
+  if (deps.bridgeOpen) return tryApply(deps.canApplyBridge, deps.applyBridge);
+  if (deps.filletOpen) return tryApply(deps.canApplyFillet, deps.applyFillet);
+  if (deps.moveOpen) return tryApply(deps.canApplyMove !== false, deps.applyMove);
+  if (deps.artworkOpen) return tryApply(deps.canApplyArtwork, deps.applyArtwork);
+  if (deps.projectImagesOpen) return tryApply(deps.canApplyProjectImages, deps.applyProjectImages);
   if (
     !deps.activeTool ||
     !isSessionReadyToApply(deps.activeTool.id, deps.paramValues, deps.preview)
@@ -329,6 +322,7 @@ function handleSessionCancelAction(deps: RuntimeActionHookDeps): boolean {
   else if (deps.patternOpen) deps.cancelPattern?.();
   else if (deps.solidToolsOpen) deps.cancelSolidTools?.();
   else if (deps.holeOpen) deps.cancelHole?.();
+  else if (deps.bridgeOpen) deps.cancelBridge?.();
   else if (deps.filletOpen) deps.cancelFillet?.();
   else if (deps.moveOpen) deps.cancelMove?.();
   else if (deps.artworkOpen) deps.cancelArtwork?.();
@@ -353,6 +347,7 @@ function handleToolAction(deps: RuntimeActionHookDeps, action: AppActionId): boo
     !deps.revolveOpen &&
     !deps.booleanOpen &&
     !deps.holeOpen &&
+    !deps.bridgeOpen &&
     !deps.splitOpen &&
     !deps.patternOpen &&
     !deps.filletOpen &&

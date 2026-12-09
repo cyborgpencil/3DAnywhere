@@ -283,6 +283,13 @@ function featureDependsOnDirty(
       return (
         feature.targetKind === 'solid' && feature.targetIds.some((id) => dirtyFeatures.has(id))
       );
+    case 'bridge':
+      return (
+        dirtySketches.has(feature.nodeA.sketchId) ||
+        dirtySketches.has(feature.nodeB.sketchId) ||
+        (feature.profile.kind === 'sketch' && dirtySketches.has(feature.profile.sketchId)) ||
+        (feature.targetBodyIds?.some((id) => dirtyFeatures.has(id)) ?? false)
+      );
   }
 }
 

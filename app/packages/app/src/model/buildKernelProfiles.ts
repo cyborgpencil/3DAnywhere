@@ -22,6 +22,7 @@ import {
 } from '@3da/sketch';
 import type {
   KernelAxisFrame,
+  KernelBridgePoint,
   KernelPlaneFrame,
   KernelProfile2D,
   ProfileAxisLineMm,
@@ -39,6 +40,7 @@ import {
   sketchToWorld,
   type PlaneFrame,
 } from '../../../features/view-cube/src/index';
+import { resolveBridgePoint, type KernelBuildContext } from '../bridge/bridgeKernelPoints';
 
 function boundsOf(points: readonly Vec2Mm[]): KernelProfile2D['boundsMm'] {
   let minX = points[0]?.x ?? 0;
@@ -468,14 +470,16 @@ function mapNonSpecialFeature(
 export function prepareKernelInput(
   doc: ProjectDocument,
   features: readonly Feature[],
-  built?: BuiltFaceResults | null,
+  built?: KernelBuildContext | null,
 ): {
   readonly features: readonly Feature[];
   readonly profiles: Record<string, KernelProfile2D>;
   readonly planes: Readonly<Record<NodeId, KernelPlaneFrame>>;
   readonly axes: Readonly<Record<NodeId, KernelAxisFrame>>;
+  readonly points: Readonly<Record<NodeId, KernelBridgePoint>>;
 } {
   const profiles: Record<string, KernelProfile2D> = {};
+  const points: Record<NodeId, KernelBridgePoint> = {};
   const { planes, axes } = collectPlaneAndAxisFrames(doc);
   const addSketchProfile = (sketchId: NodeId, allowOpen = false): void => {
     const sk = doc.nodes[sketchId];
@@ -500,7 +504,15 @@ export function prepareKernelInput(
       for (const sid of feature.profileSketchIds) addSketchProfile(sid);
       return feature;
     }
+    if (feature.kind === 'bridge') {
+      const ptA = resolveBridgePoint(doc, feature.nodeA, frameForSketch, built);
+      const ptB = resolveBridgePoint(doc, feature.nodeB, frameForSketch, built);
+      if (ptA) points[`${feature.nodeA.sketchId}:${feature.nodeA.pointId}`] = ptA;
+      if (ptB) points[`${feature.nodeB.sketchId}:${feature.nodeB.pointId}`] = ptB;
+      if (feature.profile.kind === 'sketch') addSketchProfile(feature.profile.sketchId);
+      return feature;
+    }
     return mapNonSpecialFeature(doc, feature, profiles, built, addSketchProfile);
   });
-  return { features: mapped, profiles, planes, axes };
+  return { features: mapped, profiles, planes, axes, points };
 }

@@ -27,9 +27,23 @@ export const aliases = {
   '@3da/ui': pkg('ui'),
 };
 
+const BARREL_TREESHAKE = {
+  // Pure re-export barrels so dynamic imports and workers tree-shake unused package exports cleanly.
+  moduleSideEffects: [
+    {
+      test: /[\\/]packages[\\/](?:core|io|ui|render|kernel|sketch|compute|app[\\/]src[\\/]modes|features[\\/][^\\/]+[\\/]src)[\\/](?:(?:popups|model|files|outliner|view-cube|numberpad|shell)[\\/])?index\.ts$/,
+      sideEffects: false,
+    },
+    {
+      test: /[\\/]packages[\\/]core[\\/]src[\\/](?:document[\\/]|tools[\\/]|math[\\/]|commands[\\/]immer\.ts)/,
+      sideEffects: false,
+    },
+  ],
+};
+
 export default defineConfig({
   resolve: { alias: aliases },
-  worker: { format: 'es' },
+  worker: { format: 'es', rolldownOptions: { treeshake: BARREL_TREESHAKE } },
   server: { headers: ISOLATION_HEADERS },
   preview: { headers: ISOLATION_HEADERS },
   build: {
@@ -40,15 +54,7 @@ export default defineConfig({
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         spike: fileURLToPath(new URL('./spike.html', import.meta.url)),
       },
-      treeshake: {
-        // Pure re-export barrels so dynamic imports can split package exports (e.g. SVG) out of main.
-        moduleSideEffects: [
-          {
-            test: /[\\/]packages[\\/](?:io|ui|render|kernel|sketch|compute|app[\\/]src[\\/]modes|features[\\/][^\\/]+[\\/]src)[\\/](?:(?:popups|model|files|outliner|view-cube|numberpad|shell)[\\/])?index\.ts$/,
-            sideEffects: false,
-          },
-        ],
-      },
+      treeshake: BARREL_TREESHAKE,
     },
   },
   plugins: [

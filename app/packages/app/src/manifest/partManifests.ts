@@ -1,6 +1,7 @@
 import type { PartRailDescriptor } from '@3da/core';
 import type { LeftRailPartAction } from '@3da/ui';
 import { BOOLEAN_FEATURE_MANIFEST } from '../../../features/boolean/src/manifest';
+import { BRIDGE_FEATURE_MANIFEST } from '../../../features/bridge-tool/src/manifest';
 import { EXTRUDE_FEATURE_MANIFEST } from '../../../features/extrude/src/manifest';
 import {
   CHAMFER_FEATURE_MANIFEST,
@@ -28,6 +29,7 @@ export const PART_FEATURE_MANIFESTS: readonly PartRailDescriptor[] = [
   CHAMFER_FEATURE_MANIFEST,
   HOLE_FEATURE_MANIFEST,
   BOOLEAN_FEATURE_MANIFEST,
+  BRIDGE_FEATURE_MANIFEST,
   SPLIT_FEATURE_MANIFEST,
   SHELL_FEATURE_MANIFEST,
   PATTERN_FEATURE_MANIFEST,

@@ -9,6 +9,7 @@ import type {
 import { hashFeatureInput } from '../rebuild/helpers';
 import { recordFeatureLineage } from '../rebuild/holeHelpers';
 import { applyFakeBoolean, type FakeBooleanCacheEntry } from './booleanShape';
+import { replayFakeBridge } from './fakeBridge';
 import { rebuildFakeHoleFeature, rebuildFakeMoveFeature } from './fakeHole';
 import { applyFakeFillet, buildFeatureShape, getRequiredProfile } from './featureShapes';
 import { replayFakePartExtra } from './fakePartOps';
@@ -184,12 +185,13 @@ export function replayFakeActiveFeature(args: {
   readonly state: FakeRebuildFeatureState;
   readonly feature: RebuildRequest['features'][number];
   readonly profiles: RebuildRequest['profiles'];
+  readonly points?: RebuildRequest['points'];
   readonly builtShapes: KernelShapeSummary[];
   readonly featureFaces: Map<NodeId, readonly KernelTaggedFace[]>;
   readonly lineage: Map<NodeId, Set<NodeId>>;
   readonly prevHash: string;
 }): { readonly cacheKey: string; readonly report: FeatureRebuildReport } {
-  const { state, feature, profiles, builtShapes, featureFaces, lineage, prevHash } = args;
+  const { state, feature, profiles, points, builtShapes, featureFaces, lineage, prevHash } = args;
   if (feature.kind === 'boolean') {
     const outcome = applyFakeBoolean(
       feature,
@@ -228,6 +230,17 @@ export function replayFakeActiveFeature(args: {
       featureFaces,
       lineage,
       volumeCheck: state.volumeCheck,
+      prevHash,
+    });
+  }
+  if (feature.kind === 'bridge') {
+    return replayFakeBridge({
+      feature,
+      profiles,
+      points,
+      builtShapes,
+      lineage,
+      rebuildCache: state.rebuildCache,
       prevHash,
     });
   }

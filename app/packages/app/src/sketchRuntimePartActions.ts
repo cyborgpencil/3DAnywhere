@@ -6,6 +6,7 @@ export type PartToolActionDeps = {
   readonly revolveOpen?: boolean | undefined;
   readonly booleanOpen?: boolean | undefined;
   readonly holeOpen?: boolean | undefined;
+  readonly bridgeOpen?: boolean | undefined;
   readonly splitOpen?: boolean | undefined;
   readonly patternOpen?: boolean | undefined;
   readonly filletOpen?: boolean | undefined;
@@ -13,6 +14,7 @@ export type PartToolActionDeps = {
   readonly solidToolsOpen?: boolean | undefined;
   readonly canExtrude: boolean;
   readonly canHole?: boolean | undefined;
+  readonly canBridge?: boolean | undefined;
   readonly canFillet?: boolean | undefined;
   readonly canShell?: boolean | undefined;
   readonly onSketchOnFace?: (() => boolean) | undefined;
@@ -22,6 +24,7 @@ export type PartToolActionDeps = {
   readonly onSplitTap?: (() => void) | undefined;
   readonly onPatternTap?: (() => void) | undefined;
   readonly onHoleTap?: (() => void) | undefined;
+  readonly onBridgeTap?: (() => void) | undefined;
   readonly onFilletTap?: (() => void) | undefined;
   readonly onChamferTap?: (() => void) | undefined;
   readonly onMoveTap?: (() => void) | undefined;
@@ -38,83 +41,52 @@ export type PartToolActionDeps = {
   readonly dismissBlockedMoveFix?: (() => void) | undefined;
 };
 
+function runTap(
+  canRun: boolean | undefined,
+  tap: (() => void) | undefined,
+  dismiss?: () => void,
+): boolean {
+  if (!canRun || !tap) return false;
+  dismiss?.();
+  tap();
+  return true;
+}
+
 export function handlePartToolAction(deps: PartToolActionDeps, action: AppActionId): boolean {
+  const dismiss = deps.dismissBlockedMoveFix;
   if (action === 'sketch.newOnFace') {
-    return !deps.hasActiveSketch &&
-      !deps.extrudeOpen &&
-      !deps.revolveOpen &&
-      !deps.booleanOpen &&
-      !deps.holeOpen &&
-      !deps.splitOpen &&
-      !deps.patternOpen &&
-      !deps.filletOpen &&
-      !deps.solidToolsOpen &&
-      !deps.moveOpen
-      ? (deps.onSketchOnFace?.() ?? false)
-      : false;
+    const busy =
+      deps.hasActiveSketch ||
+      deps.extrudeOpen ||
+      deps.revolveOpen ||
+      deps.booleanOpen ||
+      deps.holeOpen ||
+      deps.bridgeOpen ||
+      deps.splitOpen ||
+      deps.patternOpen ||
+      deps.filletOpen ||
+      deps.solidToolsOpen ||
+      deps.moveOpen;
+    return busy ? false : (deps.onSketchOnFace?.() ?? false);
   }
-  if (action === 'tool.extrude') {
-    if (!deps.canExtrude || !deps.onExtrudeTap) return false;
-    deps.dismissBlockedMoveFix?.();
-    deps.onExtrudeTap();
-    return true;
-  }
-  if (action === 'tool.revolve') {
-    if (!deps.onRevolveTap) return false;
-    deps.dismissBlockedMoveFix?.();
-    deps.onRevolveTap();
-    return true;
-  }
-  if (action === 'tool.boolean') {
-    if (deps.hasActiveSketch || !deps.onBooleanTap) return false;
-    deps.dismissBlockedMoveFix?.();
-    deps.onBooleanTap();
-    return true;
-  }
-  if (action === 'tool.split') {
-    if (deps.hasActiveSketch || !deps.onSplitTap) return false;
-    deps.dismissBlockedMoveFix?.();
-    deps.onSplitTap();
-    return true;
-  }
-  if (action === 'tool.pattern') {
-    if (deps.hasActiveSketch || !deps.onPatternTap) return false;
-    deps.dismissBlockedMoveFix?.();
-    deps.onPatternTap();
-    return true;
-  }
-  if (action === 'tool.hole') {
-    if (!deps.canHole || !deps.onHoleTap) return false;
-    deps.dismissBlockedMoveFix?.();
-    deps.onHoleTap();
-    return true;
-  }
+  if (action === 'tool.extrude') return runTap(deps.canExtrude, deps.onExtrudeTap, dismiss);
+  if (action === 'tool.revolve') return runTap(true, deps.onRevolveTap, dismiss);
+  if (action === 'tool.boolean') return runTap(!deps.hasActiveSketch, deps.onBooleanTap, dismiss);
+  if (action === 'tool.split') return runTap(!deps.hasActiveSketch, deps.onSplitTap, dismiss);
+  if (action === 'tool.pattern') return runTap(!deps.hasActiveSketch, deps.onPatternTap, dismiss);
+  if (action === 'tool.hole') return runTap(deps.canHole, deps.onHoleTap, dismiss);
+  if (action === 'tool.bridge') return runTap(deps.canBridge, deps.onBridgeTap, dismiss);
   if (action === 'tool.fillet' || action === 'tool.chamfer') {
-    if (deps.hasActiveSketch || !deps.canFillet) return false;
-    const handler = action === 'tool.chamfer' ? deps.onChamferTap : deps.onFilletTap;
-    if (!handler) return false;
-    deps.dismissBlockedMoveFix?.();
-    handler();
-    return true;
+    return runTap(
+      !deps.hasActiveSketch && deps.canFillet,
+      action === 'tool.chamfer' ? deps.onChamferTap : deps.onFilletTap,
+      dismiss,
+    );
   }
-  if (action === 'tool.move') {
-    if (!deps.onMoveTap) return false;
-    deps.dismissBlockedMoveFix?.();
-    deps.onMoveTap();
-    return true;
-  }
-  if (action === 'tool.addPlane' && deps.onOpenAddPlane) {
-    deps.onOpenAddPlane();
-    return true;
-  }
-  if (action === 'tool.addAxis' && deps.onOpenAddAxis) {
-    deps.onOpenAddAxis();
-    return true;
-  }
-  if (action === 'tool.addPoint' && deps.onOpenAddPoint) {
-    deps.onOpenAddPoint();
-    return true;
-  }
+  if (action === 'tool.move') return runTap(true, deps.onMoveTap, dismiss);
+  if (action === 'tool.addPlane') return runTap(true, deps.onOpenAddPlane);
+  if (action === 'tool.addAxis') return runTap(true, deps.onOpenAddAxis);
+  if (action === 'tool.addPoint') return runTap(true, deps.onOpenAddPoint);
   return handleExtraSolidPartAction(deps, action);
 }
 

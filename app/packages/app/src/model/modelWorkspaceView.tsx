@@ -26,6 +26,7 @@ import type { ExtrudeHandleBinding } from './ExtrudeHandleChrome';
 import type { ExtrudeRegionPickBinding } from './extrudeRegionPick';
 import type { HoleFieldKey } from '../../../features/hole/src/index';
 import type { HoleSession } from '../hole/useHoleSession';
+import type { BridgeSession } from '../bridge/useBridgeSession';
 import type { FilletFieldKey } from '../../../features/fillet/src/types';
 import type { FilletSession } from '../fillet/useFilletSession';
 import {
@@ -147,6 +148,8 @@ export type ModelViewBindings = {
   readonly canHole: boolean;
   readonly onHoleTap: () => void;
   readonly hole: HoleSession;
+  readonly bridge: BridgeSession;
+  readonly onBridgeTap: () => void;
   readonly filterVisible: boolean;
   readonly moveGizmo: MoveGizmoSession;
   readonly booleanSession: BooleanSession;
@@ -231,6 +234,7 @@ function canDoubleClickModelBody(
     !v.revolve.open &&
     !v.moveGizmo.open &&
     !v.hole.open &&
+    !v.bridge.open &&
     v.fillet.draft === null &&
     !pickingModal;
   return noPanel && !options?.measureActive && (options?.allowBodyDoubleClick ?? true);
@@ -265,6 +269,7 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
         extrudeHandle={v.extrudeHandle}
         extrudeRegionPick={v.extrudeRegionPick}
         hole={v.hole}
+        bridge={v.bridge}
         filletActive={v.fillet.draft !== null}
         filletDraft={v.fillet.draft}
         revolveDraft={v.revolve.open ? v.revolve.draft : null}
@@ -429,6 +434,7 @@ export function buildModelWorkspaceView(
     renderRevolveChrome: v.revolve.renderPanel,
     renderMovePanel: createMovePanelRenderer(v),
     renderHolePanel: createHolePanelRenderer(v),
+    renderBridgePanel: v.bridge.renderPanel,
     renderFilletPanel: createFilletPanelRenderer(v),
     renderSelectLayer: createSelectLayerRenderer(v),
     timeline: buildTimelineStripProps(v),
@@ -475,6 +481,8 @@ export function buildModelWorkspaceView(
     onHoleTap: v.onHoleTap,
     holeOpen: v.hole.open,
     hole: v.hole,
+    bridge: v.bridge,
+    onBridgeTap: v.onBridgeTap,
     kernelStatus: v.kernelStatus,
     kernelError: v.kernelError,
     builtMeshes: v.builtMeshes,

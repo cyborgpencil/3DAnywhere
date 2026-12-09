@@ -20,6 +20,7 @@ const ICON_MAP: Readonly<Record<string, UiIconName>> = {
   chamfer: 'chamfer',
   hole: 'hole',
   boolean: 'boolean',
+  bridge: 'bridge',
   split: 'split',
   shell: 'shell',
   draft: 'modify',

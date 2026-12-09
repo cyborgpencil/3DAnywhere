@@ -2,6 +2,10 @@ import type { Page } from '@playwright/test';
 import type { HarnessClient, InputDriver } from '../drivers/index.ts';
 import { runDesk01Scenario, runSpb07GridScenario } from './scenarios/desktop.ts';
 import {
+  runBridge02PickNodesScenario,
+  runBridge03PreviewPanelScenario,
+} from './scenarios/bridge.ts';
+import {
   runDesktopExtras02Scenario,
   runDesktopExtras03Scenario,
   runFeatureAudit01Scenario,
@@ -257,6 +261,20 @@ export const FRAME_SCENARIOS: readonly FrameScenarioEntry[] = [
     htmlRelPath: 'view-cube/mockups/view-cube-01-rotate-lock.html',
     is3d: true,
     run: runViewCube01RotateLockScenario,
+  },
+  {
+    id: 'bridge-02-pick-nodes',
+    aliases: ['bridge-02', 'bridge-tool/mockups/bridge-02-pick-nodes.html'],
+    htmlRelPath: 'bridge-tool/mockups/bridge-02-pick-nodes.html',
+    is3d: true,
+    run: runBridge02PickNodesScenario,
+  },
+  {
+    id: 'bridge-03-preview-panel',
+    aliases: ['bridge-03', 'bridge-tool/mockups/bridge-03-preview-panel.html'],
+    htmlRelPath: 'bridge-tool/mockups/bridge-03-preview-panel.html',
+    is3d: true,
+    run: runBridge03PreviewPanelScenario,
   },
 ];
 

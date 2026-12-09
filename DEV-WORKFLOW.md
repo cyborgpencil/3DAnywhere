@@ -28,6 +28,12 @@ Who does the work, with which tools, and how a change moves from idea to merged 
 - **Parallel agents:** Antigravity `/swarm` (preview since 2026-11-10) runs a coordinator, named workers and a verifier on one board; it shares the plan quota and burns it fast. Grok Build's `/multitask`, `/worktree` and `/best-of-n` (one worktree per model) do the same in the Grok Build app. **Not used by default**: only for a task that splits cleanly; the project agent decides, watching the shared quota. Bugbot is not used; cloud agents only as below (`ARCHITECTURE.md` §18 Q9).
 - **No unattended agent swarm.** The old app merged PRs from an automated queue. Here, every change has a human-readable report. Landing follows §5: the project agent lands its own PRs once every gate passes; outside PRs go through the same gates, with no owner gate.
 
+### Scoped helper agents
+
+- **What helpers may do:** the build agent may delegate mockup PNG rendering (and later docs sync, verification checks, and work-item tracking) to scoped helper agents.
+- **Where definitions live:** helper definitions belong in the maintainer's private user configuration, never in the repo (no bot names, local paths, machine names, quota numbers, or plan details in repo docs).
+- **Hard limits & accountability:** helpers never push, create PRs, land changes, deploy, edit rewrite-scope files, or start swarm or team modes. The parent build agent remains accountable for the side-by-side frame comparison, the PR, and the landing.
+
 ### Switching to a cloud agent (only when the owner asks)
 
 - **When:** only when the owner explicitly asks for a cloud agent for a task (never by an automatic low-quota or token switch). Never unattended.

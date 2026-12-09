@@ -1,0 +1,89 @@
+{
+  "format": "3da",
+  "schemaVersion": 10,
+  "appVersion": "0.10.0",
+  "savedAt": 1765260000000,
+  "document": {
+    "schemaVersion": 10,
+    "id": "golden-doc-10",
+    "name": "Golden Schema 10",
+    "units": { "displayUnit": "mm", "precision": 0.01 },
+    "rootAssemblyId": "asm",
+    "activeComponentId": "cmp",
+    "activeSketchId": null,
+    "nodes": {
+      "asm": {
+        "id": "asm",
+        "name": "Assembly 1",
+        "parentId": null,
+        "visible": true,
+        "locked": false,
+        "kind": "assembly",
+        "childIds": ["cmp"]
+      },
+      "cmp": {
+        "id": "cmp",
+        "name": "Component 1",
+        "parentId": "asm",
+        "visible": true,
+        "locked": false,
+        "kind": "component",
+        "childIds": ["pl-xy", "sk-1", "sk-2"],
+        "features": [
+          {
+            "id": "br-1",
+            "kind": "bridge",
+            "name": "Bridge 1",
+            "suppressed": false,
+            "nodeA": { "sketchId": "sk-1", "pointId": "pt-a" },
+            "nodeB": { "sketchId": "sk-2", "pointId": "pt-b" },
+            "profile": { "kind": "rect", "widthMm": 10, "thicknessMm": 6 },
+            "rotationDeg": 0,
+            "operation": "new-body"
+          }
+        ],
+        "rollback": { "mode": "end" }
+      },
+      "pl-xy": {
+        "id": "pl-xy",
+        "name": "XY Plane",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": true,
+        "kind": "plane",
+        "originMm": { "x": 0, "y": 0, "z": 0 },
+        "normal": { "x": 0, "y": 0, "z": 1 },
+        "xAxis": { "x": 1, "y": 0, "z": 0 },
+        "source": { "kind": "base", "plane": "XY" }
+      },
+      "sk-1": {
+        "id": "sk-1",
+        "name": "Sketch 1",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": false,
+        "kind": "sketch",
+        "planeId": "pl-xy",
+        "entities": {
+          "pt-a": { "id": "pt-a", "kind": "point", "xMm": 0, "yMm": 0, "construction": false }
+        },
+        "constraints": {},
+        "dimensions": {}
+      },
+      "sk-2": {
+        "id": "sk-2",
+        "name": "Sketch 2",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": false,
+        "kind": "sketch",
+        "planeId": "pl-xy",
+        "entities": {
+          "pt-b": { "id": "pt-b", "kind": "point", "xMm": 30, "yMm": 0, "construction": false }
+        },
+        "constraints": {},
+        "dimensions": {}
+      }
+    }
+  }
+}

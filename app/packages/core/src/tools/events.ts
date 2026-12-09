@@ -116,6 +116,7 @@ export type AppActionId =
   | 'tool.draft'
   | 'tool.sweep'
   | 'tool.loft'
+  | 'tool.bridge'
   | 'tool.circularPattern'
   | 'tool.mirrorBody'
   | 'tool.directEdit'

@@ -1,11 +1,6 @@
 import { createElement, Fragment, type ReactElement, type ReactNode } from 'react';
 import { isZeroVec3Deg } from '@3da/core';
-import {
-  SketchMoveGizmo,
-  parseNumberPadValue,
-  type OpenMenuKind,
-  type SketchScreenProps,
-} from '@3da/ui';
+import { parseNumberPadValue, type OpenMenuKind, type SketchScreenProps } from '@3da/ui';
 import {
   buildModelPadShared,
   fileMenuWithSearch,
@@ -28,6 +23,7 @@ import {
   computeFilletPillHint,
 } from '../fillet/filletScreenHelpers';
 import { EXTRUDE_DISTANCE_KEY, EXTRUDE_THICKNESS_KEY } from './extrudeNumberPad';
+import { buildBridgeChromeAndHint, renderSketchMoveGizmo } from '../bridge/bridgeChromeHelpers';
 import { buildHoleChromeAndHint } from '../hole/holeScreenHelpers';
 import { isMoveFieldKey, isMovePadInvalid } from './moveNumberPad';
 import {
@@ -178,6 +174,7 @@ function buildMoveUiProp(
       split.cancelSplit();
       pattern?.cancelPattern();
       modelUi.hole.cancelDraft();
+      modelUi.bridge.cancelDraft();
       modelUi.fillet.cancelDraft();
       modelUi.cancelRevolve();
       setOpenMenu('none');
@@ -206,6 +203,7 @@ export function hasModelDialogOpen(
     Boolean(pattern?.open) ||
     Boolean(solidToolsOpen) ||
     modelUi.holeOpen ||
+    modelUi.bridge.open ||
     modelUi.fillet.draft !== null
   );
 }
@@ -242,11 +240,17 @@ function buildChromeAndPadFlags(
     pad,
     showToggleButton,
   );
+  const { editingBridgePad, bridgeChrome, bridgeHint } = buildBridgeChromeAndHint(
+    modelUi.bridge,
+    pad,
+    showToggleButton,
+  );
   const filletDraft = modelUi.fillet.draft;
   const editingPatternPad =
     pad.padState?.fieldKey === PATTERN_COUNT_KEY || pad.padState?.fieldKey === PATTERN_DISTANCE_KEY;
   return {
     holeHint,
+    bridgeHint,
     editingMovePad,
     hasNextField:
       baseHasNextField ||
@@ -254,6 +258,7 @@ function buildChromeAndPadFlags(
       (editingRevolvePad && revolveHasSecondField(modelUi.revolveDraft)) ||
       editingMovePad ||
       editingHolePad ||
+      editingBridgePad ||
       editingPatternPad ||
       (editingFilletPad && chamferHasSecondField(filletDraft)),
     viewChrome: buildModelViewChrome(
@@ -264,6 +269,7 @@ function buildChromeAndPadFlags(
       revolveChrome,
       modelUi.booleanSession.renderPanel(),
       holeChrome,
+      bridgeChrome,
       filletChrome,
       moveChrome,
       move.renderPanel(pad, showToggleButton),
@@ -321,19 +327,7 @@ function buildInteractionLayer(
       edgePick,
       newSketchPick: extra?.newSketchPick,
     }),
-    move.sketchGizmo && assembled
-      ? createElement(SketchMoveGizmo, {
-          open: move.sketchGizmo.open,
-          visible: assembled.viewMode === 'sketch',
-          pivotMm: move.sketchGizmo.planePivotMm,
-          deltaMm: { x: move.draft?.x ?? 0, y: move.draft?.y ?? 0 },
-          camera: move.sketchGizmo.camera,
-          viewport: assembled.viewport,
-          onDragDelta: ({ dx, dy }) => {
-            move.updateDraft({ x: dx, y: dy });
-          },
-        })
-      : null,
+    renderSketchMoveGizmo(move, assembled),
     selectOther?.overlay,
   );
 }
@@ -376,6 +370,7 @@ function resolveModelChromeAndHint(
 ): { readonly hint: string; readonly viewChrome: ReactNode } {
   const hint =
     chrome.holeHint ??
+    chrome.bridgeHint ??
     split.hint ??
     pattern?.hint ??
     resolveModelHint(

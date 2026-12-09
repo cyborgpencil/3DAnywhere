@@ -1,4 +1,5 @@
 import type { NodeId } from '../document/ids';
+import type { BridgeFeature } from '../document/bridgeTypes';
 import type {
   BooleanFeature,
   CircularPatternFeature,
@@ -66,7 +67,10 @@ export type SolidPartExtraFeature =
   | LoftFeature
   | CircularPatternFeature
   | MirrorBodyFeature
-  | DirectEditFeature;
+  | DirectEditFeature
+  | BridgeFeature;
+
+type DistributiveOmit<T, K extends keyof T> = T extends unknown ? Omit<T, K> : never;
 
 export type FeatureUpdatePatch =
   | (GeometryFeaturePatch & {
@@ -74,7 +78,7 @@ export type FeatureUpdatePatch =
     })
   | Partial<Omit<HoleFeature, 'id' | 'kind'>>
   | Partial<Omit<FilletFeature, 'id' | 'kind'>>
-  | Partial<Omit<SolidPartExtraFeature, 'id' | 'kind'>>;
+  | Partial<DistributiveOmit<SolidPartExtraFeature, 'id' | 'kind'>>;
 
 function applyHolePatch(
   current: HoleFeature,
@@ -193,7 +197,8 @@ export function updateFeatureCommand(
       current.kind === 'loft' ||
       current.kind === 'circular-pattern' ||
       current.kind === 'mirror-body' ||
-      current.kind === 'direct-edit'
+      current.kind === 'direct-edit' ||
+      current.kind === 'bridge'
     ) {
       component.features[index] = castDraft({
         ...current,

@@ -26,6 +26,7 @@ const ACTION_LABELS: Partial<Record<AppActionId, string>> = {
   'tool.boolean': 'Boolean (Part mode)',
   'tool.split': 'Split body',
   'tool.hole': 'Hole',
+  'tool.bridge': 'Bridge',
   'tool.fillet': 'Fillet',
   'tool.chamfer': 'Chamfer',
   'tool.move': 'Move',

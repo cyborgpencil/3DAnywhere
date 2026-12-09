@@ -4,6 +4,7 @@ import type { MoveFieldKey, TimelineFeatureStatus } from '@3da/ui';
 import { isNodeShown } from '../../../features/3d-view/src/outliner';
 import { summarizeSketchRegions } from '../../../features/svg-outputs/src/index';
 import type { BooleanSession } from '../boolean/useBooleanSession';
+import type { BridgeSession } from '../bridge/useBridgeSession';
 import type { FilletSession } from '../fillet/useFilletSession';
 import { editWorkspaceFeature } from '../fillet/filletWorkspaceHelpers';
 import type { HoleSession } from '../hole/useHoleSession';
@@ -54,6 +55,7 @@ export type PackWorkspaceDeps = {
   readonly ghostSketchIds: readonly NodeId[];
   readonly revolve: RevolveSession;
   readonly hole: HoleSession;
+  readonly bridge: BridgeSession;
   readonly fillet: FilletSession;
   readonly moveGizmo: MoveGizmoSession;
   readonly booleanSession: BooleanSession;
@@ -294,14 +296,16 @@ function cancelPartEditTools(
     readonly moveGizmo: MoveGizmoSession;
     readonly revolve: RevolveSession;
     readonly hole: HoleSession;
+    readonly bridge: BridgeSession;
     readonly fillet: FilletSession;
     readonly booleanSession: BooleanSession;
   },
-  keep?: 'revolve' | 'hole',
+  keep?: 'revolve' | 'hole' | 'bridge',
 ): void {
   deps.moveGizmo.cancelMove();
   if (keep !== 'revolve') deps.revolve.cancelDraft();
   if (keep !== 'hole') deps.hole.cancelDraft();
+  if (keep !== 'bridge') deps.bridge.cancelDraft();
   deps.fillet.cancelDraft();
   deps.booleanSession.cancelBoolean();
 }
@@ -320,6 +324,37 @@ function openSvgSketchExtrude(
   });
 }
 
+function handleWorkspaceEditFeature(
+  deps: {
+    readonly features: ReturnType<typeof useModelSubscriptions>['features'];
+    readonly extrude: ReturnType<typeof useExtrudeSession>;
+    readonly revolve: RevolveSession;
+    readonly hole: HoleSession;
+    readonly bridge: BridgeSession;
+    readonly fillet: FilletSession;
+    readonly booleanSession: BooleanSession;
+    readonly moveGizmo: MoveGizmoSession;
+  },
+  featureId: NodeId,
+): void {
+  const openHole = (f: Parameters<typeof deps.hole.openHole>[0]) => {
+    deps.hole.openHole(f);
+  };
+  editWorkspaceFeature(
+    featureId,
+    deps.features,
+    deps.extrude,
+    deps.revolve,
+    deps.moveGizmo,
+    deps.booleanSession,
+    deps.fillet,
+    openHole,
+    deps.hole.cancelDraft,
+    deps.bridge.openBridge,
+    deps.bridge.cancelDraft,
+  );
+}
+
 export function packWorkspaceActions(deps: {
   readonly doc: ProjectDocument;
   readonly runtime: AppRuntime;
@@ -330,38 +365,16 @@ export function packWorkspaceActions(deps: {
   readonly setHoveredRegionId: (id: NodeId | null) => void;
   readonly revolve: RevolveSession;
   readonly hole: HoleSession;
+  readonly bridge: BridgeSession;
   readonly fillet: FilletSession;
   readonly booleanSession: BooleanSession;
   readonly moveGizmo: MoveGizmoSession;
   readonly moveFieldOpenerRef: { current: ((key: MoveFieldKey) => void) | null };
 }) {
-  const {
-    doc,
-    features,
-    extrude,
-    setHoveredRegionId,
-    revolve,
-    hole,
-    fillet,
-    booleanSession,
-    moveGizmo,
-  } = deps;
+  const { doc, extrude, setHoveredRegionId, revolve, hole, bridge } = deps;
   return {
     onEditFeature: (featureId: NodeId) => {
-      const openHole = (f: Parameters<typeof hole.openHole>[0]) => {
-        hole.openHole(f);
-      };
-      editWorkspaceFeature(
-        featureId,
-        features,
-        extrude,
-        revolve,
-        moveGizmo,
-        booleanSession,
-        fillet,
-        openHole,
-        hole.cancelDraft,
-      );
+      handleWorkspaceEditFeature(deps, featureId);
     },
     onExtrudeTap: () => {
       cancelPartEditTools(deps);
@@ -389,6 +402,11 @@ export function packWorkspaceActions(deps: {
       extrude.cancelDraft();
       cancelPartEditTools(deps, 'hole');
       hole.openHole();
+    },
+    onBridgeTap: () => {
+      extrude.cancelDraft();
+      cancelPartEditTools(deps, 'bridge');
+      bridge.openBridge();
     },
     bindMoveFieldOpener: (fn: (key: MoveFieldKey) => void) => {
       deps.moveFieldOpenerRef.current = fn;

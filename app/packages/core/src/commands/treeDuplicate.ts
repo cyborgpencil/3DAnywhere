@@ -248,6 +248,39 @@ function cloneExtraSolidFeature(
   };
 }
 
+function cloneBridgeFeature(
+  feature: Extract<Feature, { readonly kind: 'bridge' }>,
+  id: NodeId,
+  idMap: ReadonlyMap<NodeId, NodeId>,
+): Feature {
+  const profile =
+    feature.profile.kind === 'sketch'
+      ? {
+          ...feature.profile,
+          sketchId: remap(feature.profile.sketchId, idMap),
+          ...(feature.profile.profileId !== undefined && feature.profile.profileId !== null
+            ? { profileId: remap(feature.profile.profileId, idMap) }
+            : {}),
+        }
+      : feature.profile;
+  return {
+    ...feature,
+    id,
+    nodeA: {
+      sketchId: remap(feature.nodeA.sketchId, idMap),
+      pointId: remap(feature.nodeA.pointId, idMap),
+    },
+    nodeB: {
+      sketchId: remap(feature.nodeB.sketchId, idMap),
+      pointId: remap(feature.nodeB.pointId, idMap),
+    },
+    profile,
+    ...(feature.targetBodyIds !== undefined
+      ? { targetBodyIds: feature.targetBodyIds.map((b) => remapBodyRef(b, idMap)) }
+      : {}),
+  };
+}
+
 function cloneFeature(feature: Feature, idMap: ReadonlyMap<NodeId, NodeId>): Feature {
   const id = remap(feature.id, idMap);
   if (feature.kind === 'move') {
@@ -302,6 +335,9 @@ function cloneFeature(feature: Feature, idMap: ReadonlyMap<NodeId, NodeId>): Fea
       bodyId: remapBodyRef(feature.bodyId, idMap),
       direction: { ...feature.direction },
     };
+  }
+  if (feature.kind === 'bridge') {
+    return cloneBridgeFeature(feature, id, idMap);
   }
   if (
     feature.kind === 'shell' ||

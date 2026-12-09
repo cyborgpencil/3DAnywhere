@@ -135,6 +135,7 @@ describe('One-click panel close and dialog action guards (B2)', () => {
               node: true,
               midpoint: true,
               center: true,
+              faceCenter: true,
               intersection: true,
               perpendicular: false,
               tangent: false,

@@ -50,6 +50,7 @@ export function selectionBarShown(v: {
   readonly revolve: { readonly open: boolean };
   readonly moveGizmo: { readonly open: boolean };
   readonly hole: { readonly open: boolean };
+  readonly bridge?: { readonly open: boolean } | undefined;
   readonly fillet: { readonly draft: unknown };
 }): boolean {
   return (
@@ -58,6 +59,7 @@ export function selectionBarShown(v: {
     !v.revolve.open &&
     !v.moveGizmo.open &&
     !v.hole.open &&
+    !v.bridge?.open &&
     v.fillet.draft === null
   );
 }
@@ -117,6 +119,7 @@ function buildBooleanRailAction(
       pattern?.cancelPattern();
       solidTools?.cancel();
       modelUi.hole.cancelDraft();
+      modelUi.bridge.cancelDraft();
       modelUi.fillet.cancelDraft();
       modelUi.cancelRevolve();
       setOpenMenu('none');
@@ -155,6 +158,7 @@ export function buildPartTapActions(
       solidTools?.cancel();
       modelUi.booleanSession.cancelBoolean();
       modelUi.hole.cancelDraft();
+      modelUi.bridge.cancelDraft();
       modelUi.fillet.cancelDraft();
       modelUi.cancelRevolve();
       setOpenMenu('none');
@@ -167,10 +171,20 @@ export function buildPartTapActions(
       solidTools?.cancel();
       modelUi.booleanSession.cancelBoolean();
       modelUi.hole.cancelDraft();
+      modelUi.bridge.cancelDraft();
       modelUi.fillet.cancelDraft();
       modelUi.cancelRevolve();
       setOpenMenu('none');
       pattern?.openPattern();
+    },
+    onBridgeTap: () => {
+      pad.clearPad();
+      move.cancel();
+      split.cancelSplit();
+      pattern?.cancelPattern();
+      solidTools?.cancel();
+      setOpenMenu('none');
+      modelUi.onBridgeTap();
     },
     ...buildRevolveTapActions(modelUi, pad, move, split, setOpenMenu),
     ...buildHoleTapActions(modelUi, pad, move, split, setOpenMenu),
@@ -230,6 +244,11 @@ export function buildModelPartActions(
         onTap: tap.onHoleTap,
       },
       boolean: booleanAction,
+      bridge: {
+        enabled: modelUi.bridge.canOpen,
+        active: modelUi.bridge.open,
+        onTap: tap.onBridgeTap,
+      },
       split: {
         enabled: split.canSplit,
         active: split.open,

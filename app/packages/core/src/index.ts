@@ -116,6 +116,7 @@ export {
 } from './document/cncTypes';
 
 export {
+  DEFAULT_WORKSPACE_BRIDGE_PREFS,
   DEFAULT_WORKSPACE_NAVIGATION,
   MAX_WORKSPACE_BYTES,
   MAX_WORKSPACE_MEASUREMENTS,
@@ -127,6 +128,7 @@ export {
   withoutSessionOnlyFields,
   type NavigationPresetId,
   type ProjectWorkspace,
+  type WorkspaceBridgePrefs,
   type WorkspaceJson,
   type WorkspaceMeasurement,
   type WorkspaceMode,
@@ -152,6 +154,11 @@ export {
   type MaterialPresetId,
   type BooleanFeature,
   type BooleanOperation,
+  MIN_BRIDGE_LENGTH_MM,
+  type BridgeFeature,
+  type BridgeNodeRef,
+  type BridgeOperation,
+  type BridgeProfile,
   type CameraProjection,
   type CameraState,
   type ChamferType,

@@ -26,6 +26,7 @@ export type {
   ImportStepRequest,
   ImportStepResult,
   KernelAxisFrame,
+  KernelBridgePoint,
   KernelErrorCode,
   KernelErrorPayload,
   KernelEdgeInfo,
@@ -69,6 +70,13 @@ export {
   type QueueExecutionContext,
 } from './protocol/requestQueue';
 
+export {
+  MIN_BRIDGE_LENGTH_MM,
+  JOIN_END_EXTENSION_MM,
+  computeBridgeFrame,
+  centerLoopAtOrigin,
+  type BridgeFrame,
+} from './rebuild/bridgeFrame';
 export {
   createKeepLastGoodState,
   filterActiveFeatures,

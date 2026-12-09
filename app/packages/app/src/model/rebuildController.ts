@@ -5,13 +5,7 @@ import {
   type NodeId,
   type ProjectDocument,
 } from '@3da/core';
-import type {
-  Kernel,
-  KernelMeshData,
-  KernelProfile2D,
-  RebuildResult,
-  TessellationQuality,
-} from '@3da/kernel';
+import type { Kernel, KernelMeshData, RebuildResult, TessellationQuality } from '@3da/kernel';
 import { getLoadedModelEngine, loadModelEngine } from './modelEngineLoader';
 
 export type BodyMeshView = {
@@ -99,12 +93,17 @@ function isStale(state: RebuildState, mine: number, kind: 'commit' | PreviewSlot
   return state.disposed || mine !== generationFor(state, kind);
 }
 
-function profilesPlaneSignature(profiles: Readonly<Record<string, KernelProfile2D>>): string {
-  return JSON.stringify(
-    Object.entries(profiles)
+function profilesPlaneSignature(
+  input: ReturnType<NonNullable<ReturnType<typeof getLoadedModelEngine>>['prepareKernelInput']>,
+): string {
+  return JSON.stringify([
+    Object.entries(input.profiles)
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .map(([id, p]) => [id, p.planeOriginMm, p.planeNormal, p.planeXAxis]),
-  );
+    Object.entries(input.points)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([k, p]) => [k, p.pointMm, p.normal, p.ownerBodyId ?? null]),
+  ]);
 }
 
 async function runConvergedRebuild(args: {
@@ -118,13 +117,14 @@ async function runConvergedRebuild(args: {
   readonly isStaleNow: () => boolean;
 }): Promise<RebuildResult> {
   let input = args.engine.prepareKernelInput(args.doc, args.features, args.initialBuilt);
-  let prevSig = profilesPlaneSignature(input.profiles);
+  let prevSig = profilesPlaneSignature(input);
   let result = await args.kernel.rebuild(
     {
       features: input.features,
       profiles: input.profiles,
       planes: input.planes,
       axes: input.axes,
+      points: input.points,
       rollback: args.rollback,
     },
     { lane: args.lane },
@@ -132,7 +132,7 @@ async function runConvergedRebuild(args: {
   for (let pass = 0; pass < 3; pass += 1) {
     if (args.isStaleNow() || result.status !== 'ok') break;
     const nextInput = args.engine.prepareKernelInput(args.doc, args.features, result);
-    const nextSig = profilesPlaneSignature(nextInput.profiles);
+    const nextSig = profilesPlaneSignature(nextInput);
     if (nextSig === prevSig) break;
     input = nextInput;
     prevSig = nextSig;
@@ -142,6 +142,7 @@ async function runConvergedRebuild(args: {
         profiles: input.profiles,
         planes: input.planes,
         axes: input.axes,
+        points: input.points,
         rollback: args.rollback,
       },
       { lane: args.lane },

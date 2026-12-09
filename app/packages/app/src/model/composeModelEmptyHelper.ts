@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { OpenMenuKind, RailFlyoutItem } from '@3da/ui';
 import type { ProjectFilesWorkspace } from '../files/useProjectFiles';
 import { createFilletNumberPadBridge } from '../fillet/filletNumberPad';
+import { createBridgeNumberPadBridge } from '../bridge/bridgeNumberPad';
 import { createHoleNumberPadBridge } from '../hole/holeNumberPad';
 import { createRevolveNumberPadBridge } from '../revolve/revolveNumberPad';
 import type { AppRuntime } from '../runtime';
@@ -66,6 +67,12 @@ export function buildModelNumberPadBridges(
       getDraft: () => modelUi.fillet.draft,
       getUnits: () => runtime.store.getDocument().units,
       updateDraft: modelUi.fillet.updateDraft,
+    }),
+    createBridgeNumberPadBridge({
+      isOpen: () => modelUi.bridge.open,
+      getDraft: () => modelUi.bridge.draft,
+      getUnits: () => runtime.store.getDocument().units,
+      updateDraft: modelUi.bridge.updateDraft,
     }),
   ];
 }

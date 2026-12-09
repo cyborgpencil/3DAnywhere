@@ -84,7 +84,27 @@ function validateCircMirrorDirect(raw: Record<string, unknown>): boolean {
   );
 }
 
-/** Validates Schema 7 solid/direct-edit timeline features (`Shell`, `Draft`, `Sweep`, `Loft`, `CircularPattern`, `MirrorBody`, `DirectEdit`). */
+function validateBridgeFeature(raw: Record<string, unknown>): boolean {
+  const validNode = (n: unknown): boolean =>
+    isRec(n) && isNonEmptyStr(n.sketchId) && isNonEmptyStr(n.pointId);
+  if (!validNode(raw.nodeA) || !validNode(raw.nodeB)) return false;
+  const p = raw.profile;
+  if (!isRec(p)) return false;
+  const profileOk =
+    (p.kind === 'rect' && isPosNum(p.widthMm) && isPosNum(p.thicknessMm)) ||
+    (p.kind === 'round' && isPosNum(p.diameterMm)) ||
+    (p.kind === 'sketch' &&
+      isNonEmptyStr(p.sketchId) &&
+      (p.profileId === undefined || p.profileId === null || isNonEmptyStr(p.profileId)));
+  const opOk = raw.operation === 'new-body' || raw.operation === 'join';
+  const rotOk = typeof raw.rotationDeg === 'number' && Number.isFinite(raw.rotationDeg);
+  const targetsOk =
+    raw.targetBodyIds === undefined ||
+    (Array.isArray(raw.targetBodyIds) && raw.targetBodyIds.every(isNonEmptyStr));
+  return profileOk && opOk && rotOk && targetsOk;
+}
+
+/** Validates Schema 7 solid/direct-edit timeline features (`Shell`, `Draft`, `Sweep`, `Loft`, `CircularPattern`, `MirrorBody`, `DirectEdit`) and Schema 10 `Bridge`. */
 export function validateSolidExtraFeature(raw: Record<string, unknown>): void {
   const k = raw.kind;
   let ok = true;
@@ -92,6 +112,8 @@ export function validateSolidExtraFeature(raw: Record<string, unknown>): void {
   else if (k === 'sweep' || k === 'loft') ok = validateSweepLoft(raw);
   else if (k === 'circular-pattern' || k === 'mirror-body' || k === 'direct-edit') {
     ok = validateCircMirrorDirect(raw);
+  } else if (k === 'bridge') {
+    ok = validateBridgeFeature(raw);
   }
   if (!ok) {
     throw new ImportSafetyError(

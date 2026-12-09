@@ -1,11 +1,12 @@
-import type {
-  NodeId,
-  SketchEntity,
-  SketchNode,
-  SketchPointEntity,
-  SnapQueryOptions,
-  SnapResult,
-  Vec2Mm,
+import {
+  isFaceOutlineReference,
+  type NodeId,
+  type SketchEntity,
+  type SketchNode,
+  type SketchPointEntity,
+  type SnapQueryOptions,
+  type SnapResult,
+  type Vec2Mm,
 } from '@3da/core';
 import { computeThreePointArc, type ThreePointArcGeometry } from '../geometry/arcMath';
 import { nearestPointOnEllipse } from '../geometry/ellipseMath';
@@ -239,6 +240,54 @@ function collectCenterCandidates(geom: SketchSnapGeom): SnapResult[] {
   return candidates;
 }
 
+function collectFaceCenterCandidates(
+  sketch: SketchNode | null,
+  excluded: ReadonlySet<NodeId>,
+): SnapResult[] {
+  if (!sketch) return [];
+  let minX = Infinity,
+    maxX = -Infinity,
+    minY = Infinity,
+    maxY = -Infinity,
+    count = 0;
+  const expand = (pt: { readonly x: number; readonly y: number } | null): void => {
+    if (!pt) return;
+    if (pt.x < minX) minX = pt.x;
+    if (pt.x > maxX) maxX = pt.x;
+    if (pt.y < minY) minY = pt.y;
+    if (pt.y > maxY) maxY = pt.y;
+    count += 1;
+  };
+  for (const e of Object.values(sketch.entities)) {
+    if (excluded.has(e.id) || !isFaceOutlineReference(e)) continue;
+    if (e.kind === 'point') expand({ x: e.xMm, y: e.yMm });
+    else if (e.kind === 'circle') {
+      const c = getPointPos(sketch.entities, e.centerPointId);
+      const r = e.diameterMm / 2;
+      if (c && r > 0) {
+        expand({ x: c.x - r, y: c.y - r });
+        expand({ x: c.x + r, y: c.y + r });
+      }
+    } else if (e.kind === 'line') {
+      expand(getPointPos(sketch.entities, e.startPointId));
+      expand(getPointPos(sketch.entities, e.endPointId));
+    } else if (e.kind === 'arc') {
+      expand(getPointPos(sketch.entities, e.startPointId));
+      expand(getPointPos(sketch.entities, e.endPointId));
+      expand(getPointPos(sketch.entities, e.midPointId));
+    }
+  }
+  return count === 0
+    ? []
+    : [
+        {
+          positionMm: { x: roundCoordMm((minX + maxX) / 2), y: roundCoordMm((minY + maxY) / 2) },
+          kind: 'face-center',
+          label: 'Snap · face center',
+        },
+      ];
+}
+
 function collectIntersectionCandidates(geom: SketchSnapGeom): SnapResult[] {
   const candidates: SnapResult[] = [];
   for (let i = 0; i < geom.lines.length; i += 1) {
@@ -444,6 +493,7 @@ export function snapPoint(input: SnapInput): SnapResult {
     types.node ? collectNodeCandidates(geom, options) : [],
     types.midpoint ? collectMidpointCandidates(geom) : [],
     types.center ? collectCenterCandidates(geom) : [],
+    types.faceCenter ? collectFaceCenterCandidates(sketch, excluded) : [],
     types.intersection ? collectIntersectionCandidates(geom) : [],
     types.perpendicular || types.tangent
       ? collectPerpTangentCandidates(

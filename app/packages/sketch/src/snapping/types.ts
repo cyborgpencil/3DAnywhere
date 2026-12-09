@@ -5,6 +5,7 @@ export type SnapTypeKey =
   | 'node'
   | 'midpoint'
   | 'center'
+  | 'faceCenter'
   | 'intersection'
   | 'onCurve'
   | 'perpendicular'
@@ -41,6 +42,7 @@ export const DEFAULT_SNAP_SETTINGS: SnapSettings = {
     node: true,
     midpoint: true,
     center: true,
+    faceCenter: true,
     intersection: true,
     onCurve: false,
     perpendicular: false,

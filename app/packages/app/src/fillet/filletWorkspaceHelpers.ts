@@ -39,6 +39,7 @@ export function buildFilletPackFields(
   booleanSession: BooleanSession,
   cancelHole: () => void,
   cancelRevolve: () => void,
+  cancelBridge: () => void,
 ) {
   const labels = filletLabels(s.doc, features, fillet);
   return {
@@ -53,6 +54,7 @@ export function buildFilletPackFields(
       booleanSession.cancelBoolean();
       cancelHole();
       cancelRevolve();
+      cancelBridge();
       fillet.openFillet('fillet');
     },
     onChamferTap: () => {
@@ -61,6 +63,7 @@ export function buildFilletPackFields(
       booleanSession.cancelBoolean();
       cancelHole();
       cancelRevolve();
+      cancelBridge();
       fillet.openFillet('chamfer');
     },
   };
@@ -77,10 +80,22 @@ export function editWorkspaceFeature(
   fillet: FilletSession,
   openHole: (feature: Extract<Feature, { readonly kind: 'hole' }>) => void,
   cancelHole: () => void,
+  openBridge?: (feature: Extract<Feature, { readonly kind: 'bridge' }>) => void,
+  cancelBridge?: () => void,
 ): void {
   const feature = features.find((item) => item.id === featureId);
   if (!feature || feature.kind === 'move' || feature.kind === 'split') return;
   moveGizmo.cancelMove();
+  cancelBridge?.();
+  if (feature.kind === 'bridge') {
+    extrude.cancelDraft();
+    revolve.cancelDraft();
+    fillet.cancelDraft();
+    cancelHole();
+    booleanSession.cancelBoolean();
+    openBridge?.(feature);
+    return;
+  }
   if (feature.kind === 'boolean') {
     extrude.cancelDraft();
     revolve.cancelDraft();

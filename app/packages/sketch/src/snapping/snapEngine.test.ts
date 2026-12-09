@@ -53,6 +53,7 @@ describe('snapping engine and defaults', () => {
       node: true,
       midpoint: true,
       center: true,
+      faceCenter: true,
       intersection: true,
       onCurve: false,
       perpendicular: false,
@@ -228,6 +229,35 @@ describe('snapping engine and defaults', () => {
       positionMm: { x: 40, y: 52.1 },
       kind: 'alignment',
       label: 'Snap · H/V align',
+    });
+
+    const faceSketch: SketchNode = {
+      ...sketch,
+      entities: {
+        rp1: { id: 'rp1', kind: 'point', xMm: 100, yMm: 100, construction: false, reference: true },
+        rp2: { id: 'rp2', kind: 'point', xMm: 140, yMm: 100, construction: false, reference: true },
+        rp3: { id: 'rp3', kind: 'point', xMm: 140, yMm: 120, construction: false, reference: true },
+        rp4: { id: 'rp4', kind: 'point', xMm: 100, yMm: 120, construction: false, reference: true },
+        rl1: {
+          id: 'rl1',
+          kind: 'line',
+          startPointId: 'rp1',
+          endPointId: 'rp2',
+          construction: false,
+          reference: true,
+        },
+      },
+    };
+    const faceHit = snapPoint({
+      pointMm: { x: 120.4, y: 110.2 },
+      sketch: faceSketch,
+      settings: DEFAULT_SNAP_SETTINGS,
+      viewScalePxPerMm: 4,
+    });
+    expect(faceHit).toMatchObject({
+      positionMm: { x: 120, y: 110 },
+      kind: 'face-center',
+      label: 'Snap · face center',
     });
   });
 });

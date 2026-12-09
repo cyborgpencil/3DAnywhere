@@ -22,6 +22,10 @@ export type RightSliderContext = {
   readonly holeHasReference?: boolean | undefined;
   readonly holeRefOffsetMm?: number | null | undefined;
   readonly onChangeHoleRefOffsetMm?: ((mm: number) => void) | undefined;
+  readonly bridgeWidthMm?: number | null | undefined;
+  readonly onChangeBridgeWidthMm?: ((mm: number) => void) | undefined;
+  readonly bridgeDiameterMm?: number | null | undefined;
+  readonly onChangeBridgeDiameterMm?: ((mm: number) => void) | undefined;
   readonly patternCount?: number | null | undefined;
   readonly onChangePatternCount?: ((count: number) => void) | undefined;
   readonly camPanel?:
@@ -84,6 +88,36 @@ function resolveCamRightSlider(ctx: RightSliderContext): RightSliderBinding | nu
   return null;
 }
 
+function resolveBridgeRightSlider(ctx: RightSliderContext): RightSliderBinding | null {
+  if (ctx.bridgeWidthMm != null && ctx.onChangeBridgeWidthMm) {
+    return {
+      paramKey: 'bridge-width',
+      label: 'WIDTH',
+      ariaLabel: 'Bridge width',
+      value: ctx.bridgeWidthMm,
+      min: 0.5,
+      max: 100,
+      step: 0.5,
+      unit: 'mm',
+      onChange: ctx.onChangeBridgeWidthMm,
+    };
+  }
+  if (ctx.bridgeDiameterMm != null && ctx.onChangeBridgeDiameterMm) {
+    return {
+      paramKey: 'bridge-diameter',
+      label: 'DIA',
+      ariaLabel: 'Bridge diameter',
+      value: ctx.bridgeDiameterMm,
+      min: 0.5,
+      max: 100,
+      step: 0.5,
+      unit: 'mm',
+      onChange: ctx.onChangeBridgeDiameterMm,
+    };
+  }
+  return null;
+}
+
 function resolveHoleAndPatternRightSlider(ctx: RightSliderContext): RightSliderBinding | null {
   if (ctx.holeHasReference && ctx.holeRefOffsetMm != null && ctx.onChangeHoleRefOffsetMm) {
     return {
@@ -124,6 +158,8 @@ function resolveHoleAndPatternRightSlider(ctx: RightSliderContext): RightSliderB
       onChange: ctx.onChangeHoleDepthMm,
     };
   }
+  const bridge = resolveBridgeRightSlider(ctx);
+  if (bridge) return bridge;
   if (ctx.patternCount != null && ctx.onChangePatternCount) {
     const onCount = ctx.onChangePatternCount;
     return {
@@ -242,6 +278,10 @@ export type ControllerRightSliderDeps = {
   readonly holeHasReference?: boolean | undefined;
   readonly holeRefOffsetMm?: number | null | undefined;
   readonly updateHoleRefOffsetMm?: ((mm: number) => void) | undefined;
+  readonly bridgeWidthMm?: number | null | undefined;
+  readonly updateBridgeWidthMm?: ((mm: number) => void) | undefined;
+  readonly bridgeDiameterMm?: number | null | undefined;
+  readonly updateBridgeDiameterMm?: ((mm: number) => void) | undefined;
 };
 
 /** Adapts live controller state into a contextual RightSliderBinding. */
@@ -272,7 +312,82 @@ export function buildControllerRightSlider(deps: ControllerRightSliderDeps): Rig
     holeHasReference: Boolean(deps.holeOpen && deps.holeHasReference),
     holeRefOffsetMm: deps.holeOpen ? (deps.holeRefOffsetMm ?? null) : null,
     onChangeHoleRefOffsetMm: deps.updateHoleRefOffsetMm,
+    bridgeWidthMm: deps.bridgeWidthMm ?? null,
+    onChangeBridgeWidthMm: deps.updateBridgeWidthMm,
+    bridgeDiameterMm: deps.bridgeDiameterMm ?? null,
+    onChangeBridgeDiameterMm: deps.updateBridgeDiameterMm,
   });
+}
+
+type ControllerModelUiSliderArg = {
+  readonly extrudeOpen: boolean;
+  readonly draft: { readonly distanceMm: number } | null;
+  readonly updateExtrudeDraft: (patch: { readonly distanceMm: number }) => void;
+  readonly revolveOpen: boolean;
+  readonly revolveDraft: { readonly angleDeg: number } | null;
+  readonly updateRevolveDraft: (patch: { readonly angleDeg: number }) => void;
+  readonly fillet: {
+    readonly draft: {
+      readonly mode: 'fillet' | 'chamfer';
+      readonly radiusMm: number;
+      readonly distanceMm: number;
+    } | null;
+    readonly updateDraft: (patch: {
+      readonly radiusMm?: number;
+      readonly distanceMm?: number;
+    }) => void;
+  };
+  readonly holeOpen?: boolean | undefined;
+  readonly hole?: {
+    readonly draft: {
+      readonly diameterMm: number;
+      readonly reference?: unknown;
+      readonly referenceOffsetMm?: number | undefined;
+    } | null;
+    readonly updateDraft: (patch: { readonly diameterMm?: number }) => void;
+    readonly updateReferenceOffset: (offsetMm: number) => void;
+  };
+  readonly bridge?: {
+    readonly open: boolean;
+    readonly draft: {
+      readonly profileKind: string;
+      readonly widthMm: number;
+      readonly diameterMm: number;
+    } | null;
+    readonly updateDraft: (patch: {
+      readonly widthMm?: number;
+      readonly diameterMm?: number;
+    }) => void;
+  };
+};
+
+function mapHoleAndBridgeSliderProps(modelUi: ControllerModelUiSliderArg) {
+  return {
+    holeOpen: modelUi.holeOpen,
+    holeDiameterMm: modelUi.hole?.draft?.diameterMm,
+    updateHoleDiameterMm: (diameterMm: number) => {
+      modelUi.hole?.updateDraft({ diameterMm });
+    },
+    holeHasReference: Boolean(modelUi.hole?.draft?.reference),
+    holeRefOffsetMm: modelUi.hole?.draft?.referenceOffsetMm ?? 10,
+    updateHoleRefOffsetMm: (offsetMm: number) => {
+      modelUi.hole?.updateReferenceOffset(offsetMm);
+    },
+    bridgeWidthMm:
+      modelUi.bridge?.open && modelUi.bridge.draft?.profileKind === 'rect'
+        ? modelUi.bridge.draft.widthMm
+        : null,
+    updateBridgeWidthMm: (widthMm: number) => {
+      modelUi.bridge?.updateDraft({ widthMm });
+    },
+    bridgeDiameterMm:
+      modelUi.bridge?.open && modelUi.bridge.draft?.profileKind === 'round'
+        ? modelUi.bridge.draft.diameterMm
+        : null,
+    updateBridgeDiameterMm: (diameterMm: number) => {
+      modelUi.bridge?.updateDraft({ diameterMm });
+    },
+  };
 }
 
 /** Builds `rightSlider` directly from controller workspaces to keep controller compact. */
@@ -287,35 +402,7 @@ export function resolveRightSliderForController(args: {
     readonly setPaintRadiusPx: (px: number) => void;
   };
   readonly activeTool: Tool | null;
-  readonly modelUi: {
-    readonly extrudeOpen: boolean;
-    readonly draft: { readonly distanceMm: number } | null;
-    readonly updateExtrudeDraft: (patch: { readonly distanceMm: number }) => void;
-    readonly revolveOpen: boolean;
-    readonly revolveDraft: { readonly angleDeg: number } | null;
-    readonly updateRevolveDraft: (patch: { readonly angleDeg: number }) => void;
-    readonly fillet: {
-      readonly draft: {
-        readonly mode: 'fillet' | 'chamfer';
-        readonly radiusMm: number;
-        readonly distanceMm: number;
-      } | null;
-      readonly updateDraft: (patch: {
-        readonly radiusMm?: number;
-        readonly distanceMm?: number;
-      }) => void;
-    };
-    readonly holeOpen?: boolean | undefined;
-    readonly hole?: {
-      readonly draft: {
-        readonly diameterMm: number;
-        readonly reference?: unknown;
-        readonly referenceOffsetMm?: number | undefined;
-      } | null;
-      readonly updateDraft: (patch: { readonly diameterMm?: number }) => void;
-      readonly updateReferenceOffset: (offsetMm: number) => void;
-    };
-  };
+  readonly modelUi: ControllerModelUiSliderArg;
 }): RightSliderBinding {
   const { deviceUi, ui, activeTool, modelUi } = args;
   return buildControllerRightSlider({
@@ -339,15 +426,6 @@ export function resolveRightSliderForController(args: {
     updateFilletSize: (mode, mm) => {
       modelUi.fillet.updateDraft(mode === 'chamfer' ? { distanceMm: mm } : { radiusMm: mm });
     },
-    holeOpen: modelUi.holeOpen,
-    holeDiameterMm: modelUi.hole?.draft?.diameterMm,
-    updateHoleDiameterMm: (diameterMm) => {
-      modelUi.hole?.updateDraft({ diameterMm });
-    },
-    holeHasReference: Boolean(modelUi.hole?.draft?.reference),
-    holeRefOffsetMm: modelUi.hole?.draft?.referenceOffsetMm ?? 10,
-    updateHoleRefOffsetMm: (offsetMm) => {
-      modelUi.hole?.updateReferenceOffset(offsetMm);
-    },
+    ...mapHoleAndBridgeSliderProps(modelUi),
   });
 }

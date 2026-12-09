@@ -114,6 +114,7 @@ export type SnapKind =
   | 'point'
   | 'midpoint'
   | 'center'
+  | 'face-center'
   | 'intersection'
   | 'on-curve'
   | 'perpendicular'

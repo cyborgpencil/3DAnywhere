@@ -20,6 +20,7 @@ import { findSketchForExtrude } from '../../../features/extrude/src/index';
 import type { RevolveDraft } from '../../../features/revolve/src/index';
 import { toWorldSolids } from './partSketchInput';
 import type { BooleanSession } from '../boolean/useBooleanSession';
+import type { BridgePadBindings, BridgeSession } from '../bridge/useBridgeSession';
 import { useHoveredRegionState, type SvgExtrudeTarget } from './extrudeRegionPick';
 import { partGhostSketchIds } from './ghostProfilePick';
 import { useModeView } from '../modeView/useModeView';
@@ -78,6 +79,7 @@ export type ModelWorkspace = {
   readonly renderRevolveChrome: (pad: RevolvePadBindings) => ReactElement | null;
   readonly renderMovePanel: (pad: MovePadBindings) => ReactElement;
   readonly renderHolePanel: (pad: HolePadBindings) => ReactElement;
+  readonly renderBridgePanel: (pad: BridgePadBindings) => ReactElement | null;
   readonly renderFilletPanel: (pad: FilletPadBindings) => ReactElement;
   readonly renderSelectLayer: (options?: SelectLayerOptions) => ReactElement;
   readonly timeline: TimelineStripProps;
@@ -130,6 +132,8 @@ export type ModelWorkspace = {
   readonly onHoleTap: () => void;
   readonly holeOpen: boolean;
   readonly hole: HoleSession;
+  readonly bridge: BridgeSession;
+  readonly onBridgeTap: () => void;
   readonly kernelStatus: 'idle' | 'loading' | 'ready' | 'error';
   readonly kernelError: string | null;
   readonly onRetryKernel: () => void;
@@ -215,6 +219,7 @@ function packModelWorkspace(deps: PackWorkspaceDeps): Omit<ModelWorkspace, 'tool
     extrude,
     revolve,
     hole,
+    bridge,
     fillet,
     moveGizmo,
     booleanSession,
@@ -235,6 +240,7 @@ function packModelWorkspace(deps: PackWorkspaceDeps): Omit<ModelWorkspace, 'tool
     ...packModelSelectionProps(s, solids, toolPreview, committedSolids),
     canHole: deps.canHole,
     hole,
+    bridge,
     filterVisible: s.doc.activeSketchId === null,
     moveGizmo,
     booleanSession,
@@ -250,6 +256,7 @@ function packModelWorkspace(deps: PackWorkspaceDeps): Omit<ModelWorkspace, 'tool
       booleanSession,
       hole.cancelDraft,
       revolve.cancelDraft,
+      bridge.cancelDraft,
     ),
   });
 }
@@ -273,6 +280,16 @@ function useModelEngineStart(
   }, [appMode, kernelHandle]);
 }
 
+function useWorkspaceToolRefs() {
+  return {
+    holeCancelRef: useRef<() => void>(() => undefined),
+    revolveCancelRef: useRef<() => void>(() => undefined),
+    bridgeCancelRef: useRef<() => void>(() => undefined),
+    moveFieldOpenerRef: useRef<((key: MoveFieldKey) => void) | null>(null),
+    booleanSessionRef: useRef<(() => void) | null>(null),
+  };
+}
+
 function useModelToolSessions(deps: {
   readonly runtime: AppRuntime;
   readonly s: ReturnType<typeof useModelSubscriptions>;
@@ -285,24 +302,13 @@ function useModelToolSessions(deps: {
   readonly hasBodyExcept: (id: NodeId | null) => boolean;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
 }) {
-  const {
-    runtime,
-    s,
-    features,
-    solids,
-    sketchId,
-    visibleExtrudableSketchIds,
-    hasExtrudeProfile,
-    hasRevolveProfile,
-    hasBodyExcept,
-    showToast,
-  } = deps;
+  const { runtime, s, features, solids, hasRevolveProfile, hasBodyExcept, showToast } = deps;
   const { extrude, fillet } = useExtrudeAndFilletSessions({
     runtime,
     s,
-    sketchId,
-    visibleExtrudableSketchIds,
-    hasExtrudeProfile,
+    sketchId: deps.sketchId,
+    visibleExtrudableSketchIds: deps.visibleExtrudableSketchIds,
+    hasExtrudeProfile: deps.hasExtrudeProfile,
     hasBodyExcept,
     sketchHasProfile: (id) => sketchCanExtrude(runtime, id),
     showToast,
@@ -311,10 +317,7 @@ function useModelToolSessions(deps: {
     runtime.snapSettings.subscribe,
     runtime.snapSettings.getSettings,
   );
-  const holeCancelRef = useRef<() => void>(() => undefined);
-  const revolveCancelRef = useRef<() => void>(() => undefined);
-  const moveFieldOpenerRef = useRef<((key: MoveFieldKey) => void) | null>(null);
-  const booleanSessionRef = useRef<(() => void) | null>(null);
+  const refs = useWorkspaceToolRefs();
   const moveGizmo = useMoveGizmoSession({
     runtime,
     doc: s.doc,
@@ -327,16 +330,17 @@ function useModelToolSessions(deps: {
     showToast,
     onBeforeOpen: () => {
       extrude.cancelDraft();
-      revolveCancelRef.current();
-      booleanSessionRef.current?.();
-      holeCancelRef.current();
+      refs.revolveCancelRef.current();
+      refs.booleanSessionRef.current?.();
+      refs.holeCancelRef.current();
+      refs.bridgeCancelRef.current();
       fillet.cancelDraft();
     },
     onOpenNumericField: (key) => {
-      moveFieldOpenerRef.current?.(key);
+      refs.moveFieldOpenerRef.current?.(key);
     },
   });
-  const { booleanSession, hole, revolve } = usePartFeatureSessions({
+  const { booleanSession, hole, revolve, bridge } = usePartFeatureSessions({
     runtime,
     s,
     features,
@@ -347,11 +351,21 @@ function useModelToolSessions(deps: {
     extrude,
     fillet,
     moveGizmo,
-    holeCancelRef,
-    revolveCancelRef,
+    holeCancelRef: refs.holeCancelRef,
+    revolveCancelRef: refs.revolveCancelRef,
+    bridgeCancelRef: refs.bridgeCancelRef,
   });
-  booleanSessionRef.current = booleanSession.cancelBoolean;
-  return { extrude, revolve, fillet, hole, moveGizmo, booleanSession, moveFieldOpenerRef };
+  refs.booleanSessionRef.current = booleanSession.cancelBoolean;
+  return {
+    extrude,
+    revolve,
+    fillet,
+    hole,
+    bridge,
+    moveGizmo,
+    booleanSession,
+    moveFieldOpenerRef: refs.moveFieldOpenerRef,
+  };
 }
 
 function useDisplayWorldSolids(

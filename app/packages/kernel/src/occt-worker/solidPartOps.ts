@@ -33,6 +33,7 @@ import type {
 import { extractTaggedFaces } from '../rebuild/faceTagging';
 import { hashFeatureInput } from '../rebuild/helpers';
 import { recordFeatureLineage } from '../rebuild/holeHelpers';
+import { applySolidBridge } from './solidBridge';
 import { applySolidDirectEdit } from './solidDirectEdit';
 import { inspectShapeFaces } from './solidFaceTags';
 import {
@@ -433,6 +434,9 @@ export function tryReplaySchema7Solid(args: {
   const { feature } = args;
   if (feature.kind === 'direct-edit') {
     return applySolidDirectEdit({ ...args, feature });
+  }
+  if (feature.kind === 'bridge') {
+    return applySolidBridge({ ...args, feature });
   }
   if (
     feature.kind === 'shell' ||
