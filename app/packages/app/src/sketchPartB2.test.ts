@@ -200,7 +200,7 @@ describe('Sketch & Part batch B2 (unified visibility + consumed sketch hide)', (
     const childEye = findByTestId(el, `outliner-vis-${firstChild.id}`) as HTMLButtonElement | null;
     expect(childEye?.getAttribute('data-hidden-by-parent')).toBe('true');
     const menuVis = findByTestId(
-      el,
+      document.body,
       `outliner-menu-vis-${firstChild.id}`,
     ) as HTMLButtonElement | null;
     expect(menuVis?.textContent).toBe('Show');
