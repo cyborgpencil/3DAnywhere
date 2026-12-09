@@ -33,13 +33,22 @@ async function storedWorkspace(page: Page, projectId: string): Promise<unknown> 
   }, projectId);
 }
 
-async function expectRestored(page: Page, harness: HarnessClient, zoom: number): Promise<void> {
+async function expectRestored(
+  page: Page,
+  harness: HarnessClient,
+  zoom: number,
+  expectOutliner = true,
+): Promise<void> {
   await expect(page.getByTestId('app-shell')).toBeVisible();
   await expect(page.getByTestId('recovery-prompt')).toHaveCount(0);
   await startKernel(page, harness);
   await expect(page.getByTestId('extrude-panel')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('extrude-distance')).toContainText('17.5');
-  await expect(page.getByTestId('outliner-panel')).toBeVisible();
+  if (expectOutliner) {
+    await expect(page.getByTestId('outliner-panel')).toBeVisible();
+  } else {
+    await expect(page.getByTestId('outliner-panel')).toHaveCount(0);
+  }
   const cube = page.getByTestId('view-cube-card');
   await expect(cube).toHaveAttribute('data-projection', 'ortho');
   await expect(cube).toHaveAttribute('data-view-locked', 'top');
@@ -125,7 +134,7 @@ test('reopen restores mode, Extrude panel value, Outliner, view lock and camera 
     await expect(page.getByTestId('outliner-panel')).toHaveCount(0);
 
     await page.getByTestId('file-open-input').setInputFiles(archivePath);
-    await expectRestored(page, harness, zoom);
+    await expectRestored(page, harness, zoom, false);
 
     // Restored panel keeps keyboard contract: Enter applies Extrude.
     await page.keyboard.press('Enter');

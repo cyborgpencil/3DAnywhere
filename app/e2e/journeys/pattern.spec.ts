@@ -158,6 +158,9 @@ test.describe('linear pattern journey', () => {
       // 1-step Undo returns to the single source body.
       await page.getByTestId('rail-undo').click();
       await expectShapeCountAndSum(harness, 1, 1000);
+      if (!(await page.getByTestId('outliner-panel').isVisible())) {
+        await page.getByTestId('rail-pull-right').click();
+      }
       await expect(page.getByTestId('outliner-list').locator('[data-kind="body"]')).toHaveCount(1);
     } finally {
       await driver.dispose();

@@ -101,7 +101,6 @@ async function verifyRectangleCornerDrag(
   await driver.tap({ dx: 0, dy: 0 });
   await driver.tap({ dx: 120, dy: -80 });
   await page.getByTestId('tool-popup-apply').click();
-  await page.getByTestId('rail-tool-sketch.rect').click();
 
   if (isDesktopMouse) {
     await driver.hover({ dx: 120, dy: -80 });
@@ -211,7 +210,6 @@ async function verifyBlockedNodeAndLockedLength(
   await enterNumericValue(page, driver.kind, '0', 'next');
   await enterNumericValue(page, driver.kind, '0', 'done');
   await page.getByTestId('tool-popup-apply').click();
-  await page.getByTestId('rail-tool-sketch.node').click();
 
   await driver.tap({ dx: 0, dy: 0 });
   await dragSelectedNode(
@@ -245,7 +243,6 @@ async function verifyBlockedNodeAndLockedLength(
   await enterNumericValue(page, driver.kind, '30', 'done');
   await driver.tap({ dx: 120, dy: 0 });
   await page.getByTestId('tool-popup-apply').click();
-  await page.getByTestId('rail-tool-sketch.line').click();
 
   const beforeLenDrag = await harness.readDocument();
   const sketchBefore = getSketchNode(beforeLenDrag, beforeLenDrag.activeSketchId ?? '');
@@ -391,7 +388,6 @@ test.describe('close-gap Option A drag-merge and solver-driven node drag journey
       await driver.tap({ dx: 120, dy: 0 });
       await driver.tap({ dx: 0, dy: 0 });
       await page.getByTestId('tool-popup-apply').click();
-      await page.getByTestId('rail-tool-sketch.line').click();
 
       await expect(page.getByTestId('open-end-tag')).toHaveCount(2);
 

@@ -40,7 +40,6 @@ async function drawAndExtrude(page: Page, driver: InputDriver): Promise<void> {
   await driver.tap({ dx: 0, dy: 0 });
   await driver.tap({ dx: 120, dy: -80 });
   await page.getByTestId('tool-popup-apply').click();
-  await page.getByTestId('rail-tool-sketch.rect').click();
   await page.getByTestId('mode-dropdown').click();
   await page.getByTestId('mode-part').click();
   await page.getByTestId('rail-part-extrude').click();
@@ -49,8 +48,9 @@ async function drawAndExtrude(page: Page, driver: InputDriver): Promise<void> {
   await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
 }
 
-/** The Circle tool stays on after each circle (like Rectangle), so it is turned on once outside. */
+/** Sketch OK returns to Select, so activate Circle before drawing each circle. */
 async function circleAt(page: Page, driver: InputDriver, dx: number, diameterMm: number) {
+  await page.getByTestId('rail-tool-sketch.circle').click();
   await driver.tap({ dx, dy: -40 });
   await page.getByTestId('popup-field-diameter').click();
   await enterNumericValue(page, driver.kind, diameterMm.toFixed(2), 'done');
@@ -87,10 +87,8 @@ test.describe('Extrude takes a ghosted sketch profile (frame mt-06)', () => {
     await page.getByTestId('bottom-tab-add').click();
     await page.getByTestId('new-sketch-plane-xy').click();
     await expect(page.getByTestId('new-sketch-panel')).toHaveCount(0);
-    await page.getByTestId('rail-tool-sketch.circle').click();
     await circleAt(page, driver, 30, diameterMm);
     await circleAt(page, driver, 90, diameterMm);
-    await page.getByTestId('rail-tool-sketch.circle').click();
     const sketch2 = childIds(await harness.readDocument(), 'sketch')[1] ?? '';
     expect(sketch2).not.toBe('');
 
@@ -138,6 +136,9 @@ test.describe('Extrude takes a ghosted sketch profile (frame mt-06)', () => {
     await expect(canvas).toHaveAttribute('data-solid-count', '1', { timeout: 60_000 });
     await page.screenshot({ path: testInfo.outputPath('mt06-ghost-profile-cut.png') });
     // Consuming Sketch 2 with Cut hides it automatically; unhide to test Select-mode picking (mt-12).
+    if (!(await page.getByTestId('outliner-panel').isVisible())) {
+      await page.getByTestId('rail-pull-right').click();
+    }
     await expect(page.getByTestId(`outliner-vis-${sketch2}`)).toHaveAttribute('aria-label', 'Show');
     await page.getByTestId(`outliner-vis-${sketch2}`).click();
     await expect(page.getByTestId(`outliner-vis-${sketch2}`)).toHaveAttribute('aria-label', 'Hide');
@@ -159,6 +160,9 @@ test.describe('Extrude takes a ghosted sketch profile (frame mt-06)', () => {
     await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
 
     // Eye off: a hidden sketch cannot be picked.
+    if (!(await page.getByTestId('outliner-panel').isVisible())) {
+      await page.getByTestId('rail-pull-right').click();
+    }
     await page.getByTestId(`outliner-vis-${sketch2}`).click();
     await page.getByTestId('rail-part-extrude').click();
     await expect(page.getByTestId('extrude-panel')).toBeVisible();

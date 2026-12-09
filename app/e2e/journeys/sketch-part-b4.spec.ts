@@ -21,7 +21,6 @@ async function drawRect(
   await driver.tap(p1);
   await driver.tap(p2);
   await page.getByTestId('tool-popup-apply').click();
-  await page.getByTestId('rail-tool-sketch.rect').click();
 }
 
 test.describe('Sketch & Part batch B4 (spb-04 all sketches & edges, spb-05 Split smart defaults)', () => {

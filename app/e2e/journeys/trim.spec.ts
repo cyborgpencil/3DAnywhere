@@ -60,6 +60,7 @@ test.describe('sketch.trim journey and 3-driver parity', () => {
       await page.getByTestId('tool-popup-apply').click();
 
       // Vertical cutter line x = 0, y from -20 to 20 mm (dy +80 to -80)
+      await page.getByTestId('rail-tool-sketch.line').click();
       await driver.tap({ dx: 0, dy: 80 });
       await driver.tap({ dx: 0, dy: -80 });
       await page.getByTestId('tool-popup-apply').click();
@@ -107,6 +108,8 @@ test.describe('sketch.trim journey and 3-driver parity', () => {
       // Return to Sketch mode
       await page.getByTestId('mode-dropdown').click();
       await page.getByTestId('mode-sketch').click();
+      await page.getByTestId('bottom-tab-1').click();
+      await page.getByTestId('view-cube-face-top').click();
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
 
       // Draw closed bracket rectangle + overlapping crossing line + Ø20mm circle to trim
@@ -117,11 +120,13 @@ test.describe('sketch.trim journey and 3-driver parity', () => {
       await page.getByTestId('tool-popup-apply').click();
 
       // Vertical cutter x = -10 mm (dx -40), y: -25..25 mm (dy +100..-100)
+      await page.getByTestId('rail-tool-sketch.line').click();
       await driver.tap({ dx: -40, dy: 100 });
       await driver.tap({ dx: -40, dy: -100 });
       await page.getByTestId('tool-popup-apply').click();
 
       // Vertical wall on right at x = 35 mm (dx 140), y: -25..25 mm for Extend test
+      await page.getByTestId('rail-tool-sketch.line').click();
       await driver.tap({ dx: 140, dy: 100 });
       await driver.tap({ dx: 140, dy: -100 });
       await page.getByTestId('tool-popup-apply').click();

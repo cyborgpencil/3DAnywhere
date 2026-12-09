@@ -257,7 +257,7 @@ test.describe('tool x behaviour contract matrix', () => {
     }
   }
   run(
-    'sketch tools x stay on after OK',
+    'sketch tools x return to Select after OK',
     async ({ page, driver }) => {
       await page.getByTestId('rail-tool-sketch.rect').click();
       await driver.tap({ dx: -40, dy: 30 });
@@ -265,8 +265,9 @@ test.describe('tool x behaviour contract matrix', () => {
       await page.getByTestId('tool-popup-apply').click();
       await expect(page.getByTestId('rail-tool-sketch.rect')).toHaveAttribute(
         'aria-pressed',
-        'true',
+        'false',
       );
+      await expect(page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'true');
     },
     false,
   );
@@ -345,6 +346,9 @@ test.describe('tool x behaviour contract matrix', () => {
         plane: 'XZ',
       });
 
+      if (!(await page.getByTestId('outliner-panel').isVisible())) {
+        await page.getByTestId('rail-pull-right').click();
+      }
       await page.getByTestId(`outliner-more-${img.id}`).click();
       await page.getByTestId(`outliner-place-${img.id}`).click();
       await page.getByTestId('place-image-plane-yz').click();

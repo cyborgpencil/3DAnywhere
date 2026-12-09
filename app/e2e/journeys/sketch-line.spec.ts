@@ -132,6 +132,7 @@ test.describe('sketch.line input parity journey', () => {
       expect(await harness.readDocument()).toEqual(EXPECTED_LINE_LOOP_DOC);
 
       // Leaving with unapplied work opens Apply / Discard prompt; Discard keeps document untouched.
+      await page.getByTestId('rail-tool-sketch.line').click();
       await driver.tap({ dx: 160, dy: -40 });
       await driver.tap({ dx: 200, dy: -40 });
       await page.getByTestId('rail-tool-sketch.line').click();
@@ -153,6 +154,7 @@ test.describe('sketch.line input parity journey', () => {
       await driver.tap({ dx: 0, dy: 0 });
       await driver.tap({ dx: 160, dy: 0 });
       await page.getByTestId('tool-popup-apply').click();
+      await page.getByTestId('rail-tool-sketch.line').click();
       await driver.tap({ dx: 80, dy: 0 });
       await driver.tap({ dx: 80, dy: -80 });
       await page.getByTestId('tool-popup-apply').click();
@@ -160,9 +162,11 @@ test.describe('sketch.line input parity journey', () => {
         .poll(async () => sketchLines(await harness.readDocument()))
         .toContainEqual({ a: [20, 0], b: [20, 20] });
 
+      await page.getByTestId('rail-tool-sketch.line').click();
       await driver.tap({ dx: 0, dy: -120 });
       await driver.tap({ dx: 160, dy: -120 });
       await page.getByTestId('tool-popup-apply').click();
+      await page.getByTestId('rail-tool-sketch.line').click();
       await driver.tap({ dx: 80, dy: -120 });
       await driver.tap({ dx: 80, dy: -100 });
       await page.getByTestId('tool-popup-apply').click();

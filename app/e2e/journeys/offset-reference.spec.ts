@@ -139,6 +139,8 @@ test.describe('Offset Approach A: face outline as locked reference', () => {
     await page.getByTestId('mode-part').click();
     await page.getByTestId('rail-part-extrude').click();
     await expect(page.getByTestId('extrude-apply')).toBeEnabled();
+    // Face-bound sketches default to Join since B3; pick New to verify only the inner circle extrudes.
+    await page.getByTestId('extrude-op-new').click();
     await applyExtrudeAndClose(page);
     await expectTopZ(harness, 19.5);
 

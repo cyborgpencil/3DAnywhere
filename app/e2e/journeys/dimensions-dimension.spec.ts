@@ -43,11 +43,13 @@ test.describe('dimensions.dimension journey', () => {
       await page.getByTestId('tool-popup-apply').click();
 
       // 4. Dimension circle rim -> diameter only (Ø ...).
+      await page.getByTestId('rail-tool-dimensions.dimension').click();
       await driver.tap({ dx: 244, dy: -100 });
       await expect(page.getByTestId('tool-popup')).toContainText('Circle');
       await page.getByTestId('tool-popup-apply').click();
 
       // 5. Dimension arc -> pick arc curve away from its 3 control nodes -> Show options appear.
+      await page.getByTestId('rail-tool-dimensions.dimension').click();
       await driver.tap({ dx: 48, dy: -185 });
       await expect(page.getByTestId('popup-option-arcShow-both')).toBeVisible();
       await expect(page.getByTestId('popup-option-arcShow-radius')).toBeVisible();
@@ -68,6 +70,7 @@ test.describe('dimensions.dimension journey', () => {
 
       // 6. Over-constraint on top edge of rectangle (y=25, x=22.5 -> dx=90, dy=-100):
       // ✓ Apply greyed, no swap offer, ✗ Cancel drops it.
+      await page.getByTestId('rail-tool-dimensions.dimension').click();
       await driver.tap({ dx: 90, dy: -100 });
       await expect(page.getByTestId('overconstraint-banner')).toBeVisible();
       await expect(page.getByTestId('overconstraint-swap-btn')).toHaveCount(0);
@@ -76,7 +79,7 @@ test.describe('dimensions.dimension journey', () => {
       await expect(page.getByTestId('overconstraint-banner')).toHaveCount(0);
 
       // 7. Tap the lock on the bottom dimension to unlock it (dim-02).
-      await page.getByTestId('rail-tool-dimensions.dimension').click();
+      await page.getByTestId('rail-select').click();
       await page.getByTestId(`dim-label-lock-${lenDim?.id ?? ''}`).click();
       const afterUnlock = await harness.readDocument();
       const unlockSketch = getSketchNode(afterUnlock, afterUnlock.activeSketchId ?? '');

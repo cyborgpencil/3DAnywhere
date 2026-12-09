@@ -218,6 +218,7 @@ test.describe('Part-mode edge length and face area Measure', () => {
       await driver.tap({ dx: 0, dy: 0 });
       await driver.tap({ dx: 120, dy: 0 });
       await page.getByTestId('tool-popup-apply').click();
+      await page.getByTestId('rail-tool-sketch.line').click();
       await driver.tap({ dx: 0, dy: 0 });
       await driver.tap({ dx: 80, dy: -80 });
       await page.getByTestId('tool-popup-apply').click();

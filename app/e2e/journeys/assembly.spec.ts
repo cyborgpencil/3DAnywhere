@@ -31,14 +31,19 @@ test.describe('C27 Assembly containers and component scoping', () => {
     if (!mountComp) throw new Error('Mount Plate component not created');
     expect(doc.activeComponentId).toBe(mountComp.id);
 
-    // Active badge + StatusPill + FeaturesPanel scope
+    // Active badge + StatusPill + FeaturesPanel scope (kernel status pill finishes once ready)
     await expect(page.getByTestId(`outliner-active-badge-${mountComp.id}`)).toHaveText('Active');
-    await expect(page.getByTestId('status-pill')).toContainText('Mount Plate');
+    await expect(page.getByTestId('status-pill')).toContainText('Mount Plate', {
+      timeout: 60_000,
+    });
 
     await page.getByTestId('rail-pull-left').click();
     await expect(page.getByTestId('features-active-component')).toHaveText('Mount Plate');
 
-    // Outliner stays open on the right; inspect component row menu (disabled Joint / Mate reason)
+    // Re-open Outliner if outside-click closed it when opening Features; inspect component row menu.
+    if (!(await page.getByTestId('outliner-panel').isVisible())) {
+      await page.getByTestId('rail-pull-right').click();
+    }
     await page.getByTestId(`outliner-more-${mountComp.id}`).click();
     const jointBtn = page.getByTestId(`outliner-joint-disabled-${mountComp.id}`);
     await expect(jointBtn).toBeDisabled();

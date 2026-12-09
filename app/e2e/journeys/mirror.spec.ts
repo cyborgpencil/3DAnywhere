@@ -141,6 +141,7 @@ test.describe('sketch.mirror journey and parity (S2)', () => {
       await driver.tap({ dx: 100, dy: -40 });
       await page.getByTestId('tool-popup-apply').click();
 
+      await page.getByTestId('rail-tool-sketch.line').click();
       await driver.tap({ dx: 60, dy: 80 });
       await driver.tap({ dx: 60, dy: -80 });
       await page.getByTestId('tool-popup-apply').click();
@@ -195,6 +196,7 @@ test.describe('sketch.mirror journey and parity (S2)', () => {
       await driver.tap({ dx: -40, dy: 40 });
       await page.getByTestId('tool-popup-apply').click();
 
+      await page.getByTestId('rail-tool-sketch.line').click();
       await driver.tap({ dx: 0, dy: 80 });
       await driver.tap({ dx: 0, dy: -80 });
       await page.getByTestId('tool-popup-apply').click();
@@ -227,10 +229,10 @@ test.describe('sketch.mirror journey and parity (S2)', () => {
       // Screenshot preview state beside sketch-tools-06-mirror.html (1280 x 720)
       await page.screenshot({ path: testInfo.outputPath('s2-mirror-desktop.png') });
 
-      // Apply with Enter (Mirror stays active), then test 1-step Undo / Redo
+      // Apply with Enter (Mirror closes to Select per SP2-6), then test 1-step Undo / Redo
       await page.getByTestId('tool-popup').focus();
       await page.keyboard.press('Enter');
-      await expect(page.getByTestId('tool-popup')).toBeVisible();
+      await expect(page.getByTestId('tool-popup')).toHaveCount(0);
 
       let doc = await harness.readDocument();
       let sk = doc.nodes[doc.activeSketchId ?? ''];

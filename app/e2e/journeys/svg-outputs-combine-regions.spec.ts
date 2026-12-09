@@ -22,10 +22,10 @@ test.describe('SVG outputs step 3: Combine regions', () => {
       await page.getByTestId('tool-popup-apply').click();
 
       // Draw overlapping Rect 2: (-20, -10) to (30, 30) mm -> dx -80..120, dy 40..-120.
+      await page.getByTestId('rail-tool-sketch.rect').click();
       await driver.tap({ dx: -80, dy: 40 });
       await driver.tap({ dx: 120, dy: -120 });
       await page.getByTestId('tool-popup-apply').click();
-      await page.keyboard.press('Escape');
 
       const docBefore = await harness.readDocument();
       const sketchBefore = docBefore.nodes[docBefore.activeSketchId ?? ''];

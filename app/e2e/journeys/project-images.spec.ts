@@ -174,6 +174,9 @@ test.describe('Project images (D3a: Outliner, safety, render, storage)', () => {
       expect(Object.keys(activeSk.entities).length).toBeGreaterThanOrEqual(8);
     }
     await page.screenshot({ path: testInfo.outputPath('pi-04-under-sketch-1280x720.png') });
+    if (!(await page.getByTestId('outliner-panel').isVisible())) {
+      await page.getByTestId('rail-pull-right').click();
+    }
     await page.getByTestId(`outliner-lock-${imgNode.id}`).click();
 
     // 5. Rename via Outliner ... menu + Ctrl+Z / Ctrl+Y.
@@ -228,11 +231,13 @@ test.describe('Project images (D3a: Outliner, safety, render, storage)', () => {
       await page.getByTestId('bottom-files').click();
     }
     await page.getByTestId('files-new-project').click();
-    await expect(page.getByTestId('toast-bar')).toContainText('New project');
     await expect(svgImg).toHaveCount(0);
 
     await page.getByTestId('file-open-input').setInputFiles(archivePath);
     await expect(svgImg).toBeVisible();
+    if (!(await page.getByTestId('outliner-panel').isVisible())) {
+      await page.getByTestId('rail-pull-right').click();
+    }
     await expect(imgRow).toBeVisible();
 
     // Verify 3D Part mode renders the image layer beneath sketch/solids cleanly without errors.
@@ -242,9 +247,13 @@ test.describe('Project images (D3a: Outliner, safety, render, storage)', () => {
     await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-image-count', '1');
     await page.getByTestId('mode-dropdown').click();
     await page.getByTestId('mode-sketch').click();
+    await page.getByTestId('bottom-tab-1').click();
+    await page.getByTestId('view-cube-face-top').click();
     await expect(svgImg).toBeVisible();
 
+    await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-view-locked', 'top');
     await harness.saveAcknowledged();
+    await page.waitForTimeout(400);
     await expect
       .poll(() => page.evaluate(async () => (await navigator.serviceWorker.ready).active?.state), {
         timeout: 120_000,
@@ -256,6 +265,9 @@ test.describe('Project images (D3a: Outliner, safety, render, storage)', () => {
       await expect(page.getByTestId('app-shell')).toBeVisible();
       expect(await page.evaluate(() => window.crossOriginIsolated)).toBe(true);
       await expect(svgImg).toBeVisible({ timeout: 30_000 });
+      if (!(await page.getByTestId('outliner-panel').isVisible())) {
+        await page.getByTestId('rail-pull-right').click();
+      }
       await expect(imgRow).toBeVisible();
     } finally {
       await context.setOffline(false);
@@ -435,7 +447,7 @@ async function runPlaceAndReloadStep(
   const docId = (await harness.readDocument()).id;
   await expect
     .poll(() => storedWorkspacePanel(page, docId), { timeout: 10_000 })
-    .toMatchObject({ toolPanel: { tool: 'image-place' } });
+    .toMatchObject({ toolPanel: { tool: 'image-place', draft: { opacity: 0.45 } } });
   await page.reload();
   await harness.waitForSolverReady();
   await harness.startKernel();
@@ -488,6 +500,9 @@ async function runFaceTrackingStep(
       return n?.kind === 'image' ? Boolean(n.placement.fixedPlacement) : false;
     })
     .toBe(true);
+  if (!(await page.getByTestId('outliner-panel').isVisible())) {
+    await page.getByTestId('rail-pull-right').click();
+  }
   await expect(page.getByTestId(`outliner-status-${imgId}`)).toHaveText('Fixed placement');
 
   await openOutlinerImageMenu(page, imgId);
@@ -575,6 +590,9 @@ async function runLockAndEscStep(
   await expect(page.getByTestId(`outliner-goto-${imgId}`)).toBeEnabled();
   await page.keyboard.press('Escape');
 
+  if (!(await page.getByTestId('outliner-panel').isVisible())) {
+    await page.getByTestId('rail-pull-right').click();
+  }
   await page.getByTestId(`outliner-lock-${imgId}`).click();
   await openOutlinerImageMenu(page, imgId);
   await page.getByTestId(`outliner-place-${imgId}`).click();

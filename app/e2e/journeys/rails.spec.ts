@@ -34,6 +34,7 @@ test.describe('rails audit, flyout, and Select-pressed contract (C)', () => {
         .evaluateAll((els) => els.map((el) => el.getAttribute('data-testid')));
       expect(sketchLeftIds).toEqual([
         'rail-new-sketch',
+        'rail-tool-sketch.node',
         'rail-tool-sketch.line',
         'rail-tool-sketch.arc',
         'rail-tool-sketch.circle',
@@ -118,6 +119,7 @@ test.describe('rails audit, flyout, and Select-pressed contract (C)', () => {
         'rail-part-chamfer',
         'rail-part-hole',
         'rail-part-boolean',
+        'rail-part-bridge',
         'rail-part-split',
         'rail-part-shell',
         'rail-part-pattern',

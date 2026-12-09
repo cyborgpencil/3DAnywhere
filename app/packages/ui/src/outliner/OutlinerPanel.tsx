@@ -200,7 +200,7 @@ export function OutlinerPanel(props: OutlinerPanelProps): ReactElement {
     'rail-pull-right',
     'features-open-outliner',
     'new-component-card',
-    'remove-image-dialog',
+    'image-remove-dialog',
   ]);
   const style = props.docked ? undefined : { left: props.floatLeft, top: props.floatTop };
   const hasHidden = props.rows.some((row) => !row.visible || row.ownVisible === false);

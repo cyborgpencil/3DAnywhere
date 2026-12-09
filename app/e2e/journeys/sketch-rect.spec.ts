@@ -189,11 +189,12 @@ test.describe('sketch.rect input parity journey', () => {
         await page.getByTestId('tool-popup-apply').click();
       }
 
-      // Tool stays active after Apply; Part mode Extrude is enabled because a closed profile exists.
+      // Apply returns to Select; Part mode Extrude is enabled because a closed profile exists.
       await expect(page.getByTestId('rail-tool-sketch.rect')).toHaveAttribute(
         'aria-pressed',
-        'true',
+        'false',
       );
+      await expect(page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByTestId('canvas-overlays')).toContainText('Profile 1 · closed');
 
       expect(await harness.readDocument()).toEqual(EXPECTED_RECT_DOC);

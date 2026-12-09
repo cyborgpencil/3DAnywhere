@@ -22,18 +22,15 @@ async function drawAnnotatedSketch(page: Page, driver: InputDriver): Promise<voi
   await driver.tap({ dx: 0, dy: 0 });
   await driver.tap({ dx: 120, dy: -80 });
   await page.getByTestId('tool-popup-apply').click();
-  await page.getByTestId('rail-tool-sketch.rect').click();
 
   await page.getByTestId('rail-tool-dimensions.dimension').click();
   await driver.tap({ dx: 60, dy: 0 });
   await page.getByTestId('tool-popup-apply').click();
-  await page.getByTestId('rail-tool-dimensions.dimension').click();
 
   await page.getByTestId('rail-tool-sketch.line').click();
   await driver.tap({ dx: 0, dy: -140 });
   await driver.tap({ dx: 80, dy: -140 });
   await page.getByTestId('tool-popup-apply').click();
-  await page.getByTestId('rail-tool-sketch.line').click();
 
   // Select the open-end node so selected-node-tag is also verified in 3D.
   await driver.tap({ dx: 0, dy: -140 });

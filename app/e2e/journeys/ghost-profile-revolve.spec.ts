@@ -27,8 +27,9 @@ function extentX(extent: string | null): number {
   return extent && Number.isFinite(x) ? x : -1;
 }
 
-/** The Circle tool stays on after each circle, so it is turned on once outside. */
+/** Sketch OK returns to Select, so activate Circle before drawing each circle. */
 async function circleAt(page: Page, driver: InputDriver, dx: number, diameterMm: number) {
+  await page.getByTestId('rail-tool-sketch.circle').click();
   await driver.tap({ dx, dy: -40 });
   await page.getByTestId('popup-field-diameter').click();
   await enterNumericValue(page, driver.kind, diameterMm.toFixed(2), 'done');
@@ -58,10 +59,8 @@ test.describe('Revolve takes a ghosted sketch profile and axis (frame mt-15)', (
     const canvas = page.getByTestId('world-view-canvas');
 
     // Sketch 1 on XY (4 px/mm): circles of 10 mm at x = 20 and 20 mm at x = 60, both right of the Y axis.
-    await page.getByTestId('rail-tool-sketch.circle').click();
     await circleAt(page, driver, 80, 10);
     await circleAt(page, driver, 240, 20);
-    await page.getByTestId('rail-tool-sketch.circle').click();
     // Sketch 2 on XY: a vertical line at x = -10 mm (the axis candidate).
     await page.getByTestId('bottom-tab-add').click();
     await page.getByTestId('new-sketch-plane-xy').click();
@@ -70,7 +69,6 @@ test.describe('Revolve takes a ghosted sketch profile and axis (frame mt-15)', (
     await driver.tap({ dx: -40, dy: 80 });
     await driver.tap({ dx: -40, dy: -80 });
     await page.getByTestId('tool-popup-apply').click();
-    await page.getByTestId('rail-tool-sketch.line').click();
     const sketches = childIds(await harness.readDocument(), 'sketch');
     const [sketch1 = '', sketch2 = ''] = sketches;
     expect(sketch2).not.toBe('');
@@ -157,6 +155,9 @@ test.describe('Revolve takes a ghosted sketch profile and axis (frame mt-15)', (
     await page.screenshot({ path: testInfo.outputPath('mt15-ghost-profile-axis-applied.png') });
 
     // Consumed sketch1 auto-hid on Apply (Item 4); hiding sketch2 leaves neither axis nor profile pickable.
+    if (!(await page.getByTestId('outliner-panel').isVisible())) {
+      await page.getByTestId('rail-pull-right').click();
+    }
     await expect(page.getByTestId(`outliner-vis-${sketch1}`)).toHaveAttribute('aria-label', 'Show');
     await page.getByTestId(`outliner-vis-${sketch2}`).click();
     await expect(page.getByTestId(`outliner-vis-${sketch2}`)).toHaveAttribute('aria-label', 'Show');

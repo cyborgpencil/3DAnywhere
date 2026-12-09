@@ -23,6 +23,9 @@ test.describe('C31 Construction axes and points', () => {
     await expect(page.getByTestId('add-axis-panel')).toHaveCount(0);
 
     // Outliner -> Construct -> Add point…
+    if (!(await page.getByTestId('outliner-panel').isVisible())) {
+      await page.getByTestId('rail-pull-right').click();
+    }
     await page.getByTestId('outliner-construct').click();
     await page.getByTestId('outliner-add-point').click();
     await expect(page.getByTestId('add-point-panel')).toBeVisible();
@@ -39,6 +42,9 @@ test.describe('C31 Construction axes and points', () => {
     expect(pointNode?.kind === 'point' && pointNode.positionMm.z).toBe(15);
     if (!axisNode || !pointNode) throw new Error('Expected Axis 1 and Point 1');
 
+    if (!(await page.getByTestId('outliner-panel').isVisible())) {
+      await page.getByTestId('rail-pull-right').click();
+    }
     await expect(page.getByTestId(`outliner-row-${axisNode.id}`)).toBeVisible();
     await expect(page.getByTestId(`outliner-row-${pointNode.id}`)).toBeVisible();
   });

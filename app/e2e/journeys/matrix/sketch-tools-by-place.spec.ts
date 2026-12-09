@@ -116,10 +116,12 @@ const SKETCH_TOOLS: readonly SketchTool[] = [
       await driver.tap({ dx: 60, dy: 0 });
       await page.getByTestId('tool-popup-apply').click();
 
+      await page.getByTestId('rail-tool-sketch.line').click();
       await driver.tap({ dx: -20, dy: 40 });
       await driver.tap({ dx: -20, dy: -40 });
       await page.getByTestId('tool-popup-apply').click();
 
+      await page.getByTestId('rail-tool-sketch.line').click();
       await driver.tap({ dx: 20, dy: 40 });
       await driver.tap({ dx: 20, dy: -40 });
       await page.getByTestId('tool-popup-apply').click();

@@ -20,12 +20,12 @@ test.describe('3d-view.constrain journey', () => {
       await driver.tap({ dx: 160, dy: 0 });
       await page.getByTestId('tool-popup-apply').click();
 
+      await page.getByTestId('rail-tool-sketch.line').click();
       await driver.tap({ dx: 0, dy: -80 });
       await driver.tap({ dx: 160, dy: -128 });
       await page.getByTestId('tool-popup-apply').click();
 
       // 2. Left-rail constraint icons toggle starts ON; toggle OFF hides icons.
-      await page.getByTestId('rail-tool-sketch.line').click();
       await expect(page.getByTestId('rail-show-constraints')).toHaveAttribute(
         'aria-pressed',
         'true',
@@ -80,7 +80,7 @@ test.describe('3d-view.constrain journey', () => {
       expect(cross).toBeLessThan(0.5);
 
       // 4. Leave Constrain, turn icons ON, tap Parallel constraint icon, delete it, then undo!
-      await page.getByTestId('rail-tool-3d-view.constrain').click();
+      await page.getByTestId('rail-select').click();
       await page.getByTestId('rail-show-constraints').click();
       const iconBtn = page.getByTestId(`constraint-icon-${parallelCon?.id ?? ''}`);
       await expect(iconBtn).toBeVisible();

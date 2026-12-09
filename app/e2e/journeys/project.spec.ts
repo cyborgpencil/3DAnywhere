@@ -32,7 +32,6 @@ async function drawAndExtrude(page: Page, driver: InputDriver): Promise<void> {
   await driver.tap({ dx: 0, dy: 0 });
   await driver.tap({ dx: 120, dy: -80 });
   await page.getByTestId('tool-popup-apply').click();
-  await page.getByTestId('rail-tool-sketch.rect').click();
   await page.getByTestId('mode-dropdown').click();
   await page.getByTestId('mode-part').click();
   await page.getByTestId('rail-part-extrude').click();
@@ -246,6 +245,8 @@ test.describe('Project / Copy (frames mt-04, mt-05)', () => {
     // Return to Sketch 2 and confirm the unbroken linked lines follow depth 20 while broken stays at 10.
     await page.getByTestId('mode-dropdown').click();
     await page.getByTestId('mode-sketch').click();
+    await page.getByTestId('bottom-tab-2').click();
+    await page.getByTestId('view-cube-face-front').click();
     await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
 
     await expect
@@ -323,7 +324,9 @@ test.describe('Project / Copy (frames mt-04, mt-05)', () => {
     test.setTimeout(120_000);
     const driver = await createInputDriver(page, testInfo);
     const harness = await newSketchOverGhostBody(page, driver, 'xz');
-    await page.getByTestId('outliner-close').click();
+    if (await page.getByTestId('outliner-panel').isVisible()) {
+      await page.getByTestId('outliner-close').click();
+    }
     await expect(page.getByTestId('outliner-panel')).toHaveCount(0);
 
     // Pick Faces on the box's front planar face: links all 4 straight tagged edges cleanly.
@@ -360,6 +363,8 @@ test.describe('Project / Copy (frames mt-04, mt-05)', () => {
 
     await page.getByTestId('mode-dropdown').click();
     await page.getByTestId('mode-sketch').click();
+    await page.getByTestId('bottom-tab-2').click();
+    await page.getByTestId('view-cube-face-front').click();
     await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
     await expect
       .poll(async () => {
@@ -382,7 +387,6 @@ test.describe('Project / Copy (frames mt-04, mt-05)', () => {
     await driver.tap({ dx: -120, dy: -40 });
     await driver.tap({ dx: -60, dy: -40 });
     await page.getByTestId('tool-popup-apply').click();
-    await page.getByTestId('rail-tool-sketch.circle').click();
     await page.getByTestId('mode-dropdown').click();
     await page.getByTestId('mode-part').click();
     await page.getByTestId('rail-part-extrude').click();
@@ -437,7 +441,9 @@ test.describe('Project / Copy (frames mt-04, mt-05)', () => {
     const driver = await createInputDriver(page, testInfo);
     try {
       await newSketchOverGhostBody(page, driver, 'xz');
-      await page.getByTestId('outliner-close').click();
+      if (await page.getByTestId('outliner-panel').isVisible()) {
+        await page.getByTestId('outliner-close').click();
+      }
       await expect(page.getByTestId('outliner-panel')).toHaveCount(0);
 
       await page.getByTestId('rail-project').click();

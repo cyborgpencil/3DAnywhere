@@ -90,7 +90,6 @@ async function drawTriangle(page: Page, driver: InputDriver): Promise<void> {
   await driver.tap({ dx: 0, dy: -120 });
   await driver.tap({ dx: 0, dy: 0 });
   await page.getByTestId('tool-popup-apply').click();
-  await page.getByTestId('rail-tool-sketch.line').click();
   await expect(page.getByTestId('canvas-overlays')).toContainText('Profile 1 · closed');
 }
 
@@ -111,8 +110,9 @@ async function verifyRectWithCircleHole(
     await page.keyboard.press('Tab');
     await page.keyboard.type('20');
     await page.keyboard.press('Enter');
+  } else {
+    await page.getByTestId('tool-popup-apply').click();
   }
-  await page.getByTestId('tool-popup-apply').click();
 
   await page.getByTestId('rail-tool-sketch.circle').click();
   await driver.tap({ dx: 60, dy: -40 });
@@ -124,12 +124,7 @@ async function verifyRectWithCircleHole(
     await page.getByTestId('numpad-key-1').click();
     await page.getByTestId('numpad-key-0').click();
     await page.getByTestId('numpad-done').click();
-  }
-  await page.getByTestId('tool-popup-apply').click();
-  if (isDesktopMouse) {
-    await page.keyboard.press('Escape');
-  } else {
-    await page.getByTestId('rail-tool-sketch.circle').click();
+    await page.getByTestId('tool-popup-apply').click();
   }
 
   const region = page.locator('[data-testid^="profile-region-"]');
@@ -210,6 +205,8 @@ test.describe('sketch to extruded solid', () => {
       await page.getByTestId('mode-dropdown').click();
 
       await page.getByTestId('mode-sketch').click();
+      await page.getByTestId('bottom-tab-1').click();
+      await page.getByTestId('view-cube-face-top').click();
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Top/);
       // Select the (40, 0) corner, then drag it out to (60, 0).
       await driver.tap({ dx: 160, dy: 0 });
@@ -256,11 +253,18 @@ test.describe('sketch to extruded solid', () => {
       expect(sk(after)).toEqual(sk(before));
       // The solid comes from a fresh rebuild of the reopened file, not from leftover meshes.
       await expectVolumes(harness, [0.5 * 60 * 30 * 10]);
-      // Sketch mode auto-hides bodies (mode transitions), so the drawn solid is checked in Part.
-      await expectSolidCount(page, 0);
+      // Reopened file keeps the rebuilt body ghosted in Sketch, then shows it solid in Part.
+      await expect(page.getByTestId('world-view-canvas')).toHaveAttribute(
+        'data-ghost-solids',
+        '1',
+        {
+          timeout: 60_000,
+        },
+      );
       await page.getByTestId('mode-dropdown').click();
       await page.getByTestId('mode-part').click();
       await expectSolidCount(page, 1);
+      await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-ghost-solids', '0');
 
       await verifyRectWithCircleHole(
         page,

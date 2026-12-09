@@ -3,6 +3,7 @@ import { act, useRef, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FeaturesPanel } from '../model/FeaturesPanel';
+import { OutlinerPanel } from '../outliner/OutlinerPanel';
 import { DialogActionButtons } from './DialogControls';
 import { useOutsideClickClose } from './dialogHooks';
 import { FilesMenu } from './FilesMenu';
@@ -237,5 +238,55 @@ describe('One-click panel close and dialog action guards (B2)', () => {
     });
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onApply).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps docked OutlinerPanel open on image-remove-dialog pointerdown', () => {
+    const onClose = vi.fn();
+    const host = renderEl(
+      <div>
+        <OutlinerPanel
+          rows={[]}
+          selectedId={null}
+          search=""
+          docked
+          floatLeft={0}
+          floatTop={0}
+          renamingId={null}
+          renameValue=""
+          menuId={null}
+          onSearch={vi.fn()}
+          onSelect={vi.fn()}
+          onToggleVisible={vi.fn()}
+          onToggleLock={vi.fn()}
+          onToggleMenu={vi.fn()}
+          onIsolate={vi.fn()}
+          onStartRename={vi.fn()}
+          onRenameValue={vi.fn()}
+          onCommitRename={vi.fn()}
+          onDuplicate={vi.fn()}
+          onDelete={vi.fn()}
+          onMove={vi.fn()}
+          onDeleteConstraint={vi.fn()}
+          onAddFolder={vi.fn()}
+          onAddComponent={vi.fn()}
+          onShowAll={vi.fn()}
+          onClose={onClose}
+          onToggleDock={vi.fn()}
+          onHeaderPointerDown={vi.fn()}
+        />
+        <div data-testid="image-remove-dialog">
+          <button type="button" data-testid="image-remove-confirm">
+            Remove
+          </button>
+        </div>
+        <div data-testid="empty-space" />
+      </div>,
+    );
+
+    dispatchOutsideDown(findByTestId(host, 'image-remove-confirm'));
+    expect(onClose).not.toHaveBeenCalled();
+
+    dispatchOutsideDown(findByTestId(host, 'empty-space'));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

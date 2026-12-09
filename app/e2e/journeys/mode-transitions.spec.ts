@@ -16,7 +16,6 @@ async function drawAndExtrude(page: Page, driver: InputDriver): Promise<void> {
   await driver.tap({ dx: 0, dy: 0 });
   await driver.tap({ dx: 120, dy: -80 });
   await page.getByTestId('tool-popup-apply').click();
-  await page.getByTestId('rail-tool-sketch.rect').click();
   await page.getByTestId('mode-dropdown').click();
   await page.getByTestId('mode-part').click();
   await page.getByTestId('rail-part-extrude').click();
@@ -50,7 +49,6 @@ test.describe('mode transitions: unified visibility (Fix C) and consumed sketch 
     await driver.tap({ dx: -80, dy: -40 });
     await driver.tap({ dx: -20, dy: 20 });
     await page.getByTestId('tool-popup-apply').click();
-    await page.getByTestId('rail-tool-sketch.rect').click();
 
     // Switch back to Part: unconsumed Sketch 2 stays visible while consumed Sketch 1 is hidden (Item 4).
     await page.getByTestId('mode-dropdown').click();
@@ -77,12 +75,18 @@ test.describe('mode transitions: unified visibility (Fix C) and consumed sketch 
     // Mode switch round-trip preserves unconsumed Sketch 2 and visible Body 1 without auto-hiding.
     await page.getByTestId('mode-dropdown').click();
     await page.getByTestId('mode-sketch').click();
+    if (!(await page.getByTestId('outliner-panel').isVisible())) {
+      await page.getByTestId('rail-pull-right').click();
+    }
     await expect(vis(bodyId)).toHaveAttribute('aria-label', 'Hide');
     await page.getByTestId('mode-dropdown').click();
     await page.getByTestId('mode-part').click();
     await expect(canvas).toHaveAttribute('data-ghost-lines', '4');
 
     // Fix C: Parent component eye overrides children (slashed eye + overridden badge) and Show all restores everything.
+    if (!(await page.getByTestId('outliner-panel').isVisible())) {
+      await page.getByTestId('rail-pull-right').click();
+    }
     await vis(compId).click();
     await expect(vis(compId)).toHaveAttribute('aria-label', 'Show');
     await expect(vis(sketch2)).toHaveAttribute('data-hidden-by-parent', 'true');

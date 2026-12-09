@@ -208,8 +208,9 @@ test.describe('sketch.polygon journey and parity (S1)', () => {
       await page.getByTestId('popup-field-radius').focus();
       await page.keyboard.press('Enter');
 
-      // Polygon stays active after Enter; Construction polygon creates 0 solid profiles.
-      await expect(page.getByTestId('tool-popup')).toBeVisible();
+      // Apply via Enter closes Polygon and returns to Select (SP2-6); Construction creates 0 solid profiles.
+      await expect(page.getByTestId('tool-popup')).toHaveCount(0);
+      await expect(page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'true');
       const doc = await harness.readDocument();
       const sk = doc.nodes[doc.activeSketchId ?? ''];
       if (sk?.kind !== 'sketch') throw new Error('Expected active sketch');
@@ -218,6 +219,9 @@ test.describe('sketch.polygon journey and parity (S1)', () => {
       expect(lines.every((l) => l.construction)).toBe(true);
       await expect(page.getByTestId('canvas-overlays')).not.toContainText('Profile 1');
 
+      await page.getByTestId('rail-shapes').click();
+      await page.getByTestId('shapes-polygon').click();
+      await expect(page.getByTestId('tool-popup')).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('tool-popup')).toHaveCount(0);
       await expect(page.getByTestId('rail-select')).toHaveAttribute('aria-pressed', 'true');

@@ -132,6 +132,8 @@ test.describe('sketch.ellipse journey and parity (S5)', () => {
       expect(Object.values(skRedo.entities).filter((e) => e.kind === 'ellipse')).toHaveLength(1);
 
       // Corner box + Construction ellipse -> 2nd ellipse, still only 1 closed profile
+      await page.getByTestId('rail-shapes').click();
+      await page.getByTestId('shapes-ellipse').click();
       await page.getByTestId('popup-option-mode-corner-box').click();
       await page.getByTestId('popup-option-kind-construction').click();
       await driver.tap({ dx: -40, dy: 80 });
