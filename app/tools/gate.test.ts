@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import {
   buildGatePlan,
   executeGatePlan,
-  fallbackVitestTargets,
   findChangedFrames,
   formatSummaryTable,
   parseFrameRegistry,
@@ -76,32 +75,17 @@ describe('frame registry parsing and changed-frame detection', () => {
   });
 });
 
-describe('fallbackVitestTargets', () => {
-  it('maps feature packages, core packages, and non-markdown tools', () => {
-    expect(
-      fallbackVitestTargets([
-        'app/packages/features/bridge-tool/src/bridgeFrame.ts',
-        'app/packages/core/src/store/store.ts',
-        'app/tools/gate.ts',
-        'app/tools/README.md',
-        'README.md',
-      ]),
-    ).toEqual(['packages/core', 'packages/features/bridge-tool', 'tools']);
-  });
-});
-
 describe('buildGatePlan', () => {
   const frameEntries = [
     { id: 'desk-01-sketch-main', htmlRelPath: 'desktop/mockups/desk-01-sketch-main.html' },
   ];
 
-  it('builds minimal mode with fallback vitest targets and skips frame-check when no frames changed', () => {
+  it('builds minimal mode wired directly to test-changed.ts and skips frame-check when no frames changed', () => {
     const plan = buildGatePlan({
       mode: 'minimal',
       base: 'origin/main',
       changedFiles: ['app/tools/gate.ts'],
       frameEntries,
-      hasTestChangedTool: false,
     });
 
     expect(plan.map((s) => s.name)).toEqual([
@@ -117,16 +101,17 @@ describe('buildGatePlan', () => {
     expect(plan[5]?.command?.display).toBe(
       'npx playwright test e2e/journeys/app-shell.spec.ts --project=desktop-mouse',
     );
-    expect(plan[6]?.command?.display).toBe('npm test -- tools');
+    expect(plan[6]?.command?.display).toBe(
+      'node tools/test-changed.ts --base origin/main --skip-frames',
+    );
   });
 
-  it('builds minimal mode with changed frames and test-changed.ts when present', () => {
+  it('builds minimal mode with changed frames and custom base', () => {
     const plan = buildGatePlan({
       mode: 'minimal',
       base: 'main',
       changedFiles: ['design/desktop/mockups/desk-01-sketch-main.html'],
       frameEntries,
-      hasTestChangedTool: true,
     });
 
     expect(plan[4]?.command?.display).toBe('npm run frame-check -- desk-01-sketch-main');
@@ -139,7 +124,6 @@ describe('buildGatePlan', () => {
       base: 'origin/main',
       changedFiles: [],
       frameEntries,
-      hasTestChangedTool: true,
     });
 
     expect(plan.map((s) => s.name)).toEqual([
@@ -166,7 +150,6 @@ describe('executeGatePlan and formatSummaryTable', () => {
       base: 'origin/main',
       changedFiles: ['app/tools/gate.ts'],
       frameEntries: [],
-      hasTestChangedTool: false,
     });
 
     let tick = 0;

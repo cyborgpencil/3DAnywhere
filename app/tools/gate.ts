@@ -1,7 +1,15 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  collectChangedFiles,
+  findChangedFrames,
+  parseFrameRegistry,
+  type FrameRegistryEntry,
+} from './test-changed.ts';
+
+export { findChangedFrames, parseFrameRegistry, type FrameRegistryEntry };
 
 export type GateMode = 'minimal' | 'full';
 
@@ -9,11 +17,6 @@ export type GateOptions = {
   readonly mode: GateMode;
   readonly base: string;
   readonly help: boolean;
-};
-
-export type FrameRegistryEntry = {
-  readonly id: string;
-  readonly htmlRelPath: string;
 };
 
 export type GateCommand = {
@@ -74,80 +77,11 @@ export function parseGateArgs(args: readonly string[]): GateOptions {
   return { mode, base, help };
 }
 
-export function parseFrameRegistry(source: string): readonly FrameRegistryEntry[] {
-  const entries: FrameRegistryEntry[] = [];
-  const pattern = /id:\s*'([^']+)'[\s\S]*?htmlRelPath:\s*'([^']+)'/g;
-  for (const match of source.matchAll(pattern)) {
-    const id = match.at(1);
-    const htmlRelPath = match.at(2);
-    if (id !== undefined && htmlRelPath !== undefined) {
-      entries.push({ id, htmlRelPath });
-    }
-  }
-  return entries;
-}
-
-function normalizeRelPath(filePath: string): string {
-  return filePath.replaceAll('\\', '/').replace(/^\.\//, '');
-}
-
-export function findChangedFrames(
-  changedFiles: readonly string[],
-  entries: readonly FrameRegistryEntry[],
-): readonly string[] {
-  const matched = new Set<string>();
-  const designFiles = changedFiles
-    .map(normalizeRelPath)
-    .filter((file) => file.startsWith('design/'));
-
-  for (const file of designFiles) {
-    const rel = file.slice('design/'.length);
-    const folder = rel.split('/')[0] ?? '';
-    for (const entry of entries) {
-      if (
-        entry.htmlRelPath === rel ||
-        (folder !== '' && entry.htmlRelPath.startsWith(`${folder}/`))
-      ) {
-        matched.add(entry.id);
-      }
-    }
-  }
-
-  return entries.filter((entry) => matched.has(entry.id)).map((entry) => entry.id);
-}
-
-export function fallbackVitestTargets(changedFiles: readonly string[]): readonly string[] {
-  const targets = new Set<string>();
-
-  for (const rawFile of changedFiles) {
-    const file = normalizeRelPath(rawFile);
-    if (file.endsWith('.md')) {
-      continue;
-    }
-    const featureMatch = /^app\/packages\/features\/([^/]+)\//.exec(file);
-    if (featureMatch?.[1] !== undefined) {
-      targets.add(`packages/features/${featureMatch[1]}`);
-      continue;
-    }
-    const packageMatch = /^app\/packages\/([^/]+)\//.exec(file);
-    if (packageMatch?.[1] !== undefined) {
-      targets.add(`packages/${packageMatch[1]}`);
-      continue;
-    }
-    if (file.startsWith('app/tools/')) {
-      targets.add('tools');
-    }
-  }
-
-  return [...targets].sort();
-}
-
 export type BuildGatePlanInput = {
   readonly mode: GateMode;
   readonly base: string;
   readonly changedFiles: readonly string[];
   readonly frameEntries: readonly FrameRegistryEntry[];
-  readonly hasTestChangedTool: boolean;
 };
 
 function npmCommand(args: readonly string[], display?: string): GateCommand {
@@ -159,7 +93,7 @@ function npmCommand(args: readonly string[], display?: string): GateCommand {
 }
 
 export function buildGatePlan(input: BuildGatePlanInput): readonly GateStep[] {
-  const { mode, base, changedFiles, frameEntries, hasTestChangedTool } = input;
+  const { mode, base, changedFiles, frameEntries } = input;
 
   if (mode === 'full') {
     return [
@@ -195,30 +129,6 @@ export function buildGatePlan(input: BuildGatePlanInput): readonly GateStep[] {
           skipReason: 'no changed frames',
         };
 
-  let changedTestsStep: GateStep;
-  if (hasTestChangedTool) {
-    changedTestsStep = {
-      name: 'changed-tests',
-      command: {
-        bin: 'node',
-        args: ['tools/test-changed.ts', '--base', base, '--skip-frames'],
-        display: `node tools/test-changed.ts --base ${base} --skip-frames`,
-      },
-    };
-  } else {
-    const targets = fallbackVitestTargets(changedFiles);
-    changedTestsStep =
-      targets.length > 0
-        ? {
-            name: 'changed-tests',
-            command: npmCommand(['test', '--', ...targets]),
-          }
-        : {
-            name: 'changed-tests',
-            skipReason: 'no touched app test targets',
-          };
-  }
-
   return [
     { name: 'typecheck', command: npmCommand(['run', 'typecheck']) },
     { name: 'lint', command: npmCommand(['run', 'lint']) },
@@ -240,7 +150,14 @@ export function buildGatePlan(input: BuildGatePlanInput): readonly GateStep[] {
         display: 'npx playwright test e2e/journeys/app-shell.spec.ts --project=desktop-mouse',
       },
     },
-    changedTestsStep,
+    {
+      name: 'changed-tests',
+      command: {
+        bin: 'node',
+        args: ['tools/test-changed.ts', '--base', base, '--skip-frames'],
+        display: `node tools/test-changed.ts --base ${base} --skip-frames`,
+      },
+    },
   ];
 }
 
@@ -353,34 +270,6 @@ export function formatSummaryTable(result: GateRunResult, mode: GateMode): strin
   return lines.join('\n');
 }
 
-function tryGitOutput(repoRoot: string, args: readonly string[]): string | null {
-  try {
-    return execFileSync('git', [...args], {
-      cwd: repoRoot,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-  } catch {
-    return null;
-  }
-}
-
-export function collectChangedFiles(repoRoot: string, base: string): readonly string[] {
-  const mergeBase = tryGitOutput(repoRoot, ['merge-base', base, 'HEAD']);
-  const diffBase = mergeBase !== null && mergeBase !== '' ? mergeBase : base;
-  const diffOut = tryGitOutput(repoRoot, ['diff', '--name-only', diffBase]) ?? '';
-  const untrackedOut = tryGitOutput(repoRoot, ['ls-files', '--others', '--exclude-standard']) ?? '';
-
-  const files = new Set<string>();
-  for (const line of `${diffOut}\n${untrackedOut}`.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (trimmed !== '') {
-      files.add(normalizeRelPath(trimmed));
-    }
-  }
-  return [...files].sort();
-}
-
 export function runStepCommand(cmd: GateCommand, appRoot: string): number {
   process.stdout.write(`\n==> ${cmd.display}\n`);
 
@@ -455,14 +344,12 @@ function main(): void {
     : [];
   const changedFiles =
     options.mode === 'minimal' ? collectChangedFiles(repoRoot, options.base) : [];
-  const hasTestChangedTool = existsSync(path.join(appRoot, 'tools', 'test-changed.ts'));
 
   const plan = buildGatePlan({
     mode: options.mode,
     base: options.base,
     changedFiles,
     frameEntries,
-    hasTestChangedTool,
   });
   const result = executeGatePlan(plan, (cmd) => runStepCommand(cmd, appRoot));
   console.log(`\n${formatSummaryTable(result, options.mode)}`);

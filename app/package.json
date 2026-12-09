@@ -21,6 +21,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
+    "test:changed": "node tools/test-changed.ts",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:e2e:phase1": "playwright test e2e/journeys/frame-check.spec.ts e2e/journeys/app-shell.spec.ts --project=desktop-mouse",
