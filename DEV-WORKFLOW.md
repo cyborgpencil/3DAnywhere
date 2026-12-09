@@ -32,7 +32,7 @@ Who does the work, with which tools, and how a change moves from idea to merged 
 
 - **What helpers may do:** the build agent may delegate mockup PNG rendering (and later docs sync, verification checks, and work-item tracking) to scoped helper agents.
 - **Where definitions live:** helper definitions belong in the maintainer's private user configuration, never in the repo (no bot names, local paths, machine names, quota numbers, or plan details in repo docs).
-- **Hard limits & accountability:** helpers never push, create PRs, land changes, deploy, edit rewrite-scope files, or start swarm or team modes. The parent build agent remains accountable for the side-by-side frame comparison, the PR, and the landing.
+- **Hard limits & accountability:** helpers never push, create PRs, land changes, deploy, edit app code or rewrite-scope files, or start swarm or team modes. The parent build agent remains accountable for the side-by-side frame comparison, the PR, and the landing.
 
 ### Switching to a cloud agent (only when the owner asks)
 
@@ -95,7 +95,7 @@ Every feature follows these gates. Nothing skips one.
 
 ## 6. Build order
 
-The build order and the queue are in `AGENTS.md` §2 (the Phase 1 steps 0 to 7 are built and on `main`). **Live-test priority:** bugs and changes the owner finds while testing the live app go to the front of the queue, after the work in progress and any land in progress. Features are built in **batches** rather than one at a time. **Rewrite-scope rule:** if an item needs a broader architectural or data-model rewrite, stop that item, write a REWRITE SCOPE note, and wait for the owner's go-ahead. Stop early only for a real blocker (sign-in, paid service, licence, or a failing kernel gate).
+The build order and the queue are in `AGENTS.md` §2 (the Phase 1 steps 0 to 7 are built and on `main`). **Live-test priority:** bugs and changes the owner finds while testing the live app go to the front of the queue, after the work in progress and any land in progress. **Topic batches:** all queued work is grouped by topic and built in parallel streams, each in its own worktree and branch with one PR per topic batch (not per chunk), at most 3 streams at once; landing is serial (one CI run per PR, land lock, deploy, live Stage 2); topics that share a hot file stay in one stream; new requests join the single queue and are picked up by the next free stream; nothing running is interrupted. **Rewrite-scope rule:** if an item needs a broader architectural or data-model rewrite, stop that item, write a REWRITE SCOPE note, and wait for the owner's go-ahead. Stop early only for a real blocker (sign-in, paid service, licence, or a failing kernel gate).
 
 **Phase 0 gate** (2026-11-28): on the inner-screen device in Chrome, the chosen kernel loads and runs a ten-feature rebuild with the app still responsive. Limits: cold start of the kernel **3 s or less** (warm start much faster from the cache), a ten-feature rebuild **1 s or less**, worker memory **under about 300 MiB**, STEP round-trip volume equal within tolerance, and **no crash after repeated rebuilds**. If any limit fails, stop and record the numbers and the blocker in the PR before building anything else. The old app measured 2.6 s cold start with the old build and 0.2 to 0.7 s with OCCT 8 builds, on a desktop harness (not the phone).
 
