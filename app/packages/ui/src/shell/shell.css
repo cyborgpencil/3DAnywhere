@@ -323,3 +323,62 @@ body,
   outline: 2px solid var(--color-accent, #2ec4c6);
   outline-offset: 2px;
 }
+
+.update-prompt--card {
+  position: fixed;
+  left: 50%;
+  bottom: var(--bottom-clear, 54px);
+  transform: translateX(-50%);
+  z-index: 66;
+  width: min(510px, calc(100% - 176px));
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-color: var(--color-accent, #2ec4c6);
+  background: rgba(26, 43, 44, 0.92);
+}
+
+.update-prompt__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.update-prompt--card .update-prompt__title {
+  color: var(--color-accent, #2ec4c6);
+  font-size: 12px;
+}
+
+.update-prompt--card .update-prompt__body {
+  font-size: 12px;
+  color: var(--color-text, #eef2f5);
+}
+
+.update-prompt--card .update-prompt__actions {
+  flex: none;
+  flex-wrap: nowrap;
+}
+
+.update-prompt--card .update-prompt__btn {
+  min-height: 30px;
+  min-width: 24px;
+  padding: 4px 12px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+@media (pointer: coarse), (max-width: 999px) {
+  .update-prompt--card {
+    width: min(360px, calc(100% - 160px));
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .update-prompt--card .update-prompt__btn {
+    min-height: 44px;
+    flex: 1;
+  }
+}

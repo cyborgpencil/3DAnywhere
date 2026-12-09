@@ -30,6 +30,8 @@ export type FileActionsMenuProps = {
   readonly onRestoreSnapshot?: ((id: string) => void) | undefined;
   readonly onAbout?: (() => void) | undefined;
   readonly onDiagnostics?: (() => void) | undefined;
+  readonly onStorageDiagnostics?: (() => void) | undefined;
+  readonly storageUsageTag?: string | undefined;
   readonly onCommandSearch?: (() => void) | undefined;
   readonly onImportSvg?: (() => void) | undefined;
   readonly onImportImage?: (() => void) | undefined;

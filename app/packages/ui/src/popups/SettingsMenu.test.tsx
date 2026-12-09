@@ -2,7 +2,10 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resetFeatureFlags, setFeatureFlagOverride } from '@3da/core';
+import { AboutDialog } from '../files/AboutDialog';
 import { AppShell } from '../shell/AppShell';
+import { UpdatePrompt } from '../shell/UpdatePrompt';
 import { SettingsMenu } from './SettingsMenu';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -42,7 +45,10 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
     container = null;
   };
 
-  afterEach(unmount);
+  afterEach(() => {
+    resetFeatureFlags();
+    unmount();
+  });
 
   function renderIntoRoot(element: React.ReactElement): HTMLDivElement {
     container = document.createElement('div');
@@ -209,5 +215,60 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
     expect(onClose).toHaveBeenCalledTimes(3);
     expect(onAbout).toHaveBeenCalledTimes(1);
     expect(onCommandSearch).toHaveBeenCalledTimes(1);
+  });
+
+  it('gates Storage & diagnostics behind storageDiagnosticsPanel flag and renders set-03 About/Update labels', () => {
+    const onStorageDiagnostics = vi.fn();
+    const elOff = renderIntoRoot(
+      <SettingsMenu
+        onCommandSearch={vi.fn()}
+        onAbout={vi.fn()}
+        onStorageDiagnostics={onStorageDiagnostics}
+        storageUsageTag="14.2 MB"
+      />,
+    );
+    expect(findByTestId(elOff, 'settings-storage-diagnostics')).toBeNull();
+    unmount();
+
+    setFeatureFlagOverride('storageDiagnosticsPanel', true);
+    const onClose = vi.fn();
+    const elOn = renderIntoRoot(
+      <SettingsMenu
+        onClose={onClose}
+        onCommandSearch={vi.fn()}
+        onAbout={vi.fn()}
+        onStorageDiagnostics={onStorageDiagnostics}
+        storageUsageTag="14.2 MB"
+      />,
+    );
+    const storageItem = findByTestId(elOn, 'settings-storage-diagnostics') as HTMLButtonElement;
+    expect(storageItem).not.toBeNull();
+    expect(storageItem.textContent).toContain('Storage & diagnostics…');
+    expect(storageItem.textContent).toContain('14.2 MB');
+    act(() => {
+      storageItem.click();
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onStorageDiagnostics).toHaveBeenCalledTimes(1);
+    unmount();
+
+    const onAccept = vi.fn();
+    const onDismiss = vi.fn();
+    const elSet03 = renderIntoRoot(
+      <>
+        <AboutDialog visible appVersion="0.1.0" onClose={vi.fn()} />
+        <UpdatePrompt
+          visible
+          isApplying={false}
+          errorMessage={null}
+          onAccept={onAccept}
+          onDismiss={onDismiss}
+        />
+      </>,
+    );
+    expect(findByTestId(elSet03, 'about-dialog')?.textContent).toContain('About 3DAnywhere');
+    expect(findByTestId(elSet03, 'about-dialog')?.textContent).toContain('LGPL-2.1');
+    expect(findByTestId(elSet03, 'update-prompt-accept')?.textContent).toBe('Save & update');
+    expect(findByTestId(elSet03, 'update-prompt-dismiss')?.textContent).toBe('Later');
   });
 });

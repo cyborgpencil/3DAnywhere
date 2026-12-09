@@ -146,6 +146,7 @@ export type HarnessClient = {
       readonly featureLabel?: string;
     },
   ) => Promise<void>;
+  readonly simulateUpdate: (visible: boolean) => Promise<void>;
   readonly readDocument: () => Promise<ProjectDocument>;
   readonly readHarnessState: () => Promise<HarnessSnapshot>;
 };
@@ -219,6 +220,7 @@ export function createHarnessClient(page: Page): HarnessClient {
       sendStorageCommand({ type: 'flushSnapshot', ...(reason ? { reason } : {}) }),
     startKernel: () => sendCommand({ type: 'startKernel' }),
     simulateError: (kind, options) => sendCommand({ type: 'simulateError', kind, ...options }),
+    simulateUpdate: (visible) => sendCommand({ type: 'simulateUpdate', visible }),
     readDocument: async () => {
       const text = await page.getByTestId('test-document-state').textContent();
       return JSON.parse(text ?? '{}') as ProjectDocument;

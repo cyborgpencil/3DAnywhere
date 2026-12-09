@@ -368,10 +368,10 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
 
 ### Settings _(frames: `design/settings`, drawn 2026-12-06)_
 
-- **Settings** sits at the bottom of the **right rail** (`SettingsMenu`, replacing the old More menu; decided 2026-11-30; frame `set-01`). It holds project/file commands, `Units: mm | in`, `Appearance` (`Menu transparency` 0–40%, default 20%, on-device only), `Storage & diagnostics…`, `Command search` (`/` or `Ctrl+K`), `Keyboard shortcuts` (`?`), and `About` (SemVer version and licence summary).
+- **Settings** sits at the bottom of the **right rail** (`SettingsMenu`, replacing the old More menu; decided 2026-11-30; frame `set-01`). It holds project/file commands, `Units: mm | in`, `Appearance` (`Menu transparency` 0–40%, default 20%, on-device only), `Storage & diagnostics…` (gated behind `storageDiagnosticsPanel` feature flag, default OFF), `Command search` (`/` or `Ctrl+K`), `Keyboard shortcuts` (`?`), and `About` (SemVer version and licence summary).
 - On desktop, Settings and Files also list **Import SVG…** (`Ctrl+I`) and **Export sketch as SVG…** (`Ctrl+Shift+E`). Files and Command search also list **Export for machine…** (no default shortcut, SV16). The inner screen does not show the SVG rows.
 - **Units** (2026-11-28): millimetres are the default; **inches** are a display setting (details in §7).
-- **Storage & diagnostics (`set-02`):** shows device storage used / available (`navigator.storage.estimate()`), project/snapshot counts, the active project's last `.3da` export timestamp, `Manage snapshots…`, direct `Export log (.json)` (from the scrubbed OPFS ring buffer), and `Open Diagnostics…` (`err-05`). Snap defaults stay in the Snap menu.
+- **Storage & diagnostics (`set-02`, behind `storageDiagnosticsPanel` flag):** lazy-loaded `StorageDiagnosticsModal` shows device storage used / available (`navigator.storage.estimate()`), project/snapshot counts, the active project's last `.3da` export timestamp, `Manage snapshots…`, direct `Export log (.json)` (from the scrubbed OPFS ring buffer), and `Open Diagnostics…` (`err-05`). Snap defaults stay in the Snap menu.
 
 ### Undo and redo
 

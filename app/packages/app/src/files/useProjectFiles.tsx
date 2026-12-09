@@ -6,10 +6,11 @@ import {
   type ChangeEvent,
   type ReactElement,
 } from 'react';
-import { CURRENT_SCHEMA_VERSION } from '@3da/core';
+import { CURRENT_SCHEMA_VERSION, isFeatureEnabled } from '@3da/core';
 import type { FileActionsMenuProps, FileMenuProject, FileMenuSnapshot } from '@3da/ui';
 import { getAppDiagnosticsLogger, type ProjectIndexEntry, type SnapshotMeta } from '@3da/io';
 import { openDiagnosticsModal, reportCorruptFileError } from '../errors/errorsBus';
+import { openStorageDiagnosticsModal } from '../settings/settingsBus';
 import { importImageBytes } from '../images/imageTransfer';
 import {
   consumeOpenPlaceAfterImport,
@@ -152,6 +153,37 @@ function useProjectImportHandler(runtime: AppRuntime, showToast: ShowToast) {
   };
 }
 
+function formatCompactStorageMb(bytes: number): string {
+  const mb = bytes / (1024 * 1024);
+  return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb.toFixed(1)} MB`;
+}
+
+function useStorageUsageTag(enabled: boolean): string | undefined {
+  const [tag, setTag] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    const storageApi =
+      typeof navigator !== 'undefined'
+        ? (navigator as { readonly storage?: StorageManager | undefined }).storage
+        : undefined;
+    if (!enabled || typeof storageApi?.estimate !== 'function') {
+      return;
+    }
+    let cancelled = false;
+    void storageApi
+      .estimate()
+      .then((est) => {
+        if (!cancelled && typeof est.usage === 'number') {
+          setTag(formatCompactStorageMb(est.usage));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled]);
+  return tag;
+}
+
 /** Owns the Settings/Files menu file commands, hidden file input, and confirm dialogs. */
 export function useProjectFiles(
   runtime: AppRuntime,
@@ -168,6 +200,7 @@ export function useProjectFiles(
   const docId = runtime.store.getDocument().id;
   const schemaWarning = useSchemaMigrationWarning(runtime, docId);
   const lists = useFileLists(runtime, docId, renameOpen || deleteOpen);
+  const storageUsageTag = useStorageUsageTag(isFeatureEnabled('storageDiagnosticsPanel'));
   const run = (work: () => Promise<void>, fallback: string): void => {
     void work().catch((error: unknown) => {
       showToast(asErrorMessage(error) || fallback, 'warn');
@@ -202,6 +235,8 @@ export function useProjectFiles(
       setAboutOpen(true);
     },
     onDiagnostics: openDiagnosticsModal,
+    onStorageDiagnostics: openStorageDiagnosticsModal,
+    storageUsageTag,
     schemaWarning,
   });
   const chrome = (

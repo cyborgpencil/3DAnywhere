@@ -32,6 +32,12 @@ import {
   openDiagnosticsModal,
   subscribeErrorsUi,
 } from './errors/errorsBus';
+import { AppSettingsOverlay } from './settings/AppSettingsOverlay';
+import {
+  getSettingsUiState,
+  setSimulatedUpdateAvailable,
+  subscribeSettingsUi,
+} from './settings/settingsBus';
 import type { PwaUpdateController } from './pwaUpdate';
 import { createAppRuntime, type AppRuntime } from './runtime';
 import { useSketchAppController } from './useSketchAppController';
@@ -189,16 +195,23 @@ function useLongPressCanvasHandlers(sketchUiProps: SketchUiControllerProps) {
 function buildUpdatePromptProps(
   controller: PwaUpdateController,
   state: ReturnType<PwaUpdateController['getSnapshot']>,
+  simulatedVisible: boolean,
 ) {
+  const realVisible = state.status === 'available' || state.status === 'applying';
   return {
-    visible: state.status === 'available' || state.status === 'applying',
+    visible: realVisible || simulatedVisible,
     isApplying: state.status === 'applying',
     errorMessage: state.errorMessage,
     onAccept: () => {
-      void controller.acceptUpdate();
+      if (realVisible) {
+        void controller.acceptUpdate();
+        return;
+      }
+      setSimulatedUpdateAvailable(false);
     },
     onDismiss: () => {
       controller.dismissUpdate();
+      setSimulatedUpdateAvailable(false);
     },
   };
 }
@@ -239,6 +252,7 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
     activeRuntime.launch.getSnapshot,
   );
   const errorsUi = useSyncExternalStore(subscribeErrorsUi, getErrorsUiState);
+  const settingsUi = useSyncExternalStore(subscribeSettingsUi, getSettingsUiState);
   const { viewChrome, ...sketchUiProps } = useSketchAppController(activeRuntime);
   const { longPressFeedback, handlers: longPressHandlers } =
     useLongPressCanvasHandlers(sketchUiProps);
@@ -291,7 +305,7 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
         openSnapshotsMenu,
       )}
       recoveryPrompt={buildRecoveryPromptProps(activeRuntime)}
-      updatePrompt={buildUpdatePromptProps(controller, state)}
+      updatePrompt={buildUpdatePromptProps(controller, state, settingsUi.simulatedUpdateAvailable)}
       panelOverlays={<SketchScreenPanels {...sketchUiProps} />}
       extraChildren={
         <>
@@ -303,6 +317,7 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
             onOpenSnapshots={openSnapshotsMenu}
             onEditFeature={openFeaturesPanel}
           />
+          <AppSettingsOverlay runtime={activeRuntime} onOpenSnapshots={openSnapshotsMenu} />
           {enableTestHarness ? <LazyTestHarnessBridge runtime={activeRuntime} /> : null}
         </>
       }

@@ -8,6 +8,7 @@ import {
 import { getAppDiagnosticsLogger, type SnapshotReason } from '@3da/io';
 import { isCameraAnimating, subscribeCameraAnimation } from './cameraAnimation';
 import { setSimulatedError, type SimulatedErrorKind } from './errors/errorsBus';
+import { setSimulatedUpdateAvailable } from './settings/settingsBus';
 import type { AppRuntime, ResetForTestOptions } from './runtime';
 import { buildHarnessOverlayAnchors } from './testHarnessOverlays';
 
@@ -56,7 +57,8 @@ export type TestHarnessCommand =
       readonly message?: string | undefined;
       readonly fileName?: string | undefined;
       readonly featureLabel?: string | undefined;
-    };
+    }
+  | { readonly type: 'simulateUpdate'; readonly visible: boolean };
 
 export type TestHarnessBridgeProps = {
   readonly runtime: AppRuntime;
@@ -110,6 +112,9 @@ function executeCommand(
         fileName: cmd.fileName,
         featureLabel: cmd.featureLabel,
       });
+      break;
+    case 'simulateUpdate':
+      setSimulatedUpdateAvailable(cmd.visible);
       break;
   }
 }

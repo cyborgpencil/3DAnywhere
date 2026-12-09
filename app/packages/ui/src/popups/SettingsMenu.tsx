@@ -235,18 +235,31 @@ function SettingsNavigationSection({
 function SettingsFooterActions({
   appVersion,
   onClose,
+  onStorageDiagnostics,
+  storageUsageTag,
   onCommandSearch,
   onDiagnostics,
   onAbout,
 }: {
   readonly appVersion: string;
   readonly onClose?: (() => void) | undefined;
+  readonly onStorageDiagnostics?: (() => void) | undefined;
+  readonly storageUsageTag?: string | undefined;
   readonly onCommandSearch?: (() => void) | undefined;
   readonly onDiagnostics?: (() => void) | undefined;
   readonly onAbout?: (() => void) | undefined;
 }): ReactElement {
   return (
     <>
+      {isFeatureEnabled('storageDiagnosticsPanel') && onStorageDiagnostics ? (
+        <MenuActionItem
+          testId="settings-storage-diagnostics"
+          label="Storage & diagnostics…"
+          tag={storageUsageTag}
+          tooltip="Local browser storage, snapshots & diagnostics log"
+          onClick={closeThen(onClose, onStorageDiagnostics)}
+        />
+      ) : null}
       <MenuActionItem
         testId="settings-command-search"
         label="Command search"
@@ -357,6 +370,8 @@ export function SettingsMenu({
         <SettingsFooterActions
           appVersion={appVersion}
           onClose={onClose}
+          onStorageDiagnostics={props.onStorageDiagnostics}
+          storageUsageTag={props.storageUsageTag}
           onCommandSearch={props.onCommandSearch}
           onDiagnostics={props.onDiagnostics}
           onAbout={props.onAbout}

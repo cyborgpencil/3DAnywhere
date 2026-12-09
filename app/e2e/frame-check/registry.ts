@@ -35,6 +35,11 @@ import {
   runSelection02Scenario,
   runTimeline01Scenario,
 } from './scenarios/projectTimeline.ts';
+import {
+  runSet01MenuScenario,
+  runSet02StorageDiagnosticsScenario,
+  runSet03AboutAndUpdateScenario,
+} from './scenarios/settings.ts';
 import { runSketchTools04OffsetScenario } from './scenarios/sketchTools.ts';
 import {
   runMoveGizmo01DragAxisSnapScenario,
@@ -335,6 +340,27 @@ export const FRAME_SCENARIOS: readonly FrameScenarioEntry[] = [
     htmlRelPath: 'errors/mockups/err-05-diagnostics-share.html',
     is3d: true,
     run: runErr05DiagnosticsShareScenario,
+  },
+  {
+    id: 'set-01-menu',
+    aliases: ['set-01', 'settings/mockups/set-01-menu.html'],
+    htmlRelPath: 'settings/mockups/set-01-menu.html',
+    is3d: true,
+    run: runSet01MenuScenario,
+  },
+  {
+    id: 'set-02-storage-and-diagnostics',
+    aliases: ['set-02', 'settings/mockups/set-02-storage-and-diagnostics.html'],
+    htmlRelPath: 'settings/mockups/set-02-storage-and-diagnostics.html',
+    is3d: true,
+    run: runSet02StorageDiagnosticsScenario,
+  },
+  {
+    id: 'set-03-about-and-update',
+    aliases: ['set-03', 'settings/mockups/set-03-about-and-update.html'],
+    htmlRelPath: 'settings/mockups/set-03-about-and-update.html',
+    is3d: true,
+    run: runSet03AboutAndUpdateScenario,
   },
 ];
 

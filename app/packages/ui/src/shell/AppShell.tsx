@@ -102,6 +102,7 @@ export function AppShell({
       </div>
       {children}
       {storageFullBanner ? <StorageFullBanner {...storageFullBanner} /> : null}
+      {updatePrompt ? <UpdatePrompt {...updatePrompt} /> : null}
       {tooltip.text && tooltip.pos ? (
         <DesktopTooltip
           tipRef={tooltip.tipRef}
@@ -112,7 +113,6 @@ export function AppShell({
       ) : null}
       <div className="shell-prompts">
         {recoveryPrompt ? <RecoveryPrompt {...recoveryPrompt} /> : null}
-        {updatePrompt ? <UpdatePrompt {...updatePrompt} /> : null}
       </div>
     </main>
   );

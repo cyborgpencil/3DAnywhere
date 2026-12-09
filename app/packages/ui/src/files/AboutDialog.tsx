@@ -1,4 +1,4 @@
-import { useRef, type ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement } from 'react';
 import { useDialogAutoFocus } from '../popups/dialogHooks';
 import '../popups/popups.css';
 
@@ -8,47 +8,71 @@ export type AboutDialogProps = {
   readonly onClose: () => void;
 };
 
-/** About and third-party licence summary for Phase 1 acceptance. */
-export function AboutDialog(props: AboutDialogProps): ReactElement | null {
+/** About and third-party licence summary (set-03). */
+export function AboutDialog({
+  visible,
+  appVersion,
+  onClose,
+}: AboutDialogProps): ReactElement | null {
   const dialogRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   useDialogAutoFocus(dialogRef, {
-    active: props.visible,
+    active: visible,
     initialFocusRef: closeRef,
     trapFocus: true,
-    onEscape: props.onClose,
+    onEscape: onClose,
   });
-  if (!props.visible) {
+  useEffect(() => {
+    if (!visible) return undefined;
+    const onWindowKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onWindowKeyDown, true);
+    return () => {
+      window.removeEventListener('keydown', onWindowKeyDown, true);
+    };
+  }, [visible, onClose]);
+  if (!visible) {
     return null;
   }
   return (
-    <section
-      ref={dialogRef}
-      tabIndex={-1}
-      className="confirm-dialog"
-      role="dialog"
-      aria-modal="true"
-      aria-label="About 3DAnywhere"
-      data-testid="about-dialog"
-    >
-      <h2 className="confirm-dialog__title">3DAnywhere v{props.appVersion}</h2>
-      <p className="confirm-dialog__body">
-        This app is MIT. OpenCascade (`replicad-opencascadejs@1.2.1`) and planegcs
-        (`@salusoft89/planegcs@1.3.0`) are LGPL-2.1 and load as separate WASM modules that can be
-        replaced. Licence texts are in the repository `licenses/` folder (`NOTICE.md`,
-        `LGPL-2.1.txt`).
-      </p>
-      <div className="confirm-dialog__actions">
-        <button
-          ref={closeRef}
-          type="button"
-          className="confirm-dialog__btn confirm-dialog__btn--apply"
-          data-testid="about-close"
-          onClick={props.onClose}
-        >
-          Close
-        </button>
-      </div>
-    </section>
+    <div className="about-backdrop">
+      <section
+        ref={dialogRef}
+        tabIndex={-1}
+        className="about-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="About 3DAnywhere"
+        data-testid="about-dialog"
+      >
+        <div className="about-modal__hd">
+          <h2 className="about-modal__title">About 3DAnywhere</h2>
+          <span className="about-modal__ver">v{appVersion} (SemVer)</span>
+        </div>
+        <p className="about-modal__body">
+          This app is <strong>MIT</strong>. OpenCascade (<code>replicad-opencascadejs@1.2.1</code>)
+          and planegcs (<code>@salusoft89/planegcs@1.3.0</code>) are <strong>LGPL-2.1</strong> and
+          load as separate WASM modules that can be replaced. Licence texts are in{' '}
+          <code>licenses/</code> (<code>NOTICE.md</code>, <code>LGPL-2.1.txt</code>).
+        </p>
+        <div className="about-modal__actions">
+          <button
+            ref={closeRef}
+            type="button"
+            className="about-modal__btn"
+            data-testid="about-close"
+            data-tooltip="Close About dialog (Esc)"
+            onClick={onClose}
+          >
+            Close
+          </button>
+        </div>
+      </section>
+    </div>
   );
 }
