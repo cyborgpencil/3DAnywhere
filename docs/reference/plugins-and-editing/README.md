@@ -14,11 +14,8 @@ Technical reference covering in-repo feature module manifests, sub-element selec
 
 ## Edit-solid-features audit findings
 
-- **Most Part features already reopen and rebuild:** `Extrude`, `Revolve`, `Hole`, `Fillet`, `Chamfer`, `Boolean`, `Bridge`, and others reopen for parametric edits.
-- **Gaps identified:**
-  - `Move`: not yet reopenable from the timeline.
-  - `Split`: partial editability (`body` and `Keep` option locked).
-- **Scope separation:** fixing Move/Split editability is localized and small; making *every* downstream/topological feature universally editable across complex histories stays a broader rewrite-scope design task.
+- **Most Part features already reopen and rebuild:** `Extrude`, `Revolve`, `Hole`, `Fillet`, `Chamfer`, `Boolean`, `Bridge`, `Move`, and `Split` (unlocked `Body` and `Keep`) reopen for parametric edits.
+- **Scope separation:** localized Move/Split editability is built; making *every* downstream/topological feature universally editable across complex histories stays a broader rewrite-scope design task.
 
 ## Sources
 

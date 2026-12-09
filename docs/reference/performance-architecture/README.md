@@ -13,12 +13,12 @@ Architecture review baseline for keeping 3DAnywhere fast with large models, anim
 | # | Change | When | Status notes |
 | --- | --- | --- | --- |
 | 1 | Perf harness (`npm run perf:fixtures`, `perf:frame`) | First | Built; Phase 2 CI ratchet |
-| 2 | Split bundle budgets (initial-load JS + precached JS + WASM) | With plugin refactor | Built (`512 KB` / `900 KB`) |
+| 2 | Split bundle budgets (initial-load JS + precached JS + WASM) | With plugin refactor | Built (`512,000 B` / `1,150,000 B`) |
 | 3 | Feature-module manifest emitting lazy chunks | Refactor | Built |
 | 4 | Retained renderer, kernel edges, indexed geometry, dirty-flag loop | Before direct editing | Built (retained layers + `faceHighlightShader` / `meshVersion`) |
 | 5 | BVH picking (`three-mesh-bvh`) and batched tessellation | With or after #4 | Built |
 | 6 | Compute worker contract & `JobManager` (lanes, progress, cancel) | Before CAM / animation | Built (`@3da/compute`) |
-| 7 | Display-scene and time-cursor model | Before animation | Planned |
+| 7 | Display-scene and time-cursor model | Before animation | Foundation built (`displaySceneCursor: false`); Motion Mode UI planned |
 | 8–13 | Solver worker, two-tier precache, instancing/LOD, GPU heightfield sim, `OffscreenCanvas`, WebGPU | As harness proves need; last two deferred | Planned |
 
 - **Non-goals:** WASM threads for OCCT (prioritize portability), second OCCT instance for CAM, CAD kernel swap, React UI rewrite, WebGPU-only dependencies.

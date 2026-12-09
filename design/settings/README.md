@@ -13,9 +13,9 @@ Covers the right-rail `Settings` menu (aligning with `SettingsMenu.tsx`), local 
 
 | Frame | Shows | Status |
 | --- | --- | --- |
-| `set-01-menu` | Right-rail `Settings` menu (`STR` slider hidden): `PROJECT` commands, `Units: mm` toggle, `APP` section with `Show grid`, `Appearance` (`Menu transparency` 0–40% slider + `Reset to default`), `Navigation…`, `Storage & diagnostics…`, `Command search (Ctrl+K)`, `Diagnostics…`, `Keyboard shortcuts (?)`, and `About (v0.1.0)`. | partial (`PROJECT`, `Units`, `Show grid`, `Appearance`, `Navigation…`, `Command search`, `Diagnostics…`, `About` built in `SettingsMenu`; `Storage & diagnostics…` planned) |
+| `set-01-menu` | Right-rail `Settings` menu (`STR` slider hidden): `PROJECT` commands, `Units: mm` toggle, `APP` section with `Show grid`, `Appearance` (`Menu transparency` 0–40% slider + `Reset to default`), `Navigation…`, `Storage & diagnostics…`, `Command search (Ctrl+K)`, `Diagnostics…`, and `About (v0.1.0)`. | partial (`PROJECT`, `Units`, `Show grid`, `Appearance`, `Navigation…`, `Command search`, `Diagnostics…`, `About` built in `SettingsMenu`; `Storage & diagnostics…` planned; `Keyboard shortcuts` opens via `?`/`Shift+/`/`F1`) |
 | `set-02-storage-and-diagnostics` | `Storage & diagnostics` panel: device storage bar (used / available), project & snapshot counts, last `.3da` export timestamp, `Export .3da backup`, `Manage snapshots…`, and local diagnostics log (`Open Diagnostics…`, `Export log (.json)`). | not built |
-| `set-03-about-and-update` | `About 3DAnywhere` dialog (SemVer version, MIT app + LGPL-2.1 swappable WASM modules, `licenses/` pointers) and the PWA `Update available` prompt (`Later` \| `Save & update`, never reloads mid-edit). | partial (`AboutDialog` and `registerType: 'prompt'` built; `Save & update` prompt wording aligned) |
+| `set-03-about-and-update` | `About 3DAnywhere` dialog (SemVer version, MIT app + LGPL-2.1 swappable WASM modules, `licenses/` pointers) and the PWA `Update available` prompt (`Later` \| `Save & reload`, never reloads mid-edit). | partial (`AboutDialog` and `UpdatePrompt` built; `Save & reload` prompt wording aligned) |
 
 ## Resolved guesses (ST1 to ST4)
 
@@ -24,4 +24,4 @@ All RESOLVED 2026-12-06 by the project agent under the self-approve rule; also r
 - **ST1 (Storage & last export):** `Settings › Storage & diagnostics…` reads `navigator.storage.estimate()` (used / available) and shows the project's last `.3da` export timestamp (stored locally on-device, never synced).
 - **ST2 (Diagnostics log export):** `Storage & diagnostics` offers both `Open Diagnostics…` (`err-05`) and direct `Export log (.json)` from the scrubbed OPFS ring buffer (no telemetry).
 - **ST3 (Preference split):** `Menu transparency` (0–40%, default 20%, on-device) and `Units` (`mm | in`) live in Settings; snap defaults stay in the right-rail `Snap` menu.
-- **ST4 (Update available prompt):** Under `registerType: 'prompt'`, a ready service worker shows a non-blocking `Update available` prompt (`Later` | `Save & update`) that never reloads mid-edit and flushes autosave/snapshot before reloading.
+- **ST4 (Update available prompt):** Under `registerType: 'prompt'`, a ready service worker shows a non-blocking `Update available` prompt (`Later` | `Save & reload`) that never reloads mid-edit and flushes autosave/snapshot before reloading.

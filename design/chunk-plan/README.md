@@ -18,7 +18,7 @@ Last updated: 2026-12-07
      - **Build agent:** takes `C01`–`C37` AND `C42`–`C52` in plan/wave order (`CH0`, `CH0-B`, `CH0-C1`, `CH0-C2`, shared core/renderer/kernel work, mode slices, and isolated UI/test/frame batches).
      - **Docs agent:** docs-only guides, ADRs (`C38`), doc syncs (`C39`), mockup refreshes (`C40`), and design README sync (`C41`) on non-overlapping files.
      - **Cloud agent:** used only when the owner asks (`DEV-WORKFLOW.md` §1); small isolated tasks (`<= 300` lines, 1 PR, no shared hot-file conflict, clear unit + e2e tests, PR-only).
-  9. **Bundle & size caps (`ARCHITECTURE.md` §9, §16):** Initial-load JS `<= 512,000 B` gz, total precached JS `<= 900,000 B` gz, single WASM `< 24 MiB` raw, total WASM `<= 12 MB` gz, `500` lines/file, `80` lines/function, `AGENTS.md` `< 24,000` bytes.
+  9. **Bundle & size caps (`ARCHITECTURE.md` §9, §16):** Initial-load JS `<= 512,000 B` gz, total precached JS `<= 1,150,000 B` gz (raised from `900,000 B` from measured builds), single WASM `< 24 MiB` raw, total WASM `<= 12 MB` gz, `500` lines/file, `80` lines/function, `AGENTS.md` `< 24,000` bytes.
 
 ---
 

@@ -1,6 +1,6 @@
 # TESTING.md - how 3DAnywhere is tested
 
-Last updated: 2026-12-07
+Last updated: 2026-12-09
 
 Test policy and CI gates for 3DAnywhere. The single source of truth for the list of tests, their counts, and what each test asserts is `TEST-COVERAGE.md`. Tool and architecture rules are in `ARCHITECTURE.md`; the coding and landing flow is in `DEV-WORKFLOW.md`.
 
@@ -10,7 +10,7 @@ The old app had good tests (92 files, Vitest and Playwright) but tools still beh
 
 ## 2. The test triple (every tool has all three)
 
-Run `npm run new-tool -- --feature <feature> --name <tool>` in `app\` to scaffold a tool folder with these test-triple stubs (`<name>.test.ts`, `<name>.golden.test.ts`, and `e2e\journeys\<feature>-<name>.spec.ts`):
+Run `npm run new-tool -- --feature <feature> --name <tool>` in `app\` to scaffold a tool folder with these test-triple stubs (`<name>.test.ts`, `<name>.golden.test.ts`, and `e2e\journeys\<feature>-<name>.spec.ts`), or `npm run new-feature -- --feature <slug>` to scaffold a default-OFF feature flag, registry entry, `frame-check` stub, and test triple:
 
 1. **State-machine unit test** (Vitest, Node). Script `ToolEvent`s into the tool with `FakeKernel` and `FakeSolver`, then assert the preview, the produced commands, ✓ Apply and ✗ Cancel behavior, and `canLeave()`. Runs in milliseconds, no browser.
 2. **Document golden test** (Vitest, Node). Apply the tool's commands to a known document and compare the serialized result to a stored snapshot. Also covers undo and redo returning the exact previous document, and the file-format migrations (one golden per `schemaVersion`).
@@ -36,7 +36,7 @@ Other test kinds:
 - **Inner-screen proof (phone back in scope 2026-12-05):** the phone projects run every journey and phone layouts are fixed like any other bug. An inner-screen change adds or extends an `inner-screen-touch` journey (and `inner-screen-pen` where pen differs) and attaches 752 × 835 screenshots beside its `design/inner-screen` frame. `inner-screen-layout.spec.ts` checks that no control crosses the crease and every control has a 44 × 44 CSS px hit area in the main states.
 - **Desktop** (1280 × 720 in Playwright today; the desktop target is 2560 × 1600 at 100% scaling) is the **primary target since 2026-12-01**: mockups are 1280 × 720 and review screenshots come from `desktop-mouse` only. It is the same app, adapting by screen size. **Desktop pass (2026-11-30):** every change also gets `desktop-mouse` checks for the desktop-only behavior it touches (hover, 400 ms tooltips, right-click menus, keyboard shortcuts & `Ctrl+Z` parity, `Enter` / `Esc` / `Tab` & focus return in dialogs, Blender wheel/pinch navigation, `Esc` drag cancel, and non-overlapping fit at `1024 × 640`, `1280 × 720`, and `2560 × 1600`), following `design\DESIGN.md` §4 Desktop UI/UX rules, and desktop screenshots at 1280 × 720. Conversion rules are in `design\DESIGN.md` §4; the first desktop frame is `design\desktop\mockups\desk-01-sketch-main.png`.
 - **v2 screenshot comparisons (2026-11-30):** key layout states (`app-shell`, Rectangle dialog, Part Extrude dialog, and ViewCube + fan) run `expectV2Screenshot` (`e2e\drivers\screenshot.ts`) with `animations: 'disabled'`, `maxDiffPixelRatio: 0.01`, and `world-view-canvas` / `<canvas>` masked. `snapshotPathTemplate` in `app\playwright.config.ts` is `{testDir}/__screenshots__/{testFilePath}/{arg}-{projectName}{ext}` (no platform suffix). **Baselines are owned by Linux CI:** `expectV2Screenshot` runs `toHaveScreenshot` only when `process.platform === 'linux'`, so local runs on other operating systems skip only the pixel compare (not the test) and never commit Windows baselines. On CI failure, `.github/workflows/ci.yml` uploads `app/test-results` and `app/playwright-report` as the `playwright-results` artifact.
-- **Local side-by-side frame check (`npm run frame-check -- <frame> [...]`):** local-only helper in `app\e2e\frame-check\` (not run in CI) that opens the committed `design\**\mockups\*.html` page at `1280 × 720`, drives the built app through the matching scenario with the `<canvas>` visible, compares pixels through `app\tools\frameCheckDiff.ts`, and writes `<frame>-side-by-side.png` (`frame | built | diff`) plus a region-checklist Markdown report into git-ignored `app\frame-check-results\` (no local paths). Run `npm run frame-check -- --list` in `app\` for registered frames (`--all` runs all, `--no-build` reuses `dist\`).
+- **Side-by-side frame check (`npm run frame-check -- <frame> [...]`):** helper in `app\e2e\frame-check\` (`frame-check.spec.ts` runs in Phase 1 CI as a smoke check, while `--all` full comparisons run locally and in Stage 2) that opens the committed `design\**\mockups\*.html` page at `1280 × 720`, drives the built app through the matching scenario with the `<canvas>` visible, compares pixels through `app\tools\frameCheckDiff.ts`, and writes `<frame>-side-by-side.png` (`frame | built | diff`) plus a region-checklist Markdown report into git-ignored `app\frame-check-results\` (no local paths). Run `npm run frame-check -- --list` in `app\` for registered frames (`--all` runs all, `--no-build` reuses `dist\`).
 - The cover screen (360 wide) is out of scope, aside from view-cube card clamping/snap checks (`TEST-COVERAGE.md` §2).
 
 ## 5. Inner-screen automated coverage & retired physical-device checks
@@ -49,7 +49,7 @@ Physical-device-only manual checks (manual airplane-mode offline checks, hands-o
 
 ## 6. CI gates and what must pass before merge
 
-Under the **two-phase Ship Loop** (`DEV-WORKFLOW.md` §5), CI runs **once per PR** (`pull_request` only; live Stage 2 replaces post-land `main` CI). Docs-only PRs skip heavy `checks` steps via path gating while keeping `privacy` and `licenses`. For code/CI PRs, the **Phase 1 fast push tier** requires the gates below (`npm run check` runs the full local suite; `npm run test:e2e:phase1` runs the minimal Phase 1 E2E gate):
+Under the **two-phase Ship Loop** (`DEV-WORKFLOW.md` §5), CI runs **once per PR** (`pull_request` only; live Stage 2 replaces post-land `main` CI). Docs-only PRs skip heavy `checks` steps via path gating while keeping `privacy` and `licenses`. For code/CI PRs, `npm run gate` runs the minimal local gate (`typecheck`, `lint`, `build` + budget, `privacy-scan`, changed `frame-check`, `app-shell` smoke, and `npm run test:changed`), and `npm run gate -- --full` runs the full local suite (`npm run check` runs the full suite; `npm run test:e2e:phase1` runs the minimal Phase 1 E2E gate):
 
 1. **Typecheck:** `tsc` for the main, worker and node projects (strict).
 2. **Lint:** ESLint including the **boundary rules**, the **banned device APIs** (`pointerType`, window size, `matchMedia`, user agent, raw touch/mouse events outside `input\` and `ui\src\shell`), no `getElementById`/`querySelector`, no `window.__` globals (except the read-only URL-flagged `window.__3DA_TEST__` handle inside `testHarness.tsx` and its tests).

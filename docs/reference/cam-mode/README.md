@@ -18,7 +18,7 @@ Plain words: *toolpath* = the line the cutter follows. *WCS* = work coordinate s
 
 ---
 
-7. **Real bug on main (EB):** the CAM Mode post writes `G98 G81/G83` drill cycles for `carvera-air` and `grbl`. The Carvera community firmware does not support G73/G81â€“G83 (firmware issue #499) and GRBL 1.1 rejects canned cycles (error 20). Drill cycles must be expanded into explicit G0/G1 moves. Front of queue.
+7. **Drill expansion (fixed on `main`, PR #232):** the CAM Mode post originally wrote `G98 G81/G83` canned cycles for `carvera-air` and `grbl`; both dialects now expand `G73`/`G81`–`G83` into explicit `G0`/`G1`/`G4` moves, enforce mm-only (`G21`), strip `G28.1`, clamp spindle RPM to 13,000, and emit `;@MKR` header comments (`gcodeLinter.ts` + golden tests).
 8. **Best reference (EB):** PureCutCNC (Apache-2.0), a browser 2.5D CAM with tabs, V-carve, peck/chip-break drilling, surface rough/finish, STEP via occt-import-js, and a GPU heightfield simulation design (`planning/SIMULATION_GPU_HEIGHTFIELD_DESIGN.md`: CPU grid is canonical, GPU texture mirrors it, dirty-region updates).
 
 ---
@@ -178,7 +178,7 @@ Rule for the build agent: write our own small engines, test with fixtures, never
 | **Existing 2.5D** | `features/svg-outputs`: CNC router post for Carvera Air, Profile/Pocket/Engrave, tabs, Clipper2, `.nc`, `cncSimulation.worker` (reads `.nc` back) | Fold into CAM Mode; keep SVG's Export for machine as a thin front-end on the same engine |
 | **Post** | `generateCamGcode` (`carvera-air` / `grbl` / `linuxcnc`, G54â€“G56, G81/G83) writes one op per call; header `T# M6`, `M3 S` | Needs tool-change prompts, multi-op file, A axis, probing, custom blocks |
 | **Machine geometry** | `CARVERA_AIR_DIMENSIONS_MM` (bed 306Ã—222Ã—15, SMW plate 306Ã—222Ã—17.8, Hobby Mod Vise two-half, tool setter, spindle nose) used by mockups | Reuse as fixture and collision bodies |
-| **Budgets** | ADR 0003 / `ARCHITECTURE.md` Â§16: **900,000 B gz total precached JS**, 12,000,000 B gz WASM (OCCT uses 7.26 MB), CAM engine target < 8 KB gz today | CAM must stay a lazy chunk and be tuned; a CAM WASM would use up to ~4.7 MB |
+| **Budgets** | ADR 0003 / `ARCHITECTURE.md` Â§16: **1,150,000 B gz total precached JS** (raised from 900,000 B), 12,000,000 B gz WASM (OCCT uses 7.26 MB), CAM engine target < 8 KB gz today | CAM must stay a lazy chunk and be tuned; a CAM WASM would use up to ~4.7 MB |
 | **E2E** | `cam-finishing`, `cam-roughing-sim`, `cam-shading` journeys exist | Extend, don't replace |
 | **Docs/chunk plan** | `design/cam-mode` (5 desktop mockups, Carvera Air scale), `design/chunk-plan` C17â€“C21, ADR 0003. The chunk plan still says "C++ WASM" in C18's title while ADR 0003 decided pure TS | Docs sync item: align C18 wording |
 
@@ -382,7 +382,7 @@ New project / open â†’ CAM Mode (Alt+6)
 | Feature | Tag |
 |---|---|
 | All engines in Web Workers via `@3da/compute`; progress, cancel, result cache by input hash | MUST |
-| CAM stays a lazy chunk; engine JS budget tracked against the 900,000 B gz cap; WASM only if a measured need | MUST |
+| CAM stays a lazy chunk; engine JS budget tracked against the 1,150,000 B gz cap; WASM only if a measured need | MUST |
 | Memory guards for large meshes and fine Z-maps (warn, coarsen) | MUST |
 | Deterministic results, cached derived data (not stored in the project file) | MUST |
 
@@ -463,7 +463,7 @@ Rough sizing (agy hours, guesses): POST-SAFETY 2; IR 4â€“5; SETUP 5; TOOLS 
 | **Large meshes** (>500k triangles) exhaust memory on the phone | Decimate prompt, Z-map cell size auto-coarsening, typed-array transfers, cancel |
 | **Z-map vs true solid** for sim accuracy | Z-map for 3-axis (fast, good enough); dexel later for 4th axis |
 | **Browser cannot do Wi-Fi** | Offline export first; Web Serial; Wi-Fi bridge is optional |
-| **Bundle budget** (900,000 B gz JS) | CAM stays lazy; track size per PR; avoid new WASM unless measured |
+| **Bundle budget** (1,150,000 B gz JS) | CAM stays lazy; track size per PR; avoid new WASM unless measured |
 | **Carvera dialect drift** (community firmware 2.3 RC, Air features moving) | Version the post (`posts/carvera-air@1`), keep golden files, link firmware version in header comment |
 | **Licensing mistakes** (copying GPL code) | STUDY-only list in AGENTS.md; PR template checks; no code copied from Makera, Fusion posts or Carvera repos |
 | **Kernel read API grows into a rewrite** | Additive only; if not, stop and ask (rewrite-scope rule) |

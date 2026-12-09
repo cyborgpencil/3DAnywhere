@@ -26,7 +26,7 @@ These frames are the **approved design**: the guesses Q1 to Q32 in `DESIGN.md` Â
 | `solid-16-circular-pattern` | **Built (2026-12-08):** Circular pattern card (`Objects`, `Axis: X \| Y \| Z \| Axis node`, `Count`, `Angle`, `Join \| New bodies`). |
 | `solid-17-mirror-body` | **Built (2026-12-08):** Mirror body card (`Objects`, `Plane: XY \| XZ \| YZ \| Plane node`, `Join \| New body`). |
 | `solid-18-hole-reference` | **Built (2026-12-08):** Hole card with `Reference` pick (`edge`, `node`, `object`, or Outliner item), live `Offset` / `Offset X/Y`, highlighted reference + dashed orange offset line, and `OFFS` right slider. |
-| `solid-19-split-reopen-edit` | **Planned (`not built`):** Reopening `Split 1` from Features unlocks both `Body to split` (`Body 1` / `Body 2`) and `Keep` (`Both / A / B` or `Outside / Inside`), previewing the kept piece and dimmed dropped side. |
+| `solid-19-split-reopen-edit` | **Built (2026-12-09):** Reopening `Split 1` from Features unlocks both `Body to split` (`Body 1` / `Body 2`) and `Keep` (`Both / A / B` or `Outside / Inside`), previewing the kept piece and dimmed dropped side. |
 
 Frames `solid-13`..`solid-18` live beside `solid_tools_b3b_v2.py`; `solid-19` lives in `solid_tools_v2.py`. **Chamfer**, **Shell**, **Draft**, **Sweep**, **Loft**, **Circular pattern**, **Mirror body**, and **Hole Reference** are all built.
 
