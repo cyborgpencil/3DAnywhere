@@ -486,17 +486,24 @@ export {
 export { canonicalizeEdgeRef, edgeRefKey } from './document/edgeRefs';
 export { isZeroVec3Deg, rotateVec3EulerDeg, transformPointEulerDeg } from './math/vec3Euler';
 export type {
+  CamFixturePresetId,
+  CamMaterialCategory,
+  CamMaterialRecord,
   CamOperation,
   CamOperationKind,
   CamPostFlavor,
   CamProjectData,
+  CamSetupRecord,
   CamStockBox,
   CamStockMesh,
   CamStockSetup,
   CamTool,
+  CamToolHolder,
   CamToolKind,
+  CamToolMaterialFeeds,
   CamToolpathSegment,
   CamToolpathSegmentKind,
+  CamWcsCode,
   CamWcsOrigin,
 } from './document/camTypes';
 export {

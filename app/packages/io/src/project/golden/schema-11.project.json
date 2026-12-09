@@ -1,0 +1,145 @@
+{
+  "format": "3da",
+  "schemaVersion": 11,
+  "appVersion": "0.11.0",
+  "savedAt": 1765270000000,
+  "document": {
+    "schemaVersion": 11,
+    "id": "golden-doc-11",
+    "name": "Golden Schema 11",
+    "units": { "displayUnit": "mm", "precision": 0.01 },
+    "rootAssemblyId": "asm",
+    "activeComponentId": "cmp",
+    "activeSketchId": null,
+    "nodes": {
+      "asm": {
+        "id": "asm",
+        "name": "Assembly 1",
+        "parentId": null,
+        "visible": true,
+        "locked": false,
+        "kind": "assembly",
+        "childIds": ["cmp"]
+      },
+      "cmp": {
+        "id": "cmp",
+        "name": "Component 1",
+        "parentId": "asm",
+        "visible": true,
+        "locked": false,
+        "kind": "component",
+        "childIds": ["pl-xy"],
+        "features": [],
+        "rollback": { "mode": "end" }
+      },
+      "pl-xy": {
+        "id": "pl-xy",
+        "name": "XY Plane",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": true,
+        "kind": "plane",
+        "originMm": { "x": 0, "y": 0, "z": 0 },
+        "normal": { "x": 0, "y": 0, "z": 1 },
+        "xAxis": { "x": 1, "y": 0, "z": 0 },
+        "source": { "kind": "base", "plane": "XY" }
+      }
+    },
+    "cam": {
+      "machineProfileId": "carvera-air",
+      "activeSetupId": "setup-top",
+      "setup": {
+        "mode": "bbox-margin",
+        "marginXyMm": 3,
+        "marginZTopMm": 1,
+        "marginZBottomMm": 0,
+        "wcsOrigin": "stock-top-front-left",
+        "wcsCode": "G54",
+        "machine": "carvera-air",
+        "safeZMm": 5
+      },
+      "setups": [
+        {
+          "id": "setup-top",
+          "name": "Top Side (G54)",
+          "materialId": "mat-hardwood",
+          "fixturePreset": "smw-and-vise",
+          "flipped": false,
+          "operationIds": ["op-contour-1"],
+          "setup": {
+            "mode": "bbox-margin",
+            "marginXyMm": 3,
+            "marginZTopMm": 1,
+            "marginZBottomMm": 0,
+            "wcsOrigin": "stock-top-front-left",
+            "wcsCode": "G54",
+            "machine": "carvera-air",
+            "safeZMm": 5
+          }
+        },
+        {
+          "id": "setup-flip",
+          "name": "Back Flip (G59.1)",
+          "materialId": "mat-hardwood",
+          "fixturePreset": "hobby-mod-vise",
+          "flipped": true,
+          "flipAxis": "x",
+          "operationIds": [],
+          "setup": {
+            "mode": "bbox-margin",
+            "marginXyMm": 3,
+            "marginZTopMm": 1,
+            "marginZBottomMm": 0,
+            "wcsOrigin": "stock-bottom-center",
+            "wcsCode": "G59.1",
+            "machine": "carvera-air",
+            "safeZMm": 5
+          }
+        }
+      ],
+      "materials": [
+        {
+          "id": "mat-hardwood",
+          "name": "Hardwood / Maple",
+          "category": "wood",
+          "hardnessClass": "medium"
+        }
+      ],
+      "tools": [
+        {
+          "id": "tool-oflute-3175",
+          "name": "1/8 in O-Flute",
+          "kind": "flat",
+          "toolNumber": 1,
+          "diameterMm": 3.175,
+          "fluteLengthMm": 12,
+          "flutes": 1,
+          "spindleRpm": 10000,
+          "feedMmMin": 700,
+          "plungeMmMin": 250,
+          "holder": {
+            "type": "makera-collet",
+            "colletMm": 3.175,
+            "gaugeLengthMm": 25.5
+          }
+        }
+      ],
+      "operations": [
+        {
+          "id": "op-contour-1",
+          "name": "2D Profile Contour",
+          "suppressed": false,
+          "kind": "contour-2d",
+          "toolId": "tool-oflute-3175",
+          "targetBodyIds": [],
+          "stepoverMm": 1.2,
+          "stepdownMm": 1.0,
+          "stockToLeaveMm": 0,
+          "climb": true,
+          "rampLeadIn": true,
+          "setupId": "setup-top"
+        }
+      ]
+    }
+  }
+}

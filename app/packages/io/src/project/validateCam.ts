@@ -1,17 +1,49 @@
-import type { CamOperation, CamStockSetup, CamTool } from '@3da/core';
+import type { CamMaterialRecord, CamOperation, CamStockSetup, CamTool } from '@3da/core';
 import { ImportSafetyError } from '../safety/caps';
 
-const POST_SET = new Set(['carvera-air', 'grbl', 'linuxcnc']);
-const TOOL_KINDS = new Set(['flat', 'ball', 'vbit', 'drill']);
-const WCS_ORIGINS = new Set(['stock-top-center', 'stock-top-front-left', 'part-origin']);
-const WCS_CODES = new Set(['G54', 'G55', 'G56']);
+const POST_SET = new Set(['carvera-air', 'grbl', 'smoothie', 'linuxcnc']);
+const TOOL_KINDS = new Set([
+  'flat',
+  'ball',
+  'bull',
+  'vbit',
+  'engrave',
+  'drill',
+  'chamfer',
+  'tapered',
+  'thread',
+]);
+const WCS_ORIGINS = new Set([
+  'stock-top-center',
+  'stock-top-front-left',
+  'stock-top-front-right',
+  'stock-top-back-left',
+  'stock-top-back-right',
+  'stock-bottom-center',
+  'stock-bottom-front-left',
+  'stock-bottom-front-right',
+  'stock-bottom-back-left',
+  'stock-bottom-back-right',
+  'part-origin',
+  'smw-anchor-1',
+  'smw-anchor-2',
+]);
+const WCS_CODES = new Set(['G54', 'G55', 'G56', 'G57', 'G58', 'G59', 'G59.1', 'G59.2', 'G59.3']);
 const OP_KINDS = new Set([
   'parallel-finishing',
   'waterline-finishing',
   'pocket-roughing',
   'drilling',
   'contour-3d',
+  'facing',
+  'contour-2d',
+  'pocket-2d',
+  'engrave',
+  'v-carve',
+  'custom-gcode',
 ]);
+const MATERIAL_CATS = new Set(['wood', 'plastic', 'aluminum', 'steel']);
+const FIXTURE_PRESETS = new Set(['none', 'smw-plate', 'hobby-mod-vise', 'smw-and-vise']);
 
 function fail(message: string): never {
   throw new ImportSafetyError('corrupt', message);
@@ -56,6 +88,12 @@ function validateTool(raw: unknown): void {
   posNum(t.spindleRpm, 'spindleRpm');
   posNum(t.feedMmMin, 'feedMmMin');
   posNum(t.plungeMmMin, 'plungeMmMin');
+  if (t.holder !== undefined) {
+    const holder = t.holder as Record<string, unknown> | null;
+    if (!holder || typeof holder !== 'object') fail('Invalid CAM tool holder.');
+    if (holder.gaugeLengthMm !== undefined) nonNegNum(holder.gaugeLengthMm, 'gaugeLengthMm');
+    if (holder.colletMm !== undefined) posNum(holder.colletMm, 'colletMm');
+  }
 }
 
 function validateOperation(raw: unknown): void {
@@ -70,14 +108,64 @@ function validateOperation(raw: unknown): void {
   nonNegNum(op.stockToLeaveMm, 'stockToLeaveMm');
 }
 
-/** Validates optional `ProjectDocument.cam` payload in schema 8 archives. */
+function validateSetupRecord(raw: unknown): void {
+  if (!raw || typeof raw !== 'object') fail('CAM setup record must be an object.');
+  const rec = raw as Record<string, unknown>;
+  if (typeof rec.id !== 'string' || !rec.id) fail('CAM setup record is missing id.');
+  if (typeof rec.name !== 'string' || !rec.name) fail('CAM setup record is missing name.');
+  validateSetup(rec.setup);
+  if (!Array.isArray(rec.operationIds)) fail('CAM setup record operationIds must be an array.');
+  if (
+    rec.fixturePreset !== undefined &&
+    (typeof rec.fixturePreset !== 'string' || !FIXTURE_PRESETS.has(rec.fixturePreset))
+  ) {
+    fail('Invalid CAM fixture preset.');
+  }
+  if (rec.flipAxis !== undefined && rec.flipAxis !== 'x' && rec.flipAxis !== 'y') {
+    fail('Invalid CAM flip axis.');
+  }
+}
+
+function validateMaterialRecord(raw: unknown): void {
+  if (!raw || typeof raw !== 'object') fail('CAM material must be an object.');
+  const mat = raw as Partial<CamMaterialRecord>;
+  if (typeof mat.id !== 'string' || !mat.id) fail('CAM material is missing id.');
+  if (typeof mat.name !== 'string' || !mat.name) fail('CAM material is missing name.');
+  if (!MATERIAL_CATS.has(String(mat.category))) fail('Invalid CAM material category.');
+  if (typeof mat.hardnessClass !== 'string' || !mat.hardnessClass) {
+    fail('CAM material is missing hardnessClass.');
+  }
+}
+
+/** Validates optional `ProjectDocument.cam` payload in schema 8+ archives. */
 export function validateCamProjectData(cam: unknown): void {
   if (cam === undefined) return;
   if (!cam || typeof cam !== 'object') fail('CAM section must be an object.');
-  const data = cam as { setup?: unknown; tools?: unknown; operations?: unknown };
+  const data = cam as {
+    setup?: unknown;
+    tools?: unknown;
+    operations?: unknown;
+    setups?: unknown;
+    materials?: unknown;
+    machineProfileId?: unknown;
+  };
   validateSetup(data.setup);
   if (!Array.isArray(data.tools)) fail('CAM tools must be an array.');
   for (const tool of data.tools) validateTool(tool);
   if (!Array.isArray(data.operations)) fail('CAM operations must be an array.');
   for (const op of data.operations) validateOperation(op);
+  if (data.setups !== undefined) {
+    if (!Array.isArray(data.setups)) fail('CAM setups must be an array.');
+    for (const s of data.setups) validateSetupRecord(s);
+  }
+  if (data.materials !== undefined) {
+    if (!Array.isArray(data.materials)) fail('CAM materials must be an array.');
+    for (const m of data.materials) validateMaterialRecord(m);
+  }
+  if (
+    data.machineProfileId !== undefined &&
+    (typeof data.machineProfileId !== 'string' || !POST_SET.has(data.machineProfileId))
+  ) {
+    fail('Invalid CAM machineProfileId.');
+  }
 }

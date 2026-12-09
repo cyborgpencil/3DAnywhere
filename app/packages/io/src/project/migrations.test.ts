@@ -10,7 +10,7 @@ import {
 } from './archive';
 
 /** One golden `.3da` per schema version (`ARCHITECTURE.md` §14, `TESTING.md`). */
-function goldenArchive(version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10): Uint8Array {
+function goldenArchive(version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11): Uint8Array {
   const url = new URL(`./golden/schema-${String(version)}.project.json`, import.meta.url);
   return zipSync({ 'project.json': strToU8(readFileSync(url, 'utf8')) });
 }
@@ -201,6 +201,39 @@ describe('project file schema versions (golden per version)', () => {
         unpackProjectArchive(zipSync({ 'project.json': strToU8(JSON.stringify(manifest)) })),
       ).toThrow(/invalid bridge feature/i);
     }
+  });
+
+  it('opens the schema 11 golden file with CAM v1 multi-setup, materials, holders, and refuses invalid setups', () => {
+    const opened = unpackProjectArchive(goldenArchive(11));
+    expect(opened.schemaVersion).toBe(11);
+    expect(opened.document.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(opened.document.cam?.setups).toHaveLength(2);
+    expect(opened.document.cam?.setups?.[1]?.setup.wcsCode).toBe('G59.1');
+    expect(opened.document.cam?.tools[0]?.holder?.gaugeLengthMm).toBe(25.5);
+    expect(opened.document.cam?.operations[0]?.kind).toBe('contour-2d');
+
+    const badDoc = {
+      ...createDocument({ name: 'Bad CAM v11' }),
+      cam: {
+        setup: {
+          mode: 'bbox-margin',
+          marginXyMm: 2,
+          marginZTopMm: 1,
+          marginZBottomMm: 0,
+          wcsOrigin: 'stock-top-center',
+          wcsCode: 'G54',
+          machine: 'carvera-air',
+          safeZMm: 5,
+        },
+        tools: [],
+        operations: [],
+        materials: [{ id: 'm1', name: 'Bad', category: 'plutonium', hardnessClass: 'high' }],
+      },
+    };
+    const manifest = { format: '3da', schemaVersion: 11, document: badDoc };
+    expect(() =>
+      unpackProjectArchive(zipSync({ 'project.json': strToU8(JSON.stringify(manifest)) })),
+    ).toThrow(/Invalid CAM material category/);
   });
 
   it('refuses a file from a newer schema and an invalid one', () => {

@@ -62,6 +62,30 @@ export {
   type DrillingDraft,
 } from '../../../features/cam-mode/src/CamDrillingPanel';
 export { CamSimulationPanel } from '../../../features/cam-mode/src/CamSimulationPanel';
+export {
+  CAM_IR_MOVE,
+  CamToolpathIrBuilder,
+  collectIrTransferables,
+  linearizeArcPoints,
+  segmentsToToolpathIr,
+  toolpathIrToSegments,
+  type CamIrMoveKind,
+  type CamToolpathIR,
+  type CamToolpathIrMeta,
+} from '../../../features/cam-mode/src/toolpathIr';
+export {
+  createDefaultTsCamEngine,
+  type CamComputeEngine,
+  type CamEngineHooks,
+} from '../../../features/cam-mode/src/computeEngine';
+export {
+  appendLinkedTransition,
+  classifyLinkMove,
+  validateRapidClearance,
+  type CamLinkConfig,
+  type CamLinkTier,
+  type CamRapidSafetyIssue,
+} from '../../../features/cam-mode/src/camLinking';
 
 /** Creates a dedicated CAM compute worker backed by `@3da/compute`. */
 export function createCamComputeWorker(): ComputeWorkerLike {

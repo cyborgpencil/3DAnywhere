@@ -12,7 +12,8 @@ type Migration = (document: ProjectDocument) => ProjectDocument;
  * schema 7 adds `Shell`, `Draft`, `Sweep`, `Loft`, `CircularPattern`, `MirrorBody`, and `DirectEdit` features;
  * schema 8 adds optional `ProjectDocument.cam` (stock/WCS setup, tool library, CAM operations);
  * schema 9 adds optional `ProjectDocument.bodyStyles`;
- * schema 10 adds `BridgeFeature`.
+ * schema 10 adds `BridgeFeature`;
+ * schema 11 adds additive CAM v1 multi-setup, materials, holders, 9 WCS, and 2.5D operation types.
  */
 const MIGRATIONS: Readonly<Record<number, Migration>> = {
   1: (document) => ({ ...document, schemaVersion: 2 }),
@@ -24,6 +25,7 @@ const MIGRATIONS: Readonly<Record<number, Migration>> = {
   7: (document) => ({ ...document, schemaVersion: 8 }),
   8: (document) => ({ ...document, schemaVersion: 9 }),
   9: (document) => ({ ...document, schemaVersion: 10 }),
+  10: (document) => ({ ...document, schemaVersion: 11 }),
 };
 
 /** True when a stored or opened document is older than this app's schema. */

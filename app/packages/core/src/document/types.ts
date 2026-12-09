@@ -13,9 +13,10 @@ import type { MachineExportSettings } from './machineTypes';
  * `CircularPatternFeature`, `MirrorBodyFeature`, and `DirectEditFeature`;
  * Schema 8 (2026-12-08) adds `ProjectDocument.cam` (CAM stock/WCS setup, tools, operations);
  * Schema 9 adds `ProjectDocument.bodyStyles`;
- * Schema 10 adds `BridgeFeature`.
+ * Schema 10 adds `BridgeFeature`;
+ * Schema 11 adds additive CAM v1 multi-setup, materials, holders, 9 WCS, and 2.5D operation types.
  */
-export const CURRENT_SCHEMA_VERSION = 10;
+export const CURRENT_SCHEMA_VERSION = 11;
 
 export const MATERIAL_PRESET_IDS = [
   'steel',

@@ -1,9 +1,29 @@
 import type { NodeId } from './ids';
 import type { Vec3Mm } from './types';
 
-export type CamPostFlavor = 'carvera-air' | 'grbl' | 'linuxcnc';
+export type CamPostFlavor = 'carvera-air' | 'grbl' | 'smoothie' | 'linuxcnc';
 
-export type CamToolKind = 'flat' | 'ball' | 'vbit' | 'drill';
+export type CamToolKind =
+  'flat' | 'ball' | 'bull' | 'vbit' | 'engrave' | 'drill' | 'chamfer' | 'tapered' | 'thread';
+
+export type CamToolHolder = {
+  readonly type?: string | undefined;
+  readonly colletMm?: number | undefined;
+  readonly collarMm?: number | undefined;
+  readonly diameterMm?: number | undefined;
+  readonly lengthMm?: number | undefined;
+  readonly gaugeLengthMm?: number | undefined;
+};
+
+export type CamToolMaterialFeeds = {
+  readonly rpm: number;
+  readonly feedXyMmMin: number;
+  readonly plungeMmMin: number;
+  readonly rampMmMin?: number | undefined;
+  readonly stepdownMm: number;
+  readonly stepoverMm: number;
+  readonly finishLeaveMm?: number | undefined;
+};
 
 export type CamTool = {
   readonly id: NodeId;
@@ -17,9 +37,38 @@ export type CamTool = {
   readonly spindleRpm: number;
   readonly feedMmMin: number;
   readonly plungeMmMin: number;
+  readonly cornerRadiusMm?: number | undefined;
+  readonly overallLengthMm?: number | undefined;
+  readonly stickOutMm?: number | undefined;
+  readonly shankDiameterMm?: number | undefined;
+  readonly tipDiameterMm?: number | undefined;
+  readonly material?: string | undefined;
+  readonly holder?: CamToolHolder | undefined;
+  readonly coolant?: string | undefined;
+  readonly tloMm?: number | undefined;
+  readonly group?: string | undefined;
+  readonly perMaterial?: Readonly<Record<string, CamToolMaterialFeeds>> | undefined;
+  readonly notes?: string | undefined;
+  readonly source?: string | undefined;
 };
 
-export type CamWcsOrigin = 'stock-top-center' | 'stock-top-front-left' | 'part-origin';
+export type CamWcsCode =
+  'G54' | 'G55' | 'G56' | 'G57' | 'G58' | 'G59' | 'G59.1' | 'G59.2' | 'G59.3';
+
+export type CamWcsOrigin =
+  | 'stock-top-center'
+  | 'stock-top-front-left'
+  | 'stock-top-front-right'
+  | 'stock-top-back-left'
+  | 'stock-top-back-right'
+  | 'stock-bottom-center'
+  | 'stock-bottom-front-left'
+  | 'stock-bottom-front-right'
+  | 'stock-bottom-back-left'
+  | 'stock-bottom-back-right'
+  | 'part-origin'
+  | 'smw-anchor-1'
+  | 'smw-anchor-2';
 
 export type CamStockSetup = {
   readonly mode: 'bbox-margin' | 'fixed';
@@ -28,13 +77,23 @@ export type CamStockSetup = {
   readonly marginZBottomMm: number;
   readonly fixedSizeMm?: Vec3Mm | undefined;
   readonly wcsOrigin: CamWcsOrigin;
-  readonly wcsCode: 'G54' | 'G55' | 'G56';
+  readonly wcsCode: CamWcsCode;
   readonly machine: CamPostFlavor;
   readonly safeZMm: number;
 };
 
 export type CamOperationKind =
-  'parallel-finishing' | 'waterline-finishing' | 'pocket-roughing' | 'drilling' | 'contour-3d';
+  | 'parallel-finishing'
+  | 'waterline-finishing'
+  | 'pocket-roughing'
+  | 'drilling'
+  | 'contour-3d'
+  | 'facing'
+  | 'contour-2d'
+  | 'pocket-2d'
+  | 'engrave'
+  | 'v-carve'
+  | 'custom-gcode';
 
 export type CamOperation = {
   readonly id: NodeId;
@@ -51,6 +110,32 @@ export type CamOperation = {
   readonly angleDeg?: number | undefined;
   readonly drillDepthMm?: number | undefined;
   readonly peckDepthMm?: number | undefined;
+  readonly setupId?: NodeId | undefined;
+  readonly customGcode?: string | undefined;
+};
+
+export type CamMaterialCategory = 'wood' | 'plastic' | 'aluminum' | 'steel';
+
+export type CamMaterialRecord = {
+  readonly id: string;
+  readonly name: string;
+  readonly category: CamMaterialCategory;
+  readonly hardnessClass: string;
+  readonly warning?: string | undefined;
+  readonly colorHex?: string | undefined;
+};
+
+export type CamFixturePresetId = 'none' | 'smw-plate' | 'hobby-mod-vise' | 'smw-and-vise';
+
+export type CamSetupRecord = {
+  readonly id: NodeId;
+  readonly name: string;
+  readonly setup: CamStockSetup;
+  readonly materialId?: string | undefined;
+  readonly fixturePreset?: CamFixturePresetId | undefined;
+  readonly flipped?: boolean | undefined;
+  readonly flipAxis?: 'x' | 'y' | undefined;
+  readonly operationIds: readonly NodeId[];
 };
 
 export type CamStockBox = {
@@ -76,4 +161,8 @@ export type CamProjectData = {
   readonly setup: CamStockSetup;
   readonly tools: readonly CamTool[];
   readonly operations: readonly CamOperation[];
+  readonly setups?: readonly CamSetupRecord[] | undefined;
+  readonly activeSetupId?: NodeId | undefined;
+  readonly materials?: readonly CamMaterialRecord[] | undefined;
+  readonly machineProfileId?: CamPostFlavor | undefined;
 };

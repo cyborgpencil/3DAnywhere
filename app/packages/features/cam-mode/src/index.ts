@@ -61,3 +61,27 @@ export { CamFinishingPanel, type FinishingDraft } from './CamFinishingPanel';
 export { CamRoughingPanel, type RoughingDraft } from './CamRoughingPanel';
 export { CamDrillingPanel, type DrillingDraft } from './CamDrillingPanel';
 export { CamSimulationPanel } from './CamSimulationPanel';
+export {
+  CAM_IR_MOVE,
+  CamToolpathIrBuilder,
+  collectIrTransferables,
+  linearizeArcPoints,
+  segmentsToToolpathIr,
+  toolpathIrToSegments,
+  type CamIrMoveKind,
+  type CamToolpathIR,
+  type CamToolpathIrMeta,
+} from './toolpathIr';
+export {
+  createDefaultTsCamEngine,
+  type CamComputeEngine,
+  type CamEngineHooks,
+} from './computeEngine';
+export {
+  appendLinkedTransition,
+  classifyLinkMove,
+  validateRapidClearance,
+  type CamLinkConfig,
+  type CamLinkTier,
+  type CamRapidSafetyIssue,
+} from './camLinking';

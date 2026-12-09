@@ -5,7 +5,8 @@ export type FeatureFlagKey =
   | 'materialsMode'
   | 'bridgeTool'
   | 'retainedIndexedRenderer'
-  | 'displaySceneCursor';
+  | 'displaySceneCursor'
+  | 'camV1';
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
   partSketchInputs: true,
@@ -14,6 +15,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   bridgeTool: true,
   retainedIndexedRenderer: true,
   displaySceneCursor: false,
+  camV1: false,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();
