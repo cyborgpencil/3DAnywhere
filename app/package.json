@@ -30,6 +30,7 @@
     "perf:frame": "playwright test --config playwright.perf.config.ts",
     "perf": "npm run perf:fixtures && npm run perf:frame",
     "frame-check": "node e2e/frame-check/cli.ts",
+    "frame-to-component": "node tools/frame-to-component.ts",
     "gate": "node tools/gate.ts",
     "new-feature": "node tools/new-feature.ts",
     "new-tool": "node tools/new-tool.ts",
