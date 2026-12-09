@@ -5,7 +5,7 @@ import math, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'mockup-kit'))
 from sketch_tools_kit import *  # noqa: F401,F403
-from desktop_kit import part_svg, proj, box, OBLIQUE, TRIAD  # noqa: F401
+from desktop_kit import part_svg, proj, box, OBLIQUE, TRIAD, LIT_BG, left_rail_live, right_rail_live, right_slider  # noqa: F401
 
 TQ, OR, TXT = '#2ec4c6', '#ff8a3d', '#e9ecef'
 OFF = ('Revolve', 'Fillet', 'Chamfer', 'Hole', 'Shell', 'Boolean', 'Pattern')
@@ -146,3 +146,70 @@ f3 = page2(scene(-50, 14, ghosts=()), hinge_axis, chip(730, 215, f'Hinge 1 · <b
            note(140, 300, 2, 'With no keys the pose is just saved with the document (guess). The Motion panel collapses to this strip; Space still plays.', 240),
            note(140, 410, 3, 'The Features list is untouched: joints and keys are not rebuild steps (guess; ARCHITECTURE.md decides where they are stored).', 240))
 write(HERE, 'motion-03-pose-and-keys', f3)
+
+# 04 C04 Display-Scene & Time-Cursor foundation (Motion Mode C22-C25 stays not built) ---------------------------------
+S4, C4 = 3.2, (660, 320)
+
+
+def p4(p):
+    x, y, _ = proj(p, OBLIQUE, S4, C4)
+    return x, y
+
+
+def line4(a, b, st):
+    (x0, y0), (x1, y1) = p4(a), p4(b)
+    return f'<path d="M{x0:.1f} {y0:.1f}L{x1:.1f} {y1:.1f}" {st}/>'
+
+
+scene4 = (
+    part_svg('lit', cam=OBLIQUE, s=S4, c=C4, solids=[BASE, shift(box(-8, -16, 12, 8, 2, 22), (8, 0, 0)), rot_x(ARM, -32, PIV)], grid=True)
+    + part_svg('lit', cam=OBLIQUE, s=S4, c=C4, solids=[rot_x(ARM, 0, PIV)], ghost=True, grid=False)
+)
+arc4_pts = ' '.join(f'{p4(p)[0]:.1f},{p4(p)[1]:.1f}' for p in arc_pts(0, -32, rad=46))
+ov4 = svg(
+    line4((-50, PIV[1], PIV[2]), (50, PIV[1], PIV[2]), f'stroke="{OR}" stroke-width="2.2" stroke-dasharray="7 4"'),
+    f'<polyline points="{arc4_pts}" stroke="{OR}" stroke-width="2.4"/>',
+    f'<circle cx="{p4(PIV)[0]:.1f}" cy="{p4(PIV)[1]:.1f}" r="5.5" fill="#1b1e21" stroke="{OR}" stroke-width="2.2"/>',
+)
+c04_card = (
+    '<div class="panel" style="left:84px;top:62px;width:274px;padding:10px 12px">'
+    '<div class="ph">DisplayScene &middot; C04<span>flag: displaySceneCursor</span></div>'
+    '<div style="font-size:11.5px;color:var(--dim);line-height:1.45">'
+    '<div><b style="color:var(--tq)">Body 1</b> &middot; <code style="color:var(--txt)">meshRef #1</code> &middot; <code style="color:var(--txt)">visible=true</code></div>'
+    '<div><b style="color:var(--tq)">Body 2</b> &middot; <code style="color:var(--txt)">Float32Array(16) mat4</code></div>'
+    '<div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#14171a;border:1px solid var(--line);color:#d9dde1">'
+    'Scrubbing mutates <code style="color:var(--tq)">mat4</code> in place:<br>'
+    '<b>0</b> geometry rebuilds &middot; <b>0</b> React renders'
+    '</div></div></div>'
+)
+c04_bar = (
+    '<div class="panel" style="left:170px;bottom:62px;width:760px;padding:9px 14px;display:flex;align-items:center;gap:12px">'
+    '<b style="font-size:12px;color:var(--txt);white-space:nowrap">TimeCursorStore</b>'
+    f'<div class="btn" style="width:30px;height:26px;display:inline-flex"><svg viewBox="0 0 24 24" style="width:16px;height:16px">{I["play"]}</svg></div>'
+    f'<div class="btn" style="width:30px;height:26px;display:inline-flex"><svg viewBox="0 0 24 24" style="width:16px;height:16px">{I["loop"]}</svg></div>'
+    '<div style="flex:1;height:6px;border-radius:3px;background:var(--bg);position:relative;border:1px solid var(--line)">'
+    f'<div style="width:32%;height:100%;background:{TQ};border-radius:3px"></div>'
+    f'<div style="position:absolute;left:32%;top:-5px;margin-left:-7px;width:14px;height:14px;border-radius:7px;background:{OR};border:2px solid #14171a"></div>'
+    '</div>'
+    '<span style="font-size:11.5px;white-space:nowrap"><b>1.60 s</b> / 5.00 s &middot; 1&times;</span>'
+    '<span style="font-size:10.5px;padding:2px 7px;border-radius:999px;background:#2ec4c61a;border:1px solid #2ec4c666;color:#7ee8ea;white-space:nowrap">0 undo &middot; 0 autosave</span>'
+    '</div>'
+)
+f4 = page2(
+    scene4,
+    ov4,
+    chip(740, 225, f'<b style="color:{OR}">mat4 transform</b> &middot; in-place (-32.0&deg;)'),
+    c04_card,
+    c04_bar,
+    pill('Part 1 &middot; <b>C04 DisplayScene &amp; TimeCursor</b> &middot; scrubbing (0 rebuilds)'),
+    left_rail_live('part', on=''),
+    right_rail_live('part', on='Select'),
+    right_slider('SNAP', 42, 'var(--or)'),
+    cube_block(OBLIQUE, 'Persp'),
+    TRIAD,
+    tabs(),
+    note(84, 244, 1, 'C04 foundation only (DisplayScene + TimeCursorStore). Motion Mode (C22&ndash;C25) stays not built.', 274),
+    note(740, 340, 2, 'Dashed mesh = rest pose (t = 0.0 s). Dirty-flag loop ticks continuously only while playing.', 260),
+    bg=LIT_BG,
+)
+write(HERE, 'motion-04-display-scene-cursor', f4)

@@ -622,6 +622,45 @@ f12 = pg(grid(S12, C12), part_svg('lit', OBLIQUE, S12, C12, solids=BRACKET, grid
                  note(900, 325, 3, 'Guess (Q34): One ✓ OK records one <b>Shell N</b> timeline row; oversized thickness keeps the last good solid with a warning.', 255)))
 FRAMES['solid-12-shell-panel'] = f12
 
+# ================= 19: Split body reopened for editing (Body and Keep unlocked) =================
+S19, C19 = 4.2, (720, 420)
+O19 = (-40, -25, 0)
+split_a_cells = {c_ for c_ in bracket_cells if c_[0] < 5}
+split_b_cells = {c_ for c_ in bracket_cells if c_[0] >= 5}
+split_reopen_body = (
+    '<div class="blk" style="display:flex;justify-content:space-between;align-items:center">'
+    '<span>Body to split</span><span style="color:#2ec4c6;font-size:10.5px;font-weight:700">Unlocked</span></div>'
+    '<div>'
+    '<span class="pk" style="border-color:#2ec4c6;box-shadow:0 0 0 1px #2ec4c644"><i style="background:#2ec4c6"></i>Body 1</span>'
+    '<span class="pk" style="color:var(--dim)"><i style="background:#8b939b"></i>Body 2</span>'
+    '</div>'
+    '<div class="blk">Splitting tool</div>'
+    + fseg(['Axis', 'Face', 'Sketch', 'Body'], 'Axis')
+    + '<div class="row">Plane' + seg(['X', 'Y', 'Z'], 'Z') + '</div>'
+    + frow('Offset', '10.00 mm', True)
+    + '<div class="row"><span>Keep</span>' + seg(['Both', 'A', 'B'], 'A') + '</div>'
+    + f'<div class="res">Bodies <b>1 → 1</b> · <b style="color:#2ec4c6">A</b> {len(split_a_cells)*1000:,} mm³<br>Side B dropped on re-apply; downstream features rebuild.</div>'
+)
+cut_plane_pts = [(10, -30, -4), (10, 30, -4), (10, 30, 50), (10, -30, 50)]
+f19 = pg(
+    grid(S19, C19),
+    vox_svg(split_b_cells, CELL, O19, S19, C19, dim=.25),
+    vox_svg(split_a_cells, CELL, O19, S19, C19, tint=lambda cell: (TQ, .34)),
+    poly3(cut_plane_pts, S19, C19, OR, .12, OR, 1.5, dash='5 4'),
+    label_c(760, 215, '<span style="color:#ff8a3d;font-weight:700">Z (YZ)</span> + 10.00 mm', OR),
+    panel('Split 1 · editing', 'Body & Keep unlocked', split_reopen_body, w=276),
+    *shell2(
+        'Bracket · Part · <b>Editing Split 1</b> · Body &amp; Keep unlocked',
+        left_rail_live('part', on='Split'),
+        right_rail_live('part', on=''),
+        note(84, 488, 1, 'Reopening Split 1 from Features unlocks both <b>Body to split</b> (pick Body 1 or Body 2) and <b>Keep</b> (Both / A / B or Outside / Inside).', 276),
+        note(890, 175, 2, 'Switching Keep from Both to A drops side B cleanly on OK and rebuilds downstream timeline features with one undo entry.', 260),
+        slider_r=False,
+    ),
+    right_slider('OFFS', 45, 'var(--tq)'),
+)
+FRAMES['solid-19-split-reopen-edit'] = f19
+
 
 def render(names=None, html_only=False):
     items = [(n, FRAMES[n]) for n in names] if names else FRAMES.items()

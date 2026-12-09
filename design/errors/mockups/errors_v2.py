@@ -23,7 +23,7 @@ CSS_ERR = EXTRA_CSS + '''
 .mdd i{border:4px solid transparent;border-top-color:var(--dim);margin-top:4px}
 .pill.warn{border-color:#ff8a3d88;color:#ffd8bd}
 .pill.warn b{color:#ff8a3d}
-.banner{position:absolute;left:356px;top:56px;display:flex;align-items:center;gap:10px;background:#2b2119eb;backdrop-filter:blur(8px);border:1px solid #ff8a3d;border-radius:12px;padding:8px 12px;box-shadow:0 8px 24px #0009;color:var(--txt);font-size:12px;white-space:nowrap}
+.banner{position:absolute;left:348px;top:56px;display:flex;align-items:center;gap:8px;background:#2b2119eb;backdrop-filter:blur(8px);border:1px solid #ff8a3d;border-radius:12px;padding:7px 10px;box-shadow:0 8px 24px #0009;color:var(--txt);font-size:11.5px;white-space:nowrap}
 .banner .btxt{display:flex;flex-direction:column;gap:2px}
 .banner .bsub{font-size:11px;color:#d9c2b2}
 .abtn{padding:6px 11px;border-radius:8px;font-size:11.5px;font-weight:600;border:1px solid var(--line);background:var(--panel2);color:var(--txt);white-space:nowrap}
@@ -37,9 +37,9 @@ CSS_ERR = EXTRA_CSS + '''
 .frow.fail .ft{color:#ff9e5e}
 .frow.fail .fc{color:#e6c4aa}
 .frow.blk{opacity:.6;background:#1b1e2166;border-style:dashed;border-color:var(--line)}
-.badge{font-size:9.5px;padding:1px 6px;border-radius:6px;font-weight:700}
-.badge.fail{background:#ff8a3d24;color:#ff8a3d;border:1px solid #ff8a3d66}
-.badge.blk{background:#3a404666;color:var(--dim);border:1px solid var(--line)}
+.ebadge{font-size:9.5px;padding:1px 6px;border-radius:6px;font-weight:700}
+.ebadge.fail{background:#ff8a3d24;color:#ff8a3d;border:1px solid #ff8a3d66}
+.ebadge.blk{background:#3a404666;color:var(--dim);border:1px solid var(--line)}
 .box{border-radius:10px;padding:9px 11px;font-size:12px;line-height:1.45;margin-top:8px}
 .box.err{background:#2a1717;border:1px solid #e5534b66;color:#f4c7c4}
 .box.warn{background:#2b2119;border:1px solid #ff8a3d66;color:#f5d5bd}
@@ -54,13 +54,6 @@ CSS_ERR = EXTRA_CSS + '''
 '''
 
 
-def rail(on=''):
-    r = left_rail('part', on=on, off=OFF_PART)
-    a = r.index('<div class="mode">')
-    b = r.index('</div></div>', a) + len('</div></div>')
-    return r[:a] + '<div class="mlabel">Mode</div><div class="mdd">Part<i></i></div>' + r[b:]
-
-
 def pg(*parts, bg=LIT_BG):
     return page(*parts, bg=bg).replace('</style>', CSS_ERR + '</style>', 1)
 
@@ -71,9 +64,9 @@ def enote(x, y, n, text, w=None):
 
 def common(on_left='', on_right='Select'):
     return (
-        rail(on_left),
-        right_rail('part', on=on_right, off=('Rotate', 'Scale')),
-        SLIDERS,
+        left_rail_live('part', on=on_left),
+        right_rail_live('part', on=on_right),
+        right_slider('SNAP', 42, 'var(--or)'),
         cube_block(OBLIQUE, 'Persp'),
         TRIAD,
         tabs(),
@@ -89,9 +82,9 @@ features1 = (
     '<div class="ph">Features<span>Part 1 · 1 failed</span></div>'
     '<div class="frow"><div class="ft"><span>▤ Sketch 1</span><span style="color:var(--dim);font-size:11px">ok</span></div></div>'
     '<div class="frow"><div class="ft"><span>▣ Extrude 1</span><span style="color:var(--dim);font-size:11px">ok</span></div></div>'
-    '<div class="frow fail"><div class="ft"><span>⌒ Fillet 1</span><span class="badge fail">⚠ Failed</span></div>'
+    '<div class="frow fail"><div class="ft"><span>⌒ Fillet 1</span><span class="ebadge fail">⚠ Failed</span></div>'
     '<div class="fc">Edge reference lost after Sketch 1 edit</div></div>'
-    '<div class="frow blk"><div class="ft"><span>◉ Hole 1</span><span class="badge blk">Blocked</span></div>'
+    '<div class="frow blk"><div class="ft"><span>◉ Hole 1</span><span class="ebadge blk">Blocked</span></div>'
     '<div class="fc">Skipped · depends on Fillet 1</div></div>'
     '</div>'
 )
@@ -103,6 +96,7 @@ banner1 = (
     '<span class="abtn org">Retry</span>'
     '<span class="abtn">Edit Fillet 1</span>'
     '<span class="abtn">Diagnostics…</span>'
+    '<span class="abtn">Dismiss</span>'
     '</div>'
 )
 f1 = pg(
@@ -127,12 +121,12 @@ modal2 = (
     '<div class="box safe"><b>Your work is safe:</b> the open document, sketches, and latest snapshot (saved 12 s ago) are intact on this device.</div>'
     '<div class="actrow">'
     '<span class="abtn">Dismiss</span>'
+    '<span class="abtn">Diagnostics…</span>'
     '<span class="abtn">Open a snapshot</span>'
     '<span class="abtn">Export .3da</span>'
-    '<span class="abtn pri">Retry engine</span>'
+    '<span class="abtn pri">Retry</span>'
     '</div>'
-    '<div style="margin-top:8px;font-size:11px;color:var(--dim);display:flex;justify-content:space-between">'
-    '<span>No raw error codes on screen (ER3)</span><span style="color:var(--tq)">Open Diagnostics…</span></div>'
+    '<div style="margin-top:8px;font-size:11px;color:var(--dim)">No raw error codes or stack traces on screen (ER3)</div>'
     '</div>'
 )
 f2 = pg(
@@ -142,7 +136,7 @@ f2 = pg(
     '<div class="pill warn">Bracket · <b>3D engine stopped</b> · document safe</div>',
     *common(),
     enote(102, 200, 1, 'Plain-language cause with no stack traces or error codes on the card (ER3), plus clear assurance of what is safe.', 280),
-    enote(895, 200, 2, 'Four recovery actions: <b>Retry engine</b>, <b>Export .3da</b> backup, <b>Open a snapshot</b>, or <b>Dismiss</b>.', 275),
+    enote(895, 200, 2, 'Recovery actions: <b>Retry</b>, <b>Export .3da</b>, <b>Open a snapshot</b>, <b>Diagnostics…</b>, or <b>Dismiss</b>.', 275),
 )
 write(HERE, 'err-02-kernel-crash', f2)
 
@@ -184,8 +178,9 @@ modal4 = (
     '<div class="box safe">Your open project (<b>Bracket</b>) was left unchanged.</div>'
     '<div class="actrow">'
     '<span class="abtn">Close</span>'
-    '<span class="abtn">Try another file…</span>'
-    '<span class="abtn pri">Open a snapshot</span>'
+    '<span class="abtn">Diagnostics…</span>'
+    '<span class="abtn">Open a snapshot</span>'
+    '<span class="abtn pri">Try another file…</span>'
     '</div></div>'
 )
 toast4 = (
@@ -222,12 +217,14 @@ thumb_svg = (
     '</svg>'
 )
 modal5 = (
-    '<div class="panel" style="left:365px;top:118px;width:550px">'
-    '<div class="ph"><span>Diagnostics</span><span style="color:var(--tq)">Local log only · never uploaded</span></div>'
+    '<div class="panel" style="left:365px;top:110px;width:550px">'
+    '<div class="ph"><span>Diagnostics</span><div style="display:flex;align-items:center;gap:8px"><span style="color:var(--tq)">Local log only · never uploaded</span><span class="abtn" style="padding:3px 9px;font-size:11px">Close</span></div></div>'
     '<div class="shotbox">'
     f'<div class="shotthumb">{thumb_svg}</div>'
     '<div style="flex:1;font-size:11.5px;line-height:1.45">'
-    '<div style="color:var(--txt);font-weight:600">Canvas-only screenshot <span style="color:var(--tq)">(On)</span></div>'
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px">'
+    '<span style="color:var(--txt);font-weight:600">Canvas-only screenshot <span style="color:var(--tq)">(On)</span></span>'
+    '<span class="abtn" style="padding:3px 8px;font-size:10.5px">Refresh shot</span></div>'
     '<div style="color:var(--dim)">Captures only the 3D/2D canvas pixels — never rails, menus, project names, or local paths (ER1).</div>'
     '</div></div>'
     '<div class="logbox">'
@@ -238,10 +235,10 @@ modal5 = (
     '<div><span class="ts">[02:41:16]</span> app: kept last good solid; Hole 1 marked blocked</div>'
     '</div>'
     '<div class="actrow">'
-    '<span class="abtn">Close</span>'
-    '<span class="abtn">Download .json</span>'
-    '<span class="abtn">Copy log</span>'
-    '<span class="abtn pri">Share…</span>'
+    '<span class="abtn">Clear</span>'
+    '<span class="abtn">Share…</span>'
+    '<span class="abtn">Download</span>'
+    '<span class="abtn pri">Copy log</span>'
     '</div></div>'
 )
 f5 = pg(

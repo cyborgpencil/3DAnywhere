@@ -64,9 +64,29 @@ EXTRA_CSS = '''
 .shandle{width:42px;height:4px;border-radius:2px;background:#5d656c;align-self:center;margin-bottom:2px}
 '''
 
+EXTRA_CSS_V2 = EXTRA_CSS + '''
+.bdetect{display:flex;align-items:center;gap:7px;padding:5px 8px;border-radius:8px;background:#2ec4c618;border:1px solid #2ec4c688;color:#7ee8ea;font-size:11px;font-weight:700}
+.bdetect i{width:7px;height:7px;border-radius:4px;background:var(--tq);display:inline-block}
+.bcards4{position:absolute;left:348px;right:118px;top:62px;height:420px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.bcard4{background:#262a2ef2;border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;box-shadow:0 8px 22px #0009}
+.bcard4 h4{font-size:12.5px;color:var(--txt);text-align:center;margin:0}
+.bcard4 .sub{font-size:10.5px;color:var(--dim);text-align:center;margin-top:2px}
+.bcard4 .meta{font-size:10.5px;color:var(--dim);text-align:center;line-height:1.35}
+.bwarnmodal{position:absolute;left:616px;top:62px;width:312px;background:#262a2ef5;border:1.5px solid #ff8a3d;border-radius:16px;padding:13px 14px;box-shadow:0 12px 30px #000b;color:var(--txt);display:flex;flex-direction:column;gap:8px}
+.bwarnmodal .whd{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:#ffb47d}
+.bwarnmodal .wcopy{font-size:11.5px;color:var(--dim);line-height:1.4}
+.wact{width:100%;box-sizing:border-box;padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--txt);font-size:12px;font-weight:600;text-align:center}
+.wact.sub{display:flex;justify-content:space-between;align-items:center;color:var(--dim)}
+.wact.foc{background:#2ec4c622;border:2px solid var(--tq);color:#e9ecef;font-weight:700;box-shadow:0 0 0 2px #2ec4c644}
+'''
+
 
 def bpg(*parts):
     return pg(*parts, bg=LIT_BG).replace('</style>', EXTRA_CSS + '</style>', 1)
+
+
+def bpg2(*parts):
+    return pg(*parts, bg=LIT_BG).replace('</style>', EXTRA_CSS_V2 + '</style>', 1)
 
 
 def part_rail_with_bridge(on='Bridge', off=()):
@@ -512,5 +532,289 @@ write(
         TRIAD,
         tabs(active='Part 1'),
         note(350, 96, 1, 'If a node sketch or point is deleted, Bridge 1 shows a ! warning and keeps the last good shape until re-picked (G13).', 270),
+    ),
+)
+
+
+# ------------------------------------------------------------------------------
+# Same-body Bridge & Support mode helpers (bridge-09..12)
+# ------------------------------------------------------------------------------
+def bridge_panel_v2(
+    mode='Two nodes',
+    detect_msg='Same body detected',
+    direction=None,
+    contact_end=None,
+    contact_gap=None,
+    result_join=True,
+    ok_enabled=True,
+    warn_msg='',
+    width_val='10.00',
+    thick_val='6.00',
+):
+    m_two = 'sel' if mode == 'Two nodes' else ''
+    m_sup = 'sel' if mode == 'Support' else ''
+    warn_html = f'<div class="bwarn">{warn_msg}</div>' if warn_msg else ''
+    detect_html = f'<div class="bdetect"><i></i>{detect_msg}</div>' if detect_msg else ''
+    dir_html = (
+        f'<div class="brow"><span>Direction</span><div class="bfield"><span>{direction}</span><span class="sfx">&#9662;</span></div></div>'
+        if direction else ''
+    )
+    end_html = ''
+    if contact_end:
+        opts = ''.join(f'<div class="{"sel" if o == contact_end else ""}">{o}</div>' for o in ('None', 'Taper', 'Foot'))
+        end_html = f'<div class="brow"><span>Contact end</span><div class="bseg" style="flex:1">{opts}</div></div>'
+    gap_html = (
+        f'<div class="brow"><span>Contact gap</span><div class="bfield"><span>{contact_gap}</span><span class="sfx">mm</span></div></div>'
+        if contact_gap else ''
+    )
+    new_cls = 'rcirc' if result_join else 'rcirc on'
+    join_cls = 'rcirc on' if result_join else 'rcirc'
+    ok_cls = 'ok' if ok_enabled else 'ok dis'
+    return (
+        '<div class="bpanel">'
+        '<div class="hd"><i></i>Bridge</div>'
+        + f'<div class="brow"><span>Mode</span><div class="bseg" style="flex:1"><div class="{m_two}">Two nodes</div><div class="{m_sup}">Support</div></div></div>'
+        + detect_html
+        + warn_html
+        + dir_html
+        + '<div class="brow"><span>Profile</span><div class="bseg" style="flex:1"><div class="sel">Rectangle</div><div>Round</div><div>Sketch</div></div></div>'
+        + f'<div class="brow"><span>Width</span><div class="bfield"><span>{width_val}</span><span class="sfx">mm</span></div></div>'
+        + f'<div class="brow"><span>Thickness</span><div class="bfield"><span>{thick_val}</span><span class="sfx">mm</span></div></div>'
+        + ('' if mode == 'Support' else '<div class="brow"><span>Rotate</span><div class="bfield"><span>0.0</span><span class="sfx">deg</span></div></div><div class="brow"><span>Ends</span><div class="bfield ro"><span>Flush</span></div></div>')
+        + end_html
+        + gap_html
+        + '<div class="brow" style="align-items:flex-start"><span style="margin-top:6px">Result</span>'
+        '<div class="bradio" style="flex:1">'
+        f'<label><span class="{new_cls}"></span>New body</label>'
+        f'<label><span class="{join_cls}"></span>Join (auto)</label>'
+        '</div></div>'
+        + f'<div class="dbtns" style="margin-top:4px"><div class="no">&#10007; Cancel</div><div class="{ok_cls}">&#10003; OK</div></div>'
+        '</div>'
+    )
+
+
+# ------------------------------------------------------------------------------
+# bridge-09-same-body
+# ------------------------------------------------------------------------------
+U_BODY = [
+    box(-56, -20, 0, 56, 20, 14),
+    box(-56, -20, 14, -22, 20, 52),
+    box(22, -20, 14, 56, 20, 52),
+]
+u_strut = [box(-22, -5, 31, 22, 5, 37)]
+C_SB = (675, 420)
+S_SB = 3.8
+sn1x, sn1y = pt2d((-22, 0, 34), C_SB, S_SB)
+sn2x, sn2y = pt2d((22, 0, 34), C_SB, S_SB)
+smidx, smidy = (sn1x + sn2x) / 2, (sn1y + sn2y) / 2
+ov9 = (
+    f'<svg style="position:absolute;inset:0" width="{W}" height="{H}">'
+    f'<line x1="{sn1x:.1f}" y1="{sn1y:.1f}" x2="{sn2x:.1f}" y2="{sn2y:.1f}" stroke="#2ec4c6" stroke-width="2.2" stroke-dasharray="6 4"/>'
+    + node_dot(sn1x, sn1y, '1')
+    + node_dot(sn2x, sn2y, '2')
+    + '</svg>'
+)
+write(
+    HERE,
+    'bridge-09-same-body',
+    bpg2(
+        part_svg('lit', cam=CAM_B, s=S_SB, c=C_SB, solids=U_BODY, grid=True),
+        part_svg('lit', cam=CAM_B, s=S_SB, c=C_SB, solids=u_strut, ghost=True, grid=False),
+        ov9,
+        f'<div class="lchip" style="left:{int(smidx)-34}px;top:{int(smidy)-36}px">120.0 mm</div>',
+        bridge_panel_v2(mode='Two nodes', detect_msg='Same body detected', result_join=True, ok_enabled=True),
+        pill('Bracket &middot; <b>Part</b> &middot; Bridge &middot; Same body detected (Join preselected)'),
+        part_rail_with_bridge(on='Bridge'),
+        right_rail_live('part', on=''),
+        right_slider('WIDTH', 38, 'var(--tq)'),
+        outliner_box([
+            orow('Body 1', 'body', sel=True),
+            orow('Sketch 4', 'left wall'),
+            orow('Sketch 5', 'right wall'),
+            orow('Bridge 1 (preview)', 'join'),
+        ]),
+        cube_block(OBLIQUE, 'Persp'),
+        TRIAD,
+        tabs(active='Part 1'),
+        note(84, 488, 1, 'When both nodes belong to Body 1, Bridge auto-detects same-body mode and preselects Join (New body remains available).', 260),
+        note(360, 566, 2, 'Self-union builds one clean solid with flush ends inside the U-slot.', 270),
+    ),
+)
+
+# ------------------------------------------------------------------------------
+# bridge-10-support-mode
+# ------------------------------------------------------------------------------
+C_OVERHANG = [
+    box(-56, -20, 0, 56, 20, 12),
+    box(-56, -20, 12, -24, 20, 58),
+    box(-24, -20, 46, 46, 20, 58),
+]
+sup_col = [box(11, -5, 12, 21, 5, 46)]
+C_SUP = (675, 425)
+S_SUP = 3.8
+sp1x, sp1y = pt2d((16, 0, 46), C_SUP, S_SUP)
+sp2x, sp2y = pt2d((16, 0, 12), C_SUP, S_SUP)
+ov10 = (
+    f'<svg style="position:absolute;inset:0" width="{W}" height="{H}">'
+    f'<line x1="{sp1x:.1f}" y1="{sp1y:.1f}" x2="{sp2x:.1f}" y2="{sp2y:.1f}" stroke="#ff8a3d" stroke-width="2.2" stroke-dasharray="6 4"/>'
+    f'<ellipse cx="{sp2x:.1f}" cy="{sp2y:.1f}" rx="9" ry="5" fill="#2ec4c622" stroke="#2ec4c6" stroke-width="2"/>'
+    + node_dot(sp1x, sp1y, '1')
+    + '</svg>'
+)
+write(
+    HERE,
+    'bridge-10-support-mode',
+    bpg2(
+        part_svg('lit', cam=CAM_B, s=S_SUP, c=C_SUP, solids=C_OVERHANG, grid=True),
+        part_svg('lit', cam=CAM_B, s=S_SUP, c=C_SUP, solids=sup_col, ghost=True, grid=False),
+        ov10,
+        f'<div class="lchip" style="left:{int(sp1x)+16}px;top:{int((sp1y+sp2y)/2)-12}px;border-color:#ff8a3d;color:#ffd166">&minus;Z &middot; 190.0 mm</div>',
+        bridge_panel_v2(
+            mode='Support',
+            detect_msg='Hits Body 1 below',
+            direction='&minus;Z (down)',
+            contact_end='None',
+            contact_gap='0.0 (fused)',
+            result_join=True,
+            ok_enabled=True,
+        ),
+        pill('Bracket &middot; <b>Part</b> &middot; Bridge Support &middot; pick 1 overhang node'),
+        part_rail_with_bridge(on='Bridge'),
+        right_rail_live('part', on=''),
+        right_slider('WIDTH', 38, 'var(--tq)'),
+        outliner_box([
+            orow('Body 1', 'body', sel=True),
+            orow('Sketch 6', 'ledge'),
+            orow('Bridge 1 (support)', 'ray hit'),
+        ]),
+        cube_block(OBLIQUE, 'Persp'),
+        TRIAD,
+        tabs(active='Part 1'),
+        note(84, 514, 1, 'Support mode takes 1 node and casts a kernel ray along Direction (-Z default) to the first face below; no hit disables OK.', 270),
+        note(372, 574, 2, 'Contact point re-evaluates automatically on every rebuild when the ledge or floor moves.', 275),
+    ),
+)
+
+# ------------------------------------------------------------------------------
+# bridge-11-support-options
+# ------------------------------------------------------------------------------
+def support_opt_card(title, sub, meta, kind):
+    svg_body = (
+        '<rect x="16" y="14" width="128" height="22" rx="3" fill="#8b939b" stroke="#22272b" stroke-width="1.3"/>'
+        '<rect x="16" y="182" width="128" height="22" rx="3" fill="#8b939b" stroke="#22272b" stroke-width="1.3"/>'
+    )
+    if kind == 'fused':
+        svg_body += '<rect x="68" y="36" width="24" height="146" fill="#2ec4c644" stroke="#2ec4c6" stroke-width="2"/>'
+    elif kind == 'taper':
+        svg_body += '<polygon points="68,36 92,36 84,182 76,182" fill="#2ec4c644" stroke="#2ec4c6" stroke-width="2"/>'
+    elif kind == 'foot':
+        svg_body += (
+            '<rect x="68" y="36" width="24" height="134" fill="#2ec4c644" stroke="#2ec4c6" stroke-width="2"/>'
+            '<rect x="54" y="170" width="52" height="12" rx="2" fill="#2ec4c666" stroke="#2ec4c6" stroke-width="2"/>'
+        )
+    else:
+        svg_body += (
+            '<rect x="68" y="36" width="24" height="130" fill="#2ec4c644" stroke="#2ec4c6" stroke-width="2"/>'
+            '<line x1="60" y1="166" x2="108" y2="166" stroke="#ff8a3d" stroke-width="1.5"/>'
+            '<line x1="60" y1="182" x2="108" y2="182" stroke="#ff8a3d" stroke-width="1.5"/>'
+            '<text x="112" y="178" fill="#ffd166" font-size="11" font-weight="700" font-family="Inter">0.2</text>'
+        )
+    return (
+        '<div class="bcard4">'
+        f'<div><h4>{title}</h4><div class="sub">{sub}</div></div>'
+        f'<svg width="160" height="218" viewBox="0 0 160 218">{svg_body}</svg>'
+        f'<div class="meta">{meta}</div>'
+        '</div>'
+    )
+
+
+cards4 = (
+    '<div class="bcards4">'
+    + support_opt_card('Fused (gap 0)', 'one solid union', 'Default: joins directly to hit face', 'fused')
+    + support_opt_card('Taper', 'narrower tip', '50% contact tip for easier snap-off', 'taper')
+    + support_opt_card('Foot', 'wider base pad', 'Flared pad spreads contact load', 'foot')
+    + support_opt_card('Breakaway gap', '0.2 mm clearance', 'Separate New body for 3D printing', 'gap')
+    + '</div>'
+)
+write(
+    HERE,
+    'bridge-11-support-options',
+    bpg2(
+        cards4,
+        bridge_panel_v2(
+            mode='Support',
+            detect_msg='Hits Body 1 below',
+            direction='&minus;Z (down)',
+            contact_end='Taper',
+            contact_gap='0.2 (breakaway)',
+            result_join=False,
+            ok_enabled=True,
+        ),
+        pill('Bracket &middot; <b>Part</b> &middot; Bridge Support options &middot; End &amp; Gap'),
+        part_rail_with_bridge(on='Bridge'),
+        right_rail_live('part', on=''),
+        right_slider('WIDTH', 38, 'var(--tq)'),
+        tabs(active='Part 1'),
+        note(348, 500, 1, 'Contact end (None | Taper | Foot) shapes the hit end only. Contact gap &gt; 0 (default 0.2 mm) creates a separate New body.', 390),
+    ),
+)
+
+# ------------------------------------------------------------------------------
+# bridge-12-self-intersect-warning
+# ------------------------------------------------------------------------------
+W_BODY = [
+    box(-66, -20, 0, 66, 20, 12),
+    box(-66, -20, 12, -44, 20, 52),
+    box(-12, -20, 12, 12, 20, 52),
+    box(44, -20, 12, 66, 20, 52),
+]
+C_W = (455, 465)
+S_W = 3.4
+wn1x, wn1y = pt2d((-44, 0, 34), C_W, S_W)
+wn2x, wn2y = pt2d((44, 0, 34), C_W, S_W)
+hx0, hy0 = pt2d((-12, 0, 37), C_W, S_W)
+hx1, hy1 = pt2d((12, 0, 37), C_W, S_W)
+hx2, hy2 = pt2d((12, 0, 31), C_W, S_W)
+hx3, hy3 = pt2d((-12, 0, 31), C_W, S_W)
+ov12 = (
+    f'<svg style="position:absolute;inset:0" width="{W}" height="{H}">'
+    '<defs><pattern id="bhatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
+    '<line x1="0" y1="0" x2="0" y2="7" stroke="#ff8a3d" stroke-width="2"/></pattern></defs>'
+    f'<line x1="{wn1x:.1f}" y1="{wn1y:.1f}" x2="{wn2x:.1f}" y2="{wn2y:.1f}" stroke="#2ec4c6" stroke-width="2.2" stroke-dasharray="6 4"/>'
+    f'<polygon points="{hx0:.1f},{hy0:.1f} {hx1:.1f},{hy1:.1f} {hx2:.1f},{hy2:.1f} {hx3:.1f},{hy3:.1f}" fill="url(#bhatch)" stroke="#ff8a3d" stroke-width="2"/>'
+    + node_dot(wn1x, wn1y, '1')
+    + node_dot(wn2x, wn2y, '2')
+    + '</svg>'
+)
+warn_modal_12 = (
+    '<div class="bwarnmodal">'
+    '<div class="whd"><span>&#9888;</span><span>Bridge passes through Body 1</span></div>'
+    '<div class="wcopy">Straight bridge path crosses 24.0 mm of internal material in the middle wall.</div>'
+    '<div class="wact">Keep (fuse anyway)</div>'
+    '<div class="wact sub"><span>Flip direction</span><span style="font-size:10.5px;color:var(--dim)">Support only</span></div>'
+    '<div class="wact foc">Cancel</div>'
+    '</div>'
+)
+write(
+    HERE,
+    'bridge-12-self-intersect-warning',
+    bpg2(
+        part_svg('lit', cam=CAM_B, s=S_W, c=C_W, solids=W_BODY, grid=True),
+        ov12,
+        warn_modal_12,
+        pill('Bracket &middot; <b>Part</b> &middot; Bridge warning &middot; passes through Body 1'),
+        part_rail_with_bridge(on='Bridge'),
+        right_rail_live('part', on=''),
+        right_slider('SNAP', 42, 'var(--or)'),
+        outliner_box([
+            orow('Body 1', 'body', sel=True),
+            orow('Sketch 4', 'left pocket'),
+            orow('Sketch 7', 'right pocket'),
+        ]),
+        cube_block(OBLIQUE, 'Persp'),
+        TRIAD,
+        tabs(active='Part 1'),
+        note(92, 96, 1, 'Hatched zone marks where a straight bridge intersects Body 1 itself (no automatic re-route in v1).', 270),
+        note(616, 332, 2, 'Cancel is focused safely by default; Keep fuses anyway and Flip direction reverses a Support ray.', 312),
     ),
 )

@@ -18,13 +18,15 @@ CSS_SET = EXTRA_CSS + '''
 .mlabel{font-size:9.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--dim);font-weight:700;margin:2px 0 2px 4px;align-self:flex-start}
 .mdd{width:62px;height:30px;border-radius:9px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 6px 0 8px;box-sizing:border-box;font-size:11.5px;font-weight:700;color:var(--txt);margin-bottom:4px}
 .mdd i{border:4px solid transparent;border-top-color:var(--dim);margin-top:4px}
-.smenu{position:absolute;right:84px;bottom:54px;width:274px;background:#262a2ef2;backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 8px 24px #000a;color:var(--txt);font-size:12px;z-index:20}
-.smenu .hd{font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--dim);padding:5px 8px 3px}
-.smenu .mi{display:flex;align-items:center;justify-content:space-between;padding:4px 8px;border-radius:7px;line-height:1.3}
+.smenu{position:absolute;right:84px;bottom:54px;width:278px;background:#262a2ef2;backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 8px 24px #000a;color:var(--txt);font-size:11.5px;z-index:20}
+.smenu .hd-row{display:flex;align-items:center;justify-content:space-between;padding:2px 8px 2px}
+.smenu .hd{font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--dim);padding:4px 8px 2px}
+.smenu .xbtn{width:20px;height:20px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--dim);display:inline-flex;align-items:center;justify-content:center;font-size:12px;line-height:1}
+.smenu .mi{display:flex;align-items:center;justify-content:space-between;padding:2.5px 8px;border-radius:6px;line-height:1.25}
 .smenu .mi.hov{background:var(--panel2);box-shadow:inset 3px 0 0 var(--tq)}
-.smenu .tag{font-size:10.5px;color:var(--dim);border:1px solid var(--line);border-radius:5px;padding:1px 5px;background:var(--bg)}
-.smenu hr{border:none;border-top:1px solid var(--line);margin:4px 2px}
-.appbox{margin:4px 6px 6px;padding:7px 8px;border-radius:9px;background:#1b1e2199;border:1px solid var(--line)}
+.smenu .tag{font-size:10px;color:var(--dim);border:1px solid var(--line);border-radius:5px;padding:0 5px;background:var(--bg)}
+.smenu hr{border:none;border-top:1px solid var(--line);margin:3px 2px}
+.appbox{margin:3px 6px 4px;padding:5px 8px;border-radius:9px;background:#1b1e2199;border:1px solid var(--line)}
 .appbox .top{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;margin-bottom:5px}
 .appbox .rst{font-size:10.5px;color:var(--tq)}
 .sbar{height:6px;border-radius:3px;background:#141619;border:1px solid var(--line);position:relative;margin-top:5px}
@@ -41,13 +43,6 @@ CSS_SET = EXTRA_CSS + '''
 '''
 
 
-def rail():
-    r = left_rail('part', on='', off=OFF_PART)
-    a = r.index('<div class="mode">')
-    b = r.index('</div></div>', a) + len('</div></div>')
-    return r[:a] + '<div class="mlabel">Mode</div><div class="mdd">Part<i></i></div>' + r[b:]
-
-
 def pg(*parts, bg=LIT_BG):
     return page(*parts, bg=bg).replace('</style>', CSS_SET + '</style>', 1)
 
@@ -57,10 +52,10 @@ def snote(x, y, n, text, w=None):
 
 
 def common(on_right='Select', show_str=True):
-    sl = SLIDERS if show_str else SLIDERS.replace('<div class="slider r">', '<div class="slider r" style="display:none">')
+    sl = right_slider('SNAP', 42, 'var(--or)') if show_str else ''
     return (
-        rail(),
-        right_rail('part', on=on_right, off=('Rotate', 'Scale')),
+        left_rail_live('part', on=''),
+        right_rail_live('part', on=on_right),
         sl,
         cube_block(OBLIQUE, 'Persp'),
         TRIAD,
@@ -74,6 +69,7 @@ def common(on_right='Select', show_str=True):
 mi = lambda lbl, tag='', cls='': f'<div class="mi{" " + cls if cls else ""}"><span>{lbl}</span>{f"<span class={chr(34)}tag{chr(34)}>{tag}</span>" if tag else ""}</div>'
 menu1 = (
     '<div class="smenu">'
+    '<div class="hd-row"><span style="font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--dim)">SETTINGS</span><span class="xbtn">&times;</span></div>'
     '<div class="hd">PROJECT</div>'
     + mi('New project')
     + mi('Open / Import…', 'Ctrl+O')
@@ -84,13 +80,16 @@ menu1 = (
     + '<hr>'
     + mi('Units: mm', 'toggle')
     + '<div class="hd">APP</div>'
+    + mi('Show grid', 'ON')
     + '<div class="appbox">'
       '<div class="top"><span>Appearance</span><span class="rst">Reset to default</span></div>'
-      '<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--dim)"><span>Menu transparency</span><span style="color:var(--txt)">20%</span></div>'
+      '<div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--dim)"><span>Menu transparency</span><span style="color:var(--txt)">20%</span></div>'
       '<div class="sbar"><div class="fill" style="width:50%"></div><div class="knob" style="left:50%"></div></div>'
       '</div>'
+    + mi('Navigation…', 'Blender')
     + mi('Storage &amp; diagnostics…', '14.2 MB', 'hov')
     + mi('Command search', 'Ctrl+K')
+    + mi('Diagnostics…')
     + mi('Keyboard shortcuts', '?')
     + mi('About', 'v0.1.0')
     + '</div>'

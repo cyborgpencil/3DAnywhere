@@ -57,3 +57,67 @@ f2 = page(grid, chip(700, 400, '<b style="color:#ffd166">X</b> +20.00 · Y −5.
           '<div class="note" style="left:770px;top:150px"><b>4</b>In a sketch the gizmo shows only the in-plane X and Y (Z is greyed in the panel). Shift+click or a box adds entities.</div>',
           '<div class="note" style="left:770px;top:440px"><b>5</b>Constraints solve as it moves; a locked size that blocks it shows the existing blocked-move prompt.</div>')
 write(HERE, 'move-02-sketch-entities-in-plane', f2)
+
+# 03: reopened Move feature panel/card from Features timeline (deltaMm + rotationDeg editable)
+S3, C3 = 3.5, (790, 420)
+
+
+def xform_solid(solid, dx, dy, dz, rz_deg):
+    c, s = math.cos(math.radians(rz_deg)), math.sin(math.radians(rz_deg))
+    rp = lambda p: (p[0] * c - p[1] * s + dx, p[0] * s + p[1] * c + dy, p[2] + dz)
+    rn = lambda n: (n[0] * c - n[1] * s, n[0] * s + n[1] * c, n[2])
+    return [([rp(p) for p in ps], rn(n)) for ps, n in solid]
+
+
+moved_bracket = [xform_solid(b, 15, 0, 5, 15) for b in BRACKET]
+features_reopen = (
+    '<div class="outl" style="display:block;left:84px;right:auto;top:62px;width:236px">'
+    '<div class="oh">Features<span style="color:var(--dim);font-size:11px">Part 1</span></div>'
+    + row('Sketch 1', 'sk')
+    + row('Extrude 1', 'ex')
+    + '<div class="orow sel" style="padding-left:8px;box-shadow:inset 3px 0 0 #2ec4c6">'
+      '<span class="car"></span><span class="oi"><i class="gr"></i></span>'
+      '<span class="onm">Move 1 · Body 1</span>'
+      '<span style="color:#2ec4c6;font-size:10px;font-weight:700;border:1px solid #2ec4c666;border-radius:6px;padding:1px 5px">Editing</span>'
+      '</div>'
+    + '</div>'
+)
+reopen_title = (
+    '<div class="ph" style="margin-bottom:4px"><span>Move 1 · editing</span>'
+    '<span style="color:#2ec4c6;font-size:10.5px;border:1px solid #2ec4c655;border-radius:6px;padding:1px 6px">Body 1</span></div>'
+)
+rot_rows = (
+    '<div class="row">Rot X<div class="field">0.0°</div></div>'
+    '<div class="row">Rot Y<div class="field">0.0°</div></div>'
+    '<div class="row">Rot Z<div class="field">15.0°</div></div>'
+)
+move_reopen_card = (
+    '<div class="dialog" style="left:332px;top:62px;width:248px">'
+    + reopen_title
+    + '<div class="row">X<div class="field act">15.00 mm</div></div>'
+    + '<div class="row">Y<div class="field">0.00 mm</div></div>'
+    + '<div class="row">Z<div class="field">5.00 mm</div></div>'
+    + rot_rows
+    + '<div class="row">Snap<div class="seg"><div>Off</div><div class="sel">1 mm</div><div>Grid</div></div></div>'
+    + '<div class="dbtns"><div class="no">✗ Cancel</div><div class="ok">✓ OK</div></div>'
+    + '</div>'
+)
+f3 = page(
+    part_svg('lit', s=S3, c=C3, solids=BRACKET, ghost=True, grid=True),
+    part_svg('lit', s=S3, c=C3, solids=moved_bracket, grid=False),
+    gizmo_svg((15, 0, 17), s=S3, c=C3, active='x', length=40),
+    chip(645, 520, '<b style="color:#ffd166">Move 1</b> · ΔX +15.0 · ΔZ +5.0 mm · Rz 15°'),
+    features_reopen,
+    move_reopen_card,
+    pill('Bracket · <b>Part</b> · Editing <b>Move 1</b> · delta &amp; rotation unlocked'),
+    left_rail_live('part', on='Features'),
+    right_rail_live('part', on='Move'),
+    right_slider('MOVE', 48, 'var(--tq)'),
+    cube_block(OBLIQUE, 'Persp'),
+    TRIAD,
+    tabs(),
+    '<div class="note" style="left:84px;top:256px;max-width:236px"><b>1</b>Double-click Move 1 in Features (or pick Edit) to reopen its delta &amp; rotation values.</div>',
+    '<div class="note" style="left:332px;top:430px;max-width:248px"><b>2</b>OK updates Move 1 in place, rebuilds downstream features, and writes one undo step.</div>',
+    bg=LIT_BG,
+)
+write(HERE, 'move-03-reopen-edit-feature', f3)

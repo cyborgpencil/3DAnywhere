@@ -1,12 +1,12 @@
 # design/bridge-tool
 
-**Bridge tool v1** (7 desktop frames at `1280 × 720`, 1 inner-screen frame at `752 × 835` @ 3x). Design folder for the Bridge tool change request (straight solid between two picked sketch points, parametric follow, `New body` or `Join both bodies`, `Flush` ends in v1).
+**Bridge tool** (11 desktop frames at `1280 × 720`, 1 inner-screen frame at `752 × 835` @ 3x). Design folder for the Bridge tool change request (straight solid between two picked sketch points, parametric follow, `New body` or `Join both bodies`, `Flush` ends in v1; plus planned same-body auto-Join and Support mode).
 
 Frames live in `design/bridge-tool/mockups/`; source `mockups/bridge_tool_v2.py` (reuses `design/sketch-part-batch2/mockups/spb2_kit.py` and `design/mockup-kit/desktop_kit.py`). PNGs are git-ignored; rebuild with:
 
 ```powershell
 python design/bridge-tool/mockups/bridge_tool_v2.py
-python design/mockup-kit/render_v2.py --size 1280x720 --scale 1 design/bridge-tool/mockups/bridge-01-*.html design/bridge-tool/mockups/bridge-02-*.html design/bridge-tool/mockups/bridge-03-*.html design/bridge-tool/mockups/bridge-04-*.html design/bridge-tool/mockups/bridge-05-*.html design/bridge-tool/mockups/bridge-06-*.html design/bridge-tool/mockups/bridge-08-*.html
+python design/mockup-kit/render_v2.py --size 1280x720 --scale 1 design/bridge-tool/mockups/bridge-01-*.html design/bridge-tool/mockups/bridge-02-*.html design/bridge-tool/mockups/bridge-03-*.html design/bridge-tool/mockups/bridge-04-*.html design/bridge-tool/mockups/bridge-05-*.html design/bridge-tool/mockups/bridge-06-*.html design/bridge-tool/mockups/bridge-08-*.html design/bridge-tool/mockups/bridge-09-*.html design/bridge-tool/mockups/bridge-10-*.html design/bridge-tool/mockups/bridge-11-*.html design/bridge-tool/mockups/bridge-12-*.html
 python design/mockup-kit/render_v2.py --size 752x835 --scale 3 design/bridge-tool/mockups/bridge-07-inner-touch.html
 ```
 
@@ -22,3 +22,7 @@ python design/mockup-kit/render_v2.py --size 752x835 --scale 3 design/bridge-too
 | `bridge-06-profile-variants`    | Cross-section and side-view comparison of `Rectangle` (`10 × 6 mm`), `Round` (`8 mm` dia), and `Custom closed sketch` (centered, unscaled) with flush ends                                                                                         | built (frame check pending) |
 | `bridge-07-inner-touch`         | Inner-screen (`752 × 835`) touch flow: compact Part rail with `Bridge`, larger touch snap target ring on node 2, and bottom-sheet `Bridge` panel                                                                                                   | built (frame check pending) |
 | `bridge-08-node-lost-warning`   | Deleted/missing node point warning: `Features` row `Bridge 1` shows `!` warning, last good solid stays rendered, and Edit panel prompts to re-pick node                                                                                            | built (frame check pending) |
+| `bridge-09-same-body`           | Same-body `Two nodes` Bridge: detects both nodes belong to `Body 1` and preselects `Join (auto)` while keeping `New body` offered                                                                                                                | not built                   |
+| `bridge-10-support-mode`        | `Support` mode: picks one overhang node and casts a kernel `-Z` ray to hit `Body 1` below (`Direction` field, rebuild auto-recompute, no-hit disables OK)                                                                                          | not built                   |
+| `bridge-11-support-options`     | Side-by-side comparison of Support `Contact end` (`None` / `Taper` / `Foot`) and `Contact gap` (`0` fused vs `0.2 mm` breakaway `New body`)                                                                                                      | not built                   |
+| `bridge-12-self-intersect-warning` | Self-intersection warning (`Bridge passes through Body 1`) with hatched overlap zone and `Keep (fuse anyway)`, `Flip direction`, and focused `Cancel`                                                                                           | not built                   |

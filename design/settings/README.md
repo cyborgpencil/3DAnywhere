@@ -13,7 +13,7 @@ Covers the right-rail `Settings` menu (aligning with `SettingsMenu.tsx`), local 
 
 | Frame | Shows | Status |
 | --- | --- | --- |
-| `set-01-menu` | Right-rail `Settings` menu (`STR` slider hidden): `PROJECT` commands, `Units: mm` toggle, `APP` section with `Appearance` (`Menu transparency` 0–40% slider + `Reset to default`), `Storage & diagnostics…`, `Command search (Ctrl+K)`, `Keyboard shortcuts (?)`, and `About (v0.1.0)`. | partial (`PROJECT`, `Units`, `Appearance`, `Command search`, `About` built in `SettingsMenu`; `Storage & diagnostics…` planned) |
+| `set-01-menu` | Right-rail `Settings` menu (`STR` slider hidden): `PROJECT` commands, `Units: mm` toggle, `APP` section with `Show grid`, `Appearance` (`Menu transparency` 0–40% slider + `Reset to default`), `Navigation…`, `Storage & diagnostics…`, `Command search (Ctrl+K)`, `Diagnostics…`, `Keyboard shortcuts (?)`, and `About (v0.1.0)`. | partial (`PROJECT`, `Units`, `Show grid`, `Appearance`, `Navigation…`, `Command search`, `Diagnostics…`, `About` built in `SettingsMenu`; `Storage & diagnostics…` planned) |
 | `set-02-storage-and-diagnostics` | `Storage & diagnostics` panel: device storage bar (used / available), project & snapshot counts, last `.3da` export timestamp, `Export .3da backup`, `Manage snapshots…`, and local diagnostics log (`Open Diagnostics…`, `Export log (.json)`). | not built |
 | `set-03-about-and-update` | `About 3DAnywhere` dialog (SemVer version, MIT app + LGPL-2.1 swappable WASM modules, `licenses/` pointers) and the PWA `Update available` prompt (`Later` \| `Save & update`, never reloads mid-edit). | partial (`AboutDialog` and `registerType: 'prompt'` built; `Save & update` prompt wording aligned) |
 
