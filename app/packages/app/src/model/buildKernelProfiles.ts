@@ -506,9 +506,11 @@ export function prepareKernelInput(
     }
     if (feature.kind === 'bridge') {
       const ptA = resolveBridgePoint(doc, feature.nodeA, frameForSketch, built);
-      const ptB = resolveBridgePoint(doc, feature.nodeB, frameForSketch, built);
+      const ptB = feature.nodeB
+        ? resolveBridgePoint(doc, feature.nodeB, frameForSketch, built)
+        : null;
       if (ptA) points[`${feature.nodeA.sketchId}:${feature.nodeA.pointId}`] = ptA;
-      if (ptB) points[`${feature.nodeB.sketchId}:${feature.nodeB.pointId}`] = ptB;
+      if (ptB && feature.nodeB) points[`${feature.nodeB.sketchId}:${feature.nodeB.pointId}`] = ptB;
       if (feature.profile.kind === 'sketch') addSketchProfile(feature.profile.sketchId);
       return feature;
     }

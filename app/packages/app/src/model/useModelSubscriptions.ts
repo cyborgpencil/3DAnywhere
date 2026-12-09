@@ -29,6 +29,10 @@ function useModelRebuildState(model: AppRuntime['model']) {
     model.rebuild.subscribe,
     model.rebuild.getPreviewResult,
   );
+  const toolPreviewResult = useSyncExternalStore(
+    model.rebuild.subscribe,
+    model.rebuild.getToolPreviewResult,
+  );
   const previewError = useSyncExternalStore(model.rebuild.subscribe, model.rebuild.getPreviewError);
   return {
     kernelStatus,
@@ -39,6 +43,7 @@ function useModelRebuildState(model: AppRuntime['model']) {
     externalToolPreview,
     lastResult,
     previewResult,
+    toolPreviewResult,
     previewError,
   };
 }

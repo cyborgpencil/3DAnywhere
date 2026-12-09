@@ -4,6 +4,7 @@ export type FeatureFlagKey =
   | 'navigationPresets'
   | 'materialsMode'
   | 'bridgeTool'
+  | 'bridgeSupport'
   | 'retainedIndexedRenderer'
   | 'displaySceneCursor';
 
@@ -12,6 +13,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   navigationPresets: true,
   materialsMode: true,
   bridgeTool: true,
+  bridgeSupport: false,
   retainedIndexedRenderer: true,
   displaySceneCursor: false,
 };

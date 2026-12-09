@@ -15,6 +15,7 @@ import {
   type NodeId,
   type WorkspaceBridgePrefs,
 } from '@3da/core';
+import type { BridgeRayHitInfo } from '@3da/kernel';
 import type { BridgeDraft } from '../../../features/bridge-tool/src/types';
 import type { AppRuntime } from '../runtime';
 import type { ResolvedBridgeNode } from './bridgePick';
@@ -53,21 +54,11 @@ export function profileFromDraft(draft: BridgeDraft): BridgeFeature['profile'] |
   return draft.customSketchId ? { kind: 'sketch', sketchId: draft.customSketchId } : null;
 }
 
-export function resolveBridgeValidationError(args: {
-  readonly draft: BridgeDraft | null;
-  readonly resolvedA: ResolvedBridgeNode | null;
-  readonly resolvedB: ResolvedBridgeNode | null;
-  readonly distanceMm: number | null;
-  readonly canJoin: boolean;
-  readonly joinDisabledReason: string;
-}): string | undefined {
-  const { draft, resolvedA, resolvedB, distanceMm, canJoin, joinDisabledReason } = args;
-  if (!draft) return undefined;
-  if (!draft.nodeA || !draft.nodeB) return 'Pick two sketch point nodes.';
-  if (!resolvedA || !resolvedB) return 'Bridge node missing · Re-pick node';
-  if (distanceMm === null || distanceMm < MIN_BRIDGE_LENGTH_MM) {
-    return 'Bridge nodes are too close (min 0.1 mm).';
-  }
+function validateProfileAndResult(
+  draft: BridgeDraft,
+  canJoin: boolean,
+  joinDisabledReason: string,
+): string | undefined {
   if (draft.profileKind === 'rect' && (!(draft.widthMm > 0) || !(draft.thicknessMm > 0))) {
     return 'Width and thickness must be positive.';
   }
@@ -82,22 +73,76 @@ export function resolveBridgeValidationError(args: {
   return undefined;
 }
 
+export function resolveBridgeValidationError(args: {
+  readonly draft: BridgeDraft | null;
+  readonly resolvedA: ResolvedBridgeNode | null;
+  readonly resolvedB: ResolvedBridgeNode | null;
+  readonly distanceMm: number | null;
+  readonly supportHit: BridgeRayHitInfo | null;
+  readonly supportPending: boolean;
+  readonly canJoin: boolean;
+  readonly joinDisabledReason: string;
+}): string | undefined {
+  const {
+    draft,
+    resolvedA,
+    resolvedB,
+    distanceMm,
+    supportHit,
+    supportPending,
+    canJoin,
+    joinDisabledReason,
+  } = args;
+  if (!draft) return undefined;
+  if (draft.mode === 'support') {
+    if (!draft.nodeA) return 'Pick overhang node.';
+    if (!resolvedA) return 'Bridge node missing · Re-pick node';
+    if (!Number.isFinite(draft.breakawayGapMm) || draft.breakawayGapMm < 0) {
+      return 'Contact gap must be zero or positive.';
+    }
+    if (supportPending) return 'Casting support ray…';
+    if (!supportHit) return `No face hit along ${draft.direction.toUpperCase()}.`;
+    if (supportHit.distanceMm - draft.breakawayGapMm < MIN_BRIDGE_LENGTH_MM) {
+      return 'Support length is too short after contact gap.';
+    }
+    return validateProfileAndResult(draft, canJoin, joinDisabledReason);
+  }
+  if (!draft.nodeA || !draft.nodeB) return 'Pick two sketch point nodes.';
+  if (!resolvedA || !resolvedB) return 'Bridge node missing · Re-pick node';
+  if (distanceMm === null || distanceMm < MIN_BRIDGE_LENGTH_MM) {
+    return 'Bridge nodes are too close (min 0.1 mm).';
+  }
+  return validateProfileAndResult(draft, canJoin, joinDisabledReason);
+}
+
 export function buildBridgePreviewFeatures(args: {
   readonly draft: BridgeDraft;
   readonly features: readonly Feature[];
   readonly resolvedA: ResolvedBridgeNode;
-  readonly resolvedB: ResolvedBridgeNode;
+  readonly resolvedB: ResolvedBridgeNode | null;
   readonly targetBodyIds: readonly NodeId[];
 }): readonly Feature[] | null {
   const profile = profileFromDraft(args.draft);
   if (!profile) return null;
+  const isSupport = args.draft.mode === 'support';
+  const nodeB = args.resolvedB;
+  if (!isSupport && !nodeB) return null;
   const synthetic: BridgeFeature = {
     id: args.draft.editingFeatureId ?? '__bridge-preview__',
     name: 'Bridge Preview',
     suppressed: false,
     kind: 'bridge',
+    ...(isSupport
+      ? {
+          mode: 'support' as const,
+          direction: args.draft.direction,
+          breakawayGapMm: args.draft.breakawayGapMm,
+          contactEnd: args.draft.contactEnd,
+        }
+      : nodeB
+        ? { nodeB: { sketchId: nodeB.sketchId, pointId: nodeB.pointId } }
+        : {}),
     nodeA: { sketchId: args.resolvedA.sketchId, pointId: args.resolvedA.pointId },
-    nodeB: { sketchId: args.resolvedB.sketchId, pointId: args.resolvedB.pointId },
     profile,
     rotationDeg: args.draft.rotationDeg,
     operation: args.draft.operation ?? 'new-body',
@@ -116,7 +161,7 @@ function appendEditBridgeCommands(
   draft: BridgeDraft,
   patch: {
     readonly nodeA: BridgeNodeRef;
-    readonly nodeB: BridgeNodeRef;
+    readonly nodeB: BridgeNodeRef | null;
     readonly profile: BridgeFeature['profile'];
     readonly operation: 'new-body' | 'join';
     readonly targetBodyIds: readonly NodeId[];
@@ -124,10 +169,15 @@ function appendEditBridgeCommands(
 ): string {
   const existing = features.find((f) => f.id === draft.editingFeatureId);
   const editId = draft.editingFeatureId ?? '';
+  const isSupport = draft.mode === 'support';
   cmds.push(
     updateFeatureCommand(doc.activeComponentId, editId, {
+      mode: isSupport ? 'support' : undefined,
       nodeA: patch.nodeA,
-      nodeB: patch.nodeB,
+      nodeB: !isSupport && patch.nodeB ? patch.nodeB : undefined,
+      direction: isSupport ? draft.direction : undefined,
+      breakawayGapMm: isSupport ? draft.breakawayGapMm : undefined,
+      contactEnd: isSupport ? draft.contactEnd : undefined,
       profile: patch.profile,
       rotationDeg: draft.rotationDeg,
       operation: patch.operation,
@@ -158,7 +208,7 @@ export function commitBridgeDraft(args: {
   readonly features: readonly Feature[];
   readonly draft: BridgeDraft;
   readonly nodeA: BridgeNodeRef;
-  readonly nodeB: BridgeNodeRef;
+  readonly nodeB: BridgeNodeRef | null;
   readonly operation: 'new-body' | 'join';
   readonly targetBodyIds: readonly NodeId[];
   readonly nextName: string;
@@ -166,6 +216,8 @@ export function commitBridgeDraft(args: {
   const { runtime, features, draft, nodeA, nodeB, operation, targetBodyIds, nextName } = args;
   const profile = profileFromDraft(draft);
   if (!profile) return;
+  const isSupport = draft.mode === 'support';
+  if (!isSupport && !nodeB) return;
   const prevPrefs = readBridgePrefs();
   writeBridgePrefs({
     rectWidthMm: draft.profileKind === 'rect' ? draft.widthMm : prevPrefs.rectWidthMm,
@@ -192,8 +244,17 @@ export function commitBridgeDraft(args: {
       kind: 'bridge',
       name: nextName,
       suppressed: false,
+      ...(isSupport
+        ? {
+            mode: 'support' as const,
+            direction: draft.direction,
+            breakawayGapMm: draft.breakawayGapMm,
+            contactEnd: draft.contactEnd,
+          }
+        : nodeB
+          ? { nodeB }
+          : {}),
       nodeA,
-      nodeB,
       profile,
       rotationDeg: draft.rotationDeg,
       operation,
@@ -220,11 +281,15 @@ export function commitBridgeDraft(args: {
 export function resolveBridgeTargetBodyIds(
   resolvedA: ResolvedBridgeNode | null,
   resolvedB: ResolvedBridgeNode | null,
+  hitTargetBodyId?: NodeId | null,
 ): readonly NodeId[] {
   const ids: NodeId[] = [];
   if (resolvedA?.ownerBodyId) ids.push(resolvedA.ownerBodyId);
   if (resolvedB?.ownerBodyId && !ids.includes(resolvedB.ownerBodyId)) {
     ids.push(resolvedB.ownerBodyId);
+  }
+  if (hitTargetBodyId && !ids.includes(hitTargetBodyId)) {
+    ids.push(hitTargetBodyId);
   }
   return ids;
 }

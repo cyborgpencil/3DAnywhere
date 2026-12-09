@@ -1,17 +1,10 @@
-import {
-  basicFaceExtrusion,
-  Compound,
-  draw,
-  drawSingleCircle,
-  measureVolume,
-  Plane,
-  Vector,
-  type Shape3D,
-} from 'replicad';
+import { Compound, measureVolume, Plane, Vector, type Shape3D } from 'replicad';
 import type { BridgeFeature, NodeId } from '@3da/core';
 import { computeBridgeFrame, JOIN_END_EXTENSION_MM } from '../rebuild/bridgeFrame';
 import { DEFAULT_VOLUME_TOLERANCE_MM3, KernelError } from '../api/types';
 import type {
+  BridgeRayHitInfo,
+  BridgeSelfIntersectionInfo,
   FeatureRebuildReport,
   KernelBridgePoint,
   KernelFaceInfo,
@@ -25,12 +18,13 @@ import { hashFeatureInput } from '../rebuild/helpers';
 import { recordFeatureLineage } from '../rebuild/holeHelpers';
 import { carryRolesAfterMove, inspectShapeEdges, inspectShapeFaces } from './solidFaceTags';
 import {
-  drawingFromClosedContour,
-  extractSketches,
-  fuseAll,
-  normalizeHole,
-  profileLoops,
-} from './solidGeometry';
+  buildBridgeProfileDrawing,
+  castOcctSupportRay,
+  createSupportSolid,
+  detectOcctSegmentSelfIntersection,
+  extrudeBridgeDrawing,
+  findBodyIndexWithLineage,
+} from './solidBridgeSupport';
 import { requireShape, summarizeShape, type SolidSession } from './solidSession';
 
 function bridgePointKey(sketchId: NodeId, pointId: NodeId): string {
@@ -67,6 +61,10 @@ function warningBridgeReport(
   built: KernelShapeSummary[],
   prevHash: string,
   message: string,
+  extra?: {
+    readonly bridgeHit?: BridgeRayHitInfo | undefined;
+    readonly bridgeSelfIntersection?: BridgeSelfIntersectionInfo | undefined;
+  },
 ): { readonly nextHash: string; readonly report: FeatureRebuildReport } {
   const cached = session.rebuildCache.get(lastGoodKey(feature.id));
   const live = cached !== undefined && session.shapes.has(cached.handleId) ? cached : undefined;
@@ -83,41 +81,26 @@ function warningBridgeReport(
       handleId: live ? live.handleId : null,
       volumeMm3: live ? live.summary.volumeMm3 : null,
       message,
+      ...(extra?.bridgeHit ? { bridgeHit: extra.bridgeHit } : {}),
+      ...(extra?.bridgeSelfIntersection
+        ? { bridgeSelfIntersection: extra.bridgeSelfIntersection }
+        : {}),
     },
   };
 }
 
-function findBodyIndexWithLineage(
-  built: readonly KernelShapeSummary[],
-  bodyId: NodeId,
-  lineage: ReadonlyMap<NodeId, ReadonlySet<NodeId>>,
-): number {
-  const direct = built.findIndex((s) => s.handleId === bodyId || s.featureId === bodyId);
-  if (direct >= 0) return direct;
-  return built.findIndex(
-    (s) => s.featureId !== null && (lineage.get(s.featureId)?.has(bodyId) ?? false),
-  );
-}
-
-function buildCustomBridgeDrawing(custom: KernelProfile2D) {
-  const loop = profileLoops(custom)[0];
-  if (!loop) return null;
-  let drawing = drawingFromClosedContour(loop);
-  for (const rawHole of loop.holesMm ?? []) {
-    drawing = drawing.cut(drawingFromClosedContour(normalizeHole(rawHole)));
-  }
-  const cx = (custom.boundsMm.minX + custom.boundsMm.maxX) * 0.5;
-  const cy = (custom.boundsMm.minY + custom.boundsMm.maxY) * 0.5;
-  return Math.hypot(cx, cy) > 1e-6 ? drawing.translate([-cx, -cy]) : drawing;
-}
-
-function createBridgeSolid(
+function createTwoNodeBridgeSolid(
   feature: BridgeFeature,
   ptA: KernelBridgePoint,
   ptB: KernelBridgePoint,
   customProfile: KernelProfile2D | undefined,
 ): Shape3D {
-  const ext = feature.operation === 'join' ? JOIN_END_EXTENSION_MM : 0;
+  const dist = Math.hypot(
+    ptB.pointMm.x - ptA.pointMm.x,
+    ptB.pointMm.y - ptA.pointMm.y,
+    ptB.pointMm.z - ptA.pointMm.z,
+  );
+  const ext = feature.operation === 'join' ? Math.min(JOIN_END_EXTENSION_MM, dist * 0.25) : 0;
   const frame = computeBridgeFrame(ptA.pointMm, ptB.pointMm, ptA.normal, feature.rotationDeg, ext);
   if (!frame) {
     throw new KernelError('invalid-input', 'Bridge length must be at least 0.1 mm.', feature.id);
@@ -132,39 +115,14 @@ function createBridgeSolid(
     frame.axis.y * frame.spanMm,
     frame.axis.z * frame.spanMm,
   ]);
-  let sketched: ReturnType<typeof extractSketches> = [];
   try {
-    let drawing;
-    if (feature.profile.kind === 'rect') {
-      const hw = feature.profile.widthMm * 0.5;
-      const ht = feature.profile.thicknessMm * 0.5;
-      drawing = draw([-hw, -ht]).lineTo([hw, -ht]).lineTo([hw, ht]).lineTo([-hw, ht]).close();
-    } else if (feature.profile.kind === 'round') {
-      drawing = drawSingleCircle(feature.profile.diameterMm * 0.5);
-    } else {
-      drawing = customProfile ? buildCustomBridgeDrawing(customProfile) : null;
-      if (!drawing) {
-        throw new KernelError(
-          'invalid-input',
-          'Bridge sketch profile has no closed loop.',
-          feature.id,
-        );
-      }
-    }
-    sketched = extractSketches(drawing.sketchOnPlane(plane));
-    const solids: Shape3D[] = [];
-    for (const item of sketched) {
-      const face = item.face();
-      try {
-        solids.push(basicFaceExtrusion(face, extrusionVec));
-      } finally {
-        face.delete();
-      }
-    }
-    return fuseAll(solids);
+    return extrudeBridgeDrawing(
+      buildBridgeProfileDrawing(feature, customProfile, 1),
+      plane,
+      extrusionVec,
+    );
   } finally {
     extrusionVec.delete();
-    for (const item of sketched) item.delete();
     plane.delete();
   }
 }
@@ -195,16 +153,20 @@ function applySolidBridgeJoin(args: {
   readonly session: SolidSession;
   readonly feature: BridgeFeature;
   readonly ptA: KernelBridgePoint;
-  readonly ptB: KernelBridgePoint;
+  readonly ptB: KernelBridgePoint | undefined;
+  readonly hitTargetBodyId?: NodeId | null | undefined;
   readonly solid: Shape3D;
   readonly built: KernelShapeSummary[];
   readonly featureFaces: Map<NodeId, readonly KernelTaggedFace[]>;
   readonly lineage: Map<NodeId, Set<NodeId>>;
 }): KernelShapeSummary {
-  const { session, feature, ptA, ptB, solid, built, featureFaces, lineage } = args;
-  const rawTargets = [ptA.ownerBodyId, ptB.ownerBodyId, ...(feature.targetBodyIds ?? [])].filter(
-    (id): id is NodeId => typeof id === 'string' && id.length > 0,
-  );
+  const { session, feature, ptA, ptB, hitTargetBodyId, solid, built, featureFaces, lineage } = args;
+  const rawTargets = [
+    ptA.ownerBodyId,
+    ptB?.ownerBodyId,
+    hitTargetBodyId ?? undefined,
+    ...(feature.targetBodyIds ?? []),
+  ].filter((id): id is NodeId => typeof id === 'string' && id.length > 0);
   const targetIndexes: number[] = [];
   for (const id of rawTargets) {
     const idx = findBodyIndexWithLineage(built, id, lineage);
@@ -267,69 +229,161 @@ function applySolidBridgeJoin(args: {
   return summary;
 }
 
-/** Replays a Schema 10 `Bridge` feature in the OCCT worker session. */
-export function applySolidBridge(args: {
+function resolveBridgeCustomProfile(
+  feature: BridgeFeature,
+  request: RebuildRequest,
+): KernelProfile2D | undefined {
+  if (feature.profile.kind !== 'sketch') return undefined;
+  return (
+    request.profiles[feature.profile.profileId ?? feature.profile.sketchId] ??
+    request.profiles[feature.profile.sketchId]
+  );
+}
+
+type OcctBridgeGeometryResult =
+  | {
+      readonly ok: true;
+      readonly solid: Shape3D;
+      readonly bridgeHit?: BridgeRayHitInfo | undefined;
+      readonly bridgeSelfIntersection?: BridgeSelfIntersectionInfo | undefined;
+    }
+  | {
+      readonly ok: false;
+      readonly warning: { readonly nextHash: string; readonly report: FeatureRebuildReport };
+    };
+
+function buildSolidBridgeGeometry(args: {
   readonly session: SolidSession;
   readonly feature: BridgeFeature;
-  readonly request: RebuildRequest;
+  readonly ptA: KernelBridgePoint;
+  readonly ptB: KernelBridgePoint | undefined;
+  readonly customProfile: KernelProfile2D | undefined;
+  readonly built: KernelShapeSummary[];
+  readonly lineage: Map<NodeId, Set<NodeId>>;
+  readonly prevHash: string;
+}): OcctBridgeGeometryResult {
+  const { session, feature, ptA, ptB, customProfile, built, lineage, prevHash } = args;
+  if (feature.mode === 'support') {
+    const ray = castOcctSupportRay({ session, feature, ptA, built, lineage });
+    const bridgeSelfIntersection = ray.selfIntersection ?? undefined;
+    if (!ray.hit) {
+      const dirLabel = (feature.direction ?? '-z').toUpperCase();
+      return {
+        ok: false,
+        warning: warningBridgeReport(
+          session,
+          feature,
+          built,
+          prevHash,
+          `No face hit along ${dirLabel}`,
+          {
+            bridgeSelfIntersection,
+          },
+        ),
+      };
+    }
+    if (ray.hit.distanceMm - Math.max(0, feature.breakawayGapMm ?? 0) < 0.1) {
+      return {
+        ok: false,
+        warning: warningBridgeReport(
+          session,
+          feature,
+          built,
+          prevHash,
+          'Support length is too short after contact gap.',
+          { bridgeHit: ray.hit, bridgeSelfIntersection },
+        ),
+      };
+    }
+    return {
+      ok: true,
+      solid: createSupportSolid({ feature, ptA, hit: ray.hit, customProfile }),
+      bridgeHit: ray.hit,
+      bridgeSelfIntersection,
+    };
+  }
+  if (!ptB) {
+    return {
+      ok: false,
+      warning: warningBridgeReport(
+        session,
+        feature,
+        built,
+        prevHash,
+        'Bridge node missing · Re-pick node',
+      ),
+    };
+  }
+  return {
+    ok: true,
+    solid: createTwoNodeBridgeSolid(feature, ptA, ptB, customProfile),
+    bridgeSelfIntersection:
+      detectOcctSegmentSelfIntersection({ session, ptA, ptB, built }) ?? undefined,
+  };
+}
+
+function commitSolidBridgeResult(args: {
+  readonly session: SolidSession;
+  readonly feature: BridgeFeature;
+  readonly ptA: KernelBridgePoint;
+  readonly ptB: KernelBridgePoint | undefined;
+  readonly customProfile: KernelProfile2D | undefined;
+  readonly solid: Shape3D;
   readonly built: KernelShapeSummary[];
   readonly featureFaces: Map<NodeId, readonly KernelTaggedFace[]>;
   readonly lineage: Map<NodeId, Set<NodeId>>;
   readonly prevHash: string;
+  readonly bridgeHit?: BridgeRayHitInfo | undefined;
+  readonly bridgeSelfIntersection?: BridgeSelfIntersectionInfo | undefined;
 }): { readonly nextHash: string; readonly report: FeatureRebuildReport } {
-  const { session, feature, request, built, featureFaces, lineage, prevHash } = args;
-  const ptA = request.points?.[bridgePointKey(feature.nodeA.sketchId, feature.nodeA.pointId)];
-  const ptB = request.points?.[bridgePointKey(feature.nodeB.sketchId, feature.nodeB.pointId)];
-  if (!ptA || !ptB) {
-    return warningBridgeReport(
-      session,
-      feature,
-      built,
-      prevHash,
-      'Bridge node missing · Re-pick node',
-    );
-  }
-  const customProfile =
-    feature.profile.kind === 'sketch'
-      ? (request.profiles[feature.profile.profileId ?? feature.profile.sketchId] ??
-        request.profiles[feature.profile.sketchId])
-      : undefined;
-  if (feature.profile.kind === 'sketch' && (!customProfile || !customProfile.closed)) {
-    return warningBridgeReport(
-      session,
-      feature,
-      built,
-      prevHash,
-      'Bridge profile missing · Pick a closed sketch',
-    );
-  }
-  const bridgeHash = JSON.stringify({
-    feature: hashFeatureInput(feature, customProfile, prevHash),
+  const {
+    session,
+    feature,
     ptA,
     ptB,
-  });
-  const solid = createBridgeSolid(feature, ptA, ptB, customProfile);
+    customProfile,
+    solid,
+    built,
+    featureFaces,
+    lineage,
+    prevHash,
+    bridgeHit,
+    bridgeSelfIntersection,
+  } = args;
   if (measureVolume(solid) <= DEFAULT_VOLUME_TOLERANCE_MM3) {
     solid.delete();
     throw new KernelError('volume-check-failed', 'Bridge produced empty volume.', feature.id);
   }
-  let summary: KernelShapeSummary;
-  if (feature.operation === 'join') {
-    summary = applySolidBridgeJoin({
-      session,
-      feature,
-      ptA,
-      ptB,
-      solid,
-      built,
-      featureFaces,
-      lineage,
-    });
-  } else {
-    summary = finalizeSolidBridgeSummary({ session, feature, solid, ownerFeatureId: feature.id });
-    built.push(summary);
-    recordFeatureLineage(lineage, feature.id, []);
-  }
+  const bridgeHash = JSON.stringify({
+    feature: hashFeatureInput(feature, customProfile, prevHash),
+    ptA,
+    ptB: ptB ?? null,
+    bridgeHit: bridgeHit ?? null,
+  });
+  const summary =
+    feature.operation === 'join'
+      ? applySolidBridgeJoin({
+          session,
+          feature,
+          ptA,
+          ptB,
+          hitTargetBodyId: bridgeHit?.targetBodyId,
+          solid,
+          built,
+          featureFaces,
+          lineage,
+        })
+      : (() => {
+          const s = finalizeSolidBridgeSummary({
+            session,
+            feature,
+            solid,
+            ownerFeatureId: feature.id,
+          });
+          built.push(s);
+          recordFeatureLineage(lineage, feature.id, []);
+          return s;
+        })();
   const tagged = extractTaggedFaces(summary.faces);
   if (tagged && tagged.length > 0) featureFaces.set(feature.id, tagged);
   session.rebuildCache.set(lastGoodKey(feature.id), { handleId: summary.handleId, summary });
@@ -343,6 +397,72 @@ export function applySolidBridge(args: {
       handleId: summary.handleId,
       volumeMm3: summary.volumeMm3,
       ...(tagged && tagged.length > 0 ? { taggedFaces: tagged } : {}),
+      ...(bridgeHit ? { bridgeHit } : {}),
+      ...(bridgeSelfIntersection ? { bridgeSelfIntersection } : {}),
     },
   };
+}
+
+/** Replays a Schema 10 `Bridge` feature (Two nodes or Support) in the OCCT worker session. */
+export function applySolidBridge(args: {
+  readonly session: SolidSession;
+  readonly feature: BridgeFeature;
+  readonly request: RebuildRequest;
+  readonly built: KernelShapeSummary[];
+  readonly featureFaces: Map<NodeId, readonly KernelTaggedFace[]>;
+  readonly lineage: Map<NodeId, Set<NodeId>>;
+  readonly prevHash: string;
+}): { readonly nextHash: string; readonly report: FeatureRebuildReport } {
+  const { session, feature, request, built, featureFaces, lineage, prevHash } = args;
+  const isSupport = feature.mode === 'support';
+  const ptA = request.points?.[bridgePointKey(feature.nodeA.sketchId, feature.nodeA.pointId)];
+  const ptB =
+    !isSupport && feature.nodeB
+      ? request.points?.[bridgePointKey(feature.nodeB.sketchId, feature.nodeB.pointId)]
+      : undefined;
+  if (!ptA || (!isSupport && !ptB)) {
+    return warningBridgeReport(
+      session,
+      feature,
+      built,
+      prevHash,
+      'Bridge node missing · Re-pick node',
+    );
+  }
+  const customProfile = resolveBridgeCustomProfile(feature, request);
+  if (feature.profile.kind === 'sketch' && (!customProfile || !customProfile.closed)) {
+    return warningBridgeReport(
+      session,
+      feature,
+      built,
+      prevHash,
+      'Bridge profile missing · Pick a closed sketch',
+    );
+  }
+  const builtGeom = buildSolidBridgeGeometry({
+    session,
+    feature,
+    ptA,
+    ptB,
+    customProfile,
+    built,
+    lineage,
+    prevHash,
+  });
+  if (!builtGeom.ok) return builtGeom.warning;
+
+  return commitSolidBridgeResult({
+    session,
+    feature,
+    ptA,
+    ptB,
+    customProfile,
+    solid: builtGeom.solid,
+    built,
+    featureFaces,
+    lineage,
+    prevHash,
+    bridgeHit: builtGeom.bridgeHit,
+    bridgeSelfIntersection: builtGeom.bridgeSelfIntersection,
+  });
 }

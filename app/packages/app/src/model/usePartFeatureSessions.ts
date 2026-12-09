@@ -224,6 +224,7 @@ export function usePartFeatureSessions(deps: {
     doc: s.doc,
     features,
     lastRebuild: s.lastResult,
+    toolPreviewResult: s.toolPreviewResult,
     camera: s.camera,
     viewport: s.viewport,
     isTouchInput: s.lastInputDevice === 'touch',

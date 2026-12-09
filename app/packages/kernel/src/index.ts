@@ -15,6 +15,8 @@ export type {
   BooleanRequest,
   BooleanResult,
   BoundingBoxMm,
+  BridgeRayHitInfo,
+  BridgeSelfIntersectionInfo,
   ExportMeshFormat,
   ExportMeshRequest,
   ExportMeshResult,
@@ -77,6 +79,15 @@ export {
   centerLoopAtOrigin,
   type BridgeFrame,
 } from './rebuild/bridgeFrame';
+export {
+  castBridgeSupportRay,
+  detectBridgeSegmentSelfIntersection,
+  flipSupportDirection,
+  intersectRayMesh,
+  supportDirectionVector,
+  type RaycastMeshInput,
+  type RayTriangleHit,
+} from './rebuild/bridgeRayCast';
 export {
   createKeepLastGoodState,
   filterActiveFeatures,

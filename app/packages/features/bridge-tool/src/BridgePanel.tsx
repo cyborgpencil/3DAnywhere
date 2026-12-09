@@ -8,6 +8,15 @@ import {
   useDialogAutoFocus,
   type NumberPadKey,
 } from '@3da/ui';
+import {
+  BridgeSelfIntersectModal,
+  type BridgeSelfIntersectionPrompt,
+} from './BridgeSelfIntersectModal';
+import {
+  BridgeModeAndStatus,
+  BridgeSupportOptions,
+  type SupportHitStatus,
+} from './BridgeSupportControls';
 import type { BridgeDraft, BridgeFieldKey, BridgeProfileKind, BridgeSketchOption } from './types';
 import './bridge-panel.css';
 
@@ -25,6 +34,14 @@ export type BridgePanelProps = {
   readonly editingBuffer: string;
   readonly showKeypadButton?: boolean | undefined;
   readonly padVisible?: boolean | undefined;
+  readonly bridgeSupportEnabled?: boolean | undefined;
+  readonly sameBodyDetected?: boolean | undefined;
+  readonly supportHitStatus?: SupportHitStatus | undefined;
+  readonly selfIntersection?: BridgeSelfIntersectionPrompt | null | undefined;
+  readonly selfIntersectConfirmOpen?: boolean | undefined;
+  readonly onConfirmKeep?: (() => void) | undefined;
+  readonly onConfirmFlipDirection?: (() => void) | undefined;
+  readonly onConfirmCancel?: (() => void) | undefined;
   readonly onTogglePad?: (() => void) | undefined;
   readonly onOpenField: (key: BridgeFieldKey) => void;
   readonly onPadKey: (key: NumberPadKey) => void;
@@ -72,7 +89,7 @@ function renderNumericRow(
       inputTestId={`${key}-input`}
       value={value}
       unit={unit}
-      precision={shared.precision}
+      precision={key === 'bridge-rotate' ? 0.1 : shared.precision}
       fallbackZero={key === 'bridge-rotate'}
       isEditing={shared.editingFieldKey === key}
       editingBuffer={shared.editingBuffer}
@@ -94,13 +111,16 @@ function renderNumericRow(
 
 function BridgeNodeChips(props: {
   readonly draft: BridgeDraft;
+  readonly singleSlot: boolean;
   readonly onUpdateDraft: (patch: Partial<BridgeDraft>) => void;
 }): ReactElement {
-  const { draft, onUpdateDraft } = props;
-  const items = [
-    { slot: 0, ref: draft.nodeA, label: draft.nodeALabel },
-    { slot: 1, ref: draft.nodeB, label: draft.nodeBLabel },
-  ] as const;
+  const { draft, singleSlot, onUpdateDraft } = props;
+  const items = singleSlot
+    ? ([{ slot: 0, ref: draft.nodeA, label: draft.nodeALabel }] as const)
+    : ([
+        { slot: 0, ref: draft.nodeA, label: draft.nodeALabel },
+        { slot: 1, ref: draft.nodeB, label: draft.nodeBLabel },
+      ] as const);
   return (
     <div className="bridge-nodes">
       {items.map((item) => (
@@ -127,7 +147,11 @@ function BridgeNodeChips(props: {
               onClick={() => {
                 onUpdateDraft(
                   item.slot === 0
-                    ? { nodeA: null, nodeALabel: 'Pick node 1', activeSlot: 0 }
+                    ? {
+                        nodeA: null,
+                        nodeALabel: singleSlot ? 'Pick overhang node' : 'Pick node 1',
+                        activeSlot: 0,
+                      }
                     : { nodeB: null, nodeBLabel: 'Pick node 2', activeSlot: 1 },
                 );
               }}
@@ -208,9 +232,11 @@ function BridgeProfileInputs(props: {
 function BridgeResultRadios(props: {
   readonly operation: BridgeOperation | null;
   readonly canJoin: boolean;
+  readonly joinAutoLabel: boolean;
   readonly joinDisabledReason?: string | undefined;
   readonly onSelect: (operation: BridgeOperation) => void;
 }): ReactElement {
+  const joinText = props.joinAutoLabel ? 'Join (auto)' : 'Join both bodies';
   return (
     <div className="bridge-radios" role="radiogroup" aria-label="Bridge result">
       <label className="bridge-radio">
@@ -240,7 +266,7 @@ function BridgeResultRadios(props: {
           }}
         />
         <span>
-          Join both bodies
+          {joinText}
           {!props.canJoin && props.joinDisabledReason ? ` (${props.joinDisabledReason})` : ''}
         </span>
       </label>
@@ -273,10 +299,14 @@ function BridgeResultSection(props: {
   readonly closedSketches: readonly BridgeSketchOption[];
   readonly displayUnit: DisplayUnit;
   readonly canJoin: boolean;
+  readonly bridgeSupportEnabled: boolean;
+  readonly sameBodyDetected: boolean;
   readonly joinDisabledReason?: string | undefined;
   readonly onUpdateDraft: (patch: Partial<BridgeDraft>) => void;
 }): ReactElement {
-  const { draft, shared } = props;
+  const { draft, shared, bridgeSupportEnabled, sameBodyDetected } = props;
+  const isSupport = bridgeSupportEnabled && draft.mode === 'support';
+  const joinAutoLabel = bridgeSupportEnabled && (sameBodyDetected || isSupport);
   return (
     <>
       <DialogSegmentedRow
@@ -301,44 +331,61 @@ function BridgeResultSection(props: {
         onUpdateDraft={props.onUpdateDraft}
       />
       {renderNumericRow(shared, 'bridge-rotate', 'Rotate', draft.rotationDeg, '°')}
-      <div className="dlg-row">
-        <span className="dlg-row__label">Ends</span>
-        <span className="bridge-readonly" data-testid="bridge-ends-readonly">
-          Flush (v1 only)
-        </span>
-      </div>
+      {isSupport ? (
+        <BridgeSupportOptions
+          draft={draft}
+          displayUnit={props.displayUnit}
+          precision={shared.precision}
+          editingFieldKey={shared.editingFieldKey}
+          editingBuffer={shared.editingBuffer}
+          showKeypadButton={shared.showKeypadButton}
+          padVisible={shared.padVisible}
+          dialogRef={shared.dialogRef}
+          applyDisabled={shared.applyDisabled}
+          onApply={shared.onApply}
+          onTogglePad={shared.onTogglePad}
+          onOpenField={shared.onOpenField}
+          onPadKey={shared.onPadKey}
+          onPadNext={shared.onPadNext}
+          onPadDone={shared.onPadDone}
+          onUpdateDraft={props.onUpdateDraft}
+        />
+      ) : (
+        <div className="dlg-row">
+          <span className="dlg-row__label">Ends</span>
+          <span className="bridge-readonly" data-testid="bridge-ends-readonly">
+            {bridgeSupportEnabled ? 'Flush' : 'Flush (v1 only)'}
+          </span>
+        </div>
+      )}
       <div className="dlg-row">
         <span className="dlg-row__label">Result</span>
       </div>
       <BridgeResultRadios
         operation={draft.operation}
         canJoin={props.canJoin}
+        joinAutoLabel={joinAutoLabel}
         joinDisabledReason={props.joinDisabledReason}
         onSelect={(operation) => {
-          props.onUpdateDraft({ operation });
+          props.onUpdateDraft({ operation, operationAuto: false, operationTouchedByUser: true });
         }}
       />
     </>
   );
 }
 
-/** Floating desktop / bottom-sheet Bridge panel (`bridge-03-preview-panel`, `bridge-07-inner-touch`). */
-export function BridgePanel(props: BridgePanelProps): ReactElement {
-  const { draft, displayUnit } = props;
-  const dialogRef = useRef<HTMLDivElement>(null);
-  useDialogAutoFocus(dialogRef, {
-    trapFocus: Boolean(props.showKeypadButton) && !props.padVisible,
-  });
-  const precision = props.displayPrecision >= 1 ? 0 : props.displayPrecision >= 0.1 ? 1 : 2;
-  const applyDisabled = !props.canApply;
-  const shared: SharedNumeric = {
-    precision,
+function buildSharedNumeric(
+  props: BridgePanelProps,
+  dialogRef: RefObject<HTMLDivElement | null>,
+): SharedNumeric {
+  return {
+    precision: props.displayPrecision,
     editingFieldKey: props.editingFieldKey,
     editingBuffer: props.editingBuffer,
     showKeypadButton: props.showKeypadButton,
     padVisible: props.padVisible,
     dialogRef,
-    applyDisabled,
+    applyDisabled: !props.canApply,
     onApply: props.onApply,
     onTogglePad: props.onTogglePad,
     onOpenField: props.onOpenField,
@@ -346,43 +393,99 @@ export function BridgePanel(props: BridgePanelProps): ReactElement {
     onPadNext: props.onPadNext,
     onPadDone: props.onPadDone,
   };
+}
+
+function renderBridgeSelfIntersectModal(props: BridgePanelProps): ReactElement | null {
+  if (!props.bridgeSupportEnabled || !props.selfIntersectConfirmOpen || !props.selfIntersection) {
+    return null;
+  }
+  return (
+    <BridgeSelfIntersectModal
+      info={props.selfIntersection}
+      mode={props.draft.mode}
+      onKeep={() => {
+        props.onConfirmKeep?.();
+      }}
+      onFlipDirection={() => {
+        props.onConfirmFlipDirection?.();
+      }}
+      onCancel={() => {
+        props.onConfirmCancel?.();
+      }}
+    />
+  );
+}
+
+/** Floating desktop / bottom-sheet Bridge panel (`bridge-03`, `bridge-07`, `bridge-09..12`). */
+export function BridgePanel(props: BridgePanelProps): ReactElement {
+  const { draft, displayUnit } = props;
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const supportEnabled = Boolean(props.bridgeSupportEnabled);
+  const sameBodyDetected = Boolean(props.sameBodyDetected);
+  useDialogAutoFocus(dialogRef, {
+    active: !props.selfIntersectConfirmOpen,
+    trapFocus:
+      Boolean(props.showKeypadButton) && !props.padVisible && !props.selfIntersectConfirmOpen,
+  });
+  const shared = buildSharedNumeric(props, dialogRef);
 
   return (
-    <div
-      ref={dialogRef}
-      className="dlg-card bridge-panel"
-      role="dialog"
-      aria-label="Bridge"
-      data-testid="bridge-panel"
-      tabIndex={-1}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          e.stopPropagation();
-          props.onCancel();
-          return;
-        }
-        handleDialogContainerKeyDown(e, applyDisabled, props.onApply);
-      }}
-    >
-      <BridgePanelHeader featureLabel={props.featureLabel} warningMessage={draft.warningMessage} />
-      <BridgeNodeChips draft={draft} onUpdateDraft={props.onUpdateDraft} />
-      <BridgeResultSection
-        draft={draft}
-        shared={shared}
-        closedSketches={props.closedSketches}
-        displayUnit={displayUnit}
-        canJoin={props.canJoin}
-        joinDisabledReason={props.joinDisabledReason}
-        onUpdateDraft={props.onUpdateDraft}
-      />
-      <DialogActionButtons
-        applyDisabled={applyDisabled}
-        disabledReason={props.disabledReason}
-        applyTestId="bridge-ok"
-        cancelTestId="bridge-cancel"
-        onApply={props.onApply}
-        onCancel={props.onCancel}
-      />
-    </div>
+    <>
+      <div
+        ref={dialogRef}
+        className="dlg-card bridge-panel"
+        role="dialog"
+        aria-label="Bridge"
+        data-testid="bridge-panel"
+        tabIndex={-1}
+        onKeyDown={(e) => {
+          if (props.selfIntersectConfirmOpen) return;
+          if (e.key === 'Escape') {
+            e.stopPropagation();
+            props.onCancel();
+            return;
+          }
+          handleDialogContainerKeyDown(e, !props.canApply, props.onApply);
+        }}
+      >
+        <BridgePanelHeader
+          featureLabel={props.featureLabel}
+          warningMessage={draft.warningMessage}
+        />
+        {supportEnabled ? (
+          <BridgeModeAndStatus
+            draft={draft}
+            sameBodyDetected={sameBodyDetected}
+            supportHitStatus={props.supportHitStatus}
+            onUpdateDraft={props.onUpdateDraft}
+          />
+        ) : null}
+        <BridgeNodeChips
+          draft={draft}
+          singleSlot={supportEnabled && draft.mode === 'support'}
+          onUpdateDraft={props.onUpdateDraft}
+        />
+        <BridgeResultSection
+          draft={draft}
+          shared={shared}
+          closedSketches={props.closedSketches}
+          displayUnit={displayUnit}
+          canJoin={props.canJoin}
+          bridgeSupportEnabled={supportEnabled}
+          sameBodyDetected={sameBodyDetected}
+          joinDisabledReason={props.joinDisabledReason}
+          onUpdateDraft={props.onUpdateDraft}
+        />
+        <DialogActionButtons
+          applyDisabled={!props.canApply}
+          disabledReason={props.disabledReason}
+          applyTestId="bridge-ok"
+          cancelTestId="bridge-cancel"
+          onApply={props.onApply}
+          onCancel={props.onCancel}
+        />
+      </div>
+      {renderBridgeSelfIntersectModal(props)}
+    </>
   );
 }

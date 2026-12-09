@@ -37,6 +37,37 @@ function boxProfile(id: string, minX: number, maxX: number, minY = 0, maxY = 20)
   };
 }
 
+function polygonProfile(
+  id: string,
+  pts: readonly { readonly x: number; readonly y: number }[],
+): KernelProfile2D {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const p of pts) {
+    minX = Math.min(minX, p.x);
+    maxX = Math.max(maxX, p.x);
+    minY = Math.min(minY, p.y);
+    maxY = Math.max(maxY, p.y);
+  }
+  const first = pts[0] ?? { x: 0, y: 0 };
+  const segmentsMm = pts.map((_p, idx) => ({
+    kind: 'line' as const,
+    endMm: pts[(idx + 1) % pts.length] ?? first,
+  }));
+  return {
+    id,
+    closed: true,
+    areaMm2: (maxX - minX) * (maxY - minY),
+    boundsMm: { minX, maxX, minY, maxY },
+    planeOriginMm: { x: 0, y: 0, z: 0 },
+    planeNormal: { x: 0, y: 0, z: 1 },
+    planeXAxis: { x: 1, y: 0, z: 0 },
+    loopsMm: [{ pointsMm: [...pts], startMm: first, segmentsMm }],
+  };
+}
+
 function twoPointMap(): Record<string, KernelBridgePoint> {
   return {
     'sk-a:pt-a': {
@@ -228,5 +259,229 @@ describe('Bridge kernel (OCCT + FakeKernel)', () => {
     expect(res.status).toBe('ok');
     expect(res.shapes).toHaveLength(3);
     expect(res.shapes[2]?.volumeMm3).toBeCloseTo(1800, 1);
+  });
+
+  it('handles same-body Join, Support mode (-Z ray cast, Taper, Foot, Breakaway gap, no-hit warning), and 3-wall self-intersection in OCCT', async () => {
+    const oc = await initOpenCascade();
+    setOC(oc);
+    const session = createSolidSession();
+    try {
+      // 1. Same-body U-slot Join: base y=[0..10], two walls x=[0..20] and x=[140..160] up to y=60, extruded Z=40.
+      const uProfile = polygonProfile('sk-u', [
+        { x: 0, y: 0 },
+        { x: 160, y: 0 },
+        { x: 160, y: 60 },
+        { x: 140, y: 60 },
+        { x: 140, y: 10 },
+        { x: 20, y: 10 },
+        { x: 20, y: 60 },
+        { x: 0, y: 60 },
+      ]);
+      const exU: ExtrudeFeature = {
+        id: 'ex-u',
+        name: 'Extrude U',
+        suppressed: false,
+        kind: 'extrude',
+        sketchId: 'sk-u',
+        profileId: null,
+        distanceMm: 40,
+        direction: 'positive',
+      };
+      const samePoints: Record<string, KernelBridgePoint> = {
+        'sk-a:pt-a': {
+          pointMm: { x: 20, y: 40, z: 20 },
+          normal: { x: 1, y: 0, z: 0 },
+          sketchId: 'sk-a',
+          entityId: 'pt-a',
+          ownerBodyId: 'ex-u',
+        },
+        'sk-b:pt-b': {
+          pointMm: { x: 140, y: 40, z: 20 },
+          normal: { x: -1, y: 0, z: 0 },
+          sketchId: 'sk-b',
+          entityId: 'pt-b',
+          ownerBodyId: 'ex-u',
+        },
+      };
+      const sameBodyBridge: BridgeFeature = {
+        id: 'br-same',
+        name: 'Bridge Same',
+        suppressed: false,
+        kind: 'bridge',
+        mode: 'two-nodes',
+        nodeA: { sketchId: 'sk-a', pointId: 'pt-a' },
+        nodeB: { sketchId: 'sk-b', pointId: 'pt-b' },
+        profile: { kind: 'rect', widthMm: 10, thicknessMm: 6 },
+        rotationDeg: 0,
+        operation: 'join',
+        targetBodyIds: ['ex-u'],
+      };
+      const rBase = runRebuild(session, { features: [exU], profiles: { 'sk-u': uProfile } });
+      const baseVol = rBase.shapes[0]?.volumeMm3 ?? 0;
+      const rSame = runRebuild(session, {
+        features: [exU, sameBodyBridge],
+        profiles: { 'sk-u': uProfile },
+        points: samePoints,
+      });
+      expect(rSame.status).toBe('ok');
+      expect(rSame.shapes).toHaveLength(1);
+      expect(rSame.shapes[0]?.featureId).toBe('ex-u');
+      expect(rSame.shapes[0]?.volumeMm3).toBeCloseTo(baseVol + 10 * 6 * 120, -1);
+      expect(rSame.featureReports[1]?.bridgeSelfIntersection).toBeUndefined();
+      const sameHandle = rSame.shapes[0]?.handleId;
+      if (!sameHandle) throw new Error('Expected same-body joined handle');
+      expect(
+        runExportMesh(session, { handleIds: [sameHandle], format: 'stl' }).triangleCount,
+      ).toBeGreaterThan(0);
+
+      // 2. Support mode on a C-bracket (profile in XZ via XY extrude turned into overhang? Let's build a C-bracket in Z using two extrudes joined or a YZ-plane profile!).
+      const cProfile: KernelProfile2D = {
+        ...polygonProfile('sk-c', [
+          { x: 0, y: 0 },
+          { x: 120, y: 0 },
+          { x: 120, y: 20 },
+          { x: 30, y: 20 },
+          { x: 30, y: 210 },
+          { x: 120, y: 210 },
+          { x: 120, y: 230 },
+          { x: 0, y: 230 },
+        ]),
+        planeOriginMm: { x: 0, y: 0, z: 0 },
+        planeNormal: { x: 0, y: 1, z: 0 },
+        planeXAxis: { x: 1, y: 0, z: 0 },
+      };
+      // Note: planeNormal=(0,1,0), planeXAxis=(1,0,0) -> planeYAxis = normal x xAxis = (0,0,-1);
+      // Use planeNormal=(0,-1,0), planeXAxis=(1,0,0) so planeYAxis = (0,0,1) (+Z)!
+      const cProfileUp: KernelProfile2D = {
+        ...cProfile,
+        planeNormal: { x: 0, y: -1, z: 0 },
+      };
+      const exC: ExtrudeFeature = {
+        id: 'ex-c',
+        name: 'Extrude C',
+        suppressed: false,
+        kind: 'extrude',
+        sketchId: 'sk-c',
+        profileId: null,
+        distanceMm: 60,
+        direction: 'negative',
+      };
+      const supportPoints: Record<string, KernelBridgePoint> = {
+        'sk-sup:pt-sup': {
+          pointMm: { x: 90, y: 30, z: 210 },
+          normal: { x: 0, y: 0, z: -1 },
+          sketchId: 'sk-sup',
+          entityId: 'pt-sup',
+          ownerBodyId: 'ex-c',
+        },
+      };
+      const supportJoin: BridgeFeature = {
+        id: 'br-sup',
+        name: 'Support 1',
+        suppressed: false,
+        kind: 'bridge',
+        mode: 'support',
+        nodeA: { sketchId: 'sk-sup', pointId: 'pt-sup' },
+        direction: '-z',
+        breakawayGapMm: 0,
+        contactEnd: 'none',
+        profile: { kind: 'rect', widthMm: 10, thicknessMm: 6 },
+        rotationDeg: 0,
+        operation: 'join',
+      };
+      const rSupBase = runRebuild(session, { features: [exC], profiles: { 'sk-c': cProfileUp } });
+      const cBaseVol = rSupBase.shapes[0]?.volumeMm3 ?? 0;
+      const rSup = runRebuild(session, {
+        features: [exC, supportJoin],
+        profiles: { 'sk-c': cProfileUp },
+        points: supportPoints,
+      });
+      expect(rSup.status).toBe('ok');
+      expect(rSup.shapes).toHaveLength(1);
+      expect(rSup.featureReports[1]?.bridgeHit?.distanceMm).toBeCloseTo(190, 2);
+      expect(rSup.shapes[0]?.volumeMm3).toBeCloseTo(cBaseVol + 10 * 6 * 190, -1);
+
+      // Taper & Foot & 0.2 mm breakaway gap (New body).
+      const supportTaper: BridgeFeature = {
+        ...supportJoin,
+        id: 'br-taper',
+        contactEnd: 'taper',
+        operation: 'new-body',
+      };
+      const rTaper = runRebuild(session, {
+        features: [exC, supportTaper],
+        profiles: { 'sk-c': cProfileUp },
+        points: supportPoints,
+      });
+      expect(rTaper.shapes).toHaveLength(2);
+      expect(rTaper.shapes[1]?.volumeMm3).toBeCloseTo((7 / 12) * 60 * 190, -1);
+
+      const supportFootGap: BridgeFeature = {
+        ...supportJoin,
+        id: 'br-foot-gap',
+        contactEnd: 'foot',
+        breakawayGapMm: 0.2,
+        operation: 'new-body',
+      };
+      const rFoot = runRebuild(session, {
+        features: [exC, supportFootGap],
+        profiles: { 'sk-c': cProfileUp },
+        points: supportPoints,
+      });
+      expect(rFoot.shapes).toHaveLength(2);
+      expect(rFoot.shapes[1]?.boundingBoxMm.min.z).toBeCloseTo(20.2, 2);
+      expect(rFoot.shapes[1]?.volumeMm3).toBeGreaterThan(60 * 189.8);
+
+      // Support +Z into open air emits warning with no bridgeHit.
+      const supportMiss: BridgeFeature = {
+        ...supportJoin,
+        id: 'br-miss',
+        direction: '+z',
+        operation: 'new-body',
+      };
+      const rMiss = runRebuild(session, {
+        features: [exC, supportMiss],
+        profiles: { 'sk-c': cProfileUp },
+        points: supportPoints,
+      });
+      expect(rMiss.featureReports[1]?.status).toBe('warning');
+      expect(rMiss.featureReports[1]?.bridgeHit).toBeUndefined();
+
+      // 3-wall self-intersection (24 mm middle wall between x=68 and x=92).
+      const threeWallProfile = polygonProfile('sk-3w', [
+        { x: 0, y: 0 },
+        { x: 160, y: 0 },
+        { x: 160, y: 60 },
+        { x: 140, y: 60 },
+        { x: 140, y: 10 },
+        { x: 92, y: 10 },
+        { x: 92, y: 60 },
+        { x: 68, y: 60 },
+        { x: 68, y: 10 },
+        { x: 20, y: 10 },
+        { x: 20, y: 60 },
+        { x: 0, y: 60 },
+      ]);
+      const ex3W: ExtrudeFeature = {
+        ...exU,
+        id: 'ex-3w',
+        sketchId: 'sk-3w',
+      };
+      const samePtA = samePoints['sk-a:pt-a'];
+      const samePtB = samePoints['sk-b:pt-b'];
+      if (!samePtA || !samePtB) throw new Error('Missing same-body points');
+      const r3W = runRebuild(session, {
+        features: [ex3W, { ...sameBodyBridge, targetBodyIds: ['ex-3w'] }],
+        profiles: { 'sk-3w': threeWallProfile },
+        points: {
+          'sk-a:pt-a': { ...samePtA, ownerBodyId: 'ex-3w' },
+          'sk-b:pt-b': { ...samePtB, ownerBodyId: 'ex-3w' },
+        },
+      });
+      expect(r3W.featureReports[1]?.bridgeSelfIntersection).toBeDefined();
+      expect(r3W.featureReports[1]?.bridgeSelfIntersection?.lengthMm).toBeCloseTo(24, 1);
+    } finally {
+      disposeSolidSession(session);
+    }
   });
 });
