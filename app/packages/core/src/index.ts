@@ -383,8 +383,10 @@ export {
   removeCamOperationCommand,
   removeCamToolCommand,
   setCamSetupCommand,
+  toggleCamOperationSuppressedCommand,
   updateCamOperationCommand,
   upsertCamToolCommand,
+  upsertCamToolsBatchCommand,
 } from './commands/camCommands';
 export * from './store/timeCursor';
 export * from './document/motionTypes';

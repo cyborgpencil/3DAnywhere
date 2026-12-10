@@ -38,6 +38,27 @@ export function upsertCamToolCommand(tool: CamTool): Command {
   });
 }
 
+export function upsertCamToolsBatchCommand(tools: readonly CamTool[]): Command {
+  return createCommand('cam.upsertToolsBatch', 'Import CAM tools', (draft) => {
+    const cam = ensureCam(draft);
+    for (const tool of tools) {
+      const idx = cam.tools.findIndex((t) => t.id === tool.id || t.toolNumber === tool.toolNumber);
+      if (idx >= 0) cam.tools[idx] = castDraft(tool);
+      else cam.tools.push(castDraft(tool));
+    }
+  });
+}
+
+export function toggleCamOperationSuppressedCommand(opId: NodeId): Command {
+  return createCommand('cam.toggleOpSuppressed', 'Toggle CAM operation', (draft) => {
+    const cam = ensureCam(draft);
+    const idx = cam.operations.findIndex((o) => o.id === opId);
+    const cur = idx >= 0 ? cam.operations[idx] : undefined;
+    if (!cur) throw new Error(`CAM operation "${opId}" not found.`);
+    cam.operations[idx] = castDraft({ ...cur, suppressed: !cur.suppressed });
+  });
+}
+
 export function removeCamToolCommand(toolId: NodeId): Command {
   return createCommand('cam.removeTool', 'Remove CAM tool', (draft) => {
     const cam = ensureCam(draft);

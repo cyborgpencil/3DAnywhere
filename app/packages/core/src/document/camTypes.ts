@@ -47,6 +47,8 @@ export type CamTool = {
   readonly coolant?: string | undefined;
   readonly tloMm?: number | undefined;
   readonly group?: string | undefined;
+  readonly enabled?: boolean | undefined;
+  readonly taperAngleDeg?: number | undefined;
   readonly perMaterial?: Readonly<Record<string, CamToolMaterialFeeds>> | undefined;
   readonly notes?: string | undefined;
   readonly source?: string | undefined;
@@ -112,6 +114,20 @@ export type CamOperation = {
   readonly peckDepthMm?: number | undefined;
   readonly setupId?: NodeId | undefined;
   readonly customGcode?: string | undefined;
+  readonly side?: 'inside' | 'outside' | 'on' | undefined;
+  readonly cutDepthMm?: number | undefined;
+  readonly startZMm?: number | undefined;
+  readonly tabsEnabled?: boolean | undefined;
+  readonly tabCount?: number | undefined;
+  readonly tabWidthMm?: number | undefined;
+  readonly tabHeightMm?: number | undefined;
+  readonly pocketStrategy?: 'offset-in' | 'offset-out' | 'raster' | undefined;
+  readonly leadInArcMm?: number | undefined;
+  readonly rampAngleDeg?: number | undefined;
+  readonly drillCycle?: 'G81' | 'G82' | 'G83' | 'G73' | undefined;
+  readonly dwellSec?: number | undefined;
+  readonly targetSketchIds?: readonly NodeId[] | undefined;
+  readonly geometryHash?: string | undefined;
 };
 
 export type CamMaterialCategory = 'wood' | 'plastic' | 'aluminum' | 'steel';

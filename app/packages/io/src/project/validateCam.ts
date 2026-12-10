@@ -44,6 +44,9 @@ const OP_KINDS = new Set([
 ]);
 const MATERIAL_CATS = new Set(['wood', 'plastic', 'aluminum', 'steel']);
 const FIXTURE_PRESETS = new Set(['none', 'smw-plate', 'hobby-mod-vise', 'smw-and-vise']);
+const CONTOUR_SIDES = new Set(['inside', 'outside', 'on']);
+const POCKET_STRATEGIES = new Set(['offset-in', 'offset-out', 'raster']);
+const DRILL_CYCLES = new Set(['G81', 'G82', 'G83', 'G73']);
 
 function fail(message: string): never {
   throw new ImportSafetyError('corrupt', message);
@@ -88,6 +91,9 @@ function validateTool(raw: unknown): void {
   posNum(t.spindleRpm, 'spindleRpm');
   posNum(t.feedMmMin, 'feedMmMin');
   posNum(t.plungeMmMin, 'plungeMmMin');
+  if (t.enabled !== undefined && typeof t.enabled !== 'boolean')
+    fail('Invalid CAM tool enabled flag.');
+  if (t.taperAngleDeg !== undefined) nonNegNum(t.taperAngleDeg, 'taperAngleDeg');
   if (t.holder !== undefined) {
     const holder = t.holder as Record<string, unknown> | null;
     if (!holder || typeof holder !== 'object') fail('Invalid CAM tool holder.');
@@ -106,6 +112,15 @@ function validateOperation(raw: unknown): void {
   posNum(op.stepoverMm, 'stepoverMm');
   posNum(op.stepdownMm, 'stepdownMm');
   nonNegNum(op.stockToLeaveMm, 'stockToLeaveMm');
+  if (op.side !== undefined && !CONTOUR_SIDES.has(op.side)) {
+    fail('Invalid CAM operation side.');
+  }
+  if (op.pocketStrategy !== undefined && !POCKET_STRATEGIES.has(op.pocketStrategy)) {
+    fail('Invalid CAM operation pocketStrategy.');
+  }
+  if (op.drillCycle !== undefined && !DRILL_CYCLES.has(op.drillCycle)) {
+    fail('Invalid CAM operation drillCycle.');
+  }
 }
 
 function validateSetupRecord(raw: unknown): void {
