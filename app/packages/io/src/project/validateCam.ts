@@ -32,6 +32,9 @@ const WCS_CODES = new Set(['G54', 'G55', 'G56', 'G57', 'G58', 'G59', 'G59.1', 'G
 const OP_KINDS = new Set([
   'parallel-finishing',
   'waterline-finishing',
+  'scallop-finishing',
+  'pencil-finishing',
+  'steep-shallow-finishing',
   'pocket-roughing',
   'drilling',
   'contour-3d',
@@ -44,6 +47,9 @@ const OP_KINDS = new Set([
   'chamfer-2d',
   'engrave',
   'v-carve',
+  'rotary-indexed',
+  'rotary-wrap',
+  'probe-macro',
   'custom-gcode',
 ]);
 const MATERIAL_CATS = new Set(['wood', 'plastic', 'aluminum', 'steel']);
@@ -81,6 +87,14 @@ function validateSetup(raw: unknown): void {
   if (!WCS_CODES.has(String(s.wcsCode))) fail('Invalid CAM wcsCode.');
   if (!POST_SET.has(String(s.machine))) fail('Invalid CAM machine post flavor.');
   posNum(s.safeZMm, 'safeZMm');
+  const stockShape: unknown = s.stockShape;
+  if (stockShape !== undefined && stockShape !== 'box' && stockShape !== 'cylinder') {
+    fail('Invalid CAM stockShape.');
+  }
+  if (s.cylinderDiameterMm !== undefined) posNum(s.cylinderDiameterMm, 'cylinderDiameterMm');
+  if (s.cylinderLengthMm !== undefined) posNum(s.cylinderLengthMm, 'cylinderLengthMm');
+  if (s.chuckKeepOutMm !== undefined) nonNegNum(s.chuckKeepOutMm, 'chuckKeepOutMm');
+  if (s.tailstockKeepOutMm !== undefined) nonNegNum(s.tailstockKeepOutMm, 'tailstockKeepOutMm');
 }
 
 function validateTool(raw: unknown): void {
@@ -134,6 +148,12 @@ function validateOperation(raw: unknown): void {
   const roughStrategy: unknown = op.roughingStrategy;
   if (roughStrategy !== undefined && roughStrategy !== 'raster' && roughStrategy !== 'z-level') {
     fail('Invalid CAM operation roughingStrategy.');
+  }
+  if (op.steepShallowDeg !== undefined) nonNegNum(op.steepShallowDeg, 'steepShallowDeg');
+  if (op.scallopCuspMm !== undefined) posNum(op.scallopCuspMm, 'scallopCuspMm');
+  const rotaryMode: unknown = op.rotaryMode;
+  if (rotaryMode !== undefined && rotaryMode !== '3plus1' && rotaryMode !== 'wrap-g93') {
+    fail('Invalid CAM operation rotaryMode.');
   }
 }
 

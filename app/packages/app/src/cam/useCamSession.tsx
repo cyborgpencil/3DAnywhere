@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   isFeatureEnabled,
+  type CamProbeMacroKind,
   type CamStockBox,
   type CamStockSetup,
   type ProjectDocument,
-  type Vec3Mm,
 } from '@3da/core';
-import type { CamOverlaySpec, CamToolpathSegment } from '@3da/render';
+import type { CamOverlaySpec } from '@3da/render';
 import type { LeftRailPartAction } from '@3da/ui';
 import type { BodyMeshView } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
 import type {
   Cam25dDraft,
+  Cam4AxisDraft,
+  CamRotaryToolpathResult,
   CamToolpathResult,
+  CylinderSimulationResult,
   DrillingDraft,
   DrillingToolpathResult,
   FinishingDraft,
@@ -35,6 +38,8 @@ import {
   useCamSaveHandlers,
 } from './camSessionHelpers';
 import { runStockSimJob } from './camV2Runners';
+import { default4AxisDraft, useCamV3Handlers } from './camV3Runners';
+import { buildCamMachineVisual } from './camVisualHelpers';
 
 export type CamSessionDeps = {
   readonly runtime: AppRuntime;
@@ -140,11 +145,14 @@ function useCamDrafts() {
   const [roughingDraft, setRoughingDraft] = useState<RoughingDraft | null>(null);
   const [drillingDraft, setDrillingDraft] = useState<DrillingDraft | null>(null);
   const [draft25d, setDraft25d] = useState<Cam25dDraft | null>(null);
+  const [draft4Axis, setDraft4Axis] = useState<Cam4AxisDraft | null>(null);
   const [opResults, setOpResults] = useState<Readonly<Record<string, CamToolpathResult>>>({});
   const [activeToolId, setActiveToolId] = useState('tool-ball-3');
   const [busy, setBusy] = useState(false);
   const [progressText, setProgressText] = useState<string | null>(null);
   const [result, setResult] = useState<CamToolpathResult | null>(null);
+  const [rotaryResult, setRotaryResult] = useState<CamRotaryToolpathResult | null>(null);
+  const [cylSimResult, setCylSimResult] = useState<CylinderSimulationResult | null>(null);
   const [drillResult, setDrillResult] = useState<DrillingToolpathResult | null>(null);
   const [simResult, setSimResult] = useState<StockSimulationResult | null>(null);
   const [ncText, setNcText] = useState<string | null>(null);
@@ -165,6 +173,8 @@ function useCamDrafts() {
     setDrillingDraft,
     draft25d,
     setDraft25d,
+    draft4Axis,
+    setDraft4Axis,
     opResults,
     setOpResults,
     activeToolId,
@@ -175,6 +185,10 @@ function useCamDrafts() {
     setProgressText,
     result,
     setResult,
+    rotaryResult,
+    setRotaryResult,
+    cylSimResult,
+    setCylSimResult,
     drillResult,
     setDrillResult,
     simResult,
@@ -190,6 +204,7 @@ function useCamState(deps: CamSessionDeps) {
   const saves = useCamSaveHandlers(opsDeps);
   const opMgmt = useCamOpManagementHandlers(opsDeps, saves.ensureLoaded, saves.openPanel);
   const runs = useCamRunHandlers(opsDeps, saves.ensureLoaded);
+  const v3 = useCamV3Handlers(opsDeps, saves.ensureLoaded);
   const sim = useCamSimState({
     active: d.active,
     panel: d.panel,
@@ -203,7 +218,7 @@ function useCamState(deps: CamSessionDeps) {
     setBusy: d.setBusy,
     setSimResult: d.setSimResult,
   });
-  return { doc: deps.doc, meshes: deps.meshes, ...d, ...saves, ...opMgmt, ...runs, ...sim };
+  return { doc: deps.doc, meshes: deps.meshes, ...d, ...saves, ...opMgmt, ...runs, ...v3, ...sim };
 }
 
 function renderCamChrome(
@@ -229,6 +244,18 @@ function buildCamChromeHandlers(s: ReturnType<typeof useCamState>) {
     },
     onGenerate25d: () => {
       void s.onGenerate25d();
+    },
+    onChange4Axis: (p: Partial<Cam4AxisDraft>) => {
+      s.setDraft4Axis((c) => (c ? { ...c, ...p } : c));
+    },
+    onGenerate4Axis: () => {
+      void s.onGenerate4Axis();
+    },
+    onRunCylinderSim: () => {
+      void s.onRunCylinderSim();
+    },
+    onEmitProbeNc: (nc: string, k: CamProbeMacroKind) => {
+      s.onEmitProbeNc(nc, k);
     },
     onChangeFinishing: (p: Partial<FinishingDraft>) => {
       s.setFinishingDraft((c) => (c ? { ...c, ...p } : c));
@@ -301,10 +328,13 @@ function buildCamChromeProps(s: ReturnType<typeof useCamState>, stockPreview: Ca
     roughingDraft: s.roughingDraft,
     drillingDraft: s.drillingDraft,
     draft25d: s.draft25d,
+    draft4Axis: s.draft4Axis,
     detectedHoles: holes,
     busy: s.busy,
     progressText: s.progressText,
     result: s.result,
+    rotaryResult: s.rotaryResult,
+    cylSimResult: s.cylSimResult,
     drillResult: s.drillResult,
     ncText: s.ncText,
     simProgress01: s.simProgress01,
@@ -314,55 +344,26 @@ function buildCamChromeProps(s: ReturnType<typeof useCamState>, stockPreview: Ca
   };
 }
 
-function sampleToolpathTip(
-  segments: readonly CamToolpathSegment[],
-  progress01: number,
-  homeMm: Vec3Mm,
-): Vec3Mm {
-  if (segments.length === 0) return homeMm;
-  const clamped = Math.max(0, Math.min(1, progress01));
-  const scaled = clamped * segments.length;
-  const idx = Math.min(segments.length - 1, Math.floor(scaled));
-  const seg = segments[idx];
-  if (!seg) return homeMm;
-  const frac = clamped >= 1 ? 1 : scaled - idx;
-  return {
-    x: seg.start.x + (seg.end.x - seg.start.x) * frac,
-    y: seg.start.y + (seg.end.y - seg.start.y) * frac,
-    z: seg.start.z + (seg.end.z - seg.start.z) * frac,
-  };
-}
-
-function buildCamMachineVisual(
+function machineVisualArgs(
   stockPreview: CamStockBox,
   panel: CamPanelKind,
   s: ReturnType<typeof useCamState>,
-  tools: ReturnType<NonNullable<CamFeatureModule>['resolveCamProject']>['tools'],
-): CamOverlaySpec['machine'] {
-  const activeToolId =
+  tools: ReturnType<CamFeatureModule['resolveCamProject']>['tools'],
+) {
+  const toolId =
     panel === 'roughing'
       ? (s.roughingDraft?.toolId ?? s.activeToolId)
       : panel === 'drilling'
         ? (s.drillingDraft?.toolId ?? s.activeToolId)
         : (s.finishingDraft?.toolId ?? s.activeToolId);
-  const activeTool = tools.find((t) => t.id === activeToolId) ?? tools[0];
-  const toolDiameterMm = activeTool?.diameterMm ?? 3.175;
-  const toolLengthMm = activeTool?.fluteLengthMm ? Math.max(27, activeTool.fluteLengthMm + 2) : 27;
-  const homeMm: Vec3Mm = {
-    x: stockPreview.wcsOriginMm.x,
-    y: stockPreview.wcsOriginMm.y,
-    z: stockPreview.max.z + 18,
-  };
-  const segs = s.result?.segments ?? [];
-  const toolTipMm =
-    panel === 'simulate' && segs.length > 0
-      ? sampleToolpathTip(segs, s.simProgress01, homeMm)
-      : homeMm;
   return {
-    toolDiameterMm,
-    toolLengthMm,
-    toolTipMm,
-    showStockBlock: !(panel === 'simulate' && Boolean(s.simResult?.stockMesh)),
+    stockPreview,
+    panel,
+    toolId,
+    segments: s.result?.segments ?? [],
+    simProgress01: s.simProgress01,
+    hasSimMesh: Boolean(s.simResult?.stockMesh),
+    tools,
   };
 }
 
@@ -376,6 +377,7 @@ function useCamLifecycle(runtime: AppRuntime, s: ReturnType<typeof useCamState>)
     setRoughingDraft,
     setDrillingDraft,
     setDraft25d,
+    setDraft4Axis,
     setBusy,
     setSimPlaying,
     ensureLoaded,
@@ -389,11 +391,13 @@ function useCamLifecycle(runtime: AppRuntime, s: ReturnType<typeof useCamState>)
     setRoughingDraft((cur) => cur ?? defaultRoughingDraft(mod));
     setDrillingDraft((cur) => cur ?? defaultDrillingDraft(mod));
     setDraft25d((cur) => cur ?? default25dDraft(mod));
+    setDraft4Axis((cur) => cur ?? default4AxisDraft(mod, camData.setup));
   }, [
     ensureLoaded,
     runtime.store,
     setActive,
     setDraft25d,
+    setDraft4Axis,
     setDrillingDraft,
     setFinishingDraft,
     setRoughingDraft,
@@ -448,7 +452,9 @@ export function useCamSession(deps: CamSessionDeps) {
             stock: stockPreview,
             segments: s.result?.segments ?? [],
             stockMesh: panel === 'simulate' ? s.simResult?.stockMesh : undefined,
-            machine: buildCamMachineVisual(stockPreview, panel, s, camProject?.tools ?? []),
+            machine: buildCamMachineVisual(
+              machineVisualArgs(stockPreview, panel, s, camProject?.tools ?? []),
+            ),
           }
         : null,
     [active, camProject?.tools, panel, s, stockPreview],

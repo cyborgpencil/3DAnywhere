@@ -26,6 +26,8 @@ export type CamToolpathIR = {
   readonly arcCenterIJ: Float32Array;
   readonly feeds: Float32Array;
   readonly dwells: Float32Array;
+  readonly endADeg?: Float32Array | undefined;
+  readonly feedModes?: Uint8Array | undefined;
   readonly startXyz: Vec3Mm;
   readonly toolId: string;
   readonly operationId: string;
@@ -104,8 +106,12 @@ export class CamToolpathIrBuilder {
   private readonly ij: number[] = [];
   private readonly feedList: number[] = [];
   private readonly dwellList: number[] = [];
+  private readonly aDegList: number[] = [];
+  private readonly feedModeList: number[] = [];
+  private hasRotaryMoves = false;
   private readonly startXyz: Vec3Mm;
   private cur: Vec3Mm;
+  private curADeg = 0;
   private cutLen = 0;
   private estSec = 0;
 
@@ -125,12 +131,20 @@ export class CamToolpathIrBuilder {
     jOff: number,
     feed: number,
     dwellSec: number,
+    aDeg?: number,
+    feedMode?: 'G93' | 'G94',
   ): void {
     this.kinds.push(kind);
     this.xyz.push(end.x, end.y, end.z);
     this.ij.push(iOff, jOff);
     this.feedList.push(feed);
     this.dwellList.push(dwellSec);
+    if (aDeg !== undefined || feedMode === 'G93') {
+      this.hasRotaryMoves = true;
+    }
+    const resolvedA = aDeg ?? this.curADeg;
+    this.aDegList.push(resolvedA);
+    this.feedModeList.push(feedMode === 'G93' ? 1 : 0);
     if (kind === CAM_IR_MOVE.ARC_CW || kind === CAM_IR_MOVE.ARC_CCW) {
       const { sweep, radius } = arcSweepAngleRad(
         this.cur.x,
@@ -149,22 +163,27 @@ export class CamToolpathIrBuilder {
     } else {
       const len = Math.hypot(end.x - this.cur.x, end.y - this.cur.y, end.z - this.cur.z);
       if (kind !== CAM_IR_MOVE.RAPID) this.cutLen += len;
-      const rate = kind === CAM_IR_MOVE.RAPID ? 3000 : feed;
-      this.estSec += rate > 0 ? (len / rate) * 60 : 0;
+      if (feedMode === 'G93' && feed > 0) {
+        this.estSec += 60 / feed;
+      } else {
+        const rate = kind === CAM_IR_MOVE.RAPID ? 3000 : feed;
+        this.estSec += rate > 0 ? (len / rate) * 60 : 0;
+      }
     }
     this.cur = end;
+    this.curADeg = resolvedA;
   }
 
-  appendRapid(end: Vec3Mm): void {
-    this.pushMove(CAM_IR_MOVE.RAPID, end, 0, 0, 0, 0);
+  appendRapid(end: Vec3Mm, aDeg?: number): void {
+    this.pushMove(CAM_IR_MOVE.RAPID, end, 0, 0, 0, 0, aDeg);
   }
 
-  appendFeed(end: Vec3Mm, feedMmMin: number): void {
-    this.pushMove(CAM_IR_MOVE.FEED, end, 0, 0, feedMmMin, 0);
+  appendFeed(end: Vec3Mm, feedMmMin: number, aDeg?: number, feedMode?: 'G93' | 'G94'): void {
+    this.pushMove(CAM_IR_MOVE.FEED, end, 0, 0, feedMmMin, 0, aDeg, feedMode);
   }
 
-  appendPlunge(end: Vec3Mm, plungeMmMin: number): void {
-    this.pushMove(CAM_IR_MOVE.PLUNGE, end, 0, 0, plungeMmMin, 0);
+  appendPlunge(end: Vec3Mm, plungeMmMin: number, aDeg?: number): void {
+    this.pushMove(CAM_IR_MOVE.PLUNGE, end, 0, 0, plungeMmMin, 0, aDeg);
   }
 
   appendArc(
@@ -190,6 +209,12 @@ export class CamToolpathIrBuilder {
       arcCenterIJ: Float32Array.from(this.ij),
       feeds: Float32Array.from(this.feedList),
       dwells: Float32Array.from(this.dwellList),
+      ...(this.hasRotaryMoves
+        ? {
+            endADeg: Float32Array.from(this.aDegList),
+            feedModes: Uint8Array.from(this.feedModeList),
+          }
+        : {}),
       startXyz: this.startXyz,
       toolId: this.meta.toolId,
       operationId: this.meta.operationId,
@@ -240,7 +265,16 @@ export function toolpathIrToSegments(
     }
     const segKind =
       kind === CAM_IR_MOVE.RAPID ? 'rapid' : kind === CAM_IR_MOVE.PLUNGE ? 'plunge' : 'feed';
-    out.push({ start: cur, end, kind: segKind });
+    const aDeg = ir.endADeg ? ir.endADeg[idx] : undefined;
+    const isG93 = ir.feedModes ? ir.feedModes[idx] === 1 : false;
+    const feedVal = ir.feeds[idx] ?? 0;
+    out.push({
+      start: cur,
+      end,
+      kind: segKind,
+      ...(aDeg !== undefined ? { aDeg } : {}),
+      ...(isG93 ? { feedMode: 'G93' as const, inverseTimeFeed: feedVal } : {}),
+    });
     cur = end;
   }
   return out;
@@ -259,11 +293,17 @@ export function segmentsToToolpathIr(
   for (const seg of segments) {
     const cur = builder.cursor;
     if (Math.hypot(seg.start.x - cur.x, seg.start.y - cur.y, seg.start.z - cur.z) > 1e-4) {
-      builder.appendRapid(seg.start);
+      builder.appendRapid(seg.start, seg.aDeg);
     }
-    if (seg.kind === 'rapid') builder.appendRapid(seg.end);
-    else if (seg.kind === 'plunge') builder.appendPlunge(seg.end, meta.plungeMmMin);
-    else builder.appendFeed(seg.end, meta.feedMmMin);
+    if (seg.kind === 'rapid') builder.appendRapid(seg.end, seg.aDeg);
+    else if (seg.kind === 'plunge') builder.appendPlunge(seg.end, meta.plungeMmMin, seg.aDeg);
+    else {
+      const rate =
+        seg.feedMode === 'G93' && seg.inverseTimeFeed !== undefined
+          ? seg.inverseTimeFeed
+          : meta.feedMmMin;
+      builder.appendFeed(seg.end, rate, seg.aDeg, seg.feedMode);
+    }
   }
   return builder.build();
 }
@@ -277,6 +317,8 @@ export function collectIrTransferables(ir: CamToolpathIR): ArrayBuffer[] {
     ir.arcCenterIJ.buffer,
     ir.feeds.buffer,
     ir.dwells.buffer,
+    ir.endADeg?.buffer,
+    ir.feedModes?.buffer,
   ];
   for (const buf of buffers) {
     if (buf instanceof ArrayBuffer) seen.add(buf);

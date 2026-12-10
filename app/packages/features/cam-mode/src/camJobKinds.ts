@@ -6,3 +6,5 @@ export const CAM_DRILLING_JOB_KIND = 'cam:drilling';
 export const CAM_SIMULATE_JOB_KIND = 'cam:simulate';
 export const CAM_25D_JOB_KIND = 'cam:25d';
 export const CAM_3D_RELIEF_JOB_KIND = 'cam:3d-relief';
+export const CAM_4AXIS_JOB_KIND = 'cam:4axis';
+export const CAM_CYLINDER_SIM_JOB_KIND = 'cam:cylinder-sim';

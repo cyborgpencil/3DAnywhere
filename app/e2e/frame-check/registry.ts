@@ -70,6 +70,11 @@ import {
   runMeshMode08Scenario,
 } from './scenarios/meshMode.ts';
 import {
+  runCamV301WaterlinePencilScenario,
+  runCamV3024AxisRotaryScenario,
+  runCamV303ProbeSendScenario,
+} from './scenarios/camV3.ts';
+import {
   runMoveGizmo01DragAxisSnapScenario,
   runMoveGizmo02PlaneNumericScenario,
   runSpb06MoveWidgetScenario,
@@ -524,6 +529,27 @@ export const FRAME_SCENARIOS: readonly FrameScenarioEntry[] = [
     htmlRelPath: 'cam-mode/mockups/cam-v2-03-adaptive-rest-chamfer.html',
     is3d: true,
     run: runCamV203AdaptiveRestChamferScenario,
+  },
+  {
+    id: 'cam-v3-01-waterline-pencil',
+    aliases: ['cam-v3-01', 'cam-mode/mockups/cam-v3-01-waterline-pencil.html'],
+    htmlRelPath: 'cam-mode/mockups/cam-v3-01-waterline-pencil.html',
+    is3d: true,
+    run: runCamV301WaterlinePencilScenario,
+  },
+  {
+    id: 'cam-v3-02-4axis-rotary',
+    aliases: ['cam-v3-02', 'cam-mode/mockups/cam-v3-02-4axis-rotary.html'],
+    htmlRelPath: 'cam-mode/mockups/cam-v3-02-4axis-rotary.html',
+    is3d: true,
+    run: runCamV3024AxisRotaryScenario,
+  },
+  {
+    id: 'cam-v3-03-probe-send',
+    aliases: ['cam-v3-03', 'cam-mode/mockups/cam-v3-03-probe-send.html'],
+    htmlRelPath: 'cam-mode/mockups/cam-v3-03-probe-send.html',
+    is3d: true,
+    run: runCamV303ProbeSendScenario,
   },
 ];
 

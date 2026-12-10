@@ -1,21 +1,31 @@
 import { useRef, type ReactElement } from 'react';
-import type { CamTool } from '@3da/core';
+import { isFeatureEnabled, type CamTool } from '@3da/core';
 import { DialogSegmentedRow, handleDialogContainerKeyDown, useDialogAutoFocus } from '@3da/ui';
-import type { CamToolpathResult } from './dropCutter';
+import type { CamToolpathResult, FinishingToolpathInput } from './dropCutter';
 import './camMode.css';
 
-const FINISHING_MODES = [
+const FINISHING_MODES_BASE = [
   { value: 'parallel-finishing', label: 'Parallel', testId: 'cam-finish-parallel' },
   { value: 'waterline-finishing', label: 'Waterline', testId: 'cam-finish-waterline' },
 ] as const;
 
+const FINISHING_MODES_V3 = [
+  { value: 'parallel-finishing', label: 'Parallel', testId: 'cam-finish-parallel' },
+  { value: 'waterline-finishing', label: 'Waterline', testId: 'cam-finish-waterline' },
+  { value: 'scallop-finishing', label: 'Scallop', testId: 'cam-finish-scallop' },
+  { value: 'pencil-finishing', label: 'Pencil', testId: 'cam-finish-pencil' },
+  { value: 'steep-shallow-finishing', label: 'Steep/Shallow', testId: 'cam-finish-steep-shallow' },
+] as const;
+
 export type FinishingDraft = {
-  readonly kind: 'parallel-finishing' | 'waterline-finishing';
+  readonly kind: FinishingToolpathInput['kind'];
   readonly toolId: string;
   readonly stepoverMm: number;
   readonly stepdownMm: number;
   readonly stockToLeaveMm: number;
   readonly angleDeg: number;
+  readonly steepShallowDeg?: number | undefined;
+  readonly scallopCuspMm?: number | undefined;
 };
 
 function FinishingNumRow(props: {
@@ -45,17 +55,61 @@ function FinishingNumRow(props: {
   );
 }
 
+function FinishingV3Fields(props: {
+  readonly draft: FinishingDraft;
+  readonly onChange: (patch: Partial<FinishingDraft>) => void;
+}): ReactElement | null {
+  if (!isFeatureEnabled('camV3')) return null;
+  const k = props.draft.kind;
+  return (
+    <>
+      {k === 'scallop-finishing' || k === 'steep-shallow-finishing' ? (
+        <FinishingNumRow
+          label="Scallop cusp"
+          testId="cam-finish-cusp"
+          value={props.draft.scallopCuspMm ?? 0.015}
+          min={0.005}
+          step={0.005}
+          onChange={(v) => {
+            props.onChange({ scallopCuspMm: v });
+          }}
+        />
+      ) : null}
+      {k === 'steep-shallow-finishing' ? (
+        <FinishingNumRow
+          label="Steep threshold°"
+          testId="cam-finish-steep-deg"
+          value={props.draft.steepShallowDeg ?? 45}
+          min={15}
+          step={5}
+          onChange={(v) => {
+            props.onChange({ steepShallowDeg: v });
+          }}
+        />
+      ) : null}
+      {k === 'waterline-finishing' ? (
+        <div className="cam-summary" data-testid="cam-finish-true-loops">
+          True slice loops · Clipper2 cutter offset
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 function FinishingFields(props: {
   readonly draft: FinishingDraft;
   readonly tools: readonly CamTool[];
   readonly onChange: (patch: Partial<FinishingDraft>) => void;
 }): ReactElement {
+  const v3 = isFeatureEnabled('camV3');
+  const modes = v3 ? FINISHING_MODES_V3 : FINISHING_MODES_BASE;
+  const k = props.draft.kind;
   return (
     <>
       <DialogSegmentedRow
         label="Strategy"
-        options={FINISHING_MODES}
-        selectedValue={props.draft.kind}
+        options={modes}
+        selectedValue={k}
         onSelect={(kind) => {
           props.onChange({ kind: kind as FinishingDraft['kind'] });
         }}
@@ -77,18 +131,7 @@ function FinishingFields(props: {
           ))}
         </select>
       </div>
-      {props.draft.kind === 'parallel-finishing' ? (
-        <FinishingNumRow
-          label="Stepover mm"
-          testId="cam-finish-stepover"
-          value={props.draft.stepoverMm}
-          min={0.2}
-          step={0.2}
-          onChange={(v) => {
-            props.onChange({ stepoverMm: v });
-          }}
-        />
-      ) : (
+      {k === 'waterline-finishing' || k === 'steep-shallow-finishing' ? (
         <FinishingNumRow
           label="Stepdown mm"
           testId="cam-finish-stepdown"
@@ -99,7 +142,19 @@ function FinishingFields(props: {
             props.onChange({ stepdownMm: v });
           }}
         />
+      ) : (
+        <FinishingNumRow
+          label="Stepover mm"
+          testId="cam-finish-stepover"
+          value={props.draft.stepoverMm}
+          min={0.2}
+          step={0.2}
+          onChange={(v) => {
+            props.onChange({ stepoverMm: v });
+          }}
+        />
       )}
+      <FinishingV3Fields draft={props.draft} onChange={props.onChange} />
       <FinishingNumRow
         label="Stock to leave"
         testId="cam-finish-stock-leave"

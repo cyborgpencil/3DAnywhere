@@ -41,13 +41,22 @@ export function resolveFinishingDraft(
 ): FinishingDraft {
   if (cur) return cur;
   const op = data.operations[0] ?? mod.DEFAULT_FINISHING_OP;
+  const kind =
+    op.kind === 'waterline-finishing' ||
+    op.kind === 'scallop-finishing' ||
+    op.kind === 'pencil-finishing' ||
+    op.kind === 'steep-shallow-finishing'
+      ? op.kind
+      : 'parallel-finishing';
   return {
-    kind: op.kind === 'waterline-finishing' ? 'waterline-finishing' : 'parallel-finishing',
+    kind,
     toolId: op.toolId,
     stepoverMm: op.stepoverMm,
     stepdownMm: op.stepdownMm,
     stockToLeaveMm: op.stockToLeaveMm,
     angleDeg: op.angleDeg ?? 0,
+    steepShallowDeg: op.steepShallowDeg ?? 45,
+    scallopCuspMm: op.scallopCuspMm ?? 0.015,
   };
 }
 
@@ -187,6 +196,8 @@ export async function runFinishingJob(args: {
     stockToLeaveMm: draft.stockToLeaveMm,
     angleDeg: draft.angleDeg,
     safeZMm: setup.safeZMm,
+    steepShallowDeg: draft.steepShallowDeg,
+    scallopCuspMm: draft.scallopCuspMm,
   };
   const computed = await runCamWorkerJob<CamToolpathResult>(
     mod,
@@ -196,9 +207,16 @@ export async function runFinishingJob(args: {
     jobInput,
     args.onProgress,
   );
+  const finishNameMap: Readonly<Record<FinishingDraft['kind'], string>> = {
+    'parallel-finishing': '3D Parallel Finishing',
+    'waterline-finishing': '3D Waterline Finishing',
+    'scallop-finishing': '3D Scallop Finishing',
+    'pencil-finishing': '3D Pencil Finishing',
+    'steep-shallow-finishing': '3D Steep/Shallow Finishing',
+  };
   const opPayload = {
     id: doc.cam?.operations[0]?.id ?? 'op-finishing-1',
-    name: draft.kind === 'waterline-finishing' ? '3D Waterline Finishing' : '3D Parallel Finishing',
+    name: finishNameMap[draft.kind],
     suppressed: false,
     kind: draft.kind,
     toolId: tool.id,
@@ -209,6 +227,8 @@ export async function runFinishingJob(args: {
     climb: true,
     rampLeadIn: false,
     angleDeg: draft.angleDeg,
+    steepShallowDeg: draft.steepShallowDeg,
+    scallopCuspMm: draft.scallopCuspMm,
     geometryHash: mod.computeCamGeometryHash(doc, setup),
   };
   runtime.store.dispatch(

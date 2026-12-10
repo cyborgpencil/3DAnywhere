@@ -1,14 +1,24 @@
 import { useMemo, useRef, useState, type ReactElement } from 'react';
-import type { CamOperation, CamPostFlavor, CamStockBox, CamStockSetup, CamTool } from '@3da/core';
+import {
+  isFeatureEnabled,
+  type CamOperation,
+  type CamPostFlavor,
+  type CamProbeMacroKind,
+  type CamStockBox,
+  type CamStockSetup,
+  type CamTool,
+} from '@3da/core';
 import { handleDialogContainerKeyDown, useDialogAutoFocus } from '@3da/ui';
 import { CAM_POST_DIALECTS } from './gcodePost';
 import { lintCamGcode, type GcodeLintResult } from './gcodeLinter';
 import type { CamSimWarning } from './stockSim';
+import { CamProbeSendPanel } from './CamProbeSendPanel';
 import './camMode.css';
 
 export type CamPostExportPanelProps = {
   readonly setup: CamStockSetup;
   readonly stock: CamStockBox;
+  readonly projectName?: string | undefined;
   readonly tools: readonly CamTool[];
   readonly operations: readonly CamOperation[];
   readonly ncText: string | null;
@@ -16,6 +26,7 @@ export type CamPostExportPanelProps = {
   readonly simWarnings?: readonly CamSimWarning[] | undefined;
   readonly onChangeDialect: (dialect: CamPostFlavor) => void;
   readonly onToggleOperation?: ((opId: string) => void) | undefined;
+  readonly onEmitProbeNc?: ((nc: string, macroKind: CamProbeMacroKind) => void) | undefined;
   readonly onDownloadNc: () => void;
   readonly onClose: () => void;
 };
@@ -190,12 +201,92 @@ function PostHeaderAndDialect(props: {
   );
 }
 
-/** CAM Post & `.nc` Export dialog (`cam-v1-03`): dialect toggle, op checklist, linter & preview. */
+function PostTabSwitcher(props: {
+  readonly tab: 'post' | 'probe';
+  readonly onChange: (tab: 'post' | 'probe') => void;
+}): ReactElement {
+  return (
+    <div className="cam-seg">
+      <button
+        type="button"
+        className={`cam-seg__btn${props.tab === 'post' ? ' cam-seg__btn--on' : ''}`}
+        data-testid="cam-post-tab-export"
+        onClick={() => {
+          props.onChange('post');
+        }}
+      >
+        Post .nc
+      </button>
+      <button
+        type="button"
+        className={`cam-seg__btn${props.tab === 'probe' ? ' cam-seg__btn--on' : ''}`}
+        data-testid="cam-post-tab-probe"
+        onClick={() => {
+          props.onChange('probe');
+        }}
+      >
+        Probe &amp; Send
+      </button>
+    </div>
+  );
+}
+
+function PostExportBody(props: {
+  readonly panelProps: CamPostExportPanelProps;
+  readonly dialect: 'carvera-air' | 'grbl';
+  readonly lint: GcodeLintResult;
+  readonly nc: string;
+  readonly mkrCount: number;
+  readonly criticalCount: number;
+  readonly confirmWarnings: boolean;
+  readonly blockedByWarnings: boolean;
+  readonly previewLines: string;
+  readonly copied: boolean;
+  readonly onChangeConfirm: (v: boolean) => void;
+  readonly onCopy: () => void;
+}): ReactElement {
+  const { panelProps: p } = props;
+  return (
+    <>
+      <PostHeaderAndDialect dialect={props.dialect} onChangeDialect={p.onChangeDialect} />
+      <PostStatusSection
+        operations={p.operations}
+        tools={p.tools}
+        wcsCode={p.setup.wcsCode}
+        estimatedMinutes={p.estimatedMinutes}
+        lint={props.lint}
+        nc={props.nc}
+        mkrCount={props.mkrCount}
+        onToggleOperation={p.onToggleOperation}
+      />
+      <PostCollisionBanner
+        criticalCount={props.criticalCount}
+        confirmWarnings={props.confirmWarnings}
+        onChangeConfirm={props.onChangeConfirm}
+      />
+      <pre className="cam-nc-preview" data-testid="cam-post-gcode-preview">
+        {props.previewLines || '(Generate a toolpath first to preview .nc G-code)'}
+      </pre>
+      <PostActionButtons
+        nc={props.nc}
+        copied={props.copied}
+        blockedByWarnings={props.blockedByWarnings}
+        onDownloadNc={p.onDownloadNc}
+        onCopy={props.onCopy}
+        onClose={p.onClose}
+      />
+    </>
+  );
+}
+
+/** CAM Post & `.nc` Export dialog (`cam-v1-03`, `cam-v3-03`): dialect toggle, op checklist, linter, probe macros & preview. */
 export function CamPostExportPanel(props: CamPostExportPanelProps): ReactElement {
   const ref = useRef<HTMLDivElement>(null);
   useDialogAutoFocus(ref, { onEscape: props.onClose });
+  const [tab, setTab] = useState<'post' | 'probe'>('post');
   const [copied, setCopied] = useState(false);
   const [confirmWarnings, setConfirmWarnings] = useState(false);
+  const v3Enabled = isFeatureEnabled('camV3');
   const criticalCount = (props.simWarnings ?? []).filter(
     (w) => w.kind === 'gouge' || w.kind === 'fixture-collision',
   ).length;
@@ -230,38 +321,40 @@ export function CamPostExportPanel(props: CamPostExportPanelProps): ReactElement
       aria-label="Post & Export .nc"
       data-testid="cam-post-panel"
       onKeyDown={(e) => {
-        handleDialogContainerKeyDown(e, nc.length === 0 || blockedByWarnings, props.onDownloadNc);
+        if (tab === 'post') {
+          handleDialogContainerKeyDown(e, nc.length === 0 || blockedByWarnings, props.onDownloadNc);
+        }
       }}
     >
-      <PostHeaderAndDialect dialect={dialect} onChangeDialect={props.onChangeDialect} />
-      <PostStatusSection
-        operations={props.operations}
-        tools={props.tools}
-        wcsCode={props.setup.wcsCode}
-        estimatedMinutes={props.estimatedMinutes}
-        lint={lint}
-        nc={nc}
-        mkrCount={mkrCount}
-        onToggleOperation={props.onToggleOperation}
-      />
-      <PostCollisionBanner
-        criticalCount={criticalCount}
-        confirmWarnings={confirmWarnings}
-        onChangeConfirm={setConfirmWarnings}
-      />
-      <pre className="cam-nc-preview" data-testid="cam-post-gcode-preview">
-        {previewLines || '(Generate a toolpath first to preview .nc G-code)'}
-      </pre>
-      <PostActionButtons
-        nc={nc}
-        copied={copied}
-        blockedByWarnings={blockedByWarnings}
-        onDownloadNc={props.onDownloadNc}
-        onCopy={() => {
-          void copyNc();
-        }}
-        onClose={props.onClose}
-      />
+      {v3Enabled ? <PostTabSwitcher tab={tab} onChange={setTab} /> : null}
+      {tab === 'probe' && v3Enabled ? (
+        <CamProbeSendPanel
+          setup={props.setup}
+          projectName={props.projectName}
+          ncText={props.ncText}
+          onEmitProbeNc={(probeNc, kind) => {
+            props.onEmitProbeNc?.(probeNc, kind);
+          }}
+          onClose={props.onClose}
+        />
+      ) : (
+        <PostExportBody
+          panelProps={props}
+          dialect={dialect}
+          lint={lint}
+          nc={nc}
+          mkrCount={mkrCount}
+          criticalCount={criticalCount}
+          confirmWarnings={confirmWarnings}
+          blockedByWarnings={blockedByWarnings}
+          previewLines={previewLines}
+          copied={copied}
+          onChangeConfirm={setConfirmWarnings}
+          onCopy={() => {
+            void copyNc();
+          }}
+        />
+      )}
     </div>
   );
 }

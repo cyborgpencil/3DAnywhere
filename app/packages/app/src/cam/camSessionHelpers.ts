@@ -1,6 +1,5 @@
 import { useCallback, type Dispatch, type SetStateAction } from 'react';
 import {
-  isFeatureEnabled,
   removeCamOperationCommand,
   setCamSetupCommand,
   toggleCamOperationSuppressedCommand,
@@ -13,12 +12,14 @@ import {
   type ProjectDocument,
 } from '@3da/core';
 import { isComputeJobCancelledError } from '@3da/compute';
-import type { LeftRailPartAction } from '@3da/ui';
 import type { BodyMeshView } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
 import type {
   Cam25dDraft,
+  Cam4AxisDraft,
+  CamRotaryToolpathResult,
   CamToolpathResult,
+  CylinderSimulationResult,
   DrillingDraft,
   DrillingToolpathResult,
   FinishingDraft,
@@ -37,128 +38,11 @@ import {
   runRoughingJob,
 } from './camJobRunners';
 import { runCam3dReliefOrZLevelJob, shouldUseCam3dReliefEngine } from './camV2Runners';
+import { default4AxisDraft } from './camV3Runners';
 import { loadCamFeature, type CamFeatureModule } from './camLoader';
 import type { CamPanelKind } from './CamPanelsChrome';
-
-function downloadNcText(filename: string, text: string): void {
-  if (typeof Blob === 'undefined' || typeof URL.createObjectURL !== 'function') return;
-  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
-  const href = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = href;
-  link.download = filename;
-  link.click();
-  setTimeout(() => {
-    URL.revokeObjectURL(href);
-  }, 1000);
-}
-
-const RAIL_SPECS = [
-  {
-    id: 'setup' as const,
-    label: 'Setup',
-    tip: 'Stock & WCS Setup',
-    icon: 'cube' as const,
-    key: 'W',
-  },
-  {
-    id: 'tools' as const,
-    label: 'Tools',
-    tip: 'Tool Library',
-    icon: 'settings' as const,
-    key: 'T',
-  },
-  {
-    id: 'ops25d' as const,
-    label: '2.5D',
-    tip: '2.5D Operations',
-    icon: 'rect' as const,
-    key: '2',
-    v1Only: true,
-  },
-  {
-    id: 'roughing' as const,
-    label: 'Roughing',
-    tip: '3D Pocket Roughing & Contour',
-    icon: 'boolean' as const,
-    key: 'R',
-  },
-  {
-    id: 'finishing' as const,
-    label: 'Finishing',
-    tip: '3D Finishing Toolpath',
-    icon: 'layers' as const,
-    key: 'F',
-  },
-  {
-    id: 'drilling' as const,
-    label: 'Drilling',
-    tip: '3D Drilling (G81/G83)',
-    icon: 'hole' as const,
-    key: 'D',
-  },
-  {
-    id: 'simulate' as const,
-    label: 'Simulate',
-    tip: '3D Material-Removal Simulation',
-    icon: 'eye' as const,
-    key: 'M',
-  },
-  {
-    id: 'ops' as const,
-    label: 'Ops',
-    tip: 'Operations Manager',
-    icon: 'features' as const,
-    key: 'O',
-    v1Only: true,
-  },
-];
-
-export function buildCamRailActions(deps: {
-  readonly panel: CamPanelKind;
-  readonly hasNc: boolean;
-  readonly hasToolpath: boolean;
-  readonly hasOps: boolean;
-  readonly onOpenPanel: (kind: CamPanelKind) => void;
-  readonly onPost: () => void;
-}): readonly LeftRailPartAction[] {
-  const v1 = isFeatureEnabled('camV1');
-  const specs = RAIL_SPECS.filter((s) => !('v1Only' in s && s.v1Only) || v1);
-  const items: LeftRailPartAction[] = specs.map((s) => {
-    const enabled = s.id !== 'simulate' || deps.hasToolpath;
-    return {
-      id: s.id,
-      testId: `rail-cam-${s.id}`,
-      label: s.label,
-      tooltipLabel: s.tip,
-      icon: s.icon,
-      shortcut: s.key,
-      disabledReason: enabled ? '' : 'Generate a toolpath first',
-      enabled,
-      active: deps.panel === s.id,
-      onTap: () => {
-        deps.onOpenPanel(s.id);
-      },
-    };
-  });
-  const postEnabled = deps.hasNc || (v1 && deps.hasOps);
-  items.push({
-    id: 'post',
-    testId: 'rail-cam-post',
-    label: 'Post .nc',
-    tooltipLabel: v1 ? 'Post & Export .nc' : 'Export .nc G-code',
-    icon: 'folder',
-    shortcut: 'P',
-    disabledReason: 'Generate a toolpath first',
-    enabled: postEnabled,
-    active: deps.panel === 'post',
-    onTap: () => {
-      if (v1) deps.onOpenPanel('post');
-      else deps.onPost();
-    },
-  });
-  return items;
-}
+export { buildCamRailActions } from './camVisualHelpers';
+import { downloadNcText } from './camVisualHelpers';
 
 export type CamOpsDeps = {
   readonly runtime: AppRuntime;
@@ -176,6 +60,8 @@ export type CamOpsDeps = {
   readonly setDrillingDraft: Dispatch<SetStateAction<DrillingDraft | null>>;
   readonly draft25d: Cam25dDraft | null;
   readonly setDraft25d: Dispatch<SetStateAction<Cam25dDraft | null>>;
+  readonly draft4Axis: Cam4AxisDraft | null;
+  readonly setDraft4Axis: Dispatch<SetStateAction<Cam4AxisDraft | null>>;
   readonly opResults: Readonly<Record<string, CamToolpathResult>>;
   readonly setOpResults: Dispatch<SetStateAction<Readonly<Record<string, CamToolpathResult>>>>;
   readonly setActiveToolId: (id: string) => void;
@@ -185,6 +71,10 @@ export type CamOpsDeps = {
   readonly setProgressText: (t: string | null) => void;
   readonly result: CamToolpathResult | null;
   readonly setResult: (r: CamToolpathResult | null) => void;
+  readonly rotaryResult: CamRotaryToolpathResult | null;
+  readonly setRotaryResult: (r: CamRotaryToolpathResult | null) => void;
+  readonly cylSimResult: CylinderSimulationResult | null;
+  readonly setCylSimResult: (r: CylinderSimulationResult | null) => void;
   readonly setDrillResult: (r: DrillingToolpathResult | null) => void;
   readonly setSimResult: (r: StockSimulationResult | null) => void;
   readonly ncText: string | null;
@@ -274,6 +164,7 @@ export function useCamSaveHandlers(deps: CamOpsDeps) {
       deps.setRoughingDraft((cur) => cur ?? defaultRoughingDraft(mod));
       deps.setDrillingDraft((cur) => cur ?? defaultDrillingDraft(mod));
       deps.setDraft25d((cur) => cur ?? default25dDraft(mod));
+      deps.setDraft4Axis((cur) => cur ?? default4AxisDraft(mod, data.setup));
       deps.setPanel(kind);
     },
     [deps, ensureLoaded, runtime.store],
@@ -505,5 +396,11 @@ export function useCamRunHandlers(deps: CamOpsDeps, ensureLoaded: () => Promise<
     });
   };
 
-  return { onGenerateFinishing, onGenerateRoughing, onGenerateDrilling, onGenerate25d, onRecalcOp };
+  return {
+    onGenerateFinishing,
+    onGenerateRoughing,
+    onGenerateDrilling,
+    onGenerate25d,
+    onRecalcOp,
+  };
 }

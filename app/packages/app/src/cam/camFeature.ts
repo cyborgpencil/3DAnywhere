@@ -15,12 +15,27 @@ export {
 export {
   CAM_25D_JOB_KIND,
   CAM_3D_RELIEF_JOB_KIND,
+  CAM_4AXIS_JOB_KIND,
   CAM_CONTOUR_JOB_KIND,
+  CAM_CYLINDER_SIM_JOB_KIND,
   CAM_DRILLING_JOB_KIND,
   CAM_FINISHING_JOB_KIND,
   CAM_ROUGHING_JOB_KIND,
   CAM_SIMULATE_JOB_KIND,
 } from '../../../features/cam-mode/src/camJobKinds';
+export {
+  CARVERA_AIR_4AXIS_MM,
+  resolveCylinderStockSpec,
+  type CamCylinderStockSpec,
+  type CamRotaryToolpathInput,
+  type CamRotaryToolpathResult,
+  type RotaryCollisionWarning,
+} from '../../../features/cam-mode/src/cam4Axis';
+export type {
+  CylinderSimulationInput,
+  CylinderSimulationResult,
+} from '../../../features/cam-mode/src/camCylinderSim';
+export { Cam4AxisPanel, type Cam4AxisDraft } from '../../../features/cam-mode/src/Cam4AxisPanel';
 export {
   analyzeCamMeshIntake,
   type Cam3dReliefInput,

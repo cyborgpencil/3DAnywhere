@@ -10,7 +10,9 @@ export type GcodeLintCode =
   | 'INVALID_FEED'
   | 'RPM_EXCEEDED'
   | 'MISSING_G21'
+  | 'MISSING_M6_MODAL'
   | 'UNSUPPORTED_M6'
+  | 'A_AXIS_UNSUPPORTED'
   | 'MISSING_MODAL_AFTER_M6'
   | 'OUT_OF_TRAVEL';
 
@@ -155,6 +157,14 @@ function checkLineTokens(
       severity: 'error',
       code: 'UNSUPPORTED_M6',
       message: 'M6 tool change is not supported on GRBL 1.1.',
+    });
+  }
+  if (opts.dialect === 'grbl' && /\bA-?(?:\d+\.?\d*|\.\d+)/.test(code)) {
+    issues.push({
+      line: lineNum,
+      severity: 'error',
+      code: 'A_AXIS_UNSUPPORTED',
+      message: 'A-axis rotary moves are not supported on GRBL 1.1 (error:20).',
     });
   }
   for (const rpm of parseWordNumbers(code, 'S')) {

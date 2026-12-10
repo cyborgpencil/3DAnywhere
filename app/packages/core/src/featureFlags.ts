@@ -9,6 +9,9 @@ export type FeatureFlagKey =
   | 'displaySceneCursor'
   | 'camV1'
   | 'camV2'
+  | 'camV3'
+  | 'cam4Axis'
+  | 'camDirectSend'
   | 'svgMode'
   | 'scanMode'
   | 'meshMode'
@@ -26,6 +29,9 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   displaySceneCursor: true,
   camV1: true,
   camV2: true,
+  camV3: true,
+  cam4Axis: true,
+  camDirectSend: false,
   svgMode: true,
   scanMode: true,
   meshMode: true,

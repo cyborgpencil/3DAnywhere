@@ -1,0 +1,186 @@
+import { isFeatureEnabled, type CamStockBox, type Vec3Mm } from '@3da/core';
+import type { CamOverlaySpec, CamToolpathSegment } from '@3da/render';
+import type { LeftRailPartAction } from '@3da/ui';
+import type { CamPanelKind } from './CamPanelsChrome';
+import type { CamFeatureModule } from './camLoader';
+
+const RAIL_SPECS = [
+  {
+    id: 'setup' as const,
+    label: 'Setup',
+    tip: 'Stock & WCS Setup',
+    icon: 'cube' as const,
+    key: 'W',
+  },
+  {
+    id: 'tools' as const,
+    label: 'Tools',
+    tip: 'Tool Library',
+    icon: 'settings' as const,
+    key: 'T',
+  },
+  {
+    id: 'ops25d' as const,
+    label: '2.5D',
+    tip: '2.5D Operations',
+    icon: 'rect' as const,
+    key: '2',
+    v1Only: true,
+  },
+  {
+    id: 'roughing' as const,
+    label: 'Roughing',
+    tip: '3D Pocket Roughing & Contour',
+    icon: 'boolean' as const,
+    key: 'R',
+  },
+  {
+    id: 'finishing' as const,
+    label: 'Finishing',
+    tip: '3D Finishing Toolpath',
+    icon: 'layers' as const,
+    key: 'F',
+  },
+  {
+    id: 'drilling' as const,
+    label: 'Drilling',
+    tip: '3D Drilling (G81/G83)',
+    icon: 'hole' as const,
+    key: 'D',
+  },
+  {
+    id: 'rotary' as const,
+    label: '4-Axis',
+    tip: '4th-Axis Rotary (3+1 / Wrap G93)',
+    icon: 'revolve' as const,
+    key: '4',
+    flagKey: 'cam4Axis' as const,
+  },
+  {
+    id: 'simulate' as const,
+    label: 'Simulate',
+    tip: '3D Material-Removal Simulation',
+    icon: 'eye' as const,
+    key: 'M',
+  },
+  {
+    id: 'ops' as const,
+    label: 'Ops',
+    tip: 'Operations Manager',
+    icon: 'features' as const,
+    key: 'O',
+    v1Only: true,
+  },
+];
+
+export function buildCamRailActions(deps: {
+  readonly panel: CamPanelKind;
+  readonly hasNc: boolean;
+  readonly hasToolpath: boolean;
+  readonly hasOps: boolean;
+  readonly onOpenPanel: (kind: CamPanelKind) => void;
+  readonly onPost: () => void;
+}): readonly LeftRailPartAction[] {
+  const v1 = isFeatureEnabled('camV1');
+  const specs = RAIL_SPECS.filter((s) => {
+    if ('v1Only' in s && s.v1Only && !v1) return false;
+    if ('flagKey' in s && !isFeatureEnabled(s.flagKey)) return false;
+    return true;
+  });
+  const items: LeftRailPartAction[] = specs.map((s) => {
+    const enabled = s.id !== 'simulate' || deps.hasToolpath;
+    return {
+      id: s.id,
+      testId: `rail-cam-${s.id}`,
+      label: s.label,
+      tooltipLabel: s.tip,
+      icon: s.icon,
+      shortcut: s.key,
+      disabledReason: enabled ? '' : 'Generate a toolpath first',
+      enabled,
+      active: deps.panel === s.id,
+      onTap: () => {
+        deps.onOpenPanel(s.id);
+      },
+    };
+  });
+  const postEnabled = deps.hasNc || (v1 && deps.hasOps);
+  items.push({
+    id: 'post',
+    testId: 'rail-cam-post',
+    label: 'Post .nc',
+    tooltipLabel: v1 ? 'Post & Export .nc' : 'Export .nc G-code',
+    icon: 'folder',
+    shortcut: 'P',
+    disabledReason: 'Generate a toolpath first',
+    enabled: postEnabled,
+    active: deps.panel === 'post',
+    onTap: () => {
+      if (v1) deps.onOpenPanel('post');
+      else deps.onPost();
+    },
+  });
+  return items;
+}
+
+function sampleToolpathTip(
+  segments: readonly CamToolpathSegment[],
+  progress01: number,
+  homeMm: Vec3Mm,
+): Vec3Mm {
+  if (segments.length === 0) return homeMm;
+  const clamped = Math.max(0, Math.min(1, progress01));
+  const scaled = clamped * segments.length;
+  const idx = Math.min(segments.length - 1, Math.floor(scaled));
+  const seg = segments[idx];
+  if (!seg) return homeMm;
+  const frac = clamped >= 1 ? 1 : scaled - idx;
+  return {
+    x: seg.start.x + (seg.end.x - seg.start.x) * frac,
+    y: seg.start.y + (seg.end.y - seg.start.y) * frac,
+    z: seg.start.z + (seg.end.z - seg.start.z) * frac,
+  };
+}
+
+export function downloadNcText(filename: string, text: string): void {
+  if (typeof Blob === 'undefined' || typeof URL.createObjectURL !== 'function') return;
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const href = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = href;
+  link.download = filename;
+  link.click();
+  setTimeout(() => {
+    URL.revokeObjectURL(href);
+  }, 1000);
+}
+
+/** Builds retained Three.js overlay machine visual (spindle, cutter tip, stock visibility). */
+export function buildCamMachineVisual(args: {
+  readonly stockPreview: CamStockBox;
+  readonly panel: CamPanelKind;
+  readonly toolId: string;
+  readonly segments: readonly CamToolpathSegment[];
+  readonly simProgress01: number;
+  readonly hasSimMesh: boolean;
+  readonly tools: ReturnType<CamFeatureModule['resolveCamProject']>['tools'];
+}): CamOverlaySpec['machine'] {
+  const activeTool = args.tools.find((t) => t.id === args.toolId) ?? args.tools[0];
+  const toolDiameterMm = activeTool?.diameterMm ?? 3.175;
+  const toolLengthMm = activeTool?.fluteLengthMm ? Math.max(27, activeTool.fluteLengthMm + 2) : 27;
+  const homeMm: Vec3Mm = {
+    x: args.stockPreview.wcsOriginMm.x,
+    y: args.stockPreview.wcsOriginMm.y,
+    z: args.stockPreview.max.z + 18,
+  };
+  const toolTipMm =
+    args.panel === 'simulate' && args.segments.length > 0
+      ? sampleToolpathTip(args.segments, args.simProgress01, homeMm)
+      : homeMm;
+  return {
+    toolDiameterMm,
+    toolLengthMm,
+    toolTipMm,
+    showStockBlock: !(args.panel === 'simulate' && args.hasSimMesh),
+  };
+}

@@ -20,7 +20,12 @@ export type DropTriangle = {
 };
 
 export type FinishingToolpathInput = {
-  readonly kind: 'parallel-finishing' | 'waterline-finishing';
+  readonly kind:
+    | 'parallel-finishing'
+    | 'waterline-finishing'
+    | 'scallop-finishing'
+    | 'pencil-finishing'
+    | 'steep-shallow-finishing';
   readonly meshes: readonly IndexedMeshData[];
   readonly stock: CamStockBox;
   readonly tool: CamTool;
@@ -29,6 +34,8 @@ export type FinishingToolpathInput = {
   readonly stockToLeaveMm: number;
   readonly angleDeg: number;
   readonly safeZMm: number;
+  readonly steepShallowDeg?: number | undefined;
+  readonly scallopCuspMm?: number | undefined;
 };
 
 export type CamToolpathResult = {

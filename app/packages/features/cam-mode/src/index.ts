@@ -64,14 +64,18 @@ export {
 export {
   CAM_25D_JOB_KIND,
   CAM_3D_RELIEF_JOB_KIND,
+  CAM_4AXIS_JOB_KIND,
   CAM_CONTOUR_JOB_KIND,
+  CAM_CYLINDER_SIM_JOB_KIND,
   CAM_DRILLING_JOB_KIND,
   CAM_FINISHING_JOB_KIND,
   CAM_ROUGHING_JOB_KIND,
   CAM_SIMULATE_JOB_KIND,
   runCam25dComputeJob,
   runCam3dReliefComputeJob,
+  runCam4AxisComputeJob,
   runCamContourComputeJob,
+  runCamCylinderSimComputeJob,
   runCamDrillingComputeJob,
   runCamFinishingComputeJob,
   runCamRoughingComputeJob,
@@ -197,3 +201,53 @@ export {
 } from './wcsOrigins';
 export { generateSetupSheetHtml, type SetupSheetInput } from './setupSheet';
 export { CamSetupSheetModal } from './CamSetupSheetModal';
+export {
+  classifyTriangleSlopeDeg,
+  computeScallopStepoverMm,
+  generatePencilFinishing,
+  generateScallopFinishing,
+  generateSteepShallowFinishing,
+  generateTrueWaterlineFinishing,
+  intersectTriAtZ,
+  sliceMeshAtZLoops,
+  type FinishingV3Input,
+} from './cam3dFinishingV3';
+export {
+  CARVERA_AIR_4AXIS_MM,
+  checkRotaryKeepOutCollisions,
+  computeG93InverseTimeFeed,
+  generateRotaryIndexedToolpath,
+  generateRotaryWrapToolpath,
+  resolveCylinderStockSpec,
+  type CamCylinderStockSpec,
+  type CamRotaryToolpathInput,
+  type CamRotaryToolpathResult,
+  type RotaryCollisionWarning,
+} from './cam4Axis';
+export {
+  simulateCylinderStockRemoval,
+  type CylinderSimulationInput,
+  type CylinderSimulationResult,
+} from './camCylinderSim';
+export {
+  CARVERA_MAX_PROBE_FEED_MM_MIN,
+  generateCamProbeMacroGcode,
+  type CamProbeMacroInput,
+} from './camProbing';
+export {
+  XMODEM_8K_PAYLOAD_BYTES,
+  XMODEM_ACK,
+  XMODEM_EOT,
+  XMODEM_NAK,
+  XMODEM_STX,
+  XMODEM_SUB,
+  crc16Ccitt,
+  encodeXmodem8kPacket,
+  hasWebSerialApi,
+  isDirectUsbSendAllowed,
+  uploadFileXmodem8k,
+  type CamSerialPortLike,
+  type XmodemUploadResult,
+} from './camSerialTransport';
+export { Cam4AxisPanel, type Cam4AxisDraft } from './Cam4AxisPanel';
+export { CamProbeSendPanel } from './CamProbeSendPanel';

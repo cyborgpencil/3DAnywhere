@@ -1,10 +1,20 @@
 import type { ReactElement } from 'react';
-import type { CamOperation, CamPostFlavor, CamStockBox, CamStockSetup, CamTool } from '@3da/core';
+import type {
+  CamOperation,
+  CamPostFlavor,
+  CamProbeMacroKind,
+  CamStockBox,
+  CamStockSetup,
+  CamTool,
+} from '@3da/core';
 import type {
   Cam25dDraft,
+  Cam4AxisDraft,
   CamDrillHole,
   CamMeshIntakeAnalysis,
+  CamRotaryToolpathResult,
   CamToolpathResult,
+  CylinderSimulationResult,
   DrillingDraft,
   DrillingToolpathResult,
   FinishingDraft,
@@ -21,6 +31,7 @@ export type CamPanelKind =
   | 'roughing'
   | 'finishing'
   | 'drilling'
+  | 'rotary'
   | 'simulate'
   | 'ops'
   | 'post';
@@ -41,10 +52,13 @@ export type CamPanelsChromeProps = {
   readonly roughingDraft: RoughingDraft | null;
   readonly drillingDraft: DrillingDraft | null;
   readonly draft25d: Cam25dDraft | null;
+  readonly draft4Axis?: Cam4AxisDraft | null | undefined;
   readonly detectedHoles: readonly CamDrillHole[];
   readonly busy: boolean;
   readonly progressText: string | null;
   readonly result: CamToolpathResult | null;
+  readonly rotaryResult?: CamRotaryToolpathResult | null | undefined;
+  readonly cylSimResult?: CylinderSimulationResult | null | undefined;
   readonly drillResult: DrillingToolpathResult | null;
   readonly ncText: string | null;
   readonly simProgress01: number;
@@ -57,6 +71,9 @@ export type CamPanelsChromeProps = {
   readonly onImportTools: (tools: readonly CamTool[]) => void;
   readonly onChange25d: (patch: Partial<Cam25dDraft>) => void;
   readonly onGenerate25d: () => void;
+  readonly onChange4Axis?: ((patch: Partial<Cam4AxisDraft>) => void) | undefined;
+  readonly onGenerate4Axis?: (() => void) | undefined;
+  readonly onRunCylinderSim?: (() => void) | undefined;
   readonly onChangeFinishing: (patch: Partial<FinishingDraft>) => void;
   readonly onGenerateFinishing: () => void;
   readonly onChangeRoughing: (patch: Partial<RoughingDraft>) => void;
@@ -67,6 +84,7 @@ export type CamPanelsChromeProps = {
   readonly onRecalcOp: (op: CamOperation) => void;
   readonly onDeleteOp: (opId: string) => void;
   readonly onChangePostDialect: (dialect: CamPostFlavor) => void;
+  readonly onEmitProbeNc?: ((nc: string, macroKind: CamProbeMacroKind) => void) | undefined;
   readonly onScrubSim: (p01: number) => void;
   readonly onTogglePlaySim: () => void;
   readonly onRunSim: () => void;
@@ -133,6 +151,55 @@ function renderOpsPanel(mod: CamFeatureModule, p: CamPanelsChromeProps): ReactEl
   return renderSimOpsAndPostPanels(mod, p);
 }
 
+function renderRotaryAndPostPanels(
+  mod: CamFeatureModule,
+  p: CamPanelsChromeProps,
+): ReactElement | null {
+  if (
+    p.panel === 'rotary' &&
+    p.draft4Axis &&
+    p.onChange4Axis &&
+    p.onGenerate4Axis &&
+    p.onRunCylinderSim
+  ) {
+    const { Cam4AxisPanel } = mod;
+    return (
+      <Cam4AxisPanel
+        draft={p.draft4Axis}
+        tools={p.tools}
+        busy={p.busy}
+        result={p.rotaryResult ?? null}
+        cylSimResult={p.cylSimResult ?? null}
+        onChange={p.onChange4Axis}
+        onGenerate={p.onGenerate4Axis}
+        onRunCylinderSim={p.onRunCylinderSim}
+        onClose={p.onClosePanel}
+      />
+    );
+  }
+  if (p.panel === 'post' && p.setupDraft && p.stockPreview) {
+    const { CamPostExportPanel } = mod;
+    return (
+      <CamPostExportPanel
+        setup={p.setupDraft}
+        stock={p.stockPreview}
+        projectName={p.projectName}
+        tools={p.tools}
+        operations={p.operations ?? []}
+        ncText={p.ncText}
+        estimatedMinutes={p.result?.estMinutes}
+        simWarnings={p.camV2Enabled ? p.simResult?.warnings : undefined}
+        onChangeDialect={p.onChangePostDialect}
+        onToggleOperation={p.onToggleOpSuppressed}
+        onEmitProbeNc={p.onEmitProbeNc}
+        onDownloadNc={p.onExportNc}
+        onClose={p.onClosePanel}
+      />
+    );
+  }
+  return null;
+}
+
 function renderSimOpsAndPostPanels(
   mod: CamFeatureModule,
   p: CamPanelsChromeProps,
@@ -174,25 +241,7 @@ function renderSimOpsAndPostPanels(
       />
     );
   }
-  if (p.panel === 'post' && p.setupDraft && p.stockPreview) {
-    const { CamPostExportPanel } = mod;
-    return (
-      <CamPostExportPanel
-        setup={p.setupDraft}
-        stock={p.stockPreview}
-        tools={p.tools}
-        operations={p.operations ?? []}
-        ncText={p.ncText}
-        estimatedMinutes={p.result?.estMinutes}
-        simWarnings={p.camV2Enabled ? p.simResult?.warnings : undefined}
-        onChangeDialect={p.onChangePostDialect}
-        onToggleOperation={p.onToggleOpSuppressed}
-        onDownloadNc={p.onExportNc}
-        onClose={p.onClosePanel}
-      />
-    );
-  }
-  return null;
+  return renderRotaryAndPostPanels(mod, p);
 }
 
 /** Renders whichever CAM Mode dialog is open using the already-loaded lazy chunk. */

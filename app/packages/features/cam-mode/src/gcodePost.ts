@@ -131,9 +131,13 @@ function buildMkrPreviewHeaders(setup: CamStockSetup, tool: CamTool, stock: CamS
   const oz = stock.wcsOriginMm.z - cz;
   const wcsId = WCS_INDEX[setup.wcsCode] ?? 0;
   const originType = ORIGIN_TYPE_NAME[setup.wcsOrigin] ?? 'topCenter';
+  const stockLine =
+    setup.stockShape === 'cylinder'
+      ? `;@MKR|STOCK|id=cylinder|length=${fmt(setup.cylinderLengthMm ?? dx)}|width=0.000|height=0.000|diameter=${fmt(setup.cylinderDiameterMm ?? dy)}`
+      : `;@MKR|STOCK|id=cuboid|length=${fmt(dx)}|width=${fmt(dy)}|height=${fmt(dz)}|diameter=0.000`;
   return [
     `;@MKR|TOOL|number=${String(tool.toolNumber)}|id=${tool.id}|name=${safeName}|type=${mkrType}|handlediameter=${fmt(tool.diameterMm)}|sticklength=${fmt(stickLength)}|shoulderlength=${fmt(tool.fluteLengthMm)}|flutelength=${fmt(tool.fluteLengthMm)}|diameter=${fmt(tool.diameterMm)}|tipdiameter=${fmt(tipDiameter)}|cornerradius=${fmt(cornerRadius)}|angle=${fmt(angle)}|halfAngle=${fmt(angle / 2)}`,
-    `;@MKR|STOCK|id=cuboid|length=${fmt(dx)}|width=${fmt(dy)}|height=${fmt(dz)}|diameter=0.000`,
+    stockLine,
     `;@MKR|ORIGIN|id=${String(wcsId)}|type_name=${originType}|x=${fmt(ox)}|y=${fmt(oy)}|z=${fmt(oz)}`,
   ];
 }
@@ -259,32 +263,84 @@ function appendLinuxCncDrillLines(
   if (active) lines.push('G80');
 }
 
+function hasRotaryMotion(
+  operation: CamOperation,
+  segments: readonly CamToolpathSegment[],
+): boolean {
+  if (operation.kind === 'rotary-indexed' || operation.kind === 'rotary-wrap') return true;
+  return segments.some((s) => s.aDeg !== undefined);
+}
+
+function ensureFeedMode(
+  lines: string[],
+  target: 'G93' | 'G94',
+  state: { feedMode: 'G93' | 'G94'; prevRate: number },
+): void {
+  if (state.feedMode === target) return;
+  lines.push(target);
+  state.feedMode = target;
+  state.prevRate = -1;
+}
+
 function appendSegmentLines(
   lines: string[],
   segments: readonly CamToolpathSegment[],
   tool: CamTool,
   origin: Vec3Mm,
+  setup?: CamStockSetup,
+  operation?: CamOperation,
 ): void {
-  let prevRate = -1;
+  if (
+    setup?.machine === 'grbl' &&
+    ((operation && hasRotaryMotion(operation, segments)) ||
+      segments.some((s) => s.aDeg !== undefined))
+  ) {
+    throw new Error('GRBL 1.1 dialect does not support A-axis rotary moves (error:20 guard).');
+  }
+  const state = { feedMode: 'G94' as 'G93' | 'G94', prevRate: -1 };
   let lastEnd: Vec3Mm | null = null;
+  let lastA: number | undefined;
   for (const seg of segments) {
-    const start = wcsPt(seg.start, origin);
-    const end = wcsPt(seg.end, origin);
+    const start = seg.aDeg !== undefined ? seg.start : wcsPt(seg.start, origin);
+    const end = seg.aDeg !== undefined ? seg.end : wcsPt(seg.end, origin);
+    const aSuffix = seg.aDeg !== undefined && seg.aDeg !== lastA ? ` A${fmt(seg.aDeg)}` : '';
     if (
       !lastEnd ||
       Math.hypot(start.x - lastEnd.x, start.y - lastEnd.y, start.z - lastEnd.z) > 1e-4
     ) {
-      lines.push(`G0 X${fmt(start.x)} Y${fmt(start.y)} Z${fmt(start.z)}`);
+      ensureFeedMode(lines, 'G94', state);
+      lines.push(`G0 X${fmt(start.x)} Y${fmt(start.y)} Z${fmt(start.z)}${aSuffix}`);
+      lastA = seg.aDeg ?? lastA;
     }
     if (seg.kind === 'rapid') {
-      lines.push(`G0 X${fmt(end.x)} Y${fmt(end.y)} Z${fmt(end.z)}`);
+      ensureFeedMode(lines, 'G94', state);
+      lines.push(`G0 X${fmt(end.x)} Y${fmt(end.y)} Z${fmt(end.z)}${aSuffix}`);
+    } else if (seg.feedMode === 'G93') {
+      ensureFeedMode(lines, 'G93', state);
+      const invRate = Number((seg.inverseTimeFeed ?? 10).toFixed(2));
+      if (!Number.isFinite(invRate) || invRate <= 0) {
+        throw new Error('Invalid G93 inverse-time feed rate.');
+      }
+      const feedPart = invRate !== state.prevRate ? ` F${invRate.toFixed(2)}` : '';
+      state.prevRate = invRate;
+      lines.push(`G1 X${fmt(end.x)} Y${fmt(end.y)} Z${fmt(end.z)}${aSuffix}${feedPart}`);
     } else {
+      ensureFeedMode(lines, 'G94', state);
       const rate = validateFeed(seg.kind === 'plunge' ? tool.plungeMmMin : tool.feedMmMin);
-      const feedPart = rate !== prevRate ? ` F${String(rate)}` : '';
-      prevRate = rate;
-      lines.push(`G1 X${fmt(end.x)} Y${fmt(end.y)} Z${fmt(end.z)}${feedPart}`);
+      const feedPart = rate !== state.prevRate ? ` F${String(rate)}` : '';
+      state.prevRate = rate;
+      lines.push(`G1 X${fmt(end.x)} Y${fmt(end.y)} Z${fmt(end.z)}${aSuffix}${feedPart}`);
     }
     lastEnd = end;
+    lastA = seg.aDeg ?? lastA;
+  }
+  ensureFeedMode(lines, 'G94', state);
+  if (
+    operation?.rotaryShrinkA &&
+    setup?.machine === 'carvera-air' &&
+    hasRotaryMotion(operation, segments)
+  ) {
+    lines.push('G92.4 A0 S0');
   }
 }
 
@@ -313,7 +369,7 @@ export function generateCamGcode(input: GenerateGcodeInput): string {
       }
     }
   } else {
-    appendSegmentLines(rawLines, segments, tool, stock.wcsOriginMm);
+    appendSegmentLines(rawLines, segments, tool, stock.wcsOriginMm, setup, operation);
   }
 
   rawLines.push(`G0 Z${fmt(setup.safeZMm)}`, 'M5', 'M30', '%');
@@ -449,7 +505,14 @@ export function generateMultiOpCamGcode(input: MultiOpGcodeInput): string {
         }
       }
     } else if (entry.segments.length > 0) {
-      appendSegmentLines(rawLines, entry.segments, tool, input.stock.wcsOriginMm);
+      appendSegmentLines(
+        rawLines,
+        entry.segments,
+        tool,
+        input.stock.wcsOriginMm,
+        input.setup,
+        operation,
+      );
     }
     rawLines.push(`G0 Z${fmt(input.setup.safeZMm)}`);
   }

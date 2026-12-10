@@ -82,11 +82,20 @@ export type CamStockSetup = {
   readonly wcsCode: CamWcsCode;
   readonly machine: CamPostFlavor;
   readonly safeZMm: number;
+  readonly stockShape?: 'box' | 'cylinder' | undefined;
+  readonly cylinderDiameterMm?: number | undefined;
+  readonly cylinderLengthMm?: number | undefined;
+  readonly chuckKeepOutMm?: number | undefined;
+  readonly tailstockEnabled?: boolean | undefined;
+  readonly tailstockKeepOutMm?: number | undefined;
 };
 
 export type CamOperationKind =
   | 'parallel-finishing'
   | 'waterline-finishing'
+  | 'scallop-finishing'
+  | 'pencil-finishing'
+  | 'steep-shallow-finishing'
   | 'pocket-roughing'
   | 'drilling'
   | 'contour-3d'
@@ -99,7 +108,13 @@ export type CamOperationKind =
   | 'chamfer-2d'
   | 'engrave'
   | 'v-carve'
+  | 'rotary-indexed'
+  | 'rotary-wrap'
+  | 'probe-macro'
   | 'custom-gcode';
+
+export type CamProbeMacroKind =
+  'z-probe' | 'corner-xyz' | 'bore-pocket' | 'boss-block' | 'auto-level' | 'rotary-level';
 
 export type CamOperation = {
   readonly id: NodeId;
@@ -137,6 +152,15 @@ export type CamOperation = {
   readonly chamferBottomClearanceMm?: number | undefined;
   readonly reliefMaxDepthMm?: number | undefined;
   readonly roughingStrategy?: 'raster' | 'z-level' | undefined;
+  readonly steepShallowDeg?: number | undefined;
+  readonly scallopCuspMm?: number | undefined;
+  readonly rotaryMode?: '3plus1' | 'wrap-g93' | undefined;
+  readonly indexAnglesDeg?: readonly number[] | undefined;
+  readonly rotaryStartDeg?: number | undefined;
+  readonly rotaryEndDeg?: number | undefined;
+  readonly rotaryShrinkA?: boolean | undefined;
+  readonly probeMacroKind?: CamProbeMacroKind | undefined;
+  readonly probeToolMode?: 'wired-z' | '3d-probe' | undefined;
   readonly geometryHash?: string | undefined;
 };
 
@@ -176,6 +200,9 @@ export type CamToolpathSegment = {
   readonly start: Vec3Mm;
   readonly end: Vec3Mm;
   readonly kind: CamToolpathSegmentKind;
+  readonly aDeg?: number | undefined;
+  readonly feedMode?: 'G93' | 'G94' | undefined;
+  readonly inverseTimeFeed?: number | undefined;
 };
 
 export type CamStockMesh = {

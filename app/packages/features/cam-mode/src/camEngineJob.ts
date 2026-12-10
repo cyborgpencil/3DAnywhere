@@ -23,11 +23,30 @@ import {
   generateZLevelRoughingWithIslands,
   type Cam3dReliefInput,
 } from './cam3dRelief';
+import {
+  generatePencilFinishing,
+  generateScallopFinishing,
+  generateSteepShallowFinishing,
+  generateTrueWaterlineFinishing,
+} from './cam3dFinishingV3';
+import {
+  generateRotaryIndexedToolpath,
+  generateRotaryWrapToolpath,
+  type CamRotaryToolpathInput,
+  type CamRotaryToolpathResult,
+} from './cam4Axis';
+import {
+  simulateCylinderStockRemoval,
+  type CylinderSimulationInput,
+  type CylinderSimulationResult,
+} from './camCylinderSim';
 
 import {
   CAM_25D_JOB_KIND,
   CAM_3D_RELIEF_JOB_KIND,
+  CAM_4AXIS_JOB_KIND,
   CAM_CONTOUR_JOB_KIND,
+  CAM_CYLINDER_SIM_JOB_KIND,
   CAM_DRILLING_JOB_KIND,
   CAM_FINISHING_JOB_KIND,
   CAM_ROUGHING_JOB_KIND,
@@ -37,7 +56,9 @@ import {
 export {
   CAM_25D_JOB_KIND,
   CAM_3D_RELIEF_JOB_KIND,
+  CAM_4AXIS_JOB_KIND,
   CAM_CONTOUR_JOB_KIND,
+  CAM_CYLINDER_SIM_JOB_KIND,
   CAM_DRILLING_JOB_KIND,
   CAM_FINISHING_JOB_KIND,
   CAM_ROUGHING_JOB_KIND,
@@ -53,15 +74,25 @@ function makeHooks(ctx: ComputeWorkerJobContext) {
   };
 }
 
-/** Runs 3D Parallel or Waterline Finishing inside the `@3da/compute` worker host. */
+/** Runs 3D Parallel, true Waterline, Scallop, Pencil, or Steep/Shallow Finishing inside `@3da/compute`. */
 export function runCamFinishingComputeJob(
   input: FinishingToolpathInput,
   ctx: ComputeWorkerJobContext,
 ): Promise<CamToolpathResult> {
-  const result =
-    input.kind === 'waterline-finishing'
-      ? generateWaterlineFinishing(input, makeHooks(ctx))
-      : generateParallelFinishing(input, makeHooks(ctx));
+  const hooks = makeHooks(ctx);
+  let result: CamToolpathResult;
+  if (input.kind === 'scallop-finishing') {
+    result = generateScallopFinishing(input, hooks);
+  } else if (input.kind === 'pencil-finishing') {
+    result = generatePencilFinishing(input, hooks);
+  } else if (input.kind === 'steep-shallow-finishing') {
+    result = generateSteepShallowFinishing(input, hooks);
+  } else if (input.kind === 'waterline-finishing') {
+    const trueLoops = generateTrueWaterlineFinishing(input, hooks);
+    result = trueLoops.segments.length > 0 ? trueLoops : generateWaterlineFinishing(input, hooks);
+  } else {
+    result = generateParallelFinishing(input, hooks);
+  }
   return ctx.isCancelled() ? Promise.reject(new Error('Cancelled')) : Promise.resolve(result);
 }
 
@@ -119,5 +150,27 @@ export function runCam3dReliefComputeJob(
     input.kind === 'z-level-roughing'
       ? generateZLevelRoughingWithIslands(input, makeHooks(ctx))
       : generate3dReliefToolpath(input, makeHooks(ctx));
+  return ctx.isCancelled() ? Promise.reject(new Error('Cancelled')) : Promise.resolve(result);
+}
+
+/** Runs 4-Axis Indexed 3+1 or Continuous Wrap G93 toolpath generation inside `@3da/compute`. */
+export function runCam4AxisComputeJob(
+  input: CamRotaryToolpathInput,
+  ctx: ComputeWorkerJobContext,
+): Promise<CamRotaryToolpathResult> {
+  const hooks = makeHooks(ctx);
+  const result =
+    input.mode === 'wrap-g93'
+      ? generateRotaryWrapToolpath(input, hooks)
+      : generateRotaryIndexedToolpath(input, hooks);
+  return ctx.isCancelled() ? Promise.reject(new Error('Cancelled')) : Promise.resolve(result);
+}
+
+/** Runs cylindrical radial heightmap simulation inside `@3da/compute`. */
+export function runCamCylinderSimComputeJob(
+  input: CylinderSimulationInput,
+  ctx: ComputeWorkerJobContext,
+): Promise<CylinderSimulationResult> {
+  const result = simulateCylinderStockRemoval(input);
   return ctx.isCancelled() ? Promise.reject(new Error('Cancelled')) : Promise.resolve(result);
 }
