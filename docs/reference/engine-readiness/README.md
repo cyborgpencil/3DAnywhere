@@ -7,11 +7,11 @@ Engine readiness baseline across Geometry, CAM, Automation, and Motion.
 | Geometry | Replicad/OCCT worker, extrude, revolve, boolean, split, fillet, chamfer, hole, linear pattern, shell, sweep, loft, bridge | Mesh kernel | Low | Incremental feature work |
 | CAM | Partial 2.5D in SVG outputs, compute worker, thin CAM Mode UI/sim scaffolding | Engine IR, tool library, full 2.5D/3D toolpaths & post | Medium (foundation, not rewrite) | See [CAM Mode](../cam-mode/README.md) |
 | Automation | Plan only: undo patches, command layer, expression evaluator | Named parameters, scripting API, macros, headless runner | Unknown; high if headless | Treat as rewrite-scope (owner decision required) |
-| Motion | Design and mockups only; Assembly and Component organizing containers | Joints, poses, keyframes, time cursor, body transforms | Medium-high | Display-scene & time-cursor first, then Motion mode |
+| Motion | Motion Mode (`Alt+7`, `features/motion-mode`), optional `ProjectDocument.motion` (`joints`, `tracks`, `durationSec`), tree FK (`Fixed`/`Revolute`/`Slider`), `DisplayScene` & `TimeCursorStore` | Closed-loop IK / 4-bar mates (Motion v2) | Low (bounded additive `document.motion`, Part/Sketch stay at `t = 0`) | Built v1 open-chain FK on `DisplayScene`; closed-loop solvers deferred |
 
 ## Rewrite-scope seams
 
-- **Motion:** no time or pose concept in the document model yet; joint storage must be decided in `ARCHITECTURE.md` first.
+- **Motion:** bounded decision recorded in `ARCHITECTURE.md`: optional `ProjectDocument.motion` stores open-chain tree FK joints and keyframe tracks; `DisplayScene` mutates body transforms in place while Part and Sketch remain canonical at `t = 0`. Closed-loop IK remains deferred.
 - **Automation:** a headless runner is unverified because much app state flows through React hooks.
 - Both seams require explicit owner go-ahead if scoped for implementation.
 
