@@ -7,6 +7,8 @@ import {
 import type { BodyMeshView } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
 import type {
+  Cam25dDraft,
+  Cam25dInput,
   CamDrillHole,
   CamToolpathResult,
   DrillingDraft,
@@ -14,6 +16,7 @@ import type {
   DrillingToolpathResult,
   FinishingDraft,
   FinishingToolpathInput,
+  MultiOpGcodeEntry,
   RoughingDraft,
   RoughingToolpathInput,
   StockSimulationInput,
@@ -72,6 +75,64 @@ export function defaultDrillingDraft(mod: CamFeatureModule): DrillingDraft {
     customYMm: 0,
     customDepthMm: 8,
   };
+}
+
+export function default25dDraft(mod: CamFeatureModule): Cam25dDraft {
+  return {
+    kind: 'contour-2d',
+    toolId: mod.DEFAULT_CAM_TOOLS[0]?.id ?? 'tool-flat-6',
+    cutDepthMm: 3,
+    startZMm: 6,
+    stepdownMm: 1.5,
+    stepoverMm: 2,
+    side: 'outside',
+    climb: true,
+    pocketStrategy: 'offset-in',
+    leadInArcMm: 1,
+    rampAngleDeg: 5,
+    tabsEnabled: false,
+    tabCount: 4,
+    tabWidthMm: 4,
+    tabHeightMm: 1.5,
+    customGcode: '(Custom G-code)',
+  };
+}
+
+export function buildMultiOpGcodeForDoc(args: {
+  readonly mod: CamFeatureModule;
+  readonly runtime: AppRuntime;
+  readonly meshes: readonly BodyMeshView[];
+  readonly setupDraft: CamStockSetup | null;
+  readonly opResults: Readonly<Record<string, CamToolpathResult>>;
+  readonly latestResult?: { readonly opId: string; readonly computed: CamToolpathResult };
+}): string {
+  const doc = args.runtime.store.getDocument();
+  const data = args.mod.resolveCamProject(doc);
+  const setup = args.setupDraft ?? data.setup;
+  const idxMeshes = toIndexedMeshes(args.meshes);
+  const stock = args.mod.computeStockBox(args.mod.computeBodiesBoundsMm(idxMeshes), setup);
+  const entries: MultiOpGcodeEntry[] = [];
+  for (const op of data.operations) {
+    if (op.suppressed) continue;
+    const tool =
+      data.tools.find((t) => t.id === op.toolId) ?? data.tools[0] ?? args.mod.DEFAULT_CAM_TOOLS[0];
+    if (!tool) continue;
+    const res =
+      args.latestResult?.opId === op.id ? args.latestResult.computed : args.opResults[op.id];
+    if (!res && op.kind !== 'custom-gcode') continue;
+    entries.push({
+      operation: op,
+      tool,
+      segments: res?.segments ?? [],
+    });
+  }
+  if (entries.length === 0) return '';
+  return args.mod.generateMultiOpCamGcode({
+    projectName: doc.name,
+    setup,
+    stock,
+    operations: entries,
+  });
 }
 
 async function runCamWorkerJob<TOut>(
@@ -150,6 +211,7 @@ export async function runFinishingJob(args: {
     climb: true,
     rampLeadIn: false,
     angleDeg: draft.angleDeg,
+    geometryHash: mod.computeCamGeometryHash(doc, setup),
   };
   runtime.store.dispatch(
     doc.cam?.operations[0]
@@ -213,7 +275,14 @@ export async function runRoughingJob(args: {
     stockToLeaveMm: draft.stockToLeaveMm,
     climb: draft.climb,
     rampLeadIn: draft.rampLeadIn,
+    geometryHash: mod.computeCamGeometryHash(runtime.store.getDocument(), setup),
   };
+  const existingRough = data.operations.find((o) => o.id === opPayload.id);
+  runtime.store.dispatch(
+    existingRough
+      ? updateCamOperationCommand(opPayload.id, opPayload)
+      : addCamOperationCommand(opPayload),
+  );
   const gcode = mod.generateCamGcode({
     setup,
     tool,
@@ -281,7 +350,14 @@ export async function runDrillingJob(args: {
     climb: true,
     rampLeadIn: false,
     peckDepthMm: peck,
+    geometryHash: mod.computeCamGeometryHash(doc, setup),
   };
+  const existingDrill = data.operations.find((o) => o.id === opPayload.id);
+  runtime.store.dispatch(
+    existingDrill
+      ? updateCamOperationCommand(opPayload.id, opPayload)
+      : addCamOperationCommand(opPayload),
+  );
   const gcode = mod.generateCamGcode({
     setup,
     tool,
@@ -291,6 +367,110 @@ export async function runDrillingJob(args: {
     drillCycles: computed.cycles,
   });
   return { computed, gcode, tool };
+}
+
+function build25dOpPayload(args: {
+  readonly mod: CamFeatureModule;
+  readonly doc: ProjectDocument;
+  readonly setup: CamStockSetup;
+  readonly meshes: readonly BodyMeshView[];
+  readonly d: Cam25dDraft;
+  readonly toolId: string;
+}) {
+  const { mod, doc, setup, meshes, d, toolId } = args;
+  return {
+    id: `op-25d-${d.kind}`,
+    name: `2.5D ${d.kind}`,
+    suppressed: false,
+    kind: d.kind,
+    toolId,
+    targetBodyIds: meshes.map((m) => m.featureId ?? m.handleId),
+    stepoverMm: d.stepoverMm,
+    stepdownMm: d.stepdownMm,
+    stockToLeaveMm: 0,
+    climb: d.climb,
+    rampLeadIn: d.rampAngleDeg > 0,
+    side: d.side,
+    cutDepthMm: d.cutDepthMm,
+    tabsEnabled: d.tabsEnabled,
+    tabCount: d.tabCount,
+    tabWidthMm: d.tabWidthMm,
+    tabHeightMm: d.tabHeightMm,
+    pocketStrategy: d.pocketStrategy,
+    leadInArcMm: d.leadInArcMm,
+    rampAngleDeg: d.rampAngleDeg,
+    customGcode: d.customGcode,
+    geometryHash: mod.computeCamGeometryHash(doc, setup),
+  };
+}
+
+export async function run25dJob(args: {
+  readonly mod: CamFeatureModule;
+  readonly runtime: AppRuntime;
+  readonly meshes: readonly BodyMeshView[];
+  readonly setupDraft: CamStockSetup | null;
+  readonly draft25d: Cam25dDraft;
+  readonly opResults: Readonly<Record<string, CamToolpathResult>>;
+  readonly onProgress: (text: string) => void;
+}) {
+  const { mod, runtime, meshes, draft25d: d } = args;
+  const doc = runtime.store.getDocument();
+  const data = mod.resolveCamProject(doc);
+  const setup = args.setupDraft ?? data.setup;
+  const tool =
+    data.tools.find((t) => t.id === d.toolId) ?? data.tools[0] ?? mod.DEFAULT_CAM_TOOLS[0];
+  if (!tool) return null;
+  const idxMeshes = toWorkerMeshes(meshes);
+  const stock = mod.computeStockBox(mod.computeBodiesBoundsMm(idxMeshes), setup);
+  const skLoops = mod.extractSketchLoops2d(doc);
+  const loops =
+    skLoops.regions.length > 0 || skLoops.openChains.length > 0
+      ? skLoops
+      : mod.extractMeshSilhouetteLoops2d(idxMeshes);
+  const jobInput: Cam25dInput = {
+    kind: d.kind,
+    loops,
+    stock,
+    tool,
+    cutDepthMm: d.cutDepthMm,
+    startZMm: stock.max.z,
+    stepdownMm: d.stepdownMm,
+    stepoverMm: d.stepoverMm,
+    side: d.side,
+    climb: d.climb,
+    pocketStrategy: d.pocketStrategy,
+    leadInArcMm: d.leadInArcMm,
+    rampAngleDeg: d.rampAngleDeg,
+    tabsEnabled: d.tabsEnabled,
+    tabCount: d.tabCount,
+    tabWidthMm: d.tabWidthMm,
+    tabHeightMm: d.tabHeightMm,
+    customGcode: d.customGcode,
+  };
+  const computed = await runCamWorkerJob<CamToolpathResult>(
+    mod,
+    runtime,
+    mod.CAM_25D_JOB_KIND,
+    `25d:${d.kind}`,
+    jobInput,
+    args.onProgress,
+  );
+  const opPayload = build25dOpPayload({ mod, doc, setup, meshes, d, toolId: tool.id });
+  const existing = data.operations.find((o) => o.id === opPayload.id);
+  runtime.store.dispatch(
+    existing
+      ? updateCamOperationCommand(opPayload.id, opPayload)
+      : addCamOperationCommand(opPayload),
+  );
+  const gcode = buildMultiOpGcodeForDoc({
+    mod,
+    runtime,
+    meshes,
+    setupDraft: setup,
+    opResults: args.opResults,
+    latestResult: { opId: opPayload.id, computed },
+  });
+  return { opId: opPayload.id, computed, gcode, tool };
 }
 
 export async function runStockSimJob(args: {

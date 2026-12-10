@@ -11,6 +11,7 @@ export type GcodeLintCode =
   | 'RPM_EXCEEDED'
   | 'MISSING_G21'
   | 'UNSUPPORTED_M6'
+  | 'MISSING_MODAL_AFTER_M6'
   | 'OUT_OF_TRAVEL';
 
 export type GcodeLintIssue = {
@@ -23,6 +24,7 @@ export type GcodeLintIssue = {
 export type GcodeLintOptions = {
   readonly dialect: CamPostFlavor;
   readonly maxSpindleRpm?: number | undefined;
+  readonly strictModalAfterM6?: boolean | undefined;
   readonly travelLimitsMm?:
     { readonly x: number; readonly y: number; readonly z: number } | undefined;
 };
@@ -56,7 +58,55 @@ type LintState = {
   hasG21: boolean;
   modalFeed: number | null;
   modalMotion: number;
+  hasMotion: boolean;
+  awaitingModalAfterM6: boolean;
+  m6Line: number;
+  postM6G21: boolean;
+  postM6G90: boolean;
+  postM6G17: boolean;
+  postM6G94: boolean;
+  postM6Wcs: boolean;
 };
+
+function trackPostM6Modal(
+  code: string,
+  lineNum: number,
+  opts: GcodeLintOptions,
+  state: LintState,
+  issues: GcodeLintIssue[],
+): void {
+  const isAirOrStrict = opts.dialect === 'carvera-air' || opts.strictModalAfterM6 === true;
+  if (!isAirOrStrict) return;
+  if (/\bM0*6\b/.test(code) && (state.hasMotion || opts.strictModalAfterM6 === true)) {
+    state.awaitingModalAfterM6 = true;
+    state.m6Line = lineNum;
+    state.postM6G21 = false;
+    state.postM6G90 = false;
+    state.postM6G17 = false;
+    state.postM6G94 = false;
+    state.postM6Wcs = false;
+  }
+  if (!state.awaitingModalAfterM6) return;
+  if (/\bG0*21\b/.test(code)) state.postM6G21 = true;
+  if (/\bG0*90\b/.test(code)) state.postM6G90 = true;
+  if (/\bG0*17\b/.test(code)) state.postM6G17 = true;
+  if (/\bG0*94\b/.test(code)) state.postM6G94 = true;
+  if (/\bG0*5[4-9](?:\.[1-3])?\b/.test(code)) state.postM6Wcs = true;
+  if (/\bG0*[0-3]\b/.test(code) && /\b[XYZ]-?(?:\d+\.?\d*|\.\d+)/.test(code)) {
+    const complete =
+      state.postM6G21 && state.postM6G90 && state.postM6G17 && state.postM6G94 && state.postM6Wcs;
+    if (!complete) {
+      issues.push({
+        line: state.m6Line,
+        severity: 'error',
+        code: 'MISSING_MODAL_AFTER_M6',
+        message:
+          'Tool change M6 must restate G21 G90 G17 G94 and active WCS (G54-G59.3) before motion.',
+      });
+    }
+    state.awaitingModalAfterM6 = false;
+  }
+}
 
 function checkLineTokens(
   code: string,
@@ -118,6 +168,8 @@ function checkLineTokens(
     }
   }
   checkFeedAndMotion(code, lineNum, state, issues);
+  trackPostM6Modal(code, lineNum, opts, state, issues);
+  if (/\b[XYZ]-?(?:\d+\.?\d*|\.\d+)/.test(code)) state.hasMotion = true;
   checkTravelLimits(code, lineNum, opts.travelLimitsMm, issues);
 }
 
@@ -187,7 +239,19 @@ function checkTravelLimits(
 export function lintCamGcode(gcode: string, options: GcodeLintOptions): GcodeLintResult {
   const issues: GcodeLintIssue[] = [];
   const maxRpm = options.maxSpindleRpm ?? (options.dialect === 'carvera-air' ? 13_000 : 30_000);
-  const state: LintState = { hasG21: false, modalFeed: null, modalMotion: 0 };
+  const state: LintState = {
+    hasG21: false,
+    modalFeed: null,
+    modalMotion: 0,
+    hasMotion: false,
+    awaitingModalAfterM6: false,
+    m6Line: 0,
+    postM6G21: false,
+    postM6G90: false,
+    postM6G17: false,
+    postM6G94: false,
+    postM6Wcs: false,
+  };
   const lines = gcode.split(/\r?\n/);
 
   for (let i = 0; i < lines.length; i += 1) {

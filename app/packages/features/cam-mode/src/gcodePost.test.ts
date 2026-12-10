@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { CamOperation, CamStockBox, CamStockSetup, CamTool } from '@3da/core';
 import {
+  CAM_POST_DIALECTS,
   CARVERA_AIR_MAX_RPM,
   DEFAULT_CAM_SETUP,
   DEFAULT_CAM_TOOLS,
   DEFAULT_FINISHING_OP,
   generateCamGcode,
   generateDrillingToolpath,
+  generateMultiOpCamGcode,
   lintCamGcode,
 } from './index';
 
@@ -302,5 +304,68 @@ describe('cam-post-safety: dialects, drill expansion, headers, and linter', () =
     expect(codes.has('RPM_EXCEEDED')).toBe(true);
     expect(codes.has('MISSING_G21')).toBe(true);
     expect(codes.has('UNSUPPORTED_M6')).toBe(true);
+  });
+
+  it('generates multi-op .nc with Carvera Air M6 modal restate + GRBL M0 changes and linter validation', () => {
+    const t1 = { ...(DEFAULT_CAM_TOOLS[0] as CamTool), toolNumber: 1, spindleRpm: 15000 };
+    const t3 = { ...(DEFAULT_CAM_TOOLS[2] as CamTool), toolNumber: 3, taperAngleDeg: 30 };
+    const airNc = generateMultiOpCamGcode({
+      projectName: 'Plate',
+      setup: { ...DEFAULT_CAM_SETUP, machine: 'carvera-air', wcsCode: 'G55' },
+      stock: TEST_STOCK,
+      operations: [
+        {
+          operation: { ...DEFAULT_FINISHING_OP, id: 'op1', name: 'Pocket 1', toolId: t1.id },
+          tool: t1,
+          segments: [{ start: { x: 0, y: 0, z: 12 }, end: { x: 0, y: 0, z: 8 }, kind: 'plunge' }],
+        },
+        {
+          operation: { ...DEFAULT_FINISHING_OP, id: 'op2', name: 'Contour 2', toolId: t1.id },
+          tool: t1,
+          segments: [{ start: { x: 0, y: 0, z: 8 }, end: { x: 10, y: 0, z: 8 }, kind: 'feed' }],
+        },
+        {
+          operation: { ...DEFAULT_FINISHING_OP, id: 'op3', name: 'Chamfer 3', toolId: t3.id },
+          tool: t3,
+          segments: [{ start: { x: 10, y: 0, z: 8 }, end: { x: 10, y: 5, z: 8 }, kind: 'feed' }],
+        },
+      ],
+    });
+    expect(airNc).toContain(CAM_POST_DIALECTS['carvera-air']);
+    expect((airNc.match(/;@MKR\|TOOL\|/g) ?? []).length).toBe(2);
+    expect((airNc.match(/M6\b/g) ?? []).length).toBe(2);
+    expect(airNc).toContain('taper=30.000');
+    expect(airNc).toContain('M3 S13000');
+    expect(lintCamGcode(airNc, { dialect: 'carvera-air', strictModalAfterM6: true })).toEqual({
+      ok: true,
+      issues: [],
+    });
+
+    const grblNc = generateMultiOpCamGcode({
+      projectName: 'Plate',
+      setup: { ...DEFAULT_CAM_SETUP, machine: 'grbl', wcsCode: 'G54' },
+      stock: TEST_STOCK,
+      operations: [
+        {
+          operation: { ...DEFAULT_FINISHING_OP, id: 'op1', name: 'Pocket 1', toolId: t1.id },
+          tool: t1,
+          segments: [{ start: { x: 0, y: 0, z: 12 }, end: { x: 5, y: 0, z: 8 }, kind: 'feed' }],
+        },
+      ],
+    });
+    expect(grblNc).toContain(CAM_POST_DIALECTS.grbl);
+    expect(grblNc).not.toContain('M6');
+    expect(lintCamGcode(grblNc, { dialect: 'grbl', strictModalAfterM6: true })).toEqual({
+      ok: true,
+      issues: [],
+    });
+
+    const missingModal = ['G21 G90 G17 G94', 'G54', 'T1 M6', 'G1 X5.000 F200'].join('\n');
+    const badLint = lintCamGcode(missingModal, {
+      dialect: 'carvera-air',
+      strictModalAfterM6: true,
+    });
+    expect(badLint.ok).toBe(false);
+    expect(badLint.issues.some((i) => i.code === 'MISSING_MODAL_AFTER_M6')).toBe(true);
   });
 });

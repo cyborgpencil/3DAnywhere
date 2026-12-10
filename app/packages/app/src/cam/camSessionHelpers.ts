@@ -1,7 +1,13 @@
 import { useCallback, type Dispatch, type SetStateAction } from 'react';
 import {
+  isFeatureEnabled,
+  removeCamOperationCommand,
   setCamSetupCommand,
+  toggleCamOperationSuppressedCommand,
   upsertCamToolCommand,
+  upsertCamToolsBatchCommand,
+  type CamOperation,
+  type CamPostFlavor,
   type CamStockSetup,
   type CamTool,
   type ProjectDocument,
@@ -11,6 +17,7 @@ import type { LeftRailPartAction } from '@3da/ui';
 import type { BodyMeshView } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
 import type {
+  Cam25dDraft,
   CamToolpathResult,
   DrillingDraft,
   DrillingToolpathResult,
@@ -19,9 +26,12 @@ import type {
   StockSimulationResult,
 } from './camFeature';
 import {
+  buildMultiOpGcodeForDoc,
+  default25dDraft,
   defaultDrillingDraft,
   defaultRoughingDraft,
   resolveFinishingDraft,
+  run25dJob,
   runDrillingJob,
   runFinishingJob,
   runRoughingJob,
@@ -30,6 +40,8 @@ import { loadCamFeature, type CamFeatureModule } from './camLoader';
 import type { CamPanelKind } from './CamPanelsChrome';
 
 export {
+  buildMultiOpGcodeForDoc,
+  default25dDraft,
   defaultDrillingDraft,
   defaultRoughingDraft,
   resolveFinishingDraft,
@@ -66,6 +78,14 @@ const RAIL_SPECS = [
     key: 'T',
   },
   {
+    id: 'ops25d' as const,
+    label: '2.5D',
+    tip: '2.5D Operations',
+    icon: 'rect' as const,
+    key: '2',
+    v1Only: true,
+  },
+  {
     id: 'roughing' as const,
     label: 'Roughing',
     tip: '3D Pocket Roughing & Contour',
@@ -93,16 +113,27 @@ const RAIL_SPECS = [
     icon: 'eye' as const,
     key: 'M',
   },
+  {
+    id: 'ops' as const,
+    label: 'Ops',
+    tip: 'Operations Manager',
+    icon: 'features' as const,
+    key: 'O',
+    v1Only: true,
+  },
 ];
 
 export function buildCamRailActions(deps: {
   readonly panel: CamPanelKind;
   readonly hasNc: boolean;
   readonly hasToolpath: boolean;
+  readonly hasOps: boolean;
   readonly onOpenPanel: (kind: CamPanelKind) => void;
   readonly onPost: () => void;
 }): readonly LeftRailPartAction[] {
-  const items: LeftRailPartAction[] = RAIL_SPECS.map((s) => {
+  const v1 = isFeatureEnabled('camV1');
+  const specs = RAIL_SPECS.filter((s) => !('v1Only' in s && s.v1Only) || v1);
+  const items: LeftRailPartAction[] = specs.map((s) => {
     const enabled = s.id !== 'simulate' || deps.hasToolpath;
     return {
       id: s.id,
@@ -119,17 +150,21 @@ export function buildCamRailActions(deps: {
       },
     };
   });
+  const postEnabled = deps.hasNc || (v1 && deps.hasOps);
   items.push({
     id: 'post',
     testId: 'rail-cam-post',
     label: 'Post .nc',
-    tooltipLabel: 'Export .nc G-code',
+    tooltipLabel: v1 ? 'Post & Export .nc' : 'Export .nc G-code',
     icon: 'folder',
     shortcut: 'P',
     disabledReason: 'Generate a toolpath first',
-    enabled: deps.hasNc,
-    active: false,
-    onTap: deps.onPost,
+    enabled: postEnabled,
+    active: deps.panel === 'post',
+    onTap: () => {
+      if (v1) deps.onOpenPanel('post');
+      else deps.onPost();
+    },
   });
   return items;
 }
@@ -148,6 +183,10 @@ export type CamOpsDeps = {
   readonly setRoughingDraft: Dispatch<SetStateAction<RoughingDraft | null>>;
   readonly drillingDraft: DrillingDraft | null;
   readonly setDrillingDraft: Dispatch<SetStateAction<DrillingDraft | null>>;
+  readonly draft25d: Cam25dDraft | null;
+  readonly setDraft25d: Dispatch<SetStateAction<Cam25dDraft | null>>;
+  readonly opResults: Readonly<Record<string, CamToolpathResult>>;
+  readonly setOpResults: Dispatch<SetStateAction<Readonly<Record<string, CamToolpathResult>>>>;
   readonly setActiveToolId: (id: string) => void;
   readonly activeToolId: string;
   readonly setPanel: (kind: CamPanelKind) => void;
@@ -161,6 +200,71 @@ export type CamOpsDeps = {
   readonly setNcText: (s: string | null) => void;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
 };
+
+function rebuildNcAsync(
+  deps: CamOpsDeps,
+  ensureLoaded: () => Promise<CamFeatureModule>,
+  setupOverride?: CamStockSetup | null,
+): void {
+  void ensureLoaded().then((mod) => {
+    const nc = buildMultiOpGcodeForDoc({
+      mod,
+      runtime: deps.runtime,
+      meshes: deps.meshes,
+      setupDraft: setupOverride ?? deps.setupDraft,
+      opResults: deps.opResults,
+    });
+    if (nc) deps.setNcText(nc);
+  });
+}
+
+export function useCamOpManagementHandlers(
+  deps: CamOpsDeps,
+  ensureLoaded: () => Promise<CamFeatureModule>,
+  openPanel: (k: CamPanelKind) => Promise<void>,
+) {
+  const { runtime, setupDraft, showToast } = deps;
+
+  const onToggleOpSuppressed = useCallback(
+    (opId: string) => {
+      runtime.store.dispatch(toggleCamOperationSuppressedCommand(opId));
+      rebuildNcAsync(deps, ensureLoaded);
+    },
+    [deps, ensureLoaded, runtime.store],
+  );
+
+  const onDeleteOp = useCallback(
+    (opId: string) => {
+      runtime.store.dispatch(removeCamOperationCommand(opId));
+      rebuildNcAsync(deps, ensureLoaded);
+    },
+    [deps, ensureLoaded, runtime.store],
+  );
+
+  const onChangePostDialect = useCallback(
+    (dialect: CamPostFlavor) => {
+      const nextSetup = setupDraft ? { ...setupDraft, machine: dialect } : null;
+      if (nextSetup) {
+        deps.setSetupDraft(nextSetup);
+        runtime.store.dispatch(setCamSetupCommand(nextSetup));
+      }
+      rebuildNcAsync(deps, ensureLoaded, nextSetup);
+    },
+    [deps, ensureLoaded, runtime.store, setupDraft],
+  );
+
+  const onExportNc = useCallback(() => {
+    if (!deps.ncText) {
+      void openPanel('finishing');
+      return;
+    }
+    const base = (deps.doc.name || 'part').replace(/[^a-z0-9_-]+/gi, '_').toLowerCase();
+    downloadNcText(`${base}-cam.nc`, deps.ncText);
+    showToast(`Exported ${base}-cam.nc`);
+  }, [deps.doc.name, deps.ncText, openPanel, showToast]);
+
+  return { onToggleOpSuppressed, onDeleteOp, onChangePostDialect, onExportNc };
+}
 
 export function useCamSaveHandlers(deps: CamOpsDeps) {
   const { runtime, feature, setFeature, setupDraft, showToast } = deps;
@@ -178,6 +282,7 @@ export function useCamSaveHandlers(deps: CamOpsDeps) {
       deps.setFinishingDraft((cur) => resolveFinishingDraft(mod, data, cur));
       deps.setRoughingDraft((cur) => cur ?? defaultRoughingDraft(mod));
       deps.setDrillingDraft((cur) => cur ?? defaultDrillingDraft(mod));
+      deps.setDraft25d((cur) => cur ?? default25dDraft(mod));
       deps.setPanel(kind);
     },
     [deps, ensureLoaded, runtime.store],
@@ -194,6 +299,7 @@ export function useCamSaveHandlers(deps: CamOpsDeps) {
     (tool: CamTool) => {
       runtime.store.dispatch(upsertCamToolCommand(tool));
       deps.setFinishingDraft((cur) => (cur ? { ...cur, toolId: tool.id } : cur));
+      deps.setDraft25d((cur) => (cur ? { ...cur, toolId: tool.id } : cur));
       deps.setActiveToolId(tool.id);
       deps.setPanel('none');
       showToast(`Saved tool T${String(tool.toolNumber)} ${tool.name}`);
@@ -201,16 +307,27 @@ export function useCamSaveHandlers(deps: CamOpsDeps) {
     [deps, runtime.store, showToast],
   );
 
-  return { ensureLoaded, openPanel, onApplySetup, onSaveTool };
+  const onImportTools = useCallback(
+    (tools: readonly CamTool[]) => {
+      runtime.store.dispatch(upsertCamToolsBatchCommand(tools));
+      showToast(`Updated ${String(tools.length)} tools in library`);
+    },
+    [runtime.store, showToast],
+  );
+
+  return { ensureLoaded, openPanel, onApplySetup, onSaveTool, onImportTools };
 }
 
 function useCamJobRunner(deps: CamOpsDeps, ensureLoaded: () => Promise<CamFeatureModule>) {
   const { showToast } = deps;
   return useCallback(
     async (
-      fn: (
-        mod: CamFeatureModule,
-      ) => Promise<{ computed: CamToolpathResult; gcode: string; tool: { id: string } } | null>,
+      fn: (mod: CamFeatureModule) => Promise<{
+        readonly opId?: string;
+        computed: CamToolpathResult;
+        gcode: string;
+        tool: { id: string };
+      } | null>,
       msg: (n: number) => string,
     ) => {
       const mod = await ensureLoaded();
@@ -220,6 +337,7 @@ function useCamJobRunner(deps: CamOpsDeps, ensureLoaded: () => Promise<CamFeatur
         const out = await fn(mod);
         if (!out) return;
         deps.setResult(out.computed);
+        if (out.opId) deps.setOpResults((cur) => ({ ...cur, [out.opId as string]: out.computed }));
         deps.setActiveToolId(out.tool.id);
         deps.setSimResult(null);
         deps.setNcText(out.gcode);
@@ -237,19 +355,65 @@ function useCamJobRunner(deps: CamOpsDeps, ensureLoaded: () => Promise<CamFeatur
   );
 }
 
-export function useCamRunHandlers(
+type RunJobFn = (
+  fn: (mod: CamFeatureModule) => Promise<{
+    readonly opId?: string;
+    computed: CamToolpathResult;
+    gcode: string;
+    tool: { id: string };
+  } | null>,
+  msg: (n: number) => string,
+) => Promise<void>;
+
+function dispatchRecalcOp(
+  op: CamOperation,
   deps: CamOpsDeps,
-  ensureLoaded: () => Promise<CamFeatureModule>,
-  openPanel: (k: CamPanelKind) => Promise<void>,
-) {
-  const { runtime, setupDraft, finishingDraft, showToast } = deps;
+  runJob: RunJobFn,
+  fns: {
+    readonly onGenerateDrilling: () => Promise<void>;
+    readonly onGenerateRoughing: () => Promise<void>;
+    readonly onGenerateFinishing: () => Promise<void>;
+  },
+): void {
+  if (
+    op.kind === 'facing' ||
+    op.kind === 'contour-2d' ||
+    op.kind === 'pocket-2d' ||
+    op.kind === 'engrave' ||
+    op.kind === 'v-carve' ||
+    op.kind === 'custom-gcode'
+  ) {
+    const opKind = op.kind;
+    deps.setDraft25d((cur) => (cur ? { ...cur, kind: opKind, toolId: op.toolId } : cur));
+    void runJob(
+      (mod) =>
+        run25dJob({
+          mod,
+          runtime: deps.runtime,
+          meshes: deps.meshes,
+          setupDraft: deps.setupDraft,
+          draft25d: { ...(deps.draft25d ?? default25dDraft(mod)), kind: opKind, toolId: op.toolId },
+          opResults: deps.opResults,
+          onProgress: deps.setProgressText,
+        }),
+      (n) => `Recalculated ${op.name} (${String(n)} segs)`,
+    );
+    return;
+  }
+  if (op.kind === 'drilling') void fns.onGenerateDrilling();
+  else if (op.kind === 'pocket-roughing' || op.kind === 'contour-3d') void fns.onGenerateRoughing();
+  else void fns.onGenerateFinishing();
+}
+
+export function useCamRunHandlers(deps: CamOpsDeps, ensureLoaded: () => Promise<CamFeatureModule>) {
+  const { runtime, setupDraft, finishingDraft } = deps;
   const runJob = useCamJobRunner(deps, ensureLoaded);
 
   const onGenerateFinishing = useCallback(
     () =>
       runJob(
-        (mod) =>
-          runFinishingJob({
+        async (mod) => {
+          const out = await runFinishingJob({
             mod,
             runtime,
             doc: deps.doc,
@@ -257,7 +421,9 @@ export function useCamRunHandlers(
             setupDraft,
             finishingDraft,
             onProgress: deps.setProgressText,
-          }),
+          });
+          return out ? { opId: deps.doc.cam?.operations[0]?.id ?? 'op-finishing-1', ...out } : null;
+        },
         (n) => `Generated ${String(n)} finishing segments`,
       ),
     [deps.doc, deps.meshes, deps.setProgressText, finishingDraft, runJob, runtime, setupDraft],
@@ -266,14 +432,16 @@ export function useCamRunHandlers(
   const onGenerateRoughing = useCallback(
     () =>
       runJob(
-        (mod) =>
-          runRoughingJob({
+        async (mod) => {
+          const out = await runRoughingJob({
             mod,
             runtime,
             meshes: deps.meshes,
             setupDraft,
             roughingDraft: deps.roughingDraft ?? defaultRoughingDraft(mod),
-          }),
+          });
+          return out ? { opId: 'op-roughing-1', ...out } : null;
+        },
         (n) => `Generated ${String(n)} roughing segments`,
       ),
     [deps.meshes, deps.roughingDraft, runJob, runtime, setupDraft],
@@ -292,22 +460,38 @@ export function useCamRunHandlers(
             drillingDraft: deps.drillingDraft ?? defaultDrillingDraft(mod),
           });
           if (out) deps.setDrillResult(out.computed);
-          return out;
+          return out ? { opId: 'op-drilling-1', ...out } : null;
         },
         (n) => `Generated ${String(n)} drill segments`,
       ),
     [deps, runJob, runtime, setupDraft],
   );
 
-  const onExportNc = useCallback(() => {
-    if (!deps.ncText) {
-      void openPanel('finishing');
-      return;
-    }
-    const base = (deps.doc.name || 'part').replace(/[^a-z0-9_-]+/gi, '_').toLowerCase();
-    downloadNcText(`${base}-cam.nc`, deps.ncText);
-    showToast(`Exported ${base}-cam.nc`);
-  }, [deps.doc.name, deps.ncText, openPanel, showToast]);
+  const onGenerate25d = useCallback(
+    () =>
+      runJob(
+        (mod) =>
+          run25dJob({
+            mod,
+            runtime,
+            meshes: deps.meshes,
+            setupDraft,
+            draft25d: deps.draft25d ?? default25dDraft(mod),
+            opResults: deps.opResults,
+            onProgress: deps.setProgressText,
+          }),
+        (n) => `Generated ${String(n)} 2.5D segments`,
+      ),
+    [deps.draft25d, deps.meshes, deps.opResults, deps.setProgressText, runJob, runtime, setupDraft],
+  );
 
-  return { onGenerateFinishing, onGenerateRoughing, onGenerateDrilling, onExportNc };
+  const onRecalcOp = (op: CamOperation) => {
+    dispatchRecalcOp(op, deps, runJob, {
+      onGenerateDrilling,
+      onGenerateRoughing,
+      onGenerateFinishing,
+    });
+  };
+
+  return { onGenerateFinishing, onGenerateRoughing, onGenerateDrilling, onGenerate25d, onRecalcOp };
 }

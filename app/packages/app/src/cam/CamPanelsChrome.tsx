@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
-import type { CamOperation, CamStockBox, CamStockSetup, CamTool } from '@3da/core';
+import type { CamOperation, CamPostFlavor, CamStockBox, CamStockSetup, CamTool } from '@3da/core';
 import type {
+  Cam25dDraft,
   CamDrillHole,
   CamToolpathResult,
   DrillingDraft,
@@ -12,7 +13,16 @@ import type {
 import { getLoadedCamFeature, type CamFeatureModule } from './camLoader';
 
 export type CamPanelKind =
-  'none' | 'setup' | 'tools' | 'roughing' | 'finishing' | 'drilling' | 'simulate';
+  | 'none'
+  | 'setup'
+  | 'tools'
+  | 'ops25d'
+  | 'roughing'
+  | 'finishing'
+  | 'drilling'
+  | 'simulate'
+  | 'ops'
+  | 'post';
 
 export type CamPanelsChromeProps = {
   readonly active: boolean;
@@ -22,10 +32,12 @@ export type CamPanelsChromeProps = {
   readonly stockPreview: CamStockBox | null;
   readonly tools: readonly CamTool[];
   readonly operations?: readonly CamOperation[] | undefined;
+  readonly currentGeometryHash: string;
   readonly selectedToolId: string;
   readonly finishingDraft: FinishingDraft | null;
   readonly roughingDraft: RoughingDraft | null;
   readonly drillingDraft: DrillingDraft | null;
+  readonly draft25d: Cam25dDraft | null;
   readonly detectedHoles: readonly CamDrillHole[];
   readonly busy: boolean;
   readonly progressText: string | null;
@@ -39,20 +51,46 @@ export type CamPanelsChromeProps = {
   readonly onApplySetup: () => void;
   readonly onSelectTool: (toolId: string) => void;
   readonly onSaveTool: (tool: CamTool) => void;
+  readonly onImportTools: (tools: readonly CamTool[]) => void;
+  readonly onChange25d: (patch: Partial<Cam25dDraft>) => void;
+  readonly onGenerate25d: () => void;
   readonly onChangeFinishing: (patch: Partial<FinishingDraft>) => void;
   readonly onGenerateFinishing: () => void;
   readonly onChangeRoughing: (patch: Partial<RoughingDraft>) => void;
   readonly onGenerateRoughing: () => void;
   readonly onChangeDrilling: (patch: Partial<DrillingDraft>) => void;
   readonly onGenerateDrilling: () => void;
+  readonly onToggleOpSuppressed: (opId: string) => void;
+  readonly onRecalcOp: (op: CamOperation) => void;
+  readonly onDeleteOp: (opId: string) => void;
+  readonly onChangePostDialect: (dialect: CamPostFlavor) => void;
   readonly onScrubSim: (p01: number) => void;
   readonly onTogglePlaySim: () => void;
   readonly onRunSim: () => void;
   readonly onExportNc: () => void;
+  readonly onOpenPost: () => void;
+  readonly onOpen25d: () => void;
   readonly onClosePanel: () => void;
 };
 
 function renderOpsPanel(mod: CamFeatureModule, p: CamPanelsChromeProps): ReactElement | null {
+  if (p.panel === 'ops25d' && p.draft25d) {
+    const { Cam25dPanel } = mod;
+    return (
+      <Cam25dPanel
+        draft={p.draft25d}
+        tools={p.tools}
+        busy={p.busy}
+        progressText={p.progressText}
+        result={p.result}
+        ncText={p.ncText}
+        onChange={p.onChange25d}
+        onGenerate={p.onGenerate25d}
+        onOpenPost={p.onOpenPost}
+        onClose={p.onClosePanel}
+      />
+    );
+  }
   if (p.panel === 'roughing' && p.roughingDraft) {
     const { CamRoughingPanel } = mod;
     return (
@@ -85,6 +123,13 @@ function renderOpsPanel(mod: CamFeatureModule, p: CamPanelsChromeProps): ReactEl
       />
     );
   }
+  return renderSimOpsAndPostPanels(mod, p);
+}
+
+function renderSimOpsAndPostPanels(
+  mod: CamFeatureModule,
+  p: CamPanelsChromeProps,
+): ReactElement | null {
   if (p.panel === 'simulate') {
     const { CamSimulationPanel } = mod;
     return (
@@ -97,6 +142,42 @@ function renderOpsPanel(mod: CamFeatureModule, p: CamPanelsChromeProps): ReactEl
         onScrub={p.onScrubSim}
         onTogglePlay={p.onTogglePlaySim}
         onRunSim={p.onRunSim}
+        onClose={p.onClosePanel}
+      />
+    );
+  }
+  if (p.panel === 'ops' && p.setupDraft && p.stockPreview) {
+    const { CamOpsPanel } = mod;
+    return (
+      <CamOpsPanel
+        setup={p.setupDraft}
+        stock={p.stockPreview}
+        tools={p.tools}
+        operations={p.operations ?? []}
+        currentGeometryHash={p.currentGeometryHash}
+        busy={p.busy}
+        onToggleSuppressed={p.onToggleOpSuppressed}
+        onRecalcOp={p.onRecalcOp}
+        onDeleteOp={p.onDeleteOp}
+        onAdd25dOp={p.onOpen25d}
+        onOpenPost={p.onOpenPost}
+        onClose={p.onClosePanel}
+      />
+    );
+  }
+  if (p.panel === 'post' && p.setupDraft && p.stockPreview) {
+    const { CamPostExportPanel } = mod;
+    return (
+      <CamPostExportPanel
+        setup={p.setupDraft}
+        stock={p.stockPreview}
+        tools={p.tools}
+        operations={p.operations ?? []}
+        ncText={p.ncText}
+        estimatedMinutes={p.result?.estMinutes}
+        onChangeDialect={p.onChangePostDialect}
+        onToggleOperation={p.onToggleOpSuppressed}
+        onDownloadNc={p.onExportNc}
         onClose={p.onClosePanel}
       />
     );
@@ -132,6 +213,7 @@ export function CamPanelsChrome(props: CamPanelsChromeProps): ReactElement | nul
         selectedToolId={props.selectedToolId}
         onSelectTool={props.onSelectTool}
         onSaveTool={props.onSaveTool}
+        onImportTools={props.onImportTools}
         onClose={props.onClosePanel}
       />
     );

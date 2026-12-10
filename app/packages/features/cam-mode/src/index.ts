@@ -35,18 +35,63 @@ export {
   type StockSimulationResult,
 } from './stockSim';
 export {
+  CAM_25D_JOB_KIND,
   CAM_CONTOUR_JOB_KIND,
   CAM_DRILLING_JOB_KIND,
   CAM_FINISHING_JOB_KIND,
   CAM_ROUGHING_JOB_KIND,
   CAM_SIMULATE_JOB_KIND,
+  runCam25dComputeJob,
   runCamContourComputeJob,
   runCamDrillingComputeJob,
   runCamFinishingComputeJob,
   runCamRoughingComputeJob,
   runCamSimulateComputeJob,
 } from './camEngineJob';
-export { CARVERA_AIR_MAX_RPM, generateCamGcode, type GenerateGcodeInput } from './gcodePost';
+export {
+  CARVERA_AIR_COLLETS,
+  CAM_MATERIAL_PRESETS,
+  CAM_TOOL_GROUPS,
+  CAM_TOOL_KINDS,
+  calculateFeedsAndSpeeds,
+  type CamColletPreset,
+} from './toolLibraryPresets';
+export {
+  CAM_TOOL_CSV_COLUMNS,
+  exportToolsToCsv,
+  importToolsFromCsv,
+  type CsvImportResult,
+} from './toolLibraryCsv';
+export {
+  extractMeshSilhouetteLoops2d,
+  extractSketchLoops2d,
+  type Cam2dLoopGroup,
+  type Cam2dLoopsResult,
+} from './cam25dLoops';
+export {
+  generateContour25d,
+  generateFacing25d,
+  offsetRegionPaths,
+  type Cam25dInput,
+  type Cam25dKind,
+} from './cam25dOps';
+export {
+  generateCam25dToolpath,
+  generateCustomGcode25d,
+  generateEngrave25d,
+  generatePocket25d,
+  generateVCarve25d,
+} from './cam25dPocketVcarve';
+export {
+  CAM_POST_DIALECTS,
+  CARVERA_AIR_MAX_RPM,
+  generateCamGcode,
+  generateMultiOpCamGcode,
+  type CamPostDialectVersion,
+  type GenerateGcodeInput,
+  type MultiOpGcodeEntry,
+  type MultiOpGcodeInput,
+} from './gcodePost';
 export {
   lintCamGcode,
   type GcodeLintCode,
@@ -61,6 +106,10 @@ export { CamFinishingPanel, type FinishingDraft } from './CamFinishingPanel';
 export { CamRoughingPanel, type RoughingDraft } from './CamRoughingPanel';
 export { CamDrillingPanel, type DrillingDraft } from './CamDrillingPanel';
 export { CamSimulationPanel } from './CamSimulationPanel';
+export { CamPostExportPanel, type CamPostExportPanelProps } from './CamPostExportPanel';
+export { Cam25dPanel, type Cam25dDraft } from './Cam25dPanel';
+export { CamOpsPanel, type CamOpsPanelProps } from './CamOpsPanel';
+export { computeCamGeometryHash } from './camStaleHash';
 export {
   CAM_IR_MOVE,
   CamToolpathIrBuilder,

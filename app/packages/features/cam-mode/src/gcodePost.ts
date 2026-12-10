@@ -10,6 +10,30 @@ import type { CamDrillCycle } from './drilling';
 
 export const CARVERA_AIR_MAX_RPM = 13_000;
 
+export const CAM_POST_DIALECTS = {
+  'carvera-air': 'carvera-air@1',
+  grbl: 'grbl@1.1',
+} as const;
+
+export type CamPostDialectVersion = (typeof CAM_POST_DIALECTS)[keyof typeof CAM_POST_DIALECTS];
+
+export type MultiOpGcodeEntry = {
+  readonly operation: CamOperation;
+  readonly tool: CamTool;
+  readonly segments: readonly CamToolpathSegment[];
+  readonly drillCycles?: readonly CamDrillCycle[] | undefined;
+  readonly customBlocks?: readonly string[] | undefined;
+};
+
+export type MultiOpGcodeInput = {
+  readonly projectName?: string | undefined;
+  readonly setup: CamStockSetup;
+  readonly stock: CamStockBox;
+  readonly operations: readonly MultiOpGcodeEntry[];
+  readonly units?: 'mm' | 'in' | undefined;
+  readonly maxSpindleRpm?: number | undefined;
+};
+
 export type GenerateGcodeInput = {
   readonly setup: CamStockSetup;
   readonly tool: CamTool;
@@ -293,6 +317,136 @@ export function generateCamGcode(input: GenerateGcodeInput): string {
   }
 
   rawLines.push(`G0 Z${fmt(setup.safeZMm)}`, 'M5', 'M30', '%');
+  const sanitized: string[] = [];
+  for (const line of rawLines) {
+    const clean = sanitizeLine(line);
+    if (clean !== null) sanitized.push(clean);
+  }
+  return `${sanitized.join('\n')}\n`;
+}
+
+function buildMultiOpMkrToolHeader(tool: CamTool): string {
+  const mkrType = MKR_TOOL_TYPE[tool.kind] ?? 'flat end';
+  const safeName = tool.name.replace(/[\r\n|]+/g, ' ').trim();
+  const angle = tool.tipAngleDeg ?? (tool.kind === 'drill' ? 118 : tool.kind === 'vbit' ? 60 : 0);
+  const cornerRadius = tool.cornerRadiusMm ?? (tool.kind === 'ball' ? tool.diameterMm / 2 : 0);
+  const tipDiameter = tool.tipDiameterMm ?? (tool.kind === 'flat' ? tool.diameterMm : 0);
+  const stickLength = tool.stickOutMm ?? Math.max(tool.fluteLengthMm + 6, 20);
+  const taper = tool.taperAngleDeg ?? 0;
+  const collet = tool.holder?.colletMm ?? tool.shankDiameterMm ?? tool.diameterMm;
+  return `;@MKR|TOOL|number=${String(tool.toolNumber)}|id=${tool.id}|name=${safeName}|type=${mkrType}|handlediameter=${fmt(tool.diameterMm)}|sticklength=${fmt(stickLength)}|shoulderlength=${fmt(tool.fluteLengthMm)}|flutelength=${fmt(tool.fluteLengthMm)}|diameter=${fmt(tool.diameterMm)}|tipdiameter=${fmt(tipDiameter)}|cornerradius=${fmt(cornerRadius)}|angle=${fmt(angle)}|halfAngle=${fmt(angle / 2)}|taper=${fmt(taper)}|collet=${fmt(collet)}`;
+}
+
+function appendToolChangeAndModal(
+  lines: string[],
+  setup: CamStockSetup,
+  tool: CamTool,
+  maxSpindleRpm?: number,
+): number {
+  if (setup.machine === 'grbl') {
+    lines.push(`(Tool T${String(tool.toolNumber)} ${tool.name} - manual change)`, 'M0');
+  } else if (setup.machine === 'linuxcnc') {
+    lines.push(`T${String(tool.toolNumber)} M6 G43 H${String(tool.toolNumber)}`);
+  } else {
+    lines.push(`T${String(tool.toolNumber)} M6`);
+  }
+  lines.push('G21 G90 G17 G94');
+  if (setup.machine === 'linuxcnc') lines.push('G64 P0.05');
+  lines.push(setup.wcsCode);
+  const spindle = resolveSpindleRpm(setup, tool, maxSpindleRpm);
+  if (spindle.clamped) {
+    lines.push(`(Spindle RPM clamped to ${String(spindle.maxRpm)})`);
+  }
+  lines.push(`M3 S${String(spindle.rpm)}`);
+  return spindle.rpm;
+}
+
+function appendCustomLines(lines: string[], blocks: readonly string[] | undefined): void {
+  if (!blocks || blocks.length === 0) return;
+  for (const block of blocks) {
+    for (const line of block.split(/\r?\n/)) {
+      if (line.trim().length > 0) lines.push(line);
+    }
+  }
+}
+
+/** Deterministic multi-op `.nc` post-processor with `M6` modal restatement and `;@MKR` metadata. */
+export function generateMultiOpCamGcode(input: MultiOpGcodeInput): string {
+  if (input.units === 'in') {
+    throw new Error('G20 inch mode is not allowed; CAM post enforces millimetres (G21).');
+  }
+  const active = input.operations.filter((entry) => !entry.operation.suppressed);
+  const dialectLabel =
+    input.setup.machine === 'grbl'
+      ? CAM_POST_DIALECTS.grbl
+      : input.setup.machine === 'carvera-air'
+        ? CAM_POST_DIALECTS['carvera-air']
+        : input.setup.machine;
+  const rawLines: string[] = [
+    '%',
+    `(3DAnywhere CAM - ${input.projectName ?? 'Multi-Op Program'})`,
+    `(Post: ${dialectLabel} | Ops: ${String(active.length)})`,
+  ];
+  const seenTools = new Map<number, CamTool>();
+  for (const entry of active) {
+    if (!seenTools.has(entry.tool.toolNumber)) seenTools.set(entry.tool.toolNumber, entry.tool);
+  }
+  if (input.setup.machine === 'carvera-air') {
+    for (const tool of seenTools.values()) rawLines.push(buildMultiOpMkrToolHeader(tool));
+    const stockHeaders = buildMkrPreviewHeaders(
+      input.setup,
+      active[0]?.tool ?? {
+        id: 't1',
+        name: 'Default',
+        kind: 'flat',
+        toolNumber: 1,
+        diameterMm: 3.175,
+        fluteLengthMm: 12,
+        flutes: 2,
+        spindleRpm: 12000,
+        feedMmMin: 600,
+        plungeMmMin: 200,
+      },
+      input.stock,
+    );
+    for (const h of stockHeaders.slice(1)) rawLines.push(h);
+  }
+  rawLines.push('G21 G90 G17 G94', input.setup.wcsCode);
+
+  let lastToolNum: number | null = null;
+  let lastRpm = -1;
+  for (const entry of active) {
+    const { operation, tool } = entry;
+    rawLines.push(`(Op: ${operation.name} | T${String(tool.toolNumber)} ${tool.name})`);
+    if (lastToolNum !== tool.toolNumber) {
+      lastRpm = appendToolChangeAndModal(rawLines, input.setup, tool, input.maxSpindleRpm);
+      lastToolNum = tool.toolNumber;
+    } else {
+      const spindle = resolveSpindleRpm(input.setup, tool, input.maxSpindleRpm);
+      if (spindle.rpm !== lastRpm) {
+        if (spindle.clamped) rawLines.push(`(Spindle RPM clamped to ${String(spindle.maxRpm)})`);
+        rawLines.push(`M3 S${String(spindle.rpm)}`);
+        lastRpm = spindle.rpm;
+      }
+    }
+    const customBlocks =
+      entry.customBlocks ?? (operation.customGcode ? [operation.customGcode] : undefined);
+    appendCustomLines(rawLines, customBlocks);
+    if (entry.drillCycles && entry.drillCycles.length > 0) {
+      if (input.setup.machine === 'linuxcnc') {
+        appendLinuxCncDrillLines(rawLines, entry.drillCycles, input.stock.wcsOriginMm);
+      } else {
+        for (const c of entry.drillCycles) {
+          appendExpandedSingleDrill(rawLines, c, input.stock.wcsOriginMm, input.setup.safeZMm);
+        }
+      }
+    } else if (entry.segments.length > 0) {
+      appendSegmentLines(rawLines, entry.segments, tool, input.stock.wcsOriginMm);
+    }
+    rawLines.push(`G0 Z${fmt(input.setup.safeZMm)}`);
+  }
+
+  rawLines.push('M5', 'M30', '%');
   const sanitized: string[] = [];
   for (const line of rawLines) {
     const clean = sanitizeLine(line);

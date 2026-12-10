@@ -13,12 +13,21 @@ export {
   type IndexedMeshData,
 } from '../../../features/cam-mode/src/camDefaults';
 export {
+  CAM_25D_JOB_KIND,
   CAM_CONTOUR_JOB_KIND,
   CAM_DRILLING_JOB_KIND,
   CAM_FINISHING_JOB_KIND,
   CAM_ROUGHING_JOB_KIND,
   CAM_SIMULATE_JOB_KIND,
 } from '../../../features/cam-mode/src/camJobKinds';
+export {
+  extractMeshSilhouetteLoops2d,
+  extractSketchLoops2d,
+  type Cam2dLoopGroup,
+  type Cam2dLoopsResult,
+} from '../../../features/cam-mode/src/cam25dLoops';
+export type { Cam25dInput, Cam25dKind } from '../../../features/cam-mode/src/cam25dOps';
+export { computeCamGeometryHash } from '../../../features/cam-mode/src/camStaleHash';
 export type {
   CamToolpathResult,
   FinishingToolpathInput,
@@ -35,9 +44,14 @@ export type {
   StockSimulationResult,
 } from '../../../features/cam-mode/src/stockSim';
 export {
+  CAM_POST_DIALECTS,
   CARVERA_AIR_MAX_RPM,
   generateCamGcode,
+  generateMultiOpCamGcode,
+  type CamPostDialectVersion,
   type GenerateGcodeInput,
+  type MultiOpGcodeEntry,
+  type MultiOpGcodeInput,
 } from '../../../features/cam-mode/src/gcodePost';
 export {
   lintCamGcode,
@@ -62,6 +76,12 @@ export {
   type DrillingDraft,
 } from '../../../features/cam-mode/src/CamDrillingPanel';
 export { CamSimulationPanel } from '../../../features/cam-mode/src/CamSimulationPanel';
+export { Cam25dPanel, type Cam25dDraft } from '../../../features/cam-mode/src/Cam25dPanel';
+export { CamOpsPanel, type CamOpsPanelProps } from '../../../features/cam-mode/src/CamOpsPanel';
+export {
+  CamPostExportPanel,
+  type CamPostExportPanelProps,
+} from '../../../features/cam-mode/src/CamPostExportPanel';
 export {
   CAM_IR_MOVE,
   CamToolpathIrBuilder,

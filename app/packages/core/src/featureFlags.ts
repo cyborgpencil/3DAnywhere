@@ -22,7 +22,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   bridgeSupport: true,
   retainedIndexedRenderer: true,
   displaySceneCursor: true,
-  camV1: false,
+  camV1: true,
   svgMode: true,
   scanMode: true,
   motionMode: true,

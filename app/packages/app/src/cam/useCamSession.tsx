@@ -5,6 +5,7 @@ import type { LeftRailPartAction } from '@3da/ui';
 import type { BodyMeshView } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
 import type {
+  Cam25dDraft,
   CamToolpathResult,
   DrillingDraft,
   DrillingToolpathResult,
@@ -16,11 +17,13 @@ import type { CamFeatureModule } from './camLoader';
 import { CamPanelsChrome, type CamPanelKind } from './CamPanelsChrome';
 import {
   buildCamRailActions,
+  default25dDraft,
   defaultDrillingDraft,
   defaultRoughingDraft,
   resolveFinishingDraft,
   runStockSimJob,
   toIndexedMeshes,
+  useCamOpManagementHandlers,
   useCamRunHandlers,
   useCamSaveHandlers,
 } from './camSessionHelpers';
@@ -111,6 +114,8 @@ function useCamDrafts() {
   const [finishingDraft, setFinishingDraft] = useState<FinishingDraft | null>(null);
   const [roughingDraft, setRoughingDraft] = useState<RoughingDraft | null>(null);
   const [drillingDraft, setDrillingDraft] = useState<DrillingDraft | null>(null);
+  const [draft25d, setDraft25d] = useState<Cam25dDraft | null>(null);
+  const [opResults, setOpResults] = useState<Readonly<Record<string, CamToolpathResult>>>({});
   const [activeToolId, setActiveToolId] = useState('tool-ball-3');
   const [busy, setBusy] = useState(false);
   const [progressText, setProgressText] = useState<string | null>(null);
@@ -133,6 +138,10 @@ function useCamDrafts() {
     setRoughingDraft,
     drillingDraft,
     setDrillingDraft,
+    draft25d,
+    setDraft25d,
+    opResults,
+    setOpResults,
     activeToolId,
     setActiveToolId,
     busy,
@@ -154,7 +163,8 @@ function useCamState(deps: CamSessionDeps) {
   const d = useCamDrafts();
   const opsDeps = { ...deps, ...d };
   const saves = useCamSaveHandlers(opsDeps);
-  const runs = useCamRunHandlers(opsDeps, saves.ensureLoaded, saves.openPanel);
+  const opMgmt = useCamOpManagementHandlers(opsDeps, saves.ensureLoaded, saves.openPanel);
+  const runs = useCamRunHandlers(opsDeps, saves.ensureLoaded);
   const sim = useCamSimState({
     active: d.active,
     panel: d.panel,
@@ -167,78 +177,107 @@ function useCamState(deps: CamSessionDeps) {
     setBusy: d.setBusy,
     setSimResult: d.setSimResult,
   });
-  return { doc: deps.doc, ...d, ...saves, ...runs, ...sim };
+  return { doc: deps.doc, ...d, ...saves, ...opMgmt, ...runs, ...sim };
 }
 
 function renderCamChrome(
   s: ReturnType<typeof useCamState>,
   stockPreview: CamStockBox | null,
 ): ReactNode {
+  return <CamPanelsChrome {...buildCamChromeProps(s, stockPreview)} />;
+}
+
+function buildCamChromeHandlers(s: ReturnType<typeof useCamState>) {
+  return {
+    onChangeSetup: (p: Partial<CamStockSetup>) => {
+      s.setSetupDraft((c) => (c ? { ...c, ...p } : c));
+    },
+    onApplySetup: s.onApplySetup,
+    onSelectTool: (id: string) => {
+      s.setFinishingDraft((c) => (c ? { ...c, toolId: id } : c));
+    },
+    onSaveTool: s.onSaveTool,
+    onImportTools: s.onImportTools,
+    onChange25d: (p: Partial<Cam25dDraft>) => {
+      s.setDraft25d((c) => (c ? { ...c, ...p } : c));
+    },
+    onGenerate25d: () => {
+      void s.onGenerate25d();
+    },
+    onChangeFinishing: (p: Partial<FinishingDraft>) => {
+      s.setFinishingDraft((c) => (c ? { ...c, ...p } : c));
+    },
+    onGenerateFinishing: () => {
+      void s.onGenerateFinishing();
+    },
+    onChangeRoughing: (p: Partial<RoughingDraft>) => {
+      s.setRoughingDraft((c) => (c ? { ...c, ...p } : c));
+    },
+    onGenerateRoughing: () => {
+      void s.onGenerateRoughing();
+    },
+    onChangeDrilling: (p: Partial<DrillingDraft>) => {
+      s.setDrillingDraft((c) => (c ? { ...c, ...p } : c));
+    },
+    onGenerateDrilling: () => {
+      void s.onGenerateDrilling();
+    },
+    onToggleOpSuppressed: s.onToggleOpSuppressed,
+    onRecalcOp: s.onRecalcOp,
+    onDeleteOp: s.onDeleteOp,
+    onChangePostDialect: s.onChangePostDialect,
+    onScrubSim: s.onScrubSim,
+    onTogglePlaySim: s.onTogglePlaySim,
+    onRunSim: () => {
+      void s.runSimAt(s.simProgress01);
+    },
+    onExportNc: s.onExportNc,
+    onOpenPost: () => {
+      void s.openPanel('post');
+    },
+    onOpen25d: () => {
+      void s.openPanel('ops25d');
+    },
+    onClosePanel: () => {
+      s.setPanel('none');
+      s.setSimPlaying(false);
+    },
+  };
+}
+
+function buildCamChromeProps(s: ReturnType<typeof useCamState>, stockPreview: CamStockBox | null) {
   const camProject = s.feature ? s.feature.resolveCamProject(s.doc) : null;
   const tools = camProject?.tools ?? [];
   const holes = s.feature
     ? s.feature.detectPartHoles(s.doc, stockPreview ? stockPreview.max.z - stockPreview.min.z : 10)
     : [];
-  return (
-    <CamPanelsChrome
-      active={s.active}
-      panel={s.panel}
-      projectName={s.doc.name}
-      setupDraft={s.setupDraft}
-      stockPreview={stockPreview}
-      tools={tools}
-      operations={camProject?.operations ?? []}
-      selectedToolId={s.finishingDraft?.toolId ?? tools[0]?.id ?? 'tool-ball-3'}
-      finishingDraft={s.finishingDraft}
-      roughingDraft={s.roughingDraft}
-      drillingDraft={s.drillingDraft}
-      detectedHoles={holes}
-      busy={s.busy}
-      progressText={s.progressText}
-      result={s.result}
-      drillResult={s.drillResult}
-      ncText={s.ncText}
-      simProgress01={s.simProgress01}
-      simPlaying={s.simPlaying}
-      simResult={s.simResult}
-      onChangeSetup={(p) => {
-        s.setSetupDraft((c) => (c ? { ...c, ...p } : c));
-      }}
-      onApplySetup={s.onApplySetup}
-      onSelectTool={(id) => {
-        s.setFinishingDraft((c) => (c ? { ...c, toolId: id } : c));
-      }}
-      onSaveTool={s.onSaveTool}
-      onChangeFinishing={(p) => {
-        s.setFinishingDraft((c) => (c ? { ...c, ...p } : c));
-      }}
-      onGenerateFinishing={() => {
-        void s.onGenerateFinishing();
-      }}
-      onChangeRoughing={(p) => {
-        s.setRoughingDraft((c) => (c ? { ...c, ...p } : c));
-      }}
-      onGenerateRoughing={() => {
-        void s.onGenerateRoughing();
-      }}
-      onChangeDrilling={(p) => {
-        s.setDrillingDraft((c) => (c ? { ...c, ...p } : c));
-      }}
-      onGenerateDrilling={() => {
-        void s.onGenerateDrilling();
-      }}
-      onScrubSim={s.onScrubSim}
-      onTogglePlaySim={s.onTogglePlaySim}
-      onRunSim={() => {
-        void s.runSimAt(s.simProgress01);
-      }}
-      onExportNc={s.onExportNc}
-      onClosePanel={() => {
-        s.setPanel('none');
-        s.setSimPlaying(false);
-      }}
-    />
-  );
+  const currentGeometryHash =
+    s.feature && s.setupDraft ? s.feature.computeCamGeometryHash(s.doc, s.setupDraft) : '';
+  return {
+    active: s.active,
+    panel: s.panel,
+    projectName: s.doc.name,
+    setupDraft: s.setupDraft,
+    stockPreview,
+    tools,
+    operations: camProject?.operations ?? [],
+    currentGeometryHash,
+    selectedToolId: s.finishingDraft?.toolId ?? tools[0]?.id ?? 'tool-ball-3',
+    finishingDraft: s.finishingDraft,
+    roughingDraft: s.roughingDraft,
+    drillingDraft: s.drillingDraft,
+    draft25d: s.draft25d,
+    detectedHoles: holes,
+    busy: s.busy,
+    progressText: s.progressText,
+    result: s.result,
+    drillResult: s.drillResult,
+    ncText: s.ncText,
+    simProgress01: s.simProgress01,
+    simPlaying: s.simPlaying,
+    simResult: s.simResult,
+    ...buildCamChromeHandlers(s),
+  };
 }
 
 function sampleToolpathTip(
@@ -302,6 +341,7 @@ function useCamLifecycle(runtime: AppRuntime, s: ReturnType<typeof useCamState>)
     setFinishingDraft,
     setRoughingDraft,
     setDrillingDraft,
+    setDraft25d,
     setBusy,
     setSimPlaying,
     ensureLoaded,
@@ -314,10 +354,12 @@ function useCamLifecycle(runtime: AppRuntime, s: ReturnType<typeof useCamState>)
     setFinishingDraft((cur) => resolveFinishingDraft(mod, camData, cur));
     setRoughingDraft((cur) => cur ?? defaultRoughingDraft(mod));
     setDrillingDraft((cur) => cur ?? defaultDrillingDraft(mod));
+    setDraft25d((cur) => cur ?? default25dDraft(mod));
   }, [
     ensureLoaded,
     runtime.store,
     setActive,
+    setDraft25d,
     setDrillingDraft,
     setFinishingDraft,
     setRoughingDraft,
@@ -383,12 +425,13 @@ export function useCamSession(deps: CamSessionDeps) {
         panel,
         hasNc: s.ncText !== null,
         hasToolpath: (s.result?.segments.length ?? 0) > 0,
+        hasOps: (camProject?.operations.length ?? 0) > 0,
         onOpenPanel: (k) => {
           void s.openPanel(k);
         },
         onPost: s.onExportNc,
       }),
-    [panel, s],
+    [camProject?.operations.length, panel, s],
   );
   return {
     active,
