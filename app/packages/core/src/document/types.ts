@@ -3,6 +3,7 @@ import type { CamProjectData } from './camTypes';
 import type { NodeId } from './ids';
 import type { SketchLayer } from './layers';
 import type { MachineExportSettings } from './machineTypes';
+import type { BodyGeometryKind, MeshRef, MeshSourceKind } from './meshTypes';
 import type { BodyStyle } from './materialTypes';
 import type { MotionProjectData } from './motionTypes';
 import type { ScanNode } from './scanTypes';
@@ -18,13 +19,15 @@ import type { ScanNode } from './scanTypes';
  * Schema 9 adds `ProjectDocument.bodyStyles`;
  * Schema 10 adds `BridgeFeature`;
  * Schema 11 adds additive CAM v1 multi-setup, materials, holders, 9 WCS, and 2.5D operation types;
- * Schema 12 adds `ScanNode` for 3D point-cloud and reconstructed mesh scans.
+ * Schema 12 adds `ScanNode` for 3D point-cloud and reconstructed mesh scans;
+ * Schema 13 adds optional `BodyNode.geometry` / `meshRef` / `sourceKind` for editable polygon meshes.
  */
-export const CURRENT_SCHEMA_VERSION = 12;
+export const CURRENT_SCHEMA_VERSION = 13;
 
 export * from './bridgeTypes';
 export * from './camTypes';
 export * from './materialTypes';
+export * from './meshTypes';
 export * from './scanTypes';
 
 export type Vec2Mm = {
@@ -101,7 +104,7 @@ export type ExtrudeFeature = FeatureBase & {
   readonly curveIds?: readonly NodeId[] | undefined;
   readonly distanceMm: number;
   readonly direction: ExtrudeDirection;
-  /** Open-sketch Extrude only: wall thickness in mm (0 or absent = surface). DESIGN.md §8. */
+  /** Open-sketch Extrude only: wall thickness in mm (0 or absent = surface). DESIGN.md Â§8. */
   readonly thicknessMm?: number | undefined;
   /** Schema 5+: absent defaults to `'new-body'`; `'join'` or `'intersect'` combine with `targetBodyIds`. */
   readonly operation?: ExtrudeOperation | undefined;
@@ -524,6 +527,11 @@ export type PointNode = BaseNode & {
 export type BodyNode = BaseNode & {
   readonly kind: 'body';
   readonly sourceFeatureId: NodeId | null;
+  /** `undefined` means a parametric B-rep solid; `'mesh'` is an editable polygon mesh. */
+  readonly geometry?: BodyGeometryKind | undefined;
+  /** Version pointer of the mesh payload stored outside the document (mesh bodies only). */
+  readonly meshRef?: MeshRef | undefined;
+  readonly sourceKind?: MeshSourceKind | undefined;
 };
 
 export type SketchNode = BaseNode & {

@@ -27,6 +27,11 @@ import {
   getLiveScanAttachments,
   reloadProjectScans,
 } from '../scanMode/scanRegistry';
+import {
+  clearMeshRegistry,
+  getLiveMeshAttachments,
+  reloadProjectMeshes,
+} from '../meshMode/meshRegistry';
 import type { AppRuntime } from '../runtime';
 import {
   getImportedBodies,
@@ -122,10 +127,15 @@ async function importProjectArchive(
   runtime.store.replaceDocument(opened.document, 'Open project');
   clearImageRegistry();
   clearScanRegistry();
+  clearMeshRegistry();
   const imported: ImportedBodyRecord[] = [];
   for (const [path, data] of Object.entries(opened.attachments)) {
     const normalized = path.replaceAll('\\', '/');
-    if (normalized.startsWith('images/') || normalized.startsWith('scans/')) {
+    if (
+      normalized.startsWith('images/') ||
+      normalized.startsWith('scans/') ||
+      normalized.startsWith('meshes/')
+    ) {
       await runtime.storage.writeAttachment(opened.document.id, normalized, data);
       continue;
     }
@@ -141,6 +151,7 @@ async function importProjectArchive(
   setImportedBodies(imported);
   await reloadProjectImages(runtime.storage, opened.document);
   await reloadProjectScans(runtime.storage, opened.document);
+  await reloadProjectMeshes(runtime.storage, opened.document);
   await runtime.storage.saveProject(opened.document);
   if (opened.workspace) await runtime.storage.writeWorkspace(opened.document.id, opened.workspace);
   showToast(`Opened ${opened.document.name}`);
@@ -212,6 +223,7 @@ export function buildProjectArchive(runtime: AppRuntime): File {
   const attachments: Record<string, Uint8Array> = {
     ...getLiveImageAttachments(doc),
     ...getLiveScanAttachments(doc),
+    ...getLiveMeshAttachments(doc),
   };
   for (const record of getImportedBodies()) {
     attachments[`imports/${record.bodyId}.${record.format}`] = record.sourceBytes;

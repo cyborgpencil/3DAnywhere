@@ -332,11 +332,17 @@ describe('project file schema versions (golden per version)', () => {
     expect(opened.workspace?.ghostedIds).toEqual(['k']);
   });
 
-  it('migrates schema 11 documents cleanly to schema 12', () => {
+  it('migrates schema 11 documents cleanly to the current schema', () => {
     const v11 = { ...createDocument({ name: 'MigrateV11' }), schemaVersion: 11 };
-    expect(CURRENT_SCHEMA_VERSION).toBe(12);
+    expect(CURRENT_SCHEMA_VERSION).toBe(13);
     expect(needsMigration(v11)).toBe(true);
     const migrated = migrateDocument(v11);
-    expect(migrated.schemaVersion).toBe(12);
+    expect(migrated.schemaVersion).toBe(13);
+  });
+
+  it('migrates schema 12 documents cleanly to schema 13 (mesh bodies)', () => {
+    const v12 = { ...createDocument({ name: 'MigrateV12' }), schemaVersion: 12 };
+    expect(needsMigration(v12)).toBe(true);
+    expect(migrateDocument(v12).schemaVersion).toBe(13);
   });
 });

@@ -12,6 +12,11 @@ import {
   getLiveScanAttachments,
   reloadProjectScans,
 } from '../scanMode/scanRegistry';
+import {
+  clearMeshRegistry,
+  getLiveMeshAttachments,
+  reloadProjectMeshes,
+} from '../meshMode/meshRegistry';
 import { saveOpenProjectThumbnail } from '../projectScreen/projectThumbnails';
 import { createInitialSketchDocument } from '../runtimeHelpers';
 import { requireFileTransfer } from './fileTransferLoader';
@@ -51,6 +56,7 @@ function openBlankProject(runtime: AppRuntime, next: ProjectDocument): void {
   setImportedBodies([]);
   clearImageRegistry();
   clearScanRegistry();
+  clearMeshRegistry();
 }
 
 /** Starts a new empty project (optionally named) after flushing autosave for the previous one. */
@@ -81,6 +87,7 @@ export async function duplicateOpenProject(runtime: AppRuntime): Promise<void> {
   const attachments = getImportedBodies();
   const imageAttachments = getLiveImageAttachments(current);
   const scanAttachments = getLiveScanAttachments(current);
+  const meshAttachments = getLiveMeshAttachments(current);
   setImportedBodies(attachments);
   await runtime.storage.saveProject(copy);
   if (workspace) await runtime.storage.writeWorkspace(copy.id, workspace);
@@ -97,8 +104,12 @@ export async function duplicateOpenProject(runtime: AppRuntime): Promise<void> {
   for (const [path, bytes] of Object.entries(scanAttachments)) {
     await runtime.storage.writeAttachment(copy.id, path, bytes);
   }
+  for (const [path, bytes] of Object.entries(meshAttachments)) {
+    await runtime.storage.writeAttachment(copy.id, path, bytes);
+  }
   await reloadProjectImages(runtime.storage, copy);
   await reloadProjectScans(runtime.storage, copy);
+  await reloadProjectMeshes(runtime.storage, copy);
 }
 
 export async function deleteOpenProject(runtime: AppRuntime): Promise<void> {
@@ -126,6 +137,7 @@ export async function openStoredProject(runtime: AppRuntime, projectId: NodeId):
   await reloadAttachments(runtime, stored.document);
   await reloadProjectImages(runtime.storage, stored.document);
   await reloadProjectScans(runtime.storage, stored.document);
+  await reloadProjectMeshes(runtime.storage, stored.document);
   await runtime.storage.markOpened(projectId);
 }
 
@@ -145,6 +157,7 @@ export async function restoreSnapshot(runtime: AppRuntime, snapshotId: string): 
   await reloadAttachments(runtime, snapshot.document);
   await reloadProjectImages(runtime.storage, snapshot.document);
   await reloadProjectScans(runtime.storage, snapshot.document);
+  await reloadProjectMeshes(runtime.storage, snapshot.document);
 }
 
 async function reloadAttachments(runtime: AppRuntime, doc: ProjectDocument): Promise<void> {

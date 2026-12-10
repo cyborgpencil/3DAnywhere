@@ -1,6 +1,7 @@
 import { clearImageRegistry } from './images/imageRegistry';
 import { reloadProjectImages } from './images/imageTransfer';
 import { clearScanRegistry, reloadProjectScans } from './scanMode/scanRegistry';
+import { clearMeshRegistry, reloadProjectMeshes } from './meshMode/meshRegistry';
 import { createWorkspaceBridge, type WorkspaceBridge } from './workspaceState/workspaceBridge';
 import {
   createDefaultCamera,
@@ -11,6 +12,7 @@ import {
   createToolManager,
   createToolRegistry,
   getImageNodes,
+  getMeshBodies,
   getScanNodes,
   getSketchNode,
   type AppActionId,
@@ -254,6 +256,8 @@ function syncOpenedImages(
   else clearImageRegistry();
   if (getScanNodes(doc).length > 0) void reloadProjectScans(storage, doc);
   else clearScanRegistry();
+  if (getMeshBodies(doc).length > 0) void reloadProjectMeshes(storage, doc);
+  else clearMeshRegistry();
 }
 
 function createRuntimeLaunch(

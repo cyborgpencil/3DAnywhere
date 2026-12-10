@@ -10,6 +10,7 @@ export type FeatureFlagKey =
   | 'camV1'
   | 'svgMode'
   | 'scanMode'
+  | 'meshMode'
   | 'motionMode'
   | 'projectScreen'
   | 'storageDiagnosticsPanel';
@@ -25,6 +26,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   camV1: true,
   svgMode: true,
   scanMode: true,
+  meshMode: false,
   motionMode: true,
   projectScreen: true,
   storageDiagnosticsPanel: false,

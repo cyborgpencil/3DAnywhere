@@ -431,6 +431,27 @@ export {
   isScanNode,
 } from './document/scanHelpers';
 export {
+  MESH_MAX_BYTES,
+  MESH_MAX_COUNT,
+  MESH_TRIANGLE_CAP,
+  MESH_TRIANGLE_WARN,
+  type BodyGeometryKind,
+  type MeshRef,
+  type MeshSourceKind,
+} from './document/meshTypes';
+export {
+  addMeshBodyCommand,
+  removeMeshBodyCommand,
+  setMeshRefCommand,
+} from './commands/meshCommands';
+export {
+  assertMeshBodyCount,
+  assertValidBodyGeometry,
+  getMeshBodies,
+  isMeshBody,
+  meshAttachmentPath,
+} from './document/meshHelpers';
+export {
   addScanNodeCommand,
   removeScanNodeCommand,
   updateScanNodeCommand,

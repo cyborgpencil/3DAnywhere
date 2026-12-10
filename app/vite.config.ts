@@ -19,6 +19,7 @@ const ISOLATION_HEADERS = {
 export const aliases = {
   '@3da/core': pkg('core'),
   '@3da/compute': pkg('compute'),
+  '@3da/mesh': pkg('mesh'),
   '@3da/sketch': pkg('sketch'),
   '@3da/kernel': pkg('kernel'),
   '@3da/io': pkg('io'),

@@ -53,7 +53,7 @@ Last updated: 2026-12-07
 ### Group B — Mode Thin Slices & Mode Tools (21 Chunks)
 
 - **Mesh Mode (FULL M1–M3):**
-  - `C05` · `CH-MESH-1A`: `@3da/mesh` package, Schema `5 -> 6` (`meshes/<id>.bin`, STL/3MF migration, `Convert Part N to mesh…`), size `L` (~6–7h), build agent.
+  - `C05` · `CH-MESH-1A` (built 2026-12-09, Schema `12 -> 13`): `@3da/mesh` package, Schema `5 -> 6` (`meshes/<id>.bin`, STL/3MF migration, `Convert Part N to mesh…`), size `L` (~6–7h), build agent.
   - `C06` · `CH-MESH-1B`: Lazy `features/mesh-mode/` (`Alt+3`), empty card, BVH vertex/edge/face overlay & `Add` primitive (`Shift+A`), zero placeholders, size `L` (~6–7h), build agent.
   - `C07` · `CH-MESH-2A`: Mesh Extrude Face (Panel v2 + contract matrix), size `M` (~4–5h), build agent.
   - `C08` · `CH-MESH-2B`: Mesh Subdivide, Merge (`Alt+M`) & Delete, size `M` (~4–5h), build agent.

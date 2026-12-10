@@ -1,3 +1,4 @@
+import { assertMeshBodyCount, assertValidBodyGeometry } from './meshHelpers';
 import { SCAN_MAX_COUNT, assertValidScanNode } from './scanHelpers';
 import type {
   ImageMime,
@@ -146,10 +147,11 @@ export function assertValidImageNode(node: ImageNode): void {
   }
 }
 
-/** Validates document node map structure and all persisted ImageNodes and ScanNodes. */
+/** Validates document node map structure and all persisted ImageNodes, ScanNodes and mesh bodies. */
 export function validateDocumentNodes(doc: ProjectDocument): void {
   let imageCount = 0;
   let scanCount = 0;
+  let meshCount = 0;
   for (const [key, node] of Object.entries(doc.nodes)) {
     if (FORBIDDEN_KEYS.has(key)) {
       throw new Error('Document nodes contain an invalid key.');
@@ -170,6 +172,12 @@ export function validateDocumentNodes(doc: ProjectDocument): void {
         throw new Error(`Project exceeds the ${String(SCAN_MAX_COUNT)}-scan limit.`);
       }
       assertValidScanNode(node);
+    } else if (node.kind === 'body') {
+      assertValidBodyGeometry(node);
+      if (node.geometry === 'mesh') {
+        meshCount += 1;
+        assertMeshBodyCount(meshCount);
+      }
     }
   }
 }

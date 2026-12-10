@@ -177,6 +177,7 @@ export default defineConfig([
       'boundaries/elements': [
         { type: 'core', pattern: 'packages/core' },
         { type: 'compute', pattern: 'packages/compute' },
+        { type: 'mesh', pattern: 'packages/mesh' },
         { type: 'sketch', pattern: 'packages/sketch' },
         { type: 'kernel', pattern: 'packages/kernel' },
         { type: 'io', pattern: 'packages/io' },
@@ -196,6 +197,10 @@ export default defineConfig([
             // core has no policy entry: it imports nothing from the other packages (default is disallow).
             {
               from: { element: { type: 'compute' } },
+              allow: { to: { element: { types: ['core'] } } },
+            },
+            {
+              from: { element: { type: 'mesh' } },
               allow: { to: { element: { types: ['core'] } } },
             },
             {
@@ -225,7 +230,7 @@ export default defineConfig([
             // A feature may use core, compute, sketch and ui. NEVER another feature, nor kernel, render or input directly.
             {
               from: { element: { type: 'feature' } },
-              allow: { to: { element: { types: ['core', 'compute', 'sketch', 'ui'] } } },
+              allow: { to: { element: { types: ['core', 'compute', 'mesh', 'sketch', 'ui'] } } },
             },
             // Only the app wires everything together.
             {
@@ -236,6 +241,7 @@ export default defineConfig([
                     types: [
                       'core',
                       'compute',
+                      'mesh',
                       'sketch',
                       'kernel',
                       'io',

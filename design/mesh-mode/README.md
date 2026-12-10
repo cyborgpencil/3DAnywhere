@@ -1,6 +1,6 @@
 # design\mesh-mode
 
-**Mesh Mode** (approved by the owner 2026-12-03; not built yet, in the build queue: designed means build, owner 2026-12-04): a third mode next to Sketch and Part for editing polygon meshes. It covers vertex, edge and face selection and a small set of mesh tools. Frames: `mesh-mode\mockups\` (desktop 1280 × 720). Source: `mesh_mode_v2.py`. PNGs are git-ignored; rebuild them with `python mesh_mode_v2.py`, then `python ../../mockup-kit/render_v2.py --size 1280x720 --scale 1 mesh-mode-0*.html`.
+**Mesh Mode** (approved by the owner 2026-12-03; foundation built 2026-12-09 behind `meshMode` (default off); the mode, tools and Boolean are in the build queue: designed means build, owner 2026-12-04): a third mode next to Sketch and Part for editing polygon meshes. It covers vertex, edge and face selection and a small set of mesh tools. Frames: `mesh-mode\mockups\` (desktop 1280 × 720). Source: `mesh_mode_v2.py`. PNGs are git-ignored; rebuild them with `python mesh_mode_v2.py`, then `python ../../mockup-kit/render_v2.py --size 1280x720 --scale 1 mesh-mode-0*.html`.
 
 Decisions and open questions live in `DESIGN.md` §15 (single source). This file covers the frames, the architecture fit, the build dependency and the follow-ups.
 
@@ -61,3 +61,9 @@ The frames keep today's look: opaque menus and the current view cube.
 - **Architecture docs:** move the data model, the new package and the undo storage into `ARCHITECTURE.md` (§4 layers, §11 folders, §14 file format, §18 open questions).
 - **Inner-screen items:** the Mode drop-down has a 44 × 44 touch target on the inner screen (built, `design/inner-screen`); a touch hit radius of about 44 px for vertices comes with the Mesh Mode build.
 - **No app code until the plugin refactor lands.**
+
+## Build status (2026-12-09)
+
+- **Built (C05, no visible change):** `@3da/mesh` (polygon mesh with kept quads and n-gons, ear-clip triangulation with a triangle-to-face map, edge table, quad edge loops, watertight and manifold diagnostics, vertex weld, Cube/Plane/Cylinder/Sphere builders, binary codec, copy-on-write `MeshBinaryStore`, selection remap tables), Schema `12 -> 13` (optional `BodyNode.geometry`, `meshRef`, `sourceKind`; payloads in `meshes/<id>.bin`), `addMeshBodyCommand` and `setMeshRefCommand` (an edit is one undo step that swaps the `MeshRef`), the app mesh registry that saves and reloads payloads with the project, and the `meshMode` flag (default off).
+- **Not built yet:** the Mode dropdown entry (`Alt+3`), selection, `Add`, `Extrude`, `Subdivide`, `Merge`, `Delete` and Boolean (C06 to C09), and the `Convert to Mesh` action. STL and 3MF imports stay in `importRegistry` until the explicit convert action lands; moving them into the document needs a REWRITE SCOPE note first.
+- **Resolved defaults (2026-12-09):** triangle warning at 500,000 and hard cap at 2,000,000 (same as the import caps), at most 64 mesh bodies and 128 MB per mesh payload, mesh edits are destructive and undo-only (never in the parametric feature list).
