@@ -1,8 +1,4 @@
-import {
-  getMeshBodies,
-  meshAttachmentPath,
-  type ProjectDocument,
-} from '@3da/core';
+import { getMeshBodies, meshAttachmentPath, type ProjectDocument } from '@3da/core';
 import type { ProjectStorage } from '@3da/io';
 import {
   createMeshBinaryStore,
@@ -16,9 +12,15 @@ import {
 /** Live mesh payloads of the open project; heavy arrays stay here, outside the document and undo patches. */
 const store: MeshBinaryStore = createMeshBinaryStore();
 const listeners = new Set<() => void>();
+let revision = 0;
 
 function notify(): void {
+  revision += 1;
   for (const listener of [...listeners]) listener();
+}
+
+export function getMeshRegistryRevision(): number {
+  return revision;
 }
 
 export function subscribeMeshes(listener: () => void): () => void {
@@ -28,7 +30,8 @@ export function subscribeMeshes(listener: () => void): () => void {
   };
 }
 
-export function getMeshStore(): MeshBinaryStore {
+export function getMeshStore(revisionKey?: number): MeshBinaryStore {
+  if (revisionKey !== undefined && revisionKey < -1) return store;
   return store;
 }
 

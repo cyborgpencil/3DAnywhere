@@ -69,7 +69,7 @@ export type RailAndViewChromeDeps = {
   };
   readonly openMenu: OpenMenuKind;
   readonly setOpenMenu: (fn: OpenMenuKind | ((c: OpenMenuKind) => OpenMenuKind)) => void;
-  readonly uiMode?: 'sketch' | 'part' | 'cam' | 'scan' | undefined;
+  readonly uiMode?: 'sketch' | 'part' | 'cam' | 'scan' | 'mesh' | undefined;
   readonly railCallbacks: {
     readonly onCreateSketchOnPlane: (plane: SketchBasePlaneChoice) => void;
   };

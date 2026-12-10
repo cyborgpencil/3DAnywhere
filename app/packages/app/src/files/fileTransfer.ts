@@ -2,10 +2,12 @@ import {
   CURRENT_SCHEMA_VERSION,
   addNodeCommand,
   createDefaultWorkspace,
+  getMeshBodies,
   type BodyNode,
   type NodeId,
   type ProjectDocument,
 } from '@3da/core';
+import { triangulate } from '@3da/mesh';
 import {
   DEFAULT_APP_VERSION,
   detectImportKind,
@@ -30,6 +32,7 @@ import {
 import {
   clearMeshRegistry,
   getLiveMeshAttachments,
+  getMeshStore,
   reloadProjectMeshes,
 } from '../meshMode/meshRegistry';
 import type { AppRuntime } from '../runtime';
@@ -272,6 +275,15 @@ export function buildMeshExport(runtime: AppRuntime, format: 'stl' | '3mf'): Fil
     meshes.push(record.mesh);
     colorsHex.push(styles?.[record.bodyId]?.colorHex);
   }
+  const meshStore = getMeshStore();
+  for (const body of getMeshBodies(doc)) {
+    if (!body.visible || !body.meshRef) continue;
+    const poly = meshStore.get(body.meshRef);
+    if (!poly) continue;
+    const tri = triangulate(poly);
+    meshes.push(meshFromTessellation(poly.positionsMm, tri.indices));
+    colorsHex.push(styles?.[body.id]?.colorHex);
+  }
   if (meshes.length === 0) {
     return null;
   }
@@ -325,7 +337,13 @@ export async function buildStepExport(runtime: AppRuntime): Promise<File | null>
 export async function exportStepFile(runtime: AppRuntime, showToast: ShowToast): Promise<void> {
   const file = await buildStepExport(runtime);
   if (!file) {
-    showToast('STEP export needs a solid body (Extrude or imported STEP).', 'warn');
+    const hasMesh = getMeshBodies(runtime.store.getDocument()).length > 0;
+    showToast(
+      hasMesh
+        ? 'STEP export only supports solid bodies (mesh bodies export as STL or 3MF).'
+        : 'STEP export needs a solid body (Extrude or imported STEP).',
+      'warn',
+    );
     return;
   }
   await shareOrDownloadFile(file);

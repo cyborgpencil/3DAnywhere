@@ -1,0 +1,143 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+:root{--bg:#1b1e21;--panel:#262a2e;--panel2:#2f3439;--line:#3a4046;--txt:#d9dde1;--dim:#8b939b;--tq:#2ec4c6;--or:#ff8a3d;--geo:#e9ecef}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1280px;height:720px;background:radial-gradient(ellipse at 50% 42%,#2a3036 0%,#1f2327 55%,#17191c 100%);font-family:Inter,Roboto,"Segoe UI",sans-serif;color:var(--txt);overflow:hidden;position:relative}
+.rail{position:absolute;top:10px;bottom:52px;width:66px;background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;align-items:center;padding:6px 0;gap:3px;box-shadow:0 6px 18px #0007}
+.rail.l{left:8px}.rail.r{right:8px}
+.mdd{width:58px;height:28px;border-radius:9px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 6px 0 8px;font-size:11px;font-weight:700;color:var(--txt);margin-bottom:3px}
+.mdd i{border:4px solid transparent;border-top-color:var(--dim);margin-top:4px}
+.btn{width:60px;height:46px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--dim)}
+.btn svg{width:18px;height:18px;stroke:var(--txt);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.btn.on{background:#2ec4c622;color:var(--tq);outline:1.5px solid var(--tq)}
+.btn.on svg{stroke:var(--tq)}
+.sep{width:40px;height:1px;background:var(--line);margin:4px 0}
+.pill{position:absolute;top:12px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--txt);background:#262a2ef0;border:1px solid var(--line);padding:6px 14px;border-radius:12px;white-space:nowrap}
+.pill b{color:var(--tq)}
+.slide{position:absolute;left:84px;top:62px;width:274px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:0 8px 24px #0009;font-size:12.5px}
+.slide h3{font-size:14px;display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.badge{font-size:10.5px;font-weight:600;color:var(--tq);background:#2ec4c61a;border:1px solid #2ec4c644;border-radius:8px;padding:2px 8px}
+.row{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--dim);margin:8px 0}
+.seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:2px;gap:2px}
+.seg div{padding:5px 8px;font-size:11.5px;border-radius:6px;color:var(--dim)}
+.seg .sel{background:var(--tq);color:#0d1f20;font-weight:700}
+.chip{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:5px 9px;color:var(--txt);font-size:12px;display:flex;align-items:center;gap:6px}
+.chip.ok{border-color:#2ec4c666}
+.dot{width:8px;height:8px;border-radius:4px;background:var(--tq)}
+.dot.tool{background:var(--or)}
+.workerbox{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font-size:11.5px;line-height:1.45;color:var(--dim)}
+.workerbox b{color:var(--txt)}
+.wbar{height:5px;border-radius:3px;background:#3a4046;margin-top:6px;overflow:hidden}
+.wfill{width:68%;height:100%;background:var(--tq)}
+.dbtns{display:flex;gap:8px;margin-top:12px}
+.dbtns div{flex:1;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600}
+.okb{background:var(--tq);color:#0d1f20}.nob{background:var(--panel2);color:var(--txt);border:1px solid var(--line)}
+.tabs{position:absolute;left:8px;right:8px;bottom:6px;height:38px;background:var(--panel);border:1px solid var(--line);border-radius:12px;display:flex;align-items:center;padding:0 8px;gap:6px}
+.tab{height:28px;padding:0 12px;border-radius:8px;font-size:12px;display:flex;align-items:center;gap:6px;color:var(--dim)}
+.tab.sel{background:var(--panel2);color:var(--txt);box-shadow:inset 0 -2px 0 var(--tq)}
+.note{position:absolute;font-size:11px;color:#0d1f20;background:#ffd166;border-radius:10px;padding:6px 9px;box-shadow:0 3px 10px #0008;max-width:250px;line-height:1.35}
+.note b{display:inline-flex;width:16px;height:16px;border-radius:8px;background:#0d1f20;color:#ffd166;align-items:center;justify-content:center;font-size:10px;margin-right:5px}
+.cube{position:absolute;right:94px;bottom:64px;width:96px;height:96px;border-radius:14px;background:#262a2ed9;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:11.5px;color:var(--dim);flex-direction:column;gap:4px}
+</style>
+</head>
+<body>
+<svg style="position:absolute;left:0;top:0" width="1280" height="720" fill="none">
+  <!-- Perspective floor grid -->
+  <g stroke="#48535e" stroke-opacity="0.32" stroke-width="1">
+    <path d="M360 520 L660 365 L960 470 L660 630 Z"/>
+    <path d="M435 481 L735 589 M510 442 L810 548 M585 404 L885 509"/>
+    <path d="M435 548 L735 391 M510 576 L810 418 M585 603 L885 444"/>
+  </g>
+  <!-- Red/Green origin axes -->
+  <line x1="660" y1="490" x2="820" y2="546" stroke="#e5534b" stroke-opacity="0.7" stroke-width="1.4"/>
+  <line x1="660" y1="490" x2="800" y2="416" stroke="#57ab5a" stroke-opacity="0.7" stroke-width="1.4"/>
+  <!-- Target MeshCube 1 -->
+  <polygon points="560,290 675,234 785,274 670,332" fill="#9ea6ad" stroke="#1b1e21" stroke-width="1.3"/>
+  <polygon points="560,290 670,332 670,454 560,408" fill="#828a91" stroke="#1b1e21" stroke-width="1.3"/>
+  <polygon points="670,332 785,274 785,396 670,454" fill="#6b737a" stroke="#1b1e21" stroke-width="1.3"/>
+  <!-- Tool MeshSphere 2 (orange boolean subtraction volume preview) -->
+  <circle cx="754" cy="280" r="68" fill="#ff8a3d26" stroke="#ff8a3d" stroke-width="1.8" stroke-dasharray="5 4"/>
+  <ellipse cx="754" cy="280" rx="68" ry="24" stroke="#ff8a3d" stroke-opacity="0.65" stroke-width="1.2"/>
+  <ellipse cx="754" cy="280" rx="24" ry="68" stroke="#ff8a3d" stroke-opacity="0.65" stroke-width="1.2"/>
+  <!-- Boolean intersection seam highlight -->
+  <path d="M688,284 C706,252 746,246 774,268 C786,298 766,336 728,342 C700,334 684,310 688,284 Z" fill="#2ec4c644" stroke="#2ec4c6" stroke-width="2.2"/>
+  <!-- World labels -->
+  <rect x="528" y="232" width="114" height="22" rx="6" fill="#1b1e21e6" stroke="#2ec4c6"/>
+  <text x="585" y="247" fill="#2ec4c6" font-size="11" font-weight="600" text-anchor="middle">Target: MeshCube 1</text>
+  <rect x="780" y="206" width="128" height="22" rx="6" fill="#1b1e21e6" stroke="#ff8a3d"/>
+  <text x="844" y="221" fill="#ff8a3d" font-size="11" font-weight="600" text-anchor="middle">Tool: MeshSphere 2</text>
+</svg>
+
+<div class="pill">Project · <b>Mesh</b> · Boolean (`manifold-3d` WASM worker)</div>
+
+<div class="rail l">
+  <div class="mdd">Mesh <i></i></div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M5 15l7-4 7 4-7 4z"/></svg>Extrude</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16"/><path d="M12 4v16M4 12h16"/></svg>Subdiv</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M5 5l5 5M19 5l-5 5M12 19v-7"/></svg>Merge</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M7 7l1 12h8l1-12"/></svg>Delete</div>
+  <div class="btn on"><svg viewBox="0 0 24 24"><circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/></svg>Bool</div>
+  <div class="sep"></div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Features</div>
+</div>
+
+<div class="rail r">
+  <div class="btn on"><svg viewBox="0 0 24 24"><path d="M5 3l12 8-5 1 3 6-2 1-3-6-4 3z"/></svg>Select</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg>Move</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/></svg>Measure</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>Snap</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Undo</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3"/></svg>Redo</div>
+  <div style="flex:1"></div>
+  <div class="btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3"/></svg>Settings</div>
+</div>
+
+<div class="slide">
+  <h3>Mesh Boolean <span class="badge">Manifold OK</span></h3>
+  <div class="row"><span>Operation</span></div>
+  <div class="seg" style="margin-bottom:8px">
+    <div>Union</div>
+    <div class="sel">Subtract</div>
+    <div>Intersect</div>
+  </div>
+  <div class="row"><span>Target</span><div class="chip ok"><i class="dot"></i>MeshCube 1</div></div>
+  <div class="row"><span>Tool</span><div class="chip"><i class="dot tool"></i>MeshSphere 2</div></div>
+  <div class="row"><span>Keep tool</span><div class="seg"><div class="sel">No</div><div>Yes</div></div></div>
+  <div class="workerbox">
+    <div><b>@3da/compute</b> · `meshBoolean` lane</div>
+    <div>Result: ~1,388 tris · Undo snapshot ready</div>
+    <div class="wbar"><div class="wfill"></div></div>
+  </div>
+  <div class="dbtns">
+    <div class="nob">✗ Cancel</div>
+    <div class="okb">✓ Apply</div>
+  </div>
+</div>
+
+<div class="note" style="left:84px;top:418px">
+  <b>1</b>Mode dropdown replaces retired 3-way switch (`Alt+3` -> Mesh); Boolean joins left rail in C09.
+</div>
+<div class="note" style="right:94px;top:70px">
+  <b>2</b>Runs `manifold-3d` C++ WASM on `@3da/compute` worker with Atomics cancel + manifold check.
+</div>
+
+<div class="cube">
+  <div style="width:42px;height:42px;border:1.5px solid #8b939b;border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--txt);font-weight:700">ISO</div>
+  <span>Ortho · Orbit</span>
+</div>
+
+<div class="tabs">
+  <div class="tab">Part 1</div>
+  <div class="tab sel">MeshCube 1</div>
+  <div class="tab">MeshSphere 2</div>
+  <div class="tab">+</div>
+  <div style="flex:1"></div>
+  <div class="tab">Outliner</div>
+  <div class="tab">Files</div>
+</div>
+</body>
+</html>

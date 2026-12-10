@@ -321,9 +321,10 @@ export function buildControllerExtraFlags(deps: {
   };
   readonly sketchOnFace: ReturnType<typeof useSketchOnFace>;
   readonly cam: { readonly active: boolean };
+  readonly meshMode?: { readonly active: boolean } | undefined;
   readonly modeHandlers: { readonly onSelectModeSketch: () => void };
 }) {
-  const { rt, ui, ws, sketchOnFace, cam } = deps;
+  const { rt, ui, ws, sketchOnFace, cam, meshMode } = deps;
   return {
     blocked:
       ui.openMenu !== 'none' ||
@@ -332,8 +333,10 @@ export function buildControllerExtraFlags(deps: {
       ws.projectImages.anyOpen ||
       ws.machineExport.open ||
       ws.trace.open ||
-      cam.active,
+      cam.active ||
+      Boolean(meshMode?.active),
     camActive: cam.active,
+    meshActive: Boolean(meshMode?.active),
     showLockedViewGrid: rt.snapSettings.showGrid,
     onToggleLockedViewGrid: () => {
       deps.runtime.snapSettings.update((s) => setGridShown(s, !s.showGrid));

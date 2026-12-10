@@ -59,6 +59,12 @@ import {
   runScan04SliceToSketchScenario,
 } from './scenarios/scanMode.ts';
 import {
+  runMeshMode01Scenario,
+  runMeshMode05Scenario,
+  runMeshMode06Scenario,
+  runMeshMode08Scenario,
+} from './scenarios/meshMode.ts';
+import {
   runMoveGizmo01DragAxisSnapScenario,
   runMoveGizmo02PlaneNumericScenario,
   runSpb06MoveWidgetScenario,
@@ -464,6 +470,34 @@ export const FRAME_SCENARIOS: readonly FrameScenarioEntry[] = [
     htmlRelPath: 'cam-mode/mockups/cam-v1-03-post-export-viewer.html',
     is3d: true,
     run: runCamV1PostExportScenario,
+  },
+  {
+    id: 'mesh-mode-01-mode-switch',
+    aliases: ['mesh-mode-01', 'mesh-mode/mockups/mesh-mode-01-mode-switch.html'],
+    htmlRelPath: 'mesh-mode/mockups/mesh-mode-01-mode-switch.html',
+    is3d: true,
+    run: runMeshMode01Scenario,
+  },
+  {
+    id: 'mesh-mode-05-tools-add-primitive',
+    aliases: ['mesh-mode-05', 'mesh-mode/mockups/mesh-mode-05-tools-add-primitive.html'],
+    htmlRelPath: 'mesh-mode/mockups/mesh-mode-05-tools-add-primitive.html',
+    is3d: true,
+    run: runMeshMode05Scenario,
+  },
+  {
+    id: 'mesh-mode-06-extrude-face-in-progress',
+    aliases: ['mesh-mode-06', 'mesh-mode/mockups/mesh-mode-06-extrude-face-in-progress.html'],
+    htmlRelPath: 'mesh-mode/mockups/mesh-mode-06-extrude-face-in-progress.html',
+    is3d: true,
+    run: runMeshMode06Scenario,
+  },
+  {
+    id: 'mesh-mode-08-boolean-panel',
+    aliases: ['mesh-mode-08', 'mesh-mode/mockups/mesh-mode-08-boolean-panel.html'],
+    htmlRelPath: 'mesh-mode/mockups/mesh-mode-08-boolean-panel.html',
+    is3d: true,
+    run: runMeshMode08Scenario,
   },
 ];
 

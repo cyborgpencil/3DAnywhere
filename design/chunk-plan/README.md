@@ -52,12 +52,12 @@ Last updated: 2026-12-07
 
 ### Group B — Mode Thin Slices & Mode Tools (21 Chunks)
 
-- **Mesh Mode (FULL M1–M3):**
-  - `C05` · `CH-MESH-1A` (built 2026-12-09, Schema `12 -> 13`): `@3da/mesh` package, Schema `5 -> 6` (`meshes/<id>.bin`, STL/3MF migration, `Convert Part N to mesh…`), size `L` (~6–7h), build agent.
-  - `C06` · `CH-MESH-1B`: Lazy `features/mesh-mode/` (`Alt+3`), empty card, BVH vertex/edge/face overlay & `Add` primitive (`Shift+A`), zero placeholders, size `L` (~6–7h), build agent.
-  - `C07` · `CH-MESH-2A`: Mesh Extrude Face (Panel v2 + contract matrix), size `M` (~4–5h), build agent.
-  - `C08` · `CH-MESH-2B`: Mesh Subdivide, Merge (`Alt+M`) & Delete, size `M` (~4–5h), build agent.
-  - `C09` · `CH-MESH-3`: Mesh Boolean (`manifold-3d` C++ WASM in `@3da/compute` worker), size `M` (~5–6h), build agent.
+- **Mesh Mode (Landed 2026-12-09 on Schema 13, `meshMode: true`):**
+  - `C05` · `CH-MESH-1A` (**Landed**, Schema `12 -> 13`): `@3da/mesh` package, `meshes/<id>.bin`, explicit `Convert to Mesh` copy (`importRegistry.ts` untouched until explicit convert).
+  - `C06` · `CH-MESH-1B` (**Landed**): Lazy `features/mesh-mode/` (`Alt+3`), empty card, dimmed/locked B-rep solids, BVH vertex/edge/face overlay (`44 px` touch radius, `Alt+click` loops) & `Add` primitive (`Shift+A`).
+  - `C07` · `CH-MESH-2A` (**Landed**): Mesh Extrude Face (`E`, panel + orange drag handle + atomic undo).
+  - `C08` · `CH-MESH-2B` (**Landed**): Mesh Subdivide (500k warn / 2M hard cap), Merge (`Alt+M`: Center / By Distance) & Delete (`X` / body delete in Body mode).
+  - `C09` · `CH-MESH-3` (**Landed**): Mesh Boolean (`manifold-3d` 4.0.0 Apache-2.0 WASM in lazy `@3da/compute` worker `meshBoolean.worker.ts`).
 - **SVG Mode:**
   - `C10` · `CH-SVG-DES`: Design `design/svg-mode/` & redraw `svg-outputs` frames, size `S` (~2h), build agent.
   - `C11` · `CH-SVG-1`: Lazy `features/svg-mode/` (`Alt+4`) moving Sketch layers, Modify artwork tools, Export for machine, SVG to extrude & 2.5D simulation out of Sketch, size `M` (~5–6h), build agent.

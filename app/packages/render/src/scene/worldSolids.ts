@@ -51,6 +51,7 @@ export type WorldSolidMeshData = {
   readonly faceGroups?: readonly WorldMeshFaceGroup[] | undefined;
   readonly edgePositionsMm?: Float32Array | undefined;
   readonly edgeGroups?: readonly WorldMeshEdgeGroup[] | undefined;
+  readonly faceCentersMm?: Float32Array | undefined;
 };
 
 export type WorldSolidMesh = {

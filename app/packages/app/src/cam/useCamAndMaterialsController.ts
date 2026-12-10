@@ -1,6 +1,7 @@
-import type { ProjectDocument } from '@3da/core';
+import type { CameraState, ModeId, ProjectDocument } from '@3da/core';
 import { useCamSession } from './useCamSession';
 import { useMaterialsSession } from '../materials/useMaterialsSession';
+import { useMeshModeSession } from '../meshMode/useMeshModeSession';
 import { useMotionModeSession } from '../motion/useMotionModeSession';
 import { useScanModeSession } from '../scanMode/useScanModeSession';
 import { useSvgModeSession } from '../svgMode/useSvgModeSession';
@@ -10,15 +11,44 @@ import { useControllerModeHandlers } from '../sketchSubToolWorkspaces';
 import type { useControllerWorkspaces } from '../useSketchAppController';
 import type { useWithSolidTools } from '../solid-tools/useSolidToolsSession';
 
-/** Hosts lazy CAM, Materials, and SVG mode sessions and connects Mode dropdown transitions. */
+function createModeEnterHandler(deps: {
+  readonly runtime: AppRuntime;
+  readonly modelUi: ReturnType<
+    typeof useWithSolidTools<ReturnType<typeof useControllerWorkspaces>>
+  >['modelUi'];
+  readonly cam: ReturnType<typeof useCamSession>;
+  readonly materials: ReturnType<typeof useMaterialsSession>;
+  readonly meshMode: ReturnType<typeof useMeshModeSession>;
+  readonly svgMode: ReturnType<typeof useSvgModeSession>;
+  readonly scanMode: ReturnType<typeof useScanModeSession>;
+  readonly motionMode: ReturnType<typeof useMotionModeSession>;
+}) {
+  return (id: ModeId) => {
+    if (id === 'svg') {
+      void deps.svgMode.enter();
+      return;
+    }
+    activatePartMode(deps.runtime);
+    deps.modelUi.setAppMode('model');
+    if (id === 'cam') void deps.cam.enter();
+    else if (id === 'materials') void deps.materials.enter();
+    else if (id === 'mesh') void deps.meshMode.enter();
+    else if (id === 'scan') void deps.scanMode.enter();
+    else if (id === 'motion') void deps.motionMode.enter();
+  };
+}
+
+/** Hosts lazy CAM, Materials, Mesh, SVG, Scan, and Motion mode sessions and connects Mode dropdown transitions. */
 export function useCamAndMaterialsController(deps: {
   readonly runtime: AppRuntime;
   readonly doc: ProjectDocument;
+  readonly camera: CameraState;
+  readonly viewport: { readonly width: number; readonly height: number };
   readonly ws: ReturnType<typeof useWithSolidTools<ReturnType<typeof useControllerWorkspaces>>>;
   readonly ui: Parameters<typeof useControllerModeHandlers>[0]['ui'];
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
 }) {
-  const { runtime, doc, ws, ui, showToast } = deps;
+  const { runtime, doc, camera, viewport, ws, ui, showToast } = deps;
   const cam = useCamSession({
     runtime,
     doc,
@@ -57,31 +87,28 @@ export function useCamAndMaterialsController(deps: {
     solids: ws.modelUi.solids,
     showToast,
   });
+  const meshMode = useMeshModeSession({
+    runtime,
+    doc,
+    camera,
+    viewport,
+    modelUi: ws.modelUi,
+    showToast,
+  });
   const modeHandlers = useControllerModeHandlers({
     runtime,
     ...ws,
     ui,
-    onEnterMode: (id) => {
-      if (id === 'cam') {
-        activatePartMode(runtime);
-        ws.modelUi.setAppMode('model');
-        void cam.enter();
-      } else if (id === 'materials') {
-        activatePartMode(runtime);
-        ws.modelUi.setAppMode('model');
-        void materials.enter();
-      } else if (id === 'svg') {
-        void svgMode.enter();
-      } else if (id === 'scan') {
-        activatePartMode(runtime);
-        ws.modelUi.setAppMode('model');
-        void scanMode.enter();
-      } else if (id === 'motion') {
-        activatePartMode(runtime);
-        ws.modelUi.setAppMode('model');
-        void motionMode.enter();
-      }
-    },
+    onEnterMode: createModeEnterHandler({
+      runtime,
+      modelUi: ws.modelUi,
+      cam,
+      materials,
+      meshMode,
+      svgMode,
+      scanMode,
+      motionMode,
+    }),
   });
-  return { cam, materials, svgMode, scanMode, motionMode, modeHandlers };
+  return { cam, materials, meshMode, svgMode, scanMode, motionMode, modeHandlers };
 }

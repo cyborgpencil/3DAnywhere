@@ -227,6 +227,7 @@ function buildChromeAndPadFlags(
   constructChrome?: ReactNode,
   solidToolsChrome?: ReactNode,
   camActive?: boolean,
+  meshActive?: boolean,
 ) {
   const {
     extrudeChrome,
@@ -267,7 +268,7 @@ function buildChromeAndPadFlags(
       (editingFilletPad && chamferHasSecondField(filletDraft)),
     viewChrome: buildModelViewChrome(
       baseViewChrome,
-      camActive ? null : modelUi.selectionBar,
+      camActive || meshActive ? null : modelUi.selectionBar,
       faceChrome,
       extrudeChrome,
       revolveChrome,
@@ -309,6 +310,7 @@ function buildInteractionLayer(
   extra?: PartEmptyAndSettingsOptions,
   assembled?: AssembledModelScreenProps,
 ): ReactNode {
+  if (extra?.meshActive) return null;
   const splitPick =
     split.open && (split.toolKind === 'face' || split.toolKind === 'body')
       ? { mode: split.toolKind, onPickHit: split.onPickHit }
@@ -480,6 +482,7 @@ export function composeModelScreenProps(
     extra?.constructChrome,
     extra?.solidToolsChrome,
     extra?.camActive,
+    extra?.meshActive,
   );
   const builtActions = buildModelPartActions(
     assembled.canExtrude,

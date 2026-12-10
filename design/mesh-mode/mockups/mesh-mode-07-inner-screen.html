@@ -1,0 +1,152 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+:root{--bg:#1b1e21;--panel:#262a2e;--panel2:#2f3439;--line:#3a4046;--txt:#d9dde1;--dim:#8b939b;--tq:#2ec4c6;--or:#ff8a3d;--geo:#e9ecef}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:752px;height:835px;overflow:hidden;position:relative;background:radial-gradient(ellipse at 32% 45%,#2a3036 0%,#1f2327 55%,#17191c 100%);font-family:Inter,Roboto,"Segoe UI",sans-serif;color:var(--txt);user-select:none}
+.crease{position:absolute;left:376px;top:0;bottom:0;border-left:1.5px dashed #ffd16688;pointer-events:none}
+.crease-tag{position:absolute;left:392px;bottom:64px;font-size:10px;font-weight:700;color:#ffd166;background:#1b1e21e6;border:1px solid #ffd16666;border-radius:6px;padding:3px 7px}
+.rail{position:absolute;top:10px;bottom:60px;width:68px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:8px 0;display:flex;flex-direction:column;align-items:center;gap:4px;box-shadow:0 6px 18px #0007}
+.rail.l{left:10px}.rail.r{right:10px}
+.btn{width:56px;min-height:48px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;color:var(--txt);text-align:center}
+.btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.btn.on{border:1.5px solid var(--tq);background:#2ec4c622;color:var(--tq);font-weight:600}
+.btn.off{opacity:.42}
+.mdd{width:58px;min-height:44px;border-radius:10px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;gap:4px;margin-bottom:2px}
+.mdd i{border:4px solid transparent;border-top-color:var(--dim);margin-top:4px}
+.pill{position:absolute;left:90px;top:12px;background:#262a2ef0;border:1px solid var(--line);border-radius:12px;padding:8px 13px;font-size:11.5px;white-space:nowrap}
+.pill b{color:var(--tq)}
+.selbar{position:absolute;left:390px;right:88px;top:12px;background:#262a2ef2;border:1px solid var(--line);border-radius:14px;padding:6px;display:flex;flex-wrap:wrap;gap:6px;box-shadow:0 6px 18px #0008}
+.schip{min-height:44px;flex:1 1 78px;padding:0 8px;border-radius:10px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:600;color:var(--dim)}
+.schip.act{background:#2ec4c622;border-color:var(--tq);color:var(--tq)}
+.schip.multi{background:#ff8a3d22;border-color:var(--or);color:var(--or)}
+.card{position:absolute;left:390px;right:88px;top:126px;background:#262a2ef4;border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:0 10px 26px #000a;display:flex;flex-direction:column;gap:9px;font-size:12.5px}
+.ch{display:flex;justify-content:space-between;align-items:center;font-size:13.5px;font-weight:700}
+.ch span{font-size:11px;font-weight:600;color:var(--tq);background:#2ec4c61a;border:1px solid #2ec4c644;border-radius:8px;padding:3px 8px}
+.tbtn{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--dim)}
+.tbtn b{color:var(--txt);font-size:12.5px}
+.tbtn.act{border-color:var(--tq)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg div{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:var(--dim)}
+.seg .sel{background:var(--panel2);border-color:var(--tq);color:var(--txt)}
+.counts{padding:9px 11px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font-size:11.5px;color:var(--dim);display:flex;justify-content:space-between}
+.counts b{color:var(--txt)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px}
+.acts div{min-height:44px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;background:var(--panel2);border:1px solid var(--line)}
+.acts .pri{background:var(--tq);color:#0d1f20;border-color:var(--tq)}
+.tabs{position:absolute;left:10px;right:10px;bottom:8px;height:48px;background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;align-items:center;gap:6px;padding:0 8px}
+.tab{min-height:44px;padding:0 12px;border-radius:9px;display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dim)}
+.tab.sel{background:var(--panel2);color:var(--txt);box-shadow:inset 0 -2px 0 var(--tq)}
+.note{position:absolute;font-size:11px;color:#0d1f20;background:#ffd166;border-radius:10px;padding:6px 9px;box-shadow:0 3px 10px #0008;line-height:1.35}
+.note b{display:inline-flex;width:16px;height:16px;border-radius:8px;background:#0d1f20;color:#ffd166;align-items:center;justify-content:center;font-size:9.5px;margin-right:4px}
+.touchhint{position:absolute;left:94px;bottom:204px;background:#1b1e21eb;border:1px solid var(--tq);color:var(--txt);border-radius:10px;padding:6px 10px;font-size:11px}
+</style>
+</head>
+<body>
+<svg style="position:absolute;left:0;top:0" width="752" height="835" fill="none">
+  <!-- Subtle perspective grid in left pane -->
+  <g stroke="#48535e" stroke-opacity="0.35" stroke-width="1">
+    <path d="M90 520 L250 430 L368 475 L210 570 Z"/>
+    <path d="M130 498 L248 545 M170 475 L288 522 M210 452 L328 499"/>
+    <path d="M128 538 L286 446 M168 554 L326 462"/>
+  </g>
+  <!-- Dimmed reference B-rep body -->
+  <g opacity="0.28">
+    <polygon points="105,365 162,336 218,356 160,388" fill="#8b939b" stroke="#22272b"/>
+    <polygon points="105,365 160,388 160,446 105,422" fill="#6f777e" stroke="#22272b"/>
+    <polygon points="160,388 218,356 218,414 160,446" fill="#5d656c" stroke="#22272b"/>
+  </g>
+  <!-- Active mesh body centered in left half (x=140..335) -->
+  <polygon points="175,332 260,290 330,318 244,364" fill="#9ea6ad" stroke="#1b1e21" stroke-width="1.3"/>
+  <polygon points="175,332 244,364 244,470 175,434" fill="#828a91" stroke="#1b1e21" stroke-width="1.3"/>
+  <polygon points="244,364 330,318 330,424 244,470" fill="#6d757c" stroke="#1b1e21" stroke-width="1.3"/>
+  <!-- Extruded top quad preview -->
+  <polygon points="196,262 280,220 328,240 245,284" fill="#2ec4c655" stroke="#2ec4c6" stroke-width="2"/>
+  <polygon points="196,262 245,284 245,340 196,318" fill="#2ec4c630" stroke="#2ec4c6" stroke-width="1.6"/>
+  <polygon points="245,284 328,240 328,296 245,340" fill="#2ec4c622" stroke="#2ec4c6" stroke-width="1.6"/>
+  <!-- Face center & touch vertex hit halos (visualizing 44 px touch radius) -->
+  <circle cx="245" cy="284" r="22" fill="#2ec4c618" stroke="#2ec4c666" stroke-dasharray="3 3"/>
+  <circle cx="245" cy="284" r="5" fill="#2ec4c6"/>
+  <circle cx="262" cy="252" r="4.5" fill="#e9eef2"/>
+  <!-- Orange extrude drag arrow -->
+  <line x1="262" y1="252" x2="262" y2="178" stroke="#ff8a3d" stroke-width="3" stroke-linecap="round"/>
+  <polygon points="262,164 254,182 270,182" fill="#ff8a3d"/>
+  <rect x="272" y="184" width="66" height="22" rx="6" fill="#ff8a3d"/>
+  <text x="305" y="199" fill="#0d1f20" font-size="11" font-weight="700" text-anchor="middle">+12.0 mm</text>
+</svg>
+
+<div class="pill">MeshCube 1 · <b>Mesh</b> · Extrude</div>
+<div class="touchhint">Touch hit radius: 44 px · Vertex/Face</div>
+
+<div class="selbar">
+  <div class="schip">Body</div>
+  <div class="schip">Vertex 1</div>
+  <div class="schip">Edge 2</div>
+  <div class="schip act">Face 3</div>
+  <div class="schip">X-ray</div>
+  <div class="schip multi">Multi: ON</div>
+</div>
+
+<div class="rail l">
+  <div class="mdd">Mesh <i></i></div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add</div>
+  <div class="btn on"><svg viewBox="0 0 24 24"><path d="M5 15l7-4 7 4-7 4zM5 11l7-4 7 4"/></svg>Extrude</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16"/><path d="M12 4v16M4 12h16"/></svg>Subdiv</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M5 5l5 5M19 5l-5 5M12 19v-7"/></svg>Merge</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M7 7l1 12h8l1-12"/></svg>Delete</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/></svg>Bool</div>
+  <div style="flex:1"></div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Features</div>
+</div>
+
+<div class="rail r">
+  <div class="btn on"><svg viewBox="0 0 24 24"><path d="M5 3l12 8-5 1 3 6-2 1-3-6-4 3z"/></svg>Select</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg>Move</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/></svg>Measure</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>Snap</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Undo</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3"/></svg>Redo</div>
+  <div style="flex:1"></div>
+  <div class="btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1"/></svg>Settings</div>
+</div>
+
+<div class="card">
+  <div class="ch">Mesh 1 <span>1 face</span></div>
+  <div class="tbtn act"><span>Distance</span><b>12.00 mm</b></div>
+  <div class="seg">
+    <div class="sel">Normal</div>
+    <div>Z Axis</div>
+  </div>
+  <div class="seg">
+    <div class="sel">Region</div>
+    <div>Each</div>
+  </div>
+  <div class="counts"><span>Faces 6 → 10</span><b>Vertices 8 → 12</b></div>
+  <div class="acts">
+    <div>✗ Cancel</div>
+    <div class="pri">✓ OK</div>
+  </div>
+</div>
+
+<div class="note" style="left:392px;top:492px;width:270px">
+  <b>1</b>All controls (>= 44 px tall) dock wholly right of the x = 376 fold; viewport stays centered left.
+</div>
+<div class="note" style="left:92px;top:688px;width:258px">
+  <b>2</b>Select bar includes touch Multi toggle beside Face 3; destructive mesh edits record Undo-only steps.
+</div>
+
+<div class="tabs">
+  <div class="tab">Part 1</div>
+  <div class="tab sel">MeshCube 1</div>
+  <div class="tab">+</div>
+  <div style="flex:1"></div>
+  <div class="tab">Outliner</div>
+  <div class="tab">Files</div>
+</div>
+
+<div class="crease"></div>
+<div class="crease-tag">Fold x = 376</div>
+</body>
+</html>

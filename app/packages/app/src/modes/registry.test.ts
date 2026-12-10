@@ -24,6 +24,7 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
         shortcut: 'Alt+8',
         digit: 'Digit8',
       },
+      { id: 'mesh', label: 'Mesh', shortcut: 'Alt+3', digit: 'Digit3' },
       { id: 'svg', label: 'SVG', shortcut: 'Alt+4', digit: 'Digit4' },
       { id: 'scan', label: 'Scan', shortcut: 'Alt+5', digit: 'Digit5' },
       { id: 'cam', label: 'CAM', shortcut: 'Alt+6', digit: 'Digit6' },
@@ -52,14 +53,14 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
         },
       }),
     );
-    const meshMod: ModeModule = {
+    const customMod: ModeModule = {
       id: 'mesh',
       manifest: {
         id: 'mesh',
         label: 'Mesh',
         shortcut: 'Alt+3',
         digit: 'Digit3',
-        order: 3,
+        order: 3.5,
         enabled: true,
         ownObjectTypes: ['mesh'],
         ghostableObjectTypes: ['body'],
@@ -67,10 +68,12 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
         keys: [],
       },
     };
-    const loadMesh = vi.fn(() => Promise.resolve(meshMod));
+    const loadCustom = vi.fn(() => Promise.resolve(customMod));
     const custom: readonly RegisteredModeEntry[] = [
-      ...MODE_REGISTRY.filter((entry) => entry.manifest.id !== 'motion'),
-      { manifest: meshMod.manifest, loadModule: loadMesh },
+      ...MODE_REGISTRY.filter(
+        (entry) => entry.manifest.id !== 'mesh' && entry.manifest.id !== 'motion',
+      ),
+      { manifest: customMod.manifest, loadModule: loadCustom },
       {
         manifest: {
           id: 'motion',
@@ -100,9 +103,9 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
     const cache = new Map<ModeId, Promise<ModeModule>>();
     const first = await loadModeModule('mesh', custom, cache);
     const second = await loadModeModule('mesh', custom, cache);
-    expect(first).toBe(meshMod);
-    expect(second).toBe(meshMod);
-    expect(loadMesh).toHaveBeenCalledTimes(1);
+    expect(first).toBe(customMod);
+    expect(second).toBe(customMod);
+    expect(loadCustom).toHaveBeenCalledTimes(1);
 
     expect(await loadModeModule('motion', custom, cache)).toBeNull();
     expect(loadDisabled).not.toHaveBeenCalled();

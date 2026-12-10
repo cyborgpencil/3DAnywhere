@@ -11,6 +11,7 @@ export type WorldPickFilters = {
   readonly vertex?: boolean | undefined;
   /** X-ray: vertices and edges on the far side can be picked too. */
   readonly xray?: boolean | undefined;
+  readonly tolerancePx?: number | undefined;
 };
 
 export type WorldPickHit = ModelSelectionRef & {
@@ -62,7 +63,11 @@ export function pickWorldSolid(args: {
   readonly solids: readonly WorldSolidMesh[];
   readonly filters: WorldPickFilters;
 }): WorldPickHit | null {
-  const hit = pickSolidElement({ ...args, xray: args.filters.xray === true });
+  const hit = pickSolidElement({
+    ...args,
+    tolerancePx: args.filters.tolerancePx,
+    xray: args.filters.xray === true,
+  });
   if (!hit) return null;
   if (hit.kind === 'vertex') {
     return {

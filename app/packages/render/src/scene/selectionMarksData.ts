@@ -15,6 +15,8 @@ export type BodySelectionMarks = {
   readonly hoveredEdges: Float32Array;
   /** End points of selected edges (small ringed dots). */
   readonly selectedEdgeEnds: Float32Array;
+  /** Face-center dots for polygon meshes in Face selection mode. */
+  readonly faceCenterDots: Float32Array;
   readonly selectedFaceOutline: Float32Array;
   readonly hoveredFaceOutline: Float32Array;
 };
@@ -114,6 +116,7 @@ export function marksEmpty(m: BodySelectionMarks): boolean {
       m.hoveredVertices.length +
       m.selectedEdges.length +
       m.hoveredEdges.length +
+      m.faceCenterDots.length +
       m.selectedFaceOutline.length +
       m.hoveredFaceOutline.length ===
     0
@@ -149,6 +152,10 @@ export function bodySelectionMarks(
     selectedEdges: edgeSegments(solid, selEdgeIds),
     hoveredEdges: edgeSegments(solid, hovEdgeIds),
     selectedEdgeEnds: edgeEnds(solid, selEdgeIds),
+    faceCenterDots:
+      mode === 'face' && !solid.preview && !solid.ghost && solid.mesh.faceCentersMm
+        ? solid.mesh.faceCentersMm
+        : EMPTY,
     selectedFaceOutline: faceOutline(solid, selFaceIds),
     hoveredFaceOutline: faceOutline(solid, hovFaceIds),
   };

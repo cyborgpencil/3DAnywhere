@@ -1,6 +1,12 @@
 import { isFeatureEnabled, type NodeId } from '@3da/core';
 import type { MotionDisplayProps } from './motion/useMotionDisplay';
-import type { CamOverlaySpec, WorldPlanePreview, WorldScanCloud } from '@3da/render';
+import type {
+  CamOverlaySpec,
+  ToolPreviewSpec,
+  WorldSolidMesh,
+  WorldPlanePreview,
+  WorldScanCloud,
+} from '@3da/render';
 import type { OpenMenuKind } from '@3da/ui';
 import { collectVisibleConstructionVisuals } from './construct/constructHelpers';
 import type { useConstructSession } from './construct/useConstructSession';
@@ -8,6 +14,7 @@ import { sketchSelectionRef } from './model/partSketchInput';
 import type { ModelWorkspace } from './model/useModelWorkspace';
 import type { MoveSession } from './move/useMoveSession';
 import type { useOutliner } from './outliner/useOutliner';
+import type { useArraySession } from './array/useArraySession';
 import type { AppRuntime } from './runtime';
 import type { useSketchOnFace } from './sketch-on-face/useSketchOnFace';
 import type { useRuntimeSubscriptions, useToastNotifier } from './sketchControllerHelpers';
@@ -52,7 +59,9 @@ export function useRailChromeFor(
     };
     readonly modelUi: ModelWorkspace;
     readonly outliner: ReturnType<typeof useOutliner>;
-    readonly uiMode: 'sketch' | 'part' | 'cam' | 'scan';
+    readonly uiMode: 'sketch' | 'part' | 'cam' | 'scan' | 'mesh';
+    readonly solidsOverride?: readonly WorldSolidMesh[] | undefined;
+    readonly toolPreviewOverride?: ToolPreviewSpec | null | undefined;
     readonly camOverlay?: CamOverlaySpec | null | undefined;
     readonly scanClouds?: readonly WorldScanCloud[] | undefined;
     readonly motionDisplay?: MotionDisplayProps | undefined;
@@ -81,8 +90,9 @@ export function useRailChromeFor(
     ...faceRailArgs(deps.sketchOnFace),
     ...extra,
     showToast: deps.showToast,
-    solids: modelUi.solids,
-    toolPreview: modelUi.toolPreview,
+    solids: deps.solidsOverride ?? modelUi.solids,
+    toolPreview:
+      deps.toolPreviewOverride !== undefined ? deps.toolPreviewOverride : modelUi.toolPreview,
     movePreview: deps.movePreview,
     splitPreviewPlanes: deps.splitPreviewPlanes,
     selectedSolids: modelUi.selectedSolids,
@@ -123,5 +133,26 @@ export function outlinerWorkspaceCallbacks(
       return true;
     },
     showToast,
+  };
+}
+
+export function arrayDepsFor(deps: {
+  readonly runtime: AppRuntime;
+  readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
+  readonly ws: {
+    readonly uiMode: 'sketch' | 'part';
+    readonly pattern: { readonly openPattern: () => void; readonly open: boolean };
+  };
+  readonly showToast: ReturnType<typeof useToastNotifier>['showToast'];
+}): Parameters<typeof useArraySession>[0] {
+  return {
+    runtime: deps.runtime,
+    doc: deps.rt.doc,
+    camera: deps.rt.camera,
+    viewport: deps.rt.viewport,
+    uiMode: deps.ws.uiMode,
+    showToast: deps.showToast,
+    openPartArray: deps.ws.pattern.openPattern,
+    partArrayOpen: deps.ws.pattern.open,
   };
 }

@@ -15,6 +15,7 @@ import type { ModelWorkspace } from './useModelWorkspace';
 export type PartEmptyAndSettingsOptions = {
   readonly blocked?: boolean | undefined;
   readonly camActive?: boolean | undefined;
+  readonly meshActive?: boolean | undefined;
   readonly showLockedViewGrid?: boolean | undefined;
   readonly onToggleLockedViewGrid?: (() => void) | undefined;
   readonly onSwitchToSketch?: (() => void) | undefined;

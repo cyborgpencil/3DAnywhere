@@ -43,3 +43,12 @@ export {
   createSphereMesh,
 } from './primitives';
 export { exportMeshAttachments, importMeshAttachments } from './attachments';
+export { extrudeFaces, type ExtrudeDirection, type ExtrudeFacesOptions } from './extrudeFaces';
+export { subdivideMesh, type SubdivideOptions, type SubdivideResult } from './subdivideMesh';
+export {
+  mergeVerticesAtCenter,
+  mergeVerticesByDistance,
+  type MergeByDistanceResult,
+} from './mergeElements';
+export { deleteMeshElements } from './deleteElements';
+export { polygonMeshFromTessellation } from './convertBrep';

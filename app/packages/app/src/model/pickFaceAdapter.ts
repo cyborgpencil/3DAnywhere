@@ -10,6 +10,7 @@ export type PickSolidElementArgs = {
   readonly point: { readonly x: number; readonly y: number };
   readonly solids: readonly WorldSolidMesh[];
   readonly filters: SelectionFilterState;
+  readonly tolerancePx?: number | undefined;
 };
 
 export type PickFaceHit = {
@@ -31,7 +32,7 @@ export function pickSolidElementAt(
     viewport: args.viewport,
     pointerPx: args.point,
     solids: args.solids,
-    filters: args.filters,
+    filters: { ...args.filters, tolerancePx: args.tolerancePx },
   });
 }
 

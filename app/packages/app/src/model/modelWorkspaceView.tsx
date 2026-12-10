@@ -261,6 +261,7 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
         paintRadiusPx={options?.paintRadiusPx}
         pick={options?.pick}
         isTouch={options?.isTouch}
+        touchTolerancePx={options?.touchTolerancePx}
         measureActive={options?.measureActive}
         onMeasureHover={options?.onMeasureHover}
         onMeasurePick={options?.onMeasurePick}

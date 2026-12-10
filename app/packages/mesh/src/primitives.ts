@@ -69,7 +69,7 @@ export function createCubeMesh(
         const p = (a: number, c: number): number =>
           fixed === 'x' ? vertex(at, a, c) : fixed === 'y' ? vertex(a, at, c) : vertex(a, c, at);
         const quad = [p(u, v), p(u + 1, v), p(u + 1, v + 1), p(u, v + 1)];
-        addFace(b, ...(flip === (fixed === 'y') ? quad : quad.reverse()));
+        addFace(b, ...(flip !== (fixed === 'y') ? quad : quad.reverse()));
       }
     }
   };

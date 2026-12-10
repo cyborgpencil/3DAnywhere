@@ -25,6 +25,7 @@ import { useHoveredRegionState, type SvgExtrudeTarget } from './extrudeRegionPic
 import { partGhostSketchIds } from './ghostProfilePick';
 import { useModeView } from '../modeView/useModeView';
 import { getImportedBodies, subscribeImportedBodies } from '../files/importRegistry';
+import { getMeshRegistryRevision, subscribeMeshes } from '../meshMode/meshRegistry';
 import { loadFilletFeature } from '../fillet/filletLoader';
 import { buildFilletPackFields } from '../fillet/filletWorkspaceHelpers';
 import { type FilletSession } from '../fillet/useFilletSession';
@@ -442,13 +443,14 @@ export function useModelWorkspace(
   }, [s.doc.activeSketchId]);
 
   const imported = useSyncExternalStore(subscribeImportedBodies, getImportedBodies);
+  const meshRev = useSyncExternalStore(subscribeMeshes, getMeshRegistryRevision);
   const committedSolids = useMemo(
-    () => toWorldSolids(s.doc, s.meshes, false, imported),
-    [s.doc, s.meshes, imported],
+    () => toWorldSolids(s.doc, s.meshes, false, imported, meshRev),
+    [s.doc, s.meshes, imported, meshRev],
   );
   const previewSolids = useMemo(
-    () => (s.preview ? toWorldSolids(s.doc, s.preview, true, imported) : committedSolids),
-    [s.doc, s.preview, imported, committedSolids],
+    () => (s.preview ? toWorldSolids(s.doc, s.preview, true, imported, meshRev) : committedSolids),
+    [s.doc, s.preview, imported, committedSolids, meshRev],
   );
   const [hoveredRegionId, setHoveredRegionId] = useHoveredRegionState();
   const modeView = useModeView(runtime);

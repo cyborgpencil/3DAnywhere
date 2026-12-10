@@ -232,6 +232,7 @@ export function buildSelectionMarks(group: Object3D, input: SelectionMarksInput)
     }
     const dots: [Float32Array, DotStyle][] = [
       [m.vertexDots, DOT_STYLES.vertex],
+      [m.faceCenterDots, DOT_STYLES.vertex],
       [m.selectedEdgeEnds, DOT_STYLES.edgeEnd],
       [m.hoveredVertices, DOT_STYLES.vertexHalo],
       [m.hoveredVertices, DOT_STYLES.vertexHovered],

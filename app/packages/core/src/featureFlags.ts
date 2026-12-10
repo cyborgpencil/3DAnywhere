@@ -26,7 +26,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   camV1: true,
   svgMode: true,
   scanMode: true,
-  meshMode: false,
+  meshMode: true,
   motionMode: true,
   projectScreen: true,
   storageDiagnosticsPanel: false,

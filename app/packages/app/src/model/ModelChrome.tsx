@@ -78,6 +78,7 @@ type ModelSelectChromeProps = {
   readonly pick?: GhostPickBinding | undefined;
   /** True while the last input came from a finger (touch hover under a held finger). */
   readonly isTouch?: (() => boolean) | undefined;
+  readonly touchTolerancePx?: number | undefined;
   readonly selectEnabled: boolean;
   readonly suppressed?: boolean | undefined;
   readonly selectToolKind?: SelectToolKind | undefined;
@@ -160,6 +161,7 @@ function pickAt(
     point,
     solids: props.solids,
     filters: props.filters,
+    tolerancePx: props.isTouch?.() ? props.touchTolerancePx : undefined,
   });
 }
 

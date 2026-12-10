@@ -1,4 +1,5 @@
 import {
+  getMeshBodies,
   isFeatureEnabled,
   type NodeId,
   type ProjectDocument,
@@ -8,6 +9,8 @@ import {
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import { isNodeShown } from '../../../features/3d-view/src/outliner';
 import { importedBodyToSolid, type getImportedBodies } from '../files/importRegistry';
+import { getMeshStore } from '../meshMode/meshRegistry';
+import { meshBodyToWorldSolid } from '../meshMode/meshToWorldSolid';
 import type { BodyMeshView } from './rebuildController';
 import { worldToFace2D } from '../hole/holeSessionHelpers';
 import { resolvePlaneNodeFrame } from '../sketchProjection';
@@ -19,6 +22,7 @@ export function toWorldSolids(
   views: readonly BodyMeshView[],
   preview: boolean,
   imported: ReturnType<typeof getImportedBodies>,
+  meshRevision = 0,
 ): WorldSolidMesh[] {
   const matEnabled = isFeatureEnabled('materialsMode');
   const styles = matEnabled ? doc.bodyStyles : undefined;
@@ -52,7 +56,14 @@ export function toWorldSolids(
         ...(style ? { style } : {}),
       };
     });
-  return [...fromFeatures, ...fromImports];
+  const meshStore = getMeshStore(meshRevision);
+  const fromMeshes = getMeshBodies(doc).flatMap((body) => {
+    if (!isNodeShown(doc, body.id) || !body.meshRef) return [];
+    const poly = meshStore.get(body.meshRef);
+    if (!poly) return [];
+    return [meshBodyToWorldSolid(body.id, poly, body.meshRef.version, styles?.[body.id], preview)];
+  });
+  return [...fromFeatures, ...fromImports, ...fromMeshes];
 }
 
 /** Builds the canonical `ModelSelectionRef` for a picked sketch in Part mode. */

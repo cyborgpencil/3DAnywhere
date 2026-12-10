@@ -199,7 +199,7 @@ export type SketchViewChromeDeps = {
   readonly viewport: { readonly width: number; readonly height: number };
   readonly gridSizeMm: number;
   readonly viewMode: 'sketch' | '3d-view';
-  readonly uiMode?: 'sketch' | 'part' | 'cam' | 'scan' | undefined;
+  readonly uiMode?: 'sketch' | 'part' | 'cam' | 'scan' | 'mesh' | undefined;
   readonly newSketchOpen: boolean;
   readonly changePlaneOpen?: boolean | undefined;
   readonly selectedFace?: SelectedFaceOption | undefined;
@@ -256,13 +256,44 @@ export type SketchViewChromeDeps = {
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
 
+function buildViewChromeForDeps(
+  deps: SketchViewChromeDeps,
+  viewTools: ViewToolsProps,
+  cubeDragCameraRef: { current: CameraState | null },
+): ReactNode {
+  const chrome = renderViewChrome({
+    runtime: deps.runtime,
+    camera: deps.camera,
+    lockedFace: deps.lockedFace,
+    viewport: deps.viewport,
+    viewTools,
+    newSketchOpen: deps.newSketchOpen,
+    changePlaneOpen: deps.changePlaneOpen,
+    selectedFace: deps.selectedFace,
+    existingPlanes: deps.existingPlanes,
+    onCreateSketchOnPlane: deps.onCreateSketchOnPlane,
+    onCreateSketchOnViewPlane: deps.onCreateSketchOnViewPlane,
+    onHoverViewPlane: deps.onHoverViewPlane,
+    onCreateSketchOnFace: deps.onCreateSketchOnFace,
+    onChangeSketchBasePlane: deps.onChangeSketchBasePlane,
+    onChangeSketchOnFace: deps.onChangeSketchOnFace,
+    onChangeSketchPlane: deps.onChangeSketchPlane,
+    onCreateSketchOnPlaneNode: deps.onCreateSketchOnPlaneNode,
+    onOpenAddPlane: deps.onOpenAddPlane,
+    onCloseNewSketch: deps.onCloseNewSketch,
+    onButtonHint: deps.onButtonHint,
+    cubeDragCameraRef,
+  });
+  return withShortcutHelp(chrome, deps.openMenu, deps.onCloseMenu);
+}
+
 export function useSketchViewChrome(deps: SketchViewChromeDeps): {
   readonly canvasUnderlay: ReactNode;
   readonly viewChrome: ReactNode;
   readonly viewTools: ViewToolsProps;
   readonly cursorReadout: string | null;
 } {
-  const { runtime, doc, idleDrag, camera, viewport } = deps;
+  const { runtime, doc, idleDrag, camera } = deps;
   const { model, movedSketches, previewPlanes } = useMovePreviewLayers(
     doc,
     idleDrag,
@@ -270,7 +301,10 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
     deps.sketchHighlight,
   );
   const worldImages = useWorldImages(doc);
-  const modeSceneKey = deps.uiMode === 'cam' || deps.uiMode === 'scan' ? 'part' : deps.uiMode;
+  const modeSceneKey =
+    deps.uiMode === 'cam' || deps.uiMode === 'scan' || deps.uiMode === 'mesh'
+      ? 'part'
+      : deps.uiMode;
   const selectedSketchIds = useMemo(
     () =>
       (deps.selectedSolids ?? [])
@@ -295,7 +329,6 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
     previewPlanes,
     worldImages,
   });
-
   const viewTools = buildViewTools({
     runtime,
     camera,
@@ -304,35 +337,9 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
     outlinerSelectedNodeId: deps.outlinerSelectedNodeId ?? null,
     showToast: deps.showToast,
   });
-
-  const viewChrome = renderViewChrome({
-    runtime,
-    camera,
-    lockedFace: deps.lockedFace,
-    viewport,
-    viewTools,
-    newSketchOpen: deps.newSketchOpen,
-    changePlaneOpen: deps.changePlaneOpen,
-    selectedFace: deps.selectedFace,
-    existingPlanes: deps.existingPlanes,
-    onCreateSketchOnPlane: deps.onCreateSketchOnPlane,
-    onCreateSketchOnViewPlane: deps.onCreateSketchOnViewPlane,
-    onHoverViewPlane: deps.onHoverViewPlane,
-    onCreateSketchOnFace: deps.onCreateSketchOnFace,
-    onChangeSketchBasePlane: deps.onChangeSketchBasePlane,
-    onChangeSketchOnFace: deps.onChangeSketchOnFace,
-    onChangeSketchPlane: deps.onChangeSketchPlane,
-    onCreateSketchOnPlaneNode: deps.onCreateSketchOnPlaneNode,
-    onOpenAddPlane: deps.onOpenAddPlane,
-    onCloseNewSketch: deps.onCloseNewSketch,
-    onButtonHint: deps.onButtonHint,
-    cubeDragCameraRef,
-  });
-  const viewChromeWithHelp = withShortcutHelp(viewChrome, deps.openMenu, deps.onCloseMenu);
-
   return {
     canvasUnderlay,
-    viewChrome: viewChromeWithHelp,
+    viewChrome: buildViewChromeForDeps(deps, viewTools, cubeDragCameraRef),
     viewTools,
     cursorReadout: deps.cursorReadout ?? null,
   };

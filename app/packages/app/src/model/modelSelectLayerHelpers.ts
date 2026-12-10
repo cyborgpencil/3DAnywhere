@@ -25,6 +25,7 @@ export type SelectLayerOptions = {
   readonly pick?: GhostPickBinding | undefined;
   /** True while the last input came from a finger (touch hover). */
   readonly isTouch?: (() => boolean) | undefined;
+  readonly touchTolerancePx?: number | undefined;
   readonly measureActive?: boolean | undefined;
   readonly onMeasureHover?: ((hit: ModelSelectionRef | null) => void) | undefined;
   readonly onMeasurePick?:

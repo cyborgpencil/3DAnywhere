@@ -2,16 +2,16 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { type NodeId, type Tool, type ToolEvent } from '@3da/core';
 import type { SketchScreenProps } from '@3da/ui';
 import { useCamAndMaterialsController } from './cam/useCamAndMaterialsController';
-import { withCamScreenProps, type CamSession } from './cam/useCamSession';
-import { withMaterialsScreenProps, type MaterialsSession } from './materials/useMaterialsSession';
-import {
-  withSvgModeScreenProps,
-  wrapMachineExportWithSvgMode,
-  type SvgModeSession,
-} from './svgMode/useSvgModeSession';
-import { withMotionModeScreenProps } from './motion/withMotionModeScreenProps';
+import { type CamSession } from './cam/useCamSession';
+import { type MaterialsSession } from './materials/useMaterialsSession';
+import { wrapMachineExportWithSvgMode, type SvgModeSession } from './svgMode/useSvgModeSession';
 import type { MotionModeSession } from './motion/useMotionModeSession';
-import { withScanModeScreenProps, type ScanModeSession } from './scanMode/useScanModeSession';
+import { type ScanModeSession } from './scanMode/useScanModeSession';
+import { type MeshModeSession } from './meshMode/useMeshModeSession';
+import {
+  applyControllerModeOverlays,
+  buildControllerRailChromeInputs,
+} from './meshMode/meshScreenAdapter';
 import { useDeviceUiSettings } from './deviceUiSettings';
 import { composeModelScreenProps } from './model/composeModelScreen';
 import { useSelectOtherFor, type SelectOtherWiring } from './selectOther/useSelectOther';
@@ -27,7 +27,7 @@ import {
   useViewportModelFor,
   visibleToolLabelFor,
 } from './sketchControllerWiring';
-import { outlinerWorkspaceCallbacks } from './useRailChromeFor';
+import { arrayDepsFor, outlinerWorkspaceCallbacks } from './useRailChromeFor';
 import { createExtrudeShortcutRunner } from './split/splitControllerHelpers';
 import { useSplitAndPatternFor } from './pattern/patternControllerHelpers';
 import { useModelWorkspace } from './model/useModelWorkspace';
@@ -152,25 +152,52 @@ type BaseScreenPropsDeps = {
   readonly selectOther: SelectOtherWiring;
   readonly cam: CamSession;
   readonly materials: MaterialsSession;
+  readonly meshMode: MeshModeSession;
   readonly svgMode: SvgModeSession;
   readonly scanMode: ScanModeSession;
   readonly motionMode: MotionModeSession;
 };
 
-/** The mode-dependent view inputs: which mode draws, the CAM overlay, scan clouds and the motion display. */
-function modeChromeDeps(deps: BaseScreenPropsDeps, uiMode: 'sketch' | 'part') {
-  return {
-    uiMode: deps.cam.active ? ('cam' as const) : deps.scanMode.active ? ('scan' as const) : uiMode,
-    camOverlay: deps.cam.overlay,
-    scanClouds: deps.scanMode.worldClouds,
-    motionDisplay: deps.motionMode.motionDisplay,
-  };
+function assembleBaseScreenForController(
+  deps: BaseScreenPropsDeps,
+  vm: ReturnType<typeof useViewportModelFor>,
+  railCallbacks: ReturnType<typeof railCallbacksFor>,
+  measuredChrome: ReturnType<typeof useRailChromeFor>,
+) {
+  const { runtime, rt, activeTool, ui, ws } = deps;
+  const { step2, modelUi, outliner, uiMode } = ws;
+  return assembleSketchScreenProps({
+    runtime,
+    rt,
+    toast: deps.toast,
+    clearToast: deps.clearToast,
+    outlinerSelectedSketchId: outliner.selectedSketchId,
+    activeTool,
+    numericFieldKeys: ws.numericFieldKeys,
+    step2,
+    ui,
+    vm,
+    visibleToolLabel: visibleToolLabelFor(activeTool, rt),
+    leftTools: buildRailToolGroups(runtime.registry.list(), rt.toolSnapshot.activeToolId),
+    railCallbacks,
+    chrome: measuredChrome,
+    uiMode,
+    bottomTabs: buildBottomTabItems(rt.doc, uiMode),
+    showSketchDimensions: step2.showSketchDimensions,
+    ...deviceUiFields(deps.deviceUi),
+    ...deps.modeHandlers,
+    ...desktopAssembleFields(modelUi, deps.showToast),
+    sketchOnFaceContext: deps.sketchOnFace.contextMenuOption,
+    selectOtherContext: deps.selectOther.contextOption,
+    sketchLayers: buildSketchLayersProps(runtime, rt),
+  });
 }
 
 function useBaseScreenProps(deps: BaseScreenPropsDeps) {
-  const { runtime, rt, activeTool, ui, ws } = deps;
+  const { runtime, rt, ui, ws } = deps;
   const { step2, modelUi, outliner, uiMode, move, artwork, machineExport } = ws;
-  const gridVisible = rt.snapSettings.showGrid;
+  const hideMoveHandles =
+    artwork.anyOpen || machineExport.open || ws.projectImages.anyOpen || ws.trace.open;
   const vm = useViewportModelFor(
     runtime,
     rt,
@@ -181,9 +208,9 @@ function useBaseScreenProps(deps: BaseScreenPropsDeps) {
     move.pickedIds,
     deps.sketchOnFace.referenceBroken,
     machineExport.open,
-    artwork.anyOpen || machineExport.open || ws.projectImages.anyOpen || ws.trace.open,
+    hideMoveHandles,
     moveEntityPreviewFor(rt.doc.activeSketchId, move),
-    gridVisible,
+    rt.snapSettings.showGrid,
   );
   const railCallbacks = railCallbacksFor(
     runtime,
@@ -202,7 +229,14 @@ function useBaseScreenProps(deps: BaseScreenPropsDeps) {
       ui,
       modelUi,
       outliner,
-      ...modeChromeDeps(deps, uiMode),
+      ...buildControllerRailChromeInputs({
+        uiMode,
+        cam: deps.cam,
+        scanMode: deps.scanMode,
+        meshMode: deps.meshMode,
+        motionMode: deps.motionMode,
+        solids: modelUi.solids,
+      }),
       sketchOnFace: deps.sketchOnFace,
       movePreview: move.preview,
       splitPreviewPlanes: ws.split.previewPlanes,
@@ -212,53 +246,15 @@ function useBaseScreenProps(deps: BaseScreenPropsDeps) {
     },
     railCallbacks,
   );
-  return assembleSketchScreenProps({
+  const measuredChrome = withMeasureLayer(
+    chrome,
     runtime,
     rt,
-    toast: deps.toast,
-    clearToast: deps.clearToast,
-    outlinerSelectedSketchId: outliner.selectedSketchId,
-    activeTool,
-    numericFieldKeys: ws.numericFieldKeys,
-    step2,
-    ui,
-    vm,
-    visibleToolLabel: visibleToolLabelFor(activeTool, rt),
-    leftTools: buildRailToolGroups(runtime.registry.list(), rt.toolSnapshot.activeToolId),
-    railCallbacks,
-    chrome: withMeasureLayer(
-      chrome,
-      runtime,
-      rt,
-      ui.aux.measureView,
-      ui.partMeasure,
-      modelUi.solids,
-    ),
-    uiMode,
-    bottomTabs: buildBottomTabItems(rt.doc, uiMode),
-    showSketchDimensions: step2.showSketchDimensions,
-    ...deviceUiFields(deps.deviceUi),
-    ...deps.modeHandlers,
-    ...desktopAssembleFields(modelUi, deps.showToast),
-    sketchOnFaceContext: deps.sketchOnFace.contextMenuOption,
-    selectOtherContext: deps.selectOther.contextOption,
-    sketchLayers: buildSketchLayersProps(runtime, rt),
-  });
-}
-
-function arrayDepsFor(
-  deps: Pick<Parameters<typeof useBaseScreenProps>[0], 'runtime' | 'rt' | 'ws' | 'showToast'>,
-): Parameters<typeof useArraySession>[0] {
-  return {
-    runtime: deps.runtime,
-    doc: deps.rt.doc,
-    camera: deps.rt.camera,
-    viewport: deps.rt.viewport,
-    uiMode: deps.ws.uiMode,
-    showToast: deps.showToast,
-    openPartArray: deps.ws.pattern.openPattern,
-    partArrayOpen: deps.ws.pattern.open,
-  };
+    ui.aux.measureView,
+    ui.partMeasure,
+    modelUi.solids,
+  );
+  return assembleBaseScreenForController(deps, vm, railCallbacks, measuredChrome);
 }
 
 function useControllerScreenProps(
@@ -308,30 +304,26 @@ function useControllerScreenProps(
     arraySession,
     ws.uiMode,
   );
-  return withMotionModeScreenProps(
-    withScanModeScreenProps(
-      withSvgModeScreenProps(
-        withMaterialsScreenProps(
-          withCamScreenProps(
-            {
-              ...baseScreen,
-              rightSlider: resolveRightSliderForController({
-                deviceUi: deps.deviceUi,
-                ui,
-                activeTool: deps.activeTool,
-                modelUi: ws.modelUi,
-                split: ws.split,
-              }),
-            },
-            deps.cam,
-          ),
-          deps.materials,
-        ),
-        deps.svgMode,
-      ),
-      deps.scanMode,
-    ),
-    deps.motionMode,
+  return applyControllerModeOverlays(
+    {
+      ...baseScreen,
+      rightSlider: resolveRightSliderForController({
+        deviceUi: deps.deviceUi,
+        ui,
+        activeTool: deps.activeTool,
+        modelUi: ws.modelUi,
+        split: ws.split,
+      }),
+    },
+    deps,
+    {
+      modelUi: ws.modelUi,
+      selectOther,
+      camera: rt.camera,
+      viewport: rt.viewport,
+      displayUnit: rt.doc.units.displayUnit,
+      displayPrecision: rt.doc.units.precision,
+    },
   );
 }
 
@@ -434,6 +426,8 @@ function useWiredControllerModes(
   const modes = useCamAndMaterialsController({
     runtime,
     doc: rt.doc,
+    camera: rt.camera,
+    viewport: rt.viewport,
     ws,
     ui,
     showToast,
@@ -486,7 +480,7 @@ export function useSketchAppController(
       refs.svgExtrudeRef.current();
     },
   });
-  const { sketchOnFace, cam, materials, svgMode, scanMode, motionMode, modeHandlers } =
+  const { sketchOnFace, cam, materials, meshMode, svgMode, scanMode, motionMode, modeHandlers } =
     useWiredControllerModes(runtime, rt, ws, ui, refs, showToast);
   const deviceUi = useDeviceUiSettings(runtime);
   useWorkspacePersistence(runtime, rt, ws, ui, showToast);
@@ -504,6 +498,7 @@ export function useSketchAppController(
     sketchOnFace,
     cam,
     materials,
+    meshMode,
     svgMode,
     scanMode,
     motionMode,

@@ -32,7 +32,7 @@ const BARREL_TREESHAKE = {
   // Pure re-export barrels so dynamic imports and workers tree-shake unused package exports cleanly.
   moduleSideEffects: [
     {
-      test: /[\\/]packages[\\/](?:core|io|ui|render|kernel|sketch|compute|app[\\/]src[\\/]modes|features[\\/][^\\/]+[\\/]src)[\\/](?:(?:popups|model|files|outliner|view-cube|numberpad|shell)[\\/])?index\.ts$/,
+      test: /[\\/]packages[\\/](?:core|io|ui|render|kernel|sketch|compute|mesh|app[\\/]src[\\/]modes|features[\\/][^\\/]+[\\/]src)[\\/](?:(?:popups|model|files|outliner|view-cube|numberpad|shell)[\\/])?index\.ts$/,
       sideEffects: false,
     },
     {

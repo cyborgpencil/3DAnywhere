@@ -31,7 +31,14 @@ export {
   type RetainedSolidsInput,
   type RetainedSolidsStats,
 } from './scene/retainedSolids';
-export { addWorldSolids, type WorldSolidMesh, type ModelSelectionRef } from './scene/worldSolids';
+export {
+  addWorldSolids,
+  type WorldSolidMesh,
+  type WorldSolidMeshData,
+  type WorldMeshEdgeGroup,
+  type WorldMeshFaceGroup,
+  type ModelSelectionRef,
+} from './scene/worldSolids';
 export {
   addCamOverlay,
   CARVERA_AIR_DIMENSIONS_MM,
