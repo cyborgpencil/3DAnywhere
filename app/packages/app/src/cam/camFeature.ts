@@ -20,9 +20,22 @@ export {
   CAM_CYLINDER_SIM_JOB_KIND,
   CAM_DRILLING_JOB_KIND,
   CAM_FINISHING_JOB_KIND,
+  CAM_LASER_GEN_JOB_KIND,
+  CAM_LASER_SIM_JOB_KIND,
   CAM_ROUGHING_JOB_KIND,
   CAM_SIMULATE_JOB_KIND,
 } from '../../../features/cam-mode/src/camJobKinds';
+export type { LaserGenerateJobInput } from '../../../features/cam-mode/src/camEngineJob';
+export type {
+  LaserImageInput,
+  LaserImageMode,
+  LaserPowerMode,
+  LaserToolpathOutput,
+  LaserVectorInput,
+  LaserVectorMode,
+} from '../../../features/cam-mode/src/camLaserEngine';
+export type { LaserSimulationResult } from '../../../features/cam-mode/src/camLaserSim';
+export { CamLaserPanel, type CamLaserDraft } from '../../../features/cam-mode/src/CamLaserPanel';
 export {
   CARVERA_AIR_4AXIS_MM,
   resolveCylinderStockSpec,

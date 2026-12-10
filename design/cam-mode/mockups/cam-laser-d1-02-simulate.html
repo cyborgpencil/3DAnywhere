@@ -1,0 +1,68 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+:root{--bg:#1b1e21;--panel:#262a2e;--panel2:#2f3439;--line:#3a4046;--txt:#d9dde1;--dim:#8b939b;--tq:#2ec4c6;--or:#ff8a3d;--geo:#e9ecef}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1280px;height:720px;background:var(--bg);font-family:Inter,Roboto,"Segoe UI",sans-serif;color:var(--txt);overflow:hidden;position:relative}
+.canvas{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,#262b30 0%,#1b1e21 70%)}
+.rail{position:absolute;top:14px;bottom:58px;width:68px;background:var(--panel);border:1px solid var(--line);border-radius:18px;display:flex;flex-direction:column;align-items:center;padding:8px 0;gap:4px}
+.rail.l{left:10px}.rail.r{right:10px}
+.mdd{width:58px;height:28px;border-radius:9px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 5px 0 7px;font-size:11px;font-weight:700}
+.btn{width:56px;height:52px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9px;color:var(--dim)}
+.btn.on{background:#2ec4c622;color:var(--tq);outline:1.5px solid var(--tq)}
+.spacer{flex:1}
+.badge{position:absolute;top:16px;left:50%;transform:translateX(-50%);font-size:12px;background:#262a2ef0;border:1px solid var(--line);padding:6px 14px;border-radius:12px}
+.badge b{color:var(--or)}
+.dialog{position:absolute;left:84px;top:64px;width:296px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:0 8px 24px #0009}
+.dialog h3{font-size:14px;display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.dialog h3 span{width:8px;height:8px;border-radius:4px;background:var(--tq)}
+.tabs-sm{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-bottom:10px;background:var(--bg);padding:3px;border-radius:9px}
+.tabs-sm div{padding:6px;text-align:center;font-size:11px;border-radius:7px;color:var(--dim);font-weight:600}
+.tabs-sm .sel{background:var(--panel2);color:var(--tq);border:1px solid #2ec4c655}
+.burnbox{width:100%;height:150px;background:#cda878;border-radius:10px;border:1px solid var(--line);position:relative;overflow:hidden;margin-bottom:8px}
+.stat{padding:7px 9px;background:var(--bg);border:1px solid var(--line);border-radius:8px;font-size:11px;line-height:1.45;margin-bottom:8px}
+.scrub{width:100%;height:8px;background:var(--bg);border-radius:4px;margin:10px 0;position:relative}
+.scrub i{display:block;width:100%;height:8px;background:var(--tq);border-radius:4px}
+.dbtns{display:flex;gap:8px;margin-top:8px}
+.dbtns div{flex:1;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
+.ok{background:var(--tq);color:#0d1f20}.sec{background:#ff8a3d22;border:1px solid var(--or);color:#ffd166}
+.tabs{position:absolute;left:10px;right:10px;bottom:8px;height:40px;background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;align-items:center;padding:0 6px;gap:4px}
+.tab{height:30px;padding:0 14px;border-radius:9px;font-size:12px;display:flex;align-items:center;color:var(--dim)}
+.tab.sel{background:var(--panel2);color:var(--txt);box-shadow:inset 0 -2px 0 var(--tq)}
+.preview{position:absolute;left:450px;top:145px;width:540px;height:430px;background:#cfa97a;border-radius:12px;border:2px solid #3a4046;box-shadow:0 18px 40px #000a}
+</style></head><body>
+<div class="canvas"></div>
+<div class="preview">
+  <svg width="540" height="430" viewBox="0 0 540 430">
+    <rect x="8" y="8" width="524" height="24" rx="6" fill="#1b1e21d8"/>
+    <text x="18" y="24" fill="#d9dde1" font-size="11">Burn Preview (from exported tmp.gcode) · Basswood 3 mm</text>
+    <rect x="115" y="95" width="310" height="220" rx="8" fill="#3a231026" stroke="#1d1208" stroke-width="3.5"/>
+    <circle cx="190" cy="175" r="28" fill="#1b1e21" fill-opacity="0.2" stroke="#180e06" stroke-width="3"/>
+    <circle cx="345" cy="175" r="28" fill="#1b1e21" fill-opacity="0.2" stroke="#180e06" stroke-width="3"/>
+    <rect x="145" y="226" width="250" height="62" rx="4" fill="#4f2d12" fill-opacity="0.72"/>
+    <text x="158" y="262" fill="#f5deb3" font-size="16" font-weight="700">HALFTONE / ENGRAVE 85%</text>
+  </svg>
+</div>
+<div class="badge">Laser Simulation · <b>Simulated from tmp.gcode</b> · ~3.4 min</div>
+<div class="dialog">
+  <h3><span></span>Laser Burn Simulation</h3>
+  <div class="tabs-sm"><div>Generate</div><div class="sel">Simulate</div><div>Connect</div></div>
+  <div class="burnbox">
+    <svg width="268" height="150" viewBox="0 0 268 150">
+      <rect x="44" y="24" width="180" height="102" rx="4" fill="none" stroke="#1d1208" stroke-width="2.5"/>
+      <circle cx="88" cy="58" r="14" fill="none" stroke="#1d1208" stroke-width="2"/>
+      <circle cx="180" cy="58" r="14" fill="none" stroke="#1d1208" stroke-width="2"/>
+      <rect x="64" y="84" width="140" height="26" fill="#3d220e" opacity="0.8"/>
+    </svg>
+  </div>
+  <div class="stat">
+    Burn area: 142.8 mm² · Peak: 85% (S850)<br>
+    Burn len: 1840 mm · Rapid: 312 mm<br>
+    Est. job time: <b>3.4 min</b> (travel check OK)
+  </div>
+  <div class="row"><span>Progress: 100%</span><span>M4 dynamic</span></div>
+  <div class="scrub"><i></i></div>
+  <div class="dbtns"><div class="sec">Sim G-code</div><div class="ok">Save tmp.gcode</div></div>
+</div>
+<div class="rail l"><div class="mdd">CAM</div><div class="btn">Setup</div><div class="btn">Tools</div><div class="btn">2.5D</div><div class="btn">Rough</div><div class="btn">Finish</div><div class="btn">Drill</div><div class="btn">4-Axis</div><div class="btn on">Laser</div><div class="btn">Sim</div><div class="btn">Post</div><div class="spacer"></div><div class="btn">Features</div></div>
+<div class="rail r"><div class="btn">Select</div><div class="btn">Move</div><div class="btn">Measure</div><div class="btn">Snap</div><div class="btn">Undo</div><div class="btn">Settings</div></div>
+<div class="tabs"><div class="tab">Part 1</div><div class="tab sel">CAM</div><div class="tab">+</div></div>
+</body></html>

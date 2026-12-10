@@ -7,6 +7,8 @@ import {
   CAM_CYLINDER_SIM_JOB_KIND,
   CAM_DRILLING_JOB_KIND,
   CAM_FINISHING_JOB_KIND,
+  CAM_LASER_GEN_JOB_KIND,
+  CAM_LASER_SIM_JOB_KIND,
   CAM_ROUGHING_JOB_KIND,
   CAM_SIMULATE_JOB_KIND,
   runCam25dComputeJob,
@@ -16,6 +18,8 @@ import {
   runCamCylinderSimComputeJob,
   runCamDrillingComputeJob,
   runCamFinishingComputeJob,
+  runCamLaserGenComputeJob,
+  runCamLaserSimComputeJob,
   runCamRoughingComputeJob,
   runCamSimulateComputeJob,
 } from './camEngineJob';
@@ -32,4 +36,6 @@ bindComputeWorkerHost(workerSelf, {
   [CAM_3D_RELIEF_JOB_KIND]: runCam3dReliefComputeJob,
   [CAM_4AXIS_JOB_KIND]: runCam4AxisComputeJob,
   [CAM_CYLINDER_SIM_JOB_KIND]: runCamCylinderSimComputeJob,
+  [CAM_LASER_GEN_JOB_KIND]: runCamLaserGenComputeJob,
+  [CAM_LASER_SIM_JOB_KIND]: runCamLaserSimComputeJob,
 });

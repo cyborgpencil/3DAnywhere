@@ -143,7 +143,12 @@ function checkLineTokens(
       message: 'G28.1 is forbidden on Carvera/GRBL posts.',
     });
   }
-  if ((opts.dialect === 'carvera-air' || opts.dialect === 'grbl') && CANNED_CYCLE_RE.test(code)) {
+  const isGrblLike =
+    opts.dialect === 'grbl' ||
+    opts.dialect === 'xtool-d1-pro' ||
+    opts.dialect === 'xtool-d1-pro-ext' ||
+    opts.dialect === 'diode-laser-grbl';
+  if ((opts.dialect === 'carvera-air' || isGrblLike) && CANNED_CYCLE_RE.test(code)) {
     issues.push({
       line: lineNum,
       severity: 'error',
@@ -151,20 +156,20 @@ function checkLineTokens(
       message: `Canned cycle is not supported on ${opts.dialect}; expand to G0/G1 moves.`,
     });
   }
-  if (opts.dialect === 'grbl' && /\bM0*6\b/.test(code)) {
+  if (isGrblLike && /\bM0*6\b/.test(code)) {
     issues.push({
       line: lineNum,
       severity: 'error',
       code: 'UNSUPPORTED_M6',
-      message: 'M6 tool change is not supported on GRBL 1.1.',
+      message: `M6 tool change is not supported on ${opts.dialect}.`,
     });
   }
-  if (opts.dialect === 'grbl' && /\bA-?(?:\d+\.?\d*|\.\d+)/.test(code)) {
+  if (isGrblLike && /\bA-?(?:\d+\.?\d*|\.\d+)/.test(code)) {
     issues.push({
       line: lineNum,
       severity: 'error',
       code: 'A_AXIS_UNSUPPORTED',
-      message: 'A-axis rotary moves are not supported on GRBL 1.1 (error:20).',
+      message: `A-axis rotary moves are not supported on ${opts.dialect}.`,
     });
   }
   for (const rpm of parseWordNumbers(code, 'S')) {
@@ -248,7 +253,12 @@ function checkTravelLimits(
 /** Dry-run G-code safety linter checking mm-only, forbidden G28.1, canned cycles, feeds, RPM, and NaN. */
 export function lintCamGcode(gcode: string, options: GcodeLintOptions): GcodeLintResult {
   const issues: GcodeLintIssue[] = [];
-  const maxRpm = options.maxSpindleRpm ?? (options.dialect === 'carvera-air' ? 13_000 : 30_000);
+  const isLaser =
+    options.dialect === 'xtool-d1-pro' ||
+    options.dialect === 'xtool-d1-pro-ext' ||
+    options.dialect === 'diode-laser-grbl';
+  const maxRpm =
+    options.maxSpindleRpm ?? (options.dialect === 'carvera-air' ? 13_000 : isLaser ? 1000 : 30_000);
   const state: LintState = {
     hasG21: false,
     modalFeed: null,

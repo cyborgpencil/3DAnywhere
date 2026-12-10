@@ -1,7 +1,15 @@
 import type { CamMaterialRecord, CamOperation, CamStockSetup, CamTool } from '@3da/core';
 import { ImportSafetyError } from '../safety/caps';
 
-const POST_SET = new Set(['carvera-air', 'grbl', 'smoothie', 'linuxcnc']);
+const POST_SET = new Set([
+  'carvera-air',
+  'grbl',
+  'smoothie',
+  'linuxcnc',
+  'xtool-d1-pro',
+  'xtool-d1-pro-ext',
+  'diode-laser-grbl',
+]);
 const TOOL_KINDS = new Set([
   'flat',
   'ball',
@@ -50,6 +58,8 @@ const OP_KINDS = new Set([
   'rotary-indexed',
   'rotary-wrap',
   'probe-macro',
+  'laser-vector',
+  'laser-image',
   'custom-gcode',
 ]);
 const MATERIAL_CATS = new Set(['wood', 'plastic', 'aluminum', 'steel']);

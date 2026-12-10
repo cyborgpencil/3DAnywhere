@@ -13,11 +13,8 @@ import type { AppRuntime } from '../runtime';
 import type {
   Cam25dDraft,
   Cam4AxisDraft,
-  CamRotaryToolpathResult,
   CamToolpathResult,
-  CylinderSimulationResult,
   DrillingDraft,
-  DrillingToolpathResult,
   FinishingDraft,
   RoughingDraft,
   StockSimulationResult,
@@ -33,12 +30,14 @@ import {
 } from './camJobRunners';
 import {
   buildCamRailActions,
+  useCamDrafts,
   useCamOpManagementHandlers,
   useCamRunHandlers,
   useCamSaveHandlers,
 } from './camSessionHelpers';
 import { runStockSimJob } from './camV2Runners';
 import { default4AxisDraft, useCamV3Handlers } from './camV3Runners';
+import { defaultLaserDraft, pickLaserChromeHandlers, useCamLaserHandlers } from './camLaserRunners';
 import { buildCamMachineVisual } from './camVisualHelpers';
 
 export type CamSessionDeps = {
@@ -136,68 +135,6 @@ function useCamSimState(deps: {
   };
 }
 
-function useCamDrafts() {
-  const [active, setActive] = useState(false);
-  const [feature, setFeature] = useState<CamFeatureModule | null>(null);
-  const [panel, setPanel] = useState<CamPanelKind>('none');
-  const [setupDraft, setSetupDraft] = useState<CamStockSetup | null>(null);
-  const [finishingDraft, setFinishingDraft] = useState<FinishingDraft | null>(null);
-  const [roughingDraft, setRoughingDraft] = useState<RoughingDraft | null>(null);
-  const [drillingDraft, setDrillingDraft] = useState<DrillingDraft | null>(null);
-  const [draft25d, setDraft25d] = useState<Cam25dDraft | null>(null);
-  const [draft4Axis, setDraft4Axis] = useState<Cam4AxisDraft | null>(null);
-  const [opResults, setOpResults] = useState<Readonly<Record<string, CamToolpathResult>>>({});
-  const [activeToolId, setActiveToolId] = useState('tool-ball-3');
-  const [busy, setBusy] = useState(false);
-  const [progressText, setProgressText] = useState<string | null>(null);
-  const [result, setResult] = useState<CamToolpathResult | null>(null);
-  const [rotaryResult, setRotaryResult] = useState<CamRotaryToolpathResult | null>(null);
-  const [cylSimResult, setCylSimResult] = useState<CylinderSimulationResult | null>(null);
-  const [drillResult, setDrillResult] = useState<DrillingToolpathResult | null>(null);
-  const [simResult, setSimResult] = useState<StockSimulationResult | null>(null);
-  const [ncText, setNcText] = useState<string | null>(null);
-  return {
-    active,
-    setActive,
-    feature,
-    setFeature,
-    panel,
-    setPanel,
-    setupDraft,
-    setSetupDraft,
-    finishingDraft,
-    setFinishingDraft,
-    roughingDraft,
-    setRoughingDraft,
-    drillingDraft,
-    setDrillingDraft,
-    draft25d,
-    setDraft25d,
-    draft4Axis,
-    setDraft4Axis,
-    opResults,
-    setOpResults,
-    activeToolId,
-    setActiveToolId,
-    busy,
-    setBusy,
-    progressText,
-    setProgressText,
-    result,
-    setResult,
-    rotaryResult,
-    setRotaryResult,
-    cylSimResult,
-    setCylSimResult,
-    drillResult,
-    setDrillResult,
-    simResult,
-    setSimResult,
-    ncText,
-    setNcText,
-  };
-}
-
 function useCamState(deps: CamSessionDeps) {
   const d = useCamDrafts();
   const opsDeps = { ...deps, ...d };
@@ -205,6 +142,15 @@ function useCamState(deps: CamSessionDeps) {
   const opMgmt = useCamOpManagementHandlers(opsDeps, saves.ensureLoaded, saves.openPanel);
   const runs = useCamRunHandlers(opsDeps, saves.ensureLoaded);
   const v3 = useCamV3Handlers(opsDeps, saves.ensureLoaded);
+  const laser = useCamLaserHandlers({
+    runtime: deps.runtime,
+    meshes: deps.meshes,
+    ensureLoaded: saves.ensureLoaded,
+    setBusy: d.setBusy,
+    setResult: d.setResult,
+    setNcText: d.setNcText,
+    showToast: deps.showToast,
+  });
   const sim = useCamSimState({
     active: d.active,
     panel: d.panel,
@@ -218,7 +164,17 @@ function useCamState(deps: CamSessionDeps) {
     setBusy: d.setBusy,
     setSimResult: d.setSimResult,
   });
-  return { doc: deps.doc, meshes: deps.meshes, ...d, ...saves, ...opMgmt, ...runs, ...v3, ...sim };
+  return {
+    doc: deps.doc,
+    meshes: deps.meshes,
+    ...d,
+    ...saves,
+    ...opMgmt,
+    ...runs,
+    ...v3,
+    ...laser,
+    ...sim,
+  };
 }
 
 function renderCamChrome(
@@ -254,6 +210,7 @@ function buildCamChromeHandlers(s: ReturnType<typeof useCamState>) {
     onRunCylinderSim: () => {
       void s.onRunCylinderSim();
     },
+    ...pickLaserChromeHandlers(s),
     onEmitProbeNc: (nc: string, k: CamProbeMacroKind) => {
       s.onEmitProbeNc(nc, k);
     },
@@ -329,6 +286,10 @@ function buildCamChromeProps(s: ReturnType<typeof useCamState>, stockPreview: Ca
     drillingDraft: s.drillingDraft,
     draft25d: s.draft25d,
     draft4Axis: s.draft4Axis,
+    laserDraft: s.laserDraft,
+    laserResult: s.laserResult,
+    laserSimResult: s.laserSimResult,
+    lastLaserExportLabel: s.lastExportLabel,
     detectedHoles: holes,
     busy: s.busy,
     progressText: s.progressText,
@@ -378,6 +339,7 @@ function useCamLifecycle(runtime: AppRuntime, s: ReturnType<typeof useCamState>)
     setDrillingDraft,
     setDraft25d,
     setDraft4Axis,
+    setLaserDraft,
     setBusy,
     setSimPlaying,
     ensureLoaded,
@@ -392,12 +354,14 @@ function useCamLifecycle(runtime: AppRuntime, s: ReturnType<typeof useCamState>)
     setDrillingDraft((cur) => cur ?? defaultDrillingDraft(mod));
     setDraft25d((cur) => cur ?? default25dDraft(mod));
     setDraft4Axis((cur) => cur ?? default4AxisDraft(mod, camData.setup));
+    setLaserDraft((cur) => cur ?? defaultLaserDraft(camData.setup));
   }, [
     ensureLoaded,
     runtime.store,
     setActive,
     setDraft25d,
     setDraft4Axis,
+    setLaserDraft,
     setDrillingDraft,
     setFinishingDraft,
     setRoughingDraft,

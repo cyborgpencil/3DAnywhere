@@ -11,6 +11,7 @@ import type {
   Cam25dDraft,
   Cam4AxisDraft,
   CamDrillHole,
+  CamLaserDraft,
   CamMeshIntakeAnalysis,
   CamRotaryToolpathResult,
   CamToolpathResult,
@@ -18,6 +19,8 @@ import type {
   DrillingDraft,
   DrillingToolpathResult,
   FinishingDraft,
+  LaserSimulationResult,
+  LaserToolpathOutput,
   RoughingDraft,
   StockSimulationResult,
 } from './camFeature';
@@ -32,6 +35,7 @@ export type CamPanelKind =
   | 'finishing'
   | 'drilling'
   | 'rotary'
+  | 'laser'
   | 'simulate'
   | 'ops'
   | 'post';
@@ -53,6 +57,10 @@ export type CamPanelsChromeProps = {
   readonly drillingDraft: DrillingDraft | null;
   readonly draft25d: Cam25dDraft | null;
   readonly draft4Axis?: Cam4AxisDraft | null | undefined;
+  readonly laserDraft?: CamLaserDraft | null | undefined;
+  readonly laserResult?: LaserToolpathOutput | null | undefined;
+  readonly laserSimResult?: LaserSimulationResult | null | undefined;
+  readonly lastLaserExportLabel?: string | null | undefined;
   readonly detectedHoles: readonly CamDrillHole[];
   readonly busy: boolean;
   readonly progressText: string | null;
@@ -74,6 +82,11 @@ export type CamPanelsChromeProps = {
   readonly onChange4Axis?: ((patch: Partial<Cam4AxisDraft>) => void) | undefined;
   readonly onGenerate4Axis?: (() => void) | undefined;
   readonly onRunCylinderSim?: (() => void) | undefined;
+  readonly onChangeLaser?: ((patch: Partial<CamLaserDraft>) => void) | undefined;
+  readonly onGenerateLaser?: (() => void) | undefined;
+  readonly onSimulateLaser?: ((progress01?: number) => void) | undefined;
+  readonly onDownloadTmpGcode?: (() => void) | undefined;
+  readonly onDownloadFrameGcode?: (() => void) | undefined;
   readonly onChangeFinishing: (patch: Partial<FinishingDraft>) => void;
   readonly onGenerateFinishing: () => void;
   readonly onChangeRoughing: (patch: Partial<RoughingDraft>) => void;
@@ -155,6 +168,32 @@ function renderRotaryAndPostPanels(
   mod: CamFeatureModule,
   p: CamPanelsChromeProps,
 ): ReactElement | null {
+  if (
+    p.panel === 'laser' &&
+    p.laserDraft &&
+    p.onChangeLaser &&
+    p.onGenerateLaser &&
+    p.onSimulateLaser &&
+    p.onDownloadTmpGcode &&
+    p.onDownloadFrameGcode
+  ) {
+    const { CamLaserPanel } = mod;
+    return (
+      <CamLaserPanel
+        draft={p.laserDraft}
+        busy={p.busy}
+        result={p.laserResult ?? null}
+        simResult={p.laserSimResult ?? null}
+        lastExportLabel={p.lastLaserExportLabel ?? null}
+        onChange={p.onChangeLaser}
+        onGenerate={p.onGenerateLaser}
+        onSimulate={p.onSimulateLaser}
+        onDownloadTmpGcode={p.onDownloadTmpGcode}
+        onDownloadFrameGcode={p.onDownloadFrameGcode}
+        onClose={p.onClosePanel}
+      />
+    );
+  }
   if (
     p.panel === 'rotary' &&
     p.draft4Axis &&

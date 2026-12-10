@@ -1,0 +1,68 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+:root{--bg:#1b1e21;--panel:#262a2e;--panel2:#2f3439;--line:#3a4046;--txt:#d9dde1;--dim:#8b939b;--tq:#2ec4c6;--or:#ff8a3d;--red:#ff5d5d}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1280px;height:720px;background:var(--bg);font-family:Inter,Roboto,"Segoe UI",sans-serif;color:var(--txt);overflow:hidden;position:relative}
+.canvas{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,#262b30 0%,#1b1e21 70%)}
+.rail{position:absolute;top:14px;bottom:58px;width:68px;background:var(--panel);border:1px solid var(--line);border-radius:18px;display:flex;flex-direction:column;align-items:center;padding:8px 0;gap:4px}
+.rail.l{left:10px}.rail.r{right:10px}
+.mdd{width:58px;height:28px;border-radius:9px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 5px 0 7px;font-size:11px;font-weight:700}
+.btn{width:56px;height:52px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9px;color:var(--dim)}
+.btn.on{background:#2ec4c622;color:var(--tq);outline:1.5px solid var(--tq)}
+.spacer{flex:1}
+.badge{position:absolute;top:16px;left:50%;transform:translateX(-50%);font-size:12px;background:#262a2ef0;border:1px solid var(--line);padding:6px 14px;border-radius:12px}
+.badge b{color:var(--or)}
+.dialog{position:absolute;left:84px;top:48px;width:340px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:0 8px 24px #0009}
+.dialog h3{font-size:14px;display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.tabs-sm{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-bottom:8px;background:var(--bg);padding:3px;border-radius:9px}
+.tabs-sm div{padding:6px;text-align:center;font-size:11px;border-radius:7px;color:var(--dim);font-weight:600}
+.tabs-sm .sel{background:var(--panel2);color:var(--tq);border:1px solid #2ec4c655}
+.safety{background:#ff8a3d14;border:1px solid #ff8a3d66;border-radius:10px;padding:8px;font-size:11px;margin-bottom:8px;line-height:1.45}
+.safety b{color:#ffd166;display:block;margin-bottom:4px}
+.stopbar{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+.hold{background:#ff8a3d22;border:1px solid var(--or);color:#ffd166;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:700}
+.stop{background:#ff5d5d28;border:1px solid var(--red);color:#ffb3b3;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:700}
+.box{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:8px;font-size:11px}
+.box b{color:var(--txt);display:block;margin-bottom:4px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px}
+.inp{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 8px;color:var(--txt);font-size:11px}
+.bmini{padding:6px 10px;border-radius:7px;background:var(--panel2);border:1px solid var(--line);font-size:11px;font-weight:600}
+.bmini.pri{background:var(--tq);color:#0d1f20;border:none}
+.bmini.dis{opacity:.45}
+.warn{font-size:10.5px;color:#ffd166;margin-top:4px}
+.tabs{position:absolute;left:10px;right:10px;bottom:8px;height:40px;background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;align-items:center;padding:0 6px;gap:4px}
+.tab{height:30px;padding:0 14px;border-radius:9px;font-size:12px;display:flex;align-items:center;color:var(--dim)}
+.tab.sel{background:var(--panel2);color:var(--txt);box-shadow:inset 0 -2px 0 var(--tq)}
+</style></head><body>
+<div class="canvas"></div>
+<div class="badge">Laser Connect · <b>Direct Send Gated OFF (camDirectSend: false)</b> · TF tmp.gcode ready</div>
+<div class="dialog">
+  <h3>xTool D1 Pro Connect &amp; Safety</h3>
+  <div class="tabs-sm"><div>Generate</div><div>Simulate</div><div class="sel">Connect</div></div>
+  <div class="safety">
+    <b>Laser Safety Confirmation Required (No remote auto-start)</b>
+    [x] Operator at machine · [x] Enclosure closed<br>
+    [x] Exhaust fan running · [x] 450 nm goggles on
+  </div>
+  <div class="stopbar">
+    <div class="hold">Feed Hold (!)</div>
+    <div class="stop">Emergency Stop (M22 S2)</div>
+  </div>
+  <div class="box">
+    <b>Status: ok:IDLE · Press physical machine button after upload/card insert</b>
+    <div class="warn">Offline TF Card Fallback (Verified): export <code>tmp.gcode</code> cleanly (overwrite stale card file).</div>
+    <div class="row" style="margin-top:6px"><div class="bmini pri" style="flex:1;text-align:center">Download tmp.gcode</div><div class="bmini">Frame .gcode</div></div>
+  </div>
+  <div class="box">
+    <b>Wi-Fi HTTP :8080 + Status WS :8081 (Upload &amp; Frame only)</b>
+    <div class="row"><div class="inp">xtool-d1-pro.local</div><div class="bmini dis">Upload :8080</div><div class="bmini dis">Frame</div></div>
+    <div class="warn">Direct browser upload disabled until verified on hardware (?flag-camDirectSend=1).</div>
+  </div>
+  <div class="box" style="margin-bottom:0">
+    <b>USB Serial (CH340 1A86:7523 · 230400 baud DTR)</b>
+    <div class="row"><span>Web Serial</span><div class="bmini dis">Stream USB (Gated)</div></div>
+  </div>
+</div>
+<div class="rail l"><div class="mdd">CAM</div><div class="btn">Setup</div><div class="btn">Tools</div><div class="btn">2.5D</div><div class="btn">Rough</div><div class="btn">Finish</div><div class="btn">Drill</div><div class="btn">4-Axis</div><div class="btn on">Laser</div><div class="btn">Sim</div><div class="btn">Post</div><div class="spacer"></div><div class="btn">Features</div></div>
+<div class="rail r"><div class="btn">Select</div><div class="btn">Move</div><div class="btn">Measure</div><div class="btn">Snap</div><div class="btn">Undo</div><div class="btn">Settings</div></div>
+<div class="tabs"><div class="tab">Part 1</div><div class="tab sel">CAM</div><div class="tab">+</div></div>
+</body></html>

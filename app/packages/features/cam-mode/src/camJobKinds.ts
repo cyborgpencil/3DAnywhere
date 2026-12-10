@@ -8,3 +8,5 @@ export const CAM_25D_JOB_KIND = 'cam:25d';
 export const CAM_3D_RELIEF_JOB_KIND = 'cam:3d-relief';
 export const CAM_4AXIS_JOB_KIND = 'cam:4axis';
 export const CAM_CYLINDER_SIM_JOB_KIND = 'cam:cylinder-sim';
+export const CAM_LASER_GEN_JOB_KIND = 'cam:laser-gen';
+export const CAM_LASER_SIM_JOB_KIND = 'cam:laser-sim';

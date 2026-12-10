@@ -11,6 +11,7 @@ export type FeatureFlagKey =
   | 'camV2'
   | 'camV3'
   | 'cam4Axis'
+  | 'camLaser'
   | 'camDirectSend'
   | 'svgMode'
   | 'scanMode'
@@ -31,6 +32,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   camV2: true,
   camV3: true,
   cam4Axis: true,
+  camLaser: true,
   camDirectSend: false,
   svgMode: true,
   scanMode: true,

@@ -13,6 +13,11 @@ export const CARVERA_AIR_MAX_RPM = 13_000;
 export const CAM_POST_DIALECTS = {
   'carvera-air': 'carvera-air@1',
   grbl: 'grbl@1.1',
+  smoothie: 'smoothie@1',
+  linuxcnc: 'linuxcnc@2',
+  'xtool-d1-pro': 'xtool-d1-pro@1',
+  'xtool-d1-pro-ext': 'xtool-d1-pro-ext@1',
+  'diode-laser-grbl': 'diode-laser-grbl@1.1',
 } as const;
 
 export type CamPostDialectVersion = (typeof CAM_POST_DIALECTS)[keyof typeof CAM_POST_DIALECTS];

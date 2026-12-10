@@ -69,6 +69,8 @@ export {
   CAM_CYLINDER_SIM_JOB_KIND,
   CAM_DRILLING_JOB_KIND,
   CAM_FINISHING_JOB_KIND,
+  CAM_LASER_GEN_JOB_KIND,
+  CAM_LASER_SIM_JOB_KIND,
   CAM_ROUGHING_JOB_KIND,
   CAM_SIMULATE_JOB_KIND,
   runCam25dComputeJob,
@@ -78,8 +80,11 @@ export {
   runCamCylinderSimComputeJob,
   runCamDrillingComputeJob,
   runCamFinishingComputeJob,
+  runCamLaserGenComputeJob,
+  runCamLaserSimComputeJob,
   runCamRoughingComputeJob,
   runCamSimulateComputeJob,
+  type LaserGenerateJobInput,
 } from './camEngineJob';
 export {
   CARVERA_AIR_COLLETS,
@@ -251,3 +256,48 @@ export {
 } from './camSerialTransport';
 export { Cam4AxisPanel, type Cam4AxisDraft } from './Cam4AxisPanel';
 export { CamProbeSendPanel } from './CamProbeSendPanel';
+export {
+  XTOOL_D1_PRO_MAX_S,
+  XTOOL_D1_PRO_MAX_X_MM_MIN,
+  XTOOL_D1_PRO_Y_ACCEL_MM_S2,
+  generateLaserFrameGcode,
+  generateLaserGcode,
+  generateLaserVectorToolpath,
+  scaleLaserPowerS,
+  type LaserImageInput,
+  type LaserImageMode,
+  type LaserPowerMode,
+  type LaserToolpathOutput,
+  type LaserVectorInput,
+  type LaserVectorMode,
+} from './camLaserEngine';
+export { generateLaserImageToolpath } from './camLaserRaster';
+export {
+  parseLaserGcodeMoves,
+  simulateLaserGcode,
+  type LaserSimWarning,
+  type LaserSimulationResult,
+} from './camLaserSim';
+export {
+  XTOOL_D1_BAUD_RATE,
+  XTOOL_D1_HTTP_PORT,
+  XTOOL_D1_USB_PRODUCT_ID,
+  XTOOL_D1_USB_VENDOR_ID,
+  XTOOL_D1_WS_PORT,
+  buildXtoolWifiActionUrl,
+  buildXtoolWifiUploadSpec,
+  defaultLaserSafetyChecklist,
+  isLaserDirectSendAllowed,
+  normalizeXtoolHost,
+  parseXtoolStatusMessage,
+  sendLaserEmergencyCommand,
+  streamLaserGcodeOverSerial,
+  uploadToXtoolWifi,
+  validateLaserSafetyChecklist,
+  type LaserSafetyChecklist,
+  type LaserSendResult,
+  type XtoolMachineState,
+  type XtoolStatusSnapshot,
+} from './camLaserConnect';
+export { CamLaserConnectPanel, type CamLaserConnectPanelProps } from './CamLaserConnectPanel';
+export { CamLaserPanel, type CamLaserDraft, type CamLaserPanelTab } from './CamLaserPanel';

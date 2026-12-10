@@ -314,7 +314,60 @@
   font-size: 10px;
   cursor: pointer;
 }
+.cam-laser-burn-canvas {
+  width: 100%;
+  height: 120px;
+  border-radius: 8px;
+  border: 1px solid var(--line, #30363d);
+  background: #cfa97a;
+  margin-top: 6px;
+  display: block;
+}
+.cam-laser-safety {
+  margin-top: 6px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 138, 61, 0.6);
+  background: rgba(255, 138, 61, 0.12);
+  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cam-laser-safety-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.cam-laser-stopbar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+.cam-laser-hold-btn {
+  background: rgba(255, 138, 61, 0.18);
+  border: 1px solid #ff8a3d;
+  color: #ffd166;
+}
+.cam-laser-stop-btn {
+  background: rgba(255, 93, 93, 0.22);
+  border: 1px solid #ff5d5d;
+  color: #ffb3b3;
+}
+.cam-laser-box {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line, #30363d);
+  background: var(--bg-1, #15181b);
+  font-size: 11px;
+}
 @media (max-width: 999px), (pointer: coarse) {
+  .cam-laser-safety-row {
+    min-height: 44px;
+  }
   .cam-card,
   .cam-card--v1 {
     left: 8px;

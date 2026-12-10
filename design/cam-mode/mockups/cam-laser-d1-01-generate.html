@@ -1,0 +1,76 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+:root{--bg:#1b1e21;--panel:#262a2e;--panel2:#2f3439;--line:#3a4046;--txt:#d9dde1;--dim:#8b939b;--tq:#2ec4c6;--or:#ff8a3d;--geo:#e9ecef}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1280px;height:720px;background:var(--bg);font-family:Inter,Roboto,"Segoe UI",sans-serif;color:var(--txt);overflow:hidden;position:relative}
+.canvas{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,#262b30 0%,#1b1e21 70%)}
+.rail{position:absolute;top:14px;bottom:58px;width:68px;background:var(--panel);border:1px solid var(--line);border-radius:18px;display:flex;flex-direction:column;align-items:center;padding:8px 0;gap:4px;box-shadow:0 6px 18px #0007}
+.rail.l{left:10px}.rail.r{right:10px}
+.mdd{width:58px;height:28px;border-radius:9px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 5px 0 7px;font-size:11px;font-weight:700;color:var(--txt);margin-bottom:4px}
+.btn{width:56px;height:52px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:9px;color:var(--dim)}
+.btn svg{width:20px;height:20px;stroke:var(--txt);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.btn.on{background:#2ec4c622;color:var(--tq);outline:1.5px solid var(--tq)}
+.btn.on svg{stroke:var(--tq)}
+.spacer{flex:1}
+.badge{position:absolute;top:16px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--txt);background:#262a2ef0;border:1px solid var(--line);padding:6px 14px;border-radius:12px;white-space:nowrap}
+.badge b{color:var(--tq)}
+.dialog{position:absolute;left:84px;top:64px;width:280px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:0 8px 24px #0009}
+.dialog h3{font-size:14px;display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.dialog h3 span{width:8px;height:8px;border-radius:4px;background:var(--or)}
+.tabs-sm{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-bottom:10px;background:var(--bg);padding:3px;border-radius:9px}
+.tabs-sm div{padding:6px;text-align:center;font-size:11px;border-radius:7px;color:var(--dim);font-weight:600}
+.tabs-sm .sel{background:var(--panel2);color:var(--tq);border:1px solid #2ec4c655}
+.row{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--dim);margin:6px 0}
+.field{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:5px 8px;color:var(--txt);font-size:12px;min-width:118px;text-align:right}
+.seg{display:flex;background:var(--bg);border-radius:8px;padding:2px;gap:2px}
+.seg div{padding:4px 7px;font-size:10.5px;border-radius:6px;color:var(--dim)}
+.seg .sel{background:var(--panel2);color:var(--tq);font-weight:600}
+.stat{margin-top:8px;padding:7px 9px;background:var(--bg);border:1px solid var(--line);border-radius:8px;font-size:11px;color:var(--txt);line-height:1.4}
+.dbtns{display:flex;gap:8px;margin-top:10px}
+.dbtns div{flex:1;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
+.ok{background:var(--tq);color:#0d1f20}.no{background:var(--panel2);color:var(--txt)}
+.tabs{position:absolute;left:10px;right:10px;bottom:8px;height:40px;background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;align-items:center;padding:0 6px;gap:4px}
+.tab{height:30px;padding:0 14px;border-radius:9px;font-size:12px;display:flex;align-items:center;gap:6px;color:var(--dim)}
+.tab.sel{background:var(--panel2);color:var(--txt);box-shadow:inset 0 -2px 0 var(--tq)}
+.bed{position:absolute;left:450px;top:150px;width:540px;height:430px;border:1px solid #3a4046;border-radius:10px;background:linear-gradient(135deg,#21262b,#1a1d20);box-shadow:0 16px 40px #0009}
+</style></head><body>
+<div class="canvas"></div>
+<div class="bed">
+  <svg width="540" height="430" viewBox="0 0 540 430">
+    <text x="16" y="24" fill="#8b939b" font-size="11">xTool D1 Pro 20W · 430 × 390 mm bed (M4 dynamic power)</text>
+    <rect x="60" y="60" width="420" height="310" fill="none" stroke="#3a4046" stroke-dasharray="5 4"/>
+    <rect x="130" y="105" width="260" height="190" rx="8" fill="#ff8a3d14" stroke="#ff8a3d" stroke-width="2.2"/>
+    <circle cx="195" cy="175" r="24" fill="none" stroke="#2ec4c6" stroke-width="2"/>
+    <circle cx="325" cy="175" r="24" fill="none" stroke="#2ec4c6" stroke-width="2"/>
+    <line x1="145" y1="230" x2="375" y2="230" stroke="#ff8a3d" stroke-width="1.4" stroke-dasharray="4 3"/>
+    <line x1="145" y1="242" x2="375" y2="242" stroke="#ff8a3d" stroke-width="1.4" stroke-dasharray="4 3"/>
+    <line x1="145" y1="254" x2="375" y2="254" stroke="#ff8a3d" stroke-width="1.4" stroke-dasharray="4 3"/>
+    <text x="132" y="316" fill="#2ec4c6" font-size="11">Holes burned first (kerf inset -0.08 mm), outer profile kerf toward waste</text>
+  </svg>
+</div>
+<div class="badge">CAM Mode · <b>xTool D1 Pro 20W</b> · Vector &amp; Image Laser</div>
+<div class="dialog">
+  <h3><span></span>Laser Job — xTool D1 Pro</h3>
+  <div class="tabs-sm"><div class="sel">Generate</div><div>Simulate</div><div>Connect</div></div>
+  <div class="row"><span>Machine</span><div class="field">xTool D1 Pro (430×390)</div></div>
+  <div class="row"><span>Job kind</span><div class="seg"><div class="sel">Vector</div><div>Image</div></div></div>
+  <div class="row"><span>Vector mode</span><div class="seg"><div class="sel">Line</div><div>Fill</div><div>Offset</div></div></div>
+  <div class="row"><span>Power mode</span><div class="seg"><div class="sel">M4 Dynamic</div><div>M3 Const</div></div></div>
+  <div class="row"><span>Power % / Max S</span><div class="field">85% (S850)</div></div>
+  <div class="row"><span>Speed (mm/min)</span><div class="field">1200</div></div>
+  <div class="row"><span>Passes / Z step</span><div class="field">2 passes · -1.5 mm</div></div>
+  <div class="row"><span>Kerf offset</span><div class="field">0.15 mm (to waste)</div></div>
+  <div class="stat">Generated: 148 moves · 612 mm · ~0.8 min · Holes before outline · PASS linter</div>
+  <div class="dbtns"><div class="no">Close</div><div class="ok">Generate Laser</div></div>
+</div>
+<div class="rail l">
+  <div class="mdd">CAM <i></i></div>
+  <div class="btn">Setup</div><div class="btn">Tools</div><div class="btn">2.5D</div><div class="btn">Rough</div><div class="btn">Finish</div><div class="btn">Drill</div><div class="btn">4-Axis</div>
+  <div class="btn on">Laser</div>
+  <div class="btn">Sim</div><div class="btn">Post</div>
+  <div class="spacer"></div><div class="btn">Features</div>
+</div>
+<div class="rail r">
+  <div class="btn">Select</div><div class="btn">Move</div><div class="btn">Measure</div><div class="btn">Snap</div><div class="btn">Undo</div><div class="btn">Settings</div>
+</div>
+<div class="tabs"><div class="tab">Part 1</div><div class="tab sel"><span class="d"></span>CAM</div><div class="tab">+</div></div>
+</body></html>

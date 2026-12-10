@@ -75,6 +75,11 @@ import {
   runCamV303ProbeSendScenario,
 } from './scenarios/camV3.ts';
 import {
+  runCamLaserD101GenerateScenario,
+  runCamLaserD102SimulateScenario,
+  runCamLaserD103ConnectScenario,
+} from './scenarios/camLaserD1.ts';
+import {
   runMoveGizmo01DragAxisSnapScenario,
   runMoveGizmo02PlaneNumericScenario,
   runSpb06MoveWidgetScenario,
@@ -550,6 +555,27 @@ export const FRAME_SCENARIOS: readonly FrameScenarioEntry[] = [
     htmlRelPath: 'cam-mode/mockups/cam-v3-03-probe-send.html',
     is3d: true,
     run: runCamV303ProbeSendScenario,
+  },
+  {
+    id: 'cam-laser-d1-01-generate',
+    aliases: ['cam-laser-d1-01', 'cam-mode/mockups/cam-laser-d1-01-generate.html'],
+    htmlRelPath: 'cam-mode/mockups/cam-laser-d1-01-generate.html',
+    is3d: true,
+    run: runCamLaserD101GenerateScenario,
+  },
+  {
+    id: 'cam-laser-d1-02-simulate',
+    aliases: ['cam-laser-d1-02', 'cam-mode/mockups/cam-laser-d1-02-simulate.html'],
+    htmlRelPath: 'cam-mode/mockups/cam-laser-d1-02-simulate.html',
+    is3d: true,
+    run: runCamLaserD102SimulateScenario,
+  },
+  {
+    id: 'cam-laser-d1-03-connect',
+    aliases: ['cam-laser-d1-03', 'cam-mode/mockups/cam-laser-d1-03-connect.html'],
+    htmlRelPath: 'cam-mode/mockups/cam-laser-d1-03-connect.html',
+    is3d: true,
+    run: runCamLaserD103ConnectScenario,
   },
 ];
 

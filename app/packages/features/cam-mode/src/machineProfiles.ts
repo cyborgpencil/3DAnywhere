@@ -69,6 +69,45 @@ export const CAM_MACHINE_PROFILES: Readonly<Record<CamPostFlavor, CamMachineProf
     supportsM6: true,
     supportsProbingMacros: false,
   },
+  'xtool-d1-pro': {
+    id: 'xtool-d1-pro',
+    name: 'xTool D1 Pro 20W (430x390)',
+    workAreaMm: { x: 430, y: 390, z: 6 },
+    gantryClearanceMm: 50,
+    minRpm: 0,
+    maxRpm: 1000,
+    maxFeedMmMin: 18_000,
+    toolChangeStyle: 'm0-pause',
+    defaultSafeZMm: 0,
+    supportsM6: false,
+    supportsProbingMacros: false,
+  },
+  'xtool-d1-pro-ext': {
+    id: 'xtool-d1-pro-ext',
+    name: 'xTool D1 Pro + Ext (430x930)',
+    workAreaMm: { x: 430, y: 930, z: 6 },
+    gantryClearanceMm: 50,
+    minRpm: 0,
+    maxRpm: 1000,
+    maxFeedMmMin: 18_000,
+    toolChangeStyle: 'm0-pause',
+    defaultSafeZMm: 0,
+    supportsM6: false,
+    supportsProbingMacros: false,
+  },
+  'diode-laser-grbl': {
+    id: 'diode-laser-grbl',
+    name: 'Diode Laser GRBL (400x400)',
+    workAreaMm: { x: 400, y: 400, z: 6 },
+    gantryClearanceMm: 50,
+    minRpm: 0,
+    maxRpm: 1000,
+    maxFeedMmMin: 12_000,
+    toolChangeStyle: 'm0-pause',
+    defaultSafeZMm: 0,
+    supportsM6: false,
+    supportsProbingMacros: false,
+  },
 };
 
 export const CAM_MACHINE_PROFILE_LIST: readonly CamMachineProfile[] = [
@@ -76,6 +115,9 @@ export const CAM_MACHINE_PROFILE_LIST: readonly CamMachineProfile[] = [
   CAM_MACHINE_PROFILES.grbl,
   CAM_MACHINE_PROFILES.smoothie,
   CAM_MACHINE_PROFILES.linuxcnc,
+  CAM_MACHINE_PROFILES['xtool-d1-pro'],
+  CAM_MACHINE_PROFILES['xtool-d1-pro-ext'],
+  CAM_MACHINE_PROFILES['diode-laser-grbl'],
 ];
 
 /** Returns machine profile metadata for the given post flavor. */

@@ -1,0 +1,39 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+:root{--bg:#1b1e21;--panel:#262a2e;--panel2:#2f3439;--line:#3a4046;--txt:#d9dde1;--dim:#8b939b;--tq:#2ec4c6;--or:#ff8a3d;--red:#ff5d5d}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:752px;height:835px;overflow:hidden;position:relative;background:radial-gradient(ellipse at 50% 40%, #2a3036 0%, #17191c 100%);font-family:Inter,Roboto,"Segoe UI",sans-serif;color:var(--txt);user-select:none}
+.crease{position:absolute;left:376px;top:0;bottom:0;border-left:1px dashed #3a404688;pointer-events:none}
+.rail{position:absolute;top:10px;bottom:56px;width:68px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:8px 0;display:flex;flex-direction:column;align-items:center;gap:4px}
+.rail.l{left:10px}.rail.r{right:10px}
+.btn{width:56px;min-height:46px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:9.5px;color:var(--txt);text-align:center}
+.btn.on{border:1.5px solid var(--tq);background:#2ec4c622;color:var(--tq)}
+.mdd{width:58px;min-height:44px;border-radius:10px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.pill{position:absolute;left:84px;top:12px;background:#262a2ef0;border:1px solid var(--line);border-radius:12px;padding:7px 14px;font-size:12px;white-space:nowrap}
+.pill b{color:var(--or)}
+.tabs{position:absolute;left:10px;right:10px;bottom:8px;height:46px;background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;align-items:center;gap:6px;padding:0 8px}
+.tab{min-height:44px;padding:0 12px;border-radius:9px;display:inline-flex;align-items:center;font-size:12px}
+.tab.sel{background:var(--panel2);border-bottom:2px solid var(--tq)}
+.card{position:absolute;left:84px;right:388px;top:58px;background:#262a2ef2;border:1px solid var(--line);border-radius:16px;padding:10px;box-shadow:0 8px 24px #000a;display:flex;flex-direction:column;gap:8px;font-size:12px}
+.tbtn{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--txt)}
+.tbtn.pri{border-color:var(--tq);background:#2ec4c622;color:var(--tq);font-weight:700}
+.tbtn.warn{border-color:var(--or);background:#ff8a3d22;color:#ffd166;font-weight:700}
+.tbtn.stop{border-color:var(--red);background:#ff5d5d22;color:#ffb3b3;font-weight:700}
+</style></head><body>
+<div class="pill">CAM Laser · <b>xTool D1 Pro</b></div>
+<div class="card">
+  <div style="display:flex;justify-content:space-between"><b>Laser (Crease-safe left)</b><span style="color:var(--dim)">M4</span></div>
+  <div class="tbtn pri"><span>Machine</span><b>D1 Pro (430×390)</b></div>
+  <div class="tbtn"><span>Mode</span><b>Vector Line · 85%</b></div>
+  <div class="tbtn"><span>Speed / Passes</span><b>1200 · 2 pass</b></div>
+  <div class="tbtn warn"><span>Safety check</span><b>At machine + goggles</b></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <div class="tbtn pri" style="justify-content:center">Generate</div>
+    <div class="tbtn" style="justify-content:center">tmp.gcode</div>
+  </div>
+  <div class="tbtn stop" style="justify-content:center">Hold / Stop (M22 S2)</div>
+</div>
+<div class="rail l"><div class="mdd">CAM</div><div class="btn">Setup</div><div class="btn">Tools</div><div class="btn">2.5D</div><div class="btn">Rough</div><div class="btn">Finish</div><div class="btn on">Laser</div><div class="btn">Sim</div><div class="btn">Post</div></div>
+<div class="rail r"><div class="btn on">Select</div><div class="btn">Move</div><div class="btn">Measure</div><div class="btn">Snap</div><div class="btn">Undo</div><div class="btn">Settings</div></div>
+<div class="tabs"><div class="tab">Part 1</div><div class="tab sel">CAM</div><div class="tab">+</div></div>
+<div class="crease"></div>
+</body></html>

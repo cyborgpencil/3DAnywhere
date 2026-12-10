@@ -71,6 +71,14 @@ const RAIL_SPECS = [
     key: 'O',
     v1Only: true,
   },
+  {
+    id: 'laser' as const,
+    label: 'Laser',
+    tip: 'Diode Laser (xTool D1 Pro)',
+    icon: 'pattern' as const,
+    key: 'L',
+    flagKey: 'camLaser' as const,
+  },
 ];
 
 export function buildCamRailActions(deps: {

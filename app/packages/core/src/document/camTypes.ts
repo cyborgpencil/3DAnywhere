@@ -1,7 +1,14 @@
 import type { NodeId } from './ids';
 import type { Vec3Mm } from './types';
 
-export type CamPostFlavor = 'carvera-air' | 'grbl' | 'smoothie' | 'linuxcnc';
+export type CamPostFlavor =
+  | 'carvera-air'
+  | 'grbl'
+  | 'smoothie'
+  | 'linuxcnc'
+  | 'xtool-d1-pro'
+  | 'xtool-d1-pro-ext'
+  | 'diode-laser-grbl';
 
 export type CamToolKind =
   'flat' | 'ball' | 'bull' | 'vbit' | 'engrave' | 'drill' | 'chamfer' | 'tapered' | 'thread';
@@ -111,6 +118,8 @@ export type CamOperationKind =
   | 'rotary-indexed'
   | 'rotary-wrap'
   | 'probe-macro'
+  | 'laser-vector'
+  | 'laser-image'
   | 'custom-gcode';
 
 export type CamProbeMacroKind =
@@ -161,6 +170,16 @@ export type CamOperation = {
   readonly rotaryShrinkA?: boolean | undefined;
   readonly probeMacroKind?: CamProbeMacroKind | undefined;
   readonly probeToolMode?: 'wired-z' | '3d-probe' | undefined;
+  readonly laserMode?: 'line' | 'fill' | 'offset-fill' | 'grayscale' | 'halftone' | undefined;
+  readonly laserPowerPct?: number | undefined;
+  readonly laserSpeedMmMin?: number | undefined;
+  readonly laserPasses?: number | undefined;
+  readonly laserZStepMm?: number | undefined;
+  readonly laserKerfMm?: number | undefined;
+  readonly laserLineIntervalMm?: number | undefined;
+  readonly laserDpi?: number | undefined;
+  readonly laserDither?: 'floyd-steinberg' | 'bayer' | undefined;
+  readonly laserPowerMode?: 'm4' | 'm3' | undefined;
   readonly geometryHash?: string | undefined;
 };
 
@@ -203,6 +222,7 @@ export type CamToolpathSegment = {
   readonly aDeg?: number | undefined;
   readonly feedMode?: 'G93' | 'G94' | undefined;
   readonly inverseTimeFeed?: number | undefined;
+  readonly laserPowerS?: number | undefined;
 };
 
 export type CamStockMesh = {

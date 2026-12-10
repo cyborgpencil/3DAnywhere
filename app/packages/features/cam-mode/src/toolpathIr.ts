@@ -28,6 +28,7 @@ export type CamToolpathIR = {
   readonly dwells: Float32Array;
   readonly endADeg?: Float32Array | undefined;
   readonly feedModes?: Uint8Array | undefined;
+  readonly laserPowerS?: Uint16Array | undefined;
   readonly startXyz: Vec3Mm;
   readonly toolId: string;
   readonly operationId: string;
@@ -108,7 +109,9 @@ export class CamToolpathIrBuilder {
   private readonly dwellList: number[] = [];
   private readonly aDegList: number[] = [];
   private readonly feedModeList: number[] = [];
+  private readonly laserPowerList: number[] = [];
   private hasRotaryMoves = false;
+  private hasLaserPower = false;
   private readonly startXyz: Vec3Mm;
   private cur: Vec3Mm;
   private curADeg = 0;
@@ -133,6 +136,7 @@ export class CamToolpathIrBuilder {
     dwellSec: number,
     aDeg?: number,
     feedMode?: 'G93' | 'G94',
+    laserPowerS?: number,
   ): void {
     this.kinds.push(kind);
     this.xyz.push(end.x, end.y, end.z);
@@ -142,9 +146,13 @@ export class CamToolpathIrBuilder {
     if (aDeg !== undefined || feedMode === 'G93') {
       this.hasRotaryMoves = true;
     }
+    if (laserPowerS !== undefined) {
+      this.hasLaserPower = true;
+    }
     const resolvedA = aDeg ?? this.curADeg;
     this.aDegList.push(resolvedA);
     this.feedModeList.push(feedMode === 'G93' ? 1 : 0);
+    this.laserPowerList.push(Math.max(0, Math.min(1000, Math.round(laserPowerS ?? 0))));
     if (kind === CAM_IR_MOVE.ARC_CW || kind === CAM_IR_MOVE.ARC_CCW) {
       const { sweep, radius } = arcSweepAngleRad(
         this.cur.x,
@@ -178,8 +186,14 @@ export class CamToolpathIrBuilder {
     this.pushMove(CAM_IR_MOVE.RAPID, end, 0, 0, 0, 0, aDeg);
   }
 
-  appendFeed(end: Vec3Mm, feedMmMin: number, aDeg?: number, feedMode?: 'G93' | 'G94'): void {
-    this.pushMove(CAM_IR_MOVE.FEED, end, 0, 0, feedMmMin, 0, aDeg, feedMode);
+  appendFeed(
+    end: Vec3Mm,
+    feedMmMin: number,
+    aDeg?: number,
+    feedMode?: 'G93' | 'G94',
+    laserPowerS?: number,
+  ): void {
+    this.pushMove(CAM_IR_MOVE.FEED, end, 0, 0, feedMmMin, 0, aDeg, feedMode, laserPowerS);
   }
 
   appendPlunge(end: Vec3Mm, plungeMmMin: number, aDeg?: number): void {
@@ -215,6 +229,7 @@ export class CamToolpathIrBuilder {
             feedModes: Uint8Array.from(this.feedModeList),
           }
         : {}),
+      ...(this.hasLaserPower ? { laserPowerS: Uint16Array.from(this.laserPowerList) } : {}),
       startXyz: this.startXyz,
       toolId: this.meta.toolId,
       operationId: this.meta.operationId,
@@ -268,12 +283,14 @@ export function toolpathIrToSegments(
     const aDeg = ir.endADeg ? ir.endADeg[idx] : undefined;
     const isG93 = ir.feedModes ? ir.feedModes[idx] === 1 : false;
     const feedVal = ir.feeds[idx] ?? 0;
+    const laserPowerS = ir.laserPowerS ? ir.laserPowerS[idx] : undefined;
     out.push({
       start: cur,
       end,
       kind: segKind,
       ...(aDeg !== undefined ? { aDeg } : {}),
       ...(isG93 ? { feedMode: 'G93' as const, inverseTimeFeed: feedVal } : {}),
+      ...(laserPowerS !== undefined ? { laserPowerS } : {}),
     });
     cur = end;
   }
@@ -302,7 +319,7 @@ export function segmentsToToolpathIr(
         seg.feedMode === 'G93' && seg.inverseTimeFeed !== undefined
           ? seg.inverseTimeFeed
           : meta.feedMmMin;
-      builder.appendFeed(seg.end, rate, seg.aDeg, seg.feedMode);
+      builder.appendFeed(seg.end, rate, seg.aDeg, seg.feedMode, seg.laserPowerS);
     }
   }
   return builder.build();
@@ -319,6 +336,7 @@ export function collectIrTransferables(ir: CamToolpathIR): ArrayBuffer[] {
     ir.dwells.buffer,
     ir.endADeg?.buffer,
     ir.feedModes?.buffer,
+    ir.laserPowerS?.buffer,
   ];
   for (const buf of buffers) {
     if (buf instanceof ArrayBuffer) seen.add(buf);

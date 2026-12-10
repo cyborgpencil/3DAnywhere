@@ -1,3 +1,4 @@
+import type { CamPostFlavor } from '@3da/core';
 import type { ComputeWorkerJobContext } from '@3da/compute';
 import {
   generateParallelFinishing,
@@ -40,6 +41,14 @@ import {
   type CylinderSimulationInput,
   type CylinderSimulationResult,
 } from './camCylinderSim';
+import {
+  generateLaserVectorToolpath,
+  type LaserImageInput,
+  type LaserToolpathOutput,
+  type LaserVectorInput,
+} from './camLaserEngine';
+import { generateLaserImageToolpath } from './camLaserRaster';
+import { simulateLaserGcode, type LaserSimulationResult } from './camLaserSim';
 
 import {
   CAM_25D_JOB_KIND,
@@ -49,6 +58,8 @@ import {
   CAM_CYLINDER_SIM_JOB_KIND,
   CAM_DRILLING_JOB_KIND,
   CAM_FINISHING_JOB_KIND,
+  CAM_LASER_GEN_JOB_KIND,
+  CAM_LASER_SIM_JOB_KIND,
   CAM_ROUGHING_JOB_KIND,
   CAM_SIMULATE_JOB_KIND,
 } from './camJobKinds';
@@ -61,6 +72,8 @@ export {
   CAM_CYLINDER_SIM_JOB_KIND,
   CAM_DRILLING_JOB_KIND,
   CAM_FINISHING_JOB_KIND,
+  CAM_LASER_GEN_JOB_KIND,
+  CAM_LASER_SIM_JOB_KIND,
   CAM_ROUGHING_JOB_KIND,
   CAM_SIMULATE_JOB_KIND,
 };
@@ -172,5 +185,35 @@ export function runCamCylinderSimComputeJob(
   ctx: ComputeWorkerJobContext,
 ): Promise<CylinderSimulationResult> {
   const result = simulateCylinderStockRemoval(input);
+  return ctx.isCancelled() ? Promise.reject(new Error('Cancelled')) : Promise.resolve(result);
+}
+
+export type LaserGenerateJobInput =
+  | { readonly kind: 'vector'; readonly vector: LaserVectorInput }
+  | { readonly kind: 'image'; readonly image: LaserImageInput };
+
+/** Runs diode laser vector or image raster generation inside `@3da/compute`. */
+export function runCamLaserGenComputeJob(
+  input: LaserGenerateJobInput,
+  ctx: ComputeWorkerJobContext,
+): Promise<LaserToolpathOutput> {
+  const hooks = makeHooks(ctx);
+  const result =
+    input.kind === 'image'
+      ? generateLaserImageToolpath(input.image, hooks)
+      : generateLaserVectorToolpath(input.vector, hooks);
+  return ctx.isCancelled() ? Promise.reject(new Error('Cancelled')) : Promise.resolve(result);
+}
+
+/** Simulates laser burn intensity and job time from exported G-code inside `@3da/compute`. */
+export function runCamLaserSimComputeJob(
+  input: {
+    readonly machine: CamPostFlavor;
+    readonly gcodeText: string;
+    readonly progress01?: number | undefined;
+  },
+  ctx: ComputeWorkerJobContext,
+): Promise<LaserSimulationResult> {
+  const result = simulateLaserGcode(input);
   return ctx.isCancelled() ? Promise.reject(new Error('Cancelled')) : Promise.resolve(result);
 }

@@ -12,3 +12,4 @@ Technical reference documents for 3DAnywhere. Before researching, planning, or d
 | Performance architecture | Retained rendering, BVH picking, worker jobs, and ranked speedups | [performance-architecture/README.md](performance-architecture/README.md) |
 | Plugins & feature editing | Manifest/registry boundaries, element editing priorities, and edit-gap findings | [plugins-and-editing/README.md](plugins-and-editing/README.md) |
 | SVG features & outputs | Shared 2D path model, Clipper2 offsets, CNC/laser/drag-knife outputs, 2.5D sim | [svg-features/README.md](svg-features/README.md) |
+| xTool D1 Pro laser | Machine profile, USB CH340 230400 baud, Wi-Fi HTTP :8080 / WS :8081, safety rules | [xtool-d1/README.md](xtool-d1/README.md) |
