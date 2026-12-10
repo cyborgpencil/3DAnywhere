@@ -135,6 +135,7 @@ export type AppActionId =
   | 'tool.addPlane'
   | 'tool.addAxis'
   | 'tool.addPoint'
+  | 'tool.paramAddon'
   | 'project.export'
   | 'machine.export'
   | 'tool.camSetup'

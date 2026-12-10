@@ -1,0 +1,92 @@
+import type { NodeId } from './ids';
+
+export const PARAM_MAX_INSTANCES = 100;
+
+export type ParamFieldKind = 'length' | 'integer' | 'boolean' | 'choice';
+
+export type ParamChoiceOption = {
+  readonly value: string;
+  readonly label: string;
+};
+
+export type ParamFieldSpec = {
+  readonly key: string;
+  readonly label: string;
+  readonly kind: ParamFieldKind;
+  readonly defaultValue: number | string | boolean;
+  readonly min?: number | undefined;
+  readonly max?: number | undefined;
+  readonly step?: number | undefined;
+  readonly options?: readonly ParamChoiceOption[] | undefined;
+  readonly helpText?: string | undefined;
+};
+
+export type ParametricValues = Readonly<Record<string, number | string | boolean>>;
+
+export type ParametricPreset = {
+  readonly id: string;
+  readonly label: string;
+  readonly values: ParametricValues;
+};
+
+export type ParametricRectExpr = {
+  readonly xExpr: string;
+  readonly yExpr: string;
+  readonly wExpr: string;
+  readonly hExpr: string;
+};
+
+export type ParametricRecipeOp = {
+  readonly name: string;
+  readonly op: 'new' | 'add' | 'cut';
+  readonly planeOffsetExpr: string;
+  readonly negative?: boolean | undefined;
+  readonly depthExpr: string;
+  readonly rects: readonly ParametricRectExpr[];
+};
+
+export type ParametricGeneratorKind = 'case-with-inserts' | 'organizer-bin' | 'declarative';
+
+export type ParametricObjectDefinition = {
+  readonly id: string;
+  readonly name: string;
+  readonly category: string;
+  readonly description: string;
+  readonly bodyCountEstimate?: number | undefined;
+  readonly builtin?: boolean | undefined;
+  readonly generator: ParametricGeneratorKind;
+  readonly fields: readonly ParamFieldSpec[];
+  readonly presets?: readonly ParametricPreset[] | undefined;
+  readonly ops?: readonly ParametricRecipeOp[] | undefined;
+};
+
+export type ParametricObjectInstance = {
+  readonly id: NodeId;
+  readonly definitionId: string;
+  readonly name: string;
+  readonly values: ParametricValues;
+  readonly componentId: NodeId;
+  readonly ownedPlaneIds: readonly NodeId[];
+  readonly ownedSketchIds: readonly NodeId[];
+  readonly ownedFeatureIds: readonly NodeId[];
+  readonly updatedAt: number;
+};
+
+export type ParametricPlanRect = {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+};
+
+export type ParametricPlanStep = {
+  readonly idSeed: string;
+  readonly sketchName: string;
+  readonly featureName: string;
+  readonly op: 'new' | 'add' | 'cut';
+  readonly planeOffsetMm: number;
+  readonly planeName?: string | undefined;
+  readonly distanceMm: number;
+  readonly negative?: boolean | undefined;
+  readonly rects: readonly ParametricRectExpr[] | readonly ParametricPlanRect[];
+};

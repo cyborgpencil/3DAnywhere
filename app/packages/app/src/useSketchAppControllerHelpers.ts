@@ -9,6 +9,7 @@ import type { PatternSession } from './pattern/usePatternSession';
 import type { ArtworkSessions } from './machine/artworkSessions';
 import type { ProjectImageSessions } from './images/useProjectImageSessions';
 import type { useConstructSession } from './construct/useConstructSession';
+import type { ParamAddonSession } from './paramAddon/useParamAddonSession';
 import type { ProjectFilesWorkspace } from './files/useProjectFiles';
 import type { MachineExportSession } from './machine/useMachineExport';
 import { overlayActionArgs } from './overlayActionArgs';
@@ -39,6 +40,7 @@ export type UiOverlayWiringDeps = {
   readonly projectImages: ProjectImageSessions;
   readonly files: ProjectFilesWorkspace;
   readonly construct: ReturnType<typeof useConstructSession>;
+  readonly paramAddon: ParamAddonSession;
   readonly uiMode: 'sketch' | 'part';
   readonly machineExport: MachineExportSession;
   readonly trace: Parameters<typeof overlayActionArgs>[0]['trace'];
@@ -97,6 +99,12 @@ export function useUiOverlayWiring(deps: UiOverlayWiringDeps) {
       onOpenSvgExtrude: deps.onOpenSvgExtrude,
       onEnterSvgModeWith: deps.onEnterSvgModeWith,
       ...constructActionCallbacks(uiState, deps.construct),
+      paramAddonOpen: deps.paramAddon.open,
+      cancelParamAddon: deps.paramAddon.cancel,
+      onParamAddonTap: () => {
+        uiState.setOpenMenu('none');
+        deps.paramAddon.openPanel();
+      },
     }),
   );
   return { ...uiState, pad, handlers, backNav, aux, partMeasure };

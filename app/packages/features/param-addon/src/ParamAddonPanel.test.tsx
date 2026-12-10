@@ -1,0 +1,142 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ApplyParametricObjectInput } from '@3da/core';
+import { ParamAddonPanel, type ParamAddonPanelProps } from './index';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+function walkByTestId(root: HTMLElement, testId: string): HTMLElement | null {
+  if (root.getAttribute('data-testid') === testId) return root;
+  for (const child of Array.from(root.children)) {
+    if (child instanceof HTMLElement) {
+      const hit = walkByTestId(child, testId);
+      if (hit) return hit;
+    }
+  }
+  return null;
+}
+
+function queryByTestId(root: HTMLElement, testId: string): HTMLElement {
+  const el = walkByTestId(root, testId);
+  if (!el) {
+    throw new Error(`Missing data-testid="${testId}"`);
+  }
+  return el;
+}
+
+describe('ParamAddonPanel', () => {
+  let container: HTMLDivElement | null = null;
+  let root: Root | null = null;
+
+  afterEach(() => {
+    localStorage.clear();
+    if (root) {
+      act(() => {
+        root?.unmount();
+      });
+    }
+    container?.remove();
+    root = null;
+    container = null;
+  });
+
+  function renderPanel(overrides: Partial<ParamAddonPanelProps> = {}) {
+    const onApplyPlan = vi.fn();
+    const onRemoveInstance = vi.fn();
+    const onClose = vi.fn();
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => {
+      root?.render(
+        <ParamAddonPanel
+          componentId="comp-1"
+          instances={overrides.instances ?? []}
+          onApplyPlan={overrides.onApplyPlan ?? onApplyPlan}
+          onRemoveInstance={overrides.onRemoveInstance ?? onRemoveInstance}
+          onExportJson={overrides.onExportJson}
+          onClose={overrides.onClose ?? onClose}
+        />,
+      );
+    });
+    return { onApplyPlan, onRemoveInstance, onClose };
+  }
+
+  it('switches from Library to Configure, updates preset, generates plan, and closes cleanly', () => {
+    const { onApplyPlan, onClose } = renderPanel();
+    const rootEl = container;
+    if (!rootEl) throw new Error('missing container');
+    expect(queryByTestId(rootEl, 'param-addon-card-case-with-inserts')).toBeTruthy();
+
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-configure').click();
+    });
+
+    const presetHeavy = queryByTestId(rootEl, 'param-addon-preset-heavy-3x2');
+    act(() => {
+      presetHeavy.click();
+    });
+
+    const generateBtn = queryByTestId(rootEl, 'param-addon-generate');
+    expect((generateBtn as HTMLButtonElement).disabled).toBe(false);
+    act(() => {
+      generateBtn.click();
+    });
+    expect(onApplyPlan).toHaveBeenCalledTimes(1);
+    const call = onApplyPlan.mock.calls[0];
+    expect(call).toBeDefined();
+    if (!call) return;
+    const [plan, isEdit] = call as [ApplyParametricObjectInput, boolean];
+    expect(isEdit).toBe(false);
+    expect(plan.values.H_base).toBe(44);
+    expect(plan.features).toHaveLength(7);
+
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-close').click();
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('lists existing project instances, edits values, and emits regenerate call with same instanceId', () => {
+    const { onApplyPlan } = renderPanel({
+      instances: [
+        {
+          id: 'inst-existing',
+          definitionId: 'organizer-bin',
+          name: 'Parametric Organizer Bin',
+          values: { L: 120, W: 80, H: 35, t_wall: 2.4, t_floor: 2, cols: 3, rows: 2, t_div: 1.8 },
+          componentId: 'comp-1',
+          ownedPlaneIds: ['pl-1'],
+          ownedSketchIds: ['sk-1', 'sk-2'],
+          ownedFeatureIds: ['f-1', 'f-2'],
+          updatedAt: 100,
+        },
+      ],
+    });
+    const rootEl = container;
+    if (!rootEl) throw new Error('missing container');
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-tab-project').click();
+    });
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-instance-edit-inst-existing').click();
+    });
+    expect(queryByTestId(rootEl, 'param-addon-editing-badge')).toBeTruthy();
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-preset-parts-4x3').click();
+    });
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-generate').click();
+    });
+    expect(onApplyPlan).toHaveBeenCalledTimes(1);
+    const call = onApplyPlan.mock.calls[0];
+    expect(call).toBeDefined();
+    if (!call) return;
+    const [plan, isEdit] = call as [ApplyParametricObjectInput, boolean];
+    expect(isEdit).toBe(true);
+    expect(plan.instanceId).toBe('inst-existing');
+    expect(plan.values.L).toBe(160);
+  });
+});

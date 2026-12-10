@@ -149,6 +149,9 @@ type RuntimeActionHookDeps = {
   readonly onOpenAddPlane?: (() => void) | undefined;
   readonly onOpenAddAxis?: (() => void) | undefined;
   readonly onOpenAddPoint?: (() => void) | undefined;
+  readonly paramAddonOpen?: boolean | undefined;
+  readonly cancelParamAddon?: (() => boolean) | undefined;
+  readonly onParamAddonTap?: (() => void) | undefined;
   readonly onDesktopAction: (action: AppActionId) => boolean;
   readonly onAuxTap: (event: ToolEvent) => boolean;
   readonly onCancelAux: () => boolean;
@@ -175,6 +178,7 @@ function handleEscapeAction(deps: RuntimeActionHookDeps): boolean {
   else if (deps.traceOpen) deps.cancelTrace?.();
   else if (deps.projectImagesOpen) deps.cancelProjectImages?.();
   else if (deps.machineExportOpen) deps.onCloseMachineExport?.();
+  else if (deps.paramAddonOpen) deps.cancelParamAddon?.();
   else if (deps.constructOpen) deps.cancelConstruct?.();
   else if (deps.hasSelectedConstraint) deps.clearConstraintSelection();
   else if (deps.openMenu !== 'none') deps.setOpenMenu('none');
@@ -336,6 +340,7 @@ function handleSessionCancelAction(deps: RuntimeActionHookDeps): boolean {
   else if (deps.artworkOpen) deps.cancelArtwork?.();
   else if (deps.traceOpen) deps.cancelTrace?.();
   else if (deps.projectImagesOpen) deps.cancelProjectImages?.();
+  else if (deps.paramAddonOpen) deps.cancelParamAddon?.();
   else if (deps.constructOpen) deps.cancelConstruct?.();
   else if (deps.activeTool !== null) deps.handleCancel();
   else return false;

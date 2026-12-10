@@ -1,0 +1,189 @@
+import type { ReactElement } from 'react';
+import type { ParametricObjectDefinition, ParametricObjectInstance } from '@3da/core';
+
+function ParamAddonDefinitionCard(props: {
+  readonly definition: ParametricObjectDefinition;
+  readonly active: boolean;
+  readonly onSelectDef: (defId: string) => void;
+  readonly onExportDef: (def: ParametricObjectDefinition) => void;
+  readonly onDeleteDef: (id: string) => void;
+}): ReactElement {
+  const def = props.definition;
+  return (
+    <div
+      className={`paddon-card${props.active ? ' paddon-card--selected' : ''}`}
+      data-testid={`param-addon-card-${def.id}`}
+    >
+      <button
+        type="button"
+        className="paddon-card__main"
+        data-testid={`param-addon-def-${def.id}`}
+        onClick={() => {
+          props.onSelectDef(def.id);
+        }}
+      >
+        <div className="paddon-card__top">
+          <strong>{def.name}</strong>
+          <span className={`paddon-badge${def.builtin ? '' : ' paddon-badge--custom'}`}>
+            {def.builtin
+              ? `Built-in${
+                  def.bodyCountEstimate
+                    ? ` · ${String(def.bodyCountEstimate)} ${def.bodyCountEstimate === 1 ? 'body' : 'bodies'}`
+                    : ''
+                }`
+              : 'Custom JSON'}
+          </span>
+        </div>
+        <p>{def.description}</p>
+      </button>
+      <div className="paddon-card__tools">
+        <button
+          type="button"
+          className="paddon-mini-btn"
+          data-testid={`param-addon-export-def-${def.id}`}
+          onClick={() => {
+            props.onExportDef(def);
+          }}
+        >
+          JSON
+        </button>
+        {!def.builtin ? (
+          <button
+            type="button"
+            className="paddon-mini-btn paddon-mini-btn--warn"
+            data-testid={`param-addon-delete-def-${def.id}`}
+            onClick={() => {
+              props.onDeleteDef(def.id);
+            }}
+          >
+            Delete
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+export function ParamAddonLibraryView(props: {
+  readonly definitions: readonly ParametricObjectDefinition[];
+  readonly selectedDefId: string;
+  readonly importError: string | null;
+  readonly onSelectDef: (defId: string) => void;
+  readonly onConfigure: (defId: string) => void;
+  readonly onExportDef: (def: ParametricObjectDefinition) => void;
+  readonly onDeleteDef: (id: string) => void;
+  readonly onImportJson: (jsonText: string) => void;
+}): ReactElement {
+  return (
+    <div className="paddon-body">
+      <div className="paddon-list">
+        {props.definitions.map((def) => (
+          <ParamAddonDefinitionCard
+            key={def.id}
+            definition={def}
+            active={def.id === props.selectedDefId}
+            onSelectDef={props.onSelectDef}
+            onExportDef={props.onExportDef}
+            onDeleteDef={props.onDeleteDef}
+          />
+        ))}
+      </div>
+      {props.importError ? (
+        <div className="paddon-error" role="status" data-testid="param-addon-import-error">
+          {props.importError}
+        </div>
+      ) : null}
+      <div className="paddon-footer">
+        <label className="paddon-btn" data-testid="param-addon-import-trigger">
+          Import JSON
+          <input
+            type="file"
+            accept=".json,application/json"
+            hidden
+            data-testid="param-addon-import-input"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              void file.text().then((txt) => {
+                props.onImportJson(txt);
+              });
+              e.target.value = '';
+            }}
+          />
+        </label>
+        <button
+          type="button"
+          className="paddon-btn paddon-btn--primary"
+          data-testid="param-addon-configure"
+          onClick={() => {
+            props.onConfigure(props.selectedDefId);
+          }}
+        >
+          Configure →
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function ParamAddonProjectInstancesView(props: {
+  readonly instances: readonly ParametricObjectInstance[];
+  readonly onEditInstance: (instance: ParametricObjectInstance) => void;
+  readonly onRemoveInstance: (instanceId: string, deleteGeometry: boolean) => void;
+}): ReactElement {
+  if (props.instances.length === 0) {
+    return (
+      <div className="paddon-body">
+        <div className="paddon-empty" data-testid="param-addon-empty-instances">
+          No generated parametric objects in this project yet. Pick one from Library to generate.
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="paddon-body">
+      <div className="paddon-list">
+        {props.instances.map((inst) => (
+          <div key={inst.id} className="paddon-card" data-testid={`param-addon-inst-${inst.id}`}>
+            <div className="paddon-card__main">
+              <div className="paddon-card__top">
+                <strong>{inst.name}</strong>
+                <span className="paddon-badge">
+                  {inst.ownedFeatureIds.length} features · {inst.ownedSketchIds.length} sketches
+                </span>
+              </div>
+              <p>
+                {Object.entries(inst.values)
+                  .slice(0, 6)
+                  .map(([k, v]) => `${k}=${String(v)}`)
+                  .join(' · ')}
+              </p>
+            </div>
+            <div className="paddon-card__tools">
+              <button
+                type="button"
+                className="paddon-btn paddon-btn--primary"
+                data-testid={`param-addon-instance-edit-${inst.id}`}
+                onClick={() => {
+                  props.onEditInstance(inst);
+                }}
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                className="paddon-mini-btn paddon-mini-btn--warn"
+                data-testid={`param-addon-instance-remove-${inst.id}`}
+                onClick={() => {
+                  props.onRemoveInstance(inst.id, true);
+                }}
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

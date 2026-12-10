@@ -213,6 +213,9 @@ function overlayCommandHandlers(input: OverlayActionInput, desktop: DesktopEditC
     onOpenAddPlane: input.onOpenAddPlane,
     onOpenAddAxis: input.onOpenAddAxis,
     onOpenAddPoint: input.onOpenAddPoint,
+    paramAddonOpen: input.paramAddonOpen,
+    cancelParamAddon: input.cancelParamAddon,
+    onParamAddonTap: input.onParamAddonTap,
     ...imageOverlayCommandProps(input),
     onMeasure: () => {
       if (input.isPartMode) {
@@ -292,6 +295,9 @@ type OverlayActionInput = {
   readonly onOpenAddPlane?: (() => void) | undefined;
   readonly onOpenAddAxis?: (() => void) | undefined;
   readonly onOpenAddPoint?: (() => void) | undefined;
+  readonly paramAddonOpen?: boolean | undefined;
+  readonly cancelParamAddon?: (() => boolean) | undefined;
+  readonly onParamAddonTap?: (() => void) | undefined;
 };
 
 function buildDesktopEditContext(input: OverlayActionInput): DesktopEditContext {

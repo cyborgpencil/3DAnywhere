@@ -6,6 +6,7 @@ import type { MachineExportSettings } from './machineTypes';
 import type { BodyGeometryKind, MeshRef, MeshSourceKind } from './meshTypes';
 import type { BodyStyle } from './materialTypes';
 import type { MotionProjectData } from './motionTypes';
+import type { ParametricObjectInstance } from './parametricTypes';
 import type { ScanNode } from './scanTypes';
 
 /**
@@ -28,6 +29,7 @@ export * from './bridgeTypes';
 export * from './camTypes';
 export * from './materialTypes';
 export * from './meshTypes';
+export * from './parametricTypes';
 export * from './scanTypes';
 
 export type Vec2Mm = {
@@ -596,6 +598,8 @@ export type ProjectDocument = {
   /** Motion Mode joints and keyframes (optional, additive; design/motion/). */
   readonly motion?: MotionProjectData | undefined;
   readonly bodyStyles?: Readonly<Record<NodeId, BodyStyle>> | undefined;
+  /** Optional generated parametric addon instances (additive, schema 13 compatible). */
+  readonly parametricObjects?: readonly ParametricObjectInstance[] | undefined;
 };
 
 export type CameraProjection = 'orthographic' | 'perspective';

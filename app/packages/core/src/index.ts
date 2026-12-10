@@ -462,3 +462,27 @@ export {
   updateScanNodeCommand,
   type ScanUpdatePatch,
 } from './commands/scanCommands';
+export {
+  PARAM_MAX_INSTANCES,
+  type ParamChoiceOption,
+  type ParamFieldKind,
+  type ParamFieldSpec,
+  type ParametricGeneratorKind,
+  type ParametricObjectDefinition,
+  type ParametricObjectInstance,
+  type ParametricPlanRect,
+  type ParametricPlanStep,
+  type ParametricPreset,
+  type ParametricRecipeOp,
+  type ParametricRectExpr,
+  type ParametricValues,
+} from './document/parametricTypes';
+export {
+  applyParametricObjectCommand,
+  removeParametricObjectCommand,
+  type ApplyParametricObjectInput,
+  type ParametricFeatureBuildSpec,
+  type ParametricPlaneBuildSpec,
+  type ParametricRectBuildSpec,
+  type ParametricSketchBuildSpec,
+} from './commands/parametricCommands';

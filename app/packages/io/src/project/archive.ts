@@ -21,6 +21,7 @@ import { validateCamProjectData } from './validateCam';
 import { validateMotionProjectData } from './validateMotion';
 import { validateDocumentFeatures } from './validateFeatures';
 import { validateMaterialsData } from './validateMaterials';
+import { validateParametricObjects } from './validateParametric';
 import { validateSolidExtraFeature } from './validateSolidExtra';
 
 export { migrateDocument, needsMigration } from './migrations';
@@ -280,6 +281,7 @@ function parseManifest(json: string): Omit<ProjectArchive, 'attachments'> {
   validateCamProjectData((migrated as { cam?: unknown }).cam);
   validateMotionProjectData((migrated as { motion?: unknown }).motion);
   validateMaterialsData((migrated as { bodyStyles?: unknown }).bodyStyles);
+  validateParametricObjects((migrated as { parametricObjects?: unknown }).parametricObjects);
   return {
     format: PROJECT_ARCHIVE_FORMAT,
     schemaVersion,

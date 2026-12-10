@@ -1,0 +1,307 @@
+import { useMemo, useRef, useState, type ReactElement } from 'react';
+import type {
+  ApplyParametricObjectInput,
+  NodeId,
+  ParametricObjectDefinition,
+  ParametricObjectInstance,
+  ParametricValues,
+} from '@3da/core';
+import { handleDialogContainerKeyDown, useDialogAutoFocus } from '@3da/ui';
+import {
+  BUILTIN_PARAMETRIC_DEFINITIONS,
+  CASE_WITH_INSERTS_DEFINITION,
+  resolveDefinitionValues,
+} from './builtinDefinitions';
+import { buildParametricPlan } from './buildParametricPlan';
+import {
+  deleteCustomDefinition,
+  exportDefinitionJson,
+  loadSavedDefinitions,
+  parseDefinitionJson,
+  saveCustomDefinition,
+} from './definitionStorage';
+import { ParamAddonForm } from './ParamAddonForm';
+import { ParamAddonLibraryView, ParamAddonProjectInstancesView } from './ParamAddonSavedList';
+import './paramAddon.css';
+
+export type ParamAddonPanelProps = {
+  readonly componentId: NodeId;
+  readonly instances: readonly ParametricObjectInstance[];
+  readonly busy?: boolean | undefined;
+  readonly onApplyPlan: (plan: ApplyParametricObjectInput, isEdit: boolean) => void;
+  readonly onRemoveInstance: (instanceId: NodeId, deleteGeometry: boolean) => void;
+  readonly onExportJson?: ((fileName: string, content: string) => void) | undefined;
+  readonly onClose: () => void;
+};
+
+type PanelTab = 'library' | 'configure' | 'project';
+
+function downloadTextFile(fileName: string, text: string): void {
+  const blob = new Blob([text], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 1000);
+}
+
+function ParamAddonTabsBar(props: {
+  readonly tab: PanelTab;
+  readonly libraryCount: number;
+  readonly instanceCount: number;
+  readonly onSelectTab: (tab: 'library' | 'project') => void;
+}): ReactElement {
+  return (
+    <div className="paddon-tabs" role="tablist">
+      <button
+        type="button"
+        role="tab"
+        aria-selected={props.tab === 'library'}
+        className={`paddon-tab${props.tab === 'library' ? ' paddon-tab--active' : ''}`}
+        data-testid="param-addon-tab-library"
+        onClick={() => {
+          props.onSelectTab('library');
+        }}
+      >
+        Library ({props.libraryCount})
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={props.tab === 'project'}
+        className={`paddon-tab${props.tab === 'project' ? ' paddon-tab--active' : ''}`}
+        data-testid="param-addon-tab-project"
+        onClick={() => {
+          props.onSelectTab('project');
+        }}
+      >
+        In Project ({props.instanceCount})
+      </button>
+    </div>
+  );
+}
+
+function useParamAddonState(componentId: NodeId) {
+  const [savedDefs, setSavedDefs] = useState<readonly ParametricObjectDefinition[]>(() =>
+    loadSavedDefinitions(),
+  );
+  const allDefinitions = useMemo(
+    () => [...BUILTIN_PARAMETRIC_DEFINITIONS, ...savedDefs],
+    [savedDefs],
+  );
+  const [tab, setTab] = useState<PanelTab>('library');
+  const [selectedDefId, setSelectedDefId] = useState<string>(CASE_WITH_INSERTS_DEFINITION.id);
+  const [editingInstanceId, setEditingInstanceId] = useState<NodeId | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+
+  const selectedDef =
+    allDefinitions.find((d) => d.id === selectedDefId) ?? CASE_WITH_INSERTS_DEFINITION;
+  const [values, setValues] = useState<Record<string, number | string | boolean>>(() =>
+    resolveDefinitionValues(selectedDef),
+  );
+
+  const openConfigure = (defId: string, overrideValues?: ParametricValues, instanceId?: NodeId) => {
+    const target = allDefinitions.find((d) => d.id === defId) ?? CASE_WITH_INSERTS_DEFINITION;
+    setSelectedDefId(target.id);
+    setValues(resolveDefinitionValues(target, overrideValues));
+    setEditingInstanceId(instanceId ?? null);
+    setTab('configure');
+  };
+
+  const planPreview = useMemo(
+    () =>
+      buildParametricPlan(selectedDef, values, {
+        instanceId: editingInstanceId ?? undefined,
+        componentId,
+      }),
+    [selectedDef, values, editingInstanceId, componentId],
+  );
+
+  const saveAsCustom = (name: string) => {
+    const customId = `custom-${selectedDef.id}-${String(Date.now())}`;
+    const customFields = selectedDef.fields.map((f) => ({
+      ...f,
+      defaultValue: values[f.key] ?? f.defaultValue,
+    }));
+    const customDef: ParametricObjectDefinition = {
+      ...selectedDef,
+      id: customId,
+      name,
+      category: 'Custom',
+      builtin: false,
+      fields: customFields,
+    };
+    setSavedDefs(saveCustomDefinition(customDef));
+    setSelectedDefId(customId);
+  };
+
+  return {
+    savedDefs,
+    setSavedDefs,
+    allDefinitions,
+    tab,
+    setTab,
+    selectedDef,
+    selectedDefId,
+    setSelectedDefId,
+    editingInstanceId,
+    setEditingInstanceId,
+    importError,
+    setImportError,
+    values,
+    setValues,
+    openConfigure,
+    planPreview,
+    saveAsCustom,
+  };
+}
+
+function ParamAddonBody(props: {
+  readonly s: ReturnType<typeof useParamAddonState>;
+  readonly instances: readonly ParametricObjectInstance[];
+  readonly busy?: boolean | undefined;
+  readonly onApplyPlan: (plan: ApplyParametricObjectInput, isEdit: boolean) => void;
+  readonly onRemoveInstance: (instanceId: NodeId, deleteGeometry: boolean) => void;
+  readonly onExportJson?: ((fileName: string, content: string) => void) | undefined;
+}): ReactElement {
+  const { s } = props;
+  if (s.tab === 'project') {
+    return (
+      <ParamAddonProjectInstancesView
+        instances={props.instances}
+        onEditInstance={(inst) => {
+          s.openConfigure(inst.definitionId, inst.values, inst.id);
+        }}
+        onRemoveInstance={props.onRemoveInstance}
+      />
+    );
+  }
+  if (s.tab === 'configure') {
+    return (
+      <ParamAddonForm
+        definition={s.selectedDef}
+        values={s.values}
+        editingInstanceId={s.editingInstanceId}
+        planPreview={s.planPreview}
+        busy={props.busy}
+        onChangeField={(k, v) => {
+          s.setValues((prev) => ({ ...prev, [k]: v }));
+        }}
+        onApplyPreset={(presetVals) => {
+          s.setValues(resolveDefinitionValues(s.selectedDef, presetVals));
+        }}
+        onSaveCustomDefinition={s.saveAsCustom}
+        onBackToLibrary={() => {
+          s.setEditingInstanceId(null);
+          s.setTab('library');
+        }}
+        onGenerate={() => {
+          if (s.planPreview.input)
+            props.onApplyPlan(s.planPreview.input, Boolean(s.editingInstanceId));
+        }}
+      />
+    );
+  }
+  return (
+    <ParamAddonLibraryView
+      definitions={s.allDefinitions}
+      selectedDefId={s.selectedDef.id}
+      importError={s.importError}
+      onSelectDef={(id) => {
+        s.setSelectedDefId(id);
+        s.setImportError(null);
+      }}
+      onConfigure={(id) => {
+        s.openConfigure(id);
+      }}
+      onExportDef={(def) => {
+        const json = exportDefinitionJson(def);
+        if (props.onExportJson) props.onExportJson(`${def.id}.json`, json);
+        else downloadTextFile(`${def.id}.json`, json);
+      }}
+      onDeleteDef={(id) => {
+        s.setSavedDefs(deleteCustomDefinition(id));
+        if (s.selectedDefId === id) s.setSelectedDefId(CASE_WITH_INSERTS_DEFINITION.id);
+      }}
+      onImportJson={(txt) => {
+        try {
+          const parsed = parseDefinitionJson(txt);
+          s.setSavedDefs(saveCustomDefinition(parsed));
+          s.setSelectedDefId(parsed.id);
+          s.setImportError(null);
+        } catch (err) {
+          s.setImportError(err instanceof Error ? err.message : 'Failed to import JSON.');
+        }
+      }}
+    />
+  );
+}
+
+/** Main Parametric Objects Addon dialog (`Library` -> `Configure` -> `In Project`). */
+export function ParamAddonPanel(props: ParamAddonPanelProps): ReactElement {
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogAutoFocus(panelRef);
+  const s = useParamAddonState(props.componentId);
+
+  return (
+    <div
+      ref={panelRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-label="Parametric objects"
+      data-testid="param-addon-panel"
+      className="paddon-panel"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          props.onClose();
+          return;
+        }
+        handleDialogContainerKeyDown(
+          e,
+          s.tab !== 'configure' || !s.planPreview.valid || Boolean(props.busy),
+          () => {
+            if (s.tab === 'configure' && s.planPreview.input) {
+              props.onApplyPlan(s.planPreview.input, Boolean(s.editingInstanceId));
+            }
+          },
+        );
+      }}
+    >
+      <div className="paddon-header">
+        <h3>Parametric Objects</h3>
+        <button
+          type="button"
+          className="paddon-close-btn"
+          data-testid="param-addon-close"
+          aria-label="Close parametric objects"
+          onClick={props.onClose}
+        >
+          Close
+        </button>
+      </div>
+      {s.tab !== 'configure' ? (
+        <ParamAddonTabsBar
+          tab={s.tab}
+          libraryCount={s.allDefinitions.length}
+          instanceCount={props.instances.length}
+          onSelectTab={(t) => {
+            s.setTab(t);
+          }}
+        />
+      ) : null}
+      <ParamAddonBody
+        s={s}
+        instances={props.instances}
+        busy={props.busy}
+        onApplyPlan={props.onApplyPlan}
+        onRemoveInstance={props.onRemoveInstance}
+        onExportJson={props.onExportJson}
+      />
+    </div>
+  );
+}

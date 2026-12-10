@@ -38,6 +38,7 @@ import { withImageModelUi, withProjectImagesScreenProps } from './images/useProj
 import { withArtworkScreenProps } from './machine/artworkSessions';
 import { useOutliner } from './outliner/useOutliner';
 import { useConstructSession } from './construct/useConstructSession';
+import { useParamAddonSession } from './paramAddon/useParamAddonSession';
 import { useWithSolidTools, type SolidToolsSession } from './solid-tools/useSolidToolsSession';
 import type { AppRuntime } from './runtime';
 import {
@@ -282,6 +283,7 @@ export function useControllerWorkspaces(
     selectedSolids: modelUi.selectedSolids,
     showToast,
   });
+  const paramAddon = useParamAddonSession({ runtime, doc: rt.doc, showToast });
   const outliner = useOutliner(
     runtime,
     (id: NodeId) => {
@@ -320,6 +322,7 @@ export function useControllerWorkspaces(
     step2,
     modelUi,
     construct,
+    paramAddon,
     outliner,
     split,
     pattern,

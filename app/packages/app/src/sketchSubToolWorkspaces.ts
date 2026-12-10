@@ -1,8 +1,17 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import {
+  createElement,
+  Fragment,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import type { ModeId, NodeId, ToolEvent } from '@3da/core';
 import { setGridShown } from '@3da/sketch';
 import type { ContextMenuAnchor, OpenMenuKind, SelectModifierOp, SelectToolKind } from '@3da/ui';
 import type { SolidToolsSession } from './solid-tools/useSolidToolsSession';
+import type { ParamAddonSession } from './paramAddon/useParamAddonSession';
 import type { useConstructSession } from './construct/useConstructSession';
 import { useFileWorkspace } from './files/useFileWorkspace';
 import { useImageWorkspacePart } from './images/useProjectImageSessions';
@@ -313,6 +322,7 @@ export function buildControllerExtraFlags(deps: {
     readonly machineExport: { readonly open: boolean };
     readonly trace: { readonly open: boolean };
     readonly construct: { readonly panelChrome: ReactNode };
+    readonly paramAddon: Pick<ParamAddonSession, 'open' | 'panelChrome' | 'partMoreItem'>;
     readonly solidTools: {
       readonly panelChrome: ReactNode;
       readonly open: boolean;
@@ -333,6 +343,7 @@ export function buildControllerExtraFlags(deps: {
       ws.projectImages.anyOpen ||
       ws.machineExport.open ||
       ws.trace.open ||
+      ws.paramAddon.open ||
       cam.active ||
       Boolean(meshMode?.active),
     camActive: cam.active,
@@ -342,10 +353,17 @@ export function buildControllerExtraFlags(deps: {
       deps.runtime.snapSettings.update((s) => setGridShown(s, !s.showGrid));
     },
     onSwitchToSketch: deps.modeHandlers.onSelectModeSketch,
-    constructChrome: ws.construct.panelChrome,
+    constructChrome: createElement(
+      Fragment,
+      null,
+      ws.construct.panelChrome,
+      ws.paramAddon.panelChrome,
+    ),
     solidToolsChrome: ws.solidTools.panelChrome,
     solidToolsOpen: ws.solidTools.open,
-    partMoreItems: ws.solidTools.partMoreItems,
+    partMoreItems: ws.paramAddon.partMoreItem
+      ? [...ws.solidTools.partMoreItems, ws.paramAddon.partMoreItem]
+      : ws.solidTools.partMoreItems,
     paintRadiusPx: ui.paintRadiusPx,
     newSketchPick:
       ui.openMenu === 'new-sketch'
