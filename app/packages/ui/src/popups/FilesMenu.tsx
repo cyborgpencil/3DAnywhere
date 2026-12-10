@@ -48,6 +48,14 @@ function FilesPrimaryActions(props: FilesMenuProps): ReactElement {
   return (
     <>
       <div className="morem__hd">FILES</div>
+      {props.onOpenProjects ? (
+        <MenuActionItem
+          testId="files-projects"
+          label="Projects…"
+          tooltip="See every project with its picture and location"
+          onClick={props.onOpenProjects}
+        />
+      ) : null}
       <MenuActionItem testId="files-new-project" label="New project" onClick={props.onNewProject} />
       <MenuActionItem testId="files-open" label="Open / Import…" onClick={props.onOpenImport} />
       {props.onImportImage ? (

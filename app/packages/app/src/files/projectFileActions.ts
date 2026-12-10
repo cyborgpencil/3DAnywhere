@@ -12,6 +12,7 @@ import {
   getLiveScanAttachments,
   reloadProjectScans,
 } from '../scanMode/scanRegistry';
+import { saveOpenProjectThumbnail } from '../projectScreen/projectThumbnails';
 import { createInitialSketchDocument } from '../runtimeHelpers';
 import { requireFileTransfer } from './fileTransferLoader';
 import { getImportedBodies, setImportedBodies } from './importRegistry';
@@ -29,10 +30,11 @@ function nextCopyName(name: string, existing: readonly string[]): string {
   return candidate;
 }
 
-/** Saves the open project's pending snapshot and workspace before another one opens. */
+/** Saves the open project's pending snapshot, workspace and thumbnail before another one opens. */
 async function flushBoth(runtime: AppRuntime): Promise<void> {
   await runtime.launch.flushAutosave('manual');
   await runtime.workspace.flush();
+  await saveOpenProjectThumbnail(runtime);
 }
 
 /**
@@ -51,10 +53,11 @@ function openBlankProject(runtime: AppRuntime, next: ProjectDocument): void {
   clearScanRegistry();
 }
 
-/** Starts a new empty project after flushing autosave for the previous one. */
-export async function startNewProject(runtime: AppRuntime): Promise<void> {
+/** Starts a new empty project (optionally named) after flushing autosave for the previous one. */
+export async function startNewProject(runtime: AppRuntime, name?: string): Promise<void> {
   await flushBoth(runtime);
-  const next = createBlankProject(runtime);
+  const blank = createBlankProject(runtime);
+  const next: ProjectDocument = name === undefined ? blank : { ...blank, name };
   openBlankProject(runtime, next);
   await runtime.storage.saveProject(next);
 }
@@ -123,6 +126,7 @@ export async function openStoredProject(runtime: AppRuntime, projectId: NodeId):
   await reloadAttachments(runtime, stored.document);
   await reloadProjectImages(runtime.storage, stored.document);
   await reloadProjectScans(runtime.storage, stored.document);
+  await runtime.storage.markOpened(projectId);
 }
 
 export async function restoreSnapshot(runtime: AppRuntime, snapshotId: string): Promise<void> {

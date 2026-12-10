@@ -71,6 +71,7 @@ menu1 = (
     '<div class="smenu">'
     '<div class="hd-row"><span style="font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--dim)">SETTINGS</span><span class="xbtn">&times;</span></div>'
     '<div class="hd">PROJECT</div>'
+    + mi('Projects…')
     + mi('New project')
     + mi('Open / Import…', 'Ctrl+O')
     + mi('Rename…') + mi('Duplicate') + mi('Delete…')

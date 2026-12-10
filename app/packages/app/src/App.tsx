@@ -32,6 +32,8 @@ import {
   openDiagnosticsModal,
   subscribeErrorsUi,
 } from './errors/errorsBus';
+import { AppProjectScreenOverlay } from './projectScreen/AppProjectScreenOverlay';
+import { useProjectThumbnailAutosave } from './projectScreen/useProjectThumbnailAutosave';
 import { AppSettingsOverlay } from './settings/AppSettingsOverlay';
 import {
   getSettingsUiState,
@@ -62,6 +64,7 @@ function useCanvasWiring(
   },
 ): void {
   const { isToolActiveRef, onFeedbackChange, onLongPressRef } = longPressHandlers;
+  useProjectThumbnailAutosave(runtime, canvasRef);
   useEffect(() => {
     const canvasEl = canvasRef.current;
     if (!canvasEl) {
@@ -318,6 +321,7 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
             onEditFeature={openFeaturesPanel}
           />
           <AppSettingsOverlay runtime={activeRuntime} onOpenSnapshots={openSnapshotsMenu} />
+          <AppProjectScreenOverlay runtime={activeRuntime} />
           {enableTestHarness ? <LazyTestHarnessBridge runtime={activeRuntime} /> : null}
         </>
       }

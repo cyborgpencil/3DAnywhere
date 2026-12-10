@@ -1,4 +1,12 @@
-import type { NodeId } from '@3da/core';
+import { CURRENT_SCHEMA_VERSION, type NodeId } from '@3da/core';
+import {
+  THUMBNAIL_MAX_BYTES,
+  base64TextToBytes,
+  bytesToBase64Text,
+  projectMetaPath,
+  projectThumbnailPath,
+  writeProjectMetaFile,
+} from './projectMeta';
 import type {
   IndexStoreBackend,
   RawFileBackend,
@@ -35,24 +43,6 @@ function attachmentPath(projectId: NodeId, name: string): string {
   return `${importsDir(projectId)}/${fileName}`;
 }
 
-function bytesToBase64(bytes: Uint8Array): string {
-  let binary = '';
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
-}
-
-function base64ToBytes(text: string): Uint8Array {
-  const binary = atob(text);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-}
-
 async function removeDirFiles(files: RawFileBackend, dirPath: string): Promise<void> {
   const names = await files.list(dirPath);
   for (const name of names) {
@@ -78,6 +68,8 @@ export async function deleteStoredProject(
     await removeDirFiles(deps.files, imagesDir(projectId));
     await deps.files.remove(`projects/${projectId}/project.json`);
     await deps.files.remove(`projects/${projectId}/workspace.json`).catch(() => undefined);
+    await deps.files.remove(projectMetaPath(projectId)).catch(() => undefined);
+    await deps.files.remove(projectThumbnailPath(projectId)).catch(() => undefined);
     await deps.index.deleteProject(projectId);
     const meta = await deps.index.getMeta();
     if (meta.lastOpenedProjectId === projectId) {
@@ -112,7 +104,7 @@ export async function writeProjectAttachment(
     const targetPath = attachmentPath(projectId, name);
     const tempPath = `${targetPath}.tmp-${deps.nextNonce()}`;
     try {
-      await deps.files.writeText(tempPath, bytesToBase64(bytes));
+      await deps.files.writeText(tempPath, bytesToBase64Text(bytes));
       await deps.files.replace(tempPath, targetPath);
     } catch (error) {
       await deps.files.remove(tempPath).catch(() => undefined);
@@ -131,7 +123,7 @@ export async function readProjectAttachment(
   if (raw === null) {
     return null;
   }
-  return base64ToBytes(raw);
+  return base64TextToBytes(raw);
 }
 
 /** Lists attachment file names stored under the project imports and images folders. */
@@ -144,4 +136,63 @@ export async function listProjectAttachments(
     deps.files.list(imagesDir(projectId)),
   ]);
   return [...importsList, ...imagesList.map((name) => `images/${name}`)];
+}
+
+/** Makes the project the launch target and stamps its last-opened time (no-op if it is not stored). */
+export async function markProjectOpened(deps: ProjectAdminDeps, projectId: NodeId): Promise<void> {
+  await deps.runWrite(projectId, 'mark-opened', async () => {
+    const entry = await deps.index.getProject(projectId);
+    if (!entry) {
+      return;
+    }
+    const next = { ...entry, lastOpenedAt: deps.now() };
+    await deps.index.putProject(next);
+    const meta = await deps.index.getMeta();
+    if (meta.lastOpenedProjectId !== projectId) {
+      await deps.index.setMeta({ ...meta, lastOpenedProjectId: projectId });
+    }
+    await writeProjectMetaFile(deps, next, CURRENT_SCHEMA_VERSION);
+  });
+}
+
+/** Stores the project thumbnail (WebP bytes as base64 text) and refreshes meta.json. */
+export async function writeProjectThumbnail(
+  deps: ProjectAdminDeps,
+  projectId: NodeId,
+  bytes: Uint8Array,
+): Promise<void> {
+  if (bytes.length === 0 || bytes.length > THUMBNAIL_MAX_BYTES) {
+    throw new RangeError('Thumbnail must be between 1 byte and 200 KB.');
+  }
+  await deps.runWrite(projectId, 'write-thumbnail', async () => {
+    const entry = await deps.index.getProject(projectId);
+    if (!entry) {
+      return;
+    }
+    const target = projectThumbnailPath(projectId);
+    const temp = `${target}.tmp-${deps.nextNonce()}`;
+    try {
+      await deps.files.writeText(temp, bytesToBase64Text(bytes));
+      await deps.files.replace(temp, target);
+    } catch (error) {
+      await deps.files.remove(temp).catch(() => undefined);
+      throw error;
+    }
+    const next = { ...entry, thumbnailAt: deps.now() };
+    await deps.index.putProject(next);
+    await writeProjectMetaFile(deps, next, CURRENT_SCHEMA_VERSION);
+  });
+}
+
+/** Reads the project thumbnail bytes, or null when there is none or it cannot be decoded. */
+export async function readProjectThumbnail(
+  deps: Pick<ProjectAdminDeps, 'files'>,
+  projectId: NodeId,
+): Promise<Uint8Array | null> {
+  try {
+    const raw = await deps.files.readText(projectThumbnailPath(projectId));
+    return raw === null || raw.length === 0 ? null : base64TextToBytes(raw);
+  } catch {
+    return null;
+  }
 }

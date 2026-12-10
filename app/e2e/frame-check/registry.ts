@@ -27,6 +27,10 @@ import {
 } from './scenarios/menusAndSvg.ts';
 import { runOffset03Scenario, runOffset04Scenario } from './scenarios/offset.ts';
 import {
+  runProj03ListDesktopScenario,
+  runProj04NewDesktopScenario,
+} from './scenarios/projectScreen.ts';
+import {
   runExtrude01Scenario,
   runExtrude02Scenario,
   runProjectFiles01Scenario,
@@ -94,6 +98,20 @@ export const FRAME_SCENARIOS: readonly FrameScenarioEntry[] = [
     is3d: false,
     smoke: true,
     run: runSpb07GridScenario,
+  },
+  {
+    id: 'proj-03-list-desktop',
+    aliases: ['proj-03', 'project-screen/mockups/proj-03-list-desktop.html'],
+    htmlRelPath: 'project-screen/mockups/proj-03-list-desktop.html',
+    is3d: false,
+    run: runProj03ListDesktopScenario,
+  },
+  {
+    id: 'proj-04-new-desktop',
+    aliases: ['proj-04', 'project-screen/mockups/proj-04-new-desktop.html'],
+    htmlRelPath: 'project-screen/mockups/proj-04-new-desktop.html',
+    is3d: false,
+    run: runProj04NewDesktopScenario,
   },
   {
     id: 'offset-03-linked-after-change',

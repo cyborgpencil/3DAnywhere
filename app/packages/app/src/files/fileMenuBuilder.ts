@@ -1,5 +1,6 @@
-import { setDisplayUnitCommand } from '@3da/core';
+import { isFeatureEnabled, setDisplayUnitCommand } from '@3da/core';
 import type { FileActionsMenuProps } from '@3da/ui';
+import { openProjectScreen } from '../projectScreen/projectScreenBus';
 import type { AppRuntime } from '../runtime';
 import { requireFileTransfer } from './fileTransferLoader';
 import {
@@ -41,6 +42,7 @@ export function buildFileMenu(draft: FileMenuDraft): FileActionsMenuProps {
         draft.clearToast?.();
       }, 'Could not create a new project.');
     },
+    onOpenProjects: isFeatureEnabled('projectScreen') ? openProjectScreen : undefined,
     onOpenImport: draft.onOpenImport,
     onImportImage: draft.onImportImage,
     onExportProject: () => {

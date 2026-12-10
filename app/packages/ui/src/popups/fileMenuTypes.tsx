@@ -17,6 +17,8 @@ export type FileActionsMenuProps = {
   readonly recentProjects?: readonly FileMenuProject[] | undefined;
   readonly snapshots?: readonly FileMenuSnapshot[] | undefined;
   readonly onNewProject?: (() => void) | undefined;
+  /** Opens the Project Screen (every stored project with its thumbnail and location). */
+  readonly onOpenProjects?: (() => void) | undefined;
   readonly onOpenImport?: (() => void) | undefined;
   readonly onExportProject?: (() => void) | undefined;
   readonly onShareProject?: (() => void) | undefined;

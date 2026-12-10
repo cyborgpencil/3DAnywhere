@@ -3,6 +3,7 @@ import { migrateDocument, needsMigration } from '../project/migrations';
 import { createIndexedDbIndexBackend, isIndexedDbSupported } from './indexedDbIndex';
 import { createMemoryFileBackend, createMemoryIndexBackend } from './memoryBackend';
 import { createOpfsFileBackend, isOpfsSupported } from './opfsBackend';
+import { upsertProjectIndex } from './projectMeta';
 import { createBrowserStoragePersistence, createMemoryStoragePersistence } from './persistence';
 import {
   MAX_SNAPSHOTS_PER_PROJECT,
@@ -10,7 +11,6 @@ import {
   isQuotaExceededError,
   type IndexStoreBackend,
   type LaunchResult,
-  type ProjectIndexEntry,
   type ProjectStorage,
   type ProjectStorageOptions,
   type RawFileBackend,
@@ -28,6 +28,9 @@ import {
   deleteStoredProject,
   listProjectAttachments,
   markProjectExported,
+  markProjectOpened,
+  readProjectThumbnail,
+  writeProjectThumbnail,
   readProjectAttachment,
   writeProjectAttachment,
 } from './projectAdmin';
@@ -106,25 +109,6 @@ function notifyQuotaError(
   throw quotaError;
 }
 
-async function upsertProjectIndex(
-  index: IndexStoreBackend,
-  doc: ProjectDocument,
-  openedAt: number,
-): Promise<void> {
-  const existing = await index.getProject(doc.id);
-  const entry: ProjectIndexEntry = {
-    id: doc.id,
-    name: doc.name,
-    lastOpenedAt: openedAt,
-    lastExportedAt: existing?.lastExportedAt ?? null,
-  };
-  await index.putProject(entry);
-  const meta = await index.getMeta();
-  if (meta.lastOpenedProjectId !== doc.id) {
-    await index.setMeta({ ...meta, lastOpenedProjectId: doc.id });
-  }
-}
-
 async function resolveLaunchProjectId(index: IndexStoreBackend): Promise<NodeId | null> {
   const meta = await index.getMeta();
   if (meta.lastOpenedProjectId !== null) {
@@ -169,14 +153,14 @@ async function saveProjectImpl(
       JSON.stringify(record),
       ctx.nextNonce(),
     );
-    await upsertProjectIndex(ctx.index, doc, savedAt);
+    await upsertProjectIndex(ctx, doc, savedAt);
     return record;
   });
 }
 
 /**
  * Before a stored project written by an older schema is overwritten, keep it as a snapshot
- * (`ARCHITECTURE.md` §14; it counts toward the 10). Returns that snapshot's sequence, or 0.
+ * (`ARCHITECTURE.md` Â§14; it counts toward the 10). Returns that snapshot's sequence, or 0.
  */
 async function keepPreMigrationSnapshot(ctx: StorageContext, projectId: NodeId): Promise<number> {
   const existing = await readJsonFile<StoredProjectFile>(ctx.files, projectFilePath(projectId));
@@ -277,7 +261,7 @@ async function writeSnapshotImpl(
     for (const stale of evicted) {
       await ctx.files.remove(snapshotFilePath(doc.id, stale.id)).catch(() => undefined);
     }
-    await upsertProjectIndex(ctx.index, doc, createdAt);
+    await upsertProjectIndex(ctx, doc, createdAt);
     return meta;
   });
 }
@@ -310,7 +294,7 @@ async function restoreRecoveryImpl(
       JSON.stringify(record),
       ctx.nextNonce(),
     );
-    await upsertProjectIndex(ctx.index, document, savedAt);
+    await upsertProjectIndex(ctx, document, savedAt);
     return document;
   });
 }
@@ -338,7 +322,7 @@ async function discardRecoveryImpl(
       await ctx.files.remove(snapshotFilePath(projectId, stale.id)).catch(() => undefined);
     }
     const document = migrateDocument(project.document);
-    await upsertProjectIndex(ctx.index, document, ctx.now());
+    await upsertProjectIndex(ctx, document, ctx.now());
     return document;
   });
 }
@@ -348,6 +332,7 @@ type LaunchDeps = {
   readonly index: IndexStoreBackend;
   readonly persistence: ProjectStorageOptions['persistence'];
   readonly now: () => number;
+  readonly nextNonce: () => string;
   readonly runWrite: StorageContext['runWrite'];
 };
 
@@ -403,7 +388,7 @@ async function launchProjectImpl(deps: LaunchDeps): Promise<LaunchResult> {
       };
     }
   }
-  await upsertProjectIndex(deps.index, project.document, deps.now());
+  await upsertProjectIndex(deps, project.document, deps.now(), 'open');
   return { kind: 'opened', persisted, project, migratedFromSchema };
 }
 
@@ -459,6 +444,7 @@ export function createProjectStorage(options: ProjectStorageOptions): ProjectSto
         index: options.index,
         persistence: options.persistence,
         now,
+        nextNonce: ctx.nextNonce,
         runWrite: ctx.runWrite,
       }),
     restoreRecovery: (projectId, snapshotId) => restoreRecoveryImpl(ctx, projectId, snapshotId),
@@ -471,6 +457,9 @@ export function createProjectStorage(options: ProjectStorageOptions): ProjectSto
     },
     deleteProject: (projectId) => deleteStoredProject(ctx, projectId),
     markExported: (projectId, exportedAt) => markProjectExported(ctx, projectId, exportedAt),
+    markOpened: (projectId) => markProjectOpened(ctx, projectId),
+    writeThumbnail: (projectId, bytes) => writeProjectThumbnail(ctx, projectId, bytes),
+    readThumbnail: (projectId) => readProjectThumbnail(ctx, projectId),
     writeAttachment: (projectId, name, bytes) =>
       writeProjectAttachment(ctx, projectId, name, bytes),
     readAttachment: (projectId, name) => readProjectAttachment(ctx, projectId, name),

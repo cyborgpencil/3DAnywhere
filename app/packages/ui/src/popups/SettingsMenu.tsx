@@ -37,6 +37,13 @@ function ProjectMenuItems(
   return (
     <>
       <div className="morem__hd">PROJECT</div>
+      {props.onOpenProjects ? (
+        <MenuActionItem
+          testId="settings-projects"
+          label="Projects…"
+          onClick={closeThen(c, props.onOpenProjects)}
+        />
+      ) : null}
       <MenuActionItem
         testId="settings-new-project"
         label="New project"

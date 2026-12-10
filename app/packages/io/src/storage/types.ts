@@ -66,6 +66,27 @@ export type ProjectIndexEntry = {
   readonly name: string;
   readonly lastOpenedAt: number;
   readonly lastExportedAt: number | null;
+  /** Project Screen fields; absent on entries written before the screen existed. */
+  readonly createdAt?: number | undefined;
+  readonly updatedAt?: number | undefined;
+  /** The storage path shown to the user (never a machine path). */
+  readonly location?: string | undefined;
+  readonly schemaVersion?: number | undefined;
+  /** When `thumbnail.webp.b64` was last written, or null when the project has none. */
+  readonly thumbnailAt?: number | null | undefined;
+};
+
+/** `projects/<id>/meta.json`: a portable copy of the index entry, refreshed on save, open and thumbnail writes. */
+export type ProjectMeta = {
+  readonly id: NodeId;
+  readonly name: string;
+  readonly location: string;
+  readonly createdAt: number;
+  readonly updatedAt: number;
+  readonly lastOpenedAt: number;
+  /** File name of the thumbnail next to meta.json, or null when there is none yet. */
+  readonly thumbnail: string | null;
+  readonly schemaVersion: number;
 };
 
 export type StorageMeta = {
@@ -137,6 +158,8 @@ export type StorageWriteOperation =
   | 'delete-project'
   | 'write-attachment'
   | 'write-workspace'
+  | 'write-thumbnail'
+  | 'mark-opened'
   | 'mark-exported';
 
 export type StorageFullEvent = {
@@ -198,6 +221,12 @@ export type ProjectStorage = {
   readonly onStorageFull: (listener: (event: StorageFullEvent) => void) => Unsubscribe;
   readonly deleteProject: (projectId: NodeId) => Promise<void>;
   readonly markExported: (projectId: NodeId, exportedAt?: number) => Promise<void>;
+  /** Makes this the project the app opens at launch and stamps its last-opened time. */
+  readonly markOpened: (projectId: NodeId) => Promise<void>;
+  /** Stores the project's screenshot thumbnail (WebP bytes, small) and refreshes meta.json. */
+  readonly writeThumbnail: (projectId: NodeId, bytes: Uint8Array) => Promise<void>;
+  /** The project's thumbnail bytes, or null when none was written yet. */
+  readonly readThumbnail: (projectId: NodeId) => Promise<Uint8Array | null>;
   readonly writeAttachment: (projectId: NodeId, name: string, bytes: Uint8Array) => Promise<void>;
   readonly readAttachment: (projectId: NodeId, name: string) => Promise<Uint8Array | null>;
   readonly listAttachments: (projectId: NodeId) => Promise<readonly string[]>;

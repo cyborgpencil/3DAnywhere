@@ -11,7 +11,7 @@ sep = '<div style="border-top:1px solid var(--line);margin:4px 2px"></div>'
 menu = ('<div class="cmenu" style="left:940px;bottom:48px;width:242px">'
         '<div style="height:26px;font-weight:700;color:var(--txt);border-bottom:1px solid var(--line);margin-bottom:4px">Bracket.3da</div>'
         '<div style="height:20px;font-size:10px;color:var(--dim);font-weight:700;letter-spacing:.08em">FILES</div>'
-        + item('New project') + item('Open / Import…', 'Ctrl+O') + item('Import image…')
+        + item('Projects…') + item('New project') + item('Open / Import…', 'Ctrl+O') + item('Import image…')
         + item('Rename…') + item('Duplicate') + item('Delete…')
         + item('Export .3da', 'Ctrl+S') + item('Share .3da') + item('Export STL') + item('Export 3MF') + item('Export STEP')
         + item('Import SVG…', 'Ctrl+I') + item('Export sketch as SVG…', 'Ctrl+Shift+E') + item('Export for machine…')
