@@ -370,19 +370,17 @@ function appendCustomLines(lines: string[], blocks: readonly string[] | undefine
   }
 }
 
-/** Deterministic multi-op `.nc` post-processor with `M6` modal restatement and `;@MKR` metadata. */
-export function generateMultiOpCamGcode(input: MultiOpGcodeInput): string {
-  if (input.units === 'in') {
-    throw new Error('G20 inch mode is not allowed; CAM post enforces millimetres (G21).');
-  }
-  const active = input.operations.filter((entry) => !entry.operation.suppressed);
+function buildMultiOpHeader(
+  input: MultiOpGcodeInput,
+  active: readonly MultiOpGcodeEntry[],
+): string[] {
   const dialectLabel =
     input.setup.machine === 'grbl'
       ? CAM_POST_DIALECTS.grbl
       : input.setup.machine === 'carvera-air'
         ? CAM_POST_DIALECTS['carvera-air']
         : input.setup.machine;
-  const rawLines: string[] = [
+  const lines: string[] = [
     '%',
     `(3DAnywhere CAM - ${input.projectName ?? 'Multi-Op Program'})`,
     `(Post: ${dialectLabel} | Ops: ${String(active.length)})`,
@@ -392,7 +390,7 @@ export function generateMultiOpCamGcode(input: MultiOpGcodeInput): string {
     if (!seenTools.has(entry.tool.toolNumber)) seenTools.set(entry.tool.toolNumber, entry.tool);
   }
   if (input.setup.machine === 'carvera-air') {
-    for (const tool of seenTools.values()) rawLines.push(buildMultiOpMkrToolHeader(tool));
+    for (const tool of seenTools.values()) lines.push(buildMultiOpMkrToolHeader(tool));
     const stockHeaders = buildMkrPreviewHeaders(
       input.setup,
       active[0]?.tool ?? {
@@ -409,9 +407,19 @@ export function generateMultiOpCamGcode(input: MultiOpGcodeInput): string {
       },
       input.stock,
     );
-    for (const h of stockHeaders.slice(1)) rawLines.push(h);
+    for (const h of stockHeaders.slice(1)) lines.push(h);
   }
-  rawLines.push('G21 G90 G17 G94', input.setup.wcsCode);
+  lines.push('G21 G90 G17 G94', input.setup.wcsCode);
+  return lines;
+}
+
+/** Deterministic multi-op `.nc` post-processor with `M6` modal restatement and `;@MKR` metadata. */
+export function generateMultiOpCamGcode(input: MultiOpGcodeInput): string {
+  if (input.units === 'in') {
+    throw new Error('G20 inch mode is not allowed; CAM post enforces millimetres (G21).');
+  }
+  const active = input.operations.filter((entry) => !entry.operation.suppressed);
+  const rawLines = buildMultiOpHeader(input, active);
 
   let lastToolNum: number | null = null;
   let lastRpm = -1;

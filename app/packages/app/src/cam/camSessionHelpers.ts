@@ -405,9 +405,38 @@ function dispatchRecalcOp(
   else void fns.onGenerateFinishing();
 }
 
+function useCam25dAction(deps: CamOpsDeps, runJob: RunJobFn) {
+  return useCallback(
+    () =>
+      runJob(
+        (mod) =>
+          run25dJob({
+            mod,
+            runtime: deps.runtime,
+            meshes: deps.meshes,
+            setupDraft: deps.setupDraft,
+            draft25d: deps.draft25d ?? default25dDraft(mod),
+            opResults: deps.opResults,
+            onProgress: deps.setProgressText,
+          }),
+        (n) => `Generated ${String(n)} 2.5D segments`,
+      ),
+    [
+      deps.draft25d,
+      deps.meshes,
+      deps.opResults,
+      deps.runtime,
+      deps.setProgressText,
+      deps.setupDraft,
+      runJob,
+    ],
+  );
+}
+
 export function useCamRunHandlers(deps: CamOpsDeps, ensureLoaded: () => Promise<CamFeatureModule>) {
   const { runtime, setupDraft, finishingDraft } = deps;
   const runJob = useCamJobRunner(deps, ensureLoaded);
+  const onGenerate25d = useCam25dAction(deps, runJob);
 
   const onGenerateFinishing = useCallback(
     () =>
@@ -465,24 +494,6 @@ export function useCamRunHandlers(deps: CamOpsDeps, ensureLoaded: () => Promise<
         (n) => `Generated ${String(n)} drill segments`,
       ),
     [deps, runJob, runtime, setupDraft],
-  );
-
-  const onGenerate25d = useCallback(
-    () =>
-      runJob(
-        (mod) =>
-          run25dJob({
-            mod,
-            runtime,
-            meshes: deps.meshes,
-            setupDraft,
-            draft25d: deps.draft25d ?? default25dDraft(mod),
-            opResults: deps.opResults,
-            onProgress: deps.setProgressText,
-          }),
-        (n) => `Generated ${String(n)} 2.5D segments`,
-      ),
-    [deps.draft25d, deps.meshes, deps.opResults, deps.setProgressText, runJob, runtime, setupDraft],
   );
 
   const onRecalcOp = (op: CamOperation) => {
