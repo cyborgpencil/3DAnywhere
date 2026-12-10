@@ -1,0 +1,127 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+:root{--bg:#1b1e21;--panel:#262a2e;--panel2:#2f3439;--line:#3a4046;--txt:#d9dde1;--dim:#8b939b;--tq:#2ec4c6;--or:#ff8a3d;--geo:#e9ecef}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1280px;height:720px;background:var(--bg);font-family:Inter,Roboto,"Segoe UI",sans-serif;color:var(--txt);overflow:hidden;position:relative}
+.canvas{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,#262b30 0%,#1b1e21 70%)}
+.rail{position:absolute;top:10px;bottom:52px;width:66px;background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;align-items:center;padding:6px 0;gap:2px;box-shadow:0 6px 18px #0007}
+.rail.l{left:8px}.rail.r{right:8px}
+.btn{width:62px;height:44px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--dim);white-space:nowrap;position:relative}
+.btn svg{width:18px;height:18px;stroke:var(--txt);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.btn.on{background:#2ec4c622;color:var(--tq);outline:1.5px solid var(--tq)}
+.btn.on svg{stroke:var(--tq)}
+.btn.off{opacity:.45}
+.mdd{width:58px;height:28px;border-radius:8px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 6px;font-size:11px;font-weight:700;color:var(--txt);margin-bottom:2px}
+.mdd i{border:4px solid transparent;border-top-color:var(--dim);margin-top:4px}
+.sep{width:40px;height:1px;background:var(--line);margin:3px 0}
+.spacer{flex:1}
+.pill{position:absolute;top:12px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--txt);background:#262a2ef0;border:1px solid var(--line);padding:6px 14px;border-radius:12px;white-space:nowrap;display:flex;align-items:center;gap:10px}
+.pill b{color:var(--tq)}
+.pill .tog{padding:2px 8px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);font-size:11px;color:var(--txt)}
+.pill .tog.on{border-color:var(--tq);color:var(--tq);background:#2ec4c61a}
+.dialog{position:absolute;left:84px;top:64px;width:270px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:0 8px 24px #0009}
+.dialog h3{font-size:14px;display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.edbadge{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px;background:#2ec4c622;color:var(--tq);border:1px solid #2ec4c666}
+.subhint{font-size:11px;color:var(--dim);margin-bottom:10px;line-height:1.35}
+.row{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--dim);margin:7px 0;gap:8px}
+.field{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 9px;color:var(--txt);font-size:12.5px;min-width:110px;text-align:right}
+.field.act{border-color:var(--tq)}
+.seg{display:flex;background:var(--bg);border-radius:8px;padding:2px;gap:2px}
+.seg div{padding:4px 9px;font-size:11px;border-radius:6px;color:var(--dim)}
+.seg .sel{background:var(--panel2);color:var(--txt);font-weight:600}
+.dbtns{display:flex;gap:8px;margin-top:12px}
+.dbtns div{flex:1;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600}
+.ok{background:var(--tq);color:#0d1f20}.no{background:var(--panel2);color:var(--txt)}
+.panel{position:absolute;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px 12px;box-shadow:0 8px 24px #0009;color:var(--txt);font-size:12px}
+.fhead{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:700;text-transform:uppercase;color:var(--dim);margin-bottom:8px;letter-spacing:.04em}
+.frow{height:34px;border-radius:9px;padding:0 9px;display:flex;align-items:center;justify-content:space-between;font-size:12.5px;margin-bottom:3px;border:1px solid transparent}
+.frow.editing{background:#2ec4c61f;border-color:var(--tq);color:var(--txt)}
+.frow.rolled{opacity:.42}
+.tag{font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;background:var(--panel2);color:var(--dim)}
+.tag.tq{background:#2ec4c626;color:var(--tq)}
+.tag.rb{background:#ff8a3d24;color:var(--or)}
+.tabs{position:absolute;left:8px;right:8px;bottom:6px;height:38px;background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;align-items:center;padding:0 6px;gap:4px}
+.tab{height:28px;padding:0 12px;border-radius:9px;font-size:12px;display:flex;align-items:center;gap:6px;color:var(--dim)}
+.tab.sel{background:var(--panel2);color:var(--txt);box-shadow:inset 0 -2px 0 var(--tq)}
+.cubewrap{position:absolute;right:96px;bottom:56px;width:140px;height:140px;transform:scale(.82);transform-origin:100% 100%}
+.vb{position:absolute;width:36px;height:36px;border-radius:18px;background:var(--panel);border:1px solid var(--line);display:flex;align-items:center;justify-content:center}
+.vb svg{width:17px;height:17px;stroke:var(--txt);fill:none;stroke-width:1.7}
+.note{position:absolute;font-size:11px;color:#0d1f20;background:#ffd166;border-radius:10px;padding:6px 9px;box-shadow:0 3px 10px #0008;line-height:1.35}
+.note b{display:inline-flex;width:16px;height:16px;border-radius:8px;background:#0d1f20;color:#ffd166;align-items:center;justify-content:center;font-size:10px;margin-right:5px}
+</style></head><body><div class="canvas">
+<svg style="position:absolute;left:0;top:0" width="1280" height="720">
+  <defs><linearGradient id="spec" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+  <g opacity=".42" stroke="#45505c" stroke-width="1">
+    <path d="M220 350L920 120M260 400L960 170M300 450L1000 220M340 500L1040 270"/>
+    <path d="M320 260L960 490M380 220L1020 450M440 180L1080 410"/>
+    <path d="M400 390L880 232" stroke="#e5534b" stroke-opacity=".75" stroke-width="1.4"/>
+    <path d="M460 280L820 410" stroke="#57ab5a" stroke-opacity=".75" stroke-width="1.4"/>
+  </g>
+  <!-- Pre-feature solid shell preview: outer body grey, inner wall cyan wireframe preview -->
+  <polygon points="520,250 690,195 790,235 620,290" fill="#9da4ab" fill-opacity=".42" stroke="#22272b" stroke-width="1.2"/>
+  <polygon points="520,250 620,290 620,415 520,375" fill="#7f878f" fill-opacity=".55" stroke="#22272b" stroke-width="1.2"/>
+  <polygon points="620,290 790,235 790,360 620,415" fill="#6a7178" fill-opacity=".55" stroke="#22272b" stroke-width="1.2"/>
+  <!-- Shell inner cavity preview (turquoise translucent) -->
+  <polygon points="546,254 688,208 764,238 622,284" fill="#2ec4c626" stroke="#2ec4c6" stroke-width="1.8"/>
+  <polygon points="546,254 622,284 622,388 546,358" fill="#2ec4c61c" stroke="#2ec4c6" stroke-width="1.4" stroke-dasharray="5 3"/>
+  <polygon points="622,284 764,238 764,342 622,388" fill="#2ec4c618" stroke="#2ec4c6" stroke-width="1.4" stroke-dasharray="5 3"/>
+  <!-- Rolled-back downstream Fillet/Chamfer ghosted as dashed hint -->
+  <path d="M518,376 Q518,392 536,396" fill="none" stroke="#ff8a3d" stroke-width="1.4" stroke-dasharray="4 4" opacity=".6"/>
+</svg>
+
+<div class="pill">
+  <span>Editing <b>Shell 1</b> · rolled back before step 3</span>
+  <span class="tog on">Pre-feature</span>
+  <span class="tog">Full preview</span>
+</div>
+
+<div class="dialog">
+  <h3>Shell 1 <span class="edbadge">Editing</span></h3>
+  <div class="subhint">Target body &amp; open faces picked on pre-step-3 geometry. Downstream steps replay on OK.</div>
+  <div class="row"><span>Target body</span><div class="field">Body 1</div></div>
+  <div class="row"><span>Open faces</span><div class="field act">Top face + 1 side</div></div>
+  <div class="row"><span>Wall thickness</span><div class="field act">2.5 mm</div></div>
+  <div class="row"><span>Direction</span><div class="seg"><div class="sel">Inside</div><div>Outside</div></div></div>
+  <div class="dbtns"><div class="no">✕ Cancel</div><div class="ok">✓ Update</div></div>
+</div>
+
+<div class="panel" style="right:84px;top:64px;width:276px">
+  <div class="fhead"><span>Features (Part 1)</span><span>4 steps</span></div>
+  <div class="frow"><span>1. Extrude 1</span><span class="tag">Extrude</span></div>
+  <div class="frow"><span>2. Hole 1</span><span class="tag">Hole</span></div>
+  <div class="frow editing"><span>3. Shell 1</span><span class="tag tq">Editing</span></div>
+  <div class="frow rolled"><span>4. Fillet 1</span><span class="tag rb">Rolled</span></div>
+</div>
+
+<div class="note" style="left:84px;top:376px;max-width:270px"><b>1</b>Pre-feature rollback context: editing an upstream step rolls the model back right before step 3 so hidden or later-filleted faces are pickable again.</div>
+<div class="note" style="left:84px;top:478px;max-width:270px"><b>2</b>Solid tools (Shell, Draft, Sweep, Loft, Circular Pattern, Mirror Body, Push/Pull) get live translucent preview + Timeline <i>Editing</i> state + workspace restore.</div>
+<div class="note" style="right:84px;top:284px;max-width:276px"><b>3</b>Unified <code>FeatureEditRegistry</code> owns every Timeline row &amp; tool card — no silent no-op edits or split handlers.</div>
+
+<div class="rail l">
+  <div class="mdd">Part <i></i></div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M4 16l8 4 8-4M4 16V9l8-4 8 4v7"/></svg>Extrude</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M12 3v18M7 6a5 6 0 0 0 0 12"/></svg>Revolve</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M4 20V10a6 6 0 0 1 6-6h10"/></svg>Fillet</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/></svg>Hole</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/></svg>Boolean</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M12 3v18M4 7h5v10H4zM15 7h5v10h-5z"/></svg>Split</div>
+  <div class="btn on"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>Shell</div>
+  <div class="spacer"></div><div class="sep"></div>
+  <div class="btn on"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Features</div>
+</div>
+
+<div class="rail r">
+  <div class="btn on"><svg viewBox="0 0 24 24"><path d="M5 3l12 8-5 1 3 6-2 1-3-6-4 3z"/></svg>Select</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg>Move</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/></svg>Measure</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>Snap</div>
+  <div class="spacer"></div><div class="sep"></div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Undo</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/></svg>Settings</div>
+</div>
+
+<div class="cubewrap">
+  <svg width="140" height="140" viewBox="0 0 170 170"><polygon points="49.5,75.6 106.2,93.7 150.5,70.6 93.8,52.6" fill="#3a4046" stroke="#539bf5" stroke-width="1.5"/><text x="100" y="73" font-size="11" font-weight="800" text-anchor="middle" fill="#d9dde1">TOP</text><polygon points="106.2,159.4 150.5,136.4 150.5,70.6 106.2,93.7" fill="#2a2f34" stroke="#57ab5a" stroke-width="1.5"/><text x="128" y="115" font-size="11" font-weight="800" text-anchor="middle" fill="#d9dde1">RIGHT</text><polygon points="49.5,141.4 106.2,159.4 106.2,93.7 49.5,75.6" fill="#30363b" stroke="#e5534b" stroke-width="1.5"/><text x="78" y="117" font-size="11" font-weight="800" text-anchor="middle" fill="#d9dde1">FRONT</text></svg>
+</div>
+
+<div class="tabs"><div class="tab sel">Part 1</div><div class="tab">+</div><div style="flex:1"></div><div class="tab" style="color:var(--dim)">Files · Bracket</div></div>
+</div></body></html>

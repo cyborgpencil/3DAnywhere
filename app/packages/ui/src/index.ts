@@ -156,6 +156,7 @@ export {
   type RightSliderBinding,
   type RailToolItem,
   type RightRailProps,
+  type StatusPillEditContext,
   type StatusPillProps,
   type ToastMessage,
 } from './rails';
@@ -258,6 +259,7 @@ export {
 export {
   ExtrudePanel,
   ExtrudeSelectionSection,
+  FeatureRepickBanner,
   FeaturesPanel,
   ModelSelectLayer,
   ExtrudeDepthHandle,
@@ -274,6 +276,7 @@ export {
   type ExtrudeSelectionFilterKind,
   type ExtrudeSelectionSectionProps,
   type ExtrudeSketchOption,
+  type FeatureRepickBannerProps,
   type FeaturesPanelProps,
   type ModelSelectBox,
   type MoveAxisKey,

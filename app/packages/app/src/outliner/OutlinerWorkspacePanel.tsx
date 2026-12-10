@@ -29,6 +29,7 @@ import {
   type ProjectImagesFeatureModule,
 } from '../images/projectImagesLoader';
 import type { AppRuntime } from '../runtime';
+import { isEditableConstructNode } from '../construct/constructEditHelpers';
 import { useModeView } from '../modeView/useModeView';
 import { buildOutlinerActions } from './outlinerActions';
 
@@ -50,6 +51,7 @@ export type OutlinerWorkspacePanelProps = {
   readonly onOpenAddPlane?: (() => void) | undefined;
   readonly onOpenAddAxis?: (() => void) | undefined;
   readonly onOpenAddPoint?: (() => void) | undefined;
+  readonly onEditConstructNode?: ((nodeId: NodeId) => void) | undefined;
   readonly onSelectNodeOverride?: ((nodeId: NodeId) => boolean) | undefined;
   readonly onSketchPick?: ((sketchId: NodeId) => boolean) | undefined;
   readonly showToast?: ((text: string, tone?: 'success' | 'warn') => void) | undefined;
@@ -267,13 +269,19 @@ function useOutlinerRows(
   );
   const styledRows = useMemo((): readonly OutlinerRow[] => {
     const styles = isFeatureEnabled('materialsMode') ? props.doc.bodyStyles : undefined;
-    if (!styles) return baseRows;
     return baseRows.map((row) => {
-      if (row.kind !== 'body') return row;
-      const body = props.doc.nodes[row.id];
-      const key = body?.kind === 'body' ? (body.sourceFeatureId ?? body.id) : row.id;
-      const colorDotHex = styles[key]?.colorHex ?? styles[row.id]?.colorHex;
-      return colorDotHex ? { ...row, colorDotHex } : row;
+      const node = props.doc.nodes[row.id];
+      const canEditConstruct = isEditableConstructNode(node);
+      const colorDotHex =
+        styles && row.kind === 'body' && node?.kind === 'body'
+          ? (styles[node.sourceFeatureId ?? node.id]?.colorHex ?? styles[row.id]?.colorHex)
+          : undefined;
+      if (!canEditConstruct && !colorDotHex) return row;
+      return {
+        ...row,
+        ...(canEditConstruct ? { canEditConstruct: true } : {}),
+        ...(colorDotHex ? { colorDotHex } : {}),
+      };
     });
   }, [baseRows, props.doc]);
   return useMemo((): readonly OutlinerRow[] => {
@@ -336,6 +344,7 @@ export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): Reac
         onFilter={props.setFilter}
         onToggleCollapse={props.onToggleCollapse}
         onEditSketch={props.onEditSketch}
+        onEditConstructNode={props.onEditConstructNode}
         {...actions}
       />
       <OutlinerExtraDialogs

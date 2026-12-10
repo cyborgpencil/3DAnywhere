@@ -2,6 +2,8 @@ import type { NodeId } from '../document/ids';
 import { isContainerNode } from '../document/factory';
 import type {
   AxisNode,
+  ConstructionAxisSource,
+  ConstructionPointSource,
   ContainerNode,
   DocumentNode,
   PlaneNode,
@@ -298,6 +300,46 @@ export function updatePlaneCommand(planeId: NodeId, patch: PlaneUpdatePatch): Co
 /** Adds a construction plane under a parent container. */
 export function addPlaneCommand(node: PlaneNode): Command {
   return addNodeCommand(node);
+}
+
+export type AxisUpdatePatch = {
+  readonly name?: string | undefined;
+  readonly originMm?: Vec3Mm | undefined;
+  readonly direction?: Vec3 | undefined;
+  readonly source?: ConstructionAxisSource | undefined;
+};
+
+/** Updates an existing construction axis's origin, direction, or source in one undo step. */
+export function updateAxisCommand(axisId: NodeId, patch: AxisUpdatePatch): Command {
+  return createCommand('tree.updateAxis', 'Update axis', (draft) => {
+    const node = draft.nodes[axisId];
+    if (node?.kind !== 'axis') {
+      throw new Error(`Axis "${axisId}" does not exist.`);
+    }
+    if (patch.name !== undefined) node.name = patch.name;
+    if (patch.originMm !== undefined) node.originMm = { ...patch.originMm };
+    if (patch.direction !== undefined) node.direction = { ...patch.direction };
+    if (patch.source !== undefined) node.source = castDraft(patch.source);
+  });
+}
+
+export type PointUpdatePatch = {
+  readonly name?: string | undefined;
+  readonly positionMm?: Vec3Mm | undefined;
+  readonly source?: ConstructionPointSource | undefined;
+};
+
+/** Updates an existing construction point's coordinates or source in one undo step. */
+export function updatePointCommand(pointId: NodeId, patch: PointUpdatePatch): Command {
+  return createCommand('tree.updatePoint', 'Update point', (draft) => {
+    const node = draft.nodes[pointId];
+    if (node?.kind !== 'point') {
+      throw new Error(`Point "${pointId}" does not exist.`);
+    }
+    if (patch.name !== undefined) node.name = patch.name;
+    if (patch.positionMm !== undefined) node.positionMm = { ...patch.positionMm };
+    if (patch.source !== undefined) node.source = castDraft(patch.source);
+  });
 }
 
 /** Adds a construction axis under a parent container. */

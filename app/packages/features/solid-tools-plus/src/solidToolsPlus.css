@@ -59,6 +59,24 @@
   font-size: 11px;
   color: var(--text-2, #9aa4af);
 }
+.stplus-loft-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.stplus-editing-badge {
+  position: fixed;
+  left: 78px;
+  top: 66px;
+  z-index: 30;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+  font-size: 11.5px;
+  font-weight: 600;
+}
 .stplus-xyz input {
   width: 100%;
   min-width: 0;

@@ -41,10 +41,26 @@ function renderPanel<TProps extends object>(
   );
 }
 
+function withEditingBadge(
+  editingName: string | null | undefined,
+  panel: ReactElement,
+): ReactElement {
+  if (!editingName) return panel;
+  return (
+    <>
+      <div className="stplus-editing-badge" data-testid="construct-editing-badge">
+        Editing {editingName}
+      </div>
+      {panel}
+    </>
+  );
+}
+
 /** Lazy-loaded Construct dialog renderer (Add Plane / Add Axis / Add Point). */
 export function ConstructPanelsChrome(props: {
   readonly doc: ProjectDocument;
   readonly active: ActiveConstructKind;
+  readonly editingName?: string | null | undefined;
   readonly faceEval: SelectedFaceEvaluation | null;
   readonly planeDraft: AddPlaneDraft | null;
   readonly planeError: string | null;
@@ -62,49 +78,58 @@ export function ConstructPanelsChrome(props: {
 }): ReactElement | null {
   const eagerMod: ConstructFeatureModule | null = getLoadedConstructFeature();
   if (props.active === 'plane' && props.planeDraft) {
-    return renderPanel(eagerMod?.AddPlanePanel ?? null, LazyAddPlane, {
-      draft: props.planeDraft,
-      fromOptions: buildAddPlaneFromOptions(props.doc, props.faceEval),
-      hingeOptions: buildHingeOptions(props.doc),
-      errorMessage: props.planeError,
-      onChangeDraft: (patch: Partial<AddPlaneDraft>) => {
-        props.setPlaneDraft((cur) => (cur ? { ...cur, ...patch } : cur));
-      },
-      onFlip: () => {
-        props.setPlaneDraft((cur) =>
-          cur ? { ...cur, offsetMm: -cur.offsetMm, angleDeg: -cur.angleDeg } : cur,
-        );
-      },
-      onApply: props.onApplyPlane,
-      onCancel: props.onCancel,
-    });
+    return withEditingBadge(
+      props.editingName,
+      renderPanel(eagerMod?.AddPlanePanel ?? null, LazyAddPlane, {
+        draft: props.planeDraft,
+        fromOptions: buildAddPlaneFromOptions(props.doc, props.faceEval),
+        hingeOptions: buildHingeOptions(props.doc),
+        errorMessage: props.planeError,
+        onChangeDraft: (patch: Partial<AddPlaneDraft>) => {
+          props.setPlaneDraft((cur) => (cur ? { ...cur, ...patch } : cur));
+        },
+        onFlip: () => {
+          props.setPlaneDraft((cur) =>
+            cur ? { ...cur, offsetMm: -cur.offsetMm, angleDeg: -cur.angleDeg } : cur,
+          );
+        },
+        onApply: props.onApplyPlane,
+        onCancel: props.onCancel,
+      }),
+    );
   }
   if (props.active === 'axis' && props.axisDraft) {
-    return renderPanel(eagerMod?.AddAxisPanel ?? null, LazyAddAxis, {
-      draft: props.axisDraft,
-      lineOptions: buildSketchLineOptions(props.doc),
-      planeOptions: buildPlaneSelectOptions(props.doc),
-      errorMessage: props.axisError,
-      onChangeDraft: (patch: Partial<AddAxisDraft>) => {
-        props.setAxisDraft((cur) => (cur ? { ...cur, ...patch } : cur));
-      },
-      onApply: props.onApplyAxis,
-      onCancel: props.onCancel,
-    });
+    return withEditingBadge(
+      props.editingName,
+      renderPanel(eagerMod?.AddAxisPanel ?? null, LazyAddAxis, {
+        draft: props.axisDraft,
+        lineOptions: buildSketchLineOptions(props.doc),
+        planeOptions: buildPlaneSelectOptions(props.doc),
+        errorMessage: props.axisError,
+        onChangeDraft: (patch: Partial<AddAxisDraft>) => {
+          props.setAxisDraft((cur) => (cur ? { ...cur, ...patch } : cur));
+        },
+        onApply: props.onApplyAxis,
+        onCancel: props.onCancel,
+      }),
+    );
   }
   if (props.active === 'point' && props.pointDraft) {
-    return renderPanel(eagerMod?.AddPointPanel ?? null, LazyAddPoint, {
-      draft: props.pointDraft,
-      centerOptions: buildCircleCenterOptions(props.doc),
-      planeOptions: buildPlaneSelectOptions(props.doc),
-      axisOptions: buildAxisSelectOptions(props.doc),
-      errorMessage: props.pointError,
-      onChangeDraft: (patch: Partial<AddPointDraft>) => {
-        props.setPointDraft((cur) => (cur ? { ...cur, ...patch } : cur));
-      },
-      onApply: props.onApplyPoint,
-      onCancel: props.onCancel,
-    });
+    return withEditingBadge(
+      props.editingName,
+      renderPanel(eagerMod?.AddPointPanel ?? null, LazyAddPoint, {
+        draft: props.pointDraft,
+        centerOptions: buildCircleCenterOptions(props.doc),
+        planeOptions: buildPlaneSelectOptions(props.doc),
+        axisOptions: buildAxisSelectOptions(props.doc),
+        errorMessage: props.pointError,
+        onChangeDraft: (patch: Partial<AddPointDraft>) => {
+          props.setPointDraft((cur) => (cur ? { ...cur, ...patch } : cur));
+        },
+        onApply: props.onApplyPoint,
+        onCancel: props.onCancel,
+      }),
+    );
   }
   return null;
 }

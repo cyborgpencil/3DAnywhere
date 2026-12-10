@@ -59,6 +59,7 @@ export type OutlinerPanelProps = {
   readonly onOpenAddPoint?: (() => void) | undefined;
   readonly onShowAll: () => void;
   readonly onEditSketch?: ((id: NodeId) => void) | undefined;
+  readonly onEditConstructNode?: ((id: NodeId) => void) | undefined;
   readonly onClose: () => void;
   readonly onToggleDock: () => void;
   readonly onHeaderPointerDown: (event: PointerEvent<HTMLDivElement>) => void;

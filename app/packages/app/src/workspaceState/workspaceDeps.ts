@@ -9,6 +9,7 @@ import type { AppRuntime } from '../runtime';
 import type { useRuntimeSubscriptions } from '../sketchControllerHelpers';
 import type { ProjectImageSessions } from '../images/useProjectImageSessions';
 import type { PatternSession } from '../pattern/usePatternSession';
+import type { SolidToolsSession } from '../solid-tools/useSolidToolsSession';
 import type { SplitSession } from '../split/useSplitSession';
 import { buildExtraToolAdapters } from './extraToolAdapters';
 import {
@@ -24,6 +25,7 @@ export type WorkspacePersistenceDeps = {
   readonly outliner: OutlinerWorkspace;
   readonly split: SplitSession;
   readonly pattern?: PatternSession | undefined;
+  readonly solidTools?: SolidToolsSession | undefined;
   readonly move: MoveSession;
   readonly artwork: ArtworkSessions;
   readonly projectImages?: ProjectImageSessions | undefined;
@@ -40,12 +42,15 @@ export function toolPanelSessionsFor(
   modelUi: ModelWorkspace,
   split: SplitSession,
   pattern?: PatternSession,
+  solidTools?: SolidToolsSession,
 ): ToolPanelSessions {
   return {
     extrude: modelUi.toolSessions.extrude,
     revolve: modelUi.toolSessions.revolve,
     hole: modelUi.hole,
     fillet: modelUi.fillet,
+    bridge: modelUi.bridge,
+    solidTools,
     booleanSession: modelUi.booleanSession,
     split,
     pattern,
@@ -59,6 +64,7 @@ export function toolPanelAdaptersFor(
     | 'modelUi'
     | 'split'
     | 'pattern'
+    | 'solidTools'
     | 'move'
     | 'artwork'
     | 'projectImages'
@@ -66,7 +72,9 @@ export function toolPanelAdaptersFor(
   >,
 ): readonly ToolPanelAdapter[] {
   return [
-    ...buildToolPanelAdapters(toolPanelSessionsFor(deps.modelUi, deps.split, deps.pattern)),
+    ...buildToolPanelAdapters(
+      toolPanelSessionsFor(deps.modelUi, deps.split, deps.pattern, deps.solidTools),
+    ),
     ...buildExtraToolAdapters({
       move: deps.move,
       moveGizmo: deps.modelUi.moveGizmo,

@@ -13,6 +13,12 @@ export type ToastMessage = {
   readonly tone?: 'success' | 'warn' | undefined;
 };
 
+export type StatusPillEditContext = {
+  readonly featureName: string;
+  readonly mode: 'pre-feature' | 'full';
+  readonly onChangeMode: (mode: 'pre-feature' | 'full') => void;
+};
+
 export type StatusPillProps = {
   readonly projectName: string;
   readonly contextName: string;
@@ -49,6 +55,7 @@ export type StatusPillProps = {
   readonly kernelStatus?: 'idle' | 'loading' | 'ready' | 'error' | undefined;
   readonly kernelError?: string | null | undefined;
   readonly onRetryKernel?: (() => void) | undefined;
+  readonly editContext?: StatusPillEditContext | null | undefined;
 };
 
 const LOCKED_FACE_LABELS: Readonly<Record<ViewCubeFace, string>> = {
@@ -295,34 +302,64 @@ function renderStandardPillBody(
   );
 }
 
+function EditContextToggle(props: {
+  readonly editContext: StatusPillEditContext | null | undefined;
+}): ReactElement | null {
+  if (!props.editContext) return null;
+  return (
+    <span
+      className="status-pill__ctx-toggle"
+      role="group"
+      aria-label="Edit preview context"
+      data-testid="edit-preview-mode-toggle"
+    >
+      <button
+        type="button"
+        className={`status-pill__ctx-btn${props.editContext.mode === 'pre-feature' ? ' is-active' : ''}`}
+        data-testid="edit-preview-pre"
+        aria-pressed={props.editContext.mode === 'pre-feature'}
+        onClick={() => {
+          props.editContext?.onChangeMode('pre-feature');
+        }}
+      >
+        Pre-feature
+      </button>
+      <button
+        type="button"
+        className={`status-pill__ctx-btn${props.editContext.mode === 'full' ? ' is-active' : ''}`}
+        data-testid="edit-preview-full"
+        aria-pressed={props.editContext.mode === 'full'}
+        onClick={() => {
+          props.editContext?.onChangeMode('full');
+        }}
+      >
+        Full preview
+      </button>
+    </span>
+  );
+}
+
+function resolveStatusPillToolLabel(props: StatusPillProps, filletLabel: string | null): string {
+  if (props.activeToolLabel) return props.activeToolLabel;
+  if (props.activeSessionPill?.label) return props.activeSessionPill.label;
+  if (props.extrudeOpen) return 'Extrude';
+  if (props.revolveOpen) return 'Revolve';
+  if (props.booleanOpen) return 'Boolean';
+  if (props.holeOpen) return 'Hole';
+  if (props.projectOpen) return 'Project';
+  if (props.offsetOpen) return 'Offset';
+  if (props.hatchOpen) return 'Hatch fill';
+  if (props.strokeOutlineOpen) return 'Stroke to outline';
+  if (props.combineRegionsOpen) return 'Combine regions';
+  if (props.traceOpen) return 'Trace image';
+  return filletLabel ?? 'Select';
+}
+
 export function StatusPill(props: StatusPillProps): ReactElement {
   const dataMode = props.uiMode === 'sketch' ? props.viewMode : props.uiMode;
   const filletLabel =
     props.filletMode === 'chamfer' ? 'Chamfer' : props.filletMode === 'fillet' ? 'Fillet' : null;
-  const rawTool =
-    props.activeToolLabel ??
-    props.activeSessionPill?.label ??
-    (props.extrudeOpen
-      ? 'Extrude'
-      : props.revolveOpen
-        ? 'Revolve'
-        : props.booleanOpen
-          ? 'Boolean'
-          : props.holeOpen
-            ? 'Hole'
-            : props.projectOpen
-              ? 'Project'
-              : props.offsetOpen
-                ? 'Offset'
-                : props.hatchOpen
-                  ? 'Hatch fill'
-                  : props.strokeOutlineOpen
-                    ? 'Stroke to outline'
-                    : props.combineRegionsOpen
-                      ? 'Combine regions'
-                      : props.traceOpen
-                        ? 'Trace image'
-                        : (filletLabel ?? 'Select'));
+  const rawTool = resolveStatusPillToolLabel(props, filletLabel);
   const activeKeyword = rawTool === 'Rect' ? 'Rectangle' : rawTool;
 
   // The passive open-shape tip yields to an open artwork tool, whose own hint matters more.
@@ -365,7 +402,7 @@ export function StatusPill(props: StatusPillProps): ReactElement {
 
   return (
     <div
-      className={`status-pill${modClass}`}
+      className={`status-pill${modClass}${props.editContext ? ' status-pill--edit-ctx' : ''}`}
       role="status"
       aria-live="polite"
       data-testid="status-pill"
@@ -373,6 +410,7 @@ export function StatusPill(props: StatusPillProps): ReactElement {
       data-mode={dataMode}
     >
       {content}
+      <EditContextToggle editContext={props.editContext} />
     </div>
   );
 }

@@ -79,4 +79,27 @@ describe('solid-tools-plus manifests & math (C28-C30, C32)', () => {
     const shifted = offsetMeshFacePatch(pos, [0, 1, 2, 1], { x: 0, y: 0, z: 5 });
     expect(Array.from(shifted)).toEqual([0, 0, 15, 20, 0, 15, 20, 20, 15, 0, 0, 0]);
   });
+
+  it('validates multi-profile Loft drafts (>= 2 distinct sketches)', () => {
+    expect(
+      validateLoftDraft({
+        sketchAId: 's1',
+        sketchBId: 's2',
+        profileSketchIds: ['s1', 's2', 's3'],
+        ruled: false,
+        operation: 'new-body',
+        targetBodyIds: [],
+      }),
+    ).toBeNull();
+    expect(
+      validateLoftDraft({
+        sketchAId: 's1',
+        sketchBId: 's2',
+        profileSketchIds: ['s1', 's2', 's1'],
+        ruled: false,
+        operation: 'new-body',
+        targetBodyIds: [],
+      }),
+    ).toMatch(/distinct/);
+  });
 });

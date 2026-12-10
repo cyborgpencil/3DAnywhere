@@ -6,7 +6,12 @@ import {
   handleDialogContainerKeyDown,
   useDialogAutoFocus,
 } from '@3da/ui';
-import type { LoftDraft, SelectOptionItem, SweepDraft } from './solidToolsMath';
+import {
+  resolveLoftProfileIds,
+  type LoftDraft,
+  type SelectOptionItem,
+  type SweepDraft,
+} from './solidToolsMath';
 import './solidToolsPlus.css';
 
 const COMBINE_OPS = [
@@ -117,6 +122,86 @@ export function SweepPanel(props: {
   );
 }
 
+function LoftProfileRows(props: {
+  readonly profiles: readonly string[];
+  readonly sketchOptions: readonly SelectOptionItem[];
+  readonly onChange: (patch: Partial<LoftDraft>) => void;
+}): ReactElement {
+  const { profiles, onChange } = props;
+  const setProfileAt = (idx: number, sketchId: string) => {
+    const next = [...profiles];
+    next[idx] = sketchId;
+    onChange({
+      profileSketchIds: next,
+      sketchAId: next[0] ?? '',
+      sketchBId: next[1] ?? '',
+    });
+  };
+  const addProfile = () => {
+    const unused = props.sketchOptions.find((o) => !profiles.includes(o.id))?.id ?? '';
+    const next = [...profiles, unused];
+    onChange({
+      profileSketchIds: next,
+      sketchAId: next[0] ?? '',
+      sketchBId: next[1] ?? '',
+    });
+  };
+  const removeProfileAt = (idx: number) => {
+    if (profiles.length <= 2) return;
+    const next = profiles.filter((_, i) => i !== idx);
+    onChange({
+      profileSketchIds: next,
+      sketchAId: next[0] ?? '',
+      sketchBId: next[1] ?? '',
+    });
+  };
+  return (
+    <>
+      {profiles.map((sid, idx) => (
+        <div key={idx} className="stplus-loft-row">
+          <SketchPick
+            label={`Profile ${String(idx + 1)}`}
+            testId={
+              idx === 0
+                ? 'loft-sketch-a'
+                : idx === 1
+                  ? 'loft-sketch-b'
+                  : `loft-sketch-${String(idx)}`
+            }
+            value={sid}
+            options={props.sketchOptions}
+            onChange={(nextId) => {
+              setProfileAt(idx, nextId);
+            }}
+          />
+          {profiles.length > 2 ? (
+            <button
+              type="button"
+              className="timeline-item__btn"
+              data-testid={`loft-remove-profile-${String(idx)}`}
+              onClick={() => {
+                removeProfileAt(idx);
+              }}
+            >
+              Remove
+            </button>
+          ) : null}
+        </div>
+      ))}
+      <div className="dlg-row">
+        <button
+          type="button"
+          className="timeline-item__btn"
+          data-testid="loft-add-profile"
+          onClick={addProfile}
+        >
+          + Add profile
+        </button>
+      </div>
+    </>
+  );
+}
+
 /** `Loft` dialog (`C29`, `solid-15-loft-panel`). */
 export function LoftPanel(props: {
   readonly draft: LoftDraft;
@@ -129,6 +214,7 @@ export function LoftPanel(props: {
   const ref = useRef<HTMLDivElement>(null);
   useDialogAutoFocus(ref, { onEscape: props.onCancel });
   const disabled = props.errorMessage !== null;
+  const profiles = resolveLoftProfileIds(props.draft);
   return (
     <div
       ref={ref}
@@ -144,23 +230,10 @@ export function LoftPanel(props: {
       <div className="stplus-card__hd">
         <h2 className="stplus-card__title">Loft</h2>
       </div>
-      <SketchPick
-        label="Profile 1"
-        testId="loft-sketch-a"
-        value={props.draft.sketchAId}
-        options={props.sketchOptions}
-        onChange={(sketchAId) => {
-          props.onChange({ sketchAId });
-        }}
-      />
-      <SketchPick
-        label="Profile 2"
-        testId="loft-sketch-b"
-        value={props.draft.sketchBId}
-        options={props.sketchOptions}
-        onChange={(sketchBId) => {
-          props.onChange({ sketchBId });
-        }}
+      <LoftProfileRows
+        profiles={profiles}
+        sketchOptions={props.sketchOptions}
+        onChange={props.onChange}
       />
       <DialogSegmentedRow
         label="Surface"

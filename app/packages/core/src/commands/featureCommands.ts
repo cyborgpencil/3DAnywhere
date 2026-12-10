@@ -344,6 +344,22 @@ export function updateLinearPatternFeatureCommand(
   });
 }
 
+/** Replaces an existing feature in place while preserving its id and timeline position (cross-kind conversion). */
+export function replaceFeatureCommand(
+  componentId: NodeId,
+  featureId: NodeId,
+  nextFeature: Feature,
+): Command {
+  return createCommand('feature.replace', `Replace ${nextFeature.name}`, (draft) => {
+    const component = requireComponent(draft, componentId);
+    const index = featureIndex(component, featureId);
+    if (nextFeature.id !== featureId) {
+      throw new Error(`Replacement feature id "${nextFeature.id}" must match "${featureId}".`);
+    }
+    component.features[index] = castDraft(nextFeature);
+  });
+}
+
 /** Removes a feature from a component timeline. */
 export function removeFeatureCommand(componentId: NodeId, featureId: NodeId): Command {
   return createCommand('feature.remove', 'Remove feature', (draft) => {

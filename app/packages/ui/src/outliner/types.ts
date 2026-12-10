@@ -45,6 +45,7 @@ export type OutlinerRow = {
   readonly canDuplicate: boolean;
   readonly canDelete: boolean;
   readonly canReparent: boolean;
+  readonly canEditConstruct?: boolean | undefined;
   readonly isActiveComponent?: boolean | undefined;
   readonly moveTargets?: readonly { readonly id: NodeId; readonly name: string }[] | undefined;
   readonly constraints: readonly OutlinerConstraintRow[];

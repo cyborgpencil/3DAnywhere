@@ -11,9 +11,14 @@ import { buildPartRailActions } from '../manifest';
 import type { MoveSession } from '../move/useMoveSession';
 import type { PatternSession } from '../pattern/usePatternSession';
 import { buildRevolveTapActions } from '../revolve/revolveScreenHelpers';
-import { isSolidExtraFeature, type SolidToolsSession } from '../solid-tools/useSolidToolsSession';
+import type { SolidToolsSession } from '../solid-tools/useSolidToolsSession';
 import type { SplitSession } from '../split/useSplitSession';
 import type { useNumberPadControls } from '../useSketchNumberPad';
+import {
+  openRegisteredFeatureEdit,
+  resolveRegisteredEditingFeatureId,
+  type FeatureEditSessions,
+} from './featureEditRegistry';
 import type { ModelWorkspace } from './useModelWorkspace';
 
 export const BODY_ONLY_FILTERS: SelectionFilterState = { body: true, face: false, edge: false };
@@ -66,6 +71,32 @@ export function selectionBarShown(v: {
   );
 }
 
+function editSessionsFor(
+  modelUi: ModelWorkspace,
+  move: MoveSession,
+  split: SplitSession,
+  pattern?: PatternSession,
+  solidTools?: SolidToolsSession,
+): FeatureEditSessions {
+  return {
+    extrude: modelUi.toolSessions.extrude,
+    revolve: modelUi.toolSessions.revolve,
+    hole: modelUi.hole,
+    fillet: modelUi.fillet,
+    booleanSession: modelUi.booleanSession,
+    moveGizmo: modelUi.moveGizmo,
+    bridge: {
+      editingFeatureId: modelUi.bridge.draft?.editingFeatureId ?? null,
+      openBridge: modelUi.bridge.openBridge,
+      cancelDraft: modelUi.bridge.cancelDraft,
+    },
+    move,
+    split,
+    pattern,
+    solidTools,
+  };
+}
+
 function createFeatureEditor(
   modelUi: ModelWorkspace,
   pad: ReturnType<typeof useNumberPadControls>,
@@ -77,40 +108,10 @@ function createFeatureEditor(
 ) {
   return (featureId: string) => {
     pad.clearPad();
-    move.cancel();
-    split.cancelSplit();
-    pattern?.cancelPattern();
-    solidTools?.cancel();
     setOpenMenu('none');
     const feature = modelUi.timeline.features.find((item) => item.id === featureId);
-    if (feature?.kind === 'move') {
-      if (feature.targetKind === 'solid') {
-        modelUi.timeline.onEdit(featureId);
-        return;
-      }
-      modelUi.moveGizmo.cancelMove();
-      modelUi.cancelExtrude();
-      modelUi.cancelRevolve();
-      modelUi.fillet.cancelDraft();
-      modelUi.hole.cancelDraft();
-      modelUi.bridge.cancelDraft();
-      modelUi.booleanSession.cancelBoolean();
-      move.openEdit(feature);
-      return;
-    }
-    if (feature?.kind === 'split') {
-      split.openSplit(feature);
-      return;
-    }
-    if (feature?.kind === 'linear-pattern') {
-      pattern?.openPattern(feature);
-      return;
-    }
-    if (solidTools && isSolidExtraFeature(feature)) {
-      solidTools.openFeature(feature);
-      return;
-    }
-    modelUi.timeline.onEdit(featureId);
+    if (!feature) return;
+    openRegisteredFeatureEdit(feature, editSessionsFor(modelUi, move, split, pattern, solidTools));
   };
 }
 
@@ -152,19 +153,10 @@ function resolveEditingFeatureId(
   move: MoveSession,
   split: SplitSession,
   pattern?: PatternSession,
+  solidTools?: SolidToolsSession,
 ): string | null {
-  return (
-    modelUi.moveGizmo.editingFeatureId ??
-    move.editingFeatureId ??
-    split.editingFeatureId ??
-    pattern?.editingFeatureId ??
-    modelUi.fillet.editingFeatureId ??
-    modelUi.hole.editingFeatureId ??
-    modelUi.bridge.editingFeatureId ??
-    modelUi.booleanSession.editingFeatureId ??
-    modelUi.toolSessions.extrude.editingFeatureId ??
-    modelUi.toolSessions.revolve.editingFeatureId ??
-    null
+  return resolveRegisteredEditingFeatureId(
+    editSessionsFor(modelUi, move, split, pattern, solidTools),
   );
 }
 
@@ -177,7 +169,7 @@ export function buildPartTapActions(
   pattern?: PatternSession,
   solidTools?: SolidToolsSession,
 ) {
-  const editingFeatureId = resolveEditingFeatureId(modelUi, move, split, pattern);
+  const editingFeatureId = resolveEditingFeatureId(modelUi, move, split, pattern, solidTools);
   const onEdit = createFeatureEditor(modelUi, pad, move, split, pattern, solidTools, setOpenMenu);
   return {
     timeline: {

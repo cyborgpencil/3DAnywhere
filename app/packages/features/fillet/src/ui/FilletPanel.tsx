@@ -1,5 +1,5 @@
 import { useRef, type ReactElement, type RefObject } from 'react';
-import { mmToDisplay, type ChamferType, type DisplayUnit } from '@3da/core';
+import { mmToDisplay, type ChamferType, type DisplayUnit, type FilletMode } from '@3da/core';
 import {
   DialogActionButtons,
   DialogNumericRow,
@@ -36,6 +36,11 @@ export type FilletPanelProps = {
   readonly onApply: () => void;
   readonly onCancel: () => void;
 };
+
+const FILLET_MODE_OPTIONS: readonly DialogSegmentedOption[] = [
+  { value: 'fillet', label: 'Fillet', testId: 'fillet-mode-fillet' },
+  { value: 'chamfer', label: 'Chamfer', testId: 'fillet-mode-chamfer' },
+];
 
 const FILLET_TYPE_OPTIONS: readonly DialogSegmentedOption[] = [
   { value: 'constant', label: 'Constant', testId: 'fillet-type-constant' },
@@ -350,6 +355,16 @@ export function FilletPanel(props: FilletPanelProps): ReactElement {
         <span>{props.contextLabel}</span>
         <span>{props.featureName}</span>
       </div>
+
+      <DialogSegmentedRow
+        label="Mode"
+        testId="fillet-mode"
+        options={FILLET_MODE_OPTIONS}
+        selectedValue={props.draft.mode}
+        onSelect={(val) => {
+          props.onUpdateDraft({ mode: val as FilletMode });
+        }}
+      />
 
       <FilletPanelModeFields
         panelProps={props}

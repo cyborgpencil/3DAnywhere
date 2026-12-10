@@ -205,4 +205,45 @@ describe('OutlinerPanel options & menu', () => {
     });
     expect(props.onToggleMenu).toHaveBeenCalledWith('body-1');
   });
+
+  it('offers Edit… menu item and double-click editing on editable construction rows', () => {
+    const onEditConstructNode = vi.fn();
+    const constructRow: OutlinerRow = {
+      id: 'pl-1',
+      name: 'Offset Plane',
+      kind: 'plane',
+      depth: 2,
+      visible: true,
+      ownVisible: true,
+      hiddenByParent: false,
+      locked: false,
+      parentId: 'comp-1',
+      hasChildren: false,
+      collapsed: false,
+      canMoveUp: false,
+      canMoveDown: false,
+      canDuplicate: false,
+      canDelete: true,
+      canReparent: false,
+      canEditConstruct: true,
+      constraints: [],
+    };
+    const props = makeProps({
+      rows: [constructRow],
+      menuId: 'pl-1',
+      onEditConstructNode,
+    });
+    renderPanel(props);
+
+    const editMenuItem = findByTestId(document.body, 'outliner-edit-pl-1');
+    expect(editMenuItem).not.toBeNull();
+    act(() => {
+      editMenuItem?.click();
+      findByTestId(document.body, 'outliner-name-pl-1')?.dispatchEvent(
+        new MouseEvent('dblclick', { bubbles: true }),
+      );
+    });
+    expect(onEditConstructNode).toHaveBeenCalledTimes(2);
+    expect(onEditConstructNode).toHaveBeenCalledWith('pl-1');
+  });
 });

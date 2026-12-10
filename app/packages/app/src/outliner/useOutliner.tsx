@@ -25,6 +25,7 @@ export type OutlinerActionsExtra = {
   readonly onOpenAddPlane?: (() => void) | undefined;
   readonly onOpenAddAxis?: (() => void) | undefined;
   readonly onOpenAddPoint?: (() => void) | undefined;
+  readonly onEditConstructNode?: ((nodeId: NodeId) => void) | undefined;
   readonly onSelectNodeOverride?: ((nodeId: NodeId) => boolean) | undefined;
   readonly onSketchPick?: ((sketchId: NodeId) => boolean) | undefined;
   readonly showToast?: ((text: string, tone?: 'success' | 'warn') => void) | undefined;
@@ -109,6 +110,7 @@ export function useOutliner(
       onOpenAddPlane={extra?.onOpenAddPlane}
       onOpenAddAxis={extra?.onOpenAddAxis}
       onOpenAddPoint={extra?.onOpenAddPoint}
+      onEditConstructNode={extra?.onEditConstructNode}
       onSelectNodeOverride={extra?.onSelectNodeOverride}
       onSketchPick={extra?.onSketchPick}
       showToast={extra?.showToast}

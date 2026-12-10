@@ -1,6 +1,7 @@
 export { SHELL_FEATURE_MANIFEST, PART_MORE_DESCRIPTORS } from './manifest';
 export {
   offsetMeshFacePatch,
+  resolveLoftProfileIds,
   validateCircularPatternDraft,
   validateDirectEditDraft,
   validateDraftTool,

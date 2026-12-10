@@ -170,6 +170,20 @@ export function buildRowMenuActions(
           },
         ]
       : []),
+    ...(row.canEditConstruct && panel.onEditConstructNode
+      ? [
+          {
+            key: 'edit-construct',
+            label: 'Edit…',
+            testId: `outliner-edit-${row.id}`,
+            disabled: row.locked,
+            tooltip: row.locked ? 'Locked item cannot be edited' : 'Edit construction parameters',
+            run: () => {
+              panel.onEditConstructNode?.(row.id);
+            },
+          },
+        ]
+      : []),
     {
       key: 'isolate',
       label: 'Isolate',

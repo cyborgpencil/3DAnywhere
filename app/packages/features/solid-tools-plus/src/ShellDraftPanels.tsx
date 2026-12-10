@@ -47,6 +47,66 @@ function SelectRow(props: {
   );
 }
 
+function ShellFields(props: {
+  readonly draft: ShellDraft;
+  readonly bodyOptions: readonly SelectOptionItem[];
+  readonly onChange: (patch: Partial<ShellDraft>) => void;
+}): ReactElement {
+  return (
+    <>
+      <SelectRow
+        label="Body"
+        testId="shell-body"
+        value={props.draft.bodyId}
+        options={props.bodyOptions}
+        onChange={(bodyId) => {
+          props.onChange({ bodyId });
+        }}
+      />
+      <div className="dlg-row">
+        <span className="dlg-row__label">Open face</span>
+        <span className="stplus-chip" data-testid="shell-open-face">
+          {props.draft.faceLabel}
+        </span>
+        {props.draft.openFaces.length > 0 ? (
+          <button
+            type="button"
+            className="timeline-item__btn"
+            data-testid="solid-tool-clear-faces"
+            onClick={() => {
+              props.onChange({ openFaces: [], faceLabel: 'Closed (or tap face)' });
+            }}
+          >
+            Clear
+          </button>
+        ) : null}
+      </div>
+      <DialogSegmentedRow
+        label="Direction"
+        options={SHELL_DIRS}
+        selectedValue={props.draft.direction}
+        onSelect={(v) => {
+          props.onChange({ direction: v as ShellDirection });
+        }}
+      />
+      <div className="dlg-row">
+        <span className="dlg-row__label">Thickness (mm)</span>
+        <input
+          type="number"
+          step="0.5"
+          className="stplus-inp"
+          data-testid="shell-thickness"
+          value={String(props.draft.thicknessMm)}
+          onChange={(e) => {
+            const n = Number(e.target.value);
+            if (Number.isFinite(n)) props.onChange({ thicknessMm: n });
+          }}
+        />
+      </div>
+    </>
+  );
+}
+
 /** `Shell` dialog (`C28`, `solid-12-shell-panel`). */
 export function ShellPanel(props: {
   readonly draft: ShellDraft;
@@ -74,43 +134,7 @@ export function ShellPanel(props: {
       <div className="stplus-card__hd">
         <h2 className="stplus-card__title">Shell</h2>
       </div>
-      <SelectRow
-        label="Body"
-        testId="shell-body"
-        value={props.draft.bodyId}
-        options={props.bodyOptions}
-        onChange={(bodyId) => {
-          props.onChange({ bodyId });
-        }}
-      />
-      <div className="dlg-row">
-        <span className="dlg-row__label">Open face</span>
-        <span className="stplus-chip" data-testid="shell-open-face">
-          {props.draft.faceLabel}
-        </span>
-      </div>
-      <DialogSegmentedRow
-        label="Direction"
-        options={SHELL_DIRS}
-        selectedValue={props.draft.direction}
-        onSelect={(v) => {
-          props.onChange({ direction: v as ShellDirection });
-        }}
-      />
-      <div className="dlg-row">
-        <span className="dlg-row__label">Thickness (mm)</span>
-        <input
-          type="number"
-          step="0.5"
-          className="stplus-inp"
-          data-testid="shell-thickness"
-          value={String(props.draft.thicknessMm)}
-          onChange={(e) => {
-            const n = Number(e.target.value);
-            if (Number.isFinite(n)) props.onChange({ thicknessMm: n });
-          }}
-        />
-      </div>
+      <ShellFields draft={props.draft} bodyOptions={props.bodyOptions} onChange={props.onChange} />
       {props.errorMessage ? <div className="stplus-warn">{props.errorMessage}</div> : null}
       <DialogActionButtons
         cancelLabel="Cancel"
@@ -149,6 +173,18 @@ function DraftFields(props: {
         <span className="stplus-chip" data-testid="draft-faces">
           {props.draft.faceLabel}
         </span>
+        {props.draft.faces.length > 0 ? (
+          <button
+            type="button"
+            className="timeline-item__btn"
+            data-testid="solid-tool-clear-faces"
+            onClick={() => {
+              props.onChange({ faces: [], faceLabel: 'Side walls (auto)' });
+            }}
+          >
+            Clear
+          </button>
+        ) : null}
       </div>
       <SelectRow
         label="Neutral"

@@ -1,5 +1,6 @@
 import type { Feature, NodeId, ProjectDocument } from '@3da/core';
 import type { BooleanSession } from '../boolean/useBooleanSession';
+import { openRegisteredFeatureEdit } from '../model/featureEditRegistry';
 import type { useExtrudeSession } from '../model/useExtrudeSession';
 import type { useModelSubscriptions } from '../model/useModelSubscriptions';
 import type { MoveGizmoSession } from '../model/useMoveGizmoSession';
@@ -69,21 +70,7 @@ export function buildFilletPackFields(
   };
 }
 
-function cancelCorePartDrafts(
-  extrude: ReturnType<typeof useExtrudeSession>,
-  revolve: RevolveSession,
-  fillet: FilletSession,
-  cancelHole: () => void,
-  booleanSession: BooleanSession,
-): void {
-  extrude.cancelDraft();
-  revolve.cancelDraft();
-  fillet.cancelDraft();
-  cancelHole();
-  booleanSession.cancelBoolean();
-}
-
-/** Opens the matching edit card for a timeline row (Boolean, Hole, Fillet/Chamfer, Revolve, Move, or Extrude card). */
+/** Opens the matching edit card for a timeline row via the unified feature edit registry. */
 export function editWorkspaceFeature(
   featureId: NodeId,
   features: readonly Feature[],
@@ -96,61 +83,25 @@ export function editWorkspaceFeature(
   cancelHole: () => void,
   openBridge?: (feature: Extract<Feature, { readonly kind: 'bridge' }>) => void,
   cancelBridge?: () => void,
+  editingHoleFeatureId?: NodeId | null,
+  bridgeDraftEditingId?: NodeId | null,
 ): void {
   const feature = features.find((item) => item.id === featureId);
-  if (!feature || feature.kind === 'split') return;
-  moveGizmo.cancelMove();
-  cancelBridge?.();
-  if (feature.kind === 'move') {
-    if (feature.targetKind === 'solid') {
-      cancelCorePartDrafts(extrude, revolve, fillet, cancelHole, booleanSession);
-      moveGizmo.openEditMove(feature);
-    }
-    return;
-  }
-  if (feature.kind === 'bridge') {
-    cancelCorePartDrafts(extrude, revolve, fillet, cancelHole, booleanSession);
-    openBridge?.(feature);
-    return;
-  }
-  if (feature.kind === 'boolean') {
-    cancelCorePartDrafts(extrude, revolve, fillet, cancelHole, booleanSession);
-    booleanSession.openBoolean(feature);
-    return;
-  }
-  booleanSession.cancelBoolean();
-  if (feature.kind === 'hole') {
-    extrude.cancelDraft();
-    revolve.cancelDraft();
-    fillet.cancelDraft();
-    openHole(feature);
-    return;
-  }
-  cancelHole();
-  if (feature.kind === 'fillet') {
-    extrude.cancelDraft();
-    revolve.cancelDraft();
-    fillet.openFillet(feature.mode, feature);
-    return;
-  }
-  fillet.cancelDraft();
-  if (feature.kind === 'revolve') {
-    extrude.cancelDraft();
-    revolve.openRevolve(feature);
-    return;
-  }
-  revolve.cancelDraft();
-  if (
-    feature.kind === 'linear-pattern' ||
-    feature.kind === 'shell' ||
-    feature.kind === 'draft' ||
-    feature.kind === 'sweep' ||
-    feature.kind === 'loft' ||
-    feature.kind === 'circular-pattern' ||
-    feature.kind === 'mirror-body' ||
-    feature.kind === 'direct-edit'
-  ) {
-    return;
-  }
-  extrude.openExtrude(feature);
+  if (!feature) return;
+  openRegisteredFeatureEdit(feature, {
+    extrude,
+    revolve,
+    hole: { editingFeatureId: editingHoleFeatureId ?? null, openHole, cancelDraft: cancelHole },
+    fillet,
+    booleanSession,
+    moveGizmo,
+    bridge:
+      openBridge && cancelBridge
+        ? {
+            editingFeatureId: bridgeDraftEditingId ?? null,
+            openBridge,
+            cancelDraft: cancelBridge,
+          }
+        : undefined,
+  });
 }

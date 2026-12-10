@@ -161,4 +161,16 @@ describe('FilletPanel', () => {
     expect(onApply).toHaveBeenCalledTimes(1);
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
+
+  it('switches mode between Fillet and Chamfer via fillet-mode control', () => {
+    const onUpdateDraft = vi.fn();
+    const edge = { featureId: 'ex-1', roleA: 'cap:end', roleB: 'side:e1' };
+    const filletDraft = defaultFilletDraft('fillet', [edge]);
+    const el = renderPanel(makePanelProps(filletDraft, { onUpdateDraft }));
+    expect(byTestId(el, 'fillet-mode')).not.toBeNull();
+    act(() => {
+      byTestId(el, 'fillet-mode-chamfer')?.click();
+    });
+    expect(onUpdateDraft).toHaveBeenCalledWith({ mode: 'chamfer' });
+  });
 });

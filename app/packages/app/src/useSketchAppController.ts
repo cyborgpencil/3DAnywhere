@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { type NodeId, type Tool, type ToolEvent } from '@3da/core';
+import { type NodeId, type Tool } from '@3da/core';
 import type { SketchScreenProps } from '@3da/ui';
 import { useCamAndMaterialsController } from './cam/useCamAndMaterialsController';
 import { type CamSession } from './cam/useCamSession';
@@ -23,7 +23,6 @@ import {
   numericKeysForTool,
   railCallbacksFor,
   useRailChromeFor,
-  useUiBridgesAndBackNav,
   useViewportModelFor,
   visibleToolLabelFor,
 } from './sketchControllerWiring';
@@ -31,13 +30,8 @@ import { arrayDepsFor, outlinerWorkspaceCallbacks } from './useRailChromeFor';
 import { createExtrudeShortcutRunner } from './split/splitControllerHelpers';
 import { useSplitAndPatternFor } from './pattern/patternControllerHelpers';
 import { useModelWorkspace } from './model/useModelWorkspace';
-import { overlayActionArgs } from './overlayActionArgs';
-import {
-  usePartMeasureForController,
-  withMeasureLayer,
-  withPartMeasureModelUi,
-} from './measure/measureChrome';
-import { useSketchAuxTools } from './sketchAux';
+import { useWithEditContextScreenProps } from './model/useEditContextState';
+import { withMeasureLayer, withPartMeasureModelUi } from './measure/measureChrome';
 import { resolveRightSliderForController } from './rightSliderMapping';
 import { buildSketchLayersProps } from './sketch/useSketchLayers';
 import { withImageModelUi, withProjectImagesScreenProps } from './images/useProjectImageSessions';
@@ -54,88 +48,20 @@ import {
 } from './sketchControllerHelpers';
 import {
   buildControllerExtraFlags,
-  constructActionCallbacks,
-  useCollapseOnIdleTool,
   useControllerActionRefs,
   useSketchOnFaceFor,
   useSubToolWorkspaces,
-  useSyncSketchSelectOptions,
-  useUiOverlayState,
 } from './sketchSubToolWorkspaces';
 import { assembleSketchScreenProps } from './sketchScreenAssembler';
 import { useArraySession, withArrayScreenProps } from './array/useArraySession';
 import { buildRailToolGroups } from './sketchViewModel';
-import { useRuntimeActionHooks } from './useSketchNumberPad';
 import { useStep2Controller } from './useStep2Controller';
+import { useUiOverlayWiring } from './useSketchAppControllerHelpers';
 import { useWorkspacePersistence } from './workspaceState/useWorkspacePersistence';
 
 type WsWithSolids = ReturnType<typeof useControllerWorkspaces> & {
   readonly solidTools: SolidToolsSession;
 };
-
-type UiOverlayWiringDeps = WsWithSolids & {
-  readonly runtime: AppRuntime;
-  readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
-  readonly activeTool: Tool | null;
-  readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
-  readonly clearToast: () => void;
-  readonly onExportProject: (() => void) | undefined;
-  readonly onExtrudeShortcut: () => void;
-  readonly onSketchOnFace: () => boolean;
-  readonly onChangePlaneTap: (event: ToolEvent) => boolean;
-  readonly onOpenSvgExtrude?: (() => void) | undefined;
-  readonly onEnterSvgModeWith?: ((fn: () => void) => void) | undefined;
-};
-
-function useUiOverlayWiring(deps: UiOverlayWiringDeps) {
-  const uiState = useUiOverlayState();
-  useSyncSketchSelectOptions(deps.runtime, uiState);
-  useCollapseOnIdleTool(deps.rt.toolSnapshot.activeToolId, uiState.setPopupCollapsed);
-  const { pad, handlers, backNav, blockedPromptOpen } = useUiBridgesAndBackNav({
-    runtime: deps.runtime,
-    rt: deps.rt,
-    activeTool: deps.activeTool,
-    numericFieldKeys: deps.numericFieldKeys,
-    step2: deps.step2,
-    modelUi: deps.modelUi,
-    move: deps.move,
-    split: deps.split,
-    pattern: deps.pattern,
-    artwork: deps.artwork,
-    projectImages: deps.projectImages,
-    showToast: deps.showToast,
-    clearToast: deps.clearToast,
-    uiState,
-  });
-  const aux = useSketchAuxTools(deps.runtime);
-  const partMeasure = usePartMeasureForController({
-    runtime: deps.runtime,
-    modelUi: deps.modelUi,
-    uiMode: deps.uiMode,
-    splitOpen: deps.split.open,
-    patternOpen: deps.pattern.open,
-    onClearPointMeasure: aux.cancel,
-  });
-  useRuntimeActionHooks(
-    overlayActionArgs({
-      ...deps,
-      uiState,
-      pad,
-      handlers,
-      blockedPromptOpen,
-      aux,
-      partMeasure,
-      machineExportOpen: deps.machineExport.open,
-      onOpenMachineExport: deps.machineExport.openExportMachine,
-      onCloseMachineExport: deps.machineExport.closeExportMachine,
-      trace: deps.trace,
-      onOpenSvgExtrude: deps.onOpenSvgExtrude,
-      onEnterSvgModeWith: deps.onEnterSvgModeWith,
-      ...constructActionCallbacks(uiState, deps.construct),
-    }),
-  );
-  return { ...uiState, pad, handlers, backNav, aux, partMeasure };
-}
 
 type BaseScreenPropsDeps = {
   readonly runtime: AppRuntime;
@@ -304,9 +230,15 @@ function useControllerScreenProps(
     arraySession,
     ws.uiMode,
   );
+  const screenWithContext = useWithEditContextScreenProps(
+    deps.runtime,
+    ws.modelUi.timeline.features,
+    ws.modelUi.timeline.rollback,
+    baseScreen,
+  );
   return applyControllerModeOverlays(
     {
-      ...baseScreen,
+      ...screenWithContext,
       rightSlider: resolveRightSliderForController({
         deviceUi: deps.deviceUi,
         ui,

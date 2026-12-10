@@ -30,6 +30,7 @@ export {
 export {
   StatusPill,
   type ActiveSessionPill,
+  type StatusPillEditContext,
   type StatusPillProps,
   type ToastMessage,
 } from './StatusPill';

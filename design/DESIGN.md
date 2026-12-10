@@ -238,7 +238,7 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
 
 - **Offset mode (`plane-01`):** slide-out panel (`panel v2` style) picks `From` (`XY`, `XZ`, `YZ`, an existing construction plane, or `Selected face`), `Offset` distance with flip (`⇅`), and `Name`; previews a faint turquoise dot-grid plane sheet and adds the `PlaneNode` in one undo step.
 - **Angle mode (`plane-02`):** picks a reference plane or planar face, a `Hinge` (sketch line or `X`/`Y`/`Z` / construction axis), and `Angle` in degrees with flip; previews the tilted turquoise sheet live via Rodrigues rotation.
-- **Outliner & sketching (`plane-03`):** added planes live in the Outliner as document nodes (not timeline rows) with eye, lock, source badge (`offset +20 mm`, `angle 45°`, etc.), `Move` (`G`), and row menu. New sketch (`+`) opens directly on a selected plane and lists live `Add plane…` (`sketch-16` superseded).
+- **Outliner & sketching (`plane-03`):** added planes live in the Outliner as document nodes (not timeline rows) with eye, lock, source badge (`offset +20 mm`, `angle 45°`, etc.), `Move` (`G`), `Edit…` (also on `AxisNode` and `PointNode` via double-click or row menu, leaving base `XY`/`XZ`/`YZ` read-only), and row menu. New sketch (`+`) opens directly on a selected plane and lists live `Add plane…` (`sketch-16` superseded).
 - **Rebuild & export (`plane-04`):** planes anchored to planar faces follow upstream rebuilds; if the source face is deleted, suppressed, or stops being planar, the plane keeps its last pose in amber with `Fixed placement · source unavailable`. Construction planes never export. Construction axes and points (`design/construct/`, built 2026-12-08) live alongside planes in Outliner `Construct ▾` and never export.
 
 ### Outliner _(decided 2026-11-27; v2 right slide-out `main-ui-inner-v2-outliner`, `design/outliner-options/` `outliner-01` to `outliner-02`)_
@@ -406,7 +406,7 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
 | F or Home              | Fit all                                                                                                                     |
 | G                      | Move: 3D gizmo for selected solids, else the Move card                                                                      |
 | Ctrl+S                 | Export a `.3da` project file                                                                                                |
-| Alt+1..Alt+8 | Mode: Sketch, Part, Mesh, SVG, Scan, CAM, Motion, Materials |
+| Alt+1..Alt+8           | Mode: Sketch, Part, Mesh, SVG, Scan, CAM, Motion, Materials                                                                 |
 | M                      | Measure: two clicks on the sketch plane (or edge/face length, area and perimeter in Part mode); amber highlight and readout |
 | K                      | Toggle construction on the selection, or the next click                                                                     |
 | / or Ctrl+K            | Command search                                                                                                              |

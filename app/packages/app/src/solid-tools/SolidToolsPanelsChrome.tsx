@@ -1,5 +1,5 @@
 import { createElement, lazy, Suspense, type ComponentType, type ReactElement } from 'react';
-import type { ProjectDocument } from '@3da/core';
+import { getComponentNode, type ProjectDocument } from '@3da/core';
 import type { BodyMeshView } from '../model/rebuildController';
 import {
   listAllDraftPlaneOptions,
@@ -98,6 +98,26 @@ function renderSecondHalfPanels(props: {
   });
 }
 
+function resolveEditingFeatureName(doc: ProjectDocument, editingId: string | null): string | null {
+  if (!editingId) return null;
+  return (
+    getComponentNode(doc, doc.activeComponentId)?.features.find((f) => f.id === editingId)?.name ??
+    editingId
+  );
+}
+
+function wrapEditingBadge(editingName: string | null, panel: ReactElement): ReactElement {
+  if (editingName === null) return panel;
+  return (
+    <>
+      <div className="stplus-editing-badge" data-testid="solid-tool-editing-badge">
+        Editing {editingName}
+      </div>
+      {panel}
+    </>
+  );
+}
+
 /** Lazy-loaded Chrome for C28-C30 & C32 solid tools (Shell, Draft, Sweep, Loft, CircPattern, MirrorBody, DirectEdit). */
 export function SolidToolsPanelsChrome(props: {
   readonly doc: ProjectDocument;
@@ -113,46 +133,59 @@ export function SolidToolsPanelsChrome(props: {
   const eager: SolidToolsFeatureModule | null = getLoadedSolidToolsFeature();
   const errorMessage = validateAnySolidToolsDraft(draft);
   const bodies = listSolidBodyOptions(doc, meshes);
+  const editingName = resolveEditingFeatureName(doc, draft.data.editingFeatureId ?? null);
   if (draft.kind === 'shell') {
-    return renderPanel(eager?.ShellPanel ?? null, LazyShell, {
-      draft: draft.data,
-      bodyOptions: bodies,
-      errorMessage,
-      onChange: props.onChangeDraft,
-      onApply: props.onApply,
-      onCancel: props.onCancel,
-    });
+    return wrapEditingBadge(
+      editingName,
+      renderPanel(eager?.ShellPanel ?? null, LazyShell, {
+        draft: draft.data,
+        bodyOptions: bodies,
+        errorMessage,
+        onChange: props.onChangeDraft,
+        onApply: props.onApply,
+        onCancel: props.onCancel,
+      }),
+    );
   }
   if (draft.kind === 'draft') {
-    return renderPanel(eager?.DraftPanel ?? null, LazyDraft, {
-      draft: draft.data,
-      bodyOptions: bodies,
-      planeOptions: listAllDraftPlaneOptions(doc),
-      errorMessage,
-      onChange: props.onChangeDraft,
-      onApply: props.onApply,
-      onCancel: props.onCancel,
-    });
+    return wrapEditingBadge(
+      editingName,
+      renderPanel(eager?.DraftPanel ?? null, LazyDraft, {
+        draft: draft.data,
+        bodyOptions: bodies,
+        planeOptions: listAllDraftPlaneOptions(doc),
+        errorMessage,
+        onChange: props.onChangeDraft,
+        onApply: props.onApply,
+        onCancel: props.onCancel,
+      }),
+    );
   }
   if (draft.kind === 'sweep') {
-    return renderPanel(eager?.SweepPanel ?? null, LazySweep, {
-      draft: draft.data,
-      sketchOptions: listSketchSelectOptions(doc),
+    return wrapEditingBadge(
+      editingName,
+      renderPanel(eager?.SweepPanel ?? null, LazySweep, {
+        draft: draft.data,
+        sketchOptions: listSketchSelectOptions(doc),
+        errorMessage,
+        onChange: props.onChangeDraft,
+        onApply: props.onApply,
+        onCancel: props.onCancel,
+      }),
+    );
+  }
+  return wrapEditingBadge(
+    editingName,
+    renderSecondHalfPanels({
+      doc,
+      draft,
+      bodies,
       errorMessage,
-      onChange: props.onChangeDraft,
+      eager,
+      onChangeDraft: props.onChangeDraft,
+      onUseSelectedFace: props.onUseSelectedFace,
       onApply: props.onApply,
       onCancel: props.onCancel,
-    });
-  }
-  return renderSecondHalfPanels({
-    doc,
-    draft,
-    bodies,
-    errorMessage,
-    eager,
-    onChangeDraft: props.onChangeDraft,
-    onUseSelectedFace: props.onUseSelectedFace,
-    onApply: props.onApply,
-    onCancel: props.onCancel,
-  });
+    }),
+  );
 }

@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { Feature } from '@3da/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FeatureRepickBanner } from './FeatureRepickBanner';
 import { TimelineStrip } from './TimelineStrip';
 import { nameTooltip } from './timelineName';
 
@@ -129,5 +130,63 @@ describe('TimelineStrip row name', () => {
     dblClick(byTestId(el, 'timeline-item-sp-1'));
     expect(onEdit).toHaveBeenCalledWith('sp-1');
     expect(onEdit).toHaveBeenCalledTimes(5);
+  });
+
+  it('shows Re-pick action for any broken/warning feature kind and renders FeatureRepickBanner', () => {
+    const brokenFillet = {
+      id: 'fil-1',
+      kind: 'fillet',
+      name: 'Fillet 1',
+      suppressed: false,
+    } as unknown as Feature;
+    const brokenDirect = {
+      id: 'de-1',
+      kind: 'direct-edit',
+      name: 'Push/Pull 1',
+      suppressed: false,
+    } as unknown as Feature;
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    const onEdit = vi.fn();
+    const onPre = vi.fn();
+    act(() => {
+      root?.render(
+        <div>
+          <TimelineStrip
+            features={[brokenFillet, brokenDirect]}
+            rollback={{ mode: 'end' }}
+            selectedFeatureId={null}
+            featureStatuses={{
+              'fil-1': { status: 'warning', message: 'Edge missing' },
+              'de-1': { status: 'failed', message: 'Face gone' },
+            }}
+            onSelect={vi.fn()}
+            onEdit={onEdit}
+            onSuppress={vi.fn()}
+            onRollbackAfter={vi.fn()}
+            onMove={vi.fn()}
+          />
+          <FeatureRepickBanner
+            featureName="Fillet 1"
+            message="Edge missing"
+            mode="full"
+            onSwitchToPreFeature={onPre}
+          />
+        </div>,
+      );
+    });
+    const filRepick = byTestId(container, 'timeline-repick-fil-1');
+    const deRepick = byTestId(container, 'timeline-repick-de-1');
+    expect(filRepick?.textContent).toBe('Re-pick');
+    expect(deRepick?.textContent).toBe('Re-pick face');
+    const mountedEl = container;
+    act(() => {
+      filRepick?.click();
+      byTestId(mountedEl, 'feature-repick-pre-btn')?.click();
+    });
+    expect(onEdit).toHaveBeenCalledWith('fil-1');
+    expect(onPre).toHaveBeenCalledTimes(1);
+    expect(byTestId(container, 'feature-repick-banner')?.textContent).toContain('Fillet 1');
   });
 });

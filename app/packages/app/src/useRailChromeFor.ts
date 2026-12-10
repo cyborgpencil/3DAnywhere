@@ -125,6 +125,9 @@ export function outlinerWorkspaceCallbacks(
     onOpenAddPlane: construct.openAddPlane,
     onOpenAddAxis: construct.openAddAxis,
     onOpenAddPoint: construct.openAddPoint,
+    onEditConstructNode: (id: NodeId) => {
+      construct.openEditNode(id);
+    },
     onSelectNodeOverride: (id: NodeId) => modelUi.hole.pickOutlinerReference(id),
     onSketchPick: (sketchId: NodeId) => {
       if (!isFeatureEnabled('partSketchInputs') || rt.doc.activeSketchId !== null) return false;

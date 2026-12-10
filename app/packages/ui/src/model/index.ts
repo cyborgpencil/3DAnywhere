@@ -52,3 +52,4 @@ export {
   type TimelineFeatureStatus,
   type TimelineStripProps,
 } from './TimelineStrip';
+export { FeatureRepickBanner, type FeatureRepickBannerProps } from './FeatureRepickBanner';

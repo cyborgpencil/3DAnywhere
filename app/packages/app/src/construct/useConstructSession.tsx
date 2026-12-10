@@ -4,6 +4,10 @@ import {
   addPlaneCommand,
   addPointCommand,
   findBasePlaneId,
+  updateAxisCommand,
+  updatePlaneCommand,
+  updatePointCommand,
+  type NodeId,
   type ProjectDocument,
 } from '@3da/core';
 import type { ModelSelectionRef } from '@3da/render';
@@ -16,6 +20,14 @@ import {
 } from '../../../features/sketch-on-face/src/index';
 import type { BodyMeshView } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
+import {
+  axisSourceFromDraft,
+  draftFromAxisNode,
+  draftFromPlaneNode,
+  draftFromPointNode,
+  isEditableConstructNode,
+  pointSourceFromDraft,
+} from './constructEditHelpers';
 import {
   buildCircleCenterOptions,
   buildSketchLineOptions,
@@ -81,11 +93,26 @@ function dispatchConstructPlane(
   doc: ProjectDocument,
   draft: AddPlaneDraft,
   res: ReturnType<typeof resolveAddPlaneDraft>,
+  editingNodeId: NodeId | null,
   showToast: (text: string, tone?: 'success' | 'warn') => void,
   cancel: () => boolean,
 ): void {
   if (res.errorMessage) return;
   const name = draft.name.trim() || nextConstructNodeName(doc, 'Plane');
+  if (editingNodeId) {
+    runtime.store.dispatch(
+      updatePlaneCommand(editingNodeId, {
+        name,
+        originMm: res.frame.origin,
+        normal: res.frame.normal,
+        xAxis: res.frame.xAxis,
+        source: res.source,
+      }),
+    );
+    showToast(`${name} updated`, 'success');
+    cancel();
+    return;
+  }
   runtime.store.dispatch(
     addPlaneCommand({
       id: runtime.nextId(),
@@ -109,11 +136,26 @@ function dispatchConstructAxis(
   doc: ProjectDocument,
   draft: AddAxisDraft,
   res: ReturnType<typeof resolveAddAxisDraft>,
+  editingNodeId: NodeId | null,
   showToast: (text: string, tone?: 'success' | 'warn') => void,
   cancel: () => boolean,
 ): void {
   if (!res.pose || res.errorMessage) return;
   const name = draft.name.trim() || nextConstructNodeName(doc, 'Axis');
+  const source = axisSourceFromDraft(draft);
+  if (editingNodeId) {
+    runtime.store.dispatch(
+      updateAxisCommand(editingNodeId, {
+        name,
+        originMm: res.pose.originMm,
+        direction: res.pose.direction,
+        source,
+      }),
+    );
+    showToast(`${name} updated`, 'success');
+    cancel();
+    return;
+  }
   runtime.store.dispatch(
     addAxisCommand({
       id: runtime.nextId(),
@@ -124,10 +166,7 @@ function dispatchConstructAxis(
       locked: false,
       originMm: res.pose.originMm,
       direction: res.pose.direction,
-      source:
-        draft.method === 'two-points'
-          ? { kind: 'two-points', pointA: draft.pointA, pointB: draft.pointB }
-          : { kind: 'plane-intersection', planeAId: draft.planeAId, planeBId: draft.planeBId },
+      source,
     }),
   );
   showToast(`${name} added`, 'success');
@@ -139,11 +178,25 @@ function dispatchConstructPoint(
   doc: ProjectDocument,
   draft: AddPointDraft,
   res: ReturnType<typeof resolveAddPointDraft>,
+  editingNodeId: NodeId | null,
   showToast: (text: string, tone?: 'success' | 'warn') => void,
   cancel: () => boolean,
 ): void {
   if (!res.positionMm || res.errorMessage) return;
   const name = draft.name.trim() || nextConstructNodeName(doc, 'Point');
+  const source = pointSourceFromDraft(draft, res.positionMm);
+  if (editingNodeId) {
+    runtime.store.dispatch(
+      updatePointCommand(editingNodeId, {
+        name,
+        positionMm: res.positionMm,
+        source,
+      }),
+    );
+    showToast(`${name} updated`, 'success');
+    cancel();
+    return;
+  }
   runtime.store.dispatch(
     addPointCommand({
       id: runtime.nextId(),
@@ -153,7 +206,7 @@ function dispatchConstructPoint(
       visible: true,
       locked: false,
       positionMm: res.positionMm,
-      source: { kind: 'coordinates', positionMm: res.positionMm },
+      source,
     }),
   );
   showToast(`${name} added`, 'success');
@@ -163,6 +216,7 @@ function dispatchConstructPoint(
 function makePanelChrome(args: {
   readonly doc: ProjectDocument;
   readonly active: ActiveConstructKind;
+  readonly editingNodeId: NodeId | null;
   readonly faceEval: SelectedFaceEvaluation | null;
   readonly planeDraft: AddPlaneDraft | null;
   readonly planeRes: ReturnType<typeof resolveAddPlaneDraft> | null;
@@ -177,10 +231,14 @@ function makePanelChrome(args: {
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly cancel: () => boolean;
 }) {
+  const editingName = args.editingNodeId
+    ? (args.doc.nodes[args.editingNodeId]?.name ?? args.editingNodeId)
+    : null;
   return (
     <ConstructPanelsChrome
       doc={args.doc}
       active={args.active}
+      editingName={editingName}
       faceEval={args.faceEval}
       planeDraft={args.planeDraft}
       planeError={args.planeRes?.errorMessage ?? null}
@@ -198,6 +256,7 @@ function makePanelChrome(args: {
             args.doc,
             args.planeDraft,
             args.planeRes,
+            args.editingNodeId,
             args.showToast,
             args.cancel,
           );
@@ -210,6 +269,7 @@ function makePanelChrome(args: {
             args.doc,
             args.axisDraft,
             args.axisRes,
+            args.editingNodeId,
             args.showToast,
             args.cancel,
           );
@@ -222,6 +282,7 @@ function makePanelChrome(args: {
             args.doc,
             args.pointDraft,
             args.pointRes,
+            args.editingNodeId,
             args.showToast,
             args.cancel,
           );
@@ -230,6 +291,50 @@ function makePanelChrome(args: {
       onCancel={args.cancel}
     />
   );
+}
+
+function openConstructNodeForEdit(
+  runtime: AppRuntime,
+  nodeId: NodeId,
+  setters: {
+    readonly setEditingNodeId: (id: NodeId | null) => void;
+    readonly setPlaneDraft: (d: AddPlaneDraft | null) => void;
+    readonly setAxisDraft: (d: AddAxisDraft | null) => void;
+    readonly setPointDraft: (d: AddPointDraft | null) => void;
+    readonly setActive: (kind: ActiveConstructKind) => void;
+  },
+): boolean {
+  const latestDoc = runtime.store.getDocument();
+  const node = latestDoc.nodes[nodeId];
+  if (!isEditableConstructNode(node) || !node) return false;
+  void loadConstructFeature().catch(() => undefined);
+  if (node.kind === 'plane') {
+    const draft = draftFromPlaneNode(node, latestDoc);
+    if (!draft) return false;
+    setters.setEditingNodeId(node.id);
+    setters.setPlaneDraft(draft);
+    setters.setAxisDraft(null);
+    setters.setPointDraft(null);
+    setters.setActive('plane');
+    return true;
+  }
+  if (node.kind === 'axis') {
+    setters.setEditingNodeId(node.id);
+    setters.setAxisDraft(draftFromAxisNode(node, latestDoc));
+    setters.setPlaneDraft(null);
+    setters.setPointDraft(null);
+    setters.setActive('axis');
+    return true;
+  }
+  if (node.kind === 'point') {
+    setters.setEditingNodeId(node.id);
+    setters.setPointDraft(draftFromPointNode(node, latestDoc));
+    setters.setPlaneDraft(null);
+    setters.setAxisDraft(null);
+    setters.setActive('point');
+    return true;
+  }
+  return false;
 }
 
 function useConstructDraftState(deps: {
@@ -241,6 +346,7 @@ function useConstructDraftState(deps: {
 }) {
   const { runtime, doc, built, solids, selectedSolids } = deps;
   const [active, setActive] = useState<ActiveConstructKind>('none');
+  const [editingNodeId, setEditingNodeId] = useState<NodeId | null>(null);
   const [planeDraft, setPlaneDraft] = useState<AddPlaneDraft | null>(null);
   const [axisDraft, setAxisDraft] = useState<AddAxisDraft | null>(null);
   const [pointDraft, setPointDraft] = useState<AddPointDraft | null>(null);
@@ -252,41 +358,50 @@ function useConstructDraftState(deps: {
       : null;
   }, [doc, built, solids, selectedSolids]);
 
+  const openKind = useCallback(
+    (kind: ActiveConstructKind) => {
+      if (kind !== 'none') void loadConstructFeature().catch(() => undefined);
+      const currentDoc = runtime.store.getDocument();
+      setEditingNodeId(null);
+      setPlaneDraft(kind === 'plane' ? initialPlaneDraft(currentDoc, faceEval) : null);
+      setAxisDraft(kind === 'axis' ? initialAxisDraft(currentDoc) : null);
+      setPointDraft(kind === 'point' ? initialPointDraft(currentDoc) : null);
+      setActive(kind);
+    },
+    [faceEval, runtime],
+  );
+
   const cancel = useCallback((): boolean => {
     if (active === 'none') return false;
-    setActive('none');
-    setPlaneDraft(null);
-    setAxisDraft(null);
-    setPointDraft(null);
+    openKind('none');
     return true;
-  }, [active]);
+  }, [active, openKind]);
 
   const openAddPlane = useCallback(() => {
-    void loadConstructFeature().catch(() => undefined);
-    setPlaneDraft(initialPlaneDraft(runtime.store.getDocument(), faceEval));
-    setAxisDraft(null);
-    setPointDraft(null);
-    setActive('plane');
-  }, [faceEval, runtime]);
-
+    openKind('plane');
+  }, [openKind]);
   const openAddAxis = useCallback(() => {
-    void loadConstructFeature().catch(() => undefined);
-    setAxisDraft(initialAxisDraft(runtime.store.getDocument()));
-    setPlaneDraft(null);
-    setPointDraft(null);
-    setActive('axis');
-  }, [runtime]);
-
+    openKind('axis');
+  }, [openKind]);
   const openAddPoint = useCallback(() => {
-    void loadConstructFeature().catch(() => undefined);
-    setPointDraft(initialPointDraft(runtime.store.getDocument()));
-    setPlaneDraft(null);
-    setAxisDraft(null);
-    setActive('point');
-  }, [runtime]);
+    openKind('point');
+  }, [openKind]);
+
+  const openEditNode = useCallback(
+    (nodeId: NodeId): boolean =>
+      openConstructNodeForEdit(runtime, nodeId, {
+        setEditingNodeId,
+        setPlaneDraft,
+        setAxisDraft,
+        setPointDraft,
+        setActive,
+      }),
+    [runtime],
+  );
 
   return {
     active,
+    editingNodeId,
     faceEval,
     planeDraft,
     setPlaneDraft,
@@ -298,6 +413,7 @@ function useConstructDraftState(deps: {
     openAddPlane,
     openAddAxis,
     openAddPoint,
+    openEditNode,
   };
 }
 
@@ -322,11 +438,13 @@ export function useConstructSession(deps: {
 
   return {
     open: st.active !== 'none',
+    editingNodeId: st.editingNodeId,
     activeKind: st.active,
     previewPlanes: planeRes?.previews ?? [],
     panelChrome: makePanelChrome({
       doc,
       active: st.active,
+      editingNodeId: st.editingNodeId,
       faceEval: st.faceEval,
       planeDraft: st.planeDraft,
       planeRes,
@@ -344,6 +462,7 @@ export function useConstructSession(deps: {
     openAddPlane: st.openAddPlane,
     openAddAxis: st.openAddAxis,
     openAddPoint: st.openAddPoint,
+    openEditNode: st.openEditNode,
     cancel: st.cancel,
   };
 }

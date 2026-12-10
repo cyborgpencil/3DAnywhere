@@ -94,6 +94,22 @@ describe('StatusPill 3D engine states', () => {
     });
     expect(retry).toHaveBeenCalledTimes(1);
   });
+
+  it('renders Pre-feature / Full preview toggle when editContext is active', () => {
+    const onChangeMode = vi.fn();
+    const el = mount(
+      <StatusPill
+        {...pillProps}
+        editContext={{ featureName: 'Fillet 1', mode: 'pre-feature', onChangeMode }}
+      />,
+    );
+    expect(byTestId(el, 'edit-preview-mode-toggle')).not.toBeNull();
+    expect(byTestId(el, 'edit-preview-pre')?.getAttribute('aria-pressed')).toBe('true');
+    act(() => {
+      byTestId(el, 'edit-preview-full')?.click();
+    });
+    expect(onChangeMode).toHaveBeenCalledWith('full');
+  });
 });
 
 describe('ExtrudePanel 3D engine row', () => {

@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { applySketchTrimCommand } from './sketchTrimCommand';
 import {
   CURRENT_SCHEMA_VERSION,
+  addAxisCommand,
   addFeatureCommand,
   addNodeCommand,
+  addPlaneCommand,
+  addPointCommand,
   addSketchConstraintCommand,
   addSketchDimensionCommand,
   addSketchEntityCommand,
@@ -26,13 +29,17 @@ import {
   renameNodeCommand,
   renameProjectCommand,
   reorderChildNodeCommand,
+  replaceFeatureCommand,
   setActiveSketchCommand,
   setDisplayUnitCommand,
   setNodeLockedCommand,
   setNodeVisibilityCommand,
   setSketchPlaneCommand,
   translatePlaneCommand,
+  updateAxisCommand,
   updateMoveFeatureCommand,
+  updatePlaneCommand,
+  updatePointCommand,
   updateSketchCircleCommand,
   updateSketchDimensionCommand,
   updateSketchPointCommand,
@@ -482,5 +489,119 @@ describe('move commands', () => {
     expect(() =>
       updateMoveFeatureCommand(compId, 'sp-1', { deltaMm: { x: 1, y: 0, z: 0 } }).apply(seeded),
     ).toThrow();
+  });
+
+  it('replaces features in place with single-step undo and updates construction plane/axis/point nodes', () => {
+    const doc = createDocument({
+      name: 'ReplaceTest',
+      idGenerator: createSeqIdGenerator(),
+    });
+    const compId = doc.activeComponentId;
+    const store = createDocumentStore(doc);
+    store.dispatch(
+      addFeatureCommand(compId, {
+        id: 'ex-1',
+        name: 'Extrude 1',
+        suppressed: false,
+        kind: 'extrude',
+        sketchId: 'sk-1',
+        profileId: null,
+        distanceMm: 10,
+        direction: 'positive',
+        operation: 'new-body',
+      }),
+    );
+    store.dispatch(
+      addFeatureCommand(compId, {
+        id: 'fil-1',
+        name: 'Fillet 1',
+        suppressed: false,
+        kind: 'fillet',
+        mode: 'fillet',
+        edges: [{ featureId: 'ex-1', roleA: 'top', roleB: 'side-0' }],
+        radiusMm: 2,
+        tangentChain: true,
+      }),
+    );
+    expect(
+      store.dispatch(
+        replaceFeatureCommand(compId, 'ex-1', {
+          id: 'ex-1',
+          name: 'Cut 1',
+          suppressed: false,
+          kind: 'cut',
+          sketchId: 'sk-1',
+          profileId: null,
+          distanceMm: 12,
+          direction: 'negative',
+          targetBodyIds: ['ex-0'],
+        }),
+      ),
+    ).toBe(true);
+    const comp1 = store.getDocument().nodes[compId];
+    expect(comp1?.kind === 'component' ? comp1.features[0]?.kind : null).toBe('cut');
+    expect(comp1?.kind === 'component' ? comp1.features[1]?.id : null).toBe('fil-1');
+    expect(store.undo()).toBe('document');
+    const compUndo = store.getDocument().nodes[compId];
+    expect(compUndo?.kind === 'component' ? compUndo.features[0]?.kind : null).toBe('extrude');
+
+    store.dispatch(
+      addPlaneCommand({
+        id: 'pl-u',
+        kind: 'plane',
+        name: 'Plane 1',
+        parentId: compId,
+        visible: true,
+        locked: false,
+        originMm: { x: 0, y: 0, z: 10 },
+        normal: { x: 0, y: 0, z: 1 },
+        xAxis: { x: 1, y: 0, z: 0 },
+        source: { kind: 'offset', referencePlaneId: 'base-xy', offsetMm: 10 },
+      }),
+    );
+    store.dispatch(
+      addAxisCommand({
+        id: 'ax-u',
+        kind: 'axis',
+        name: 'Axis 1',
+        parentId: compId,
+        visible: true,
+        locked: false,
+        originMm: { x: 0, y: 0, z: 0 },
+        direction: { x: 1, y: 0, z: 0 },
+        source: { kind: 'two-points', pointA: { x: 0, y: 0, z: 0 }, pointB: { x: 20, y: 0, z: 0 } },
+      }),
+    );
+    store.dispatch(
+      addPointCommand({
+        id: 'pt-u',
+        kind: 'point',
+        name: 'Point 1',
+        parentId: compId,
+        visible: true,
+        locked: false,
+        positionMm: { x: 5, y: 6, z: 0 },
+        source: { kind: 'coordinates', positionMm: { x: 5, y: 6, z: 0 } },
+      }),
+    );
+    expect(
+      store.dispatch(
+        updatePlaneCommand('pl-u', { name: 'Offset 25', originMm: { x: 0, y: 0, z: 25 } }),
+      ),
+    ).toBe(true);
+    expect(store.dispatch(updateAxisCommand('ax-u', { direction: { x: 0, y: 1, z: 0 } }))).toBe(
+      true,
+    );
+    expect(store.dispatch(updatePointCommand('pt-u', { positionMm: { x: 15, y: 25, z: 5 } }))).toBe(
+      true,
+    );
+    expect(store.getDocument().nodes['pl-u']).toMatchObject({
+      name: 'Offset 25',
+      originMm: { z: 25 },
+    });
+    expect(store.getDocument().nodes['ax-u']).toMatchObject({ direction: { y: 1 } });
+    expect(store.getDocument().nodes['pt-u']).toMatchObject({ positionMm: { x: 15, y: 25, z: 5 } });
+    expect(store.undo()).toBe('document');
+    expect(store.getDocument().nodes['pt-u']).toMatchObject({ positionMm: { x: 5, y: 6, z: 0 } });
   });
 });

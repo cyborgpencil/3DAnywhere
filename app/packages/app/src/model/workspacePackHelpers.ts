@@ -352,6 +352,8 @@ function handleWorkspaceEditFeature(
     deps.hole.cancelDraft,
     deps.bridge.openBridge,
     deps.bridge.cancelDraft,
+    deps.hole.editingFeatureId,
+    deps.bridge.draft?.editingFeatureId ?? null,
   );
 }
 

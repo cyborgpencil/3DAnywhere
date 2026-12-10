@@ -23,6 +23,7 @@ function useCurrentWorkspace(deps: WorkspacePersistenceDeps): ProjectWorkspace {
     outliner,
     split,
     pattern,
+    solidTools,
     move,
     artwork,
     projectImages,
@@ -40,6 +41,7 @@ function useCurrentWorkspace(deps: WorkspacePersistenceDeps): ProjectWorkspace {
       modelUi,
       split,
       pattern,
+      solidTools,
       move,
       artwork,
       projectImages,
@@ -87,7 +89,15 @@ export function useWorkspacePersistence(
   rt: WorkspacePersistenceDeps['rt'],
   ws: Pick<
     WorkspacePersistenceDeps,
-    'modelUi' | 'outliner' | 'split' | 'pattern' | 'move' | 'artwork' | 'projectImages' | 'uiMode'
+    | 'modelUi'
+    | 'outliner'
+    | 'split'
+    | 'pattern'
+    | 'solidTools'
+    | 'move'
+    | 'artwork'
+    | 'projectImages'
+    | 'uiMode'
   > & { readonly machineExport: { readonly open: boolean } },
   ui: Pick<WorkspacePersistenceDeps, 'openMenu' | 'setOpenMenu'> & {
     readonly handlers: { readonly requestLeaveOrSwitch: (toolId: string | null) => void };
@@ -101,6 +111,7 @@ export function useWorkspacePersistence(
     outliner: ws.outliner,
     split: ws.split,
     pattern: ws.pattern,
+    solidTools: ws.solidTools,
     move: ws.move,
     artwork: ws.artwork,
     projectImages: ws.projectImages,

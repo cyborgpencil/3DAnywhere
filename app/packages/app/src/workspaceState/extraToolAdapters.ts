@@ -1,6 +1,8 @@
 import {
   toWorkspaceJson,
   type ImagePlacement,
+  type MoveFeature,
+  type NodeId,
   type PlaneSource,
   type Vec3,
   type WorkspaceJson,
@@ -19,11 +21,19 @@ import type { ProjectImageSessions } from '../images/useProjectImageSessions';
 import { restoreDraft, type ToolPanelAdapter } from './toolPanelState';
 
 export type ExtraToolSessions = {
-  readonly move: Pick<MoveSession, 'open' | 'draft' | 'selectionName' | 'start' | 'updateDraft'>;
+  readonly move: Pick<MoveSession, 'open' | 'draft' | 'selectionName' | 'start' | 'updateDraft'> & {
+    readonly editingFeatureId?: NodeId | null | undefined;
+    readonly openEdit?: ((feature: MoveFeature) => void) | undefined;
+  };
   readonly moveGizmo: Pick<
     MoveGizmoSession,
     'open' | 'canMove' | 'deltaMm' | 'snapMode' | 'openMove' | 'updateDeltaMm' | 'setSnapMode'
-  >;
+  > & {
+    readonly editingFeatureId?: NodeId | null | undefined;
+    readonly rotationDeg?: Vec3 | undefined;
+    readonly openEditMove?: ((feature: MoveFeature) => void) | undefined;
+    readonly updateRotationDeg?: ((patch: Partial<Vec3>) => void) | undefined;
+  };
   readonly offset: Pick<OffsetSession, 'draft' | 'openOffset' | 'updateDraft'>;
   readonly hatch: Pick<HatchSession, 'draft' | 'openHatch' | 'updateDraft'>;
   readonly strokeOutline: Pick<StrokeOutlineSession, 'draft' | 'openStrokeOutline' | 'updateDraft'>;
@@ -85,9 +95,20 @@ function moveCardAdapter(move: ExtraToolSessions['move']): ToolPanelAdapter {
     capture: () =>
       move.draft === null
         ? null
-        : { tool: 'move', draft: toWorkspaceJson(move.draft), editingFeatureId: null },
+        : {
+            tool: 'move',
+            draft: toWorkspaceJson(move.draft),
+            editingFeatureId: move.editingFeatureId ?? null,
+          },
     reopen: (_tool, feature) => {
-      if (feature !== undefined || move.selectionName === '') return false;
+      if (feature !== undefined) {
+        if (feature.kind !== 'move' || feature.targetKind === 'solid' || !move.openEdit) {
+          return false;
+        }
+        move.openEdit(feature);
+        return true;
+      }
+      if (move.selectionName === '') return false;
       move.start();
       return true;
     },
@@ -129,12 +150,23 @@ function moveGizmoAdapter(moveGizmo: ExtraToolSessions['moveGizmo']): ToolPanelA
       moveGizmo.open
         ? {
             tool: 'move-gizmo',
-            draft: toWorkspaceJson({ deltaMm: moveGizmo.deltaMm, snapMode: moveGizmo.snapMode }),
-            editingFeatureId: null,
+            draft: toWorkspaceJson({
+              deltaMm: moveGizmo.deltaMm,
+              rotationDeg: moveGizmo.rotationDeg ?? { x: 0, y: 0, z: 0 },
+              snapMode: moveGizmo.snapMode,
+            }),
+            editingFeatureId: moveGizmo.editingFeatureId ?? null,
           }
         : null,
     reopen: (_tool, feature) => {
-      if (feature !== undefined || !moveGizmo.canMove) return false;
+      if (feature !== undefined) {
+        if (feature.kind !== 'move' || feature.targetKind !== 'solid' || !moveGizmo.openEditMove) {
+          return false;
+        }
+        moveGizmo.openEditMove(feature);
+        return true;
+      }
+      if (!moveGizmo.canMove) return false;
       moveGizmo.openMove();
       return true;
     },
@@ -143,6 +175,8 @@ function moveGizmoAdapter(moveGizmo: ExtraToolSessions['moveGizmo']): ToolPanelA
       if (!moveGizmo.open) return false;
       const delta = parseDelta(panel.draft.deltaMm);
       if (delta) moveGizmo.updateDeltaMm(delta);
+      const rot = parseDelta(panel.draft.rotationDeg);
+      if (rot && moveGizmo.updateRotationDeg) moveGizmo.updateRotationDeg(rot);
       if (isSnapMode(panel.draft.snapMode)) moveGizmo.setSnapMode(panel.draft.snapMode);
       return true;
     },

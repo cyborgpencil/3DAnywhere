@@ -235,7 +235,9 @@ function featureSignature(feature: Feature) {
     sketchId: feature.sketchId,
     profileId: feature.profileId,
     ...(feature.profileIds ? { profileIds: feature.profileIds } : {}),
-    targets: feature.kind === 'cut' ? feature.targetBodyIds : [],
+    ...(feature.curveIds ? { curveIds: feature.curveIds } : {}),
+    operation: feature.kind === 'extrude' ? feature.operation : undefined,
+    targets: feature.targetBodyIds ?? [],
   };
 }
 
@@ -262,6 +264,9 @@ export function rebuildSignature(doc: ProjectDocument): string {
   const axes = Object.values(doc.nodes)
     .filter((node) => node.kind === 'axis')
     .map((node) => [node.id, node.originMm, node.direction, node.source]);
+  const points = Object.values(doc.nodes)
+    .filter((node) => node.kind === 'point')
+    .map((node) => [node.id, node.positionMm, node.source]);
   return JSON.stringify({
     active: doc.activeComponentId,
     rollback: component?.rollback ?? null,
@@ -269,6 +274,7 @@ export function rebuildSignature(doc: ProjectDocument): string {
     sketches,
     planes,
     axes,
+    points,
   });
 }
 

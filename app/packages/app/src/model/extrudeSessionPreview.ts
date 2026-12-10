@@ -128,6 +128,8 @@ export function draftFromFeature(
 /** True when the draft would not change the stored feature (re-editing unchanged values adds no undo step). */
 export function draftMatchesFeature(draft: ExtrudeDraft, feature: Feature | undefined): boolean {
   if (!feature || (feature.kind !== 'extrude' && feature.kind !== 'cut')) return false;
+  if (feature.sketchId !== draft.sketchId) return false;
+  if ((draft.operation === 'cut') !== (feature.kind === 'cut')) return false;
   if (draft.operation === 'cut' && feature.kind === 'cut') {
     const a = draft.targetBodyIds;
     const b = feature.targetBodyIds;
@@ -145,6 +147,9 @@ export function draftMatchesFeature(draft: ExtrudeDraft, feature: Feature | unde
     ) {
       return false;
     }
+    const a = draft.targetBodyIds;
+    const b = feature.targetBodyIds ?? [];
+    if (a.length !== b.length || a.some((id, i) => id !== b[i])) return false;
   }
   const draftPids = draft.regionMode === 'pick' ? (draft.profileIds ?? []) : [];
   const featPids = feature.profileIds ?? [];
@@ -195,4 +200,64 @@ export function buildExtrudeToolPreviewFeatures(
     }));
   }
   return [toolPreviewFeature(next)];
+}
+
+export function swappedExtrudeCutName(
+  currentName: string,
+  nextKind: 'extrude' | 'cut',
+  features: readonly Feature[],
+): string {
+  if (!/^(Extrude|Cut) \d+$/.test(currentName)) return currentName;
+  const prefix = nextKind === 'cut' ? 'Cut' : 'Extrude';
+  const count = features.filter((f) => f.kind === nextKind).length + 1;
+  return `${prefix} ${String(count)}`;
+}
+
+export function extrudeOpFromDraft(draft: ExtrudeDraft): 'new-body' | 'join' | 'intersect' {
+  if (draft.operation === 'intersect') return 'intersect';
+  if (draft.operation === 'add') return 'join';
+  return 'new-body';
+}
+
+export function buildReplacedExtrudeFeature(
+  stored: ExtrudeFeature | CutFeature,
+  draft: ExtrudeDraft,
+  features: readonly Feature[],
+): ExtrudeFeature | CutFeature {
+  const profileIds =
+    draft.regionMode === 'pick' && draft.profileIds ? [...draft.profileIds] : undefined;
+  const curveIds =
+    draft.pickFilter === 'curves' && draft.curveIds && draft.curveIds.length > 0
+      ? [...draft.curveIds]
+      : undefined;
+  const base = {
+    id: stored.id,
+    name: swappedExtrudeCutName(
+      stored.name,
+      draft.operation === 'cut' ? 'cut' : 'extrude',
+      features,
+    ),
+    suppressed: stored.suppressed,
+    sketchId: draft.sketchId,
+    profileId: null,
+    ...(profileIds ? { profileIds } : {}),
+    ...(curveIds ? { curveIds } : {}),
+    distanceMm: draft.distanceMm,
+    direction: draft.direction,
+    ...(draft.thicknessMm !== undefined && draft.thicknessMm > 0
+      ? { thicknessMm: draft.thicknessMm }
+      : {}),
+  };
+  if (draft.operation === 'cut') {
+    return { ...base, kind: 'cut', targetBodyIds: [...draft.targetBodyIds] };
+  }
+  const operation = extrudeOpFromDraft(draft);
+  return {
+    ...base,
+    kind: 'extrude',
+    operation,
+    ...(operation === 'join' || operation === 'intersect'
+      ? { targetBodyIds: [...draft.targetBodyIds] }
+      : {}),
+  };
 }

@@ -63,6 +63,8 @@ function RowName(props: {
       onDoubleClick={() => {
         if (row.kind === 'sketch') {
           panel.onEditSketch?.(row.id);
+        } else if (row.canEditConstruct && !row.locked) {
+          panel.onEditConstructNode?.(row.id);
         }
       }}
     >

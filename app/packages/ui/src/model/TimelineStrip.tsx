@@ -97,7 +97,7 @@ function TimelineActions(props: {
       {props.needsRepick ? (
         <ActionButton
           testId={`timeline-repick-${feature.id}`}
-          label="Re-pick face"
+          label={feature.kind === 'direct-edit' ? 'Re-pick face' : 'Re-pick'}
           onAction={() => {
             props.onEdit(feature.id);
           }}
@@ -198,10 +198,7 @@ function renderTimelineRow(feature: Feature, props: TimelineStripProps): ReactEl
       </button>
       <TimelineActions
         feature={feature}
-        needsRepick={
-          feature.kind === 'direct-edit' &&
-          (featStatus?.status === 'warning' || featStatus?.status === 'failed')
-        }
+        needsRepick={featStatus?.status === 'warning' || featStatus?.status === 'failed'}
         onEdit={props.onEdit}
         onSuppress={props.onSuppress}
         onRollbackAfter={props.onRollbackAfter}

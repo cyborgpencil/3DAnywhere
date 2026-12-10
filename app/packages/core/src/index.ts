@@ -207,8 +207,12 @@ export {
   setDisplayUnitCommand,
   setNodeLockedCommand,
   setNodeVisibilityCommand,
+  updateAxisCommand,
   updatePlaneCommand,
+  updatePointCommand,
+  type AxisUpdatePatch,
   type PlaneUpdatePatch,
+  type PointUpdatePatch,
 } from './commands/treeCommands';
 
 export { duplicateNodeCommand } from './commands/treeDuplicate';
@@ -333,6 +337,7 @@ export {
   addFeatureCommand,
   removeFeatureCommand,
   reorderFeatureCommand,
+  replaceFeatureCommand,
   setRollbackCommand,
   suppressFeatureCommand,
   updateBooleanFeatureCommand,

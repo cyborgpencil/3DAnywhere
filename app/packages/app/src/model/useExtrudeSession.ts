@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import {
   isFeatureEnabled,
+  replaceFeatureCommand,
   setActiveSketchCommand,
   updateFeatureCommand,
   type CutFeature,
@@ -27,8 +28,10 @@ import type { BodyMeshView, RebuildController } from './rebuildController';
 import {
   buildExtrudePreviewFeatures,
   buildExtrudeToolPreviewFeatures,
+  buildReplacedExtrudeFeature,
   draftFromFeature,
   draftMatchesFeature,
+  extrudeOpFromDraft,
   selectedBodyIds,
   toolPreviewFeature,
 } from './extrudeSessionPreview';
@@ -85,7 +88,19 @@ function updateExistingExtrude(
 ): NodeId {
   const stored = deps.features.find((feature) => feature.id === editingFeatureId);
   if (draftMatchesFeature(draft, stored)) return editingFeatureId;
+  if (
+    stored &&
+    (stored.kind === 'extrude' || stored.kind === 'cut') &&
+    (draft.operation === 'cut') !== (stored.kind === 'cut')
+  ) {
+    const nextFeature = buildReplacedExtrudeFeature(stored, draft, deps.features);
+    deps.runtime.store.dispatch(
+      replaceFeatureCommand(deps.componentId, editingFeatureId, nextFeature),
+    );
+    return editingFeatureId;
+  }
   const patch: {
+    sketchId: NodeId;
     distanceMm: number;
     direction: ExtrudeDirection;
     thicknessMm?: number;
@@ -94,6 +109,7 @@ function updateExistingExtrude(
     operation?: 'new-body' | 'join' | 'intersect';
     targetBodyIds?: readonly NodeId[];
   } = {
+    sketchId: draft.sketchId,
     distanceMm: draft.distanceMm,
     direction: draft.direction,
     thicknessMm: draft.thicknessMm ?? 0,
@@ -104,12 +120,7 @@ function updateExistingExtrude(
         : undefined,
   };
   if (stored?.kind === 'extrude') {
-    patch.operation =
-      draft.operation === 'intersect'
-        ? 'intersect'
-        : draft.operation === 'add'
-          ? 'join'
-          : 'new-body';
+    patch.operation = extrudeOpFromDraft(draft);
   }
   if (draft.operation === 'cut' || draft.operation === 'intersect' || draft.operation === 'add') {
     patch.targetBodyIds = draft.targetBodyIds;

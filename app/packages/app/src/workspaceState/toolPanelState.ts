@@ -1,6 +1,7 @@
 import {
   toWorkspaceJson,
   type BooleanFeature,
+  type BridgeFeature,
   type CutFeature,
   type ExtrudeFeature,
   type Feature,
@@ -14,11 +15,14 @@ import {
   type WorkspaceToolPanel,
 } from '@3da/core';
 import type { BooleanSession } from '../boolean/useBooleanSession';
+import type { BridgeSession } from '../bridge/useBridgeSession';
 import type { FilletSession } from '../fillet/useFilletSession';
 import type { HoleSession } from '../hole/useHoleSession';
 import type { ExtrudeSession } from '../model/useExtrudeSession';
 import type { PatternSession } from '../pattern/usePatternSession';
 import type { RevolveSession } from '../revolve/useRevolveSession';
+import type { SolidExtraFeature } from '../solid-tools/solidToolsHelpers';
+import { isSolidExtraFeature, type SolidToolsSession } from '../solid-tools/useSolidToolsSession';
 import type { SplitSession } from '../split/useSplitSession';
 
 /** The slice of each Part tool session the workspace needs (DESIGN.md §10, workspace section). */
@@ -33,6 +37,13 @@ export type ToolPanelSessions = {
   >;
   readonly hole: Pick<HoleSession, 'draft' | 'editingFeatureId' | 'openHole' | 'updateDraft'>;
   readonly fillet: Pick<FilletSession, 'draft' | 'editingFeatureId' | 'openFillet' | 'updateDraft'>;
+  readonly bridge?: Pick<BridgeSession, 'draft' | 'openBridge' | 'updateDraft'> | undefined;
+  readonly solidTools?:
+    | Pick<
+        SolidToolsSession,
+        'draft' | 'editingFeatureId' | 'openTool' | 'openFeature' | 'patchDraft'
+      >
+    | undefined;
   readonly booleanSession: Pick<BooleanSession, 'open' | 'editingFeatureId' | 'openBoolean'>;
   readonly split: Pick<SplitSession, 'open' | 'editingFeatureId' | 'openSplit'>;
   readonly pattern?: Pick<PatternSession, 'open' | 'editingFeatureId' | 'openPattern'> | undefined;
@@ -168,6 +179,73 @@ const isBoolean = (feature: Feature): feature is BooleanFeature => feature.kind 
 const isSplit = (feature: Feature): feature is SplitFeature => feature.kind === 'split';
 const isPattern = (feature: Feature): feature is LinearPatternFeature =>
   feature.kind === 'linear-pattern';
+const isBridge = (feature: Feature): feature is BridgeFeature => feature.kind === 'bridge';
+
+const SOLID_TOOLS_NAMES: readonly SolidExtraFeature['kind'][] = [
+  'shell',
+  'draft',
+  'sweep',
+  'loft',
+  'circular-pattern',
+  'mirror-body',
+  'direct-edit',
+];
+
+function solidToolsAdapter(
+  solidTools: NonNullable<ToolPanelSessions['solidTools']>,
+): ToolPanelAdapter {
+  return {
+    tools: SOLID_TOOLS_NAMES,
+    capture: () => {
+      const draft = solidTools.draft;
+      if (!draft) return null;
+      return {
+        tool: draft.kind,
+        draft: toWorkspaceJson(draft.data),
+        editingFeatureId: draft.data.editingFeatureId ?? solidTools.editingFeatureId,
+      };
+    },
+    reopen: (tool, feature) => {
+      if (feature !== undefined) {
+        if (!isSolidExtraFeature(feature)) return false;
+        solidTools.openFeature(feature);
+        return true;
+      }
+      if (!SOLID_TOOLS_NAMES.includes(tool as SolidExtraFeature['kind'])) return false;
+      solidTools.openTool(tool as SolidExtraFeature['kind']);
+      return true;
+    },
+    applyDraft: (panel) => {
+      const current = solidTools.draft;
+      if (typeof panel.draft !== 'object' || panel.draft === null) return true;
+      if (!current || current.kind !== panel.tool) return false;
+      solidTools.patchDraft(restoreDraft(panel.draft, current.data, new Set(['editingFeatureId'])));
+      return true;
+    },
+  };
+}
+
+function bridgePanelAdapter(bridge: NonNullable<ToolPanelSessions['bridge']>): ToolPanelAdapter {
+  return draftAdapter({
+    tools: ['bridge'],
+    toolOf: () => 'bridge',
+    session: {
+      get draft() {
+        return bridge.draft;
+      },
+      get editingFeatureId() {
+        return bridge.draft?.editingFeatureId ?? null;
+      },
+      updateDraft: (patch) => {
+        bridge.updateDraft(patch);
+      },
+    },
+    isFeature: isBridge,
+    open: (_tool, feature) => {
+      bridge.openBridge(feature);
+    },
+  });
+}
 
 /** The adapters for every Part tool panel, in the order they are checked. */
 export function buildToolPanelAdapters(sessions: ToolPanelSessions): readonly ToolPanelAdapter[] {
@@ -224,6 +302,8 @@ export function buildToolPanelAdapters(sessions: ToolPanelSessions): readonly To
         sessions.split.openSplit(feature);
       },
     }),
+    ...(sessions.bridge ? [bridgePanelAdapter(sessions.bridge)] : []),
+    ...(sessions.solidTools ? [solidToolsAdapter(sessions.solidTools)] : []),
     ...(sessions.pattern
       ? [
           openAdapter({

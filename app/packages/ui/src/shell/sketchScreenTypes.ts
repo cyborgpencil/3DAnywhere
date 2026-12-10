@@ -1,7 +1,7 @@
 import type { ReactNode, Ref } from 'react';
 import type { ModeId, ParamFieldState, ParamSchema, WorkspaceNavigation } from '@3da/core';
 import type { LongPressFeedback } from '@3da/input';
-import type { TimelineStripProps } from '../model';
+import type { FeatureRepickBannerProps, TimelineStripProps } from '../model';
 import type { SketchLayersSectionProps } from '../model/SketchLayersSection';
 import type { NumberPadKey, NumberPadState } from '../numberpad';
 import type { CanvasOverlaysProps, SketchSceneData } from '../overlays';
@@ -25,6 +25,7 @@ import type {
   RightSliderBinding,
   SelectModifierOp,
   SelectToolKind,
+  StatusPillEditContext,
   ToastMessage,
 } from '../rails';
 import type { ViewCubeFace } from '../view-cube';
@@ -257,4 +258,6 @@ export type SketchScreenProps = Omit<
   readonly extraChildren?: ReactNode;
   readonly cursorReadout?: string | null | undefined;
   readonly contextActions?: CanvasContextActions | undefined;
+  readonly editContext?: StatusPillEditContext | null | undefined;
+  readonly featureRepick?: FeatureRepickBannerProps | null | undefined;
 };

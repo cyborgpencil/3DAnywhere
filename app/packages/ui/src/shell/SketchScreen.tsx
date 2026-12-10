@@ -6,6 +6,7 @@ import {
   OffAxisSketchOverlay,
   SketchCanvas,
 } from '../overlays';
+import { FeatureRepickBanner } from '../model';
 import { BottomTabs, LeftRail, RailPullTabs, RailSliders, RightRail, StatusPill } from '../rails';
 import '../rails/rails.css';
 import { AppShell } from './AppShell';
@@ -83,6 +84,7 @@ function renderStatusPill(props: SketchScreenProps): ReactElement {
       kernelStatus={props.kernelStatus}
       kernelError={props.kernelError}
       onRetryKernel={props.onRetryKernel}
+      editContext={props.editContext}
     />
   );
 }
@@ -191,6 +193,7 @@ function SketchScreenChrome(props: SketchScreenProps): ReactElement {
     <>
       <AxisTriad />
       {renderStatusPill(props)}
+      {props.featureRepick ? <FeatureRepickBanner {...props.featureRepick} /> : null}
       <SketchScreenRails {...props} />
       <SketchScreenSideControls {...props} />
       <BottomTabs

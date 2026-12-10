@@ -3,6 +3,7 @@ import { createDocument, createDefaultCamera, type Feature } from '@3da/core';
 import { bodyRefsFor, captureWorkspace, type WorkspaceCaptureInput } from './captureWorkspace';
 import {
   applyToolPanelDraft,
+  buildToolPanelAdapters,
   captureToolPanel,
   draftAdapter,
   hasToolPanelAdapter,
@@ -432,5 +433,154 @@ describe('tool panel capture and restore', () => {
       }),
     ).toBe(true);
     expect(getScaleDraft()?.distanceMm).toBe(120);
+  });
+
+  it('captures and reopens bridge, solidTools, move, and move-gizmo with editingFeatureId', () => {
+    const patchSolidDraft = vi.fn();
+    const openSolidFeature = vi.fn();
+    const openBridge = vi.fn();
+    const openEditMove = vi.fn();
+    const updateRot = vi.fn();
+    const updateDelta = vi.fn();
+    const openMoveEdit = vi.fn();
+    const moveDraft = { deltaMm: { x: 5, y: 0, z: 0 }, distanceMm: 5 };
+    const solidFeature: Feature = {
+      id: 'loft-1',
+      kind: 'loft',
+      name: 'Loft 1',
+      suppressed: false,
+      profileSketchIds: ['s1', 's2'],
+      ruled: true,
+      operation: 'new-body',
+    };
+    const bridgeFeature: Feature = {
+      id: 'br-1',
+      kind: 'bridge',
+      name: 'Bridge 1',
+      suppressed: false,
+      nodeA: { sketchId: 's1', pointId: 'p1' },
+      nodeB: { sketchId: 's2', pointId: 'p2' },
+      profile: { kind: 'round', diameterMm: 4 },
+      rotationDeg: 0,
+      operation: 'new-body',
+    };
+    const moveFeature: Feature = {
+      id: 'mv-1',
+      kind: 'move',
+      name: 'Move 1',
+      suppressed: false,
+      targetKind: 'solid',
+      targetIds: ['b1'],
+      deltaMm: { x: 3, y: 4, z: 0 },
+      rotationDeg: { x: 0, y: 0, z: 15 },
+    };
+
+    const adapters = [
+      ...buildToolPanelAdapters({
+        extrude: {
+          draft: null,
+          editingFeatureId: null,
+          openExtrude: vi.fn(),
+          updateDraft: vi.fn(),
+        },
+        revolve: {
+          draft: null,
+          editingFeatureId: null,
+          openRevolve: vi.fn(),
+          updateDraft: vi.fn(),
+        },
+        hole: { draft: null, editingFeatureId: null, openHole: vi.fn(), updateDraft: vi.fn() },
+        fillet: { draft: null, editingFeatureId: null, openFillet: vi.fn(), updateDraft: vi.fn() },
+        booleanSession: { open: false, editingFeatureId: null, openBoolean: vi.fn() },
+        split: { open: false, editingFeatureId: null, openSplit: vi.fn() },
+        bridge: {
+          draft: {
+            editingFeatureId: 'br-1',
+            mode: 'two-nodes',
+            nodeA: { ref: { sketchId: 's1', pointId: 'p1' }, label: 'P1' },
+            nodeB: { ref: { sketchId: 's2', pointId: 'p2' }, label: 'P2' },
+            direction: null,
+            breakawayGapMm: 0,
+            contactEnd: 'none',
+            profileKind: 'circle',
+            diameterMm: 4,
+            widthMm: 4,
+            heightMm: 4,
+            wallMm: 1,
+            rotationDeg: 0,
+            operation: 'new-body',
+            operationAuto: false,
+            pickingSlot: null,
+            warning: null,
+          } as never,
+          openBridge,
+          updateDraft: vi.fn(),
+        },
+        solidTools: {
+          draft: {
+            kind: 'loft',
+            data: { editingFeatureId: 'loft-1', sketchAId: 's1', sketchBId: 's2', ruled: true },
+          } as never,
+          editingFeatureId: 'loft-1',
+          openTool: vi.fn(),
+          openFeature: openSolidFeature,
+          patchDraft: patchSolidDraft,
+        },
+      }),
+      ...buildExtraToolAdapters({
+        move: {
+          open: false,
+          editingFeatureId: 'mv-sk',
+          draft: moveDraft as never,
+          selectionName: 'Sketch 1',
+          start: vi.fn(),
+          openEdit: openMoveEdit,
+          updateDraft: vi.fn(),
+        },
+        moveGizmo: {
+          open: true,
+          editingFeatureId: 'mv-1',
+          canMove: true,
+          deltaMm: { x: 3, y: 4, z: 0 },
+          rotationDeg: { x: 0, y: 0, z: 15 },
+          snapMode: '1mm',
+          openMove: vi.fn(),
+          openEditMove,
+          updateDeltaMm: updateDelta,
+          updateRotationDeg: updateRot,
+          setSnapMode: vi.fn(),
+        },
+        offset: { draft: null, openOffset: vi.fn(), updateDraft: vi.fn() },
+        hatch: { draft: null, openHatch: vi.fn(), updateDraft: vi.fn() },
+        strokeOutline: { draft: null, openStrokeOutline: vi.fn(), updateDraft: vi.fn() },
+        combineRegions: { draft: null, openCombineRegions: vi.fn(), updateDraft: vi.fn() },
+        project: { draft: null, openProject: vi.fn(), updateDraft: vi.fn() },
+      }),
+    ];
+
+    const brPanel = { tool: 'bridge', draft: { diameterMm: 6 }, editingFeatureId: 'br-1' };
+    expect(reopenToolPanel(adapters, brPanel, [bridgeFeature])).toBe(true);
+    expect(openBridge).toHaveBeenCalledWith(bridgeFeature);
+
+    const loftPanel = { tool: 'loft', draft: { ruled: false }, editingFeatureId: 'loft-1' };
+    expect(reopenToolPanel(adapters, loftPanel, [solidFeature])).toBe(true);
+    expect(openSolidFeature).toHaveBeenCalledWith(solidFeature);
+    expect(applyToolPanelDraft(adapters, loftPanel)).toBe(true);
+    expect(patchSolidDraft).toHaveBeenCalledWith({ ruled: false });
+
+    const gizmoPanel = {
+      tool: 'move-gizmo',
+      draft: {
+        deltaMm: { x: 9, y: 0, z: 0 },
+        rotationDeg: { x: 0, y: 0, z: 30 },
+        snapMode: 'grid',
+      },
+      editingFeatureId: 'mv-1',
+    };
+    expect(reopenToolPanel(adapters, gizmoPanel, [moveFeature])).toBe(true);
+    expect(openEditMove).toHaveBeenCalledWith(moveFeature);
+    expect(applyToolPanelDraft(adapters, gizmoPanel)).toBe(true);
+    expect(updateDelta).toHaveBeenCalledWith({ x: 9, y: 0, z: 0 });
+    expect(updateRot).toHaveBeenCalledWith({ x: 0, y: 0, z: 30 });
   });
 });

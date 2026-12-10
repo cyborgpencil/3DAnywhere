@@ -1,0 +1,85 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+:root{--bg:#1b1e21;--panel:#262a2e;--panel2:#2f3439;--line:#3a4046;--txt:#d9dde1;--dim:#8b939b;--tq:#2ec4c6;--or:#ff8a3d}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:752px;height:835px;overflow:hidden;position:relative;background:radial-gradient(ellipse at 50% 40%,#2a3036 0%,#17191c 100%);font-family:Inter,Roboto,"Segoe UI",sans-serif;color:var(--txt);user-select:none}
+.crease{position:absolute;left:376px;top:0;bottom:0;border-left:1px dashed #3a404688;pointer-events:none}
+.rail{position:absolute;top:10px;bottom:56px;width:68px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:8px 0;display:flex;flex-direction:column;align-items:center;gap:4px}
+.rail.l{left:10px}.rail.r{right:10px}
+.btn{width:56px;min-height:46px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;color:var(--txt);text-align:center}
+.btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.btn.on{border:1.5px solid var(--tq);background:#2ec4c622;color:var(--tq)}
+.mdd{width:58px;min-height:44px;border-radius:10px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.pill{position:absolute;left:84px;top:12px;background:#262a2ef0;border:1px solid var(--line);border-radius:12px;padding:7px 12px;font-size:11.5px;white-space:nowrap;max-width:280px}
+.pill b{color:var(--tq)}
+.card{position:absolute;background:#262a2ef2;border:1px solid var(--line);border-radius:16px;padding:10px;box-shadow:0 8px 24px #000a;display:flex;flex-direction:column;gap:8px;font-size:12px}
+.tbtn{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--txt)}
+.tbtn.pri{border-color:var(--tq);background:#2ec4c622;color:var(--tq);font-weight:700}
+.tbtn.warn{border-color:var(--or);background:#ff8a3d22;color:#ffd166;font-weight:700}
+.frow{min-height:44px;padding:0 10px;border-radius:10px;display:flex;align-items:center;justify-content:space-between;font-size:12px;background:var(--bg);border:1px solid var(--line)}
+.frow.err{border-color:#ff5c5c88;background:#ff5c5c16}
+.repick{font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--or);color:#0d1f20}
+.tabs{position:absolute;left:10px;right:10px;bottom:8px;height:46px;background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;align-items:center;gap:6px;padding:0 8px}
+.tab{min-height:44px;padding:0 12px;border-radius:9px;display:inline-flex;align-items:center;gap:6px;font-size:12px}
+.tab.sel{background:var(--panel2);border-bottom:2px solid var(--tq)}
+.note{position:absolute;font-size:10.5px;color:#0d1f20;background:#ffd166;border-radius:10px;padding:6px 8px;box-shadow:0 3px 10px #0008;line-height:1.3}
+.note b{display:inline-flex;width:16px;height:16px;border-radius:8px;background:#0d1f20;color:#ffd166;align-items:center;justify-content:center;font-size:9.5px;margin-right:4px}
+</style></head><body>
+<div style="position:absolute;inset:0;overflow:hidden;pointer-events:none">
+  <svg style="position:absolute;left:0;top:0" width="752" height="835">
+    <polygon points="415,435 555,390 630,425 490,470" fill="#9da4ab" stroke="#22272b" stroke-width="1.2"/>
+    <polygon points="415,435 490,470 490,565 415,530" fill="#7f878f" stroke="#22272b" stroke-width="1.2"/>
+    <polygon points="490,470 630,425 630,520 490,565" fill="#6a7178" stroke="#22272b" stroke-width="1.2"/>
+    <polygon points="415,435 555,390 630,425 490,470" fill="#2ec4c622" stroke="#2ec4c6" stroke-width="1.8"/>
+    <ellipse cx="520" cy="430" rx="14" ry="8" fill="#ff8a3d33" stroke="#ff8a3d" stroke-width="1.8" stroke-dasharray="4 3"/>
+  </svg>
+</div>
+
+<div class="pill">Editing <b>Extrude 1</b> · Cut / New switch unlocked</div>
+
+<div class="card" style="left:84px;width:280px;top:64px">
+  <div style="display:flex;justify-content:space-between;align-items:center"><b>Extrude 1 · Editing</b><span style="color:var(--dim)">Step 1</span></div>
+  <div class="tbtn"><span>Sketch</span><b>Sketch 1 (re-pick)</b></div>
+  <div class="tbtn pri"><span>Result</span><b>New / Join / Cut / Int</b></div>
+  <div class="tbtn"><span>Distance</span><b>24.0 mm</b></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <div class="tbtn" style="justify-content:center">✕ Cancel</div>
+    <div class="tbtn pri" style="justify-content:center">✓ Update</div>
+  </div>
+</div>
+
+<div class="card" style="left:84px;width:280px;top:372px">
+  <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--dim)"><b>Pre-feature preview</b><span>Toggle</span></div>
+  <div class="tbtn pri"><span>Pre-step 1</span><b>Full preview</b></div>
+</div>
+
+<div class="card" style="left:388px;right:84px;top:64px">
+  <div style="display:flex;justify-content:space-between;align-items:center"><b>Features</b><span style="color:var(--dim)">44 px touch</span></div>
+  <div class="frow"><span>1. Extrude 1</span><span style="color:var(--tq);font-weight:700">Editing</span></div>
+  <div class="frow err"><span>2. Hole 1</span><span class="repick">Re-pick</span></div>
+  <div class="frow"><span>3. Fillet / Chamfer</span><span style="color:var(--dim)">Type unlocked</span></div>
+</div>
+
+<div class="note" style="left:84px;top:510px;width:280px"><b>1</b>All edit cards stay strictly left of the <code>x=376</code> fold; Features &amp; Re-pick chips stay strictly right with 44 px minimum touch targets.</div>
+<div class="note" style="left:388px;right:84px;top:292px"><b>2</b><code>Extrude &lt;-&gt; Cut</code> &amp; <code>Fillet &lt;-&gt; Chamfer</code> can convert in place without losing downstream step order.</div>
+
+<div class="rail l">
+  <div class="mdd">Part</div>
+  <div class="btn on"><svg viewBox="0 0 24 24"><path d="M4 16l8 4 8-4M4 16V9l8-4 8 4v7"/></svg>Extrude</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M4 20V10a6 6 0 0 1 6-6h10"/></svg>Fillet</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/></svg>Hole</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/></svg>Boolean</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M12 3v18M4 7h5v10H4zM15 7h5v10h-5z"/></svg>Split</div>
+  <div style="flex:1"></div>
+  <div class="btn on"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Features</div>
+</div>
+
+<div class="rail r">
+  <div class="btn on"><svg viewBox="0 0 24 24"><path d="M5 3l12 8-5 1 3 6-2 1-3-6-4 3z"/></svg>Select</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg>Move</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/></svg>Measure</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Undo</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/></svg>Settings</div>
+</div>
+
+<div class="tabs"><div class="tab sel">Part 1</div><div class="tab">+</div><div style="flex:1"></div><div class="tab" style="color:var(--dim)">Files</div></div>
+<div class="crease"></div></body></html>

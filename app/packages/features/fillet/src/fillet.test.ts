@@ -105,5 +105,21 @@ describe('fillet feature module', () => {
     );
     expect(updated).toBe(true);
     expect(active()[0]).toMatchObject({ kind: 'fillet', radiusMm: 1.5, tangentChain: false });
+
+    const converted = applyFilletDraft(
+      store,
+      { ...defaultFilletDraft('chamfer', [EDGE_A]), distanceMm: 2 },
+      nextId,
+      res1.featureId,
+    );
+    expect(converted?.featureId).toBe(res1.featureId);
+    expect(active()[0]).toMatchObject({
+      id: res1.featureId,
+      kind: 'fillet',
+      mode: 'chamfer',
+      distanceMm: 2,
+    });
+    expect(store.undo()).toBe('document');
+    expect(active()[0]).toMatchObject({ id: res1.featureId, mode: 'fillet', radiusMm: 1.5 });
   });
 });

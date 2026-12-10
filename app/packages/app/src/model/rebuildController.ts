@@ -4,8 +4,10 @@ import {
   type Feature,
   type NodeId,
   type ProjectDocument,
+  type RollbackTarget,
 } from '@3da/core';
 import type { Kernel, KernelMeshData, RebuildResult, TessellationQuality } from '@3da/kernel';
+import { rollbackTargetKey } from './editContextRollback';
 import { getLoadedModelEngine, loadModelEngine } from './modelEngineLoader';
 
 export type BodyMeshView = {
@@ -24,6 +26,11 @@ export type RebuildController = {
     features: readonly Feature[],
     quality?: TessellationQuality,
   ) => Promise<readonly BodyMeshView[]>;
+  readonly setEditContext: (
+    rollback: RollbackTarget | null,
+    previewRollback?: RollbackTarget | null,
+  ) => void;
+  readonly getEditContext: () => RollbackTarget | null;
   readonly getMeshes: () => readonly BodyMeshView[];
   readonly getPreviewMeshes: () => readonly BodyMeshView[] | null;
   readonly getToolPreviewMeshes: () => readonly BodyMeshView[] | null;
@@ -100,6 +107,7 @@ type RebuildState = {
   listeners: Set<() => void>;
   meshCache: Map<string, KernelMeshData>;
   meshes: BodyMeshView[];
+  committedMeshes: BodyMeshView[];
   previewMeshes: BodyMeshView[] | null;
   toolPreviewMeshes: BodyMeshView[] | null;
   toolPreviewResult: RebuildResult | null;
@@ -109,8 +117,13 @@ type RebuildState = {
   previewError: string | null;
   disposed: boolean;
   generation: number;
+  committedSeq: number;
   previewGeneration: number;
   toolPreviewGeneration: number;
+  editContextGeneration: number;
+  editRollback: RollbackTarget | null;
+  editPreviewRollback: RollbackTarget | null;
+  editBaseCache: Map<string, readonly BodyMeshView[]>;
   previewChain: Promise<void>;
 };
 
@@ -218,6 +231,8 @@ async function committedRebuild(
   });
   if (isStale(state, mine, 'commit')) return result;
   state.lastResult = result;
+  state.committedSeq += 1;
+  state.editBaseCache.clear();
   state.errorMessage = result.error?.message ?? null;
   if (result.shapes.length > 0) {
     try {
@@ -229,12 +244,14 @@ async function committedRebuild(
         () => state.disposed || mine !== state.generation,
       );
       if (nextMeshes === null) return result;
-      state.meshes = nextMeshes;
+      state.committedMeshes = nextMeshes;
+      if (state.editRollback === null) state.meshes = nextMeshes;
     } catch (error) {
       state.errorMessage = error instanceof Error ? error.message : 'Tessellation failed.';
     }
   } else {
-    state.meshes = [];
+    state.committedMeshes = [];
+    if (state.editRollback === null) state.meshes = [];
   }
   notifyRebuild(state);
   return result;
@@ -265,6 +282,56 @@ function applySlotFailure(state: RebuildState, slot: PreviewSlot, result: Rebuil
   }
 }
 
+function isEditBaseStale(state: RebuildState, mine: number): boolean {
+  return state.disposed || mine !== state.editContextGeneration || state.editRollback === null;
+}
+
+async function applyTransientEditBase(
+  state: RebuildState,
+  store: DocumentStore,
+  kernel: Kernel,
+  rollback: RollbackTarget,
+): Promise<void> {
+  const mine = (state.editContextGeneration += 1);
+  const cacheKey = `${rollbackTargetKey(rollback)}:${String(state.committedSeq)}`;
+  const cached = state.editBaseCache.get(cacheKey);
+  if (cached) {
+    state.meshes = [...cached];
+    notifyRebuild(state);
+    return;
+  }
+  if (rollback.mode === 'start') {
+    state.editBaseCache.set(cacheKey, []);
+    state.meshes = [];
+    notifyRebuild(state);
+    return;
+  }
+  const engine = getLoadedModelEngine() ?? (await loadModelEngine());
+  if (isEditBaseStale(state, mine)) return;
+  const doc = store.getDocument();
+  const result = await runConvergedRebuild({
+    engine,
+    kernel,
+    doc,
+    features: activeFeatures(doc),
+    rollback,
+    initialBuilt: state.lastResult,
+    lane: 'preview',
+    isStaleNow: () => isEditBaseStale(state, mine),
+  });
+  if (isEditBaseStale(state, mine)) return;
+  const nextMeshes =
+    result.status === 'ok' && result.shapes.length > 0
+      ? await tessellateShapes(kernel, state.meshCache, result.shapes, 'standard', () =>
+          isEditBaseStale(state, mine),
+        )
+      : [];
+  if (nextMeshes === null || isEditBaseStale(state, mine)) return;
+  state.editBaseCache.set(cacheKey, nextMeshes);
+  state.meshes = nextMeshes;
+  notifyRebuild(state);
+}
+
 async function previewSlotRebuild(
   state: RebuildState,
   store: DocumentStore,
@@ -286,7 +353,7 @@ async function previewSlotRebuild(
       kernel,
       doc,
       features,
-      rollback: slot === 'preview' ? component?.rollback : undefined,
+      rollback: slot === 'preview' ? (state.editPreviewRollback ?? component?.rollback) : undefined,
       initialBuilt: state.lastResult,
       lane: 'preview',
       isStaleNow: () => isStale(state, mine, slot),
@@ -320,6 +387,7 @@ export function createRebuildController(store: DocumentStore, kernel: Kernel): R
     listeners: new Set(),
     meshCache: new Map(),
     meshes: [],
+    committedMeshes: [],
     previewMeshes: null,
     toolPreviewMeshes: null,
     toolPreviewResult: null,
@@ -329,8 +397,13 @@ export function createRebuildController(store: DocumentStore, kernel: Kernel): R
     previewError: null,
     disposed: false,
     generation: 0,
+    committedSeq: 0,
     previewGeneration: 0,
     toolPreviewGeneration: 0,
+    editContextGeneration: 0,
+    editRollback: null,
+    editPreviewRollback: null,
+    editBaseCache: new Map(),
     previewChain: Promise.resolve(),
   };
   return {
@@ -339,6 +412,24 @@ export function createRebuildController(store: DocumentStore, kernel: Kernel): R
       previewSlotRebuild(state, store, kernel, features, quality, 'preview'),
     toolPreview: (features, quality = 'preview') =>
       previewSlotRebuild(state, store, kernel, features, quality, 'toolPreview'),
+    setEditContext: (rollback, previewRollback = null) => {
+      if (
+        rollbackTargetKey(state.editRollback) === rollbackTargetKey(rollback) &&
+        rollbackTargetKey(state.editPreviewRollback) === rollbackTargetKey(previewRollback)
+      ) {
+        return;
+      }
+      state.editRollback = rollback;
+      state.editPreviewRollback = previewRollback;
+      if (rollback === null) {
+        state.editContextGeneration += 1;
+        state.meshes = state.committedMeshes;
+        notifyRebuild(state);
+        return;
+      }
+      void applyTransientEditBase(state, store, kernel, rollback).catch(() => undefined);
+    },
+    getEditContext: () => state.editRollback,
     getMeshes: () => state.meshes,
     getPreviewMeshes: () => state.previewMeshes,
     getToolPreviewMeshes: () => state.toolPreviewMeshes,

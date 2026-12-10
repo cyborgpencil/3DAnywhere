@@ -1,5 +1,6 @@
 import {
   addFeatureCommand,
+  replaceFeatureCommand,
   updateFeatureCommand,
   type DocumentStore,
   type EdgeRef,
@@ -121,6 +122,18 @@ export function buildPreviewFilletFeature(
   };
 }
 
+function resolvedEditedFilletName(
+  doc: ProjectDocument,
+  existing: FilletFeature | undefined,
+  mode: FilletMode,
+): string {
+  if (!existing) return nextFilletFeatureName(doc, mode);
+  if (existing.mode !== mode && /^(Fillet|Chamfer) \d+$/.test(existing.name)) {
+    return nextFilletFeatureName(doc, mode);
+  }
+  return existing.name;
+}
+
 /** Commits one Fillet or Chamfer feature (new or edited) as a single undoable command. */
 export function applyFilletDraft(
   store: DocumentStore,
@@ -137,12 +150,23 @@ export function applyFilletDraft(
     const component = doc.nodes[doc.activeComponentId];
     const existing =
       component?.kind === 'component'
-        ? component.features.find((f) => f.id === editingFeatureId)
+        ? component.features.find(
+            (f): f is FilletFeature => f.id === editingFeatureId && f.kind === 'fillet',
+          )
         : undefined;
-    const name = existing?.name ?? nextFilletFeatureName(doc, draft.mode);
-    const ok = store.dispatch(
-      updateFeatureCommand(doc.activeComponentId, editingFeatureId, fields),
-    );
+    const name = resolvedEditedFilletName(doc, existing, draft.mode);
+    const ok =
+      existing && existing.mode !== draft.mode
+        ? store.dispatch(
+            replaceFeatureCommand(doc.activeComponentId, editingFeatureId, {
+              id: editingFeatureId,
+              name,
+              suppressed: existing.suppressed,
+              kind: 'fillet',
+              ...fields,
+            }),
+          )
+        : store.dispatch(updateFeatureCommand(doc.activeComponentId, editingFeatureId, fields));
     return ok ? { featureId: editingFeatureId, name } : null;
   }
   const featureId = nextId();

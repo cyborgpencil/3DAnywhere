@@ -49,6 +49,8 @@ export type LoftDraft = {
   readonly editingFeatureId?: NodeId | undefined;
   readonly sketchAId: NodeId;
   readonly sketchBId: NodeId;
+  /** Optional ordered 2+ sketch profiles (when absent, falls back to `[sketchAId, sketchBId]`). */
+  readonly profileSketchIds?: readonly NodeId[] | undefined;
   readonly ruled: boolean;
   readonly operation: SolidOpCombineMode;
   readonly targetBodyIds: readonly NodeId[];
@@ -124,9 +126,21 @@ export function validateSweepDraft(d: SweepDraft): string | null {
   return null;
 }
 
+export function resolveLoftProfileIds(
+  d: Pick<LoftDraft, 'sketchAId' | 'sketchBId' | 'profileSketchIds'>,
+): readonly NodeId[] {
+  if (d.profileSketchIds && d.profileSketchIds.length > 0) return d.profileSketchIds;
+  return [d.sketchAId, d.sketchBId];
+}
+
 export function validateLoftDraft(d: LoftDraft): string | null {
-  if (!d.sketchAId || !d.sketchBId) return 'Pick at least two closed sketches.';
-  if (d.sketchAId === d.sketchBId) return 'Pick two distinct sketches to loft between.';
+  const profiles = resolveLoftProfileIds(d);
+  if (profiles.length < 2 || profiles.some((id) => !id)) {
+    return 'Pick at least two closed sketches.';
+  }
+  if (new Set(profiles).size < profiles.length) {
+    return 'Pick distinct sketches for every loft profile.';
+  }
   return null;
 }
 
