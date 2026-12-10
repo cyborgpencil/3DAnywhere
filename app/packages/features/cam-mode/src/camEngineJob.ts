@@ -16,8 +16,11 @@ import {
   type StockSimulationInput,
   type StockSimulationResult,
 } from './stockSim';
+import type { Cam25dInput } from './cam25dOps';
+import { generateCam25dToolpath } from './cam25dPocketVcarve';
 
 import {
+  CAM_25D_JOB_KIND,
   CAM_CONTOUR_JOB_KIND,
   CAM_DRILLING_JOB_KIND,
   CAM_FINISHING_JOB_KIND,
@@ -26,6 +29,7 @@ import {
 } from './camJobKinds';
 
 export {
+  CAM_25D_JOB_KIND,
   CAM_CONTOUR_JOB_KIND,
   CAM_DRILLING_JOB_KIND,
   CAM_FINISHING_JOB_KIND,
@@ -87,5 +91,14 @@ export function runCamSimulateComputeJob(
   ctx: ComputeWorkerJobContext,
 ): Promise<StockSimulationResult> {
   const result = simulateStockRemoval(input);
+  return ctx.isCancelled() ? Promise.reject(new Error('Cancelled')) : Promise.resolve(result);
+}
+
+/** Runs 2.5D operations (Facing, Contour, Pocket, Engrave, V-Carve) inside `@3da/compute`. */
+export function runCam25dComputeJob(
+  input: Cam25dInput,
+  ctx: ComputeWorkerJobContext,
+): Promise<CamToolpathResult> {
+  const result = generateCam25dToolpath(input, makeHooks(ctx));
   return ctx.isCancelled() ? Promise.reject(new Error('Cancelled')) : Promise.resolve(result);
 }

@@ -15,6 +15,8 @@ import {
   type StockSimulationInput,
   type StockSimulationResult,
 } from './stockSim';
+import type { Cam25dInput } from './cam25dOps';
+import { generateCam25dToolpath } from './cam25dPocketVcarve';
 import { segmentsToToolpathIr, type CamToolpathIR } from './toolpathIr';
 
 export type CamEngineHooks = {
@@ -30,6 +32,7 @@ export interface CamComputeEngine {
   computeRoughing(input: RoughingToolpathInput, hooks?: CamEngineHooks): CamToolpathResult;
   computeContour(input: RoughingToolpathInput, hooks?: CamEngineHooks): CamToolpathResult;
   computeDrilling(input: DrillingToolpathInput): DrillingToolpathResult;
+  compute25d(input: Cam25dInput, hooks?: CamEngineHooks): CamToolpathResult;
   simulateStock(input: StockSimulationInput): StockSimulationResult;
   toToolpathIr(
     result: CamToolpathResult,
@@ -61,6 +64,9 @@ export function createDefaultTsCamEngine(): CamComputeEngine {
     },
     computeDrilling(input) {
       return generateDrillingToolpath(input);
+    },
+    compute25d(input, hooks) {
+      return generateCam25dToolpath(input, hooks);
     },
     simulateStock(input) {
       return simulateStockRemoval(input);

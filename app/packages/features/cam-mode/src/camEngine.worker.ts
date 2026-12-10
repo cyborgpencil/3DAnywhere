@@ -1,10 +1,12 @@
 import { bindComputeWorkerHost, type ComputeWorkerHostScope } from '@3da/compute';
 import {
+  CAM_25D_JOB_KIND,
   CAM_CONTOUR_JOB_KIND,
   CAM_DRILLING_JOB_KIND,
   CAM_FINISHING_JOB_KIND,
   CAM_ROUGHING_JOB_KIND,
   CAM_SIMULATE_JOB_KIND,
+  runCam25dComputeJob,
   runCamContourComputeJob,
   runCamDrillingComputeJob,
   runCamFinishingComputeJob,
@@ -20,4 +22,5 @@ bindComputeWorkerHost(workerSelf, {
   [CAM_CONTOUR_JOB_KIND]: runCamContourComputeJob,
   [CAM_DRILLING_JOB_KIND]: runCamDrillingComputeJob,
   [CAM_SIMULATE_JOB_KIND]: runCamSimulateComputeJob,
+  [CAM_25D_JOB_KIND]: runCam25dComputeJob,
 });
