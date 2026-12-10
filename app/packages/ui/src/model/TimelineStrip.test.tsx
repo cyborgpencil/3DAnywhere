@@ -140,7 +140,7 @@ describe('TimelineStrip row name', () => {
       suppressed: false,
     } as unknown as Feature;
     const brokenDirect = {
-      id: 'de-1',
+      id: 'direct-edit-feat-1',
       kind: 'direct-edit',
       name: 'Push/Pull 1',
       suppressed: false,
@@ -159,7 +159,7 @@ describe('TimelineStrip row name', () => {
             selectedFeatureId={null}
             featureStatuses={{
               'fil-1': { status: 'warning', message: 'Edge missing' },
-              'de-1': { status: 'failed', message: 'Face gone' },
+              'direct-edit-feat-1': { status: 'failed', message: 'Face gone' },
             }}
             onSelect={vi.fn()}
             onEdit={onEdit}
@@ -177,7 +177,7 @@ describe('TimelineStrip row name', () => {
       );
     });
     const filRepick = byTestId(container, 'timeline-repick-fil-1');
-    const deRepick = byTestId(container, 'timeline-repick-de-1');
+    const deRepick = byTestId(container, 'timeline-repick-direct-edit-feat-1');
     expect(filRepick?.textContent).toBe('Re-pick');
     expect(deRepick?.textContent).toBe('Re-pick face');
     const mountedEl = container;
