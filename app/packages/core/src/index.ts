@@ -481,8 +481,12 @@ export {
   applyParametricObjectCommand,
   removeParametricObjectCommand,
   type ApplyParametricObjectInput,
+  type ParametricBasePlane,
+  type ParametricCircleBuildSpec,
   type ParametricFeatureBuildSpec,
   type ParametricPlaneBuildSpec,
+  type ParametricPolygonBuildSpec,
   type ParametricRectBuildSpec,
+  type ParametricRoundedRectBuildSpec,
   type ParametricSketchBuildSpec,
 } from './commands/parametricCommands';

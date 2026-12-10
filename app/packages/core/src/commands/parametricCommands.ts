@@ -14,12 +14,31 @@ import type {
 } from '../document/types';
 import { createCommand } from './createCommand';
 import { castDraft, type Draft } from './immer';
+import {
+  addCircleToSketch,
+  addPolygonToSketch,
+  addRoundedRectToSketch,
+  type ParametricCircleBuildSpec,
+  type ParametricPolygonBuildSpec,
+  type ParametricRoundedRectBuildSpec,
+} from './parametricSketchShapes';
 import type { Command } from './types';
+
+export type {
+  ParametricCircleBuildSpec,
+  ParametricPolygonBuildSpec,
+  ParametricRoundedRectBuildSpec,
+} from './parametricSketchShapes';
+
+/** Base plane a generated plane or sketch hangs from (`XY` when absent). */
+export type ParametricBasePlane = 'XY' | 'XZ' | 'YZ';
 
 export type ParametricPlaneBuildSpec = {
   readonly id: NodeId;
   readonly name: string;
+  /** Offset along the base plane normal (+Z for XY, +Y for XZ, +X for YZ). */
   readonly offsetMm: number;
+  readonly base?: ParametricBasePlane | undefined;
 };
 
 export type ParametricRectBuildSpec = {
@@ -32,8 +51,13 @@ export type ParametricRectBuildSpec = {
 export type ParametricSketchBuildSpec = {
   readonly id: NodeId;
   readonly name: string;
+  /** Generated plane to sketch on; null sketches on the `base` plane. */
   readonly planeId: NodeId | null;
+  readonly base?: ParametricBasePlane | undefined;
   readonly rects: readonly ParametricRectBuildSpec[];
+  readonly circles?: readonly ParametricCircleBuildSpec[] | undefined;
+  readonly polygons?: readonly ParametricPolygonBuildSpec[] | undefined;
+  readonly roundedRects?: readonly ParametricRoundedRectBuildSpec[] | undefined;
 };
 
 export type ParametricFeatureBuildSpec = {
@@ -43,6 +67,10 @@ export type ParametricFeatureBuildSpec = {
   readonly sketchId: NodeId;
   readonly distanceMm: number;
   readonly negative?: boolean | undefined;
+  /** Explicit direction; overrides `negative` (new, join and cut all honour it). */
+  readonly direction?: 'positive' | 'negative' | undefined;
+  /** Body to join into or cut: the feature id that last produced that body. */
+  readonly targetFeatureId?: NodeId | undefined;
 };
 
 export type ApplyParametricObjectInput = {
@@ -68,20 +96,45 @@ function requireComponent(
   return node;
 }
 
-function findBaseXyPlaneId(draft: Draft<ProjectDocument>, component: Draft<ComponentNode>): NodeId {
+function findBasePlaneId(
+  draft: Draft<ProjectDocument>,
+  component: Draft<ComponentNode>,
+  name: ParametricBasePlane,
+): NodeId {
   for (const childId of component.childIds) {
     const n = draft.nodes[childId];
-    if (n?.kind === 'plane' && n.source.kind === 'base' && n.source.plane === 'XY') {
-      return n.id;
-    }
+    if (n?.kind === 'plane' && n.source.kind === 'base' && n.source.plane === name) return n.id;
   }
   for (const n of Object.values(draft.nodes)) {
-    if (n.kind === 'plane' && n.source.kind === 'base' && n.source.plane === 'XY') {
-      return n.id;
-    }
+    if (n.kind === 'plane' && n.source.kind === 'base' && n.source.plane === name) return n.id;
   }
-  throw new Error('Base XY plane is missing.');
+  throw new Error(`Base ${name} plane is missing.`);
 }
+
+type BasePlaneIds = Readonly<Record<ParametricBasePlane, NodeId>>;
+
+function findBasePlaneIds(
+  draft: Draft<ProjectDocument>,
+  component: Draft<ComponentNode>,
+  needed: ReadonlySet<ParametricBasePlane>,
+): BasePlaneIds {
+  const out: Record<ParametricBasePlane, NodeId> = { XY: '', XZ: '', YZ: '' };
+  out.XY = findBasePlaneId(draft, component, 'XY');
+  if (needed.has('XZ')) out.XZ = findBasePlaneId(draft, component, 'XZ');
+  if (needed.has('YZ')) out.YZ = findBasePlaneId(draft, component, 'YZ');
+  return out;
+}
+
+const BASE_PLANE_FRAMES: Readonly<
+  Record<
+    ParametricBasePlane,
+    { readonly normal: PlaneNode['normal']; readonly xAxis: PlaneNode['xAxis'] }
+  >
+> = {
+  XY: { normal: { x: 0, y: 0, z: 1 }, xAxis: { x: 1, y: 0, z: 0 } },
+  XZ: { normal: { x: 0, y: 1, z: 0 }, xAxis: { x: 1, y: 0, z: 0 } },
+  YZ: { normal: { x: 1, y: 0, z: 0 }, xAxis: { x: 0, y: 1, z: 0 } },
+};
 
 function addRectToSketch(
   entities: Record<NodeId, SketchEntity>,
@@ -128,32 +181,47 @@ function addRectToSketch(
 function createOffsetPlane(
   spec: ParametricPlaneBuildSpec,
   parentId: NodeId,
-  baseXyId: NodeId,
+  baseIds: BasePlaneIds,
 ): PlaneNode {
+  const base = spec.base ?? 'XY';
+  const frame = BASE_PLANE_FRAMES[base];
   return {
     id: spec.id,
     kind: 'plane',
     name: spec.name,
     parentId,
-    visible: true,
+    visible: false,
     locked: false,
-    originMm: { x: 0, y: 0, z: spec.offsetMm },
-    normal: { x: 0, y: 0, z: 1 },
-    xAxis: { x: 1, y: 0, z: 0 },
-    source: { kind: 'offset', referencePlaneId: baseXyId, offsetMm: spec.offsetMm },
+    originMm: {
+      x: frame.normal.x * spec.offsetMm,
+      y: frame.normal.y * spec.offsetMm,
+      z: frame.normal.z * spec.offsetMm,
+    },
+    normal: frame.normal,
+    xAxis: frame.xAxis,
+    source: { kind: 'offset', referencePlaneId: baseIds[base], offsetMm: spec.offsetMm },
   };
 }
 
 function createSketchNode(
   spec: ParametricSketchBuildSpec,
   parentId: NodeId,
-  baseXyId: NodeId,
+  baseIds: BasePlaneIds,
 ): SketchNode {
   const layer = createDefaultSketchLayer();
   const entities: Record<NodeId, SketchEntity> = {};
   const constraints: Record<NodeId, SketchConstraint> = {};
   spec.rects.forEach((rect, idx) => {
     addRectToSketch(entities, constraints, `${spec.id}-r${String(idx)}`, rect, layer.id);
+  });
+  (spec.circles ?? []).forEach((c, idx) => {
+    addCircleToSketch(entities, `${spec.id}-o${String(idx)}`, c, layer.id);
+  });
+  (spec.polygons ?? []).forEach((p, idx) => {
+    addPolygonToSketch(entities, `${spec.id}-g${String(idx)}`, p, layer.id);
+  });
+  (spec.roundedRects ?? []).forEach((rr, idx) => {
+    addRoundedRectToSketch(entities, `${spec.id}-q${String(idx)}`, rr, layer.id);
   });
   return {
     id: spec.id,
@@ -162,7 +230,7 @@ function createSketchNode(
     parentId,
     visible: false,
     locked: false,
-    planeId: spec.planeId ?? baseXyId,
+    planeId: spec.planeId ?? baseIds[spec.base ?? 'XY'],
     layers: [layer],
     activeLayerId: layer.id,
     entities,
@@ -172,6 +240,7 @@ function createSketchNode(
 }
 
 function createParamFeature(spec: ParametricFeatureBuildSpec): Feature {
+  const targets = spec.targetFeatureId ? [spec.targetFeatureId] : [];
   if (spec.op === 'cut') {
     const feat: CutFeature = {
       id: spec.id,
@@ -181,8 +250,8 @@ function createParamFeature(spec: ParametricFeatureBuildSpec): Feature {
       sketchId: spec.sketchId,
       profileId: null,
       distanceMm: spec.distanceMm,
-      direction: spec.negative === false ? 'positive' : 'negative',
-      targetBodyIds: [],
+      direction: spec.direction ?? (spec.negative === false ? 'positive' : 'negative'),
+      targetBodyIds: targets,
     };
     return feat;
   }
@@ -194,8 +263,9 @@ function createParamFeature(spec: ParametricFeatureBuildSpec): Feature {
     sketchId: spec.sketchId,
     profileId: null,
     distanceMm: spec.distanceMm,
-    direction: 'positive',
+    direction: spec.direction ?? 'positive',
     operation: spec.op === 'add' ? 'join' : 'new-body',
+    ...(spec.op === 'add' && targets.length > 0 ? { targetBodyIds: targets } : {}),
   };
   return feat;
 }
@@ -229,18 +299,21 @@ function removeOwnedArtifacts(
 export function applyParametricObjectCommand(input: ApplyParametricObjectInput): Command {
   return createCommand('parametric.apply', `Generate ${input.name}`, (draft) => {
     const component = requireComponent(draft, input.componentId);
-    const baseXyId = findBaseXyPlaneId(draft, component);
+    const needed = new Set<ParametricBasePlane>();
+    for (const p of input.planes) needed.add(p.base ?? 'XY');
+    for (const s of input.sketches) if (s.planeId === null) needed.add(s.base ?? 'XY');
+    const baseIds = findBasePlaneIds(draft, component, needed);
     const existingList = draft.parametricObjects ?? [];
     const existingIdx = existingList.findIndex((item) => item.id === input.instanceId);
     const prev = existingIdx >= 0 ? existingList[existingIdx] : undefined;
     const insertIdx = prev ? removeOwnedArtifacts(draft, component, prev) : -1;
 
     for (const p of input.planes) {
-      draft.nodes[p.id] = castDraft(createOffsetPlane(p, input.componentId, baseXyId));
+      draft.nodes[p.id] = castDraft(createOffsetPlane(p, input.componentId, baseIds));
       component.childIds.push(p.id);
     }
     for (const s of input.sketches) {
-      draft.nodes[s.id] = castDraft(createSketchNode(s, input.componentId, baseXyId));
+      draft.nodes[s.id] = castDraft(createSketchNode(s, input.componentId, baseIds));
       component.childIds.push(s.id);
     }
     const newFeatures = input.features.map((f) => castDraft(createParamFeature(f)));

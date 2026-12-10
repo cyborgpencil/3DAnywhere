@@ -21,7 +21,7 @@ import {
 import { clearRebuildFailureReport, reportRebuildFailure } from '../errors/errorsBus';
 import type { AppRuntime } from '../runtime';
 import { resolvePlaneNodeFrame } from '../sketchProjection';
-import { cutDirectionIntoBody, friendlyRebuildMessage } from './cutDirection';
+import { cutDirectionIntoBody, defaultTargetMeshes, friendlyRebuildMessage } from './cutDirection';
 import { sketchRegions } from './ghostProfilePick';
 import { resolveSelectedPartSketchId } from './partSketchInput';
 import type { BodyMeshView, RebuildController } from './rebuildController';
@@ -184,12 +184,7 @@ function intoBodyCutPatch(
   const sketch = doc.nodes[merged.sketchId];
   if (sketch?.kind !== 'sketch') return null;
   const frame = resolvePlaneNodeFrame(doc, sketch.planeId);
-  const targets =
-    merged.targetBodyIds.length > 0
-      ? deps.meshes.filter(
-          (m) => m.featureId !== null && merged.targetBodyIds.includes(m.featureId),
-        )
-      : deps.meshes;
+  const targets = defaultTargetMeshes(deps.meshes, merged.targetBodyIds);
   return { direction: cutDirectionIntoBody(frame, targets) };
 }
 

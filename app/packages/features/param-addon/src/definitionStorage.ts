@@ -61,7 +61,14 @@ function validateDefinitionCandidate(raw: unknown): ParametricObjectDefinition |
   if (typeof raw.name !== 'string' || !raw.name.trim()) return null;
   if (!Array.isArray(raw.fields) || raw.fields.length === 0) return null;
   const gen = raw.generator;
-  if (gen !== 'case-with-inserts' && gen !== 'organizer-bin' && gen !== 'declarative') return null;
+  if (
+    gen !== 'case-with-inserts' &&
+    gen !== 'organizer-bin' &&
+    gen !== 'rugged-box' &&
+    gen !== 'declarative'
+  ) {
+    return null;
+  }
   if (gen === 'declarative' && (!Array.isArray(raw.ops) || raw.ops.length === 0)) return null;
   return {
     id: raw.id.trim(),

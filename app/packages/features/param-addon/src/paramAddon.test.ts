@@ -21,7 +21,7 @@ describe('parametric expressions, built-ins, and JSON definitions', () => {
   });
 
   it('builds valid multi-body flat-plated plan for Parametric Case with Inserts', () => {
-    expect(BUILTIN_PARAMETRIC_DEFINITIONS).toHaveLength(2);
+    expect(BUILTIN_PARAMETRIC_DEFINITIONS).toHaveLength(3);
     const res = buildParametricPlan(CASE_WITH_INSERTS_DEFINITION, {}, { componentId: 'comp-1' });
     expect(res.valid).toBe(true);
     expect(res.errors).toEqual([]);

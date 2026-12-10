@@ -105,6 +105,91 @@ test.describe('Parametric Objects Addon journey', () => {
     expect(errors).toEqual([]);
   });
 
+  test('desktop: generates the rugged box with hardware, regenerates it from parameters, and builds every feature in the real kernel', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse journey.');
+    test.setTimeout(300_000);
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+
+    await gotoApp(page);
+    const harness = createHarnessClient(page);
+    await harness.reset({ deterministicIds: true, withActiveSketch: true });
+    await harness.startKernel();
+    await waitForKernel(page);
+
+    await page.getByTestId('mode-dropdown').click();
+    await page.getByTestId('mode-part').click();
+    await page.getByTestId('rail-part-more').click();
+    await page.getByTestId('part-more-param-addon').click();
+    await page.getByTestId('param-addon-def-rugged-box').click();
+    await page.getByTestId('param-addon-configure').click();
+    await expect(page.getByTestId('param-addon-summary')).toContainText('5 x M3x40');
+    await expect(page.getByTestId('param-addon-field-latches')).toHaveValue('2');
+    await page.screenshot({ path: testInfo.outputPath('param-addon-rugged-form.png') });
+    await page.getByTestId('param-addon-generate').click();
+    await expect(page.getByTestId('param-addon-panel')).toHaveCount(0);
+
+    // 2 shells + 2 latch arms + 5 screws, every feature rebuilt without error
+    await expect
+      .poll(
+        async () => {
+          const model = (await harness.readHarnessState()).model;
+          if (model?.status !== 'ok') return null;
+          return model.error === null ? model.shapes.length : -1;
+        },
+        { timeout: 120_000 },
+      )
+      .toBe(9);
+    const first = (await harness.readHarnessState()).model;
+    const maxZ = Math.max(...(first?.shapes ?? []).map((s) => s.boundingBoxMm.max.z));
+    expect(Math.round(maxZ)).toBe(100);
+    const doc = await harness.readDocument();
+    expect(doc.parametricObjects).toHaveLength(1);
+    const planes = Object.values(doc.nodes).filter(
+      (n) => n.kind === 'plane' && n.source.kind === 'offset',
+    );
+    expect(planes.length).toBeGreaterThan(5);
+    expect(planes.every((n) => n.kind === 'plane' && !n.visible)).toBe(true);
+
+    // Edit: handle on, one latch, M4 screws; the hardware regenerates with the box
+    await page.getByTestId('rail-part-more').click();
+    await page.getByTestId('part-more-param-addon').click();
+    await page.getByTestId('param-addon-tab-project').click();
+    await page.locator('[data-testid^="param-addon-instance-edit-"]').first().click();
+    await page.getByTestId('param-addon-preset-handle-box').click();
+    await page.getByTestId('param-addon-field-screwD').fill('4');
+    await expect(page.getByTestId('param-addon-summary')).toContainText('M4x40');
+    await expect(page.getByTestId('param-addon-summary')).toContainText('M4x55');
+    await page.screenshot({ path: testInfo.outputPath('param-addon-rugged-edit.png') });
+    await page.getByTestId('param-addon-generate').click();
+    await expect(page.getByTestId('param-addon-panel')).toHaveCount(0);
+    await expect
+      .poll(
+        async () => {
+          const model = (await harness.readHarnessState()).model;
+          if (model?.status !== 'ok') return null;
+          return model.error === null ? model.shapes.length : -1;
+        },
+        { timeout: 120_000 },
+      )
+      .toBe(8);
+    const after = await harness.readDocument();
+    expect(after.parametricObjects).toHaveLength(1);
+
+    // One undo returns the whole box to the 9-body version
+    await page.keyboard.press('Control+z');
+    await expect
+      .poll(async () => (await harness.readHarnessState()).model?.shapes.length ?? 0, {
+        timeout: 120_000,
+      })
+      .toBe(9);
+    expect(errors).toEqual([]);
+  });
   test('inner-screen: panel stays clear of crease and keeps 44 px touch targets', async ({
     page,
   }, testInfo) => {

@@ -45,7 +45,8 @@ export type ParametricRecipeOp = {
   readonly rects: readonly ParametricRectExpr[];
 };
 
-export type ParametricGeneratorKind = 'case-with-inserts' | 'organizer-bin' | 'declarative';
+export type ParametricGeneratorKind =
+  'case-with-inserts' | 'organizer-bin' | 'rugged-box' | 'declarative';
 
 export type ParametricObjectDefinition = {
   readonly id: string;

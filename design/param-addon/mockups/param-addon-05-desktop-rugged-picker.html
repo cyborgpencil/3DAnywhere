@@ -1,0 +1,352 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root {
+        --bg: #1b1e21;
+        --panel: #262a2e;
+        --panel2: #2f3439;
+        --line: #3a4046;
+        --txt: #d9dde1;
+        --dim: #8b939b;
+        --tq: #2ec4c6;
+        --or: #ff8a3d;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        width: 1280px;
+        height: 720px;
+        background: var(--bg);
+        font-family: Inter, Roboto, "Segoe UI", sans-serif;
+        color: var(--txt);
+        overflow: hidden;
+        position: relative;
+      }
+      .canvas {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(
+          ellipse at 54% 48%,
+          #252a30 0%,
+          #1b1e21 72%
+        );
+      }
+      .rail {
+        position: absolute;
+        top: 10px;
+        bottom: 52px;
+        width: 66px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 6px 0;
+        gap: 2px;
+        box-shadow: 0 6px 18px #0007;
+      }
+      .rail.l {
+        left: 8px;
+      }
+      .rail.r {
+        right: 8px;
+      }
+      .btn {
+        width: 60px;
+        height: 42px;
+        border-radius: 10px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        font-size: 10.5px;
+        color: var(--dim);
+      }
+      .btn.on {
+        background: #2ec4c622;
+        color: var(--tq);
+        outline: 1.5px solid var(--tq);
+      }
+      .mdd {
+        width: 58px;
+        height: 28px;
+        border-radius: 8px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 6px;
+        font-size: 11px;
+        font-weight: 700;
+      }
+      .pill {
+        position: absolute;
+        top: 12px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 12px;
+        background: #262a2ef0;
+        border: 1px solid var(--line);
+        padding: 6px 14px;
+        border-radius: 12px;
+        color: var(--txt);
+      }
+      .pill b {
+        color: var(--tq);
+      }
+      .flyout {
+        position: absolute;
+        left: 78px;
+        bottom: 108px;
+        width: 186px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 6px;
+        box-shadow: 0 10px 28px #000a;
+      }
+      .fitem {
+        height: 32px;
+        border-radius: 8px;
+        padding: 0 10px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 12px;
+        color: var(--txt);
+      }
+      .fitem.act {
+        background: #2ec4c624;
+        color: var(--tq);
+        border: 1px solid #2ec4c666;
+        font-weight: 600;
+      }
+      .dialog {
+        position: absolute;
+        left: 274px;
+        top: 64px;
+        width: 360px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 14px;
+        box-shadow: 0 12px 32px #000b;
+      }
+      .dhead {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;
+      }
+      .dhead h3 {
+        font-size: 15px;
+        font-weight: 700;
+      }
+      .segs {
+        display: flex;
+        background: var(--bg);
+        border-radius: 9px;
+        padding: 3px;
+        gap: 3px;
+        margin-bottom: 10px;
+      }
+      .segs div {
+        flex: 1;
+        height: 28px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 7px;
+        font-size: 12px;
+        color: var(--dim);
+      }
+      .segs .sel {
+        background: var(--panel2);
+        color: var(--tq);
+        font-weight: 700;
+      }
+      .card {
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 10px 12px;
+        margin-bottom: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .card.sel {
+        border-color: var(--tq);
+        background: #2ec4c612;
+      }
+      .card .top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 13px;
+        font-weight: 700;
+      }
+      .badge {
+        font-size: 10px;
+        padding: 2px 7px;
+        border-radius: 6px;
+        background: var(--panel2);
+        color: var(--tq);
+      }
+      .badge.usr {
+        color: var(--or);
+        background: #ff8a3d20;
+      }
+      .card p {
+        font-size: 11.5px;
+        color: var(--dim);
+        line-height: 1.35;
+      }
+      .acts {
+        display: flex;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .abtn {
+        flex: 1;
+        height: 34px;
+        border-radius: 9px;
+        background: var(--panel2);
+        border: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--txt);
+      }
+      .abtn.pri {
+        background: var(--tq);
+        color: #0e1d1e;
+        border-color: transparent;
+      }
+      .tabs {
+        position: absolute;
+        left: 8px;
+        right: 8px;
+        bottom: 6px;
+        height: 38px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        padding: 0 10px;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--dim);
+      }
+      .tab.sel {
+        background: var(--panel2);
+        color: var(--txt);
+        padding: 4px 12px;
+        border-radius: 8px;
+        border-bottom: 2px solid var(--tq);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="canvas">
+      <svg style="position: absolute; inset: 0" width="1280" height="720">
+        <g opacity=".32" stroke="#45505c" stroke-width="1">
+          <path d="M200 360L980 120M260 430L1040 190M320 500L1100 260" />
+          <path d="M360 220L1060 470M460 170L1160 420M560 120L1220 360" />
+        </g>
+      </svg>
+      <div class="pill">Untitled · Part 1 · <b>Parametric objects</b></div>
+      <div class="rail l">
+        <div class="mdd">Part<i></i></div>
+        <div class="btn">Extrude</div>
+        <div class="btn">Revolve</div>
+        <div class="btn">Fillet</div>
+        <div class="btn">Hole</div>
+        <div class="btn">Boolean</div>
+        <div class="btn">Split</div>
+        <div class="btn on">More</div>
+        <div style="flex: 1"></div>
+        <div class="btn">Features</div>
+      </div>
+      <div class="rail r">
+        <div class="btn on">Select</div>
+        <div class="btn">Move</div>
+        <div class="btn">Array</div>
+        <div class="btn">Measure</div>
+        <div class="btn">Snap</div>
+        <div class="btn">Show</div>
+        <div style="flex: 1"></div>
+        <div class="btn">Settings</div>
+      </div>
+      <div class="flyout">
+        <div class="fitem"><span>Draft</span></div>
+        <div class="fitem"><span>Sweep</span></div>
+        <div class="fitem"><span>Loft</span></div>
+        <div class="fitem"><span>Mirror body</span></div>
+        <div class="fitem act"><span>Parametric objects…</span></div>
+      </div>
+      <div class="dialog">
+        <div class="dhead">
+          <h3>Parametric Objects</h3>
+          <span style="font-size: 12px; color: var(--dim)">Close</span>
+        </div>
+        <div class="segs">
+          <div class="sel">Library (3)</div>
+          <div>In Project (0)</div>
+        </div>
+        <div class="card">
+          <div class="top">
+            <span>Parametric Case with Inserts</span
+            ><span class="badge">Built-in · 3 bodies</span>
+          </div>
+          <p>
+            Flat-plated hinged case base, removable compartment insert tray, and
+            recessed lid.
+          </p>
+        </div>
+        <div class="card">
+          <div class="top">
+            <span>Parametric Organizer Bin</span
+            ><span class="badge">Built-in · 1 body</span>
+          </div>
+          <p>
+            Customizable compartment organizer bin with wall thickness and grid
+            dividers.
+          </p>
+        </div>
+        <div class="card sel">
+          <div class="top">
+            <span>Rugged Storage Box with Hardware</span
+            ><span class="badge">Built-in · 9 bodies</span>
+          </div>
+          <p>
+            Rounded shells, rear hinge, 0 to 2 link latches, optional handle and
+            every DIN 912 screw as its own part.
+          </p>
+        </div>
+        <div class="acts">
+          <div class="abtn">+ New Template</div>
+          <div class="abtn">Import JSON</div>
+          <div class="abtn pri">Configure →</div>
+        </div>
+      </div>
+      <div class="tabs">
+        <div class="tab sel">Part 1</div>
+        <div>Sketch 1</div>
+        <div style="flex: 1"></div>
+        <div>Files · Untitled</div>
+      </div>
+    </div>
+  </body>
+</html>

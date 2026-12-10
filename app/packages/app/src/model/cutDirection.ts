@@ -35,6 +35,22 @@ export function cutDirectionIntoBody(
   return side < 0 ? 'negative' : 'positive';
 }
 
+/**
+ * The meshes a one-sided Cut (or Join) will act on when the direction is chosen: the bodies the
+ * user picked, else only the newest body, because the kernel applies an untargeted Cut or Join to
+ * the newest body, not to every body. Using every body skewed the bounds centre and flipped the
+ * default direction for parts built far from the model centre.
+ */
+export function defaultTargetMeshes<T extends { readonly featureId: string | null }>(
+  meshes: readonly T[],
+  targetBodyIds: readonly string[],
+): readonly T[] {
+  if (targetBodyIds.length > 0) {
+    return meshes.filter((m) => m.featureId !== null && targetBodyIds.includes(m.featureId));
+  }
+  const newest = meshes[meshes.length - 1];
+  return newest === undefined ? [] : [newest];
+}
 /** Plain-language text for a failed Cut shown after OK (never while editing). */
 export function friendlyRebuildMessage(message: string): string {
   if (/left target volume unchanged/i.test(message)) {

@@ -11,6 +11,7 @@ import {
   type ParametricValues,
 } from '@3da/core';
 import { resolveDefinitionValues } from './builtinDefinitions';
+import { buildRuggedBox } from './ruggedBoxPlan';
 import { evaluateParamExpr } from './paramExpr';
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
@@ -459,5 +460,6 @@ export function buildParametricPlan(
   };
   if (definition.generator === 'case-with-inserts') return buildCaseWithInserts(v, meta);
   if (definition.generator === 'organizer-bin') return buildOrganizerBin(v, meta);
+  if (definition.generator === 'rugged-box') return buildRuggedBox(resolved, meta);
   return buildDeclarative(definition, v, meta);
 }

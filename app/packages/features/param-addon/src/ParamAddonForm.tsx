@@ -11,11 +11,46 @@ function ParamAddonFieldsGrid(props: {
     <div className="paddon-fields-grid">
       {props.fields.map((field) => {
         const val = props.values[field.key] ?? field.defaultValue;
+        if (field.kind === 'choice') {
+          return (
+            <label key={field.key} className="paddon-field">
+              <span>{field.label}</span>
+              <select
+                data-testid={`param-addon-field-${field.key}`}
+                value={String(val)}
+                onChange={(e) => {
+                  props.onChangeField(field.key, e.target.value);
+                }}
+              >
+                {(field.options ?? []).map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          );
+        }
+        if (field.kind === 'boolean') {
+          return (
+            <label key={field.key} className="paddon-field">
+              <span>{field.label}</span>
+              <input
+                type="checkbox"
+                data-testid={`param-addon-field-${field.key}`}
+                checked={val === true}
+                onChange={(e) => {
+                  props.onChangeField(field.key, e.target.checked);
+                }}
+              />
+            </label>
+          );
+        }
         return (
           <label key={field.key} className="paddon-field">
             <span>{field.label}</span>
             <input
-              type={field.kind === 'length' || field.kind === 'integer' ? 'number' : 'text'}
+              type="number"
               step={field.step ?? (field.kind === 'integer' ? 1 : 0.2)}
               min={field.min}
               max={field.max}
