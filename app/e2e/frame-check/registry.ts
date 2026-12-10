@@ -31,6 +31,11 @@ import {
   runCamV1PostExportScenario,
   runCamV1ToolLibraryScenario,
 } from './scenarios/camV1.ts';
+import {
+  runCamV201HeightmapSimScenario,
+  runCamV202RoughReliefScenario,
+  runCamV203AdaptiveRestChamferScenario,
+} from './scenarios/camV2.ts';
 import { runOffset03Scenario, runOffset04Scenario } from './scenarios/offset.ts';
 import {
   runProj03ListDesktopScenario,
@@ -498,6 +503,27 @@ export const FRAME_SCENARIOS: readonly FrameScenarioEntry[] = [
     htmlRelPath: 'mesh-mode/mockups/mesh-mode-08-boolean-panel.html',
     is3d: true,
     run: runMeshMode08Scenario,
+  },
+  {
+    id: 'cam-v2-01-heightmap-sim-gouge',
+    aliases: ['cam-v2-01', 'cam-mode/mockups/cam-v2-01-heightmap-sim-gouge.html'],
+    htmlRelPath: 'cam-mode/mockups/cam-v2-01-heightmap-sim-gouge.html',
+    is3d: true,
+    run: runCamV201HeightmapSimScenario,
+  },
+  {
+    id: 'cam-v2-02-3d-rough-relief',
+    aliases: ['cam-v2-02', 'cam-mode/mockups/cam-v2-02-3d-rough-relief.html'],
+    htmlRelPath: 'cam-mode/mockups/cam-v2-02-3d-rough-relief.html',
+    is3d: true,
+    run: runCamV202RoughReliefScenario,
+  },
+  {
+    id: 'cam-v2-03-adaptive-rest-chamfer',
+    aliases: ['cam-v2-03', 'cam-mode/mockups/cam-v2-03-adaptive-rest-chamfer.html'],
+    htmlRelPath: 'cam-mode/mockups/cam-v2-03-adaptive-rest-chamfer.html',
+    is3d: true,
+    run: runCamV203AdaptiveRestChamferScenario,
   },
 ];
 

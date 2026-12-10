@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { CamStockBox, CamStockSetup, ProjectDocument, Vec3Mm } from '@3da/core';
+import {
+  isFeatureEnabled,
+  type CamStockBox,
+  type CamStockSetup,
+  type ProjectDocument,
+  type Vec3Mm,
+} from '@3da/core';
 import type { CamOverlaySpec, CamToolpathSegment } from '@3da/render';
 import type { LeftRailPartAction } from '@3da/ui';
 import type { BodyMeshView } from '../model/rebuildController';
@@ -16,17 +22,19 @@ import type {
 import type { CamFeatureModule } from './camLoader';
 import { CamPanelsChrome, type CamPanelKind } from './CamPanelsChrome';
 import {
-  buildCamRailActions,
   default25dDraft,
   defaultDrillingDraft,
   defaultRoughingDraft,
   resolveFinishingDraft,
-  runStockSimJob,
   toIndexedMeshes,
+} from './camJobRunners';
+import {
+  buildCamRailActions,
   useCamOpManagementHandlers,
   useCamRunHandlers,
   useCamSaveHandlers,
 } from './camSessionHelpers';
+import { runStockSimJob } from './camV2Runners';
 
 export type CamSessionDeps = {
   readonly runtime: AppRuntime;
@@ -42,6 +50,7 @@ function useCamSimState(deps: {
   readonly meshes: readonly BodyMeshView[];
   readonly setupDraft: CamStockSetup | null;
   readonly result: CamToolpathResult | null;
+  readonly ncText: string | null;
   readonly activeToolId: string;
   readonly ensureLoaded: () => Promise<CamFeatureModule>;
   readonly setBusy: (v: boolean) => void;
@@ -51,8 +60,8 @@ function useCamSimState(deps: {
   const [simPlaying, setSimPlaying] = useState(false);
 
   const runSimAt = useCallback(
-    async (p01: number) => {
-      if (!deps.result || deps.result.segments.length === 0) return;
+    async (p01: number, gcodeText?: string) => {
+      if (!gcodeText && (!deps.result || deps.result.segments.length === 0)) return;
       const mod = await deps.ensureLoaded();
       deps.setBusy(true);
       try {
@@ -62,8 +71,9 @@ function useCamSimState(deps: {
           meshes: deps.meshes,
           setupDraft: deps.setupDraft,
           toolId: deps.activeToolId,
-          segments: deps.result.segments,
+          segments: deps.result?.segments ?? [],
           progress01: p01,
+          gcodeText,
         });
         if (res) deps.setSimResult(res);
       } catch {
@@ -103,7 +113,22 @@ function useCamSimState(deps: {
     setSimPlaying((p) => !p);
   }, []);
 
-  return { simProgress01, simPlaying, setSimPlaying, runSimAt, onScrubSim, onTogglePlaySim };
+  const runSimNc = useCallback(() => {
+    if (!deps.ncText) return;
+    setSimProgress01(1);
+    setSimPlaying(false);
+    void runSimAt(1, deps.ncText);
+  }, [deps.ncText, runSimAt]);
+
+  return {
+    simProgress01,
+    simPlaying,
+    setSimPlaying,
+    runSimAt,
+    runSimNc,
+    onScrubSim,
+    onTogglePlaySim,
+  };
 }
 
 function useCamDrafts() {
@@ -172,12 +197,13 @@ function useCamState(deps: CamSessionDeps) {
     meshes: deps.meshes,
     setupDraft: d.setupDraft,
     result: d.result,
+    ncText: d.ncText,
     activeToolId: d.activeToolId,
     ensureLoaded: saves.ensureLoaded,
     setBusy: d.setBusy,
     setSimResult: d.setSimResult,
   });
-  return { doc: deps.doc, ...d, ...saves, ...opMgmt, ...runs, ...sim };
+  return { doc: deps.doc, meshes: deps.meshes, ...d, ...saves, ...opMgmt, ...runs, ...sim };
 }
 
 function renderCamChrome(
@@ -231,6 +257,7 @@ function buildCamChromeHandlers(s: ReturnType<typeof useCamState>) {
     onRunSim: () => {
       void s.runSimAt(s.simProgress01);
     },
+    onRunSimNc: s.runSimNc,
     onExportNc: s.onExportNc,
     onOpenPost: () => {
       void s.openPanel('post');
@@ -246,6 +273,7 @@ function buildCamChromeHandlers(s: ReturnType<typeof useCamState>) {
 }
 
 function buildCamChromeProps(s: ReturnType<typeof useCamState>, stockPreview: CamStockBox | null) {
+  const camV2Enabled = isFeatureEnabled('camV2');
   const camProject = s.feature ? s.feature.resolveCamProject(s.doc) : null;
   const tools = camProject?.tools ?? [];
   const holes = s.feature
@@ -253,9 +281,15 @@ function buildCamChromeProps(s: ReturnType<typeof useCamState>, stockPreview: Ca
     : [];
   const currentGeometryHash =
     s.feature && s.setupDraft ? s.feature.computeCamGeometryHash(s.doc, s.setupDraft) : '';
+  const meshIntake =
+    camV2Enabled && s.feature && s.panel === 'roughing'
+      ? s.feature.analyzeCamMeshIntake(toIndexedMeshes(s.meshes))
+      : null;
   return {
     active: s.active,
     panel: s.panel,
+    camV2Enabled,
+    meshIntake,
     projectName: s.doc.name,
     setupDraft: s.setupDraft,
     stockPreview,

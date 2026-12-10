@@ -90,9 +90,13 @@ export type CamOperationKind =
   | 'pocket-roughing'
   | 'drilling'
   | 'contour-3d'
+  | '3d-relief'
   | 'facing'
   | 'contour-2d'
   | 'pocket-2d'
+  | 'adaptive-2d'
+  | 'rest-2d'
+  | 'chamfer-2d'
   | 'engrave'
   | 'v-carve'
   | 'custom-gcode';
@@ -127,6 +131,12 @@ export type CamOperation = {
   readonly drillCycle?: 'G81' | 'G82' | 'G83' | 'G73' | undefined;
   readonly dwellSec?: number | undefined;
   readonly targetSketchIds?: readonly NodeId[] | undefined;
+  readonly optimalLoadPct?: number | undefined;
+  readonly restPriorToolDiaMm?: number | undefined;
+  readonly chamferWidthMm?: number | undefined;
+  readonly chamferBottomClearanceMm?: number | undefined;
+  readonly reliefMaxDepthMm?: number | undefined;
+  readonly roughingStrategy?: 'raster' | 'z-level' | undefined;
   readonly geometryHash?: string | undefined;
 };
 

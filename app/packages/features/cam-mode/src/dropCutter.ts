@@ -1,5 +1,6 @@
 import type { CamStockBox, CamTool, CamToolpathSegment, Vec3Mm } from '@3da/core';
 import type { IndexedMeshData } from './camDefaults';
+import { buildBvhDropCutter, queryBvhDropCutterZ } from './bvhDropCutter';
 
 export type DropTriangle = {
   readonly ax: number;
@@ -219,7 +220,7 @@ export function summarizeCamSegments(
   return { segments, cutLengthMm, rapidLengthMm, estMinutes, passCount };
 }
 
-function pushPolylineWithRapid(
+export function pushPolylineWithRapid(
   segments: CamToolpathSegment[],
   points: readonly Vec3Mm[],
   safeZ: number,
@@ -253,7 +254,7 @@ export function generateParallelFinishing(
     readonly onProgress?: (d: number, t: number) => void;
   },
 ): CamToolpathResult {
-  const tris = buildDropTriangles(input.meshes);
+  const bvh = buildBvhDropCutter(buildDropTriangles(input.meshes));
   const { min, max } = input.stock;
   const cx = (min.x + max.x) / 2;
   const cy = (min.y + max.y) / 2;
@@ -281,7 +282,7 @@ export function generateParallelFinishing(
       const x = cx + uCoord * ux + vCoord * vx;
       const y = cy + uCoord * uy + vCoord * vy;
       if (x < min.x || x > max.x || y < min.y || y > max.y) continue;
-      const z = dropCutterZAt(x, y, input.tool, tris, min.z, input.stockToLeaveMm);
+      const z = queryBvhDropCutterZ(bvh, x, y, input.tool, min.z, input.stockToLeaveMm);
       rowPts.push({ x, y, z });
     }
     if (rowPts.length >= 2) pushPolylineWithRapid(segments, rowPts, safeZ, cursor);

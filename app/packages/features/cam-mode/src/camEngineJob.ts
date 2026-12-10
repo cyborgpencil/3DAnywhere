@@ -18,9 +18,15 @@ import {
 } from './stockSim';
 import type { Cam25dInput } from './cam25dOps';
 import { generateCam25dToolpath } from './cam25dPocketVcarve';
+import {
+  generate3dReliefToolpath,
+  generateZLevelRoughingWithIslands,
+  type Cam3dReliefInput,
+} from './cam3dRelief';
 
 import {
   CAM_25D_JOB_KIND,
+  CAM_3D_RELIEF_JOB_KIND,
   CAM_CONTOUR_JOB_KIND,
   CAM_DRILLING_JOB_KIND,
   CAM_FINISHING_JOB_KIND,
@@ -30,6 +36,7 @@ import {
 
 export {
   CAM_25D_JOB_KIND,
+  CAM_3D_RELIEF_JOB_KIND,
   CAM_CONTOUR_JOB_KIND,
   CAM_DRILLING_JOB_KIND,
   CAM_FINISHING_JOB_KIND,
@@ -94,11 +101,23 @@ export function runCamSimulateComputeJob(
   return ctx.isCancelled() ? Promise.reject(new Error('Cancelled')) : Promise.resolve(result);
 }
 
-/** Runs 2.5D operations (Facing, Contour, Pocket, Engrave, V-Carve) inside `@3da/compute`. */
+/** Runs 2.5D operations (Facing, Contour, Pocket, Engrave, V-Carve, Adaptive, Rest, Chamfer) inside `@3da/compute`. */
 export function runCam25dComputeJob(
   input: Cam25dInput,
   ctx: ComputeWorkerJobContext,
 ): Promise<CamToolpathResult> {
   const result = generateCam25dToolpath(input, makeHooks(ctx));
+  return ctx.isCancelled() ? Promise.reject(new Error('Cancelled')) : Promise.resolve(result);
+}
+
+/** Runs 3D Relief or Z-level Roughing with islands inside `@3da/compute`. */
+export function runCam3dReliefComputeJob(
+  input: Cam3dReliefInput,
+  ctx: ComputeWorkerJobContext,
+): Promise<CamToolpathResult> {
+  const result =
+    input.kind === 'z-level-roughing'
+      ? generateZLevelRoughingWithIslands(input, makeHooks(ctx))
+      : generate3dReliefToolpath(input, makeHooks(ctx));
   return ctx.isCancelled() ? Promise.reject(new Error('Cancelled')) : Promise.resolve(result);
 }

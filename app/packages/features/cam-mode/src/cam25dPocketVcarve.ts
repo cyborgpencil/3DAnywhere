@@ -20,6 +20,7 @@ import {
   toPathD,
   type Cam25dInput,
 } from './cam25dOps';
+import { generateAdaptive25d, generateChamfer25d, generateRest25d } from './cam25dAdvanced';
 import type { CamEngineHooks } from './computeEngine';
 import { summarizeCamSegments, type CamToolpathResult } from './dropCutter';
 
@@ -315,6 +316,9 @@ export function generateCam25dToolpath(
   if (input.kind === 'facing') return generateFacing25d(input, hooks);
   if (input.kind === 'contour-2d') return generateContour25d(input, hooks);
   if (input.kind === 'pocket-2d') return generatePocket25d(input, hooks);
+  if (input.kind === 'adaptive-2d') return generateAdaptive25d(input, hooks);
+  if (input.kind === 'rest-2d') return generateRest25d(input, hooks);
+  if (input.kind === 'chamfer-2d') return generateChamfer25d(input, hooks);
   if (input.kind === 'engrave') return generateEngrave25d(input, hooks);
   if (input.kind === 'v-carve') return generateVCarve25d(input, hooks);
   return generateCustomGcode25d(input);

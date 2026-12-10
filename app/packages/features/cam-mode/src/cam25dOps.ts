@@ -15,7 +15,15 @@ import type { CamEngineHooks } from './computeEngine';
 import { summarizeCamSegments, type CamToolpathResult } from './dropCutter';
 
 export type Cam25dKind =
-  'facing' | 'contour-2d' | 'pocket-2d' | 'engrave' | 'v-carve' | 'custom-gcode';
+  | 'facing'
+  | 'contour-2d'
+  | 'pocket-2d'
+  | 'adaptive-2d'
+  | 'rest-2d'
+  | 'chamfer-2d'
+  | 'engrave'
+  | 'v-carve'
+  | 'custom-gcode';
 
 export type Cam25dInput = {
   readonly kind: Cam25dKind;
@@ -36,6 +44,10 @@ export type Cam25dInput = {
   readonly pocketStrategy?: 'offset-in' | 'offset-out' | 'raster' | undefined;
   readonly leadInArcMm?: number | undefined;
   readonly rampAngleDeg?: number | undefined;
+  readonly optimalLoadPct?: number | undefined;
+  readonly restPriorToolDiaMm?: number | undefined;
+  readonly chamferWidthMm?: number | undefined;
+  readonly chamferBottomClearanceMm?: number | undefined;
   readonly customGcode?: string | undefined;
 };
 

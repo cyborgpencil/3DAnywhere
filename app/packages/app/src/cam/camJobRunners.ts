@@ -19,8 +19,6 @@ import type {
   MultiOpGcodeEntry,
   RoughingDraft,
   RoughingToolpathInput,
-  StockSimulationInput,
-  StockSimulationResult,
 } from './camFeature';
 import type { CamFeatureModule } from './camLoader';
 
@@ -28,7 +26,7 @@ export function toIndexedMeshes(meshes: readonly BodyMeshView[]) {
   return meshes.map((m) => ({ positions: m.mesh.positionsMm, indices: m.mesh.indices }));
 }
 
-function toWorkerMeshes(meshes: readonly BodyMeshView[]) {
+export function toWorkerMeshes(meshes: readonly BodyMeshView[]) {
   // Clone typed arrays so JobManager transferables never detach retained React/scene mesh buffers.
   return meshes.map((m) => ({
     positions: new Float32Array(m.mesh.positionsMm),
@@ -135,7 +133,7 @@ export function buildMultiOpGcodeForDoc(args: {
   });
 }
 
-async function runCamWorkerJob<TOut>(
+export async function runCamWorkerJob<TOut>(
   mod: CamFeatureModule,
   runtime: AppRuntime,
   kind: string,
@@ -399,6 +397,10 @@ function build25dOpPayload(args: {
     pocketStrategy: d.pocketStrategy,
     leadInArcMm: d.leadInArcMm,
     rampAngleDeg: d.rampAngleDeg,
+    optimalLoadPct: d.optimalLoadPct,
+    restPriorToolDiaMm: d.restPriorToolDiaMm,
+    chamferWidthMm: d.chamferWidthMm,
+    chamferBottomClearanceMm: d.chamferBottomClearanceMm,
     customGcode: d.customGcode,
     geometryHash: mod.computeCamGeometryHash(doc, setup),
   };
@@ -445,6 +447,10 @@ export async function run25dJob(args: {
     tabCount: d.tabCount,
     tabWidthMm: d.tabWidthMm,
     tabHeightMm: d.tabHeightMm,
+    optimalLoadPct: d.optimalLoadPct,
+    restPriorToolDiaMm: d.restPriorToolDiaMm,
+    chamferWidthMm: d.chamferWidthMm,
+    chamferBottomClearanceMm: d.chamferBottomClearanceMm,
     customGcode: d.customGcode,
   };
   const computed = await runCamWorkerJob<CamToolpathResult>(
@@ -471,38 +477,4 @@ export async function run25dJob(args: {
     latestResult: { opId: opPayload.id, computed },
   });
   return { opId: opPayload.id, computed, gcode, tool };
-}
-
-export async function runStockSimJob(args: {
-  readonly mod: CamFeatureModule;
-  readonly runtime: AppRuntime;
-  readonly meshes: readonly BodyMeshView[];
-  readonly setupDraft: CamStockSetup | null;
-  readonly toolId: string;
-  readonly segments: readonly CamToolpathResult['segments'][number][];
-  readonly progress01: number;
-}): Promise<StockSimulationResult | null> {
-  const { mod, runtime, meshes } = args;
-  const data = mod.resolveCamProject(runtime.store.getDocument());
-  const setup = args.setupDraft ?? data.setup;
-  const tool =
-    data.tools.find((t) => t.id === args.toolId) ?? data.tools[0] ?? mod.DEFAULT_CAM_TOOLS[0];
-  if (!tool || args.segments.length === 0) return null;
-  const idxMeshes = toWorkerMeshes(meshes);
-  const stock = mod.computeStockBox(mod.computeBodiesBoundsMm(idxMeshes), setup);
-  const jobInput: StockSimulationInput = {
-    stock,
-    meshes: idxMeshes,
-    tool,
-    segments: args.segments,
-    progress01: args.progress01,
-    gridSize: 48,
-  };
-  return runCamWorkerJob<StockSimulationResult>(
-    mod,
-    runtime,
-    mod.CAM_SIMULATE_JOB_KIND,
-    `sim:${String(Math.round(args.progress01 * 100))}`,
-    jobInput,
-  );
 }

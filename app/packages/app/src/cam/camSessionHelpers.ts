@@ -36,18 +36,9 @@ import {
   runFinishingJob,
   runRoughingJob,
 } from './camJobRunners';
+import { runCam3dReliefOrZLevelJob, shouldUseCam3dReliefEngine } from './camV2Runners';
 import { loadCamFeature, type CamFeatureModule } from './camLoader';
 import type { CamPanelKind } from './CamPanelsChrome';
-
-export {
-  buildMultiOpGcodeForDoc,
-  default25dDraft,
-  defaultDrillingDraft,
-  defaultRoughingDraft,
-  resolveFinishingDraft,
-  runStockSimJob,
-  toIndexedMeshes,
-} from './camJobRunners';
 
 function downloadNcText(filename: string, text: string): void {
   if (typeof Blob === 'undefined' || typeof URL.createObjectURL !== 'function') return;
@@ -379,6 +370,9 @@ function dispatchRecalcOp(
     op.kind === 'facing' ||
     op.kind === 'contour-2d' ||
     op.kind === 'pocket-2d' ||
+    op.kind === 'adaptive-2d' ||
+    op.kind === 'rest-2d' ||
+    op.kind === 'chamfer-2d' ||
     op.kind === 'engrave' ||
     op.kind === 'v-carve' ||
     op.kind === 'custom-gcode'
@@ -401,8 +395,9 @@ function dispatchRecalcOp(
     return;
   }
   if (op.kind === 'drilling') void fns.onGenerateDrilling();
-  else if (op.kind === 'pocket-roughing' || op.kind === 'contour-3d') void fns.onGenerateRoughing();
-  else void fns.onGenerateFinishing();
+  else if (op.kind === 'pocket-roughing' || op.kind === 'contour-3d' || op.kind === '3d-relief') {
+    void fns.onGenerateRoughing();
+  } else void fns.onGenerateFinishing();
 }
 
 function useCam25dAction(deps: CamOpsDeps, runJob: RunJobFn) {
@@ -462,18 +457,24 @@ export function useCamRunHandlers(deps: CamOpsDeps, ensureLoaded: () => Promise<
     () =>
       runJob(
         async (mod) => {
-          const out = await runRoughingJob({
+          const draft = deps.roughingDraft ?? defaultRoughingDraft(mod);
+          const runner = shouldUseCam3dReliefEngine(draft)
+            ? runCam3dReliefOrZLevelJob
+            : runRoughingJob;
+          const out = await runner({
             mod,
             runtime,
             meshes: deps.meshes,
             setupDraft,
-            roughingDraft: deps.roughingDraft ?? defaultRoughingDraft(mod),
+            roughingDraft: draft,
+            opResults: deps.opResults,
           });
-          return out ? { opId: 'op-roughing-1', ...out } : null;
+          const opId = draft.kind === '3d-relief' ? 'op-3d-relief-1' : 'op-roughing-1';
+          return out ? { opId, ...out } : null;
         },
         (n) => `Generated ${String(n)} roughing segments`,
       ),
-    [deps.meshes, deps.roughingDraft, runJob, runtime, setupDraft],
+    [deps.meshes, deps.opResults, deps.roughingDraft, runJob, runtime, setupDraft],
   );
 
   const onGenerateDrilling = useCallback(

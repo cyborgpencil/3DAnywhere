@@ -3,6 +3,7 @@ import type { CamOperation, CamPostFlavor, CamStockBox, CamStockSetup, CamTool }
 import { handleDialogContainerKeyDown, useDialogAutoFocus } from '@3da/ui';
 import { CAM_POST_DIALECTS } from './gcodePost';
 import { lintCamGcode, type GcodeLintResult } from './gcodeLinter';
+import type { CamSimWarning } from './stockSim';
 import './camMode.css';
 
 export type CamPostExportPanelProps = {
@@ -12,6 +13,7 @@ export type CamPostExportPanelProps = {
   readonly operations: readonly CamOperation[];
   readonly ncText: string | null;
   readonly estimatedMinutes?: number | undefined;
+  readonly simWarnings?: readonly CamSimWarning[] | undefined;
   readonly onChangeDialect: (dialect: CamPostFlavor) => void;
   readonly onToggleOperation?: ((opId: string) => void) | undefined;
   readonly onDownloadNc: () => void;
@@ -82,6 +84,7 @@ function PostStatusSection(props: {
 function PostActionButtons(props: {
   readonly nc: string;
   readonly copied: boolean;
+  readonly blockedByWarnings: boolean;
   readonly onDownloadNc: () => void;
   readonly onCopy: () => void;
   readonly onClose: () => void;
@@ -123,7 +126,7 @@ function PostActionButtons(props: {
       <button
         type="button"
         className="dlg-btn dlg-btn--ok"
-        disabled={props.nc.length === 0}
+        disabled={props.nc.length === 0 || props.blockedByWarnings}
         data-testid="cam-post-download-nc"
         onClick={props.onDownloadNc}
       >
@@ -133,11 +136,70 @@ function PostActionButtons(props: {
   );
 }
 
+function PostCollisionBanner(props: {
+  readonly criticalCount: number;
+  readonly confirmWarnings: boolean;
+  readonly onChangeConfirm: (checked: boolean) => void;
+}): ReactElement | null {
+  if (props.criticalCount === 0) return null;
+  return (
+    <div className="cam-warn-bar" data-testid="cam-post-collision-warn">
+      <div>{props.criticalCount} simulation collision/gouge warning(s) detected.</div>
+      <label className="cam-checkbox-row" style={{ marginTop: 4 }}>
+        <input
+          type="checkbox"
+          data-testid="cam-post-confirm-warnings"
+          checked={props.confirmWarnings}
+          onChange={(e) => {
+            props.onChangeConfirm(e.target.checked);
+          }}
+        />{' '}
+        Confirm collisions & export .nc anyway
+      </label>
+    </div>
+  );
+}
+
+function PostHeaderAndDialect(props: {
+  readonly dialect: 'carvera-air' | 'grbl';
+  readonly onChangeDialect: (d: CamPostFlavor) => void;
+}): ReactElement {
+  return (
+    <>
+      <div className="cam-sec-hdr">
+        <span>Post & Export .nc</span>
+        <span className="cam-tag" data-testid="cam-post-dialect-badge">
+          {CAM_POST_DIALECTS[props.dialect]}
+        </span>
+      </div>
+      <div className="dlg-row">
+        <span className="dlg-row__label">Post Dialect</span>
+        <select
+          className="cam-sel"
+          data-testid="cam-post-dialect"
+          value={props.dialect}
+          onChange={(e) => {
+            props.onChangeDialect(e.target.value as CamPostFlavor);
+          }}
+        >
+          <option value="carvera-air">Carvera Air (carvera-air@1)</option>
+          <option value="grbl">GRBL 1.1 (grbl@1.1)</option>
+        </select>
+      </div>
+    </>
+  );
+}
+
 /** CAM Post & `.nc` Export dialog (`cam-v1-03`): dialect toggle, op checklist, linter & preview. */
 export function CamPostExportPanel(props: CamPostExportPanelProps): ReactElement {
   const ref = useRef<HTMLDivElement>(null);
   useDialogAutoFocus(ref, { onEscape: props.onClose });
   const [copied, setCopied] = useState(false);
+  const [confirmWarnings, setConfirmWarnings] = useState(false);
+  const criticalCount = (props.simWarnings ?? []).filter(
+    (w) => w.kind === 'gouge' || w.kind === 'fixture-collision',
+  ).length;
+  const blockedByWarnings = criticalCount > 0 && !confirmWarnings;
   const dialect = props.setup.machine === 'grbl' ? 'grbl' : 'carvera-air';
   const nc = props.ncText ?? '';
   const lint = useMemo(
@@ -168,29 +230,10 @@ export function CamPostExportPanel(props: CamPostExportPanelProps): ReactElement
       aria-label="Post & Export .nc"
       data-testid="cam-post-panel"
       onKeyDown={(e) => {
-        handleDialogContainerKeyDown(e, nc.length === 0, props.onDownloadNc);
+        handleDialogContainerKeyDown(e, nc.length === 0 || blockedByWarnings, props.onDownloadNc);
       }}
     >
-      <div className="cam-sec-hdr">
-        <span>Post & Export .nc</span>
-        <span className="cam-tag" data-testid="cam-post-dialect-badge">
-          {CAM_POST_DIALECTS[dialect]}
-        </span>
-      </div>
-      <div className="dlg-row">
-        <span className="dlg-row__label">Post Dialect</span>
-        <select
-          className="cam-sel"
-          data-testid="cam-post-dialect"
-          value={dialect}
-          onChange={(e) => {
-            props.onChangeDialect(e.target.value as CamPostFlavor);
-          }}
-        >
-          <option value="carvera-air">Carvera Air (carvera-air@1)</option>
-          <option value="grbl">GRBL 1.1 (grbl@1.1)</option>
-        </select>
-      </div>
+      <PostHeaderAndDialect dialect={dialect} onChangeDialect={props.onChangeDialect} />
       <PostStatusSection
         operations={props.operations}
         tools={props.tools}
@@ -201,12 +244,18 @@ export function CamPostExportPanel(props: CamPostExportPanelProps): ReactElement
         mkrCount={mkrCount}
         onToggleOperation={props.onToggleOperation}
       />
+      <PostCollisionBanner
+        criticalCount={criticalCount}
+        confirmWarnings={confirmWarnings}
+        onChangeConfirm={setConfirmWarnings}
+      />
       <pre className="cam-nc-preview" data-testid="cam-post-gcode-preview">
         {previewLines || '(Generate a toolpath first to preview .nc G-code)'}
       </pre>
       <PostActionButtons
         nc={nc}
         copied={copied}
+        blockedByWarnings={blockedByWarnings}
         onDownloadNc={props.onDownloadNc}
         onCopy={() => {
           void copyNc();

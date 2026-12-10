@@ -3,6 +3,7 @@ import type { CamOperation, CamPostFlavor, CamStockBox, CamStockSetup, CamTool }
 import type {
   Cam25dDraft,
   CamDrillHole,
+  CamMeshIntakeAnalysis,
   CamToolpathResult,
   DrillingDraft,
   DrillingToolpathResult,
@@ -27,6 +28,8 @@ export type CamPanelKind =
 export type CamPanelsChromeProps = {
   readonly active: boolean;
   readonly panel: CamPanelKind;
+  readonly camV2Enabled?: boolean | undefined;
+  readonly meshIntake?: CamMeshIntakeAnalysis | null | undefined;
   readonly projectName?: string | undefined;
   readonly setupDraft: CamStockSetup | null;
   readonly stockPreview: CamStockBox | null;
@@ -67,6 +70,7 @@ export type CamPanelsChromeProps = {
   readonly onScrubSim: (p01: number) => void;
   readonly onTogglePlaySim: () => void;
   readonly onRunSim: () => void;
+  readonly onRunSimNc?: (() => void) | undefined;
   readonly onExportNc: () => void;
   readonly onOpenPost: () => void;
   readonly onOpen25d: () => void;
@@ -84,6 +88,7 @@ function renderOpsPanel(mod: CamFeatureModule, p: CamPanelsChromeProps): ReactEl
         progressText={p.progressText}
         result={p.result}
         ncText={p.ncText}
+        camV2Enabled={p.camV2Enabled}
         onChange={p.onChange25d}
         onGenerate={p.onGenerate25d}
         onOpenPost={p.onOpenPost}
@@ -100,6 +105,8 @@ function renderOpsPanel(mod: CamFeatureModule, p: CamPanelsChromeProps): ReactEl
         busy={p.busy}
         result={p.result}
         ncText={p.ncText}
+        camV2Enabled={p.camV2Enabled}
+        meshIntake={p.meshIntake}
         onChange={p.onChangeRoughing}
         onGenerate={p.onGenerateRoughing}
         onExportNc={p.onExportNc}
@@ -137,11 +144,13 @@ function renderSimOpsAndPostPanels(
         progress01={p.simProgress01}
         playing={p.simPlaying}
         hasToolpath={(p.result?.segments.length ?? 0) > 0}
+        hasNc={Boolean(p.ncText)}
         busy={p.busy}
         simResult={p.simResult}
         onScrub={p.onScrubSim}
         onTogglePlay={p.onTogglePlaySim}
         onRunSim={p.onRunSim}
+        onRunSimNc={p.camV2Enabled ? p.onRunSimNc : undefined}
         onClose={p.onClosePanel}
       />
     );
@@ -175,6 +184,7 @@ function renderSimOpsAndPostPanels(
         operations={p.operations ?? []}
         ncText={p.ncText}
         estimatedMinutes={p.result?.estMinutes}
+        simWarnings={p.camV2Enabled ? p.simResult?.warnings : undefined}
         onChangeDialect={p.onChangePostDialect}
         onToggleOperation={p.onToggleOpSuppressed}
         onDownloadNc={p.onExportNc}

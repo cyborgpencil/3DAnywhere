@@ -30,18 +30,47 @@ export {
   type DrillingToolpathResult,
 } from './drilling';
 export {
+  CAM_SIM_MAX_CELLS,
+  computeSimGridDims,
   simulateStockRemoval,
+  type CamHeightfieldDirtyBounds,
+  type CamSimWarning,
+  type CamSimWarningKind,
+  type CamStockHeightfield,
+  type SimGridDims,
   type StockSimulationInput,
   type StockSimulationResult,
 } from './stockSim';
 export {
+  parseCamGcodeToSegments,
+  type ParsedCamGcodeResult,
+  type ParsedGcodeToolChange,
+} from './gcodeParser';
+export {
+  buildBvhDropCutter,
+  queryBvhDropCutterZ,
+  type BvhTriangle,
+  type FlatBvhDropCutter,
+} from './bvhDropCutter';
+export {
+  CAM_STL_DECIMATE_WARN_DESKTOP,
+  CAM_STL_DECIMATE_WARN_MOBILE,
+  analyzeCamMeshIntake,
+  generate3dReliefToolpath,
+  generateZLevelRoughingWithIslands,
+  type Cam3dReliefInput,
+  type CamMeshIntakeAnalysis,
+} from './cam3dRelief';
+export {
   CAM_25D_JOB_KIND,
+  CAM_3D_RELIEF_JOB_KIND,
   CAM_CONTOUR_JOB_KIND,
   CAM_DRILLING_JOB_KIND,
   CAM_FINISHING_JOB_KIND,
   CAM_ROUGHING_JOB_KIND,
   CAM_SIMULATE_JOB_KIND,
   runCam25dComputeJob,
+  runCam3dReliefComputeJob,
   runCamContourComputeJob,
   runCamDrillingComputeJob,
   runCamFinishingComputeJob,
@@ -82,6 +111,13 @@ export {
   generatePocket25d,
   generateVCarve25d,
 } from './cam25dPocketVcarve';
+export {
+  computeChamferGeometry,
+  generateAdaptive25d,
+  generateChamfer25d,
+  generateRest25d,
+  type CamChamferParams,
+} from './cam25dAdvanced';
 export {
   CAM_POST_DIALECTS,
   CARVERA_AIR_MAX_RPM,

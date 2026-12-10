@@ -49,6 +49,13 @@ export {
   type CamToolpathSegment,
   type CamToolpathSegmentKind,
 } from './scene/camToolpathLayer';
+export {
+  createRetainedCamHeightfieldLayer,
+  type CamHeightfieldDirtyRect,
+  type CamHeightfieldLayerStats,
+  type CamHeightfieldVisualInput,
+  type RetainedCamHeightfieldLayer,
+} from './scene/camHeightfieldLayer';
 export { type WorldPlanePreview } from './scene/planePreview';
 export { createRetainedImages, type WorldImageQuad } from './scene/retainedImages';
 export {

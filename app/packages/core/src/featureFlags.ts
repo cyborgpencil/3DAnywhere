@@ -8,6 +8,7 @@ export type FeatureFlagKey =
   | 'retainedIndexedRenderer'
   | 'displaySceneCursor'
   | 'camV1'
+  | 'camV2'
   | 'svgMode'
   | 'scanMode'
   | 'meshMode'
@@ -24,6 +25,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   retainedIndexedRenderer: true,
   displaySceneCursor: true,
   camV1: true,
+  camV2: true,
   svgMode: true,
   scanMode: true,
   meshMode: true,

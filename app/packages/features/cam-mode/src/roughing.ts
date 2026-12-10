@@ -1,11 +1,7 @@
 import type { CamStockBox, CamTool, CamToolpathSegment, Vec3Mm } from '@3da/core';
+import { buildBvhDropCutter, queryBvhDropCutterZ } from './bvhDropCutter';
 import type { IndexedMeshData } from './camDefaults';
-import {
-  buildDropTriangles,
-  dropCutterZAt,
-  summarizeCamSegments,
-  type CamToolpathResult,
-} from './dropCutter';
+import { buildDropTriangles, summarizeCamSegments, type CamToolpathResult } from './dropCutter';
 
 export type RoughingToolpathInput = {
   readonly meshes: readonly IndexedMeshData[];
@@ -64,7 +60,7 @@ export function generatePocketRoughing(
   input: RoughingToolpathInput,
   hooks?: ProgressHooks,
 ): CamToolpathResult {
-  const tris = buildDropTriangles(input.meshes);
+  const bvh = buildBvhDropCutter(buildDropTriangles(input.meshes));
   const { min, max } = input.stock;
   const r = input.tool.diameterMm / 2;
   const stepX = Math.max(0.5, Math.min(2.5, input.stepoverMm));
@@ -79,7 +75,7 @@ export function generatePocketRoughing(
   const targetZ = Array.from({ length: rows + 1 }, (_, ri) => {
     const y = min.y + r + ri * stepY;
     return Array.from({ length: cols + 1 }, (__, ci) =>
-      dropCutterZAt(min.x + r + ci * stepX, y, input.tool, tris, min.z, leave),
+      queryBvhDropCutterZ(bvh, min.x + r + ci * stepX, y, input.tool, min.z, leave),
     );
   });
   const segments: CamToolpathSegment[] = [];
@@ -121,7 +117,7 @@ export function generateContour3d(
   input: RoughingToolpathInput,
   hooks?: ProgressHooks,
 ): CamToolpathResult {
-  const tris = buildDropTriangles(input.meshes);
+  const bvh = buildBvhDropCutter(buildDropTriangles(input.meshes));
   const { min, max } = input.stock;
   const r = input.tool.diameterMm / 2 + input.stockToLeaveMm;
   const safeZ = max.z + input.safeZMm;
@@ -140,7 +136,7 @@ export function generateContour3d(
     if (hooks?.isCancelled?.()) break;
     const zSlice = Math.max(min.z, max.z - lv * stepZ);
     const loopPts = corners.map(([x, y]) => {
-      const partZ = dropCutterZAt(x, y, input.tool, tris, min.z, input.stockToLeaveMm);
+      const partZ = queryBvhDropCutterZ(bvh, x, y, input.tool, min.z, input.stockToLeaveMm);
       return { x, y, z: Math.max(zSlice, partZ) };
     });
     appendCutRun(segments, loopPts, safeZ, input.rampLeadIn, cursor);

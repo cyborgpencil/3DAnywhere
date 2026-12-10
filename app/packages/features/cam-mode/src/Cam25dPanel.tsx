@@ -21,13 +21,29 @@ export type Cam25dDraft = {
   readonly tabCount: number;
   readonly tabWidthMm: number;
   readonly tabHeightMm: number;
+  readonly optimalLoadPct?: number | undefined;
+  readonly restPriorToolDiaMm?: number | undefined;
+  readonly chamferWidthMm?: number | undefined;
+  readonly chamferBottomClearanceMm?: number | undefined;
   readonly customGcode: string;
 };
 
-const KINDS_25D: readonly { readonly id: Cam25dKind; readonly label: string }[] = [
+const KINDS_25D_V1: readonly { readonly id: Cam25dKind; readonly label: string }[] = [
   { id: 'facing', label: 'Facing' },
   { id: 'contour-2d', label: 'Contour' },
   { id: 'pocket-2d', label: 'Pocket' },
+  { id: 'engrave', label: 'Engrave' },
+  { id: 'v-carve', label: 'V-Carve' },
+  { id: 'custom-gcode', label: 'Custom' },
+];
+
+const KINDS_25D_V2: readonly { readonly id: Cam25dKind; readonly label: string }[] = [
+  { id: 'facing', label: 'Facing' },
+  { id: 'contour-2d', label: 'Contour' },
+  { id: 'pocket-2d', label: 'Pocket' },
+  { id: 'adaptive-2d', label: 'Adaptive' },
+  { id: 'rest-2d', label: 'Rest' },
+  { id: 'chamfer-2d', label: 'Chamfer' },
   { id: 'engrave', label: 'Engrave' },
   { id: 'v-carve', label: 'V-Carve' },
   { id: 'custom-gcode', label: 'Custom' },
@@ -140,6 +156,86 @@ function ContourStrategyFields(props: {
   );
 }
 
+function ChamferAndRestFields(props: {
+  readonly draft: Cam25dDraft;
+  readonly onChange: (patch: Partial<Cam25dDraft>) => void;
+}): ReactElement {
+  const { draft, onChange } = props;
+  if (draft.kind === 'adaptive-2d') {
+    return (
+      <div className="dlg-row">
+        <span className="dlg-row__label">Optimal Load %</span>
+        <input
+          type="number"
+          className="cam-inp cam-inp--sm"
+          data-testid="cam-25d-optimal-load"
+          min={2}
+          max={60}
+          step={1}
+          value={draft.optimalLoadPct ?? 12}
+          onChange={(e) => {
+            onChange({ optimalLoadPct: Math.max(2, Number(e.target.value) || 12) });
+          }}
+        />
+      </div>
+    );
+  }
+  if (draft.kind === 'rest-2d') {
+    return (
+      <div className="dlg-row">
+        <span className="dlg-row__label">Prior Tool Ø mm</span>
+        <input
+          type="number"
+          className="cam-inp cam-inp--sm"
+          data-testid="cam-25d-rest-prior-dia"
+          min={1}
+          max={25}
+          step={0.5}
+          value={draft.restPriorToolDiaMm ?? 6}
+          onChange={(e) => {
+            onChange({ restPriorToolDiaMm: Math.max(1, Number(e.target.value) || 6) });
+          }}
+        />
+      </div>
+    );
+  }
+  if (draft.kind === 'chamfer-2d') {
+    return (
+      <div className="cam-fixed-grid">
+        <label className="cam-fixed-cell">
+          <span>Width (mm)</span>
+          <input
+            type="number"
+            className="cam-inp cam-inp--sm"
+            data-testid="cam-25d-chamfer-width"
+            min={0.05}
+            step={0.1}
+            value={draft.chamferWidthMm ?? 0.5}
+            onChange={(e) => {
+              onChange({ chamferWidthMm: Math.max(0.05, Number(e.target.value) || 0.5) });
+            }}
+          />
+        </label>
+        <label className="cam-fixed-cell">
+          <span>Tip Clear (mm)</span>
+          <input
+            type="number"
+            className="cam-inp cam-inp--sm"
+            data-testid="cam-25d-chamfer-clearance"
+            min={0}
+            step={0.05}
+            value={draft.chamferBottomClearanceMm ?? 0.2}
+            onChange={(e) => {
+              onChange({ chamferBottomClearanceMm: Math.max(0, Number(e.target.value) || 0) });
+            }}
+          />
+        </label>
+      </div>
+    );
+  }
+  return <></>;
+}
+
 function Cam25dStrategyFields(props: {
   readonly draft: Cam25dDraft;
   readonly onChange: (patch: Partial<Cam25dDraft>) => void;
@@ -182,15 +278,17 @@ function Cam25dStrategyFields(props: {
       </div>
     );
   }
-  return <></>;
+  return <ChamferAndRestFields draft={draft} onChange={onChange} />;
 }
 
 function Cam25dBody(props: {
   readonly draft: Cam25dDraft;
   readonly tools: readonly CamTool[];
+  readonly camV2Enabled: boolean;
   readonly onChange: (patch: Partial<Cam25dDraft>) => void;
 }): ReactElement {
   const { draft, onChange } = props;
+  const kinds = props.camV2Enabled ? KINDS_25D_V2 : KINDS_25D_V1;
   return (
     <>
       <div className="cam-sec-hdr">
@@ -198,7 +296,7 @@ function Cam25dBody(props: {
         <span className="cam-tag">{draft.kind}</span>
       </div>
       <div className="cam-pill-grid" data-testid="cam-25d-kinds">
-        {KINDS_25D.map((k) => (
+        {kinds.map((k) => (
           <button
             key={k.id}
             type="button"
@@ -259,7 +357,7 @@ function Cam25dBody(props: {
   );
 }
 
-/** 2.5D Operations dialog (`cam-v1-02`): Facing, Contour, Pocket, Engrave, V-Carve & Custom G-code. */
+/** 2.5D Operations dialog (`cam-v1-02`, `cam-v2-03`): Facing, Contour, Pocket, Adaptive, Rest, Chamfer, Engrave, V-Carve. */
 export function Cam25dPanel(props: {
   readonly draft: Cam25dDraft;
   readonly tools: readonly CamTool[];
@@ -267,6 +365,7 @@ export function Cam25dPanel(props: {
   readonly progressText: string | null;
   readonly result: CamToolpathResult | null;
   readonly ncText: string | null;
+  readonly camV2Enabled?: boolean | undefined;
   readonly onChange: (patch: Partial<Cam25dDraft>) => void;
   readonly onGenerate: () => void;
   readonly onOpenPost: () => void;
@@ -287,7 +386,12 @@ export function Cam25dPanel(props: {
         handleDialogContainerKeyDown(e, props.busy, props.onGenerate);
       }}
     >
-      <Cam25dBody draft={props.draft} tools={props.tools} onChange={props.onChange} />
+      <Cam25dBody
+        draft={props.draft}
+        tools={props.tools}
+        camV2Enabled={Boolean(props.camV2Enabled)}
+        onChange={props.onChange}
+      />
       {props.result ? (
         <div className="cam-summary" data-testid="cam-25d-summary">
           {props.result.segments.length} segs · {props.result.passCount} pass(es) · ~

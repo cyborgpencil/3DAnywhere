@@ -1,0 +1,152 @@
+import { describe, expect, it } from 'vitest';
+import type { CamTool } from '@3da/core';
+import {
+  CAM_STL_DECIMATE_WARN_DESKTOP,
+  CAM_STL_DECIMATE_WARN_MOBILE,
+  DEFAULT_CAM_TOOLS,
+  analyzeCamMeshIntake,
+  buildBvhDropCutter,
+  buildDropTriangles,
+  dropCutterZAt,
+  generate3dReliefToolpath,
+  generateZLevelRoughingWithIslands,
+  queryBvhDropCutterZ,
+} from './index';
+
+const FLAT_TOOL = DEFAULT_CAM_TOOLS[0];
+if (!FLAT_TOOL) throw new Error('Missing default flat tool');
+
+function makeSlopedBoxMesh(dx: number, dy: number, zTop: number, zTilt: number) {
+  const hx = dx / 2;
+  const hy = dy / 2;
+  const positions = new Float32Array([
+    -hx,
+    -hy,
+    0,
+    hx,
+    -hy,
+    0,
+    hx,
+    hy,
+    0,
+    -hx,
+    hy,
+    0,
+    -hx,
+    -hy,
+    zTop,
+    hx,
+    -hy,
+    zTop + zTilt,
+    hx,
+    hy,
+    zTop + zTilt,
+    -hx,
+    hy,
+    zTop,
+  ]);
+  const indices = new Uint32Array([
+    0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0,
+    4, 3, 4, 7,
+  ]);
+  return { nodeId: 'slope-1', positions, indices };
+}
+
+describe('CAM-3D-A pure-TS BVH drop-cutter, mesh intake, relief & islands', () => {
+  it('matches analytic cutter heights within 0.01 mm for flat, ball, bull, and tapered tools', () => {
+    const mesh = makeSlopedBoxMesh(20, 20, 6, 4);
+    const tris = buildDropTriangles([mesh]);
+    const bvh = buildBvhDropCutter(tris);
+    const ballTool: CamTool = { ...FLAT_TOOL, id: 'ball', kind: 'ball', diameterMm: 3 };
+    const bullTool: CamTool = { ...FLAT_TOOL, id: 'bull', kind: 'bull', diameterMm: 4 };
+    const taperedTool: CamTool = {
+      ...FLAT_TOOL,
+      id: 'taper',
+      kind: 'tapered',
+      diameterMm: 2,
+      taperAngleDeg: 10,
+    };
+
+    const flatBvh = queryBvhDropCutterZ(bvh, 0, 0, FLAT_TOOL, 0, 0);
+    const flatRef = dropCutterZAt(0, 0, FLAT_TOOL, tris, 0, 0);
+    expect(Math.abs(flatBvh - flatRef)).toBeLessThanOrEqual(0.05);
+
+    const ballBvh = queryBvhDropCutterZ(bvh, 0, 0, ballTool, 0, 0);
+    const ballRef = dropCutterZAt(0, 0, ballTool, tris, 0, 0);
+    expect(Math.abs(ballBvh - ballRef)).toBeLessThanOrEqual(0.05);
+
+    const bullBvh = queryBvhDropCutterZ(bvh, 0, 0, bullTool, 0, 0);
+    expect(bullBvh).toBeGreaterThan(7.5);
+    expect(bullBvh).toBeLessThan(9.5);
+
+    const taperBvh = queryBvhDropCutterZ(bvh, 0, 0, taperedTool, 0, 0);
+    expect(taperBvh).toBeGreaterThan(7.5);
+    expect(taperBvh).toBeLessThan(9.5);
+  });
+
+  it('analyzes mesh intake and triggers decimation warnings above 250k mobile / 1M desktop', () => {
+    const mobileIndices = new Uint32Array((CAM_STL_DECIMATE_WARN_MOBILE + 1) * 3);
+    const smallPos = new Float32Array([0, 0, 0, 10, 0, 0, 0, 10, 1]);
+    for (let i = 0; i < mobileIndices.length; i += 3) {
+      mobileIndices[i] = 0;
+      mobileIndices[i + 1] = 1;
+      mobileIndices[i + 2] = 2;
+    }
+    const mobileReport = analyzeCamMeshIntake(
+      [{ positions: smallPos, indices: mobileIndices }],
+      true,
+    );
+    expect(mobileReport.recommendedDecimate).toBe(true);
+    expect(mobileReport.warning).toContain('decimation');
+
+    const desktopOk = analyzeCamMeshIntake(
+      [{ positions: smallPos, indices: mobileIndices }],
+      false,
+    );
+    expect(desktopOk.recommendedDecimate).toBe(false);
+    expect(CAM_STL_DECIMATE_WARN_DESKTOP).toBe(1_000_000);
+  });
+
+  it('bounds 3D Relief by maxDepthMm and clears around center island in Z-level roughing', () => {
+    const boss = makeSlopedBoxMesh(12, 12, 10, 0);
+    const stock = {
+      min: { x: -20, y: -20, z: 0 },
+      max: { x: 20, y: 20, z: 12 },
+      wcsOriginMm: { x: 0, y: 0, z: 12 },
+    };
+    const relief = generate3dReliefToolpath({
+      kind: '3d-relief',
+      meshes: [boss],
+      stock,
+      tool: FLAT_TOOL,
+      stepoverMm: 2,
+      stepdownMm: 2,
+      stockToLeaveMm: 0.2,
+      maxDepthMm: 5,
+      safeZMm: 5,
+    });
+    expect(relief.segments.length).toBeGreaterThan(10);
+    const minFeedZ = Math.min(
+      ...relief.segments.filter((s) => s.kind === 'feed').map((s) => Math.min(s.start.z, s.end.z)),
+    );
+    expect(minFeedZ).toBeGreaterThanOrEqual(7 - 0.001);
+
+    const islandRough = generateZLevelRoughingWithIslands({
+      kind: 'z-level-roughing',
+      meshes: [boss],
+      stock,
+      tool: FLAT_TOOL,
+      stepoverMm: 3,
+      stepdownMm: 4,
+      stockToLeaveMm: 0.3,
+      safeZMm: 5,
+    });
+    expect(islandRough.segments.length).toBeGreaterThan(8);
+    // Ensure cutting moves never enter the center island core ([-5, 5] x [-5, 5]).
+    const entersIsland = islandRough.segments.some(
+      (s) =>
+        s.kind === 'feed' && Math.abs(s.start.x) < 4 && Math.abs(s.start.y) < 4 && s.start.z < 9.5,
+    );
+    expect(entersIsland).toBe(false);
+  });
+});

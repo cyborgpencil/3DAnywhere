@@ -1,13 +1,14 @@
 import { useRef, type ReactElement } from 'react';
 import { handleDialogContainerKeyDown, useDialogAutoFocus } from '@3da/ui';
-import type { StockSimulationResult } from './stockSim';
+import type { CamSimWarning, StockSimulationResult } from './stockSim';
 import './camMode.css';
 
 function SimStatsSummary(props: {
   readonly hasToolpath: boolean;
   readonly simResult: StockSimulationResult | null;
 }): ReactElement {
-  if (!props.simResult) {
+  const { simResult } = props;
+  if (!simResult) {
     return (
       <div className="cam-summary" data-testid="cam-sim-stats">
         {props.hasToolpath
@@ -18,8 +19,25 @@ function SimStatsSummary(props: {
   }
   return (
     <div className="cam-summary" data-testid="cam-sim-stats">
-      Removed: {props.simResult.removedPct.toFixed(1)}% | Steps: {props.simResult.stepsSimulated} |
-      Gouges: {props.simResult.gouges} | Rapids: {props.simResult.rapidCollisions}
+      Removed: {simResult.removedPct.toFixed(1)}% | Steps: {simResult.stepsSimulated} | Gouges:{' '}
+      {simResult.gouges} | Rapids: {simResult.rapidCollisions} | Grid: {simResult.heightfield.nx}x
+      {simResult.heightfield.ny}
+      {simResult.downsampled ? ' (capped)' : ''}
+    </div>
+  );
+}
+
+function SimWarningsList(props: {
+  readonly warnings: readonly CamSimWarning[];
+}): ReactElement | null {
+  if (props.warnings.length === 0) return null;
+  return (
+    <div className="cam-warn-bar" data-testid="cam-sim-warnings">
+      {props.warnings.slice(0, 4).map((w, idx) => (
+        <div key={`${w.kind}-${String(w.segmentIndex)}-${String(idx)}`}>
+          [{w.kind}] {w.message}
+        </div>
+      ))}
     </div>
   );
 }
@@ -27,10 +45,12 @@ function SimStatsSummary(props: {
 function SimActionsRow(props: {
   readonly playing: boolean;
   readonly hasToolpath: boolean;
+  readonly hasNc: boolean;
   readonly busy: boolean;
   readonly onClose: () => void;
   readonly onTogglePlay: () => void;
   readonly onRunSim: () => void;
+  readonly onRunSimNc?: (() => void) | undefined;
 }): ReactElement {
   return (
     <div className="dlg-btns">
@@ -57,6 +77,20 @@ function SimActionsRow(props: {
       >
         {props.playing ? 'Pause' : 'Play'}
       </button>
+      {props.onRunSimNc ? (
+        <button
+          type="button"
+          className="dlg-btn cam-btn--sec"
+          data-testid="cam-sim-nc-btn"
+          disabled={!props.hasNc || props.busy}
+          onPointerDown={(e) => {
+            e.preventDefault();
+          }}
+          onClick={props.onRunSimNc}
+        >
+          Sim .nc
+        </button>
+      ) : null}
       <button
         type="button"
         className="dlg-btn dlg-btn--ok"
@@ -73,16 +107,18 @@ function SimActionsRow(props: {
   );
 }
 
-/** 3D Material-Removal Stock Simulation Player (`C21`, `cam-mode-05-simulation-post`). */
+/** 3D Material-Removal Stock Simulation Player (`C21`, `cam-mode-05`, `cam-v2-01`). */
 export function CamSimulationPanel(props: {
   readonly progress01: number;
   readonly playing: boolean;
   readonly hasToolpath: boolean;
+  readonly hasNc?: boolean | undefined;
   readonly busy: boolean;
   readonly simResult: StockSimulationResult | null;
   readonly onScrub: (p01: number) => void;
   readonly onTogglePlay: () => void;
   readonly onRunSim: () => void;
+  readonly onRunSimNc?: (() => void) | undefined;
   readonly onClose: () => void;
 }): ReactElement {
   const ref = useRef<HTMLDivElement>(null);
@@ -116,13 +152,16 @@ export function CamSimulationPanel(props: {
         />
       </div>
       <SimStatsSummary hasToolpath={props.hasToolpath} simResult={props.simResult} />
+      <SimWarningsList warnings={props.simResult?.warnings ?? []} />
       <SimActionsRow
         playing={props.playing}
         hasToolpath={props.hasToolpath}
+        hasNc={Boolean(props.hasNc)}
         busy={props.busy}
         onClose={props.onClose}
         onTogglePlay={props.onTogglePlay}
         onRunSim={props.onRunSim}
+        onRunSimNc={props.onRunSimNc}
       />
     </div>
   );

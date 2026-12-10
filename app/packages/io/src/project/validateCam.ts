@@ -35,9 +35,13 @@ const OP_KINDS = new Set([
   'pocket-roughing',
   'drilling',
   'contour-3d',
+  '3d-relief',
   'facing',
   'contour-2d',
   'pocket-2d',
+  'adaptive-2d',
+  'rest-2d',
+  'chamfer-2d',
   'engrave',
   'v-carve',
   'custom-gcode',
@@ -120,6 +124,16 @@ function validateOperation(raw: unknown): void {
   }
   if (op.drillCycle !== undefined && !DRILL_CYCLES.has(op.drillCycle)) {
     fail('Invalid CAM operation drillCycle.');
+  }
+  if (op.optimalLoadPct !== undefined) posNum(op.optimalLoadPct, 'optimalLoadPct');
+  if (op.restPriorToolDiaMm !== undefined) posNum(op.restPriorToolDiaMm, 'restPriorToolDiaMm');
+  if (op.chamferWidthMm !== undefined) posNum(op.chamferWidthMm, 'chamferWidthMm');
+  if (op.chamferBottomClearanceMm !== undefined)
+    nonNegNum(op.chamferBottomClearanceMm, 'chamferBottomClearanceMm');
+  if (op.reliefMaxDepthMm !== undefined) posNum(op.reliefMaxDepthMm, 'reliefMaxDepthMm');
+  const roughStrategy: unknown = op.roughingStrategy;
+  if (roughStrategy !== undefined && roughStrategy !== 'raster' && roughStrategy !== 'z-level') {
+    fail('Invalid CAM operation roughingStrategy.');
   }
 }
 
