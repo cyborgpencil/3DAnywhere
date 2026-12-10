@@ -167,8 +167,9 @@ describe('DisplayScene and mat4 helpers', () => {
     expect(ds.getBody('body-b')).toBeUndefined();
   });
 
-  it('defaults displaySceneCursor flag to false and keeps applyDisplayScene as a no-op when off', () => {
-    expect(isFeatureEnabled('displaySceneCursor')).toBe(false);
+  it('defaults displaySceneCursor flag to true and keeps applyDisplayScene as a no-op when off', () => {
+    expect(isFeatureEnabled('displaySceneCursor')).toBe(true);
+    setFeatureFlagOverride('displaySceneCursor', false);
     const scene = new Scene();
     const world = createNodeWorld(scene);
     const sA = makeSolid('body-a');

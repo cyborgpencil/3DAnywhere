@@ -387,6 +387,31 @@ export {
   upsertCamToolCommand,
 } from './commands/camCommands';
 export * from './store/timeCursor';
+export * from './document/motionTypes';
+export {
+  clampJointValue,
+  evaluateJointValues,
+  evaluateMotionTransforms,
+  evaluateTrackValue,
+  identityMat4,
+  isIdentityMat4,
+  jointLocalMatrix,
+  motionBodiesUnder,
+  multiplyMat4,
+  normalizeAxis,
+  rotationAboutAxisMat4,
+  translationAlongAxisMat4,
+  type Mat4Elements,
+  type MotionPoseOverrides,
+} from './document/motionKinematics';
+export {
+  addMotionJointCommand,
+  removeMotionJointCommand,
+  removeMotionKeyCommand,
+  setMotionDurationCommand,
+  setMotionKeyCommand,
+  updateMotionJointCommand,
+} from './commands/motionCommands';
 export {
   DEFAULT_FEATURE_FLAGS,
   isFeatureEnabled,

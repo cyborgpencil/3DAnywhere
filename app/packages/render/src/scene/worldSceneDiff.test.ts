@@ -229,6 +229,7 @@ describe('planWorldSceneUpdate', () => {
     ds.setBodyTransform(solid.handleId, writeTranslationMat4(createIdentityMat4(), 5, 0, 0));
 
     // Flag OFF: displayScene changes do not request redraw
+    setFeatureFlagOverride('displaySceneCursor', false);
     const planOff = planWorldSceneUpdate(withDs, withDs);
     expect(planOff).toEqual({
       rebuild: [],

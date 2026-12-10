@@ -4,6 +4,7 @@ import type { NodeId } from './ids';
 import type { SketchLayer } from './layers';
 import type { MachineExportSettings } from './machineTypes';
 import type { BodyStyle } from './materialTypes';
+import type { MotionProjectData } from './motionTypes';
 import type { ScanNode } from './scanTypes';
 
 /**
@@ -584,6 +585,8 @@ export type ProjectDocument = {
   readonly nodes: Readonly<Record<NodeId, DocumentNode>>;
   readonly machineExport?: MachineExportSettings | undefined;
   readonly cam?: CamProjectData | undefined;
+  /** Motion Mode joints and keyframes (optional, additive; design/motion/). */
+  readonly motion?: MotionProjectData | undefined;
   readonly bodyStyles?: Readonly<Record<NodeId, BodyStyle>> | undefined;
 };
 

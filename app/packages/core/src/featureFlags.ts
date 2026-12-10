@@ -10,6 +10,7 @@ export type FeatureFlagKey =
   | 'camV1'
   | 'svgMode'
   | 'scanMode'
+  | 'motionMode'
   | 'projectScreen'
   | 'storageDiagnosticsPanel';
 
@@ -20,10 +21,11 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   bridgeTool: true,
   bridgeSupport: true,
   retainedIndexedRenderer: true,
-  displaySceneCursor: false,
+  displaySceneCursor: true,
   camV1: false,
   svgMode: true,
   scanMode: true,
+  motionMode: true,
   projectScreen: true,
   storageDiagnosticsPanel: false,
 };

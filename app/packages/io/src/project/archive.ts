@@ -18,6 +18,7 @@ import {
 } from '../safety/caps';
 import { migrateDocument } from './migrations';
 import { validateCamProjectData } from './validateCam';
+import { validateMotionProjectData } from './validateMotion';
 import { validateDocumentFeatures } from './validateFeatures';
 import { validateMaterialsData } from './validateMaterials';
 import { validateSolidExtraFeature } from './validateSolidExtra';
@@ -277,6 +278,7 @@ function parseManifest(json: string): Omit<ProjectArchive, 'attachments'> {
   }
   validateDocumentFeatures(migrated);
   validateCamProjectData((migrated as { cam?: unknown }).cam);
+  validateMotionProjectData((migrated as { motion?: unknown }).motion);
   validateMaterialsData((migrated as { bodyStyles?: unknown }).bodyStyles);
   return {
     format: PROJECT_ARCHIVE_FORMAT,
