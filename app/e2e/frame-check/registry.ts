@@ -26,6 +26,11 @@ import {
   runSvgWider03Scenario,
 } from './scenarios/menusAndSvg.ts';
 import { runMotion05ModeDesktopScenario } from './scenarios/motionMode.ts';
+import {
+  runCamV125dScenario,
+  runCamV1PostExportScenario,
+  runCamV1ToolLibraryScenario,
+} from './scenarios/camV1.ts';
 import { runOffset03Scenario, runOffset04Scenario } from './scenarios/offset.ts';
 import {
   runProj03ListDesktopScenario,
@@ -438,6 +443,27 @@ export const FRAME_SCENARIOS: readonly FrameScenarioEntry[] = [
     is3d: true,
     smoke: true,
     run: runMotion05ModeDesktopScenario,
+  },
+  {
+    id: 'cam-v1-01-tool-library-v2',
+    aliases: ['cam-v1-01', 'cam-mode/mockups/cam-v1-01-tool-library-v2.html'],
+    htmlRelPath: 'cam-mode/mockups/cam-v1-01-tool-library-v2.html',
+    is3d: true,
+    run: runCamV1ToolLibraryScenario,
+  },
+  {
+    id: 'cam-v1-02-25d-contour-pocket',
+    aliases: ['cam-v1-02', 'cam-mode/mockups/cam-v1-02-25d-contour-pocket.html'],
+    htmlRelPath: 'cam-mode/mockups/cam-v1-02-25d-contour-pocket.html',
+    is3d: true,
+    run: runCamV125dScenario,
+  },
+  {
+    id: 'cam-v1-03-post-export-viewer',
+    aliases: ['cam-v1-03', 'cam-mode/mockups/cam-v1-03-post-export-viewer.html'],
+    htmlRelPath: 'cam-mode/mockups/cam-v1-03-post-export-viewer.html',
+    is3d: true,
+    run: runCamV1PostExportScenario,
   },
 ];
 

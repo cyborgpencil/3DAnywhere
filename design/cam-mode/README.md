@@ -14,10 +14,14 @@ Assumed setup note in every frame: `Assumed setup: SMW plate, Hobby vise centere
 6. `cam-mode-06-setup-wcs-v1.html` — CAM v1 Setup & Fixtures card (machine profile, BBox/Fixed stock, 9 WCS `G54`–`G59.3`, 10-point WCS origin picker, SMW plate + Hobby Mod Vise keep-out overlay, Flip Setup, Setup Sheet action).
 7. `cam-mode-07-setup-sheet.html` — CAM v1 Printable Setup Sheet preview modal (stock & WCS summary, Carvera Air probing checklist `G28.2`/`M495`/`M491`, operations table, safety warnings, Save HTML).
 8. `cam-mode-08-inner-screen.html` (`752 × 835` at `3x`) — Inner-screen crease-safe CAM Mode Setup & WCS panel docked right of the `x = 376` fold with `>= 44 px` touch controls (`missed_inner_v2.py`).
+9. `cam-v1-01-tool-library-v2.html` — CAM v1 Tool Library v2 (`ToolGroupBar`, cutter geometry/collet/stick-out fields, material preset feeds/speeds clamped `<= 13,000 RPM`, `Import CSV` and `Export CSV`).
+10. `cam-v1-02-25d-contour-pocket.html` — CAM v1 `2.5D Operations` card (`Facing`, `Contour`, `Pocket`, `Engrave`, `V-Carve`, `Custom G-code` with side, lead-in, ramp, tabs, and pocket strategy).
+11. `cam-v1-03-post-export-viewer.html` — CAM v1 `Post & Export .nc` viewer (`carvera-air@1` / `grbl@1.1` dialect toggle, op checklist, `;@MKR` summary, `Linter PASS` check, `.nc` preview, `Download .nc` / `Copy G-code`).
+12. `cam-v1-04-inner-screen-ops.html` (`752 × 835`) — Inner-screen crease-safe `CAM Operations` manager (`<= 368.5 px` fold clearance, `>= 44 px` touch controls, stale `Recalc` badges).
 
 ## Stated Design Guesses
 
-- **CAM-G1 (Data model):** Stored on `ProjectDocument.cam` (`CamProjectData`: `setup`, `tools`, `operations`) in Schema `7 -> 8`, ignored by the CAD OCCT kernel rebuild so CAM edits never trigger OCCT solid recomputation.
-- **CAM-G2 (Carvera Air defaults):** Origin top-front-left or part-center-top (`WCS G54`), safe clearance Z = stockTop + `5 mm`, default spindle `12000 RPM`, feed `800 mm/min`, plunge `300 mm/min`.
-- **CAM-G3 (Budget-safe engine):** Uses a dedicated `camEngine.worker.ts` running through `@3da/compute` `JobManager` (`ADR 0003`) with transferable typed arrays so main thread stays responsive at 60 fps and precached JS stays under `900,000 B` gz.
+- **CAM-G1 (Data model):** Stored on `ProjectDocument.cam` (`CamProjectData`: `setup`, `tools`, `operations`) in Schema `7 -> 8` (widened in `10 -> 11`), ignored by the CAD OCCT kernel rebuild so CAM edits never trigger OCCT solid recomputation.
+- **CAM-G2 (Carvera Air defaults):** Origin top-front-left or part-center-top (`WCS G54`), safe clearance Z = stockTop + `5 mm`, default spindle `12000 RPM` (clamped `<= 13,000`), default stick-out `25 mm`, collet presets (`1/8"`, `3 mm`, `4 mm`, `6 mm`, `1/4"`), active v1 dialects `carvera-air@1` and `grbl@1.1`.
+- **CAM-G3 (Budget-safe engine):** Uses a dedicated `camEngine.worker.ts` running through `@3da/compute` `JobManager` (`ADR 0003`) with transferable typed arrays so main thread stays responsive at 60 fps and initial-load/precached JS stay within caps (`camV1: true`).
 - **CAM-G4 (Carvera Air machine geometry):** Uses `CARVERA_AIR_DIMENSIONS_MM` (`carveraAirMachine.ts` and `cam_mode_v2.py`) for MDF bed (`306×222×15`), SMW plate (`306×222×17.8`), two-half Hobby Mod Vise (`27.05` height, `25.40` parallel), back-right tool setter cylinder (approx.), lever-release spindle nose (`16×20` + `33.6` step, no ER11 nut), Z spindle head (`120×98×200`), X carriage (`128×82×240`), and `3.175` O-flute (`27` stick-out), with 4th axis omitted.

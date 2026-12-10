@@ -387,40 +387,40 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
 - Already decided: **Esc** leaves a tool; for the mouse, middle-drag orbits, wheel zooms, Shift+middle pans.
 - **Starter shortcut map** (2026-11-28, updated 2026-12-01):
 
-| Key                    | Action                                                                                                                      |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Esc                    | Leave the tool / cancel drag / close menu                                                                                   |
-| Ctrl+Z                 | Undo                                                                                                                        |
-| Ctrl+Y or Ctrl+Shift+Z | Redo                                                                                                                        |
-| Delete / Backspace     | Delete the selection                                                                                                        |
-| L, R, C, A, N, D       | Line, Rect, Circle, Arc, Node, Dimension                                                                                    |
-| E                      | Extrude                                                                                                                     |
-| B                      | Boolean (Part mode; needs two bodies)                                                                                       |
-| X                      | Split body (Part mode)                                                                                                      |
-| P or Num 5             | Persp / Ortho projection toggle                                                                                             |
-| Num 1 / Ctrl+Num 1     | Snap to Front / Back view (Ortho)                                                                                           |
-| Num 3 / Ctrl+Num 3     | Snap to Right / Left view (Ortho)                                                                                           |
-| Num 7 / Ctrl+Num 7     | Snap to Top / Bottom view (Ortho)                                                                                           |
-| = or +                 | Zoom in around canvas centre (`Ctrl/Cmd+=` stays in browser)                                                                |
-| -                      | Zoom out around canvas centre (`Ctrl/Cmd+-` stays in browser)                                                               |
-| F or Home              | Fit all                                                                                                                     |
-| G                      | Move: 3D gizmo for selected solids, else the Move card                                                                      |
-| Ctrl+S                 | Export a `.3da` project file                                                                                                |
-| Alt+1, Alt+2, Alt+4..Alt+8 | Mode: Sketch, Part, SVG, Scan, CAM, Motion, Materials (`Alt+3` reserved as Mesh ships) |
-| M                      | Measure: two clicks on the sketch plane (or edge/face length, area and perimeter in Part mode); amber highlight and readout |
-| K                      | Toggle construction on the selection, or the next click                                                                     |
-| / or Ctrl+K            | Command search                                                                                                              |
-| ? or Shift+/ or F1     | Shortcut help                                                                                                               |
-| Ctrl+A                 | Select all in the current mode                                                                                              |
-| Ctrl+D                 | Duplicate the selection                                                                                                     |
-| Ctrl+C / Ctrl+V        | Copy / paste inside the app                                                                                                 |
-| Shift+G                | Toggle the drawn grid and grid snap                                                                                         |
-| Shift+S                | Toggle snapping                                                                                                             |
-| S                      | New sketch on selected face (Part mode; Spline when Sketch, built)                                                          |
-| Shift+F                | Fillet (Part mode)                                                                                                          |
-| Shift+C                | Chamfer (Part mode)                                                                                                         |
-| Shift+P                | Project (Sketch mode; plain `P` stays Ortho / Persp)                                                                        |
-| T                      | Trim (Sketch mode; `Shift` extends while held; `Esc` leaves cleanly)                                                        |
+| Key                        | Action                                                                                                                      |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Esc                        | Leave the tool / cancel drag / close menu                                                                                   |
+| Ctrl+Z                     | Undo                                                                                                                        |
+| Ctrl+Y or Ctrl+Shift+Z     | Redo                                                                                                                        |
+| Delete / Backspace         | Delete the selection                                                                                                        |
+| L, R, C, A, N, D           | Line, Rect, Circle, Arc, Node, Dimension                                                                                    |
+| E                          | Extrude                                                                                                                     |
+| B                          | Boolean (Part mode; needs two bodies)                                                                                       |
+| X                          | Split body (Part mode)                                                                                                      |
+| P or Num 5                 | Persp / Ortho projection toggle                                                                                             |
+| Num 1 / Ctrl+Num 1         | Snap to Front / Back view (Ortho)                                                                                           |
+| Num 3 / Ctrl+Num 3         | Snap to Right / Left view (Ortho)                                                                                           |
+| Num 7 / Ctrl+Num 7         | Snap to Top / Bottom view (Ortho)                                                                                           |
+| = or +                     | Zoom in around canvas centre (`Ctrl/Cmd+=` stays in browser)                                                                |
+| -                          | Zoom out around canvas centre (`Ctrl/Cmd+-` stays in browser)                                                               |
+| F or Home                  | Fit all                                                                                                                     |
+| G                          | Move: 3D gizmo for selected solids, else the Move card                                                                      |
+| Ctrl+S                     | Export a `.3da` project file                                                                                                |
+| Alt+1, Alt+2, Alt+4..Alt+8 | Mode: Sketch, Part, SVG, Scan, CAM, Motion, Materials (`Alt+3` reserved as Mesh ships)                                      |
+| M                          | Measure: two clicks on the sketch plane (or edge/face length, area and perimeter in Part mode); amber highlight and readout |
+| K                          | Toggle construction on the selection, or the next click                                                                     |
+| / or Ctrl+K                | Command search                                                                                                              |
+| ? or Shift+/ or F1         | Shortcut help                                                                                                               |
+| Ctrl+A                     | Select all in the current mode                                                                                              |
+| Ctrl+D                     | Duplicate the selection                                                                                                     |
+| Ctrl+C / Ctrl+V            | Copy / paste inside the app                                                                                                 |
+| Shift+G                    | Toggle the drawn grid and grid snap                                                                                         |
+| Shift+S                    | Toggle snapping                                                                                                             |
+| S                          | New sketch on selected face (Part mode; Spline when Sketch, built)                                                          |
+| Shift+F                    | Fillet (Part mode)                                                                                                          |
+| Shift+C                    | Chamfer (Part mode)                                                                                                         |
+| Shift+P                    | Project (Sketch mode; plain `P` stays Ortho / Persp)                                                                        |
+| T                          | Trim (Sketch mode; `Shift` extends while held; `Esc` leaves cleanly)                                                        |
 
 - **Keys for the planned sketch tools (RESOLVED 2026-12-06):** `S` Spline (Sketch mode) is taken when that tool is built (`T` Trim is built; `Alt+M` for Mesh Merge, `Shift+A` for Mesh Add primitive); Polygon, Ellipse, Mirror and Offset have no single key (flyout and command search). The table above lists a key only once its tool exists.
 - **Shortcut help (`design/shortcuts`, frame `short-01-help`):** `?`, `Shift+/`, or `F1` opens the four-column shortcut overlay covering the §14 map plus planned keys tagged `planned` until built; `Esc` closes. Phase 1 uses one non-remappable map, so `short-02-conflict-note` is skipped (`SC1`).
@@ -1063,6 +1063,10 @@ Owner approved batches `B1`, `B2`, `B4`, `B5` and the full Schema 5 rewrite `B3`
   - Actual installed end mill geometry and stick-out, touch probe dimensions, exact tool setter position and size, and 4th axis center height.
 - **Resolved (`CM3` — CAM v1 Setup, 10-point WCS, Fixtures & Setup Sheet, 2026-12-09, frames `cam-mode-06..07`, behind `camV1`):**
   - `CamSetupPanel` behind `camV1` exposes machine profiles (`Carvera Air 3-Axis`, `Generic GRBL 1.1`, `Smoothieware CNC`, `LinuxCNC`), Fixed Size X/Y/Z inputs, 9 WCS (`G54`–`G59.3`), 10-point stock WCS origin picker (Top/Bottom 4 corners + center), fixture keep-out presets (`SMW Plate`, `Hobby Mod Vise`, `SMW + Vise`), `Flip X`/`Flip Y` back-side setup helper, and `CamSetupSheetModal` printable HTML Setup Sheet export.
+- **Resolved (`CM4` — CAM Mode v1 rest: Tool Library CSV, 2.5D Ops, Ops Manager, Multi-Op `.nc` Post & Inner Screen, 2026-12-09, frames `cam-v1-01..04`, `camV1: true`):**
+  - Tool Library v2 adds group filter chips, extended geometry (`stickOutMm` default `25 mm`, flute length, tip/taper°), Carvera Air collets (`1/8"`, `3 mm`, `4 mm`, `6 mm`, `1/4"`), material presets clamped `<= 13,000 RPM`, and `Import CSV` / `Export CSV` merging by `toolNumber` while reporting errors cleanly without losing existing tools.
+  - `2.5D Operations` (`Facing`, `Contour`, `Pocket`, `Engrave`, `V-Carve`, `Custom`) runs in `camEngine.worker.ts` (`cam:25d`) over sketch loops or mesh silhouette fallback, with `svgCncBridge.ts` sharing the 2.5D engine input contract for SVG CNC layers.
+  - `CAM Operations` (`Ops`) shows ordered operations, `Mute`/`Enable`, `Del`, and hash-based stale `Recalc` badges when sketch/body/setup changes; `Post & Export .nc` supports `carvera-air@1` (`M6` on tool change only, full `G21 G90 G17 G94` + WCS + `M3 S#` restatement after every `M6`, `;@MKR` metadata) and `grbl@1.1` (no `M6`, `M0` manual change), verified by `lintCamGcode` (`Linter PASS`). Inner-screen cards dock `<= 368.5 px` clear of the fold crease with `>= 44 px` controls.
 
 ### Sketch & Part batch 2 (CH-SKETCH-PART-BATCH, 2026-12-08; frames in `design/sketch-part-batch2/`, `SP2-1` to `SP2-16`)
 
@@ -1109,7 +1113,6 @@ Owner asks of 2026-12-08, built across two batches (`CH-SKETCH-PART-BATCH` PR #2
 - **`SM3`–`SM4` (Rail layout & Sketch decluttering):** SVG left rail hosts `Layers`, `Offset`, `Hatch`, `Outline`, `Combine`, `Trace`, `Extrude` (`SVG to extrude`), and `Machine` (`Export for machine…` + 2.5D simulation). Sketch Mode removes `SketchLayersSection` and artwork Modify items (`Hatch`, `Outline`, `Combine`) while keeping CAD `Offset` alongside `Trim` and `Mirror`; triggering SVG/machine/trace commands from Command Search or `Files` auto-switches to SVG Mode.
 - **`SM5` (Inner-screen crease safety):** Below `1000 px` or coarse pointers, `TracePanel` docks wholly right of `x = 376` (`left: 390px`) with `>= 44 px` touch targets.
 - **`SM6`, `TR1`–`TR11` (Worker-backed Image Trace):** `Trace` (`traceImage.worker.ts` via `@3da/compute` `JobManager`) converts placed project images (`Outliner › Images`) inside a closed boundary polygon (drawn on canvas or picked from closed sketch regions) minus orange exclude polygons, using pure-TS Marching Squares (`Outline`), Zhang-Suen morphological thinning (`Centerline`), Sobel gradient edge detection (`Edge` with Gaussian Blur), `Logo`/`Line art`/`Part photo`/`Drawing`/`Custom` presets, `Auto straighten` (`±3°` H/V constraints), `Skip text`, image-scale mm conversion (96 dpi fallback hint when unscaled), a `20,000`-node warning guard, and single-step Undo/Redo commits.
-
 
 ### Scan Mode (`Alt+5`, `design/scan-mode/`, `docs/decisions/0002-scan-wasm-engine.md`, RESOLVED 2026-12-09)
 
