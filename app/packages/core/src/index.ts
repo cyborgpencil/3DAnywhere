@@ -124,6 +124,11 @@ export {
   type RevolveFeature,
   type RevolveOperation,
   type RollbackTarget,
+  type ScanBoundsMm,
+  type ScanCropBoxMm,
+  type ScanNode,
+  type ScanSourceFormat,
+  type ScanUnit,
   type SketchArcEntity,
   type SketchCircleEntity,
   type SketchConstraint,
@@ -389,3 +394,18 @@ export {
   setFeatureFlagOverride,
   type FeatureFlagKey,
 } from './featureFlags';
+export {
+  SCAN_MAX_BYTES,
+  SCAN_MAX_COUNT,
+  SCAN_MAX_DISPLAY_POINTS,
+  SCAN_MAX_POINTS,
+  assertValidScanNode,
+  getScanNodes,
+  isScanNode,
+} from './document/scanHelpers';
+export {
+  addScanNodeCommand,
+  removeScanNodeCommand,
+  updateScanNodeCommand,
+  type ScanUpdatePatch,
+} from './commands/scanCommands';

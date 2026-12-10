@@ -158,7 +158,9 @@ function pillPrefix(
           ? 'Materials'
           : uiMode === 'cam'
             ? 'CAM'
-            : uiMode;
+            : uiMode === 'scan'
+              ? 'Scan 1'
+              : uiMode;
   const contextText = contextName.trim() || fallbackContext;
   return shorten(`${projectText} · ${contextText}`, max);
 }

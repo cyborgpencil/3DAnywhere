@@ -9,6 +9,7 @@ import {
   wrapMachineExportWithSvgMode,
   type SvgModeSession,
 } from './svgMode/useSvgModeSession';
+import { withScanModeScreenProps, type ScanModeSession } from './scanMode/useScanModeSession';
 import { useDeviceUiSettings } from './deviceUiSettings';
 import { composeModelScreenProps } from './model/composeModelScreen';
 import { useSelectOtherFor, type SelectOtherWiring } from './selectOther/useSelectOther';
@@ -150,6 +151,7 @@ type BaseScreenPropsDeps = {
   readonly cam: CamSession;
   readonly materials: MaterialsSession;
   readonly svgMode: SvgModeSession;
+  readonly scanMode: ScanModeSession;
 };
 
 function useBaseScreenProps(deps: BaseScreenPropsDeps) {
@@ -187,8 +189,9 @@ function useBaseScreenProps(deps: BaseScreenPropsDeps) {
       ui,
       modelUi,
       outliner,
-      uiMode: deps.cam.active ? 'cam' : uiMode,
+      uiMode: deps.cam.active ? 'cam' : deps.scanMode.active ? 'scan' : uiMode,
       camOverlay: deps.cam.overlay,
+      scanClouds: deps.scanMode.worldClouds,
       sketchOnFace: deps.sketchOnFace,
       movePreview: move.preview,
       splitPreviewPlanes: ws.split.previewPlanes,
@@ -294,24 +297,27 @@ function useControllerScreenProps(
     arraySession,
     ws.uiMode,
   );
-  return withSvgModeScreenProps(
-    withMaterialsScreenProps(
-      withCamScreenProps(
-        {
-          ...baseScreen,
-          rightSlider: resolveRightSliderForController({
-            deviceUi: deps.deviceUi,
-            ui,
-            activeTool: deps.activeTool,
-            modelUi: ws.modelUi,
-            split: ws.split,
-          }),
-        },
-        deps.cam,
+  return withScanModeScreenProps(
+    withSvgModeScreenProps(
+      withMaterialsScreenProps(
+        withCamScreenProps(
+          {
+            ...baseScreen,
+            rightSlider: resolveRightSliderForController({
+              deviceUi: deps.deviceUi,
+              ui,
+              activeTool: deps.activeTool,
+              modelUi: ws.modelUi,
+              split: ws.split,
+            }),
+          },
+          deps.cam,
+        ),
+        deps.materials,
       ),
-      deps.materials,
+      deps.svgMode,
     ),
-    deps.svgMode,
+    deps.scanMode,
   );
 }
 
@@ -466,7 +472,7 @@ export function useSketchAppController(
       refs.svgExtrudeRef.current();
     },
   });
-  const { sketchOnFace, cam, materials, svgMode, modeHandlers } = useWiredControllerModes(
+  const { sketchOnFace, cam, materials, svgMode, scanMode, modeHandlers } = useWiredControllerModes(
     runtime,
     rt,
     ws,
@@ -491,5 +497,6 @@ export function useSketchAppController(
     cam,
     materials,
     svgMode,
+    scanMode,
   });
 }

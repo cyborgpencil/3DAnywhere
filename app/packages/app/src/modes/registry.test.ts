@@ -25,6 +25,7 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
         digit: 'Digit8',
       },
       { id: 'svg', label: 'SVG', shortcut: 'Alt+4', digit: 'Digit4' },
+      { id: 'scan', label: 'Scan', shortcut: 'Alt+5', digit: 'Digit5' },
       { id: 'cam', label: 'CAM', shortcut: 'Alt+6', digit: 'Digit6' },
     ]);
     expect(options.every((o) => o.disabledReason === undefined)).toBe(true);
@@ -35,15 +36,15 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
   it('filters disabled modes and caches lazy module loads by ModeId', async () => {
     const loadDisabled = vi.fn(() =>
       Promise.resolve({
-        id: 'scan' as const,
+        id: 'motion' as const,
         manifest: {
-          id: 'scan' as const,
-          label: 'Scan',
-          shortcut: 'Alt+5',
-          digit: 'Digit5',
-          order: 5,
+          id: 'motion' as const,
+          label: 'Motion',
+          shortcut: 'Alt+7',
+          digit: 'Digit7',
+          order: 7,
           enabled: false,
-          ownObjectTypes: ['scan' as const],
+          ownObjectTypes: ['body' as const],
           ghostableObjectTypes: ['body' as const],
           commands: [],
           keys: [],
@@ -71,15 +72,15 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
       { manifest: meshMod.manifest, loadModule: loadMesh },
       {
         manifest: {
-          id: 'scan',
-          label: 'Scan',
-          shortcut: 'Alt+5',
-          digit: 'Digit5',
-          order: 5,
+          id: 'motion',
+          label: 'Motion',
+          shortcut: 'Alt+7',
+          digit: 'Digit7',
+          order: 7,
           enabled: false,
-          ownObjectTypes: ['scan'],
+          ownObjectTypes: ['body'],
           ghostableObjectTypes: ['body'],
-          commands: [{ id: 'scan.import', label: 'Import Scan' }],
+          commands: [{ id: 'motion.play', label: 'Play' }],
           keys: [],
         },
         loadModule: loadDisabled,
@@ -91,6 +92,7 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
       'materials',
       'mesh',
       'svg',
+      'scan',
       'cam',
     ]);
 
@@ -101,7 +103,7 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
     expect(second).toBe(meshMod);
     expect(loadMesh).toHaveBeenCalledTimes(1);
 
-    expect(await loadModeModule('scan', custom, cache)).toBeNull();
+    expect(await loadModeModule('motion', custom, cache)).toBeNull();
     expect(loadDisabled).not.toHaveBeenCalled();
   });
 

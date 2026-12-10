@@ -9,6 +9,7 @@ export type FeatureFlagKey =
   | 'displaySceneCursor'
   | 'camV1'
   | 'svgMode'
+  | 'scanMode'
   | 'storageDiagnosticsPanel';
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
@@ -21,6 +22,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   displaySceneCursor: false,
   camV1: false,
   svgMode: true,
+  scanMode: true,
   storageDiagnosticsPanel: false,
 };
 

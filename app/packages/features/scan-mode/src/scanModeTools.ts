@@ -1,0 +1,153 @@
+import type { LeftRailPartAction } from '@3da/ui';
+
+export type ScanToolId =
+  'import' | 'crop' | 'clean' | 'decimate' | 'remesh' | 'reconstruct' | 'slice';
+
+export type ScanModeRailHandlers = {
+  readonly activeTool: ScanToolId | null;
+  readonly hasScan: boolean;
+  readonly hasMesh: boolean;
+  readonly onOpenImport: () => void;
+  readonly onOpenCrop: () => void;
+  readonly onOpenClean: () => void;
+  readonly onOpenDecimate: () => void;
+  readonly onOpenRemesh: () => void;
+  readonly onOpenReconstruct: () => void;
+  readonly onOpenSlice: () => void;
+  readonly onConvertToMesh: () => void;
+};
+
+function scanAction(
+  id: string,
+  testId: string,
+  label: string,
+  tooltipLabel: string,
+  icon: LeftRailPartAction['icon'],
+  enabled: boolean,
+  active: boolean,
+  disabledReason: string,
+  onTap: () => void,
+): LeftRailPartAction {
+  return {
+    id,
+    testId,
+    label,
+    tooltipLabel,
+    icon,
+    enabled,
+    active,
+    disabledReason,
+    onTap,
+  };
+}
+
+function makePrimaryScanActions(
+  h: ScanModeRailHandlers,
+  noScan: string,
+): readonly LeftRailPartAction[] {
+  return [
+    scanAction(
+      'scan.import',
+      'rail-scan-import',
+      'Import',
+      'Import point cloud (PLY, OBJ, XYZ)',
+      'extrude',
+      true,
+      h.activeTool === 'import',
+      noScan,
+      h.onOpenImport,
+    ),
+    scanAction(
+      'scan.crop',
+      'rail-scan-crop',
+      'Crop',
+      'Crop point cloud bounding box',
+      'rect',
+      h.hasScan,
+      h.activeTool === 'crop',
+      noScan,
+      h.onOpenCrop,
+    ),
+    scanAction(
+      'scan.clean',
+      'rail-scan-clean',
+      'Clean',
+      'Remove statistical outlier points',
+      'trim',
+      h.hasScan,
+      h.activeTool === 'clean',
+      noScan,
+      h.onOpenClean,
+    ),
+    scanAction(
+      'scan.decimate',
+      'rail-scan-decimate',
+      'Decimate',
+      'Downsample points or decimate mesh',
+      'chamfer',
+      h.hasScan,
+      h.activeTool === 'decimate',
+      noScan,
+      h.onOpenDecimate,
+    ),
+  ];
+}
+
+function makeMeshScanActions(
+  h: ScanModeRailHandlers,
+  noScan: string,
+): readonly LeftRailPartAction[] {
+  const noMesh = h.hasScan ? 'Reconstruct surface mesh first' : noScan;
+  return [
+    scanAction(
+      'scan.remesh',
+      'rail-scan-remesh',
+      'Remesh',
+      'Isotropic remesh reconstructed surface',
+      'fillet',
+      h.hasScan && h.hasMesh,
+      h.activeTool === 'remesh',
+      noMesh,
+      h.onOpenRemesh,
+    ),
+    scanAction(
+      'scan.reconstruct',
+      'rail-scan-reconstruct',
+      'Reconstruct',
+      'Reconstruct watertight surface mesh',
+      'shell',
+      h.hasScan,
+      h.activeTool === 'reconstruct',
+      noScan,
+      h.onOpenReconstruct,
+    ),
+    scanAction(
+      'scan.slice',
+      'rail-scan-slice',
+      'Slice',
+      'Extract planar section loops to Sketch',
+      'split',
+      h.hasScan,
+      h.activeTool === 'slice',
+      noScan,
+      h.onOpenSlice,
+    ),
+    scanAction(
+      'scan.toMesh',
+      'rail-scan-to-mesh',
+      'To Mesh',
+      'Convert scan and export STL/3MF mesh',
+      'boolean',
+      h.hasScan,
+      false,
+      noScan,
+      h.onConvertToMesh,
+    ),
+  ];
+}
+
+/** Builds the Scan Mode (Alt+5) left-rail actions matching design/scan-mode/mockups/. */
+export function buildScanModeRailActions(h: ScanModeRailHandlers): readonly LeftRailPartAction[] {
+  const noScan = 'Import a PLY, OBJ, or XYZ scan first';
+  return [...makePrimaryScanActions(h, noScan), ...makeMeshScanActions(h, noScan)];
+}

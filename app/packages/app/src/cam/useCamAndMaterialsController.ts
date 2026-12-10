@@ -1,6 +1,7 @@
 import type { ProjectDocument } from '@3da/core';
 import { useCamSession } from './useCamSession';
 import { useMaterialsSession } from '../materials/useMaterialsSession';
+import { useScanModeSession } from '../scanMode/useScanModeSession';
 import { useSvgModeSession } from '../svgMode/useSvgModeSession';
 import type { AppRuntime } from '../runtime';
 import { activatePartMode } from '../sketchControllerHelpers';
@@ -41,6 +42,14 @@ export function useCamAndMaterialsController(deps: {
     setOpenMenu: ui.setOpenMenu,
     showToast,
   });
+  const scanMode = useScanModeSession({
+    runtime,
+    doc,
+    showToast,
+    onExitToSketch: () => {
+      ws.modelUi.setAppMode('sketch');
+    },
+  });
   const modeHandlers = useControllerModeHandlers({
     runtime,
     ...ws,
@@ -56,8 +65,12 @@ export function useCamAndMaterialsController(deps: {
         void materials.enter();
       } else if (id === 'svg') {
         void svgMode.enter();
+      } else if (id === 'scan') {
+        activatePartMode(runtime);
+        ws.modelUi.setAppMode('model');
+        void scanMode.enter();
       }
     },
   });
-  return { cam, materials, svgMode, modeHandlers };
+  return { cam, materials, svgMode, scanMode, modeHandlers };
 }

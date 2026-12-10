@@ -340,7 +340,7 @@ export function unpackProjectArchive(bytes: Uint8Array): ProjectArchive {
       manifestJson = strFromU8(data);
     } else if (name.startsWith('imports/')) {
       attachments[name] = data;
-    } else if (name.startsWith('images/')) {
+    } else if (name.startsWith('images/') || name.startsWith('scans/')) {
       hasImages = true;
       attachments[name] = data;
     }

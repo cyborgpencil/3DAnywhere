@@ -15,6 +15,7 @@ import type {
   WorldLineSeg,
   WorldPlanePreview,
   WorldPointMark,
+  WorldScanCloud,
   WorldSolidMesh,
 } from '@3da/render';
 import {
@@ -197,7 +198,7 @@ export type SketchViewChromeDeps = {
   readonly viewport: { readonly width: number; readonly height: number };
   readonly gridSizeMm: number;
   readonly viewMode: 'sketch' | '3d-view';
-  readonly uiMode?: 'sketch' | 'part' | 'cam' | undefined;
+  readonly uiMode?: 'sketch' | 'part' | 'cam' | 'scan' | undefined;
   readonly newSketchOpen: boolean;
   readonly changePlaneOpen?: boolean | undefined;
   readonly selectedFace?: SelectedFaceOption | undefined;
@@ -249,6 +250,7 @@ export type SketchViewChromeDeps = {
   readonly outlinerSelectedNodeId?: NodeId | null | undefined;
   readonly activeFeatureSketchIds?: readonly NodeId[] | undefined;
   readonly camOverlay?: CamOverlaySpec | null | undefined;
+  readonly scanClouds?: readonly WorldScanCloud[] | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
 
@@ -266,7 +268,7 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
     deps.sketchHighlight,
   );
   const worldImages = useWorldImages(doc);
-  const modeSceneKey = deps.uiMode === 'cam' ? 'part' : deps.uiMode;
+  const modeSceneKey = deps.uiMode === 'cam' || deps.uiMode === 'scan' ? 'part' : deps.uiMode;
   const selectedSketchIds = useMemo(
     () =>
       (deps.selectedSolids ?? [])
@@ -334,6 +336,35 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
   };
 }
 
+function mergeUnderlayLayers(
+  deps: Parameters<typeof useSketchViewChrome>[0],
+  scene: {
+    readonly ghostSketches: ReturnType<typeof ghostSketchLinework>;
+    readonly movedSketches: ReturnType<typeof buildMovedSketchPreviewLinework> | null;
+    readonly previewPlanes: ReturnType<typeof buildMovedPlanePreviews> | undefined;
+  },
+) {
+  return {
+    extraLines: [
+      ...(scene.ghostSketches?.lines ?? []),
+      ...(scene.movedSketches?.lines ?? []),
+      ...(deps.constructVisuals?.lines ?? []),
+    ],
+    extraPolylines: [
+      ...(scene.ghostSketches?.polylines ?? []),
+      ...(scene.movedSketches?.polylines ?? []),
+    ],
+    extraPoints: deps.constructVisuals?.points ?? [],
+    mergedPreviewPlanes: [
+      ...(scene.previewPlanes ?? []),
+      ...(deps.newSketchPlanePreviews ?? []),
+      ...(deps.constructVisuals?.planes ?? []),
+      ...(deps.constructPreviewPlanes ?? []),
+      ...(deps.splitPreviewPlanes ?? []),
+    ],
+  };
+}
+
 function renderWorldUnderlay(
   deps: Parameters<typeof useSketchViewChrome>[0],
   scene: {
@@ -347,23 +378,10 @@ function renderWorldUnderlay(
 ): ReactElement {
   const { model } = scene;
   const { camera, viewport, gridSizeMm } = deps;
-  const extraLines = [
-    ...(scene.ghostSketches?.lines ?? []),
-    ...(scene.movedSketches?.lines ?? []),
-    ...(deps.constructVisuals?.lines ?? []),
-  ];
-  const extraPolylines = [
-    ...(scene.ghostSketches?.polylines ?? []),
-    ...(scene.movedSketches?.polylines ?? []),
-  ];
-  const extraPoints = deps.constructVisuals?.points ?? [];
-  const mergedPreviewPlanes = [
-    ...(scene.previewPlanes ?? []),
-    ...(deps.newSketchPlanePreviews ?? []),
-    ...(deps.constructVisuals?.planes ?? []),
-    ...(deps.constructPreviewPlanes ?? []),
-    ...(deps.splitPreviewPlanes ?? []),
-  ];
+  const { extraLines, extraPolylines, extraPoints, mergedPreviewPlanes } = mergeUnderlayLayers(
+    deps,
+    scene,
+  );
   return (
     <>
       <LazyWorldViewCanvas
@@ -376,6 +394,8 @@ function renderWorldUnderlay(
         }
         preloadNow={
           deps.uiMode === 'part' ||
+          deps.uiMode === 'scan' ||
+          (deps.scanClouds?.length ?? 0) > 0 ||
           Boolean(deps.changePlaneOpen) ||
           deps.newSketchOpen ||
           Boolean(deps.constructOpen)
@@ -391,6 +411,7 @@ function renderWorldUnderlay(
         points={extraPoints.length > 0 ? [...model.points, ...extraPoints] : model.points}
         solids={deps.changePlaneOpen || deps.newSketchOpen ? deps.solids : scene.solids}
         images={scene.worldImages}
+        scanClouds={deps.scanClouds}
         toolPreview={deps.toolPreview}
         camOverlay={deps.camOverlay}
         previewPlanes={mergedPreviewPlanes.length > 0 ? mergedPreviewPlanes : undefined}

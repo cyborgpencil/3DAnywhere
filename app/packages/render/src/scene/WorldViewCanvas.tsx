@@ -10,6 +10,7 @@ import { createDisplaySceneLoop, type DisplayScene } from './displayScene';
 import { createRetainedWorldScene, type RetainedWorldScene } from './retainedWorldScene';
 import type { WorldPlanePreview } from './planePreview';
 import type { WorldImageQuad } from './retainedImages';
+import type { WorldScanCloud } from './retainedPoints';
 import { toolPreviewExtent, type ToolPreviewSpec } from './toolPreviewSolids';
 import { configureWorldRenderer, studioBackground } from './worldLook';
 import type { ModelSelectionRef, WorldSolidMesh } from './worldSolids';
@@ -64,6 +65,7 @@ export type WorldViewCanvasProps = {
   readonly points: readonly WorldPointMark[];
   readonly solids?: readonly WorldSolidMesh[] | undefined;
   readonly images?: readonly WorldImageQuad[] | undefined;
+  readonly scanClouds?: readonly WorldScanCloud[] | undefined;
   readonly toolPreview?: ToolPreviewSpec | null | undefined;
   readonly previewPlanes?: readonly WorldPlanePreview[] | undefined;
   readonly camOverlay?: CamOverlaySpec | null | undefined;
@@ -91,6 +93,15 @@ function worldCanvasDataAttrs(props: WorldViewCanvasProps, previewExtent: string
   return {
     'data-image-count': props.images?.length ?? 0,
     'data-image-preview': props.images?.some((img) => img.preview) ? 'true' : 'false',
+    'data-scan-count': props.scanClouds?.filter((c) => c.visible).length ?? 0,
+    'data-scan-points':
+      props.scanClouds?.reduce((acc, c) => acc + (c.visible ? c.positions.length / 3 : 0), 0) ?? 0,
+    'data-scan-triangles':
+      props.scanClouds?.reduce(
+        (acc, c) =>
+          acc + (c.visible && c.reconstructedMesh ? c.reconstructedMesh.indices.length / 3 : 0),
+        0,
+      ) ?? 0,
     'data-solid-count': props.solids?.length ?? 0,
     'data-ghost-solids': props.solids?.filter((solid) => solid.ghost).length ?? 0,
     'data-ghost-lines':

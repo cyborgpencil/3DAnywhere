@@ -331,4 +331,12 @@ describe('project file schema versions (golden per version)', () => {
     expect(opened.workspace?.panels.outliner).toBe(false);
     expect(opened.workspace?.ghostedIds).toEqual(['k']);
   });
+
+  it('migrates schema 11 documents cleanly to schema 12', () => {
+    const v11 = { ...createDocument({ name: 'MigrateV11' }), schemaVersion: 11 };
+    expect(CURRENT_SCHEMA_VERSION).toBe(12);
+    expect(needsMigration(v11)).toBe(true);
+    const migrated = migrateDocument(v11);
+    expect(migrated.schemaVersion).toBe(12);
+  });
 });

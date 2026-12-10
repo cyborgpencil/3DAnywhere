@@ -62,11 +62,11 @@ Last updated: 2026-12-07
   - `C10` · `CH-SVG-DES`: Design `design/svg-mode/` & redraw `svg-outputs` frames, size `S` (~2h), build agent.
   - `C11` · `CH-SVG-1`: Lazy `features/svg-mode/` (`Alt+4`) moving Sketch layers, Modify artwork tools, Export for machine, SVG to extrude & 2.5D simulation out of Sketch, size `M` (~5–6h), build agent.
   - `C12` · `CH-SVG-2`: Trace (Image-to-Sketch) in SVG Mode on `@3da/compute`, size `M` (~5–6h), build agent.
-- **Scan Mode:**
-  - `C13` · `CH-SCAN-DES`: Design `design/scan-mode/` & C++ WASM ADR `0002`, size `S` (~2.5h), build agent.
-  - `C14` · `CH-SCAN-1`: Lazy `features/scan-mode/` (`Alt+5`), Schema `6 -> 7`, PLY/OBJ/XYZ import + crop/clean + Convert to Mesh, size `L` (~6–7h), build agent.
-  - `C15` · `CH-SCAN-2`: Scan Decimate & Remesh (C++ WASM), size `M` (~4–5h), build agent.
-  - `C16` · `CH-SCAN-3`: Scan Surface Reconstruction & Section Slice to Sketch, size `M` (~5–6h), build agent.
+- **Scan Mode (Landed 2026-12-09 on Schema 12):**
+  - `C13` · `CH-SCAN-DES`: **Landed** — `design/scan-mode/` (`scan-01..05`) & `docs/decisions/0002-scan-wasm-engine.md`.
+  - `C14` · `CH-SCAN-1`: **Landed** — Lazy `features/scan-mode/` (`Alt+5`, `scanMode: true`), Schema `11 -> 12` (`ScanNode` + `scans/<id>.bin`), `@3da/render` `retainedPoints.ts`, PLY/OBJ/XYZ import + Crop/Clean + standalone `To Mesh` STL/3MF export.
+  - `C15` · `CH-SCAN-2`: **Landed** — Voxel point & surface Decimate + Isotropic Remesh in `scanEngine.worker.ts` (`0 B` extra WASM; pure-TS `ScanComputeEngine` per ADR `0002`).
+  - `C16` · `CH-SCAN-3`: **Landed** — Voxel SDF + Surface Nets reconstruction & Planar Section Slice -> offset `SketchNode` (1 undo).
 - **CAM Mode:**
   - `C17` · `CH-CAM-DES`: Design `design/cam-mode/` & C++ WASM Engine ADR `0003`, size `S` (~3h), build agent.
   - `C18` · `CH-CAM-1`: Lazy `features/cam-mode/` (`Alt+6`), Schema `7 -> 8`, Stock/Tool Library, 3D Finishing (C++ WASM) & `.nc` Export, size `L` (~7–8h), build agent.

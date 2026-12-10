@@ -1,5 +1,6 @@
 import { clearImageRegistry } from './images/imageRegistry';
 import { reloadProjectImages } from './images/imageTransfer';
+import { clearScanRegistry, reloadProjectScans } from './scanMode/scanRegistry';
 import { createWorkspaceBridge, type WorkspaceBridge } from './workspaceState/workspaceBridge';
 import {
   createDefaultCamera,
@@ -10,6 +11,7 @@ import {
   createToolManager,
   createToolRegistry,
   getImageNodes,
+  getScanNodes,
   getSketchNode,
   type AppActionId,
   type DocumentStore,
@@ -250,6 +252,8 @@ function syncOpenedImages(
 ): void {
   if (getImageNodes(doc).length > 0) void reloadProjectImages(storage, doc);
   else clearImageRegistry();
+  if (getScanNodes(doc).length > 0) void reloadProjectScans(storage, doc);
+  else clearScanRegistry();
 }
 
 function createRuntimeLaunch(

@@ -33,6 +33,7 @@ function countingBuilders(): { builders: WorldLayerBuilders; calls: Record<strin
   const calls: Record<string, number> = {
     grid: 0,
     images: 0,
+    points: 0,
     sketch: 0,
     solids: 0,
     marks: 0,
@@ -50,6 +51,13 @@ function countingBuilders(): { builders: WorldLayerBuilders; calls: Record<strin
       images: (group) => ({
         update: () => {
           calls.images = (calls.images ?? 0) + 1;
+          if (group.children.length === 0) group.add(new Scene());
+        },
+        dispose: () => undefined,
+      }),
+      points: (group) => ({
+        update: () => {
+          calls.points = (calls.points ?? 0) + 1;
           if (group.children.length === 0) group.add(new Scene());
         },
         dispose: () => undefined,
@@ -80,6 +88,7 @@ describe('createRetainedWorldScene', () => {
     expect(scene.children.map((c) => c.name)).toEqual([
       'world-grid',
       'world-images',
+      'world-points',
       'world-sketch',
       'world-solids',
       'world-marks',
@@ -97,7 +106,15 @@ describe('createRetainedWorldScene', () => {
     expect(world.update({ ...input, camera: { ...camera, zoom: 2 } }).redraw).toBe(true);
     expect(world.update({ ...input, camera: { ...camera, zoom: 2 } }).redraw).toBe(false);
     world.update({ ...input, camera: { ...camera, zoom: 2 }, gridSizeMm: 10 });
-    expect(calls).toEqual({ grid: 2, images: 1, sketch: 1, solids: 1, marks: 1, overlay: 1 });
+    expect(calls).toEqual({
+      grid: 2,
+      images: 1,
+      points: 1,
+      sketch: 1,
+      solids: 1,
+      marks: 1,
+      overlay: 1,
+    });
     expect(scene.getObjectByName('world-sketch')?.children[0]).toBe(sketchChild);
     expect(scene.getObjectByName('world-grid')?.children[0]).not.toBe(gridChild);
     expect(scene.getObjectByName('world-grid')?.children).toHaveLength(1);

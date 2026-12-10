@@ -21,7 +21,16 @@ export type OutlinerRow = {
   readonly id: NodeId;
   readonly name: string;
   readonly kind:
-    'assembly' | 'component' | 'folder' | 'body' | 'sketch' | 'plane' | 'axis' | 'point' | 'image';
+    | 'assembly'
+    | 'component'
+    | 'folder'
+    | 'body'
+    | 'sketch'
+    | 'plane'
+    | 'axis'
+    | 'point'
+    | 'image'
+    | 'scan';
   readonly role?: 'images' | undefined;
   readonly depth: number;
   readonly visible: boolean;

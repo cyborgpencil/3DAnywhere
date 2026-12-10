@@ -1,0 +1,205 @@
+.scan-panel {
+  position: absolute;
+  top: 60px;
+  left: 88px;
+  width: 280px;
+  max-height: calc(100% - 132px);
+  overflow-y: auto;
+  z-index: 24;
+  background: rgb(38 42 46 / var(--menu-opacity, 0.92));
+  -webkit-backdrop-filter: blur(8px) saturate(1.15);
+  backdrop-filter: blur(8px) saturate(1.15);
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  padding: 12px 14px;
+  color: var(--color-text);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.58);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  user-select: none;
+  outline: none;
+}
+
+.scan-panel__hd {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.scan-panel__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.scan-panel__sub {
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.scan-panel__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 7px 0;
+  color: var(--color-text-muted);
+}
+
+.scan-panel__value {
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  padding: 5px 9px;
+  color: var(--color-text);
+  font-size: 12px;
+  text-align: right;
+  min-width: 96px;
+}
+
+.scan-panel__input,
+.scan-panel__select {
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  padding: 5px 8px;
+  color: var(--color-text);
+  font-size: 12px;
+  font-family: inherit;
+  min-width: 96px;
+  min-height: 28px;
+}
+
+.scan-panel__input {
+  width: 96px;
+  text-align: right;
+}
+
+.scan-panel__seg {
+  display: flex;
+  background: var(--color-bg);
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.scan-panel__segbtn {
+  border: none;
+  background: transparent;
+  color: var(--color-text-muted);
+  padding: 4px 8px;
+  font-size: 11px;
+  border-radius: 6px;
+  cursor: pointer;
+  min-height: 26px;
+  font-family: inherit;
+}
+
+.scan-panel__segbtn--active {
+  background: var(--color-panel-2, #2f3439);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.scan-panel__progress {
+  margin: 8px 0;
+}
+
+.scan-panel__progress-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--color-text-muted);
+  margin-bottom: 4px;
+}
+
+.scan-panel__bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  overflow: hidden;
+}
+
+.scan-panel__bar-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--color-accent), #7ee8ea);
+  transition: width 100ms linear;
+}
+
+.scan-panel__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.scan-panel__btn {
+  flex: 1;
+  min-height: 32px;
+  border-radius: 9px;
+  border: 1px solid var(--color-line);
+  background: var(--color-panel-2, #2f3439);
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  padding: 0 10px;
+}
+
+.scan-panel__btn--primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #0d1f20;
+}
+
+.scan-panel__btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.scan-panel__input:focus-visible,
+.scan-panel__select:focus-visible,
+.scan-panel__segbtn:focus-visible,
+.scan-panel__btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.scan-panel__file-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.scan-panel__error {
+  margin: 6px 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--color-accent-minor);
+  background: rgba(255, 138, 61, 0.14);
+  color: #ffd166;
+  font-size: 11px;
+}
+
+@media (max-width: 999px), (pointer: coarse) {
+  .scan-panel {
+    left: 84px;
+    top: 64px;
+    width: min(280px, calc(50vw - 92px));
+    padding: 10px;
+  }
+
+  .scan-panel__btn,
+  .scan-panel__segbtn,
+  .scan-panel__select,
+  .scan-panel__input {
+    min-height: 44px;
+  }
+}

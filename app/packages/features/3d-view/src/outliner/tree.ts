@@ -112,6 +112,14 @@ function planeStatusTag(doc: ProjectDocument, node: DocumentNode): OutlinerRow['
   return undefined;
 }
 
+function scanStatusTag(node: DocumentNode): OutlinerRow['statusTag'] {
+  if (node.kind !== 'scan') return undefined;
+  if (node.reconstructed && node.triangleCount > 0) {
+    return { text: `${node.triangleCount.toLocaleString('en-US')} tris`, tone: 'muted' };
+  }
+  return { text: `${node.pointCount.toLocaleString('en-US')} pts`, tone: 'muted' };
+}
+
 function isDescendantContainer(
   doc: ProjectDocument,
   candidateId: NodeId,
@@ -172,7 +180,7 @@ function walkRows(
       ? { text: 'overridden', tone: 'muted' as const }
       : node.kind === 'sketch' && !node.visible && isSketchConsumed(doc, node.id)
         ? { text: 'used · hidden', tone: 'muted' as const }
-        : planeStatusTag(doc, node);
+        : (scanStatusTag(node) ?? planeStatusTag(doc, node));
     const canReparent = !node.locked && node.parentId !== null && !isImagesFolder && !isImage;
     const canReorder = !node.locked && node.parentId !== null && !isImagesFolder && !isImage;
     const hasChildren = isContainerNode(node) && node.childIds.length > 0;
@@ -279,7 +287,8 @@ export function canReparentKind(
       kind === 'sketch' ||
       kind === 'plane' ||
       kind === 'axis' ||
-      kind === 'point') &&
+      kind === 'point' ||
+      kind === 'scan') &&
     (parentKind === 'component' || parentKind === 'folder')
   );
 }

@@ -3,6 +3,8 @@ import type { CamProjectData } from './camTypes';
 import type { NodeId } from './ids';
 import type { SketchLayer } from './layers';
 import type { MachineExportSettings } from './machineTypes';
+import type { BodyStyle } from './materialTypes';
+import type { ScanNode } from './scanTypes';
 
 /**
  * Schema 3 adds `ImageNode`; Schema 4 adds `LinearPatternFeature`; Schema 5 adds `camera`/`free`
@@ -14,34 +16,15 @@ import type { MachineExportSettings } from './machineTypes';
  * Schema 8 (2026-12-08) adds `ProjectDocument.cam` (CAM stock/WCS setup, tools, operations);
  * Schema 9 adds `ProjectDocument.bodyStyles`;
  * Schema 10 adds `BridgeFeature`;
- * Schema 11 adds additive CAM v1 multi-setup, materials, holders, 9 WCS, and 2.5D operation types.
+ * Schema 11 adds additive CAM v1 multi-setup, materials, holders, 9 WCS, and 2.5D operation types;
+ * Schema 12 adds `ScanNode` for 3D point-cloud and reconstructed mesh scans.
  */
-export const CURRENT_SCHEMA_VERSION = 11;
-
-export const MATERIAL_PRESET_IDS = [
-  'steel',
-  'aluminum',
-  'brass',
-  'copper',
-  'abs-white',
-  'pla-teal',
-  'pla-red',
-  'matte-black',
-  'oak',
-  'clear-acrylic',
-] as const;
-
-export type MaterialPresetId = (typeof MATERIAL_PRESET_IDS)[number];
-
-export type BodyStyle = {
-  readonly colorHex: string;
-  readonly preset?: MaterialPresetId | undefined;
-  readonly roughness: number;
-  readonly metalness: number;
-};
+export const CURRENT_SCHEMA_VERSION = 12;
 
 export * from './bridgeTypes';
 export * from './camTypes';
+export * from './materialTypes';
+export * from './scanTypes';
 
 export type Vec2Mm = {
   readonly x: number;
@@ -585,7 +568,8 @@ export type DocumentNode =
   | PointNode
   | BodyNode
   | SketchNode
-  | ImageNode;
+  | ImageNode
+  | ScanNode;
 
 export type ContainerNode = AssemblyNode | ComponentNode | FolderNode;
 

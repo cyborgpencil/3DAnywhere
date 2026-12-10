@@ -45,6 +45,14 @@ export {
 export { type WorldPlanePreview } from './scene/planePreview';
 export { createRetainedImages, type WorldImageQuad } from './scene/retainedImages';
 export {
+  createRetainedPoints,
+  type RetainedPoints,
+  type RetainedPointsStats,
+  type WorldScanCloud,
+  type WorldScanMesh,
+  type WorldScanSectionSlice,
+} from './scene/retainedPoints';
+export {
   addToolPreviewSolids,
   TOOL_PREVIEW_EDGE_OPACITY,
   TOOL_PREVIEW_EDGE_RENDER_ORDER,

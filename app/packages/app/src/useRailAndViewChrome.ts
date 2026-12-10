@@ -15,6 +15,7 @@ import type {
   WorldLineSeg,
   WorldPlanePreview,
   WorldPointMark,
+  WorldScanCloud,
   WorldSolidMesh,
 } from '@3da/render';
 import {
@@ -67,7 +68,7 @@ export type RailAndViewChromeDeps = {
   };
   readonly openMenu: OpenMenuKind;
   readonly setOpenMenu: (fn: OpenMenuKind | ((c: OpenMenuKind) => OpenMenuKind)) => void;
-  readonly uiMode?: 'sketch' | 'part' | 'cam' | undefined;
+  readonly uiMode?: 'sketch' | 'part' | 'cam' | 'scan' | undefined;
   readonly railCallbacks: {
     readonly onCreateSketchOnPlane: (plane: SketchBasePlaneChoice) => void;
   };
@@ -106,6 +107,7 @@ export type RailAndViewChromeDeps = {
   readonly outlinerSelectedNodeId?: NodeId | null | undefined;
   readonly activeFeatureSketchIds?: readonly NodeId[] | undefined;
   readonly camOverlay?: CamOverlaySpec | null | undefined;
+  readonly scanClouds?: readonly WorldScanCloud[] | undefined;
   readonly showGrid?: boolean | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
@@ -190,6 +192,7 @@ function useSketchChromeForRail(
     outlinerSelectedNodeId: deps.outlinerSelectedNodeId,
     activeFeatureSketchIds: deps.activeFeatureSketchIds,
     camOverlay: deps.camOverlay,
+    scanClouds: deps.scanClouds,
     onButtonHint: deps.onButtonHint,
   });
 }

@@ -1,3 +1,4 @@
+import { SCAN_MAX_COUNT, assertValidScanNode } from './scanHelpers';
 import type {
   ImageMime,
   ImageNode,
@@ -145,9 +146,10 @@ export function assertValidImageNode(node: ImageNode): void {
   }
 }
 
-/** Validates document node map structure and all persisted ImageNodes. */
+/** Validates document node map structure and all persisted ImageNodes and ScanNodes. */
 export function validateDocumentNodes(doc: ProjectDocument): void {
   let imageCount = 0;
+  let scanCount = 0;
   for (const [key, node] of Object.entries(doc.nodes)) {
     if (FORBIDDEN_KEYS.has(key)) {
       throw new Error('Document nodes contain an invalid key.');
@@ -162,6 +164,12 @@ export function validateDocumentNodes(doc: ProjectDocument): void {
         throw new Error(`Project exceeds the ${String(IMAGE_MAX_COUNT)}-image limit.`);
       }
       assertValidImageNode(node);
+    } else if (node.kind === 'scan') {
+      scanCount += 1;
+      if (scanCount > SCAN_MAX_COUNT) {
+        throw new Error(`Project exceeds the ${String(SCAN_MAX_COUNT)}-scan limit.`);
+      }
+      assertValidScanNode(node);
     }
   }
 }

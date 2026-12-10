@@ -43,6 +43,12 @@ import {
 import { runSketchTools04OffsetScenario } from './scenarios/sketchTools.ts';
 import { runSvgMode01Scenario, runSvgMode04TraceScenario } from './scenarios/svgMode.ts';
 import {
+  runScan01OverviewScenario,
+  runScan02CropCleanScenario,
+  runScan03DecimateReconstructScenario,
+  runScan04SliceToSketchScenario,
+} from './scenarios/scanMode.ts';
+import {
   runMoveGizmo01DragAxisSnapScenario,
   runMoveGizmo02PlaneNumericScenario,
   runSpb06MoveWidgetScenario,
@@ -376,6 +382,35 @@ export const FRAME_SCENARIOS: readonly FrameScenarioEntry[] = [
     htmlRelPath: 'svg-mode/mockups/svg-mode-04-trace.html',
     is3d: false,
     run: runSvgMode04TraceScenario,
+  },
+  {
+    id: 'scan-01-overview-import',
+    aliases: ['scan-01', 'scan-mode/mockups/scan-01-overview-import.html'],
+    htmlRelPath: 'scan-mode/mockups/scan-01-overview-import.html',
+    is3d: true,
+    smoke: true,
+    run: runScan01OverviewScenario,
+  },
+  {
+    id: 'scan-02-crop-clean',
+    aliases: ['scan-02', 'scan-mode/mockups/scan-02-crop-clean.html'],
+    htmlRelPath: 'scan-mode/mockups/scan-02-crop-clean.html',
+    is3d: true,
+    run: runScan02CropCleanScenario,
+  },
+  {
+    id: 'scan-03-decimate-reconstruct',
+    aliases: ['scan-03', 'scan-mode/mockups/scan-03-decimate-reconstruct.html'],
+    htmlRelPath: 'scan-mode/mockups/scan-03-decimate-reconstruct.html',
+    is3d: true,
+    run: runScan03DecimateReconstructScenario,
+  },
+  {
+    id: 'scan-04-section-slice',
+    aliases: ['scan-04', 'scan-mode/mockups/scan-04-section-slice.html'],
+    htmlRelPath: 'scan-mode/mockups/scan-04-section-slice.html',
+    is3d: true,
+    run: runScan04SliceToSketchScenario,
   },
 ];
 

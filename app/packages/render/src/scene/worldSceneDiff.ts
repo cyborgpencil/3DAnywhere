@@ -5,6 +5,7 @@ import type { DisplayScene } from './displayScene';
 import type { WorldPlanePreview } from './planePreview';
 import type { SelectMode } from './selectionMarksData';
 import type { WorldImageQuad } from './retainedImages';
+import type { WorldScanCloud } from './retainedPoints';
 import type { ToolPreviewSpec } from './toolPreviewSolids';
 import type { ModelSelectionRef, WorldSolidMesh } from './worldSolids';
 
@@ -43,6 +44,7 @@ export type WorldSceneInput = {
   }[];
   readonly solids?: readonly WorldSolidMesh[] | undefined;
   readonly images?: readonly WorldImageQuad[] | undefined;
+  readonly scanClouds?: readonly WorldScanCloud[] | undefined;
   readonly toolPreview?: ToolPreviewSpec | null | undefined;
   readonly previewPlanes?: readonly WorldPlanePreview[] | undefined;
   readonly camOverlay?: CamOverlaySpec | null | undefined;
@@ -63,7 +65,8 @@ export type WorldSceneInput = {
 };
 
 /** Scene layers, each rebuilt only when its own inputs change. */
-export type WorldSceneLayer = 'grid' | 'images' | 'sketch' | 'solids' | 'marks' | 'overlay';
+export type WorldSceneLayer =
+  'grid' | 'images' | 'points' | 'sketch' | 'solids' | 'marks' | 'overlay';
 
 export type WorldScenePlan = {
   /** Layers whose objects must be rebuilt. */
@@ -79,6 +82,11 @@ export type WorldScenePlan = {
 const EMPTY_SOLIDS: readonly WorldSolidMesh[] = [];
 const EMPTY_REFS: readonly ModelSelectionRef[] = [];
 const EMPTY_IMAGES: readonly WorldImageQuad[] = [];
+const EMPTY_SCANS: readonly WorldScanCloud[] = [];
+
+function scanEq(a: WorldScanCloud, b: WorldScanCloud): boolean {
+  return a === b || (a.id === b.id && a.revision === b.revision && a.visible === b.visible);
+}
 
 function imageEq(a: WorldImageQuad, b: WorldImageQuad): boolean {
   return (
@@ -290,7 +298,7 @@ export function planWorldSceneUpdate(
       Boolean(next.displayScene?.isDirty()));
   if (!prev) {
     return {
-      rebuild: ['grid', 'images', 'sketch', 'solids', 'marks', 'overlay'],
+      rebuild: ['grid', 'images', 'points', 'sketch', 'solids', 'marks', 'overlay'],
       cameraChanged: true,
       viewportChanged: true,
       redraw: true,
@@ -304,6 +312,9 @@ export function planWorldSceneUpdate(
   if (!gridEq(prev, next)) rebuild.push('grid');
   if (!listEq(prev.images ?? EMPTY_IMAGES, next.images ?? EMPTY_IMAGES, imageEq)) {
     rebuild.push('images');
+  }
+  if (!listEq(prev.scanClouds ?? EMPTY_SCANS, next.scanClouds ?? EMPTY_SCANS, scanEq)) {
+    rebuild.push('points');
   }
   if (!sketchEq(prev, next)) rebuild.push('sketch');
   const solidsChanged = !solidsEq(prev, next);

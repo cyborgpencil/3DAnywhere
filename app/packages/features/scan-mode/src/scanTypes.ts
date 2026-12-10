@@ -1,0 +1,240 @@
+import type {
+  BasePlaneName,
+  ScanBoundsMm,
+  ScanCropBoxMm,
+  ScanSourceFormat,
+  ScanUnit,
+  Vec2Mm,
+  Vec3,
+} from '@3da/core';
+
+export type ScanMeshData = {
+  readonly positions: Float32Array;
+  readonly indices: Uint32Array;
+  readonly normals?: Float32Array | undefined;
+};
+
+export type ScanPointCloudData = {
+  readonly positions: Float32Array;
+  readonly normals?: Float32Array | undefined;
+  readonly colors?: Uint8Array | undefined;
+  readonly boundsMm: ScanBoundsMm;
+  readonly pointCount: number;
+  readonly displayedPositions: Float32Array;
+  readonly displayedColors?: Uint8Array | undefined;
+  readonly mesh?: ScanMeshData | undefined;
+};
+
+export type ScanParseResult = {
+  readonly format: ScanSourceFormat;
+  readonly sourceUnits: ScanUnit;
+  readonly cloud: ScanPointCloudData;
+};
+
+export type ScanCropResult = {
+  readonly cloud: ScanPointCloudData;
+  readonly trimmedPositions: Float32Array;
+  readonly trimmedCount: number;
+};
+
+export type ScanOutlierResult = {
+  readonly cloud: ScanPointCloudData;
+  readonly removedPositions: Float32Array;
+  readonly removedCount: number;
+};
+
+export type ScanReconstructOptions = {
+  readonly method: 'sdf' | 'decimate';
+  readonly targetFaces: number;
+  readonly depth: number;
+};
+
+export type ScanSliceOptions = {
+  readonly plane: BasePlaneName;
+  readonly offsetMm: number;
+  readonly flip: boolean;
+  readonly simplifyTolMm?: number | undefined;
+};
+
+export type ScanSliceResult = {
+  readonly plane: BasePlaneName;
+  readonly offsetMm: number;
+  readonly flip: boolean;
+  readonly loops2D: readonly (readonly Vec2Mm[])[];
+  readonly loops3D: readonly (readonly Vec3[])[];
+};
+
+export type ScanWorkerJobInput =
+  | {
+      readonly op: 'parse';
+      readonly fileName: string;
+      readonly bytes: Uint8Array;
+      readonly units: ScanUnit;
+    }
+  | {
+      readonly op: 'crop';
+      readonly positions: Float32Array;
+      readonly normals?: Float32Array | undefined;
+      readonly colors?: Uint8Array | undefined;
+      readonly cropBoxMm: ScanCropBoxMm;
+    }
+  | {
+      readonly op: 'clean';
+      readonly positions: Float32Array;
+      readonly normals?: Float32Array | undefined;
+      readonly colors?: Uint8Array | undefined;
+      readonly boundsMm: ScanBoundsMm;
+      readonly sigma: number;
+    }
+  | {
+      readonly op: 'decimate';
+      readonly positions: Float32Array;
+      readonly normals?: Float32Array | undefined;
+      readonly colors?: Uint8Array | undefined;
+      readonly mesh?: ScanMeshData | undefined;
+      readonly targetCount: number;
+    }
+  | {
+      readonly op: 'remesh';
+      readonly positions: Float32Array;
+      readonly normals?: Float32Array | undefined;
+      readonly colors?: Uint8Array | undefined;
+      readonly mesh: ScanMeshData;
+      readonly targetEdgeMm: number;
+      readonly iterations: number;
+    }
+  | {
+      readonly op: 'reconstruct';
+      readonly positions: Float32Array;
+      readonly normals?: Float32Array | undefined;
+      readonly colors?: Uint8Array | undefined;
+      readonly boundsMm: ScanBoundsMm;
+      readonly options: ScanReconstructOptions;
+    };
+
+export type ScanWorkerJobOutput =
+  | { readonly op: 'parse'; readonly result: ScanParseResult }
+  | { readonly op: 'crop'; readonly result: ScanCropResult }
+  | { readonly op: 'clean'; readonly result: ScanOutlierResult }
+  | { readonly op: 'decimate'; readonly cloud: ScanPointCloudData }
+  | { readonly op: 'remesh'; readonly cloud: ScanPointCloudData }
+  | { readonly op: 'reconstruct'; readonly cloud: ScanPointCloudData };
+
+export interface ScanComputeEngine {
+  readonly run: (
+    input: ScanWorkerJobInput,
+    hooks?: {
+      readonly onProgress?: ((done: number, total: number, message: string) => void) | undefined;
+      readonly checkCancelled?: (() => void) | undefined;
+    },
+  ) => ScanWorkerJobOutput;
+}
+
+const MAGIC_HEADER = 0x33445343; // '3DSC'
+const BINARY_VERSION = 1;
+
+/** Encodes a ScanPointCloudData payload into a compact binary buffer for `.3da` `scans/<id>.bin`. */
+export function encodeScanBinary(cloud: ScanPointCloudData): Uint8Array {
+  const ptCount = cloud.pointCount;
+  const hasNormals = Boolean(cloud.normals && cloud.normals.length === ptCount * 3);
+  const hasColors = Boolean(cloud.colors && cloud.colors.length === ptCount * 3);
+  const meshVertCount = cloud.mesh ? cloud.mesh.positions.length / 3 : 0;
+  const meshIdxCount = cloud.mesh ? cloud.mesh.indices.length : 0;
+  const totalBytes =
+    24 +
+    ptCount * 12 +
+    (hasNormals ? ptCount * 12 : 0) +
+    (hasColors ? ptCount * 3 : 0) +
+    meshVertCount * 12 +
+    meshIdxCount * 4;
+  const buf = new ArrayBuffer(totalBytes);
+  const view = new DataView(buf);
+  let off = 0;
+  view.setUint32(off, MAGIC_HEADER, true);
+  off += 4;
+  view.setUint32(off, BINARY_VERSION, true);
+  off += 4;
+  view.setUint32(off, ptCount, true);
+  off += 4;
+  view.setUint32(off, (hasNormals ? 1 : 0) | (hasColors ? 2 : 0), true);
+  off += 4;
+  view.setUint32(off, meshVertCount, true);
+  off += 4;
+  view.setUint32(off, meshIdxCount, true);
+  off += 4;
+
+  const out = new Uint8Array(buf);
+  out.set(new Uint8Array(cloud.positions.buffer, cloud.positions.byteOffset, ptCount * 12), off);
+  off += ptCount * 12;
+  if (hasNormals && cloud.normals) {
+    out.set(new Uint8Array(cloud.normals.buffer, cloud.normals.byteOffset, ptCount * 12), off);
+    off += ptCount * 12;
+  }
+  if (hasColors && cloud.colors) {
+    out.set(cloud.colors.subarray(0, ptCount * 3), off);
+    off += ptCount * 3;
+  }
+  if (cloud.mesh && meshVertCount > 0 && meshIdxCount > 0) {
+    const posBytes = meshVertCount * 12;
+    out.set(
+      new Uint8Array(cloud.mesh.positions.buffer, cloud.mesh.positions.byteOffset, posBytes),
+      off,
+    );
+    off += posBytes;
+    const idxBytes = meshIdxCount * 4;
+    out.set(
+      new Uint8Array(cloud.mesh.indices.buffer, cloud.mesh.indices.byteOffset, idxBytes),
+      off,
+    );
+  }
+  return out;
+}
+
+function readFloat32Copy(bytes: Uint8Array, offset: number, count: number): Float32Array {
+  const sliced = bytes.slice(offset, offset + count * 4);
+  return new Float32Array(sliced.buffer);
+}
+
+function readUint32Copy(bytes: Uint8Array, offset: number, count: number): Uint32Array {
+  const sliced = bytes.slice(offset, offset + count * 4);
+  return new Uint32Array(sliced.buffer);
+}
+
+/** Decodes a binary `scans/<id>.bin` payload back into raw arrays. */
+export function decodeScanBinary(bytes: Uint8Array): {
+  readonly positions: Float32Array;
+  readonly normals?: Float32Array | undefined;
+  readonly colors?: Uint8Array | undefined;
+  readonly mesh?: ScanMeshData | undefined;
+} {
+  if (bytes.byteLength < 24) throw new Error('Corrupt scan binary payload.');
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (view.getUint32(0, true) !== MAGIC_HEADER || view.getUint32(4, true) !== BINARY_VERSION) {
+    throw new Error('Unsupported scan binary payload header.');
+  }
+  const ptCount = view.getUint32(8, true);
+  const flags = view.getUint32(12, true);
+  const meshVertCount = view.getUint32(16, true);
+  const meshIdxCount = view.getUint32(20, true);
+  let off = 24;
+  const positions = readFloat32Copy(bytes, off, ptCount * 3);
+  off += ptCount * 12;
+  let normals: Float32Array | undefined;
+  if ((flags & 1) !== 0) {
+    normals = readFloat32Copy(bytes, off, ptCount * 3);
+    off += ptCount * 12;
+  }
+  let colors: Uint8Array | undefined;
+  if ((flags & 2) !== 0) {
+    colors = bytes.slice(off, off + ptCount * 3);
+    off += ptCount * 3;
+  }
+  let mesh: ScanMeshData | undefined;
+  if (meshVertCount > 0 && meshIdxCount > 0) {
+    const meshPos = readFloat32Copy(bytes, off, meshVertCount * 3);
+    off += meshVertCount * 12;
+    const meshIdx = readUint32Copy(bytes, off, meshIdxCount);
+    mesh = { positions: meshPos, indices: meshIdx };
+  }
+  return { positions, normals, colors, mesh };
+}

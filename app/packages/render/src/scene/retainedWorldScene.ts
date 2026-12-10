@@ -19,6 +19,7 @@ import { disposeObject } from './disposeObject';
 import { addCamOverlay } from './camToolpathLayer';
 import { addPreviewPlanes } from './planePreview';
 import { createRetainedImages } from './retainedImages';
+import { createRetainedPoints } from './retainedPoints';
 import { createRetainedSolids } from './retainedSolids';
 import { buildSelectionMarks, resizeSelectionMarks } from './selectionMarks';
 import { addToolPreviewSolids } from './toolPreviewSolids';
@@ -50,6 +51,7 @@ function ghostLook(
 const LAYERS: readonly WorldSceneLayer[] = [
   'grid',
   'images',
+  'points',
   'sketch',
   'solids',
   'marks',
@@ -72,6 +74,7 @@ export type RetainedLayer = {
 export type WorldLayerBuilders = {
   readonly grid: LayerBuild;
   readonly images: (group: Object3D) => RetainedLayer;
+  readonly points?: ((group: Object3D) => RetainedLayer) | undefined;
   readonly sketch: LayerBuild;
   readonly overlay: LayerBuild;
   /** Vertex dots and edge / face highlight marks (small, rebuilt on hover or selection). */
@@ -203,6 +206,15 @@ export const DEFAULT_WORLD_LAYER_BUILDERS: WorldLayerBuilders = {
       dispose: images.dispose,
     };
   },
+  points: (group) => {
+    const points = createRetainedPoints(group);
+    return {
+      update: (input) => {
+        points.update(input.scanClouds ?? []);
+      },
+      dispose: points.dispose,
+    };
+  },
   sketch: buildSketch,
   solids: (group) => {
     const solids = createRetainedSolids(group);
@@ -246,6 +258,13 @@ const NOOP_DISPLAY_STATS: DisplaySceneApplyStats = {
   visibilityChanged: 0,
 };
 
+function clearLayerGroup(group: Group): void {
+  for (const child of [...group.children]) {
+    group.remove(child);
+    disposeObject(child);
+  }
+}
+
 /**
  * Keeps the world scene between frames: one group per layer, in draw order, each rebuilt
  * only when its inputs change (`worldSceneDiff.ts`). Camera-only changes rebuild nothing
@@ -266,13 +285,9 @@ export function createRetainedWorldScene(
   const solidsLayer = solidsGroup ? builders.solids(solidsGroup) : null;
   const imagesGroup = groups.get('images');
   const imagesLayer = imagesGroup ? builders.images(imagesGroup) : null;
+  const pointsGroup = groups.get('points');
+  const pointsLayer = pointsGroup && builders.points ? builders.points(pointsGroup) : null;
   let last: WorldSceneInput | null = null;
-  const clear = (group: Group): void => {
-    for (const child of [...group.children]) {
-      group.remove(child);
-      disposeObject(child);
-    }
-  };
   const applyDisplay = (displayScene: DisplayScene): DisplaySceneApplyStats => {
     if (!isFeatureEnabled('displaySceneCursor')) return NOOP_DISPLAY_STATS;
     const stats = solidsLayer?.applyDisplayScene?.(displayScene) ?? NOOP_DISPLAY_STATS;
@@ -287,13 +302,17 @@ export function createRetainedWorldScene(
           imagesLayer?.update(input);
           continue;
         }
+        if (layer === 'points') {
+          pointsLayer?.update(input);
+          continue;
+        }
         if (layer === 'solids') {
           solidsLayer?.update(input);
           continue;
         }
         const group = groups.get(layer);
         if (!group) continue;
-        clear(group);
+        clearLayerGroup(group);
         builders[layer](group, input);
       }
       if (isFeatureEnabled('displaySceneCursor') && input.displayScene) {
@@ -316,9 +335,10 @@ export function createRetainedWorldScene(
     applyDisplayScene: applyDisplay,
     dispose: () => {
       imagesLayer?.dispose();
+      pointsLayer?.dispose();
       solidsLayer?.dispose();
       for (const group of groups.values()) {
-        clear(group);
+        clearLayerGroup(group);
         scene.remove(group);
       }
       last = null;
