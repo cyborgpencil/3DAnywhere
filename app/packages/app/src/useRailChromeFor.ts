@@ -1,4 +1,5 @@
 import { isFeatureEnabled, type NodeId } from '@3da/core';
+import type { MotionDisplayProps } from './motion/useMotionDisplay';
 import type { CamOverlaySpec, WorldPlanePreview, WorldScanCloud } from '@3da/render';
 import type { OpenMenuKind } from '@3da/ui';
 import { collectVisibleConstructionVisuals } from './construct/constructHelpers';
@@ -54,6 +55,7 @@ export function useRailChromeFor(
     readonly uiMode: 'sketch' | 'part' | 'cam' | 'scan';
     readonly camOverlay?: CamOverlaySpec | null | undefined;
     readonly scanClouds?: readonly WorldScanCloud[] | undefined;
+    readonly motionDisplay?: MotionDisplayProps | undefined;
     readonly sketchOnFace: ReturnType<typeof useSketchOnFace>;
     readonly movePreview: MoveSession['preview'];
     readonly sketchMoveGizmo?: MoveSession['sketchGizmo'] | undefined;
@@ -97,6 +99,7 @@ export function useRailChromeFor(
     activeFeatureSketchIds,
     camOverlay: deps.camOverlay,
     scanClouds: deps.scanClouds,
+    motionDisplay: deps.motionDisplay,
     onButtonHint: ui.setButtonHint,
   });
 }

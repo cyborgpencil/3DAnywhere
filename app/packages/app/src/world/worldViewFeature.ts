@@ -8,6 +8,7 @@ export {
   computeGizmoScreenLayout,
   computeGizmoWorldLength,
   computeSelectionPivot,
+  createDisplayScene,
   isRotationHandle,
   lassoSelectWorldSolids,
   paintSelectWorldSolids,

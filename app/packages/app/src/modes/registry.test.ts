@@ -27,6 +27,7 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
       { id: 'svg', label: 'SVG', shortcut: 'Alt+4', digit: 'Digit4' },
       { id: 'scan', label: 'Scan', shortcut: 'Alt+5', digit: 'Digit5' },
       { id: 'cam', label: 'CAM', shortcut: 'Alt+6', digit: 'Digit6' },
+      { id: 'motion', label: 'Motion', shortcut: 'Alt+7', digit: 'Digit7' },
     ]);
     expect(options.every((o) => o.disabledReason === undefined)).toBe(true);
     expect(getModeManifest('part')?.ownObjectTypes).toEqual(['body']);
@@ -68,7 +69,7 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
     };
     const loadMesh = vi.fn(() => Promise.resolve(meshMod));
     const custom: readonly RegisteredModeEntry[] = [
-      ...MODE_REGISTRY,
+      ...MODE_REGISTRY.filter((entry) => entry.manifest.id !== 'motion'),
       { manifest: meshMod.manifest, loadModule: loadMesh },
       {
         manifest: {

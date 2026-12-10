@@ -9,6 +9,8 @@ import {
   wrapMachineExportWithSvgMode,
   type SvgModeSession,
 } from './svgMode/useSvgModeSession';
+import { withMotionModeScreenProps } from './motion/withMotionModeScreenProps';
+import type { MotionModeSession } from './motion/useMotionModeSession';
 import { withScanModeScreenProps, type ScanModeSession } from './scanMode/useScanModeSession';
 import { useDeviceUiSettings } from './deviceUiSettings';
 import { composeModelScreenProps } from './model/composeModelScreen';
@@ -152,7 +154,18 @@ type BaseScreenPropsDeps = {
   readonly materials: MaterialsSession;
   readonly svgMode: SvgModeSession;
   readonly scanMode: ScanModeSession;
+  readonly motionMode: MotionModeSession;
 };
+
+/** The mode-dependent view inputs: which mode draws, the CAM overlay, scan clouds and the motion display. */
+function modeChromeDeps(deps: BaseScreenPropsDeps, uiMode: 'sketch' | 'part') {
+  return {
+    uiMode: deps.cam.active ? ('cam' as const) : deps.scanMode.active ? ('scan' as const) : uiMode,
+    camOverlay: deps.cam.overlay,
+    scanClouds: deps.scanMode.worldClouds,
+    motionDisplay: deps.motionMode.motionDisplay,
+  };
+}
 
 function useBaseScreenProps(deps: BaseScreenPropsDeps) {
   const { runtime, rt, activeTool, ui, ws } = deps;
@@ -189,9 +202,7 @@ function useBaseScreenProps(deps: BaseScreenPropsDeps) {
       ui,
       modelUi,
       outliner,
-      uiMode: deps.cam.active ? 'cam' : deps.scanMode.active ? 'scan' : uiMode,
-      camOverlay: deps.cam.overlay,
-      scanClouds: deps.scanMode.worldClouds,
+      ...modeChromeDeps(deps, uiMode),
       sketchOnFace: deps.sketchOnFace,
       movePreview: move.preview,
       splitPreviewPlanes: ws.split.previewPlanes,
@@ -297,27 +308,30 @@ function useControllerScreenProps(
     arraySession,
     ws.uiMode,
   );
-  return withScanModeScreenProps(
-    withSvgModeScreenProps(
-      withMaterialsScreenProps(
-        withCamScreenProps(
-          {
-            ...baseScreen,
-            rightSlider: resolveRightSliderForController({
-              deviceUi: deps.deviceUi,
-              ui,
-              activeTool: deps.activeTool,
-              modelUi: ws.modelUi,
-              split: ws.split,
-            }),
-          },
-          deps.cam,
+  return withMotionModeScreenProps(
+    withScanModeScreenProps(
+      withSvgModeScreenProps(
+        withMaterialsScreenProps(
+          withCamScreenProps(
+            {
+              ...baseScreen,
+              rightSlider: resolveRightSliderForController({
+                deviceUi: deps.deviceUi,
+                ui,
+                activeTool: deps.activeTool,
+                modelUi: ws.modelUi,
+                split: ws.split,
+              }),
+            },
+            deps.cam,
+          ),
+          deps.materials,
         ),
-        deps.materials,
+        deps.svgMode,
       ),
-      deps.svgMode,
+      deps.scanMode,
     ),
-    deps.scanMode,
+    deps.motionMode,
   );
 }
 
@@ -472,14 +486,8 @@ export function useSketchAppController(
       refs.svgExtrudeRef.current();
     },
   });
-  const { sketchOnFace, cam, materials, svgMode, scanMode, modeHandlers } = useWiredControllerModes(
-    runtime,
-    rt,
-    ws,
-    ui,
-    refs,
-    showToast,
-  );
+  const { sketchOnFace, cam, materials, svgMode, scanMode, motionMode, modeHandlers } =
+    useWiredControllerModes(runtime, rt, ws, ui, refs, showToast);
   const deviceUi = useDeviceUiSettings(runtime);
   useWorkspacePersistence(runtime, rt, ws, ui, showToast);
   return useControllerScreenProps({
@@ -498,5 +506,6 @@ export function useSketchAppController(
     materials,
     svgMode,
     scanMode,
+    motionMode,
   });
 }

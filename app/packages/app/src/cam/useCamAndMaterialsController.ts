@@ -1,6 +1,7 @@
 import type { ProjectDocument } from '@3da/core';
 import { useCamSession } from './useCamSession';
 import { useMaterialsSession } from '../materials/useMaterialsSession';
+import { useMotionModeSession } from '../motion/useMotionModeSession';
 import { useScanModeSession } from '../scanMode/useScanModeSession';
 import { useSvgModeSession } from '../svgMode/useSvgModeSession';
 import type { AppRuntime } from '../runtime';
@@ -50,6 +51,12 @@ export function useCamAndMaterialsController(deps: {
       ws.modelUi.setAppMode('sketch');
     },
   });
+  const motionMode = useMotionModeSession({
+    runtime,
+    doc,
+    solids: ws.modelUi.solids,
+    showToast,
+  });
   const modeHandlers = useControllerModeHandlers({
     runtime,
     ...ws,
@@ -69,8 +76,12 @@ export function useCamAndMaterialsController(deps: {
         activatePartMode(runtime);
         ws.modelUi.setAppMode('model');
         void scanMode.enter();
+      } else if (id === 'motion') {
+        activatePartMode(runtime);
+        ws.modelUi.setAppMode('model');
+        void motionMode.enter();
       }
     },
   });
-  return { cam, materials, svgMode, scanMode, modeHandlers };
+  return { cam, materials, svgMode, scanMode, motionMode, modeHandlers };
 }

@@ -1,4 +1,5 @@
 import { useMemo, useRef, type ReactElement, type ReactNode } from 'react';
+import type { MotionDisplayProps } from './motion/useMotionDisplay';
 import {
   isOppositeBasePlane,
   type CameraState,
@@ -251,6 +252,7 @@ export type SketchViewChromeDeps = {
   readonly activeFeatureSketchIds?: readonly NodeId[] | undefined;
   readonly camOverlay?: CamOverlaySpec | null | undefined;
   readonly scanClouds?: readonly WorldScanCloud[] | undefined;
+  readonly motionDisplay?: MotionDisplayProps | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
 
@@ -412,6 +414,9 @@ function renderWorldUnderlay(
         solids={deps.changePlaneOpen || deps.newSketchOpen ? deps.solids : scene.solids}
         images={scene.worldImages}
         scanClouds={deps.scanClouds}
+        displayScene={deps.motionDisplay?.displayScene}
+        timeCursor={deps.motionDisplay?.timeCursor}
+        onTimeCursorTick={deps.motionDisplay?.onTimeCursorTick}
         toolPreview={deps.toolPreview}
         camOverlay={deps.camOverlay}
         previewPlanes={mergedPreviewPlanes.length > 0 ? mergedPreviewPlanes : undefined}

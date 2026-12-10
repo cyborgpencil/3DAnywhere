@@ -1,4 +1,5 @@
 import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import type { MotionDisplayProps } from './motion/useMotionDisplay';
 import {
   formatLength,
   type CameraState,
@@ -108,6 +109,7 @@ export type RailAndViewChromeDeps = {
   readonly activeFeatureSketchIds?: readonly NodeId[] | undefined;
   readonly camOverlay?: CamOverlaySpec | null | undefined;
   readonly scanClouds?: readonly WorldScanCloud[] | undefined;
+  readonly motionDisplay?: MotionDisplayProps | undefined;
   readonly showGrid?: boolean | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
@@ -193,6 +195,7 @@ function useSketchChromeForRail(
     activeFeatureSketchIds: deps.activeFeatureSketchIds,
     camOverlay: deps.camOverlay,
     scanClouds: deps.scanClouds,
+    motionDisplay: deps.motionDisplay,
     onButtonHint: deps.onButtonHint,
   });
 }

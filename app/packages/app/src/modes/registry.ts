@@ -10,6 +10,7 @@ import {
 import type { KeyBinding } from '@3da/input';
 import { CAM_MODE_MANIFEST, loadCamModeModule } from './camMode';
 import { MATERIALS_MODE_MANIFEST, loadMaterialsModeModule } from './materialsMode';
+import { MOTION_MODE_MANIFEST, loadMotionModeModule } from './motionMode';
 import { PART_MODE_MANIFEST, loadPartModeModule } from './partMode';
 import { SCAN_MODE_MANIFEST, loadScanModeModule } from './scanMode';
 import { SKETCH_MODE_MANIFEST, loadSketchModeModule } from './sketchMode';
@@ -31,6 +32,7 @@ export const MODE_REGISTRY: readonly RegisteredModeEntry[] = [
   { manifest: SVG_MODE_MANIFEST, loadModule: loadSvgModeModule },
   { manifest: SCAN_MODE_MANIFEST, loadModule: loadScanModeModule },
   { manifest: CAM_MODE_MANIFEST, loadModule: loadCamModeModule },
+  { manifest: MOTION_MODE_MANIFEST, loadModule: loadMotionModeModule },
 ];
 
 const moduleCache = new Map<ModeId, Promise<ModeModule>>();
@@ -46,7 +48,8 @@ export function enabledModeManifests(
         manifest.enabled &&
         (manifest.id !== 'materials' || isFeatureEnabled('materialsMode')) &&
         (manifest.id !== 'svg' || isFeatureEnabled('svgMode')) &&
-        (manifest.id !== 'scan' || isFeatureEnabled('scanMode')),
+        (manifest.id !== 'scan' || isFeatureEnabled('scanMode')) &&
+        (manifest.id !== 'motion' || isFeatureEnabled('motionMode')),
     )
     .sort((a, b) => a.order - b.order);
 }

@@ -25,6 +25,7 @@ import {
   runSvgWider02Scenario,
   runSvgWider03Scenario,
 } from './scenarios/menusAndSvg.ts';
+import { runMotion05ModeDesktopScenario } from './scenarios/motionMode.ts';
 import { runOffset03Scenario, runOffset04Scenario } from './scenarios/offset.ts';
 import {
   runProj03ListDesktopScenario,
@@ -429,6 +430,14 @@ export const FRAME_SCENARIOS: readonly FrameScenarioEntry[] = [
     htmlRelPath: 'scan-mode/mockups/scan-04-section-slice.html',
     is3d: true,
     run: runScan04SliceToSketchScenario,
+  },
+  {
+    id: 'motion-05-mode-desktop',
+    aliases: ['motion-05', 'motion/mockups/motion-05-mode-desktop.html'],
+    htmlRelPath: 'motion/mockups/motion-05-mode-desktop.html',
+    is3d: true,
+    smoke: true,
+    run: runMotion05ModeDesktopScenario,
   },
 ];
 
