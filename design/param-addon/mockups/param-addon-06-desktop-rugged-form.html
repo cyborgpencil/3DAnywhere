@@ -31,7 +31,7 @@
         position: absolute;
         inset: 0;
         background: radial-gradient(
-          ellipse at 58% 48%,
+          ellipse at 60% 48%,
           #252a30 0%,
           #1b1e21 72%
         );
@@ -64,7 +64,7 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        font-size: 10.5px;
+        font-size: 11px;
         color: var(--dim);
       }
       .btn.on {
@@ -86,13 +86,13 @@
       }
       .pill {
         position: absolute;
-        top: 12px;
+        top: 10px;
         left: 50%;
         transform: translateX(-50%);
         font-size: 12px;
         background: #262a2ef0;
         border: 1px solid var(--line);
-        padding: 6px 14px;
+        padding: 5px 14px;
         border-radius: 12px;
       }
       .pill b {
@@ -101,19 +101,19 @@
       .dialog {
         position: absolute;
         left: 84px;
-        top: 54px;
-        width: 316px;
+        top: 26px;
+        width: 372px;
         background: var(--panel);
         border: 1px solid var(--line);
         border-radius: 16px;
-        padding: 12px 14px;
+        padding: 10px 13px;
         box-shadow: 0 12px 32px #000b;
       }
       .dhead {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        margin-bottom: 8px;
+        margin-bottom: 6px;
       }
       .dhead h3 {
         font-size: 14px;
@@ -121,8 +121,8 @@
       }
       .presets {
         display: flex;
-        gap: 5px;
-        margin-bottom: 8px;
+        gap: 4px;
+        margin-bottom: 7px;
       }
       .pchip {
         flex: 1;
@@ -135,6 +135,8 @@
         align-items: center;
         justify-content: center;
         color: var(--dim);
+        white-space: nowrap;
+        padding: 0 4px;
       }
       .pchip.sel {
         border-color: var(--tq);
@@ -142,20 +144,30 @@
         background: #2ec4c61a;
         font-weight: 700;
       }
+      .sec {
+        grid-column: 1 / -1;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--tq);
+        padding-top: 2px;
+      }
       .grid {
         display: grid;
         grid-template-columns: 1fr 1fr;
-        gap: 6px;
+        gap: 5px;
       }
       .fld {
         background: var(--bg);
         border: 1px solid var(--line);
         border-radius: 8px;
-        padding: 5px 8px;
+        padding: 4px 8px;
         display: flex;
         justify-content: space-between;
         align-items: center;
-        font-size: 11.5px;
+        font-size: 11px;
+        min-height: 28px;
       }
       .fld span {
         color: var(--dim);
@@ -163,29 +175,60 @@
       .fld b {
         color: var(--txt);
       }
+      .fld.dis {
+        opacity: 0.48;
+      }
+      .fld.sel b::after {
+        content: " ▾";
+        color: var(--dim);
+      }
+      .chk {
+        width: 14px;
+        height: 14px;
+        border-radius: 4px;
+        border: 1.5px solid var(--tq);
+        background: #2ec4c622;
+        display: inline-block;
+      }
+      .chk.on {
+        background: var(--tq);
+        position: relative;
+      }
       .sum {
-        margin-top: 8px;
+        margin-top: 7px;
         background: #2ec4c614;
         border: 1px solid #2ec4c644;
         border-radius: 9px;
-        padding: 7px 9px;
+        padding: 6px 8px;
         font-size: 11px;
-        line-height: 1.4;
+        line-height: 1.35;
         color: var(--txt);
+      }
+      .hw {
+        margin-top: 5px;
+        background: #ff8a3d14;
+        border: 1px solid #ff8a3d55;
+        border-radius: 9px;
+        padding: 6px 8px;
+        font-size: 11px;
+        line-height: 1.35;
+      }
+      .hw b {
+        color: var(--or);
       }
       .dbtns {
         display: flex;
         gap: 8px;
-        margin-top: 10px;
+        margin-top: 8px;
       }
       .dbtns div {
         flex: 1;
-        height: 36px;
+        height: 34px;
         border-radius: 10px;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 12.5px;
+        font-size: 12px;
         font-weight: 700;
       }
       .ok {
@@ -219,44 +262,137 @@
         border-radius: 8px;
         border-bottom: 2px solid var(--tq);
       }
-    
-      .grid .fld.sel b::after { content: ' ▾'; color: var(--dim); }
-      .chk { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid var(--tq); background: #2ec4c633; display: inline-block; }
-      .chk.on { background: var(--tq); }
-      .dialog { width: 340px; }
-      .grid { grid-template-columns: 1fr 1fr; }
-      .hw { margin-top: 8px; background: #ff8a3d14; border: 1px solid #ff8a3d55; border-radius: 9px; padding: 7px 9px; font-size: 11px; line-height: 1.45; }
-      .hw b { color: var(--or); }    </style>
+    </style>
   </head>
   <body>
     <div class="canvas">
       <svg style="position: absolute; inset: 0" width="1280" height="720">
         <g opacity=".32" stroke="#45505c" stroke-width="1">
-          <path d="M360 590L1120 340M420 660L1180 410M480 730L1240 480" />
-          <path d="M520 300L1120 530M620 250L1220 480" />
+          <path d="M460 590L1160 340M520 660L1220 410M580 730L1280 480" />
+          <path d="M560 300L1160 530M660 250L1260 480" />
         </g>
-        <!-- Top shell lifted -->
-        <polygon points="560,196 800,128 930,176 690,244" fill="#9da4ab" stroke="#1e2328" stroke-width="1.4" />
-        <polygon points="560,196 690,244 690,290 560,242" fill="#7c848c" stroke="#1e2328" stroke-width="1.4" />
-        <polygon points="690,244 930,176 930,222 690,290" fill="#697078" stroke="#1e2328" stroke-width="1.4" />
-        <rect x="590" y="236" width="9" height="22" fill="#8c949c" stroke="#1e2328" transform="skewY(20)" />
-        <!-- Bottom shell -->
-        <polygon points="560,346 800,278 930,326 690,394" fill="#9da4ab" stroke="#1e2328" stroke-width="1.4" />
-        <polygon points="578,346 796,284 910,327 690,389" fill="#5e656d" stroke="#1e2328" stroke-width="1.2" />
-        <polygon points="560,346 690,394 690,484 560,436" fill="#7c848c" stroke="#1e2328" stroke-width="1.4" />
-        <polygon points="690,394 930,326 930,416 690,484" fill="#697078" stroke="#1e2328" stroke-width="1.4" />
-        <!-- Latch arms and pins -->
-        <polygon points="590,404 612,413 612,452 590,443" fill="#aab1b8" stroke="#1e2328" stroke-width="1.2" />
-        <polygon points="640,416 662,425 662,464 640,455" fill="#aab1b8" stroke="#1e2328" stroke-width="1.2" />
-        <circle cx="586" cy="414" r="4.5" fill="#c8ced4" stroke="#1e2328" />
-        <circle cx="586" cy="440" r="4.5" fill="#c8ced4" stroke="#1e2328" />
-        <circle cx="636" cy="426" r="4.5" fill="#c8ced4" stroke="#1e2328" />
-        <circle cx="636" cy="452" r="4.5" fill="#c8ced4" stroke="#1e2328" />
+        <!-- Top shell lifted with top edge chamfer & rounded corners -->
+        <path
+          d="M620,174 L848,108 Q865,104 880,110 L998,154 Q1010,160 996,166 L768,232 Q752,236 738,230 L620,186 Q608,180 620,174 Z"
+          fill="#a8b0b8"
+          stroke="#1e2328"
+          stroke-width="1.4"
+        />
+        <path
+          d="M610,192 L746,244 Q756,248 770,244 L1008,174 L1008,224 L768,294 Q754,298 742,294 L610,244 Z"
+          fill="#7c848c"
+          stroke="#1e2328"
+          stroke-width="1.4"
+        />
+        <path
+          d="M746,244 L1008,174 L1008,224 L768,294 Z"
+          fill="#697078"
+          stroke="#1e2328"
+          stroke-width="1.4"
+        />
+        <!-- Lid reinforced corner bumper & gusset -->
+        <path
+          d="M736,238 L774,228 L774,296 L736,294 Z"
+          fill="#8b949e"
+          stroke="#2ec4c6"
+          stroke-width="1.2"
+        />
+        <polygon
+          points="782,240 792,237 792,262"
+          fill="#9aa2aa"
+          stroke="#1e2328"
+          stroke-width="1.1"
+        />
+        <!-- Bottom shell with bottom edge chamfer & rounded cavity -->
+        <path
+          d="M610,336 L848,266 Q865,262 880,268 L1006,316 L758,390 Q744,394 732,390 Z"
+          fill="#9da4ab"
+          stroke="#1e2328"
+          stroke-width="1.4"
+        />
+        <path
+          d="M632,338 L846,275 L984,326 L756,382 Z"
+          fill="#5e656d"
+          stroke="#1e2328"
+          stroke-width="1.2"
+        />
+        <path
+          d="M610,336 L746,388 L746,478 L620,432 L610,418 Z"
+          fill="#7c848c"
+          stroke="#1e2328"
+          stroke-width="1.4"
+        />
+        <path
+          d="M746,388 L1006,316 L1006,404 L992,418 L758,486 L746,478 Z"
+          fill="#697078"
+          stroke="#1e2328"
+          stroke-width="1.4"
+        />
+        <!-- Bottom reinforced corner bumpers + corner gusset ribs -->
+        <path
+          d="M736,384 L772,374 L772,482 L736,478 Z"
+          fill="#8b949e"
+          stroke="#2ec4c6"
+          stroke-width="1.2"
+        />
+        <path
+          d="M606,334 L626,342 L626,430 L606,420 Z"
+          fill="#8b949e"
+          stroke="#2ec4c6"
+          stroke-width="1.2"
+        />
+        <polygon
+          points="782,472 794,469 782,438"
+          fill="#aab1b8"
+          stroke="#1e2328"
+          stroke-width="1.1"
+        />
+        <polygon
+          points="722,470 710,465 722,436"
+          fill="#aab1b8"
+          stroke="#1e2328"
+          stroke-width="1.1"
+        />
+        <polygon
+          points="966,422 954,425 966,392"
+          fill="#aab1b8"
+          stroke="#1e2328"
+          stroke-width="1.1"
+        />
+        <!-- Latch arms and DIN 912 screws -->
+        <polygon
+          points="654,404 676,413 676,452 654,443"
+          fill="#aab1b8"
+          stroke="#1e2328"
+          stroke-width="1.2"
+        />
+        <polygon
+          points="818,384 840,377 840,416 818,423"
+          fill="#aab1b8"
+          stroke="#1e2328"
+          stroke-width="1.2"
+        />
+        <circle cx="650" cy="414" r="4.5" fill="#c8ced4" stroke="#1e2328" />
+        <circle cx="650" cy="440" r="4.5" fill="#c8ced4" stroke="#1e2328" />
+        <circle cx="814" cy="392" r="4.5" fill="#c8ced4" stroke="#1e2328" />
+        <circle cx="814" cy="418" r="4.5" fill="#c8ced4" stroke="#1e2328" />
         <!-- Hinge screw -->
-        <rect x="750" y="262" width="120" height="5" rx="2" fill="#c8ced4" stroke="#1e2328" transform="rotate(-16 750 262)" />
-        <circle cx="746" cy="264" r="5" fill="#d8dde2" stroke="#1e2328" />
+        <rect
+          x="802"
+          y="252"
+          width="120"
+          height="5"
+          rx="2"
+          fill="#c8ced4"
+          stroke="#1e2328"
+          transform="rotate(-16 802 252)"
+        />
+        <circle cx="798" cy="254" r="5" fill="#d8dde2" stroke="#1e2328" />
       </svg>
-      <div class="pill">Rugged Storage Box · <b>9 bodies ready</b></div>
+      <div class="pill">
+        Rugged Storage Box · <b>9 bodies ready</b> · Rounded + Reinforced +
+        Gussets
+      </div>
       <div class="rail l">
         <div class="mdd">Part</div>
         <div class="btn">Extrude</div>
@@ -268,36 +404,51 @@
         <div class="btn">Move</div>
         <div class="btn">Measure</div>
       </div>
-      <div class="dialog" style="top: 40px; width: 360px">
+      <div class="dialog">
         <div class="dhead">
           <h3>Rugged Storage Box</h3>
           <span style="font-size: 11px; color: var(--tq)">← Library</span>
         </div>
         <div class="presets">
-          <div class="pchip">Small 1 latch</div>
-          <div class="pchip sel">200x150x100</div>
-          <div class="pchip">With handle</div>
+          <div class="pchip">Small 1</div>
+          <div class="pchip sel">200x150</div>
+          <div class="pchip">Chamfer+Gusset</div>
+          <div class="pchip">Handle</div>
         </div>
         <div class="grid">
-          <div class="fld"><span>Inner width</span><b>200 mm</b></div>
-          <div class="fld"><span>Inner length</span><b>150 mm</b></div>
-          <div class="fld"><span>Bottom H</span><b>60 mm</b></div>
-          <div class="fld"><span>Top H</span><b>40 mm</b></div>
-          <div class="fld"><span>Wall</span><b>3 mm</b></div>
-          <div class="fld"><span>Corner r</span><b>8 mm</b></div>
+          <div class="sec">Box</div>
+          <div class="fld"><span>Inner width</span><b>200</b></div>
+          <div class="fld"><span>Inner length</span><b>150</b></div>
+          <div class="fld"><span>Bottom H</span><b>60</b></div>
+          <div class="fld"><span>Top H</span><b>40</b></div>
+          <div class="fld"><span>Wall</span><b>3</b></div>
+          <div class="sec">Corners &amp; Gussets</div>
+          <div class="fld sel"><span>Corner style</span><b>Rounded</b></div>
+          <div class="fld"><span>Corner r</span><b>8</b></div>
+          <div class="fld dis"><span>Corner chamfer</span><b>8</b></div>
+          <div class="fld"><span>Edge chamfer</span><b>2</b></div>
+          <div class="fld">
+            <span>Reinforced corners</span><span class="chk on"></span>
+          </div>
+          <div class="fld">
+            <span>Corner gussets</span><span class="chk on"></span>
+          </div>
+          <div class="fld"><span>Gusset thick</span><b>3</b></div>
+          <div class="fld"><span>Gusset height</span><b>14</b></div>
+          <div class="sec">Hardware</div>
           <div class="fld sel"><span>Latches</span><b>2 latches</b></div>
-          <div class="fld sel"><span>Style</span><b>Draw latch</b></div>
+          <div class="fld sel"><span>Latch style</span><b>Draw</b></div>
           <div class="fld"><span>Handle</span><span class="chk"></span></div>
-          <div class="fld"><span>Screw Ø</span><b>3 mm</b></div>
-          <div class="fld"><span>Screw length</span><b>40 mm</b></div>
-          <div class="fld"><span>Handle screw</span><b>55 mm</b></div>
+          <div class="fld"><span>Screw Ø</span><b>3</b></div>
+          <div class="fld"><span>Screw len</span><b>40</b></div>
+          <div class="fld dis"><span>Handle screw</span><b>55</b></div>
         </div>
         <div class="sum">
-          Box: 206 x 156 x 100 mm outer, corner radius 8 mm
+          Box: 206 x 156 x 100 mm outer · Rounded r=8 mm (inner 5 mm) · Edge
+          chamfer 2 mm · Reinforced corners + 16 gussets
         </div>
         <div class="hw">
-          <b>Hardware</b> (DIN 912, each its own body): 5 x M3x40<br />
-          9 bodies: 2 shells, 2 latch arms, 5 screws
+          <b>Hardware</b> (DIN 912, each its own body): 5 x M3x40 · 9 bodies
         </div>
         <div class="dbtns">
           <div class="no">Save definition</div>

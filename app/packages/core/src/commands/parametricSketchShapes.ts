@@ -26,6 +26,33 @@ export type ParametricRoundedRectBuildSpec = {
   readonly r: number;
 };
 
+export type ParametricChamferedRectBuildSpec = {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  /** Corner chamfer size along X and Y (clamped to half the shorter side). */
+  readonly c: number;
+};
+
+export type ParametricContourPoint = {
+  readonly x: number;
+  readonly y: number;
+};
+
+export type ParametricContourSegment =
+  | { readonly kind: 'line'; readonly to: ParametricContourPoint }
+  | {
+      readonly kind: 'arc';
+      readonly to: ParametricContourPoint;
+      readonly mid: ParametricContourPoint;
+    };
+
+export type ParametricContourBuildSpec = {
+  readonly start: ParametricContourPoint;
+  readonly segments: readonly ParametricContourSegment[];
+};
+
 type Entities = Record<NodeId, SketchEntity>;
 
 function addPoint(entities: Entities, id: string, xMm: number, yMm: number, layerId: NodeId): void {
@@ -140,5 +167,75 @@ export function addRoundedRectToSketch(
       construction: false,
       layerId,
     };
+  }
+}
+
+/** An octagon-like rectangle with four 45-degree chamfered corners. */
+export function addChamferedRectToSketch(
+  entities: Entities,
+  seed: string,
+  rect: ParametricChamferedRectBuildSpec,
+  layerId: NodeId,
+): void {
+  const c = Math.max(0, Math.min(rect.c, rect.w / 2 - 0.01, rect.h / 2 - 0.01));
+  const { x, y, w, h } = rect;
+  const pts: readonly [number, number][] = [
+    [x + c, y],
+    [x + w - c, y],
+    [x + w, y + c],
+    [x + w, y + h - c],
+    [x + w - c, y + h],
+    [x + c, y + h],
+    [x, y + h - c],
+    [x, y + c],
+  ];
+  const pIds = pts.map(([px, py], i) => {
+    const pid = `${seed}-p${String(i)}`;
+    addPoint(entities, pid, px, py, layerId);
+    return pid;
+  });
+  for (let i = 0; i < pIds.length; i += 1) {
+    const a = pIds[i];
+    const b = pIds[(i + 1) % pIds.length];
+    if (a && b) addLine(entities, `${seed}-l${String(i)}`, a, b, layerId);
+  }
+}
+
+/** A closed arbitrary loop made of straight lines and three-point arcs. */
+export function addContourToSketch(
+  entities: Entities,
+  seed: string,
+  contour: ParametricContourBuildSpec,
+  layerId: NodeId,
+): void {
+  if (contour.segments.length < 2) return;
+  const startId = `${seed}-p0`;
+  addPoint(entities, startId, contour.start.x, contour.start.y, layerId);
+  let curId = startId;
+  contour.segments.forEach((seg, idx) => {
+    const isLast = idx === contour.segments.length - 1;
+    const closesToStart =
+      isLast && Math.hypot(seg.to.x - contour.start.x, seg.to.y - contour.start.y) < 1e-4;
+    const endId = closesToStart ? startId : `${seed}-p${String(idx + 1)}`;
+    if (!closesToStart) addPoint(entities, endId, seg.to.x, seg.to.y, layerId);
+    if (seg.kind === 'arc') {
+      const midId = `${seed}-m${String(idx)}`;
+      addPoint(entities, midId, seg.mid.x, seg.mid.y, layerId);
+      entities[`${seed}-s${String(idx)}`] = {
+        id: `${seed}-s${String(idx)}`,
+        kind: 'arc',
+        startPointId: curId,
+        endPointId: endId,
+        midPointId: midId,
+        construction: false,
+        layerId,
+      };
+    } else {
+      addLine(entities, `${seed}-s${String(idx)}`, curId, endId, layerId);
+    }
+    curId = endId;
+  });
+  if (curId !== startId) {
+    addLine(entities, `${seed}-sclose`, curId, startId, layerId);
   }
 }

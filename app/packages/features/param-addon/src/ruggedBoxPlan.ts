@@ -1,6 +1,12 @@
 import type { NodeId } from '@3da/core';
 import type { ParametricPlanResult } from './buildParametricPlan';
-import { RuggedPlanBuilder, type PlanMeta, type Rect, type StepSpec } from './ruggedBoxBuilder';
+import { RuggedPlanBuilder, type PlanMeta, type Rect } from './ruggedBoxBuilder';
+import {
+  addBottomCornersAndGussets,
+  addLidCornersAndGussets,
+  innerCavityProfile,
+  outerShellProfile,
+} from './ruggedBoxCorners';
 import {
   readRuggedDims,
   validateRugged,
@@ -58,10 +64,6 @@ const xzRect = (x: number, zLow: number, w: number, h: number): Rect => ({
   h,
 });
 
-function shellProfile(rect: Rect, radius: number): Pick<StepSpec, 'rects' | 'roundedRects'> {
-  return radius > 0.5 ? { roundedRects: [{ ...rect, r: radius }] } : { rects: [rect] };
-}
-
 /** One-axis hole cut through the whole box width (x), sketched on the YZ base plane. */
 function holeCut(x: Ctx, body: string, name: string, circles: { x: number; y: number }[]): void {
   x.b.step({
@@ -77,27 +79,57 @@ function holeCut(x: Ctx, body: string, name: string, circles: { x: number; y: nu
 
 function bottomShell(x: Ctx): void {
   const { b, c } = x;
-  const outer = { x: 0, y: 0, w: c.Ow, h: c.Ol };
-  const inner = { x: c.t, y: c.t, w: c.Ow - 2 * c.t, h: c.Ol - 2 * c.t };
-  b.step({
-    body: 'bottom',
-    name: 'Bottom Shell',
-    op: 'new',
-    base: 'XY',
-    ...shellProfile(outer, c.r),
-    distance: c.hb,
-    direction: POS,
-  });
+  if (c.edgeChamfer >= 0.25) {
+    const zCe = b.plane('XY', c.edgeChamfer, 'Rugged bottom chamfer top');
+    b.loftStep({
+      body: 'bottom',
+      name: 'Bottom Edge Chamfer',
+      op: 'new',
+      ruled: true,
+      profileA: {
+        name: 'Bottom Chamfer Outer',
+        base: 'XY',
+        ...outerShellProfile(c, c.edgeChamfer),
+      },
+      profileB: {
+        name: 'Bottom Chamfer Top',
+        base: 'XY',
+        planeId: zCe,
+        ...outerShellProfile(c, 0),
+      },
+    });
+    b.step({
+      body: 'bottom',
+      name: 'Bottom Shell',
+      op: 'add',
+      base: 'XY',
+      planeId: zCe,
+      ...outerShellProfile(c, 0),
+      distance: c.hb - c.edgeChamfer,
+      direction: POS,
+    });
+  } else {
+    b.step({
+      body: 'bottom',
+      name: 'Bottom Shell',
+      op: 'new',
+      base: 'XY',
+      ...outerShellProfile(c, 0),
+      distance: c.hb,
+      direction: POS,
+    });
+  }
   b.step({
     body: 'bottom',
     name: 'Bottom Cavity',
     op: 'cut',
     base: 'XY',
     planeId: x.zHb(),
-    ...shellProfile(inner, Math.max(0, c.r - c.t)),
+    ...innerCavityProfile(c),
     distance: c.hb - c.t,
     direction: NEG,
   });
+  addBottomCornersAndGussets(x);
 }
 
 function bottomHinge(x: Ctx): void {
@@ -153,29 +185,60 @@ function bottomLatch(x: Ctx): void {
 
 function lidShell(x: Ctx): void {
   const { b, c } = x;
-  const outer = { x: 0, y: 0, w: c.Ow, h: c.Ol };
-  const inner = { x: c.t, y: c.t, w: c.Ow - 2 * c.t, h: c.Ol - 2 * c.t };
-  const radius = Math.max(0, c.r - c.t);
-  b.step({
-    body: 'lid',
-    name: 'Top Shell',
-    op: 'new',
-    base: 'XY',
-    planeId: x.zHb(),
-    ...shellProfile(outer, c.r),
-    distance: c.ht,
-    direction: POS,
-  });
+  if (c.edgeChamfer >= 0.25) {
+    const zChamferBase = b.plane('XY', c.hb + c.ht - c.edgeChamfer, 'Rugged top chamfer base');
+    const zChamferTop = b.plane('XY', c.hb + c.ht, 'Rugged lid top');
+    b.step({
+      body: 'lid',
+      name: 'Top Shell',
+      op: 'new',
+      base: 'XY',
+      planeId: x.zHb(),
+      ...outerShellProfile(c, 0),
+      distance: c.ht - c.edgeChamfer,
+      direction: POS,
+    });
+    b.loftStep({
+      body: 'lid',
+      name: 'Top Edge Chamfer',
+      op: 'add',
+      ruled: true,
+      profileA: {
+        name: 'Top Chamfer Base',
+        base: 'XY',
+        planeId: zChamferBase,
+        ...outerShellProfile(c, 0),
+      },
+      profileB: {
+        name: 'Top Chamfer Outer',
+        base: 'XY',
+        planeId: zChamferTop,
+        ...outerShellProfile(c, c.edgeChamfer),
+      },
+    });
+  } else {
+    b.step({
+      body: 'lid',
+      name: 'Top Shell',
+      op: 'new',
+      base: 'XY',
+      planeId: x.zHb(),
+      ...outerShellProfile(c, 0),
+      distance: c.ht,
+      direction: POS,
+    });
+  }
   b.step({
     body: 'lid',
     name: 'Top Cavity',
     op: 'cut',
     base: 'XY',
     planeId: x.zHb(),
-    ...shellProfile(inner, radius),
+    ...innerCavityProfile(c),
     distance: c.ht - c.t,
     direction: POS,
   });
+  addLidCornersAndGussets(x);
 }
 
 function lidHingeAndLatch(x: Ctx): void {
@@ -333,13 +396,27 @@ function hardware(x: Ctx): HardwareLine[] {
   return lines;
 }
 
+function summarizeCorners(c: RuggedBoxDims): string {
+  const styleText =
+    c.cornerStyle === 'chamfered'
+      ? `chamfer ${String(c.cornerChamfer)} mm`
+      : c.cornerStyle === 'square' || c.cornerSize < 0.25
+        ? 'square corners'
+        : `corner radius ${String(c.r)} mm (inner ${String(r3(Math.max(0, c.r - c.t)))} mm)`;
+  const extras: string[] = [];
+  if (c.edgeChamfer >= 0.25) extras.push(`edge chamfer ${String(c.edgeChamfer)} mm`);
+  if (c.reinforcedCorners) extras.push('reinforced corners');
+  if (c.gussets) extras.push(`${String(c.gussetThick)}x${String(c.gussetHeight)} mm gussets`);
+  return [styleText, ...extras].join(', ');
+}
+
 function summarize(c: RuggedBoxDims, lines: readonly HardwareLine[]): string[] {
   const counts = new Map<string, number>();
   for (const h of lines) counts.set(h.spec, (counts.get(h.spec) ?? 0) + 1);
   const hw = [...counts.entries()].map(([spec, n]) => `${String(n)} x ${spec}`).join(', ');
   const bodies = 2 + c.latches + (c.handle ? 1 : 0) + lines.length;
   return [
-    `Box: ${String(c.Ow)} x ${String(c.Ol)} x ${String(c.hb + c.ht)} mm outer, corner radius ${String(c.r)} mm`,
+    `Box: ${String(c.Ow)} x ${String(c.Ol)} x ${String(c.hb + c.ht)} mm outer, ${summarizeCorners(c)}`,
     `Hardware (DIN 912, each its own body): ${hw} = ${String(lines.length)} screws`,
     `${String(bodies)} bodies: 2 shells, ${String(c.latches)} latch arm${c.latches === 1 ? '' : 's'}${c.handle ? ', handle grip' : ''}, ${String(lines.length)} screws`,
   ];

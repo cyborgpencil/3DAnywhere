@@ -127,4 +127,110 @@ describe('parametric addon commands and flag', () => {
     expect(doc.parametricObjects ?? []).toHaveLength(0);
     expect(doc.nodes['pl-a']).toBeUndefined();
   });
+
+  it('creates chamferedRects, arc/line contours, and LoftFeature with 1-step undo/redo', () => {
+    const base = createDocument({ name: 'Corner Shapes' });
+    const store = createDocumentStore(base);
+    const plan: ApplyParametricObjectInput = {
+      instanceId: 'inst-corners',
+      definitionId: 'rugged-box',
+      name: 'Corner Box',
+      componentId: base.activeComponentId,
+      values: { cornerStyle: 'chamfered', edgeChamfer: 2 },
+      updatedAt: 2000,
+      planes: [{ id: 'pl-chamfer', name: 'Chamfer Top', offsetMm: 2 }],
+      sketches: [
+        {
+          id: 'sk-a',
+          name: 'Chamfer Base',
+          planeId: null,
+          rects: [],
+          chamferedRects: [{ x: 2, y: 2, w: 96, h: 76, c: 8 }],
+        },
+        {
+          id: 'sk-b',
+          name: 'Chamfer Top',
+          planeId: 'pl-chamfer',
+          rects: [],
+          chamferedRects: [{ x: 0, y: 0, w: 100, h: 80, c: 9.17 }],
+        },
+        {
+          id: 'sk-bumper',
+          name: 'Corner Bumper',
+          planeId: 'pl-chamfer',
+          rects: [],
+          contours: [
+            {
+              start: { x: -2, y: 10 },
+              segments: [
+                { kind: 'line', to: { x: -2, y: 4 } },
+                { kind: 'arc', to: { x: 4, y: -2 }, mid: { x: -0.24, y: -0.24 } },
+                { kind: 'line', to: { x: 10, y: -2 } },
+                { kind: 'line', to: { x: 10, y: 1.4 } },
+                { kind: 'line', to: { x: 1.4, y: 1.4 } },
+                { kind: 'line', to: { x: 1.4, y: 10 } },
+                { kind: 'line', to: { x: -2, y: 10 } },
+              ],
+            },
+          ],
+        },
+      ],
+      features: [
+        {
+          id: 'f-loft',
+          name: 'Bottom Chamfer Loft',
+          kind: 'loft',
+          op: 'new',
+          sketchId: 'sk-a',
+          profileSketchIds: ['sk-a', 'sk-b'],
+          ruled: true,
+          distanceMm: 0,
+        },
+        {
+          id: 'f-bumper',
+          name: 'Corner Bumper',
+          op: 'add',
+          sketchId: 'sk-bumper',
+          distanceMm: 20,
+          direction: 'positive',
+          targetFeatureId: 'f-loft',
+        },
+      ],
+    };
+
+    store.dispatch(applyParametricObjectCommand(plan));
+    let doc = store.getDocument();
+    const skA = doc.nodes['sk-a'];
+    const skBumper = doc.nodes['sk-bumper'];
+    expect(skA?.kind).toBe('sketch');
+    if (skA?.kind === 'sketch') {
+      const lines = Object.values(skA.entities).filter((e) => e.kind === 'line');
+      expect(lines).toHaveLength(8);
+    }
+    expect(skBumper?.kind).toBe('sketch');
+    if (skBumper?.kind === 'sketch') {
+      const arcs = Object.values(skBumper.entities).filter((e) => e.kind === 'arc');
+      const lines = Object.values(skBumper.entities).filter((e) => e.kind === 'line');
+      expect(arcs).toHaveLength(1);
+      expect(lines).toHaveLength(6);
+    }
+    const comp = doc.nodes[base.activeComponentId];
+    expect(comp?.kind).toBe('component');
+    if (comp?.kind === 'component') {
+      expect(comp.features[0]).toMatchObject({
+        kind: 'loft',
+        profileSketchIds: ['sk-a', 'sk-b'],
+        ruled: true,
+        operation: 'new-body',
+      });
+    }
+
+    store.undo();
+    doc = store.getDocument();
+    expect(doc.parametricObjects ?? []).toHaveLength(0);
+    expect(doc.nodes['sk-a']).toBeUndefined();
+    store.redo();
+    doc = store.getDocument();
+    expect(doc.parametricObjects).toHaveLength(1);
+  });
 });

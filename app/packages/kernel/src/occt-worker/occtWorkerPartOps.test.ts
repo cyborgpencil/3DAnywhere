@@ -44,6 +44,88 @@ function boxProfile(id: string, minX: number, maxX: number, z = 0): KernelProfil
   };
 }
 
+function roundedBoxProfile(
+  id: string,
+  inset: number,
+  size: number,
+  radius: number,
+  z: number,
+): KernelProfile2D {
+  const x = inset;
+  const y = inset;
+  const w = size - 2 * inset;
+  const r = Math.max(0.25, radius - inset);
+  const k = r * (1 - Math.SQRT1_2);
+  const start = { x: x + r, y };
+  return {
+    id,
+    closed: true,
+    areaMm2: w * w,
+    boundsMm: { minX: x, maxX: x + w, minY: y, maxY: y + w },
+    planeOriginMm: { x: 0, y: 0, z },
+    planeNormal: { x: 0, y: 0, z: 1 },
+    planeXAxis: { x: 1, y: 0, z: 0 },
+    loopsMm: [
+      {
+        pointsMm: [],
+        startMm: start,
+        segmentsMm: [
+          { kind: 'line', endMm: { x: x + w - r, y } },
+          { kind: 'arc', endMm: { x: x + w, y: y + r }, midMm: { x: x + w - k, y: y + k } },
+          { kind: 'line', endMm: { x: x + w, y: y + w - r } },
+          { kind: 'arc', endMm: { x: x + w - r, y: y + w }, midMm: { x: x + w - k, y: y + w - k } },
+          { kind: 'line', endMm: { x: x + r, y: y + w } },
+          { kind: 'arc', endMm: { x, y: y + w - r }, midMm: { x: x + k, y: y + w - k } },
+          { kind: 'line', endMm: { x, y: y + r } },
+          { kind: 'arc', endMm: start, midMm: { x: x + k, y: y + k } },
+        ],
+      },
+    ],
+  };
+}
+
+function chamferBoxProfile(
+  id: string,
+  inset: number,
+  size: number,
+  chamfer: number,
+  z: number,
+): KernelProfile2D {
+  const x = inset;
+  const y = inset;
+  const w = size - 2 * inset;
+  const c = Math.max(0.25, chamfer - inset * (2 - Math.SQRT2));
+  const pts = [
+    { x: x + c, y },
+    { x: x + w - c, y },
+    { x: x + w, y: y + c },
+    { x: x + w, y: y + w - c },
+    { x: x + w - c, y: y + w },
+    { x: x + c, y: y + w },
+    { x, y: y + w - c },
+    { x, y: y + c },
+  ];
+  return {
+    id,
+    closed: true,
+    areaMm2: w * w,
+    boundsMm: { minX: x, maxX: x + w, minY: y, maxY: y + w },
+    planeOriginMm: { x: 0, y: 0, z },
+    planeNormal: { x: 0, y: 0, z: 1 },
+    planeXAxis: { x: 1, y: 0, z: 0 },
+    loopsMm: [
+      {
+        pointsMm: pts,
+        startMm: pts[0],
+        segmentsMm: [...pts.slice(1), pts[0] ?? { x: x + c, y }].map((endMm) => ({
+          kind: 'line' as const,
+          endMm,
+        })),
+      },
+    ],
+  };
+}
+
 describe('OCCT worker Schema 7 Part ops (C28-C30, C32)', () => {
   it('runs real OCCT Shell, Draft, Loft, CircularPattern, MirrorBody, Sweep, and DirectEdit', async () => {
     const oc = await initOpenCascade();
@@ -200,6 +282,95 @@ describe('OCCT worker Schema 7 Part ops (C28-C30, C32)', () => {
         status: 'warning',
         message: 'Original face missing · Re-pick face',
       });
+    } finally {
+      disposeSolidSession(session);
+    }
+  });
+
+  it('lofts rounded and chamfered edge-bevel shells and joins extrusions cleanly in real OCCT', async () => {
+    const oc = await initOpenCascade();
+    setOC(oc);
+    const session = createSolidSession();
+    try {
+      const profiles = {
+        'r-bot': roundedBoxProfile('r-bot', 2, 60, 8, 0),
+        'r-top': roundedBoxProfile('r-top', 0, 60, 8, 2),
+        'r-cav': roundedBoxProfile('r-cav', 3, 60, 8, 20),
+        'c-bot': chamferBoxProfile('c-bot', 0, 60, 10, 0),
+        'c-mid': chamferBoxProfile('c-mid', 0, 60, 10, 18),
+        'c-top': chamferBoxProfile('c-top', 2, 60, 10, 20),
+      };
+      const resRounded = runRebuild(session, {
+        features: [
+          {
+            id: 'r-loft',
+            name: 'Bottom Chamfer',
+            suppressed: false,
+            kind: 'loft',
+            profileSketchIds: ['r-bot', 'r-top'],
+            ruled: true,
+            operation: 'new-body',
+          },
+          {
+            id: 'r-wall',
+            name: 'Wall',
+            suppressed: false,
+            kind: 'extrude',
+            sketchId: 'r-top',
+            profileId: null,
+            distanceMm: 18,
+            direction: 'positive',
+            operation: 'join',
+            targetBodyIds: ['r-loft'],
+          },
+          {
+            id: 'r-cut',
+            name: 'Cavity',
+            suppressed: false,
+            kind: 'cut',
+            sketchId: 'r-cav',
+            profileId: null,
+            distanceMm: 17,
+            direction: 'negative',
+            targetBodyIds: ['r-loft'],
+          },
+        ],
+        profiles,
+      });
+      expect(resRounded.status).toBe('ok');
+      expect(resRounded.shapes).toHaveLength(1);
+      expect(Math.round(resRounded.shapes[0]?.boundingBoxMm.max.z ?? 0)).toBe(20);
+      expect(resRounded.shapes[0]?.volumeMm3 ?? 0).toBeGreaterThan(15_000);
+
+      const resChamfer = runRebuild(session, {
+        features: [
+          {
+            id: 'c-wall',
+            name: 'Chamfer Wall',
+            suppressed: false,
+            kind: 'extrude',
+            sketchId: 'c-bot',
+            profileId: null,
+            distanceMm: 18,
+            direction: 'positive',
+            operation: 'new-body',
+          },
+          {
+            id: 'c-loft',
+            name: 'Top Chamfer',
+            suppressed: false,
+            kind: 'loft',
+            profileSketchIds: ['c-mid', 'c-top'],
+            ruled: true,
+            operation: 'join',
+            targetBodyIds: ['c-wall'],
+          },
+        ],
+        profiles,
+      });
+      expect(resChamfer.status).toBe('ok');
+      expect(resChamfer.shapes).toHaveLength(1);
+      expect(Math.round(resChamfer.shapes[0]?.boundingBoxMm.max.z ?? 0)).toBe(20);
     } finally {
       disposeSolidSession(session);
     }

@@ -6,6 +6,7 @@ import type {
   CutFeature,
   ExtrudeFeature,
   Feature,
+  LoftFeature,
   PlaneNode,
   ProjectDocument,
   SketchConstraint,
@@ -15,17 +16,25 @@ import type {
 import { createCommand } from './createCommand';
 import { castDraft, type Draft } from './immer';
 import {
+  addChamferedRectToSketch,
   addCircleToSketch,
+  addContourToSketch,
   addPolygonToSketch,
   addRoundedRectToSketch,
+  type ParametricChamferedRectBuildSpec,
   type ParametricCircleBuildSpec,
+  type ParametricContourBuildSpec,
   type ParametricPolygonBuildSpec,
   type ParametricRoundedRectBuildSpec,
 } from './parametricSketchShapes';
 import type { Command } from './types';
 
 export type {
+  ParametricChamferedRectBuildSpec,
   ParametricCircleBuildSpec,
+  ParametricContourBuildSpec,
+  ParametricContourPoint,
+  ParametricContourSegment,
   ParametricPolygonBuildSpec,
   ParametricRoundedRectBuildSpec,
 } from './parametricSketchShapes';
@@ -58,13 +67,18 @@ export type ParametricSketchBuildSpec = {
   readonly circles?: readonly ParametricCircleBuildSpec[] | undefined;
   readonly polygons?: readonly ParametricPolygonBuildSpec[] | undefined;
   readonly roundedRects?: readonly ParametricRoundedRectBuildSpec[] | undefined;
+  readonly chamferedRects?: readonly ParametricChamferedRectBuildSpec[] | undefined;
+  readonly contours?: readonly ParametricContourBuildSpec[] | undefined;
 };
 
 export type ParametricFeatureBuildSpec = {
   readonly id: NodeId;
   readonly name: string;
+  readonly kind?: 'extrude' | 'cut' | 'loft' | undefined;
   readonly op: 'new' | 'add' | 'cut';
   readonly sketchId: NodeId;
+  readonly profileSketchIds?: readonly NodeId[] | undefined;
+  readonly ruled?: boolean | undefined;
   readonly distanceMm: number;
   readonly negative?: boolean | undefined;
   /** Explicit direction; overrides `negative` (new, join and cut all honour it). */
@@ -223,6 +237,12 @@ function createSketchNode(
   (spec.roundedRects ?? []).forEach((rr, idx) => {
     addRoundedRectToSketch(entities, `${spec.id}-q${String(idx)}`, rr, layer.id);
   });
+  (spec.chamferedRects ?? []).forEach((cr, idx) => {
+    addChamferedRectToSketch(entities, `${spec.id}-ch${String(idx)}`, cr, layer.id);
+  });
+  (spec.contours ?? []).forEach((ct, idx) => {
+    addContourToSketch(entities, `${spec.id}-ct${String(idx)}`, ct, layer.id);
+  });
   return {
     id: spec.id,
     kind: 'sketch',
@@ -241,6 +261,19 @@ function createSketchNode(
 
 function createParamFeature(spec: ParametricFeatureBuildSpec): Feature {
   const targets = spec.targetFeatureId ? [spec.targetFeatureId] : [];
+  if (spec.kind === 'loft' || (spec.profileSketchIds && spec.profileSketchIds.length >= 2)) {
+    const feat: LoftFeature = {
+      id: spec.id,
+      name: spec.name,
+      suppressed: false,
+      kind: 'loft',
+      profileSketchIds: spec.profileSketchIds ?? [spec.sketchId],
+      ruled: spec.ruled ?? true,
+      operation: spec.op === 'add' ? 'join' : spec.op === 'cut' ? 'cut' : 'new-body',
+      ...(spec.op !== 'new' && targets.length > 0 ? { targetBodyIds: targets } : {}),
+    };
+    return feat;
+  }
   if (spec.op === 'cut') {
     const feat: CutFeature = {
       id: spec.id,

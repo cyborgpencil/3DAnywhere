@@ -2,68 +2,109 @@ import { useState, type ReactElement } from 'react';
 import type { ParamFieldSpec, ParametricObjectDefinition, ParametricValues } from '@3da/core';
 import type { ParametricPlanResult } from './buildParametricPlan';
 
+function isFieldDisabled(
+  field: ParamFieldSpec,
+  values: Readonly<Record<string, number | string | boolean>>,
+): boolean {
+  const rule = field.disabledWhen;
+  if (!rule) return false;
+  const dep = values[rule.key];
+  if (rule.equals !== undefined && dep === rule.equals) return true;
+  if (rule.notEquals !== undefined && dep !== rule.notEquals) return true;
+  return false;
+}
+
+function ParamAddonFieldControl(props: {
+  readonly field: ParamFieldSpec;
+  readonly val: number | string | boolean;
+  readonly disabled: boolean;
+  readonly title: string | undefined;
+  readonly onChangeField: (key: string, value: number | string | boolean) => void;
+}): ReactElement {
+  const { field, val, disabled, title, onChangeField } = props;
+  const cls = `paddon-field${disabled ? ' paddon-field--disabled' : ''}`;
+  if (field.kind === 'choice') {
+    return (
+      <label className={cls} title={title}>
+        <span>{field.label}</span>
+        <select
+          data-testid={`param-addon-field-${field.key}`}
+          disabled={disabled}
+          value={String(val)}
+          onChange={(e) => {
+            onChangeField(field.key, e.target.value);
+          }}
+        >
+          {(field.options ?? []).map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+  if (field.kind === 'boolean') {
+    return (
+      <label className={cls} title={title}>
+        <span>{field.label}</span>
+        <input
+          type="checkbox"
+          data-testid={`param-addon-field-${field.key}`}
+          disabled={disabled}
+          checked={val === true}
+          onChange={(e) => {
+            onChangeField(field.key, e.target.checked);
+          }}
+        />
+      </label>
+    );
+  }
+  return (
+    <label className={cls} title={title}>
+      <span>{field.label}</span>
+      <input
+        type="number"
+        step={field.step ?? (field.kind === 'integer' ? 1 : 0.2)}
+        min={field.min}
+        max={field.max}
+        data-testid={`param-addon-field-${field.key}`}
+        disabled={disabled}
+        value={String(val)}
+        onChange={(e) => {
+          const num = Number(e.target.value);
+          if (Number.isFinite(num)) {
+            onChangeField(field.key, field.kind === 'integer' ? Math.round(num) : num);
+          }
+        }}
+      />
+    </label>
+  );
+}
+
 function ParamAddonFieldsGrid(props: {
   readonly fields: readonly ParamFieldSpec[];
   readonly values: Readonly<Record<string, number | string | boolean>>;
   readonly onChangeField: (key: string, value: number | string | boolean) => void;
 }): ReactElement {
+  let prevSection: string | undefined;
   return (
     <div className="paddon-fields-grid">
       {props.fields.map((field) => {
-        const val = props.values[field.key] ?? field.defaultValue;
-        if (field.kind === 'choice') {
-          return (
-            <label key={field.key} className="paddon-field">
-              <span>{field.label}</span>
-              <select
-                data-testid={`param-addon-field-${field.key}`}
-                value={String(val)}
-                onChange={(e) => {
-                  props.onChangeField(field.key, e.target.value);
-                }}
-              >
-                {(field.options ?? []).map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          );
-        }
-        if (field.kind === 'boolean') {
-          return (
-            <label key={field.key} className="paddon-field">
-              <span>{field.label}</span>
-              <input
-                type="checkbox"
-                data-testid={`param-addon-field-${field.key}`}
-                checked={val === true}
-                onChange={(e) => {
-                  props.onChangeField(field.key, e.target.checked);
-                }}
-              />
-            </label>
-          );
-        }
+        const showSection = field.section !== undefined && field.section !== prevSection;
+        if (field.section !== undefined) prevSection = field.section;
+        const disabled = isFieldDisabled(field, props.values);
         return (
-          <label key={field.key} className="paddon-field">
-            <span>{field.label}</span>
-            <input
-              type="number"
-              step={field.step ?? (field.kind === 'integer' ? 1 : 0.2)}
-              min={field.min}
-              max={field.max}
-              data-testid={`param-addon-field-${field.key}`}
-              value={String(val)}
-              onChange={(e) => {
-                const num = Number(e.target.value);
-                if (Number.isFinite(num)) {
-                  props.onChangeField(field.key, field.kind === 'integer' ? Math.round(num) : num);
-                }
-              }}
+          <div key={field.key} className="paddon-field-wrap">
+            {showSection ? <div className="paddon-section-title">{field.section}</div> : null}
+            <ParamAddonFieldControl
+              field={field}
+              val={props.values[field.key] ?? field.defaultValue}
+              disabled={disabled}
+              title={disabled ? field.disabledWhen?.reason : field.helpText}
+              onChangeField={props.onChangeField}
             />
-          </label>
+          </div>
         );
       })}
     </div>

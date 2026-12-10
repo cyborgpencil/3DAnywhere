@@ -139,4 +139,56 @@ describe('ParamAddonPanel', () => {
     expect(plan.instanceId).toBe('inst-existing');
     expect(plan.values.L).toBe(160);
   });
+
+  it('renders Rugged Storage Box sections, disables inactive corner/gusset fields, and surfaces plain validation errors', () => {
+    renderPanel();
+    const rootEl = container;
+    if (!rootEl) throw new Error('missing container');
+
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-def-rugged-box').click();
+    });
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-configure').click();
+    });
+
+    expect(rootEl.textContent).toContain('Corners & Gussets');
+    const rInput = queryByTestId(rootEl, 'param-addon-field-r') as HTMLInputElement;
+    const ccInput = queryByTestId(rootEl, 'param-addon-field-cornerChamfer') as HTMLInputElement;
+    expect(rInput.disabled).toBe(false);
+    expect(ccInput.disabled).toBe(true);
+    expect(ccInput.parentElement?.getAttribute('title')).toContain('Chamfered');
+
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-preset-chamfered-rugged').click();
+    });
+    expect(rInput.disabled).toBe(true);
+    expect(ccInput.disabled).toBe(false);
+    expect(rInput.parentElement?.getAttribute('title')).toContain('Rounded');
+
+    const gussetToggle = queryByTestId(rootEl, 'param-addon-field-gussets') as HTMLInputElement;
+    const gussetThick = queryByTestId(rootEl, 'param-addon-field-gussetThick') as HTMLInputElement;
+    expect(gussetThick.disabled).toBe(false);
+    act(() => {
+      gussetToggle.click();
+    });
+    expect(gussetThick.disabled).toBe(true);
+
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-preset-classic-200x150').click();
+    });
+    const edgeChamfer = queryByTestId(rootEl, 'param-addon-field-edgeChamfer') as HTMLInputElement;
+    const valueDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    act(() => {
+      valueDesc?.set?.call(edgeChamfer, '8');
+      edgeChamfer.dispatchEvent(new Event('input', { bubbles: true }));
+      edgeChamfer.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(queryByTestId(rootEl, 'param-addon-validation-error').textContent).toContain(
+      'Top/bottom chamfer',
+    );
+    expect((queryByTestId(rootEl, 'param-addon-generate') as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
 });

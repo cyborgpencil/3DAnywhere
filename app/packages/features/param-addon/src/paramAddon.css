@@ -330,3 +330,27 @@
   outline: 2px solid var(--tq, #2ec4c6);
   outline-offset: 1px;
 }
+
+.paddon-field-wrap {
+  display: contents;
+}
+
+.paddon-section-title {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--tq, #2ec4c6);
+  padding-top: 3px;
+}
+
+.paddon-field--disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.paddon-field--disabled input,
+.paddon-field--disabled select {
+  cursor: not-allowed;
+}

@@ -26,11 +26,20 @@ describe('Rugged Storage Box with Hardware definition', () => {
     const res = plan({});
     expect(res.valid).toBe(true);
     const features = res.input?.features ?? [];
-    // bottom, lid, 2 latch arms, hinge screw, 2 x 2 latch screws
     expect(newBodies(features)).toHaveLength(9);
     expect(res.summaryLines.join(' ')).toContain('5 x M3x40');
     expect(res.summaryLines.join(' ')).toContain('9 bodies');
-    expect(res.input?.values).toMatchObject({ iw: 200, il: 150, latches: '2', handle: false });
+    expect(res.input?.values).toMatchObject({
+      iw: 200,
+      il: 150,
+      cornerStyle: 'rounded',
+      r: 8,
+      edgeChamfer: 2,
+      reinforcedCorners: true,
+      gussets: true,
+      latches: '2',
+      handle: false,
+    });
   });
 
   it('adds the M3x55 handle screw and grip when the handle is on', () => {
@@ -44,28 +53,26 @@ describe('Rugged Storage Box with Hardware definition', () => {
   it('has no latch parts and one screw when latches are None', () => {
     const res = plan({ latches: '0', iw: 90, il: 70 });
     expect(res.valid).toBe(true);
-    // bottom, lid, hinge screw
     expect(newBodies(res.input?.features ?? [])).toHaveLength(3);
   });
 
-  it('targets the right body for every join and cut (feature chain) with an explicit direction', () => {
+  it('targets the live body feature id for every join, loft-join and cut with explicit directions', () => {
     const features = plan({}).input?.features ?? [];
-    const seen = new Set<string>();
+    const liveBodies = new Set<string>();
     for (const f of features) {
-      if (f.op !== 'new') {
+      if (f.op === 'new') {
+        liveBodies.add(f.id);
+      } else {
         expect(f.targetFeatureId, f.name).toBeDefined();
-        expect(seen.has(f.targetFeatureId ?? ''), `${f.name} targets an earlier feature`).toBe(
-          true,
-        );
+        expect(liveBodies.has(f.targetFeatureId ?? ''), `${f.name} targets a live body`).toBe(true);
+        if (f.op === 'cut') {
+          liveBodies.delete(f.targetFeatureId ?? '');
+          liveBodies.add(f.id);
+        }
       }
-      expect(f.direction, f.name).toBeDefined();
-      seen.add(f.id);
+      if (f.kind !== 'loft') expect(f.direction, f.name).toBeDefined();
     }
-    // each target is used once: a body's chain never forks
-    const targets = features
-      .map((f) => f.targetFeatureId)
-      .filter((t): t is string => t !== undefined);
-    expect(new Set(targets).size).toBe(targets.length);
+    expect(liveBodies.size).toBe(9);
   });
 
   it('makes the hardware follow the screw parameters', () => {
@@ -73,7 +80,7 @@ describe('Rugged Storage Box with Hardware definition', () => {
     expect(short.valid).toBe(true);
     const shafts = (short.input?.features ?? []).filter((f) => f.name.endsWith('Shaft'));
     expect(shafts).toHaveLength(3);
-    for (const s of shafts) expect(s.distanceMm).toBe(33); // 30 mm shaft + 3 mm head
+    for (const s of shafts) expect(s.distanceMm).toBe(33);
     const dims = readRuggedDims({ screwLen: 30, screwD: 4 });
     expect(dims.hingeLen).toBe(34);
     expect(screwDims(4)).toMatchObject({ headD: 7, headH: 4, socketAF: 3, holeD: 4.4 });
@@ -92,39 +99,103 @@ describe('Rugged Storage Box with Hardware definition', () => {
     expect(wide.latchCenters[0]).toBeCloseTo(206 * 0.25, 3);
   });
 
-  it('rounds the shell corners with arc profiles and hex sockets with six-sided polygons', () => {
-    const res = plan({});
-    const sketches = res.input?.sketches ?? [];
-    expect(sketches.some((s) => (s.roundedRects?.length ?? 0) > 0)).toBe(true);
-    const sockets = sketches.filter((s) => s.name.endsWith('Socket Sketch'));
-    expect(sockets).toHaveLength(5);
-    for (const s of sockets) expect(s.polygons?.[0]?.sides).toBe(6);
-    const square = plan({ r: 0 }).input?.sketches ?? [];
-    expect(square.some((s) => (s.roundedRects?.length ?? 0) > 0)).toBe(false);
+  it('supports rounded, chamfered, and square corner styles with matching inner cavities', () => {
+    const rounded = plan({ cornerStyle: 'rounded', r: 10, t: 3, edgeChamfer: 0 });
+    const rCav = rounded.input?.sketches.find((s) => s.name === 'Bottom Cavity Sketch');
+    expect(rCav?.roundedRects?.[0]?.r).toBe(7);
+
+    const chamfered = plan({ cornerStyle: 'chamfered', cornerChamfer: 12, t: 3, edgeChamfer: 3 });
+    expect(chamfered.valid).toBe(true);
+    const cShell = chamfered.input?.sketches.find((s) => s.name === 'Bottom Shell Sketch');
+    const cCav = chamfered.input?.sketches.find((s) => s.name === 'Bottom Cavity Sketch');
+    expect(cShell?.chamferedRects?.[0]?.c).toBe(12);
+    expect(cCav?.chamferedRects?.[0]?.c).toBeCloseTo(12 - 3 * (2 - Math.SQRT2), 3);
+
+    const square = plan({ cornerStyle: 'square', edgeChamfer: 0 });
+    expect(square.valid).toBe(true);
+    expect(square.input?.sketches.some((s) => (s.roundedRects?.length ?? 0) > 0)).toBe(false);
+    expect(square.input?.sketches.some((s) => (s.chamferedRects?.length ?? 0) > 0)).toBe(false);
+
+    const zeroR = plan({ cornerStyle: 'rounded', r: 0, edgeChamfer: 0 }).input?.sketches ?? [];
+    expect(zeroR.some((s) => (s.roundedRects?.length ?? 0) > 0)).toBe(false);
   });
 
-  it('keeps generated planes at positive offsets on XY, YZ only', () => {
+  it('builds top/bottom edge chamfers as ruled lofts when edgeChamfer > 0 and omits them at 0', () => {
+    const withBevel = plan({ edgeChamfer: 2.5 });
+    const lofts = (withBevel.input?.features ?? []).filter((f) => f.kind === 'loft');
+    expect(lofts).toHaveLength(2);
+    expect(lofts[0]).toMatchObject({ name: 'Bottom Edge Chamfer', op: 'new', ruled: true });
+    expect(lofts[1]).toMatchObject({ name: 'Top Edge Chamfer', op: 'add', ruled: true });
+
+    const flat = plan({ edgeChamfer: 0 });
+    expect((flat.input?.features ?? []).filter((f) => f.kind === 'loft')).toHaveLength(0);
+  });
+
+  it('emits 4 reinforced corner contours and XZ/YZ corner gussets when enabled', () => {
+    const res = plan({
+      cornerStyle: 'chamfered',
+      cornerChamfer: 12,
+      reinforcedCorners: true,
+      gussets: true,
+      gussetThick: 3.5,
+      gussetHeight: 18,
+    });
+    expect(res.valid).toBe(true);
+    const botBumpers = res.input?.sketches.find(
+      (s) => s.name === 'Bottom Reinforced Corners Sketch',
+    );
+    const topBumpers = res.input?.sketches.find((s) => s.name === 'Top Reinforced Corners Sketch');
+    expect(botBumpers?.contours).toHaveLength(4);
+    expect(topBumpers?.contours).toHaveLength(4);
+
+    const gussetFeats = (res.input?.features ?? []).filter((f) => f.name.includes('Gussets'));
+    expect(gussetFeats).toHaveLength(8);
+    for (const gf of gussetFeats) expect(gf.distanceMm).toBe(3.5);
+
+    const bare = plan({ reinforcedCorners: false, gussets: false });
+    expect(
+      bare.input?.features.some((f) => f.name.includes('Reinforced') || f.name.includes('Gussets')),
+    ).toBe(false);
+  });
+
+  it('keeps generated planes at positive offsets on XY, XZ, YZ', () => {
     const planes = plan({}).input?.planes ?? [];
     expect(planes.length).toBeGreaterThan(5);
     for (const p of planes) {
       expect(p.offsetMm).toBeGreaterThan(0);
-      expect(['XY', 'YZ']).toContain(p.base);
+      expect(['XY', 'XZ', 'YZ']).toContain(p.base);
     }
   });
 
-  it('rejects boxes too narrow or too short for the chosen screws and latches', () => {
-    const narrow = plan({ iw: 40, il: 60 });
-    expect(narrow.valid).toBe(false);
-    expect(narrow.errors.join(' ')).toContain('too narrow');
-    const crowded = plan({ iw: 70, il: 60, latches: '2' });
-    expect(crowded.valid).toBe(false);
-    const flat = plan({ hb: 20, latches: '1' });
-    expect(flat.valid).toBe(false);
-    const bigRadius = plan({ r: 90 });
-    expect(bigRadius.valid).toBe(false);
+  it('rejects invalid box, screw, corner, edge chamfer, and gusset combinations', () => {
+    expect(plan({ iw: 40, il: 60 }).valid).toBe(false);
+    expect(plan({ iw: 70, il: 60, latches: '2' }).valid).toBe(false);
+    expect(plan({ hb: 20, latches: '1' }).valid).toBe(false);
+    expect(plan({ r: 90 }).valid).toBe(false);
+
+    const badChamfer = plan({ edgeChamfer: 6, t: 3 });
+    expect(badChamfer.valid).toBe(false);
+    expect(badChamfer.errors.join(' ')).toContain('Top/bottom chamfer');
+
+    const badGussetH = plan({ gussets: true, gussetHeight: 45, ht: 40, edgeChamfer: 2 });
+    expect(badGussetH.valid).toBe(false);
+    expect(badGussetH.errors.join(' ')).toContain('Gusset height');
+
+    const cornerHitsLatch = plan({
+      cornerStyle: 'chamfered',
+      cornerChamfer: 30,
+      iw: 200,
+      latches: '2',
+    });
+    expect(cornerHitsLatch.valid).toBe(false);
+    expect(cornerHitsLatch.errors.join(' ')).toContain('overlaps');
   });
 
-  it('is deterministic for fixed ids', () => {
+  it('keeps all presets valid and deterministic for fixed ids', () => {
+    for (const preset of RUGGED_BOX_DEFINITION.presets ?? []) {
+      const res = plan(preset.values);
+      expect(res.valid, preset.id).toBe(true);
+    }
     expect(plan({}).input?.features.map((f) => f.name)).toEqual(
       plan({}).input?.features.map((f) => f.name),
     );

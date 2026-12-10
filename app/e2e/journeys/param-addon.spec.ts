@@ -156,6 +156,33 @@ test.describe('Parametric Objects Addon journey', () => {
     expect(planes.length).toBeGreaterThan(5);
     expect(planes.every((n) => n.kind === 'plane' && !n.visible)).toBe(true);
 
+    // Edit: switch to Chamfered + gussets preset; all 9 bodies rebuild cleanly in OCCT
+    await page.getByTestId('rail-part-more').click();
+    await page.getByTestId('part-more-param-addon').click();
+    await page.getByTestId('param-addon-tab-project').click();
+    await page.locator('[data-testid^="param-addon-instance-edit-"]').first().click();
+    await page.getByTestId('param-addon-preset-chamfered-rugged').click();
+    await expect(page.getByTestId('param-addon-field-r')).toBeDisabled();
+    await expect(page.getByTestId('param-addon-field-cornerChamfer')).toBeEnabled();
+    await expect(page.getByTestId('param-addon-summary')).toContainText('chamfer 12 mm');
+    await page.screenshot({ path: testInfo.outputPath('param-addon-rugged-chamfered.png') });
+    await page.getByTestId('param-addon-generate').click();
+    await expect(page.getByTestId('param-addon-panel')).toHaveCount(0);
+    await expect
+      .poll(
+        async () => {
+          const model = (await harness.readHarnessState()).model;
+          if (model?.status !== 'ok') return null;
+          return model.error === null ? model.shapes.length : -1;
+        },
+        { timeout: 120_000 },
+      )
+      .toBe(9);
+    const chamfered = (await harness.readHarnessState()).model;
+    expect(
+      Math.round(Math.max(...(chamfered?.shapes ?? []).map((s) => s.boundingBoxMm.max.z))),
+    ).toBe(100);
+
     // Edit: handle on, one latch, M4 screws; the hardware regenerates with the box
     await page.getByTestId('rail-part-more').click();
     await page.getByTestId('part-more-param-addon').click();

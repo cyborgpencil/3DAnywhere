@@ -9,6 +9,13 @@ export type ParamChoiceOption = {
   readonly label: string;
 };
 
+export type ParamDisabledWhen = {
+  readonly key: string;
+  readonly equals?: string | number | boolean | undefined;
+  readonly notEquals?: string | number | boolean | undefined;
+  readonly reason: string;
+};
+
 export type ParamFieldSpec = {
   readonly key: string;
   readonly label: string;
@@ -19,6 +26,8 @@ export type ParamFieldSpec = {
   readonly step?: number | undefined;
   readonly options?: readonly ParamChoiceOption[] | undefined;
   readonly helpText?: string | undefined;
+  readonly section?: string | undefined;
+  readonly disabledWhen?: ParamDisabledWhen | undefined;
 };
 
 export type ParametricValues = Readonly<Record<string, number | string | boolean>>;
