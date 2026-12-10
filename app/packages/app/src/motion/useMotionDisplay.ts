@@ -10,7 +10,11 @@ import {
   type TimeCursorStore,
 } from '@3da/core';
 import type { DisplayScene, WorldSolidMesh } from '@3da/render';
-import { getLoadedWorldView, loadWorldView, subscribeWorldViewLoaded } from '../world/worldViewLoader';
+import {
+  getLoadedWorldView,
+  loadWorldView,
+  subscribeWorldViewLoaded,
+} from '../world/worldViewLoader';
 
 const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 

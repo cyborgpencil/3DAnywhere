@@ -99,7 +99,12 @@ test.describe('Motion Mode (motion-01..06)', () => {
     const viewport = page.viewportSize();
     if (!viewport) throw new Error('No viewport.');
     const crease = viewport.width / 2;
-    for (const id of ['motion-joint-panel', 'motion-transport', 'motion-joint-create', 'motion-play']) {
+    for (const id of [
+      'motion-joint-panel',
+      'motion-transport',
+      'motion-joint-create',
+      'motion-play',
+    ]) {
       const box = await page.getByTestId(id).boundingBox();
       if (!box) throw new Error(`Missing ${id}`);
       expect(box.x + box.width).toBeLessThanOrEqual(crease - 8 + 0.5);

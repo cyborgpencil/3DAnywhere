@@ -21,7 +21,13 @@ function rectangleSketch(
   const pts: readonly Vec2Mm[] = [min, { x: max.x, y: min.y }, max, { x: min.x, y: max.y }];
   const entities: Record<string, SketchEntity> = {};
   pts.forEach((pt, i) => {
-    entities[`p${String(i)}`] = { id: `p${String(i)}`, kind: 'point', xMm: pt.x, yMm: pt.y, construction: false };
+    entities[`p${String(i)}`] = {
+      id: `p${String(i)}`,
+      kind: 'point',
+      xMm: pt.x,
+      yMm: pt.y,
+      construction: false,
+    };
   });
   pts.forEach((_pt, i) => {
     entities[`l${String(i)}`] = {
@@ -67,7 +73,14 @@ export function buildTwoBodyArchive(): Uint8Array {
     { key: 'arm', name: 'Arm', min: { x: 0, y: 42 }, max: { x: 80, y: 52 }, height: 40 },
   ] as const;
   for (const part of parts) {
-    const sketch = rectangleSketch(`sk-${part.key}`, `Sketch ${part.name}`, compId, xyPlaneId, part.min, part.max);
+    const sketch = rectangleSketch(
+      `sk-${part.key}`,
+      `Sketch ${part.name}`,
+      compId,
+      xyPlaneId,
+      part.min,
+      part.max,
+    );
     const extrude: ExtrudeFeature = {
       id: `ex-${part.key}`,
       name: `Extrude ${part.name}`,
