@@ -80,6 +80,11 @@ import {
   runCamLaserD103ConnectScenario,
 } from './scenarios/camLaserD1.ts';
 import {
+  runCamV401ConnectFilesScenario,
+  runCamV402JogSpindleScenario,
+  runCamV403ProbeSettingsScenario,
+} from './scenarios/camV4Connect.ts';
+import {
   runMoveGizmo01DragAxisSnapScenario,
   runMoveGizmo02PlaneNumericScenario,
   runSpb06MoveWidgetScenario,
@@ -576,6 +581,27 @@ export const FRAME_SCENARIOS: readonly FrameScenarioEntry[] = [
     htmlRelPath: 'cam-mode/mockups/cam-laser-d1-03-connect.html',
     is3d: true,
     run: runCamLaserD103ConnectScenario,
+  },
+  {
+    id: 'cam-v4-01-connect-files',
+    aliases: ['cam-v4-01', 'cam-mode/mockups/cam-v4-01-connect-files.html'],
+    htmlRelPath: 'cam-mode/mockups/cam-v4-01-connect-files.html',
+    is3d: true,
+    run: runCamV401ConnectFilesScenario,
+  },
+  {
+    id: 'cam-v4-02-jog-spindle',
+    aliases: ['cam-v4-02', 'cam-mode/mockups/cam-v4-02-jog-spindle.html'],
+    htmlRelPath: 'cam-mode/mockups/cam-v4-02-jog-spindle.html',
+    is3d: true,
+    run: runCamV402JogSpindleScenario,
+  },
+  {
+    id: 'cam-v4-03-probe-settings',
+    aliases: ['cam-v4-03', 'cam-mode/mockups/cam-v4-03-probe-settings.html'],
+    htmlRelPath: 'cam-mode/mockups/cam-v4-03-probe-settings.html',
+    is3d: true,
+    run: runCamV403ProbeSettingsScenario,
   },
 ];
 

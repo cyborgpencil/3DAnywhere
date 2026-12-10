@@ -1,0 +1,37 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+:root{--bg:#1b1e21;--panel:#262a2e;--panel2:#2f3439;--line:#3a4046;--txt:#d9dde1;--dim:#8b939b;--tq:#2ec4c6;--or:#ff8a3d;--red:#ff5d5d}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:752px;height:835px;overflow:hidden;position:relative;background:radial-gradient(ellipse at 50% 40%, #2a3036 0%, #17191c 100%);font-family:Inter,Roboto,"Segoe UI",sans-serif;color:var(--txt);user-select:none}
+.crease{position:absolute;left:376px;top:0;bottom:0;border-left:1px dashed #3a404688;pointer-events:none}
+.rail{position:absolute;top:10px;bottom:56px;width:68px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:8px 0;display:flex;flex-direction:column;align-items:center;gap:4px}
+.rail.l{left:10px}.rail.r{right:10px}
+.btn{width:56px;min-height:46px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9.5px;color:var(--txt);text-align:center}
+.btn.on{border:1.5px solid var(--tq);background:#2ec4c622;color:var(--tq)}
+.mdd{width:58px;min-height:44px;border-radius:10px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.pill{position:absolute;left:84px;top:12px;background:#262a2ef0;border:1px solid var(--line);border-radius:12px;padding:7px 14px;font-size:12px}
+.pill b{color:var(--tq)}
+.tabs{position:absolute;left:10px;right:10px;bottom:8px;height:46px;background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;align-items:center;gap:6px;padding:0 8px}
+.tab{min-height:44px;padding:0 12px;border-radius:9px;display:inline-flex;align-items:center;font-size:12px}
+.tab.sel{background:var(--panel2);border-bottom:2px solid var(--tq)}
+.card{position:absolute;left:84px;right:388px;top:58px;background:#262a2ef2;border:1px solid var(--line);border-radius:16px;padding:10px;box-shadow:0 8px 24px #000a;display:flex;flex-direction:column;gap:8px;font-size:12px}
+.tbtn{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--txt)}
+.tbtn.pri{border-color:var(--tq);background:#2ec4c622;color:var(--tq);font-weight:700}
+.tbtn.stop{border-color:var(--red);background:#ff5d5d22;color:#ffb3b3;font-weight:700}
+</style></head><body>
+<div class="pill">Carvera Air · <b>CA1 Controller</b></div>
+<div class="card">
+  <div style="display:flex;justify-content:space-between"><b>Air Ctrl (Crease-safe left)</b><span style="color:var(--dim)">Idle</span></div>
+  <div class="tbtn pri"><span>Transport</span><b>USB Serial 115200</b></div>
+  <div class="tbtn"><span>Protocol</span><b>Makera 0x8668 (M485.2)</b></div>
+  <div class="tbtn"><span>DRO (G54)</span><b>X0 Y0 Z5 A0</b></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <div class="tbtn" style="justify-content:center;opacity:.5">Play (Gated)</div>
+    <div class="tbtn pri" style="justify-content:center">Save .nc</div>
+  </div>
+  <div class="tbtn stop" style="justify-content:center">Hold (!) / Stop (0x18)</div>
+</div>
+<div class="rail l"><div class="mdd">CAM</div><div class="btn">Setup</div><div class="btn">Tools</div><div class="btn">2.5D</div><div class="btn">4-Axis</div><div class="btn">Laser</div><div class="btn on">Air Ctrl</div><div class="btn">Sim</div><div class="btn">Post</div></div>
+<div class="rail r"><div class="btn on">Select</div><div class="btn">Move</div><div class="btn">Measure</div><div class="btn">Snap</div><div class="btn">Undo</div><div class="btn">Settings</div></div>
+<div class="tabs"><div class="tab">Part 1</div><div class="tab sel">CAM</div><div class="tab">+</div></div>
+<div class="crease"></div>
+</body></html>

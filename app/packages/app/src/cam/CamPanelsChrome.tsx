@@ -36,6 +36,7 @@ export type CamPanelKind =
   | 'drilling'
   | 'rotary'
   | 'laser'
+  | 'controller'
   | 'simulate'
   | 'ops'
   | 'post';
@@ -329,6 +330,16 @@ export function CamPanelsChrome(props: CamPanelsChromeProps): ReactElement | nul
         onChange={props.onChangeFinishing}
         onGenerate={props.onGenerateFinishing}
         onExportNc={props.onExportNc}
+        onClose={props.onClosePanel}
+      />
+    );
+  }
+  if (props.panel === 'controller') {
+    const { CamCarveraControllerPanel } = mod;
+    return (
+      <CamCarveraControllerPanel
+        hasNc={Boolean(props.ncText)}
+        onDownloadNc={props.onExportNc}
         onClose={props.onClosePanel}
       />
     );

@@ -301,3 +301,40 @@ export {
 } from './camLaserConnect';
 export { CamLaserConnectPanel, type CamLaserConnectPanelProps } from './CamLaserConnectPanel';
 export { CamLaserPanel, type CamLaserDraft, type CamLaserPanelTab } from './CamLaserPanel';
+export {
+  CARVERA_DEFAULT_BAUD,
+  CARVERA_FTDI_PID,
+  CARVERA_FTDI_VID,
+  MAKERA_MAX_PAYLOAD_BYTES,
+  CARVERA_TCP_PORT,
+  CARVERA_UDP_DISCOVERY_PORT,
+  MAKERA_FRAME_FOOTER,
+  MAKERA_FRAME_HEADER,
+  MAKERA_FRAME_TYPE,
+  buildConfigSetCommand,
+  buildJogCommand,
+  buildProbeCommand,
+  buildSetZeroCommand,
+  buildSpindleCommand,
+  buildToolChangeCommand,
+  canExecuteMachineMotion,
+  decodeMakeraFrames,
+  encodeMakeraFrame,
+  escapeSmoothiePath,
+  parseCarveraDiscoveryLine,
+  parseCarveraStatusReport,
+  type CarveraDiscoveryEntry,
+  type CarveraStatusReport,
+  type MakeraDecodedFrame,
+  type MakeraFrameType,
+} from './carveraProtocol';
+export {
+  CarveraControllerClient,
+  isCarveraControlAllowed,
+  type CarveraSdUploadResult,
+  type CarveraWireMode,
+  type MachineTransport,
+  type MachineTransportKind,
+} from './carveraTransport';
+export { CarveraJogSpindleTab, CarveraProbeSettingsTab } from './CamCarveraControlTabs';
+export { CamCarveraControllerPanel, type CarveraControllerTab } from './CamCarveraControllerPanel';

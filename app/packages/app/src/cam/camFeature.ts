@@ -171,6 +171,7 @@ export {
   type SetupSheetInput,
 } from '../../../features/cam-mode/src/setupSheet';
 export { CamSetupSheetModal } from '../../../features/cam-mode/src/CamSetupSheetModal';
+export { CamCarveraControllerPanel } from '../../../features/cam-mode/src/CamCarveraControllerPanel';
 
 /** Creates a dedicated CAM compute worker backed by `@3da/compute`. */
 export function createCamComputeWorker(): ComputeWorkerLike {

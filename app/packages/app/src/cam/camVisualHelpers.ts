@@ -79,6 +79,14 @@ const RAIL_SPECS = [
     key: 'L',
     flagKey: 'camLaser' as const,
   },
+  {
+    id: 'controller' as const,
+    label: 'Air Ctrl',
+    tip: 'Carvera Air Controller',
+    icon: 'cube' as const,
+    key: 'K',
+    flagKey: 'camV4Connect' as const,
+  },
 ];
 
 export function buildCamRailActions(deps: {

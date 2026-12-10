@@ -11,5 +11,6 @@ export const CAM_MODE_RAIL_DESCRIPTORS: readonly ModeRailToolDescriptor[] = [
   { id: 'simulate', label: 'Simulate', icon: 'eye', order: 38, shortcut: 'M' },
   { id: 'ops', label: 'Ops', icon: 'features', order: 39, shortcut: 'O' },
   { id: 'laser', label: 'Laser', icon: 'pattern', order: 39.5, shortcut: 'L' },
+  { id: 'controller', label: 'Air Ctrl', icon: 'cube', order: 39.8, shortcut: 'K' },
   { id: 'post', label: 'Post .nc', icon: 'folder', order: 40, shortcut: 'P' },
 ];
