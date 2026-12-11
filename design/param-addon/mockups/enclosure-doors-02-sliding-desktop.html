@@ -1,0 +1,115 @@
+<!doctype html>
+<html><head><meta charset="utf-8" /><style>
+:root { --bg:#1b1e21; --panel:#262a2e; --panel2:#2f3439; --line:#3a4046; --txt:#d9dde1; --dim:#8b939b; --tq:#2ec4c6; --or:#ff8a3d; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { width:1280px; height:720px; background:var(--bg); font-family:Inter,Roboto,'Segoe UI',sans-serif; color:var(--txt); overflow:hidden; position:relative; }
+.canvas { position:absolute; inset:0; background:radial-gradient(ellipse at 68% 48%, #252a30 0%, #1b1e21 72%); }
+.rail { position:absolute; top:10px; bottom:52px; width:66px; background:var(--panel); border:1px solid var(--line); border-radius:14px; display:flex; flex-direction:column; align-items:center; padding:6px 0; gap:2px; }
+.rail.l { left:8px; } .rail.r { right:8px; }
+.btn { width:60px; height:42px; border-radius:10px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:11px; color:var(--dim); }
+.btn.on { background:#2ec4c622; color:var(--tq); outline:1.5px solid var(--tq); }
+.mdd { width:58px; height:28px; border-radius:8px; background:var(--bg); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; }
+.pill { position:absolute; top:10px; left:65%; transform:translateX(-50%); font-size:12px; background:#262a2ef0; border:1px solid var(--line); padding:5px 14px; border-radius:12px; }
+.pill b { color:var(--tq); }
+.dialog { position:absolute; left:84px; top:10px; width:422px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:10px 12px; box-shadow:0 12px 32px #000b; }
+.dhead { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+.dhead h3 { font-size:14px; font-weight:700; }
+.badge { font-size:10.5px; padding:2px 7px; border-radius:7px; background:#2ec4c620; color:var(--tq); border:1px solid #2ec4c644; font-weight:600; }
+.presets { display:flex; gap:4px; margin-bottom:6px; flex-wrap:wrap; }
+.pchip { flex:1; min-width:85px; height:26px; border-radius:7px; background:var(--bg); border:1px solid var(--line); font-size:10.5px; display:flex; align-items:center; justify-content:center; color:var(--dim); padding:0 6px; }
+.pchip.sel { border-color:var(--tq); color:var(--tq); background:#2ec4c61a; font-weight:700; }
+.grid { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+.sec { grid-column:1 / -1; font-size:10.5px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; color:var(--tq); padding-top:2px; }
+.fld { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:4px 8px; display:flex; justify-content:space-between; align-items:center; font-size:10.5px; min-height:27px; gap:4px; }
+.fld span { color:var(--dim); } .fld b { color:var(--txt); } .fld.sel b::after { content:' ▾'; color:var(--dim); }
+.fld.dis { opacity:0.55; }
+.preview-box { margin-top:7px; background:#181b1e; border:1px solid var(--line); border-radius:10px; padding:6px 10px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.preview-meta { font-size:10.5px; line-height:1.4; color:var(--dim); }
+.preview-meta b { color:var(--txt); }
+.subtabs { display:flex; gap:4px; margin-top:7px; background:var(--bg); padding:3px; border-radius:8px; }
+.stab { flex:1; text-align:center; padding:4px 0; border-radius:6px; font-size:11px; color:var(--dim); font-weight:600; }
+.stab.on { background:var(--panel2); color:var(--tq); }
+.sum { margin-top:6px; background:#2ec4c614; border:1px solid #2ec4c644; border-radius:9px; padding:6px 8px; font-size:10.5px; line-height:1.4; }
+.sum b { color:var(--tq); }
+.infopill { display:inline-block; margin-top:3px; padding:1px 6px; border-radius:5px; background:#2ec4c622; color:var(--tq); font-weight:700; font-size:10px; }
+.dbtns { display:flex; gap:8px; margin-top:8px; }
+.dbtns div { flex:1; height:32px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; }
+.ok { background:var(--tq); color:#0d1f20; } .no { background:var(--panel2); color:var(--txt); }
+.timeline { position:absolute; left:8px; right:8px; bottom:6px; height:38px; background:var(--panel); border:1px solid var(--line); border-radius:14px; display:flex; align-items:center; justify-content:space-between; padding:0 10px; font-size:11.5px; color:var(--dim); }
+.tchips { display:flex; align-items:center; gap:6px; }
+.chip { background:var(--panel2); border:1px solid var(--tq); color:var(--txt); padding:4px 10px; border-radius:8px; font-weight:600; }
+.rbar { width:3px; height:22px; background:var(--or); border-radius:2px; }
+.fbtn { background:var(--panel2); border:1px solid var(--line); color:var(--txt); padding:4px 12px; border-radius:8px; font-weight:600; }
+.cube { position:absolute; right:86px; bottom:58px; width:78px; height:78px; background:#262a2edd; border:1px solid var(--line); border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:700; color:var(--dim); }
+.callout { position:absolute; background:#262a2ef0; border:1px solid #2ec4c666; border-radius:10px; padding:6px 10px; font-size:11px; line-height:1.35; box-shadow:0 6px 18px #0009; }
+.callout b { color:var(--tq); }
+</style></head>
+<body>
+  <div class="canvas"></div>
+  <div class="pill"><b>Part 1</b> · Parametric Enclosure · Sliding Bypass Doors</div>
+  <div class="rail l"><div class="mdd">Part ▾</div><div class="btn">Extrude</div><div class="btn">Revolve</div><div class="btn">Fillet</div><div class="btn">Hole</div><div class="btn">Bool</div><div class="btn">Bridge</div><div class="btn on">More</div></div>
+  <div class="rail r"><div class="btn on">Select</div><div class="btn">Move</div><div class="btn">Measure</div><div class="btn">Lay flat</div><div class="btn">Export</div><div class="btn">Settings</div></div>
+  <div class="dialog">
+    <div class="dhead"><h3>Parametric Enclosure</h3><span class="badge">2-Panel Bypass · No Hinges</span></div>
+    <div class="presets"><div class="pchip">Printer 700×600</div><div class="pchip">Single Door</div><div class="pchip sel">Sliding Bypass</div></div>
+    <div class="grid">
+      <div class="sec">Sliding Doors &amp; Grooved Track</div>
+      <div class="fld sel"><span>Door style</span><b>Sliding doors</b></div>
+      <div class="fld sel"><span>Track type</span><b>Wood dado groove</b></div>
+      <div class="fld"><span>Top groove depth</span><b>10 mm (lift-in)</b></div>
+      <div class="fld"><span>Bottom groove</span><b>5 mm (3 mm eng.)</b></div>
+      <div class="fld"><span>Groove clear / web</span><b>+1.5 / 6 mm</b></div>
+      <div class="fld"><span>Center overlap</span><b>25 mm</b></div>
+      <div class="fld sel"><span>Panel material</span><b>Cast Acrylic 6 mm</b></div>
+      <div class="fld sel"><span>Finger pulls</span><b>Routed cup</b></div>
+      <div class="fld dis"><span>Hinge / Swing</span><b>None (bypass)</b></div>
+      <div class="fld dis"><span>Door catch</span><b>None (sliding)</b></div>
+    </div>
+    <div class="preview-box">
+      <svg width="112" height="62" viewBox="0 0 112 62">
+        <rect x="10" y="10" width="92" height="40" fill="none" stroke="#667380" stroke-width="1.5"/>
+        <line x1="12" y1="24" x2="64" y2="24" stroke="#2ec4c6" stroke-width="3.2"/>
+        <line x1="48" y1="36" x2="100" y2="36" stroke="#ff8a3d" stroke-width="3.2"/>
+        <rect x="48" y="18" width="16" height="24" fill="#2ec4c618" stroke="#2ec4c655" stroke-dasharray="2 2"/>
+        <circle cx="19" cy="24" r="2.5" fill="#d9dde1"/>
+        <circle cx="93" cy="36" r="2.5" fill="#d9dde1"/>
+      </svg>
+      <div class="preview-meta">
+        <b>2-track bypass (no swing arc)</b><br/>
+        2 panels: <b>394.2 × 731.5 mm</b> (25 mm overlap)<br/>
+        Grooves: <b>7.5 mm W · 10/5 mm D · 6 mm web</b>
+      </div>
+    </div>
+    <div class="subtabs"><div class="stab on">Rules (0E / 0W)</div><div class="stab">Cut List (8)</div><div class="stab">BOM</div></div>
+    <div class="sum">
+      <b>800×600×760 mm</b> · Glazing <b>0.58 m²</b> (4.2 kg) · <b>2 track rails</b> (wax note)<br/>
+      <span class="infopill">INFO · Only half the opening is open at once (no hinges)</span>
+    </div>
+    <div class="dbtns"><div class="no">Save Def</div><div class="ok">Update &amp; Regenerate</div></div>
+  </div>
+  <svg style="position:absolute;left:530px;top:62px;width:660px;height:585px;" viewBox="0 0 660 585">
+    <polygon points="165,115 475,68 580,123 270,170" fill="#3a444e" stroke="#2ec4c6" stroke-width="2"/>
+    <polygon points="165,115 270,170 270,480 165,425" fill="#2c343c" stroke="#2ec4c6" stroke-width="2"/>
+    <polygon points="475,68 580,123 580,433 475,378" fill="#242b32" stroke="#667380" stroke-width="1.5"/>
+    <!-- Top & Bottom Parallel Track Grooves -->
+    <line x1="274" y1="172" x2="576" y2="125" stroke="#ff8a3d" stroke-width="3" stroke-dasharray="5 3"/>
+    <line x1="274" y1="478" x2="576" y2="431" stroke="#ff8a3d" stroke-width="3" stroke-dasharray="5 3"/>
+    <!-- Rear Bypass Acrylic Panel (Right) -->
+    <polygon points="415,152 572,127 572,431 415,456" fill="#2ec4c626" stroke="#ff8a3d" stroke-width="2.2"/>
+    <!-- Front Bypass Acrylic Panel (Left, overlaps center 25 mm) -->
+    <polygon points="274,173 446,146 446,450 274,477" fill="#2ec4c636" stroke="#2ec4c6" stroke-width="2.4"/>
+    <!-- Routed Cup Finger Pulls on Outer Edges -->
+    <rect x="288" y="302" width="10" height="36" rx="4" fill="#1b1e21" stroke="#2ec4c6" stroke-width="1.8"/>
+    <rect x="548" y="260" width="10" height="36" rx="4" fill="#1b1e21" stroke="#ff8a3d" stroke-width="1.8"/>
+    <!-- Slide Direction Arrows -->
+    <text x="342" y="325" fill="#d9dde1" font-size="16" font-weight="700">↔</text>
+    <text x="488" y="295" fill="#d9dde1" font-size="16" font-weight="700">↔</text>
+  </svg>
+  <div class="callout" style="left:540px;top:88px;"><b>Lift-in Track Grooves</b> · Top 10 mm / Bottom 5 mm<br/>panelH = H<sub>open</sub> + 10 − 2 = <b>3 mm top engagement</b></div>
+  <div class="callout" style="left:535px;top:495px;"><b>25 mm Center Overlap</b> · Outer routed-cup finger pulls<br/>Cut List: 2 Acrylic panels (6 mm) + Top &amp; Bottom track rails</div>
+  <div class="timeline">
+    <div class="tchips"><div class="chip">Enclosure (15)</div><div class="rbar"></div><div style="color:var(--txt)">7 bodies · Sliding 2-panel bypass</div></div>
+    <div class="fbtn">Files</div>
+  </div>
+  <div class="cube">ISO / FRONT</div>
+</body></html>

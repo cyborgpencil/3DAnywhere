@@ -314,7 +314,7 @@ Overlay is how far the closed door covers the carcass edge.
 ### 5.7 Sliding and bypass doors
 
 - Panels slide in a **grooved track**: a groove in the top rail deeper than the groove in the bottom rail so the panel can be lifted in, then dropped into the bottom track. Typical: top groove about 10 mm, bottom groove about 5 mm. [G]
-- Panel height = opening height + top groove depth - bottom groove depth - 2 mm clearance. [G]
+- Panel height (lift-in formula): `panelH = H_open + topGroove - liftClearance` (with `liftClearance = 2 mm`), leaving `topEngagement = topGroove - bottomGroove - 2 mm` (`3 mm` with `10 / 5 mm` grooves). **Note / open question:** the earlier literal formula `opening height + top groove depth - bottom groove depth - 2 mm` would drop below the top groove once seated; keep the lift-in formula above and verify against a sliding-door millwork reference if needed. [G]
 - Groove width = panel thickness + 1-2 mm. [G]
 - Two-panel bypass: `panelW = (W_open + overlap) / 2` with overlap at least 25 mm. [G]
 - Track options: wood grooves with wax, plastic track strips, or aluminum track.

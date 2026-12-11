@@ -17,11 +17,16 @@ import type {
   GlandThread,
   GlazingMaterial,
   GrommetSize,
+  HingeSide,
   HingeType,
   JoineryKind,
   LatchType,
   ReliefKind,
   SheetPresetId,
+  SingleDoorOverlay,
+  SlidingFingerPull,
+  SlidingPanelMaterial,
+  SlidingTrackType,
   VentSlotKind,
   WindowMount,
 } from './enclosureTypes';
@@ -74,8 +79,20 @@ const DOOR_STYLES: readonly DoorStyle[] = [
   'fullOverlay',
   'halfOverlay',
   'french',
+  'single',
+  'sliding',
   'liftOff',
 ];
+const SINGLE_OVERLAYS: readonly SingleDoorOverlay[] = ['fullOverlay', 'inset', 'halfOverlay'];
+const HINGE_SIDES: readonly HingeSide[] = ['left', 'right'];
+const SLIDING_TRACKS: readonly SlidingTrackType[] = ['woodDado', 'plasticStrip', 'aluminumKit'];
+const SLIDING_MATERIALS: readonly SlidingPanelMaterial[] = [
+  'acrylic',
+  'polycarbonate',
+  'glass',
+  'plywood',
+];
+const SLIDING_PULLS: readonly SlidingFingerPull[] = ['routedCup', 'throughHole', 'none'];
 const HINGE_TYPES: readonly HingeType[] = ['euro', 'butt', 'piano', 'flag'];
 const LATCH_TYPES: readonly LatchType[] = ['magnet', 'ball', 'draw', 'none'];
 const FACES: readonly EnclosureFace[] = ['door', 'front', 'back', 'left', 'right', 'top'];
@@ -161,11 +178,11 @@ function readBaseAndVentParams(
   };
 }
 
-function readDoorAndWindowParams(
-  v: ParametricValues,
-): Pick<
-  EnclosureParams,
+type DoorFieldKeys =
   | 'doorStyle'
+  | 'doorOverlayMode'
+  | 'hingeSide'
+  | 'doorHandle'
   | 'hingeType'
   | 'hingeCupC'
   | 'hingePlateH'
@@ -178,6 +195,15 @@ function readDoorAndWindowParams(
   | 'doorGasket'
   | 'gasketFreeT'
   | 'gasketCompression'
+  | 'slidingTrackType'
+  | 'slidingTopGrooveMm'
+  | 'slidingBottomGrooveMm'
+  | 'slidingGrooveClearMm'
+  | 'slidingOverlapMm'
+  | 'slidingGrooveWebMm'
+  | 'slidingPanelMaterial'
+  | 'slidingPanelT'
+  | 'slidingFingerPull'
   | 'windowEnabled'
   | 'windowFace'
   | 'windowW'
@@ -188,10 +214,41 @@ function readDoorAndWindowParams(
   | 'windowBite'
   | 'windowClearance'
   | 'windowCornerR'
-  | 'windowDarkTint'
+  | 'windowDarkTint';
+
+function readSlidingDoorParams(
+  v: ParametricValues,
+): Pick<
+  EnclosureParams,
+  | 'slidingTrackType'
+  | 'slidingTopGrooveMm'
+  | 'slidingBottomGrooveMm'
+  | 'slidingGrooveClearMm'
+  | 'slidingOverlapMm'
+  | 'slidingGrooveWebMm'
+  | 'slidingPanelMaterial'
+  | 'slidingPanelT'
+  | 'slidingFingerPull'
 > {
   return {
+    slidingTrackType: pick(v, 'slidingTrackType', SLIDING_TRACKS, 'woodDado'),
+    slidingTopGrooveMm: Math.max(1, num(v, 'slidingTopGrooveMm', 10)),
+    slidingBottomGrooveMm: Math.max(1, num(v, 'slidingBottomGrooveMm', 5)),
+    slidingGrooveClearMm: num(v, 'slidingGrooveClearMm', 1.5),
+    slidingOverlapMm: Math.max(0, num(v, 'slidingOverlapMm', 25)),
+    slidingGrooveWebMm: Math.max(0.5, num(v, 'slidingGrooveWebMm', 6)),
+    slidingPanelMaterial: pick(v, 'slidingPanelMaterial', SLIDING_MATERIALS, 'acrylic'),
+    slidingPanelT: Math.max(2, num(v, 'slidingPanelT', 6)),
+    slidingFingerPull: pick(v, 'slidingFingerPull', SLIDING_PULLS, 'routedCup'),
+  };
+}
+
+function readDoorAndWindowParams(v: ParametricValues): Pick<EnclosureParams, DoorFieldKeys> {
+  return {
     doorStyle: pick(v, 'doorStyle', DOOR_STYLES, 'french'),
+    doorOverlayMode: pick(v, 'doorOverlayMode', SINGLE_OVERLAYS, 'fullOverlay'),
+    hingeSide: pick(v, 'hingeSide', HINGE_SIDES, 'left'),
+    doorHandle: bool(v, 'doorHandle', true),
     hingeType: pick(v, 'hingeType', HINGE_TYPES, 'euro'),
     hingeCupC: num(v, 'hingeCupC', 5),
     hingePlateH: num(v, 'hingePlateH', 0),
@@ -204,6 +261,7 @@ function readDoorAndWindowParams(
     doorGasket: bool(v, 'doorGasket', false),
     gasketFreeT: num(v, 'gasketFreeT', 4),
     gasketCompression: num(v, 'gasketCompression', 0.3),
+    ...readSlidingDoorParams(v),
     windowEnabled: bool(v, 'windowEnabled', true),
     windowFace: pick(v, 'windowFace', FACES, 'door'),
     windowW: num(v, 'windowW', 200),

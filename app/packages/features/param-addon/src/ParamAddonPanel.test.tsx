@@ -7,13 +7,11 @@ import { ParamAddonPanel, type ParamAddonPanelProps } from './index';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-function walkByTestId(root: HTMLElement, testId: string): HTMLElement | null {
+function walkByTestId(root: Element, testId: string): Element | null {
   if (root.getAttribute('data-testid') === testId) return root;
   for (const child of Array.from(root.children)) {
-    if (child instanceof HTMLElement) {
-      const hit = walkByTestId(child, testId);
-      if (hit) return hit;
-    }
+    const hit = walkByTestId(child, testId);
+    if (hit) return hit;
   }
   return null;
 }
@@ -23,7 +21,7 @@ function queryByTestId(root: HTMLElement, testId: string): HTMLElement {
   if (!el) {
     throw new Error(`Missing data-testid="${testId}"`);
   }
-  return el;
+  return el as HTMLElement;
 }
 
 describe('ParamAddonPanel', () => {
@@ -577,5 +575,58 @@ describe('ParamAddonPanel', () => {
       queryByTestId(rootEl, 'param-addon-generate').click();
     });
     expect(onApplyPlan).toHaveBeenCalledTimes(1);
+  });
+
+  it('supports Single door hinge-side swing preview and Sliding bypass validation in Enclosure UI', () => {
+    renderPanel({ initialDefinitionId: 'parametric-enclosure' });
+    const rootEl = container;
+    if (!rootEl) throw new Error('missing container');
+
+    const doorSelect = queryByTestId(rootEl, 'param-addon-field-doorStyle') as HTMLSelectElement;
+    const hingeSideSelect = queryByTestId(
+      rootEl,
+      'param-addon-field-hingeSide',
+    ) as HTMLSelectElement;
+    expect(hingeSideSelect.disabled).toBe(true);
+
+    act(() => {
+      doorSelect.value = 'single';
+      doorSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(hingeSideSelect.disabled).toBe(false);
+    act(() => {
+      hingeSideSelect.value = 'right';
+      hingeSideSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    const singlePreview = queryByTestId(rootEl, 'enclosure-door-preview');
+    expect(singlePreview.getAttribute('data-hinge-side')).toBe('right');
+    expect(queryByTestId(rootEl, 'enclosure-swing-arc')).toBeTruthy();
+
+    act(() => {
+      doorSelect.value = 'sliding';
+      doorSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(hingeSideSelect.disabled).toBe(true);
+    expect(queryByTestId(rootEl, 'enclosure-door-preview').getAttribute('data-door-mode')).toBe(
+      'sliding',
+    );
+    expect(walkByTestId(rootEl, 'enclosure-swing-arc')).toBeNull();
+    expect(queryByTestId(rootEl, 'enclosure-validation-panel').textContent).toContain(
+      'Only half the opening is open at once',
+    );
+
+    const overlapInput = queryByTestId(
+      rootEl,
+      'param-addon-field-slidingOverlapMm',
+    ) as HTMLInputElement;
+    const valueDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    act(() => {
+      valueDesc?.set?.call(overlapInput, '10');
+      overlapInput.dispatchEvent(new Event('input', { bubbles: true }));
+      overlapInput.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect((queryByTestId(rootEl, 'param-addon-generate') as HTMLButtonElement).disabled).toBe(
+      true,
+    );
   });
 });

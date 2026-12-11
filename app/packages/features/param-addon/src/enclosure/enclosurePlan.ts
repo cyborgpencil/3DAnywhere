@@ -95,6 +95,43 @@ function collectCutoutShapes(
   };
 }
 
+function emitBlindCutoutGroup(
+  b: RuggedPlanBuilder,
+  panel: PanelSpec,
+  pl: PanelWorldPlacement,
+  body: string,
+  group: readonly PanelCutout[],
+  labelSuffix: string,
+  defaultDepth: number,
+  cutFromFrontFace = false,
+): void {
+  if (group.length === 0) return;
+  const rawDepth = Math.max(...group.map((c) => c.blindDepthMm ?? defaultDepth));
+  const depth = Math.min(rawDepth, Math.max(0.8, pl.thicknessMm - 0.5));
+  const innerAtLow = cutFromFrontFace || panel.id === 'side-right' || panel.id === 'top';
+  const blindOffset = innerAtLow ? pl.planeOffsetMm : r3(pl.planeOffsetMm + pl.thicknessMm);
+  const blindDir = innerAtLow ? ('positive' as const) : ('negative' as const);
+  const blindPlaneId = b.plane(pl.base, blindOffset, `${panel.name} ${labelSuffix}`);
+  const rects: { x: number; y: number; w: number; h: number }[] = [];
+  const circles: { x: number; y: number; d: number }[] = [];
+  for (const c of group) {
+    const ctr = panelUvCenter(pl, c.cx, c.cy);
+    if (c.dia) circles.push({ x: ctr.u, y: ctr.v, d: c.dia });
+    else rects.push({ x: r3(ctr.u - c.w / 2), y: r3(ctr.v - c.h / 2), w: c.w, h: c.h });
+  }
+  b.step({
+    body,
+    name: `${panel.name} ${labelSuffix}`,
+    op: 'cut',
+    base: pl.base,
+    planeId: blindPlaneId,
+    ...(rects.length > 0 ? { rects } : {}),
+    ...(circles.length > 0 ? { circles } : {}),
+    distance: r3(depth),
+    direction: blindDir,
+  });
+}
+
 function emitPanelToBuilder(
   b: RuggedPlanBuilder,
   panel: PanelSpec,
@@ -116,7 +153,11 @@ function emitPanelToBuilder(
   });
 
   const throughCuts = panel.cutouts.filter(
-    (c) => c.kind !== 'hingeCup' && c.kind !== 'windowRabbet',
+    (c) =>
+      c.kind !== 'hingeCup' &&
+      c.kind !== 'windowRabbet' &&
+      c.kind !== 'trackGroove' &&
+      c.kind !== 'fingerPullCup',
   );
   if (throughCuts.length > 0) {
     const shapes = collectCutoutShapes(pl, throughCuts);
@@ -133,47 +174,74 @@ function emitPanelToBuilder(
     });
   }
 
-  const emitBlindGroup = (
-    group: readonly PanelCutout[],
-    labelSuffix: string,
-    defaultDepth: number,
-  ): void => {
-    if (group.length === 0) return;
-    const depth = Math.max(...group.map((c) => c.blindDepthMm ?? defaultDepth));
-    const innerAtLow = panel.id === 'side-right' || panel.id === 'top';
-    const blindOffset = innerAtLow ? pl.planeOffsetMm : r3(pl.planeOffsetMm + pl.thicknessMm);
-    const blindDir = innerAtLow ? ('positive' as const) : ('negative' as const);
-    const blindPlaneId = b.plane(pl.base, blindOffset, `${panel.name} ${labelSuffix}`);
-    const rects: { x: number; y: number; w: number; h: number }[] = [];
-    const circles: { x: number; y: number; d: number }[] = [];
-    for (const c of group) {
-      const ctr = panelUvCenter(pl, c.cx, c.cy);
-      if (c.dia) circles.push({ x: ctr.u, y: ctr.v, d: c.dia });
-      else rects.push({ x: r3(ctr.u - c.w / 2), y: r3(ctr.v - c.h / 2), w: c.w, h: c.h });
-    }
-    b.step({
-      body,
-      name: `${panel.name} ${labelSuffix}`,
-      op: 'cut',
-      base: pl.base,
-      planeId: blindPlaneId,
-      ...(rects.length > 0 ? { rects } : {}),
-      ...(circles.length > 0 ? { circles } : {}),
-      distance: r3(depth),
-      direction: blindDir,
-    });
-  };
-
-  emitBlindGroup(
+  emitBlindCutoutGroup(
+    b,
+    panel,
+    pl,
+    body,
     panel.cutouts.filter((c) => c.kind === 'hingeCup'),
     'Hinge Cups',
     13,
   );
-  emitBlindGroup(
+  emitBlindCutoutGroup(
+    b,
+    panel,
+    pl,
+    body,
     panel.cutouts.filter((c) => c.kind === 'windowRabbet'),
     'Window Rabbet',
     6,
   );
+  emitBlindCutoutGroup(
+    b,
+    panel,
+    pl,
+    body,
+    panel.cutouts.filter((c) => c.kind === 'trackGroove'),
+    'Sliding Track Grooves',
+    6,
+  );
+  emitBlindCutoutGroup(
+    b,
+    panel,
+    pl,
+    body,
+    panel.cutouts.filter((c) => c.kind === 'fingerPullCup'),
+    'Finger Pull Cup',
+    2.5,
+    true,
+  );
+}
+
+function emitDoorPullHandles(
+  b: RuggedPlanBuilder,
+  p: EnclosureParams,
+  panels: readonly PanelSpec[],
+): void {
+  if (!p.doorHandle || p.doorStyle === 'none' || p.doorStyle === 'sliding') return;
+  const doorPanels = panels.filter((pan) => pan.role === 'door');
+  for (const pan of doorPanels) {
+    const pl = pan.placements[0];
+    if (!pl) continue;
+    const isLeftLeaf = pan.id === 'door-left';
+    const onRightEdge = doorPanels.length === 2 ? isLeftLeaf : p.hingeSide === 'left';
+    const pullX = onRightEdge
+      ? r3(pl.u0 + pl.uSize - Math.min(26, pl.uSize * 0.12))
+      : r3(pl.u0 + Math.min(26, pl.uSize * 0.12));
+    const pullH = Math.min(120, Math.max(40, r3(pl.vSize * 0.2)));
+    const pullV = r3(pl.v0 + (pl.vSize - pullH) / 2);
+    const pullPlaneId = b.plane('XZ', pl.planeOffsetMm, `${pan.name} Handle Plane`);
+    b.step({
+      body: `${pan.id}-pull`,
+      name: `${pan.name} Pull`,
+      op: 'new',
+      base: 'XZ',
+      planeId: pullPlaneId,
+      rects: [{ x: r3(pullX - 7), y: pullV, w: 14, h: pullH }],
+      distance: 16,
+      direction: 'negative',
+    });
+  }
 }
 
 function emitBaseCasters(b: RuggedPlanBuilder, p: EnclosureParams, W: number, D: number): void {
@@ -228,6 +296,7 @@ export function buildParametricEnclosurePlan(
       emitPanelToBuilder(b, panel, pl, idx);
     });
   }
+  emitDoorPullHandles(b, enclosure.params, enclosure.panels);
   emitBaseCasters(b, enclosure.params, enclosure.carcassDims.W, enclosure.carcassDims.D);
 
   return {

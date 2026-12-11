@@ -1,0 +1,64 @@
+<!doctype html>
+<html><head><meta charset="utf-8" /><style>
+:root { --bg:#1b1e21; --panel:#262a2e; --panel2:#2f3439; --line:#3a4046; --txt:#d9dde1; --dim:#8b939b; --tq:#2ec4c6; --or:#ff8a3d; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { width:752px; height:835px; background:var(--bg); font-family:Inter,Roboto,'Segoe UI',sans-serif; color:var(--txt); overflow:hidden; position:relative; }
+.crease { position:absolute; left:376px; top:0; bottom:0; width:1px; border-left:1px dashed #ffffff33; pointer-events:none; }
+.pane { position:absolute; left:10px; top:12px; width:350px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:10px 12px; box-shadow:0 10px 28px #000a; }
+.hdr { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+.hdr h3 { font-size:14.5px; font-weight:700; }
+.tbtn { min-height:44px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:600; background:var(--panel2); border:1px solid var(--line); padding:0 10px; }
+.tbtn.pri { background:var(--tq); color:#0d1f20; border-color:transparent; font-weight:700; }
+.segs { display:flex; gap:6px; margin-bottom:8px; } .segs .tbtn { flex:1; } .segs .sel { border-color:var(--tq); color:var(--tq); background:#2ec4c61a; }
+.sec { font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--tq); margin:4px 0 6px; }
+.fld { min-height:44px; background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:0 12px; margin-bottom:6px; display:flex; align-items:center; justify-content:space-between; font-size:12px; }
+.fld span { color:var(--dim); } .fld b { color:var(--txt); }
+.sum { margin:6px 0 8px; background:#2ec4c614; border:1px solid #2ec4c644; border-radius:10px; padding:8px 10px; font-size:11.5px; line-height:1.4; }
+.acts { display:flex; gap:8px; } .acts .tbtn { flex:1; }
+.preview { position:absolute; right:14px; top:95px; width:348px; height:620px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; }
+.card { width:326px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px; }
+.card h4 { font-size:12px; color:var(--tq); margin-bottom:8px; }
+.badge { font-size:11.5px; background:#262a2ef0; border:1px solid #2ec4c655; color:var(--tq); padding:6px 12px; border-radius:10px; text-align:center; }
+</style></head>
+<body>
+  <div class="crease"></div>
+  <div class="pane">
+    <div class="hdr"><h3>Parametric Enclosure · Doors</h3><div class="tbtn" style="min-width:44px">×</div></div>
+    <div class="segs"><div class="tbtn">French</div><div class="tbtn sel">Single</div><div class="tbtn">Sliding</div></div>
+    <div class="sec">Single &amp; Sliding Door Controls</div>
+    <div class="fld"><span>Door style</span><b>Single door ▾</b></div>
+    <div class="fld"><span>Hinge side</span><b>Right ▾</b></div>
+    <div class="fld"><span>Overlay mode</span><b>Full overlay ▾</b></div>
+    <div class="fld"><span>Door reveal</span><b>2.5 mm</b></div>
+    <div class="fld"><span>Latch / Handle</span><b>Magnet · Pull On ▾</b></div>
+    <div class="fld"><span>Sliding track</span><b>Wood dado (10/5) ▾</b></div>
+    <div class="fld"><span>Overlap / Pull</span><b>25 mm · Routed cup</b></div>
+    <div class="segs"><div class="tbtn sel">Rules (0E)</div><div class="tbtn">Cut List</div><div class="tbtn">BOM</div></div>
+    <div class="sum"><b>Right-hinged single leaf</b> · 595.5×755.5 mm · Targets ≥ 44 px · Pane ≤ 350 px</div>
+    <div class="acts"><div class="tbtn">CSV</div><div class="tbtn pri">Generate</div></div>
+  </div>
+  <div class="preview">
+    <div class="card">
+      <h4>Single Door (Right Hinge Swing)</h4>
+      <svg width="298" height="148" viewBox="0 0 298 148">
+        <rect x="44" y="10" width="210" height="30" fill="none" stroke="#667380" stroke-width="1.5"/>
+        <line x1="46" y1="40" x2="252" y2="40" stroke="#2ec4c6" stroke-width="4"/>
+        <circle cx="252" cy="40" r="5" fill="#ff8a3d"/>
+        <path d="M 46 40 A 206 100 0 0 0 252 140" fill="none" stroke="#ff8a3d" stroke-width="2" stroke-dasharray="5 3"/>
+        <line x1="252" y1="40" x2="252" y2="140" stroke="#2ec4c6" stroke-width="1.5" stroke-dasharray="2 2"/>
+        <rect x="46" y="32" width="8" height="8" fill="#2ec4c6"/>
+      </svg>
+    </div>
+    <div class="card">
+      <h4>Sliding Doors (2-Panel Bypass)</h4>
+      <svg width="298" height="92" viewBox="0 0 298 92">
+        <rect x="24" y="12" width="250" height="62" fill="none" stroke="#667380" stroke-width="1.5"/>
+        <line x1="28" y1="34" x2="170" y2="34" stroke="#2ec4c6" stroke-width="5"/>
+        <line x1="128" y1="52" x2="270" y2="52" stroke="#ff8a3d" stroke-width="5"/>
+        <circle cx="42" cy="34" r="3.5" fill="#d9dde1"/>
+        <circle cx="256" cy="52" r="3.5" fill="#d9dde1"/>
+      </svg>
+    </div>
+    <div class="badge">Crease-safe left pane (x = 10..360 px &lt; 376 px)</div>
+  </div>
+</body></html>

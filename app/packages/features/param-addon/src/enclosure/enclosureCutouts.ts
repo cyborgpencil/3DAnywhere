@@ -52,6 +52,7 @@ function buildWindowGlazingPanels(
       thicknessMm: r3(p.windowT),
       grain: 'free',
       material: mat.label,
+      materialKind: p.windowMaterial,
       edgeBanding: 'None',
       joineryNotes: edgeNote,
       cutouts: [],
@@ -65,11 +66,18 @@ function makeDoorHingeCutouts(
   doorMeta: DoorCalcMeta,
   leafIndex: number,
 ): PanelCutout[] {
-  if (!doorMeta.enabled || p.hingeType !== 'euro') return [];
+  if (
+    !doorMeta.enabled ||
+    doorMeta.isSliding ||
+    p.doorStyle === 'liftOff' ||
+    p.hingeType !== 'euro'
+  ) {
+    return [];
+  }
   const count = doorMeta.hingeCountPerLeaf;
   const cupFromEdge = r3(p.hingeCupC + BLUM_DEFAULTS.cupDiaMm / 2); // [V] C + 17.5 mm
-  const isRightLeaf = doorMeta.leafCount === 2 && leafIndex === 1;
-  const cx = isRightLeaf ? r3(doorMeta.leafW - cupFromEdge) : cupFromEdge;
+  const onRightEdge = doorMeta.leafCount === 2 ? leafIndex === 1 : p.hingeSide === 'right';
+  const cx = onRightEdge ? r3(doorMeta.leafW - cupFromEdge) : cupFromEdge;
   const edgePad = Math.min(BLUM_DEFAULTS.hingeEdgeOffsetMm, doorMeta.leafH * 0.22);
   const yPositions: number[] = [];
   for (let i = 0; i < count; i += 1) {
@@ -219,19 +227,58 @@ function collectPanelFaceHits(
   return faceHits;
 }
 
+function makeTrackGrooveCutouts(
+  p: EnclosureParams,
+  panel: PanelSpec,
+  doorMeta: DoorCalcMeta,
+): PanelCutout[] {
+  if (!doorMeta.isSliding || p.slidingTrackType !== 'woodDado') return [];
+  if (panel.id !== 'top' && panel.id !== 'bottom') return [];
+  const gw = doorMeta.slidingGrooveW;
+  const depth = panel.id === 'top' ? p.slidingTopGrooveMm : p.slidingBottomGrooveMm;
+  const spanW = r3(Math.max(40, panel.widthMm - 2));
+  const cx = r3(panel.widthMm / 2);
+  const cyFront = r3(8 + gw / 2);
+  const cyRear = r3(8 + gw + p.slidingGrooveWebMm + gw / 2);
+  return [
+    {
+      id: `${panel.id}-track-front`,
+      kind: 'trackGroove',
+      label: 'Front sliding groove',
+      cx,
+      cy: cyFront,
+      w: spanW,
+      h: gw,
+      blindDepthMm: r3(depth),
+    },
+    {
+      id: `${panel.id}-track-rear`,
+      kind: 'trackGroove',
+      label: 'Rear sliding groove',
+      cx,
+      cy: cyRear,
+      w: spanW,
+      h: gw,
+      blindDepthMm: r3(depth),
+    },
+  ];
+}
+
 function attachPanelCutouts(
   p: EnclosureParams,
   panel: PanelSpec,
   doorMeta: DoorCalcMeta,
 ): PanelSpec {
-  const cutouts: PanelCutout[] = [];
+  const cutouts: PanelCutout[] = [...panel.cutouts];
   if (panel.id === 'door-single' || panel.id === 'door-left') {
     cutouts.push(...makeDoorHingeCutouts(p, doorMeta, 0));
   } else if (panel.id === 'door-right') {
     cutouts.push(...makeDoorHingeCutouts(p, doorMeta, 1));
   }
+  cutouts.push(...makeTrackGrooveCutouts(p, panel, doorMeta));
 
-  if (p.windowEnabled && resolveFacePanelIds(p.windowFace).includes(panel.id)) {
+  const allowDoorWindow = !(doorMeta.isSliding && p.windowFace === 'door');
+  if (p.windowEnabled && allowDoorWindow && resolveFacePanelIds(p.windowFace).includes(panel.id)) {
     addWindowCutoutsToPanel(p, panel, cutouts);
   }
 
@@ -304,7 +351,8 @@ export function attachAllCutoutsAndGlazing(
   carcassW: number,
 ): readonly PanelSpec[] {
   const out = panels.map((panel) => attachPanelCutouts(p, panel, doorMeta));
-  if (p.windowEnabled) {
+  const emitDoorWindowGlazing = !(doorMeta.isSliding && p.windowFace === 'door');
+  if (p.windowEnabled && emitDoorWindowGlazing) {
     const glazing = buildWindowGlazingPanels(p, doorMeta.leafCount, carcassW);
     out.push(...glazing);
   }

@@ -1,11 +1,7 @@
 import { buildBasePanels } from './enclosureBasePanels';
 import { attachAllCutoutsAndGlazing } from './enclosureCutouts';
-import {
-  BLUM_DEFAULTS,
-  FIT_ALLOWANCE_MM,
-  SHEET_PRESETS,
-  recommendedEuroHingeCount,
-} from './enclosureData';
+import { FIT_ALLOWANCE_MM, SHEET_PRESETS } from './enclosureData';
+import { buildDoorPanels } from './enclosureDoors';
 import { r3, resolveCarcassDims } from './enclosureParams';
 import type {
   CarcassDims,
@@ -76,6 +72,7 @@ function makeTopBottomPanels(
     thicknessMm: r3(s.tTb),
     grain: p.grain,
     material: matName,
+    materialKind: 'wood' as const,
     edgeBanding: 'Front edge',
     joineryNotes: `${p.joinery} (${p.layout})`,
     cutouts: [],
@@ -131,6 +128,7 @@ function buildCarcassPanels(p: EnclosureParams, dims: CarcassDims): PanelSpec[] 
     thicknessMm: r3(s.tSide),
     grain: p.grain,
     material: matName,
+    materialKind: 'wood' as const,
     edgeBanding: 'Front edge',
     joineryNotes: s.sideNote,
     cutouts: [],
@@ -214,6 +212,7 @@ function buildBackPanel(p: EnclosureParams, dims: CarcassDims): PanelSpec[] {
       thicknessMm: r3(p.backT),
       grain: p.grain,
       material: matName,
+      materialKind: 'wood',
       edgeBanding: 'None',
       joineryNotes: note,
       cutouts: [],
@@ -232,105 +231,6 @@ function buildBackPanel(p: EnclosureParams, dims: CarcassDims): PanelSpec[] {
       ],
     },
   ];
-}
-
-function computeDoorMeta(p: EnclosureParams, dims: CarcassDims): DoorCalcMeta {
-  if (p.doorStyle === 'none') {
-    return {
-      enabled: false,
-      leafCount: 0,
-      leafW: 0,
-      leafH: 0,
-      doorT: 0,
-      overlayMm: 0,
-      hingeCountPerLeaf: 0,
-      recommendedHingesPerLeaf: 0,
-      leafWeightKg: 0,
-      minRevealMm: 0,
-      gasketClosedGapMm: 0,
-      doorPerimMm: 0,
-    };
-  }
-  const doorT = r3(p.doorTOverride > 0 ? p.doorTOverride : p.t);
-  const matInfo = SHEET_PRESETS[p.sheetPreset];
-  const leafCount = p.doorStyle === 'french' ? 2 : 1;
-  const isInset = p.doorStyle === 'inset' || p.doorStyle === 'liftOff';
-  const overlayA = isInset
-    ? 0
-    : p.doorStyle === 'halfOverlay'
-      ? r3(p.hingeFdHalf + p.hingeCupC - p.hingePlateH) // [V]
-      : r3(p.hingeFdFull + p.hingeCupC - p.hingePlateH); // [V]
-  const leafW = isInset
-    ? r3((dims.Wi - 2 * p.reveal - p.centerGap * (leafCount - 1)) / leafCount)
-    : r3((dims.Wi + 2 * overlayA - p.centerGap * (leafCount - 1)) / leafCount);
-  const leafH = isInset ? r3(dims.Hi - 2 * p.reveal) : r3(dims.Hi + 2 * overlayA);
-  const leafWeightKg = r3(Math.max(0, (leafW * leafH * doorT) / 1e9) * matInfo.densityKgM3);
-  const recHinges =
-    p.doorStyle === 'liftOff' ? 0 : recommendedEuroHingeCount(leafH, leafW, leafWeightKg);
-  const hingeCount = p.hingeCountOverride > 0 ? p.hingeCountOverride : recHinges;
-  return {
-    enabled: true,
-    leafCount,
-    leafW,
-    leafH,
-    doorT,
-    overlayMm: overlayA,
-    hingeCountPerLeaf: hingeCount,
-    recommendedHingesPerLeaf: recHinges,
-    leafWeightKg,
-    minRevealMm: BLUM_DEFAULTS.minReveal18Mm,
-    gasketClosedGapMm: p.doorGasket ? r3(p.gasketFreeT * (1 - p.gasketCompression)) : 0,
-    doorPerimMm: r3(leafCount * 2 * (leafW + leafH)),
-  };
-}
-
-function buildDoorPanels(
-  p: EnclosureParams,
-  dims: CarcassDims,
-): { readonly panels: PanelSpec[]; readonly meta: DoorCalcMeta } {
-  const meta = computeDoorMeta(p, dims);
-  if (!meta.enabled) return { panels: [], meta };
-  const matName = SHEET_PRESETS[p.sheetPreset].label;
-  const isInset = p.doorStyle === 'inset' || p.doorStyle === 'liftOff';
-  const planeOffsetY = p.doorStyle === 'inset' ? 0 : r3(-meta.doorT - meta.gasketClosedGapMm);
-  const z0 = isInset ? r3(dims.zBase + p.t + p.reveal) : r3(dims.zBase + p.t - meta.overlayMm);
-  const startX = isInset ? r3(p.t + p.reveal) : r3(p.t - meta.overlayMm);
-
-  const panels: PanelSpec[] = [];
-  for (let i = 0; i < meta.leafCount; i += 1) {
-    const x0 = r3(startX + i * (meta.leafW + p.centerGap));
-    const id = meta.leafCount === 2 ? (i === 0 ? 'door-left' : 'door-right') : 'door-single';
-    const name =
-      meta.leafCount === 2 ? (i === 0 ? 'Door Leaf (Left)' : 'Door Leaf (Right)') : 'Door Leaf';
-    panels.push({
-      id,
-      name,
-      role: 'door',
-      qty: 1,
-      lengthMm: meta.leafH,
-      widthMm: meta.leafW,
-      thicknessMm: meta.doorT,
-      grain: p.grain,
-      material: matName,
-      edgeBanding: 'All 4 edges',
-      joineryNotes: `${p.doorStyle}, ${p.hingeType} hinge (${String(meta.hingeCountPerLeaf)}/leaf, A=${String(meta.overlayMm)} mm)`,
-      cutouts: [],
-      placements: [
-        {
-          base: 'XZ',
-          planeOffsetMm: planeOffsetY,
-          direction: 'positive',
-          u0: x0,
-          v0: r3(-(z0 + meta.leafH)),
-          uSize: meta.leafW,
-          vSize: meta.leafH,
-          thicknessMm: meta.doorT,
-          uIsWidth: true,
-        },
-      ],
-    });
-  }
-  return { panels, meta };
 }
 
 /** Pure pipeline: EnclosureParams -> CarcassDims, Panel[], DoorCalcMeta, DrawerCalcMeta. */

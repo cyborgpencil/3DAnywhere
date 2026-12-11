@@ -1,5 +1,6 @@
 import { useState, type ReactElement } from 'react';
 import { isFeatureEnabled } from '@3da/core';
+import { EnclosureDoorPreview } from './EnclosureDoorPreview';
 import { MM_PER_INCH } from './enclosureData';
 import type { EnclosureEvaluation, ValidationIssue } from './enclosureTypes';
 
@@ -142,8 +143,8 @@ function BomView(props: { readonly evaluation: EnclosureEvaluation }): ReactElem
       </div>
       <div className="paddon-encl-phase2">
         {advanced
-          ? 'Advanced DXF / 2D Nesting / Assembly view enabled.'
-          : 'STL/3MF/STEP & Cut List CSV active. DXF per panel, 2D nesting & hardware editor are Phase 2 (flag: enclosureAdvancedOutputs).'}
+          ? 'Advanced DXF / 2D Nesting / Assembly view / 3-panel sliding enabled.'
+          : 'STL/3MF/STEP & Cut List CSV active. DXF per panel, 2D nesting, hardware editor, 3-panel bypass & soft-close sliding are Phase 2 (flag: enclosureAdvancedOutputs).'}
       </div>
     </div>
   );
@@ -166,6 +167,7 @@ export function EnclosureOutputsPanel(props: {
           <div key={i}>{line}</div>
         ))}
       </div>
+      <EnclosureDoorPreview evaluation={props.evaluation} />
       <div className="paddon-encl-tabs" role="tablist" aria-label="Enclosure outputs">
         <button
           type="button"

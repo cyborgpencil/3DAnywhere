@@ -1,5 +1,6 @@
 import type { ParametricObjectDefinition } from '@3da/core';
 import { ENCLOSURE_CARCASS_FIELDS } from './enclosureFieldsCarcass';
+import { ENCLOSURE_DOOR_FIELDS } from './enclosureFieldsDoors';
 import { ENCLOSURE_DOOR_AND_FEATURE_FIELDS } from './enclosureFieldsFeatures';
 
 export const PARAMETRIC_ENCLOSURE_DEFINITION: ParametricObjectDefinition = {
@@ -7,11 +8,15 @@ export const PARAMETRIC_ENCLOSURE_DEFINITION: ParametricObjectDefinition = {
   name: 'Parametric Enclosure',
   category: 'Enclosures & Cases',
   description:
-    'Sheet-goods cabinet/printer enclosure with measured t-everywhere joinery, Euro 35mm doors, glazing, vents, base drawers/casters, live validation, Cut List CSV & BOM.',
+    'Sheet-goods cabinet/printer enclosure with measured t-everywhere joinery, Euro 35mm single/French & sliding bypass doors, glazing, vents, base drawers/casters, live validation, Cut List CSV & BOM.',
   bodyCountEstimate: 9,
   builtin: true,
   generator: 'parametric-enclosure',
-  fields: [...ENCLOSURE_CARCASS_FIELDS, ...ENCLOSURE_DOOR_AND_FEATURE_FIELDS],
+  fields: [
+    ...ENCLOSURE_CARCASS_FIELDS,
+    ...ENCLOSURE_DOOR_FIELDS,
+    ...ENCLOSURE_DOOR_AND_FEATURE_FIELDS,
+  ],
   presets: [
     {
       id: 'printer-cabinet',
@@ -99,6 +104,58 @@ export const PARAMETRIC_ENCLOSURE_DEFINITION: ParametricObjectDefinition = {
         ventKind: 'slots',
         ventSlotH: 50,
         glandThread: 'PG11',
+        baseEnabled: false,
+      },
+    },
+    {
+      id: 'single-door',
+      label: 'Single Door (Left Hinge)',
+      values: {
+        W: 600,
+        D: 550,
+        H: 760,
+        sheetPreset: 'ply-23/32',
+        t: 18.26,
+        joinery: 'dado',
+        backType: 'rabbet',
+        doorStyle: 'single',
+        doorOverlayMode: 'fullOverlay',
+        hingeSide: 'left',
+        latchType: 'magnet',
+        doorHandle: true,
+        windowEnabled: false,
+        fanSize: '120',
+        ventKind: 'slots',
+        glandThread: 'M20',
+        baseEnabled: false,
+      },
+    },
+    {
+      id: 'sliding-doors',
+      label: 'Sliding Doors (Bypass)',
+      values: {
+        W: 800,
+        D: 600,
+        H: 760,
+        sheetPreset: 'ply-23/32',
+        t: 18.26,
+        topBottomTOverride: 21,
+        joinery: 'dado',
+        backType: 'rabbet',
+        doorStyle: 'sliding',
+        slidingTrackType: 'woodDado',
+        slidingTopGrooveMm: 10,
+        slidingBottomGrooveMm: 5,
+        slidingGrooveClearMm: 1.5,
+        slidingOverlapMm: 25,
+        slidingGrooveWebMm: 6,
+        slidingPanelMaterial: 'acrylic',
+        slidingPanelT: 6,
+        slidingFingerPull: 'routedCup',
+        windowEnabled: false,
+        fanSize: '120',
+        ventKind: 'slots',
+        glandThread: 'M20',
         baseEnabled: false,
       },
     },

@@ -177,18 +177,30 @@ export const BLUM_DEFAULTS = {
   system32LineMm: 37, // [V]
 } as const;
 
+/** Minimum reveal allowed by Euro hinge geometry for door thickness [V]. */
+export function minEuroHingeReveal(doorT: number): number {
+  return doorT >= 18.5 ? 0.8 : 0.6; // [V] Section 5.2 (0.6 at 18 mm, 0.8 at 19 mm)
+}
+
 /** Blum height/weight hinge count table with >600 mm width rule [V]. */
 export function recommendedEuroHingeCount(
   leafHeightMm: number,
   leafWidthMm: number,
   leafWeightKg: number,
+  isGlazed = false,
 ): number {
   let count = 2;
   if (leafHeightMm > 2032 || leafWeightKg > 20.4) count = 5;
   else if (leafHeightMm > 1524 || leafWeightKg > 13.6) count = 4;
   else if (leafHeightMm > 1016 || leafWeightKg > 6.8) count = 3;
-  // Glazed/heavy doors use stricter European 6-12 kg threshold [V]
-  if (leafWeightKg > 6.0 && count < 3) count = 3;
+  // Glazed/heavy doors use stricter European 6-12 kg / 12-18 kg thresholds [V]
+  if (isGlazed) {
+    if (leafWeightKg > 18.0 && count < 5) count = 5;
+    else if (leafWeightKg > 12.0 && count < 4) count = 4;
+    else if (leafWeightKg > 6.0 && count < 3) count = 3;
+  } else if (leafWeightKg > 6.0 && count < 3) {
+    count = 3;
+  }
   if (leafWidthMm > 600) count += 1; // [V] +1 if wider than 600 mm
   return count;
 }

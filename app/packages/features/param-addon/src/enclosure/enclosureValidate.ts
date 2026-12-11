@@ -1,4 +1,5 @@
 import { GLAND_SPECS, SHEET_PRESETS, computeGlazingThermalClearance } from './enclosureData';
+import { validateDoorOptions } from './enclosureDoorsValidate';
 import { r2 } from './enclosureParams';
 import type {
   BomSummary,
@@ -128,7 +129,13 @@ function validateFanAndHingeZone(
     }
   }
   for (const cup of hingeCups) {
-    const dist = Math.hypot(c.cx - cup.cx, c.cy - cup.cy) - Math.max(boxW, boxH) / 2;
+    const x0 = c.cx - boxW / 2;
+    const x1 = c.cx + boxW / 2;
+    const y0 = c.cy - boxH / 2;
+    const y1 = c.cy + boxH / 2;
+    const dx = Math.max(x0 - cup.cx, 0, cup.cx - x1);
+    const dy = Math.max(y0 - cup.cy, 0, cup.cy - y1);
+    const dist = Math.hypot(dx, dy);
     if (dist < 50) {
       out.push({
         rule: 'Hinge zone',
@@ -198,7 +205,14 @@ function validateSingleCutout(
 function validatePanelCutouts(p: EnclosureParams, panel: PanelSpec, out: ValidationIssue[]): void {
   if (panel.role === 'glazing') return;
   const edgeRec = Math.max(25, 1.5 * p.t);
-  const boxes = panel.cutouts.filter((c) => c.kind !== 'hingeCup' && c.kind !== 'windowRabbet');
+  const boxes = panel.cutouts.filter(
+    (c) =>
+      c.kind !== 'hingeCup' &&
+      c.kind !== 'windowRabbet' &&
+      c.kind !== 'trackGroove' &&
+      c.kind !== 'fingerPull' &&
+      c.kind !== 'fingerPullCup',
+  );
   const hingeCups = panel.cutouts.filter((c) => c.kind === 'hingeCup');
   let openArea = 0;
   for (const c of boxes) {
@@ -233,38 +247,12 @@ function validatePanelCutouts(p: EnclosureParams, panel: PanelSpec, out: Validat
 
 function validateDoorsAndGlazing(
   p: EnclosureParams,
+  carcassDims: CarcassDims,
   doorMeta: DoorCalcMeta,
   out: ValidationIssue[],
 ): void {
-  if (doorMeta.enabled) {
-    if (p.hingeCountOverride > 0 && p.hingeCountOverride < doorMeta.recommendedHingesPerLeaf) {
-      out.push({
-        rule: 'Hinge count',
-        level: 'warning',
-        message: `Hinge count (${String(p.hingeCountOverride)}) is below Blum recommendation (${String(doorMeta.recommendedHingesPerLeaf)}/leaf).`,
-      });
-    }
-    if (p.reveal < doorMeta.minRevealMm || p.reveal > 5) {
-      out.push({
-        rule: 'Door reveal',
-        level: 'warning',
-        message: `Door reveal (${String(p.reveal)} mm) should stay in ${String(doorMeta.minRevealMm)}-5 mm.`,
-      });
-    }
-    if (p.doorGasket && (p.gasketCompression < 0.25 || p.gasketCompression > 0.5)) {
-      out.push({
-        rule: 'Gasket compression',
-        level: 'warning',
-        message: `Gasket compression (${String(Math.round(p.gasketCompression * 100))}%) should be 25-50%.`,
-      });
-    }
-    out.push({
-      rule: 'Door swing',
-      level: 'info',
-      message: `Clear front swing space needed >= ${String(r2(doorMeta.leafW))} mm per leaf.`,
-    });
-  }
-  if (p.windowEnabled) {
+  validateDoorOptions(p, carcassDims, doorMeta, out);
+  if (p.windowEnabled && !(doorMeta.isSliding && p.windowFace === 'door')) {
     const reqClear = computeGlazingThermalClearance(
       Math.max(p.windowW + 2 * p.windowBite, p.windowH + 2 * p.windowBite),
       p.windowMaterial,
@@ -377,7 +365,7 @@ export function validateEnclosure(
   for (const panel of panels) {
     validatePanelCutouts(p, panel, out);
   }
-  validateDoorsAndGlazing(p, doorMeta, out);
+  validateDoorsAndGlazing(p, carcassDims, doorMeta, out);
   validateVentsBaseAndSheet(p, carcassDims, panels, drawerMeta, bom, out);
   return out;
 }

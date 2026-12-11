@@ -9,7 +9,13 @@ export type FastenerKind =
   'confirmat' | 'pocket' | 'cam' | 'screw' | 'dowel' | 'biscuit' | 'domino' | 'glueOnly';
 export type ReliefKind = 'dogbone' | 'tbone' | 'none';
 export type BackType = 'none' | 'overlay' | 'rabbet' | 'groove';
-export type DoorStyle = 'none' | 'inset' | 'fullOverlay' | 'halfOverlay' | 'french' | 'liftOff';
+export type DoorStyle =
+  'none' | 'inset' | 'fullOverlay' | 'halfOverlay' | 'french' | 'single' | 'sliding' | 'liftOff';
+export type SingleDoorOverlay = 'fullOverlay' | 'inset' | 'halfOverlay';
+export type HingeSide = 'left' | 'right';
+export type SlidingTrackType = 'woodDado' | 'plasticStrip' | 'aluminumKit';
+export type SlidingPanelMaterial = 'acrylic' | 'polycarbonate' | 'glass' | 'plywood';
+export type SlidingFingerPull = 'routedCup' | 'throughHole' | 'none';
 export type HingeType = 'euro' | 'butt' | 'piano' | 'flag';
 export type LatchType = 'magnet' | 'ball' | 'draw' | 'none';
 export type GlazingMaterial = 'acrylic' | 'polycarbonate' | 'glass';
@@ -54,6 +60,9 @@ export type EnclosureParams = {
   readonly backT: number;
   readonly backSetback: number;
   readonly doorStyle: DoorStyle;
+  readonly doorOverlayMode: SingleDoorOverlay;
+  readonly hingeSide: HingeSide;
+  readonly doorHandle: boolean;
   readonly hingeType: HingeType;
   readonly hingeCupC: number;
   readonly hingePlateH: number;
@@ -66,6 +75,15 @@ export type EnclosureParams = {
   readonly doorGasket: boolean;
   readonly gasketFreeT: number;
   readonly gasketCompression: number;
+  readonly slidingTrackType: SlidingTrackType;
+  readonly slidingTopGrooveMm: number;
+  readonly slidingBottomGrooveMm: number;
+  readonly slidingGrooveClearMm: number;
+  readonly slidingOverlapMm: number;
+  readonly slidingGrooveWebMm: number;
+  readonly slidingPanelMaterial: SlidingPanelMaterial;
+  readonly slidingPanelT: number;
+  readonly slidingFingerPull: SlidingFingerPull;
   readonly windowEnabled: boolean;
   readonly windowFace: EnclosureFace;
   readonly windowW: number;
@@ -103,7 +121,17 @@ export type EnclosureParams = {
 };
 
 export type PanelCutoutKind =
-  'window' | 'windowRabbet' | 'fan' | 'vent' | 'duct' | 'gland' | 'grommet' | 'hingeCup';
+  | 'window'
+  | 'windowRabbet'
+  | 'fan'
+  | 'vent'
+  | 'duct'
+  | 'gland'
+  | 'grommet'
+  | 'hingeCup'
+  | 'trackGroove'
+  | 'fingerPull'
+  | 'fingerPullCup';
 
 export type PanelCutout = {
   readonly id: string;
@@ -140,7 +168,8 @@ export type PanelRole =
   | 'basePlate'
   | 'drawer'
   | 'drawerFront'
-  | 'caster';
+  | 'caster'
+  | 'trackRail';
 
 export type PanelWorldPlacement = {
   readonly base: 'XY' | 'YZ' | 'XZ';
@@ -168,6 +197,7 @@ export type PanelSpec = {
   readonly thicknessMm: number;
   readonly grain: 'length' | 'width' | 'free';
   readonly material: string;
+  readonly materialKind?: 'wood' | GlazingMaterial | 'hardware' | undefined;
   readonly edgeBanding: string;
   readonly joineryNotes: string;
   readonly cutouts: readonly PanelCutout[];
@@ -186,6 +216,9 @@ export type CarcassDims = {
 
 export type DoorCalcMeta = {
   readonly enabled: boolean;
+  readonly doorStyle: DoorStyle;
+  readonly hingeSide: HingeSide;
+  readonly isSliding: boolean;
   readonly leafCount: number;
   readonly leafW: number;
   readonly leafH: number;
@@ -197,6 +230,13 @@ export type DoorCalcMeta = {
   readonly minRevealMm: number;
   readonly gasketClosedGapMm: number;
   readonly doorPerimMm: number;
+  readonly slidingPanelW: number;
+  readonly slidingPanelH: number;
+  readonly slidingGrooveW: number;
+  readonly slidingTopEngagementMm: number;
+  readonly slidingLiftClearanceMm: number;
+  readonly slidingTotalTrackDepthMm: number;
+  readonly slidingThermalClearMm: number;
 };
 
 export type DrawerCalcMeta = {

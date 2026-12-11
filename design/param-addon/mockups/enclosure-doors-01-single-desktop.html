@@ -1,0 +1,113 @@
+<!doctype html>
+<html><head><meta charset="utf-8" /><style>
+:root { --bg:#1b1e21; --panel:#262a2e; --panel2:#2f3439; --line:#3a4046; --txt:#d9dde1; --dim:#8b939b; --tq:#2ec4c6; --or:#ff8a3d; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { width:1280px; height:720px; background:var(--bg); font-family:Inter,Roboto,'Segoe UI',sans-serif; color:var(--txt); overflow:hidden; position:relative; }
+.canvas { position:absolute; inset:0; background:radial-gradient(ellipse at 68% 48%, #252a30 0%, #1b1e21 72%); }
+.rail { position:absolute; top:10px; bottom:52px; width:66px; background:var(--panel); border:1px solid var(--line); border-radius:14px; display:flex; flex-direction:column; align-items:center; padding:6px 0; gap:2px; }
+.rail.l { left:8px; } .rail.r { right:8px; }
+.btn { width:60px; height:42px; border-radius:10px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:11px; color:var(--dim); }
+.btn.on { background:#2ec4c622; color:var(--tq); outline:1.5px solid var(--tq); }
+.mdd { width:58px; height:28px; border-radius:8px; background:var(--bg); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; }
+.pill { position:absolute; top:10px; left:65%; transform:translateX(-50%); font-size:12px; background:#262a2ef0; border:1px solid var(--line); padding:5px 14px; border-radius:12px; }
+.pill b { color:var(--tq); }
+.dialog { position:absolute; left:84px; top:10px; width:422px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:10px 12px; box-shadow:0 12px 32px #000b; }
+.dhead { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+.dhead h3 { font-size:14px; font-weight:700; }
+.badge { font-size:10.5px; padding:2px 7px; border-radius:7px; background:#2ec4c620; color:var(--tq); border:1px solid #2ec4c644; font-weight:600; }
+.presets { display:flex; gap:4px; margin-bottom:6px; flex-wrap:wrap; }
+.pchip { flex:1; min-width:85px; height:26px; border-radius:7px; background:var(--bg); border:1px solid var(--line); font-size:10.5px; display:flex; align-items:center; justify-content:center; color:var(--dim); padding:0 6px; }
+.pchip.sel { border-color:var(--tq); color:var(--tq); background:#2ec4c61a; font-weight:700; }
+.grid { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+.sec { grid-column:1 / -1; font-size:10.5px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; color:var(--tq); padding-top:2px; }
+.fld { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:4px 8px; display:flex; justify-content:space-between; align-items:center; font-size:10.5px; min-height:27px; gap:4px; }
+.fld span { color:var(--dim); } .fld b { color:var(--txt); } .fld.sel b::after { content:' ▾'; color:var(--dim); }
+.fld.dis { opacity:0.55; }
+.preview-box { margin-top:7px; background:#181b1e; border:1px solid var(--line); border-radius:10px; padding:6px 10px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.preview-meta { font-size:10.5px; line-height:1.4; color:var(--dim); }
+.preview-meta b { color:var(--txt); }
+.subtabs { display:flex; gap:4px; margin-top:7px; background:var(--bg); padding:3px; border-radius:8px; }
+.stab { flex:1; text-align:center; padding:4px 0; border-radius:6px; font-size:11px; color:var(--dim); font-weight:600; }
+.stab.on { background:var(--panel2); color:var(--tq); }
+.sum { margin-top:6px; background:#2ec4c614; border:1px solid #2ec4c644; border-radius:9px; padding:6px 8px; font-size:10.5px; line-height:1.4; }
+.sum b { color:var(--tq); }
+.infopill { display:inline-block; margin-top:3px; padding:1px 6px; border-radius:5px; background:#2ec4c622; color:var(--tq); font-weight:700; font-size:10px; }
+.dbtns { display:flex; gap:8px; margin-top:8px; }
+.dbtns div { flex:1; height:32px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; }
+.ok { background:var(--tq); color:#0d1f20; } .no { background:var(--panel2); color:var(--txt); }
+.timeline { position:absolute; left:8px; right:8px; bottom:6px; height:38px; background:var(--panel); border:1px solid var(--line); border-radius:14px; display:flex; align-items:center; justify-content:space-between; padding:0 10px; font-size:11.5px; color:var(--dim); }
+.tchips { display:flex; align-items:center; gap:6px; }
+.chip { background:var(--panel2); border:1px solid var(--tq); color:var(--txt); padding:4px 10px; border-radius:8px; font-weight:600; }
+.rbar { width:3px; height:22px; background:var(--or); border-radius:2px; }
+.fbtn { background:var(--panel2); border:1px solid var(--line); color:var(--txt); padding:4px 12px; border-radius:8px; font-weight:600; }
+.cube { position:absolute; right:86px; bottom:58px; width:78px; height:78px; background:#262a2edd; border:1px solid var(--line); border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:700; color:var(--dim); }
+.callout { position:absolute; background:#262a2ef0; border:1px solid #2ec4c666; border-radius:10px; padding:6px 10px; font-size:11px; line-height:1.35; box-shadow:0 6px 18px #0009; }
+.callout b { color:var(--tq); }
+</style></head>
+<body>
+  <div class="canvas"></div>
+  <div class="pill"><b>Part 1</b> · Parametric Enclosure · Single Door (Left Hinge)</div>
+  <div class="rail l"><div class="mdd">Part ▾</div><div class="btn">Extrude</div><div class="btn">Revolve</div><div class="btn">Fillet</div><div class="btn">Hole</div><div class="btn">Bool</div><div class="btn">Bridge</div><div class="btn on">More</div></div>
+  <div class="rail r"><div class="btn on">Select</div><div class="btn">Move</div><div class="btn">Measure</div><div class="btn">Lay flat</div><div class="btn">Export</div><div class="btn">Settings</div></div>
+  <div class="dialog">
+    <div class="dhead"><h3>Parametric Enclosure</h3><span class="badge">Single Door · Blum 35 mm</span></div>
+    <div class="presets"><div class="pchip">Printer 700×600</div><div class="pchip sel">Single Door (Left)</div><div class="pchip">Sliding Bypass</div></div>
+    <div class="grid">
+      <div class="sec">Doors, Hinges &amp; Seal</div>
+      <div class="fld sel"><span>Door style</span><b>Single door</b></div>
+      <div class="fld sel"><span>Hinge side</span><b>Left</b></div>
+      <div class="fld sel"><span>Single overlay</span><b>Full overlay</b></div>
+      <div class="fld"><span>Cup C / H / FD</span><b>5 / 0 / 11 mm</b></div>
+      <div class="fld"><span>Door reveal</span><b>2.5 mm</b></div>
+      <div class="fld dis"><span>Center gap</span><b>French only</b></div>
+      <div class="fld sel"><span>Latch / catch</span><b>Magnet (right)</b></div>
+      <div class="fld"><span>Door handle / pull</span><b>On</b></div>
+      <div class="sec">Sliding Doors &amp; Track (inactive)</div>
+      <div class="fld dis"><span>Track type</span><b>Sliding only</b></div>
+      <div class="fld dis"><span>Overlap / Pull</span><b>Sliding only</b></div>
+    </div>
+    <div class="preview-box">
+      <svg width="112" height="72" viewBox="0 0 112 72">
+        <rect x="14" y="8" width="84" height="22" fill="none" stroke="#667380" stroke-width="1.5"/>
+        <line x1="16" y1="30" x2="96" y2="30" stroke="#2ec4c6" stroke-width="3"/>
+        <circle cx="16" cy="30" r="3.5" fill="#ff8a3d"/>
+        <path d="M 96 30 A 80 80 0 0 1 16 68" fill="none" stroke="#ff8a3d" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <line x1="16" y1="30" x2="16" y2="68" stroke="#2ec4c6" stroke-width="1.5" stroke-dasharray="2 2"/>
+        <rect x="91" y="25" width="5" height="5" fill="#2ec4c6"/>
+      </svg>
+      <div class="preview-meta">
+        <b>Top-down swing arc (Left hinge)</b><br/>
+        Leaf: <b>595.5 × 755.5 mm</b> (A = 16 mm)<br/>
+        Hinges: <b>2 × Blum 35 mm</b> · Catch + Pull: <b>Right</b>
+      </div>
+    </div>
+    <div class="subtabs"><div class="stab on">Rules (0E / 0W)</div><div class="stab">Cut List (6)</div><div class="stab">BOM</div></div>
+    <div class="sum">
+      <b>Outside:</b> 600×550×760 mm · <b>t = 18.26 mm</b> · <b>2 sheets</b> · <b>26.4 kg</b><br/>
+      <span class="infopill">INFO · Left-hinged swing arc clear space ≥ 595.5 mm</span>
+    </div>
+    <div class="dbtns"><div class="no">Save Def</div><div class="ok">Update &amp; Regenerate</div></div>
+  </div>
+  <svg style="position:absolute;left:530px;top:62px;width:660px;height:585px;" viewBox="0 0 660 585">
+    <polygon points="170,120 465,72 570,127 275,175" fill="#3a444e" stroke="#2ec4c6" stroke-width="2"/>
+    <polygon points="170,120 275,175 275,485 170,430" fill="#2c343c" stroke="#2ec4c6" stroke-width="2"/>
+    <polygon points="465,72 570,127 570,437 465,382" fill="#242b32" stroke="#667380" stroke-width="1.5"/>
+    <!-- Single Full-Overlay Leaf -->
+    <polygon points="278,178 567,130 567,440 278,488" fill="#46525d" stroke="#2ec4c6" stroke-width="2.4"/>
+    <!-- Left-edge Euro 35mm Hinge Cups (dashed) -->
+    <circle cx="294" cy="222" r="10" fill="none" stroke="#ff8a3d" stroke-width="2" stroke-dasharray="3 2"/>
+    <circle cx="294" cy="438" r="10" fill="none" stroke="#ff8a3d" stroke-width="2" stroke-dasharray="3 2"/>
+    <!-- Opposite-edge Catch & Pull Bar -->
+    <rect x="546" y="255" width="7" height="62" rx="2" fill="#2ec4c6" stroke="#0d1f20" stroke-width="1"/>
+    <circle cx="554" cy="210" r="4" fill="#ff8a3d"/>
+    <!-- 90-deg Swing Arc Indication -->
+    <path d="M 567 440 Q 430 535 278 488" fill="none" stroke="#ff8a3d" stroke-width="2" stroke-dasharray="6 4"/>
+  </svg>
+  <div class="callout" style="left:545px;top:90px;"><b>Single Leaf Full Overlay</b><br/>W<sub>i</sub> + 2A = 595.5 mm · H<sub>i</sub> + 2A = 755.5 mm</div>
+  <div class="callout" style="left:535px;top:495px;"><b>Left Hinge Side</b> · 35 mm cups at 100 mm from ends<br/>90° swing arc on left · <b>Magnet catch + pull</b> on right</div>
+  <div class="timeline">
+    <div class="tchips"><div class="chip">Enclosure (13)</div><div class="rbar"></div><div style="color:var(--txt)">6 panels · Single door (Left)</div></div>
+    <div class="fbtn">Files</div>
+  </div>
+  <div class="cube">ISO / FRONT</div>
+</body></html>

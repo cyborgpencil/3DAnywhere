@@ -64,15 +64,41 @@ function appendFastenerBom(p: EnclosureParams, carcassDims: CarcassDims, hw: Bom
 
 function appendDoorHardwareBom(
   p: EnclosureParams,
+  carcassDims: CarcassDims,
   doorMeta: DoorCalcMeta,
   hw: BomLineItem[],
 ): void {
-  if (doorMeta.enabled && p.doorStyle !== 'liftOff') {
+  if (!doorMeta.enabled) return;
+  if (doorMeta.isSliding) {
+    const trackLenMm = r2(2 * carcassDims.Wi);
+    const trackItem =
+      p.slidingTrackType === 'woodDado'
+        ? 'Sliding dado tracks (wood, wax)'
+        : p.slidingTrackType === 'plasticStrip'
+          ? 'Plastic sliding track strip'
+          : 'Aluminum sliding track kit';
+    hw.push({
+      item: trackItem,
+      qtyLabel: `${String(trackLenMm)} mm`,
+      note: `Top+bottom (${String(r2(carcassDims.Wi))} mm ea, ${String(r2(doorMeta.slidingGrooveW))} mm W)`,
+    });
+    if (p.slidingFingerPull !== 'none') {
+      hw.push({
+        item: 'Sliding finger pulls',
+        qtyLabel: '2 ea',
+        note:
+          p.slidingFingerPull === 'routedCup' ? 'Routed outer-edge cups' : '25 mm through-holes',
+      });
+    }
+    return;
+  }
+  if (p.doorStyle !== 'liftOff') {
     const totalHinges = doorMeta.leafCount * doorMeta.hingeCountPerLeaf;
+    const sideNote = doorMeta.leafCount === 1 ? `, ${p.hingeSide} side` : '';
     hw.push({
       item: p.hingeType === 'euro' ? 'Euro 35mm hinges' : `${p.hingeType} hinges`,
       qtyLabel: `${String(totalHinges)} ea`,
-      note: `${String(doorMeta.hingeCountPerLeaf)}/leaf (overlay ${String(r2(doorMeta.overlayMm))} mm)`,
+      note: `${String(doorMeta.hingeCountPerLeaf)}/leaf (overlay ${String(r2(doorMeta.overlayMm))} mm${sideNote})`,
     });
     if (p.hingeType === 'euro') {
       hw.push({
@@ -82,14 +108,21 @@ function appendDoorHardwareBom(
       });
     }
   }
-  if (doorMeta.enabled && p.latchType !== 'none') {
+  if (p.latchType !== 'none') {
     hw.push({
       item: `${p.latchType} catch / latch`,
       qtyLabel: `${String(doorMeta.leafCount)} ea`,
-      note: 'One per door leaf',
+      note: doorMeta.leafCount === 1 ? 'Opposite hinge edge' : 'One per door leaf',
     });
   }
-  if (doorMeta.enabled && p.doorGasket) {
+  if (p.doorHandle) {
+    hw.push({
+      item: 'Door handle / pull',
+      qtyLabel: `${String(doorMeta.leafCount)} ea`,
+      note: doorMeta.leafCount === 1 ? 'Opposite hinge edge' : 'One per door leaf',
+    });
+  }
+  if (p.doorGasket) {
     hw.push({
       item: 'Door seal gasket',
       qtyLabel: `${String(r2((doorMeta.doorPerimMm * 1.05) / 1000))} m`,
@@ -105,10 +138,10 @@ function buildHardwareBomLines(
   drawerMeta: DrawerCalcMeta,
 ): readonly BomLineItem[] {
   const hw: BomLineItem[] = [];
-  appendDoorHardwareBom(p, doorMeta, hw);
+  appendDoorHardwareBom(p, carcassDims, doorMeta, hw);
   appendFastenerBom(p, carcassDims, hw);
 
-  if (p.windowEnabled) {
+  if (p.windowEnabled && !(doorMeta.isSliding && p.windowFace === 'door')) {
     const perim =
       2 * (p.windowW + p.windowH) * (p.windowFace === 'door' && doorMeta.leafCount === 2 ? 2 : 1);
     const screwQty = Math.max(4, Math.ceil(perim / 150)); // [G] Section 9.5
@@ -174,16 +207,22 @@ export function buildBomSummary(
   let woodAreaMm2 = 0;
   let woodVolM3 = 0;
   let glazingAreaMm2 = 0;
-  let glazingVolM3 = 0;
+  let glazingWeightKgExtra = 0;
   let glazingCount = 0;
 
   for (const panel of panels) {
+    if (panel.role === 'trackRail') continue;
     const area = panel.lengthMm * panel.widthMm * panel.qty;
     const vol = (area * panel.thicknessMm) / 1e9;
     if (panel.role === 'glazing') {
+      const glazeMat =
+        panel.materialKind && panel.materialKind !== 'wood' && panel.materialKind !== 'hardware'
+          ? panel.materialKind
+          : p.windowMaterial;
       glazingAreaMm2 += area;
-      glazingVolM3 += vol;
       glazingCount += panel.qty;
+      const density = GLAZING_DATA[glazeMat].densityKgM3;
+      glazingWeightKgExtra += vol * density;
     } else {
       woodAreaMm2 += area;
       woodVolM3 += vol;
@@ -196,7 +235,7 @@ export function buildBomSummary(
   const totalSheetMm2 = sheetCount * sheetAreaMm2;
   const wastePct = Math.max(0, Math.round((1 - woodAreaMm2 / totalSheetMm2) * 100));
   const woodWeightKg = r2(woodVolM3 * matInfo.densityKgM3);
-  const glazingWeightKg = r2(glazingVolM3 * GLAZING_DATA[p.windowMaterial].densityKgM3);
+  const glazingWeightKg = r2(glazingWeightKgExtra);
   const totalWeightKg = r2(woodWeightKg + glazingWeightKg + p.payloadWeightKg);
   const activeCasters = Math.max(1, p.casterCount > 1 ? p.casterCount - 1 : 1);
   const requiredCasterLoadKg = r2((totalWeightKg / activeCasters) * 1.35); // [V]/[G] W/(C-1) * 1.35

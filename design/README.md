@@ -368,6 +368,9 @@ Every frame, what it shows, its build status (**built** / **partial** / **not bu
 | `param-addon\mockups\parametric-enclosure-01-desktop.png` | Desktop `Parametric Enclosure` (`3D Printer 700×600×800`, actual `t`, Dado/Rabbet, French Euro 35mm doors, Acrylic glazing, 120mm fan + M20 gland, Rules/Cut List/BOM). | built (`parametric-enclosure.spec.ts`) | `features/param-addon/src/enclosure/*`, `EnclosureOutputsPanel.tsx` |
 | `param-addon\mockups\parametric-enclosure-02-cutlist-bom.png` | Desktop single-source Cut List table (`mm` & `in`, `Download CSV`), BOM Summary, Live §9.4 Validation, and Phase 2 `enclosureAdvancedOutputs` note. | built (`parametric-enclosure.spec.ts`) | `enclosureOutputs.ts`, `enclosureValidate.ts`, `EnclosureOutputsPanel.tsx` |
 | `param-addon\mockups\parametric-enclosure-03-inner.png` | Inner-screen (`752 × 835`) crease-safe `Parametric Enclosure` left pane (`<= 350 px`, `>= 44 px` targets). | built (`parametric-enclosure.spec.ts`) | `features/param-addon`, `paramAddon.css` |
+| `param-addon\mockups\enclosure-doors-01-single-desktop.png` | Desktop `Parametric Enclosure` `Single door` (`Left`/`Right` hinge side, overlay modes, 35 mm Blum cups, opposite catch/pull, live swing arc preview). | built (`parametric-enclosure.spec.ts`) | `enclosureDoors.ts`, `EnclosureDoorPreview.tsx` |
+| `param-addon\mockups\enclosure-doors-02-sliding-desktop.png` | Desktop `Parametric Enclosure` `Sliding doors` (2-panel bypass, wood dado/plastic/aluminum tracks, 10/5 mm lift-in grooves, 25 mm overlap, routed-cup/hole pulls, no hinges/swing). | built (`parametric-enclosure.spec.ts`) | `enclosureDoors.ts`, `enclosureDoorsValidate.ts` |
+| `param-addon\mockups\enclosure-doors-03-inner.png` | Inner-screen (`752 × 835`) crease-safe `Parametric Enclosure` Single & Sliding door pane (`<= 350 px`, `>= 44 px` targets). | built (`parametric-enclosure.spec.ts`) | `features/param-addon`, `paramAddon.css` |
 
 ## Frames to redraw
 
