@@ -241,7 +241,8 @@ export const BOLT_TOOL_DEFINITION: ParametricObjectDefinition = {
       kind: 'boolean',
       section: 'Threads & Chamfers',
       defaultValue: false,
-      helpText: 'Models ISO/ASME thread geometry on the bolt shank and nut bore (off = plain shank/bore).',
+      helpText:
+        'Models ISO/ASME thread geometry on the bolt shank and nut bore (off = plain shank/bore).',
     },
     {
       key: 'enableChamfer',

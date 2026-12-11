@@ -430,10 +430,7 @@ describe('ParamAddonPanel', () => {
       rootEl,
       'param-addon-field-enableChamfer',
     ) as HTMLInputElement;
-    const chamferMode = queryByTestId(
-      rootEl,
-      'param-addon-field-chamferMode',
-    ) as HTMLSelectElement;
+    const chamferMode = queryByTestId(rootEl, 'param-addon-field-chamferMode') as HTMLSelectElement;
     const chamferSize = queryByTestId(
       rootEl,
       'param-addon-field-chamferSizeMm',

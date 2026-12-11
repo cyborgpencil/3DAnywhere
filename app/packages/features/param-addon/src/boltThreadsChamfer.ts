@@ -230,15 +230,7 @@ export function emitNutBoreThreadsAndChamfer(
       Math.min(spec.nutAFMm * 0.92, Math.max(coreBoreD + 0.24, coreBoreD + 2 * radialDelta)),
     );
     const innerCutD = r3(Math.max(0.4, coreBoreD - 0.04));
-    emitNutChamferCone(
-      b,
-      p,
-      `${label} Entry Chamfer`,
-      -0.04,
-      outerD,
-      chamferH,
-      innerCutD,
-    );
+    emitNutChamferCone(b, p, `${label} Entry Chamfer`, -0.04, outerD, chamferH, innerCutD);
     if (style !== 'cap') {
       emitNutChamferCone(
         b,

@@ -35,7 +35,11 @@ function validateBoltSpec(spec: ResolvedBoltSpec): string[] {
     errors.push('Nut fit clearance must be between 0 mm and 1.0 mm.');
   }
   if (spec.enableChamfer && spec.chamferMode === 'custom') {
-    if (!Number.isFinite(spec.chamferSizeMm) || spec.chamferSizeMm < 0.1 || spec.chamferSizeMm > 5.0) {
+    if (
+      !Number.isFinite(spec.chamferSizeMm) ||
+      spec.chamferSizeMm < 0.1 ||
+      spec.chamferSizeMm > 5.0
+    ) {
       errors.push('Chamfer size must be between 0.1 mm and 5.0 mm.');
     }
     if (
