@@ -1,6 +1,42 @@
 import { describe, expect, it } from 'vitest';
-import type { ParametricFeatureBuildSpec } from '@3da/core';
+import type { ParametricContourBuildSpec, ParametricFeatureBuildSpec } from '@3da/core';
 import { RUGGED_BOX_DEFINITION, buildParametricPlan, readRuggedDims, screwDims } from './index';
+
+function contourPoints(c: ParametricContourBuildSpec): { x: number; y: number }[] {
+  return [c.start, ...c.segments.slice(0, -1).map((s) => s.to)];
+}
+
+function segsCross(
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+  c: { x: number; y: number },
+  d: { x: number; y: number },
+): boolean {
+  const ccw = (
+    p: { x: number; y: number },
+    q: { x: number; y: number },
+    r: { x: number; y: number },
+  ) => (r.y - p.y) * (q.x - p.x) - (q.y - p.y) * (r.x - p.x);
+  return ccw(a, c, d) * ccw(b, c, d) < -1e-6 && ccw(a, b, c) * ccw(a, b, d) < -1e-6;
+}
+
+function isSimpleClosedContour(spec: ParametricContourBuildSpec): boolean {
+  const pts = contourPoints(spec);
+  if (pts.length < 4) return false;
+  for (let i = 0; i < pts.length; i += 1) {
+    const a = pts[i];
+    const b = pts[(i + 1) % pts.length];
+    if (!a || !b) return false;
+    for (let j = i + 2; j < pts.length; j += 1) {
+      if (i === 0 && j === pts.length - 1) continue;
+      const c = pts[j];
+      const d = pts[(j + 1) % pts.length];
+      if (!c || !d) return false;
+      if (segsCross(a, b, c, d)) return false;
+    }
+  }
+  return true;
+}
 
 function counter(): () => string {
   let n = 0;
@@ -183,7 +219,10 @@ describe('Rugged Storage Box with Hardware definition', () => {
 
     // Latch arms and hinge lugs shift outward past lipDepth
     const lipArm = full.input?.sketches.find((s) => s.name === 'Latch Arm 1 Sketch');
-    expect(lipArm?.rects[0]?.x).toBeCloseTo(-(2.5 + 8), 3);
+    const armContour = lipArm?.contours?.[0];
+    const armPts = armContour ? contourPoints(armContour) : [];
+    const lipMaxY = Math.max(...armPts.map((p) => p.x));
+    expect(lipMaxY).toBeLessThan(-2.5);
   });
 
   it('emits 4 reinforced corner contours and upright latch/hinge gussets when enabled', () => {
@@ -315,6 +354,74 @@ describe('Rugged Storage Box with Hardware definition', () => {
     });
     expect(cornerHitsLatch.valid).toBe(false);
     expect(cornerHitsLatch.errors.join(' ')).toMatch(/overlap/i);
+  });
+
+  it('models distinct real contoured draw and clip latch shapes with two screws per latch', () => {
+    const drawRes = plan({
+      latchStyle: 'draw',
+      latchThickness: 8,
+      latchTabLength: 9,
+      drawLeverOffset: 6,
+    });
+    const clipRes = plan({
+      latchStyle: 'clip',
+      latchThickness: 7.5,
+      latchTabLength: 8,
+      clipSnapClearance: 2.4,
+    });
+    expect(drawRes.valid).toBe(true);
+    expect(clipRes.valid).toBe(true);
+
+    const drawSketch = drawRes.input?.sketches.find((s) => s.name === 'Latch Arm 1 Sketch');
+    const clipSketch = clipRes.input?.sketches.find((s) => s.name === 'Latch Arm 1 Sketch');
+    const drawContour = drawSketch?.contours?.[0];
+    const clipContour = clipSketch?.contours?.[0];
+    if (!drawContour || !clipContour) throw new Error('Expected latch arm contours');
+    expect(isSimpleClosedContour(drawContour)).toBe(true);
+    expect(isSimpleClosedContour(clipContour)).toBe(true);
+
+    // Draw projects further forward (-Y) than Clip and wraps above pT (67 + 1.7 + 3.4 = 72.1)
+    const drawPts = contourPoints(drawContour);
+    const clipPts = contourPoints(clipContour);
+    expect(Math.min(...drawPts.map((p) => p.x))).toBeLessThan(Math.min(...clipPts.map((p) => p.x)));
+    expect(Math.max(...drawPts.map((p) => p.y))).toBeGreaterThan(
+      Math.max(...clipPts.map((p) => p.y)),
+    );
+
+    // Draw cuts its closed pivot at pB (45); Clip cuts its closed pivot at pT (67)
+    const drawHole = drawRes.input?.sketches.find((s) => s.name === 'Latch Arm 1 Holes Sketch');
+    const clipHole = clipRes.input?.sketches.find((s) => s.name === 'Latch Arm 1 Holes Sketch');
+    expect(drawHole?.circles).toHaveLength(1);
+    expect(clipHole?.circles).toHaveLength(1);
+    expect(drawHole?.circles?.[0]?.y).toBeCloseTo(45, 2);
+    expect(clipHole?.circles?.[0]?.y).toBeCloseTo(67, 2);
+
+    // Pull tab parameter extends bottom of latch and clip snap clearance changes C-claw throat
+    const tallTab = plan({ latchStyle: 'clip', latchTabLength: 14 });
+    const tallContour = tallTab.input?.sketches.find((s) => s.name === 'Latch Arm 1 Sketch')
+      ?.contours?.[0];
+    if (!tallContour) throw new Error('Expected tall latch contour');
+    const tallPts = contourPoints(tallContour);
+    expect(Math.min(...tallPts.map((p) => p.y))).toBeLessThan(Math.min(...clipPts.map((p) => p.y)));
+
+    // Both styles emit two screw bodies per latch (plus 2 hinge screws = 6 total)
+    expect(drawRes.summaryLines.join(' ')).toContain('6 x M3x40');
+    expect(clipRes.summaryLines.join(' ')).toContain('6 x M3x40');
+    expect(clipRes.summaryLines.join(' ')).toContain('2 latch arms (clip)');
+  });
+
+  it('rejects out-of-range latch thickness, pull tab floor collision, draw offset, and clip gap', () => {
+    expect(plan({ latchThickness: 2 }).errors.join(' ')).toContain('Latch thickness');
+    expect(plan({ latchTabLength: 2 }).errors.join(' ')).toContain('Latch pull tab length');
+    expect(plan({ latchStyle: 'draw', drawLeverOffset: 12 }).errors.join(' ')).toContain(
+      'Draw lever offset',
+    );
+    expect(plan({ latchStyle: 'clip', clipSnapClearance: 5 }).errors.join(' ')).toContain(
+      'Clip snap opening',
+    );
+    expect(plan({ hb: 26, latchStyle: 'draw', latchTabLength: 16 }).errors.join(' ')).toContain(
+      'below the bottom of the box',
+    );
   });
 
   it('keeps all presets valid and deterministic for fixed ids', () => {

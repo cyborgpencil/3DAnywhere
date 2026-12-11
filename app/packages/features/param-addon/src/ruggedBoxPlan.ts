@@ -12,6 +12,7 @@ import {
 } from './ruggedBoxCorners';
 import { addHingeGussets, addLatchGussets } from './ruggedBoxGussets';
 import { buildHardwareBodies, type HardwareLine } from './ruggedBoxHardware';
+import { buildLatchArms } from './ruggedBoxLatches';
 import {
   handleMountLayout,
   readRuggedDims,
@@ -345,30 +346,7 @@ function bottomHandleMounts(x: Ctx): void {
 }
 
 function latchArms(x: Ctx): void {
-  const { b, c } = x;
-  const k = c.k;
-  const ear = c.earW;
-  const latchY = -(c.lipOff + 4 * k);
-  c.latchCenters.forEach((xc, i) => {
-    const xa = xc - c.latchLen / 2;
-    const body = `arm${String(i + 1)}`;
-    const width = c.latchLen - 2 * ear - 0.6 * k;
-    const armPlane = b.plane('YZ', xa + ear + 0.3 * k, `Rugged latch arm ${String(i + 1)}`);
-    b.step({
-      body,
-      name: `Latch Arm ${String(i + 1)}`,
-      op: 'new',
-      base: 'YZ',
-      planeId: armPlane,
-      rects: [{ x: -(c.lipOff + 8 * k), y: x.pB - 4 * k, w: 7.5 * k, h: x.pT - x.pB + 8 * k }],
-      distance: width,
-      direction: POS,
-    });
-    holeCut(x, body, `Latch Arm ${String(i + 1)} Holes`, [
-      { x: latchY, y: x.pT },
-      { x: latchY, y: x.pB },
-    ]);
-  });
+  buildLatchArms(x);
 }
 
 function handleGrip(x: Ctx): void {
@@ -448,10 +426,14 @@ function summarize(c: RuggedBoxDims, lines: readonly HardwareLine[]): string[] {
     .filter((s) => s.length > 0)
     .join(', ');
   const hingeLabel = `${String(c.hingeCenters.length)} hinge${c.hingeCenters.length === 1 ? '' : 's'}`;
+  const latchBodyDesc =
+    c.latches === 0
+      ? '0 latch arms'
+      : `${String(c.latches)} latch arm${c.latches === 1 ? '' : 's'} (${c.latchStyle})`;
   return [
     `Box: ${String(c.Ow)} x ${String(c.Ol)} x ${String(c.hb + c.ht)} mm outer, ${hingeLabel}, ${summarizeCorners(c)}`,
     `Hardware (each its own body): ${fasteners}`,
-    `${String(bodies)} bodies: 2 shells, ${String(c.latches)} latch arm${c.latches === 1 ? '' : 's'}${c.handle ? ', front handle' : ''}, ${String(lines.length)} screws${nutCount > 0 ? `, ${String(nutCount)} nuts` : ''}${insertCount > 0 ? `, ${String(insertCount)} inserts` : ''}`,
+    `${String(bodies)} bodies: 2 shells, ${latchBodyDesc}${c.handle ? ', front handle' : ''}, ${String(lines.length)} screws${nutCount > 0 ? `, ${String(nutCount)} nuts` : ''}${insertCount > 0 ? `, ${String(insertCount)} inserts` : ''}`,
   ];
 }
 

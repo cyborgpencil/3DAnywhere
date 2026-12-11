@@ -1,0 +1,517 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root {
+        --bg: #1b1e21;
+        --panel: #262a2e;
+        --panel2: #2f3439;
+        --line: #3a4046;
+        --txt: #d9dde1;
+        --dim: #8b939b;
+        --tq: #2ec4c6;
+        --or: #ff8a3d;
+        --brass: #d4a14a;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        width: 1280px;
+        height: 720px;
+        background: var(--bg);
+        font-family: Inter, Roboto, "Segoe UI", sans-serif;
+        color: var(--txt);
+        overflow: hidden;
+        position: relative;
+      }
+      .canvas {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(
+          ellipse at 50% 50%,
+          #252a30 0%,
+          #1b1e21 72%
+        );
+      }
+      .rail {
+        position: absolute;
+        top: 10px;
+        bottom: 52px;
+        width: 66px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 6px 0;
+        gap: 4px;
+      }
+      .rail.l {
+        left: 8px;
+      }
+      .rail.r {
+        right: 8px;
+      }
+      .btn {
+        width: 60px;
+        height: 42px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        color: var(--dim);
+      }
+      .btn.on {
+        background: #2ec4c622;
+        color: var(--tq);
+        outline: 1.5px solid var(--tq);
+      }
+      .mdd {
+        width: 58px;
+        height: 28px;
+        border-radius: 8px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        font-weight: 700;
+      }
+      .pill {
+        position: absolute;
+        top: 10px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 12px;
+        background: #262a2ef0;
+        border: 1px solid var(--line);
+        padding: 5px 14px;
+        border-radius: 12px;
+        white-space: nowrap;
+      }
+      .pill b {
+        color: var(--tq);
+      }
+      .split {
+        position: absolute;
+        left: 88px;
+        right: 88px;
+        top: 52px;
+        bottom: 58px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+      }
+      .card {
+        background: #22262aee;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        box-shadow: 0 12px 30px #0009;
+      }
+      .chd {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .chd h3 {
+        font-size: 15px;
+        font-weight: 700;
+      }
+      .badge {
+        font-size: 11px;
+        padding: 3px 9px;
+        border-radius: 8px;
+        background: #2ec4c622;
+        color: var(--tq);
+        border: 1px solid #2ec4c655;
+        font-weight: 700;
+      }
+      .badge.clip {
+        background: #ff8a3d1f;
+        color: var(--or);
+        border-color: #ff8a3d55;
+      }
+      .specs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        font-size: 11.5px;
+      }
+      .sp {
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 6px 8px;
+        color: var(--dim);
+      }
+      .sp b {
+        color: var(--txt);
+      }
+      .tabs {
+        position: absolute;
+        left: 8px;
+        right: 8px;
+        bottom: 6px;
+        height: 38px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        padding: 0 10px;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--dim);
+      }
+      .tab.sel {
+        background: var(--panel2);
+        color: var(--txt);
+        padding: 4px 12px;
+        border-radius: 8px;
+        border-bottom: 2px solid var(--tq);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="canvas">
+      <div class="pill">
+        Rugged Box Latch Styles (Q-103) ·
+        <b>Draw vs Clip Real Contoured YZ Shapes</b> · 2 screws per latch · ±X
+        lay-flat
+      </div>
+      <div class="rail l">
+        <div class="mdd">Part</div>
+        <div class="btn">Extrude</div>
+        <div class="btn">Fillet</div>
+        <div class="btn on">More</div>
+      </div>
+      <div class="rail r">
+        <div class="btn on">Select</div>
+        <div class="btn">Move</div>
+        <div class="btn">Measure</div>
+      </div>
+      <div class="split">
+        <div class="card">
+          <div class="chd">
+            <h3>Draw Latch (Over-Center Cam Lever)</h3>
+            <span class="badge">22 mm span · Lower pivot pB</span>
+          </div>
+          <svg width="100%" height="410" viewBox="0 0 510 410">
+            <!-- Box wall & seam slice at right (Y=0) -->
+            <rect
+              x="330"
+              y="34"
+              width="38"
+              height="145"
+              fill="#5e656d"
+              stroke="#1e2328"
+              stroke-width="1.4"
+            />
+            <rect
+              x="330"
+              y="183"
+              width="38"
+              height="186"
+              fill="#4f565d"
+              stroke="#1e2328"
+              stroke-width="1.4"
+            />
+            <!-- Seam lip -->
+            <rect
+              x="314"
+              y="152"
+              width="16"
+              height="58"
+              fill="#6f7882"
+              stroke="#1e2328"
+              stroke-width="1.2"
+            />
+            <!-- Lid & catch gussets -->
+            <polygon
+              points="314,94 274,94 274,172 314,172"
+              fill="#8b949e"
+              stroke="#1e2328"
+              stroke-width="1.2"
+            />
+            <polygon
+              points="314,196 274,196 274,312 314,312"
+              fill="#8b949e"
+              stroke="#1e2328"
+              stroke-width="1.2"
+            />
+            <!-- Draw latch real contoured YZ profile -->
+            <path
+              d="M276,82 C292,82 308,92 310,110 L310,130 L292,130 L292,118 C292,108 278,108 266,118 L264,174 L274,232 C288,242 292,268 274,284 L232,334 L182,340 L170,326 L216,286 L204,192 C202,162 204,132 214,104 C224,84 252,82 276,82 Z"
+              fill="#b8c0c8"
+              stroke="#2ec4c6"
+              stroke-width="2"
+            />
+            <!-- Closed lower pivot hole (pB) + open top hook around pT -->
+            <circle
+              cx="272"
+              cy="118"
+              r="11"
+              fill="#d8dde2"
+              stroke="#1e2328"
+              stroke-width="1.6"
+            />
+            <circle
+              cx="272"
+              cy="252"
+              r="11"
+              fill="#d8dde2"
+              stroke="#1e2328"
+              stroke-width="1.6"
+            />
+            <circle cx="272" cy="252" r="5" fill="#1b1e21" />
+            <!-- Callout lines -->
+            <line
+              x1="272"
+              y1="82"
+              x2="272"
+              y2="52"
+              stroke="#2ec4c6"
+              stroke-dasharray="4 3"
+            />
+            <text
+              x="150"
+              y="48"
+              fill="#2ec4c6"
+              font-size="12"
+              font-weight="700"
+            >
+              Over-the-top J-hook catches upper screw (pT)
+            </text>
+            <line
+              x1="205"
+              y1="186"
+              x2="108"
+              y2="186"
+              stroke="#2ec4c6"
+              stroke-dasharray="4 3"
+            />
+            <text
+              x="14"
+              y="176"
+              fill="#d9dde1"
+              font-size="12"
+              font-weight="700"
+            >
+              Proud cam spine
+            </text>
+            <text x="14" y="192" fill="#8b939b" font-size="11">
+              (Draw lever offset 4.5 mm)
+            </text>
+            <text
+              x="20"
+              y="255"
+              fill="#ff8a3d"
+              font-size="12"
+              font-weight="700"
+            >
+              Closed bore @ pB
+            </text>
+            <line
+              x1="126"
+              y1="252"
+              x2="258"
+              y2="252"
+              stroke="#ff8a3d"
+              stroke-dasharray="4 3"
+            />
+            <text
+              x="18"
+              y="366"
+              fill="#2ec4c6"
+              font-size="12"
+              font-weight="700"
+            >
+              Angled lower draw handle (Latch pull tab 8 mm)
+            </text>
+            <text x="382" y="122" fill="#8b939b" font-size="11">Lid wall</text>
+            <text x="382" y="268" fill="#8b939b" font-size="11">
+              Bottom wall
+            </text>
+          </svg>
+          <div class="specs">
+            <div class="sp">
+              <b>Pivot &amp; hook:</b> Closed M3 bore at pB, open top hook on pT
+            </div>
+            <div class="sp">
+              <b>Key parameters:</b> Latch thickness (7.5), Pull tab (8), Lever
+              offset (4.5)
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="chd">
+            <h3>Clip Latch (Snap Detent Claw)</h3>
+            <span class="badge clip">16 mm span · Upper pivot pT</span>
+          </div>
+          <svg width="100%" height="410" viewBox="0 0 510 410">
+            <rect
+              x="330"
+              y="34"
+              width="38"
+              height="145"
+              fill="#5e656d"
+              stroke="#1e2328"
+              stroke-width="1.4"
+            />
+            <rect
+              x="330"
+              y="183"
+              width="38"
+              height="186"
+              fill="#4f565d"
+              stroke="#1e2328"
+              stroke-width="1.4"
+            />
+            <rect
+              x="314"
+              y="152"
+              width="16"
+              height="58"
+              fill="#6f7882"
+              stroke="#1e2328"
+              stroke-width="1.2"
+            />
+            <polygon
+              points="314,94 274,94 274,172 314,172"
+              fill="#8b949e"
+              stroke="#1e2328"
+              stroke-width="1.2"
+            />
+            <polygon
+              points="314,196 274,196 274,312 314,312"
+              fill="#8b949e"
+              stroke="#1e2328"
+              stroke-width="1.2"
+            />
+            <!-- Clip latch real contoured YZ profile -->
+            <path
+              d="M276,94 C290,94 300,104 300,120 L300,192 L292,202 L274,202 C258,202 258,236 276,236 L296,236 L300,248 L272,278 L216,322 L192,310 L236,262 L236,112 L254,94 Z"
+              fill="#b8c0c8"
+              stroke="#ff8a3d"
+              stroke-width="2"
+            />
+            <!-- Closed upper pivot hole (pT) + open C-claw snap pocket around pB -->
+            <circle
+              cx="272"
+              cy="120"
+              r="11"
+              fill="#d8dde2"
+              stroke="#1e2328"
+              stroke-width="1.6"
+            />
+            <circle cx="272" cy="120" r="5" fill="#1b1e21" />
+            <circle
+              cx="272"
+              cy="219"
+              r="11"
+              fill="#d8dde2"
+              stroke="#1e2328"
+              stroke-width="1.6"
+            />
+            <line
+              x1="272"
+              y1="94"
+              x2="272"
+              y2="56"
+              stroke="#ff8a3d"
+              stroke-dasharray="4 3"
+            />
+            <text
+              x="160"
+              y="50"
+              fill="#ff8a3d"
+              font-size="12"
+              font-weight="700"
+            >
+              Beveled nose + closed upper pivot @ pT
+            </text>
+            <line
+              x1="158"
+              y1="170"
+              x2="236"
+              y2="170"
+              stroke="#8b939b"
+              stroke-dasharray="4 3"
+            />
+            <text
+              x="16"
+              y="164"
+              fill="#d9dde1"
+              font-size="12"
+              font-weight="700"
+            >
+              Flush body spine
+            </text>
+            <text x="16" y="180" fill="#8b939b" font-size="11">
+              (Latch thickness 7.5 mm)
+            </text>
+            <line
+              x1="168"
+              y1="219"
+              x2="256"
+              y2="219"
+              stroke="#2ec4c6"
+              stroke-dasharray="4 3"
+            />
+            <text
+              x="16"
+              y="214"
+              fill="#2ec4c6"
+              font-size="12"
+              font-weight="700"
+            >
+              Open rear C-claw detent
+            </text>
+            <text x="16" y="230" fill="#8b939b" font-size="11">
+              (Clip snap opening 2.6 mm)
+            </text>
+            <text
+              x="18"
+              y="366"
+              fill="#ff8a3d"
+              font-size="12"
+              font-weight="700"
+            >
+              Flared thumb release lip · ±X side-flat print
+            </text>
+            <text x="382" y="122" fill="#8b939b" font-size="11">Lid wall</text>
+            <text x="382" y="268" fill="#8b939b" font-size="11">
+              Bottom wall
+            </text>
+          </svg>
+          <div class="specs">
+            <div class="sp">
+              <b>Pivot &amp; snap:</b> Closed M3 bore at pT, rear C-claw snaps
+              on pB
+            </div>
+            <div class="sp">
+              <b>Key parameters:</b> Latch thickness (7.5), Pull tab (8), Snap
+              gap (2.6)
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="tabs">
+        <div class="tab sel">Part 1</div>
+        <div style="flex: 1"></div>
+        <div>2 latch styles · Parameterized real shapes</div>
+      </div>
+    </div>
+  </body>
+</html>

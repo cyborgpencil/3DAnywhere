@@ -200,8 +200,12 @@ test.describe('Parametric Objects Addon journey', () => {
     expect(
       Math.round(Math.max(...(chamfered?.shapes ?? []).map((s) => s.boundingBoxMm.max.z))),
     ).toBe(100);
+    const clipArm = chamfered?.shapes.find(
+      (s) => s.boundingBoxMm.min.y < -11 && s.boundingBoxMm.max.z > 70,
+    );
+    expect(clipArm).toBeDefined();
 
-    // Edit: handle on (2 x M4x55), 2 latches, M4 screws, hex nuts + inserts = 23 bodies
+    // Edit: handle on (2 x M4x55), 2 Draw latches, M4 screws, hex nuts + inserts = 23 bodies
     await page.getByTestId('rail-part-more').click();
     await page.getByTestId('part-more-param-addon').click();
     await page.getByTestId('param-addon-tab-project').click();
@@ -223,6 +227,10 @@ test.describe('Parametric Objects Addon journey', () => {
         { timeout: 120_000 },
       )
       .toBe(23);
+    const drawModel = (await harness.readHarnessState()).model;
+    const drawMinY = Math.min(...(drawModel?.shapes ?? []).map((s) => s.boundingBoxMm.min.y));
+    const clipMinY = Math.min(...(chamfered?.shapes ?? []).map((s) => s.boundingBoxMm.min.y));
+    expect(drawMinY).toBeLessThan(clipMinY);
     const after = await harness.readDocument();
     expect(after.parametricObjects).toHaveLength(1);
 

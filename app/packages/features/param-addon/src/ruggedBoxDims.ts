@@ -75,6 +75,10 @@ export type RuggedBoxDims = {
   readonly earW: number;
   readonly latches: number;
   readonly latchStyle: 'clip' | 'draw';
+  readonly latchThickness: number;
+  readonly latchTabLength: number;
+  readonly drawLeverOffset: number;
+  readonly clipSnapClearance: number;
   readonly centerHinge: boolean;
   readonly handle: boolean;
   readonly nuts: boolean;
@@ -200,6 +204,10 @@ export function readRuggedDims(v: Values): RuggedBoxDims {
     earW: r3(gussets ? gussetThick : 4 * k),
     latches,
     latchStyle: v.latchStyle === 'clip' ? 'clip' : 'draw',
+    latchThickness: numberOf(v, 'latchThickness', 7.5),
+    latchTabLength: numberOf(v, 'latchTabLength', 8),
+    drawLeverOffset: numberOf(v, 'drawLeverOffset', 4.5),
+    clipSnapClearance: numberOf(v, 'clipSnapClearance', 2.6),
     centerHinge,
     handle: v.handle === true,
     nuts,
@@ -317,11 +325,11 @@ function handleErrors(c: RuggedBoxDims, sd: ScrewDims): string[] {
   return errors;
 }
 
-function latchErrors(c: RuggedBoxDims, headH: number): string[] {
+function latchErrors(c: RuggedBoxDims, sd: ScrewDims): string[] {
   if (c.latches === 0) return [];
   const errors: string[] = [];
-  const gap = c.latches === 2 ? c.Ow * 0.5 - c.latchLen - headH : Infinity;
-  const edge = (c.latchCenters[0] ?? 0) - c.latchLen / 2 - headH;
+  const gap = c.latches === 2 ? c.Ow * 0.5 - c.latchLen - sd.headH : Infinity;
+  const edge = (c.latchCenters[0] ?? 0) - c.latchLen / 2 - sd.headH;
   if (edge < 3 || gap < 2) {
     errors.push(
       `${String(c.latches)} latch${c.latches === 1 ? '' : 'es'} with ${String(c.screwLen)} mm screws do not fit the box width; shorten the screws or widen the box.`,
@@ -329,6 +337,31 @@ function latchErrors(c: RuggedBoxDims, headH: number): string[] {
   }
   if (c.ht < 14 * c.k + 2) errors.push('Top height is too small for the latch ears.');
   if (c.hb < 24 * c.k + 2) errors.push('Bottom height is too small for the latch catch ears.');
+  if (c.latchThickness < 4 || c.latchThickness > 14) {
+    errors.push('Latch thickness must be between 4 and 14 mm.');
+  }
+  if (c.latchTabLength < 3 || c.latchTabLength > 18) {
+    errors.push('Latch pull tab length must be between 3 and 18 mm.');
+  }
+  if (c.latchStyle === 'draw' && (c.drawLeverOffset < 1.5 || c.drawLeverOffset > 10)) {
+    errors.push('Draw lever offset must be between 1.5 and 10 mm.');
+  }
+  if (
+    c.latchStyle === 'clip' &&
+    (c.clipSnapClearance < 1.2 || c.clipSnapClearance > sd.holeD + 0.5)
+  ) {
+    errors.push(
+      `Clip snap opening must be between 1.2 and ${String(r1(sd.holeD + 0.5))} mm for M${String(c.d)} hardware.`,
+    );
+  }
+  const pT = c.hb + 7 * c.k;
+  const span = c.latchStyle === 'clip' ? 16 * c.k : 22 * c.k;
+  const pB = pT - span;
+  if (pB - (3.2 * c.k + c.latchTabLength) < 0.5) {
+    errors.push(
+      'Latch pull tab extends below the bottom of the box; shorten latch pull tab or increase bottom height.',
+    );
+  }
   return errors;
 }
 
@@ -454,7 +487,7 @@ export function validateRugged(c: RuggedBoxDims, sd: ScrewDims): string[] {
   errors.push(...lipAndLidErrors(c));
   errors.push(...gussetErrors(c));
   errors.push(...hingeErrors(c, sd.headH));
-  errors.push(...latchErrors(c, sd.headH));
+  errors.push(...latchErrors(c, sd));
   errors.push(...handleErrors(c, sd));
   if (c.hb < 12 || c.ht < 12) errors.push('Both shells must be at least 12 mm tall.');
   return errors;

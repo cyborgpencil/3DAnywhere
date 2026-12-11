@@ -12,7 +12,8 @@ export type GussetCtx = {
 const POS = 'positive' as const;
 const pt = (x: number, y: number): ParametricContourPoint => ({ x: r3(x), y: r3(y) });
 
-function polyContour(raw: readonly [number, number][]): ParametricContourBuildSpec {
+/** Builds a closed polygonal contour from `[x, y]` points, collapsing consecutive duplicates. */
+export function polyContour(raw: readonly [number, number][]): ParametricContourBuildSpec {
   const pts: ParametricContourPoint[] = [];
   for (const [rx, ry] of raw) {
     const next = pt(rx, ry);

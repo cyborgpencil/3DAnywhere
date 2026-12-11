@@ -161,6 +161,17 @@ describe('ParamAddonPanel', () => {
     expect(rootEl.textContent).not.toContain('Corner gussets');
     const centerHinge = queryByTestId(rootEl, 'param-addon-field-centerHinge') as HTMLInputElement;
     expect(centerHinge.disabled).toBe(false);
+    const drawOffset = queryByTestId(
+      rootEl,
+      'param-addon-field-drawLeverOffset',
+    ) as HTMLInputElement;
+    const clipGap = queryByTestId(
+      rootEl,
+      'param-addon-field-clipSnapClearance',
+    ) as HTMLInputElement;
+    expect(drawOffset.disabled).toBe(false);
+    expect(clipGap.disabled).toBe(true);
+    expect(clipGap.parentElement?.getAttribute('title')).toContain('Clip latch');
     const lipToggle = queryByTestId(rootEl, 'param-addon-field-lip') as HTMLInputElement;
     const lipHeight = queryByTestId(rootEl, 'param-addon-field-lipHeight') as HTMLInputElement;
     const breakToggle = queryByTestId(
@@ -195,6 +206,9 @@ describe('ParamAddonPanel', () => {
     expect(rInput.disabled).toBe(true);
     expect(ccInput.disabled).toBe(false);
     expect(rInput.parentElement?.getAttribute('title')).toContain('Rounded');
+    expect(drawOffset.disabled).toBe(true);
+    expect(clipGap.disabled).toBe(false);
+    expect(drawOffset.parentElement?.getAttribute('title')).toContain('Draw latch');
 
     const gussetToggle = queryByTestId(rootEl, 'param-addon-field-gussets') as HTMLInputElement;
     const gussetThick = queryByTestId(rootEl, 'param-addon-field-gussetThick') as HTMLInputElement;
