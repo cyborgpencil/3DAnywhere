@@ -128,6 +128,9 @@ export function ParamAddonLibraryView(props: {
 
 export function ParamAddonProjectInstancesView(props: {
   readonly instances: readonly ParametricObjectInstance[];
+  readonly animatingInstanceId?: string | null | undefined;
+  readonly canAnimateInstance?: ((instance: ParametricObjectInstance) => boolean) | undefined;
+  readonly onAnimateInstance?: ((instance: ParametricObjectInstance) => void) | undefined;
   readonly onEditInstance: (instance: ParametricObjectInstance) => void;
   readonly onRemoveInstance: (instanceId: string, deleteGeometry: boolean) => void;
 }): ReactElement {
@@ -160,6 +163,18 @@ export function ParamAddonProjectInstancesView(props: {
               </p>
             </div>
             <div className="paddon-card__tools">
+              {props.onAnimateInstance && props.canAnimateInstance?.(inst) ? (
+                <button
+                  type="button"
+                  className="paddon-mini-btn paddon-btn--animate"
+                  data-testid={`param-addon-instance-animate-${inst.id}`}
+                  onClick={() => {
+                    props.onAnimateInstance?.(inst);
+                  }}
+                >
+                  {props.animatingInstanceId === inst.id ? 'Animating…' : 'Animate'}
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="paddon-btn paddon-btn--primary"

@@ -1,0 +1,193 @@
+<!doctype html><html><head><meta charset="utf-8"/><style>
+:root {
+  --bg: #1b1e21;
+  --panel: #25292e;
+  --panel2: #2d3238;
+  --line: #3a4047;
+  --txt: #e5e8ec;
+  --dim: #959ea7;
+  --tq: #2ec4c6;
+  --or: #ff8a3d;
+  --good: #52d17c;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--txt);
+  font-family: Inter, "Segoe UI", Roboto, sans-serif;
+  overflow: hidden;
+  position: relative;
+}
+.canvas {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 52% 48%, #282d33 0%, #191c1f 74%);
+}
+.rail {
+  position: absolute;
+  top: 10px;
+  bottom: 52px;
+  width: 66px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 0;
+  gap: 4px;
+  z-index: 4;
+}
+.rail.l { left: 8px; }
+.rail.r { right: 8px; }
+.mdd {
+  width: 58px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+}
+.btn {
+  width: 58px;
+  height: 44px;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  color: var(--dim);
+  gap: 2px;
+}
+.btn.on {
+  background: #2ec4c622;
+  color: var(--tq);
+  outline: 1.5px solid var(--tq);
+}
+.pill {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #25292ef0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 6px 14px;
+  font-size: 12px;
+  white-space: nowrap;
+  z-index: 5;
+}
+.pill b { color: var(--tq); }
+.panel {
+  position: absolute;
+  background: rgba(36, 40, 45, 0.96);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  z-index: 5;
+}
+.tabs {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 6px;
+  height: 38px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  gap: 10px;
+  font-size: 12px;
+  z-index: 4;
+}
+.tab-on {
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  padding: 4px 10px;
+  border-radius: 7px;
+  font-weight: 600;
+}
+.row { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11.5px; }
+.seg { display: flex; gap: 3px; background: var(--bg); padding: 2px; border-radius: 8px; border: 1px solid var(--line); }
+.seg span { padding: 4px 8px; border-radius: 6px; font-size: 11px; color: var(--dim); }
+.seg span.on { background: #2ec4c628; color: var(--tq); font-weight: 700; }
+.chipbtn {
+  padding: 5px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--txt);
+  font-size: 11px;
+  font-weight: 600;
+}
+.chipbtn.tq { border-color: var(--tq); background: #2ec4c620; color: var(--tq); }
+.chipbtn.or { border-color: var(--or); background: #ff8a3d20; color: var(--or); }
+.diamond {
+  width: 10px;
+  height: 10px;
+  transform: rotate(45deg);
+  border: 2px solid var(--tq);
+  background: var(--tq);
+  border-radius: 2px;
+}
+.note {
+  position: absolute;
+  background: #ffd166;
+  color: #111b1c;
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 11px;
+  line-height: 1.35;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  z-index: 7;
+}
+
+body{width:1280px;height:720px}</style></head><body><div class="canvas"><svg width="1280" height="720" style="position:absolute;inset:0"><ellipse cx="780.0" cy="366.1" rx="200.60000000000002" ry="70.80000000000001" fill="#000" fill-opacity="0.34"/><polygon points="602.9,26.3 826.1,83.4 846.6,252.2 623.4,195.1" fill="#273138" stroke="#151c21" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="826.1,83.4 846.6,252.2 828.9,245.2 808.3,76.4" fill="#3a4650" stroke="#181e23" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="602.9,26.3 826.1,83.4 808.3,76.4 585.1,19.3" fill="#4c5964" stroke="#1d242a" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="585.1,19.3 808.3,76.4 788.5,87.9 595.7,38.6" fill="#5d6c78" stroke="#222a30" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="808.3,76.4 828.9,245.2 804.6,220.5 788.5,87.9" fill="#45505a" stroke="#1b2227" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="595.7,38.6 788.5,87.9 804.6,220.5 611.8,171.2" fill="#6c7c89" stroke="#252e34" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="597.0,18.9 830.5,78.6 825.0,76.5 591.6,16.8" fill="#586774" stroke="#1d252b" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="664.2,228.2 694.7,236.0 687.6,212.8 657.2,205.1" fill="#ff8a3d" stroke="#4a230b" stroke-width="1.1" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="786.0,259.3 816.5,267.1 809.4,244.0 778.9,236.2" fill="#ff8a3d" stroke="#4a230b" stroke-width="1.1" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="708.0,352.8 931.3,409.9 931.3,337.8 708.0,280.7" fill="#294850" stroke="#16252a" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="931.3,409.9 852.0,337.2 852.0,265.1 931.3,337.8" fill="#1f363d" stroke="#142024" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="708.0,280.7 931.3,337.8 852.0,265.1 628.7,208.0" fill="#385e68" stroke="#1c2f35" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="714.7,276.8 907.6,326.1 845.3,269.0 652.4,219.7" fill="#19262b" stroke="#2ec4c6" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="705.8,293.1 939.2,352.8 939.2,341.7 705.8,282.0" fill="#346672" stroke="#17272c" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="745.0,357.6 755.1,360.2 755.1,304.8 745.0,302.2" fill="#427b88" stroke="#192a30" stroke-width="0.9" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="765.2,362.8 775.4,365.4 775.4,310.0 765.2,307.4" fill="#427b88" stroke="#192a30" stroke-width="0.9" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="866.7,388.8 876.9,391.4 876.9,335.9 866.7,333.3" fill="#427b88" stroke="#192a30" stroke-width="0.9" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="887.0,394.0 897.2,396.6 897.2,341.1 887.0,338.5" fill="#427b88" stroke="#192a30" stroke-width="0.9" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="778.8,345.2 776.6,330.0 804.9,337.9 807.5,356.1" fill="#d46d2b" stroke="#4d2207" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="748.4,337.4 778.8,345.2 807.5,356.1 777.1,348.3" fill="#ff8a3d" stroke="#542609" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="900.6,376.3 898.4,361.1 926.7,369.0 929.3,387.3" fill="#d46d2b" stroke="#4d2207" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="870.1,368.5 900.6,376.3 929.3,387.3 898.9,379.5" fill="#ff8a3d" stroke="#542609" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><line x1="604.2" y1="198.9" x2="868.0" y2="266.4" stroke="#ff8a3d" stroke-width="2.2" stroke-dasharray="6 4"/><circle cx="736.1" cy="232.7" r="5" fill="#1b1e21" stroke="#ff8a3d" stroke-width="2.2"/><line x1="720.2" y1="327.3" x2="933.3" y2="381.8" stroke="#2ec4c6" stroke-width="2" stroke-dasharray="5 4"/><circle cx="765.8" cy="339.0" r="4.5" fill="#1b1e21" stroke="#2ec4c6" stroke-width="2"/><g transform="translate(572.7,49.3)"><rect rx="7" width="146" height="24" fill="#15181be8" stroke="#ff8a3d"/><text x="10" y="16" fill="#ff9f5a" font-size="11.5" font-weight="700">Lid · Rear Hinge 105°</text></g><g transform="translate(773.0,417.3)"><rect rx="7" width="152" height="24" fill="#15181be8" stroke="#2ec4c6"/><text x="10" y="16" fill="#2ec4c6" font-size="11.5" font-weight="700">Latches · Pivot -72°</text></g></svg><div class="rail l"><div class="mdd">Part ▾</div><div class="btn">Extrude</div><div class="btn">Revolve</div><div class="btn">Fillet</div><div class="btn">Shell</div><div class="btn">Boolean</div><div class="btn on">More</div></div><div class="rail r"><div class="btn on">Select</div><div class="btn">Measure</div><div class="btn">Export</div><div class="btn">Snap</div><div class="btn">Show</div><div class="btn">Undo</div><div class="btn">Redo</div><div class="btn">More</div></div><div class="pill">Parametric Objects · <b>Rugged Storage Box</b> · Live Animation Preview (saved geometry unchanged)</div>
+    <div class="panel" style="left:82px;top:52px;width:308px;padding:12px">
+      <div class="row" style="margin-bottom:8px">
+        <strong style="font-size:13px">Parametric Objects</strong>
+        <span class="chipbtn">Close</span>
+      </div>
+      <div class="seg" style="margin-bottom:10px;justify-content:space-between">
+        <span>Browse</span><span class="on">Configure</span><span>In Project (1)</span>
+      </div>
+      <div style="font-size:11.5px;color:var(--dim);margin-bottom:8px">Rugged Storage Box with Hardware · 180 × 120 × 70 mm</div>
+      <div class="row" style="margin-bottom:5px"><span>Latches</span><span class="chipbtn">2 · Clip</span></div>
+      <div class="row" style="margin-bottom:5px"><span>Rear Hinges</span><span class="chipbtn">Latch-aligned (2)</span></div>
+      <div class="row" style="margin-bottom:5px"><span>Seam Lip &amp; Break</span><span class="chipbtn">On · 4 mm / 12 mm</span></div>
+      <div class="row" style="margin-bottom:10px"><span>Hardware</span><span class="chipbtn">M3 Screws + Nuts</span></div>
+      <div style="border-top:1px solid var(--line);padding-top:10px;display:flex;justify-content:space-between;gap:6px">
+        <span class="chipbtn">Save def</span>
+        <span class="chipbtn or">Animate</span>
+        <span class="chipbtn tq">Update &amp; Regen</span>
+      </div>
+    </div>
+    <div class="panel" style="left:415px;bottom:54px;width:620px;padding:10px 14px">
+      <div class="row" style="margin-bottom:8px">
+        <div style="display:flex;align-items:center;gap:6px">
+          <strong>Box Animate</strong>
+          <span class="chipbtn tq" style="font-size:10px;padding:2px 7px">preview only · geometry unchanged</span>
+        </div>
+        <div style="display:flex;gap:6px">
+          <span class="chipbtn">Edit in Motion</span>
+          <span class="chipbtn">Close Preview</span>
+        </div>
+      </div>
+      <div class="row">
+        <div style="display:flex;gap:4px">
+          <span class="chipbtn">⏮</span><span class="chipbtn">◀</span><span class="chipbtn tq">⏸</span><span class="chipbtn">▶</span><span class="chipbtn tq">Loop</span>
+        </div>
+        <div style="flex:1;height:6px;background:var(--bg);border-radius:4px;margin:0 8px;position:relative">
+          <div style="width:44%;height:6px;background:var(--tq);border-radius:4px"></div>
+          <div style="position:absolute;left:44%;top:-4px;width:14px;height:14px;border-radius:7px;background:#fff;border:2px solid var(--tq)"></div>
+        </div>
+        <span style="font-size:11.5px"><b>0:02.2</b> / 0:05.0 · Latches open, lid opening 105°</span>
+      </div>
+    </div><div class="note" style="left:82px;top:372px;width:308px"><b>1</b> Animate runs directly inside the Parametric Box form (and In Project cards) using the exact modeled latch pivots and rear hinge axis.</div><div class="tabs"><span class="tab-on">Rugged Box</span><span>Sketch 1</span></div></div></body></html>

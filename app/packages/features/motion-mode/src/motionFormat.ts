@@ -1,6 +1,7 @@
 import type {
   MotionJoint,
   MotionJointKind,
+  MotionKey,
   MotionProjectData,
   NodeId,
   ProjectDocument,
@@ -9,6 +10,13 @@ import type {
 
 export type MotionToolId = 'joint' | 'pose' | 'joints';
 export type MotionAxisName = 'x' | 'y' | 'z';
+export type MotionJointPreset = 'custom' | 'hinge' | 'latch' | 'slider';
+
+export type MotionPartBounds = {
+  readonly min: Vec3;
+  readonly max: Vec3;
+  readonly center: Vec3;
+};
 
 export type MotionPartOption = {
   readonly id: NodeId;
@@ -30,6 +38,8 @@ export type MotionJointDraft = {
   readonly max: string;
   /** The `Pose now` preview value (degrees or mm). */
   readonly value: number;
+  readonly preset?: MotionJointPreset;
+  readonly autoKeys?: boolean;
 };
 
 const AXES: Readonly<Record<MotionAxisName, Vec3>> = {
@@ -52,16 +62,61 @@ export function unitForJoint(kind: MotionJointKind): string {
   return kind === 'slider' ? 'mm' : kind === 'revolute' ? '°' : '';
 }
 
-/** Bodies (and nested components) a joint can connect, in document order. */
+function appendUnsyncedFeatureParts(
+  doc: ProjectDocument,
+  coveredFeatures: ReadonlySet<NodeId>,
+  out: MotionPartOption[],
+): void {
+  for (const node of Object.values(doc.nodes)) {
+    if (node.kind !== 'component') continue;
+    const tipToRoot = new Map<NodeId, NodeId>();
+    const roots: { readonly rootId: NodeId; readonly name: string; tipId: NodeId }[] = [];
+    const byRoot = new Map<
+      NodeId,
+      { readonly rootId: NodeId; readonly name: string; tipId: NodeId }
+    >();
+    for (const feat of node.features) {
+      if (feat.suppressed) continue;
+      if (
+        (feat.kind === 'extrude' || feat.kind === 'loft') &&
+        (feat.operation === undefined || feat.operation === 'new-body') &&
+        !coveredFeatures.has(feat.id)
+      ) {
+        const entry = { rootId: feat.id, name: feat.name, tipId: feat.id };
+        roots.push(entry);
+        byRoot.set(feat.id, entry);
+        tipToRoot.set(feat.id, feat.id);
+      } else if (feat.kind === 'cut') {
+        const target = feat.targetBodyIds[0];
+        const rootId = target ? (tipToRoot.get(target) ?? target) : undefined;
+        const entry = rootId ? byRoot.get(rootId) : undefined;
+        if (entry) {
+          tipToRoot.set(feat.id, entry.rootId);
+          entry.tipId = feat.id;
+        }
+      }
+    }
+    for (const entry of roots) {
+      if (!coveredFeatures.has(entry.tipId)) {
+        out.push({ id: entry.tipId, name: entry.name, kind: 'body' });
+      }
+    }
+  }
+}
+
+/** Bodies (and nested components, plus unsynced new-body features) a joint can connect. */
 export function listMotionParts(doc: ProjectDocument): readonly MotionPartOption[] {
   const out: MotionPartOption[] = [];
+  const coveredFeatures = new Set<NodeId>();
   for (const node of Object.values(doc.nodes)) {
     if (node.kind === 'body') {
       out.push({ id: node.id, name: node.name, kind: 'body' });
+      if (node.sourceFeatureId) coveredFeatures.add(node.sourceFeatureId);
     } else if (node.kind === 'component' && node.id !== doc.activeComponentId) {
       out.push({ id: node.id, name: node.name, kind: 'component' });
     }
   }
+  appendUnsyncedFeatureParts(doc, coveredFeatures, out);
   return out;
 }
 
@@ -135,7 +190,83 @@ export function emptyJointDraft(
     min: '',
     max: '',
     value: 0,
+    preset: kind === 'slider' ? 'slider' : 'custom',
+    autoKeys: false,
   };
+}
+
+/** Rear +Y / bottom-Z hinge anchor for a lid or hinged cover from its part bounds. */
+export function rearHingeAnchor(b: MotionPartBounds): Vec3 {
+  return { x: b.center.x, y: b.max.y, z: b.min.z };
+}
+
+/** Front -Y / bottom-Z pivot anchor for a front latch from its part bounds. */
+export function frontPivotAnchor(b: MotionPartBounds): Vec3 {
+  return { x: b.center.x, y: b.min.y, z: b.min.z };
+}
+
+/** Applies a quick Hinge / Latch / Slider / Custom preset to a joint draft. */
+export function applyJointPreset(
+  draft: MotionJointDraft,
+  preset: MotionJointPreset,
+  bounds?: MotionPartBounds,
+): MotionJointDraft {
+  if (preset === 'hinge') {
+    return {
+      ...draft,
+      kind: 'revolute',
+      axis: 'x',
+      flip: false,
+      min: '-105',
+      max: '0',
+      preset: 'hinge',
+      autoKeys: true,
+      ...(bounds ? { anchor: rearHingeAnchor(bounds) } : {}),
+    };
+  }
+  if (preset === 'latch') {
+    return {
+      ...draft,
+      kind: 'revolute',
+      axis: 'x',
+      flip: false,
+      min: '-75',
+      max: '0',
+      preset: 'latch',
+      autoKeys: true,
+      ...(bounds ? { anchor: frontPivotAnchor(bounds) } : {}),
+    };
+  }
+  if (preset === 'slider') {
+    return {
+      ...draft,
+      kind: 'slider',
+      axis: 'x',
+      flip: false,
+      min: '0',
+      max: '40',
+      preset: 'slider',
+      autoKeys: false,
+    };
+  }
+  return { ...draft, preset: 'custom' };
+}
+
+/** Generates a staged open-hold-close keyframe cycle for a revolute or slider joint. */
+export function buildSwingCycleKeys(joint: MotionJoint, durationSec = 5): readonly MotionKey[] {
+  const dur = Math.max(1, durationSec);
+  const openVal =
+    (joint.min ?? -105) < 0 && (joint.max ?? 0) <= 0
+      ? (joint.min ?? -105)
+      : (joint.max ?? (joint.kind === 'slider' ? 30 : 90));
+  const roundT = (frac: number): number => Math.round(dur * frac * 100) / 100;
+  return [
+    { t: 0, value: 0 },
+    { t: roundT(0.25), value: openVal },
+    { t: roundT(0.55), value: openVal },
+    { t: roundT(0.85), value: 0 },
+    { t: roundT(1), value: 0 },
+  ];
 }
 
 /** "0:02.4" style label for a time in seconds. */

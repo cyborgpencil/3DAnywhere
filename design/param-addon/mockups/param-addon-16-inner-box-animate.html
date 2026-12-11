@@ -1,0 +1,178 @@
+<!doctype html><html><head><meta charset="utf-8"/><style>
+:root {
+  --bg: #1b1e21;
+  --panel: #25292e;
+  --panel2: #2d3238;
+  --line: #3a4047;
+  --txt: #e5e8ec;
+  --dim: #959ea7;
+  --tq: #2ec4c6;
+  --or: #ff8a3d;
+  --good: #52d17c;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--txt);
+  font-family: Inter, "Segoe UI", Roboto, sans-serif;
+  overflow: hidden;
+  position: relative;
+}
+.canvas {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 52% 48%, #282d33 0%, #191c1f 74%);
+}
+.rail {
+  position: absolute;
+  top: 10px;
+  bottom: 52px;
+  width: 66px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 0;
+  gap: 4px;
+  z-index: 4;
+}
+.rail.l { left: 8px; }
+.rail.r { right: 8px; }
+.mdd {
+  width: 58px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+}
+.btn {
+  width: 58px;
+  height: 44px;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  color: var(--dim);
+  gap: 2px;
+}
+.btn.on {
+  background: #2ec4c622;
+  color: var(--tq);
+  outline: 1.5px solid var(--tq);
+}
+.pill {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #25292ef0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 6px 14px;
+  font-size: 12px;
+  white-space: nowrap;
+  z-index: 5;
+}
+.pill b { color: var(--tq); }
+.panel {
+  position: absolute;
+  background: rgba(36, 40, 45, 0.96);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  z-index: 5;
+}
+.tabs {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 6px;
+  height: 38px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  gap: 10px;
+  font-size: 12px;
+  z-index: 4;
+}
+.tab-on {
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  padding: 4px 10px;
+  border-radius: 7px;
+  font-weight: 600;
+}
+.row { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11.5px; }
+.seg { display: flex; gap: 3px; background: var(--bg); padding: 2px; border-radius: 8px; border: 1px solid var(--line); }
+.seg span { padding: 4px 8px; border-radius: 6px; font-size: 11px; color: var(--dim); }
+.seg span.on { background: #2ec4c628; color: var(--tq); font-weight: 700; }
+.chipbtn {
+  padding: 5px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--txt);
+  font-size: 11px;
+  font-weight: 600;
+}
+.chipbtn.tq { border-color: var(--tq); background: #2ec4c620; color: var(--tq); }
+.chipbtn.or { border-color: var(--or); background: #ff8a3d20; color: var(--or); }
+.diamond {
+  width: 10px;
+  height: 10px;
+  transform: rotate(45deg);
+  border: 2px solid var(--tq);
+  background: var(--tq);
+  border-radius: 2px;
+}
+.note {
+  position: absolute;
+  background: #ffd166;
+  color: #111b1c;
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 11px;
+  line-height: 1.35;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  z-index: 7;
+}
+
+body{width:752px;height:835px}</style></head><body><div class="canvas"><svg width="752" height="835" style="position:absolute;inset:0"><ellipse cx="390.0" cy="439.6" rx="173.39999999999998" ry="61.199999999999996" fill="#000" fill-opacity="0.34"/><polygon points="236.9,144.5 429.9,193.8 447.6,339.8 254.6,290.4" fill="#273138" stroke="#151c21" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="429.9,193.8 447.6,339.8 432.2,333.7 414.5,187.8" fill="#3a4650" stroke="#181e23" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="236.9,144.5 429.9,193.8 414.5,187.8 221.5,138.5" fill="#4c5964" stroke="#1d242a" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="221.5,138.5 414.5,187.8 397.3,197.8 230.7,155.1" fill="#5d6c78" stroke="#222a30" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="414.5,187.8 432.2,333.7 411.3,312.4 397.3,197.8" fill="#45505a" stroke="#1b2227" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="230.7,155.1 397.3,197.8 411.3,312.4 244.6,269.8" fill="#6c7c89" stroke="#252e34" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="231.9,138.1 433.6,189.8 428.9,187.9 227.1,136.3" fill="#586774" stroke="#1d252b" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="289.9,319.0 316.3,325.8 310.1,305.8 283.8,299.0" fill="#ff8a3d" stroke="#4a230b" stroke-width="1.1" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="395.2,345.9 421.5,352.7 415.4,332.7 389.1,326.0" fill="#ff8a3d" stroke="#4a230b" stroke-width="1.1" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="327.8,426.7 520.8,476.1 520.8,413.8 327.8,364.4" fill="#294850" stroke="#16252a" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="520.8,476.1 452.2,413.3 452.2,350.9 520.8,413.8" fill="#1f363d" stroke="#142024" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="327.8,364.4 520.8,413.8 452.2,350.9 259.2,301.6" fill="#385e68" stroke="#1c2f35" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="333.6,361.0 500.3,403.7 446.4,354.3 279.7,311.7" fill="#19262b" stroke="#2ec4c6" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="325.8,375.1 527.6,426.7 527.6,417.1 325.8,365.5" fill="#346672" stroke="#17272c" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="359.7,430.9 368.5,433.2 368.5,385.2 359.7,383.0" fill="#427b88" stroke="#192a30" stroke-width="0.9" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="377.2,435.4 386.0,437.6 386.0,389.7 377.2,387.5" fill="#427b88" stroke="#192a30" stroke-width="0.9" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="465.0,457.8 473.7,460.1 473.7,412.1 465.0,409.9" fill="#427b88" stroke="#192a30" stroke-width="0.9" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="482.5,462.3 491.3,464.6 491.3,416.6 482.5,414.4" fill="#427b88" stroke="#192a30" stroke-width="0.9" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="389.0,420.1 387.1,407.0 411.5,413.9 413.8,429.6" fill="#d46d2b" stroke="#4d2207" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="362.7,413.4 389.0,420.1 413.8,429.6 387.5,422.9" fill="#ff8a3d" stroke="#542609" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="494.2,447.1 492.3,433.9 516.8,440.8 519.1,456.5" fill="#d46d2b" stroke="#4d2207" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><polygon points="467.9,440.3 494.2,447.1 519.1,456.5 492.7,449.8" fill="#ff8a3d" stroke="#542609" stroke-width="1.2" stroke-linejoin="round" fill-opacity="1.0"/><line x1="238.0" y1="293.7" x2="466.1" y2="352.1" stroke="#ff8a3d" stroke-width="2.2" stroke-dasharray="6 4"/><circle cx="352.1" cy="322.9" r="5" fill="#1b1e21" stroke="#ff8a3d" stroke-width="2.2"/><line x1="338.3" y1="404.7" x2="522.5" y2="451.8" stroke="#2ec4c6" stroke-width="2" stroke-dasharray="5 4"/><circle cx="377.8" cy="414.8" r="4.5" fill="#1b1e21" stroke="#2ec4c6" stroke-width="2"/><g transform="translate(202.0,160.8)"><rect rx="7" width="146" height="24" fill="#15181be8" stroke="#ff8a3d"/><text x="10" y="16" fill="#ff9f5a" font-size="11.5" font-weight="700">Lid · Rear Hinge 105°</text></g><g transform="translate(373.8,483.9)"><rect rx="7" width="152" height="24" fill="#15181be8" stroke="#2ec4c6"/><text x="10" y="16" fill="#2ec4c6" font-size="11.5" font-weight="700">Latches · Pivot -72°</text></g></svg><div class="rail l" style="top:14px;bottom:56px;width:62px"><div class="mdd">Part</div><div class="btn">Ext</div><div class="btn">Fil</div><div class="btn on">Box</div></div><div class="rail r" style="top:14px;bottom:56px;width:62px"><div class="btn on">Sel</div><div class="btn">Meas</div><div class="btn">Exp</div></div><div class="pill" style="top:10px;font-size:11.5px">Parametric Box · <b>Animate Preview</b> · 44px touch targets</div>
+    <div class="panel" style="left:82px;top:52px;width:246px;padding:10px">
+      <div class="row" style="margin-bottom:6px"><b>Rugged Storage Box</b><span class="chipbtn or" style="min-height:34px;display:inline-flex;align-items:center">Animate</span></div>
+      <div style="font-size:11px;color:var(--dim);margin-bottom:6px">Clip latches (2) · Rear hinges (2)</div>
+      <div class="row"><span class="chipbtn" style="flex:1;text-align:center">Update &amp; Regen</span></div>
+    </div>
+    <div class="panel" style="left:82px;right:82px;bottom:62px;padding:12px">
+      <div class="row" style="margin-bottom:8px">
+        <div>
+          <strong style="font-size:13px">Box Animate Preview</strong>
+          <div style="font-size:10.5px;color:var(--tq)">preview only · saved geometry unchanged</div>
+        </div>
+        <div style="display:flex;gap:6px">
+          <span class="chipbtn" style="min-height:44px;display:inline-flex;align-items:center">Edit in Motion</span>
+          <span class="chipbtn" style="min-height:44px;display:inline-flex;align-items:center">Close</span>
+        </div>
+      </div>
+      <div class="row" style="gap:8px">
+        <span class="chipbtn" style="min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center">⏮</span>
+        <span class="chipbtn tq" style="min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center">⏸</span>
+        <div style="flex:1;height:10px;background:var(--bg);border-radius:6px;position:relative">
+          <div style="width:44%;height:10px;background:var(--tq);border-radius:6px"></div>
+          <div style="position:absolute;left:44%;top:-6px;width:22px;height:22px;border-radius:11px;background:#fff;border:2px solid var(--tq)"></div>
+        </div>
+        <span style="font-size:12px"><b>0:02.2</b> / 0:05.0</span>
+      </div>
+    </div><div class="tabs"><span class="tab-on">Rugged Box</span><span>Inner screen 752×835</span></div></div></body></html>

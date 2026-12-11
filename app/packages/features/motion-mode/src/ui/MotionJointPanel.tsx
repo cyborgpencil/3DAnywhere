@@ -1,12 +1,17 @@
 import type { ChangeEvent, ReactElement } from 'react';
 import type { MotionJoint, MotionJointKind, NodeId, Vec3 } from '@3da/core';
 import {
+  applyJointPreset,
   draftProblem,
+  frontPivotAnchor,
   jointKindLabel,
   poseRange,
+  rearHingeAnchor,
   unitForJoint,
   type MotionAxisName,
   type MotionJointDraft,
+  type MotionJointPreset,
+  type MotionPartBounds,
   type MotionPartOption,
 } from '../motionFormat';
 import './motionPanels.css';
@@ -15,6 +20,7 @@ export type MotionJointPanelProps = {
   readonly draft: MotionJointDraft;
   readonly parts: readonly MotionPartOption[];
   readonly centers: Readonly<Record<NodeId, Vec3>>;
+  readonly bounds?: Readonly<Record<NodeId, MotionPartBounds>> | undefined;
   readonly onChangeDraft: (draft: MotionJointDraft) => void;
   readonly onCreate: () => void;
   readonly onCancel: () => void;
@@ -23,10 +29,17 @@ export type MotionJointPanelProps = {
 type DraftEditor = {
   readonly draft: MotionJointDraft;
   readonly change: (patch: Partial<MotionJointDraft>) => void;
+  readonly onReplaceDraft?: (draft: MotionJointDraft) => void;
 };
 
 const KINDS: readonly MotionJointKind[] = ['fixed', 'revolute', 'slider'];
 const AXES: readonly MotionAxisName[] = ['x', 'y', 'z'];
+const PRESETS: readonly { readonly id: MotionJointPreset; readonly label: string }[] = [
+  { id: 'hinge', label: 'Hinge' },
+  { id: 'latch', label: 'Latch' },
+  { id: 'slider', label: 'Slider' },
+  { id: 'custom', label: 'Custom' },
+];
 
 function Segmented<T extends string>(props: {
   readonly label: string;
@@ -116,30 +129,46 @@ function parseNumber(text: string, fallback: number): number {
 }
 
 function AnchorFields(
-  props: DraftEditor & { readonly centers: Readonly<Record<NodeId, Vec3>> },
+  props: DraftEditor & {
+    readonly centers: Readonly<Record<NodeId, Vec3>>;
+    readonly bounds?: Readonly<Record<NodeId, MotionPartBounds>> | undefined;
+  },
 ): ReactElement {
   const { draft, change } = props;
   const setAxis = (patch: Partial<Vec3>): void => {
     change({ anchor: { ...draft.anchor, ...patch } });
   };
-  const presets: readonly (readonly [string, string, Vec3 | undefined])[] = [
-    ['b', 'Part B', props.centers[draft.childId]],
-    ['a', 'Part A', props.centers[draft.parentId]],
-    ['o', 'Origin', { x: 0, y: 0, z: 0 }],
+  const childBounds = props.bounds?.[draft.childId];
+  const presets: readonly (readonly [string, string, Vec3 | undefined, string])[] = [
+    ['b', 'Part B', props.centers[draft.childId], 'Anchor at the centre of Part B'],
+    ['a', 'Part A', props.centers[draft.parentId], 'Anchor at the centre of Part A'],
+    ['o', 'Origin', { x: 0, y: 0, z: 0 }, 'Anchor at the origin'],
+    [
+      'rear-hinge',
+      'Rear Hinge',
+      childBounds ? rearHingeAnchor(childBounds) : undefined,
+      'Snap anchor to rear +Y bottom hinge edge of Part B',
+    ],
+    [
+      'front-pivot',
+      'Front Pivot',
+      childBounds ? frontPivotAnchor(childBounds) : undefined,
+      'Snap anchor to front -Y bottom pivot edge of Part B',
+    ],
   ];
   return (
     <>
-      <div className="mot-row">
+      <div className="mot-row mot-row--wrap">
         <span>Anchor (mm)</span>
-        <div className="mot-seg">
-          {presets.map(([id, label, at]) => (
+        <div className="mot-seg mot-seg--wrap">
+          {presets.map(([id, label, at, tip]) => (
             <button
               key={id}
               type="button"
               className="mot-seg__btn"
               disabled={!at}
               data-testid={`motion-anchor-${id}`}
-              data-tooltip={`Anchor at the centre of ${label === 'Origin' ? 'the origin' : label}`}
+              data-tooltip={tip}
               onClick={() => {
                 if (at) change({ anchor: at });
               }}
@@ -198,7 +227,10 @@ function PoseNowRow(props: DraftEditor): ReactElement {
 }
 
 function MovingJointFields(
-  props: DraftEditor & { readonly centers: Readonly<Record<NodeId, Vec3>> },
+  props: DraftEditor & {
+    readonly centers: Readonly<Record<NodeId, Vec3>>;
+    readonly bounds?: Readonly<Record<NodeId, MotionPartBounds>> | undefined;
+  },
 ): ReactElement {
   const { draft, change } = props;
   const unit = unitForJoint(draft.kind);
@@ -224,7 +256,7 @@ function MovingJointFields(
           }}
         />
       </label>
-      <AnchorFields draft={draft} change={change} centers={props.centers} />
+      <AnchorFields draft={draft} change={change} centers={props.centers} bounds={props.bounds} />
       <div className="mot-cells">
         <NumberCell
           testId="motion-min"
@@ -244,6 +276,17 @@ function MovingJointFields(
         />
       </div>
       <PoseNowRow draft={draft} change={change} />
+      <label className="mot-row mot-row--check">
+        <span>Add open &amp; close keys</span>
+        <input
+          type="checkbox"
+          data-testid="motion-auto-keys"
+          checked={Boolean(draft.autoKeys)}
+          onChange={(e) => {
+            change({ autoKeys: e.target.checked });
+          }}
+        />
+      </label>
     </>
   );
 }
@@ -252,18 +295,28 @@ function JointCoreFields(
   props: DraftEditor & {
     readonly parts: readonly MotionPartOption[];
     readonly centers: Readonly<Record<NodeId, Vec3>>;
+    readonly bounds?: Readonly<Record<NodeId, MotionPartBounds>> | undefined;
   },
 ): ReactElement {
   const { draft, change } = props;
   return (
     <>
       <Segmented
+        label="Preset"
+        value={draft.preset ?? 'custom'}
+        testPrefix="motion-preset"
+        options={PRESETS}
+        onChange={(preset) => {
+          props.onReplaceDraft?.(applyJointPreset(draft, preset, props.bounds?.[draft.childId]));
+        }}
+      />
+      <Segmented
         label="Type"
         value={draft.kind}
         testPrefix="motion-kind"
         options={KINDS.map((id) => ({ id, label: jointKindLabel(id) }))}
         onChange={(kind) => {
-          change({ kind, axis: kind === 'slider' ? 'x' : draft.axis });
+          change({ kind, axis: kind === 'slider' ? 'x' : draft.axis, preset: 'custom' });
         }}
       />
       <PartSelect
@@ -319,9 +372,22 @@ export function MotionJointPanel(props: MotionJointPanelProps): ReactElement {
         <h3 className="mot-panel__title">Joint · {jointKindLabel(draft.kind)}</h3>
         <span className="mot-panel__sub">Pose</span>
       </div>
-      <JointCoreFields draft={draft} change={change} parts={props.parts} centers={props.centers} />
+      <JointCoreFields
+        draft={draft}
+        change={change}
+        onReplaceDraft={props.onChangeDraft}
+        parts={props.parts}
+        centers={props.centers}
+        bounds={props.bounds}
+      />
       {draft.kind === 'fixed' ? null : (
-        <MovingJointFields draft={draft} change={change} centers={props.centers} />
+        <MovingJointFields
+          draft={draft}
+          change={change}
+          onReplaceDraft={props.onChangeDraft}
+          centers={props.centers}
+          bounds={props.bounds}
+        />
       )}
       {problem ? (
         <p className="mot-hint" data-testid="motion-joint-problem">

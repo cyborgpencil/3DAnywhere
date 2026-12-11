@@ -28,8 +28,9 @@ import type { AppRuntime } from '../runtime';
 import { LazyMotionChrome } from './LazyMotionChrome';
 import type { MotionJointDraft, MotionPartOption, MotionToolId } from './motionModeFeature';
 import { loadMotionModeFeature, type MotionModeFeatureModule } from './motionModeLoader';
-import { computePartCenters } from './motionPartCenters';
-import { useMotionDisplay, type MotionDisplayProps } from './useMotionDisplay';
+import { computePartBounds, computePartCenters, type PartBounds } from './motionPartCenters';
+import { useBoxMotionPreview, type BoxPreviewState } from './useBoxMotionPreview';
+import { useMotionDisplay } from './useMotionDisplay';
 
 export type MotionModeSessionDeps = {
   readonly runtime: AppRuntime;
@@ -98,7 +99,20 @@ function useMotionEdits(deps: MotionModeSessionDeps, timeSecOf: () => number, cl
     },
     [runtime.store],
   );
-  return { keyJoint, removeKey, keyAll, deleteJoint, setDuration };
+  const swingKeys = useCallback(
+    (joint: MotionJoint, feature: MotionModeFeatureModule | null) => {
+      if (!feature || joint.kind === 'fixed') return;
+      const keys = feature.buildSwingCycleKeys(joint, doc.motion?.durationSec ?? 5);
+      runtime.store.dispatchBatch(
+        `Swing keys (${joint.name})`,
+        keys.map((k) => setMotionKeyCommand(joint.id, k.t, k.value)),
+      );
+      clear();
+      showToast(`Added open & close swing keys for ${joint.name}`);
+    },
+    [clear, doc.motion?.durationSec, runtime.store, showToast],
+  );
+  return { keyJoint, removeKey, keyAll, deleteJoint, setDuration, swingKeys };
 }
 
 function useMotionRailActions(
@@ -173,54 +187,39 @@ function useMotionToolState(): ToolState {
   };
 }
 
-/** Enter, exit, tool switching, joint creation and posing for the Motion session. */
-function useMotionToolHandlers(
+function useMotionModeLifecycle(
   deps: MotionModeSessionDeps,
   s: ToolState,
   feature: MotionModeFeatureModule | null,
   ensureLoaded: () => Promise<MotionModeFeatureModule>,
   timeCursor: TimeCursorStore,
-  partData: {
-    readonly parts: readonly MotionPartOption[];
-    readonly centers: Readonly<Record<NodeId, Vec3>>;
-  },
+  openTool: (tool: MotionToolId) => void,
+  partsCount: number,
 ) {
-  const { runtime, doc, showToast } = deps;
-  const { active, activeTool, draft, setActive, setActiveTool, setDraft, clearOverrides } = s;
-  const { parts, centers } = partData;
   const autoOpenJoint = useRef(false);
+  const { runtime } = deps;
+  const { active, activeTool, setActive, setActiveTool, setDraft, setOverrides } = s;
 
   const exit = useCallback(() => {
     timeCursor.pause();
     setActive(false);
     setActiveTool(null);
     setDraft(null);
-    s.setOverrides(NO_OVERRIDES);
-  }, [s, setActive, setActiveTool, setDraft, timeCursor]);
-
-  const openTool = useCallback(
-    (tool: MotionToolId) => {
-      if (!feature) return;
-      clearOverrides();
-      const next = activeTool === tool ? null : tool;
-      setDraft(next === 'joint' ? feature.emptyJointDraft('revolute', parts, centers) : null);
-      setActiveTool(next);
-    },
-    [activeTool, centers, clearOverrides, feature, parts, setActiveTool, setDraft],
-  );
+    setOverrides(NO_OVERRIDES);
+  }, [setActive, setActiveTool, setDraft, setOverrides, timeCursor]);
 
   const enter = useCallback(async () => {
     if (!isFeatureEnabled('motionMode')) return;
-    autoOpenJoint.current = (doc.motion?.joints.length ?? 0) === 0;
+    autoOpenJoint.current = (runtime.store.getDocument().motion?.joints.length ?? 0) === 0;
     setActive(true);
     await ensureLoaded();
-  }, [doc.motion?.joints.length, ensureLoaded, setActive]);
+  }, [ensureLoaded, runtime.store, setActive]);
 
   useEffect(() => {
     if (!active || !feature || activeTool !== null || !autoOpenJoint.current) return;
     autoOpenJoint.current = false;
-    if (parts.length >= 2) openTool('joint');
-  }, [active, activeTool, feature, openTool, parts.length]);
+    if (partsCount >= 2) openTool('joint');
+  }, [active, activeTool, feature, openTool, partsCount]);
 
   useEffect(
     () =>
@@ -233,15 +232,77 @@ function useMotionToolHandlers(
     [active, exit, runtime.modeHost],
   );
 
+  return { exit, enter };
+}
+
+/** Enter, exit, tool switching, joint creation and posing for the Motion session. */
+function useMotionToolHandlers(
+  deps: MotionModeSessionDeps,
+  s: ToolState,
+  feature: MotionModeFeatureModule | null,
+  ensureLoaded: () => Promise<MotionModeFeatureModule>,
+  timeCursor: TimeCursorStore,
+  partData: {
+    readonly parts: readonly MotionPartOption[];
+    readonly centers: Readonly<Record<NodeId, Vec3>>;
+    readonly bounds: Readonly<Record<NodeId, PartBounds>>;
+  },
+) {
+  const { runtime, doc, showToast } = deps;
+  const { activeTool, draft, setActiveTool, setDraft, clearOverrides } = s;
+  const { parts, centers, bounds } = partData;
+
+  const openTool = useCallback(
+    (tool: MotionToolId) => {
+      if (!feature) return;
+      clearOverrides();
+      const next = activeTool === tool ? null : tool;
+      let nextDraft = next === 'joint' ? feature.emptyJointDraft('revolute', parts, centers) : null;
+      if (nextDraft && nextDraft.childId && bounds[nextDraft.childId]) {
+        nextDraft = feature.applyJointPreset(nextDraft, 'custom', bounds[nextDraft.childId]);
+      }
+      setDraft(nextDraft);
+      setActiveTool(next);
+    },
+    [activeTool, bounds, centers, clearOverrides, feature, parts, setActiveTool, setDraft],
+  );
+
+  const { exit, enter } = useMotionModeLifecycle(
+    deps,
+    s,
+    feature,
+    ensureLoaded,
+    timeCursor,
+    openTool,
+    parts.length,
+  );
+
   const createJoint = useCallback(() => {
     if (!feature || !draft || feature.draftProblem(draft) !== null) return;
     const name = feature.defaultJointName(draft.kind, doc.motion?.joints ?? []);
     const joint = feature.jointFromDraft(draft, runtime.nextId(), name);
-    runtime.store.dispatch(addMotionJointCommand(joint));
+    if (draft.autoKeys && joint.kind !== 'fixed') {
+      const keys = feature.buildSwingCycleKeys(joint, doc.motion?.durationSec ?? 5);
+      runtime.store.dispatchBatch(`Add ${joint.name} with keys`, [
+        addMotionJointCommand(joint),
+        ...keys.map((k) => setMotionKeyCommand(joint.id, k.t, k.value)),
+      ]);
+    } else {
+      runtime.store.dispatch(addMotionJointCommand(joint));
+    }
     setDraft(null);
     setActiveTool('pose');
     showToast(`Added ${joint.name}`);
-  }, [doc.motion?.joints, draft, feature, runtime, setActiveTool, setDraft, showToast]);
+  }, [
+    doc.motion?.durationSec,
+    doc.motion?.joints,
+    draft,
+    feature,
+    runtime,
+    setActiveTool,
+    setDraft,
+    showToast,
+  ]);
 
   const closeTool = useCallback(() => {
     setActiveTool(null);
@@ -255,6 +316,67 @@ function useMotionToolHandlers(
     [s],
   );
   return { exit, openTool, enter, createJoint, closeTool, pose };
+}
+
+function useMotionPartGeometry(
+  doc: ProjectDocument,
+  solids: readonly WorldSolidMesh[],
+  active: boolean,
+  activeTool: MotionToolId | null,
+) {
+  const bounds = useMemo(
+    () => (active && activeTool === 'joint' ? computePartBounds(doc, solids) : {}),
+    [active, activeTool, doc, solids],
+  );
+  const centers = useMemo(() => {
+    const out: Record<NodeId, Vec3> = {};
+    for (const [id, b] of Object.entries(bounds)) out[id] = b.center;
+    return Object.keys(out).length > 0 ? out : computePartCenters(doc, solids);
+  }, [bounds, doc, solids]);
+  return { bounds, centers };
+}
+
+function useMotionChromeRenderer(deps: {
+  readonly s: ToolState;
+  readonly motion: ProjectDocument['motion'];
+  readonly parts: readonly MotionPartOption[];
+  readonly bounds: Readonly<Record<NodeId, PartBounds>>;
+  readonly centers: Readonly<Record<NodeId, Vec3>>;
+  readonly timeCursor: TimeCursorStore;
+  readonly h: ReturnType<typeof useMotionToolHandlers>;
+  readonly edits: ReturnType<typeof useMotionEdits>;
+  readonly feature: MotionModeFeatureModule | null;
+  readonly onAutoRigBox: () => void;
+}) {
+  const { s, motion, parts, bounds, centers, timeCursor, h, edits, feature, onAutoRigBox } = deps;
+  return useCallback(
+    (): ReactNode =>
+      s.active ? (
+        <LazyMotionChrome
+          activeTool={s.activeTool}
+          motion={motion}
+          parts={parts}
+          centers={centers}
+          bounds={bounds}
+          draft={s.draft}
+          timeCursor={timeCursor}
+          poseOverrides={s.overrides}
+          onChangeDraft={s.setDraft}
+          onCreateJoint={h.createJoint}
+          onCloseTool={h.closeTool}
+          onPose={h.pose}
+          onKey={edits.keyJoint}
+          onRemoveKey={edits.removeKey}
+          onDeleteJoint={edits.deleteJoint}
+          onSwingKeys={(joint) => {
+            edits.swingKeys(joint, feature);
+          }}
+          onAutoRigBox={onAutoRigBox}
+          onSetDuration={edits.setDuration}
+        />
+      ) : null,
+    [s, motion, parts, centers, bounds, timeCursor, h, edits, feature, onAutoRigBox],
+  );
 }
 
 /**
@@ -271,18 +393,38 @@ export function useMotionModeSession(deps: MotionModeSessionDeps) {
     if (!feature || !s.active || !s.draft || feature.draftProblem(s.draft) !== null) return null;
     return feature.jointFromDraft(s.draft, '__draft__', 'Draft');
   }, [feature, s.active, s.draft]);
+  const [preview, setPreview] = useState<BoxPreviewState | null>(null);
   const { timeCursor, display } = useMotionDisplay(
-    { doc, solids, active: s.active, draftJoint, overrides: s.overrides },
+    {
+      doc,
+      solids,
+      active: s.active,
+      draftJoint,
+      overrides: s.overrides,
+      previewMotion: preview?.motion ?? null,
+    },
     s.clearOverrides,
   );
   const timeSecOf = useCallback(() => timeCursor.getState().timeSec, [timeCursor]);
   const edits = useMotionEdits(deps, timeSecOf, s.clearOverrides);
   const parts = useMemo(() => (feature ? feature.listMotionParts(doc) : []), [doc, feature]);
-  const centers = useMemo(
-    () => (s.active && s.activeTool === 'joint' ? computePartCenters(doc, solids) : {}),
-    [s.active, s.activeTool, doc, solids],
-  );
-  const h = useMotionToolHandlers(deps, s, feature, ensureLoaded, timeCursor, { parts, centers });
+  const { bounds, centers } = useMotionPartGeometry(doc, solids, s.active, s.activeTool);
+  const h = useMotionToolHandlers(deps, s, feature, ensureLoaded, timeCursor, {
+    parts,
+    centers,
+    bounds,
+  });
+  const boxPreview = useBoxMotionPreview({
+    runtime: deps.runtime,
+    doc,
+    motionActive: s.active,
+    preview,
+    setPreview,
+    timeCursor,
+    ensureLoaded,
+    enterMotionMode: h.enter,
+    showToast: deps.showToast,
+  });
   const keyframe = useCallback(() => {
     edits.keyAll(s.overrides);
   }, [edits, s.overrides]);
@@ -292,42 +434,32 @@ export function useMotionModeSession(deps: MotionModeSessionDeps) {
     { activeTool: s.activeTool, playing, jointCount: doc.motion?.joints.length ?? 0 },
     { openTool: h.openTool, keyframe, togglePlayback: timeCursor.togglePlay },
   );
-
-  const renderChrome = useCallback(
-    (): ReactNode =>
-      s.active ? (
-        <LazyMotionChrome
-          activeTool={s.activeTool}
-          motion={doc.motion}
-          parts={parts}
-          centers={centers}
-          draft={s.draft}
-          timeCursor={timeCursor}
-          poseOverrides={s.overrides}
-          onChangeDraft={s.setDraft}
-          onCreateJoint={h.createJoint}
-          onCloseTool={h.closeTool}
-          onPose={h.pose}
-          onKey={edits.keyJoint}
-          onRemoveKey={edits.removeKey}
-          onDeleteJoint={edits.deleteJoint}
-          onSetDuration={edits.setDuration}
-        />
-      ) : null,
-    [s, doc.motion, parts, centers, timeCursor, h, edits],
-  );
-
-  const motionDisplay: MotionDisplayProps | undefined = isFeatureEnabled('motionMode')
-    ? display
-    : undefined;
+  const renderChrome = useMotionChromeRenderer({
+    s,
+    motion: doc.motion,
+    parts,
+    bounds,
+    centers,
+    timeCursor,
+    h,
+    edits,
+    feature,
+    onAutoRigBox: () => {
+      void boxPreview.autoRigBox();
+    },
+  });
   return {
     active: s.active,
+    previewActive: boxPreview.previewActive,
     activeTool: s.activeTool,
     railActions,
     enter: h.enter,
     exit: h.exit,
+    startBoxPreview: boxPreview.startBoxPreview,
+    stopBoxPreview: boxPreview.stopBoxPreview,
     renderChrome,
-    motionDisplay,
+    renderPreviewChrome: boxPreview.renderPreviewChrome,
+    motionDisplay: isFeatureEnabled('motionMode') ? display : undefined,
   };
 }
 

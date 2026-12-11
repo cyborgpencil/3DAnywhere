@@ -55,6 +55,9 @@ describe('ParamAddonPanel', () => {
           componentId="comp-1"
           instances={overrides.instances ?? []}
           initialDefinitionId={overrides.initialDefinitionId}
+          animatingInstanceId={overrides.animatingInstanceId}
+          onAnimateInstance={overrides.onAnimateInstance}
+          onAnimatePlan={overrides.onAnimatePlan}
           onApplyPlan={overrides.onApplyPlan ?? onApplyPlan}
           onRemoveInstance={overrides.onRemoveInstance ?? onRemoveInstance}
           onExportJson={overrides.onExportJson}
@@ -308,5 +311,67 @@ describe('ParamAddonPanel', () => {
     const [plan] = onApplyPlan.mock.calls[0] as [ApplyParametricObjectInput, boolean];
     expect(plan.definitionId).toBe('bolt-tool');
     expect(plan.features.some((f) => f.name === 'Hex Nut')).toBe(true);
+  });
+
+  it('shows Animate option for Rugged Storage Box in Configure and In Project without changing saved geometry when editing', () => {
+    const onAnimateInstance = vi.fn();
+    const onAnimatePlan = vi.fn();
+    const onApplyPlan = vi.fn();
+    renderPanel({
+      instances: [
+        {
+          id: 'inst-rugged-1',
+          definitionId: 'rugged-box',
+          name: 'Rugged Storage Box with Hardware',
+          values: { W: 180, D: 120, H: 82 },
+          componentId: 'comp-1',
+          ownedPlaneIds: [],
+          ownedSketchIds: [],
+          ownedFeatureIds: ['f-1', 'f-2'],
+          updatedAt: 200,
+        },
+      ],
+      onAnimateInstance,
+      onAnimatePlan,
+      onApplyPlan,
+    });
+    const rootEl = container;
+    if (!rootEl) throw new Error('missing container');
+
+    // Organizer Bin (selected by default) does not expose Animate in Configure
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-configure').click();
+    });
+    expect(walkByTestId(rootEl, 'param-addon-animate')).toBeNull();
+
+    // Rugged Storage Box Configure exposes Animate and routes to onAnimatePlan when unlinked
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-back-library').click();
+    });
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-def-rugged-box').click();
+    });
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-configure').click();
+    });
+    const animateConfigureBtn = queryByTestId(rootEl, 'param-addon-animate') as HTMLButtonElement;
+    expect(animateConfigureBtn.disabled).toBe(false);
+    act(() => {
+      animateConfigureBtn.click();
+    });
+    expect(onAnimatePlan).toHaveBeenCalledTimes(1);
+
+    // Editing an existing Rugged Box in In Project calls onAnimateInstance directly with zero geometry mutations
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-back-library').click();
+    });
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-tab-project').click();
+    });
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-instance-animate-inst-rugged-1').click();
+    });
+    expect(onAnimateInstance).toHaveBeenCalledTimes(1);
+    expect(onApplyPlan).not.toHaveBeenCalled();
   });
 });

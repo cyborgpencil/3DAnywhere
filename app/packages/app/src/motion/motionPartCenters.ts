@@ -51,31 +51,57 @@ function mergeBounds(a: Bounds | undefined, b: Bounds): Bounds {
  * Bounding-box centre of every body and of every component (all its bodies), in world mm at the
  * canonical `t = 0` pose. Feeds the Joint card's `Part A / Part B / Origin` anchor presets.
  */
-export function computePartCenters(
+export type PartBounds = {
+  readonly min: Vec3;
+  readonly max: Vec3;
+  readonly center: Vec3;
+};
+
+/** Axis-aligned min, max and center of each body or component in world mm, for default joint anchors. */
+export function computePartBounds(
   doc: ProjectDocument,
   solids: readonly WorldSolidMesh[],
-): Readonly<Record<NodeId, Vec3>> {
-  const byBody = new Map<NodeId, Bounds>();
+): Readonly<Record<NodeId, PartBounds>> {
+  const byKey = new Map<NodeId, Bounds>();
   for (const solid of solids) {
-    if (!solid.bodyId || solid.preview) continue;
+    const key = solid.bodyId ?? solid.featureId;
+    if (!key || solid.preview) continue;
     const b = meshBounds(solid.mesh.positionsMm);
-    if (b) byBody.set(solid.bodyId, mergeBounds(byBody.get(solid.bodyId), b));
+    if (b) byKey.set(key, mergeBounds(byKey.get(key), b));
   }
-  const centers: Record<NodeId, Vec3> = {};
+  const out: Record<NodeId, PartBounds> = {};
+  const toPartBounds = (b: Bounds): PartBounds => ({
+    min: { x: b.minX, y: b.minY, z: b.minZ },
+    max: { x: b.maxX, y: b.maxY, z: b.maxZ },
+    center: {
+      x: (b.minX + b.maxX) / 2,
+      y: (b.minY + b.maxY) / 2,
+      z: (b.minZ + b.maxZ) / 2,
+    },
+  });
+  for (const [key, b] of byKey.entries()) {
+    out[key] = toPartBounds(b);
+  }
   for (const node of Object.values(doc.nodes)) {
     if (node.kind !== 'body' && node.kind !== 'component') continue;
     let bounds: Bounds | undefined;
     for (const bodyId of motionBodiesUnder(doc, node.id)) {
-      const b = byBody.get(bodyId);
+      const b = byKey.get(bodyId);
       if (b) bounds = mergeBounds(bounds, b);
     }
-    if (bounds) {
-      centers[node.id] = {
-        x: (bounds.minX + bounds.maxX) / 2,
-        y: (bounds.minY + bounds.maxY) / 2,
-        z: (bounds.minZ + bounds.maxZ) / 2,
-      };
-    }
+    if (bounds) out[node.id] = toPartBounds(bounds);
+  }
+  return out;
+}
+
+export function computePartCenters(
+  doc: ProjectDocument,
+  solids: readonly WorldSolidMesh[],
+): Readonly<Record<NodeId, Vec3>> {
+  const bounds = computePartBounds(doc, solids);
+  const centers: Record<NodeId, Vec3> = {};
+  for (const [id, b] of Object.entries(bounds)) {
+    centers[id] = b.center;
   }
   return centers;
 }

@@ -225,12 +225,62 @@ function ParamAddonFormHeader(props: {
   );
 }
 
+function ParamAddonFormFooter(props: {
+  readonly defName: string;
+  readonly editing: boolean;
+  readonly valid: boolean;
+  readonly busy?: boolean | undefined;
+  readonly canAnimate?: boolean | undefined;
+  readonly animating?: boolean | undefined;
+  readonly onAnimate?: (() => void) | undefined;
+  readonly onOpenSave: (defaultName: string) => void;
+  readonly onGenerate: () => void;
+}): ReactElement {
+  return (
+    <div className="paddon-footer">
+      <button
+        type="button"
+        className="paddon-btn"
+        data-testid="param-addon-save-def"
+        onClick={() => {
+          props.onOpenSave(`${props.defName} Custom`);
+        }}
+      >
+        Save definition
+      </button>
+      {props.canAnimate && props.onAnimate ? (
+        <button
+          type="button"
+          className="paddon-btn paddon-btn--animate"
+          data-testid="param-addon-animate"
+          disabled={(!props.editing && !props.valid) || Boolean(props.busy)}
+          onClick={props.onAnimate}
+        >
+          {props.animating ? 'Animating…' : 'Animate'}
+        </button>
+      ) : null}
+      <button
+        type="button"
+        className="paddon-btn paddon-btn--primary"
+        data-testid="param-addon-generate"
+        disabled={!props.valid || Boolean(props.busy)}
+        onClick={props.onGenerate}
+      >
+        {props.editing ? 'Update & Regenerate' : 'Generate'}
+      </button>
+    </div>
+  );
+}
+
 export function ParamAddonForm(props: {
   readonly definition: ParametricObjectDefinition;
   readonly values: Readonly<Record<string, number | string | boolean>>;
   readonly editingInstanceId: string | null;
   readonly planPreview: ParametricPlanResult;
   readonly busy?: boolean | undefined;
+  readonly canAnimate?: boolean | undefined;
+  readonly animating?: boolean | undefined;
+  readonly onAnimate?: (() => void) | undefined;
   readonly onChangeField: (key: string, value: number | string | boolean) => void;
   readonly onApplyPreset: (presetValues: ParametricValues) => void;
   readonly onSaveCustomDefinition: (name: string) => void;
@@ -269,28 +319,20 @@ export function ParamAddonForm(props: {
           }}
         />
       ) : null}
-      <div className="paddon-footer">
-        <button
-          type="button"
-          className="paddon-btn"
-          data-testid="param-addon-save-def"
-          onClick={() => {
-            setSaveName(`${props.definition.name} Custom`);
-            setSaveOpen((prev) => !prev);
-          }}
-        >
-          Save definition
-        </button>
-        <button
-          type="button"
-          className="paddon-btn paddon-btn--primary"
-          data-testid="param-addon-generate"
-          disabled={!props.planPreview.valid || Boolean(props.busy)}
-          onClick={props.onGenerate}
-        >
-          {props.editingInstanceId ? 'Update & Regenerate' : 'Generate'}
-        </button>
-      </div>
+      <ParamAddonFormFooter
+        defName={props.definition.name}
+        editing={Boolean(props.editingInstanceId)}
+        valid={props.planPreview.valid}
+        busy={props.busy}
+        canAnimate={props.canAnimate}
+        animating={props.animating}
+        onAnimate={props.onAnimate}
+        onOpenSave={(defaultName) => {
+          setSaveName(defaultName);
+          setSaveOpen((prev) => !prev);
+        }}
+        onGenerate={props.onGenerate}
+      />
     </div>
   );
 }

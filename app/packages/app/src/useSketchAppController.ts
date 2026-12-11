@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { type NodeId, type Tool } from '@3da/core';
+import { type MotionProjectData, type NodeId, type Tool } from '@3da/core';
 import type { SketchScreenProps } from '@3da/ui';
 import { useCamAndMaterialsController } from './cam/useCamAndMaterialsController';
 import { type CamSession } from './cam/useCamSession';
@@ -267,6 +267,7 @@ export function useControllerWorkspaces(
   showToast: ReturnType<typeof useToastNotifier>['showToast'],
   clearToast: ReturnType<typeof useToastNotifier>['clearToast'],
   onEditSketch: (sketchId: NodeId) => void,
+  onStartBoxPreview?: (motion: MotionProjectData, title: string) => Promise<void> | void,
 ) {
   const step2 = useStep2Controller({
     runtime,
@@ -283,7 +284,7 @@ export function useControllerWorkspaces(
     selectedSolids: modelUi.selectedSolids,
     showToast,
   });
-  const paramAddon = useParamAddonSession({ runtime, doc: rt.doc, showToast });
+  const paramAddon = useParamAddonSession({ runtime, doc: rt.doc, showToast, onStartBoxPreview });
   const outliner = useOutliner(
     runtime,
     (id: NodeId) => {
@@ -373,6 +374,7 @@ function useWiredControllerModes(
   };
   refs.svgExtrudeRef.current = modes.svgMode.openSvgExtrude;
   refs.editSketchRef.current = modes.modeHandlers.openSketchById;
+  refs.animateBoxRef.current = modes.motionMode.startBoxPreview;
   return { sketchOnFace, ...modes };
 }
 
@@ -390,9 +392,17 @@ export function useSketchAppController(
   const ws = useWithSolidTools(
     runtime,
     rt.doc,
-    useControllerWorkspaces(runtime, rt, activeTool, showToast, clearToast, (id) => {
-      refs.editSketchRef.current(id);
-    }),
+    useControllerWorkspaces(
+      runtime,
+      rt,
+      activeTool,
+      showToast,
+      clearToast,
+      (id) => {
+        refs.editSketchRef.current(id);
+      },
+      (motion, title) => refs.animateBoxRef.current(motion, title),
+    ),
     showToast,
   );
   const ui = useUiOverlayWiring({

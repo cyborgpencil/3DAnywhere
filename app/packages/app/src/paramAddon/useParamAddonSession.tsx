@@ -1,10 +1,21 @@
-import { Suspense, lazy, useCallback, useMemo, useState, type ReactNode } from 'react';
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   applyParametricObjectCommand,
   isFeatureEnabled,
   removeParametricObjectCommand,
   type ApplyParametricObjectInput,
+  type MotionProjectData,
   type NodeId,
+  type ParametricObjectInstance,
   type ProjectDocument,
 } from '@3da/core';
 import type { RailFlyoutItem } from '@3da/ui';
@@ -51,13 +62,136 @@ function buildAddonFlyoutItems(
   };
 }
 
+function useParamAddonAnimation(deps: {
+  readonly runtime: AppRuntime;
+  readonly doc: ProjectDocument;
+  readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+  readonly onClosePanel: () => void;
+  readonly onStartBoxPreview?:
+    ((motion: MotionProjectData, title: string) => Promise<void> | void) | undefined;
+}) {
+  const { runtime, doc, showToast, onClosePanel, onStartBoxPreview } = deps;
+  const [animatingInstanceId, setAnimatingInstanceId] = useState<NodeId | null>(null);
+  const pendingAnimateIdRef = useRef<NodeId | null>(null);
+
+  const launchPreviewForInstance = useCallback(
+    async (inst: ParametricObjectInstance): Promise<boolean> => {
+      if (!onStartBoxPreview) return false;
+      const addon = await import('../../../features/param-addon/src/index');
+      const rig = addon.buildRuggedBoxMotionRig(doc, inst);
+      if (!rig) return false;
+      pendingAnimateIdRef.current = null;
+      setAnimatingInstanceId(inst.id);
+      await onStartBoxPreview(rig, inst.name);
+      onClosePanel();
+      showToast(`Animating ${inst.name} (preview only · geometry unchanged)`);
+      return true;
+    },
+    [doc, onClosePanel, onStartBoxPreview, showToast],
+  );
+
+  const onAnimateInstance = useCallback(
+    (inst: ParametricObjectInstance) => {
+      pendingAnimateIdRef.current = inst.id;
+      void launchPreviewForInstance(inst).then((started) => {
+        if (!started) showToast('Waiting for box geometry rebuild to start animation…');
+      });
+    },
+    [launchPreviewForInstance, showToast],
+  );
+
+  const onAnimatePlan = useCallback(
+    (plan: ApplyParametricObjectInput, editingInstanceId: NodeId | null) => {
+      const existing = editingInstanceId
+        ? (doc.parametricObjects ?? []).find((item) => item.id === editingInstanceId)
+        : undefined;
+      if (existing) {
+        onAnimateInstance(existing);
+        return;
+      }
+      pendingAnimateIdRef.current = plan.instanceId;
+      runtime.store.dispatch(applyParametricObjectCommand(plan));
+      showToast(`Generated ${plan.name} · starting animation preview…`);
+    },
+    [doc.parametricObjects, onAnimateInstance, runtime.store, showToast],
+  );
+
+  useEffect(() => {
+    const pendingId = pendingAnimateIdRef.current;
+    if (!pendingId) return;
+    const inst = (doc.parametricObjects ?? []).find((item) => item.id === pendingId);
+    if (inst) void launchPreviewForInstance(inst);
+  }, [doc, launchPreviewForInstance]);
+
+  return { animatingInstanceId, onAnimateInstance, onAnimatePlan };
+}
+
+function renderParamAddonChrome(args: {
+  readonly enabled: boolean;
+  readonly open: boolean;
+  readonly componentId: NodeId;
+  readonly doc: ProjectDocument;
+  readonly initialDefId: string | null;
+  readonly animatingInstanceId: NodeId | null;
+  readonly onAnimateInstance: ((inst: ParametricObjectInstance) => void) | undefined;
+  readonly onAnimatePlan:
+    ((plan: ApplyParametricObjectInput, editingInstanceId: NodeId | null) => void) | undefined;
+  readonly onApplyPlan: (plan: ApplyParametricObjectInput, isEdit: boolean) => void;
+  readonly onRemoveInstance: (instanceId: NodeId, deleteGeometry: boolean) => void;
+  readonly onClose: () => void;
+}): ReactNode {
+  if (!args.enabled || !args.open) return null;
+  return (
+    <Suspense fallback={null}>
+      <LazyParamAddonPanel
+        componentId={args.componentId}
+        instances={args.doc.parametricObjects ?? []}
+        initialDefinitionId={args.initialDefId}
+        animatingInstanceId={args.animatingInstanceId}
+        onAnimateInstance={args.onAnimateInstance}
+        onAnimatePlan={args.onAnimatePlan}
+        onApplyPlan={args.onApplyPlan}
+        onRemoveInstance={args.onRemoveInstance}
+        onClose={args.onClose}
+      />
+    </Suspense>
+  );
+}
+
+function useParamAddonMutations(
+  runtime: AppRuntime,
+  closePanel: () => void,
+  showToast: (text: string, tone?: 'success' | 'warn') => void,
+) {
+  const onApplyPlan = useCallback(
+    (plan: ApplyParametricObjectInput, isEdit: boolean) => {
+      runtime.store.dispatch(applyParametricObjectCommand(plan));
+      closePanel();
+      showToast(isEdit ? `Updated ${plan.name}` : `Generated ${plan.name}`);
+    },
+    [closePanel, runtime, showToast],
+  );
+
+  const onRemoveInstance = useCallback(
+    (instanceId: NodeId, deleteGeometry: boolean) => {
+      runtime.store.dispatch(removeParametricObjectCommand(instanceId, deleteGeometry));
+      showToast('Removed parametric object');
+    },
+    [runtime, showToast],
+  );
+
+  return { onApplyPlan, onRemoveInstance };
+}
+
 /** Lazy controller session + Part `More` descriptor for Parametric Objects Addon. */
 export function useParamAddonSession(deps: {
   readonly runtime: AppRuntime;
   readonly doc: ProjectDocument;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+  readonly onStartBoxPreview?:
+    ((motion: MotionProjectData, title: string) => Promise<void> | void) | undefined;
 }) {
-  const { runtime, doc, showToast } = deps;
+  const { runtime, doc, showToast, onStartBoxPreview } = deps;
   const [open, setOpen] = useState(false);
   const [initialDefId, setInitialDefId] = useState<string | null>(null);
 
@@ -82,23 +216,15 @@ export function useParamAddonSession(deps: {
     return true;
   }, [closePanel, open]);
 
-  const onApplyPlan = useCallback(
-    (plan: ApplyParametricObjectInput, isEdit: boolean) => {
-      runtime.store.dispatch(applyParametricObjectCommand(plan));
-      closePanel();
-      showToast(isEdit ? `Updated ${plan.name}` : `Generated ${plan.name}`);
-    },
-    [closePanel, runtime, showToast],
-  );
+  const { onApplyPlan, onRemoveInstance } = useParamAddonMutations(runtime, closePanel, showToast);
 
-  const onRemoveInstance = useCallback(
-    (instanceId: NodeId, deleteGeometry: boolean) => {
-      runtime.store.dispatch(removeParametricObjectCommand(instanceId, deleteGeometry));
-      showToast('Removed parametric object');
-    },
-    [runtime, showToast],
-  );
-
+  const anim = useParamAddonAnimation({
+    runtime,
+    doc,
+    showToast,
+    onClosePanel: closePanel,
+    onStartBoxPreview,
+  });
   const enabled = isFeatureEnabled('paramAddon');
   const { partMoreItem, boltToolMoreItem } = useMemo(
     () =>
@@ -114,19 +240,19 @@ export function useParamAddonSession(deps: {
     [enabled, initialDefId, open, openBoltTool, openPanel],
   );
 
-  const panelChrome: ReactNode =
-    enabled && open ? (
-      <Suspense fallback={null}>
-        <LazyParamAddonPanel
-          componentId={doc.activeComponentId}
-          instances={doc.parametricObjects ?? []}
-          initialDefinitionId={initialDefId}
-          onApplyPlan={onApplyPlan}
-          onRemoveInstance={onRemoveInstance}
-          onClose={closePanel}
-        />
-      </Suspense>
-    ) : null;
+  const panelChrome = renderParamAddonChrome({
+    enabled,
+    open,
+    componentId: doc.activeComponentId,
+    doc,
+    initialDefId,
+    animatingInstanceId: anim.animatingInstanceId,
+    onAnimateInstance: onStartBoxPreview ? anim.onAnimateInstance : undefined,
+    onAnimatePlan: onStartBoxPreview ? anim.onAnimatePlan : undefined,
+    onApplyPlan,
+    onRemoveInstance,
+    onClose: closePanel,
+  });
 
   return {
     open,

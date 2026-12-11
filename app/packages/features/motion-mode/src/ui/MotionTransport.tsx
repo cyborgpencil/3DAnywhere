@@ -97,14 +97,39 @@ function ScrubBar(props: {
   );
 }
 
-/** Bottom playback bar: play, step, loop, speed, scrub with key diamonds, time and length. */
-export function MotionTransport(props: MotionTransportProps): ReactElement {
-  const { timeCursor } = props;
-  const state = useCursorState(timeCursor);
-  useMotionTransportKeys(timeCursor);
-  const nextSpeed = SPEEDS[(SPEEDS.indexOf(state.speed) + 1) % SPEEDS.length] ?? 1;
+function TransportStepButtons(props: {
+  readonly state: TimeCursorState;
+  readonly timeCursor: TimeCursorStore;
+}): ReactElement {
+  const { state, timeCursor } = props;
   return (
-    <section className="mot-transport" data-testid="motion-transport" aria-label="Playback">
+    <>
+      <button
+        type="button"
+        className="mot-icon"
+        data-testid="motion-reset"
+        aria-label="Reset playhead"
+        data-tooltip="Reset to 0:00 (Home)"
+        onClick={() => {
+          timeCursor.pause();
+          timeCursor.setTime(0);
+        }}
+      >
+        ⏮
+      </button>
+      <button
+        type="button"
+        className="mot-icon"
+        data-testid="motion-step-back"
+        aria-label="Step back 0.1 s"
+        data-tooltip="Step back 0.1 s (Left)"
+        onClick={() => {
+          timeCursor.pause();
+          timeCursor.setTime(state.timeSec - STEP_SEC);
+        }}
+      >
+        ◀
+      </button>
       <button
         type="button"
         className={`mot-play${state.playing ? ' mot-play--on' : ''}`}
@@ -115,6 +140,32 @@ export function MotionTransport(props: MotionTransportProps): ReactElement {
       >
         <PlayIcon playing={state.playing} />
       </button>
+      <button
+        type="button"
+        className="mot-icon"
+        data-testid="motion-step-fwd"
+        aria-label="Step forward 0.1 s"
+        data-tooltip="Step forward 0.1 s (Right)"
+        onClick={() => {
+          timeCursor.pause();
+          timeCursor.setTime(state.timeSec + STEP_SEC);
+        }}
+      >
+        ▶
+      </button>
+    </>
+  );
+}
+
+/** Bottom playback bar: play, step, loop, speed, scrub with key diamonds, time and length. */
+export function MotionTransport(props: MotionTransportProps): ReactElement {
+  const { timeCursor } = props;
+  const state = useCursorState(timeCursor);
+  useMotionTransportKeys(timeCursor);
+  const nextSpeed = SPEEDS[(SPEEDS.indexOf(state.speed) + 1) % SPEEDS.length] ?? 1;
+  return (
+    <section className="mot-transport" data-testid="motion-transport" aria-label="Playback">
+      <TransportStepButtons state={state} timeCursor={timeCursor} />
       <button
         type="button"
         className={`mot-icon${state.loop ? ' mot-icon--on' : ''}`}

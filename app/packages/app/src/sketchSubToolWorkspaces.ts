@@ -7,7 +7,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import type { ModeId, NodeId, ToolEvent } from '@3da/core';
+import type { ModeId, MotionProjectData, NodeId, ToolEvent } from '@3da/core';
 import { setGridShown } from '@3da/sketch';
 import type { ContextMenuAnchor, OpenMenuKind, SelectModifierOp, SelectToolKind } from '@3da/ui';
 import type { SolidToolsSession } from './solid-tools/useSolidToolsSession';
@@ -298,6 +298,9 @@ export function useControllerActionRefs() {
   const changePlaneTapRef = useRef<(event: ToolEvent) => boolean>(() => false);
   const svgEnterWithRef = useRef<(fn: () => void) => void>(() => undefined);
   const svgExtrudeRef = useRef<() => void>(() => undefined);
+  const animateBoxRef = useRef<(motion: MotionProjectData, title: string) => Promise<void> | void>(
+    () => undefined,
+  );
   return {
     editSketchRef,
     extrudeShortcutRef,
@@ -305,6 +308,7 @@ export function useControllerActionRefs() {
     changePlaneTapRef,
     svgEnterWithRef,
     svgExtrudeRef,
+    animateBoxRef,
   };
 }
 

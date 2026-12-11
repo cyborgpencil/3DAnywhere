@@ -5,6 +5,7 @@ import {
   createTimeCursorStore,
   evaluateMotionTransforms,
   type MotionJoint,
+  type MotionProjectData,
   type NodeId,
   type ProjectDocument,
   type TimeCursorStore,
@@ -30,13 +31,55 @@ type PoseInputs = {
   readonly active: boolean;
   readonly draftJoint: MotionJoint | null;
   readonly overrides: Readonly<Record<NodeId, number>>;
+  readonly previewMotion?: MotionProjectData | null | undefined;
 };
+
+/** Adds ephemeral BodyNode stubs in the evaluation copy for feature-backed solids without BodyNodes. */
+function withVirtualFeatureBodies(doc: ProjectDocument): ProjectDocument {
+  const joints = doc.motion?.joints;
+  if (!joints || joints.length === 0) return doc;
+  let extra: Record<NodeId, ProjectDocument['nodes'][string]> | null = null;
+  for (const j of joints) {
+    for (const id of [j.parentId, j.childId]) {
+      if (!id || doc.nodes[id] || extra?.[id]) continue;
+      extra ??= { ...doc.nodes };
+      extra[id] = {
+        id,
+        kind: 'body',
+        name: id,
+        parentId: doc.activeComponentId,
+        visible: true,
+        locked: false,
+        sourceFeatureId: id,
+      };
+    }
+  }
+  return extra ? { ...doc, nodes: extra } : doc;
+}
 
 /** The document with a not-yet-created joint added, so the Joint card can preview `Pose now`. */
 function docWithDraft(doc: ProjectDocument, draft: MotionJoint | null): ProjectDocument {
-  if (!draft) return doc;
+  if (!draft) return withVirtualFeatureBodies(doc);
   const base = doc.motion ?? createEmptyMotionData();
-  return { ...doc, motion: { ...base, joints: [...base.joints, draft] } };
+  return withVirtualFeatureBodies({ ...doc, motion: { ...base, joints: [...base.joints, draft] } });
+}
+
+function useAttachDisplayScene(eager: boolean): DisplayScene | null {
+  const [displayScene, setDisplayScene] = useState<DisplayScene | null>(
+    () => getLoadedWorldView()?.createDisplayScene() ?? null,
+  );
+  useEffect(() => {
+    if (displayScene) return undefined;
+    const attach = (): void => {
+      const mod = getLoadedWorldView();
+      if (mod) setDisplayScene((cur) => cur ?? mod.createDisplayScene());
+    };
+    attach();
+    const unsub = subscribeWorldViewLoaded(attach);
+    if (eager) void loadWorldView().catch(() => undefined);
+    return unsub;
+  }, [displayScene, eager]);
+  return displayScene;
 }
 
 /**
@@ -49,20 +92,7 @@ export function useMotionDisplay(inputs: PoseInputs, onOverridesCleared: () => v
     () => createTimeCursorStore({ durationSec: MOTION_DEFAULT_DURATION_SEC }),
     [],
   );
-  const [displayScene, setDisplayScene] = useState<DisplayScene | null>(
-    () => getLoadedWorldView()?.createDisplayScene() ?? null,
-  );
-  useEffect(() => {
-    if (displayScene) return undefined;
-    const attach = (): void => {
-      const mod = getLoadedWorldView();
-      if (mod) setDisplayScene((cur) => cur ?? mod.createDisplayScene());
-    };
-    attach();
-    const unsub = subscribeWorldViewLoaded(attach);
-    if (inputs.active) void loadWorldView().catch(() => undefined);
-    return unsub;
-  }, [displayScene, inputs.active]);
+  const displayScene = useAttachDisplayScene(inputs.active || Boolean(inputs.previewMotion));
   const latest = useRef(inputs);
   const posed = useRef(false);
   const clearedRef = useRef(onOverridesCleared);
@@ -74,14 +104,22 @@ export function useMotionDisplay(inputs: PoseInputs, onOverridesCleared: () => v
   const applyPose = useCallback(
     (timeSec: number) => {
       if (!displayScene) return;
-      const { doc, solids, active, draftJoint, overrides } = latest.current;
-      if (!active && !posed.current) return;
-      const moved = active
-        ? evaluateMotionTransforms(docWithDraft(doc, draftJoint), timeSec, overrides)
+      const { doc, solids, active, draftJoint, overrides, previewMotion } = latest.current;
+      const liveMotion = active ? null : (previewMotion ?? null);
+      const poseActive = active || liveMotion !== null;
+      if (!poseActive && !posed.current) return;
+      const evalDoc = active
+        ? docWithDraft(doc, draftJoint)
+        : liveMotion
+          ? withVirtualFeatureBodies({ ...doc, motion: liveMotion })
+          : doc;
+      const moved = poseActive
+        ? evaluateMotionTransforms(evalDoc, timeSec, active ? overrides : undefined)
         : null;
-      posed.current = active && (moved?.size ?? 0) > 0;
+      posed.current = poseActive && (moved?.size ?? 0) > 0;
       for (const solid of solids) {
-        const m = solid.bodyId ? moved?.get(solid.bodyId) : undefined;
+        const key = solid.bodyId ?? solid.featureId;
+        const m = key ? moved?.get(key) : undefined;
         displayScene.setBodyTransform(solid.handleId, m ? Float32Array.from(m) : IDENTITY);
       }
     },
@@ -111,11 +149,21 @@ export function useMotionDisplay(inputs: PoseInputs, onOverridesCleared: () => v
     inputs.doc.motion,
     inputs.draftJoint,
     inputs.overrides,
+    inputs.previewMotion,
   ]);
 
   useEffect(() => {
-    timeCursor.setDuration(inputs.doc.motion?.durationSec ?? MOTION_DEFAULT_DURATION_SEC);
-  }, [timeCursor, inputs.doc.motion?.durationSec]);
+    const duration =
+      (!inputs.active ? inputs.previewMotion?.durationSec : undefined) ??
+      inputs.doc.motion?.durationSec ??
+      MOTION_DEFAULT_DURATION_SEC;
+    timeCursor.setDuration(duration);
+  }, [
+    timeCursor,
+    inputs.active,
+    inputs.doc.motion?.durationSec,
+    inputs.previewMotion?.durationSec,
+  ]);
 
   const display = useMemo<MotionDisplayProps>(
     () => ({ displayScene, timeCursor, onTimeCursorTick }),

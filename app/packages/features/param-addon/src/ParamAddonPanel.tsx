@@ -22,6 +22,7 @@ import {
 } from './definitionStorage';
 import { ParamAddonForm } from './ParamAddonForm';
 import { ParamAddonLibraryView, ParamAddonProjectInstancesView } from './ParamAddonSavedList';
+import { isAnimatableBoxDefinition } from './ruggedBoxMotionRig';
 import './paramAddon.css';
 
 export type ParamAddonPanelProps = {
@@ -29,6 +30,10 @@ export type ParamAddonPanelProps = {
   readonly instances: readonly ParametricObjectInstance[];
   readonly initialDefinitionId?: string | null | undefined;
   readonly busy?: boolean | undefined;
+  readonly animatingInstanceId?: NodeId | null | undefined;
+  readonly onAnimateInstance?: ((instance: ParametricObjectInstance) => void) | undefined;
+  readonly onAnimatePlan?:
+    ((plan: ApplyParametricObjectInput, editingInstanceId: NodeId | null) => void) | undefined;
   readonly onApplyPlan: (plan: ApplyParametricObjectInput, isEdit: boolean) => void;
   readonly onRemoveInstance: (instanceId: NodeId, deleteGeometry: boolean) => void;
   readonly onExportJson?: ((fileName: string, content: string) => void) | undefined;
@@ -182,10 +187,73 @@ function useParamAddonState(componentId: NodeId, initialDefinitionId?: string | 
   };
 }
 
+function ParamAddonConfigureView(props: {
+  readonly s: ReturnType<typeof useParamAddonState>;
+  readonly instances: readonly ParametricObjectInstance[];
+  readonly busy?: boolean | undefined;
+  readonly animatingInstanceId?: NodeId | null | undefined;
+  readonly onAnimateInstance?: ((instance: ParametricObjectInstance) => void) | undefined;
+  readonly onAnimatePlan?:
+    ((plan: ApplyParametricObjectInput, editingInstanceId: NodeId | null) => void) | undefined;
+  readonly onApplyPlan: (plan: ApplyParametricObjectInput, isEdit: boolean) => void;
+}): ReactElement {
+  const { s } = props;
+  const editingInst = s.editingInstanceId
+    ? props.instances.find((inst) => inst.id === s.editingInstanceId)
+    : undefined;
+  const canAnimate =
+    isAnimatableBoxDefinition(s.selectedDef.id) &&
+    (Boolean(props.onAnimateInstance) || Boolean(props.onAnimatePlan));
+  return (
+    <ParamAddonForm
+      definition={s.selectedDef}
+      values={s.values}
+      editingInstanceId={s.editingInstanceId}
+      planPreview={s.planPreview}
+      busy={props.busy}
+      canAnimate={canAnimate}
+      animating={Boolean(editingInst && props.animatingInstanceId === editingInst.id)}
+      onAnimate={
+        canAnimate
+          ? () => {
+              if (editingInst && props.onAnimateInstance) {
+                props.onAnimateInstance(editingInst);
+                return;
+              }
+              if (s.planPreview.input && props.onAnimatePlan) {
+                props.onAnimatePlan(s.planPreview.input, s.editingInstanceId);
+                if (!s.editingInstanceId) s.setEditingInstanceId(s.planPreview.input.instanceId);
+              }
+            }
+          : undefined
+      }
+      onChangeField={(k, v) => {
+        s.setValues((prev) => ({ ...prev, [k]: v }));
+      }}
+      onApplyPreset={(presetVals) => {
+        s.setValues(resolveDefinitionValues(s.selectedDef, presetVals));
+      }}
+      onSaveCustomDefinition={s.saveAsCustom}
+      onBackToLibrary={() => {
+        s.setEditingInstanceId(null);
+        s.setTab('library');
+      }}
+      onGenerate={() => {
+        if (s.planPreview.input)
+          props.onApplyPlan(s.planPreview.input, Boolean(s.editingInstanceId));
+      }}
+    />
+  );
+}
+
 function ParamAddonBody(props: {
   readonly s: ReturnType<typeof useParamAddonState>;
   readonly instances: readonly ParametricObjectInstance[];
   readonly busy?: boolean | undefined;
+  readonly animatingInstanceId?: NodeId | null | undefined;
+  readonly onAnimateInstance?: ((instance: ParametricObjectInstance) => void) | undefined;
+  readonly onAnimatePlan?:
+    ((plan: ApplyParametricObjectInput, editingInstanceId: NodeId | null) => void) | undefined;
   readonly onApplyPlan: (plan: ApplyParametricObjectInput, isEdit: boolean) => void;
   readonly onRemoveInstance: (instanceId: NodeId, deleteGeometry: boolean) => void;
   readonly onExportJson?: ((fileName: string, content: string) => void) | undefined;
@@ -195,6 +263,11 @@ function ParamAddonBody(props: {
     return (
       <ParamAddonProjectInstancesView
         instances={props.instances}
+        animatingInstanceId={props.animatingInstanceId}
+        canAnimateInstance={(inst) =>
+          Boolean(props.onAnimateInstance) && isAnimatableBoxDefinition(inst.definitionId)
+        }
+        onAnimateInstance={props.onAnimateInstance}
         onEditInstance={(inst) => {
           s.openConfigure(inst.definitionId, inst.values, inst.id);
         }}
@@ -204,27 +277,14 @@ function ParamAddonBody(props: {
   }
   if (s.tab === 'configure') {
     return (
-      <ParamAddonForm
-        definition={s.selectedDef}
-        values={s.values}
-        editingInstanceId={s.editingInstanceId}
-        planPreview={s.planPreview}
+      <ParamAddonConfigureView
+        s={s}
+        instances={props.instances}
         busy={props.busy}
-        onChangeField={(k, v) => {
-          s.setValues((prev) => ({ ...prev, [k]: v }));
-        }}
-        onApplyPreset={(presetVals) => {
-          s.setValues(resolveDefinitionValues(s.selectedDef, presetVals));
-        }}
-        onSaveCustomDefinition={s.saveAsCustom}
-        onBackToLibrary={() => {
-          s.setEditingInstanceId(null);
-          s.setTab('library');
-        }}
-        onGenerate={() => {
-          if (s.planPreview.input)
-            props.onApplyPlan(s.planPreview.input, Boolean(s.editingInstanceId));
-        }}
+        animatingInstanceId={props.animatingInstanceId}
+        onAnimateInstance={props.onAnimateInstance}
+        onAnimatePlan={props.onAnimatePlan}
+        onApplyPlan={props.onApplyPlan}
       />
     );
   }
@@ -321,6 +381,9 @@ export function ParamAddonPanel(props: ParamAddonPanelProps): ReactElement {
         s={s}
         instances={props.instances}
         busy={props.busy}
+        animatingInstanceId={props.animatingInstanceId}
+        onAnimateInstance={props.onAnimateInstance}
+        onAnimatePlan={props.onAnimatePlan}
         onApplyPlan={props.onApplyPlan}
         onRemoveInstance={props.onRemoveInstance}
         onExportJson={props.onExportJson}

@@ -278,6 +278,12 @@
   font-weight: 700;
 }
 
+.paddon-btn--animate {
+  border-color: var(--or, #ff8a3d);
+  color: var(--or, #ff8a3d);
+  background: rgba(255, 138, 61, 0.14);
+}
+
 .paddon-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;

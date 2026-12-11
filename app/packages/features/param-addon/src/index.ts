@@ -18,6 +18,7 @@ export {
 export { buildBoltPlan } from './boltPlan';
 export { buildParametricPlan, type ParametricPlanResult } from './buildParametricPlan';
 export { buildRuggedBox, readRuggedDims, screwDims } from './ruggedBoxPlan';
+export { buildRuggedBoxMotionRig, isAnimatableBoxDefinition } from './ruggedBoxMotionRig';
 export {
   deleteCustomDefinition,
   exportDefinitionJson,

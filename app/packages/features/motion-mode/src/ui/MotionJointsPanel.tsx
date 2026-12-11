@@ -27,6 +27,8 @@ export type MotionJointsPanelProps = {
   readonly onKey: (jointId: NodeId, value: number) => void;
   readonly onRemoveKey: (jointId: NodeId) => void;
   readonly onDeleteJoint: (jointId: NodeId) => void;
+  readonly onSwingKeys?: ((joint: MotionJoint) => void) | undefined;
+  readonly onAutoRigBox?: (() => void) | undefined;
   readonly onClose: () => void;
 };
 
@@ -63,6 +65,55 @@ function KeyDiamond(props: {
     </button>
   );
 }
+function JointRowHeader(props: {
+  readonly joint: MotionJoint;
+  readonly timeSec: number;
+  readonly keyed: boolean;
+  readonly view: 'pose' | 'joints';
+  readonly onKey: () => void;
+  readonly onRemoveKey: () => void;
+  readonly onSwingKeys?: (() => void) | undefined;
+  readonly onDelete: () => void;
+}): ReactElement {
+  const { joint, keyed, timeSec } = props;
+  return (
+    <div className="mot-joint__hd">
+      <strong className="mot-joint__name">{joint.name}</strong>
+      <span className="mot-joint__kind">{jointKindLabel(joint.kind)}</span>
+      <KeyDiamond
+        joint={joint}
+        keyed={keyed}
+        timeSec={timeSec}
+        onAdd={props.onKey}
+        onRemove={props.onRemoveKey}
+      />
+      {joint.kind !== 'fixed' && props.onSwingKeys ? (
+        <button
+          type="button"
+          className="mot-chip-btn"
+          data-testid={`motion-swing-${joint.id}`}
+          data-tooltip="Generate open-hold-close swing keyframes"
+          onClick={props.onSwingKeys}
+        >
+          Swing
+        </button>
+      ) : null}
+      {props.view === 'joints' ? (
+        <button
+          type="button"
+          className="mot-icon"
+          data-testid={`motion-delete-${joint.id}`}
+          data-tooltip={`Delete ${joint.name}`}
+          aria-label={`Delete ${joint.name}`}
+          onClick={props.onDelete}
+        >
+          ×
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 function JointRow(props: {
   readonly joint: MotionJoint;
   readonly motion: MotionProjectData;
@@ -73,6 +124,7 @@ function JointRow(props: {
   readonly onPose: (value: number) => void;
   readonly onKey: (value: number) => void;
   readonly onRemoveKey: () => void;
+  readonly onSwingKeys?: (() => void) | undefined;
   readonly onDelete: () => void;
 }): ReactElement {
   const { joint } = props;
@@ -82,31 +134,18 @@ function JointRow(props: {
   const range = poseRange(joint);
   return (
     <li className="mot-joint" data-testid={`motion-joint-row-${joint.id}`}>
-      <div className="mot-joint__hd">
-        <strong className="mot-joint__name">{joint.name}</strong>
-        <span className="mot-joint__kind">{jointKindLabel(joint.kind)}</span>
-        <KeyDiamond
-          joint={joint}
-          keyed={keyed}
-          timeSec={props.timeSec}
-          onAdd={() => {
-            props.onKey(value);
-          }}
-          onRemove={props.onRemoveKey}
-        />
-        {props.view === 'joints' ? (
-          <button
-            type="button"
-            className="mot-icon"
-            data-testid={`motion-delete-${joint.id}`}
-            data-tooltip={`Delete ${joint.name}`}
-            aria-label={`Delete ${joint.name}`}
-            onClick={props.onDelete}
-          >
-            ×
-          </button>
-        ) : null}
-      </div>
+      <JointRowHeader
+        joint={joint}
+        timeSec={props.timeSec}
+        keyed={keyed}
+        view={props.view}
+        onKey={() => {
+          props.onKey(value);
+        }}
+        onRemoveKey={props.onRemoveKey}
+        onSwingKeys={props.onSwingKeys}
+        onDelete={props.onDelete}
+      />
       <div className="mot-joint__parts">
         {partName(props.parts, joint.parentId)} → {partName(props.parts, joint.childId)}
       </div>
@@ -139,6 +178,34 @@ function JointRow(props: {
   );
 }
 
+function JointsPanelHeader(props: {
+  readonly view: 'pose' | 'joints';
+  readonly timeSec: number;
+  readonly onAutoRigBox?: (() => void) | undefined;
+}): ReactElement {
+  return (
+    <div className="mot-panel__hd">
+      <h3 className="mot-panel__title">{props.view === 'pose' ? 'Pose' : 'Joints'}</h3>
+      <div className="mot-panel__hd-right">
+        {props.onAutoRigBox ? (
+          <button
+            type="button"
+            className="mot-chip-btn mot-chip-btn--accent"
+            data-testid="motion-autorig-box"
+            data-tooltip="Create hinges and latches keyframes for the Rugged Storage Box"
+            onClick={props.onAutoRigBox}
+          >
+            Auto-rig Box
+          </button>
+        ) : null}
+        <span className="mot-panel__sub" data-testid="motion-pose-time">
+          at {formatMotionTime(props.timeSec)}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 /** Joints list: per-joint pose sliders, key diamonds at the playhead and (in the Joints view) delete. */
 export function MotionJointsPanel(props: MotionJointsPanelProps): ReactElement {
   const timeSec = useCursorTime(props.timeCursor);
@@ -156,12 +223,7 @@ export function MotionJointsPanel(props: MotionJointsPanelProps): ReactElement {
         }
       }}
     >
-      <div className="mot-panel__hd">
-        <h3 className="mot-panel__title">{props.view === 'pose' ? 'Pose' : 'Joints'}</h3>
-        <span className="mot-panel__sub" data-testid="motion-pose-time">
-          at {formatMotionTime(timeSec)}
-        </span>
-      </div>
+      <JointsPanelHeader view={props.view} timeSec={timeSec} onAutoRigBox={props.onAutoRigBox} />
       {joints.length === 0 || !props.motion ? (
         <p className="mot-hint" data-testid="motion-no-joints">
           No joints yet. Use Joint to connect two parts.
@@ -186,6 +248,13 @@ export function MotionJointsPanel(props: MotionJointsPanelProps): ReactElement {
               onRemoveKey={() => {
                 props.onRemoveKey(joint.id);
               }}
+              onSwingKeys={
+                props.onSwingKeys
+                  ? () => {
+                      props.onSwingKeys?.(joint);
+                    }
+                  : undefined
+              }
               onDelete={() => {
                 props.onDeleteJoint(joint.id);
               }}

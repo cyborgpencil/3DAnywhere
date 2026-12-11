@@ -11,20 +11,26 @@ import {
   type ProjectDocument,
 } from '@3da/core';
 import {
+  BoxAnimatePreviewBar,
   MotionJointPanel,
   MotionJointsPanel,
   MotionTransport,
+  applyJointPreset,
   buildMotionModeRailActions,
+  buildSwingCycleKeys,
   defaultJointName,
   draftProblem,
   emptyJointDraft,
   formatMotionTime,
   formatPoseValue,
+  frontPivotAnchor,
   hasKeyAt,
   jointFromDraft,
   listMotionParts,
   poseRange,
+  rearHingeAnchor,
   type MotionJointDraft,
+  type MotionPartBounds,
   type MotionPartOption,
 } from './index';
 
@@ -292,6 +298,115 @@ describe('motion mode panels', () => {
       findByTestId(host, 'motion-play')?.click();
     });
     expect(timeCursor.getState().playing).toBe(true);
+    act(() => {
+      findByTestId(host, 'motion-reset')?.click();
+    });
+    expect(timeCursor.getState().playing).toBe(false);
+    expect(timeCursor.getState().timeSec).toBe(0);
+    act(() => {
+      findByTestId(host, 'motion-step-fwd')?.click();
+    });
+    expect(timeCursor.getState().timeSec).toBeCloseTo(0.1, 6);
+    act(() => {
+      findByTestId(host, 'motion-step-back')?.click();
+    });
+    expect(timeCursor.getState().timeSec).toBeCloseTo(0, 6);
     timeCursor.pause();
+  });
+
+  it('Joint presets, Rear Hinge / Front Pivot anchors, Swing keys, Auto-rig Box, and BoxAnimatePreviewBar work end-to-end', () => {
+    const lidBounds: MotionPartBounds = {
+      min: { x: -40, y: -30, z: 26 },
+      max: { x: 40, y: 30, z: 42 },
+      center: { x: 0, y: 0, z: 34 },
+    };
+    expect(rearHingeAnchor(lidBounds)).toEqual({ x: 0, y: 30, z: 26 });
+    expect(frontPivotAnchor(lidBounds)).toEqual({ x: 0, y: -30, z: 26 });
+
+    const onChangeDraft = vi.fn();
+    let draft: MotionJointDraft = emptyJointDraft('revolute', PARTS, {});
+    draft = applyJointPreset(draft, 'hinge', lidBounds);
+    expect(draft.min).toBe('-105');
+    expect(draft.max).toBe('0');
+    expect(draft.autoKeys).toBe(true);
+    expect(draft.anchor).toEqual({ x: 0, y: 30, z: 26 });
+
+    const jointHost = mount(
+      <MotionJointPanel
+        draft={draft}
+        parts={PARTS}
+        centers={{}}
+        bounds={{ arm: lidBounds }}
+        onChangeDraft={onChangeDraft}
+        onCreate={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    act(() => {
+      findByTestId(jointHost, 'motion-preset-latch')?.click();
+    });
+    expect(onChangeDraft).toHaveBeenCalledWith(
+      expect.objectContaining({
+        preset: 'latch',
+        min: '-75',
+        max: '0',
+        anchor: { x: 0, y: -30, z: 26 },
+      }),
+    );
+
+    const hingeKeys = buildSwingCycleKeys({ ...HINGE, min: -105, max: 0 }, 5);
+    expect(hingeKeys).toHaveLength(5);
+    expect(hingeKeys[1]?.value).toBe(-105);
+    expect(hingeKeys[3]?.value).toBe(0);
+
+    const onSwingKeys = vi.fn();
+    const onAutoRigBox = vi.fn();
+    const timeCursor = createTimeCursorStore({ durationSec: 5, timeSec: 0 });
+    const motion: MotionProjectData = { durationSec: 5, joints: [HINGE], tracks: [] };
+    const jointsHost = mount(
+      <MotionJointsPanel
+        view="joints"
+        motion={motion}
+        parts={PARTS}
+        timeCursor={timeCursor}
+        poseOverrides={{}}
+        onPose={vi.fn()}
+        onKey={vi.fn()}
+        onRemoveKey={vi.fn()}
+        onDeleteJoint={vi.fn()}
+        onSwingKeys={onSwingKeys}
+        onAutoRigBox={onAutoRigBox}
+        onClose={vi.fn()}
+      />,
+    );
+    act(() => {
+      findByTestId(jointsHost, 'motion-swing-j1')?.click();
+      findByTestId(jointsHost, 'motion-autorig-box')?.click();
+    });
+    expect(onSwingKeys).toHaveBeenCalledWith(HINGE);
+    expect(onAutoRigBox).toHaveBeenCalledTimes(1);
+
+    const onEditInMotion = vi.fn();
+    const onClose = vi.fn();
+    const previewHost = mount(
+      <BoxAnimatePreviewBar
+        title="Rugged Storage Box"
+        motion={motion}
+        timeCursor={timeCursor}
+        onEditInMotion={onEditInMotion}
+        onClose={onClose}
+      />,
+    );
+    expect(findByTestId(previewHost, 'box-animate-preview-badge')?.textContent).toContain(
+      'preview only',
+    );
+    act(() => {
+      findByTestId(previewHost, 'box-animate-step-fwd')?.click();
+      findByTestId(previewHost, 'box-animate-edit-motion')?.click();
+      findByTestId(previewHost, 'box-animate-close')?.click();
+    });
+    expect(timeCursor.getState().timeSec).toBeCloseTo(0.1, 6);
+    expect(onEditInMotion).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

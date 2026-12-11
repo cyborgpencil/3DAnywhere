@@ -15,12 +15,27 @@ export function withMotionModeScreenProps<
   screenProps: T,
   motionMode: {
     readonly active: boolean;
+    readonly previewActive?: boolean;
     readonly activeTool: string | null;
     readonly railActions: readonly LeftRailPartAction[];
     readonly renderChrome: () => ReactNode;
+    readonly renderPreviewChrome?: () => ReactNode;
   },
 ): T {
-  if (!motionMode.active) return screenProps;
+  if (!motionMode.active) {
+    if (!motionMode.previewActive) return screenProps;
+    const preview = motionMode.renderPreviewChrome?.();
+    if (!preview) return screenProps;
+    return {
+      ...screenProps,
+      viewChrome: (
+        <>
+          {screenProps.viewChrome}
+          {preview}
+        </>
+      ),
+    };
+  }
   const chrome = motionMode.renderChrome();
   const toolLabel = motionMode.activeTool
     ? motionMode.activeTool.charAt(0).toUpperCase() + motionMode.activeTool.slice(1)
