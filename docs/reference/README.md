@@ -9,6 +9,7 @@ Technical reference documents for 3DAnywhere. Before researching, planning, or d
 | Carvera Air connection         | USB FT232R, Wi-Fi `:2222` WS relay, Makera framed `0x8668`, status parser & Air controller | [carvera-air-connection/README.md](carvera-air-connection/README.md)     |
 | Engine readiness               | Geometry, CAM, Automation, and Motion readiness and rewrite-scope seams                    | [engine-readiness/README.md](engine-readiness/README.md)                 |
 | Hosting                        | Static PWA hosting decision, isolation headers, and bundle transfer guardrails             | [hosting/README.md](hosting/README.md)                                   |
+| MCP for agents                 | Stdio Playwright+scripting MCP vs WebMCP (`navigator.modelContext`) vs headless runtime    | [mcp-for-agents/README.md](mcp-for-agents/README.md)                     |
 | Part Bridge tool               | Straight two-node Bridge v1, same-body auto-Join, and single-node Support mode             | [part-bridge-tool/README.md](part-bridge-tool/README.md)                 |
 | Performance architecture       | Retained rendering, BVH picking, worker jobs, and ranked speedups                          | [performance-architecture/README.md](performance-architecture/README.md) |
 | Plugins & feature editing      | Manifest/registry boundaries, element editing priorities, and edit-gap findings            | [plugins-and-editing/README.md](plugins-and-editing/README.md)           |
