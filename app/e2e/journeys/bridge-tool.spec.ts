@@ -156,15 +156,19 @@ test.describe('Part mode Bridge tool', () => {
         timeout: 60_000,
       });
 
-      // Open Sketch 2 via bottom tab in 3D view, pick & delete node -> back to Part -> Bridge keeps shape with warning & shows banner on re-edit.
+      // Open Sketch 2 via Outliner in 3D view, pick & delete node -> back to Part -> Bridge keeps shape with warning & shows banner on re-edit.
       const docWithBridge = await harness.readDocument();
       const editedBridge = findBridgeFeature(docWithBridge);
       if (!editedBridge?.nodeB) throw new Error('Bridge feature missing before delete-node test');
       const nodeB = editedBridge.nodeB;
       const sk2 = docWithBridge.nodes[nodeB.sketchId];
       expect(sk2?.kind).toBe('sketch');
-      const sk2Name = sk2?.kind === 'sketch' ? sk2.name : 'Sketch 4';
-      await page.getByTestId('bottom-tabs').getByRole('button', { name: sk2Name }).click();
+      await page.getByTestId('rail-pull-right').click();
+      await expect(page.getByTestId('outliner-panel')).toBeVisible();
+      await page.getByTestId(`outliner-name-${nodeB.sketchId}`).dblclick();
+      if (await page.getByTestId('outliner-close').isVisible()) {
+        await page.getByTestId('outliner-close').click();
+      }
       await page.getByTestId('rail-select').click();
       await tapWorldPoint(page, harness, driver, pt2);
       await page.keyboard.press('Delete');

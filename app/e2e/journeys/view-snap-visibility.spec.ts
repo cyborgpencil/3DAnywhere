@@ -122,7 +122,7 @@ test.describe('view snap visibility across Sketch and Part modes', () => {
           await expect(page.locator('[data-testid^="dim-label-"]').first()).toBeVisible();
           await expect(page.getByTestId('mode-dropdown')).toBeVisible();
           await expect(page.getByTestId('bottom-tabs')).toBeVisible();
-          await expect(page.getByTestId('bottom-tab-0')).toBeVisible();
+          await expect(page.getByTestId('bottom-files')).toBeVisible();
         }
       } else {
         // Touch/pen smoke: snap Front via exposed cube face and verify callouts & Mode switcher stay visible.

@@ -433,8 +433,8 @@ test('loads the built PWA app shell with v2 chrome, About/licence, and desktop l
     await expect(page.getByTestId('status-pill')).toHaveCSS('user-select', 'none');
     await expect(page.getByTestId('rail-new-sketch')).toBeVisible();
 
-    // Re-enter Sketch 1 via bottom tab, then snap Top view onto Sketch 1 and check Settings Item 11.
-    await page.getByTestId('bottom-tab-1').click();
+    // Re-enter Sketch 1 via bottom contextual action, then snap Top view onto Sketch 1 and check Settings Item 11.
+    await page.getByTestId('bottom-ctx-action-0').click();
     await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Sketch 1 · Select');
     await page.getByTestId('view-cube-face-top').click();
     await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');

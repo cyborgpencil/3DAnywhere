@@ -19,6 +19,7 @@ export type TimelineStripProps = {
   readonly onEdit: (featureId: string) => void;
   readonly onSuppress: (featureId: string, suppressed: boolean) => void;
   readonly onRollbackAfter: (featureId: string | null) => void;
+  readonly onSetRollback?: ((rollback: RollbackTarget) => void) | undefined;
   readonly onMove: (featureId: string, direction: -1 | 1) => void;
 };
 

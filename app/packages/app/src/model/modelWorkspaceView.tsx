@@ -115,6 +115,7 @@ export type ModelViewBindings = {
   readonly onEditFeature: (id: NodeId) => void;
   readonly onSuppress: (id: NodeId, suppressed: boolean) => void;
   readonly onRollbackAfter: (id: NodeId | null) => void;
+  readonly onSetRollback: (rollback: RollbackTarget) => void;
   readonly onMove: (id: NodeId, direction: -1 | 1) => void;
   readonly selectEnabled: boolean;
   readonly multi: boolean;

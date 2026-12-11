@@ -160,6 +160,9 @@ function bindTimeline(runtime: AppRuntime, componentId: NodeId, featureCount: nu
         ),
       );
     },
+    onSetRollback: (rollback: Parameters<typeof setRollbackCommand>[1]) => {
+      runtime.store.dispatch(setRollbackCommand(componentId, rollback));
+    },
     onMove: (featureId: NodeId, direction: -1 | 1) => {
       const features = runtime.store.getDocument().nodes[componentId];
       const list = features?.kind === 'component' ? features.features : [];

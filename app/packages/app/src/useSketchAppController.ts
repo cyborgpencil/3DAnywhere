@@ -54,6 +54,7 @@ import {
   useSubToolWorkspaces,
 } from './sketchSubToolWorkspaces';
 import { assembleSketchScreenProps } from './sketchScreenAssembler';
+import { buildControllerBottomTimeline } from './bottomTimelineWiring';
 import { useArraySession, withArrayScreenProps } from './array/useArraySession';
 import { buildRailToolGroups } from './sketchViewModel';
 import { useStep2Controller } from './useStep2Controller';
@@ -184,14 +185,13 @@ function useBaseScreenProps(deps: BaseScreenPropsDeps) {
   return assembleBaseScreenForController(deps, vm, railCallbacks, measuredChrome);
 }
 
-function useControllerScreenProps(
+function composeScreenModelProps(
   deps: Omit<Parameters<typeof useBaseScreenProps>[0], 'selectOther'>,
+  assembled: ReturnType<typeof useBaseScreenProps>,
+  selectOther: SelectOtherWiring,
 ) {
   const { rt, ui, ws, sketchOnFace } = deps;
-  const selectOther = useSelectOtherFor(deps.runtime, rt, ws, deps.showToast);
-  const assembled = useBaseScreenProps({ ...deps, selectOther });
-  const machineExportWrapped = wrapMachineExportWithSvgMode(ws.machineExport, deps.svgMode);
-  const modelProps = composeModelScreenProps(
+  return composeModelScreenProps(
     {
       ...assembled,
       hint: sketchOnFace.changePlaneHint ?? assembled.hint,
@@ -214,12 +214,21 @@ function useControllerScreenProps(
     ws.split,
     sketchOnFace.faceChrome,
     sketchOnFace.facePlaneError,
-    machineExportWrapped,
+    wrapMachineExportWithSvgMode(ws.machineExport, deps.svgMode),
     selectOther,
     ws.pattern,
     buildControllerExtraFlags(deps),
     ws.solidTools,
   );
+}
+
+function useControllerScreenProps(
+  deps: Omit<Parameters<typeof useBaseScreenProps>[0], 'selectOther'>,
+) {
+  const { rt, ui, ws, sketchOnFace } = deps;
+  const selectOther = useSelectOtherFor(deps.runtime, rt, ws, deps.showToast);
+  const assembled = useBaseScreenProps({ ...deps, selectOther });
+  const modelProps = composeScreenModelProps(deps, assembled, selectOther);
   const arraySession = useArraySession(arrayDepsFor(deps));
   const baseScreen = withArrayScreenProps(
     withProjectImagesScreenProps(
@@ -240,6 +249,24 @@ function useControllerScreenProps(
   return applyControllerModeOverlays(
     {
       ...screenWithContext,
+      bottomTimeline: buildControllerBottomTimeline({
+        doc: rt.doc,
+        uiMode: ws.uiMode,
+        modelTimeline: ws.modelUi.timeline,
+        selectedSolids: ws.modelUi.selectedSolids,
+        solids: ws.modelUi.solids,
+        canHole: ws.modelUi.canHole,
+        canFillet: ws.modelUi.canFillet,
+        canSplit: ws.split.canSplit,
+        newSketchOpen: ui.openMenu === 'new-sketch',
+        outlinerSelectedSketchId: ws.outliner.selectedSketchId,
+        onCreateSketchOnFace: sketchOnFace.onCreateSketchOnFace,
+        openSketchById: deps.modeHandlers.openSketchById,
+        onSelectModePart: deps.modeHandlers.onSelectModePart,
+        openParamPanel: ws.paramAddon.openPanel,
+        onAnimateInstance: ws.paramAddon.onAnimateInstance,
+        screen: screenWithContext,
+      }),
       rightSlider: resolveRightSliderForController({
         deviceUi: deps.deviceUi,
         ui,

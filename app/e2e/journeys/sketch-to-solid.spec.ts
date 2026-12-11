@@ -205,7 +205,7 @@ test.describe('sketch to extruded solid', () => {
       await page.getByTestId('mode-dropdown').click();
 
       await page.getByTestId('mode-sketch').click();
-      await page.getByTestId('bottom-tab-1').click();
+      await page.getByTestId('bottom-ctx-action-0').click();
       await page.getByTestId('view-cube-face-top').click();
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Top/);
       // Select the (40, 0) corner, then drag it out to (60, 0).

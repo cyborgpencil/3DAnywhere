@@ -1,4 +1,12 @@
 export { BottomTabs, type BottomTabItem, type BottomTabsProps } from './BottomTabs';
+export type {
+  BottomContextAction,
+  BottomTimelineData,
+  BottomTimelineEntry,
+  BottomTimelineFeatureEntry,
+  BottomTimelineGroupEntry,
+  BottomTimelineStatus,
+} from './bottomTimelineModel';
 export { ModeDropdown, type ModeDropdownProps } from './ModeDropdown';
 export { MODE_OPTIONS, type ModeId, type ModeOption } from './modeDropdownModel';
 export {

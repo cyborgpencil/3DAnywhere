@@ -201,6 +201,7 @@ function SketchScreenChrome(props: SketchScreenProps): ReactElement {
         projectName={props.projectName}
         newSketchOpen={props.openMenu === 'new-sketch'}
         filesMenuOpen={props.openMenu === 'files'}
+        timeline={props.bottomTimeline}
         onSelectTab={props.onSelectBottomTab}
         onAddSketch={props.onAddSketch}
         onToggleFilesMenu={props.onToggleFilesMenu}

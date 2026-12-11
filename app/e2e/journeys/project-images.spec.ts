@@ -247,7 +247,7 @@ test.describe('Project images (D3a: Outliner, safety, render, storage)', () => {
     await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-image-count', '1');
     await page.getByTestId('mode-dropdown').click();
     await page.getByTestId('mode-sketch').click();
-    await page.getByTestId('bottom-tab-1').click();
+    await page.getByTestId('bottom-ctx-action-0').click();
     await page.getByTestId('view-cube-face-top').click();
     await expect(svgImg).toBeVisible();
 

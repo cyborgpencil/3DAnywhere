@@ -280,7 +280,7 @@ test.describe('step 4 extrude and timeline journey', () => {
       await page.getByTestId('mode-dropdown').click();
       await page.getByTestId('mode-sketch').click();
       await expect(page.getByTestId('world-view-canvas')).toBeVisible();
-      await page.getByTestId('bottom-tabs').getByRole('button', { name: 'Sketch 1' }).click();
+      await page.getByTestId('bottom-ctx-action-0').click();
       await expect(page.getByTestId('world-view-canvas')).toBeVisible();
       await page.getByTestId('view-cube-look-at').click();
       await expect(page.getByTestId('status-pill')).toContainText('Looking at origin');

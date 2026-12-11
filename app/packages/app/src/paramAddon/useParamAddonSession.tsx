@@ -260,6 +260,7 @@ export function useParamAddonSession(deps: {
     openBoltTool,
     closePanel,
     cancel,
+    onAnimateInstance: onStartBoxPreview ? anim.onAnimateInstance : undefined,
     partMoreItem,
     boltToolMoreItem,
     panelChrome,

@@ -245,7 +245,7 @@ test.describe('Project / Copy (frames mt-04, mt-05)', () => {
     // Return to Sketch 2 and confirm the unbroken linked lines follow depth 20 while broken stays at 10.
     await page.getByTestId('mode-dropdown').click();
     await page.getByTestId('mode-sketch').click();
-    await page.getByTestId('bottom-tab-2').click();
+    await page.getByTestId('bottom-ctx-action-0').click();
     await page.getByTestId('view-cube-face-front').click();
     await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
 
@@ -363,7 +363,7 @@ test.describe('Project / Copy (frames mt-04, mt-05)', () => {
 
     await page.getByTestId('mode-dropdown').click();
     await page.getByTestId('mode-sketch').click();
-    await page.getByTestId('bottom-tab-2').click();
+    await page.getByTestId('bottom-ctx-action-0').click();
     await page.getByTestId('view-cube-face-front').click();
     await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
     await expect

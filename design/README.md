@@ -370,7 +370,7 @@ Every frame, what it shows, its build status (**built** / **partial** / **not bu
 
 Under the live-documents rule (`AGENTS.md` §0) a stale frame is redrawn in the PR that makes it stale.
 
-- **Rails & Motion Mode (2026-12-08/09):** Node moved to the left Sketch rail, the right rail gained `Array`, and the Part left rail gained `Bridge`. `desktop_kit.py` now draws Node + Array, while frames generated before PR #219 / PR #223 still show the older rail order until their next redraw. `motion-01..03` still show the older rail-button chrome until redrawn to match `motion-05-mode-desktop.png` (Mode drop-down `Motion Alt+7`).
+- **Rails & Motion Mode (2026-12-08/11):** Node moved to the left Sketch rail, the right rail gained `Array`, the Part left rail gained `Bridge`, and the bottom bar upgraded to the **Option A hybrid Feature Timeline** (collapsed parametric group chips, rollback bar/steps, contextual actions, sticky `Files`, crease-safe inner-screen split). `desktop_kit.py` now draws Node + Array, while older frames (`main-ui-inner-v2.png`, `desk-01-sketch-main.png`, etc.) still show the prior rail/tab strip until their next redraw. `motion-01..03` still show the older rail-button chrome until redrawn to match `motion-05-mode-desktop.png` (Mode drop-down `Motion Alt+7`).
 
 ## Frames still to draw (2026-12-08)
 

@@ -18,6 +18,7 @@ import type {
 import type {
   ActiveSessionPill,
   BottomTabItem,
+  BottomTimelineData,
   LeftRailPartAction,
   ModeOption,
   RailFlyoutItem,
@@ -132,6 +133,7 @@ export type SketchScreenProps = Omit<
   readonly modeActions?: readonly LeftRailPartAction[] | undefined;
   readonly shapesItems?: readonly RailFlyoutItem[] | undefined;
   readonly bottomTabs: readonly BottomTabItem[];
+  readonly bottomTimeline?: BottomTimelineData | undefined;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   readonly canExtrude: boolean;

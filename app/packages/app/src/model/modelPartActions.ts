@@ -35,6 +35,7 @@ export function buildTimelineStripProps(v: {
   readonly onEditFeature: TimelineStripProps['onEdit'];
   readonly onSuppress: TimelineStripProps['onSuppress'];
   readonly onRollbackAfter: TimelineStripProps['onRollbackAfter'];
+  readonly onSetRollback?: TimelineStripProps['onSetRollback'];
   readonly onMove: TimelineStripProps['onMove'];
 }): TimelineStripProps {
   return {
@@ -47,6 +48,7 @@ export function buildTimelineStripProps(v: {
     onEdit: v.onEditFeature,
     onSuppress: v.onSuppress,
     onRollbackAfter: v.onRollbackAfter,
+    onSetRollback: v.onSetRollback,
     onMove: v.onMove,
   };
 }
