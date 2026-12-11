@@ -1,9 +1,19 @@
 import type { ParametricObjectDefinition, ParametricValues } from '@3da/core';
 import { BOLT_TOOL_DEFINITION } from './boltDefinition';
+import { CLAMPS_DEFINITION } from './clampsDefinition';
+import { CLIP_DEFINITION } from './clipDefinition';
+import { HOSE_CONNECTOR_DEFINITION } from './hoseConnectorDefinition';
+import { L_BRACKET_DEFINITION } from './lBracketDefinition';
 import { RUGGED_BOX_DEFINITION } from './ruggedBoxDefinition';
+import { TRACK_SLIDES_DEFINITION } from './trackSlidesDefinition';
 
 export { BOLT_TOOL_DEFINITION } from './boltDefinition';
+export { CLAMPS_DEFINITION } from './clampsDefinition';
+export { CLIP_DEFINITION } from './clipDefinition';
+export { HOSE_CONNECTOR_DEFINITION } from './hoseConnectorDefinition';
+export { L_BRACKET_DEFINITION } from './lBracketDefinition';
 export { RUGGED_BOX_DEFINITION } from './ruggedBoxDefinition';
+export { TRACK_SLIDES_DEFINITION } from './trackSlidesDefinition';
 
 export const CASE_WITH_INSERTS_DEFINITION: ParametricObjectDefinition = {
   id: 'case-with-inserts',
@@ -114,6 +124,31 @@ export const CASE_WITH_INSERTS_DEFINITION: ParametricObjectDefinition = {
       min: 0.1,
       max: 3,
       step: 0.1,
+    },
+    {
+      key: 'hardwareBolts',
+      label: 'Hinge & latch bolts',
+      kind: 'boolean',
+      defaultValue: false,
+      helpText: 'Adds Nuts & Bolts generator pins and hex nuts for the hinge and latch lugs.',
+    },
+    {
+      key: 'boltSize',
+      label: 'Hardware bolt size',
+      kind: 'choice',
+      defaultValue: 'M3',
+      options: [
+        { value: 'M2', label: 'M2' },
+        { value: 'M2.5', label: 'M2.5' },
+        { value: 'M3', label: 'M3' },
+        { value: 'M4', label: 'M4' },
+        { value: 'M5', label: 'M5' },
+      ],
+      disabledWhen: {
+        key: 'hardwareBolts',
+        notEquals: true,
+        reason: 'Enable Hinge & latch bolts to pick fastener size.',
+      },
     },
   ],
   presets: [
@@ -379,6 +414,11 @@ export const BUILTIN_PARAMETRIC_DEFINITIONS: readonly ParametricObjectDefinition
   ORGANIZER_BIN_DEFINITION,
   RUGGED_BOX_DEFINITION,
   BOLT_TOOL_DEFINITION,
+  L_BRACKET_DEFINITION,
+  HOSE_CONNECTOR_DEFINITION,
+  CLAMPS_DEFINITION,
+  TRACK_SLIDES_DEFINITION,
+  CLIP_DEFINITION,
 ];
 
 /** Fills default parameter values for any missing fields in `values`. */

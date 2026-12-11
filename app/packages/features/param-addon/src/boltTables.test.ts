@@ -5,6 +5,7 @@ import {
   SAE_BOLT_SIZES,
   SAE_STD_LENGTHS_IN,
   resolveBoltSpec,
+  resolveFastenerSpecByDiameter,
 } from './boltTables';
 
 describe('boltTables (ISO & ASME standards)', () => {
@@ -94,5 +95,26 @@ describe('boltTables (ISO & ASME standards)', () => {
     expect(quarter20.dMm).toBeCloseTo(6.35, 3);
     expect(quarter20.lengthMm).toBeCloseTo(25.4, 3);
     expect(quarter20.headStandard).toContain('ASME B18.3');
+  });
+
+  it('resolves nut styles, clearance, legacy includeNut, and diameter lookup', () => {
+    const legacy = resolveBoltSpec({
+      system: 'metric',
+      metricSize: 'M6',
+      includeNut: true,
+      nutStyle: 'flange',
+      nutClearanceMm: 0.35,
+    });
+    expect(legacy.partMode).toBe('bolt-and-nut');
+    expect(legacy.nutStyle).toBe('flange');
+    expect(legacy.nutClearanceMm).toBe(0.35);
+    expect(legacy.nutStandard).toContain('DIN 6923');
+
+    const byDia = resolveFastenerSpecByDiameter(3, 40, { headStyle: 'shcs' });
+    expect(byDia.sizeLabel).toBe('M3');
+    expect(byDia.head.headD).toBe(5.5);
+    expect(byDia.head.socketAF).toBe(2.5);
+    expect(byDia.nutAFMm).toBe(5.5);
+    expect(byDia.nutHMm).toBe(2.4);
   });
 });

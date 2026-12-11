@@ -1,0 +1,92 @@
+<!doctype html>
+<html><head><meta charset="utf-8" /><style>
+:root { --bg:#1b1e21; --panel:#262a2e; --panel2:#2f3439; --line:#3a4046; --txt:#d9dde1; --dim:#8b939b; --tq:#2ec4c6; --or:#ff8a3d; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { width:1280px; height:720px; background:var(--bg); font-family:Inter,Roboto,'Segoe UI',sans-serif; color:var(--txt); overflow:hidden; position:relative; }
+.canvas { position:absolute; inset:0; background:radial-gradient(ellipse at 66% 48%, #252a30 0%, #1b1e21 72%); }
+.rail { position:absolute; top:10px; bottom:52px; width:66px; background:var(--panel); border:1px solid var(--line); border-radius:14px; display:flex; flex-direction:column; align-items:center; padding:6px 0; gap:2px; }
+.rail.l { left:8px; } .rail.r { right:8px; }
+.btn { width:60px; height:42px; border-radius:10px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:11px; color:var(--dim); }
+.btn.on { background:#2ec4c622; color:var(--tq); outline:1.5px solid var(--tq); }
+.mdd { width:58px; height:28px; border-radius:8px; background:var(--bg); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; }
+.pill { position:absolute; top:10px; left:50%; transform:translateX(-50%); font-size:12px; background:#262a2ef0; border:1px solid var(--line); padding:5px 14px; border-radius:12px; }
+.pill b { color:var(--tq); }
+.dialog { position:absolute; left:84px; top:10px; width:400px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:10px 12px; box-shadow:0 12px 32px #000b; }
+.dhead { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+.dhead h3 { font-size:14px; font-weight:700; }
+.badge { font-size:10.5px; padding:2px 7px; border-radius:7px; background:#2ec4c620; color:var(--tq); border:1px solid #2ec4c644; font-weight:600; }
+.presets { display:flex; gap:4px; margin-bottom:8px; flex-wrap:wrap; }
+.pchip { flex:1; min-width:85px; height:26px; border-radius:7px; background:var(--bg); border:1px solid var(--line); font-size:10.5px; display:flex; align-items:center; justify-content:center; color:var(--dim); white-space:nowrap; padding:0 6px; }
+.pchip.sel { border-color:var(--tq); color:var(--tq); background:#2ec4c61a; font-weight:700; }
+.grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.sec { grid-column:1 / -1; font-size:11px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; color:var(--tq); padding-top:3px; }
+.fld { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:4px 8px; display:flex; justify-content:space-between; align-items:center; font-size:11px; min-height:28px; gap:4px; }
+.fld span { color:var(--dim); } .fld b { color:var(--txt); } .fld.dis { opacity:0.45; } .fld.sel b::after { content:' ▾'; color:var(--dim); }
+.chk { width:14px; height:14px; border-radius:4px; border:1.5px solid var(--tq); background:#2ec4c622; display:inline-block; flex-shrink:0; }
+.chk.on { background:var(--tq); position:relative; }
+.chk.on::after { content:'✓'; position:absolute; inset:0; font-size:10px; line-height:12px; text-align:center; color:#0d1f20; font-weight:800; }
+.sum { margin-top:9px; background:#2ec4c614; border:1px solid #2ec4c644; border-radius:9px; padding:7px 9px; font-size:11px; line-height:1.45; color:var(--txt); }
+.sum b { color:var(--tq); }
+.dbtns { display:flex; gap:8px; margin-top:10px; }
+.dbtns div { flex:1; height:34px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; }
+.ok { background:var(--tq); color:#0d1f20; } .no { background:var(--panel2); color:var(--txt); }
+.callout { position:absolute; background:#262a2ef0; border:1px solid #2ec4c666; border-radius:10px; padding:6px 10px; font-size:11px; line-height:1.35; box-shadow:0 6px 18px #0009; }
+.callout b { color:var(--tq); }
+.tabs { position:absolute; left:8px; right:8px; bottom:6px; height:38px; background:var(--panel); border:1px solid var(--line); border-radius:14px; display:flex; align-items:center; padding:0 10px; gap:6px; font-size:12px; color:var(--dim); }
+.tab.sel { background:var(--panel2); color:var(--txt); padding:4px 12px; border-radius:8px; border-bottom:2px solid var(--tq); }
+.cube { position:absolute; right:86px; bottom:58px; width:78px; height:78px; background:#262a2edd; border:1px solid var(--line); border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:700; color:var(--dim); }
+</style></head>
+<body>
+  <div class="canvas"></div>
+  <div class="pill"><b>Part 1</b> · Parametric Objects · Hose & Tubing Connector</div>
+  <div class="rail l">
+    <div class="mdd">Part ▾</div>
+    <div class="btn">Extrude</div><div class="btn">Revolve</div><div class="btn">Fillet</div>
+    <div class="btn">Hole</div><div class="btn">Bool</div><div class="btn">Bridge</div>
+    <div class="btn on">More</div>
+  </div>
+  <div class="rail r">
+    <div class="btn on">Select</div><div class="btn">Move</div><div class="btn">Measure</div>
+    <div class="btn">Lay flat</div><div class="btn">Export</div><div class="btn">Settings</div>
+  </div>
+  <div class="dialog">
+    <div class="dhead"><h3>Hose & Tubing Connector</h3><span class="badge">Built-in · Lay flat ON</span></div>
+    <div class="presets"><div class="pchip">Vac 2.5→1.875</div>
+<div class="pchip sel">Round→Square</div>
+<div class="pchip">90° Elbow</div>
+<div class="pchip">Tee / Y</div></div>
+    <div class="grid"><div class="sec">Variant & Wall</div>
+<div class="fld sel"><span>Connector type</span><b>Coupler / Loft</b></div>
+<div class="fld sel"><span>Size mode</span><b>Outer (OD)</b></div>
+<div class="fld"><span>Wall (mm)</span><b>3.0</b></div>
+<div class="fld"><span>Clearance (mm)</span><b>0.2</b></div>
+<div class="sec">End A & End B</div>
+<div class="fld sel"><span>End A shape</span><b>Round</b></div>
+<div class="fld"><span>End A size (mm)</span><b>63.5</b></div>
+<div class="fld sel"><span>End B shape</span><b>Square</b></div>
+<div class="fld"><span>End B size (mm)</span><b>47.6</b></div>
+<div class="fld"><span>End A len (mm)</span><b>32</b></div>
+<div class="fld"><span>End B len (mm)</span><b>32</b></div>
+<div class="sec">Features</div>
+<div class="fld"><span>Barbs (End B)</span><b>2</b></div>
+<div class="fld sel"><span>Threaded end</span><b>None</b></div>
+<div class="fld"><span>Mount flange</span><span class="chk on"></span></div>
+<div class="fld"><span>Flange holes</span><b>4</b></div></div>
+    <div class="sum"><b>Shop-Vac / Adapter:</b> Ø63.5 mm Round → 47.6 mm Square · Lofted hollow bore · Barbed + Flange</div>
+    <div class="dbtns"><div class="no">Close</div><div class="ok">Generate</div></div>
+  </div>
+  <svg style="position:absolute;left:505px;top:95px;width:680px;height:520px;" viewBox="0 0 680 520">
+    
+<path d="M120,210 L230,210 L350,235 L460,235 L460,295 L350,295 L230,320 L120,320 Z" fill="#46525d" stroke="#2ec4c6" stroke-width="2.5"/>
+<rect x="92" y="185" width="28" height="160" rx="4" fill="#3a454f" stroke="#ff8a3d" stroke-width="2"/>
+<path d="M460,232 L475,226 L475,304 L460,298 Z" fill="#53616e" stroke="#2ec4c6" stroke-width="2"/>
+<path d="M485,232 L500,226 L500,304 L485,298 Z" fill="#53616e" stroke="#2ec4c6" stroke-width="2"/>
+<ellipse cx="120" cy="265" rx="18" ry="55" fill="#262a2e" stroke="#2ec4c6" stroke-width="2"/>
+<rect x="498" y="235" width="38" height="60" fill="#262a2e" stroke="#ff8a3d" stroke-width="2"/>
+
+  </svg>
+  <div class="callout" style="left:575px;top:245px;"><b>End A: Ø63.5 mm + Flange</b></div>
+<div class="callout" style="left:910px;top:270px;"><b>End B: Square + Barbs</b></div>
+  <div class="cube">TOP / FRONT<br/>View Cube</div>
+  <div class="tabs"><div class="tab">Sketch 1</div><div class="tab sel">Part 1</div><div class="tab">Files ▾</div></div>
+</body></html>

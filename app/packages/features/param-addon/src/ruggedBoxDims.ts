@@ -1,3 +1,5 @@
+import { resolveFastenerSpecByDiameter } from './boltTables';
+
 export const r3 = (n: number): number => Math.round(n * 1000) / 1000;
 export const r1 = (n: number): number => Math.round(n * 10) / 10;
 
@@ -15,33 +17,28 @@ export type ScrewDims = {
   readonly insertLen: number;
 };
 
-/** DIN 912 screw, DIN 934 hex nut, and heat-set insert proportions for a nominal diameter (mm). */
+/** DIN 912 screw, DIN 934 hex nut, and heat-set insert proportions derived from shared boltTables. */
 export function screwDims(d: number): ScrewDims {
-  const table: readonly (readonly [number, number, number, number, number, number, number])[] = [
-    [2, 3.8, 1.5, 4.0, 1.6, 3.2, 3.0],
-    [2.5, 4.5, 2, 5.0, 2.0, 3.6, 3.5],
-    [3, 5.5, 2.5, 5.5, 2.4, 4.2, 4.0],
-    [4, 7, 3, 7.0, 3.2, 5.6, 5.0],
-    [5, 8.5, 4, 8.0, 4.7, 7.0, 6.0],
-    [6, 10, 5, 10.0, 5.2, 8.4, 8.0],
+  const spec = resolveFastenerSpecByDiameter(d, 20, { headStyle: 'shcs', nutStyle: 'hex' });
+  const insertTable: readonly (readonly [number, number, number])[] = [
+    [2, 3.2, 3.0],
+    [2.5, 3.6, 3.5],
+    [3, 4.2, 4.0],
+    [4, 5.6, 5.0],
+    [5, 7.0, 6.0],
+    [6, 8.4, 8.0],
   ];
-  const hit = table.find(([nd]) => Math.abs(nd - d) < 0.01);
-  const headD = hit ? hit[1] : r1(1.75 * d + 0.25);
-  const socketAF = hit ? hit[2] : r1(0.8 * d);
-  const nutAF = hit ? hit[3] : r1(1.8 * d);
-  const nutH = hit ? hit[4] : r1(0.8 * d);
-  const insertOD = hit ? hit[5] : r1(1.5 * d);
-  const insertLen = hit ? hit[6] : r1(1.3 * d);
+  const hit = insertTable.find(([nd]) => Math.abs(nd - d) < 0.01);
   return {
-    headD,
-    headH: d,
-    socketAF,
+    headD: spec.head.headD,
+    headH: spec.head.headH,
+    socketAF: spec.head.socketAF,
     socketDepth: r1(d * 0.5),
     holeD: r1(d + 0.4),
-    nutAF,
-    nutH,
-    insertOD,
-    insertLen,
+    nutAF: spec.nutAFMm,
+    nutH: spec.nutHMm,
+    insertOD: hit ? hit[1] : r1(1.5 * d),
+    insertLen: hit ? hit[2] : r1(1.3 * d),
   };
 }
 

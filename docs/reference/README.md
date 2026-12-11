@@ -7,6 +7,7 @@ Technical reference documents for 3DAnywhere. Before researching, planning, or d
 | CAM Mode                       | CAM Mode requirements, architecture, kernel/post rules, and license notes                  | [cam-mode/README.md](cam-mode/README.md)                                 |
 | Carvera Air machine & fixtures | Published and measured dimensions for Carvera Air, fixtures, and probes                    | [carvera-air/README.md](carvera-air/README.md)                           |
 | Carvera Air connection         | USB FT232R, Wi-Fi `:2222` WS relay, Makera framed `0x8668`, status parser & Air controller | [carvera-air-connection/README.md](carvera-air-connection/README.md)     |
+| Clamps (3D-printed)            | Community clamp variants (C-clamp, spring, hose, corner, bar jaw, toggle) & FDM design   | [clamps/README.md](clamps/README.md)                                     |
 | Engine readiness               | Geometry, CAM, Automation, and Motion readiness and rewrite-scope seams                    | [engine-readiness/README.md](engine-readiness/README.md)                 |
 | Hosting                        | Static PWA hosting decision, isolation headers, and bundle transfer guardrails             | [hosting/README.md](hosting/README.md)                                   |
 | MCP for agents                 | Stdio Playwright+scripting MCP vs WebMCP (`navigator.modelContext`) vs headless runtime    | [mcp-for-agents/README.md](mcp-for-agents/README.md)                     |

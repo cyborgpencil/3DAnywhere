@@ -21,13 +21,23 @@ describe('parametric expressions, built-ins, and JSON definitions', () => {
   });
 
   it('builds valid multi-body flat-plated plan for Parametric Case with Inserts', () => {
-    expect(BUILTIN_PARAMETRIC_DEFINITIONS).toHaveLength(4);
+    expect(BUILTIN_PARAMETRIC_DEFINITIONS).toHaveLength(9);
     const res = buildParametricPlan(CASE_WITH_INSERTS_DEFINITION, {}, { componentId: 'comp-1' });
     expect(res.valid).toBe(true);
     expect(res.errors).toEqual([]);
     expect(res.input?.features).toHaveLength(7);
     expect(res.input?.sketches).toHaveLength(7);
     expect(res.input?.planes).toHaveLength(3);
+
+    const withBolts = buildParametricPlan(
+      CASE_WITH_INSERTS_DEFINITION,
+      { hardwareBolts: true, boltSize: 'M3' },
+      { componentId: 'comp-1' },
+    );
+    expect(withBolts.valid).toBe(true);
+    expect(withBolts.summaryLines[1]).toContain('7 bodies');
+    expect(withBolts.input?.features.some((f) => f.name === 'Case Hinge Bolt Head')).toBe(true);
+    expect(withBolts.input?.features.some((f) => f.name === 'Case Latch Nut')).toBe(true);
   });
 
   it('rejects impossible parameter combinations before dispatch', () => {

@@ -1,0 +1,151 @@
+import {
+  applyParametricObjectCommand,
+  createDocument,
+  createDocumentStore,
+  getComponentNode,
+} from '@3da/core';
+import { setOC } from 'replicad';
+import initOpenCascade from 'replicad-opencascadejs';
+import { describe, expect, it } from 'vitest';
+import {
+  BOLT_TOOL_DEFINITION,
+  CASE_WITH_INSERTS_DEFINITION,
+  CLAMPS_DEFINITION,
+  CLIP_DEFINITION,
+  HOSE_CONNECTOR_DEFINITION,
+  L_BRACKET_DEFINITION,
+  TRACK_SLIDES_DEFINITION,
+  buildParametricPlan,
+} from '../../../features/param-addon/src/index';
+import { runRebuild } from '../../../kernel/src/occt-worker/solidRebuild';
+import {
+  createSolidSession,
+  disposeSolidSession,
+} from '../../../kernel/src/occt-worker/solidSession';
+import { prepareKernelInput } from '../model/modelEngineFeature';
+
+async function rebuildPlanInOcct(
+  def: Parameters<typeof buildParametricPlan>[0],
+  values: Record<string, number | string | boolean>,
+) {
+  const doc = createDocument({ name: 'OcctParamTest' });
+  const store = createDocumentStore(doc);
+  const built = buildParametricPlan(def, values, { componentId: doc.activeComponentId });
+  if (!built.valid || !built.input) {
+    throw new Error(`Invalid plan for ${def.id}: ${built.errors.join('; ')}`);
+  }
+  store.dispatch(applyParametricObjectCommand(built.input));
+  const nextDoc = store.getDocument();
+  const comp = getComponentNode(nextDoc, nextDoc.activeComponentId);
+  const features = comp?.features ?? [];
+  const input = prepareKernelInput(nextDoc, features, null);
+
+  setOC(await initOpenCascade());
+  const session = createSolidSession();
+  try {
+    return runRebuild(session, {
+      features: input.features,
+      profiles: input.profiles,
+      planes: input.planes,
+      axes: input.axes,
+      points: input.points,
+    });
+  } finally {
+    disposeSolidSession(session);
+  }
+}
+
+describe('Parametric generators real OCCT rebuild', () => {
+  it('rebuilds Nuts & Bolts nut styles, Case with bolts, L-Bracket, Hose Connector, Clamps, Track Slides, and Clip in real OCCT', async () => {
+    const nbFlange = await rebuildPlanInOcct(BOLT_TOOL_DEFINITION, {
+      partMode: 'bolt-and-nut',
+      system: 'metric',
+      metricSize: 'M6',
+      headStyle: 'hex',
+      metricLength: '25',
+      nutStyle: 'flange',
+    });
+    expect(nbFlange.status).toBe('ok');
+    expect(nbFlange.shapes).toHaveLength(2);
+
+    const nbWing = await rebuildPlanInOcct(BOLT_TOOL_DEFINITION, {
+      partMode: 'nut-only',
+      system: 'metric',
+      metricSize: 'M8',
+      nutStyle: 'wing',
+    });
+    expect(nbWing.status).toBe('ok');
+    expect(nbWing.shapes).toHaveLength(1);
+
+    const nbCap = await rebuildPlanInOcct(BOLT_TOOL_DEFINITION, {
+      partMode: 'nut-only',
+      system: 'metric',
+      metricSize: 'M5',
+      nutStyle: 'cap',
+    });
+    expect(nbCap.status).toBe('ok');
+    expect(nbCap.shapes).toHaveLength(1);
+
+    const caseWithBolts = await rebuildPlanInOcct(CASE_WITH_INSERTS_DEFINITION, {
+      hardwareBolts: true,
+      boltSize: 'M3',
+    });
+    expect(caseWithBolts.status).toBe('ok');
+    expect(caseWithBolts.shapes).toHaveLength(7);
+
+    const lBracket = await rebuildPlanInOcct(L_BRACKET_DEFINITION, {
+      mountingDisc: true,
+      discJoinMode: 'bridge',
+    });
+    expect(lBracket.status).toBe('ok');
+    expect(lBracket.shapes).toHaveLength(1);
+
+    const hoseR2S = await rebuildPlanInOcct(HOSE_CONNECTOR_DEFINITION, {
+      connectorType: 'coupler',
+      endAShape: 'round',
+      endASize: 63.5,
+      endBShape: 'square',
+      endBSize: 50,
+      barbCount: 2,
+      flange: true,
+    });
+    expect(hoseR2S.status).toBe('ok');
+    expect(hoseR2S.shapes).toHaveLength(1);
+
+    const hoseElbow = await rebuildPlanInOcct(HOSE_CONNECTOR_DEFINITION, {
+      connectorType: 'elbow-90',
+      endAShape: 'round',
+      endASize: 50,
+      endBShape: 'round',
+      endBSize: 50,
+    });
+    expect(hoseElbow.status).toBe('ok');
+    expect(hoseElbow.shapes).toHaveLength(1);
+
+    const cClamp = await rebuildPlanInOcct(CLAMPS_DEFINITION, {
+      clampType: 'c-clamp',
+      metricScrewSize: 'M8',
+    });
+    expect(cClamp.status).toBe('ok');
+    expect(cClamp.shapes).toHaveLength(3);
+
+    const trackSlide = await rebuildPlanInOcct(TRACK_SLIDES_DEFINITION, {
+      railType: 'track-saw',
+      clampStyle: 'screw-clamp',
+    });
+    expect(trackSlide.status).toBe('ok');
+    expect(trackSlide.shapes).toHaveLength(3);
+
+    const flatClip = await rebuildPlanInOcct(CLIP_DEFINITION, {
+      profileStyle: 'flat',
+    });
+    expect(flatClip.status).toBe('ok');
+    expect(flatClip.shapes).toHaveLength(1);
+
+    const ruggedClip = await rebuildPlanInOcct(CLIP_DEFINITION, {
+      profileStyle: 'rugged-clip',
+    });
+    expect(ruggedClip.status).toBe('ok');
+    expect(ruggedClip.shapes).toHaveLength(1);
+  }, 120_000);
+});

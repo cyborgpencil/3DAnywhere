@@ -1,3 +1,5 @@
+import { emitBoltSolid, emitNutSolid } from './boltEmitter';
+import { resolveFastenerSpecByDiameter } from './boltTables';
 import type { RuggedPlanBuilder } from './ruggedBoxBuilder';
 import { handleMountLayout, r3, type RuggedBoxDims, type ScrewDims } from './ruggedBoxDims';
 
@@ -30,39 +32,19 @@ const NEG = 'negative' as const;
 function emitScrewBody(f: FastenerCtx, p: ScrewPlace): void {
   const { b, c, sd } = f;
   const sign = p.dir === POS ? 1 : -1;
-  const plane = b.plane('YZ', r3(p.xEntry - sign * sd.headH), 'Rugged screw head');
-  const body = `screw-${p.label}`;
-  const at = { x: p.y, y: p.z };
-  b.step({
-    body,
-    name: `${p.label} Head`,
-    op: 'new',
+  const spec = resolveFastenerSpecByDiameter(c.d, p.len, { headStyle: 'shcs', nutStyle: 'hex' });
+  emitBoltSolid(b, spec, {
     base: 'YZ',
-    planeId: plane,
-    circles: [{ ...at, d: sd.headD }],
-    distance: sd.headH,
+    originOffsetMm: r3(p.xEntry - sign * sd.headH),
+    u: p.y,
+    v: p.z,
     direction: p.dir,
-  });
-  b.step({
-    body,
-    name: `${p.label} Shaft`,
-    op: 'add',
-    base: 'YZ',
-    planeId: plane,
-    circles: [{ ...at, d: c.d }],
-    distance: r3(p.len + sd.headH),
-    direction: p.dir,
-  });
-  const socket = { ...at, r: r3(sd.socketAF / Math.sqrt(3)), sides: 6 };
-  b.step({
-    body,
-    name: `${p.label} Socket`,
-    op: 'cut',
-    base: 'YZ',
-    planeId: plane,
-    polygons: [socket],
-    distance: sd.socketDepth,
-    direction: p.dir,
+    bodyKey: `screw-${p.label}`,
+    namePrefix: p.label,
+    lengthMm: p.len,
+    headStyle: 'shcs',
+    skipPartialThread: true,
+    skipTipChamfer: true,
   });
 }
 
@@ -95,29 +77,23 @@ function emitThreadedInsert(f: FastenerCtx, p: ScrewPlace): void {
 }
 
 function emitHexNut(f: FastenerCtx, p: ScrewPlace): void {
-  const { b, c, sd } = f;
-  const plane = b.plane('YZ', r3(p.xExit), 'Rugged hex nut');
-  const body = `nut-${p.label}`;
-  const at = { x: p.y, y: p.z };
-  b.step({
-    body,
-    name: `${p.label} Nut`,
-    op: 'new',
-    base: 'YZ',
-    planeId: plane,
-    polygons: [{ ...at, r: r3(sd.nutAF / Math.sqrt(3)), sides: 6 }],
-    distance: sd.nutH,
-    direction: p.dir,
+  const { b, c } = f;
+  const spec = resolveFastenerSpecByDiameter(c.d, p.len, {
+    headStyle: 'shcs',
+    nutStyle: 'hex',
+    nutClearanceMm: 0,
   });
-  b.step({
-    body,
-    name: `${p.label} Nut Bore`,
-    op: 'cut',
+  emitNutSolid(b, spec, {
     base: 'YZ',
-    planeId: plane,
-    circles: [{ ...at, d: c.d }],
-    distance: sd.nutH,
+    originOffsetMm: r3(p.xExit),
+    u: p.y,
+    v: p.z,
     direction: p.dir,
+    bodyKey: `nut-${p.label}`,
+    namePrefix: p.label,
+    nutStyle: 'hex',
+    clearanceMm: 0,
+    hexNutLabel: `${p.label} Nut`,
   });
 }
 

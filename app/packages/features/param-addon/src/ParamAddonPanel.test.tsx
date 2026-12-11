@@ -267,7 +267,7 @@ describe('ParamAddonPanel', () => {
     if (!rootEl) throw new Error('missing container');
 
     expect(queryByTestId(rootEl, 'param-addon-back-library')).toBeTruthy();
-    expect(rootEl.textContent).toContain('Bolt Tool (Metric & SAE)');
+    expect(rootEl.textContent).toContain('Nuts and Bolts (Metric & SAE)');
 
     const metricSize = queryByTestId(rootEl, 'param-addon-field-metricSize') as HTMLSelectElement;
     const saeSize = queryByTestId(rootEl, 'param-addon-field-saeSize') as HTMLSelectElement;
@@ -277,12 +277,20 @@ describe('ParamAddonPanel', () => {
     ) as HTMLSelectElement;
     const saeLength = queryByTestId(rootEl, 'param-addon-field-saeLength') as HTMLSelectElement;
     const customLen = queryByTestId(rootEl, 'param-addon-field-customLengthMm') as HTMLInputElement;
+    const nutStyle = queryByTestId(rootEl, 'param-addon-field-nutStyle') as HTMLSelectElement;
 
     expect(metricSize.disabled).toBe(false);
     expect(saeSize.disabled).toBe(true);
     expect(metricLength.disabled).toBe(false);
     expect(saeLength.disabled).toBe(true);
     expect(customLen.disabled).toBe(true);
+    expect(nutStyle.disabled).toBe(false);
+
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-preset-m8-wing-nut').click();
+    });
+    expect(nutStyle.disabled).toBe(false);
+    expect(metricLength.disabled).toBe(true);
 
     act(() => {
       queryByTestId(rootEl, 'param-addon-preset-sae-14-hex').click();

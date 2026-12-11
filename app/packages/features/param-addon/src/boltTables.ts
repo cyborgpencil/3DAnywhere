@@ -20,6 +20,8 @@ export type BoltSystem = 'metric' | 'sae';
 export type BoltThreadSeries = 'coarse' | 'fine';
 export type BoltHeadStyle = 'hex' | 'shcs' | 'button' | 'flat';
 export type BoltLengthMode = 'standard' | 'custom';
+export type BoltPartMode = 'bolt-only' | 'bolt-and-nut' | 'nut-only';
+export type NutStyle = 'hex' | 'square' | 'nyloc' | 'flange' | 'wing' | 'cap';
 
 export type BoltHeadDimsMm = {
   readonly headD: number;
@@ -35,6 +37,9 @@ export type ResolvedBoltSpec = {
   readonly threadSeries: BoltThreadSeries;
   readonly headStyle: BoltHeadStyle;
   readonly lengthMode: BoltLengthMode;
+  readonly partMode: BoltPartMode;
+  readonly nutStyle: NutStyle;
+  readonly nutClearanceMm: number;
   readonly designation: string;
   readonly threadLabel: string;
   readonly headStandard: string;
@@ -49,6 +54,22 @@ export type ResolvedBoltSpec = {
   readonly nutAFMm: number;
   readonly nutHMm: number;
 };
+
+const NUT_STANDARD_LABELS: Readonly<Record<NutStyle, string>> = {
+  hex: 'ISO 4032',
+  square: 'DIN 557',
+  nyloc: 'DIN 985 / ISO 10511',
+  flange: 'DIN 6923',
+  wing: 'DIN 315',
+  cap: 'DIN 1587',
+};
+
+export function resolveNutStandard(system: BoltSystem, nutStyle: NutStyle): string {
+  if (nutStyle === 'hex') return system === 'sae' ? 'ASME B18.2.2' : 'ISO 4032';
+  return system === 'sae'
+    ? `ASME / ${NUT_STANDARD_LABELS[nutStyle]}`
+    : NUT_STANDARD_LABELS[nutStyle];
+}
 
 const MM_PER_IN = 25.4;
 const round3 = (n: number): number => Math.round(n * 1000) / 1000;
@@ -180,6 +201,29 @@ function saeThreadLengthMm(dMm: number, lengthMm: number): number {
   return round3(Math.min(lengthMm, b));
 }
 
+function resolvePartMode(values: ParametricValues): BoltPartMode {
+  if (
+    values.partMode === 'bolt-and-nut' ||
+    values.partMode === 'nut-only' ||
+    values.partMode === 'bolt-only'
+  ) {
+    return values.partMode;
+  }
+  return values.includeNut === true ? 'bolt-and-nut' : 'bolt-only';
+}
+
+function resolveNutStyle(values: ParametricValues): NutStyle {
+  const s = values.nutStyle;
+  if (s === 'square' || s === 'nyloc' || s === 'flange' || s === 'wing' || s === 'cap') return s;
+  return 'hex';
+}
+
+function resolveNutClearance(values: ParametricValues): number {
+  const raw = Number(values.nutClearanceMm ?? 0.2);
+  if (!Number.isFinite(raw)) return 0.2;
+  return round3(Math.max(0, Math.min(1.0, raw)));
+}
+
 function resolveMetricBolt(
   values: ParametricValues,
   threadSeries: BoltThreadSeries,
@@ -201,7 +245,10 @@ function resolveMetricBolt(
         : 25,
   );
   const partialThread = values.partialThread === true;
-  const includeNut = values.includeNut === true;
+  const partMode = resolvePartMode(values);
+  const nutStyle = resolveNutStyle(values);
+  const nutClearanceMm = resolveNutClearance(values);
+  const includeNut = partMode !== 'bolt-only';
   const threadLengthMm = partialThread ? isoThreadLengthMm(row.dMm, lengthMm) : lengthMm;
   const head = metricHeadDims(row, headStyle);
   return {
@@ -210,10 +257,13 @@ function resolveMetricBolt(
     threadSeries,
     headStyle,
     lengthMode,
+    partMode,
+    nutStyle,
+    nutClearanceMm,
     designation: `${row.size} × ${String(pitchMm)} × ${String(lengthMm)} mm`,
     threadLabel: `${String(pitchMm)} mm (${threadSeries === 'fine' ? 'ISO Fine' : 'ISO Coarse'})`,
     headStandard: head.standardRef,
-    nutStandard: 'ISO 4032',
+    nutStandard: resolveNutStandard('metric', nutStyle),
     dMm: row.dMm,
     pitchMm,
     lengthMm,
@@ -253,7 +303,10 @@ function resolveSaeBolt(
   const lengthTag = lengthMode === 'custom' ? `${String(lengthMm)} mm` : stdEntry.label;
   const dMm = inToMm(row.dIn);
   const partialThread = values.partialThread === true;
-  const includeNut = values.includeNut === true;
+  const partMode = resolvePartMode(values);
+  const nutStyle = resolveNutStyle(values);
+  const nutClearanceMm = resolveNutClearance(values);
+  const includeNut = partMode !== 'bolt-only';
   const threadLengthMm = partialThread ? saeThreadLengthMm(dMm, lengthMm) : lengthMm;
   const head = saeHeadDims(row, headStyle);
   return {
@@ -262,10 +315,13 @@ function resolveSaeBolt(
     threadSeries,
     headStyle,
     lengthMode,
+    partMode,
+    nutStyle,
+    nutClearanceMm,
     designation: `${row.size}-${String(tpi)} ${seriesCode} × ${lengthTag}`,
     threadLabel: `${String(tpi)} TPI ${seriesCode} (${String(pitchMm)} mm)`,
     headStandard: head.standardRef,
-    nutStandard: 'ASME B18.2.2',
+    nutStandard: resolveNutStandard('sae', nutStyle),
     dMm,
     pitchMm,
     lengthMm,
@@ -278,7 +334,7 @@ function resolveSaeBolt(
   };
 }
 
-/** Resolves all Metric ISO or SAE ASME bolt dimensions in mm from form values. */
+/** Resolves all Metric ISO or SAE ASME bolt and nut dimensions in mm from form values. */
 export function resolveBoltSpec(values: ParametricValues): ResolvedBoltSpec {
   const system: BoltSystem = values.system === 'sae' ? 'sae' : 'metric';
   const threadSeries: BoltThreadSeries = values.threadSeries === 'fine' ? 'fine' : 'coarse';
@@ -289,4 +345,86 @@ export function resolveBoltSpec(values: ParametricValues): ResolvedBoltSpec {
   return system === 'sae'
     ? resolveSaeBolt(values, threadSeries, headStyle, lengthMode)
     : resolveMetricBolt(values, threadSeries, headStyle, lengthMode);
+}
+
+/** Resolves a standard fastener spec by nominal diameter (mm) for shared hardware reuse. */
+export function resolveFastenerSpecByDiameter(
+  dMm: number,
+  lengthMm: number,
+  opts?: {
+    readonly headStyle?: BoltHeadStyle | undefined;
+    readonly nutStyle?: NutStyle | undefined;
+    readonly nutClearanceMm?: number | undefined;
+    readonly partMode?: BoltPartMode | undefined;
+  },
+): ResolvedBoltSpec {
+  const headStyle = opts?.headStyle ?? 'shcs';
+  const nutStyle = opts?.nutStyle ?? 'hex';
+  const nutClearanceMm = opts?.nutClearanceMm ?? 0;
+  const partMode = opts?.partMode ?? 'bolt-and-nut';
+  const metricHit = METRIC_BOLT_SIZES.find((r) => Math.abs(r.dMm - dMm) <= 0.05);
+  if (metricHit) {
+    return resolveBoltSpec({
+      system: 'metric',
+      metricSize: metricHit.size,
+      threadSeries: 'coarse',
+      headStyle,
+      lengthMode: 'custom',
+      customLengthMm: lengthMm,
+      partMode,
+      nutStyle,
+      nutClearanceMm,
+    });
+  }
+  const saeHit = SAE_BOLT_SIZES.find((r) => Math.abs(r.dIn * MM_PER_IN - dMm) <= 0.05);
+  if (saeHit) {
+    return resolveBoltSpec({
+      system: 'sae',
+      saeSize: saeHit.size,
+      threadSeries: 'coarse',
+      headStyle,
+      lengthMode: 'custom',
+      customLengthMm: lengthMm,
+      partMode,
+      nutStyle,
+      nutClearanceMm,
+    });
+  }
+  const r1 = (n: number): number => Math.round(n * 10) / 10;
+  const hexAF = r1(1.7 * dMm);
+  const shcsD = r1(1.75 * dMm + 0.25);
+  const head =
+    headStyle === 'hex'
+      ? {
+          headD: round3((hexAF * 2) / Math.sqrt(3)),
+          headH: r1(0.7 * dMm),
+          hexAF,
+          socketAF: 0,
+          standardRef: 'ISO 4017',
+        }
+      : { headD: shcsD, headH: dMm, hexAF: 0, socketAF: r1(0.8 * dMm), standardRef: 'ISO 4762' };
+  const pitchMm = r1(dMm * 0.16);
+  return {
+    system: 'metric',
+    sizeLabel: `M${String(dMm)}`,
+    threadSeries: 'coarse',
+    headStyle,
+    lengthMode: 'custom',
+    partMode,
+    nutStyle,
+    nutClearanceMm,
+    designation: `M${String(dMm)} × ${String(lengthMm)} mm`,
+    threadLabel: `${String(pitchMm)} mm (ISO Coarse)`,
+    headStandard: head.standardRef,
+    nutStandard: resolveNutStandard('metric', nutStyle),
+    dMm,
+    pitchMm,
+    lengthMm: round3(lengthMm),
+    threadLengthMm: round3(lengthMm),
+    partialThread: false,
+    includeNut: partMode !== 'bolt-only',
+    head,
+    nutAFMm: r1(1.8 * dMm),
+    nutHMm: r1(0.8 * dMm),
+  };
 }

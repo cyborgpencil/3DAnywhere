@@ -55,22 +55,30 @@ export function exportDefinitionJson(definition: ParametricObjectDefinition): st
   return `${JSON.stringify({ ...definition, builtin: false }, null, 2)}\n`;
 }
 
+const VALID_GENERATORS = new Set<string>([
+  'case-with-inserts',
+  'organizer-bin',
+  'rugged-box',
+  'bolt',
+  'l-bracket',
+  'hose-connector',
+  'clamp',
+  'track-slide',
+  'clip',
+  'declarative',
+]);
+
 function validateDefinitionCandidate(raw: unknown): ParametricObjectDefinition | null {
   if (!isRecord(raw)) return null;
   if (typeof raw.id !== 'string' || !raw.id.trim()) return null;
   if (typeof raw.name !== 'string' || !raw.name.trim()) return null;
   if (!Array.isArray(raw.fields) || raw.fields.length === 0) return null;
   const gen = raw.generator;
-  if (
-    gen !== 'case-with-inserts' &&
-    gen !== 'organizer-bin' &&
-    gen !== 'rugged-box' &&
-    gen !== 'bolt' &&
-    gen !== 'declarative'
-  ) {
+  if (typeof gen !== 'string' || !VALID_GENERATORS.has(gen)) {
     return null;
   }
-  if (gen === 'declarative' && (!Array.isArray(raw.ops) || raw.ops.length === 0)) return null;
+  const generator = gen as ParametricObjectDefinition['generator'];
+  if (generator === 'declarative' && (!Array.isArray(raw.ops) || raw.ops.length === 0)) return null;
   return {
     id: raw.id.trim(),
     name: raw.name.trim(),
@@ -82,7 +90,7 @@ function validateDefinitionCandidate(raw: unknown): ParametricObjectDefinition |
       ? { bodyCountEstimate: raw.bodyCountEstimate }
       : {}),
     builtin: false,
-    generator: gen,
+    generator,
     fields: raw.fields as ParametricObjectDefinition['fields'],
     ...(Array.isArray(raw.presets)
       ? { presets: raw.presets as ParametricObjectDefinition['presets'] }

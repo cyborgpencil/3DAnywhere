@@ -64,6 +64,28 @@ describe('boltPlan', () => {
     expect(withNut.input?.features.some((f) => f.name === 'Hex Nut Bore')).toBe(true);
   });
 
+  it('supports nut-only mode and all 6 nut styles (hex, square, nyloc, flange, wing, cap)', () => {
+    const styles = ['hex', 'square', 'nyloc', 'flange', 'wing', 'cap'] as const;
+    for (const nutStyle of styles) {
+      const res = buildParametricPlan(
+        BOLT_TOOL_DEFINITION,
+        {
+          partMode: 'nut-only',
+          system: 'metric',
+          metricSize: 'M6',
+          nutStyle,
+          nutClearanceMm: 0.25,
+        },
+        { componentId: 'comp-1', idGen: makeIdGen(`nut-${nutStyle}`) },
+      );
+      expect(res.valid).toBe(true);
+      expect(res.summaryLines[2]).toContain('1 body');
+      expect(res.summaryLines[2]).toContain('Bore Ø 6.25 mm');
+      expect(res.input?.features.some((f) => f.op === 'new')).toBe(true);
+      expect(res.input?.features.some((f) => f.op === 'cut')).toBe(true);
+    }
+  });
+
   it('rejects overly short flat countersunk bolts and custom lengths out of range', () => {
     const shortFlat = buildParametricPlan(
       BOLT_TOOL_DEFINITION,

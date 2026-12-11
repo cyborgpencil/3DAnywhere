@@ -10,10 +10,16 @@ import {
   type ParametricSketchBuildSpec,
   type ParametricValues,
 } from '@3da/core';
+import { emitCaseHardwareBolts } from './caseBoltsHelper';
 import { resolveDefinitionValues } from './builtinDefinitions';
 import { buildBoltPlan } from './boltPlan';
+import { buildClampsPlan } from './clampsPlan';
+import { buildClipPlan } from './clipPlan';
+import { buildHoseConnectorPlan } from './hoseConnectorPlan';
+import { buildLBracketPlan } from './lBracketPlan';
 import { buildOrganizerBinPlan } from './organizerBinPlan';
 import { buildRuggedBox } from './ruggedBoxPlan';
+import { buildTrackSlidesPlan } from './trackSlidesPlan';
 import { evaluateParamExpr } from './paramExpr';
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
@@ -309,7 +315,12 @@ function buildCaseWithInserts(
     `Insert: ${String(c.W_in)} × ${String(c.D_in)} × ${String(c.H_in)} mm (${String(c.cols)}×${String(c.rows)}, ${String(round2(c.clearance))} mm clearance)`,
     `Plate footprint: ${String(totalW)} × ${String(round2(totalH + 6))} mm · 3 bodies`,
   ];
-  return { valid: true, errors: [], warnings, summaryLines, input: assemblePlan(meta, steps) };
+  const baseInput = assemblePlan(meta, steps);
+  if (meta.values.hardwareBolts !== true) {
+    return { valid: true, errors: [], warnings, summaryLines, input: baseInput };
+  }
+  const boltRes = emitCaseHardwareBolts(c, totalW, totalH, meta, baseInput, summaryLines[0] ?? '');
+  return { ...boltRes, warnings };
 }
 
 function buildDeclarative(
@@ -404,5 +415,10 @@ export function buildParametricPlan(
   if (definition.generator === 'organizer-bin') return buildOrganizerBinPlan(resolved, meta);
   if (definition.generator === 'rugged-box') return buildRuggedBox(resolved, meta);
   if (definition.generator === 'bolt') return buildBoltPlan(resolved, meta);
+  if (definition.generator === 'l-bracket') return buildLBracketPlan(resolved, meta);
+  if (definition.generator === 'hose-connector') return buildHoseConnectorPlan(resolved, meta);
+  if (definition.generator === 'clamp') return buildClampsPlan(resolved, meta);
+  if (definition.generator === 'track-slide') return buildTrackSlidesPlan(resolved, meta);
+  if (definition.generator === 'clip') return buildClipPlan(resolved, meta);
   return buildDeclarative(definition, v, meta);
 }

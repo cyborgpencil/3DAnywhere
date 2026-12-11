@@ -4,8 +4,13 @@ export {
   BOLT_TOOL_DEFINITION,
   BUILTIN_PARAMETRIC_DEFINITIONS,
   CASE_WITH_INSERTS_DEFINITION,
+  CLAMPS_DEFINITION,
+  CLIP_DEFINITION,
+  HOSE_CONNECTOR_DEFINITION,
+  L_BRACKET_DEFINITION,
   ORGANIZER_BIN_DEFINITION,
   RUGGED_BOX_DEFINITION,
+  TRACK_SLIDES_DEFINITION,
   resolveDefinitionValues,
 } from './builtinDefinitions';
 export {
@@ -14,9 +19,16 @@ export {
   SAE_BOLT_SIZES,
   SAE_STD_LENGTHS_IN,
   resolveBoltSpec,
+  resolveFastenerSpecByDiameter,
 } from './boltTables';
+export { emitBoltSolid, emitNutSolid, type FastenerAxisPlacement } from './boltEmitter';
 export { buildBoltPlan } from './boltPlan';
+export { buildClampsPlan } from './clampsPlan';
+export { buildClipPlan } from './clipPlan';
+export { buildHoseConnectorPlan } from './hoseConnectorPlan';
+export { buildLBracketPlan } from './lBracketPlan';
 export { buildOrganizerBinPlan, readOrganizerBinDims } from './organizerBinPlan';
+export { buildTrackSlidesPlan } from './trackSlidesPlan';
 export { buildParametricPlan, type ParametricPlanResult } from './buildParametricPlan';
 export { buildRuggedBox, readRuggedDims, screwDims } from './ruggedBoxPlan';
 export { buildRuggedBoxMotionRig, isAnimatableBoxDefinition } from './ruggedBoxMotionRig';

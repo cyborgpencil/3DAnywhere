@@ -56,7 +56,16 @@ export type ParametricRecipeOp = {
 };
 
 export type ParametricGeneratorKind =
-  'case-with-inserts' | 'organizer-bin' | 'rugged-box' | 'bolt' | 'declarative';
+  | 'case-with-inserts'
+  | 'organizer-bin'
+  | 'rugged-box'
+  | 'bolt'
+  | 'l-bracket'
+  | 'hose-connector'
+  | 'clamp'
+  | 'track-slide'
+  | 'clip'
+  | 'declarative';
 
 export type ParametricObjectDefinition = {
   readonly id: string;
