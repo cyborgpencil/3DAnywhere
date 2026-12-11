@@ -182,17 +182,35 @@ describe('ParamAddonPanel', () => {
       rootEl,
       'param-addon-field-lidBreakHeight',
     ) as HTMLInputElement;
+    const botBreakToggle = queryByTestId(
+      rootEl,
+      'param-addon-field-bottomAngleBreak',
+    ) as HTMLInputElement;
+    const botBreakHeight = queryByTestId(
+      rootEl,
+      'param-addon-field-bottomBreakHeight',
+    ) as HTMLInputElement;
+    const botBreakInset = queryByTestId(
+      rootEl,
+      'param-addon-field-bottomBreakInset',
+    ) as HTMLInputElement;
     expect(lipHeight.disabled).toBe(false);
     expect(breakHeight.disabled).toBe(false);
+    expect(botBreakHeight.disabled).toBe(false);
+    expect(botBreakInset.disabled).toBe(false);
     act(() => {
       lipToggle.click();
       breakToggle.click();
+      botBreakToggle.click();
     });
     expect(lipHeight.disabled).toBe(true);
     expect(breakHeight.disabled).toBe(true);
+    expect(botBreakHeight.disabled).toBe(true);
+    expect(botBreakInset.disabled).toBe(true);
     act(() => {
       lipToggle.click();
       breakToggle.click();
+      botBreakToggle.click();
     });
     const rInput = queryByTestId(rootEl, 'param-addon-field-r') as HTMLInputElement;
     const ccInput = queryByTestId(rootEl, 'param-addon-field-cornerChamfer') as HTMLInputElement;

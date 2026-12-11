@@ -150,9 +150,9 @@ export function buildReinforcedCornerContours(c: RuggedBoxDims): ParametricConto
 /** Adds reinforced corner bumpers to the bottom shell. */
 export function addBottomReinforcedCorners(x: CtxLike): void {
   const { b, c } = x;
-  const ce = c.edgeChamfer >= 0.25 ? c.edgeChamfer : 0;
+  const slopeH = c.bottomSlopeH >= 0.25 ? c.bottomSlopeH : 0;
   if (c.reinforcedCorners) {
-    const planeId = ce > 0 ? b.plane('XY', ce, 'Rugged bottom chamfer top') : undefined;
+    const planeId = slopeH > 0 ? b.plane('XY', slopeH, 'Rugged bottom break top') : undefined;
     b.step({
       body: 'bottom',
       name: 'Bottom Reinforced Corners',
@@ -160,7 +160,7 @@ export function addBottomReinforcedCorners(x: CtxLike): void {
       base: 'XY',
       planeId,
       contours: buildReinforcedCornerContours(c),
-      distance: c.hb - ce,
+      distance: r3(c.hb - slopeH),
       direction: POS,
     });
   }

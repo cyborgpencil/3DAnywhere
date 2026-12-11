@@ -1,0 +1,516 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root {
+        --bg: #1b1e21;
+        --panel: #262a2e;
+        --panel2: #2f3439;
+        --line: #3a4046;
+        --txt: #d9dde1;
+        --dim: #8b939b;
+        --tq: #2ec4c6;
+        --or: #ff8a3d;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        width: 1280px;
+        height: 720px;
+        background: var(--bg);
+        font-family: Inter, Roboto, "Segoe UI", sans-serif;
+        color: var(--txt);
+        overflow: hidden;
+        position: relative;
+      }
+      .canvas {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(
+          ellipse at 65% 48%,
+          #252a30 0%,
+          #1b1e21 72%
+        );
+      }
+      .rail {
+        position: absolute;
+        top: 10px;
+        bottom: 52px;
+        width: 66px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 6px 0;
+        gap: 2px;
+      }
+      .rail.l {
+        left: 8px;
+      }
+      .rail.r {
+        right: 8px;
+      }
+      .btn {
+        width: 60px;
+        height: 42px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        color: var(--dim);
+      }
+      .btn.on {
+        background: #2ec4c622;
+        color: var(--tq);
+        outline: 1.5px solid var(--tq);
+      }
+      .mdd {
+        width: 58px;
+        height: 28px;
+        border-radius: 8px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        font-weight: 700;
+      }
+      .pill {
+        position: absolute;
+        top: 10px;
+        left: 60%;
+        transform: translateX(-50%);
+        font-size: 12px;
+        background: #262a2ef0;
+        border: 1px solid var(--line);
+        padding: 5px 14px;
+        border-radius: 12px;
+        white-space: nowrap;
+      }
+      .pill b {
+        color: var(--tq);
+      }
+      .dialog {
+        position: absolute;
+        left: 84px;
+        top: 18px;
+        width: 382px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 10px 13px;
+        box-shadow: 0 12px 32px #000b;
+      }
+      .dhead {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 6px;
+      }
+      .dhead h3 {
+        font-size: 14px;
+        font-weight: 700;
+      }
+      .sec {
+        grid-column: 1 / -1;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--tq);
+        padding-top: 2px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 5px;
+      }
+      .fld {
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 4px 8px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 11px;
+        min-height: 26px;
+      }
+      .fld.hl {
+        border-color: var(--tq);
+      }
+      .fld span {
+        color: var(--dim);
+      }
+      .fld b {
+        color: var(--txt);
+      }
+      .chk {
+        width: 14px;
+        height: 14px;
+        border-radius: 4px;
+        background: var(--tq);
+        display: inline-block;
+      }
+      .sum {
+        margin-top: 7px;
+        background: #2ec4c614;
+        border: 1px solid #2ec4c644;
+        border-radius: 9px;
+        padding: 6px 8px;
+        font-size: 11px;
+        line-height: 1.35;
+      }
+      .dbtns {
+        display: flex;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .dbtns div {
+        flex: 1;
+        height: 32px;
+        border-radius: 9px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .ok {
+        background: var(--tq);
+        color: #0d1f20;
+      }
+      .no {
+        background: var(--panel2);
+        border: 1px solid var(--line);
+      }
+      .callout {
+        position: absolute;
+        background: #14171af2;
+        border: 1px solid var(--tq);
+        color: var(--txt);
+        font-size: 11px;
+        padding: 5px 9px;
+        border-radius: 8px;
+        white-space: nowrap;
+      }
+      .tabs {
+        position: absolute;
+        left: 8px;
+        right: 8px;
+        bottom: 6px;
+        height: 38px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        padding: 0 10px;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--dim);
+      }
+      .tab.sel {
+        background: var(--panel2);
+        color: var(--txt);
+        padding: 4px 12px;
+        border-radius: 8px;
+        border-bottom: 2px solid var(--tq);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="canvas">
+      <svg style="position: absolute; inset: 0" width="1280" height="720">
+        <!-- Isometric floor grid -->
+        <g opacity=".32" stroke="#45505c" stroke-width="1">
+          <path d="M470 590L1170 340M530 660L1230 410M590 730L1290 480" />
+          <path d="M560 300L1160 530M660 250L1260 480" />
+        </g>
+
+        <!-- Bottom case isolated on its own (lid hidden): rear hinge knuckles -->
+        <polygon
+          points="728,176 756,168 762,210 734,218"
+          fill="#858e96"
+          stroke="#1e2328"
+          stroke-width="1.2"
+        />
+        <polygon
+          points="892,130 920,122 926,184 898,192"
+          fill="#858e96"
+          stroke="#1e2328"
+          stroke-width="1.2"
+        />
+
+        <!-- Bottom shell upper rim & open interior cavity -->
+        <path
+          d="M594,254 L876,174 Q896,170 914,176 L1042,226 Q1054,232 1040,238 L758,318 Q738,324 720,316 L592,266 Q580,260 594,254 Z"
+          fill="#9fa7af"
+          stroke="#1e2328"
+          stroke-width="1.5"
+        />
+        <!-- Cavity inner vertical walls -->
+        <polygon
+          points="614,260 884,184 884,258 614,334"
+          fill="#4a5058"
+          stroke="#1e2328"
+          stroke-width="1.2"
+        />
+        <polygon
+          points="884,184 1020,232 1020,294 884,258"
+          fill="#3d434a"
+          stroke="#1e2328"
+          stroke-width="1.2"
+        />
+        <!-- Sloped inner cavity angle break wall (bottomInnerInset) -->
+        <polygon
+          points="614,334 884,258 892,282 634,354"
+          fill="#5c646d"
+          stroke="#2ec4c6"
+          stroke-width="1.1"
+        />
+        <polygon
+          points="884,258 1020,294 996,312 892,282"
+          fill="#505860"
+          stroke="#2ec4c6"
+          stroke-width="1.1"
+        />
+        <!-- Inner cavity flat floor -->
+        <polygon
+          points="634,354 892,282 996,312 742,384"
+          fill="#68707a"
+          stroke="#1e2328"
+          stroke-width="1.2"
+        />
+
+        <!-- Bottom seam lip band (6 mm H x 2 mm deep, 45 deg taper) around upper rim -->
+        <polygon
+          points="584,264 736,322 736,348 584,290"
+          fill="#9aa2aa"
+          stroke="#2ec4c6"
+          stroke-width="1.5"
+        />
+        <polygon
+          points="736,322 1052,232 1052,258 736,348"
+          fill="#858d95"
+          stroke="#2ec4c6"
+          stroke-width="1.5"
+        />
+        <!-- 45 deg seam lip underside taper -->
+        <polygon
+          points="584,290 736,348 736,360 594,306"
+          fill="#707880"
+          stroke="#2ec4c6"
+          stroke-width="1.2"
+        />
+        <polygon
+          points="736,348 1052,258 1042,274 736,360"
+          fill="#626971"
+          stroke="#2ec4c6"
+          stroke-width="1.2"
+        />
+
+        <!-- Bottom vertical side walls (between seam lip and bottom angle break) -->
+        <polygon
+          points="594,306 736,360 736,442 594,388"
+          fill="#7a828a"
+          stroke="#1e2328"
+          stroke-width="1.4"
+        />
+        <polygon
+          points="736,360 1042,274 1042,356 736,442"
+          fill="#687078"
+          stroke="#1e2328"
+          stroke-width="1.4"
+        />
+
+        <!-- Faceted bottom angle break (12 mm H x 8 mm inset sloping inward to Z = 0) -->
+        <polygon
+          points="594,388 736,442 758,478 624,426"
+          fill="#586068"
+          stroke="#2ec4c6"
+          stroke-width="1.6"
+        />
+        <polygon
+          points="736,442 764,444 776,478 758,478"
+          fill="#656d76"
+          stroke="#2ec4c6"
+          stroke-width="1.6"
+        />
+        <polygon
+          points="764,444 1042,356 1012,396 776,478"
+          fill="#4b525a"
+          stroke="#2ec4c6"
+          stroke-width="1.6"
+        />
+
+        <!-- Bottom reinforced corner bumpers (bounded cleanly above bottom angle break) -->
+        <polygon
+          points="720,356 756,356 756,442 720,436"
+          fill="#8d96a0"
+          stroke="#1e2328"
+          stroke-width="1.2"
+        />
+        <polygon
+          points="588,304 608,312 608,394 588,384"
+          fill="#8d96a0"
+          stroke="#1e2328"
+          stroke-width="1.2"
+        />
+
+        <!-- Front catch gusset ribs & catch pin holes following bottom angle break to Z = 0 -->
+        <polygon
+          points="626,348 638,353 638,432 626,427"
+          fill="#aeb6be"
+          stroke="#1e2328"
+          stroke-width="1.2"
+        />
+        <polygon
+          points="664,363 676,368 676,447 664,442"
+          fill="#aeb6be"
+          stroke="#1e2328"
+          stroke-width="1.2"
+        />
+        <circle cx="632" cy="396" r="4" fill="#d8dde2" stroke="#1e2328" />
+        <polygon
+          points="832,332 844,328 844,414 832,418"
+          fill="#aeb6be"
+          stroke="#1e2328"
+          stroke-width="1.2"
+        />
+        <polygon
+          points="870,320 882,316 882,402 870,406"
+          fill="#aeb6be"
+          stroke="#1e2328"
+          stroke-width="1.2"
+        />
+        <circle cx="838" cy="378" r="4" fill="#d8dde2" stroke="#1e2328" />
+
+        <!-- Callout leaders -->
+        <line
+          x1="936"
+          y1="274"
+          x2="1030"
+          y2="160"
+          stroke="#2ec4c6"
+          stroke-width="1.2"
+          stroke-dasharray="3 3"
+        />
+        <line
+          x1="782"
+          y1="322"
+          x2="852"
+          y2="112"
+          stroke="#2ec4c6"
+          stroke-width="1.2"
+          stroke-dasharray="3 3"
+        />
+        <line
+          x1="900"
+          y1="436"
+          x2="964"
+          y2="520"
+          stroke="#2ec4c6"
+          stroke-width="1.2"
+          stroke-dasharray="3 3"
+        />
+        <line
+          x1="670"
+          y1="434"
+          x2="584"
+          y2="520"
+          stroke="#2ec4c6"
+          stroke-width="1.2"
+          stroke-dasharray="3 3"
+        />
+      </svg>
+
+      <div class="pill">
+        Rugged Box Bottom Case (isolated) · <b>Seam lip (6×2) &amp; Bottom angle break (12×8)</b>
+      </div>
+      <div class="callout" style="left: 740px; top: 82px">
+        Sloped inner cavity floor (wall &gt;= t)
+      </div>
+      <div class="callout" style="left: 930px; top: 134px">
+        Bottom seam lip (6 mm H × 2 mm deep)
+      </div>
+      <div class="callout" style="left: 882px; top: 522px">
+        Faceted bottom angle break (12 mm H × 8 mm inset to Z = 0)
+      </div>
+      <div class="callout" style="left: 486px; top: 522px">
+        Catch gussets follow break to Z = 0
+      </div>
+
+      <div class="rail l">
+        <div class="mdd">Part</div>
+        <div class="btn">Extrude</div>
+        <div class="btn">Fillet</div>
+        <div class="btn on">More</div>
+      </div>
+      <div class="rail r">
+        <div class="btn on">Select</div>
+        <div class="btn">Move</div>
+        <div class="btn">Measure</div>
+      </div>
+
+      <div class="dialog">
+        <div class="dhead">
+          <h3>Rugged Storage Box</h3>
+          <span style="font-size: 11px; color: var(--tq)">← Library</span>
+        </div>
+        <div class="grid">
+          <div class="sec">Box</div>
+          <div class="fld"><span>Inner W · L</span><b>200 · 150</b></div>
+          <div class="fld"><span>Bottom · Top H</span><b>60 · 40</b></div>
+          <div class="sec">Corners</div>
+          <div class="fld"><span>Corner style</span><b>Rounded</b></div>
+          <div class="fld"><span>Corner r · Edge</span><b>8 · 2</b></div>
+          <div class="sec">Lip &amp; Lid</div>
+          <div class="fld hl">
+            <span>Seam lip</span><span class="chk"></span>
+          </div>
+          <div class="fld hl"><span>Lip height · depth</span><b>6 · 2</b></div>
+          <div class="fld">
+            <span>Lid angle break</span><span class="chk"></span>
+          </div>
+          <div class="fld"><span>Lid break H · inset</span><b>12 · 8</b></div>
+          <div class="fld hl">
+            <span>Bottom angle break</span><span class="chk"></span>
+          </div>
+          <div class="fld hl"><span>Bottom break H</span><b>12</b></div>
+          <div class="fld hl"><span>Bottom break inset</span><b>8</b></div>
+          <div class="fld">
+            <span>Reinforced corners</span><span class="chk"></span>
+          </div>
+          <div class="sec">Hardware</div>
+          <div class="fld"><span>Latches</span><b>2 latches</b></div>
+          <div class="fld">
+            <span>Latch &amp; hinge gussets</span><span class="chk"></span>
+          </div>
+        </div>
+        <div class="sum">
+          Bottom shell isolated · Seam lip 6×2 mm · Bottom break 12×8 mm ·
+          Lid break 12×8 mm · 16 bodies total
+        </div>
+        <div class="dbtns">
+          <div class="no">Save definition</div>
+          <div class="ok">Generate</div>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <div class="tab sel">Part 1</div>
+        <div style="flex: 1"></div>
+        <div>Files · Rugged box</div>
+      </div>
+    </div>
+  </body>
+</html>

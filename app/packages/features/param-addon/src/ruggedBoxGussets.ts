@@ -42,20 +42,21 @@ function latchRibContours(
 ): readonly ParametricContourBuildSpec[] {
   const { c } = x;
   const k = c.k;
-  const ce = c.edgeChamfer >= 0.25 ? c.edgeChamfer : 0;
+  const botH = c.bottomSlopeH >= 0.25 ? c.bottomSlopeH : 0;
+  const botD = botH > 0 ? c.bottomSlopeD : 0;
   const ov = r3(Math.min(c.t * 0.5, 1.4));
   const earD = c.lipOff + 8 * k;
   const ribD = Math.min(Math.max(c.gussetDepth, c.lipOff + 1.5), earD - 1.2);
   if (which === 'bottom') {
     const earTopZ = Math.min(c.hb - 0.5, x.pB + 7 * k);
-    const earBotZ = Math.max(ce + 1, x.pB - 5.5 * k);
-    const taperZ = Math.max(ce, earBotZ - Math.max(0.5, earD - ribD));
+    const earBotZ = Math.max(botH + 1, x.pB - 5.5 * k);
+    const taperZ = Math.max(botH, earBotZ - Math.max(0.5, earD - ribD));
     const base: [number, number][] =
-      ce > 0
+      botH > 0
         ? [
-            [ce - ribD, 0],
-            [ce + 0.5, 0],
-            [ov, ce],
+            [botD - ribD, 0],
+            [botD + 0.5, 0],
+            [ov, botH],
           ]
         : [
             [-ribD, 0],
@@ -68,7 +69,7 @@ function latchRibContours(
         [-earD, earTopZ],
         [-earD, earBotZ],
         [-ribD, taperZ],
-        [-ribD, ce],
+        [-ribD, botH],
       ]),
     ];
   }
@@ -150,19 +151,20 @@ export function addLatchGussets(x: GussetCtx, which: 'bottom' | 'lid'): void {
 export function addHingeGussets(x: GussetCtx, which: 'bottom' | 'lid'): void {
   const { b, c } = x;
   const k = c.k;
-  const ce = c.edgeChamfer >= 0.25 ? c.edgeChamfer : 0;
+  const botH = c.bottomSlopeH >= 0.25 ? c.bottomSlopeH : 0;
+  const botD = botH > 0 ? c.bottomSlopeD : 0;
   const ov = r3(Math.min(c.t * 0.5, 1.4));
   const earD = c.lipOff + 9 * k;
   const ribD = Math.min(Math.max(c.gussetDepth, c.lipOff + 1.5), earD - 1.2);
   if (which === 'bottom') {
-    const flareZ = Math.max(ce + 1, c.hb - 9 * k);
-    const taperZ = Math.max(ce, flareZ - Math.max(0.5, earD - ribD));
+    const flareZ = Math.max(botH + 1, c.hb - 9 * k);
+    const taperZ = Math.max(botH, flareZ - Math.max(0.5, earD - ribD));
     const base: [number, number][] =
-      ce > 0
+      botH > 0
         ? [
-            [c.Ol - ce - 0.5, 0],
-            [c.Ol - ce + ribD, 0],
-            [c.Ol + ribD, ce],
+            [c.Ol - botD - 0.5, 0],
+            [c.Ol - botD + ribD, 0],
+            [c.Ol + ribD, botH],
           ]
         : [
             [c.Ol - ov, 0],
@@ -174,7 +176,7 @@ export function addHingeGussets(x: GussetCtx, which: 'bottom' | 'lid'): void {
       [c.Ol + earD, flareZ],
       [c.Ol + earD, c.hb],
       [c.Ol - ov, c.hb],
-      ...(ce > 0 ? ([[c.Ol - ov, ce]] as [number, number][]) : []),
+      ...(botH > 0 ? ([[c.Ol - ov, botH]] as [number, number][]) : []),
     ]);
     const xs = c.hingeCenters.flatMap((xc) => {
       const start = r3(xc - c.hingeLen / 2);

@@ -279,7 +279,7 @@
           stroke="#2ec4c6"
           stroke-width="1.4"
         />
-        <!-- Bottom seam lip band + bottom vertical wall + bottom chamfer -->
+        <!-- Bottom seam lip band + bottom vertical wall + faceted bottom angle break (12x8) -->
         <polygon
           points="604,286 742,332 1012,260 1012,278 742,350 604,304"
           fill="#8d959d"
@@ -287,15 +287,34 @@
           stroke-width="1.4"
         />
         <polygon
-          points="612,306 742,352 742,434 622,390 612,374"
+          points="612,306 742,352 742,406 612,360"
           fill="#747c84"
           stroke="#1e2328"
           stroke-width="1.4"
         />
         <polygon
-          points="742,352 1004,280 1004,362 992,376 742,448"
+          points="742,352 1004,280 1004,334 742,406"
           fill="#626971"
           stroke="#1e2328"
+          stroke-width="1.4"
+        />
+        <!-- Bottom angle break faceted slope -->
+        <polygon
+          points="612,360 742,406 748,438 632,394"
+          fill="#586068"
+          stroke="#2ec4c6"
+          stroke-width="1.4"
+        />
+        <polygon
+          points="742,406 766,408 770,440 748,438"
+          fill="#666e76"
+          stroke="#2ec4c6"
+          stroke-width="1.4"
+        />
+        <polygon
+          points="766,408 1004,334 982,374 770,440"
+          fill="#4b525a"
+          stroke="#2ec4c6"
           stroke-width="1.4"
         />
         <!-- Reinforced corner bumper + upright latch gussets following angle break & seam lip -->
@@ -359,20 +378,32 @@
           x1="972"
           y1="258"
           x2="1032"
-          y2="342"
+          y2="312"
+          stroke="#2ec4c6"
+          stroke-width="1.2"
+          stroke-dasharray="3 3"
+        />
+        <line
+          x1="888"
+          y1="400"
+          x2="958"
+          y2="466"
           stroke="#2ec4c6"
           stroke-width="1.2"
           stroke-dasharray="3 3"
         />
       </svg>
       <div class="pill">
-        Rugged Storage Box · <b>Seam lip (6×2) &amp; Lid angle break (12×8)</b>
+        Rugged Storage Box · <b>Seam lip (6×2), Lid &amp; Bottom angle breaks (12×8)</b>
       </div>
       <div class="callout" style="left: 880px; top: 88px">
         Lid angle break (12 mm H × 8 mm inset)
       </div>
-      <div class="callout" style="left: 958px; top: 344px">
+      <div class="callout" style="left: 906px; top: 314px">
         Top &amp; bottom seam lips (6 mm H × 2 mm deep)
+      </div>
+      <div class="callout" style="left: 892px; top: 468px">
+        Bottom angle break (12 mm H × 8 mm inset)
       </div>
       <div class="rail l">
         <div class="mdd">Part</div>
@@ -412,8 +443,11 @@
           <div class="fld hl">
             <span>Lid angle break</span><span class="chk"></span>
           </div>
-          <div class="fld hl"><span>Angle break height</span><b>12</b></div>
-          <div class="fld hl"><span>Angle break inset</span><b>8</b></div>
+          <div class="fld hl"><span>Lid break H · inset</span><b>12 · 8</b></div>
+          <div class="fld hl">
+            <span>Bottom angle break</span><span class="chk"></span>
+          </div>
+          <div class="fld hl"><span>Bot break H · inset</span><b>12 · 8</b></div>
           <div class="sec">Hardware</div>
           <div class="fld"><span>Latches</span><b>2 latches</b></div>
           <div class="fld">
@@ -421,8 +455,8 @@
           </div>
         </div>
         <div class="sum">
-          Box: 206 x 156 x 100 mm · Seam lip 6×2 mm · Lid angle break 12×8 mm ·
-          Latch &amp; hinge gussets 4×3.5 mm · 5 × M3x40
+          Box: 206 x 156 x 100 mm · Seam lip 6×2 mm · Lid &amp; bottom break 12×8 mm ·
+          Latch &amp; hinge gussets 4×3.5 mm · 6 × M3x40
         </div>
         <div class="dbtns">
           <div class="no">Save definition</div>

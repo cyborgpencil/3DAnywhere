@@ -184,14 +184,24 @@ describe('Rugged Storage Box with Hardware definition', () => {
     expect(zeroR.some((s) => (s.roundedRects?.length ?? 0) > 0)).toBe(false);
   });
 
-  it('builds top/bottom edge chamfers, seam lips, and lid angle break as ruled lofts when enabled', () => {
-    const withBevel = plan({ edgeChamfer: 2.5, lip: false, lidAngleBreak: false });
+  it('builds top/bottom edge chamfers, seam lips, and lid/bottom angle breaks as ruled lofts when enabled', () => {
+    const withBevel = plan({
+      edgeChamfer: 2.5,
+      lip: false,
+      lidAngleBreak: false,
+      bottomAngleBreak: false,
+    });
     const bevelLofts = (withBevel.input?.features ?? []).filter((f) => f.kind === 'loft');
     expect(bevelLofts).toHaveLength(2);
     expect(bevelLofts[0]).toMatchObject({ name: 'Bottom Edge Chamfer', op: 'new', ruled: true });
     expect(bevelLofts[1]).toMatchObject({ name: 'Top Edge Chamfer', op: 'add', ruled: true });
 
-    const flat = plan({ edgeChamfer: 0, lip: false, lidAngleBreak: false });
+    const flat = plan({
+      edgeChamfer: 0,
+      lip: false,
+      lidAngleBreak: false,
+      bottomAngleBreak: false,
+    });
     expect((flat.input?.features ?? []).filter((f) => f.kind === 'loft')).toHaveLength(0);
 
     const full = plan({
@@ -201,6 +211,9 @@ describe('Rugged Storage Box with Hardware definition', () => {
       lidAngleBreak: true,
       lidBreakHeight: 14,
       lidBreakInset: 9,
+      bottomAngleBreak: true,
+      bottomBreakHeight: 13,
+      bottomBreakInset: 7.5,
     });
     expect(full.valid).toBe(true);
     const fullFeats = full.input?.features ?? [];
@@ -214,8 +227,34 @@ describe('Rugged Storage Box with Hardware definition', () => {
         (f) => f.name === 'Top Cavity Angle Break' && f.kind === 'loft' && f.op === 'cut',
       ),
     ).toBe(true);
+    expect(fullFeats.some((f) => f.name === 'Bottom Angle Break' && f.kind === 'loft')).toBe(true);
+    expect(
+      fullFeats.some(
+        (f) => f.name === 'Bottom Cavity Angle Break' && f.kind === 'loft' && f.op === 'cut',
+      ),
+    ).toBe(true);
     expect(full.summaryLines.join(' ')).toContain('seam lip 7x2.5 mm');
     expect(full.summaryLines.join(' ')).toContain('lid break 14x9 mm');
+    expect(full.summaryLines.join(' ')).toContain('bottom break 13x7.5 mm');
+
+    // Bottom catch & hinge gusset contours stay simple closed polygons touching Z = 0 at the bottom break inset
+    const botCatchSketch = full.input?.sketches.find((s) => s.name === 'Catch Gusset 1 Sketch');
+    const botCatchContour = botCatchSketch?.contours?.[0];
+    const botHingeSketch = full.input?.sketches.find(
+      (s) => s.name === 'Hinge Gusset Bottom 1 Sketch',
+    );
+    const botHingeContour = botHingeSketch?.contours?.[0];
+    if (!botCatchContour || !botHingeContour) throw new Error('Expected bottom gusset contours');
+    expect(isSimpleClosedContour(botCatchContour)).toBe(true);
+    expect(isSimpleClosedContour(botHingeContour)).toBe(true);
+    const catchFloorXs = contourPoints(botCatchContour)
+      .filter((p) => p.y === 0)
+      .map((p) => p.x);
+    expect(Math.max(...catchFloorXs)).toBeCloseTo(8, 2);
+
+    // Bottom reinforced corners start above bottomBreakHeight (13 mm)
+    const botReinforced = fullFeats.find((f) => f.name === 'Bottom Reinforced Corners');
+    expect(botReinforced?.distanceMm).toBe(60 - 13);
 
     // Latch arms and hinge lugs shift outward past lipDepth
     const lipArm = full.input?.sketches.find((s) => s.name === 'Latch Arm 1 Sketch');
@@ -345,6 +384,34 @@ describe('Rugged Storage Box with Hardware definition', () => {
     });
     expect(badBreakInset.valid).toBe(false);
     expect(badBreakInset.errors.join(' ')).toContain('Angle break inset');
+
+    const badBotBreakH = plan({
+      bottomAngleBreak: true,
+      bottomBreakHeight: 45,
+      hb: 80,
+    });
+    expect(badBotBreakH.valid).toBe(false);
+    expect(badBotBreakH.errors.join(' ')).toContain('Bottom angle break height');
+
+    const botBreakHitsLatch = plan({
+      bottomAngleBreak: true,
+      bottomBreakHeight: 38,
+      hb: 55,
+      latches: '2',
+      latchStyle: 'draw',
+    });
+    expect(botBreakHitsLatch.valid).toBe(false);
+    expect(botBreakHitsLatch.errors.join(' ')).toContain('Bottom angle break height overlaps');
+
+    const badBotInset = plan({
+      bottomAngleBreak: true,
+      bottomBreakInset: 28,
+      iw: 50,
+      il: 50,
+      latches: '0',
+    });
+    expect(badBotInset.valid).toBe(false);
+    expect(badBotInset.errors.join(' ')).toContain('Bottom angle break inset');
 
     const cornerHitsLatch = plan({
       cornerStyle: 'chamfered',

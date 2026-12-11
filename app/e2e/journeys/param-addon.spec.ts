@@ -131,6 +131,7 @@ test.describe('Parametric Objects Addon journey', () => {
     await expect(page.getByTestId('param-addon-panel')).toContainText('Latch & hinge gussets');
     await expect(page.getByTestId('param-addon-panel')).toContainText('Seam lip');
     await expect(page.getByTestId('param-addon-panel')).toContainText('Lid angle break');
+    await expect(page.getByTestId('param-addon-panel')).toContainText('Bottom angle break');
     await expect(page.getByTestId('param-addon-panel')).toContainText('Third center hinge');
     await expect(page.getByTestId('param-addon-panel')).toContainText('Hex nuts');
     await expect(page.getByTestId('param-addon-panel')).toContainText('Threaded inserts');

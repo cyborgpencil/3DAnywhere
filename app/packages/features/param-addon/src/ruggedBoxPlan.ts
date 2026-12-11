@@ -16,12 +16,12 @@ import { buildLatchArms } from './ruggedBoxLatches';
 import {
   handleMountLayout,
   readRuggedDims,
-  validateRugged,
   r3,
   screwDims,
   type RuggedBoxDims,
   type ScrewDims,
 } from './ruggedBoxDims';
+import { validateRugged } from './ruggedBoxValidate';
 
 export { readRuggedDims, screwDims } from './ruggedBoxDims';
 
@@ -78,24 +78,64 @@ function holeCut(x: Ctx, body: string, name: string, circles: { x: number; y: nu
   });
 }
 
-function bottomShell(x: Ctx): void {
+function bottomCavity(x: Ctx): void {
   const { b, c } = x;
-  if (c.edgeChamfer >= 0.25) {
-    const zCe = b.plane('XY', c.edgeChamfer, 'Rugged bottom chamfer top');
+  const slopeH = c.bottomSlopeH;
+  const upperCavH = c.bottomAngleBreak && slopeH > c.t ? c.hb - slopeH : c.hb - c.t;
+  b.step({
+    body: 'bottom',
+    name: 'Bottom Cavity',
+    op: 'cut',
+    base: 'XY',
+    planeId: x.zHb(),
+    ...innerCavityProfile(c),
+    distance: upperCavH,
+    direction: NEG,
+  });
+  if (c.bottomAngleBreak && slopeH > c.t) {
+    const zCavBot = r3(c.t);
+    const zCavTop = r3(Math.min(c.hb - 0.5, slopeH + 0.5));
     b.loftStep({
       body: 'bottom',
-      name: 'Bottom Edge Chamfer',
+      name: 'Bottom Cavity Angle Break',
+      op: 'cut',
+      ruled: true,
+      profileA: {
+        name: 'Bottom Cavity Break Base',
+        base: 'XY',
+        planeId: b.plane('XY', zCavBot, 'Rugged bottom cavity floor'),
+        ...innerCavityProfileAt(c, c.bottomInnerInset),
+      },
+      profileB: {
+        name: 'Bottom Cavity Break Top',
+        base: 'XY',
+        planeId: b.plane('XY', zCavTop, 'Rugged bottom cavity break top'),
+        ...innerCavityProfile(c),
+      },
+    });
+  }
+}
+
+function bottomShell(x: Ctx): void {
+  const { b, c } = x;
+  const slopeH = c.bottomSlopeH;
+  const slopeD = c.bottomSlopeD;
+  if (slopeH >= 0.25) {
+    const zSlopeTop = b.plane('XY', slopeH, 'Rugged bottom break top');
+    b.loftStep({
+      body: 'bottom',
+      name: c.bottomAngleBreak ? 'Bottom Angle Break' : 'Bottom Edge Chamfer',
       op: 'new',
       ruled: true,
       profileA: {
-        name: 'Bottom Chamfer Outer',
+        name: 'Bottom Slope Outer',
         base: 'XY',
-        ...outerShellProfile(c, c.edgeChamfer),
+        ...outerShellProfile(c, slopeD),
       },
       profileB: {
-        name: 'Bottom Chamfer Top',
+        name: 'Bottom Slope Top',
         base: 'XY',
-        planeId: zCe,
+        planeId: zSlopeTop,
         ...outerShellProfile(c, 0),
       },
     });
@@ -104,9 +144,9 @@ function bottomShell(x: Ctx): void {
       name: 'Bottom Shell',
       op: 'add',
       base: 'XY',
-      planeId: zCe,
+      planeId: zSlopeTop,
       ...outerShellProfile(c, 0),
-      distance: c.hb - c.edgeChamfer,
+      distance: c.hb - slopeH,
       direction: POS,
     });
   } else {
@@ -121,16 +161,7 @@ function bottomShell(x: Ctx): void {
     });
   }
   addBottomSeamLip(x);
-  b.step({
-    body: 'bottom',
-    name: 'Bottom Cavity',
-    op: 'cut',
-    base: 'XY',
-    planeId: x.zHb(),
-    ...innerCavityProfile(c),
-    distance: c.hb - c.t,
-    direction: NEG,
-  });
+  bottomCavity(x);
   addBottomReinforcedCorners(x);
 }
 
@@ -403,6 +434,9 @@ function summarizeCorners(c: RuggedBoxDims): string {
   if (c.lip) extras.push(`seam lip ${String(c.lipHeight)}x${String(c.lipDepth)} mm`);
   if (c.lidAngleBreak) {
     extras.push(`lid break ${String(c.lidBreakHeight)}x${String(c.lidBreakInset)} mm`);
+  }
+  if (c.bottomAngleBreak) {
+    extras.push(`bottom break ${String(c.bottomBreakHeight)}x${String(c.bottomBreakInset)} mm`);
   }
   if (c.reinforcedCorners) extras.push('reinforced corners');
   if (c.gussets) {
