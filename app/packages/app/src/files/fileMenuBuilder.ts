@@ -27,11 +27,14 @@ export type FileMenuDraft = {
   readonly onStorageDiagnostics?: (() => void) | undefined;
   readonly storageUsageTag?: string | undefined;
   readonly schemaWarning?: string | undefined;
+  readonly layFlatExport?: boolean | undefined;
+  readonly onToggleLayFlatExport?: (() => void) | undefined;
 };
 
 /** Builds Settings/Files menu file-command callbacks from session state. */
 export function buildFileMenu(draft: FileMenuDraft): FileActionsMenuProps {
   const { runtime, showToast, run } = draft;
+  const layFlat = draft.layFlatExport ?? true;
   return {
     appVersion: '0.0.0',
     recentProjects: draft.recent,
@@ -57,16 +60,18 @@ export function buildFileMenu(draft: FileMenuDraft): FileActionsMenuProps {
         await mod.exportProjectArchive(runtime, showToast, true);
       }, 'Share failed.');
     },
+    layFlatExport: layFlat,
+    onToggleLayFlatExport: draft.onToggleLayFlatExport,
     onExportStl: () => {
       run(async () => {
         const mod = await requireFileTransfer();
-        await mod.exportMeshFile(runtime, showToast, 'stl');
+        await mod.exportMeshFile(runtime, showToast, 'stl', { layFlat });
       }, 'STL export failed.');
     },
     onExport3mf: () => {
       run(async () => {
         const mod = await requireFileTransfer();
-        await mod.exportMeshFile(runtime, showToast, '3mf');
+        await mod.exportMeshFile(runtime, showToast, '3mf', { layFlat });
       }, '3MF export failed.');
     },
     onExportStep: () => {

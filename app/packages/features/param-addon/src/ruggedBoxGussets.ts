@@ -7,7 +7,6 @@ export type GussetCtx = {
   readonly c: RuggedBoxDims;
   readonly pT: number;
   readonly pB: number;
-  readonly hy: number;
 };
 
 const POS = 'positive' as const;
@@ -176,15 +175,13 @@ export function addHingeGussets(x: GussetCtx, which: 'bottom' | 'lid'): void {
       [c.Ol - ov, c.hb],
       ...(ce > 0 ? ([[c.Ol - ov, ce]] as [number, number][]) : []),
     ]);
-    addRibExtrusions(
-      b,
-      'bottom',
-      'Hinge Gusset Bottom',
-      'Rugged bottom hinge gusset',
-      [c.x0, c.x0 + c.hingeLen - c.earW],
-      c.earW,
-      [contour],
-    );
+    const xs = c.hingeCenters.flatMap((xc) => {
+      const start = r3(xc - c.hingeLen / 2);
+      return [start, r3(start + c.hingeLen - c.earW)];
+    });
+    addRibExtrusions(b, 'bottom', 'Hinge Gusset Bottom', 'Rugged bottom hinge gusset', xs, c.earW, [
+      contour,
+    ]);
     return;
   }
   const zTop = c.hb + c.ht;
@@ -213,43 +210,10 @@ export function addHingeGussets(x: GussetCtx, which: 'bottom' | 'lid'): void {
     ...topCap,
   ]);
   const twoOnCenter = 2 * c.earW <= c.sw - 0.5;
-  const xs = twoOnCenter ? [c.x0 + c.sw, c.x0 + 2 * c.sw - c.earW] : [c.x0 + c.sw];
+  const xs = c.hingeCenters.flatMap((xc) => {
+    const start = r3(xc - c.hingeLen / 2);
+    return twoOnCenter ? [r3(start + c.sw), r3(start + 2 * c.sw - c.earW)] : [r3(start + c.sw)];
+  });
   const w = twoOnCenter ? c.earW : c.sw;
   addRibExtrusions(b, 'lid', 'Hinge Gusset Top', 'Rugged top hinge gusset', xs, w, [contour]);
-}
-
-/** Sloped gusset braces flanking each lid handle post when both handle and gussets are enabled. */
-export function addHandlePostGussets(x: GussetCtx): void {
-  const { b, c } = x;
-  if (!c.handle || !c.gussets) return;
-  const k = c.k;
-  const post = 5 * k;
-  const reach = Math.min(c.gussetDepth, x.hy - post - c.topSlopeD - 1);
-  if (reach < 1) return;
-  const zTop = c.hb + c.ht;
-  const ovTop = r3(Math.min(c.t * 0.4, 1));
-  const gh = 6 * k;
-  const front = polyContour([
-    [x.hy - post - reach, zTop],
-    [x.hy - post - reach, zTop - ovTop],
-    [x.hy - post + 1, zTop - ovTop],
-    [x.hy - post + 1, zTop + gh],
-    [x.hy - post, zTop + gh],
-  ]);
-  const back = polyContour([
-    [x.hy + post - 1, zTop + gh],
-    [x.hy + post - 1, zTop - ovTop],
-    [x.hy + post + reach, zTop - ovTop],
-    [x.hy + post + reach, zTop],
-    [x.hy + post, zTop + gh],
-  ]);
-  addRibExtrusions(
-    b,
-    'lid',
-    'Handle Post Gusset',
-    'Rugged handle post gusset',
-    [c.hx0, c.hx0 + c.handleLen - post],
-    post,
-    [front, back],
-  );
 }

@@ -22,13 +22,15 @@ const newBodies = (features: readonly ParametricFeatureBuildSpec[]) =>
   features.filter((f) => f.op === 'new');
 
 describe('Rugged Storage Box with Hardware definition', () => {
-  it('builds the 200 x 150 x 100 two-latch box with five M3x40 screws as their own bodies', () => {
+  it('builds the 200 x 150 x 100 two-latch box with 2 aligned hinges, 6 M3x40 screws, and 6 hex nuts', () => {
     const res = plan({});
     expect(res.valid).toBe(true);
     const features = res.input?.features ?? [];
-    expect(newBodies(features)).toHaveLength(9);
-    expect(res.summaryLines.join(' ')).toContain('5 x M3x40');
-    expect(res.summaryLines.join(' ')).toContain('9 bodies');
+    expect(newBodies(features)).toHaveLength(16);
+    expect(res.summaryLines.join(' ')).toContain('2 hinges');
+    expect(res.summaryLines.join(' ')).toContain('6 x M3x40');
+    expect(res.summaryLines.join(' ')).toContain('6 hex nuts');
+    expect(res.summaryLines.join(' ')).toContain('16 bodies');
     expect(res.input?.values).toMatchObject({
       iw: 200,
       il: 150,
@@ -37,36 +39,43 @@ describe('Rugged Storage Box with Hardware definition', () => {
       edgeChamfer: 2,
       reinforcedCorners: true,
       gussets: true,
+      centerHinge: false,
       latches: '2',
       handle: false,
+      nuts: true,
+      threadedInserts: false,
     });
   });
 
-  it('adds the M3x55 handle screw and grip when the handle is on', () => {
-    const res = plan({
+  it('replaces two bottom latch screws with 2 x M3x55 front handle screws plus optional center hinge and inserts', () => {
+    const withHandle = plan({
       handle: true,
-      iw: 120,
-      il: 90,
-      hb: 40,
-      ht: 25,
-      lidBreakHeight: 8,
-      latches: '1',
-      r: 6,
+      centerHinge: true,
+      nuts: true,
+      threadedInserts: true,
     });
-    expect(res.valid).toBe(true);
-    expect(res.summaryLines.join(' ')).toContain('1 x M3x55');
-    expect(res.summaryLines.join(' ')).toContain('3 x M3x40');
-    expect(newBodies(res.input?.features ?? [])).toHaveLength(8);
+    expect(withHandle.valid).toBe(true);
+    const sum = withHandle.summaryLines.join(' ');
+    expect(sum).toContain('3 hinges');
+    expect(sum).toContain('5 x M3x40, 2 x M3x55 = 7 screws');
+    expect(sum).toContain('7 hex nuts');
+    expect(sum).toContain('7 threaded inserts');
+    // 2 shells + 2 latch arms + 1 front handle + 7 screws + 7 nuts + 7 inserts = 26
+    expect(newBodies(withHandle.input?.features ?? [])).toHaveLength(26);
+    const handleNames = (withHandle.input?.features ?? []).map((f) => f.name);
+    expect(handleNames).toContain('Handle Left Screw Head');
+    expect(handleNames).toContain('Handle Right Screw Head');
+    expect(handleNames).toContain('Hinge 3 Lug Bottom');
   });
 
-  it('has no latch parts and one screw when latches are None', () => {
-    const res = plan({ latches: '0', iw: 90, il: 70 });
+  it('has no latch parts and one hinge screw when latches are None', () => {
+    const res = plan({ latches: '0', nuts: false, iw: 90, il: 70 });
     expect(res.valid).toBe(true);
     expect(newBodies(res.input?.features ?? [])).toHaveLength(3);
   });
 
   it('targets the live body feature id for every join, loft-join and cut with explicit directions', () => {
-    const features = plan({}).input?.features ?? [];
+    const features = plan({ handle: true, threadedInserts: true }).input?.features ?? [];
     const liveBodies = new Set<string>();
     for (const f of features) {
       if (f.op === 'new') {
@@ -81,18 +90,27 @@ describe('Rugged Storage Box with Hardware definition', () => {
       }
       if (f.kind !== 'loft') expect(f.direction, f.name).toBeDefined();
     }
-    expect(liveBodies.size).toBe(9);
+    expect(liveBodies.size).toBe(23);
   });
 
   it('makes the hardware follow the screw parameters', () => {
-    const short = plan({ screwLen: 30, iw: 100, il: 80, latches: '1' });
+    const short = plan({ screwLen: 30, iw: 100, il: 80, latches: '1', nuts: false });
     expect(short.valid).toBe(true);
     const shafts = (short.input?.features ?? []).filter((f) => f.name.endsWith('Shaft'));
     expect(shafts).toHaveLength(3);
     for (const s of shafts) expect(s.distanceMm).toBe(33);
     const dims = readRuggedDims({ screwLen: 30, screwD: 4 });
-    expect(dims.hingeLen).toBe(34);
-    expect(screwDims(4)).toMatchObject({ headD: 7, headH: 4, socketAF: 3, holeD: 4.4 });
+    expect(dims.hingeLen).toBe(26);
+    expect(screwDims(4)).toMatchObject({
+      headD: 7,
+      headH: 4,
+      socketAF: 3,
+      holeD: 4.4,
+      nutAF: 7,
+      nutH: 3.2,
+      insertOD: 5.6,
+      insertLen: 5,
+    });
     const m4 = plan({ screwD: 4 });
     const heads = (m4.input?.sketches ?? []).filter((s) => s.name.endsWith('Head Sketch'));
     expect(heads.length).toBeGreaterThan(0);
@@ -106,6 +124,7 @@ describe('Rugged Storage Box with Hardware definition', () => {
     expect(wide.x0).toBeGreaterThan(narrow.x0);
     expect(wide.latchCenters[1]).toBeGreaterThan(narrow.latchCenters[1] ?? 0);
     expect(wide.latchCenters[0]).toBeCloseTo(206 * 0.25, 3);
+    expect(wide.hingeCenters).toEqual(wide.latchCenters);
   });
 
   it('supports rounded, chamfered, and square corner styles with matching inner cavities', () => {
@@ -194,17 +213,17 @@ describe('Rugged Storage Box with Hardware definition', () => {
     const hingeGussets = feats.filter((f) => f.name.startsWith('Hinge Gusset '));
     expect(latchGussets).toHaveLength(8);
     for (const gf of latchGussets) expect(gf.distanceMm).toBe(4.5);
-    expect(hingeGussets.length).toBeGreaterThanOrEqual(3);
+    expect(hingeGussets.length).toBeGreaterThanOrEqual(6);
     expect(res.summaryLines.join(' ')).toContain('latch & hinge gussets 4.5x4 mm');
 
-    // Follow latch count, clip style, handle, and screw diameter
+    // Follow latch count, clip style, front handle mounts, and screw diameter on a wide 1-latch box
     const oneClip = plan({
       latches: '1',
       latchStyle: 'clip',
       handle: true,
       screwD: 4,
-      iw: 140,
-      il: 100,
+      iw: 220,
+      il: 120,
       hb: 40,
       ht: 32,
     });
@@ -212,7 +231,8 @@ describe('Rugged Storage Box with Hardware definition', () => {
     const clipFeats = oneClip.input?.features ?? [];
     expect(clipFeats.filter((f) => f.name.startsWith('Latch Gusset '))).toHaveLength(2);
     expect(clipFeats.filter((f) => f.name.startsWith('Catch Gusset '))).toHaveLength(2);
-    expect(clipFeats.filter((f) => f.name.startsWith('Handle Post Gusset '))).toHaveLength(2);
+    expect(clipFeats.some((f) => f.name === 'Handle Mount Ears')).toBe(true);
+    expect(oneClip.summaryLines.join(' ')).toContain('2 x M4x55');
 
     // Zero latches omits latch gussets while keeping rear hinge gussets
     const noLatch = plan({ latches: '0', iw: 90, il: 70 });
@@ -294,7 +314,7 @@ describe('Rugged Storage Box with Hardware definition', () => {
       latches: '2',
     });
     expect(cornerHitsLatch.valid).toBe(false);
-    expect(cornerHitsLatch.errors.join(' ')).toContain('overlaps');
+    expect(cornerHitsLatch.errors.join(' ')).toMatch(/overlap/i);
   });
 
   it('keeps all presets valid and deterministic for fixed ids', () => {

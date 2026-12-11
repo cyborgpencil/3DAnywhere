@@ -9,22 +9,40 @@ export type ScrewDims = {
   readonly socketAF: number;
   readonly socketDepth: number;
   readonly holeD: number;
+  readonly nutAF: number;
+  readonly nutH: number;
+  readonly insertOD: number;
+  readonly insertLen: number;
 };
 
-/** DIN 912 socket head cap screw proportions for a nominal diameter (mm). */
+/** DIN 912 screw, DIN 934 hex nut, and heat-set insert proportions for a nominal diameter (mm). */
 export function screwDims(d: number): ScrewDims {
-  const table: readonly (readonly [number, number, number])[] = [
-    [2, 3.8, 1.5],
-    [2.5, 4.5, 2],
-    [3, 5.5, 2.5],
-    [4, 7, 3],
-    [5, 8.5, 4],
-    [6, 10, 5],
+  const table: readonly (readonly [number, number, number, number, number, number, number])[] = [
+    [2, 3.8, 1.5, 4.0, 1.6, 3.2, 3.0],
+    [2.5, 4.5, 2, 5.0, 2.0, 3.6, 3.5],
+    [3, 5.5, 2.5, 5.5, 2.4, 4.2, 4.0],
+    [4, 7, 3, 7.0, 3.2, 5.6, 5.0],
+    [5, 8.5, 4, 8.0, 4.7, 7.0, 6.0],
+    [6, 10, 5, 10.0, 5.2, 8.4, 8.0],
   ];
   const hit = table.find(([nd]) => Math.abs(nd - d) < 0.01);
   const headD = hit ? hit[1] : r1(1.75 * d + 0.25);
   const socketAF = hit ? hit[2] : r1(0.8 * d);
-  return { headD, headH: d, socketAF, socketDepth: r1(d * 0.5), holeD: r1(d + 0.4) };
+  const nutAF = hit ? hit[3] : r1(1.8 * d);
+  const nutH = hit ? hit[4] : r1(0.8 * d);
+  const insertOD = hit ? hit[5] : r1(1.5 * d);
+  const insertLen = hit ? hit[6] : r1(1.3 * d);
+  return {
+    headD,
+    headH: d,
+    socketAF,
+    socketDepth: r1(d * 0.5),
+    holeD: r1(d + 0.4),
+    nutAF,
+    nutH,
+    insertOD,
+    insertLen,
+  };
 }
 
 export type RuggedBoxDims = {
@@ -57,7 +75,10 @@ export type RuggedBoxDims = {
   readonly earW: number;
   readonly latches: number;
   readonly latchStyle: 'clip' | 'draw';
+  readonly centerHinge: boolean;
   readonly handle: boolean;
+  readonly nuts: boolean;
+  readonly threadedInserts: boolean;
   readonly d: number;
   /** Scale of every hardware-related feature against an M3 screw. */
   readonly k: number;
@@ -65,9 +86,11 @@ export type RuggedBoxDims = {
   readonly handleScrewLen: number;
   readonly hingeLen: number;
   readonly x0: number;
+  readonly hingeCenters: readonly number[];
   readonly sw: number;
   readonly latchLen: number;
   readonly latchCenters: readonly number[];
+  readonly handleArmW: number;
   readonly handleLen: number;
   readonly hx0: number;
 };
@@ -130,9 +153,17 @@ export function readRuggedDims(v: Values): RuggedBoxDims {
   const screwLen = numberOf(v, 'screwLen', 40);
   const handleScrewLen = numberOf(v, 'handleScrewLen', 55);
   const latches = Math.min(2, Math.max(0, Math.round(Number(v.latches ?? 2))));
-  const hingeLen = r3(screwLen + d);
+  const sd = screwDims(d);
+  const hingeLen = r3(Math.max(12, screwLen - sd.nutH - 0.2 * d));
   const handleLen = r3(handleScrewLen + d);
   const centers = latches === 0 ? [] : latches === 1 ? [Ow / 2] : [Ow * 0.25, Ow * 0.75];
+  const centerHinge = latches === 2 && v.centerHinge === true;
+  const hingeCenters =
+    latches === 2
+      ? centerHinge
+        ? [Ow * 0.25, Ow * 0.5, Ow * 0.75]
+        : [Ow * 0.25, Ow * 0.75]
+      : [Ow / 2];
   const cornerStyle = readCornerStyle(v);
   const r = numberOf(v, 'r', 8);
   const cornerChamfer = numberOf(v, 'cornerChamfer', 8);
@@ -146,6 +177,9 @@ export function readRuggedDims(v: Values): RuggedBoxDims {
   const gussetThick = numberOf(v, 'gussetThick', 4);
   const gussetDepth = numberOf(v, 'gussetDepth', 3.5);
   const k = d / 3;
+  const nuts = v.nuts === undefined ? true : v.nuts === true;
+  const threadedInserts = v.threadedInserts === true;
+  const handleArmW = r3(Math.max(4 * k, handleScrewLen - sd.nutH - 0.2 * d - hingeLen - 0.3 * k));
   return {
     Ow,
     Ol,
@@ -166,19 +200,121 @@ export function readRuggedDims(v: Values): RuggedBoxDims {
     earW: r3(gussets ? gussetThick : 4 * k),
     latches,
     latchStyle: v.latchStyle === 'clip' ? 'clip' : 'draw',
+    centerHinge,
     handle: v.handle === true,
+    nuts,
+    threadedInserts,
     d,
     k,
     screwLen,
     handleScrewLen,
     hingeLen,
-    x0: r3((Ow - hingeLen) / 2),
+    x0: r3((hingeCenters[0] ?? Ow / 2) - hingeLen / 2),
+    hingeCenters: hingeCenters.map(r3),
     sw: r3(hingeLen / 3),
     latchLen: hingeLen,
     latchCenters: centers.map(r3),
+    handleArmW,
     handleLen,
     hx0: r3((Ow - handleLen) / 2),
   };
+}
+
+export type HandleMountLayout = {
+  readonly separateMounts: boolean;
+  readonly mountLen: number;
+  readonly leftStart: number;
+  readonly rightEnd: number;
+  readonly xL0: number;
+  readonly xL1: number;
+  readonly xR0: number;
+  readonly xR1: number;
+};
+
+/** Computes aligned front handle arm and bottom mount coordinates for 0, 1, or 2 latches. */
+export function handleMountLayout(c: RuggedBoxDims, headH: number): HandleMountLayout {
+  const k = c.k;
+  if (c.latches === 2) {
+    const xa1 = (c.latchCenters[0] ?? 0) - c.latchLen / 2;
+    const xb1 = xa1 + c.latchLen;
+    const xa2 = (c.latchCenters[1] ?? 0) - c.latchLen / 2;
+    const xb2 = xa2 + c.latchLen;
+    const xL0 = r3(xb1 + 0.3 * k);
+    const xR1 = r3(xa2 - 0.3 * k);
+    return {
+      separateMounts: false,
+      mountLen: c.latchLen,
+      leftStart: r3(xa1),
+      rightEnd: r3(xb2),
+      xL0,
+      xL1: r3(xL0 + c.handleArmW),
+      xR0: r3(xR1 - c.handleArmW),
+      xR1,
+    };
+  }
+  const sd = screwDims(c.d);
+  const stackLen = r3(c.handleScrewLen - sd.nutH - 0.2 * c.d);
+  const mountLen = r3(Math.max(8 * k, stackLen - c.handleArmW - 0.3 * k));
+  const leftStart = r3(Math.max(c.bumperArm + 2, headH + 4));
+  const rightEnd = r3(c.Ow - leftStart);
+  const xL0 = r3(leftStart + mountLen + 0.3 * k);
+  const xR1 = r3(rightEnd - mountLen - 0.3 * k);
+  return {
+    separateMounts: true,
+    mountLen,
+    leftStart,
+    rightEnd,
+    xL0,
+    xL1: r3(xL0 + c.handleArmW),
+    xR0: r3(xR1 - c.handleArmW),
+    xR1,
+  };
+}
+
+function hingeErrors(c: RuggedBoxDims, headH: number): string[] {
+  const errors: string[] = [];
+  const first = (c.hingeCenters[0] ?? 0) - c.hingeLen / 2 - headH;
+  if (first < 3) {
+    errors.push(
+      `Hinge with ${String(c.screwLen)} mm screw does not fit the box width; shorten screw or widen box.`,
+    );
+  }
+  for (let i = 0; i + 1 < c.hingeCenters.length; i += 1) {
+    const gap = (c.hingeCenters[i + 1] ?? 0) - (c.hingeCenters[i] ?? 0) - c.hingeLen - headH;
+    if (gap < 2) {
+      errors.push(
+        'Hinges overlap along the rear wall; disable Third center hinge, shorten hinge screws, or widen the box.',
+      );
+      break;
+    }
+  }
+  return errors;
+}
+
+function handleErrors(c: RuggedBoxDims, sd: ScrewDims): string[] {
+  if (!c.handle) return [];
+  const errors: string[] = [];
+  if (c.handleScrewLen < c.screwLen + c.d + 5 * c.k) {
+    errors.push(
+      'Handle screw length must exceed hinge/latch screw length to span the handle side arms.',
+    );
+  }
+  const layout = handleMountLayout(c, sd.headH);
+  const nutPad = c.nuts ? 2 * sd.nutH : 0;
+  const innerSpan = layout.xR0 - layout.xL1 - nutPad;
+  if (innerSpan < 14 * c.k) {
+    errors.push('Front handle arms overlap; widen the box or adjust handle screw length.');
+  }
+  if (c.latches === 1) {
+    const latchL = (c.latchCenters[0] ?? 0) - c.latchLen / 2 - sd.headH - 2;
+    const latchR = (c.latchCenters[0] ?? 0) + c.latchLen / 2 + sd.headH + 2;
+    if (layout.xL1 > latchL || layout.xR0 < latchR) {
+      errors.push(
+        'Front handle mounts overlap the single center latch; use 2 latches or widen the box.',
+      );
+    }
+  }
+  return errors;
 }
 
 function latchErrors(c: RuggedBoxDims, headH: number): string[] {
@@ -200,6 +336,7 @@ function cornerErrors(c: RuggedBoxDims): string[] {
   const errors: string[] = [];
   const halfSpan = Math.min(c.Ow, c.Ol) / 2 - 1;
   const latchStart = c.latches > 0 ? (c.latchCenters[0] ?? 0) - c.latchLen / 2 : Infinity;
+  const hingeStart = (c.hingeCenters[0] ?? 0) - c.hingeLen / 2;
   if (c.r < 0 || c.cornerChamfer < 0 || c.edgeChamfer < 0) {
     errors.push('Corner and edge sizes cannot be negative.');
   }
@@ -210,7 +347,7 @@ function cornerErrors(c: RuggedBoxDims): string[] {
         : 'Corner radius is too large for the box.',
     );
   }
-  if (c.cornerSize > c.x0 - 2 || (c.latches > 0 && c.cornerSize > latchStart - 2)) {
+  if (c.cornerSize > hingeStart - 2 || (c.latches > 0 && c.cornerSize > latchStart - 2)) {
     errors.push('Corner size overlaps the hinge or latches; reduce corner size or widen the box.');
   }
   const maxEdgeChamfer = r1(2 * c.t - 1.2);
@@ -231,18 +368,9 @@ function cornerErrors(c: RuggedBoxDims): string[] {
     );
   }
   if (
-    c.handle &&
-    c.topSlopeD > 0 &&
-    (c.hx0 < c.topSlopeD + 1 || c.Ol / 2 - 5 * c.k < c.topSlopeD + 1)
-  ) {
-    errors.push(
-      'Top bevel or angle break overlaps the handle posts; lower inset or widen the box.',
-    );
-  }
-  if (
     c.reinforcedCorners &&
     (c.bumperArm > halfSpan ||
-      c.bumperArm > c.x0 - 2 ||
+      c.bumperArm > hingeStart - 2 ||
       (c.latches > 0 && c.bumperArm > latchStart - 1.5))
   ) {
     errors.push(
@@ -318,25 +446,16 @@ function gussetErrors(c: RuggedBoxDims): string[] {
 }
 
 /** Plain-language problems that stop the box from being generated (empty when it fits). */
-export function validateRugged(c: RuggedBoxDims, headH: number): string[] {
+export function validateRugged(c: RuggedBoxDims, sd: ScrewDims): string[] {
   const errors: string[] = [];
-  const need = (len: number): number => len + 2 * headH + 6;
   if (c.t < 1.6) errors.push('Wall must be at least 1.6 mm.');
   if (c.t >= c.hb || c.t >= c.ht) errors.push('Wall must be thinner than both shell heights.');
   errors.push(...cornerErrors(c));
   errors.push(...lipAndLidErrors(c));
   errors.push(...gussetErrors(c));
-  if (c.Ow < need(c.hingeLen)) {
-    errors.push(
-      `Box is too narrow for a ${String(c.screwLen)} mm hinge screw: outer width must be at least ${String(r1(need(c.hingeLen)))} mm.`,
-    );
-  }
-  errors.push(...latchErrors(c, headH));
-  if (c.handle && c.Ow < need(c.handleLen)) {
-    errors.push(
-      `Box is too narrow for a ${String(c.handleScrewLen)} mm handle screw: outer width must be at least ${String(r1(need(c.handleLen)))} mm.`,
-    );
-  }
+  errors.push(...hingeErrors(c, sd.headH));
+  errors.push(...latchErrors(c, sd.headH));
+  errors.push(...handleErrors(c, sd));
   if (c.hb < 12 || c.ht < 12) errors.push('Both shells must be at least 12 mm tall.');
   return errors;
 }

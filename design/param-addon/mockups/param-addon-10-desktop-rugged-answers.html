@@ -1,0 +1,300 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root {
+        --bg: #1b1e21;
+        --panel: #262a2e;
+        --panel2: #2f3439;
+        --line: #3a4046;
+        --txt: #d9dde1;
+        --dim: #8b939b;
+        --tq: #2ec4c6;
+        --or: #ff8a3d;
+        --brass: #d4a14a;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        width: 1280px;
+        height: 720px;
+        background: var(--bg);
+        font-family: Inter, Roboto, "Segoe UI", sans-serif;
+        color: var(--txt);
+        overflow: hidden;
+        position: relative;
+      }
+      .canvas {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(
+          ellipse at 44% 52%,
+          #252a30 0%,
+          #1b1e21 72%
+        );
+      }
+      .rail {
+        position: absolute;
+        top: 10px;
+        bottom: 52px;
+        width: 66px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 6px 0;
+        gap: 4px;
+      }
+      .rail.l {
+        left: 8px;
+      }
+      .rail.r {
+        right: 8px;
+      }
+      .btn {
+        width: 60px;
+        height: 42px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        color: var(--dim);
+      }
+      .btn.on {
+        background: #2ec4c622;
+        color: var(--tq);
+        outline: 1.5px solid var(--tq);
+      }
+      .mdd {
+        width: 58px;
+        height: 28px;
+        border-radius: 8px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        font-weight: 700;
+      }
+      .pill {
+        position: absolute;
+        top: 10px;
+        left: 44%;
+        transform: translateX(-50%);
+        font-size: 12px;
+        background: #262a2ef0;
+        border: 1px solid var(--line);
+        padding: 5px 14px;
+        border-radius: 12px;
+        white-space: nowrap;
+      }
+      .pill b {
+        color: var(--tq);
+      }
+      .menu {
+        position: absolute;
+        right: 84px;
+        top: 16px;
+        width: 266px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 10px 12px;
+        box-shadow: 0 12px 30px #000c;
+      }
+      .mhd {
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--tq);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        margin: 6px 0;
+      }
+      .mitem {
+        height: 30px;
+        border-radius: 8px;
+        padding: 0 10px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 12px;
+        color: var(--txt);
+        margin-bottom: 4px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+      }
+      .mitem.hl {
+        border-color: var(--tq);
+        background: #2ec4c61a;
+      }
+      .chk {
+        width: 15px;
+        height: 15px;
+        border-radius: 4px;
+        background: var(--tq);
+        border: 1.5px solid var(--tq);
+        display: inline-block;
+      }
+      .badge {
+        position: absolute;
+        left: 92px;
+        bottom: 64px;
+        background: #262a2ef2;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 10px 14px;
+        font-size: 12px;
+        line-height: 1.45;
+      }
+      .badge b {
+        color: var(--tq);
+      }
+      .badge i {
+        color: var(--or);
+        font-style: normal;
+        font-weight: 700;
+      }
+      .tabs {
+        position: absolute;
+        left: 8px;
+        right: 8px;
+        bottom: 6px;
+        height: 38px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        padding: 0 12px;
+        gap: 10px;
+        font-size: 12px;
+        color: var(--dim);
+      }
+      .tab.sel {
+        background: #2ec4c622;
+        color: var(--tq);
+        padding: 4px 10px;
+        border-radius: 8px;
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="canvas">
+      <svg width="1280" height="720" viewBox="0 0 1280 720">
+        <!-- Build plate grid hint -->
+        <polygon
+          points="140,460 540,300 920,440 520,600"
+          fill="#22272c"
+          stroke="#32383e"
+          stroke-width="1"
+        />
+        <!-- Left card: Upright bottom shell + 2 rear hinges aligned behind latches + U-handle & 2 M3x55 -->
+        <polygon
+          points="200,415 390,342 540,398 350,472"
+          fill="#6e767e"
+          stroke="#1e2328"
+          stroke-width="1.3"
+        />
+        <polygon
+          points="200,320 390,247 390,342 200,415"
+          fill="#7c848c"
+          stroke="#1e2328"
+          stroke-width="1.3"
+        />
+        <polygon
+          points="390,247 540,303 540,398 390,342"
+          fill="#626971"
+          stroke="#1e2328"
+          stroke-width="1.3"
+        />
+        <!-- Two rear hinges lined behind the two front latches -->
+        <rect x="242" y="294" width="38" height="12" rx="3" fill="#b8c0c8" stroke="#2ec4c6" />
+        <rect x="330" y="260" width="38" height="12" rx="3" fill="#b8c0c8" stroke="#2ec4c6" />
+        <!-- Front U-shaped handle + 2 x M3x55 screws + hex nuts + inserts -->
+        <polygon
+          points="422,368 486,343 522,356 498,366 474,357 444,369 468,378 444,387"
+          fill="#9aa2aa"
+          stroke="#2ec4c6"
+          stroke-width="1.4"
+        />
+        <!-- 2x M3x55 longer front handle screws -->
+        <line x1="416" y1="364" x2="452" y2="378" stroke="#d8dde2" stroke-width="4" />
+        <line x1="510" y1="327" x2="474" y2="341" stroke="#d8dde2" stroke-width="4" />
+        <circle cx="415" cy="364" r="5" fill="#e2e6ea" stroke="#ff8a3d" stroke-width="1.5" />
+        <circle cx="511" cy="327" r="5" fill="#e2e6ea" stroke="#ff8a3d" stroke-width="1.5" />
+        <!-- Modeled brass heat-set inserts + hex nuts -->
+        <rect x="452" y="374" width="8" height="7" fill="#d4a14a" stroke="#1e2328" />
+        <rect x="466" y="338" width="8" height="7" fill="#d4a14a" stroke="#1e2328" />
+        <polygon points="461,375 466,373 466,381 461,383" fill="#c0c7ce" stroke="#1e2328" />
+        <polygon points="459,338 464,336 464,344 459,346" fill="#c0c7ce" stroke="#1e2328" />
+        <!-- Laid-flat flipped Lid Shell beside bottom on Z=0 -->
+        <polygon
+          points="590,340 760,275 880,320 710,385"
+          fill="#8c949c"
+          stroke="#2ec4c6"
+          stroke-width="1.3"
+        />
+        <polygon
+          points="575,305 760,234 895,285 710,356"
+          fill="#5c636a"
+          stroke="#1e2328"
+          stroke-width="1.2"
+        />
+        <!-- Side-flat Latches + vertical-upward screws/nuts/inserts on Z=0 -->
+        <rect x="595" y="422" width="44" height="18" rx="3" fill="#aab1b8" stroke="#2ec4c6" />
+        <rect x="652" y="422" width="44" height="18" rx="3" fill="#aab1b8" stroke="#2ec4c6" />
+        <rect x="716" y="405" width="7" height="36" rx="2" fill="#d8dde2" stroke="#1e2328" />
+        <rect x="734" y="405" width="7" height="36" rx="2" fill="#d8dde2" stroke="#1e2328" />
+        <rect x="752" y="394" width="7" height="47" rx="2" fill="#d8dde2" stroke="#ff8a3d" />
+        <rect x="770" y="394" width="7" height="47" rx="2" fill="#d8dde2" stroke="#ff8a3d" />
+        <polygon points="794,428 806,428 809,436 800,441 791,436" fill="#c8ced4" stroke="#1e2328" />
+        <rect x="820" y="426" width="10" height="14" rx="2" fill="#d4a14a" stroke="#1e2328" />
+      </svg>
+      <div class="pill">
+        Rugged Box · <b>Lay flat for 3D print (ON)</b> · 2 Hinges · U-Handle (2×M3×55) · Nuts &amp; Inserts
+      </div>
+      <div class="rail l">
+        <div class="mdd">Part</div>
+        <div class="btn">Extrude</div>
+        <div class="btn">Fillet</div>
+        <div class="btn on">More</div>
+      </div>
+      <div class="rail r">
+        <div class="btn">Select</div>
+        <div class="btn">Move</div>
+        <div class="btn">Array</div>
+        <div class="btn on">Settings</div>
+      </div>
+      <div class="menu">
+        <div class="mhd">Project &amp; Export</div>
+        <div class="mitem"><span>Export .3da</span><span>ZIP</span></div>
+        <div class="mitem hl">
+          <span>Lay flat for 3D print</span><span class="chk"></span>
+        </div>
+        <div class="mitem"><span>Export STL</span><span>Z = 0</span></div>
+        <div class="mitem"><span>Export 3MF</span><span>Z = 0</span></div>
+        <div class="mitem"><span>Export STEP</span><span>CAD</span></div>
+        <div class="mitem"><span>Export SVG…</span><span>2D</span></div>
+      </div>
+      <div class="badge">
+        <b>Export Lay Flat (Default ON — STL &amp; 3MF globally)</b><br />
+        Bottom upright · Lid flipped onto outer crown · Latches on side<br />
+        <i>2 × M3×55</i> front handle screws · <i>6</i> hex nuts · <i>6</i> brass inserts (all <i>minZ = 0</i>)
+      </div>
+      <div class="tabs">
+        <div class="tab sel">Part 1</div>
+        <div style="flex: 1"></div>
+        <div>Files (Lay flat ON)</div>
+      </div>
+    </div>
+  </body>
+</html>

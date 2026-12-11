@@ -154,8 +154,13 @@ describe('ParamAddonPanel', () => {
 
     expect(rootEl.textContent).toContain('Corners');
     expect(rootEl.textContent).toContain('Lip & Lid');
+    expect(rootEl.textContent).toContain('Third center hinge');
+    expect(rootEl.textContent).toContain('Hex nuts');
+    expect(rootEl.textContent).toContain('Threaded inserts');
     expect(rootEl.textContent).toContain('Latch & hinge gussets');
     expect(rootEl.textContent).not.toContain('Corner gussets');
+    const centerHinge = queryByTestId(rootEl, 'param-addon-field-centerHinge') as HTMLInputElement;
+    expect(centerHinge.disabled).toBe(false);
     const lipToggle = queryByTestId(rootEl, 'param-addon-field-lip') as HTMLInputElement;
     const lipHeight = queryByTestId(rootEl, 'param-addon-field-lipHeight') as HTMLInputElement;
     const breakToggle = queryByTestId(

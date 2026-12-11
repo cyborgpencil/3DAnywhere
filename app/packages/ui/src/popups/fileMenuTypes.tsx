@@ -22,6 +22,8 @@ export type FileActionsMenuProps = {
   readonly onOpenImport?: (() => void) | undefined;
   readonly onExportProject?: (() => void) | undefined;
   readonly onShareProject?: (() => void) | undefined;
+  readonly layFlatExport?: boolean | undefined;
+  readonly onToggleLayFlatExport?: (() => void) | undefined;
   readonly onExportStl?: (() => void) | undefined;
   readonly onExport3mf?: (() => void) | undefined;
   readonly onExportStep?: (() => void) | undefined;
@@ -77,4 +79,29 @@ export function MenuActionItem(props: {
     );
   }
   return button;
+}
+
+export function MenuToggleItem(props: {
+  readonly testId: string;
+  readonly label: string;
+  readonly checked: boolean;
+  readonly tooltip?: string | undefined;
+  readonly onToggle?: (() => void) | undefined;
+}): ReactElement {
+  return (
+    <button
+      type="button"
+      role="menuitemcheckbox"
+      aria-checked={props.checked}
+      className={props.checked ? 'morem__item morem__item--on' : 'morem__item'}
+      data-testid={props.testId}
+      data-tooltip={props.tooltip}
+      onClick={props.onToggle}
+    >
+      <span>{props.label}</span>
+      <span className={props.checked ? 'morem__chk morem__chk--on' : 'morem__chk'}>
+        {props.checked ? 'ON' : 'OFF'}
+      </span>
+    </button>
+  );
 }

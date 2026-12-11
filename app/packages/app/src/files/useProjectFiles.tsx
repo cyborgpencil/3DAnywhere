@@ -20,6 +20,7 @@ import {
 import { loadProjectImagesFeature } from '../images/projectImagesLoader';
 import type { AppRuntime } from '../runtime';
 import { FileCommandsChrome } from './FileCommandsChrome';
+import { getLayFlatExportPref, setLayFlatExportPref } from './exportPrefs';
 import { buildFileChromeProps } from './fileChromeProps';
 import { buildFileMenu } from './fileMenuBuilder';
 import { loadFileTransfer, requireFileTransfer } from './fileTransferLoader';
@@ -184,6 +185,38 @@ function useStorageUsageTag(enabled: boolean): string | undefined {
   return tag;
 }
 
+function useLayFlatExport() {
+  const [layFlatExport, setLayFlatExport] = useState(() => getLayFlatExportPref());
+  const onToggleLayFlatExport = () => {
+    setLayFlatExport((prev) => {
+      const next = !prev;
+      setLayFlatExportPref(next);
+      return next;
+    });
+  };
+  return { layFlatExport, onToggleLayFlatExport };
+}
+
+function useProjectModalState() {
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameValue, setRenameValue] = useState('');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [restoreId, setRestoreId] = useState<string | null>(null);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  return {
+    renameOpen,
+    setRenameOpen,
+    renameValue,
+    setRenameValue,
+    deleteOpen,
+    setDeleteOpen,
+    restoreId,
+    setRestoreId,
+    aboutOpen,
+    setAboutOpen,
+  };
+}
+
 /** Owns the Settings/Files menu file commands, hidden file input, and confirm dialogs. */
 export function useProjectFiles(
   runtime: AppRuntime,
@@ -192,14 +225,11 @@ export function useProjectFiles(
 ): ProjectFilesWorkspace {
   const inputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
-  const [renameOpen, setRenameOpen] = useState(false);
-  const [renameValue, setRenameValue] = useState('');
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [restoreId, setRestoreId] = useState<string | null>(null);
-  const [aboutOpen, setAboutOpen] = useState(false);
+  const modal = useProjectModalState();
+  const { layFlatExport, onToggleLayFlatExport } = useLayFlatExport();
   const docId = runtime.store.getDocument().id;
   const schemaWarning = useSchemaMigrationWarning(runtime, docId);
-  const lists = useFileLists(runtime, docId, renameOpen || deleteOpen);
+  const lists = useFileLists(runtime, docId, modal.renameOpen || modal.deleteOpen);
   const storageUsageTag = useStorageUsageTag(isFeatureEnabled('storageDiagnosticsPanel'));
   const run = (work: () => Promise<void>, fallback: string): void => {
     void work().catch((error: unknown) => {
@@ -224,20 +254,22 @@ export function useProjectFiles(
       imageInputRef.current?.click();
     },
     onRenameProject: () => {
-      setRenameValue(runtime.store.getDocument().name);
-      setRenameOpen(true);
+      modal.setRenameValue(runtime.store.getDocument().name);
+      modal.setRenameOpen(true);
     },
     onDeleteProject: () => {
-      setDeleteOpen(true);
+      modal.setDeleteOpen(true);
     },
-    onRestoreSnapshot: setRestoreId,
+    onRestoreSnapshot: modal.setRestoreId,
     onAbout: () => {
-      setAboutOpen(true);
+      modal.setAboutOpen(true);
     },
     onDiagnostics: openDiagnosticsModal,
     onStorageDiagnostics: openStorageDiagnosticsModal,
     storageUsageTag,
     schemaWarning,
+    layFlatExport,
+    onToggleLayFlatExport,
   });
   const chrome = (
     <FileCommandsChrome
@@ -246,19 +278,10 @@ export function useProjectFiles(
         onFileChange,
         imageInputRef,
         onImageFileChange,
-        renameOpen,
-        renameValue,
-        setRenameOpen,
-        setRenameValue,
-        deleteOpen,
-        setDeleteOpen,
-        restoreId,
-        setRestoreId,
+        ...modal,
         runtime,
         showToast,
         run,
-        aboutOpen,
-        setAboutOpen,
       })}
     />
   );

@@ -131,14 +131,17 @@ test.describe('Parametric Objects Addon journey', () => {
     await expect(page.getByTestId('param-addon-panel')).toContainText('Latch & hinge gussets');
     await expect(page.getByTestId('param-addon-panel')).toContainText('Seam lip');
     await expect(page.getByTestId('param-addon-panel')).toContainText('Lid angle break');
+    await expect(page.getByTestId('param-addon-panel')).toContainText('Third center hinge');
+    await expect(page.getByTestId('param-addon-panel')).toContainText('Hex nuts');
+    await expect(page.getByTestId('param-addon-panel')).toContainText('Threaded inserts');
     await expect(page.getByTestId('param-addon-panel')).not.toContainText('Corner gussets');
-    await expect(page.getByTestId('param-addon-summary')).toContainText('5 x M3x40');
+    await expect(page.getByTestId('param-addon-summary')).toContainText('6 x M3x40');
     await expect(page.getByTestId('param-addon-field-latches')).toHaveValue('2');
     await page.screenshot({ path: testInfo.outputPath('param-addon-rugged-form.png') });
     await page.getByTestId('param-addon-generate').click();
     await expect(page.getByTestId('param-addon-panel')).toHaveCount(0);
 
-    // 2 shells + 2 latch arms + 5 screws, every feature rebuilt without error
+    // 2 shells + 2 latch arms + 6 screws + 6 hex nuts, every feature rebuilt without error
     await expect
       .poll(
         async () => {
@@ -148,7 +151,7 @@ test.describe('Parametric Objects Addon journey', () => {
         },
         { timeout: 120_000 },
       )
-      .toBe(9);
+      .toBe(16);
     const first = (await harness.readHarnessState()).model;
     const maxZ = Math.max(...(first?.shapes ?? []).map((s) => s.boundingBoxMm.max.z));
     expect(Math.round(maxZ)).toBe(100);
@@ -160,7 +163,18 @@ test.describe('Parametric Objects Addon journey', () => {
     expect(planes.length).toBeGreaterThan(5);
     expect(planes.every((n) => n.kind === 'plane' && !n.visible)).toBe(true);
 
-    // Edit: switch to Chamfered + gussets preset; all 9 bodies rebuild cleanly in OCCT
+    // Verify Lay flat for 3D print is ON by default in both Files menu and Settings menu
+    await page.getByTestId('bottom-files').click();
+    await expect(page.getByTestId('files-export-lay-flat')).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Escape');
+    await page.getByTestId('rail-settings').click();
+    await expect(page.getByTestId('settings-export-lay-flat')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await page.keyboard.press('Escape');
+
+    // Edit: switch to Chamfered + gussets (3 hinges, 7 screws, 7 nuts, 7 inserts = 25 bodies)
     await page.getByTestId('rail-part-more').click();
     await page.getByTestId('part-more-param-addon').click();
     await page.getByTestId('param-addon-tab-project').click();
@@ -181,22 +195,21 @@ test.describe('Parametric Objects Addon journey', () => {
         },
         { timeout: 120_000 },
       )
-      .toBe(9);
+      .toBe(25);
     const chamfered = (await harness.readHarnessState()).model;
     expect(
       Math.round(Math.max(...(chamfered?.shapes ?? []).map((s) => s.boundingBoxMm.max.z))),
     ).toBe(100);
 
-    // Edit: handle on, one latch, M4 screws; the hardware regenerates with the box
+    // Edit: handle on (2 x M4x55), 2 latches, M4 screws, hex nuts + inserts = 23 bodies
     await page.getByTestId('rail-part-more').click();
     await page.getByTestId('part-more-param-addon').click();
     await page.getByTestId('param-addon-tab-project').click();
     await page.locator('[data-testid^="param-addon-instance-edit-"]').first().click();
     await page.getByTestId('param-addon-preset-handle-box').click();
-    await page.getByTestId('param-addon-field-ht').fill('30');
     await page.getByTestId('param-addon-field-screwD').fill('4');
-    await expect(page.getByTestId('param-addon-summary')).toContainText('M4x40');
-    await expect(page.getByTestId('param-addon-summary')).toContainText('M4x55');
+    await expect(page.getByTestId('param-addon-summary')).toContainText('4 x M4x40');
+    await expect(page.getByTestId('param-addon-summary')).toContainText('2 x M4x55');
     await page.screenshot({ path: testInfo.outputPath('param-addon-rugged-edit.png') });
     await page.getByTestId('param-addon-generate').click();
     await expect(page.getByTestId('param-addon-panel')).toHaveCount(0);
@@ -209,17 +222,17 @@ test.describe('Parametric Objects Addon journey', () => {
         },
         { timeout: 120_000 },
       )
-      .toBe(8);
+      .toBe(23);
     const after = await harness.readDocument();
     expect(after.parametricObjects).toHaveLength(1);
 
-    // One undo returns the whole box to the 9-body version
+    // One undo returns the whole box to the 25-body version
     await page.keyboard.press('Control+z');
     await expect
       .poll(async () => (await harness.readHarnessState()).model?.shapes.length ?? 0, {
         timeout: 120_000,
       })
-      .toBe(9);
+      .toBe(25);
     expect(errors).toEqual([]);
   });
   test('inner-screen: panel stays clear of crease and keeps 44 px touch targets', async ({

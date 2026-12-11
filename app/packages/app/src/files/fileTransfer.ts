@@ -12,6 +12,7 @@ import {
   DEFAULT_APP_VERSION,
   detectImportKind,
   fileNameWithExtension,
+  layFlatForPrint,
   meshFromTessellation,
   packProjectArchive,
   parseStl,
@@ -21,6 +22,7 @@ import {
   writeBinaryStl,
   writeThreeMf,
   type ImportedMesh,
+  type LayFlatInput,
 } from '@3da/io';
 import { clearImageRegistry, getLiveImageAttachments } from '../images/imageRegistry';
 import { importImageBytes, reloadProjectImages } from '../images/imageTransfer';
@@ -261,19 +263,29 @@ export async function exportProjectArchive(
 }
 
 /** Builds a binary STL or 3MF File from all visible solids and imported meshes. */
-export function buildMeshExport(runtime: AppRuntime, format: 'stl' | '3mf'): File | null {
+export function buildMeshExport(
+  runtime: AppRuntime,
+  format: 'stl' | '3mf',
+  options?: { readonly layFlat?: boolean | undefined },
+): File | null {
   const doc = runtime.store.getDocument();
   const styles = doc.bodyStyles;
-  const meshes: ImportedMesh[] = [];
-  const colorsHex: (string | undefined)[] = [];
+  const items: LayFlatInput[] = [];
   for (const view of runtime.model.rebuild.getMeshes()) {
-    meshes.push(meshFromTessellation(view.mesh.positionsMm, view.mesh.indices));
     const key = view.featureId ?? view.handleId;
-    colorsHex.push(styles?.[key]?.colorHex ?? styles?.[view.handleId]?.colorHex);
+    const featName = view.featureId ? doc.nodes[view.featureId]?.name : undefined;
+    items.push({
+      mesh: meshFromTessellation(view.mesh.positionsMm, view.mesh.indices),
+      name: featName ?? view.handleId,
+      colorHex: styles?.[key]?.colorHex ?? styles?.[view.handleId]?.colorHex,
+    });
   }
   for (const record of getImportedBodies()) {
-    meshes.push(record.mesh);
-    colorsHex.push(styles?.[record.bodyId]?.colorHex);
+    items.push({
+      mesh: record.mesh,
+      name: doc.nodes[record.bodyId]?.name ?? record.fileName,
+      colorHex: styles?.[record.bodyId]?.colorHex,
+    });
   }
   const meshStore = getMeshStore();
   for (const body of getMeshBodies(doc)) {
@@ -281,17 +293,27 @@ export function buildMeshExport(runtime: AppRuntime, format: 'stl' | '3mf'): Fil
     const poly = meshStore.get(body.meshRef);
     if (!poly) continue;
     const tri = triangulate(poly);
-    meshes.push(meshFromTessellation(poly.positionsMm, tri.indices));
-    colorsHex.push(styles?.[body.id]?.colorHex);
+    items.push({
+      mesh: meshFromTessellation(poly.positionsMm, tri.indices),
+      name: body.name,
+      colorHex: styles?.[body.id]?.colorHex,
+    });
   }
-  if (meshes.length === 0) {
+  if (items.length === 0) {
     return null;
   }
+  const layFlat = options?.layFlat ?? true;
+  const arranged = layFlat
+    ? layFlatForPrint(items)
+    : {
+        meshes: items.map((item) => item.mesh),
+        colorsHex: items.map((item) => item.colorHex),
+      };
   const name = fileNameWithExtension(doc.name, format === 'stl' ? '.stl' : '.3mf');
   const bytes =
     format === 'stl'
-      ? writeBinaryStl(meshes, '3danywhere')
-      : writeThreeMf(meshes, 'Part', colorsHex);
+      ? writeBinaryStl(arranged.meshes, '3danywhere')
+      : writeThreeMf(arranged.meshes, 'Part', arranged.colorsHex);
   const copy = new Uint8Array(bytes.byteLength);
   copy.set(bytes);
   return new File([copy], name, { type: 'application/octet-stream' });
@@ -302,14 +324,16 @@ export async function exportMeshFile(
   runtime: AppRuntime,
   showToast: ShowToast,
   format: 'stl' | '3mf',
+  options?: { readonly layFlat?: boolean | undefined },
 ): Promise<void> {
-  const file = buildMeshExport(runtime, format);
+  const layFlat = options?.layFlat ?? true;
+  const file = buildMeshExport(runtime, format, { layFlat });
   if (!file) {
     showToast('Nothing to export. Import or extrude a solid first.', 'warn');
     return;
   }
   await shareOrDownloadFile(file);
-  showToast(`Exported ${file.name}`);
+  showToast(layFlat ? `Exported ${file.name} (laid flat)` : `Exported ${file.name}`);
 }
 
 /** Builds a STEP File from all kernel solids in the active project. */

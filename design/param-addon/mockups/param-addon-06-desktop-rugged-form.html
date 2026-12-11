@@ -101,12 +101,12 @@
       .dialog {
         position: absolute;
         left: 84px;
-        top: 26px;
-        width: 372px;
+        top: 14px;
+        width: 378px;
         background: var(--panel);
         border: 1px solid var(--line);
         border-radius: 16px;
-        padding: 10px 13px;
+        padding: 9px 12px;
         box-shadow: 0 12px 32px #000b;
       }
       .dhead {
@@ -162,12 +162,12 @@
         background: var(--bg);
         border: 1px solid var(--line);
         border-radius: 8px;
-        padding: 4px 8px;
+        padding: 3px 8px;
         display: flex;
         justify-content: space-between;
         align-items: center;
         font-size: 11px;
-        min-height: 28px;
+        min-height: 24px;
       }
       .fld span {
         color: var(--dim);
@@ -450,44 +450,46 @@
         </div>
         <div class="grid">
           <div class="sec">Box</div>
-          <div class="fld"><span>Inner width</span><b>200</b></div>
-          <div class="fld"><span>Inner length</span><b>150</b></div>
-          <div class="fld"><span>Bottom H</span><b>60</b></div>
-          <div class="fld"><span>Top H</span><b>40</b></div>
-          <div class="fld"><span>Wall</span><b>3</b></div>
-          <div class="sec">Corners</div>
+          <div class="fld"><span>Inner W · L (mm)</span><b>200 · 150</b></div>
+          <div class="fld"><span>Bottom · Top H</span><b>60 · 40</b></div>
+          <div class="fld"><span>Wall (mm)</span><b>3</b></div>
+          <div class="sec">Corners &amp; Lip</div>
           <div class="fld sel"><span>Corner style</span><b>Rounded</b></div>
-          <div class="fld"><span>Corner r</span><b>8</b></div>
-          <div class="fld dis"><span>Corner chamfer</span><b>8</b></div>
-          <div class="fld"><span>Edge chamfer</span><b>2</b></div>
+          <div class="fld"><span>Corner r · Edge</span><b>8 · 2</b></div>
           <div class="fld">
             <span>Reinforced corners</span><span class="chk on"></span>
           </div>
-          <div class="sec">Lip &amp; Lid</div>
           <div class="fld">
-            <span>Seam lip</span><span class="chk on"></span>
+            <span>Seam lip (6×2 mm)</span><span class="chk on"></span>
           </div>
-          <div class="fld"><span>Lip height / depth</span><b>6 · 2</b></div>
           <div class="fld">
-            <span>Lid angle break</span><span class="chk on"></span>
+            <span>Lid break (12×8 mm)</span><span class="chk on"></span>
           </div>
-          <div class="fld"><span>Break H / inset</span><b>12 · 8</b></div>
           <div class="sec">Hardware</div>
           <div class="fld sel"><span>Latches</span><b>2 latches</b></div>
           <div class="fld sel"><span>Latch style</span><b>Draw</b></div>
           <div class="fld">
+            <span>3rd center hinge</span><span class="chk"></span>
+          </div>
+          <div class="fld">
             <span>Latch &amp; hinge gussets</span><span class="chk on"></span>
           </div>
-          <div class="fld"><span>Gusset W / D</span><b>4 · 3.5</b></div>
-          <div class="fld"><span>Handle</span><span class="chk"></span></div>
-          <div class="fld"><span>Screw Ø / len</span><b>3 · 40</b></div>
+          <div class="fld"><span>Gusset W · D</span><b>4 · 3.5</b></div>
+          <div class="fld"><span>Front handle</span><span class="chk on"></span></div>
+          <div class="fld"><span>Hex nuts</span><span class="chk on"></span></div>
+          <div class="fld">
+            <span>Threaded inserts</span><span class="chk on"></span>
+          </div>
+          <div class="fld"><span>Screw Ø · Std</span><b>3 · 40</b></div>
+          <div class="fld"><span>Handle screw</span><b>55</b></div>
         </div>
         <div class="sum">
-          Box: 206 x 156 x 100 mm · Rounded r=8 mm · Seam lip 6x2 mm · Lid break
-          12x8 mm · Gussets 4x3.5 mm
+          Box: 206 × 156 × 100 mm · 2 rear hinges behind latches + front U-handle ·
+          23 bodies total
         </div>
         <div class="hw">
-          <b>Hardware</b> (DIN 912, each its own body): 5 x M3x40 · 9 bodies
+          <b>Hardware</b> (each its own body): 4×M3×40, 2×M3×55 handle · 6 hex
+          nuts · 6 threaded inserts
         </div>
         <div class="dbtns">
           <div class="no">Save definition</div>

@@ -94,6 +94,14 @@ export {
 
 export { meshFromTessellation, parseStl, writeBinaryStl, type ImportedMesh } from './stl/stlCodec';
 
+export {
+  layFlatForPrint,
+  type LayFlatInput,
+  type LayFlatOptions,
+  type LayFlatResult,
+  type OrientationId,
+} from './print/layFlatLayout';
+
 export { parseThreeMf, writeThreeMf } from './threemf/threeMfCodec';
 
 export {
