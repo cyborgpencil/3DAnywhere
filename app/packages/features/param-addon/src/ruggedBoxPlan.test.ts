@@ -131,14 +131,15 @@ describe('Rugged Storage Box with Hardware definition', () => {
     expect((flat.input?.features ?? []).filter((f) => f.kind === 'loft')).toHaveLength(0);
   });
 
-  it('emits 4 reinforced corner contours and XZ/YZ corner gussets when enabled', () => {
+  it('emits 4 reinforced corner contours and upright latch/hinge gussets when enabled', () => {
     const res = plan({
       cornerStyle: 'chamfered',
       cornerChamfer: 12,
       reinforcedCorners: true,
       gussets: true,
-      gussetThick: 3.5,
-      gussetHeight: 18,
+      gussetThick: 4.5,
+      gussetDepth: 4,
+      latches: '2',
     });
     expect(res.valid).toBe(true);
     const botBumpers = res.input?.sketches.find(
@@ -148,14 +149,51 @@ describe('Rugged Storage Box with Hardware definition', () => {
     expect(botBumpers?.contours).toHaveLength(4);
     expect(topBumpers?.contours).toHaveLength(4);
 
-    const gussetFeats = (res.input?.features ?? []).filter((f) => f.name.includes('Gussets'));
-    expect(gussetFeats).toHaveLength(8);
-    for (const gf of gussetFeats) expect(gf.distanceMm).toBe(3.5);
+    const feats = res.input?.features ?? [];
+    expect(feats.some((f) => f.name.includes('Bottom Gussets'))).toBe(false);
+    expect(feats.some((f) => f.name.includes('Top Gussets'))).toBe(false);
+    const latchGussets = feats.filter(
+      (f) => f.name.startsWith('Latch Gusset ') || f.name.startsWith('Catch Gusset '),
+    );
+    const hingeGussets = feats.filter((f) => f.name.startsWith('Hinge Gusset '));
+    expect(latchGussets).toHaveLength(8);
+    for (const gf of latchGussets) expect(gf.distanceMm).toBe(4.5);
+    expect(hingeGussets.length).toBeGreaterThanOrEqual(3);
+    expect(res.summaryLines.join(' ')).toContain('latch & hinge gussets 4.5x4 mm');
+
+    // Follow latch count, clip style, handle, and screw diameter
+    const oneClip = plan({
+      latches: '1',
+      latchStyle: 'clip',
+      handle: true,
+      screwD: 4,
+      iw: 140,
+      il: 100,
+      hb: 40,
+      ht: 25,
+    });
+    expect(oneClip.valid).toBe(true);
+    const clipFeats = oneClip.input?.features ?? [];
+    expect(clipFeats.filter((f) => f.name.startsWith('Latch Gusset '))).toHaveLength(2);
+    expect(clipFeats.filter((f) => f.name.startsWith('Catch Gusset '))).toHaveLength(2);
+    expect(clipFeats.filter((f) => f.name.startsWith('Handle Post Gusset '))).toHaveLength(2);
+
+    // Zero latches omits latch gussets while keeping rear hinge gussets
+    const noLatch = plan({ latches: '0', iw: 90, il: 70 });
+    expect(noLatch.valid).toBe(true);
+    expect(noLatch.input?.features.some((f) => f.name.startsWith('Latch Gusset '))).toBe(false);
+    expect(noLatch.input?.features.some((f) => f.name.startsWith('Hinge Gusset '))).toBe(true);
+
+    // Legacy Q-098 values with gussetHeight load and build cleanly
+    const legacy = plan({ gussets: true, gussetThick: 3, gussetHeight: 14 });
+    expect(legacy.valid).toBe(true);
 
     const bare = plan({ reinforcedCorners: false, gussets: false });
     expect(
-      bare.input?.features.some((f) => f.name.includes('Reinforced') || f.name.includes('Gussets')),
+      bare.input?.features.some((f) => f.name.includes('Reinforced') || f.name.includes('Gusset')),
     ).toBe(false);
+    expect(bare.input?.features.some((f) => f.name === 'Catch Ears')).toBe(true);
+    expect(bare.input?.features.some((f) => f.name === 'Latch Ears')).toBe(true);
   });
 
   it('keeps generated planes at positive offsets on XY, XZ, YZ', () => {
@@ -177,9 +215,17 @@ describe('Rugged Storage Box with Hardware definition', () => {
     expect(badChamfer.valid).toBe(false);
     expect(badChamfer.errors.join(' ')).toContain('Top/bottom chamfer');
 
-    const badGussetH = plan({ gussets: true, gussetHeight: 45, ht: 40, edgeChamfer: 2 });
-    expect(badGussetH.valid).toBe(false);
-    expect(badGussetH.errors.join(' ')).toContain('Gusset height');
+    const badGussetW = plan({ gussets: true, gussetThick: 12 });
+    expect(badGussetW.valid).toBe(false);
+    expect(badGussetW.errors.join(' ')).toContain('Gusset rib width');
+
+    const badGussetD = plan({ gussets: true, gussetDepth: 10 });
+    expect(badGussetD.valid).toBe(false);
+    expect(badGussetD.errors.join(' ')).toContain('Gusset rib depth');
+
+    const wideRibOnShortScrew = plan({ gussets: true, gussetThick: 8, screwLen: 16, latches: '1' });
+    expect(wideRibOnShortScrew.valid).toBe(false);
+    expect(wideRibOnShortScrew.errors.join(' ')).toContain('Gusset rib width');
 
     const cornerHitsLatch = plan({
       cornerStyle: 'chamfered',

@@ -43,9 +43,8 @@ export type RuggedBoxDims = {
   readonly bumperArm: number;
   readonly gussets: boolean;
   readonly gussetThick: number;
-  readonly gussetHeight: number;
-  readonly gussetOffset: number;
   readonly gussetDepth: number;
+  readonly earW: number;
   readonly latches: number;
   readonly latchStyle: 'clip' | 'draw';
   readonly handle: boolean;
@@ -98,10 +97,10 @@ export function readRuggedDims(v: Values): RuggedBoxDims {
   const bumperExtra = 2;
   const bumperArm = r3(Math.max(cornerSize + 4, 10));
   const gussets = v.gussets === undefined ? true : v.gussets === true;
-  const gussetThick = numberOf(v, 'gussetThick', 3);
-  const gussetHeight = numberOf(v, 'gussetHeight', 14);
-  const gussetOffset = r3(reinforcedCorners ? bumperArm + 1 : Math.max(cornerSize + 2, 6));
-  const gussetDepth = r3(Math.min(Math.max(3, gussetThick * 1.5), Math.max(3, gussetHeight * 0.6)));
+  const gussetThick = numberOf(v, 'gussetThick', 4);
+  const gussetDepth = numberOf(v, 'gussetDepth', 3.5);
+  const k = d / 3;
+  const earW = r3(gussets ? gussetThick : 4 * k);
   return {
     Ow,
     Ol,
@@ -118,14 +117,13 @@ export function readRuggedDims(v: Values): RuggedBoxDims {
     bumperArm,
     gussets,
     gussetThick,
-    gussetHeight,
-    gussetOffset,
     gussetDepth,
+    earW,
     latches,
     latchStyle: v.latchStyle === 'clip' ? 'clip' : 'draw',
     handle: v.handle === true,
     d,
-    k: d / 3,
+    k,
     screwLen,
     handleScrewLen,
     hingeLen,
@@ -208,25 +206,20 @@ function cornerErrors(c: RuggedBoxDims): string[] {
 function gussetErrors(c: RuggedBoxDims): string[] {
   if (!c.gussets) return [];
   const errors: string[] = [];
-  if (c.gussetThick < 1.5 || c.gussetThick > 12) {
-    errors.push('Gusset thickness must be between 1.5 and 12 mm.');
+  if (c.gussetThick < 2 || c.gussetThick > 10) {
+    errors.push('Gusset rib width must be between 2 and 10 mm.');
   }
-  if (c.gussetHeight < 4) errors.push('Gusset height must be at least 4 mm.');
-  const maxH = r1(Math.min(c.hb, c.ht) - c.edgeChamfer - 2);
-  if (c.gussetHeight > maxH) {
+  if (c.gussetDepth < 1.5 || c.gussetDepth > 8) {
+    errors.push('Gusset rib depth must be between 1.5 and 8 mm.');
+  }
+  if (c.latches > 0 && c.latchLen - 2 * c.gussetThick - 0.6 * c.k < 8 * c.k) {
     errors.push(
-      `Gusset height cannot exceed ${String(maxH)} mm on this shell height and edge chamfer.`,
+      'Gusset rib width is too wide for the latch screw length; reduce gusset width or lengthen the screws.',
     );
   }
-  const latchStart = c.latches > 0 ? (c.latchCenters[0] ?? 0) - c.latchLen / 2 : Infinity;
-  const gEnd = c.gussetOffset + c.gussetThick;
-  if (
-    gEnd > Math.min(c.Ow, c.Ol) / 2 - 2 ||
-    gEnd > c.x0 - 1.5 ||
-    (c.latches > 0 && gEnd > latchStart - 1.5)
-  ) {
+  if (c.gussetThick > c.sw - 0.5) {
     errors.push(
-      'Corner gussets overlap the hinge or latches; reduce gusset thickness, corner size, or widen the box.',
+      'Gusset rib width exceeds the hinge knuckle width; reduce gusset width or lengthen the hinge screw.',
     );
   }
   return errors;

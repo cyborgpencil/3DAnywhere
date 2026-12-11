@@ -143,124 +143,8 @@ export function buildReinforcedCornerContours(c: RuggedBoxDims): ParametricConto
   ];
 }
 
-function quadContour(pts: readonly [number, number][]): ParametricContourBuildSpec {
-  const first = pts[0] ?? [0, 0];
-  const rest = pts.slice(1).concat([first]);
-  return {
-    start: pt(first[0], first[1]),
-    segments: rest.map(([x, y]) => ({ kind: 'line' as const, to: pt(x, y) })),
-  };
-}
-
-function buildGussetContours(
-  c: RuggedBoxDims,
-  zWide: number,
-  zTip: number,
-): {
-  readonly yzFront: ParametricContourBuildSpec;
-  readonly yzBack: ParametricContourBuildSpec;
-  readonly xzLeft: ParametricContourBuildSpec;
-  readonly xzRight: ParametricContourBuildSpec;
-} {
-  const ov = r3(Math.min(c.t * 0.5, 1.4));
-  const p = c.gussetDepth;
-  const bottomAnchored = zTip > zWide;
-  const vW = -zWide;
-  const vT = -zTip;
-  return {
-    yzFront: bottomAnchored
-      ? quadContour([
-          [-p, zWide],
-          [ov, zWide],
-          [ov, zTip],
-          [0, zTip],
-        ])
-      : quadContour([
-          [-p, zWide],
-          [0, zTip],
-          [ov, zTip],
-          [ov, zWide],
-        ]),
-    yzBack: bottomAnchored
-      ? quadContour([
-          [c.Ol - ov, zWide],
-          [c.Ol + p, zWide],
-          [c.Ol, zTip],
-          [c.Ol - ov, zTip],
-        ])
-      : quadContour([
-          [c.Ol - ov, zWide],
-          [c.Ol - ov, zTip],
-          [c.Ol, zTip],
-          [c.Ol + p, zWide],
-        ]),
-    xzLeft: bottomAnchored
-      ? quadContour([
-          [-p, vW],
-          [0, vT],
-          [ov, vT],
-          [ov, vW],
-        ])
-      : quadContour([
-          [-p, vW],
-          [ov, vW],
-          [ov, vT],
-          [0, vT],
-        ]),
-    xzRight: bottomAnchored
-      ? quadContour([
-          [c.Ow - ov, vW],
-          [c.Ow - ov, vT],
-          [c.Ow, vT],
-          [c.Ow + p, vW],
-        ])
-      : quadContour([
-          [c.Ow - ov, vW],
-          [c.Ow + p, vW],
-          [c.Ow, vT],
-          [c.Ow - ov, vT],
-        ]),
-  };
-}
-
-function addGussetPair(
-  x: CtxLike,
-  body: 'bottom' | 'lid',
-  zWide: number,
-  zTip: number,
-  label: string,
-): void {
-  const { b, c } = x;
-  const g = c.gussetOffset;
-  const gt = c.gussetThick;
-  const { yzFront, yzBack, xzLeft, xzRight } = buildGussetContours(c, zWide, zTip);
-  const planes: readonly [string, 'YZ' | 'XZ', number, ParametricContourBuildSpec[]][] = [
-    ['Left', 'YZ', g, [yzFront, yzBack]],
-    ['Right', 'YZ', c.Ow - g - gt, [yzFront, yzBack]],
-    ['Front', 'XZ', g, [xzLeft, xzRight]],
-    ['Back', 'XZ', c.Ol - g - gt, [xzLeft, xzRight]],
-  ];
-  for (const [side, base, offset, contours] of planes) {
-    const planeId = b.plane(
-      base,
-      offset,
-      `Rugged ${label.toLowerCase()} ${side.toLowerCase()} gusset`,
-    );
-    b.step({
-      body,
-      name: `${label} Gussets ${side}`,
-      op: 'add',
-      base,
-      planeId,
-      contours,
-      distance: gt,
-      direction: POS,
-    });
-  }
-}
-
-/** Adds reinforced corners and sloped gusset ribs to the bottom shell. */
-export function addBottomCornersAndGussets(x: CtxLike): void {
+/** Adds reinforced corner bumpers to the bottom shell. */
+export function addBottomReinforcedCorners(x: CtxLike): void {
   const { b, c } = x;
   const ce = c.edgeChamfer >= 0.25 ? c.edgeChamfer : 0;
   if (c.reinforcedCorners) {
@@ -276,13 +160,10 @@ export function addBottomCornersAndGussets(x: CtxLike): void {
       direction: POS,
     });
   }
-  if (c.gussets) {
-    addGussetPair(x, 'bottom', ce, ce + c.gussetHeight, 'Bottom');
-  }
 }
 
-/** Adds reinforced corners and sloped gusset ribs to the lid shell. */
-export function addLidCornersAndGussets(x: CtxLike): void {
+/** Adds reinforced corner bumpers to the lid shell. */
+export function addLidReinforcedCorners(x: CtxLike): void {
   const { b, c } = x;
   const ce = c.edgeChamfer >= 0.25 ? c.edgeChamfer : 0;
   if (c.reinforcedCorners) {
@@ -296,9 +177,5 @@ export function addLidCornersAndGussets(x: CtxLike): void {
       distance: c.ht - ce,
       direction: POS,
     });
-  }
-  if (c.gussets) {
-    const zTop = c.hb + c.ht - ce;
-    addGussetPair(x, 'lid', zTop, zTop - c.gussetHeight, 'Top');
   }
 }

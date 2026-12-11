@@ -152,7 +152,9 @@ describe('ParamAddonPanel', () => {
       queryByTestId(rootEl, 'param-addon-configure').click();
     });
 
-    expect(rootEl.textContent).toContain('Corners & Gussets');
+    expect(rootEl.textContent).toContain('Corners');
+    expect(rootEl.textContent).toContain('Latch & hinge gussets');
+    expect(rootEl.textContent).not.toContain('Corner gussets');
     const rInput = queryByTestId(rootEl, 'param-addon-field-r') as HTMLInputElement;
     const ccInput = queryByTestId(rootEl, 'param-addon-field-cornerChamfer') as HTMLInputElement;
     expect(rInput.disabled).toBe(false);
@@ -168,11 +170,14 @@ describe('ParamAddonPanel', () => {
 
     const gussetToggle = queryByTestId(rootEl, 'param-addon-field-gussets') as HTMLInputElement;
     const gussetThick = queryByTestId(rootEl, 'param-addon-field-gussetThick') as HTMLInputElement;
+    const gussetDepth = queryByTestId(rootEl, 'param-addon-field-gussetDepth') as HTMLInputElement;
     expect(gussetThick.disabled).toBe(false);
+    expect(gussetDepth.disabled).toBe(false);
     act(() => {
       gussetToggle.click();
     });
     expect(gussetThick.disabled).toBe(true);
+    expect(gussetDepth.disabled).toBe(true);
 
     act(() => {
       queryByTestId(rootEl, 'param-addon-preset-classic-200x150').click();

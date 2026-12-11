@@ -128,6 +128,8 @@ test.describe('Parametric Objects Addon journey', () => {
     await page.getByTestId('part-more-param-addon').click();
     await page.getByTestId('param-addon-def-rugged-box').click();
     await page.getByTestId('param-addon-configure').click();
+    await expect(page.getByTestId('param-addon-panel')).toContainText('Latch & hinge gussets');
+    await expect(page.getByTestId('param-addon-panel')).not.toContainText('Corner gussets');
     await expect(page.getByTestId('param-addon-summary')).toContainText('5 x M3x40');
     await expect(page.getByTestId('param-addon-field-latches')).toHaveValue('2');
     await page.screenshot({ path: testInfo.outputPath('param-addon-rugged-form.png') });

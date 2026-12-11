@@ -2,11 +2,12 @@ import type { NodeId } from '@3da/core';
 import type { ParametricPlanResult } from './buildParametricPlan';
 import { RuggedPlanBuilder, type PlanMeta, type Rect } from './ruggedBoxBuilder';
 import {
-  addBottomCornersAndGussets,
-  addLidCornersAndGussets,
+  addBottomReinforcedCorners,
+  addLidReinforcedCorners,
   innerCavityProfile,
   outerShellProfile,
 } from './ruggedBoxCorners';
+import { addHandlePostGussets, addHingeGussets, addLatchGussets } from './ruggedBoxGussets';
 import {
   readRuggedDims,
   validateRugged,
@@ -129,7 +130,7 @@ function bottomShell(x: Ctx): void {
     distance: c.hb - c.t,
     direction: NEG,
   });
-  addBottomCornersAndGussets(x);
+  addBottomReinforcedCorners(x);
 }
 
 function bottomHinge(x: Ctx): void {
@@ -157,11 +158,12 @@ function bottomHinge(x: Ctx): void {
     distance: c.sw + 0.6,
     direction: POS,
   });
+  if (c.gussets) addHingeGussets(x, 'bottom');
   holeCut(x, 'bottom', 'Hinge Hole Bottom', [{ x: x.axY, y: c.hb }]);
 }
 
 function latchEars(c: RuggedBoxDims, zLow: number): Rect[] {
-  const ear = 4 * c.k;
+  const ear = c.earW;
   return c.latchCenters.flatMap((xc) => {
     const xa = xc - c.latchLen / 2;
     return [xzRect(xa, zLow, ear, 14 * c.k), xzRect(xa + c.latchLen - ear, zLow, ear, 14 * c.k)];
@@ -171,15 +173,19 @@ function latchEars(c: RuggedBoxDims, zLow: number): Rect[] {
 function bottomLatch(x: Ctx): void {
   const { b, c } = x;
   if (c.latches === 0) return;
-  b.step({
-    body: 'bottom',
-    name: 'Catch Ears',
-    op: 'add',
-    base: 'XZ',
-    rects: latchEars(c, x.pB - 7 * c.k),
-    distance: 8 * c.k,
-    direction: NEG,
-  });
+  if (c.gussets) {
+    addLatchGussets(x, 'bottom');
+  } else {
+    b.step({
+      body: 'bottom',
+      name: 'Catch Ears',
+      op: 'add',
+      base: 'XZ',
+      rects: latchEars(c, x.pB - 7 * c.k),
+      distance: 8 * c.k,
+      direction: NEG,
+    });
+  }
   holeCut(x, 'bottom', 'Catch Ear Hole', [{ x: -4 * c.k, y: x.pB }]);
 }
 
@@ -238,7 +244,7 @@ function lidShell(x: Ctx): void {
     distance: c.ht - c.t,
     direction: POS,
   });
-  addLidCornersAndGussets(x);
+  addLidReinforcedCorners(x);
 }
 
 function lidHingeAndLatch(x: Ctx): void {
@@ -255,17 +261,22 @@ function lidHingeAndLatch(x: Ctx): void {
     distance: c.sw,
     direction: POS,
   });
+  if (c.gussets) addHingeGussets(x, 'lid');
   holeCut(x, 'lid', 'Hinge Hole Top', [{ x: x.axY, y: c.hb }]);
   if (c.latches === 0) return;
-  b.step({
-    body: 'lid',
-    name: 'Latch Ears',
-    op: 'add',
-    base: 'XZ',
-    rects: latchEars(c, c.hb),
-    distance: 8 * k,
-    direction: NEG,
-  });
+  if (c.gussets) {
+    addLatchGussets(x, 'lid');
+  } else {
+    b.step({
+      body: 'lid',
+      name: 'Latch Ears',
+      op: 'add',
+      base: 'XZ',
+      rects: latchEars(c, c.hb),
+      distance: 8 * k,
+      direction: NEG,
+    });
+  }
   holeCut(x, 'lid', 'Latch Ear Hole', [{ x: -4 * k, y: x.pT }]);
 }
 
@@ -289,17 +300,19 @@ function lidHandle(x: Ctx): void {
     distance: 16 * k,
     direction: POS,
   });
+  addHandlePostGussets(x);
   holeCut(x, 'lid', 'Handle Post Hole', [{ x: x.hy, y: x.hz }]);
 }
 
 function latchArms(x: Ctx): void {
   const { b, c } = x;
   const k = c.k;
+  const ear = c.earW;
   c.latchCenters.forEach((xc, i) => {
     const xa = xc - c.latchLen / 2;
     const body = `arm${String(i + 1)}`;
-    const width = c.latchLen - 2 * 4 * k - 0.6 * k;
-    const arm = xzRect(xa + 4 * k + 0.3 * k, x.pB - 4 * k, width, x.pT - x.pB + 8 * k);
+    const width = c.latchLen - 2 * ear - 0.6 * k;
+    const arm = xzRect(xa + ear + 0.3 * k, x.pB - 4 * k, width, x.pT - x.pB + 8 * k);
     b.step({
       body,
       name: `Latch Arm ${String(i + 1)}`,
@@ -406,7 +419,9 @@ function summarizeCorners(c: RuggedBoxDims): string {
   const extras: string[] = [];
   if (c.edgeChamfer >= 0.25) extras.push(`edge chamfer ${String(c.edgeChamfer)} mm`);
   if (c.reinforcedCorners) extras.push('reinforced corners');
-  if (c.gussets) extras.push(`${String(c.gussetThick)}x${String(c.gussetHeight)} mm gussets`);
+  if (c.gussets) {
+    extras.push(`latch & hinge gussets ${String(c.gussetThick)}x${String(c.gussetDepth)} mm`);
+  }
   return [styleText, ...extras].join(', ');
 }
 
