@@ -148,4 +148,67 @@ describe('Parametric generators real OCCT rebuild', () => {
     expect(ruggedClip.status).toBe('ok');
     expect(ruggedClip.shapes).toHaveLength(1);
   }, 120_000);
+
+  it('rebuilds Nuts & Bolts modeled threads and custom/disabled chamfers in real OCCT', async () => {
+    const plain = await rebuildPlanInOcct(BOLT_TOOL_DEFINITION, {
+      partMode: 'bolt-and-nut',
+      system: 'metric',
+      metricSize: 'M6',
+      headStyle: 'hex',
+      metricLength: '25',
+      nutStyle: 'hex',
+      modelThreads: false,
+      enableChamfer: true,
+      chamferMode: 'standard',
+    });
+    expect(plain.status).toBe('ok');
+    expect(plain.shapes).toHaveLength(2);
+    const plainBolt = plain.shapes[0];
+    const plainNut = plain.shapes[1];
+    expect(plainBolt).toBeDefined();
+    expect(plainNut).toBeDefined();
+    if (!plainBolt || !plainNut) return;
+
+    const threaded = await rebuildPlanInOcct(BOLT_TOOL_DEFINITION, {
+      partMode: 'bolt-and-nut',
+      system: 'metric',
+      metricSize: 'M6',
+      headStyle: 'hex',
+      metricLength: '25',
+      nutStyle: 'hex',
+      modelThreads: true,
+      enableChamfer: true,
+      chamferMode: 'custom',
+      chamferSizeMm: 1.2,
+      chamferAngleDeg: 30,
+    });
+    expect(threaded.status).toBe('ok');
+    expect(threaded.shapes).toHaveLength(2);
+    const thBolt = threaded.shapes[0];
+    const thNut = threaded.shapes[1];
+    expect(thBolt).toBeDefined();
+    expect(thNut).toBeDefined();
+    if (!thBolt || !thNut) return;
+
+    // Modeled threads cut grooves into major diameter on bolt & keep bore crests inside nut
+    expect(thBolt.faceCount).toBeGreaterThan(plainBolt.faceCount);
+    expect(thBolt.volumeMm3).toBeLessThan(plainBolt.volumeMm3);
+    expect(thNut.faceCount).toBeGreaterThan(plainNut.faceCount);
+    expect(thNut.volumeMm3).toBeGreaterThan(plainNut.volumeMm3);
+
+    const noChamfer = await rebuildPlanInOcct(BOLT_TOOL_DEFINITION, {
+      partMode: 'bolt-and-nut',
+      system: 'metric',
+      metricSize: 'M6',
+      headStyle: 'hex',
+      metricLength: '25',
+      nutStyle: 'hex',
+      modelThreads: false,
+      enableChamfer: false,
+    });
+    expect(noChamfer.status).toBe('ok');
+    expect(noChamfer.shapes).toHaveLength(2);
+    expect(noChamfer.shapes[0]?.volumeMm3).toBeGreaterThan(plainBolt.volumeMm3);
+    expect(noChamfer.shapes[1]?.volumeMm3).toBeGreaterThan(plainNut.volumeMm3);
+  }, 120_000);
 });

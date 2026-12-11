@@ -1,5 +1,12 @@
 import type { NodeId, ParametricBasePlane } from '@3da/core';
 import type { BoltHeadStyle, NutStyle, ResolvedBoltSpec } from './boltTables';
+import {
+  emitBoltThreadShank,
+  emitNutBoreThreadsAndChamfer,
+  emitPartialBoltShank,
+  fastenerPlaneAt as planeAt,
+  resolveBoltTipChamfer,
+} from './boltThreadsChamfer';
 import type { RuggedPlanBuilder } from './ruggedBoxBuilder';
 import { r3 } from './ruggedBoxDims';
 
@@ -17,20 +24,10 @@ export type FastenerAxisPlacement = {
   readonly clearanceMm?: number | undefined;
   readonly skipPartialThread?: boolean | undefined;
   readonly skipTipChamfer?: boolean | undefined;
+  readonly skipModeledThreads?: boolean | undefined;
+  readonly skipNutChamfer?: boolean | undefined;
   readonly hexNutLabel?: string | undefined;
 };
-
-function planeAt(
-  b: RuggedPlanBuilder,
-  p: FastenerAxisPlacement,
-  localZ: number,
-  label: string,
-): NodeId | undefined {
-  const sign = p.direction === 'positive' ? 1 : -1;
-  const offset = r3(p.originOffsetMm + sign * localZ);
-  if (Math.abs(offset) < 1e-4) return undefined;
-  return b.plane(p.base, offset, label);
-}
 
 function emitButtonOrFlatHead(
   b: RuggedPlanBuilder,
@@ -154,8 +151,13 @@ function emitShank(
     tipStartZ > head.headH + gripLen + grooveH + 0.5;
   const shankBaseZ =
     headStyle === 'flat' || hasPartialCue ? r3(Math.max(0.05, head.headH - overlap)) : 0;
+  const useModeledThreads = spec.modelThreads && !p.skipModeledThreads;
 
   if (!hasPartialCue) {
+    if (useModeledThreads) {
+      emitBoltThreadShank(b, spec, p, shankBaseZ, head.headH, tipStartZ, minorD, false);
+      return;
+    }
     b.step({
       body: p.bodyKey,
       name: `${p.namePrefix} Shaft`,
@@ -169,38 +171,17 @@ function emitShank(
     return;
   }
 
-  const grooveZ = r3(head.headH + gripLen);
-  const grooveOverlap = r3(Math.min(0.06, grooveH * 0.25));
-  b.step({
-    body: p.bodyKey,
-    name: `${p.namePrefix} Grip Shank`,
-    op: 'add',
-    base: p.base,
-    planeId: planeAt(b, p, shankBaseZ, `${p.namePrefix} grip start`),
-    circles: [{ ...at, d: dMm }],
-    distance: r3(grooveZ - shankBaseZ),
-    direction: p.direction,
-  });
-  b.step({
-    body: p.bodyKey,
-    name: `${p.namePrefix} Thread Runout`,
-    op: 'add',
-    base: p.base,
-    planeId: planeAt(b, p, grooveZ - grooveOverlap, `${p.namePrefix} runout start`),
-    circles: [{ ...at, d: minorD }],
-    distance: r3(grooveH + grooveOverlap * 2),
-    direction: p.direction,
-  });
-  b.step({
-    body: p.bodyKey,
-    name: `${p.namePrefix} Threaded Shaft`,
-    op: 'add',
-    base: p.base,
-    planeId: planeAt(b, p, grooveZ + grooveH, `${p.namePrefix} thread start`),
-    circles: [{ ...at, d: dMm }],
-    distance: r3(tipStartZ - (grooveZ + grooveH)),
-    direction: p.direction,
-  });
+  emitPartialBoltShank(
+    b,
+    spec,
+    p,
+    shankBaseZ,
+    r3(head.headH + gripLen),
+    grooveH,
+    tipStartZ,
+    minorD,
+    useModeledThreads,
+  );
 }
 
 /** Emits a native 3DA bolt solid along `place.base` starting at `place.originOffsetMm`. */
@@ -216,7 +197,12 @@ export function emitBoltSolid(
 
   emitHead(b, spec, place, headStyle);
   const totalZ = headStyle === 'flat' ? lengthMm : r3(head.headH + lengthMm);
-  const tipChamferH = place.skipTipChamfer ? 0 : r3(Math.min(0.8 * pitchMm, dMm * 0.22));
+  const shankAvailLen = headStyle === 'flat' ? Math.max(0.5, lengthMm - head.headH) : lengthMm;
+  const { tipChamferH, tipEndD } = resolveBoltTipChamfer(
+    spec,
+    shankAvailLen,
+    place.skipTipChamfer === true,
+  );
   const tipStartZ = r3(totalZ - tipChamferH);
   const minorD = r3(Math.max(dMm * 0.72, dMm - 1.0825 * pitchMm));
 
@@ -237,7 +223,7 @@ export function emitBoltSolid(
         name: `${place.namePrefix} Tip End`,
         base: place.base,
         planeId: planeAt(b, place, totalZ, `${place.namePrefix} tip end`),
-        circles: [{ ...at, d: minorD }],
+        circles: [{ ...at, d: tipEndD }],
       },
     });
   }
@@ -486,14 +472,15 @@ export function emitNutSolid(
     });
   }
 
-  b.step({
-    body: place.bodyKey,
-    name: `${label} Bore`,
-    op: 'cut',
-    base: place.base,
-    planeId: basePlane,
-    circles: [{ ...at, d: boreD }],
-    distance: boreDepth,
-    direction: place.direction,
-  });
+  emitNutBoreThreadsAndChamfer(
+    b,
+    spec,
+    place,
+    style,
+    label,
+    boreD,
+    boreDepth,
+    place.skipModeledThreads === true,
+    place.skipNutChamfer === true,
+  );
 }

@@ -178,4 +178,78 @@ describe('boltPlan', () => {
     for (let i = 2; i < pos.length; i += 3) minZ = Math.min(minZ, pos[i] ?? Infinity);
     expect(minZ).toBeCloseTo(0, 5);
   });
+
+  it('emits modeled bolt/nut threads and custom/disabled chamfers accurately and validates chamfer bounds', () => {
+    const threaded = buildParametricPlan(
+      BOLT_TOOL_DEFINITION,
+      {
+        partMode: 'bolt-and-nut',
+        system: 'metric',
+        metricSize: 'M6',
+        metricLength: '25',
+        modelThreads: true,
+        enableChamfer: true,
+        chamferMode: 'custom',
+        chamferSizeMm: 1.2,
+        chamferAngleDeg: 30,
+      },
+      { componentId: 'comp-1', idGen: makeIdGen('th') },
+    );
+    expect(threaded.valid).toBe(true);
+    expect(threaded.input?.features.some((f) => f.name === 'Bolt Thread Geometry')).toBe(true);
+    expect(threaded.input?.features.some((f) => f.name === 'Hex Nut Thread Geometry')).toBe(true);
+    expect(threaded.input?.features.some((f) => f.name === 'Bolt Tip Chamfer')).toBe(true);
+    expect(threaded.input?.features.some((f) => f.name === 'Hex Nut Entry Chamfer')).toBe(true);
+    expect(threaded.input?.features.some((f) => f.name === 'Hex Nut Exit Chamfer')).toBe(true);
+    expect(threaded.summaryLines[3]).toContain('Modeled threads');
+    expect(threaded.summaryLines[3]).toContain('1.2 mm × 30°');
+
+    const noChamfer = buildParametricPlan(
+      BOLT_TOOL_DEFINITION,
+      {
+        partMode: 'bolt-and-nut',
+        system: 'metric',
+        metricSize: 'M6',
+        metricLength: '25',
+        modelThreads: false,
+        enableChamfer: false,
+      },
+      { componentId: 'comp-1', idGen: makeIdGen('nochamf') },
+    );
+    expect(noChamfer.valid).toBe(true);
+    expect(noChamfer.input?.features.some((f) => f.name === 'Bolt Tip Chamfer')).toBe(false);
+    expect(noChamfer.input?.features.some((f) => f.name === 'Hex Nut Entry Chamfer')).toBe(false);
+    expect(noChamfer.summaryLines[3]).toContain('Plain shank/bore');
+    expect(noChamfer.summaryLines[3]).toContain('Chamfer Off');
+
+    const badSize = buildParametricPlan(
+      BOLT_TOOL_DEFINITION,
+      {
+        system: 'metric',
+        metricSize: 'M6',
+        enableChamfer: true,
+        chamferMode: 'custom',
+        chamferSizeMm: 8,
+        chamferAngleDeg: 45,
+      },
+      { componentId: 'comp-1' },
+    );
+    expect(badSize.valid).toBe(false);
+    expect(badSize.errors[0]).toContain('Chamfer size');
+
+    const badAngle = buildParametricPlan(
+      BOLT_TOOL_DEFINITION,
+      {
+        system: 'metric',
+        metricSize: 'M6',
+        enableChamfer: true,
+        chamferMode: 'custom',
+        chamferSizeMm: 1.0,
+        chamferAngleDeg: 85,
+      },
+      { componentId: 'comp-1' },
+    );
+    expect(badAngle.valid).toBe(false);
+    expect(badAngle.errors[0]).toContain('Chamfer angle');
+  });
 });

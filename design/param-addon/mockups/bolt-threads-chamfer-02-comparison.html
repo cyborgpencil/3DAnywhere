@@ -1,0 +1,80 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+:root { --bg:#1b1e21; --panel:#262a2e; --panel2:#2f3439; --line:#3a4046; --txt:#d9dde1; --dim:#8b939b; --tq:#2ec4c6; --or:#ff8a3d; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { width:1280px; height:720px; background:var(--bg); font-family:Inter,Roboto,'Segoe UI',sans-serif; color:var(--txt); padding:22px 26px; display:flex; flex-direction:column; gap:16px; }
+.top { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--line); padding-bottom:12px; }
+.top h2 { font-size:20px; font-weight:700; }
+.tag { font-size:12px; color:var(--tq); background:#2ec4c618; border:1px solid #2ec4c655; padding:5px 12px; border-radius:10px; font-weight:600; }
+.cols { display:grid; grid-template-columns:1fr 1fr 1fr; gap:18px; flex:1; }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:16px; display:flex; flex-direction:column; justify-content:space-between; }
+.card.hi { border-color:var(--tq); box-shadow:0 0 0 1px #2ec4c644; }
+.card h3 { font-size:15px; font-weight:700; margin-bottom:4px; }
+.sub { font-size:12px; color:var(--dim); margin-bottom:12px; }
+.diag { background:var(--bg); border:1px solid var(--line); border-radius:12px; height:360px; display:flex; align-items:center; justify-content:center; }
+.meta { margin-top:12px; background:var(--panel2); border-radius:10px; padding:10px 12px; font-size:12px; line-height:1.5; }
+.meta b { color:var(--tq); }
+</style>
+</head>
+<body>
+  <div class="top">
+    <h2>Nuts and Bolts — Thread Geometry &amp; Chamfer Configurations</h2>
+    <span class="tag">Desktop 1280 × 720 · Real OCCT Kernel Profiles</span>
+  </div>
+  <div class="cols">
+    <div class="card">
+      <div>
+        <h3>1. Default: Plain + Standard 45° Chamfer</h3>
+        <div class="sub">Threads OFF · Chamfers ON (Standard auto size, 45°)</div>
+        <div class="diag">
+          <svg width="340" height="310" viewBox="0 0 340 310">
+            <polygon points="45,75 85,75 100,115 85,155 45,155 30,115" fill="#46525d" stroke="#2ec4c6" stroke-width="2.5"/>
+            <rect x="100" y="97" width="165" height="36" fill="#53616e" stroke="#2ec4c6" stroke-width="2"/>
+            <polygon points="265,97 278,104 278,126 265,133" fill="#53616e" stroke="#ff8a3d" stroke-width="2"/>
+            <rect x="65" y="195" width="210" height="72" rx="6" fill="#3a454f" stroke="#2ec4c6" stroke-width="2"/>
+            <polygon points="95,195 110,208 230,208 245,195 245,267 230,254 110,254 95,267" fill="#1b1e21" stroke="#ff8a3d" stroke-width="2"/>
+            <text x="170" y="236" text-anchor="middle" fill="#8b939b" font-size="12">Plain cylindrical bore + 45° lead-in</text>
+          </svg>
+        </div>
+      </div>
+      <div class="meta"><b>Fastest rebuild</b> · Smallest STL/3MF mesh · Clean 45° tip &amp; nut entry/exit chamfers.</div>
+    </div>
+    <div class="card hi">
+      <div>
+        <h3>2. Modeled Threads + Custom 30° Chamfer</h3>
+        <div class="sub">Threads ON · Custom chamfer 1.2 mm × 30°</div>
+        <div class="diag">
+          <svg width="340" height="310" viewBox="0 0 340 310">
+            <polygon points="45,75 85,75 100,115 85,155 45,155 30,115" fill="#46525d" stroke="#2ec4c6" stroke-width="2.5"/>
+            <path d="M100,97 L115,97 L123,103 L131,97 L139,103 L147,97 L155,103 L163,97 L171,103 L179,97 L187,103 L195,97 L203,103 L211,97 L219,103 L227,97 L235,103 L243,97 L253,97 L278,108 L278,122 L253,133 L243,133 L235,127 L227,133 L219,127 L211,133 L203,127 L195,133 L187,127 L179,133 L171,127 L163,133 L155,127 L147,133 L139,127 L131,133 L123,127 L115,133 L100,133 Z" fill="#53616e" stroke="#2ec4c6" stroke-width="2"/>
+            <rect x="65" y="195" width="210" height="72" rx="6" fill="#3a454f" stroke="#2ec4c6" stroke-width="2"/>
+            <path d="M90,195 L112,210 L122,204 L132,210 L142,204 L152,210 L162,204 L172,210 L182,204 L192,210 L202,204 L212,210 L228,210 L250,195 L250,267 L228,252 L212,252 L202,258 L192,252 L182,258 L172,252 L162,258 L152,252 L142,258 L132,252 L122,258 L112,252 L90,267 Z" fill="#1b1e21" stroke="#ff8a3d" stroke-width="2"/>
+            <text x="170" y="236" text-anchor="middle" fill="#2ec4c6" font-size="12">Modeled bore crests + clearance</text>
+          </svg>
+        </div>
+      </div>
+      <div class="meta"><b>3D print ready threads</b> · Bore clearance applied directly to thread minor/major diameters.</div>
+    </div>
+    <div class="card">
+      <div>
+        <h3>3. Chamfers OFF (Square-Cut Ends)</h3>
+        <div class="sub">Threads ON or OFF · Chamfers OFF (No bevels)</div>
+        <div class="diag">
+          <svg width="340" height="310" viewBox="0 0 340 310">
+            <polygon points="45,75 85,75 100,115 85,155 45,155 30,115" fill="#46525d" stroke="#2ec4c6" stroke-width="2.5"/>
+            <rect x="100" y="97" width="178" height="36" fill="#53616e" stroke="#2ec4c6" stroke-width="2"/>
+            <line x1="278" y1="90" x2="278" y2="140" stroke="#ff8a3d" stroke-width="2" stroke-dasharray="4 3"/>
+            <rect x="65" y="195" width="210" height="72" rx="6" fill="#3a454f" stroke="#2ec4c6" stroke-width="2"/>
+            <rect x="110" y="195" width="120" height="72" fill="#1b1e21" stroke="#ff8a3d" stroke-width="2"/>
+            <text x="170" y="236" text-anchor="middle" fill="#8b939b" font-size="12">90° square tip &amp; straight bore edge</text>
+          </svg>
+        </div>
+      </div>
+      <div class="meta"><b>Exact length face</b> · Useful for flush pin ends, custom post-machining, or external chamfers.</div>
+    </div>
+  </div>
+</body>
+</html>

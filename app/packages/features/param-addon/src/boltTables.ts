@@ -22,6 +22,7 @@ export type BoltHeadStyle = 'hex' | 'shcs' | 'button' | 'flat';
 export type BoltLengthMode = 'standard' | 'custom';
 export type BoltPartMode = 'bolt-only' | 'bolt-and-nut' | 'nut-only';
 export type NutStyle = 'hex' | 'square' | 'nyloc' | 'flange' | 'wing' | 'cap';
+export type ChamferMode = 'standard' | 'custom';
 
 export type BoltHeadDimsMm = {
   readonly headD: number;
@@ -53,6 +54,11 @@ export type ResolvedBoltSpec = {
   readonly head: BoltHeadDimsMm;
   readonly nutAFMm: number;
   readonly nutHMm: number;
+  readonly modelThreads: boolean;
+  readonly enableChamfer: boolean;
+  readonly chamferMode: ChamferMode;
+  readonly chamferSizeMm: number;
+  readonly chamferAngleDeg: number;
 };
 
 const NUT_STANDARD_LABELS: Readonly<Record<NutStyle, string>> = {
@@ -224,6 +230,32 @@ function resolveNutClearance(values: ParametricValues): number {
   return round3(Math.max(0, Math.min(1.0, raw)));
 }
 
+function resolveThreadAndChamfer(
+  values: ParametricValues,
+  dMm: number,
+  pitchMm: number,
+): {
+  readonly modelThreads: boolean;
+  readonly enableChamfer: boolean;
+  readonly chamferMode: ChamferMode;
+  readonly chamferSizeMm: number;
+  readonly chamferAngleDeg: number;
+} {
+  const modelThreads = values.modelThreads === true;
+  const enableChamfer = values.enableChamfer !== false;
+  const chamferMode: ChamferMode = values.chamferMode === 'custom' ? 'custom' : 'standard';
+  const stdSizeMm = round3(Math.min(0.8 * pitchMm, dMm * 0.22));
+  const rawSize = Number(values.chamferSizeMm ?? stdSizeMm);
+  const rawAngle = Number(values.chamferAngleDeg ?? 45);
+  return {
+    modelThreads,
+    enableChamfer,
+    chamferMode,
+    chamferSizeMm: chamferMode === 'custom' ? round3(rawSize) : stdSizeMm,
+    chamferAngleDeg: chamferMode === 'custom' ? Math.round(rawAngle) : 45,
+  };
+}
+
 function resolveMetricBolt(
   values: ParametricValues,
   threadSeries: BoltThreadSeries,
@@ -251,6 +283,7 @@ function resolveMetricBolt(
   const includeNut = partMode !== 'bolt-only';
   const threadLengthMm = partialThread ? isoThreadLengthMm(row.dMm, lengthMm) : lengthMm;
   const head = metricHeadDims(row, headStyle);
+  const tc = resolveThreadAndChamfer(values, row.dMm, pitchMm);
   return {
     system: 'metric',
     sizeLabel: row.size,
@@ -273,6 +306,7 @@ function resolveMetricBolt(
     head,
     nutAFMm: row.nutAF,
     nutHMm: row.nutH,
+    ...tc,
   };
 }
 
@@ -309,6 +343,7 @@ function resolveSaeBolt(
   const includeNut = partMode !== 'bolt-only';
   const threadLengthMm = partialThread ? saeThreadLengthMm(dMm, lengthMm) : lengthMm;
   const head = saeHeadDims(row, headStyle);
+  const tc = resolveThreadAndChamfer(values, dMm, pitchMm);
   return {
     system: 'sae',
     sizeLabel: row.size,
@@ -331,6 +366,7 @@ function resolveSaeBolt(
     head,
     nutAFMm: inToMm(row.nutAFIn),
     nutHMm: inToMm(row.nutHIn),
+    ...tc,
   };
 }
 
@@ -347,49 +383,14 @@ export function resolveBoltSpec(values: ParametricValues): ResolvedBoltSpec {
     : resolveMetricBolt(values, threadSeries, headStyle, lengthMode);
 }
 
-/** Resolves a standard fastener spec by nominal diameter (mm) for shared hardware reuse. */
-export function resolveFastenerSpecByDiameter(
+function fallbackFastenerSpec(
   dMm: number,
   lengthMm: number,
-  opts?: {
-    readonly headStyle?: BoltHeadStyle | undefined;
-    readonly nutStyle?: NutStyle | undefined;
-    readonly nutClearanceMm?: number | undefined;
-    readonly partMode?: BoltPartMode | undefined;
-  },
+  headStyle: BoltHeadStyle,
+  nutStyle: NutStyle,
+  nutClearanceMm: number,
+  partMode: BoltPartMode,
 ): ResolvedBoltSpec {
-  const headStyle = opts?.headStyle ?? 'shcs';
-  const nutStyle = opts?.nutStyle ?? 'hex';
-  const nutClearanceMm = opts?.nutClearanceMm ?? 0;
-  const partMode = opts?.partMode ?? 'bolt-and-nut';
-  const metricHit = METRIC_BOLT_SIZES.find((r) => Math.abs(r.dMm - dMm) <= 0.05);
-  if (metricHit) {
-    return resolveBoltSpec({
-      system: 'metric',
-      metricSize: metricHit.size,
-      threadSeries: 'coarse',
-      headStyle,
-      lengthMode: 'custom',
-      customLengthMm: lengthMm,
-      partMode,
-      nutStyle,
-      nutClearanceMm,
-    });
-  }
-  const saeHit = SAE_BOLT_SIZES.find((r) => Math.abs(r.dIn * MM_PER_IN - dMm) <= 0.05);
-  if (saeHit) {
-    return resolveBoltSpec({
-      system: 'sae',
-      saeSize: saeHit.size,
-      threadSeries: 'coarse',
-      headStyle,
-      lengthMode: 'custom',
-      customLengthMm: lengthMm,
-      partMode,
-      nutStyle,
-      nutClearanceMm,
-    });
-  }
   const r1 = (n: number): number => Math.round(n * 10) / 10;
   const hexAF = r1(1.7 * dMm);
   const shcsD = r1(1.75 * dMm + 0.25);
@@ -426,5 +427,63 @@ export function resolveFastenerSpecByDiameter(
     head,
     nutAFMm: r1(1.8 * dMm),
     nutHMm: r1(0.8 * dMm),
+    modelThreads: false,
+    enableChamfer: true,
+    chamferMode: 'standard',
+    chamferSizeMm: round3(Math.min(0.8 * pitchMm, dMm * 0.22)),
+    chamferAngleDeg: 45,
+  };
+}
+
+/** Resolves a standard fastener spec by nominal diameter (mm) for shared hardware reuse. */
+export function resolveFastenerSpecByDiameter(
+  dMm: number,
+  lengthMm: number,
+  opts?: {
+    readonly headStyle?: BoltHeadStyle | undefined;
+    readonly nutStyle?: NutStyle | undefined;
+    readonly nutClearanceMm?: number | undefined;
+    readonly partMode?: BoltPartMode | undefined;
+    readonly enableChamfer?: boolean | undefined;
+  },
+): ResolvedBoltSpec {
+  const headStyle = opts?.headStyle ?? 'shcs';
+  const nutStyle = opts?.nutStyle ?? 'hex';
+  const nutClearanceMm = opts?.nutClearanceMm ?? 0;
+  const partMode = opts?.partMode ?? 'bolt-and-nut';
+  const enableChamfer = opts?.enableChamfer ?? false;
+  const metricHit = METRIC_BOLT_SIZES.find((r) => Math.abs(r.dMm - dMm) <= 0.05);
+  if (metricHit) {
+    return resolveBoltSpec({
+      system: 'metric',
+      metricSize: metricHit.size,
+      threadSeries: 'coarse',
+      headStyle,
+      lengthMode: 'custom',
+      customLengthMm: lengthMm,
+      partMode,
+      nutStyle,
+      nutClearanceMm,
+      enableChamfer,
+    });
+  }
+  const saeHit = SAE_BOLT_SIZES.find((r) => Math.abs(r.dIn * MM_PER_IN - dMm) <= 0.05);
+  if (saeHit) {
+    return resolveBoltSpec({
+      system: 'sae',
+      saeSize: saeHit.size,
+      threadSeries: 'coarse',
+      headStyle,
+      lengthMode: 'custom',
+      customLengthMm: lengthMm,
+      partMode,
+      nutStyle,
+      nutClearanceMm,
+      enableChamfer,
+    });
+  }
+  return {
+    ...fallbackFastenerSpec(dMm, lengthMm, headStyle, nutStyle, nutClearanceMm, partMode),
+    enableChamfer,
   };
 }

@@ -1,0 +1,113 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+:root { --bg:#1b1e21; --panel:#262a2e; --panel2:#2f3439; --line:#3a4046; --txt:#d9dde1; --dim:#8b939b; --tq:#2ec4c6; --or:#ff8a3d; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { width:1280px; height:720px; background:var(--bg); font-family:Inter,Roboto,'Segoe UI',sans-serif; color:var(--txt); overflow:hidden; position:relative; }
+.canvas { position:absolute; inset:0; background:radial-gradient(ellipse at 66% 48%, #252a30 0%, #1b1e21 72%); }
+.rail { position:absolute; top:10px; bottom:52px; width:66px; background:var(--panel); border:1px solid var(--line); border-radius:14px; display:flex; flex-direction:column; align-items:center; padding:6px 0; gap:2px; }
+.rail.l { left:8px; } .rail.r { right:8px; }
+.btn { width:60px; height:42px; border-radius:10px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:11px; color:var(--dim); }
+.btn.on { background:#2ec4c622; color:var(--tq); outline:1.5px solid var(--tq); }
+.mdd { width:58px; height:28px; border-radius:8px; background:var(--bg); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; }
+.pill { position:absolute; top:10px; left:54%; transform:translateX(-50%); font-size:12px; background:#262a2ef0; border:1px solid var(--line); padding:5px 14px; border-radius:12px; }
+.pill b { color:var(--tq); }
+.dialog { position:absolute; left:84px; top:10px; width:414px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:10px 12px; box-shadow:0 12px 32px #000b; }
+.dhead { display:flex; justify-content:space-between; align-items:center; margin-bottom:7px; }
+.dhead h3 { font-size:14px; font-weight:700; }
+.badge { font-size:10.5px; padding:2px 7px; border-radius:7px; background:#2ec4c620; color:var(--tq); border:1px solid #2ec4c644; font-weight:600; }
+.presets { display:flex; gap:4px; margin-bottom:7px; flex-wrap:wrap; }
+.pchip { flex:1; min-width:85px; height:25px; border-radius:7px; background:var(--bg); border:1px solid var(--line); font-size:10.5px; display:flex; align-items:center; justify-content:center; color:var(--dim); white-space:nowrap; padding:0 6px; }
+.pchip.sel { border-color:var(--tq); color:var(--tq); background:#2ec4c61a; font-weight:700; }
+.grid { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+.sec { grid-column:1 / -1; font-size:10.5px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; color:var(--tq); padding-top:3px; }
+.fld { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:4px 8px; display:flex; justify-content:space-between; align-items:center; font-size:11px; min-height:27px; gap:4px; }
+.fld.hi { border-color:#2ec4c6aa; background:#1c2b2e; }
+.fld.span2 { grid-column:1 / -1; }
+.fld span { color:var(--dim); } .fld b { color:var(--txt); } .fld.sel b::after { content:' ▾'; color:var(--dim); }
+.chk { width:14px; height:14px; border-radius:4px; border:1.5px solid var(--tq); background:#2ec4c622; display:inline-block; flex-shrink:0; }
+.chk.on { background:var(--tq); position:relative; }
+.chk.on::after { content:'✓'; position:absolute; inset:0; font-size:10px; line-height:12px; text-align:center; color:#0d1f20; font-weight:800; }
+.sum { margin-top:8px; background:#2ec4c614; border:1px solid #2ec4c644; border-radius:9px; padding:7px 9px; font-size:11px; line-height:1.42; color:var(--txt); }
+.sum b { color:var(--tq); }
+.dbtns { display:flex; gap:8px; margin-top:8px; }
+.dbtns div { flex:1; height:32px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; }
+.ok { background:var(--tq); color:#0d1f20; } .no { background:var(--panel2); color:var(--txt); }
+.callout { position:absolute; background:#262a2ef0; border:1px solid #2ec4c666; border-radius:10px; padding:6px 10px; font-size:11px; line-height:1.35; box-shadow:0 6px 18px #0009; }
+.callout b { color:var(--tq); }
+.tabs { position:absolute; left:8px; right:8px; bottom:6px; height:38px; background:var(--panel); border:1px solid var(--line); border-radius:14px; display:flex; align-items:center; padding:0 10px; gap:6px; font-size:12px; color:var(--dim); }
+.tab.sel { background:var(--panel2); color:var(--txt); padding:4px 12px; border-radius:8px; border-bottom:2px solid var(--tq); }
+.cube { position:absolute; right:86px; bottom:58px; width:78px; height:78px; background:#262a2edd; border:1px solid var(--line); border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:700; color:var(--dim); }
+</style>
+</head>
+<body>
+  <div class="canvas"></div>
+  <div class="pill"><b>Part 1</b> · Nuts and Bolts · Threads &amp; Custom Chamfers</div>
+  <div class="rail l">
+    <div class="mdd">Part ▾</div>
+    <div class="btn">Extrude</div><div class="btn">Revolve</div><div class="btn">Fillet</div>
+    <div class="btn">Hole</div><div class="btn">Bool</div><div class="btn">Bridge</div>
+    <div class="btn on">More</div>
+  </div>
+  <div class="rail r">
+    <div class="btn on">Select</div><div class="btn">Move</div><div class="btn">Measure</div>
+    <div class="btn">Lay flat</div><div class="btn">Export</div><div class="btn">Settings</div>
+  </div>
+  <div class="dialog">
+    <div class="dhead"><h3>Nuts and Bolts (Metric &amp; SAE)</h3><span class="badge">Lay flat ON</span></div>
+    <div class="presets">
+      <div class="pchip">M6×25 + Nut</div>
+      <div class="pchip sel">M6×25 Threaded + 30°</div>
+      <div class="pchip">M8 Wing Nut</div>
+    </div>
+    <div class="grid">
+      <div class="sec">Standard &amp; Output</div>
+      <div class="fld sel"><span>Standard</span><b>Metric (ISO)</b></div>
+      <div class="fld sel"><span>Generate</span><b>Bolt + Nut</b></div>
+      <div class="fld sel"><span>Metric size</span><b>M6 (Ø 6 mm)</b></div>
+      <div class="fld sel"><span>Thread series</span><b>Coarse (ISO)</b></div>
+      <div class="sec">Bolt Head &amp; Length</div>
+      <div class="fld sel"><span>Head style</span><b>Hex head</b></div>
+      <div class="fld"><span>Metric length</span><b>25 mm</b></div>
+      <div class="sec">Matching Nut</div>
+      <div class="fld sel"><span>Nut style</span><b>Hex (ISO 4032)</b></div>
+      <div class="fld"><span>Fit clearance</span><b>0.20 mm</b></div>
+      <div class="sec">Threads &amp; Chamfers</div>
+      <div class="fld hi"><span>Modeled thread geometry</span><span class="chk on"></span></div>
+      <div class="fld hi"><span>Chamfers</span><span class="chk on"></span></div>
+      <div class="fld hi sel span2"><span>Chamfer preset</span><b>Custom size &amp; angle</b></div>
+      <div class="fld hi"><span>Chamfer size (mm)</span><b>1.2</b></div>
+      <div class="fld hi"><span>Chamfer angle (°)</span><b>30</b></div>
+    </div>
+    <div class="sum">
+      <b>M6-1.0 × 25 + Hex Nut</b> · Modeled threads · Chamfer 1.2 mm × 30°<br/>
+      ISO 4017 / ISO 4032 · Major Ø 6 mm · 2 bodies
+    </div>
+    <div class="dbtns"><div class="no">Close</div><div class="ok">Generate</div></div>
+  </div>
+
+  <svg style="position:absolute;left:515px;top:95px;width:680px;height:520px;" viewBox="0 0 680 520">
+    <!-- Hex head -->
+    <polygon points="105,155 155,155 175,215 155,275 105,275 85,215" fill="#46525d" stroke="#2ec4c6" stroke-width="2.5"/>
+    <!-- Ribbed modeled shank -->
+    <rect x="175" y="191" width="16" height="48" fill="#53616e" stroke="#2ec4c6" stroke-width="2"/>
+    <path d="M191,191 L199,198 L207,191 L215,198 L223,191 L231,198 L239,191 L247,198 L255,191 L263,198 L271,191 L279,198 L287,191 L295,198 L303,191 L311,198 L319,191 L327,198 L335,191 L355,191 L380,203 L380,227 L355,239 L335,239 L327,232 L319,239 L311,232 L303,239 L295,232 L287,239 L279,232 L271,239 L263,232 L255,239 L247,232 L239,239 L231,232 L223,239 L215,232 L207,239 L199,232 L191,239 Z" fill="#53616e" stroke="#2ec4c6" stroke-width="2"/>
+    <!-- 30 deg tip chamfer angle arc -->
+    <line x1="355" y1="191" x2="355" y2="160" stroke="#ff8a3d" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <line x1="380" y1="203" x2="404" y2="203" stroke="#ff8a3d" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <!-- Chamfered & threaded hex nut cross-section -->
+    <polygon points="485,155 565,155 595,215 565,275 485,275 455,215" fill="#46525d" stroke="#ff8a3d" stroke-width="2.5"/>
+    <circle cx="525" cy="215" r="32" fill="#293138" stroke="#ff8a3d" stroke-width="2"/>
+    <circle cx="525" cy="215" r="24" fill="#1b1e21" stroke="#2ec4c6" stroke-width="2" stroke-dasharray="4 3"/>
+    <circle cx="525" cy="215" r="18" fill="#15181b" stroke="#8b939b" stroke-width="1.5"/>
+  </svg>
+
+  <div class="callout" style="left:565px;top:122px;max-width:300px;"><b>Modeled Thread Profile</b><br/>Alternating major/minor ruled loft crests (ISO/ASME pitch)</div>
+  <div class="callout" style="left:755px;top:378px;max-width:210px;"><b>Custom Tip Chamfer</b><br/>Size 1.2 mm · Angle 30°</div>
+  <div class="callout" style="left:925px;top:122px;max-width:255px;"><b>Nut Bore Threads &amp; Chamfers</b><br/>Entry &amp; exit lead-in chamfer cut cleanly into threaded bore</div>
+  <div class="cube">TOP / FRONT<br/>View Cube</div>
+  <div class="tabs"><div class="tab">Sketch 1</div><div class="tab sel">Part 1</div><div class="tab">Files ▾</div></div>
+</body>
+</html>

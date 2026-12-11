@@ -34,7 +34,52 @@ function validateBoltSpec(spec: ResolvedBoltSpec): string[] {
   if (spec.nutClearanceMm < 0 || spec.nutClearanceMm > 1.0) {
     errors.push('Nut fit clearance must be between 0 mm and 1.0 mm.');
   }
+  if (spec.enableChamfer && spec.chamferMode === 'custom') {
+    if (!Number.isFinite(spec.chamferSizeMm) || spec.chamferSizeMm < 0.1 || spec.chamferSizeMm > 5.0) {
+      errors.push('Chamfer size must be between 0.1 mm and 5.0 mm.');
+    }
+    if (
+      !Number.isFinite(spec.chamferAngleDeg) ||
+      spec.chamferAngleDeg < 15 ||
+      spec.chamferAngleDeg > 75
+    ) {
+      errors.push('Chamfer angle must be between 15° and 75°.');
+    }
+  }
   return errors;
+}
+
+function formatBoltSummaryLines(spec: ResolvedBoltSpec, totalZ: number): string[] {
+  const headDetail =
+    spec.headStyle === 'hex'
+      ? `Hex AF ${String(spec.head.hexAF)} mm · Head H ${String(spec.head.headH)} mm`
+      : `Head Ø ${String(spec.head.headD)} mm · H ${String(spec.head.headH)} mm · Hex key ${String(spec.head.socketAF)} mm`;
+  const nutDetail = `${NUT_STYLE_LABELS[spec.nutStyle]} (${spec.nutStandard}) · AF ${String(spec.nutAFMm)} mm · Bore Ø ${String(r3(spec.dMm + spec.nutClearanceMm))} mm`;
+
+  const bodyCount =
+    spec.partMode === 'bolt-and-nut'
+      ? `2 bodies (Bolt + ${NUT_STYLE_LABELS[spec.nutStyle]})`
+      : spec.partMode === 'nut-only'
+        ? `1 body (${NUT_STYLE_LABELS[spec.nutStyle]})`
+        : '1 body (Bolt)';
+  const threadTag = spec.modelThreads ? 'Modeled threads' : 'Plain shank/bore';
+  const chamferTag = spec.enableChamfer
+    ? `Chamfer ${String(spec.chamferSizeMm)} mm × ${String(spec.chamferAngleDeg)}° (${spec.chamferMode === 'custom' ? 'Custom' : 'Std'})`
+    : 'Chamfer Off';
+
+  return spec.partMode === 'nut-only'
+    ? [
+        `${spec.sizeLabel} ${NUT_STYLE_LABELS[spec.nutStyle]}`,
+        `${spec.nutStandard} · Major Ø ${String(spec.dMm)} mm · Pitch ${spec.threadLabel}`,
+        `${nutDetail} · ${bodyCount}`,
+        `${threadTag} · ${chamferTag}`,
+      ]
+    : [
+        `${spec.designation}${spec.partMode === 'bolt-and-nut' ? ` + ${NUT_STYLE_LABELS[spec.nutStyle]}` : ''}`,
+        `${spec.headStandard}${spec.partMode === 'bolt-and-nut' ? ` / ${spec.nutStandard}` : ''} · Major Ø ${String(spec.dMm)} mm · Pitch ${spec.threadLabel}`,
+        `${headDetail} · Overall Z ${String(totalZ)} mm · ${bodyCount}`,
+        `${threadTag} · ${chamferTag}`,
+      ];
 }
 
 /** Validates bolt/nut specs and builds native 3DA features for Metric ISO & SAE ASME fasteners. */
@@ -75,31 +120,7 @@ export function buildBoltPlan(values: ParametricValues, meta: PlanMeta): Paramet
     });
   }
 
-  const headDetail =
-    spec.headStyle === 'hex'
-      ? `Hex AF ${String(spec.head.hexAF)} mm · Head H ${String(spec.head.headH)} mm`
-      : `Head Ø ${String(spec.head.headD)} mm · H ${String(spec.head.headH)} mm · Hex key ${String(spec.head.socketAF)} mm`;
-  const nutDetail = `${NUT_STYLE_LABELS[spec.nutStyle]} (${spec.nutStandard}) · AF ${String(spec.nutAFMm)} mm · Bore Ø ${String(r3(spec.dMm + spec.nutClearanceMm))} mm`;
-
-  const bodyCount =
-    spec.partMode === 'bolt-and-nut'
-      ? `2 bodies (Bolt + ${NUT_STYLE_LABELS[spec.nutStyle]})`
-      : spec.partMode === 'nut-only'
-        ? `1 body (${NUT_STYLE_LABELS[spec.nutStyle]})`
-        : '1 body (Bolt)';
-
-  const summaryLines =
-    spec.partMode === 'nut-only'
-      ? [
-          `${spec.sizeLabel} ${NUT_STYLE_LABELS[spec.nutStyle]}`,
-          `${spec.nutStandard} · Major Ø ${String(spec.dMm)} mm · Pitch ${spec.threadLabel}`,
-          `${nutDetail} · ${bodyCount}`,
-        ]
-      : [
-          `${spec.designation}${spec.partMode === 'bolt-and-nut' ? ` + ${NUT_STYLE_LABELS[spec.nutStyle]}` : ''}`,
-          `${spec.headStandard}${spec.partMode === 'bolt-and-nut' ? ` / ${spec.nutStandard}` : ''} · Major Ø ${String(spec.dMm)} mm · Pitch ${spec.threadLabel}`,
-          `${headDetail} · Overall Z ${String(totalZ)} mm · ${bodyCount}`,
-        ];
+  const summaryLines = formatBoltSummaryLines(spec, totalZ);
 
   return {
     valid: true,

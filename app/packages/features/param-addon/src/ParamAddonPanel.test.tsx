@@ -416,4 +416,69 @@ describe('ParamAddonPanel', () => {
     expect(plan.features.some((f) => f.name === 'Bin Rounded Bottom')).toBe(true);
     expect(plan.features.some((f) => f.name.endsWith('Scoop Floor'))).toBe(true);
   });
+
+  it('toggles Nuts & Bolts modeled threads and custom chamfer size/angle enable states', () => {
+    const { onApplyPlan } = renderPanel({ initialDefinitionId: 'bolt-tool' });
+    const rootEl = container;
+    if (!rootEl) throw new Error('missing container');
+
+    const modelThreads = queryByTestId(
+      rootEl,
+      'param-addon-field-modelThreads',
+    ) as HTMLInputElement;
+    const enableChamfer = queryByTestId(
+      rootEl,
+      'param-addon-field-enableChamfer',
+    ) as HTMLInputElement;
+    const chamferMode = queryByTestId(
+      rootEl,
+      'param-addon-field-chamferMode',
+    ) as HTMLSelectElement;
+    const chamferSize = queryByTestId(
+      rootEl,
+      'param-addon-field-chamferSizeMm',
+    ) as HTMLInputElement;
+    const chamferAngle = queryByTestId(
+      rootEl,
+      'param-addon-field-chamferAngleDeg',
+    ) as HTMLInputElement;
+
+    expect(modelThreads.checked).toBe(false);
+    expect(enableChamfer.checked).toBe(true);
+    expect(chamferMode.value).toBe('standard');
+    expect(chamferMode.disabled).toBe(false);
+    expect(chamferSize.disabled).toBe(true);
+    expect(chamferAngle.disabled).toBe(true);
+
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-preset-m6-threaded-custom').click();
+    });
+    expect(modelThreads.checked).toBe(true);
+    expect(enableChamfer.checked).toBe(true);
+    expect(chamferMode.value).toBe('custom');
+    expect(chamferSize.disabled).toBe(false);
+    expect(chamferAngle.disabled).toBe(false);
+    expect(chamferSize.value).toBe('1.2');
+    expect(chamferAngle.value).toBe('30');
+
+    act(() => {
+      enableChamfer.click();
+    });
+    expect(enableChamfer.checked).toBe(false);
+    expect(chamferMode.disabled).toBe(true);
+    expect(chamferSize.disabled).toBe(true);
+    expect(chamferAngle.disabled).toBe(true);
+
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-preset-m6-threaded-custom').click();
+    });
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-generate').click();
+    });
+    expect(onApplyPlan).toHaveBeenCalledTimes(1);
+    const [plan] = onApplyPlan.mock.calls[0] as [ApplyParametricObjectInput, boolean];
+    expect(plan.values.modelThreads).toBe(true);
+    expect(plan.features.some((f) => f.name === 'Bolt Thread Geometry')).toBe(true);
+    expect(plan.features.some((f) => f.name === 'Hex Nut Thread Geometry')).toBe(true);
+  });
 });

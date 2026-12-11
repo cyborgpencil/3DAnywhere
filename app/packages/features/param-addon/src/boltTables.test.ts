@@ -116,5 +116,43 @@ describe('boltTables (ISO & ASME standards)', () => {
     expect(byDia.head.socketAF).toBe(2.5);
     expect(byDia.nutAFMm).toBe(5.5);
     expect(byDia.nutHMm).toBe(2.4);
+    expect(byDia.modelThreads).toBe(false);
+    expect(byDia.enableChamfer).toBe(false);
+    expect(byDia.chamferAngleDeg).toBe(45);
+  });
+
+  it('resolves thread toggle, standard 45° chamfer defaults, and custom chamfer size/angle', () => {
+    const stdSpec = resolveBoltSpec({ system: 'metric', metricSize: 'M6', metricLength: '25' });
+    expect(stdSpec.modelThreads).toBe(false);
+    expect(stdSpec.enableChamfer).toBe(true);
+    expect(stdSpec.chamferMode).toBe('standard');
+    expect(stdSpec.chamferSizeMm).toBeCloseTo(0.8, 3);
+    expect(stdSpec.chamferAngleDeg).toBe(45);
+
+    const customSpec = resolveBoltSpec({
+      system: 'metric',
+      metricSize: 'M6',
+      metricLength: '25',
+      modelThreads: true,
+      enableChamfer: true,
+      chamferMode: 'custom',
+      chamferSizeMm: 1.2,
+      chamferAngleDeg: 30,
+    });
+    expect(customSpec.modelThreads).toBe(true);
+    expect(customSpec.enableChamfer).toBe(true);
+    expect(customSpec.chamferMode).toBe('custom');
+    expect(customSpec.chamferSizeMm).toBe(1.2);
+    expect(customSpec.chamferAngleDeg).toBe(30);
+
+    const noChamfer = resolveBoltSpec({
+      system: 'metric',
+      metricSize: 'M6',
+      enableChamfer: false,
+      chamferMode: 'custom',
+      chamferSizeMm: 1.4,
+      chamferAngleDeg: 60,
+    });
+    expect(noChamfer.enableChamfer).toBe(false);
   });
 });
