@@ -230,7 +230,11 @@ function cornerErrors(c: RuggedBoxDims): string[] {
       'Top/bottom chamfer overlaps the front latch ears; lower the chamfer or increase shell height.',
     );
   }
-  if (c.handle && c.topSlopeD > 0 && (c.hx0 < c.topSlopeD + 1 || c.Ol / 2 - 5 * c.k < c.topSlopeD + 1)) {
+  if (
+    c.handle &&
+    c.topSlopeD > 0 &&
+    (c.hx0 < c.topSlopeD + 1 || c.Ol / 2 - 5 * c.k < c.topSlopeD + 1)
+  ) {
     errors.push(
       'Top bevel or angle break overlaps the handle posts; lower inset or widen the box.',
     );

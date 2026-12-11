@@ -139,13 +139,26 @@ describe('Rugged Storage Box with Hardware definition', () => {
     const flat = plan({ edgeChamfer: 0, lip: false, lidAngleBreak: false });
     expect((flat.input?.features ?? []).filter((f) => f.kind === 'loft')).toHaveLength(0);
 
-    const full = plan({ lip: true, lipHeight: 7, lipDepth: 2.5, lidAngleBreak: true, lidBreakHeight: 14, lidBreakInset: 9 });
+    const full = plan({
+      lip: true,
+      lipHeight: 7,
+      lipDepth: 2.5,
+      lidAngleBreak: true,
+      lidBreakHeight: 14,
+      lidBreakInset: 9,
+    });
     expect(full.valid).toBe(true);
     const fullFeats = full.input?.features ?? [];
-    expect(fullFeats.some((f) => f.name === 'Bottom Seam Lip Taper' && f.kind === 'loft')).toBe(true);
+    expect(fullFeats.some((f) => f.name === 'Bottom Seam Lip Taper' && f.kind === 'loft')).toBe(
+      true,
+    );
     expect(fullFeats.some((f) => f.name === 'Top Seam Lip Taper' && f.kind === 'loft')).toBe(true);
     expect(fullFeats.some((f) => f.name === 'Lid Angle Break' && f.kind === 'loft')).toBe(true);
-    expect(fullFeats.some((f) => f.name === 'Top Cavity Angle Break' && f.kind === 'loft' && f.op === 'cut')).toBe(true);
+    expect(
+      fullFeats.some(
+        (f) => f.name === 'Top Cavity Angle Break' && f.kind === 'loft' && f.op === 'cut',
+      ),
+    ).toBe(true);
     expect(full.summaryLines.join(' ')).toContain('seam lip 7x2.5 mm');
     expect(full.summaryLines.join(' ')).toContain('lid break 14x9 mm');
 
@@ -254,11 +267,23 @@ describe('Rugged Storage Box with Hardware definition', () => {
     expect(badLipH.valid).toBe(false);
     expect(badLipH.errors.join(' ')).toContain('Lip height');
 
-    const lipCrowdsBreak = plan({ lip: true, lipHeight: 16, lidAngleBreak: true, lidBreakHeight: 28, ht: 40 });
+    const lipCrowdsBreak = plan({
+      lip: true,
+      lipHeight: 16,
+      lidAngleBreak: true,
+      lidBreakHeight: 28,
+      ht: 40,
+    });
     expect(lipCrowdsBreak.valid).toBe(false);
     expect(lipCrowdsBreak.errors.join(' ')).toContain('Seam lip overlaps');
 
-    const badBreakInset = plan({ lidAngleBreak: true, lidBreakInset: 28, iw: 50, il: 50, latches: '0' });
+    const badBreakInset = plan({
+      lidAngleBreak: true,
+      lidBreakInset: 28,
+      iw: 50,
+      il: 50,
+      latches: '0',
+    });
     expect(badBreakInset.valid).toBe(false);
     expect(badBreakInset.errors.join(' ')).toContain('Angle break inset');
 
