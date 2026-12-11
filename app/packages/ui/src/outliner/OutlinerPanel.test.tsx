@@ -246,4 +246,77 @@ describe('OutlinerPanel options & menu', () => {
     expect(onEditConstructNode).toHaveBeenCalledTimes(2);
     expect(onEditConstructNode).toHaveBeenCalledWith('pl-1');
   });
+
+  it('marks multi-selected viewport rows, shows count pill, clears when empty, and scrolls target into view', () => {
+    const scrollSpy = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scrollSpy,
+    });
+    const secondBody: OutlinerRow = {
+      id: 'body-2',
+      name: 'Bracket Body',
+      kind: 'body',
+      depth: 2,
+      visible: true,
+      ownVisible: true,
+      hiddenByParent: false,
+      locked: false,
+      parentId: 'comp-1',
+      hasChildren: false,
+      collapsed: false,
+      canMoveUp: true,
+      canMoveDown: false,
+      canDuplicate: false,
+      canDelete: true,
+      canReparent: true,
+      constraints: [],
+    };
+    const rows = [...SAMPLE_ROWS, secondBody];
+    const props = makeProps({
+      rows,
+      selectedId: 'body-2',
+      selectedIds: new Set(['body-1', 'body-2']),
+      viewportSelectedIds: new Set(['body-1', 'body-2']),
+      scrollToId: 'body-2',
+      scrollVersion: 1,
+    });
+    renderPanel(props);
+
+    expect(findByTestId(document.body, 'outliner-selection-count')?.textContent).toBe('2 selected');
+    expect(findByTestId(document.body, 'outliner-row-body-1')?.getAttribute('data-selected')).toBe(
+      'true',
+    );
+    expect(
+      findByTestId(document.body, 'outliner-row-body-1')?.getAttribute('data-viewport-selected'),
+    ).toBe('true');
+    expect(findByTestId(document.body, 'outliner-row-body-2')?.getAttribute('data-selected')).toBe(
+      'true',
+    );
+    expect(findByTestId(document.body, 'outliner-sel-dot-body-1')).not.toBeNull();
+    expect(findByTestId(document.body, 'outliner-sel-dot-body-2')).not.toBeNull();
+    expect(scrollSpy).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      root?.render(
+        <OutlinerPanel
+          {...makeProps({
+            rows,
+            selectedId: null,
+            selectedIds: new Set(),
+            viewportSelectedIds: new Set(),
+            scrollToId: null,
+            scrollVersion: 1,
+          })}
+        />,
+      );
+    });
+    expect(findByTestId(document.body, 'outliner-selection-count')).toBeNull();
+    expect(findByTestId(document.body, 'outliner-row-body-1')?.getAttribute('data-selected')).toBe(
+      'false',
+    );
+    expect(findByTestId(document.body, 'outliner-row-body-2')?.getAttribute('data-selected')).toBe(
+      'false',
+    );
+  });
 });

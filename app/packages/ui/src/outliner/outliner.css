@@ -41,6 +41,17 @@
   cursor: grab;
 }
 
+.outliner-header__sel-count {
+  flex: none;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #0d1f20;
+  background: #2ec4c6;
+  border-radius: 99px;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+
 .outliner-header button,
 .outliner-toolbar button,
 .outliner-row__icon,
@@ -192,7 +203,23 @@
 }
 
 .outliner-row.is-selected {
-  background: rgba(31, 209, 193, 0.16);
+  background: rgba(31, 209, 193, 0.2);
+  box-shadow: inset 3px 0 0 #2ec4c6;
+}
+
+.outliner-row.is-selected .outliner-row__name {
+  color: #f0ffff;
+  font-weight: 600;
+}
+
+.outliner-row__sel-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #2ec4c6;
+  box-shadow: 0 0 6px rgba(46, 196, 198, 0.85);
+  margin: 0 3px 0 2px;
 }
 
 .outliner-row__name {

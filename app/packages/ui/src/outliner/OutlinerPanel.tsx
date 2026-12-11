@@ -23,6 +23,10 @@ const FILTER_OPTIONS: readonly { readonly id: OutlinerFilter; readonly label: st
 export type OutlinerPanelProps = {
   readonly rows: readonly OutlinerRow[];
   readonly selectedId: NodeId | null;
+  readonly selectedIds?: ReadonlySet<NodeId> | undefined;
+  readonly viewportSelectedIds?: ReadonlySet<NodeId> | undefined;
+  readonly scrollToId?: NodeId | null | undefined;
+  readonly scrollVersion?: number | undefined;
   readonly search: string;
   readonly filter?: OutlinerFilter | undefined;
   readonly docked: boolean;
@@ -172,6 +176,7 @@ function OutlinerToolbar(
 
 function OutlinerPanelHeader(props: {
   readonly docked: boolean;
+  readonly selectedCount: number;
   readonly onHeaderPointerDown: OutlinerPanelProps['onHeaderPointerDown'];
   readonly onToggleDock: () => void;
   readonly onClose: () => void;
@@ -183,6 +188,11 @@ function OutlinerPanelHeader(props: {
       data-testid="outliner-header"
     >
       <div className="outliner-header__title">Outliner</div>
+      {props.selectedCount > 0 ? (
+        <span className="outliner-header__sel-count" data-testid="outliner-selection-count">
+          {props.selectedCount} selected
+        </span>
+      ) : null}
       <button
         type="button"
         data-testid="outliner-dock"
@@ -292,6 +302,8 @@ const OUTSIDE_CLOSE_EXCEPTIONS = [
   'features-open-outliner',
   'new-component-card',
   'image-remove-dialog',
+  'model-select-layer',
+  'model-selection-bar',
 ] as const;
 
 function OutlinerListSection(props: {
@@ -345,6 +357,11 @@ export function OutlinerPanel(props: OutlinerPanelProps): ReactElement {
   );
   const style = props.docked ? undefined : { left: props.floatLeft, top: props.floatTop };
   const hasHidden = props.rows.some((row) => !row.visible || row.ownVisible === false);
+  const selectedCount = props.selectedIds
+    ? props.selectedIds.size
+    : props.selectedId !== null
+      ? 1
+      : 0;
   return (
     <section
       ref={panelRef}
@@ -360,6 +377,7 @@ export function OutlinerPanel(props: OutlinerPanelProps): ReactElement {
     >
       <OutlinerPanelHeader
         docked={props.docked}
+        selectedCount={selectedCount}
         onHeaderPointerDown={props.onHeaderPointerDown}
         onToggleDock={props.onToggleDock}
         onClose={props.onClose}

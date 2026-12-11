@@ -1,4 +1,10 @@
-import { useRef, useState, type DragEvent as ReactDragEvent, type ReactElement } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent as ReactDragEvent,
+  type ReactElement,
+} from 'react';
 import type { NodeId } from '@3da/core';
 import type { OutlinerRow } from './types';
 import { UiIcon } from '../components/Icons';
@@ -304,6 +310,44 @@ function RowCaret({
   );
 }
 
+function useRowScrollIntoView(
+  rowRef: { readonly current: HTMLDivElement | null },
+  panel: OutlinerPanelProps,
+  rowId: NodeId,
+): void {
+  useEffect(() => {
+    if (panel.scrollToId !== rowId) return;
+    const el = rowRef.current;
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }, [panel.scrollToId, panel.scrollVersion, rowId, rowRef]);
+}
+
+function RowVisibilityButton({
+  row,
+  panel,
+}: {
+  readonly row: OutlinerRow;
+  readonly panel: OutlinerPanelProps;
+}): ReactElement {
+  return (
+    <button
+      type="button"
+      className={`outliner-row__icon${!row.visible ? ' outliner-row__vis--off' : ''}`}
+      data-testid={`outliner-vis-${row.id}`}
+      data-hidden-by-parent={row.hiddenByParent ? 'true' : 'false'}
+      data-tooltip={row.hiddenByParent ? 'Hidden by parent folder' : row.visible ? 'Hide' : 'Show'}
+      aria-label={row.visible ? 'Hide' : 'Show'}
+      onClick={() => {
+        panel.onToggleVisible(row.id);
+      }}
+    >
+      <UiIcon name={row.visible ? 'eye' : 'eyeOff'} size={13} />
+    </button>
+  );
+}
+
 /** One Outliner row with collapse caret, visibility, lock, name, drag drop, and menu. */
 export function OutlinerRowView(props: {
   readonly row: OutlinerRow;
@@ -311,7 +355,9 @@ export function OutlinerRowView(props: {
 }): ReactElement {
   const { row, panel } = props;
   const rowRef = useRef<HTMLDivElement>(null);
-  const selected = panel.selectedId === row.id;
+  const selected = panel.selectedIds ? panel.selectedIds.has(row.id) : panel.selectedId === row.id;
+  const viewportSelected = panel.viewportSelectedIds?.has(row.id) ?? false;
+  useRowScrollIntoView(rowRef, panel, row.id);
   const drop = useRowDropBindings(row, panel);
   const touch = useTouchLongPress(() => {
     panel.onSelect(row.id);
@@ -327,6 +373,9 @@ export function OutlinerRowView(props: {
         style={{ '--row-depth': row.depth } as Record<string, string | number>}
         data-testid={`outliner-row-${row.id}`}
         data-kind={row.kind}
+        data-selected={selected ? 'true' : 'false'}
+        data-viewport-selected={viewportSelected ? 'true' : 'false'}
+        aria-selected={selected}
         data-drop-zone={drop.dropZone ?? undefined}
         draggable={row.canReparent}
         onDragStart={drop.onDragStart}
@@ -350,23 +399,16 @@ export function OutlinerRowView(props: {
           ⋮⋮
         </span>
         <RowCaret row={row} panel={panel} />
-        <button
-          type="button"
-          className={`outliner-row__icon${!row.visible ? ' outliner-row__vis--off' : ''}`}
-          data-testid={`outliner-vis-${row.id}`}
-          data-hidden-by-parent={row.hiddenByParent ? 'true' : 'false'}
-          data-tooltip={
-            row.hiddenByParent ? 'Hidden by parent folder' : row.visible ? 'Hide' : 'Show'
-          }
-          aria-label={row.visible ? 'Hide' : 'Show'}
-          onClick={() => {
-            panel.onToggleVisible(row.id);
-          }}
-        >
-          <UiIcon name={row.visible ? 'eye' : 'eyeOff'} size={13} />
-        </button>
+        <RowVisibilityButton row={row} panel={panel} />
         <RowLockOrFolder row={row} panel={panel} />
         <RowExtraVisual row={row} />
+        {viewportSelected ? (
+          <span
+            className="outliner-row__sel-dot"
+            data-testid={`outliner-sel-dot-${row.id}`}
+            aria-hidden="true"
+          />
+        ) : null}
         <RowName row={row} panel={panel} />
         <RowTrailingControls row={row} panel={panel} />
       </div>

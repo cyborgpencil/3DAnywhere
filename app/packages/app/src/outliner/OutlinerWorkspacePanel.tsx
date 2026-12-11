@@ -37,6 +37,10 @@ export type OutlinerWorkspacePanelProps = {
   readonly runtime: AppRuntime;
   readonly doc: ProjectDocument;
   readonly selectedId: NodeId | null;
+  readonly selectedIds?: ReadonlySet<NodeId> | undefined;
+  readonly viewportSelectedIds?: ReadonlySet<NodeId> | undefined;
+  readonly scrollToId?: NodeId | null | undefined;
+  readonly scrollVersion?: number | undefined;
   readonly search: string;
   readonly filter: OutlinerFilter;
   readonly collapsedIds: ReadonlySet<NodeId>;
@@ -47,6 +51,8 @@ export type OutlinerWorkspacePanelProps = {
   readonly renamingId: NodeId | null;
   readonly renameValue: string;
   readonly onBodyPick?: ((featureId: NodeId) => void) | undefined;
+  readonly onViewportSelectBody?: ((bodyId: NodeId) => boolean) | undefined;
+  readonly onClearViewportSelection?: (() => void) | undefined;
   readonly onEditSketch?: ((sketchId: NodeId) => void) | undefined;
   readonly onOpenAddPlane?: (() => void) | undefined;
   readonly onOpenAddAxis?: (() => void) | undefined;
@@ -72,22 +78,31 @@ function selectNode(
   runtime: AppRuntime,
   nodeId: NodeId,
   onBodyPick?: (featureId: NodeId) => void,
+  onViewportSelectBody?: (bodyId: NodeId) => boolean,
+  onClearViewportSelection?: () => void,
   onSketchPick?: (sketchId: NodeId) => boolean,
 ): void {
   const node = runtime.store.getDocument().nodes[nodeId];
-  if (node?.kind === 'body' && node.sourceFeatureId && onBodyPick) {
-    onBodyPick(node.sourceFeatureId);
+  if (node?.kind === 'body') {
+    if (onViewportSelectBody?.(nodeId)) return;
+    if (node.sourceFeatureId && onBodyPick) {
+      onBodyPick(node.sourceFeatureId);
+    }
     return;
   }
   if (node?.kind === 'component') {
+    onClearViewportSelection?.();
     runtime.store.dispatch(setActiveComponentCommand(nodeId));
     return;
   }
   if (node?.kind === 'sketch') {
     if (onSketchPick?.(nodeId)) return;
+    onClearViewportSelection?.();
     runtime.store.dispatch(setActiveSketchCommand(nodeId));
     runtime.setLockedFace(null);
+    return;
   }
+  onClearViewportSelection?.();
 }
 
 function bindHeaderDrag(
@@ -179,7 +194,14 @@ function buildWorkspaceOutlinerActions(
     setDocked: props.setDocked,
     selectNode: (rt, id) => {
       if (props.onSelectNodeOverride?.(id)) return;
-      selectNode(rt, id, props.onBodyPick, props.onSketchPick);
+      selectNode(
+        rt,
+        id,
+        props.onBodyPick,
+        props.onViewportSelectBody,
+        props.onClearViewportSelection,
+        props.onSketchPick,
+      );
     },
     onOpenNewComponent,
     onOpenAddPlane: props.onOpenAddPlane,
@@ -332,6 +354,10 @@ export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): Reac
       <OutlinerPanel
         rows={rows}
         selectedId={props.selectedId}
+        selectedIds={props.selectedIds}
+        viewportSelectedIds={props.viewportSelectedIds}
+        scrollToId={props.scrollToId}
+        scrollVersion={props.scrollVersion}
         search={props.search}
         filter={props.filter}
         docked={props.docked}

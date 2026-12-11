@@ -10,6 +10,7 @@ import type {
 import type { OpenMenuKind } from '@3da/ui';
 import { collectVisibleConstructionVisuals } from './construct/constructHelpers';
 import type { useConstructSession } from './construct/useConstructSession';
+import { findSolidForOutlinerBody } from './outliner/outlinerSelectionSync';
 import { sketchSelectionRef } from './model/partSketchInput';
 import type { ModelWorkspace } from './model/useModelWorkspace';
 import type { MoveSession } from './move/useMoveSession';
@@ -122,6 +123,29 @@ export function outlinerWorkspaceCallbacks(
   showToast: ReturnType<typeof useToastNotifier>['showToast'],
 ) {
   return {
+    viewportSolids: modelUi.solids,
+    selectedSolids: modelUi.selectedSolids,
+    sketchEntityIds: rt.sketchSelection.entityIds,
+    onViewportSelectBody: (bodyId: NodeId) => {
+      const node = rt.doc.nodes[bodyId];
+      if (node?.kind !== 'body') return false;
+      if (modelUi.booleanSession.open && node.sourceFeatureId) {
+        modelUi.booleanSession.pickBody(node.sourceFeatureId);
+        return true;
+      }
+      const solid = findSolidForOutlinerBody(rt.doc, modelUi.solids, bodyId);
+      if (!solid) return false;
+      modelUi.setSelectedSolids(() => [{ kind: 'body', handleId: solid.handleId }]);
+      runtime.pickState.clearPicked();
+      return true;
+    },
+    onClearViewportSelection: () => {
+      if (modelUi.booleanSession.open || modelUi.hole.open || modelUi.extrudeOpen) return;
+      if (modelUi.selectedSolids.length > 0) {
+        modelUi.setSelectedSolids(() => []);
+      }
+      runtime.pickState.clearPicked();
+    },
     onOpenAddPlane: construct.openAddPlane,
     onOpenAddAxis: construct.openAddAxis,
     onOpenAddPoint: construct.openAddPoint,
