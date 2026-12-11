@@ -1,4 +1,6 @@
 import type { ParametricObjectDefinition } from '@3da/core';
+import { BOX_SEAL_FIELDS } from './boxSealHelper';
+import { makeBoxWindowFields } from './boxWindowHelper';
 import { RUGGED_BOX_PRESETS } from './ruggedBoxPresets';
 
 export const RUGGED_BOX_DEFINITION: ParametricObjectDefinition = {
@@ -424,6 +426,8 @@ export const RUGGED_BOX_DEFINITION: ParametricObjectDefinition = {
         reason: 'Enable Handle to adjust handle screw length.',
       },
     },
+    ...makeBoxWindowFields({ width: 60, height: 40 }),
+    ...BOX_SEAL_FIELDS,
   ],
   presets: RUGGED_BOX_PRESETS,
 };

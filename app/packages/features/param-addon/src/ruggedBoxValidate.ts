@@ -1,4 +1,7 @@
+import { validateBoxSeal } from './boxSealHelper';
+import { validateBoxWindow } from './boxWindowHelper';
 import { handleMountLayout, r1, type RuggedBoxDims, type ScrewDims } from './ruggedBoxDims';
+import { ruggedSealRim, ruggedWindowTarget } from './ruggedBoxTargets';
 
 function hingeErrors(c: RuggedBoxDims, headH: number): string[] {
   const errors: string[] = [];
@@ -261,6 +264,8 @@ export function validateRugged(c: RuggedBoxDims, sd: ScrewDims): string[] {
   errors.push(...hingeErrors(c, sd.headH));
   errors.push(...latchErrors(c, sd));
   errors.push(...handleErrors(c, sd));
+  errors.push(...validateBoxWindow(c.window, ruggedWindowTarget(c)));
+  errors.push(...validateBoxSeal(c.seal, ruggedSealRim(c)));
   if (c.hb < 12 || c.ht < 12) errors.push('Both shells must be at least 12 mm tall.');
   return errors;
 }

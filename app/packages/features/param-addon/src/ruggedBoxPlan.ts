@@ -1,6 +1,9 @@
 import type { NodeId } from '@3da/core';
+import { emitBoxSeal } from './boxSealHelper';
+import { emitBoxWindow } from './boxWindowHelper';
 import type { ParametricPlanResult } from './buildParametricPlan';
 import { RuggedPlanBuilder, type PlanMeta, type Rect } from './ruggedBoxBuilder';
+import { ruggedSealRim, ruggedWindowTarget, summarizeRuggedCorners } from './ruggedBoxTargets';
 import {
   addBottomReinforcedCorners,
   addBottomSeamLip,
@@ -422,36 +425,18 @@ function handleGrip(x: Ctx): void {
   holeCut(x, 'grip', 'Handle Grip Hole', [{ x: latchY, y: x.pB }]);
 }
 
-function summarizeCorners(c: RuggedBoxDims): string {
-  const styleText =
-    c.cornerStyle === 'chamfered'
-      ? `chamfer ${String(c.cornerChamfer)} mm`
-      : c.cornerStyle === 'square' || c.cornerSize < 0.25
-        ? 'square corners'
-        : `corner radius ${String(c.r)} mm (inner ${String(r3(Math.max(0, c.r - c.t)))} mm)`;
-  const extras: string[] = [];
-  if (c.edgeChamfer >= 0.25) extras.push(`edge chamfer ${String(c.edgeChamfer)} mm`);
-  if (c.lip) extras.push(`seam lip ${String(c.lipHeight)}x${String(c.lipDepth)} mm`);
-  if (c.lidAngleBreak) {
-    extras.push(`lid break ${String(c.lidBreakHeight)}x${String(c.lidBreakInset)} mm`);
-  }
-  if (c.bottomAngleBreak) {
-    extras.push(`bottom break ${String(c.bottomBreakHeight)}x${String(c.bottomBreakInset)} mm`);
-  }
-  if (c.reinforcedCorners) extras.push('reinforced corners');
-  if (c.gussets) {
-    extras.push(`latch & hinge gussets ${String(c.gussetThick)}x${String(c.gussetDepth)} mm`);
-  }
-  return [styleText, ...extras].join(', ');
-}
-
-function summarize(c: RuggedBoxDims, lines: readonly HardwareLine[]): string[] {
+function summarize(
+  c: RuggedBoxDims,
+  lines: readonly HardwareLine[],
+  extras: { readonly bodies: number; readonly parts: readonly string[] },
+): string[] {
   const counts = new Map<string, number>();
   for (const h of lines) counts.set(h.spec, (counts.get(h.spec) ?? 0) + 1);
   const hw = [...counts.entries()].map(([spec, n]) => `${String(n)} x ${spec}`).join(', ');
   const nutCount = c.nuts ? lines.length : 0;
   const insertCount = c.threadedInserts ? lines.length : 0;
-  const bodies = 2 + c.latches + (c.handle ? 1 : 0) + lines.length + nutCount + insertCount;
+  const bodies =
+    2 + c.latches + (c.handle ? 1 : 0) + lines.length + nutCount + insertCount + extras.bodies;
   const fasteners = [
     `${hw} = ${String(lines.length)} screws`,
     nutCount > 0 ? `${String(nutCount)} hex nuts` : '',
@@ -464,10 +449,11 @@ function summarize(c: RuggedBoxDims, lines: readonly HardwareLine[]): string[] {
     c.latches === 0
       ? '0 latch arms'
       : `${String(c.latches)} latch arm${c.latches === 1 ? '' : 's'} (${c.latchStyle})`;
+  const extraParts = extras.parts.length > 0 ? `; ${extras.parts.join('; ')}` : '';
   return [
-    `Box: ${String(c.Ow)} x ${String(c.Ol)} x ${String(c.hb + c.ht)} mm outer, ${hingeLabel}, ${summarizeCorners(c)}`,
-    `Hardware (each its own body): ${fasteners}`,
-    `${String(bodies)} bodies: 2 shells, ${latchBodyDesc}${c.handle ? ', front handle' : ''}, ${String(lines.length)} screws${nutCount > 0 ? `, ${String(nutCount)} nuts` : ''}${insertCount > 0 ? `, ${String(insertCount)} inserts` : ''}`,
+    `Box: ${String(c.Ow)} x ${String(c.Ol)} x ${String(c.hb + c.ht)} mm outer, ${hingeLabel}, ${summarizeRuggedCorners(c)}`,
+    `Hardware (each its own body): ${fasteners}${extraParts}`,
+    `${String(bodies)} bodies: 2 shells, ${latchBodyDesc}${c.handle ? ', front handle' : ''}, ${String(lines.length)} screws${nutCount > 0 ? `, ${String(nutCount)} nuts` : ''}${insertCount > 0 ? `, ${String(insertCount)} inserts` : ''}${extras.bodies > 0 ? `, ${String(extras.bodies)} window/seal` : ''}`,
   ];
 }
 
@@ -492,12 +478,17 @@ export function buildRuggedBox(resolved: Values, meta: PlanMeta): ParametricPlan
   ]) {
     part(x);
   }
+  const spareX = r3(c.Ow + c.lipOff + 24);
+  const winRes = emitBoxWindow(b, c.window, ruggedWindowTarget(c), { x: spareX, y: 0 });
+  const gasketX = r3(spareX + (winRes.extraBodies > 0 ? c.window.width + 24 : 0));
+  const sealRes = emitBoxSeal(b, c.seal, ruggedSealRim(c), { x: gasketX, y: 0 });
   const lines = buildHardwareBodies(b, c, sd, x.axY, x.pT, x.pB);
+  const parts = [winRes.summaryText, sealRes.summaryText].filter((s) => s.length > 0);
   return {
     valid: true,
     errors: [],
     warnings: [],
-    summaryLines: summarize(c, lines),
+    summaryLines: summarize(c, lines, { bodies: winRes.extraBodies + sealRes.extraBodies, parts }),
     input: {
       instanceId: meta.instanceId,
       definitionId: meta.definitionId,

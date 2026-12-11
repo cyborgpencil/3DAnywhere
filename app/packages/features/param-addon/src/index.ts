@@ -23,6 +23,27 @@ export {
 } from './boltTables';
 export { emitBoltSolid, emitNutSolid, type FastenerAxisPlacement } from './boltEmitter';
 export { buildBoltPlan } from './boltPlan';
+export {
+  BOX_SEAL_FIELDS,
+  annularBandProfile,
+  emitBoxSeal,
+  readBoxSealParams,
+  validateBoxSeal,
+  type BoxSealParams,
+  type BoxSealPlacement,
+  type BoxSealProfile,
+  type BoxSealRimGeometry,
+} from './boxSealHelper';
+export {
+  emitBoxWindow,
+  makeBoxWindowFields,
+  readBoxWindowParams,
+  validateBoxWindow,
+  type BoxWindowInsertType,
+  type BoxWindowParams,
+  type BoxWindowSide,
+  type BoxWindowWallTarget,
+} from './boxWindowHelper';
 export { buildClampsPlan } from './clampsPlan';
 export { buildClipPlan } from './clipPlan';
 export { buildHoseConnectorPlan } from './hoseConnectorPlan';

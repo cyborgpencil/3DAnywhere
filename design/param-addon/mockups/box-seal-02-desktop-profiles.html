@@ -1,0 +1,54 @@
+<!doctype html>
+<html><head><meta charset="utf-8" /><style>
+:root { --bg:#1b1e21; --panel:#262a2e; --line:#3a4046; --txt:#d9dde1; --dim:#8b939b; --tq:#2ec4c6; --or:#ff8a3d; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { width:1280px; height:720px; background:var(--bg); font-family:Inter,Roboto,'Segoe UI',sans-serif; color:var(--txt); padding:28px 36px; }
+h2 { font-size:20px; margin-bottom:6px; } p.sub { font-size:13px; color:var(--dim); margin-bottom:22px; }
+.cards { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:16px; }
+.card h3 { font-size:14.5px; color:var(--tq); margin-bottom:6px; }
+.card p { font-size:12px; color:var(--dim); margin-bottom:12px; }
+svg { width:100%; height:180px; background:#1b1e21; border:1px solid var(--line); border-radius:10px; }
+</style></head>
+<body>
+  <h2>Parametric Box Seal Profiles (Section View · Both Boxes)</h2>
+  <p class="sub">All profiles default to <b>None</b> so existing Rugged Boxes and Cases with Inserts remain unchanged. Rugged Box reuses its perimeter seam lip thickness; Case with Inserts adds a perimeter seal rim collar automatically when enabled.</p>
+  <div class="cards">
+    <div class="card">
+      <h3>1. Flat Gasket Groove</h3>
+      <p>Rectangular annular groove in Bottom, Lid, or Both + optional flat rectangular gasket ring body.</p>
+      <svg viewBox="0 0 540 180">
+        <path d="M80,150 L80,82 L190,82 L190,115 L350,115 L350,82 L460,82 L460,150 Z" fill="#46525d" stroke="#2ec4c6" stroke-width="2"/>
+        <rect x="195" y="76" width="150" height="36" fill="#ff8a3d55" stroke="#ff8a3d" stroke-width="2"/>
+        <text x="270" y="99" fill="#d9dde1" font-size="12" font-weight="700" text-anchor="middle">Flat Gasket Ring</text>
+      </svg>
+    </div>
+    <div class="card">
+      <h3>2. Round O-Ring Groove</h3>
+      <p>Two-step tapered entrance & seat groove gripping a 3-tier beveled O-ring cord ring body.</p>
+      <svg viewBox="0 0 540 180">
+        <path d="M80,150 L80,82 L185,82 L215,120 L325,120 L355,82 L460,82 L460,150 Z" fill="#46525d" stroke="#2ec4c6" stroke-width="2"/>
+        <polygon points="210,72 330,72 346,90 330,114 210,114 194,90" fill="#ff8a3d55" stroke="#ff8a3d" stroke-width="2"/>
+        <text x="270" y="97" fill="#d9dde1" font-size="12" font-weight="700" text-anchor="middle">Beveled O-Ring Cord</text>
+      </svg>
+    </div>
+    <div class="card">
+      <h3>3. Tongue-and-Groove Lip</h3>
+      <p>Recessed groove in Case rim + raised mating tongue on Lid rim + optional thin compression gasket.</p>
+      <svg viewBox="0 0 540 180">
+        <path d="M80,150 L80,96 L195,96 L195,128 L345,128 L345,96 L460,96 L460,150 Z" fill="#46525d" stroke="#2ec4c6" stroke-width="2"/>
+        <path d="M80,26 L80,68 L205,68 L205,112 L335,112 L335,68 L460,68 L460,26 Z" fill="#3a454f" stroke="#ff8a3d" stroke-width="2"/>
+        <text x="270" y="94" fill="#d9dde1" font-size="11.5" font-weight="700" text-anchor="middle">Mating Lid Tongue</text>
+      </svg>
+    </div>
+    <div class="card">
+      <h3>4. Foam Strip Channel</h3>
+      <p>Wide shallow rectangular adhesive channel for EVA / closed-cell foam tape + foam strip body.</p>
+      <svg viewBox="0 0 540 180">
+        <path d="M80,150 L80,82 L145,82 L145,108 L395,108 L395,82 L460,82 L460,150 Z" fill="#46525d" stroke="#2ec4c6" stroke-width="2"/>
+        <rect x="150" y="72" width="240" height="33" fill="#2ec4c644" stroke="#2ec4c6" stroke-width="2"/>
+        <text x="270" y="93" fill="#d9dde1" font-size="12" font-weight="700" text-anchor="middle">Foam Strip Body</text>
+      </svg>
+    </div>
+  </div>
+</body></html>

@@ -1,5 +1,7 @@
 import type { ParametricObjectDefinition, ParametricValues } from '@3da/core';
 import { BOLT_TOOL_DEFINITION } from './boltDefinition';
+import { BOX_SEAL_FIELDS } from './boxSealHelper';
+import { makeBoxWindowFields } from './boxWindowHelper';
 import { CLAMPS_DEFINITION } from './clampsDefinition';
 import { CLIP_DEFINITION } from './clipDefinition';
 import { HOSE_CONNECTOR_DEFINITION } from './hoseConnectorDefinition';
@@ -150,6 +152,8 @@ export const CASE_WITH_INSERTS_DEFINITION: ParametricObjectDefinition = {
         reason: 'Enable Hinge & latch bolts to pick fastener size.',
       },
     },
+    ...makeBoxWindowFields({ width: 44, height: 28 }),
+    ...BOX_SEAL_FIELDS,
   ],
   presets: [
     {
@@ -204,6 +208,40 @@ export const CASE_WITH_INSERTS_DEFINITION: ParametricObjectDefinition = {
         H_lid: 8,
         lid_top: 2.0,
         clearance: 0.5,
+      },
+    },
+    {
+      id: 'window-gasket',
+      label: 'Window + Gasket',
+      values: {
+        L: 110,
+        W: 76,
+        H_base: 32,
+        t_wall: 2.4,
+        t_floor: 2.0,
+        H_in: 26,
+        cols: 2,
+        rows: 2,
+        t_div: 2.0,
+        H_lid: 12,
+        lid_top: 2.4,
+        clearance: 0.5,
+        windowEnabled: true,
+        windowSide: 'lid',
+        windowWidth: 44,
+        windowHeight: 28,
+        windowOffsetX: 0,
+        windowOffsetY: 0,
+        windowCornerRadius: 3,
+        windowInsertType: 'clear-recess',
+        windowInsertThickness: 1.6,
+        windowInsertClearance: 0.25,
+        sealProfile: 'flat-gasket',
+        sealPlacement: 'both',
+        sealThickness: 1.6,
+        sealGrooveWidth: 2.4,
+        sealGrooveDepth: 1.2,
+        sealExportBody: true,
       },
     },
   ],

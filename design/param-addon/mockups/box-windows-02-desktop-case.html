@@ -1,0 +1,73 @@
+<!doctype html>
+<html><head><meta charset="utf-8" /><style>
+:root { --bg:#1b1e21; --panel:#262a2e; --panel2:#2f3439; --line:#3a4046; --txt:#d9dde1; --dim:#8b939b; --tq:#2ec4c6; --or:#ff8a3d; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { width:1280px; height:720px; background:var(--bg); font-family:Inter,Roboto,'Segoe UI',sans-serif; color:var(--txt); overflow:hidden; position:relative; }
+.canvas { position:absolute; inset:0; background:radial-gradient(ellipse at 68% 48%, #252a30 0%, #1b1e21 72%); }
+.rail { position:absolute; top:10px; bottom:52px; width:66px; background:var(--panel); border:1px solid var(--line); border-radius:14px; display:flex; flex-direction:column; align-items:center; padding:6px 0; gap:2px; }
+.rail.l { left:8px; } .rail.r { right:8px; }
+.btn { width:60px; height:42px; border-radius:10px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:11px; color:var(--dim); }
+.btn.on { background:#2ec4c622; color:var(--tq); outline:1.5px solid var(--tq); }
+.mdd { width:58px; height:28px; border-radius:8px; background:var(--bg); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; }
+.pill { position:absolute; top:10px; left:50%; transform:translateX(-50%); font-size:12px; background:#262a2ef0; border:1px solid var(--line); padding:5px 14px; border-radius:12px; }
+.pill b { color:var(--tq); }
+.dialog { position:absolute; left:84px; top:10px; width:408px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:10px 12px; box-shadow:0 12px 32px #000b; }
+.dhead { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+.dhead h3 { font-size:14px; font-weight:700; }
+.badge { font-size:10.5px; padding:2px 7px; border-radius:7px; background:#2ec4c620; color:var(--tq); border:1px solid #2ec4c644; font-weight:600; }
+.presets { display:flex; gap:4px; margin-bottom:8px; flex-wrap:wrap; }
+.pchip { flex:1; min-width:85px; height:26px; border-radius:7px; background:var(--bg); border:1px solid var(--line); font-size:10.5px; display:flex; align-items:center; justify-content:center; color:var(--dim); padding:0 6px; }
+.pchip.sel { border-color:var(--tq); color:var(--tq); background:#2ec4c61a; font-weight:700; }
+.grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.sec { grid-column:1 / -1; font-size:11px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; color:var(--tq); padding-top:3px; }
+.fld { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:4px 8px; display:flex; justify-content:space-between; align-items:center; font-size:11px; min-height:28px; gap:4px; }
+.fld span { color:var(--dim); } .fld b { color:var(--txt); } .fld.sel b::after { content:' ▾'; color:var(--dim); }
+.chk { width:14px; height:14px; border-radius:4px; background:var(--tq); display:inline-flex; align-items:center; justify-content:center; color:#0d1f20; font-size:10px; font-weight:800; }
+.sum { margin-top:9px; background:#2ec4c614; border:1px solid #2ec4c644; border-radius:9px; padding:7px 9px; font-size:11px; line-height:1.45; }
+.sum b { color:var(--tq); }
+.dbtns { display:flex; gap:8px; margin-top:10px; }
+.dbtns div { flex:1; height:34px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; }
+.ok { background:var(--tq); color:#0d1f20; } .no { background:var(--panel2); color:var(--txt); }
+.tabs { position:absolute; left:8px; right:8px; bottom:6px; height:38px; background:var(--panel); border:1px solid var(--line); border-radius:14px; display:flex; align-items:center; padding:0 10px; gap:6px; font-size:12px; color:var(--dim); }
+.tab.sel { background:var(--panel2); color:var(--txt); padding:4px 12px; border-radius:8px; border-bottom:2px solid var(--tq); }
+.cube { position:absolute; right:86px; bottom:58px; width:78px; height:78px; background:#262a2edd; border:1px solid var(--line); border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:700; color:var(--dim); }
+</style></head>
+<body>
+  <div class="canvas"></div>
+  <div class="pill"><b>Part 1</b> · Parametric Case with Inserts · Front Side Window</div>
+  <div class="rail l"><div class="mdd">Part ▾</div><div class="btn">Extrude</div><div class="btn">Revolve</div><div class="btn">Fillet</div><div class="btn">Hole</div><div class="btn">Bool</div><div class="btn">Bridge</div><div class="btn on">More</div></div>
+  <div class="rail r"><div class="btn on">Select</div><div class="btn">Move</div><div class="btn">Measure</div><div class="btn">Lay flat</div><div class="btn">Export</div><div class="btn">Settings</div></div>
+  <div class="dialog">
+    <div class="dhead"><h3>Parametric Case with Inserts</h3><span class="badge">Built-in · Lay flat ON</span></div>
+    <div class="presets"><div class="pchip">Compact 2×2</div><div class="pchip">Heavy-Wall 3×2</div><div class="pchip sel">Window + Gasket</div></div>
+    <div class="grid">
+      <div class="sec">Window Inserts</div>
+      <div class="fld"><span>Window insert</span><span class="chk">✓</span></div>
+      <div class="fld sel"><span>Side</span><b>Front</b></div>
+      <div class="fld"><span>Window width (mm)</span><b>44</b></div>
+      <div class="fld"><span>Window height (mm)</span><b>16</b></div>
+      <div class="fld"><span>Offset X (mm)</span><b>0</b></div>
+      <div class="fld"><span>Offset Y (mm)</span><b>0</b></div>
+      <div class="fld"><span>Corner radius (mm)</span><b>2.5</b></div>
+      <div class="fld sel"><span>Insert type</span><b>Solid panel</b></div>
+      <div class="fld"><span>Insert thickness (mm)</span><b>2.4</b></div>
+      <div class="fld"><span>Insert clearance (mm)</span><b>0.2</b></div>
+    </div>
+    <div class="sum"><b>Case + Window:</b> Front wall cut 44×16 mm + snap-in Solid Panel (43.6×15.6×2.4 mm)</div>
+    <div class="dbtns"><div class="no">Close</div><div class="ok">Generate</div></div>
+  </div>
+  <svg style="position:absolute;left:510px;top:95px;width:675px;height:520px;" viewBox="0 0 675 520">
+    <!-- Case base front elevation + lid + tray -->
+    <rect x="60" y="200" width="290" height="130" rx="6" fill="#46525d" stroke="#2ec4c6" stroke-width="2.5"/>
+    <rect x="135" y="232" width="140" height="58" rx="8" fill="#1b1e21" stroke="#ff8a3d" stroke-width="2.4"/>
+    <text x="205" y="266" fill="#ff8a3d" font-size="12" font-weight="700" text-anchor="middle">Front Cutout 44×16</text>
+    <!-- Tray and lid nearby -->
+    <rect x="395" y="200" width="210" height="105" rx="6" fill="#3a454f" stroke="#2ec4c6" stroke-width="2"/>
+    <rect x="60" y="95" width="290" height="70" rx="6" fill="#3a454f" stroke="#2ec4c6" stroke-width="2"/>
+    <!-- Solid insert panel laid flat -->
+    <rect x="395" y="345" width="136" height="54" rx="7" fill="#46525d" stroke="#2ec4c6" stroke-width="2.5"/>
+    <text x="463" y="376" fill="#d9dde1" font-size="11.5" font-weight="700" text-anchor="middle">Solid Insert Panel</text>
+  </svg>
+  <div class="tabs"><div class="tab sel">Part 1</div><div>Case Base</div><div>Insert Tray</div><div>Case Lid</div><div>Window Insert</div></div>
+  <div class="cube">FRONT</div>
+</body></html>

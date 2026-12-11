@@ -1,3 +1,5 @@
+import { readBoxSealParams, type BoxSealParams } from './boxSealHelper';
+import { readBoxWindowParams, type BoxWindowParams } from './boxWindowHelper';
 import { resolveFastenerSpecByDiameter } from './boltTables';
 
 export const r3 = (n: number): number => Math.round(n * 1000) / 1000;
@@ -100,6 +102,8 @@ export type RuggedBoxDims = {
   readonly handleArmW: number;
   readonly handleLen: number;
   readonly hx0: number;
+  readonly window: BoxWindowParams;
+  readonly seal: BoxSealParams;
 };
 
 type Values = Readonly<Record<string, number | string | boolean>>;
@@ -157,13 +161,9 @@ function readLipAndLid(v: Values, t: number, edgeChamfer: number) {
   };
 }
 
-/** Reads the named parameters and derives corner, lip, lid, gusset, hinge, latch and handle geometry. */
-export function readRuggedDims(v: Values): RuggedBoxDims {
-  const t = numberOf(v, 't', 3);
-  const Ow = r3(numberOf(v, 'iw', 200) + 2 * t);
-  const Ol = r3(numberOf(v, 'il', 150) + 2 * t);
-  const ht = numberOf(v, 'ht', 40);
+function readFastenerDims(v: Values, Ow: number) {
   const d = numberOf(v, 'screwD', 3);
+  const k = d / 3;
   const screwLen = numberOf(v, 'screwLen', 40);
   const handleScrewLen = numberOf(v, 'handleScrewLen', 55);
   const latches = Math.min(2, Math.max(0, Math.round(Number(v.latches ?? 2))));
@@ -178,63 +178,68 @@ export function readRuggedDims(v: Values): RuggedBoxDims {
         ? [Ow * 0.25, Ow * 0.5, Ow * 0.75]
         : [Ow * 0.25, Ow * 0.75]
       : [Ow / 2];
+  return {
+    d,
+    k,
+    screwLen,
+    handleScrewLen,
+    latches,
+    hingeLen,
+    handleLen,
+    centerHinge,
+    x0: r3((hingeCenters[0] ?? Ow / 2) - hingeLen / 2),
+    hingeCenters: hingeCenters.map(r3),
+    sw: r3(hingeLen / 3),
+    latchLen: hingeLen,
+    latchCenters: centers.map(r3),
+    handleArmW: r3(Math.max(4 * k, handleScrewLen - sd.nutH - 0.2 * d - hingeLen - 0.3 * k)),
+    hx0: r3((Ow - handleLen) / 2),
+    nuts: v.nuts === undefined ? true : v.nuts === true,
+    threadedInserts: v.threadedInserts === true,
+  };
+}
+
+/** Reads the named parameters and derives corner, lip, lid, gusset, hinge, latch and handle geometry. */
+export function readRuggedDims(v: Values): RuggedBoxDims {
+  const t = numberOf(v, 't', 3);
+  const Ow = r3(numberOf(v, 'iw', 200) + 2 * t);
+  const Ol = r3(numberOf(v, 'il', 150) + 2 * t);
   const cornerStyle = readCornerStyle(v);
   const r = numberOf(v, 'r', 8);
   const cornerChamfer = numberOf(v, 'cornerChamfer', 8);
   const cornerSize =
     cornerStyle === 'rounded' ? r : cornerStyle === 'chamfered' ? cornerChamfer : 0;
   const edgeChamfer = numberOf(v, 'edgeChamfer', 2);
-  const reinforcedCorners = v.reinforcedCorners === undefined ? true : v.reinforcedCorners === true;
-  const lipAndLid = readLipAndLid(v, t, edgeChamfer);
-  const bumperArm = r3(Math.max(cornerSize + 4, 10));
   const gussets = v.gussets === undefined ? true : v.gussets === true;
   const gussetThick = numberOf(v, 'gussetThick', 4);
-  const gussetDepth = numberOf(v, 'gussetDepth', 3.5);
-  const k = d / 3;
-  const nuts = v.nuts === undefined ? true : v.nuts === true;
-  const threadedInserts = v.threadedInserts === true;
-  const handleArmW = r3(Math.max(4 * k, handleScrewLen - sd.nutH - 0.2 * d - hingeLen - 0.3 * k));
+  const hw = readFastenerDims(v, Ow);
   return {
     Ow,
     Ol,
     hb: numberOf(v, 'hb', 60),
-    ht,
+    ht: numberOf(v, 'ht', 40),
     t,
     cornerStyle,
     r,
     cornerChamfer,
     cornerSize,
     edgeChamfer,
-    reinforcedCorners,
-    bumperArm,
-    ...lipAndLid,
+    reinforcedCorners: v.reinforcedCorners === undefined ? true : v.reinforcedCorners === true,
+    bumperArm: r3(Math.max(cornerSize + 4, 10)),
+    ...readLipAndLid(v, t, edgeChamfer),
     gussets,
     gussetThick,
-    gussetDepth,
-    earW: r3(gussets ? gussetThick : 4 * k),
-    latches,
+    gussetDepth: numberOf(v, 'gussetDepth', 3.5),
+    earW: r3(gussets ? gussetThick : 4 * hw.k),
     latchStyle: v.latchStyle === 'clip' ? 'clip' : 'draw',
     latchThickness: numberOf(v, 'latchThickness', 7.5),
     latchTabLength: numberOf(v, 'latchTabLength', 8),
     drawLeverOffset: numberOf(v, 'drawLeverOffset', 4.5),
     clipSnapClearance: numberOf(v, 'clipSnapClearance', 2.6),
-    centerHinge,
     handle: v.handle === true,
-    nuts,
-    threadedInserts,
-    d,
-    k,
-    screwLen,
-    handleScrewLen,
-    hingeLen,
-    x0: r3((hingeCenters[0] ?? Ow / 2) - hingeLen / 2),
-    hingeCenters: hingeCenters.map(r3),
-    sw: r3(hingeLen / 3),
-    latchLen: hingeLen,
-    latchCenters: centers.map(r3),
-    handleArmW,
-    handleLen,
-    hx0: r3((Ow - handleLen) / 2),
+    ...hw,
+    window: readBoxWindowParams(v, { width: 60, height: 40 }),
+    seal: readBoxSealParams(v),
   };
 }
 

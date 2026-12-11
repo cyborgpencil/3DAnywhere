@@ -43,6 +43,7 @@ export function emitCaseHardwareBolts(
   meta: { readonly values: ParametricValues; readonly idGen: IdGenerator },
   baseInput: ApplyParametricObjectInput,
   summary0: string,
+  extraBodiesCount = 0,
 ): ParametricPlanResult {
   const boltSize = typeof meta.values.boltSize === 'string' ? meta.values.boltSize : 'M3';
   const hingeLen = Math.max(12, Math.min(40, Math.round(Math.min(36, Math.max(12, dims.L * 0.3)))));
@@ -68,13 +69,14 @@ export function emitCaseHardwareBolts(
   const by = round2(-totalH / 2 + dims.W + 14 + specH.head.headD);
   emitHardwarePair(fb, specH, bx, by, 'case-hinge', 'Case Hinge');
   emitHardwarePair(fb, specL, bx, by + specH.head.headD + 8, 'case-latch', 'Case Latch');
+  const totalBodies = 7 + extraBodiesCount;
   return {
     valid: true,
     errors: [],
     warnings: [],
     summaryLines: [
       summary0,
-      `Plate footprint: ${String(totalW)} × ${String(round2(totalH + 6))} mm · 7 bodies (Case + 2× ${boltSize} bolts & hex nuts)`,
+      `Plate footprint: ${String(totalW)} × ${String(round2(totalH + 6))} mm · ${String(totalBodies)} bodies (Case + 2× ${boltSize} bolts & hex nuts)`,
     ],
     input: {
       ...baseInput,

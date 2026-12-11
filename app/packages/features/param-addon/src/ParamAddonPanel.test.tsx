@@ -478,4 +478,39 @@ describe('ParamAddonPanel', () => {
     expect(plan.features.some((f) => f.name === 'Bolt Thread Geometry')).toBe(true);
     expect(plan.features.some((f) => f.name === 'Hex Nut Thread Geometry')).toBe(true);
   });
+
+  it('defaults Window insert OFF and Seal None on Rugged Box, enabling controls on Window + O-Ring preset', () => {
+    const { onApplyPlan } = renderPanel({ initialDefinitionId: 'rugged-box' });
+    const rootEl = container;
+    if (!rootEl) throw new Error('missing container');
+
+    const winToggle = queryByTestId(rootEl, 'param-addon-field-windowEnabled') as HTMLInputElement;
+    const winSide = queryByTestId(rootEl, 'param-addon-field-windowSide') as HTMLSelectElement;
+    const sealSelect = queryByTestId(rootEl, 'param-addon-field-sealProfile') as HTMLSelectElement;
+    const sealWidth = queryByTestId(
+      rootEl,
+      'param-addon-field-sealGrooveWidth',
+    ) as HTMLInputElement;
+
+    expect(winToggle.checked).toBe(false);
+    expect(winSide.disabled).toBe(true);
+    expect(sealSelect.value).toBe('none');
+    expect(sealWidth.disabled).toBe(true);
+
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-preset-window-oring').click();
+    });
+    expect(winToggle.checked).toBe(true);
+    expect(winSide.disabled).toBe(false);
+    expect(sealSelect.value).toBe('oring');
+    expect(sealWidth.disabled).toBe(false);
+
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-generate').click();
+    });
+    expect(onApplyPlan).toHaveBeenCalledTimes(1);
+    const [plan] = onApplyPlan.mock.calls[0] as [ApplyParametricObjectInput, boolean];
+    expect(plan.features.some((f) => f.name === 'Window Opening Cut')).toBe(true);
+    expect(plan.features.some((f) => f.name.includes('O-Ring'))).toBe(true);
+  });
 });
