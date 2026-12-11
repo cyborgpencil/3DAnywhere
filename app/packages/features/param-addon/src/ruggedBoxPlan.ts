@@ -3,8 +3,11 @@ import type { ParametricPlanResult } from './buildParametricPlan';
 import { RuggedPlanBuilder, type PlanMeta, type Rect } from './ruggedBoxBuilder';
 import {
   addBottomReinforcedCorners,
+  addBottomSeamLip,
   addLidReinforcedCorners,
+  addLidSeamLip,
   innerCavityProfile,
+  innerCavityProfileAt,
   outerShellProfile,
 } from './ruggedBoxCorners';
 import { addHandlePostGussets, addHingeGussets, addLatchGussets } from './ruggedBoxGussets';
@@ -45,7 +48,7 @@ function makeCtx(b: RuggedPlanBuilder, c: RuggedBoxDims): Ctx {
     b,
     c,
     sd: screwDims(c.d),
-    axY: r3(c.Ol + 4.5 * k),
+    axY: r3(c.Ol + c.lipOff + 4.5 * k),
     pT,
     pB: r3(pT - span),
     hy: r3(c.Ol / 2),
@@ -120,6 +123,7 @@ function bottomShell(x: Ctx): void {
       direction: POS,
     });
   }
+  addBottomSeamLip(x);
   b.step({
     body: 'bottom',
     name: 'Bottom Cavity',
@@ -138,13 +142,14 @@ function bottomHinge(x: Ctx): void {
   const k = c.k;
   const lug = b.plane('YZ', c.x0, 'Rugged hinge start');
   const gap = b.plane('YZ', c.x0 + c.sw - 0.3, 'Rugged hinge gap');
+  const hingeReach = c.lipOff + 9 * k;
   b.step({
     body: 'bottom',
     name: 'Hinge Lug Bottom',
     op: 'add',
     base: 'YZ',
     planeId: lug,
-    rects: [{ x: c.Ol, y: c.hb - 9 * k, w: 9 * k, h: 13.5 * k }],
+    rects: [{ x: c.Ol, y: c.hb - 9 * k, w: hingeReach, h: 13.5 * k }],
     distance: c.hingeLen,
     direction: POS,
   });
@@ -154,7 +159,7 @@ function bottomHinge(x: Ctx): void {
     op: 'cut',
     base: 'YZ',
     planeId: gap,
-    rects: [{ x: c.Ol, y: c.hb - 10 * k, w: 10 * k, h: 15.5 * k }],
+    rects: [{ x: c.Ol, y: c.hb - 10 * k, w: hingeReach + k, h: 15.5 * k }],
     distance: c.sw + 0.6,
     direction: POS,
   });
@@ -182,18 +187,58 @@ function bottomLatch(x: Ctx): void {
       op: 'add',
       base: 'XZ',
       rects: latchEars(c, x.pB - 7 * c.k),
-      distance: 8 * c.k,
+      distance: c.lipOff + 8 * c.k,
       direction: NEG,
     });
   }
-  holeCut(x, 'bottom', 'Catch Ear Hole', [{ x: -4 * c.k, y: x.pB }]);
+  holeCut(x, 'bottom', 'Catch Ear Hole', [{ x: -(c.lipOff + 4 * c.k), y: x.pB }]);
+}
+
+function lidCavity(x: Ctx): void {
+  const { b, c } = x;
+  const slopeH = c.topSlopeH;
+  const lowerCavH = c.lidAngleBreak && slopeH > c.t ? c.ht - slopeH : c.ht - c.t;
+  b.step({
+    body: 'lid',
+    name: 'Top Cavity',
+    op: 'cut',
+    base: 'XY',
+    planeId: x.zHb(),
+    ...innerCavityProfile(c),
+    distance: lowerCavH,
+    direction: POS,
+  });
+  if (c.lidAngleBreak && slopeH > c.t) {
+    const zCavStart = r3(Math.max(c.hb + 0.5, c.hb + c.ht - slopeH - 0.5));
+    const zCavTop = r3(c.hb + c.ht - c.t);
+    b.loftStep({
+      body: 'lid',
+      name: 'Top Cavity Angle Break',
+      op: 'cut',
+      ruled: true,
+      profileA: {
+        name: 'Top Cavity Break Base',
+        base: 'XY',
+        planeId: b.plane('XY', zCavStart, 'Rugged lid cavity break base'),
+        ...innerCavityProfile(c),
+      },
+      profileB: {
+        name: 'Top Cavity Break Top',
+        base: 'XY',
+        planeId: b.plane('XY', zCavTop, 'Rugged lid cavity top'),
+        ...innerCavityProfileAt(c, c.topInnerInset),
+      },
+    });
+  }
 }
 
 function lidShell(x: Ctx): void {
   const { b, c } = x;
-  if (c.edgeChamfer >= 0.25) {
-    const zChamferBase = b.plane('XY', c.hb + c.ht - c.edgeChamfer, 'Rugged top chamfer base');
-    const zChamferTop = b.plane('XY', c.hb + c.ht, 'Rugged lid top');
+  const slopeH = c.topSlopeH;
+  const slopeD = c.topSlopeD;
+  if (slopeH >= 0.25) {
+    const zSlopeBase = b.plane('XY', c.hb + c.ht - slopeH, 'Rugged top break base');
+    const zTop = b.plane('XY', c.hb + c.ht, 'Rugged lid top');
     b.step({
       body: 'lid',
       name: 'Top Shell',
@@ -201,25 +246,25 @@ function lidShell(x: Ctx): void {
       base: 'XY',
       planeId: x.zHb(),
       ...outerShellProfile(c, 0),
-      distance: c.ht - c.edgeChamfer,
+      distance: c.ht - slopeH,
       direction: POS,
     });
     b.loftStep({
       body: 'lid',
-      name: 'Top Edge Chamfer',
+      name: c.lidAngleBreak ? 'Lid Angle Break' : 'Top Edge Chamfer',
       op: 'add',
       ruled: true,
       profileA: {
-        name: 'Top Chamfer Base',
+        name: 'Top Slope Base',
         base: 'XY',
-        planeId: zChamferBase,
+        planeId: zSlopeBase,
         ...outerShellProfile(c, 0),
       },
       profileB: {
-        name: 'Top Chamfer Outer',
+        name: 'Top Slope Outer',
         base: 'XY',
-        planeId: zChamferTop,
-        ...outerShellProfile(c, c.edgeChamfer),
+        planeId: zTop,
+        ...outerShellProfile(c, slopeD),
       },
     });
   } else {
@@ -234,16 +279,8 @@ function lidShell(x: Ctx): void {
       direction: POS,
     });
   }
-  b.step({
-    body: 'lid',
-    name: 'Top Cavity',
-    op: 'cut',
-    base: 'XY',
-    planeId: x.zHb(),
-    ...innerCavityProfile(c),
-    distance: c.ht - c.t,
-    direction: POS,
-  });
+  addLidSeamLip(x);
+  lidCavity(x);
   addLidReinforcedCorners(x);
 }
 
@@ -257,7 +294,7 @@ function lidHingeAndLatch(x: Ctx): void {
     op: 'add',
     base: 'YZ',
     planeId: knuckle,
-    rects: [{ x: c.Ol, y: c.hb - 4.5 * k, w: 9 * k, h: 13.5 * k }],
+    rects: [{ x: c.Ol, y: c.hb - 4.5 * k, w: c.lipOff + 9 * k, h: 13.5 * k }],
     distance: c.sw,
     direction: POS,
   });
@@ -273,11 +310,11 @@ function lidHingeAndLatch(x: Ctx): void {
       op: 'add',
       base: 'XZ',
       rects: latchEars(c, c.hb),
-      distance: 8 * k,
+      distance: c.lipOff + 8 * k,
       direction: NEG,
     });
   }
-  holeCut(x, 'lid', 'Latch Ear Hole', [{ x: -4 * k, y: x.pT }]);
+  holeCut(x, 'lid', 'Latch Ear Hole', [{ x: -(c.lipOff + 4 * k), y: x.pT }]);
 }
 
 function lidHandle(x: Ctx): void {
@@ -308,23 +345,25 @@ function latchArms(x: Ctx): void {
   const { b, c } = x;
   const k = c.k;
   const ear = c.earW;
+  const latchY = -(c.lipOff + 4 * k);
   c.latchCenters.forEach((xc, i) => {
     const xa = xc - c.latchLen / 2;
     const body = `arm${String(i + 1)}`;
     const width = c.latchLen - 2 * ear - 0.6 * k;
-    const arm = xzRect(xa + ear + 0.3 * k, x.pB - 4 * k, width, x.pT - x.pB + 8 * k);
+    const armPlane = b.plane('YZ', xa + ear + 0.3 * k, `Rugged latch arm ${String(i + 1)}`);
     b.step({
       body,
       name: `Latch Arm ${String(i + 1)}`,
       op: 'new',
-      base: 'XZ',
-      rects: [arm],
-      distance: 8 * k,
-      direction: NEG,
+      base: 'YZ',
+      planeId: armPlane,
+      rects: [{ x: -(c.lipOff + 8 * k), y: x.pB - 4 * k, w: 7.5 * k, h: x.pT - x.pB + 8 * k }],
+      distance: width,
+      direction: POS,
     });
     holeCut(x, body, `Latch Arm ${String(i + 1)} Holes`, [
-      { x: -4 * k, y: x.pT },
-      { x: -4 * k, y: x.pB },
+      { x: latchY, y: x.pT },
+      { x: latchY, y: x.pB },
     ]);
   });
 }
@@ -399,11 +438,12 @@ function screw(
 function hardware(x: Ctx): HardwareLine[] {
   const { c } = x;
   const lines = [screw(x, 'Hinge Screw', c.x0, x.axY, c.hb, c.screwLen)];
+  const latchY = -(c.lipOff + 4 * c.k);
   c.latchCenters.forEach((xc, i) => {
     const xa = xc - c.latchLen / 2;
     const n = String(i + 1);
-    lines.push(screw(x, `Latch ${n} Top Screw`, xa, -4 * c.k, x.pT, c.screwLen));
-    lines.push(screw(x, `Latch ${n} Bottom Screw`, xa, -4 * c.k, x.pB, c.screwLen));
+    lines.push(screw(x, `Latch ${n} Top Screw`, xa, latchY, x.pT, c.screwLen));
+    lines.push(screw(x, `Latch ${n} Bottom Screw`, xa, latchY, x.pB, c.screwLen));
   });
   if (c.handle) lines.push(screw(x, 'Handle Screw', c.hx0, x.hy, x.hz, c.handleScrewLen));
   return lines;
@@ -418,6 +458,10 @@ function summarizeCorners(c: RuggedBoxDims): string {
         : `corner radius ${String(c.r)} mm (inner ${String(r3(Math.max(0, c.r - c.t)))} mm)`;
   const extras: string[] = [];
   if (c.edgeChamfer >= 0.25) extras.push(`edge chamfer ${String(c.edgeChamfer)} mm`);
+  if (c.lip) extras.push(`seam lip ${String(c.lipHeight)}x${String(c.lipDepth)} mm`);
+  if (c.lidAngleBreak) {
+    extras.push(`lid break ${String(c.lidBreakHeight)}x${String(c.lidBreakInset)} mm`);
+  }
   if (c.reinforcedCorners) extras.push('reinforced corners');
   if (c.gussets) {
     extras.push(`latch & hinge gussets ${String(c.gussetThick)}x${String(c.gussetDepth)} mm`);

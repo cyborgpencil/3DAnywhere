@@ -44,8 +44,8 @@ function latchRibContours(
   const k = c.k;
   const ce = c.edgeChamfer >= 0.25 ? c.edgeChamfer : 0;
   const ov = r3(Math.min(c.t * 0.5, 1.4));
-  const earD = 8 * k;
-  const ribD = Math.min(c.gussetDepth, earD - 1.2);
+  const earD = c.lipOff + 8 * k;
+  const ribD = Math.min(Math.max(c.gussetDepth, c.lipOff + 1.5), earD - 1.2);
   if (which === 'bottom') {
     const earTopZ = Math.min(c.hb - 0.5, x.pB + 7 * k);
     const earBotZ = Math.max(ce + 1, x.pB - 5.5 * k);
@@ -73,15 +73,17 @@ function latchRibContours(
     ];
   }
   const zTop = c.hb + c.ht;
-  const zWallTop = zTop - ce;
+  const topH = c.topSlopeH;
+  const topD = c.topSlopeD;
+  const zWallTop = zTop - topH;
   const earTopZ = Math.min(zWallTop - 0.5, x.pT + 5.5 * k);
   const taperZ = Math.min(zWallTop, earTopZ + Math.max(0.5, earD - ribD));
   const topCap: [number, number][] =
-    ce > 0
+    topH > 0
       ? [
           [ov, zWallTop],
-          [ce + 0.5, zTop],
-          [ce - ribD, zTop],
+          [topD + 0.5, zTop],
+          [topD - ribD, zTop],
           [-ribD, zWallTop],
         ]
       : [
@@ -150,8 +152,8 @@ export function addHingeGussets(x: GussetCtx, which: 'bottom' | 'lid'): void {
   const k = c.k;
   const ce = c.edgeChamfer >= 0.25 ? c.edgeChamfer : 0;
   const ov = r3(Math.min(c.t * 0.5, 1.4));
-  const earD = 9 * k;
-  const ribD = Math.min(c.gussetDepth, earD - 1.2);
+  const earD = c.lipOff + 9 * k;
+  const ribD = Math.min(Math.max(c.gussetDepth, c.lipOff + 1.5), earD - 1.2);
   if (which === 'bottom') {
     const flareZ = Math.max(ce + 1, c.hb - 9 * k);
     const taperZ = Math.max(ce, flareZ - Math.max(0.5, earD - ribD));
@@ -186,15 +188,17 @@ export function addHingeGussets(x: GussetCtx, which: 'bottom' | 'lid'): void {
     return;
   }
   const zTop = c.hb + c.ht;
-  const zWallTop = zTop - ce;
+  const topH = c.topSlopeH;
+  const topD = c.topSlopeD;
+  const zWallTop = zTop - topH;
   const flareZ = Math.min(zWallTop - 0.5, c.hb + 9 * k);
   const taperZ = Math.min(zWallTop, flareZ + Math.max(0.5, earD - ribD));
   const topCap: [number, number][] =
-    ce > 0
+    topH > 0
       ? [
           [c.Ol + ribD, zWallTop],
-          [c.Ol - ce + ribD, zTop],
-          [c.Ol - ce - 0.5, zTop],
+          [c.Ol - topD + ribD, zTop],
+          [c.Ol - topD - 0.5, zTop],
           [c.Ol - ov, zWallTop],
         ]
       : [
@@ -220,8 +224,7 @@ export function addHandlePostGussets(x: GussetCtx): void {
   if (!c.handle || !c.gussets) return;
   const k = c.k;
   const post = 5 * k;
-  const ce = c.edgeChamfer >= 0.25 ? c.edgeChamfer : 0;
-  const reach = Math.min(c.gussetDepth, x.hy - post - ce - 1);
+  const reach = Math.min(c.gussetDepth, x.hy - post - c.topSlopeD - 1);
   if (reach < 1) return;
   const zTop = c.hb + c.ht;
   const ovTop = r3(Math.min(c.t * 0.4, 1));

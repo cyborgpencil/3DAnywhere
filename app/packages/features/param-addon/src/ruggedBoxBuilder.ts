@@ -60,7 +60,8 @@ export type LoftProfileSpec = ProfileShapes & {
 export type LoftStepSpec = {
   readonly body: string;
   readonly name: string;
-  readonly op: 'new' | 'add';
+  readonly op: 'new' | 'add' | 'cut';
+  readonly profileSketchIds?: readonly NodeId[] | undefined;
   readonly profileA: LoftProfileSpec;
   readonly profileB: LoftProfileSpec;
   readonly ruled?: boolean | undefined;

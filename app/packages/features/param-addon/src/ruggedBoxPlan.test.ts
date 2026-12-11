@@ -43,7 +43,16 @@ describe('Rugged Storage Box with Hardware definition', () => {
   });
 
   it('adds the M3x55 handle screw and grip when the handle is on', () => {
-    const res = plan({ handle: true, iw: 120, il: 90, hb: 40, ht: 25, latches: '1', r: 6 });
+    const res = plan({
+      handle: true,
+      iw: 120,
+      il: 90,
+      hb: 40,
+      ht: 25,
+      lidBreakHeight: 8,
+      latches: '1',
+      r: 6,
+    });
     expect(res.valid).toBe(true);
     expect(res.summaryLines.join(' ')).toContain('1 x M3x55');
     expect(res.summaryLines.join(' ')).toContain('3 x M3x40');
@@ -65,7 +74,7 @@ describe('Rugged Storage Box with Hardware definition', () => {
       } else {
         expect(f.targetFeatureId, f.name).toBeDefined();
         expect(liveBodies.has(f.targetFeatureId ?? ''), `${f.name} targets a live body`).toBe(true);
-        if (f.op === 'cut') {
+        if (f.op === 'cut' && f.kind !== 'loft') {
           liveBodies.delete(f.targetFeatureId ?? '');
           liveBodies.add(f.id);
         }
@@ -120,15 +129,29 @@ describe('Rugged Storage Box with Hardware definition', () => {
     expect(zeroR.some((s) => (s.roundedRects?.length ?? 0) > 0)).toBe(false);
   });
 
-  it('builds top/bottom edge chamfers as ruled lofts when edgeChamfer > 0 and omits them at 0', () => {
-    const withBevel = plan({ edgeChamfer: 2.5 });
-    const lofts = (withBevel.input?.features ?? []).filter((f) => f.kind === 'loft');
-    expect(lofts).toHaveLength(2);
-    expect(lofts[0]).toMatchObject({ name: 'Bottom Edge Chamfer', op: 'new', ruled: true });
-    expect(lofts[1]).toMatchObject({ name: 'Top Edge Chamfer', op: 'add', ruled: true });
+  it('builds top/bottom edge chamfers, seam lips, and lid angle break as ruled lofts when enabled', () => {
+    const withBevel = plan({ edgeChamfer: 2.5, lip: false, lidAngleBreak: false });
+    const bevelLofts = (withBevel.input?.features ?? []).filter((f) => f.kind === 'loft');
+    expect(bevelLofts).toHaveLength(2);
+    expect(bevelLofts[0]).toMatchObject({ name: 'Bottom Edge Chamfer', op: 'new', ruled: true });
+    expect(bevelLofts[1]).toMatchObject({ name: 'Top Edge Chamfer', op: 'add', ruled: true });
 
-    const flat = plan({ edgeChamfer: 0 });
+    const flat = plan({ edgeChamfer: 0, lip: false, lidAngleBreak: false });
     expect((flat.input?.features ?? []).filter((f) => f.kind === 'loft')).toHaveLength(0);
+
+    const full = plan({ lip: true, lipHeight: 7, lipDepth: 2.5, lidAngleBreak: true, lidBreakHeight: 14, lidBreakInset: 9 });
+    expect(full.valid).toBe(true);
+    const fullFeats = full.input?.features ?? [];
+    expect(fullFeats.some((f) => f.name === 'Bottom Seam Lip Taper' && f.kind === 'loft')).toBe(true);
+    expect(fullFeats.some((f) => f.name === 'Top Seam Lip Taper' && f.kind === 'loft')).toBe(true);
+    expect(fullFeats.some((f) => f.name === 'Lid Angle Break' && f.kind === 'loft')).toBe(true);
+    expect(fullFeats.some((f) => f.name === 'Top Cavity Angle Break' && f.kind === 'loft' && f.op === 'cut')).toBe(true);
+    expect(full.summaryLines.join(' ')).toContain('seam lip 7x2.5 mm');
+    expect(full.summaryLines.join(' ')).toContain('lid break 14x9 mm');
+
+    // Latch arms and hinge lugs shift outward past lipDepth
+    const lipArm = full.input?.sketches.find((s) => s.name === 'Latch Arm 1 Sketch');
+    expect(lipArm?.rects[0]?.x).toBeCloseTo(-(2.5 + 8), 3);
   });
 
   it('emits 4 reinforced corner contours and upright latch/hinge gussets when enabled', () => {
@@ -170,7 +193,7 @@ describe('Rugged Storage Box with Hardware definition', () => {
       iw: 140,
       il: 100,
       hb: 40,
-      ht: 25,
+      ht: 32,
     });
     expect(oneClip.valid).toBe(true);
     const clipFeats = oneClip.input?.features ?? [];
@@ -226,6 +249,18 @@ describe('Rugged Storage Box with Hardware definition', () => {
     const wideRibOnShortScrew = plan({ gussets: true, gussetThick: 8, screwLen: 16, latches: '1' });
     expect(wideRibOnShortScrew.valid).toBe(false);
     expect(wideRibOnShortScrew.errors.join(' ')).toContain('Gusset rib width');
+
+    const badLipH = plan({ lip: true, lipHeight: 25 });
+    expect(badLipH.valid).toBe(false);
+    expect(badLipH.errors.join(' ')).toContain('Lip height');
+
+    const lipCrowdsBreak = plan({ lip: true, lipHeight: 16, lidAngleBreak: true, lidBreakHeight: 28, ht: 40 });
+    expect(lipCrowdsBreak.valid).toBe(false);
+    expect(lipCrowdsBreak.errors.join(' ')).toContain('Seam lip overlaps');
+
+    const badBreakInset = plan({ lidAngleBreak: true, lidBreakInset: 28, iw: 50, il: 50, latches: '0' });
+    expect(badBreakInset.valid).toBe(false);
+    expect(badBreakInset.errors.join(' ')).toContain('Angle break inset');
 
     const cornerHitsLatch = plan({
       cornerStyle: 'chamfered',

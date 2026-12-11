@@ -292,13 +292,15 @@ describe('OCCT worker Schema 7 Part ops (C28-C30, C32)', () => {
     setOC(oc);
     const session = createSolidSession();
     try {
-      const profiles = {
+      const profiles: Record<string, KernelProfile2D> = {
         'r-bot': roundedBoxProfile('r-bot', 2, 60, 8, 0),
         'r-top': roundedBoxProfile('r-top', 0, 60, 8, 2),
         'r-cav': roundedBoxProfile('r-cav', 3, 60, 8, 20),
         'c-bot': chamferBoxProfile('c-bot', 0, 60, 10, 0),
         'c-mid': chamferBoxProfile('c-mid', 0, 60, 10, 18),
         'c-top': chamferBoxProfile('c-top', 2, 60, 10, 20),
+        'cut-a': roundedBoxProfile('cut-a', 3, 60, 8, 12),
+        'cut-b': roundedBoxProfile('cut-b', 8, 60, 8, 17),
       };
       const resRounded = runRebuild(session, {
         features: [
@@ -371,6 +373,39 @@ describe('OCCT worker Schema 7 Part ops (C28-C30, C32)', () => {
       expect(resChamfer.status).toBe('ok');
       expect(resChamfer.shapes).toHaveLength(1);
       expect(Math.round(resChamfer.shapes[0]?.boundingBoxMm.max.z ?? 0)).toBe(20);
+
+      // Sloped Loft cut (reused for lid angle-break upper cavity) cuts cleanly and preserves body tip id
+      const resCutLoft = runRebuild(session, {
+        features: [
+          {
+            id: 'b-outer',
+            name: 'Outer',
+            suppressed: false,
+            kind: 'extrude',
+            sketchId: 'r-top',
+            profileId: null,
+            distanceMm: 20,
+            direction: 'positive',
+            operation: 'new-body',
+          },
+          {
+            id: 'b-cut',
+            name: 'Angle Cavity',
+            suppressed: false,
+            kind: 'loft',
+            profileSketchIds: ['cut-a', 'cut-b'],
+            ruled: true,
+            operation: 'cut',
+            targetBodyIds: ['b-outer'],
+          },
+        ],
+        profiles,
+      });
+      expect(resCutLoft.status).toBe('ok');
+      expect(resCutLoft.shapes).toHaveLength(1);
+      expect(resCutLoft.shapes[0]?.featureId).toBe('b-outer');
+      expect(resCutLoft.shapes[0]?.volumeMm3 ?? 0).toBeLessThan(68_000);
+      expect(resCutLoft.shapes[0]?.volumeMm3 ?? 0).toBeGreaterThan(50_000);
     } finally {
       disposeSolidSession(session);
     }

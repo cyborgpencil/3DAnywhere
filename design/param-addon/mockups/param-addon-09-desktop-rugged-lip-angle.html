@@ -1,0 +1,439 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root {
+        --bg: #1b1e21;
+        --panel: #262a2e;
+        --panel2: #2f3439;
+        --line: #3a4046;
+        --txt: #d9dde1;
+        --dim: #8b939b;
+        --tq: #2ec4c6;
+        --or: #ff8a3d;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        width: 1280px;
+        height: 720px;
+        background: var(--bg);
+        font-family: Inter, Roboto, "Segoe UI", sans-serif;
+        color: var(--txt);
+        overflow: hidden;
+        position: relative;
+      }
+      .canvas {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(
+          ellipse at 64% 48%,
+          #252a30 0%,
+          #1b1e21 72%
+        );
+      }
+      .rail {
+        position: absolute;
+        top: 10px;
+        bottom: 52px;
+        width: 66px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 6px 0;
+        gap: 2px;
+      }
+      .rail.l {
+        left: 8px;
+      }
+      .rail.r {
+        right: 8px;
+      }
+      .btn {
+        width: 60px;
+        height: 42px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        color: var(--dim);
+      }
+      .btn.on {
+        background: #2ec4c622;
+        color: var(--tq);
+        outline: 1.5px solid var(--tq);
+      }
+      .mdd {
+        width: 58px;
+        height: 28px;
+        border-radius: 8px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        font-weight: 700;
+      }
+      .pill {
+        position: absolute;
+        top: 10px;
+        left: 59%;
+        transform: translateX(-50%);
+        font-size: 12px;
+        background: #262a2ef0;
+        border: 1px solid var(--line);
+        padding: 5px 14px;
+        border-radius: 12px;
+        white-space: nowrap;
+      }
+      .pill b {
+        color: var(--tq);
+      }
+      .dialog {
+        position: absolute;
+        left: 84px;
+        top: 22px;
+        width: 372px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 10px 13px;
+        box-shadow: 0 12px 32px #000b;
+      }
+      .dhead {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 6px;
+      }
+      .dhead h3 {
+        font-size: 14px;
+        font-weight: 700;
+      }
+      .sec {
+        grid-column: 1 / -1;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--tq);
+        padding-top: 2px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 5px;
+      }
+      .fld {
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 4px 8px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 11px;
+        min-height: 28px;
+      }
+      .fld.hl {
+        border-color: var(--tq);
+      }
+      .fld span {
+        color: var(--dim);
+      }
+      .fld b {
+        color: var(--txt);
+      }
+      .chk {
+        width: 14px;
+        height: 14px;
+        border-radius: 4px;
+        background: var(--tq);
+        display: inline-block;
+      }
+      .sum {
+        margin-top: 7px;
+        background: #2ec4c614;
+        border: 1px solid #2ec4c644;
+        border-radius: 9px;
+        padding: 6px 8px;
+        font-size: 11px;
+        line-height: 1.35;
+      }
+      .dbtns {
+        display: flex;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .dbtns div {
+        flex: 1;
+        height: 32px;
+        border-radius: 9px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .ok {
+        background: var(--tq);
+        color: #0d1f20;
+      }
+      .no {
+        background: var(--panel2);
+        border: 1px solid var(--line);
+      }
+      .callout {
+        position: absolute;
+        background: #14171af2;
+        border: 1px solid var(--tq);
+        color: var(--txt);
+        font-size: 11px;
+        padding: 5px 9px;
+        border-radius: 8px;
+        white-space: nowrap;
+      }
+      .tabs {
+        position: absolute;
+        left: 8px;
+        right: 8px;
+        bottom: 6px;
+        height: 38px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        padding: 0 10px;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--dim);
+      }
+      .tab.sel {
+        background: var(--panel2);
+        color: var(--txt);
+        padding: 4px 12px;
+        border-radius: 8px;
+        border-bottom: 2px solid var(--tq);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="canvas">
+      <svg style="position: absolute; inset: 0" width="1280" height="720">
+        <g opacity=".32" stroke="#45505c" stroke-width="1">
+          <path d="M460 590L1160 340M520 660L1220 410M580 730L1280 480" />
+          <path d="M560 300L1160 530M660 250L1260 480" />
+        </g>
+        <!-- Lid top flat inset face (lidBreakInset = 8 mm) -->
+        <path
+          d="M640,188 L852,126 Q867,122 882,128 L978,164 Q988,169 976,174 L764,236 Q749,240 736,234 L640,198 Q628,192 640,188 Z"
+          fill="#aeb6be"
+          stroke="#1e2328"
+          stroke-width="1.4"
+        />
+        <!-- Upper lid angle break sloped perimeter (lidBreakHeight = 12 mm) -->
+        <polygon
+          points="612,232 632,196 738,236 742,274"
+          fill="#8c949c"
+          stroke="#2ec4c6"
+          stroke-width="1.4"
+        />
+        <polygon
+          points="742,274 738,236 766,238 766,276"
+          fill="#9aa2aa"
+          stroke="#2ec4c6"
+          stroke-width="1.4"
+        />
+        <polygon
+          points="766,276 766,238 982,172 1004,206"
+          fill="#788088"
+          stroke="#2ec4c6"
+          stroke-width="1.4"
+        />
+        <!-- Lid lower vertical wall + lid seam lip band -->
+        <polygon
+          points="612,232 742,274 742,306 612,264"
+          fill="#7c848c"
+          stroke="#1e2328"
+          stroke-width="1.3"
+        />
+        <polygon
+          points="742,274 1004,206 1004,238 742,306"
+          fill="#6c737b"
+          stroke="#1e2328"
+          stroke-width="1.3"
+        />
+        <polygon
+          points="604,264 742,310 1012,238 1012,256 742,328 604,282"
+          fill="#969ea6"
+          stroke="#2ec4c6"
+          stroke-width="1.4"
+        />
+        <!-- Bottom seam lip band + bottom vertical wall + bottom chamfer -->
+        <polygon
+          points="604,286 742,332 1012,260 1012,278 742,350 604,304"
+          fill="#8d959d"
+          stroke="#2ec4c6"
+          stroke-width="1.4"
+        />
+        <polygon
+          points="612,306 742,352 742,434 622,390 612,374"
+          fill="#747c84"
+          stroke="#1e2328"
+          stroke-width="1.4"
+        />
+        <polygon
+          points="742,352 1004,280 1004,362 992,376 742,448"
+          fill="#626971"
+          stroke="#1e2328"
+          stroke-width="1.4"
+        />
+        <!-- Reinforced corner bumper + upright latch gussets following angle break & seam lip -->
+        <polygon
+          points="726,272 762,276 762,438 726,434"
+          fill="#8b949e"
+          stroke="#1e2328"
+          stroke-width="1.2"
+        />
+        <polygon
+          points="638,214 650,218 650,368 638,364"
+          fill="#b0b8c0"
+          stroke="#1e2328"
+          stroke-width="1.2"
+        />
+        <polygon
+          points="674,228 686,232 686,382 674,378"
+          fill="#b0b8c0"
+          stroke="#1e2328"
+          stroke-width="1.2"
+        />
+        <polygon
+          points="650,282 674,291 674,344 650,335"
+          fill="#9aa2aa"
+          stroke="#1e2328"
+          stroke-width="1.2"
+        />
+        <circle cx="645" cy="292" r="4" fill="#d8dde2" stroke="#1e2328" />
+        <circle cx="645" cy="328" r="4" fill="#d8dde2" stroke="#1e2328" />
+        <polygon
+          points="824,200 836,196 836,348 824,352"
+          fill="#b0b8c0"
+          stroke="#1e2328"
+          stroke-width="1.2"
+        />
+        <polygon
+          points="860,189 872,185 872,337 860,341"
+          fill="#b0b8c0"
+          stroke="#1e2328"
+          stroke-width="1.2"
+        />
+        <polygon
+          points="836,244 860,237 860,290 836,297"
+          fill="#9aa2aa"
+          stroke="#1e2328"
+          stroke-width="1.2"
+        />
+        <circle cx="831" cy="254" r="4" fill="#d8dde2" stroke="#1e2328" />
+        <circle cx="831" cy="290" r="4" fill="#d8dde2" stroke="#1e2328" />
+        <!-- Callout leaders -->
+        <line
+          x1="880"
+          y1="212"
+          x2="960"
+          y2="112"
+          stroke="#2ec4c6"
+          stroke-width="1.2"
+          stroke-dasharray="3 3"
+        />
+        <line
+          x1="972"
+          y1="258"
+          x2="1032"
+          y2="342"
+          stroke="#2ec4c6"
+          stroke-width="1.2"
+          stroke-dasharray="3 3"
+        />
+      </svg>
+      <div class="pill">
+        Rugged Storage Box · <b>Seam lip (6×2) &amp; Lid angle break (12×8)</b>
+      </div>
+      <div class="callout" style="left: 880px; top: 88px">
+        Lid angle break (12 mm H × 8 mm inset)
+      </div>
+      <div class="callout" style="left: 958px; top: 344px">
+        Top &amp; bottom seam lips (6 mm H × 2 mm deep)
+      </div>
+      <div class="rail l">
+        <div class="mdd">Part</div>
+        <div class="btn">Extrude</div>
+        <div class="btn">Fillet</div>
+        <div class="btn on">More</div>
+      </div>
+      <div class="rail r">
+        <div class="btn on">Select</div>
+        <div class="btn">Move</div>
+        <div class="btn">Measure</div>
+      </div>
+      <div class="dialog">
+        <div class="dhead">
+          <h3>Rugged Storage Box</h3>
+          <span style="font-size: 11px; color: var(--tq)">← Library</span>
+        </div>
+        <div class="grid">
+          <div class="sec">Box</div>
+          <div class="fld"><span>Inner width</span><b>200</b></div>
+          <div class="fld"><span>Inner length</span><b>150</b></div>
+          <div class="fld"><span>Bottom H</span><b>60</b></div>
+          <div class="fld"><span>Top H</span><b>40</b></div>
+          <div class="sec">Corners</div>
+          <div class="fld"><span>Corner style</span><b>Rounded</b></div>
+          <div class="fld"><span>Corner r</span><b>8</b></div>
+          <div class="fld"><span>Edge chamfer</span><b>2</b></div>
+          <div class="fld">
+            <span>Reinforced corners</span><span class="chk"></span>
+          </div>
+          <div class="sec">Lip &amp; Lid</div>
+          <div class="fld hl">
+            <span>Seam lip</span><span class="chk"></span>
+          </div>
+          <div class="fld hl"><span>Lip height (mm)</span><b>6</b></div>
+          <div class="fld hl"><span>Lip depth (mm)</span><b>2</b></div>
+          <div class="fld hl">
+            <span>Lid angle break</span><span class="chk"></span>
+          </div>
+          <div class="fld hl"><span>Angle break height</span><b>12</b></div>
+          <div class="fld hl"><span>Angle break inset</span><b>8</b></div>
+          <div class="sec">Hardware</div>
+          <div class="fld"><span>Latches</span><b>2 latches</b></div>
+          <div class="fld">
+            <span>Latch &amp; hinge gussets</span><span class="chk"></span>
+          </div>
+        </div>
+        <div class="sum">
+          Box: 206 x 156 x 100 mm · Seam lip 6×2 mm · Lid angle break 12×8 mm ·
+          Latch &amp; hinge gussets 4×3.5 mm · 5 × M3x40
+        </div>
+        <div class="dbtns">
+          <div class="no">Save definition</div>
+          <div class="ok">Generate</div>
+        </div>
+      </div>
+      <div class="tabs">
+        <div class="tab sel">Part 1</div>
+        <div style="flex: 1"></div>
+        <div>Files · Rugged box</div>
+      </div>
+    </div>
+  </body>
+</html>

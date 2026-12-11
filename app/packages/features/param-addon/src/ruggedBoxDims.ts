@@ -41,6 +41,16 @@ export type RuggedBoxDims = {
   readonly reinforcedCorners: boolean;
   readonly bumperExtra: number;
   readonly bumperArm: number;
+  readonly lip: boolean;
+  readonly lipHeight: number;
+  readonly lipDepth: number;
+  readonly lipOff: number;
+  readonly lidAngleBreak: boolean;
+  readonly lidBreakHeight: number;
+  readonly lidBreakInset: number;
+  readonly topSlopeH: number;
+  readonly topSlopeD: number;
+  readonly topInnerInset: number;
   readonly gussets: boolean;
   readonly gussetThick: number;
   readonly gussetDepth: number;
@@ -75,11 +85,47 @@ function readCornerStyle(v: Values): CornerStyle {
   return 'rounded';
 }
 
-/** Reads the named parameters and derives corner, gusset, hinge, latch and handle geometry. */
+function readLipAndLid(v: Values, t: number, edgeChamfer: number) {
+  const lip = v.lip === undefined ? true : v.lip === true;
+  const lipHeight = numberOf(v, 'lipHeight', 6);
+  const lipDepth = numberOf(v, 'lipDepth', 2);
+  const lidAngleBreak = v.lidAngleBreak === undefined ? true : v.lidAngleBreak === true;
+  const lidBreakHeight = numberOf(v, 'lidBreakHeight', 12);
+  const lidBreakInset = numberOf(v, 'lidBreakInset', 8);
+  const ce = edgeChamfer >= 0.25 ? edgeChamfer : 0;
+  const topSlopeH = lidAngleBreak ? lidBreakHeight : ce;
+  const topSlopeD = lidAngleBreak ? lidBreakInset : ce;
+  const topInnerInset =
+    lidAngleBreak && topSlopeH > t
+      ? Math.max(
+          t,
+          r3(
+            topSlopeD * ((topSlopeH - t) / topSlopeH) +
+              (t * Math.hypot(topSlopeH, topSlopeD)) / topSlopeH,
+          ),
+        )
+      : t;
+  return {
+    lip,
+    lipHeight,
+    lipDepth,
+    lipOff: lip ? lipDepth : 0,
+    lidAngleBreak,
+    lidBreakHeight,
+    lidBreakInset,
+    topSlopeH,
+    topSlopeD,
+    topInnerInset,
+    bumperExtra: lip ? r3(lipDepth + 1.0) : 2,
+  };
+}
+
+/** Reads the named parameters and derives corner, lip, lid, gusset, hinge, latch and handle geometry. */
 export function readRuggedDims(v: Values): RuggedBoxDims {
   const t = numberOf(v, 't', 3);
   const Ow = r3(numberOf(v, 'iw', 200) + 2 * t);
   const Ol = r3(numberOf(v, 'il', 150) + 2 * t);
+  const ht = numberOf(v, 'ht', 40);
   const d = numberOf(v, 'screwD', 3);
   const screwLen = numberOf(v, 'screwLen', 40);
   const handleScrewLen = numberOf(v, 'handleScrewLen', 55);
@@ -94,18 +140,17 @@ export function readRuggedDims(v: Values): RuggedBoxDims {
     cornerStyle === 'rounded' ? r : cornerStyle === 'chamfered' ? cornerChamfer : 0;
   const edgeChamfer = numberOf(v, 'edgeChamfer', 2);
   const reinforcedCorners = v.reinforcedCorners === undefined ? true : v.reinforcedCorners === true;
-  const bumperExtra = 2;
+  const lipAndLid = readLipAndLid(v, t, edgeChamfer);
   const bumperArm = r3(Math.max(cornerSize + 4, 10));
   const gussets = v.gussets === undefined ? true : v.gussets === true;
   const gussetThick = numberOf(v, 'gussetThick', 4);
   const gussetDepth = numberOf(v, 'gussetDepth', 3.5);
   const k = d / 3;
-  const earW = r3(gussets ? gussetThick : 4 * k);
   return {
     Ow,
     Ol,
     hb: numberOf(v, 'hb', 60),
-    ht: numberOf(v, 'ht', 40),
+    ht,
     t,
     cornerStyle,
     r,
@@ -113,12 +158,12 @@ export function readRuggedDims(v: Values): RuggedBoxDims {
     cornerSize,
     edgeChamfer,
     reinforcedCorners,
-    bumperExtra,
     bumperArm,
+    ...lipAndLid,
     gussets,
     gussetThick,
     gussetDepth,
-    earW,
+    earW: r3(gussets ? gussetThick : 4 * k),
     latches,
     latchStyle: v.latchStyle === 'clip' ? 'clip' : 'draw',
     handle: v.handle === true,
@@ -185,9 +230,9 @@ function cornerErrors(c: RuggedBoxDims): string[] {
       'Top/bottom chamfer overlaps the front latch ears; lower the chamfer or increase shell height.',
     );
   }
-  if (c.handle && ce > 0 && (c.hx0 < ce + 1 || c.Ol / 2 - 5 * c.k < ce + 1)) {
+  if (c.handle && c.topSlopeD > 0 && (c.hx0 < c.topSlopeD + 1 || c.Ol / 2 - 5 * c.k < c.topSlopeD + 1)) {
     errors.push(
-      'Top/bottom chamfer overlaps the handle posts; lower the chamfer or widen the box.',
+      'Top bevel or angle break overlaps the handle posts; lower inset or widen the box.',
     );
   }
   if (
@@ -199,6 +244,49 @@ function cornerErrors(c: RuggedBoxDims): string[] {
     errors.push(
       'Reinforced corners overlap the hinge or latches; reduce corner size or widen the box.',
     );
+  }
+  return errors;
+}
+
+function lipAndLidErrors(c: RuggedBoxDims): string[] {
+  const errors: string[] = [];
+  if (c.lip) {
+    if (c.lipHeight < 2 || c.lipHeight > 20) {
+      errors.push('Lip height must be between 2 and 20 mm.');
+    }
+    if (c.lipDepth < 0.8 || c.lipDepth > 6) {
+      errors.push('Lip depth must be between 0.8 and 6 mm.');
+    }
+    if (c.lipHeight + c.edgeChamfer >= c.hb - 2) {
+      errors.push(
+        'Seam lip overlaps the bottom edge chamfer; lower lip height or increase bottom height.',
+      );
+    }
+    if (c.lipHeight + c.topSlopeH >= c.ht - 1) {
+      errors.push(
+        'Seam lip overlaps the lid angle break or chamfer; lower lip height or increase top height.',
+      );
+    }
+  }
+  if (c.lidAngleBreak) {
+    if (c.lidBreakHeight < 3 || c.lidBreakHeight > 40) {
+      errors.push('Angle break height must be between 3 and 40 mm.');
+    }
+    if (c.lidBreakInset < 1 || c.lidBreakInset > 30) {
+      errors.push('Angle break inset must be between 1 and 30 mm.');
+    }
+    if (c.Ow - 2 * c.lidBreakInset < 20 || c.Ol - 2 * c.lidBreakInset < 20) {
+      errors.push('Angle break inset is too wide for the box dimensions.');
+    }
+    if (c.topSlopeH > c.t && (c.Ow - 2 * c.topInnerInset < 4 || c.Ol - 2 * c.topInnerInset < 4)) {
+      errors.push('Angle break inset leaves too little inner lid cavity; lower break inset.');
+    }
+    const minLidWall = c.latches > 0 ? 14 * c.k + 1 : 9 * c.k + 1;
+    if (c.ht - c.lidBreakHeight < minLidWall) {
+      errors.push(
+        'Angle break height overlaps the lid latch or hinge ears; lower break height or increase top height.',
+      );
+    }
   }
   return errors;
 }
@@ -232,6 +320,7 @@ export function validateRugged(c: RuggedBoxDims, headH: number): string[] {
   if (c.t < 1.6) errors.push('Wall must be at least 1.6 mm.');
   if (c.t >= c.hb || c.t >= c.ht) errors.push('Wall must be thinner than both shell heights.');
   errors.push(...cornerErrors(c));
+  errors.push(...lipAndLidErrors(c));
   errors.push(...gussetErrors(c));
   if (c.Ow < need(c.hingeLen)) {
     errors.push(

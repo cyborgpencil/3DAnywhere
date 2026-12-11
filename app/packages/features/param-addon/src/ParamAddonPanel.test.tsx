@@ -153,8 +153,31 @@ describe('ParamAddonPanel', () => {
     });
 
     expect(rootEl.textContent).toContain('Corners');
+    expect(rootEl.textContent).toContain('Lip & Lid');
     expect(rootEl.textContent).toContain('Latch & hinge gussets');
     expect(rootEl.textContent).not.toContain('Corner gussets');
+    const lipToggle = queryByTestId(rootEl, 'param-addon-field-lip') as HTMLInputElement;
+    const lipHeight = queryByTestId(rootEl, 'param-addon-field-lipHeight') as HTMLInputElement;
+    const breakToggle = queryByTestId(
+      rootEl,
+      'param-addon-field-lidAngleBreak',
+    ) as HTMLInputElement;
+    const breakHeight = queryByTestId(
+      rootEl,
+      'param-addon-field-lidBreakHeight',
+    ) as HTMLInputElement;
+    expect(lipHeight.disabled).toBe(false);
+    expect(breakHeight.disabled).toBe(false);
+    act(() => {
+      lipToggle.click();
+      breakToggle.click();
+    });
+    expect(lipHeight.disabled).toBe(true);
+    expect(breakHeight.disabled).toBe(true);
+    act(() => {
+      lipToggle.click();
+      breakToggle.click();
+    });
     const rInput = queryByTestId(rootEl, 'param-addon-field-r') as HTMLInputElement;
     const ccInput = queryByTestId(rootEl, 'param-addon-field-cornerChamfer') as HTMLInputElement;
     expect(rInput.disabled).toBe(false);

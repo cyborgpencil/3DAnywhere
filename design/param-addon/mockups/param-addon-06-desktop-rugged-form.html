@@ -271,18 +271,24 @@
           <path d="M460 590L1160 340M520 660L1220 410M580 730L1280 480" />
           <path d="M560 300L1160 530M660 250L1260 480" />
         </g>
-        <!-- Top shell lifted with top edge chamfer & rounded corners -->
+        <!-- Top shell lifted with upper lid angle break & lower seam lip band -->
         <path
-          d="M620,174 L848,108 Q865,104 880,110 L998,154 Q1010,160 996,166 L768,232 Q752,236 738,230 L620,186 Q608,180 620,174 Z"
+          d="M636,166 L844,104 Q861,100 876,106 L982,146 Q994,152 980,158 L772,220 Q756,224 742,218 L636,178 Q624,172 636,166 Z"
           fill="#a8b0b8"
           stroke="#1e2328"
           stroke-width="1.4"
         />
         <path
-          d="M610,192 L746,244 Q756,248 770,244 L1008,174 L1008,224 L768,294 Q754,298 742,294 L610,244 Z"
+          d="M610,192 L632,174 L742,218 L746,244 Q756,248 770,244 L1008,174 L986,154 L998,158 L1008,174 L1008,224 L768,294 Q754,298 742,294 L610,244 Z"
           fill="#7c848c"
           stroke="#1e2328"
           stroke-width="1.4"
+        />
+        <path
+          d="M606,232 L746,284 Q756,288 770,284 L1012,212 L1012,226 L768,298 Q754,302 742,298 L606,246 Z"
+          fill="#8c949c"
+          stroke="#2ec4c6"
+          stroke-width="1.1"
         />
         <path
           d="M746,244 L1008,174 L1008,224 L768,294 Z"
@@ -341,11 +347,12 @@
           stroke="#1e2328"
           stroke-width="1.4"
         />
+        <!-- Bottom seam lip band -->
         <path
-          d="M746,388 L1006,316 L1006,404 L992,418 L758,486 L746,478 Z"
-          fill="#697078"
-          stroke="#1e2328"
-          stroke-width="1.4"
+          d="M606,334 L746,386 L1010,312 L1010,326 L746,400 L606,348 Z"
+          fill="#8c949c"
+          stroke="#2ec4c6"
+          stroke-width="1.1"
         />
         <!-- Bottom reinforced corner bumpers (clean corners, no corner ribs) -->
         <path
@@ -456,22 +463,28 @@
           <div class="fld">
             <span>Reinforced corners</span><span class="chk on"></span>
           </div>
+          <div class="sec">Lip &amp; Lid</div>
+          <div class="fld">
+            <span>Seam lip</span><span class="chk on"></span>
+          </div>
+          <div class="fld"><span>Lip height / depth</span><b>6 · 2</b></div>
+          <div class="fld">
+            <span>Lid angle break</span><span class="chk on"></span>
+          </div>
+          <div class="fld"><span>Break H / inset</span><b>12 · 8</b></div>
           <div class="sec">Hardware</div>
           <div class="fld sel"><span>Latches</span><b>2 latches</b></div>
           <div class="fld sel"><span>Latch style</span><b>Draw</b></div>
           <div class="fld">
             <span>Latch &amp; hinge gussets</span><span class="chk on"></span>
           </div>
-          <div class="fld"><span>Gusset rib width</span><b>4</b></div>
-          <div class="fld"><span>Gusset rib depth</span><b>3.5</b></div>
+          <div class="fld"><span>Gusset W / D</span><b>4 · 3.5</b></div>
           <div class="fld"><span>Handle</span><span class="chk"></span></div>
-          <div class="fld"><span>Screw Ø</span><b>3</b></div>
-          <div class="fld"><span>Screw len</span><b>40</b></div>
-          <div class="fld dis"><span>Handle screw</span><b>55</b></div>
+          <div class="fld"><span>Screw Ø / len</span><b>3 · 40</b></div>
         </div>
         <div class="sum">
-          Box: 206 x 156 x 100 mm outer · Rounded r=8 mm (inner 5 mm) · Edge
-          chamfer 2 mm · Reinforced corners · Latch &amp; hinge gussets 4x3.5 mm
+          Box: 206 x 156 x 100 mm · Rounded r=8 mm · Seam lip 6x2 mm · Lid break
+          12x8 mm · Gussets 4x3.5 mm
         </div>
         <div class="hw">
           <b>Hardware</b> (DIN 912, each its own body): 5 x M3x40 · 9 bodies

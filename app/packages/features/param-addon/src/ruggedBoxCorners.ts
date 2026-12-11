@@ -22,18 +22,22 @@ export function outerShellProfile(c: RuggedBoxDims, inset = 0): ProfileShapes {
   return { roundedRects: [{ ...rect, r: Math.max(0.25, r3(c.r - inset)) }] };
 }
 
-/** Inner cavity profile matching the selected outer corner style. */
-export function innerCavityProfile(c: RuggedBoxDims): ProfileShapes {
-  const rect = { x: c.t, y: c.t, w: c.Ow - 2 * c.t, h: c.Ol - 2 * c.t };
-  if (c.cornerStyle === 'rounded') {
-    const innerR = r3(Math.max(0, c.r - c.t));
-    return innerR >= 0.25 ? { roundedRects: [{ ...rect, r: innerR }] } : { rects: [rect] };
+/** Inner cavity profile at `inset` mm from outer wall (keeps loft loop topology matching `inset = t`). */
+export function innerCavityProfileAt(c: RuggedBoxDims, inset: number): ProfileShapes {
+  const rect = { x: inset, y: inset, w: c.Ow - 2 * inset, h: c.Ol - 2 * inset };
+  if (c.cornerStyle === 'rounded' && r3(c.r - c.t) >= 0.25) {
+    return { roundedRects: [{ ...rect, r: Math.max(0.25, r3(c.r - inset)) }] };
   }
-  if (c.cornerStyle === 'chamfered') {
-    const innerC = r3(Math.max(0, c.cornerChamfer - c.t * (2 - Math.SQRT2)));
-    return innerC >= 0.25 ? { chamferedRects: [{ ...rect, c: innerC }] } : { rects: [rect] };
+  if (c.cornerStyle === 'chamfered' && r3(c.cornerChamfer - c.t * (2 - Math.SQRT2)) >= 0.25) {
+    const cc = Math.max(0.25, r3(c.cornerChamfer - inset * (2 - Math.SQRT2)));
+    return { chamferedRects: [{ ...rect, c: cc }] };
   }
   return { rects: [rect] };
+}
+
+/** Inner cavity profile matching the selected outer corner style. */
+export function innerCavityProfile(c: RuggedBoxDims): ProfileShapes {
+  return innerCavityProfileAt(c, c.t);
 }
 
 function bottomLeftBumper(c: RuggedBoxDims): ParametricContourBuildSpec {
@@ -162,10 +166,88 @@ export function addBottomReinforcedCorners(x: CtxLike): void {
   }
 }
 
+/** Adds the raised perimeter seam lip around the upper rim of the bottom shell. */
+export function addBottomSeamLip(x: CtxLike): void {
+  const { b, c } = x;
+  if (!c.lip) return;
+  const lipBevel = r3(Math.min(c.lipDepth, c.lipHeight * 0.4));
+  const zStart = r3(c.hb - c.lipHeight);
+  const zFull = r3(zStart + lipBevel);
+  const pStart = b.plane('XY', zStart, 'Rugged bottom lip start');
+  const pFull = b.plane('XY', zFull, 'Rugged bottom lip full');
+  b.loftStep({
+    body: 'bottom',
+    name: 'Bottom Seam Lip Taper',
+    op: 'add',
+    ruled: true,
+    profileA: {
+      name: 'Bottom Lip Base',
+      base: 'XY',
+      planeId: pStart,
+      ...outerShellProfile(c, 0),
+    },
+    profileB: {
+      name: 'Bottom Lip Full',
+      base: 'XY',
+      planeId: pFull,
+      ...outerShellProfile(c, -c.lipDepth),
+    },
+  });
+  b.step({
+    body: 'bottom',
+    name: 'Bottom Seam Lip',
+    op: 'add',
+    base: 'XY',
+    planeId: pFull,
+    ...outerShellProfile(c, -c.lipDepth),
+    distance: r3(c.hb - zFull),
+    direction: POS,
+  });
+}
+
+/** Adds the raised perimeter seam lip around the lower rim of the lid shell. */
+export function addLidSeamLip(x: CtxLike): void {
+  const { b, c } = x;
+  if (!c.lip) return;
+  const lipBevel = r3(Math.min(c.lipDepth, c.lipHeight * 0.4));
+  const zFull = r3(c.hb + c.lipHeight - lipBevel);
+  const zTop = r3(c.hb + c.lipHeight);
+  const pPart = b.plane('XY', c.hb, 'Rugged parting plane');
+  const pFull = b.plane('XY', zFull, 'Rugged lid lip full');
+  const pTop = b.plane('XY', zTop, 'Rugged lid lip top');
+  b.step({
+    body: 'lid',
+    name: 'Top Seam Lip',
+    op: 'add',
+    base: 'XY',
+    planeId: pPart,
+    ...outerShellProfile(c, -c.lipDepth),
+    distance: r3(c.lipHeight - lipBevel),
+    direction: POS,
+  });
+  b.loftStep({
+    body: 'lid',
+    name: 'Top Seam Lip Taper',
+    op: 'add',
+    ruled: true,
+    profileA: {
+      name: 'Top Lip Full',
+      base: 'XY',
+      planeId: pFull,
+      ...outerShellProfile(c, -c.lipDepth),
+    },
+    profileB: {
+      name: 'Top Lip End',
+      base: 'XY',
+      planeId: pTop,
+      ...outerShellProfile(c, 0),
+    },
+  });
+}
+
 /** Adds reinforced corner bumpers to the lid shell. */
 export function addLidReinforcedCorners(x: CtxLike): void {
   const { b, c } = x;
-  const ce = c.edgeChamfer >= 0.25 ? c.edgeChamfer : 0;
   if (c.reinforcedCorners) {
     b.step({
       body: 'lid',
@@ -174,7 +256,7 @@ export function addLidReinforcedCorners(x: CtxLike): void {
       base: 'XY',
       planeId: b.plane('XY', c.hb, 'Rugged parting plane'),
       contours: buildReinforcedCornerContours(c),
-      distance: c.ht - ce,
+      distance: r3(c.ht - c.topSlopeH),
       direction: POS,
     });
   }

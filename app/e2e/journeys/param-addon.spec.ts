@@ -129,6 +129,8 @@ test.describe('Parametric Objects Addon journey', () => {
     await page.getByTestId('param-addon-def-rugged-box').click();
     await page.getByTestId('param-addon-configure').click();
     await expect(page.getByTestId('param-addon-panel')).toContainText('Latch & hinge gussets');
+    await expect(page.getByTestId('param-addon-panel')).toContainText('Seam lip');
+    await expect(page.getByTestId('param-addon-panel')).toContainText('Lid angle break');
     await expect(page.getByTestId('param-addon-panel')).not.toContainText('Corner gussets');
     await expect(page.getByTestId('param-addon-summary')).toContainText('5 x M3x40');
     await expect(page.getByTestId('param-addon-field-latches')).toHaveValue('2');
@@ -191,6 +193,7 @@ test.describe('Parametric Objects Addon journey', () => {
     await page.getByTestId('param-addon-tab-project').click();
     await page.locator('[data-testid^="param-addon-instance-edit-"]').first().click();
     await page.getByTestId('param-addon-preset-handle-box').click();
+    await page.getByTestId('param-addon-field-ht').fill('30');
     await page.getByTestId('param-addon-field-screwD').fill('4');
     await expect(page.getByTestId('param-addon-summary')).toContainText('M4x40');
     await expect(page.getByTestId('param-addon-summary')).toContainText('M4x55');
