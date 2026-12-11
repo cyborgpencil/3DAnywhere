@@ -1,0 +1,265 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root {
+        --bg: #1b1e21;
+        --panel: #262a2e;
+        --line: #3a4046;
+        --txt: #d9dde1;
+        --dim: #8b939b;
+        --tq: #2ec4c6;
+        --or: #ff8a3d;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        width: 1280px;
+        height: 720px;
+        background: radial-gradient(
+          ellipse at 50% 45%,
+          #23282d 0%,
+          #1b1e21 75%
+        );
+        font-family: Inter, Roboto, "Segoe UI", sans-serif;
+        color: var(--txt);
+        padding: 26px 36px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+      .hdr {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .hdr h1 {
+        font-size: 20px;
+        font-weight: 700;
+      }
+      .badge {
+        padding: 6px 12px;
+        border-radius: 999px;
+        background: #2ec4c61a;
+        border: 1px solid #2ec4c666;
+        color: var(--tq);
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .cols {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 18px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .card.hi {
+        border-color: #2ec4c677;
+      }
+      .card h2 {
+        font-size: 16px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .tag {
+        font-size: 11px;
+        padding: 3px 9px;
+        border-radius: 6px;
+        background: #2f3439;
+        color: var(--dim);
+      }
+      .card.hi .tag {
+        background: #2ec4c622;
+        color: var(--tq);
+      }
+      .diagram {
+        flex: 1;
+        background: #181b1e;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .spec {
+        font-size: 12.5px;
+        color: #b7c2cc;
+        line-height: 1.5;
+      }
+      .spec b {
+        color: var(--txt);
+      }
+      .foot-note {
+        background: #262a2e;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px 16px;
+        font-size: 12.5px;
+        color: #cfd6dd;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="hdr">
+      <h1>Parametric Organizer Bin — Flat vs Rounded Bottom Cross-Section</h1>
+      <span class="badge">Backward Compatible · Legacy Bins Load as Flat</span>
+    </div>
+
+    <div class="cols">
+      <div class="card">
+        <h2>
+          Flat Bottom <span class="tag">Default (Existing Behavior)</span>
+        </h2>
+        <div class="diagram">
+          <svg width="460" height="320" viewBox="0 0 460 320">
+            <!-- Section wall & floor -->
+            <polygon
+              points="70,60 110,60 110,235 350,235 350,60 390,60 390,275 70,275"
+              fill="#6a737d"
+              stroke="#cfd6dd"
+              stroke-width="2"
+            />
+            <line
+              x1="40"
+              y1="275"
+              x2="420"
+              y2="275"
+              stroke="#2ec4c6"
+              stroke-width="2"
+              stroke-dasharray="6 4"
+            />
+            <text
+              x="175"
+              y="298"
+              fill="#8b939b"
+              font-size="13"
+              font-weight="600"
+            >
+              Square bottom · Z = 0
+            </text>
+            <text x="155" y="218" fill="#d9dde1" font-size="13">
+              90° inside pocket corners
+            </text>
+            <text
+              x="200"
+              y="260"
+              fill="#ffba8c"
+              font-size="12"
+              font-weight="600"
+            >
+              Floor = t_floor (2.0 mm)
+            </text>
+          </svg>
+        </div>
+        <div class="spec">
+          • <b>Bottom style:</b> <code>flat</code> — emits the clean 2-feature
+          bin body + rectangular compartment cut.<br />
+          • <b>Radius inputs:</b> Disabled with clear tooltip; legacy saved
+          documents without <code>bottomStyle</code> load identically as Flat.
+        </div>
+      </div>
+
+      <div class="card hi">
+        <h2>
+          Rounded Bottom &amp; Inside Scoop
+          <span class="tag">bottomStyle: 'rounded'</span>
+        </h2>
+        <div class="diagram">
+          <svg width="460" height="320" viewBox="0 0 460 320">
+            <!-- Section with outer R + inner R -->
+            <path
+              d="M70,60 L110,60 L110,185 Q110,235 160,235 L300,235 Q350,235 350,185 L350,60 L390,60 L390,215 Q390,275 330,275 L130,275 Q70,275 70,215 Z"
+              fill="#6a737d"
+              stroke="#2ec4c6"
+              stroke-width="2.2"
+            />
+            <line
+              x1="40"
+              y1="275"
+              x2="420"
+              y2="275"
+              stroke="#2ec4c6"
+              stroke-width="2"
+              stroke-dasharray="6 4"
+            />
+            <!-- Outer radius curve -->
+            <path
+              d="M70,215 Q70,275 130,275"
+              fill="none"
+              stroke="#ff8a3d"
+              stroke-width="4"
+            />
+            <text
+              x="48"
+              y="298"
+              fill="#ffba8c"
+              font-size="12.5"
+              font-weight="700"
+            >
+              Bottom radius (default 3.0 mm)
+            </text>
+            <!-- Inner radius curve -->
+            <path
+              d="M110,185 Q110,235 160,235"
+              fill="none"
+              stroke="#2ec4c6"
+              stroke-width="4"
+            />
+            <text
+              x="142"
+              y="172"
+              fill="#9ff6f7"
+              font-size="12.5"
+              font-weight="700"
+            >
+              Inside floor radius (optional scoop, 0 = flat)
+            </text>
+            <text
+              x="180"
+              y="260"
+              fill="#d9dde1"
+              font-size="12"
+              font-weight="600"
+            >
+              Corner wall guarded &gt;= t_wall * 0.6
+            </text>
+          </svg>
+        </div>
+        <div class="spec">
+          • <b>Smooth 4-section Loft:</b> Quarter-circle outer bottom bevel
+          (<code>R &gt;= 0.8 mm</code>) + optional smooth scoop pocket floor
+          lofts (<code>rIn &gt;= 0 mm</code>).<br />
+          • <b>Validation guards:</b> Rejects radius combinations that undercut
+          wall thickness or bin height/cell width.
+        </div>
+      </div>
+    </div>
+
+    <div class="foot-note">
+      <span
+        >Print orientation: flat base on <code>Z = 0</code> (valid with curved
+        perimeter bevel)</span
+      >
+      <span
+        ><b style="color: var(--tq)">Lay flat for 3D print: ON</b> on STL &amp;
+        3MF export</span
+      >
+    </div>
+  </body>
+</html>

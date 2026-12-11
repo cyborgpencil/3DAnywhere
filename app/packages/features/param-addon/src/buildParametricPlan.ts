@@ -12,6 +12,7 @@ import {
 } from '@3da/core';
 import { resolveDefinitionValues } from './builtinDefinitions';
 import { buildBoltPlan } from './boltPlan';
+import { buildOrganizerBinPlan } from './organizerBinPlan';
 import { buildRuggedBox } from './ruggedBoxPlan';
 import { evaluateParamExpr } from './paramExpr';
 
@@ -311,66 +312,6 @@ function buildCaseWithInserts(
   return { valid: true, errors: [], warnings, summaryLines, input: assemblePlan(meta, steps) };
 }
 
-function buildOrganizerBin(
-  v: Readonly<Record<string, number>>,
-  meta: {
-    instanceId: NodeId;
-    definitionId: string;
-    name: string;
-    componentId: NodeId;
-    values: ParametricValues;
-    idGen: IdGenerator;
-  },
-): ParametricPlanResult {
-  const L = v.L ?? 120;
-  const W = v.W ?? 80;
-  const H = v.H ?? 35;
-  const t_wall = v.t_wall ?? 2.4;
-  const t_floor = v.t_floor ?? 2.0;
-  const cols = Math.max(1, Math.round(v.cols ?? 3));
-  const rows = Math.max(1, Math.round(v.rows ?? 2));
-  const t_div = v.t_div ?? 1.8;
-
-  const cellW = (L - 2 * t_wall - (cols - 1) * t_div) / cols;
-  const cellH = (W - 2 * t_wall - (rows - 1) * t_div) / rows;
-  const errors: string[] = [];
-  if (cellW < 3 || cellH < 3) errors.push('Divider compartments are narrower than 3 mm.');
-  if (t_floor >= H) errors.push('Floor thickness must be less than bin height.');
-  if (errors.length > 0)
-    return { valid: false, errors, warnings: [], summaryLines: [], input: null };
-
-  const outer: ParametricRectBuildSpec = { x: round2(-L / 2), y: round2(-W / 2), w: L, h: W };
-  const pockets = makeGridRects(outer, rows, cols, t_wall, t_div);
-  const steps: BuiltStepSpec[] = [
-    {
-      sketchName: 'Bin Outer',
-      featureName: 'Organizer Bin',
-      op: 'new',
-      distanceMm: H,
-      rects: [outer],
-    },
-    {
-      sketchName: 'Bin Compartments',
-      featureName: 'Bin Pockets Cut',
-      op: 'cut',
-      planeOffsetMm: H,
-      planeName: 'Bin Top',
-      distanceMm: round2(H - t_floor),
-      negative: true,
-      rects: pockets,
-    },
-  ];
-  return {
-    valid: true,
-    errors: [],
-    warnings: L > 256 || W > 256 ? ['Bin exceeds 256 × 256 mm build plate.'] : [],
-    summaryLines: [
-      `Bin: ${String(L)} × ${String(W)} × ${String(H)} mm (${String(cols)}×${String(rows)} grid, cell ${String(round2(cellW))} × ${String(round2(cellH))} mm)`,
-    ],
-    input: assemblePlan(meta, steps),
-  };
-}
-
 function buildDeclarative(
   definition: ParametricObjectDefinition,
   v: Readonly<Record<string, number>>,
@@ -460,7 +401,7 @@ export function buildParametricPlan(
     idGen,
   };
   if (definition.generator === 'case-with-inserts') return buildCaseWithInserts(v, meta);
-  if (definition.generator === 'organizer-bin') return buildOrganizerBin(v, meta);
+  if (definition.generator === 'organizer-bin') return buildOrganizerBinPlan(resolved, meta);
   if (definition.generator === 'rugged-box') return buildRuggedBox(resolved, meta);
   if (definition.generator === 'bolt') return buildBoltPlan(resolved, meta);
   return buildDeclarative(definition, v, meta);

@@ -16,6 +16,7 @@ export {
   resolveBoltSpec,
 } from './boltTables';
 export { buildBoltPlan } from './boltPlan';
+export { buildOrganizerBinPlan, readOrganizerBinDims } from './organizerBinPlan';
 export { buildParametricPlan, type ParametricPlanResult } from './buildParametricPlan';
 export { buildRuggedBox, readRuggedDims, screwDims } from './ruggedBoxPlan';
 export { buildRuggedBoxMotionRig, isAnimatableBoxDefinition } from './ruggedBoxMotionRig';

@@ -341,6 +341,9 @@ Every frame, what it shows, its build status (**built** / **partial** / **not bu
 | `param-addon\mockups\bolt-tool-03-inner-screen.png` | Inner-screen (`752 × 835`) crease-safe Bolt Tool left pane (`<= 350 px`) with `>= 44 px` touch targets and `M6 × 25` + nut preview. | built | `features/param-addon`, `paramAddon.css` |
 | `param-addon\mockups\param-addon-15-desktop-box-animate.png` | Desktop Part `Parametric Objects` (`Rugged Storage Box`) `Animate` button + floating `Box Animate` preview bar (`preview only · geometry unchanged`, reset/step/play/loop/scrub, `Edit in Motion`, `Close Preview`). | built (`box-animate.spec.ts`) | `ruggedBoxMotionRig.ts`, `ParamAddonPanel.tsx`, `useBoxMotionPreview.tsx`, `BoxAnimatePreviewBar.tsx` |
 | `param-addon\mockups\param-addon-16-inner-box-animate.png` | Inner-screen (`752 × 835` at `3x`) Rugged Box `Animate` button and floating `Box Animate Preview` bar with `>= 44 px` touch targets. | built (`box-animate.spec.ts`) | `features/param-addon`, `motionPanels.css`, `BoxAnimatePreviewBar.tsx` |
+| `param-addon\mockups\bin-bottom-01-desktop-rounded.png` | Desktop `Parametric Organizer Bin` `Bottom Profile` (`Flat`/`Rounded`, `Bottom radius`, `Inside floor radius`, `3×2 Rounded Scoop`) + rounded bin preview. | built (`bin-bottom.spec.ts`) | `organizerBinPlan.ts`, `builtinDefinitions.ts` |
+| `param-addon\mockups\bin-bottom-02-desktop-flat-vs-rounded.png` | Desktop side-by-side Flat vs Rounded outer bottom loft & inside compartment scoop cross-section + wall-thickness guard. | built (`bin-bottom.spec.ts`) | `organizerBinPlan.ts` |
+| `param-addon\mockups\bin-bottom-03-inner-screen.png` | Inner-screen (`752 × 835` at `3x`) crease-safe Organizer Bin `Bottom Profile` pane (`<= 350 px`, `>= 44 px` targets). | built (`bin-bottom.spec.ts`) | `features/param-addon`, `ParamAddonForm.tsx` |
 
 ## Frames to redraw
 

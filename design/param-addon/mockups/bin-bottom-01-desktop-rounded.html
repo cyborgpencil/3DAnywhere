@@ -1,0 +1,538 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root {
+        --bg: #1b1e21;
+        --panel: #262a2e;
+        --panel2: #2f3439;
+        --line: #3a4046;
+        --txt: #d9dde1;
+        --dim: #8b939b;
+        --tq: #2ec4c6;
+        --or: #ff8a3d;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        width: 1280px;
+        height: 720px;
+        background: var(--bg);
+        font-family: Inter, Roboto, "Segoe UI", sans-serif;
+        color: var(--txt);
+        overflow: hidden;
+        position: relative;
+      }
+      .canvas {
+        position: absolute;
+        inset: 0;
+        background:
+          repeating-linear-gradient(
+            28deg,
+            rgba(255, 255, 255, 0.025) 0 1px,
+            transparent 1px 44px
+          ),
+          repeating-linear-gradient(
+            -28deg,
+            rgba(255, 255, 255, 0.025) 0 1px,
+            transparent 1px 44px
+          ),
+          radial-gradient(ellipse at 64% 48%, #252a30 0%, #1b1e21 72%);
+      }
+      .rail {
+        position: absolute;
+        top: 10px;
+        bottom: 52px;
+        width: 66px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 6px 0;
+        gap: 2px;
+      }
+      .rail.l {
+        left: 8px;
+      }
+      .rail.r {
+        right: 8px;
+      }
+      .mdd {
+        width: 58px;
+        height: 28px;
+        border-radius: 8px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        font-weight: 700;
+        margin-bottom: 4px;
+      }
+      .btn {
+        width: 60px;
+        height: 38px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        color: var(--dim);
+      }
+      .btn.on {
+        background: #2ec4c622;
+        color: var(--tq);
+        outline: 1.5px solid var(--tq);
+      }
+      .pill {
+        position: absolute;
+        top: 10px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 12px;
+        background: #262a2ef0;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 6px 16px;
+        font-weight: 600;
+      }
+      .pill span {
+        color: var(--tq);
+      }
+      .drawer {
+        position: absolute;
+        left: 84px;
+        top: 52px;
+        width: 392px;
+        background: #262a2ef5;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 12px 14px;
+        box-shadow: 0 12px 32px #000a;
+      }
+      .dhdr {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 8px;
+      }
+      .dhdr h2 {
+        font-size: 14px;
+        font-weight: 700;
+      }
+      .tabs {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .tab {
+        flex: 1;
+        height: 30px;
+        border-radius: 8px;
+        background: var(--panel2);
+        border: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11.5px;
+        color: var(--dim);
+      }
+      .tab.sel {
+        background: #2ec4c61a;
+        border-color: var(--tq);
+        color: var(--tq);
+        font-weight: 700;
+      }
+      .obj-title {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+      .obj-title strong {
+        font-size: 13px;
+      }
+      .badge {
+        font-size: 10.5px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: #2ec4c622;
+        color: var(--tq);
+        border: 1px solid #2ec4c655;
+      }
+      .presets {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+      }
+      .pre {
+        font-size: 11px;
+        padding: 4px 9px;
+        border-radius: 7px;
+        background: var(--panel2);
+        border: 1px solid var(--line);
+        color: var(--txt);
+      }
+      .pre.sel {
+        border-color: var(--tq);
+        color: var(--tq);
+        background: #2ec4c61a;
+        font-weight: 600;
+      }
+      .sec {
+        font-size: 10.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--tq);
+        margin: 8px 0 5px;
+      }
+      .grid2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px 8px;
+      }
+      .fld label {
+        display: block;
+        font-size: 10.5px;
+        color: var(--dim);
+        margin-bottom: 2px;
+      }
+      .inp {
+        height: 28px;
+        border-radius: 7px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        padding: 0 9px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .inp.hi {
+        border-color: var(--tq);
+      }
+      .summary {
+        margin-top: 10px;
+        padding: 8px 10px;
+        border-radius: 8px;
+        background: #1b1e21bb;
+        border: 1px solid var(--line);
+        font-size: 11px;
+        color: #b7c2cc;
+        line-height: 1.45;
+      }
+      .foot {
+        margin-top: 10px;
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+      }
+      .fbtn {
+        height: 32px;
+        padding: 0 14px;
+        border-radius: 8px;
+        background: var(--panel2);
+        border: 1px solid var(--line);
+        font-size: 12px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+      }
+      .fbtn.pri {
+        background: var(--tq);
+        color: #0e1e20;
+        border-color: transparent;
+        font-weight: 700;
+      }
+      .stage {
+        position: absolute;
+        left: 500px;
+        top: 60px;
+        right: 84px;
+        bottom: 60px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+      }
+      .note {
+        position: absolute;
+        right: 92px;
+        top: 56px;
+        background: #20252a;
+        border: 1px solid #2ec4c666;
+        border-radius: 10px;
+        padding: 8px 12px;
+        font-size: 11px;
+        color: #cfe8ea;
+        max-width: 280px;
+        line-height: 1.4;
+      }
+      .note b {
+        color: var(--tq);
+        display: block;
+        margin-bottom: 2px;
+      }
+      .vc {
+        position: absolute;
+        right: 90px;
+        bottom: 66px;
+        width: 64px;
+        height: 64px;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #34393f, #25292d);
+        border: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 10px;
+        font-weight: 700;
+        color: var(--dim);
+      }
+      .btabs {
+        position: absolute;
+        left: 8px;
+        right: 8px;
+        bottom: 8px;
+        height: 38px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 0 10px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 11.5px;
+      }
+      .btab {
+        padding: 4px 10px;
+        border-radius: 7px;
+        background: var(--panel2);
+        border-bottom: 2px solid var(--tq);
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="canvas"></div>
+    <div class="rail l">
+      <div class="mdd">Part ▾</div>
+      <div class="btn">Extrude</div>
+      <div class="btn">Revolve</div>
+      <div class="btn">Fillet</div>
+      <div class="btn">Chamfer</div>
+      <div class="btn">Hole</div>
+      <div class="btn">Boolean</div>
+      <div class="btn">Shell</div>
+      <div class="btn on">More</div>
+      <div style="flex: 1"></div>
+      <div class="btn">Features</div>
+    </div>
+    <div class="rail r">
+      <div class="btn on">Select</div>
+      <div class="btn">Move</div>
+      <div class="btn">Array</div>
+      <div class="btn">Measure</div>
+      <div class="btn">Snap</div>
+      <div style="flex: 1"></div>
+      <div class="btn">Undo</div>
+      <div class="btn">Settings</div>
+    </div>
+    <div class="pill">
+      Parametric Organizer Bin · <span>Rounded Scoop Preview</span>
+    </div>
+
+    <div class="drawer">
+      <div class="dhdr">
+        <h2>Parametric Objects</h2>
+        <span style="color: var(--dim); font-size: 12px">×</span>
+      </div>
+      <div class="tabs">
+        <div class="tab sel">Library (4)</div>
+        <div class="tab">In Project (1)</div>
+      </div>
+      <div class="obj-title">
+        <strong>Parametric Organizer Bin</strong>
+        <span class="badge">Rounded</span>
+      </div>
+      <div class="presets">
+        <span class="pre">3×2 Tray</span>
+        <span class="pre">4×3 Hardware</span>
+        <span class="pre sel">3×2 Rounded Scoop</span>
+        <span class="pre">2×2 Deep Rounded</span>
+      </div>
+      <div class="sec">Dimensions &amp; Grid</div>
+      <div class="grid2">
+        <div class="fld">
+          <label>Length (mm)</label>
+          <div class="inp"><span>120</span></div>
+        </div>
+        <div class="fld">
+          <label>Width (mm)</label>
+          <div class="inp"><span>80</span></div>
+        </div>
+        <div class="fld">
+          <label>Height (mm)</label>
+          <div class="inp"><span>35</span></div>
+        </div>
+        <div class="fld">
+          <label>Outer wall (mm)</label>
+          <div class="inp"><span>2.8</span></div>
+        </div>
+        <div class="fld">
+          <label>Floor (mm)</label>
+          <div class="inp"><span>2.4</span></div>
+        </div>
+        <div class="fld">
+          <label>Grid (Cols × Rows)</label>
+          <div class="inp"><span>3 × 2</span></div>
+        </div>
+      </div>
+      <div class="sec">Bottom Profile</div>
+      <div class="grid2">
+        <div class="fld" style="grid-column: span 2">
+          <label>Bottom style</label>
+          <div class="inp hi"><span>Rounded</span><span>▾</span></div>
+        </div>
+        <div class="fld">
+          <label>Bottom radius (mm)</label>
+          <div class="inp hi"><span>3.0</span></div>
+        </div>
+        <div class="fld">
+          <label>Inside floor radius (mm)</label>
+          <div class="inp hi"><span>5.0</span></div>
+        </div>
+      </div>
+      <div class="summary">
+        Bin: 120 × 80 × 35 mm (3×2 grid, cell 36.93 × 36.3 mm)<br />
+        Bottom: Rounded (outer R 3 mm, inside scoop R 5 mm)<br />
+        Lay flat for 3D print: ON by default on STL/3MF export
+      </div>
+      <div class="foot">
+        <div class="fbtn">Save custom</div>
+        <div class="fbtn pri">✓ Generate</div>
+      </div>
+    </div>
+
+    <div class="note">
+      <b>3×2 Rounded Scoop</b>
+      Smooth 4-section outer bottom radius (R 3.0 mm) + rounded inner pocket
+      scoops (R 5.0 mm) for easy part pickup and support-friendly overhang
+      transitions.
+    </div>
+
+    <div class="stage">
+      <svg width="560" height="400" viewBox="0 0 560 400" aria-hidden="true">
+        <ellipse
+          cx="280"
+          cy="316"
+          rx="195"
+          ry="52"
+          fill="#0d1012"
+          opacity="0.55"
+        />
+        <!-- Outer rounded bottom bin shell -->
+        <path
+          d="M110,168 L280,82 L450,168 L450,248 Q450,266 432,276 L296,344 Q280,352 264,344 L128,276 Q110,266 110,248 Z"
+          fill="#6e7780"
+          stroke="#22262b"
+          stroke-width="2"
+        />
+        <path
+          d="M110,168 L280,254 L280,348 Q272,349 264,344 L128,276 Q110,266 110,248 Z"
+          fill="#555e66"
+          stroke="#22262b"
+          stroke-width="1.8"
+        />
+        <path
+          d="M280,254 L450,168 L450,248 Q450,266 432,276 L296,344 Q288,349 280,348 Z"
+          fill="#626b74"
+          stroke="#22262b"
+          stroke-width="1.8"
+        />
+        <!-- Top rim & inner rounded scoop pockets -->
+        <polygon
+          points="110,168 280,82 450,168 280,254"
+          fill="#8b949d"
+          stroke="#22262b"
+          stroke-width="2"
+        />
+        <polygon
+          points="134,168 280,94 426,168 280,242"
+          fill="#3b4248"
+          stroke="#22262b"
+          stroke-width="1.5"
+        />
+        <!-- Inside rounded scoop floor curves highlight -->
+        <path
+          d="M150,174 Q280,235 410,174"
+          fill="none"
+          stroke="#2ec4c6"
+          stroke-width="2"
+          stroke-dasharray="5 3"
+        />
+        <path
+          d="M175,188 Q280,234 385,188"
+          fill="none"
+          stroke="#ff8a3d"
+          stroke-width="1.8"
+        />
+        <!-- Dividers -->
+        <line
+          x1="207"
+          y1="131"
+          x2="353"
+          y2="205"
+          stroke="#8b949d"
+          stroke-width="5"
+        />
+        <line
+          x1="183"
+          y1="143"
+          x2="329"
+          y2="217"
+          stroke="#8b949d"
+          stroke-width="5"
+        />
+        <line
+          x1="230"
+          y1="217"
+          x2="377"
+          y2="143"
+          stroke="#8b949d"
+          stroke-width="5"
+        />
+        <!-- Outer radius dimension callout -->
+        <path
+          d="M110,248 Q110,266 128,276"
+          fill="none"
+          stroke="#2ec4c6"
+          stroke-width="3"
+        />
+        <text x="58" y="294" fill="#2ec4c6" font-size="12" font-weight="700">
+          Outer R = 3.0 mm
+        </text>
+        <text x="352" y="298" fill="#ffba8c" font-size="12" font-weight="700">
+          Inside Scoop R = 5.0 mm
+        </text>
+      </svg>
+    </div>
+
+    <div class="vc">TOP · ISO</div>
+    <div class="btabs">
+      <span class="btab">● Part 1</span>
+      <span style="flex: 1"></span>
+      <span style="color: var(--dim)">📁 Files · Organizer Bin.3da</span>
+    </div>
+  </body>
+</html>

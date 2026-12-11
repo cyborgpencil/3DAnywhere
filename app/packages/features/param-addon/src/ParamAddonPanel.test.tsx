@@ -374,4 +374,38 @@ describe('ParamAddonPanel', () => {
     expect(onAnimateInstance).toHaveBeenCalledTimes(1);
     expect(onApplyPlan).not.toHaveBeenCalled();
   });
+
+  it('defaults Organizer Bin Bottom style to Flat, toggles radius fields, and builds Rounded Scoop plan', () => {
+    const { onApplyPlan } = renderPanel({ initialDefinitionId: 'organizer-bin' });
+    const rootEl = container;
+    if (!rootEl) throw new Error('missing container');
+
+    const styleSelect = queryByTestId(rootEl, 'param-addon-field-bottomStyle') as HTMLSelectElement;
+    const outerRadius = queryByTestId(rootEl, 'param-addon-field-bottomRadius') as HTMLInputElement;
+    const insideRadius = queryByTestId(
+      rootEl,
+      'param-addon-field-insideFilletRadius',
+    ) as HTMLInputElement;
+
+    expect(styleSelect.value).toBe('flat');
+    expect(outerRadius.disabled).toBe(true);
+    expect(insideRadius.disabled).toBe(true);
+
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-preset-scoop-3x2').click();
+    });
+    expect(styleSelect.value).toBe('rounded');
+    expect(outerRadius.disabled).toBe(false);
+    expect(insideRadius.disabled).toBe(false);
+
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-generate').click();
+    });
+    expect(onApplyPlan).toHaveBeenCalledTimes(1);
+    const [plan] = onApplyPlan.mock.calls[0] as [ApplyParametricObjectInput, boolean];
+    expect(plan.definitionId).toBe('organizer-bin');
+    expect(plan.values.bottomStyle).toBe('rounded');
+    expect(plan.features.some((f) => f.name === 'Bin Rounded Bottom')).toBe(true);
+    expect(plan.features.some((f) => f.name.endsWith('Scoop Floor'))).toBe(true);
+  });
 });

@@ -1,0 +1,292 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root {
+        --bg: #1b1e21;
+        --panel: #262a2e;
+        --panel2: #2f3439;
+        --line: #3a4046;
+        --txt: #d9dde1;
+        --dim: #8b939b;
+        --tq: #2ec4c6;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        width: 752px;
+        height: 835px;
+        background:
+          repeating-linear-gradient(
+            28deg,
+            rgba(255, 255, 255, 0.025) 0 1px,
+            transparent 1px 44px
+          ),
+          repeating-linear-gradient(
+            -28deg,
+            rgba(255, 255, 255, 0.025) 0 1px,
+            transparent 1px 44px
+          ),
+          var(--bg);
+        font-family: Inter, Roboto, "Segoe UI", sans-serif;
+        color: var(--txt);
+        overflow: hidden;
+        position: relative;
+      }
+      .crease {
+        position: absolute;
+        left: 376px;
+        top: 0;
+        bottom: 0;
+        width: 1px;
+        border-left: 1px dashed #ffffff40;
+        pointer-events: none;
+      }
+      .crease-lbl {
+        position: absolute;
+        left: 382px;
+        top: 12px;
+        font-size: 10.5px;
+        color: #ffba8c;
+        background: #202428;
+        padding: 3px 8px;
+        border-radius: 6px;
+        border: 1px solid #ff8a3d55;
+      }
+      .pane {
+        position: absolute;
+        left: 10px;
+        top: 12px;
+        width: 350px;
+        background: #262a2ef5;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 12px;
+        box-shadow: 0 10px 28px #000a;
+      }
+      .hdr {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;
+      }
+      .hdr h3 {
+        font-size: 14.5px;
+        font-weight: 700;
+      }
+      .tbtn {
+        min-height: 44px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12.5px;
+        font-weight: 600;
+        background: var(--panel2);
+        border: 1px solid var(--line);
+        padding: 0 12px;
+      }
+      .tbtn.pri {
+        background: var(--tq);
+        color: #0d1f20;
+        border-color: transparent;
+        font-weight: 700;
+      }
+      .segs {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .segs .tbtn {
+        flex: 1;
+      }
+      .segs .sel {
+        border-color: var(--tq);
+        color: var(--tq);
+        background: #2ec4c61a;
+      }
+      .sec {
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--tq);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin: 8px 0 6px;
+      }
+      .fld {
+        margin-bottom: 8px;
+      }
+      .fld label {
+        display: block;
+        font-size: 11px;
+        color: var(--dim);
+        margin-bottom: 3px;
+      }
+      .tinp {
+        min-height: 44px;
+        border-radius: 10px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        padding: 0 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 13.5px;
+        font-weight: 600;
+      }
+      .tinp.hi {
+        border-color: var(--tq);
+      }
+      .grid2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .summary {
+        margin-top: 8px;
+        padding: 9px 10px;
+        border-radius: 10px;
+        background: #1b1e21bb;
+        border: 1px solid var(--line);
+        font-size: 11px;
+        color: #b7c2cc;
+        line-height: 1.45;
+      }
+      .foot {
+        margin-top: 10px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .preview-right {
+        position: absolute;
+        left: 388px;
+        right: 16px;
+        top: 160px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+      }
+      .preview-card {
+        background: #262a2ed9;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 12px 14px;
+        font-size: 12px;
+        color: #cfd6dd;
+        text-align: center;
+        width: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="crease"></div>
+    <div class="crease-lbl">376 px hinge clear (&lt;= 350 px)</div>
+
+    <div class="pane">
+      <div class="hdr">
+        <h3>Organizer Bin</h3>
+        <div class="tbtn" style="min-width: 44px">×</div>
+      </div>
+
+      <div class="segs">
+        <div class="tbtn">3×2 Tray</div>
+        <div class="tbtn sel">3×2 Scoop</div>
+      </div>
+
+      <div class="sec">Dimensions &amp; Grid</div>
+      <div class="grid2">
+        <div class="fld">
+          <label>Length (mm)</label>
+          <div class="tinp">120</div>
+        </div>
+        <div class="fld">
+          <label>Width (mm)</label>
+          <div class="tinp">80</div>
+        </div>
+        <div class="fld">
+          <label>Height (mm)</label>
+          <div class="tinp">35</div>
+        </div>
+        <div class="fld">
+          <label>Outer wall (mm)</label>
+          <div class="tinp">2.8</div>
+        </div>
+      </div>
+
+      <div class="sec">Bottom Profile</div>
+      <div class="fld">
+        <label>Bottom style</label>
+        <div class="tinp hi"><span>Rounded</span><span>▾</span></div>
+      </div>
+      <div class="grid2">
+        <div class="fld">
+          <label>Bottom radius</label>
+          <div class="tinp hi">3.0 mm</div>
+        </div>
+        <div class="fld">
+          <label>Inside radius</label>
+          <div class="tinp hi">5.0 mm</div>
+        </div>
+      </div>
+
+      <div class="summary">
+        120 × 80 × 35 mm · 3×2 grid<br />
+        Rounded outer R 3.0 mm + inside scoop R 5.0 mm<br />
+        Lay flat export: ON · All controls &gt;= 44 px
+      </div>
+
+      <div class="foot">
+        <div class="tbtn">Back</div>
+        <div class="tbtn pri">✓ Generate</div>
+      </div>
+    </div>
+
+    <div class="preview-right">
+      <svg width="310" height="230" viewBox="0 0 310 230" aria-hidden="true">
+        <ellipse
+          cx="155"
+          cy="182"
+          rx="115"
+          ry="28"
+          fill="#0d1012"
+          opacity="0.55"
+        />
+        <path
+          d="M52,92 L155,40 L258,92 L258,138 Q258,150 245,157 L166,196 Q155,202 144,196 L65,157 Q52,150 52,138 Z"
+          fill="#6e7780"
+          stroke="#22262b"
+          stroke-width="2"
+        />
+        <polygon
+          points="52,92 155,40 258,92 155,144"
+          fill="#8b949d"
+          stroke="#22262b"
+          stroke-width="1.8"
+        />
+        <polygon
+          points="68,92 155,49 242,92 155,135"
+          fill="#3b4248"
+          stroke="#22262b"
+          stroke-width="1.5"
+        />
+        <path
+          d="M52,138 Q52,150 65,157"
+          fill="none"
+          stroke="#2ec4c6"
+          stroke-width="3"
+        />
+      </svg>
+      <div class="preview-card">
+        <b style="color: var(--tq)">Rounded Scoop Tray</b><br />
+        Left card stays clear of the 376 px fold while all touch inputs maintain
+        >= 44 px height.
+      </div>
+    </div>
+  </body>
+</html>
